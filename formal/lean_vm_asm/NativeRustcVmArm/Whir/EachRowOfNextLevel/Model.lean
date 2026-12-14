@@ -1,145 +1,80 @@
 module
 
-public import NativeRustcVmArm.Whir.EachRowOfFinalLevel.Model
+public import NativeRustcVmArm.Spec.Whir
 
-/-!
-# `batchedOf` row by row
+/-! The continuing iterator visits queries in order, updating the running sum and the next
+power of λ after every authenticated leaf. An unavailable leaf stops the iterator. -/
 
-`each_row::<next_level's closure>` adds row `i`'s term `qw[i] · (foldRow … + scale)` to the batched
-value for every opened row, the weight `0` past the query weights (`nextTerm`, its partial sums
-`nextPartial`). `batchedOf` is the partial sum over all rows (`batchedOf_eq`): the terms past the
-weights vanish (`EW.mul 0 x = 0`, `ew_zero_mul`). `mapM` of the queries' leaves: `some` of them all
-when each has one (`arrMapM_some`), `none` when one has none (`arrMapM_none`).
--/
+namespace NativeRustcVmArm.Whir.EachRowOfNextLevel
 
-namespace NativeRustcVmArm.Whir.EachRow
-
-open NativeVm.Model NativeRustcVm NativeRustcVm.Whir
+open NativeRustcArm NativeVm.Model NativeRustcVm.Transcript
+open NativeRustcVm (ewOf)
 
 @[expose] public section
 
-/-- Row `i`'s term of the batched value. -/
-def nextTerm (index mu : Nat) (rounds : Array FoldRoundW) (high : Array EW) (qs : Array UInt64)
-    (words : Array (Array UInt64)) (qw : Array EW) (i : Nat) : EW :=
-  qw.getD i 0 * (foldRow (lanesOf index (words.getD i #[])) (qs.getD i 0) rounds +
-    EW.scale ((subspaceAtTable (subspaceTable mu) (qs.getD i 0)).getD mu 0)
-      (novelEval high (subspaceAtTable (subspaceTable mu) (qs.getD i 0))))
+abbrev qsOf (m : MachineData) := wordSlice m m.regs.X1.toBitVec m.regs.X2.toNat
+abbrev alphasOf (m : MachineData) := slice m m.regs.X4 m.regs.X5
+abbrev bat (m : MachineData) := (eachRowEnv m 0).toBitVec
+abbrev pow (m : MachineData) := (eachRowEnv m 1).toBitVec
+abbrev lam (m : MachineData) := (eachRowEnv m 2).toBitVec
+abbrev lambdaOf (m : MachineData) := ewOf m.dmem (lam m)
+abbrev folded (m : MachineData) (words : Array UInt64) := foldRow (lanesOf m.regs.X0.toNat words) (alphasOf m)
 
-/-- The batched value after `j` rows. -/
-def nextPartial (index mu : Nat) (rounds : Array FoldRoundW) (high : Array EW) (qs : Array UInt64)
-    (words : Array (Array UInt64)) (qw : Array EW) (j : Nat) : EW :=
-  (List.range j).foldl (fun acc i ↦ acc + nextTerm index mu rounds high qs words qw i) 0
+/-- The order of the machine's two updates: add the current power times the row, then advance
+that power. -/
+def rowStep (m : MachineData) (acc : EW × EW) (words : Array UInt64) : EW × EW :=
+  (acc.1 + acc.2 * folded m words, acc.2 * lambdaOf m)
 
-end
-
-public section
-
-variable {index mu : Nat} {rounds : Array FoldRoundW} {high : Array EW} {qs : Array UInt64}
-  {words : Array (Array UInt64)} {qw : Array EW}
-
-theorem kmul_zero_left (b : UInt64) : kmul 0 b = 0 := by
-  rw [kmul, show LeanVM.Parameters.K.ofLane 0 = 0 from rfl, zero_mul]
-  rfl
-
-theorem ew_zero_mul (x : EW) : (0 : EW) * x = 0 := by
-  show EW.mul ⟨0, 0⟩ x = ⟨0, 0⟩
-  simp only [EW.mul, kmul_zero_left]
-  decide
-
-theorem ew_add_zero (x : EW) : x + 0 = x := by
-  show (⟨x.c0 ^^^ 0, x.c1 ^^^ 0⟩ : EW) = x
-  simp
-
-theorem nextPartial_zero : nextPartial index mu rounds high qs words qw 0 = 0 := rfl
-
-theorem nextPartial_succ (j : Nat) :
-    nextPartial index mu rounds high qs words qw (j + 1) =
-      nextPartial index mu rounds high qs words qw j +
-        nextTerm index mu rounds high qs words qw j := by
-  simp [nextPartial, List.range_succ, List.foldl_append]
-
-/-- Past the weights, the partial sums stay. -/
-theorem nextPartial_stay {m : Nat} (hm : qw.size ≤ m) :
-    ∀ n, nextPartial index mu rounds high qs words qw (m + n) =
-      nextPartial index mu rounds high qs words qw m := by
-  intro n
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    rw [← Nat.add_assoc, nextPartial_succ, ih]
-    have : nextTerm index mu rounds high qs words qw (m + n) = 0 := by
-      unfold nextTerm
-      rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega)]
-      exact ew_zero_mul _
-    rw [this, ew_add_zero]
-
-/-- **`batchedOf` is the partial sum over all rows.** -/
-theorem batchedOf_eq : batchedOf index mu rounds high qs words qw =
-    nextPartial index mu rounds high qs words qw (min qs.size words.size) := by
-  unfold batchedOf sumE
-  rw [← Array.foldl_toList, Array.toList_zipWith, Array.toList_zip]
-  have hl : List.zipWith (fun (x : UInt64 × Array UInt64) (queryWeight : EW) ↦
-        queryWeight * (foldRow (lanesOf index x.2) x.1 rounds +
-          EW.scale ((subspaceAtTable (subspaceTable mu) x.1).getD mu 0)
-            (novelEval high (subspaceAtTable (subspaceTable mu) x.1))))
-      (qs.toList.zip words.toList) qw.toList =
-      (List.range (min (min qs.size words.size) qw.size)).map
-        (nextTerm index mu rounds high qs words qw) := by
-    apply List.ext_getElem (by simp)
-    intro i h1 h2
-    have hb : i < qs.size ∧ i < words.size ∧ i < qw.size := by
-      simp only [List.length_map, List.length_range, Nat.lt_min] at h2
-      exact ⟨h2.1.1, h2.1.2, h2.2⟩
-    simp only [List.getElem_zipWith, List.getElem_zip, List.getElem_map, List.getElem_range,
-      Array.getElem_toList, nextTerm]
-    rw [show qw.getD i 0 = qw[i] by simp [Array.getD, hb.2.2],
-      show words.getD i #[] = words[i] by simp [Array.getD, hb.2.1],
-      show qs.getD i 0 = qs[i] by simp [Array.getD, hb.1]]
-  rw [hl, List.foldl_map]
-  show nextPartial index mu rounds high qs words qw _ = _
-  rcases Nat.le_total (min qs.size words.size) qw.size with h | h
-  · rw [Nat.min_eq_left h]
-  · rw [Nat.min_eq_right h]
-    obtain ⟨n, hn⟩ := Nat.exists_eq_add_of_le h
-    rw [hn, nextPartial_stay le_rfl]
+/-- Finish the iterator starting with the `j`th query and with the supplied accumulator. -/
+def remaining (rows : RowsW) (m : MachineData) (j : Nat) (acc : EW × EW) : Option (EW × EW) :=
+  (((qsOf m).toList.drop j).mapM rows.leaf).map (·.foldl (rowStep m) acc)
 
 end
 
 public section
 
-theorem listMapM_some {α β : Type} {f : α → Option β} (d : β) :
-    ∀ {l : List α}, (∀ x ∈ l, (f x).isSome) → l.mapM f = some (l.map fun x ↦ (f x).getD d)
-  | [], _ => rfl
-  | x :: l, h => by
-    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (h x (by simp))
-    rw [List.mapM_cons, hy, listMapM_some d (fun z hz ↦ h z (by simp [hz]))]
-    simp [hy]
+variable {m : MachineData} {rows : RowsW}
 
-theorem listMapM_none {α β : Type} {f : α → Option β} :
-    ∀ {l : List α} {x : α}, x ∈ l → f x = none → l.mapM f = none
-  | [], _, hx, _ => by simp at hx
-  | y :: l, x, hx, hn => by
-    rw [List.mapM_cons]
-    rcases List.mem_cons.mp hx with rfl | hx
-    · simp [hn]
-    · cases f y <;> simp [listMapM_none hx hn]
+theorem qs_size : (qsOf m).size = m.regs.X2.toNat := by simp [wordSlice]
 
-/-- Every element with an image: `mapM` the images. -/
-theorem arrMapM_some {α β : Type} {f : α → Option β} (d : β) {a : Array α}
-    (h : ∀ i (hi : i < a.size), (f a[i]).isSome) :
-    a.mapM f = some (a.map fun x ↦ (f x).getD d) := by
-  rw [Array.mapM_eq_mapM_toList, listMapM_some d]
-  · rw [← Array.toList_map]; rfl
-  · intro x hx
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hx
-    simpa using h i (by simpa using hi)
+theorem remaining_succ {j : Nat} (h : j < (qsOf m).size) (acc : EW × EW) :
+    remaining rows m j acc = (rows.leaf (qsOf m)[j]).bind
+      (fun ws ↦ remaining rows m (j + 1) (rowStep m acc ws)) := by
+  have hl : j < (qsOf m).toList.length := by simpa using h
+  unfold remaining
+  rw [List.drop_eq_getElem_cons hl, List.mapM_cons, Array.getElem_toList]
+  cases rows.leaf (qsOf m)[j] <;> cases ((qsOf m).toList.drop (j + 1)).mapM rows.leaf <;> rfl
 
-/-- An element without an image: `mapM` fails. -/
-theorem arrMapM_none {α β : Type} {f : α → Option β} {a : Array α} {j : Nat} (hj : j < a.size)
-    (h : f a[j] = none) : a.mapM f = none := by
-  rw [Array.mapM_eq_mapM_toList, listMapM_none (x := a[j]) (by simp) h]
+theorem remaining_end (j : Nat) (h : (qsOf m).size ≤ j) (acc : EW × EW) :
+    remaining rows m j acc = some acc := by
+  unfold remaining
+  rw [List.drop_of_length_le (by simpa using h)]
   rfl
 
-end
+theorem remaining_start : remaining rows m 0 (0, 1) =
+    ((qsOf m).mapM rows.leaf).map (fun words ↦ words.foldl (rowStep m) (0, 1)) := by
+  rw [Array.mapM_eq_mapM_toList, remaining, List.drop_zero]
+  cases (qsOf m).toList.mapM rows.leaf <;> simp
 
-end NativeRustcVmArm.Whir.EachRow
+theorem remaining_tag : (remaining rows m 0 (0, 1)).isSome = ((qsOf m).mapM rows.leaf).isSome := by
+  rw [remaining_start]; exact Option.isSome_map
+
+theorem remaining_value {b w : EW} (h : remaining rows m 0 (0, 1) = some (b, w))
+    {words : Array (Array UInt64)} (hw : (qsOf m).mapM rows.leaf = some words) :
+    b = batchedOf m.regs.X0.toNat (alphasOf m) words (lambdaOf m) := by
+  rw [remaining_start, hw] at h
+  exact (congrArg Prod.fst (Option.some.inj h)).symm
+
+theorem lanes_bound {ws : Array UInt64} (h : ws.size ≤ NativeRustcVm.Transcript.maxLeafWords) (j : Nat) :
+    (lanesOf j ws).size ≤ NativeRustcVm.Whir.laneCap := by
+  unfold lanesOf
+  split
+  · have hl : NativeRustcVm.Transcript.maxLeafWords = NativeRustcVm.Whir.laneCap := by decide
+    simpa only [Array.size_map, Array.size_reverse, hl] using h
+  · simp only [extRow, Array.size_map, Array.size_range]
+    change ws.size ≤ 64 at h
+    change ws.size / 3 ≤ 64
+    omega
+
+end
+end NativeRustcVmArm.Whir.EachRowOfNextLevel

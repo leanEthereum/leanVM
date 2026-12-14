@@ -6,9 +6,9 @@ public import NativeRustcVmArm.Code.Vm.EWMul.Names
 public import NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 public import NativeRustcVmArm.Code.Vm.Evaluate.Names
 public import NativeRustcVmArm.Code.Vm.FormBufAddScaled.Names
-public import NativeRustcVmArm.Code.Vm.Memcpy.Names
 public import NativeRustcVmArm.Code.Vm.PaddingWeight.Names
 public import NativeRustcVmArm.Bus.AccumulateSide.Start
+public import NativeRustcVmArm.Bus.AccumulateSide.StartKnownFirst
 public import NativeRustcVmArm.Bus.AccumulateSide.Body
 
 /-!
@@ -30,7 +30,6 @@ variable [Host] {k : Nat}
 theorem accumulateSide_spec (hp : Placed code k)
     (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
     (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hbf : Spec (Labels.label NativeRustcVmArm.Vm.BlockForm.entryLabel) BlockFormPre BlockFormPost)
     (has : ∀ f g, Spec (Labels.label NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f g) (FormBufAddScaledPost f g))
     (hpw : Spec (Labels.label NativeRustcVmArm.Vm.PaddingWeight.entryLabel) PaddingWeightPre PaddingWeightPost)
@@ -43,7 +42,23 @@ theorem accumulateSide_spec (hp : Placed code k)
   have he : Labels.label NativeRustcVmArm.Vm.AccumulateSide.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.AccumulateSide.entryOffset) NativeRustcVmArm.Vm.AccumulateSide.entry_at
   rw [he]
   have h := pre_of hpre
-  exact start_spec hp h hee hmul hmc fun _ hs hf ↦ body_spec hp h hee hbf has hpw hmul hev hs hf
+  let R := fun st : MachineState ↦ st.pc = retOf m0 ∧ AccumulateSidePost L rows bl Fm SL m0 st.data
+  have htable : ∀ m, FrameworkReady SL m0 m → FormsAt m.dmem m0.regs.X1.toBitVec Fm →
+      Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b21Offset)⟩ :=
+    fun _ hf hG ↦ body_spec hp h hee hbf has hpw hmul hev hf hG
+  have hones : ∀ m, OnesReady SL m0 m → FormsAt m.dmem m0.regs.X1.toBitVec Fm →
+      Eventually (step1 Host.exe) R ⟨m, onesEntry SL k⟩ :=
+    fun _ hf hG ↦ ones_spec hp h hee hf hG htable
+  refine entry_spec hp h (R := R) fun st hf hmem hd h23 hpc ↦ ?_
+  have hG := keep_forms h hmem h.forms
+  change st.pc = Host.addrOf (k + if cK SL m0 = 0 then b8Offset else b1Offset) at hpc
+  by_cases hc : cK SL m0 = 0
+  · rw [ite_eq_left hc] at hpc
+    exact Gkr.at_pc hpc (known_empty hp h hc hf hd h23 hG hones)
+  · rw [ite_eq_right hc] at hpc
+    have hn : 0 < cK SL m0 := Nat.pos_of_ne_zero hc
+    exact Gkr.at_pc hpc (known_first hp h hee hmul hn hf hd h23 hG
+      fun _ hs hforms ↦ known_remainder hp h hee hmul hn hs hforms hones)
 
 end
 

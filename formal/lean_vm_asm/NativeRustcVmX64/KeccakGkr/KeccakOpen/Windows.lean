@@ -1,7 +1,6 @@
 module
 
 public import NativeRustcVmX64.KeccakGkr.KeccakOpen.Windows.Outer
-public import NativeRustcVmX64.KeccakGkr.KeccakOpen.Windows.Second
 
 /-! # The Keccak opening's input-window accumulation (x86-64) -/
 
@@ -18,10 +17,10 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {inst rho : Ar
   {first claim : KeccakClaimW} {m0 : MachineData} {x : OpenData}
 
 /-- The window loops leave the two rows, the completed transcript, and the final check's operands. -/
-theorem windows_run (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s inst first claim rho m0)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b23Offset))
+theorem windows_run (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpec) (h : PreOk a s inst first claim rho m0)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b18Offset))
     (h0 : WindowInput a inst first claim x m0 st.data) :
-    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b36Offset) ∧
+    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b37Offset) ∧
       CheckInput a inst first claim rho x m0 u.data) st := by
   let xs := x.slotWeights inst
   let initRow := x.committedRow inst first
@@ -31,19 +30,19 @@ theorem windows_run (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s inst fi
   have hfinal : rows 21 = x.windowed inst first rho := rfl
   have hslots := slots_size h0.ready
   let rec loop (v : Nat) (hv : v < 21) (u : MachineState)
-      (hpU : u.pc = Host.addrOf (k + b23Offset)) (hb : Body m0 u.data) (hr : EntryRegs m0 u.data v)
+      (hpU : u.pc = Host.addrOf (k + b18Offset)) (hb : Body m0 u.data) (hr : EntryRegs m0 u.data v)
       (hso : NativeRustcVm.SameOutside st.data.dmem u.data.dmem (Changed m0 temporaries))
       (hk : Kept st.data.dmem u.data.dmem) (hrow : EWsAt u.data.dmem (committedA m0) (rows v).toList) :
-      Eventually (step1 Host.exe) (fun t ↦ t.pc = Host.addrOf (k + b36Offset) ∧ CheckInput a inst first claim rho x m0 t.data) u := by
+      Eventually (step1 Host.exe) (fun t ↦ t.pc = Host.addrOf (k + b37Offset) ∧ CheckInput a inst first claim rho x m0 t.data) u := by
     let w := firstWindow v
     let row1 := advance x.gamma rho xs (rows v) v w
-    refine (run_first hp hmul h hv hpU hb hr h0 hso (hsize v) hrow).bind fun u1 ⟨hp1, hb1, ht1, hr1, hs1, hk1⟩ ↦ ?_
+    refine (run_first hp hmul hkmul h hv hpU hb hr h0 hso (hsize v) hrow).bind fun u1 ⟨hp1, hb1, ht1, hr1, hs1, hk1⟩ ↦ ?_
     have hs01 := hso.trans' hs1
     have hsPtr := keep_fixed h hs01 (by decide) (by decide) h0.slotsPtr
     have hcPtr := keep_fixed h hs01 (by decide) (by decide) h0.ready.committedPtr
     have hxs := keep_slots h hs01 hslots h0.slotsAt
     have hrow1 : row1.size = 64 := (advance_size ..).trans (hsize v)
-    refine (second_run hp hmul h hv hp1 hb1 ht1 hsPtr hcPtr hxs hslots hr1 hrow1).bind
+    refine (second_run hp hmul hkmul h hv hp1 hb1 hxs hslots hsPtr hcPtr ht1 hrow1 hr1).bind
       fun u2 ⟨hp2, hb2, hn2, hr2, hs2, hk2⟩ ↦ ?_
     have hs02 := hs01.trans' hs2
     have hk02 := kept_trans hk (kept_trans hk1 hk2)
@@ -57,13 +56,13 @@ theorem windows_run (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s inst fi
     have hrow3 : EWsAt u3.data.dmem (committedA m0) (rows (v + 1)).toList := by rw [he]; exact hr2'
     by_cases hdone : v + 1 = 21
     · rw [ite_eq_left hdone] at ht3
-      obtain ⟨hp3, h15, h12, hbp, h13⟩ := ht3
+      obtain ⟨hp3, h15, hbp, h13⟩ := ht3
       rw [hdone, hfinal] at hrow3
-      exact .done _ ⟨hp3, keep_ready h h0.ready hb3 hk03 hs03, hrow3, h15, h12, hbp, h13⟩
+      exact .done _ ⟨hp3, keep_ready h h0.ready hb3 hk03 hs03, hrow3, h15, hbp, h13⟩
     · rw [ite_eq_right hdone] at ht3
       exact loop (v + 1) (by omega) u3 ht3.1 hb3 ht3.2 hs03 hk03 hrow3
   termination_by 21 - v
-  exact loop 0 (by decide) st hpc h0.ready.body ⟨h0.rax, h0.rcx, h0.rbx⟩ (fun _ _ ↦ rfl)
+  exact loop 0 (by decide) st hpc h0.ready.body ⟨h0.rax, h0.r14, h0.r12⟩ (fun _ _ ↦ rfl)
     (fun _ hq ↦ hq) h0.committed
 
 end

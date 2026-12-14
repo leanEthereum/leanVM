@@ -1,174 +1,150 @@
 module
 
 public import NativeRustcVmX64.Whir.GlueLevel.First
-public import NativeRustcVmX64.Code.Vm.BufU64x230Extend.Names
-
-/-!
-# `glue_level`: the second glued claim's header and queries (x86-64)
-
-`b6` counts the first glued claim and checks the count; `b7` writes the second glued claim's
-header and calls `Buf<u64, 230>::extend` for its queries; `b8` checks its `Some`. At `b9`
-(`AtB9`): the template `t8`, the first glued claim's point and the second's queries.
--/
 
 namespace NativeRustcVmX64.Whir.GlueLevel
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeRustcVmX64.Whir.Rows
-open NativeVm.Model NativeRustcVm.Whir NativeRustcVmX64.Vm.GlueLevel
-open NativeRustcVm (WordAt EWAt BufEWAt BufWordsAt)
-open NativeRustcVm.Transcript (off off_off off_zero toNat_off)
-
-@[expose] public section
-
-/-- The queries. -/
-abbrev qsOf (m0 : MachineData) : List UInt64 :=
-  NativeRustcVm.wordsOf m0.dmem (stackArg m0 2) (stackArg m0 3).toNat
-
-/-- **At `b9`**: the template `t8`, the first glued claim's point, the second's queries. -/
-structure AtB9 [Host] (s : WhirStateW) (m0 : MachineData) (k : Nat) (st : MachineState) :
-    Prop where
-  at9 : At s m0 k NativeRustcVmX64.Vm.GlueLevel.b9Offset wrAll t8 (vA s m0) st
-  pt : BufEWAt st.data.dmem (off (pOf m0) (o1 s.glued.size + 40)) stackCap
-    (slice m0 (reg m0 .r8) (reg m0 .r9)).toList
-  qs : BufWordsAt st.data.dmem (off (pOf m0) (o2 s.glued.size + 528)) queryCap (qsOf m0)
-
-end
+open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Whir
+open NativeRustcVm.Transcript NativeRustcVmX64.Transcript
+open NativeRustcVmX64.Vm.GlueLevel NativeRustcVmX64.Whir.Levels
+open NativeRustcVm (EWAt BufEWAt BufWordsAt WordAt ewOf InAny Region)
+open NativeRustcVm.Layout (Same)
+open NativeRustcVmX64.Arrays (inRange_add not_inRange_of_apart)
 
 public section
 
-variable {s : WhirStateW} {m0 : MachineData}
+variable {s : WhirStateW} {p : Array EW} {qs : Array UInt64} {m0 mc d d' : MachineData}
 
-theorem pre_qs (hpre : GlueLevelPre s m0) :
-    WhirIn m0 (stackArg m0 2) (8 * (stackArg m0 3).toNat) glueLevelStack ∧
-      Apart (pOf m0) stateBytes (stackArg m0 2) (8 * (stackArg m0 3).toNat) ∧
-      (stackArg m0 3).toNat ≤ queryCap := by
-  obtain ⟨-, -, -, -, -, -, hq, -, -, -, hw, -, -, -, ha, -⟩ := hpre
-  exact ⟨hw, ha, hq⟩
+abbrev claim1 (s : WhirStateW) (m0 : MachineData) := s.claim + prod1 m0
+abbrev prod2 (m0 : MachineData) := (lam m0).square.mul (input m0 .rcx)
+
+structure H3 (s : WhirStateW) (p : Array EW) (qs : Array UInt64) (m0 d : MachineData) : Prop where
+  frame : Fr m0 8 d
+  same : Changes m0 d
+  work : WhirStateAt d.dmem (pOf m0) (staged s p qs m0)
+  count : reg d .r12 = countW s
+  ptr : reg d .r15 = pOf m0
+  batch : WordAt d.dmem (loc m0 8) (.ofBitVec (reg m0 .rcx))
+  c0 : reg d .r13 = (claim1 s m0).c0.toBitVec
+  c1 : reg d .rbp = (claim1 s m0).c1.toBitVec
+  c2 : reg d .rbx = (claim1 s m0).c2.toBitVec
+  square : EWAt d.dmem (loc m0 16) (lam m0).square
+
+structure H4 (s : WhirStateW) (p : Array EW) (qs : Array UInt64) (m0 d : MachineData) : Prop where
+  frame : Fr m0 8 d
+  same : Changes m0 d
+  work : WhirStateAt d.dmem (pOf m0) (staged s p qs m0)
+  count : reg d .r12 = countW s
+  ptr : reg d .r15 = pOf m0
+  c0 : reg d .r13 = (claim1 s m0).c0.toBitVec
+  c1 : reg d .rbp = (claim1 s m0).c1.toBitVec
+  c2 : reg d .rbx = (claim1 s m0).c2.toBitVec
+  prod : EWAt d.dmem (loc m0 40) (prod2 m0)
+
+private theorem return_block (c : Ctx s p qs m0) (h : Changes m0 d)
+    (hs : SameOutside d.dmem mc.dmem (InRange (base m0) 8)) :
+    Changes m0 mc ∧ Same d.dmem mc.dmem (pOf m0) stateBytes := by
+  have hw : ∀ q, InRange (base m0) 8 q → InRange (stackBelow m0 glueLevelStack) glueLevelStack q := by
+    rintro q hh
+    obtain ⟨j,hj,rfl⟩ := NativeRustcVm.InRange.exists hh
+    exact c.frame_range (by omega)
+  exact ⟨fun q hq ↦ (hs _ (fun h' ↦ hq (.inr (hw _ h')))).trans (h q hq), fun j hj ↦ hs _ fun hh ↦
+    c.state_stack_apart (o := 0) (by simp) hj (by rw [off_zero]; exact hw _ hh)⟩
+
+private theorem keep_local (c : Ctx s p qs m0) {o n : Nat} (ho : 8 ≤ o) (hn : o + n ≤ 112)
+    (hs : SameOutside d.dmem d'.dmem (InRange (base m0) 8)) : Same d.dmem d'.dmem (loc m0 o) n := by
+  intro j hj
+  apply hs
+  rw [off_add]
+  exact Arrays.not_inRange_above (by omega) (by
+    have hp : NativeRustcVm.NoWrap (base m0) 120 :=
+      noWrap_stackBelow (Arrays.stackOk_mono c.stack (by decide : 112 ≤ glueLevelStack))
+    unfold NativeRustcVm.NoWrap at hp
+    omega)
 
 variable [Host] {k : Nat}
 
-/-- **From `b6` to `b9`.** -/
-theorem second_step (hp : Placed code k)
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufU64x230Extend.entryLabel) (BufU64ExtendPre 230) (BufU64ExtendPost 230))
-    (hpre : GlueLevelPre s m0) {st : MachineState} (h : AtB6 s m0 k st) :
-    Eventually (step1 Host.exe) (AtB9 s m0 k) st := by
-  obtain ⟨⟨hpc, hB⟩, hc6, hpt6⟩ := h
-  obtain ⟨m6, pc6⟩ := st
-  simp only at hpc hB hc6 hpt6
-  subst hpc
-  have hl := lay hpre
-  have hpnw := pre_pnw hpre
-  have hn := pre_size hpre
-  obtain ⟨⟨⟨hqm, hqw⟩, hqs⟩, hqa, hqn⟩ := pre_qs hpre
-  have hw6 : WordAt m6.dmem (off (pOf m0) 504) s.glued.size.toUInt64 :=
-    wordAt_keep0 hc6 le_rfl (pre_st hpre).glued_len
-  have hcnt : ∀ ret, (envG s m0 m6 (vA s m0) ret).load 3 0 8 = BitVec.ofNat 64 s.glued.size :=
-    fun ret ↦ ldW (wordAt_add0 hw6)
-  -- `b6`: the count
-  refine jumpStepA hl hB (b6_in_code.trans hp.1 (by simp [b6])) run_b6 (fun _ h ↦ by cases h)
-    ([1, 3, 4].contains ·) (sub_of _ (by simp)) (by rw [rs_sizes]; rfl) (T' := t7)
-    (vals' := vA s m0) rfl rfl (fun ret ↦ by vtac0 <;> (rw [hcnt ret]; rfl)) (by rw [rs_sizes]; rfl) rfl rfl t7_al
-    (fun _ _ _ _ hx ↦ by rw [show t7.bounds = [] from rfl] at hx; cases hx)
-    fun st7 hpc7 hB7 _ hloc7 ↦ ?_
-  simp only [PcOk] at hpc7
-  rw [above_false (by
-    show ((envG s m0 m6 (vA s m0) 0).load 3 0 8 + BitVec.ofNat 64 1).toNat ≤ 9
-    rw [hcnt, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-    omega)] at hpc7
-  obtain ⟨d7, pc7⟩ := st7
-  simp only at hpc7 hB7 hloc7
-  subst hpc7
-  rw [show k + NativeRustcVmX64.Vm.GlueLevel.b6Offset + b6.length = k + NativeRustcVmX64.Vm.GlueLevel.b7Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.GlueLevel.b6_next]]
-  have hpt7 := bufEWAt_keep0 (keep_reg hpre hloc7 rs_4 rfl) (by decide) hpt6
-  have hr7 := reg_info hpre rs_6
-  -- `b7`: the second glued claim's header, `extend` of its queries
-  refine callStepA hl hB7 (b7_in_code.trans hp.1 (by simp [b7])) run_b7
-    ([1, 3, 4, 6, 7].contains ·) (sub_of _ (by simp)) (by rw [rs_sizes]; rfl) rfl hext
-    (S := bufU64ExtendStack) (by decide)
-    (W := InRange (off (pOf m0) (o2 s.glued.size + 528)) 1848) ?_ ?_
-    (fun q hq ↦ ⟨6, _, by decide, rs_6, hq⟩) (T' := t8) (vals' := vA s m0) rfl rfl
-    (fun ret ↦ by vtac0) (fun i hi ↦ by cases hi) (fun i hi ↦ by cases hi)
-    (fun mc ret ↦ hl.notW rs_6 (by rfl) mc _ ret) (by rw [rs_sizes]; rfl) rfl rfl t8_al
-    (fun _ _ _ _ hx ↦ by rw [show t8.bounds = [] from rfl] at hx; cases hx)
-    fun st8 hpc8 hB8 hex hloc8 ↦ ?_
-  · -- the precondition of `extend`
-    intro mc hm hk hst
-    have hrdi : reg mc .rdi = off (pOf m0) (o2 s.glued.size + 528) :=
-      (hm.regs .rdi _ rfl).trans (by addr_tac)
-    have hrsi : reg mc .rsi = stackArg m0 2 :=
-      (hm.regs .rsi _ rfl).trans (hl.loadArg hB7.same (i := 2) (by decide))
-    have hrdx : reg mc .rdx = stackArg m0 3 :=
-      (hm.regs .rdx _ rfl).trans (hl.loadArg hB7.same (i := 3) (by decide))
-    have hrsp : rspOf mc = stackBelow m0 96 := (hm.regs .rsp _ rfl).trans (by
-      show stackBelow m0 96 + BitVec.ofInt 64 0 = _
-      simp)
-    have hw0 : WordAt mc.dmem (reg mc .rdi) 0 := by
-      have := NativeRustcVmX64.Transcript.wordAt_write hm (r := 7) (o := 0)
-        (b := off (pOf m0) (o2 s.glued.size + 528)) (sz := 1848) rfl (by decide)
-        (v := .lit 0) (by decide)
-      rw [hrdi, ← off_zero (off (pOf m0) (o2 s.glued.size + 528))]
-      exact this
-    refine ⟨hst, by rw [NativeRustcVm.wordOf_of_wordAt hw0]; decide, ?_, ?_, ?_, ?_⟩
-    · rw [hrdi]
-      exact ⟨fun j hj ↦ hk _ (hr7.1 j hj), hr7.2.1⟩
-    · rw [hrsi, hrdx]
-      exact ⟨fun j hj ↦ hk _ (hqm j hj), hqw⟩
-    · rw [hrdi, hrsi, hrdx]
-      exact apart_off_of hpnw (by decide) (by unfold stateBytes o2; omega) hqa
-    · rw [hrdi]
-      exact offStack_call hpre hrsp (by have := hr7.2.2; unfold Apart at this ⊢; omega)
-        (by decide)
-  · -- its frame
-    intro mc m' hm hq
-    have hrdi : reg mc .rdi = off (pOf m0) (o2 s.glued.size + 528) :=
-      (hm.regs .rdi _ rfl).trans (by addr_tac)
-    refine ⟨fun q hq' ↦ hq.2.1 q fun h ↦ hq' (h.elim (fun h1 ↦ .inr ?_) .inl), hq.2.2⟩
-    rw [hrdi] at h1
-    exact h1
-  -- `b8`: `extend`'s `Some`
-  obtain ⟨mc, hm, hlocm, hq⟩ := hex
-  have hrdi : reg mc .rdi = off (pOf m0) (o2 s.glued.size + 528) :=
-    (hm.regs .rdi _ rfl).trans (by addr_tac)
-  have hrsi : reg mc .rsi = stackArg m0 2 :=
-    (hm.regs .rsi _ rfl).trans (hl.loadArg hB7.same (i := 2) (by decide))
-  have hrdx : reg mc .rdx = stackArg m0 3 :=
-    (hm.regs .rdx _ rfl).trans (hl.loadArg hB7.same (i := 3) (by decide))
-  have hw0 : WordAt mc.dmem (reg mc .rdi) 0 := by
-    have := NativeRustcVmX64.Transcript.wordAt_write hm (r := 7) (o := 0)
-      (b := off (pOf m0) (o2 s.glued.size + 528)) (sz := 1848) rfl (by decide)
-      (v := .lit 0) (by decide)
-    rw [hrdi, ← off_zero (off (pOf m0) (o2 s.glued.size + 528))]
-    exact this
-  have hpost := hq.1
-  have hfit : (0 : UInt64).toNat + (reg mc .rdx).toNat ≤ 230 := by
-    rw [hrdx]; unfold queryCap at hqn; simp only [UInt64.toNat_zero]; omega
-  rw [NativeRustcVm.wordOf_of_wordAt hw0, ite_eq_left hfit] at hpost
-  obtain ⟨hal8, hbuf⟩ := hpost
-  have hnil : NativeRustcVm.bufWordsOf mc.dmem (reg mc .rdi) = [] := by
-    unfold NativeRustcVm.bufWordsOf
-    rw [NativeRustcVm.wordOf_of_wordAt hw0]
-    rfl
-  have hws : NativeRustcVm.wordsOf mc.dmem (reg mc .rsi) (reg mc .rdx).toNat = qsOf m0 := by
-    rw [hrsi, hrdx]
-    exact NativeRustcVm.wordsOf_congr (same_trans
-      (keep_out hpre hB7.same hqw hqs hqa) (keep_out hpre hlocm hqw hqs hqa))
-  rw [hnil, hws, List.nil_append, hrdi] at hbuf
-  obtain ⟨d8, pc8⟩ := st8
-  simp only at hpc8 hB8 hloc8 hal8 hbuf
-  subst hpc8
-  rw [show k + NativeRustcVmX64.Vm.GlueLevel.b7Offset + b7.length = k + NativeRustcVmX64.Vm.GlueLevel.b8Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.GlueLevel.b7_next]]
-  refine jumpStepA hl hB8 (b8_in_code.trans hp.1 (by simp [b8])) run_b8 (fun _ h ↦ by cases h)
-    ([1, 3, 4, 6].contains ·) (sub_of _ (by simp)) (by rw [rs_sizes]; rfl) (T' := t8) (vals' := vA s m0)
-    rfl rfl (fun ret ↦ by vtac0) (by rw [rs_sizes]; rfl) rfl rfl t8_al
-    (fun _ _ _ _ hx ↦ by rw [show t8.bounds = [] from rfl] at hx; cases hx)
-    fun st9 hpc9 hB9 _ hloc9 ↦ .done _ ⟨⟨?_, hB9⟩, ?_, ?_⟩
-  · simp only [PcOk] at hpc9
-    rw [al_false (by unfold boolRet at hal8; exact hal8)] at hpc9
-    exact hpc9
-  · exact bufEWAt_keep0 (same_trans (keep_reg hpre hloc8 rs_4 rfl)
-      (keep_reg hpre hloc9 rs_4 rfl)) (by decide) hpt7
-  · exact bufWordsAt_keep0 (keep_reg hpre hloc9 rs_6 rfl) (by decide) hbuf
+set_option linter.concreteInstances false in
+/-- Accumulate the first product in the saved registers and square λ. -/
+theorem second (hp : Placed code k)
+    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b2Offset))
+    (c : Ctx s p qs m0) (h : H2 s p qs m0 st.data) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧ H3 s p qs m0 st.data) st := by
+  let E := frameEnv m0 st.data 112 [] (fun _ ↦ 0) (Host.addrOf (k+b2Offset+b2.length)).toBitVec
+  have wf : E.WF := c.frame h.frame.kept (by simp) (by simp)
+  have hm : Match E t2 st.data := match_ofMachine ⟨rfl,trivial⟩ ⟨h.frame.rsp_eval,trivial⟩ trivial trivial trivial
+  have hL := loads (env := E) (r := 0) (o := 16) (x := prod1 m0) h.prod
+  refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 wf (fun _ _ ↦ rfl) hpc hm fun mc hm hpc ↦ ?_
+  have fr : Fr m0 0 mc.data := h.frame.of_block wf hm (by decide) slots_le
+  have hs : SameOutside st.data.dmem mc.data.dmem (InRange (base m0) 8) :=
+    sameOutside_low wf hm (r := 0) rfl (by decide) (by decide)
+  have ⟨hc, hw⟩ := return_block c h.same hs
+  have hdi : reg mc.data .rdi = loc m0 16 := hm.regs .rdi _ rfl
+  have hsi : reg mc.data .rsi = reg m0 .rsi := (hm.regs .rsi _ rfl).trans h.lambda
+  have hp0 : EWSquarePre mc.data := ⟨c.callee_stack fr (by decide),
+    by rw [hdi]; exact c.local_in fr (by decide) (by decide) (by decide),
+    by rw [hsi]; exact c.ext_in fr (by decide) (by simp)⟩
+  refine call_then hpc hsq hp0 fun d hpc hrsp ⟨hE, hc', sv⟩ ↦ ?_
+  rw [hdi, hsi, c.old_input hc (by simp : Reg64.rsi ∈ [.rsi,.rdx,.rcx])] at hE
+  rw [hdi] at hc'
+  obtain ⟨fr', hs', hw'⟩ := c.field_after fr hc (by decide) (by decide) (by decide) hrsp sv hc'
+  have he0 : E.regs .r13 = s.claim.c0.toBitVec := h.c0
+  have he1 : E.regs .rbp = s.claim.c1.toBitVec := h.c1
+  have he2 : E.regs .rbx = s.claim.c2.toBitVec := h.c2
+  have hl1 : E.load 0 24 8 = (prod1 m0).c1.toBitVec := hL.2.1
+  have hl2 : E.load 0 32 8 = (prod1 m0).c2.toBitVec := hL.2.2
+  refine .done _ ⟨hpc.trans (congrArg Host.addrOf (by rw [Nat.add_assoc, b2_next])), fr', hs',
+    staged_same c h.work (fun j hj ↦ (hw' j hj).trans (hw j hj)),
+    (sv.1 .r12 rfl).trans ((hm.regs .r12 _ rfl).trans h.count),
+    (sv.1 .r15 rfl).trans ((hm.regs .r15 _ rfl).trans h.ptr), ?_, ?_, ?_, ?_, hE⟩
+  · exact keep_batch c fr (by decide) (by decide) (by decide) hc'
+      (NativeRustcVm.Layout.WordAt.of_same h.batch (keep_local c (by decide) (by decide) hs) le_rfl)
+  · change d.data.regs.get64 .r13 = _
+    rw [sv.1 .r13 rfl, hm.regs .r13 _ rfl]
+    simp [Sym.eval, BinOp.apply, low_W64, ext_W64, hL.1, he0, claim1, ew_xor]
+  · change d.data.regs.get64 .rbp = _
+    rw [sv.1 .rbp rfl, hm.regs .rbp _ rfl]
+    simp [Sym.eval, BinOp.apply, low_W64, ext_W64, hl1, he1, claim1, ew_xor]
+  · change d.data.regs.get64 .rbx = _
+    rw [sv.1 .rbx rfl, hm.regs .rbx _ rfl]
+    simp [Sym.eval, BinOp.apply, low_W64, ext_W64, hl2, he2, claim1, ew_xor]
+
+set_option linter.concreteInstances false in
+/-- Compute λ² times the row batch. -/
+theorem third (hp : Placed code k)
+    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
+    (c : Ctx s p qs m0) (h : H3 s p qs m0 st.data) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b4Offset) ∧ H4 s p qs m0 st.data) st := by
+  let E := frameEnv m0 st.data 112 [] (fun _ ↦ 0) (Host.addrOf (k+b3Offset+b3.length)).toBitVec
+  have wf : E.WF := c.frame h.frame.kept (by simp) (by simp)
+  have hm : Match E t3 st.data := match_ofMachine ⟨rfl,trivial⟩ ⟨h.frame.rsp_eval,trivial⟩ trivial trivial trivial
+  have hL : E.load 0 8 8 = reg m0 .rcx := load_ofMachine (n := 120) rfl h.batch
+  refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 wf (fun _ _ ↦ rfl) hpc hm fun mc hm hpc ↦ ?_
+  have fr : Fr m0 0 mc.data := h.frame.of_block wf hm (by decide) slots_le
+  have hs : SameOutside st.data.dmem mc.data.dmem (InRange (base m0) 8) :=
+    sameOutside_low wf hm (r := 0) rfl (by decide) (by decide)
+  have ⟨hc, hw⟩ := return_block c h.same hs
+  have hdi : reg mc.data .rdi = loc m0 40 := hm.regs .rdi _ rfl
+  have hsi : reg mc.data .rsi = loc m0 16 := hm.regs .rsi _ rfl
+  have hdx : reg mc.data .rdx = reg m0 .rcx := (hm.regs .rdx _ rfl).trans hL
+  have hsquare := NativeRustcVm.Layout.EWAt.of_same h.square (keep_local c (by decide) (by decide) hs) (n := 24) (by decide)
+  have hp0 : EWMulPre mc.data := ⟨c.callee_stack fr (by decide),
+    by rw [hdi]; exact c.local_in fr (by decide) (by decide) (by decide),
+    by rw [hsi]; exact c.local_in fr (by decide) (by decide) (by decide),
+    by rw [hdx]; exact c.ext_in fr (by decide) (by simp)⟩
+  refine call_then hpc hmul hp0 fun d hpc hrsp ⟨hE, hc', sv⟩ ↦ ?_
+  rw [hdi, hsi, hdx, NativeRustcVm.ewOf_of_ewAt hsquare, c.old_input hc (by simp : Reg64.rcx ∈ [.rsi,.rdx,.rcx])] at hE
+  rw [hdi] at hc'
+  obtain ⟨fr', hs', hw'⟩ := c.field_after fr hc (by decide) (by decide) (by decide) hrsp sv hc'
+  exact .done _ ⟨hpc.trans (congrArg Host.addrOf (by rw [Nat.add_assoc, b3_next])), fr', hs',
+    staged_same c h.work (fun j hj ↦ (hw' j hj).trans (hw j hj)),
+    (sv.1 .r12 rfl).trans ((hm.regs .r12 _ rfl).trans h.count),
+    (sv.1 .r15 rfl).trans ((hm.regs .r15 _ rfl).trans h.ptr),
+    (sv.1 .r13 rfl).trans ((hm.regs .r13 _ rfl).trans h.c0),
+    (sv.1 .rbp rfl).trans ((hm.regs .rbp _ rfl).trans h.c1),
+    (sv.1 .rbx rfl).trans ((hm.regs .rbx _ rfl).trans h.c2), hE⟩
 
 end
-
 end NativeRustcVmX64.Whir.GlueLevel

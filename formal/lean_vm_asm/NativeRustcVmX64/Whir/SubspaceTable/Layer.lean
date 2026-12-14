@@ -5,8 +5,8 @@ public import NativeRustcVmX64.Whir.SubspaceTable.Init
 /-!
 # `subspace_table`'s layer initialization (x86-64)
 
-`vturn`: eight layer words set (`b7`); `tturn`: one word (`b10`); `tail`: from `b8` or `b9` with
-the first `μ - μ % 8` words set, the rest, to `Init μ` at `b11`.
+`vturn`: eight layer words set (`b5`); `tturn`: one word (`b8`); `tail`: from `b7` with
+the first `μ - μ % 8` words set, the rest, to `Init μ` at `b9`.
 -/
 
 namespace NativeRustcVmX64.Whir.SubspaceTable
@@ -44,11 +44,11 @@ theorem mul8' (a : Nat) : BitVec.ofNat 64 a * BitVec.ofNat 64 8 = BitVec.ofNat 6
 
 variable [Host] {k : Nat}
 
-/-- **Eight layer words** (`b7`). -/
+/-- **Eight layer words** (`b5`). -/
 theorem vturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0) {d : Nat}
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b7Offset)) (hI : VInv m0 d st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b7Offset) ∧ VInv m0 (d + 8) s.data) ∨
-      (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b8Offset) ∧ Init m0 (muOf m0 / 8 * 8) s.data ∧
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b5Offset)) (hI : VInv m0 d st.data) :
+    Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b5Offset) ∧ VInv m0 (d + 8) s.data) ∨
+      (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b6Offset) ∧ Init m0 (muOf m0 / 8 * 8) s.data ∧
         reg s.data .r15 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * (muOf m0 / 8 * 8)) ∧
         reg s.data .rdx = BitVec.ofNat 64 (muOf m0 / 8 * 8) ∧
         reg s.data .rax = BitVec.ofNat 64 (muOf m0 % 8))) st := by
@@ -72,8 +72,8 @@ theorem vturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
       ⟨show reg st.data .r15 = _ + BitVec.ofInt 64 0 by
           rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]; exact hI.r15, trivial⟩
       trivial trivial trivial
-  refine exec_at (hb7 hp) run_b7 hwf (by intro l h; cases h) hpc hm fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨⟨hk1, hw1⟩, hv1⟩ := after_eq run_b7 ▸ b7_write
+  refine exec_at (hb5 hp) run_b5 hwf (by intro l h; cases h) hpc hm fun st1 hm1 hpc1 ↦ ?_
+  obtain ⟨⟨hk1, hw1⟩, hv1⟩ := after_eq run_b5 ▸ b5_write
   have hfr1 : Fr m0 st1.data := hfr.of_write hm hm1 hwf rfl hk1 (r := 0) rfl le_rfl hw1
     (fun p h ↦ .inr (inRange_stack_of hS hF (L := 800) (by decide) (by omega) h))
     (slot_not_in hS hF (by omega) (by omega) hsl)
@@ -95,7 +95,7 @@ theorem vturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
       rw [show 552 + 8 * d + 8 * i = 552 + 8 * (d + i) by omega] at this
       rw [addr_add]
       exact this
-  have e1 : ∀ R ∈ [Reg64.rax, .rsi, .r14], reg st1.data R = reg st.data R := by
+  have e1 : ∀ R ∈ [Reg64.rax, .rsi, .rbx], reg st1.data R = reg st.data R := by
     intro R hR
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hR
     rcases hR with rfl | rfl | rfl <;> exact Match.reg_eq hm hm1 rfl rfl
@@ -107,7 +107,7 @@ theorem vturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
       rw [inRange_fb_iff hS hF (by omega) (by omega) (by omega)]
       omega
   have hinit : Init m0 (d + 8) st1.data :=
-    ⟨hfr1, hout1, hlayer, (e1 .r14 (by simp)).trans hI.init.r14, hmu⟩
+    ⟨hfr1, hout1, hlayer, (e1 .rbx (by simp)).trans hI.init.rbx, hmu⟩
   have hr15 : reg st1.data .r15 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * (d + 8)) := by
     refine (hm1.regs .r15 _ rfl).trans ?_
     show fbOf m0 + BitVec.ofNat 64 (552 + 8 * d) + BitVec.ofInt 64 64 = _
@@ -132,14 +132,14 @@ theorem vturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
     rw [hlast, Nat.add_comm 8 d]
     exact hinit
   · refine .done _ (.inl ⟨(hT (by rw [Bool.not_eq_true', decide_eq_false_iff_not]; omega)).trans
-      (hp.label NativeRustcVmX64.Vm.SubspaceTable.label_7_at), hinit, by omega, by omega, hr15, hrdx,
+      (hp.label NativeRustcVmX64.Vm.SubspaceTable.label_4_at), hinit, by omega, by omega, hr15, hrdx,
       (e1 .rsi (by simp)).trans hI.rsi, (e1 .rax (by simp)).trans hI.rax⟩)
 
-/-- **One layer word** (`b10`). -/
+/-- **One layer word** (`b8`). -/
 theorem tturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0) {s : Nat}
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b10Offset)) (hI : TInv m0 s st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ (s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b10Offset) ∧ TInv m0 (s + 1) s'.data) ∨
-      (s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b11Offset) ∧ Init m0 (muOf m0) s'.data)) st := by
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b8Offset)) (hI : TInv m0 s st.data) :
+    Eventually (step1 Host.exe) (fun s' ↦ (s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b8Offset) ∧ TInv m0 (s + 1) s'.data) ∨
+      (s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b9Offset) ∧ Init m0 (muOf m0) s'.data)) st := by
   obtain ⟨hS, hout, _⟩ := hpre
   obtain ⟨hF, -, -, -⟩ := stack_le
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
@@ -164,8 +164,8 @@ theorem tturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
         show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
       congr 2
       omega, trivial⟩
-  refine exec_at (hb10 hp) run_b10 hwf (by intro l h; cases h) hpc hm fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨⟨hk1, hw1⟩, hv1⟩ := after_eq run_b10 ▸ b10_write
+  refine exec_at (hb8 hp) run_b8 hwf (by intro l h; cases h) hpc hm fun st1 hm1 hpc1 ↦ ?_
+  obtain ⟨⟨hk1, hw1⟩, hv1⟩ := after_eq run_b8 ▸ b8_write
   have hfr1 : Fr m0 st1.data := hfr.of_write hm hm1 hwf rfl hk1 (r := 0) rfl le_rfl hw1
     (fun p h ↦ .inr (inRange_stack_of hS hF (L := 800) (by decide) (by omega) h))
     (slot_not_in hS hF (by omega) (by omega) hsl)
@@ -189,7 +189,7 @@ theorem tturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
           muOf m0 / 8 * 8 + s by omega] at this
       rw [show i = 0 by omega, Nat.add_zero, addr_add]
       exact this
-  have e1 : ∀ R ∈ [Reg64.rax, .rdx, .r14, .r15], reg st1.data R = reg st.data R := by
+  have e1 : ∀ R ∈ [Reg64.rax, .rdx, .rbx, .r15], reg st1.data R = reg st.data R := by
     intro R hR
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hR
     rcases hR with rfl | rfl | rfl | rfl <;> exact Match.reg_eq hm hm1 rfl rfl
@@ -201,7 +201,7 @@ theorem tturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
       rw [inRange_fb_iff hS hF (by omega) (by omega) (by omega)]
       omega
   have hinit : Init m0 (muOf m0 / 8 * 8 + (s + 1)) st1.data :=
-    ⟨hfr1, hout1, hlayer, (e1 .r14 (by simp)).trans hI.init.r14, hmu⟩
+    ⟨hfr1, hout1, hlayer, (e1 .rbx (by simp)).trans hI.init.rbx, hmu⟩
   simp only [PcOk] at hpc1
   rw [eval_not, eval_cmp_eq, eval_add, eval_lit, eval_reg, eval_reg, Env.ofMachine_regs,
     Env.ofMachine_regs, show st.data.regs.get64 .rax = _ from hI.rax,
@@ -213,7 +213,7 @@ theorem tturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
       rfl, ?_⟩)
     exact (show muOf m0 / 8 * 8 + (s + 1) = muOf m0 by omega) ▸ hinit
   · refine .done _ (.inl ⟨(hT (by rw [Bool.not_eq_true', decide_eq_false_iff_not]; omega)).trans
-      (hp.label NativeRustcVmX64.Vm.SubspaceTable.label_10_at), hinit, by omega, (e1 .r15 (by simp)).trans hI.r15,
+      (hp.label NativeRustcVmX64.Vm.SubspaceTable.label_7_at), hinit, by omega, (e1 .r15 (by simp)).trans hI.r15,
       (e1 .rdx (by simp)).trans hI.rdx, ?_, (e1 .rax (by simp)).trans hI.rax⟩)
     refine (hm1.regs .rsi _ rfl).trans ?_
     rw [eval_add, eval_lit, eval_reg, Env.ofMachine_regs, show st.data.regs.get64 .rsi = _ from

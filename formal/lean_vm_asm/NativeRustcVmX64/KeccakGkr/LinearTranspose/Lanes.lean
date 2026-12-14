@@ -31,8 +31,8 @@ structure Head (m0 : MachineData) (ws : Array EW) (l : Nat) (st : MachineData) :
   ctx : Ctx m0 st
   l_lt : l < 25
   r13 : reg st .r13 = BitVec.ofNat 64 l
-  rbp : reg st .rbp = off (gA m0) (24 + 1024 * l)
-  r15 : reg st .r15 = gA m0
+  r15 : reg st .r15 = off (gA m0) (1536 * l)
+  rbp : reg st .rbp = gA m0
   rbx : reg st .rbx = oA m0
   g : ElemsAt st.dmem (gA m0) (gF ws) (64 * l)
 
@@ -42,18 +42,18 @@ structure CopyHead (m0 : MachineData) (ws : Array EW) (l t : Nat) (st : MachineD
   l_lt : l < 25
   t_lt : t < 32
   r13 : reg st .r13 = BitVec.ofNat 64 l
-  rbp : reg st .rbp = off (gA m0) (24 + 1024 * l)
-  r15 : reg st .r15 = gA m0
+  r15 : reg st .r15 = off (gA m0) (1536 * l)
+  rbp : reg st .rbp = gA m0
   rbx : reg st .rbx = oA m0
-  rax : reg st .rax = off (wA m0) (1024 * keccakPi l)
+  rax : reg st .rax = off (wA m0) (1536 * keccakPi l)
   rcx : reg st .rcx = BitVec.ofNat 64 (rho l + 2 * t)
-  rdx : reg st .rdx = BitVec.ofNat 64 (32 * t)
+  rdx : reg st .rdx = BitVec.ofNat 64 (48 * t)
   g : ElemsAt st.dmem (gA m0) (gF ws) (64 * l + 2 * t)
 
 /-- **`g` complete**. -/
 structure GDone (m0 : MachineData) (ws : Array EW) (st : MachineData) : Prop where
   ctx : Ctx m0 st
-  r15 : reg st .r15 = gA m0
+  rbp : reg st .rbp = gA m0
   rbx : reg st .rbx = oA m0
   g : ElemsAt st.dmem (gA m0) (gF ws) 1600
 
@@ -107,10 +107,10 @@ theorem entry (hp : Placed code k) (h : PreOk m0 ws) :
       (NativeRustcVm.InRange (stackBelow m0 64) 64) :=
     sameOutside_low hwf0 hm1 (r := 0) rfl (by decide) hws1
   refine ⟨⟨hf1, fun q hq ↦ hs1 q fun h' ↦ hq (frame_out h'), hm1.regs .r12 _ hr12,
-    hm1.regs .r14 _ hr14⟩, by decide, hm1.regs .r13 _ hr13, ?_, hm1.regs .r15 _ hr15,
+    hm1.regs .r14 _ hr14⟩, by decide, hm1.regs .r13 _ hr13, ?_, hm1.regs .rbp _ hrbp,
     hm1.regs .rbx _ hrbx, fun i hi ↦ absurd hi (by omega)⟩
-  rw [show reg st1.data .rbp = _ from hm1.regs .rbp _ hrbp]
-  simp [Sym.eval, BinOp.apply]
+  rw [Nat.mul_zero, off_zero]
+  exact hm1.regs .r15 _ hr15
 
 /-- **A lane's start**: `keccak_pi`, `ρ`, the copy loop's head. -/
 theorem lane_head (hp : Placed code k) (h : PreOk m0 ws)
@@ -185,8 +185,8 @@ theorem lane_head (hp : Placed code k) (h : PreOk m0 ws)
   · exact (hreg3 .r12 (by simp)).trans hI.ctx.r12
   · exact (hreg3 .r14 (by simp)).trans hI.ctx.r14
   · exact (hreg3 .r13 (by simp)).trans hI.r13
-  · exact (hreg3 .rbp (by simp)).trans hI.rbp
   · exact (hreg3 .r15 (by simp)).trans hI.r15
+  · exact (hreg3 .rbp (by simp)).trans hI.rbp
   · exact (hreg3 .rbx (by simp)).trans hI.rbx
   · rw [show reg st3.data .rax = _ from hm3.regs .rax _ hrax]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
@@ -195,10 +195,16 @@ theorem lane_head (hp : Placed code k) (h : PreOk m0 ws)
     apply BitVec.eq_of_toNat_eq
     have hpl := pi_lt hl
     rw [toNat_ext, BitVec.toNat_shiftLeft, low, BitVec.toNat_setWidth,
-      show shiftCount .W32 (BitVec.ofNat 64 10) = 10 by decide,
+      show shiftCount .W32 (BitVec.ofNat 64 9) = 9 by decide,
+      BitVec.toNat_add, BitVec.toNat_mul,
       show (st2.data.regs.get64 .rax).toNat = keccakPi l from hpi2, Nat.shiftLeft_eq,
       BitVec.toNat_ofNat]
-    simp only [Width.bits]
+    simp only [Width.bits, BitVec.toNat_ofNat, show 2 % 2 ^ 64 = 2 from rfl]
+    rw [Nat.mod_eq_of_lt (show keccakPi l * 2 < 2 ^ 64 by omega),
+      Nat.mod_eq_of_lt (show keccakPi l + keccakPi l * 2 < 2 ^ 64 by omega),
+      Nat.mod_eq_of_lt (show keccakPi l + keccakPi l * 2 < 2 ^ 32 by omega),
+      Nat.mod_eq_of_lt (show (keccakPi l + keccakPi l * 2) * 2 ^ 9 < 2 ^ 32 by omega),
+      Nat.mod_eq_of_lt (show 1536 * keccakPi l < 2 ^ 64 by omega)]
     omega
   · rw [show reg st3.data .rcx = _ from hm3.regs .rcx _ hrcx]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]

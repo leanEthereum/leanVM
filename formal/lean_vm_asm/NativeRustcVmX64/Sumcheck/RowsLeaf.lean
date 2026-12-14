@@ -309,7 +309,7 @@ variable (a : NativeRustcVm.Region) (q : BitVec 64) (rows : RowsW) (m0 : Machine
 structure Ctx : Prop where
   g : Geo a q rows m0
   hw : Rw q rows m0 P
-  hn : rows.positions.size ≤ 230
+  hn : rows.positions.size ≤ 226
   hW : rows.zeros + rows.row ≤ 64
   hlen : rows.bytes.length = 8 * rows.row * rows.positions.size
   hB : NativeRustcVm.BytesAt m0.dmem P rows.bytes
@@ -346,7 +346,7 @@ theorem scan2 (hp : Placed code c) (cx : Ctx a q rows m0 P) :
   have hn := cx.hn
   have hj := hS.hj
   have hc := hS.cm
-  have hnwq : (q.toNat + 1840 ≤ 2 ^ 64) := g.nwQ
+  have hnwq : (q.toNat + 1808 ≤ 2 ^ 64) := g.nwQ
   -- `b2`: position `j` against RSI.
   have hwj := keepB g hc g.nwQ (Apart.symm' g.apOQ) g.apQ (o := 8 * j)
     (by rw [length_wordBytes]; omega) (wordsAt_iff.mp cx.hpos j (by simp; omega))
@@ -450,7 +450,7 @@ theorem rowsLeaf_spec (hp : Placed code c) (a : NativeRustcVm.Region) (q : BitVe
   obtain ⟨P, -, hw0, hw8, hB, hIn⟩ := g.rows.bytes
   have hw : Rw q rows m0 P := ⟨by rw [off_zero]; exact hw0, hw8, g.rows.positions_ptr,
     g.rows.positions_len, g.rows.row, g.rows.zeros⟩
-  have hn : rows.positions.size ≤ 230 := by
+  have hn : rows.positions.size ≤ 226 := by
     have := g.rows.positions.1; simpa [queryCap] using this
   have cx : Ctx a q rows m0 P := ⟨g, hw, hn, g.rows.width_le, g.rows.bytes_len, hB, hIn,
     g.rows.positions.2⟩

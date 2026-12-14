@@ -6,11 +6,9 @@ public import NativeVm.Equiv.KeccakRmfe
 /-!
 # `instance_weights`: the sums as masks
 
-rustc unrolled `instance_weights`' sums: each word of each weight is an `eor` tree of the powers'
-words, which the symbolic executor leaves as a tree of loads from the powers' buffer (`232` bytes
-into the frame). `symMask` reads such a tree as the set of powers it sums (a bit mask), `xorOf`
-sums a mask's words (`symMask_eval`); the model's weight `e` is the sum over `rmfeEmbedW[e]`'s bits
-(`iw_word`). `wordW` finds the word a list of writes left at an offset (`wordW_findWrite`).
+The assembly selects each power's limbs with the corresponding bit of the embedding mask,
+then accumulates even and odd powers separately. `outExpr` describes the three XOR trees
+written at the end of one outer iteration. `iw_word` identifies their sum with the model.
 -/
 
 namespace NativeRustcVmArm.KeccakGkr.InstanceWeights
@@ -27,23 +25,24 @@ def xorN (f : Nat → BitVec 64) (M : Nat) : Nat → BitVec 64
 /-- The words `f b` of `M`'s bits `b < 24`, summed. -/
 abbrev xorOf (f : Nat → BitVec 64) (M : Nat) : BitVec 64 := xorN f M 24
 
-/-- The powers' buffer's offset in the frame. -/
-abbrev powOff : Nat := 232
+/-- The powers' buffer starts eight bytes into the frame. -/
+abbrev powOff : Nat := 8
 
-/-- The set of powers an `eor` tree of word `d` of the powers sums. -/
-def symMask (d : Nat) : Sym → Option Nat
-  | .lit n => if n = 0 then some 0 else none
-  | .load r o n =>
-    if r = 0 ∧ n = 8 ∧ powOff + d ≤ o ∧ (o - powOff - d) % 16 = 0 ∧ (o - powOff - d) / 16 < 24 then
-      some (2 ^ ((o - powOff - d) / 16))
-    else none
-  | .bin op w a b =>
-    if op = .eor ∧ w = .W64 then
-      match symMask d a, symMask d b with
-      | some x, some y => some (x ^^^ y)
-      | _, _ => none
-    else none
-  | _ => none
+/-- The compact table is indexed by the outer loop's X11. -/
+def maskLoad : Sym := .loadx 1 0 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X11)) 8
+
+/-- A word from a power, selected by its bit in the embedding mask. -/
+def selected (d b : Nat) : Sym :=
+  .ite (.cmp .eq .W64 (.bin .and .W64 (.lit (2 ^ b)) maskLoad) (.lit 0))
+    (.lit 0) (.load 0 (powOff + 24 * b + d) 8)
+
+/-- One of the two accumulators for a limb, covering either even or odd powers. -/
+def parityExpr (d parity : Nat) : Nat → Sym
+  | 0 => .lit 0
+  | n + 1 => .bin .eor .W64 (parityExpr d parity n) (selected d (2 * n + parity))
+
+/-- The machine XORs the two accumulators in this order before storing. -/
+def outExpr (d : Nat) : Sym := .bin .eor .W64 (parityExpr d 1 12) (parityExpr d 0 12)
 
 /-- The word a list of writes leaves at offset `o` of region `r`: the newest write covering it, if
 it is the 8 bytes at `o` and no newer write touches them. -/
@@ -57,116 +56,57 @@ def wordW (r o : Nat) : List Write → Option Sym
 /-- The mask of weight `e`: `RMFE_EMBED`'s word. -/
 def iwMask (e : Nat) : Nat := (rmfeEmbedW.getD e 0).toNat % 2 ^ 24
 
-/-- The word is the literal `16`. -/
-def lenOk : Option Sym → Bool
-  | some (.lit n) => n == 16
-  | _ => false
-
-/-- The word is an `eor` tree of word `d` of the powers with mask `M`. -/
-def wordOk (d M : Nat) : Option Sym → Bool
-  | some v => symMask d v == some M
-  | none => false
-
-/-- What `instance_weights` leaves in its `Buf<EW, 16>` at `616` in the frame: the length word,
-then each weight's two words with the weight's mask. -/
-def itemsOk (mem : List Write) : Bool :=
-  lenOk (wordW 0 616 mem) && (List.range 16).all fun e ↦ (List.range 2).all fun d ↦
-    wordOk (8 * d) (iwMask e) (wordW 0 (624 + 16 * e + 8 * d) mem)
-
 end
 
 public section
 
-theorem lenOk_eq {o : Option Sym} (h : lenOk o = true) : o = some (.lit 16) := by
-  cases o with
-  | none => simp [lenOk] at h
-  | some v => cases v <;> simp [lenOk] at h ⊢; exact h
+private theorem single_bit (w : BitVec 64) {b : Nat} (hb : b < 24) :
+    BitVec.ofNat 64 (2 ^ b) &&& w =
+      (if (w.toNat % 2 ^ 24).testBit b then BitVec.ofNat 64 (2 ^ b) else 0) := by
+  simp only [Nat.testBit_mod_two_pow, decide_eq_true hb, Bool.true_and]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  have hl : (BitVec.ofNat 64 (2 ^ b)).getLsbD i = decide (b = i) := by
+    rw [BitVec.getLsbD_ofNat, Nat.testBit_two_pow, decide_eq_true hi, Bool.true_and]
+  rw [BitVec.getLsbD_and, hl]
+  by_cases h : b = i
+  · subst i
+    rw [← BitVec.testBit_toNat]
+    split
+    · simp [*]
+    · simp_all
+  · split <;> simp [h, hl]
 
-theorem wordOk_eq {d M : Nat} {o : Option Sym} (h : wordOk d M o = true) :
-    ∃ v, o = some v ∧ symMask d v = some M := by
-  cases o with
-  | none => simp [wordOk] at h
-  | some v => exact ⟨v, rfl, by simpa [wordOk] using h⟩
+private theorem selected_eval {L : Labels} (env : Env) (d : Nat) {b : Nat} (hb : b < 24) :
+    (selected d b).eval env =
+      (if ((maskLoad.eval env).toNat % 2 ^ 24).testBit b then env.load 0 (powOff + 24 * b + d) 8 else 0) := by
+  have hpow : 2 ^ b < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
+  have hne : BitVec.ofNat 64 (2 ^ b) ≠ 0#64 := by
+    intro h
+    have h := congrArg BitVec.toNat h
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hpow] at h
+    exact (Nat.ne_of_gt (Nat.two_pow_pos b)) h
+  simp only [selected, Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext, single_bit _ hb]
+  cases ((maskLoad.eval env).toNat % 2 ^ 24).testBit b
+  · simp
+  · simp [hne]
 
-
-theorem xorN_zero (f : Nat → BitVec 64) (n : Nat) : xorN f 0 n = 0 := by
+private theorem parity_eval {L : Labels} (env : Env) (d : Nat) {n : Nat} (hn : n ≤ 12) :
+    (parityExpr d 1 n).eval env ^^^ (parityExpr d 0 n).eval env =
+      xorN (fun b ↦ env.load 0 (powOff + 24 * b + d) 8) ((maskLoad.eval env).toNat % 2 ^ 24) (2 * n) := by
   induction n with
-  | zero => rfl
-  | succ n ih => simp [xorN, ih]
-
-theorem ite_bne (p q : Bool) (x : BitVec 64) :
-    (if (p != q) = true then x else 0) = (if p = true then x else 0) ^^^ (if q = true then x else 0) := by
-  cases p <;> cases q <;> simp
-
-theorem xorN_xor (f : Nat → BitVec 64) (M N n : Nat) :
-    xorN f (M ^^^ N) n = xorN f M n ^^^ xorN f N n := by
-  induction n with
-  | zero => simp [xorN]
+  | zero => simp [parityExpr, Sym.eval, xorN]
   | succ n ih =>
-    simp only [xorN, ih, Nat.testBit_xor, ite_bne]
+    simp only [parityExpr, Sym.eval, BinOp.apply, ext, low_W64, Nat.add_zero]
+    rw [selected_eval env d (by omega), selected_eval env d (by omega),
+      show 2 * (n + 1) = (2 * n + 1) + 1 by omega, xorN, xorN, ← ih (by omega)]
     ac_rfl
 
-theorem xorN_pow (f : Nat → BitVec 64) {b n : Nat} (hb : b < n) : xorN f (2 ^ b) n = f b := by
-  induction n with
-  | zero => omega
-  | succ n ih =>
-    simp only [xorN, Nat.testBit_two_pow]
-    by_cases h : b = n
-    · subst h
-      simp [xorN_zero_of_lt]
-    · rw [ih (by omega)]
-      simp [h]
-where
-  xorN_zero_of_lt {b : Nat} : xorN f (2 ^ b) b = 0 := by
-    suffices ∀ k ≤ b, xorN f (2 ^ b) k = 0 from this b (Nat.le_refl _)
-    intro k hk
-    induction k with
-    | zero => rfl
-    | succ k ih =>
-      simp only [xorN, ih (by omega), Nat.testBit_two_pow]
-      simp [show b ≠ k by omega]
+theorem outExpr_eval {L : Labels} (env : Env) (d : Nat) :
+    (outExpr d).eval env =
+      xorOf (fun b ↦ env.load 0 (powOff + 24 * b + d) 8) ((maskLoad.eval env).toNat % 2 ^ 24) :=
+  by simpa only [outExpr, Sym.eval, BinOp.apply, low_W64, ext] using parity_eval env d (Nat.le_refl 12)
 
-/-- **An `eor` tree's value** is its mask's sum of the powers' words. -/
-theorem symMask_eval [Labels] (env : Env) (d : Nat) :
-    ∀ (t : Sym) (M : Nat), symMask d t = some M →
-      t.eval env = xorOf (fun b ↦ env.load 0 (powOff + 16 * b + d) 8) M
-  | .lit n, M, h => by
-    simp only [symMask] at h
-    split at h
-    · cases h; subst n; simp [Sym.eval, xorOf, xorN_zero]
-    · cases h
-  | .load r o n, M, h => by
-    simp only [symMask] at h
-    split at h
-    · rename_i hc
-      obtain ⟨rfl, rfl, h1, h2, h3⟩ := hc
-      cases h
-      rw [xorOf, xorN_pow _ h3]
-      show env.load 0 o 8 = _
-      congr 1
-      omega
-    · cases h
-  | .bin op w a b, M, h => by
-    simp only [symMask] at h
-    split at h
-    · rename_i hc
-      obtain ⟨rfl, rfl⟩ := hc
-      split at h
-      · rename_i x y hx hy
-        cases h
-        rw [xorOf, xorN_xor, ← xorOf, ← xorOf, ← symMask_eval env d a x hx,
-          ← symMask_eval env d b y hy]
-        simp [Sym.eval, BinOp.apply]
-      · cases h
-    · cases h
-  | .reg _, _, h => by simp [symMask] at h
-  | .sp, _, h => by simp [symMask] at h
-  | .var _, _, h => by simp [symMask] at h
-  | .ptr _ _, _, h => by simp [symMask] at h
-  | .label _, _, h => by simp [symMask] at h
-  | .loadx _ _ _ _, _, h => by simp [symMask] at h
-  | .un _ _ _, _, h => by simp [symMask] at h
-  | .ite _ _ _, _, h => by simp [symMask] at h
 
 /-- **The word a list of writes leaves**, byte by byte. -/
 theorem wordW_findWrite {r o : Nat} :

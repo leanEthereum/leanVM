@@ -1,20 +1,9 @@
 module
 
-public import NativeRustcVmArm.Whir.Common
+public import NativeRustcVmArm.Whir.MathFrame
 public import NativeRustcVmArm.Code.Vm.EachRowOfNextLevel
 public meta import NativeRustcVmArm.Code.Vm.EachRowOfNextLevel
 public meta import NativeRustcVmArm.Whir.Common
-
-/-!
-# `each_row` with `next_level`'s closure: its blocks, run by the symbolic executor
-
-Region 0 is always the 2512-byte frame below the entry's SP. `entryS` at the entry; `tableS`
-after `subspace_table` (X19 its output, at 1112); `envS` at `b4`, with the closure (X24);
-`frameS` the frame alone; `queryS` at `b8`, with query `j` (`qAddr`, X22 plus 8 times X19);
-`muS` at `b14`, with `μ`'s word (its address at 56); `whatS` at `b15`, `What` `μ` at an index
-below `31`; `weightS` at `b5`, with query weight `j` (X23 − 8); `batchS` at `b6`, `b7`, with the
-batched value (X27).
--/
 
 namespace NativeRustcVmArm.Whir.EachRowOfNextLevel
 
@@ -22,57 +11,36 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.EachRowOfNextLevel
 
 @[expose] public section
 
-/-- The entry. -/
-def entryS : SState := init [(2512, true)] (.ptr 0 2512)
-/-- After `subspace_table`. -/
-def tableS : SState := init [(2512, true)] (.ptr 0 0) [(.X19, .ptr 0 1112)]
-/-- At `b4`. -/
-def envS : SState :=
-  init [(2512, true), (48, false)] (.ptr 0 0) [(.X24, .ptr 1 0), (.X26, .ptr 0 104)]
-/-- The frame alone. -/
-def frameS : SState := init [(2512, true)] (.ptr 0 0)
-/-- Query `j`'s address. -/
-def qAddr : Sym := .bin .add .W64 (.reg .X22) (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X19))
-/-- At `b8`. -/
-def queryS : SState := init [(2512, true), (8, false)] (.ptr 0 0) [] [] [] [(qAddr, 1, 0)]
-/-- At `b14`. -/
-def muS : SState := init [(2512, true), (8, false)] (.ptr 0 0) [] [] [] [(.load 0 56 8, 1, 0)]
-/-- At `b15`. -/
-def whatS : SState := init [(2512, true)] (.ptr 0 0) [(.X3, .ptr 0 2144)] [] [(.reg .X8, 31)]
-/-- At `b5`. -/
-def weightS : SState := init [(2512, true), (16, false)] (.ptr 0 0) [] [] [] [(.reg .X23, 1, 8)]
-/-- At `b6`, `b7`. -/
-def batchS : SState := init [(2512, true), (16, false)] (.ptr 0 0) [(.X27, .ptr 1 0)]
+abbrev frameBytes : Nat := 2240
+
+def entryS : SState := init [(frameBytes, true)] (.ptr 0 frameBytes)
+def setupS : SState := init [(frameBytes, true), (24, false)] (.ptr 0 0) [(.X24, .ptr 1 0)]
+def frameS : SState := init [(frameBytes, true)] (.ptr 0 0)
+def regsS : SState := init [] .sp
+def queryS : SState := init [(frameBytes, true), (8, false)] (.ptr 0 0) [(.X22, .ptr 1 0)]
+def batchS : SState := init [(frameBytes, true), (24, false)] (.ptr 0 0) [(.X28, .ptr 1 0)]
+def powerS : SState := init [(frameBytes, true), (24, false)] (.ptr 0 0) [(.X25, .ptr 1 0)]
+
+def slots : List (Nat × XReg) :=
+  [(2144, .X29), (2152, .X30), (2160, .X28), (2168, .X27), (2176, .X26), (2184, .X25),
+    (2192, .X24), (2200, .X23), (2208, .X22), (2216, .X21), (2224, .X20), (2232, .X19)]
 
 end
 
 set_option Elab.async false
 
 sym_block run_b0 := exec b0 entryS
-sym_block run_b1 := exec b1 tableS
-sym_block run_b2 := exec b2 (after b1 tableS)
-sym_block run_b3 := exec b3 frameS
-sym_block run_b4 := exec b4 envS
-sym_block run_b8 := exec b8 queryS
-sym_block run_b9 := exec b9 frameS
-sym_block run_b10 := exec b10 frameS
-sym_block run_b11 := exec b11 (after b10 frameS)
-sym_block run_b12 := exec b12 frameS
-sym_block run_b13 := exec b13 frameS
-sym_block run_b14 := exec b14 muS
-sym_block run_b15 := exec b15 whatS
-sym_block run_b16 := exec b16 frameS
-sym_block run_b17 := exec b17 frameS
-sym_block run_b18 := exec b18 (after b17 frameS)
-sym_block run_b19 := exec b19 frameS
-sym_block run_b20 := exec b20 frameS
-sym_block run_b5 := exec b5 weightS
-sym_block run_b21 := exec b21 frameS
-sym_block run_b6 := exec b6 batchS
+sym_block run_b1 := exec b1 frameS
+sym_block run_b2 := exec b2 setupS
+sym_block run_b3 := exec b3 queryS
+sym_block run_b4 := exec b4 regsS
+sym_block run_b5 := exec b5 frameS
+sym_block run_b6 := exec b6 frameS
 sym_block run_b7 := exec b7 batchS
-sym_block run_b22 := exec b22 frameS
-sym_block run_b23 := exec b23 frameS
-sym_block run_b24f := exec b24 (after b22 frameS)
-sym_block run_b24t := exec b24 (after b23 frameS)
+sym_block run_b8 := exec b8 batchS
+sym_block run_b9 := exec b9 powerS
+sym_block run_b10 := exec b10 regsS
+sym_block run_b11 := exec b11 regsS
+sym_block run_b12 := exec b12 frameS
 
 end NativeRustcVmArm.Whir.EachRowOfNextLevel

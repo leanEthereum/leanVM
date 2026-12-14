@@ -3,12 +3,7 @@ module
 public import NativeRustcVmArm.Code.Vm.RingCoefficients.Names
 public import NativeRustcVmArm.Ring.Switch.Sample
 
-/-!
-# `ring_switch`: the coefficients
-
-`stepCoeff` (`b3`): `g` (the challenges `8 … 15`) copied to frame byte `256`,
-`ring_coefficients(f, g, out.coefficients)` (`G3`).
--/
+/-! `ring_switch` computes the coefficients directly into the caller's `RingW`. -/
 
 namespace NativeRustcVmArm.Ring.Switch
 
@@ -17,236 +12,116 @@ open NativeRustcVm.Transcript NativeRustcVmArm.Vm.RingSwitch
 
 @[expose] public section
 
-/-- `f`: the first `8` challenges. -/
-def fOf (xs : Array EW) : Array EW := xs.extract 0 8
-/-- `g`: the other `8`. -/
-def gOf (xs : Array EW) : Array EW := xs.extract 8 xs.size
-
-/-- **After the coefficients**: `g`'s copy at frame byte `256`, the coefficients at the
-`RingW`'s byte `16`. -/
-structure G3 (a : NativeRustcVm.Region) (s2 : TState) (xs : Array EW) (m0 m : MachineData) : Prop
-    extends G2 a s2 xs m0 m where
-  gc : NativeRustcVm.ewsOf m.dmem (fb m0 + BitVec.ofNat 64 256) 8 = xs.toList.drop 8
-  coef : NativeRustcVm.EWsAt m.dmem (oA m0 + 16#64) (ringCoefficients (fOf xs) (gOf xs)).toList
-
-/-- `b3`'s writes: frame bytes `256` to `384`. -/
-def wrCopy (S : SState) : Bool :=
-  S.mem.all fun w ↦ w.r == 0 && decide (256 ≤ w.off) && decide (w.off + w.n ≤ 384)
-
-/-- `b3`'s copy: frame word `128 + 8 j` to `256 + 8 j`. -/
-def copyOk (S : SState) : Bool :=
-  (List.range 16).all fun j ↦ (List.range 8).all fun i ↦
-    findWrite 0 (256 + 8 * j + i) S.mem == some (.load 0 (128 + 8 * j) 8, i)
+/-- The state after `ring_coefficients`: the sampled inputs and the coefficients at byte 24. -/
+structure G3 (a : NativeRustcVm.Region) (s : TState) (f g : Array EW) (m0 m : MachineData) : Prop
+    extends G2 a s f g m0 m where
+  coef : NativeRustcVm.EWsAt m.dmem (off (oA m0) 24) (ringCoefficients f g).toList
 
 end
 
 public section
 
-variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState}
+variable [Host] {k : Nat} {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState}
 
-theorem arrF {d : Mem 64} {b : BitVec 64} {xs : Array EW}
-    (hch : NativeRustcVm.EWsAt d b xs.toList) (hsz : xs.size = 16) :
-    (NativeRustcVm.ewsOf d b 8).toArray = fOf xs := by
-  have e := NativeRustcVm.ewsOf_of_ewsAt hch
-  rw [Array.length_toList, hsz] at e
-  rw [← ewsOf_take d b (n := 16) (k := 8) (by decide), e]
-  apply Array.ext'
-  simp [fOf]
-
-theorem arrG {d : Mem 64} {b : BitVec 64} {xs : Array EW}
-    (hgc : NativeRustcVm.ewsOf d b 8 = xs.toList.drop 8) (hsz : xs.size = 16) :
-    (NativeRustcVm.ewsOf d b 8).toArray = gOf xs := by
-  rw [hgc]
-  apply Array.ext'
-  simp [gOf, hsz]
-
-/-- A shifted range is in the unshifted one, longer. -/
-theorem inRange_shift {b q : BitVec 64} {o n : Nat} (h : InRange (b + BitVec.ofNat 64 o) n q)
-    (hn : o + n < 2 ^ 64) : InRange b (o + n) q := by
-  unfold InRange at *
-  rw [BitVec.toNat_sub] at *
-  rw [BitVec.toNat_add, BitVec.toNat_ofNat] at h
-  have := b.isLt
-  have := q.isLt
-  omega
-
-/-- A byte a block wrote: in region 0's bytes `lo` to `hi`. -/
-theorem written_in [Labels] {env : Env} {S : SState} {q b : BitVec 64} {F lo hi : Nat}
-    (hq : Written env S q) (h0 : env.regions[0]? = some (b, F))
-    (hm : S.mem.all (fun w ↦ w.r == 0 && decide (lo ≤ w.off) && decide (w.off + w.n ≤ hi)) = true) :
-    b.toNat + lo ≤ q.toNat ∧ q.toNat < b.toNat + hi := by
-  obtain ⟨w, hw, b', sz, hb, h1, h2⟩ := hq
-  simp only [List.all_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hm
-  obtain ⟨⟨hr, hl⟩, hn⟩ := hm w hw
-  rw [hr, h0] at hb
-  cases hb
-  omega
-
-/-- The coefficients' range is in the `RingW`. -/
-theorem coef_within {q : BitVec 64}
-    (hq : InRange (oA m0 + 16#64) 1024 q) : InRange (oA m0) ringWBytes q :=
-  inRange_shift (o := 16) hq (by decide)
-
-section
-variable [Labels]
-
-/-- **`b3`'s copy**: frame word `128 + 8 j` at `256 + 8 j`. -/
-theorem copy_word {m st : MachineData} {S : SState}
-    (hm1 : Match (envM m0 m) S st) (hc : copyOk S = true) {j : Nat} (hj : j < 16) :
-    NativeRustcVm.wordOf st.dmem (fb m0 + BitVec.ofNat 64 (256 + 8 * j)) =
-      NativeRustcVm.wordOf m.dmem (fb m0 + BitVec.ofNat 64 (128 + 8 * j)) := by
-  simp only [copyOk, List.all_eq_true, List.mem_range, beq_iff_eq] at hc
-  have hw := hm1.bytesAt_write (r := 0) (o := 256 + 8 * j) (n := 8) (b := fb m0) (sz := 432) rfl
-    (by omega) (v := .load 0 (128 + 8 * j) 8) fun i hi ↦ hc j hj i hi
-  rw [wordBytes_reg] at hw
-  rw [NativeRustcVm.wordOf_of_wordAt hw]
-  show UInt64.ofBitVec (Env.load _ 0 (128 + 8 * j) 8) = _
-  rw [load_eq_wordOf]
-  rfl
-
-/-- The `RingW` is apart from a callee's stack. -/
-theorem out_callee (h : RingSwitchPre a s m0) {m : MachineData} (hfr : SFr m0 m) {N' : Nat}
-    (hle : 432 + N' ≤ ringSwitchStack) : Apart (oA m0) ringWBytes (stackBelow m N') N' :=
-  hfr.apart (hN h) h.2.2.2.2.1.2.2.2.2.1 hle
-
-/-- `s` is apart from a callee's stack. -/
-theorem s_callee (h : RingSwitchPre a s m0) {m : MachineData} (hfr : SFr m0 m) {N' : Nat}
-    (hle : 432 + N' ≤ ringSwitchStack) : Apart (sA m0) 1024 (stackBelow m N') N' :=
-  hfr.apart (hN h) h.2.2.2.2.2.1.2 hle
-
-/-- **Bytes in the `RingW`** are kept by a call changing only its stack. -/
-theorem out_keep (h : RingSwitchPre a s m0) {m m' : MachineData} (hfr : SFr m0 m) {N' : Nat}
-    (hle : 432 + N' ≤ ringSwitchStack)
-    (hs : SameOutside m.dmem m'.dmem fun q ↦ InRange (stackBelow m N') N' q)
-    {o : Nat} {bs : List UInt8} (hon : o + bs.length ≤ ringWBytes)
-    (hb : NativeRustcVm.BytesAt m.dmem (oA m0 + BitVec.ofNat 64 o) bs) :
-    NativeRustcVm.BytesAt m'.dmem (oA m0 + BitVec.ofNat 64 o) bs := by
+/-- The coefficients' range is part of the `RingW`. -/
+theorem coef_within (h : RingSwitchPre a s m0) {q : BitVec 64}
+    (hq : InRange (off (oA m0) 24) 1536 q) : InRange (oA m0) ringWBytes q := by
   have hw := o_noWrap h
-  have hsw : NoWrap (stackBelow m N') N' := by
-    have := hN h
-    have hSP := m0.regs.SP.toNat_lt
-    rw [stackBelow_eq hfr.sp (by omega)]
+  have hw' : NoWrap (off (oA m0) 24) 1536 := NativeRustcVm.NoWrap.sub hw (by decide)
+  unfold NoWrap ringWBytes coeffCount at hw
+  rw [Sym.inRange_iff hw', NativeRustcVm.toNat_add_ofNat (by omega)] at hq
+  exact (Sym.inRange_iff (o_noWrap h)).mpr (by unfold ringWBytes coeffCount; omega)
+
+/-- A callee's stack lies in the `ring_switch` stack. -/
+theorem stack_within (h : RingSwitchPre a s m0) {m : MachineData} (hf : SFr m0 m)
+    {N' : Nat} (hle : 464 + N' ≤ ringSwitchStack) {q : BitVec 64}
+    (hq : InRange (stackBelow m N') N' q) : Within m0 q := by
+  have hn := hN h
+  have hsp := m0.regs.SP.toNat_lt
+  have hw : NoWrap (base m0 (464 + N')) N' := by
     unfold NoWrap; rw [base_toNat (by omega)]; omega
-  refine NativeRustcVm.BytesAt.of_sameOutside hb hs fun j hj hq ↦ ?_
-  rw [NativeRustcVm.addr_add_add] at hq
-  exact NativeRustcVm.Apart.not_inRange_add (out_callee h hfr hle) hw hsw (by omega) hq
+  rw [stackBelow_eq hf.sp (by omega), Sym.inRange_iff hw, base_toNat (by omega)] at hq
+  exact .inl ((Sym.inRange_iff (nw_stack h)).mpr (by rw [base_toNat hn]; omega))
 
-end
+/-- A callee writing only its stack and the external outputs leaves frame locals intact. -/
+theorem local_keep (h : RingSwitchPre a s m0) {m m' : MachineData} (hf : SFr m0 m)
+    {N' : Nat} (hn : 464 + N' ≤ ringSwitchStack)
+    (hs : SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m N') N' q ∨ outs m0 q))
+    {o : Nat} {bs : List UInt8} (ho : o < 464) (hle : o + bs.length ≤ 464)
+    (hbs : NativeRustcVm.BytesAt m.dmem (off (fb m0) o) bs) :
+    NativeRustcVm.BytesAt m'.dmem (off (fb m0) o) bs := by
+  refine NativeRustcVm.BytesAt.of_sameOutside hbs hs fun i hi hq ↦ ?_
+  rcases hq with hq | hq
+  · exact NativeRustcVm.Apart.not_inRange_add (local_offStack h hf ho hn)
+      (local_readable h hf hle).2 (base_noWrap (hf.stackOk h.1 (by decide) hn).2.1) hi hq
+  · rw [NativeRustcVm.addr_add_add] at hq
+    have hw := fbw h
+    unfold NoWrap at hw
+    exact outs_frame h _ hq (NativeRustcVm.inRange_add (by omega) (by omega))
 
-variable [Host] {k : Nat}
-
-/-- **The coefficients** (`b3`). -/
+/-- Call `ring_coefficients(f, g, out.coefficients)`. -/
 theorem stepCoeff (hp : Placed code k) (h : RingSwitchPre a s m0)
-    (hrc : Spec (Labels.label NativeRustcVmArm.Vm.RingCoefficients.entryLabel) RingCoefficientsPre RingCoefficientsPost)
-    {s2 : TState} {xs : Array EW} {m : MachineData} (hG : G2 a s2 xs m0 m)
-    {R : MachineState → Prop}
-    (cont : ∀ m', G3 a s2 xs m0 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + NativeRustcVmArm.Vm.RingSwitch.b4Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.RingSwitch.b3Offset)⟩ := by
+    (hrc : Spec (Labels.label NativeRustcVmArm.Vm.RingCoefficients.entryLabel)
+      RingCoefficientsPre RingCoefficientsPost) {s2 : TState} {f g : Array EW} {m : MachineData}
+    (hG : G2 a s2 f g m0 m) {R : MachineState → Prop}
+    (cont : ∀ m', G3 a s2 f g m0 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b5Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b4Offset)⟩ := by
   have hwf := envM_wf h hG.fr
   have hm := matchM h hG.fr
-  refine exec_then (hb b3_in_code (by simp [b3]) hp) run_b3 hwf hm fun st hm1 hpc ↦ ?_
-  have hfr1 : SFr m0 st.data :=
-    hG.fr.ofBlockW hm hm1 hwf rfl rfl (keep_ok (by decide) (by decide)) rfl (by decide) (hN h)
-      slots_le (writeOk_low (by decide))
-  have hfw := fbw h
-  have hfN := fbN h
-  have hN' := hN h
-  rw [stack_eq] at hN'
-  have hSP := m0.regs.SP.toNat_lt
-  unfold NoWrap at hfw
-  have hlen : (xs.toList.flatMap NativeRustcVm.ewBytes).length = 256 := by
-    rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hG.sz]
-  -- the challenges kept, `g` copied
-  have hch1 : NativeRustcVm.EWsAt st.data.dmem (fb m0) xs.toList :=
-    NativeRustcVm.BytesAt.of_sameOutside hG.ch (hm1.sameOutside hwf) fun j hj hq ↦ by
-      have := written_in hq rfl (lo := 256) (hi := 384) (by decide)
-      rw [hlen] at hj
-      rw [NativeRustcVm.toNat_add_ofNat (by omega)] at this
-      omega
-  have hts1 : TStateAt st.data.dmem (tA m0) a s2 :=
-    ts_keep h hG.ts (hm1.kept hwf) (hm1.sameOutside hwf) fun q hq ↦
-      frame_within h (written_frame hq rfl (by decide))
-  have hcopy : NativeRustcVm.ewsOf st.data.dmem (fb m0 + BitVec.ofNat 64 256) 8 =
-      xs.toList.drop 8 := by
-    rw [← NativeRustcVm.ewsOf_of_ewsAt hG.ch, Array.length_toList, hG.sz,
-      show 16 = 8 + 8 from rfl, ewsOf_drop]
-    refine ewsOf_of_words fun j hj ↦ ?_
-    rw [NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add,
-      show 16 * 8 + 8 * j = 128 + 8 * j by omega]
-    exact copy_word hm1 (by decide) hj
-  have e0 : st.data.regs.X0.toBitVec = fb m0 := by
-    rw [show st.data.regs.X0 = st.data.regs.getXReg .X0 from rfl, hm1.regs .X0 (.ptr 0 0) rfl]
-    simp [Sym.eval]
-  have e1 : st.data.regs.X1.toBitVec = fb m0 + BitVec.ofNat 64 256 := by
-    rw [show st.data.regs.X1 = st.data.regs.getXReg .X1 from rfl, hm1.regs .X1 (.ptr 0 256) rfl]
-    simp only [Sym.eval]
-    rw [show ((256 : Int)) = ((256 : Nat) : Int) from rfl, BitVec.ofInt_natCast]
-    rfl
-  have e2 : st.data.regs.X2.toBitVec = oA m0 + 16#64 := by
-    rw [show st.data.regs.X2 = st.data.regs.getXReg .X2 from rfl,
-      hm1.regs .X2 (.bin .add .W64 (.reg .X19) (.lit 16)) rfl]
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-    rw [hG.x19]
-    rfl
+  refine exec_then (hb b4_in_code (by simp [b4]) hp) run_b4 hwf hm fun st hm' hpc ↦ ?_
+  have hf := framed_block hG.fr hm hm' hwf rfl rfl (by decide)
+  have hd := hm'.dmem_eq hwf rfl
+  have e0 : st.data.regs.X0.toBitVec = off (fb m0) fOff := hm'.regs .X0 (.ptr 0 8) rfl
+  have e1 : st.data.regs.X1.toBitVec = off (fb m0) gOff := hm'.regs .X1 (.ptr 0 200) rfl
+  have e2 : st.data.regs.X2.toBitVec = off (oA m0) 24 :=
+    (hm'.regs .X2 (.bin .add .W64 (.reg .X19) (.lit 24)) rfl).trans (by
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs, hG.x19]; rfl)
+  have hn : 464 + ringCoefficientsStack ≤ ringSwitchStack := by decide
+  have hout := h.2.2.2.2.1
   have how := o_noWrap h
-  unfold NoWrap ringWBytes coeffCount at how
-  have hoF := o_frame h
-  have hoS := out_callee h hfr1 (N' := ringCoefficientsStack) (by decide)
-  have ho16 : (oA m0 + 16#64).toNat = (oA m0).toNat + 16 := NativeRustcVm.toNat_add_ofNat (by omega)
-  have hf256 : (fb m0 + BitVec.ofNat 64 256).toNat = (fb m0).toNat + 256 :=
+  have hoN : (oA m0).toNat + 1560 ≤ 2 ^ 64 := how
+  have eoff : (off (oA m0) 24).toNat = (oA m0).toNat + 24 :=
     NativeRustcVm.toNat_add_ofNat (by omega)
-  unfold ringWBytes coeffCount at hoF hoS
+  have hrw : NoWrap (off (oA m0) 24) 1536 := NativeRustcVm.NoWrap.sub how (by decide)
+  have ha (o : Nat) (ho : o < 464) (hle : o + 192 ≤ 464) :
+      Apart (off (oA m0) 24) 1536 (off (fb m0) o) 192 := by
+    have hh := local_apart h ho hle (o_frame h).symm
+    exact NativeRustcVm.Apart.mono hh.symm
+      (by rw [eoff]; omega) (by rw [eoff, Nat.add_assoc, ringWBytes, coeffCount]) le_rfl le_rfl
   have hpre : RingCoefficientsPre st.data := by
-    simp only [RingCoefficientsPre, ArrOk, Readable, OffStack, e0, e1, e2, ringWidth, coeffCount]
-    refine ⟨hfr1.stackOk h.1 (by decide) (by decide), ⟨⟨fun j hj ↦ ?_, ?_⟩, ?_⟩,
-      ⟨⟨fun j hj ↦ ?_, ?_⟩, ?_⟩, ⟨⟨fun j hj ↦ ?_, ?_⟩, ?_⟩, ?_, ?_⟩
-    · exact hfr1.kept _ (frame_mapped h.1 (by decide) j (by omega))
-    · unfold NoWrap; omega
-    · have := apart_callee h hfr1 (o := 0) (n := 128) (N' := ringCoefficientsStack) (by decide)
-        (by decide)
-      rwa [NativeRustcVm.addr_add_zero] at this
-    · rw [NativeRustcVm.addr_add_add]
-      exact hfr1.kept _ (frame_mapped h.1 (by decide) _ (by omega))
-    · unfold NoWrap; omega
-    · exact apart_callee h hfr1 (by decide) (by decide)
-    · rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, NativeRustcVm.addr_add_add]
-      exact hfr1.kept _ (h.2.2.2.2.1.1 _ (by unfold ringWBytes coeffCount; omega))
-    · unfold NoWrap; omega
-    · unfold Apart at *; omega
-    · unfold Apart at *; omega
-    · unfold Apart at *; omega
-  refine Fr.leafAt hfr1 (hN h) (N' := ringCoefficientsStack) (by decide) keep_cs slots_le
-    (outs_frame h) hrc hpc hpre
-    (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun q hq ↦ hq.elim
-      (fun hq ↦ .inr (.inl (coef_within (by rw [e2] at hq; exact hq)))) .inl, hq.2.2⟩)
-    fun m2 hfr2 hq hcs ↦ ?_
-  rw [show k + NativeRustcVmArm.Vm.RingSwitch.b3Offset + b3.length = k + NativeRustcVmArm.Vm.RingSwitch.b4Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.RingSwitch.b3_next]]
-  obtain ⟨hcoef, hchg, hS⟩ := hq
-  have hs : SameOutside st.data.dmem m2.dmem fun q ↦
-      InRange (stackBelow st.data ringCoefficientsStack) ringCoefficientsStack q ∨ outs m0 q :=
-    NativeRustcVm.SameOutside.mono hchg fun q hq ↦ hq.elim
-      (fun hq ↦ .inr (.inl (coef_within (by rw [e2] at hq; exact hq)))) .inl
-  refine cont m2 {
-    fr := hfr2
-    x19 := (hcs .X19 rfl).trans ((Match.reg_eq hm hm1 (r := .X19) rfl rfl).trans hG.x19)
-    x20 := (hcs .X20 rfl).trans ((Match.reg_eq hm hm1 (r := .X20) rfl rfl).trans hG.x20)
-    x21 := (hcs .X21 rfl).trans ((Match.reg_eq hm hm1 (r := .X21) rfl rfl).trans hG.x21)
-    x22 := (hcs .X22 rfl).trans ((Match.reg_eq hm hm1 (r := .X22) rfl rfl).trans hG.x22)
-    ts := ts_keep h hts1 hS.2.2 hchg fun q hq ↦ hq.elim
-      (fun hq ↦ .inr (coef_within (by rw [e2] at hq; exact hq))) (stack_within h hfr1 (by decide))
-    ch := by
-      have := frame_bytes_keep h hfr1 (by decide) hs (o := 0) (bs := xs.toList.flatMap
-        NativeRustcVm.ewBytes) (by rw [hlen]; omega) (by rw [NativeRustcVm.addr_add_zero]; exact hch1)
-      rwa [NativeRustcVm.addr_add_zero] at this
-    sz := hG.sz
-    gc := by
-      rw [NativeRustcVm.ewsOf_congr (d := st.data.dmem) fun j hj ↦ hs _
-        (frame_safe h hfr1 (by decide) (o := 256) (n := 128) (by decide) hj)]
-      exact hcopy
-    coef := by
-      rw [e2] at hcoef
-      unfold arr at hcoef
-      rwa [e0, e1, ringWidth, arrF hch1 hG.sz, arrG hcopy hG.sz] at hcoef }
+    simp only [RingCoefficientsPre, ArrOk, e0, e1, e2]
+    refine ⟨hf.stackOk h.1 (by decide) hn,
+      ⟨local_readable h hf (by decide), local_offStack h hf (by decide) hn⟩,
+      ⟨local_readable h hf (by decide), local_offStack h hf (by decide) hn⟩,
+      ⟨⟨fun i hi ↦ hf.kept _ (NativeRustcVm.Mapped.sub hout.1 (by decide) i hi), hrw⟩, ?_⟩,
+      ha fOff (by decide) (by decide), ha gOff (by decide) (by decide)⟩
+    have hp := hf.apart (hN h) hout.2.2.2.2.1 hn
+    change Apart (oA m0) ringWBytes _ _ at hp
+    exact NativeRustcVm.Apart.mono hp
+      (by rw [eoff]; omega) (by rw [eoff, Nat.add_assoc, ringWBytes]) le_rfl le_rfl
+  have hnext : k + b4Offset + b4.length = k + b5Offset := by rw [Nat.add_assoc, b4_next]
+  have lift {m'} (hq : RingCoefficientsPost st.data m') :
+      SameOutside st.data.dmem m'.dmem
+        (fun q ↦ InRange (stackBelow st.data ringCoefficientsStack) ringCoefficientsStack q ∨ outs m0 q) :=
+    NativeRustcVm.SameOutside.mono hq.2.1 fun _ hq ↦ hq.elim
+      (fun hh ↦ .inr (.inl (coef_within h (by rwa [e2] at hh)))) .inl
+  refine hf.leafAt (hN h) hn keep_cs slots_le (outs_frame h) hrc
+    (by simpa only [PcOk, hnext] using hpc) hpre (fun _ q ↦ ⟨lift q, q.2.2⟩) fun m' hf' q hcs ↦ ?_
+  have hfat : NativeRustcVm.EWsAt st.data.dmem (off (fb m0) fOff) f.toList := by rw [hd]; exact hG.fAt
+  have hgat : NativeRustcVm.EWsAt st.data.dmem (off (fb m0) gOff) g.toList := by rw [hd]; exact hG.gAt
+  have hc := q.1
+  rw [e2, arr, e0, arr, e1, ringWidth, arr_of_sample hfat hG.fs, arr_of_sample hgat hG.gs] at hc
+  refine cont m' ⟨⟨⟨hf', (hcs .X19 rfl).trans ((Match.reg_eq hm hm' (r := .X19) rfl rfl).trans hG.x19),
+    (hcs .X20 rfl).trans ((Match.reg_eq hm hm' (r := .X20) rfl rfl).trans hG.x20),
+    (hcs .X21 rfl).trans ((Match.reg_eq hm hm' (r := .X21) rfl rfl).trans hG.x21), ?_⟩,
+    hG.fs, hG.gs, ?_, ?_⟩, hc⟩
+  · apply ts_keep h (by rw [hd]; exact hG.ts) q.2.2.2.2 q.2.1
+    intro p hp
+    exact hp.elim (fun hq ↦ .inr (coef_within h (by rwa [e2] at hq))) (stack_within h hf hn)
+  · exact local_keep h hf hn (lift q) (by decide)
+      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hG.fs]; decide) hfat
+  · exact local_keep h hf hn (lift q) (by decide)
+      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hG.gs]; decide) hgat
 
 end
 

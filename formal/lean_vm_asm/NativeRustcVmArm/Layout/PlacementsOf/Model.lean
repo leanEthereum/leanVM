@@ -7,7 +7,7 @@ public import NativeRustcVm.Layout.Values
 /-!
 # `placements_of`'s model facts
 
-- The stacked columns `blockList` (`99` of them), those below `c` (`below c`).
+- The stacked columns `blockList` (`106` of them), those below `c` (`below c`).
 - `KECCAK_SLOT` and `KECCAK_OUTPUT`'s bytes at column `c` (`slot_byte`, `out_byte`): `255` for no
   slot (`slotF`), `1` for an output lane (`virtualF`).
 - The offsets `stack_offsets` gives the stacked columns' sizes (`ow_getD`, `ow_snd`) and their
@@ -24,14 +24,14 @@ public section
 
 /-! ## The stacked columns -/
 
-theorem blockList_length : blockList.length = 99 := by decide
+theorem blockList_length : blockList.length = 106 := NativeVm.Math.Layout.blockList_length
 
 theorem blockList_nodup : blockList.Nodup := List.nodup_range.filter _
 
-theorem mem_blockList_iff {c : Nat} (hc : c < 194) : c ∈ blockList ↔ isBlockF c = true := by
+theorem mem_blockList_iff {c : Nat} (hc : c < 201) : c ∈ blockList ↔ isBlockF c = true := by
   simp [blockList, List.mem_filter, hc]
 
-theorem blockList_get4 : blockList[4]'(by rw [blockList_length]; omega) = 4 := by decide
+theorem blockList_qkeccak : blockList[5]'(by rw [blockList_length]; omega) = qkeccak := by decide +kernel
 
 /-- The stacked columns below `c`. -/
 @[expose] def below (c : Nat) : List Nat := (List.range c).filter isBlockF
@@ -42,15 +42,15 @@ theorem below_succ (c : Nat) :
   rw [List.range_succ, List.filter_append]
   cases h : isBlockF c <;> simp [h]
 
-theorem below_158 : below 194 = blockList := rfl
+theorem below_all : below 201 = blockList := rfl
 
-theorem below_length_le {c : Nat} (hc : c ≤ 194) : (below c).length ≤ 99 := by
-  rw [← blockList_length, ← below_158]
+theorem below_length_le {c : Nat} (hc : c ≤ 201) : (below c).length ≤ 106 := by
+  rw [← blockList_length, ← below_all]
   unfold below
-  have : List.range 194 = List.range c ++ (List.range' c (194 - c)) := by
+  have : List.range 201 = List.range c ++ (List.range' c (201 - c)) := by
     rw [List.range_eq_range', List.range_eq_range']
-    have := List.range'_append_1 (s := 0) (m := c) (n := 194 - c)
-    rw [Nat.zero_add, show c + (194 - c) = 194 by omega] at this
+    have := List.range'_append_1 (s := 0) (m := c) (n := 201 - c)
+    rw [Nat.zero_add, show c + (201 - c) = 201 by omega] at this
     exact this.symm
   rw [this, List.filter_append, List.length_append]
   omega
@@ -58,34 +58,34 @@ theorem below_length_le {c : Nat} (hc : c ≤ 194) : (below c).length ≤ 99 := 
 theorem below_lt {c q : Nat} (hq : q ∈ below c) : q < c := by
   simp only [below, List.mem_filter, List.mem_range] at hq; exact hq.1
 
-theorem below_prefix {c : Nat} (hc : c ≤ 194) : below c <+: blockList := by
-  rw [← below_158]
+theorem below_prefix {c : Nat} (hc : c ≤ 201) : below c <+: blockList := by
+  rw [← below_all]
   unfold below
-  have : List.range 194 = List.range c ++ (List.range' c (194 - c)) := by
+  have : List.range 201 = List.range c ++ (List.range' c (201 - c)) := by
     rw [List.range_eq_range', List.range_eq_range']
-    have := List.range'_append_1 (s := 0) (m := c) (n := 194 - c)
-    rw [Nat.zero_add, show c + (194 - c) = 194 by omega] at this
+    have := List.range'_append_1 (s := 0) (m := c) (n := 201 - c)
+    rw [Nat.zero_add, show c + (201 - c) = 201 by omega] at this
     exact this.symm
   rw [this, List.filter_append]
   exact List.prefix_append _ _
 
-theorem below_getElem {c q : Nat} (hc : c ≤ 194) (hq : q < (below c).length) :
+theorem below_getElem {c q : Nat} (hc : c ≤ 201) (hq : q < (below c).length) :
     (below c)[q] = blockList[q]'(by
       have := (below_prefix hc).length_le; omega) :=
   (List.IsPrefix.getElem (below_prefix hc) hq)
 
 /-! ## The bytes -/
 
-theorem slot_byte {c : Nat} (hc : c < 194) :
+theorem slot_byte {c : Nat} (hc : c < 201) :
     NativeRustcVm.Data.keccakSlot[c]'(by
-      simp [NativeRustcVm.Data.keccakSlot, columnCount_194, hc]) =
+      simp [NativeRustcVm.Data.keccakSlot, columnCount_201, hc]) =
       NativeRustcVm.Data.slotByte (slotF c) := by
   simp only [NativeRustcVm.Data.keccakSlot, List.getElem_map, List.getElem_range]
   rw [keccakSlot_eq c hc]
 
-theorem out_byte {c : Nat} (hc : c < 194) :
+theorem out_byte {c : Nat} (hc : c < 201) :
     (NativeRustcVm.Data.keccakVirtual.map fun b ↦ if b then (1 : UInt8) else 0)[c]'(by
-      simp [NativeRustcVm.Data.keccakVirtual, columnCount_194, hc]) =
+      simp [NativeRustcVm.Data.keccakVirtual, columnCount_201, hc]) =
       if virtualF c then 1 else 0 := by
   simp only [NativeRustcVm.Data.keccakVirtual, List.getElem_map, List.getElem_range]
   rw [keccakVirtual_eq c hc]
@@ -137,8 +137,8 @@ theorem ow_snd (κ : Nat → Nat) : (stackOffsets (sizesOf κ)).2 = log2Ceil (su
 theorem ow_size (κ : Nat → Nat) : (stackOffsets (sizesOf κ)).1.size = blockList.length := by
   rw [(stackOffsets_spec _).2.1, sizesOf_size]
 
-theorem foldl_sumStep_le (κ : Nat → Nat) (kr : Nat) (hk : ∀ c < 194, κ c ≤ 36) :
-    ∀ (l : List Nat) (a : Nat), (∀ c ∈ l, c < 194) →
+theorem foldl_sumStep_le (κ : Nat → Nat) (kr : Nat) (hk : ∀ c < 201, κ c ≤ 36) :
+    ∀ (l : List Nat) (a : Nat), (∀ c ∈ l, c < 201) →
       l.foldl (sumStep κ kr) a ≤ a + l.length * 2 ^ 36
   | [], a, _ => by simp
   | c :: l, a, h => by
@@ -154,13 +154,13 @@ theorem foldl_sumStep_le (κ : Nat → Nat) (kr : Nat) (hk : ∀ c < 194, κ c �
     omega
 
 /-- The sizes of stacked columns at most `2 ^ 36` each. -/
-theorem sumF_le (κ : Nat → Nat) (kr : Nat) (hk : ∀ c < 194, κ c ≤ 36) :
-    sumF κ kr ≤ 194 * 2 ^ 36 := by
-  have := foldl_sumStep_le κ kr hk (List.range 194) 0 (fun c hc ↦ List.mem_range.mp hc)
+theorem sumF_le (κ : Nat → Nat) (kr : Nat) (hk : ∀ c < 201, κ c ≤ 36) :
+    sumF κ kr ≤ 201 * 2 ^ 36 := by
+  have := foldl_sumStep_le κ kr hk (List.range 201) 0 (fun c hc ↦ List.mem_range.mp hc)
   simpa [sumF] using this
 
 /-- **The stacked columns fit a `u64`.** -/
-theorem fit (κ : Nat → Nat) (hk : ∀ c < 194, κ c ≤ 36) : OffsetsFit (sizesOf κ) := by
+theorem fit (κ : Nat → Nat) (hk : ∀ c < 201, κ c ≤ 36) : OffsetsFit (sizesOf κ) := by
   refine ⟨fun s hs ↦ ?_, ?_⟩
   · simp only [sizesOf, List.mem_toArray, List.mem_map] at hs
     obtain ⟨c, hc, rfl⟩ := hs
@@ -191,7 +191,7 @@ theorem placed_eq (κ : Nat → Nat) :
 
 /-- **The committed lanes**: the stacked columns' sizes, rounded up to a lane of `2^(stackLog - 6)`
 words. -/
-theorem placementsOf_lanes (kappas : Array Nat) (hk : kappas.size = 194) :
+theorem placementsOf_lanes (kappas : Array Nat) (hk : kappas.size = 201) :
     (NativeVm.Model.placementsOf kappas).2.2 =
       (sumF (kappas.getD · 0) 0 + 2 ^ ((NativeVm.Model.placementsOf kappas).2.1 - 6) - 1) >>>
         ((NativeVm.Model.placementsOf kappas).2.1 - 6) := by

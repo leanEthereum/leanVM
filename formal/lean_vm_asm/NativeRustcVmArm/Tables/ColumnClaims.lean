@@ -43,7 +43,7 @@ theorem tableColumnClaims_spec (hp : Placed code k) (hpush : PushSpec)
     exact exit hp hpre hf (by rw [decide_eq_false hn]; exact hx) (fun h ↦ False.elim (hn h))
   have finish : ∀ m, PrefixAt ev cs m0 5 (valsOf ev 5).size m →
       Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + b48Offset)⟩ := fun _ h ↦
-    success hp hpre h.fr (claims_end hpre.2.2.1.1 h.claims)
+    success hp hpre h.fr (claims_end (evals_size hpre.2.2.1) h.claims)
   have table5 : ∀ m, PrefixAt ev cs m0 4 (valsOf ev 4).size m →
       Eventually (step1 Host.exe) (Goal ev cs m0) ⟨m, Host.addrOf (k + b40Offset)⟩ := fun _ h ↦
     next (count5 hp) (point5 hp) hpre (by decide) h finish (fun m hj h' ↦

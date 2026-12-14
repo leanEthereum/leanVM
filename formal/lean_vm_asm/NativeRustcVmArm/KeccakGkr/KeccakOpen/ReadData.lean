@@ -5,22 +5,21 @@ public import NativeRustcVmArm.KeccakGkr.KeccakOpen.Defs
 namespace NativeRustcVmArm.KeccakGkr.KeccakOpen
 
 open NativeRustcArm NativeVm.Model
-open NativeRustcVm (Region)
+open NativeRustcVm (Region WordAt EWAt)
 open NativeRustcVm.Transcript (TStateAt)
 open NativeRustcVm.KeccakGkr (KeccakOutAt off)
 open LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- The arguments spilled before the plain sumcheck. -/
+/-- The spill slots kept from the entry through the first read and slice construction. -/
 structure BatchWords (m0 : MachineData) (gamma : EW) (st : MachineData) : Prop where
-  w112 : NativeRustcVm.WordAt st.dmem (loc m0 112) m0.regs.X1
-  w120 : NativeRustcVm.WordAt st.dmem (loc m0 120) m0.regs.X3
-  w128 : NativeRustcVm.WordAt st.dmem (loc m0 128) gamma.c1
-  w136 : NativeRustcVm.WordAt st.dmem (loc m0 136) gamma.c0
-  w144 : NativeRustcVm.WordAt st.dmem (loc m0 144) m0.regs.X4
+  instPtr : WordAt st.dmem (loc m0 128) m0.regs.X1
+  claimPtr : WordAt st.dmem (loc m0 136) m0.regs.X4
+  firstPtr : WordAt st.dmem (loc m0 144) m0.regs.X3
+  gammaAt : EWAt st.dmem (loc m0 328) gamma
 
-/-- At `b10`, the transcript has supplied the point and the opening's 64 slices. -/
+/-- At `b7`, the transcript has supplied the point and the opening's 64 slices. -/
 structure ReadAt (a : Region) (m0 : MachineData) (t : TState) (p sl : Array EW)
     (gamma value : EW) (st : MachineData) : Prop where
   body : Body m0 st
@@ -28,12 +27,13 @@ structure ReadAt (a : Region) (m0 : MachineData) (t : TState) (p sl : Array EW)
   ts : TStateAt st.dmem (tA m0) a t
   pointSize : p.size = m0.regs.X2.toNat + qkeccakSlotBits
   words : BatchWords m0 gamma st
-  w104 : NativeRustcVm.WordAt st.dmem (loc m0 104) value.c0
-  x19 : st.regs.X19 = m0.regs.X2
-  x20 : st.regs.X20 = value.c1
+  x19 : st.regs.X19 = value.c1
+  x20 : st.regs.X20 = value.c2
+  x21 : st.regs.X21 = value.c0
   x22 : st.regs.X22.toBitVec = oA m0
-  x24 : st.regs.X24.toBitVec = off (oA m0) 8
-  x25 : st.regs.X25 = m0.regs.X0
+  x23 : st.regs.X23.toBitVec = off (oA m0) 8
+  x26 : st.regs.X26 = m0.regs.X2
+  x29 : st.regs.X29 = m0.regs.X7
 
 end
 

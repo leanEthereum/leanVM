@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmArm.Bus.BusLayout.Common
+import NativeVm.Equiv.LayoutBuild
 
 /-!
 # `bus_layout`: the sizes
@@ -165,7 +166,7 @@ theorem height_word {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 st : 
     wordOf st.dmem (m0.regs.X5.toBitVec + BitVec.ofNat 64 32 + BitVec.ofNat 64 (8 * o)) =
       (L.tableLogHeights.getD o 0).toUInt64 := by
   obtain ⟨hS, -, -, -, -, -, -, -, -, -, hL, hLok, hO, -, -, hOL⟩ := hpre
-  have hsz : L.tableLogHeights.size = 6 := hL.heights_size
+  have hsz : L.tableLogHeights.size = 6 := hL.heights_size.trans nTables_eq_six
   have hw := NativeRustcVm.WordsAt.getElem hL.heights (i := o) (by simp [hsz, ho])
   simp only [List.getElem_map, Array.getElem_toList] at hw
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by omega), Option.getD_some,

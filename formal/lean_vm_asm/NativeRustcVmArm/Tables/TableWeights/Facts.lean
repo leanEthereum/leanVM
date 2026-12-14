@@ -1,92 +1,110 @@
 module
 
-public import NativeRustcVmArm.Tables.TableWeights.Inv
+public import NativeRustcVmArm.Tables.TableWeights.Glue
+public import NativeVm.Math.Tables.Rows
 
-/-!
-# `table_weights`: the values its blocks compute
-
-A weight's update (`W_succ`), a height read from the frame (`H_getD`, `ult_hword`), the factor a
-block passes `EW::mul` (`factor_eq`), the frame's words through the environment (`load_fw`).
--/
+/-! Model values and the input ranges read by the loop. -/
 
 namespace NativeRustcVmArm.Tables.TableWeights
 
-open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Tables
-open NativeRustcVm (wordOf wordsOf)
+open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Transcript NativeRustcVm.Transcript
+open NativeVm.Model NativeRustcVm.Tables
+open NativeRustcVm (EWAt)
 
 public section
 
-variable {m0 : MachineData}
+variable {m0 d : MachineData}
 
-theorem size_H : (H m0).size = 6 := by simp [H, heightsOf, nTables]
+theorem six_tables : nTables = 6 := NativeVm.Math.Tables.tablesW_size
 
-theorem size_P : (P m0).size = n m0 := by simp [P, slice, n]
+theorem size_H : (H m0).size = 6 := by simp [heightsOf, six_tables]
+theorem size_P : (P m0).size = n m0 := by simp [slice]
+theorem size_W (c : Nat) : (W m0 c).size = 6 := by rw [size_twPrefix, size_H]
 
 theorem H_getD {j : Nat} (hj : j < 6) : (H m0).getD j 0 = (hword m0 j).toNat := by
-  simp [H, heightsOf, hword, nTables, Array.getD, hj, wordsOf]
+  simp [heightsOf, six_tables, Array.getD, hj, NativeRustcVm.wordsOf, UInt64.toNat_toBitVec]
 
 theorem getD_of_lt {α : Type} {a : Array α} {j : Nat} {d : α} (h : j < a.size) :
-    a.getD j d = a[j] := by
-  simp [Array.getD, h]
+    a.getD j d = a[j] := by simp [Array.getD, h]
 
-theorem W_succ {c j : Nat} (hc : c < n m0) (hj : j < 6) :
+theorem W_zero (j : Fin 6) : (W m0 0).getD j 0 = 1 := by
+  unfold W
+  rw [twPrefix_zero]
+  simp [Array.getD, size_H, j.isLt]
+
+theorem W_succ {c : Nat} (hc : c < n m0) (j : Fin 6) :
     (W m0 (c + 1)).getD j 0 =
-      EW.mul ((W m0 c).getD j 0) (if c < (H m0).getD j 0 then fac m0 c else ch m0 c) := by
-  have hcP : c < (P m0).size := by rw [size_P]; exact hc
-  have hW : (twPrefix (H m0) (E m0) (P m0) c).size = 6 := by rw [size_twPrefix, size_H]
-  have hs' : (twStep (H m0) (E m0) (twPrefix (H m0) (E m0) (P m0) c) ((P m0)[c], c)).size = 6 := by
-    rw [size_twStep _ _ _ _ (by rw [size_twPrefix]), size_H]
+      (W m0 c).getD j 0 * (if c < (H m0).getD j 0 then fac m0 c else ch m0 c) := by
+  have hcP : c < (P m0).size := by rwa [size_P]
+  have hs : (twStep (H m0) (E m0) (W m0 c) ((P m0)[c], c)).size = 6 := by
+    rw [size_twStep _ _ _ _ (size_twPrefix ..), size_H]
   unfold W fac ch
-  rw [twPrefix_succ _ _ _ hcP, getD_of_lt (by omega), getElem_twStep,
-    getD_of_lt (a := twPrefix (H m0) (E m0) (P m0) c) (by omega),
-    getD_of_lt (a := H m0) (by rw [size_H]; omega), getD_of_lt (a := P m0) hcP]
-  rfl
+  have hw : j.val < (twPrefix (H m0) (E m0) (P m0) c).size := by
+    rw [size_twPrefix, size_H]; exact j.isLt
+  have hh : j.val < (H m0).size := by rw [size_H]; exact j.isLt
+  rw [twPrefix_succ _ _ _ hcP, getD_of_lt (by rw [hs]; exact j.isLt), getElem_twStep,
+    getD_of_lt hw, getD_of_lt hh, getD_of_lt hcP]
 
-theorem ult_hword {c j : Nat} (hc : c < 2 ^ 64) (hj : j < 6) :
-    (BitVec.ofNat 64 c).ult (hword m0 j) = decide (c < (H m0).getD j 0) := by
-  rw [H_getD hj, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc]
+theorem wordIndex {c : Nat} (hc : c < 2 ^ 64) (w : BitVec 64) :
+    CmpOp.apply .ult .W64 (BitVec.ofNat 64 c) w = decide (c < w.toNat) := by
+  simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc]
 
-/-- A frame word through the environment of a state with SP the frame's base. -/
-theorem load_fw (m : MachineData) (rs : List (BitVec 64 × Nat)) (o : Nat) :
-    (Env.ofMachine m ((fb m0, 240) :: rs)).load 0 o 8 = fw m0 m o := by
-  rw [load8]
-  rfl
+theorem read_coord {a len : UInt64} {c : Nat} (h : SliceOk m0 a len tableWeightsStack)
+    (hc : c < len.toNat) : Readable m0 (off a.toBitVec (24 * c)) 24 ∧
+      OffStack m0 (off a.toBitVec (24 * c)) 24 tableWeightsStack := by
+  obtain ⟨⟨hm, hn⟩, ha⟩ := h
+  have hb : 24 * c + 24 ≤ 24 * len.toNat := by omega
+  refine ⟨⟨mapped_off hm hb, NativeRustcVm.NoWrap.sub hn hb⟩, ?_⟩
+  unfold OffStack
+  have hval : (off a.toBitVec (24 * c)).toNat = a.toNat + 24 * c := toNat_off (by
+    rw [UInt64.toNat_toBitVec]
+    change a.toNat + 24 * len.toNat ≤ 2 ^ 64 at hn; omega)
+  unfold OffStack Apart at ha
+  unfold Apart
+  change a.toNat + 24 * len.toNat ≤ _ ∨ _ ≤ a.toNat at ha
+  rw [hval]
+  omega
 
-theorem toBitVec_xor (a b : UInt64) : (a ^^^ b).toBitVec = a.toBitVec ^^^ b.toBitVec := rfl
+theorem pointIn (h : StackOk m0 tableWeightsStack) (f : Live m0 d)
+    {p : BitVec 64} {len : Nat} (hr : Readable m0 p len) (ha : OffStack m0 p len tableWeightsStack) :
+    Readable d p len ∧ ∀ i < len, d.dmem.get? (off p i) = m0.dmem.get? (off p i) := by
+  refine ⟨⟨fun i hi ↦ f.frame.kept _ (hr.1 i hi), hr.2⟩, fun i hi ↦ f.same _ ?_⟩
+  have hs := toNat_stackBelow h.2.1
+  have he := m0.regs.SP.toNat_lt
+  have hle := h.2.1
+  exact NativeRustcVm.Apart.not_inRange_add ha hr.2
+    (by change (stackBelow m0 tableWeightsStack).toNat + tableWeightsStack ≤ 2 ^ 64; rw [hs]; omega) hi
 
-/-- **The factor a block passes `EW::mul`.** -/
-theorem factor_eq {c j : Nat} (hc : c < 2 ^ 64) (hj : j < 6) {a25 a26 a29 a24 : BitVec 64}
-    (x25 : a25 = ((fac m0 c).c0 ^^^ (ch m0 c).c0).toBitVec) (x26 : a26 = (fac m0 c).c1.toBitVec)
-    (x29 : a29 = (ch m0 c).c0.toBitVec) (x24 : a24 = (ch m0 c).c1.toBitVec) :
-    (⟨.ofBitVec ((if (BitVec.ofNat 64 c).ult (hword m0 j) then a25 else 0#64) ^^^ a29),
-      .ofBitVec (if (BitVec.ofNat 64 c).ult (hword m0 j) then a26 else a24)⟩ : EW) =
-      if c < (H m0).getD j 0 then fac m0 c else ch m0 c := by
-  rw [ult_hword hc hj, x25, x26, x29, x24]
-  by_cases h : c < (H m0).getD j 0
-  · simp only [h, decide_true, ite_true]
-    rw [← toBitVec_xor, UInt64.xor_assoc, UInt64.xor_self, UInt64.xor_zero]
-  · simp only [h, decide_false, Bool.false_eq_true, ite_false, BitVec.zero_xor]
+theorem slice_getD {a len : UInt64} {c : Nat} (hc : c < len.toNat) :
+    (slice m0 a len).getD c 0 = NativeRustcVm.ewOf m0.dmem (off a.toBitVec (24 * c)) := by
+  simp [slice, Array.getD, hc]
 
-variable [Labels]
+theorem coordAt (h : StackOk m0 tableWeightsStack) (f : Live m0 d)
+    {a len : UInt64} (hs : SliceOk m0 a len tableWeightsStack) {c : Nat} (hc : c < len.toNat) :
+    EWAt d.dmem (off a.toBitVec (24 * c)) ((slice m0 a len).getD c 0) := by
+  obtain ⟨hr, ha⟩ := read_coord hs hc
+  rw [slice_getD hc]
+  have hx := NativeRustcVm.ewAt_of_mapped hr.1
+  exact bytesAt_congr hx fun i hi ↦ (pointIn h f hr ha).2 i (by
+    rwa [NativeRustcVm.length_ewBytes] at hi)
 
-/-- A weight a block passes `EW::mul`: a register and a frame word. -/
-theorem weight_sym {m : MachineData} {rs : List (BitVec 64 × Nat)} {r : XReg} {o : Nat} {w : EW}
-    (h0 : rg m r = w.c0.toBitVec)
-    (h1 : fw m0 m o = w.c1.toBitVec) :
-    (⟨.ofBitVec ((Sym.reg r).eval (Env.ofMachine m ((fb m0, 240) :: rs))),
-      .ofBitVec ((Sym.load 0 o 8).eval (Env.ofMachine m ((fb m0, 240) :: rs)))⟩ : EW) = w := by
-  simp only [Sym.eval, load_fw, Env.ofMachine_regs]
-  rw [show (m.regs.getXReg r).toBitVec = rg m r from rfl, h0, h1]
+theorem E_none {c : Nat} (hc : ¬ c < m0.regs.X3.toNat) : (E m0).getD c 0 = 0 := by
+  simp [slice, Array.getD, hc]
 
-/-- A weight a block passes `EW::mul`: two frame words. -/
-theorem weight_sym2 {m : MachineData} {rs : List (BitVec 64 × Nat)} {o o' : Nat} {w : EW}
-    (h0 : fw m0 m o = w.c0.toBitVec)
-    (h1 : fw m0 m o' = w.c1.toBitVec) :
-    (⟨.ofBitVec ((Sym.load 0 o 8).eval (Env.ofMachine m ((fb m0, 240) :: rs))),
-      .ofBitVec ((Sym.load 0 o' 8).eval (Env.ofMachine m ((fb m0, 240) :: rs)))⟩ : EW) = w := by
-  simp only [Sym.eval, load_fw]
-  rw [h0, h1]
+theorem adj_c0 (c : Nat) : (adj m0 c).c0.toBitVec = 1#64 ^^^ ((E m0).getD c 0).c0.toBitVec := rfl
+
+theorem fac_c0 (c : Nat) : (fac m0 c).c0.toBitVec =
+    (adj m0 c).c0.toBitVec ^^^ (ch m0 c).c0.toBitVec := rfl
+
+theorem fac_c1 (c : Nat) : (fac m0 c).c1.toBitVec =
+    ((E m0).getD c 0).c1.toBitVec ^^^ (ch m0 c).c1.toBitVec := by
+  change ((0 ^^^ ((E m0).getD c 0).c1) ^^^ (ch m0 c).c1).toBitVec = _
+  rw [UInt64.zero_xor]; rfl
+
+theorem fac_c2 (c : Nat) : (fac m0 c).c2.toBitVec =
+    ((E m0).getD c 0).c2.toBitVec ^^^ (ch m0 c).c2.toBitVec := by
+  change ((0 ^^^ ((E m0).getD c 0).c2) ^^^ (ch m0 c).c2).toBitVec = _
+  rw [UInt64.zero_xor]; rfl
 
 end
-
 end NativeRustcVmArm.Tables.TableWeights

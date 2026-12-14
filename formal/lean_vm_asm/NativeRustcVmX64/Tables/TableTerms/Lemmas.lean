@@ -23,9 +23,9 @@ open NativeRustcVm (wordOf ewsOf)
 
 public section
 
-theorem N_eq : N = 976 := by decide
+theorem N_eq : N = 1120 := by decide
 
-theorem slots_le : ∀ p ∈ slots, 224 ≤ p.1 ∧ p.1 + 8 ≤ 272 := by decide
+theorem slots_le : ∀ p ∈ slots, 336 ≤ p.1 ∧ p.1 + 8 ≤ 384 := by decide
 
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
@@ -65,8 +65,8 @@ theorem toBitVec_ofBitVec' (x : BitVec 64) : (UInt64.ofBitVec x).toBitVec = x :=
 /-- The frame's words left alone by a block. -/
 theorem FW.block [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
-    (hwf : (frameEnv m0 d 272 rest vars ret).WF) (hm : Match (frameEnv m0 d 272 rest vars ret) S d')
-    (hin : writesIn S = true) {L : List (Nat × UInt64)} (hL : ∀ p ∈ L, p.1 + 8 ≤ 280)
+    (hwf : (frameEnv m0 d 384 rest vars ret).WF) (hm : Match (frameEnv m0 d 384 rest vars ret) S d')
+    (hin : writesIn S = true) {L : List (Nat × UInt64)} (hL : ∀ p ∈ L, p.1 + 8 ≤ 392)
     (hmiss : missO S (L.map Prod.fst) = true) (h : FW m0 d L) : FW m0 d' L := by
   intro p hp
   refine keepW hwf hm hin (hL p hp) (fun w hw hr ↦ ?_) (h p hp)
@@ -80,11 +80,11 @@ theorem missO_sub {S : SState} {os os' : List Nat} (h : missO S os = true)
   List.all_eq_true.mpr fun o ho ↦ List.all_eq_true.mp h o (hs o ho)
 
 /-- The frame's words of a body kept by a call at offset `0` changing `Ro` and its stack. -/
-theorem FW.call {m0 d d' : MachineData} {R : BitVec 64 → Prop} (hb : Bd m0 272 N slots R 0 d)
-    (hst : StackOk m0 N) {n' : Nat} (hn : 272 + n' ≤ N) {Ro : BitVec 64 → Prop}
+theorem FW.call {m0 d d' : MachineData} {R : BitVec 64 → Prop} (hb : Bd m0 384 N slots R 0 d)
+    (hst : StackOk m0 N) {n' : Nat} (hn : 384 + n' ≤ N) {Ro : BitVec 64 → Prop}
     (hso : NativeRustcVm.SameOutside d.dmem d'.dmem
       (fun q ↦ Ro q ∨ NativeRustcVm.InRange (stackBelow d n') n' q))
-    {L : List (Nat × UInt64)} (hL : ∀ p ∈ L, 8 ≤ p.1 ∧ p.1 + 8 ≤ 280)
+    {L : List (Nat × UInt64)} (hL : ∀ p ∈ L, 8 ≤ p.1 ∧ p.1 + 8 ≤ 392)
     (hRo : ∀ p ∈ L, ∀ i < 8, ¬ Ro (off (fb m0) (p.1 + i))) (h : FW m0 d L) : FW m0 d' L :=
   fun p hp ↦ keepW_call hb hst (by rw [N_eq]; omega) (by omega) (by omega) hso (hL p hp).1
     (hL p hp).2 (hRo p hp) (h p hp)
@@ -94,7 +94,7 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} 
   {m0 : MachineData}
 
 /-- The entry's context. -/
-theorem ctx (h : TableTermsPre a s heights forms m0) : Ctx m0 (tA m0) a N 272 :=
+theorem ctx (h : TableTermsPre a s heights forms m0) : Ctx m0 (tA m0) a N 384 :=
   ⟨Pre.stack h, Pre.rc h, Pre.tok h, (Pre.ts h).footprint, by rw [N_eq]; omega⟩
 
 theorem spN (h : TableTermsPre a s heights forms m0) : N ≤ (rspOf m0).toNat := (Pre.stack h).1
@@ -110,7 +110,7 @@ theorem stk (h : TableTermsPre a s heights forms m0) :
     (stackBelow m0 N).toNat = (rspOf m0).toNat - N := stackBelow_toNat (spN h)
 
 theorem fb_toNat (h : TableTermsPre a s heights forms m0) :
-    (fb m0).toNat = (rspOf m0).toNat - 272 := stackBelow_toNat (by have := spN h; rw [N_eq] at this; omega)
+    (fb m0).toNat = (rspOf m0).toNat - 384 := stackBelow_toNat (by have := spN h; rw [N_eq] at this; omega)
 
 theorem argA_toNat (h : TableTermsPre a s heights forms m0) :
     (argA m0).toNat = (rspOf m0).toNat + 8 := by
@@ -126,33 +126,36 @@ theorem args_noWrap (h : TableTermsPre a s heights forms m0) : NativeRustcVm.NoW
 theorem ev_noWrap (h : TableTermsPre a s heights forms m0) :
     NativeRustcVm.NoWrap (ev m0) tableEvalsBytes := (Pre.evs h).2.1
 
+omit [Labels] in
+theorem tableEvals_size_eq : tableEvalsBytes = 22848 := by decide +kernel
+
 theorem evi_noWrap (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
-    NativeRustcVm.NoWrap (evi m0 i) 2544 :=
-  NativeRustcVm.NoWrap.sub (ev_noWrap h) (by unfold tableEvalsBytes nTables tableEvalBytes; omega)
+    NativeRustcVm.NoWrap (evi m0 i) 3808 :=
+  NativeRustcVm.NoWrap.sub (ev_noWrap h) (by rw [tableEvals_size_eq]; omega)
 
 /-- Entry `i` is in the entries. -/
 theorem evi_in (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {q : BitVec 64}
-    (hq : NativeRustcVm.InRange (evi m0 i) 2544 q) : NativeRustcVm.InRange (ev m0) tableEvalsBytes q :=
+    (hq : NativeRustcVm.InRange (evi m0 i) 3808 q) : NativeRustcVm.InRange (ev m0) tableEvalsBytes q :=
   NativeRustcVm.InRange.of_sub hq (ev_noWrap h)
-    (by unfold tableEvalsBytes nTables tableEvalBytes; omega)
+    (by rw [tableEvals_size_eq]; omega)
 
 /-- Two entries are apart. -/
 theorem evi_apart (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6) (hj : j < 6)
-    (hne : i ≠ j) : NativeRustcVm.Apart (evi m0 i) 2544 (evi m0 j) 2544 :=
+    (hne : i ≠ j) : NativeRustcVm.Apart (evi m0 i) 3808 (evi m0 j) 3808 :=
   NativeRustcVm.apart_of_le (ev_noWrap h)
-    (by unfold tableEvalsBytes nTables tableEvalBytes; omega)
-    (by unfold tableEvalsBytes nTables tableEvalBytes; omega) (by omega)
+    (by rw [tableEvals_size_eq]; omega)
+    (by rw [tableEvals_size_eq]; omega) (by omega)
 
 /-- Entry `i` as an output. -/
 theorem evi_out (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
-    OutOk m0 (tA m0) a (evi m0 i) 2544 N := by
+    OutOk m0 (tA m0) a (evi m0 i) 3808 N := by
   have e := Pre.evs h
-  have hk : 2544 * i + 2544 ≤ tableEvalsBytes := by
-    unfold tableEvalsBytes nTables tableEvalBytes; omega
+  have hk : 3808 * i + 3808 ≤ tableEvalsBytes := by
+    rw [tableEvals_size_eq]; omega
   have hnw : NativeRustcVm.NoWrap (ev m0) tableEvalsBytes := e.2.1
   have sub : ∀ {b : BitVec 64} {nb : Nat}, NativeRustcVm.Apart (ev m0) tableEvalsBytes b nb →
-      NativeRustcVm.Apart (evi m0 i) 2544 b nb := fun hA ↦ by
-    have := NativeRustcVm.toNat_add_ofNat_le (a := ev m0) (i := 2544 * i)
+      NativeRustcVm.Apart (evi m0 i) 3808 b nb := fun hA ↦ by
+    have := NativeRustcVm.toNat_add_ofNat_le (a := ev m0) (i := 3808 * i)
       (by unfold NativeRustcVm.NoWrap at hnw; omega)
     unfold NativeRustcVm.NoWrap at hnw
     unfold NativeRustcVm.Apart at hA ⊢
@@ -183,14 +186,14 @@ theorem outs_not_stackN (h : TableTermsPre a s heights forms m0) {q : BitVec 64}
 
 /-- An output is not a byte of the frame. -/
 theorem outs_not_frame (h : TableTermsPre a s heights forms m0) {q : BitVec 64} (hq : outs m0 q) :
-    ¬ NativeRustcVm.InRange (fb m0) 280 q := by
+    ¬ NativeRustcVm.InRange (fb m0) 392 q := by
   intro hf
   apply outs_not_stack h hq
   have hnw := stack_noWrap h
   have e := stk h
   have ef := fb_toNat h
   have h1 := spN h; have h2 := sp8 h
-  have hN : N = 976 := N_eq
+  have hN : N = 1120 := N_eq
   rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; rw [ef]; omega), ef] at hf
   rw [inRange_iff' hnw, e]
   omega
@@ -218,7 +221,7 @@ theorem outs_not_in (h : TableTermsPre a s heights forms m0) {x : BitVec 64} {n 
     ¬ NativeRustcVm.InRange x n q := by
   intro hx
   rcases hq with hq | hq | hq
-  · exact NativeRustcVm.Apart.not_inRange (hr.2.2 ⟨oA m0, 24⟩ (by simp [wsL])) hr.1.2
+  · exact NativeRustcVm.Apart.not_inRange (hr.2.2 ⟨oA m0, 32⟩ (by simp [wsL])) hr.1.2
       (Pre.out h).2.1 hx hq
   · exact NativeRustcVm.Apart.not_inRange (hr.2.2 ⟨tA m0, tstateBytes⟩ (by simp [wsL])) hr.1.2
       (Pre.ts h).footprint.1.2 hx hq
@@ -244,7 +247,7 @@ theorem outs_not_rodata (h : TableTermsPre a s heights forms m0) {q : BitVec 64}
 
 /-- **An input** in a body: its bytes the entry's. -/
 theorem same_in (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineData}
-    (hb : Bd m0 272 N slots (outs m0) o d) {x : BitVec 64} {n : Nat}
+    (hb : Bd m0 384 N slots (outs m0) o d) {x : BitVec 64} {n : Nat}
     (hx : NativeRustcVm.NoWrap x n) (hst : NativeRustcVm.Apart x n (stackBelow m0 N) (N + 8))
     (hout : ∀ q, outs m0 q → ¬ NativeRustcVm.InRange x n q) : Same m0.dmem d.dmem x n :=
   Same.of_sameOutside hb.same fun j hj hq ↦ by
@@ -255,13 +258,13 @@ theorem same_in (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineD
     · exact NativeRustcVm.Apart.not_inRange hst hx (stack_noWrap h) hin (inRange_mono hq (by omega))
 
 theorem same_readIn (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineData}
-    (hb : Bd m0 272 N slots (outs m0) o d) {x : BitVec 64} {n : Nat}
+    (hb : Bd m0 384 N slots (outs m0) o d) {x : BitVec 64} {n : Nat}
     (hr : ReadIn m0 x n N (wsL m0)) : Same m0.dmem d.dmem x n :=
   same_in h hb hr.1.2 hr.2.1 fun _ hq ↦ outs_not_in h hr hq
 
 /-- **The stack arguments** in a body. -/
 theorem args_same (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineData}
-    (hb : Bd m0 272 N slots (outs m0) o d) : Same m0.dmem d.dmem (argA m0) 32 := by
+    (hb : Bd m0 384 N slots (outs m0) o d) : Same m0.dmem d.dmem (argA m0) 32 := by
   refine same_in h hb (args_noWrap h) ?_ fun _ hq ↦ outs_not_args h hq
   unfold NativeRustcVm.Apart
   rw [argA_toNat h, stk h]
@@ -274,7 +277,7 @@ theorem tables_length : (NativeRustcVm.Data.Item.bytes .tables).length = 240 := 
 
 /-- **`TABLES`** in a body. -/
 theorem tables_same (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineData}
-    (hb : Bd m0 272 N slots (outs m0) o d) : Same m0.dmem d.dmem T 240 := by
+    (hb : Bd m0 384 N slots (outs m0) o d) : Same m0.dmem d.dmem T 240 := by
   have hnw := RodataAt.noWrap (Pre.tables h) .tables
   have hap := RodataAt.apart (Pre.tables h) .tables
   rw [tables_length] at hnw hap
@@ -284,7 +287,7 @@ theorem tables_same (h : TableTermsPre a s heights forms m0) {o : Nat} {d : Mach
 
 /-- **A word of `TABLES`** in a body. -/
 theorem tword (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineData}
-    (hb : Bd m0 272 N slots (outs m0) o d) {j : Nat} (hj : j < 30) :
+    (hb : Bd m0 384 N slots (outs m0) o d) {j : Nat} (hj : j < 30) :
     wordOf d.dmem (T + BitVec.ofNat 64 (8 * j)) = tablesWords.getD j 0 := by
   have hb' := RodataAt.bytesAt (Pre.tables h) .tables
   rw [tables_bytes] at hb'
@@ -296,7 +299,7 @@ theorem tword (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineDat
 
 /-- **Word `o` of table `i`'s entry** in a body. -/
 theorem tw_get (h : TableTermsPre a s heights forms m0) {k : Nat} {d : MachineData}
-    (hb : Bd m0 272 N slots (outs m0) k d) {i o : Nat} (hi : i < 6) (ho : o < 5) :
+    (hb : Bd m0 384 N slots (outs m0) k d) {i o : Nat} (hi : i < 6) (ho : o < 5) :
     wordOf d.dmem (T + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 (8 * o)) =
       tablesWords.getD (5 * i + o) 0 := by
   rw [NativeRustcVm.addr_add_add, show 40 * i + 8 * o = 8 * (5 * i + o) by omega]
@@ -304,7 +307,7 @@ theorem tw_get (h : TableTermsPre a s heights forms m0) {k : Nat} {d : MachineDa
 
 /-- **Stack argument `j`** in a body. -/
 theorem arg_word (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineData}
-    (hb : Bd m0 272 N slots (outs m0) o d) {j : Nat} (hj : j < 4) :
+    (hb : Bd m0 384 N slots (outs m0) o d) {j : Nat} (hj : j < 4) :
     (wordOf d.dmem (argA m0 + BitVec.ofNat 64 (8 * j))).toBitVec = stackArg m0 j := by
   have hs := (args_same h hb).sub (o := 8 * j) (k := 8) (by omega)
   rw [NativeRustcVm.wordOf_congr (d := m0.dmem) fun i hi ↦ hs i hi]

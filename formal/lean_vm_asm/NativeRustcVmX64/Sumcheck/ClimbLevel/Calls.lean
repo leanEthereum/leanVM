@@ -173,7 +173,7 @@ theorem call_hash
       h.ts.frame hsv.2 (fun q hq ↦ ⟨fun ht ↦ ?_, fun ha ↦ ?_⟩) hso,
       fun q hq ↦ (hso q fun h' ↦ hq (Or.inr (Or.inr (hRS q h')))).trans (h.same q hq),
       (hsv.1 .r13 rfl).trans h.r13, (hsv.1 .r14 rfl).trans h.r14⟩
-    · have hj' : j < 9200 := by have := h.cap; unfold queryCap at this; omega
+    · have hj' : j < 9040 := by have := h.cap; unfold queryCap at this; omega
       exact not_inRange_of_apart A.xS A.xnw g.snw (NativeRustcVm.inRange_add hj' (by omega))
         (inRange_mono (hRS _ hq) (by omega))
     · exact not_inRange_of_apart A.tS A.tnw g.snw ht (inRange_mono (hRS _ hq) (by omega))
@@ -248,7 +248,7 @@ theorem call_back
     hword (by omega) (by omega) h.wn, hword (by omega) (by omega) h.wv, h.cap,
     nodesAt_keep h.out hso fun j hj hq ↦ ?_, hnext x s'' hr, hsame,
     (hsv.1 .r13 rfl).trans h.r13, (hsv.1 .r14 rfl).trans h.r14⟩) hsame hsv
-  have hj' : j < 9200 := by have := h.cap; unfold queryCap at this; omega
+  have hj' : j < 9040 := by have := h.cap; unfold queryCap at this; omega
   have hin := NativeRustcVm.inRange_add (a := reg m0 .rcx) hj' (by omega)
   rcases hq with hq | hq | hq
   · exact not_inRange_of_apart A.xS A.xnw g.snw hin

@@ -4,8 +4,6 @@ public import NativeRustcVmX64.Top.VerifyExecution.Exec
 public import NativeRustcVmX64.Top.Basic
 public import NativeRustcVmX64.Got
 public import NativeRustcVmX64.Rodata.Keccak
-public import NativeRustcVm.Top.Walk
-public import NativeRustcVm.Top.Same
 public import NativeRustcVm.Top.Work
 public import NativeRustcVm.Tables.Same
 public import NativeRustcVm.Arrays.ReadLemmas
@@ -30,31 +28,33 @@ namespace NativeRustcVmX64.Top.VerifyExecution
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm.Top (workAreaBytes)
+open NativeRustcVm.Top (workLayoutOff workOodOff workBusOff workEvalsOff workClaimsOff
+  workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff)
 open NativeRustcVm (Region)
 
-/-- The stack's bottom: the `17936` bytes below the entry's RSP start here. -/
-@[expose] public def vsb (m0 : MachineData) : Nat := (stackBelow m0 17936).toNat
+/-- The stack's bottom: the `17664` bytes below the entry's RSP start here. -/
+@[expose] public def vsb (m0 : MachineData) : Nat := (stackBelow m0 17664).toNat
 
 /-- The frame's base: RSP at the call to `verify_stacked_opening`. -/
 public abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 128
 
 public section
 
-theorem vsb_eq (m0 : MachineData) : (stackBelow m0 17936).toNat = vsb m0 := rfl
+theorem vsb_eq (m0 : MachineData) : (stackBelow m0 17664).toNat = vsb m0 := rfl
 
-theorem verifyExecutionStack_eq : verifyExecutionStack = 17936 := rfl
+theorem verifyExecutionStack_eq : verifyExecutionStack = 17664 := rfl
 theorem workAreaBytes_eq : workAreaBytes = 801568 := by
   rw [workAreaBytes, NativeVm.Entry.workWords_val]
-theorem tstateBytes_eq : tstateBytes = 688 := rfl
+theorem tstateBytes_eq : tstateBytes = 728 := rfl
 
 /-- A change: the stack up to the frame's offset `L`, the working area's bytes `lo` to `hi`. -/
 @[expose] def ChgS (m0 : MachineData) (L lo hi : Nat) (q : BitVec 64) : Prop :=
-  (vsb m0 ≤ q.toNat ∧ q.toNat < vsb m0 + 17808 + L) ∨
+  (vsb m0 ≤ q.toNat ∧ q.toNat < vsb m0 + 17536 + L) ∨
     ((reg m0 .r8).toNat + lo ≤ q.toNat ∧ q.toNat < (reg m0 .r8).toNat + hi)
 
 /-- A change: `ChgS` or the `TState`. -/
 @[expose] def Chg (m0 : MachineData) (L lo hi : Nat) (q : BitVec 64) : Prop :=
-  ChgS m0 L lo hi q ∨ ((reg m0 .rdi).toNat ≤ q.toNat ∧ q.toNat < (reg m0 .rdi).toNat + 688)
+  ChgS m0 L lo hi q ∨ ((reg m0 .rdi).toNat ≤ q.toNat ∧ q.toNat < (reg m0 .rdi).toNat + 728)
 
 theorem ChgS.chg {m0 : MachineData} {L lo hi : Nat} {q : BitVec 64} (h : ChgS m0 L lo hi q) :
     Chg m0 L lo hi q := Or.inl h
@@ -98,27 +98,27 @@ end
 /-- `VerifyExecutionPre`'s addresses as numbers, relative to the stack's bottom; its areas mapped
 and apart from the read-only data. -/
 public structure Geo [Labels] (a : Region) (m0 : MachineData) : Prop where
-  R : (rspOf m0).toNat = vsb m0 + 17936
-  e8 : vsb m0 + 17944 ≤ 2 ^ 64
-  tN : (reg m0 .rdi).toNat + 688 ≤ 2 ^ 64
+  R : (rspOf m0).toNat = vsb m0 + 17664
+  e8 : vsb m0 + 17672 ≤ 2 ^ 64
+  tN : (reg m0 .rdi).toNat + 728 ≤ 2 ^ 64
   aN : a.addr.toNat + a.size < 2 ^ 64
   pN : (reg m0 .rcx).toNat + 32 ≤ 2 ^ 64
   wN : (reg m0 .r8).toNat + 801568 ≤ 2 ^ 64
   bN : (reg m0 .rsi).toNat + 8 * (reg m0 .rdx).toNat ≤ 2 ^ 64
   hdr : 5 ≤ (reg m0 .rdx).toNat
   n32 : (reg m0 .rdx).toNat < 2 ^ 32
-  tS : (reg m0 .rdi).toNat + 688 ≤ vsb m0 ∨ vsb m0 + 17944 ≤ (reg m0 .rdi).toNat
-  aS : a.addr.toNat + a.size ≤ vsb m0 ∨ vsb m0 + 17944 ≤ a.addr.toNat
-  pS : (reg m0 .rcx).toNat + 32 ≤ vsb m0 ∨ vsb m0 + 17944 ≤ (reg m0 .rcx).toNat
-  wS : (reg m0 .r8).toNat + 801568 ≤ vsb m0 ∨ vsb m0 + 17944 ≤ (reg m0 .r8).toNat
+  tS : (reg m0 .rdi).toNat + 728 ≤ vsb m0 ∨ vsb m0 + 17672 ≤ (reg m0 .rdi).toNat
+  aS : a.addr.toNat + a.size ≤ vsb m0 ∨ vsb m0 + 17672 ≤ a.addr.toNat
+  pS : (reg m0 .rcx).toNat + 32 ≤ vsb m0 ∨ vsb m0 + 17672 ≤ (reg m0 .rcx).toNat
+  wS : (reg m0 .r8).toNat + 801568 ≤ vsb m0 ∨ vsb m0 + 17672 ≤ (reg m0 .r8).toNat
   bS : (reg m0 .rsi).toNat + 8 * (reg m0 .rdx).toNat ≤ vsb m0 ∨
-    vsb m0 + 17944 ≤ (reg m0 .rsi).toNat
-  ta : (reg m0 .rdi).toNat + 688 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (reg m0 .rdi).toNat
-  tp : (reg m0 .rdi).toNat + 688 ≤ (reg m0 .rcx).toNat ∨
+    vsb m0 + 17672 ≤ (reg m0 .rsi).toNat
+  ta : (reg m0 .rdi).toNat + 728 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (reg m0 .rdi).toNat
+  tp : (reg m0 .rdi).toNat + 728 ≤ (reg m0 .rcx).toNat ∨
     (reg m0 .rcx).toNat + 32 ≤ (reg m0 .rdi).toNat
-  tw : (reg m0 .rdi).toNat + 688 ≤ (reg m0 .r8).toNat ∨
+  tw : (reg m0 .rdi).toNat + 728 ≤ (reg m0 .r8).toNat ∨
     (reg m0 .r8).toNat + 801568 ≤ (reg m0 .rdi).toNat
-  tb : (reg m0 .rdi).toNat + 688 ≤ (reg m0 .rsi).toNat ∨
+  tb : (reg m0 .rdi).toNat + 728 ≤ (reg m0 .rsi).toNat ∨
     (reg m0 .rsi).toNat + 8 * (reg m0 .rdx).toNat ≤ (reg m0 .rdi).toNat
   ap : a.addr.toNat + a.size ≤ (reg m0 .rcx).toNat ∨ (reg m0 .rcx).toNat + 32 ≤ a.addr.toNat
   aw : a.addr.toNat + a.size ≤ (reg m0 .r8).toNat ∨ (reg m0 .r8).toNat + 801568 ≤ a.addr.toNat
@@ -126,17 +126,17 @@ public structure Geo [Labels] (a : Region) (m0 : MachineData) : Prop where
     (reg m0 .r8).toNat + 801568 ≤ (reg m0 .rcx).toNat
   wb : (reg m0 .r8).toNat + 801568 ≤ (reg m0 .rsi).toNat ∨
     (reg m0 .rsi).toNat + 8 * (reg m0 .rdx).toNat ≤ (reg m0 .r8).toNat
-  mS : NativeRustcVm.Mapped m0.dmem (stackBelow m0 17936) (17936 + 8)
+  mS : NativeRustcVm.Mapped m0.dmem (stackBelow m0 17664) (17664 + 8)
   mP : NativeRustcVm.Mapped m0.dmem (reg m0 .rcx) 32
   mW : NativeRustcVm.Mapped m0.dmem (reg m0 .r8) 801568
   mB : NativeRustcVm.Mapped m0.dmem (reg m0 .rsi) (8 * (reg m0 .rdx).toNat)
-  rod : RodataAt m0 17936
-  rt : RodataApart (reg m0 .rdi) 688
+  rod : RodataAt m0 17664
+  rt : RodataApart (reg m0 .rdi) 728
   ra : RodataApart a.addr a.size
   rp : RodataApart (reg m0 .rcx) 32
   rw : RodataApart (reg m0 .r8) 801568
   rb : RodataApart (reg m0 .rsi) (8 * (reg m0 .rdx).toNat)
-  got : GotAt m0 17936
+  got : GotAt m0 17664
     ([(reg m0 .rdi, tstateBytes), (a.addr, a.size), (reg m0 .rcx, 32),
       (reg m0 .r8, workAreaBytes), (reg m0 .rsi, 8 * (reg m0 .rdx).toNat)] ++ rodataAreas)
     ["memcpy", "memset"]
@@ -147,11 +147,11 @@ theorem geo_of [Labels] {a : Region} {s : TState} {m0 : MachineData}
     (hpre : VerifyExecutionPre a s m0) : Geo a m0 := by
   obtain ⟨hst, hrod, hhdr, hn32, hts, -, ⟨hbM, hbN⟩, ⟨hpM, hpN⟩, ⟨hwM, hwN⟩, hdis, hdis', hapR,
     hgot⟩ := hpre
-  have hs : 17936 ≤ (rspOf m0).toNat := hst.1
+  have hs : 17664 ≤ (rspOf m0).toNat := hst.1
   have h8 := hst.2.1
-  have hR : (rspOf m0).toNat = vsb m0 + 17936 := by rw [vsb, stackBelow_toNat hs]; omega
+  have hR : (rspOf m0).toNat = vsb m0 + 17664 := by rw [vsb, stackBelow_toNat hs]; omega
   have hw : workAreaBytes = 801568 := workAreaBytes_eq
-  have hTN : (reg m0 .rdi).toNat + 688 ≤ 2 ^ 64 := hts.footprint.1.2
+  have hTN : (reg m0 .rdi).toNat + 728 ≤ 2 ^ 64 := hts.footprint.1.2
   simp only [NativeRustcVm.disjoint_cons_iff, List.forall_mem_cons, List.mem_nil_iff,
     false_implies, implies_true, NativeRustcVm.disjoint_nil, and_true, NativeRustcVm.Apart, stackR,
     verifyExecutionStack_eq, tstateBytes_eq, hw, vsb_eq] at hdis hdis'
@@ -196,11 +196,11 @@ variable [Labels] {a : Region} {m0 d : MachineData} {c : Nat}
 /-! ## Numbers -/
 
 /-- The frame's base as a number. -/
-theorem Geo.F (g : Geo a m0) : (fb m0).toNat = vsb m0 + 17808 := by
+theorem Geo.F (g : Geo a m0) : (fb m0).toNat = vsb m0 + 17536 := by
   rw [stackBelow_toNat (by have := g.R; omega)]; have := g.R; omega
 
 theorem Geo.fo (g : Geo a m0) {o : Nat} (ho : o < 136) :
-    (off (fb m0) o).toNat = vsb m0 + 17808 + o := by
+    (off (fb m0) o).toNat = vsb m0 + 17536 + o := by
   rw [toNat_off (by rw [g.F]; have := g.e8; omega), g.F]
 
 /-- A working-area address as a number. -/
@@ -228,13 +228,13 @@ theorem Geo.inW (g : Geo a m0) {o n : Nat} (ho : o < 801568 := by omega) (hn : o
 /-- The `TState`: its addresses as numbers. -/
 theorem Geo.inT (g : Geo a m0) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (reg m0 .rdi) tstateBytes q) :
-    (reg m0 .rdi).toNat ≤ q.toNat ∧ q.toNat < (reg m0 .rdi).toNat + 688 :=
+    (reg m0 .rdi).toNat ≤ q.toNat ∧ q.toNat < (reg m0 .rdi).toNat + 728 :=
   (inR g.tN).mp hq
 
 /-- A frame range: its addresses as numbers. -/
 theorem Geo.inF (g : Geo a m0) {o n : Nat} (ho : o < 136) (hn : o + n ≤ 136) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (off (fb m0) o) n q) :
-    vsb m0 + 17808 + o ≤ q.toNat ∧ q.toNat < vsb m0 + 17808 + o + n := by
+    vsb m0 + 17536 + o ≤ q.toNat ∧ q.toNat < vsb m0 + 17536 + o + n := by
   rw [inR (by unfold NativeRustcVm.NoWrap; rw [g.fo (by omega)]; have := g.e8; omega),
     g.fo (by omega)] at hq
   exact hq
@@ -242,7 +242,7 @@ theorem Geo.inF (g : Geo a m0) {o n : Nat} (ho : o < 136) (hn : o + n ≤ 136) {
 /-- The frame's first bytes: its addresses as numbers. -/
 theorem Geo.inF0 (g : Geo a m0) {n : Nat} (hn : n ≤ 136) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (fb m0) n q) :
-    vsb m0 + 17808 ≤ q.toNat ∧ q.toNat < vsb m0 + 17808 + n := by
+    vsb m0 + 17536 ≤ q.toNat ∧ q.toNat < vsb m0 + 17536 + n := by
   rw [inR (by unfold NativeRustcVm.NoWrap; rw [g.F]; have := g.e8; omega), g.F] at hq
   exact hq
 
@@ -252,7 +252,7 @@ theorem Geo.writable_of (g : Geo a m0) {L lo hi : Nat} (hL : L ≤ 128) (hhi : h
   rcases h with (h | h) | h
   · refine ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), ?_⟩
     show NativeRustcVm.InRange (stackBelow m0 verifyExecutionStack) verifyExecutionStack q
-    have hnw : NativeRustcVm.NoWrap (stackBelow m0 17936) 17936 := by
+    have hnw : NativeRustcVm.NoWrap (stackBelow m0 17664) 17664 := by
       unfold NativeRustcVm.NoWrap; rw [vsb_eq]; have := g.e8; omega
     rw [verifyExecutionStack_eq, inR hnw, vsb_eq]
     omega
@@ -328,8 +328,8 @@ theorem Geo.keepT (g : Geo a m0) {d d' : DataMem} {s : TState}
 theorem Geo.keepRO (g : Geo a m0) {d : DataMem} (hs : NativeRustcVm.SameOutside m0.dmem d (Writable m0))
     {x : BitVec 64} {ws : List UInt64}
     (hap : x.toNat + 8 * ws.length ≤ 2 ^ 64 ∧
-      (x.toNat + 8 * ws.length ≤ vsb m0 ∨ vsb m0 + 17944 ≤ x.toNat) ∧
-      (x.toNat + 8 * ws.length ≤ (reg m0 .rdi).toNat ∨ (reg m0 .rdi).toNat + 688 ≤ x.toNat) ∧
+      (x.toNat + 8 * ws.length ≤ vsb m0 ∨ vsb m0 + 17672 ≤ x.toNat) ∧
+      (x.toNat + 8 * ws.length ≤ (reg m0 .rdi).toNat ∨ (reg m0 .rdi).toNat + 728 ≤ x.toNat) ∧
       (x.toNat + 8 * ws.length ≤ (reg m0 .r8).toNat ∨ (reg m0 .r8).toNat + 801568 ≤ x.toNat))
     (h : NativeRustcVm.WordsAt m0.dmem x ws) : NativeRustcVm.WordsAt d x ws :=
   h.of_sameOutside hs fun i hi hq ↦ by
@@ -345,15 +345,15 @@ theorem Geo.keepRO (g : Geo a m0) {d : DataMem} (hs : NativeRustcVm.SameOutside 
 theorem AtCall.sp (h : AtCall m0 d c) : rspOf d = off (fb m0) c := h.frame.sp
 
 theorem AtCall.sp_nat (h : AtCall m0 d c) (g : Geo a m0) :
-    (rspOf d).toNat = vsb m0 + 17808 + c := by
+    (rspOf d).toNat = vsb m0 + 17536 + c := by
   rw [h.sp, g.fo (by have := h.le; omega)]
 
-theorem AtCall.sb (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c) :
-    (stackBelow d N).toNat = vsb m0 + 17808 + c - N := by
+theorem AtCall.sb (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17536 + c) :
+    (stackBelow d N).toNat = vsb m0 + 17536 + c - N := by
   have hr := h.sp_nat g
   rw [stackBelow_toNat (by omega), hr]
 
-theorem AtCall.stackOk (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c) :
+theorem AtCall.stackOk (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17536 + c) :
     StackOk d N := by
   have hc := h.le
   have hr := h.sp_nat g
@@ -364,21 +364,21 @@ theorem AtCall.stackOk (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 
   exact stackOk_callee g.stackOk h.frame.kept he (by rw [verifyExecutionStack_eq]; omega)
 
 /-- A callee's stack: its addresses as numbers. -/
-theorem AtCall.inS (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c)
+theorem AtCall.inS (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17536 + c)
     {q : BitVec 64} (hq : NativeRustcVm.InRange (stackBelow d N) N q) :
-    vsb m0 + 17808 + c - N ≤ q.toNat ∧ q.toNat < vsb m0 + 17808 + c := by
+    vsb m0 + 17536 + c - N ≤ q.toNat ∧ q.toNat < vsb m0 + 17536 + c := by
   have hc := h.le
   rw [inR (by unfold NativeRustcVm.NoWrap; rw [h.sb g hN]; have := g.e8; omega), h.sb g hN] at hq
   omega
 
 /-- A callee's stack is a change. -/
-theorem AtCall.chgS (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c)
+theorem AtCall.chgS (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17536 + c)
     {q : BitVec 64} (hq : NativeRustcVm.InRange (stackBelow d N) N q) (L lo hi : Nat)
     (hL : c ≤ L := by decide) : Chg m0 L lo hi q :=
   Or.inl (Or.inl (by have := h.inS g hN hq; omega))
 
 /-- **The read-only data** for a callee. -/
-theorem AtCall.rodataAt (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c) :
+theorem AtCall.rodataAt (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17536 + c) :
     RodataAt d N := by
   have hc := h.le
   refine rodataAt_keep g.rod h.same (fun p hp t hi ↦ ?_) ?_ ?_
@@ -395,7 +395,7 @@ theorem AtCall.rodataAt (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤
   · rw [vsb_eq, h.sb g hN]; omega
   · rw [vsb_eq, h.sb g hN]; omega
 
-theorem AtCall.rcAt (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c) : RcAt d N :=
+theorem AtCall.rcAt (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17536 + c) : RcAt d N :=
   (h.rodataAt g hN).rcAt
 
 omit [Labels] in
@@ -423,7 +423,7 @@ theorem Geo.wRc (g : Geo a m0) {o n : Nat} (ho : o < 801568 := by omega) (hn : o
   rwa [rc_len, ← rcAddr_eq] at h
 
 /-- **The `TState`** apart from a callee's stack and the round constants. -/
-theorem AtCall.tstateOk (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c) :
+theorem AtCall.tstateOk (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17536 + c) :
     TStateOk d (reg m0 .rdi) a N := by
   have hsb := h.sb g hN
   have hc := h.le
@@ -437,7 +437,7 @@ theorem AtCall.readable (h : AtCall m0 d c) (g : Geo a m0) {o n : Nat} (ho : o <
     show _ ≤ _; rw [g.wo (by omega)]; have := g.wN; omega⟩
 
 theorem AtCall.offStack (h : AtCall m0 d c) (g : Geo a m0) {o n N : Nat} (ho : o < 801568 := by omega) (hn : o + n ≤ 801568 := by omega)
-    (hN : N ≤ 17808 + c) : OffStack d (off (reg m0 .r8) o) n N := by
+    (hN : N ≤ 17536 + c) : OffStack d (off (reg m0 .r8) o) n N := by
   have hc := h.le
   show _ ∨ _
   rw [h.sb g hN, g.wo (by omega)]
@@ -446,7 +446,7 @@ theorem AtCall.offStack (h : AtCall m0 d c) (g : Geo a m0) {o n N : Nat} (ho : o
 
 /-- A working-area range as a callee's output beside the `TState`. -/
 theorem AtCall.outOk (h : AtCall m0 d c) (g : Geo a m0) {o n N : Nat} (ho : o < 801568 := by omega) (hn : o + n ≤ 801568 := by omega)
-    (hN : N ≤ 17808 + c) : OutOk d (reg m0 .rdi) a (off (reg m0 .r8) o) n N := by
+    (hN : N ≤ 17536 + c) : OutOk d (reg m0 .rdi) a (off (reg m0 .r8) o) n N := by
   have hsb := h.sb g hN
   have hc := h.le
   have hw := g.wo (o := o) (by omega)
@@ -504,24 +504,24 @@ theorem AtCall.gotBytes (h : AtCall m0 d c) (g : Geo a m0) :
     ha (reg m0 .r8, workAreaBytes) (by simp)
   have hq := NativeRustcVm.toNat_add_ofNat
     (a := gotAddr l) (i := i) (by change (gotAddr l).toNat + 8 ≤ 2 ^ 64 at hn; omega)
-  change NativeRustcVm.Apart (gotAddr l) 8 (stackBelow m0 17936) 17944 at hs
+  change NativeRustcVm.Apart (gotAddr l) 8 (stackBelow m0 17664) 17672 at hs
   rw [workAreaBytes_eq] at hwork
   unfold NativeRustcVm.Apart at hs ht hwork
   rw [vsb_eq] at hs
-  change _ + 8 ≤ _ ∨ _ + 688 ≤ _ at ht
+  change _ + 8 ≤ _ ∨ _ + 728 ≤ _ at ht
   have := g.writable hw
   unfold Chg ChgS at this
   omega
 
 /-- An area the entry's loader slots are apart from: inside the stack or an area of the entry. -/
 @[expose] def Covered (m0 : MachineData) (a : Region) (x : BitVec 64 × Nat) : Prop :=
-  ∃ b ∈ (stackBelow m0 17936, 17936 + 8) ::
+  ∃ b ∈ (stackBelow m0 17664, 17664 + 8) ::
     ([(reg m0 .rdi, tstateBytes), (a.addr, a.size), (reg m0 .rcx, 32),
       (reg m0 .r8, workAreaBytes), (reg m0 .rsi, 8 * (reg m0 .rdx).toNat)] ++ rodataAreas),
     b.1.toNat ≤ x.1.toNat ∧ x.1.toNat + x.2 ≤ b.1.toNat + b.2
 
 /-- **The loader slots** for a callee: its areas covered. -/
-theorem AtCall.got (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17808 + c)
+theorem AtCall.got (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 17536 + c)
     {areas : List (BitVec 64 × Nat)} (hc : ∀ x ∈ areas, Covered m0 a x) :
     GotAt d N areas ["memcpy", "memset"] := by
   have hsb := h.sb g hN
@@ -555,7 +555,7 @@ theorem covRc : Covered m0 a (rcAddr, 192) := covRod rc_mem_rodataAreas
 
 theorem Geo.covF (g : Geo a m0) {o n : Nat} (ho : o < 136) (hn : o + n ≤ 136) :
     Covered m0 a (off (fb m0) o, n) :=
-  ⟨(stackBelow m0 17936, 17936 + 8), List.mem_cons_self, by
+  ⟨(stackBelow m0 17664, 17664 + 8), List.mem_cons_self, by
     dsimp only; rw [vsb_eq, g.fo (by omega)]; omega, by
     dsimp only; rw [vsb_eq, g.fo (by omega)]; omega⟩
 

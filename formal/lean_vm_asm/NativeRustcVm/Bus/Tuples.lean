@@ -25,11 +25,11 @@ theorem tuples_length : Data.tuples.length = 159 := by decide +kernel
 
 set_option Elab.async false in
 /-- Every span of `TUPLES` lies in `FORMS`. -/
-theorem tuples_end_le : (Data.tuples.all fun sp ↦ decide (sp.start + sp.len ≤ 635)) = true := by
+theorem tuples_end_le : (Data.tuples.all fun sp ↦ decide (sp.start + sp.len ≤ 721)) = true := by
   decide +kernel
 
 theorem tuple_end_le (tu : Nat) (h : tu < Data.tuples.length) :
-    Data.tuples[tu].start + Data.tuples[tu].len ≤ 635 := by
+    Data.tuples[tu].start + Data.tuples[tu].len ≤ 721 := by
   have := List.all_eq_true.mp tuples_end_le _ (List.getElem_mem h)
   simpa using this
 
@@ -60,7 +60,7 @@ theorem allForms_pos : (Data.allForms.all fun f ↦ decide (0 < f.terms.length))
   decide +kernel
 
 /-- A form of the data's span has a term. -/
-theorem size_formAt_pos {i : Nat} (h : i < 635) : 0 < (formAt i).size := by
+theorem size_formAt_pos {i : Nat} (h : i < 721) : 0 < (formAt i).size := by
   have hi : i < Data.allForms.length := by rw [allForms_length]; exact h
   have := List.all_eq_true.mp allForms_pos _ (List.getElem_mem hi)
   simp only [decide_eq_true_eq] at this

@@ -1,5 +1,5 @@
 //! `K` and `E` on machine words (`NativeVm/Model/Field.lean`): a `K` element is its lane, an `E`
-//! element its two limb lanes (`EW`). The products are `crates/verifier/src/field.rs`'s: the
+//! element its three limb lanes (`EW`). The products are `crates/verifier/src/field.rs`'s: the
 //! carry-less product by integer multiplication, then the reduction. With the feature `hw-clmul`
 //! the carry-less product is the processor's instruction instead (`pclmulqdq` on x86-64, `pmull` on
 //! AArch64), the rest unchanged.
@@ -26,7 +26,7 @@ const fn clmul_low(a: u64, b: u64) -> u64 {
 /// bit-reversed operands' product, reversed back (`clmul`).
 #[cfg(not(feature = "hw-clmul"))]
 #[inline(always)]
-const fn clmul(a: u64, b: u64) -> (u64, u64) {
+const fn clmul_words(a: u64, b: u64) -> (u64, u64) {
     let low = clmul_low(a, b);
     let high = clmul_low(a.reverse_bits(), b.reverse_bits()).reverse_bits() >> 1;
     (low, high)
@@ -37,7 +37,7 @@ const fn clmul(a: u64, b: u64) -> (u64, u64) {
 /// on `x86_64-unknown-none`, which disables SSE, the compiled code holds nothing in them.
 #[cfg(all(feature = "hw-clmul", target_arch = "x86_64"))]
 #[inline(always)]
-fn clmul(a: u64, b: u64) -> (u64, u64) {
+fn clmul_words(a: u64, b: u64) -> (u64, u64) {
     let (low, high): (u64, u64);
     // SAFETY: register moves and a carry-less product, on the operands' registers and `xmm0`,
     // `xmm1` only.
@@ -68,7 +68,7 @@ fn clmul(a: u64, b: u64) -> (u64, u64) {
 /// The directive lets the assembler accept the instructions there.
 #[cfg(all(feature = "hw-clmul", target_arch = "aarch64"))]
 #[inline(always)]
-fn clmul(a: u64, b: u64) -> (u64, u64) {
+fn clmul_words(a: u64, b: u64) -> (u64, u64) {
     let (low, high): (u64, u64);
     // SAFETY: register moves and a carry-less product, on the operands' registers and `v0`, `v1`
     // only.
@@ -94,6 +94,13 @@ fn clmul(a: u64, b: u64) -> (u64, u64) {
     (low, high)
 }
 
+/// Keep the software carry-less product out of line in the extension's Karatsuba multiplication.
+#[cfg_attr(not(feature = "hw-clmul"), inline(never))]
+#[cfg_attr(feature = "hw-clmul", inline(always))]
+fn clmul(a: u64, b: u64) -> (u64, u64) {
+    clmul_words(a, b)
+}
+
 /// A 128-bit carry-less product modulo `x^64 + x^4 + x^3 + x + 1` (`reduce`).
 #[inline(always)]
 const fn reduce(lo: u64, hi: u64) -> u64 {
@@ -105,7 +112,7 @@ const fn reduce(lo: u64, hi: u64) -> u64 {
 /// `kmul`: the product in `K`.
 #[inline(never)]
 pub fn kmul(a: u64, b: u64) -> u64 {
-    let (lo, hi) = clmul(a, b);
+    let (lo, hi) = clmul_words(a, b);
     reduce(lo, hi)
 }
 
@@ -179,60 +186,69 @@ pub fn gpow_k(n: u64) -> u64 {
     kpow(2, n)
 }
 
-/// `EW`: an `E` element as its two limb lanes, limb `0` first.
+/// `EW`: an `E` element as its three limb lanes, limb `0` first.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 #[repr(C)]
 pub struct EW {
     pub c0: u64,
     pub c1: u64,
+    pub c2: u64,
 }
 
-pub const ZERO: EW = EW::new(0, 0);
-pub const ONE: EW = EW::new(1, 0);
+pub const ZERO: EW = EW::of_k(0);
+pub const ONE: EW = EW::of_k(1);
 /// `gen`: `g` in limb `0`.
-pub const GEN: EW = EW::new(2, 0);
+pub const GEN: EW = EW::of_k(2);
 
 impl EW {
     #[inline(always)]
-    pub const fn new(c0: u64, c1: u64) -> Self {
-        Self { c0, c1 }
+    pub const fn new(c0: u64, c1: u64, c2: u64) -> Self {
+        Self { c0, c1, c2 }
     }
 
     /// `EW.ofK`.
     #[inline(always)]
     pub const fn of_k(a: u64) -> Self {
-        Self::new(a, 0)
+        Self::new(a, 0, 0)
     }
 
     /// `EW.add`.
     #[inline(always)]
     pub const fn add(self, b: Self) -> Self {
-        Self::new(self.c0 ^ b.c0, self.c1 ^ b.c1)
+        Self::new(self.c0 ^ b.c0, self.c1 ^ b.c1, self.c2 ^ b.c2)
     }
 
-    /// `EW.mul`: `y² = x·y + 1`, Karatsuba over the carry-less products (`Mul for E`).
+    /// `EW.mul`: six carry-less products into the coefficients of `y⁰` through `y⁴`, then
+    /// `y³ = y + 1` folds them into three limbs before reduction.
     #[inline(never)]
     pub fn mul(self, b: Self) -> Self {
         let (p0l, p0h) = clmul(self.c0, b.c0);
         let (p1l, p1h) = clmul(self.c1, b.c1);
-        let (ml, mh) = clmul(self.c0 ^ self.c1, b.c0 ^ b.c1);
-        let (ml, mh) = (ml ^ p0l ^ p1l, mh ^ p0h ^ p1h);
-        // middle + p1 << 1, as 128 bits.
-        let (sl, sh) = (p1l << 1, (p1h << 1) | (p1l >> 63));
-        Self::new(reduce(p0l ^ p1l, p0h ^ p1h), reduce(ml ^ sl, mh ^ sh))
+        let (p2l, p2h) = clmul(self.c2, b.c2);
+        let (e1l, e1h) = clmul(self.c0 ^ self.c1, b.c0 ^ b.c1);
+        let (e2l, e2h) = clmul(self.c0 ^ self.c2, b.c0 ^ b.c2);
+        let (e3l, e3h) = clmul(self.c1 ^ self.c2, b.c1 ^ b.c2);
+        let (e1l, e1h) = (e1l ^ p0l ^ p1l, e1h ^ p0h ^ p1h);
+        let (e2l, e2h) = (e2l ^ p0l ^ p2l ^ p1l, e2h ^ p0h ^ p2h ^ p1h);
+        let (e3l, e3h) = (e3l ^ p1l ^ p2l, e3h ^ p1h ^ p2h);
+        Self::new(
+            reduce(p0l ^ e3l, p0h ^ e3h),
+            reduce(e1l ^ e3l ^ p2l, e1h ^ e3h ^ p2h),
+            reduce(e2l ^ p2l, e2h ^ p2h),
+        )
     }
 
-    /// `EW.mul x x`: `(c0 + c1·y)² = c0² + c1²·y² = (c0² + c1²) + x·c1²·y`, as `y² = x·y + 1`.
+    /// `EW.mul x x`: `(c0 + c1·y + c2·y²)² = c0² + c2²·y + (c1² + c2²)·y²`, as `y⁴ = y² + y`.
     #[inline(never)]
     pub fn square(self) -> Self {
-        let (s0, s1) = (ksquare(self.c0), ksquare(self.c1));
-        Self::new(s0 ^ s1, times_x(s1))
+        let (s0, s1, s2) = (ksquare(self.c0), ksquare(self.c1), ksquare(self.c2));
+        Self::new(s0, s2, s1 ^ s2)
     }
 
     /// `EW.scale`: the product by a `K` lane, limb by limb.
     #[inline(always)]
     pub fn scale(k: u64, x: Self) -> Self {
-        Self::new(kmul(k, x.c0), kmul(k, x.c1))
+        Self::new(kmul(k, x.c0), kmul(k, x.c1), kmul(k, x.c2))
     }
 
     /// `EW.sqIter`: `x^(2^k)`.
@@ -275,17 +291,18 @@ const SCALED_LOG: usize = 8;
 /// the sum of one entry per window of the other operand's limbs, with nothing to reduce.
 #[repr(C)]
 pub struct Scaled {
-    pub tables: [[EW; 1 << WINDOW]; 2 * WINDOWS],
+    pub tables: [[EW; 1 << WINDOW]; 3 * WINDOWS],
 }
 
 impl Scaled {
     /// The tables of `r`, every entry written.
     #[inline(never)]
     pub fn fill(&mut self, r: EW) {
-        let (limb0, limb1) = self.tables.split_at_mut(WINDOWS);
-        // `r·y^t·x^k`, `k` ascending: each step multiplies both limbs by `x`.
+        let (limb0, rest) = self.tables.split_at_mut(WINDOWS);
+        let (limb1, limb2) = rest.split_at_mut(WINDOWS);
+        // `r·y^t·x^k`, `k` ascending: each step multiplies every limb by `x`.
         let mut monomial = r;
-        for limb_tables in [limb0, limb1] {
+        for limb_tables in [limb0, limb1, limb2] {
             let mut power = monomial;
             for table in limb_tables.iter_mut() {
                 table[0] = ZERO;
@@ -293,24 +310,26 @@ impl Scaled {
                     for low in 0..1 << bit {
                         table[1 << bit | low] = table[low] + power;
                     }
-                    power = EW::new(times_x(power.c0), times_x(power.c1));
+                    power = EW::new(times_x(power.c0), times_x(power.c1), times_x(power.c2));
                 }
             }
-            // `·y`, as `y² = x·y + 1`.
-            monomial = EW::new(monomial.c1, monomial.c0 ^ times_x(monomial.c1));
+            // `·y`, as `y³ = y + 1`.
+            monomial = EW::new(monomial.c2, monomial.c0 ^ monomial.c2, monomial.c1);
         }
     }
 
     /// `r·a`: one entry per window of `a`'s limbs.
     #[inline(never)]
     pub fn mul(&self, a: EW) -> EW {
-        let (limb0, limb1) = self.tables.split_at(WINDOWS);
+        let (limb0, rest) = self.tables.split_at(WINDOWS);
+        let (limb1, limb2) = rest.split_at(WINDOWS);
         let mut product = ZERO;
-        for (j, (t0, t1)) in limb0.iter().zip(limb1).enumerate() {
+        for (j, ((t0, t1), t2)) in limb0.iter().zip(limb1).zip(limb2).enumerate() {
             let shift = WINDOW * j;
             product = product
                 + t0[(a.c0 >> shift) as usize % (1 << WINDOW)]
-                + t1[(a.c1 >> shift) as usize % (1 << WINDOW)];
+                + t1[(a.c1 >> shift) as usize % (1 << WINDOW)]
+                + t2[(a.c2 >> shift) as usize % (1 << WINDOW)];
         }
         product
     }
@@ -562,14 +581,19 @@ mod tests {
                 assert_eq!(kmul(a, b), reference_mul(a, b), "kmul {a:#x} {b:#x}");
             }
         }
-        // `y² = x·y + 1`.
-        assert_eq!(EW::new(0, 1).mul(EW::new(0, 1)), EW::new(1, 2));
-        for pair in operands.chunks_exact(4) {
-            let (a, b) = (EW::new(pair[0], pair[1]), EW::new(pair[2], pair[3]));
-            let (p0, p1, p2) = (reference_mul(a.c0, b.c0), reference_mul(a.c0, b.c1), reference_mul(a.c1, b.c0));
-            let p3 = reference_mul(a.c1, b.c1);
-            // `(a0 + a1·y)(b0 + b1·y) = a0·b0 + a1·b1 + (a0·b1 + a1·b0 + x·a1·b1)·y`.
-            assert_eq!(a.mul(b), EW::new(p0 ^ p3, p1 ^ p2 ^ times_x(p3)), "{a:?} times {b:?}");
+        let y = EW::new(0, 1, 0);
+        assert_eq!(y * y * y, y + ONE);
+        for pair in operands.chunks_exact(6) {
+            let (a, b) = (EW::new(pair[0], pair[1], pair[2]), EW::new(pair[3], pair[4], pair[5]));
+            // Schoolbook product over K followed by `y³ = y + 1`, independently of Karatsuba.
+            let mut p = [0; 5];
+            for (i, x) in [a.c0, a.c1, a.c2].into_iter().enumerate() {
+                for (j, y) in [b.c0, b.c1, b.c2].into_iter().enumerate() {
+                    p[i + j] ^= reference_mul(x, y);
+                }
+            }
+            assert_eq!(a * b, EW::new(p[0] ^ p[3], p[1] ^ p[3] ^ p[4], p[2] ^ p[4]), "{a:?} times {b:?}");
+            assert_eq!(EW::scale(b.c0, a), a * EW::of_k(b.c0));
         }
     }
 
@@ -582,9 +606,9 @@ mod tests {
             let mut w = words(200);
             move |_| w.next().unwrap_or(0)
         });
-        for &c0 in &limbs {
-            for &c1 in &limbs {
-                let x = EW::new(c0, c1);
+        for (i, &c0) in limbs.iter().enumerate() {
+            for (j, &c1) in limbs.iter().enumerate() {
+                let x = EW::new(c0, c1, limbs[(i + j) % limbs.len()]);
                 assert_eq!(x.square(), x.mul(x), "square {x:?}");
             }
         }
@@ -596,13 +620,13 @@ mod tests {
             let mut w = words(64);
             move |_| w.next().unwrap_or(0)
         });
-        let mut scaled = Scaled { tables: [[ZERO; 1 << WINDOW]; 2 * WINDOWS] };
-        for pair in limbs.chunks_exact(2) {
-            let r = EW::new(pair[0], pair[1]);
+        let mut scaled = Scaled { tables: [[ZERO; 1 << WINDOW]; 3 * WINDOWS] };
+        for coeffs in limbs.chunks_exact(3) {
+            let r = EW::new(coeffs[0], coeffs[1], coeffs[2]);
             scaled.fill(r);
-            for &c0 in &limbs {
-                for &c1 in &limbs {
-                    let a = EW::new(c0, c1);
+            for (i, &c0) in limbs.iter().enumerate() {
+                for (j, &c1) in limbs.iter().enumerate() {
+                    let a = EW::new(c0, c1, limbs[(i + j) % limbs.len()]);
                     assert_eq!(scaled.mul(a), r.mul(a), "{r:?} times {a:?}");
                 }
             }

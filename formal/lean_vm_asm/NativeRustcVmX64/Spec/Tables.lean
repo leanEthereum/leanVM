@@ -40,16 +40,15 @@ results are the model's (`NativeVm.Model`):
   `TABLE_POINT_CAP`). It reads the heights and the weights' addresses from the stack in every
   round: its outputs are apart from the arguments.
 - `table_sumcheck(t, heights, bus, constraint_powers, form_powers, target, evals)` (RDI to R8;
-  `target` R9 and the stack argument `0`; `evals` the stack argument `1`): `tableSumcheck heights
-  forms constraint_powers form_powers point target` of the bus's forms and point (`BusWAt`), AL
-  the `Option<()>`. It reads `evals` from the stack after its calls: its outputs are apart from
-  the arguments.
+  `target` by address in R9; `evals` the stack argument `0`): `tableSumcheck heights forms
+  constraint_powers form_powers point target` of the bus's forms and point (`BusWAt`), AL the
+  `Option<()>`. Its outputs are apart from the arguments.
 - `table_phase(t, layout, bus, evals)` (RDI to RCX): `tablePhase layout bus` (`LayoutWAt`,
   `BusWAt`), AL the `Option<()>`, the result at `evals`.
 - `table_column_claims(evals, claims)` (RDI, RSI): the claims (`ClaimsWAt`) become theirs followed
   by `tableColumnClaims evals` when they fit `CLAIM_CAP`, AL the `Option<()>`.
 - `public_input_phase(t, layout, public_input, claims)` (RDI to RCX): `publicInputPhase layout
-  public_input` (the four words at RDX), its two claims appended to the claims when they fit. The
+  public_input` (the four words at RDX), its three claims appended to the claims when they fit. The
   Rust rejects a memory placement of more than `31` variables (its point's capacity); the layout's
   is at most `30`: `(layout.placement memory0).variableCount ≤ 31`.
 -/
@@ -65,32 +64,29 @@ open NativeRustcVm (wordsOf wordOf EWsAt)
 
 /-! ## Stacks -/
 
-/-- The stack `table_weights` uses: 6 pushes, its 200-byte frame, `EW::mul`'s return address and
-stack. -/
-def tableWeightsStack : Nat := 256 + ewMulStack
-/-- The stack `table_terms` uses: 6 pushes, its 216-byte frame, the return address and stack of
-its callees (`read_scalars`, `constraints_w`, `dot`, `evaluate`, `Buf::extend`, `EW::mul`). -/
+/-- The stack `table_weights` uses: 6 pushes, a 344-byte frame, and the return address and
+stack of `EW::mul` (`memcpy`'s only its return address). -/
+def tableWeightsStack : Nat := 400 + ewMulStack
+/-- The stack `table_terms` uses: 6 pushes, a 328-byte frame, the return address and stack of
+its callees. -/
 def tableTermsStack : Nat :=
-  272 + max readScalarsStack (max constraintsWStack (max dotStack (max evaluateStack
+  384 + max readScalarsStack (max constraintsWStack (max dotStack (max evaluateStack
     (max bufEWExtendStack ewMulStack))))
-/-- The stack `table_sumcheck` uses: 6 pushes, its 648-byte frame, the return address and stack
-of its callees: `sumcheck` below the two words it pushes (an alignment word and `n`),
-`table_weights`, `table_terms` below its four stack arguments. -/
+/-- The stack `table_sumcheck` uses: 6 pushes, a 920-byte frame and a callee's return address
+and stack. Four argument words are pushed for `table_terms`. -/
 def tableSumcheckStack : Nat :=
-  704 + max (16 + sumcheckPlainStack) (max tableWeightsStack (32 + tableTermsStack))
-/-- The stack `table_phase` uses: 6 pushes, its 88-byte frame, the return address and stack of its
-callees (`bit_length`, `grind`, `squeeze`, `powers`, `dot`; `table_sumcheck` below its two stack
-arguments). -/
+  976 + max sumcheckPlainStack (max tableWeightsStack (32 + tableTermsStack))
+/-- The stack `table_phase` uses: 6 pushes, a 184-byte frame, and the return address and stack
+of its callees. The stack argument to `table_sumcheck` is in the frame. -/
 def tablePhaseStack : Nat :=
-  144 + max bitLengthStack (max grindStack (max squeezeStack (max powersStack
-    (max dotStack (16 + tableSumcheckStack)))))
+  240 + max squeezeStack (max powersStack (max dotStack tableSumcheckStack))
 /-- The stack `table_column_claims` uses: 6 pushes, a 24-byte frame, and `push_claim`'s return
 address and stack. -/
 def tableColumnClaimsStack : Nat := 80 + pushClaimStack
-/-- The stack `public_input_phase` uses: 6 pushes, its 552-byte frame, the return address and
-stack of its callees (`squeeze`, `LayoutW::placement`, `multilinear_eval_by`, `push_claim`). -/
+/-- The stack `public_input_phase` uses: 5 pushes, an 848-byte frame, and the return address and
+stack of its callees (`memset` uses none). -/
 def publicInputPhaseStack : Nat :=
-  608 + max squeezeStack (max layoutWPlacementStack (max mleStack pushClaimStack))
+  896 + max squeezeStack (max layoutWPlacementStack (max mleStack pushClaimStack))
 
 /-! ## Arguments -/
 
@@ -116,19 +112,20 @@ def TablesAt (m : MachineData) (N : Nat) : Prop := RodataAt m N
 /-! ## `table_weights` -/
 
 /-- `table_weights`'s precondition: the six heights at RSI, `equality_point` (RDX, RCX), `point`
-(R8, R9) and the 96 bytes at `out` (RDI) apart from the stack. -/
+(R8, R9) and the 144 bytes at `out` (RDI) apart from the stack. -/
 def TableWeightsPre (m : MachineData) : Prop :=
-  StackOk m tableWeightsStack ∧ Readable m (reg m .rdi) 96 ∧
-    OffStack m (reg m .rdi) 96 tableWeightsStack ∧
-    ReadIn m (reg m .rsi) 48 tableWeightsStack [] ∧
-    SliceOk m (reg m .rdx) (reg m .rcx) tableWeightsStack ∧
-    SliceOk m (reg m .r8) (reg m .r9) tableWeightsStack
+  let o := reg m .rdi; let h := reg m .rsi; let N := tableWeightsStack
+  let p := reg m .rdx; let q := reg m .r8
+  let pn := 24 * (reg m .rcx).toNat; let qn := 24 * (reg m .r9).toNat
+  StackOk m N ∧ Readable m o 144 ∧ OffStack m o 144 N ∧ ReadIn m h 48 N [] ∧
+    SliceOk m p (reg m .rcx) N ∧ SliceOk m q (reg m .r9) N ∧
+    GotAt m N [(o, 144), (h, 48), (p, pn), (q, qn)] ["memcpy"]
 
 /-- `table_weights`'s postcondition. -/
 def TableWeightsPost (m m' : MachineData) : Prop :=
   EWsAt m'.dmem (reg m .rdi) (tableWeights (heightsOf m.dmem (reg m .rsi))
       (slice m (reg m .rdx) (reg m .rcx)) (slice m (reg m .r8) (reg m .r9))).toList ∧
-    Changes m m' tableWeightsStack (reg m .rdi) 96 ∧ Saved m m'
+    Changes m m' tableWeightsStack (reg m .rdi) 144 ∧ Saved m m'
 
 /-! ## `table_terms` -/
 
@@ -148,23 +145,23 @@ def TableTermsPre (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) 
   let o := reg m .rdi; let t := reg m .rsi
   let w := stackArg m 2; let e := stackArg m 3
   let ws : List NativeRustcVm.Region :=
-    [⟨o, 24⟩, ⟨t, tstateBytes⟩, ⟨e, tableEvalsBytes⟩, ⟨rspOf m + 8#64, 32⟩]
+    [⟨o, 32⟩, ⟨t, tstateBytes⟩, ⟨e, tableEvalsBytes⟩, ⟨rspOf m + 8#64, 32⟩]
   StackOk m N ∧ RcAt m N ∧ TablesAt m N ∧ ArgsOk m 4 ∧
-    TStateAt m.dmem t a s ∧ TStateOk m t a N ∧ OutOk m t a o 24 N ∧
-    OutOk m t a e tableEvalsBytes N ∧ Apart o 24 e tableEvalsBytes ∧
-    Apart o 24 (rspOf m + 8#64) 32 ∧ Apart t tstateBytes (rspOf m + 8#64) 32 ∧
+    TStateAt m.dmem t a s ∧ TStateOk m t a N ∧ OutOk m t a o 32 N ∧
+    OutOk m t a e tableEvalsBytes N ∧ Apart o 32 e tableEvalsBytes ∧
+    Apart o 32 (rspOf m + 8#64) 32 ∧ Apart t tstateBytes (rspOf m + 8#64) 32 ∧
     Apart e tableEvalsBytes (rspOf m + 8#64) 32 ∧
-    RodataApart t tstateBytes ∧ RodataApart o 24 ∧ RodataApart e tableEvalsBytes ∧
+    RodataApart t tstateBytes ∧ RodataApart o 32 ∧ RodataApart e tableEvalsBytes ∧
     (reg m .r9).toNat ≤ tablePointCap ∧
-    ReadIn m (reg m .rdx) 32 N ws ∧ ReadIn m (reg m .rcx) 48 N ws ∧
-    ReadIn m (reg m .r8) (16 * (reg m .r9).toNat) N ws ∧
+    ReadIn m (reg m .rdx) 48 N ws ∧ ReadIn m (reg m .rcx) 72 N ws ∧
+    ReadIn m (reg m .r8) (24 * (reg m .r9).toNat) N ws ∧
     ReadIn m (stackArg m 0) 48 N ws ∧ HeightsAt m.dmem (stackArg m 0) heights ∧
     ReadIn m (stackArg m 1) formsBytes N ws ∧ FormsAt m.dmem (stackArg m 1) forms ∧
-    ReadIn m w 96 N ws ∧
-    GotAt m N [(o, 24), (t, tstateBytes), (a.addr, a.size), (e, tableEvalsBytes),
-      (rspOf m + 8#64, 32), (reg m .rdx, 32), (reg m .rcx, 48),
-      (reg m .r8, 16 * (reg m .r9).toNat), (stackArg m 0, 48),
-      (stackArg m 1, formsBytes), (w, 96), (rcAddr, 192),
+    ReadIn m w 144 N ws ∧
+    GotAt m N [(o, 32), (t, tstateBytes), (a.addr, a.size), (e, tableEvalsBytes),
+      (rspOf m + 8#64, 32), (reg m .rdx, 48), (reg m .rcx, 72),
+      (reg m .r8, 24 * (reg m .r9).toNat), (stackArg m 0, 48),
+      (stackArg m 1, formsBytes), (w, 144), (rcAddr, 192),
       (rodataAddr .tables, NativeRustcVm.Data.Item.tables.bytes.length)] ["memcpy"]
 
 /-- `table_terms`'s postcondition. -/
@@ -177,42 +174,44 @@ def TableTermsPost (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat)
     (tableRows heights forms weights)).run s
   OptEWAt m'.dmem o (r.map (·.1.1)) ∧
     (∀ x s', r = some (x, s') → TableEvalsAt m'.dmem e x.2) ∧ NextAt m'.dmem t a r ∧
-    SameOutside m.dmem m'.dmem (fun q ↦ InRange o 24 q ∨ InRange t tstateBytes q ∨
+    SameOutside m.dmem m'.dmem (fun q ↦ InRange o 32 q ∨ InRange t tstateBytes q ∨
       InRange e tableEvalsBytes q ∨ InRange (stackBelow m N) N q) ∧ Saved m m'
 
 /-! ## `table_sumcheck` -/
 
 /-- `table_sumcheck`'s precondition: the transcript (RDI), the heights (RSI), the bus's result
-(RDX), the two constraint powers (RCX), the three form powers (R8), the evaluations' entries (the
-stack argument `1`); the outputs apart from the two argument words. -/
+(RDX), the two constraint powers (RCX), the three form powers (R8), `target` at the address R9,
+the evaluations' entries (stack argument `0`); the outputs apart from the argument word. -/
 def TableSumcheckPre (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (bus : BusResultW)
     (m : MachineData) : Prop :=
   let N := tableSumcheckStack
-  let t := reg m .rdi; let e := stackArg m 1
-  let ws : List NativeRustcVm.Region := [⟨t, tstateBytes⟩, ⟨e, tableEvalsBytes⟩]
-  StackOk m N ∧ RcAt m N ∧ TablesAt m N ∧ ArgsOk m 2 ∧ TStateAt m.dmem t a s ∧
-    TStateOk m t a N ∧ OutOk m t a e tableEvalsBytes N ∧
-    Apart t tstateBytes (rspOf m + 8#64) 16 ∧ Apart e tableEvalsBytes (rspOf m + 8#64) 16 ∧
-    RodataApart t tstateBytes ∧ RodataApart e tableEvalsBytes ∧
+  let t := reg m .rdi; let e := stackArg m 0; let c := reg m .r9
+  let ws : List NativeRustcVm.Region := [⟨t, tstateBytes⟩, ⟨e, tableEvalsBytes⟩, ⟨c, 24⟩]
+  StackOk m N ∧ RcAt m N ∧ TablesAt m N ∧ ArgsOk m 1 ∧ TStateAt m.dmem t a s ∧
+    TStateOk m t a N ∧ OutOk m t a e tableEvalsBytes N ∧ OutOk m t a c 24 N ∧
+    Apart c 24 e tableEvalsBytes ∧
+    Apart t tstateBytes (rspOf m + 8#64) 8 ∧ Apart e tableEvalsBytes (rspOf m + 8#64) 8 ∧
+    Apart c 24 (rspOf m + 8#64) 8 ∧
+    RodataApart t tstateBytes ∧ RodataApart e tableEvalsBytes ∧ RodataApart c 24 ∧
     ReadIn m (reg m .rsi) 48 N ws ∧ HeightsAt m.dmem (reg m .rsi) heights ∧
     ReadIn m (reg m .rdx) busBytes N ws ∧ BusWAt m.dmem (reg m .rdx) bus ∧
-    ReadIn m (reg m .rcx) 32 N ws ∧ ReadIn m (reg m .r8) 48 N ws ∧
+    ReadIn m (reg m .rcx) 48 N ws ∧ ReadIn m (reg m .r8) 72 N ws ∧
     GotAt m N [(t, tstateBytes), (a.addr, a.size), (e, tableEvalsBytes),
-      (rspOf m + 8#64, 16), (reg m .rsi, 48), (reg m .rdx, busBytes),
-      (reg m .rcx, 32), (reg m .r8, 48), (rcAddr, 192),
-      (rodataAddr .tables, NativeRustcVm.Data.Item.tables.bytes.length)] ["memcpy"]
+      (rspOf m + 8#64, 8), (reg m .rsi, 48), (reg m .rdx, busBytes),
+      (reg m .rcx, 48), (reg m .r8, 72), (c, 24), (rcAddr, 192),
+      (rodataAddr .tables, NativeRustcVm.Data.Item.tables.bytes.length)] ["memcpy", "memset"]
 
 /-- `table_sumcheck`'s postcondition. -/
 def TableSumcheckPost (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (bus : BusResultW)
     (m m' : MachineData) : Prop :=
   let N := tableSumcheckStack
-  let t := reg m .rdi; let e := stackArg m 1
+  let t := reg m .rdi; let e := stackArg m 0; let c := reg m .r9
   let r := (tableSumcheck heights bus.forms (arrE m (reg m .rcx) 2) (arrE m (reg m .r8) 3)
-    bus.point (ewArg (reg m .r9) (stackArg m 0))).run s
+    bus.point (NativeRustcVm.ewOf m.dmem c)).run s
   OkAl m' r.isSome ∧ (∀ x s', r = some (x, s') → TableEvalsAt m'.dmem e x) ∧
     NextAt m'.dmem t a r ∧
     SameOutside m.dmem m'.dmem (fun q ↦ InRange t tstateBytes q ∨ InRange e tableEvalsBytes q ∨
-      InRange (stackBelow m N) N q) ∧ Saved m m'
+      InRange c 24 q ∨ InRange (stackBelow m N) N q) ∧ Saved m m'
 
 /-! ## `table_phase` -/
 
@@ -229,7 +228,7 @@ def TablePhasePre (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (bu
     ReadIn m (reg m .rdx) busBytes N ws ∧ BusWAt m.dmem (reg m .rdx) bus ∧
     GotAt m N [(t, tstateBytes), (a.addr, a.size), (e, tableEvalsBytes),
       (reg m .rsi, layoutBytes), (reg m .rdx, busBytes), (rcAddr, 192),
-      (rodataAddr .tables, NativeRustcVm.Data.Item.tables.bytes.length)] ["memcpy"]
+      (rodataAddr .tables, NativeRustcVm.Data.Item.tables.bytes.length)] ["memcpy", "memset"]
 
 /-- `table_phase`'s postcondition. -/
 def TablePhasePost (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (bus : BusResultW)
@@ -287,7 +286,8 @@ def PublicInputPhasePre (a : NativeRustcVm.Region) (s : TState) (layout : Layout
     (layout.placement memory0).variableCount ≤ 31 ∧
     ReadIn m (reg m .rdx) 32 N ws ∧ NativeRustcVm.WordsAt m.dmem (reg m .rdx) pub.toList ∧
     GotAt m N [(t, tstateBytes), (a.addr, a.size), (c, claimsBytes),
-      (reg m .rsi, layoutBytes), (reg m .rdx, 32), (rcAddr, 192)] ["memcpy"]
+      (reg m .rsi, layoutBytes), (reg m .rdx, 32), (rcAddr, 192)] ["memcpy", "memset"] ∧
+    RodataAt m N ∧ RodataApart t tstateBytes ∧ RodataApart c claimsBytes
 
 /-- `public_input_phase`'s postcondition: the claims appended when they fit. -/
 def PublicInputPhasePost (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (pub : Vector UInt64 4)
@@ -295,7 +295,7 @@ def PublicInputPhasePost (a : NativeRustcVm.Region) (s : TState) (layout : Layou
   let N := publicInputPhaseStack
   let t := reg m .rdi; let c := reg m .rcx
   let r := (publicInputPhase layout pub).run s
-  let fits := cs.size + 2 ≤ claimCap
+  let fits := cs.size + 3 ≤ claimCap
   OkAl m' (r.isSome && decide fits) ∧
     (∀ x s', r = some (x, s') → fits → ClaimsWAt m'.dmem c (cs ++ x)) ∧ NextAt m'.dmem t a r ∧
     SameOutside m.dmem m'.dmem (fun q ↦ InRange t tstateBytes q ∨ InRange c claimsBytes q ∨

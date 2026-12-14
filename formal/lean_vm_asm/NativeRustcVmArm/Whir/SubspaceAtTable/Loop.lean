@@ -65,7 +65,9 @@ theorem tbOf_size (m0 : MachineData) : (tbOf m0).size = nOf m0 := by simp [tbOf,
 theorem tbOf_get (m0 : MachineData) {i : Nat} (hi : i < (tbOf m0).size) :
     (tbOf m0)[i] = (wordOf m0.dmem (m0.regs.X1.toBitVec + BitVec.ofNat 64 (16 * i)),
       wordOf m0.dmem (m0.regs.X1.toBitVec + BitVec.ofNat 64 (16 * i) + 8#64)) := by
-  simp [tbOf, pairsOf, ewOf]
+  simp only [tbOf, pairsOf, List.getElem_toArray, List.getElem_map, List.getElem_range,
+    NativeRustcVm.Transcript.off]
+  rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 336 := by decide
 

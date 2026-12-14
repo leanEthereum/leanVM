@@ -6,7 +6,7 @@ public import NativeRustcVmX64.Code.Vm
 /-!
 # The functions of the x86-64 leanVM verifier
 
-`vmFunctions`: the 130 functions of rustc's `leanvm_verify` call tree on x86-64, each as its entry
+`vmFunctions`: the 128 functions of rustc's `leanvm_verify` call tree on x86-64, each as its entry
 label and its ingested code (`NativeRustcVmX64.Vm.<Fn>.code`, from the committed assembly
 `rustc/vm/asm/vm-x86_64.s`), `leanvm_verify` first. `AllPlaced`: each of them is placed somewhere in
 the host's program (`Placed`: its code at an index, each of its labels resolving there).
@@ -31,7 +31,6 @@ def vmFunctions : List (String × Program) := [
     (NativeRustcVmX64.Vm.Keccak256WordsOfHashWords.entryLabel, NativeRustcVmX64.Vm.Keccak256WordsOfHashWords.code),
     (NativeRustcVmX64.Vm.Keccak256WordsOfQueryOpenings.entryLabel, NativeRustcVmX64.Vm.Keccak256WordsOfQueryOpenings.code),
     (NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.entryLabel, NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.code),
-    (NativeRustcVmX64.Vm.VerifyBusBalanceClosure0.entryLabel, NativeRustcVmX64.Vm.VerifyBusBalanceClosure0.code),
     (NativeRustcVmX64.Vm.SpongeWAbsorbNonce.entryLabel, NativeRustcVmX64.Vm.SpongeWAbsorbNonce.code),
     (NativeRustcVmX64.Vm.SpongeWDuplexInput.entryLabel, NativeRustcVmX64.Vm.SpongeWDuplexInput.code),
     (NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel, NativeRustcVmX64.Vm.SpongeWAbsorb.code),
@@ -41,8 +40,6 @@ def vmFunctions : List (String × Program) := [
     (NativeRustcVmX64.Vm.BufEW36Extend.entryLabel, NativeRustcVmX64.Vm.BufEW36Extend.code),
     (NativeRustcVmX64.Vm.BufEW63Extend.entryLabel, NativeRustcVmX64.Vm.BufEW63Extend.code),
     (NativeRustcVmX64.Vm.BufEW67Extend.entryLabel, NativeRustcVmX64.Vm.BufEW67Extend.code),
-    (NativeRustcVmX64.Vm.BufEW230Extend.entryLabel, NativeRustcVmX64.Vm.BufEW230Extend.code),
-    (NativeRustcVmX64.Vm.BufU64x230Extend.entryLabel, NativeRustcVmX64.Vm.BufU64x230Extend.code),
     (NativeRustcVmX64.Vm.BasisWEval.entryLabel, NativeRustcVmX64.Vm.BasisWEval.code),
     (NativeRustcVmX64.Vm.EWMul.entryLabel, NativeRustcVmX64.Vm.EWMul.code),
     (NativeRustcVmX64.Vm.EWSquare.entryLabel, NativeRustcVmX64.Vm.EWSquare.code),
@@ -56,6 +53,7 @@ def vmFunctions : List (String × Program) := [
     (NativeRustcVmX64.Vm.TStateReadScalars.entryLabel, NativeRustcVmX64.Vm.TStateReadScalars.code),
     (NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel, NativeRustcVmX64.Vm.TStateQueryOpenings.code),
     (NativeRustcVmX64.Vm.TStateReadCommitment.entryLabel, NativeRustcVmX64.Vm.TStateReadCommitment.code),
+    (NativeRustcVmX64.Vm.TStateReadDigest.entryLabel, NativeRustcVmX64.Vm.TStateReadDigest.code),
     (NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel, NativeRustcVmX64.Vm.TStateSampleChallenges.code),
     (NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel, NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.code),
     (NativeRustcVmX64.Vm.TStateGrind.entryLabel, NativeRustcVmX64.Vm.TStateGrind.code),
@@ -88,7 +86,6 @@ def vmFunctions : List (String × Program) := [
     (NativeRustcVmX64.Vm.GkrLayers.entryLabel, NativeRustcVmX64.Vm.GkrLayers.code),
     (NativeRustcVmX64.Vm.VerifyGkrGrandProducts.entryLabel, NativeRustcVmX64.Vm.VerifyGkrGrandProducts.code),
     (NativeRustcVmX64.Vm.GkrStep.entryLabel, NativeRustcVmX64.Vm.GkrStep.code),
-    (NativeRustcVmX64.Vm.FoldRound.entryLabel, NativeRustcVmX64.Vm.FoldRound.code),
     (NativeRustcVmX64.Vm.GlueLevel.entryLabel, NativeRustcVmX64.Vm.GlueLevel.code),
     (NativeRustcVmX64.Vm.GluedEval.entryLabel, NativeRustcVmX64.Vm.GluedEval.code),
     (NativeRustcVmX64.Vm.NextLevel.entryLabel, NativeRustcVmX64.Vm.NextLevel.code),
@@ -113,6 +110,7 @@ def vmFunctions : List (String × Program) := [
     (NativeRustcVmX64.Vm.Dot.entryLabel, NativeRustcVmX64.Vm.Dot.code),
     (NativeRustcVmX64.Vm.Kinv.entryLabel, NativeRustcVmX64.Vm.Kinv.code),
     (NativeRustcVmX64.Vm.Kmul.entryLabel, NativeRustcVmX64.Vm.Kmul.code),
+    (NativeRustcVmX64.Vm.Clmul.entryLabel, NativeRustcVmX64.Vm.Clmul.code),
     (NativeRustcVmX64.Vm.Kpow.entryLabel, NativeRustcVmX64.Vm.Kpow.code),
     (NativeRustcVmX64.Vm.SumE.entryLabel, NativeRustcVmX64.Vm.SumE.code),
     (NativeRustcVmX64.Vm.Powers.entryLabel, NativeRustcVmX64.Vm.Powers.code),

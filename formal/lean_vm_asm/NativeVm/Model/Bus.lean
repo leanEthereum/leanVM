@@ -8,10 +8,10 @@ public import NativeVm.Model.Gkr
 Models `verifyBusBalance` (`Statement/Verifier/Bus.lean`, `Statement/Verifier/Lib.lean`, `bus.rs`),
 with `busLayout`, `fingerprints`, `blockForm`, `accumulateSide` and `bytecodeShare`.
 
-**Takes** the layout. **Reads** a grind, the slot weights and `β`, the GKR walk
-(`verifyGkrGrandProducts`, at the push side's depth), the memory's two limbs and final counters,
+**Takes** the layout. **Reads** the slot weights and `β`, the GKR walk
+(`verifyGkrGrandProducts`, at the push side's depth), the memory's three limbs and final counters,
 the bytecode's final counter, the bytecode share's sumcheck over the tuple slot and its value.
-**Returns** `BusResultW`: the four framework column claims, the bytecode point and the value the
+**Returns** `BusResultW`: the five framework column claims, the bytecode point and the value the
 proof claims there (checked last, `Model.verifyExecution`), the GKR point, each table's form per
 side (`forms[table][side]`, each `FormW`), and the three sides' totals.
 -/
@@ -52,13 +52,19 @@ def sepStateW : EW := 1
 def sepMemW : EW := gen
 def sepBytecodeW : EW := gpow 2
 
-/-- `fingerprints`: the boundary state's, the memory cell's and the bytecode tuple's. -/
-def fingerprints (weights memory memoryLow bytecodeLow : Array EW) (bytecodeShare : EW)
+/-- The boundary state's, memory cell's and bytecode tuple's fingerprints at evaluated indices. -/
+def fingerprintsAtIndices (weights memory : Array EW) (memoryIndex bytecodeIndex bytecodeShare : EW)
     (pc memoryCount bytecodeCount : EW) : Array EW :=
   #[dot (weights.extract 0 3) #[sepStateW, pc, gpow 0],
-    dot (weights.extract 0 5) (#[sepMemW, indexMle memoryLow, memoryCount] ++ memory),
-    dot (weights.extract 0 3) #[sepBytecodeW, indexMle bytecodeLow, bytecodeCount] +
+    dot (weights.extract 0 6) (#[sepMemW, memoryIndex, memoryCount] ++ memory),
+    dot (weights.extract 0 3) #[sepBytecodeW, bytecodeIndex, bytecodeCount] +
       bytecodeShare]
+
+/-- The bus fingerprints, evaluating the memory and bytecode index multilinears at their points. -/
+def fingerprints (weights memory memoryLow bytecodeLow : Array EW) (bytecodeShare : EW)
+    (pc memoryCount bytecodeCount : EW) : Array EW :=
+  fingerprintsAtIndices weights memory (indexMle memoryLow) (indexMle bytecodeLow)
+    bytecodeShare pc memoryCount bytecodeCount
 
 /-- `blockForm`: `side_beta` plus the block's fingerprint, a tuple slot at a time. -/
 def blockForm (block : BusBlockW) (sideWeights : Array EW) (sideBeta : EW) : FormW :=
@@ -98,21 +104,19 @@ def verifyBusBalance (layout : LayoutW) : VM BusResultW := do
   let pushLayout := busLayout frameworkLogRows layout.push
   let pullLayout := busLayout frameworkLogRows layout.pull
   let countLayout := busLayout #[] layout.count
-  require (pushLayout.depth < 64)
-  grind (busGrindingBits pushLayout.depth)
   let weights ← sampleChallenges (2 ^ busBits)
   let beta ← sampleChallenge
   let (countRoot, point, treeValues) ← verifyGkrGrandProducts pushLayout.depth
   require (countRoot != 0)
   let memoryLow := point.extract 0 layout.logMemory
   let bytecodeLow := point.extract 0 layout.logBytecode
-  let memory ← readScalars 2
+  let memory ← readScalars 3
   let memoryFinal ← readScalar
   let bytecodeFinal ← readScalar
-  let claims : Array ColumnClaimW :=
-    #[⟨memory0, memoryLow, memory.getD 0 0⟩, ⟨memory1, memoryLow, memory.getD 1 0⟩,
-      ⟨memoryFinalCounters, memoryLow, memoryFinal⟩,
-      ⟨bytecodeFinalCounters, bytecodeLow, bytecodeFinal⟩]
+  let memoryClaims := Array.zipWith (fun column value ↦
+    (⟨column, memoryLow, value⟩ : ColumnClaimW)) #[memory0, memory1, memory2] memory
+  let claims := (memoryClaims.push ⟨memoryFinalCounters, memoryLow, memoryFinal⟩).push
+    ⟨bytecodeFinalCounters, bytecodeLow, bytecodeFinal⟩
   let (share, bytecodePoint, value) ← bytecodeShare weights bytecodeLow
   let fp := fingerprints weights memory memoryLow bytecodeLow share
   let pcFinal := gpow (2 ^ layout.logBytecode - 1)

@@ -3,9 +3,6 @@ module
 public import NativeRustcVmX64.Field.Call
 public import NativeRustcVmX64.Got
 public import NativeRustcVm.Arrays.ReadLemmas
-public import NativeRustcVmX64.Code.Vm.EWMul.Names
-public import NativeRustcVmX64.Code.Vm.EWSqIter.Names
-public import NativeRustcVmX64.Code.Vm.EWSquare.Names
 
 /-!
 # Functions as sequences of blocks and calls (x86-64)
@@ -144,22 +141,6 @@ def tplOk (T : SState) : Bool :=
 /-- The template's flags: their atoms. -/
 def atomFlags : SFlags := ⟨some .flagCF, some .flagZF, some .flagSF, some .flagOF⟩
 
-/-- `EW::sq_iter`'s result of the registers at its call. -/
-def sqRes (mc : MachineData) : BitVec 64 × BitVec 64 :=
-  let e := NativeVm.Model.EW.sqIter (reg mc .rdi).toNat ⟨.ofBitVec (reg mc .rsi), .ofBitVec (reg mc .rdx)⟩
-  (e.c0.toBitVec, e.c1.toBitVec)
-
-/-- `EW::mul`'s result of the registers at its call. -/
-def mulRes (mc : MachineData) : BitVec 64 × BitVec 64 :=
-  let e := NativeVm.Model.EW.mul ⟨.ofBitVec (reg mc .rdi), .ofBitVec (reg mc .rsi)⟩
-    ⟨.ofBitVec (reg mc .rdx), .ofBitVec (reg mc .rcx)⟩
-  (e.c0.toBitVec, e.c1.toBitVec)
-
-/-- `EW::square`'s result of the registers at its call. -/
-def squareRes (mc : MachineData) : BitVec 64 × BitVec 64 :=
-  let e := NativeVm.Model.EW.square ⟨.ofBitVec (reg mc .rdi), .ofBitVec (reg mc .rsi)⟩
-  (e.c0.toBitVec, e.c1.toBitVec)
-
 end
 
 public section
@@ -270,26 +251,6 @@ theorem load_eq_wordOf (env : Env) (r off : Nat) :
   apply List.map_congr_left
   intro i _
   rw [addr_add]
-
-/-- `EW::mul`'s result, from the arguments' values at the call. -/
-theorem mulRes_of [Labels] {env : Env} {S' : SState} {mc : MachineData}
-    (hR : ∀ r v, S'.reg r = some v → reg mc r = v.eval env) {a0 a1 b0 b1 : Sym}
-    (h0 : S'.reg .rdi = some a0) (h1 : S'.reg .rsi = some a1) (h2 : S'.reg .rdx = some b0)
-    (h3 : S'.reg .rcx = some b1) {x y : NativeVm.Model.EW} (hx0 : a0.eval env = x.c0.toBitVec)
-    (hx1 : a1.eval env = x.c1.toBitVec) (hy0 : b0.eval env = y.c0.toBitVec)
-    (hy1 : b1.eval env = y.c1.toBitVec) :
-    mulRes mc = ((NativeVm.Model.EW.mul x y).c0.toBitVec, (NativeVm.Model.EW.mul x y).c1.toBitVec) := by
-  unfold mulRes
-  rw [hR _ _ h0, hR _ _ h1, hR _ _ h2, hR _ _ h3, hx0, hx1, hy0, hy1]
-
-/-- `EW::square`'s result, from the argument's value at the call. -/
-theorem squareRes_of [Labels] {env : Env} {S' : SState} {mc : MachineData}
-    (hR : ∀ r v, S'.reg r = some v → reg mc r = v.eval env) {a0 a1 : Sym}
-    (h0 : S'.reg .rdi = some a0) (h1 : S'.reg .rsi = some a1) {x : NativeVm.Model.EW}
-    (hx0 : a0.eval env = x.c0.toBitVec) (hx1 : a1.eval env = x.c1.toBitVec) :
-    squareRes mc = (x.square.c0.toBitVec, x.square.c1.toBitVec) := by
-  unfold squareRes
-  rw [hR _ _ h0, hR _ _ h1, hx0, hx1]
 
 /-! ## Templates -/
 
@@ -852,97 +813,6 @@ theorem exitStep (h : Lay m0 F N rs) {T S' : SState} {vals : Nat → BitVec 64} 
     exact frame_rsp F 8
   · obtain ⟨v, hv, he⟩ := hcs r hr
     rw [hm.regs r v hv, he]
-
-/-- **A block ending in a call of `EW::sq_iter`.** -/
-theorem sqStep (h : Lay m0 F N rs) (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
-    (hS : F + ewSqIterStack ≤ N) {T T' S' : SState} {vals vals' : Nat → BitVec 64}
-    {m : MachineData} (hB : Bnd m0 F N rs wr T vals m) {ds : List Directive} {k : Nat}
-    (hk : ds.IsInfixAt Host.prog k) (hrun : exec ds T = some (S', .call NativeRustcVmX64.Vm.EWSqIter.entryLabel))
-    (hwr : S'.mem.all (writeOk F ((F + 8) :: rs.map Prod.snd) wr) = true)
-    (hsp : S'.reg .rsp = some (.ptr 0 0))
-    {L LW : List (Nat × Sym)} (hL : rlinks true S' T' = some L) (hLW : wlinks S' T'.mem = some LW)
-    (hvals : ∀ ret, ∀ p ∈ L ++ LW, p.2.eval (envS m0 m F rs vals ret) = vals' p.1)
-    (hrax : ∀ i, T'.reg .rax = some (.var i) → ∀ mc : MachineData, (∀ r v, S'.reg r = some v →
-      reg mc r = v.eval (envS m0 m F rs vals (Host.addrOf (k + ds.length)).toBitVec)) →
-      (sqRes mc).1 = vals' i)
-    (hrdx : ∀ i, T'.reg .rdx = some (.var i) → ∀ mc : MachineData, (∀ r v, S'.reg r = some v →
-      reg mc r = v.eval (envS m0 m F rs vals (Host.addrOf (k + ds.length)).toBitVec)) →
-      (sqRes mc).2 = vals' i)
-    (hsz : T'.regions = (F + 8) :: rs.map Prod.snd) (hfl : T'.flags = atomFlags)
-    (hlab : T'.labels = []) (hal : ∀ m' ret, AliasesOk T' (envS m0 m' F rs vals' ret))
-    (hbd : T'.bounds = [])
-    {R : MachineState → Prop}
-    (cont : ∀ st, st.pc = Host.addrOf (k + ds.length) → Bnd m0 F N rs wr T' vals' st.data →
-      Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = [] := by rfl) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ :=
-  callStep (hknown := hknown) (hro := hro) h hB hk hrun hwr hsp hsq hS (fun _ _ _ h ↦ h) (W := fun _ ↦ False)
-    (fun _ _ hq ↦ ⟨fun p hp ↦ hq.2.2.1 p fun h ↦ hp (.inl h), hq.2.2.2⟩) (fun _ h ↦ h.elim)
-    hL hLW hvals
-    (fun i hi mc m' hm hq ↦ hq.1.trans (hrax i hi mc fun r v h ↦ hm.regs r v h))
-    (fun i hi mc m' hm hq ↦ hq.2.1.trans (hrdx i hi mc fun r v h ↦ hm.regs r v h))
-    (fun _ _ _ _ _ _ _ _ _ _ _ h ↦ h) hsz hfl hlab hal
-    (fun _ _ _ _ hx ↦ by rw [hbd] at hx; cases hx) fun st h1 h2 _ ↦ cont st h1 h2
-
-/-- **A block ending in a call of `EW::mul`.** -/
-theorem mulStep (h : Lay m0 F N rs) (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hS : F + ewMulStack ≤ N) {T T' S' : SState} {vals vals' : Nat → BitVec 64}
-    {m : MachineData} (hB : Bnd m0 F N rs wr T vals m) {ds : List Directive} {k : Nat}
-    (hk : ds.IsInfixAt Host.prog k) (hrun : exec ds T = some (S', .call NativeRustcVmX64.Vm.EWMul.entryLabel))
-    (hwr : S'.mem.all (writeOk F ((F + 8) :: rs.map Prod.snd) wr) = true)
-    (hsp : S'.reg .rsp = some (.ptr 0 0))
-    {L LW : List (Nat × Sym)} (hL : rlinks true S' T' = some L) (hLW : wlinks S' T'.mem = some LW)
-    (hvals : ∀ ret, ∀ p ∈ L ++ LW, p.2.eval (envS m0 m F rs vals ret) = vals' p.1)
-    (hrax : ∀ i, T'.reg .rax = some (.var i) → ∀ mc : MachineData, (∀ r v, S'.reg r = some v →
-      reg mc r = v.eval (envS m0 m F rs vals (Host.addrOf (k + ds.length)).toBitVec)) →
-      (mulRes mc).1 = vals' i)
-    (hrdx : ∀ i, T'.reg .rdx = some (.var i) → ∀ mc : MachineData, (∀ r v, S'.reg r = some v →
-      reg mc r = v.eval (envS m0 m F rs vals (Host.addrOf (k + ds.length)).toBitVec)) →
-      (mulRes mc).2 = vals' i)
-    (hsz : T'.regions = (F + 8) :: rs.map Prod.snd) (hfl : T'.flags = atomFlags)
-    (hlab : T'.labels = []) (hal : ∀ m' ret, AliasesOk T' (envS m0 m' F rs vals' ret)) (hbd : T'.bounds = [])
-    {R : MachineState → Prop}
-    (cont : ∀ st, st.pc = Host.addrOf (k + ds.length) → Bnd m0 F N rs wr T' vals' st.data →
-      Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = [] := by rfl) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ :=
-  callStep (hknown := hknown) (hro := hro) h hB hk hrun hwr hsp hmul hS (fun _ _ _ h ↦ h) (W := fun _ ↦ False)
-    (fun _ _ hq ↦ ⟨fun p hp ↦ hq.2.2.1 p fun h ↦ hp (.inl h), hq.2.2.2⟩) (fun _ h ↦ h.elim)
-    hL hLW hvals
-    (fun i hi mc m' hm hq ↦ hq.1.trans (hrax i hi mc fun r v h ↦ hm.regs r v h))
-    (fun i hi mc m' hm hq ↦ hq.2.1.trans (hrdx i hi mc fun r v h ↦ hm.regs r v h))
-    (fun _ _ _ _ _ _ _ _ _ _ _ h ↦ h) hsz hfl hlab hal
-    (fun _ _ _ _ hx ↦ by rw [hbd] at hx; cases hx) fun st h1 h2 _ ↦ cont st h1 h2
-
-/-- **A block ending in a call of `EW::square`.** -/
-theorem squareStep (h : Lay m0 F N rs) (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
-    (hS : F + ewSquareStack ≤ N) {T T' S' : SState} {vals vals' : Nat → BitVec 64}
-    {m : MachineData} (hB : Bnd m0 F N rs wr T vals m) {ds : List Directive} {k : Nat}
-    (hk : ds.IsInfixAt Host.prog k) (hrun : exec ds T = some (S', .call NativeRustcVmX64.Vm.EWSquare.entryLabel))
-    (hwr : S'.mem.all (writeOk F ((F + 8) :: rs.map Prod.snd) wr) = true)
-    (hsp : S'.reg .rsp = some (.ptr 0 0))
-    {L LW : List (Nat × Sym)} (hL : rlinks true S' T' = some L) (hLW : wlinks S' T'.mem = some LW)
-    (hvals : ∀ ret, ∀ p ∈ L ++ LW, p.2.eval (envS m0 m F rs vals ret) = vals' p.1)
-    (hrax : ∀ i, T'.reg .rax = some (.var i) → ∀ mc : MachineData, (∀ r v, S'.reg r = some v →
-      reg mc r = v.eval (envS m0 m F rs vals (Host.addrOf (k + ds.length)).toBitVec)) →
-      (squareRes mc).1 = vals' i)
-    (hrdx : ∀ i, T'.reg .rdx = some (.var i) → ∀ mc : MachineData, (∀ r v, S'.reg r = some v →
-      reg mc r = v.eval (envS m0 m F rs vals (Host.addrOf (k + ds.length)).toBitVec)) →
-      (squareRes mc).2 = vals' i)
-    (hsz : T'.regions = (F + 8) :: rs.map Prod.snd) (hfl : T'.flags = atomFlags)
-    (hlab : T'.labels = []) (hal : ∀ m' ret, AliasesOk T' (envS m0 m' F rs vals' ret)) (hbd : T'.bounds = [])
-    {R : MachineState → Prop}
-    (cont : ∀ st, st.pc = Host.addrOf (k + ds.length) → Bnd m0 F N rs wr T' vals' st.data →
-      Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = [] := by rfl) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ :=
-  callStep (hknown := hknown) (hro := hro) h hB hk hrun hwr hsp hsq hS (fun _ _ _ h ↦ h) (W := fun _ ↦ False)
-    (fun _ _ hq ↦ ⟨fun p hp ↦ hq.2.2.1 p fun h ↦ hp (.inl h), hq.2.2.2⟩) (fun _ h ↦ h.elim)
-    hL hLW hvals
-    (fun i hi mc m' hm hq ↦ hq.1.trans (hrax i hi mc fun r v h ↦ hm.regs r v h))
-    (fun i hi mc m' hm hq ↦ hq.2.1.trans (hrdx i hi mc fun r v h ↦ hm.regs r v h))
-    (fun _ _ _ _ _ _ _ _ _ _ _ h ↦ h) hsz hfl hlab hal
-    (fun _ _ _ _ hx ↦ by rw [hbd] at hx; cases hx) fun st h1 h2 _ ↦ cont st h1 h2
 
 end
 

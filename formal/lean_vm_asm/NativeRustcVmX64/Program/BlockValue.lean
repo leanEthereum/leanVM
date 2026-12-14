@@ -9,11 +9,11 @@ public import NativeRustcVmX64.Program.BlockValue.Values
 program, given `kmul`'s contract, stores at `out` the model's `blockValue` of the program from the
 word at `at` (`NativeVm.Model.Program.blockValue`), and on `some` the word after the block at
 `at`. The prologue `b0` checks the cursor against the words' count; `b1` reads the block's count
-of values and moves the cursor past it; with no values `b20` gives the block's value `0`, else
+of values and moves the cursor past it; with no values `b21` gives the block's value `0`, else
 `b2` starts the values' loop (`valLoop`): each value's word and count of positions, the sum of
-their weights in `low`, the product by the value (`kmul`), added to the block's value; `b21`
-stores `some` and `b19` returns. Each word read past the words' end, and each position past
-`low`'s end, goes to `b18`, which stores `none`.
+their weights in `low`, the product by the value (`kmul`), added to the block's value; `b22`
+stores `some` and `b20` returns. Each word read past the words' end, and each position past
+`low`'s end, goes to `b19`, which stores `none`.
 -/
 
 namespace NativeRustcVmX64.Program.BlockValue
@@ -31,7 +31,7 @@ variable {m0 : MachineData} [Host] {k : Nat}
 theorem valLoop (hp : Placed code k) (h : ProgramBlockValuePre m0)
     (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost) :
     ∀ (n cnt i a : Nat) (B : EW) {st : MachineState}, cnt - i = n →
-      At m0 128 NB k b3Offset (rs0 m0) wr t5 (vv m0 (s5 cnt i a B)) (I5 m0 cnt i a B) st →
+      At m0 144 NB k b3Offset (rs0 m0) wr t5 (vv m0 (s5 cnt i a B)) (I5 m0 cnt i a B) st →
       Eventually (step1 Host.exe) (Goal m0) st
   | n, cnt, i, a, B, _, hn, hA => by
     obtain ⟨-, -, hic, hc64, -⟩ := hA.2.2
@@ -60,9 +60,9 @@ theorem programBlockValue_spec (hp : Placed code k)
       (prog m0).valuesSum (lowOf m0) count.toNat (w0.toNat + 1) 0 := by
     rw [hw0]; rfl
   -- the entry, then its aliases
-  have hA0 : At m0 128 NB k b0Offset (rs0 m0) wr tE0 (vv m0 {}) (fun m ↦ m = m0)
+  have hA0 : At m0 144 NB k b0Offset (rs0 m0) wr tE0 (vv m0 {}) (fun m ↦ m = m0)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ :=
-    ⟨rfl, start rfl fun ret ↦ ⟨((Field.frame_rsp 128 0).trans (BitVec.add_zero _)).symm,
+    ⟨rfl, start rfl fun ret ↦ ⟨((Field.frame_rsp 144 0).trans (BitVec.add_zero _)).symm,
       rfl, rfl, rfl, rfl, rfl, rfl, trivial⟩, rfl⟩
   have hA := hA0.relay sw_tE0_tE rfl (fun _ _ ↦ alB_ok) (fun _ h ↦ h)
   set a0 := w0.toNat with ha0
@@ -112,15 +112,15 @@ theorem programBlockValue_spec (hp : Placed code k)
     rfl
   have hcw64 := cw.toNat_lt
   by_cases hc0 : cw.toNat = 0
-  · -- `b20`: no values, the block's value `0`
+  · -- `b21`: no values, the block's value `0`
     rw [ite_dt hc0] at h3
     have h4 := h3.relay (rs' := rs0 m0) sw_tA2_tA20 rfl (fun _ _ ↦ alB_ok) (fun _ ↦ outs_same)
-    refine (jfall hp (lay0 h) b20_in_code (by simp [b20]) b20_next f_b20
+    refine (jfall hp (lay0 h) b21_in_code (by simp [b21]) b21_next f_b21
       (vals' := vv m0 (s5 0 0 (a0 + 1) 0))
-      (I' := fun m ↦ res m0 = some (ewArg (s5 0 0 (a0 + 1) 0).b0 (s5 0 0 (a0 + 1) 0).b1, a0 + 1) ∧
+      (I' := fun m ↦ res m0 = some (ewArg (s5 0 0 (a0 + 1) 0).b0 (s5 0 0 (a0 + 1) 0).b1 (s5 0 0 (a0 + 1) 0).b2, a0 + 1) ∧
         WordAt m.dmem (cA m0) (a0 + 1).toUInt64)
       (fun _ _ _ _ ↦ by wl) rfl rfl rfl (fun _ _ ↦ alB_ok) rfl
-      (fun m m' _ hI hm ↦ ⟨?_, cell_keep hm rfl nc_b20 hI⟩) h4).bind
+      (fun m m' _ hI hm ↦ ⟨?_, cell_keep hm rfl nc_b21 hI⟩) h4).bind
       fun st3 h5 ↦ done21 hp h h5
     rw [hres', hc0, valuesSum_zero]
     rfl

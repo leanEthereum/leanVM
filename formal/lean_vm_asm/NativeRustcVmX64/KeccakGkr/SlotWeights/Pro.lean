@@ -21,11 +21,11 @@ local notation "NoWrap" => NativeRustcVm.NoWrap
 structure ProDone (m0 : MachineData) (segment weights slots : Array EW) (d : MachineData) : Prop where
   ctx : Ctx m0 8 d
   rowReg : reg d .rbx = rowA m0
-  weightsReg : reg d .r15 = wA m0
+  weightsReg : reg d .r13 = wA m0
   countReg : reg d .r14 = BitVec.ofNat 64 slots.size
-  slotBase : FWord m0 d 16 (slA m0)
-  accepted : FWord m0 d 56 1#64
-  kernel : EWsAt d.dmem (off (fb m0) 24) (eqKernel segment).toList
+  slotReg : reg d .r12 = slA m0
+  accepted : FWord m0 d 88 1#64
+  kernel : EWsAt d.dmem (off (fb m0) 40) (eqKernel segment).toList
 
 end
 
@@ -37,24 +37,23 @@ theorem prologue (hp : Placed code k) (h : PreOk m0 segment weights slots)
     (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b2Offset) ∧
       ProDone m0 segment weights slots s.data) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
-  have hF : frameBytes = 192 := rfl
+  have hF : frameBytes = 352 := rfl
   let ret0 := (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have hwf0 := wf_frame h (d := m0) (ret := ret0) (fun _ hx ↦ hx)
   have hm0 : Match (frameEnv m0 m0 frameBytes [] (fun _ ↦ 0) ret0) entryS m0 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial trivial
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hwf0
     (fun _ _ ↦ rfl) hm0 fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hpro, hmem1, hs16, hbx, h14, h15, hdi, hsi, hdx, hcx⟩ := ok_b0
+  obtain ⟨hpro, hmem1, hbx, h14, h13, h12, hdi, hsi, hdx, hcx⟩ := ok_b0
   have hf1 : Frame m0 frameBytes savedSlots 0 st1.data :=
     Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le (by decide)
   have hsp1 : rspOf st1.data = fb m0 := by rw [hf1.sp, off_zero]
-  have hs1 := sameOutside_low hwf0 hm1 (r := 0) rfl (show frameBytes ≤ 200 by decide) hmem1
+  have hs1 := sameOutside_low hwf0 hm1 (r := 0) rfl (show frameBytes ≤ 360 by decide) hmem1
   have hctx1 : Ctx m0 0 st1.data :=
     ⟨hf1, fun q hq ↦ hs1 q (fun hw ↦ hq (Or.inr (frame_in_stack h hw)))⟩
-  have hl16 : FWord m0 st1.data 16 (slA m0) :=
-    fw_write (o := 16) (v := .reg .rcx) hm1 (by decide) hs16
+  have hslot1 : reg st1.data .r12 = slA m0 := hm1.regs _ _ h12
   have hrow1 : reg st1.data .rbx = rowA m0 := hm1.regs _ _ hbx
-  have hweights1 : reg st1.data .r15 = wA m0 := hm1.regs _ _ h15
+  have hweights1 : reg st1.data .r13 = wA m0 := hm1.regs _ _ h13
   have hcount1 : reg st1.data .r14 = BitVec.ofNat 64 slots.size :=
     (hm1.regs _ _ h14).trans (BitVec.eq_of_toNat_eq (by
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt]; exact h.slotArg
@@ -62,8 +61,8 @@ theorem prologue (hp : Placed code k) (h : PreOk m0 segment weights slots)
   have hdi1 : reg st1.data .rdi = ptA m0 := hm1.regs _ _ hdi
   have hsi1 : (reg st1.data .rsi).toNat = 1 := by
     rw [show reg st1.data .rsi = reg m0 .rsi from hm1.regs _ _ hsi, h.segArg, h.segSize]
-  have hdx1 : reg st1.data .rdx = off (fb m0) 24 :=
-    (hm1.regs _ _ hdx).trans (eval_ptr0 24)
+  have hdx1 : reg st1.data .rdx = off (fb m0) 40 :=
+    (hm1.regs _ _ hdx).trans (eval_ptr0 40)
   have hcx1 : (reg st1.data .rcx).toNat = 2 := by
     rw [show reg st1.data .rcx = 2#64 from hm1.regs _ _ hcx]
     rfl
@@ -75,7 +74,7 @@ theorem prologue (hp : Placed code k) (h : PreOk m0 segment weights slots)
     rw [hsp1, hfbn]
     have := h.st.1
     omega)
-  have hop : (off (fb m0) 24).toNat = (fb m0).toNat + 24 := toNat_off (by
+  have hop : (off (fb m0) 40).toNat = (fb m0).toNat + 40 := toNat_off (by
     unfold NativeRustcVm.NoWrap at hfnw; omega)
   have hpa := h.pointStack
   unfold NativeRustcVm.Apart at hpa
@@ -107,9 +106,9 @@ theorem prologue (hp : Placed code k) (h : PreOk m0 segment weights slots)
       omega
   have hp1 : EWsAt st1.data.dmem (ptA m0) segment.toList :=
     NativeRustcVm.Transcript.bytesAt_congr h.point fun j hj ↦ hs1 _ fun hq ↦ by
-      rw [NativeRustcVm.Transcript.length_flatMap_ewBytes, Array.length_toList] at hj
+      rw [NativeRustcVm.length_ewsBytes, Array.length_toList] at hj
       have hpN := h.pointOk.2
-      have hpR : InRange (ptA m0) (16 * segment.size) (off (ptA m0) j) := by
+      have hpR : InRange (ptA m0) (24 * segment.size) (off (ptA m0) j) := by
         exact inRange_off_self hj (by have := h.segSize; omega)
       exact not_inRange_of_apart h.pointStack (noWrap_stackBelow h.st) hpN
         (inRange_mono (frame_in_stack h hq) (by omega)) hpR
@@ -126,10 +125,10 @@ theorem prologue (hp : Placed code k) (h : PreOk m0 segment weights slots)
   unfold Changes at hchg
   rw [hdx1, hcx1] at hchg
   have hcal : ∀ q, InRange (stackBelow st1.data eqKernelStack) eqKernelStack q →
-      InRange (stackBelow m0 slotWeightsStack) slotWeightsStack q ∧ ¬ InRange (fb m0) 200 q :=
+      InRange (stackBelow m0 slotWeightsStack) slotWeightsStack q ∧ ¬ InRange (fb m0) 360 q :=
     fun _ hq ↦ inRange_callee hsp1 h.st.2.1 h.st.1 hbudget hq
-  have hsafe (j : Nat) (hj : j < 200) (ha : j < 24 ∨ 56 ≤ j) :
-      ¬ (InRange (off (fb m0) 24) 32 (off (fb m0) j) ∨
+  have hsafe (j : Nat) (hj : j < 360) (ha : j < 40 ∨ 88 ≤ j) :
+      ¬ (InRange (off (fb m0) 40) 48 (off (fb m0) j) ∨
         InRange (stackBelow st1.data eqKernelStack) eqKernelStack (off (fb m0) j)) := by
     unfold NativeRustcVm.NoWrap at hfnw
     rintro (hc | hc)
@@ -144,25 +143,20 @@ theorem prologue (hp : Placed code k) (h : PreOk m0 segment weights slots)
     rcases hq with hq | hq
     · exact frame_in_stack h (off_in (hfnw.mono (by decide)) (by decide) hq)
     · exact (hcal _ hq).1)
-  have hl16₂ : FWord m0 st2.data 16 (slA m0) :=
-    NativeRustcVm.Transcript.bytesAt_congr hl16 fun j hj ↦ by
-      rw [NativeRustcVm.length_wordBytes] at hj
-      rw [NativeRustcVm.Transcript.off_add]
-      exact hchg _ (hsafe _ (by omega) (by omega))
   have hwf2 := wf_frame h hf2.kept (ret := 0)
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hwf2 nofun
     (hpc2.trans (by rw [Nat.add_assoc]; exact congrArg (fun o ↦ Host.addrOf (k + o)) b0_next))
     (match_body hf2) fun st3 hm3 hpc3 ↦ ?_
-  obtain ⟨hmid3, hmem3, hw56, hrbx, hr14, hr15⟩ := ok_b1
+  obtain ⟨hmid3, hmem3, hw56, hrbx, hr14, hr13, hr12⟩ := ok_b1
   have hctx3 := hctx2.of_block h hwf2 hm3 hmid3 fun w hw ↦ by
     obtain ⟨hr, ho, hn⟩ := hmem3 w hw
     exact ⟨hr, by omega⟩
-  have hl56 : FWord m0 st3.data 56 1#64 := by
+  have hl56 : FWord m0 st3.data 88 1#64 := by
     simpa only [Sym.eval, show (frameEnv m0 st2.data frameBytes []).regs .rax = 1#64 from hok]
-      using fw_write (o := 56) (v := .reg .rax) hm3 (by decide) hw56
-  have hker3 : EWsAt st3.data.dmem (off (fb m0) 24) (eqKernel segment).toList :=
+      using fw_write (o := 88) (v := .reg .rax) hm3 (by decide) hw56
+  have hker3 : EWsAt st3.data.dmem (off (fb m0) 40) (eqKernel segment).toList :=
     NativeRustcVm.Transcript.bytesAt_congr hker fun j hj ↦ by
-      rw [NativeRustcVm.Transcript.length_flatMap_ewBytes, Array.length_toList,
+      rw [NativeRustcVm.length_ewsBytes, Array.length_toList,
         NativeVm.Math.Keccak.eqKernel_size, h.segSize] at hj
       rw [NativeRustcVm.Transcript.off_add]
       exact hm3.get?_mem0 hwf2 (not_written0 hwf2 hm3 (by decide) (by omega) fun w hw _ ↦
@@ -175,10 +169,9 @@ theorem prologue (hp : Placed code k) (h : PreOk m0 segment weights slots)
   simp only [PcOk, hcond, Bool.false_eq_true, ite_false] at hpc3
   refine .done _ ⟨hpc3.trans (by rw [Nat.add_assoc]; exact congrArg (fun o ↦ Host.addrOf (k + o)) b1_next),
     ⟨hctx3, (hm3.regs _ _ hrbx).trans ((hsv2.1 .rbx rfl).trans hrow1),
-      (hm3.regs _ _ hr15).trans ((hsv2.1 .r15 rfl).trans hweights1),
-      (hm3.regs _ _ hr14).trans ((hsv2.1 .r14 rfl).trans hcount1), ?_, hl56, hker3⟩⟩
-  exact fw_keep hwf2 hm3 (by decide) (by decide) hl16₂ fun w hw _ ↦
-    Or.inr (by have := (hmem3 w hw).2.1; omega)
+      (hm3.regs _ _ hr13).trans ((hsv2.1 .r13 rfl).trans hweights1),
+      (hm3.regs _ _ hr14).trans ((hsv2.1 .r14 rfl).trans hcount1),
+      (hm3.regs _ _ hr12).trans ((hsv2.1 .r12 rfl).trans hslot1), hl56, hker3⟩⟩
 
 end
 

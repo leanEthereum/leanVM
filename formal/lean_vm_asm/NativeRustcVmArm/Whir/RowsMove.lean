@@ -1,6 +1,7 @@
 module
 
 public import Elf.Arm.Spec.Mem
+public import NativeRustcVm.Transcript.Frame
 public import NativeRustcVm.Transcript.Merkle
 public import NativeRustcVm.Tables.Same
 

@@ -91,6 +91,18 @@ theorem wordAt_written {env : Env} {S : SState} {d : MachineData} (hm : Match en
   have := wordAt_write hm hb hle hw
   rwa [hv] at this
 
+/-- The three limbs of an extension word written by a block. -/
+theorem ewAt_written {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
+    {r o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
+    (hle : o + 24 ≤ sz) {v0 v1 v2 : Sym}
+    (h0 : WordW r o v0 S) (h1 : WordW r (o + 8) v1 S) (h2 : WordW r (o + 16) v2 S)
+    {x : NativeVm.Model.EW} (hv0 : v0.eval env = x.c0.toBitVec)
+    (hv1 : v1.eval env = x.c1.toBitVec) (hv2 : v2.eval env = x.c2.toBitVec) :
+    NativeRustcVm.EWAt d.dmem (off b o) x := by
+  refine ewAt_iff.mpr ⟨wordAt_written hm hb (by omega) h0 hv0, ?_, ?_⟩
+  · rw [off_off]; exact wordAt_written hm hb (by omega) h1 hv1
+  · rw [off_off]; exact wordAt_written hm hb (by omega) h2 hv2
+
 /-- Four words written by a block (`WordsW`): the digest of their values. -/
 theorem wordsAt_written {env : Env} {S : SState} {d : MachineData} (hm : Match env S d)
     {r o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))

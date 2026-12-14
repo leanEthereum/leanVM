@@ -1,184 +1,209 @@
 module
 
 public import NativeRustcVmX64.Whir.FinalLevel.GluedStep
-public import NativeRustcVmX64.Code.Vm.EWMul.Names
-public import NativeRustcVmX64.Code.Vm.GluedEval.Names
 
-/-!
-# `final_level`: the glued claims (x86-64)
-
-From `b27` (the basis' value at `80`): the claim kept at `104`, `96`, the point's address at `40`,
-its length at `56`, the weight in R15, RBP, the glued claims' count (`b27`; none: to `b33`), their
-end at `64` (`b28`), the loop (`gstep`): `glued`, to `b33` with `GB` and the weight
-`finalWeight`.
--/
+/-! Scan the glued records and hand the exact terminal weight to the verdict check. -/
 
 namespace NativeRustcVmX64.Whir.Levels.FL
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Transcript
 open NativeRustcVmX64.Transcript NativeRustcVm.Whir LeanVM.Parameters NativeRustcVmX64.Whir.Levels
 open NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.FinalLevel
+open NativeRustcVm (WordAt EWsAt)
 
-public section
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs}
+  {b : BasisW} {w : WhirStateW} {rounds : Array EW} {m : MachineData} {k : Nat}
 
-theorem vGs_eval [Labels] (env : Env) {n : Nat} (h : env.load 1 504 8 = BitVec.ofNat 64 n)
-    (hn : n < 11) : vGs.eval env = BitVec.ofNat 64 (6064 * n) := by
-  simp only [vGs, Sym.eval, SBool.eval, CmpOp.apply, low_W64, h, ult_ofNat hn (by decide),
-    ite_true]
-  show BinOp.apply .mul .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 6064) = _
-  simp only [BinOp.apply, low_W64, ext_W64]
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
-    show (2 : Nat) ^ Width.W64.bits = 2 ^ 64 from rfl]
-  omega
+private structure GluedDone (a : NativeRustcVm.Region) (m base d : MachineData) (w : WhirStateW)
+    (folded tail : Array EW) (claim weight : EW) (t : TState) : Prop where
+  live : TerminalLive a m base d folded (termPoint w tail).size t
+  claimAt : TermClaim m d w claim
+  w24 : WordAt d.dmem (loc m 24) weight.c0
+  w96 : WordAt d.dmem (loc m 96) weight.c1
+  w104 : WordAt d.dmem (loc m 104) weight.c2
 
-theorem vG13_eval [Labels] (env : Env) {n : Nat} (h : env.load 1 504 8 = BitVec.ofNat 64 n)
-    (hn : n < 11) : vG13.eval env = env.base 1 + BitVec.ofInt 64 512 := by
-  simp only [vG13, Sym.eval, SBool.eval, CmpOp.apply, low_W64, h, ult_ofNat hn (by decide),
-    ite_true]
+omit [Host] in
+private theorem terminal_inputs {base d : MachineData} {folded tail : Array EW} {claim weight : EW} {t : TState}
+    (T : TailDone a m base w folded tail claim t)
+    (I : GluedDone a m base d w folded tail claim weight t) : TerminalInputs a m d w folded tail claim weight t := by
+  have p : NativeRustcVm.BufEWAt d.dmem (off (pA m) 24) 30 (termPoint w tail).toList :=
+    NativeRustcVm.Layout.BufEWAt.of_same T.point (I.live.work.sub (o := 24) (k := 728) (by decide)) (by decide)
+  have pwords : EWsAt d.dmem (off (pA m) 32) (termPoint w tail).toList := by
+    have hp := p.2.2
+    change EWsAt _ (off (off (pA m) 24) 8) _ at hp
+    rw [off_off] at hp
+    exact hp
+  have ht := pwords.drop w.alphas.size
+  change EWsAt d.dmem (off (off (pA m) 32) (24 * w.alphas.size)) (List.drop w.alphas.size (w.alphas ++ tail).toList) at ht
+  rw [off_off, Array.toList_append, ← Array.length_toList (xs := w.alphas), List.drop_left] at ht
+  rw [Array.length_toList] at ht
+  exact ⟨I.live.fr, ht, T.tailSize, I.claimAt.tailPtr, I.live.residual, I.live.len, T.foldSize, I.live.foldAt,
+    I.claimAt.c0, I.claimAt.c1, I.claimAt.c2, I.w24, I.w96, I.w104, I.live.ts⟩
 
-theorem cNoG_eval [Labels] (env : Env) {n : Nat} (h : env.load 1 504 8 = BitVec.ofNat 64 n)
-    (hn : n < 11) : cNoG.eval env = decide (n = 0) := by
-  have hv := vGs_eval env h hn
-  simp only [cNoG, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hv,
-    BitVec.and_self]
-  by_cases h0 : n = 0
-  · subst h0; rfl
-  · rw [decide_eq_false h0, beq_eq_false_iff_ne]
-    intro he
-    have := congrArg BitVec.toNat he
-    simp only [BitVec.toNat_ofNat] at this
-    omega
+private theorem glued_end (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
+    {base : MachineData} {st : MachineState} {folded tail : Array EW} {claim weight : EW} {t : TState}
+    (T : TailDone a m base w folded tail claim t)
+    (hpc : st.pc = Host.addrOf (k + b35Offset)) (I : GluedInv a m base st.data w folded tail claim weight t w.glued.size)
+    {R : MachineState → Prop}
+    (cont : ∀ v, v.pc = Host.addrOf (k + b36Offset) → GluedDone a m base v.data w folded tail claim weight t →
+      Eventually (step1 Host.exe) R v) : Eventually (step1 Host.exe) R st := by
+  let E := argEnv m st.data 2256 24 [] (fun _ ↦ 0) 0
+  have wf : E.WF := c.wf0 I.live.fr.frame.kept
+  refine exec_at (infix_of b35_in_code (by simp [b35]) hp) run_b35 wf nofun hpc (match_body I.live.fr)
+    fun v hv pcv ↦ ?_
+  have cap : folded.size ≤ 32 := by rw [T.foldSize]; exact c.folded
+  obtain ⟨fr, work, hl, hbase, hfold, hts⟩ := I.live.block c wf hv (o := 8) (by decide +kernel) (by decide +kernel) cap
+  have cAt := I.claimAt.block wf hv (by decide +kernel) (ranges := [(96, 112)]) (by decide +kernel) (by decide)
+  have w24 := bytes_blk wf hv (by decide +kernel) (rs := [(96, 112)]) (by decide +kernel)
+    (j := 24) (by rw [NativeRustcVm.length_wordBytes]; decide) (by simp [NativeRustcVm.length_wordBytes]) I.acc0
+  have w96 : WordAt v.data.dmem (loc m 96) weight.c1 := by
+    have hw := wordAt_write hv (r := 0) (o := 96) (sz := 2288) (v := .reg .r14) rfl (by decide) (by decide +kernel)
+    change WordAt v.data.dmem (loc m 96) (UInt64.ofBitVec (reg st.data .r14)) at hw
+    rwa [I.acc1, UInt64.ofBitVec_toBitVec] at hw
+  have w104 : WordAt v.data.dmem (loc m 104) weight.c2 := by
+    have hw := wordAt_write hv (r := 0) (o := 104) (sz := 2288) (v := .reg .r13) rfl (by decide) (by decide +kernel)
+    change WordAt v.data.dmem (loc m 104) (UInt64.ofBitVec (reg st.data .r13)) at hw
+    rwa [I.acc2, UInt64.ofBitVec_toBitVec] at hw
+  refine cont v (pcv.trans (by rw [Nat.add_assoc]; rfl)) ⟨?_, cAt, w24, w96, w104⟩
+  exact ⟨fr, work, hl, hbase, hfold, hts, (hv.regs .rbx _ rfl).trans I.live.residual,
+    (congrArg BitVec.toNat (hv.regs .rbp _ rfl)).trans I.live.pointLen⟩
 
-variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
-  {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData} {k : Nat}
-
-/-- **The glued claims**: `b27`, `b28`, the loop, to `b33`. -/
-theorem glued (hp : Placed code k) (c : Ctx a s level ba b w rounds m0)
-    (hge : ∀ g, Spec (Labels.label NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g)
-      (GluedEvalPost g))
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    {st : MachineState} {folded tail : Array EW} {claim : EW} {s5 : TState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b27Offset))
-    (hc : Core level m0 st.data folded)
-    (hbx : reg st.data .rbx = claim.c1.toBitVec) (h12 : reg st.data .r12 = pA m0)
-    (h104 : NativeRustcVm.WordAt st.data.dmem (loc m0 104) claim.c0)
-    (h40 : NativeRustcVm.WordAt st.data.dmem (loc m0 40) (.ofBitVec (loc m0 656)))
-    (h56 : NativeRustcVm.WordAt st.data.dmem (loc m0 56)
-      (.ofBitVec (BitVec.ofNat 64 (w.alphas ++ tail).size)))
-    (hpt : NativeRustcVm.BufEWAt st.data.dmem (loc m0 648) 30 (w.alphas ++ tail).toList)
-    (hb80 : NativeRustcVm.EWAt st.data.dmem (loc m0 80)
-      (weightAt (reg m0 .r8).toNat b w tail 0))
-    (htail : NativeRustcVm.EWsAt st.data.dmem (loc m0 1136) tail.toList) (htn : tail.size = mu m0)
-    (hts : TStateAt st.data.dmem (tA m0) a s5) {R : MachineState → Prop}
-    (cont : ∀ st' : MachineState,
-      st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b33Offset) →
-      GB a level m0 folded tail claim (finalWeight (reg m0 .r8).toNat b w tail) s5 st'.data →
+private theorem glued_loop (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
+    (hge : ∀ g, Spec (Labels.label NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
+    {base : MachineData} {folded tail : Array EW} {claim : EW} {t : TState}
+    (T : TailDone a m base w folded tail claim t) {R : MachineState → Prop}
+    (cont : ∀ st', st'.pc = Host.addrOf (k + b36Offset) →
+      GluedDone a m base st'.data w folded tail claim (finalWeight (laneFolds m) b w tail) t →
       Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
-  have g := c.geo
-  have hfo : 2 ^ mu m0 + level.fold ≤ 64 := c.fold
-  have hal : w.alphas.size + mu m0 ≤ 30 := c.alphas
-  have hf := hc.fr
-  have hws := (c.whir_at hf.same).1
-  have hn10 : w.glued.size ≤ 10 := hws.glued_le
-  have hPl2 : (w.alphas ++ tail).toList.length ≤ 30 := by
-    rw [Array.length_toList, Array.size_append, htn]; omega
-  obtain ⟨hb0, hb1⟩ := ewAt_iff'.mp hb80
-  rw [show off (loc m0 80) 8 = loc m0 88 from off_off _ _ _] at hb1
-  -- `b27`: the claim, the weight; the claims' count.
-  let env1 := argEnv m0 st.data 2688 8 [(pA m0, 83440)] (fun _ ↦ 0) 0
-  have hwf1 : env1.WF :=
-    c.wf1 hf.frame.kept (show NativeRustcVm.Mapped st.data.dmem (pA m0) 83440 from
-      Mapped.keeps c.pout.1.1 hf.frame.kept) g.pW
-      (g.pS.imp_left fun h ↦ Nat.le_trans h (Nat.sub_le_sub_left (by decide) _))
-  have hm1 : Match env1 wS st.data :=
-    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨Frame.rsp_evalA hf.frame, known_ptr rfl h12, trivial⟩
-      trivial trivial trivial
-  refine exec_at (infix_of b27_in_code (by simp [b27]) hp) exit_b27 hwf1 nofun hpc hm1
-    fun st1 hm1' hpc1 ↦ ?_
-  obtain ⟨hmid1, hW1, h96, hr151, hrbp1, hr131, hrdx1, hkr1⟩ := ok_b27
-  have e1 : ∀ {r : Reg64} {v : Sym}, (after b27 wS).reg r = some v →
-      reg st1.data r = v.eval env1 := fun h ↦ hm1'.regs _ _ h
-  obtain ⟨hf1, hs1⟩ := c.blk hf hwf1 hm1' hmid1 (hi := 104) (by omega) (hW1.le (by decide))
-  have hk1 : KeepF m0 st.data.dmem st1.data.dmem 96 8 :=
-    keepF_blk hwf1 hm1' (writesIn_of_mid hmid1) hW1 (by decide)
-  have l504 : env1.load 1 504 8 = BitVec.ofNat 64 w.glued.size :=
-    load_ofMachine (r := 1) (o := 504) rfl hws.glued_len
-  have hgb0 : GB a level m0 folded tail claim (weightAt (reg m0 .r8).toNat b w tail 0) s5
-      st1.data :=
-    ⟨hc.keepF hf1 (e1 (hkr1 .r14 (by simp))) hk1 (by omega) hfo,
-      hk1.word (by omega) (by omega) (by omega) h104,
-      wordAt_written hm1' (r := 0) (o := 96) rfl (by omega) h96 hbx,
-      hk1.ews (xs := tail.toList) (by omega) (by rw [Array.length_toList]; omega)
-        (by rw [Array.length_toList]; omega) htail,
-      c.ts_frame (hi := 104) (by omega) (hm1'.kept hwf1) hs1 hts,
-      (e1 hr151).trans (load_ofMachine (r := 0) (o := 80) rfl hb0),
-      (e1 hrbp1).trans (load_ofMachine (r := 0) (o := 88) rfl hb1)⟩
-  simp only [PcOk, cNoG_eval env1 l504 (by omega)] at hpc1
-  by_cases h0 : w.glued.size = 0
-  · rw [decide_eq_true h0] at hpc1
-    simp only [ite_true] at hpc1
-    refine cont st1 (hpc1.trans (label_of_infix hp b33_in_code rfl)) ?_
-    rw [← weightAt_size, h0]
-    exact hgb0
-  rw [decide_eq_false h0] at hpc1
-  simp only [Bool.false_eq_true, ite_false] at hpc1
-  have hpc1' : st1.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b28Offset) := hpc1
-  -- `b28`: the claims' end.
-  have hdx1 : reg st1.data .rdx = BitVec.ofNat 64 (6064 * w.glued.size) :=
-    (e1 hrdx1).trans (vGs_eval env1 l504 (by omega))
-  have h131 : reg st1.data .r13 = pA m0 + BitVec.ofNat 64 512 :=
-    (e1 hr131).trans ((vG13_eval env1 l504 (by omega)).trans rfl)
-  let env2 := argEnv m0 st1.data 2688 8 [] (fun _ ↦ 0) 0
-  have hwf2 : env2.WF := c.wf0 hf1.frame.kept
-  refine exec_at (infix_of b28_in_code (by simp [b28]) hp) exit_b28 hwf2 nofun hpc1'
-    (match_retS hf1) fun st2 hm2 hpc2 ↦ ?_
-  obtain ⟨hmid2, hW2, h64, hkr2⟩ := ok_b28
-  obtain ⟨hf2, hs2⟩ := c.blk hf1 hwf2 hm2 hmid2 (hi := 72) (by omega) (hW2.le (by decide))
-  have hk2 : KeepF m0 st1.data.dmem st2.data.dmem 64 8 :=
-    keepF_blk hwf2 hm2 (writesIn_of_mid hmid2) hW2 (by decide)
-  have hk2r : ∀ r ∈ six, reg st2.data r = reg st1.data r := fun r hr ↦ hm2.regs r _ (hkr2 r hr)
-  have hw64 : NativeRustcVm.WordAt st2.data.dmem (loc m0 64)
-      (.ofBitVec (pA m0 + BitVec.ofNat 64 (512 + 6064 * w.glued.size))) := by
-    refine wordAt_written hm2 (r := 0) (o := 64) rfl (by omega) h64 ?_
-    show BinOp.apply .add .W64 (reg st1.data .r13) (reg st1.data .rdx) = _
-    simp only [BinOp.apply, low_W64, ext_W64]
-    rw [h131, hdx1, BitVec.add_assoc, ← BitVec.ofNat_add]
-  have hpts : NativeRustcVm.EWsAt st.data.dmem (loc m0 656) (w.alphas ++ tail).toList := by
-    have := hpt.2.2
-    rwa [show loc m0 648 + 8#64 = loc m0 656 from off_add _ _ _] at this
-  have hI0 : GInv a level b w m0 folded tail claim s5 0 st2.data := by
-    refine ⟨?_, by omega, (hk2r .r13 (by simp [six])).trans h131, hw64, ?_, ?_, ?_⟩
-    · refine ⟨hgb0.core.keepF hf2 (hk2r .r14 (by simp [six])) hk2 (by omega) hfo,
-        hk2.word (by omega) (by omega) (by omega) hgb0.w104,
-        hk2.word (by omega) (by omega) (by omega) hgb0.w96,
-        hk2.ews (xs := tail.toList) (by omega) (by rw [Array.length_toList]; omega)
-          (by rw [Array.length_toList]; omega) hgb0.tail,
-        c.ts_frame (hi := 72) (by omega) (hm2.kept hwf2) hs2 hgb0.ts,
-        (hk2r .r15 (by simp [six])).trans hgb0.r15, (hk2r .rbp (by simp [six])).trans hgb0.rbp⟩
-    · exact hk2.word (by omega) (by omega) (by omega)
-        (hk1.word (by omega) (by omega) (by omega) h40)
-    · exact hk2.word (by omega) (by omega) (by omega)
-        (hk1.word (by omega) (by omega) (by omega) h56)
-    · exact hk2.ews (xs := (w.alphas ++ tail).toList) (by omega) (by omega) (by omega)
-        (hk1.ews (xs := (w.alphas ++ tail).toList) (by omega) (by omega) (by omega) hpts)
-  have hpc2' : st2.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b29Offset) := hpc2
-  -- the loop
-  refine Eventually.bind (loop (Q := fun st' ↦
-      st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b33Offset) ∧
-      GB a level m0 folded tail claim (finalWeight (reg m0 .r8).toNat b w tail) s5 st'.data)
-    (fun n st' ↦ ∃ i, n = w.glued.size - i ∧
-      st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b29Offset) ∧
-      GInv a level b w m0 folded tail claim s5 i st'.data)
-    (fun _ st' ⟨i, hn, hpc', hI⟩ ↦ (gstep hp c hge hmul hpc' htn hI).mono fun st'' h ↦ by
-      rcases h with ⟨hlt, hpc'', hI'⟩ | ⟨heq, hpc'', hgb⟩
-      · exact Or.inr ⟨w.glued.size - (i + 1), by have := hI.lt; omega, i + 1, rfl, hpc'', hI'⟩
-      · refine Or.inl ⟨hpc'', ?_⟩
-        rw [← weightAt_size, ← heq]
-        exact hgb)
-    ⟨0, rfl, hpc2', hI0⟩) fun st' ⟨hpc', hgb⟩ ↦ cont st' hpc' hgb
+    ∀ n i, i + n = w.glued.size → i < w.glued.size → ∀ st,
+      st.pc = Host.addrOf (k + b31Offset) → GluedInv a m base st.data w folded tail claim (gluedWeight m b w tail i) t i →
+      Eventually (step1 Host.exe) R st := by
+  intro n
+  induction n with
+  | zero => intro i hn hi; omega
+  | succ n ih =>
+    intro i hn hi st pc I
+    refine gstep hp c hge T hi pc I (fun v pcv hv Iv ↦ ?_) (fun v pcv hv Iv ↦ ?_)
+    · rw [← gluedWeight_succ m b w tail hi] at Iv
+      exact ih (i + 1) (by omega) hv v pcv Iv
+    · rw [← gluedWeight_succ m b w tail hi] at Iv
+      have Iv' := hv ▸ Iv
+      rw [gluedWeight_full] at Iv'
+      exact glued_end hp c T pcv Iv' cont
 
-end
+private theorem glued (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
+    (hge : ∀ g, Spec (Labels.label NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
+    {base : MachineData} {st : MachineState} {folded tail : Array EW} {claim : EW} {t : TState}
+    (T : TailDone a m base w folded tail claim t)
+    (hpc : st.pc = Host.addrOf (k + b29Offset))
+    (I : BasisAt a m base st.data folded tail w claim (b.eval (rotated m (termPoint w tail))) t)
+    {R : MachineState → Prop}
+    (cont : ∀ st', st'.pc = Host.addrOf (k + b36Offset) →
+      GluedDone a m base st'.data w folded tail claim (finalWeight (laneFolds m) b w tail) t →
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+  let initial := b.eval (rotated m (termPoint w tail))
+  let E := argEnv m st.data 2256 24 [(pA m, whirBytes)] (fun _ ↦ 0) 0
+  have wf : E.WF := c.wf1 I.live.fr.frame.kept (Mapped.keeps c.pout.1.1 I.live.fr.frame.kept)
+    c.geo.pW (c.geo.pS.imp_left fun h ↦ le_trans h (Nat.sub_le_sub_left (by decide) _))
+  have ap : E.load 0 2280 8 = pA m := load_ofMachine rfl (c.arg_keep I.live.fr.same (i := 2) (by decide))
+  have hm : Match E work st.data := by
+    refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨Frame.rsp_evalA I.live.fr.frame, trivial⟩ trivial trivial ⟨?_, trivial⟩
+    change E.load 0 2280 8 = E.base 1 + 0#64
+    rw [BitVec.add_zero]
+    exact ap
+  have wc : WordAt st.data.dmem (off (pA m) gluedOff) w.glued.size.toUInt64 :=
+    NativeRustcVm.Layout.WordAt.of_same T.gluedCount (I.live.work.sub (o := gluedOff) (k := 8) (by decide)) le_rfl
+  have gn : E.load 1 752 8 = BitVec.ofNat 64 w.glued.size := load_ofMachine rfl wc
+  have ksz : w.glued.size ≤ 5 := T.gluedLe
+  have small := ult_ofNat (by omega : w.glued.size < 6) (by decide : 6 < 2 ^ 64)
+  refine exec_at (infix_of b29_in_code (by simp [b29]) hp) run_b29 wf nofun hpc hm fun v hv pcv ↦ ?_
+  have cap : folded.size ≤ 32 := by rw [T.foldSize]; exact c.folded
+  obtain ⟨fr, work', hl, hbase, hfold, hts⟩ := I.live.block c wf hv (o := 8) (by decide +kernel) (by decide +kernel) cap
+  have live : TerminalLive a m base v.data folded (termPoint w tail).size t :=
+    ⟨fr, work', hl, hbase, hfold, hts, (hv.regs .rbx _ rfl).trans I.live.residual,
+      (congrArg BitVec.toNat (hv.regs .rbp _ rfl)).trans I.live.pointLen⟩
+  have cs : TermClaim m st.data w claim := ⟨I.c0, I.c1, I.c2, I.tailPtr⟩
+  have cAt := cs.block wf hv (by decide +kernel) (ranges := [(24, 32), (88, 112)]) (by decide +kernel) (by decide)
+  obtain ⟨w0, w1, w2⟩ := NativeRustcVm.ewAt_iff.mp I.weight
+  rw [off_add] at w1 w2
+  have e0 : E.load 0 56 8 = initial.c0.toBitVec := load_ofMachine rfl w0
+  have e1 : E.load 0 64 8 = initial.c1.toBitVec := load_ofMachine rfl w1
+  have e2 : E.load 0 72 8 = initial.c2.toBitVec := load_ofMachine rfl w2
+  have w24 : WordAt v.data.dmem (loc m 24) initial.c0 := by
+    have h := wordAt_write hv (r := 0) (o := 24) (sz := 2288) (v := .load 0 56 8) rfl (by decide) (by decide +kernel)
+    simpa only [Sym.eval, e0, UInt64.ofBitVec_toBitVec] using h
+  have w96 : WordAt v.data.dmem (loc m 96) initial.c1 := by
+    have h := wordAt_write hv (r := 0) (o := 96) (sz := 2288) (v := .load 0 64 8) rfl (by decide) (by decide +kernel)
+    simpa only [Sym.eval, e1, UInt64.ofBitVec_toBitVec] using h
+  have w104 : WordAt v.data.dmem (loc m 104) initial.c2 := by
+    have h := wordAt_write hv (r := 0) (o := 104) (sz := 2288) (v := .load 0 72 8) rfl (by decide) (by decide +kernel)
+    simpa only [Sym.eval, e2, UInt64.ofBitVec_toBitVec] using h
+  let nExpr : Sym := .ite (.cmp .ult .W64 (.load 1 752 8) (.lit 6))
+    (.bin .mul .W64 (.load 1 752 8) (.lit 2576)) (.lit 0)
+  have num : nExpr.eval E = BitVec.ofNat 64 (gluedBytes * w.glued.size) := by
+    simp only [nExpr, Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, gn, small, ite_true]
+    rw [← BitVec.ofNat_mul, Nat.mul_comm]
+    rfl
+  have guard : SBool.eval E (.cmp .eq .W64 (.bin .and .W64 nExpr nExpr) (.lit 0)) = decide (w.glued.size = 0) := by
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, num, BitVec.and_self]
+    by_cases hz : w.glued.size = 0
+    · rw [hz]; rfl
+    · rw [decide_eq_false hz]
+      apply beq_eq_false_iff_ne.mpr
+      intro h
+      have h' := congrArg BitVec.toNat h
+      rw [BitVec.toNat_ofNat] at h'
+      change (2576 * w.glued.size) % 18446744073709551616 = 0 at h'
+      have hn : 2576 * w.glued.size < 18446744073709551616 :=
+        (Nat.mul_le_mul_left 2576 ksz).trans_lt (by decide)
+      rw [Nat.mod_eq_of_lt hn] at h'
+      exact (Nat.ne_of_gt (Nat.mul_pos (by decide) (Nat.pos_of_ne_zero hz))) h'
+  change v.pc = (if SBool.eval E (.cmp .eq .W64 (.bin .and .W64 nExpr nExpr) (.lit 0))
+    then Labels.label label_22 else Host.addrOf (k + b29Offset + b29.length)) at pcv
+  rw [guard] at pcv
+  by_cases hz : w.glued.size = 0
+  · simp only [decide_eq_true hz, ite_true] at pcv
+    have wt : initial = finalWeight (laneFolds m) b w tail := by
+      rw [← gluedWeight_full, hz]; rfl
+    exact cont v (pcv.trans (label_of_infix hp b36_in_code (by decide))) ⟨live, cAt, wt ▸ w24, wt ▸ w96, wt ▸ w104⟩
+  · simp only [decide_eq_false hz, Bool.false_eq_true, ite_false] at pcv
+    have ptr : reg v.data .r15 = glueAddr m 0 := by
+      change v.data.regs.get64 .r15 = _
+      rw [hv.regs .r15 _ rfl]
+      simp only [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, gn, small, ite_true, ap]
+      rw [BitVec.add_comm 760#64]; rfl
+    have count : reg v.data .r12 = BitVec.ofNat 64 (gluedBytes * (w.glued.size - 0)) := (hv.regs .r12 _ rfl).trans num
+    let E30 := argEnv m v.data 2256 24 [] (fun _ ↦ 0) 0
+    have wf30 : E30.WF := c.wf0 fr.frame.kept
+    have pc30 : v.pc = Host.addrOf (k + b30Offset) := pcv.trans (by rw [Nat.add_assoc]; rfl)
+    refine exec_at (infix_of b30_in_code (by simp [b30]) hp) run_b30 wf30 nofun pc30 (match_body fr)
+      fun z hz30 pcz ↦ ?_
+    have dz : z.data.dmem = v.data.dmem := hz30.dmem_eq wf30 rfl
+    have frz := (c.blk fr wf30 hz30 (o' := 8) (by decide +kernel) (hi := 0) (by decide) (by decide +kernel)).1
+    have I0 : GluedInv a m base z.data w folded tail claim (gluedWeight m b w tail 0) t 0 :=
+      ⟨⟨frz, dz ▸ live.work, dz ▸ live.len, dz ▸ live.basePtr, dz ▸ live.foldAt, dz ▸ live.ts,
+        (hz30.regs .rbx _ rfl).trans live.residual, (congrArg BitVec.toNat (hz30.regs .rbp _ rfl)).trans live.pointLen⟩,
+        cAt.congr dz, (hz30.regs .r15 _ rfl).trans ptr, (hz30.regs .r12 _ rfl).trans count, dz ▸ w24,
+        (hz30.regs .r14 _ rfl).trans (load_ofMachine rfl w96),
+        (hz30.regs .r13 _ rfl).trans (load_ofMachine rfl w104)⟩
+    exact glued_loop hp c hge T cont w.glued.size 0 (Nat.zero_add _) (by omega) z
+      (pcz.trans (by rw [Nat.add_assoc]; rfl)) I0
+
+/-- The nonrejecting middle of the terminal check: rotate, evaluate the basis, and fold glued weights. -/
+public theorem rotateAndGlue (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
+    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hbw : ∀ ba b, Spec (Labels.label NativeRustcVmX64.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba b) (BasisWEvalPost b))
+    (hge : ∀ g, Spec (Labels.label NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
+    {st : MachineState} {folded tail : Array EW} {claim : EW} {t : TState}
+    (hpc : st.pc = Host.addrOf (k + b21Offset)) (T : TailDone a m st.data w folded tail claim t)
+    {R : MachineState → Prop}
+    (cont : ∀ st', st'.pc = Host.addrOf (k + b36Offset) →
+      TerminalInputs a m st'.data w folded tail claim (finalWeight (laneFolds m) b w tail) t →
+      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+  have cap : folded.size ≤ 32 := by rw [T.foldSize]; exact c.folded
+  refine point hp c hset hext hpc T fun u pc I ↦ ?_
+  refine rotate hp c hbw pc I cap fun v pv J ↦ ?_
+  exact glued hp c hge T pv J fun z pz K ↦ cont z pz (terminal_inputs T K)
 
 end NativeRustcVmX64.Whir.Levels.FL

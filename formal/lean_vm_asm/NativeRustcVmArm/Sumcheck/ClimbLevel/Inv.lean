@@ -68,15 +68,15 @@ structure Areas [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (n : Nat)
   nS : NativeRustcVm.Apart m0.regs.X1.toBitVec (40 * n) (stackBelow m0 climbLevelStack)
     climbLevelStack
   nT : NativeRustcVm.Apart m0.regs.X1.toBitVec (40 * n) m0.regs.X0.toBitVec tstateBytes
-  xn : NativeRustcVm.Apart m0.regs.X3.toBitVec 9200 m0.regs.X1.toBitVec (40 * n)
-  xnw : m0.regs.X3.toBitVec.toNat + 9200 ≤ 2 ^ 64
-  xS : NativeRustcVm.Apart m0.regs.X3.toBitVec 9200 (stackBelow m0 climbLevelStack)
+  xn : NativeRustcVm.Apart m0.regs.X3.toBitVec 9040 m0.regs.X1.toBitVec (40 * n)
+  xnw : m0.regs.X3.toBitVec.toNat + 9040 ≤ 2 ^ 64
+  xS : NativeRustcVm.Apart m0.regs.X3.toBitVec 9040 (stackBelow m0 climbLevelStack)
     climbLevelStack
-  xT : NativeRustcVm.Apart m0.regs.X3.toBitVec 9200 m0.regs.X0.toBitVec tstateBytes
-  xA : NativeRustcVm.Apart m0.regs.X3.toBitVec 9200 a.addr a.size
-  xR : NativeRustcVm.Apart m0.regs.X3.toBitVec 9200 rcAddr 192
+  xT : NativeRustcVm.Apart m0.regs.X3.toBitVec 9040 m0.regs.X0.toBitVec tstateBytes
+  xA : NativeRustcVm.Apart m0.regs.X3.toBitVec 9040 a.addr a.size
+  xR : NativeRustcVm.Apart m0.regs.X3.toBitVec 9040 rcAddr 192
   tR : NativeRustcVm.Apart m0.regs.X0.toBitVec tstateBytes rcAddr 192
-  tnw : m0.regs.X0.toBitVec.toNat + 688 ≤ 2 ^ 64
+  tnw : m0.regs.X0.toBitVec.toNat + 728 ≤ 2 ^ 64
   anw : a.addr.toNat + a.size ≤ 2 ^ 64
   tS : NativeRustcVm.Apart m0.regs.X0.toBitVec tstateBytes (stackBelow m0 climbLevelStack)
     climbLevelStack
@@ -188,7 +188,7 @@ theorem Areas.not_out [Labels] {n : Nat} (h : Areas m0 a n) (g : Geo m0) {j : Na
   · exact NativeRustcVm.Apart.not_inRange_add h.nT h.nnw h.tnw hj hq
   · exact NativeRustcVm.Apart.not_inRange_add h.nS h.nnw (by rw [N_eq]; exact g.snw) hj hq
 
-theorem Areas.next_frame [Labels] {n : Nat} (h : Areas m0 a n) (g : Geo m0) {j : Nat} (hj : j < 9200) :
+theorem Areas.next_frame [Labels] {n : Nat} (h : Areas m0 a n) (g : Geo m0) {j : Nat} (hj : j < 9040) :
     ¬ NativeRustcVm.InRange (fb m0) 208 (m0.regs.X3.toBitVec + BitVec.ofNat 64 j) :=
   g.not_frame h.xS h.xnw (NativeRustcVm.inRange_add hj (by omega))
 

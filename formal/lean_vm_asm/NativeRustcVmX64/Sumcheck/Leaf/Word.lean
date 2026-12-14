@@ -99,12 +99,12 @@ variable [Labels] {a : NativeRustcVm.Region} {rows : RowsW} {m0 : MachineData} {
 theorem Geo.rowEnd (g : Geo a rows m0 P) : (kk m0 + 1) * (8 * rows.row) ≤ rows.bytes.length :=
   rowEnd_le g.hk g.hlen
 
-theorem Geo.len_le (g : Geo a rows m0 P) : rows.bytes.length ≤ 117760 := by
+theorem Geo.len_le (g : Geo a rows m0 P) : rows.bytes.length ≤ 115712 := by
   rw [g.hlen]
   have : rows.row ≤ 64 := by have := g.hW; simp only [wid] at this; omega
-  calc 8 * rows.row * rows.positions.size ≤ 8 * 64 * 230 :=
+  calc 8 * rows.row * rows.positions.size ≤ 8 * 64 * 226 :=
         Nat.mul_le_mul (Nat.mul_le_mul_left 8 this) g.hsz
-    _ = 117760 := rfl
+    _ = 115712 := rfl
 
 omit [Labels] in
 /-- **The word the code reads**: zero below the zeros or past the width. -/

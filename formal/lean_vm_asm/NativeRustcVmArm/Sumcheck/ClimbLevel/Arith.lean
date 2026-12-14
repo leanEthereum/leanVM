@@ -9,7 +9,7 @@ public import Mathlib.Tactic.Ring
 
 The node addresses `X22 + X20 · 40` (`addr40`), the counters (`ofNat_add`), and the blocks'
 tests as numbers: an index against `n` (`ult_ofNat`), the sibling test (`eor_beq_one`), a key's
-low bit (`getLsbD_low_zero`, `Sumcheck/Common`), the parents' count against `230` (`beq_230`), a
+low bit (`getLsbD_low_zero`, `Sumcheck/Common`), the parents' count against `226` (`beq_226`), a
 key halved (`ubfm_half`).
 -/
 
@@ -52,9 +52,9 @@ theorem eor_beq_one (x y : UInt64) :
   · intro h; exact UInt64.toBitVec_inj.mp h
   · intro h; rw [h]; rfl
 
-/-- The parents' count is not `230`. -/
-theorem beq_230 {p : Nat} (hp : p < 230) :
-    (BitVec.ofNat 64 p == BitVec.ofNat 64 230) = false := by
+/-- The parents' count is not `226`. -/
+theorem beq_226 {p : Nat} (hp : p < 226) :
+    (BitVec.ofNat 64 p == BitVec.ofNat 64 226) = false := by
   rw [Bool.eq_false_iff, ne_eq, beq_iff_eq, ← BitVec.toNat_inj, BitVec.toNat_ofNat,
     BitVec.toNat_ofNat]
   omega

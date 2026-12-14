@@ -1,21 +1,13 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.InstanceWeights.Names
-public import Elf.Arm.Sym
 public import NativeRustcVmArm.Code.Vm.InstanceWeights
 public import NativeRustcVmArm.KeccakGkr.InstanceWeights.Mask
 public meta import NativeRustcVmArm.Code.Vm.InstanceWeights
 public meta import NativeRustcVmArm.KeccakGkr.InstanceWeights.Mask
 import Mathlib.Tactic.IntervalCases
 
-/-!
-# `instance_weights`' blocks, run by the symbolic executor
-
-Region 0 the 976-byte frame throughout. The prologue (`b0`, up to the call of `powers`) from the
-entry; after the call, `b1`, the fourteen turns of the loop (`b2`, its control flow constant: the
-loop counter is a literal) and the tail (`b3`, up to the call of `memcpy`) in one environment
-(`it`); the epilogue (`b4`). What the tail leaves in the frame's `Buf` passes `itemsOk`.
--/
+/-! Symbolic blocks of `instance_weights`: the powers table and the counted mask loops. -/
 
 namespace NativeRustcVmArm.KeccakGkr.InstanceWeights
 
@@ -24,14 +16,33 @@ open NativeRustcVmArm.Arrays NativeRustcVmArm.Sumcheck
 
 @[expose] public section
 
-/-- The entry: region 0 the frame below SP. -/
-def entryS : SState := init [(976, true)] (.ptr 0 976)
-/-- The body: region 0 the frame from SP. -/
-def bodyS : SState := init [(976, true)] (.ptr 0 0)
-/-- After `b1` and `n` turns of the loop. -/
+abbrev frameBytes : Nat := 1040
+abbrev bufOff : Nat := 584
+abbrev dataOff : Nat := 592
+
+/-- The prologue's frame below the caller's SP. -/
+def entryS : SState := init [(frameBytes, true)] (.ptr 0 frameBytes)
+
+/-- No register assumptions beyond the frame pointer. -/
+def bodyS : SState := init [(frameBytes, true)] (.ptr 0 0)
+
+/-- The embedding table is the second region with its actual assembly label. -/
+def headS : SState := init [(frameBytes, true), (128, false)] (.ptr 0 0)
+  [(.X22, .ptr 0 powOff)] [(itemLabel .rmfeEmbed, 1)]
+
+/-- One mask iteration: region 0 contains the powers, region 1 the masks, and region 2
+is just the destination element for this iteration. -/
+def outerS : SState := init [(bufOff, false), (128, false), (24, false)] .sp
+  [(.X8, .ptr 1 0), (.X9, .ptr 0 32), (.X10, .lit 1), (.X12, .lit 2), (.X21, .lit 24)] []
+  [(.reg .X11, 16)] [(.bin .add .W64 (.bin .mul .W64 (.reg .X11) (.lit 24)) (.reg .X20), (2, 0))]
+
+/-- After loading the mask and accumulating `n` pairs of powers. -/
 def it : Nat → SState
-  | 0 => after b1 bodyS
-  | n + 1 => after b2 (it n)
+  | 0 => after b4 outerS
+  | n + 1 => after b5 (it n)
+
+/-- Branch back unless all sixteen masks have been processed. -/
+def moreMasks : SBool := .not (.cmp .eq .W64 (.bin .add .W64 (.reg .X11) (.lit 1)) (.lit 16))
 
 end
 
@@ -39,31 +50,33 @@ set_option Elab.async false
 
 sym_block e0 := exec b0 entryS
 sym_block e1 := exec b1 bodyS
-sym_block l0 := exec b2 (it 0)
-sym_block l1 := exec b2 (it 1)
-sym_block l2 := exec b2 (it 2)
-sym_block l3 := exec b2 (it 3)
-sym_block l4 := exec b2 (it 4)
-sym_block l5 := exec b2 (it 5)
-sym_block l6 := exec b2 (it 6)
-sym_block l7 := exec b2 (it 7)
-sym_block l8 := exec b2 (it 8)
-sym_block l9 := exec b2 (it 9)
-sym_block l10 := exec b2 (it 10)
-sym_block l11 := exec b2 (it 11)
-sym_block l12 := exec b2 (it 12)
-sym_block l13 := exec b2 (it 13)
-sym_block e3 := exec b3 (it 14)
-sym_block e4 := exec b4 bodyS
+sym_block e2 := exec b2 bodyS
+sym_block e3 := exec b3 headS
+sym_block e4 := exec b4 outerS
+sym_block l0 := exec b5 (it 0)
+sym_block l1 := exec b5 (it 1)
+sym_block l2 := exec b5 (it 2)
+sym_block l3 := exec b5 (it 3)
+sym_block l4 := exec b5 (it 4)
+sym_block l5 := exec b5 (it 5)
+sym_block l6 := exec b5 (it 6)
+sym_block l7 := exec b5 (it 7)
+sym_block l8 := exec b5 (it 8)
+sym_block l9 := exec b5 (it 9)
+sym_block l10 := exec b5 (it 10)
+sym_block l11 := exec b5 (it 11)
+sym_block e6 := exec b6 (it 12)
+sym_block e7 := exec b7 bodyS
+sym_block e8 := exec b8 bodyS
 
 public section
 
-theorem it_zero : it 0 = after b1 bodyS := rfl
+theorem it_zero : it 0 = after b4 outerS := rfl
 
-/-- **A turn of the loop**: back at the head but after the last. -/
-theorem loop_exec {j : Nat} (hj : j < 14) :
-    exec b2 (it j) = some (it (j + 1), .cond (.lit (j != 13)) NativeRustcVmArm.Vm.InstanceWeights.label_1) := by
-  show exec b2 (it j) = some (after b2 (it j), _)
+/-- One pair of powers takes the back edge unless it is the twelfth pair. -/
+theorem loop_exec {j : Nat} (hj : j < 12) :
+    exec b5 (it j) = some (it (j + 1), .cond (.lit (j != 11)) NativeRustcVmArm.Vm.InstanceWeights.label_2) := by
+  show exec b5 (it j) = some (after b5 (it j), _)
   interval_cases j
   · rw [after_eq l0]; exact l0
   · rw [after_eq l1]; exact l1
@@ -77,13 +90,16 @@ theorem loop_exec {j : Nat} (hj : j < 14) :
   · rw [after_eq l9]; exact l9
   · rw [after_eq l10]; exact l10
   · rw [after_eq l11]; exact l11
-  · rw [after_eq l12]; exact l12
-  · rw [after_eq l13]; exact l13
 
-/-- The tail leaves the `Buf` `itemsOk` checks, and writes only the frame's locals. -/
-theorem tail_ok : itemsOk (after b3 (it 14)).mem = true ∧
-    ∀ w ∈ (after b3 (it 14)).mem, w.r = 0 ∧ w.off + w.n ≤ 880 := by
-  rw [after_eq e3]
+theorem store_exec : exec b6 (it 12) = some (after b6 (it 12), .cond moreMasks label_1) := by
+  rw [after_eq e6]; exact e6
+
+theorem storeWords : ∀ d ∈ [0, 8, 16], wordW 2 d (after b6 (it 12)).mem = some (outExpr d) := by
+  rw [after_eq e6]
+  decide +kernel
+
+theorem storeLocal : ∀ w ∈ (after b6 (it 12)).mem, w.r = 2 ∧ w.off + w.n ≤ 24 := by
+  rw [after_eq e6]
   decide +kernel
 
 end

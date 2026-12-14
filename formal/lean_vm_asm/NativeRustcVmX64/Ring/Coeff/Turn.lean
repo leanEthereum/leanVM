@@ -1,183 +1,215 @@
 module
 
 public import NativeRustcVmX64.Ring.Coeff.Steps
-public import NativeRustcVmX64.Code.Vm.EWMul.Names
-public import NativeRustcVmX64.Code.Vm.EWSqIter.Names
-public import NativeRustcVmX64.Code.Vm.RingCoefficients.Names
-
-/-!
-# `ring_coefficients`: a turn (x86-64)
-
-`turn_body`: from the head of turn `p` (`b1`, the template `tH` with `hv p`), the row's 8 products,
-`G`'s Frobenius images and the loop's test (`b17`): at its exit, back at the head when `p < 7`,
-else at the epilogue (`b18`), in `tRn` with `bv p 17`.
--/
 
 namespace NativeRustcVmX64.Ring.Coeff
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeVm.Model NativeRustcVm.Ring
-open NativeRustcVmX64.Vm.RingCoefficients
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript LeafFrame
+open NativeRustcVm.Transcript (off off_add off_zero)
+open NativeRustcVm (EWAt EWsAt WordAt)
+open NativeVm.Model NativeRustcVmX64.Vm.RingCoefficients
 
-@[expose] public section
-
-variable [Host]
-
-/-- The end of turn `p`. -/
-def TEnd (m0 m : MachineData) (p k : Nat) (F : EW) (g G' : Nat → EW) (st : MachineState) : Prop :=
-  st.pc = (if p = 7 then Host.addrOf (k + NativeRustcVmX64.Vm.RingCoefficients.b18Offset) else Labels.label NativeRustcVmX64.Vm.RingCoefficients.label_1) ∧
-    Bnd (own m0 m) 176 NC (rsP m0 p) wrRow tRn (bvG m0 p F g G' 17) st.data
-
-end
+set_option Elab.async false
 
 public section
 
-variable [Host] {k : Nat} {m0 m : MachineData} {p : Nat}
+variable [Host] {m : MachineData} {k : Nat}
+
+theorem startMul (h : RingCoefficientsPre m) (hp : Placed code k) (hmul : MulSpec)
+    {p : Nat} (hp' : p < 8) {st : MachineState} {R : MachineState → Prop}
+    (hpc : st.pc = Host.addrOf (k + b2Offset)) (hc : Ctx m 8 st.data) (hb : Bases m p st.data)
+    (hg : WorkG m p 0 st.data) (hr : Rows m p 0 st.data)
+    (cont : ∀ fin, fin.pc = Host.addrOf (k + b3Offset) → Product m p 0 fin.data →
+      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+  let ret := (Host.addrOf (k + b2Offset + b2.length)).toBitVec
+  have hwf := bareWF (ret := ret) h hc.frame.kept
+  have hin : Match (frameEnv m st.data 304 [] (fun _ ↦ 0) ret) firstMul st.data :=
+    match_ofMachine ⟨rfl, trivial⟩ ⟨hc.frame.rsp_eval, hb.tmp.trans (eval_ptr0 8).symm, trivial⟩
+      trivial trivial trivial
+  refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 hwf (fun _ _ ↦ rfl) hpc hin fun cs hm hcp ↦ ?_
+  have hs := lowFrame hwf hm (by decide : 8 ≤ 312) (by decide +kernel)
+  have hc' := hc.block (o' := 0) hwf hm (by decide +kernel) (fun p hp ↦ (slotBounds p hp).2)
+    (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ localOwn h (by decide : 0 + 8 ≤ 304)
+      (by simpa only [FrameRange, off_zero] using hq))
+  have miss : ∀ i, 8 ≤ i → i < 312 → ¬ InRange (B m) 8 (loc m i) := by
+    intro i hi hi'
+    simpa only [FrameRange, off_zero] using missLow h (by decide : 0 + 8 ≤ 312) hi' (.inr hi)
+  have hb' := keepBases hb hs (hm.regs _ (.reg .rbx) rfl) (hm.regs _ (.reg .r12) rfl)
+    ((hm.regs _ (.ptr 0 8) rfl).trans ((eval_ptr0 8).trans hb.tmp.symm))
+    (fun i hi hi' ↦ miss i (by omega) (by omega))
+  have hg' := preserveG hg hs (fun i hi b hbi ↦ miss (gOff i + b) (by unfold gOff; omega) (by unfold gOff; omega))
+  have hr' := keepRows h hp' (by decide) hr hs (fun i hi hq ↦
+    frameMissOutput (i := i) h (by decide : 0 + 8 ≤ 312) (by decide) (by omega)
+      (by simpa only [FrameRange, off_zero] using hq))
+  have hload : (frameEnv m st.data 304 [] (fun _ ↦ 0) ret).load 0 56 8 = f m := load_ofMachine (o := 56) rfl hb.f
+  have hsymbol : (Sym.bin .add .W64 (.load 0 56 8) (.reg .r12)).eval
+      (frameEnv m st.data 304 [] (fun _ ↦ 0) ret) = fp m p := by
+    rw [Arrays.eval_add]
+    exact congrArg₂ (· + ·) hload hb.idx
+  refine runMulCall h hmul hcp hc' hp' (j := 0) (by decide) hb' hg' hr'
+    ((hm.regs _ (.ptr 0 8) rfl).trans (eval_ptr0 8)) ((hm.regs _ _ rfl).trans hsymbol)
+    ((hm.regs _ (.ptr 0 64) rfl).trans (eval_ptr0 64)) ((hm.regs _ _ rfl).trans hsymbol)
+    (fun h ↦ False.elim (by omega)) (fun h ↦ False.elim (by omega))
+    fun fin hpc' hprod ↦ cont fin (hpc'.trans (by rw [Nat.add_assoc]; rfl)) hprod
+
+theorem startFrob (h : RingCoefficientsPre m) (hp : Placed code k) (hsq : SqSpec)
+    {p : Nat} (hp' : p < 8) {st : MachineState} {R : MachineState → Prop}
+    (hpc : st.pc = Host.addrOf (k + b10Offset)) (hs : Product m p 7 st.data)
+    (cont : ∀ fin, fin.pc = Host.addrOf (k + b11Offset) → Frob m p 0 fin.data →
+      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+  let ret := (Host.addrOf (k + b10Offset + b10.length)).toBitVec
+  have hwf := rowWF (ret := ret) h hp' hs.ctx.frame.kept
+  have hin : Match (frameEnv m st.data 304 [(row m p, 192)] (fun _ ↦ 0) ret) firstFrob st.data :=
+    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hs.ctx.frame.rsp_eval, hs.bases.tmp.trans (eval_ptr0 8).symm, trivial⟩
+      trivial trivial ⟨(rowAlias hs.bases).trans (BitVec.add_zero _).symm, trivial⟩
+  refine exec_at (infix_of b10_in_code (by simp [b10]) hp) run_b10 hwf (fun _ _ ↦ rfl) hpc hin fun cs hm hcp ↦ ?_
+  have hchg := prodChange hwf hm (by decide : 7 < 8) (by decide : 0 < 32) (by decide) (by decide +kernel)
+  have hc := afterProd (o' := 0) h hs.ctx hp' (by decide : 7 < 8) hwf hm (by decide +kernel) hchg (by decide)
+  have miss : ∀ i, 32 ≤ i → i < 312 → ¬ (FrameRange m 0 32 (loc m i) ∨ InRange (cell m p 7) 24 (loc m i)) := by
+    intro i hi hi'
+    rintro (ha | hb)
+    · exact missLow h (by decide : 0 + 32 ≤ 312) hi' (.inr (by omega)) ha
+    · exact cellMissFrame h hp' (by decide : 7 < 8) hi' hb
+  have hb := keepBases hs.bases hchg (hm.regs _ (.reg .rbx) rfl) (hm.regs _ (.reg .r12) rfl)
+    ((hm.regs _ (.ptr 0 8) rfl).trans ((eval_ptr0 8).trans hs.bases.tmp.symm))
+    (fun i hi hi' ↦ miss i (by omega) (by omega))
+  have hg := preserveG hs.g hchg (fun i hi b hbi ↦ miss (gOff i + b) (by unfold gOff; omega) (by unfold gOff; omega))
+  have hcell := frameCopy hm (r := 1) (a := row m p) (sz := 192) (o := 168) rfl (by decide)
+    (show Copy24 _ 1 168 8 from by unfold Copy24; decide +kernel) hs.tmp
+  have hr := addRowCell h hp' (by decide : 7 < 8) hs.rows hchg hcell (fun i hi ↦ by
+    rintro (ha | hb)
+    · exact frameMissOutput h (by decide : 0 + 32 ≤ 312) (by decide) (by omega) ha
+    · exact rowPrefixMiss h hp' (by decide : 7 < 8) hi hb)
+  have hwork : EWAt st.data.dmem (loc m 64) (G m p 0) := by simpa using hs.g 0 (by decide)
+  have htmp := frameCopy hm (r := 0) (a := B m) (sz := 312) (o := 8) rfl (by decide)
+    (show Copy24 _ 0 8 64 from by unfold Copy24; decide +kernel) hwork
+  refine runSqCall h hsq hcp hc hp' (j := 0) (by decide) hb hg hr htmp
+    ((hm.regs _ (.ptr 0 32) rfl).trans (eval_ptr0 32)) (hm.regs _ (.lit 8) rfl)
+    ((hm.regs _ (.ptr 0 8) rfl).trans (eval_ptr0 8)) ((hm.regs _ (.ptr 0 32) rfl).trans (eval_ptr0 32))
+    ((hm.regs _ (.reg .r13) rfl).trans (hs.r13 (by decide))) ((hm.regs _ (.reg .r15) rfl).trans (hs.r15 (by decide)))
+    fun fin hf hp ↦ cont fin (hf.trans (by rw [Nat.add_assoc]; rfl)) hp
+
+theorem runFrob (h : RingCoefficientsPre m) (hp : Placed code k) (hsq : SqSpec)
+    {p : Nat} (hp' : p < 8) (j : Fin 7) {st : MachineState} {R : MachineState → Prop}
+    (hpc : st.pc = Host.addrOf (k + frobOff j)) (hs : Frob m p j st.data)
+    (cont : ∀ fin, fin.pc = Host.addrOf (k + frobNext j) → Frob m p (j.val + 1) fin.data →
+      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+  let c := frobeniusBlocks j
+  let ret := (Host.addrOf (k + frobOff j + (frobB j).length)).toBitVec
+  have hwf := bareWF (ret := ret) h hs.ctx.frame.kept
+  have hin : Match (frameEnv m st.data 304 [] (fun _ ↦ 0) ret) (frob (j.val + 1)) st.data := by
+    refine match_ofMachine ⟨rfl, trivial⟩ ⟨hs.ctx.frame.rsp_eval, hs.bases.tmp.trans (eval_ptr0 8).symm,
+      hs.r14.trans (eval_ptr0 32).symm, hs.r13.trans (eval_ptr0 88).symm, ?_, trivial⟩ trivial trivial trivial
+    have eq : j.val + 1 - 1 = j.val := by omega
+    change reg st.data .r15 = (Sym.ptr 0 (Int.ofNat (gOff (max 2 (j.val + 1 - 1))))).eval _
+    rw [eq]
+    exact hs.r15.trans (eval_ptr0 (gOff (max 2 j.val))).symm
+  refine exec_at (infix_of c.place c.nonempty hp) c.run hwf (fun _ _ ↦ rfl) hpc hin fun cs hm hcp ↦ ?_
+  have hchg := frobChange hwf hm (by omega : j.val < 8) c.writes
+  have hc := hs.ctx.block hwf hm c.frame (fun p hp ↦ (slotBounds p hp).2)
+    (NativeRustcVm.SameOutside.mono hchg fun q hq ↦ hq.elim (localOwn h (by decide : 0 + 32 ≤ 304))
+      (localOwn h (by unfold gOff; omega : gOff j.val + 24 ≤ 304)))
+  have hb := keepBases hs.bases hchg (hm.regs _ _ c.rbx) (hm.regs _ _ c.r12)
+    ((hm.regs _ _ c.rbp).trans ((eval_ptr0 8).trans hs.bases.tmp.symm)) (fun i hi hi' ↦ by
+      rintro (ha | hb)
+      · exact missLow h (by decide : 0 + 32 ≤ 312) (by omega) (.inr (by omega)) ha
+      · exact missLow h (by unfold gOff; omega : gOff j.val + 24 ≤ 312) (by omega)
+          (.inl (by unfold gOff; omega)) hb)
+  have hupdate := frameCopy hm (r := 0) (a := B m) (sz := 312) rfl (by unfold gOff; omega) c.update hs.sq
+  have hg := updateG (by omega : j.val < 8) hs.g hchg hupdate (fun i hi hne b hbi ↦ by
+    have hbnd : gOff i + b < 312 := by unfold gOff; omega
+    rintro (ha | hb)
+    · exact missLow h (by decide : 0 + 32 ≤ 312) hbnd (.inr (by unfold gOff; omega)) ha
+    · exact missLow h (by unfold gOff; omega : gOff j.val + 24 ≤ 312) hbnd (by unfold gOff; omega) hb)
+  have hr := keepRows h hp' (by decide) hs.rows hchg (fun i hi ↦ by
+    rintro (ha | hb)
+    · exact frameMissOutput h (by decide : 0 + 32 ≤ 312) (by decide) (by omega) ha
+    · exact frameMissOutput h (by unfold gOff; omega : gOff j.val + 24 ≤ 312) (by decide) (by omega) hb)
+  have hwork : EWAt st.data.dmem (slotG m (j.val + 1)) (G m p (j.val + 1)) := by
+    have hh := hs.g (j.val + 1) (by omega)
+    rwa [ite_eq_right (by omega)] at hh
+  have htmp := frameCopy hm (r := 0) (a := B m) (sz := 312) rfl (by decide) c.copy hwork
+  refine runSqCall h hsq hcp hc hp' (by omega) hb hg hr htmp
+    ((hm.regs _ _ c.di).trans (eval_ptr0 32)) (hm.regs _ _ c.si)
+    ((hm.regs _ _ c.dx).trans (eval_ptr0 8)) ((hm.regs _ _ c.r14).trans (eval_ptr0 32))
+    ((hm.regs _ _ c.r13).trans (eval_ptr0 88)) ((hm.regs _ _ c.r15).trans (eval_ptr0 _))
+    fun fin hf hp ↦ cont fin (hf.trans (by rw [Nat.add_assoc, c.next])) hp
 
 omit [Host] in
-theorem rbp_next (_hpl : p < 8) :
-    BinOp.apply .add .W64 (BitVec.ofNat 64 16) (BitVec.ofNat 64 (16 * p)) =
-      BitVec.ofNat 64 (16 * (p + 1)) := by
-  rw [NativeRustcVmX64.Field.Lin.add_apply, ← BitVec.ofNat_add]
-  congr 1
-  omega
+private theorem loopTest : ∀ p : Fin 8, (24#64 + BitVec.ofNat 64 (24 * p.val) != 192#64) = decide (p.val < 7) := by
+  decide +kernel
 
-omit [Host] in
-theorem loop_test (hpl : p < 8) :
-    (!CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 16) (BitVec.ofNat 64 (16 * p)))
-      (BitVec.ofNat 64 128)) = !decide (p = 7) := by
-  rw [rbp_next hpl]
-  simp only [CmpOp.apply, low_W64]
-  congr 1
-  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj, BitVec.toNat_ofNat,
-    BitVec.toNat_ofNat]
-  omega
+theorem endTurn (h : RingCoefficientsPre m) (hp : Placed code k) {p : Nat} (hp' : p < 8)
+    {st : MachineState} {R : MachineState → Prop} (hpc : st.pc = Host.addrOf (k + b18Offset)) (hs : Frob m p 7 st.data)
+    (cont : ∀ fin, fin.pc = (if p < 7 then Host.addrOf (k + b2Offset) else Host.addrOf (k + b19Offset)) →
+      Ctx m 8 fin.data → Bases m (p + 1) fin.data → WorkG m (p + 1) 0 fin.data → Rows m (p + 1) 0 fin.data →
+      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+  have hwf := bareWF (ret := 0) h hs.ctx.frame.kept
+  have hin : Match (frameEnv m st.data 304 [] (fun _ ↦ 0) 0) last st.data :=
+    match_ofMachine ⟨rfl, trivial⟩ ⟨hs.ctx.frame.rsp_eval, hs.r15.trans (eval_ptr0 232).symm, trivial⟩
+      trivial trivial trivial
+  refine exec_at (infix_of b18_in_code (by simp [b18]) hp) run_b18 hwf nofun hpc hin fun fin hm hf ↦ ?_
+  have hchg := frobChange hwf hm (by decide : 7 < 8) (by decide +kernel)
+  have hc := hs.ctx.block (o' := 8) hwf hm (by decide +kernel) (fun p hp ↦ (slotBounds p hp).2)
+    (NativeRustcVm.SameOutside.mono hchg fun q hq ↦ hq.elim (localOwn h (by decide : 0 + 32 ≤ 304))
+      (localOwn h (by decide : gOff 7 + 24 ≤ 304)))
+  have hupdate := frameCopy hm (r := 0) (a := B m) (sz := 312) (o := 232) rfl (by decide)
+    (show Copy24 _ 0 232 32 from by unfold Copy24; decide +kernel) hs.sq
+  have hg := updateG (by decide : 7 < 8) hs.g hchg hupdate (fun i hi hne b hbi ↦ by
+    have hbnd : gOff i + b < 312 := by unfold gOff; omega
+    rintro (ha | hb)
+    · exact missLow h (by decide : 0 + 32 ≤ 312) hbnd (.inr (by unfold gOff; omega)) ha
+    · exact missLow h (by decide : gOff 7 + 24 ≤ 312) hbnd (by unfold gOff; omega) hb)
+  have hr := keepRows h hp' (by decide) hs.rows hchg (fun i hi ↦ by
+    rintro (ha | hb)
+    · exact frameMissOutput h (by decide : 0 + 32 ≤ 312) (by decide) (by omega) ha
+    · exact frameMissOutput h (by decide : gOff 7 + 24 ≤ 312) (by decide) (by omega) hb)
+  have hspill := wordKeep hs.bases.f hchg fun i hi ↦ by
+    change ¬ (FrameRange m 0 32 (loc m 56 + BitVec.ofNat 64 i) ∨ FrameRange m 232 24 (loc m 56 + BitVec.ofNat 64 i))
+    rw [off_add]
+    rintro (ha | hb)
+    · exact missLow h (by decide : 0 + 32 ≤ 312) (by omega) (.inr (by omega)) ha
+    · exact missLow h (by decide : 232 + 24 ≤ 312) (by omega) (.inl (by omega)) hb
+  have hidx : reg fin.data .r12 = BitVec.ofNat 64 (24 * (p + 1)) := by
+    rw [show reg fin.data .r12 = _ from hm.regs _ (.bin .add .W64 (.lit 24) (.reg .r12)) rfl, Arrays.eval_add]
+    change 24#64 + reg st.data .r12 = _
+    rw [hs.bases.idx, ← BitVec.ofNat_add, show 24 + 24 * p = 24 * (p + 1) by omega]
+  have hpc' : fin.pc = if p < 7 then Host.addrOf (k + b2Offset) else Host.addrOf (k + b19Offset) := by
+    change fin.pc = if (24#64 + reg st.data .r12 != 192#64) then
+      Labels.label NativeRustcVmX64.Vm.RingCoefficients.label_1 else Host.addrOf (k + b18Offset + b18.length) at hf
+    rw [hf, hs.bases.idx, loopTest ⟨p, hp'⟩, hp.label NativeRustcVmX64.Vm.RingCoefficients.label_1_at]
+    rw [Nat.add_assoc, show label_1Offset = b2Offset from rfl, show b18Offset + b18.length = b19Offset from rfl]
+    simp only [decide_eq_true_eq]
+  refine cont fin hpc' hc ⟨(hm.regs _ (.reg .rbx) rfl).trans hs.bases.out, hidx,
+    (hm.regs _ (.reg .rbp) rfl).trans hs.bases.tmp, hspill⟩ ?_ ⟨packRow hp' hr, fun _ hi ↦ by omega⟩
+  intro i hi
+  have he := hg i hi
+  simpa only [ite_eq_left hi, ite_eq_right (Nat.not_lt_zero i), gNext hp' hi] using he
 
-/-- The row's products. -/
-theorem turn_rows (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (_hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
-    (h : P m0) (hM : Mem m0 m) (hpl : p < 8) {F : EW} (hF : fE m0 p = F) {g G' : Nat → EW}
-    (_hG : ∀ b, frobenius8 (g b) 1 = G' b) {st : MachineState}
-    (hA : TAt m0 m p k 40 tH (hvG m0 p g) st) :
-    Eventually (step1 Host.exe) (TAt m0 m p k 100 (tR 7) (bvG m0 p F g G' 8)) st := by
-  refine Eventually.bind (mstep hp hmul h hM hpl b1_in_code (by simp [b1]) rfl (T' := (tR 0))
-    (vals' := bvG m0 p F g G' 1) run_b1 rfl rfl rfl rfl (fun m' hM' ↦ by
-      vtacR
-      exacts [(fload h hM' hpl _).1.trans (by rw [hF]), (fload h hM' hpl _).2.trans (by rw [hF])])
-    (fun m' hM' ret mc hR ↦ (mulRes_of (x := F) (y := g 0) hR rfl rfl rfl rfl
-      ((fload h hM' hpl ret).1.trans (by rw [hF])) ((fload h hM' hpl ret).2.trans (by rw [hF])) rfl rfl).trans rfl)
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (mstep hp hmul h hM hpl b2_in_code (by simp [b2]) rfl (T' := (tR 1))
-    (vals' := bvG m0 p F g G' 2) run_b2 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (mulRes_of (x := F) (y := g 1) hR rfl rfl rfl rfl rfl rfl rfl rfl).trans rfl)
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (mstep hp hmul h hM hpl b3_in_code (by simp [b3]) rfl (T' := (tR 2))
-    (vals' := bvG m0 p F g G' 3) run_b3 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (mulRes_of (x := F) (y := g 2) hR rfl rfl rfl rfl rfl rfl rfl rfl).trans rfl)
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (mstep hp hmul h hM hpl b4_in_code (by simp [b4]) rfl (T' := (tR 3))
-    (vals' := bvG m0 p F g G' 4) run_b4 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (mulRes_of (x := F) (y := g 3) hR rfl rfl rfl rfl rfl rfl rfl rfl).trans rfl)
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (mstep hp hmul h hM hpl b5_in_code (by simp [b5]) rfl (T' := (tR 4))
-    (vals' := bvG m0 p F g G' 5) run_b5 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (mulRes_of (x := F) (y := g 4) hR rfl rfl rfl rfl rfl rfl rfl rfl).trans rfl)
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (mstep hp hmul h hM hpl b6_in_code (by simp [b6]) rfl (T' := (tR 5))
-    (vals' := bvG m0 p F g G' 6) run_b6 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (mulRes_of (x := F) (y := g 5) hR rfl rfl rfl rfl rfl rfl rfl rfl).trans rfl)
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (mstep hp hmul h hM hpl b7_in_code (by simp [b7]) rfl (T' := (tR 6))
-    (vals' := bvG m0 p F g G' 7) run_b7 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (mulRes_of (x := F) (y := g 6) hR rfl rfl rfl rfl rfl rfl rfl rfl).trans rfl)
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (mstep hp hmul h hM hpl b8_in_code (by simp [b8]) rfl (T' := (tR 7))
-    (vals' := bvG m0 p F g G' 8) run_b8 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (mulRes_of (x := F) (y := g 7) hR rfl rfl rfl rfl rfl rfl rfl rfl).trans rfl)
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ .done _ hA
-
-
-/-- `G`'s Frobenius images. -/
-theorem turn_frob (hp : Placed code k)
-    (_hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
-    (h : P m0) (hM : Mem m0 m) (hpl : p < 8) {F : EW} (_hF : fE m0 p = F) {g G' : Nat → EW}
-    (hG : ∀ b, frobenius8 (g b) 1 = G' b) {st : MachineState}
-    (hA : TAt m0 m p k 100 (tR 7) (bvG m0 p F g G' 8) st) :
-    Eventually (step1 Host.exe) (TAt m0 m p k 148 (tR 8) (bvG m0 p F g G' 16)) st := by
-  refine Eventually.bind (sstep hp hsq h hM hpl b9_in_code (by simp [b9]) rfl (T' := (tR 8))
-    (vals' := bvG m0 p F g G' 9) run_b9 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (sqRes_of (x := g 0) hR rfl rfl rfl rfl rfl).trans (by rw [hG]; rfl))
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (sstep hp hsq h hM hpl b10_in_code (by simp [b10]) rfl (T' := (tR 8))
-    (vals' := bvG m0 p F g G' 10) run_b10 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (sqRes_of (x := g 1) hR rfl rfl rfl rfl rfl).trans (by rw [hG]; rfl))
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (sstep hp hsq h hM hpl b11_in_code (by simp [b11]) rfl (T' := (tR 8))
-    (vals' := bvG m0 p F g G' 11) run_b11 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (sqRes_of (x := g 2) hR rfl rfl rfl rfl rfl).trans (by rw [hG]; rfl))
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (sstep hp hsq h hM hpl b12_in_code (by simp [b12]) rfl (T' := (tR 8))
-    (vals' := bvG m0 p F g G' 12) run_b12 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (sqRes_of (x := g 3) hR rfl rfl rfl rfl rfl).trans (by rw [hG]; rfl))
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (sstep hp hsq h hM hpl b13_in_code (by simp [b13]) rfl (T' := (tR 8))
-    (vals' := bvG m0 p F g G' 13) run_b13 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (sqRes_of (x := g 4) hR rfl rfl rfl rfl rfl).trans (by rw [hG]; rfl))
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (sstep hp hsq h hM hpl b14_in_code (by simp [b14]) rfl (T' := (tR 8))
-    (vals' := bvG m0 p F g G' 14) run_b14 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (sqRes_of (x := g 5) hR rfl rfl rfl rfl rfl).trans (by rw [hG]; rfl))
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (sstep hp hsq h hM hpl b15_in_code (by simp [b15]) rfl (T' := (tR 8))
-    (vals' := bvG m0 p F g G' 15) run_b15 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (sqRes_of (x := g 6) hR rfl rfl rfl rfl rfl).trans (by rw [hG]; rfl))
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (sstep hp hsq h hM hpl b16_in_code (by simp [b16]) rfl (T' := (tR 8))
-    (vals' := bvG m0 p F g G' 16) run_b16 rfl rfl rfl rfl (fun _ _ ↦ by vtacR)
-    (fun _ _ ret mc hR ↦ (sqRes_of (x := g 7) hR rfl rfl rfl rfl rfl).trans (by rw [hG]; rfl))
-    rfl rfl rfl rfl rfl (keys_ok rfl rfl rfl rfl) rfl hA) fun st hA ↦ .done _ hA
-
-
-/-- The loop's test. -/
-theorem turn_test (hp : Placed code k)
-    (_hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (_hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
-    (h : P m0) (hM : Mem m0 m) (hpl : p < 8) {F : EW} (_hF : fE m0 p = F) {g G' : Nat → EW}
-    (_hG : ∀ b, frobenius8 (g b) 1 = G' b) {st : MachineState}
-    (hA : TAt m0 m p k 148 (tR 8) (bvG m0 p F g G' 16) st) :
-    Eventually (step1 Host.exe) (TEnd m0 m p k F g G') st := by
-  obtain ⟨d, pc⟩ := st
-  obtain ⟨hpc, hB⟩ := hA
-  simp only at hpc hB
-  subst hpc
-  refine jumpStep (lay h hM hpl) hB (b17_in_code.trans hp.1 (by simp [b17])) run_b17
-    (fun l hl ↦ by cases hl) rfl (T' := tRn) (vals' := bvG m0 p F g G' 17) rfl rfl
-    (by
-      vtacR
-      exact rbp_next hpl) rfl rfl rfl (fun _ _ _ _ _ h ↦ by cases h) (fun _ _ _ _ h ↦ by cases h)
-    fun st hpc hB _ ↦ .done _ ⟨?_, hB⟩
-  simp only [PcOk] at hpc
-  rw [hpc, show k + NativeRustcVmX64.Vm.RingCoefficients.b17Offset + b17.length = k + NativeRustcVmX64.Vm.RingCoefficients.b18Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.RingCoefficients.b17_next]]
-  have hc : (SBool.not (SBool.cmp .eq .W64 (Sym.bin .add .W64 (.lit 16) (.var 8)) (.lit 128))).eval
-      (envS (own m0 m) d 176 (rsP m0 p) (bvG m0 p F g G' 16) 0) = !decide (p = 7) := loop_test hpl
-  rw [hc]
-  by_cases h7 : p = 7
-  · simp only [h7, decide_true, Bool.not_true, Bool.false_eq_true, ite_false, ite_true]
-  · simp only [h7, decide_false, Bool.not_false, ite_true, ite_false]
-
-
-/-- **A turn.** -/
-theorem turn_body (hp : Placed code k)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsq : Spec (Labels.label NativeRustcVmX64.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
-    (h : P m0) (hM : Mem m0 m) (hpl : p < 8) {F : EW} (hF : fE m0 p = F) {g G' : Nat → EW}
-    (hG : ∀ b, frobenius8 (g b) 1 = G' b) {st : MachineState}
-    (hA : TAt m0 m p k 40 tH (hvG m0 p g) st) : Eventually (step1 Host.exe) (TEnd m0 m p k F g G') st :=
-  Eventually.bind (turn_rows hp hmul hsq h hM hpl hF hG hA) fun _ hA ↦
-    Eventually.bind (turn_frob hp hmul hsq h hM hpl hF hG hA) fun _ hA ↦
-      turn_test hp hmul hsq h hM hpl hF hG hA
+theorem turn (h : RingCoefficientsPre m) (hp : Placed code k) (hmul : MulSpec) (hsq : SqSpec)
+    {p : Nat} (hp' : p < 8) {st : MachineState} {R : MachineState → Prop}
+    (hpc : st.pc = Host.addrOf (k + b2Offset)) (hc : Ctx m 8 st.data) (hb : Bases m p st.data)
+    (hg : WorkG m p 0 st.data) (hr : Rows m p 0 st.data)
+    (cont : ∀ fin, fin.pc = (if p < 7 then Host.addrOf (k + b2Offset) else Host.addrOf (k + b19Offset)) →
+      Ctx m 8 fin.data → Bases m (p + 1) fin.data → WorkG m (p + 1) 0 fin.data → Rows m (p + 1) 0 fin.data →
+      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+  refine startMul h hp hmul hp' hpc hc hb hg hr fun _ hpc hs ↦ ?_
+  refine runProd h hp hmul hp' 0 hpc hs fun _ hpc hs ↦ ?_
+  refine runProd h hp hmul hp' 1 hpc hs fun _ hpc hs ↦ ?_
+  refine runProd h hp hmul hp' 2 hpc hs fun _ hpc hs ↦ ?_
+  refine runProd h hp hmul hp' 3 hpc hs fun _ hpc hs ↦ ?_
+  refine runProd h hp hmul hp' 4 hpc hs fun _ hpc hs ↦ ?_
+  refine runProd h hp hmul hp' 5 hpc hs fun _ hpc hs ↦ ?_
+  refine runProd h hp hmul hp' 6 hpc hs fun _ hpc hs ↦ ?_
+  refine startFrob h hp hsq hp' hpc hs fun _ hpc hs ↦ ?_
+  refine runFrob h hp hsq hp' 0 hpc hs fun _ hpc hs ↦ ?_
+  refine runFrob h hp hsq hp' 1 hpc hs fun _ hpc hs ↦ ?_
+  refine runFrob h hp hsq hp' 2 hpc hs fun _ hpc hs ↦ ?_
+  refine runFrob h hp hsq hp' 3 hpc hs fun _ hpc hs ↦ ?_
+  refine runFrob h hp hsq hp' 4 hpc hs fun _ hpc hs ↦ ?_
+  refine runFrob h hp hsq hp' 5 hpc hs fun _ hpc hs ↦ ?_
+  refine runFrob h hp hsq hp' 6 hpc hs fun _ hpc hs ↦ ?_
+  exact endTurn h hp hp' hpc hs cont
 
 end
-
 end NativeRustcVmX64.Ring.Coeff

@@ -136,7 +136,7 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   have bd2 := Body.of_eq hst hN bd1 hd2 (hk2.reg' hm2 (by simp))
   have htoN : ∀ {x : Nat}, x < 6 → (x.toUInt64.toBitVec).toNat = x := fun hx ↦ by
     rw [UInt64.toNat_toBitVec, Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
-  have hwk : bl[j].owner < 6 := hown _ (List.getElem_mem hjl)
+  have hwk : bl[j].owner < 6 := by simpa only [nTables_eq_six] using hown _ (List.getElem_mem hjl)
   have ho2 : reg st2.data .rdx = bl[j].owner.toUInt64.toBitVec := by
     rw [show reg st2.data .rdx = _ from hm2.regs .rdx _ hdx2]
     show (Env.ofMachine st1.data _ (fun _ ↦ 0) 0).load 0 0 8 = _

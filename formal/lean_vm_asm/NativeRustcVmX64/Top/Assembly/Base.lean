@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Mem
 public import NativeRustcVmX64.Placed
 public import NativeRustcVmX64.Field.Kmul
+public import NativeRustcVmX64.Field.Clmul
 public import NativeRustcVmX64.Field.EWMul
 public import NativeRustcVmX64.Field.Ksquare
 public import NativeRustcVmX64.Field.EWSquare
@@ -26,8 +27,6 @@ public import NativeRustcVmX64.Arrays.BufEW30Extend
 public import NativeRustcVmX64.Arrays.BufEW36Extend
 public import NativeRustcVmX64.Arrays.BufEW63Extend
 public import NativeRustcVmX64.Arrays.BufEW67Extend
-public import NativeRustcVmX64.Arrays.BufEW230Extend
-public import NativeRustcVmX64.Arrays.BufU64x230Extend
 public import NativeRustcVmX64.Arrays.MultilinearEvalByOfMultilinearEval.Spec
 public import NativeRustcVmX64.Arrays.EqKernel
 public import NativeRustcVmX64.Arrays.SelectorPoint
@@ -41,6 +40,7 @@ public import NativeRustcVmX64.Transcript.Absorb
 public import NativeRustcVmX64.Transcript.Squeeze
 public import NativeRustcVmX64.Transcript.AbsorbNonce
 public import NativeRustcVmX64.Transcript.NextScalar
+public import NativeRustcVmX64.Transcript.ReadDigest
 public import NativeRustcVmX64.Transcript.ReadScalar
 public import NativeRustcVmX64.Transcript.ReadScalars
 public import NativeRustcVmX64.Transcript.SampleChallenges
@@ -78,8 +78,11 @@ theorem memset : Spec (label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre Me
 theorem kmul : Spec (label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost :=
   Field.Kmul.kmul_spec (placed_Kmul hP)
 
+theorem clmul : Spec (label NativeRustcVmX64.Vm.Clmul.entryLabel) ClmulPre ClmulPost :=
+  Field.Clmul.clmul_spec (placed_Clmul hP)
+
 theorem ewMul : Spec (label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost :=
-  Field.EWMul.ewMul_spec (placed_EWMul hP)
+  Field.EWMul.ewMul_spec (placed_EWMul hP) (clmul hP)
 
 theorem ksquare : Spec (label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost :=
   Field.Ksquare.ksquare_spec (placed_FieldKsquare hP)
@@ -156,16 +159,6 @@ theorem bufEW67Extend :
     Spec (label NativeRustcVmX64.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67) (BufEWExtendPost 67) :=
   Arrays.BufEW67Extend.bufEW67Extend_spec (placed_BufEW67Extend hP)
 
-theorem bufEW230Extend :
-    Spec (label NativeRustcVmX64.Vm.BufEW230Extend.entryLabel) (BufEWExtendPre 230)
-      (BufEWExtendPost 230) :=
-  Arrays.BufEW230Extend.bufEW230Extend_spec (placed_BufEW230Extend hP)
-
-theorem bufU64x230Extend :
-    Spec (label NativeRustcVmX64.Vm.BufU64x230Extend.entryLabel) (BufU64ExtendPre 230)
-      (BufU64ExtendPost 230) :=
-  Arrays.BufU64x230Extend.bufU64x230Extend_spec (placed_BufU64x230Extend hP)
-
 theorem eqKernel : Spec (label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost :=
   Arrays.EqKernel.eqKernel_spec (placed_EqKernel hP) (ewMul hP)
 
@@ -209,15 +202,15 @@ theorem duplex :
   Transcript.Duplex.duplex_spec (placed_SpongeWDuplex hP) (duplexInput hP) (keccakF hP)
 
 theorem absorb :
-    ∀ sp, Spec (label NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel) (AbsorbPre sp) (AbsorbPost sp) :=
+    ∀ sp x, Spec (label NativeRustcVmX64.Vm.SpongeWAbsorb.entryLabel) (AbsorbPre sp x) (AbsorbPost sp x) :=
   Transcript.Absorb.absorb_spec (placed_SpongeWAbsorb hP) (duplex hP)
 
 theorem squeeze :
     ∀ sp, Spec (label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp) :=
   Transcript.Squeeze.squeeze_spec (placed_SpongeWSqueeze hP) (duplex hP)
 
-theorem absorbNonce : ∀ sp, Spec (label NativeRustcVmX64.Vm.SpongeWAbsorbNonce.entryLabel)
-    (AbsorbNoncePre sp) (AbsorbNoncePost sp) :=
+theorem absorbNonce : ∀ sp x, Spec (label NativeRustcVmX64.Vm.SpongeWAbsorbNonce.entryLabel)
+    (AbsorbNoncePre sp x) (AbsorbNoncePost sp x) :=
   Transcript.AbsorbNonce.absorbNonce_spec (placed_SpongeWAbsorbNonce hP) (absorb hP) (duplex hP)
 
 theorem nextScalar : ∀ a s, Spec (label NativeRustcVmX64.Vm.TStateNextScalar.entryLabel)
@@ -241,9 +234,13 @@ theorem grind :
     ∀ a s, Spec (label NativeRustcVmX64.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s) :=
   Transcript.Grind.grind_spec (placed_TStateGrind hP) (nextScalar hP) (absorbNonce hP)
 
+theorem readDigest : ∀ a s, Spec (label NativeRustcVmX64.Vm.TStateReadDigest.entryLabel)
+    (ReadDigestPre a s) (ReadDigestPost a s) :=
+  Transcript.ReadDigest.readDigest_spec (placed_TStateReadDigest hP) (absorb hP)
+
 theorem readCommitment : ∀ a s, Spec (label NativeRustcVmX64.Vm.TStateReadCommitment.entryLabel)
     (ReadCommitmentPre a s) (ReadCommitmentPost a s) :=
-  Transcript.ReadCommitment.readCommitment_spec (placed_TStateReadCommitment hP) (readScalar hP)
+  Transcript.ReadCommitment.readCommitment_spec (placed_TStateReadCommitment hP) (readDigest hP)
 
 theorem backDigest : ∀ a s, Spec (label NativeRustcVmX64.Vm.TStateBackDigest.entryLabel)
     (BackDigestPre a s) (BackDigestPost a s) :=

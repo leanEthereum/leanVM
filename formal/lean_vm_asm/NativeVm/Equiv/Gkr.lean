@@ -9,7 +9,7 @@ public import NativeVm.Model.Gkr
 `gkrStep`, `gkrLayers` and `verifyGkrGrandProducts` (`NativeVm/Model/Gkr.lean`) against the
 statement's of the same names, the walk's state related through `GkrStateW.toSpec` (the trees'
 values and the point under `EW.toE`). Each step composes the transcript's simulations
-(`Sim.grind`, `Sim.sampleChallenge`, `Sim.sumcheck`, `Sim.readScalars`, `Sim.require`,
+(`Sim.sampleChallenge`, `Sim.sumcheck`, `Sim.readScalars`, `Sim.require`,
 `Sim.sampleChallenges`); the walk is an induction following `gkrLayers`' recursion.
 -/
 
@@ -29,11 +29,10 @@ namespace NativeVm.Equiv
 
 open NativeVm.Model LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile
 
-theorem Sim.gkrStep (step : ℕ) (last : Bool) (st : GkrStateW) :
-    Sim (Model.gkrStep step last st) (Verifier.gkrStep step last st.toSpec)
+theorem Sim.gkrStep (step : ℕ) (st : GkrStateW) :
+    Sim (Model.gkrStep step st) (Verifier.gkrStep step st.toSpec)
       fun a b ↦ a.toSpec = b ∧ a.point.size = step + st.point.size := by
   unfold Model.gkrStep Verifier.gkrStep
-  refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
   refine Sim.bind Sim.sampleChallenge fun c c' hc ↦ ?_
   refine Sim.bind
     (Sim.sumcheckSized (by rw [toE_polyEval, hc]; rfl) _ (by simp [GkrStateW.toSpec])) ?_
@@ -44,7 +43,6 @@ theorem Sim.gkrStep (step : ℕ) (last : Bool) (st : GkrStateW) :
   refine Sim.bind (Sim.require ?_) fun _ _ _ ↦ ?_
   · rw [EW.beq_iff_toE, toE_polyEval, hcl, hc]
     simp [toE_prodE, h0, h1, h2]
-  refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
   refine Sim.bind (Sim.sampleChallenges _) fun y y' ⟨hy, hyl⟩ ↦ ?_
   refine Sim.pure ⟨?_, ?_⟩
   · simp [GkrStateW.toSpec, toE_multilinearEval, h0, h1, h2, hy, hx]
@@ -60,16 +58,16 @@ theorem Sim.gkrLayers : ∀ (n : ℕ) (st : GkrStateW),
     exact Sim.pure ⟨rfl, by simp⟩
   | 1, st => by
     simp only [Model.gkrLayers, Verifier.gkrLayers]
-    refine Sim.bind (Sim.gkrStep 1 true st) fun a b ⟨hab, ha⟩ ↦ ?_
+    refine Sim.bind (Sim.gkrStep 1 st) fun a b ⟨hab, ha⟩ ↦ ?_
     subst hab
     exact (Sim.gkrLayers 0 a).mono fun _ _ h ↦ ⟨h.1, by omega⟩
   | n + 2, st => by
     simp only [Model.gkrLayers, Verifier.gkrLayers]
     split
-    · refine Sim.bind (Sim.gkrStep 1 false st) fun a b ⟨hab, ha⟩ ↦ ?_
+    · refine Sim.bind (Sim.gkrStep 1 st) fun a b ⟨hab, ha⟩ ↦ ?_
       subst hab
       exact (Sim.gkrLayers (n + 1) a).mono fun _ _ h ↦ ⟨h.1, by omega⟩
-    · refine Sim.bind (Sim.gkrStep 2 _ st) fun a b ⟨hab, ha⟩ ↦ ?_
+    · refine Sim.bind (Sim.gkrStep 2 st) fun a b ⟨hab, ha⟩ ↦ ?_
       subst hab
       exact (Sim.gkrLayers n a).mono fun _ _ h ↦ ⟨h.1, by omega⟩
 

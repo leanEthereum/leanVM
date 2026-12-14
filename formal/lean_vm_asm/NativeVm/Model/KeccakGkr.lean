@@ -59,6 +59,24 @@ def keccakInstanceWeights (s : EW) : Array EW :=
     sumE ((Array.range embedBits).filterMap fun b ↦
       if testBitW e b then some (sPowers.getD b 0) else none)
 
+/-- Convert the sampled challenge to a point generating the cubic field. -/
+def keccakLayerPoint (t : EW) : EW :=
+  (t.square + t + EW.ofNat (2 ^ 61)) * ⟨1, 0, 1⟩
+
+/-- Evaluate the bit weights using separate equality tables for lanes and slices. -/
+def keccakLocalDot (eqLane eqZ weights : Array EW) : EW :=
+  Nat.fold 25 (fun lane _ acc ↦
+    let sliceSum := Nat.fold 64 (fun z _ acc ↦
+      acc + eqZ.getD z 0 * weights.getD (64 * lane + z) 0) 0
+    acc + eqLane.getD lane 0 * sliceSum) 0
+
+/-- Shift and batch the lane weights before multiplying by the shared slice weights. -/
+def keccakChiWeights (eqLane eqZ : Array EW) (beta : EW) : Array EW :=
+  let laneWeights := (Array.range 25).map fun lane ↦
+    let shifted := fun k ↦ eqLane.getD (keccakAlong (64 * lane) k / 64) 0
+    eqLane.getD lane 0 + beta * (shifted 4 + beta * shifted 3)
+  (Array.range keccakBits).map fun j ↦ laneWeights.getD (j / 64) 0 * eqZ.getD (j % 64) 0
+
 /-- `verify_layer(transcript, shape, step, claim)`. -/
 def verifyKeccakLayer (logSteps step : Nat) (claim : KeccakClaimW) : VM KeccakClaimW := do
   let packBits := logSteps - 4
@@ -72,25 +90,21 @@ def verifyKeccakLayer (logSteps step : Nat) (claim : KeccakClaimW) : VM KeccakCl
     segments.getD segment 0 * sumE ((Array.range 64).filterMap fun z ↦
       if testBitW constant z then some (claim.weights.getD z 0) else none))
   require (projected + iota * sumE claim.mu == claim.value)
-  grind (grindingBits (productBits - 1))
-  let s ← sampleChallenge
+  let s := keccakLayerPoint (← sampleChallenge)
   let mu := keccakInstanceWeights s
   let kappa := sumE mu
   let (point, value) ← sumcheck (polyEval product s) 3 (claim.point.map some)
   let (localPoint, value) ← sumcheckPlain value 4 keccakLocalBits
   let t ← readScalars 3
-  let eq := eqKernelScaled localPoint
+  let eqZ := eqKernel (localPoint.extract 0 6)
+  let eqLane := eqKernel (localPoint.extract 6 localPoint.size)
   let t0 := t.getD 0 0
   let t1 := t.getD 1 0
   let t2 := t.getD 2 0
-  require (dot (eq.extract 0 keccakBits) claim.weights * (kappa * t0 + (kappa + t1) * t2) == value)
-  grind (grindingBits 2)
+  require (keccakLocalDot eqLane eqZ claim.weights * (kappa * t0 + (kappa + t1) * t2) == value)
   let beta ← sampleChallenge
-  let scaled := Scaled.fill beta
-  let weights := (Array.range keccakBits).map fun j ↦
-    eq.getD j 0 +
-      scaled.mul (eq.getD (keccakAlong j 4) 0 + scaled.mul (eq.getD (keccakAlong j 3) 0))
-  pure ⟨t0 + beta * (t1 + beta * t2), mu, point, keccakLinearTranspose weights⟩
+  pure ⟨t0 + beta * (t1 + beta * t2), mu, point,
+    keccakLinearTranspose (keccakChiWeights eqLane eqZ beta)⟩
 
 /-- The layers, `step` from `0` to `KECCAK_DEPTH - 1`. -/
 def keccakLayers (logSteps : Nat) (claim : KeccakClaimW) : VM KeccakClaimW :=
@@ -138,7 +152,6 @@ def keccakFirstClaim (inst segment : Array EW) (output : Array EW × EW)
 /-- One opening of the committed states and the input words, batched by powers of `gamma`. -/
 def keccakOpen (logSteps : Nat) (inst : Array EW) (first claim : KeccakClaimW)
     (committed : EW) (inputs : Array EW × EW) : VM (Array EW × Array EW) := do
-  grind (grindingBits 2)
   let gamma ← sampleChallenge
   let (point, value) ← sumcheckPlain (claim.value + gamma * (committed + gamma * inputs.2)) 3
     (logSteps + qkeccakSlotBits)
@@ -159,7 +172,6 @@ def keccakOpen (logSteps : Nat) (inst : Array EW) (first claim : KeccakClaimW)
 /-- `verify_keccak`: the GKR reduction of the table's claims and the final opening. -/
 def verifyKeccak (logSteps : Nat) (inst : Array EW) (output inputs : Array EW × EW) :
     VM (Array EW × Array EW) := do
-  grind (grindingBits keccakSegmentBits)
   let segment ← sampleChallenges keccakSegmentBits
   let committed ← readScalar
   let first := keccakFirstClaim inst segment output committed

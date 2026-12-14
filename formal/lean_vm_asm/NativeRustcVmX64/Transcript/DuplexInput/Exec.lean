@@ -9,7 +9,7 @@ public meta import NativeRustcVmX64.Transcript.Frame
 # `SpongeW::duplex_input`'s blocks, run by the symbolic executor (x86-64)
 
 From `entryS` (region 0 the return address at RSP, region 1 the sponge, RDI): `b0` branches on
-the queue's count (`load 1 296 8`) being `0`; then `b1`, `b2`, `b3` store the waiting scalars' lanes
+the queue's count (`load 1 328 8`) being `0`; then `b1`, `b2`, `b3` store the waiting scalars' lanes
 one slot each, branching out at `1`, `≤ 2`, `3`; `b4` loads the fourth. The zero lanes are stored
 by `b5` to `b8` (falling through), the last slot's by `b9`, which returns. Each path ends with the
 lanes `16` words at offset `0` of the sponge (`laneSym n i`, `n` the count, at most `4`).
@@ -22,16 +22,11 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.SpongeWDuplexInput
 @[expose] public section
 
 /-- At the entry: the return address (region 0, RSP), the sponge (region 1, RDI). -/
-def entryS : SState := init [8, 328] [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)]
+def entryS : SState := init [8, 368] [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)]
 
 /-- Lane `i < 16` after `duplex_input` with `n` waiting scalars, symbolically. -/
 def laneSym (n i : Nat) : Sym :=
-  if i < 4 * n then
-    if i % 4 = 0 then .load 1 (200 + 24 * (i / 4)) 8
-    else if i % 4 = 1 then .load 1 (208 + 24 * (i / 4)) 8
-    else if i % 4 = 2 then .lit 0
-    else .load 1 (216 + 24 * (i / 4)) 8
-  else .lit 0
+  if i < 4 * n then .load 1 (200 + 32 * (i / 4) + 8 * (i % 4)) 8 else .lit 0
 
 /-- The states after the stores of the first slots. -/
 def S0 : SState := after b0 entryS

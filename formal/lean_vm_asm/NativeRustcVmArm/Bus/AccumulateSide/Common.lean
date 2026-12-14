@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmArm.Bus.AccumulateSide.Exec
 public import NativeRustcVmArm.Bus.AccumulateSide.Model
+public import NativeRustcVmArm.Bus.AccumulateSide.Pre
 public import NativeRustcVmArm.Bus.GkrCommon
 public import NativeRustcVmArm.Bus.Frame
 public import NativeRustcVmArm.Ring.Track
@@ -9,9 +10,8 @@ public import NativeRustcVmArm.Ring.Track
 /-!
 # `accumulate_side`: what its proof shares
 
-The frame is `11824` bytes below the entry's SP, X19 to X30 saved at `11728` to `11824`
-(`slots`), the 72 bytes of stack arguments above it. Until the end the only output written is
-the forms (`outs`); the total goes to `out` last (`outsO`).
+The frame is 368 bytes, with X19 through X30 saved in its final 96 bytes.
+The body writes the caller's forms and scratch; only the epilogue writes the output option.
 
 The arguments the body keeps (the registers at the entry, the stack arguments) are a table
 `sv m0`; where the body keeps them, registers and frame words, is a `Ring.Holds` description
@@ -34,12 +34,12 @@ public section
 /-! ## The frame -/
 
 /-- The frame's bytes. -/
-abbrev F : Nat := 11824
+abbrev F : Nat := frameBytes
 
 /-- The frame's saved registers. -/
 abbrev slots : List (Nat × XReg) :=
-  [(11728, .X29), (11736, .X30), (11744, .X28), (11752, .X27), (11760, .X26), (11768, .X25),
-    (11776, .X24), (11784, .X23), (11792, .X22), (11800, .X21), (11808, .X20), (11816, .X19)]
+  [(272, .X29), (280, .X30), (288, .X28), (296, .X27), (304, .X26), (312, .X25),
+    (320, .X24), (328, .X23), (336, .X22), (344, .X21), (352, .X20), (360, .X19)]
 
 /-- Every callee-saved register is saved. -/
 abbrev keep : List XReg := []
@@ -48,48 +48,63 @@ theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
 
-/-- The forms: the outputs until the end. -/
+/-- The forms and the temporary FormBuf: the outputs until the epilogue. -/
 @[expose] def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange m0.regs.X1.toBitVec formsBytes q
+  InRange m0.regs.X1.toBitVec formsBytes q ∨ InRange m0.regs.X2.toBitVec formBufBytes q
 
 /-- All the outputs. -/
 @[expose] def outsO (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange m0.regs.X0.toBitVec 24 q ∨ outs m0 q
+  InRange m0.regs.X0.toBitVec 32 q ∨ outs m0 q
+
+/-- Every input byte is retained across the body and epilogue. This does not require the input
+regions to be disjoint from one another. -/
+theorem Pre.input_kept [Labels] {L : LayoutW} {rows : Array Nat}
+    {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
+    {m m' : MachineData} (h : Pre L rows bl Fm SL m)
+    (hs : SameOutside m.dmem m'.dmem
+      (fun q ↦ outsO m q ∨ InRange (stackBelow m accumulateSideStack) accumulateSideStack q))
+    {x : BitVec 64 × Nat} (hx : x ∈ inputs m bl.length) {i : Nat} (hi : i < x.2) :
+    m'.dmem.get? (x.1 + BitVec.ofNat 64 i) = m.dmem.get? (x.1 + BitVec.ofNat 64 i) := by
+  have ⟨hok, hap⟩ := h.inputOk x hx
+  have hout (y : BitVec 64 × Nat) (hy : y ∈ written m) :=
+    NativeRustcVm.Apart.not_inRange_add (hap y hy) hok.1.2 (h.outputOk y hy).1.1.2 hi
+  apply hs
+  rintro (ho | ht)
+  · rcases ho with ho | ho | ho
+    · exact hout (_, 32) (by simp [written]) ho
+    · exact hout (_, formsBytes) (by simp [written]) ho
+    · exact hout (_, formBufBytes) (by simp [written]) ho
+  · exact NativeRustcVm.Apart.not_inRange_add hok.2 hok.1.2 (Bus.stack_noWrap h.stack) hi ht
 
 abbrev N : Nat := accumulateSideStack
 
-theorem N_eq : N = 12528 := by decide
+theorem N_eq : N = 1152 := by decide
 theorem le_ee : F + eqEvalFnStack ≤ N := by decide
 theorem le_mul : F + ewMulStack ≤ N := by decide
 theorem le_bf : F + blockFormStack ≤ N := by decide
 theorem le_as : F + formBufAddScaledStack ≤ N := by decide
 theorem le_pw : F + paddingWeightStack ≤ N := by decide
 theorem le_ev : F + evaluateStack ≤ N := by decide
-theorem ee_eq : eqEvalFnStack = 640 := by decide
+theorem ee_eq : eqEvalFnStack = 736 := by decide
 
 /-! ## The arguments -/
 
-/-- The arguments the body keeps: `0` to `7` the registers X0 to X7, `8` to `15` the stack
-arguments from SP + 8 to SP + 64, `16` the fingerprints' count at SP, `17` the framework blocks'
-count (the word at X6 + 8), `18` their placements' address, `19` the fingerprints the known part
-reads (`min` of the two counts); `20`, `21` the layout's heights and rows, `22` the side's forms,
-`23` the frame's `FormBuf`'s terms. -/
+/-- Entry registers and stack words, followed by derived framework and layout arguments. -/
 @[expose] def sv (m0 : MachineData) : Nat → UInt64
   | 0 => m0.regs.X0 | 1 => m0.regs.X1 | 2 => m0.regs.X2 | 3 => m0.regs.X3
   | 4 => m0.regs.X4 | 5 => m0.regs.X5 | 6 => m0.regs.X6 | 7 => m0.regs.X7
-  | 8 => stackArg m0 8 | 9 => stackArg m0 16 | 10 => stackArg m0 24 | 11 => stackArg m0 32
-  | 12 => stackArg m0 40 | 13 => stackArg m0 48 | 14 => stackArg m0 56 | 15 => stackArg m0 64
-  | 16 => stackArg m0 0
-  | 17 => NativeRustcVm.wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 8)
-  | 18 => m0.regs.X6 + 16
-  | 19 => if (stackArg m0 0).toNat <
-      (NativeRustcVm.wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 8)).toNat
-      then stackArg m0 0
-      else NativeRustcVm.wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 8)
-  | 20 => m0.regs.X5 + 32
-  | 21 => m0.regs.X5 + 80
-  | 22 => m0.regs.X2 * 5792 + m0.regs.X1
-  | 23 => UInt64.ofBitVec (base m0 F + BitVec.ofNat 64 160)
+  | 8 => stackArg m0 0 | 9 => stackArg m0 8 | 10 => stackArg m0 16 | 11 => stackArg m0 24
+  | 12 => stackArg m0 32 | 13 => stackArg m0 40 | 14 => stackArg m0 48 | 15 => stackArg m0 56
+  | 17 => NativeRustcVm.wordOf m0.dmem (m0.regs.X7.toBitVec + 8#64)
+  | 18 => m0.regs.X7 + 16
+  | 19 =>
+    let n := stackArg m0 8
+    let f := NativeRustcVm.wordOf m0.dmem (m0.regs.X7.toBitVec + 8#64)
+    if n.toNat < f.toNat then n else f
+  | 20 => m0.regs.X6 + 32
+  | 21 => m0.regs.X6 + 80
+  | 22 => m0.regs.X3 * 7720 + m0.regs.X1
+  | 23 => m0.regs.X2 + 8
   | _ => 0
 
 /-! ## Descriptions -/
@@ -175,33 +190,37 @@ theorem ev_shr (a s : Sym) :
       · have := hc (by simpa using h); have := congrArg BitVec.toNat this; simp at this; omega
     simp [BitVec.toNat_ushiftRight, Nat.mod_eq_of_lt (show (s.eval env).toNat < 64 by omega)]
 
-/-- `add p, s, lsl #4; csel lo`: the point's rest, or `8`. -/
+/-- The point's suffix starts at `24 * start`, or at the empty slice pointer `8`. -/
 theorem ev_above (n p s z : Sym) (hz : z.eval env = 8#64) :
-    (Sym.ite (.cmp .ult .W64 n s) z (.bin .add .W64 p (.un (.shift .LSL 4) .W64 s))).eval env =
+    (Sym.ite (.cmp .ult .W64 n s) z
+      (.bin .add .W64 (.bin .mul .W64 s (.lit 24)) p)).eval env =
       if (n.eval env).toNat < (s.eval env).toNat then 8#64
-      else p.eval env + BitVec.ofNat 64 (16 * (s.eval env).toNat) := by
-  simp only [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, UnOp.apply, shiftW, low_W64,
-    ext_W64, BitVec.ult]
+      else p.eval env + BitVec.ofNat 64 (24 * (s.eval env).toNat) := by
+  simp only [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.ult]
   by_cases hc : (n.eval env).toNat < (s.eval env).toNat
-  · simp only [hc, decide_true, ↓reduceIte, hz]
+  · simp [hc, hz]
   · simp only [hc, decide_false, Bool.false_eq_true, ↓reduceIte]
-    congr 1
-    apply BitVec.eq_of_toNat_eq
-    simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-    omega
+    rw [BitVec.add_comm, BitVec.ofNat_mul]
+    simp [BitVec.mul_comm]
 
 end
 
 /-! ## `eq_eval_fn` for `eq_above` -/
 
-/-- The elements from `a + 16 v`: those of the `n` from `a` past the first `v`. -/
-theorem slice_above {m : MachineData} {a n : UInt64} {v : Nat} (hv : v ≤ n.toNat)
-    {a' n' : UInt64} (ha' : a'.toBitVec = a.toBitVec + BitVec.ofNat 64 (16 * v))
+/-- The elements from `a + 24 v`: those of the `n` from `a` past the first `v`. -/
+theorem slice_above {m : MachineData} {a n : UInt64} {v : Nat}
+    {a' n' : UInt64} (ha' : a'.toBitVec = a.toBitVec + BitVec.ofNat 64 (24 * v))
     (hn' : n'.toNat = n.toNat - v) :
     slice m a' n' = (slice m a n).extract v (slice m a n).size := by
   unfold slice
-  rw [ha', hn', NativeRustcVmArm.Tables.TableTerms.ewsOf_sub m.dmem a.toBitVec
-    (n := n.toNat) (by omega)]
+  have hsub : NativeRustcVm.ewsOf m.dmem (a.toBitVec + BitVec.ofNat 64 (24 * v)) (n.toNat - v) =
+      (NativeRustcVm.ewsOf m.dmem a.toBitVec n.toNat).drop v := by
+    apply List.ext_getElem
+    · simp [NativeRustcVm.ewsOf]
+    · intro i hi hj
+      simp only [NativeRustcVm.ewsOf, List.getElem_drop, List.getElem_map, List.getElem_range]
+      rw [NativeRustcVm.addr_add_add, ← Nat.mul_add]
+  rw [ha', hn', hsub]
   apply Array.ext (by simp) fun i h1 h2 ↦ by simp
 
 theorem slice_nil {m : MachineData} {a n : UInt64} {v : Nat} (hv : n.toNat < v)
@@ -220,46 +239,52 @@ theorem slice_low {m : MachineData} {a n : UInt64} {v : Nat} {n' : UInt64}
 
 /-- **`eq_eval_fn`'s result** is `eq_above p` of the point (`pa`, `pn`). -/
 theorem eqAbove_ret {st m' : MachineData} {p : Placement} {pa pn : UInt64}
-    (h0 : st.regs.X0.toNat = pn.toNat - p.variableCount)
-    (h1 : st.regs.X1.toNat = p.index >>> p.variableCount)
-    (h2 : st.regs.X2.toBitVec = if pn.toNat < p.variableCount then 8#64
-      else pa.toBitVec + BitVec.ofNat 64 (16 * p.variableCount))
-    (h3 : st.regs.X3.toNat = pn.toNat - p.variableCount)
-    (hq : EqEvalFnOfProgramEvaluatePost st m') : ewRet m' = eqAbove p (slice st pa pn) := by
+    (h1 : st.regs.X1.toNat = pn.toNat - p.variableCount)
+    (h2 : st.regs.X2.toNat = p.index >>> p.variableCount)
+    (h3 : st.regs.X3.toBitVec = if pn.toNat < p.variableCount then 8#64
+      else pa.toBitVec + BitVec.ofNat 64 (24 * p.variableCount))
+    (h4 : st.regs.X4.toNat = pn.toNat - p.variableCount)
+    (hq : EqEvalFnOfProgramEvaluatePost st m') :
+    NativeRustcVm.EWAt m'.dmem st.regs.X0.toBitVec (eqAbove p (slice st pa pn)) := by
   have hsz : (slice st pa pn).size = pn.toNat := by simp [slice]
-  have hext : slice st st.regs.X2 st.regs.X3 =
+  have hext : slice st st.regs.X3 st.regs.X4 =
       (slice st pa pn).extract p.variableCount (slice st pa pn).size := by
     by_cases hlt : pn.toNat < p.variableCount
-    · exact slice_nil (n' := st.regs.X3) hlt (by omega)
-    · rw [ite_eq_right_of_eq_false _ _ (eq_false hlt)] at h2
-      exact slice_above (by omega) h2 h3
-  rw [hq.1, h0, h1, hext]
+    · exact slice_nil (n' := st.regs.X4) hlt (by omega)
+    · rw [ite_eq_right hlt] at h3
+      exact slice_above h3 h4
+  have hout := hq.1
+  rw [h1, h2, hext, hsz] at hout
   unfold eqAbove
   rw [hsz]
+  exact hout
 
 /-- **`eq_eval_fn`'s precondition** at a call from the frame. -/
 theorem eqAbove_pre {st : MachineData} {p : Placement} {pa pn : UInt64}
     (hS : StackOk st eqEvalFnStack) (hpn : pn.toNat < 64)
     (hsl : SliceOk st pa pn eqEvalFnStack) (h8 : 8 ≤ (stackBelow st eqEvalFnStack).toNat)
-    (h0 : st.regs.X0.toNat = pn.toNat - p.variableCount)
-    (h2 : st.regs.X2.toBitVec = if pn.toNat < p.variableCount then 8#64
-      else pa.toBitVec + BitVec.ofNat 64 (16 * p.variableCount))
-    (h3 : st.regs.X3.toNat = pn.toNat - p.variableCount) : EqEvalFnOfProgramEvaluatePre st := by
-  refine ⟨hS, by rw [h0, h3]; omega, ?_⟩
+    (h1 : st.regs.X1.toNat = pn.toNat - p.variableCount)
+    (h3 : st.regs.X3.toBitVec = if pn.toNat < p.variableCount then 8#64
+      else pa.toBitVec + BitVec.ofNat 64 (24 * p.variableCount))
+    (h4 : st.regs.X4.toNat = pn.toNat - p.variableCount)
+    (hout : Readable st st.regs.X0.toBitVec 24)
+    (hapOut : OffStack st st.regs.X0.toBitVec 24 eqEvalFnStack) :
+    EqEvalFnOfProgramEvaluatePre st := by
+  refine ⟨hS, by rw [h1, h4]; omega, ?_, hout, hapOut⟩
   unfold SliceOk
   by_cases hlt : pn.toNat < p.variableCount
-  · rw [ite_eq_left_of_eq_true _ _ (eq_true hlt)] at h2
-    rw [h2, show st.regs.X3.toNat = 0 by omega, Nat.mul_zero]
+  · rw [ite_eq_left hlt] at h3
+    rw [h3, show st.regs.X4.toNat = 0 by omega, Nat.mul_zero]
     refine ⟨⟨fun j hj ↦ absurd hj (by omega), by unfold NoWrap; simp⟩, ?_⟩
     unfold OffStack Apart
     left
     simpa using h8
-  · rw [ite_eq_right_of_eq_false _ _ (eq_false hlt)] at h2
-    rw [h2, h3]
+  · rw [ite_eq_right hlt] at h3
+    rw [h3, h4]
     obtain ⟨⟨hm, hnw⟩, hap⟩ := hsl
     unfold NoWrap at hnw
     unfold OffStack Apart at hap
-    rcases NativeRustcVm.toNat_add_ofNat_le (a := pa.toBitVec) (i := 16 * p.variableCount)
+    rcases NativeRustcVm.toNat_add_ofNat_le (a := pa.toBitVec) (i := 24 * p.variableCount)
       (by omega) with ha | ⟨ha0, hae⟩
     · refine ⟨⟨fun j hj ↦ ?_, ?_⟩, ?_⟩
       · rw [NativeRustcVm.addr_add_add]; exact hm _ (by omega)

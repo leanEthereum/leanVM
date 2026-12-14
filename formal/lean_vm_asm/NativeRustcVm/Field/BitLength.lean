@@ -10,8 +10,8 @@ public import Statement.Verifier.Multilinear
 `bitLength v` is the bit length of `v` (`LeanVM.bitLength`, `0` at `0`): each step of the halving
 loop at shift `s`, the value below `2^(2s)`, keeps `n + bitLength(v') = bitLength(v)` and leaves the
 value below `2^s` (`Inv.step`), so after the shifts `32, …, 1` the value is `0` or `1`
-(`bitLength_eq`). Then `log2_ceil`, `grinding_bits` and `log2_strict` are the model's
-(`log2Ceil_eq`, `grindingBits_eq`, `log2Strict_eq`).
+(`bitLength_eq`). Then `log2_ceil` and `log2_strict` are the model's
+(`log2Ceil_eq`, `log2Strict_eq`).
 -/
 
 namespace NativeRustcVm.Field
@@ -121,18 +121,6 @@ theorem toNat_satSub (a b : BitVec 64) : (satSub a b).toNat = a.toNat - b.toNat 
 theorem log2Ceil_eq (v : BitVec 64) : (log2Ceil v).toNat = LeanVM.log2Ceil v.toNat := by
   rw [log2Ceil, bitLength_eq, toNat_satSub]
   rfl
-
-/-- `grinding_bits` is the model's `grindingBits`. -/
-theorem grindingBits_eq (v : BitVec 64) :
-    (grindingBits v).toNat = NativeVm.Model.grindingBits v.toNat := by
-  have e1 : (1#64).toNat = 1 := rfl
-  have e3 : (3#64).toNat = 3 := rfl
-  rw [grindingBits, toNat_satSub, bitLength_eq, toNat_satSub, e1, e3]
-  simp only [NativeVm.Model.grindingBits, Compile.grindingBits, LeanVM.bitLength,
-    Compile.securityBits]
-  by_cases h : v.toNat ≤ 1
-  · rw [ite_eq_left (show v.toNat - 1 = 0 by omega), ite_eq_left h]
-  · rw [ite_eq_right (show ¬ v.toNat - 1 = 0 by omega), ite_eq_right h]
 
 /-- `log2_strict` is the model's `log2Strict`. -/
 theorem log2Strict_eq (v : BitVec 64) :

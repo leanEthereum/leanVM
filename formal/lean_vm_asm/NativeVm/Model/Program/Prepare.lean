@@ -46,7 +46,7 @@ def fiatShamirIv (bytecode : Array UInt64) : Digest256 :=
 /-! ## The prepared words -/
 
 /-- `BLOCK_LOG`: the low coordinates a block spans. -/
-def blockLog : Nat := 14
+def blockLog : Nat := 13
 
 /-- `HEADER`: the words before the blocks. -/
 def programHeader : Nat := 5

@@ -1,16 +1,7 @@
 module
 
-public import NativeRustcVmArm.Whir.FinalLevel.Entry
-
-/-!
-# `final_level`: what lives between the blocks
-
-`Live`: after the folded lane's read, the frame, `Base`, the `TState` in X22, the index in X24,
-the folded scalars' count in X23 and the scalars at the frame's byte `40`. `Live.saved`: kept
-by a call or a block that keeps the callee-saved registers and those bytes. `Ctx.fblock`: a
-block of the frame alone writing nothing. The environments with one more region (`Ctx.wf1`,
-`Ctx.match1`) and register values (`ev_add`).
--/
+public import NativeRustcVmArm.Whir.FinalLevel.Frame
+public import NativeRustcVmArm.Whir.WhirLevels.Calls
 
 namespace NativeRustcVmArm.Whir.FinalLevel
 
@@ -20,41 +11,36 @@ open NativeRustcVmArm.Transcript (known_ptr load_ofMachine eval_ptr)
 
 public section
 
-/-- **Between the blocks**, after the folded lane's read. -/
-structure Live (level : Whir.Level) (m0 st : MachineData) (folded : Array EW) : Prop where
-  base : Base m0 st
-  x22 : st.regs.X22 = m0.regs.X0
-  x24 : st.regs.X24 = m0.regs.X1
-  x23 : st.regs.X23.toNat = 2 ^ mu m0 + level.fold
-  size : folded.size = 2 ^ mu m0 + level.fold
-  fold : NativeRustcVm.EWsAt st.dmem (loc m0 40) folded.toList
+/-- Registers that identify the final level before its sumcheck. -/
+structure Base (m0 st : MachineData) : Prop where
+  fr : FFr m0 st
+  x19 : st.regs.X19 = m0.regs.X5
+  x20 : st.regs.X20.toNat = 2 ^ mu m0
+  x21 : st.regs.X21 = m0.regs.X7
+  x22 : st.regs.X22 = m0.regs.X6
+  x23 : st.regs.X23 = m0.regs.X1
+  x24 : st.regs.X24 = m0.regs.X0
 
-theorem Live.fr {level : Whir.Level} {m0 st : MachineData} {folded : Array EW}
-    (h : Live level m0 st folded) : FFr m0 st := h.base.fr
+@[expose] def baseRegs : List XReg := [.X19, .X20, .X21, .X22, .X23, .X24]
 
-/-- The registers `Live` reads. -/
-@[expose] def liveRegs : List XReg := [.X19, .X20, .X21, .X22, .X23, .X24, .X27, .X28]
+theorem Base.saved {m0 st st' : MachineData} (h : Base m0 st) (hf : FFr m0 st')
+    (hk : ∀ r ∈ baseRegs, st'.regs.getXReg r = st.regs.getXReg r) : Base m0 st' :=
+  ⟨hf, (hk .X19 (by simp [baseRegs])).trans h.x19,
+    (congrArg UInt64.toNat (hk .X20 (by simp [baseRegs]))).trans h.x20,
+    (hk .X21 (by simp [baseRegs])).trans h.x21, (hk .X22 (by simp [baseRegs])).trans h.x22,
+    (hk .X23 (by simp [baseRegs])).trans h.x23, (hk .X24 (by simp [baseRegs])).trans h.x24⟩
 
-theorem liveRegs_cs : ∀ r ∈ liveRegs, calleeSaved r = true := by decide
+structure Live (m0 st : MachineData) (folded : Array EW) : Prop extends Base m0 st where
+  size : folded.size = 2 ^ mu m0
+  fold : NativeRustcVm.EWsAt st.dmem (loc m0 32) folded.toList
 
-/-- `Live` kept. -/
-theorem Live.saved {level : Whir.Level} {m0 st st' : MachineData} {folded : Array EW}
-    (h : Live level m0 st folded) (hf : FFr m0 st')
-    (hk : ∀ r ∈ liveRegs, st'.regs.getXReg r = st.regs.getXReg r)
-    (hs : NativeRustcVm.Layout.Same st.dmem st'.dmem (loc m0 40) 1024)
-    (h64 : 2 ^ mu m0 + level.fold ≤ 64) : Live level m0 st' folded where
-  base := ⟨hf, (by rw [show st'.regs.X19 = st.regs.X19 from hk .X19 (by simp [liveRegs])]
-                   exact h.base.x19),
-    (hk .X20 (by simp [liveRegs])).trans h.base.x20,
-    (hk .X21 (by simp [liveRegs])).trans h.base.x21,
-    (hk .X27 (by simp [liveRegs])).trans h.base.x27,
-    (hk .X28 (by simp [liveRegs])).trans h.base.x28⟩
-  x22 := (hk .X22 (by simp [liveRegs])).trans h.x22
-  x24 := (hk .X24 (by simp [liveRegs])).trans h.x24
-  x23 := by rw [show st'.regs.X23 = st.regs.X23 from hk .X23 (by simp [liveRegs])]; exact h.x23
-  size := h.size
-  fold := NativeRustcVm.Layout.BytesAt.of_same h.fold hs (by
-    rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.size]; omega)
+theorem Live.saved {m0 st st' : MachineData} {folded : Array EW}
+    (h : Live m0 st folded) (hf : FFr m0 st')
+    (hk : ∀ r ∈ baseRegs, st'.regs.getXReg r = st.regs.getXReg r)
+    (hs : NativeRustcVm.Layout.Same st.dmem st'.dmem (loc m0 32) 768)
+    (hle : 2 ^ mu m0 ≤ 32) : Live m0 st' folded :=
+  ⟨h.toBase.saved hf hk, h.size, NativeRustcVm.Layout.BytesAt.of_same h.fold hs (by
+    rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.size]; omega)⟩
 
 /-- The registers a block keeps, from its literal state. -/
 theorem kept_of {S : SState} {rs : List XReg} (h : keptRegs S rs = true) :
@@ -62,11 +48,11 @@ theorem kept_of {S : SState} {rs : List XReg} (h : keptRegs S rs = true) :
   simp only [keptRegs, List.all_eq_true, beq_iff_eq] at h
   exact h
 
-/-- Callee-saved registers kept keep `liveRegs`. -/
-theorem live_cs {st st' : MachineData}
+/-- Callee-saved registers kept keep `baseRegs`. -/
+theorem base_cs {st st' : MachineData}
     (hcs : ∀ r, calleeSaved r = true → st'.regs.getXReg r = st.regs.getXReg r) :
-    ∀ r ∈ liveRegs, st'.regs.getXReg r = st.regs.getXReg r :=
-  fun r hr ↦ hcs r (liveRegs_cs r hr)
+    ∀ r ∈ baseRegs, st'.regs.getXReg r = st.regs.getXReg r :=
+  fun r hr ↦ hcs r ((by decide : ∀ r ∈ baseRegs, calleeSaved r = true) r hr)
 
 theorem ev_add [Labels] (m : MachineData) (rs : List (BitVec 64 × Nat)) (r : XReg) (n : Nat) :
     (Sym.bin .add .W64 (.reg r) (.lit n)).eval (Env.ofMachine m rs) =
@@ -80,11 +66,11 @@ theorem ev_add2 [Labels] (m : MachineData) (rs : List (BitVec 64 × Nat)) (r r' 
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
-  {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData}
+  {w : WhirStateW} {m0 : MachineData}
 
 namespace Ctx
 
-variable (c : Ctx a s0 level ba b w rounds m0)
+variable (c : Ctx a s0 level ba b w m0)
 include c
 
 /-- The frame's environment with an input region `(x, n)`. -/
@@ -95,9 +81,57 @@ theorem wf1 {st : MachineData} (hf : FFr m0 st) {x : BitVec 64} {n : Nat}
 /-- The frame's state with an input region `(x, n)` at register `r`. -/
 theorem match1 {st : MachineData} (hf : FFr m0 st) {x : BitVec 64} {n : Nat} {r : XReg}
     (hr : (st.regs.getXReg r).toBitVec = x) :
-    Match (fenv m0 st [(x, n)]) (init [(2688, true), (n, false)] (.ptr 0 0) [(r, .ptr 1 0)]) st :=
+    Match (fenv m0 st [(x, n)]) (init [(frameBytes, true), (n, false)] (.ptr 0 0) [(r, .ptr 1 0)]) st :=
   match_ofMachine ⟨rfl, fun _ ↦ c.aligned, rfl, fun h ↦ absurd h (by decide), trivial⟩
     (by rw [hf.sp]; simp [Sym.eval]) ⟨known_ptr (i := 1) rfl hr, trivial⟩ trivial trivial trivial
+
+/-- The sealed parts of the workspace: the old claim and glued-claim slots. -/
+theorem same_p {st : MachineData} (hf : FFr m0 st) {o n : Nat}
+    (hon : o + n ≤ queriesOff) (hal : o + n ≤ alphasOff ∨ gluedOff ≤ o) :
+    NativeRustcVm.Layout.Same m0.dmem st.dmem (off (pA m0) o) n := by
+  have hw : o + n ≤ whirBytes := hon.trans (by decide)
+  have hin := WhirLevels.whirIn_sub c.pIn hw
+  have hn := c.pnw
+  have hsub {i : Nat} (hi : i < whirBytes) : (off (pA m0) i).toNat = (pA m0).toNat + i := by
+    unfold NoWrap at hn
+    exact toNat_off (by omega)
+  have hpos := hsub (i := o) (Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_add_right _ _) hon) (by decide))
+  have halpos := hsub (i := alphasOff) (by decide)
+  have hqpos := hsub (i := queriesOff) (by decide)
+  refine NativeRustcVm.Layout.Same.of_sameOutside hf.same fun j hj hq ↦ ?_
+  rcases hq with hq | (hq | hq) | hq
+  · exact NativeRustcVm.Apart.not_inRange_add hin.2 hin.1.2 (base_noWrap c.hN) hj hq
+  · refine NativeRustcVm.Apart.not_inRange_add ?_ hin.1.2 c.qnw hj hq
+    unfold NativeRustcVm.Apart
+    change (off (pA m0) o).toNat + n ≤ (off (pA m0) queriesOff).toNat ∨ _
+    rw [hpos, hqpos]; omega
+  · refine NativeRustcVm.Apart.not_inRange_add ?_ hin.1.2 c.anw hj hq
+    unfold NativeRustcVm.Apart
+    change (off (pA m0) o).toNat + n ≤ (off (pA m0) alphasOff).toNat ∨
+      (off (pA m0) alphasOff).toNat + alphaBytes ≤ (off (pA m0) o).toNat
+    rw [hpos, halpos]
+    unfold alphaBytes alphasOff gluedOff at *
+    omega
+  · exact NativeRustcVm.Apart.not_inRange_add (WhirLevels.apart_sub c.pout.1.2.2.1 c.pnw hw)
+      hin.1.2 c.tnw hj hq
+
+theorem claim_at {st : MachineData} (hf : FFr m0 st) : NativeRustcVm.EWAt st.dmem (pA m0) w.claim :=
+  NativeRustcVm.Layout.BytesAt.of_same c.wa.claim
+    (by simpa only [off_zero] using c.same_p hf (o := 0) (n := 24) (by decide) (by decide))
+    (by rw [NativeRustcVm.length_ewBytes])
+
+theorem glued_len {st : MachineData} (hf : FFr m0 st) :
+    NativeRustcVm.WordAt st.dmem (off (pA m0) gluedOff) w.glued.size.toUInt64 :=
+  NativeRustcVm.Layout.BytesAt.of_same c.wa.glued_len
+    (c.same_p hf (n := 8) (by decide) (Or.inr le_rfl)) (by rw [NativeRustcVm.length_wordBytes])
+
+theorem glued_at {st : MachineData} (hf : FFr m0 st) (i : Nat) (hi : i < w.glued.size) :
+    GluedAt st.dmem (off (pA m0) (gluedOff + 8 + gluedBytes * i)) w.glued[i] := by
+  have hcap := c.wa.glued_le
+  unfold gluedCap at hcap
+  have hs := c.same_p hf (o := gluedOff + 8 + gluedBytes * i) (n := gluedBytes)
+    (by unfold gluedOff gluedBytes queriesOff; omega) (Or.inr (by omega))
+  exact gluedAt_of_agree (fun j hj _ ↦ hs j hj) (c.wa.glued i hi)
 
 end Ctx
 
@@ -105,10 +139,10 @@ end
 
 section
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {level : Whir.Level} {ba : BasisAddrs} {b : BasisW}
-  {w : WhirStateW} {rounds : Array FoldRoundW} {m0 : MachineData} {k : Nat}
+  {w : WhirStateW} {m0 : MachineData} {k : Nat}
 
 /-- **A block of the frame alone** writing nothing. -/
-theorem Ctx.fblock (c : Ctx a s0 level ba b w rounds m0) (hp : Placed code k)
+theorem Ctx.fblock (c : Ctx a s0 level ba b w m0) (hp : Placed code k)
     {ds : List Directive} {j : Nat} (hk : ds.IsInfixAt code j) (hne : ds ≠ []) {S' : SState}
     {x : Exit} (hx : exec ds fS = some (S', x)) (hmem : S'.mem = []) (hsp : S'.sp = .ptr 0 0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + j)) (hf : FFr m0 st.data)

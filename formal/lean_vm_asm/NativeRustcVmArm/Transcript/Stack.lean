@@ -38,6 +38,16 @@ theorem inRange_sub {a b q : BitVec 64} {n N : Nat} (hb : b.toNat + N ≤ 2 ^ 64
   rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; omega)]
   omega
 
+/-- An EW is kept when none of its bytes belong to the changed region. -/
+theorem ewAt_frame {d d' : Mem 64} {p : BitVec 64} {x : NativeVm.Model.EW}
+    {R : BitVec 64 → Prop} (hx : NativeRustcVm.EWAt d p x) (hnw : NativeRustcVm.NoWrap p 24)
+    (hs : SameOutside d d' R) (hR : ∀ q, R q → ¬ NativeRustcVm.InRange p 24 q) :
+    NativeRustcVm.EWAt d' p x := by
+  refine bytesAt_congr hx fun i hi ↦ hs _ fun h ↦ hR _ h ?_
+  have hi24 : i < 24 := by simpa [NativeRustcVm.ewBytes, NativeRustcVm.Transcript.length_wordBytes] using hi
+  change p.toNat + 24 ≤ 2 ^ 64 at hnw
+  exact inRange_off_self hi24 (by omega)
+
 theorem toNat_stackBelow {m : MachineData} {n : Nat} (h : n ≤ m.regs.SP.toNat) :
     (stackBelow m n).toNat = m.regs.SP.toNat - n := by
   unfold stackBelow

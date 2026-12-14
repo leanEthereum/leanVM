@@ -1,19 +1,10 @@
 module
 
 public import NativeRustcVmArm.Arrays.Common
+public import NativeRustcVmArm.Whir.MathFrame
 public import NativeRustcVmArm.Code.Vm.PolyEval
 public meta import NativeRustcVmArm.Code.Vm.PolyEval
 public meta import NativeRustcVmArm.Arrays.Common
-
-/-!
-# `poly_eval`'s blocks, run by the symbolic executor
-
-- `entryS`, at the entry (`b0`, the prologue, falling into the loop): region 0 the 64-byte frame;
-- `ldS .X21 8`, at the loop head `.LPolyEval_1` (`b1`: loads the next coefficient from the end,
-  calls `EW::mul` on the accumulator and the point): region 0 the coefficient;
-- `regsS`, after the call (`b2`): no region;
-- `exitS`, at the epilogue (`b3`): region 0 the frame.
--/
 
 namespace NativeRustcVmArm.Arrays.PolyEval
 
@@ -21,40 +12,45 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.PolyEval
 
 @[expose] public section
 
-/-- At the entry: the frame. -/
-def entryS : SState := init [(64, true)] (.ptr 0 64)
-/-- Registers only. -/
-def regsS : SState := init [] .sp
-/-- At the epilogue: the frame. -/
-def exitS : SState := init [(64, true)] (.ptr 0 0)
-
-/-- The prologue's slots. -/
+/-- The prologue's saved registers, above the 24-byte multiply result at offset 8. -/
 def slots : List (Nat × XReg) :=
-  [(0, .X30), (16, .X24), (24, .X23), (32, .X22), (40, .X21), (48, .X20), (56, .X19)]
+  [(32, .X30), (40, .X25), (48, .X24), (56, .X23), (64, .X22), (72, .X21), (80, .X20), (88, .X19)]
 
-/-- The registers the loop keeps. -/
-def keptRegs : List XReg := calleeRegs.filter fun r ↦ !inSlots slots r
+/-- The frame and the indirect accumulator, which is also the output. -/
+def entryS : SState := init [(96, true), (24, false)] (.ptr 0 96) [(XReg.X0, .ptr 1 0)]
+
+/-- The frame and the next coefficient; X22 points to the coefficient's high limb. -/
+def coeffS : SState := init [(96, true), (24, false)] (.ptr 0 0) [(XReg.X22, .ptr 1 16)]
+
+/-- The multiply result in the frame and the accumulator to update. -/
+def updateS : SState := init [(96, true), (24, false)] (.ptr 0 0) [(XReg.X20, .ptr 1 0)]
+
+/-- The epilogue needs only the frame. -/
+def exitS : SState := init [(96, true)] (.ptr 0 0)
 
 end
 
 set_option Elab.async false
 
 sym_block run_b0 := exec b0 entryS
-sym_block run_b1 := exec b1 (ldS .X21 8)
-sym_block run_b2 := exec b2 regsS
+sym_block run_b1 := exec b1 coeffS
+sym_block run_b2 := exec b2 updateS
 sym_block run_b3 := exec b3 exitS
 
-public theorem b0_frame : (∀ p ∈ slots, p.1 + 8 ≤ 64 ∧
-      ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
-    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 64) ∧
-    (∀ r ∈ calleeRegs, inSlots slots r = false → (after b0 entryS).reg r = some (.reg r)) := by
-  decide +kernel
+public theorem b0_slots : ∀ p ∈ slots, p.1 + 8 ≤ 96 ∧
+    ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i) := by decide +kernel
 
-public theorem b1_facts : keepsAll (ldS .X21 8) (after b1 (ldS .X21 8)) keptRegs = true ∧
-    ([XReg.X0, .X1, .X19, .X20, .X21, .X22].all fun q ↦ ((ldS .X21 8).reg q).isSome &&
-      (after b1 (ldS .X21 8)).reg q == (ldS .X21 8).reg q) = true := by
-  decide +kernel
-public theorem b2_keeps : keepsAll regsS (after b2 regsS) keptRegs = true := by decide +kernel
-public theorem b3_restores : restores slots 64 (after b3 exitS) = true := by decide +kernel
+public theorem b0_regs : ∀ r ∈ Whir.freeRegs slots, (after b0 entryS).reg r = some (.reg r) := by decide +kernel
+
+public theorem b0_writes : ∀ w ∈ (after b0 entryS).mem,
+    (w.r = 0 ∧ w.off + w.n ≤ 96) ∨ (w.r = 1 ∧ w.off + w.n ≤ 24) := by decide +kernel
+
+public theorem b1_keeps : Whir.keepsRegs coeffS (after b1 coeffS) (Whir.freeRegs slots) = true ∧
+    (after b1 coeffS).mem = [] := by decide +kernel
+
+public theorem b2_keeps : Whir.keepsRegs updateS (after b2 updateS) (Whir.freeRegs slots) = true ∧
+    ∀ w ∈ (after b2 updateS).mem, w.r = 1 ∧ w.off + w.n ≤ 24 := by decide +kernel
+
+public theorem b3_restores : restores slots 96 (after b3 exitS) = true := by decide +kernel
 
 end NativeRustcVmArm.Arrays.PolyEval

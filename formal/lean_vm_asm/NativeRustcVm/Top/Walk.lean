@@ -8,8 +8,7 @@ public import NativeVm.Model.Verify
 
 The walk's rest after each phase (`walkCommit`, …, `walkRing`, `walkBytecode`), each the phase's step bound to the
 next rest, so that `verifyExecution` is phase 1 bound to `walkCommit` (`verifyExecution_eq`) and a
-run of a bind is the step's run then the rest's (`run_bind_eq`). Ring switching returns the point
-it is given (`ringSwitch_point`).
+run of a bind is the step's run then the rest's (`run_bind_eq`).
 -/
 
 namespace NativeRustcVm.Top
@@ -26,9 +25,9 @@ public section
 /-- Phase 7: ring switching, then the stacked opening. -/
 @[expose] def walkRing (program : Program) (bus : BusResultW) (L : LayoutW) (rate : Nat)
     (ood : StackClaimW) (cs : Array ColumnClaimW) (kp ks : Array EW) : VM Unit := do
-  let (target, ringPoint, coefficients) ← ringSwitch kp ks
+  let (target, coefficients) ← ringSwitch ks
   verifyStackedOpening L.stackLog rate
-    (#[ringSwitchClaim L target ringPoint coefficients] ++ cs.filterMap (·.onStack L) ++ #[ood])
+    (#[ringSwitchClaim L target kp coefficients] ++ cs.filterMap (·.onStack L) ++ #[ood])
   walkBytecode program bus
 
 /-- From phase 6 on. -/
@@ -76,10 +75,6 @@ theorem verifyExecution_eq (program : Program) (P : Vector UInt64 4) :
 theorem run_bind_eq {α β : Type} (m : VM α) (f : α → VM β) (s : TState) :
     (m >>= f).run s = (m.run s).bind fun p ↦ (f p.1).run p.2 := by
   simp only [StateT.run_bind, Option.bind_eq_bind]
-
-/-- **Ring switching** returns the point it is given. -/
-theorem ringSwitch_point (p sl : Array EW) : Gives (ringSwitch p sl) (·.2.1 = p) := by
-  unfold ringSwitch; gives
 
 end
 

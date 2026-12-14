@@ -7,12 +7,11 @@ public import NativeVm.Model.Field.ScaledParams
 # The model's field arithmetic
 
 `K` and `E` on machine words, as the native code computes them: a `K` element is its lane
-(`K.ofLane`, `K.lane`), an `E` element its two limb lanes (`EW`, `EW.toE`). `kmul` is the
+(`K.ofLane`, `K.lane`), an `E` element its three limb lanes (`EW`, `EW.toE`). `kmul` is the
 statement's product of the lanes (`K.mul`), which `field.rs` computes by integer multiplication;
 `ksquare` is `kmul a a`, which `field.rs` computes by spreading the bits. `mulX` is the product by
 `g = x`, `kpow` square-and-multiply, `kinv` the power `2^64 - 2` (`0 ↦ 0`, as `K`'s inverse).
-`E`'s sum is the limbs' `xor`, its product folds `y² = x·y + 1`, its square (`EW.square`) is
-`(c0² + c1²) + x·c1²·y`.
+`E`'s sum is the limbs' `xor`. Its product and square fold `y³ = y + 1` and `y⁴ = y² + y`.
 
 `Scaled` is `field.rs`'s product by one fixed `r`: tables of `r·x^(6j)·y^t·n` for every window
 value `n`, so that a product is the sum of one entry per six bits of the other operand's limbs
@@ -61,77 +60,88 @@ def kinv (a : UInt64) : UInt64 := kpow a (2 ^ 64 - 2)
 /-- `g^n` as a lane. -/
 def gpowK (n : Nat) : UInt64 := kpow 2 n
 
-/-! ## `E` on pairs of lanes -/
+/-! ## `E` on triples of lanes -/
 
-/-- An `E` element as its two limb lanes, limb `0` first. -/
+/-- An `E` element as its three limb lanes, limb `0` first. -/
 structure EW where
   c0 : UInt64
   c1 : UInt64
+  c2 : UInt64
   deriving Inhabited, BEq, DecidableEq, Repr
 
 instance : LawfulBEq EW where
   eq_of_beq {a b} h := by
-    rcases a with ⟨a0, a1⟩
-    rcases b with ⟨b0, b1⟩
+    rcases a with ⟨a0, a1, a2⟩
+    rcases b with ⟨b0, b1, b2⟩
     simp_all [BEq.beq, instBEqEW.beq]
   rfl {a} := by
-    rcases a with ⟨a0, a1⟩
+    rcases a with ⟨a0, a1, a2⟩
     simp [BEq.beq, instBEqEW.beq]
 
 namespace EW
 
 /-- The element the lanes encode. -/
-def toE (x : EW) : E := E.ofLimbs (K.ofLane x.c0) (K.ofLane x.c1)
+def toE (x : EW) : E := E.ofLimbs (K.ofLane x.c0) (K.ofLane x.c1) (K.ofLane x.c2)
 
 /-- The lanes of an element. -/
-def ofE (x : E) : EW := ⟨(x.limb 0).lane, (x.limb 1).lane⟩
+def ofE (x : E) : EW := ⟨(x.limb 0).lane, (x.limb 1).lane, (x.limb 2).lane⟩
 
 /-- A `K` lane in limb `0`. -/
-def ofK (a : UInt64) : EW := ⟨a, 0⟩
+def ofK (a : UInt64) : EW := ⟨a, 0, 0⟩
 
-/-- `E::new(n, 0)`: the word `n` in limb `0` (`eOfNat`). -/
-def ofNat (n : Nat) : EW := ⟨n.toUInt64, 0⟩
+/-- The word `n` in limb `0` (`eOfNat`). -/
+def ofNat (n : Nat) : EW := ofK n.toUInt64
 
-instance : OfNat EW 0 := ⟨⟨0, 0⟩⟩
-instance : OfNat EW 1 := ⟨⟨1, 0⟩⟩
+instance : OfNat EW 0 := ⟨ofK 0⟩
+instance : OfNat EW 1 := ⟨ofK 1⟩
 
 /-- The sum: the limbs' `xor`. -/
-def add (a b : EW) : EW := ⟨a.c0 ^^^ b.c0, a.c1 ^^^ b.c1⟩
+def add (a b : EW) : EW := ⟨a.c0 ^^^ b.c0, a.c1 ^^^ b.c1, a.c2 ^^^ b.c2⟩
 
-/-- The product, `y² = x·y + 1`. -/
+/-- The product: fold the coefficients of `y³` and `y⁴` using `y³ = y + 1`. -/
 def mul (a b : EW) : EW :=
-  let c2 := kmul a.c1 b.c1
-  ⟨kmul a.c0 b.c0 ^^^ c2, kmul a.c0 b.c1 ^^^ kmul a.c1 b.c0 ^^^ mulX c2⟩
+  let d0 := kmul a.c0 b.c0
+  let d1 := kmul a.c0 b.c1 ^^^ kmul a.c1 b.c0
+  let d2 := kmul a.c0 b.c2 ^^^ kmul a.c1 b.c1 ^^^ kmul a.c2 b.c0
+  let d3 := kmul a.c1 b.c2 ^^^ kmul a.c2 b.c1
+  let d4 := kmul a.c2 b.c2
+  ⟨d0 ^^^ d3, d1 ^^^ d3 ^^^ d4, d2 ^^^ d4⟩
 
 instance : Add EW := ⟨add⟩
 instance : Mul EW := ⟨mul⟩
 
 /-- The product by a `K` lane, limb by limb. -/
-def scale (k : UInt64) (x : EW) : EW := ⟨kmul k x.c0, kmul k x.c1⟩
+def scale (k : UInt64) (x : EW) : EW := ⟨kmul k x.c0, kmul k x.c1, kmul k x.c2⟩
 
-/-- `EW::square`: `(c0 + c1·y)² = (c0² + c1²) + x·c1²·y`, as `y² = x·y + 1`. -/
-def square (x : EW) : EW := ⟨ksquare x.c0 ^^^ ksquare x.c1, mulX (ksquare x.c1)⟩
+/-- `EW::square`: square each limb, then fold `y⁴ = y² + y`. -/
+def square (x : EW) : EW :=
+  let s2 := ksquare x.c2
+  ⟨ksquare x.c0, s2, ksquare x.c1 ^^^ s2⟩
 
 /-- **The square is the product by itself.** -/
 theorem square_eq (x : EW) : x.square = x * x := by
-  show (⟨_, _⟩ : EW) = ⟨_, _⟩
-  rw [ksquare_eq, ksquare_eq, kmul_comm x.c1 x.c0, UInt64.xor_self, UInt64.zero_xor]
+  have h02 : kmul x.c0 x.c2 ^^^ kmul x.c1 x.c1 ^^^ kmul x.c2 x.c0 = kmul x.c1 x.c1 := by
+    rw [kmul_comm x.c2 x.c0, UInt64.xor_comm (kmul x.c0 x.c2) (kmul x.c1 x.c1),
+      UInt64.xor_assoc, UInt64.xor_self, UInt64.xor_zero]
+  show (⟨_, _, _⟩ : EW) = ⟨_, _, _⟩
+  simp only [ksquare_eq, h02, kmul_comm x.c1 x.c0, kmul_comm x.c2 x.c1,
+    UInt64.xor_self, UInt64.zero_xor, UInt64.xor_zero]
 
 /-- `x^(2^k)`: `k` squarings. -/
 def sqIter : Nat → EW → EW
   | 0, x => x
   | k + 1, x => sqIter k x.square
 
-/-- `times_x` on both limbs: the product by `x`. -/
-def timesX (p : EW) : EW := ⟨mulX p.c0, mulX p.c1⟩
+/-- `times_x` on each limb: the product by `x`. -/
+def timesX (p : EW) : EW := ⟨mulX p.c0, mulX p.c1, mulX p.c2⟩
 
-/-- The product by `y`: `(c0 + c1·y)·y = c1 + (c0 + x·c1)·y`. -/
-def timesY (p : EW) : EW := ⟨p.c1, p.c0 ^^^ mulX p.c1⟩
+/-- The product by `y`: fold the high limb using `y³ = y + 1`. -/
+def timesY (p : EW) : EW := ⟨p.c2, p.c0 ^^^ p.c2, p.c1⟩
 
 end EW
 
 /-- `GEN`, `g` in limb `0`. -/
-def gen : EW := ⟨2, 0⟩
+def gen : EW := EW.ofK 2
 
 /-- `gpow(index)`: `g^index` in limb `0`. -/
 def gpow (index : Nat) : EW := EW.ofK (gpowK index)
@@ -161,8 +171,7 @@ def eqKernel (point : Array EW) : Array EW :=
 /-- `SCALED_LOG`: the log of the products by one scalar from which a table pays. -/
 def scaledLog : Nat := 8
 
-/-- `Scaled`: the tables of the products by one `r`, the limb-`0` windows' first, then the
-limb-`1` windows'. -/
+/-- `Scaled`: the tables of the products by one `r`, in ascending limb order. -/
 structure Scaled where
   tables : Array (Array EW)
   deriving Inhabited
@@ -182,7 +191,7 @@ def limb (power : EW) : Array (Array EW) :=
     (acc.1.push table, power)) (#[], power)).1
 
 /-- `Scaled::fill`: the tables of `r`. -/
-def fill (r : EW) : Scaled := ⟨limb r ++ limb r.timesY⟩
+def fill (r : EW) : Scaled := ⟨limb r ++ limb r.timesY ++ limb r.timesY.timesY⟩
 
 /-- The window of `a`'s limb `c` that table `j` of its limb reads. -/
 def windowOf (c : UInt64) (j : Nat) : Nat := ((c >>> (scaledWindow * j).toUInt64) % 64).toNat
@@ -191,7 +200,8 @@ def windowOf (c : UInt64) (j : Nat) : Nat := ((c >>> (scaledWindow * j).toUInt64
 def mul (s : Scaled) (a : EW) : EW :=
   (List.range scaledWindows).foldl (fun product j ↦
     product + (s.tables.getD j #[]).getD (windowOf a.c0 j) 0 +
-      (s.tables.getD (scaledWindows + j) #[]).getD (windowOf a.c1 j) 0) 0
+      (s.tables.getD (scaledWindows + j) #[]).getD (windowOf a.c1 j) 0 +
+      (s.tables.getD (2 * scaledWindows + j) #[]).getD (windowOf a.c2 j) 0) 0
 
 end Scaled
 

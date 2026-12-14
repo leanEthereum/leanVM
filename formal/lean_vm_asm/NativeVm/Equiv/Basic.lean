@@ -138,9 +138,7 @@ theorem run_bind_id (π : KeccakState → Id KeccakState) {α β : Type} (p : Ve
   | commit h w r k ih =>
     simp only [VerifierProgram.bind, Compile.run]
     split
-    · split
-      · exact ih _
-      · rfl
+    · exact ih _
     · rfl
   | query i ps k ih =>
     simp only [VerifierProgram.bind, Compile.run]

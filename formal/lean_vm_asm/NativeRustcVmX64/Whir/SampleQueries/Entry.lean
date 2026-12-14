@@ -2,155 +2,301 @@ module
 
 public import NativeRustcVmX64.Whir.SampleQueries.Exit
 
-/-!
-# `sample_queries` on x86-64: the entry
-
-From the entry, region 0 the frame and region 1 the buffer's count word (`entryEnv`): `b0` pushes
-the registers and clears the count; an empty count returns at once (`b19`, `ret0`); `b1` keeps the
-count, the depth and the `TState` (a depth above `128` on to the squeezes' loop, `big0`); `b2`
-the outer loop's start (`outer0`).
--/
+/-! Clear the output count, select the per-depth chunk size, and enter the outer loop. A zero
+count instead returns successfully without squeezing, including at out-of-table depths. -/
 
 namespace NativeRustcVmX64.Whir.SampleQueries
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Whir
-open NativeRustcVmX64.Vm.SampleQueries
-open NativeRustcVmX64.Transcript (Frame frameEnv)
-open NativeRustcVm (BufWordsAt WordsAt WordAt)
-
-@[expose] public section
-
-/-- The entry's environment: the frame, the buffer's count word. -/
-abbrev entryEnv (m0 : MachineData) : Env := frameEnv m0 m0 128 [(oA m0, 8)]
-
-/-- Every write in the frame or the count word. -/
-def entryW (S : SState) : Bool :=
-  S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 128)) || (w.r == 1 && decide (w.off + w.n ≤ 8))
-
-end
-
-public section
+open NativeRustcVmX64.Whir NativeRustcVmX64.Vm.SampleQueries
+open NativeRustcVmX64.Transcript (Frame frameEnv MidOk)
+open NativeRustcVm (BufWordsAt WordAt)
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m : MachineData}
 
-theorem entry_wf (h : SampleQueriesPre a s0 m0) : (entryEnv m0).WF := by
-  have hon : (oA m0).toNat + 1848 ≤ 2 ^ 64 := (pre_out h).2.1
-  have hoS : Apart (oA m0) 1848 (stackBelow m0 128) (128 + 8) :=
-    Transcript.apart_frame (pre_out h).2.2.2.2.1 (pre_hn h) N_ge
-  refine Transcript.frame_wf ⟨Transcript.frame_mapped (pre_S h) N_ge, fb_noWrap h⟩ ?_
+private abbrev entryEnv (m : MachineData) := frameEnv m m 144 [(output m, 8)]
+private abbrev tableAddr [Labels] := rodataAddr .perChallenge
+private abbrev tableEnv [Labels] (m d : MachineData) := frameEnv m d 144 [(tableAddr, 193)]
+
+private structure Initial (m : MachineData) (a : NativeRustcVm.Region) (s : TState)
+    (d : MachineData) : Prop where
+  body : Body m d
+  out : reg d .rbx = output m
+  dep : reg d .r15 = reg m .rsi
+  fuel : reg d .r12 = reg m .rdx
+  t : reg d .r13 = transcript m
+  ts : TStateAt d.dmem (transcript m) a s
+  buf : BufWordsAt d.dmem (output m) queryCap []
+
+private theorem entry_wf (h : SampleQueriesPre a s0 m) : (entryEnv m).WF := by
+  have ho : (output m).toNat + queryBufBytes ≤ 2 ^ 64 := (outOk h).2.1
+  have h8 : 8 ≤ queryBufBytes := by decide
+  have hd := Transcript.apart_frame (outOk h).2.2.2.2.1 (stack h).1 hF
+  refine Transcript.frame_wf ⟨Transcript.frame_mapped (stack h) hF, (context h).fnw⟩ ?_
     (List.pairwise_pair.mpr ?_)
   · intro x hx
     rw [List.mem_singleton] at hx
-    subst hx
-    exact ⟨fun i hi ↦ (pre_out h).1 i (by rw [qbb_eq]; omega), show (oA m0).toNat + 8 ≤ 2 ^ 64 by omega⟩
-  · show NativeRustcVm.Apart (stackBelow m0 128) (128 + 8) (oA m0) 8
-    unfold Apart at hoS
-    unfold NativeRustcVm.Apart
-    omega
+    subst x
+    exact ⟨fun i hi ↦ (outOk h).1 i (by omega), by show (output m).toNat + 8 ≤ 2 ^ 64; omega⟩
+  · exact (NativeRustcVm.Apart.mono hd le_rfl (by omega) le_rfl le_rfl).symm
 
-theorem entry_match : Match (entryEnv m0) entryS m0 :=
-  match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨Transcript.match_rsp, Transcript.known_ptr rfl rfl, trivial⟩
-    trivial trivial trivial
-
-/-- **The entry's writes** change memory only in the frame and the count word. -/
-theorem entry_same (h : SampleQueriesPre a s0 m0) {S : SState} {d : MachineData}
-    (hm : Match (entryEnv m0) S d) (hw : entryW S = true) :
-    SameOutside m0.dmem d.dmem (fun q ↦ InRange (fb m0) 128 q ∨ InRange (oA m0) 8 q) := by
+private theorem prologue (h : SampleQueriesPre a s0 m) {d : MachineData}
+    (hm : Match (entryEnv m) entryEnd d) : Initial m a s0 d := by
+  obtain ⟨hpro, hw0, hbx, h12, h13, h15, hw⟩ := entry_ok
   have hwf := entry_wf h
-  have hon : (oA m0).toNat + 1848 ≤ 2 ^ 64 := (pre_out h).2.1
-  have hfnw := fb_noWrap h
-  intro q hq
-  refine hm.get?_mem0 hwf fun hW ↦ hq ?_
-  obtain ⟨w, hwm, b, sz, hb, jj, h1, h2, rfl⟩ := Transcript.written_off hwf hW
-  unfold entryW at hw
-  rw [List.all_eq_true] at hw
-  have := hw w hwm
-  simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
-  rcases this with ⟨hr, hle⟩ | ⟨hr, hle⟩ <;> rw [hr] at hb <;> cases hb
-  · exact .inl (inRange_off_self (by omega) (by unfold NativeRustcVm.NoWrap at hfnw; omega))
-  · exact .inr (inRange_off_self (by omega) (by omega))
+  have hfr := Frame.of_prologue Frame.entry hwf hm hpro slots_le (by decide)
+  have hf : NativeRustcVm.NoWrap (samplerFrame m) 152 := (context h).fnw
+  have ho : (output m).toNat + queryBufBytes ≤ 2 ^ 64 := (outOk h).2.1
+  have h8 : 8 ≤ queryBufBytes := by decide
+  have hs : SameOutside m.dmem d.dmem
+      (fun p ↦ InRange (samplerFrame m) 144 p ∨ InRange (output m) 8 p) := by
+    intro p hp
+    refine hm.get?_mem0 hwf fun hW ↦ hp ?_
+    obtain ⟨w, hwm, b, sz, hb, i, hi, hwi, rfl⟩ := Transcript.written_off hwf hW
+    rw [List.all_eq_true] at hw
+    have bound := hw w hwm
+    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at bound
+    rcases bound with ⟨hr, hle⟩ | ⟨hr, hle⟩ <;> rw [hr] at hb <;> cases hb
+    · have hfn : (samplerFrame m).toNat + 152 ≤ 2 ^ 64 := hf
+      exact .inl (inRange_off_self (by omega) (by omega))
+    · exact .inr (inRange_off_self (by omega) (by omega))
+  have hb : Body m d := ⟨hfr, SameOutside.mono hs fun p hp ↦ hp.elim
+    (fun hf ↦ .inr ((context h).frame_stack hf))
+    (fun hq ↦ .inl (.inl (Transcript.inRange_mono hq h8)))⟩
+  have hts : TStateAt d.dmem (transcript m) a s0 := by
+    refine h.2.1.frame (hm.kept hwf) (fun p hp ↦ ?_) hs
+    have c := context h
+    have hfT := Transcript.apart_frame c.tok.1 c.hN c.hF
+    have hfA := Transcript.apart_frame c.tok.2.1 c.hN c.hF
+    rcases hp with hp | hp
+    · exact ⟨fun ht ↦ not_inRange_of_apart hfT c.fp.1.2 hf ht (Transcript.inRange_mono hp (by omega)),
+        fun ha ↦ not_inRange_of_apart hfA c.fp.2.1.2 hf ha (Transcript.inRange_mono hp (by omega))⟩
+    · have hp' := Transcript.inRange_mono hp h8
+      exact ⟨fun ht ↦ not_inRange_of_apart (outOk h).2.2.1 (outOk h).2.1 c.fp.1.2 hp' ht,
+        c.oa p (.inl hp')⟩
+  have hcount := Transcript.wordAt_write hm (r := 1) (o := 0) rfl (by decide) (wrote_spec hw0)
+  have hz : WordAt d.dmem (output m) 0 := by rwa [off_zero] at hcount
+  exact ⟨hb, (hm.regs _ _ hbx).trans (Transcript.eval_ptr rfl), hm.regs _ _ h15, hm.regs _ _ h12,
+    hm.regs _ _ h13, hts, ⟨by simp, hz, by intro i hi; simp at hi⟩⟩
 
-theorem entry_outs (h : SampleQueriesPre a s0 m0) {q : BitVec 64}
-    (hq : InRange (fb m0) 128 q ∨ InRange (oA m0) 8 q) : Outs m0 q := by
-  rcases hq with hq | hq
-  · exact frame_outs h le_rfl hq
-  · exact .inl (Transcript.inRange_mono hq (by decide))
+private theorem table_wf (h : SampleQueriesPre a s0 m) {d : MachineData} (hb : Body m d) :
+    (tableEnv m d).WF := by
+  have hr := h.1.2.2.1
+  have hlen := perChallenge_length
+  have hap : NativeRustcVm.Apart tableAddr 193 (samplerFrame m) 152 :=
+    hlen ▸ Transcript.apart_frame (hr.apart .perChallenge) (stack h).1 hF
+  refine Transcript.frame_wf ⟨Mapped.keeps (Transcript.frame_mapped (stack h) hF) hb.fr.kept,
+    (context h).fnw⟩ ?_ (List.pairwise_pair.mpr hap.symm)
+  intro x hx
+  rw [List.mem_singleton] at hx
+  subst x
+  exact ⟨Mapped.keeps (hlen ▸ (hr.bytesAt .perChallenge).mapped) hb.fr.kept,
+    hlen ▸ hr.noWrap .perChallenge⟩
 
-theorem entry_ts (h : SampleQueriesPre a s0 m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
-    (hs : SameOutside m0.dmem d.dmem (fun q ↦ InRange (fb m0) 128 q ∨ InRange (oA m0) 8 q)) :
-    TStateAt d.dmem (tA m0) a s0 :=
-  (pre_ts h).frame hk (fun q hq ↦ by
-    rcases hq with hq | hq
-    · exact frame_not_t h (Transcript.inRange_mono hq (by omega))
-    · exact o_not_t h (Transcript.inRange_mono hq (by decide))) hs
+private theorem tableAt (h : SampleQueriesPre a s0 m) {d : MachineData} (hb : Body m d) :
+    NativeRustcVm.BytesAt d.dmem tableAddr NativeRustcVm.Data.Item.perChallenge.bytes := by
+  have hro := h.1.2.2.1
+  have hn := hro.noWrap .perChallenge
+  have hfp := (context h).fp
+  apply NativeRustcVm.BytesAt.of_sameOutside (hro.bytesAt .perChallenge) hb.same
+  intro i hi hq
+  have hr : InRange tableAddr NativeRustcVm.Data.Item.perChallenge.bytes.length
+      (tableAddr + BitVec.ofNat 64 i) := inRange_off_self hi (by unfold NativeRustcVm.NoWrap at hn; omega)
+  rcases hq with (ho | ht) | hf
+  · exact not_inRange_of_apart (h.2.2.2.1.2 .perChallenge) (outOk h).2.1 hn ho hr
+  · exact not_inRange_of_apart (h.1.2.2.2.2 .perChallenge) hfp.1.2 hn ht hr
+  · exact not_inRange_of_apart (hro.apart .perChallenge) hn (noWrap_stackBelow (stack h)) hr
+      (Transcript.inRange_mono hf (by omega))
 
-theorem count0 {d : MachineData} {S : SState} (hm : Match (entryEnv m0) S d)
-    (hw : wrote S 1 0 (.lit 0) = true) : WordAt d.dmem (oA m0) 0 := by
-  have := Transcript.wordAt_write hm (r := 1) (o := 0) rfl (by omega) (wrote_spec hw)
-  rwa [off_zero] at this
+private theorem tableValue (h : SampleQueriesPre a s0 m) {d : MachineData} (hi : Initial m a s0 d)
+    (hle : depth m ≤ 192) : perByte.eval (tableEnv m d) = u (per m) := by
+  have hbyte := perChallenge_byte (tableAt h hi.body) (d := depth m) (by omega)
+  have hload : (tableEnv m d).load 1 (depth m) 1 = BitVec.ofInt 64 (Int.ofBytes [UInt8.ofNat (per m)]) :=
+    Env.load_of_bytesAt (r := 1) rfl hbyte
+  change UnOp.apply (.zext .W8) .W32 ((tableEnv m d).load 1 (0 + (reg d .r15).toNat) 1) = _
+  rw [hi.dep, Nat.zero_add, hload]
+  apply BitVec.eq_of_toNat_eq
+  have hp : per m ≤ 192 := Nat.div_le_self _ _
+  simp only [ofBytes_natCast, BitVec.ofInt_natCast, Nat.ofBytes_cons,
+    show Nat.ofBytes [] = 0 from rfl, UnOp.apply, toNat_ext, BitVec.toNat_setWidth, toNat_low,
+    Width.bits, BitVec.toNat_ofNat, UInt8.toNat_ofNat', Nat.zero_mul, Nat.zero_add]
+  omega
 
-end
+omit [Host] in
+private theorem Initial.keep {d d' : MachineData} (hi : Initial m a s0 d) (hb : Body m d')
+    (hd : d'.dmem = d.dmem)
+    (hk : ∀ r ∈ [Reg64.rbx, .r15, .r12, .r13], reg d' r = reg d r) : Initial m a s0 d' :=
+  ⟨hb, (hk _ (by simp)).trans hi.out, (hk _ (by simp)).trans hi.dep, (hk _ (by simp)).trans hi.fuel,
+    (hk _ (by simp)).trans hi.t, hd ▸ hi.ts, hd ▸ hi.buf⟩
 
-variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
+omit [Host] in
+private theorem quiet [Labels] {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState}
+    (h : SampleQueriesPre a s0 m) (hi : Initial m a s0 d)
+    (hwf : (frameEnv m d 144 rest).WF) (hm : Match (frameEnv m d 144 rest) S d')
+    (hmid : MidOk 144 8 slots S = true) (hmem : S.mem = [])
+    (hk : kept S [.rbx, .r15, .r12, .r13] = true) : Initial m a s0 d' :=
+  hi.keep (hi.body.block (context h) hwf hm hmid slots_le (fun q hw ↦ by
+    obtain ⟨w, hw, _⟩ := hw; rw [hmem] at hw; cases hw)) (hm.dmem_eq hwf hmem)
+    (fun r hr ↦ hm.regs _ _ (kept_spec hk hr))
 
-/-- **The empty count**: `b19` from the entry's chain. -/
-theorem ret0 (h : SampleQueriesPre a s0 m0) (h0 : cnt m0 = 0) {st : MachineState} {nx : Int64}
-    (hm : Match (entryEnv m0) (after b19 S0) st.data)
-    (hpc : PcOk (entryEnv m0) (.ret (.load 0 128 8)) nx st) : Post a s0 m0 st := by
-  obtain ⟨he, -, hw0, hw, hax⟩ := ok_b0z
-  have hwf := entry_wf h
-  obtain ⟨hsv, hrsp⟩ := Frame.epilogue Frame.entry hwf hm he
-  have hs := entry_same h hm hw
-  refine ⟨?_, hrsp, ?_, ⟨#[], s0, ?_, bufWords_nil (count0 hm hw0), entry_ts h hsv.2 hs⟩,
-    fun q hq ↦ hs q fun h' ↦ hq ?_, hsv⟩
-  · simp only [PcOk] at hpc
-    rw [hpc]
-    exact Frame.entry.load_ret (pre_S h) N_ge
-  · show (reg st.data .rax).toNat % 256 = 1
-    rw [show reg st.data .rax = _ from hm.regs .rax _ hax]
-    exact al_one _
-  · rw [sampleQueries_run, show (reg m0 .rdx).toNat = 0 from h0, auxP_zero_left]
-  · rcases entry_outs h h' with ho | ho | ho
-    · exact .inl ⟨_, List.mem_cons_self .., ho⟩
-    · exact .inl ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), ho⟩
-    · exact .inr ho
+private def Entered (a : NativeRustcVm.Region) (s0 : TState) (m : MachineData) (d : MachineState) :=
+  Post a s0 m d ∨ (d.pc = Labels.label label_4 ∧ Outer m a s0 0 (count m) s0 [] d.data ∧ 0 < count m)
 
-/-- **A depth above `128`**: the squeezes' loop's start. -/
-theorem big0 (h : SampleQueriesPre a s0 m0) (h0 : cnt m0 ≠ 0) (hd : 129 ≤ dep m0) {d : MachineData}
-    (hm : Match (entryEnv m0) S1 d) : Big a s0 m0 0 s0 d := by
-  obtain ⟨hpro, h72, hw0, hw, hbx, h14, h13⟩ := ok_b1
-  have hwf := entry_wf h
-  have hfr := Frame.of_prologue Frame.entry hwf hm hpro slots_le slots_cs
-  have hs := entry_same h hm hw
-  have hk := hm.kept hwf
-  refine ⟨⟨hfr, ?_, fun q hq ↦ hs q fun h' ↦ hq (entry_outs h h'), hm.regs .r13 _ h13⟩,
-    hm.regs .rbx _ hbx, ?_, Nat.pos_of_ne_zero h0, hd, entry_ts h hk hs, count0 hm hw0, by simp⟩
-  · have := loc_write hm (by omega) h72
-    rwa [show (Sym.ptr 1 0).eval (entryEnv m0) = oA m0 from Transcript.eval_ptr rfl] at this
-  · rw [show reg d .r14 = _ from hm.regs .r14 _ h14]
-    show (reg m0 .rdx).toNat = (reg m0 .rdx).toNat - 0
-    simp
+private theorem head (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
+    (hpc : st.pc = Labels.label label_3) (hi : Initial m a s0 st.data) (hb : reg st.data .rbp = u (per m))
+    (hn : 0 < count m) :
+    Eventually (step1 Host.exe) (Entered a s0 m) st := by
+  have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hi.body.fr.kept
+  refine exec_at (Transcript.infix_of b4_in_code (by decide) hp) run_b4 hwf
+    (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label label_3_at)) hi.body.mid fun d hm hnext ↦ .done _ ?_
+  obtain ⟨hmid, hmem, h48, h40, h32, hax, hcx, h14, hk⟩ := head_ok
+  have hm' : Match (frameEnv m st.data 144 []) headEnd d.data := by
+    unfold headEnd
+    rwa [after_eq run_b4]
+  have hwr : ∀ w ∈ headEnd.mem, w.r = 0 ∧ w.off + w.n ≤ 56 := wr0_spec hmem
+  have hs : SameOutside st.data.dmem d.data.dmem (InRange (samplerFrame m) 56) :=
+    Transcript.sameOutside_low hwf hm' (r := 0) rfl (by decide) hwr
+  have hf : Body m d.data := hi.body.block (context h) hwf hm' hmid slots_le fun p hp ↦
+    .inl (Transcript.inRange_mono (written0 hwf (L := 56) (by decide) hwr hp) (by decide))
+  have hkeep : ∀ r ∈ [Reg64.rbx, .r12, .r13, .r15, .rbp], reg d.data r = reg st.data r :=
+    fun r hr ↦ hm'.regs _ _ (kept_spec hk hr)
+  have hR : reg m .rdx = u (count m) := by simp [u, count]
+  have ht : TStateAt d.data.dmem (transcript m) a s0 :=
+    (context h).ts_frame (hm'.kept hwf) (by decide) hs hi.ts
+  have hbuf : BufWordsAt d.data.dmem (output m) queryCap [] :=
+    buf_frame h (by decide) hs hi.buf
+  have hloc : ∀ {o r}, o + 8 ≤ 152 → wrote headEnd 0 o (.reg r) = true →
+      WordAt d.data.dmem (loc m o) (UInt64.ofBitVec (reg st.data r)) := by
+    intro o r hlo hw
+    have hbytes : ∀ i < 8, findWrite 0 (o + i) headEnd.mem = some (.reg r, i) :=
+      wrote_spec (S := headEnd) (r := 0) (o := o) (v := .reg r) hw
+    exact Transcript.wordAt_write hm' (r := 0) (o := o) (v := .reg r)
+      (b := samplerFrame m) (sz := 152) rfl hlo hbytes
+  have hPer : WordAt d.data.dmem (loc m 32) (per m).toUInt64 := by
+    have hc := hloc (o := 32) (r := .rbp) (by decide) h32
+    rwa [hb] at hc
+  have hT : WordAt d.data.dmem (loc m 40) (UInt64.ofBitVec (transcript m)) := by
+    have hc := hloc (o := 40) (r := .r13) (by decide) h40
+    rwa [hi.t] at hc
+  have hFuel : WordAt d.data.dmem (loc m 48) (count m).toUInt64 := by
+    have hc := hloc (o := 48) (r := .r12) (by decide) h48
+    rwa [hi.fuel, hR] at hc
+  have hStatic : Static m d.data :=
+    ⟨(hkeep .rbx (by simp)).trans hi.out, (hkeep .r15 (by simp)).trans hi.dep,
+      (hkeep .rbp (by simp)).trans hb, (hkeep .r12 (by simp)).trans (hi.fuel.trans hR),
+      (hkeep .r13 (by simp)).trans hi.t, hPer, hT, hFuel⟩
+  have hOuter : Outer m a s0 0 (count m) s0 [] d.data :=
+    ⟨hf, hStatic, hm'.regs _ _ hax, (hm'.regs _ _ hcx).trans (hi.fuel.trans hR),
+      hm'.regs _ _ h14, Nat.zero_le _, Nat.zero_add _, ht, hbuf, by simp [ModelAt]⟩
+  have hLabel : d.pc = Labels.label label_4 := by
+    simp only [PcOk] at hnext
+    rw [hnext, Nat.add_assoc, b4_next]
+    exact (hp.label label_4_at).symm
+  exact .inr ⟨hLabel, hOuter, hn⟩
 
-/-- **The outer loop's start** (`b2`). -/
-theorem outer0 (h : SampleQueriesPre a s0 m0) (h0 : cnt m0 ≠ 0) (hd : dep m0 < 129) {d : MachineData}
-    (hm : Match (entryEnv m0) (after b2 S1) d) : Outer a s0 m0 0 (cnt m0) s0 [] d := by
-  obtain ⟨hpro, h72, h24, hw0, hw, hbx, h14, h13, h15, h12, hax, hbp⟩ := ok_b2
-  have hwf := entry_wf h
-  have hfr := Frame.of_prologue Frame.entry hwf hm hpro slots_le slots_cs
-  have hs := entry_same h hm hw
-  have hk := hm.kept hwf
-  refine ⟨⟨hfr, ?_, fun q hq ↦ hs q fun h' ↦ hq (entry_outs h h'), hm.regs .r13 _ h13⟩, ?_,
-    by rw [show reg d .rax = _ from hm.regs .rax _ hax]; rfl, hm.regs .rbx _ hbx,
-    by rw [show reg d .r15 = _ from hm.regs .r15 _ h15]; rfl,
-    by rw [show reg d .r14 = _ from hm.regs .r14 _ h14]; rfl,
-    by rw [show reg d .r12 = _ from hm.regs .r12 _ h12]; rfl,
-    by rw [show reg d .rbp = _ from hm.regs .rbp _ hbp]; rfl, Nat.pos_of_ne_zero h0, by simp, hd,
-    entry_ts h hk hs, bufWords_nil (count0 hm hw0), by simp⟩
-  · have := loc_write hm (by omega) h72
-    rwa [show (Sym.ptr 1 0).eval (entryEnv m0) = oA m0 from Transcript.eval_ptr rfl] at this
-  · have := loc_write hm (by omega) h24
-    rwa [show (Sym.reg .rdi).eval (entryEnv m0) = tA m0 from rfl] at this
+private theorem empty (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
+    (hpc : st.pc = Labels.label label_13) (hi : Initial m a s0 st.data)
+    (hal : (reg st.data .rax).toNat % 256 = 1) (hz : count m = 0) :
+    Eventually (step1 Host.exe) (Entered a s0 m) st := by
+  have hmodel : auxP (depth m) (count m) (count m) s0 = (([] : List UInt64).toArray, s0) := by
+    rw [hz, auxP_zero_left]
+  exact Eventually.mono (returnSuccess hp h hpc hi.body hal hi.buf hi.ts hmodel) fun _ hh ↦ .inl hh
+
+private abbrev countZero : SBool :=
+  .cmp .eq .W64 (.bin .and .W64 (.reg .r12) (.reg .r12)) (.lit 0)
+
+private theorem zero_test {d : MachineData} {rest : List (BitVec 64 × Nat)}
+    (hi : Initial m a s0 d) :
+    countZero.eval (frameEnv m d 144 rest) = decide (count m = 0) := by
+  simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
+  change (reg d .r12 == 0#64) = decide (count m = 0)
+  rw [hi.fuel, Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
+  exact BitVec.toNat_inj.symm
+
+private theorem smallDepth (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + b1Offset)) (hi : Initial m a s0 st.data) (hle : depth m ≤ 192) :
+    Eventually (step1 Host.exe) (Entered a s0 m) st := by
+  have hwf := table_wf h hi.body
+  have hm : Match (tableEnv m st.data) perS st.data :=
+    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hi.body.fr.rsp_eval, trivial⟩ ⟨rfl, trivial⟩
+      ⟨show (reg st.data .r15).toNat < 193 by rw [hi.dep]; exact Nat.lt_succ_of_le hle, trivial⟩ trivial
+  refine exec_at (Transcript.infix_of b1_in_code (by decide) hp) run_b1 hwf
+    (fun _ hl ↦ nomatch hl) hpc hm fun d hm' hnext ↦ ?_
+  have hm'' : Match (tableEnv m st.data) (after b1 perS) d.data := after_eq run_b1 ▸ hm'
+  have hi' := quiet h hi hwf hm'' (by decide +kernel) per_ok.2 (by decide +kernel)
+  have hbp : reg d.data .rbp = u (per m) := (hm''.regs _ _ per_ok.1).trans (tableValue h hi hle)
+  change d.pc = (if !countZero.eval (tableEnv m st.data) then Labels.label label_3
+    else Host.addrOf (k + b1Offset + b1.length)) at hnext
+  rw [zero_test hi] at hnext
+  by_cases hz : count m = 0
+  · simp only [hz, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hnext
+    have hwf' := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hi'.body.fr.kept
+    have hpc' : d.pc = Host.addrOf (k + b2Offset) := by rwa [Nat.add_assoc, b1_next] at hnext
+    refine exec_at (Transcript.infix_of b2_in_code (by decide) hp) run_b2 hwf'
+      (fun _ hl ↦ nomatch hl) hpc' hi'.body.mid fun e he hret ↦ ?_
+    have he' : Match (frameEnv m d.data 144 []) (after b2 midS) e.data := after_eq run_b2 ▸ he
+    have hax : (after b1 perS).reg .rax = some (.bin .merge .W8 (.label perL) (.lit 1)) := by decide +kernel
+    have ha : reg e.data .rax = reg d.data .rax := he'.regs _ (.reg .rax) (by decide +kernel)
+    have ha' : reg d.data .rax = BinOp.apply .merge .W8 tableAddr 1#64 := hm''.regs _ _ hax
+    exact empty hp h hret (quiet h hi' hwf' he' (by decide +kernel) (by decide +kernel) (by decide +kernel))
+      (by rw [ha, ha']; exact mergeAlOne _) hz
+  · simp only [hz, decide_false, Bool.not_false, ↓reduceIte] at hnext
+    exact head hp h hnext hi' hbp (Nat.pos_of_ne_zero hz)
+
+private theorem largeDepth (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
+    (hpc : st.pc = Labels.label label_2) (hi : Initial m a s0 st.data) (hlt : 192 < depth m) :
+    Eventually (step1 Host.exe) (Entered a s0 m) st := by
+  have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hi.body.fr.kept
+  refine exec_at (Transcript.infix_of b3_in_code (by decide) hp) run_b3 hwf
+    (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label label_2_at)) hi.body.mid fun d hm hnext ↦ ?_
+  have hm' : Match (frameEnv m st.data 144 []) (after b3 midS) d.data := after_eq run_b3 ▸ hm
+  have hi' := quiet h hi hwf hm' (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  simp only [PcOk, zero_test hi] at hnext
+  by_cases hz : count m = 0
+  · simp only [hz, decide_true, ↓reduceIte] at hnext
+    have ha : reg d.data .rax = BinOp.apply .merge .W8 (reg st.data .rax) 1#64 :=
+      hm'.regs _ (.bin .merge .W8 (.reg .rax) (.lit 1)) (by decide +kernel)
+    exact empty hp h hnext hi' (by rw [ha]; exact mergeAlOne _) hz
+  · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hnext
+    have hpc' : d.pc = Labels.label label_3 := by
+      rw [hnext, Nat.add_assoc, b3_next]
+      exact (hp.label label_3_at).symm
+    have hzero : per m = 0 := Nat.div_eq_of_lt hlt
+    exact head hp h hpc' hi' (by rw [hzero]; exact hm'.regs _ (.lit 0) (by decide +kernel))
+      (Nat.pos_of_ne_zero hz)
+
+/-- Execute the prologue and depth selection. An empty request returns immediately; every other
+request reaches the outer loop with its precise initial buffer, transcript and fuel. -/
+public theorem enter (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
+    (hpc : st.pc = Labels.label entryLabel) (hdata : st.data = m := by rfl) :
+    Eventually (step1 Host.exe) (fun d ↦ Post a s0 m d ∨
+      (d.pc = Labels.label label_4 ∧ Outer m a s0 0 (count m) s0 [] d.data ∧ 0 < count m)) st := by
+  cases st with
+  | mk d p =>
+    change d = m at hdata
+    subst d
+    have hm : Match (entryEnv m) entryS m := match_ofMachine ⟨rfl, rfl, trivial⟩
+      ⟨Transcript.match_rsp, Transcript.known_ptr rfl rfl, trivial⟩ trivial trivial trivial
+    refine exec_at (Transcript.infix_of b0_in_code (by decide) hp) run_b0 (entry_wf h)
+      (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label entry_at)) hm fun d hm' hnext ↦ ?_
+    have hi := prologue h (after_eq run_b0 ▸ hm')
+    have hc : ((SBool.cmp .ult .W64 (.reg .rsi) (.lit 192)).not.and
+        (SBool.cmp .eq .W64 (.reg .rsi) (.lit 192)).not).eval (entryEnv m) = decide (192 < depth m) := by
+      simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, BitVec.ult]
+      change (!decide (depth m < 192) && !(reg m .rsi == 192#64)) = decide (192 < depth m)
+      have he : (reg m .rsi == 192#64) = decide (depth m = 192) := by
+        rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]; exact BitVec.toNat_inj.symm
+      rw [he]
+      by_cases hl : depth m < 192 <;> by_cases he : depth m = 192 <;>
+        simp [hl, he, show 192 < depth m ↔ ¬ depth m < 192 ∧ depth m ≠ 192 by omega]
+    simp only [PcOk, hc] at hnext
+    by_cases hd : 192 < depth m
+    · simp only [hd, decide_true, ↓reduceIte] at hnext
+      exact largeDepth hp h hnext hi hd
+    · simp only [hd, decide_false, Bool.false_eq_true, ↓reduceIte] at hnext
+      have hpc' : d.pc = Host.addrOf (k + b1Offset) := by rwa [Nat.add_assoc, b0_next] at hnext
+      exact smallDepth hp h hpc' hi (by omega)
 
 end
 

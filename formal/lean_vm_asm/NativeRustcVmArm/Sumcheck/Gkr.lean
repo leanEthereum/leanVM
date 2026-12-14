@@ -1,5 +1,6 @@
 module
 
+public import NativeRustcVmArm.Code.Vm.Memset.Names
 public import NativeRustcVmArm.Code.Vm.PolyEval.Names
 public import NativeRustcVmArm.Code.Vm.SpongeWSqueeze.Names
 public import NativeRustcVmArm.Code.Vm.SumcheckOfGkrStep.Names
@@ -23,17 +24,17 @@ public section
 
 variable [Host] {k : Nat}
 
-/-- **The loop**: from the head, the exit on a rejection or `.L4` after the last round. -/
+/-- **The loop**: from the head, the exit on a rejection or `.L7` after the last round. -/
 theorem loop_spec (hp : Placed code k)
-    (hrp : ∀ a s e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s e) (RoundPolyPost a s e))
+    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     (hpe : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    {a : NativeRustcVm.Region} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData}
-    (hpre : SumcheckGkrPre a s pt n m0) {i : Nat}
-    {m : MachineData} (hi : Inv a s pt n m0 i m) :
-    Eventually (step1 Host.exe) (Goal a s pt n m0 k) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b2Offset)⟩ := by
-  refine Sym.loop (fun r st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b2Offset) ∧
-      ∃ i, n - i = r ∧ Inv a s pt n m0 i st.data) (fun r st ⟨hpc, i, hr, hi⟩ ↦ ?_)
+    {a : NativeRustcVm.Region} {s : TState} {claim : EW} {pt : Array EW} {n : Nat} {m0 : MachineData}
+    (hpre : GPre a s claim pt n m0) {i : Nat}
+    {m : MachineData} (hi : Inv a s claim pt n m0 i m) :
+    Eventually (step1 Host.exe) (Goal a s claim pt n m0 k) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b3Offset)⟩ := by
+  refine Sym.loop (fun r st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b3Offset) ∧
+      ∃ i, n - i = r ∧ Inv a s claim pt n m0 i st.data) (fun r st ⟨hpc, i, hr, hi⟩ ↦ ?_)
     ⟨rfl, i, rfl, hi⟩
   obtain ⟨d, pc⟩ := st
   simp only at hpc
@@ -50,18 +51,21 @@ theorem loop_spec (hp : Placed code k)
   · exact .inl h
   · exact .inr ⟨n - (i + 1), by omega, hpc, i + 1, rfl, hinv⟩
 
-/-- **`sumcheck` with `sumcheck_plain`'s closure: its contract.** -/
+/-- **`sumcheck` with `gkr_step`'s closure: its contract.** -/
 theorem sumcheckGkr_spec (hp : Placed code k)
-    (hrp : ∀ a s e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s e) (RoundPolyPost a s e))
+    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     (hpe : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) :
-    Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel) (SumcheckGkrPre a s pt n) (SumcheckGkrPost a s pt n) := by
-  intro m0 hpre
+    (a : NativeRustcVm.Region) (s : TState) (claim : EW) (pt : Array EW) :
+    Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel) (SumcheckGkrPre a s claim pt) (SumcheckGkrPost a s claim pt) := by
+  intro m0 hpre0
+  let n := m0.regs.X7.toNat
+  have hpre : GPre a s claim pt n m0 := ⟨hpre0, rfl⟩
   rw [show Labels.label NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.SumcheckOfGkrStep.entryOffset) NativeRustcVmArm.Vm.SumcheckOfGkrStep.entry_at]
-  have fin : ∀ st : MachineState, Goal a s pt n m0 k st →
+  have fin : ∀ st : MachineState, Goal a s claim pt n m0 k st →
       Eventually (step1 Host.exe)
-        (fun st' ↦ st'.pc = retOf m0 ∧ SumcheckGkrPost a s pt n m0 st'.data) st := by
+        (fun st' ↦ st'.pc = retOf m0 ∧ SumcheckGkrPost a s claim pt m0 st'.data) st := by
     intro st h
     rcases h with h | ⟨hpc, hd⟩
     · exact Eventually.done _ h
@@ -69,7 +73,7 @@ theorem sumcheckGkr_spec (hp : Placed code k)
       simp only at hpc
       subst hpc
       exact exit_done hp hpre hd
-  refine Eventually.bind (entry_spec hp hpre) fun st h ↦ ?_
+  refine Eventually.bind (entry_spec hp hms hpre) fun st h ↦ ?_
   rcases h with ⟨hpc, hd⟩ | ⟨hpc, hinv⟩
   · exact fin st (.inr ⟨hpc, hd⟩)
   · obtain ⟨d, pc⟩ := st

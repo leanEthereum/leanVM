@@ -5,7 +5,7 @@ public import NativeRustcVm.KeccakGkr.Open
 
 /-! Decompose the model's layer fold at the boundaries of its unrolled machine calls. -/
 
-namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.V6
+namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak
 
 open NativeVm.Model LeanVM.Protocol.Verifier
 
@@ -64,4 +64,4 @@ theorem afterLayers_end (logSteps : Nat) (inst : Array EW) (first c : KeccakClai
 
 end
 
-end NativeRustcVmX64.KeccakGkr.VerifyKeccak.V6
+end NativeRustcVmX64.KeccakGkr.VerifyKeccak

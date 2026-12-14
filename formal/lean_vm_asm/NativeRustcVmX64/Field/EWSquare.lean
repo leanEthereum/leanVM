@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcVmX64.Field.EWSquare.Exec
-public import NativeRustcVmX64.Field.Call
+public import NativeRustcVmX64.Field.PtrFrame
 public import NativeRustcVmX64.Field.LinSound
 public import NativeRustcVm.Field.Square
 public import NativeRustcVmX64.Spec.Field
@@ -11,25 +11,23 @@ public import NativeRustcVmX64.Code.Vm.FieldKsquare.Names
 /-!
 # `EW::square` on x86-64
 
-`ewSquare_spec`: rustc's `EW::square(x)`, placed anywhere in the program, given `ksquare`'s
-contract, returns the model's `EW.square x` in RAX, RDX. It pushes R14, RBX and a pad, squares limb
-`0` (kept in R14) then limb `1` (kept in RBX across the first call), and returns their `xor` and
-limb `1`'s square times `x` (`times_x`: a doubling and the modulus's low terms where `x^63` spills,
-`timesX_apply`).
+The three limbs are read through RSI and squared by three calls to `ksquare`. The
+epilogue writes the cubic square through the result pointer received in RDI.
 -/
 
 namespace NativeRustcVmX64.Field.EWSquare
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Field NativeRustcVmX64.Vm.EWSquare
-open NativeVm.Model (ksquare)
+open NativeVm.Model (EW ksquare)
+open NativeRustcVm (EWAt ewOf ewAt_iff ewAt_of_mapped)
 
 @[expose] public section
 
 /-- The pushed registers' slots. -/
-def slots : List (Reg64 × Nat) := [(.r14, 24), (.rbx, 16)]
+def slots : List (Reg64 × Nat) := [(.r15, 40), (.r14, 32), (.r12, 24), (.rbx, 16)]
 
 /-- The callee-saved registers it uses. -/
-def used : List Reg64 := [.r14, .rbx]
+def used : List Reg64 := slots.map Prod.fst
 
 end
 
@@ -71,68 +69,109 @@ theorem timesX_apply (a : BitVec 64) :
 
 variable [Host] {k : Nat}
 
-theorem hb0 (hp : Placed code k) : b0.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.EWSquare.b0Offset) :=
-  b0_in_code.trans hp.1 (by rw [b0]; exact List.cons_ne_nil _ _)
-theorem hb1 (hp : Placed code k) : b1.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.EWSquare.b1Offset) :=
-  b1_in_code.trans hp.1 (by rw [b1]; exact List.cons_ne_nil _ _)
-theorem hb2 (hp : Placed code k) : b2.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.EWSquare.b2Offset) :=
-  b2_in_code.trans hp.1 (by rw [b2]; exact List.cons_ne_nil _ _)
+private theorem hb (hp : Placed code k) {ds : List Directive} {j : Nat} (h : ds.IsInfixAt code j)
+    (hne : ds ≠ []) : ds.IsInfixAt Host.prog (k + j) := h.trans hp.1 hne
 
-/-- **`EW::square` returns the model's square.** -/
+omit [Host] in
+private theorem hlimbs {m0 m : MachineData} (g : Geo m0 48 ewSquareStack)
+    (hm : Fr m0 m 48 ewSquareStack 8 used m) {p : BitVec 64}
+    (ha : EWArgOk m0 p ewSquareStack) {ret : BitVec 64} :
+    let E := ptrEnv m0 m 48 [(p, 24)] [] ret
+    let x := ewOf m0.dmem p
+    E.load 1 8 8 = x.c1.toBitVec ∧ E.load 1 16 8 = x.c2.toBitVec := by
+  have hw := ewAt_of_mapped (d := m.dmem) (a := p) (fun i hi ↦ hm.kept _ (ha.1 i hi))
+  rw [arg_ewOf g ha hm.same] at hw
+  exact (loadEW (E := ptrEnv m0 m 48 [(p, 24)] [] ret) (r := 1) hw).2
+
+/-- **`EW::square` writes the model's square through its result pointer.** -/
 theorem ewSquare_spec (hp : Placed code k)
     (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost) :
     Spec (Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost := by
-  intro m0 hpre
-  have g : Geo m0 32 ewSquareStack := ⟨hpre, by decide, by decide⟩
+  intro m0 ⟨hS, ho, ha⟩
+  let a := reg m0 .rsi
+  let p := reg m0 .rdi
+  let x := ewOf m0.dmem a
+  have g : Geo m0 48 ewSquareStack := ⟨hS, by decide, by decide⟩
   rw [show Labels.label NativeRustcVmX64.Vm.EWSquare.entryLabel =
-    Host.addrOf (k + NativeRustcVmX64.Vm.EWSquare.b0Offset) from
-    hp.label NativeRustcVmX64.Vm.EWSquare.entry_at]
-  refine prologue (used := used) (slots := slots) (vars := fun _ ↦ 0) g (hb0 hp) run_b0 (o := 0)
-    rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) fun st1 hm1 hpc1 hF1 hsl ↦ ?_
-  have h1di : reg st1.data .rdi = reg m0 .rdi := hm1.regs .rdi _ rfl
-  have h1bx : reg st1.data .rbx = reg m0 .rsi := hm1.regs .rbx _ rfl
-  refine call g hF1 hpc1 (S := ksquareStack) (by decide) hksq id (fun _ _ h ↦ h.2)
-    fun st2 hpc2 hq2 hF2 ↦ ?_
-  have h2ax : reg st2.data .rax = (ksquare (.ofBitVec (reg m0 .rdi))).toBitVec := by
-    rw [hq2.1, h1di]
-  have h2bx : reg st2.data .rbx = reg m0 .rsi := (hq2.2.2.1 .rbx rfl).trans h1bx
-  obtain ⟨d2, pc2⟩ := st2
-  simp only [show k + NativeRustcVmX64.Vm.EWSquare.b0Offset + b0.length =
-    k + NativeRustcVmX64.Vm.EWSquare.b1Offset from by
-      rw [Nat.add_assoc, NativeRustcVmX64.Vm.EWSquare.b0_next]] at hpc2
-  subst hpc2
-  simp only at hF2 h2ax h2bx
-  refine block g hF2 (vars := fun _ ↦ 0) (hb1 hp) run_b1 (o := 0) rfl (by decide)
-    (by decide +kernel) fun st3 hm3 hpc3 hF3 ↦ ?_
-  have h3di : reg st3.data .rdi = reg m0 .rsi := (hm3.regs .rdi _ rfl).trans h2bx
-  have h314 : reg st3.data .r14 = reg d2 .rax := hm3.regs .r14 _ rfl
-  refine call g hF3 hpc3 (S := ksquareStack) (by decide) hksq id (fun _ _ h ↦ h.2)
-    fun st4 hpc4 hq4 hF4 ↦ ?_
-  have h4ax : reg st4.data .rax = (ksquare (.ofBitVec (reg m0 .rsi))).toBitVec := by
-    rw [hq4.1, h3di]
-  have h414 : reg st4.data .r14 = (ksquare (.ofBitVec (reg m0 .rdi))).toBitVec :=
-    (hq4.2.2.1 .r14 rfl).trans (h314.trans h2ax)
-  obtain ⟨d4, pc4⟩ := st4
-  simp only [show k + NativeRustcVmX64.Vm.EWSquare.b1Offset + b1.length =
-    k + NativeRustcVmX64.Vm.EWSquare.b2Offset from by
-      rw [Nat.add_assoc, NativeRustcVmX64.Vm.EWSquare.b1_next]] at hpc4
-  subst hpc4
-  simp only at hF4 h4ax h414
-  refine Eventually.mono (epilogue_ret g hF4 hsl (vars := fun _ ↦ 0) (hb2 hp) run_b2
-    (by decide +kernel) rfl rfl) fun st ⟨hm, hret, hrsp, hso, hsv⟩ ↦
-      ⟨hret, hrsp, ?_, ?_, hso, hsv⟩
-  · show st.data.regs.get64 .rax = _
-    rw [hm.regs .rax _ rfl]
-    show BinOp.apply .xor .W64 (reg d4 .r14) (reg d4 .rax) = _
-    rw [Lin.xor_apply, h414, h4ax]
-    rfl
-  · show st.data.regs.get64 .rdx = _
-    rw [hm.regs .rdx _ rfl]
-    show BinOp.apply .xor .W64 (BinOp.apply .add .W64 (reg d4 .rax) (reg d4 .rax))
-      (BinOp.apply .and .W32 (BinOp.apply .sar .W64 (reg d4 .rax) (BitVec.ofNat 64 63))
-        (BitVec.ofNat 64 27)) = _
-    rw [timesX_apply, h4ax, NativeRustcVm.Field.timesX_eq, UInt64.ofBitVec_toBitVec]
-    rfl
+    Host.addrOf (k + b0Offset) from hp.label entry_at]
+  let E0 := ptrEnv m0 m0 48 [(a, 24)] [] (Host.addrOf (k + b0Offset + b0.length)).toBitVec
+  have wf0 : E0.WF := ptr_wf_one g (fun _ h ↦ h) ha
+  have hs0 : rspOf m0 = stackBelow m0 48 + BitVec.ofInt 64 48 := by
+    simpa using (frame_rsp (m0 := m0) 48 0).symm
+  have hM0 : Match E0 entryS m0 := match_ofMachine ⟨rfl, rfl, trivial⟩
+    ⟨hs0, by change a = a + 0#64; rw [BitVec.add_zero], trivial⟩ trivial trivial trivial
+  refine exec_then (hb hp b0_in_code (List.cons_ne_nil _ _)) run_b0 wf0 (fun _ _ ↦ rfl)
+    hM0 fun c0 hc0 hpc0 ↦ ?_
+  have hf0 : Live m0 c0.data 48 ewSquareStack 0 used slots :=
+    Live.start g hc0 wf0.toWFRo rfl (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  have h0di : reg c0.data .rdi = x.c0.toBitVec :=
+    (hc0.regs .rdi _ rfl).trans (loadEW (E := E0) (r := 1) (ewAt_of_mapped ha.1)).1
+  have h0bx : reg c0.data .rbx = a :=
+    (hc0.regs .rbx _ (show _ = some (.ptr 1 0) by rfl)).trans (show a + 0#64 = a by rw [BitVec.add_zero])
+  have h0out : reg c0.data .r14 = p := hc0.regs .r14 _ rfl
+  refine hf0.invoke g hpc0 (C := ksquareStack) (by decide) hksq (fun _ _ h ↦ h.2)
+    fun m1 pc1 q1 f1 ↦ ?_
+  have h1sq : reg m1.data .rax = (ksquare x.c0).toBitVec := by
+    rw [q1.1, h0di, UInt64.ofBitVec_toBitVec]
+  have h1bx := (q1.2.2.1 .rbx rfl).trans h0bx
+  have h1out := (q1.2.2.1 .r14 rfl).trans h0out
+  rw [Nat.add_assoc, b0_next] at pc1
+  let E1 := ptrEnv m0 m1.data 48 [(a, 24)] [] (Host.addrOf (k + b1Offset + b1.length)).toBitVec
+  have wf1 : E1.WF := ptr_wf_one g f1.1.kept ha
+  have hM1 : Match E1 limbS m1.data := match_ofMachine ⟨rfl, rfl, trivial⟩
+    ⟨f1.1.sp, by change reg m1.data .rbx = a + 0#64; rwa [BitVec.add_zero], trivial⟩ trivial trivial trivial
+  refine exec_at (hb hp b1_in_code (List.cons_ne_nil _ _)) run_b1 wf1 (fun _ _ ↦ rfl)
+    pc1 hM1 fun c1 hc1 hpc1 ↦ ?_
+  have hf1 : Live m0 c1.data 48 ewSquareStack 0 used slots :=
+    f1.frameBlock g hc1 wf1.toWFRo (L := 8) rfl (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+  have h1di : reg c1.data .rdi = x.c1.toBitVec := (hc1.regs .rdi _ rfl).trans (hlimbs g f1.1 ha).1
+  refine hf1.invoke g hpc1 (C := ksquareStack) (by decide) hksq (fun _ _ h ↦ h.2)
+    fun m2 pc2 q2 f2 ↦ ?_
+  have h2sq : reg m2.data .rax = (ksquare x.c1).toBitVec := by
+    rw [q2.1, h1di, UInt64.ofBitVec_toBitVec]
+  have h2sq0 := (q2.2.2.1 .r15 rfl).trans ((hc1.regs .r15 _ rfl).trans h1sq)
+  have h2bx : reg m2.data .rbx = a :=
+    (q2.2.2.1 .rbx rfl).trans ((hc1.regs .rbx _ (show _ = some (.ptr 1 0) by rfl)).trans
+      (show a + 0#64 = a by rw [BitVec.add_zero]))
+  have h2out := (q2.2.2.1 .r14 rfl).trans ((hc1.regs .r14 _ rfl).trans h1out)
+  rw [Nat.add_assoc, b1_next] at pc2
+  let E2 := ptrEnv m0 m2.data 48 [(a, 24)] [] (Host.addrOf (k + b2Offset + b2.length)).toBitVec
+  have wf2 : E2.WF := ptr_wf_one g f2.1.kept ha
+  have hM2 : Match E2 limbS m2.data := match_ofMachine ⟨rfl, rfl, trivial⟩
+    ⟨f2.1.sp, by change reg m2.data .rbx = a + 0#64; rwa [BitVec.add_zero], trivial⟩ trivial trivial trivial
+  refine exec_at (hb hp b2_in_code (List.cons_ne_nil _ _)) run_b2 wf2 (fun _ _ ↦ rfl)
+    pc2 hM2 fun c2 hc2 hpc2 ↦ ?_
+  have hf2 : Live m0 c2.data 48 ewSquareStack 0 used slots :=
+    f2.frameBlock g hc2 wf2.toWFRo (L := 8) rfl (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel)
+  have h2di : reg c2.data .rdi = x.c2.toBitVec := (hc2.regs .rdi _ rfl).trans (hlimbs g f2.1 ha).2
+  refine hf2.invoke g hpc2 (C := ksquareStack) (by decide) hksq (fun _ _ h ↦ h.2)
+    fun m3 pc3 q3 f3 ↦ ?_
+  have h3sq : reg m3.data .rax = (ksquare x.c2).toBitVec := by
+    rw [q3.1, h2di, UInt64.ofBitVec_toBitVec]
+  have h3sq0 := (q3.2.2.1 .r15 rfl).trans ((hc2.regs .r15 _ rfl).trans h2sq0)
+  have h3sq1 := (q3.2.2.1 .r12 rfl).trans ((hc2.regs .r12 _ rfl).trans h2sq)
+  have h3out := (q3.2.2.1 .r14 rfl).trans ((hc2.regs .r14 _ rfl).trans h2out)
+  rw [Nat.add_assoc, b2_next] at pc3
+  let E3 := ptrEnv m0 m3.data 48 [(p, 24)] [] (Host.addrOf (k + b3Offset + b3.length)).toBitVec
+  have wf3 : E3.WF := ptr_wf_one g f3.1.kept ho
+  have hM3 : Match E3 returnS m3.data := match_ofMachine ⟨rfl, rfl, trivial⟩
+    ⟨f3.1.sp, by change reg m3.data .r14 = p + 0#64; rwa [BitVec.add_zero], trivial⟩ trivial trivial trivial
+  refine exec_at (hb hp b3_in_code (List.cons_ne_nil _ _)) run_b3 wf3 nofun pc3 hM3
+    fun st hm hpc ↦ ?_
+  obtain ⟨hret, hsp, hsame, hsv⟩ := f3.finish g ho hm hpc rfl (by decide +kernel) (by decide +kernel)
+  refine .done _ ⟨hret, hsp, ewAt_iff.mpr ⟨?_, ?_, ?_⟩, hsame, hsv⟩
+  · have hw := storeWord (r := 1) (o := 0) (v := .reg .r15) hm rfl (by decide) (by decide +kernel) h3sq0
+    change NativeRustcVm.WordAt st.data.dmem (p + 0#64) (ksquare x.c0) at hw
+    rw [BitVec.add_zero] at hw
+    exact hw
+  · exact storeWord (r := 1) (o := 8) (v := .reg .rax) hm rfl (by decide) (by decide +kernel) h3sq
+  · refine storeWord (r := 1) (o := 16) (v := .bin .xor .W64 (.reg .r12) (.reg .rax))
+      hm rfl (by decide) (by decide +kernel) ?_
+    change BinOp.apply .xor .W64 (reg m3.data .r12) (reg m3.data .rax) = _
+    rw [Lin.xor_apply]
+    change m3.data.regs.get64 .r12 ^^^ reg m3.data .rax = _
+    rw [h3sq1, h3sq]
+    exact (UInt64.toBitVec_xor _ _).symm
 
 end
 

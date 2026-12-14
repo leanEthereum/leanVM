@@ -2,15 +2,7 @@ module
 
 public import NativeRustcVmX64.Bus.AccumulateSide.TKit
 
-/-!
-# `accumulate_side`: the forms and the frame's `FormBuf` kept (x86-64)
-
-A block writing the frame below its offset `5920` changes neither the forms nor the frame's
-`FormBuf` (`run_keep`); a callee changing its stack, a part of the frame below `5920` and outputs
-apart from the frame keeps the frame's `FormBuf` (`call_fbuf`), and the forms if it writes no
-output (`call_forms`).
--/
-
+/-! Framing the caller-owned forms and scratch across the table turn. -/
 namespace NativeRustcVmX64.Bus.AccumulateSide
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
@@ -18,140 +10,117 @@ open NativeVm.Model NativeRustcVm.Bus NativeRustcVm.Layout
 
 @[expose] public section
 
-/-- The frame's `FormBuf`. -/
-abbrev FB [Labels] (m0 : MachineData) (d : Mem 64) (g : FormW) : Prop :=
-  FormBufAt d (off (fb m0) 5920) g
+abbrev FB (m0 : MachineData) (d : Mem 64) (g : FormW) : Prop :=
+  FormBufAt d (reg m0 .rdx) g
+
+abbrev StackWrites (m0 : MachineData) := NativeRustcVm.InRange (stackBelow m0 N) N
+abbrev ScratchWrites (m0 : MachineData) := NativeRustcVm.InRange (reg m0 .rdx) formBufBytes
+abbrev FormWrites (m0 : MachineData) := NativeRustcVm.InRange (reg m0 .rsi) formsBytes
 
 end
 
 public section
 
 variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
-  {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
+  {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 m m' : MachineData}
 
-/-- Bytes outside the frame and the frame's from `5920` kept. -/
-def KeepF (m0 : MachineData) (d d' : Mem 64) : Prop :=
-  (∀ q, ¬ NativeRustcVm.InRange (fb m0) (F + 8) q → d'.get? q = d.get? q) ∧
-    ∀ j, 5920 ≤ j → j < F + 8 → d'.get? (off (fb m0) j) = d.get? (off (fb m0) j)
+/-- All symbolic block stores are within the frame, below its return address. -/
+theorem table_block_same (h : Pre L rows bl Fm SL m0) {env : Env} {S : SState}
+    (hm : Match env S m') (hwf : env.WFRo) (h0 : env.regions[0]? = some (fb m0, F + 8))
+    (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ F) :
+    NativeRustcVm.SameOutside env.mem0 m'.dmem (StackWrites m0) := by
+  refine NativeRustcVm.SameOutside.mono (hm.sameOutside_ro hwf) fun q hq ↦ ?_
+  obtain ⟨w, hw', b, sz, hb, h1, h2⟩ := hq
+  obtain ⟨hr, hle⟩ := hw w hw'
+  rw [hr, h0] at hb
+  cases hb
+  exact h.frame_stk (lo := 0) (n := F) (by omega) (by
+    rw [off_zero]
+    exact (NativeRustcVm.inRange_iff (NativeRustcVm.NoWrap.mono h.frame_nw (by omega))).2
+      ⟨by omega, by omega⟩)
 
-/-- **A block writing the frame below `5920`.** -/
-theorem run_keep {rest : List (BitVec 64 × Nat)}
-    {vs : Nat → BitVec 64} {ret : BitVec 64} {S : SState} {m m' : MachineData}
-    (hwf : (frameEnv m0 m F rest vs ret).WF) (hm : Match (frameEnv m0 m F rest vs ret) S m')
-    (hw : lowW' S) (hin : writesIn S = true) : KeepF m0 m.dmem m'.dmem := by
-  have hw' : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 5920 := fun w hw1 ↦ by
-    have := List.all_eq_true.mp hw w hw1
-    simpa using this
-  have hbr : belowRet F S = true := List.all_eq_true.mpr fun w hw1 ↦ by
-    have := hw' w hw1
-    simp [this.1]; have hF : F = 11760 := rfl; omega
-  refine ⟨fun q hq ↦ hm.get?_mem0 hwf fun hW ↦ hq (Ring.inRange_le
-    (written_low hwf (fun w hw1 ↦ (hw' w hw1).1) hbr hW) (by omega)), fun j hj1 hj2 ↦ ?_⟩
-  exact hm.get?_mem0 hwf (not_written0 hwf hm hin hj2 fun w hw1 _ ↦ .inl (by
-    have := hw' w hw1; omega))
+/-- A call writes only an identified local slot, its own stack, and `W`. -/
+theorem table_call_same (h : Pre L rows bl Fm SL m0) {Nc lo n : Nat}
+    (hsp : rspOf m = fb m0) (hle : F + Nc ≤ N) (hlo : lo + n ≤ F)
+    {W : BitVec 64 → Prop}
+    (hs : NativeRustcVm.SameOutside m.dmem m'.dmem (fun q ↦
+      NativeRustcVm.InRange (stackBelow m Nc) Nc q ∨ NativeRustcVm.InRange (off (fb m0) lo) n q ∨ W q)) :
+    NativeRustcVm.SameOutside m.dmem m'.dmem (fun q ↦ StackWrites m0 q ∨ W q) :=
+  NativeRustcVm.SameOutside.mono hs fun _ hq ↦ hq.elim
+    (fun hs ↦ .inl (inRange_callee hsp h.sp8 h.spN hle hs).1)
+    (fun hq ↦ hq.elim (.inl ∘ h.frame_stk hlo) .inr)
 
-omit [Labels] in
-theorem KeepF.trans {d d' d'' : Mem 64} (h : KeepF m0 d d') (h' : KeepF m0 d' d'') :
-    KeepF m0 d d'' :=
-  ⟨fun q hq ↦ (h'.1 q hq).trans (h.1 q hq), fun j h1 h2 ↦ (h'.2 j h1 h2).trans (h.2 j h1 h2)⟩
+/-- A byte of the forms is apart from the complete stack. -/
+theorem forms_not_stack (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < formsBytes) :
+    ¬ StackWrites m0 (reg m0 .rsi + BitVec.ofNat 64 j) := fun hq ↦
+  NativeRustcVm.Apart.not_inRange_add h.formsOk.2 h.forms_nw (noWrap_stackBelow h.stack)
+    hj (NativeRustcVmX64.Bus.inRange_le hq (by omega))
 
-/-- **A callee** changing its stack, frame bytes below `5920` and outputs apart from the frame. -/
-theorem call_fbuf (h : Pre L rows bl Fm SL m0) {st m2 : MachineData} (hsp : rspOf st = fb m0)
-    {Nc lo n : Nat} (hle : F + Nc ≤ N) (hlo : lo + n ≤ 5920) {W : BitVec 64 → Prop}
-    (hW : ∀ q, W q → ¬ NativeRustcVm.InRange (fb m0) (F + 8) q)
-    (hso : NativeRustcVm.SameOutside st.dmem m2.dmem (fun q ↦
-      NativeRustcVm.InRange (stackBelow st Nc) Nc q ∨
-        NativeRustcVm.InRange (off (fb m0) lo) n q ∨ W q)) :
-    ∀ j, 5920 ≤ j → j < F + 8 →
-      m2.dmem.get? (off (fb m0) j) = st.dmem.get? (off (fb m0) j) := fun j h1 h2 ↦
-  hso _ fun hq ↦ by
-    rcases hq with hq | hq | hq
-    · exact h.not_callee hsp hle h2 hq
-    · exact h.not_loc h2 (by omega) (.inr (by omega)) hq
-    · exact hW _ hq (inRange_off_self h2
-        (by have := h.frame_nw; unfold NativeRustcVm.NoWrap at this; omega))
+/-- A byte of the scratch is apart from the complete stack. -/
+theorem scratch_not_stack (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < formBufBytes) :
+    ¬ StackWrites m0 (reg m0 .rdx + BitVec.ofNat 64 j) := fun hq ↦
+  NativeRustcVm.Apart.not_inRange_add h.scratchOk.2 h.scratchOk.1.2 (noWrap_stackBelow h.stack)
+    hj (NativeRustcVmX64.Bus.inRange_le hq (by omega))
 
-/-- **A callee writing no output** keeps the bytes outside the frame and the stack. -/
-theorem call_out (h : Pre L rows bl Fm SL m0) {st m2 : MachineData} (hsp : rspOf st = fb m0)
-    {Nc lo n : Nat} (hle : F + Nc ≤ N) (hlo : lo + n ≤ F + 8)
-    (hso : NativeRustcVm.SameOutside st.dmem m2.dmem (fun q ↦
-      NativeRustcVm.InRange (stackBelow st Nc) Nc q ∨
-        NativeRustcVm.InRange (off (fb m0) lo) n q ∨ Z q)) {q : BitVec 64}
-    (hq : ¬ NativeRustcVm.InRange (stackBelow m0 N) N q)
-    (hqf : ¬ NativeRustcVm.InRange (fb m0) (F + 8) q) : m2.dmem.get? q = st.dmem.get? q :=
-  hso _ fun hq' ↦ by
-    rcases hq' with hq' | hq' | hq'
-    · exact hq (inRange_callee hsp h.sp8 h.spN hle hq').1
-    · exact hqf (inRange_of_off h.frame_nw hlo hq')
-    · exact hq'.elim
+theorem forms_kept (h : Pre L rows bl Fm SL m0) {W : BitVec 64 → Prop}
+    (hs : NativeRustcVm.SameOutside m.dmem m'.dmem (fun q ↦ StackWrites m0 q ∨ W q))
+    (hW : ∀ i < formsBytes, ¬W (reg m0 .rsi + BitVec.ofNat 64 i))
+    {G : Array (Array FormW)} (hG : FormsAt m.dmem (reg m0 .rsi) G) :
+    FormsAt m'.dmem (reg m0 .rsi) G :=
+  FormsAt.of_same hG fun _ hi ↦ hs _ fun hq ↦ hq.elim (forms_not_stack h hi) (hW _ hi)
 
-/-- A byte of the forms is outside the frame and the stack. -/
-theorem forms_out (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < formsBytes) :
-    ¬ NativeRustcVm.InRange (fb m0) (F + 8) (reg m0 .rsi + BitVec.ofNat 64 j) ∧
-      ¬ NativeRustcVm.InRange (stackBelow m0 N) N (reg m0 .rsi + BitVec.ofNat 64 j) :=
-  ⟨h.outs_frame (NativeRustcVm.inRange_add hj (by have := h.forms_nw; unfold NativeRustcVm.NoWrap at this; omega)),
-    fun hq ↦ NativeRustcVm.Apart.not_inRange_add h.formsOk.2 h.forms_nw (noWrap_stackBelow h.stack)
-      hj (Ring.inRange_le hq (by omega))⟩
+theorem scratch_kept (h : Pre L rows bl Fm SL m0) {W : BitVec 64 → Prop}
+    (hs : NativeRustcVm.SameOutside m.dmem m'.dmem (fun q ↦ StackWrites m0 q ∨ W q))
+    (hW : ∀ i < formBufBytes, ¬W (reg m0 .rdx + BitVec.ofNat 64 i))
+    {g : FormW} (hg : FB m0 m.dmem g) : FB m0 m'.dmem g :=
+  NativeRustcVm.Tables.FormBufAt.of_same hg fun _ hi ↦ hs _ fun hq ↦
+    hq.elim (scratch_not_stack h hi) (hW _ hi)
 
-/-- **The forms** across a block writing the frame. -/
-theorem KeepF.forms (h : Pre L rows bl Fm SL m0) {d d' : Mem 64} (hk : KeepF m0 d d')
-    {G : Array (Array FormW)} (hG : FormsAt d (reg m0 .rsi) G) : FormsAt d' (reg m0 .rsi) G :=
-  FormsAt.of_same hG fun _ hj ↦ hk.1 _ (forms_out h hj).1
+/-- Preserve a local word sequence when a call writes below it or in a disjoint slot. -/
+theorem keep_local (h : Pre L rows bl Fm SL m0) {Nc lo n o : Nat} {bs : List UInt8}
+    (hsp : rspOf m = fb m0) (hle : F + Nc ≤ N) (hlo : lo + n ≤ F)
+    (ho : o + bs.length ≤ F + 8) (hap : o + bs.length ≤ lo ∨ lo + n ≤ o)
+    {W : BitVec 64 → Prop} (hW : ∀ q, W q → ¬NativeRustcVm.InRange (fb m0) (F + 8) q)
+    (hs : NativeRustcVm.SameOutside m.dmem m'.dmem (fun q ↦
+      NativeRustcVm.InRange (stackBelow m Nc) Nc q ∨ NativeRustcVm.InRange (off (fb m0) lo) n q ∨ W q))
+    (hb : NativeRustcVm.BytesAt m.dmem (off (fb m0) o) bs) :
+    NativeRustcVm.BytesAt m'.dmem (off (fb m0) o) bs := by
+  refine hb.of_sameOutside hs fun i hi hq ↦ ?_
+  rw [off_add] at hq
+  have hj : o + i < F + 8 := by omega
+  rcases hq with hq | hq | hq
+  · exact h.not_callee hsp hle hj hq
+  · exact h.not_loc hj (by omega) (by omega) hq
+  · exact hW _ hq (inRange_off_self hj (by have := h.frame_nw; unfold NativeRustcVm.NoWrap at this; omega))
 
-/-- **The frame's `FormBuf`** across a block writing the frame below `5920`. -/
-theorem KeepF.fbuf {d d' : Mem 64} (hk : KeepF m0 d d') {g : FormW} (hg : FB m0 d g) :
-    FB m0 d' g :=
-  NativeRustcVm.Tables.FormBufAt.of_same hg fun _ hj ↦ by
-    have hb : formBufBytes = 5792 := rfl
-    rw [off_add]
-    exact hk.2 _ (by omega) (by rw [hb] at hj; have hF : F = 11760 := rfl; omega)
+theorem table_block_keep (h : Pre L rows bl Fm SL m0) {env : Env} {S : SState}
+    (hm : Match env S m') (hwf : env.WFRo) (h0 : env.regions[0]? = some (fb m0, F+8))
+    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ F+8)
+    (hs : ∀ w ∈ S.mem, w.r = 0 ∧ (w.off + w.n ≤ o ∨ o + bs.length ≤ w.off))
+    (hb : NativeRustcVm.BytesAt env.mem0 (off (fb m0) o) bs) :
+    NativeRustcVm.BytesAt m'.dmem (off (fb m0) o) bs := by
+  refine hb.of_sameOutside (hm.sameOutside_ro hwf) fun i hi hq ↦ ?_
+  obtain ⟨w, hw, b, n, hb, h1, h2⟩ := hq
+  obtain ⟨hr, hskip⟩ := hs w hw
+  rw [hr, h0] at hb; cases hb
+  have hn := h.frame_nw
+  unfold NativeRustcVm.NoWrap at hn
+  rw [off_add, toNat_off (by omega)] at h1 h2
+  omega
 
-/-- **The forms** across a callee writing no output. -/
-theorem call_forms (h : Pre L rows bl Fm SL m0) {st m2 : MachineData} (hsp : rspOf st = fb m0)
-    {Nc lo n : Nat} (hle : F + Nc ≤ N) (hlo : lo + n ≤ F + 8)
-    (hso : NativeRustcVm.SameOutside st.dmem m2.dmem (fun q ↦
-      NativeRustcVm.InRange (stackBelow st Nc) Nc q ∨
-        NativeRustcVm.InRange (off (fb m0) lo) n q ∨ Z q))
-    {G : Array (Array FormW)} (hG : FormsAt st.dmem (reg m0 .rsi) G) :
-    FormsAt m2.dmem (reg m0 .rsi) G :=
-  FormsAt.of_same hG fun _ hj ↦
-    call_out h hsp hle hlo hso (forms_out h hj).2 (forms_out h hj).1
+theorem table_no_store {env : Env} {S : SState} (hm : Match env S m') (hwf : env.WFRo)
+    (hmem : S.mem = []) (q : BitVec 64) : m'.dmem.get? q = env.mem0.get? q :=
+  hm.get?_mem0_ro hwf fun ⟨w, hw, _⟩ ↦ by rw [hmem] at hw; cases hw
 
-/-- **The frame's `FormBuf`** across a callee. -/
-theorem call_fb (h : Pre L rows bl Fm SL m0) {st m2 : MachineData} (hsp : rspOf st = fb m0)
-    {Nc lo n : Nat} (hle : F + Nc ≤ N) (hlo : lo + n ≤ 5920) {W : BitVec 64 → Prop}
-    (hW : ∀ q, W q → ¬ NativeRustcVm.InRange (fb m0) (F + 8) q)
-    (hso : NativeRustcVm.SameOutside st.dmem m2.dmem (fun q ↦
-      NativeRustcVm.InRange (stackBelow st Nc) Nc q ∨
-        NativeRustcVm.InRange (off (fb m0) lo) n q ∨ W q))
-    {g : FormW} (hg : FB m0 st.dmem g) : FB m0 m2.dmem g :=
-  NativeRustcVm.Tables.FormBufAt.of_same hg fun _ hj ↦ by
-    have hb : formBufBytes = 5792 := rfl
-    rw [off_add]
-    exact call_fbuf h hsp hle hlo hW hso _ (by omega)
-      (by rw [hb] at hj; have hF : F = 11760 := rfl; omega)
+theorem table_ro_in (h : Pre L rows bl Fm SL m0) (t : NativeRustcVm.Data.Item) :
+    In m0 (rodataAddr t) t.bytes.length :=
+  ⟨⟨⟨(h.rodata.bytesAt t).mapped, h.rodata.noWrap t⟩, h.rodata.apart t⟩,
+    Apart.symm' (h.formsRo t), Apart.symm' (h.scratchRo t)⟩
 
-/-- **Frame bytes from `o ≥ 8`** for a callee: readable, apart from its stack. -/
-theorem frame_inOk (h : Pre L rows bl Fm SL m0) {m : MachineData} (hk : Kept m0.dmem m.dmem)
-    (hsp : rspOf m = fb m0) {Nc : Nat} (hle : F + Nc ≤ N) {o n : Nat} (h8 : 8 ≤ o)
-    (hon : o + n ≤ F + 8) (hn : 0 < n) : InOk m (off (fb m0) o) n Nc := by
-  have hnw := h.frame_nw
-  unfold NativeRustcVm.NoWrap at hnw
-  have hfbN := h.fbN
-  have hF : F = 11760 := rfl
-  have := h.spN
-  have := h.sp8
-  have hoN : (off (fb m0) o).toNat = (fb m0).toNat + o := toNat_off (by omega)
-  refine ⟨⟨mapped_off (Mapped.keeps (frame_mapped h.stack le_F) hk) hon, ?_⟩, ?_⟩
-  · show NativeRustcVm.NoWrap _ _
-    unfold NativeRustcVm.NoWrap; omega
-  · show NativeRustcVm.Apart _ _ _ _
-    rw [stackBelow_callee hsp (by have := h.spN; omega)]
-    unfold NativeRustcVm.Apart
-    have hs := stackBelow_toNat (m := m0) (n := F + Nc) (by omega)
-    rw [hoN, hs]
-    omega
+theorem table_rodata (h : Pre L rows bl Fm SL m0) {V D} (hs : St m0 (outs m0) V D 0 m)
+    {Nc : Nat} (hle : F+Nc ≤ N) : RodataAt m Nc := fun t ↦
+  ⟨hs.bytes h (fun _ q ↦ q) (table_ro_in h t) (h.rodata.bytesAt t) (Nat.le_refl _),
+    h.rodata.noWrap t, apart_callee (h.rodata.apart t) (by rw [hs.fr.sp, off_zero]) h.spN hle⟩
 
 end
-
 end NativeRustcVmX64.Bus.AccumulateSide

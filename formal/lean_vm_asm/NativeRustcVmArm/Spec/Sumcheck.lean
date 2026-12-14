@@ -41,17 +41,15 @@ nothing more of it than the frame. Results are the model's (`NativeVm.Model`):
   root `i`'s leaves at most `MAX_LEAF_WORDS` words): `queryOpenings i queries`, the `Option<Rows>`
   at `out` (`OptRowsAt`), its rows' bytes in the proof area and its positions at the start of the
   `MerkleW` at `merkle`.
-- `TState::sumcheck_round_poly(t, count, claim, eq, msg)` (X0, X1, `claim` X2, X3, `&eq` X4,
-  `msg` X5; `2 ≤ count ≤ 5`, rustc dropped the Rust's test for its callers' counts):
+- `TState::sumcheck_round_poly(t, count, &claim, &eq, msg)` (X0–X4; `2 ≤ count ≤ 5`):
   `sumcheckRoundPoly count claim eq`, the round polynomial's `count` coefficients at `msg`.
-- `TState::sumcheck(out, t, claim, count, equality, slots)` with `sumcheck_plain`'s closure
-  (X0, X1, `claim` X2, X3, `count` X4, slots X5, X6): `sumcheckPlain claim count n`, the
-  challenges in the `n` slots, the final claim the `Option<EW>` at `out`.
-- the same with `gkr_step`'s closure `|i| point.get(i)` (`point` X5, X6, slots X7 and the stack
-  argument at SP): `sumcheckFn claim count (point[·]?) n` (`sumcheck claim count (point.map
-  some)` when `n = |point|`, `sumcheckFn_getElem?`).
-- the same with `verify_layer`'s closure `|i| old.get(i)` and `count = 3` (rustc dropped the
-  argument; `old` X4, X5, slots X6, X7).
+- `TState::sumcheck(out, t, claim, count, slots)` with `sumcheck_plain`'s closure (X0–X5,
+  X2 pointing to the mutable claim and X4/X5 the slots and their count): the challenges in the
+  slots, the final claim the `Option<EW>` at `out`.
+- The instance with `gkr_step`'s closure `|i| point.get(i)` additionally takes the point and its
+  length in X4/X5, moving the slots and their count to X6/X7.
+- The instance with `verify_layer`'s closure `|i| old.get(i)` uses count `3` and drops the count
+  argument; X3/X4 are the point and its length, X5/X6 the slots and their count.
 -/
 
 namespace NativeRustcVmArm
@@ -77,20 +75,17 @@ def rowsLeafStack : Nat := 0
 `keccak256_words`'s and `climb_level`'s (`memcpy` uses none). -/
 def queryOpeningsStack : Nat :=
   208 + max insDStack (max keccak256WordsLeafStack climbLevelStack)
-/-- The stack `sumcheck_round_poly` uses: its 112-byte frame and the largest of its callees'. -/
+/-- The stack `sumcheck_round_poly` uses: its 144-byte frame and the largest of its callees'. -/
 def roundPolyStack : Nat :=
-  112 + max (max readScalarStack readScalarsStack)
-    (max (max sumEStack bitLengthStack) (max grindStack ewMulStack))
+  144 + max (max readScalarStack readScalarsStack) (max sumEStack ewMulStack)
 /-- The largest stack of the sumcheck loop's callees. -/
 def sumcheckCallStack : Nat := max roundPolyStack (max squeezeStack polyEvalStack)
-/-- The stack `sumcheck` with `sumcheck_plain`'s closure uses: its 160-byte frame and its
-callees'. -/
-def sumcheckPlainStack : Nat := 160 + sumcheckCallStack
-/-- The stack `sumcheck` with `gkr_step`'s closure uses: its 192-byte frame and its callees'. -/
-def sumcheckGkrStack : Nat := 192 + sumcheckCallStack
-/-- The stack `sumcheck` with `verify_layer`'s closure uses: its 176-byte frame and its
-callees'. -/
-def sumcheckLayerStack : Nat := 176 + sumcheckCallStack
+/-- The stack `sumcheck` with `sumcheck_plain`'s closure uses: its 224-byte frame and its callees'. -/
+def sumcheckPlainStack : Nat := 224 + sumcheckCallStack
+/-- The stack `sumcheck` with `gkr_step`'s closure uses: its 256-byte frame and its callees'. -/
+def sumcheckGkrStack : Nat := 256 + sumcheckCallStack
+/-- The stack `sumcheck` with `verify_layer`'s closure uses: its 256-byte frame and its callees'. -/
+def sumcheckLayerStack : Nat := 256 + sumcheckCallStack
 
 /-! ## Values -/
 
@@ -224,24 +219,29 @@ def QueryOpeningsPost (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64)
 
 /-! ## `sumcheck_round_poly` -/
 
-/-- `sumcheck_round_poly`'s precondition: `2 ≤ count ≤ 5` (X1), the `Option<EW>` `e` at X4
-apart from the stack, the message buffer (X5, `maxCount` elements) an output. -/
-def RoundPolyPre (a : NativeRustcVm.Region) (s : TState) (e : Option EW) (m : MachineData) : Prop :=
-  let t := m.regs.X0.toBitVec; let ep := m.regs.X4.toBitVec
-  StackOk m roundPolyStack ∧ RcAt m roundPolyStack ∧ TStateAt m.dmem t a s ∧
-    TStateOk m t a roundPolyStack ∧ 2 ≤ m.regs.X1.toNat ∧ m.regs.X1.toNat ≤ maxCount ∧
-    OptEWAt m.dmem ep e ∧ NoWrap ep 24 ∧ Apart ep 24 (stackBelow m roundPolyStack) roundPolyStack ∧
-    OutOk m t a m.regs.X5.toBitVec (16 * maxCount) roundPolyStack
+/-- `sumcheck_round_poly`'s precondition: count in X1, claim at X2, optional equality at X3 and
+the message buffer at X4. -/
+def RoundPolyPre (a : NativeRustcVm.Region) (s : TState) (c : EW) (e : Option EW) (m : MachineData) :
+    Prop :=
+  let t := m.regs.X0.toBitVec; let cp := m.regs.X2.toBitVec; let ep := m.regs.X3.toBitVec
+  let msg := m.regs.X4.toBitVec; let N := roundPolyStack
+  StackOk m N ∧ RcAt m N ∧ TStateAt m.dmem t a s ∧ TStateOk m t a N ∧
+    2 ≤ m.regs.X1.toNat ∧ m.regs.X1.toNat ≤ maxCount ∧
+    NativeRustcVm.EWAt m.dmem cp c ∧ NoWrap cp 24 ∧ Apart cp 24 (stackBelow m N) N ∧
+    Apart cp 24 t tstateBytes ∧ Apart cp 24 msg (24 * maxCount) ∧
+    OptEWAt m.dmem ep e ∧ NoWrap ep 32 ∧ Apart ep 32 (stackBelow m N) N ∧
+    Apart ep 32 t tstateBytes ∧ Apart ep 32 msg (24 * maxCount) ∧
+    OutOk m t a msg (24 * maxCount) N
 
-/-- `sumcheck_round_poly`'s postcondition: `sumcheckRoundPoly count claim e`, the polynomial at
-X5. -/
-def RoundPolyPost (a : NativeRustcVm.Region) (s : TState) (e : Option EW) (m m' : MachineData) : Prop :=
-  let t := m.regs.X0.toBitVec; let msg := m.regs.X5.toBitVec
-  let r := (sumcheckRoundPoly m.regs.X1.toNat ⟨m.regs.X2, m.regs.X3⟩ e).run s
+/-- `sumcheck_round_poly`'s postcondition: the polynomial at X4. -/
+def RoundPolyPost (a : NativeRustcVm.Region) (s : TState) (c : EW) (e : Option EW)
+    (m m' : MachineData) : Prop :=
+  let t := m.regs.X0.toBitVec; let msg := m.regs.X4.toBitVec
+  let r := (sumcheckRoundPoly m.regs.X1.toNat c e).run s
   m'.regs.X0 = okWord r.isSome ∧
     (∀ xs s', r = some (xs, s') → NativeRustcVm.EWsAt m'.dmem msg xs.toList) ∧
     NextAt m'.dmem t a r ∧
-    SameOutside m.dmem m'.dmem (fun q ↦ InRange msg (16 * maxCount) q ∨ InRange t tstateBytes q ∨
+    SameOutside m.dmem m'.dmem (fun q ↦ InRange msg (24 * maxCount) q ∨ InRange t tstateBytes q ∨
       InRange (stackBelow m roundPolyStack) roundPolyStack q) ∧ Saved m m'
 
 /-! ## `sumcheck` -/
@@ -253,71 +253,67 @@ def SumcheckOut (d : Mem 64) (t : BitVec 64) (a : NativeRustcVm.Region) (out slo
   OptEWAt d out (r.map (·.1.2)) ∧
     (∀ xs c s', r = some ((xs, c), s') → NativeRustcVm.EWsAt d slots xs.toList) ∧ NextAt d t a r
 
-/-- A sumcheck's precondition, `N` bytes of stack: `2 ≤ count ≤ 5`, the output (`Option<EW>`,
-24 bytes, at `out`) and the `n` slots at `slots` outputs, apart from each other. -/
-def SumcheckOk (a : NativeRustcVm.Region) (s : TState) (m : MachineData) (t out slots : BitVec 64)
-    (count n N : Nat) : Prop :=
+/-- A sumcheck's output option, challenge slots and mutable claim are disjoint outputs. -/
+def SumcheckOk (a : NativeRustcVm.Region) (s : TState) (c : EW) (m : MachineData)
+    (t out slots : BitVec 64) (count n N : Nat) : Prop :=
+  let cp := m.regs.X2.toBitVec
   StackOk m N ∧ RcAt m N ∧ TStateAt m.dmem t a s ∧ TStateOk m t a N ∧
-    2 ≤ count ∧ count ≤ maxCount ∧ OutOk m t a out 24 N ∧ OutOk m t a slots (16 * n) N ∧
-    Apart out 24 slots (16 * n)
+    2 ≤ count ∧ count ≤ maxCount ∧ OutOk m t a out 32 N ∧ OutOk m t a slots (24 * n) N ∧
+    Apart out 32 slots (24 * n) ∧
+    NativeRustcVm.EWAt m.dmem cp c ∧ OutOk m t a cp 24 N ∧
+    Apart cp 24 out 32 ∧ Apart cp 24 slots (24 * n)
+
+/-- The transcript, result, slots, mutable claim and stack are the only writable areas. -/
+def SumcheckFrame (m m' : MachineData) (slots : BitVec 64) (n N : Nat) : Prop :=
+  SameOutside m.dmem m'.dmem (fun q ↦ InRange m.regs.X0.toBitVec 32 q ∨
+    InRange slots (24 * n) q ∨ InRange m.regs.X2.toBitVec 24 q ∨
+    InRange m.regs.X1.toBitVec tstateBytes q ∨ InRange (stackBelow m N) N q) ∧ Saved m m'
 
 /-- `sumcheck::<sumcheck_plain's closure>`'s precondition. -/
-def SumcheckPlainPre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) : Prop :=
-  SumcheckOk a s m m.regs.X1.toBitVec m.regs.X0.toBitVec m.regs.X5.toBitVec m.regs.X4.toNat
-    m.regs.X6.toNat sumcheckPlainStack
+def SumcheckPlainPre (a : NativeRustcVm.Region) (s : TState) (c : EW) (m : MachineData) : Prop :=
+  SumcheckOk a s c m m.regs.X1.toBitVec m.regs.X0.toBitVec m.regs.X4.toBitVec m.regs.X3.toNat
+    m.regs.X5.toNat sumcheckPlainStack
 
-/-- `sumcheck::<sumcheck_plain's closure>`'s postcondition: `sumcheckPlain claim count n`. -/
-def SumcheckPlainPost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData) : Prop :=
-  let t := m.regs.X1.toBitVec; let out := m.regs.X0.toBitVec; let slots := m.regs.X5.toBitVec
-  let n := m.regs.X6.toNat
-  SumcheckOut m'.dmem t a out slots
-      ((sumcheckPlain ⟨m.regs.X2, m.regs.X3⟩ m.regs.X4.toNat n).run s) ∧
-    SameOutside m.dmem m'.dmem (fun q ↦ InRange out 24 q ∨ InRange slots (16 * n) q ∨
-      InRange t tstateBytes q ∨ InRange (stackBelow m sumcheckPlainStack) sumcheckPlainStack q) ∧
-    Saved m m'
+/-- `sumcheck::<sumcheck_plain's closure>`'s postcondition. -/
+def SumcheckPlainPost (a : NativeRustcVm.Region) (s : TState) (c : EW) (m m' : MachineData) : Prop :=
+  let slots := m.regs.X4.toBitVec; let n := m.regs.X5.toNat
+  SumcheckOut m'.dmem m.regs.X1.toBitVec a m.regs.X0.toBitVec slots
+      ((sumcheckPlain c m.regs.X3.toNat n).run s) ∧ SumcheckFrame m m' slots n sumcheckPlainStack
 
-/-- `sumcheck::<gkr_step's closure>`'s precondition: the point `pt` (X5, X6 = `|pt|`) apart from
-the stack, the `TState` and the slots; the slots' count `n` the word at SP. -/
-def SumcheckGkrPre (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m : MachineData) :
-    Prop :=
-  let t := m.regs.X1.toBitVec; let p := m.regs.X5.toBitVec; let slots := m.regs.X7.toBitVec
-  let sp := m.regs.SP.toBitVec
-  SumcheckOk a s m t m.regs.X0.toBitVec slots m.regs.X4.toNat n sumcheckGkrStack ∧
-    pt.size = m.regs.X6.toNat ∧ NativeRustcVm.EWsAt m.dmem p pt.toList ∧ NoWrap p (16 * pt.size) ∧
-    Apart p (16 * pt.size) (stackBelow m sumcheckGkrStack) sumcheckGkrStack ∧
-    Apart p (16 * pt.size) t tstateBytes ∧ Apart p (16 * pt.size) slots (16 * n) ∧
-    n < 2 ^ 64 ∧ NativeRustcVm.WordAt m.dmem sp n.toUInt64 ∧ NoWrap sp 8
+/-- The point's coefficients are preserved while writing the mutable claim and the challenges. -/
+def SumcheckPointOk (m : MachineData) (p t slots : BitVec 64) (pt : Array EW) (n N : Nat) : Prop :=
+  let sz := 24 * pt.size
+  NativeRustcVm.EWsAt m.dmem p pt.toList ∧ NoWrap p sz ∧
+    Apart p sz (stackBelow m N) N ∧ Apart p sz t tstateBytes ∧
+    Apart p sz slots (24 * n) ∧ Apart p sz m.regs.X2.toBitVec 24
 
-/-- `sumcheck::<gkr_step's closure>`'s postcondition: `n` rounds, round `i`'s equality factor
-`pt[i]?`. -/
-def SumcheckGkrPost (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m m' : MachineData) :
-    Prop :=
-  let t := m.regs.X1.toBitVec; let out := m.regs.X0.toBitVec; let slots := m.regs.X7.toBitVec
-  SumcheckOut m'.dmem t a out slots
-      ((sumcheckFn ⟨m.regs.X2, m.regs.X3⟩ m.regs.X4.toNat (pt[·]?) n).run s) ∧
-    SameOutside m.dmem m'.dmem (fun q ↦ InRange out 24 q ∨ InRange slots (16 * n) q ∨
-      InRange t tstateBytes q ∨ InRange (stackBelow m sumcheckGkrStack) sumcheckGkrStack q) ∧
-    Saved m m'
+/-- `sumcheck::<gkr_step's closure>`'s precondition. -/
+def SumcheckGkrPre (a : NativeRustcVm.Region) (s : TState) (c : EW) (pt : Array EW)
+    (m : MachineData) : Prop :=
+  let t := m.regs.X1.toBitVec; let slots := m.regs.X6.toBitVec; let n := m.regs.X7.toNat
+  SumcheckOk a s c m t m.regs.X0.toBitVec slots m.regs.X3.toNat n sumcheckGkrStack ∧
+    pt.size = m.regs.X5.toNat ∧ SumcheckPointOk m m.regs.X4.toBitVec t slots pt n sumcheckGkrStack
 
-/-- `sumcheck::<verify_layer's closure>`'s precondition: count `3`; the point `pt` (X4, X5 =
-`|pt|`) apart from the stack, the `TState` and the `n` slots (X6, X7). -/
-def SumcheckLayerPre (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (m : MachineData) : Prop :=
-  let t := m.regs.X1.toBitVec; let p := m.regs.X4.toBitVec; let slots := m.regs.X6.toBitVec
-  let n := m.regs.X7.toNat
-  SumcheckOk a s m t m.regs.X0.toBitVec slots 3 n sumcheckLayerStack ∧
-    pt.size = m.regs.X5.toNat ∧ NativeRustcVm.EWsAt m.dmem p pt.toList ∧ NoWrap p (16 * pt.size) ∧
-    Apart p (16 * pt.size) (stackBelow m sumcheckLayerStack) sumcheckLayerStack ∧
-    Apart p (16 * pt.size) t tstateBytes ∧ Apart p (16 * pt.size) slots (16 * n)
+/-- `sumcheck::<gkr_step's closure>`'s postcondition: round `i` uses `pt[i]?`. -/
+def SumcheckGkrPost (a : NativeRustcVm.Region) (s : TState) (c : EW) (pt : Array EW)
+    (m m' : MachineData) : Prop :=
+  let slots := m.regs.X6.toBitVec; let n := m.regs.X7.toNat
+  SumcheckOut m'.dmem m.regs.X1.toBitVec a m.regs.X0.toBitVec slots
+      ((sumcheckFn c m.regs.X3.toNat (pt[·]?) n).run s) ∧ SumcheckFrame m m' slots n sumcheckGkrStack
 
-/-- `sumcheck::<verify_layer's closure>`'s postcondition: `n` rounds of count `3`, round `i`'s
-equality factor `pt[i]?`. -/
-def SumcheckLayerPost (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (m m' : MachineData) : Prop :=
-  let t := m.regs.X1.toBitVec; let out := m.regs.X0.toBitVec; let slots := m.regs.X6.toBitVec
-  let n := m.regs.X7.toNat
-  SumcheckOut m'.dmem t a out slots ((sumcheckFn ⟨m.regs.X2, m.regs.X3⟩ 3 (pt[·]?) n).run s) ∧
-    SameOutside m.dmem m'.dmem (fun q ↦ InRange out 24 q ∨ InRange slots (16 * n) q ∨
-      InRange t tstateBytes q ∨ InRange (stackBelow m sumcheckLayerStack) sumcheckLayerStack q) ∧
-    Saved m m'
+/-- `sumcheck::<verify_layer's closure>`'s precondition. -/
+def SumcheckLayerPre (a : NativeRustcVm.Region) (s : TState) (c : EW) (pt : Array EW)
+    (m : MachineData) : Prop :=
+  let t := m.regs.X1.toBitVec; let slots := m.regs.X5.toBitVec; let n := m.regs.X6.toNat
+  SumcheckOk a s c m t m.regs.X0.toBitVec slots 3 n sumcheckLayerStack ∧
+    pt.size = m.regs.X4.toNat ∧ SumcheckPointOk m m.regs.X3.toBitVec t slots pt n sumcheckLayerStack
+
+/-- `sumcheck::<verify_layer's closure>`'s postcondition: round `i` of count `3` uses `pt[i]?`. -/
+def SumcheckLayerPost (a : NativeRustcVm.Region) (s : TState) (c : EW) (pt : Array EW)
+    (m m' : MachineData) : Prop :=
+  let slots := m.regs.X5.toBitVec; let n := m.regs.X6.toNat
+  SumcheckOut m'.dmem m.regs.X1.toBitVec a m.regs.X0.toBitVec slots
+    ((sumcheckFn c 3 (pt[·]?) n).run s) ∧ SumcheckFrame m m' slots n sumcheckLayerStack
 
 end
 

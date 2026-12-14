@@ -11,10 +11,10 @@ public import Statement.Verifier.Lib
 
 The map's arithmetic is the statement's through `EW.toE` (`toE_frobenius8`, `toE_ringPsi`,
 `toE_ringTarget`, `toList_map_ringCoefficients`, `toE_ringWeight`), each a fold carried through the
-map (`foldl_hom`). `Sim.ringSwitch`: the model's `ringSwitch` returns the target and the weight's
-point and coefficients where the statement returns the target and the weight as a function; they
-are related by `RingSwitchRel`, the target equal and `ringWeight` at the point and coefficients
-the function at every point. `ringSwitchClaim_rel`: the claim `ringSwitchClaim` makes of them is
+map (`foldl_hom`). `Sim.ringSwitch` relates the model's target and coefficients to the
+statement's target and weight function. `RingSwitchRel` uses the caller's opening point
+to evaluate `ringWeight` with the returned coefficients. `ringSwitchClaim_rel`: the claim
+`ringSwitchClaim` makes of them is
 the statement's (`StackClaimW.Rel`), the `.ring` weight's `StackWeight.eval` the statement's
 `eqAbove · ringWeight`.
 -/
@@ -106,17 +106,15 @@ theorem toE_ringWeight (r rPrime c : Array EW) :
 
 /-! ## The phase -/
 
-/-- What `ringSwitch` returns against the statement's: the target, and the weight's point and
-coefficients evaluating as the weight at every point. -/
-def RingSwitchRel (a : EW × Array EW × Array EW) (b : E × (List E → E)) : Prop :=
-  a.1.toE = b.1 ∧ ∀ x : Array EW, (Model.ringWeight a.2.1 x a.2.2).toE = b.2 (x.toList.map EW.toE)
+/-- The target, and the coefficients evaluated with the caller's opening point. -/
+def RingSwitchRel (point : Array EW) (a : EW × Array EW) (b : E × (List E → E)) : Prop :=
+  a.1.toE = b.1 ∧ ∀ x : Array EW, (Model.ringWeight point x a.2).toE = b.2 (x.toList.map EW.toE)
 
 /-- **Phase 7a.** -/
 theorem Sim.ringSwitch {point s : Array EW} {point' s' : List E}
     (hp : point.toList.map EW.toE = point') (hs : s.toList.map EW.toE = s') :
-    Sim (Model.ringSwitch point s) (Verifier.ringSwitch point' s') RingSwitchRel := by
+    Sim (Model.ringSwitch s) (Verifier.ringSwitch point' s') (RingSwitchRel point) := by
   unfold Model.ringSwitch Verifier.ringSwitch
-  refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
   refine Sim.bind (Sim.sampleChallenges _) fun ch ch' ⟨hch, _⟩ ↦ ?_
   refine Sim.pure ⟨?_, fun x ↦ ?_⟩
   · simp only
@@ -148,9 +146,9 @@ theorem toE_eqAbove (p : Verifier.Placement) (x : Array EW) :
 
 /-- **The ring-switched claim** is the statement's. -/
 theorem ringSwitchClaim_rel (layout : LayoutW) (bytecode : List LeanVM.Parameters.K)
-    {a : EW × Array EW × Array EW}
-    {b : E × (List E → E)} (h : RingSwitchRel a b) :
-    StackClaimW.Rel (Model.ringSwitchClaim layout a.1 a.2.1 a.2.2)
+    {point : Array EW} {a : EW × Array EW}
+    {b : E × (List E → E)} (h : RingSwitchRel point a b) :
+    StackClaimW.Rel (Model.ringSwitchClaim layout a.1 point a.2)
       (Verifier.ringSwitchClaim (layout.toSpec bytecode) b.1 b.2) := by
   refine ⟨fun x ↦ ?_, h.1⟩
   simp only [Model.ringSwitchClaim, Verifier.ringSwitchClaim, StackWeight.eval]

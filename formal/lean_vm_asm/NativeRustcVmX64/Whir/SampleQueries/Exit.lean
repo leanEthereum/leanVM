@@ -1,77 +1,108 @@
 module
 
-public import NativeRustcVmX64.Whir.SampleQueries.InnerB
+public import NativeRustcVmX64.Whir.SampleQueries.Basic
 
-/-!
-# `sample_queries` on x86-64: the inner loop's end
-
-`exit_step`: after the chunk's last position (`AtB17`), `b17` jumps to `b8`, which restores the
-outer loop's registers from the frame: `b9` next (`AtB9`).
--/
+/-! Both verdict paths share the sampler's register-restoring epilogue. -/
 
 namespace NativeRustcVmX64.Whir.SampleQueries
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Whir
-open NativeRustcVmX64.Vm.SampleQueries
-open NativeRustcVmX64.Transcript (Frame frameEnv)
-open NativeRustcVm (BufWordsAt WordsAt WordAt)
+open NativeRustcVmX64.Whir NativeRustcVmX64.Vm.SampleQueries
+open NativeRustcVmX64.Transcript (Frame frameEnv MidOk)
+open NativeRustcVm (BufWordsAt)
 
 public section
 
-variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m : MachineData}
 
-/-- **`b17`, `b8`**: on to `b9`. -/
-theorem exit_step (hp : Placed code k) (h : SampleQueriesPre a s0 m0) {j r : Nat} {s : TState}
-    {qs : List UInt64} {st : MachineData} (hB : AtB17 a s0 m0 j r s qs st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SampleQueries.b9Offset) ∧
-      AtB9 a s0 m0 j r (nOf m0 r) (sq s).2 (qs ++ (chunk (dep m0) (sq s).1 (nOf m0 r)).toList)
-        st'.data) ⟨st, Host.addrOf (k + NativeRustcVmX64.Vm.SampleQueries.b17Offset)⟩ := by
-  have hcnt := pre_cnt h
-  have hlen := hB.len
-  have hnle : nOf m0 r ≤ r := Nat.min_le_right _ _
-  have hwf := mid_wf (vars := fun _ ↦ 0) (ret := 0) h hB.ctx.fr.kept
-  refine exec_then (inf hp b17_in_code (by simp [b17])) run_b17 hwf (by intro l h; cases h)
-    (mid_match hB.ctx.fr) fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hmid, hmem, hk⟩ := after_eq run_b17 ▸ ok_b17
-  have hc1 := hB.ctx.block h hm1 (L := 0) (by omega) hmid (wr0_nil hmem 0) (kept_spec hk (by simp))
-  have hd1 : st1.data.dmem = st.dmem := hm1.dmem_eq hwf hmem
-  have hk1 : ∀ r', r' ∈ [Reg64.rax, .rbx, .rcx, .r12, .r13, .r14, .r15, .rbp] →
-      reg st1.data r' = reg st r' := fun r' hr ↦ reg_kept hm1 (kept_spec hk hr)
-  simp only [PcOk] at hpc1
-  have hwf1 := mid_wf (vars := fun _ ↦ 0) (ret := 0) h hc1.fr.kept
-  refine exec_at (inf hp b8_in_code (by simp [b8])) run_b8 hwf1 (by intro l h; cases h)
-    (hpc1.trans (hp.label NativeRustcVmX64.Vm.SampleQueries.label_9_at)) (mid_match hc1.fr) fun st2 hm2 hpc2 ↦
-      .done _ ⟨hpc2.trans rfl, ?_⟩
-  obtain ⟨hmid2, hmem2, hbp, hbx, h15, h12, hax, hk2⟩ := after_eq run_b8 ▸ ok_b8
-  have hc2 := hc1.block h hm2 (L := 0) (by omega) hmid2 (wr0_nil hmem2 0) (kept_spec hk2 (by simp))
-  have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq hwf1 hmem2
-  have hk2' : ∀ r', r' ∈ [Reg64.rcx, .r13, .r14] → reg st2.data r' = reg st1.data r' :=
-    fun r' hr ↦ reg_kept hm2 (kept_spec hk2 hr)
-  have hdd : st2.data.dmem = st.dmem := hd2.trans hd1
-  refine ⟨hc2, hdd ▸ hB.tw, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hB.jlt, hnle, ?_, by have := hB.dle; omega,
-    hdd ▸ hB.ts, hdd ▸ hB.buf, auxP_next hB.model hB.jlt hB.r0⟩
-  · rw [show reg st2.data .rax = _ from hm2.regs .rax _ hax]
-    show ((frameEnv m0 st1.data 128 []).load 0 16 8).toNat = r
-    rw [loc_load (hd1 ▸ hB.l16)]
-    simp; omega
-  · rw [hk2' .rcx (by simp), hk1 .rcx (by simp)]; exact hB.rcx
-  · rw [show reg st2.data .rbx = _ from hm2.regs .rbx _ hbx]
-    show (frameEnv m0 st1.data 128 []).load 0 24 8 = _
-    rw [loc_load (hd1 ▸ hB.tw), UInt64.toBitVec_ofBitVec]
-  · rw [show reg st2.data .r15 = _ from hm2.regs .r15 _ h15]
-    show ((frameEnv m0 st1.data 128 []).load 0 32 8).toNat = j
-    rw [loc_load (hd1 ▸ hB.l32)]
-    have := hB.jlt
-    simp; omega
-  · rw [hk2' .r14 (by simp), hk1 .r14 (by simp)]; exact hB.r14
-  · rw [show reg st2.data .r12 = _ from hm2.regs .r12 _ h12]
-    rfl
-  · rw [show reg st2.data .rbp = _ from hm2.regs .rbp _ hbp]
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-    show (reg st1.data .rbp - BitVec.ofNat 64 1).toNat = _
-    rw [hk1 .rbp (by simp), toNat_sub1 hB.rbp (by omega)]
-    simp [chunk_size]
-  · simp [chunk_size]; omega
+omit [Host] in
+theorem mergeAlOne (x : BitVec 64) : (BinOp.apply .merge .W8 x 1#64).toNat % 256 = 1 := by
+  have h : (BitVec.setWidth 8 (x.replaceLow 1#8)) = 1#8 := by
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    simp only [BitVec.replaceLow, show BitVec.append (x.drop 8) 1#8 = x.drop 8 ++ 1#8 from rfl,
+      BitVec.getLsbD_setWidth, BitVec.getLsbD_append, hi, show i < 64 by omega,
+      decide_true, Bool.true_and, ↓reduceIte]
+  exact congrArg BitVec.toNat h
+
+private theorem epilogue (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
+    (hpc : st.pc = Labels.label label_13) (hb : Body m st.data) :
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = retOf m ∧ rspOf d.data = rspOf m + 8#64 ∧
+      Saved m d.data ∧ d.data.dmem = st.data.dmem ∧ reg d.data .rax = reg st.data .rax) st := by
+  have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hb.fr.kept
+  refine exec_at (Transcript.infix_of b18_in_code (by decide) hp) run_b18 hwf
+    (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label label_13_at)) hb.mid fun d hm hret ↦ .done _ ?_
+  obtain ⟨he, hmem, hax⟩ := epi_ok
+  have hm' : Match (frameEnv m st.data 144 []) (after b18 midS) d.data := after_eq run_b18 ▸ hm
+  obtain ⟨hsv, hsp⟩ := hb.fr.epilogue hwf hm' he
+  exact ⟨hret.trans (hb.fr.load_ret (stack h) hF), hsp, hsv, hm'.dmem_eq hwf hmem, hm'.regs _ _ hax⟩
+
+/-- The already-set success byte is preserved by `b18`, and the saved registers and return address
+are restored without changing the model's buffer or transcript. -/
+theorem returnSuccess (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
+    (hpc : st.pc = Labels.label label_13) (hb : Body m st.data)
+    (hal : (reg st.data .rax).toNat % 256 = 1) {qs : List UInt64} {s : TState}
+    (hbuf : BufWordsAt st.data.dmem (output m) queryCap qs)
+    (hts : TStateAt st.data.dmem (transcript m) a s)
+    (hmodel : auxP (depth m) (count m) (count m) s0 = (qs.toArray, s)) :
+    Eventually (step1 Host.exe) (Post a s0 m) st := by
+  apply Eventually.mono (epilogue hp h hpc hb)
+  rintro d ⟨hret, hsp, hsv, hmem, hax⟩
+  refine ⟨hret, hsp, ?_, ⟨qs.toArray, s, ?_, ?_, ?_⟩, ?_, hsv⟩
+  · change (reg d.data .rax).toNat % 256 = 1
+    rwa [hax]
+  · rw [sampleQueries_run, hmodel]
+  · simpa only [hmem, List.toList_toArray] using hbuf
+  · rwa [hmem]
+  · intro p hp'
+    rw [hmem]
+    apply hb.same p
+    rintro ((ho | ht) | hf)
+    · exact hp' (.inl ⟨_, List.mem_cons_self .., ho⟩)
+    · exact hp' (.inl ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), ht⟩)
+    · exact hp' (.inr hf)
+
+/-- Normal completion enters `b16` to set AL before the shared epilogue. -/
+theorem finish (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
+    (hpc : st.pc = Labels.label label_14) (hb : Body m st.data)
+    {qs : List UInt64} {s : TState} (hbuf : BufWordsAt st.data.dmem (output m) queryCap qs)
+    (hts : TStateAt st.data.dmem (transcript m) a s)
+    (hmodel : auxP (depth m) (count m) (count m) s0 = (qs.toArray, s)) :
+    Eventually (step1 Host.exe) (Post a s0 m) st := by
+  have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hb.fr.kept
+  refine exec_at (Transcript.infix_of b16_in_code (by decide) hp) run_b16 hwf
+    (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label label_14_at)) hb.mid fun d hm hnext ↦ ?_
+  have hm' : Match (frameEnv m st.data 144 []) (after b16 midS) d.data := after_eq run_b16 ▸ hm
+  have hmem : (after b16 midS).mem = [] := by decide +kernel
+  have hd := hm'.dmem_eq hwf hmem
+  have hb' := hb.block (context h) hwf hm' (by decide +kernel) slots_le (fun q hw ↦ by
+    obtain ⟨w, hw, _⟩ := hw; rw [hmem] at hw; cases hw)
+  have hax : (after b16 midS).reg .rax = some (.bin .merge .W8 (.reg .rax) (.lit 1)) := by decide +kernel
+  have ha : reg d.data .rax = BinOp.apply .merge .W8 (reg st.data .rax) 1#64 := hm'.regs _ _ hax
+  exact returnSuccess hp h hnext hb' (ha ▸ mergeAlOne _) (hd ▸ hbuf)
+    (hd ▸ hts) hmodel
+
+/-- At the capacity guard's failure label the machine returns zero with no further writes.
+The loop proof rules out this branch under `SampleQueriesPre`. -/
+theorem returnFull (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : MachineState}
+    (hpc : st.pc = Labels.label label_12) (hb : Body m st.data) :
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = retOf m ∧ rspOf d.data = rspOf m + 8#64 ∧
+      Saved m d.data ∧ d.data.dmem = st.data.dmem ∧ reg d.data .rax = 0#64) st := by
+  have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0) hb.fr.kept
+  refine exec_at (Transcript.infix_of b17_in_code (by decide) hp) run_b17 hwf
+    (fun _ hl ↦ nomatch hl) (hpc.trans (hp.label label_12_at)) hb.mid fun d hm hnext ↦ ?_
+  have hm' : Match (frameEnv m st.data 144 []) (after b17 midS) d.data := after_eq run_b17 ▸ hm
+  have hmem : (after b17 midS).mem = [] := by decide +kernel
+  have hd := hm'.dmem_eq hwf hmem
+  have hb' := hb.block (context h) hwf hm' (by decide +kernel) slots_le (fun q hw ↦ by
+    obtain ⟨w, hw, _⟩ := hw; rw [hmem] at hw; cases hw)
+  have hax : (after b17 midS).reg .rax = some (.lit 0) := by decide +kernel
+  have htarget : d.pc = Labels.label label_13 := by
+    simp only [PcOk] at hnext
+    rw [hnext, Nat.add_assoc, b17_next]
+    exact (hp.label label_13_at).symm
+  exact Eventually.mono (epilogue hp h htarget hb') fun _ ⟨hr, hs, hv, hm, ha⟩ ↦
+    ⟨hr, hs, hv, hm.trans hd, ha.trans (hm'.regs _ _ hax)⟩
 
 end
 

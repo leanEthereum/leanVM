@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmX64.Tables.TableSumcheck.Terms
+public import NativeRustcVmX64.Code.Vm.Memset.Names
 public import NativeRustcVmX64.Code.Vm.SumcheckOfSumcheckPlain.Names
 public import NativeRustcVmX64.Code.Vm.TableSumcheck.Names
 public import NativeRustcVmX64.Code.Vm.TableTerms.Names
@@ -9,9 +10,8 @@ public import NativeRustcVmX64.Code.Vm.TableWeights.Names
 /-!
 # `table_sumcheck` meets its contract (x86-64)
 
-`start` (`b0`: the prologue, `n` the heights' maximum), `plain` (`b1`, `b2`: the plain sumcheck
-of `n` rounds), `rev` (`b3` to `b9`: the challenges reversed in place), `weights` (`b10`:
-`table_weights`), `terms` (`b11` to `b13`: `table_terms`, the final check, the exit).
+A zeroed local challenge array, plain sumcheck, in-place reversal, table weights, and
+table terms. The final three-limb comparison decides the model’s success.
 -/
 
 namespace NativeRustcVmX64.Tables.TableSumcheck
@@ -25,8 +25,9 @@ variable [Host] {k : Nat}
 
 /-- **`table_sumcheck` meets its contract.** -/
 theorem tableSumcheck_spec (hp : Placed code k)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s)
-      (SumcheckPlainPost a s))
+    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hsc : ∀ a s x, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s x)
+      (SumcheckPlainPost a s x))
     (hw : Spec (Labels.label NativeRustcVmX64.Vm.TableWeights.entryLabel) TableWeightsPre TableWeightsPost)
     (htt : ∀ a s heights forms, Spec (Labels.label NativeRustcVmX64.Vm.TableTerms.entryLabel)
       (TableTermsPre a s heights forms) (TableTermsPost a s heights forms))
@@ -35,7 +36,7 @@ theorem tableSumcheck_spec (hp : Placed code k)
       (TableSumcheckPost a s heights bus) := by
   intro m0 h
   rw [lbl_entry hp]
-  refine start hp h fun d hb H ↦ plain hp h hsc hb H fun xs c s1 d' S ↦ ?_
+  refine start hp h hms fun d hb H ↦ plain hp h hsc hb H fun xs c s1 d' S ↦ ?_
   have hsz : xs.size = nR heights :=
     NativeRustcVmX64.Bus.BytecodeShare.sumcheckPlain_size S.run
   have hres : res s heights bus m0 = ((tableTerms (arrE m0 (cpA m0) 2) (arrE m0 (fpA m0) 3)
@@ -46,7 +47,7 @@ theorem tableSumcheck_spec (hp : Placed code k)
     unfold res
     rw [tableSumcheck_run, hr]
     rfl
-  exact rev hp h S fun d2 K hpt ↦ weights hp h hw hsz K hpt fun d3 W ↦
+  exact rev hp h S hsz fun d2 K hpt ↦ weights hp h hw hsz K hpt fun d3 W ↦
     terms hp h htt hsz hres W
 
 end

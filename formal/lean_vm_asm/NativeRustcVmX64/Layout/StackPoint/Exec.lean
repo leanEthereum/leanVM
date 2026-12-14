@@ -14,8 +14,8 @@ last, RAX, a scratch slot), the call's return-address slot at `0`, the return ad
 - `Field.midS 48` at the blocks without memory but the frame (`b1`-`b4`, `b6`, `b8`, `b9`, `b10`);
 - `pairS` at the pair loop `.L5` (`b5`): `out[i]`, `out[i + 1]` (region 1, R9 + R14 at its offset
   `24`), `point[i]`, `point[i + 1]` (region 2, RDX + R14 at its offset `24`);
-- `oneS` at `.L7` after the shift (`b7b`): `out[i]` (region 1, R9 + R10), `point[i]` (region 2,
-  RDX + R10).
+- `oneS` at `.L7` after computing the byte index (`b7b`): `out[i]` (region 1, R9 + RCX),
+  `point[i]` (region 2, RDX + RCX).
 -/
 
 namespace NativeRustcVmX64.Layout.StackPoint
@@ -30,18 +30,18 @@ abbrev entryS : SState := frameS 48
 
 /-- At `.L5`: the frame, `out[i..i+2]` (R9 + R14 at offset `24`), `point[i..i+2]`. -/
 def pairS : SState :=
-  init [56, 32, 32] [(.rsp, .ptr 0 8)] [] []
+  init [56, 48, 48] [(.rsp, .ptr 0 8)] [] []
     [(.bin .add .W64 (.reg .r9) (.reg .r14), 1, 24), (.bin .add .W64 (.reg .rdx) (.reg .r14), 2, 24)]
 
-/-- At `.L7` after the shift: the frame, `out[i]` (R9 + R10), `point[i]` (RDX + R10). -/
+/-- At `.L7` after computing the byte index. -/
 def oneS : SState :=
-  init [56, 16, 16] [(.rsp, .ptr 0 8)] [] []
-    [(.bin .add .W64 (.reg .r9) (.reg .r10), 1, 0), (.bin .add .W64 (.reg .rdx) (.reg .r10), 2, 0)]
+  init [56, 24, 24] [(.rsp, .ptr 0 8)] [] []
+    [(.bin .add .W64 (.reg .r9) (.reg .rcx), 1, 0), (.bin .add .W64 (.reg .rdx) (.reg .rcx), 2, 0)]
 
-/-- `b7`'s shift. -/
-def b7a : List Directive := b7.take 2
+/-- `b7`'s byte-index calculation. -/
+def b7a : List Directive := b7.take 3
 /-- `b7`'s copy. -/
-def b7b : List Directive := b7.drop 2
+def b7b : List Directive := b7.drop 3
 
 /-- The pushed callee-saved registers' slots. -/
 def slots : List (Nat × Reg64) := [(40, .r15), (32, .r14), (24, .r12), (16, .rbx)]
@@ -91,7 +91,8 @@ public theorem b0_facts : (∀ p ∈ slots, p.1 + 8 ≤ 48 ∧
 
 public theorem b1_facts : keepsAll (midS 48) (after b1 (midS 48)) (freeRegs slots) = true ∧
     keepsRegs (midS 48) (after b1 (midS 48)) keepB = true ∧
-    (after b1 (midS 48)).reg .rax = some (.bin .add .W64 (.reg .r9) (.bin .shl .W64 (.reg .rcx) (.lit 4))) ∧
+    (after b1 (midS 48)).reg .rax = some (.bin .add .W64 (.reg .r9)
+      (.bin .mul .W64 (.bin .add .W64 (.reg .rcx) (.bin .mul .W64 (.reg .rcx) (.lit 2))) (.lit 8))) ∧
     (after b1 (midS 48)).flags.zf = some (.cmp .eq .W64 (.bin .and .W64 (.reg .rcx) (.reg .rcx)) (.lit 0)) := by
   decide +kernel
 
@@ -116,12 +117,14 @@ public theorem b4_facts : keepsAll (midS 48) (after b4 (midS 48)) (freeRegs slot
 
 public theorem b5_facts : keepsRegs pairS (after b5 pairS) (.rsp :: freeRegs slots) = true ∧
     keepsRegs pairS (after b5 pairS) (keepC ++ [.r11]) = true ∧
-    (∀ w ∈ (after b5 pairS).mem, w.r = 1 ∧ w.off + w.n ≤ 32) ∧
+    (∀ w ∈ (after b5 pairS).mem, w.r = 1 ∧ w.off + w.n ≤ 48) ∧
     (∀ i < 8, findWrite 1 (0 + i) (after b5 pairS).mem = some (.load 2 0 8, i)) ∧
     (∀ i < 8, findWrite 1 (0 + 8 + i) (after b5 pairS).mem = some (.load 2 (0 + 8) 8, i)) ∧
-    (∀ i < 8, findWrite 1 (16 + i) (after b5 pairS).mem = some (.load 2 16 8, i)) ∧
-    (∀ i < 8, findWrite 1 (16 + 8 + i) (after b5 pairS).mem = some (.load 2 (16 + 8) 8, i)) ∧
-    (after b5 pairS).reg .r14 = some (.bin .add .W64 (.lit 32) (.reg .r14)) ∧
+    (∀ i < 8, findWrite 1 (0 + 16 + i) (after b5 pairS).mem = some (.load 2 (0 + 16) 8, i)) ∧
+    (∀ i < 8, findWrite 1 (24 + i) (after b5 pairS).mem = some (.load 2 24 8, i)) ∧
+    (∀ i < 8, findWrite 1 (24 + 8 + i) (after b5 pairS).mem = some (.load 2 (24 + 8) 8, i)) ∧
+    (∀ i < 8, findWrite 1 (24 + 16 + i) (after b5 pairS).mem = some (.load 2 (24 + 16) 8, i)) ∧
+    (after b5 pairS).reg .r14 = some (.bin .add .W64 (.lit 48) (.reg .r14)) ∧
     (after b5 pairS).reg .r10 = some (.bin .add .W64 (.lit 2) (.reg .r10)) ∧
     (after b5 pairS).flags.zf = some (.cmp .eq .W64 (.reg .r11) (.bin .add .W64 (.lit 2) (.reg .r10))) := by
   decide +kernel
@@ -131,16 +134,21 @@ public theorem b6_facts : keepsAll (midS 48) (after b6 (midS 48)) (freeRegs slot
     (after b6 (midS 48)).flags.zf = some (.cmp .eq .W8 (.bin .and .W8 (.reg .rcx) (.lit 1)) (.lit 0)) := by
   decide +kernel
 
+@[expose] public def oddOffset : Sym :=
+  let k : Sym := .bin .shl .W64 (.reg .r10) (.lit 3)
+  .bin .add .W64 k (.bin .mul .W64 k (.lit 2))
+
 public theorem b7a_facts : keepsAll (midS 48) (after b7a (midS 48)) (freeRegs slots) = true ∧
-    keepsRegs (midS 48) (after b7a (midS 48)) keepC = true ∧
-    (after b7a (midS 48)).reg .r10 = some (.bin .shl .W64 (.reg .r10) (.lit 4)) := by
+    keepsRegs (midS 48) (after b7a (midS 48)) [.rdx, .rsi, .rdi, .r8, .r9, .rbx, .rax] = true ∧
+    (after b7a (midS 48)).reg .rcx = some oddOffset := by
   decide +kernel
 
 public theorem b7b_facts : keepsRegs oneS (after b7b oneS) (.rsp :: freeRegs slots) = true ∧
     keepsRegs oneS (after b7b oneS) [.rsi, .rdi, .r8, .r9, .rbx, .rax] = true ∧
-    (∀ w ∈ (after b7b oneS).mem, w.r = 1 ∧ w.off + w.n ≤ 16) ∧
+    (∀ w ∈ (after b7b oneS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
     (∀ i < 8, findWrite 1 (0 + i) (after b7b oneS).mem = some (.load 2 0 8, i)) ∧
-    (∀ i < 8, findWrite 1 (0 + 8 + i) (after b7b oneS).mem = some (.load 2 (0 + 8) 8, i)) := by
+    (∀ i < 8, findWrite 1 (0 + 8 + i) (after b7b oneS).mem = some (.load 2 (0 + 8) 8, i)) ∧
+    (∀ i < 8, findWrite 1 (0 + 16 + i) (after b7b oneS).mem = some (.load 2 (0 + 16) 8, i)) := by
   decide +kernel
 
 public theorem b8_call : keepsRegs (midS 48) (after b8 (midS 48)) (freeRegs slots) = true ∧

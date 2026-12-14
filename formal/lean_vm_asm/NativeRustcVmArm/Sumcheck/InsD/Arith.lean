@@ -7,9 +7,9 @@ public import NativeRustcVm.Transcript.Frame
 /-!
 # `ins_d`'s index arithmetic (AArch64)
 
-rustc reduces an index `k` modulo `230` by multiplying `k / 2` by `magic` and keeping the high half
-shifted by `4` (`q230`, the quotient); every index `ins_d` reduces is below `230`, so the quotient
-is `0` (`q230_eval`). Hence the addresses the blocks compute are the words' (`scanAddr_eval`,
+rustc reduces an index `k` modulo `226` by multiplying `k` by `magic` and keeping the high half
+shifted by `7` (`q226`, the quotient); every index `ins_d` reduces is below `226`, so the quotient
+is `0` (`q226_eval`). Hence the addresses the blocks compute are the words' (`scanAddr_eval`,
 `loadAddr_eval`, `storeAddr_eval`, `endAddr_eval`).
 -/
 
@@ -40,21 +40,20 @@ theorem sub_zero' (x : BitVec 64) : BinOp.apply .sub .W64 x 0 = x := by
 
 variable [Labels] {env : Env}
 
-theorem q230_eval (h8 : env.regs .X8 = BitVec.ofNat 64 magic) {x : Sym}
-    (hx : (x.eval env).toNat < 230) : (q230 x).eval env = 0 := by
-  show UnOp.apply (.ubfm 4 63) .W64 (BinOp.apply .umulh .W64
-    (UnOp.apply (.ubfm 1 63) .W64 (x.eval env)) (env.regs .X8)) = 0
+theorem q226_eval (h8 : env.regs .X8 = BitVec.ofNat 64 magic) {x : Sym}
+    (hx : (x.eval env).toNat < 226) : (q226 x).eval env = 0 := by
+  show UnOp.apply (.ubfm 7 63) .W64 (BinOp.apply .umulh .W64 (x.eval env) (env.regs .X8)) = 0
   apply BitVec.eq_of_toNat_eq
   simp only [UnOp.apply, low_W64, ext_W64]
   rw [evalUBFM_lsr _ (by decide), BitVec.toNat_ushiftRight, umulh_toNat, h8,
-    evalUBFM_lsr _ (by decide), BitVec.toNat_ushiftRight, BitVec.toNat_ofNat]
+    BitVec.toNat_ofNat]
   simp only [magic, Nat.shiftRight_eq_div_pow]
   rw [show (0 : BitVec 64).toNat = 0 from rfl]
   omega
 
-theorem reg_lt {r : XReg} {j : Nat} (h : env.regs r = BitVec.ofNat 64 j) (hj : j < 230) :
-    ((Sym.reg r).eval env).toNat < 230 := by
-  show (env.regs r).toNat < 230
+theorem reg_lt {r : XReg} {j : Nat} (h : env.regs r = BitVec.ofNat 64 j) (hj : j < 226) :
+    ((Sym.reg r).eval env).toNat < 226 := by
+  show (env.regs r).toNat < 226
   rw [h, BitVec.toNat_ofNat]
   omega
 
@@ -69,11 +68,11 @@ theorem off_eq {p : BitVec 64} {o : Nat} {v : BitVec 64} (h : v.toNat = (p.toNat
   omega
 
 theorem scanAddr_eval (h8 : env.regs .X8 = BitVec.ofNat 64 magic) {p : BitVec 64} {j : Nat}
-    (hj : j < 230) (h0 : env.regs .X0 = p) (h9 : env.regs .X9 = BitVec.ofNat 64 j) :
+    (hj : j < 226) (h0 : env.regs .X0 = p) (h9 : env.regs .X9 = BitVec.ofNat 64 j) :
     scanAddr.eval env = off p (8 * j) + BitVec.ofInt 64 0 := by
-  have hq := q230_eval h8 (x := .reg .X9) (reg_lt h9 (by omega))
+  have hq := q226_eval h8 (x := .reg .X9) (reg_lt h9 (by omega))
   have he := ext3_toNat (env := env) (.reg .X9)
-  show BinOp.apply .add .W64 (BinOp.apply .add .W64 (BinOp.apply .mul .W64 ((q230 (.reg .X9)).eval env)
+  show BinOp.apply .add .W64 (BinOp.apply .add .W64 (BinOp.apply .mul .W64 ((q226 (.reg .X9)).eval env)
     (env.regs .X10)) (env.regs .X0)) ((ext3 (.reg .X9)).eval env) = _
   apply off_eq
   rw [hq]
@@ -83,15 +82,15 @@ theorem scanAddr_eval (h8 : env.regs .X8 = BitVec.ofNat 64 magic) {p : BitVec 64
   omega
 
 theorem loadAddr_eval (h8 : env.regs .X8 = BitVec.ofNat 64 magic) {p : BitVec 64} {T j : Nat}
-    (hj : 1 ≤ j) (hjT : j ≤ T) (hT : T < 230)
+    (hj : 1 ≤ j) (hjT : j ≤ T) (hT : T < 226)
     (h13 : env.regs .X13 = off p (8 * (T - 1)))
     (h14 : env.regs .X14 = BitVec.ofNat 64 (j - 1))
     (h11 : env.regs .X11 = BitVec.ofNat 64 (2 ^ 64 - (T - j))) :
     loadAddr.eval env = off (off p (8 * (j - 1))) 0 + BitVec.ofInt 64 0 := by
-  have hq := q230_eval h8 (x := .reg .X14) (reg_lt h14 (by omega))
+  have hq := q226_eval h8 (x := .reg .X14) (reg_lt h14 (by omega))
   have he := ext3_toNat (env := env) (.reg .X11)
   show BinOp.apply .add .W64 (BinOp.apply .add .W64 (BinOp.apply .mul .W64
-    ((q230 (.reg .X14)).eval env) (env.regs .X15)) (env.regs .X13)) ((ext3 (.reg .X11)).eval env) = _
+    ((q226 (.reg .X14)).eval env) (env.regs .X15)) (env.regs .X13)) ((ext3 (.reg .X11)).eval env) = _
   apply off_eq
   rw [hq]
   simp only [Sym.eval, h11, BitVec.toNat_ofNat] at he
@@ -100,12 +99,12 @@ theorem loadAddr_eval (h8 : env.regs .X8 = BitVec.ofNat 64 magic) {p : BitVec 64
   omega
 
 theorem storeAddr_eval (h8 : env.regs .X8 = BitVec.ofNat 64 magic) {p : BitVec 64} {j : Nat}
-    (hj : 1 ≤ j) (hj' : j < 230) (h12 : env.regs .X12 = off p (8 * j))
+    (hj : 1 ≤ j) (hj' : j < 226) (h12 : env.regs .X12 = off p (8 * j))
     (h16 : env.regs .X16 = BitVec.ofNat 64 j) :
     storeAddr.eval env = off (off p (8 * (j - 1))) 0 + BitVec.ofInt 64 8 := by
-  have hq := q230_eval h8 (x := .reg .X16) (reg_lt h16 (by omega))
+  have hq := q226_eval h8 (x := .reg .X16) (reg_lt h16 (by omega))
   show BinOp.apply .add .W64 (env.regs .X12) (UnOp.apply (.memExtend ⟨.UXTX, .E0⟩) .W64
-    (BinOp.apply .mul .W64 ((q230 (.reg .X16)).eval env) (env.regs .X15))) = _
+    (BinOp.apply .mul .W64 ((q226 (.reg .X16)).eval env) (env.regs .X15))) = _
   rw [hq]
   rw [mul_zero_left, show UnOp.apply (.memExtend ⟨.UXTX, .E0⟩) .W64 0 = 0 by decide]
   apply BitVec.eq_of_toNat_eq
@@ -115,12 +114,12 @@ theorem storeAddr_eval (h8 : env.regs .X8 = BitVec.ofNat 64 magic) {p : BitVec 6
   omega
 
 theorem endAddr_eval (h8 : env.regs .X8 = BitVec.ofNat 64 magic) {p : BitVec 64} {i : Nat}
-    (hi : i < 230) (h0 : env.regs .X0 = p) (h9 : env.regs .X9 = BitVec.ofNat 64 i) :
+    (hi : i < 226) (h0 : env.regs .X0 = p) (h9 : env.regs .X9 = BitVec.ofNat 64 i) :
     endAddr.eval env = off (off p (8 * i)) 0 + BitVec.ofInt 64 0 := by
-  have hq := q230_eval h8 (x := .reg .X9) (reg_lt h9 (by omega))
+  have hq := q226_eval h8 (x := .reg .X9) (reg_lt h9 (by omega))
   show BinOp.apply .add .W64 (env.regs .X0) (UnOp.apply (.memExtend ⟨.UXTX, .E3⟩) .W64
-    (BinOp.apply .sub .W64 (env.regs .X9) (BinOp.apply .mul .W64 ((q230 (.reg .X9)).eval env)
-      (BitVec.ofNat 64 230)))) = _
+    (BinOp.apply .sub .W64 (env.regs .X9) (BinOp.apply .mul .W64 ((q226 (.reg .X9)).eval env)
+      (BitVec.ofNat 64 226)))) = _
   rw [hq, mul_zero_left, sub_zero']
   apply off_eq
   have he := memExtend3_toNat (env.regs .X9)

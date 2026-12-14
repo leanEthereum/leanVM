@@ -3,11 +3,7 @@ module
 public import NativeRustcVmX64.Whir.WhirLevels.Steps
 
 /-!
-# `whir_levels`: `None` returned (x86-64)
-
-`none_exit`: at `NativeRustcVmX64.Vm.WhirLevels.label_5` (`b7`) from a state of the frame (RSP at offset `8`) where the run
-rejects, `0` in AL, the registers restored, `ret`. `changes`: the frame's changes are the
-contract's.
+# `whir_levels`: return the final call's verdict, or set AL to zero on rejection
 -/
 
 namespace NativeRustcVmX64.Whir.Levels.WL
@@ -43,34 +39,53 @@ theorem changes {m0 d : MachineData} {o : Nat} (hf : Fr m0 o d) :
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat} {k0 : Nat}
 
-/-- **`None` returned** at `NativeRustcVmX64.Vm.WhirLevels.label_5`. -/
-theorem none_exit (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate)
-    {st : MachineState} (hf : Fr m0 8 st.data) (hpc : st.pc = Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b7Offset))
-    (hnone : runAll s0 levels b claim m0 = none) :
+/-- The shared epilogue keeps AL and the result transcript. -/
+theorem return_exit (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate)
+    {st : MachineState} (hf : Fr m0 96 st.data)
+    (hpc : st.pc = Host.addrOf (k0 + b10Offset))
+    (hok : OkAl st.data (runAll s0 levels b claim m0).isSome)
+    (ht : NextAt st.data.dmem (tA m0) a (runAll s0 levels b claim m0)) :
     Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
   have hwf := c.wf (d := st.data) (rest := []) (ret := 0) hf.frame.kept (by simp)
     (List.pairwise_singleton _ _)
-  have hm : Match (frameEnv m0 st.data 112 [] (fun _ ↦ 0) 0) retS st.data :=
+  have hm : Match (frameEnv m0 st.data 144 [] (fun _ ↦ 0) 0) popS st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hf.frame.rsp_eval, trivial⟩ trivial trivial trivial
-  refine exec_at (infix_of b7_in_code (by simp [b7]) hp) exit_b7 hwf nofun hpc hm
+  refine exec_at (infix_of b10_in_code (by simp [b10]) hp) exit_b10 hwf nofun hpc hm
     fun st' hm' hpc' ↦ ?_
-  obtain ⟨hepi, hmem, hrax⟩ := ok_b7
+  obtain ⟨hepi, hmem, hrax⟩ := ok_b10
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue hf.frame hwf hm' hepi
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf hmem
+  have hal : reg st'.data .rax = reg st.data .rax := hm'.regs .rax _ hrax
   simp only [PcOk, Sym.eval] at hpc'
   refine .done _ ⟨hpc'.trans (hf.frame.load_ret c.stack frame_le), hrsp, ?_, ?_, ?_, hsv⟩
-  · show boolRet st'.data = _
-    rw [boolRet, show reg st'.data .rax = _ from hm'.regs .rax _ hrax]
-    simp only [runAll] at hnone ⊢
-    rw [hnone]
-    rfl
-  · intro x s' h
-    simp only [runAll] at hnone
-    rw [hnone] at h
-    cases h
+  · unfold OkAl boolRet at hok ⊢
+    rw [hal]
+    exact hok
+  · rw [hd]; exact ht
   · rw [show ChangesIn m0 st'.data whirLevelsStack _ ↔ ChangesIn m0 st.data whirLevelsStack _ by
       unfold ChangesIn; rw [hd]]
     exact changes hf
+
+/-- Rejecting branches zero AL before joining the shared epilogue. -/
+theorem none_exit (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate)
+    {st : MachineState} (hf : Fr m0 40 st.data)
+    (hpc : st.pc = Host.addrOf (k0 + b7Offset)) (hnone : runAll s0 levels b claim m0 = none) :
+    Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
+  have hwf := c.wf (d := st.data) (rest := []) (ret := 0) hf.frame.kept (by simp)
+    (List.pairwise_singleton _ _)
+  have hm : Match (frameEnv m0 st.data 144 [] (fun _ ↦ 0) 0) bodyS st.data :=
+    match_ofMachine ⟨rfl, trivial⟩ ⟨hf.frame.rsp_eval, trivial⟩ trivial trivial trivial
+  refine exec_at (infix_of b7_in_code (by simp [b7]) hp) exit_b7 hwf nofun hpc hm
+    fun st' hm' hpc' ↦ ?_
+  obtain ⟨hmid, hmem, hrax⟩ := ok_b7
+  have hd := hm'.dmem_eq hwf hmem
+  have hf' : Fr m0 96 st'.data :=
+    ⟨Frame.of_block hf.frame hwf hm' hmid slots_le, by rw [Sm, hd]; exact hf.same⟩
+  refine return_exit hp c hf' (hpc'.trans (hp.label label_7_at)) ?_ ?_
+  · unfold OkAl boolRet
+    rw [show reg st'.data .rax = 0 from hm'.regs .rax _ hrax, hnone]
+    rfl
+  · simp [hnone, NextAt]
 
 end
 

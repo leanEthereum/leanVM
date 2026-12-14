@@ -15,6 +15,18 @@ open NativeRustcArm (dataAt)
 
 set_option Elab.async false
 
+public theorem data_zero :
+    dataAt (itemLabel .zero) Vm.rodata = some (Item.bytes .zero) := by
+  decide +kernel
+
+public theorem data_yInv :
+    dataAt (itemLabel .yInv) Vm.rodata = some (Item.bytes .yInv) := by
+  decide +kernel
+
+public theorem data_rmfeEmbed :
+    dataAt (itemLabel .rmfeEmbed) Vm.rodata = some (Item.bytes .rmfeEmbed) := by
+  decide +kernel
+
 public theorem data_rmfeProject :
     dataAt (itemLabel .rmfeProject) Vm.rodata = some (Item.bytes .rmfeProject) := by
   decide +kernel

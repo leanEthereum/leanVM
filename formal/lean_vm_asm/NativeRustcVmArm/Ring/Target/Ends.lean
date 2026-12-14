@@ -1,161 +1,81 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.EWMul.Names
-public import NativeRustcVmArm.Code.Vm.EWSqIter.Names
-public import NativeRustcVmArm.Code.Vm.PolyEval.Names
-public import NativeRustcVmArm.Ring.Target.ChainB
-
-/-!
-# `ring_target`: the sum, the last turn, the epilogue
-
-From `M_7` in X0, X1 (`b33`): the sum `M_1 + … + M_7` into X20, X19 and `P_0` (`poly_eval`),
-`T_0` (`b34`), `M_0` (`b35`), the result `M_0 + (M_1 + … + M_7)` returned (`b36`): `ringTarget`.
--/
+public import NativeRustcVmArm.Ring.Target.Chain
+public import NativeRustcVmArm.Ring.Target.Images
 
 namespace NativeRustcVmArm.Ring.Target
 
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Ring
 open NativeRustcVmArm.Vm.RingTarget
 
+@[expose] public section
+
+abbrev regs3 (m : MachineData) (a b c : XReg) : EW :=
+  ⟨m.regs.getXReg a, m.regs.getXReg b, m.regs.getXReg c⟩
+abbrev accA (m : MachineData) := regs3 m .X21 .X22 .X23
+abbrev accB (m : MachineData) := regs3 m .X24 .X25 .X26
+
+end
+
 public section
 
-variable {m0 : MachineData}
+variable {m0 m : MachineData}
 
-instance : Std.Associative (α := EW) (· + ·) := ⟨EW.add_assoc'⟩
-instance : Std.Commutative (α := EW) (· + ·) := ⟨EW.add_comm'⟩
+theorem prod_load {x : EW} (h : NativeRustcVm.EWAt m.dmem (atF m0 0) x) :
+    (envT m0 m).load 0 0 8 = x.c0.toBitVec ∧ (envT m0 m).load 0 8 8 = x.c1.toBitVec ∧
+      (envT m0 m).load 0 16 8 = x.c2.toBitVec := KeccakGkr.load_ew (env := envT m0 m) (r := 0) (o := 0) h
 
-/-- **The result**: `M_0 + (M_1 + … + M_7)` is `ringTarget`. -/
-theorem result_eq : mV m0 0 + sV m0 = ringTarget (sl m0) (fl m0) (gl m0) := by
+theorem result_eq : prod m0 0 + ((prod m0 1 + (prod m0 2 + prod m0 3)) +
+    ((prod m0 4 + prod m0 5) + (prod m0 6 + prod m0 7))) = ringTarget (sl m0) (fl m0) (gl m0) := by
   rw [ringTarget_eq]
-  show _ = 0 + mV m0 7 + mV m0 6 + mV m0 5 + mV m0 4 + mV m0 3 + mV m0 2 + mV m0 1 + mV m0 0
-  rw [EW.zero_add', sV]
+  change _ = 0 + prod m0 7 + prod m0 6 + prod m0 5 + prod m0 4 + prod m0 3 + prod m0 2 + prod m0 1 + prod m0 0
+  rw [EW.zero_add']
+  let _ : Std.Associative (fun a b : EW ↦ a + b) := ⟨EW.add_assoc'⟩
+  let _ : Std.Commutative (fun a b : EW ↦ a + b) := ⟨EW.add_comm'⟩
   ac_rfl
 
-theorem tv_s0 : tv m0 sI = tv m0 (mI 1) ^^^ (tv m0 (mI 2) ^^^ (tv m0 (mI 3) ^^^ (tv m0 (mI 4) ^^^
-    (tv m0 (mI 5) ^^^ (tv m0 (mI 6) ^^^ tv m0 (mI 7)))))) := rfl
-
-theorem tv_s1 : tv m0 (sI + 1) = tv m0 (mI 1 + 1) ^^^ (tv m0 (mI 2 + 1) ^^^ (tv m0 (mI 3 + 1) ^^^
-    (tv m0 (mI 4 + 1) ^^^ (tv m0 (mI 5 + 1) ^^^ (tv m0 (mI 6 + 1) ^^^ tv m0 (mI 7 + 1)))))) := rfl
-
-theorem eval_eor [Labels] (env : Env) (a b : Sym) :
-    Sym.eval env (.bin .eor .W64 a b) = Sym.eval env a ^^^ Sym.eval env b := by
-  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-
-/-- A location's value from the description. -/
-theorem Holds.ev [Labels] {rs : List (BitVec 64 × Nat)} {V : Nat → UInt64}
-    {D : List (Sym × Nat)} {m : MachineData} (hH : Holds rs V D m) {s : Sym} {n : Nat}
-    (h : D.contains (s, n) = true) : s.eval (Env.ofMachine m rs) = (V n).toBitVec := by
-  rw [← hH _ (List.contains_iff_mem.mp h)]
-  rfl
-
-theorem sD_regs : ∀ p ∈ sD, ∃ r, p.1 = .reg r ∧ calleeSaved r = true := by
-  intro p hp
-  simp only [sD, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl
-  · exact ⟨_, rfl, rfl⟩
-  · exact ⟨_, rfl, rfl⟩
-
-/-- **The sum** `b33` computes into X20, X19. -/
-theorem sum_holds [Labels] {m st : MachineData} {S' : SState}
-    (hH : Holds (rsT m0) (tv m0) ((.reg .X0, mI 7) :: (.reg .X1, mI 7 + 1) :: K32) m)
-    (hm1 : Match (Env.ofMachine m (rsT m0)) S' st)
-    (h20 : S'.reg .X20 = some (.bin .eor .W64 (.load 0 8 8) (.bin .eor .W64 (.reg .X19)
-      (.bin .eor .W64 (.reg .X25) (.bin .eor .W64 (.reg .X28) (.bin .eor .W64 (.reg .X21)
-        (.bin .eor .W64 (.reg .X22) (.reg .X0))))))))
-    (h19 : S'.reg .X19 = some (.bin .eor .W64 (.reg .X26) (.bin .eor .W64 (.reg .X24)
-      (.bin .eor .W64 (.reg .X27) (.bin .eor .W64 (.reg .X29) (.bin .eor .W64 (.reg .X20)
-        (.bin .eor .W64 (.reg .X23) (.reg .X1)))))))) :
-    Holds (rsT m0) (tv m0) sD st := by
-  intro p hp
-  simp only [sD, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl
-  · show st.regs.getXReg .X20 = tv m0 sI
-    apply UInt64.toBitVec_inj.mp
-    rw [hm1.regs .X20 _ h20]
-    simp only [eval_eor]
-    rw [Holds.ev hH (s := .load 0 8 8) (n := mI 1) (by decide),
-      Holds.ev hH (s := .reg .X19) (n := mI 2) (by decide),
-      Holds.ev hH (s := .reg .X25) (n := mI 3) (by decide),
-      Holds.ev hH (s := .reg .X28) (n := mI 4) (by decide),
-      Holds.ev hH (s := .reg .X21) (n := mI 5) (by decide),
-      Holds.ev hH (s := .reg .X22) (n := mI 6) (by decide),
-      Holds.ev hH (s := .reg .X0) (n := mI 7) (by decide), tv_s0]
-    simp only [UInt64.toBitVec_xor]
-  · show st.regs.getXReg .X19 = tv m0 (sI + 1)
-    apply UInt64.toBitVec_inj.mp
-    rw [hm1.regs .X19 _ h19]
-    simp only [eval_eor]
-    rw [Holds.ev hH (s := .reg .X26) (n := mI 1 + 1) (by decide),
-      Holds.ev hH (s := .reg .X24) (n := mI 2 + 1) (by decide),
-      Holds.ev hH (s := .reg .X27) (n := mI 3 + 1) (by decide),
-      Holds.ev hH (s := .reg .X29) (n := mI 4 + 1) (by decide),
-      Holds.ev hH (s := .reg .X20) (n := mI 5 + 1) (by decide),
-      Holds.ev hH (s := .reg .X23) (n := mI 6 + 1) (by decide),
-      Holds.ev hH (s := .reg .X1) (n := mI 7 + 1) (by decide), tv_s1]
-    simp only [UInt64.toBitVec_xor]
-
-variable [Host] {k : Nat}
-
-/-- **The epilogue** (`b36`): `M_0 + (M_1 + … + M_7)` returned. -/
-theorem stepExit (h : P m0) {i : Nat} (hk : b36.IsInfixAt Host.prog i) {m : MachineData}
-    (hst : St m0 ((.reg .X0, mI 0) :: (.reg .X1, mI 0 + 1) :: sD) m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ RingTargetPost m0 st.data)
-      ⟨m, Host.addrOf i⟩ := by
-  have hwf := envT_wf h hst.fr
-  refine exec_then hk run_b36 hwf (matchT2 hst.fr h) fun st hm1 hpc ↦ ?_
-  obtain ⟨hret, hsaved⟩ := hst.fr.exit hm1 hwf (by decide)
-  have hpc' : st.pc = retOf m0 := by simp only [PcOk] at hpc; rw [hpc, hret]
-  refine .done _ ⟨hpc', ?_, ?_, hsaved⟩
-  · have e0 : st.data.regs.getXReg .X0 = (mV m0 0 + sV m0).c0 := by
-      apply UInt64.toBitVec_inj.mp
-      rw [hm1.regs .X0 _ rfl]
-      simp only [eval_eor]
-      rw [Holds.ev hst.hd (s := .reg .X0) (n := mI 0) (by decide),
-        Holds.ev hst.hd (s := .reg .X20) (n := sI) (by decide)]
-      rfl
-    have e1 : st.data.regs.getXReg .X1 = (mV m0 0 + sV m0).c1 := by
-      apply UInt64.toBitVec_inj.mp
-      rw [hm1.regs .X1 _ rfl]
-      simp only [eval_eor]
-      rw [Holds.ev hst.hd (s := .reg .X1) (n := mI 0 + 1) (by decide),
-        Holds.ev hst.hd (s := .reg .X19) (n := sI + 1) (by decide)]
-      rfl
-    show (⟨st.data.regs.getXReg .X0, st.data.regs.getXReg .X1⟩ : EW) = _
-    rw [e0, e1]
-    exact result_eq
-  · have hd : st.data.dmem = m.dmem := hm1.dmem_eq hwf rfl
-    intro p hp
-    rw [hd]
-    refine hst.fr.same p fun h ↦ hp ?_
-    rcases h with h | h
-    · exact .inr h
-    · exact h.elim
-
-/-- **The sum and the last turn** (`b33` to `b36`). -/
-theorem chainC (hp : Placed code k) (h : P m0)
-    (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
-    (hpoly : Spec (Labels.label NativeRustcVmArm.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {m : MachineData}
-    (hst : St m0 ((.reg .X0, mI 7) :: (.reg .X1, mI 7 + 1) :: K32) m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ RingTargetPost m0 st.data)
-      ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.RingTarget.b33Offset)⟩ := by
-  refine polyStep h hpoly (hb b33_in_code (by simp [b33]) hp) run_b33
-    hst.ptr (matchT2 hst.fr h) rfl
-    (by decide) (D' := f0D) (by decide) (by decide) rfl rfl (by decide)
-    (by decide) (hrP 0 (by decide)) (E := sD) sD_regs
-    (fun _ hm1 ↦ sum_holds hst.hd hm1 rfl rfl) fun m hst ↦ ?_
-  rw [show k + NativeRustcVmArm.Vm.RingTarget.b33Offset + b33.length = k + NativeRustcVmArm.Vm.RingTarget.b34Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.RingTarget.b33_next]]
-  refine sqStep h hsq (hb b34_in_code (by simp [b34]) hp) run_b34
-    hst.ptr (matchT2 hst.fr h) rfl
-    (by decide) (D' := sD ++ f0D) (by decide) (by decide) rfl (by decide) (by decide)
-    (by decide) (hrT 0 (by decide)) fun m hst ↦ ?_
-  rw [show k + NativeRustcVmArm.Vm.RingTarget.b34Offset + b34.length = k + NativeRustcVmArm.Vm.RingTarget.b35Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.RingTarget.b34_next]]
-  refine mulStep h hmul (hb b35_in_code (by simp [b35]) hp) run_b35
-    hst.ptr (matchT2 hst.fr h) rfl
-    (by decide) (D' := sD) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (hrM 0 (by decide)) fun m hst ↦ ?_
-  rw [show k + NativeRustcVmArm.Vm.RingTarget.b35Offset + b35.length = k + NativeRustcVmArm.Vm.RingTarget.b36Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.RingTarget.b35_next]]
-  exact stepExit h (hb b36_in_code (by simp [b36]) hp) hst
+theorem step_exit [Host] {k : Nat} (hp : Placed code k) (h : P m0) (b : EvalCtx m0 m)
+    (hv : NativeRustcVm.EWAt m.dmem (atF m0 0) (prod m0 0))
+    (ha : accA m = (prod m0 1 + (prod m0 2 + prod m0 3)) +
+      ((prod m0 4 + prod m0 5) + (prod m0 6 + prod m0 7))) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ RingTargetPost m0 st.data) ⟨m,Host.addrOf (k+b35Offset)⟩ := by
+  let env := Env.ofMachine m [(fb m0,1712),(oA m0,24)]
+  have hap := apart_frame h.hN (by decide : 1712 ≤ ringTargetStack) h.os
+  have hwf : env.WF := Env.wf_of ⟨⟨fun i hi ↦ b.fr.kept _ (h.frame.1 i hi),h.frame.2⟩,
+    ⟨fun i hi ↦ b.fr.kept _ (h.o.1 i hi),h.o.2⟩,trivial⟩ (List.pairwise_pair.mpr hap.symm)
+  have hm : Match env exitT m :=
+    match_ofMachine ⟨rfl,fun _ ↦ frame_aligned h.st (by decide : 1712 ≤ ringTargetStack) (by decide),
+      rfl,fun he ↦ False.elim (by contradiction),trivial⟩
+      (by simpa [Sym.eval] using b.fr.sp) ⟨by simpa [Sym.eval,Env.ofMachine_regs] using b.x19,trivial⟩ trivial trivial trivial
+  refine exec_then (hb b35_in_code (by decide) hp) run_b35 hwf hm fun st hm' hpc ↦ ?_
+  obtain ⟨hr,hs⟩ := b.fr.exit hm' hwf (by decide)
+  refine .done _ ⟨hpc.trans hr,?_,?_,hs⟩
+  · have hs := KeccakGkr.Match.ewAt_write hm' (r := 1) (o := 0) (b := oA m0) (sz := 24) rfl (by decide)
+      (v0 := .bin .eor .W64 (.load 0 0 8) (.reg .X21))
+      (v1 := .bin .eor .W64 (.load 0 8 8) (.reg .X22))
+      (v2 := .bin .eor .W64 (.load 0 16 8) (.reg .X23))
+      (fun i hi ↦ by interval_cases i <;> rfl) (fun i hi ↦ by interval_cases i <;> rfl)
+      (fun i hi ↦ by interval_cases i <;> rfl)
+    have hl := KeccakGkr.load_ew (env := env) (r := 0) (o := 0) hv
+    have he : NativeRustcVm.EWAt st.data.dmem (oA m0) (prod m0 0 + accA m) := by
+      have hreg (r : XReg) : env.regs r = (m.regs.getXReg r).toBitVec := rfl
+      simpa only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64, hreg, EW.add_def, accA, regs3,
+        hl.1, hl.2.1, hl.2.2, NativeRustcVm.addr_add_zero, ← UInt64.toBitVec_xor,
+        UInt64.ofBitVec_toBitVec] using hs
+    rw [ha,result_eq] at he
+    exact he
+  · intro q hq
+    rw [hm'.get?_mem0 hwf ?_]
+    · exact b.fr.same q (fun hh ↦ hh.elim (fun h ↦ hq (.inr h)) False.elim)
+    · rintro ⟨w, hw, a, sz, ha, hlo, hhi⟩
+      have hw' : ∀ w ∈ ([⟨1,0,8,.bin .eor .W64 (.load 0 0 8) (.reg .X21)⟩,
+          ⟨1,16,8,.bin .eor .W64 (.load 0 16 8) (.reg .X23)⟩,
+          ⟨1,8,8,.bin .eor .W64 (.load 0 8 8) (.reg .X22)⟩] : List Write), w.r = 1 ∧ w.off+w.n ≤ 24 := by decide
+      obtain ⟨hr,hb⟩ := hw' _ hw
+      rw [hr] at ha
+      change some (oA m0,24) = some (a,sz) at ha
+      cases ha
+      exact hq (.inl ((Sym.inRange_iff h.o.2).2 ⟨by omega,by omega⟩))
 
 end
 

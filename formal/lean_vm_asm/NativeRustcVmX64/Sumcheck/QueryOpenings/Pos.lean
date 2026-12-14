@@ -94,7 +94,7 @@ theorem pos_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have L := lay hpre
   have hsp := L.sp
   have hsp8 := L.sp8
-  have hn : nQ m0 ≤ 230 := by
+  have hn : nQ m0 ≤ 226 := by
     have := pre_cap hpre; have := pre_size hpre; unfold queryCap at *; omega
   have hQl : Q.toList.length = nQ m0 := by simp [pre_size hpre]
   have hqj : j < Q.toList.length := by omega
@@ -131,7 +131,7 @@ theorem pos_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     (regA hm1 hR5 .rsi rfl).trans hI.rax
   have hrdx1 : reg st1.data .rdx = Q.toList[j].toBitVec :=
     (regA hm1 hR5 .rdx rfl).trans (load_ofMachine (r := 1) (o := 0) rfl (by rw [off_zero]; exact hqw))
-  have hkeepM : ∀ {ws : List UInt64}, ws.length ≤ 230 →
+  have hkeepM : ∀ {ws : List UInt64}, ws.length ≤ 226 →
       NativeRustcVm.WordsAt st.data.dmem (mwQ m0) ws → NativeRustcVm.WordsAt st1.data.dmem (mwQ m0) ws :=
     fun hl h ↦ words_keep h hs1 (by have := L.nwM; omega) fun q hq h' ↦ by
       have := hs1n q hq; have := L.sM; omega
@@ -159,7 +159,7 @@ theorem pos_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   rw [hins'] at hrax2 hws2
   have hR2 : ∀ q, (NativeRustcVm.InRange (mwQ m0) (8 * queryCap) q ∨
       NativeRustcVm.InRange (stackBelow st1.data insDStack) insDStack q) →
-      (mwQ m0).toNat ≤ q.toNat ∧ q.toNat < (mwQ m0).toNat + 1840 ∨
+      (mwQ m0).toNat ≤ q.toNat ∧ q.toNat < (mwQ m0).toNat + 1808 ∨
         (rspOf m0).toNat - 256 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 208 := by
     intro q hq
     rcases hq with hq | hq
@@ -179,7 +179,7 @@ theorem pos_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hs12 : ∀ q, (NativeRustcVm.InRange (fQ m0) 8 q ∨
       (NativeRustcVm.InRange (mwQ m0) (8 * queryCap) q ∨
         NativeRustcVm.InRange (stackBelow st1.data insDStack) insDStack q)) →
-      (mwQ m0).toNat ≤ q.toNat ∧ q.toNat < (mwQ m0).toNat + 1840 ∨
+      (mwQ m0).toNat ≤ q.toNat ∧ q.toNat < (mwQ m0).toNat + 1808 ∨
         (rspOf m0).toNat - 256 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 200 := by
     intro q hq
     rcases hq with hq | hq
@@ -259,7 +259,7 @@ theorem pos_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     Eventually (step1 Host.exe)
       (fun st' ↦ st'.pc = Host.addrOf (k + b11Offset) ∧ At11 a s Q m0 root st'.data) st := by
   have L := lay hpre
-  have hn : nQ m0 ≤ 230 := by
+  have hn : nQ m0 ≤ 226 := by
     have := pre_cap hpre; have := pre_size hpre; unfold queryCap at *; omega
   rcases hpc with ⟨hpc, hn0⟩ | ⟨hpc, hn0⟩
   · -- `b4`, the loop, `b7`.

@@ -106,7 +106,7 @@ theorem WhirIn.sub {m : MachineData} {a : BitVec 64} {N o n S : Nat} (h : WhirIn
 
 /-- A slice inside an argument: readable and apart from the stack. -/
 theorem WhirIn.sliceOk {m : MachineData} {a : BitVec 64} {N o S : Nat} {n : BitVec 64}
-    (h : WhirIn m a N S) (hle : o + 16 * n.toNat ≤ N) :
+    (h : WhirIn m a N S) (hle : o + 24 * n.toNat ≤ N) :
     SliceOk m (a + BitVec.ofNat 64 o) n S :=
   WhirIn.sub h hle
 

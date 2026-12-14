@@ -7,18 +7,27 @@ use crate::data::{TABLE_CLAIM_COUNT, TABLES, WIDTH_CAP};
 use crate::field::{EW, ONE, ZERO, dot, multilinear_eval, powers};
 use crate::gkr::N_TREES;
 use crate::layout::{
-    FormBuf, LayoutW, MEMORY_0, MEMORY_1, N_TABLES, constraints_w, evaluate, global_column_base, is_virtual_column,
+    FormBuf, LayoutW, MAX_TABLE_LOG, MEMORY_0, MEMORY_1, MEMORY_2, N_TABLES, constraints_w, evaluate,
+    global_column_base, is_virtual_column,
 };
 use crate::stack::{CLAIM_CAP, ClaimsW, push_claim};
-use crate::transcript::{TState, grinding_bits, require};
+use crate::transcript::{TState, require};
 
 /// `tablePointCap`: a table's point, at most `30` coordinates.
-pub const TABLE_POINT_CAP: usize = 30;
-/// The constraints of every table (`JUMP`'s two).
-const N_CONSTRAINTS: usize = 2;
+pub const TABLE_POINT_CAP: usize = MAX_TABLE_LOG;
+/// One batch coefficient for every table constraint, in table order.
+const N_CONSTRAINTS: usize = {
+    let mut total = 0;
+    let mut i = 0;
+    while i < N_TABLES {
+        total += TABLES[i].n_constraints;
+        i += 1;
+    }
+    total
+};
 
-// Four bus claims and two public input claims precede stack opening.
-const _: () = assert!(4 + TABLE_CLAIM_COUNT + 2 <= CLAIM_CAP);
+// Five bus claims and three public input claims precede stack opening.
+const _: () = assert!(5 + TABLE_CLAIM_COUNT + 3 <= CLAIM_CAP);
 
 /// `EvalsAt`'s entry: a table's point and its evaluations.
 #[repr(C)]
@@ -104,8 +113,6 @@ fn table_sumcheck(
 /// **Phase 4** (`tablePhase`): each table's point and evaluations into `evals`.
 #[inline(never)]
 pub fn table_phase(t: &mut TState, layout: &LayoutW, bus: &BusW, evals: &mut [TableEvalW; N_TABLES]) -> Option<()> {
-    let n_powers = N_CONSTRAINTS + N_TREES;
-    t.grind(grinding_bits(n_powers as u64 - 1))?;
     let xi = t.sample_challenge();
     let mut xi_powers = [ZERO; N_CONSTRAINTS + N_TREES];
     powers(xi, &mut xi_powers);
@@ -129,7 +136,7 @@ pub fn table_column_claims(evals: &[TableEvalW; N_TABLES], claims: &mut ClaimsW)
     Some(())
 }
 
-/// **Phase 5** (`publicInputPhase`): the two memory columns' claims at `(c, 0, …, 0)`, appended.
+/// **Phase 5** (`publicInputPhase`): the three memory columns' claims at `(c, 0, …, 0)`, appended.
 #[inline(never)]
 pub fn public_input_phase(t: &mut TState, layout: &LayoutW, public_input: &[u64; 4], claims: &mut ClaimsW) -> Option<()> {
     let public_challenge = t.sample_challenge();
@@ -141,5 +148,6 @@ pub fn public_input_phase(t: &mut TState, layout: &LayoutW, public_input: &[u64;
     let point = point.get_mut(..n)?;
     point[0] = public_challenge;
     push_claim(claims, MEMORY_0, point, limb(0))?;
-    push_claim(claims, MEMORY_1, point, limb(1))
+    push_claim(claims, MEMORY_1, point, limb(1))?;
+    push_claim(claims, MEMORY_2, point, ZERO)
 }

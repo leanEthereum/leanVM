@@ -7,7 +7,7 @@ public import NativeRustcVm.Top.Same
 # `verify_stacked_opening`: `whir_levels`' precondition (x86-64)
 
 At the call of `whir_levels` (`AtCall`): the frame (RSP at its base), the outputs, the `BasisW`'s
-words at the frame's `104`, the levels at `320`, WHIR's fresh state at the `WhirW`, the `WhirW`'s
+words at the frame's `288`, the levels at `368`, WHIR's fresh state at the `WhirW`, the `WhirW`'s
 address the stack argument, the arguments. `pre_of`: `whir_levels`' precondition with the basis
 `basisOf` over the areas `baOf` and the batched target `claimOf`. `run_eq`: the model's run is
 `whirLevels`'.
@@ -36,17 +36,17 @@ structure AtCall [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : Layo
     Prop where
   ok : Ok m0 st 0
   out : Outs a s layout cs m0 st.dmem
-  fw : FW st.dmem m0 (fwL m0 ++ basisW m0 layout cs)
+  fw : FW st.dmem m0 (fwL m0 ++ claimW (claimOf s layout target cs value) ++ basisW m0 layout cs)
   lad : Whir.ladder layout.stackLog (reg m0 .rdx).toNat = some ls
   len : ls.length ≤ 6
-  lv : LevelsAt st.dmem (win m0 320) ls
+  lv : LevelsAt st.dmem (win m0 368) ls
   ws : WhirStateAt st.dmem (pA m0) ⟨claimOf s layout target cs value, #[], #[]⟩
   arg : NativeRustcVm.WordAt st.dmem (win m0 8) (UInt64.ofBitVec (pA m0))
   rdi : reg st .rdi = tA m0
   rsi : reg st .rsi = layout.stackLog.toUInt64.toBitVec
   rdx : (reg st .rdx).toNat = (ls.head?.map (·.fold)).getD 0
-  rcx : reg st .rcx = win m0 104
-  r8 : reg st .r8 = win m0 320
+  rcx : reg st .rcx = win m0 288
+  r8 : reg st .r8 = win m0 368
   r9 : (reg st .r9).toNat = ls.length
 
 end
@@ -54,7 +54,7 @@ end
 public section
 
 theorem regions_baOf {layout : LayoutW} {cs : Array ColumnClaimW} {m0 : MachineData} :
-    (baOf layout cs m0).regions = ⟨off (scA m0) 8, 16 * cntOf layout cs⟩ :: vsoInputs m0 := rfl
+    (baOf layout cs m0).regions = ⟨off (scA m0) 8, 24 * cntOf layout cs⟩ :: vsoInputs m0 := rfl
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
@@ -78,13 +78,13 @@ include h
 
 /-- An area apart from the stack and readable at the entry, for a callee. -/
 theorem Ok.whirIn {st : MachineData} (hok : Ok m0 st 0) {N' : Nat}
-    (hN' : 512 + N' ≤ verifyStackedOpeningStack) {x : BitVec 64} {n : Nat}
+    (hN' : 560 + N' ≤ verifyStackedOpeningStack) {x : BitVec 64} {n : Nat}
     (hin : WhirIn m0 x n verifyStackedOpeningStack) : WhirIn st x n N' :=
   ⟨⟨Mapped.keeps hin.1.1 hok.fr.kept, hin.1.2⟩, apart_callee hin.2 (Ok.sp hok) h.wt.1.1 hN'⟩
 
 theorem Parts.sc8_apart {x : BitVec 64} {n : Nat}
     (hx : NativeRustcVm.Apart (scA m0) scalesBytes x n) :
-    NativeRustcVm.Apart (off (scA m0) 8) (16 * cntOf layout cs) x n := by
+    NativeRustcVm.Apart (off (scA m0) 8) (24 * cntOf layout cs) x n := by
   have hsc8 := h.sc8_le (layout := layout)
   have hscn : (scA m0).toNat + scalesBytes ≤ 2 ^ 64 := h.sc_nw
   unfold NativeRustcVm.Apart at hx ⊢
@@ -92,11 +92,11 @@ theorem Parts.sc8_apart {x : BitVec 64} {n : Nat}
   omega
 
 /-- A frame window, including the return-address slot, lies in the entry's stack area. -/
-theorem Parts.win_stack_cover {lo n : Nat} (hlo : lo + n ≤ 520) :
+theorem Parts.win_stack_cover {lo n : Nat} (hlo : lo + n ≤ 568) :
     (stackBelow m0 verifyStackedOpeningStack).toNat ≤ (win m0 lo).toNat ∧
       (win m0 lo).toNat + n ≤
         (stackBelow m0 verifyStackedOpeningStack).toNat + (verifyStackedOpeningStack + 8) := by
-  have hr : 12464 ≤ (rspOf m0).toNat := h.rsp.1
+  have hr := h.rsp.1
   rw [h.sb, h.win_toNat (lo := lo) (by omega), stack_eq]
   omega
 
@@ -108,8 +108,8 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
       st := by
   have hok := hc.ok
   have hR := h.rsp
-  have hfb : (stackBelow m0 512).toNat = (rspOf m0).toNat - 512 := h.fbn
-  have hN : 512 + whirLevelsStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hfb := h.fbn
+  have hN : 560 + whirLevelsStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
   have hP := (placedOf_le_self (layout := layout) (cs := cs) cs.size).trans h.n_le
   have hsc8 := h.sc8_le (layout := layout)
   have hscn := h.sc_nw
@@ -131,7 +131,7 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
     rw [show rspOf st + BitVec.ofNat 64 (8 + 8 * 0) = win m0 8 by rw [hsp],
       NativeRustcVm.wordOf_of_wordAt hc.arg]
   -- the basis' areas
-  have hscIn : WhirIn st (off (scA m0) 8) (16 * cntOf layout cs) whirLevelsStack :=
+  have hscIn : WhirIn st (off (scA m0) 8) (24 * cntOf layout cs) whirLevelsStack :=
     hok.whirIn h hN ⟨⟨mapped_off hso.1.1 hsc8, noWrap_off' hscn (by unfold cntOf; omega) hsc8⟩,
       h.sc8_apart hso.1.2.2.2.2.1⟩
   have hregs : ∀ r ∈ (baOf layout cs m0).regions, WhirIn st r.addr r.size whirLevelsStack ∧
@@ -147,12 +147,12 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
     · have hi := h.ins r hr
       exact ⟨hok.whirIn h hN hi.1, hi.2.2.1, hi.2.1, hi.1.2⟩
   have hbin : ∀ (o : BitVec 64) (n : Nat),
-      NativeRustcVm.Apart (win m0 104) 56 o n →
+      NativeRustcVm.Apart (win m0 288) 56 o n →
       (∀ r ∈ (baOf layout cs m0).regions, NativeRustcVm.Apart r.addr r.size o n) →
-      BasisIn st (win m0 104) (baOf layout cs m0) whirLevelsStack o n := fun o n ho hr ↦
-    ⟨hok.win_in h (lo := 104) (n := 56) (by omega) (by omega) hN, ho, fun r hr' ↦ ⟨(hregs r hr').1, hr r hr'⟩⟩
+      BasisIn st (win m0 288) (baOf layout cs m0) whirLevelsStack o n := fun o n ho hr ↦
+    ⟨hok.win_in h (lo := 288) (n := 56) (by omega) (by omega) hN, ho, fun r hr' ↦ ⟨(hregs r hr').1, hr r hr'⟩⟩
   refine ⟨?_, ?_, ?_, ?_, h.openOk, ⟨(reg m0 .rdx).toNat, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hc.rdi]
     exact ⟨hok.stackOk h hN, hok.rcAt h hN, hok.rodataAt h hN,
       ⟨apart_callee htok.1 hsp h.wt.1.1 hN, apart_callee htok.2.1 hsp h.wt.1.1 hN, htok.2.2⟩,
@@ -189,15 +189,15 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
     exact ⟨⟨Mapped.keeps hpo.1.1 hok.fr.kept, hpo.1.2.1, hpo.1.2.2.1, hpo.1.2.2.2.1,
       apart_callee hpo.1.2.2.2.2.1 hsp h.wt.1.1 hN, hpo.1.2.2.2.2.2⟩, hpo.2⟩
   · rw [hc.r8]
-    exact hok.win_in h (by omega) (by show 320 + 24 * ls.length ≤ 520; omega) hN
-  · rw [hc.r8, harg]; exact h.win_p (by show 320 + 24 * ls.length ≤ 520; omega)
-  · rw [hc.r8, hc.rdi]; exact h.win_t (by show 320 + 24 * ls.length ≤ 520; omega)
+    exact hok.win_in h (by omega) (by show 368 + 24 * ls.length ≤ 568; omega) hN
+  · rw [hc.r8, harg]; exact h.win_p (by show 368 + 24 * ls.length ≤ 568; omega)
+  · rw [hc.r8, hc.rdi]; exact h.win_t (by show 368 + 24 * ls.length ≤ 568; omega)
   · rw [hc.rcx, harg]
-    exact hbin _ _ (h.win_p (lo := 104) (n := 56) (by omega)) fun r hr ↦ (hregs r hr).2.1
+    exact hbin _ _ (h.win_p (lo := 288) (n := 56) (by omega)) fun r hr ↦ (hregs r hr).2.1
   · rw [hc.rcx, hc.rdi]
-    exact hbin _ _ (h.win_t (lo := 104) (n := 56) (by omega)) fun r hr ↦ (hregs r hr).2.2.1
+    exact hbin _ _ (h.win_t (lo := 288) (n := 56) (by omega)) fun r hr ↦ (hregs r hr).2.2.1
   · rw [hc.rcx]
-    refine List.pairwise_cons.mpr ⟨fun r hr ↦ h.win_apart (lo := 104) (n := 56) (by omega) (hregs r hr).2.2.2, ?_⟩
+    refine List.pairwise_cons.mpr ⟨fun r hr ↦ h.win_apart (lo := 288) (n := 56) (by omega) (hregs r hr).2.2.2, ?_⟩
     rw [regions_baOf]
     refine List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, h.pw⟩
     exact h.sc8_apart (Apart.symm' (h.ins r hr).2.2.2)
@@ -213,13 +213,26 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
     · exact ⟨(tA m0, tstateBytes), by simp, le_rfl, le_rfl⟩
     · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
     · exact ⟨(pA m0, whirBytes), by simp, le_rfl, le_rfl⟩
-    · have hbytes : 320 + levelBytes * ls.length ≤ 520 :=
-        (Nat.add_le_add_left (Nat.mul_le_mul_left 24 hlen) 320).trans (by decide)
+    · have hbytes : 368 + levelBytes * ls.length ≤ 568 :=
+        (Nat.add_le_add_left (Nat.mul_le_mul_left 24 hlen) 368).trans (by decide)
       exact ⟨(stackBelow m0 verifyStackedOpeningStack, verifyStackedOpeningStack + 8),
-        List.mem_cons_self, h.win_stack_cover (lo := 320) hbytes⟩
+        List.mem_cons_self, h.win_stack_cover (lo := 368) hbytes⟩
     · exact ⟨(stackBelow m0 verifyStackedOpeningStack, verifyStackedOpeningStack + 8),
         List.mem_cons_self, h.win_stack_cover (lo := 8) (n := 8) (by decide)⟩
     · exact ⟨ar, by simp [har], le_rfl, le_rfl⟩
+  · obtain ⟨h16, l, rest, hls, hl⟩ := ladder_head hc.lad
+    rw [hc.rdx, hc.rsi, u64n hlog, hls]
+    simpa [hl] using (show 6 ≤ layout.stackLog by omega)
+  · apply hok.got_callee h hN (by decide)
+    intro ar har
+    simp only [basisRingAreas, baOf, List.mem_cons, List.not_mem_nil, or_false] at har
+    rcases har with rfl | rfl
+    · refine ⟨(reg m0 .rcx, NativeRustcVm.Ring.ringWBytes), ?_, le_rfl, le_rfl⟩
+      simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append, List.mem_map]
+      exact .inr <| .inr <| .inr <| .inr <| .inr <| .inl ⟨_, mem_ring, rfl⟩
+    · refine ⟨(reg m0 .r8, NativeRustcVm.KeccakGkr.outBytes), ?_, le_rfl, le_rfl⟩
+      simp only [List.cons_append, List.nil_append, List.mem_cons, List.mem_append, List.mem_map]
+      exact .inr <| .inr <| .inr <| .inr <| .inr <| .inl ⟨_, mem_kec, rfl⟩
 
 end
 

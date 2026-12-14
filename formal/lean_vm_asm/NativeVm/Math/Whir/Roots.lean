@@ -13,16 +13,9 @@ namespace NativeVm.Math.Whir
 
 open NativeVm.Model LeanVM.Parameters
 
-theorem foldRound_roots (s : WhirStateW) : KeepsRoots (foldRound s) := by
-  unfold foldRound
-  refine KeepsRoots.readScalar.bind fun _ ↦ KeepsRoots.readScalar.bind fun _ ↦
-    KeepsRoots.readScalar.bind fun _ ↦ KeepsRoots.readScalar.bind fun _ ↦
-    (KeepsRoots.grind _).bind fun _ ↦ KeepsRoots.sampleChallenge.bind fun _ ↦
-    KeepsRoots.sampleChallenge.bind fun _ ↦ KeepsRoots.pure _
-
-theorem foldRounds_roots (n : Nat) (s : WhirStateW) : KeepsRoots (foldRounds n s) :=
-  KeepsRoots.foldlM (fun _ _ ↦ (foldRound_roots _).bind fun x ↦ by
-    obtain ⟨_, _⟩ := x; exact KeepsRoots.pure _) _ _
+theorem foldRounds_roots (n : Nat) (s : WhirStateW) : KeepsRoots (foldRounds n s) := by
+  unfold foldRounds
+  exact (KeepsRoots.sumcheckPlain _ _ _).bind fun _ ↦ KeepsRoots.pure _
 
 theorem sampleQueriesAux_keepsRoots (depth : Nat) :
     ∀ fuel rem, KeepsRoots (sampleQueriesAux depth fuel rem)

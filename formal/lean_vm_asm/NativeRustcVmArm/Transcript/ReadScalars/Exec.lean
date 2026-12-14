@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmArm.Transcript.FrameRun
+public import NativeRustcVmArm.Transcript.ReadScalars.Count
 public import NativeRustcVmArm.Code.Vm.TStateReadScalars
 public meta import NativeRustcVmArm.Code.Vm.TStateReadScalars
 public meta import NativeRustcVmArm.Transcript.FrameRun
@@ -8,12 +9,9 @@ public meta import NativeRustcVmArm.Transcript.FrameRun
 /-!
 # `TState::read_scalars`'s blocks, run by the symbolic executor
 
-`entryS` at the entry (`b0`: `n = 0` returns `1` at once, `b6`, from `oneS`). Otherwise region 0
-the 64-byte frame (X30, X21, X20, X19 at `32` to `64`; `read_scalar`'s output at `8`): `proS` at
-`b1` (the prologue, the output's end in X21, its cursor in X19); `callS` at `b2`, the loop's head
-(`bl read_scalar`); `tagS` at `b3` (its tag tested); `storeS` at `b4` (the element stored at the
-cursor, region 1, the cursor advanced and compared with the end); `doneS` at `b5` (`1`, the
-epilogue); `failS` at `b7` (`0`, the epilogue).
+The 112-byte frame holds an `Option<EW>` at offset 8 and a scratch EW at offset 40.
+X19 holds the transcript, X20 the output cursor, X21 the remaining byte count, and X22
+the address of the option. The store block writes the three limbs to both destinations.
 -/
 
 namespace NativeRustcVmArm.Transcript.ReadScalars
@@ -23,19 +21,17 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.TStateReadScalars
 @[expose] public section
 
 /-- The frame's slots. -/
-def slots : Slots := [(32, .X30), (40, .X21), (48, .X20), (56, .X19)]
+def slots : Slots := [(64, .X30), (80, .X22), (88, .X21), (96, .X20), (104, .X19)]
 
 def entryS : SState := init [] .sp
 def oneS : SState := init [] .sp
-def proS : SState := init [(64, true)] (.ptr 0 64)
-def callS : SState := init [(64, true)] (.ptr 0 0)
-def tagS : SState := init [(64, true)] (.ptr 0 0)
-def storeS : SState := init [(64, true), (16, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
-def doneS : SState := init [(64, true)] (.ptr 0 0)
-def failS : SState := init [(64, true)] (.ptr 0 0)
-
-/-- The output's end, `out + 16 n`, as `b1` computes it. -/
-def endSym : Sym := .bin .add .W64 (.reg .X1) (.un (.shift .LSL 4) .W64 (.reg .X2))
+def proS : SState := init [(112, true)] (.ptr 0 112)
+def callS : SState := init [(112, true)] (.ptr 0 0)
+def tagS : SState := init [(112, true)] (.ptr 0 0)
+def storeS : SState := init [(112, true), (24, false)] (.ptr 0 0)
+  [(.X22, .ptr 0 8), (.X20, .ptr 1 0)]
+def doneS : SState := init [(112, true)] (.ptr 0 0)
+def failS : SState := init [(112, true)] (.ptr 0 0)
 
 end
 
@@ -56,32 +52,34 @@ public theorem ok_b6 : (after b6 oneS).mem = [] ∧ keeps oneS (after b6 oneS) =
     (after b6 oneS).reg .X30 = some (.reg .X30) ∧ (after b6 oneS).reg .X0 = some (.lit 1) := by
   decide +kernel
 public theorem ok_b1 : ProOk slots (after b1 proS) = true ∧
-    (∀ w ∈ (after b1 proS).mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 64) ∧
-    (after b1 proS).reg .X19 = some (.reg .X1) ∧ (after b1 proS).reg .X20 = some (.reg .X0) ∧
-    (after b1 proS).reg .X21 = some endSym := by
+    (∀ w ∈ (after b1 proS).mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 112) ∧
+    (after b1 proS).reg .X19 = some (.reg .X0) ∧ (after b1 proS).reg .X20 = some (.reg .X1) ∧
+    (after b1 proS).reg .X21 = some BulkCount.initial ∧ (after b1 proS).reg .X22 = some (.ptr 0 8) := by
   decide +kernel
 public theorem ok_b2 : MidOk slots (after b2 callS) = true ∧ (after b2 callS).mem = [] ∧
-    (after b2 callS).reg .X0 = some (.ptr 0 8) ∧ (after b2 callS).reg .X1 = some (.reg .X20) ∧
+    (after b2 callS).reg .X0 = some (.ptr 0 8) ∧ (after b2 callS).reg .X1 = some (.reg .X19) ∧
     (after b2 callS).reg .X19 = some (.reg .X19) ∧ (after b2 callS).reg .X20 = some (.reg .X20) ∧
-    (after b2 callS).reg .X21 = some (.reg .X21) := by
+    (after b2 callS).reg .X21 = some (.reg .X21) ∧ (after b2 callS).reg .X22 = some (.reg .X22) := by
   decide +kernel
 public theorem ok_b3 : MidOk slots (after b3 tagS) = true ∧ (after b3 tagS).mem = [] ∧
     (after b3 tagS).reg .X19 = some (.reg .X19) ∧ (after b3 tagS).reg .X20 = some (.reg .X20) ∧
-    (after b3 tagS).reg .X21 = some (.reg .X21) := by
+    (after b3 tagS).reg .X21 = some (.reg .X21) ∧ (after b3 tagS).reg .X22 = some (.reg .X22) := by
   decide +kernel
 public theorem ok_b4 : MidOk slots (after b4 storeS) = true ∧
     (∀ t < 8, findWrite 1 (0 + t) (after b4 storeS).mem = some (.load 0 16 8, t)) ∧
     (∀ t < 8, findWrite 1 (8 + t) (after b4 storeS).mem = some (.load 0 24 8, t)) ∧
-    (∀ w ∈ (after b4 storeS).mem, w.r = 1 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 16) ∧
-    (after b4 storeS).reg .X19 = some (.ptr 1 16) ∧ (after b4 storeS).reg .X20 = some (.reg .X20) ∧
-    (after b4 storeS).reg .X21 = some (.reg .X21) := by
+    (∀ t < 8, findWrite 1 (16 + t) (after b4 storeS).mem = some (.load 0 32 8, t)) ∧
+    (∀ w ∈ (after b4 storeS).mem,
+      (w.r = 1 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 24) ∨ (w.r = 0 ∧ 40 ≤ w.off ∧ w.off + w.n ≤ 64)) ∧
+    (after b4 storeS).reg .X19 = some (.reg .X19) ∧ (after b4 storeS).reg .X20 = some (.ptr 1 24) ∧
+    (after b4 storeS).reg .X21 = some (.bin .sub .W64 (.reg .X21) (.lit 24)) ∧
+    (after b4 storeS).reg .X22 = some (.ptr 0 8) := by
   decide +kernel
-public theorem ok_b5 : EpiOk 64 slots (after b5 doneS) = true ∧ (after b5 doneS).mem = [] ∧
+public theorem ok_b5 : EpiOk 112 slots (after b5 doneS) = true ∧ (after b5 doneS).mem = [] ∧
     (after b5 doneS).reg .X0 = some (.lit 1) := by
   decide +kernel
-public theorem ok_b7 : EpiOk 64 slots (after b7 failS) = true ∧ (after b7 failS).mem = [] ∧
+public theorem ok_b7 : EpiOk 112 slots (after b7 failS) = true ∧ (after b7 failS).mem = [] ∧
     (after b7 failS).reg .X0 = some (.lit 0) := by
   decide +kernel
-
 
 end NativeRustcVmArm.Transcript.ReadScalars

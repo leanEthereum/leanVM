@@ -7,6 +7,7 @@ public import NativeRustcVmX64.Transcript.Squeeze
 public import NativeRustcVmX64.Transcript.AbsorbNonce
 public import NativeRustcVmX64.Transcript.NextScalar
 public import NativeRustcVmX64.Transcript.BackDigest
+public import NativeRustcVmX64.Transcript.ReadDigest
 public import NativeRustcVmX64.Transcript.ReadScalar
 public import NativeRustcVmX64.Transcript.ReadScalars
 public import NativeRustcVmX64.Transcript.SampleChallenges
@@ -16,9 +17,8 @@ public import NativeRustcVmX64.Transcript.ReadCommitment
 /-!
 # `transcript.rs`'s sponge and cursors on x86-64
 
-The contracts (`NativeRustcVmX64.Spec.Transcript`) of rustc's sponge and transcript
-functions, met: `Transcript.DuplexInput.duplexInput_spec`, `Transcript.Duplex.duplex_spec`, `Transcript.Absorb.absorb_spec`, `Transcript.Squeeze.squeeze_spec`, `Transcript.AbsorbNonce.absorbNonce_spec`, `Transcript.NextScalar.nextScalar_spec`, `Transcript.BackDigest.backDigest_spec`, `Transcript.ReadScalar.readScalar_spec`, `Transcript.ReadScalars.readScalars_spec`, `Transcript.SampleChallenges.sampleChallenges_spec`, `Transcript.Grind.grind_spec`, `Transcript.ReadCommitment.readCommitment_spec`. The build fails if an axiom footprint grows beyond Lean's three standard
-axioms.
+The x86-64 sponge and transcript functions meet the contracts in `NativeRustcVmX64.Spec.Transcript`.
+The build fails if any of their axiom footprints grows beyond Lean's three standard axioms.
 -/
 
 /-- info: 'NativeRustcVmX64.Transcript.DuplexInput.duplexInput_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -64,6 +64,10 @@ axioms.
 /-- info: 'NativeRustcVmX64.Transcript.Grind.grind_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcVmX64.Transcript.Grind.grind_spec
+
+/-- info: 'NativeRustcVmX64.Transcript.ReadDigest.readDigest_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcVmX64.Transcript.ReadDigest.readDigest_spec
 
 /-- info: 'NativeRustcVmX64.Transcript.ReadCommitment.readCommitment_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

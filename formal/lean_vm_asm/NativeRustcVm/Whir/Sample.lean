@@ -6,7 +6,7 @@ public import NativeVm.Model.Whir
 # `sampleQueries` as `sample_queries` runs it
 
 `sampleQueriesAux` never fails: it is `auxP` (`sampleQueriesAux_run`), a pure function of the
-transcript's state, each step a squeeze (`sq`) and a chunk of `min (128 / depth) remaining`
+transcript's state, each step a squeeze (`sq`) and a chunk of `min (192 / depth) remaining`
 positions (`chunk`) (`auxP_succ`). A run from `count` positions after `j` steps is what the steps
 gave and the rest (`auxP_split`).
 -/
@@ -30,7 +30,7 @@ def auxP (depth : Nat) : Nat → Nat → TState → Array UInt64 × TState
   | fuel + 1, remaining, s =>
     if remaining = 0 then (#[], s)
     else
-      let n := min (128 / depth) remaining
+      let n := min (192 / depth) remaining
       let r := auxP depth fuel (remaining - n) (sq s).2
       (chunk depth (sq s).1 n ++ r.1, r.2)
 
@@ -44,13 +44,13 @@ theorem sampleQueriesAux_run (depth : Nat) :
   | fuel + 1, remaining, s => by
     by_cases h : remaining = 0
     · simp [sampleQueriesAux, auxP, h]
-    · have ih := sampleQueriesAux_run depth fuel (remaining - min (128 / depth) remaining)
+    · have ih := sampleQueriesAux_run depth fuel (remaining - min (192 / depth) remaining)
         (sq s).2
       simp only [sampleQueriesAux, auxP, h, ↓reduceIte]
       show (do
         let c ← sampleChallenge
-        let rest ← sampleQueriesAux depth fuel (remaining - min (128 / depth) remaining)
-        pure ((Array.range (min (128 / depth) remaining)).map
+        let rest ← sampleQueriesAux depth fuel (remaining - min (192 / depth) remaining)
+        pure ((Array.range (min (192 / depth) remaining)).map
           (fun i ↦ queryBits c (i * depth) depth) ++ rest)).run s = _
       simp only [StateT.run_bind, sampleChallenge_run, Option.bind_eq_bind, Option.bind_some]
       rw [ih]
@@ -63,9 +63,9 @@ theorem sampleQueries_run (depth count : Nat) (s : TState) :
 /-- A step of `auxP` with positions left. -/
 theorem auxP_succ (depth fuel remaining : Nat) (s : TState) (h : remaining ≠ 0) :
     auxP depth (fuel + 1) remaining s =
-      (chunk depth (sq s).1 (min (128 / depth) remaining) ++
-        (auxP depth fuel (remaining - min (128 / depth) remaining) (sq s).2).1,
-        (auxP depth fuel (remaining - min (128 / depth) remaining) (sq s).2).2) := by
+      (chunk depth (sq s).1 (min (192 / depth) remaining) ++
+        (auxP depth fuel (remaining - min (192 / depth) remaining) (sq s).2).1,
+        (auxP depth fuel (remaining - min (192 / depth) remaining) (sq s).2).2) := by
   simp [auxP, h]
 
 theorem auxP_zero_left (depth remaining : Nat) (s : TState) : auxP depth 0 remaining s = (#[], s) :=
@@ -84,12 +84,12 @@ theorem auxP_size (depth : Nat) : ∀ fuel remaining s, (auxP depth fuel remaini
     by_cases h : remaining = 0
     · simp [auxP, h]
     · rw [auxP_succ _ _ _ _ h]
-      have := auxP_size depth fuel (remaining - min (128 / depth) remaining) (sq s).2
+      have := auxP_size depth fuel (remaining - min (192 / depth) remaining) (sq s).2
       simp only [Array.size_append, chunk_size]
       omega
 
-/-- A step with no position per challenge (`128 / depth = 0`): a squeeze. -/
-theorem auxP_big {depth : Nat} (hd : 128 / depth = 0) (fuel remaining : Nat) (s : TState)
+/-- A step with no position per challenge (`192 / depth = 0`): a squeeze. -/
+theorem auxP_big {depth : Nat} (hd : 192 / depth = 0) (fuel remaining : Nat) (s : TState)
     (h : remaining ≠ 0) : auxP depth (fuel + 1) remaining s = auxP depth fuel remaining (sq s).2 := by
   rw [auxP_succ _ _ _ _ h]
   simp only [hd, Nat.zero_min, chunk, Nat.sub_zero]
@@ -115,9 +115,9 @@ theorem auxP_next {depth cnt j r : Nat} {s0 s : TState} {qs : List UInt64}
       (qs.toArray ++ (auxP depth (cnt - j) r s).1, (auxP depth (cnt - j) r s).2))
     (hj : j < cnt) (hr : r ≠ 0) :
     auxP depth cnt cnt s0 =
-      ((qs ++ (chunk depth (sq s).1 (min (128 / depth) r)).toList).toArray ++
-        (auxP depth (cnt - (j + 1)) (r - min (128 / depth) r) (sq s).2).1,
-        (auxP depth (cnt - (j + 1)) (r - min (128 / depth) r) (sq s).2).2) := by
+      ((qs ++ (chunk depth (sq s).1 (min (192 / depth) r)).toList).toArray ++
+        (auxP depth (cnt - (j + 1)) (r - min (192 / depth) r) (sq s).2).1,
+        (auxP depth (cnt - (j + 1)) (r - min (192 / depth) r) (sq s).2).2) := by
   rw [hm, show cnt - j = cnt - (j + 1) + 1 by omega, auxP_succ _ _ _ _ hr]
   rw [← List.append_toArray, Array.toArray_toList, Array.append_assoc]
 

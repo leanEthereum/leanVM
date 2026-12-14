@@ -15,11 +15,11 @@ public section
 
 variable [Host] {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW} {m0 : MachineData}
 
-/-- The placed blocks of one table's loop. The load's out-of-range branch and the bitmap's zero
+/-- The placed blocks of one table's loop. The guard's out-of-range branch and the bitmap's zero
 branch both call `push_claim`; the nonzero branch skips the call and advances the same cursor. -/
 structure LoopCode (R : Regs) (t : Nat) (lLoop lPush lAdv lEnd lFail : Label)
     (bitPc skipPc skipNext callNext : Int64) : Prop where
-  load : PlacedStep (LoadS R) (.cond (overBitmap R (base t)) lPush) LoadOk (Labels.label lLoop) bitPc
+  guard : PlacedStep regsS (.cond (overBitmap R (base t)) lPush) (NoWrite []) (Labels.label lLoop) bitPc
   bitmap : PlacedStep (BitmapS R (base t)) (.cond bitmapZero lPush) (NoWrite [.rax]) bitPc skipPc
   skip : PlacedStep regsS (.jump lAdv) (NoWrite []) skipPc skipNext
   push : PlacedStep (midS F) (.call Vm.PushClaim.entryLabel) (PushOk R (base t)) (Labels.label lPush) callNext
@@ -44,30 +44,37 @@ private theorem advance_step {R : Regs} {t j : Nat} {pc next : Int64} {lEnd : La
       Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   let env := Env.ofMachine st.data []
   have hcnt := cnt_le hpre ht
-  have hax : (nextValue R).eval env = valAddr m0 t + BitVec.ofNat 64 (16 * (j + 1)) := by
+  have hax : (nextValue R).eval env = valAddr m0 t + BitVec.ofNat 64 (24 * (j + 1)) := by
     rw [nextValue, eval_add, eval_lit, eval_reg, Env.ofMachine_regs]
     show _ + reg st.data R.a = _
-    rw [hcur.a, add16]
+    rw [hcur.a, BitVec.add_comm (BitVec.ofNat 64 24), BitVec.add_assoc, ← BitVec.ofNat_add]
+    rw [show 24 * j + 24 = 24 * (j + 1) by omega]
+  have hbytes : (nextBytes R).eval env = BitVec.ofNat 64 (24 * (cnt ev t - (j + 1))) := by
+    rw [nextBytes, eval_add, eval_lit, eval_reg, Env.ofMachine_regs]
+    change BitVec.ofNat 64 (2 ^ 64 - 24) + reg st.data R.n = _
+    rw [hcur.remaining, ← BitVec.ofNat_add]
+    rw [show 2 ^ 64 - 24 + 24 * (cnt ev t - j) = 2 ^ 64 + 24 * (cnt ev t - (j + 1)) by omega,
+      BitVec.ofNat_add]
+    exact BitVec.zero_add _
   have hend : (atEnd R).eval env = decide (j + 1 = cnt ev t) := by
-    rw [atEnd, eval_cmp_eq, hax, eval_reg, Env.ofMachine_regs]
-    show (_ == reg st.data .r14) = _
-    rw [hcur.stop, beq_add_left, ofNat_beq (by omega) (by omega)]
-    simp
+    rw [atEnd, eval_cmp_eq, hbytes, eval_lit, ofNat_beq (by omega) (by decide)]
+    simp [show cnt ev t - (j + 1) = 0 ↔ j + 1 = cnt ev t by omega]
   refine code.run (Env.wf_nil _) (fun _ h ↦ by cases h) (match_nil _) hpc
     fun st' _ hm ⟨hr, hk, hmem⟩ hpc' ↦ ?_
   have hd := hm.dmem_eq (Env.wf_nil _) hmem
   have ha := hm.regs _ _ (hr (R.a, nextValue R) (by simp))
   have he : reg st'.data R.c = (nextIndex R).eval env := hm.regs _ _ (hr (R.c, nextIndex R) (by simp))
-  have hk' : ∀ r ∉ [R.a, R.c], reg st'.data r = reg st.data r := fun r h ↦ hk.reg_eq hm h
+  have hbn := hm.regs _ _ (hr (R.n, nextBytes R) (by simp))
+  have hk' : ∀ r ∉ [R.a, R.c, R.n], reg st'.data r = reg st.data r := fun r h ↦ hk.reg_eq hm h
   have he' : reg st'.data R.c = BitVec.ofNat 64 (j + 1) := by
     rw [he, nextIndex, eval_add, eval_reg, eval_lit, Env.ofMachine_regs]
     show reg st.data R.c + _ = _
     rw [hcur.c, ← BitVec.ofNat_add]
-  refine cont st' ⟨⟨hcur.frame.congr (hk' .rsp (by cases R <;> simp [Regs.a, Regs.c])) hd, ha.trans hax,
-    (hk' .r14 (by cases R <;> simp [Regs.a, Regs.c])).trans hcur.stop,
-    (hk' R.p (by cases R <;> simp [Regs.a, Regs.c, Regs.p])).trans hcur.p,
-    (hk' R.l (by cases R <;> simp [Regs.a, Regs.c, Regs.l])).trans hcur.l, he',
-    hcur.extra.congr fun r hr' ↦ hk' _ (by cases R <;> simp_all [Regs.a, Regs.c])⟩,
+  refine cont st' ⟨⟨hcur.frame.congr (hk' .rsp (by cases R <;> simp [Regs.a, Regs.c, Regs.n])) hd, ha.trans hax,
+    hbn.trans hbytes,
+    (hk' R.p (by cases R <;> simp [Regs.a, Regs.c, Regs.n, Regs.p])).trans hcur.p,
+    (hk' R.l (by cases R <;> simp [Regs.a, Regs.c, Regs.n, Regs.l])).trans hcur.l, he',
+    hcur.extra.congr fun r hr' ↦ hk' _ (by cases R <;> simp_all [Regs.a, Regs.c, Regs.n])⟩,
     by rw [hd]; exact hcl⟩ ?_
   have hend' : (atEnd R).eval (Env.ofMachine st.data []) = decide (j + 1 = cnt ev t) := hend
   simpa only [PcOk, hend', decide_eq_true_eq] using hpc'
@@ -101,10 +108,9 @@ theorem table_loop {R : Regs} {t : Nat} {lLoop lPush lAdv lEnd lFail : Label}
     · rw [ite_eq_right h] at hp'
       exact .done _ (Or.inr ⟨cnt ev t - (j + 1), by omega, hp', j + 1, by omega, rfl, hl⟩)
   have real : ∀ st, st.pc = Labels.label lPush → LoopAt ev cs m0 R t j st.data →
-      ewArg (reg st.data .r8) (reg st.data .r9) = (ent ev t).2[j]'hj →
       isVirtualColumn (base t + j) = false → Eventually (step1 Host.exe) P st := by
-    intro st' hp hl hv hreal
-    refine push_step code.push hpush hpre ht hj hreal hp hl hv fun st'' hp' cur result ↦ ?_
+    intro st' hp hl hreal
+    refine push_step code.push hpush hpre ht hj hreal hp hl fun st'' hp' cur result ↦ ?_
     refine code.check.run (Env.wf_nil _) (fun _ h ↦ by cases h) (match_nil _) hp'
       fun st''' _ hm ⟨hk, hmem⟩ hp'' ↦ ?_
     have hd := hm.dmem_eq (Env.wf_nil _) hmem
@@ -116,15 +122,14 @@ theorem table_loop {R : Regs} {t : Nat} {lLoop lPush lAdv lEnd lFail : Label}
       exact Eventually.mono (hfail st''' hp'' hf.body result) fun _ hx ↦ Or.inl hx
     · rw [ite_eq_right h] at hp'' result
       exact adv st''' hp'' (cur.congr (fun r _ ↦ he r) hf) (by rw [hd]; exact result)
-  refine load_step code.load hpre ht hj hpc hL fun st' hl hv hp ↦ ?_
-  by_cases hg : 194 ≤ base t + j
+  refine guard_step code.guard hpre ht hj hpc hL fun st' hl hp ↦ ?_
+  by_cases hg : 201 ≤ base t + j
   · rw [ite_eq_left hg] at hp
-    exact real st' hp hl hv (outside_real hg)
+    exact real st' hp hl (outside_real hg)
   · rw [ite_eq_right hg] at hp
-    refine bitmap_step code.bitmap hpre (by omega) hp hl fun st'' hl' h8 h9 hp' ↦ ?_
+    refine bitmap_step code.bitmap hpre (by omega) hp hl fun st'' hl' hp' ↦ ?_
     cases hvirt : isVirtualColumn (base t + j)
-    · exact real st'' (by simpa only [hvirt, Bool.false_eq_true, ↓reduceIte] using hp') hl'
-        (by rw [h8, h9]; exact hv) hvirt
+    · exact real st'' (by simpa only [hvirt, Bool.false_eq_true, ↓reduceIte] using hp') hl' hvirt
     · simp only [hvirt, ↓reduceIte] at hp'
       refine code.skip.run (Env.wf_nil _) (fun _ h ↦ by cases h) (match_nil _) hp'
         fun st''' _ hm ⟨hk, hmem⟩ hp'' ↦ ?_

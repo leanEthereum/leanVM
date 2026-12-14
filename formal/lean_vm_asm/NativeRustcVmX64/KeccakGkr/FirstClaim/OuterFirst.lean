@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmX64.KeccakGkr.FirstClaim.OuterData
+public import NativeRustcVmX64.KeccakGkr.FirstClaim.Loop
 
 /-! Read an output word and set up its first window. -/
 
@@ -19,20 +20,14 @@ abbrev FrameWord (m0 : MachineData) (d : DataMem) (o : Nat) (v : BitVec 64) : Pr
 
 structure WordSpills [Labels] (m0 : MachineData) (j : Nat) (d : DataMem) : Prop where
   args : ArgLocals m0 d
-  next : FrameWord m0 d 72 (BitVec.ofNat 64 (j + 1))
-  index : FrameWord m0 d 80 (BitVec.ofNat 64 j)
-  table : FrameWord m0 d 88 (tableA j)
+  next : FrameWord m0 d 120 (BitVec.ofNat 64 (j + 1))
+  index : FrameWord m0 d 128 (BitVec.ofNat 64 j)
+  table : FrameWord m0 d 112 (tableA j)
 
 structure FirstStart [Labels] (m0 : MachineData) (words : Array EW) (j : Nat) (d : MachineData) : Prop where
   body : Body m0 d
   spills : WordSpills m0 j d.dmem
-  w : ElemsAt d.dmem (wA m0) ((weightPrefix words j).getD · 0) 1600
-  cursor : reg d .r13 = off (wA m0) (16 * winBase (win1 j))
-  stop : reg d .rbx = off (wA m0) (16 * (winBase (win1 j) + (win1 j).len))
-  bit : reg d .rcx = BitVec.ofNat 64 (win1 j).toBit
-  scaleLo : reg d .rdi = (words.getD j 0).c0.toBitVec
-  scaleHi : reg d .rsi = (words.getD j 0).c1.toBitVec
-
+  inner : InnerInv .first m0 (weightPrefix words j) (winBase (win1 j)) (win1 j).toBit (win1 j).len 0 (words.getD j 0) d
 end
 
 public section
@@ -60,7 +55,7 @@ theorem load_local [Labels] {m0 d : MachineData} {rest : List (BitVec 64 × Nat)
   rw [load_of_wordAt h, UInt64.toBitVec_ofBitVec]
 
 theorem load_wordslot [Labels] {m0 d : MachineData} {rest : List (BitVec 64 × Nat)} {o : Nat} {v : BitVec 64}
-    (h : FrameWord m0 d.dmem o v) : (frameEnv m0 d 896 ((argA m0, 32) :: rest)).load 0 o 8 = v := by
+    (h : FrameWord m0 d.dmem o v) : (frameEnv m0 d 1328 ((argA m0, 16) :: rest)).load 0 o 8 = v := by
   rw [load_of_wordAt h, UInt64.toBitVec_ofBitVec]
 
 /-- The window row's already decoded fields, as 64-bit loads. -/
@@ -85,17 +80,18 @@ theorem window_loads [Labels] {m0 d : MachineData} {rest : List (BitVec 64 × Na
   exact ⟨atWord 0 (by decide), atWord 1 (by decide), atWord 2 (by decide),
     atWord 3 (by decide), atWord 4 (by decide), atWord 6 (by decide), atWord 7 (by decide)⟩
 
-private theorem keep_slots [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState}
-    (h : Frame m0 896 slots 8 d) (hwf : (windowEnv m0 d rest).WFRo)
-    (hm : Match (windowEnv m0 d rest) S d') (hmid : MidOk 896 8 slots S = true)
-    (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (Touch (fbA m0) 904 (fun j ↦ 72 ≤ j ∧ j < 96)))
-    (hnw : NativeRustcVm.NoWrap (fbA m0) 904) : Frame m0 896 slots 8 d' := by
+theorem keep_slots [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState} {W : Nat → Prop}
+    (h : Frame m0 1328 slots 8 d) (hwf : (windowEnv m0 d rest).WFRo)
+    (hm : Match (windowEnv m0 d rest) S d') (hmid : MidOk 1328 8 slots S = true)
+    (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (Touch (fbA m0) 1336 W)) (hW : ∀ i, W i → i < 1280)
+    (hnw : NativeRustcVm.NoWrap (fbA m0) 1336) : Frame m0 1328 slots 8 d' := by
   simp only [MidOk, Bool.and_eq_true, beq_iff_eq] at hmid
   obtain ⟨⟨⟨⟨-, -⟩, -⟩, hk⟩, hsp⟩ := hmid
-  have hmiss {j : Nat} (hlo : 96 ≤ j) (hhi : j < 904) :
-      ¬ Touch (fbA m0) 904 (fun i ↦ 72 ≤ i ∧ i < 96) (off (fbA m0) j) := by
+  have hmiss {j : Nat} (hlo : 1280 ≤ j) (hhi : j < 1336) :
+      ¬ Touch (fbA m0) 1336 W (off (fbA m0) j) := by
     rintro ⟨i, hi, hsmall, he⟩
     have := NativeRustcVm.Transcript.off_inj hnw hhi hi he.symm
+    have := hW i hsmall
     omega
   refine ⟨(hm.regs .rsp _ hsp).trans (by rfl), fun p hp ↦ ?_, fun i hi ↦ ?_,
     kept_trans h.kept (hm.kept_ro hwf), fun r hr hr' ↦ ?_⟩
@@ -134,7 +130,7 @@ theorem exec_at_readonly {env : Env} {ds : List Directive} {k : Nat} {S S' : SSt
 
 theorem frame_readonly {m d : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState}
     (h : Body m0 m) (hm : Match (windowEnv m0 m rest) S d) (hwf : (windowEnv m0 m rest).WFRo)
-    (hmid : MidOk 896 8 slots S = true) (hmem : S.mem = []) : Body m0 d := by
+    (hmid : MidOk 1328 8 slots S = true) (hmem : S.mem = []) : Body m0 d := by
   have he : d.dmem = m.dmem := hm.dmem_eq_ro hwf hmem
   simp only [MidOk, Bool.and_eq_true, beq_iff_eq] at hmid
   obtain ⟨⟨⟨⟨-, -⟩, -⟩, hk⟩, hsp⟩ := hmid
@@ -142,169 +138,172 @@ theorem frame_readonly {m d : MachineData} {rest : List (BitVec 64 × Nat)} {S :
     he ▸ h.frame.kept, fun r hr hs ↦ (hm.regs r _ (keepsOthers_spec hk hr hs)).trans (h.frame.regs r hr hs)⟩,
     he ▸ h.same⟩
 
-/-- The first window descriptor in registers after its unsigned checks. -/
+omit [Host] in
+theorem plus_eval [Labels] (e : Env) (a b : Sym) : (plus a b).eval e = a.eval e + b.eval e := rfl
+
+omit [Host] in
+theorem laneBytes_eval [Labels] {e : Env} {x : Sym} {n : Nat}
+    (hx : x.eval e = BitVec.ofNat 64 n) : (laneBytes x).eval e = BitVec.ofNat 64 (24 * n) := by
+  change ((x.eval e + x.eval e * 2#64) * 8#64) = _
+  rw [hx, BitVec.add_mul, BitVec.mul_assoc, ← BitVec.mul_add, show (8#64 + 2#64 * 8#64) = 24#64 by decide,
+    show (24#64 : BitVec 64) = BitVec.ofNat 64 24 from rfl, ← BitVec.ofNat_mul, Nat.mul_comm]
+
+/-- Descriptor values after the two unsigned bounds checks. -/
 private structure FirstDesc (m0 : MachineData) (words : Array EW) (j : Nat) (d : MachineData) : Prop where
-  inv : WordInv m0 words j d
-  base : reg d .r13 = BitVec.ofNat 64 (winBase (win1 j))
-  len : reg d .rbx = BitVec.ofNat 64 (win1 j).len
-  stride : reg d .r8 = BitVec.ofNat 64 (64 * j)
+  body : Body m0 d
+  args : ArgLocals m0 d.dmem
+  w : ElemsAt d.dmem (wA m0) ((weightPrefix words j).getD · 0) 1600
+  dst : reg d .rdi = wA m0
+  base : reg d .rdx = BitVec.ofNat 64 (winBase (win1 j))
+  len : reg d .rax = BitVec.ofNat 64 (win1 j).len
+  jReg : reg d .rsi = BitVec.ofNat 64 j
+  stride : reg d .r9 = BitVec.ofNat 64 (64 * j)
 
 private theorem first_desc (hp : Placed code k) (h : PreOk inst segment words m0)
     {j : Nat} (hj : j < 35) {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset))
     (hi : WordInv m0 words j s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b7Offset) ∧ FirstDesc m0 words j s'.data) s := by
   let env := windowEnv m0 s.data [(tableA j, 64)]
-  have w := windows_fit j hj
-  have hnum : j < 2 ^ 64 := by omega
-  have hshift : (BitVec.ofNat 64 j) <<< (6 : Nat) = BitVec.ofNat 64 (64 * j) := by rw [shl6, toNat_ofNat_lt hnum]
-  have ha1 : rowAddrS.eval env = tableA j := by
-    simp only [rowAddrS, Sym.eval, shift6_eval]
-    simp only [BinOp.apply, low_W64, ext_W64]
-    change (reg s.data .rcx <<< (6 : Nat)) + outputWindowsRegion.addr = _
-    rw [hi.rcx, hshift, BitVec.add_comm]
-  have ha2 : (Sym.bin .add .W64 (.label windowsLabel) (.bin .shl .W64 (.reg .rcx) (.lit 6))).eval env = tableA j := by
-    simp only [Sym.eval, shift6_eval]
-    simp only [BinOp.apply, low_W64, ext_W64]
-    change outputWindowsRegion.addr + (reg s.data .rcx <<< (6 : Nat)) = _
-    rw [hi.rcx, hshift]
+  have w := (windows_fit j hj).1
+  have hshift : (BitVec.ofNat 64 j) <<< (6 : Nat) = BitVec.ofNat 64 (64 * j) := by
+    rw [shl6, toNat_ofNat_lt (by omega)]
+  have hstride : (Sym.bin .shl .W64 (.reg .rax) (.lit 6)).eval env = BitVec.ofNat 64 (64 * j) := by
+    change BinOp.apply .shl .W64 (reg s.data .rax) 6#64 = _
+    rw [shift6_eval, hi.rax, hshift]
+  have ha : rowAddrS.eval env = tableA j := by
+    change (Sym.bin .shl .W64 (.reg .rax) (.lit 6)).eval env + outputWindowsRegion.addr = _
+    rw [hstride, BitVec.add_comm]
   have hm : Match env rowS s.data :=
-    match_ofMachine_ro (vars := fun _ ↦ 0) (ret := 0) ⟨rfl, rfl, rfl, trivial⟩ ⟨hi.body.frame.rsp_eval (vars := fun _ ↦ 0) (ret := 0), trivial⟩ trivial trivial
-      ⟨by
-         change rowAddrS.eval env = tableA j + BitVec.ofInt 64 0
-         rw [ha1, int_zero64, BitVec.add_zero],
-       by
-         change _ = tableA j + BitVec.ofInt 64 0
-         rw [int_zero64, BitVec.add_zero]; exact ha2, trivial⟩
+    match_ofMachine_ro (vars := fun _ ↦ 0) (ret := 0) ⟨rfl, rfl, rfl, trivial⟩
+      ⟨hi.body.frame.rsp_eval (vars := fun _ ↦ 0) (ret := 0), trivial⟩ trivial trivial
+      ⟨by change rowAddrS.eval env = tableA j + BitVec.ofInt 64 0; rw [ha, int_zero64, BitVec.add_zero], trivial⟩
   have hwf := wf_table h hi.body hj
   have l := window_loads (m0 := m0) (rest := []) (windows_kept h hi.body hj)
   have eb : baseFirstS.eval env = BitVec.ofNat 64 (winBase (win1 j)) := by
-    simp only [baseFirstS, Sym.eval, shift6_eval]
-    simp only [BinOp.apply, low_W64, ext_W64]
-    change env.load 2 8 8 + ((env.load 2 0 8) <<< (6 : Nat)) = _
-    rw [l.from1, l.slot1, shl6, toNat_ofNat_lt (by have hw := w.1; dsimp only [winBase] at hw; omega : (win1 j).slot < 2^64), add_ofNat', Nat.add_comm]
+    change env.load 2 8 8 + BinOp.apply .shl .W64 (env.load 2 0 8) 6#64 = _
+    rw [l.from1, l.slot1, shift6_eval, shl6, toNat_ofNat_lt (by
+      have hb := w; dsimp only [winBase] at hb; omega), add_ofNat', Nat.add_comm]
   have en : endFirstS.eval env = BitVec.ofNat 64 (winBase (win1 j) + (win1 j).len) := by
-    change env.load 2 16 8 + baseFirstS.eval env = _
-    rw [l.len1, eb, add_ofNat', Nat.add_comm]
+    change baseFirstS.eval env + env.load 2 16 8 = _
+    rw [l.len1, eb, add_ofNat']
   refine exec_at_readonly (infix_of b5_in_code (by simp [b5]) hp) exit_b5 hwf nofun hc hm fun st hm' hc' ↦ ?_
-  obtain ⟨hmid, hmem, hb, hl, he, hs, hat⟩ := ok_b5
+  obtain ⟨hmid, hmem, hb, hl, he, hj', hs, hat⟩ := ok_b5
+  have e5 : (SBool.cmp .ult .W64 endFirstS baseFirstS).eval env = false :=
+    (ult_nat en eb (by omega) (by omega)).trans (decide_eq_false (by omega))
   have hpc6 : st.pc = Host.addrOf (k + b6Offset) := by
-    have et := ult_nat en eb (by omega) (by omega)
-    rw [decide_eq_false (show ¬ winBase (win1 j) + (win1 j).len < winBase (win1 j) by omega)] at et
-    change PcOk env (.cond (.cmp .ult .W64 endFirstS baseFirstS) label_18) _ st at hc'
-    simp only [PcOk, et, Bool.false_eq_true, ite_false] at hc'
-    exact hc'.trans (by rw [Nat.add_assoc, b5_next])
+    change PcOk env (.cond (.cmp .ult .W64 endFirstS baseFirstS) label_8) _ st at hc'
+    simpa only [PcOk, e5, Bool.false_eq_true, ite_false, Nat.add_assoc, b5_next] using hc'
   have hd : st.data.dmem = s.data.dmem := hm'.dmem_eq_ro hwf hmem
   have hbody := frame_readonly hi.body hm' hwf hmid hmem
-  have hrax := (hm'.regs .rax _ he).trans en
+  have hrcx : reg st.data .rcx = BitVec.ofNat 64 (winBase (win1 j) + (win1 j).len) := (hm'.regs _ _ he).trans en
   have h6 := wf_body h hbody.frame.kept (d := st.data) (vars := fun _ ↦ 0) (ret := 0)
   refine exec_at (infix_of b6_in_code (by simp [b6]) hp) exit_b6 h6 nofun hpc6 (match_callS hbody.frame)
     fun st' hm6 hc6 ↦ ?_
   obtain ⟨hmid6, hmem6, ha6⟩ := ok_b6
   have hd6 : st'.data.dmem = st.data.dmem := hm6.dmem_eq h6 hmem6
-  have pc7 : st'.pc = Host.addrOf (k + b7Offset) := by
-    have et := ult_nat (x := .reg .rax) (y := .lit 1601)
-      (env := frameEnv m0 st.data 896 [(argA m0,32)]) hrax rfl (by omega) (by decide)
-    rw [decide_eq_true (show winBase (win1 j) + (win1 j).len < 1601 by omega)] at et
-    have ef : (SBool.cmp .ult .W64 (.reg .rax) (.lit 1601)).not.eval
-        (frameEnv m0 st.data 896 [(argA m0,32)]) = false := by
-      change (!_) = false
-      rw [et]; rfl
-    simp only [PcOk, ef, Bool.false_eq_true, ite_false] at hc6
-    exact hc6.trans (by rw [Nat.add_assoc, b6_next])
-  have a r (hr : r ∈ [Reg64.r13, .rbx, .rcx, .rdx, .r8]) : reg st'.data r = reg st.data r := atoms_eq hm6 ha6 hr
-  exact .done _ ⟨pc7, ⟨hbody.of_mem (Frame.of_block hbody.frame h6 hm6 hmid6 slots_le') hd6,
+  have e6 := ult_nat (x := .reg .rcx) (y := .lit 1601)
+    (env := frameEnv m0 st.data 1328 [(argA m0,16)]) hrcx rfl (by omega) (by decide)
+  rw [decide_eq_true (show winBase (win1 j) + (win1 j).len < 1601 by omega)] at e6
+  have e6' : (SBool.cmp .ult .W64 (.reg .rcx) (.lit 1601)).not.eval
+      (frameEnv m0 st.data 1328 [(argA m0,16)]) = false := by
+    change Bool.not ((SBool.cmp .ult .W64 (.reg .rcx) (.lit 1601)).eval _) = false
+    rw [e6]
+    rfl
+  have hpc7 : st'.pc = Host.addrOf (k + b7Offset) := by
+    simpa only [PcOk, e6', Bool.false_eq_true, ite_false, Nat.add_assoc, b6_next] using hc6
+  have a r (hr : r ∈ [Reg64.rdx, .rax, .rsi, .r9, .rdi]) : reg st'.data r = reg st.data r := atoms_eq hm6 ha6 hr
+  exact .done _ ⟨hpc7, hbody.of_mem (Frame.of_block hbody.frame h6 hm6 hmid6 slots_le') hd6,
     (hd6.trans hd) ▸ hi.args, (hd6.trans hd) ▸ hi.w,
-    (a .rdx (by simp)).trans ((atoms_eq hm' hat (by simp)).trans hi.rdx),
-    (a .rcx (by simp)).trans ((atoms_eq hm' hat (by simp)).trans hi.rcx)⟩,
-    (a .r13 (by simp)).trans ((hm'.regs .r13 _ hb).trans eb),
-    (a .rbx (by simp)).trans ((hm'.regs .rbx _ hl).trans l.len1),
-    (a .r8 (by simp)).trans ((hm'.regs .r8 _ hs).trans (by
-      simp only [Sym.eval, shift6_eval]
-      change reg s.data .rcx <<< (6 : Nat) = _
-      rw [hi.rcx, hshift]))⟩
+    (a .rdi (by simp)).trans ((atoms_eq hm' hat (by simp)).trans hi.rdi),
+    (a .rdx (by simp)).trans ((hm'.regs _ _ hb).trans eb), (a .rax (by simp)).trans ((hm'.regs _ _ hl).trans l.len1),
+    (a .rsi (by simp)).trans ((hm'.regs _ _ hj').trans hi.rax), (a .r9 (by simp)).trans ((hm'.regs _ _ hs).trans hstride)⟩
 
-/-- Load the word scale and the starting and stopping addresses of its first window. -/
+abbrev SetupWrites (o : Nat) := (24 ≤ o ∧ o < 32) ∨ (80 ≤ o ∧ o < 96) ∨ (112 ≤ o ∧ o < 136)
+
+/-- Load the cubic scale and byte addresses for the first output window. -/
 theorem setup_first (hp : Placed code k) (h : PreOk inst segment words m0)
     {j : Nat} (hj : j < 35) {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset))
     (hi : WordInv m0 words j s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b8Offset) ∧ FirstStart m0 words j s'.data) s := by
   refine (first_desc hp h hj hc hi).bind fun st ⟨hpc, hi⟩ ↦ ?_
-  let env := windowEnv m0 st.data [(tableA j,64), (wordA m0 j,16)]
-  have w := windows_fit j hj
-  have hs : (BitVec.ofNat 64 j) <<< (4 : Nat) = BitVec.ofNat 64 (16 * j) := by
-    rw [shl4, toNat_ofNat_lt (by omega : j < 2^64)]
-  have ep : env.load 0 64 8 = reg m0 .r8 := load_local hi.inv.args.wp
+  let env := windowEnv m0 st.data [(tableA j,64), (wordA m0 j,24)]
   have er : setupRowS.eval env = tableA j := by
-    change outputWindowsRegion.addr + reg st.data .r8 = _
+    change outputWindowsRegion.addr + reg st.data .r9 = _
     rw [hi.stride]
-  have ew' : env.load 0 64 8 + (reg st.data .rcx <<< (4 : Nat)) = wordA m0 j := by
-    rw [ep, hi.inv.rcx, hs]
   have ew : wordAddrS.eval env = wordA m0 j := by
-    simp only [wordAddrS, Sym.eval, shift4_eval]
-    simp only [BinOp.apply, low_W64, ext_W64]
-    exact ew'
-  have hm : Match env setupS st.data := by
-    refine match_ofMachine_ro (vars := fun _ ↦ 0) (ret := 0) ⟨rfl,rfl,rfl,rfl,trivial⟩ ⟨hi.inv.body.frame.rsp_eval (vars := fun _ ↦ 0) (ret := 0),trivial⟩ trivial trivial
-      ⟨?_, ?_, ?_, ?_, trivial⟩
-    · change reg st.data .r8 + outputWindowsRegion.addr = tableA j + BitVec.ofInt 64 0
-      rw [BitVec.add_comm (reg st.data .r8)]
-      change setupRowS.eval env = tableA j + BitVec.ofInt 64 0
-      rw [er, int_zero64, BitVec.add_zero]
-    · change setupRowS.eval env = tableA j + BitVec.ofInt 64 0
-      rw [er, int_zero64, BitVec.add_zero]
-    · change wordAddrS.eval env = wordA m0 j + BitVec.ofInt 64 0
-      rw [ew, int_zero64, BitVec.add_zero]
-    · simp only [Sym.eval, shift4_eval]
-      simp only [BinOp.apply, low_W64, ext_W64]
-      change (reg st.data .rcx <<< (4 : Nat)) + env.load 0 64 8 = wordA m0 j + BitVec.ofInt 64 0
-      rw [BitVec.add_comm (reg st.data .rcx <<< (4 : Nat))]
-      rw [ew', int_zero64, BitVec.add_zero]
-  have hwf := wf_setup h hi.inv.body hj
-  refine exec_at_readonly (infix_of b7_in_code (by simp [b7]) hp) exit_b7 hwf nofun hpc hm fun st' hm' hc' ↦ ?_
-  obtain ⟨hmid, hwi, hdi, hsi, hcx, hcursor, hstop, hn, hjw, hta⟩ := ok_b7
-  have hpc8 : st'.pc = Host.addrOf (k + b8Offset) := hc'.trans (by rw [Nat.add_assoc, b7_next])
-  have hsh := window_writes hwf hm' hwi (by decide)
-  have hf := keep_slots hi.inv.body.frame hwf hm' hmid hsh (frame_noWrap h.st (by rw [stack_eq]; decide))
-  have hbody := block_body h hi.inv.body hf (by decide) hsh
-  have eqj : wordNoS.eval env = BitVec.ofNat 64 (j + 1) := by
-    change reg st.data .rcx + BitVec.ofNat 64 1 = _
-    rw [hi.inv.rcx, add_ofNat']
-  have hn' := wordAt_write hm' (r := 0) (o := 72) (v := wordNoS) rfl (by decide) hn
-  have hj' := wordAt_write hm' (r := 0) (o := 80) (v := .reg .rcx) rfl (by decide) hjw
-  have ht' := wordAt_write hm' (r := 0) (o := 88) (v := setupRowS) rfl (by decide) hta
-  change FrameWord m0 st'.data.dmem 72 (wordNoS.eval env) at hn'
-  change FrameWord m0 st'.data.dmem 80 (reg st.data .rcx) at hj'
-  change FrameWord m0 st'.data.dmem 88 (setupRowS.eval env) at ht'
-  rw [eqj] at hn'
-  rw [hi.inv.rcx] at hj'
-  rw [er] at ht'
-  have ha {o : Nat} {v : BitVec 64} (ho : o + 8 ≤ 72) (hw : FrameWord m0 st.data.dmem o v) :
-      FrameWord m0 st'.data.dmem o v :=
-    keep_touch h hsh (by rw [NativeRustcVm.length_wordBytes]; omega)
-      (Or.inl (by rw [NativeRustcVm.length_wordBytes]; exact ho)) hw
-  have args : ArgLocals m0 st'.data.dmem :=
-    ⟨ha (by decide) hi.inv.args.out, ha (by decide) hi.inv.args.seg, ha (by decide) hi.inv.args.ip,
-      ha (by decide) hi.inv.args.ov, ha (by decide) hi.inv.args.il, ha (by decide) hi.inv.args.wp⟩
-  have weights := w_keep h hsh (stk_w h (fun _ hq ↦ touch_stk h (fun _ hq' ↦ by omega) hq)) hi.inv.w
-  have c : cursorFirstS.eval env = off (wA m0) (16 * winBase (win1 j)) := by
-    simp only [cursorFirstS, Sym.eval, shift4_eval]
-    simp only [BinOp.apply, low_W64, ext_W64]
-    change reg st.data .rdx + (reg st.data .r13 <<< (4 : Nat)) = _
-    rw [hi.inv.rdx, hi.base, shl4, toNat_ofNat_lt (by omega : winBase (win1 j) < 2^64)]
-  have e : stopFirstS.eval env = off (wA m0) (16 * (winBase (win1 j) + (win1 j).len)) := by
-    simp only [stopFirstS, Sym.eval, shift4_eval]
-    simp only [BinOp.apply, low_W64, ext_W64]
-    change cursorFirstS.eval env + (reg st.data .rbx <<< (4 : Nat)) = _
-    rw [c, hi.len, shl4, toNat_ofNat_lt (by omega : (win1 j).len < 2^64)]
-    rw [show off (wA m0) (16 * winBase (win1 j)) + BitVec.ofNat 64 (16 * (win1 j).len) =
-      off (off (wA m0) (16 * winBase (win1 j))) (16 * (win1 j).len) from rfl, off_off,
-        show 16 * winBase (win1 j) + 16 * (win1 j).len = 16 * (winBase (win1 j) + (win1 j).len) by omega]
-  have wl := window_loads (m0 := m0) (rest := [(wordA m0 j, 16)]) (windows_kept h hi.inv.body hj)
-  obtain ⟨el, eh⟩ := NativeRustcVm.ewAt_iff.mp (word_kept h hi.inv.body hj)
-  exact .done _ ⟨hpc8, hbody, ⟨args, hn', hj', ht'⟩, weights,
-    (hm'.regs .r13 _ hcursor).trans c, (hm'.regs .rbx _ hstop).trans e,
-    (hm'.regs .rcx _ hcx).trans wl.to1, (hm'.regs .rdi _ hdi).trans (load_of_wordAt (by change NativeRustcVm.WordAt _ (off (wordA m0 j) 0) _; rwa [off_zero])),
-    (hm'.regs .rsi _ hsi).trans (load_of_wordAt eh)⟩
+    change env.load 0 104 8 + (laneBytes (.reg .rsi)).eval env = _
+    rw [load_local hi.args.wp, laneBytes_eval (e := env) (x := .reg .rsi) hi.jReg]
+  have hm : Match env setupS st.data :=
+    match_ofMachine_ro (vars := fun _ ↦ 0) (ret := 0) ⟨rfl, rfl, rfl, rfl, trivial⟩
+      ⟨hi.body.frame.rsp_eval (vars := fun _ ↦ 0) (ret := 0), trivial⟩ trivial trivial
+      ⟨by change setupRowS.eval env = tableA j + BitVec.ofInt 64 0; rw [er, int_zero64, BitVec.add_zero],
+       by change wordAddrS.eval env = wordA m0 j + BitVec.ofInt 64 0; rw [ew, int_zero64, BitVec.add_zero], trivial⟩
+  have hwf := wf_setup h hi.body hj
+  refine exec_at_readonly (infix_of b7_in_code (by simp [b7]) hp) exit_b7 hwf nofun hpc hm fun u hu hpu ↦ ?_
+  obtain ⟨hmid, hwi, hcursor, hbit, h0, h1, h2, hstop, hs1, hs0, htable, hnext, hidx⟩ := ok_b7
+  have hsh : NativeRustcVm.SameOutside st.data.dmem u.data.dmem (Touch (fbA m0) 1336 SetupWrites) := by
+    intro p hp
+    apply hu.get?_mem0_ro hwf
+    rintro ⟨w, hw, b, n, hb, hlo, hhi⟩
+    obtain ⟨hr, hlim⟩ := hwi w hw
+    rw [hr] at hb
+    change some (fbA m0, 1336) = some (b, n) at hb
+    obtain ⟨rfl, rfl⟩ := Option.some.inj hb
+    have eq : p = off (fbA m0) (p.toNat - (fbA m0).toNat) := by
+      apply BitVec.eq_of_toNat_eq
+      rw [toNat_off (by have := p.isLt; omega)]
+      omega
+    exact hp ⟨_, by omega, by unfold SetupWrites; omega, eq⟩
+  have hsmall : ∀ i, SetupWrites i → i < 1280 := by intro i hi; unfold SetupWrites at hi; omega
+  have hf := keep_slots hi.body.frame hwf hu hmid hsh hsmall (frame_noWrap h.st (by rw [stack_eq]; decide))
+  have hb : Body m0 u.data := ⟨hf, fun p hp ↦
+    (hsh p fun ht ↦ hp (touch_out h (by intro i hi; have := hsmall i hi; omega) ht)).trans (hi.body.same p hp)⟩
+  have keepW {o v} (ho : o + 8 ≤ 1336) (hmiss : ∀ i < 8, ¬ SetupWrites (o + i))
+      (hw : FrameWord m0 st.data.dmem o v) : FrameWord m0 u.data.dmem o v :=
+    keep_W h hsh (by rwa [NativeRustcVm.length_wordBytes]) (by simpa only [NativeRustcVm.length_wordBytes] using hmiss) hw
+  have hargs : ArgLocals m0 u.data.dmem := ⟨keepW (by decide) (by decide) hi.args.out,
+    keepW (by decide) (by decide) hi.args.seg, keepW (by decide) (by decide) hi.args.ip,
+    keepW (by decide) (by decide) hi.args.ov, keepW (by decide) (by decide) hi.args.il,
+    keepW (by decide) (by decide) hi.args.wp⟩
+  have hweights := w_keep h hsh (stk_w h (fun _ hp ↦ touch_stk h (by intro i hi; have := hsmall i hi; omega) hp)) hi.w
+  have hc' : cursorFirstS.eval env = off (wA m0) (24 * winBase (win1 j)) := by
+    change reg st.data .rdi + (laneBytes (.reg .rdx)).eval env = _
+    rw [hi.dst, laneBytes_eval (e := env) (x := .reg .rdx) hi.base]
+  have he' : stopFirstS.eval env = off (wA m0) (24 * (winBase (win1 j) + (win1 j).len)) := by
+    change cursorFirstS.eval env + (laneBytes (.reg .rax)).eval env = _
+    rw [hc', laneBytes_eval (e := env) (x := .reg .rax) hi.len]
+    change off (off (wA m0) (24 * winBase (win1 j))) (24 * (win1 j).len) = _
+    rw [off_off, show 24 * winBase (win1 j) + 24 * (win1 j).len =
+      24 * (winBase (win1 j) + (win1 j).len) by omega]
+  have hn : wordNoS.eval env = BitVec.ofNat 64 (j + 1) := by
+    change reg st.data .rsi + BitVec.ofNat 64 1 = _
+    rw [hi.jReg, add_ofNat']
+  have wh {o : Nat} {s : Sym} {v : BitVec 64} (ho : o + 8 ≤ 1336)
+      (hs : putWord (after b7 setupS) o s) (hv : s.eval env = v) : FrameWord m0 u.data.dmem o v := by
+    rw [← hv]
+    exact wordAt_write hu (r := 0) rfl ho hs
+  have w := window_loads (m0 := m0) (rest := [(wordA m0 j, 24)]) (windows_kept h hi.body hj)
+  let scale := words.getD j 0
+  obtain ⟨l0, l1, l2⟩ := NativeRustcVm.ewAt_iff.mp (word_kept h hi.body hj)
+  have v0 : env.load 3 0 8 = scale.c0.toBitVec := by
+    apply load_of_wordAt
+    change NativeRustcVm.WordAt st.data.dmem (wordA m0 j + 0#64) scale.c0
+    rwa [BitVec.add_zero]
+  have v1 : env.load 3 8 8 = scale.c1.toBitVec := load_of_wordAt l1
+  have v2 : env.load 3 16 8 = scale.c2.toBitVec := load_of_wordAt l2
+  have hweights' : ElemsAt u.data.dmem (wA m0)
+      ((windowPrefix (weightPrefix words j) (winBase (win1 j)) (win1 j).toBit 0 scale).getD · 0) 1600 := by
+    intro i hi
+    change NativeRustcVm.EWAt _ _ ((windowPrefix _ _ _ _ _).getD i 0)
+    rw [windowPrefix_getD _ _ _ _ _ (by rw [weightPrefix_size]; exact hi), ite_eq_right (by omega)]
+    exact hweights i hi
+  exact .done _ ⟨hpu.trans (by rw [Nat.add_assoc, b7_next]), hb,
+    ⟨hargs, wh (by decide) hnext hn, wh (by decide) hidx hi.jReg, wh (by decide) htable er⟩,
+    hb, hweights', (hu.regs _ _ hcursor).trans hc', wh (by decide) hstop he',
+    (hu.regs _ _ hbit).trans w.to1, (hu.regs _ _ h0).trans v0,
+    (hu.regs _ _ h1).trans v1, (hu.regs _ _ h2).trans v2,
+    UInt64.ofBitVec_toBitVec scale.c0 ▸ wh (by decide) hs0 v0,
+    UInt64.ofBitVec_toBitVec scale.c1 ▸ wh (by decide) hs1 v1⟩
 
 end
 

@@ -1,166 +1,112 @@
 module
 
-public import NativeRustcVmArm.Tables.TableWeights.Body
+public import NativeRustcVmArm.Tables.TableWeights.Turn
 
-/-!
-# `table_weights`: the loop head and the first multiplication
-
-`b10` (`.LTableWeights_4`) stores weight 5 in its places and loads the challenge's high limb
-(`HeadBlock`, `hd_of`: the state `Hd`); `b11` (no equality coordinate) or `b2`
-(`.LTableWeights_2`, the equality point's coordinate) compute the factor (`head_step`: `It` to
-`Pre3`); `b3` (`.LTableWeights_3`) loads the challenge's low limb and multiplies weight 0
-(`first_step`: `Pre3` to `Mid c 0`).
--/
+/-! Read the challenge's upper two limbs; read the equality coordinate only in the in-bounds
+branch. These blocks leave the weights untouched and choose the two high limbs of the equality
+factor, plus its low-limb adjustment. -/
 
 namespace NativeRustcVmArm.Tables.TableWeights
 
-open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Tables
-open NativeRustcVmArm.Vm.TableWeights
-open NativeRustcVm (wordOf ewOf)
-
-@[expose] public section
-
-/-- The run's facts of the entry state: the stack, the frame, the inputs. -/
-structure Ctx (m0 : MachineData) : Prop where
-  stk : StackOk m0 tableWeightsStack
-  geo : Geo m0
-  out : In m0 (rg m0 .X0) 96
-  hts : In m0 (rg m0 .X1) 48
-  eq : In m0 (rg m0 .X2) (16 * m0.regs.X3.toNat)
-  pt : In m0 (rg m0 .X4) (16 * n m0)
-
-/-- After `b10`: coordinate `c`'s challenge's high limb (X24), the six weights in place. -/
-structure Hd (m0 : MachineData) (c : Nat) (m : MachineData) : Prop where
-  lt : c < n m0
-  frm : Frm m0 m
-  x22 : rg m .X22 = BitVec.ofNat 64 c
-  x23 : rg m .X23 = rg m0 .X2 + BitVec.ofNat 64 (8 + 16 * c)
-  x27 : rg m .X27 = rg m0 .X4 + BitVec.ofNat 64 (16 * c)
-  x24 : rg m .X24 = (ch m0 c).c1.toBitVec
-  w : ∀ j < 6, WAt m0 m j ((W m0 c).getD j 0)
-
-/-- What `b10` (and then `b11`) does. -/
-structure HeadBlock (S : SState) : Prop where
-  sp : S.sp = .ptr 0 0
-  writes : FrameWrites S 240
-  x24 : S.reg .X24 = some (.load 1 8 8)
-  regs : ∀ r ∈ [XReg.X22, .X23], S.reg r = some (.reg r)
-  x27 : S.reg .X27 = some (.ptr 1 0)
-  keep : ∀ i < 5, (lo i).after S = some (lo i).sym ∧ (hi i).after S = some (hi i).sym
-  lo5 : (lo 5).after S = some (.reg .X0)
-  hi5 : (hi 5).after S = some (.reg .X9)
-  slots : ∀ p ∈ koffs, loadSym S.mem 0 p 8 = .load 0 p 8
-
-/-- What `b2` and `b3` keep. -/
-structure KeepBlock (S : SState) : Prop where
-  sp : S.sp = .ptr 0 0
-  writes : FrameWrites S 240
-  keep : ∀ i < 6, (lo i).after S = some (lo i).sym ∧ (hi i).after S = some (hi i).sym
-  slots : ∀ p ∈ koffs, loadSym S.mem 0 p 8 = .load 0 p 8
-
-end
+open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Transcript NativeRustcVm.Transcript
+open NativeRustcVmArm.Vm.TableWeights NativeVm.Model
 
 public section
 
-variable {m0 : MachineData}
+variable [Host] {m0 : MachineData} {k : Nat}
 
-theorem ctx_of (hpre : TableWeightsPre m0) : Ctx m0 :=
-  ⟨hpre.1, geo_of hpre.1, ⟨hpre.2.1, hpre.2.2.1⟩, ⟨hpre.2.2.2.1.1, hpre.2.2.2.1.2.1⟩,
-    hpre.2.2.2.2.1, hpre.2.2.2.2.2⟩
+private theorem keepHead {c : Nat} {d d' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+    (hst : StackOk m0 tableWeightsStack) (p : Head m0 c d)
+    (hm : Match (EnvAt m0 d rs) S d') (hwf : (EnvAt m0 d rs).WF)
+    (kl : KeepsLive S) (kc : KeepsCfg S) (kw : KeepsWeights S)
+    (x19 : S.reg .X19 = some (.reg .X19)) (x22 : S.reg .X22 = some (.reg .X22))
+    (x20 : rg d' .X20 = rg d .X20) (x21 : rg d' .X21 = rg d .X21) : Head m0 c d' := by
+  have hf := p.live.keepBlock hst hm hwf kl
+  exact ⟨p.lt, hf, p.cfg.keepBlock hm hwf kc (hm.regs .X19 _ x19),
+    ⟨x20.trans p.cursor.x20, x21.trans p.cursor.x21, (hm.regs .X22 _ x22).trans p.cursor.x22⟩,
+    p.weights.keepBlock hf hst hm hwf kw⟩
 
-theorem add_ofNat_ofInt (x : BitVec 64) (a b : Nat) :
-    x + BitVec.ofNat 64 a + BitVec.ofInt 64 (b : Int) = x + BitVec.ofNat 64 (a + b) := by
-  rw [BitVec.ofInt_natCast, BitVec.add_assoc, BitVec.ofNat_add]
-
-/-- The point's coordinate `c`, an input. -/
-theorem Ctx.ptc (hc : Ctx m0) {c : Nat} (hlt : c < n m0) :
-    In m0 (rg m0 .X4 + BitVec.ofNat 64 (16 * c)) 16 :=
-  hc.pt.sub (by omega) (by omega)
-
-/-- The environment of a coordinate's region: well formed. -/
-theorem Ctx.wf_in (hc : Ctx m0) {m : MachineData} (hf : Frm m0 m) {x : BitVec 64}
-    (hx : In m0 x 16) : (Env.ofMachine m [(fb m0, 240), (x, 16)]).WF :=
-  Env.wf_of ⟨⟨(hf.frameOk hc.geo).mapped, hc.geo.hi⟩, ⟨hx.mapped hf, hx.1.2⟩, trivial⟩
-    (List.pairwise_pair.mpr (hx.apart_frame hc.stk))
-
-/-- A coordinate's limb through the environment. -/
-theorem Ctx.load_in (hc : Ctx m0) {m : MachineData} (hf : Frm m0 m) {x : BitVec 64}
-    (hx : In m0 x 16) {o : Nat} (ho : o + 8 ≤ 16) :
-    (Env.ofMachine m [(fb m0, 240), (x, 16)]).load 1 o 8 =
-      (wordOf m0.dmem (x + BitVec.ofNat 64 o)).toBitVec := by
-  rw [load8]
-  show (wordOf m.dmem (x + BitVec.ofNat 64 o)).toBitVec = _
-  rw [hx.word hc.stk hf ho]
-
-theorem ch_c0 {c : Nat} (hlt : c < n m0) :
-    (ch m0 c).c0 = wordOf m0.dmem (rg m0 .X4 + BitVec.ofNat 64 (16 * c) + BitVec.ofNat 64 0) := by
-  rw [ch_eq hlt, NativeRustcVm.addr_add_zero]; rfl
-
-theorem ch_c1 {c : Nat} (hlt : c < n m0) :
-    (ch m0 c).c1 = wordOf m0.dmem (rg m0 .X4 + BitVec.ofNat 64 (16 * c) + BitVec.ofNat 64 8) := by
-  rw [ch_eq hlt]; rfl
-
-theorem e_c {c : Nat} (hlt : c < m0.regs.X3.toNat) (o : Nat) (ho : o = 0 ∨ o = 8) :
-    (if o = 0 then ((E m0).getD c 0).c0 else ((E m0).getD c 0).c1) =
-      wordOf m0.dmem (rg m0 .X2 + BitVec.ofNat 64 (16 * c) + BitVec.ofNat 64 o) := by
-  rw [E_getD hlt]
-  rcases ho with rfl | rfl
-  · rw [NativeRustcVm.addr_add_zero]; rfl
-  · rfl
-
-theorem headB_b10 : HeadBlock (after b10 headS) := by
-  rw [after_eq run_b10]
-  exact ⟨rfl, rfl, rfl, by decide, rfl, by decide, rfl, rfl, by decide⟩
-
-theorem headB_b11 : HeadBlock (after b11 (after b10 headS)) := by
-  rw [after_eq run_b11]
-  exact ⟨rfl, rfl, rfl, by decide, rfl, by decide, rfl, rfl, by decide⟩
-
-theorem keepB_b2 : KeepBlock (after b2 eqS) := by
-  rw [after_eq run_b2]
-  exact ⟨rfl, rfl, by decide, by decide⟩
-
-theorem keepB_b3 : KeepBlock (after b3 headS) := by
-  rw [after_eq run_b3]
-  exact ⟨rfl, rfl, by decide, by decide⟩
-
-variable [Labels]
-
-/-- **After `b10`.** -/
-theorem hd_of (hc : Ctx m0) {c : Nat} {m st : MachineData} (hit : It m0 c m) {S : SState}
-    (hm : Match (Env.ofMachine m [(fb m0, 240), (rg m0 .X4 + BitVec.ofNat 64 (16 * c), 16)]) S st)
-    (hb : HeadBlock S) : Hd m0 c st := by
-  have hx := hc.ptc hit.lt
-  have hwf := hc.wf_in hit.frm hx
-  refine ⟨hit.lt, frm_of_match hc.geo hit.frm hwf hm hb.sp hb.writes hb.slots, ?_, ?_, ?_, ?_,
-    fun j hj => ?_⟩
-  · rw [rg_keep hm (hb.regs .X22 (by simp))]; exact hit.x22
-  · rw [rg_keep hm (hb.regs .X23 (by simp))]; exact hit.x23
-  · rw [show rg st .X27 = _ from hm.regs .X27 _ hb.x27]
-    simp [Sym.eval]
-  · rw [show rg st .X24 = _ from hm.regs .X24 _ hb.x24]
-    show (Env.ofMachine m _).load 1 8 8 = _
-    rw [hc.load_in hit.frm hx (by omega), ch_c1 hit.lt]
-  · by_cases hj5 : j < 5
-    · obtain ⟨hl, hh⟩ := hb.keep j hj5
-      have hw := hit.w j hj5
-      exact ⟨by rw [Pl.val_keep hwf hm lo_ok hl, Pl.sym_eval]; exact hw.1,
-        by rw [Pl.val_keep hwf hm hi_ok hh, Pl.sym_eval]; exact hw.2⟩
-    · obtain rfl : j = 5 := by omega
-      exact ⟨by rw [Pl.val_keep hwf hm lo_ok hb.lo5]; exact hit.x0,
-        by rw [Pl.val_keep hwf hm hi_ok hb.hi5]; exact hit.x9⟩
-
-/-- The weights and the frame through a block that keeps them. -/
-theorem keep_of (hc : Ctx m0) {c : Nat} {m st : MachineData} {x : BitVec 64} (hx : In m0 x 16)
-    (hf : Frm m0 m) (hw : ∀ j < 6, WAt m0 m j ((W m0 c).getD j 0)) {S : SState}
-    (hm : Match (Env.ofMachine m [(fb m0, 240), (x, 16)]) S st) (hb : KeepBlock S) :
-    Frm m0 st ∧ ∀ j < 6, WAt m0 st j ((W m0 c).getD j 0) := by
-  have hwf := hc.wf_in hf hx
-  refine ⟨frm_of_match hc.geo hf hwf hm hb.sp hb.writes hb.slots, fun j hj => ?_⟩
-  obtain ⟨hl, hh⟩ := hb.keep j hj
-  exact ⟨by rw [Pl.val_keep hwf hm lo_ok hl, Pl.sym_eval]; exact (hw j hj).1,
-    by rw [Pl.val_keep hwf hm hi_ok hh, Pl.sym_eval]; exact (hw j hj).2⟩
+/-- The factor block starts with the challenge's second and third limbs in X24 and X23. -/
+theorem adjust (hp : Placed code k) (hst : StackOk m0 tableWeightsStack)
+    (hs : SliceOk m0 m0.regs.X4 m0.regs.X5 tableWeightsStack)
+    (he : SliceOk m0 m0.regs.X2 m0.regs.X3 tableWeightsStack)
+    {c : Nat} {st : MachineState} (pc : st.pc = Host.addrOf (k + b10Offset)) (p : Head m0 c st.data)
+    {R : MachineState → Prop}
+    (cont : ∀ u, u.pc = Host.addrOf (k + b3Offset) → Head m0 c u.data → Adj m0 c u.data →
+      Eventually (step1 Host.exe) R u) : Eventually (step1 Host.exe) R st := by
+  obtain ⟨hr, ha⟩ := read_coord hs p.lt
+  let env := EnvAt m0 st.data [(off (pt m0) (24 * c), 24)]
+  have hwf : env.WF := wfRead hst p.live.frame.kept (pointIn hst p.live hr ha).1 ha
+  have hpt := coordAt hst p.live hs p.lt
+  have hz : env.load 0 72 8 = rg m0 .X3 :=
+    (load_fw 72).trans (p.live.fields (72, rg m0 .X3) (by right; left))
+  have hc64 : c < 2 ^ 64 := p.lt.trans m0.regs.X5.toNat_lt
+  have test : (SBool.cmp .ult .W64 (.reg .X22) (.load 0 72 8)).eval env =
+      decide (c < m0.regs.X3.toNat) := by
+    change CmpOp.apply .ult .W64 (rg st.data .X22) (env.load 0 72 8) = _
+    rw [p.cursor.x22, hz, wordIndex hc64]
+    rfl
+  refine exec_at (infix_of b10_in_code (by simp [b10]) hp) run_b10 hwf pc (matchPoint hst p.live p.cursor)
+    fun v hv pcv ↦ ?_
+  have x20 : rg v.data .X20 = rg st.data .X20 :=
+    (hv.regs .X20 (.ptr 1 0) rfl).trans ((eval_ptr (i := 1) rfl).trans p.cursor.x20.symm)
+  have hvp := keepHead hst p hv hwf (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    rfl rfl x20 (hv.regs .X21 _ rfl)
+  have x24 : rg v.data .X24 = (ch m0 c).c1.toBitVec :=
+    (hv.regs .X24 (.load 1 8 8) rfl).trans (inputLoad (m0 := m0) hpt 1)
+  have x23 : rg v.data .X23 = (ch m0 c).c2.toBitVec :=
+    (hv.regs .X23 (.load 1 16 8) rfl).trans (inputLoad (m0 := m0) hpt 2)
+  simp only [PcOk, test] at pcv
+  by_cases h : c < m0.regs.X3.toNat
+  · have pc2 : v.pc = Host.addrOf (k + b2Offset) := by
+      simpa only [h, decide_true, ↓reduceIte, hp.label (j := b2Offset) label_2_at] using pcv
+    obtain ⟨hre, hae⟩ := read_coord he h
+    let ee := EnvAt m0 v.data [(off (ep m0) (24 * c), 24)]
+    have hwe : ee.WF := wfRead hst hvp.live.frame.kept (pointIn hst hvp.live hre hae).1 hae
+    have hew := coordAt hst hvp.live he h
+    refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 hwe pc2 (matchEq hst hvp.live hvp.cursor)
+      fun u hu pcu ↦ ?_
+    have a0 : ee.load 1 0 8 = ((E m0).getD c 0).c0.toBitVec := inputLoad (m0 := m0) hew 0
+    have a1 : ee.load 1 8 8 = ((E m0).getD c 0).c1.toBitVec := inputLoad (m0 := m0) hew 1
+    have a2 : ee.load 1 16 8 = ((E m0).getD c 0).c2.toBitVec := inputLoad (m0 := m0) hew 2
+    have x21 : rg u.data .X21 = rg v.data .X21 := by
+      refine (hu.regs .X21 (.ptr 1 16) rfl).trans ?_
+      change off (off (ep m0) (24 * c)) 16 = rg v.data .X21
+      rw [hvp.cursor.x21, off_off]
+    have hup := keepHead hst hvp hu hwe (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      rfl rfl (hu.regs .X20 _ rfl) x21
+    simp only [PcOk] at pcu
+    refine cont u (pcu.trans (by rw [Nat.add_assoc, b2_next])) hup
+      ⟨?_, (hu.regs .X24 _ rfl).trans x24, (hu.regs .X23 _ rfl).trans x23, ?_, ?_⟩
+    · have h8 := hu.regs .X8 _ rfl
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at h8
+      change rg u.data .X8 = ee.load 1 0 8 ^^^ 1#64 at h8
+      rw [h8, a0, adj_c0, BitVec.xor_comm]
+    · have h25 := hu.regs .X25 _ rfl
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at h25
+      change rg u.data .X25 = ee.load 1 8 8 ^^^ rg v.data .X24 at h25
+      rw [h25, a1, x24, fac_c1]
+    · have h26 := hu.regs .X26 _ rfl
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at h26
+      change rg u.data .X26 = ee.load 1 16 8 ^^^ rg v.data .X23 at h26
+      rw [h26, a2, x23, fac_c2]
+  · have pc11 : v.pc = Host.addrOf (k + b11Offset) := by
+      simpa only [h, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b10_next] using pcv
+    have hwv := wfFrame hst hvp.live.frame.kept
+    refine exec_at (infix_of b11_in_code (by simp [b11]) hp) run_b11 hwv pc11
+      (matchFrame hst hvp.live.frame) fun u hu pcu ↦ ?_
+    have hup := keepHead hst hvp hu hwv (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      rfl rfl (hu.regs .X20 _ rfl) (hu.regs .X21 _ rfl)
+    simp only [PcOk] at pcu
+    have he0 := E_none (m0 := m0) h
+    refine cont u (pcu.trans (hp.label label_3_at)) hup
+      ⟨?_, (hu.regs .X24 _ rfl).trans x24, (hu.regs .X23 _ rfl).trans x23, ?_, ?_⟩
+    · rw [adj_c0, he0]
+      exact hu.regs .X8 (.lit 1) rfl
+    · rw [fac_c1, he0, show (0 : EW).c1.toBitVec = 0#64 by rfl, BitVec.zero_xor]
+      exact (hu.regs .X25 (.reg .X24) rfl).trans x24
+    · rw [fac_c2, he0, show (0 : EW).c2.toBitVec = 0#64 by rfl, BitVec.zero_xor]
+      exact (hu.regs .X26 (.reg .X23) rfl).trans x23
 
 end
-
 end NativeRustcVmArm.Tables.TableWeights

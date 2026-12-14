@@ -12,8 +12,8 @@ public import NativeVm.Model.Tables
 
 | offset | field | holds |
 |---|---|---|
-| `0` | `point` | `Buf<EW, 30>` (`488` bytes): the table's point, its first log-height coordinates |
-| `488` | `values` | `Buf<EW, WIDTH_CAP>`: the table's evaluations |
+| `0` | `point` | `Buf<EW, 30>` (`728` bytes): the table's point, its first log-height coordinates |
+| `728` | `values` | `Buf<EW, WIDTH_CAP>`: the table's evaluations |
 
 Phase 6 reads `KECCAK`'s entry, and `tableColumnClaims` reads every table's.
 
@@ -34,14 +34,14 @@ def tablePointCap : Nat := 30
 /-- `WIDTH_CAP`: the widest table, `KECCAK`'s. -/
 def widthCap : Nat := 128
 
+/-- The offset of a `TableEvalW`'s `values`. -/
+def valuesOff : Nat := 8 + 24 * tablePointCap
+
 /-- A `TableEvalW`'s bytes. -/
-def tableEvalBytes : Nat := 2544
+def tableEvalBytes : Nat := valuesOff + (8 + 24 * widthCap)
 
 /-- The bytes of the `N_TABLES` entries. -/
 def tableEvalsBytes : Nat := nTables * tableEvalBytes
-
-/-- The offset of a `TableEvalW`'s `values`. -/
-def valuesOff : Nat := 488
 
 /-- The `TableEvalW` at `p` holds the table's point `e.1` and evaluations `e.2`. -/
 def TableEvalAt (d : Mem 64) (p : BitVec 64) (e : Array EW × Array EW) : Prop :=

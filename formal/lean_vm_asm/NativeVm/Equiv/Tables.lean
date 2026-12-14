@@ -100,7 +100,7 @@ theorem Sim.tablePhase (layout : LayoutW) (bytecode : List LeanVM.Parameters.K) 
   unfold Model.tablePhase Verifier.tablePhase
   rw [nConstraints_eq]
   generalize (Verifier.tables.map Verifier.Table.nConstraints).sum = nC
-  refine Sim.bind (Sim.grind _) fun _ _ _ ↦ Sim.bind Sim.sampleChallenge fun xi xi' hxi ↦ ?_
+  refine Sim.bind Sim.sampleChallenge fun xi xi' hxi ↦ ?_
   subst hxi
   have hp := toList_map_powers xi (nC + Verifier.nTrees)
   have h1 : ((powers xi (nC + Verifier.nTrees)).extract 0 nC).toList.map EW.toE =

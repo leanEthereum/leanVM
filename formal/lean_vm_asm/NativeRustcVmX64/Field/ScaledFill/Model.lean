@@ -51,9 +51,12 @@ theorem size_limbAcc (p : EW) (k : Nat) : (limbAcc p k).1.size = k := by
 
 theorem limbProj_c0 : LimbProj EW.c0 := ⟨fun _ _ ↦ rfl, fun _ ↦ rfl, rfl⟩
 theorem limbProj_c1 : LimbProj EW.c1 := ⟨fun _ _ ↦ rfl, fun _ ↦ rfl, rfl⟩
+theorem limbProj_c2 : LimbProj EW.c2 := ⟨fun _ _ ↦ rfl, fun _ ↦ rfl, rfl⟩
 
 theorem mulX_toBitVec (u : UInt64) : (mulX u).toBitVec = NativeRustcVm.Field.timesX u.toBitVec := by
-  rw [NativeRustcVm.Field.timesX_eq, UInt64.ofBitVec_toBitVec]
+  simp only [NativeRustcVm.Field.timesX, mulX, UInt64.toBitVec_xor, UInt64.toBitVec_and,
+    UInt64.toBitVec_sub, UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight]
+  rfl
 
 variable [Labels] {env : Env}
 

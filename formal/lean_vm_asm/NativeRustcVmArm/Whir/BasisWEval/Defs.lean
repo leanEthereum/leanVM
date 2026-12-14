@@ -11,9 +11,9 @@ public import NativeRustcVm.Tables.Same
 /-!
 # `BasisW::eval`: its frame, its inputs
 
-`m0` is the entry's state. The prologue (`b0`) saves X19 to X30 in the 144-byte frame and the
+`m0` is the entry's state. The prologue (`b0`) saves X19 to X30 in the 320-byte frame and the
 point's length X3 at `sp + 16` (`slots0`); `b6` saves the output's address (X0) at `sp + 8`
-(`slots`). Nothing outside the stack changes before `b24` stores the result (`Fr0`, `Fr1`: no
+(`slots`). Nothing outside the stack changes before `b26` stores the result (`Fr0`, `Fr1`: no
 outputs), so every input reads as at the entry (`keep`).
 
 `In m0 ba b v`: the precondition with the basis's data `v` (`Vals`) named. `ws v x j`: the weights
@@ -32,19 +32,19 @@ open LeanVM.Protocol.Verifier (qkeccak)
 
 /-- The prologue's slots: the callee-saved registers and X30, the point's length at `sp + 16`. -/
 def slots0 : List (Nat × XReg) :=
-  [(16, .X3), (48, .X29), (56, .X30), (64, .X28), (72, .X27), (80, .X26), (88, .X25), (96, .X24),
-    (104, .X23), (112, .X22), (120, .X21), (128, .X20), (136, .X19)]
+  [(16, .X3), (224, .X29), (232, .X30), (240, .X28), (248, .X27), (256, .X26), (264, .X25),
+    (272, .X24), (280, .X23), (288, .X22), (296, .X21), (304, .X20), (312, .X19)]
 
 /-- From `b6` on: also the output's address at `sp + 8`. -/
 def slots : List (Nat × XReg) := (8, .X0) :: slots0
 
 /-- The frame before `b6`. -/
 abbrev Fr0 (m0 st : MachineData) : Prop :=
-  Fr m0 144 basisWEvalStack slots0 [] (fun _ ↦ False) st
+  Fr m0 320 basisWEvalStack slots0 [] (fun _ ↦ False) st
 
 /-- The frame from `b6` on. -/
 abbrev Fr1 (m0 st : MachineData) : Prop :=
-  Fr m0 144 basisWEvalStack slots [] (fun _ ↦ False) st
+  Fr m0 320 basisWEvalStack slots [] (fun _ ↦ False) st
 
 /-- The data a basis refers to. -/
 structure Vals where
@@ -90,10 +90,10 @@ theorem in_of_pre (h : BasisWEvalPre ba b m0) : ∃ v, In m0 ba b v := by
     h.2.1.data.holds
   exact ⟨⟨L, target, coeffs, kp, slices, cs, z, value⟩, h, hlog, hL, hR, hK, hC, hO, heq⟩
 
-theorem stack_le : 144 + ewMulStack ≤ basisWEvalStack ∧
-    144 + ringClaimWeightStack ≤ basisWEvalStack ∧ 144 + columnWeightStack ≤ basisWEvalStack ∧
-    144 + eqEvalStack ≤ basisWEvalStack ∧ 144 + layoutWPlacementStack ≤ basisWEvalStack ∧
-    144 ≤ basisWEvalStack := by
+theorem stack_le : 320 + ewMulStack ≤ basisWEvalStack ∧
+    320 + ringClaimWeightStack ≤ basisWEvalStack ∧ 320 + columnWeightStack ≤ basisWEvalStack ∧
+    320 + eqEvalStack ≤ basisWEvalStack ∧ 320 + layoutWPlacementStack ≤ basisWEvalStack ∧
+    320 ≤ basisWEvalStack := by
   unfold basisWEvalStack layoutWPlacementStack; omega
 
 theorem In.stackOk (h : In m0 ba b v) : StackOk m0 basisWEvalStack := h.pre.1
@@ -110,8 +110,8 @@ theorem In.area (h : In m0 ba b v) {r : NativeRustcVm.Region} (hr : r ∈ ba.reg
     WhirIn m0 r.addr r.size basisWEvalStack :=
   (h.pre.2.2.1.2.2 r hr).1
 
-theorem In.scales (h : In m0 ba b v) : WhirIn m0 ba.scales (16 * ba.count) basisWEvalStack :=
-  h.area (r := ⟨ba.scales, 16 * ba.count⟩) (by simp [BasisAddrs.regions])
+theorem In.scales (h : In m0 ba b v) : WhirIn m0 ba.scales (24 * ba.count) basisWEvalStack :=
+  h.area (r := ⟨ba.scales, 24 * ba.count⟩) (by simp [BasisAddrs.regions])
 
 theorem In.layoutIn (h : In m0 ba b v) : WhirIn m0 ba.layout layoutBytes basisWEvalStack :=
   h.area (r := ⟨ba.layout, layoutBytes⟩) (by unfold BasisAddrs.regions; exact .tail _ (.head _))
@@ -135,7 +135,7 @@ theorem In.oodIn (h : In m0 ba b v) : WhirIn m0 ba.ood eqClaimBytes basisWEvalSt
 theorem In.point (h : In m0 ba b v) : SliceOk m0 m0.regs.X2 m0.regs.X3 basisWEvalStack :=
   h.pre.2.2.2.2.1
 
-theorem In.out (h : In m0 ba b v) : WhirIn m0 m0.regs.X0.toBitVec 24 basisWEvalStack :=
+theorem In.out (h : In m0 ba b v) : WhirIn m0 m0.regs.X0.toBitVec 32 basisWEvalStack :=
   h.pre.2.2.2.2.2.1
 
 /-- The areas the blocks read together are apart. -/
@@ -184,16 +184,16 @@ theorem mapped_of (hf : Fr m0 F basisWEvalStack sl [] (fun _ ↦ False) st) {a :
 
 /-- The frame is mapped in a state of the frame. -/
 theorem frame_of (h : In m0 ba b v) (hf : Fr m0 F basisWEvalStack sl [] (fun _ ↦ False) st) :
-    NativeRustcVm.Mapped st.dmem (base m0 144) 144 ∧ NoWrap (base m0 144) 144 :=
+    NativeRustcVm.Mapped st.dmem (base m0 320) 320 ∧ NoWrap (base m0 320) 320 :=
   ⟨fun i hi ↦ hf.kept _ (frame_mapped h.stackOk stack_le.2.2.2.2.2 i hi),
     base_noWrap (by have := h.hN; have := stack_le; omega)⟩
 
 /-- An input is apart from the frame. -/
 theorem frame_apart (h : In m0 ba b v) {a : BitVec 64} {n : Nat}
-    (ha : WhirIn m0 a n basisWEvalStack) : Apart a n (base m0 144) 144 := by
+    (ha : WhirIn m0 a n basisWEvalStack) : Apart a n (base m0 320) 320 := by
   have hN := h.hN
   have hs := stack_le
-  have e1 := base_toNat (m0 := m0) (F := 144) (by omega)
+  have e1 := base_toNat (m0 := m0) (F := 320) (by omega)
   have e2 := base_toNat (m0 := m0) (F := basisWEvalStack) hN
   have := ha.2
   unfold OffStack Apart at this

@@ -20,9 +20,9 @@ namespace NativeRustcVmX64.Whir.SubspaceAtTable
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.SubspaceAtTable NativeVm.Model
 open NativeRustcVm.Whir NativeRustcVmX64.Whir.Leaf
-open NativeRustcVm (Region wordOf ewOf)
+open NativeRustcVm (Region wordOf)
 open NativeRustcVmX64.Field (midS frameS frameEnv)
-open NativeRustcVmX64.Arrays (elem_mapped elem_apart_frame wf_two stackOk_mono load8_eq
+open NativeRustcVmX64.Arrays (wf_two stackOk_mono load8_eq
   wordAt_of_write eval_reg eval_lit eval_not eval_cmp_eq eval_add eval_load)
 
 @[expose] public section
@@ -72,7 +72,7 @@ theorem tbOf_size (m0 : MachineData) : (tbOf m0).size = nOf m0 := by simp [tbOf,
 theorem tbOf_get (m0 : MachineData) {i : Nat} (hi : i < (tbOf m0).size) :
     (tbOf m0)[i] = (wordOf m0.dmem (reg m0 .rsi + BitVec.ofNat 64 (16 * i)),
       wordOf m0.dmem (reg m0 .rsi + BitVec.ofNat 64 (16 * i) + 8#64)) := by
-  simp [tbOf, pairsOf, ewOf]
+  simp [tbOf, pairsOf, NativeRustcVm.Transcript.off, addr_add]
 
 theorem mul2 (i : Nat) : BitVec.ofNat 64 (8 * i) * BitVec.ofNat 64 2 = BitVec.ofNat 64 (16 * i) := by
   apply BitVec.eq_of_toNat_eq
@@ -146,9 +146,11 @@ theorem step (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.V
       rw [NativeRustcVm.length_wordsBytes, Array.length_toList, atAfter_size _ _ _ hj]
   have hlw : ∀ w : UInt64, (NativeRustcVm.wordBytes w).length = 8 := NativeRustcVm.length_wordBytes
   -- `b3`: the pair, `kmul(W, inverse)`
+  have hpair := NativeRustcVmX64.Whir.WhirIn.sub htin (o := 16 * i) (n := 16)
+    (by unfold nOf at hi; omega)
   have hwf3 := wf_two (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b4Offset)).toBitVec)
-    (stackOk_mono hS hF) hfr.kept (elem_mapped htin.1 hfr.kept hi)
-    (elem_apart_frame hS hF htin.1 htin.2 hi)
+    (stackOk_mono hS hF) hfr.kept (Readable.keep hpair.1 hfr.kept)
+    (Arrays.apart_symm (apart_frame' hS hF hpair.2))
   have hm3 : Match (Env.ofMachine st.data [(stackBelow m0 336, 336 + 8),
       (reg m0 .rsi + BitVec.ofNat 64 (16 * i), 16)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b4Offset)).toBitVec) ldS st.data :=

@@ -1,7 +1,8 @@
 module
 
 public import NativeRustcVmX64.Field.LinSound
-public import NativeRustcVmX64.Field.EWSquare
+public import NativeRustcVm.Field.Rust
+import NativeRustcVmX64.Field.EWSquare
 
 /-!
 # Xor-linear forms with the sign mask (x86-64)
@@ -73,19 +74,6 @@ theorem sound_sar {x : BitVec 64} {f : Form} (hx : Sound env [] x f) :
     · rw [ite_eq_left h, BitVec.getLsbD_allOnes, ← hm, h]; simp [hi]
     · rw [ite_eq_right h, ← hm]; simpa using h⟩
 
-omit [Labels] in
-theorem and32_apply (x : BitVec 64) {n : Nat} (hn : n < 2 ^ 32) :
-    BinOp.apply .and .W32 x (BitVec.ofNat 64 n) = x &&& BitVec.ofNat 64 n := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [BinOp.apply, ext, low, Width.bits, BitVec.getLsbD_setWidth, BitVec.getLsbD_and,
-    BitVec.getLsbD_ofNat]
-  by_cases h : i < 32
-  · simp [h, hi]
-  · have : n.testBit i = false := Nat.testBit_lt_two_pow (lt_of_lt_of_le hn
-      (Nat.pow_le_pow_right (by decide) (by omega)))
-    simp [h, this]
-
 /-- **`linS` is sound.** -/
 theorem linS_sound (env : Env) :
     ∀ (fuel : Nat) (s : Sym) (f : Form), linS fuel s = some f → Sound env [] (s.eval env) f := by
@@ -153,7 +141,23 @@ theorem linS_sound (env : Env) :
     · rename_i a
       obtain ⟨fa, ha, rfl⟩ := Option.map_eq_some_iff.mp h
       show Sound env [] (BinOp.apply .sar .W64 (a.eval env) (BitVec.ofNat 64 63)) _
-      rw [NativeRustcVmX64.Field.EWSquare.sar63_apply]
+      have hs (x : BitVec 64) :
+          BinOp.apply .sar .W64 x (BitVec.ofNat 64 63) =
+            if x.msb then BitVec.allOnes 64 else 0 := by
+        change x.sshiftRight 63 = if x.msb then BitVec.allOnes 64 else 0
+        apply BitVec.eq_of_getLsbD_eq
+        intro i hi
+        have hbit : (if 63 + i < 64 then x.getLsbD (63 + i) else x.msb) = x.msb := by
+          split
+          · rw [show 63 + i = 63 by omega]
+            exact (BitVec.msb_eq_getLsbD_last x).symm
+          · rfl
+        rw [BitVec.getLsbD_sshiftRight, hbit, decide_eq_false (by omega : ¬64 ≤ i)]
+        cases x.msb
+        · simp
+        · change true = (BitVec.allOnes 64).getLsbD i
+          rw [BitVec.getLsbD_allOnes, decide_eq_true hi]
+      rw [hs]
       exact sound_sar (ih a fa ha)
     · cases h
 
@@ -166,7 +170,7 @@ theorem sound_of_checkF {fuel : Nat} {s : Sym} {f : Form} (h : checkF fuel s f =
 theorem sound_timesX {x : BitVec 64} {f : Form} (hx : Sound env [] x f) :
     Sound env [] (NativeRustcVm.Field.timesX x) (timesXF f) := by
   have hs : (0#64 - (x >>> 63)) = if x.msb then BitVec.allOnes 64 else 0 := by
-    rw [NativeRustcVmX64.Field.EWSquare.shr63]
+    rw [EWSquare.shr63]
     cases x.msb <;> rfl
   rw [NativeRustcVm.Field.timesX, hs]
   exact (hx.shl (by decide)).xor ((sound_sar hx).and 27)

@@ -1,143 +1,115 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.EWSquare.Names
-public import NativeRustcVmArm.Code.Vm.EWMul.Names
 public import NativeRustcVmArm.Ring.Weight.Outer
 
-/-!
-# `ring_weight`: the coefficients' loop, `r'` empty
-
-Every product is its coefficient: each turn (`ZerI`) loads it into X19, X25 (`b22`), squares the
-powers (`sqLoop` over `b23`, `b24`) and adds it to the total (`b25`); after the last, the
-epilogue. `b21` starts it.
--/
+/-! If the right point is empty, the product is the coefficient itself, but the powers
+are still squared in each turn. -/
 
 namespace NativeRustcVmArm.Ring.Weight
 
-open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Ring
-open NativeRustcVmArm.Vm.RingWeight
-open NativeRustcVmArm.Arrays (calleeRegs regs_eq_of)
+open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVmArm.Vm.RingWeight
+open NativeRustcVmArm.Arrays (after calleeRegs mem_calleeRegs)
 
-@[expose] public section
-
-/-- **The coefficients' loop, turn `k`** (`r'` empty). -/
-structure ZerI (m0 : MachineData) (k : Nat) (m : MachineData) : Prop where
-  fr : WFr m0 m
-  lt : k < 64
-  x20 : m.regs.getXReg .X20 = m0.regs.X5
-  x22 : (m.regs.getXReg .X22).toBitVec = slotA m0 (nR m0)
-  x24 : (m.regs.getXReg .X24).toBitVec = BitVec.ofNat 64 (16 * k)
-  tot : (⟨m.regs.getXReg .X21, m.regs.getXReg .X23⟩ : EW) = (A m0 k).1
-  pow : PowP m0 m.dmem (A m0 k).2
-
-end
+set_option linter.concreteInstances false
 
 public section
 
-variable {m0 : MachineData}
+variable [Host] {k : Nat} {m0 : MachineData}
 
-theorem qL_nil (h0 : nQ m0 = 0) : qL m0 = #[] := by
-  simp [slice, NativeRustcVm.ewsOf, h0]
+private def squares (hp : Placed code k) : SqCode .X21 .X29 (k+b15Offset) (k+b16Offset) label_11 where
+  prep := b15
+  store := b16
+  prepAt := hb b15_in_code (by simp [b15]) hp
+  storeAt := hb b16_in_code (by simp [b16]) hp
+  next := by rw [Nat.add_assoc,b15_next]
+  loop := hp.label (j := b15Offset) label_11_at
+  hprep := run_b15
+  hstore := run_b16
+  ptr0 := rfl
+  ptr1 := rfl
+  temp := rfl
+  keepP := rfl
+  keepN := rfl
+  prepMem := rfl
+  prepSP := rfl
+  storeSP := rfl
+  ptrNext := rfl
+  countNext := rfl
+  writes := by decide +kernel
+  w0 := by decide +kernel
+  w1 := by decide +kernel
+  w2 := by decide +kernel
+  keep := by
+    intro r hr hrp hrt hrN
+    simp only [calleeRegs,List.mem_cons,List.not_mem_nil,or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      first | exact ⟨rfl,rfl⟩ | exact (hrp rfl).elim | exact (hrt rfl).elim | exact (hrN rfl).elim
 
-variable [Host] {k : Nat}
+private theorem coeffLoop (hp : Placed code k) (h : RingWeightPre m0) (hsq : SquareSpec)
+    (hr : 0 < nR m0) (hq : nQ m0 = 0) (i : Nat) (m : MachineData) (hi : i < 64)
+    (hI : Turn m0 .X22 i m) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ RingWeightPost m0 st.data)
+      ⟨m, Host.addrOf (k+b14Offset)⟩ := by
+  refine loadCoef h (hb b14_in_code (by simp [b14]) hp)
+    ⟨run_b14,rfl,by decide +kernel,by decide +kernel,by decide +kernel,by decide +kernel,rfl,rfl,rfl,rfl⟩ hi hI
+    fun st hm hf ha ht hpow _ ↦ ?_
+  rw [show k+b14Offset+b14.length = k+b15Offset by rw [Nat.add_assoc,b14_next]]
+  have hp0 : st.regs.X21.toBitVec = slotA m0 0 := hm.regs .X21 (.ptr 0 40) rfl
+  have hc : st.regs.X25.toBitVec = BitVec.ofNat 64 (24*nR m0) := by
+    change (st.regs.getXReg .X25).toBitVec = _
+    rw [hm.regs .X25 (.load 0 32 8) rfl]
+    exact load_word (r := 0) (off := 32) hI.args.bytes
+  have hc0 := elem_c h hI.fr hi
+  have prod : (⟨st.regs.getXReg .X19, st.regs.getXReg .X27, st.regs.getXReg .X28⟩ : EW) =
+      prodOf (Acc m0 i).2 (qL m0) ((cL m0).getD i 0) := by
+    have e0 : st.regs.getXReg .X19 = ((cL m0).getD i 0).c0 := reg_of hm (v := .load 1 0 8) rfl (by
+      rw [load_c0 (r := 1) rfl 0, NativeRustcVm.addr_add_zero, hc0])
+    have e1 : st.regs.getXReg .X27 = ((cL m0).getD i 0).c1 := reg_of hm (v := .load 1 8 8) rfl (by
+      change (Sym.load 1 (0+8) 8).eval _ = _
+      rw [load_c1 (r := 1) rfl 0,NativeRustcVm.addr_add_zero,hc0])
+    have e2 : st.regs.getXReg .X28 = ((cL m0).getD i 0).c2 := reg_of hm (v := .load 1 16 8) rfl (by
+      change (Sym.load 1 (0+16) 8).eval _ = _
+      rw [load_c2 (r := 1) rfl 0,NativeRustcVm.addr_add_zero,hc0])
+    have hnil := Array.eq_empty_of_size_eq_zero (size_qL.trans hq)
+    rw [e0,e1,e2,hnil,prodOf_nil]
+  have hidx : (st.regs.getXReg .X22).toBitVec = BitVec.ofNat 64 (24*i) :=
+    (hm.regs .X22 (.reg .X22) rfl).trans hI.idx
+  refine squareLoop h hsq rfl rfl (by decide) (by decide) (squares hp) hf ha hr hp0 hc hpow ?_
+  intro m2 hf2 hm2 hs hp2
+  change Eventually _ _ (⟨m2, Host.addrOf (k+b16Offset+b16.length)⟩ : MachineState)
+  rw [show k+b16Offset+b16.length = k+b17Offset by rw [Nat.add_assoc,b16_next]]
+  have same (r : XReg) (hcs : calleeSaved r = true) (hrp : r ≠ .X21) (hrt : r ≠ .X29) (hrn : r ≠ .X25) :=
+    hs r (mem_calleeRegs hcs) hrp hrt hrn
+  have idx2 : (m2.regs.getXReg .X22).toBitVec = BitVec.ofNat 64 (24*i) :=
+    (congrArg UInt64.toBitVec (same .X22 rfl (by decide) (by decide) (by decide))).trans hidx
+  have sum2 : total m2 = (Acc m0 i).1 := by
+    change (⟨m2.regs.getXReg .X24,m2.regs.getXReg .X26,m2.regs.getXReg .X23⟩ : EW) = _
+    rw [same .X24 rfl (by decide) (by decide) (by decide),same .X26 rfl (by decide) (by decide) (by decide),
+      same .X23 rfl (by decide) (by decide) (by decide)]
+    exact ht
+  have prod2 : (⟨m2.regs.getXReg .X19,m2.regs.getXReg .X27,m2.regs.getXReg .X28⟩ : EW) =
+      prodOf (Acc m0 i).2 (qL m0) ((cL m0).getD i 0) := by
+    rw [same .X19 rfl (by decide) (by decide) (by decide),same .X27 rfl (by decide) (by decide) (by decide),
+      same .X28 rfl (by decide) (by decide) (by decide)]
+    exact prod
+  refine addTurn (r := .X22) (a := .X19) (b := .X27) (c := .X28) (l := label_10)
+    (hb b17_in_code (by simp [b17]) hp) ⟨run_b17,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    hi hf2 hm2 idx2 sum2 (fun j hj ↦ by simpa only [acc_pow hi hj] using hp2 j hj) prod2 ?_ ?_
+  · intro m' h' hi'
+    rw [hp.label (j := b14Offset) label_10_at]
+    exact coeffLoop hp h hsq hr hq (i+1) m' hi' h'
+  · intro m' hf' hv
+    rw [show k+b17Offset+b17.length = k+b18Offset by rw [Nat.add_assoc,b17_next]]
+    exact jumpExit hp h hf' hv (hb b18_in_code (by simp [b18]) hp) run_b18 rfl rfl rfl rfl rfl
+termination_by 64-i
 
-/-- **A turn** (`b22` to `b25`). -/
-theorem zerTurn (hp : Placed code k) (h : RingWeightPre m0)
-    (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost) {j : Nat} {m : MachineData}
-    (hI : ZerI m0 j m) (hQ : nQ m0 = 0) (hR : 0 < nR m0) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b22Offset) ∧ ∃ j',
-        ZerI m0 j' st.data ∧ 64 - j' < 64 - j) ∨
-      (st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b26Offset) ∧ Done m0 st.data)) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b22Offset)⟩ := by
-  have hj := hI.lt
-  -- `b22`
-  have hwf := coef_wf h hI.fr hj
-  have hm := coef_match (m := m) (r := .X24) (k := j) (by rw [hI.x20, hI.x24])
-  refine exec_then (hb b22_in_code (by simp [b22]) hp) run_b22 hwf hm fun st1 hm1 hpc1 ↦ ?_
-  simp only [PcOk] at hpc1
-  refine at_pc hpc1 ?_
-  rw [show k + NativeRustcVmArm.Vm.RingWeight.b22Offset + b22.length = k + NativeRustcVmArm.Vm.RingWeight.b23Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.RingWeight.b22_next]]
-  have hfr1 : WFr m0 st1.data := hI.fr.ofBlock hm hm1 hwf rfl rfl rfl fun r hr ↦ by simp at hr
-  have hce := coef_ew h hI.fr hj
-  have k1 := regs_eq_of hm hm1 [.X20, .X21, .X22, .X23, .X24] (by decide)
-  have hsI : SqI m0 .X26 (A m0 j).2 st1.data 0 st1.data := by
-    refine ⟨hfr1, hR, ?_, fun _ _ _ ↦ rfl, fun _ h ↦ absurd h (by omega), fun l _ hl ↦ ?_⟩
-    · refine reg_bv hm1 rfl ?_
-      simp only [Sym.eval, add_bv]
-      show m.regs.SP.toBitVec + _ = _
-      rw [hI.fr.sp]
-    · rw [hm1.dmem_eq hwf rfl]; exact hI.pow l hl
-  have h22 : (st1.data.regs.getXReg .X22).toBitVec = slotA m0 (nR m0) := by
-    rw [k1 .X22 (by simp)]; exact hI.x22
-  refine (sqLoop h hsq rfl h22 (by decide) (hb b23_in_code (by simp [b23]) hp) run_b23
-    (by decide) (show k + NativeRustcVmArm.Vm.RingWeight.b23Offset + b23.length = k + NativeRustcVmArm.Vm.RingWeight.b24Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.RingWeight.b23_next]) (hb b24_in_code (by simp [b24]) hp)
-    run_b24 (by decide) (hp.label (j := NativeRustcVmArm.Vm.RingWeight.b23Offset) NativeRustcVmArm.Vm.RingWeight.label_20_at) hsI).bind fun st4 ⟨hpc4, hS⟩ ↦ at_pc hpc4 ?_
-  rw [show k + NativeRustcVmArm.Vm.RingWeight.b24Offset + b24.length = k + NativeRustcVmArm.Vm.RingWeight.b25Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.RingWeight.b24_next]]
-  -- `b25`
-  refine exec_then (hb b25_in_code (by simp [b25]) hp) run_b25 (Env.wf_nil _) (match_nil _)
-    fun st5 hm5 hpc5 ↦ ?_
-  have hfr5 := regs_fr hS.fr hm5 rfl rfl
-  have hd5 : st5.data.dmem = st4.data.dmem := hm5.dmem_eq (Env.wf_nil _) rfl
-  have hS' : ∀ r ∈ [XReg.X19, .X20, .X21, .X22, .X23, .X24, .X25],
-      st4.data.regs.getXReg r = st1.data.regs.getXReg r := by
-    intro r hr
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-      exact hS.regs _ (by simp [calleeRegs]) (by simp)
-  have k5 := regs_eq_of (match_nil _) hm5 [.X20, .X22] (by decide)
-  have hc0 : st4.data.regs.getXReg .X19 = ((cL m0).getD j 0).c0 := by
-    rw [hS' .X19 (by simp)]; exact reg_of hm1 rfl hce.1
-  have hc1 : st4.data.regs.getXReg .X25 = ((cL m0).getD j 0).c1 := by
-    rw [hS' .X25 (by simp)]; exact reg_of hm1 rfl hce.2
-  have hA := A_succ (m0 := m0) hj
-  have htot' : (⟨st5.data.regs.getXReg .X21, st5.data.regs.getXReg .X23⟩ : EW) = (A m0 (j + 1)).1 := by
-    have x21 : st5.data.regs.getXReg .X21 =
-        st4.data.regs.getXReg .X19 ^^^ st4.data.regs.getXReg .X21 :=
-      reg_of hm5 rfl (eor_eval (a := st4.data.regs.getXReg .X19)
-        (b := st4.data.regs.getXReg .X21) rfl rfl)
-    have x23 : st5.data.regs.getXReg .X23 =
-        st4.data.regs.getXReg .X25 ^^^ st4.data.regs.getXReg .X23 :=
-      reg_of hm5 rfl (eor_eval (a := st4.data.regs.getXReg .X25)
-        (b := st4.data.regs.getXReg .X23) rfl rfl)
-    have e3 := congrArg EW.c0 hI.tot
-    have e4 := congrArg EW.c1 hI.tot
-    simp only at e3 e4
-    rw [hA, x21, x23, hc0, hc1, hS' .X21 (by simp), hS' .X23 (by simp), k1 .X21 (by simp),
-      k1 .X23 (by simp), e3, e4, tot_step]
-    show _ = (A m0 j).1 + prodOf (A m0 j).2 (qL m0) ((cL m0).getD j 0)
-    rw [qL_nil hQ, prodOf_nil]
-  have hpow' : PowP m0 st5.data.dmem (A m0 (j + 1)).2 := fun l hl ↦ by
-    rw [hd5, hA, wStep_snd, getD_map_sq (by rw [size_A]; exact hl)]
-    exact hS.sq l hl
-  have h24 : (st5.data.regs.getXReg .X24).toBitVec = BitVec.ofNat 64 (16 * (j + 1)) := by
-    refine reg_bv hm5 rfl ?_
-    simp only [Sym.eval, add_bv, Env.ofMachine_regs]
-    rw [hS' .X24 (by simp), k1 .X24 (by simp), hI.x24]
-    apply BitVec.eq_of_toNat_eq
-    simp
-    omega
-  simp only [PcOk] at hpc5
-  have hc := NativeRustcVmArm.Arrays.pc_cond hpc5
-  have he : (SBool.not (SBool.cmp .eq .W64 (.bin .add .W64 (.reg .X24) (.lit 16)) (.lit 1024))).eval
-      (Env.ofMachine st4.data []) = true ↔ j + 1 ≠ 64 := by
-    have : (Sym.bin .add .W64 (.reg .X24) (.lit 16)).eval (Env.ofMachine st4.data []) =
-        BitVec.ofNat 64 (16 * (j + 1)) := by
-      rw [← h24]; exact (reg_bv hm5 rfl rfl).symm
-    simp only [SBool.eval, CmpOp.apply, Sym.low_W64, Bool.not_eq_true', Bool.eq_false_iff, ne_eq]
-    rw [this]
-    simp only [Sym.eval]
-    rw [eq_lit (by decide), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    omega
-  have hreg : ∀ r ∈ [XReg.X20, .X22], st5.data.regs.getXReg r = m.regs.getXReg r := by
-    intro r hr
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl <;> rw [k5 _ (by simp), hS' _ (by simp), k1 _ (by simp)]
-  by_cases hl : j + 1 = 64
-  · refine .done _ (.inr ⟨(hc.2 (fun e ↦ he.mp e hl)).trans (show Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b25Offset + b25.length) =
-      Host.addrOf (k + NativeRustcVmArm.Vm.RingWeight.b26Offset) from rfl), hfr5, ?_⟩)
-    rw [htot', A_done, hl]
-  · refine .done _ (.inl ⟨(hc.1 (he.mpr hl)).trans (hp.label (j := NativeRustcVmArm.Vm.RingWeight.b22Offset) NativeRustcVmArm.Vm.RingWeight.label_19_at), j + 1,
-      ⟨hfr5, by omega, by rw [hreg .X20 (by simp)]; exact hI.x20,
-        by rw [hreg .X22 (by simp)]; exact hI.x22, h24, htot', hpow'⟩, by omega⟩)
+/-- The empty-right branch uses the zero right-point length as its coefficient offset. -/
+theorem stepEmptyRight (hp : Placed code k) (h : RingWeightPre m0) (hsq : SquareSpec)
+    {m : MachineData} (hC : Copied m0 m) (hr : 0 < nR m0) (hq : nQ m0 = 0) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ RingWeightPost m0 st.data)
+      ⟨m, Host.addrOf (k+b14Offset)⟩ := by
+  have h22 : m.regs.X22 = 0 := hC.x22.trans (UInt64.toNat_inj.mp hq)
+  exact coeffLoop hp h hsq hr hq 0 m (by decide) (turnStart hC (congrArg UInt64.toBitVec h22))
 
 end
 

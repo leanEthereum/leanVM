@@ -1,108 +1,139 @@
 module
 
-public import NativeRustcVmX64.Ring.Seq
-public meta import NativeRustcVmX64.Ring.Seq
+import Mathlib.Tactic.FinCases
+public import NativeRustcVmX64.Ring.Psi.Frame
 public import NativeRustcVmX64.Code.Vm.RingCoefficients
+public import NativeRustcVmX64.Got
 public meta import NativeRustcVmX64.Code.Vm.RingCoefficients
-
-/-!
-# `ring_coefficients`' blocks, run by the symbolic executor (x86-64)
-
-Region `0` the 176-byte frame (the call slot, the spills at offsets `8` to `127`, the six pushes
-from `128`) and the return address. The entry block `b0` from `t0` (region `1` `g`, RSI); the
-loop's blocks `b1` to `b17`: every register the loop keeps and every spill a variable
-(`regVar`, `spillVar`), region `1` the row of `out` turn `p` writes (RBX + 8 RBP, an alias),
-region `2` `f_p` (the spilled `f` + RBP, an alias): from the head's `tH`, then `tR j` after the
-row's first `j` products are stored (`tRn` after the last, RBP moved on); the epilogue `b18` from
-`tX`.
--/
+public meta import Elf.X64.Sym.Tactic
 
 namespace NativeRustcVmX64.Ring.Coeff
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeRustcVmX64.Vm.RingCoefficients
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVmX64.Vm.RingCoefficients
 
 @[expose] public section
 
-/-- A register's variable. -/
-def regVar : Reg64 → Nat
-  | .rax => 6 | .rdx => 7 | .rbp => 8 | .r12 => 9 | .r13 => 10 | .r14 => 11 | .r15 => 12
-  | .rbx => 13 | _ => 0
+abbrev slots : Slots := [(296, .rbp), (288, .r15), (280, .r14), (272, .r13), (264, .r12), (256, .rbx)]
+abbrev gOff (j : Nat) := 64 + 24 * j
+abbrev rowKey : Sym := mkAdd64 (.reg .rbx) (mkBin .mul .W64 (.reg .r12) (.lit 8))
+abbrev fKey : Sym := mkAdd64 (.load 0 56 8) (.reg .r12)
+abbrev entry : SState := (init [312, 8] [(.rsp, .ptr 0 304)] [] []
+  [(.gotSlot "memcpy", 1, 0)]).withKnownBytes 1 0 8 (.label "memcpy")
+abbrev plain : SState := init [312] [(.rsp, .ptr 0 8)]
+abbrev firstMul : SState := init [312] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 8)]
+abbrev products : SState := init [312, 192] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 8)] [] [] [(rowKey, 1, 0)]
+abbrev firstFrob := products
+abbrev frob (j : Nat) : SState := init [312] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 8),
+  (.r14, .ptr 0 32), (.r13, .ptr 0 88), (.r15, .ptr 0 (Int.ofNat (gOff (max 2 (j - 1)))))]
+abbrev last : SState := init [312] [(.rsp, .ptr 0 8), (.r15, .ptr 0 232)]
 
-/-- A spill's variable: frame offsets `8` to `120`. -/
-def spillVar (o : Nat) : Nat := 13 + o / 8
+abbrev prodB (j : Fin 7) : List Directive := #[b3, b4, b5, b6, b7, b8, b9][j]
+abbrev prodOff (j : Fin 7) : Nat := #[b3Offset, b4Offset, b5Offset, b6Offset, b7Offset, b8Offset, b9Offset][j]
+abbrev prodNext (j : Fin 7) : Nat := #[b4Offset, b5Offset, b6Offset, b7Offset, b8Offset, b9Offset, b10Offset][j]
+abbrev frobB (j : Fin 7) : List Directive := #[b11, b12, b13, b14, b15, b16, b17][j]
+abbrev frobOff (j : Fin 7) : Nat := #[b11Offset, b12Offset, b13Offset, b14Offset, b15Offset, b16Offset, b17Offset][j]
+abbrev frobNext (j : Fin 7) : Nat := #[b12Offset, b13Offset, b14Offset, b15Offset, b16Offset, b17Offset, b18Offset][j]
 
-/-- The pushes: RBP, R15, R14, R13, R12, RBX from offset `168` down, the variables `0` to `5`. -/
-def pushW : List Write :=
-  [⟨0, 168, 8, .var 0⟩, ⟨0, 160, 8, .var 1⟩, ⟨0, 152, 8, .var 2⟩, ⟨0, 144, 8, .var 3⟩,
-    ⟨0, 136, 8, .var 4⟩, ⟨0, 128, 8, .var 5⟩]
+def Copy24 (S : SState) (r o i : Nat) : Prop :=
+  (∀ a < 8, findWrite r (o + a) S.mem = some (.load 0 i 8, a)) ∧
+  (∀ a < 8, findWrite r (o + 8 + a) S.mem = some (.load 0 (i + 8) 8, a)) ∧
+  (∀ a < 8, findWrite r (o + 16 + a) S.mem = some (.load 0 (i + 16) 8, a))
 
-/-- The spills' offsets. -/
-def spills : List Nat := (List.range 15).map fun i ↦ 8 + 8 * i
+def Within (w : Write) (r o n : Nat) : Prop := w.r = r ∧ o ≤ w.off ∧ w.off + w.n ≤ o + n
 
-/-- The row's address: `out + 8 · (16 p)`. -/
-def rowKey : Sym := mkAdd64 (.var 13) (mkBin .mul .W64 (.var 8) (.lit 8))
+structure ProductCert (j : Fin 7) where
+  state : SState
+  place : (prodB j).IsInfixAt code (prodOff j)
+  nonempty : prodB j ≠ []
+  next : prodOff j + (prodB j).length = prodNext j
+  run : exec (prodB j) products = some (state, .call NativeRustcVmX64.Vm.EWMul.entryLabel)
+  frame : MidOk 304 0 slots state = true
+  writes : ∀ w ∈ state.mem, Within w 0 0 8 ∨ Within w 1 (24 * j.val) 24
+  copy : Copy24 state 1 (24 * j.val) 8
+  di : state.reg .rdi = some (.ptr 0 8)
+  si : state.reg .rsi = some (.reg .r14)
+  dx : state.reg .rdx = some (.ptr 0 (Int.ofNat (gOff (j.val + 1))))
+  rbx : state.reg .rbx = some (.reg .rbx)
+  r12 : state.reg .r12 = some (.reg .r12)
+  rbp : state.reg .rbp = some (.ptr 0 8)
+  r14 : state.reg .r14 = some (.reg .r14)
+  r13 : state.reg .r13 = some (if j.val == 0 then .ptr 0 88 else .reg .r13)
+  r15 : state.reg .r15 = some (if j.val == 1 then .ptr 0 112 else .reg .r15)
 
-/-- `f_p`'s address: `f + 16 p`. -/
-def fKey : Sym := mkAdd64 (.var 28) (mkBin .mul .W64 (.var 8) (.lit 1))
-
-/-- The aliases: the row (region 1), `f_p` (region 2). -/
-def keys : List (Sym × Nat × Int) := [(rowKey, 1, 0), (fKey, 2, 0)]
-
-/-- The spills of a template: the given offsets, then the pushes. -/
-def spillW (os : List Nat) : List Write := os.map (fun o ↦ ⟨0, o, 8, .var (spillVar o)⟩) ++ pushW
-
-/-- At the entry: `g` region 1. -/
-def t0 : SState := tpl [184, 128] [(.rsp, .ptr 0 176), (.rsi, .ptr 1 0)] []
-
-/-- At the loop's head: the spills but those at `104`, `112`, R12 and R13 their atoms. -/
-def tH : SState :=
-  tpl [184, 128, 16]
-    ((.rsp, .ptr 0 8) :: [Reg64.rax, .rdx, .rbx, .rbp, .r14, .r15].map
-      fun r ↦ (r, .var (regVar r)))
-    (spillW (spills.filter fun o ↦ o != 104 && o != 112)) [] keys
-
-/-- In the loop, after the row's first `j` products are stored (variables `29 + 2k`, `30 + 2k`). -/
-def tR (j : Nat) : SState :=
-  tpl [184, 128, 16]
-    ((.rsp, .ptr 0 8) :: [Reg64.rax, .rdx, .rbx, .rbp, .r12, .r13, .r14, .r15].map
-      fun r ↦ (r, .var (regVar r)))
-    ((List.range j).flatMap (fun k ↦ [⟨1, 16 * k, 8, .var (29 + 2 * k)⟩,
-      ⟨1, 16 * k + 8, 8, .var (30 + 2 * k)⟩]) ++ spillW spills) [] keys
-
-/-- After the turn's last block: `tR 8` without the aliases (RBP has moved on). -/
-def tRn : SState := { tR 8 with aliases := [] }
-
-/-- At the epilogue: `tH` without the aliases. -/
-def tX : SState := { tH with aliases := [] }
+structure FrobCert (j : Fin 7) where
+  state : SState
+  place : (frobB j).IsInfixAt code (frobOff j)
+  nonempty : frobB j ≠ []
+  next : frobOff j + (frobB j).length = frobNext j
+  run : exec (frobB j) (frob (j.val + 1)) = some (state, .call NativeRustcVmX64.Vm.EWSqIter.entryLabel)
+  frame : MidOk 304 0 slots state = true
+  writes : ∀ w ∈ state.mem, Within w 0 0 32 ∨ Within w 0 (gOff j) 24
+  update : Copy24 state 0 (gOff j) 32
+  copy : Copy24 state 0 8 (gOff (j.val + 1))
+  di : state.reg .rdi = some (.ptr 0 32)
+  si : state.reg .rsi = some (.lit 8)
+  dx : state.reg .rdx = some (.ptr 0 8)
+  rbx : state.reg .rbx = some (.reg .rbx)
+  r12 : state.reg .r12 = some (.reg .r12)
+  rbp : state.reg .rbp = some (.ptr 0 8)
+  r14 : state.reg .r14 = some (.ptr 0 32)
+  r13 : state.reg .r13 = some (.ptr 0 88)
+  r15 : state.reg .r15 = some (.ptr 0 (Int.ofNat (gOff (max 2 (j.val + 1)))))
 
 end
 
 set_option Elab.async false
 
-sym_block run_b0 := exec b0 t0
-sym_block run_b1 := exec b1 tH
-sym_block run_b2 := exec b2 (tR 0)
-sym_block run_b3 := exec b3 (tR 1)
-sym_block run_b4 := exec b4 (tR 2)
-sym_block run_b5 := exec b5 (tR 3)
-sym_block run_b6 := exec b6 (tR 4)
-sym_block run_b7 := exec b7 (tR 5)
-sym_block run_b8 := exec b8 (tR 6)
-sym_block run_b9 := exec b9 (tR 7)
-sym_block run_b10 := exec b10 (tR 8)
-sym_block run_b11 := exec b11 (tR 8)
-sym_block run_b12 := exec b12 (tR 8)
-sym_block run_b13 := exec b13 (tR 8)
-sym_block run_b14 := exec b14 (tR 8)
-sym_block run_b15 := exec b15 (tR 8)
-sym_block run_b16 := exec b16 (tR 8)
-sym_block run_b17 := exec b17 (tR 8)
-sym_block run_b18 := exec b18 tX
+sym_block run_b0 := exec b0 entry
+sym_block run_b1 := exec b1 plain
+sym_block run_b2 := exec b2 firstMul
+sym_block run_b3 := exec b3 products
+sym_block run_b4 := exec b4 products
+sym_block run_b5 := exec b5 products
+sym_block run_b6 := exec b6 products
+sym_block run_b7 := exec b7 products
+sym_block run_b8 := exec b8 products
+sym_block run_b9 := exec b9 products
+sym_block run_b10 := exec b10 firstFrob
+sym_block run_b11 := exec b11 (frob 1)
+sym_block run_b12 := exec b12 (frob 2)
+sym_block run_b13 := exec b13 (frob 3)
+sym_block run_b14 := exec b14 (frob 4)
+sym_block run_b15 := exec b15 (frob 5)
+sym_block run_b16 := exec b16 (frob 6)
+sym_block run_b17 := exec b17 (frob 7)
+sym_block run_b18 := exec b18 last
+sym_block run_b19 := exec b19 plain
 
-/-- The row's words in `tRn`: product `k`'s limbs, the variables `29 + 2k`, `30 + 2k`. -/
-public theorem tRn_row : ∀ k < 8, ∀ i < 8,
-    findWrite 1 (16 * k + i) tRn.mem = some (.var (29 + 2 * k), i) ∧
-    findWrite 1 (16 * k + 8 + i) tRn.mem = some (.var (30 + 2 * k), i) := by
-  decide +kernel
+public instance (w : Write) (r o n : Nat) : Decidable (Within w r o n) :=
+  inferInstanceAs (Decidable (_ ∧ _ ∧ _))
+
+local macro "copy_cert" : tactic => `(tactic| (unfold Copy24; repeat' apply And.intro; all_goals decide +kernel))
+local macro "prod_cert" hp:ident run:ident : tactic => `(tactic|
+  exact ⟨_, $hp, by decide +kernel, rfl, $run, by decide +kernel, by decide +kernel, by copy_cert,
+    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
+local macro "frob_cert" hp:ident run:ident : tactic => `(tactic|
+  exact ⟨_, $hp, by decide +kernel, rfl, $run, by decide +kernel, by decide +kernel, by copy_cert,
+    by copy_cert, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
+
+public noncomputable def productBlocks (j : Fin 7) : ProductCert j := Classical.choice (by
+  fin_cases j <;> constructor
+  · prod_cert b3_in_code run_b3
+  · prod_cert b4_in_code run_b4
+  · prod_cert b5_in_code run_b5
+  · prod_cert b6_in_code run_b6
+  · prod_cert b7_in_code run_b7
+  · prod_cert b8_in_code run_b8
+  · prod_cert b9_in_code run_b9)
+
+public noncomputable def frobeniusBlocks (j : Fin 7) : FrobCert j := Classical.choice (by
+  fin_cases j <;> constructor
+  · frob_cert b11_in_code run_b11
+  · frob_cert b12_in_code run_b12
+  · frob_cert b13_in_code run_b13
+  · frob_cert b14_in_code run_b14
+  · frob_cert b15_in_code run_b15
+  · frob_cert b16_in_code run_b16
+  · frob_cert b17_in_code run_b17)
 
 end NativeRustcVmX64.Ring.Coeff

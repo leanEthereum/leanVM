@@ -1,5 +1,6 @@
 module
 
+public import NativeRustcVmArm.Arrays.Common
 public import NativeRustcVmArm.Bus.Common
 public import NativeRustcVmArm.Sumcheck.Ctx
 public import NativeRustcVm.Transcript.Update
@@ -10,13 +11,10 @@ public import NativeRustcVm.Arrays.ReadLemmas
 /-!
 # The sumcheck loop: what its three instances share
 
-`TState::sumcheck` (with `sumcheck_plain`'s, `gkr_step`'s or `verify_layer`'s closure) keeps a
-frame of `F` bytes (`Ring.Fr`, outputs `outsOf`: the `Option<EW>` at `out`, the `n` slots at `sl`,
-the `TState` at `t`), the message at `frame + 8` (80 bytes) and the `Option<EW>` `eq` at
-`frame + 88` (24 bytes), the saved registers above `112` (`Geo`). A round: `sumcheck_round_poly`
-(`Geo.roundPolyPre`, `Geo.afterRoundPoly`), `squeeze` (`Geo.squeezePre`, `Geo.afterSqueeze`),
-the challenge into its slot, `poly_eval` (`Geo.polyEvalPre`, `Geo.afterPolyEval`). After `i`
-rounds the model's run (`Rounds`).
+`TState::sumcheck` keeps the message at frame + 8 (120 bytes), the equality option or
+challenge at frame + 128 (32 bytes), and the saved registers from offset 160 (`Geo`).
+The result option, challenge slots, mutable claim and transcript are its external outputs.
+`Rounds` relates the challenge prefix and current claim to the model after `i` rounds.
 -/
 
 namespace NativeRustcVmArm.Sumcheck
@@ -24,12 +22,13 @@ namespace NativeRustcVmArm.Sumcheck
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVm.Transcript
 open NativeVm.Model NativeRustcVm.Sumcheck
 
+set_option linter.concreteInstances false
+
 @[expose] public section
 
-/-- The outputs of a sumcheck: the `Option<EW>` at `out`, the `n` slots at `sl`, the
-`TState` at `t`. -/
-def outsOf (t out sl : BitVec 64) (n : Nat) (q : BitVec 64) : Prop :=
-  InRange out 24 q ∨ InRange sl (16 * n) q ∨ InRange t tstateBytes q
+/-- The outputs of a sumcheck: its result, challenges, mutable claim and transcript. -/
+def outsOf (t out sl cp : BitVec 64) (n : Nat) (q : BitVec 64) : Prop :=
+  InRange out 32 q ∨ InRange sl (24 * n) q ∨ InRange cp 24 q ∨ InRange t tstateBytes q
 
 /-- After `i` rounds of `sumcheckFn claim count E` from `s`: the claim `c`, the challenges in the
 first `i` slots at `sl`, the `TState` at `t` the state. -/
@@ -40,22 +39,31 @@ def Rounds (d : Mem 64) (t : BitVec 64) (a : NativeRustcVm.Region) (sl : BitVec 
 
 /-- A sumcheck's frame: `F` bytes, the callees' stacks below it, the message and `eq` below the
 saved registers' slots. -/
-structure Geo [Labels] (a : NativeRustcVm.Region) (s : TState) (m0 : MachineData) (t out sl : BitVec 64)
-    (count n N F : Nat) (slots : List (Nat × XReg)) (outs : BitVec 64 → Prop) : Prop where
-  ok : SumcheckOk a s m0 t out sl count n N
-  osub : ∀ q, outs q → outsOf t out sl n q
+structure Geo [Labels] (a : NativeRustcVm.Region) (s : TState) (claim : EW)
+    (m0 : MachineData) (t out sl : BitVec 64) (count n N F : Nat)
+    (slots : List (Nat × XReg)) (outs : BitVec 64 → Prop) : Prop where
+  ok : SumcheckOk a s claim m0 t out sl count n N
+  osub : ∀ q, outs q → outsOf t out sl m0.regs.X2.toBitVec n q
   ot : ∀ q, InRange t tstateBytes q → outs q
-  osl : ∀ q, InRange sl (16 * n) q → outs q
+  osl : ∀ q, InRange sl (24 * n) q → outs q
+  ocp : ∀ q, InRange m0.regs.X2.toBitVec 24 q → outs q
   le : F + sumcheckCallStack ≤ N
   al : F % 16 = 0
-  f112 : 112 ≤ F
-  sl : ∀ p ∈ slots, 112 ≤ p.1 ∧ p.1 + 8 ≤ F
+  f160 : 160 ≤ F
+  sl : ∀ p ∈ slots, 160 ≤ p.1 ∧ p.1 + 8 ≤ F
 
 end
 
 public section
 
-theorem sumcheckCallStack_eq : sumcheckCallStack = 720 := by decide
+private theorem le_roundPoly : roundPolyStack ≤ sumcheckCallStack :=
+  Nat.le_max_left roundPolyStack _
+
+private theorem le_squeeze : squeezeStack ≤ sumcheckCallStack :=
+  Nat.le_trans (Nat.le_max_left squeezeStack polyEvalStack) (Nat.le_max_right roundPolyStack _)
+
+private theorem le_polyEval : polyEvalStack ≤ sumcheckCallStack :=
+  Nat.le_trans (Nat.le_max_right squeezeStack polyEvalStack) (Nat.le_max_right roundPolyStack _)
 
 /-- **A call through the frame** that writes its stack, outputs among the frame's and `w` bytes
 of the frame at `o`, below its slots. -/
@@ -68,43 +76,10 @@ theorem frCallLocal {m0 m m' : MachineData} {F N : Nat} {slots : List (Nat × XR
     (hs : SameOutside m.dmem m'.dmem fun q ↦ InRange (base m0 F + BitVec.ofNat 64 o) w q ∨
       outs' q ∨ InRange (stackBelow m N') N' q) :
     Fr m0 F N slots keep outs m' := by
-  have hsb := stackBelow_eq h.sp (N' := N') (by omega)
-  have hlt := m0.regs.SP.toNat_lt
-  have hbF := base_toNat (m0 := m0) (F := F) (by omega)
-  have hbN := base_toNat (m0 := m0) (F := N) hN
-  have hbF' := base_toNat (m0 := m0) (F := F + N') (by omega)
-  have hnwN := base_noWrap (m0 := m0) (F := N) hN
-  have hnwF := base_noWrap (m0 := m0) (F := F) (by omega)
-  have hnw' : NoWrap (base m0 (F + N')) N' := by unfold NoWrap; rw [hbF']; omega
-  have hoff : (base m0 F + BitVec.ofNat 64 o).toNat = (base m0 F).toNat + o :=
-    NativeRustcVm.toNat_add_ofNat (by omega)
-  have hnwo : NoWrap (base m0 F + BitVec.ofNat 64 o) w := by unfold NoWrap; rw [hoff]; omega
-  refine h.step hS.2.1 (fun r hr ↦ hS.1 r (hkeep r hr)) hS.2.2 hs (fun q hq ↦ ?_) ?_
-  · rcases hq with hq | hq | hq
-    · left
-      rw [Sym.inRange_iff hnwo, hoff] at hq
-      rw [Sym.inRange_iff hnwN, hbN]
-      omega
-    · exact .inr (houts q hq)
-    · left
-      rw [hsb, Sym.inRange_iff hnw', hbF'] at hq
-      rw [Sym.inRange_iff hnwN, hbN]
-      omega
-  · intro p hp i hi hq
-    obtain ⟨hp1, hp8⟩ := hsl p hp
-    have hq' : base m0 F + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 i =
-        base m0 F + BitVec.ofNat 64 (p.1 + i) := NativeRustcVm.addr_add_add _ _ _
-    have hpi : (base m0 F + BitVec.ofNat 64 (p.1 + i)).toNat = (base m0 F).toNat + p.1 + i := by
-      rw [NativeRustcVm.toNat_add_ofNat (by omega)]; omega
-    rw [hq'] at hq
-    rcases hq with hq | hq | hq
-    · rw [Sym.inRange_iff hnwo, hoff, hpi] at hq
-      omega
-    · refine hfr _ (houts _ hq) ?_
-      rw [Sym.inRange_iff hnwF, hpi]
-      omega
-    · rw [hsb, Sym.inRange_iff hnw', hbF', hpi] at hq
-      omega
+  exact h.callIn hN hle how hkeep
+    (fun p hp ↦ ⟨(hsl p hp).2, .inr (hsl p hp).1⟩) houts hfr hS
+    (NativeRustcVm.SameOutside.mono hs fun _ hq ↦
+      hq.elim (.inr ∘ .inl) (fun hq ↦ hq.elim (.inr ∘ .inr) .inl))
 
 
 /-- **A block of the frame without writes**, run from `init [(F, true)] (.ptr 0 0)`: the frame
@@ -124,12 +99,13 @@ theorem frBlock [Labels] {m0 m m' : MachineData} {F N : Nat} {slots : List (Nat 
       beq_iff_eq.mp (List.all_eq_true.mp hkeep r hr)⟩, hm'.dmem_eq hwf hmem⟩
 
 section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {m0 m m' : MachineData} {t out sl : BitVec 64}
-  {count n N F : Nat} {slots : List (Nat × XReg)} {keep : List XReg} {outs : BitVec 64 → Prop}
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {claim : EW}
+  {m0 m m' : MachineData} {t out sl : BitVec 64} {count n N F : Nat}
+  {slots : List (Nat × XReg)} {keep : List XReg} {outs : BitVec 64 → Prop}
 
 namespace Geo
 
-variable (g : Geo a s m0 t out sl count n N F slots outs)
+variable (g : Geo a s claim m0 t out sl count n N F slots outs)
 include g
 
 theorem ctx : Ctx m0 t a N F :=
@@ -137,28 +113,44 @@ theorem ctx : Ctx m0 t a N F :=
 
 theorem hN : N ≤ m0.regs.SP.toNat := g.ok.1.2.1
 
-theorem outOk : OutOk m0 t a out 24 N := g.ok.2.2.2.2.2.2.1
+abbrev cp := m0.regs.X2.toBitVec
 
-theorem slOk : OutOk m0 t a sl (16 * n) N := g.ok.2.2.2.2.2.2.2.1
+theorem outOk : OutOk m0 t a out 32 N := g.ok.2.2.2.2.2.2.1
+
+theorem slOk : OutOk m0 t a sl (24 * n) N := g.ok.2.2.2.2.2.2.2.1
+
+theorem claimAt : NativeRustcVm.EWAt m0.dmem (cp (m0 := m0)) claim :=
+  g.ok.2.2.2.2.2.2.2.2.2.1
+
+theorem claimOk : OutOk m0 t a (cp (m0 := m0)) 24 N :=
+  g.ok.2.2.2.2.2.2.2.2.2.2.1
 
 theorem stack_noWrap : NoWrap (stackBelow m0 N) N := Bus.stack_noWrap g.ok.1
 
-theorem outs_not_rc {q : BitVec 64} (hq : outsOf t out sl n q) : ¬InRange rcAddr 192 q := by
+theorem outs_not_rc {q : BitVec 64} (hq : outsOf t out sl (cp (m0 := m0)) n q) :
+    ¬InRange rcAddr 192 q := by
   have c := g.ctx
-  rcases hq with hq | hq | hq
-  · exact NativeRustcVm.Apart.not_inRange g.outOk.2.2.2.2.2 g.outOk.2.1 c.rc.2.1 hq
-  · exact NativeRustcVm.Apart.not_inRange g.slOk.2.2.2.2.2 g.slOk.2.1 c.rc.2.1 hq
+  have out_not_rc {p : BitVec 64} {w : Nat} (h : OutOk m0 t a p w N) (hp : InRange p w q) :
+      ¬InRange rcAddr 192 q :=
+    NativeRustcVm.Apart.not_inRange h.2.2.2.2.2 h.2.1 c.rc.2.1 hp
+  rcases hq with hq | hq | hq | hq
+  · exact out_not_rc g.outOk hq
+  · exact out_not_rc g.slOk hq
+  · exact out_not_rc g.claimOk hq
   · exact c.not_rc_tstate hq
 
-theorem outs_not_frame {q : BitVec 64} (hq : outsOf t out sl n q) : ¬InRange (base m0 F) F q := by
+theorem outs_not_frame {q : BitVec 64} (hq : outsOf t out sl (cp (m0 := m0)) n q) :
+    ¬InRange (base m0 F) F q := by
   have c := g.ctx
-  have hnw : NoWrap (base m0 F) F := base_noWrap (by have := c.spN; have := c.le; omega)
-  rcases hq with hq | hq | hq
-  · exact NativeRustcVm.Apart.not_inRange (apart_frame c.spN c.le g.outOk.2.2.2.2.1) g.outOk.2.1
-      hnw hq
-  · exact NativeRustcVm.Apart.not_inRange (apart_frame c.spN c.le g.slOk.2.2.2.2.1) g.slOk.2.1
-      hnw hq
-  · exact NativeRustcVm.Apart.not_inRange (apart_frame c.spN c.le c.tok.1) c.fp.1.2 hnw hq
+  have outside {p : BitVec 64} {w : Nat} (hnw : NoWrap p w)
+      (ha : Apart p w (stackBelow m0 N) N) (hp : InRange p w q) :
+      ¬InRange (base m0 F) F q :=
+    NativeRustcVm.Apart.not_inRange (apart_frame c.spN c.le ha) hnw c.noWrap_fr hp
+  rcases hq with hq | hq | hq | hq
+  · exact outside g.outOk.2.1 g.outOk.2.2.2.2.1 hq
+  · exact outside g.slOk.2.1 g.slOk.2.2.2.2.1 hq
+  · exact outside g.claimOk.2.1 g.claimOk.2.2.2.2.1 hq
+  · exact outside c.fp.1.2 c.tok.1 hq
 
 theorem at_ (h : Fr m0 F N slots keep outs m) : At m0 F m :=
   ⟨h.sp, h.kept, fun q hq ↦ h.same q fun h' ↦
@@ -177,32 +169,39 @@ theorem frame_stack {o w : Nat} (how : o + w ≤ F) {q : BitVec 64}
   rw [Sym.inRange_iff g.stack_noWrap, c.stk]
   omega
 
-/-- The slots are apart from the stack, the `TState` and the output. -/
+/-- The slots are apart from the stack and the other outputs. -/
 theorem not_sl {q : BitVec 64}
-    (hq : InRange (stackBelow m0 N) N q ∨ InRange t tstateBytes q ∨ InRange out 24 q) :
-    ¬InRange sl (16 * n) q := by
+    (hq : InRange (stackBelow m0 N) N q ∨ InRange t tstateBytes q ∨
+      InRange out 32 q ∨ InRange (cp (m0 := m0)) 24 q) :
+    ¬InRange sl (24 * n) q := by
   have ho := g.slOk
-  rcases hq with hq | hq | hq
+  rcases hq with hq | hq | hq | hq
   · exact NativeRustcVm.Apart.not_inRange ho.2.2.2.2.1.symm g.stack_noWrap ho.2.1 hq
   · exact NativeRustcVm.Apart.not_inRange ho.2.2.1.symm g.ctx.fp.1.2 ho.2.1 hq
-  · exact NativeRustcVm.Apart.not_inRange g.ok.2.2.2.2.2.2.2.2 g.outOk.2.1 ho.2.1 hq
+  · exact NativeRustcVm.Apart.not_inRange g.ok.2.2.2.2.2.2.2.2.1 g.outOk.2.1 ho.2.1 hq
+  · exact NativeRustcVm.Apart.not_inRange g.ok.2.2.2.2.2.2.2.2.2.2.2.2 g.claimOk.2.1 ho.2.1 hq
 
-/-- The `TState` and its area are apart from the stack, the slots and the output. -/
+/-- The `TState` and its proof area are apart from the stack and the other outputs. -/
 theorem not_t {q : BitVec 64}
-    (hq : InRange (stackBelow m0 N) N q ∨ InRange sl (16 * n) q ∨ InRange out 24 q) :
-    ¬InRange t tstateBytes q ∧ ¬InRange a.addr (a.size) q := by
+    (hq : InRange (stackBelow m0 N) N q ∨ InRange sl (24 * n) q ∨
+      InRange out 32 q ∨ InRange (cp (m0 := m0)) 24 q) :
+    ¬InRange t tstateBytes q ∧ ¬InRange a.addr a.size q := by
   have c := g.ctx
-  rcases hq with hq | hq | hq
+  have outside {p : BitVec 64} {w : Nat} (h : OutOk m0 t a p w N) (hp : InRange p w q) :
+      ¬InRange t tstateBytes q ∧ ¬InRange a.addr a.size q :=
+    ⟨NativeRustcVm.Apart.not_inRange h.2.2.1 h.2.1 c.fp.1.2 hp,
+     NativeRustcVm.Apart.not_inRange h.2.2.2.1 h.2.1 c.fp.2.1.2 hp⟩
+  rcases hq with hq | hq | hq | hq
   · exact ⟨NativeRustcVm.Apart.not_inRange c.tok.1.symm g.stack_noWrap c.fp.1.2 hq,
       NativeRustcVm.Apart.not_inRange c.tok.2.1.symm g.stack_noWrap c.fp.2.1.2 hq⟩
-  · exact ⟨NativeRustcVm.Apart.not_inRange g.slOk.2.2.1 g.slOk.2.1 c.fp.1.2 hq,
-      NativeRustcVm.Apart.not_inRange g.slOk.2.2.2.1 g.slOk.2.1 c.fp.2.1.2 hq⟩
-  · exact ⟨NativeRustcVm.Apart.not_inRange g.outOk.2.2.1 g.outOk.2.1 c.fp.1.2 hq,
-      NativeRustcVm.Apart.not_inRange g.outOk.2.2.2.1 g.outOk.2.1 c.fp.2.1.2 hq⟩
+  · exact outside g.slOk hq
+  · exact outside g.outOk hq
+  · exact outside g.claimOk hq
 
 /-- **Slots kept** where the memory changed in the stack, the `TState` and the output only. -/
 theorem sl_keep {d d' : Mem 64} {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
-    (hR : ∀ q, R q → InRange (stackBelow m0 N) N q ∨ InRange t tstateBytes q ∨ InRange out 24 q)
+    (hR : ∀ q, R q → InRange (stackBelow m0 N) N q ∨ InRange t tstateBytes q ∨
+      InRange out 32 q ∨ InRange (cp (m0 := m0)) 24 q)
     {xs : List EW} (hlen : xs.length ≤ n) (h : NativeRustcVm.EWsAt d sl xs) :
     NativeRustcVm.EWsAt d' sl xs := by
   have hnw := g.slOk.2.1
@@ -214,9 +213,61 @@ theorem sl_keep {d d' : Mem 64} {R : BitVec 64 → Prop} (hs : SameOutside d d' 
 /-- **The `TState` kept** where the memory changed in the stack, the slots and the output only. -/
 theorem t_keep {d d' : Mem 64} {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
     (hk : Kept d d')
-    (hR : ∀ q, R q → InRange (stackBelow m0 N) N q ∨ InRange sl (16 * n) q ∨ InRange out 24 q)
+    (hR : ∀ q, R q → InRange (stackBelow m0 N) N q ∨ InRange sl (24 * n) q ∨
+      InRange out 32 q ∨ InRange (cp (m0 := m0)) 24 q)
     {s' : TState} (h : TStateAt d t a s') : TStateAt d' t a s' :=
   h.frame (fun p hp ↦ hk p hp) (fun q hq ↦ g.not_t (hR q hq)) hs
+
+/-- The mutable claim is preserved by writes to the other outputs or the stack. -/
+theorem claim_keep {d d' : Mem 64} {R : BitVec 64 → Prop} {c : EW}
+    (hs : SameOutside d d' R)
+    (hR : ∀ q, R q → InRange (stackBelow m0 N) N q ∨ InRange t tstateBytes q ∨
+      InRange out 32 q ∨ InRange sl (24 * n) q)
+    (hc : NativeRustcVm.EWAt d (cp (m0 := m0)) c) :
+    NativeRustcVm.EWAt d' (cp (m0 := m0)) c := by
+  have ho := g.claimOk
+  refine NativeRustcVm.BytesAt.of_sameOutside hc hs fun i hi hq ↦ ?_
+  rw [NativeRustcVm.length_ewBytes] at hi
+  have hin : InRange (cp (m0 := m0)) 24 (cp (m0 := m0) + BitVec.ofNat 64 i) :=
+    NativeRustcVm.inRange_add hi (by decide)
+  rcases hR _ hq with hq | hq | hq | hq
+  · exact NativeRustcVm.Apart.not_inRange ho.2.2.2.2.1 ho.2.1 g.stack_noWrap hin hq
+  · exact NativeRustcVm.Apart.not_inRange ho.2.2.1 ho.2.1 g.ctx.fp.1.2 hin hq
+  · exact NativeRustcVm.Apart.not_inRange g.ok.2.2.2.2.2.2.2.2.2.2.2.1 ho.2.1 g.outOk.2.1 hin hq
+  · exact NativeRustcVm.Apart.not_inRange g.ok.2.2.2.2.2.2.2.2.2.2.2.2 ho.2.1 g.slOk.2.1 hin hq
+
+/-- The entry initializes the full message buffer. -/
+theorem memsetPre (h : Fr m0 F N slots keep outs m)
+    (hx0 : m.regs.X0.toBitVec = base m0 F + BitVec.ofNat 64 8)
+    (hx2 : m.regs.X2.toNat = 120) : MemsetPre m := by
+  have hf : 8 + 120 ≤ F := by have := g.f160; omega
+  unfold MemsetPre
+  rw [hx0, hx2]
+  exact ⟨g.ctx.mapped_frame (g.at_ h) hf, g.ctx.noWrap_frame hf⟩
+
+/-- Initializing the message does not touch the transcript, claim, or challenge slots. -/
+theorem afterMemset (h : Fr m0 F N slots keep outs m) (hpost : MemsetPost m m')
+    (hx0 : m.regs.X0.toBitVec = base m0 F + BitVec.ofNat 64 8)
+    (hx2 : m.regs.X2.toNat = 120) (hkeep : ∀ r ∈ keep, calleeSaved r = true) :
+    Fr m0 F N slots keep outs m' ∧
+      (∀ xs : List EW, xs.length ≤ n → NativeRustcVm.EWsAt m.dmem sl xs →
+        NativeRustcVm.EWsAt m'.dmem sl xs) ∧
+      (∀ si, TStateAt m.dmem t a si → TStateAt m'.dmem t a si) ∧
+      (∀ c, NativeRustcVm.EWAt m.dmem (cp (m0 := m0)) c →
+        NativeRustcVm.EWAt m'.dmem (cp (m0 := m0)) c) := by
+  obtain ⟨-, -, hs, hsv⟩ := hpost
+  rw [hx0, hx2] at hs
+  have hf : 8 + 120 ≤ F := by have := g.f160; omega
+  have hout {q} (hq : InRange (base m0 F + BitVec.ofNat 64 8) 120 q) :
+      InRange (stackBelow m0 N) N q := g.frame_stack hf hq
+  refine ⟨frCallLocal h g.hN (N' := 0) (by have := g.ctx.le; omega) hf hkeep
+      (fun p hp ↦ ⟨by have := g.sl p hp; omega, (g.sl p hp).2⟩)
+      (outs' := fun _ ↦ False) (fun _ hq ↦ hq.elim)
+      (fun q hq ↦ g.outs_not_frame (g.osub q hq)) hsv
+      (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ .inl hq),
+    fun _ hlen hxs ↦ g.sl_keep hs (fun _ hq ↦ .inl (hout hq)) hlen hxs,
+    fun _ hts ↦ g.t_keep hs hsv.2.2 (fun _ hq ↦ .inl (hout hq)) hts,
+    fun _ hc ↦ g.claim_keep hs (fun _ hq ↦ .inl (hout hq)) hc⟩
 
 /-- **Bytes of the frame kept** across a call whose changes are outputs and its stack. -/
 theorem local_keep (h : Fr m0 F N slots keep outs m) {N' : Nat}
@@ -246,170 +297,227 @@ theorem local_keep (h : Fr m0 F N slots keep outs m) {N' : Nat}
 /-! ## The calls of a round -/
 
 /-- `sumcheck_round_poly`'s precondition from the frame. -/
-theorem roundPolyPre (h : Fr m0 F N slots keep outs m) {si : TState}
+theorem roundPolyPre (h : Fr m0 F N slots keep outs m) {si : TState} {c : EW}
     {e : Option EW} (hts : TStateAt m.dmem t a si)
-    (he : OptEWAt m.dmem (base m0 F + BitVec.ofNat 64 88) e)
+    (hc : NativeRustcVm.EWAt m.dmem (cp (m0 := m0)) c)
+    (he : OptEWAt m.dmem (base m0 F + BitVec.ofNat 64 128) e)
     (hx0 : m.regs.X0.toBitVec = t) (hx1 : m.regs.X1.toNat = count)
-    (hx4 : m.regs.X4.toBitVec = base m0 F + BitVec.ofNat 64 88)
-    (hx5 : m.regs.X5.toBitVec = base m0 F + BitVec.ofNat 64 8) : RoundPolyPre a si e m := by
-  have c := g.ctx
+    (hx2 : m.regs.X2.toBitVec = cp (m0 := m0))
+    (hx3 : m.regs.X3.toBitVec = base m0 F + BitVec.ofNat 64 128)
+    (hx4 : m.regs.X4.toBitVec = base m0 F + BitVec.ofNat 64 8) :
+    RoundPolyPre a si c e m := by
+  have ctx := g.ctx
   have hat := g.at_ h
-  have hle : F + roundPolyStack ≤ N := by
-    have := g.le; rw [sumcheckCallStack_eq] at this; rw [roundPolyStack_eq]; omega
-  have := g.f112
+  have hle : F + roundPolyStack ≤ N := by have := g.le; have := le_roundPoly; omega
+  have := g.f160
+  have cpOk := g.claimOk
   unfold RoundPolyPre
-  rw [hx0, hx1, hx4, hx5]
-  exact ⟨c.stackOk hat hle, c.rcAt hat hle, hts, c.tstateOk hat hle, g.ok.2.2.2.2.1,
-    g.ok.2.2.2.2.2.1, he, c.noWrap_frame (by omega), c.apart_frame hat hle (by omega),
-    c.outOk hat hle (o := 8) (n := 16 * maxCount) (by unfold maxCount; omega)⟩
-where
-  roundPolyStack_eq : roundPolyStack = 720 := by decide
+  rw [hx0, hx1, hx2, hx3, hx4]
+  refine ⟨ctx.stackOk hat hle, ctx.rcAt hat hle, hts, ctx.tstateOk hat hle, g.ok.2.2.2.2.1,
+    g.ok.2.2.2.2.2.1, hc, cpOk.2.1, ctx.apart hat hle cpOk.2.2.2.2.1, cpOk.2.2.1,
+    (ctx.apart_of_stack (by unfold maxCount; omega) cpOk.2.2.2.2.1).symm,
+    he, ctx.noWrap_frame (by omega), ctx.apart_frame hat hle (by omega),
+    ctx.apart_of_stack (by omega) ctx.tok.1, ?_,
+    ctx.outOk hat hle (by unfold maxCount; omega)⟩
+  unfold Apart
+  rw [show base m0 F = frAt m0 F from rfl, ctx.frame_toNat (o := 128) (by omega),
+    ctx.frame_toNat (o := 8) (by omega)]
+  unfold maxCount
+  omega
 
-/-- **After `sumcheck_round_poly`**: the frame (the message changed), the message and the next
-state on `some`, the slots kept. -/
-theorem afterRoundPoly (h : Fr m0 F N slots keep outs m) {si : TState}
-    {e : Option EW} (hpost : RoundPolyPost a si e m m') (hx0 : m.regs.X0.toBitVec = t)
-    (hx5 : m.regs.X5.toBitVec = base m0 F + BitVec.ofNat 64 8)
+/-- After a round polynomial: the frame, message and next state, with claim and slots kept. -/
+theorem afterRoundPoly (h : Fr m0 F N slots keep outs m) {si : TState} {c : EW}
+    {e : Option EW} (hpost : RoundPolyPost a si c e m m') (hx0 : m.regs.X0.toBitVec = t)
+    (hx4 : m.regs.X4.toBitVec = base m0 F + BitVec.ofNat 64 8)
     (hkeep : ∀ r ∈ keep, calleeSaved r = true) :
     Fr m0 F N slots keep outs m' ∧
-      (∀ msg s1, (sumcheckRoundPoly m.regs.X1.toNat ⟨m.regs.X2, m.regs.X3⟩ e).run si =
+      (∀ msg s1, (sumcheckRoundPoly m.regs.X1.toNat c e).run si =
         some (msg, s1) → NativeRustcVm.EWsAt m'.dmem (base m0 F + BitVec.ofNat 64 8) msg.toList ∧
           TStateAt m'.dmem t a s1) ∧
       (∀ xs : List EW, xs.length ≤ n → NativeRustcVm.EWsAt m.dmem sl xs →
-        NativeRustcVm.EWsAt m'.dmem sl xs) := by
+        NativeRustcVm.EWsAt m'.dmem sl xs) ∧
+      (NativeRustcVm.EWAt m.dmem (cp (m0 := m0)) c →
+        NativeRustcVm.EWAt m'.dmem (cp (m0 := m0)) c) := by
   obtain ⟨-, hmsg, hnext, hs, hsv⟩ := hpost
-  have c := g.ctx
+  have ctx := g.ctx
   have hat := g.at_ h
-  have hle : F + roundPolyStack ≤ N := by
-    have := g.le; rw [sumcheckCallStack_eq] at this; rw [roundPolyPre.roundPolyStack_eq]; omega
-  have := g.f112
-  rw [hx0, hx5] at hs
-  rw [hx5] at hmsg
+  have hle : F + roundPolyStack ≤ N := by have := g.le; have := le_roundPoly; omega
+  have hmf : 8 + 24 * maxCount ≤ F := by have := g.f160; unfold maxCount; omega
+  rw [hx0, hx4] at hs
+  rw [hx4] at hmsg
   rw [hx0] at hnext
-  refine ⟨frCallLocal h g.hN hle (o := 8) (w := 16 * maxCount) (by unfold maxCount; omega) hkeep
+  have hR : ∀ q, (InRange (base m0 F + BitVec.ofNat 64 8) (24 * maxCount) q ∨
+      InRange t tstateBytes q ∨ InRange (stackBelow m roundPolyStack) roundPolyStack q) →
+      InRange (stackBelow m0 N) N q ∨ InRange t tstateBytes q := by
+    intro q hq
+    rcases hq with hq | hq | hq
+    · exact .inl (g.frame_stack hmf hq)
+    · exact .inr hq
+    · exact .inl (ctx.inRange_stack hat hle hq)
+  refine ⟨frCallLocal h g.hN hle hmf hkeep
       (fun p hp ↦ ⟨by have := g.sl p hp; unfold maxCount; omega, (g.sl p hp).2⟩)
-      (outs' := fun q ↦ InRange t tstateBytes q) (fun q hq ↦ g.ot q hq)
-      (fun q hq ↦ g.outs_not_frame (g.osub q hq)) hsv hs,
-    fun msg s1 hr ↦ ⟨hmsg msg s1 hr, hnext msg s1 hr⟩, fun xs hlen hxs ↦ g.sl_keep hs ?_ hlen hxs⟩
-  intro q hq
-  rcases hq with hq | hq | hq
-  · exact .inl (g.frame_stack (o := 8) (w := 16 * maxCount) (by unfold maxCount; omega) hq)
-  · exact .inr (.inl hq)
-  · exact .inl (c.inRange_stack hat hle hq)
+      g.ot (fun q hq ↦ g.outs_not_frame (g.osub q hq)) hsv hs,
+    fun msg s1 hr ↦ ⟨hmsg msg s1 hr, hnext msg s1 hr⟩,
+    fun xs hlen hxs ↦ g.sl_keep hs (fun q hq ↦ (hR q hq).elim .inl (.inr ∘ .inl)) hlen hxs, ?_⟩
+  intro hc
+  exact g.claim_keep hs (fun q hq ↦ (hR q hq).elim .inl (.inr ∘ .inl)) hc
 
-/-- `squeeze`'s precondition from the frame. -/
+/-- `squeeze` writes a challenge into the equality slot. -/
 theorem squeezePre (h : Fr m0 F N slots keep outs m) {si : TState}
-    (hts : TStateAt m.dmem t a si) (hx0 : m.regs.X0.toBitVec = t) :
-    SqueezePre si.sponge m := by
-  have c := g.ctx
+    (hts : TStateAt m.dmem t a si)
+    (hx0 : m.regs.X0.toBitVec = base m0 F + BitVec.ofNat 64 128)
+    (hx1 : m.regs.X1.toBitVec = t) : SqueezePre si.sponge m := by
+  have ctx := g.ctx
   have hat := g.at_ h
-  have hle : F + squeezeStack ≤ N := by
-    have := g.le; rw [sumcheckCallStack_eq] at this
-    rw [show squeezeStack = 432 from by decide]; omega
+  have hle : F + squeezeStack ≤ N := by have := g.le; have := le_squeeze; omega
+  have hf : 128 + 24 ≤ F := by have := g.f160; omega
+  have ho := ctx.outOk hat hle hf
   unfold SqueezePre
-  rw [hx0]
-  exact ⟨c.stackOk hat hle, c.rcAt hat hle, c.spongeOk hat hle, hts.sponge⟩
+  rw [hx0, hx1]
+  exact ⟨ctx.stackOk hat hle, ctx.rcAt hat hle, ctx.spongeOk hat hle, hts.sponge, ho.1, ho.2.1,
+    NativeRustcVm.Apart.mono ho.2.2.1 (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)
+      (Nat.add_le_add_left (show spongeBytes ≤ tstateBytes by decide) _),
+    ho.2.2.2.2.1, ho.2.2.2.2.2⟩
 
-/-- **After `squeeze`**: the frame and its bytes, the challenge in X0, X1, the `TState` with the
-sponge squeezed, the slots kept. -/
+/-- After squeezing: the challenge, updated transcript, slots and message. -/
 theorem afterSqueeze (h : Fr m0 F N slots keep outs m) {si : TState}
     (hts : TStateAt m.dmem t a si) (hpost : SqueezePost si.sponge m m')
-    (hx0 : m.regs.X0.toBitVec = t) (hkeep : ∀ r ∈ keep, calleeSaved r = true)
-    (hsl8 : ∀ p ∈ slots, p.1 + 8 ≤ F) :
+    (hx0 : m.regs.X0.toBitVec = base m0 F + BitVec.ofNat 64 128)
+    (hx1 : m.regs.X1.toBitVec = t) (hkeep : ∀ r ∈ keep, calleeSaved r = true) :
     Fr m0 F N slots keep outs m' ∧
-      m'.regs.X0 = si.sponge.squeeze.1.c0 ∧ m'.regs.X1 = si.sponge.squeeze.1.c1 ∧
+      NativeRustcVm.EWAt m'.dmem (base m0 F + BitVec.ofNat 64 128) si.sponge.squeeze.1 ∧
       TStateAt m'.dmem t a { si with sponge := si.sponge.squeeze.2 } ∧
       (∀ xs : List EW, xs.length ≤ n → NativeRustcVm.EWsAt m.dmem sl xs →
         NativeRustcVm.EWsAt m'.dmem sl xs) ∧
-      (∀ (o : Nat) (bs : List UInt8), o + bs.length ≤ F →
-        NativeRustcVm.BytesAt m.dmem (base m0 F + BitVec.ofNat 64 o) bs →
-        NativeRustcVm.BytesAt m'.dmem (base m0 F + BitVec.ofNat 64 o) bs) := by
-  obtain ⟨h0, h1, hsp, hs, hsv⟩ := hpost
-  have c := g.ctx
+      (∀ bs : List UInt8, bs.length ≤ 120 →
+        NativeRustcVm.BytesAt m.dmem (base m0 F + BitVec.ofNat 64 8) bs →
+        NativeRustcVm.BytesAt m'.dmem (base m0 F + BitVec.ofNat 64 8) bs) := by
+  obtain ⟨hw, hsp, hs, hsv⟩ := hpost
+  have ctx := g.ctx
   have hat := g.at_ h
-  have hle : F + squeezeStack ≤ N := by
-    have := g.le; rw [sumcheckCallStack_eq] at this
-    rw [show squeezeStack = 432 from by decide]; omega
-  have hfp := hts.footprint
-  have hnwt : NoWrap t spongeBytes := NativeRustcVm.NoWrap.mono hfp.1.2 (by show spongeBytes ≤ tstateBytes; decide)
-  rw [hx0] at hsp hs
-  have hR : ∀ q, InRange t spongeBytes q → InRange t tstateBytes q := fun q hq ↦
-    NativeRustcVm.InRange.mono hq hnwt hfp.1.2 (Nat.le_refl _)
-      (by show t.toNat + spongeBytes ≤ t.toNat + tstateBytes; unfold spongeBytes tstateBytes; omega)
-  have hs' : SameOutside m.dmem m'.dmem fun q ↦ InRange t tstateBytes q ∨
-      InRange (stackBelow m squeezeStack) squeezeStack q :=
-    NativeRustcVm.SameOutside.mono hs fun q hq ↦ hq.elim (fun h ↦ .inl (hR q h)) .inr
-  refine ⟨h.call g.hN hle hkeep hsl8 (fun q hq ↦ g.ot q hq)
-      (fun q hq ↦ g.outs_not_frame (g.osub q hq))
-      hsv (NativeRustcVm.SameOutside.mono hs' fun q hq ↦ hq.elim .inr .inl),
-    h0, h1, ?_, fun xs hlen hxs ↦ g.sl_keep hs' (fun q hq ↦ hq.elim (fun h ↦ .inr (.inl h))
-      (fun h ↦ .inl (c.inRange_stack hat hle h))) hlen hxs,
-    fun o bs hob hb ↦ g.local_keep h hle (R := fun q ↦ InRange t tstateBytes q)
-      (fun q hq ↦ g.ot q hq) hs' hob hb⟩
-  refine hts.with_sponge (R := fun q ↦ InRange (stackBelow m squeezeStack) squeezeStack q)
-    hsv.2.2 (fun q hq ↦ g.not_t (.inl (c.inRange_stack hat hle hq)))
-    (NativeRustcVm.SameOutside.mono hs fun q hq ↦ ?_) hsp
-  rcases hq with hq | hq
-  · left
-    obtain ⟨i, hi, rfl⟩ := NativeRustcVm.InRange.exists hq
-    exact ⟨i, by unfold spongeBytes tstateBytes at *; omega, hi, rfl⟩
-  · exact .inr hq
+  have hle : F + squeezeStack ≤ N := by have := g.le; have := le_squeeze; omega
+  have hf : 128 + 24 ≤ F := by have := g.f160; omega
+  have hsz : spongeBytes ≤ tstateBytes := by decide
+  have hnwt : NoWrap t spongeBytes := NativeRustcVm.NoWrap.mono ctx.fp.1.2 hsz
+  rw [hx0] at hw
+  rw [hx1] at hsp
+  rw [hx0, hx1] at hs
+  have hR {q} (hq : InRange t spongeBytes q) : InRange t tstateBytes q :=
+    NativeRustcVm.InRange.mono hq hnwt ctx.fp.1.2 (Nat.le_refl _) (by omega)
+  have hs' : SameOutside m.dmem m'.dmem fun q ↦
+      InRange (base m0 F + BitVec.ofNat 64 128) 24 q ∨ InRange t tstateBytes q ∨
+        InRange (stackBelow m squeezeStack) squeezeStack q :=
+    NativeRustcVm.SameOutside.mono hs (fun _ hq ↦ hq.elim .inl
+      (fun hq ↦ hq.elim (.inr ∘ .inl ∘ hR) (.inr ∘ .inr)))
+  refine ⟨frCallLocal h g.hN hle hf hkeep
+      (fun p hp ↦ ⟨by have := g.sl p hp; omega, (g.sl p hp).2⟩)
+      g.ot (fun q hq ↦ g.outs_not_frame (g.osub q hq)) hsv hs',
+    hw, ?_, ?_, ?_⟩
+  · exact hts.with_sponge (R := fun q ↦
+      InRange (base m0 F + BitVec.ofNat 64 128) 24 q ∨ InRange (stackBelow m squeezeStack) squeezeStack q)
+      hsv.2.2 (fun _ hq ↦ g.not_t (.inl (hq.elim (g.frame_stack hf) (ctx.inRange_stack hat hle))))
+      (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ by
+        rcases hq with hq | hq | hq
+        · exact .inr (.inl hq)
+        · obtain ⟨i, hi, rfl⟩ := NativeRustcVm.InRange.exists hq
+          exact .inl ⟨i, Nat.lt_of_lt_of_le hi hsz, hi, rfl⟩
+        · exact .inr (.inr hq)) hsp
+  · refine fun xs hlen hxs ↦ g.sl_keep hs (fun _ hq ↦ ?_) hlen hxs
+    rcases hq with hq | hq | hq
+    · exact .inl (g.frame_stack hf hq)
+    · exact .inr (.inl (hR hq))
+    · exact .inl (ctx.inRange_stack hat hle hq)
+  · intro bs hb hbytes
+    refine NativeRustcVm.BytesAt.of_sameOutside hbytes hs fun i hi hq ↦ ?_
+    have hin : InRange (base m0 F + BitVec.ofNat 64 8) 120
+        (base m0 F + BitVec.ofNat 64 8 + BitVec.ofNat 64 i) :=
+      NativeRustcVm.inRange_add (by omega) (by
+        have := ctx.noWrap_frame (o := 8) (n := 120) (by omega); unfold NoWrap at this; omega)
+    have hfr : InRange (base m0 F) F (base m0 F + BitVec.ofNat 64 8 + BitVec.ofNat 64 i) := by
+      rw [NativeRustcVm.addr_add_add]
+      exact NativeRustcVm.inRange_add (by omega) (by have := ctx.noWrap_fr; unfold NoWrap at this; omega)
+    rcases hq with hq | hq | hq
+    · have h1 := ctx.noWrap_frame (o := 8) (n := 120) (by omega)
+      have h2 := ctx.noWrap_frame hf
+      change InRange (frAt m0 F + 8#64) 120 _ at hin
+      change InRange (frAt m0 F + 128#64) 24 _ at hq
+      rw [Sym.inRange_iff h1, ctx.frame_toNat (o := 8) (by omega)] at hin
+      rw [Sym.inRange_iff h2, ctx.frame_toNat (o := 128) (by omega)] at hq
+      omega
+    · exact g.outs_not_frame (.inr (.inr (.inr (hR hq)))) hfr
+    · have ha := ctx.apart_frame (o := 0) (n := F) hat hle (by omega)
+      rw [NativeRustcVm.addr_add_zero] at ha
+      exact NativeRustcVm.Apart.not_inRange ha ctx.noWrap_fr
+        (Bus.stack_noWrap (ctx.stackOk hat hle)) hfr hq
 
-/-- `poly_eval`'s precondition from the frame: the message at `frame + 8`. -/
+/-- `poly_eval` takes the message and challenge from the frame and updates the claim. -/
 theorem polyEvalPre (h : Fr m0 F N slots keep outs m)
-    (hx0 : m.regs.X0.toBitVec = base m0 F + BitVec.ofNat 64 8) (hx1 : m.regs.X1.toNat = count) :
-    PolyEvalPre m := by
-  have c := g.ctx
+    (hx0 : m.regs.X0.toBitVec = cp (m0 := m0))
+    (hx1 : m.regs.X1.toBitVec = base m0 F + BitVec.ofNat 64 8)
+    (hx2 : m.regs.X2.toNat = count)
+    (hx3 : m.regs.X3.toBitVec = base m0 F + BitVec.ofNat 64 128) : PolyEvalPre m := by
+  have ctx := g.ctx
   have hat := g.at_ h
-  have hle : F + polyEvalStack ≤ N := by
-    have := g.le; rw [sumcheckCallStack_eq] at this
-    rw [show polyEvalStack = 656 from by decide]; omega
-  have := g.f112
+  have hle : F + polyEvalStack ≤ N := by have := g.le; have := le_polyEval; omega
+  have := g.f160
+  have hc2 := g.ok.2.2.2.2.1
   have hc5 := g.ok.2.2.2.2.2.1
+  have cpOk := g.claimOk
   unfold maxCount at hc5
-  refine ⟨c.stackOk hat hle, by rw [hx1]; have := g.ok.2.2.2.2.1; omega, ?_⟩
-  unfold SliceOk
-  rw [hx0, hx1]
-  obtain ⟨hr, ho⟩ := Bus.local_ok (o := 8) (n := 16 * count) g.ok.1
-    (show F + polyEvalStack ≤ N from hle) (by omega) hat.kept h.sp
-  exact ⟨hr, ho⟩
+  unfold PolyEvalPre SliceOk
+  rw [hx0, hx1, hx2, hx3]
+  exact ⟨ctx.stackOk hat hle, by omega,
+    ⟨⟨ctx.mapped_frame hat (by omega), ctx.noWrap_frame (by omega)⟩,
+      ctx.apart_frame hat hle (by omega)⟩,
+    ⟨fun i hi ↦ h.kept _ (cpOk.1 i hi), cpOk.2.1⟩,
+    ctx.apart hat hle cpOk.2.2.2.2.1,
+    ⟨ctx.mapped_frame hat (by omega), ctx.noWrap_frame (by omega)⟩,
+    ctx.apart_frame hat hle (by omega),
+    (ctx.apart_of_stack (by omega) cpOk.2.2.2.2.1).symm,
+    (ctx.apart_of_stack (by omega) cpOk.2.2.2.2.1).symm⟩
 
-/-- **After `poly_eval`**: the frame, its bytes, the slots and the `TState` kept. -/
+/-- After `poly_eval`: the updated claim, slots and transcript. -/
 theorem afterPolyEval (h : Fr m0 F N slots keep outs m) (hpost : PolyEvalPost m m')
-    (hkeep : ∀ r ∈ keep, calleeSaved r = true) (hsl8 : ∀ p ∈ slots, p.1 + 8 ≤ F) :
+    (hx0 : m.regs.X0.toBitVec = cp (m0 := m0))
+    (hkeep : ∀ r ∈ keep, calleeSaved r = true) :
     Fr m0 F N slots keep outs m' ∧
+      NativeRustcVm.EWAt m'.dmem (cp (m0 := m0))
+        (polyEval (slice m m.regs.X1 m.regs.X2) (NativeRustcVm.ewOf m.dmem m.regs.X3.toBitVec)) ∧
       (∀ xs : List EW, xs.length ≤ n → NativeRustcVm.EWsAt m.dmem sl xs →
         NativeRustcVm.EWsAt m'.dmem sl xs) ∧
       (∀ s' : TState, TStateAt m.dmem t a s' → TStateAt m'.dmem t a s') := by
-  obtain ⟨-, hs, hsv⟩ := hpost
-  have c := g.ctx
+  obtain ⟨hc, hs, hsv⟩ := hpost
+  have ctx := g.ctx
   have hat := g.at_ h
-  have hle : F + polyEvalStack ≤ N := by
-    have := g.le; rw [sumcheckCallStack_eq] at this
-    rw [show polyEvalStack = 656 from by decide]; omega
-  have hs' : SameOutside m.dmem m'.dmem fun q ↦ InRange (stackBelow m polyEvalStack)
-      polyEvalStack q := NativeRustcVm.SameOutside.mono hs fun q hq ↦ hq.elim
-        (fun h ↦ absurd h (by unfold InRange; simp)) id
-  refine ⟨h.call g.hN hle hkeep hsl8 (outs' := fun _ ↦ False) (fun _ h ↦ h.elim)
+  have hle : F + polyEvalStack ≤ N := by have := g.le; have := le_polyEval; omega
+  rw [hx0] at hc
+  change SameOutside _ _ (fun q ↦ InRange m.regs.X0.toBitVec 24 q ∨
+    InRange (stackBelow m polyEvalStack) polyEvalStack q) at hs
+  rw [hx0] at hs
+  have hR : ∀ q, (InRange (cp (m0 := m0)) 24 q ∨
+      InRange (stackBelow m polyEvalStack) polyEvalStack q) →
+      InRange (stackBelow m0 N) N q ∨ InRange (cp (m0 := m0)) 24 q :=
+    fun _ hq ↦ hq.elim .inr (.inl ∘ ctx.inRange_stack hat hle)
+  refine ⟨h.call g.hN hle hkeep (fun p hp ↦ (g.sl p hp).2) g.ocp
       (fun q hq ↦ g.outs_not_frame (g.osub q hq)) hsv
-      (NativeRustcVm.SameOutside.mono hs' fun q hq ↦ .inl hq),
-    fun xs hlen hxs ↦ g.sl_keep hs' (fun q hq ↦ .inl (c.inRange_stack hat hle hq)) hlen hxs,
-    fun s' hts ↦ g.t_keep hs' hsv.2.2 (fun q hq ↦ .inl (c.inRange_stack hat hle hq)) hts⟩
+      (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ hq.elim .inr .inl), hc,
+    fun xs hlen hxs ↦ g.sl_keep hs (fun q hq ↦ (hR q hq).elim .inl (.inr ∘ .inr ∘ .inr)) hlen hxs,
+    fun s' hts ↦ g.t_keep hs hsv.2.2 (fun q hq ↦ (hR q hq).elim .inl (.inr ∘ .inr ∘ .inr)) hts⟩
 
 
 /-! ## The slots -/
 
 /-- Slot `i`'s address as a number. -/
 theorem slot_toNat {i : Nat} (hi : i < n) :
-    (sl + BitVec.ofNat 64 (16 * i)).toNat = sl.toNat + 16 * i := by
+    (sl + BitVec.ofNat 64 (24 * i)).toNat = sl.toNat + 24 * i := by
   have hnw := g.slOk.2.1
   unfold NoWrap at hnw
   exact NativeRustcVm.toNat_add_ofNat (by omega)
 
 /-- Slot `i`: readable and apart from the stack. -/
 theorem slot_ok {i : Nat} (hi : i < n) :
-    Readable m0 (sl + BitVec.ofNat 64 (16 * i)) 16 ∧
-      OffStack m0 (sl + BitVec.ofNat 64 (16 * i)) 16 N := by
+    Readable m0 (sl + BitVec.ofNat 64 (24 * i)) 24 ∧
+      OffStack m0 (sl + BitVec.ofNat 64 (24 * i)) 24 N := by
   have ho := g.slOk
   refine ⟨⟨NativeRustcVm.Mapped.sub ho.1 (by omega), NativeRustcVm.NoWrap.sub ho.2.1 (by omega)⟩,
     ?_⟩
@@ -418,8 +526,8 @@ theorem slot_ok {i : Nat} (hi : i < n) :
     (by rw [g.slot_toNat hi]; omega) (Nat.le_refl _) (Nat.le_refl _)
 
 /-- A byte of slot `i` is one of the slots'. -/
-theorem slot_in {i j : Nat} (hi : i < n) (hj : j < 16) :
-    InRange sl (16 * n) (sl + BitVec.ofNat 64 (16 * i) + BitVec.ofNat 64 j) := by
+theorem slot_in {i j : Nat} (hi : i < n) (hj : j < 24) :
+    InRange sl (24 * n) (sl + BitVec.ofNat 64 (24 * i) + BitVec.ofNat 64 j) := by
   have hnw := g.slOk.2.1
   unfold NoWrap at hnw
   rw [NativeRustcVm.addr_add_add]
@@ -427,35 +535,51 @@ theorem slot_in {i j : Nat} (hi : i < n) (hj : j < 16) :
 
 /-- **The first `i` slots kept** where only slot `i` changed. -/
 theorem prefix_keep {d d' : Mem 64} {i : Nat} (hi : i < n)
-    (hs : SameOutside d d' (InRange (sl + BitVec.ofNat 64 (16 * i)) 16)) {xs : List EW}
+    (hs : SameOutside d d' (InRange (sl + BitVec.ofNat 64 (24 * i)) 24)) {xs : List EW}
     (hlen : xs.length = i) (h : NativeRustcVm.EWsAt d sl xs) : NativeRustcVm.EWsAt d' sl xs := by
   have hnw := g.slOk.2.1
   unfold NoWrap at hnw
   refine NativeRustcVm.BytesAt.of_sameOutside h hs fun j hj hq ↦ ?_
   rw [NativeRustcVm.length_ewsBytes] at hj
-  have hnw' : NoWrap (sl + BitVec.ofNat 64 (16 * i)) 16 := by
+  have hnw' : NoWrap (sl + BitVec.ofNat 64 (24 * i)) 24 := by
     unfold NoWrap; rw [g.slot_toNat hi]; omega
   rw [Sym.inRange_iff hnw', g.slot_toNat hi, NativeRustcVm.toNat_add_ofNat (by omega)] at hq
   omega
 
-/-- Slot `i + 1`'s address is the end's exactly at the last. -/
-theorem slot_eq_end {i : Nat} (hi : i < n) :
-    (sl + BitVec.ofNat 64 (16 * (i + 1)) == sl + BitVec.ofNat 64 (16 * n)) = (i + 1 == n) := by
-  have hnw := g.slOk.2.1
-  unfold NoWrap at hnw
-  by_cases h : i + 1 = n
-  · rw [h]; simp
-  · have hne : BitVec.ofNat 64 (16 * (i + 1)) ≠ BitVec.ofNat 64 (16 * n) := fun he ↦ by
-      have := congrArg BitVec.toNat he
-      simp only [BitVec.toNat_ofNat] at this
-      omega
-    have : sl + BitVec.ofNat 64 (16 * (i + 1)) ≠ sl + BitVec.ofNat 64 (16 * n) := fun he ↦
-      hne (by simpa using congrArg (fun x ↦ x - sl) he)
-    simp [this, h]
+omit [Labels] g in
+/-- Advancing a cubic array pointer by one element. -/
+theorem add24_off (p : BitVec 64) (i : Nat) :
+    p + BitVec.ofNat 64 (24 * i) + 24#64 = p + BitVec.ofNat 64 (24 * (i + 1)) := by
+  rw [show 24#64 = BitVec.ofNat 64 24 from rfl, NativeRustcVm.addr_add_add]
+  congr 1
+
+/-- The byte countdown is zero exactly when all slots are filled. -/
+theorem remaining_zero {i : Nat} (hi : i ≤ n) :
+    (BitVec.ofNat 64 (24 * (n - i)) == 0#64) = (i == n) := by
+  have hlt : 24 * n ≤ 2 ^ 64 := by have := g.slOk.2.1; unfold NoWrap at this; omega
+  have hmod : 24 * (n - i) < 2 ^ 64 := by omega
+  apply Bool.eq_iff_iff.2
+  simp only [beq_iff_eq, ← BitVec.toNat_inj, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hmod]
+  omega
 
 end Geo
 
 end
+
+/-- The entry multiplies its slot count by the 24-byte element stride. -/
+theorem slot_count_bytes (x : BitVec 64) :
+    UnOp.apply (.ubfm 61 60) .W64 (x + UnOp.apply (.shift .LSL 1) .W64 x) =
+      BitVec.ofNat 64 (24 * x.toNat) := by
+  have hshift : UnOp.apply (.shift .LSL 1) .W64 x = x <<< (1 : Nat) := by
+    simp only [UnOp.apply, shiftW, low_W64, ext_W64]
+  rw [hshift, Arrays.lsl3, BitVec.ofNat_mul, BitVec.ofNat_toNat, BitVec.ofNat_mul, BitVec.ofNat_toNat]
+  bv_omega
+
+/-- The byte countdown decreases by precisely one cubic element. -/
+theorem countdown_sub {i n : Nat} (hi : i < n) :
+    BitVec.ofNat 64 (24 * (n - i)) - 24#64 = BitVec.ofNat 64 (24 * (n - (i + 1))) := by
+  rw [show 24 * (n - i) = 24 * (n - (i + 1)) + 24 by omega, BitVec.ofNat_add]
+  bv_omega
 
 /-! ## The model -/
 
@@ -467,7 +591,7 @@ theorem rounds_zero {d : Mem 64} {t : BitVec 64} {a : NativeRustcVm.Region} {sl 
 /-- `n` slots after `i` of them hold the first `i` challenges, and the challenge at slot `i`. -/
 theorem ewsAt_push {d : Mem 64} {sl : BitVec 64} {xs : Array EW} {x : EW}
     (h : NativeRustcVm.EWsAt d sl xs.toList)
-    (hx : NativeRustcVm.EWAt d (sl + BitVec.ofNat 64 (16 * xs.size)) x) :
+    (hx : NativeRustcVm.EWAt d (sl + BitVec.ofNat 64 (24 * xs.size)) x) :
     NativeRustcVm.EWsAt d sl (xs.push x).toList := by
   rw [Array.toList_push, NativeRustcVm.ewsAt_append_iff, NativeRustcVm.ewsAt_singleton_iff]
   exact ⟨h, by simpa using hx⟩

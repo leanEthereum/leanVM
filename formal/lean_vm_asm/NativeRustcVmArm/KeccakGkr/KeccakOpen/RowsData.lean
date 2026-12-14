@@ -1,7 +1,6 @@
 module
 
 public import NativeRustcVmArm.KeccakGkr.KeccakOpen.Model
-public import NativeRustcVmArm.KeccakGkr.KeccakOpen.ReadData
 public import NativeRustcVmArm.KeccakGkr.KeccakOpen.EntryFrame
 import NativeRustcVm.Top.Same
 
@@ -83,7 +82,7 @@ theorem out_eq_apart (h : KeccakOpenPre a s inst first claim iw m0) :
 theorem rows_slice_stack (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m0 st)
     {r : Region} (hok : r.Ok m0.dmem)
     (ha : Apart r.addr r.size (stackBelow m0 keccakOpenStack) keccakOpenStack)
-    {o n C : Nat} (hle : o + n ≤ r.size) (hn : 0 < n) (hC : 272 + C ≤ keccakOpenStack) :
+    {o n C : Nat} (hle : o + n ≤ r.size) (hn : 0 < n) (hC : 448 + C ≤ keccakOpenStack) :
     Apart (off r.addr o) n (stackBelow st C) C := by
   apply hb.apart_callee h.1 hC
   have hp := Apart.sub (o' := 0) (n' := keccakOpenStack) ha hok.2 (noWrap_stackBelow h.1)
@@ -93,16 +92,9 @@ theorem rows_slice_stack (h : KeccakOpenPre a s inst first claim iw m0) (hb : Bo
 omit [Labels] in
 /-- An array slice is represented by the corresponding slice of its bytes. -/
 theorem rows_extract {d : DataMem} {b : BitVec 64} {xs : Array EW} (h : EWsAt d b xs.toList)
-    (i j : Nat) : EWsAt d (off b (16 * i)) (xs.extract i j).toList := by
+    (i j : Nat) : EWsAt d (off b (24 * i)) (xs.extract i j).toList := by
   rw [Array.toList_extract]
   simpa only [List.extract] using (h.drop i).take (j - i)
-
-omit [Labels] in
-/-- The compiler's left shift by four is the byte displacement of an element. -/
-theorem shift_four (n : Nat) : (BitVec.ofNat 64 n <<< 4) = BitVec.ofNat 64 (16 * n) := by
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-  omega
 
 /-- Outside a block's listed frame writes, a spilled word is unchanged. -/
 theorem row_word_keep {rs : List (BitVec 64 × Nat)} {S : SState} {N o : Nat} {v : UInt64}
@@ -129,24 +121,26 @@ theorem row_word_keep {rs : List (BitVec 64 × Nat)} {S : SState} {N o : Nat} {v
 
 /-- A block confined to the locals preserves the opening body and writes only to the stack. -/
 theorem row_local (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m0 st)
-    {S : SState} (hm : Match (Env.ofMachine st [(fbA m0, 296)]) S st')
-    (hwf : (Env.ofMachine st [(fbA m0, 296)]).WF)
-    (hregs : keepsRegs bodyS S [] = true)
-    (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 176) :
+    {rs : List (BitVec 64 × Nat)} {S₀ S : SState}
+    (hm₀ : Match (Env.ofMachine st ((fbA m0, 448) :: rs)) S₀ st)
+    (hm : Match (Env.ofMachine st ((fbA m0, 448) :: rs)) S st')
+    (hwf : (Env.ofMachine st ((fbA m0, 448) :: rs)).WF)
+    (hregs : keepsRegs S₀ S [] = true)
+    (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 352) :
     Body m0 st' ∧ SameOutside st.dmem st'.dmem (InRange (stackBelow m0 keccakOpenStack) keccakOpenStack) := by
-  have hw' := (frame_args h).2
-  have hwrite (q : BitVec 64) (hq : Written (Env.ofMachine st [(fbA m0, 296)]) S q) :
-      InRange (fbA m0) 176 q :=
+  have hw' := (frame_ok h.1 frame_le).2.1
+  have hwrite (q : BitVec 64) (hq : Written (Env.ofMachine st ((fbA m0, 448) :: rs)) S q) :
+      InRange (fbA m0) 352 q :=
     Written.inRange_le (r := 0) rfl hw' (by decide) hw hq
-  refine ⟨hb.write_local (lo := 176) h.1 frame_le slots_le (by decide)
-    (wsOff_of_areas (pre_areas h) h.1) (match_body h hb).2 hm hwf rfl all_slots hregs
+  refine ⟨hb.write_local (lo := 352) h.1 frame_le slots_le (by decide)
+    (wsOff_of_areas (pre_areas h) h.1) hm₀ hm hwf rfl all_slots hregs
     (fun q hq ↦ Or.inr (hwrite q hq)), ?_⟩
   exact fun q hn ↦ hm.sameOutside hwf q fun hq ↦ hn
     (local_inStack h.1 frame_le (by decide) (hwrite q hq))
 
 /-- A scratch-writing subcall preserves the opening body and affects only row-setup memory. -/
 theorem row_call_frame (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m0 st)
-    {r : Region} {n : Nat} (hn : 272 + n ≤ keccakOpenStack)
+    {r : Region} {n : Nat} (hn : 448 + n ≤ keccakOpenStack)
     (hch : Changes st st' n r.addr r.size) (hsv : Saved st st')
     (hr : ∀ q, r.Holds q → (eqR m0).Holds q ∨ (rowsR m0).Holds q) :
     Body m0 st' ∧ SameOutside st.dmem st'.dmem (RowWrites m0) := by
@@ -195,14 +189,14 @@ theorem row_keep_live (h : KeccakOpenPre a s inst first claim iw m0)
 /-- Preserve a 64-element scratch buffer when stack writes or separate scratch updates occur. -/
 theorem row_keep_64 (h : KeccakOpenPre a s inst first claim iw m0)
     {r : Region} (hr : r ∈ wsOf m0) {b : BitVec 64}
-    (hin : ∀ q, InRange b 1024 q → r.Holds q) {xs : Array EW} (hn : xs.size = 64)
+    (hin : ∀ q, InRange b 1536 q → r.Holds q) {xs : Array EW} (hn : xs.size = 64)
     (hd : EWsAt st.dmem b xs.toList) {R : BitVec 64 → Prop} (hs : SameOutside st.dmem st'.dmem R)
-    (hR : ∀ q, R q → InRange (stackBelow m0 keccakOpenStack) keccakOpenStack q ∨ ¬InRange b 1024 q) :
+    (hR : ∀ q, R q → InRange (stackBelow m0 keccakOpenStack) keccakOpenStack q ∨ ¬InRange b 1536 q) :
     EWsAt st'.dmem b xs.toList := by
   have ha := pre_areas h
   refine NativeRustcVm.BytesAt.of_sameOutside hd hs fun i hi hq ↦ ?_
   rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hn] at hi
-  have hp := NativeRustcVm.inRange_add (a := b) hi (by decide : 16 * 64 ≤ 2 ^ 64)
+  have hp := NativeRustcVm.inRange_add (a := b) hi (by decide : 24 * 64 ≤ 2 ^ 64)
   rcases hR _ hq with hq' | hq'
   · exact NativeRustcVm.Apart.not_inRange (Areas.apart_stack ha hr) (Areas.ok ha (Or.inl hr)).2
       (noWrap_stackBelow h.1) (hin _ hp) hq'

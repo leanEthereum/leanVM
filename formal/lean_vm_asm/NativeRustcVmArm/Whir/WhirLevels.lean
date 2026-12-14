@@ -13,9 +13,9 @@ public import NativeRustcVmArm.Whir.WhirLevels.Entry
 `TState` its next state, given `fold_rounds`', `next_level`'s and `final_level`'s contracts.
 rustc unrolled the loop over the levels (a ladder has `3` to `6`): the prologue keeps the arguments
 in X19 to X28 (`Regs`); each level runs its fold rounds (`fold_stage`), computes `μ` (`w_stage`),
-then either jumps to `final_level` after the epilogue (a tail call whose contract ends the
-function, `final_stage`) or calls `next_level` (`next_stage`) and goes on to the next level; a
-`None` returns `0` (`exit_none`). Model: `whirLevels_single`, `whirLevels_cons_cons`.
+then either calls `final_level` and returns through the common epilogue, or calls `next_level`
+and advances to the next rung. The ladder determines the final residual size and every alpha
+suffix passed to the callees.
 -/
 
 namespace NativeRustcVmArm.Whir.WhirLevels
@@ -30,10 +30,10 @@ variable [Host] {k : Nat}
 /-- **`whir_levels`' contract.** -/
 theorem whirLevels_spec (hp : Placed code k)
     (hfr : ∀ a s w, Spec (label NativeRustcVmArm.Vm.FoldRounds.entryLabel) (FoldRoundsPre a s w) (FoldRoundsPost a s w))
-    (hnl : ∀ a s level w rounds, Spec (label NativeRustcVmArm.Vm.NextLevel.entryLabel)
-      (NextLevelPre a s level w rounds) (NextLevelPost a s level w rounds))
-    (hfl : ∀ a s level ba b w rounds, Spec (label NativeRustcVmArm.Vm.FinalLevel.entryLabel)
-      (FinalLevelPre a s level ba b w rounds) (FinalLevelPost a s level b w rounds))
+    (hnl : ∀ a s level w, Spec (label NativeRustcVmArm.Vm.NextLevel.entryLabel)
+      (NextLevelPre a s level w) (NextLevelPost a s level w))
+    (hfl : ∀ a s level ba b w, Spec (label NativeRustcVmArm.Vm.FinalLevel.entryLabel)
+      (FinalLevelPre a s level ba b w) (FinalLevelPost a s level b w))
     (a : NativeRustcVm.Region) (s : TState) (levels : List LeanVM.Parameters.Whir.Level) (ba : BasisAddrs)
     (b : BasisW) (claim : EW) :
     Spec (label NativeRustcVmArm.Vm.WhirLevels.entryLabel) (WhirLevelsPre a s levels ba b claim)

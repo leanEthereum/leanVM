@@ -27,7 +27,7 @@ omit [Host] in
 /-- `out` (`oS`'s regions with the frame). -/
 theorem match_oS [Labels] (h : P m0) {st : MachineData} (hfr : Fr m0 st)
     (hx0 : st.regs.X0 = m0.regs.X0) :
-    Match (Env.ofMachine st [(fb m0, 144), (oA m0, 24)]) oS st :=
+    Match (Env.ofMachine st [(fb m0, 224), (oA m0, 32)]) oS st :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st F_le rfl, rfl, nofun, trivial⟩
     (by rw [hfr.sp]; simp [Sym.eval])
     ⟨by show st.regs.X0.toBitVec = _; rw [hx0]; simp [Sym.eval], trivial⟩ trivial trivial trivial
@@ -54,22 +54,22 @@ theorem fail12 (hp : Placed code k) (h : P m0) {st : MachineState}
   exact this
 
 omit [Host] in
-private theorem min14 [Labels] {env : Env} {n : Nat} (hx : (env.regs .X4).toNat = n) :
-    (Sym.ite (.cmp .ult .W64 (.reg .X4) (.lit 14)) (.reg .X4) (.lit 14)).eval env =
-      BitVec.ofNat 64 (min n 14) := by
+private theorem min13 [Labels] {env : Env} {n : Nat} (hx : (env.regs .X4).toNat = n) :
+    (Sym.ite (.cmp .ult .W64 (.reg .X4) (.lit 13)) (.reg .X4) (.lit 13)).eval env =
+      BitVec.ofNat 64 (min n 13) := by
   sym_simp
   rw [bv_ult_toNat]
-  change (if decide ((env.regs .X4).toNat < 14) then env.regs .X4 else 14#64) = _
+  change (if decide ((env.regs .X4).toNat < 13) then env.regs .X4 else 13#64) = _
   rw [hx]
-  by_cases h : n < 14
+  by_cases h : n < 13
   · simp only [h, decide_true, ↓reduceIte, Nat.min_eq_left h.le]
     rw [← hx, BitVec.ofNat_toNat]
     simp
-  · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.min_eq_right (by omega : 14 ≤ n)]
+  · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.min_eq_right (by omega : 13 ≤ n)]
 
 omit [Host] in
 private theorem low_call_frame (h : P m0) {mc st : MachineData} (hfr : Fr m0 mc)
-    (hle : 144 + eqKernelScaledStack ≤ NE)
+    (hle : 224 + eqKernelScaledStack ≤ NE)
     (hs : SameOutside mc.dmem st.dmem (fun p ↦ InRange (lA m0) nL p ∨ InRange (sA m0) nS p ∨
       InRange (stackBelow mc eqKernelScaledStack) eqKernelScaledStack p))
     (hsv : Saved mc st) : Fr m0 st := by
@@ -104,7 +104,7 @@ private theorem start4 (hp : Placed code k) (h : P m0) {st : MachineState}
   obtain ⟨-, -, hk4, hall4, hw4, -⟩ := f_keeps
   refine exec_at hk run_b4 hwf hpc hm₀ fun s hm hpc' ↦ .done _ ?_
   rw [← after_eq run_b4] at hm
-  have hfr' := frame_write h hfr hm₀ hm hwf hk4 (by decide : 24 ≤ 48)
+  have hfr' := frame_write h hfr hm₀ hm hwf hk4 (by decide : 24 ≤ 128)
     (fun w hw ↦ ⟨(hall4 w hw).1, (hall4 w hw).2.2⟩)
   have hout' := fword_keep h hm hwf (lo := 16) (hi := 24) (by decide) (by decide) hall4
     (by decide) (.inl (by decide)) hout
@@ -115,21 +115,19 @@ private theorem start4 (hp : Placed code k) (h : P m0) {st : MachineState}
     h.l.1 h.l.2 (by rw [NativeRustcVm.length_ewsBytes]; exact hlw) hlow
   have h23 : s.data.regs.X23.toBitVec = hA m0 := by
     show (s.data.regs.getXReg .X23).toBitVec = _
-    rw [hm.regs .X23 _ rfl]
-    change (Sym.bin .add .W64 (.reg .X23) (.un (.shift .LSL 4) .W64 (.reg .X24))).eval
-      (Env.ofMachine st.data [(fb m0, 144)]) = _
-    simp only [Sym.eval, BinOp.apply, UnOp.apply, shiftW, Sym.low_W64, Sym.ext_W64, Env.ofMachine_regs]
-    change st.data.regs.X23.toBitVec + (st.data.regs.X24.toBitVec <<< (4 : Nat)) = _
-    rw [hx23]
+    rw [hm.regs .X23 (.bin .add .W64 (.bin .mul .W64 (.reg .X24) (.lit 24)) (.reg .X23)) (by decide)]
+    sym_simp
+    change st.data.regs.X24.toBitVec * 24#64 + st.data.regs.X23.toBitVec = _
+    rw [hx23, BitVec.add_comm]
     congr 1
     apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_shiftLeft, UInt64.toNat_toBitVec, hx24, Nat.shiftLeft_eq, BitVec.toNat_ofNat]
-    rw [Nat.mul_comm (lowN m0)]
+    rw [BitVec.toNat_mul, UInt64.toNat_toBitVec, hx24, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+    simp [Nat.mul_comm]
   have h24 : s.data.regs.X24.toNat = hN m0 := by
     show (s.data.regs.getXReg .X24).toBitVec.toNat = _
     rw [hm.regs .X24 _ rfl]
     change ((Sym.bin .sub .W64 (.reg .X25) (.reg .X24)).eval
-      (Env.ofMachine st.data [(fb m0, 144)])).toNat = _
+      (Env.ofMachine st.data [(fb m0, 224)])).toNat = _
     simp only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64, Env.ofMachine_regs]
     change (st.data.regs.X25.toBitVec - st.data.regs.X24.toBitVec).toNat = _
     rw [BitVec.toNat_sub, UInt64.toNat_toBitVec, UInt64.toNat_toBitVec, hx24, hx25]
@@ -142,8 +140,9 @@ private theorem start4 (hp : Placed code k) (h : P m0) {st : MachineState}
     (Match.reg_eq hm₀ hm (r := .X20) rfl rfl).trans hx20,
     (Match.reg_eq hm₀ hm (r := .X21) rfl rfl).trans hx21,
     (congrArg BitVec.toNat (hm.regs .X22 _ rfl)).trans hx22, h23, h24,
-    congrArg BitVec.toNat (hm.regs .X27 _ rfl), UInt64.toBitVec_inj.mp (hm.regs .X28 _ rfl),
-    UInt64.toBitVec_inj.mp (hm.regs .X29 _ rfl), hout', hcur, hlow'⟩
+    congrArg BitVec.toNat (hm.regs .X25 _ rfl), UInt64.toBitVec_inj.mp (hm.regs .X27 _ rfl),
+    UInt64.toBitVec_inj.mp (hm.regs .X28 _ rfl), UInt64.toBitVec_inj.mp (hm.regs .X26 _ rfl),
+    hm.regs .X29 _ rfl, hout', hcur, hlow'⟩
 
 private theorem start2 (hp : Placed code k) (h : P m0)
     (hks : Spec (Labels.label NativeRustcVmArm.Vm.FieldEqKernelScaled.entryLabel)
@@ -161,23 +160,22 @@ private theorem start2 (hp : Placed code k) (h : P m0)
   obtain ⟨-, -, hk2, hall2, hw2, -⟩ := f_b12
   refine exec_at hk run_b2 hwf hpc hm₀ fun mc hm hpc' ↦ ?_
   rw [← after_eq run_b2] at hm
-  have hfrc := frame_write h hfr hm₀ hm hwf hk2 (by decide : 16 ≤ 48) hall2
+  have hfrc := frame_write h hfr hm₀ hm hwf hk2 (by decide : 16 ≤ 128) hall2
   have hout : WordAt mc.data.dmem (fb m0 + BitVec.ofNat 64 8) m0.regs.X0 := by
     have hw := Match.wordAt_write hm (r := 0) (o := 8) rfl (by decide) (v := .ptr 1 0) hw2
     simpa [Sym.eval] using hw
-  have hmin := min14 (env := Env.ofMachine st.data [(fb m0, 144), (oA m0, 24)]) (n := pN m0)
+  have hmin := min13 (env := Env.ofMachine st.data [(fb m0, 224), (oA m0, 32)]) (n := pN m0)
     (congrArg UInt64.toNat hx4)
-  have hminN : ((Sym.ite (.cmp .ult .W64 (.reg .X4) (.lit 14)) (.reg .X4) (.lit 14)).eval
-      (Env.ofMachine st.data [(fb m0, 144), (oA m0, 24)])).toNat = lowN m0 := by
+  have hminN : ((Sym.ite (.cmp .ult .W64 (.reg .X4) (.lit 13)) (.reg .X4) (.lit 13)).eval
+      (Env.ofMachine st.data [(fb m0, 224), (oA m0, 32)])).toNat = lowN m0 := by
     rw [hmin, BitVec.toNat_ofNat]
-    exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (lowN_le (m0 := m0)) (by decide : 14 < 2 ^ 64))
+    exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (lowN_le (m0 := m0)) (by decide : 13 < 2 ^ 64))
   have a0 : mc.data.regs.X0 = m0.regs.X3 := (UInt64.toBitVec_inj.mp (hm.regs .X0 _ rfl)).trans hx3
   have a1 : mc.data.regs.X1.toNat = lowN m0 := (congrArg BitVec.toNat (hm.regs .X1 _ rfl)).trans hminN
   have a2 : mc.data.regs.X2 = m0.regs.X5 := (UInt64.toBitVec_inj.mp (hm.regs .X2 _ rfl)).trans hx5
-  have a3 : mc.data.regs.X3.toNat = 16384 := congrArg BitVec.toNat (hm.regs .X3 _ rfl)
-  have a4 : mc.data.regs.X4 = m0.regs.X6 := (UInt64.toBitVec_inj.mp (hm.regs .X4 _ rfl)).trans hx6
-  have hle : 144 + eqKernelScaledStack ≤ NE := by decide
-  have hlp : 16 * lowN m0 ≤ 16 * pN m0 := Nat.mul_le_mul_left _ lowN_le_pN
+  have a3 : mc.data.regs.X3 = m0.regs.X6 := (UInt64.toBitVec_inj.mp (hm.regs .X3 _ rfl)).trans hx6
+  have hle : 224 + eqKernelScaledStack ≤ NE := by decide
+  have hlp : 24 * lowN m0 ≤ 24 * pN m0 := Nat.mul_le_mul_left _ lowN_le_pN
   have hptc : SliceOk mc.data mc.data.regs.X0 mc.data.regs.X1 eqKernelScaledStack := by
     unfold SliceOk
     rw [a0, a1]
@@ -190,22 +188,20 @@ private theorem start2 (hp : Placed code k) (h : P m0)
         · exact .inr hp)⟩
   have hc : EqKernelScaledPre mc.data := by
     refine ⟨hfrc.stackOk h.st rfl hle, by rw [a1]; exact lowN_le, hptc, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · unfold SliceOk; rw [a2, a3]
+    · unfold SliceOk; rw [a2]
       exact ⟨hfrc.readable h.l.1, hfrc.offStack h.st hle h.l.2⟩
-    · rw [a0, a1, a2, a3]
+    · rw [a0, a1, a2]
       rcases NativeRustcVm.Apart.symm h.lp with h' | h'
       · exact .inl (Nat.le_trans (Nat.add_le_add_left hlp _) h')
       · exact .inr h'
-    · rw [a4]; exact hfrc.readable h.s.1
-    · rw [a4]; exact hfrc.offStack h.st hle h.s.2
-    · rw [a4, a0, a1]
+    · rw [a3]; exact hfrc.readable h.s.1
+    · rw [a3]; exact hfrc.offStack h.st hle h.s.2
+    · rw [a3, a0, a1]
       exact NativeRustcVm.Apart.mono_right h.sp (le_refl _) (Nat.add_le_add_left hlp _)
-    · rw [a4, a2, a3]; exact NativeRustcVm.Apart.symm h.ls
-  have hpw : 2 ^ mc.data.regs.X1.toNat ≤ mc.data.regs.X3.toNat := by rw [a1, a3]; exact pow_lowN
+    · rw [a3, a2]; exact NativeRustcVm.Apart.symm h.ls
   refine call_then hpc' hks hc fun s3 hpc3 ⟨hsucc, hsame, hsv⟩ ↦ ?_
-  simp only [hpw, ↓reduceIte] at hsucc
   obtain ⟨x0, x1, hlow⟩ := hsucc
-  rw [a2, a3, a4] at hsame
+  rw [a2, a3] at hsame
   have hfr3 := low_call_frame h hfrc hle hsame hsv
   have hlow' : EWsAt s3.data.dmem (lA m0) (lowW m0).toList := by
     unfold slice at hlow
@@ -262,8 +258,8 @@ theorem start5 (hp : Placed code k) (h : P m0)
       resE m0 = rest (prg m0) (lowW m0) (hpt m0) 0 (0, programHeader)))
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   -- `b0`: the prologue, `|point| < 64`
-  have hwf0 : (Env.ofMachine m0 [(fb m0, 144)]).WF := wf_one (fb_ok h).1 (fb_ok h).2
-  have hm0 : Match (Env.ofMachine m0 [(fb m0, 144)]) entryS m0 :=
+  have hwf0 : (Env.ofMachine m0 [(fb m0, 224)]).WF := wf_one (fb_ok h).1 (fb_ok h).2
+  have hm0 : Match (Env.ofMachine m0 [(fb m0, 224)]) entryS m0 :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st F_le rfl, trivial⟩
       (by simp [Sym.eval]) trivial trivial trivial trivial
   have hk0 : b0.IsInfixAt Host.prog (k + b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
@@ -280,7 +276,7 @@ theorem start5 (hp : Placed code k) (h : P m0)
   have hx4 : st1.data.regs.X4 = m0.regs.X4 := Match.reg_eq hm0 hm1 (r := .X4) rfl rfl
   have hx5 : st1.data.regs.X5 = m0.regs.X5 := Match.reg_eq hm0 hm1 (r := .X5) rfl rfl
   have hx6 : st1.data.regs.X6 = m0.regs.X6 := Match.reg_eq hm0 hm1 (r := .X6) rfl rfl
-  rw [show ((Env.ofMachine m0 [(fb m0, 144)]).regs XReg.X4).ult 64#64 = decide (pN m0 < 64) from
+  rw [show ((Env.ofMachine m0 [(fb m0, 224)]).regs XReg.X4).ult 64#64 = decide (pN m0 < 64) from
     toBitVec_ult_ofNat (w := m0.regs.X4) (n := 64) (by decide)] at hpc1
   by_cases h64 : pN m0 < 64
   swap
@@ -295,12 +291,12 @@ theorem start5 (hp : Placed code k) (h : P m0)
     Readable.sub h.w.1 (by have := h.hdr; simp only [programHeader] at this; omega)
   have hw4s : OffStack m0 (wA m0 + BitVec.ofNat 64 32) 8 NE :=
     OffStack.sub h.w.2 h.w.1.2 (by have := h.hdr; simp only [programHeader] at this; omega)
-  have hwf1 : (Env.ofMachine st1.data [(fb m0, 144), (wA m0 + BitVec.ofNat 64 32, 8)]).WF := by
+  have hwf1 : (Env.ofMachine st1.data [(fb m0, 224), (wA m0 + BitVec.ofNat 64 32, 8)]).WF := by
     have hf := hfr1.readable (fb_ok h)
     have hr := hfr1.readable hw4
     exact Env.wf_of ⟨⟨hf.1, hf.2⟩, ⟨hr.1, hr.2⟩, trivial⟩
       (List.pairwise_pair.mpr (NativeRustcVm.Apart.symm (in_frame h hw4s)))
-  have hm1' : Match (Env.ofMachine st1.data [(fb m0, 144), (wA m0 + BitVec.ofNat 64 32, 8)]) e1S
+  have hm1' : Match (Env.ofMachine st1.data [(fb m0, 224), (wA m0 + BitVec.ofNat 64 32, 8)]) e1S
       st1.data :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st F_le rfl, rfl, nofun, trivial⟩
       (by rw [hfr1.sp]; simp [Sym.eval])
@@ -322,9 +318,9 @@ theorem start5 (hp : Placed code k) (h : P m0)
     exact area_keep h hm1 hwf0 (fun w hw ↦ ⟨(f_b0.2.1 w hw).1, Nat.zero_le _, (f_b0.2.1 w hw).2⟩)
       hw4 hw4s (by simp [NativeRustcVm.length_wordBytes])
       (NativeRustcVm.wordAt_of_mapped hw4.1)
-  have hl4 : (Env.ofMachine st1.data [(fb m0, 144), (wA m0 + 32#64, 8)]).load 1 0 8 =
+  have hl4 : (Env.ofMachine st1.data [(fb m0, 224), (wA m0 + 32#64, 8)]).load 1 0 8 =
       (prg m0).len.toBitVec := load_word hw4m
-  have hX4 : (Env.ofMachine st1.data [(fb m0, 144), (wA m0 + 32#64, 8)]).regs XReg.X4 =
+  have hX4 : (Env.ofMachine st1.data [(fb m0, 224), (wA m0 + 32#64, 8)]).regs XReg.X4 =
       m0.regs.X4.toBitVec := by rw [← hx4]; rfl
   rw [hl4, hX4] at hpc2
   have hb : RegWidth.W64.bits = 64 := rfl

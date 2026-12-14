@@ -48,18 +48,18 @@ private theorem nodes_take_succ {d : DataMem} {b : BitVec 64} {ns : List NodeW} 
 variable [Host] {c : Nat} {a : Region} {s : TState} {Q : Array UInt64} {m0 : MachineData}
 
 private theorem node_kept (h : QueryOpeningsPre a s Q m0) {d d' d'' : MachineData} {i j : Nat}
-    (hi : i < 230) (hj : j < i)
+    (hi : i < 226) (hj : j < i)
     (hHash : SameOutside d.dmem d'.dmem (fun p ↦
       InRange (leafStackBase m0) keccak256WordsLeafStack p ∨ InRange (leafDigest m0) 32 p))
     (hStore : SameOutside d'.dmem d''.dmem (InRange (leafSlot m0 i) 40)) {node : NodeW}
     (hn : NodeAt d.dmem (leafSlot m0 j) node) : NodeAt d''.dmem (leafSlot m0 j) node := by
   have hm := pre_merkle h
   have ha := hm.2.2.2.2.1
-  have hN : NoWrap (leafNodes m0) 9200 := leafNwOff hm.2.1 (by decide) (by decide)
+  have hN : NoWrap (leafNodes m0) 9040 := leafNwOff hm.2.1 (by decide) (by decide)
   have keep : ∀ o < 40, d''.dmem.get? (off (leafSlot m0 j) o) = d.dmem.get? (off (leafSlot m0 j) o) := by
     intro o ho
     have hin : InRange (leafSlot m0 j) 40 (off (leafSlot m0 j) o) := inRange_off_self ho (by decide)
-    have hinM := inRange_of_off hm.2.1 (o := 1840) (n := 9200) (by decide)
+    have hinM := inRange_of_off hm.2.1 (o := 1808) (n := 9040) (by decide)
       (inRange_of_off hN (o := 40 * j) (n := 40) (by omega) hin)
     refine (hStore _ ?_).trans (hHash _ ?_)
     · intro hh
@@ -91,7 +91,7 @@ private theorem loopFrom (hp : Placed code c)
     (hn : NodesAt st.data.dmem (leafNodes m0) ((leavesOf rows).take i)) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (c + b18Offset) ∧ LeafEnd a m0 st.data u.data rows) st := by
   have hcap : rows.positions.size ≤ queryCap := by simpa only [Array.length_toList] using hr.positions.1
-  have hiCap : i < 230 := lt_of_lt_of_le hi hcap
+  have hiCap : i < 226 := lt_of_lt_of_le hi hcap
   refine hashLeaf hp hleaf h hpc hb hr hi h4 h21 h22 h23 fun st1 hpc1 hh ↦ ?_
   have h20' : st1.data.regs.X20.toNat = rows.positions.size := by
     rw [show st1.data.regs.X20 = st.data.regs.X20 from hh.regs .X20 (by simp)]; exact h20
@@ -106,7 +106,7 @@ private theorem loopFrom (hp : Placed code c)
     · exact List.mem_append_left _ hr
     · simp only [List.mem_singleton] at hr; subst r; simp
   have hs : SameOutside st.data.dmem st2.data.dmem (LeafWrites m0) := by
-    have hN : NoWrap (leafNodes m0) 9200 := leafNwOff (pre_merkle h).2.1 (by decide) (by decide)
+    have hN : NoWrap (leafNodes m0) 9040 := leafNwOff (pre_merkle h).2.1 (by decide) (by decide)
     refine (NativeRustcVm.SameOutside.trans hh.same hw.same).mono fun p hq ↦ ?_
     rcases hq with (h' | h') | h'
     · exact Or.inl h'
@@ -175,7 +175,7 @@ theorem leafLoop (hp : Placed code c)
   have h24' : st1.data.regs.X24.toBitVec = off (leafSlot m0 0) 8 := by
     have he := hm1.regs _ _ h24
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at he
-    rw [show st1.data.regs.X24.toBitVec = st.data.regs.X19.toBitVec + 1848#64 from he, h19]
+    rw [show st1.data.regs.X24.toBitVec = st.data.regs.X19.toBitVec + 1816#64 from he, h19]
     rw [show leafSlot m0 0 = leafNodes m0 from off_zero _, off_off]
   have startPc : st1.pc = Host.addrOf (c + b16Offset) := hpc1.trans (by rw [Nat.add_assoc, b15_next])
   have hl := loopFrom hp hleaf h startPc hb1 (hd ▸ hr) hnonempty (hm1.regs _ _ h4)

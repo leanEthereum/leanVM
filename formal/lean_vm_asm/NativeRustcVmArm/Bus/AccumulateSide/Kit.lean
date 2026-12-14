@@ -88,22 +88,6 @@ section
 variable [Labels] {rs : List (BitVec 64 × Nat)} {V : Nat → UInt64} {D : List (Sym × Nat)}
   {m : MachineData}
 
-/-- **A call's result** added to a description. -/
-theorem holds_ret (hH : Holds rs V D m) {r0 r1 : Nat} (h0 : m.regs.getXReg .X0 = V r0)
-    (h1 : m.regs.getXReg .X1 = V r1) : Holds rs V ((.reg .X0, r0) :: (.reg .X1, r1) :: D) m := by
-  intro p hp
-  simp only [List.mem_cons] at hp
-  rcases hp with rfl | rfl | hp
-  · exact h0
-  · exact h1
-  · exact hH p hp
-
-/-- An `E` element returned is two entries of the table. -/
-theorem holds_ewRet (hH : Holds rs V D m) {r0 : Nat} {x : EW} (hx : ewRet m = x)
-    (h0 : x.c0 = V r0) (h1 : x.c1 = V (r0 + 1)) :
-    Holds rs V ((.reg .X0, r0) :: (.reg .X1, r0 + 1) :: D) m :=
-  holds_ret hH (by rw [← h0, ← hx]; rfl) (by rw [← h1, ← hx]; rfl)
-
 theorem Holds.cons {s : Sym} {i : Nat} (h : Holds rs V D m) (hs : tval rs m s = V i) :
     Holds rs V ((s, i) :: D) m := fun p hp ↦ by
   rcases List.mem_cons.mp hp with rfl | hp
@@ -130,6 +114,19 @@ end
 
 section
 variable {m0 : MachineData}
+/-- Outside inputs are apart from an operand in the local frame. -/
+theorem frameOffInput {a : BitVec 64} {n o k : Nat} (hS : StackOk m0 N)
+    (ha : OffStack m0 a n N) (ho : o + k ≤ F) :
+    Apart a n (frameWord m0 o) k := by
+  have hFN : F ≤ N := by decide
+  have hn := hS.2.1
+  have hsp := m0.regs.SP.toNat_lt
+  have hb := base_toNat (m0 := m0) (F := F) (hFN.trans hn)
+  have he : (frameWord m0 o).toNat = (base m0 F).toNat + o := by
+    exact NativeRustcVm.toNat_add_ofNat (by rw [hb]; omega)
+  exact NativeRustcVm.Apart.mono_right (apart_frame hn hFN ha)
+    (by rw [he]; omega) (by rw [he]; omega)
+
 
 /-- Frame bytes `[o, o + n)` the same through a block writing frame bytes off them. -/
 theorem same_block [Labels] {m st : MachineData} {A : Nat} {rs : List (BitVec 64 × Nat)}

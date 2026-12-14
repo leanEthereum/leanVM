@@ -37,15 +37,15 @@ theorem entry_step (hp : Placed code k)
   simp only at hcin
   have hc := h.cl
   have hn160 : cs.size ≤ 160 := hc.len_le
-  let env0 := Env.ofMachine m0 [(base m0 512, 512), (m0.regs.X5.toBitVec, 8)]
+  let env0 := Env.ofMachine m0 [(base m0 560, 560), (m0.regs.X5.toBitVec, 8)]
   have hwf0 : env0.WF :=
     Env.wf_of ⟨⟨Ring.frame_mapped hstk (by rw [stack_eq]; decide), base_noWrap (by omega)⟩,
-      ⟨fun i hi ↦ hcin.1.1 i (by show i < 97288; omega),
-        NativeRustcVm.NoWrap.mono hcin.1.2 (by show 8 ≤ 97288; omega)⟩, trivial⟩
+      ⟨fun i hi ↦ hcin.1.1 i (by show i < 144648; omega),
+        NativeRustcVm.NoWrap.mono hcin.1.2 (by show 8 ≤ 144648; omega)⟩, trivial⟩
       (List.pairwise_pair.mpr (by
-        show Apart (base m0 512) 512 m0.regs.X5.toBitVec 8
-        have := Ring.apart_frame (F := 512) h.hN (by rw [stack_eq]; decide) hcin.2
-        have hcb : NativeRustcVm.Layout.claimsBytes = 97288 := rfl
+        show Apart (base m0 560) 560 m0.regs.X5.toBitVec 8
+        have := Ring.apart_frame (F := 560) h.hN (by rw [stack_eq]; decide) hcin.2
+        have hcb : NativeRustcVm.Layout.claimsBytes = 144648 := rfl
         rw [hcb] at this
         unfold Apart at this ⊢
         omega))
@@ -68,17 +68,17 @@ theorem entry_step (hp : Placed code k)
     simp
     omega
   have hb1 : Base cs m0 st1.data := by
-    refine ⟨hfr1, (rv hm1 (r := .X20) rfl).trans rfl, reg_of hm1 rfl (by simp [Sym.eval]; rfl),
-      (rv hm1 (r := .X22) rfl).trans rfl, (rv hm1 (r := .X24) rfl).trans rfl,
-      (rv hm1 (r := .X26) rfl).trans rfl, ?_, ?_, (rv hm1 (r := .X0) rfl).trans rfl,
-      (rv hm1 (r := .X2) rfl).trans rfl, (rv hm1 (r := .X4) rfl).trans rfl,
+    refine ⟨hfr1, (rv hm1 (r := .X22) rfl).trans rfl, reg_of hm1 rfl (by simp [Sym.eval]; rfl),
+      (rv hm1 (r := .X23) rfl).trans rfl, (rv hm1 (r := .X29) rfl).trans rfl,
+      (rv hm1 (r := .X26) rfl).trans rfl, ?_, ?_, (rv hm1 (r := .X20) rfl).trans rfl,
+      (rv hm1 (r := .X21) rfl).trans rfl, (rv hm1 (r := .X25) rfl).trans rfl,
       NativeRustcVm.SameOutside.mono (hm1.sameOutside hwf0) fun q hq ↦
         written_r0 hwf0 rfl (by decide) hq⟩
     · refine (hm1.regs .X28 _ rfl).trans ?_
       sym_simp
       rw [hn, hult]
       rfl
-    · refine (rv hm1 (r := .X29) rfl).trans ?_
+    · refine (rv hm1 (r := .X19) rfl).trans ?_
       sym_simp
       rw [hn, hult]
       rfl
@@ -88,7 +88,7 @@ theorem entry_step (hp : Placed code k)
   by_cases hz : cs.size = 0
   · have hc0 : (cs.size.toUInt64.toBitVec == 0#64) = true := by rw [hz]; rfl
     simp only [hc0, ↓reduceIte] at hpc1
-    rw [show Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.label_8 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b9Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b9Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_8_at]
+    rw [show Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.label_7 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b9Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b9Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_7_at]
       at hpc1
     obtain ⟨d1, pc1⟩ := st1
     simp only at hpc1
@@ -116,14 +116,14 @@ theorem entry_step (hp : Placed code k)
         exact (rv hm2 rfl).trans rfl
     · refine (hm2.regs .X9 _ rfl).trans ?_
       sym_simp
-      show (st1.data.regs.getXReg .X22).toBitVec + BitVec.ofNat 64 128 = _
-      rw [hb1.x22]
+      show (st1.data.regs.getXReg .X23).toBitVec + BitVec.ofNat 64 128 = _
+      rw [hb1.x23]
     · refine (hm2.regs .X10 _ rfl).trans ?_
       show (st1.data.regs.getXReg .X28).toBitVec = _
       rw [hb1.x28]
     · refine (rv hm2 (r := .X11) rfl).trans ?_
-      show st1.data.regs.getXReg .X29 = _
-      rw [hb1.x29, Nat.sub_zero]
+      show st1.data.regs.getXReg .X19 = _
+      rw [hb1.x19, Nat.sub_zero]
 
 end
 

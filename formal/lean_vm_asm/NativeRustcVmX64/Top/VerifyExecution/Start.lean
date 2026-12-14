@@ -1,5 +1,7 @@
 module
 
+public import NativeRustcVmX64.Spec.Layout
+public import NativeRustcVm.Top.Walk
 public import NativeRustcVmX64.Top.VerifyExecution.Flow
 public import NativeRustcVmX64.Spec.Program
 
@@ -11,6 +13,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution Nativ
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region WordsAt wordOf wordsOf)
 open NativeRustcVm.Top (walkCommit run_bind_eq readAnnouncedSizes_some)
+open NativeRustcVm.Top (workLayoutOff workOodOff workBusOff workEvalsOff workClaimsOff
+  workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff)
 open NativeRustcVm.Layout (LayoutWAt layoutBytes)
 open LeanVM.Protocol.Verifier (memory0 opKeccak)
 
@@ -53,7 +57,7 @@ theorem readSizes (hp : Placed code k)
     (cont : ∀ {L rate s' st}, Geo a m0 → At m0 st.data → st.pc = Host.addrOf (k + b2Offset) →
       (reg st.data .rdx).toNat = rate → reg st.data .r14 = reg m0 .rdx → reg st.data .rbp = reg m0 .rcx →
       TStateAt st.data.dmem (reg m0 .rdi) a s' → s'.roots.size = 0 →
-      LayoutWAt st.data.dmem (off (reg m0 .r8) 0) L → L.stackLog ≤ 30 →
+      LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L → L.stackLog ≤ 30 →
       (L.placement memory0).variableCount ≤ 30 → 9 ≤ L.tableLogHeights.getD opKeccak 0 → WordsAt m0.dmem (reg m0 .rcx) (pubE m0).toList →
       Eventually (step1 Host.exe) (Done a m0 ((walkCommit (progOf m0 (reg m0 .rsi) (reg m0 .rdx))
         (pubE m0) L rate).run s')) st) :
@@ -96,7 +100,7 @@ theorem readSizes (hp : Placed code k)
       hs1.mono fun _ hq ↦ g.writable_of (by decide) (by decide) hq.chg,
       hm1.regs .rbx _ hrbx, hm1.regs .r12 _ hr12, (hm1.regs .r15 _ hr15).trans (eval_ptr rfl)⟩
   have eRdi : reg st1.data .rdi = reg m0 .rdi := hm1.regs .rdi _ hrdi
-  have eRdx : reg st1.data .rdx = off (reg m0 .r8) 0 := (hm1.regs .rdx _ hrdx).trans (off_zero _).symm
+  have eRdx : reg st1.data .rdx = off (reg m0 .r8) workLayoutOff := (hm1.regs .rdx _ hrdx).trans (off_zero _).symm
   have eRbp : reg st1.data .rbp = reg m0 .rcx := hm1.regs .rbp _ hrbp
   have eR14 : reg st1.data .r14 = reg m0 .rdx := hm1.regs .r14 _ hr14
   have hlen : NativeRustcVm.WordAt m0.dmem (off (reg m0 .rsi) 32)
@@ -105,7 +109,7 @@ theorem readSizes (hp : Placed code k)
     exact NativeRustcVm.wordAt_of_mapped (hm40.sub (by decide))
   have eRsi : (reg st1.data .rsi).toNat = (progOf m0 (reg m0 .rsi) (reg m0 .rdx)).len.toNat :=
     congrArg BitVec.toNat ((hm1.regs .rsi _ hrsi).trans (load_ofMachine (r := 1) (b := reg m0 .rsi) (n := 40) rfl hlen))
-  have hN : readAnnouncedSizesStack ≤ 17840 := by decide
+  have hN : readAnnouncedSizesStack ≤ 17568 := by decide
   have hRo := hC.rodataAt g hN
   have ht1 := g.keepT hts0 (fun p hh ↦ hm1.kept hwf0 p hh) hs1 (by decide) (by decide)
   have hpr : ReadAnnouncedSizesPre (progOf m0 (reg m0 .rsi) (reg m0 .rdx)).len.toNat a s st1.data := by
@@ -132,13 +136,14 @@ theorem readSizes (hp : Placed code k)
   refine call_then hpc1 (hras _ a s) hpr fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hrax, hres, hch, hsv⟩ := hpost
   simp only [eRdi, eRdx] at hres hch
-  have hR : ∀ q, (NativeRustcVm.InRange (off (reg m0 .r8) 0) layoutBytes q ∨
+  have hR : ∀ q, (NativeRustcVm.InRange (off (reg m0 .r8) workLayoutOff) layoutBytes q ∨
       NativeRustcVm.InRange (reg m0 .rdi) tstateBytes q ∨
       NativeRustcVm.InRange (stackBelow st1.data readAnnouncedSizesStack) readAnnouncedSizesStack q) →
       Chg m0 32 0 layoutBytes q := by
     rintro q (hq | hq | hq)
     · have hq' := g.inW (by decide) (by decide) hq
-      exact Or.inl (Or.inr (by omega))
+      rw [show workLayoutOff = 0 by decide, Nat.add_zero] at hq'
+      exact Or.inl (Or.inr hq')
     · exact Or.inr (g.inT hq)
     · exact hC.chgS g hN hq 32 0 layoutBytes
   have h2 := hC.ret g hsv hrsp2 hch (by decide) (by decide) hR
@@ -155,7 +160,7 @@ theorem readSizes (hp : Placed code k)
     cases r.isSome <;> rfl
   simp only [PcOk, hc] at hpc3
   cases r with
-  | none => exact fail hp g h3 (hpc3.trans (lbl_12 hp))
+  | none => exact fail hp g h3 (hpc3.trans (lbl_13 hp))
   | some p =>
     obtain ⟨⟨L, rate⟩, s'⟩ := p
     have hpc : st3.pc = Host.addrOf (k + b2Offset) := by

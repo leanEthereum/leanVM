@@ -8,7 +8,7 @@ public import NativeVm.Model.Bus
 Models `tablePhase`, `tableSumcheck`, `tableWeights`, `tableTerms` and `tableColumnClaims`
 (`Statement/Verifier/Bus.lean`, `Statement/Verifier/Lib.lean`, `tables.rs`).
 
-**Takes** the layout and the bus's result. **Reads** a grind and `ξ`, a plain sumcheck of degree
+**Takes** the layout and the bus's result. **Reads** `ξ`, a plain sumcheck of degree
 four over the tallest table's log-height (its challenges reversed the point), then every table's
 row of evaluations, in opcode order. **Returns** each table's point (the point's first
 log-height coordinates) and evaluations, `Array (Array EW × Array EW)`. Phase 6 uses `KECCAK`'s
@@ -67,7 +67,6 @@ def tableSumcheck (heights : Array Nat) (busForms : Array (Array FormW))
 def tablePhase (layout : LayoutW) (bus : BusResultW) : VM (Array (Array EW × Array EW)) := do
   let nConstraints := (tablesW.map (·.nConstraints)).sum
   let nPowers := nConstraints + nTrees
-  grind (grindingBits (nPowers - 1))
   let xi ← sampleChallenge
   let xiPowers := powers xi nPowers
   let constraintPowers := xiPowers.extract 0 nConstraints

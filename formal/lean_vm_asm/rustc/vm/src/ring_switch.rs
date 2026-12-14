@@ -2,7 +2,6 @@
 
 use crate::field::{EW, GEN, ZERO, poly_eval};
 use crate::transcript::TState;
-use crate::whir::BATCH_GRINDING_BITS;
 
 /// `ringMapWidth`.
 const RING_MAP_WIDTH: usize = 8;
@@ -63,12 +62,11 @@ fn ring_coefficients(f: &[EW], g: &[EW; RING_MAP_WIDTH], out: &mut [EW; RING_COE
 /// caller's.
 #[inline(never)]
 pub fn ring_switch(t: &mut TState, s: &[EW; 64], out: &mut RingW) -> Option<()> {
-    t.grind(BATCH_GRINDING_BITS)?;
-    let mut challenges = [ZERO; 2 * RING_MAP_WIDTH];
-    t.sample_challenges(&mut challenges);
-    let (f, g) = challenges.split_at(RING_MAP_WIDTH);
-    let g: [EW; RING_MAP_WIDTH] = core::array::from_fn(|i| g.get(i).copied().unwrap_or(ZERO));
-    ring_coefficients(f, &g, &mut out.coefficients);
-    out.target = ring_target(s, f, &g);
+    let mut f = [ZERO; RING_MAP_WIDTH];
+    let mut g = [ZERO; RING_MAP_WIDTH];
+    t.sample_challenges(&mut f);
+    t.sample_challenges(&mut g);
+    ring_coefficients(&f, &g, &mut out.coefficients);
+    out.target = ring_target(s, &f, &g);
     Some(())
 }

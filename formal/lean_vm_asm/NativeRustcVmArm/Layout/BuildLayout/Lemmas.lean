@@ -254,6 +254,8 @@ theorem kapF_le {lm lb : Nat} {hs : Array Nat} (hlm : lm ≤ 30) (hlb : lb ≤ 3
   have := hh 0 (by omega); have := hh 1 (by omega); have := hh 2 (by omega)
   have := hh 3 (by omega); have := hh 4 (by omega); have := hh 5 (by omega)
   unfold kapF
+  rw [show LeanVM.Protocol.Verifier.opKeccak = 5 from rfl,
+    show LeanVM.Protocol.Verifier.qkeccakSlotBits = 6 from rfl]
   split_ifs <;> omega
 
 open NativeVm.Math.Layout in

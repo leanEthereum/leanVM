@@ -5,8 +5,8 @@ public import NativeRustcVmX64.KeccakGkr.Common
 public import NativeRustcVm.Layout.RepLemmas
 import all NativeRustcVm.Rodata
 
-/-! `keccak_phase` forwards two subregions of its table evaluations and puts the three
-outgoing arguments in its own frame, above the callee's return address. -/
+/-! `keccak_phase` forwards two subregions of its table evaluations and puts the scratch
+and output pointers in its own frame, above the callee's return address. -/
 
 namespace NativeRustcVmX64.KeccakGkr.KeccakPhase
 
@@ -18,14 +18,17 @@ open LeanVM.Protocol.Verifier (opKeccak)
 
 @[expose] public section
 
-abbrev evalRegion (m : MachineData) : Region := ⟨reg m .rdx, 15264⟩
-abbrev frameR (m : MachineData) : Region := ⟨stackBelow m 64, 64⟩
+abbrev evalRegion (m : MachineData) : Region := ⟨reg m .rdx, 22848⟩
+abbrev frameR (m : MachineData) : Region := ⟨stackBelow m 48, 48⟩
 abbrev writes (m : MachineData) : List Region :=
-  keccakWrites (reg m .rdi) (reg m .rcx) (reg m .r8) (reg m .r9)
+  keccakWrites (reg m .rdi) (reg m .rcx) (reg m .r8)
 
 end
 
 public section
+
+theorem tableEvalsBytes_eq : NativeRustcVm.Tables.tableEvalsBytes = 22848 := by
+  decide +kernel
 
 variable {m d : MachineData} {a : Region}
 
@@ -57,8 +60,8 @@ private theorem ok_kept {r : Region} (h : r.Ok m.dmem) (hk : Kept m.dmem d.dmem)
 theorem apart_frame_of (hS : StackOk m keccakPhaseStack) {r : Region}
     (h : NativeRustcVm.Apart r.addr r.size (stackBelow m keccakPhaseStack) (keccakPhaseStack + 8)) :
     NativeRustcVm.Apart r.addr r.size (frameR m).addr (frameR m).size :=
-  Apart.sub (apart_frame h hS.1 (show 64 ≤ keccakPhaseStack by simp [keccakPhaseStack]))
-    le_rfl (Nat.add_le_add_left (show 64 ≤ 72 by decide) _)
+  Apart.sub (apart_frame h hS.1 (show 48 ≤ keccakPhaseStack by simp [keccakPhaseStack]))
+    le_rfl (Nat.add_le_add_left (show 48 ≤ 56 by decide) _)
 
 /-- Any area outside the frame has its bytes unchanged by the prologue. -/
 theorem frame_same (hS : StackOk m keccakPhaseStack)
@@ -68,21 +71,23 @@ theorem frame_same (hS : StackOk m keccakPhaseStack)
     Same m.dmem d.dmem r.addr r.size := by
   refine Same.of_sameOutside hSame fun i hi ↦ ?_
   exact (apart_frame_of hS ha).not_inRange_add hN
-    ((frame_noWrap hS (show 64 ≤ keccakPhaseStack by simp [keccakPhaseStack])).mono
-      (show 64 ≤ 72 by decide)) hi
+    ((frame_noWrap hS (show 48 ≤ keccakPhaseStack by simp [keccakPhaseStack])).mono
+      (show 48 ≤ 56 by decide)) hi
 
 variable [Labels]
 
 private theorem read_origin {inst values : Array EW} (he : (evalRegion m).Ok m.dmem)
     (hi : inst.size ≤ 30) (hv : values.size ≤ 128) {r : Region}
-    (hr : r ∈ [a, ewsRegion (off (reg m .rdx) 12728) inst.size,
-      ewsRegion (off (reg m .rdx) 13216) values.size] ++ keccakTables) :
+    (hr : r ∈ [a, ewsRegion (off (reg m .rdx) 19048) inst.size,
+      ewsRegion (off (reg m .rdx) 19776) values.size] ++ keccakTables) :
     ∃ p ∈ [a, evalRegion m] ++ keccakTables, fits r p := by
   simp only [List.cons_append, List.nil_append, List.mem_cons] at hr
   rcases hr with rfl | rfl | rfl | hr
   · exact ⟨r, by simp, fits_refl _⟩
-  · exact ⟨evalRegion m, by simp, fits_offset he.2 (by decide) (by omega)⟩
-  · exact ⟨evalRegion m, by simp, fits_offset he.2 (by decide) (by omega)⟩
+  · exact ⟨evalRegion m, by simp, fits_offset he.2 (by decide)
+      (by omega)⟩
+  · exact ⟨evalRegion m, by simp, fits_offset he.2 (by decide)
+      (by omega)⟩
   · exact ⟨r, by simp [hr], fits_refl _⟩
 
 /-- The callee has the same writes as the phase, and reads only the two slices, the original
@@ -90,41 +95,41 @@ read-only data and its argument words. Its GOT slot is kept by the prologue. -/
 theorem call_areas {inst values : Array EW} (hS : StackOk m keccakPhaseStack)
     (hA : Areas m keccakPhaseStack (writes m) ([a, evalRegion m] ++ keccakTables))
     (hgot : GotAt m keccakPhaseStack
-      ((writes m ++ [a, evalRegion m] ++ keccakTables).map fun r ↦ (r.addr, r.size)) ["memcpy"])
-    (hk : Kept m.dmem d.dmem) (hsp : rspOf d = stackBelow m 64)
+      ((writes m ++ [a, evalRegion m] ++ keccakTables).map fun r ↦ (r.addr, r.size)) ["memcpy", "memset"])
+    (hk : Kept m.dmem d.dmem) (hsp : rspOf d = stackBelow m 48)
     (hSame : NativeRustcVm.SameOutside m.dmem d.dmem ((frameR m).Holds))
     (hi : inst.size ≤ 30) (hv : values.size ≤ 128) :
-    let rs := [a, ewsRegion (off (reg m .rdx) 12728) inst.size,
-      ewsRegion (off (reg m .rdx) 13216) values.size] ++ keccakTables ++ [argsRegion d 3]
-    ArgsOk d 3 ∧ Areas d verifyKeccakStack (writes m) rs ∧
-      GotAt d verifyKeccakStack ((writes m ++ rs).map fun r ↦ (r.addr, r.size)) ["memcpy"] := by
-  let rs0 := [a, ewsRegion (off (reg m .rdx) 12728) inst.size,
-    ewsRegion (off (reg m .rdx) 13216) values.size] ++ keccakTables
-  let rs := rs0 ++ [argsRegion d 3]
-  change ArgsOk d 3 ∧ Areas d verifyKeccakStack (writes m) rs ∧ _
+    let rs := [a, ewsRegion (off (reg m .rdx) 19048) inst.size,
+      ewsRegion (off (reg m .rdx) 19776) values.size] ++ keccakTables ++ [argsRegion d 2]
+    ArgsOk d 2 ∧ Areas d verifyKeccakStack (writes m) rs ∧
+      GotAt d verifyKeccakStack ((writes m ++ rs).map fun r ↦ (r.addr, r.size)) ["memcpy", "memset"] := by
+  let rs0 := [a, ewsRegion (off (reg m .rdx) 19048) inst.size,
+    ewsRegion (off (reg m .rdx) 19776) values.size] ++ keccakTables
+  let rs := rs0 ++ [argsRegion d 2]
+  change ArgsOk d 2 ∧ Areas d verifyKeccakStack (writes m) rs ∧ _
   have he := Areas.ok hA (r := evalRegion m) (by simp)
   have hOr {r : Region} (hr : r ∈ rs0) :=
     read_origin (a := a) he hi hv hr
-  have hb : (rspOf d).toNat = (rspOf m).toNat - 64 := by
+  have hb : (rspOf d).toNat = (rspOf m).toNat - 48 := by
     rw [hsp, stackBelow_toNat (by have := hS.1; simp [keccakPhaseStack] at this; omega)]
   have hTop := hS.2.1
-  have hBelow : 64 + verifyKeccakStack ≤ keccakPhaseStack := le_rfl
-  have hBelow' : 64 ≤ keccakPhaseStack := by simp [keccakPhaseStack]
+  have hBelow : 48 + verifyKeccakStack ≤ keccakPhaseStack := le_rfl
+  have hBelow' : 48 ≤ keccakPhaseStack := by simp [keccakPhaseStack]
   have hN := hS.1
-  have hArg : argsRegion d 3 = ⟨off (rspOf d) 8, 24⟩ := rfl
+  have hArg : argsRegion d 2 = ⟨off (rspOf d) 8, 16⟩ := rfl
   have hF := frame_noWrap hS hBelow'
-  have hArgOk : ArgsOk d 3 := by
+  have hArgOk : ArgsOk d 2 := by
     refine ⟨?_, by omega⟩
     rw [hsp]
     exact mapped_off (Mapped.keeps (frame_mapped hS hBelow') hk) (by decide)
-  have hArgF : fits (argsRegion d 3) (frameR m) := by
+  have hArgF : fits (argsRegion d 2) (frameR m) := by
     rw [hArg, hsp]
     exact fits_offset (hF.mono (by decide)) (by decide) (by decide)
   have hArgAp : ∀ w ∈ writes m, NativeRustcVm.Apart w.addr w.size
-      (argsRegion d 3).addr (argsRegion d 3).size :=
+      (argsRegion d 2).addr (argsRegion d 2).size :=
     fun w hw ↦ Apart.sub (apart_frame_of hS (Areas.apart_stack hA hw)) hArgF.1 hArgF.2
   have hArgStack : NativeRustcVm.Apart (stackBelow d verifyKeccakStack) (verifyKeccakStack + 8)
-      (argsRegion d 3).addr (argsRegion d 3).size := by
+      (argsRegion d 2).addr (argsRegion d 2).size := by
     unfold NativeRustcVm.Apart
     left
     have hb' : (rspOf d + 8#64).toNat = (rspOf d).toNat + 8 := toNat_off (by omega)
@@ -146,7 +151,7 @@ theorem call_areas {inst values : Array EW} (hS : StackOk m keccakPhaseStack)
       · obtain ⟨p, hp, hs⟩ := hOr hr
         exact ok_of_fits hs (ok_kept (Areas.ok hA (List.mem_append.mpr (.inr hp))) hk)
       · exact ⟨hArgOk.1, by
-          change (rspOf d + 8#64).toNat + 24 ≤ 2 ^ 64
+          change (rspOf d + 8#64).toNat + 16 ≤ 2 ^ 64
           rw [show (rspOf d + 8#64).toNat = (rspOf d).toNat + 8 from toNat_off (by omega)]
           omega⟩
   · exact List.Pairwise.cons (fun w hw ↦

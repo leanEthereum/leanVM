@@ -154,17 +154,17 @@ structure Geo : Prop where
   stk : StackOk m0 40
   rows : RowsAt m0.dmem (reg m0 .rdi) a q rows
   nwR : NativeRustcVm.NoWrap (reg m0 .rdi) 48
-  nwQ : NativeRustcVm.NoWrap q 1840
+  nwQ : NativeRustcVm.NoWrap q 1808
   apR : NativeRustcVm.Apart (reg m0 .rdi) 48 (stackBelow m0 40) 48
   apA : NativeRustcVm.Apart a.addr a.size (stackBelow m0 40) 48
   nwA : NativeRustcVm.NoWrap a.addr a.size
-  apQ : NativeRustcVm.Apart q 1840 (stackBelow m0 40) 48
+  apQ : NativeRustcVm.Apart q 1808 (stackBelow m0 40) 48
   mO : NativeRustcVm.Mapped m0.dmem (reg m0 .rdx) 512
   nwO : NativeRustcVm.NoWrap (reg m0 .rdx) 512
   apO : NativeRustcVm.Apart (reg m0 .rdx) 512 (stackBelow m0 40) 48
   apOR : NativeRustcVm.Apart (reg m0 .rdx) 512 (reg m0 .rdi) 48
   apOA : NativeRustcVm.Apart (reg m0 .rdx) 512 a.addr a.size
-  apOQ : NativeRustcVm.Apart (reg m0 .rdx) 512 q 1840
+  apOQ : NativeRustcVm.Apart (reg m0 .rdx) 512 q 1808
 
 end
 

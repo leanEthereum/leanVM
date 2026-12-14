@@ -24,7 +24,7 @@ public section
 variable [Host] {k : Nat}
 
 /-- **A stacked column or an output lane** (`b26`, then `b20` or `b27`). -/
-theorem rest3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 194)
+theorem rest3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 201)
     (hs : slotF c = none) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b26Offset))
     (hI : I3 m0 c st.data) (x11 : st.data.regs.X11.toNat = κ m0 c) :
     Eventually (step1 Host.exe) (Next3 k m0 c) st := by
@@ -49,9 +49,9 @@ theorem rest3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
     have hblk : c ∈ blockList := mem_blockList hc (by rw [hs]; rfl) ho
     -- `b27a`: the offset
     have hb1 := hI1.body
-    have hr := frame_readable hF hb1 (o := 2384 + 8 * c) (n := 8) (by omega)
+    have hr := frame_readable hF hb1 (o := 2552 + 8 * c) (n := 8) (by omega)
     have hwf := Arrays.wf_one hr.1 hr.2
-    have hm : Match (Env.ofMachine st1.data [(fb m0 + BitVec.ofNat 64 (2384 + 8 * c), 8)]) l20S
+    have hm : Match (Env.ofMachine st1.data [(fb m0 + BitVec.ofNat 64 (2552 + 8 * c), 8)]) l20S
         st1.data :=
       match_ofMachine ⟨rfl, nofun, trivial⟩ rfl trivial trivial trivial ⟨by
         show (idx .X26 .X9).eval _ = _
@@ -84,7 +84,7 @@ theorem rest3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
       exact toNat_toUInt64' (by omega)
 
 /-- **A turn** of the third loop from `.L16`. -/
-theorem turn3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 194)
+theorem turn3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 201)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset)) (hI : I3 m0 c st.data) :
     Eventually (step1 Host.exe) (Next3 k m0 c) st := by
   have hκ := hF.κ_le hc

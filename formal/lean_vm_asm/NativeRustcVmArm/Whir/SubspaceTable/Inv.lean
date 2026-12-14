@@ -6,14 +6,14 @@ public import NativeRustcVm.Whir.MathSubspaceRoots
 /-!
 # `subspace_table`'s states
 
-From the entry `m0` (`μ` X1, `μ ≤ 31`), in the 864-byte frame at `fb` (`fbOf`): the spilled
+From the entry `m0` (`μ` X1, `μ ≤ 30`), in the 864-byte frame at `fb` (`fbOf`): the spilled
 output at `fb + 8`, the layer's 31 words from `fb + 16`, the table's pairs from `fb + 272`.
 - `Init i`: the layer's first `i` words set (`initL i`); `VInv j` at the unrolled loop's head
-  (`b7`, four words a turn), `TInv i` at the word loop's head (`b10`); `Init μ` at `b11`;
+  (`b5`, four words a turn), `TInv i` at the word loop's head (`b8`); `Init μ` at `b9`;
 - `Turn t` (every turn's facts: `t` roots and their inverses in the table), with `OInv t` at
-  the turns' head (`b14`, the layer `layerAt μ t`, the last root in X21) and `IInv t j` at the
-  layer's loop head (`b15`, words `t` to `j − 1` updated, `innerL`), `Turned t` after it;
-- `Done` at the copy (`b21`): the whole table.
+  the turns' head (`b12`, the layer `layerAt μ t`, the last root in X21) and `IInv t j` at the
+  layer's loop head (`b13`, words `t` to `j − 1` updated, `innerL`), `Turned t` after it;
+- `Done` at the copy (`b18`): the whole table.
 `wordsAt_update` changes some of the words of a `WordsAt` (a block's stores).
 -/
 
@@ -44,7 +44,7 @@ structure Init (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   x20 : st.regs.X20 = m0.regs.X1
   x21 : st.regs.X21.toBitVec = fbOf m0 + BitVec.ofNat 64 16
   x24 : st.regs.X24.toNat = 8 * muOf m0
-  hmu : muOf m0 ≤ 31
+  hmu : muOf m0 ≤ 30
 
 /-- The unrolled loop's head after `j` turns. -/
 structure VInv (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
@@ -89,7 +89,7 @@ structure Turn (m0 : MachineData) (t : Nat) (st : MachineData) : Prop where
   x27 : st.regs.X27.toBitVec = fbOf m0 + BitVec.ofNat 64 272
   x28 : st.regs.X28.toBitVec = fbOf m0 + BitVec.ofNat 64 16
   ht : t < muOf m0
-  hmu : muOf m0 ≤ 31
+  hmu : muOf m0 ≤ 30
 
 /-- The turns' head after `t` turns. -/
 structure OInv (m0 : MachineData) (t : Nat) (st : MachineData) : Prop where

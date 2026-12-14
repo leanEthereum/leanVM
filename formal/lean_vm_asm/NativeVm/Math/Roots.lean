@@ -51,7 +51,7 @@ theorem KeepsRoots.nextScalar : KeepsRoots Model.nextScalar := by
   refine ⟨fun t x t' h ↦ ?_⟩
   by_cases hg : t.sponge.ground.isSome = true
   · simp [Model.nextScalar, hg, run_reject] at h
-  · by_cases hl : 16 ≤ t.proof.length
+  · by_cases hl : 24 ≤ t.proof.length
     · simp [Model.nextScalar, hg, hl] at h
       obtain ⟨-, rfl⟩ := h
       rfl
@@ -62,6 +62,16 @@ theorem KeepsRoots.readScalar : KeepsRoots Model.readScalar := by
   simp at h
   obtain ⟨-, rfl⟩ := h
   rfl
+
+theorem KeepsRoots.readDigest : KeepsRoots Model.readDigest := by
+  refine ⟨fun t x t' h ↦ ?_⟩
+  by_cases hg : t.sponge.ground.isSome = true
+  · simp [Model.readDigest, hg, run_reject] at h
+  · by_cases hl : 32 ≤ t.proof.length
+    · simp [Model.readDigest, hg, hl] at h
+      obtain ⟨-, rfl⟩ := h
+      rfl
+    · simp [Model.readDigest, hg, hl, run_reject] at h
 
 theorem KeepsRoots.sampleChallenge : KeepsRoots Model.sampleChallenge := by
   refine ⟨fun t x t' h ↦ ?_⟩
@@ -108,10 +118,9 @@ theorem KeepsRoots.sumcheckRoundPoly (count : Nat) (claim : EW) (eq : Option EW)
   cases eq with
   | none =>
     exact KeepsRoots.bind KeepsRoots.readScalar fun _ ↦ KeepsRoots.bind (KeepsRoots.readScalars _)
-      fun _ ↦ KeepsRoots.bind (KeepsRoots.grind _) fun _ ↦ KeepsRoots.pure _
-  | some e =>
-    exact KeepsRoots.bind (KeepsRoots.readScalars _) fun _ ↦ KeepsRoots.bind (KeepsRoots.grind _)
       fun _ ↦ KeepsRoots.pure _
+  | some e =>
+    exact KeepsRoots.bind (KeepsRoots.readScalars _) fun _ ↦ KeepsRoots.pure _
 
 theorem KeepsRoots.sumcheck (claim : EW) (count : Nat) (eqs : Array (Option EW)) :
     KeepsRoots (Model.sumcheck claim count eqs) := by
@@ -128,6 +137,7 @@ macro "keeps" : tactic => `(tactic| repeat' (first
   | with_reducible exact KeepsRoots.require _
   | with_reducible exact KeepsRoots.liftOpt _
   | with_reducible exact KeepsRoots.readScalar
+  | with_reducible exact KeepsRoots.readDigest
   | with_reducible exact KeepsRoots.sampleChallenge
   | with_reducible exact KeepsRoots.grind _
   | with_reducible exact KeepsRoots.readScalars _
@@ -148,19 +158,19 @@ theorem publicInputPhase_roots (layout : LayoutW) (pub : Vector UInt64 4) :
     KeepsRoots (publicInputPhase layout pub) := by
   unfold publicInputPhase; keeps
 
-theorem gkrStep_roots (step : Nat) (last : Bool) (st : GkrStateW) : KeepsRoots (gkrStep step last st) := by
+theorem gkrStep_roots (step : Nat) (st : GkrStateW) : KeepsRoots (gkrStep step st) := by
   unfold gkrStep; keeps
 
 theorem gkrLayers_roots : ∀ n st, KeepsRoots (gkrLayers n st)
   | 0, _ => by rw [gkrLayers]; exact KeepsRoots.pure _
   | 1, _ => by
     rw [gkrLayers]
-    exact KeepsRoots.bind (gkrStep_roots _ _ _) fun _ ↦ gkrLayers_roots 0 _
+    exact KeepsRoots.bind (gkrStep_roots _ _) fun _ ↦ gkrLayers_roots 0 _
   | n + 2, _ => by
     rw [gkrLayers]
     split
-    · exact KeepsRoots.bind (gkrStep_roots _ _ _) fun _ ↦ gkrLayers_roots (n + 1) _
-    · exact KeepsRoots.bind (gkrStep_roots _ _ _) fun _ ↦ gkrLayers_roots n _
+    · exact KeepsRoots.bind (gkrStep_roots _ _) fun _ ↦ gkrLayers_roots (n + 1) _
+    · exact KeepsRoots.bind (gkrStep_roots _ _) fun _ ↦ gkrLayers_roots n _
 
 theorem verifyBusBalance_roots (layout : LayoutW) : KeepsRoots (verifyBusBalance layout) := by
   unfold verifyBusBalance verifyGkrGrandProducts bytecodeShare
@@ -202,8 +212,8 @@ theorem GrowsRoots.bind {α β : Type} {m : VM α} {f : α → VM β} {a b : Nat
 theorem readCommitment_roots (height width row : Nat) :
     GrowsRoots 1 (readCommitment height width row) := by
   unfold readCommitment
-  refine (GrowsRoots.bind KeepsRoots.readScalar.grows fun _ ↦ GrowsRoots.bind (b := 1)
-    KeepsRoots.readScalar.grows fun _ ↦ ⟨fun t x t' h ↦ ?_⟩).mono (by omega)
+  refine (GrowsRoots.bind KeepsRoots.readDigest.grows fun _ ↦
+    (⟨fun t x t' h ↦ ?_⟩ : GrowsRoots 1 _)).mono (by omega)
   simp at h
   obtain ⟨-, rfl⟩ := h
   simp

@@ -1,65 +1,86 @@
 module
 
+public import NativeRustcVmX64.Arrays.Common
 public import NativeRustcVmX64.Field.Parts
 public meta import NativeRustcVmX64.Field.Parts
 public import NativeRustcVmX64.Code.Vm.ScaledMul
 public meta import NativeRustcVmX64.Code.Vm.ScaledMul
 
-/-!
-# `Scaled::mul`'s block, run by the symbolic executor (x86-64)
-
-`Scaled::mul` is one straight-line block (`b0`), a leaf: region 0 its return address at RSP,
-region 1 the tables at RDI. Each of its 44 loads reads table `j` at a window of `a`'s limb times
-16 (`idxS`), which the executor places in the tables by the bound `1009` (`bnds`, the window's
-largest value `1008`). RAX and RDX are the `xor` of the entries' limbs `0` and `1` (`chain`).
--/
+/-! Symbolic blocks of the cubic `Scaled::mul`, using a fresh table base per iteration. -/
 
 namespace NativeRustcVmX64.Field.ScaledMul
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.ScaledMul
-
-set_option Elab.async false
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.ScaledMul NativeRustcVmX64.Arrays
 
 @[expose] public section
 
-/-- Window `j` of the limb in `r` times 16, as rustc computes it: 32-bit shifts and masks for the
-windows in the low 32 bits, 64-bit shifts for the rest. -/
-def idxS (r : Reg64) : Nat → Sym
-  | 0 => .bin .shl .W32 (.bin .and .W32 (.un .trunc .W32 (.reg r)) (.lit 63)) (.lit 4)
-  | 10 => .bin .shl .W32 (.bin .shr .W64 (.reg r) (.lit 60)) (.lit 4)
-  | j =>
-    if j ≤ 4 then
-      .bin .and .W32 (.bin .shr .W32 (.un .trunc .W32 (.reg r)) (.lit (6 * j - 4))) (.lit 1008)
-    else .bin .shl .W32 (.bin .and .W32 (.bin .shr .W64 (.reg r) (.lit (6 * j))) (.lit 63)) (.lit 4)
+/-- The window after `%cl` bits, as a 32-bit mask of the shifted input. -/
+def windowS (r : Reg64) : Sym :=
+  .bin .and .W32 (.bin .shr .W64 (.reg r) (.reg .rcx)) (.lit 63)
 
-/-- The indices' bounds. -/
-def bnds : List (Sym × Nat) :=
-  (List.range 11).flatMap fun j ↦ [(idxS .rsi j, 1009), (idxS .rdx j, 1009)]
+/-- `lea (r,r,2)`, before the memory operand scales it by eight. -/
+def tripleS (r : Reg64) : Sym :=
+  .bin .add .W64 (windowS r) (.bin .mul .W64 (windowS r) (.lit 2))
 
-/-- Region 0 the return address at RSP, region 1 the tables at RDI, the indices bounded. -/
-def startS : SState := init [8, 22528] [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)] [] bnds
+/-- Byte offset of one cubic entry within a table. -/
+def indexS (r : Reg64) : Sym := .bin .mul .W64 (tripleS r) (.lit 8)
 
-/-- The `xor` of limb `h / 8` of the entries of the windows up to `n`. -/
-def chain (h : Nat) : Nat → Sym
-  | 0 => .bin .xor .W64 (.loadx 1 h (idxS .rsi 0) 8) (.loadx 1 (11264 + h) (idxS .rdx 0) 8)
-  | n + 1 => .bin .xor .W64
-      (.bin .xor .W64 (chain h n) (.loadx 1 (1024 * (n + 1) + h) (idxS .rsi (n + 1)) 8))
-      (.loadx 1 (11264 + 1024 * (n + 1) + h) (idxS .rdx (n + 1)) 8)
+/-- RSI points eight bytes into the current table of limb one. -/
+def loopS : SState := init [35328] [(.rsi, .ptr 0 16904)] []
+  [ (tripleS .r8, 190), (tripleS .rdx, 190), (tripleS .rax, 190) ]
+
+/-- The three saved registers occupy the 24 bytes starting at the loop's RSP. -/
+def slots : List (Nat × Reg64) := [(0, .rbx), (8, .r14), (16, .r15)]
+
+/-- The argument region is read only in the prologue. -/
+def entryS : SState := init [32, 24] [(.rsp, .ptr 0 24), (.rdx, .ptr 1 0)]
+
+/-- The result region is used only in the epilogue. -/
+def resultS : SState := init [32, 24] [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)]
+
+/-- One step of the three parallel accumulators. -/
+def sumS (r : Reg64) (o : Nat) : Sym :=
+  .bin .xor .W64
+    (.bin .xor .W64
+      (.bin .xor .W64 (.reg r) (.loadx 0 o (indexS .r8) 8))
+      (.loadx 0 (16896 + o) (indexS .rdx) 8))
+    (.loadx 0 (33792 + o) (indexS .rax) 8)
 
 end
 
-sym_part r := exec b0 startS
+set_option Elab.async false
 
-public theorem rax_eq : r.out.reg .rax = some (chain 0 10) := by decide +kernel
+sym_part start := exec b0 entryS
+sym_part loop := exec b1 loopS
+sym_part result := exec b2 resultS
 
-public theorem rdx_eq : r.out.reg .rdx = some (chain 8 10) := by decide +kernel
+public theorem entry_cert :
+    start.exit = .fall ∧ start.out.reg .rsp = some (.ptr 0 0) ∧
+    start.out.reg .rsi = some (.bin .add .W64 (.lit 16904) (.reg .rsi)) ∧
+    start.out.reg .r8 = some (.load 1 0 8) ∧ start.out.reg .rdx = some (.load 1 8 8) ∧
+    start.out.reg .rax = some (.load 1 16 8) ∧ start.out.reg .rcx = some (.lit 0) ∧
+    start.out.reg .r11 = some (.lit 0) ∧ start.out.reg .r10 = some (.lit 0) ∧
+    start.out.reg .r9 = some (.lit 0) ∧ start.out.reg .rdi = some (.reg .rdi) ∧
+    (∀ p ∈ slots, ∀ i < 8, findWrite 0 (p.1 + i) start.out.mem = some (.reg p.2, i)) ∧
+    (∀ w ∈ start.out.mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
+    keepsRegs entryS start.out [.rbp, .r12, .r13] = true := by decide +kernel
 
-public theorem exit_eq : r.exit = .ret (.load 0 0 8) := by decide +kernel
+public theorem loop_cert :
+    loop.exit = .cond (.not (.cmp .eq .W64 (.bin .add .W64 (.lit 6) (.reg .rcx)) (.lit 66)))
+      label_1 ∧ loop.out.reg .rsi = some (.ptr 0 18440) ∧
+    loop.out.reg .rcx = some (.bin .add .W64 (.lit 6) (.reg .rcx)) ∧
+    loop.out.reg .r11 = some (sumS .r11 0) ∧ loop.out.reg .r10 = some (sumS .r10 8) ∧
+    loop.out.reg .r9 = some (sumS .r9 16) ∧ loop.out.mem = [] ∧
+    keepsRegs loopS loop.out [.rsp, .rdi, .rax, .rdx, .r8, .rbp, .r12, .r13] = true := by
+  decide +kernel
 
-public theorem rsp_eq : r.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
-
-public theorem keeps_eq : keeps startS r.out = true := by decide +kernel
-
-public theorem mem_eq : r.out.mem = [] := by decide +kernel
+public theorem result_cert :
+    result.exit = .ret (.load 0 24 8) ∧ result.out.reg .rsp = some (.ptr 0 32) ∧
+    (∀ p ∈ slots, result.out.reg p.2 = some (.load 0 p.1 8)) ∧
+    keepsRegs resultS result.out [.rbp, .r12, .r13] = true ∧
+    (∀ w ∈ result.out.mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
+    (∀ i < 8, findWrite 1 i result.out.mem = some (.reg .r11, i)) ∧
+    (∀ i < 8, findWrite 1 (8 + i) result.out.mem = some (.reg .r10, i)) ∧
+    (∀ i < 8, findWrite 1 (16 + i) result.out.mem = some (.reg .r9, i)) := by decide +kernel
 
 end NativeRustcVmX64.Field.ScaledMul

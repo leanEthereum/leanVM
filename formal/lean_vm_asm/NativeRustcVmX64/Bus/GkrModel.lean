@@ -8,9 +8,8 @@ public import NativeRustcVm.Sumcheck.RoundPoly
 # The GKR walk's model, as `gkr.rs` runs it
 
 - `sampleChallenges_size`, `sumcheckFn_size`: `n` challenges, `n` rounds' challenges.
-- `grindingBits_small`: the walk's grinds are of `0` bits (numerators at most `4`).
-- `gkrStep_run`: `gkrStep` step by step, as `gkr_step` runs it (its grinds of `0` bits dropped);
-  `gkrStep_size`: the point grows by `step`, three values.
+- `gkrStep_run`: `gkrStep` step by step, as `gkr_step` runs it; `gkrStep_size`: the point grows by
+  `step`, three values.
 - `gkrLayers_zero`, `gkrLayers_one`, `gkrLayers_odd`, `gkrLayers_even`: `gkrLayers`'s equations
   on states.
 -/
@@ -80,26 +79,14 @@ theorem sumcheckFn_size (claim : EW) (count : Nat) (E : Nat → Option EW) :
           simp only [Option.bind_some, Option.some.injEq, Prod.mk.injEq] at h
           rw [← h.1.1, Array.size_push, ih]
 
-/-- The walk's grinds: numerators at most `4`, `0` bits. -/
-theorem grindingBits_small {n : Nat} (h : n ≤ 4) : grindingBits n = 0 := by
-  show LeanVM.Protocol.Compile.grindingBits n = 0
-  unfold LeanVM.Protocol.Compile.grindingBits LeanVM.Protocol.Compile.securityBits
-  split
-  · rfl
-  · have : Nat.log2 (n - 1) ≤ 1 := by
-      have h3 : n - 1 < 2 ^ 2 := by omega
-      have := (Nat.log2_lt (by omega)).mpr h3
-      omega
-    omega
-
 /-- A grind of `0` bits changes nothing. -/
 theorem grind_zero_run (s : TState) : (grind 0).run s = some ((), s) := by
   simp [grind, StateT.run, pure, StateT.pure]
 
 /-- **`gkrStep` as `gkr_step` runs it**: the challenge, the sumcheck, the three children, the
-check, the coordinates (the grinds, of `0` bits, dropped). -/
-theorem gkrStep_run (step : Nat) (last : Bool) (g : GkrStateW) (s : TState) (hs : step ≤ 2) :
-    (gkrStep step last g).run s =
+check, the coordinates. -/
+theorem gkrStep_run (step : Nat) (g : GkrStateW) (s : TState) :
+    (gkrStep step g).run s =
       (sampleChallenge.run s).bind fun c ↦
         ((sumcheck (polyEval g.values c.1) (2 ^ step + 1) (g.point.map some)).run c.2).bind
           fun x ↦ ((readScalars (2 ^ step)).run x.2).bind fun h0 ↦
@@ -110,12 +97,7 @@ theorem gkrStep_run (step : Nat) (last : Bool) (g : GkrStateW) (s : TState) (hs 
                     some (⟨#[multilinearEval h0.1 y.1, multilinearEval h1.1 y.1,
                       multilinearEval h2.1 y.1], y.1 ++ x.1.1⟩, y.2)
                 else none := by
-  have g1 : grindingBits (LeanVM.Protocol.Verifier.nTrees - 1) = 0 :=
-    grindingBits_small (by decide)
-  have g2 : grindingBits (if last then 2 * step else step) = 0 :=
-    grindingBits_small (by split <;> omega)
-  simp only [gkrStep, g1, g2, StateT.run, bind, StateT.bind, pure, StateT.pure, grind,
-    ↓reduceIte, require, Option.bind_some]
+  simp only [gkrStep, StateT.run, bind, StateT.bind, pure, StateT.pure, require]
   cases sampleChallenge s with
   | none => rfl
   | some c =>
@@ -140,10 +122,10 @@ theorem gkrStep_run (step : Nat) (last : Bool) (g : GkrStateW) (s : TState) (hs 
               simp only [hc, ↓reduceIte, Bool.false_eq_true] <;> rfl
 
 /-- **The point grows by `step`**; three values. -/
-theorem gkrStep_size {step : Nat} {last : Bool} {g g' : GkrStateW} {s s' : TState}
-    (hs : step ≤ 2) (h : (gkrStep step last g).run s = some (g', s')) :
+theorem gkrStep_size {step : Nat} {g g' : GkrStateW} {s s' : TState}
+    (h : (gkrStep step g).run s = some (g', s')) :
     g'.point.size = g.point.size + step ∧ g'.values.size = 3 := by
-  rw [gkrStep_run step last g s hs] at h
+  rw [gkrStep_run step g s] at h
   cases hc : sampleChallenge.run s with
   | none => rw [hc] at h; cases h
   | some c =>
@@ -186,18 +168,17 @@ theorem gkrStep_size {step : Nat} {last : Bool} {g g' : GkrStateW} {s s' : TStat
 theorem gkrLayers_zero (g : GkrStateW) (s : TState) : (gkrLayers 0 g).run s = some (g, s) := rfl
 
 theorem gkrLayers_one (g : GkrStateW) (s : TState) :
-    (gkrLayers 1 g).run s = (gkrStep 1 true g).run s := by
-  simp only [gkrLayers, StateT.run, bind, StateT.bind, pure, StateT.pure]
-  cases gkrStep 1 true g s <;> rfl
+    (gkrLayers 1 g).run s = ((gkrStep 1 g).run s).bind fun p ↦ (gkrLayers 0 p.1).run p.2 := by
+  simp only [gkrLayers, StateT.run, bind, StateT.bind]
 
 theorem gkrLayers_odd {n : Nat} (hn : n % 2 = 1) (g : GkrStateW) (s : TState) :
     (gkrLayers (n + 2) g).run s =
-      ((gkrStep 1 false g).run s).bind fun p ↦ (gkrLayers (n + 1) p.1).run p.2 := by
+      ((gkrStep 1 g).run s).bind fun p ↦ (gkrLayers (n + 1) p.1).run p.2 := by
   simp only [gkrLayers, hn, ite_true, StateT.run, bind, StateT.bind]
 
 theorem gkrLayers_even {n : Nat} (hn : n % 2 = 0) (g : GkrStateW) (s : TState) :
     (gkrLayers (n + 2) g).run s =
-      ((gkrStep 2 (decide (n = 0)) g).run s).bind fun p ↦ (gkrLayers n p.1).run p.2 := by
+      ((gkrStep 2 g).run s).bind fun p ↦ (gkrLayers n p.1).run p.2 := by
   have : ¬ n % 2 = 1 := by omega
   simp only [gkrLayers, this, ite_false, StateT.run, bind, StateT.bind]
 
@@ -221,12 +202,12 @@ theorem gkrLayers_even {n : Nat} (hn : n % 2 = 0) (g : GkrStateW) (s : TState) :
         gkrFinish step c cl xs h0.1 h1.1 h2.1 h2.2
 
 /-- **`gkrStep` as `gkr_step` runs it**, the sumcheck as `sumcheckFn`. -/
-theorem gkrStep_run' (step : Nat) (last : Bool) (g : GkrStateW) (s : TState) (hs : step ≤ 2) :
-    (gkrStep step last g).run s =
+theorem gkrStep_run' (step : Nat) (g : GkrStateW) (s : TState) :
+    (gkrStep step g).run s =
       (sampleChallenge.run s).bind fun c ↦
         ((sumcheckFn (polyEval g.values c.1) (2 ^ step + 1) (fun i ↦ g.point[i]?)
           g.point.size).run c.2).bind fun x ↦ gkrChildren step c.1 x.1.2 x.1.1 x.2 := by
-  rw [gkrStep_run step last g s hs]
+  rw [gkrStep_run step g s]
   simp only [StateT.run, sumcheckFn_getElem?]
   rfl
 

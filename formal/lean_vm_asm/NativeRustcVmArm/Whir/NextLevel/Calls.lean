@@ -1,6 +1,7 @@
 module
 
-public import NativeRustcVmArm.Whir.NextLevel.Mid
+public import NativeRustcVmArm.Whir.NextLevel.Step
+public import NativeRustcVmArm.Layout.Frame
 
 /-!
 # `next_level`: what a callee gets
@@ -58,57 +59,58 @@ theorem ite_ult [Labels] {env : Env} {x y z : Sym} {n : Nat} (hx : (x.eval env).
   simp only [hc, ↓reduceIte]
 
 theorem toNat_toUInt64' {n : Nat} (h : n < 2 ^ 64) : n.toUInt64.toBitVec.toNat = n := by
-  rw [UInt64.toNat_toBitVec]; exact toNat_toUInt64 h
+  rw [UInt64.toNat_toBitVec, Nat.toUInt64_eq, UInt64.toNat_ofNat']
+  exact Nat.mod_eq_of_lt h
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
-  {rounds : Array FoldRoundW} {m0 : MachineData} {st : MachineData} {N' : Nat}
+  {m0 : MachineData} {st : MachineData} {N' : Nat}
 
 /-- The read-only data for a callee. -/
-theorem rodataAt' (h : NextLevelPre a s level w rounds m0) (hf : NFr m0 st)
-    (hle : 8208 + N' ≤ nextLevelStack) : RodataAt st N' := by
-  have g := geo h
+theorem rodataAt' (h : NextLevelPre a s level w m0) (hf : NFr m0 st)
+    (hle : 272 + N' ≤ nextLevelStack) : RodataAt st N' := by
   have hN : nextLevelStack ≤ m0.regs.SP.toNat := h.1.1.2.1
   have hro := h.1.2.2.1
-  have hqo := whirOut_sub (whirOut h) (o := queriesOff) (k := qTail) (by decide)
-  refine rodataAt_callee hro hf.same (fun q hq t ↦ ?_) hf.sp hN (by rw [stack_eq]; decide)
-    (by omega)
+  have hqo := whirOut h
+  refine NativeRustcVmArm.Layout.rodataAt_callee h.1.1 hro hf.same (fun q hq t ↦ ?_) hf.sp hle
+  have ho := hro t
   rcases hq with hq | hq | hq
-  · exact rodata_not_stack hro hN t hq
-  · exact rodata_not_out h.1.2.2.2.2 h.2.1.footprint.1.2 t hq (hro t).2.1
-  · exact rodata_not_out hqo.2 hqo.1.2.1 t hq (hro t).2.1
+  · intro ht
+    exact NativeRustcVm.Apart.not_inRange ho.2.2 ho.2.1 (base_noWrap hN) ht hq
+  · exact NativeRustcVm.Apart.not_inRange (h.1.2.2.2.2 t) h.2.1.footprint.1.2 ho.2.1 hq
+  · exact NativeRustcVm.Apart.not_inRange (hqo.2 t) hqo.1.2.1 ho.2.1 hq
 
 /-- **The transcript's context** for a callee. -/
-theorem whirT' (h : NextLevelPre a s level w rounds m0) (hf : NFr m0 st)
-    (hle : 8208 + N' ≤ nextLevelStack) : WhirT st (tA m0) a N' :=
+theorem whirT' (h : NextLevelPre a s level w m0) (hf : NFr m0 st)
+    (hle : 272 + N' ≤ nextLevelStack) : WhirT st (tA m0) a N' :=
   ⟨(ctx h).stackOk hf hle, (ctx h).rcAt hf hle, rodataAt' h hf hle, (ctx h).tstateOk hf hle,
     h.1.2.2.2.2⟩
 
 /-- An output for a callee. -/
-theorem whirOut' (h : NextLevelPre a s level w rounds m0) (hf : NFr m0 st)
-    (hle : 8208 + N' ≤ nextLevelStack) {o : BitVec 64} {n : Nat}
+theorem whirOut' (h : NextLevelPre a s level w m0) (hf : NFr m0 st)
+    (hle : 272 + N' ≤ nextLevelStack) {o : BitVec 64} {n : Nat}
     (ho : WhirOut m0 (tA m0) a o n nextLevelStack) : WhirOut st (tA m0) a o n N' :=
   ⟨(ctx h).outOk hf hle ho.1, ho.2⟩
 
 /-- An input for a callee. -/
-theorem whirIn' (h : NextLevelPre a s level w rounds m0) (hf : NFr m0 st)
-    (hle : 8208 + N' ≤ nextLevelStack) {x : BitVec 64} {n : Nat}
+theorem whirIn' (h : NextLevelPre a s level w m0) (hf : NFr m0 st)
+    (hle : 272 + N' ≤ nextLevelStack) {x : BitVec 64} {n : Nat}
     (hx : WhirIn m0 x n nextLevelStack) : WhirIn st x n N' :=
   ⟨⟨fun i hi ↦ hf.kept _ (hx.1.1 i hi), hx.1.2⟩, hf.apart (ctx h).hN hx.2 hle⟩
 
 /-- The `WhirW` as an input. -/
-theorem pIn (h : NextLevelPre a s level w rounds m0) :
+theorem pIn (h : NextLevelPre a s level w m0) :
     WhirIn m0 (pA m0) whirBytes nextLevelStack :=
   ⟨⟨(whirOut h).1.1, (whirOut h).1.2.1⟩, (whirOut h).1.2.2.2.2.1⟩
 
 /-- The decoded area as an input. -/
-theorem decIn (h : NextLevelPre a s level w rounds m0) :
+theorem decIn (h : NextLevelPre a s level w m0) :
     WhirIn m0 a.addr (a.size) nextLevelStack :=
   ⟨h.2.1.footprint.2.1, h.1.2.2.2.1.2.1⟩
 
 /-- A frame range as an input for a callee. -/
-theorem locIn (h : NextLevelPre a s level w rounds m0) (hf : NFr m0 st)
-    (hle : 8208 + N' ≤ nextLevelStack) {o n : Nat} (hon : o + n ≤ 8208) :
+theorem locIn (h : NextLevelPre a s level w m0) (hf : NFr m0 st)
+    (hle : 272 + N' ≤ nextLevelStack) {o n : Nat} (hon : o + n ≤ 272) :
     WhirIn st (loc m0 o) n N' :=
   ⟨⟨((ctx h).localOk hf hle hon).1, ((ctx h).localOk hf hle hon).2.1⟩,
     ((ctx h).localOk hf hle hon).2.2.2.2.1⟩

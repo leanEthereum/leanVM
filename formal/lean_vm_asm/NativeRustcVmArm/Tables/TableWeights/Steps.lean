@@ -2,130 +2,144 @@ module
 
 public import NativeRustcVmArm.Tables.TableWeights.Head
 
-/-!
-# `table_weights`: a coordinate of the loop
-
-From the loop head with `c` coordinates done (`It c`, `.LTableWeights_4`): the factor
-(`head_step`), the six multiplications (`first_step`, `mid_step` with `b4` to `b8`), then `b9`
-back to the loop head with `c + 1` done or, the point done, to the exit (`last_step`); the whole
-turn (`turn_step`).
--/
+/-! Read the low limb and call the first multiplication; write the final product back and
+advance the equality cursor. The point cursor already advanced at the first call. -/
 
 namespace NativeRustcVmArm.Tables.TableWeights
 
-open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Tables
-open NativeRustcVmArm.Vm.TableWeights
-open NativeRustcVm (wordOf ewOf)
+open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Transcript NativeRustcVm.Transcript
+open NativeRustcVmArm.Vm.TableWeights NativeVm.Model
 
-public section
+@[expose] public section
 
-variable {m0 : MachineData}
+abbrev Finished (m0 d : MachineData) : Prop := Live m0 d ∧ Weights m0 (n m0) 0 d
 
-theorem mb4 : MidBlock 1 (after b4 midS) := by
-  rw [after_eq run_b4]
-  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide, by decide, by decide⟩
-theorem mb5 : MidBlock 2 (after b5 midS) := by
-  rw [after_eq run_b5]
-  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide, by decide, by decide⟩
-theorem mb6 : MidBlock 3 (after b6 midS) := by
-  rw [after_eq run_b6]
-  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide, by decide, by decide⟩
-theorem mb7 : MidBlock 4 (after b7 midS) := by
-  rw [after_eq run_b7]
-  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide, by decide, by decide⟩
-theorem mb8 : MidBlock 5 (after b8 midS) := by
-  rw [after_eq run_b8]
-  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by decide, by decide, by decide⟩
-
-theorem cond_lt {c : Nat} (hc : c < 2 ^ 64) (y : BitVec 64) :
-    (BitVec.ofNat 64 c).ult y = decide (c < y.toNat) := by
-  rw [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc]
-
-theorem toBitVec_one_xor_zero : ((1 : UInt64) ^^^ 0).toBitVec = BitVec.ofNat 64 1 := rfl
-
-variable [Host] {k : Nat}
-
-/-- **The loop head**: the factor of coordinate `c`. -/
-theorem head_step (hp : Placed code k) (hc : Ctx m0) {c : Nat} {m : MachineData}
-    (hit : It m0 c m) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.TableWeights.b3Offset) ∧ Pre3 m0 c st.data)
-      ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.TableWeights.b10Offset)⟩ := by
-  have hx := hc.ptc hit.lt
-  have hwf := hc.wf_in hit.frm hx
-  have hcn : c < 2 ^ 64 := Nat.lt_of_lt_of_le hit.lt (UInt64.toNat_lt _).le
-  have hm : Match (Env.ofMachine m [(fb m0, 240), (rg m0 .X4 + BitVec.ofNat 64 (16 * c), 16)])
-      headS m :=
-    match_frame (rs := [(_, 16)]) (srs := [(16, false)]) (known := [(.X27, .ptr 1 0)])
-      (aliases := []) hc.geo hit.frm ⟨rfl, fun h => absurd h (by decide), trivial⟩
-      ⟨by simp [Sym.eval]; exact hit.x27, trivial⟩ trivial
-  refine exec_then (hb10 hp) run_b10 hwf hm fun st1 hm1 hpc1 => ?_
-  have hm1' : Match (Env.ofMachine m [(fb m0, 240), (rg m0 .X4 + BitVec.ofNat 64 (16 * c), 16)])
-      (after b10 headS) st1.data := by rw [after_eq run_b10]; exact hm1
-  have hd := hd_of hc hit hm1' headB_b10
-  have h72 : fw m0 m 72 = rg m0 .X3 := hit.frm.slots (72, rg m0 .X3) (by simp [kslots])
-  simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, Env.ofMachine_regs, load_fw,
-    h72] at hpc1
-  rw [show (m.regs.getXReg .X22).toBitVec = BitVec.ofNat 64 c from hit.x22, cond_lt hcn] at hpc1
-  by_cases hlt : c < m0.regs.X3.toNat
-  · -- the equality point's coordinate `c`
-    simp only [show (rg m0 .X3).toNat = m0.regs.X3.toNat from rfl, hlt, decide_true,
-      ↓reduceIte, lbl_2 hp] at hpc1
-    have hy := hc.eq.sub (o := 16 * c) (l := 16) (by omega) (by omega)
-    have hwfB := hc.wf_in hd.frm hy
-    have hmB : Match (Env.ofMachine st1.data [(fb m0, 240), (rg m0 .X2 + BitVec.ofNat 64 (16 * c),
-        16)]) eqS st1.data :=
-      match_frame (rs := [(_, 16)]) (srs := [(16, false)]) (known := [(.X23, .ptr 1 8)])
-        (aliases := []) hc.geo hd.frm ⟨rfl, fun h => absurd h (by decide), trivial⟩
-        ⟨by
-          simp only [Sym.eval, Env.base_ofMachine_eq]
-          rw [show (8 : Int) = ((8 : Nat) : Int) from rfl]
-          simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
-            Option.getD_some]
-          rw [add_ofNat_ofInt, Nat.add_comm]
-          exact hd.x23, trivial⟩ trivial
-    refine exec_at (hb2 hp) run_b2 hwfB hpc1 hmB fun st2 hm2 hpc2 => .done _
-      ⟨hpc2.trans (addr_eq (by rw [Nat.add_assoc, NativeRustcVmArm.Vm.TableWeights.b2_next])), ?_⟩
-    have hm2' : Match (Env.ofMachine st1.data [(fb m0, 240),
-        (rg m0 .X2 + BitVec.ofNat 64 (16 * c), 16)]) (after b2 eqS) st2.data := by
-      rw [after_eq run_b2]; exact hm2
-    obtain ⟨hf2, hw2⟩ := keep_of hc hy hd.frm hd.w hm2' keepB_b2
-    refine ⟨hd.lt, hf2, ?_, ?_, ?_, ?_, ?_, ?_, hw2⟩
-    · rw [rg_keep hm2 (r := .X22) rfl]; exact hd.x22
-    · rw [show rg st2.data .X23 = _ from hm2.regs .X23 _ rfl]
-      simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_succ,
-        List.getElem?_cons_zero, Option.map_some, Option.getD_some]
-      rw [show (8 : Int) = ((8 : Nat) : Int) from rfl, add_ofNat_ofInt, Nat.add_comm]
-    · rw [rg_keep hm2 (r := .X27) rfl]; exact hd.x27
-    · rw [rg_keep hm2 (r := .X24) rfl]; exact hd.x24
-    · rw [show rg st2.data .X25 = _ from hm2.regs .X25 _ rfl]
-      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-      rw [hc.load_in hd.frm hy (by omega), fac_c0, UInt64.xor_comm, UInt64.toBitVec_xor]
-      have := e_c hlt 0 (Or.inl rfl)
-      simp only [↓reduceIte] at this
-      rw [this]
-      rfl
-    · rw [show rg st2.data .X26 = _ from hm2.regs .X26 _ rfl]
-      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-      rw [hc.load_in hd.frm hy (by omega), fac_c1, UInt64.toBitVec_xor]
-      have := e_c hlt 8 (Or.inr rfl)
-      simp only [show (8 = 0) = False by decide, ↓reduceIte] at this
-      rw [this, show (st1.data.regs.getXReg .X24).toBitVec = _ from hd.x24]
-  · -- no equality coordinate: `b11`
-    simp only [show (rg m0 .X3).toNat = m0.regs.X3.toNat from rfl, hlt, decide_false,
-      Bool.false_eq_true, ↓reduceIte] at hpc1
-    refine exec_at (hb11 hp) run_b11 hwf (hpc1.trans (addr_eq (by rw [Nat.add_assoc, NativeRustcVmArm.Vm.TableWeights.b10_next]))) hm1'
-      fun st2 hm2 hpc2 => .done _ ⟨by rw [hpc2, lbl_3 hp], ?_⟩
-    have hm2' : Match (Env.ofMachine m [(fb m0, 240), (rg m0 .X4 + BitVec.ofNat 64 (16 * c), 16)])
-        (after b11 (after b10 headS)) st2.data := by
-      rw [after_eq run_b11]; exact hm2
-    have hd2 := hd_of hc hit hm2' headB_b11
-    refine ⟨hd2.lt, hd2.frm, hd2.x22, hd2.x23, hd2.x27, hd2.x24, ?_, ?_, hd2.w⟩
-    · rw [show rg st2.data .X25 = _ from hm2.regs .X25 _ rfl, fac_c0, E_getD_none hlt]
-      exact toBitVec_one_xor_zero.symm
-    · rw [show rg st2.data .X26 = _ from hm2.regs .X26 _ rfl, fac_c1, E_getD_none hlt]
-      show (Env.ofMachine m _).load 1 8 8 = ((0 : UInt64) ^^^ (ch m0 c).c1).toBitVec
-      rw [UInt64.zero_xor, hc.load_in hit.frm hx (by omega), ch_c1 hit.lt]
+def firstFac (l : Fin 3) : Sym :=
+  .ite (.cmp .ult .W64 (.reg .X22) (.load 0 56 8))
+    (if l.val = 0 then .bin .eor .W64 (.reg .X8) (.load 1 0 8) else .reg (factorReg l))
+    (if l.val = 0 then .load 1 0 8 else .reg (challengeReg l))
 
 end
 
+public section
+
+variable [Host] {m0 : MachineData} {k : Nat}
+
+/-- `b3` reads the challenge's low limb, advances the point cursor and starts the turn. -/
+theorem firstMul (hp : Placed code k) (hmul : MulSpec) (hst : StackOk m0 tableWeightsStack)
+    (hs : SliceOk m0 m0.regs.X4 m0.regs.X5 tableWeightsStack)
+    {c : Nat} {st : MachineState} (pc : st.pc = Host.addrOf (k + b3Offset))
+    (p : Head m0 c st.data) (a : Adj m0 c st.data) {R : MachineState → Prop}
+    (cont : ∀ u, u.pc = Host.addrOf (k + b4Offset) → Turn m0 c 0 u.data → Eventually (step1 Host.exe) R u) :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨hr, ha⟩ := read_coord hs p.lt
+  let env := EnvAt m0 st.data [(off (pt m0) (24 * c), 24)]
+  have hwf : env.WF := wfRead hst p.live.frame.kept (pointIn hst p.live hr ha).1 ha
+  have hpt := coordAt hst p.live hs p.lt
+  have v0 : env.load 1 0 8 = (ch m0 c).c0.toBitVec := inputLoad (m0 := m0) hpt 0
+  have ve : (.bin .eor .W64 (.reg .X8) (.load 1 0 8) : Sym).eval env = (fac m0 c).c0.toBitVec := by
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+    change rg st.data .X8 ^^^ env.load 1 0 8 = _
+    rw [a.x8, v0, fac_c0]
+  have hc64 : c < 2 ^ 64 := p.lt.trans m0.regs.X5.toNat_lt
+  have ht : (SBool.cmp .ult .W64 (.reg .X22) (.load 0 56 8)).eval env =
+      decide (c < (H m0).getD 0 0) := by
+    change CmpOp.apply .ult .W64 (rg st.data .X22) (env.load 0 56 8) = _
+    rw [p.cursor.x22, show env.load 0 56 8 = hword m0 0 from height_eval p.cfg 0,
+      wordIndex hc64, H_getD (by decide : 0 < 6)]
+  have sel (l : Fin 3) : (firstFac l).eval env =
+      (limb (if c < (H m0).getD 0 0 then fac m0 c else ch m0 c) l).toBitVec := by
+    unfold firstFac
+    rw [Sym.eval, ht]
+    by_cases h : c < (H m0).getD 0 0
+    · simp only [h, decide_true, ↓reduceIte]
+      fin_cases l
+      · exact ve
+      · exact a.x25
+      · exact a.x26
+    · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte]
+      fin_cases l
+      · exact v0
+      · exact a.x24
+      · exact a.x23
+  refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 hwf pc (matchPoint hst p.live p.cursor)
+    fun v hv pcv ↦ ?_
+  have hf := p.live.keepBlock hst hv hwf (by decide +kernel)
+  have cfg := p.cfg.keepBlock hv hwf (by decide +kernel) (hv.regs .X19 _ rfl)
+  have weights := p.weights.keepBlock hf hst hv hwf (by decide +kernel)
+  have cursor : Cursor m0 c (c + 1) v.data := by
+    refine ⟨?_, (hv.regs .X21 _ rfl).trans p.cursor.x21, (hv.regs .X22 _ rfl).trans p.cursor.x22⟩
+    refine (hv.regs .X20 (.ptr 1 24) rfl).trans ?_
+    change off (off (pt m0) (24 * c)) 24 = off (pt m0) (24 * (c + 1))
+    rw [off_off, Nat.mul_succ]
+  have factors : Factors m0 c v.data :=
+    ⟨(hv.regs .X27 (.load 1 0 8) rfl).trans v0, (hv.regs .X24 _ rfl).trans a.x24,
+      (hv.regs .X23 _ rfl).trans a.x23, (hv.regs .X28 _ rfl).trans ve,
+      (hv.regs .X25 _ rfl).trans a.x25, (hv.regs .X26 _ rfl).trans a.x26⟩
+  have ksel : ∀ l : Fin 3, wload (after b3 pointS) (factorOff + 8 * l.val) = firstFac l := by
+    decide +kernel
+  have hfac := ewAt_fw (fmap hst hf.frame.kept) (o := factorOff) (by decide : factorOff + 24 ≤ F)
+    (v := if c < (H m0).getD 0 0 then fac m0 c else ch m0 c) fun l ↦ by
+      have hl := l.isLt
+      have hof : factorOff + 8 * l.val + 8 ≤ F := by change 248 + 8 * l.val + 8 ≤ 368; omega
+      rw [wordAfter hv hwf hof, ← after_eq run_b3, ksel l, sel l]
+  obtain ⟨hx0, hx1, hx2⟩ := mulPtrs hv (j := 0) (by decide +kernel)
+  exact callMul hmul hst p.lt 0 pcv hf cfg cursor factors weights hx0 hx1 hx2 hfac
+    fun u pcu pu ↦ cont u (pcu.trans (by rw [Nat.add_assoc, b3_next])) pu
+
+/-- `b9` stores the sixth product, then either repeats the turn or goes to the copy-out. -/
+theorem closeTurn (hp : Placed code k) (hst : StackOk m0 tableWeightsStack)
+    (hs : SliceOk m0 m0.regs.X4 m0.regs.X5 tableWeightsStack)
+    {c : Nat} (hc : c < n m0) {st : MachineState} (pc : st.pc = Host.addrOf (k + b9Offset))
+    (p : Turn m0 c 5 st.data) {R : MachineState → Prop}
+    (again : ∀ u, u.pc = Host.addrOf (k + b10Offset) → Head m0 (c + 1) u.data → Eventually (step1 Host.exe) R u)
+    (finish : ∀ u, u.pc = Host.addrOf (k + b12Offset) → Finished m0 u.data → Eventually (step1 Host.exe) R u) :
+    Eventually (step1 Host.exe) R st := by
+  have hwf := wfFrame hst p.live.frame.kept
+  have hn : 24 * n m0 ≤ 2 ^ 64 := by
+    have hl := hs.1.2
+    change (pt m0).toNat + 24 * n m0 ≤ 2 ^ 64 at hl
+    omega
+  have hn' : 24 * n m0 < 2 ^ 64 := by omega
+  have cmp : (SBool.cmp .eq .W64 (.reg .X20) (.load 0 64 8)).eval (EnvAt m0 st.data) =
+      decide (c + 1 = n m0) := by
+    change CmpOp.apply .eq .W64 (rg st.data .X20) ((EnvAt m0 st.data).load 0 64 8) = _
+    rw [p.cursor.x20, load_fw, p.cfg.fields (64, endPt m0) (by simp [setup])]
+    apply Bool.eq_iff_iff.mpr
+    simp only [CmpOp.apply, low_W64, off, beq_iff_eq, decide_eq_true_eq]
+    rw [BitVec.add_right_inj, ← BitVec.toNat_inj, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt hn', Nat.mod_eq_of_lt (by omega : 24 * (c + 1) < 2 ^ 64)]
+    omega
+  refine exec_at (infix_of b9_in_code (by simp [b9]) hp) run_b9 hwf pc (matchMul hst p.live p.cfg)
+    fun u hm pcu ↦ ?_
+  have f := p.live.keepBlock hst hm hwf (by decide +kernel)
+  have w := copyPrev hst p f hm hwf (by decide +kernel)
+  have cfg := p.cfg.keepBlock hm hwf (by decide +kernel)
+    ((hm.regs .X19 (.ptr 0 80) rfl).trans p.cfg.x19.symm)
+  simp only [PcOk, cmp] at pcu
+  by_cases h : c + 1 = n m0
+  · have pc' : u.pc = Host.addrOf (k + b12Offset) := by
+      simpa only [h, decide_true, ↓reduceIte, hp.label (j := b12Offset) label_6_at] using pcu
+    refine finish u pc' ⟨f, fun i ↦ ?_⟩
+    have hi := i.isLt
+    rw [← h]
+    simpa only [hi, ↓reduceIte, Nat.not_lt_zero] using w i
+  · have pc' : u.pc = Host.addrOf (k + b10Offset) := by
+      simpa only [h, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b9_next] using pcu
+    refine again u pc' ⟨by omega, f, cfg,
+      ⟨(hm.regs .X20 _ rfl).trans p.cursor.x20, ?_, ?_⟩, fun i ↦ ?_⟩
+    · have he := hm.regs .X21 _ rfl
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at he
+      change rg u.data .X21 = rg st.data .X21 + 24#64 at he
+      rw [he, p.cursor.x21]
+      change off (off (ep m0) (24 * c + 16)) 24 = off (ep m0) (24 * (c + 1) + 16)
+      rw [off_off, Nat.mul_succ, show 24 * c + 16 + 24 = 24 * c + 24 + 16 by omega]
+    · have he := hm.regs .X22 _ rfl
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at he
+      change rg u.data .X22 = rg st.data .X22 + 1#64 at he
+      rw [he, p.cursor.x22, BitVec.ofNat_add]
+    · have hi := i.isLt
+      simpa only [hi, ↓reduceIte, Nat.not_lt_zero] using w i
+
+end
 end NativeRustcVmArm.Tables.TableWeights

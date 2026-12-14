@@ -1,96 +1,130 @@
 module
 
 public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Back.Transpose
-public import NativeRustcVmX64.Code.Vm.EWMul.Names
 
-/-! # Computing the new claim's value -/
+/-! The two cubic multiplications in the Horner update of the running claim. -/
 
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
+open NativeRustcVm.Transcript (off off_off)
+open NativeRustcVm (EWAt)
 
 public section
 
-variable [Host] {m0 : MachineData} {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
-  {ch b : EW} {pt lp t : Array EW} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
+  {m : MachineData} {k : Nat} {pt lp t : Array EW} {ch beta : EW} {d d' : MachineData}
 
-theorem claim_value (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) (hpt : pt.size ≤ 30)
-    {d : MachineData} (hb : Body m0 (outs m0) 24 d) (h : TailLive m0 a c ch b pt lp t s6 d.dmem)
+private theorem keepBlockWeights (h : VerifyLayerPre a s c m) (live : TailOutputs m a ch pt lp t beta s6 d)
+    {ex : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
+    (hm : Match (envB m d ex (fun _ ↦ 0) ret) S d') (hf : (envB m d ex (fun _ ↦ 0) ret).WF)
+    (hw : ∀ q, Written (envB m d ex (fun _ ↦ 0) ret) S q → InRange (stackBelow m verifyLayerStack) verifyLayerStack q) :
+    NativeRustcVm.KeccakGkr.WeightsAt d'.dmem (lA m) (newClaim ch pt lp t beta) :=
+  keepTailWeights h _ live.weights (fun _ hq ↦ hm.get?_mem0 hf hq) fun q hq ↦ .inl (hw q hq)
+
+private theorem mulTail (h : VerifyLayerPre a s c m) (hb : Body m (outs m) 0 d)
+    (ht : NativeRustcVm.Transcript.TStateAt d.dmem (tA m) a s6)
+    (hw : NativeRustcVm.KeccakGkr.WeightsAt d.dmem (lA m) (newClaim ch pt lp t beta))
+    (hsv : Saved d d') (hsp : rspOf d' = rspOf d + 8#64)
+    (hs : Changes d d' ewMulStack (localAddr m 16) 24) :
+    TailOutputs m a ch pt lp t beta s6 d' ∧ FrSame m d.dmem d'.dmem 112 3808 := by
+  obtain ⟨hb', ht', hk⟩ := afterLocalCall h (fun _ h ↦ h) hb ht (o := 16) (n := 24)
+    (by decide) (by decide) (by decide) hsv hsp hs
+  have hW := keepTailWeights h _ hw hs fun q hq ↦ .inl (hq.elim (localStack (geo_of h) (by decide))
+    fun hh ↦ ((ctx h (F := 3920) (by decide)).inRange_callee
+      (hb.at_ h (fun _ h ↦ h) (by decide)) (by decide) hh).1)
+  exact ⟨⟨hb', ht', hW⟩, hk 112 3808 (by decide) (by decide) (by decide)⟩
+
+/-- b73–74 evaluate `β * (t₁ + β * t₂)` without touching the old claim. -/
+theorem claim_value (hp : Placed code k) (h : VerifyLayerPre a s c m)
+    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    {d₀ : MachineData} (hi : TailInput m a c ch pt lp t beta s6 d₀)
+    (live : TailOutputs m a ch pt lp t beta s6 d) (hk₀ : FrSame m d₀.dmem d.dmem 8 3912)
     {R : MachineState → Prop}
-    (cont : ∀ d', Body m0 (outs m0) 24 d' → TailLive m0 a c ch b pt lp t s6 d'.dmem →
-      ewArg (reg d' .rax) (reg d' .rdx) = b * (t.getD 1 0 + b * t.getD 2 0) →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b82Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset)⟩ := by
-  have g := geo_of hpre
-  have cx := ctx hpre (F := 2000) (by decide)
-  have hw24 := h.fw (72, b.c0) (by apply List.mem_append_left; fw_mem)
-  have hw40 := h.fw (64, b.c1) (by apply List.mem_append_left; fw_mem)
-  have hw104 := h.fw (88, (t.getD 2 0).c1) (by apply List.mem_append_right; fw_mem)
-  have hw112 := h.fw (40, (t.getD 2 0).c0) (by apply List.mem_append_right; fw_mem)
-  have hwf := wf0 (pre_stack hpre) hb (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset + b80.length)).toBitVec)
-  have hm : Match (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset + b80.length)).toBitVec)
-      (fr 24) d :=
-    match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 16) g hb hwf (blk hp b80_in_code (by simp [b80])) e81
-    (fun _ _ ↦ rfl) hm (by decide +kernel) (hex0 (by decide +kernel)) fun st hm1 hpc1 hb1 _ ↦ ?_
-  have h1 := h.blk hpre hpt hwf hm1 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel)
-  have hbx1 := (hm1.regs .rbx _ rfl).trans (fload8 hw24)
-  have h14_1 := (hm1.regs .r14 _ rfl).trans (fload8 hw40)
-  have hA1 : ewArg (reg st.data .rdi) (reg st.data .rsi) = b := by
-    rw [show reg st.data .rdi = _ from hm1.regs .rdi _ rfl,
-      show reg st.data .rsi = _ from hm1.regs .rsi _ rfl]
-    simp only [Sym.eval]
-    rw [fload8 hw24, fload8 hw40, ewArg_ew]
-  have hB1 : ewArg (reg st.data .rdx) (reg st.data .rcx) = t.getD 2 0 := by
-    rw [show reg st.data .rdx = _ from hm1.regs .rdx _ rfl,
-      show reg st.data .rcx = _ from hm1.regs .rcx _ rfl]
-    simp only [Sym.eval]
-    rw [fload8 hw112, fload8 hw104, ewArg_ew]
-  refine leafX hpre (fun _ h ↦ h) (Sk := ewMulStack) (by decide) hmul
-    (fun _ _ hq ↦ ⟨hq.2.2.1, hq.2.2.2⟩) hpc1 hb1
-    (cx.stackOk (hb1.at_ hpre (fun _ h ↦ h) (by decide)) (by decide))
-    fun d2 hq2 hb2 hf2 ht2 hc2 hs2 ↦ ?_
-  have h2 := h1.leaf hpre hpt hb1 hf2 (ht2 _ h1.ts) (by decide) hs2
-  have hm2 := mulE hq2
-  rw [hA1, hB1] at hm2
-  have hbx2 := (hc2 .rbx rfl).trans hbx1
-  have h14_2 := (hc2 .r14 rfl).trans h14_1
-  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b80Offset + b80.length = k + NativeRustcVmX64.Vm.VerifyLayer.b81Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b80_next]]
-  have hwf3 := wf0 (pre_stack hpre) hb2 (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b81Offset + b81.length)).toBitVec)
-  have hm3 : Match (envB m0 d2 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b81Offset + b81.length)).toBitVec)
-      (fr 24) d2 :=
-    match_ofMachine ⟨rfl, trivial⟩ ⟨hb2.rsp, trivial⟩ trivial trivial trivial
-  have hw184 := h2.fw (184, (t.getD 1 0).c0) (by apply List.mem_append_right; fw_mem)
-  have hw72 := h2.fw (176, (t.getD 1 0).c1) (by apply List.mem_append_right; fw_mem)
-  refine Body.blk (o' := 16) g hb2 hwf3 (blk hp b81_in_code (by simp [b81])) e82
-    (fun _ _ ↦ rfl) hm3 (by decide +kernel) (hex0 (by decide +kernel)) fun st3 hm4 hpc4 hb4 _ ↦ ?_
-  have h4 := h2.blk hpre hpt hwf3 hm4 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel)
-  have hA4 : ewArg (reg st3.data .rdi) (reg st3.data .rsi) = b := by
-    rw [show reg st3.data .rdi = _ from hm4.regs .rdi _ rfl,
-      show reg st3.data .rsi = _ from hm4.regs .rsi _ rfl]
-    change ewArg (reg d2 .rbx) (reg d2 .r14) = _
-    rw [hbx2, h14_2, ewArg_ew]
-  have hB4 : ewArg (reg st3.data .rdx) (reg st3.data .rcx) = t.getD 1 0 + b * t.getD 2 0 := by
-    rw [show reg st3.data .rdx = _ from hm4.regs .rdx _ rfl,
-      show reg st3.data .rcx = _ from hm4.regs .rcx _ rfl]
-    simp only [Sym.eval, NativeRustcVmX64.Arrays.xor_eval]
-    rw [fload8 hw184, fload8 hw72, NativeRustcVmX64.Arrays.ewArg_xor, ewArg_ew]
-    exact congrArg (fun x ↦ t.getD 1 0 + x) hm2
-  refine leafX hpre (fun _ h ↦ h) (Sk := ewMulStack) (by decide) hmul
-    (fun _ _ hq ↦ ⟨hq.2.2.1, hq.2.2.2⟩) hpc4 hb4
-    (cx.stackOk (hb4.at_ hpre (fun _ h ↦ h) (by decide)) (by decide))
-    fun d5 hq5 hb5 hf5 ht5 hc5 hs5 ↦ ?_
-  have h5 := h4.leaf hpre hpt hb4 hf5 (ht5 _ h4.ts) (by decide) hs5
-  have hm5 := mulE hq5
-  rw [hA4, hB4] at hm5
-  exact cont d5 hb5 h5 hm5
+    (cont : ∀ d', TailOutputs m a ch pt lp t beta s6 d' →
+      EWAt d'.dmem (localAddr m 16) (beta * (t.getD 1 0 + beta * t.getD 2 0)) →
+      FrSame m d₀.dmem d'.dmem 112 3808 →
+      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b75Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b73Offset)⟩ := by
+  have g := geo_of h
+  let E := envB m d [] (fun _ ↦ 0) (Host.addrOf (k + b73Offset + b73.length)).toBitVec
+  have hwf : E.WF := wf0 h.1 live.body
+  refine Body.blk (o' := 0) g live.body hwf (blk hp b73_in_code (by decide)) e73 (fun _ _ ↦ rfl)
+    (pureBodyMatch live.body) (by decide +kernel) (hex0 (by decide +kernel)) fun st hm hpc hf _ ↦ ?_
+  have hdi : reg st.data .rdi = localAddr m 16 := (hm.regs .rdi _ rfl).trans (eval_ptr0 16)
+  have hsi : reg st.data .rsi = localAddr m 552 := (hm.regs .rsi _ rfl).trans (eval_ptr0 552)
+  have hdx : reg st.data .rdx = localAddr m 264 := (hm.regs .rdx _ rfl).trans (eval_ptr0 264)
+  have hbeta := keptWord ((hk₀.sub (o' := 552) (n' := 24) (by decide) (by decide)).trans
+    (frSame_blk hwf hm (by decide +kernel) (by decide) (by decide +kernel))) hi.beta
+  have ht2 := keptWord ((hk₀.sub (o' := 264) (n' := 24) (by decide) (by decide)).trans
+    (frSame_blk hwf hm (by decide +kernel) (by decide) (by decide +kernel))) hi.t2
+  have ht := blockTape h live.tape hwf hm (by decide +kernel) (by decide +kernel)
+  have hw := keepBlockWeights h live hm hwf (fun q hq ↦
+    (written_chg (W := fun _ ↦ False) g (by decide +kernel) (hex0 (by decide +kernel)) hq).elim id False.elim)
+  have hpre : EWMulPre st.data := by
+    rw [EWMulPre, hdi, hsi, hdx]
+    have cx := ctx h (F := 3920) (by decide)
+    exact ⟨cx.stackOk (hf.at_ h (fun _ h ↦ h) (by decide)) (by decide),
+      localEWArg h (fun _ h ↦ h) hf (by decide) (by decide) (by decide),
+      localEWArg h (fun _ h ↦ h) hf (by decide) (by decide) (by decide),
+      localEWArg h (fun _ h ↦ h) hf (by decide) (by decide) (by decide)⟩
+  refine call_then hpc hmul hpre fun st₁ hpc₁ hsp₁ hpost ↦ ?_
+  obtain ⟨hO, hs, hsv⟩ := hpost
+  simp only [hdi, hsi, hdx, NativeRustcVm.ewOf_of_ewAt hbeta, NativeRustcVm.ewOf_of_ewAt ht2] at hO hs
+  obtain ⟨l₁, hk₁⟩ := mulTail h hf ht hw hsv hsp₁ hs
+  have hk : FrSame m d₀.dmem st₁.data.dmem 112 3808 :=
+    (hk₀.sub (by decide) (by decide)).trans
+      ((frSame_blk hwf hm (by decide +kernel) (by decide) (by decide +kernel)).trans hk₁)
+  refine startAt (hpc₁.trans (by rw [Nat.add_assoc])) ?_
+  let E₂ := envB m st₁.data [] (fun _ ↦ 0) (Host.addrOf (k + b74Offset + b74.length)).toBitVec
+  have hwf₂ : E₂.WF := wf0 h.1 l₁.body
+  refine Body.blk (o' := 0) g l₁.body hwf₂ (blk hp b74_in_code (by decide)) e74 (fun _ _ ↦ rfl)
+    (pureBodyMatch l₁.body) (by decide +kernel) (hex0 (by decide +kernel)) fun st₂ hm₂ hpc₂ hf₂ _ ↦ ?_
+  have hD₂ : reg st₂.data .rdi = localAddr m 16 := (hm₂.regs .rdi _ rfl).trans (eval_ptr0 16)
+  have hX₂ : reg st₂.data .rdx = localAddr m 72 := (hm₂.regs .rdx _ rfl).trans (eval_ptr0 72)
+  have hB₂ : reg st₂.data .rsi = localAddr m 552 :=
+    (hm₂.regs .rsi _ rfl).trans ((hsv.1 .rbx rfl).trans ((hm.regs .rbx _ rfl).trans (eval_ptr0 552)))
+  have kh := frSame_blk hwf₂ hm₂ (by decide +kernel) (o := 112) (n := 3808) (by decide) (by decide +kernel)
+  have hbeta₂ := keptWord ((hk.trans kh).sub (by decide) (by decide)) hi.beta
+  have hT₂ := blockTape h l₁.tape hwf₂ hm₂ (by decide +kernel) (by decide +kernel)
+  have hW₂ := keepBlockWeights h l₁ hm₂ hwf₂ (fun q hq ↦
+    (written_chg (W := fun _ ↦ False) g (by decide +kernel) (hex0 (by decide +kernel)) hq).elim id False.elim)
+  have hAdd : EWAt st₂.data.dmem (localAddr m 72) (t.getD 1 0 + beta * t.getD 2 0) := by
+    obtain ⟨h0, h1, h2⟩ := NativeRustcVm.Transcript.ewAt_iff.mp hO
+    rw [off_off] at h1 h2
+    have hl0 : E₂.load 0 16 8 = _ := load_ofMachine (n := 3928) rfl h0
+    have hl1 : E₂.load 0 24 8 = _ := load_ofMachine (n := 3928) rfl h1
+    have hl2 : E₂.load 0 32 8 = _ := load_ofMachine (n := 3928) rfl h2
+    have ht0 : E₂.load 0 160 8 = _ := load_ofMachine (n := 3928) rfl
+      ((hk.sub (n' := 8) (by decide) (by decide)).word hi.t1Lo (by decide))
+    have ht1 : E₂.load 0 152 8 = _ := load_ofMachine (n := 3928) rfl
+      ((hk.sub (n' := 8) (by decide) (by decide)).word hi.t1Mid (by decide))
+    have ht2 : E₂.load 0 144 8 = _ := load_ofMachine (n := 3928) rfl
+      ((hk.sub (n' := 8) (by decide) (by decide)).word hi.t1Hi (by decide))
+    apply NativeRustcVmX64.Sumcheck.ewAt_written (r := 0) (o := 72) (sz := 3928)
+      (v0 := .bin .xor .W64 (.load 0 160 8) (.load 0 16 8))
+      (v1 := .bin .xor .W64 (.load 0 152 8) (.load 0 24 8))
+      (v2 := .bin .xor .W64 (.load 0 144 8) (.load 0 32 8))
+      hm₂ rfl (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    · change E₂.load 0 160 8 ^^^ E₂.load 0 16 8 = _
+      rw [ht0, hl0]; exact (UInt64.toBitVec_xor _ _).symm
+    · change E₂.load 0 152 8 ^^^ E₂.load 0 24 8 = _
+      rw [ht1, hl1]; exact (UInt64.toBitVec_xor _ _).symm
+    · change E₂.load 0 144 8 ^^^ E₂.load 0 32 8 = _
+      rw [ht2, hl2]; exact (UInt64.toBitVec_xor _ _).symm
+  have pre₂ : EWMulPre st₂.data := by
+    rw [EWMulPre, hD₂, hB₂, hX₂]
+    have cx := ctx h (F := 3920) (by decide)
+    exact ⟨cx.stackOk (hf₂.at_ h (fun _ h ↦ h) (by decide)) (by decide),
+      localEWArg h (fun _ h ↦ h) hf₂ (by decide) (by decide) (by decide),
+      localEWArg h (fun _ h ↦ h) hf₂ (by decide) (by decide) (by decide),
+      localEWArg h (fun _ h ↦ h) hf₂ (by decide) (by decide) (by decide)⟩
+  refine call_then hpc₂ hmul pre₂ fun st₃ hpc₃ hsp₃ hpost₃ ↦ ?_
+  obtain ⟨hO₃, hso₃, hsv₃⟩ := hpost₃
+  simp only [hD₂, hB₂, hX₂, NativeRustcVm.ewOf_of_ewAt hbeta₂, NativeRustcVm.ewOf_of_ewAt hAdd] at hO₃ hso₃
+  obtain ⟨l₃, hk₃⟩ := mulTail h hf₂ hT₂ hW₂ hsv₃ hsp₃ hso₃
+  exact startAt (hpc₃.trans (by rw [Nat.add_assoc]; rfl)) (cont _ l₃ hO₃ ((hk.trans kh).trans hk₃))
 
 end
-
 end NativeRustcVmX64.KeccakGkr.VerifyLayer

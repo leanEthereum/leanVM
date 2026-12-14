@@ -6,9 +6,9 @@ public import NativeRustcVmX64.Code.Vm.Kmul.Names
 /-!
 # `subspace_table`'s layer loop (x86-64)
 
-`inner`: a turn of the layer loop of turn `t` (`IInv t j` at `b15a`): word `t + j` squared and
-shifted by the last root (two `kmul`s, `b17` stores it); back at the head (`IInv t (j + 1)`) or,
-the layer done, at `b18a` (`PInv t`).
+`inner`: a turn of the layer loop of turn `t` (`IInv t j` at `b13a`): word `t + j` squared and
+shifted by the last root (two `kmul`s, `b15` stores it); back at the head (`IInv t (j + 1)`) or,
+the layer done, at `b16a` (`PInv t`).
 -/
 
 namespace NativeRustcVmX64.Whir.SubspaceTable
@@ -42,15 +42,15 @@ theorem set_patch {L : List UInt64} {c : Nat} {v : UInt64} (_hc : c < L.length) 
 
 variable [Host] {k : Nat}
 
-theorem hb15 (hp : Placed code k) : b15a.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b15Offset) ∧
-    b15b.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b15Offset + b15a.length) := by
-  have h := b15_in_code.trans hp.1 (by simp [b15])
-  rw [← List.take_append_drop 2 b15] at h
+theorem hb13 (hp : Placed code k) : b13a.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b13Offset) ∧
+    b13b.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b13Offset + b13a.length) := by
+  have h := b13_in_code.trans hp.1 (by simp [b13])
+  rw [← List.take_append_drop 2 b13] at h
   exact h.append
-theorem hb16 (hp : Placed code k) : b16.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b16Offset) :=
-  b16_in_code.trans hp.1 (by simp [b16])
-theorem hb17 (hp : Placed code k) : b17.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b17Offset) :=
-  b17_in_code.trans hp.1 (by simp [b17])
+theorem hb14 (hp : Placed code k) : b14.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b14Offset) :=
+  b14_in_code.trans hp.1 (by simp [b14])
+theorem hb15 (hp : Placed code k) : b15.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b15Offset) :=
+  b15_in_code.trans hp.1 (by simp [b15])
 
 omit [Host] in
 /-- Frame words from `8` on kept by a block ending in a call and the call. -/
@@ -69,9 +69,9 @@ theorem keepc [Labels] {m0 : MachineData} (hS : StackOk m0 subspaceTableStack) {
 theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
     (hksq : Spec (Labels.label NativeRustcVmX64.Vm.FieldKsquare.entryLabel) KsquarePre KsquarePost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {t j : Nat} {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b15Offset)) (hI : IInv m0 t j st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b15Offset) ∧ IInv m0 t (j + 1) s.data) ∨
-      (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b18Offset) ∧ PInv m0 t s.data)) st := by
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b13Offset)) (hI : IInv m0 t j st.data) :
+    Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b13Offset) ∧ IInv m0 t (j + 1) s.data) ∨
+      (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b16Offset) ∧ PInv m0 t s.data)) st := by
   have hpre' := hpre
   obtain ⟨hS, hout, _⟩ := hpre'
   obtain ⟨hF, -, hlek, -⟩ := stack_le
@@ -91,7 +91,7 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
   have htl : t ≤ muOf m0 := by omega
   have hpl := pairWords_len (tableAt (muOf m0) t)
   rw [tableAt_len' htl] at hpl
-  -- `b15a`: word `t + j`
+  -- `b13a`: word `t + j`
   have hrd : Readable st.data (fbOf m0 + BitVec.ofNat 64 (552 + 8 * (t + j))) 8 :=
     Readable.keep (Readable.sub (m := m0) ⟨hfmap, hfnw⟩ (by omega)) hfr.kept
   have hwf : (Env.ofMachine st.data [(fbOf m0 + BitVec.ofNat 64 (552 + 8 * (t + j)), 8)]).WF :=
@@ -99,13 +99,13 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
   have hm : Match (Env.ofMachine st.data [(fbOf m0 + BitVec.ofNat 64 (552 + 8 * (t + j)), 8)])
       stS st.data :=
     match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨by
-      show BinOp.apply .add .W64 (reg st.data .rbx) (reg st.data .r14) = _ + BitVec.ofInt 64 0
-      rw [add64, hI.rbx, hI.r14, addr_add, show BitVec.ofInt 64 0 = 0#64 from rfl,
+      show BinOp.apply .add .W64 (reg st.data .r14) (reg st.data .rbx) = _ + BitVec.ofInt 64 0
+      rw [add64, hI.r14, hI.rbx, addr_add, show BitVec.ofInt 64 0 = 0#64 from rfl,
         BitVec.add_zero]
       congr 2
       omega, trivial⟩
-  refine exec_at (hb15 hp).1 run_b15a hwf (by intro l h; cases h) hpc hm fun st1 hm1 hpc1 ↦ ?_
-  have hfr1 := hfr.of_block hm hm1 hwf rfl (after_eq run_b15a ▸ b15a_keeps)
+  refine exec_at (hb13 hp).1 run_b13a hwf (by intro l h; cases h) hpc hm fun st1 hm1 hpc1 ↦ ?_
+  have hfr1 := hfr.of_block hm hm1 hwf rfl (after_eq run_b13a ▸ b13a_keeps)
   have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf rfl
   have hv : (innerL (layerAt (muOf m0) t) t (t + j))[t + j]'(by omega) =
       (layerAt (muOf m0) t)[t + j]'(by omega) := innerL_getElem (by omega)
@@ -116,15 +116,15 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
     rw [addr_add] at h
     show (wordOf st.data.dmem (fbOf m0 + BitVec.ofNat 64 (552 + 8 * (t + j)) + BitVec.ofNat 64 0)).toBitVec = _
     rw [NativeRustcVm.addr_add_zero, NativeRustcVm.wordOf_of_wordAt h]
-  have e1 : ∀ R ∈ [Reg64.rbx, .rbp, .r14, .r15], reg st1.data R = reg st.data R := by
+  have e1 : ∀ R ∈ [Reg64.r14, .rbp, .rbx, .r15], reg st1.data R = reg st.data R := by
     intro R hR
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hR
     rcases hR with rfl | rfl | rfl | rfl <;> exact Match.reg_eq hm hm1 rfl rfl
-  -- `b15b`: `kmul(v, v)`
-  have hpc1' : st1.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b15Offset + b15a.length) := hpc1
-  have hwf2 := hfr1.wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b16Offset)).toBitVec) hS hF
-  refine exec_at (hb15 hp).2 run_b15b hwf2 (fun _ _ ↦ rfl) hpc1' hfr1.mid_match fun st2 hm2 hpc2 ↦ ?_
-  obtain ⟨hk2, hsp2, hw2⟩ := after_eq run_b15b ▸ b15b_call
+  -- `b13b`: `kmul(v, v)`
+  have hpc1' : st1.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b13Offset + b13a.length) := hpc1
+  have hwf2 := hfr1.wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b14Offset)).toBitVec) hS hF
+  refine exec_at (hb13 hp).2 run_b13b hwf2 (fun _ _ ↦ rfl) hpc1' hfr1.mid_match fun st2 hm2 hpc2 ↦ ?_
+  obtain ⟨hk2, hsp2, hw2⟩ := after_eq run_b13b ▸ b13b_call
   have hrsp2 := rsp_call hm2 hsp2
   have hleq : 848 + ksquareStack ≤ subspaceTableStack := by decide
   refine Frame.call hksq hfr1 hS hleq (L := 800) (by decide) hsl (out_one hout) hwf2
@@ -141,16 +141,16 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
       (kmul ((layerAt (muOf m0) t)[t + j]'(by omega)) ((layerAt (muOf m0) t)[t + j]'(by omega))).toBitVec := by
     rw [hax3, show reg st2.data .rdi = reg st1.data .r12 from hm2.regs .rdi _ rfl, hval,
       UInt64.ofBitVec_toBitVec, NativeVm.Model.ksquare_eq]
-  have e3 : ∀ R ∈ [Reg64.rbx, .rbp, .r12, .r14, .r15], reg st3.data R = reg st1.data R := by
+  have e3 : ∀ R ∈ [Reg64.r14, .rbp, .r12, .rbx, .r15], reg st3.data R = reg st1.data R := by
     intro R hR
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hR
     rcases hR with rfl | rfl | rfl | rfl | rfl <;>
       exact (hsv3.1 _ rfl).trans (Match.reg_eq hfr1.mid_match hm2 rfl rfl)
-  -- `b16`: `kmul(last, v)`
-  have hpc3' : st3.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b16Offset) := hpc3
-  have hwf4 := hfr3.wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b17Offset)).toBitVec) hS hF
-  refine exec_at (hb16 hp) run_b16 hwf4 (fun _ _ ↦ rfl) hpc3' hfr3.mid_match fun st4 hm4 hpc4 ↦ ?_
-  obtain ⟨hk4, hsp4, hw4⟩ := after_eq run_b16 ▸ b16_call
+  -- `b14`: `kmul(last, v)`
+  have hpc3' : st3.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b14Offset) := hpc3
+  have hwf4 := hfr3.wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b15Offset)).toBitVec) hS hF
+  refine exec_at (hb14 hp) run_b14 hwf4 (fun _ _ ↦ rfl) hpc3' hfr3.mid_match fun st4 hm4 hpc4 ↦ ?_
+  obtain ⟨hk4, hsp4, hw4⟩ := after_eq run_b14 ▸ b14_call
   have hrsp4 := rsp_call hm4 hsp4
   refine Frame.call hkmul hfr3 hS hlek (L := 800) (by decide) hsl (out_one hout) hwf4
     hfr3.mid_match hm4 hpc4 hk4 hsp4 (fun w hw ↦ ⟨(hw4 w hw).1, by have := (hw4 w hw).2; omega⟩)
@@ -169,14 +169,14 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
       UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec]
   have hr13 : reg st5.data .r13 = reg st3.data .rax :=
     (hsv5.1 .r13 rfl).trans (hm4.regs .r13 _ rfl)
-  have e5 : ∀ R ∈ [Reg64.rbx, .rbp, .r14], reg st5.data R = reg st.data R := by
+  have e5 : ∀ R ∈ [Reg64.r14, .rbp, .rbx], reg st5.data R = reg st.data R := by
     intro R hR
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hR
     rcases hR with rfl | rfl | rfl <;>
       exact (hsv5.1 _ rfl).trans ((Match.reg_eq hfr3.mid_match hm4 rfl rfl).trans
         ((e3 _ (by simp)).trans (e1 _ (by simp))))
-  -- `b17`: the word stored
-  have hpc5' : st5.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b17Offset) := hpc5
+  -- `b15`: the word stored
+  have hpc5' : st5.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b15Offset) := hpc5
   have hrd6 : Readable st5.data (fbOf m0 + BitVec.ofNat 64 (552 + 8 * (t + j))) 8 :=
     Readable.keep (Readable.sub (m := m0) ⟨hfmap, hfnw⟩ (by omega)) hfr5.kept
   have hwf6 : (Env.ofMachine st5.data [(fbOf m0 + BitVec.ofNat 64 (552 + 8 * (t + j)), 8)]).WF :=
@@ -184,13 +184,13 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
   have hm6 : Match (Env.ofMachine st5.data [(fbOf m0 + BitVec.ofNat 64 (552 + 8 * (t + j)), 8)])
       stS st5.data :=
     match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨by
-      show BinOp.apply .add .W64 (reg st5.data .rbx) (reg st5.data .r14) = _ + BitVec.ofInt 64 0
-      rw [add64, e5 .rbx (by simp), e5 .r14 (by simp), hI.rbx, hI.r14, addr_add,
+      show BinOp.apply .add .W64 (reg st5.data .r14) (reg st5.data .rbx) = _ + BitVec.ofInt 64 0
+      rw [add64, e5 .r14 (by simp), e5 .rbx (by simp), hI.r14, hI.rbx, addr_add,
         show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
       congr 2
       omega, trivial⟩
-  refine exec_at (hb17 hp) run_b17 hwf6 (by intro l h; cases h) hpc5' hm6 fun st6 hm7 hpc6 ↦ ?_
-  obtain ⟨⟨hk7, hw7⟩, hv7⟩ := after_eq run_b17 ▸ b17_write
+  refine exec_at (hb15 hp) run_b15 hwf6 (by intro l h; cases h) hpc5' hm6 fun st6 hm7 hpc6 ↦ ?_
+  obtain ⟨⟨hk7, hw7⟩, hv7⟩ := after_eq run_b15 ▸ b15_write
   have hfr6 : Fr m0 st6.data := hfr5.of_write hm6 hm7 hwf6 rfl hk7 (r := 0) rfl le_rfl hw7
     (fun p h ↦ .inr (inRange_stack_of hS hF (L := 800) (by decide) (by omega) h))
     (slot_not_in hS hF (by omega) (by omega) hsl)
@@ -227,17 +227,17 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
       (by rw [List.length_set]) (set_patch (by omega))
     · rw [addr_add]; exact hso7
     · rw [show i = 0 by omega, Nat.add_zero, addr_add]; exact hnew
-  have hr14' : reg st6.data .r14 = BitVec.ofNat 64 (8 * (j + 1)) := by
-    refine (hm7.regs .r14 _ rfl).trans ?_
-    rw [eval_add, eval_lit, eval_reg, Env.ofMachine_regs, show st5.data.regs.get64 .r14 = _ from
-      (e5 .r14 (by simp)).trans hI.r14, ← BitVec.ofNat_add]
+  have hrbx' : reg st6.data .rbx = BitVec.ofNat 64 (8 * (j + 1)) := by
+    refine (hm7.regs .rbx _ rfl).trans ?_
+    rw [eval_add, eval_lit, eval_reg, Env.ofMachine_regs, show st5.data.regs.get64 .rbx = _ from
+      (e5 .rbx (by simp)).trans hI.rbx, ← BitVec.ofNat_add]
     congr 1
     omega
   have hmu8 : 8 * (muOf m0 - t) < 2 ^ 64 := by omega
   simp only [PcOk] at hpc6
   rw [eval_not, eval_cmp_eq, eval_add, eval_lit, eval_reg, eval_reg, Env.ofMachine_regs,
     Env.ofMachine_regs, show st5.data.regs.get64 .rbp = _ from (e5 .rbp (by simp)).trans hI.rbp,
-    show st5.data.regs.get64 .r14 = _ from (e5 .r14 (by simp)).trans hI.r14, ← BitVec.ofNat_add,
+    show st5.data.regs.get64 .rbx = _ from (e5 .rbx (by simp)).trans hI.rbx, ← BitVec.ofNat_add,
     ofNat_beq hmu8 (by omega)] at hpc6
   obtain ⟨hT, hF6⟩ := Arrays.pc_cond hpc6
   have htn : Turn m0 st6.data := ⟨hfr6, kk (by omega) (by rw [hlw]; omega) hI.tn.out,
@@ -245,18 +245,18 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
   have htt := kk (by omega) (by rw [hlw]; omega) hI.tt
   have htl6 := kk (by omega) (by rw [hlw]; omega) hI.tl
   have htab := kk (by omega) (by rw [hpl]; omega) hI.table
-  have e6 : ∀ R ∈ [Reg64.rbx, .rbp, .r15], reg st6.data R = reg st.data R := by
+  have e6 : ∀ R ∈ [Reg64.r14, .rbp, .r15], reg st6.data R = reg st.data R := by
     intro R hR
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hR
     rcases hR with rfl | rfl | rfl
-    · exact (Match.reg_eq hm6 hm7 rfl rfl).trans (e5 .rbx (by simp))
+    · exact (Match.reg_eq hm6 hm7 rfl rfl).trans (e5 .r14 (by simp))
     · exact (Match.reg_eq hm6 hm7 rfl rfl).trans (e5 .rbp (by simp))
     · exact (Match.reg_eq hm6 hm7 rfl rfl).trans ((hsv5.1 .r15 rfl).trans
         ((Match.reg_eq hfr3.mid_match hm4 rfl rfl).trans ((e3 .r15 (by simp)).trans
           (e1 .r15 (by simp)))))
   by_cases hlast : t + j + 1 = muOf m0
   · refine .done _ (.inr ⟨(hF6 (by rw [Bool.not_eq_true', decide_eq_false_iff_not, not_not]; omega)),
-      htn, by omega, htt, htl6, ?_, htab, (e6 .rbx (by simp)).trans hI.rbx⟩)
+      htn, by omega, htt, htl6, ?_, htab, (e6 .r14 (by simp)).trans hI.r14⟩)
     rw [layerAt, ← innerL_end, hll]
     rw [← hlast] at hlay6 ⊢
     exact hlay6
@@ -264,8 +264,8 @@ theorem inner (hp : Placed code k) (hkmul : Spec (Labels.label NativeRustcVmX64.
         (innerL (layerAt (muOf m0) t) t (t + (j + 1))) := by
       rw [show t + (j + 1) = t + j + 1 by omega]; exact hlay6
     refine .done _ (.inl ⟨(hT (by rw [Bool.not_eq_true', decide_eq_false_iff_not]; omega)).trans
-      (hp.label NativeRustcVmX64.Vm.SubspaceTable.label_14_at), htn, by omega, htt, htl6, hlay6', htab, (e6 .rbx (by simp)).trans hI.rbx,
-      (e6 .rbp (by simp)).trans hI.rbp, hr14', (e6 .r15 (by simp)).trans hI.r15⟩)
+      (hp.label NativeRustcVmX64.Vm.SubspaceTable.label_11_at), htn, by omega, htt, htl6, hlay6', htab, (e6 .r14 (by simp)).trans hI.r14,
+      (e6 .rbp (by simp)).trans hI.rbp, hrbx', (e6 .r15 (by simp)).trans hI.r15⟩)
 
 end
 

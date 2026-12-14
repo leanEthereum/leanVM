@@ -50,12 +50,12 @@ theorem inStk (L : Lay m0 a) {q : BitVec 64} :
 /-- **What the function may change**, as numbers. -/
 theorem chg_iff (L : Lay m0 a) {q : BitVec 64} : Chg m0 q ↔
     ((outQ m0).toNat ≤ q.toNat ∧ q.toNat < (outQ m0).toNat + 48) ∨
-    ((tQ m0).toNat ≤ q.toNat ∧ q.toNat < (tQ m0).toNat + 688) ∨
-    ((mwQ m0).toNat ≤ q.toNat ∧ q.toNat < (mwQ m0).toNat + 20240) ∨
+    ((tQ m0).toNat ≤ q.toNat ∧ q.toNat < (tQ m0).toNat + 728) ∨
+    ((mwQ m0).toNat ≤ q.toNat ∧ q.toNat < (mwQ m0).toNat + 19888) ∨
     ((rspOf m0).toNat - 1184 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat) := by
   unfold Chg
-  rw [show rowsBytes = 48 from rfl, show tstateBytes = 688 from rfl,
-    show merkleBytes = 20240 from rfl, inR L.nwO, inR L.nwT, inR L.nwM, inStk L]
+  rw [show rowsBytes = 48 from rfl, show tstateBytes = 728 from rfl,
+    show merkleBytes = 19888 from rfl, inR L.nwO, inR L.nwT, inR L.nwM, inStk L]
 
 /-- The round constants' bytes: never changed. -/
 theorem not_chg_rc (L : Lay m0 a) {q : BitVec 64} (hq : Chg m0 q) :

@@ -11,17 +11,18 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 
 @[expose] public section
 
-abbrev entryS : SState := init [280] [(.rsp, .ptr 0 272)]
-abbrev midS : SState := init [280] [(.rsp, .ptr 0 8)]
+abbrev entryS : SState := init [456] [(.rsp, .ptr 0 448)]
+abbrev midS : SState := init [456] [(.rsp, .ptr 0 8)]
 
-/-- The caller's five stack arguments are just above our return address. -/
+/-- The caller's stack arguments are just above our return address. -/
 def argsS (rest : List Nat) (aliases : List (Sym × Nat × Int)) : SState :=
-  init (280 :: 40 :: rest) [(.rsp, .ptr 0 8)] [] []
-    ((List.range 5).map (fun i ↦ (Sym.ptr 0 ((280 + 8 * i : Nat) : Int), 1, ((8 * i : Nat) : Int))) ++ aliases)
+  init (456 :: 24 :: rest) [(.rsp, .ptr 0 8)] [] []
+    ((List.range 3).map (fun i ↦ (Sym.ptr 0 ((456 + 8 * i : Nat) : Int), 1, ((8 * i : Nat) : Int))) ++ aliases)
 
-abbrev inputMulS : SState := { argsS [16] [(.reg .rbp, 2, 0)] with roRegions := [1, 2] }
+abbrev inputMulS : SState :=
+  { argsS [24, 24] [(.reg .rbx, 2, 0), (.reg .rbp, 3, 0)] with roRegions := [1, 2, 3] }
 
-abbrev outS : SState := init [280, 1608] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]
+abbrev outS : SState := argsS [2408] [(.load 1 16 8, 2, 0)]
 
 /-- Only frame writes, all below the return address. -/
 def FrameOnly (S : SState) : Prop := ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ F
@@ -31,24 +32,21 @@ end
 set_option Elab.async false
 
 sym_block run_b0 := exec b0 entryS
-sym_block run_b1 := exec b1 midS
+sym_block run_b1 := exec b1 inputMulS
 sym_block run_b2 := exec b2 midS
-sym_block run_b3 := exec b3 (argsS [] [])
-sym_block run_b4 := exec b4 inputMulS
-sym_block run_b5 := exec b5 (argsS [] [])
-sym_block run_b6 := exec b6 outS
-sym_block run_b7 := exec b7 midS
-sym_block run_b8 := exec b8 midS
-sym_block run_b9 := exec b9 midS
-sym_block run_b20 := exec b20 midS
-sym_block run_b21 := exec b21 midS
+sym_block run_b3 := exec b3 outS
+sym_block run_b4 := exec b4 midS
+sym_block run_b5 := exec b5 midS
+sym_block run_b6 := exec b6 midS
+sym_block run_b35 := exec b35 midS
+sym_block run_b36 := exec b36 midS
 
 public theorem b0_ok : ProOk F 0 slots (after b0 entryS) = true ∧ FrameOnly (after b0 entryS) := by
   unfold FrameOnly
   decide +kernel
 
-public theorem b21_ok : EpiOk F slots (after b21 midS) = true ∧ (after b21 midS).mem = [] ∧
-    (after b21 midS).reg .rax = some (.un .trunc .W32 (.reg .r12)) := by
+public theorem b36_ok : EpiOk F slots (after b36 midS) = true ∧ (after b36 midS).mem = [] ∧
+    (after b36 midS).reg .rax = some (.reg .rax) := by
   decide +kernel
 
 end NativeRustcVmX64.KeccakGkr.KeccakOpen

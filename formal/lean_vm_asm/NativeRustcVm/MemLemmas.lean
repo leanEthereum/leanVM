@@ -17,7 +17,7 @@ What contracts and proofs of `rustc/vm`'s functions read `NativeRustcVm.Mem`'s p
 - arrays of fixed-size elements (`BytesAt d a (xs.flatMap f)`, each `f x` of `k` bytes): an
   element at `a + k i` (`BytesAt.flatMap_getElem`), from its elements
   (`bytesAt_flatMap_of_getElem`), one element written (`BytesAt.flatMap_set`); instantiated for
-  words (`WordsAt`, eight bytes) and `E` elements (`EWsAt`, sixteen bytes);
+  words (`WordsAt`, eight bytes) and `E` elements (`EWsAt`, 24 bytes);
 - `Region`, `Disjoint`, `InAny` unfolded on lists;
 - the word view: `wordView d a = some w` exactly where `WordAt d a.toBitVec w`
   (`wordView_eq_some_iff`).
@@ -453,13 +453,13 @@ end Arrays
 theorem length_wordBytes (w : UInt64) : (wordBytes w).length = 8 := by
   simp [wordBytes, LeanVM.Protocol.KeccakHash.wordBytes]
 
-theorem length_ewBytes (x : EW) : (ewBytes x).length = 16 := by
+theorem length_ewBytes (x : EW) : (ewBytes x).length = 24 := by
   simp [ewBytes, length_wordBytes]
 
 theorem length_wordsBytes (ws : List UInt64) : (ws.flatMap wordBytes).length = 8 * ws.length :=
   length_flatMap_const length_wordBytes ws
 
-theorem length_ewsBytes (xs : List EW) : (xs.flatMap ewBytes).length = 16 * xs.length :=
+theorem length_ewsBytes (xs : List EW) : (xs.flatMap ewBytes).length = 24 * xs.length :=
   length_flatMap_const length_ewBytes xs
 
 /-- The number of a word's bytes is the word. -/
@@ -538,51 +538,65 @@ theorem WordsAt.set {d d' : Mem 64} {a : BitVec 64} {ws : List UInt64} {i : Nat}
   BytesAt.flatMap_set length_wordBytes h hw hs hi ha
 
 theorem ewAt_iff {d : Mem 64} {a : BitVec 64} {x : EW} :
-    EWAt d a x ↔ WordAt d a x.c0 ∧ WordAt d (a + BitVec.ofNat 64 8) x.c1 := by
-  rw [EWAt, ewBytes, bytesAt_append_iff, length_wordBytes]; rfl
+    EWAt d a x ↔ WordAt d a x.c0 ∧ WordAt d (a + BitVec.ofNat 64 8) x.c1 ∧
+      WordAt d (a + BitVec.ofNat 64 16) x.c2 := by
+  unfold EWAt ewBytes WordAt
+  rw [bytesAt_append_iff, length_wordBytes, bytesAt_append_iff, length_wordBytes, addr_add_add]
+
+/-- The first limb of an element starts at the element's address. -/
+theorem EWAt.limb0 {d : Mem 64} {a : BitVec 64} {x : EW} (h : EWAt d a x) :
+    WordAt d a x.c0 := (ewAt_iff.mp h).1
+
+/-- The second limb of an element starts eight bytes after the first. -/
+theorem EWAt.limb1 {d : Mem 64} {a : BitVec 64} {x : EW} (h : EWAt d a x) :
+    WordAt d (a + BitVec.ofNat 64 8) x.c1 := (ewAt_iff.mp h).2.1
+
+/-- The third limb of an element starts sixteen bytes after the first. -/
+theorem EWAt.limb2 {d : Mem 64} {a : BitVec 64} {x : EW} (h : EWAt d a x) :
+    WordAt d (a + BitVec.ofNat 64 16) x.c2 := (ewAt_iff.mp h).2.2
 
 theorem EWAt.mapped {d : Mem 64} {a : BitVec 64} {x : EW} (h : EWAt d a x) :
-    Mapped d a 16 := length_ewBytes x ▸ BytesAt.mapped h
+    Mapped d a 24 := length_ewBytes x ▸ BytesAt.mapped h
 
 theorem ewsAt_nil (d : Mem 64) (a : BitVec 64) : EWsAt d a [] := BytesAt.nil _ _
 
 theorem ewsAt_cons_iff {d : Mem 64} {a : BitVec 64} {x : EW} {xs : List EW} :
-    EWsAt d a (x :: xs) ↔ EWAt d a x ∧ EWsAt d (a + BitVec.ofNat 64 16) xs :=
+    EWsAt d a (x :: xs) ↔ EWAt d a x ∧ EWsAt d (a + BitVec.ofNat 64 24) xs :=
   bytesAt_flatMap_cons_iff length_ewBytes
 
 theorem ewsAt_append_iff {d : Mem 64} {a : BitVec 64} {xs ys : List EW} :
     EWsAt d a (xs ++ ys) ↔
-      EWsAt d a xs ∧ EWsAt d (a + BitVec.ofNat 64 (16 * xs.length)) ys :=
+      EWsAt d a xs ∧ EWsAt d (a + BitVec.ofNat 64 (24 * xs.length)) ys :=
   bytesAt_flatMap_append_iff length_ewBytes
 
 theorem ewsAt_singleton_iff {d : Mem 64} {a : BitVec 64} {x : EW} :
     EWsAt d a [x] ↔ EWAt d a x := by
   simp [EWsAt, EWAt]
 
-/-- **Element `i`** of the `E` elements from `a` is at `a + 16 i`. -/
+/-- **Element `i`** of the `E` elements from `a` is at `a + 24 i`. -/
 theorem EWsAt.getElem {d : Mem 64} {a : BitVec 64} {xs : List EW} (h : EWsAt d a xs)
-    {i : Nat} (hi : i < xs.length) : EWAt d (a + BitVec.ofNat 64 (16 * i)) xs[i] :=
+    {i : Nat} (hi : i < xs.length) : EWAt d (a + BitVec.ofNat 64 (24 * i)) xs[i] :=
   BytesAt.flatMap_getElem length_ewBytes h hi
 
 theorem ewsAt_iff {d : Mem 64} {a : BitVec 64} {xs : List EW} :
-    EWsAt d a xs ↔ ∀ i (hi : i < xs.length), EWAt d (a + BitVec.ofNat 64 (16 * i)) xs[i] :=
+    EWsAt d a xs ↔ ∀ i (hi : i < xs.length), EWAt d (a + BitVec.ofNat 64 (24 * i)) xs[i] :=
   bytesAt_flatMap_iff length_ewBytes
 
 theorem EWsAt.take {d : Mem 64} {a : BitVec 64} {xs : List EW} (h : EWsAt d a xs)
     (j : Nat) : EWsAt d a (xs.take j) := BytesAt.flatMap_take length_ewBytes h j
 
 theorem EWsAt.drop {d : Mem 64} {a : BitVec 64} {xs : List EW} (h : EWsAt d a xs)
-    (j : Nat) : EWsAt d (a + BitVec.ofNat 64 (16 * j)) (xs.drop j) :=
+    (j : Nat) : EWsAt d (a + BitVec.ofNat 64 (24 * j)) (xs.drop j) :=
   BytesAt.flatMap_drop length_ewBytes h j
 
 theorem EWsAt.mapped {d : Mem 64} {a : BitVec 64} {xs : List EW} (h : EWsAt d a xs) :
-    Mapped d a (16 * xs.length) := BytesAt.flatMap_mapped length_ewBytes h
+    Mapped d a (24 * xs.length) := BytesAt.flatMap_mapped length_ewBytes h
 
 /-- **An `E` element stored** over element `i`. -/
 theorem EWsAt.set {d d' : Mem 64} {a : BitVec 64} {xs : List EW} {i : Nat} {x : EW}
-    (h : EWsAt d a xs) (hx : EWAt d' (a + BitVec.ofNat 64 (16 * i)) x)
-    (hs : SameOutside d d' (InRange (a + BitVec.ofNat 64 (16 * i)) 16)) (hi : i < xs.length)
-    (ha : NoWrap a (16 * xs.length)) : EWsAt d' a (xs.set i x) :=
+    (h : EWsAt d a xs) (hx : EWAt d' (a + BitVec.ofNat 64 (24 * i)) x)
+    (hs : SameOutside d d' (InRange (a + BitVec.ofNat 64 (24 * i)) 24)) (hi : i < xs.length)
+    (ha : NoWrap a (24 * xs.length)) : EWsAt d' a (xs.set i x) :=
   BytesAt.flatMap_set length_ewBytes h hx hs hi ha
 
 /-! ## Regions -/

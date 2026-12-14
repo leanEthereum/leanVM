@@ -38,11 +38,12 @@ public section
 variable {layout : LayoutW} {cs : Array ColumnClaimW}
 
 theorem ew_add_comm' (a b : EW) : a + b = b + a := by
-  show (⟨a.c0 ^^^ b.c0, a.c1 ^^^ b.c1⟩ : EW) = ⟨b.c0 ^^^ a.c0, b.c1 ^^^ a.c1⟩
-  rw [UInt64.xor_comm a.c0, UInt64.xor_comm a.c1]
+  show (⟨a.c0 ^^^ b.c0, a.c1 ^^^ b.c1, a.c2 ^^^ b.c2⟩ : EW) =
+    ⟨b.c0 ^^^ a.c0, b.c1 ^^^ a.c1, b.c2 ^^^ a.c2⟩
+  rw [UInt64.xor_comm a.c0, UInt64.xor_comm a.c1, UInt64.xor_comm a.c2]
 
 theorem ew_zero_add (a : EW) : 0 + a = a := by
-  show (⟨0 ^^^ a.c0, 0 ^^^ a.c1⟩ : EW) = a
+  show (⟨0 ^^^ a.c0, 0 ^^^ a.c1, 0 ^^^ a.c2⟩ : EW) = a
   simp
 
 theorem size_stackClaims (target : EW) (point coefficients : Array EW) (z : Array EW)

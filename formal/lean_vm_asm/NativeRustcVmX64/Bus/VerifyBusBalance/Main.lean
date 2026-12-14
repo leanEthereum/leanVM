@@ -1,31 +1,34 @@
 module
 
-public import NativeRustcVmX64.Bus.VerifyBusBalance.Head
+public import NativeRustcVmX64.Bus.VerifyBusBalance.Challenges
+public import NativeRustcVmX64.Bus.VerifyBusBalance.ClaimsPre
+public import NativeRustcVmX64.Bus.VerifyBusBalance.Fp
+public import NativeRustcVmX64.Bus.VerifyBusBalance.Push
 public import NativeRustcVmX64.Code.Vm.AccumulateSide.Names
-public import NativeRustcVmX64.Code.Vm.BitLength.Names
 public import NativeRustcVmX64.Code.Vm.BufEW63Extend.Names
 public import NativeRustcVmX64.Code.Vm.BufEW67Extend.Names
 public import NativeRustcVmX64.Code.Vm.BusLayout.Names
 public import NativeRustcVmX64.Code.Vm.BytecodeShare.Names
+public import NativeRustcVmX64.Code.Vm.Fingerprints.Names
+public import NativeRustcVmX64.Code.Vm.IndexMleFrom.Names
 public import NativeRustcVmX64.Code.Vm.Kpow.Names
 public import NativeRustcVmX64.Code.Vm.Memcpy.Names
+public import NativeRustcVmX64.Code.Vm.Memset.Names
 public import NativeRustcVmX64.Code.Vm.PushClaim.Names
 public import NativeRustcVmX64.Code.Vm.SpongeWSqueeze.Names
-public import NativeRustcVmX64.Code.Vm.TStateGrind.Names
 public import NativeRustcVmX64.Code.Vm.TStateReadScalar.Names
 public import NativeRustcVmX64.Code.Vm.TStateReadScalars.Names
 public import NativeRustcVmX64.Code.Vm.TStateSampleChallenges.Names
 public import NativeRustcVmX64.Code.Vm.VerifyBusBalance.Names
-public import NativeRustcVmX64.Code.Vm.VerifyBusBalanceClosure0.Names
 public import NativeRustcVmX64.Code.Vm.VerifyGkrGrandProducts.Names
 
 /-!
 # `verify_bus_balance` (x86-64)
 
-The three layouts (`head_spec`), the grind, the challenges and the GKR walk (`grind_spec`), the
-scalars and the claims (`scal_spec`, `claimsA_spec`, `claimsB_spec`), the bytecode share and its
-point into the bus (`share_spec`), the three sides (`push_spec`, `pull_spec`, `count_spec`), the point and the totals
-(`tail_spec`): `verifyBusBalance_spec`.
+The three layouts (`head_spec`) precede challenge sampling and the GKR walk (`challenges_spec`).
+After the scalar reads, five claims and the bytecode share (`scal_spec`), the machine evaluates
+the indices (`fp_spec`) and accumulates the three sides (`push_spec`). The accumulations reuse
+the private scratch form in `BusW`.
 -/
 
 namespace NativeRustcVmX64.Bus.VerifyBusBalance
@@ -42,8 +45,7 @@ variable [Host] {k : Nat}
 theorem verifyBusBalance_spec (hp : Placed code k)
     (hbl : ∀ L bl, Spec (Labels.label NativeRustcVmX64.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
     (hmc : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hbit : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
-    (hgr : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
+    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hsc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
       (SampleChallengesPost a s))
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
@@ -57,16 +59,20 @@ theorem verifyBusBalance_spec (hp : Placed code k)
     (hext67 : Spec (Labels.label NativeRustcVmX64.Vm.BufEW67Extend.entryLabel) (BufEWExtendPre 67)
       (BufEWExtendPost 67))
     (hkp : Spec (Labels.label NativeRustcVmX64.Vm.Kpow.entryLabel) KpowPre KpowPost)
-    (hfc : Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalanceClosure0.entryLabel) FpClosurePre FpClosurePost)
+    (him : Spec (Labels.label NativeRustcVmX64.Vm.IndexMleFrom.entryLabel) IndexMleFromPre IndexMleFromPost)
+    (hfp : Spec (Labels.label NativeRustcVmX64.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost)
     (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel)
       (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL))
     (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63)) :
     ∀ a s L, Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel) (VerifyBusBalancePre a s L)
       (VerifyBusBalancePost a s L) := by
   intro a s0 L m0 h
-  rw [show Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b0Offset) from hp.label NativeRustcVmX64.Vm.VerifyBusBalance.entry_at]
-  exact head_spec hp h hbl hmc fun _ A ↦ grind_spec hp h hmc hbit (hgr a) (hsc a) hsq (hgkr a)
-    (fun _ _ _ _ _ _ A' ↦ scal_spec hp h (hrss a) (hrs a) hpc (hbs a) hext67 hkp hfc hacc hext A') A
+  rw [hp.label NativeRustcVmX64.Vm.VerifyBusBalance.entry_at]
+  refine head_spec hp h hbl hmc fun _ A ↦ ?_
+  refine challenges_spec hp h hmc hms (hsc a) hsq (hgkr a) (fun _ _ _ _ _ _ A' ↦ ?_) A
+  refine scal_spec hp h (hrss a) (hrs a) hpc (hbs a) hext67 ?_ A'
+  intro _ _ _ _ _ _ _ _ _ _ _ _ A''
+  exact fp_spec hp h him hkp A'' (fun _ A''' ↦ push_spec hp h hfp hacc hext A''')
 
 end
 

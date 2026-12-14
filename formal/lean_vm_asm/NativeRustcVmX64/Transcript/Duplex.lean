@@ -38,18 +38,18 @@ theorem duplex_spec (hp : Placed code k)
   set p := reg m0 .rdi with hpdef
   have hn : duplexStack ≤ (rspOf m0).toNat := hst.1
   have h8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hst.2.1
-  have hnw' : p.toNat + 328 ≤ 2 ^ 64 := hnw
+  have hnw' : p.toNat + 368 ≤ 2 ^ 64 := hnw
   have hfnw := frame_noWrap (F := 16) hst (by decide)
-  have hapF : NativeRustcVm.Apart p 328 (stackBelow m0 16) (16 + 8) :=
+  have hapF : NativeRustcVm.Apart p 368 (stackBelow m0 16) (16 + 8) :=
     apart_frame hapS hn (by decide)
-  have hpF : ∀ q, NativeRustcVm.InRange p 328 q →
+  have hpF : ∀ q, NativeRustcVm.InRange p 368 q →
       ¬ NativeRustcVm.InRange (stackBelow m0 16) (16 + 8) q :=
     fun q hq ↦ not_inRange_of_apart hapF hnw hfnw hq
   have hrcF : NativeRustcVm.Apart rcAddr 192 (stackBelow m0 16) (16 + 8) :=
     apart_frame hrc.2.2 hn (by decide)
   have hrcnw : NativeRustcVm.NoWrap rcAddr 192 := hrc.2.1
   -- `b0`: the prologue, `call duplex_input`.
-  have hwf0 := frame_wf (m0 := m0) (d := m0) (F := 16) (rest := [(p, 328)]) (vars := fun _ ↦ 0)
+  have hwf0 := frame_wf (m0 := m0) (d := m0) (F := 16) (rest := [(p, 368)]) (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SpongeWDuplex.b0Offset + b0.length)).toBitVec)
     ⟨frame_mapped hst (by decide), hfnw⟩
     (by
@@ -115,10 +115,10 @@ theorem duplex_spec (hp : Placed code k)
     exact (hs3 _ (hnF hq)).trans ((hs2 _ fun h ↦ not_inRange_of_apart (Apart.symm' hapR) hrcnw
       hnw hq h).trans (hs1 _ (hnF hq)))
   have hap200 : NativeRustcVm.Apart p 200 (stackBelow m0 duplexStack) (duplexStack + 8) := by
-    have h : NativeRustcVm.Apart p 328 (stackBelow m0 duplexStack) (duplexStack + 8) := hapS
+    have h : NativeRustcVm.Apart p 368 (stackBelow m0 duplexStack) (duplexStack + 8) := hapS
     unfold NativeRustcVm.Apart at h ⊢; omega
   have hapR200 : NativeRustcVm.Apart p 200 rcAddr 192 := by
-    have h : NativeRustcVm.Apart p 328 rcAddr 192 := hapR
+    have h : NativeRustcVm.Apart p 368 rcAddr 192 := hapR
     unfold NativeRustcVm.Apart at h ⊢; omega
   have hgot3 := got_keep hgot hst (writes := [(p, spongeBytes)])
     (by simp [p]) (by intro b hb; obtain rfl := List.mem_singleton.mp hb; exact hnw)
@@ -163,12 +163,12 @@ theorem duplex_spec (hp : Placed code k)
     refine agree_of_sameOutside (R := fun q ↦
       NativeRustcVm.InRange (stackBelow st3.data keccakFStack) keccakFStack q) hnw
       (fun q hq h ↦ ?_) (SameOutside.mono hs4 fun q hq ↦ ?_)
-    · have h' : NativeRustcVm.Apart (stackBelow m0 duplexStack) duplexStack p 328 := by
-        have h0 : NativeRustcVm.Apart p 328 (stackBelow m0 duplexStack) (duplexStack + 8) := hapS
+    · have h' : NativeRustcVm.Apart (stackBelow m0 duplexStack) duplexStack p 368 := by
+        have h0 : NativeRustcVm.Apart p 368 (stackBelow m0 duplexStack) (duplexStack + 8) := hapS
         unfold NativeRustcVm.Apart at h0 ⊢; omega
       exact not_inRange_of_apart h' hstnw hnw (hcal q hq).1 h
     · rcases hq with hq | hq
-      · obtain ⟨j, hj, hw, rfl⟩ := touch_of_inRange (b := p) (o := 0) (n := 200) (N := 328) hnw
+      · obtain ⟨j, hj, hw, rfl⟩ := touch_of_inRange (b := p) (o := 0) (n := 200) (N := 368) hnw
           (by decide) (by rwa [off_zero])
         exact Or.inl ⟨j, hj, by omega, rfl⟩
       · exact Or.inr hq
@@ -178,7 +178,7 @@ theorem duplex_spec (hp : Placed code k)
     hsp2'.with_state hA4 (hkw _ hsp2'.state)
   -- `b2`: the count zeroed, the epilogue.
   have hX4 : reg st4.data .rbx = p := (hsv4.1 .rbx rfl).trans hX3'
-  have hwf4 := frame_wf (m0 := m0) (d := st4.data) (F := 16) (rest := [(p, 328)])
+  have hwf4 := frame_wf (m0 := m0) (d := st4.data) (F := 16) (rest := [(p, 368)])
     (vars := fun _ ↦ 0) (ret := 0)
     ⟨Mapped.keeps (frame_mapped hst (by decide)) hf4.kept, hfnw⟩
     (by
@@ -194,14 +194,14 @@ theorem duplex_spec (hp : Placed code k)
   obtain ⟨hepi, hw5, hws5⟩ := after_eq run_b2 ▸ ok_b2
   obtain ⟨hsv5, hrsp5⟩ := Frame.epilogue hf4 hwf4 hm5 hepi
   have hs5 := sameOutside_touch hwf4 hm5 (r := 1) rfl (by decide) hws5
-  have hA5 : Agree st4.data.dmem st5.data.dmem p spongeBytes (fun j ↦ 200 ≤ j ∧ j < 304) :=
+  have hA5 : Agree st4.data.dmem st5.data.dmem p spongeBytes (fun j ↦ 200 ≤ j ∧ j < 336) :=
     (agree_of_sameOutside (R := fun _ ↦ False) hnw (fun _ h ↦ h.elim)
       (SameOutside.mono hs5 fun _ h ↦ Or.inl h)).mono fun j h ↦ by omega
   simp only [PcOk] at hpc5
   refine .done _ ⟨by rw [hpc5]; exact hf4.load_ret hst (by decide), hrsp5, ?_, ?_, hsv5⟩
-  · have hw296 := wordAt_write hm5 (r := 1) (o := 296) (b := p) (sz := 328) rfl (by decide) hw5
-    have hw0 : NativeRustcVm.WordAt st5.data.dmem (off p 296)
-        (#[] : Array (EW × UInt64)).size.toUInt64 := hw296
+  · have hw328 := wordAt_write hm5 (r := 1) (o := 328) (b := p) (sz := 368) rfl (by decide) hw5
+    have hw0 : NativeRustcVm.WordAt st5.data.dmem (off p 328)
+        (#[] : Array (EW × UInt64)).size.toUInt64 := hw328
     have hle0 : (#[] : Array (EW × UInt64)).size ≤ 4 := Nat.zero_le _
     rw [duplex_eq]
     exact hsp4.with_pending hA5 hle0 hw0 nofun

@@ -66,7 +66,7 @@ theorem gG_succ {p b : Nat} (hp : p < 8) (hb : b < 8) :
   rfl
 
 theorem gG_zero {b : Nat} (hb : b < 8) :
-    gG m0 0 b = NativeRustcVm.ewOf m0.dmem (gA m0 + BitVec.ofNat 64 (16 * b)) := by
+    gG m0 0 b = NativeRustcVm.ewOf m0.dmem (gA m0 + BitVec.ofNat 64 (24 * b)) := by
   unfold gG rc
   rw [rcAt_zero]
   simp only

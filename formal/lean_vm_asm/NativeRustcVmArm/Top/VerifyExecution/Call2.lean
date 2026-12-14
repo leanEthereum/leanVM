@@ -11,8 +11,9 @@ public import NativeRustcVmArm.Code.Vm.VerifyBusBalance.Names
 public import NativeRustcVmArm.Code.Vm.VerifyStackedOpening.Names
 public import NativeRustcVmArm.Code.Vm.ProgramEvaluate.Names
 import NativeVm.Equiv.Stack
-import NativeRustcVmArm.Whir.NextLevel.Head
+import NativeRustcVmArm.Whir.OpenOk
 public import NativeRustcVmArm.Top.VerifyExecution.Call4
+public import NativeRustcVmArm.Spec.Layout
 
 /-!
 # `verify_execution`: the stack's commitment and its out-of-domain sample
@@ -48,8 +49,8 @@ structure Rest : Prop where
     (PublicInputPhasePre a s layout pub cs) (PublicInputPhasePost a s layout pub cs)
   hkp : ∀ a s layout evals, Spec (Labels.label NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
     (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals)
-  hrs : ∀ a s point, Spec (Labels.label NativeRustcVmArm.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
-    (RingSwitchPost a s point)
+  hrs : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.RingSwitch.entryLabel) (RingSwitchPre a s)
+    (RingSwitchPost a s)
   hvso : ∀ a s layout target coefficients point slices cs z value,
     Spec (Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.entryLabel)
       (VerifyStackedOpeningPre a s layout target coefficients point slices cs z value)
@@ -80,7 +81,7 @@ private theorem commitmentOpenOk {a : Region} {s s' : TState} {logN lanes rate :
       change (readCommitment (logN - l.fold + l.logInvRate) (2 ^ l.fold) lanes).run s =
         some (u, s') at hr
       cases u
-      exact NativeRustcVmArm.Whir.NextLevel.readCommitment_open
+      exact NativeRustcVmArm.Whir.readCommitment_open
         (by rw [hf]; decide) hr ho
 
 /-- **The out-of-domain sample**, from `b4`: the function returns the walk's rest. -/
@@ -95,7 +96,7 @@ theorem call3 (hp : Placed code k) (hR : Rest)
     (hop : OpenOk a s) (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L) (hsl : L.stackLog ≤ 30)
     (hvc : (L.placement memory0).variableCount ≤ 30) (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0) :
     Eventually (step1 Host.exe) (Done a m0 ((walkOod (progOf m0 m0.regs.X1 m0.regs.X2) P L rate).run s)) st := by
-  have hN : readOodStack ≤ 18288 := by decide
+  have hN : readOodStack ≤ 17984 := by decide
   obtain ⟨hwf, hm⟩ := h.env g
   refine exec_at (hb4 hp) run_b4 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   have hk := call_keeps b4 (by simp)
@@ -105,33 +106,33 @@ theorem call3 (hp : Placed code k) (hR : Rest)
     have := hm1.regs .X0 _ rfl
     rw [← h22]; exact this
   have r1 : st1.data.regs.X1 = st.data.regs.X25 := UInt64.toBitVec_inj.mp (hm1.regs .X1 _ rfl)
-  have r2 : st1.data.regs.X2.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 4784 := by
+  have r2 : st1.data.regs.X2.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 4952 := by
     have := hm1.regs .X2 _ rfl
     rw [eval_ptrW] at this; exact this
   have k22 : st1.data.regs.X22 = st.data.regs.X22 := UInt64.toBitVec_inj.mp (hm1.regs .X22 _ rfl)
   have k23 : st1.data.regs.X23 = st.data.regs.X23 := UInt64.toBitVec_inj.mp (hm1.regs .X23 _ rfl)
   have k24 : st1.data.regs.X24 = st.data.regs.X24 := UInt64.toBitVec_inj.mp (hm1.regs .X24 _ rfl)
-  have k26 : st1.data.regs.X26 = 4784 := UInt64.toBitVec_inj.mp (hm1.regs .X26 _ rfl)
+  have k26 : st1.data.regs.X26 = 4952 := UInt64.toBitVec_inj.mp (hm1.regs .X26 _ rfl)
   rw [← hd1] at hts hL
   have hpre : ReadOodPre a s st1.data := by
     unfold ReadOodPre
     simp only [r0, r2]
     exact ⟨h1.stackOk g hN, (h1.rodataAt g hN).rcAt, hts, h1.tstateOk g hN,
-      by rw [r1, h25]; exact hsl, h1.outOk g (o := 4784) (n := eqClaimBytes) (by decide) (by decide) hN⟩
+      by rw [r1, h25]; exact hsl, h1.outOk g (o := 4952) (n := eqClaimBytes) (by decide) (by decide) hN⟩
   refine call_then hpc1 (hro a s) hpre fun st2 hpc2 hpost ↦ ?_
   obtain ⟨hx0, hres, hch, hsv⟩ := hpost
   simp only [r0, r1, r2, h25] at hres hch hx0
   have h2 : At m0 st2.data := h1.call g hch hsv fun q hq ↦ by
     rcases hq with hq | hq | hq
-    · exact wr_w g (o := 4784) (n := eqClaimBytes) (by decide) (by decide) hq
+    · exact wr_w g (o := 4952) (n := eqClaimBytes) (by decide) (by decide) hq
     · exact wr_t g hq
     · exact wr_stk h1 g hN hq
-  have hsW : ∀ {o n : Nat}, o + n ≤ 4784 →
+  have hsW : ∀ {o n : Nat}, o + n ≤ 4952 →
       NativeRustcVm.Layout.Same st1.data.dmem st2.data.dmem
         (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n := fun hn ↦
     g.sameW hch (by omega) (by omega) fun q hq ↦ by
       rcases hq with hq | hq | hq
-      · have := g.inW (o := 4784) (n := eqClaimBytes) (by decide) (by decide) hq; omega
+      · have := g.inW (o := 4952) (n := eqClaimBytes) (by decide) (by decide) hq; omega
       · have := g.inT hq; have := g.tw; omega
       · have := h1.inStk g hN hq; have := g.wS; omega
   rw [show k + NativeRustcVmArm.Vm.VerifyExecution.b4Offset + b4.length = k + NativeRustcVmArm.Vm.VerifyExecution.b5Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyExecution.b4_next]] at hpc2
@@ -156,7 +157,7 @@ theorem call3 (hp : Placed code k) (hR : Rest)
   have e23 : st3.data.regs.X23 = st1.data.regs.X23 := reg .X23 rfl
   have e24 : st3.data.regs.X24 = st1.data.regs.X24 := reg .X24 rfl
   have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same (by rw [NativeRustcVm.addr_add_zero]; exact hL)
-    (hsW (o := 0) (n := 4784) (by decide))
+    (hsW (o := 0) (n := 4952) (by decide))
   rw [NativeRustcVm.addr_add_zero] at hL2
   exact call4 hp hR.hbb hR.htp hR.htc hR.hpi hR.hkp hR.hrs hR.hvso hR.hpe g h3 hpc3 (rate := rate)
     (by rw [e23, k23, h23]) (by rw [e22, k22, h22]) (by rw [e24, k24, h24])
@@ -175,7 +176,7 @@ theorem call2 (hp : Placed code k) (hR : Rest)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L) (hsl : L.stackLog ≤ 30)
     (hvc : (L.placement memory0).variableCount ≤ 30) (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0) :
     Eventually (step1 Host.exe) (Done a m0 ((walkCommit (progOf m0 m0.regs.X1 m0.regs.X2) P L rate).run s)) st := by
-  have hN : commitStackStack ≤ 18288 := by decide
+  have hN : commitStackStack ≤ 17984 := by decide
   obtain ⟨hwf, hm⟩ := h.env g
   refine exec_at (hb2 hp) run_b2 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   have hk := call_keeps b2 (by simp)
@@ -216,7 +217,7 @@ theorem call2 (hp : Placed code k) (hR : Rest)
     · exact wr_t g hq
     · exact wr_stk h1 g hN hq
   have hsW : NativeRustcVm.Layout.Same st1.data.dmem st2.data.dmem
-      (m0.regs.X4.toBitVec + BitVec.ofNat 64 0) 4784 :=
+      (m0.regs.X4.toBitVec + BitVec.ofNat 64 0) 4952 :=
     g.sameW hch (by omega) (by omega) fun q hq ↦ by
       rcases hq with hq | hq
       · have := g.inT hq; have := g.tw; omega

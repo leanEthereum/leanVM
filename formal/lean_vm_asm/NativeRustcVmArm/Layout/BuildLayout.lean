@@ -31,7 +31,8 @@ public section
 
 /-! ## The model -/
 
-theorem rowsOf_size (m0 : MachineData) : (rowsOf m0).size = 6 := by simp [natsOf, nTables]
+theorem rowsOf_size (m0 : MachineData) : (rowsOf m0).size = 6 := by
+  simp [natsOf, table_count]
 
 theorem rows_all (m0 : MachineData) :
     (rowsOf m0).all (· ≤ 2 ^ 30) = true ↔ ∀ t < 6, (rowW m0 t).toNat ≤ 2 ^ 30 := by
@@ -62,7 +63,7 @@ theorem model_some {bc : Nat} {m0 : MachineData} (hsz : m0.regs.X0.toNat = bc)
       some (layoutF m0.regs.X1.toNat (bitLength m0.regs.X0.toNat - 5) (rowsOf m0)) := by
   obtain ⟨c1, c2, c3, c4, c5⟩ := hc
   rw [buildLayout_eq, ite_true_of ⟨by rw [← hsz]; exact hp2, by rw [busBits_eq, ← hsz]; omega, c2, c3,
-    (rows_all m0).mpr c4, by rw [busBits_eq, ← hsz]; omega, rowsOf_size m0⟩, ← hsz, busBits_eq,
+    (rows_all m0).mpr c4, by rw [busBits_eq, ← hsz]; omega, by rw [table_count, rowsOf_size]⟩, ← hsz, busBits_eq,
     show bitLength m0.regs.X0.toNat - 1 - 4 = bitLength m0.regs.X0.toNat - 5 by omega]
 
 theorem model_none {bc : Nat} {m0 : MachineData} (hsz : m0.regs.X0.toNat = bc)
@@ -108,13 +109,13 @@ theorem buildLayout_spec (hp : Placed code k)
   have hF := Facts.of_pre hpre
   have hS := hF.stack
   have hsz := hF.size
-  obtain ⟨hwf, hm⟩ := Arrays.entry_match hS (F := 1680) (by decide) (by decide)
+  obtain ⟨hwf, hm⟩ := Arrays.entry_match hS (F := 1728) (by decide) (by decide)
   rw [show Labels.label NativeRustcVmArm.Vm.BuildLayout.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.BuildLayout.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.BuildLayout.entryOffset) NativeRustcVmArm.Vm.BuildLayout.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st0 hm0 hpc0 ↦ ?_
   simp only [PcOk] at hpc0
   sym_simp at hpc0
   obtain ⟨f0, t0⟩ := Arrays.pc_cond hpc0
-  have c0 := pow2_test ((Arrays.frameEnv m0 m0 1680).regs .X0)
+  have c0 := pow2_test ((Arrays.frameEnv m0 m0 1728).regs .X0)
   by_cases hpow : Pow2 m0.regs.X0.toNat
   swap
   · -- not a power of two: `b19` returns `0`

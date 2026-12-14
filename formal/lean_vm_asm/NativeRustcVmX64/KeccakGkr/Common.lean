@@ -127,14 +127,14 @@ theorem Areas.stack_read {n : Nat} {ws rs : List Region} (h : Areas m0 n ws rs) 
 
 /-! ## Elements -/
 
-/-- `n` elements `f i` from `a`, sixteen bytes each. -/
+/-- `n` cubic field elements `f i` from `a`. -/
 @[expose] def ElemsAt (d : DataMem) (a : BitVec 64) (f : Nat → EW) (n : Nat) : Prop :=
-  ∀ i < n, NativeRustcVm.EWAt d (off a (16 * i)) (f i)
+  ∀ i < n, NativeRustcVm.EWAt d (off a (24 * i)) (f i)
 
 /-- **Elements kept** where memory changed only apart from them. -/
 theorem ElemsAt.keep {d d' : DataMem} {a : BitVec 64} {f : Nat → EW} {n : Nat}
     {R : BitVec 64 → Prop} (h : ElemsAt d a f n) (hs : NativeRustcVm.SameOutside d d' R)
-    (hR : ∀ q, NativeRustcVm.InRange a (16 * n) q → ¬R q) (hnw : NativeRustcVm.NoWrap a (16 * n)) :
+    (hR : ∀ q, NativeRustcVm.InRange a (24 * n) q → ¬R q) (hnw : NativeRustcVm.NoWrap a (24 * n)) :
     ElemsAt d' a f n :=
   fun i hi ↦ NativeRustcVm.BytesAt.of_sameOutside (h i hi) hs fun j hj ↦ by
     rw [NativeRustcVm.length_ewBytes] at hj
@@ -144,9 +144,9 @@ theorem ElemsAt.keep {d d' : DataMem} {a : BitVec 64} {f : Nat → EW} {n : Nat}
 
 /-- **One element changed**: elements but the `n`th kept, the `n`th the new one. -/
 theorem ElemsAt.update {d d' : DataMem} {a : BitVec 64} {f : Nat → EW} {N n : Nat} {v : EW}
-    (h : ElemsAt d a f N) (hnw : NativeRustcVm.NoWrap a (16 * N)) (hn : n < N)
-    (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (off a (16 * n)) 16))
-    (hv : NativeRustcVm.EWAt d' (off a (16 * n)) v) :
+    (h : ElemsAt d a f N) (hnw : NativeRustcVm.NoWrap a (24 * N)) (hn : n < N)
+    (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (off a (24 * n)) 24))
+    (hv : NativeRustcVm.EWAt d' (off a (24 * n)) v) :
     ElemsAt d' a (fun i ↦ if i = n then v else f i) N := by
   intro i hi
   by_cases hin : i = n
@@ -163,7 +163,7 @@ theorem ElemsAt.update {d d' : DataMem} {a : BitVec 64} {f : Nat → EW} {N n : 
 /-- Element `i` of an array whose elements are at `a`. -/
 theorem ewsAt_getD {d : DataMem} {a : BitVec 64} {xs : Array EW}
     (h : NativeRustcVm.EWsAt d a xs.toList) {i : Nat} (hi : i < xs.size) :
-    NativeRustcVm.EWAt d (off a (16 * i)) (xs.getD i 0) := by
+    NativeRustcVm.EWAt d (off a (24 * i)) (xs.getD i 0) := by
   have hi' : i < xs.toList.length := by simpa using hi
   rw [Array.getD_eq_getD_getElem?, ← Array.getElem?_toList, List.getElem?_eq_getElem hi',
     Option.getD_some]
@@ -171,9 +171,9 @@ theorem ewsAt_getD {d : DataMem} {a : BitVec 64} {xs : Array EW}
 
 /-- **Elements grown** by `k` new ones after `n`, nothing else of the range changed. -/
 theorem ElemsAt.grow {D D' : DataMem} {a : BitVec 64} {f : Nat → EW} {n k : Nat}
-    (h : ElemsAt D a f n) (hnw : (a.toNat + 16 * (n + k)) ≤ 2 ^ 64)
-    (hs : NativeRustcVm.SameOutside D D' (NativeRustcVm.InRange (off a (16 * n)) (16 * k)))
-    (hnew : ∀ j < k, NativeRustcVm.EWAt D' (off a (16 * (n + j))) (f (n + j))) :
+    (h : ElemsAt D a f n) (hnw : (a.toNat + 24 * (n + k)) ≤ 2 ^ 64)
+    (hs : NativeRustcVm.SameOutside D D' (NativeRustcVm.InRange (off a (24 * n)) (24 * k)))
+    (hnew : ∀ j < k, NativeRustcVm.EWAt D' (off a (24 * (n + j))) (f (n + j))) :
     ElemsAt D' a f (n + k) := by
   intro i hi
   by_cases hin : i < n
@@ -194,16 +194,18 @@ theorem ElemsAt.ewsAt {d : DataMem} {a : BitVec 64} {xs : List EW}
   simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some] at this
   exact this
 
-/-- **An element a block wrote**: `v0` at `o`, `v1` at `o + 8`. -/
+/-- **An element a block wrote**: words at `o`, `o + 8`, and `o + 16`. -/
 theorem Match.ewAt_write [Labels] {env : NativeRustcX64.Sym.Env} {S : NativeRustcX64.Sym.SState}
     {m : MachineData} (hm : NativeRustcX64.Sym.Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}
-    (hb : env.regions[r]? = some (b, sz)) (hle : o + 16 ≤ sz) {v0 v1 : NativeRustcX64.Sym}
+    (hb : env.regions[r]? = some (b, sz)) (hle : o + 24 ≤ sz) {v0 v1 v2 : NativeRustcX64.Sym}
     (hw0 : ∀ i < 8, NativeRustcX64.Sym.findWrite r (o + i) S.mem = some (v0, i))
-    (hw1 : ∀ i < 8, NativeRustcX64.Sym.findWrite r (o + 8 + i) S.mem = some (v1, i)) :
+    (hw1 : ∀ i < 8, NativeRustcX64.Sym.findWrite r (o + 8 + i) S.mem = some (v1, i))
+    (hw2 : ∀ i < 8, NativeRustcX64.Sym.findWrite r (o + 16 + i) S.mem = some (v2, i)) :
     NativeRustcVm.EWAt m.dmem (off b o)
-      ⟨UInt64.ofBitVec (v0.eval env), UInt64.ofBitVec (v1.eval env)⟩ := by
-  rw [NativeRustcVm.ewAt_iff, NativeRustcVm.Transcript.off_add]
-  exact ⟨wordAt_write hm hb (by omega) hw0, wordAt_write hm hb (by omega) hw1⟩
+      ⟨UInt64.ofBitVec (v0.eval env), UInt64.ofBitVec (v1.eval env), UInt64.ofBitVec (v2.eval env)⟩ := by
+  rw [NativeRustcVm.ewAt_iff, NativeRustcVm.Transcript.off_add, NativeRustcVm.Transcript.off_add]
+  exact ⟨wordAt_write hm hb (by omega) hw0, wordAt_write hm hb (by omega) hw1,
+    wordAt_write hm hb (by omega) hw2⟩
 
 /-! ## Words -/
 
@@ -237,7 +239,7 @@ theorem bytes_copy {d d' : DataMem} {src dst : BitVec 64} {n o : Nat} {bs : List
 /-- **A `Buf<EW, N>` copied.** -/
 theorem BufEWAt.copy {d d' : DataMem} {src dst : BitVec 64} {N : Nat} {xs : List EW}
     (h : NativeRustcVm.BufEWAt d src N xs)
-    (hc : NativeRustcVm.BytesAt d' dst (NativeRustcX64.bytesOf d src (8 + 16 * N))) :
+    (hc : NativeRustcVm.BytesAt d' dst (NativeRustcX64.bytesOf d src (8 + 24 * N))) :
     NativeRustcVm.BufEWAt d' dst N xs := by
   obtain ⟨hl, hw, he⟩ := h
   refine ⟨hl, ?_, ?_⟩

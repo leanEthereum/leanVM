@@ -1,9 +1,8 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate.Names
-public import NativeRustcVmArm.Ring.OptOut
+public import NativeRustcVmArm.Ring.Frame
 public import NativeRustcVmArm.Ring.Claim.Exec
-public import NativeRustcVmArm.Ring.Column.Basic
 public import NativeRustcVmArm.Ring.Switch.Basic
 public import NativeRustcVmArm.Whir.MathFrame
 
@@ -11,8 +10,8 @@ public import NativeRustcVmArm.Whir.MathFrame
 # `ring_claim_weight`: its frame, the prologue and `eq_eval_fn`
 
 From the entry state `m0` (the `Option<EW>` at X0, the placement X1, X2, `r` X3, X4, the
-coefficients X5, `x` X6, X7): the frame (`CFr`: 112 bytes, X19 to X26 and X30 saved from byte
-`32`, `ring_weight`'s `Option<EW>` at byte `8`), the state after `eq_eval_fn` (`Mid1`).
+coefficients X5, `x` X6, X7): the frame (`CFr`: 144 bytes, X19 to X24 and X30 saved from
+byte `80`, `eq_eval_fn`'s `EW` at byte `0`, `ring_weight`'s `Option<EW>` at byte `24`).
 `stepEntry` (`b0`): the arguments of `eq_above` (`eval_satSub`, `eval_shr`, `eval_above`,
 `eval_min`: the values the executor computes), `eq_eval_fn`, `eqAbove`.
 -/
@@ -22,31 +21,36 @@ namespace NativeRustcVmArm.Ring.Claim
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Transcript
 open NativeRustcVmArm.Vm.RingClaimWeight NativeRustcVmArm.Whir
 
+set_option linter.concreteInstances false
+
 @[expose] public section
 
 /-- The saved registers' slots. -/
 def slots : List (Nat × XReg) :=
-  [(32, .X30), (48, .X26), (56, .X25), (64, .X24), (72, .X23), (80, .X22), (88, .X21),
-    (96, .X20), (104, .X19)]
+  [(80, .X30), (96, .X24), (104, .X23), (112, .X22), (120, .X21), (128, .X20), (136, .X19)]
 
 /-- The callee-saved registers the prologue does not save. -/
-def keep : List XReg := [.X27, .X28, .X29]
+def keep : List XReg := [.X25, .X26, .X27, .X28, .X29]
 
 /-- The output's address. -/
 def oA (m0 : MachineData) : BitVec 64 := m0.regs.X0.toBitVec
 
-/-- The frame (the output written by the last blocks only). -/
+/-- The frame, before multiplication writes to the output. -/
 abbrev CFr (m0 m : MachineData) : Prop :=
-  Fr m0 112 ringClaimWeightStack slots keep (fun _ ↦ False) m
+  Fr m0 144 ringClaimWeightStack slots keep (fun _ ↦ False) m
+
+/-- The frame, allowing writes to the output. -/
+abbrev RetFr (m0 m : MachineData) : Prop :=
+  Fr m0 144 ringClaimWeightStack slots keep (InRange (oA m0) 32) m
 
 /-- The frame's base. -/
-abbrev fb (m0 : MachineData) : BitVec 64 := base m0 112
+abbrev fb (m0 : MachineData) : BitVec 64 := base m0 144
 
 /-- The environment between the calls: the frame. -/
-abbrev envM (m0 m : MachineData) : Env := Env.ofMachine m [(fb m0, 112)]
+abbrev envM (m0 m : MachineData) : Env := Env.ofMachine m [(fb m0, 144)]
 
 /-- The environment after `ring_weight`: the frame, the output. -/
-abbrev envR (m0 m : MachineData) : Env := Env.ofMachine m [(fb m0, 112), (oA m0, 24)]
+abbrev envR (m0 m : MachineData) : Env := Env.ofMachine m [(fb m0, 144), (oA m0, 32)]
 
 /-- `x`. -/
 def xOf (m0 : MachineData) : Array EW := slice m0 m0.regs.X6 m0.regs.X7
@@ -54,17 +58,16 @@ def xOf (m0 : MachineData) : Array EW := slice m0 m0.regs.X6 m0.regs.X7
 /-- `eq_above(p, x)`. -/
 def eqOf (m0 : MachineData) : EW := eqAbove (placementArg m0) (xOf m0)
 
-/-- **After `eq_eval_fn`**: the frame, `eq_above(p, x)` in X0, X1, the output in X19, `x` in
-X22, the coefficients in X23, `r` in X25, X24, `min(vc, |x|)` in X26. -/
+/-- After equality evaluation: its value in the frame and the ring arguments in saved registers. -/
 structure Mid1 (m0 m : MachineData) : Prop where
   fr : CFr m0 m
-  ret : ewRet m = eqOf m0
+  eqv : NativeRustcVm.EWAt m.dmem (fb m0) (eqOf m0)
   x19 : m.regs.getXReg .X19 = m0.regs.X0
-  x22 : m.regs.getXReg .X22 = m0.regs.X6
-  x23 : m.regs.getXReg .X23 = m0.regs.X5
-  x24 : m.regs.getXReg .X24 = m0.regs.X4
-  x25 : m.regs.getXReg .X25 = m0.regs.X3
-  x26 : (m.regs.getXReg .X26).toNat = min m0.regs.X1.toNat m0.regs.X7.toNat
+  x20 : m.regs.getXReg .X20 = m0.regs.X6
+  x21 : m.regs.getXReg .X21 = m0.regs.X5
+  x22 : m.regs.getXReg .X22 = m0.regs.X4
+  x23 : m.regs.getXReg .X23 = m0.regs.X3
+  x24 : (m.regs.getXReg .X24).toNat = min m0.regs.X1.toNat m0.regs.X7.toNat
 
 end
 
@@ -108,31 +111,29 @@ theorem eval_shr (r s : XReg) :
       · have := hc (by simpa using h); have := congrArg BitVec.toNat this; simp at this; omega
     simp [BitVec.toNat_ushiftRight, Nat.mod_eq_of_lt (show (env.regs s).toNat < 64 by omega)]
 
-/-- `add x8, x6, x1, lsl #4; cmp x1, x7; csel x8, x9, x8, hi`: the slice's rest, or `8`. -/
+/-- `madd; csel hi`: the address of the remaining point, or the empty-slice pointer `8`. -/
 theorem eval_above (r s n : XReg) :
     (Sym.ite (.and (.not (.cmp .ult .W64 (.reg s) (.reg n))) (.not (.cmp .eq .W64 (.reg s) (.reg n))))
-      (.lit 8) (.bin .add .W64 (.reg r) (.un (.shift .LSL 4) .W64 (.reg s)))).eval env =
+      (.lit 8) (.bin .add .W64 (.bin .mul .W64 (.reg s) (.lit 24)) (.reg r))).eval env =
       if (env.regs n).toNat < (env.regs s).toNat then 8#64
-      else env.regs r + BitVec.ofNat 64 (16 * (env.regs s).toNat) := by
-  simp only [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, UnOp.apply, shiftW, low_W64, ext_W64]
+      else env.regs r + BitVec.ofNat 64 (24 * (env.regs s).toNat) := by
+  simp only [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
   split <;> rename_i hc
   · simp only [Bool.and_eq_true, Bool.not_eq_true', BitVec.ult, decide_eq_false_iff_not,
       beq_eq_false_iff_ne, ne_eq] at hc
     obtain ⟨h1, h2⟩ := hc
     have h3 : (env.regs s).toNat ≠ (env.regs n).toNat := fun h ↦ h2 (BitVec.eq_of_toNat_eq h)
-    simp at h1
     rw [ite_eq_left (show (env.regs n).toNat < (env.regs s).toNat by omega)]
   · simp only [Bool.and_eq_true, Bool.not_eq_true', BitVec.ult, decide_eq_false_iff_not,
       beq_eq_false_iff_ne, ne_eq, not_and, Decidable.not_not] at hc
-    have : ¬ (env.regs n).toNat < (env.regs s).toNat := by
+    have hle : ¬ (env.regs n).toNat < (env.regs s).toNat := by
       intro h
-      have := congrArg BitVec.toNat (hc (by simp; omega))
+      have := congrArg BitVec.toNat (hc (by omega))
       omega
-    rw [ite_eq_right this]
+    rw [ite_eq_right hle, BitVec.add_comm]
     congr 1
     apply BitVec.eq_of_toNat_eq
-    simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-    omega
+    simp [BitVec.toNat_mul, Nat.mul_comm]
 
 /-- `cmp; csel lo`: the minimum. -/
 theorem eval_min (s n : XReg) :
@@ -149,9 +150,9 @@ public section
 
 variable {m0 : MachineData}
 
-theorem stack_eq : ringClaimWeightStack = 1392 := rfl
+theorem stack_eq : ringClaimWeightStack = 1824 := rfl
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 112 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by decide
 
 theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
 
@@ -163,23 +164,23 @@ include h
 
 theorem hN : ringClaimWeightStack ≤ m0.regs.SP.toNat := h.1.2.1
 
-theorem fbN : (fb m0).toNat = m0.regs.SP.toNat - 112 :=
+theorem fbN : (fb m0).toNat = m0.regs.SP.toNat - 144 :=
   base_toNat (by have := hN h; rw [stack_eq] at this; omega)
 
-theorem fbw : NoWrap (fb m0) 112 := base_noWrap (by have := hN h; rw [stack_eq] at this; omega)
+theorem fbw : NoWrap (fb m0) 144 := base_noWrap (by have := hN h; rw [stack_eq] at this; omega)
 
-theorem out_frame : Apart (oA m0) 24 (fb m0) 112 :=
+theorem out_frame : Apart (oA m0) 32 (fb m0) 144 :=
   apart_frame (hN h) (by decide) h.2.2.2.2.2.2.2
 
 /-- A range in the frame is apart from a callee's stack. -/
-theorem apart_callee {m : MachineData} (hfr : CFr m0 m) {o n N' : Nat} (hon : o + n ≤ 112)
-    (hle : 112 + N' ≤ ringClaimWeightStack) :
+theorem apart_callee {m : MachineData} (hfr : CFr m0 m) {o n N' : Nat} (hon : o + n ≤ 144)
+    (hle : 144 + N' ≤ ringClaimWeightStack) :
     Apart (fb m0 + BitVec.ofNat 64 o) n (stackBelow m N') N' := by
   have h1 := fbN h
   have h2 := hN h
   have hSP := m0.regs.SP.toNat_lt
   rw [stackBelow_eq hfr.sp (by omega)]
-  have h3 := base_toNat (m0 := m0) (F := 112 + N') (by omega)
+  have h3 := base_toNat (m0 := m0) (F := 144 + N') (by omega)
   unfold Apart
   rw [NativeRustcVm.toNat_add_ofNat (by omega)]
   omega
@@ -211,17 +212,17 @@ theorem envM_wf (h : RingClaimWeightPre m0) {m : MachineData} (hfr : CFr m0 m) :
   Env.wf_of ⟨⟨fun i hi ↦ hfr.kept _ (frame_mapped h.1 (by decide) i hi), fbw h⟩, trivial⟩
     (List.pairwise_singleton _ _)
 
-theorem envR_wf (h : RingClaimWeightPre m0) {m : MachineData} (hfr : CFr m0 m) :
+theorem envR_wf (h : RingClaimWeightPre m0) {m : MachineData} (hk : Kept m0.dmem m.dmem) :
     (envR m0 m).WF :=
-  Env.wf_of ⟨⟨fun i hi ↦ hfr.kept _ (frame_mapped h.1 (by decide) i hi), fbw h⟩,
-    ⟨fun i hi ↦ hfr.kept _ (h.2.2.2.2.2.2.1.1 i hi), h.2.2.2.2.2.2.1.2⟩, trivial⟩
+  Env.wf_of ⟨⟨fun i hi ↦ hk _ (frame_mapped h.1 (by decide) i hi), fbw h⟩,
+    ⟨fun i hi ↦ hk _ (h.2.2.2.2.2.2.1.1 i hi), h.2.2.2.2.2.2.1.2⟩, trivial⟩
     (List.pairwise_pair.mpr (out_frame h).symm)
 
 /-! ## `eq_above` -/
 
-/-- The elements from `x + 16·vc`: `x`'s from `vc`. -/
+/-- The elements from `x + 24·vc`: `x`'s from `vc`. -/
 theorem slice_above {m : MachineData} {a n : UInt64} {v : Nat} (hv : v ≤ n.toNat)
-    {a' n' : UInt64} (ha' : a'.toBitVec = a.toBitVec + BitVec.ofNat 64 (16 * v))
+    {a' n' : UInt64} (ha' : a'.toBitVec = a.toBitVec + BitVec.ofNat 64 (24 * v))
     (hn' : n'.toNat = n.toNat - v) :
     slice m a' n' = (slice m a n).extract v (slice m a n).size := by
   unfold slice
@@ -247,6 +248,20 @@ theorem slice_low {m : MachineData} {a n : UInt64} {v : Nat} {n' : UInt64}
 section
 variable [Labels]
 
+theorem reg_of {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+    {r : XReg} {v : Sym} (he : S.reg r = some v) {w : UInt64} (hw : v.eval env = w.toBitVec) :
+    m.regs.getXReg r = w :=
+  UInt64.toBitVec_inj.mp ((hm.regs r v he).trans hw)
+
+omit [Labels] in
+theorem keep_regs {S : SState}
+    (h25 : S.reg .X25 = some (.reg .X25)) (h26 : S.reg .X26 = some (.reg .X26))
+    (h27 : S.reg .X27 = some (.reg .X27)) (h28 : S.reg .X28 = some (.reg .X28))
+    (h29 : S.reg .X29 = some (.reg .X29)) {r : XReg} (hr : r ∈ keep) :
+    S.reg r = some (.reg r) := by
+  simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl <;> assumption
+
 theorem matchM (h : RingClaimWeightPre m0) {m : MachineData} (hfr : CFr m0 m) :
     Match (envM m0 m) midS m :=
   match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by decide) (by decide), trivial⟩
@@ -268,92 +283,98 @@ theorem stepEntry (hp : Placed code k) (h : RingClaimWeightPre m0)
     (cont : ∀ m1, Mid1 m0 m1 → Eventually (step1 Host.exe) R ⟨m1, Host.addrOf (k + NativeRustcVmArm.Vm.RingClaimWeight.b1Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.RingClaimWeight.b0Offset)⟩ := by
   have hfw := fbw h
-  have hfN := fbN h
   have hN' := hN h
   rw [stack_eq] at hN'
-  have hSP := m0.regs.SP.toNat_lt
-  have hwf : (Env.ofMachine m0 [(fb m0, 112)]).WF :=
+  have hwf : (Env.ofMachine m0 [(fb m0, 144)]).WF :=
     Env.wf_of ⟨⟨frame_mapped h.1 (by decide), hfw⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hm : Match (Env.ofMachine m0 [(fb m0, 112)]) entryS m0 :=
+  have hm : Match (Env.ofMachine m0 [(fb m0, 144)]) entryS m0 :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by decide) (by decide), trivial⟩
       (by
-        show m0.regs.SP.toBitVec = fb m0 + BitVec.ofInt 64 (112 : Nat)
+        show m0.regs.SP.toBitVec = fb m0 + BitVec.ofInt 64 (144 : Nat)
         rw [BitVec.ofInt_natCast, base_add_eq])
       trivial trivial trivial trivial
   refine exec_then (hb b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st hm1 hpc ↦ ?_
   have hfr1 : CFr m0 st.data :=
     Fr.ofPrologue (rs := []) (hN h) (by decide) hm1 hwf rfl (by decide +kernel) slots_le
-      (Column.mem_low (by decide +kernel)) (fun r hr ↦ by
-        simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl | rfl <;> rfl)
-  have e0 : st.data.regs.X0.toNat = m0.regs.X7.toNat - m0.regs.X1.toNat := by
-    have := congrArg BitVec.toNat (hm1.regs .X0 _ rfl)
-    rw [eval_satSub] at this
-    exact this
-  have e3 : st.data.regs.X3.toNat = m0.regs.X7.toNat - m0.regs.X1.toNat := by
-    have := congrArg BitVec.toNat (hm1.regs .X3 _ rfl)
-    rw [eval_satSub] at this
-    exact this
-  have e1 : st.data.regs.X1.toNat = m0.regs.X2.toNat >>> m0.regs.X1.toNat := by
+      (by decide +kernel) (fun _ hr ↦ keep_regs rfl rfl rfl rfl rfl hr)
+  have e0 : st.data.regs.X0.toBitVec = fb m0 := by
+    have := hm1.regs .X0 (.ptr 0 0) rfl
+    change (st.data.regs.getXReg .X0).toBitVec = _
+    simpa [Sym.eval] using this
+  have e1 : st.data.regs.X1.toNat = m0.regs.X7.toNat - m0.regs.X1.toNat := by
     have := congrArg BitVec.toNat (hm1.regs .X1 _ rfl)
+    rw [eval_satSub] at this
+    exact this
+  have e4 : st.data.regs.X4.toNat = m0.regs.X7.toNat - m0.regs.X1.toNat := by
+    have := congrArg BitVec.toNat (hm1.regs .X4 _ rfl)
+    rw [eval_satSub] at this
+    exact this
+  have e2 : st.data.regs.X2.toNat = m0.regs.X2.toNat >>> m0.regs.X1.toNat := by
+    have := congrArg BitVec.toNat (hm1.regs .X2 _ rfl)
     rw [eval_shr] at this
     exact this
-  have e2 : st.data.regs.X2.toBitVec = if m0.regs.X7.toNat < m0.regs.X1.toNat then 8#64
-      else m0.regs.X6.toBitVec + BitVec.ofNat 64 (16 * m0.regs.X1.toNat) := by
-    have := hm1.regs .X2 _ rfl
+  have e3 : st.data.regs.X3.toBitVec = if m0.regs.X7.toNat < m0.regs.X1.toNat then 8#64
+      else m0.regs.X6.toBitVec + BitVec.ofNat 64 (24 * m0.regs.X1.toNat) := by
+    have := hm1.regs .X3 _ rfl
     rw [eval_above] at this
     exact this
-  have e26 : (st.data.regs.getXReg .X26).toNat = min m0.regs.X1.toNat m0.regs.X7.toNat := by
-    have := congrArg BitVec.toNat (hm1.regs .X26 _ rfl)
+  have e24 : (st.data.regs.getXReg .X24).toNat = min m0.regs.X1.toNat m0.regs.X7.toNat := by
+    have := congrArg BitVec.toNat (hm1.regs .X24 _ rfl)
     rw [eval_min] at this
     exact this
   have hx := h.2.2.2.2.2.1
   have hx64 := h.2.2.1
-  -- `eq_eval_fn`'s slice: `x`'s rest from `vc`
-  have hsl : slice st.data st.data.regs.X2 st.data.regs.X3 =
+  have hsl : slice st.data st.data.regs.X3 st.data.regs.X4 =
       (xOf m0).extract m0.regs.X1.toNat (xOf m0).size := by
     unfold xOf
     rw [← slice_same h hfr1 hx]
     by_cases hlt : m0.regs.X7.toNat < m0.regs.X1.toNat
-    · exact slice_above_nil hlt (by rw [e3]; omega)
-    · rw [ite_eq_right hlt] at e2
-      exact slice_above (by omega) e2 e3
+    · exact slice_above_nil hlt (by rw [e4]; omega)
+    · rw [ite_eq_right hlt] at e3
+      exact slice_above (by omega) e3 e4
   have hpre : EqEvalFnOfProgramEvaluatePre st.data := by
-    refine ⟨hfr1.stackOk h.1 (by decide) (by decide), by omega, ?_⟩
-    have hxs : OffStack st.data m0.regs.X6.toBitVec (16 * m0.regs.X7.toNat) eqEvalFnStack :=
+    have hxs : OffStack st.data m0.regs.X6.toBitVec (24 * m0.regs.X7.toNat) eqEvalFnStack :=
       hfr1.apart (hN h) hx.2 (by decide)
-    unfold SliceOk
-    by_cases hlt : m0.regs.X7.toNat < m0.regs.X1.toNat
-    · rw [ite_eq_left hlt] at e2
-      rw [show st.data.regs.X3.toNat = 0 by omega, Nat.mul_zero]
-      refine ⟨⟨fun j hj ↦ absurd hj (by omega), by unfold NoWrap; omega⟩, ?_⟩
-      unfold OffStack Apart
-      rw [show eqEvalFnStack = 640 from rfl] at *
-      rw [e2, stackBelow_eq hfr1.sp (by omega), base_toNat (by omega)]
-      left
-      simp
-      omega
-    · rw [ite_eq_right hlt] at e2
-      rw [e2, e3, show 16 * (m0.regs.X7.toNat - m0.regs.X1.toNat) =
-        16 * m0.regs.X7.toNat - 16 * m0.regs.X1.toNat by omega]
-      exact ⟨Readable.sub (readable_of hfr1 hx.1) (by omega), OffStack.sub hxs hx.1.2 (by omega)⟩
-  have hnil : ∀ q, ¬InRange (0 : BitVec 64) 0 q := fun q hq ↦ by unfold InRange at hq; omega
-  refine Fr.leafAt hfr1 (hN h) (N' := eqEvalFnStack) (by decide) keep_cs slots_le
-    (fun _ h ↦ h.elim) hee hpc hpre
-    (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun q hq ↦ hq.elim
-      (fun hq ↦ absurd hq (hnil q)) .inl, hq.2.2⟩)
+    have hf : Readable st.data (fb m0) 144 :=
+      readable_of hfr1 ⟨frame_mapped h.1 (by decide), hfw⟩
+    refine ⟨hfr1.stackOk h.1 (by decide) (by decide), by omega, ?_, ?_, ?_⟩
+    · unfold SliceOk
+      by_cases hlt : m0.regs.X7.toNat < m0.regs.X1.toNat
+      · rw [ite_eq_left hlt] at e3
+        rw [show st.data.regs.X4.toNat = 0 by omega, Nat.mul_zero]
+        refine ⟨⟨fun j hj ↦ absurd hj (by omega), by unfold NoWrap; omega⟩, ?_⟩
+        unfold OffStack Apart
+        have hle : 144 + eqEvalFnStack ≤ m0.regs.SP.toNat :=
+          Nat.le_trans (by decide) (hN h)
+        rw [e3, stackBelow_eq hfr1.sp hle, base_toNat hle]
+        left
+        change 8 ≤ m0.regs.SP.toNat - (144 + 736)
+        omega
+      · rw [ite_eq_right hlt] at e3
+        rw [e3, e4, show 24 * (m0.regs.X7.toNat - m0.regs.X1.toNat) =
+          24 * m0.regs.X7.toNat - 24 * m0.regs.X1.toNat by omega]
+        exact ⟨Readable.sub (readable_of hfr1 hx.1) (by omega), OffStack.sub hxs hx.1.2 (by omega)⟩
+    · rw [e0]
+      exact Readable.mono hf (by decide)
+    · rw [e0, ← NativeRustcVm.addr_add_zero (fb m0)]
+      exact apart_callee h hfr1 (by decide : 0 + 24 ≤ 144) (by decide)
+  refine Fr.leafIn hfr1 (hN h) (N' := eqEvalFnStack) (lo := 0) (n := 24)
+    (by decide) (by decide) keep_cs (by decide) (fun _ h ↦ h.elim) hee hpc hpre
+    (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun _ hq ↦
+      hq.elim (fun hq ↦ .inr (.inl (by simpa [e0] using hq))) .inl, hq.2.2⟩)
     fun m1 hfr2 hq hcs ↦ ?_
-  rw [show k + NativeRustcVmArm.Vm.RingClaimWeight.b0Offset + b0.length = k + NativeRustcVmArm.Vm.RingClaimWeight.b1Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.RingClaimWeight.b0_next]]
+  rw [show k + b0Offset + b0.length = k + b1Offset from by rw [Nat.add_assoc, b0_next]]
   refine cont m1 ⟨hfr2, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [hq.1, hsl, e1, show st.data.regs.X0.toNat = (xOf m0).size - m0.regs.X1.toNat by
-      rw [xOf_size, e0]]
-    rfl
-  · rw [hcs .X19 rfl]; exact Column.reg_of hm1 (v := .reg .X0) rfl rfl
-  · rw [hcs .X22 rfl]; exact Column.reg_of hm1 (v := .reg .X6) rfl rfl
-  · rw [hcs .X23 rfl]; exact Column.reg_of hm1 (v := .reg .X5) rfl rfl
-  · rw [hcs .X24 rfl]; exact Column.reg_of hm1 (v := .reg .X4) rfl rfl
-  · rw [hcs .X25 rfl]; exact Column.reg_of hm1 (v := .reg .X3) rfl rfl
-  · rw [hcs .X26 rfl]; exact e26
+  · have heq := hq.1
+    rw [e0, hsl, e2, show st.data.regs.X1.toNat = (xOf m0).size - m0.regs.X1.toNat by
+      rw [xOf_size, e1]] at heq
+    exact heq
+  · rw [hcs .X19 rfl]; exact reg_of hm1 (v := .reg .X0) rfl rfl
+  · rw [hcs .X20 rfl]; exact reg_of hm1 (v := .reg .X6) rfl rfl
+  · rw [hcs .X21 rfl]; exact reg_of hm1 (v := .reg .X5) rfl rfl
+  · rw [hcs .X22 rfl]; exact reg_of hm1 (v := .reg .X4) rfl rfl
+  · rw [hcs .X23 rfl]; exact reg_of hm1 (v := .reg .X3) rfl rfl
+  · rw [hcs .X24 rfl]; exact e24
 
 end
 

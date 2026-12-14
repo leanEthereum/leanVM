@@ -19,14 +19,13 @@ private theorem app_push (cs : Array ColumnClaimW) (l : List ColumnClaimW) (x : 
     cs ++ (l ++ [x]).toArray = (cs ++ l.toArray).push x := by
   apply Array.toList_inj.mp; simp
 
-/-- The nonvirtual path pushes the loaded value, or proves the complete claim list cannot fit. -/
+/-- The nonvirtual path pushes the value by reference, or proves the complete claim list cannot fit. -/
 theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
     (code : PlacedStep (midS F) (.call Vm.PushClaim.entryLabel) (PushOk R (base t)) pc next)
     (hpush : ∀ xs, Spec (Labels.label Vm.PushClaim.entryLabel) (PushClaimPre xs) (PushClaimPost xs))
     (hpre : TableColumnClaimsPre ev cs m0) (ht : t < 6) (hj : j < cnt ev t)
     (hn : isVirtualColumn (base t + j) = false) {st : MachineState} (hpc : st.pc = pc)
     (hL : LoopAt ev cs m0 R t j st.data)
-    (hv : ewArg (reg st.data .r8) (reg st.data .r9) = (ent ev t).2[j]'hj)
     {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = next → Cursor ev m0 R t j st'.data →
       (if (reg st'.data .rax).toNat % 256 = 0 then ¬Fits ev cs else
@@ -35,7 +34,9 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
   obtain ⟨hS, -, -, hCR, hCO, -⟩ := pre_parts hpre
   have hplen := plen_le hpre ht
   have hcnt := cnt_le hpre ht
-  have hpp := ev_part hpre (o := 2544 * t + 8) (n := 16 * plen ev t) (by rw [evB_eq]; omega)
+  have hpp := ev_part hpre (o := 3808 * t + 8) (n := 24 * plen ev t) (by rw [evB_eq]; omega)
+    (by rw [evB_eq]; omega)
+  have hvp := ev_part hpre (o := 3808 * t + 736 + 24 * j) (n := 24) (by rw [evB_eq]; omega)
     (by rw [evB_eq]; omega)
   have hev := ev_part hpre (o := 0) (n := tableEvalsBytes) (by rw [evB_eq]; decide) (by omega)
   rw [add_ofNat_zero] at hev
@@ -65,9 +66,11 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
     rw [show reg st1.data .rcx = reg st.data R.l from hm1.regs _ _ (hr (.rcx, .reg R.l) (by simp)),
       hL.l, BitVec.toNat_ofNat]
     omega
-  have hv1 : ewArg (reg st1.data .r8) (reg st1.data .r9) = (ent ev t).2[j]'hj := by
-    rw [hk.reg_eq hm1 (r := .r8) (by simp), hk.reg_eq hm1 (r := .r9) (by simp)]
-    exact hv
+  have h8 : reg st1.data .r8 = valAddr m0 t + BitVec.ofNat 64 (24 * j) :=
+    (hm1.regs _ _ (hr (.r8, .reg R.a) (by simp))).trans hL.a
+  have hvAddr : valAddr m0 t + BitVec.ofNat 64 (24 * j) =
+      reg m0 .rdi + BitVec.ofNat 64 (3808 * t + 736 + 24 * j) := by
+    rw [valAddr, addr_add]
   have hkept : Kept m0.dmem st1.data.dmem := fun p h ↦ hm1.kept hwf p (hL.frame.body.kept p h)
   have hnf : ∀ {x : BitVec 64} {n : Nat}, NoWrap x n → OffStack m0 x n N → ∀ p, InRange x n p →
       st1.data.dmem.get? p = st.data.dmem.get? p := fun hnw hO p hp ↦
@@ -85,17 +88,21 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
     (fun p hp ↦ not_frame hS F_le hCR.2 hCO hp) hwf hm hm1 hpc1
     (by rw [freeRegs_slots]; rfl) hsp hw (fun hst ↦ ?_) (fun m' hq ↦ ?_)
     fun st2 hpc2 hb2 hpost hsv hfr ↦ ?_
-  · refine ⟨hst, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨hst, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hdi]
       exact NativeRustcVm.Tables.ClaimsWAt.of_same hL.claims fun i hi ↦
         hnf hCR.2 hCO _ (NativeRustcVm.inRange_add hi (by have := hCR.2; unfold NoWrap at this; omega))
     · rw [hdi]; exact ⟨fun i hi ↦ hkept _ (hCR.1 i hi), hCR.2⟩
     · rw [hdi]; exact offStack_callee hS hCO hrsp frame_push_le
-    · show Readable _ _ (16 * (reg st1.data .rcx).toNat) ∧
-        OffStack _ _ (16 * (reg st1.data .rcx).toNat) _
+    · show Readable _ _ (24 * (reg st1.data .rcx).toNat) ∧
+        OffStack _ _ (24 * (reg st1.data .rcx).toNat) _
       rw [hdx, hcx]
       exact ⟨⟨fun i hi ↦ hkept _ (hpp.1.1 i hi), hpp.1.2⟩, offStack_callee hS hpp.2.1 hrsp frame_push_le⟩
     · rw [hdi, hdx, hcx]; exact apart_symm hpp.2.2
+    · rw [h8, hvAddr]
+      exact ⟨fun i hi ↦ hkept _ (hvp.1.1 i hi), hvp.1.2,
+        offStack_callee hS hvp.2.1 hrsp frame_push_le⟩
+    · rw [hdi, h8, hvAddr]; exact apart_symm hvp.2.2
   · exact ⟨fun p hp ↦ hq.2.1 p fun h ↦ hp (by rw [hdi] at h; exact h), hq.2.2⟩
   have hframe (o : Nat) (ho : 8 ≤ o) (hi : o + 8 ≤ F + 8) : fw m0 st2.data o = fw m0 st.data o := by
     apply fw_congr
@@ -106,7 +113,7 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
   have hL2 : Cursor ev m0 R t j st2.data :=
     hL.toCursor.congr (fun r hr ↦ (hsv r hr).trans (hk.reg_eq hm1 (by
       intro h; simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-      rcases h with h | h | h | h | h <;> subst r <;> contradiction)))
+      rcases h with h | h | h | h | h | h <;> subst r <;> contradiction)))
       ⟨hb2, (hframe 16 (by decide) (by decide)).trans hL.frame.evals,
         (hframe 24 (by decide) (by decide)).trans hL.frame.claims⟩
   refine cont st2 hpc2 hL2 ?_
@@ -126,7 +133,8 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
     · unfold slice
       rw [hdx, hcx, point_eq hpre hsm ht]
       rfl
-    · exact hv1.symm
+    · rw [h8, val_eq hpre hsm ht hj]
+      rfl
   · simp only [hfit, false_and, ↓reduceIte] at hres
     have hal : (reg st2.data .rax).toNat % 256 = 0 := hres
     rw [ite_eq_left hal]

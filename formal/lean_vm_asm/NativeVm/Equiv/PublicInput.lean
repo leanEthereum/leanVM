@@ -26,7 +26,7 @@ theorem _root_.NativeVm.Model.LayoutW.placement_toSpec (layout : LayoutW)
     layout.placement column = (layout.toSpec bytecode).placement column := by
   simp [LayoutW.placement, Verifier.Layout.placement, LayoutW.toSpec, List.getD_eq_getElem?_getD]
 
-/-- **Phase 5** (`publicInputPhase`): the two memory columns' claims. -/
+/-- **Phase 5** (`publicInputPhase`): the three memory columns' claims. -/
 theorem Sim.publicInputPhase (layout : LayoutW) (bytecode : List LeanVM.Parameters.K)
     (publicInput : Vector UInt64 4) :
     Sim (Model.publicInputPhase layout publicInput)
@@ -35,8 +35,9 @@ theorem Sim.publicInputPhase (layout : LayoutW) (bytecode : List LeanVM.Paramete
   unfold Model.publicInputPhase Verifier.publicInputPhase
   refine Sim.bind Sim.sampleChallenge fun c c' hc ↦ Sim.pure ?_
   subst hc
+  have zeroLine (r : E) : Verifier.multilinearEval [0, 0] [r] = 0 := by
+    simp [Verifier.multilinearEval, Verifier.foldPairs]
   simp [ColumnClaimW.toSpec, toE_multilinearEval, LayoutW.placement_toSpec layout bytecode,
-    KeccakHash.digestHalves,
-    Verifier.memory0, Verifier.memory1]
+    KeccakHash.digestHalves, zeroLine, Verifier.memory0, Verifier.memory1, Verifier.memory2]
 
 end NativeVm.Equiv

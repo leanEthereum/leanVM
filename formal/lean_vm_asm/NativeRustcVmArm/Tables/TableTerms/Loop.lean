@@ -48,18 +48,25 @@ theorem body (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   obtain ⟨c, f, o⟩ := acc
   have hc : c = cursorAt i := H.cur
   subst hc
-  refine read_step hp h hh hf C.rs hi H fun xs s' m1 hr It1 hl1 x19 x22 x23 x28 ↦ ?_
+  refine read_step hp h hh hf C.rs hi H fun xs s' m1 hr It1 hl1 x19 x23 x24 x21 x29 ↦ ?_
   have hxs := NativeRustcVm.Sumcheck.readScalars_size hr
-  refine cons_step hp h C.cw C.dot hi It1 hl1 x19 x28 hxs
-    fun m2 It2 fw2 _ x28' x22' _ hsm ↦ ?_
-  have e22 : rg m1 .X22 = f.c0.toBitVec := congrArg UInt64.toBitVec x22
-  have e23 : rg m1 .X23 = f.c1.toBitVec := congrArg UInt64.toBitVec x23
-  rw [e22, e23] at fw2
-  refine forms_step hp h C.ev C.dot hi It2 fw2 x28' hxs x22' hsm
-    fun m3 It3 fw3 x19'' x28'' x23'' x22'' hfd ↦ ?_
-  refine ext_step hp h C.ext hi It3 fw3 x19'' x28'' x23'' x22'' hfd
-    fun m4 It4 fw4 y19 y28 y23 y22 y24 y25 hpt ↦ ?_
-  exact next_step hp h hh hf C.mul hi H.run hr H.osz It4 fw4 y19 y28 y23 y22 y24 y25 hpt
+  refine cons_step hp h C.cw C.dot hi It1 hl1 x19 x29 hxs
+    fun m2 It2 fw2 x29' x19' _ x21' hsm ↦ ?_
+  have e23 : rg m1 .X23 = f.c0.toBitVec := congrArg UInt64.toBitVec x23
+  have e24 : rg m1 .X24 = f.c1.toBitVec := congrArg UInt64.toBitVec x24
+  rw [e23, e24] at fw2
+  have fw2' : FW m0 m2 (Lb m0 i f (smC m0 i xs)) := by
+    intro p hp
+    rcases List.mem_append.mp hp with hp | hp
+    · exact fw2 p hp
+    · exact fw_ewWords hsm p hp
+  refine forms_step hp h C.ev C.dot hi It2 fw2' x29' hxs x19' (x21'.trans x21)
+    fun m3 It3 fw3 x19'' x21'' x23'' x24'' x29'' hfd ↦ ?_
+  refine mul_step hp h C.mul hi It3 fw3 x19'' x21'' x23'' x24'' x29'' hfd
+    fun m4 It4 fw4 y19 y21 y22 prod ↦ ?_
+  refine ext_step hp h C.ext hi It4 fw4 y19 y21 y22 prod
+    fun m5 It5 fw5 z19 z21 z22 z29 z23 z24 hpt ↦ ?_
+  exact next_step hp h hh hf hi H.run hr H.osz It5 fw5 z19 z21 z22 z29 z23 z24 hpt
     (fun hi1 m' Hn ↦ contL hi1 _ _ m' Hn) (fun _ m' Hn ↦ exit_some hp h hh hf Hn)
 
 /-- **The tables from `i`.** -/

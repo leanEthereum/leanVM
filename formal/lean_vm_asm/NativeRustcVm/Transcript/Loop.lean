@@ -43,6 +43,30 @@ theorem pushes_succ (m : VM EW) (n : Nat) (s : TState) :
   rcases hm : m.run p.2 with _ | ⟨x, s''⟩ <;>
     simp [List.foldlM_cons, List.foldlM_nil, hm]
 
+/-- Two consecutive runs accumulate their results in order. -/
+theorem pushes_append {m : VM EW} {n k : Nat} {s t u : TState} {xs ys : Array EW}
+    (hn : (pushes m n).run s = some (xs, t)) (hk : (pushes m k).run t = some (ys, u)) :
+    (pushes m (n + k)).run s = some (xs ++ ys, u) := by
+  induction k generalizing ys u with
+  | zero =>
+    rw [pushes_zero] at hk
+    cases hk
+    simpa only [Nat.add_zero, Array.append_empty] using hn
+  | succ k ih =>
+    rw [pushes_succ] at hk
+    rcases hp : (pushes m k).run t with _ | ⟨zs, v⟩
+    · rw [hp] at hk
+      cases hk
+    · rcases hv : m.run v with _ | ⟨z, v'⟩
+      · simp only [hp, Option.bind_some, hv, Option.map_none] at hk
+        cases hk
+      · simp only [hp, Option.bind_some, hv, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hk
+        obtain ⟨rfl, rfl⟩ := hk
+        have hprev : (pushes m (n + k)).run s = some (xs ++ zs, v) := ih hp
+        change (pushes m (n + k + 1)).run s = some (xs ++ zs.push z, v')
+        rw [pushes_succ, hprev]
+        simp only [Option.bind_some, hv, Option.map_some, Array.append_push]
+
 theorem pushes_none {m : VM EW} {n : Nat} {s : TState} (h : (pushes m n).run s = none) :
     (pushes m (n + 1)).run s = none := by
   rw [pushes_succ, h]; rfl
@@ -77,7 +101,7 @@ theorem pushes_size {m : VM EW} {n : Nat} {s s' : TState} {xs : Array EW}
         obtain ⟨rfl, rfl⟩ := h
         rw [Array.size_push, ih hp]
 
-theorem length_flatMap_ewBytes (xs : List EW) : (xs.flatMap ewBytes).length = 16 * xs.length := by
+theorem length_flatMap_ewBytes (xs : List EW) : (xs.flatMap ewBytes).length = 24 * xs.length := by
   induction xs with
   | nil => rfl
   | cons x xs ih =>
@@ -86,25 +110,32 @@ theorem length_flatMap_ewBytes (xs : List EW) : (xs.flatMap ewBytes).length = 16
     omega
 
 theorem ewsAt_push {d : Mem 64} {p : BitVec 64} {xs : Array EW} {c : EW} :
-    EWsAt d p (xs.push c).toList ↔ EWsAt d p xs.toList ∧ EWAt d (off p (16 * xs.size)) c := by
+    EWsAt d p (xs.push c).toList ↔ EWsAt d p xs.toList ∧ EWAt d (off p (24 * xs.size)) c := by
   unfold EWsAt EWAt
   rw [Array.toList_push, List.flatMap_append, bytesAt_append, length_flatMap_ewBytes,
     Array.length_toList]
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
 
 theorem ewsAt_keep {d d' : Mem 64} {p : BitVec 64} {xs : List EW} {R : BitVec 64 → Prop}
-    (hs : SameOutside d d' R) (hnw : 16 * xs.length ≤ 2 ^ 64)
-    (hR : ∀ q, InRange p (16 * xs.length) q → ¬ R q) (h : EWsAt d p xs) : EWsAt d' p xs :=
+    (hs : SameOutside d d' R) (hnw : 24 * xs.length ≤ 2 ^ 64)
+    (hR : ∀ q, InRange p (24 * xs.length) q → ¬ R q) (h : EWsAt d p xs) : EWsAt d' p xs :=
   bytesAt_congr h fun i hi ↦ hs _ (hR _ (by
     rw [length_flatMap_ewBytes] at hi
     exact inRange_off_self hi hnw))
 
-theorem off_eq_iff {o : BitVec 64} {i n : Nat} (hn : o.toNat + 16 * n ≤ 2 ^ 64) (hi : i < n) :
-    off o (16 * (i + 1)) = off o (16 * n) ↔ i + 1 = n := by
+theorem off_eq_iff {o : BitVec 64} {i n : Nat} (hn : o.toNat + 24 * n ≤ 2 ^ 64) (hi : i < n) :
+    off o (24 * (i + 1)) = off o (24 * n) ↔ i + 1 = n := by
   constructor
   · intro h
-    have := congrArg BitVec.toNat h
-    simp only [off, BitVec.toNat_add, BitVec.toNat_ofNat] at this
+    have hn' : 24 * n < 2 ^ 64 := by
+      refine lt_of_le_of_ne (by omega) ?_
+      intro he
+      exact (by decide +kernel : ¬ 24 ∣ 2 ^ 64) ⟨n, he.symm⟩
+    have hi' : 24 * (i + 1) < 2 ^ 64 := by omega
+    have he := congrArg (· - o) h
+    simp only [off, BitVec.add_comm o, BitVec.add_sub_cancel] at he
+    have := congrArg BitVec.toNat he
+    simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hi', Nat.mod_eq_of_lt hn'] at this
     omega
   · rintro rfl; rfl
 

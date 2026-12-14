@@ -10,7 +10,6 @@ public import NativeRustcVmArm.Code.Vm.MultilinearEvalByOfMultilinearEval
 public import NativeRustcVmArm.Code.Vm.Keccak256WordsOfHashWords
 public import NativeRustcVmArm.Code.Vm.Keccak256WordsOfQueryOpenings
 public import NativeRustcVmArm.Code.Vm.InsertionSortOfStackOffsets
-public import NativeRustcVmArm.Code.Vm.VerifyBusBalanceClosure0
 public import NativeRustcVmArm.Code.Vm.SpongeWAbsorbNonce
 public import NativeRustcVmArm.Code.Vm.SpongeWDuplexInput
 public import NativeRustcVmArm.Code.Vm.SpongeWAbsorb
@@ -20,8 +19,6 @@ public import NativeRustcVmArm.Code.Vm.BufEW30Extend
 public import NativeRustcVmArm.Code.Vm.BufEW36Extend
 public import NativeRustcVmArm.Code.Vm.BufEW63Extend
 public import NativeRustcVmArm.Code.Vm.BufEW67Extend
-public import NativeRustcVmArm.Code.Vm.BufEW230Extend
-public import NativeRustcVmArm.Code.Vm.BufU64x230Extend
 public import NativeRustcVmArm.Code.Vm.BasisWEval
 public import NativeRustcVmArm.Code.Vm.EWMul
 public import NativeRustcVmArm.Code.Vm.EWSquare
@@ -31,6 +28,7 @@ public import NativeRustcVmArm.Code.Vm.ProgramEvaluate
 public import NativeRustcVmArm.Code.Vm.TStateBackDigest
 public import NativeRustcVmArm.Code.Vm.TStateClimbLevel
 public import NativeRustcVmArm.Code.Vm.TStateNextScalar
+public import NativeRustcVmArm.Code.Vm.TStateReadDigest
 public import NativeRustcVmArm.Code.Vm.TStateReadScalar
 public import NativeRustcVmArm.Code.Vm.TStateReadScalars
 public import NativeRustcVmArm.Code.Vm.TStateQueryOpenings
@@ -67,7 +65,6 @@ public import NativeRustcVmArm.Code.Vm.VerifyBusBalance
 public import NativeRustcVmArm.Code.Vm.GkrLayers
 public import NativeRustcVmArm.Code.Vm.VerifyGkrGrandProducts
 public import NativeRustcVmArm.Code.Vm.GkrStep
-public import NativeRustcVmArm.Code.Vm.FoldRound
 public import NativeRustcVmArm.Code.Vm.GlueLevel
 public import NativeRustcVmArm.Code.Vm.GluedEval
 public import NativeRustcVmArm.Code.Vm.NextLevel
@@ -93,6 +90,7 @@ public import NativeRustcVmArm.Code.Vm.Dot
 public import NativeRustcVmArm.Code.Vm.Kinv
 public import NativeRustcVmArm.Code.Vm.Kmul
 public import NativeRustcVmArm.Code.Vm.Kpow
+public import NativeRustcVmArm.Code.Vm.Clmul
 public import NativeRustcVmArm.Code.Vm.SumE
 public import NativeRustcVmArm.Code.Vm.Powers
 public import NativeRustcVmArm.Code.Vm.ProdE

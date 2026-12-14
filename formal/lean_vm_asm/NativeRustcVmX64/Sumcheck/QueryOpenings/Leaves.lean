@@ -6,7 +6,7 @@ public import NativeRustcVmX64.Code.Vm.Keccak256WordsOfQueryOpenings.Names
 /-!
 # `TState::query_openings`: the first level's nodes (x86-64)
 
-`b15` starts the loop (R8 the position's index `k`, R14 `231 + 5 k`, node `k`'s words past the
+`b15` starts the loop (R8 the position's index `k`, R14 `227 + 5 k`, node `k`'s words past the
 positions), `b16` reads position `k` and calls `keccak256_words` on leaf `k` (its hash into the
 frame at `128`), `b17` stores node `k` (the position, the hash) in the `MerkleW`'s node array `0`
 (`LI`, `leaf_step`). `leaves_spec`: `.L15` (`b18`) with every node (`L18`).
@@ -31,15 +31,15 @@ abbrev lvQ (s : TState) (Q : Array UInt64) (root : RootW) : List NodeW :=
 structure LI [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
     (root : RootW) (k : Nat) (d : MachineData) : Prop where
   rs : RS a s Q m0 root d
-  nodes : NodesAt d.dmem (off (mwQ m0) 1840) ((lvQ s Q root).take k)
+  nodes : NodesAt d.dmem (off (mwQ m0) 1808) ((lvQ s Q root).take k)
   r8 : reg d .r8 = BitVec.ofNat 64 k
-  r14 : reg d .r14 = BitVec.ofNat 64 (231 + 5 * k)
+  r14 : reg d .r14 = BitVec.ofNat 64 (227 + 5 * k)
 
 /-- **At `.L15`**: the rows, every node of the first level. -/
 structure L18 [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64) (m0 : MachineData)
     (root : RootW) (d : MachineData) : Prop where
   rs : RS a s Q m0 root d
-  nodes : NodesAt d.dmem (off (mwQ m0) 1840) (lvQ s Q root)
+  nodes : NodesAt d.dmem (off (mwQ m0) 1808) (lvQ s Q root)
 
 end
 
@@ -70,8 +70,8 @@ theorem alias8 (b x : BitVec 64) (k : Nat) (hx : x = BitVec.ofNat 64 k) :
     b + x * BitVec.ofNat 64 8 = off b (8 * k) := by
   rw [hx, ← BitVec.ofNat_mul, Nat.mul_comm]
 
-theorem alias_node (b x : BitVec 64) (k : Nat) (hx : x = BitVec.ofNat 64 (231 + 5 * k)) :
-    b + x * BitVec.ofNat 64 8 = off b (1840 + 40 * k) + BitVec.ofInt 64 8 := by
+theorem alias_node (b x : BitVec 64) (k : Nat) (hx : x = BitVec.ofNat 64 (227 + 5 * k)) :
+    b + x * BitVec.ofNat 64 8 = off b (1808 + 40 * k) + BitVec.ofInt 64 8 := by
   rw [hx, ← BitVec.ofNat_mul, off, BitVec.add_assoc,
     show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
   congr 2
@@ -87,8 +87,8 @@ theorem keepLR (L : Lay m0 a) {root : RootW} {d d' : MachineData} (hloc : Loc m0
     {R : BitVec 64 → Prop} (hs : NativeRustcVm.SameOutside d.dmem d'.dmem R)
     (hR : ∀ q, R q → ((rspOf m0).toNat - 1184 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 192) ∨
       ((rspOf m0).toNat - 80 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 48) ∨
-      ((tQ m0).toNat ≤ q.toNat ∧ q.toNat < (tQ m0).toNat + 688) ∨
-      ((mwQ m0).toNat + 1840 ≤ q.toNat ∧ q.toNat < (mwQ m0).toNat + 20240)) :
+      ((tQ m0).toNat ≤ q.toNat ∧ q.toNat < (tQ m0).toNat + 728) ∨
+      ((mwQ m0).toNat + 1808 ≤ q.toNat ∧ q.toNat < (mwQ m0).toNat + 19888)) :
     Loc m0 root d' ∧ RowsAt d'.dmem (off (fQ m0) 32) a (mwQ m0) (rowsQ s Q root) := by
   have := L.sp; have := L.sp8; have := L.sT; have := L.sM; have := L.tM
   refine ⟨Loc.keep L hloc hs fun q hq ↦ by have := hR q hq; omega,
@@ -120,11 +120,11 @@ theorem leaf_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hsp8 := L.sp8
   have h := hI.rs
   have c := ctx hpre
-  have hPl : (PQ Q).length ≤ 230 := length_PQ_le (pre_cap hpre)
-  have hPl' : (sortD Q.toList).length ≤ 230 := hPl
+  have hPl : (PQ Q).length ≤ 226 := length_PQ_le (pre_cap hpre)
+  have hPl' : (sortD Q.toList).length ≤ 226 := hPl
   have hwid := hok.width
   have hrow := hok.row
-  have hmw : NativeRustcVm.Mapped m0.dmem (mwQ m0) 20240 := (pre_mw hpre).1
+  have hmw : NativeRustcVm.Mapped m0.dmem (mwQ m0) 19888 := (pre_mw hpre).1
   -- `b16`: position `j`, `keccak256_words`.
   set x := off (mwQ m0) (8 * j) with hx
   have hxn : x.toNat = (mwQ m0).toNat + 8 * j := toNat_off (by have := L.nwM; omega)
@@ -247,7 +247,7 @@ theorem leaf_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hts2 : TStateAt st2.data.dmem (tQ m0) a (s1Q s Q root) :=
     ts_keep L h.ts (kept_trans (hm1.kept hwf) hsv2.2) hs02 fun q hq ↦ by
       have := hR02 q hq; have := L.sT; have := L.sA; omega
-  have hnodes2 : NodesAt st2.data.dmem (off (mwQ m0) 1840) ((lvQ s Q root).take j) := by
+  have hnodes2 : NodesAt st2.data.dmem (off (mwQ m0) 1808) ((lvQ s Q root).take j) := by
     have hl : ((lvQ s Q root).take j).length = j := by simp [length_leaves]; omega
     refine nodes_keep hI.nodes hs02 ?_ fun q hq h' ↦ ?_
     · rw [hl, toNat_off (by have := L.nwM; omega)]; have := L.nwM; omega
@@ -259,13 +259,13 @@ theorem leaf_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     ((hsv2.1 .rbp rfl).trans (regK hm1 hR16 .rbp rfl rfl)).trans h.rbp
   have hr152 : reg st2.data .r15 = BitVec.ofNat 64 (PQ Q).length :=
     ((hsv2.1 .r15 rfl).trans (regK hm1 hR16 .r15 rfl rfl)).trans h.r15
-  have hr142 : reg st2.data .r14 = BitVec.ofNat 64 (231 + 5 * j) :=
+  have hr142 : reg st2.data .r14 = BitVec.ofNat 64 (227 + 5 * j) :=
     ((hsv2.1 .r14 rfl).trans (regK hm1 hR16 .r14 rfl rfl)).trans hI.r14
   have hr122 : reg st2.data .r12 = BitVec.ofNat 64 (j + 1) := (hsv2.1 .r12 rfl).trans hr121
   have hr132 : reg st2.data .r13 = (PQ Q)[j].toBitVec := (hsv2.1 .r13 rfl).trans hr131
   -- `b17`: node `j`.
-  set y := off (mwQ m0) (1840 + 40 * j) with hy
-  have hyn : y.toNat = (mwQ m0).toNat + (1840 + 40 * j) := toNat_off (by have := L.nwM; omega)
+  set y := off (mwQ m0) (1808 + 40 * j) with hy
+  have hyn : y.toNat = (mwQ m0).toNat + (1808 + 40 * j) := toNat_off (by have := L.nwM; omega)
   have hwf7 := wf1 hpre hf2 (x := y) (n := 40) (mapped_off hmw (by omega))
     (by have := L.nwM; omega) (by have := L.sM; omega) 0
   have hal7 : (addM .rbx .r14 8).eval (envQ m0 st2.data [(y, 40)] 0) =
@@ -284,7 +284,7 @@ theorem leaf_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hs3 : NativeRustcVm.SameOutside st2.data.dmem st3.data.dmem (NativeRustcVm.InRange y 40) :=
     sameOutside_region hwf7 hm3 (r := 1) rfl fun w hw ↦ ⟨(hW17 w hw).1, Nat.zero_le _, (hW17 w hw).2⟩
   have hyR : ∀ q, NativeRustcVm.InRange y 40 q →
-      (mwQ m0).toNat + 1840 + 40 * j ≤ q.toNat ∧ q.toNat < (mwQ m0).toNat + 1840 + 40 * j + 40 :=
+      (mwQ m0).toNat + 1808 + 40 * j ≤ q.toNat ∧ q.toNat < (mwQ m0).toNat + 1808 + 40 * j + 40 :=
     fun q hq ↦ by have := L.nwM; rw [inR (by omega), hyn] at hq; omega
   have hlvj : j < (lvQ s Q root).length := by rw [length_leaves]; exact hj
   have hD : ∀ i (hi : i < 4), (Sym.load 0 (128 + 8 * i) 8).eval (envQ m0 st2.data [(y, 40)] 0) =
@@ -312,7 +312,7 @@ theorem leaf_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     · have := wordAt_written hm3 (r := 1) (o := 32) rfl (by omega) w32
         (w := (lvQ s Q root)[j].digest[3]) (hD 3 (by omega))
       rw [off_off]; exact this
-  have hnodes3 : NodesAt st3.data.dmem (off (mwQ m0) 1840) ((lvQ s Q root).take (j + 1)) := by
+  have hnodes3 : NodesAt st3.data.dmem (off (mwQ m0) 1808) ((lvQ s Q root).take (j + 1)) := by
     have hl : ((lvQ s Q root).take j).length = j := by simp [length_leaves]; omega
     refine nodesAt_take_succ hlvj ?_ (by rw [off_off]; exact hnode)
     refine nodes_keep hnodes2 hs3 ?_ fun q hq h' ↦ ?_
@@ -325,7 +325,7 @@ theorem leaf_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     ts_keep L hts2 (hm3.kept hwf7) hs3 fun q hq ↦ by
       have := hyR q hq; have := L.tM; have := L.mA; omega
   have hr83 : reg st3.data .r8 = BitVec.ofNat 64 (j + 1) := (regV hm3 hR17 .r8 rfl rfl).trans hr122
-  have hr143 : reg st3.data .r14 = BitVec.ofNat 64 (231 + 5 * (j + 1)) := by
+  have hr143 : reg st3.data .r14 = BitVec.ofNat 64 (227 + 5 * (j + 1)) := by
     rw [regV hm3 hR17 .r14 rfl rfl]
     show BinOp.apply .add .W64 (BitVec.ofNat 64 5) (reg st2.data .r14) = _
     rw [hr142]

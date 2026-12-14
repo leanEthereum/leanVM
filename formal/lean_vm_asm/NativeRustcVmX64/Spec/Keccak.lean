@@ -17,7 +17,7 @@ RDI, RSI, RDX, RCX, R8, the result in RAX. Each function uses the stack below RS
 bytes: its pushes, its frame, its callees' return addresses and stacks; `StackOk` in its
 precondition also maps the return address at RSP) and returns
 with the callee-saved registers kept (and RSP 8 above, `Spec`), no byte changed outside its output
-and that stack (`stackBelow`). Those that permute read the round constants, 192 bytes at `NativeRustcVmX64.Vm.Symbols.rodata1Label`
+and that stack (`stackBelow`). Those that permute read the 192 bytes of round constants at `rcAddr`
 (`RcAt`, `NativeRustcVmX64/Rodata/Keccak.lean`). A state, a digest and a slice of `u64` are their
 words end to end, little-endian (`NativeRustcVm.WordsAt`). The raw indirect calls read ordinary
 loader-provided GOT slots (`GotAt`): `memcpy`, for `keccak_f` and its callers. The slots are

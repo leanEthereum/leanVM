@@ -2,6 +2,7 @@ module
 
 public import NativeVm.Equiv.KeccakPure
 public import NativeVm.Equiv.Transcript
+import NativeVm.Equiv.KeccakGkr.LayerWeights
 public import Statement.Verifier.Lib
 
 /-!
@@ -47,16 +48,15 @@ theorem sim_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaimW) :
     Sim (Model.verifyKeccakLayer logSteps step claim)
       (Verifier.verifyKeccakLayer logSteps step claim.toSpec) (fun a b ↦ a.toSpec = b) := by
   unfold Model.verifyKeccakLayer Verifier.verifyKeccakLayer Model.sumcheckPlain
-  simp only [Scaled.mul_fill, eqKernelScaled_eq]
   dsimp only [KeccakClaimW.toSpec]
   refine Sim.bind (Sim.readScalars _) fun product product' hp ↦ ?_
   obtain ⟨rfl, -⟩ := hp
   refine Sim.bind (Sim.require ?_) fun _ _ _ ↦ ?_
   · rw [EW.beq_iff_toE, EW.toE_add, EW.toE_mul, projected_eq, eqKernel_drop, iota_eq, toE_sumE]
-  refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
   refine Sim.bind Sim.sampleChallenge fun s s' hs ↦ ?_
   subst hs
-  refine Sim.bind (Sim.sumcheck (toE_polyEval _ _) _ (by simp)) fun a b h ↦ ?_
+  refine Sim.bind (Sim.sumcheck (by rw [toE_polyEval, keccakLayerPoint_eq]) _ (by simp))
+    fun a b h ↦ ?_
   obtain ⟨point, v⟩ := a
   obtain ⟨point', v'⟩ := b
   obtain ⟨hpoint, hv⟩ := h
@@ -70,18 +70,15 @@ theorem sim_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaimW) :
   refine Sim.bind (Sim.readScalars _) fun t t' ht ↦ ?_
   obtain ⟨rfl, -⟩ := ht
   refine Sim.bind (Sim.require ?_) fun _ _ _ ↦ ?_
-  · simp only [EW.beq_iff_toE, EW.toE_add, EW.toE_mul, toE_dot, toList_extract_zero, List.map_take,
-      toList_map_eqKernel, toE_sumE, keccakInstanceWeights_eq, toE_getD]
-  refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
+  · simp only [EW.beq_iff_toE, EW.toE_add, EW.toE_mul, keccakLocalDot_eq,
+      toE_sumE, keccakInstanceWeights_eq, keccakLayerPoint_eq, toE_getD]
   refine Sim.bind Sim.sampleChallenge fun beta beta' hbeta ↦ ?_
   subst hbeta
   refine Sim.pure ?_
   simp only [Verifier.KeccakClaim.mk.injEq]
-  refine ⟨?_, keccakInstanceWeights_eq _, hpoint, ?_⟩
+  refine ⟨?_, (keccakInstanceWeights_eq _).trans (congrArg _ (keccakLayerPoint_eq _)), hpoint, ?_⟩
   · simp only [EW.toE_add, EW.toE_mul, toE_getD]
-  · rw [keccakLinearTranspose_eq]
-    simp only [Array.toList_map, Array.toList_range, List.map_map, Function.comp_def, EW.toE_add,
-      EW.toE_mul, toE_getD, toList_map_eqKernel]
+  · rw [keccakLinearTranspose_eq, keccakChiWeights_eq]
 
 theorem sim_keccakLayers (logSteps : ℕ) : ∀ (steps : List ℕ) (claim : KeccakClaimW),
     Sim (steps.foldlM (fun claim step ↦ Model.verifyKeccakLayer logSteps step claim) claim)
@@ -99,7 +96,6 @@ theorem sim_verifyKeccak (logSteps : ℕ) (inst : Array EW) (output inputs : Arr
         (output.1.toList.map EW.toE, output.2.toE) (inputs.1.toList.map EW.toE, inputs.2.toE))
       KeccakRel := by
   unfold Model.verifyKeccak Verifier.verifyKeccak Model.keccakLayers
-  refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
   refine Sim.bind (Sim.sampleChallenges _) fun segment segment' hs ↦ ?_
   obtain ⟨rfl, -⟩ := hs
   refine Sim.bind Sim.readScalar fun committed committed' hc ↦ ?_
@@ -108,7 +104,6 @@ theorem sim_verifyKeccak (logSteps : ℕ) (inst : Array EW) (output inputs : Arr
   refine Sim.bind (sim_keccakLayers _ _ _) fun claim claim' hclaim ↦ ?_
   subst hclaim
   unfold Model.keccakOpen
-  refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
   refine Sim.bind Sim.sampleChallenge fun gamma gamma' hgamma ↦ ?_
   subst hgamma
   refine Sim.bind (Sim.sumcheckPlain ?_ 3 _) fun (point, value) (point', value') hp ↦ ?_

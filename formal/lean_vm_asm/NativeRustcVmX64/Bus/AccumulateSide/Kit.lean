@@ -50,15 +50,15 @@ end
 
 theorem ewsOf_drop (d : DataMem) (b : BitVec 64) (n k : Nat) :
     (NativeRustcVm.ewsOf d b (k + n)).drop k =
-      NativeRustcVm.ewsOf d (b + BitVec.ofNat 64 (16 * k)) n := by
+      NativeRustcVm.ewsOf d (b + BitVec.ofNat 64 (24 * k)) n := by
   apply List.ext_getElem (by simp)
   intro i h1 h2
   simp only [List.getElem_drop, NativeRustcVm.getElem_ewsOf]
   rw [NativeRustcVm.addr_add_add, Nat.mul_add]
 
-/-- The elements from `x + 16·v`: `x`'s from `v`. -/
+/-- The elements from `x + 24·v`: `x`'s from `v`. -/
 theorem slice_above {m : MachineData} {a n : BitVec 64} {v : Nat} (hv : v ≤ n.toNat)
-    {a' n' : BitVec 64} (ha' : a' = a + BitVec.ofNat 64 (16 * v))
+    {a' n' : BitVec 64} (ha' : a' = a + BitVec.ofNat 64 (24 * v))
     (hn' : n'.toNat = n.toNat - v) :
     slice m a' n' = (slice m a n).extract v (slice m a n).size := by
   unfold slice
@@ -89,66 +89,88 @@ theorem slice_size (m : MachineData) (a n : BitVec 64) : (slice m a n).size = n.
 theorem eqAbove_pre {st : MachineData} {p : Placement} {pa pn : BitVec 64}
     (hS : StackOk st eqEvalFnStack) (hpn : pn.toNat < 64)
     (hsl : SliceOk st pa pn eqEvalFnStack) (h8 : 8 ≤ (stackBelow st eqEvalFnStack).toNat)
-    (h0 : (reg st .rdi).toNat = pn.toNat - p.variableCount)
-    (h2 : reg st .rdx = if pn.toNat < p.variableCount then 8#64
-      else pa + BitVec.ofNat 64 (16 * p.variableCount))
-    (h3 : (reg st .rcx).toNat = pn.toNat - p.variableCount) : EqEvalFnOfProgramEvaluatePre st := by
-  refine ⟨hS, by rw [h0, h3]; omega, ?_⟩
-  unfold SliceOk Readable OffStack
-  by_cases hlt : pn.toNat < p.variableCount
-  · simp only [hlt, ↓reduceIte] at h2
-    rw [h2, h3, show pn.toNat - p.variableCount = 0 by omega, Nat.mul_zero]
-    refine ⟨⟨fun j hj ↦ absurd hj (by omega), by unfold NoWrap; simp⟩, ?_⟩
-    unfold Apart
-    left
-    simpa using h8
-  · simp only [hlt, ↓reduceIte] at h2
-    rw [h2, h3]
-    obtain ⟨⟨hm, hnw⟩, hap⟩ := hsl
-    unfold NoWrap at hnw
-    unfold OffStack Apart at hap
-    rcases NativeRustcVm.toNat_add_ofNat_le (a := pa) (i := 16 * p.variableCount)
-      (by omega) with ha | ⟨ha0, hae⟩
-    · refine ⟨⟨fun j hj ↦ ?_, ?_⟩, ?_⟩
-      · rw [NativeRustcVm.addr_add_add]; exact hm _ (by omega)
-      · unfold NoWrap; rw [ha]; omega
-      · unfold Apart; rw [ha]; omega
-    · have hz : pn.toNat - p.variableCount = 0 := by omega
-      rw [hz, Nat.mul_zero]
-      refine ⟨⟨fun j hj ↦ absurd hj (by omega), by unfold NoWrap; omega⟩, ?_⟩
-      unfold Apart; rw [ha0]; omega
+    (hout : EWResultOk st eqEvalFnStack) (hOutGe : 8 ≤ (reg st .rdi).toNat)
+    (hap : Apart (reg st .rdi) 24 pa (24 * pn.toNat))
+    (hsi : (reg st .rsi).toNat = pn.toNat - p.variableCount)
+    (hcx : reg st .rcx = if pn.toNat < p.variableCount then 8#64 else off pa (24 * p.variableCount))
+    (hr8 : (reg st .r8).toNat = pn.toNat - p.variableCount) : EqEvalFnOfProgramEvaluatePre st := by
+  refine ⟨hS, by rw [hsi, hr8]; omega, ?_, hout, ?_⟩
+  · by_cases hlt : pn.toNat < p.variableCount
+    · simp only [hlt, ↓reduceIte] at hcx
+      unfold SliceOk Readable OffStack
+      rw [hcx, hr8, show pn.toNat - p.variableCount = 0 by omega, Nat.mul_zero]
+      refine ⟨⟨fun j hj ↦ absurd hj (by omega), by show 8 ≤ 2 ^ 64; decide⟩, .inl ?_⟩
+      simpa using h8
+    · simp only [hlt, ↓reduceIte] at hcx
+      unfold SliceOk Readable OffStack
+      rw [hcx, hr8]
+      obtain ⟨⟨hm, hnw⟩, hsep⟩ := hsl
+      change pa.toNat + 24 * pn.toNat ≤ 2 ^ 64 at hnw
+      unfold OffStack Apart at hsep
+      rcases NativeRustcVm.toNat_add_ofNat_le (a := pa) (i := 24 * p.variableCount)
+        (by omega) with ha | ⟨ha0, hae⟩
+      · change (off pa (24 * p.variableCount)).toNat = _ at ha
+        refine ⟨⟨fun j hj ↦ ?_, ?_⟩, ?_⟩
+        · rw [off_add]; exact hm _ (by omega)
+        · change (off pa (24 * p.variableCount)).toNat + 24 * (pn.toNat - p.variableCount) ≤ _
+          rw [ha]; omega
+        · unfold Apart; rw [ha]; omega
+      · have hz : pn.toNat - p.variableCount = 0 := by omega
+        rw [hz, Nat.mul_zero]
+        refine ⟨⟨fun j hj ↦ absurd hj (by omega), ?_⟩, ?_⟩
+        · change (off pa (24 * p.variableCount)).toNat + 0 ≤ _
+          rw [ha0]; omega
+        · unfold Apart; rw [ha0]; omega
+  · unfold EWResultApart
+    by_cases hlt : pn.toNat < p.variableCount
+    · rw [hcx, ite_eq_left hlt, hr8, show pn.toNat - p.variableCount = 0 by omega, Nat.mul_zero]
+      exact .inr hOutGe
+    · rw [hcx, ite_eq_right hlt, hr8]
+      have hnw := hsl.1.2
+      change pa.toNat + 24 * pn.toNat ≤ 2 ^ 64 at hnw
+      rcases NativeRustcVm.toNat_add_ofNat_le (a := pa) (i := 24 * p.variableCount)
+        (by omega) with ha | ⟨ha0, he⟩
+      · change (off pa (24 * p.variableCount)).toNat = _ at ha
+        unfold Apart at hap ⊢
+        rw [ha]
+        omega
+      · unfold Apart
+        rw [ha0, show pn.toNat - p.variableCount = 0 by omega]
+        exact .inr (by simp)
 
 /-- **`eq_eval_fn`'s result** is `eq_above p` of the point (`pa`, `pn`). -/
 theorem eqAbove_ret {st m' : MachineData} {p : Placement} {pa pn : BitVec 64}
-    (h0 : (reg st .rdi).toNat = pn.toNat - p.variableCount)
-    (h1 : (reg st .rsi).toNat = p.index >>> p.variableCount)
-    (h2 : reg st .rdx = if pn.toNat < p.variableCount then 8#64
-      else pa + BitVec.ofNat 64 (16 * p.variableCount))
-    (h3 : (reg st .rcx).toNat = pn.toNat - p.variableCount)
-    (hq : EqEvalFnOfProgramEvaluatePost st m') : ewRet m' = eqAbove p (slice st pa pn) := by
+    (hsi : (reg st .rsi).toNat = pn.toNat - p.variableCount)
+    (hdx : (reg st .rdx).toNat = p.index >>> p.variableCount)
+    (hcx : reg st .rcx = if pn.toNat < p.variableCount then 8#64 else off pa (24 * p.variableCount))
+    (hr8 : (reg st .r8).toNat = pn.toNat - p.variableCount)
+    (hq : EqEvalFnOfProgramEvaluatePost st m') :
+    NativeRustcVm.EWAt m'.dmem (reg st .rdi) (eqAbove p (slice st pa pn)) := by
   have hsz : (slice st pa pn).size = pn.toNat := slice_size st pa pn
-  have hext : slice st (reg st .rdx) (reg st .rcx) =
+  have hext : slice st (reg st .rcx) (reg st .r8) =
       (slice st pa pn).extract p.variableCount (slice st pa pn).size := by
     by_cases hlt : pn.toNat < p.variableCount
     · exact slice_above_nil hlt (by omega)
-    · simp only [hlt, ↓reduceIte] at h2
-      exact slice_above (by omega) h2 h3
-  rw [hq.1, h0, h1, hext]
+    · simp only [hlt, ↓reduceIte] at hcx
+      exact slice_above (by omega) hcx hr8
+  have hres := hq.1
+  rw [hsi, hdx, hext] at hres
   unfold eqAbove
   rw [hsz]
+  rwa [hsz] at hres
 
 /-! ## The forms -/
 
 /-- The forms over bytes that stayed the same. -/
 theorem FormsAt.of_same {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     (h : FormsAt d a G) (hs : Same d d' a formsBytes) : FormsAt d' a G := by
-  have hf : formBufBytes = 5792 := rfl
-  have hb : formsBytes = 104256 := rfl
+  have hf : formBufBytes = 7720 := rfl
+  have hb : formsBytes = 138960 := by decide +kernel
   refine ⟨h.size, h.row_size, fun t ht s hs' ↦ ?_⟩
   have h1 := h.row_size t ht
   have h2 := h.size
   exact NativeRustcVm.Tables.FormBufAt.of_same (h.forms t ht s hs')
-    (hs.sub (by rw [hb, hf]; unfold nTables at h2; omega))
+    (hs.sub (by rw [hb, hf]; rw [show nTables = 6 by decide +kernel] at h2; omega))
 
 /-- **The forms with the owner's form of the side replaced.** -/
 theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
@@ -161,9 +183,9 @@ theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     FormsAt d' a (G.modify o fun row ↦ row.modify s g) := by
   have hG := h.size
   have hrow := h.row_size
-  have hf : formBufBytes = 5792 := rfl
-  have hfs : formsBytes = 104256 := rfl
-  unfold nTables at hG
+  have hf : formBufBytes = 7720 := rfl
+  have hfs : formsBytes = 138960 := by decide +kernel
+  rw [show nTables = 6 by decide +kernel] at hG
   have ho6 : o < 6 := by rw [hG] at ho; exact ho
   have hs3 : s < 3 := by rw [hrow o ho] at hs; exact hs
   have key : ∀ t s', t < 6 → s' < 3 → 3 * t + s' ≠ 3 * o + s →
@@ -171,7 +193,7 @@ theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     intro t s' ht hs' hne j hj
     rw [hf] at hj
     refine hss _ fun hq ↦ hq.elim (fun hq ↦ ?_)
-      (fun hq ↦ hZ (5792 * (3 * t + s') + j) (by omega) ?_)
+      (fun hq ↦ hZ (7720 * (3 * t + s') + j) (by omega) ?_)
     · simp only [off, hf] at hq
       rw [NativeRustcVm.addr_add_add, NativeRustcVm.inRange_iff (by
         unfold NativeRustcVm.NoWrap
@@ -181,7 +203,7 @@ theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
       omega
     · simp only [off, hf] at hq
       rwa [NativeRustcVm.addr_add_add] at hq
-  refine ⟨by rw [Array.size_modify]; exact hG, fun t ht ↦ ?_, fun t ht s' hs' ↦ ?_⟩
+  refine ⟨by rw [Array.size_modify]; exact h.size, fun t ht ↦ ?_, fun t ht s' hs' ↦ ?_⟩
   · rw [Array.size_modify] at ht
     rw [Array.getElem_modify]
     split

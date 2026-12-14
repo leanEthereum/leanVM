@@ -1,15 +1,7 @@
 module
 
-public import NativeRustcVmX64.Bus.AccumulateSide.Kit
-public import NativeRustcVmX64.Bus.AccumulateSide.Vals
-
-/-!
-# `accumulate_side`: numbers, words and the stack arguments (x86-64)
-
-Words as numbers (`tb`, `u64_eq`, `ult_ofNat`, `shl4`); the stack arguments' words
-(`argWord0`) and their description (`holdsArgs`); an input's word in the body (`St.load`);
-a description's locations evaluated in a block's environment (`St.ev`).
--/
+public import NativeRustcVmX64.Bus.AccumulateSide.FactsK
+public import NativeRustcVmX64.Arrays.Common
 
 namespace NativeRustcVmX64.Bus.AccumulateSide
 
@@ -18,139 +10,111 @@ open NativeVm.Model NativeRustcVm.Bus NativeRustcVm.Layout
 
 public section
 
-theorem tb (n : Nat) : (n.toUInt64).toBitVec = BitVec.ofNat 64 n := rfl
+abbrev U (x : BitVec 64) : UInt64 := UInt64.ofBitVec x
 
-theorem u64_ofNat (n : Nat) : UInt64.ofBitVec (BitVec.ofNat 64 n) = n.toUInt64 := rfl
+theorem bv_eq {x : BitVec 64} {n : Nat} (h : x.toNat = n) : x = BitVec.ofNat 64 n := by
+  rw [← h]
+  simp
+theorem bvNat {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n :=
+  Nat.mod_eq_of_lt h
 
-theorem bv_eq {x : BitVec 64} {n : Nat} (h : x.toNat = n) : x = BitVec.ofNat 64 n :=
-  BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (h ▸ x.isLt)]; exact h)
+theorem mul24 (x : BitVec 64) : (x + x * 2#64) * 8#64 = BitVec.ofNat 64 (24 * x.toNat) := by
+  have hx : BitVec.ofNat 64 x.toNat = x := by simp
+  conv => lhs; rw [← hx]
+  simp only [← BitVec.ofNat_mul, ← BitVec.ofNat_add]
+  congr 1
+  omega
 
-theorem u64_eq {x : BitVec 64} {n : Nat} (h : x.toNat = n) : UInt64.ofBitVec x = n.toUInt64 := by
-  rw [bv_eq h]; rfl
-
-theorem ult_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    (BitVec.ofNat 64 a).ult (BitVec.ofNat 64 b) = decide (a < b) := by
-  simp only [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
-
-theorem toNat_ofNat_lt {a : Nat} (ha : a < 2 ^ 64) : (BitVec.ofNat 64 a).toNat = a := by
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha]
-
-theorem shl4 (x : BitVec 64) :
-    BinOp.apply .shl .W64 x (BitVec.ofNat 64 4) = BitVec.ofNat 64 (16 * x.toNat) := by
-  have h4 : shiftCount .W64 (BitVec.ofNat 64 4) = 4 := rfl
-  simp only [BinOp.apply, low_W64, ext_W64, h4]
+theorem shl4 (x : BitVec 64) : BinOp.apply .shl .W64 x 4#64 = BitVec.ofNat 64 (16 * x.toNat) := by
+  change x <<< (4 : Nat) = _
   apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.mul_comm]
-
-theorem addr16 (a : BitVec 64) {x : Nat} (h : a.toNat + 16 + 16 * x < 2 ^ 64) :
-    (a + 16#64 + BitVec.ofNat 64 (16 * x)).toNat = a.toNat + 16 + 16 * x := by
-  have h1 : (a + 16#64).toNat = a.toNat + 16 :=
-    NativeRustcVm.toNat_add_ofNat (a := a) (i := 16) (by omega)
-  rw [NativeRustcVm.toNat_add_ofNat (by rw [h1]; omega), h1]
-
-theorem step16 (a : BitVec 64) (x : Nat) :
-    16#64 + (a + 16#64 + BitVec.ofNat 64 (16 * x)) = a + 16#64 + BitVec.ofNat 64 (16 * (x + 1)) := by
-  rw [show 16 * (x + 1) = 16 * x + 16 by omega, BitVec.ofNat_add]
-  ac_rfl
-
-theorem ofBitVec_xor (x y : BitVec 64) :
-    UInt64.ofBitVec (x ^^^ y) = UInt64.ofBitVec x ^^^ UInt64.ofBitVec y := rfl
-
-theorem xor64 (x y : BitVec 64) : BinOp.apply .xor .W64 x y = x ^^^ y := by
-  simp only [BinOp.apply, low_W64, ext_W64]
-
-theorem eq64 (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = decide (x = y) := by
-  simp only [CmpOp.apply, low_W64]
-  by_cases h : x = y <;> simp [h]
-
-theorem add64 (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by
-  simp only [BinOp.apply, low_W64, ext_W64]
+  rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+  congr 1
+  omega
 
 section
-variable [Labels] {rs : List (BitVec 64 × Nat)} {V : Nat → UInt64} {D : List (Sym × Nat)}
-  {m : MachineData}
+variable [Labels] {env : Env}
 
-/-- A register's value. -/
-theorem holds_reg {r : Reg64} {i : Nat} (h : m.regs.get64 r = (V i).toBitVec)
-    (h' : Holds rs V D m) : Holds rs V ((Sym.reg r, i) :: D) m :=
-  holds_cons (by unfold tval; rw [Sym.eval, Env.ofMachine_regs, h]) h'
+theorem eval_select_count {z n v : Sym} (hz : z.eval env = 0#64) :
+    ((Sym.ite (ult n v) z (.bin .sub .W64 n v)).eval env).toNat =
+      (n.eval env).toNat - (v.eval env).toNat := by
+  simp only [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
+  split <;> rename_i hc <;> simp only [BitVec.ult, decide_eq_true_eq] at hc
+  · rw [hz]; simp; omega
+  · rw [BitVec.toNat_sub_of_le (by simp [BitVec.le_def]; omega)]
 
-/-- A word of region `0`'s value. -/
-theorem holds_word {b : BitVec 64} {n o i : Nat} (hb : rs[0]? = some (b, n))
-    (h : NativeRustcVm.WordAt m.dmem (off b o) (V i)) (h' : Holds rs V D m) :
-    Holds rs V ((Sym.load 0 o 8, i) :: D) m :=
-  holds_cons (by unfold tval; rw [Sym.eval, load_ofMachine hb h]) h'
+theorem eval_select_shift {z x v : Sym} (hz : z.eval env = 0#64) :
+    ((Sym.ite (ult v (.lit 64)).not z (.bin .shr .W64 x v)).eval env).toNat =
+      (x.eval env).toNat >>> (v.eval env).toNat := by
+  simp only [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
+  have hr := (x.eval env).isLt
+  split <;> rename_i hc <;> simp only [Bool.not_eq_true', BitVec.ult, decide_eq_false_iff_not] at hc
+  · rw [hz, Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt
+      (Nat.lt_of_lt_of_le hr (Nat.pow_le_pow_right (by omega)
+        (by rw [show (BitVec.ofNat 64 64).toNat = 64 from rfl] at hc; omega)))]
+    rfl
+  · rw [show (BitVec.ofNat 64 64).toNat = 64 from rfl] at hc
+    have hs : shiftCount .W64 (v.eval env) = (v.eval env).toNat := by
+      show ((v.eval env).setWidth 8).toNat &&& 63 = _
+      rw [BitVec.toNat_setWidth, show (63 : Nat) = 2 ^ 6 - 1 from rfl,
+        Nat.and_two_pow_sub_one_eq_mod]
+      omega
+    rw [hs]
+    exact BitVec.toNat_ushiftRight _ _
 
-/-- A location's value from its content after a block. -/
-theorem holds_content {s : Sym} {i : Nat} {e : Env} {c : Sym}
-    (h : tval rs m s = UInt64.ofBitVec (c.eval e)) (hc : c.eval e = (V i).toBitVec)
-    (h' : Holds rs V D m) : Holds rs V ((s, i) :: D) m :=
-  holds_cons (by rw [h, hc]) h'
+theorem eval_select_suffix {e : Sym} (he : e.eval env = 8#64) :
+    (sufS e).eval env = if (env.load 1 64 8).toNat < (env.load 2 0 8).toNat then 8#64
+      else off (env.regs .r11) (24 * (env.load 2 0 8).toNat) := by
+  simp only [Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.ult]
+  by_cases h : (env.load 1 64 8).toNat < (env.load 2 0 8).toNat
+  · simp [h, he]
+  · simp only [h, decide_false, Bool.false_eq_true, ↓reduceIte]
+    rw [mul24]
 
-end
-
-theorem allOf_append {α : Type} {P : α → Prop} {l l' : List α} (h : AllOf P l) (h' : AllOf P l') :
-    AllOf P (l ++ l') := by
-  induction l with
-  | nil => exact h'
-  | cons a l ih => exact ⟨h.1, ih h.2⟩
-
-section
-variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
-  {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
-
-/-- A stack argument's word at the entry. -/
-theorem argWord0 (h : Pre L rows bl Fm SL m0) {i : Nat} (hi : i < 11) :
-    NativeRustcVm.WordAt m0.dmem (off (rspOf m0 + 8#64) (8 * i)) (UInt64.ofBitVec (stackArg m0 i)) := by
-  rw [Ring.stackArg_eq]
-  show NativeRustcVm.WordAt _ _ (UInt64.ofBitVec (UInt64.toBitVec _))
-  rw [UInt64.ofBitVec_toBitVec]
-  exact NativeRustcVm.wordAt_of_mapped (NativeRustcVm.Mapped.sub h.args.1 (by omega))
-
-/-- **The stack arguments' description** where their words are the entry's. -/
-theorem holdsArgs {rest : List (BitVec 64 × Nat)} {m : MachineData} {lp : Nat → UInt64}
-    (hw : ∀ i < 11, NativeRustcVm.WordAt m.dmem (off (rspOf m0 + 8#64) (8 * i))
-      (UInt64.ofBitVec (stackArg m0 i))) :
-    Holds ((fb m0, F + 8) :: (rspOf m0 + 8#64, 88) :: rest) (Vt SL m0 lp) DA m := by
-  have key : ∀ i < 11, tval ((fb m0, F + 8) :: (rspOf m0 + 8#64, 88) :: rest) m
-      (.load 1 (8 * i) 8) = UInt64.ofBitVec (stackArg m0 i) := fun i hi ↦ by
-    unfold tval
-    rw [Sym.eval, load_ofMachine (r := 1) (n := 88) rfl (hw i hi)]
-  intro p hp
-  simp only [DA, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  exacts [key 0 (by decide), key 1 (by decide), key 2 (by decide), key 3 (by decide),
-    key 4 (by decide), key 5 (by decide), key 6 (by decide), key 7 (by decide), key 8 (by decide),
-    key 9 (by decide), key 10 (by decide)]
-
-/-- The literals' description. -/
-theorem holdsDl {rs : List (BitVec 64 × Nat)} {m : MachineData} {lp : Nat → UInt64} :
-    Holds rs (Vt SL m0 lp) Dl m := by
-  intro p hp
-  simp only [Dl, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl <;> rfl
-
-/-- **A body state's stack arguments.** -/
-theorem St.holdsDA (h : Pre L rows bl Fm SL m0) {O : BitVec 64 → Prop} {V : Nat → UInt64}
-    {D : List (Sym × Nat)} {o : Nat} {m : MachineData} (hst : St m0 O V D o m)
-    (hO : ∀ q, O q → outs m0 q) {rest : List (BitVec 64 × Nat)} {lp : Nat → UInt64} :
-    Holds ((fb m0, F + 8) :: (rspOf m0 + 8#64, 88) :: rest) (Vt SL m0 lp) DA m :=
-  holdsArgs fun i hi ↦ St.word h hst hO h.argsIn (by omega) (argWord0 h hi)
-
-/-- **A word of an input** read by a block of the body, its region `r` at `b + j`. -/
-theorem St.load (h : Pre L rows bl Fm SL m0) {O : BitVec 64 → Prop} {V : Nat → UInt64}
-    {D : List (Sym × Nat)} {o : Nat} {m : MachineData} (hst : St m0 O V D o m)
-    (hO : ∀ q, O q → outs m0 q) {a : BitVec 64} {n : Nat} (hi : In m0 a n)
-    {rs : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64} {ret : BitVec 64} {r j sz : Nat}
-    (hr : rs[r]? = some (off a j, sz)) {o' : Nat} (ho : j + o' + 8 ≤ n) {w : UInt64}
-    (hw : NativeRustcVm.WordAt m0.dmem (off a (j + o')) w) :
-    (Env.ofMachine m rs vs ret).load r o' 8 = w.toBitVec := by
-  have := St.word h hst hO hi ho hw
-  rw [← off_off] at this
-  exact load_ofMachine hr this
+theorem eval_zero {x : Sym} : (zeroQ x).eval env = decide ((x.eval env).toNat = 0) := by
+  simp only [SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
+  congr 1
 
 end
 
-end
+theorem liftEq {a : BitVec 64} {i j : Nat} (hn : a.toNat + max i j < 2 ^ 64) :
+    off a i = off a j ↔ i = j := by
+  constructor
+  · intro h
+    have e := congrArg BitVec.toNat h
+    rw [toNat_off (by omega), toNat_off (by omega)] at e
+    omega
+  · intro h; rw [h]
 
+/-- Read the three limbs of a represented element in a symbolic environment. -/
+theorem loadEW {e : Env} {r j : Nat} {x : EW}
+    (h : NativeRustcVm.EWAt e.mem0 (off (e.base r) j) x) :
+    e.load r j 8 = x.c0.toBitVec ∧ e.load r (j + 8) 8 = x.c1.toBitVec ∧
+      e.load r (j + 16) 8 = x.c2.toBitVec := by
+  have hl := NativeRustcVmX64.Arrays.ewOf_loads e r j
+  have hv : NativeRustcVm.ewOf e.mem0 (e.base r + BitVec.ofNat 64 j) = x :=
+    NativeRustcVm.ewOf_of_ewAt h
+  rw [hv] at hl
+  exact ⟨(congrArg (fun x : EW ↦ x.c0.toBitVec) hl).symm,
+    (congrArg (fun x : EW ↦ x.c1.toBitVec) hl).symm,
+    (congrArg (fun x : EW ↦ x.c2.toBitVec) hl).symm⟩
+
+theorem St.ew_at_input [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+    {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 m : MachineData} {O : BitVec 64 → Prop}
+    {V : Nat → UInt64} {D : List (Sym × Nat)} {o : Nat} (h : Pre L rows bl Fm SL m0)
+    (hst : St m0 O V D o m) (hO : ∀ q, O q → outs m0 q) {a : BitVec 64} {x : EW}
+    (hi : In m0 a 24) (hx : NativeRustcVm.EWAt m0.dmem a x) : NativeRustcVm.EWAt m.dmem a x := by
+  rw [← NativeRustcVm.ewOf_of_ewAt hx, ← hst.ew_eq h hO hi]
+  exact NativeRustcVm.ewAt_of_mapped (Mapped.keeps hi.1.1.1 hst.fr.kept)
+
+theorem slot_ge8 [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+    {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
+    (h : Pre L rows bl Fm SL m0) {j : Nat} (h8 : 8 ≤ j) (hj : j < F + 8) :
+    8 ≤ (off (fb m0) j).toNat := by
+  have hn := h.frame_nw
+  unfold NativeRustcVm.NoWrap at hn
+  rw [toNat_off (by omega)]
+  omega
+
+end
 end NativeRustcVmX64.Bus.AccumulateSide

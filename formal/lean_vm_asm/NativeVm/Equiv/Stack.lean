@@ -3,14 +3,14 @@ module
 public import NativeVm.Equiv.LayoutSpec
 public import NativeVm.Equiv.Transcript
 public import NativeVm.Model.Stack
-public import Statement.Verifier.Whir
+public import Statement.Verifier.Lib
 
 /-!
 # Phase 2: the stack's commitment and its out-of-domain sample
 
 `Sim.commitStack`: the same ladder (`Whir.ladder`, the statement's), the same root shape
-(`levelShape` is the statement's word for word), one commitment read. `Sim.readOod`: a grind, the
-challenges, a scalar; the claim is the statement's (`StackClaimW.Rel`), its weight `eq z`
+(`levelShape` is the statement's word for word), one commitment read. `Sim.readOod`: the
+challenges and a scalar; the claim is the statement's (`StackClaimW.Rel`), its weight `eq z`
 evaluating as `eqEval z` (`toE_eqEval`).
 -/
 
@@ -59,7 +59,6 @@ theorem Sim.commitStack (logN lanes logInvRate : ℕ) (hlanes : lanes ≤ 2 ^ Wh
 theorem Sim.readOod (stackLog : ℕ) :
     Sim (Model.readOod stackLog) (Verifier.readOod stackLog) StackClaimW.Rel := by
   unfold Model.readOod Verifier.readOod
-  refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
   refine Sim.bind (Sim.sampleChallenges _) fun z z' ⟨hz, _⟩ ↦ ?_
   refine Sim.bind Sim.readScalar fun v v' hv ↦ Sim.pure ⟨fun x ↦ ?_, hv⟩
   rw [← hz]

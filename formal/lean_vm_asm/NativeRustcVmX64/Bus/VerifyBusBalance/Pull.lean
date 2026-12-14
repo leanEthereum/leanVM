@@ -1,363 +1,261 @@
 module
 
-public import NativeRustcVmX64.Bus.VerifyBusBalance.Fp
-public import NativeRustcVmX64.Code.Vm.AccumulateSide.Names
-public import NativeRustcVmX64.Code.Vm.BufEW63Extend.Names
-public import NativeRustcVmX64.Code.Vm.VerifyBusBalanceClosure0.Names
+public import NativeRustcVmX64.Bus.VerifyBusBalance.Count
 
-/-!
-# `verify_bus_balance`'s pull side (x86-64)
-
-From `b47` (`k + NativeRustcVmX64.Vm.VerifyBusBalance.b47Offset`, RSP at the frame's offset `8` after the push side's `accumulate_side`):
-`b47` checks the push side's tag; `b48` keeps its total in R13, RBP and calls the closure for the
-pull side's fingerprints (`pc_final`, the final counters); `b49` calls `accumulate_side` on the
-pull side; then the count side (`pull_spec`).
-
-`Chg m0 d d'`: memory kept, changed only in the stack and the bus (`Chg.trans`, `Chg.tc`);
-`ChgB m0 d d'`: only in the stack and the bus below the bytecode's point (`ChgB.chg`, `ChgB.bc`).
--/
+/-! Read the pull fingerprint inputs, then accumulate the pull forms and total. -/
 
 namespace NativeRustcVmX64.Bus.VerifyBusBalance
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyBusBalance
-open NativeRustcVmX64.Transcript NativeRustcVmX64.Sumcheck NativeRustcVmX64.Bus.Gkr
+open NativeRustcVmX64.Transcript NativeRustcVmX64.Sumcheck NativeRustcVmX64.Bus.Gkr NativeRustcVmX64.Bus
 open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Bus NativeRustcVm.Layout
+open NativeRustcVm (EWAt EWsAt WordAt)
 
 public section
 
-/-- Memory kept, changed only in the stack and the bus. -/
-@[expose] def Chg (m0 : MachineData) (d d' : Mem 64) : Prop :=
-  Kept d d' ∧ NativeRustcVm.SameOutside d d' (fun q ↦
-    NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨ NativeRustcVm.InRange (reg m0 .rdx) busBytes q)
+abbrev FingerprintsSpec [Host] :=
+  Spec (Labels.label NativeRustcVmX64.Vm.Fingerprints.entryLabel) FingerprintsPre FingerprintsPost
 
-theorem Chg.trans {m0 : MachineData} {d d' d'' : Mem 64} (h : Chg m0 d d') (h' : Chg m0 d' d'') :
-    Chg m0 d d'' :=
-  ⟨kept_trans h.1 h'.1, (h.2.trans h'.2).mono fun _ hq ↦ hq.elim id id⟩
+abbrev AccumulateSpec [Host] := ∀ L rows bl F SL,
+  Spec (Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel)
+    (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL)
 
-theorem Chg.rfl' {m0 : MachineData} {d d' : Mem 64} (h : d' = d) : Chg m0 d d' :=
-  ⟨fun _ hp ↦ h ▸ hp, fun _ _ ↦ by rw [h]⟩
+abbrev ExtendPointSpec [Host] :=
+  Spec (Labels.label NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63)
 
-theorem Chg.of {m0 : MachineData} {d d' : Mem 64} {X : BitVec 64 → Prop} (hk : Kept d d')
-    (hs : NativeRustcVm.SameOutside d d' X)
-    (hX : ∀ q, X q → NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨
-      NativeRustcVm.InRange (reg m0 .rdx) busBytes q) : Chg m0 d d' :=
-  ⟨hk, hs.mono hX⟩
+/-- The state before b45, with the push total and the saved PC in their first spill slots. -/
+structure AtPull [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW) (m0 : MachineData)
+    (w : Array EW) (beta : EW) (pt tv mem : Array EW) (mf bf share : EW) (bp : Array EW) (bv : EW)
+    (s : TState) (d : MachineData) : Prop where
+  fr : St m0 88 d
+  locals : SideMem m0 L w pt tv mem beta mf bf share d.dmem
+  outputs : SideOutputs a s m0 (resultOf L w beta pt tv mem mf bf share bp bv) d.dmem
+  run : (verifyBusBalance L).run s0 = some (resultOf L w beta pt tv mem mf bf share bp bv, s)
+  regs : SideRegs m0 d
+  scratch : reg d .r13 = off (reg m0 .rdx) busScratchOff
+  fpPtr : reg d .rbp = loc m0 2168
+  forms : FormsAt d.dmem (reg m0 .rdx) (acc0 L w beta pt tv mem share).1
+  fits : FitsUpTo (acc0 L w beta pt tv mem share).1 1
+  total : EWAt d.dmem (loc m0 200) (acc0 L w beta pt tv mem share).2
+  pc : WordAt d.dmem (loc m0 104) (gpow (2 ^ L.logBytecode - 1)).c0
 
-/-- Memory kept, changed only in the stack and the bus below the bytecode's point. -/
-@[expose] def ChgB (m0 : MachineData) (d d' : Mem 64) : Prop :=
-  Kept d d' ∧ NativeRustcVm.SameOutside d d' (fun q ↦
-    NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨
-      NativeRustcVm.InRange (reg m0 .rdx) busBytecodePointOff q)
+/-- The three spilled pointer arguments are shared by both fingerprint calls. -/
+theorem fp_args [Labels] {m0 d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+    {S : SState} (hm : Match (frameEnv m0 d 7120 rest (fun _ ↦ 0) ret) S d')
+    (fr : St m0 48 d') (hw : Wrote 0 fargWords S)
+    (h0 : reg d' .rdi = loc m0 2168) (h1 : reg d' .rsi = loc m0 3832)
+    (h2 : reg d' .rdx = loc m0 2000) (h3 : reg d' .rcx = loc m0 2096)
+    (h4 : reg d' .r8 = loc m0 2120) (h5 : reg d' .r9 = loc m0 2072) : FpArgs m0 d' := by
+  have sa {i o : Nat} (hi : (48 + (8 + 8*i), .ptr 0 o) ∈ fargWords) (hL : 48 + (8 + 8*i) + 8 ≤ 7128) :
+      stackArg d' i = loc m0 o :=
+    stackArg_at fr.frame.sp (write_loc (w := UInt64.ofBitVec (loc m0 o)) hm hL (hw.find hi) (eval_loc _))
+  exact ⟨h0, h1, h2, h3, h4, h5, sa (by decide) (by decide),
+    sa (by decide) (by decide), sa (by decide) (by decide)⟩
 
-theorem ChgB.trans {m0 : MachineData} {d d' d'' : Mem 64} (h : ChgB m0 d d')
-    (h' : ChgB m0 d' d'') : ChgB m0 d d'' :=
-  ⟨kept_trans h.1 h'.1, (h.2.trans h'.2).mono fun _ hq ↦ hq.elim id id⟩
-
-theorem ChgB.of {m0 : MachineData} {d d' : Mem 64} {X : BitVec 64 → Prop} (hk : Kept d d')
-    (hs : NativeRustcVm.SameOutside d d' X)
-    (hX : ∀ q, X q → NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨
-      NativeRustcVm.InRange (reg m0 .rdx) busBytecodePointOff q) : ChgB m0 d d' :=
-  ⟨hk, hs.mono hX⟩
-
-theorem ChgB.chg {m0 : MachineData} {d d' : Mem 64} (h : ChgB m0 d d') : Chg m0 d d' :=
-  ⟨h.1, h.2.mono fun _ hq ↦ hq.elim .inl fun h' ↦ .inr (inRange_mono h' (by decide))⟩
-
-/-- A stack argument the frame holds, RSP at its offset `c`. -/
-theorem stackArg_at {m0 d : MachineData} {c : Nat} (hsp : rspOf d = loc m0 c) {i : Nat}
-    {w : UInt64} (h : NativeRustcVm.WordAt d.dmem (loc m0 (c + (8 + 8 * i))) w) :
-    stackArg d i = w.toBitVec := by
-  unfold stackArg
-  rw [hsp, off_add]
-  exact congrArg UInt64.toBitVec (NativeRustcVm.wordOf_of_wordAt h)
-
-end
-
-public section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
-
-theorem Chg.tc (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64} (hc : Chg m0 d d') {s : TState}
-    {cs : Array ColumnClaimW} (hts : TStateAt d (reg m0 .rdi) a s)
-    (hcl : ClaimsWAt d (reg m0 .rcx) cs) :
-    TStateAt d' (reg m0 .rdi) a s ∧ ClaimsWAt d' (reg m0 .rcx) cs :=
-  tc_keep h hc.1 hc.2 (fun _ hq ↦ hq) hts hcl
-
-theorem ChgB.bc (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64} (hc : ChgB m0 d d')
-    {bp : Array EW} {bv : EW} (hb : BcAt m0 bp bv d) : BcAt m0 bp bv d' :=
-  hb.keep h hc.2 fun _ hq ↦ hq
-
-end
-
-public section
-variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData}
-
-/-- **The bus's bytes kept** by a change in the stack. -/
-theorem bus_same (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64} {X : BitVec 64 → Prop}
-    (hs : NativeRustcVm.SameOutside d d' X)
-    (hX : ∀ q, X q → NativeRustcVm.InRange (stackBelow m0 NN) NN q) {n : Nat} (hn : n ≤ busBytes) :
-    Same d d' (reg m0 .rdx) n := Same.of_sameOutside hs fun j hj hq ↦
-  NativeRustcVm.Apart.not_inRange_add (pre_bus h).2.2.2.2.1 (pre_bus h).2.1
-    (noWrap_stackBelow (pre_stack h)) (by omega) (inRange_mono (hX _ hq) (by omega))
-
-end
-
-public section
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
 
-/-- **The pull side** (`b47`, `k + NativeRustcVmX64.Vm.VerifyBusBalance.b47Offset`). -/
-theorem pull_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
-    (hfc : Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalanceClosure0.entryLabel) FpClosurePre FpClosurePost)
-    (hacc : ∀ L rows bl F SL, Spec (Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel)
-      (AccumulateSidePre L rows bl F SL) (AccumulateSidePost L rows bl F SL))
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63))
-    {d : MachineData} {w pt tv mem : Array EW} {beta mf bf share : EW} {bp : Array EW} {bv : EW}
-    {s' : TState} (fr : St m0 8 d)
-    (hrun : (verifyBusBalance L).run s0 = some (resultOf L w beta pt tv mem mf bf share bp bv, s'))
-    (hl : SideMem m0 L w pt tv mem beta mf bf share d.dmem)
-    (hopt : OptEWAt d.dmem (loc m0 184) (some (acc0 L w beta pt tv mem share).2))
-    (hF : FormsAt d.dmem (reg m0 .rdx) (acc0 L w beta pt tv mem share).1)
-    (hfits : FitsUpTo (acc0 L w beta pt tv mem share).1 1)
-    (x14 : reg d .r14 = reg m0 .rsi) (xbx : reg d .rbx = loc m0 624)
-    (hbc : BcAt m0 bp bv d.dmem) (hts : TStateAt d.dmem (reg m0 .rdi) a s')
-    (hcl : ClaimsWAt d.dmem (reg m0 .rcx) (claimsOf L pt mem mf bf)) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b47Offset)⟩ := by
+/-- The push and pull accumulations differ only in which layout, fingerprints and tree they receive. -/
+theorem active_acc (h : VerifyBusBalancePre a s0 L m0) (hacc : AccumulateSpec)
+    {d : MachineData} {ret : BitVec 64} {S : SState} {st : MachineState} {next : Int64}
+    (hm : Match (frameEnv m0 d 7120 [] (fun _ ↦ 0) ret) S st.data)
+    (fr : St m0 0 st.data) (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧
+      retOf st.data = next)
+    {side ol : Nat} (hside : side < 3) {it : NativeRustcVm.Data.Item}
+    (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
+    (hol : 88 ≤ ol) (hol' : ol + 952 ≤ 7072)
+    {SL : BusLayoutW} (hSL : BusLayoutWAt st.data.dmem (loc m0 ol) SL)
+    (hSz : SL.tables.size = (sideBlocks side).length)
+    {F : Array (Array FormW)} (hF : FormsAt st.data.dmem (reg m0 .rdx) F) (hFit : FitsUpTo F side)
+    {p : Sym} (hw : Wrote 0 (accWords ol (2240 + 24*side) p) S)
+    {w pt tv mem fps : Array EW} {beta mf bf share : EW}
+    (A : SideMem m0 L w pt tv mem beta mf bf share st.data.dmem)
+    (Aold : SideMem m0 L w pt tv mem beta mf bf share d.dmem)
+    (H : SideRegs m0 d) (hFp : reg d .rbp = loc m0 2168)
+    (hPt : p.eval (frameEnv m0 d 7120 [] (fun _ ↦ 0) ret) = loc m0 2320)
+    (fpsAt : EWsAt st.data.dmem (loc m0 2168) fps.toList) (szFp : fps.size = 3)
+    (x0 : reg st.data .rdi = loc m0 192) (x1 : reg st.data .rsi = reg m0 .rdx)
+    (x2 : reg st.data .rdx = off (reg m0 .rdx) busScratchOff)
+    (x3 : (reg st.data .rcx).toNat = side) (x4 : reg st.data .r8 = rodataAddr it)
+    (x5 : (reg st.data .r9).toNat = (sideBlocks side).length)
+    (cont : ∀ m2, St m0 8 m2 →
+      OptEWAt m2.dmem (loc m0 192) (some (accumulateSide F side (sideOf L side) SL fps w beta pt (tv.getD side 0)).2) →
+      FormsAt m2.dmem (reg m0 .rdx) (accumulateSide F side (sideOf L side) SL fps w beta pt (tv.getD side 0)).1 →
+      FitsUpTo (accumulateSide F side (sideOf L side) SL fps w beta pt (tv.getD side 0)).1 (side + 1) →
+      NativeRustcVm.SameOutside st.data.dmem m2.dmem (fun q ↦
+        NativeRustcVm.InRange (stackBelow st.data accumulateSideStack) accumulateSideStack q ∨ AccWrites m0 192 q) →
+      Kept st.data.dmem m2.dmem →
+      (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
+      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m2, next⟩) :
+    Eventually (step1 Host.exe) (Goal a s0 L m0) st := by
+  have sa {i : Nat} {v : Sym} {x : UInt64} (hI : (8 + 8*i, v) ∈ accWords ol (2240 + 24*side) p)
+      (hL : 8 + 8*i + 8 ≤ 7128) (he : v.eval (frameEnv m0 d 7120 [] (fun _ ↦ 0) ret) = x.toBitVec) :
+      stackArg st.data i = x.toBitVec := stackArg_at fr.frame.sp (by
+    simp only [Nat.zero_add]
+    exact write_loc hm hL (hw.find hI) he)
+  have a0 : stackArg st.data 0 = reg m0 .rsi := sa (v := .reg .r14) (x := UInt64.ofBitVec (reg m0 .rsi))
+    (by simp [accWords]) (by decide) H.layout
+  have a1 : stackArg st.data 1 = loc m0 ol := sa (v := .ptr 0 ol) (x := UInt64.ofBitVec (loc m0 ol))
+    (by simp [accWords]) (by decide) (eval_loc _)
+  have a2 : stackArg st.data 2 = loc m0 2168 := sa (v := .reg .rbp) (x := UInt64.ofBitVec (loc m0 2168))
+    (by simp [accWords]) (by decide) hFp
+  have a3 : stackArg st.data 3 = 3 := sa (v := .lit 3) (x := 3) (by simp [accWords]) (by decide) rfl
+  have a4 : stackArg st.data 4 = loc m0 3832 := sa (v := .reg .rbx) (x := UInt64.ofBitVec (loc m0 3832))
+    (by simp [accWords]) (by decide) H.weights
+  have a5 : stackArg st.data 5 = 16 := sa (v := .lit 16) (x := 16) (by simp [accWords]) (by decide) rfl
+  have a6 : stackArg st.data 6 = loc m0 2144 := sa (v := .ptr 0 2144) (x := UInt64.ofBitVec (loc m0 2144))
+    (by simp [accWords]) (by decide) (eval_loc _)
+  have a7 : stackArg st.data 7 = loc m0 2320 := sa (v := p) (x := UInt64.ofBitVec (loc m0 2320))
+    (by simp [accWords]) (by decide) hPt
+  have a8 : (stackArg st.data 8).toNat = pt.size :=
+    (congrArg BitVec.toNat (sa (i := 8) (v := .load 0 184 8) (x := pt.size.toUInt64) (by simp [accWords])
+      (by decide) (load_loc Aold.pointLen))).trans (point_len_nat A.pointSize)
+  have a9 : stackArg st.data 9 = loc m0 (2240 + 24 * side) := sa (v := .ptr 0 (2240 + 24 * side))
+    (x := UInt64.ofBitVec (loc m0 (2240 + 24 * side))) (by simp [accWords]) (by decide) (eval_loc _)
+  refine accCall h hacc fr hpc hside hit (by decide) (by decide) hol hol' hSL hSz hF hFit x0 x1 x2 x3 x4 x5
+    a0 a1 ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ cont
+  · intro _
+    rw [a2, a3]
+    exact accLocalIn h fr (by decide) (by decide)
+  · rw [a4, a5]; exact accLocalIn h fr (by decide) (by decide)
+  · rw [a6]; exact accLocalIn h fr (by decide) (by decide)
+  · rw [a7, a8]; exact accLocalIn h fr (by decide) (by have := A.pointSize; omega)
+  · rw [a8]; exact Nat.lt_succ_of_le A.pointSize
+  · rw [a9]; exact accLocalIn h fr (by omega) (by omega)
+  · rw [a2, a3]
+    have he := NativeRustcVm.ewsOf_of_ewsAt fpsAt
+    rw [Array.length_toList, szFp] at he
+    change (NativeRustcVm.ewsOf st.data.dmem (loc m0 2168) 3).toArray = fps
+    rw [he, Array.toArray_toList]
+  · rw [a4]; exact slice_at (by rw [a5]; exact A.weightsSize.symm) A.weights
+  · rw [a6]; exact NativeRustcVm.ewOf_of_ewAt A.betaAt
+  · rw [a7]; exact slice_at a8 A.point
+  · rw [a9]; exact NativeRustcVm.ewOf_of_ewAt (side_tree A hside)
+
+private theorem pull_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
+    (hacc : AccumulateSpec) (hext : ExtendPointSpec)
+    {d : MachineData} {w pt tv mem bp : Array EW} {beta mf bf share bv : EW} {s : TState}
+    (fr : St m0 56 d) (A : SideMem m0 L w pt tv mem beta mf bf share d.dmem)
+    (hout : SideOutputs a s m0 (resultOf L w beta pt tv mem mf bf share bp bv) d.dmem)
+    (hrun : (verifyBusBalance L).run s0 = some (resultOf L w beta pt tv mem mf bf share bp bv, s))
+    (H : SideRegs m0 d) (hFp : reg d .rbp = loc m0 2168) (hSc : reg d .r13 = off (reg m0 .rdx) busScratchOff)
+    (hf : FormsAt d.dmem (reg m0 .rdx) (acc0 L w beta pt tv mem share).1)
+    (hi : FitsUpTo (acc0 L w beta pt tv mem share).1 1)
+    (hT : EWAt d.dmem (loc m0 1880) (acc0 L w beta pt tv mem share).2)
+    (hfP : EWsAt d.dmem (loc m0 2168)
+      (fingerprints w mem (pt.extract 0 L.logMemory) (pt.extract 0 L.logBytecode) share
+        (gpow (2 ^ L.logBytecode - 1)) mf bf).toList) :
+    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b46Offset)⟩ := by
   have hS := pre_stack h
-  have psz := hl.tail.psz
-  -- `b47`: the push side's tag.
-  have hwf0 := wf0 h fr.frame.kept (vars := fun _ ↦ 0) (ret := 0)
-  refine exec_then (infix_of b47_in_code (by simp [b47]) hp) exit_b47 hwf0 nofun (match_fS fr)
-    fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hmid1, hmem1, hk1⟩ := ok_b47
-  have fr1 := (fr.block0 hS N_ge hwf0 hm1 hmid1 slots_le (by simp [hmem1])).1
-  have hd1 : st1.data.dmem = d.dmem := hm1.dmem_eq hwf0 hmem1
-  simp only [PcOk, tag32_false hopt.1, Bool.false_eq_true, ↓reduceIte] at hpc1
-  rw [NativeRustcVmX64.Vm.VerifyBusBalance.b47_length] at hpc1
-  have k1 : ∀ r ∈ cs, reg st1.data r = reg d r := fun r hr ↦ hk1.reg hm1 hr
-  -- `b48`: the closure for the pull side's fingerprints.
-  have hwf2 := wf0 h fr1.frame.kept (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b48Offset + b48.length)).toBitVec)
-  refine exec_at (infix_of b48_in_code (by simp [b48]) hp) exit_b48 hwf2 (fun _ _ ↦ rfl) hpc1
-    (match_fS fr1) fun st2 hm2 hpc2 ↦ ?_
-  obtain ⟨hmid2, hw2, wr2, hrdi, hrsi, hrdx, hrcx, hr8, hr9, hr13, hrbp, hk2⟩ := ok_b48
-  have fr2 : St m0 80 st2.data := St.blk fr1 hS hwf2 hm2 hmid2 fun q hq ↦ wr0 hS hw2 (by omega) hq
-  have hin2 := writesIn_of_mid hmid2
-  have hs2 := blk_same hS hwf2 hm2 hw2 (by omega)
-  have ld : ∀ {o : Nat} {x : UInt64}, NativeRustcVm.WordAt d.dmem (loc m0 o) x →
-      (frameEnv m0 st1.data 5712 [] (fun _ ↦ 0)
-        (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b48Offset + b48.length)).toBitVec).load 0 o 8 = x.toBitVec :=
-    fun hw ↦ load_loc (hd1 ▸ hw)
-  have hl2 : SideMem m0 L w pt tv mem beta mf bf share st2.data.dmem :=
-    hl.of_keep (hd1 ▸ keepIv_block hwf2 hm2 hin2 (W0.reg0 hw2) (by decide) (by decide))
-  have x2bx : reg st2.data .rbx = loc m0 624 :=
-    (hk2.reg hm2 (by simp)).trans ((k1 .rbx (by simp [cs])).trans xbx)
-  obtain ⟨-, ht0⟩ := hopt
-  rw [ewAt_iff, off_off] at ht0
-  have x2_13 : reg st2.data .r13 = (acc0 L w beta pt tv mem share).2.c0.toBitVec :=
-    (hm2.regs .r13 _ hr13).trans (ld ht0.1)
-  have x2bp : reg st2.data .rbp = (acc0 L w beta pt tv mem share).2.c1.toBitVec := by
-    rw [off_off] at ht0
-    exact (hm2.regs .rbp _ hrbp).trans (ld ht0.2)
-  have hsp2 : rspOf st2.data = loc m0 80 := fr2.frame.sp
-  have sa0 : stackArg st2.data 0 = bf.c1.toBitVec := by
-    have w88 := wordAt_write hm2 (r := 0) (o := 88) (b := fb m0) (sz := 5712 + 8) rfl
-      (by omega) (v := .load 0 136 8) (wr2.find (List.Mem.head _))
-    rw [show (Sym.load 0 136 8).eval (frameEnv m0 st1.data 5712 [] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b48Offset + b48.length)).toBitVec) = bf.c1.toBitVec from ld hl.w136,
-      UInt64.ofBitVec_toBitVec] at w88
-    exact stackArg_at hsp2 (i := 0) w88
-  simp only [PcOk] at hpc2
-  refine fpCall h hfc fr2 hpc2 hl2 ((hm2.regs .rdi _ hrdi).trans ((k1 .rbx (by simp [cs])).trans xbx))
-    ((hm2.regs .rsi _ hrsi).trans (eval_ptr0 240)) fun m3 fr3 hfp3 hs3 hk3 hcs3 ↦ ?_
-  rw [show reg st2.data .rdx = _ from hm2.regs .rdx _ hrdx,
-    show reg st2.data .rcx = _ from hm2.regs .rcx _ hrcx,
-    show reg st2.data .r8 = _ from hm2.regs .r8 _ hr8,
-    show reg st2.data .r9 = _ from hm2.regs .r9 _ hr9, sa0] at hfp3
-  simp only [Sym.eval, ld hl.w320, ld hl.w160, ld hl.w152, ld hl.w144, ewArg,
-    UInt64.ofBitVec_toBitVec] at hfp3
-  have hfp3' : NativeRustcVm.EWsAt m3.dmem (loc m0 624) (fingerprints w mem
-      (pt.extract 0 L.logMemory) (pt.extract 0 L.logBytecode) share
-      (gpow (2 ^ L.logBytecode - 1)) mf bf).toList := hfp3
-  have hle3 : 5712 - 80 + fpClosureStack ≤ NN := le_fp
-  have hX3 : ∀ q, (NativeRustcVm.InRange (stackBelow st2.data fpClosureStack) fpClosureStack q ∨
-      NativeRustcVm.InRange (loc m0 624) 48 q) → NativeRustcVm.InRange (stackBelow m0 NN) NN q :=
-    fun q hq ↦ hq.elim (callee_stack hS hsp2 (by omega) hle3) (loc_stack hS (by omega))
-  have hl3 : SideMem m0 L w pt tv mem beta mf bf share m3.dmem :=
-    hl2.of_keep (keepIv_call hS hsp2 (by omega) hle3 hs3 (by decide) (by decide) fun j hj hq ↦
-      loc_notIn hS (j := j) (by have := inIv_lt (B := 5664) (by decide) hj; omega) (by omega)
-        (inIv_apart (o := 624) (n := 48) (by decide) hj) hq)
-  have k3 : ∀ r ∈ [Reg64.rbx, .r12, .r14], reg m3 r = reg st1.data r := fun r hr ↦ by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl <;> exact (hcs3 _ rfl).trans (hk2.reg hm2 (by simp))
-  have x3_13 : reg m3 .r13 = (acc0 L w beta pt tv mem share).2.c0.toBitVec :=
-    (hcs3 .r13 rfl).trans x2_13
-  have x3bp : reg m3 .rbp = (acc0 L w beta pt tv mem share).2.c1.toBitVec :=
-    (hcs3 .rbp rfl).trans x2bp
-  have x3bx : reg m3 .rbx = loc m0 624 := (k3 .rbx (by simp)).trans ((k1 .rbx (by simp [cs])).trans xbx)
-  have x3_14 : reg m3 .r14 = reg m0 .rsi :=
-    (k3 .r14 (by simp)).trans ((k1 .r14 (by simp [cs])).trans x14)
-  -- `b49`: the pull side's `accumulate_side`.
-  rw [show k + NativeRustcVmX64.Vm.VerifyBusBalance.b48Offset + b48.length = k + NativeRustcVmX64.Vm.VerifyBusBalance.b49Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyBusBalance.b48_next]]
-  have hwf4 := wf0 h fr3.frame.kept (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b49Offset + b49.length)).toBitVec)
-  refine exec_then (infix_of b49_in_code (by simp [b49]) hp) exit_b49 hwf4 (fun _ _ ↦ rfl)
-    (match_fS fr3) fun st4 hm4 hpc4 ↦ ?_
-  obtain ⟨hmid4, hw4, wr4, hrdi4, hrsi4, hrdx4, hrcx4, hr84, hr94, hk4⟩ := ok_b49
-  have fr4 : St m0 0 st4.data := St.blk fr3 hS hwf4 hm4 hmid4 fun q hq ↦ wr0 hS hw4 (by omega) hq
-  have hin4 := writesIn_of_mid hmid4
-  have hs4 := blk_same hS hwf4 hm4 hw4 (by omega)
-  have hsp4 : rspOf st4.data = loc m0 0 := fr4.frame.sp
-  have hl4 : SideMem m0 L w pt tv mem beta mf bf share st4.data.dmem :=
-    hl3.of_keep (keepIv_block hwf4 hm4 hin4 (W0.reg0 hw4) (by decide) (by decide))
-  have ld4 : ∀ {o : Nat} {x : UInt64}, NativeRustcVm.WordAt m3.dmem (loc m0 o) x →
-      (frameEnv m0 m3 5712 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b49Offset + b49.length)).toBitVec).load 0 o 8 =
-        x.toBitVec := fun hw ↦ load_loc hw
-  have sa : ∀ {i : Nat} {v : Sym}, 8 + 8 * i + 8 ≤ 5712 →
-      (∀ t < 8, findWrite 0 (8 + 8 * i + t) (after b49 (fS 88)).mem = some (v, t)) →
-      stackArg st4.data i = v.eval (frameEnv m0 m3 5712 [] (fun _ ↦ 0)
-        (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b49Offset + b49.length)).toBitVec) := fun hle hw ↦
-    (stackArg_loc hsp4 (wordAt_write hm4 (r := 0) (b := fb m0) (sz := 5712 + 8) rfl (by omega) hw)).trans
-      rfl
-  have e0 : stackArg st4.data 0 = loc m0 3760 :=
-    (sa (i := 0) (by omega) (wr4.find (List.Mem.head _))).trans (eval_ptr0 3760)
-  have e1 : stackArg st4.data 1 = loc m0 624 :=
-    (sa (i := 1) (by omega) (wr4.find (List.Mem.tail _ (List.Mem.head _)))).trans x3bx
-  have e2 : stackArg st4.data 2 = 3#64 :=
-    sa (i := 2) (by omega) (wr4.find (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))
-  have e3 : stackArg st4.data 3 = loc m0 368 :=
-    (sa (i := 3) (by omega) (wr4.find (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-      (List.Mem.head _)))))).trans (eval_ptr0 368)
-  have e4 : stackArg st4.data 4 = 16#64 :=
-    sa (i := 4) (by omega) (wr4.find (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-      (List.Mem.tail _ (List.Mem.head _))))))
-  have e5 : stackArg st4.data 5 = beta.c0.toBitVec :=
-    (sa (i := 5) (by omega) (wr4.find (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-      (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))).trans (ld4 hl3.w176)
-  have e6 : stackArg st4.data 6 = beta.c1.toBitVec :=
-    (sa (i := 6) (by omega) (wr4.find (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-      (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))).trans
-      (ld4 hl3.w168)
-  have e7 : stackArg st4.data 7 = loc m0 1800 :=
-    (sa (i := 7) (by omega) (wr4.find (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-      (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-        (List.Mem.head _)))))))))).trans (ld4 hl3.tail.w104)
-  have e8 : stackArg st4.data 8 = pt.size.toUInt64.toBitVec :=
-    (sa (i := 8) (by omega) (wr4.find (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-      (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-        (List.Mem.head _))))))))))).trans (ld4 hl3.tail.w120)
-  have e9 : stackArg st4.data 9 = (tv.getD 1 0).c0.toBitVec :=
-    (sa (i := 9) (by omega) (wr4.find (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-      (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-        (List.Mem.tail _ (List.Mem.head _)))))))))))).trans (ld4 hl3.w128)
-  have e10 : stackArg st4.data 10 = (tv.getD 1 0).c1.toBitVec :=
-    (sa (i := 10) (by omega) (wr4.find (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-      (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _
-        (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))))).trans (ld4 hl3.w312)
-  have hnsz : pt.size.toUInt64.toBitVec.toNat = pt.size := by
-    rw [UInt64.toNat_toBitVec]
-    exact UInt64.toNat_ofNat_of_lt' (by have : UInt64.size = 2 ^ 64 := rfl; omega)
-  have hle : 5712 - 0 + accumulateSideStack ≤ NN := le_acc
-  have hfb : formsBytes ≤ busBytes := formsBytes_le
-  -- The memory from `d` to `st4`, in the frame and the closure's stack.
-  have e01 : NativeRustcVm.SameOutside d.dmem st1.data.dmem (NativeRustcVm.InRange (fb m0) 5712) :=
-    fun _ _ ↦ by rw [hd1]
-  have hs04 := (e01.trans (hs2.trans hs3)).trans hs4
-  have hX4 : ∀ q, ((NativeRustcVm.InRange (fb m0) 5712 q ∨
-      (NativeRustcVm.InRange (fb m0) 5712 q ∨
-        (NativeRustcVm.InRange (stackBelow st2.data fpClosureStack) fpClosureStack q ∨
-          NativeRustcVm.InRange (loc m0 624) 48 q))) ∨ NativeRustcVm.InRange (fb m0) 5712 q) →
-      NativeRustcVm.InRange (stackBelow m0 NN) NN q := by
-    rintro q ((hq | hq | hq | hq) | hq)
-    · exact frame_stack hS hq
-    · exact frame_stack hS hq
-    · exact hX3 q (.inl hq)
-    · exact hX3 q (.inr hq)
-    · exact frame_stack hS hq
-  have hF4 : FormsAt st4.data.dmem (reg m0 .rdx) (acc0 L w beta pt tv mem share).1 :=
-    FormsAt.of_same hF (bus_same h hs04 hX4 hfb)
-  have hfp4 : NativeRustcVm.EWsAt st4.data.dmem (loc m0 624) (fingerprints w mem
-      (pt.extract 0 L.logMemory) (pt.extract 0 L.logBytecode) share
-      (gpow (2 ^ L.logBytecode - 1)) mf bf).toList :=
-    NativeRustcVm.Tables.EWsAt.of_same hfp3' (keepB hwf4 hm4 hin4 (j := 624) (n := 48) (by omega)
-      (miss0 hw4 (by omega))) (by rfl)
-  obtain ⟨rows, -, -, -, hbb⟩ := (pre_lay h).rows
-  have hpull4 : BusLayoutWAt st4.data.dmem (loc m0 3760) (pullL L) := hl4.pull
-  have hcs4 : (pullL L).tables.size = (sideBlocks 1).length := by
-    have e := sideOf_eq hbb 1
-    rw [show sideOf L 1 = L.pull from rfl] at e
-    rw [busLayout_tables_size, ← e]
-    simp
-  have hlen : (sideBlocks 1).length = 55 := by decide +kernel
-  have hap : ∀ {j n : Nat}, j + n ≤ 5712 → NativeRustcVm.Apart (reg m0 .rdx) formsBytes (loc m0 j) n :=
-    fun hjn ↦ bus_loc h hfb hjn
-  simp only [PcOk] at hpc4
-  refine accCall h hacc fr4 hpc4 (side := 1) (by omega) (it := .pullBlocks) rfl (by simp)
-    (fps := fingerprints w mem (pt.extract 0 L.logMemory) (pt.extract 0 L.logBytecode) share
-      (gpow (2 ^ L.logBytecode - 1)) mf bf) (w := w) (pt := pt) (beta := beta)
-    (tree := tv.getD 1 0) (o := 184) (ol := 3760) (by omega) (by omega) (by omega) (by omega) hpull4 hcs4 hF4 hfits
-    ((hm4.regs .rdi _ hrdi4).trans (eval_ptr0 184))
-    ((hm4.regs .rsi _ hrsi4).trans (ld4 hl3.tail.w112))
-    (by rw [show reg st4.data .rdx = _ from hm4.regs .rdx _ hrdx4]; rfl)
-    (by rw [show reg st4.data .rcx = _ from hm4.regs .rcx _ hrcx4]; rfl)
-    (by rw [show reg st4.data .r8 = _ from hm4.regs .r8 _ hr84, hlen]; rfl)
-    ((hm4.regs .r9 _ hr94).trans x3_14) e0
-    (fun _ ↦ by
-      rw [e1, e2]
-      exact ⟨cal_localIn h fr4 (j := 624) (n := 48) (by omega) hle (by omega) (by omega),
-        hap (n := 48) (by omega),
-        loc_apart hS (n' := 48) (by rw [busLayoutBytes_eq]; omega) (by omega) (.inr (by omega))⟩)
-    (by
-      rw [e3, e4]
-      exact ⟨cal_localIn h fr4 (j := 368) (n := 256) (by omega) hle (by omega) (by omega),
-        hap (n := 256) (by omega)⟩)
-    e7 (by rw [e8, hnsz]; exact psz)
-    (by rw [e1, e2]; exact congrArg List.toArray (NativeRustcVm.ewsOf_of_ewsAt hfp4))
-    (by rw [e3, e4]; exact (Bus.slice_of_ewsAt hl4.hw (by rw [Array.length_toList, hl4.wsz]; rfl)))
-    (by rw [e5, e6]; rfl)
-    (by rw [e7, e8]; exact Bus.slice_of_ewsAt hl4.tail.hpt (by rw [Array.length_toList, hnsz]))
-    (by rw [e9, e10]; rfl) (by
-      intro l hl
-      constructor
-      · intro _
-        rw [e1, e2]
-        exact got_apart_frame (pre_got h) hS hl N_ge (by simp only [BitVec.toNat_ofNat]; omega)
-      · rw [e3, e4]
-        exact got_apart_frame (pre_got h) hS hl N_ge (by simp only [BitVec.toNat_ofNat]; omega))
-    fun m5 fr5 hopt5 hF5 hfits5 hs5 hk5 hcs5 ↦ ?_
-  have hle5 : 5712 - 0 + accumulateSideStack ≤ NN := le_acc
-  have hl5 : SideMem m0 L w pt tv mem beta mf bf share m5.dmem :=
-    hl4.of_keep (keepIv_call hS hsp4 (by omega) hle5 hs5 (by decide) (by decide) fun j hj hq ↦ by
-      have hj5 := inIv_lt (B := 5664) (by decide) hj
-      rcases hq with hq | hq
-      · exact loc_notIn hS (j := j) (by omega) (by omega)
-          (inIv_apart (o := 184) (n := 24) (by decide) hj) hq
-      · exact bus_notLoc h (o := 0) (n := formsBytes) (by decide) (j := j) (l := 1) (by omega)
-          (by rw [off_zero]; exact hq) (loc_inR hS (by omega) (by omega) (by omega)))
-  have hcs : ∀ r, r ∈ [Reg64.r13, .rbp, .r14] → reg m5 r = reg m3 r := fun r hr ↦ by
-    have hc : calleeSaved r = true := by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl | rfl <;> rfl
-    exact (hcs5 r hc).trans (hk4.reg hm4 (by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      simp only [cs, List.mem_cons, List.not_mem_nil, or_false]
-      rcases hr with rfl | rfl | rfl <;> simp))
-  have hc5 : Chg m0 d.dmem m5.dmem := by
-    refine Chg.of (kept_trans (kept_trans (by rw [← hd1]; exact hm2.kept hwf2) hk3)
-      (kept_trans (hm4.kept hwf4) hk5)) (hs04.trans hs5) fun q hq ↦ ?_
-    rcases hq with hq | hq | hq | hq
-    · exact .inl (hX4 q hq)
-    · exact .inl (callee_stack hS hsp4 (by omega) hle5 hq)
-    · exact .inl (loc_stack hS (by omega) hq)
-    · exact .inr (inRange_mono hq hfb)
-  obtain ⟨hts5, hcl5⟩ := hc5.tc h hts hcl
-  have hbc5 : BcAt m0 bp bv m5.dmem := hbc.keep h (hs04.trans hs5) fun q hq ↦ by
-    rcases hq with hq | hq | hq | hq
-    · exact .inl (hX4 q hq)
-    · exact .inl (callee_stack hS hsp4 (by omega) hle5 hq)
-    · exact .inl (loc_stack hS (by omega) hq)
-    · exact .inr (inRange_mono hq (by decide))
-  rw [show k + NativeRustcVmX64.Vm.VerifyBusBalance.b49Offset + b49.length = k + NativeRustcVmX64.Vm.VerifyBusBalance.b50Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyBusBalance.b49_next]]
-  exact count_spec hp h hacc hext fr5 hrun hopt5 hF5 hfits5 hl5.count hl5.tail hl5.w304 hl5.w296
-    ((hcs .r14 (by simp)).trans x3_14) ((hcs .r13 (by simp)).trans x3_13)
-    ((hcs .rbp (by simp)).trans x3bp) hbc5 hts5 hcl5
+  let E := frameEnv m0 d 7120 [] (fun _ ↦ 0) (Host.addrOf (k + b46Offset + b46.length)).toBitVec
+  have hwf : E.WF := wf0 h fr.frame.kept
+  refine exec_then (infix_of b46_in_code (by simp [b46]) hp) exit_b46 hwf (fun _ _ ↦ rfl)
+    (match_fS fr) fun st hm hpc ↦ ?_
+  obtain ⟨hmid, hW, hwr⟩ := ok_b46
+  have hfr : St m0 0 st.data := fr.blk hS hwf hm hmid (fun _ ↦ wr0 hS hW (by decide))
+  have hs := NativeRustcVm.SameOutside.mono (blk_same hS hwf hm hW (by decide)) fun _ ↦ frame_stack hS
+  have hk : KeepIv (sideIv ++ [(1880, 1904), (2168, 2240)]) m0 d.dmem st.data.dmem :=
+    keepIv_block hwf hm (writesIn_of_mid hmid) hW.reg0 (by decide) (by decide)
+  have A' := A.of_keep (keep_side_append hk)
+  have hout' := stack_outputs h hout (hm.kept hwf) hs
+  have hf' := forms_stack h hf hs
+  have hT' : EWAt st.data.dmem (loc m0 1880) (acc0 L w beta pt tv mem share).2 :=
+    EWAt.of_same hT (hk.sameIn (by decide : (1880, 1904) ∈ sideIv ++ [(1880, 1904), (2168, 2240)])
+      (by decide) (by decide)) (le_refl 24)
+  have hfp' := NativeRustcVm.Tables.EWsAt.of_same hfP
+    (hk.sameIn (n := 72) (by decide : (2168, 2240) ∈ sideIv ++ [(1880, 1904), (2168, 2240)])
+      (by decide) (by decide)) (Nat.le_refl 72)
+  have hpc' : st.pc = Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧
+      retOf st.data = Host.addrOf (k + b47Offset) := by
+    change st.pc = _ ∧ retOf st.data = Host.addrOf (k + b46Offset + b46.length) at hpc
+    rwa [Nat.add_assoc, show b46Offset + b46.length = b47Offset by decide +kernel] at hpc
+  have hsz : (pullL L).tables.size = (sideBlocks 1).length := by
+    obtain ⟨rows, _, _, _, hbb⟩ := (pre_lay h).rows
+    rw [busLayout_tables_size, show L.pull = sideOf L 1 from rfl, ← sideOf_eq hbb 1,
+      List.size_toArray, List.length_map]
+  refine active_acc h hacc hm hfr hpc' (side := 1) (by decide) (it := .pullBlocks) rfl (by decide) (by decide)
+    A'.pullLayout hsz hf' hi hwr A' A H hFp (load_loc A.pointPtr) hfp' rfl
+    ((hm.regs .rdi _ rfl).trans (eval_loc _)) ((hm.regs .rsi _ rfl).trans (load_loc A.busPtr))
+    ((hm.regs .rdx _ rfl).trans hSc) (congrArg BitVec.toNat (hm.regs .rcx (Sym.lit 1) rfl))
+    (hm.regs .r8 (Sym.label (NativeRustcVmX64.itemLabel .pullBlocks)) rfl)
+    (congrArg BitVec.toNat (hm.regs .r9 (Sym.lit 55) rfl)) fun m fm ho hF ht hsame hke hregs ↦ ?_
+  change OptEWAt m.dmem (loc m0 192) (some (acc1 L w beta pt tv mem mf bf share).2) at ho
+  change FormsAt m.dmem (reg m0 .rdx) (acc1 L w beta pt tv mem mf bf share).1 at hF
+  change FitsUpTo (acc1 L w beta pt tv mem mf bf share).1 2 at ht
+  have hk' := keep_acc_call h hfr.frame.sp (by decide : 192 + 32 ≤ 7120) hsame
+    (ivs := sideIv ++ [(1880, 1904)]) (by decide) (by decide) (by decide)
+  have A'' := A'.of_keep (keep_side_append hk')
+  have hout'' := acc_outputs h hfr.frame.sp (by decide) hout' hke hsame
+  have hT'' : EWAt m.dmem (loc m0 1880) (acc0 L w beta pt tv mem share).2 :=
+    EWAt.of_same hT' (hk'.sameIn (by decide : (1880, 1904) ∈ sideIv ++ [(1880, 1904)])
+      (by decide) (by decide)) (le_refl 24)
+  have hl : reg m .r14 = reg m0 .rsi := (hregs .r14 rfl).trans ((hm.regs .r14 _ rfl).trans H.layout)
+  have hc : reg m .r13 = off (reg m0 .rdx) busScratchOff :=
+    (hregs .r13 rfl).trans ((hm.regs .r13 _ rfl).trans hSc)
+  refine side_test hp h b47_in_code (by simp [b47]) (next := b48Offset) (by decide +kernel) exit_b47 ok_b47
+    fm (tag8_false ho.1) fun m' fm' hd hregs' ↦ ?_
+  exact count_spec hp h hacc hext ⟨fm', hd.symm ▸ A'', hd.symm ▸ hout'', hrun,
+    (hregs' .r14 (by simp [nsp])).trans hl, (hregs' .r13 (by simp [nsp])).trans hc, hd.symm ▸ hF, ht,
+    hd.symm ▸ hT'', hd.symm ▸ (by have he := ho.2; rw [off_off] at he; exact he)⟩
+
+/-- Save the push total, prepare the pull fingerprint constants, and call fingerprints. -/
+theorem pull_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
+    (hfs : FingerprintsSpec) (hacc : AccumulateSpec) (hext : ExtendPointSpec)
+    {d : MachineData} {w pt tv mem bp : Array EW} {beta mf bf share bv : EW} {s : TState}
+    (hi : AtPull a s0 L m0 w beta pt tv mem mf bf share bp bv s d) :
+    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b45Offset)⟩ := by
+  have hS := pre_stack h
+  let E := frameEnv m0 d 7120 [] (fun _ ↦ 0) (Host.addrOf (k + b45Offset + b45.length)).toBitVec
+  have hwf : E.WF := wf0 h hi.fr.frame.kept
+  refine exec_then (infix_of b45_in_code (by simp [b45]) hp) exit_b45 hwf (fun _ _ ↦ rfl)
+    (match_fS hi.fr) fun st hm hpc ↦ ?_
+  obtain ⟨hmid, hW, hMiss, hwr⟩ := ok_b45
+  have hf : St m0 48 st.data := hi.fr.blk hS hwf hm hmid (fun _ ↦ wr0 hS hW (by decide))
+  have hs := NativeRustcVm.SameOutside.mono (blk_same hS hwf hm hW (by decide)) fun _ ↦ frame_stack hS
+  have hK := keepIv_block' hwf hm (writesIn_of_mid hmid) (by decide) hMiss
+  have A := hi.locals.of_keep (keep_side_append hK)
+  have hout := stack_outputs h hi.outputs (hm.kept hwf) hs
+  have hF := forms_stack h hi.forms hs
+  have htotal : EWAt st.data.dmem (loc m0 1880) (acc0 L w beta pt tv mem share).2 :=
+    copy_ew hm rfl (by decide) (fun p hp ↦ hwr p (List.mem_append_right _ hp)) hi.total
+  have ar := fp_args hm hf (fun p hq ↦ hwr p (List.mem_append_left _ (List.mem_append_left _ hq)))
+    ((hm.regs .rdi _ rfl).trans hi.fpPtr) ((hm.regs .rsi _ rfl).trans hi.regs.weights)
+    ((hm.regs .rdx _ rfl).trans (eval_loc _)) ((hm.regs .rcx _ rfl).trans (eval_loc _))
+    ((hm.regs .r8 _ rfl).trans (eval_loc _)) ((hm.regs .r9 _ rfl).trans (eval_loc _))
+  have pb {o : Nat} {v : Sym} {x : UInt64} (hI : (o,v) ∈ pullConstWords) (hL : o + 8 ≤ 7128)
+      (he : v.eval E = x.toBitVec) : WordAt st.data.dmem (loc m0 o) x :=
+    write_loc hm hL (hwr.find (List.mem_append_left _ (List.mem_append_right _ hI))) he
+  have hpcV : EWAt st.data.dmem (loc m0 112) (gpow (2 ^ L.logBytecode - 1)) := by
+    refine NativeRustcVm.ewAt_iff.mpr ⟨pb (v := .load 0 104 8) (by decide) (by decide) (load_loc hi.pc), ?_, ?_⟩
+    · rw [off_add (i := 8)]
+      exact pb (v := .lit 0) (by decide) (by decide) rfl
+    · rw [off_add (i := 16)]
+      exact pb (v := .lit 0) (by decide) (by decide) rfl
+  have hx : EWAt st.data.dmem (loc m0 136) mf :=
+    copy_ew hm rfl (by decide) (fun p hq ↦ hwr p (List.mem_append_left _ (List.mem_append_right _ (by
+      simp only [pullConstWords, totalCopy, List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
+      tauto)))) hi.locals.memoryCount
+  have hy : EWAt st.data.dmem (loc m0 160) bf :=
+    copy_ew hm rfl (by decide) (fun p hq ↦ hwr p (List.mem_append_left _ (List.mem_append_right _ (by
+      simp only [pullConstWords, totalCopy, List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
+      tauto)))) hi.locals.bytecodeCount
+  have hpc' : st.pc = Labels.label NativeRustcVmX64.Vm.Fingerprints.entryLabel ∧
+      retOf st.data = Host.addrOf (k + b46Offset) := by
+    change st.pc = _ ∧ retOf st.data = Host.addrOf (k + b45Offset + b45.length) at hpc
+    rwa [Nat.add_assoc, show b45Offset + b45.length = b46Offset by decide +kernel] at hpc
+  refine fpCall h hfs hf hpc' ar fun m fm hpost hsame hk hregs ↦ ?_
+  have hu := local_call_stack h hf.frame.sp (by decide) (by decide) (by decide) hsame
+  have hk' := keep_local_call h hf.frame.sp (by decide) (by decide) (by decide) hsame
+    (ivs := sideIv ++ [(1880, 1904)]) (by decide) (by decide) (by decide)
+  have hT : EWAt m.dmem (loc m0 1880) (acc0 L w beta pt tv mem share).2 :=
+    EWAt.of_same htotal (hk'.sameIn (by decide : (1880, 1904) ∈ sideIv ++ [(1880, 1904)])
+      (by decide) (by decide)) (le_refl 24)
+  have H := (show SideRegs m0 st.data from
+    ⟨(hm.regs .rbx _ rfl).trans hi.regs.weights, (hm.regs .r12 _ rfl).trans hi.regs.point,
+      (hm.regs .r14 _ rfl).trans hi.regs.layout⟩).call hregs
+  exact pull_acc hp h hacc hext fm (A.of_keep (keep_side_append hk')) (stack_outputs h hout hk hu) hi.run H
+    ((hregs .rbp rfl).trans ((hm.regs .rbp _ rfl).trans hi.fpPtr))
+    ((hregs .r13 rfl).trans ((hm.regs .r13 _ rfl).trans hi.scratch)) (forms_stack h hF hu) hi.fits hT
+    (fp_model A ar hpost hpcV hx hy)
 
 end
 

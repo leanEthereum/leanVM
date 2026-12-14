@@ -3,8 +3,8 @@
 //! `&mut TState` and an `Option` result, `None` its rejection.
 //!
 //! The proof is read as `crates/verifier`'s `transcript.rs` reads it: the front cursor takes every
-//! scalar, 16 bytes each; the back cursor takes the Merkle openings from the end, a row or a 32-byte
-//! sibling at a time, each the last bytes left.
+//! scalar (24 bytes) and digest (32 bytes); the back cursor takes the Merkle openings from the end,
+//! a row or a 32-byte sibling at a time, each the last bytes left.
 
 use crate::field::{EW, ZERO, poly_eval, sum_e};
 use crate::keccak::{Digest, State, digest_eq, hash_pair, keccak_f, keccak256_words};
@@ -40,14 +40,14 @@ pub struct SpongeW {
 }
 
 impl SpongeW {
-    /// `duplexInput`, in place: the waiting scalars' lanes over the rate, zeros up to lane `16`, the
-    /// capacity kept.
+    /// `duplexInput`, in place: the waiting scalars' three limbs and tags over the rate, zeros up
+    /// to lane `16`, the capacity kept.
     #[inline(never)]
     fn duplex_input(&mut self) {
         for (i, chunk) in self.state[..16].chunks_exact_mut(4).enumerate() {
             let lanes = if i < self.n_pending {
                 let Pending { x, tag } = self.pending[i];
-                [x.c0, x.c1, 0, tag]
+                [x.c0, x.c1, x.c2, tag]
             } else {
                 [0; 4]
             };
@@ -77,13 +77,13 @@ impl SpongeW {
         }
     }
 
-    /// `challengeOf`: a state's first two lanes.
+    /// `challengeOf`: the state's first four lanes reduced modulo `y³ + y + 1`.
     #[inline(always)]
     fn challenge_of(state: &State) -> EW {
-        EW::new(state[0], state[1])
+        EW::new(state[0] ^ state[3], state[1] ^ state[3], state[2])
     }
 
-    /// `squeeze`: the ground challenge, or a permutation's first two lanes.
+    /// `squeeze`: the ground challenge, or the challenge from a new permutation.
     #[inline(never)]
     fn squeeze(&mut self) -> EW {
         match self.ground.take() {
@@ -95,14 +95,14 @@ impl SpongeW {
         }
     }
 
-    /// `absorbNonce`: absorb the nonce with `dsPowNonce` and permute; the third lane, the next
+    /// `absorbNonce`: absorb the nonce with `dsPowNonce` and permute; the fourth lane, the next
     /// challenge ground.
     #[inline(never)]
     fn absorb_nonce(&mut self, nonce: EW) -> u64 {
         self.absorb(nonce, DS_POW_NONCE);
         self.duplex();
         self.ground = Some(Self::challenge_of(&self.state));
-        self.state[2]
+        self.state[3]
     }
 }
 
@@ -148,6 +148,12 @@ fn word_at(bytes: &[u8], at: usize) -> Option<u64> {
     bytes.get(at..)?.first_chunk().map(|word| u64::from_le_bytes(*word))
 }
 
+/// A digest's four little-endian words.
+#[inline(always)]
+fn digest_words(bytes: &[u8]) -> Option<Digest> {
+    Some([word_at(bytes, 0)?, word_at(bytes, 8)?, word_at(bytes, 16)?, word_at(bytes, 24)?])
+}
+
 /// The leaves an opening read: the rows in the proof, read in place, the row of the `k`-th distinct
 /// position the `k`-th from the end.
 #[derive(Clone, Copy)]
@@ -177,7 +183,7 @@ impl Rows<'_, '_> {
         }
     }
 
-    /// The leaf at `position`, a queried one, into `out`; its width.
+    /// The leaf at `position`, a queried one, into `out`, zero prefix included; its full width.
     #[inline(never)]
     pub fn leaf(&self, position: u64, out: &mut [u64; MAX_LEAF_WORDS]) -> Option<usize> {
         let k = self.positions.iter().position(|&p| p == position)?;
@@ -214,13 +220,6 @@ pub fn require(c: bool) -> Option<()> {
     if c { Some(()) } else { None }
 }
 
-/// `grindingBits`.
-#[inline(always)]
-pub const fn grinding_bits(numerator: u64) -> u32 {
-    let log = crate::field::bit_length(numerator.saturating_sub(1)) as u32;
-    log.saturating_sub(128 - 125)
-}
-
 /// `powOkW`: the low `bits` bits of the proof of work are zero.
 #[inline(always)]
 fn pow_ok_w(bits: u32, pow: u64) -> bool {
@@ -249,9 +248,9 @@ impl<'a> TState<'a> {
         if self.sponge.ground.is_some() {
             return None;
         }
-        let (scalar, rest) = self.proof.split_first_chunk::<16>()?;
+        let (scalar, rest) = self.proof.split_first_chunk::<24>()?;
         self.proof = rest;
-        Some(EW::new(word_at(scalar, 0)?, word_at(scalar, 8)?))
+        Some(EW::new(word_at(scalar, 0)?, word_at(scalar, 8)?, word_at(scalar, 16)?))
     }
 
     /// The back cursor's next token: the last `n` bytes left.
@@ -265,8 +264,7 @@ impl<'a> TState<'a> {
     /// The back cursor's next sibling.
     #[inline(never)]
     fn back_digest(&mut self) -> Option<Digest> {
-        let token = self.back(32)?;
-        Some([word_at(token, 0)?, word_at(token, 8)?, word_at(token, 16)?, word_at(token, 24)?])
+        digest_words(self.back(32)?)
     }
 
     /// `readScalar`.
@@ -284,6 +282,18 @@ impl<'a> TState<'a> {
             *slot = self.read_scalar()?;
         }
         Some(())
+    }
+
+    /// Read a digest from the front and absorb its low half then its high half, each zero-extended.
+    #[inline(never)]
+    pub fn read_digest(&mut self) -> Option<Digest> {
+        require(self.sponge.ground.is_none())?;
+        let (bytes, rest) = self.proof.split_first_chunk::<32>()?;
+        let [w0, w1, w2, w3] = digest_words(bytes)?;
+        self.proof = rest;
+        self.sponge.absorb(EW::new(w0, w1, 0), DS_OBSERVE);
+        self.sponge.absorb(EW::new(w2, w3, 0), DS_OBSERVE);
+        Some([w0, w1, w2, w3])
     }
 
     /// `sampleChallenge`.
@@ -311,13 +321,12 @@ impl<'a> TState<'a> {
         require(pow_ok_w(bits, pow))
     }
 
-    /// `readCommitment height width row`: a root as two absorbed scalars.
+    /// `readCommitment height width row`: a digest and its Merkle tree shape.
     #[inline(never)]
     pub fn read_commitment(&mut self, height: u64, width: u64, row: u64) -> Option<()> {
-        let x0 = self.read_scalar()?;
-        let x1 = self.read_scalar()?;
+        let digest = self.read_digest()?;
         let slot = self.roots.get_mut(self.n_roots)?;
-        *slot = RootW { digest: [x0.c0, x0.c1, x1.c0, x1.c1], height, width, row };
+        *slot = RootW { digest, height, width, row };
         self.n_roots += 1;
         Some(())
     }
@@ -376,8 +385,7 @@ impl<'a> TState<'a> {
         Some(rows)
     }
 
-    /// `sumcheckRoundPoly count claim eq`: the round polynomial into `msg[..count]`, after its
-    /// grind.
+    /// `sumcheckRoundPoly count claim eq`: the round polynomial into `msg[..count]`.
     #[inline(never)]
     fn sumcheck_round_poly(
         &mut self,
@@ -392,16 +400,12 @@ impl<'a> TState<'a> {
                 msg[0] = self.read_scalar()?;
                 let tail = msg.get_mut(2..count)?;
                 self.read_scalars(tail)?;
-                let derived = claim + sum_e(tail);
-                self.grind(grinding_bits(count as u64 - 1))?;
-                msg[1] = derived;
+                msg[1] = claim + sum_e(tail);
             }
             Some(eq_factor) => {
                 let tail = msg.get_mut(1..count)?;
                 self.read_scalars(tail)?;
-                let derived = claim + eq_factor * sum_e(tail);
-                self.grind(grinding_bits(count as u64 - 1 + 1))?;
-                msg[0] = derived;
+                msg[0] = claim + eq_factor * sum_e(tail);
             }
         }
         Some(())

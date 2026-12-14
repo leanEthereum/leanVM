@@ -13,7 +13,7 @@ public import NativeRustcVmArm.Whir.MathFrame
 
 From the entry `m0` (the `TState` X0, the layout X1, the rate X2, the ring switch's output X3, the
 Keccak output X4, the column claims X5, the out-of-domain claim X6, the scales X7, the `WhirW` at
-the word at SP): the 512-byte frame (`VFr`, X19 to X30 saved at 416 to 511), the outputs (`outs`:
+the word at SP): the 560-byte frame (`VFr`, X19 to X30 saved at 416 to 511), the outputs (`outs`:
 the `WhirW` but the stack argument's word, the scales, the `TState`; `outsF`: all three), the
 context `ctx` for the calls (`ctxOf` for other outputs). An input is unchanged in a state of the
 frame (`same_input`).
@@ -28,8 +28,8 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir
 
 /-- The prologue's slots. -/
 def slots : List (Nat × XReg) :=
-  [(416, .X29), (424, .X30), (432, .X28), (440, .X27), (448, .X26), (456, .X25), (464, .X24),
-    (472, .X23), (480, .X22), (488, .X21), (496, .X20), (504, .X19)]
+  [(464, .X29), (472, .X30), (480, .X28), (488, .X27), (496, .X26), (504, .X25), (512, .X24),
+    (520, .X23), (528, .X22), (536, .X21), (544, .X20), (552, .X19)]
 
 /-- The `TState`. -/
 abbrev tA (m0 : MachineData) : BitVec 64 := m0.regs.X0.toBitVec
@@ -38,8 +38,8 @@ abbrev pA (m0 : MachineData) : BitVec 64 := (whirStackArg m0 0).toBitVec
 /-- The scales. -/
 abbrev scA (m0 : MachineData) : BitVec 64 := m0.regs.X7.toBitVec
 
-/-- The outputs up to `b34`: the `WhirW` but the word at SP (the stack argument, which no step
-before `b34` writes), the scales, the `TState`. -/
+/-- The outputs up to `b35`: the `WhirW` but the word at SP (the stack argument, which no step
+before `b35` writes), the scales, the `TState`. -/
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
   (InRange (pA m0) whirBytes q ∧ ¬InRange m0.regs.SP.toBitVec 8 q) ∨
     InRange (scA m0) scalesBytes q ∨ InRange (tA m0) tstateBytes q
@@ -50,18 +50,18 @@ def outsF (m0 : MachineData) (q : BitVec 64) : Prop :=
 
 /-- The frame. -/
 abbrev VFr (m0 st : MachineData) : Prop :=
-  Fr m0 512 verifyStackedOpeningStack slots [] (outs m0) st
+  Fr m0 560 verifyStackedOpeningStack slots [] (outs m0) st
 
 /-- The frame's byte `o`. -/
-abbrev loc (m0 : MachineData) (o : Nat) : BitVec 64 := base m0 512 + BitVec.ofNat 64 o
+abbrev loc (m0 : MachineData) (o : Nat) : BitVec 64 := base m0 560 + BitVec.ofNat 64 o
 
 end
 
 public section
 
-theorem stack_eq : verifyStackedOpeningStack = 12560 := by decide
+theorem stack_eq : verifyStackedOpeningStack = 6160 := by decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 512 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 560 := by decide
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {target : EW}
@@ -102,23 +102,23 @@ include h
 
 theorem Parts.hN : verifyStackedOpeningStack ≤ m0.regs.SP.toNat := h.wt.1.2.1
 
-theorem Parts.hS : 12560 ≤ m0.regs.SP.toNat := by have := h.hN; rw [stack_eq] at this; exact this
+theorem Parts.hS : 6160 ≤ m0.regs.SP.toNat := by have := h.hN; rw [stack_eq] at this; exact this
 
 /-- The frame's bytes are in the entry's stack. -/
-theorem Parts.frame_sub {q : BitVec 64} (hq : InRange (base m0 512) 512 q) :
+theorem Parts.frame_sub {q : BitVec 64} (hq : InRange (base m0 560) 560 q) :
     InRange (stackBelow m0 verifyStackedOpeningStack) verifyStackedOpeningStack q := by
   have hN := h.hN
-  have e1 := base_toNat (m0 := m0) (F := 512) (by rw [stack_eq] at hN; omega)
+  have e1 := base_toNat (m0 := m0) (F := 560) (by rw [stack_eq] at hN; omega)
   have e2 := base_toNat (m0 := m0) (F := verifyStackedOpeningStack) hN
   rw [stack_eq] at e2 hN ⊢
   exact NativeRustcVm.InRange.mono hq (base_noWrap (by omega)) (base_noWrap hN)
-    (by show (base m0 12560).toNat ≤ _; omega) (by show _ ≤ (base m0 12560).toNat + _; omega)
+    (by show (base m0 6160).toNat ≤ _; omega) (by show _ ≤ (base m0 6160).toNat + _; omega)
 
 /-- **The context of the calls**, for outputs `O` among `outsF` holding the `TState`. -/
 theorem Parts.ctxOf {O : BitVec 64 → Prop} (hO : ∀ q, O q → outsF m0 q)
     (hOt : ∀ q, InRange (tA m0) tstateBytes q → O q) :
-    TCtx m0 512 verifyStackedOpeningStack (tA m0) a O := by
-  have hfs : ∀ q, InRange (base m0 512) 512 q →
+    TCtx m0 560 verifyStackedOpeningStack (tA m0) a O := by
+  have hfs : ∀ q, InRange (base m0 560) 560 q →
       InRange (stackBelow m0 verifyStackedOpeningStack) verifyStackedOpeningStack q :=
     fun q hq ↦ h.frame_sub hq
   obtain ⟨⟨hS, hrc, -, htok, -⟩, hts, -, -, -, -, -, -, -, -, -, -, ⟨hpo, -⟩, ⟨hso, -⟩, -, -, -⟩ :=
@@ -144,11 +144,11 @@ theorem Parts.ctxOf {O : BitVec 64 → Prop} (hO : ∀ q, O q → outsF m0 q)
     · exact NativeRustcVm.Apart.not_inRange htok.1 hnt hnN hq hs
 
 /-- **The context of the calls.** -/
-theorem Parts.ctx : TCtx m0 512 verifyStackedOpeningStack (tA m0) a (outs m0) :=
+theorem Parts.ctx : TCtx m0 560 verifyStackedOpeningStack (tA m0) a (outs m0) :=
   h.ctxOf (fun _ hq ↦ hq.elim (fun hq ↦ .inl hq.1) .inr) fun _ hq ↦ .inr (.inr hq)
 
 /-- The frame is apart from the `TState` and its decoded area. -/
-theorem Parts.frame_not_t {q : BitVec 64} (hq : InRange (base m0 512) 512 q) :
+theorem Parts.frame_not_t {q : BitVec 64} (hq : InRange (base m0 560) 560 q) :
     ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr (a.size) q := by
   have hs := h.frame_sub hq
   have htok := h.wt.2.2.2.1
@@ -158,13 +158,13 @@ theorem Parts.frame_not_t {q : BitVec 64} (hq : InRange (base m0 512) 512 q) :
 
 /-- The `TState` across a step changing the frame only. -/
 theorem Parts.ts_frame {d d' : Mem 64} {s' : TState} (hts : TStateAt d (tA m0) a s')
-    (hk : NativeRustcVm.Transcript.Keeps d d') (hs : SameOutside d d' (InRange (base m0 512) 512)) :
+    (hk : NativeRustcVm.Transcript.Keeps d d') (hs : SameOutside d d' (InRange (base m0 560) 560)) :
     TStateAt d' (tA m0) a s' :=
   hts.frame hk (fun _ hq ↦ h.frame_not_t hq) hs
 
 /-- The `TState` across a call writing its stack and the scales. -/
 theorem Parts.ts_call {st : MachineData} (hf : VFr m0 st) {N' : Nat}
-    (hle : 512 + N' ≤ verifyStackedOpeningStack) {d' : Mem 64} {s' : TState}
+    (hle : 560 + N' ≤ verifyStackedOpeningStack) {d' : Mem 64} {s' : TState}
     (hts : TStateAt st.dmem (tA m0) a s') (hk : NativeRustcVm.Transcript.Keeps st.dmem d')
     (hs : SameOutside st.dmem d' fun q ↦
       InRange (stackBelow st N') N' q ∨ InRange (scA m0) scalesBytes q) :
@@ -176,7 +176,7 @@ theorem Parts.ts_call {st : MachineData} (hf : VFr m0 st) {N' : Nat}
     have hS := h.hS
     rw [stack_eq] at hle
     rw [stackBelow_eq hf.sp (by omega)]
-    exact NativeRustcVm.NoWrap.mono (base_noWrap (m0 := m0) (F := 512 + N') (by omega))
+    exact NativeRustcVm.NoWrap.mono (base_noWrap (m0 := m0) (F := 560 + N') (by omega))
       (by omega)
   refine hts.frame hk (fun q hq ↦ ?_) hs
   rcases hq with hq | hq
@@ -189,7 +189,7 @@ theorem Parts.sc_nw : NoWrap (scA m0) scalesBytes := h.so.1.2.1
 
 /-- A part of the scales, apart from a callee's stack. -/
 theorem Parts.sc_off {st : MachineData} (hf : VFr m0 st) {N' : Nat}
-    (hle : 512 + N' ≤ verifyStackedOpeningStack) {o n : Nat} (hon : o + n ≤ scalesBytes)
+    (hle : 560 + N' ≤ verifyStackedOpeningStack) {o n : Nat} (hon : o + n ≤ scalesBytes)
     (hn : 0 < n) : Apart (scA m0 + BitVec.ofNat 64 o) n (stackBelow st N') N' := by
   have := (h.ctx.outOk hf hle h.so.1).2.2.2.2.1
   have hnw := h.sc_nw
@@ -200,8 +200,8 @@ theorem Parts.sc_off {st : MachineData} (hf : VFr m0 st) {N' : Nat}
 
 /-- A part of the scales, apart from the frame. -/
 theorem Parts.sc_frame {o n : Nat} (hon : o + n ≤ scalesBytes) (hn : 0 < n) :
-    Apart (scA m0 + BitVec.ofNat 64 o) n (base m0 512) 512 := by
-  have := Ring.apart_frame (F := 512) h.hN (by rw [stack_eq]; decide) h.so.1.2.2.2.2.1
+    Apart (scA m0 + BitVec.ofNat 64 o) n (base m0 560) 560 := by
+  have := Ring.apart_frame (F := 560) h.hN (by rw [stack_eq]; decide) h.so.1.2.2.2.2.1
   have hnw := h.sc_nw
   unfold NoWrap at hnw
   unfold Apart at this ⊢
@@ -210,9 +210,9 @@ theorem Parts.sc_frame {o n : Nat} (hon : o + n ≤ scalesBytes) (hn : 0 < n) :
 
 /-- **Bytes of the scales** across a step writing a callee's stack and the frame. -/
 theorem Parts.sc_keep {st : MachineData} (hf : VFr m0 st) {N' : Nat}
-    (hle : 512 + N' ≤ verifyStackedOpeningStack) {d' : Mem 64}
+    (hle : 560 + N' ≤ verifyStackedOpeningStack) {d' : Mem 64}
     (hs : SameOutside st.dmem d' fun q ↦
-      InRange (stackBelow st N') N' q ∨ InRange (base m0 512) 512 q)
+      InRange (stackBelow st N') N' q ∨ InRange (base m0 560) 560 q)
     {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ scalesBytes) (hn : 0 < bs.length)
     (hb : NativeRustcVm.BytesAt st.dmem (scA m0 + BitVec.ofNat 64 o) bs) :
     NativeRustcVm.BytesAt d' (scA m0 + BitVec.ofNat 64 o) bs := by
@@ -225,7 +225,7 @@ theorem Parts.sc_keep {st : MachineData} (hf : VFr m0 st) {N' : Nat}
   rw [stack_eq] at hle'
   have hnN : NoWrap (stackBelow st N') N' := by
     rw [stackBelow_eq hf.sp (by omega)]
-    exact NativeRustcVm.NoWrap.mono (base_noWrap (m0 := m0) (F := 512 + N') (by omega))
+    exact NativeRustcVm.NoWrap.mono (base_noWrap (m0 := m0) (F := 560 + N') (by omega))
       (by omega)
   refine hb.of_sameOutside hs fun i hi hq ↦ ?_
   have hin := NativeRustcVm.inRange_add (a := scA m0 + BitVec.ofNat 64 o) hi
@@ -259,7 +259,7 @@ theorem Parts.same_in {st : MachineData} (hf : VFr m0 st) {r : NativeRustcVm.Reg
 theorem Parts.in_ok {st : MachineData} (hf : VFr m0 st) {r : NativeRustcVm.Region}
     (hr : r ∈ vsoInputs m0) :
     NativeRustcVm.Mapped st.dmem r.addr r.size ∧ NoWrap r.addr r.size ∧
-      Apart (base m0 512) 512 r.addr r.size := by
+      Apart (base m0 560) 560 r.addr r.size := by
   have hi := (h.ins r hr).1
   exact ⟨fun i hi' ↦ hf.kept _ (hi.1.1 i hi'), hi.1.2, NativeRustcVm.Apart.symm
     (Ring.apart_frame h.hN (by rw [stack_eq]; decide) hi.2)⟩
@@ -283,8 +283,8 @@ theorem mem_ood :
 
 /-- The frame alone, as an environment. -/
 theorem Parts.frame_env {st : MachineData} (hf : VFr m0 st) :
-    (Env.ofMachine st [(base m0 512, 512)]).WF ∧
-      Match (Env.ofMachine st [(base m0 512, 512)]) frameS st := by
+    (Env.ofMachine st [(base m0 560, 560)]).WF ∧
+      Match (Env.ofMachine st [(base m0 560, 560)]) frameS st := by
   have hstk := h.wt.1
   have hS := h.hS
   exact ⟨Env.wf_of ⟨⟨fun i hi ↦ hf.kept _ (Ring.frame_mapped hstk (by rw [stack_eq]; decide) i hi),

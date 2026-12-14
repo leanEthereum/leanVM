@@ -7,8 +7,8 @@ public meta import Elf.X64.Sym.Tactic
 /-!
 # Blocks in parts
 
-rustc's `kmul` and `EW::mul` reuse each bit-reversal and each product several times, so the
-symbolic value of a whole block repeats them as a tree (millions of nodes). They are run in parts
+rustc's `kmul` and the portable `clmul` reuse each bit reversal and product several times, so
+the symbolic value of a whole block repeats them as a tree. They are run in parts
 (`slice`, its place in the program `IsInfixAt.slice`), each part's result named (`sym_part`), and
 between two parts a register replaced by a variable of the environment equal to its value
 (`Match.abs`, `Match.absRev`, by `Lin.check`, `Lin.checkRev`): the next part sees the variable.

@@ -1,13 +1,13 @@
 module
 
 public import NativeRustcVmArm.Whir.WhirLevels.Basic
+public import NativeRustcVmArm.Whir.State
 
 /-!
 # `whir_levels`: blocks shared by the levels
 
-A block reading `n` bytes at a register (`readBlock`, the `lvS`/`wS`/`lv0S` states); the `None`
-test after each call (`cbz_step`, the blocks equal to `b2`); the epilogue returning `None` (`b38`,
-`exit_none`); the frame's environment (`frame_wf`, `frame_match`) and its changes (`changes_of`).
+Read-only blocks preserve the frame; a call setup writes only the outgoing stack slot.
+Conditional failure goes to `b41`; both success and failure return through `b42`.
 -/
 
 namespace NativeRustcVmArm.Whir.WhirLevels
@@ -22,29 +22,62 @@ theorem inf [Host] {k : Nat} (hp : Placed code k) {bl : List Directive} {j : Nat
   hb.trans hp.1 hne
 
 /-- The frame's environment. -/
-abbrev frameEnv (m0 st : MachineData) : Env := Env.ofMachine st [(base m0 96, 96)]
+abbrev frameEnv (m0 st : MachineData) : Env := Env.ofMachine st [(base m0 112, 112)]
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
   {b : BasisW} {claim : EW} {m0 : MachineData} {rate : Nat}
 
-theorem frame_wf (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData} (hf : WFr m0 st) :
-    (frameEnv m0 st).WF := by
+theorem frame_region (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData} (hf : WFr m0 st) :
+    NativeRustcVm.Mapped st.dmem (base m0 112) 112 ∧ NoWrap (base m0 112) 112 := by
   have hN := c.hN
   have hv := stack_val.1
-  exact Env.wf_of ⟨⟨fun i hi ↦ hf.kept _ (frame_mapped c.stack (by omega) i hi),
-    base_noWrap (by omega)⟩, trivial⟩ (List.pairwise_singleton _ _)
+  exact ⟨fun i hi ↦ hf.kept _ (frame_mapped c.stack (by omega) i hi), base_noWrap (by omega)⟩
+
+theorem frame_wf (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData} (hf : WFr m0 st) :
+    (frameEnv m0 st).WF :=
+  Env.wf_of ⟨frame_region c hf, trivial⟩ (List.pairwise_singleton _ _)
 
 theorem frame_match (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData} (hf : WFr m0 st) :
     Match (frameEnv m0 st) epiS st := by
   have hN := c.hN
   have hv := stack_val.1
   refine match_ofMachine ⟨rfl, fun _ ↦ ?_, trivial⟩ ?_ trivial trivial trivial trivial
-  · have e1 := base_toNat (m0 := m0) (F := 96) (by omega)
-    have := c.stack.1
-    show (base m0 96).toNat % 16 = 0
+  · have hb := base_toNat (m0 := m0) (F := 112) (by omega)
+    have ha := c.stack.1
+    show (base m0 112).toNat % 16 = 0
     omega
   · rw [hf.sp]; simp [Sym.eval]
+
+theorem map_levels (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData} (hf : WFr m0 st)
+    {n : Nat} (hn : n ≤ levelBytes * levels.length) :
+    NativeRustcVm.Mapped st.dmem (lvA m0) n ∧ NoWrap (lvA m0) n :=
+  ⟨fun i hi ↦ hf.kept _ (c.lin.1.1 i (by omega)), NativeRustcVm.NoWrap.mono c.lin.1.2 hn⟩
+
+theorem map_state (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData} (hf : WFr m0 st) :
+    NativeRustcVm.Mapped st.dmem (pA m0) 32 ∧ NoWrap (pA m0) 32 :=
+  ⟨fun i hi ↦ hf.kept _ (c.pout.1.1 i (by unfold whirBytes; omega)),
+    NativeRustcVm.NoWrap.mono c.pout.1.2.1 (by decide)⟩
+
+omit [Labels] in
+theorem pairwise_two {α : Type} {R : α → α → Prop} {x y : α} (h : R x y) :
+    [x, y].Pairwise R := List.pairwise_cons.mpr ⟨by simpa using h, List.pairwise_singleton _ _⟩
+
+theorem no_stack_write (c : Ctx a s0 levels ba b claim m0 rate) {st st' : MachineData}
+    (hk : Kept st.dmem st'.dmem) (hs : SameOutside st.dmem st'.dmem (InRange (base m0 112) 112))
+    {s : TState} {w : WhirStateW} (ht : TStateAt st.dmem (tA m0) a s)
+    (hw : WhirStateAt st.dmem (pA m0) w) :
+    TStateAt st'.dmem (tA m0) a s ∧ WhirStateAt st'.dmem (pA m0) w := by
+  have hN := c.hN
+  have hv := stack_val.1
+  have hf : 112 ≤ whirLevelsStack := by omega
+  have hn := base_noWrap hN
+  have fp := ht.footprint
+  refine ⟨ht.frame hk (fun q hq ↦ ⟨fun h ↦ c.outs_not_frame hf (Or.inr h) hq,
+    fun h ↦ NativeRustcVm.Apart.not_inRange c.tok.2.1 fp.2.1.2 hn h (frame_sub hN hf hq)⟩) hs,
+    hw.agree fun j hj _ ↦ hs _ fun hq ↦ c.outs_not_frame hf
+      (Or.inl (NativeRustcVm.inRange_add (by unfold stateBytes at hj; unfold whirBytes; omega)
+        (by have := c.pout.1.2.1; unfold NoWrap at this; omega))) hq⟩
 
 omit [Labels] in
 /-- The frame's changes are the contract's. -/
@@ -91,12 +124,11 @@ theorem readBlock {st : MachineState} (hf : WFr m0 st.data) {ds : List Directive
   subst hr'
   exact ⟨_, hkeep.1, hkeep.2⟩
 
-/-- **The `None` test** (`cbz w0`, a block equal to `b2`) after a call returning `0` or `1`: to
-`b38` on `0`, to the next block on `1`, the registers and the memory kept. -/
+/-- **The `None` test** after a call: `b41` on `0`, the following block on `1`. -/
 theorem cbz_step (hp : Placed code k) {j : Nat} (hj : b2.IsInfixAt code j) {st : MachineState}
     (hf : WFr m0 st.data) (hpc : st.pc = Host.addrOf (k + j)) {R : MachineState → Prop}
     (hx : st.data.regs.X0 = 0 ∨ st.data.regs.X0 = 1)
-    (c0 : st.data.regs.X0 = 0 → ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.WhirLevels.b38Offset) → WFr m0 st'.data →
+    (c0 : st.data.regs.X0 = 0 → ∀ st', st'.pc = Host.addrOf (k + b41Offset) → WFr m0 st'.data →
       st'.data.dmem = st.data.dmem →
       (∀ r, st'.data.regs.getXReg r = st.data.regs.getXReg r) → Eventually (step1 Host.exe) R st')
     (c1 : st.data.regs.X0 = 1 → ∀ st', st'.pc = Host.addrOf (k + (j + 1)) → WFr m0 st'.data →
@@ -115,7 +147,7 @@ theorem cbz_step (hp : Placed code k) {j : Nat} (hj : b2.IsInfixAt code j) {st :
       rw [show st.data.regs.getXReg .X0 = st.data.regs.X0 from rfl, hx]
       rfl
     simp only [hc, ↓reduceIte] at hpc1
-    rw [hp.label (j := NativeRustcVmArm.Vm.WhirLevels.b38Offset) NativeRustcVmArm.Vm.WhirLevels.label_27_at] at hpc1
+    rw [hp.label (j := b41Offset) label_29_at] at hpc1
     exact c0 hx st1 hpc1 hf1 hd1 hk1
   · have hc : (SBool.cmp CmpOp.eq RegWidth.W32 (Sym.reg XReg.X0) (Sym.lit 0)).eval
         (Env.ofMachine st.data []) = false := by
@@ -126,27 +158,35 @@ theorem cbz_step (hp : Placed code k) {j : Nat} (hj : b2.IsInfixAt code j) {st :
     simp only [Bool.false_eq_true, ↓reduceIte] at hpc1
     exact c1 hx st1 (by rw [hpc1]; simp [b2, Nat.add_assoc]) hf1 hd1 hk1
 
-/-- **The epilogue returning `None`** (`b38`, `.LWhirLevels_27`), the model's run rejected. -/
-theorem exit_none (hp : Placed code k) (c : Ctx a s0 levels ba b claim m0 rate)
-    {st : MachineState} (hf : WFr m0 st.data) (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.WhirLevels.b38Offset))
-    (hR : runAll s0 levels b claim m0 = none) :
+/-- Both exits restore the frame; the return value already carries the model verdict. -/
+theorem exit (hp : Placed code k) (c : Ctx a s0 levels ba b claim m0 rate)
+    {st : MachineState} (hf : WFr m0 st.data) (hpc : st.pc = Host.addrOf (k + b42Offset))
+    (hval : st.data.regs.X0 = okWord (runAll s0 levels b claim m0).isSome)
+    (hnext : NextAt st.data.dmem (tA m0) a (runAll s0 levels b claim m0)) :
     Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
   have hwf := frame_wf c hf
-  have hm := frame_match c hf
-  refine exec_at (inf hp b38_in_code (by simp [b38])) run_b38 hwf hpc hm
+  refine exec_at (inf hp b42_in_code (by simp [b42])) run_b42 hwf hpc (frame_match c hf)
     fun st' hm' hpc' ↦ .done _ ?_
   obtain ⟨hret, hsv⟩ := hf.exit hm' hwf (by decide)
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf rfl
-  have h0 : st'.data.regs.X0 = 0 := reg_of hm' (r := .X0) rfl rfl
+  have h0 : st'.data.regs.X0 = st.data.regs.X0 := reg_of hm' (r := .X0) rfl rfl
   simp only [PcOk] at hpc'
-  refine ⟨hpc'.trans hret, ?_, ?_, ?_, hsv⟩
-  · rw [h0]
-    show (0 : UInt64) = okWord (runAll s0 levels b claim m0).isSome
-    rw [hR]; rfl
-  · intro x s' h
-    change runAll s0 levels b claim m0 = _ at h
-    rw [hR] at h; cases h
-  · intro q hq; rw [hd]; exact changes_of hf q hq
+  refine ⟨hpc'.trans hret, h0.trans hval, hd.symm ▸ hnext, ?_, hsv⟩
+  intro q hq
+  rw [hd]
+  exact changes_of hf q hq
+
+/-- Reject, before restoring the saved registers. -/
+theorem exit_none (hp : Placed code k) (c : Ctx a s0 levels ba b claim m0 rate)
+    {st : MachineState} (hf : WFr m0 st.data) (hpc : st.pc = Host.addrOf (k + b41Offset))
+    (hR : runAll s0 levels b claim m0 = none) :
+    Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
+  refine hf.regsBlock (inf hp b41_in_code (by simp [b41])) run_b41 hpc rfl rfl (by decide)
+    fun st' hf' _ hm' hpc' ↦ ?_
+  refine exit hp c hf' (by rw [hpc', Nat.add_assoc, b41_next]) ?_ ?_
+  · rw [hR]
+    exact reg_of hm' (r := .X0) rfl rfl
+  · rw [hR]; intro x s' h; cases h
 
 end
 

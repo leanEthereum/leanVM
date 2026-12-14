@@ -63,7 +63,7 @@ theorem leNat_wordBytes (w : UInt64) : leNat (wordBytes w) = w.toNat := by
 theorem length_wordBytes (w : UInt64) : (wordBytes w).length = 8 := by
   simp [wordBytes, LeanVM.Protocol.KeccakHash.wordBytes]
 
-theorem length_ewBytes (x : EW) : (ewBytes x).length = 16 := by
+theorem length_ewBytes (x : EW) : (ewBytes x).length = 24 := by
   simp [ewBytes, length_wordBytes]
 
 /-- The bytes read where they are `bs`. -/
@@ -102,10 +102,10 @@ theorem bytesAt_append {d : Mem 64} {a : BitVec 64} {l₁ l₂ : List UInt8} :
 theorem ewsAt_nil (d : Mem 64) (a : BitVec 64) : EWsAt d a [] := fun _ h ↦ absurd h (by simp)
 
 theorem ewsAt_append {d : Mem 64} {a : BitVec 64} {xs ys : List EW} :
-    EWsAt d a (xs ++ ys) ↔ EWsAt d a xs ∧ EWsAt d (a + BitVec.ofNat 64 (16 * xs.length)) ys := by
+    EWsAt d a (xs ++ ys) ↔ EWsAt d a xs ∧ EWsAt d (a + BitVec.ofNat 64 (24 * xs.length)) ys := by
   unfold EWsAt
   rw [List.flatMap_append, bytesAt_append]
-  have : (xs.flatMap ewBytes).length = 16 * xs.length := by
+  have : (xs.flatMap ewBytes).length = 24 * xs.length := by
     rw [List.length_flatMap]
     simp [length_ewBytes, Nat.mul_comm]
   rw [this]
@@ -115,17 +115,25 @@ theorem ewsAt_singleton {d : Mem 64} {a : BitVec 64} {x : EW} :
   simp [EWsAt, EWAt]
 
 theorem ewAt_iff {d : Mem 64} {a : BitVec 64} {x : EW} :
-    EWAt d a x ↔ WordAt d a x.c0 ∧ WordAt d (a + 8#64) x.c1 := by
+    EWAt d a x ↔ WordAt d a x.c0 ∧ WordAt d (a + 8#64) x.c1 ∧
+      WordAt d (a + 16#64) x.c2 := by
   unfold EWAt ewBytes WordAt
-  rw [bytesAt_append, length_wordBytes]
+  rw [bytesAt_append, length_wordBytes, bytesAt_append, length_wordBytes, addr_add]
 
 theorem ewsAt_getElem {d : Mem 64} {a : BitVec 64} {xs : List EW} (h : EWsAt d a xs) {i : Nat}
-    (hi : i < xs.length) : EWAt d (a + BitVec.ofNat 64 (16 * i)) xs[i] := by
+    (hi : i < xs.length) : EWAt d (a + BitVec.ofNat 64 (24 * i)) xs[i] := by
   have hx : xs = xs.take i ++ ([xs[i]] ++ xs.drop (i + 1)) := by simp
   rw [hx, ewsAt_append, ewsAt_append, ewsAt_singleton] at h
   have hl : (xs.take i).length = i := by simp; omega
   rw [hl] at h
   exact h.2.1
+
+/-- Element `i` of a buffer starts after the count and `i` complete elements. -/
+theorem BufEWAt.getElem {d : Mem 64} {a : BitVec 64} {N : Nat} {xs : List EW}
+    (h : BufEWAt d a N xs) {i : Nat} (hi : i < xs.length) :
+    EWAt d (a + BitVec.ofNat 64 (8 + 24 * i)) xs[i] := by
+  rw [← addr_add]
+  exact ewsAt_getElem h.2.2 hi
 
 /-! ## The readers -/
 
@@ -133,7 +141,7 @@ theorem ewsAt_getElem {d : Mem 64} {a : BitVec 64} {xs : List EW} (h : EWsAt d a
   simp [ewsOf]
 
 @[simp] theorem getElem_ewsOf (d : Mem 64) (a : BitVec 64) (n i : Nat) (h : i < (ewsOf d a n).length) :
-    (ewsOf d a n)[i] = ewOf d (a + BitVec.ofNat 64 (16 * i)) := by
+    (ewsOf d a n)[i] = ewOf d (a + BitVec.ofNat 64 (24 * i)) := by
   simp [ewsOf]
 
 @[simp] theorem length_wordsOf (d : Mem 64) (a : BitVec 64) (n : Nat) :
@@ -147,13 +155,19 @@ theorem ewsAt_getElem {d : Mem 64} {a : BitVec 64} {xs : List EW} (h : EWsAt d a
 
 theorem ewOf_of_ewAt {d : Mem 64} {a : BitVec 64} {x : EW} (h : EWAt d a x) : ewOf d a = x := by
   rw [ewAt_iff] at h
-  rw [ewOf, wordOf_of_wordAt h.1, wordOf_of_wordAt h.2]
+  rw [ewOf, wordOf_of_wordAt h.1, wordOf_of_wordAt h.2.1, wordOf_of_wordAt h.2.2]
 
 theorem ewsOf_of_ewsAt {d : Mem 64} {a : BitVec 64} {xs : List EW} (h : EWsAt d a xs) :
     ewsOf d a xs.length = xs := by
   apply List.ext_getElem (by simp)
   intro i h1 h2
   rw [getElem_ewsOf, ewOf_of_ewAt (ewsAt_getElem h h2)]
+
+/-- Reading a buffer with a representable count returns exactly its initialized entries. -/
+theorem bufEWOf_of_bufEWAt {d : Mem 64} {a : BitVec 64} {N : Nat} {xs : List EW}
+    (h : BufEWAt d a N xs) (hl : xs.length < 2 ^ 64) : bufEWOf d a = xs := by
+  rw [bufEWOf, wordOf_of_wordAt h.2.1, Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hl]
+  exact ewsOf_of_ewsAt h.2.2
 
 theorem wordsAt_append {d : Mem 64} {a : BitVec 64} {xs ys : List UInt64} :
     WordsAt d a (xs ++ ys) ↔ WordsAt d a xs ∧ WordsAt d (a + BitVec.ofNat 64 (8 * xs.length)) ys := by
@@ -195,17 +209,17 @@ theorem wordOf_congr {d d' : Mem 64} {a : BitVec 64}
   rw [h i (List.mem_range.mp hi)]
 
 theorem ewOf_congr {d d' : Mem 64} {a : BitVec 64}
-    (h : ∀ i < 16, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    (h : ∀ i < 24, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
     ewOf d' a = ewOf d a := by
+  have hw (o : Nat) (ho : o + 8 ≤ 24) :
+      wordOf d' (a + BitVec.ofNat 64 o) = wordOf d (a + BitVec.ofNat 64 o) :=
+    wordOf_congr fun i hi ↦ by rw [addr_add]; exact h _ (by omega)
   unfold ewOf
-  rw [wordOf_congr (d := d) (fun i hi ↦ h i (by omega)),
-    wordOf_congr (d := d) (a := a + 8#64) fun i hi ↦ by
-      rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
-      exact h _ (by omega)]
+  rw [wordOf_congr (fun i hi ↦ h i (by omega)), hw 8 (by decide), hw 16 (by decide)]
 
 /-- The elements read depend on their bytes only. -/
 theorem ewsOf_congr {d d' : Mem 64} {a : BitVec 64} {n : Nat}
-    (h : ∀ i < 16 * n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
+    (h : ∀ i < 24 * n, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) :
     ewsOf d' a n = ewsOf d a n := by
   unfold ewsOf
   apply List.map_congr_left
@@ -251,17 +265,19 @@ theorem wordAt_of_mapped {d : Mem 64} {a : BitVec 64} (h : Mapped d a 8) :
   cases d.get? (a + BitVec.ofNat 64 i) <;> simp
 
 /-- Mapped bytes hold the `E` element `ewOf` reads. -/
-theorem ewAt_of_mapped {d : Mem 64} {a : BitVec 64} (h : Mapped d a 16) : EWAt d a (ewOf d a) :=
-  ewAt_iff.mpr ⟨wordAt_of_mapped fun i hi ↦ h i (by omega), wordAt_of_mapped fun i hi ↦ by
-    rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]; exact h _ (by omega)⟩
+theorem ewAt_of_mapped {d : Mem 64} {a : BitVec 64} (h : Mapped d a 24) : EWAt d a (ewOf d a) := by
+  have hw (o : Nat) (ho : o + 8 ≤ 24) : Mapped d (a + BitVec.ofNat 64 o) 8 :=
+    fun i hi ↦ by rw [addr_add]; exact h _ (by omega)
+  exact ewAt_iff.mpr ⟨wordAt_of_mapped (fun i hi ↦ h i (by omega)),
+    wordAt_of_mapped (hw 8 (by decide)), wordAt_of_mapped (hw 16 (by decide))⟩
 
 /-- Mapped bytes hold the `E` elements `ewsOf` reads. -/
-theorem ewsAt_of_mapped {d : Mem 64} {a : BitVec 64} {n : Nat} (h : Mapped d a (16 * n)) :
+theorem ewsAt_of_mapped {d : Mem 64} {a : BitVec 64} {n : Nat} (h : Mapped d a (24 * n)) :
     EWsAt d a (ewsOf d a n) := by
   induction n with
   | zero => exact ewsAt_nil d a
   | succ n ih =>
-    have e : ewsOf d a (n + 1) = ewsOf d a n ++ [ewOf d (a + BitVec.ofNat 64 (16 * n))] := by
+    have e : ewsOf d a (n + 1) = ewsOf d a n ++ [ewOf d (a + BitVec.ofNat 64 (24 * n))] := by
       simp [ewsOf, List.range_succ]
     rw [e, ewsAt_append, ewsAt_singleton, length_ewsOf]
     exact ⟨ih fun i hi ↦ h i (by omega), ewAt_of_mapped fun i hi ↦ by

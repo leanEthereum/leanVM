@@ -38,7 +38,7 @@ def cont (m0 : MachineData) (c : Cx) (x : EW × Nat) : Option (EW × Nat) :=
 def s13 (c : Cx) (a left : Nat) (S : EW) : St :=
   { a := .ofNat 64 a, cnt := .ofNat 64 c.cnt, i := .ofNat 64 c.i, b0 := c.B.c0.toBitVec,
     b1 := c.B.c1.toBitVec, v := c.v.toBitVec, left := .ofNat 64 left, s0 := S.c0.toBitVec,
-    s1 := S.c1.toBitVec }
+    s1 := S.c1.toBitVec, b2 := c.B.c2.toBitVec, s2 := S.c2.toBitVec }
 
 /-- And in a word: the packed positions `P`, the word's `n`, `kk` of them left. -/
 def s15 (c : Cx) (a left : Nat) (S : EW) (P : UInt64) (n kk : Nat) : St :=
@@ -69,13 +69,13 @@ theorem envS_vars [Labels] {F : Nat} {rs : List (BitVec 64 × Nat)} {vals : Nat 
 /-- **A position** (`b9`, `b10`): its weight added, back at `b9` or out at `b11`. -/
 theorem wordStep (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx}
     {a left n kk : Nat} {P : UInt64} {S : EW} {st : MachineState}
-    (hA : At m0 128 NB k b9Offset (rs0 m0) wr t15 (vv m0 (s15 c a left S P n kk))
+    (hA : At m0 144 NB k b9Offset (rs0 m0) wr t15 (vv m0 (s15 c a left S P n kk))
       (I15 m0 c a left n kk P S) st) :
     Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨
-      (∃ w, kk - 1 ≠ 0 ∧ At m0 128 NB k b9Offset (rs0 m0) wr t15
+      (∃ w, kk - 1 ≠ 0 ∧ At m0 144 NB k b9Offset (rs0 m0) wr t15
         (vv m0 (s15 c a left (S + w) (P >>> 16) n (kk - 1)))
         (I15 m0 c a left n (kk - 1) (P >>> 16) (S + w)) st') ∨
-      (∃ w, kk - 1 = 0 ∧ At m0 128 NB k b11Offset (rs0 m0) wr t11a
+      (∃ w, kk - 1 = 0 ∧ At m0 144 NB k b11Offset (rs0 m0) wr t11a
         (vv m0 (s15 c a left (S + w) (P >>> 16) n (kk - 1)))
         (I11a m0 c a left n (S + w)) st')) st := by
   have hlN := lN_le h
@@ -104,8 +104,8 @@ theorem wordStep (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx}
   · rw [ite_df (not_not.mpr hil)] at h1
     simp only [hil, ↓reduceIte] at hinner
     simp only [Nat.add_sub_cancel]
-    obtain ⟨w, hw⟩ : ∃ w, w = ewOf m0.dmem (lA m0 + BitVec.ofNat 64 (16 * idx)) := ⟨_, rfl⟩
-    have h2 := h1.relay (rs' := rsL m0 idx) sw_t9p_t10 rfl (fun _ _ ↦ alL_ok hi16 rfl)
+    obtain ⟨w, hw⟩ : ∃ w, w = ewOf m0.dmem (lA m0 + BitVec.ofNat 64 (24 * idx)) := ⟨_, rfl⟩
+    have h2 := h1.relay (rs' := rsL m0 idx) sw_t9p_t10 rfl (fun _ _ ↦ alL_ok rfl)
       (fun _ ↦ outs_same)
     refine (jcond hp (layL h hil) b10_in_code (by simp [b10]) b10_next
       (by exact hp.label NativeRustcVmX64.Vm.ProgramBlockValue.label_15_at) f_b10
@@ -121,9 +121,10 @@ theorem wordStep (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx}
       rfl
     · wv
       all_goals simp only [Sym.eval, envS_vars, vv, s15, s13, xor_eq, shr16v,
-        loadL0 h hil hB, loadL1 h hil hB]
+        loadL0 h hil hB, loadL1 h hil hB, loadL2 h hil hB]
       · rw [hw]; rfl
       · rw [sub_ofNat (by omega) (by omega), Nat.add_sub_cancel]
+      · rw [hw]; rfl
       · rw [hw]; rfl
     · obtain ⟨hc, ha, hl, hn, -, hkn', hr⟩ := hI
       refine ⟨cell_keep hm rfl nc_b10 hc, ha, hl, hn, hkn', ?_⟩
@@ -153,10 +154,10 @@ theorem wordStep (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx}
 /-- **A word's positions**: from `b9` with `kk` of them left, out at `b11` with their sum. -/
 theorem wordLoop (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx} {a left n : Nat} :
     ∀ (kk : Nat) (P : UInt64) (S : EW) {st : MachineState},
-      At m0 128 NB k b9Offset (rs0 m0) wr t15 (vv m0 (s15 c a left S P n kk))
+      At m0 144 NB k b9Offset (rs0 m0) wr t15 (vv m0 (s15 c a left S P n kk))
         (I15 m0 c a left n kk P S) st →
       Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨ ∃ S' P',
-        At m0 128 NB k b11Offset (rs0 m0) wr t11a (vv m0 (s15 c a left S' P' n 0))
+        At m0 144 NB k b11Offset (rs0 m0) wr t11a (vv m0 (s15 c a left S' P' n 0))
           (I11a m0 c a left n S') st') st
   | 0, _, _, _, hA => absurd hA.2.2.2.2.2.2.1 (by omega)
   | kk + 1, P, S, _, hA => (wordStep hp h hA).bind fun st' h' ↦ by

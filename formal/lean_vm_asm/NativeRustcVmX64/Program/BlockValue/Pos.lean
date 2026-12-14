@@ -35,15 +35,56 @@ public section
 
 variable {m0 : MachineData} [Host] {k : Nat}
 
+private theorem wordDone (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx}
+    {a left : Nat} {S : EW} {P : UInt64} {st : MachineState}
+    (h5 : At m0 144 NB k b11Offset (rs0 m0) wr t11a
+      (vv m0 (s15 c (a + 1) left S P (min left 4) 0))
+      (I11a m0 c (a + 1) left (min left 4) S) st) :
+    Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨
+      (∃ a' left' S', left' < left ∧ At m0 144 NB k b7Offset (rs0 m0) wr t13
+        (vv m0 (s13 c a' left' S')) (I13 m0 c a' left' S') st') ∨
+      (∃ a' S', At m0 144 NB k b14Offset (rs0 m0) wr t11 (vv m0 (s13 c a' 0 S'))
+        (I11 m0 c a' S') st')) st := by
+  obtain ⟨-, -, hl, hn, hn1, -⟩ := h5.2.2
+  refine (jcond hp (lay0 h) b11_in_code (by simp [b11]) b11_next
+    (by exact hp.label NativeRustcVmX64.Vm.ProgramBlockValue.label_13_at) f_b11
+    (vals' := vv m0 (s13 c (a + 1) (left - min left 4) S))
+    (I' := fun m ↦ WordAt m.dmem (cA m0) (a + 1).toUInt64 ∧ a + 1 ≤ wN m0 ∧
+      res m0 = ((prog m0).positionsSum (lowOf m0) (left - min left 4) (a + 1) S).bind
+        (cont m0 c))
+    (b := decide ¬(left = min left 4)) (fun _ _ _ ↦ ?_) (fun _ _ _ _ ↦ ?_) rfl rfl rfl
+    (fun _ _ ↦ alB_ok) rfl
+    (fun m m' _ hI hm ↦ ⟨cell_keep hm rfl nc_b11 hI.1, hI.2.1, hn ▸ hI.2.2.2.2.2⟩) h5).bind
+    fun st4 h6 ↦ ?_
+  · simp only [SBool.eval, Sym.eval, envS_vars, vv, s15, s13, eq_eq, BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt hl, Nat.mod_eq_of_lt (by omega), ← hn, decide_not]
+  · wv
+    simp only [Sym.eval, envS_vars, vv, s15, s13]
+    rw [← hn, sub_ofNat (by omega) hl]
+  by_cases hln : left = min left 4
+  · rw [ite_df (not_not.mpr hln)] at h6
+    rw [← hln, Nat.sub_self] at h6
+    refine (jjump hp (lay0 h) b12_in_code (by simp [b12])
+      (by exact hp.label NativeRustcVmX64.Vm.ProgramBlockValue.label_11_at) f_b12
+      (vals' := vv m0 (s13 c (a + 1) 0 S)) (I' := I11 m0 c (a + 1) S)
+      (fun _ _ _ _ ↦ by wv) rfl rfl rfl (fun _ _ ↦ alB_ok) rfl
+      (fun m m' _ hI hm ↦ ⟨cell_keep hm rfl nc_b12 hI.1, hI.2.1, ?_⟩) h6).mono
+      fun _ g ↦ .inr (.inr ⟨_, _, g⟩)
+    rw [hI.2.2, positionsSum_zero]
+    rfl
+  · rw [ite_dt hln] at h6
+    exact .done _ (.inr (.inl ⟨a + 1, left - min left 4, S, by omega, h6.1, h6.2.1,
+      h6.2.2.1, h6.2.2.2.1, by omega, by omega, h6.2.2.2.2⟩))
+
 /-- **A word of positions** (`b7`, `b8`, its positions, `b11`, `b12`): back at `b7` with fewer
 positions left, or on at `b14`. -/
 theorem posStep (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx} {a left : Nat}
     {S : EW} {st : MachineState}
-    (hA : At m0 128 NB k b7Offset (rs0 m0) wr t13 (vv m0 (s13 c a left S)) (I13 m0 c a left S) st) :
+    (hA : At m0 144 NB k b7Offset (rs0 m0) wr t13 (vv m0 (s13 c a left S)) (I13 m0 c a left S) st) :
     Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨
-      (∃ a' left' S', left' < left ∧ At m0 128 NB k b7Offset (rs0 m0) wr t13
+      (∃ a' left' S', left' < left ∧ At m0 144 NB k b7Offset (rs0 m0) wr t13
         (vv m0 (s13 c a' left' S')) (I13 m0 c a' left' S') st') ∨
-      (∃ a' S', At m0 128 NB k b14Offset (rs0 m0) wr t11 (vv m0 (s13 c a' 0 S'))
+      (∃ a' S', At m0 144 NB k b14Offset (rs0 m0) wr t11 (vv m0 (s13 c a' 0 S'))
         (I11 m0 c a' S') st')) st := by
   have hwN := wN_le h
   obtain ⟨-, ha, hl0, hl, -⟩ := hA.2.2
@@ -84,44 +125,15 @@ theorem posStep (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx} {a l
     refine (wordLoop hp h _ _ _ h4).bind fun st3 h5 ↦ ?_
     rcases h5 with hg | ⟨S', P', h5⟩
     · exact .done _ (.inl hg)
-    obtain ⟨-, -, -, hn, hn1, -⟩ := h5.2.2
-    refine (jcond hp (lay0 h) b11_in_code (by simp [b11]) b11_next
-      (by exact hp.label NativeRustcVmX64.Vm.ProgramBlockValue.label_13_at) f_b11
-      (vals' := vv m0 (s13 c (a + 1) (left - min left 4) S'))
-      (I' := fun m ↦ WordAt m.dmem (cA m0) (a + 1).toUInt64 ∧ a + 1 ≤ wN m0 ∧
-        res m0 = ((prog m0).positionsSum (lowOf m0) (left - min left 4) (a + 1) S').bind
-          (cont m0 c))
-      (b := decide ¬(left = min left 4)) (fun _ _ _ ↦ ?_) (fun _ _ _ _ ↦ ?_) rfl rfl rfl
-      (fun _ _ ↦ alB_ok) rfl
-      (fun m m' _ hI hm ↦ ⟨cell_keep hm rfl nc_b11 hI.1, hI.2.1, hn ▸ hI.2.2.2.2.2⟩) h5).bind
-      fun st4 h6 ↦ ?_
-    · simp only [SBool.eval, Sym.eval, envS_vars, vv, s15, s13, eq_eq, BitVec.toNat_ofNat]
-      rw [Nat.mod_eq_of_lt hl, Nat.mod_eq_of_lt (by omega), ← hn, decide_not]
-    · wv
-      simp only [Sym.eval, envS_vars, vv, s15, s13]
-      rw [← hn, sub_ofNat (by omega) hl]
-    by_cases hln : left = min left 4
-    · rw [ite_df (not_not.mpr hln)] at h6
-      rw [← hln, Nat.sub_self] at h6
-      refine (jjump hp (lay0 h) b12_in_code (by simp [b12])
-        (by exact hp.label NativeRustcVmX64.Vm.ProgramBlockValue.label_11_at) f_b12
-        (vals' := vv m0 (s13 c (a + 1) 0 S')) (I' := I11 m0 c (a + 1) S')
-        (fun _ _ _ _ ↦ by wv) rfl rfl rfl (fun _ _ ↦ alB_ok) rfl
-        (fun m m' _ hI hm ↦ ⟨cell_keep hm rfl nc_b12 hI.1, hI.2.1, ?_⟩) h6).mono
-        fun _ g ↦ .inr (.inr ⟨_, _, g⟩)
-      rw [hI.2.2, positionsSum_zero]
-      rfl
-    · rw [ite_dt hln] at h6
-      exact .done _ (.inr (.inl ⟨a + 1, left - min left 4, S', by omega, h6.1, h6.2.1,
-        h6.2.2.1, h6.2.2.2.1, by omega, by omega, h6.2.2.2.2⟩))
+    exact wordDone hp h h5
 
 
 /-- **A value's positions**: from `b7`, on at `b14` with their sum. -/
 theorem posLoop (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx} :
     ∀ (left a : Nat) (S : EW) {st : MachineState},
-      At m0 128 NB k b7Offset (rs0 m0) wr t13 (vv m0 (s13 c a left S)) (I13 m0 c a left S) st →
+      At m0 144 NB k b7Offset (rs0 m0) wr t13 (vv m0 (s13 c a left S)) (I13 m0 c a left S) st →
       Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨ ∃ a' S',
-        At m0 128 NB k b14Offset (rs0 m0) wr t11 (vv m0 (s13 c a' 0 S')) (I11 m0 c a' S') st') st
+        At m0 144 NB k b14Offset (rs0 m0) wr t11 (vv m0 (s13 c a' 0 S')) (I11 m0 c a' S') st') st
   | left, a, S, _, hA => (posStep hp h hA).bind fun st' h' ↦ by
     rcases h' with hg | ⟨a', left', S', hlt, hA'⟩ | hA'
     · exact .done _ (.inl hg)

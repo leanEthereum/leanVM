@@ -1,212 +1,183 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.MultilinearEvalByOfMultilinearEval.Names
-public import NativeRustcVmArm.Code.Vm.PushClaim.Names
-public import NativeRustcVmArm.Tables.PublicInputPhase.Limb1
+public import NativeRustcVmArm.Tables.PublicInputPhase.Limbs
 
-/-!
-# `public_input_phase`: the first limb
-
-From `b3` (the point zeroed): the challenge as the point's first element and the limb's two words
-beside it, `multilinear_eval_by` (`b3`), the first claim (`b4`, `push_claim`), its result (`b5`):
-none, the exit; else the second limb (`limb0`).
--/
+/-! The two interpolation blocks use the same cubic ABI, differing only in digest offsets. -/
 
 namespace NativeRustcVmArm.Tables.PublicInputPhase
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.PublicInputPhase
 open NativeRustcVmArm.Ring NativeRustcVm.Transcript NativeVm.Model
-open NativeRustcVm.Layout (claimsBytes ClaimsWAt claimCap pointCap Same)
-open LeanVM.Protocol.Verifier (memory0 memory1)
+open NativeRustcVm.Layout (claimsBytes ClaimsWAt claimCap)
+set_option linter.concreteInstances false
+
+@[expose] public section
+
+abbrev limbIndex (second : Bool) : Nat := if second then 1 else 0
+abbrev interpBlock (second : Bool) : List Directive := if second then b7 else b4
+abbrev interpOffset (second : Bool) : Nat := if second then b7Offset else b4Offset
+abbrev pushOffset (second : Bool) : Nat := if second then b8Offset else b5Offset
+abbrev pointWords (second : Bool) (ch : EW) : List (Nat × UInt64) := if second then ptWords ch else ptTail
+
+end
+
+private theorem load_frame [Labels] (m : MachineData) (b p : BitVec 64) (o : Nat) :
+    (Sym.load 0 o 8).eval (Env.ofMachine m [(b, 896), (p, 32)]) =
+      (NativeRustcVm.wordOf m.dmem (b + BitVec.ofNat 64 o)).toBitVec := by
+  show Env.load _ 0 o 8 = _
+  rw [load_eq_wordOf]
+  rfl
 
 public section
 
-variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {L : LayoutW} {pub : Vector UInt64 4}
-  {cs : Array ColumnClaimW} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {L : LayoutW}
+  {pub : Vector UInt64 4} {cs cur : Array ColumnClaimW} {m0 : MachineData}
 
-/-- **The first limb**, from `b3`. -/
-theorem limb0 (hp : Placed code k)
-    (hmle : Spec (Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel) MleOfMultilinearEvalPre
-      MleOfMultilinearEvalPost)
-    (hpush : ∀ cs, Spec (Labels.label NativeRustcVmArm.Vm.PushClaim.entryLabel) (PushClaimPre cs) (PushClaimPost cs))
-    (hpre : PublicInputPhasePre a s L pub cs m0) {m : MachineData}
-    (hi : LimbAt a s L pub cs zeroWords m0 m) :
-    Eventually (step1 Host.exe) (Goal a s L pub cs m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.PublicInputPhase.b3Offset)⟩ := by
-  have hpre' := hpre
-  obtain ⟨hS, -, -, htok, hco, -, -, -, hvc, hPin, -⟩ := hpre'
+/-- The selected digest pair is interpolated at the sampled element. The point and challenge
+survive the call, and the next block sees the interpolant at frame offset 776. -/
+theorem interpolate (hp : Placed code k) (hpre : PublicInputPhasePre a s L pub cs m0)
+    (hmle : Spec (Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+      MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
+    (second : Bool) {m : MachineData} (hi : Body a s L cur m0 m)
+    (hch : NativeRustcVm.EWAt m.dmem (base m0 896 + 8#64) s.sponge.squeeze.1)
+    (hpt : Bus.FrameWords m.dmem (base m0 896) (pointWords second s.sponge.squeeze.1))
+    {R : MachineState → Prop}
+    (cont : ∀ m', Body a s L cur m0 m' →
+      NativeRustcVm.EWAt m'.dmem (base m0 896 + 8#64) s.sponge.squeeze.1 →
+      Bus.FrameWords m'.dmem (base m0 896) (ptWords s.sponge.squeeze.1) →
+      NativeRustcVm.EWAt m'.dmem (base m0 896 + 776#64) (limbValue pub s.sponge.squeeze.1 (limbIndex second)) →
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + pushOffset second)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + interpOffset second)⟩ := by
+  obtain ⟨hS, -, hts, htok, hco, -, -, -, -, hPin, hpub, -⟩ := hpre
   have hS1 := StackOk.rebase hS hi.kept
-  have hN := hS.2.1
   have hPR : Readable (reb m0 m.dmem) m0.regs.X2.toBitVec 32 :=
     ⟨fun i h ↦ hi.kept _ (hPin.1.1 i h), hPin.1.2⟩
+  have hpub' : NativeRustcVm.WordsAt m.dmem m0.regs.X2.toBitVec pub.toList :=
+    NativeRustcVm.Tables.WordsAt.of_same hpub (input_same hS hi.same hPin.1.2 hPin.2.1
+      (hPin.2.2 ⟨m0.regs.X0.toBitVec, tstateBytes⟩ (by simp)) hts.footprint.1.2
+      (hPin.2.2 ⟨m0.regs.X3.toBitVec, claimsBytes⟩ (by simp)) hco.2.1) (by simp)
   have hwf := Bus.wf_frame2 hS1 le_N hi.fr.kept hPR hPin.2.1
-  have hm : Match (Env.ofMachine m [(base m0 608, 608), (m0.regs.X2.toBitVec, 32)]) pubS m := by
-    have := Bus.match_frame2 (r := .X20) (n := 32) hS1 le_N rfl hi.fr.sp
-    rwa [hi.x20] at this
-  refine exec_then (b3_in_code.trans hp.1 (by simp [b3])) run_b3 hwf hm fun st hm6 hpc6 ↦ ?_
-  have hm6' : Match (Env.ofMachine m [(base m0 608, 608), (m0.regs.X2.toBitVec, 32)])
-      (Bus.after b3 pubS) st.data := by
-    rw [Bus.after_eq run_b3]; exact hm6
-  obtain ⟨hsp6, hFW6, hk6, hp0, hp8, hnw6, h496, h504, h512, h520, h528, h536, h0, h1, h2, h3, h4,
-    h19, h20, h21, h22, h23⟩ := ok_b3
-  have hfr6 := Bus.Fr.block hi.fr hN le_N hm6' hwf hsp6 hFW6 hk6 slots_le
-  -- The point's words: the challenge, the zeros kept.
-  have hpt6 : Bus.FrameWords st.data.dmem (base m0 608) (ptWords s.sponge.squeeze.1) := by
+  have hm := Bus.Gkr.match_frameW (n := 32) hS1 le_N rfl hi.fr.sp (congrArg UInt64.toBitVec hi.args.x21)
+  have hin : (interpBlock second).IsInfixAt Host.prog (k + interpOffset second) := by
+    cases second
+    · exact b4_in_code.trans hp.1 (by simp [b4])
+    · exact b7_in_code.trans hp.1 (by simp [b7])
+  have hex : exec (interpBlock second) pubS = some (Bus.after (interpBlock second) pubS,
+      .call NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel) := by
+    cases second
+    · exact Bus.after_eq run_b4 ▸ run_b4
+    · exact Bus.after_eq run_b7 ▸ run_b7
+  have hnext : k + interpOffset second + (interpBlock second).length = k + pushOffset second := by
+    cases second <;> simp [interpOffset, interpBlock, pushOffset, b4, b7, b4Offset, b5Offset, b7Offset, b8Offset]
+  refine exec_then hin hex hwf hm fun st hm' hpc ↦ ?_
+  rw [hnext] at hpc
+  have hok : InterpOk (Bus.after (interpBlock second) pubS) (limbIndex second) := by
+    cases second
+    · exact ok_b4.1
+    · exact ok_b7.1
+  obtain ⟨hsp, hfw, hkeep, hregs, w0, w1, w2, w3, w4, w5, n8, n16, n24⟩ := hok
+  have hf := Bus.Fr.block hi.fr hS.2.1 le_N hm' hwf hsp hfw hkeep slots_le
+  have hw (i : Nat) (h : i < 4) : NativeRustcVm.wordOf m.dmem
+      (m0.regs.X2.toBitVec + BitVec.ofNat 64 (8 * i)) = pub[i]! := by
+    rw [NativeRustcVm.wordOf_of_wordAt (NativeRustcVm.wordsAt_getElem hpub' (i := i) (by simpa using h))]
+    simp [getElem!_pos, h]
+  have hl (o : Nat) (ho : o + 8 ≤ 896) (i : Nat) (hi : i < 4)
+      (hh : WordW (Bus.after (interpBlock second) pubS) o (.load 1 (8 * i) 8)) :
+      NativeRustcVm.WordAt st.data.dmem (base m0 896 + BitVec.ofNat 64 o) pub[i]! := by
+    have h := Bus.wordAt_write hm' (r := 0) rfl ho hh
+    rwa [Bus.load_r1, hw i hi] at h
+  have hn : limbIndex second < 2 := by cases second <;> decide
+  have hv0 := hl 800 (by decide) (limbIndex second) (by omega) w0
+  rw [show 8 * (limbIndex second) + 16 = 8 * (2 + limbIndex second) by omega] at w3
+  have hv3 := hl 824 (by decide) (2 + limbIndex second) (by omega) w3
+  have zero (o : Nat) (ho : o + 8 ≤ 896) (hw : WordW (Bus.after (interpBlock second) pubS) o (.lit 0)) :
+      NativeRustcVm.WordAt st.data.dmem (base m0 896 + BitVec.ofNat 64 o) 0 := by
+    have h := Bus.wordAt_write hm' (r := 0) (b := base m0 896) (sz := 896) rfl ho hw
+    simp only [Sym.eval] at h
+    rw [show UInt64.ofBitVec 0#64 = 0 by decide] at h
+    exact h
+  have hxy : NativeRustcVm.EWsAt st.data.dmem (base m0 896 + 800#64)
+      [EW.ofK pub[limbIndex second]!, EW.ofK pub[2 + limbIndex second]!] := by
+    rw [NativeRustcVm.ewsAt_iff]
+    intro i hi
+    simp only [NativeRustcVm.ewAt_iff, NativeRustcVm.addr_add_add]
+    cases i with
+    | zero =>
+      change NativeRustcVm.WordAt st.data.dmem (base m0 896 + 800#64) pub[limbIndex second]! ∧
+        NativeRustcVm.WordAt st.data.dmem (base m0 896 + 808#64) 0 ∧
+        NativeRustcVm.WordAt st.data.dmem (base m0 896 + 816#64) 0
+      exact ⟨hv0, zero 808 (by omega) w1, zero 816 (by omega) w2⟩
+    | succ i =>
+      have he : i = 0 := by simp at hi; omega
+      subst i
+      change NativeRustcVm.WordAt st.data.dmem (base m0 896 + 824#64) pub[2 + limbIndex second]! ∧
+        NativeRustcVm.WordAt st.data.dmem (base m0 896 + 832#64) 0 ∧
+        NativeRustcVm.WordAt st.data.dmem (base m0 896 + 840#64) 0
+      exact ⟨hv3, zero 832 (by omega) w4, zero 840 (by omega) w5⟩
+  obtain ⟨c0, c1, c2⟩ := NativeRustcVm.ewAt_iff.mp hch
+  rw [NativeRustcVm.addr_add_add] at c1 c2
+  have hch' : NativeRustcVm.EWAt st.data.dmem (base m0 896 + 8#64) s.sponge.squeeze.1 := by
+    rw [NativeRustcVm.ewAt_iff, NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add]
+    exact ⟨Bus.wordAt_keep hm' (r := 0) rfl (by decide) n8 c0,
+      Bus.wordAt_keep hm' (r := 0) rfl (by decide) n16 c1,
+      Bus.wordAt_keep hm' (r := 0) rfl (by decide) n24 c2⟩
+  have hpt' : Bus.FrameWords st.data.dmem (base m0 896) (ptWords s.sponge.squeeze.1) := by
+    cases second
+    · obtain ⟨-, p0, p1, p2, hz⟩ := ok_b4
+      have copyW (o i : Nat) (ho : o + 8 ≤ 896) (x : UInt64)
+          (hi : NativeRustcVm.WordAt m.dmem (base m0 896 + BitVec.ofNat 64 i) x)
+          (hw : WordW (Bus.after b4 pubS) o (.load 0 i 8)) :
+          NativeRustcVm.WordAt st.data.dmem (base m0 896 + BitVec.ofNat 64 o) x := by
+        have h := Bus.wordAt_write hm' (r := 0) (b := base m0 896) (sz := 896) rfl ho hw
+        rw [load_frame, show base (reb m0 m.dmem) 896 = base m0 896 from rfl,
+          NativeRustcVm.wordOf_of_wordAt hi] at h
+        exact h
+      intro p hp
+      simp only [ptWords, List.mem_cons] at hp
+      rcases hp with rfl | rfl | rfl | hp
+      · exact copyW 32 8 (by decide) _ c0 p0
+      · exact copyW 40 16 (by decide) _ c1 p1
+      · exact copyW 48 24 (by decide) _ c2 p2
+      · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hp
+        exact Bus.wordAt_keep hm' (r := 0) rfl (by have := List.mem_range.mp hj; omega)
+          (hz j (List.mem_range.mp hj)) (hpt _ (List.mem_map.mpr ⟨j, hj, rfl⟩))
+    · refine Bus.FrameWords.block hpt hm' fun p hp ↦ ?_
+      obtain ⟨j, hj, e⟩ := ptWords_off _ p hp
+      exact ⟨by omega, by rw [e]; exact ok_b7.2 j hj⟩
+  have rptr (r : XReg) (o : Nat) (hr : (Bus.after (interpBlock second) pubS).reg r = some (.ptr 0 o)) :
+      (st.data.regs.getXReg r).toBitVec = base m0 896 + BitVec.ofNat 64 o := by
+    rw [hm'.regs r _ hr, eval_ptr0]; rfl
+  have rlit (r : XReg) (u : Nat) (hu : u < 2 ^ 64)
+      (hr : (Bus.after (interpBlock second) pubS).reg r = some (.lit u)) :
+      (st.data.regs.getXReg r).toNat = u := by
+    rw [← UInt64.toNat_toBitVec, Bus.Gkr.reg_lit hm' hr, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hu]
+  refine mle_call hmle hS1 hf hpc (rptr .X0 776 (hregs (.X0, .ptr 0 776) (by simp)))
+    (rlit .X1 2 (by decide) (hregs (.X1, .lit 2) (by simp)))
+    (rptr .X2 800 (hregs (.X2, .ptr 0 800) (by simp)))
+    (rlit .X3 2 (by decide) (hregs (.X3, .lit 2) (by simp)))
+    (rptr .X4 8 (hregs (.X4, .ptr 0 8) (by simp)))
+    (rlit .X5 1 (by decide) (hregs (.X5, .lit 1) (by simp))) hxy hch'
+    fun m' hf' he hcs hs ↦ ?_
+  have hry : ∀ j < 24, ¬InRange (base m0 896 + 776#64) 24 (base m0 896 + BitVec.ofNat 64 (8 + j)) :=
+    fun j hj ↦ Bus.Gkr.not_loc (le_trans le_N hS.2.1) (by decide) (by omega) (.inl (by omega))
+  have hpt'' : Bus.FrameWords m'.dmem (base m0 896) (ptWords s.sponge.squeeze.1) := by
     intro p hp
-    simp only [ptWords, List.mem_cons, List.mem_map, List.mem_range] at hp
-    rcases hp with rfl | rfl | ⟨j, hj, rfl⟩
-    · have := Bus.wordAt_write hm6' (r := 0) rfl (by omega) hp0
-      rw [← hi.x21]; exact this
-    · have := Bus.wordAt_write hm6' (r := 0) rfl (by omega) hp8
-      rw [← hi.x22]; exact this
-    · refine Bus.wordAt_keep hm6' (r := 0) rfl (by omega) (hnw6 j hj) ?_
-      have := hi.words (8 * (j + 2), 0)
-        (List.mem_map.mpr ⟨j + 2, List.mem_range.mpr (by omega), rfl⟩)
-      rwa [show 8 * (j + 2) = 16 + 8 * j by omega] at this
-  -- The limb's words and the challenge.
-  have hpw : ∀ i (h : i < 4), NativeRustcVm.wordOf m.dmem
-      (m0.regs.X2.toBitVec + BitVec.ofNat 64 (8 * i)) = pub[i] := fun i h ↦ by
-    rw [NativeRustcVm.wordOf_of_wordAt (NativeRustcVm.wordsAt_getElem hi.pub (i := i)
-      (by simp; omega))]
-    simp
-  have w496 : NativeRustcVm.WordAt st.data.dmem (base m0 608 + BitVec.ofNat 64 496) pub[0] := by
-    have := Bus.wordAt_write hm6' (r := 0) rfl (by omega) h496
-    rwa [Bus.load_r1, hpw 0 (by omega)] at this
-  have w512 : NativeRustcVm.WordAt st.data.dmem (base m0 608 + BitVec.ofNat 64 512) pub[2] := by
-    have := Bus.wordAt_write hm6' (r := 0) rfl (by omega) h512
-    rwa [Bus.load_r1, hpw 2 (by omega)] at this
-  have w504 : NativeRustcVm.WordAt st.data.dmem (base m0 608 + BitVec.ofNat 64 504) 0 := by
-    have := Bus.wordAt_write hm6' (r := 0) rfl (by omega) h504
-    exact this
-  have w520 : NativeRustcVm.WordAt st.data.dmem (base m0 608 + BitVec.ofNat 64 520) 0 := by
-    have := Bus.wordAt_write hm6' (r := 0) rfl (by omega) h520
-    exact this
-  have w528 : NativeRustcVm.WordAt st.data.dmem (base m0 608 + BitVec.ofNat 64 528)
-      s.sponge.squeeze.1.c0 := by
-    have := Bus.wordAt_write hm6' (r := 0) rfl (by omega) h528
-    rw [← hi.x21]; exact this
-  have w536 : NativeRustcVm.WordAt st.data.dmem (base m0 608 + BitVec.ofNat 64 536)
-      s.sponge.squeeze.1.c1 := by
-    have := Bus.wordAt_write hm6' (r := 0) rfl (by omega) h536
-    rw [← hi.x22]; exact this
-  have hxy : NativeRustcVm.EWsAt st.data.dmem (base m0 608 + BitVec.ofNat 64 496)
-      [EW.ofK pub[0], EW.ofK pub[2]] := ewsAt_two w496 w504 w512 w520
-  have hch : NativeRustcVm.EWsAt st.data.dmem (base m0 608 + BitVec.ofNat 64 528)
-      [s.sponge.squeeze.1] := ewsAt_one w528 w536
-  -- The arguments.
-  have r1 : st.data.regs.X1.toBitVec = base m0 608 + BitVec.ofNat 64 496 := by
-    show (st.data.regs.getXReg .X1).toBitVec = _
-    rw [hm6'.regs .X1 _ h1, eval_ptr0]; rfl
-  have r3 : st.data.regs.X3.toBitVec = base m0 608 + BitVec.ofNat 64 528 := by
-    show (st.data.regs.getXReg .X3).toBitVec = _
-    rw [hm6'.regs .X3 _ h3, eval_ptr0]; rfl
-  have hpc6' : st.pc = Labels.label NativeRustcVmArm.Vm.MultilinearEvalByOfMultilinearEval.entryLabel ∧
-      retOf st.data = Host.addrOf (k + NativeRustcVmArm.Vm.PublicInputPhase.b4Offset) := hpc6
-  refine mle_call hmle hS1 hfr6 hpc6' (Bus.Gkr.reg_lit hm6' h0) (Bus.Gkr.reg_lit hm6' h2)
-    (Bus.Gkr.reg_lit hm6' h4) r1 r3 hxy hch fun m7 hfr7 hres hcs7 hs7 ↦ ?_
-  have hpt7 : Bus.FrameWords m7.dmem (base m0 608) (ptWords s.sponge.squeeze.1) :=
-    Bus.FrameWords.call hpt6 hfr6.sp (by have := le_mle; omega)
-      (fun p hp ↦ by obtain ⟨j, hj, e⟩ := ptWords_off _ p hp; omega) (fun _ h ↦ h.elim) hs7
-  -- `b4`: the first claim's arguments.
-  refine Bus.Gkr.Fr.runBlock hS1 le_N rfl hfr7 (b4_in_code.trans hp.1 (by simp [b4])) run_b4
-    rfl rfl (by decide) (by decide) fun st8 hfr8 hd8 hm8 hpc8 ↦ ?_
-  have hm8' : Match (Env.ofMachine m7 [(base (reb m0 m.dmem) 608, 608)]) (Bus.after b4 sF)
-      st8.data := by
-    rw [Bus.after_eq run_b4]; exact hm8
-  obtain ⟨-, -, -, g0, g1, g2, g3, g4, g5, -, -, -, -, -⟩ := ok_b4
-  have e19 : st8.data.regs.getXReg .X0 = m0.regs.X3 := by
-    rw [Bus.Gkr.reg_of hm8' g0, hcs7 .X19 rfl, Bus.Gkr.reg_of hm6' h19, hi.x19]
-  have e23 : st8.data.regs.X3.toNat = max (vcOf L) 1 := by
-    show (st8.data.regs.getXReg .X3).toNat = _
-    rw [Bus.Gkr.reg_of hm8' g3, hcs7 .X23 rfl, Bus.Gkr.reg_of hm6' h23, hi.x23]
-  have e2 : st8.data.regs.X2.toBitVec = base (reb m0 m.dmem) 608 := by
-    show (st8.data.regs.getXReg .X2).toBitVec = _
-    rw [hm8'.regs .X2 _ g2, eval_ptr0]; simp
-  have e1 : st8.data.regs.X1.toNat = 0 := by
-    show (st8.data.regs.getXReg .X1).toBitVec.toNat = 0
-    rw [Bus.Gkr.reg_lit hm8' g1]; rfl
-  have e45 : ewArg st8.data.regs.X4 st8.data.regs.X5 = ewRet m7 := by
-    show (⟨st8.data.regs.getXReg .X4, st8.data.regs.getXReg .X5⟩ : EW) =
-      ⟨m7.regs.getXReg .X0, m7.regs.getXReg .X1⟩
-    rw [Bus.Gkr.reg_of hm8' g4, Bus.Gkr.reg_of hm8' g5]
-  have hn : max (vcOf L) 1 ≤ 31 := Nat.max_le.mpr ⟨hvc, by omega⟩
-  have hcs8 : ClaimsWAt st8.data.dmem m0.regs.X3.toBitVec cs :=
-    NativeRustcVm.Tables.ClaimsWAt.of_same hi.claims (same_fr hfr8 hS1 hco.2.1 hco.2.2.2.2.1)
-  have hpt8 : Bus.FrameWords st8.data.dmem (base m0 608) (ptWords s.sponge.squeeze.1) := by
-    rw [hd8]; exact hpt7
-  have hcR : Readable (reb m0 m.dmem) m0.regs.X3.toBitVec claimsBytes :=
-    ⟨fun i h ↦ hi.kept _ (hco.1 i h), hco.2.1⟩
-  have e0' : st8.data.regs.X0 = m0.regs.X3 := e19
-  refine push_call hpush hS1 hcR hco.2.2.2.2.1 hfr8 hpc8 (by rw [e0']) e2 e23 hn hcs8
-    fun m9 hfr9 hq9 hcs9 ↦ ?_
-  have hslice : slice st8.data st8.data.regs.X2 st8.data.regs.X3 =
-      pt s.sponge.squeeze.1 (vcOf L) := by
-    unfold slice
-    rw [e2, e23, ← pt_max]
-    exact ewsOf_pt hpt8 (by omega) hn
-  have hpt9 : Bus.FrameWords m9.dmem (base m0 608) (ptWords s.sponge.squeeze.1) :=
-    Bus.FrameWords.call hpt8 hfr8.sp (by have := le_push; omega)
-      (fun p hp ↦ by obtain ⟨j, hj, e⟩ := ptWords_off _ p hp; omega)
-      (fun q hq ↦ NativeRustcVm.Apart.not_inRange (apart_frame hN le_N hco.2.2.2.2.1) hco.2.1
-        (base_noWrap (by have := le_N; omega)) hq)
-      (NativeRustcVm.SameOutside.mono hq9.2.1 fun q hq' ↦ hq'.elim
-        (fun h ↦ .inr (by rw [e0'] at h; exact h)) .inl)
-  have hts9 : TStateAt m9.dmem m0.regs.X0.toBitVec a { s with sponge := s.sponge.squeeze.2 } :=
-    tstate_fr hfr9 hS1 htok (out_not_ts hi.ts hco) hi.ts
-  have hrun := run_eq L pub s
-  -- `b5`: the first claim's result.
-  refine Bus.Gkr.Fr.runBlock hS1 le_N rfl hfr9 (b5_in_code.trans hp.1 (by simp [b5])) run_b5
-    rfl rfl (by decide) (by decide) fun st10 hfr10 hd10 hm10 hpc10 ↦ ?_
-  obtain ⟨hif, -, -⟩ := hq9
-  have hpt : st8.data.regs.X3.toNat ≤ pointCap := by rw [e23]; unfold pointCap; omega
-  split at hif
-  next hc =>
-    -- Pushed: the second limb.
-    have hc0 : CmpOp.eq.apply .W32 (m9.regs.getXReg .X0).toBitVec (BitVec.ofNat 64 0) = false := by
-      rw [show m9.regs.getXReg .X0 = m9.regs.X0 from rfl, hif.1]; decide
-    simp only [PcOk, SBool.eval, Sym.eval, Env.ofMachine_regs, hc0, Bool.false_eq_true,
-      ↓reduceIte] at hpc10
-    refine Bus.Gkr.at_pc hpc10 (limb1 hp hmle hpush hpre ?_)
-    have hfrR := Fr.rebase hfr10
-    have hd10' : st10.data.dmem = m9.dmem := hd10
-    have hclaims := hif.2
-    rw [hslice, e1, e45, hres, e0'] at hclaims
-    refine ⟨hfrR, ?_, ?_, ?_, ?_, ?_, by rw [hd10']; exact hpt9, by rw [hd10']; exact hclaims,
-      ?_, by rw [hd10']; exact hts9, ?_, ?_⟩
-    · rw [Bus.Gkr.reg_of hm10 (r := .X19) rfl, hcs9 .X19 rfl, Bus.Gkr.reg_of hm8' (r := .X19) rfl,
-        hcs7 .X19 rfl, Bus.Gkr.reg_of hm6' h19, hi.x19]
-    · apply UInt64.toBitVec_inj.mp
-      rw [Bus.Gkr.reg_of hm10 (r := .X20) rfl, hcs9 .X20 rfl, Bus.Gkr.reg_of hm8' (r := .X20) rfl,
-        hcs7 .X20 rfl, hm6'.regs .X20 _ h20]
-      simp [Sym.eval]
-    · rw [Bus.Gkr.reg_of hm10 (r := .X21) rfl, hcs9 .X21 rfl, Bus.Gkr.reg_of hm8' (r := .X21) rfl,
-        hcs7 .X21 rfl, Bus.Gkr.reg_of hm6' h21, hi.x21]
-    · rw [Bus.Gkr.reg_of hm10 (r := .X22) rfl, hcs9 .X22 rfl, Bus.Gkr.reg_of hm8' (r := .X22) rfl,
-        hcs7 .X22 rfl, Bus.Gkr.reg_of hm6' h22, hi.x22]
-    · rw [Bus.Gkr.reg_of hm10 (r := .X23) rfl, hcs9 .X23 rfl, Bus.Gkr.reg_of hm8' (r := .X23) rfl,
-        hcs7 .X23 rfl, Bus.Gkr.reg_of hm6' h23, hi.x23]
-    · -- The public input, apart from the claims.
-      have hap := hPin.2.2 ⟨m0.regs.X3.toBitVec, claimsBytes⟩ (by simp)
-      refine NativeRustcVm.Tables.WordsAt.of_same hi.pub
-        (Bus.Fr.bytes_eq hfr10 hS1 hPin.1.2 hPin.2.1 fun j hj ↦
-          Bus.not_inRange_of_apart hap hPin.1.2 hco.2.1 hj) (by simp)
-    · exact fun p hp ↦ hfr10.kept p (hi.kept p hp)
-    · exact (NativeRustcVm.SameOutside.trans hi.same hfr10.same).mono fun q hq ↦
-        hq.elim id fun h ↦ h.elim Or.inl fun h ↦ Or.inr (Or.inr h)
-  next hc =>
-    -- Not pushed: the exit with `0`.
-    have hc0 : CmpOp.eq.apply .W32 (m9.regs.getXReg .X0).toBitVec (BitVec.ofNat 64 0) = true := by
-      rw [show m9.regs.getXReg .X0 = m9.regs.X0 from rfl, hif]; decide
-    simp only [PcOk, SBool.eval, Sym.eval, Env.ofMachine_regs, hc0, ↓reduceIte] at hpc10
-    have hfit : ¬cs.size + 2 ≤ claimCap := fun h ↦ hc ⟨by omega, hpt⟩
-    refine Bus.Gkr.at_pc (hpc10.trans (hp.label (j := NativeRustcVmArm.Vm.PublicInputPhase.b8Offset) NativeRustcVmArm.Vm.PublicInputPhase.label_3_at)) (exit8 hp hS hfr10 hi.kept hi.same
-      fun m' hd' hx0' ↦ ⟨?_, fun x s' _ h ↦ absurd h hfit, fun x s' hr ↦ ?_⟩)
-    · rw [hx0', show st10.data.regs.X0 = m9.regs.X0 from Bus.Gkr.reg_of hm10 (r := .X0) rfl, hif,
-        hrun]
-      simp [hfit, okWord]
-    · rw [hrun] at hr
-      cases hr
-      rw [hd', hd10]
-      exact hts9
+    obtain ⟨j, hj, ej⟩ := ptWords_off _ p hp
+    refine Bus.Gkr.keep_frame hf.sp (le_trans le_mle hS.2.1) hs
+      (by rw [NativeRustcVm.length_wordBytes]; omega) (fun i hi ↦ ?_) (hpt' p hp)
+    rw [NativeRustcVm.length_wordBytes] at hi
+    exact Bus.Gkr.not_loc (le_trans le_N hS.2.1) (by decide) (by omega) (.inl (by omega))
+  refine cont m' ⟨Fr.rebase (m0 := reb m0 m.dmem) hf', ⟨?_, ?_, ?_⟩, ?_, ?_,
+    fun p h ↦ hf'.kept p (hi.kept p h), extend_same hi.same
+      (NativeRustcVm.SameOutside.mono hf'.same fun _ h ↦ h.elim Or.inl False.elim)⟩
+    (Bus.Gkr.keep_frame hf.sp (le_trans le_mle hS.2.1) hs (by rw [NativeRustcVm.length_ewBytes]; decide)
+      (by rw [NativeRustcVm.length_ewBytes]; exact hry) hch') hpt'' he
+  · rw [hcs .X19 rfl, Bus.Gkr.reg_of hm' (hregs (.X19, .reg .X19) (by simp)), hi.args.x19]
+  · rw [hcs .X20 rfl, Bus.Gkr.reg_of hm' (hregs (.X20, .reg .X20) (by simp)), hi.args.x20]
+  · apply UInt64.toBitVec_inj.mp
+    rw [hcs .X21 rfl, hm'.regs .X21 _ (hregs (.X21, .ptr 1 0) (by simp))]; simp [Sym.eval]
+  · exact NativeRustcVm.Tables.ClaimsWAt.of_same hi.claims (same_fr hf' hS1 hco.2.1 hco.2.2.2.2.1)
+  · exact tstate_fr hf' hS1 htok (fun _ h ↦ h.elim) hi.ts
 
 end
 

@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Tables.ColumnClaims.Exec
 public import NativeRustcVmX64.Spec.Tables
 public import NativeRustcVm.Tables.Columns
 public import NativeRustcVm.Tables.Same
+import NativeVm.Equiv.LayoutBuild
 
 /-!
 # `table_column_claims`'s states (x86-64)
@@ -36,9 +37,9 @@ def plen (ev : Array (Array EW × Array EW)) (t : Nat) : Nat := (ent ev t).1.siz
 def base (t : Nat) : Nat := globalColumnBasesW.getD t 0
 
 /-- Table `t`'s values' address. -/
-def valAddr (m0 : MachineData) (t : Nat) : BitVec 64 := reg m0 .rdi + BitVec.ofNat 64 (2544 * t + 496)
+def valAddr (m0 : MachineData) (t : Nat) : BitVec 64 := reg m0 .rdi + BitVec.ofNat 64 (3808 * t + 736)
 /-- Table `t`'s point's address. -/
-def ptAddr (m0 : MachineData) (t : Nat) : BitVec 64 := reg m0 .rdi + BitVec.ofNat 64 (2544 * t + 8)
+def ptAddr (m0 : MachineData) (t : Nat) : BitVec 64 := reg m0 .rdi + BitVec.ofNat 64 (3808 * t + 8)
 
 /-- The frame's word at `o`. -/
 def fw (m0 st : MachineData) (o : Nat) : BitVec 64 :=
@@ -57,15 +58,15 @@ structure FrameAt (m0 st : MachineData) : Prop where
 def Extra [Labels] (R : Regs) (st : MachineData) : Prop :=
   match R with
   | .direct => True
-  | .held => reg st .rbx = rodataAddr .keccakVirtual
+  | .held | .heldAlt => reg st .rbx = rodataAddr .keccakVirtual
   | .last => (reg st .rbp).toNat % 256 = 1
 
 /-- The value cursor and loop frame, shared by the read, push and advance blocks. -/
 structure Cursor [Labels] (ev : Array (Array EW × Array EW)) (m0 : MachineData) (R : Regs)
     (t j : Nat) (st : MachineData) : Prop where
   frame : FrameAt m0 st
-  a : reg st R.a = valAddr m0 t + BitVec.ofNat 64 (16 * j)
-  stop : reg st .r14 = valAddr m0 t + BitVec.ofNat 64 (16 * cnt ev t)
+  a : reg st R.a = valAddr m0 t + BitVec.ofNat 64 (24 * j)
+  remaining : reg st R.n = BitVec.ofNat 64 (24 * (cnt ev t - j))
   p : reg st R.p = ptAddr m0 t
   l : reg st R.l = BitVec.ofNat 64 (plen ev t)
   c : reg st R.c = BitVec.ofNat 64 j
@@ -90,7 +91,9 @@ end
 
 public section
 
-theorem evB_eq : tableEvalsBytes = 15264 := rfl
+theorem evB_eq : tableEvalsBytes = 22848 := by
+  rw [tableEvalsBytes, nTables_eq_six]
+  rfl
 theorem F_le : F ≤ N := by decide
 theorem frame_push_le : F + pushClaimStack ≤ N := by decide
 
@@ -111,10 +114,12 @@ theorem FrameAt.congr {m0 st st' : MachineData} (h : FrameAt m0 st)
     by unfold fw; rw [hd]; exact h.claims⟩
 
 theorem Extra.congr [Labels] {R : Regs} {st st' : MachineData} (h : Extra R st)
-    (hk : ∀ r ∈ (match R with | .direct => [] | .held => [Reg64.rbx] | .last => [Reg64.rbp]),
+    (hk : ∀ r ∈ (match R with | .direct => [] | .held | .heldAlt => [Reg64.rbx] | .last => [Reg64.rbp]),
       reg st' r = reg st r) : Extra R st' := by
   cases R
   · trivial
+  · simp only [Extra] at h ⊢
+    rw [hk .rbx (by simp)]; exact h
   · simp only [Extra] at h ⊢
     rw [hk .rbx (by simp)]; exact h
   · simp only [Extra] at h ⊢
@@ -123,7 +128,7 @@ theorem Extra.congr [Labels] {R : Regs} {st st' : MachineData} (h : Extra R st)
 theorem Cursor.congr [Labels] {ev m0 R t j st st'} (h : Cursor ev m0 R t j st)
     (hr : ∀ r, calleeSaved r = true → reg st' r = reg st r)
     (hf : FrameAt m0 st') : Cursor ev m0 R t j st' :=
-  ⟨hf, (hr _ (by cases R <;> decide)).trans h.a, (hr _ rfl).trans h.stop,
+  ⟨hf, (hr _ (by cases R <;> decide)).trans h.a, (hr _ (by cases R <;> decide)).trans h.remaining,
     (hr _ (by cases R <;> decide)).trans h.p, (hr _ (by cases R <;> decide)).trans h.l,
     (hr _ (by cases R <;> decide)).trans h.c,
     h.extra.congr fun r hm ↦ hr _ (by cases R <;> simp_all [calleeSaved])⟩
@@ -147,7 +152,8 @@ theorem pre_parts (h : TableColumnClaimsPre ev cs m0) :
       OffStack m0 (reg m0 .rsi) claimsBytes N ∧ ClaimsWAt m0.dmem (reg m0 .rsi) cs :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
 
-theorem size_ev (h : TableColumnClaimsPre ev cs m0) : ev.size = 6 := (pre_parts h).2.2.1.1
+theorem size_ev (h : TableColumnClaimsPre ev cs m0) : ev.size = 6 :=
+  (pre_parts h).2.2.1.1.trans nTables_eq_six
 
 theorem ent_eq (h : TableColumnClaimsPre ev cs m0) {t : Nat} (ht : t < 6) :
     ent ev t = ev[t]'(by rw [size_ev h]; exact ht) := by
@@ -206,12 +212,12 @@ theorem fw_congr {st st' : MachineData} (o : Nat)
 theorem cnt_word (h : TableColumnClaimsPre ev cs m0) {d : DataMem}
     (hsd : Same m0.dmem d (reg m0 .rdi) tableEvalsBytes) {t : Nat}
     (ht : t < 6) :
-    (wordOf d (reg m0 .rdi + BitVec.ofNat 64 (2544 * t + 488))).toBitVec =
+    (wordOf d (reg m0 .rdi + BitVec.ofNat 64 (3808 * t + 728))).toBitVec =
       BitVec.ofNat 64 (cnt ev t) := by
   have hv := (tableAt h ht).2
-  have hs := hsd.sub (o := 2544 * t + 488) (k := 8)
+  have hs := hsd.sub (o := 3808 * t + 728) (k := 8)
     (by rw [evB_eq]; omega)
-  have e : reg m0 .rdi + BitVec.ofNat 64 (2544 * t + 488) = reg m0 .rdi +
+  have e : reg m0 .rdi + BitVec.ofNat 64 (3808 * t + 728) = reg m0 .rdi +
       BitVec.ofNat 64 (tableEvalBytes * t) + BitVec.ofNat 64 valuesOff := by rw [addr_add]; rfl
   rw [e] at hs ⊢
   rw [NativeRustcVm.wordOf_of_wordAt (NativeRustcVm.Layout.WordAt.of_same hv.2.1 hs le_rfl)]
@@ -221,12 +227,12 @@ theorem cnt_word (h : TableColumnClaimsPre ev cs m0) {d : DataMem}
 theorem plen_word (h : TableColumnClaimsPre ev cs m0) {d : DataMem}
     (hsd : Same m0.dmem d (reg m0 .rdi) tableEvalsBytes) {t : Nat}
     (ht : t < 6) :
-    (wordOf d (reg m0 .rdi + BitVec.ofNat 64 (2544 * t))).toBitVec =
+    (wordOf d (reg m0 .rdi + BitVec.ofNat 64 (3808 * t))).toBitVec =
       BitVec.ofNat 64 (plen ev t) := by
   have hv := (tableAt h ht).1
-  have hs := hsd.sub (o := 2544 * t) (k := 8)
+  have hs := hsd.sub (o := 3808 * t) (k := 8)
     (by rw [evB_eq]; omega)
-  have e : reg m0 .rdi + BitVec.ofNat 64 (2544 * t) = reg m0 .rdi +
+  have e : reg m0 .rdi + BitVec.ofNat 64 (3808 * t) = reg m0 .rdi +
       BitVec.ofNat 64 (tableEvalBytes * t) := rfl
   rw [e] at hs ⊢
   rw [NativeRustcVm.wordOf_of_wordAt (NativeRustcVm.Layout.WordAt.of_same hv.2.1 hs le_rfl)]
@@ -236,16 +242,16 @@ theorem plen_word (h : TableColumnClaimsPre ev cs m0) {d : DataMem}
 theorem val_eq (h : TableColumnClaimsPre ev cs m0) {d : DataMem}
     (hsd : Same m0.dmem d (reg m0 .rdi) tableEvalsBytes) {t j : Nat}
     (ht : t < 6) (hj : j < cnt ev t) :
-    ewOf d (valAddr m0 t + BitVec.ofNat 64 (16 * j)) = (ent ev t).2[j]'hj := by
+    ewOf d (valAddr m0 t + BitVec.ofNat 64 (24 * j)) = (ent ev t).2[j]'hj := by
   have hv := (tableAt h ht).2.2.2
   have hj' : j < (ent ev t).2.toList.length := by simpa [cnt] using hj
   have he := NativeRustcVm.EWsAt.getElem hv hj'
-  have hs := hsd.sub (o := 2544 * t + 496 + 16 * j) (k := 16)
+  have hs := hsd.sub (o := 3808 * t + 736 + 24 * j) (k := 24)
     (by have := cnt_le h ht; rw [evB_eq]; omega)
   have e1 : reg m0 .rdi + BitVec.ofNat 64 (tableEvalBytes * t) + BitVec.ofNat 64 valuesOff + 8#64 +
-      BitVec.ofNat 64 (16 * j) = reg m0 .rdi + BitVec.ofNat 64 (2544 * t + 496 + 16 * j) := by
+      BitVec.ofNat 64 (24 * j) = reg m0 .rdi + BitVec.ofNat 64 (3808 * t + 736 + 24 * j) := by
     rw [show (8#64) = BitVec.ofNat 64 8 from rfl, addr_add, addr_add, addr_add]
-    exact congrArg (reg m0 .rdi + BitVec.ofNat 64 ·) (by unfold tableEvalBytes valuesOff; omega)
+    exact congrArg (reg m0 .rdi + BitVec.ofNat 64 ·) (by rw [show tableEvalBytes = 3808 from rfl, show valuesOff = 728 from rfl]; omega)
   rw [e1] at he
   have := NativeRustcVm.Layout.EWAt.of_same he hs le_rfl
   rw [valAddr, addr_add, NativeRustcVm.ewOf_of_ewAt this]
@@ -257,7 +263,7 @@ theorem point_eq (h : TableColumnClaimsPre ev cs m0) {d : DataMem}
     (hsd : Same m0.dmem d (reg m0 .rdi) tableEvalsBytes) {t : Nat}
     (ht : t < 6) : (ewsOf d (ptAddr m0 t) (plen ev t)).toArray = (ent ev t).1 := by
   have hv := (tableAt h ht).1.2.2
-  have hs := hsd.sub (o := 2544 * t + 8) (k := 16 * plen ev t)
+  have hs := hsd.sub (o := 3808 * t + 8) (k := 24 * plen ev t)
     (by have := plen_le h ht; rw [evB_eq]; omega)
   have e1 : reg m0 .rdi + BitVec.ofNat 64 (tableEvalBytes * t) + 8#64 = ptAddr m0 t := by
     rw [show (8#64) = BitVec.ofNat 64 8 from rfl, addr_add]; rfl

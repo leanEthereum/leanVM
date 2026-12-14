@@ -83,7 +83,7 @@ theorem take_ewsOf (d : Mem 64) (a : BitVec 64) {j n : Nat} (h : j ≤ n) :
   rw [← List.map_take, List.take_range, Nat.min_eq_left h]
 
 theorem drop_ewsOf (d : Mem 64) (a : BitVec 64) (j n : Nat) :
-    (ewsOf d a n).drop j = ewsOf d (a + BitVec.ofNat 64 (16 * j)) (n - j) := by
+    (ewsOf d a n).drop j = ewsOf d (a + BitVec.ofNat 64 (24 * j)) (n - j) := by
   unfold ewsOf
   rw [← List.map_drop]
   apply List.ext_getElem (by simp)
@@ -99,7 +99,7 @@ theorem extract_low (d : Mem 64) (a : BitVec 64) {j n : Nat} (h : j ≤ n) :
 /-- The point's high coordinates. -/
 theorem extract_high (d : Mem 64) (a : BitVec 64) (j n : Nat) :
     (ewsOf d a n).toArray.extract j (ewsOf d a n).length =
-      (ewsOf d (a + BitVec.ofNat 64 (16 * j)) (n - j)).toArray := by
+      (ewsOf d (a + BitVec.ofNat 64 (24 * j)) (n - j)).toArray := by
   rw [List.extract_toArray, List.extract_eq_take_drop, List.take_of_length_le (by simp),
     drop_ewsOf]
 

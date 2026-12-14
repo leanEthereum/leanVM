@@ -4,28 +4,16 @@ public import NativeRustcVmX64.Whir.NovelEval.Exec
 public import NativeRustcVmX64.Whir.SubspaceAtTable.Leaf
 public import NativeRustcVm.Whir.MathNovel
 
-/-!
-# `novel_eval`'s loop invariants (x86-64)
-
-The frame's base `fbOf m0` (the 1104 bytes below the entry's RSP); the basis from `fb + 32`,
-`novelPre` of the `What`s read so far (`basisOf`); spilled: the output pointer at `fb + 16`, the
-coefficients' pointer at `fb + 24` (`Spill`), the `What`s' end at `fb + 8` (`endAt`).
-- `OInv j` at the doubling loop's head (`b4`): `j` values read, the basis shorter than the
-  coefficients;
-- `IInv j t` at the inner loop's head (`b6a`): `t` products of value `j` written after the basis;
-- `Mid` when the basis is complete (`b9`);
-- `SInv t` at the sum's head (`b11a`): `t` products summed; `Done` after the sum (`b16`).
--/
-
 namespace NativeRustcVmX64.Whir.NovelEval
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Whir
-open NativeRustcVm (Region WordAt WordsAt)
+open NativeRustcVmX64.Ring NativeRustcVmX64.Program
+open NativeRustcVm (Region WordAt WordsAt wordOf)
 
 @[expose] public section
 
 /-- The frame's base. -/
-def fbOf (m0 : MachineData) : BitVec 64 := stackBelow m0 1104
+def fbOf (m0 : MachineData) : BitVec 64 := stackBelow m0 F
 /-- The coefficients' count. -/
 def cnt (m0 : MachineData) : Nat := (reg m0 .rdx).toNat
 /-- The `What`s' count. -/
@@ -42,79 +30,24 @@ def lenOf (m0 : MachineData) : Nat := min (basisOf m0 (wn m0)).size (cnt m0)
 def accOf (m0 : MachineData) (t : Nat) : EW := novelAcc (csOf m0) (basisOf m0 (wn m0)) t
 
 /-- The body's frame: no output written yet. -/
-abbrev NFrame (m0 st : MachineData) : Prop := Frame m0 1104 novelEvalStack slots [] st
+abbrev NFrame (m0 st : MachineData) : Prop := Frame m0 F novelEvalStack slots [] st
 
-/-- The spilled pointers. -/
-structure Spill (m0 st : MachineData) : Prop where
-  out : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 16) (.ofBitVec (reg m0 .rdi))
-  cs : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 24) (.ofBitVec (reg m0 .rsi))
 
-/-- The `What`s' end, spilled. -/
-def EndAt (m0 st : MachineData) : Prop :=
-  WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 8)
-    (.ofBitVec (reg m0 .rcx + BitVec.ofNat 64 (8 * wn m0)))
+/-- Values in a template are entry arguments, the completed basis's words, or the input `What`s. -/
+def vals (m0 : MachineData) (i : Nat) : BitVec 64 :=
+  if i < 6 then reg m0 ((slots.getD i (0, .rax)).2) else
+  if i = 6 then reg m0 .rdx else if i = 7 then reg m0 .r8 else
+  if i = 8 then reg m0 .rsi else if i = 9 then reg m0 .rcx else
+  if i = 10 then reg m0 .rdi else
+  if i < 64 then ((basisOf m0 (wn m0)).getD (i - 32) 0).toBitVec else
+    ((whatOf m0).getD (i - 64) 0).toBitVec
 
-/-- The doubling loop's head after `j` values. -/
-structure OInv (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
-  fr : NFrame m0 st
-  sp : Spill m0 st
-  ed : EndAt m0 st
-  hj : j ≤ wn m0
-  lt : (basisOf m0 j).size < cnt m0
-  r12 : reg st .r12 = reg m0 .rcx + BitVec.ofNat 64 (8 * j)
-  rbp : (reg st .rbp).toNat = (basisOf m0 j).size
-  r14 : reg st .r14 = reg m0 .rdx
-  basis : WordsAt st.dmem (fbOf m0 + BitVec.ofNat 64 32) (basisOf m0 j).toList
-
-/-- The inner loop's head: `t` products of value `j`. -/
-structure IInv (m0 : MachineData) (j t : Nat) (st : MachineData) : Prop where
-  fr : NFrame m0 st
-  sp : Spill m0 st
-  ed : EndAt m0 st
-  hj : j < wn m0
-  lt : (basisOf m0 j).size < cnt m0
-  ht : t < (basisOf m0 j).size
-  r12 : reg st .r12 = reg m0 .rcx + BitVec.ofNat 64 (8 * j)
-  rbp : (reg st .rbp).toNat = (basisOf m0 j).size
-  rbx : reg st .rbx = reg m0 .rdx
-  r13 : reg st .r13 = ((whatOf m0).getD j 0).toBitVec
-  r14 : reg st .r14 = fbOf m0 + BitVec.ofNat 64 (32 + 8 * t)
-  r15 : (reg st .r15).toNat = (basisOf m0 j).size - t
-  basis : WordsAt st.dmem (fbOf m0 + BitVec.ofNat 64 32) (basisOf m0 j).toList
-  new : WordsAt st.dmem (fbOf m0 + BitVec.ofNat 64 (32 + 8 * (basisOf m0 j).size))
-    (((basisOf m0 j).toList.take t).map (kmul · ((whatOf m0).getD j 0)))
-
-/-- The basis complete. -/
-structure Mid (m0 : MachineData) (st : MachineData) : Prop where
-  fr : NFrame m0 st
-  sp : Spill m0 st
-  rbp : (reg st .rbp).toNat = (basisOf m0 (wn m0)).size
-  r14 : reg st .r14 = reg m0 .rdx
-  basis : WordsAt st.dmem (fbOf m0 + BitVec.ofNat 64 32) (basisOf m0 (wn m0)).toList
-
-/-- The sum's head after `t` products. -/
-structure SInv (m0 : MachineData) (t : Nat) (st : MachineData) : Prop where
-  fr : NFrame m0 st
-  sp : Spill m0 st
-  len : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 8) (.ofNat (8 * lenOf m0))
-  ht : t < lenOf m0
-  r15 : reg st .r15 = BitVec.ofNat 64 (8 * t)
-  r14 : reg st .r14 = (accOf m0 t).c0.toBitVec
-  rbx : reg st .rbx = (accOf m0 t).c1.toBitVec
-  basis : WordsAt st.dmem (fbOf m0 + BitVec.ofNat 64 32) (basisOf m0 (wn m0)).toList
-
-/-- The sum done. -/
-structure Done (m0 : MachineData) (st : MachineData) : Prop where
-  fr : NFrame m0 st
-  sp : Spill m0 st
-  r14 : reg st .r14 = (accOf m0 (lenOf m0)).c0.toBitVec
-  rbx : reg st .rbx = (accOf m0 (lenOf m0)).c1.toBitVec
+def whatPtr (m0 : MachineData) (j : Nat) := reg m0 .rcx + BitVec.ofNat 64 (8 * j)
+def whatWin (m0 : MachineData) (j : Nat) : List (BitVec 64 × Nat) := [(whatPtr m0 j, 8)]
 
 end
 
 public section
-
-theorem stack_eq : novelEvalStack = 1152 := rfl
 
 theorem whatOf_size (m0 : MachineData) : (whatOf m0).size = wn m0 := by
   simp [whatOf, wordSlice, wn]
@@ -129,14 +62,8 @@ theorem whatOf_getD (m0 : MachineData) {j : Nat} (hj : j < wn m0) :
     NativeRustcVm.getElem_wordsOf]
 
 theorem csOf_get (m0 : MachineData) {t : Nat} (ht : t < (csOf m0).size) :
-    (csOf m0)[t] = NativeRustcVm.ewOf m0.dmem (reg m0 .rsi + BitVec.ofNat 64 (16 * t)) := by
+    (csOf m0)[t] = NativeRustcVm.ewOf m0.dmem (reg m0 .rsi + BitVec.ofNat 64 (24 * t)) := by
   simp [csOf, slice]
-
-/-- A doubled basis fits: at most 32 long. -/
-theorem basis_le_32 (m0 : MachineData) (j : Nat) (hc : cnt m0 ≤ 64)
-    (hlt : (basisOf m0 j).size < cnt m0) : (basisOf m0 j).size ≤ 32 := by
-  obtain ⟨e, he⟩ := novelPre_pow (whatOf m0) (cnt m0) j
-  exact size_le_32 he (by unfold basisOf at hlt ⊢; omega)
 
 theorem basis_pos (m0 : MachineData) (j : Nat) : 0 < (basisOf m0 j).size :=
   novelPre_size_pos _ _ _
@@ -170,6 +97,72 @@ theorem novelEval_eq' (m0 : MachineData) :
     (min (novelPre (whatOf m0) (csOf m0).size (whatOf m0).size).size (csOf m0).size) = _
   rw [csOf_size, whatOf_size]
   rfl
+
+
+/-- Each pinned doubling appends products and leaves the old prefix untouched. -/
+theorem basisOf_succ' (m0 : MachineData) (j : Nat) :
+    basisOf m0 (j + 1) = basisOf m0 j ∨
+    ∃ a : Array UInt64, basisOf m0 (j + 1) = basisOf m0 j ++ a := by
+  by_cases hw : j < wn m0
+  · by_cases hc : (basisOf m0 j).size < cnt m0
+    · exact .inr ⟨_, basisOf_succ m0 hw hc⟩
+    · left
+      rw [basisOf, novelPre_succ _ _ (by rw [whatOf_size]; exact hw), novelStep]
+      exact ite_eq_left (Nat.le_of_not_gt hc)
+  · have h := show (whatOf m0).size ≤ j by rw [whatOf_size]; omega
+    left
+    simp only [basisOf, novelPre_of_ge _ _ h, novelPre_of_ge _ _ (Nat.le_succ_of_le h)]
+
+theorem basisOf_size_mono (m0 : MachineData) {j n : Nat} (hjn : j ≤ n) :
+    (basisOf m0 j).size ≤ (basisOf m0 n).size := by
+  induction n, hjn using Nat.le_induction with
+  | base => rfl
+  | succ n hn ih =>
+    rcases basisOf_succ' m0 n with h | ⟨a, h⟩
+    · rwa [h]
+    · rw [h, Array.size_append]; omega
+
+theorem basisOf_getD_mono (m0 : MachineData) {j n i : Nat} (hjn : j ≤ n)
+    (hi : i < (basisOf m0 j).size) :
+    (basisOf m0 n).getD i 0 = (basisOf m0 j).getD i 0 := by
+  induction n, hjn using Nat.le_induction with
+  | base => rfl
+  | succ n hn ih =>
+    rcases basisOf_succ' m0 n with h | ⟨a, h⟩
+    · rwa [h]
+    · have hin := Nat.lt_of_lt_of_le hi (basisOf_size_mono m0 hn)
+      rwa [h, Array.getD_eq_getD_getElem?, Array.getElem?_append_left hin,
+        ← Array.getD_eq_getD_getElem?]
+
+theorem vals_one (m0 : MachineData) : vals m0 32 = 1 := by
+  have h := basisOf_getD_mono m0 (Nat.zero_le (wn m0)) (i := 0) (by simp [basisOf, novelPre_zero])
+  simpa [vals, basisOf, novelPre_zero, Array.getD_eq_getD_getElem?, Array.getElem?_singleton] using
+    congrArg UInt64.toBitVec h
+
+theorem vals_product (m0 : MachineData) {j i : Nat} (hj : j < wn m0)
+    (hs : (basisOf m0 j).size = 2 ^ j) (hlt : 2 ^ j < cnt m0)
+    (hi : i < 2 ^ j) (hb : 2 ^ j + i < 32) :
+    (kmul (.ofBitVec (vals m0 (32 + i))) (.ofBitVec (vals m0 (64 + j)))).toBitVec =
+      vals m0 (32 + 2 ^ j + i) := by
+  have h := basisOf_succ m0 hj (by omega)
+  have hi' : 2 ^ j + i < (basisOf m0 (j + 1)).size := by rw [h]; simpa [hs] using hi
+  have hb' : (basisOf m0 (j + 1)).getD (2 ^ j + i) 0 =
+      kmul ((basisOf m0 j).getD i 0) ((whatOf m0).getD j 0) := by
+    rw [h, Array.getD_eq_getD_getElem?, Array.getElem?_append_right (by rw [hs]; omega), hs]
+    simp [Array.getD_eq_getD_getElem?, hs, hi]
+  simp only [vals, show ¬32 + i < 6 by omega, show 32 + i ≠ 6 by omega,
+    show 32 + i ≠ 7 by omega, show 32 + i ≠ 8 by omega, show 32 + i ≠ 9 by omega,
+    show 32 + i ≠ 10 by omega, show 32 + i < 64 by omega,
+    show ¬64 + j < 6 by omega, show 64 + j ≠ 6 by omega, show 64 + j ≠ 7 by omega,
+    show 64 + j ≠ 8 by omega, show 64 + j ≠ 9 by omega, show 64 + j ≠ 10 by omega,
+    show ¬64 + j < 64 by omega, show ¬32 + 2 ^ j + i < 6 by omega,
+    show 32 + 2 ^ j + i ≠ 6 by omega, show 32 + 2 ^ j + i ≠ 7 by omega,
+    show 32 + 2 ^ j + i ≠ 8 by omega, show 32 + 2 ^ j + i ≠ 9 by omega,
+    show 32 + 2 ^ j + i ≠ 10 by omega, show 32 + 2 ^ j + i < 64 by omega, ite_false, ite_true,
+    show 32 + i - 32 = i by omega, show 64 + j - 64 = j by omega,
+    show 32 + 2 ^ j + i - 32 = 2 ^ j + i by omega, UInt64.ofBitVec_toBitVec,
+    basisOf_getD_mono m0 (Nat.le_of_lt hj) (by omega : i < (basisOf m0 j).size),
+    basisOf_getD_mono m0 hj hi', hb']
 
 end
 

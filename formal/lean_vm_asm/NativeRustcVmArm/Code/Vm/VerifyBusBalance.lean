@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Code.Vm.VerifyBusBalance.Names
 public import NativeRustcVmArm.Code.Vm.VerifyBusBalance.Part0
 public import NativeRustcVmArm.Code.Vm.VerifyBusBalance.Part1
+public import NativeRustcVmArm.Code.Vm.VerifyBusBalance.Part2
 public import Elf.Infix
 public meta import RustcIngest.Arm
 

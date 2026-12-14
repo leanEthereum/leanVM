@@ -25,10 +25,10 @@ def addWin (row : Array EW) (scale : EW) (w : Window) : Array EW :=
   windowPrefix row (winBase w) w.toBit w.len scale
 
 abbrev tableA [Labels] (j : Nat) : BitVec 64 := off outputWindowsRegion.addr (64 * j)
-abbrev wordA (m0 : MachineData) (j : Nat) : BitVec 64 := off (reg m0 .r8) (16 * j)
+abbrev wordA (m0 : MachineData) (j : Nat) : BitVec 64 := off (reg m0 .r8) (24 * j)
 
 abbrev windowEnv (m0 d : MachineData) (rest : List (BitVec 64 × Nat)) : Env :=
-  { frameEnv m0 d 896 ((argA m0, 32) :: rest) with roRegions := List.range' 1 (rest.length + 1) }
+  { frameEnv m0 d 1328 ((argA m0, 16) :: rest) with roRegions := List.range' 1 (rest.length + 1) }
 
 end
 
@@ -83,7 +83,7 @@ private theorem tbl_mem : outputWindowsRegion ∈ rsOf m0 inst.size := by simp [
 private theorem wt_mem : ewsRegion (reg m0 .r8) keccakOutputWords ∈ rsOf m0 inst.size := by simp [rsOf]
 
 private theorem read_apart (h : PreOk inst segment words m0) {r : Region}
-    (hr : r ∈ rsOf m0 inst.size) : NativeRustcVm.Apart (fbA m0) 904 r.addr r.size := by
+    (hr : r ∈ rsOf m0 inst.size) : NativeRustcVm.Apart (fbA m0) 1336 r.addr r.size := by
   have hS := (nums h).r1
   have ha := Areas.stack_read h.areas hr
   unfold NativeRustcVm.Apart at *
@@ -100,8 +100,8 @@ private theorem keep_read (h : PreOk inst segment words m0) (hb : Body m0 d) {r 
   have w := Areas.apart_read h.areas (w := ⟨wA m0, NativeRustcVm.KeccakGkr.weightsBytes⟩)
     (List.mem_cons_of_mem _ List.mem_cons_self) hr
   have s := Areas.stack_read h.areas hr
-  change (outA m0).toNat + 776 ≤ r.addr.toNat ∨ r.addr.toNat + r.size ≤ (outA m0).toNat at o
-  change (wA m0).toNat + 25600 ≤ r.addr.toNat ∨ r.addr.toNat + r.size ≤ (wA m0).toNat at w
+  change (outA m0).toNat + 1152 ≤ r.addr.toNat ∨ r.addr.toNat + r.size ≤ (outA m0).toNat at o
+  change (wA m0).toNat + 38400 ≤ r.addr.toNat ∨ r.addr.toNat + r.size ≤ (wA m0).toNat at w
   unfold NativeRustcVm.Apart at s
   rw [sb_toNat h, stack_eq] at s
   exact keep_in h hb.same (by rw [hlen]; exact hwrap) (by rw [hlen]; omega) (by rw [hlen]; omega)
@@ -125,17 +125,17 @@ theorem word_kept (h : PreOk inst segment words m0) (hb : Body m0 d) {j : Nat} (
 private theorem frame_ro (h : PreOk inst segment words m0) (hb : Body m0 d)
     {rest : List (BitVec 64 × Nat)}
     (hr : ∀ p ∈ rest, NativeRustcVm.Mapped m0.dmem p.1 p.2 ∧ NativeRustcVm.NoWrap p.1 p.2 ∧
-      NativeRustcVm.Apart (fbA m0) 904 p.1 p.2) : (windowEnv m0 d rest).WFRo := by
+      NativeRustcVm.Apart (fbA m0) 1336 p.1 p.2) : (windowEnv m0 d rest).WFRo := by
   have hn := nums h
   have e := argA_toNat h
   have f := fbA_toNat h
   have := hn.r1
   have := hn.r2
-  have harg : NativeRustcVm.NoWrap (argA m0) 32 := by
-    show (argA m0).toNat + 32 ≤ _; omega
-  have hA : NativeRustcVm.Apart (fbA m0) 904 (argA m0) 32 := Or.inl (by omega)
-  have he : ∀ p ∈ ((argA m0, 32) :: rest), NativeRustcVm.Mapped m0.dmem p.1 p.2 ∧
-      NativeRustcVm.NoWrap p.1 p.2 ∧ NativeRustcVm.Apart (fbA m0) 904 p.1 p.2 := by
+  have harg : NativeRustcVm.NoWrap (argA m0) 16 := by
+    show (argA m0).toNat + 16 ≤ _; omega
+  have hA : NativeRustcVm.Apart (fbA m0) 1336 (argA m0) 16 := Or.inl (by omega)
+  have he : ∀ p ∈ ((argA m0, 16) :: rest), NativeRustcVm.Mapped m0.dmem p.1 p.2 ∧
+      NativeRustcVm.NoWrap p.1 p.2 ∧ NativeRustcVm.Apart (fbA m0) 1336 p.1 p.2 := by
     intro p hp
     rcases List.mem_cons.mp hp with rfl | hp
     · exact ⟨h.args.1, harg, hA⟩
@@ -165,7 +165,7 @@ private theorem frame_ro (h : PreOk inst segment words m0) (hb : Body m0 d)
 private theorem sub_read (h : PreOk inst segment words m0) {r : Region}
     (hr : r ∈ rsOf m0 inst.size) {o n : Nat} (hn0 : 0 < n) (hon : o + n ≤ r.size) :
     NativeRustcVm.Mapped m0.dmem (off r.addr o) n ∧ NativeRustcVm.NoWrap (off r.addr o) n ∧
-      NativeRustcVm.Apart (fbA m0) 904 (off r.addr o) n := by
+      NativeRustcVm.Apart (fbA m0) 1336 (off r.addr o) n := by
   have hok := Areas.ok h.areas (List.mem_append_right _ hr)
   have hn := hok.2
   have e := toNat_off (b := r.addr) (j := o) (by unfold NativeRustcVm.NoWrap at hn; omega)
@@ -181,26 +181,26 @@ theorem wf_table (h : PreOk inst segment words m0) (hb : Body m0 d) {j : Nat} (h
   exact sub_read h tbl_mem (by decide : 0 < 64) (by show 64 * j + 64 ≤ 2240; omega)
 
 theorem wf_setup (h : PreOk inst segment words m0) (hb : Body m0 d) {j : Nat} (hj : j < 35) :
-    (windowEnv m0 d [(tableA j, 64), (wordA m0 j, 16)]).WFRo := by
+    (windowEnv m0 d [(tableA j, 64), (wordA m0 j, 24)]).WFRo := by
   apply frame_ro h hb
   intro p hp
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl
   · exact sub_read h tbl_mem (by decide : 0 < 64) (by show 64 * j + 64 ≤ 2240; omega)
-  · exact sub_read h wt_mem (by decide : 0 < 16) (by show 16 * j + 16 ≤ 560; omega)
+  · exact sub_read h wt_mem (by decide : 0 < 24) (by show 24 * j + 24 ≤ 840; omega)
 
 /-- A frame-only writing block, with any read-only regions, preserves bytes outside its writes. -/
 theorem window_writes {d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState} {lo hi : Nat}
     (hwf : (windowEnv m0 d rest).WFRo) (hm : Match (windowEnv m0 d rest) S d')
-    (hw : within S lo hi = true) (hle : hi ≤ 904) :
+    (hw : within S lo hi = true) (hle : hi ≤ 1336) :
     NativeRustcVm.SameOutside d.dmem d'.dmem
-      (NativeRustcVm.Transcript.Touch (fbA m0) 904 (fun j ↦ lo ≤ j ∧ j < hi)) := by
+      (NativeRustcVm.Transcript.Touch (fbA m0) 1336 (fun j ↦ lo ≤ j ∧ j < hi)) := by
   intro q hq
   apply hm.get?_mem0_ro hwf
   rintro ⟨w, hw', b, n, hb, h1, h2⟩
   obtain ⟨hr, hlo, hhi⟩ := within_spec hw w hw'
   rw [hr] at hb
-  change some (fbA m0, 904) = some (b, n) at hb
+  change some (fbA m0, 1336) = some (b, n) at hb
   obtain ⟨rfl, rfl⟩ := Option.some.inj hb
   have eq : q = off (fbA m0) (q.toNat - (fbA m0).toNat) := by
     apply BitVec.eq_of_toNat_eq

@@ -8,8 +8,8 @@ public meta import NativeRustcVmArm.Arrays.Common
 /-!
 # `placements_of`'s blocks, run by the symbolic executor
 
-The frame: 4016 bytes below the entry's SP, `block_cols` (`8`), `block_sizes` (`800`),
-`block_offsets` (`1592`), `offsets` (`2384`), the saved registers (`3936`).
+The frame: 4240 bytes below the entry's SP, `block_cols` (`8`), `block_sizes` (`856`),
+`block_offsets` (`1704`), `offsets` (`2552`), the saved registers (`4160`).
 
 - `entryS`: region 0 the frame. `b0` saves X19-X30, opens the frame, calls `memset`.
 - `regsS`: blocks without memory.
@@ -17,7 +17,7 @@ The frame: 4016 bytes below the entry's SP, `block_cols` (`8`), `block_sizes` (`
 - `l7S`: `b7`: region 0 `kappas[c]`, region 1 `block_cols[n]`, region 2 `block_sizes[n]`.
 - `l15S`, `l16S`: the second loop's loads (`block_cols[i]`, X9 post-indexed) and its load and store
   (`block_offsets[i]`, `offsets[x11]`).
-- `l17S`: `b17`: region 0 the frame (SP), `offsets[4]`.
+- `l17S`: `b17`: region 0 the frame (SP), `offsets[5]`.
 - `kapS`: `b21b`: region 0 `kappas[c]`. `b21` and `b27` run in two parts (their loads need not be
   apart from what follows).
 - `l20S`: `b27a`: region 0 `offsets[c]`.
@@ -41,7 +41,7 @@ def idxB (p i : XReg) : Sym :=
   mkBin .add .W64 (.reg p) (mkUn (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg i))
 
 /-- The frame, its size. -/
-def frameN : Nat := 4016
+def frameN : Nat := 4240
 
 def entryS : SState := init [(frameN, true)] (.ptr 0 frameN)
 def regsS : SState := init [] .sp
@@ -62,8 +62,8 @@ def exitS : SState := init [(frameN, true)] (.ptr 0 0)
 
 /-- The prologue's slots. -/
 def slots : List (Nat × XReg) :=
-  [(3936, .X29), (3944, .X30), (3952, .X26), (3960, .X25), (3968, .X24),
-    (3976, .X23), (3984, .X22), (3992, .X21), (4000, .X20), (4008, .X19)]
+  [(4160, .X29), (4168, .X30), (4176, .X26), (4184, .X25), (4192, .X24),
+    (4200, .X23), (4208, .X22), (4216, .X21), (4224, .X20), (4232, .X19)]
 
 /-- The callee-saved registers no slot holds. -/
 def keptRegs : List XReg := calleeRegs.filter fun r ↦ !inSlots slots r

@@ -141,7 +141,7 @@ theorem parity_succ (n : Nat) : (n + 1) % 2 = 1 - n % 2 := by omega
 
 /-- The address prepared by `b29` is 32 bytes into the first node. -/
 theorem nodeStart (b : BitVec 64) (n : Nat) :
-    ((UnOp.apply .trunc .W32 (BitVec.ofNat 64 n &&& 1#64)) * 9200#64 + b) + 1872#64 =
+    ((UnOp.apply .trunc .W32 (BitVec.ofNat 64 n &&& 1#64)) * 9040#64 + b) + 1840#64 =
       off (off b (merkleNodesOff (n % 2))) 32 := by
   rw [parityBits]
   have lowParity : UnOp.apply .trunc .W32 (BitVec.ofNat 64 (n % 2)) = BitVec.ofNat 64 (n % 2) := by

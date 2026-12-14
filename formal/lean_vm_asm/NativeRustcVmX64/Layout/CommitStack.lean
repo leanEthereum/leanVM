@@ -30,7 +30,7 @@ public section
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 192 := by decide
 
-theorem stack_eq : commitStackStack = 704 := rfl
+theorem stack_eq : commitStackStack = 736 := rfl
 
 /-- `commitStack` in the window: the root at level `0`'s shape. -/
 theorem run_some {μ lanes r : Nat} (h : Whir.Admissible μ r) (s : TState) :
@@ -85,24 +85,24 @@ theorem commitStack_spec (hp : Placed code k)
   rw [stack_eq] at hst hrc hro htok hgot
   set t := reg m0 .rdi with htdef
   set fb := stackBelow m0 192 with hfb
-  have hn : 704 ≤ (rspOf m0).toNat := hst.1
+  have hn : 736 ≤ (rspOf m0).toNat := hst.1
   have h8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hst.2.1
   have hfbN : fb.toNat = (rspOf m0).toNat - 192 := stackBelow_toNat (by omega)
-  have hsbN : (stackBelow m0 704).toNat = (rspOf m0).toNat - 704 := stackBelow_toNat hn
+  have hsbN : (stackBelow m0 736).toNat = (rspOf m0).toNat - 736 := stackBelow_toNat hn
   have hfnw : NativeRustcVm.NoWrap fb (192 + 8) := frame_noWrap hst (by decide)
   have hfnw192 : NativeRustcVm.NoWrap fb 192 := by unfold NativeRustcVm.NoWrap at hfnw ⊢; omega
   have hsnw := noWrap_stackBelow hst
-  have hsnw' : NativeRustcVm.NoWrap (stackBelow m0 704) 704 := by
+  have hsnw' : NativeRustcVm.NoWrap (stackBelow m0 736) 736 := by
     unfold NativeRustcVm.NoWrap at hsnw ⊢; omega
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
   have hfS : ∀ q, NativeRustcVm.InRange fb 192 q →
-      NativeRustcVm.InRange (stackBelow m0 704) 704 q :=
+      NativeRustcVm.InRange (stackBelow m0 736) 736 q :=
     fun q h ↦ inRange_frame_stack h8 hn (by decide) h
-  have hRS : ∀ q, NativeRustcVm.InRange (stackBelow m0 704) 704 q →
+  have hRS : ∀ q, NativeRustcVm.InRange (stackBelow m0 736) 736 q →
       ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q :=
     fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart htok.1 hTn hsnw h (inRange_mono hq (by omega)),
       fun h ↦ not_inRange_of_apart htok.2.1 hAn hsnw h (inRange_mono hq (by omega))⟩
-  have hrcOut : ∀ q, NativeRustcVm.InRange (stackBelow m0 704) 704 q →
+  have hrcOut : ∀ q, NativeRustcVm.InRange (stackBelow m0 736) 736 q →
       ¬ NativeRustcVm.InRange rcAddr 192 q :=
     fun q hq h ↦ not_inRange_of_apart hrc.2.2 hrc.2.1 hsnw h (inRange_mono hq (by omega))
   -- `b0`: the prologue, `call ladder`.
@@ -155,7 +155,7 @@ theorem commitStack_spec (hp : Placed code k)
   rw [hX7, hX6, hX2] at hL
   rw [hX7] at hch
   have hcal : ∀ q, NativeRustcVm.InRange (stackBelow st0.data 72) 72 q →
-      NativeRustcVm.InRange (stackBelow m0 704) 704 q ∧ ¬ NativeRustcVm.InRange fb (192 + 8) q :=
+      NativeRustcVm.InRange (stackBelow m0 736) 736 q ∧ ¬ NativeRustcVm.InRange fb (192 + 8) q :=
     fun q hq ↦ inRange_callee hsp0 h8 hn (by decide) hq
   have hout : ∀ j, 168 ≤ j → j < 192 + 8 → ∀ q, q = off fb j →
       ¬ (NativeRustcVm.InRange (off fb 8) 160 q ∨
@@ -171,7 +171,7 @@ theorem commitStack_spec (hp : Placed code k)
         (by have := slots_le p hp; omega) _ rfl)
       (fun j hj ↦ hout _ (by omega) (by omega) _ rfl)
   have hso1 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem
-      (NativeRustcVm.InRange (stackBelow m0 704) 704) := fun q hq ↦ by
+      (NativeRustcVm.InRange (stackBelow m0 736) 736) := fun q hq ↦ by
     rw [hch q fun h ↦ h.elim (fun h' ↦ hq (hfS q (inRange_of_off hfnw192 (by decide) h')))
       fun h' ↦ hq (hcal q h').1]
     exact hs0 q fun h ↦ hq (hfS q h)
@@ -258,10 +258,10 @@ theorem commitStack_spec (hp : Placed code k)
     have hsp4' : rspOf st4.data = stackBelow m0 0 := by
       rw [hsp4]; unfold stackBelow; simp
     have hso4 : NativeRustcVm.SameOutside m0.dmem st4.data.dmem
-        (NativeRustcVm.InRange (stackBelow m0 704) 704) := by rw [hd4]; exact hso1
+        (NativeRustcVm.InRange (stackBelow m0 736) 736) := by rw [hd4]; exact hso1
     have hpre4 : ReadCommitmentPre a s st4.data := by
-      show StackOk _ 704 ∧ RcAt _ 704 ∧ TStateAt _ (reg st4.data .rdi) a s ∧
-        TStateOk _ (reg st4.data .rdi) a 704 ∧ _
+      show StackOk _ 736 ∧ RcAt _ 736 ∧ TStateAt _ (reg st4.data .rdi) a s ∧
+        TStateOk _ (reg st4.data .rdi) a 736 ∧ _
       rw [hy7]
       refine ⟨stackOk_callee hst hsv4.2 hsp4' (by decide),
         RcAt.callee hrc (rc_keep hso4 hrcOut) hsp4' hn (by decide),
@@ -273,7 +273,7 @@ theorem commitStack_spec (hp : Placed code k)
       intro l hl a' ha
       exact (hgot.1 l hl).2.2.2 a' ha
     have hret4 : retOf st4.data = retOf m0 := retOf_eq hf1 hd4 hsp4
-    have hsb4 : stackBelow st4.data 704 = stackBelow m0 704 := by
+    have hsb4 : stackBelow st4.data 736 = stackBelow m0 736 := by
       unfold stackBelow; rw [hsp4]
     refine Eventually.mono (Spec.apply (hrcm a s) hpc5 hpre4)
       fun st5 ⟨hpc6, hrsp6, hok, hnext, hso6, hsv6⟩ ↦ ⟨hpc6.trans hret4, hrsp6.trans (by rw [hsp4]),

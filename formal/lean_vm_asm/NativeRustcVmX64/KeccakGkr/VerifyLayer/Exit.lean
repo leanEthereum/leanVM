@@ -1,16 +1,11 @@
 module
 
 public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Mem
-public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Exec
 public import NativeRustcVmX64.Field.W32
 
-/-!
-# `verify_layer` on x86-64: the exit
-
-At `NativeRustcVmX64.Vm.VerifyLayer.label_51` (`b87`) with R12B the verdict (`exit50`), at `NativeRustcVmX64.Vm.VerifyLayer.label_50` (`b87`, R12D
-cleared) on a rejected run (`exit49`): the epilogue restores the entry's registers and returns,
-AL the verdict (`Goal`). The labels' addresses (`lbl`), a block of the code placed (`blk`).
--/
+/-! The common epilogue restores the caller's registers and returns the verdict in AL.
+The branch at `b79` clears EBX on rejection; some earlier failures reach `b80` with EBX
+already cleared. -/
 
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
@@ -70,18 +65,17 @@ theorem lbl {b : List Directive} {o : Nat} {l : Label} (hp : Placed code k)
 
 variable {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
 
-/-- **The epilogue** at `NativeRustcVmX64.Vm.VerifyLayer.label_51`: R12B's verdict returned in AL. -/
-theorem exit50 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
-    (hWo : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 24 d)
-    (hbx : (reg d .r12).toNat % 256 = (okWord (runL s c m0).isSome).toNat)
+/-- The common epilogue returns BL as the layer's verdict. -/
+theorem exit40 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
+    (hWo : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 8 d)
+    (hbx : (reg d .rbx).toNat % 256 = (okWord (runL s c m0).isSome).toNat)
     (hdone : Done a m0 (runL s c m0) d.dmem) :
-    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b87Offset)⟩ := by
-  have g := geo_of hpre
+    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + b80Offset)⟩ := by
   have hS := pre_stack hpre
   have hwf := wf0 hS hb (vars := fun _ ↦ 0) (ret := 0)
-  have hm : Match (envB m0 d [] (fun _ ↦ 0) 0) (fr 24) d :=
+  have hm : Match (envB m0 d [] (fun _ ↦ 0) 0) bodyS d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
-  refine exec_then (blk hp b87_in_code (by simp [b87])) e88 hwf nofun hm fun st hm' hpc ↦
+  refine exec_then (blk hp b80_in_code (by simp [b80])) e80 hwf nofun hm fun st hm' hpc ↦
     .done _ ?_
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue hb.fr hwf hm' (by decide +kernel)
   have hdm : st.data.dmem = d.dmem := hm'.dmem_eq hwf rfl
@@ -101,34 +95,31 @@ theorem exit50 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {W : BitVec
     rw [hdm]
     refine hb.same q fun hc ↦ hq ?_
     rcases hc with hc | hc
-    · exact ⟨_, List.mem_cons_self, by rw [stack_eq]; exact hc⟩
-    · rcases hWo q hc with h | h | h | h
+    · exact ⟨_, List.mem_cons_self, hc⟩
+    · rcases hWo q hc with h | h | h
       · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, h⟩
       · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), h⟩
       · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           (List.mem_cons_of_mem _ List.mem_cons_self)), h⟩
-      · exact ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-          (List.mem_cons_of_mem _ List.mem_cons_self))), by
-            rw [NativeRustcVmX64.KeccakGkr.VerifyLayer.scaled_eq]; exact h⟩
 
-/-- **A rejected run** at `NativeRustcVmX64.Vm.VerifyLayer.label_50`: R12D cleared, then the epilogue. -/
-theorem exit49 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
-    (hWo : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 24 d)
+/-- A rejected run enters at `b79` when BL still needs to be cleared. -/
+theorem exit39 (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
+    (hWo : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 8 d)
     (hr : runL s c m0 = none) :
-    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b86Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + b79Offset)⟩ := by
   have g := geo_of hpre
   have hS := pre_stack hpre
   have hwf := wf0 hS hb (vars := fun _ ↦ 0) (ret := 0)
-  have hm : Match (envB m0 d [] (fun _ ↦ 0) 0) (fr 24) d :=
+  have hm : Match (envB m0 d [] (fun _ ↦ 0) 0) bodyS d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 24) g hb hwf (blk hp b86_in_code (by simp [b86])) e87 nofun hm (by decide +kernel)
+  refine Body.blk (o' := 8) g hb hwf (blk hp b79_in_code (by simp [b79])) e79 nofun hm (by decide +kernel)
     (hex0 (by decide +kernel)) fun st hm' hpc hb' _ ↦ ?_
   simp only [PcOk] at hpc
   obtain ⟨d', pc⟩ := st
   simp only at hpc hm' hb'
   subst hpc
-  refine exit50 hp hpre hWo hb' ?_ (fun c' s' h ↦ by rw [hr] at h; cases h)
-  rw [show reg d' .r12 = _ from hm'.regs .r12 _ rfl, hr]
+  refine exit40 hp hpre hWo hb' ?_ (fun c' s' h ↦ by rw [hr] at h; cases h)
+  rw [show reg d' .rbx = _ from hm'.regs .rbx _ rfl, hr]
   rfl
 
 end

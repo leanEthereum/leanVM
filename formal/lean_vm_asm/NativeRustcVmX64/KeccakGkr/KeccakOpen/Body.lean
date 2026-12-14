@@ -80,7 +80,7 @@ public theorem external_sub (h : PreOk a s inst first claim inputWeights m0) {o 
 
 omit [Labels] in
 public theorem protected_tail (hs : StackOk m0 N) {q : BitVec 64}
-    (hq : NativeRustcVm.InRange (off (fbA m0) 224) 56 q) :
+    (hq : NativeRustcVm.InRange (off (fbA m0) 400) 56 q) :
     NativeRustcVm.InRange (fbA m0) (F + 8) q :=
   off_in (frame_noWrap hs (by decide)) (by decide) hq
 

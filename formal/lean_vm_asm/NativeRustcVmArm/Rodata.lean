@@ -24,25 +24,28 @@ open NativeRustcArm NativeRustcVm.Data
 
 /-- Each item's label in the AArch64 program. -/
 def itemLabel : Item → Label
-  | .keccakOutputWindows => Vm.Symbols.rodata0Label
-  | .keccakInputWindows => Vm.Symbols.rodata1Label
-  | .rmfeProject => Vm.Symbols.rodata2Label
-  | .keccakRC => Vm.Symbols.rodata3Label
-  | .keccakRho => Vm.Symbols.rodata4Label
-  | .tuples => Vm.Symbols.rodata5Label
-  | .tables => Vm.Symbols.rodata6Label
-  | .padding => Vm.Symbols.rodata7Label
-  | .pushBlocks => Vm.Symbols.rodata8Label
-  | .pullBlocks => Vm.Symbols.rodata9Label
-  | .countBlocks => Vm.Symbols.rodata10Label
-  | .one => Vm.Symbols.rodata11Label
-  | .perChallenge => Vm.Symbols.rodata12Label
-  | .queryTable => Vm.Symbols.rodata13Label
-  | .queryLevels => Vm.Symbols.rodata14Label
-  | .forms => Vm.Symbols.rodata15Label
-  | .terms => Vm.Symbols.rodata16Label
-  | .keccakSlot => Vm.Symbols.rodata17Label
-  | .keccakVirtual => Vm.Symbols.rodata18Label
+  | .zero => Vm.Symbols.rodata0Label
+  | .one => Vm.Symbols.rodata1Label
+  | .keccakOutputWindows => Vm.Symbols.rodata2Label
+  | .keccakInputWindows => Vm.Symbols.rodata3Label
+  | .rmfeProject => Vm.Symbols.rodata4Label
+  | .keccakRC => Vm.Symbols.rodata5Label
+  | .yInv => Vm.Symbols.rodata6Label
+  | .rmfeEmbed => Vm.Symbols.rodata7Label
+  | .keccakRho => Vm.Symbols.rodata8Label
+  | .tuples => Vm.Symbols.rodata9Label
+  | .tables => Vm.Symbols.rodata10Label
+  | .padding => Vm.Symbols.rodata11Label
+  | .pushBlocks => Vm.Symbols.rodata12Label
+  | .pullBlocks => Vm.Symbols.rodata13Label
+  | .countBlocks => Vm.Symbols.rodata14Label
+  | .perChallenge => Vm.Symbols.rodata15Label
+  | .queryTable => Vm.Symbols.rodata16Label
+  | .queryLevels => Vm.Symbols.rodata17Label
+  | .forms => Vm.Symbols.rodata18Label
+  | .terms => Vm.Symbols.rodata19Label
+  | .keccakSlot => Vm.Symbols.rodata20Label
+  | .keccakVirtual => Vm.Symbols.rodata21Label
 
 section
 variable [Labels]

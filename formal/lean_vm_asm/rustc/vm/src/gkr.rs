@@ -2,7 +2,7 @@
 
 use crate::buf::Buf;
 use crate::field::{EW, ZERO, multilinear_eval, poly_eval, prod_e};
-use crate::transcript::{TState, grinding_bits, require};
+use crate::transcript::{TState, require};
 
 /// `nTrees`.
 pub const N_TREES: usize = 3;
@@ -16,10 +16,9 @@ pub struct GkrStateW {
     pub point: Buf<EW, BUS_POINT_CAP>,
 }
 
-/// `gkrStep step last state`.
+/// `gkrStep step state`.
 #[inline(never)]
-fn gkr_step(t: &mut TState, step: usize, last: bool, s: &mut GkrStateW) -> Option<()> {
-    t.grind(grinding_bits(N_TREES as u64 - 1))?;
+fn gkr_step(t: &mut TState, step: usize, s: &mut GkrStateW) -> Option<()> {
     let combiner = t.sample_challenge();
     let claim = poly_eval(&s.values, combiner);
     let mut x = [ZERO; BUS_POINT_CAP];
@@ -35,7 +34,6 @@ fn gkr_step(t: &mut TState, step: usize, last: bool, s: &mut GkrStateW) -> Optio
         *p = prod_e(child.get(..1 << step)?);
     }
     require(claim == poly_eval(&products, combiner))?;
-    t.grind(grinding_bits(if last { 2 * step as u64 } else { step as u64 }))?;
     let mut y = [ZERO; 2];
     let y = y.get_mut(..step)?;
     t.sample_challenges(y);
@@ -55,24 +53,14 @@ fn gkr_step(t: &mut TState, step: usize, last: bool, s: &mut GkrStateW) -> Optio
     Some(())
 }
 
-/// `gkrLayers`: one level when the remaining depth is odd, two otherwise.
+/// `gkrLayers`: two levels a step, except that an odd depth starts with one.
 #[inline(never)]
 fn gkr_layers(t: &mut TState, depth: usize, s: &mut GkrStateW) -> Option<()> {
     let mut n = depth;
     while n > 0 {
-        if n == 1 {
-            gkr_step(t, 1, true, s)?;
-            n = 0;
-        } else {
-            let m = n - 2;
-            if m % 2 == 1 {
-                gkr_step(t, 1, false, s)?;
-                n = m + 1;
-            } else {
-                gkr_step(t, 2, m == 0, s)?;
-                n = m;
-            }
-        }
+        let step = if n % 2 == 1 { 1 } else { 2 };
+        gkr_step(t, step, s)?;
+        n -= step;
     }
     Some(())
 }

@@ -1,5 +1,9 @@
 module
 
+public import NativeRustcVmX64.Spec.Bus
+public import NativeRustcVm.Top.Walk
+public import NativeRustcVm.Top.Same
+public import NativeRustcVmX64.Spec.Whir
 public import NativeRustcVmX64.Top.VerifyExecution.Flow
 
 /-! `verify_execution`'s bus phase (`b6`–`b7`), before the table walk. -/
@@ -10,6 +14,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution Nativ
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region WordAt)
 open NativeRustcVm.Top (walkBus walkTables run_bind_eq)
+open NativeRustcVm.Top (workLayoutOff workOodOff workBusOff workEvalsOff workClaimsOff
+  workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt layoutBytes claimsBytes eqClaimBytes)
 open NativeRustcVm.Bus (BusWAt busBytes)
 
@@ -22,13 +28,13 @@ variable [Host] {k : Nat}
     (P : Vector UInt64 4) (L : LayoutW) (rate : Nat) : Prop :=
   ∀ {ood : StackClaimW} {st : MachineState}, At m0 st.data →
     st.pc = Host.addrOf (k + b8Offset) → (reg st.data .r13).toNat = rate →
-    reg st.data .rbp = reg m0 .rcx → reg st.data .r14 = off (reg m0 .r8) 5288 →
-    WordAt st.data.dmem (off (fb m0) 48) (UInt64.ofBitVec (reg m0 .rdx)) →
+    reg st.data .rbp = reg m0 .rcx → reg st.data .r14 = off (reg m0 .r8) workBusOff →
+    WordAt st.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdx)) →
     ∀ {s : TState}, TStateAt st.data.dmem (reg m0 .rdi) a s → s.roots.size ≤ 1 → OpenOk a s →
-    LayoutWAt st.data.dmem (off (reg m0 .r8) 0) L → ∀ {bus : BusResultW},
-    BusWAt st.data.dmem (off (reg m0 .r8) 5288) bus →
-    ClaimsWAt st.data.dmem (off (reg m0 .r8) 126968) bus.claims → bus.claims.size = 4 →
-    OodAt st.data.dmem (off (reg m0 .r8) 4784) ood →
+    LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L → ∀ {bus : BusResultW},
+    BusWAt st.data.dmem (off (reg m0 .r8) workBusOff) bus →
+    ClaimsWAt st.data.dmem (off (reg m0 .r8) workClaimsOff) bus.claims → bus.claims.size = 5 →
+    OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood →
     Eventually (step1 Host.exe) (Done a m0 ((walkTables program P L rate ood bus).run s)) st
 
 /-- The bus call and test implement phase 3 of the verifier walk. -/
@@ -38,10 +44,10 @@ theorem callBus (hp : Placed code k)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b6Offset)) {rate : Nat} (h13 : (reg st.data .r13).toNat = rate)
     (hbp : reg st.data .rbp = reg m0 .rcx)
-    (hn : WordAt st.data.dmem (off (fb m0) 48) (UInt64.ofBitVec (reg m0 .rdx)))
+    (hn : WordAt st.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdx)))
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size ≤ 1)
-    (hop : OpenOk a s) {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) 0) L)
-    {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) 4784) ood)
+    (hop : OpenOk a s) {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L)
+    {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood)
     {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate) :
     Eventually (step1 Host.exe) (Done a m0 ((walkBus program P L rate ood).run s)) st := by
   refine callBlock hp g h b6_in_code (by simp [b6]) exit_b6 ok_b6.1 (by decide) (by decide) hpc
@@ -50,26 +56,26 @@ theorem callBus (hp : Placed code k)
   have kr : ∀ r ∈ [Reg64.r13, .rbp], reg st1.data r = reg st.data r :=
     fun r hr ↦ hm1.regs r (.reg r) (by simpa using List.all_eq_true.mp hk r hr)
   have eRdi : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ hrdi).trans h.r12
-  have eRsi : reg st1.data .rsi = off (reg m0 .r8) 0 := (hm1.regs .rsi _ hrsi).trans (wptr 0)
-  have eRdx : reg st1.data .rdx = off (reg m0 .r8) 5288 := (hm1.regs .rdx _ hrdx).trans (wptr _)
-  have eRcx : reg st1.data .rcx = off (reg m0 .r8) 126968 := (hm1.regs .rcx _ hrcx).trans (wptr _)
-  have eR14 : reg st1.data .r14 = off (reg m0 .r8) 5288 := (hm1.regs .r14 _ hr14).trans (wptr _)
+  have eRsi : reg st1.data .rsi = off (reg m0 .r8) workLayoutOff := (hm1.regs .rsi _ hrsi).trans (wptr 0)
+  have eRdx : reg st1.data .rdx = off (reg m0 .r8) workBusOff := (hm1.regs .rdx _ hrdx).trans (wptr _)
+  have eRcx : reg st1.data .rcx = off (reg m0 .r8) workClaimsOff := (hm1.regs .rcx _ hrcx).trans (wptr _)
+  have eR14 : reg st1.data .r14 = off (reg m0 .r8) workBusOff := (hm1.regs .r14 _ hr14).trans (wptr _)
   have hts1 := g.keepT hts hk1 hs1 (by decide) (by decide)
   have hs1' := hs1.mono fun _ hq ↦ hq.chg
-  have hL1 : LayoutWAt st1.data.dmem (off (reg m0 .r8) 0) L :=
+  have hL1 : LayoutWAt st1.data.dmem (off (reg m0 .r8) workLayoutOff) L :=
     NativeRustcVm.Tables.LayoutWAt.of_same hL
       (g.keep hs1' (by decide) (by decide) (by decide))
-  have hN : verifyBusBalanceStack ≤ 17840 := by decide
+  have hN : verifyBusBalanceStack ≤ 17568 := by decide
   have hRo := hC.rodataAt g hN
   have hpre : VerifyBusBalancePre a s L st1.data := by
     unfold VerifyBusBalancePre InOk
     simp only [eRdi, eRsi, eRdx, eRcx]
     refine ⟨hC.stackOk g hN, hRo.rcAt, hRo, hts1, hC.tstateOk g hN, hL1,
       ⟨hC.readable g (by decide) (by decide), hC.offStack g (by decide) (by decide) hN⟩,
-      g.apartWT (by decide) (by decide), hC.outOk g (by decide) (by decide) hN,
-      g.wRod (by decide) (by decide), g.apartW (by decide) (by decide) (by decide),
+      g.apartWT (by decide +kernel) (by decide +kernel), hC.outOk g (by decide +kernel) (by decide +kernel) hN,
+      g.wRod (by decide +kernel) (by decide +kernel), g.apartW (by decide +kernel) (by decide +kernel) (by decide +kernel),
       hC.outOk g (by decide) (by decide) hN, g.wRod (by decide) (by decide),
-      g.apartW (by decide) (by decide) (by decide), g.apartW (by decide) (by decide) (by decide),
+      g.apartW (by decide +kernel) (by decide +kernel) (by decide +kernel), g.apartW (by decide +kernel) (by decide +kernel) (by decide +kernel),
       g.rt, ?_⟩
     apply hC.got g hN
     intro x hx
@@ -79,7 +85,7 @@ theorem callBus (hp : Placed code k)
       · exact covT
       · exact covA
       · exact g.covW (by decide) (by decide)
-      · exact g.covW (by decide) (by decide)
+      · exact g.covW (by decide +kernel) (by decide +kernel)
       · exact g.covW (by decide) (by decide)
       · exact covRc
     · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
@@ -91,30 +97,31 @@ theorem callBus (hp : Placed code k)
   obtain ⟨hok, hres, hch, hsv⟩ := hpost
   simp only [eRdi, eRdx, eRcx] at hres hch
   have hR : ∀ q, (InRange (reg m0 .rdi) tstateBytes q ∨
-      InRange (off (reg m0 .r8) 5288) busBytes q ∨
-      InRange (off (reg m0 .r8) 126968) claimsBytes q ∨
+      InRange (off (reg m0 .r8) workBusOff) busBytes q ∨
+      InRange (off (reg m0 .r8) workClaimsOff) claimsBytes q ∨
       InRange (stackBelow st1.data verifyBusBalanceStack) verifyBusBalanceStack q) →
-      Chg m0 40 5288 224256 q := by
+      Chg m0 40 workBusOff workKeccakOff q := by
     rintro q (hq | hq | hq | hq)
     · exact Or.inr (g.inT hq)
     · exact Or.inl (Or.inr (by
-        have := g.inW (o := 5288) (n := busBytes) (by decide) (by decide) hq
-        rw [NativeRustcVm.Bus.busBytes_eq] at this
+        have := g.inW (o := workBusOff) (n := busBytes) (by decide +kernel) (by decide +kernel) hq
+        have hhi : workBusOff + busBytes ≤ workKeccakOff := by decide +kernel
         omega))
     · exact Or.inl (Or.inr (by
-        have := g.inW (o := 126968) (n := claimsBytes) (by decide) (by decide) hq
-        rw [NativeRustcVm.Layout.claimsBytes_eq] at this
+        have := g.inW (o := workClaimsOff) (n := claimsBytes) (by decide) (by decide) hq
+        have hlo : workBusOff ≤ workClaimsOff := by decide
+        have hhi : workClaimsOff + claimsBytes ≤ workKeccakOff := by decide
         omega))
     · exact hC.chgS g hN hq _ _ _
-  have h2 := hC.ret g hsv hrsp2 hch (L := 40) (lo := 5288) (hi := 224256)
+  have h2 := hC.ret g hsv hrsp2 hch (L := 40) (lo := workBusOff) (hi := workKeccakOff)
     (by decide) (by decide) hR
-  have hch' : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem (Chg m0 40 5288 224256) :=
+  have hch' : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem (Chg m0 40 workBusOff workKeccakOff) :=
     NativeRustcVm.SameOutside.mono hch hR
-  have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 40 5288 224256) :=
+  have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 40 workBusOff workKeccakOff) :=
     (NativeRustcVm.Transcript.SameOutside.trans hs1 hch').mono
       fun _ hq ↦ chg_join (by decide) (by decide) hq
   have hn2 := g.keepFrame hs2 (by decide) (by decide) (by decide) hn
-  have hL2 : LayoutWAt st2.data.dmem (off (reg m0 .r8) 0) L :=
+  have hL2 : LayoutWAt st2.data.dmem (off (reg m0 .r8) workLayoutOff) L :=
     NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by decide) (by decide) (by decide))
   have hood2 := NativeRustcVm.Top.OodAt.of_same hood
     (g.keep hs2 (by decide) (by decide) (by decide))

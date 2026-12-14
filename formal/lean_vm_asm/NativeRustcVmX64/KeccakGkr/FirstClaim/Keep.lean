@@ -63,28 +63,28 @@ variable {inst segment outputWeights : Array EW} {m0 : MachineData}
 /-- A frame word loaded. -/
 theorem load_frame [Labels] {d : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {o : Nat} {w : UInt64} (h : NativeRustcVm.WordAt d.dmem (off (fbA m0) o) w) :
-    (frameEnv m0 d 896 [(argA m0, 32)] vars ret).load 0 o 8 = w.toBitVec :=
+    (frameEnv m0 d 1328 [(argA m0, 16)] vars ret).load 0 o 8 = w.toBitVec :=
   load_of_wordAt h
 
 variable [Labels]
 
 /-- A callee's stack from RSP at the frame's base. -/
 theorem sb_call (h : PreOk inst segment outputWeights m0) {st : MachineData}
-    (hsp : rspOf st = fbA m0) {s : Nat} (hs : s ≤ 256) :
-    (stackBelow st s).toNat = (rspOf m0).toNat - 896 - s := by
+    (hsp : rspOf st = fbA m0) {s : Nat} (hs : s ≤ 296) :
+    (stackBelow st s).toNat = (rspOf m0).toNat - 1328 - s := by
   have := (nums h).r1
   rw [stackBelow_toNat (by rw [hsp, fbA_toNat h]; omega), hsp, fbA_toNat h]
 
 /-- Frame bytes kept by a block's writes at frame offsets `W` they miss. -/
 theorem keep_W (h : PreOk inst segment outputWeights m0) {d₁ d₂ : DataMem} {W : Nat → Prop}
     {o : Nat} {bs : List UInt8}
-    (hs : NativeRustcVm.SameOutside d₁ d₂ (fun q ↦ Touch (fbA m0) (896 + 8) W q))
-    (hle : o + bs.length ≤ 904) (hd : ∀ i < bs.length, ¬ W (o + i))
+    (hs : NativeRustcVm.SameOutside d₁ d₂ (fun q ↦ Touch (fbA m0) (1328 + 8) W q))
+    (hle : o + bs.length ≤ 1336) (hd : ∀ i < bs.length, ¬ W (o + i))
     (hb : NativeRustcVm.BytesAt d₁ (off (fbA m0) o) bs) :
     NativeRustcVm.BytesAt d₂ (off (fbA m0) o) bs :=
   keep_loc hs (fun i hi ⟨j, hj, hW, e⟩ ↦ by
     have e' := NativeRustcVm.Transcript.off_inj (frame_noWrap h.st (by rw [stack_eq]; decide)) hj
-      (show o + i < 896 + 8 by omega) e
+      (show o + i < 1328 + 8 by omega) e
     rw [← e'] at hW
     exact hd i hi hW) hb
 
@@ -93,7 +93,7 @@ theorem keep_fcall (h : PreOk inst segment outputWeights m0) {d₁ d₂ : DataMe
     {o o' n' : Nat} {bs : List UInt8}
     (hs : NativeRustcVm.SameOutside d₁ d₂
       (fun q ↦ NativeRustcVm.InRange (off (fbA m0) o') n' q ∨ Low m0 q))
-    (hle : o + bs.length ≤ 904) (ho' : o' + n' ≤ 904) (hd : o + bs.length ≤ o' ∨ o' + n' ≤ o)
+    (hle : o + bs.length ≤ 1336) (ho' : o' + n' ≤ 1336) (hd : o + bs.length ≤ o' ∨ o' + n' ≤ o)
     (hb : NativeRustcVm.BytesAt d₁ (off (fbA m0) o) bs) :
     NativeRustcVm.BytesAt d₂ (off (fbA m0) o) bs := by
   have h1 := (nums h).r1
@@ -112,9 +112,9 @@ theorem keep_fcall (h : PreOk inst segment outputWeights m0) {d₁ d₂ : DataMe
 theorem keep_in (h : PreOk inst segment outputWeights m0) {d : DataMem}
     (hs : NativeRustcVm.SameOutside m0.dmem d (Out m0)) {a : BitVec 64} {bs : List UInt8}
     (ha : a.toNat + bs.length ≤ 2 ^ 64)
-    (ho : a.toNat + bs.length ≤ (outA m0).toNat ∨ (outA m0).toNat + 776 ≤ a.toNat)
-    (hw : a.toNat + bs.length ≤ (wA m0).toNat ∨ (wA m0).toNat + 25600 ≤ a.toNat)
-    (hk : a.toNat + bs.length ≤ (rspOf m0).toNat - 1152 ∨ (rspOf m0).toNat ≤ a.toNat)
+    (ho : a.toNat + bs.length ≤ (outA m0).toNat ∨ (outA m0).toNat + 1152 ≤ a.toNat)
+    (hw : a.toNat + bs.length ≤ (wA m0).toNat ∨ (wA m0).toNat + 38400 ≤ a.toNat)
+    (hk : a.toNat + bs.length ≤ (rspOf m0).toNat - 1624 ∨ (rspOf m0).toNat ≤ a.toNat)
     (hb : NativeRustcVm.BytesAt m0.dmem a bs) : NativeRustcVm.BytesAt d a bs :=
   bytesAt_congr hb fun i hi ↦ hs _ fun hO ↦ by
     rw [out_iff h, show a + BitVec.ofNat 64 i = off a i from rfl, toNat_off (by omega)] at hO
@@ -123,28 +123,28 @@ theorem keep_in (h : PreOk inst segment outputWeights m0) {d : DataMem}
 /-- **The bit weights kept** where memory changed off them. -/
 theorem w_keep (h : PreOk inst segment outputWeights m0) {d₁ d₂ : DataMem} {f : Nat → EW}
     {R : BitVec 64 → Prop} (hs : NativeRustcVm.SameOutside d₁ d₂ R)
-    (hR : ∀ q, R q → ¬ NativeRustcVm.InRange (wA m0) 25600 q)
+    (hR : ∀ q, R q → ¬ NativeRustcVm.InRange (wA m0) 38400 q)
     (hw : ElemsAt d₁ (wA m0) f 1600) : ElemsAt d₂ (wA m0) f 1600 :=
   hw.keep hs (fun q hq hr ↦ hR q hr hq)
     (by unfold NativeRustcVm.NoWrap; have := (nums h).w; omega)
 
 /-- What the stack holds is not the bit weights'. -/
 theorem stk_w (h : PreOk inst segment outputWeights m0) {R : BitVec 64 → Prop}
-    (hR : ∀ q, R q → Stk m0 q) : ∀ q, R q → ¬ NativeRustcVm.InRange (wA m0) 25600 q :=
+    (hR : ∀ q, R q → Stk m0 q) : ∀ q, R q → ¬ NativeRustcVm.InRange (wA m0) 38400 q :=
   fun q hq hw ↦ w_not_stk h hw (hR q hq)
 
 /-- A frame region's byte is the stack's. -/
-theorem fd_stk (h : PreOk inst segment outputWeights m0) {o n : Nat} (hon : o + n ≤ 896)
+theorem fd_stk (h : PreOk inst segment outputWeights m0) {o n : Nat} (hon : o + n ≤ 1328)
     {q : BitVec 64} (hq : NativeRustcVm.InRange (off (fbA m0) o) n q) : Stk m0 q :=
   frame_stk h (off_in (by
     unfold NativeRustcVm.NoWrap; have := (nums h).r1; have := (nums h).r2
     rw [fbA_toNat h]; omega) hon hq)
 
 /-- The result's bytes `[o, o + n)` as a callee's region. -/
-theorem out_D (h : PreOk inst segment outputWeights m0) {o n : Nat} (ho : o < 776)
-    (hon : o + n ≤ 776) :
+theorem out_D (h : PreOk inst segment outputWeights m0) {o n : Nat} (ho : o < 1152)
+    (hon : o + n ≤ 1152) :
     ∀ q, NativeRustcVm.InRange (off (outA m0) o) n q →
-      Out m0 q ∧ ∀ j, 848 ≤ j → j < 904 → q ≠ off (fbA m0) j := by
+      Out m0 q ∧ ∀ j, 1280 ≤ j → j < 1336 → q ≠ off (fbA m0) j := by
   intro q hq
   have hn := nums h
   have := hn.r1; have := hn.r2; have := hn.o; have := hn.os
@@ -157,10 +157,10 @@ theorem out_D (h : PreOk inst segment outputWeights m0) {o n : Nat} (ho : o < 77
 
 /-- Bytes off the result kept by a change in its bytes `[o', o' + n')`. -/
 theorem keep_offout (h : PreOk inst segment outputWeights m0) {d₁ d₂ : DataMem} {o' n' : Nat}
-    (ho' : o' < 776) (hon' : o' + n' ≤ 776)
+    (ho' : o' < 1152) (hon' : o' + n' ≤ 1152)
     (hs : NativeRustcVm.SameOutside d₁ d₂ (NativeRustcVm.InRange (off (outA m0) o') n'))
     {a : BitVec 64} {bs : List UInt8} (ha : a.toNat + bs.length ≤ 2 ^ 64)
-    (hap : a.toNat + bs.length ≤ (outA m0).toNat ∨ (outA m0).toNat + 776 ≤ a.toNat)
+    (hap : a.toNat + bs.length ≤ (outA m0).toNat ∨ (outA m0).toNat + 1152 ≤ a.toNat)
     (hb : NativeRustcVm.BytesAt d₁ a bs) : NativeRustcVm.BytesAt d₂ a bs :=
   bytesAt_congr hb fun i hi ↦ hs _ fun hq ↦ by
     have := (nums h).o
@@ -171,8 +171,8 @@ theorem keep_offout (h : PreOk inst segment outputWeights m0) {d₁ d₂ : DataM
 
 /-- The result's bytes `[o, o + l)` kept by a change in its bytes `[o', o' + n')`. -/
 theorem keep_outout (h : PreOk inst segment outputWeights m0) {d₁ d₂ : DataMem}
-    {o o' n' : Nat} {bs : List UInt8} (hle : o + bs.length ≤ 776) (ho' : o' < 776)
-    (hon' : o' + n' ≤ 776)
+    {o o' n' : Nat} {bs : List UInt8} (hle : o + bs.length ≤ 1152) (ho' : o' < 1152)
+    (hon' : o' + n' ≤ 1152)
     (hd : o + bs.length ≤ o' ∨ o' + n' ≤ o)
     (hs : NativeRustcVm.SameOutside d₁ d₂ (NativeRustcVm.InRange (off (outA m0) o') n'))
     (hb : NativeRustcVm.BytesAt d₁ (off (outA m0) o) bs) :

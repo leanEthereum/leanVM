@@ -524,6 +524,13 @@ theorem Match.addr (hm : Match env S m) {a : AddrExpr} {x : Sym} (h : S.addr a =
     · cases h
       exact ofInt_rip p.upper (Labels.label l)
     · cases h
+  · rename_i l d
+    split at h
+    · cases h
+      change (BitVec.ofInt 64 (p.upper.toInt + 0 + (Labels.label l + d - p.upper).toInt)).zeroExtend 64 = _
+      rw [ofInt_rip, eval_mkAdd64, eval_lit_toNat, Int64.toBitVec_add]
+      rfl
+    · cases h
   · rename_i l
     split at h
     · cases h

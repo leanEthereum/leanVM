@@ -6,7 +6,7 @@ public import NativeRustcVmArm.Sumcheck.Gkr
 public import NativeRustcVmArm.Sumcheck.Layer
 
 /-!
-# `transcript.rs`'s openings and sumcheck functions on AArch64
+# `transcript.rs`'s sumcheck functions on AArch64
 
 The contracts (`NativeRustcVmArm.Spec.Sumcheck`) met, each given its callees' contracts; their
 axioms checked below.

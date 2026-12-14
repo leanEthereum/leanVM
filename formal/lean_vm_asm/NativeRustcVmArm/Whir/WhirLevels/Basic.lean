@@ -4,13 +4,12 @@ public import NativeRustcVmArm.Whir.WhirLevels.Exec
 public import NativeRustcVmArm.Whir.WhirLevels.Model
 public import NativeRustcVmArm.Whir.WhirLevels.Basis
 public import NativeRustcVmArm.Whir.TFrame
-public import NativeRustcVmArm.Whir.FoldRounds.Basic
 
 /-!
 # `whir_levels`: its frame, its context, its invariants
 
 From the entry `m0` (the `TState` X0, `logN` X1, `laneFolds` X2, the basis X3, the levels X4, their
-count X5, the state X6): the 96-byte frame (`WFr`, X30 and X19 to X28 saved, X29 kept), the
+count X5, the state X6): the 112-byte frame (`WFr`, X30 and X19 to X28 saved, X29 kept), the
 outputs (`outs`: the `WhirW` and the `TState`), the entry's facts (`Ctx`, the levels the ladder
 `ladderW logN rate`), the registers the prologue sets (`Regs`). `Head k`: before level `k`'s fold
 rounds, the run so far the model's; `Mid k`: after them.
@@ -25,8 +24,8 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir LeanVM.Parameters NativeRustcVmArm
 
 /-- The prologue's slots. -/
 def slots : List (Nat × XReg) :=
-  [(0, .X30), (16, .X28), (24, .X27), (32, .X26), (40, .X25), (48, .X24), (56, .X23),
-    (64, .X22), (72, .X21), (80, .X20), (88, .X19)]
+  [(16, .X30), (32, .X28), (40, .X27), (48, .X26), (56, .X25), (64, .X24), (72, .X23),
+    (80, .X22), (88, .X21), (96, .X20), (104, .X19)]
 
 /-- The callee-saved register the function never writes. -/
 def keep : List XReg := [.X29]
@@ -49,7 +48,7 @@ def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
   InRange (pA m0) whirBytes q ∨ InRange (tA m0) tstateBytes q
 
 /-- The frame. -/
-abbrev WFr (m0 st : MachineData) : Prop := Fr m0 96 whirLevelsStack slots keep (outs m0) st
+abbrev WFr (m0 st : MachineData) : Prop := Fr m0 112 whirLevelsStack slots keep (outs m0) st
 
 /-- Level `k` of the ladder `ladderW μ r`. -/
 abbrev lvl (μ r k : Nat) : Whir.Level := ⟨foldAt k, r + 3 * k, qAt μ r k⟩
@@ -59,24 +58,21 @@ abbrev runAll (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
     (m0 : MachineData) : Option (Unit × TState) :=
   (whirLevels (logN m0) (lf m0) b 0 levels ⟨claim, #[], #[]⟩).run s0
 
-/-- The registers the prologue sets: the state, the basis, the `TState`, `laneFolds`, the levels,
-the last level's index, `logN`, the second level, the rounds' offset (the level count in X26 is
-`Head`'s and `Mid`'s). -/
+/-- X19–X25 hold the work area, transcript, basis, lane folds, ladder base,
+last rung index and stack log-size. -/
 structure Regs (m0 : MachineData) (len : Nat) (st : MachineData) : Prop where
   x19 : st.regs.getXReg .X19 = m0.regs.X6
-  x20 : st.regs.getXReg .X20 = m0.regs.X3
-  x21 : st.regs.getXReg .X21 = m0.regs.X0
+  x20 : st.regs.getXReg .X20 = m0.regs.X0
+  x21 : st.regs.getXReg .X21 = m0.regs.X3
   x22 : st.regs.getXReg .X22 = m0.regs.X2
   x23 : st.regs.getXReg .X23 = m0.regs.X4
   x24 : (st.regs.getXReg .X24).toNat = len - 1
   x25 : st.regs.getXReg .X25 = m0.regs.X1
-  x27 : (st.regs.getXReg .X27).toBitVec = m0.regs.X4.toBitVec + 24#64
-  x28 : (st.regs.getXReg .X28).toNat = 61152
 
-/-- X26 at level `k`: the level count, or for the sixth level its address. -/
-def X26Ok (m0 : MachineData) (len k : Nat) (st : MachineData) : Prop :=
-  if k < 5 then (st.regs.getXReg .X26).toNat = len
-  else (st.regs.getXReg .X26).toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 120
+/-- X27 holds the rung count until the sixth rung, when it points at that rung. -/
+def X27Ok (m0 : MachineData) (len k : Nat) (st : MachineData) : Prop :=
+  if k < 5 then (st.regs.getXReg .X27).toNat = len
+  else (st.regs.getXReg .X27).toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 120
 
 section
 variable [Labels]
@@ -94,6 +90,7 @@ structure Ctx (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level
   open0 : OpenOk a s0
   adm : Whir.Admissible (logN m0) rate
   lad : levels = ladderW (logN m0) rate
+  lanes : lf m0 = (levels.head?.map (·.fold)).getD 0
   len : levels.length = m0.regs.X5.toNat
   lvs : LevelsAt m0.dmem (lvA m0) levels
   bw : BasisWAt m0.dmem (bA m0) ba b
@@ -107,7 +104,7 @@ structure Ctx (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level
   bap : BasisApart (bA m0) ba
 
 /-- **Before level `k`'s fold rounds**: the frame, the registers, the `TState` `s` and the state
-`w` (`alphasAt k` `α`s, `2 k` glued claims), room for a root per level left but the last, the
+`w` (`alphasAt k` `α`s, `k` glued slots), room for a root per level left but the last, the
 roots narrow enough to open (`OpenOk`), the run the model's from level `k`. -/
 structure Head (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
     (m0 : MachineData) (k : Nat) (s : TState) (w : WhirStateW) (st : MachineData) : Prop where
@@ -117,33 +114,35 @@ structure Head (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Leve
   ws : WhirStateAt st.dmem (pA m0) w
   lt : k < levels.length
   alphas : w.alphas.size = alphasAt k
-  glued : w.glued.size = 2 * k
+  glued : w.glued.size = k
+  starts : ∀ g ∈ w.glued, g.foldStart ≤ w.alphas.size
   roots : s.roots.size + (levels.length - k) ≤ maxRoots + 1
   openOk : OpenOk a s
   run : runAll s0 levels b claim m0 =
     (whirLevels (logN m0) (lf m0) b k (levels.drop k) w).run s
 
-/-- **After level `k`'s fold rounds**: the `TState` `s`, the state `w` and the rounds `rs`, the run
-the model's `final_level` or `next_level` then the levels after; X26 the level count, or after
-the sixth level's fold rounds the sixth level's address. -/
+/-- **After level `k`'s fold rounds**: X26 holds its starting alpha index. The model
+continues with the suffix starting there, in either `final_level` or `next_level`. -/
 structure Mid (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
-    (m0 : MachineData) (rate k : Nat) (s : TState) (w : WhirStateW) (rs : Array FoldRoundW)
-    (st : MachineData) : Prop where
+    (m0 : MachineData) (rate k : Nat) (s : TState) (w : WhirStateW) (st : MachineData) : Prop where
   fr : WFr m0 st
   regs : Regs m0 levels.length st
-  x26 : X26Ok m0 levels.length k st
+  x26 : (st.regs.getXReg .X26).toNat = alphasAt k
+  x27 : X27Ok m0 levels.length k st
   ts : TStateAt st.dmem (tA m0) a s
-  wa : WhirAt st.dmem (pA m0) w rs
+  wa : WhirAt st.dmem (pA m0) w
   lt : k < levels.length
   alphas : w.alphas.size = alphasAt (k + 1)
-  glued : w.glued.size = 2 * k
+  glued : w.glued.size = k
+  starts : ∀ g ∈ w.glued, g.foldStart ≤ w.alphas.size
   roots : s.roots.size + (levels.length - k) ≤ maxRoots + 1
   openOk : OpenOk a s
   fin : k + 1 = levels.length → runAll s0 levels b claim m0 =
-    (finalLevelM k (lvl (logN m0) rate k) (logN m0 - w.alphas.size) (lf m0) b w rs).run s
+    (finalLevelM k (lvl (logN m0) rate k) (logN m0 - w.alphas.size) (lf m0) b w
+      (w.alphas.extract (alphasAt k) w.alphas.size)).run s
   nxt : k + 1 < levels.length → runAll s0 levels b claim m0 =
     ((nextLevelM k (lvl (logN m0) rate k) (lvl (logN m0) rate (k + 1)) (logN m0 - w.alphas.size)
-      w rs).run s).bind fun p ↦
+      w (w.alphas.extract (alphasAt k) w.alphas.size)).run s).bind fun p ↦
         (whirLevels (logN m0) (lf m0) b (k + 1) (levels.drop (k + 1)) p.1).run p.2
 
 /-- The function's goal. -/
@@ -157,11 +156,11 @@ end
 
 public section
 
-theorem stack_val : whirLevelsStack = 12048 ∧ foldRoundsStack = 944 ∧ nextLevelStack = 11952 ∧
-    finalLevelStack = 6368 := by
+theorem stack_val : whirLevelsStack = 5600 ∧ foldRoundsStack = 1120 ∧ nextLevelStack = 3248 ∧
+    finalLevelStack = 5488 := by
   decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 96 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 112 := by decide
 
 theorem keep_saved : ∀ r ∈ keep, calleeSaved r = true := by decide
 
@@ -179,11 +178,11 @@ variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.L
 
 theorem Ctx.of_pre (h : WhirLevelsPre a s0 levels ba b claim m0) :
     ∃ rate, Ctx a s0 levels ba b claim m0 rate := by
-  obtain ⟨⟨hS, hrc, hro, htok, htro⟩, hts, hroots, hopen, ⟨rate, hlad⟩, hlen, hlvs, hbw, hws, hpo,
+  obtain ⟨⟨hS, hrc, hro, htok, htro⟩, hts, hroots, hopen, ⟨rate, hlad⟩, hlanes, hlen, hlvs, hbw, hws, hpo,
     hlin, hlp, hlt, hbp, hbt, hbap⟩ := h
   by_cases hadm : Whir.Admissible (logN m0) rate
   · rw [ladder_eq hadm, Option.some.injEq] at hlad
-    exact ⟨rate, hS, hrc, hro, htok, htro, hts, hroots, hopen, hadm, hlad.symm, hlen, hlvs, hbw,
+    exact ⟨rate, hS, hrc, hro, htok, htro, hts, hroots, hopen, hadm, hlad.symm, hlanes, hlen, hlvs, hbw,
       hws, hpo,
       hlin, hlp, hlt, hbp, hbt, hbap⟩
   · rw [ladder_none hadm] at hlad
@@ -213,6 +212,20 @@ theorem drop_eq {k : Nat} (h : k < levels.length) :
     levels.drop k = lvl (logN m0) rate k :: levels.drop (k + 1) := by
   rw [drop_cons h, c.getElem h]
 
+
+theorem laneFolds_eq : lf m0 = 6 := by
+  have h := c.drop_eq (k := 0) (by have := c.len_le; omega)
+  rw [List.drop_zero] at h
+  rw [c.lanes, h]
+  rfl
+
+theorem consumed_le {k : Nat} (hk : k < levels.length) : alphasAt (k + 1) ≤ logN m0 :=
+  alphasAt_le c.logN_le.1 (by rw [← c.len_eq]; omega)
+
+theorem rate_lt {k : Nat} (hk : k < levels.length) : rate + 3 * k < 64 := by
+  have hr := (admissible_iff.mp c.adm).2.2.2
+  have hn := c.len_le.2
+  omega
 theorem outs_not_frame {F : Nat} (hF : F ≤ whirLevelsStack) {q : BitVec 64} (hq : outs m0 q) :
     ¬InRange (base m0 F) F q := fun hf ↦ by
   have hs := frame_sub c.hN hF hf

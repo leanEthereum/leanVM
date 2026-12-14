@@ -31,7 +31,7 @@ theorem seed : Spec (label NativeRustcVmArm.Vm.Seed.entryLabel) SeedPre SeedPost
 
 theorem verify : ∀ a bytes, Spec (label NativeRustcVmArm.Vm.Verify.entryLabel) (VerifyPre a bytes)
     (VerifyPost bytes) :=
-  Top.Verify.verify_spec (placed_Verify hP) (seed hP) (verifyExecution hP)
+  Top.Verify.verify_spec (placed_Verify hP) (seed hP) (memcpy hP) (memset hP) (verifyExecution hP)
 
 theorem leanvmVerify : ∀ a bytes words pub, Spec (label NativeRustcVmArm.Vm.LeanvmVerify.entryLabel)
     (LeanvmVerifyPre a bytes words pub) (LeanvmVerifyPost a bytes words pub) :=

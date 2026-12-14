@@ -33,7 +33,7 @@ abbrev S : Nat := stackPointStack
 /-- `out`. -/
 abbrev out (m : MachineData) : BitVec 64 := reg m .r9
 /-- `out`'s bytes. -/
-abbrev outB : Nat := 16 * stackPointOut
+abbrev outB : Nat := 24 * stackPointOut
 /-- The point. -/
 abbrev pt (m : MachineData) : BitVec 64 := reg m .rdx
 /-- Its length. -/
@@ -52,18 +52,18 @@ theorem S_eq : S = 64 := rfl
 /-- The facts of the precondition the blocks use. -/
 structure Facts (m0 : MachineData) : Prop where
   stack : StackOk m0 S
-  pr : Readable m0 (pt m0) (16 * len m0)
-  po : OffStack m0 (pt m0) (16 * len m0) S
+  pr : Readable m0 (pt m0) (24 * len m0)
+  po : OffStack m0 (pt m0) (24 * len m0) S
   or : Readable m0 (out m0) outB
   oo : OffStack m0 (out m0) outB S
-  apart : Apart (out m0) outB (pt m0) (16 * len m0)
+  apart : Apart (out m0) outB (pt m0) (24 * len m0)
   len64 : len m0 < 64
 
 theorem Facts.of_pre {m0 : MachineData} (h : StackPointPre m0) : Facts m0 :=
   ⟨h.1, h.2.1.1, h.2.1.2, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2⟩
 
-theorem Facts.onw {m0 : MachineData} (hF : Facts m0) : (out m0).toNat + 1056 ≤ 2 ^ 64 := hF.or.2
-theorem Facts.pnw {m0 : MachineData} (hF : Facts m0) : (pt m0).toNat + 16 * len m0 ≤ 2 ^ 64 :=
+theorem Facts.onw {m0 : MachineData} (hF : Facts m0) : (out m0).toNat + 1584 ≤ 2 ^ 64 := hF.or.2
+theorem Facts.pnw {m0 : MachineData} (hF : Facts m0) : (pt m0).toNat + 24 * len m0 ≤ 2 ^ 64 :=
   hF.pr.2
 
 /-- The registers the body keeps. -/
@@ -87,7 +87,7 @@ theorem Regs.of {m0 st st' : MachineData} (h : Regs m0 st)
 structure Copy (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   body : Body m0 48 S slots (out m0) outB st
   regs : Regs m0 st
-  rax : reg st .rax = out m0 + BitVec.ofNat 64 (16 * len m0)
+  rax : reg st .rax = out m0 + BitVec.ofNat 64 (24 * len m0)
   le : i ≤ len m0
   copied : EWsAt st.dmem (out m0) ((ptl m0).take i)
 
@@ -105,12 +105,12 @@ theorem Copy.of_block [Labels] {m0 st st' : MachineData} {i : Nat} {env : Env} {
 /-- Element `i` of the point, read in a body. -/
 theorem Facts.elem {m0 st : MachineData} (hF : Facts m0)
     (hb : Body m0 48 S slots (out m0) outB st) {i : Nat} (hi : i < len m0) :
-    ewOf st.dmem (pt m0 + BitVec.ofNat 64 (16 * i)) = (ptl m0)[i]'(by simp; exact hi) := by
+    ewOf st.dmem (pt m0 + BitVec.ofNat 64 (24 * i)) = (ptl m0)[i]'(by simp; exact hi) := by
   rw [elem_of_apart hb.same hF.stack hF.pr.2 hF.po (Arrays.apart_symm hF.apart) hF.or.2 hi]
 
 /-- The copy extended by one element. -/
 theorem copied_succ {d : Mem 64} {a : BitVec 64} {xs : List EW} {i : Nat} (hi : i < xs.length)
-    (h : EWsAt d a (xs.take i)) (he : EWAt d (a + BitVec.ofNat 64 (16 * i)) xs[i]) :
+    (h : EWsAt d a (xs.take i)) (he : EWAt d (a + BitVec.ofNat 64 (24 * i)) xs[i]) :
     EWsAt d a (xs.take (i + 1)) := by
   rw [List.take_succ_eq_append_getElem hi, NativeRustcVm.ewsAt_append_iff,
     NativeRustcVm.ewsAt_singleton_iff, List.length_take, Nat.min_eq_left (by omega)]
@@ -118,33 +118,32 @@ theorem copied_succ {d : Mem 64} {a : BitVec 64} {xs : List EW} {i : Nat} (hi : 
 
 /-- An element, copied by a block from region `2` to region `1` at offset `o`. -/
 theorem copy_el [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
-    {o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[1]? = some (b, sz)) (hle : o + 16 ≤ sz)
+    {o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[1]? = some (b, sz)) (hle : o + 24 ≤ sz)
     (h0 : ∀ i < 8, findWrite 1 (o + i) S.mem = some (.load 2 o 8, i))
-    (h1 : ∀ i < 8, findWrite 1 (o + 8 + i) S.mem = some (.load 2 (o + 8) 8, i)) :
+    (h1 : ∀ i < 8, findWrite 1 (o + 8 + i) S.mem = some (.load 2 (o + 8) 8, i))
+    (h2 : ∀ i < 8, findWrite 1 (o + 16 + i) S.mem = some (.load 2 (o + 16) 8, i)) :
     EWAt m.dmem (b + BitVec.ofNat 64 o) (ewOf env.mem0 (env.base 2 + BitVec.ofNat 64 o)) := by
-  have := Arrays.ewAt_of_writes hm hb hle h0 h1
-  rw [Arrays.eval_load, Arrays.eval_load] at this
-  rw [Arrays.ewOf_loads]
-  exact this
+  have hw := Arrays.ewAt_of_writes hm hb hle h0 h1 h2
+  simpa only [Arrays.eval_load, Arrays.ewOf_loads] using hw
 
-/-- Bytes of `out` below `16 i` stay, when the writes are in `out` from `16 i`. -/
+/-- Bytes of `out` below `24 i` stay, when the writes are in `out` from `24 i`. -/
 theorem copied_keep {d d' : Mem 64} {a : BitVec 64} {xs : List EW} {i L : Nat}
-    (ha : a.toNat + 16 * i + L ≤ 2 ^ 64) (hL : 0 < L) (h : EWsAt d a (xs.take i))
-    (hs : ∀ q, ¬InRange (a + BitVec.ofNat 64 (16 * i)) L q → d'.get? q = d.get? q) :
+    (ha : a.toNat + 24 * i + L ≤ 2 ^ 64) (hL : 0 < L) (h : EWsAt d a (xs.take i))
+    (hs : ∀ q, ¬InRange (a + BitVec.ofNat 64 (24 * i)) L q → d'.get? q = d.get? q) :
     EWsAt d' a (xs.take i) :=
   Arrays.ewsAt_congr h fun j hj ↦ hs _ fun hin ↦ by
-    have hj' : j < 16 * i := by
+    have hj' : j < 24 * i := by
       have := List.length_take_le i xs
       omega
     rw [Sym.inRange_iff (by rw [NativeRustcVm.toNat_add_ofNat (by omega)]; omega),
       NativeRustcVm.toNat_add_ofNat (by omega), NativeRustcVm.toNat_add_ofNat (by omega)] at hin
     omega
 
-/-- The environment of a block copying `l` bytes at `16 i` from the point to `out`. -/
+/-- The environment of a block copying `l` bytes at `24 i` from the point to `out`. -/
 theorem Facts.wf3 {m0 st : MachineData} (hF : Facts m0) (hk : Kept m0.dmem st.dmem) {i l : Nat}
-    (hil : 16 * i + l ≤ 16 * len m0) (hl : 0 < l) :
-    (Env.ofMachine st [(stackBelow m0 48, 48 + 8), (out m0 + BitVec.ofNat 64 (16 * i), l),
-      (pt m0 + BitVec.ofNat 64 (16 * i), l)]).WF := by
+    (hil : 24 * i + l ≤ 24 * len m0) (hl : 0 < l) :
+    (Env.ofMachine st [(stackBelow m0 48, 48 + 8), (out m0 + BitVec.ofNat 64 (24 * i), l),
+      (pt m0 + BitVec.ofNat 64 (24 * i), l)]).WF := by
   have hlen := hF.len64
   have hon := hF.onw
   have hpn := hF.pnw
@@ -153,28 +152,28 @@ theorem Facts.wf3 {m0 st : MachineData} (hF : Facts m0) (hk : Kept m0.dmem st.dm
   have hoo := hF.oo
   have hpo := hF.po
   have hap := hF.apart
-  have hoB : outB = 1056 := rfl
+  have hoB : outB = 1584 := rfl
   unfold OffStack NativeRustcX64.Apart at hoo hpo
   unfold NativeRustcX64.Apart at hap
   rw [hoB] at hoo hap
   rw [Arrays.stackBelow_toNat hS1] at hoo hpo
   simp only [S, stackPointStack, selectorPointStack, Nat.reduceAdd] at hoo hpo hS1 hS2
   have hfb := Arrays.stackBelow_toNat (m := m0) (n := 48) (by omega)
-  have e1 := NativeRustcVm.toNat_add_ofNat (a := out m0) (i := 16 * i) (by omega)
-  have e2 := NativeRustcVm.toNat_add_ofNat (a := pt m0) (i := 16 * i) (by omega)
+  have e1 := NativeRustcVm.toNat_add_ofNat (a := out m0) (i := 24 * i) (by omega)
+  have e2 := NativeRustcVm.toNat_add_ofNat (a := pt m0) (i := 24 * i) (by omega)
   refine Env.wf_of ⟨⟨fun j hj ↦ hk _ (Transcript.frame_mapped hF.stack (by decide) j hj),
       Transcript.frame_noWrap hF.stack (by decide)⟩,
     ⟨fun j hj ↦ by rw [NativeRustcVm.addr_add_add]; exact hk _ (hF.or.1 _ (by rw [hoB]; omega)),
-      show (out m0 + BitVec.ofNat 64 (16 * i)).toNat + l ≤ 2 ^ 64 by rw [e1]; omega⟩,
+      show (out m0 + BitVec.ofNat 64 (24 * i)).toNat + l ≤ 2 ^ 64 by rw [e1]; omega⟩,
     ⟨fun j hj ↦ by rw [NativeRustcVm.addr_add_add]; exact hk _ (hF.pr.1 _ (by omega)),
-      show (pt m0 + BitVec.ofNat 64 (16 * i)).toNat + l ≤ 2 ^ 64 by rw [e2]; omega⟩, trivial⟩
+      show (pt m0 + BitVec.ofNat 64 (24 * i)).toNat + l ≤ 2 ^ 64 by rw [e2]; omega⟩, trivial⟩
     (Transcript.pairwise3 ?_ ?_ ?_)
-  · show NativeRustcX64.Apart (stackBelow m0 48) (48 + 8) (out m0 + BitVec.ofNat 64 (16 * i)) l
+  · show NativeRustcX64.Apart (stackBelow m0 48) (48 + 8) (out m0 + BitVec.ofNat 64 (24 * i)) l
     unfold NativeRustcX64.Apart; rw [hfb, e1]; omega
-  · show NativeRustcX64.Apart (stackBelow m0 48) (48 + 8) (pt m0 + BitVec.ofNat 64 (16 * i)) l
+  · show NativeRustcX64.Apart (stackBelow m0 48) (48 + 8) (pt m0 + BitVec.ofNat 64 (24 * i)) l
     unfold NativeRustcX64.Apart; rw [hfb, e2]; omega
-  · show NativeRustcX64.Apart (out m0 + BitVec.ofNat 64 (16 * i)) l
-      (pt m0 + BitVec.ofNat 64 (16 * i)) l
+  · show NativeRustcX64.Apart (out m0 + BitVec.ofNat 64 (24 * i)) l
+      (pt m0 + BitVec.ofNat 64 (24 * i)) l
     unfold NativeRustcX64.Apart; rw [e1, e2]; omega
 
 /-- **The pair loop's head** `.L5`: `i` elements copied. -/
@@ -183,7 +182,7 @@ structure Pair (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   lt : i + 2 ≤ E m0
   r10 : reg st .r10 = BitVec.ofNat 64 i
   r11 : reg st .r11 = BitVec.ofNat 64 (E m0)
-  r14 : reg st .r14 = BitVec.ofNat 64 (16 * i + 24)
+  r14 : reg st .r14 = BitVec.ofNat 64 (24 * i + 24)
   even : i % 2 = 0
 
 /-- **At `.L8`**: the point copied, the selector's arguments in place. -/
@@ -193,7 +192,7 @@ structure Ready (m0 : MachineData) (st : MachineData) : Prop where
   rdi : reg st .rdi = reg m0 .rdi
   r8 : reg st .r8 = BitVec.ofNat 64 (tl m0)
   rbx : reg st .rbx = BitVec.ofNat 64 (nn m0)
-  rax : reg st .rax = out m0 + BitVec.ofNat 64 (16 * len m0)
+  rax : reg st .rax = out m0 + BitVec.ofNat 64 (24 * len m0)
   copied : EWsAt st.dmem (out m0) (ptl m0)
   fit : nn m0 ≤ 66
 
@@ -332,38 +331,38 @@ theorem stepPair (hp : Placed code k) {m0 : MachineData} (hF : Facts m0)
   have hlen := hF.len64
   have hon := hF.onw
   have hb := hI.copy.body
-  have hwf := hF.wf3 hb.kept (i := i) (l := 32) (by omega) (by omega)
+  have hwf := hF.wf3 hb.kept (i := i) (l := 48) (by omega) (by omega)
   have hm : Match (Env.ofMachine st.data [(stackBelow m0 48, 48 + 8),
-      (out m0 + BitVec.ofNat 64 (16 * i), 32), (pt m0 + BitVec.ofNat 64 (16 * i), 32)]) pairS
+      (out m0 + BitVec.ofNat 64 (24 * i), 48), (pt m0 + BitVec.ofNat 64 (24 * i), 48)]) pairS
       st.data := by
     refine match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial ⟨?_, ?_, trivial⟩
-    · show reg st.data .r9 + reg st.data .r14 = (out m0 + BitVec.ofNat 64 (16 * i)) + BitVec.ofInt 64 24
+    · show reg st.data .r9 + reg st.data .r14 = (out m0 + BitVec.ofNat 64 (24 * i)) + BitVec.ofInt 64 24
       rw [hI.copy.regs.r9, hI.r14, show BitVec.ofInt 64 24 = BitVec.ofNat 64 24 from rfl,
         NativeRustcVm.addr_add_add]
-    · show reg st.data .rdx + reg st.data .r14 = (pt m0 + BitVec.ofNat 64 (16 * i)) + BitVec.ofInt 64 24
+    · show reg st.data .rdx + reg st.data .r14 = (pt m0 + BitVec.ofNat 64 (24 * i)) + BitVec.ofInt 64 24
       rw [hI.copy.regs.rdx, hI.r14, show BitVec.ofInt 64 24 = BitVec.ofNat 64 24 from rfl,
         NativeRustcVm.addr_add_add]
   refine exec_at (infix_of b5_in_code (by simp [b5]) hp) run_b5 hwf nofun hpc hm
     fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hk, hkc, hw, hv0, hv1, hv2, hv3, h14, h10, hzf⟩ := after_eq run_b5 ▸ b5_facts
+  obtain ⟨hk, hkc, hw, hv0, hv1, hv2, hv3, hv4, hv5, h14, h10, hzf⟩ := after_eq run_b5 ▸ b5_facts
   have e1 := regs_eq_of hm hm1 hkc
   have hb1 := body_of_store (r := 1) hb hwf hm hm1 hk le_rfl rfl hw
-    (fun p h ↦ NativeRustcVm.InRange.of_sub h hF.or.2 (by show 16 * i + 32 ≤ 1056; omega))
+    (fun p h ↦ NativeRustcVm.InRange.of_sub h hF.or.2 (by show 24 * i + 48 ≤ 1584; omega))
     (fun p hp ↦ (slots_ok p hp).2)
-  have hws : ∀ q, ¬InRange (out m0 + BitVec.ofNat 64 (16 * i)) 32 q →
+  have hws : ∀ q, ¬InRange (out m0 + BitVec.ofNat 64 (24 * i)) 48 q →
       st1.data.dmem.get? q = st.data.dmem.get? q := fun q hq ↦
     hm1.get?_mem0 hwf fun hW ↦ hq (Arrays.written_region (r := 1) rfl hwf le_rfl hw hW)
   have hl : i + 1 < (ptl m0).length := by simp; omega
-  have w0 := copy_el hm1 (o := 0) rfl (by omega) hv0 hv1
-  have w1 := copy_el hm1 (o := 16) rfl (by omega) hv2 hv3
+  have w0 := copy_el hm1 (o := 0) rfl (by omega) hv0 hv1 hv2
+  have w1 := copy_el hm1 (o := 24) rfl (by omega) hv3 hv4 hv5
   rw [show (Env.ofMachine st.data [(stackBelow m0 48, 48 + 8),
-      (out m0 + BitVec.ofNat 64 (16 * i), 32), (pt m0 + BitVec.ofNat 64 (16 * i), 32)]).base 2 =
-      pt m0 + BitVec.ofNat 64 (16 * i) from rfl, Env.ofMachine_mem0] at w0 w1
+      (out m0 + BitVec.ofNat 64 (24 * i), 48), (pt m0 + BitVec.ofNat 64 (24 * i), 48)]).base 2 =
+      pt m0 + BitVec.ofNat 64 (24 * i) from rfl, Env.ofMachine_mem0] at w0 w1
   rw [BitVec.add_zero, BitVec.add_zero, hF.elem hb (by omega)] at w0
   rw [NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add,
-    show 16 * i + 16 = 16 * (i + 1) by omega, hF.elem hb (by omega)] at w1
+    show 24 * i + 24 = 24 * (i + 1) by omega, hF.elem hb (by omega)] at w1
   have hcop : EWsAt st1.data.dmem (out m0) ((ptl m0).take (i + 2)) := by
-    have h0 := copied_keep (L := 32) (by omega) (by omega)
+    have h0 := copied_keep (L := 48) (by omega) (by omega)
       hI.copy.copied hws
     exact copied_succ hl (copied_succ (by omega) h0 w0) w1
   have hcopy : Copy m0 (i + 2) st1.data :=
@@ -409,57 +408,62 @@ theorem odd (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) (hfit : nn m
   have hS := hF.stack
   have h48 : 48 ≤ S := by decide
   have hwf := hc.body.wf (vars := fun _ ↦ 0) (ret := 0) hS h48
-  refine exec_at (infix_of ((infix_take b7 2).trans b7_in_code (by simp [b7])) (by simp [b7]) hp)
+  refine exec_at (infix_of ((infix_take b7 3).trans b7_in_code (by simp [b7])) (by simp [b7]) hp)
     run_b7a hwf nofun hpc hc.body.mid_match fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hk, hkc, h10⟩ := after_eq run_b7a ▸ b7a_facts
-  have hc1 := hc.of_block hc.body.mid_match hm1 hwf rfl hk hkc
-  have hr10' : reg st1.data .r10 = BitVec.ofNat 64 (16 * (len m0 - 1)) := by
-    rw [show reg st1.data .r10 = _ from hm1.regs .r10 _ h10]
-    rw [Arrays.eval_shl_lit _ (by decide), Arrays.eval_reg]
-    show reg st.data .r10 <<< 4 = _
-    rw [hr10]
+  obtain ⟨hk, hkc, hOff⟩ := after_eq run_b7a ▸ b7a_facts
+  have e1 := regs_eq_of hc.body.mid_match hm1 hkc
+  have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf (mem_of_keepsAll hk)
+  have hOff' : reg st1.data .rcx = BitVec.ofNat 64 (24 * (len m0 - 1)) := by
+    rw [show reg st1.data .rcx = _ from hm1.regs .rcx _ hOff]
+    simp only [oddOffset, Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
+    rw [show st.data.regs.get64 .r10 = reg st.data .r10 from rfl, hr10]
     apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+    simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_add, BitVec.toNat_mul,
+      Nat.shiftLeft_eq, show Width.W64.bits = 64 from rfl, show shiftCount .W64 3#64 = 3 from rfl]
     omega
   simp only [PcOk] at hpc1
-  -- `b7b`
-  have hb1 := hc1.body
-  have hwf2 := hF.wf3 hb1.kept (i := len m0 - 1) (l := 16) (by omega) (by omega)
+  let hb1 := hc.body.of_block hc.body.mid_match hm1 hwf rfl hk
+  have hwf2 := hF.wf3 hb1.kept (i := len m0 - 1) (l := 24) (by omega) (by omega)
   have hm2 : Match (Env.ofMachine st1.data [(stackBelow m0 48, 48 + 8),
-      (out m0 + BitVec.ofNat 64 (16 * (len m0 - 1)), 16),
-      (pt m0 + BitVec.ofNat 64 (16 * (len m0 - 1)), 16)]) oneS st1.data := by
+      (out m0 + BitVec.ofNat 64 (24 * (len m0 - 1)), 24),
+      (pt m0 + BitVec.ofNat 64 (24 * (len m0 - 1)), 24)]) oneS st1.data := by
     refine match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hb1.rsp, trivial⟩ trivial trivial ⟨?_, ?_, trivial⟩
-    · show reg st1.data .r9 + reg st1.data .r10 = _ + BitVec.ofInt 64 0
-      rw [hc1.regs.r9, hr10', Transcript.ofInt_zero64, BitVec.add_zero]
+    · show reg st1.data .r9 + reg st1.data .rcx = _ + BitVec.ofInt 64 0
+      rw [e1 .r9 (by simp), hc.regs.r9, hOff', Transcript.ofInt_zero64, BitVec.add_zero]
       rfl
-    · show reg st1.data .rdx + reg st1.data .r10 = _ + BitVec.ofInt 64 0
-      rw [hc1.regs.rdx, hr10', Transcript.ofInt_zero64, BitVec.add_zero]
+    · show reg st1.data .rdx + reg st1.data .rcx = _ + BitVec.ofInt 64 0
+      rw [e1 .rdx (by simp), hc.regs.rdx, hOff', Transcript.ofInt_zero64, BitVec.add_zero]
       rfl
-  have hl7 : (b7.take 2).length = 2 := rfl
-  refine exec_at (infix_of ((infix_drop b7 2).trans b7_in_code (by simp [b7])) (by simp [b7]) hp)
+  have hl7 : (b7.take 3).length = 3 := rfl
+  refine exec_at (infix_of ((infix_drop b7 3).trans b7_in_code (by simp [b7])) (by simp [b7]) hp)
     run_b7b hwf2 nofun (hpc1.trans (congrArg Host.addrOf (by omega))) hm2 fun st2 hm3 hpc2 ↦ ?_
-  obtain ⟨hk2, hkr, hw, hv0, hv1⟩ := after_eq run_b7b ▸ b7b_facts
+  obtain ⟨hk2, hkr, hw, hv0, hv1, hv2⟩ := after_eq run_b7b ▸ b7b_facts
   have e2 := regs_eq_of hm2 hm3 hkr
   have hb2 := body_of_store (r := 1) hb1 hwf2 hm2 hm3 hk2 le_rfl rfl hw
-    (fun p h ↦ NativeRustcVm.InRange.of_sub h hF.or.2 (by show 16 * (len m0 - 1) + 16 ≤ 1056; omega))
+    (fun p h ↦ NativeRustcVm.InRange.of_sub h hF.or.2 (by show 24 * (len m0 - 1) + 24 ≤ 1584; omega))
     (fun p hp ↦ (slots_ok p hp).2)
-  have hws : ∀ q, ¬InRange (out m0 + BitVec.ofNat 64 (16 * (len m0 - 1))) 16 q →
+  have hws : ∀ q, ¬InRange (out m0 + BitVec.ofNat 64 (24 * (len m0 - 1))) 24 q →
       st2.data.dmem.get? q = st1.data.dmem.get? q := fun q hq ↦
     hm3.get?_mem0 hwf2 fun hW ↦ hq (Arrays.written_region (r := 1) rfl hwf2 le_rfl hw hW)
-  have w0 := copy_el hm3 (o := 0) rfl (by omega) hv0 hv1
+  have w0 := copy_el hm3 (o := 0) rfl (by omega) hv0 hv1 hv2
   rw [show (Env.ofMachine st1.data [(stackBelow m0 48, 48 + 8),
-      (out m0 + BitVec.ofNat 64 (16 * (len m0 - 1)), 16),
-      (pt m0 + BitVec.ofNat 64 (16 * (len m0 - 1)), 16)]).base 2 =
-      pt m0 + BitVec.ofNat 64 (16 * (len m0 - 1)) from rfl, Env.ofMachine_mem0,
+      (out m0 + BitVec.ofNat 64 (24 * (len m0 - 1)), 24),
+      (pt m0 + BitVec.ofNat 64 (24 * (len m0 - 1)), 24)]).base 2 =
+      pt m0 + BitVec.ofNat 64 (24 * (len m0 - 1)) from rfl, Env.ofMachine_mem0,
     BitVec.add_zero, BitVec.add_zero, hF.elem hb1 (by omega)] at w0
   have hcop : EWsAt st2.data.dmem (out m0) ((ptl m0).take (len m0)) := by
-    have h0 := copied_keep (L := 16) (by omega) (by omega) hc1.copied hws
+    have h0 := copied_keep (L := 24) (by omega) (by omega)
+      (show EWsAt st1.data.dmem (out m0) ((ptl m0).take (len m0 - 1)) by rw [hd1]; exact hc.copied) hws
     have := copied_succ (by simp; omega) h0 w0
     rwa [Nat.sub_add_cancel hl] at this
   simp only [PcOk] at hpc2
-  refine .done _ ⟨hpc2.trans (congrArg Host.addrOf (by have hn := NativeRustcVmX64.Vm.StackPoint.b7_next; have hl := NativeRustcVmX64.Vm.StackPoint.b7_length; simp only [NativeRustcVmX64.Vm.StackPoint.b7Length] at hl; simp only [List.length_drop]; omega)), ⟨hb2, (e2 .rsi (by simp)).trans hc1.regs.rsi, (e2 .rdi (by simp)).trans hc1.regs.rdi,
-    (e2 .r8 (by simp)).trans hc1.regs.r8, (e2 .rbx (by simp)).trans hc1.regs.rbx,
-    (e2 .rax (by simp)).trans hc1.rax, by rwa [List.take_of_length_le (by simp)] at hcop, hfit⟩⟩
+  refine .done _ ⟨hpc2.trans (congrArg Host.addrOf (by have hn := NativeRustcVmX64.Vm.StackPoint.b7_next; have hl := NativeRustcVmX64.Vm.StackPoint.b7_length; simp only [NativeRustcVmX64.Vm.StackPoint.b7Length] at hl; simp only [List.length_drop]; omega)),
+    ⟨hb2, (e2 .rsi (by simp)).trans ((e1 .rsi (by simp)).trans hc.regs.rsi),
+      (e2 .rdi (by simp)).trans ((e1 .rdi (by simp)).trans hc.regs.rdi),
+      (e2 .r8 (by simp)).trans ((e1 .r8 (by simp)).trans hc.regs.r8),
+      (e2 .rbx (by simp)).trans ((e1 .rbx (by simp)).trans hc.regs.rbx),
+      (e2 .rax (by simp)).trans ((e1 .rax (by simp)).trans hc.rax),
+      by rwa [List.take_of_length_le (by simp)] at hcop, hfit⟩⟩
 
 /-- `stack_point`'s postcondition, reached. -/
 abbrev Post (m0 : MachineData) (s : MachineState) : Prop :=
@@ -522,7 +526,7 @@ theorem tail (hp : Placed code k)
     rw [hm1.regs .rsp _ hsp]
     simp [Sym.eval]
   have hk1 : Kept m0.dmem st1.data.dmem := fun p h ↦ hm1.kept hwf p (hb.kept p h)
-  have hrsi : reg st1.data .rsi = out m0 + BitVec.ofNat 64 (16 * len m0) :=
+  have hrsi : reg st1.data .rsi = out m0 + BitVec.ofNat 64 (24 * len m0) :=
     (hm1.regs .rsi _ hsi).trans hR.rax
   have hrdx : reg st1.data .rdx = BitVec.ofNat 64 (tl m0) := (hm1.regs .rdx _ hdx).trans hR.r8
   have hrdi : (reg st1.data .rdi).toNat = (reg m0 .rsi).toNat >>> (reg m0 .rdi).toNat := by
@@ -534,15 +538,15 @@ theorem tail (hp : Placed code k)
     rw [h1, h2]
   have htl : (reg st1.data .rdx).toNat = tl m0 := by
     rw [hrdx, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
-  have hoB : outB = 1056 := rfl
-  have e3 := NativeRustcVm.toNat_add_ofNat (a := out m0) (i := 16 * len m0) (by omega)
+  have hoB : outB = 1584 := rfl
+  have e3 := NativeRustcVm.toNat_add_ofNat (a := out m0) (i := 24 * len m0) (by omega)
   have hpre : SelectorPointPre st1.data := by
     refine ⟨Transcript.stackOk_callee hS hk1 hrsp1 (by decide), ?_, ?_⟩
     · rw [hrsi, htl]
       exact ⟨fun j hj ↦ by rw [NativeRustcVm.addr_add_add]; exact hk1 _ (hF.or.1 _ (by rw [hoB]; omega)),
-        show (out m0 + BitVec.ofNat 64 (16 * len m0)).toNat + 16 * tl m0 ≤ 2 ^ 64 by rw [e3]; omega⟩
+        show (out m0 + BitVec.ofNat 64 (24 * len m0)).toNat + 24 * tl m0 ≤ 2 ^ 64 by rw [e3]; omega⟩
     · have ha := Transcript.apart_callee hF.oo hrsp1 hS1 (n' := 16) (by decide)
-      show NativeRustcX64.Apart (reg st1.data .rsi) (16 * (reg st1.data .rdx).toNat)
+      show NativeRustcX64.Apart (reg st1.data .rsi) (24 * (reg st1.data .rdx).toNat)
         (stackBelow st1.data 16) (16 + 8)
       rw [hrsi, htl]
       unfold NativeRustcX64.Apart
@@ -552,7 +556,7 @@ theorem tail (hp : Placed code k)
   obtain ⟨hsel2, hch, hsv⟩ := hpost
   rw [hrsi, htl, hrdi] at hsel2
   rw [hrsi, htl] at hch
-  have hsub : ∀ p, InRange (out m0 + BitVec.ofNat 64 (16 * len m0)) (16 * tl m0) p →
+  have hsub : ∀ p, InRange (out m0 + BitVec.ofNat 64 (24 * len m0)) (24 * tl m0) p →
       InRange (out m0) outB p := fun p h ↦
     NativeRustcVm.InRange.of_sub h hF.or.2 (by rw [hoB]; omega)
   have hoa : ∀ p, InRange (out m0) outB p → ¬InRange (stackBelow m0 S) S p := by
@@ -747,13 +751,13 @@ theorem stackPoint_spec (hp : Placed code k)
     have hc1 : Copy m0 0 st1.data := by
       refine ⟨hb0.of_block hb0.mid_match hm1 hwf0 rfl hk1, hr.of fun r hr' ↦ e1 r hr', ?_,
         Nat.zero_le _, by simpa using NativeRustcVm.ewsAt_nil _ _⟩
-      rw [show reg st1.data .rax = _ from hm1.regs .rax _ hax1, Arrays.eval_add,
-        Arrays.eval_shl_lit _ (by decide), Arrays.eval_reg, Arrays.eval_reg]
-      show reg st0.data .r9 + reg st0.data .rcx <<< 4 = _
-      rw [hr.r9, hr.rcx]
+      rw [show reg st1.data .rax = _ from hm1.regs .rax _ hax1]
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
+      rw [show st0.data.regs.get64 .r9 = reg st0.data .r9 from rfl, show st0.data.regs.get64 .rcx = reg st0.data .rcx from rfl,
+        hr.r9, hr.rcx]
       congr 1
       apply BitVec.eq_of_toNat_eq
-      simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+      simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, show Width.W64.bits = 64 from rfl]
       have : len m0 = (reg m0 .rcx).toNat := rfl
       omega
     simp only [PcOk] at hpc2

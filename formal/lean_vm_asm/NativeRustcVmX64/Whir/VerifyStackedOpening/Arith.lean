@@ -6,7 +6,7 @@ public import NativeRustcVmX64.Whir.VerifyStackedOpening.Exec
 /-!
 # `verify_stacked_opening`: the values its blocks compute (x86-64)
 
-The comparisons with `193` (`ja`/`jbe` on a column), the `present` bit `setne` leaves
+The comparisons with `200` (`ja`/`jbe` on a column), the `present` bit `setne` leaves
 (`eval_bit`), the placement's index `24 c` (`toNat_idx`), the equality `je` tests
 (`eval_eq64`).
 -/
@@ -35,38 +35,38 @@ variable [Labels] {env : Env}
 theorem eval_add64 (x y : Sym) : (Sym.bin .add .W64 x y).eval env = x.eval env + y.eval env := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
 
-/-- `ja` after `cmp $193`: above `193`. -/
-theorem eval_gt193 (X : Sym) :
-    (SBool.and (.not (.cmp .ult .W64 X (.lit 193))) (.not (.cmp .eq .W64 X (.lit 193)))).eval env =
-      decide (193 < (X.eval env).toNat) := by
+/-- `ja` after `cmp $200`: above `200`. -/
+theorem eval_gt200 (X : Sym) :
+    (SBool.and (.not (.cmp .ult .W64 X (.lit 200))) (.not (.cmp .eq .W64 X (.lit 200)))).eval env =
+      decide (200 < (X.eval env).toNat) := by
   simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval]
   generalize X.eval env = x
   rw [Bool.eq_iff_iff]
   simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true, BitVec.ult, beq_eq_false_iff_ne,
     ne_eq, decide_eq_true_eq, decide_eq_false_iff_not, Nat.not_lt]
-  rw [BitVec.toNat_ofNat, show (193 : Nat) % 2 ^ Width.W64.bits = 193 from rfl]
+  rw [BitVec.toNat_ofNat, show (200 : Nat) % 2 ^ Width.W64.bits = 200 from rfl]
   constructor
   · rintro ⟨h1, h2⟩
-    have : x.toNat ≠ 193 := fun h ↦ h2 (BitVec.eq_of_toNat_eq (by rw [h]; rfl))
+    have : x.toNat ≠ 200 := fun h ↦ h2 (BitVec.eq_of_toNat_eq (by rw [h]; rfl))
     omega
   · intro h
     exact ⟨by omega, fun he ↦ by rw [he] at h; simp at h⟩
 
-/-- `jbe` after `cmp $193`: at most `193`. -/
-theorem eval_le193 (X : Sym) :
-    (SBool.or (.cmp .ult .W64 X (.lit 193)) (.cmp .eq .W64 X (.lit 193))).eval env =
-      decide ((X.eval env).toNat ≤ 193) := by
+/-- `jbe` after `cmp $200`: at most `200`. -/
+theorem eval_le200 (X : Sym) :
+    (SBool.or (.cmp .ult .W64 X (.lit 200)) (.cmp .eq .W64 X (.lit 200))).eval env =
+      decide ((X.eval env).toNat ≤ 200) := by
   simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval]
   generalize X.eval env = x
   rw [Bool.eq_iff_iff]
   simp only [Bool.or_eq_true, BitVec.ult, decide_eq_true_eq, beq_iff_eq]
-  rw [BitVec.toNat_ofNat, show (193 : Nat) % 2 ^ Width.W64.bits = 193 from rfl]
+  rw [BitVec.toNat_ofNat, show (200 : Nat) % 2 ^ Width.W64.bits = 200 from rfl]
   constructor
   · rintro (h | h)
     · omega
     · rw [h]; decide
   · intro h
-    by_cases he : x.toNat = 193
+    by_cases he : x.toNat = 200
     · exact .inr (BitVec.eq_of_toNat_eq (by rw [he]; rfl))
     · exact .inl (by omega)
 
@@ -185,7 +185,7 @@ theorem shl4_toNat' (x : BitVec 64) (h : x.toNat < 2 ^ 60) : (x <<< 4).toNat = 1
   omega
 
 omit [Labels] in
-/-- `movl %r15d, %edx; andl $254, %edx`: the count rounded down to even, for a count up to `160`. -/
+/-- `movl %ebp, %edx; andl $254, %edx`: the count rounded down to even, for a count up to `160`. -/
 theorem and254 : ∀ n < 161,
     (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 n)) (BitVec.ofNat 64 254)).toNat =
       2 * (n / 2) := by

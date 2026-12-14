@@ -1,225 +1,343 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.Kmul.Names
-public import NativeRustcVmArm.Code.Vm.NovelEval.Names
 public import NativeRustcVmArm.Whir.NovelEval.Inner
+public meta import Lean
 
-/-!
-# `novel_eval`'s doubling loop
-
-A turn (`outer_step`) from the head `b4` after `j` values (`OInv`): with no value left it goes to
-`b9` (`Mid`); else `b5` loads value `j` and starts the inner loop (`inner_step`, by `Sym.loop`),
-which writes the products after the basis; `b8` doubles the size and moves to the next value, back
-to `b4` while the basis is shorter than the coefficients, else to `b9` (the model's later steps
-keep the basis, `novelPre_stable`).
--/
+/-! The compiler duplicates the five potential doublings. The dataflow checker proves
+that every taken exit contains the model prefix; the branch guards prove the model
+would not grow it further. -/
 
 namespace NativeRustcVmArm.Whir.NovelEval
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.NovelEval NativeVm.Model
-open NativeRustcVm.Whir NativeRustcArm
+open NativeRustcVm.Whir
+
+private def shape : Nat → Array BasisExpr
+  | 0 => #[.lit 1]
+  | j + 1 => shape j ++ (shape j).map (fun p ↦ .mul p (.what j))
+
+private theorem shape_size (j : Nat) : (shape j).size = 2 ^ j := by
+  induction j with
+  | zero => rfl
+  | succ j ih => simp [shape, ih, Nat.pow_succ]; omega
+
+private theorem shape_eval {m0 : MachineData} {j : Nat} (hj : j ≤ wn m0)
+    (hc : ∀ i < j, 2 ^ i < cnt m0) : (shape j).map (BasisExpr.eval m0) = basisOf m0 j := by
+  induction j with
+  | zero => simp [shape, basisOf, novelPre_zero, BasisExpr.eval]
+  | succ j ih =>
+    have he := ih (by omega) (fun i hi ↦ hc i (by omega))
+    have hsize : (basisOf m0 j).size = 2 ^ j := by rw [← he, Array.size_map, shape_size]
+    rw [basisOf_succ m0 (j := j) (by omega) (hsize ▸ hc j (by omega)), shape, Array.map_append,
+      ← he, Array.map_map, Array.map_map]
+    rfl
+
+private theorem stable_shape {m0 : MachineData} {j : Nat} (hj : j ≤ wn m0)
+    (hc : ∀ i < j, 2 ^ i < cnt m0) (hstop : wn m0 = j ∨ cnt m0 ≤ 2 ^ j) :
+    (shape j).map (BasisExpr.eval m0) = basisOf m0 (wn m0) := by
+  have he := shape_eval hj hc
+  rcases hstop with h | h
+  · rwa [h]
+  · have hs : (basisOf m0 j).size = 2 ^ j := by rw [← he, Array.size_map, shape_size]
+    exact he.trans ((novelPre_stable (whatOf m0) (hs ▸ h) (wn m0) hj).symm)
+
+private theorem guard_prefix {m0 : MachineData} {j : Nat} (h : 2 ^ j < cnt m0) :
+    ∀ i < j + 1, 2 ^ i < cnt m0 := fun i hi ↦
+  (Nat.pow_le_pow_right (by decide : 0 < 2) (by omega : i ≤ j)).trans_lt h
+
+private theorem basis_mid {m0 st : MachineData} {V : BasisView} {j : Nat}
+    (hfr : NFrame m0 st) (hf : BasisFit m0 st V) (hj : j ≤ wn m0)
+    (hc : ∀ i < j, 2 ^ i < cnt m0) (hstop : wn m0 = j ∨ cnt m0 ≤ 2 ^ j)
+    (h19 : V.reg .X19 = some (.arg .X0)) (h20 : V.reg .X20 = some (.arg .X1))
+    (h21 : V.reg .X21 = some (.arg .X2))
+    (hw : ∀ i (hi : i < (shape j).size), V.word (80 + 8 * i) = some ((shape j)[i]'hi)) :
+    Mid m0 st := by
+  refine ⟨hfr, ⟨hf.reg .X19 _ h19, hf.reg .X20 _ h20, hf.reg .X21 _ h21⟩, ?_⟩
+  unfold BasisAt
+  rw [← stable_shape hj hc hstop]
+  apply NativeRustcVm.wordsAt_iff.mpr
+  intro i hi
+  have hi' : i < (shape j).size := by simpa using hi
+  rw [addr_add, Array.getElem_toList, Array.getElem_map]
+  exact (hf.word _ _ (hw i hi')).2
+
+private theorem basis_pc [Host] {k : Nat} {m0 : MachineData} {s : MachineState} {V : BasisView}
+    {j : Nat} (hfr : NFrame m0 s.data) (hf : BasisFit m0 s.data V) (hj : j ≤ wn m0)
+    (hc : ∀ i < j, 2 ^ i < cnt m0) (hstop : wn m0 = j ∨ cnt m0 ≤ 2 ^ j)
+    (h19 : V.reg .X19 = some (.arg .X0)) (h20 : V.reg .X20 = some (.arg .X1))
+    (h21 : V.reg .X21 = some (.arg .X2))
+    (hw : ∀ i (hi : i < (shape j).size), V.word (80 + 8 * i) = some ((shape j)[i]'hi))
+    (hj5 : j ≤ 5) (h8 : V.reg .X8 = some (.lit (2 ^ j : Nat).toUInt64)) (hp : s.pc = Host.addrOf (k + b8Offset))
+    (hpos : 0 < cnt m0) : BasisExit k m0 s := by
+  refine ⟨basis_mid hfr hf hj hc hstop h19 h20 h21 hw, .inl ⟨hp, ?_, hpos⟩⟩
+  have e := hf.reg .X8 _ h8
+  change s.data.regs.X8 = _ at e
+  rw [e, BasisExpr.eval, ← stable_shape hj hc hstop, Array.size_map, shape_size]
+  exact natCast_toUInt64_toNat ((Nat.pow_le_pow_right (by decide : 0 < 2) hj5).trans_lt (by decide))
+
+private theorem basis_pc_one [Host] {k : Nat} {m0 : MachineData} {s : MachineState} {V : BasisView}
+    (hfr : NFrame m0 s.data) (hf : BasisFit m0 s.data V) (hstop : wn m0 = 0 ∨ cnt m0 ≤ 1)
+    (h19 : V.reg .X19 = some (.arg .X0)) (h20 : V.reg .X20 = some (.arg .X1))
+    (h21 : V.reg .X21 = some (.arg .X2)) (hw : V.word 80 = some (.lit 1))
+    (hp : s.pc = Host.addrOf (k + b10Offset)) : BasisExit k m0 s := by
+  have hj : 0 ≤ wn m0 := Nat.zero_le _
+  have hc : ∀ i < 0, 2 ^ i < cnt m0 := fun _ h ↦ False.elim (Nat.not_lt_zero _ h)
+  refine ⟨basis_mid hfr hf hj hc hstop h19 h20 h21 ?_, .inr ⟨hp, ?_⟩⟩
+  · intro i hi
+    have h0 : i = 0 := by simpa [shape] using hi
+    subst i; exact hw
+  · rw [← stable_shape hj hc hstop, Array.size_map, shape_size]; rfl
+
+/-- Snapshot the live inputs of the last doubling. The low frame words are spills of
+basis entries 14 down to 7, then entry 4; the 16-word basis starts at byte 80. -/
+private def finalInputs : BasisView where
+  reg
+    | .X0 => (shape 4)[15]?
+    | .X19 => some (.arg .X0)
+    | .X20 => some (.arg .X1)
+    | .X21 => some (.arg .X2)
+    | .X22 => some (.arg .X3)
+    | .X24 => (shape 4)[1]?
+    | .X25 => (shape 4)[2]?
+    | .X26 => (shape 4)[3]?
+    | .X28 => (shape 4)[5]?
+    | .X29 => (shape 4)[6]?
+    | _ => none
+  word o := if o % 8 = 0 ∧ o / 8 < 26 then
+    ((#[none] ++ (#[14, 13, 12, 11, 10, 9, 8, 7, 4].map (fun i ↦ (shape 4)[i]?)) ++
+      (shape 4).map some)[o / 8]?).join
+    else none
+
+private theorem cache_final_inputs {m0 st : MachineData} {V : BasisView} (hf : BasisFit m0 st V)
+    (hr : ∀ r, finalInputs.reg r = none ∨ finalInputs.reg r = V.reg r)
+    (hw : ∀ i < 26, finalInputs.word (8 * i) = V.word (8 * i)) :
+    BasisFit m0 st finalInputs := by
+  constructor
+  · intro r e he
+    rcases hr r with h | h
+    · rw [h] at he; contradiction
+    · exact hf.reg r e (h ▸ he)
+  · intro o e he
+    have he' := he
+    simp only [finalInputs] at he'
+    split at he'
+    next ho =>
+      have hz : o = 8 * (o / 8) := by omega
+      have h := hw (o / 8) ho.2
+      rw [← hz] at h
+      exact hf.word o e (h ▸ he)
+    next => contradiction
+
+open Lean in
+macro "nv_block " n:num : tactic => do
+  let b := n.getNat
+  let inf := mkIdent (Name.mkSimple ("b" ++ toString b ++ "_in_code"))
+  let run := mkIdent (Name.mkSimple ("run_basis" ++ toString b))
+  let writes := mkIdent (Name.mkSimple ("basis" ++ toString b ++ "_writes"))
+  let id := fun name ↦ mkIdent (Name.mkSimple name)
+  let hp := id "hp"; let hpre := id "hpre"; let hfr := id "hfr"; let hf := id "hf"
+  let hpc := id "hpc"; let st := id "st"
+  -- The only indexed load in a basis block is its stage's scalar.
+  `(tactic|
+    refine basis_block $hpre $hfr $hf (List.IsInfixAt.trans $inf ($hp).1 (List.cons_ne_nil _ _))
+      $run $writes $hpc (by intro i hi; simp at hi <;> subst i <;> omega)
+      (by intro hi; first | contradiction | rfl) fun $st $hfr $hf $hpc ↦ ?_)
+
+open Lean in
+macro "nv_mul " b:num : tactic => do
+  let id := fun name ↦ mkIdent (Name.mkSimple name)
+  let hpre := id "hpre"; let hfr := id "hfr"; let hf := id "hf"
+  let hpc := id "hpc"; let st := id "st"; let hkmul := id "hkmul"
+  `(tactic| (nv_block $b; refine basis_call $hpre $hfr $hf $hkmul $hpc fun $st $hfr $hf $hpc ↦ ?_))
+
+macro "nv_branch " loc:Lean.Parser.Tactic.location : tactic => `(tactic|
+  (simp only [PcOk] $loc; sym_simp $loc;
+   simp only [Env.ofMachine_regs, bv_beq_toNat, bv_ult_toNat, BitVec.toNat_ofNat, Nat.zero_mod,
+      Nat.one_mod, show 2 % 2 ^ 64 = 2 from rfl, show 3 % 2 ^ 64 = 3 from rfl,
+      show 4 % 2 ^ 64 = 4 from rfl, show 5 % 2 ^ 64 = 5 from rfl,
+      show 9 % 2 ^ 64 = 9 from rfl, show 16 % 2 ^ 64 = 16 from rfl] $loc))
+
+private theorem reg_count {m0 st : MachineData} {V : BasisView} (hf : BasisFit m0 st V)
+    (h : V.reg .X21 = some (.arg .X2)) : (st.regs.getXReg .X21).toBitVec.toNat = cnt m0 :=
+  congrArg UInt64.toNat (hf.reg .X21 _ h)
+
+private theorem reg_what {m0 st : MachineData} {V : BasisView} (hf : BasisFit m0 st V)
+    (h : V.reg .X23 = some (.arg .X4)) : (st.regs.getXReg .X23).toBitVec.toNat = wn m0 :=
+  congrArg UInt64.toNat (hf.reg .X23 _ h)
 
 public section
 
-/-- `lsl x, x, #1`. -/
-theorem lsl1_toNat (x : BitVec 64) :
-    (evalUBFM (w := RegWidth.W64) x 63 62).toNat = x.toNat * 2 % 2 ^ 64 := by
-  have := x.isLt
-  simp [evalUBFM, RegWidth.bits, BitVec.take, BitVec.extractLsb'_toNat, Nat.shiftLeft_eq]
-  omega
-
-/-- The `What`s' end is apart from every value before it. -/
-theorem what_ne {m0 : MachineData} (hpre : NovelEvalPre m0) {j : Nat} (hj : j < wn m0) :
-    (m0.regs.X3.toBitVec + BitVec.ofNat 64 (8 * j)).toNat ≠
-      (m0.regs.X3.toBitVec + BitVec.ofNat 64 (8 * wn m0)).toNat := by
-  obtain ⟨hS, -, ⟨⟨-, hnw⟩, hoff⟩, -⟩ := hpre
-  have hsp : novelEvalStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hst : (stackBelow m0 novelEvalStack).toNat = m0.regs.SP.toBitVec.toNat - novelEvalStack :=
-    toNat_sub_ofNat hsp
-  unfold OffStack Apart at hoff
-  unfold NoWrap at hnw
-  have h1 := m0.regs.SP.toBitVec.isLt
-  have hw : wn m0 = m0.regs.X4.toNat := rfl
-  have he : novelEvalStack = 1232 := rfl
-  rw [hst, he] at hoff
-  have hsp' : 1232 ≤ m0.regs.SP.toBitVec.toNat := hsp
-  rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-  rw [← hw] at hnw hoff
-  omega
-
 variable [Host] {k : Nat}
 
-/-- **A turn of the doubling loop.** -/
-theorem outer_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
-    {m0 : MachineData} (hpre : NovelEvalPre m0) (hc : cnt m0 ≤ 64) {j : Nat}
-    {st : MachineData} (hI : OInv m0 j st) :
-    Eventually (step1 Host.exe)
-      (fun s ↦ (Mid m0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.NovelEval.b9Offset)) ∨
-        (OInv m0 (j + 1) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.NovelEval.b4Offset)))
-      ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.NovelEval.b4Offset)⟩ := by
-  have hS : StackOk m0 novelEvalStack := hpre.1
-  have hwin := hpre.2.2.1
-  have hfr := hI.fr
-  have hl7 : Labels.label NativeRustcVmArm.Vm.NovelEval.label_7 = Host.addrOf (k + NativeRustcVmArm.Vm.NovelEval.b9Offset) := hp.label (j := NativeRustcVmArm.Vm.NovelEval.b9Offset) NativeRustcVmArm.Vm.NovelEval.label_7_at
-  have hl3 : Labels.label NativeRustcVmArm.Vm.NovelEval.label_3 = Host.addrOf (k + NativeRustcVmArm.Vm.NovelEval.b4Offset) := hp.label (j := NativeRustcVmArm.Vm.NovelEval.b4Offset) NativeRustcVmArm.Vm.NovelEval.label_3_at
-  -- `b4`: any value left?
-  have hk4 : b4.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.NovelEval.b4Offset) := b4_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_then hk4 run_b4 (Env.wf_nil _) (match_nil _) fun s1 hm1 hpc1 ↦ ?_
-  have hb4 := after_eq run_b4 ▸ regs_keeps b4 (.tail _ (.tail _ (.head _)))
-  have hfr1 := hfr.of_regs (match_nil _) hm1 (Env.wf_nil _) rfl hb4.1 hb4.2
-  have hd1 : s1.data.dmem = st.dmem := hm1.dmem_eq (Env.wf_nil _) hb4.2
-  have e1 : ∀ r, s1.data.regs.getXReg r = st.regs.getXReg r := fun r ↦
-    Match.reg_eq (match_nil _) hm1 (r := r) (v := .reg r) (by cases r <;> rfl)
-      (by cases r <;> rfl)
-  have rg1 : Regs m0 s1.data :=
-    ⟨(e1 .X19).trans hI.rg.x19, (e1 .X20).trans hI.rg.x20, (e1 .X21).trans hI.rg.x21⟩
-  simp only [PcOk] at hpc1
-  sym_simp at hpc1
-  simp only [Env.ofMachine_regs, bv_beq_toNat] at hpc1
-  have h22 : (st.regs.getXReg .X22).toBitVec = m0.regs.X3.toBitVec + BitVec.ofNat 64 (8 * j) :=
-    hI.x22
-  have h25 : (st.regs.getXReg .X25).toBitVec =
-      m0.regs.X3.toBitVec + BitVec.ofNat 64 (8 * wn m0) := hI.x25
-  rw [h22, h25] at hpc1
-  by_cases hjw : j = wn m0
-  · -- no value left: the basis is complete
-    subst hjw
-    simp only [decide_true, ↓reduceIte, hl7] at hpc1
-    refine .done _ (.inl ⟨⟨hfr1, rg1, ?_, hd1 ▸ hI.basis⟩, hpc1⟩)
-    show (s1.data.regs.getXReg .X24).toBitVec.toNat = _
-    rw [e1]
-    exact hI.x24
-  have hj : j < wn m0 := by have := hI.hj; omega
-  simp only [what_ne hpre hj, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
-  -- `b5`: load value `j`
-  have hk5 : b5.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.NovelEval.b5Offset) := b5_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  have hpc1' : s1.pc = Host.addrOf (k + NativeRustcVmArm.Vm.NovelEval.b5Offset) := hpc1
-  let a5 := m0.regs.X3.toBitVec + BitVec.ofNat 64 (8 * j)
-  have hrd : Readable s1.data a5 8 := hfr1.readable (Readable.sub hwin.1 (by
-    have : wn m0 = m0.regs.X4.toNat := rfl
-    omega))
-  let env5 := Env.ofMachine s1.data [(a5, 8)]
-  have hwf5 : env5.WF := wf_one hrd.1 hrd.2
-  have hm5 : Match env5 ldS s1.data := match_one <| by
-    rw [e1]
-    simp [h22, a5]
-  refine exec_at hk5 run_b5 hwf5 hpc1' hm5 fun s2 hm2 hpc2 ↦ ?_
-  have hb5 := after_eq run_b5 ▸ b5_keeps
-  have hfr2 := hfr1.of_regs hm5 hm2 hwf5 rfl hb5.1 hb5.2
-  have hd2 : s2.data.dmem = st.dmem := (hm2.dmem_eq hwf5 hb5.2).trans hd1
-  have e2 : ∀ r ∈ [XReg.X19, .X20, .X21, .X24, .X25], s2.data.regs.getXReg r = st.regs.getXReg r := by
-    intro r hr
-    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hr
-    rcases hr with rfl | rfl | rfl | rfl | rfl <;>
-    exact (Match.reg_eq hm5 hm2 rfl rfl).trans (e1 _)
-  have hargs := hI.fr.get?_arg hS hwin (fun r hr ↦ absurd hr List.not_mem_nil)
-  have hv : s2.data.regs.X23 = (whatOf m0).getD j 0 := by
-    apply UInt64.toBitVec_inj.mp
-    refine (hm2.regs .X23 _ rfl).trans ?_
-    simp only [Sym.eval]
-    rw [load8_eq, whatOf_getD m0 hj]
-    show _ = (NativeRustcVm.wordOf m0.dmem a5).toBitVec
-    rw [show env5.base 0 = a5 from rfl, NativeRustcVm.addr_add_zero]
-    refine congrArg UInt64.toBitVec (NativeRustcVm.wordOf_congr fun i hi ↦ ?_)
-    show s1.data.dmem.get? _ = _
-    rw [hd1, addr_add]
-    exact hargs _ (by have : wn m0 = m0.regs.X4.toNat := rfl; omega)
-  have hsz := novelPre_size_pos (whatOf m0) (cnt m0) j
-  have hI0 : IInv m0 j 0 s2.data := by
-    refine ⟨hfr2, ⟨(e2 .X19 (by simp)).trans hI.rg.x19, (e2 .X20 (by simp)).trans hI.rg.x20,
-      (e2 .X21 (by simp)).trans hI.rg.x21⟩, hj, hI.lt, ?_, ?_, ?_, hv, ?_, ?_, hd2 ▸ hI.basis, ?_⟩
-    · refine (hm2.regs .X22 _ rfl).trans ?_
-      simp [Sym.eval, env5, a5]
-    · rw [show s2.data.regs.X25 = st.regs.X25 from e2 .X25 (by simp)]; exact hI.x25
-    · rw [show s2.data.regs.X24 = st.regs.X24 from e2 .X24 (by simp)]; exact hI.x24
-    · refine (hm2.regs .X26 _ rfl).trans ?_
-      simp only [Sym.eval]
-      rw [show env5.sp = s1.data.regs.SP.toBitVec from rfl, hfr1.sp]
-      simp [fbOf]
-    · show (s2.data.regs.getXReg .X27).toBitVec.toNat = _
-      rw [hm2.regs .X27 _ rfl]
-      show (s1.data.regs.getXReg .X24).toBitVec.toNat = _
-      rw [e1]
-      exact hI.x24
-    · simp only [List.take_zero, List.map_nil]
-      exact NativeRustcVm.wordsAt_nil _ _
-  -- the inner loop
-  have hloop := Sym.loop (tr := step1 Host.exe)
-    (Q := fun s ↦ Post8 m0 j s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.NovelEval.b8Offset))
-    (fun n s ↦ ∃ t, n = (basisOf m0 j).size - t ∧ t < (basisOf m0 j).size ∧
-      s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.NovelEval.b6Offset) ∧ IInv m0 j t s.data)
-    (fun n s ⟨t, hn', ht, hpc, hI'⟩ ↦ by
-      obtain ⟨d, pc⟩ := s
-      simp only at hpc
-      subst hpc
-      refine (inner_step hp hkmul hS hc ht hI').mono fun s' h ↦ ?_
-      rcases h with h | ⟨hI'', hpc', hlt⟩
-      · exact .inl h
-      · exact .inr ⟨(basisOf m0 j).size - (t + 1), by omega, t + 1, rfl, hlt, hpc', hI''⟩)
-    (n := (basisOf m0 j).size) ⟨0, by omega, by unfold basisOf; omega, hpc2, hI0⟩
-  refine hloop.bind fun s ⟨hP, hpc⟩ ↦ ?_
-  -- `b8`: double, next value
-  have hk8 : b8.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.NovelEval.b8Offset) := b8_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_at hk8 run_b8 (Env.wf_nil _) hpc (match_nil _) fun s3 hm3 hpc3 ↦ ?_
-  have hb8 := after_eq run_b8 ▸ regs_keeps b8 (.tail _ (.tail _ (.tail _ (.head _))))
-  have hfr3 := hP.fr.of_regs (match_nil _) hm3 (Env.wf_nil _) rfl hb8.1 hb8.2
-  have hd3 : s3.data.dmem = s.data.dmem := hm3.dmem_eq (Env.wf_nil _) hb8.2
-  have e3 : ∀ r ∈ [XReg.X19, .X20, .X21, .X25], s3.data.regs.getXReg r = s.data.regs.getXReg r := by
-    intro r hr
-    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hr
-    rcases hr with rfl | rfl | rfl | rfl <;> exact Match.reg_eq (match_nil _) hm3 rfl rfl
-  have rg3 : Regs m0 s3.data :=
-    ⟨(e3 .X19 (by simp)).trans hP.rg.x19, (e3 .X20 (by simp)).trans hP.rg.x20,
-      (e3 .X21 (by simp)).trans hP.rg.x21⟩
-  have h32 := basis_le_32 m0 j hc hI.lt
-  have hsucc := basisOf_succ m0 hj hI.lt
-  have hsz1 : (basisOf m0 (j + 1)).size = 2 * (basisOf m0 j).size := by
-    rw [hsucc, Array.size_append, Array.size_map]; omega
-  have h24 : (s3.data.regs.getXReg .X24).toBitVec.toNat = (basisOf m0 (j + 1)).size := by
-    rw [hm3.regs .X24 _ rfl]
-    sym_simp
-    rw [lsl1_toNat, Env.ofMachine_regs, hsz1]
-    show s.data.regs.X24.toNat * 2 % 2 ^ 64 = _
-    rw [hP.x24]
-    omega
-  have h21 : (s.data.regs.getXReg .X21).toBitVec.toNat = cnt m0 := by
-    show s.data.regs.X21.toNat = _
-    rw [hP.rg.x21]; rfl
-  simp only [PcOk] at hpc3
-  sym_simp at hpc3
-  simp only [Env.ofMachine_regs, bv_beq_toNat, bv_ult_toNat] at hpc3
-  rw [show (evalUBFM (s.data.regs.getXReg .X24).toBitVec 63 62).toNat =
-      (basisOf m0 (j + 1)).size by
-    rw [lsl1_toNat, hsz1]
-    show s.data.regs.X24.toNat * 2 % 2 ^ 64 = _
-    rw [hP.x24]
-    omega, h21] at hpc3
-  have x24' : s3.data.regs.X24.toNat = (basisOf m0 (j + 1)).size := h24
-  by_cases hmore : (basisOf m0 (j + 1)).size < cnt m0
-  · -- the basis still too short: the next value
-    simp only [show ¬cnt m0 < (basisOf m0 (j + 1)).size by omega,
-      show ¬cnt m0 = (basisOf m0 (j + 1)).size by omega, decide_false, Bool.not_false,
-      Bool.and_self, ↓reduceIte, hl3] at hpc3
-    refine .done _ (.inr ⟨⟨hfr3, rg3, by omega, hmore, ?_, ?_, x24', hd3 ▸ hP.basis⟩, hpc3⟩)
-    · refine (hm3.regs .X22 _ rfl).trans ?_
-      sym_simp
-      rw [Env.ofMachine_regs]
-      show s.data.regs.X22.toBitVec + _ = _
-      rw [hP.x22, addr_add]
-      rfl
-    · rw [show s3.data.regs.X25 = s.data.regs.X25 from e3 .X25 (by simp)]; exact hP.x25
-  · -- long enough: the basis is complete
-    have hpc3' : s3.pc = Host.addrOf (k + NativeRustcVmArm.Vm.NovelEval.b9Offset) := by
-      rw [hpc3]
-      by_cases heq : cnt m0 = (basisOf m0 (j + 1)).size
-      · simp [heq]; rfl
-      · simp [show cnt m0 < (basisOf m0 (j + 1)).size by omega]; rfl
-    have hst := novelPre_stable (whatOf m0) (count := cnt m0) (j := j + 1) (by unfold basisOf at hmore; omega)
-      (wn m0) (by omega)
-    have hst' : basisOf m0 (wn m0) = basisOf m0 (j + 1) := hst
-    refine .done _ (.inl ⟨⟨hfr3, rg3, by rw [hst']; exact x24', ?_⟩, hpc3'⟩)
-    rw [hst', hd3]
-    exact hP.basis
+/-- The final doubling is unconditional once both residual guards permit it. -/
+private theorem final_doubling (hp : Placed code k)
+    (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    {m0 : MachineData} (hpre : NovelEvalPre m0) (hc : cnt m0 ≤ 32)
+    (hw : 4 < wn m0) (hn : 16 < cnt m0) {st : MachineState}
+    (hfr : NFrame m0 st.data) (hf : BasisFit m0 st.data finalInputs)
+    (hpc : st.pc = Host.addrOf (k + b40Offset)) :
+    Eventually (step1 Host.exe) (BasisExit k m0) st := by
+  nv_mul 40
+  nv_mul 41
+  nv_mul 42
+  nv_mul 43
+  nv_mul 44
+  nv_mul 45
+  nv_mul 46
+  nv_mul 47
+  nv_mul 48
+  nv_mul 49
+  nv_mul 50
+  nv_mul 51
+  nv_mul 52
+  nv_mul 53
+  nv_mul 54
+  nv_mul 55
+  nv_block 56
+  simp only [PcOk] at hpc
+  exact .done _ (basis_pc hfr hf (j := 5) (by omega) (guard_prefix (by omega : 2 ^ 4 < cnt m0))
+    (.inr hc) rfl rfl rfl (by decide +kernel) (by decide) rfl
+    (hpc.trans (hp.label (j := b8Offset) label_6_at)) (by omega))
+
+/-- The basis-building control flow implements precisely the early-stop conditions. -/
+theorem build_basis (hp : Placed code k)
+    (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    {m0 : MachineData} (hpre : NovelEvalPre m0) (hc : cnt m0 ≤ 32)
+    {st : MachineState} (hfr : NFrame m0 st.data) (hf : BasisFit m0 st.data BasisView.entry)
+    (hpc : st.pc = Host.addrOf (k + b2Offset)) :
+    Eventually (step1 Host.exe) (BasisExit k m0) st := by
+  have hw0 := reg_what hf rfl
+  nv_block 2
+  nv_branch at hpc
+  rw [hw0] at hpc
+  by_cases h0 : wn m0 = 0
+  · simp only [h0, decide_true, ↓reduceIte] at hpc
+    exact .done _ (basis_pc_one hfr hf (.inl h0) rfl rfl rfl rfl
+      (hpc.trans (hp.label (j := b10Offset) label_8_at)))
+  simp only [h0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc
+  have hn0 := reg_count hf rfl
+  nv_block 3
+  nv_branch at hpc
+  rw [hn0] at hpc
+  by_cases hc0 : cnt m0 < 2
+  · simp only [hc0, decide_true, ↓reduceIte] at hpc
+    exact .done _ (basis_pc_one hfr hf (.inr (by omega)) rfl rfl rfl rfl
+      (hpc.trans (hp.label (j := b10Offset) label_8_at)))
+  simp only [hc0, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc
+  nv_mul 4
+  have hw1 := reg_what hf rfl
+  nv_block 5
+  nv_branch at hpc
+  rw [hw1] at hpc
+  by_cases h1 : wn m0 = 1
+  · simp only [h1, decide_true, ↓reduceIte] at hpc
+    rw [hp.label (j := b7Offset) label_5_at] at hpc
+    nv_block 7
+    exact .done _ (basis_pc hfr hf (j := 1) (by omega) (guard_prefix (by omega : 2 ^ 0 < cnt m0))
+      (.inl h1) rfl rfl rfl (by decide +kernel) (by decide) rfl hpc (by omega))
+  simp only [h1, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc
+  have hn1 := reg_count hf rfl
+  nv_block 6
+  nv_branch at hpc
+  rw [hn1] at hpc
+  by_cases hc1 : cnt m0 = 2
+  · simp only [hc1, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc
+    nv_block 7
+    exact .done _ (basis_pc hfr hf (j := 1) (by omega) (guard_prefix (by omega : 2 ^ 0 < cnt m0))
+      (.inr (by omega)) rfl rfl rfl (by decide +kernel) (by decide) rfl hpc (by omega))
+  simp only [hc1, decide_false, Bool.not_false, ↓reduceIte] at hpc
+  rw [hp.label (j := b21Offset) label_15_at] at hpc
+  nv_mul 21
+  nv_mul 22
+  have hw2 := reg_what hf rfl
+  nv_block 23
+  nv_branch at hpc
+  rw [hw2] at hpc
+  by_cases h2 : wn m0 = 2
+  · simp only [h2, decide_true, ↓reduceIte] at hpc
+    rw [hp.label (j := b57Offset) label_21_at] at hpc
+    nv_block 57
+    simp only [PcOk] at hpc
+    exact .done _ (basis_pc hfr hf (j := 2) (by omega) (guard_prefix (by omega : 2 ^ 1 < cnt m0))
+      (.inl h2) rfl rfl rfl (by decide +kernel) (by decide) rfl
+      (hpc.trans (hp.label (j := b8Offset) label_6_at)) (by omega))
+  simp only [h2, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc
+  have hn2 := reg_count hf rfl
+  nv_block 24
+  nv_branch at hpc
+  rw [hn2] at hpc
+  by_cases hc2 : cnt m0 < 5
+  · simp only [hc2, decide_true, ↓reduceIte] at hpc
+    rw [hp.label (j := b57Offset) label_21_at] at hpc
+    nv_block 57
+    simp only [PcOk] at hpc
+    exact .done _ (basis_pc hfr hf (j := 2) (by omega) (guard_prefix (by omega : 2 ^ 1 < cnt m0))
+      (.inr (by omega)) rfl rfl rfl (by decide +kernel) (by decide) rfl
+      (hpc.trans (hp.label (j := b8Offset) label_6_at)) (by omega))
+  simp only [hc2, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc
+  nv_mul 25
+  nv_mul 26
+  nv_mul 27
+  nv_mul 28
+  have hw3 := reg_what hf rfl
+  nv_block 29
+  nv_branch at hpc
+  rw [hw3] at hpc
+  by_cases h3 : wn m0 = 3
+  · simp only [h3, decide_true, ↓reduceIte] at hpc
+    rw [hp.label (j := b58Offset) label_22_at] at hpc
+    nv_block 58
+    simp only [PcOk] at hpc
+    exact .done _ (basis_pc hfr hf (j := 3) (by omega) (guard_prefix (by omega : 2 ^ 2 < cnt m0))
+      (.inl h3) rfl rfl rfl (by decide +kernel) (by decide) rfl
+      (hpc.trans (hp.label (j := b8Offset) label_6_at)) (by omega))
+  simp only [h3, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc
+  have hn3 := reg_count hf rfl
+  nv_block 30
+  nv_branch at hpc
+  rw [hn3] at hpc
+  by_cases hc3 : cnt m0 < 9
+  · simp only [hc3, decide_true, ↓reduceIte] at hpc
+    rw [hp.label (j := b58Offset) label_22_at] at hpc
+    nv_block 58
+    simp only [PcOk] at hpc
+    exact .done _ (basis_pc hfr hf (j := 3) (by omega) (guard_prefix (by omega : 2 ^ 2 < cnt m0))
+      (.inr (by omega)) rfl rfl rfl (by decide +kernel) (by decide) rfl
+      (hpc.trans (hp.label (j := b8Offset) label_6_at)) (by omega))
+  simp only [hc3, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc
+  nv_mul 31
+  nv_mul 32
+  nv_mul 33
+  nv_mul 34
+  nv_mul 35
+  nv_mul 36
+  nv_mul 37
+  nv_mul 38
+  have hw4 := reg_what hf rfl
+  have hn4 := reg_count hf rfl
+  nv_block 39
+  nv_branch at hpc
+  rw [hn4, hw4] at hpc
+  by_cases h4 : wn m0 = 4 ∨ cnt m0 ≤ 16
+  · have he : (!decide (cnt m0 < 16) && !decide (cnt m0 = 16)) = false ∨ wn m0 = 4 := by
+      rcases h4 with h | h
+      · exact .inr h
+      · left; by_cases h' : cnt m0 = 16 <;> simp [h', show cnt m0 < 16 ↔ ¬cnt m0 = 16 by omega]
+    rcases he with he | he <;> simp [he] at hpc
+    all_goals
+      rw [hp.label (j := b59Offset) label_23_at] at hpc
+      nv_block 59
+      simp only [PcOk] at hpc
+      exact .done _ (basis_pc hfr hf (j := 4) (by omega) (guard_prefix (by omega : 2 ^ 3 < cnt m0))
+        h4 rfl rfl rfl (by decide +kernel) (by decide) rfl
+        (hpc.trans (hp.label (j := b8Offset) label_6_at)) (by omega))
+  have hw5 : wn m0 ≠ 4 := fun h ↦ h4 (.inl h)
+  have hc5 : ¬cnt m0 < 16 := by omega
+  have hc5' : cnt m0 ≠ 16 := by omega
+  simp [hw5, hc5, hc5'] at hpc
+  have hf := cache_final_inputs hf (by
+    intro r; cases r <;> first | exact .inl rfl | exact .inr (by decide +kernel)) (by decide +kernel)
+  exact final_doubling hp hkmul hpre hc (by omega) (by omega) hfr hf hpc
 
 end
 

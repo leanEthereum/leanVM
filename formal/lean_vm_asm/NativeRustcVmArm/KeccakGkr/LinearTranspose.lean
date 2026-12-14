@@ -7,10 +7,9 @@ public import NativeRustcVmArm.KeccakGkr.LinearTranspose.Outs
 /-!
 # `linear_transpose` meets its contract
 
-The prologue (`b0`) saves X19 to X26 and X30 in the 80-byte frame and keeps the arguments in X19
-to X22; the lane loop fills `g` (`lanes_loop`), the column loops sum its columns (`columns`), the
-output loop the output (`output`); the epilogue (`b24`) restores the registers
-(`linearTranspose_spec`).
+The prologue saves X19 through X27 and X30 in its 80-byte frame. The lane loop
+fills `g`, the five column passes sum it, and the final loop fills the output.
+The epilogue restores the caller's registers.
 -/
 
 namespace NativeRustcVmArm.KeccakGkr.LinearTranspose
@@ -25,7 +24,7 @@ variable [NativeRustcArm.Host] {ws : Array EW} {m0 : MachineData} {k : Nat}
 
 /-- **The prologue** (`b0`): lane `0`'s head. -/
 theorem entry (hp : Placed code k) (hpre : LinearTransposePre ws m0) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.LinearTranspose.b2Offset) ∧ Head m0 ws 0 s'.data)
+    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b1Offset) ∧ Head m0 ws 0 s'.data)
       ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.LinearTranspose.b0Offset)⟩ := by
   have hS := hpre.1
   have h80 : 80 ≤ linearTransposeStack := by decide
@@ -38,34 +37,21 @@ theorem entry (hp : Placed code k) (hpre : LinearTransposePre ws m0) :
         rw [show BitVec.ofInt 64 80 = BitVec.ofNat 64 80 from rfl, BitVec.sub_add_cancel])
       trivial trivial trivial trivial
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) e0 hwf hm fun s1 hm1 hpc1 ↦
-    .done _ ⟨?_, ?_⟩
-  · simp only [PcOk] at hpc1
-    exact hpc1.trans (hp.label (j := NativeRustcVmArm.Vm.LinearTranspose.b2Offset) NativeRustcVmArm.Vm.LinearTranspose.label_2_at)
+    .done _ ⟨hpc1, ?_⟩
   have hb : Body m0 s1.data := by
     refine Frame.of_entry hS h80 hm1 rfl (by decide +kernel) (fun r hr hn ↦ ?_) (by decide +kernel)
     simp only [calleeRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with h | h | h | h | h | h | h | h | h | h | h <;> subst h <;>
       first | rfl | (exfalso; exact hn (by simp [slots]))
-  have h19 := hm1.regs .X19 _ rfl
-  have h20 := hm1.regs .X20 _ rfl
-  have h21 := hm1.regs .X21 _ rfl
-  have h22 := hm1.regs .X22 _ rfl
-  have h23 := hm1.regs .X23 _ rfl
-  have h24 := hm1.regs .X24 _ rfl
-  have h25 := hm1.regs .X25 _ rfl
-  have h26 := hm1.regs .X26 _ rfl
-  sym_simp at h19 h20 h21 h22 h23 h24 h25 h26
-  simp only [Env.ofMachine_regs] at h19 h20 h21 h22 h24 h25
-  refine ⟨⟨⟨hb, UInt64.toBitVec_inj.mp h19, UInt64.toBitVec_inj.mp h20, UInt64.toBitVec_inj.mp h21,
-    UInt64.toBitVec_inj.mp h22⟩, by decide, ?_, ?_, ?_, ?_⟩, fun _ h ↦ absurd h (by omega)⟩
-  · show (s1.data.regs.getXReg .X23).toBitVec.toNat = 0
-    rw [h23]; rfl
-  · show (s1.data.regs.getXReg .X24).toBitVec = _
-    rw [h24]; rfl
-  · show (s1.data.regs.getXReg .X25).toBitVec = _
-    rw [h25]; rfl
-  · show (s1.data.regs.getXReg .X26).toBitVec = _
-    rw [h26]; rfl
+  have hctx : Ctx m0 s1.data :=
+    ⟨hb, UInt64.toBitVec_inj.mp (hm1.regs .X19 (.reg .X2) rfl),
+      UInt64.toBitVec_inj.mp (hm1.regs .X20 (.reg .X3) rfl),
+      UInt64.toBitVec_inj.mp (hm1.regs .X21 (.reg .X1) rfl),
+      UInt64.toBitVec_inj.mp (hm1.regs .X22 (.reg .X0) rfl)⟩
+  refine ⟨⟨hctx, by decide, hm1.regs .X23 (.lit 0) rfl, hm1.regs .X24 _ rfl,
+    hm1.regs .X25 (.lit 1536) rfl, hm1.regs .X26 (.lit 24) rfl, ?_⟩, fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
+  have hr := hm1.regs .X27 (.reg .X1) rfl
+  exact hr.trans (BitVec.add_zero _).symm
 
 omit [NativeRustcArm.Host] in
 /-- The output's elements as the model's list. -/
@@ -84,21 +70,21 @@ theorem out_list [Labels] {d : DataMem} (h : ElemsAt d (oA m0) (oF ws) 1600) :
   rw [← e] at this
   exact this
 
-/-- **The epilogue** (`b24`): the registers restored, the output returned. -/
+/-- The epilogue restores the caller's registers and returns the output. -/
 theorem finish (hp : Placed code k) (hpre : LinearTransposePre ws m0) {s : MachineState}
-    (hpc : s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.LinearTranspose.b24Offset)) (hI : OutDone m0 ws s.data) :
+    (hpc : s.pc = Host.addrOf (k + b19Offset)) (hI : OutDone m0 ws s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = retOf m0 ∧ LinearTransposePost ws m0 s'.data)
       s := by
   have hS := hpre.1
   have h80 : 80 ≤ linearTransposeStack := by decide
   obtain ⟨hmap, hnw, -⟩ := frame_ok hS h80
-  have hb := hI.ctx.body
+  have hb := hI.body
   have hwf := wf_one (m := s.data) (fun i hi ↦ hb.kept _ (hmap i hi)) hnw
   have hm : Match (Env.ofMachine s.data [(m0.regs.SP.toBitVec - BitVec.ofNat 64 80, 80)]) exitS
       s.data :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS h80 rfl, trivial⟩
       (by rw [hb.sp]; simp [Sym.eval]) trivial trivial trivial trivial
-  refine exec_at (b24_in_code.trans hp.1 (by simp [b24])) e24 hwf hpc hm fun s' hm' hpc' ↦
+  refine exec_at (b19_in_code.trans hp.1 (by simp [b19])) e19 hwf hpc hm fun s' hm' hpc' ↦
     .done _ ?_
   obtain ⟨hsaved, hx30, hdm⟩ :=
     hb.saved hm' hwf (List.mem_map.mpr ⟨(0, .X30), by simp [slots], rfl⟩) (by decide +kernel) rfl

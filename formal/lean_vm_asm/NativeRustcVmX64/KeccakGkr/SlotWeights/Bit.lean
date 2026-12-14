@@ -1,20 +1,22 @@
 module
 
 public import NativeRustcVmX64.KeccakGkr.SlotWeights.Seg
+import NativeRustcVm.Arrays.ReadLemmas
 
-/-! Opening a lane's slice loop and loading the multiplier's inputs. -/
+/-! The inner loop materializes the lane factor in its scratch area and multiplies it by the
+current bit weight. The old row element survives the call in three callee-saved registers. -/
 
 namespace NativeRustcVmX64.KeccakGkr.SlotWeights
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVmX64.Arrays NativeVm.Model
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeVm.Model
 open NativeRustcVmX64.Vm.SlotWeights
-open NativeRustcVm.Transcript (off off_off)
+open NativeRustcVmX64.Arrays
+open NativeRustcVm (EWAt ewOf_of_ewAt)
+open NativeRustcVm.Transcript (off off_add off_off Mapped.keeps)
 
 @[expose] public section
 
-abbrev rowElem (m0 : MachineData) (z : Nat) := off (rowA m0) (16 * z)
-abbrev weightElem (m0 : MachineData) (lane z : Nat) := off (wA m0) (16 * (64 * lane + z))
-abbrev term (segment weights slots : Array EW) (lane z : Nat) :=
+abbrev bitProduct (segment weights slots : Array EW) (lane z : Nat) : EW :=
   factor segment slots lane * weights.getD (64 * lane + z) 0
 
 structure Product (m0 : MachineData) (segment weights slots : Array EW) (lane z : Nat)
@@ -22,19 +24,19 @@ structure Product (m0 : MachineData) (segment weights slots : Array EW) (lane z 
   ctx : Ctx m0 8 d
   loc : Loc m0 d segment slots
   lane_lt : lane < 25
-  rowReg : reg d .rbx = rowA m0
-  zReg : reg d .rbp = BitVec.ofNat 64 (16 * z + 8)
-  lo : reg d .r14 = (factor segment slots lane).c0.toBitVec
-  hi : reg d .r12 = (factor segment slots lane).c1.toBitVec
-  left : FWord m0 d 8 (BitVec.ofNat 64 (64 * (25 - (lane + 1))))
-  next : FWord m0 d 120 (off (wA m0) (1024 * (lane + 1)))
-  laneNext : FWord m0 d 128 (BitVec.ofNat 64 (lane + 1))
-  laneBase : FWord m0 d 136 (off (wA m0) (1024 * lane))
   row : ElemsAt d.dmem (rowA m0) (partialRow segment weights slots lane z) 64
-  rax : reg d .rax = (term segment weights slots lane z).c0.toBitVec
-  rdx : reg d .rdx = (term segment weights slots lane z).c1.toBitVec
-  r13 : reg d .r13 = (partialRow segment weights slots lane z z).c0.toBitVec
-  r15 : reg d .r15 = (partialRow segment weights slots lane z z).c1.toBitVec
+  zReg : reg d .r15 = BitVec.ofNat 64 (24 * z)
+  lo : reg d .rbx = (factor segment slots lane).c0.toBitVec
+  hi : reg d .r12 = (factor segment slots lane).c2.toBitVec
+  old0 : reg d .r13 = (partialRow segment weights slots lane z z).c0.toBitVec
+  old1 : reg d .r14 = (partialRow segment weights slots lane z z).c1.toBitVec
+  old2 : reg d .rbp = (partialRow segment weights slots lane z z).c2.toBitVec
+  left : FWord m0 d 160 (BitVec.ofNat 64 (64 * (25 - (lane + 1))))
+  next : FWord m0 d 144 (off (wA m0) (1536 * (lane + 1)))
+  laneNext : FWord m0 d 152 (BitVec.ofNat 64 (lane + 1))
+  laneBase : FWord m0 d 176 (off (wA m0) (1536 * lane))
+  factorMid : FWord m0 d 168 (factor segment slots lane).c1.toBitVec
+  prod : EWAt d.dmem (off (fb m0) 8) (bitProduct segment weights slots lane z)
 
 end
 
@@ -43,131 +45,151 @@ public section
 variable [Host] {k : Nat} {m0 : MachineData} {segment weights slots : Array EW}
 
 theorem slice_start (hp : Placed code k) (h : PreOk m0 segment weights slots) {lane : Nat}
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b10Offset))
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b11Offset))
     (hI : LaneFactor m0 segment weights slots lane st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b11Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b12Offset) ∧
       SliceHead m0 segment weights slots lane 0 s.data) st := by
   have hwf := wf_frame h hI.ctx.frame.kept (ret := 0)
-  refine exec_at (infix_of b10_in_code (by simp [b10]) hp) exit_b10 hwf nofun hpc
-    (match_body hI.ctx.frame) fun st' hm hpc' ↦ ?_
-  obtain ⟨hmid, hmem, h8, h120, h128, h136, hrbp, hrbx, hr15, hr14, hrsi⟩ := ok_b10
-  have hsmall : ∀ w ∈ (NativeRustcVmX64.Transcript.after b10 bodyS).mem,
-      w.r = 0 ∧ w.off + w.n ≤ frameBytes := by
-    intro w hw
-    obtain ⟨hr, hh⟩ := hmem w hw
-    refine ⟨hr, ?_⟩
-    rcases hh with hh | ⟨_, hh⟩ <;> change w.off + w.n ≤ 192 <;> omega
-  have hc := hI.ctx.of_block h hwf hm hmid hsmall
-  have hloc : Loc m0 st'.data segment slots := Loc.keep hI.loc hwf hm (mid_writesIn hmid) fun w hw _ ↦
-    (hmem w hw).2.imp id And.left
-  have hrow := row_keep_stack h hI.row (sameOutside_low hwf hm (r := 0) rfl (by decide) hsmall)
-    (fun _ hw ↦ frame_in_stack h hw)
-  have he (r : Reg64) : (frameEnv m0 st.data frameBytes []).regs r = reg st.data r := rfl
-  have hleft : FWord m0 st'.data 8 (BitVec.ofNat 64 (64 * (25 - (lane + 1)))) := by
-    have hw := fw_write (o := 8) (v := .bin .add .W64 (.lit 18446744073709551552) (.reg .r12))
-      hm (by decide) h8
-    rw [eval_add, eval_lit, eval_reg, he, hI.leftReg] at hw
-    have hl := hI.lane_lt
-    have e : 64 * (25 - lane) = 64 + 64 * (25 - (lane + 1)) := by omega
-    rw [e, BitVec.ofNat_add, ← BitVec.add_assoc] at hw
-    rw [show (18446744073709551552#64 + BitVec.ofNat 64 64) = 0#64 by decide, BitVec.zero_add] at hw
-    exact hw
-  have hn : FWord m0 st'.data 120 (off (wA m0) (1024 * (lane + 1))) := by
-    have hw := fw_write (o := 120) (v := .bin .add .W64 (.reg .r15) (.lit 1024)) hm (by decide) h120
-    rwa [eval_add, eval_reg, eval_lit, he, hI.weightReg, NativeRustcVm.Transcript.off_add,
-      show 1024 * lane + 1024 = 1024 * (lane + 1) by omega] at hw
-  have hlane : FWord m0 st'.data 128 (BitVec.ofNat 64 (lane + 1)) := by
-    have hw := fw_write (o := 128) (v := .bin .add .W64 (.reg .rbp) (.lit 1)) hm (by decide) h128
-    rwa [eval_add, eval_reg, eval_lit, he, hI.laneReg, ← BitVec.ofNat_add] at hw
-  have hb : FWord m0 st'.data 136 (off (wA m0) (1024 * lane)) := by
-    simpa only [eval_reg, he, hI.weightReg] using fw_write hm (by decide) h136
-  simp only [PcOk] at hpc'
-  refine .done _ ⟨hpc'.trans (by rw [Nat.add_assoc]; exact congrArg (fun o ↦ Host.addrOf (k + o)) b10_next),
-    ⟨hc, hloc, hI.lane_lt, (hm.regs _ _ hrbx).trans hI.rowReg, (hm.regs _ _ hr15).trans hI.weightReg,
-      hm.regs _ _ hrbp, (hm.regs _ _ hr14).trans hI.lo, (hm.regs _ _ hrsi).trans hI.hi,
-      hleft, hn, hlane, hb, ?_⟩⟩
-  rwa [partialRow_zero]
+  refine exec_at (infix_of b11_in_code (by simp [b11]) hp) exit11 hwf nofun hpc
+    (match_body hI.ctx.frame) fun st' hm hc ↦ ?_
+  obtain ⟨hb, hmem, hnext, hleft, hinc, hbase, hmid, hz, hr⟩ := ok11
+  have hW : ∀ w ∈ (Transcript.after b11 bodyS).mem, w.r = 0 ∧ w.off + w.n ≤ frameBytes := fun w hw ↦
+    ⟨(hmem w hw).1, (hmem w hw).2.2.trans (by decide)⟩
+  have keep (r : Reg64) (hr' : r ∈ [.rbx, .r13, .rcx, .rdi, .r8, .rsi]) :
+      reg st'.data r = reg st.data r := matchedReg hm (hr r hr')
+  have hl := hI.lane_lt
+  have hn : FWord m0 st'.data 144 (off (wA m0) (1536 * (lane + 1))) := by
+    have hh := fw_write hm (by decide) hnext
+    simp only [eval_add, eval_reg, frame_reg, eval_lit, hI.weightReg, off_add] at hh
+    exact (by simpa only [Nat.mul_succ] using hh)
+  have hL : FWord m0 st'.data 160 (BitVec.ofNat 64 (64 * (25 - (lane + 1)))) := by
+    have hh := fw_write hm (by decide) hleft
+    simp only [eval_add, eval_reg, frame_reg, eval_lit, hI.leftReg, ← BitVec.ofNat_add] at hh
+    have he : BitVec.ofNat 64 ((2 ^ 64 - 64) + 64 * (25 - lane)) =
+        BitVec.ofNat 64 (64 * (25 - (lane + 1))) := by
+      apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_ofNat]
+      omega
+    rwa [he] at hh
+  have hi : FWord m0 st'.data 152 (BitVec.ofNat 64 (lane + 1)) := by
+    simpa only [eval_add, eval_reg, frame_reg, eval_lit, hI.laneReg, ← BitVec.ofNat_add] using fw_write hm (by decide) hinc
+  simp only [PcOk] at hc
+  refine .done _ ⟨hc.trans (by rw [Nat.add_assoc]; exact congrArg (fun o ↦ Host.addrOf (k + o)) b11_next),
+    ⟨hI.ctx.of_block h hwf hm hb hW, Loc.keep hI.loc hwf hm (mid_writesIn hb)
+      (fun w hw _ ↦ Or.inr (hmem w hw).2.1), hl,
+      (keep .rbx (by simp)).trans hI.rowReg, (keep .r13 (by simp)).trans hI.weightReg,
+      matchedReg hm hz, (keep .rcx (by simp)).trans hI.lo, (keep .rdi (by simp)).trans hI.mid,
+      (keep .r8 (by simp)).trans hI.hi, (keep .rsi (by simp)).trans hI.scratch,
+      hL, hn, hi, ?_, ?_, ?_⟩⟩
+  · simpa only [eval_reg, frame_reg, hI.weightReg] using fw_write hm (by decide) hbase
+  · simpa only [eval_reg, frame_reg, hI.mid] using fw_write hm (by decide) hmid
+  · rw [partialRow_zero]
+    exact rowFrame h hwf hm hI.row hW
+
+omit [Host] in
+theorem rowWF (h : PreOk m0 segment weights slots) {d : MachineData} (hc : Ctx m0 8 d)
+    {z : Nat} (hz : z < 64) {ret : BitVec 64} :
+    (frameEnv m0 d frameBytes [(off (rowA m0) (24 * z), 24)] (fun _ ↦ 0) ret).WF := by
+  have ha := apart_frame h.rowStack h.st.1 frame_le
+  obtain ⟨hm, hn⟩ := h.row
+  have hnn : (rowA m0).toNat + 1536 ≤ 2 ^ 64 := hn
+  have hx := NativeRustcVm.Transcript.toNat_off (b := rowA m0) (j := 24 * z) (by omega)
+  refine wf h hc.frame.kept ?_ (List.pairwise_pair.mpr ?_)
+  · intro x hx'
+    rw [List.mem_singleton] at hx'
+    subst x
+    refine ⟨mapped_off (N := 1536) (Mapped.keeps hm hc.frame.kept) (by omega), ?_⟩
+    unfold NativeRustcVm.NoWrap
+    rw [hx]
+    omega
+  · have hb := Apart.symm' ha
+    unfold NativeRustcVm.Apart at hb ⊢
+    rw [hx]
+    change (fb m0).toNat + 360 ≤ (rowA m0).toNat + 24 * z ∨
+      (rowA m0).toNat + 24 * z + 24 ≤ (fb m0).toNat
+    change (fb m0).toNat + 360 ≤ (rowA m0).toNat ∨
+      (rowA m0).toNat + 1536 ≤ (fb m0).toNat at hb
+    omega
 
 theorem slice_mul (hp : Placed code k) (h : PreOk m0 segment weights slots)
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    {lane z : Nat} {st : MachineState} (hz : z < 64)
-    (hpc : st.pc = Host.addrOf (k + b11Offset)) (hI : SliceHead m0 segment weights slots lane z st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b12Offset) ∧
+    {lane z : Nat} (hz : z < 64) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + b12Offset))
+    (hI : SliceHead m0 segment weights slots lane z st.data) :
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b13Offset) ∧
       Product m0 segment weights slots lane z s.data) st := by
-  let W := weightElem m0 lane z
-  let R := rowElem m0 z
-  let ret := (Host.addrOf (k + b11Offset + b11.length)).toBitVec
-  let env := frameEnv m0 st.data frameBytes [(W, 16), (R, 16)] (fun _ ↦ 0) ret
+  let rs := [(off (rowA m0) (24 * z), 24)]
+  let ret := (Host.addrOf (k + b12Offset + b12.length)).toBitVec
+  let env := frameEnv m0 st.data frameBytes rs (fun _ ↦ 0) ret
+  have hwf : env.WF := rowWF h hI.ctx hz
+  have halias : rowAddr.eval env = env.base 1 + BitVec.ofInt 64 0 := by
+    rw [rowAddr, eval_add, eval_reg, eval_reg, frame_reg, frame_reg, hI.rowReg, hI.zReg]
+    change off (rowA m0) (24 * z) = off (rowA m0) (24 * z) + 0#64
+    rw [BitVec.add_zero]
+  have hm : Match env cellS st.data :=
+    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hI.ctx.frame.rsp_eval, trivial⟩ trivial trivial ⟨halias, trivial⟩
+  refine exec_at (infix_of b12_in_code (by simp [b12]) hp) exit12 hwf (fun _ _ ↦ rfl) hpc hm
+    fun st1 hm1 hc ↦ ?_
+  obtain ⟨hb, hmem, hF0, hF1, hF2, hr, hk⟩ := ok12
+  have hW : ∀ w ∈ (Transcript.after b12 cellS).mem, w.r = 0 ∧ w.off + w.n ≤ frameBytes := fun w hw ↦
+    ⟨(hmem w hw).1, (hmem w hw).2.1.trans (by decide)⟩
+  have c := hI.ctx.of_block h hwf hm1 hb hW
+  have hf : EWAt st1.data.dmem (off (fb m0) 184) (factor segment slots lane) := by
+    apply fw_ew
+    · simpa only [eval_reg, frame_reg, hI.lo] using fw_write hm1 (by decide) hF0
+    · simpa only [eval_reg, frame_reg, hI.mid] using fw_write hm1 (by decide) hF1
+    · simpa only [eval_reg, frame_reg, hI.hi] using fw_write hm1 (by decide) hF2
+  have hdi : reg st1.data .rdi = off (fb m0) 8 := (matchedReg hm1 (hr (.rdi, .ptr 0 8) (by simp))).trans (eval_ptr0 8)
+  have hsi := (matchedReg hm1 (hk .rsi (by simp))).trans hI.scratch
+  have hdx : reg st1.data .rdx = off (wA m0) (24 * (64 * lane + z)) := by
+    rw [matchedReg hm1 (hr (.rdx, addS (.reg .r15) (.reg .r13)) (by simp))]
+    rw [eval_add, eval_reg, eval_reg, frame_reg, frame_reg, hI.zReg, hI.weightReg,
+      BitVec.add_comm, off_add, show 1536 * lane + 24 * z = 24 * (64 * lane + z) by omega]
   have hl := hI.lane_lt
-  have hy : 64 * lane + z < 1600 := by omega
-  have hW : 16 * (64 * lane + z) + 16 ≤ 25600 := by omega
-  have hR : 16 * z + 16 ≤ 1024 := by omega
-  have hk := hI.ctx.frame.kept
-  have hwf : env.WF := wf h hk (fun x hx ↦ by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl | rfl
-    · exact ok_off h.weightsOk hk hW (show 0 < 16 by decide)
-    · exact ok_off h.row hk hR (show 0 < 16 by decide))
-    (pairwise3 (frame_apart_off h h.weightsOk.2 h.weightStack hW (show 0 < 16 by decide))
-      (frame_apart_off h h.row.2 (Apart.symm' h.rowStack) hR (show 0 < 16 by decide))
-      (off_apart h.weightsOk.2 h.row.2 (Apart.symm' h.rowWeight) hW hR
-        (show 0 < 16 by decide) (show 0 < 16 by decide)))
-  have he (r : Reg64) : env.regs r = reg st.data r := rfl
-  have haW : weightS.eval env = env.base 1 + BitVec.ofInt 64 8 := by
-    rw [weightS, eval_add, eval_reg, eval_reg, he, he, hI.weightReg, hI.zReg]
-    change off (wA m0) (1024 * lane) + BitVec.ofNat 64 (16 * z + 8) = W + 8#64
-    rw [NativeRustcVm.Transcript.off_add, NativeRustcVm.Transcript.off_add]
-    congr 1
-    omega
-  have haR : rowS.eval env = env.base 2 + BitVec.ofInt 64 8 := by
-    rw [rowS, eval_add, eval_reg, eval_reg, he, he, hI.rowReg, hI.zReg]
-    change rowA m0 + BitVec.ofNat 64 (16 * z + 8) = off (rowA m0) (16 * z) + 8#64
-    rw [NativeRustcVm.Transcript.off_add]
-  have hm : Match env loadS st.data :=
-    match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hI.ctx.frame.rsp_eval, trivial⟩ trivial trivial
-      ⟨haW, haR, trivial⟩
-  refine exec_at (infix_of b11_in_code (by simp [b11]) hp) exit_b11 hwf (fun _ _ ↦ rfl) hpc hm
-    fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hmid, hmem, hrdx, hrcx, hr13, hr15, hrdi, hrsi, hr12, hrbx, hrbp, hr14⟩ := ok_b11
-  have hc1 := hI.ctx.of_block h hwf hm1 hmid fun w hw ↦
-    ⟨(hmem w hw).1, (hmem w hw).2.trans (show 8 ≤ frameBytes by decide)⟩
-  have hloc1 : Loc m0 st1.data segment slots := Loc.keep hI.loc hwf hm1 (mid_writesIn hmid)
-    fun w hw _ ↦ Or.inl ((hmem w hw).2.trans (by decide))
-  have hs1 := sameOutside_low hwf hm1 (r := 0) rfl (by decide) hmem
-  have hf (o : Nat) (v : BitVec 64) (hlo : 8 ≤ o) (hhi : o + 8 ≤ 200)
-      (hw : FWord m0 st.data o v) : FWord m0 st1.data o v :=
-    fw_keep hwf hm1 (mid_writesIn hmid) hhi hw fun w hw _ ↦ Or.inl (by have := (hmem w hw).2; omega)
-  have hrow1 := row_keep_stack h hI.row hs1 (fun _ hw ↦ frame_in_stack h (inRange_mono hw (by decide)))
-  have hwt := keep_read h (by rw [h.weightSize]) h.weightsOk.2 h.rowWeight h.weightStack h.weightsAt hI.ctx
-  have hWx := ewsAt_getD hwt (i := 64 * lane + z) (by rwa [h.weightSize])
-  have hRx := hI.row z hz
-  have harg0 : ewArg (reg st1.data .rdi) (reg st1.data .rsi) = factor segment slots lane := by
-    rw [matchedReg hm1 hrdi, matchedReg hm1 hrsi, eval_reg, eval_reg, he, he, hI.lo, hI.hi, ewArg_limbs]
-  have harg1 : ewArg (reg st1.data .rdx) (reg st1.data .rcx) = weights.getD (64 * lane + z) 0 := by
-    rw [matchedReg hm1 hrdx, matchedReg hm1 hrcx, eval_load, eval_load, load_lo rfl hWx, load_hi rfl hWx,
-      ewArg_limbs]
-  have e13 : reg st1.data .r13 = (partialRow segment weights slots lane z z).c0.toBitVec := by
-    rw [matchedReg hm1 hr13, eval_load, load_lo rfl hRx]
-  have e15 : reg st1.data .r15 = (partialRow segment weights slots lane z z).c1.toBitVec := by
-    rw [matchedReg hm1 hr15, eval_load, load_hi rfl hRx]
-  refine call_mul h hc1 hmul hpc1 fun st2 hpc2 hc2 hpost hC ↦ ?_
-  have hs2 := hpost.2.2.1
-  have hsv := hpost.2.2.2.1
-  have keep2 (o : Nat) (v : BitVec 64) (hlo : 8 ≤ o) (hhi : o + 8 ≤ 200)
+  have ha := mul_arg h c (Mapped.keeps h.weightsOk.1 c.frame.kept) h.weightsOk.2 h.weightStack
+    (o := 24 * (64 * lane + z)) (n := 38400) (by omega)
+  have hloc : Loc m0 st1.data segment slots := Loc.keep hI.loc hwf hm1 (mid_writesIn hb) fun w hw _ ↦ by
+    rcases (hmem w hw).2.2 with hh | hh
+    · exact Or.inl (by omega)
+    · exact Or.inr (by omega)
+  have hwts := keep_read h (by rw [h.weightSize]) h.weightsOk.2 h.rowWeight h.weightStack h.weightsAt c
+  have hwt := ewsAt_getD hwts (i := 64 * lane + z) (by rw [h.weightSize]; omega)
+  have hrow := rowFrame h hwf hm1 hI.row hW
+  refine call_mul h c hmul hc hdi ?_ ?_ fun st2 hp2 c2 hm2 hs ↦ ?_
+  · rw [hsi]; exact mul_arg_local h c (by decide) (by decide)
+  · rwa [hdx]
+  have hprod := hm2.1
+  rw [hdi, hsi, hdx, ewOf_of_ewAt hf, ewOf_of_ewAt hwt] at hprod
+  have hsv := hm2.2.2.1
+  have hmcell := hI.row z hz
+  rw [NativeRustcVm.ewAt_iff] at hmcell
+  have hkeep {o : Nat} {v : BitVec 64} (hlo : 144 ≤ o) (hhi : o + 8 ≤ 184)
       (hw : FWord m0 st.data o v) : FWord m0 st2.data o v :=
-    fw_keep_call (hf o v hlo hhi hw) hhi hs2 (fun q hq ↦ (hC q hq).2)
-  have hloc2 : Loc m0 st2.data segment slots := fun lh ↦ fw_keep_call (hloc1 lh)
-    (by have := lh.bounds; omega) hs2 (fun q hq ↦ (hC q hq).2)
-  obtain ⟨hmul0, hmul1⟩ := mul_limbs hpost harg0 harg1
-  refine .done _ ⟨hpc2.trans (by rw [Nat.add_assoc]; exact congrArg (fun o ↦ Host.addrOf (k + o)) b11_next),
-    ⟨hc2, hloc2, hl, (hsv _ rfl).trans ((hm1.regs _ _ hrbx).trans hI.rowReg),
-      (hsv _ rfl).trans ((hm1.regs _ _ hrbp).trans hI.zReg),
-      (hsv _ rfl).trans ((hm1.regs _ _ hr14).trans hI.lo),
-      (hsv _ rfl).trans ((hm1.regs _ _ hr12).trans hI.hi),
-      keep2 _ _ (by decide) (by decide) hI.left, keep2 _ _ (by decide) (by decide) hI.next,
-      keep2 _ _ (by decide) (by decide) hI.laneNext, keep2 _ _ (by decide) (by decide) hI.laneBase,
-      row_keep_stack h hrow1 hs2 (fun q hq ↦ (hC q hq).1), hmul0, hmul1,
-      (hsv _ rfl).trans e13, (hsv _ rfl).trans e15⟩⟩
+    fw_mul_keep h c hm2 hdi (by omega) (by omega)
+      (fw_keep hwf hm1 (mid_writesIn hb) (show o + 8 ≤ 360 by omega) hw fun w hww _ ↦ by
+        rcases (hmem w hww).2.2 with hh | hh
+        · exact Or.inl (by omega)
+        · exact Or.inr (by omega))
+  have hrd0 : env.load 1 0 8 = (partialRow segment weights slots lane z z).c0.toBitVec := by
+    apply load_of_wordAt
+    change NativeRustcVm.WordAt st.data.dmem (off (off (rowA m0) (24 * z)) 0) _
+    rw [NativeRustcVm.Transcript.off_zero]
+    exact hmcell.1
+  have hrd1 : env.load 1 8 8 = (partialRow segment weights slots lane z z).c1.toBitVec :=
+    load_of_wordAt hmcell.2.1
+  have hrd2 : env.load 1 16 8 = (partialRow segment weights slots lane z z).c2.toBitVec :=
+    load_of_wordAt hmcell.2.2
+  refine .done _ ⟨hp2.trans (by rw [Nat.add_assoc]; exact congrArg (fun o ↦ Host.addrOf (k + o)) b12_next),
+    ⟨c2, Loc.keepMul h c hm2 hdi hloc, hI.lane_lt, rowMul h hm2 hdi hs hrow,
+      (hsv .r15 rfl).trans ((matchedReg hm1 (hk .r15 (by simp))).trans hI.zReg),
+      (hsv .rbx rfl).trans ((matchedReg hm1 (hr (.rbx, .reg .rcx) (by simp))).trans hI.lo),
+      (hsv .r12 rfl).trans ((matchedReg hm1 (hr (.r12, .reg .r8) (by simp))).trans hI.hi),
+      (hsv .r13 rfl).trans ((matchedReg hm1 (hr (.r13, .load 1 0 8) (by simp))).trans hrd0),
+      (hsv .r14 rfl).trans ((matchedReg hm1 (hr (.r14, .load 1 8 8) (by simp))).trans hrd1),
+      (hsv .rbp rfl).trans ((matchedReg hm1 (hr (.rbp, .load 1 16 8) (by simp))).trans hrd2),
+      hkeep (by decide) (by decide) hI.left, hkeep (by decide) (by decide) hI.next,
+      hkeep (by decide) (by decide) hI.laneNext, hkeep (by decide) (by decide) hI.laneBase,
+      hkeep (by decide) (by decide) hI.factorMid, hprod⟩⟩
 
 end
 

@@ -39,16 +39,16 @@ abbrev res (m0 : MachineData) : Option (EW × Nat) := programBlockValueRes m0
 
 /-- Word `j` and `low`'s element `j` at the entry. -/
 def wd (m0 : MachineData) (j : Nat) : UInt64 := wordOf m0.dmem (wA m0 + BitVec.ofNat 64 (8 * j))
-def lw (m0 : MachineData) (j : Nat) : EW := ewOf m0.dmem (lA m0 + BitVec.ofNat 64 (16 * j))
+def lw (m0 : MachineData) (j : Nat) : EW := ewOf m0.dmem (lA m0 + BitVec.ofNat 64 (24 * j))
 
 /-- The outputs: `out` and the cursor. -/
-def outs (m0 : MachineData) : List Region := [⟨oA m0, 24⟩, ⟨cA m0, 8⟩]
+def outs (m0 : MachineData) : List Region := [⟨oA m0, 32⟩, ⟨cA m0, 8⟩]
 
 /-- The frame's base. -/
-def fbOf (m0 : MachineData) : BitVec 64 := m0.regs.SP.toBitVec - BitVec.ofNat 64 128
+def fbOf (m0 : MachineData) : BitVec 64 := m0.regs.SP.toBitVec - BitVec.ofNat 64 144
 
 /-- A state of the body. -/
-abbrev Fr (m0 st : MachineData) : Prop := Frame m0 128 NB slots (outs m0) st
+abbrev Fr (m0 st : MachineData) : Prop := Frame m0 144 NB slots (outs m0) st
 
 /-- What every state of the body keeps: the frame, the arguments. -/
 structure Base (m0 st : MachineData) : Prop where
@@ -63,12 +63,14 @@ structure Base (m0 st : MachineData) : Prop where
 /-- The values' loop: `cnt` values, `i` done, the cursor at `at`, the block's value `B` so far. -/
 structure Cm (m0 : MachineData) (cnt i a : Nat) (B : EW) (st : MachineData) : Prop where
   base : Base m0 st
-  x21 : st.regs.X21.toNat = cnt
-  x22 : st.regs.X22.toNat = i
-  x25 : st.regs.X25.toNat = a
+  x6 : st.regs.X6.toNat = cnt
+  x23 : st.regs.X23.toNat = i
+  x27 : st.regs.X27.toNat = a
   cur : WordAt st.dmem (cA m0) a.toUInt64
-  x29 : st.regs.X29 = B.c0
-  x24 : st.regs.X24 = B.c1
+  x28 : st.regs.X28 = B.c0
+  x26 : st.regs.X26 = B.c1
+  x25 : st.regs.X25 = B.c2
+  x29 : st.regs.X29 = 24
   hi : i < cnt
   hat : a ≤ wN m0
 
@@ -76,12 +78,13 @@ structure Cm (m0 : MachineData) (cnt i a : Nat) (B : EW) (st : MachineData) : Pr
 structure PSt (m0 : MachineData) (cnt i a : Nat) (B : EW) (v : UInt64) (left : Nat) (s : EW)
     (st : MachineData) : Prop where
   cm : Cm m0 cnt i a B st
-  x6 : st.regs.X6 = 4
+  x22 : st.regs.X22 = 4
   x19 : st.regs.X19 = v
   x9 : st.regs.X9.toNat = left
   hl : left ≠ 0
   x8 : st.regs.X8 = s.c0
-  x20 : st.regs.X20 = s.c1
+  x21 : st.regs.X21 = s.c1
+  x20 : st.regs.X20 = s.c2
 
 /-- A word's positions (`b9`): the cursor past the word, its positions `P` shifted, `n` of it,
 `k` left. -/
@@ -175,24 +178,24 @@ theorem getL (j : Nat) : (lowOf m0)[j]? = if j < lN m0 then some (lw m0 j) else 
 
 theorem pre_parts (h : ProgramBlockValuePre m0) :
     StackOk m0 NB ∧ AreaOk m0 (wA m0) (8 * wN m0) NB ∧
-      SliceOk m0 m0.regs.X4 m0.regs.X5 NB ∧ AreaOk m0 (cA m0) 8 NB ∧ AreaOk m0 (oA m0) 24 NB ∧
-      Apart (cA m0) 8 (oA m0) 24 ∧ Apart (cA m0) 8 (wA m0) (8 * wN m0) ∧
-      Apart (cA m0) 8 (lA m0) (16 * lN m0) ∧ Apart (oA m0) 24 (wA m0) (8 * wN m0) ∧
-      Apart (oA m0) 24 (lA m0) (16 * lN m0) :=
+      SliceOk m0 m0.regs.X4 m0.regs.X5 NB ∧ AreaOk m0 (cA m0) 8 NB ∧ AreaOk m0 (oA m0) 32 NB ∧
+      Apart (cA m0) 8 (oA m0) 32 ∧ Apart (cA m0) 8 (wA m0) (8 * wN m0) ∧
+      Apart (cA m0) 8 (lA m0) (24 * lN m0) ∧ Apart (oA m0) 32 (wA m0) (8 * wN m0) ∧
+      Apart (oA m0) 32 (lA m0) (24 * lN m0) :=
   h
 
-theorem stack_eq : NB = 240 := rfl
+theorem stack_eq : NB = 256 := rfl
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 128 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by decide
 
-theorem slots_ge : ∀ p ∈ slots, 32 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 48 ≤ p.1 := by decide
 
 theorem x30_mem : XReg.X30 ∈ slots.map (·.2) :=
-  List.mem_map.mpr ⟨(40, .X30), by simp [slots], rfl⟩
+  List.mem_map.mpr ⟨(56, .X30), by simp [slots], rfl⟩
 
 /-- The outputs, each apart from an area apart from both. -/
 theorem outs_apart {a : BitVec 64} {n : Nat} (h : ProgramBlockValuePre m0)
-    (ho : Apart (oA m0) 24 a n) (hc : Apart (cA m0) 8 a n) :
+    (ho : Apart (oA m0) 32 a n) (hc : Apart (cA m0) 8 a n) :
     ∀ r ∈ outs m0, Apart a n r.addr r.size ∧ NoWrap r.addr r.size := by
   obtain ⟨-, -, -, hc8, ho24, -⟩ := pre_parts h
   intro r hr
@@ -218,7 +221,7 @@ theorem rd_word (h : ProgramBlockValuePre m0) (hfr : Fr m0 st) {j : Nat} (hj : j
 
 /-- **`low`'s element `j`** in a body is the entry's. -/
 theorem rd_low (h : ProgramBlockValuePre m0) (hfr : Fr m0 st) {j : Nat} (hj : j < lN m0) :
-    ewOf st.dmem (lA m0 + BitVec.ofNat 64 (16 * j)) = lw m0 j := by
+    ewOf st.dmem (lA m0 + BitVec.ofNat 64 (24 * j)) = lw m0 j := by
   obtain ⟨hS, -, hl, -, -, -, -, hcl, -, hol⟩ := pre_parts h
   have hj' : j < m0.regs.X5.toNat := hj
   have el : lN m0 = m0.regs.X5.toNat := rfl
@@ -259,15 +262,20 @@ theorem wIdx_eval [Labels] {env : Env} {j : Nat} (hj : j < 2 ^ 61) (h1 : env.reg
     memExtend3, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt (show j < 2 ^ 64 by omega)]
 
-/-- `x4 + (x13 << 4)` at index `j`: `low`'s element `j`. -/
-theorem lIdx_eval [Labels] {env : Env} {j : Nat} (h4 : env.regs .X4 = lA m0)
-    (h13 : env.regs .X13 = BitVec.ofNat 64 j) :
-    lIdx.eval env = lA m0 + BitVec.ofNat 64 (16 * j) := by
-  simp only [lIdx, Sym.eval, BinOp.apply, UnOp.apply, Sym.low_W64, Sym.ext_W64, h4, h13, shiftW]
+/-- `umaddl` at index `j` computes the address of `low`'s element `j`. -/
+theorem lIdx_eval [Labels] {env : Env} {j : Nat} (hj : j < 2 ^ 32) (h4 : env.regs .X4 = lA m0)
+    (h13 : env.regs .X13 = BitVec.ofNat 64 j) (h29 : env.regs .X29 = 24#64) :
+    lIdx.eval env = lA m0 + BitVec.ofNat 64 (24 * j) := by
+  simp only [lIdx, Sym.eval, BinOp.apply, UnOp.apply, Sym.low_W64, Sym.ext_W64, h4, h13, h29,
+    Sym.low_W32, Sym.ext_W32]
+  rw [BitVec.add_comm]
   congr 1
   apply BitVec.eq_of_toNat_eq
-  simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-  omega
+  simp only [BitVec.toNat_mul, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+  simp only [MemWidth.bits, Nat.reducePow, Nat.reduceMod]
+  have h64 : j % 18446744073709551616 = j := Nat.mod_eq_of_lt (by omega)
+  have h32 : j % 4294967296 = j := Nat.mod_eq_of_lt hj
+  rw [h64, h32, h64, Nat.mul_comm j 24]
 
 /-- The cursor and word `j` (`rdS`'s regions). -/
 theorem wf_rd [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) {j : Nat}
@@ -287,11 +295,11 @@ theorem wf_rd [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : F
 
 /-- `low`'s element `j` (`lowS`'s region). -/
 theorem wf_low [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) {j : Nat}
-    (hj : j < lN m0) : (Env.ofMachine st [(lA m0 + BitVec.ofNat 64 (16 * j), 16)]).WF := by
+    (hj : j < lN m0) : (Env.ofMachine st [(lA m0 + BitVec.ofNat 64 (24 * j), 24)]).WF := by
   obtain ⟨-, -, hl, -⟩ := pre_parts h
   have hj' : j < m0.regs.X5.toNat := hj
   have el : lN m0 = m0.regs.X5.toNat := rfl
-  obtain ⟨hr, -⟩ := window hl.1 (o := 16 * j) (l := 16) (by omega) (by decide)
+  obtain ⟨hr, -⟩ := window hl.1 (o := 24 * j) (l := 24) (by omega) (by decide)
   exact wf_one (hfr.readable hr).1 (hfr.readable hr).2
 
 /-- The cursor (`curS`'s region). -/
@@ -302,38 +310,38 @@ theorem wf_cur [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : 
 
 /-- `out` (`outS`'s region). -/
 theorem wf_out [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) :
-    (Env.ofMachine st [(oA m0, 24)]).WF := by
+    (Env.ofMachine st [(oA m0, 32)]).WF := by
   obtain ⟨-, -, -, -, ho, -⟩ := pre_parts h
   exact wf_one (hfr.readable ho.1).1 (hfr.readable ho.1).2
 
 /-- The frame (`frS`'s region). -/
 theorem wf_fr [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) :
-    (Env.ofMachine st [(fbOf m0, 128)]).WF := by
+    (Env.ofMachine st [(fbOf m0, 144)]).WF := by
   obtain ⟨hS, -⟩ := pre_parts h
-  obtain ⟨hfmap, hfnw, -⟩ := frame_ok hS (show 128 ≤ NB by decide)
+  obtain ⟨hfmap, hfnw, -⟩ := frame_ok hS (show 144 ≤ NB by decide)
   exact wf_one (hfr.readable ⟨hfmap, hfnw⟩).1 hfnw
 
 /-- The frame and `out` (`exitS`'s regions). -/
 theorem wf_exit [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) :
-    (Env.ofMachine st [(fbOf m0, 128), (oA m0, 24)]).WF := by
+    (Env.ofMachine st [(fbOf m0, 144), (oA m0, 32)]).WF := by
   obtain ⟨hS, -, -, -, ho, -⟩ := pre_parts h
-  have hF : 128 ≤ NB := by decide
+  have hF : 144 ≤ NB := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
-  have hfr' := hfr.readable (show Readable m0 (fbOf m0) 128 from ⟨hfmap, hfnw⟩)
+  have hfr' := hfr.readable (show Readable m0 (fbOf m0) 144 from ⟨hfmap, hfnw⟩)
   have ho' := hfr.readable ho.1
   refine Env.wf_of ⟨⟨hfr'.1, hfr'.2⟩, ⟨ho'.1, ho'.2⟩, trivial⟩ (List.pairwise_pair.mpr ?_)
   have := apart_frame ho.2 hF hS.2.1
-  have hfb : (fbOf m0).toNat = m0.regs.SP.toBitVec.toNat - 128 := hfe
+  have hfb : (fbOf m0).toNat = m0.regs.SP.toBitVec.toNat - 144 := hfe
   unfold Apart at this
   rw [hfe] at this
-  show (fbOf m0).toNat + 128 ≤ (oA m0).toNat ∨ (oA m0).toNat + 24 ≤ (fbOf m0).toNat
+  show (fbOf m0).toNat + 144 ≤ (oA m0).toNat ∨ (oA m0).toNat + 32 ≤ (fbOf m0).toNat
   omega
 
 /-- The frame matches `frS`. -/
 theorem match_fr [Labels] (h : ProgramBlockValuePre m0) {st : MachineData} (hfr : Fr m0 st) :
-    Match (Env.ofMachine st [(fbOf m0, 128)]) frS st := by
+    Match (Env.ofMachine st [(fbOf m0, 144)]) frS st := by
   obtain ⟨hS, -⟩ := pre_parts h
-  exact match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS (show 128 ≤ NB by decide) rfl, trivial⟩
+  exact match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS (show 144 ≤ NB by decide) rfl, trivial⟩
     (by rw [hfr.sp]; simp [Sym.eval, fbOf]) trivial trivial trivial trivial
 
 /-! ## Blocks of the body -/
@@ -363,46 +371,46 @@ theorem Fr.of_cur {env : Env} {S₀ S₁ : SState} (h : ProgramBlockValuePre m0)
     (hk : keepsRegs S₀ S₁ (freeRegs slots) = true) (hr : env.regions[0]? = some (cA m0, 8))
     (hall : ∀ w ∈ S₁.mem, w.r = 0 ∧ w.off + w.n ≤ 8) : Fr m0 st' := by
   obtain ⟨hS, -, -, hc, -⟩ := pre_parts h
-  have hF : 128 ≤ NB := by decide
+  have hF : 144 ≤ NB := by decide
   obtain ⟨-, hfnw, hfe⟩ := frame_ok hS hF
   refine hb.of_block hm₀ hm hwf hd hk hr le_rfl hall
     (fun p hp ↦ .inl ⟨⟨cA m0, 8⟩, by simp [outs], hp⟩) (fun q hq i hi ↦ ?_)
   have hap := apart_frame hc.2 hF hS.2.1
   have hq' := slots_le q hq
   rw [NativeRustcVm.addr_add_add]
-  refine not_inRange_of_apart (n := 128) ?_ hfnw hc.1.2 (show q.1 + i < 128 by omega)
-  have hfb : (fbOf m0).toNat = m0.regs.SP.toBitVec.toNat - 128 := hfe
-  unfold Apart at hap ⊢; rw [hfe] at hap; show (fbOf m0).toNat + 128 ≤ _ ∨ _; omega
+  refine not_inRange_of_apart (n := 144) ?_ hfnw hc.1.2 (show q.1 + i < 144 by omega)
+  have hfb : (fbOf m0).toNat = m0.regs.SP.toBitVec.toNat - 144 := hfe
+  unfold Apart at hap ⊢; rw [hfe] at hap; show (fbOf m0).toNat + 144 ≤ _ ∨ _; omega
 
 /-- **A block writing `out`** (region 0 of `outS`) keeps a body. -/
 theorem Fr.of_out {env : Env} {S₀ S₁ : SState} (h : ProgramBlockValuePre m0) (hb : Fr m0 st)
     (hm₀ : Match env S₀ st) (hm : Match env S₁ st') (hwf : env.WF) (hd : st.dmem = env.mem0)
-    (hk : keepsRegs S₀ S₁ (freeRegs slots) = true) (hr : env.regions[0]? = some (oA m0, 24))
-    (hall : ∀ w ∈ S₁.mem, w.r = 0 ∧ w.off + w.n ≤ 24) : Fr m0 st' := by
+    (hk : keepsRegs S₀ S₁ (freeRegs slots) = true) (hr : env.regions[0]? = some (oA m0, 32))
+    (hall : ∀ w ∈ S₁.mem, w.r = 0 ∧ w.off + w.n ≤ 32) : Fr m0 st' := by
   obtain ⟨hS, -, -, -, ho, -⟩ := pre_parts h
-  have hF : 128 ≤ NB := by decide
+  have hF : 144 ≤ NB := by decide
   obtain ⟨-, hfnw, hfe⟩ := frame_ok hS hF
   refine hb.of_block hm₀ hm hwf hd hk hr le_rfl hall
-    (fun p hp ↦ .inl ⟨⟨oA m0, 24⟩, by simp [outs], hp⟩) (fun q hq i hi ↦ ?_)
+    (fun p hp ↦ .inl ⟨⟨oA m0, 32⟩, by simp [outs], hp⟩) (fun q hq i hi ↦ ?_)
   have hap := apart_frame ho.2 hF hS.2.1
   have hq' := slots_le q hq
   rw [NativeRustcVm.addr_add_add]
-  refine not_inRange_of_apart (n := 128) ?_ hfnw ho.1.2 (show q.1 + i < 128 by omega)
-  have hfb : (fbOf m0).toNat = m0.regs.SP.toBitVec.toNat - 128 := hfe
-  unfold Apart at hap ⊢; rw [hfe] at hap; show (fbOf m0).toNat + 128 ≤ _ ∨ _; omega
+  refine not_inRange_of_apart (n := 144) ?_ hfnw ho.1.2 (show q.1 + i < 144 by omega)
+  have hfb : (fbOf m0).toNat = m0.regs.SP.toBitVec.toNat - 144 := hfe
+  unfold Apart at hap ⊢; rw [hfe] at hap; show (fbOf m0).toNat + 144 ≤ _ ∨ _; omega
 
 /-- **A block writing the frame below the slots** (`frS`) keeps a body. -/
 theorem Fr.of_low {S₁ : SState} (h : ProgramBlockValuePre m0) (hb : Fr m0 st)
-    (hm : Match (Env.ofMachine st [(fbOf m0, 128)]) S₁ st')
+    (hm : Match (Env.ofMachine st [(fbOf m0, 144)]) S₁ st')
     (hk : keepsRegs frS S₁ (freeRegs slots) = true)
-    (hall : ∀ w ∈ S₁.mem, w.r = 0 ∧ w.off + w.n ≤ 32) : Fr m0 st' := by
+    (hall : ∀ w ∈ S₁.mem, w.r = 0 ∧ w.off + w.n ≤ 48) : Fr m0 st' := by
   obtain ⟨hS, -⟩ := pre_parts h
-  have hF : 128 ≤ NB := by decide
+  have hF : 144 ≤ NB := by decide
   refine hb.of_block (match_fr h hb) hm (wf_fr h hb) rfl hk (r := 0) rfl (by decide) hall
-    (fun p hp ↦ .inr (inRange_frame_sub hS hF (o := 0) (n := 32) (by omega)
+    (fun p hp ↦ .inr (inRange_frame_sub hS hF (o := 0) (n := 48) (by omega)
       (by rw [NativeRustcVm.addr_add_zero]; exact hp)))
     (fun q hq j hj ↦ by
-      have := not_inRange_slot hS hF (o := 0) (n := 32) (by omega) (slots_le q hq) hj
+      have := not_inRange_slot hS hF (o := 0) (n := 48) (by omega) (slots_le q hq) hj
         (.inl (by have := slots_ge q hq; omega))
       rwa [NativeRustcVm.addr_add_zero] at this)
 

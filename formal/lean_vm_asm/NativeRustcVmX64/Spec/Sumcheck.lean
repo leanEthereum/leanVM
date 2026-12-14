@@ -43,22 +43,13 @@ or touch the transcript read the round constants (`RcAt`) and ordinary-memory GO
   queries, root `i`'s leaves at most `MAX_LEAF_WORDS` words):
   `queryOpenings i queries`, the `Option<Rows>` at `out` (`OptRowsAt`), its rows' bytes in the proof
   area and its positions at the start of the `MerkleW` at `merkle`.
-- `TState::sumcheck_round_poly(t, count, claim, eq, msg)` (RDI, RSI, `claim` RDX, RCX, `&eq` R8,
-  `msg` R9; `2 ≤ count ≤ 5`, rustc dropped the Rust's test for its callers' counts):
-  `sumcheckRoundPoly count claim eq`, the round polynomial's `count` coefficients at `msg`; its
-  `sum_e` calls take at most `count - 1 ≤ 4` elements (`SumEPre`'s `len ≤ 16`).
-- `TState::sumcheck(out, t, claim, count, equality, slots)` with `sumcheck_plain`'s closure
-  (RDI, RSI, `claim` RDX, RCX, `count` R8, slots R9 and the stack argument `n`):
-  `sumcheckPlain claim count n`, the challenges in the `n` slots, the final claim the
-  `Option<EW>` at `out`.
-- the same with `gkr_step`'s closure `|i| point.get(i)` (`point` R9 and the stack argument
-  `|point|`, then the stack arguments slots, `n`): `sumcheckFn claim count (point[·]?) n`
-  (`sumcheck claim count (point.map some)` when `n = |point|`, `sumcheckFn_getElem?`). It reads
-  the slots' address and `|point|` from the stack in every round: the `TState` and the slots are
-  apart from the arguments.
-- the same with `verify_layer`'s closure `|i| old.get(i)` and `count = 3` (rustc dropped the
-  argument; `old` R8, R9, then the stack arguments slots, `n`; the slots' address read in every
-  round).
+- `TState::sumcheck_round_poly(t, count, claim, eq, msg)` (RDI through R8; `claim` and `eq`
+  by address): `sumcheckRoundPoly count claim eq`, the round polynomial at `msg`.
+- `TState::sumcheck(out, t, claim, count, slots, n)` with the plain closure (RDI through R9):
+  `sumcheckPlain claim count n`, the challenges in the slots and the final `Option<EW>` at `out`.
+- The GKR closure takes `pt` and its length in R8 and R9, then slots and `n` on the stack.
+- The layer closure omits the count (`3`), so `pt`, its length, and slots are in RCX, R8, R9,
+  and only `n` is on the stack.
 -/
 
 namespace NativeRustcVmX64
@@ -84,22 +75,17 @@ def rowsLeafStack : Nat := 40
 largest stack of `ins_d`'s, `keccak256_words`'s and `climb_level`'s. -/
 def queryOpeningsStack : Nat :=
   48 + 152 + 8 + max insDStack (max keccak256WordsLeafStack climbLevelStack)
-/-- The stack `sumcheck_round_poly` uses: 6 pushes, its 56-byte frame, then the return address and
-the largest stack of its callees'. -/
+/-- The round polynomial's pushes and 88-byte frame, then a callee's return address and stack. -/
 def roundPolyStack : Nat :=
-  48 + 56 + 8 + max (max readScalarStack readScalarsStack)
-    (max (max sumEStack bitLengthStack) (max grindStack ewMulStack))
+  48 + 88 + 8 + max (max readScalarStack readScalarsStack) (max sumEStack ewMulStack)
 /-- The largest stack of the sumcheck loop's callees. -/
 def sumcheckCallStack : Nat := max roundPolyStack (max squeezeStack polyEvalStack)
-/-- The stack `sumcheck` with `sumcheck_plain`'s closure uses: 6 pushes, its 120-byte frame,
-then a callee's return address and stack. -/
-def sumcheckPlainStack : Nat := 48 + 120 + 8 + sumcheckCallStack
-/-- The stack `sumcheck` with `gkr_step`'s closure uses: 6 pushes, its 136-byte frame, then a
-callee's return address and stack. -/
-def sumcheckGkrStack : Nat := 48 + 136 + 8 + sumcheckCallStack
-/-- The stack `sumcheck` with `verify_layer`'s closure uses: 6 pushes, its 136-byte frame, then a
-callee's return address and stack. -/
-def sumcheckLayerStack : Nat := 48 + 136 + 8 + sumcheckCallStack
+/-- The plain sumcheck's pushes and 184-byte frame, then a callee's return address and stack. -/
+def sumcheckPlainStack : Nat := 48 + 184 + 8 + sumcheckCallStack
+/-- The GKR sumcheck's pushes and 200-byte frame, then a callee's return address and stack. -/
+def sumcheckGkrStack : Nat := 48 + 200 + 8 + sumcheckCallStack
+/-- The layer sumcheck's pushes and 200-byte frame, then a callee's return address and stack. -/
+def sumcheckLayerStack : Nat := 48 + 200 + 8 + sumcheckCallStack
 
 /-! ## Values -/
 
@@ -248,29 +234,32 @@ def QueryOpeningsPost (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64)
 
 /-! ## `sumcheck_round_poly` -/
 
-/-- `sumcheck_round_poly`'s precondition: `2 ≤ count ≤ 5` (RSI), the `Option<EW>` `e` at R8
-apart from the stack, the message buffer (R9, `maxCount` elements) an output. -/
-def RoundPolyPre (a : NativeRustcVm.Region) (s : TState) (e : Option EW) (m : MachineData) : Prop :=
-  let t := reg m .rdi; let ep := reg m .r8
+/-- The claim is read during the round, after the transcript and message may have changed. -/
+def ClaimOk (m : MachineData) (x : EW) (t dst : BitVec 64) (size N : Nat) : Prop :=
+  let c := reg m .rdx
+  NativeRustcVm.EWAt m.dmem c x ∧ NoWrap c 24 ∧
+    Apart c 24 (stackBelow m N) (N + 8) ∧ Apart c 24 t tstateBytes ∧ Apart c 24 dst size
+
+/-- `sumcheck_round_poly`'s initial transcript, scalar and optional equality, and message buffer. -/
+def RoundPolyPre (a : NativeRustcVm.Region) (s : TState) (x : EW) (e : Option EW) (m : MachineData) : Prop :=
+  let t := reg m .rdi; let ep := reg m .rcx; let msg := reg m .r8
   StackOk m roundPolyStack ∧ RcAt m roundPolyStack ∧ TStateAt m.dmem t a s ∧
     TStateOk m t a roundPolyStack ∧ 2 ≤ (reg m .rsi).toNat ∧ (reg m .rsi).toNat ≤ maxCount ∧
-    OptEWAt m.dmem ep e ∧ NoWrap ep 24 ∧
-    Apart ep 24 (stackBelow m roundPolyStack) (roundPolyStack + 8) ∧
-    OutOk m t a (reg m .r9) (16 * maxCount) roundPolyStack ∧
-    GotAt m roundPolyStack
-      [(t, tstateBytes), (a.addr, a.size), (ep, 24), (reg m .r9, 16 * maxCount),
-        (rcAddr, 192)] ["memcpy"]
+    ClaimOk m x t msg (24 * maxCount) roundPolyStack ∧ OptEWAt m.dmem ep e ∧ NoWrap ep 32 ∧
+    Apart ep 32 (stackBelow m roundPolyStack) (roundPolyStack + 8) ∧
+    Apart ep 32 t tstateBytes ∧ Apart ep 32 msg (24 * maxCount) ∧
+    OutOk m t a msg (24 * maxCount) roundPolyStack ∧
+    GotAt m roundPolyStack [(t, tstateBytes), (a.addr, a.size), (ep, 32), (msg, 24 * maxCount),
+      (rcAddr, 192)] ["memcpy"]
 
-/-- `sumcheck_round_poly`'s postcondition: `sumcheckRoundPoly count claim e` (`claim` RDX, RCX),
-AL its `Option<()>`, the polynomial at R9. -/
-def RoundPolyPost (a : NativeRustcVm.Region) (s : TState) (e : Option EW) (m m' : MachineData) : Prop :=
-  let t := reg m .rdi; let msg := reg m .r9
-  let r := (sumcheckRoundPoly (reg m .rsi).toNat ⟨.ofBitVec (reg m .rdx), .ofBitVec (reg m .rcx)⟩
-    e).run s
+/-- `sumcheck_round_poly` returns a success flag and leaves the polynomial at R8. -/
+def RoundPolyPost (a : NativeRustcVm.Region) (s : TState) (x : EW) (e : Option EW) (m m' : MachineData) : Prop :=
+  let t := reg m .rdi; let msg := reg m .r8
+  let r := (sumcheckRoundPoly (reg m .rsi).toNat x e).run s
   OkAl m' r.isSome ∧
     (∀ xs s', r = some (xs, s') → NativeRustcVm.EWsAt m'.dmem msg xs.toList) ∧
     NextAt m'.dmem t a r ∧
-    SameOutside m.dmem m'.dmem (fun q ↦ InRange msg (16 * maxCount) q ∨ InRange t tstateBytes q ∨
+    SameOutside m.dmem m'.dmem (fun q ↦ InRange msg (24 * maxCount) q ∨ InRange t tstateBytes q ∨
       InRange (stackBelow m roundPolyStack) roundPolyStack q) ∧ Saved m m'
 
 /-! ## `sumcheck` -/
@@ -283,81 +272,84 @@ def SumcheckOut (d : Mem 64) (t : BitVec 64) (a : NativeRustcVm.Region) (out slo
     (∀ xs c s', r = some ((xs, c), s') → NativeRustcVm.EWsAt d slots xs.toList) ∧ NextAt d t a r
 
 /-- A sumcheck's precondition, `N` bytes of stack: `2 ≤ count ≤ 5`, the output (`Option<EW>`,
-24 bytes, at `out`) and the `n` slots at `slots` outputs, apart from each other. -/
+32 bytes, at `out`), the `n` slots and the mutable claim at RDX, all apart. -/
 def SumcheckOk (a : NativeRustcVm.Region) (s : TState) (m : MachineData) (t out slots : BitVec 64)
     (count n N : Nat) : Prop :=
   StackOk m N ∧ RcAt m N ∧ TStateAt m.dmem t a s ∧ TStateOk m t a N ∧
-    2 ≤ count ∧ count ≤ maxCount ∧ OutOk m t a out 24 N ∧ OutOk m t a slots (16 * n) N ∧
-    Apart out 24 slots (16 * n) ∧
-    GotAt m N [(t, tstateBytes), (a.addr, a.size), (out, 24), (slots, 16 * n),
-      (rcAddr, 192)] ["memcpy"]
+    2 ≤ count ∧ count ≤ maxCount ∧ OutOk m t a out 32 N ∧ OutOk m t a slots (24 * n) N ∧
+    Apart out 32 slots (24 * n) ∧
+    GotAt m N [(t, tstateBytes), (a.addr, a.size), (out, 32), (slots, 24 * n),
+      (reg m .rdx, 24), (rcAddr, 192)] ["memcpy"]
 
-/-- The claim a sumcheck starts from: RDX, RCX. -/
-def claimArg (m : MachineData) : EW := ⟨.ofBitVec (reg m .rdx), .ofBitVec (reg m .rcx)⟩
+/-- Sumcheck updates the claim in place. Round-polynomial interpolation only reads it. -/
+def SumcheckClaimOk (a : NativeRustcVm.Region) (s : EW) (m : MachineData) (t out slots : BitVec 64)
+    (n N : Nat) : Prop :=
+  let c := reg m .rdx
+  NativeRustcVm.EWAt m.dmem c s ∧ OutOk m t a c 24 N ∧
+    Apart c 24 out 32 ∧ Apart c 24 slots (24 * n)
 
-/-- `sumcheck::<sumcheck_plain's closure>`'s precondition: the slots' count `n` the stack
-argument. -/
-def SumcheckPlainPre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) : Prop :=
-  ArgsOk m 1 ∧
-    SumcheckOk a s m (reg m .rsi) (reg m .rdi) (reg m .r9) (reg m .r8).toNat
-      (stackArg m 0).toNat sumcheckPlainStack
+/-- Plain sumcheck takes all arguments in registers. -/
+def SumcheckPlainPre (a : NativeRustcVm.Region) (s : TState) (x : EW) (m : MachineData) : Prop :=
+  let t := reg m .rsi; let slots := reg m .r8; let n := (reg m .r9).toNat
+  SumcheckOk a s m t (reg m .rdi) slots (reg m .rcx).toNat n sumcheckPlainStack ∧
+    SumcheckClaimOk a x m t (reg m .rdi) slots n sumcheckPlainStack
 
-/-- `sumcheck::<sumcheck_plain's closure>`'s postcondition: `sumcheckPlain claim count n`. -/
-def SumcheckPlainPost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData) : Prop :=
+/-- The plain sumcheck's final claim, challenges, transcript, and memory frame. -/
+def SumcheckPlainPost (a : NativeRustcVm.Region) (s : TState) (x : EW) (m m' : MachineData) : Prop :=
+  let t := reg m .rsi; let out := reg m .rdi; let slots := reg m .r8
+  let n := (reg m .r9).toNat
+  SumcheckOut m'.dmem t a out slots ((sumcheckPlain x (reg m .rcx).toNat n).run s) ∧
+    SameOutside m.dmem m'.dmem (fun q ↦ InRange out 32 q ∨ InRange slots (24 * n) q ∨
+      InRange t tstateBytes q ∨ InRange (reg m .rdx) 24 q ∨
+      InRange (stackBelow m sumcheckPlainStack) sumcheckPlainStack q) ∧
+    Saved m m'
+
+/-- GKR sumcheck borrows the equality point in R8/R9 and takes slots and count on the stack. -/
+def SumcheckGkrPre (a : NativeRustcVm.Region) (s : TState) (x : EW) (pt : Array EW) (n : Nat)
+    (m : MachineData) : Prop :=
+  let t := reg m .rsi; let p := reg m .r8; let slots := stackArg m 0
+  ArgsOk m 2 ∧
+    SumcheckOk a s m t (reg m .rdi) slots (reg m .rcx).toNat n sumcheckGkrStack ∧
+    SumcheckClaimOk a x m t (reg m .rdi) slots n sumcheckGkrStack ∧
+    pt.size = (reg m .r9).toNat ∧ NativeRustcVm.EWsAt m.dmem p pt.toList ∧
+    NoWrap p (24 * pt.size) ∧
+    Apart p (24 * pt.size) (stackBelow m sumcheckGkrStack) (sumcheckGkrStack + 8) ∧
+    Apart p (24 * pt.size) t tstateBytes ∧ Apart p (24 * pt.size) slots (24 * n) ∧
+    (stackArg m 1).toNat = n ∧ Apart t tstateBytes (rspOf m + 8#64) 16 ∧
+    Apart slots (24 * n) (rspOf m + 8#64) 16 ∧
+    Apart p (24 * pt.size) (reg m .rdx) 24 ∧ Apart (reg m .rdx) 24 (rspOf m + 8#64) 16
+
+/-- GKR sumcheck's round `i` has equality factor `pt[i]?`. -/
+def SumcheckGkrPost (a : NativeRustcVm.Region) (s : TState) (x : EW) (pt : Array EW) (n : Nat)
+    (m m' : MachineData) : Prop :=
+  let t := reg m .rsi; let out := reg m .rdi; let slots := stackArg m 0
+  SumcheckOut m'.dmem t a out slots ((sumcheckFn x (reg m .rcx).toNat (pt[·]?) n).run s) ∧
+    SameOutside m.dmem m'.dmem (fun q ↦ InRange out 32 q ∨ InRange slots (24 * n) q ∨
+      InRange t tstateBytes q ∨ InRange (reg m .rdx) 24 q ∨
+      InRange (stackBelow m sumcheckGkrStack) sumcheckGkrStack q) ∧
+    Saved m m'
+
+/-- Layer sumcheck fixes count `3` and passes only the number of rounds on the stack. -/
+def SumcheckLayerPre (a : NativeRustcVm.Region) (s : TState) (x : EW) (pt : Array EW) (m : MachineData) : Prop :=
+  let t := reg m .rsi; let p := reg m .rcx; let slots := reg m .r9
+  let n := (stackArg m 0).toNat
+  ArgsOk m 1 ∧ SumcheckOk a s m t (reg m .rdi) slots 3 n sumcheckLayerStack ∧
+    SumcheckClaimOk a x m t (reg m .rdi) slots n sumcheckLayerStack ∧
+    pt.size = (reg m .r8).toNat ∧ NativeRustcVm.EWsAt m.dmem p pt.toList ∧
+    NoWrap p (24 * pt.size) ∧
+    Apart p (24 * pt.size) (stackBelow m sumcheckLayerStack) (sumcheckLayerStack + 8) ∧
+    Apart p (24 * pt.size) t tstateBytes ∧ Apart p (24 * pt.size) slots (24 * n) ∧
+    Apart p (24 * pt.size) (reg m .rdx) 24 ∧ Apart (reg m .rdx) 24 (rspOf m + 8#64) 8
+
+/-- Layer sumcheck's final claim, challenges, transcript, and memory frame. -/
+def SumcheckLayerPost (a : NativeRustcVm.Region) (s : TState) (x : EW) (pt : Array EW)
+    (m m' : MachineData) : Prop :=
   let t := reg m .rsi; let out := reg m .rdi; let slots := reg m .r9
   let n := (stackArg m 0).toNat
-  SumcheckOut m'.dmem t a out slots ((sumcheckPlain (claimArg m) (reg m .r8).toNat n).run s) ∧
-    SameOutside m.dmem m'.dmem (fun q ↦ InRange out 24 q ∨ InRange slots (16 * n) q ∨
-      InRange t tstateBytes q ∨ InRange (stackBelow m sumcheckPlainStack) sumcheckPlainStack q) ∧
-    Saved m m'
-
-/-- `sumcheck::<gkr_step's closure>`'s precondition: the point `pt` (R9, `|pt|` the stack argument
-`0`) apart from the stack, the `TState` and the slots (the stack argument `1`); the slots' count
-`n` the stack argument `2`; the `TState` and the slots apart from the arguments. -/
-def SumcheckGkrPre (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m : MachineData) :
-    Prop :=
-  let t := reg m .rsi; let p := reg m .r9; let slots := stackArg m 1
-  ArgsOk m 3 ∧
-    SumcheckOk a s m t (reg m .rdi) slots (reg m .r8).toNat n sumcheckGkrStack ∧
-    pt.size = (stackArg m 0).toNat ∧ NativeRustcVm.EWsAt m.dmem p pt.toList ∧
-    NoWrap p (16 * pt.size) ∧
-    Apart p (16 * pt.size) (stackBelow m sumcheckGkrStack) (sumcheckGkrStack + 8) ∧
-    Apart p (16 * pt.size) t tstateBytes ∧ Apart p (16 * pt.size) slots (16 * n) ∧
-    (stackArg m 2).toNat = n ∧ Apart t tstateBytes (rspOf m + 8#64) 24 ∧
-    Apart slots (16 * n) (rspOf m + 8#64) 24
-
-/-- `sumcheck::<gkr_step's closure>`'s postcondition: `n` rounds, round `i`'s equality factor
-`pt[i]?`. -/
-def SumcheckGkrPost (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m m' : MachineData) :
-    Prop :=
-  let t := reg m .rsi; let out := reg m .rdi; let slots := stackArg m 1
-  SumcheckOut m'.dmem t a out slots
-      ((sumcheckFn (claimArg m) (reg m .r8).toNat (pt[·]?) n).run s) ∧
-    SameOutside m.dmem m'.dmem (fun q ↦ InRange out 24 q ∨ InRange slots (16 * n) q ∨
-      InRange t tstateBytes q ∨ InRange (stackBelow m sumcheckGkrStack) sumcheckGkrStack q) ∧
-    Saved m m'
-
-/-- `sumcheck::<verify_layer's closure>`'s precondition: count `3`; the point `pt` (R8, R9 =
-`|pt|`) apart from the stack, the `TState` and the `n` slots (the stack arguments `0`, `1`); the
-`TState` and the slots apart from the arguments. -/
-def SumcheckLayerPre (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (m : MachineData) : Prop :=
-  let t := reg m .rsi; let p := reg m .r8; let slots := stackArg m 0
-  let n := (stackArg m 1).toNat
-  ArgsOk m 2 ∧ SumcheckOk a s m t (reg m .rdi) slots 3 n sumcheckLayerStack ∧
-    pt.size = (reg m .r9).toNat ∧ NativeRustcVm.EWsAt m.dmem p pt.toList ∧
-    NoWrap p (16 * pt.size) ∧
-    Apart p (16 * pt.size) (stackBelow m sumcheckLayerStack) (sumcheckLayerStack + 8) ∧
-    Apart p (16 * pt.size) t tstateBytes ∧ Apart p (16 * pt.size) slots (16 * n) ∧
-    Apart t tstateBytes (rspOf m + 8#64) 16 ∧ Apart slots (16 * n) (rspOf m + 8#64) 16
-
-/-- `sumcheck::<verify_layer's closure>`'s postcondition: `n` rounds of count `3`, round `i`'s
-equality factor `pt[i]?`. -/
-def SumcheckLayerPost (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (m m' : MachineData) : Prop :=
-  let t := reg m .rsi; let out := reg m .rdi; let slots := stackArg m 0
-  let n := (stackArg m 1).toNat
-  SumcheckOut m'.dmem t a out slots ((sumcheckFn (claimArg m) 3 (pt[·]?) n).run s) ∧
-    SameOutside m.dmem m'.dmem (fun q ↦ InRange out 24 q ∨ InRange slots (16 * n) q ∨
-      InRange t tstateBytes q ∨ InRange (stackBelow m sumcheckLayerStack) sumcheckLayerStack q) ∧
+  SumcheckOut m'.dmem t a out slots ((sumcheckFn x 3 (pt[·]?) n).run s) ∧
+    SameOutside m.dmem m'.dmem (fun q ↦ InRange out 32 q ∨ InRange slots (24 * n) q ∨
+      InRange t tstateBytes q ∨ InRange (reg m .rdx) 24 q ∨
+      InRange (stackBelow m sumcheckLayerStack) sumcheckLayerStack q) ∧
     Saved m m'
 
 end

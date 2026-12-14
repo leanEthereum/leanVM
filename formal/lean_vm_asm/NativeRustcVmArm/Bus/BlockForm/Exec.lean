@@ -8,10 +8,8 @@ public meta import NativeRustcVmArm.Code.Vm.BlockForm
 /-!
 # `block_form`'s blocks, run by the symbolic executor
 
-`b0` (`s0`: region 0 the 64-byte frame, region 1 the `FormBuf` at X5) saves the registers and
-sets the form to the constant `side_beta`; `b1` (`s1`: region 0 `TUPLES` at its label, the tuple
-below `159`) loads the tuple's span; the loop (`b3` to `b10`, registers only but `b4`, region 0
-the weight below X25) adds each slot's scaled form; `b11` (`sF`) returns.
+The prologue uses two copies to initialize the constant term; the loop stages each EW or zero
+in the first 24 bytes of the frame before calling `FormBuf::add_scaled`.
 -/
 
 namespace NativeRustcVmArm.Bus.BlockForm
@@ -21,16 +19,16 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.BlockForm
 @[expose] public section
 
 
-/-- At the entry: the frame below SP, the form at X5. -/
-def s0 : SState := init [(64, true), (5792, false)] (.ptr 0 64) [(.X5, .ptr 1 0)]
-/-- `TUPLES` at its label, the tuple below `159`. -/
-def s1 : SState := init [(2544, false)] .sp [] [(NativeRustcVmArm.Vm.Symbols.rodata5Label, 0)] [(.reg .X0, 159)]
-/-- Registers only. -/
+/-- The 96-byte frame below the entry stack pointer. -/
+def s0 : SState := init [(96, true)] (.ptr 0 96)
+/-- The output buffer and the live frame. -/
+def s1 : SState := init [(96, true), (7720, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+def s2 : SState := s1
+/-- The bounded tuple index addresses the `TUPLES` region. -/
+def s3 : SState := init [(2544, false)] .sp [] [(NativeRustcVmArm.Vm.Symbols.rodata9Label, 0)] [(.reg .X22, 159)]
 def sR : SState := init [] .sp
-/-- The weight below X25. -/
-def s3 : SState := init [(16, false)] .sp [(.X25, .ptr 0 8)]
-/-- In the frame. -/
-def sF : SState := init [(64, true)] (.ptr 0 0)
+def s6 : SState := init [(96, true), (24, false)] (.ptr 0 0) [(.X21, .ptr 1 0)]
+def sF : SState := init [(96, true)] (.ptr 0 0)
 
 end
 
@@ -38,14 +36,16 @@ set_option Elab.async false
 
 sym_block run_b0 := exec b0 s0
 sym_block run_b1 := exec b1 s1
-sym_block run_b3 := exec b3 sR
-sym_block run_b4 := exec b4 s3
+sym_block run_b2 := exec b2 s2
+sym_block run_b3 := exec b3 s3
 sym_block run_b5 := exec b5 sR
-sym_block run_b6 := exec b6 sR
+sym_block run_b6 := exec b6 s6
 sym_block run_b7 := exec b7 sR
 sym_block run_b8 := exec b8 sR
 sym_block run_b9 := exec b9 sR
 sym_block run_b10 := exec b10 sR
-sym_block run_b11 := exec b11 sF
+sym_block run_b11 := exec b11 sR
+sym_block run_b12 := exec b12 sF
+sym_block run_b13 := exec b13 sF
 
 end NativeRustcVmArm.Bus.BlockForm

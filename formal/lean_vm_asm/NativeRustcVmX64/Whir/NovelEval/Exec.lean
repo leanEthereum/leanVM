@@ -1,206 +1,144 @@
 module
 
 public import NativeRustcVmX64.Whir.MathFrame
+public import NativeRustcVmX64.Program.Steps
 public import NativeRustcVmX64.Code.Vm.NovelEval
+public import NativeRustcVmX64.Code.Vm.Kmul.Names
 public meta import NativeRustcVmX64.Code.Vm.NovelEval
 public meta import NativeRustcVmX64.Whir.MathFrame
 
 /-!
-# `novel_eval`'s blocks, run by the symbolic executor (x86-64)
+# The pinned x86-64 `novel_eval` blocks
 
-Region 0 of the frame's environment is the 1104-byte frame (`Field.frameS 1104`,
-`Field.midS 1104`: the pushes from offset 1056, the 1048 bytes of locals, the calls'
-return-address slot at 0) and the return address. From RSP (offset `8`): the end of the `What`s
-(later the products' byte count) at offset 8, the output pointer at 16, the coefficients' pointer
-at 24, the basis (128 words) from 32.
-- `b0a` (`entryS`): the prologue; `b0b` (`midS`): the arguments, `memset` of the basis but its
-  first word;
-- `b1` (`regsS`), `b2`, `b3`, `b4` (`midS`): the count's test, the spills, the doubling loop's
-  head;
-- `b5` (`w5S`: region 0 the `What` R12 points to): the inner loop's registers;
-- `b6a` (`ldS`: region 0 the basis word R14 points to), `b6b` (`midS`): `kmul`;
-- `b7` (`hiS`: region 0 the basis word at `r14 + 8·rbp`): the product stored;
-- `b8`, `b9` (`regsS`), `b10` (`midS`): the doubling's end, the sum's count;
-- `b11a` (`sumS`: region 0 the frame's first 32 bytes, region 1 the basis word at
-  `24 + rsp + r15`, region 2 the coefficient at `coefficients + 2·r15`), `b11b`, `b12`, `b13`
-  (`midS`): the sum's turn, two `kmul`s;
-- `b14`, `b15` (`regsS`); `b16` (`outS`: the frame, region 1 the output): `Some`'s value;
-  `b17a` (`tagS`: region 0 the output's tag R15 points to), `b17b` (`midS`): the epilogue.
+The 432-byte frame includes the callees' return-address slot. At offset `120` lies the output
+pointer, at `128` the 32-word basis, and at `384` the six saved registers. During doubling the
+frame's lower words are scalar spills; during accumulation they hold the coefficient's high
+limbs, two scalar products and the number of terms.
 -/
 
 namespace NativeRustcVmX64.Whir.NovelEval
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.NovelEval NativeRustcVmX64.Field
-open NativeRustcVmX64.Arrays (keepsRegs keepsAll freeRegs restores)
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.NovelEval
+open NativeRustcVmX64.Field (frameS midS)
+open NativeRustcVmX64.Whir (gotMidS)
+open NativeRustcVmX64.Arrays (keepsRegs freeRegs)
+open NativeRustcVmX64.Ring NativeRustcVmX64.Program
+open NativeRustcVmX64.Transcript (after)
 
 @[expose] public section
 
-/-- The high basis word's address in `b7`: `r14 + 8·rbp`. -/
-def hiAddr : Sym := .bin .add .W64 (.reg .r14) (.bin .mul .W64 (.reg .rbp) (.lit 8))
-/-- The basis word's address in `b11a`. -/
-def bAddr : Sym := .bin .add .W64 (.bin .add .W64 (.ptr 0 8) (.reg .r15)) (.lit 24)
-/-- The coefficient's address in `b11a`. -/
-def cAddr : Sym := .bin .add .W64 (.load 0 24 8) (.bin .mul .W64 (.reg .r15) (.lit 2))
+abbrev F : Nat := 432
+abbrev N : Nat := novelEvalStack
+abbrev scalarLabel := NativeRustcVmX64.Vm.Kmul.entryLabel
 
-/-- At the entry. -/
-abbrev entryS : SState := frameS 1104
-/-- Registers only. -/
-def regsS : SState := init []
-/-- At `b5`: the `What` R12 points to. -/
-def w5S : SState := init [8] [(.r12, .ptr 0 0)]
-/-- At `b6a`: the basis word R14 points to. -/
-def ldS : SState := init [8] [(.r14, .ptr 0 0)]
-/-- At `b7`: the high basis word. -/
-def hiS : SState := init [8] [] [] [] [(hiAddr, 0, 0)]
-/-- At `b11a`: the frame's first 32 bytes, the basis word, the coefficient. -/
-def sumS : SState := init [32, 8, 16] [(.rsp, .ptr 0 8)] [] [] [(bAddr, 1, 0), (cAddr, 2, 0)]
-/-- At `b16`: the frame, the output the spilled pointer points to. -/
-def outS : SState := init [1112, 24] [(.rsp, .ptr 0 8)] [] [] [(.load 0 16 8, 1, 0)]
-/-- At `b17a`: the output's tag R15 points to. -/
-def tagS : SState := init [8] [(.r15, .ptr 0 0)]
-
-/-- The prologue. -/
-def b0a : List Directive := b0.take 8
-/-- The arguments and `memset`. -/
-def b0b : List Directive := b0.drop 8
-/-- The basis word's load. -/
-def b6a : List Directive := b6.take 3
-/-- `kmul`. -/
-def b6b : List Directive := b6.drop 3
-/-- The sum's loads. -/
-def b11a : List Directive := b11.take 6
-/-- `kmul`. -/
-def b11b : List Directive := b11.drop 6
-/-- The tag's store. -/
-def b17a : List Directive := b17.take 2
-/-- The epilogue. -/
-def b17b : List Directive := b17.drop 2
-
-/-- The pushed registers' slots. -/
 def slots : List (Nat × Reg64) :=
-  [(1096, .rbp), (1088, .r15), (1080, .r14), (1072, .r13), (1064, .r12), (1056, .rbx)]
+  [(424, .rbp), (416, .r15), (408, .r14), (400, .r13), (392, .r12), (384, .rbx)]
+
+def savedW : List Write := slots.zipIdx |>.map fun (p, i) ↦ ⟨0, p.1, 8, .var i⟩
+
+/-- The prologue and the GOT call that initializes the basis. -/
+def b0a : List Directive := b0.take 8
+def b0b : List Directive := b0.drop 8
+abbrev entryS : SState := frameS F
+
+/-- All windows of the basis computation are read-only. -/
+def ro (_ : Nat) : Bool := false
+
+def baseW (i : Nat) : Write := ⟨0, 128 + 8 * i, 8, .var (32 + i)⟩
+def outW : Write := ⟨0, 120, 8, .var 10⟩
+def argsR : List (Reg64 × Sym) :=
+  [(.rsp, .ptr 0 8), (.rbp, .var 6), (.r13, .var 7), (.r14, .var 8), (.r12, .var 9),
+    (.r15, .var 10), (.rbx, .lit 0)]
+
+def tInit : SState := tpl [F + 8] argsR savedW
+
+def whatAddr (j : Nat) : Sym :=
+  if j = 0 then .var 9 else .bin .add .W64 (.var 9) (.lit (8 * j))
+
+def useWhat (j : Nat) (T : SState) : SState :=
+  { T with regions := [F + 8, 8], aliases := [(whatAddr j, 1, 0)] }
+
+def noWindow (T : SState) : SState := { T with regions := [F + 8], aliases := [] }
+
+/-- `32+i` denotes basis word `i`; `64+j` denotes the current `What`. -/
+def norm (j : Nat) (v : Sym) : Sym :=
+  if v == .lit 1 then .var 32 else if v == .load 1 0 8 then .var (64 + j) else v
+
+def getReg (S : SState) (r : Reg64) : Sym := (S.reg r).getD (.reg r)
+
+/-- Drop the volatile registers and the call-return slot, and name the next result. Otherwise
+keep the scalar registers and the complete 8-byte spills of the previous block. -/
+def nextTpl (j : Nat) (T S : SState) (result : Option Nat) : SState :=
+  let rs := allRegs.filterMap fun r ↦
+    if r = .rsp then some (r, .ptr 0 8) else
+    match result with
+    | some i => if r = .rax then some (r, .var i) else
+      if calleeSaved r then some (r, norm j (getReg S r)) else none
+    | none => some (r, norm j (getReg S r))
+  let offsets := (S.mem.filterMap fun w ↦ if w.r == 0 && w.off >= 8 then some w.off else none).eraseDups
+  let ws := offsets.filterMap fun o ↦
+    match findWrite 0 o S.mem with
+    | some (v, 0) => match norm j v with
+      | .var i => some ⟨0, o, 8, .var i⟩
+      | _ => none
+    | _ => none
+  tpl T.regions rs ws [] T.aliases
+
+def rL (call : Bool) (S T : SState) := (rlinks call S T).getD []
+def wL (S T : SState) := (wlinks S T.mem).getD []
+def linksOk (j : Nat) (S T : SState) (call : Bool) : Bool :=
+  (rL call S T ++ wL S T).all fun p ↦ norm j p.2 == .var p.1
+
+/-- One step of the straight-line doubling code, with the exact code offset. -/
+structure Site where
+  block : List Directive
+  off : Nat
+
+def afterCall (j i : Nat) (T : SState) (s : Site) : SState :=
+  useWhat j (nextTpl j T (after s.block T) (some (32 + 2^j + i)))
+
+def callOk (j i o : Nat) (T : SState) (s : Site) : Bool :=
+  let S := after s.block T
+  let U := afterCall j i T s
+  decide ((code.drop o).take s.block.length = s.block) && (s.off == o) && decide (s.block ≠ []) &&
+    COk F scalarLabel s.block T U [F + 8, 8] ro (rL true S U) (wL S U) &&
+    linksOk j S U true &&
+    (S.reg .rdi |>.map (norm j)) == some (.var (32 + i)) &&
+    (S.reg .rsi |>.map (norm j)) == some (.var (64 + j)) &&
+    U.reg .rax == some (.var (32 + 2^j + i)) && U.reg .rdx == some (.reg .rdx)
+
+def chainTpl (j : Nat) : Nat → SState → List Site → SState
+  | _, T, [] => T
+  | i, T, s :: ss => chainTpl j (i + 1) (afterCall j i T s) ss
+
+def chainOk (j : Nat) : Nat → Nat → SState → List Site → Bool
+  | _, _, _, [] => true
+  | i, o, T, s :: ss =>
+    callOk j i o T s && chainOk j (i + 1) (o + s.block.length) (afterCall j i T s) ss
+
+def stepsLen (ss : List Site) := (ss.map (·.block.length)).sum
 
 end
 
 set_option Elab.async false
 
 sym_block run_b0a := exec b0a entryS
-sym_block run_b0b := exec b0b (gotMidS 1104 "memset")
-sym_block run_b1 := exec b1 regsS
-sym_block run_b2 := exec b2 (midS 1104)
-sym_block run_b3 := exec b3 (midS 1104)
-sym_block run_b4 := exec b4 (midS 1104)
-sym_block run_b5 := exec b5 w5S
-sym_block run_b6a := exec b6a ldS
-sym_block run_b6b := exec b6b (midS 1104)
-sym_block run_b7 := exec b7 hiS
-sym_block run_b8 := exec b8 regsS
-sym_block run_b9 := exec b9 regsS
-sym_block run_b10 := exec b10 (midS 1104)
-sym_block run_b11a := exec b11a sumS
-sym_block run_b11b := exec b11b (midS 1104)
-sym_block run_b12 := exec b12 (midS 1104)
-sym_block run_b13 := exec b13 (midS 1104)
-sym_block run_b14 := exec b14 regsS
-sym_block run_b15 := exec b15 regsS
-sym_block run_b16 := exec b16 outS
-sym_block run_b17a := exec b17a tagS
-sym_block run_b17b := exec b17b (midS 1104)
+sym_block run_b0b := exec b0b (gotMidS F "memset")
 
-public theorem b0a_entry : (∀ p ∈ slots, p.1 + 8 ≤ 1104 ∧
+public theorem b0a_entry : (∀ p ∈ slots, p.1 + 8 ≤ F ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0a entryS).mem = some (.reg p.2, i)) ∧
     (∀ r ∈ freeRegs slots, (after b0a entryS).reg r = some (.reg r)) ∧
-    (∀ w ∈ (after b0a entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 1104) ∧
+    (∀ w ∈ (after b0a entryS).mem, w.r = 0 ∧ w.off + w.n ≤ F) ∧
     (after b0a entryS).reg .rsp = some (.ptr 0 8) ∧
     (∀ r ∈ [Reg64.rdi, .rsi, .rdx, .rcx, .r8], (after b0a entryS).reg r = some (.reg r)) := by
   decide +kernel
 
-public theorem b0b_call : keepsRegs (gotMidS 1104 "memset") (after b0b (gotMidS 1104 "memset")) (freeRegs slots) = true ∧
-    (after b0b (gotMidS 1104 "memset")).reg .rsp = some (.ptr 0 0) ∧
-    (∀ w ∈ (after b0b (gotMidS 1104 "memset")).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by
+public theorem b0b_call : keepsRegs (gotMidS F "memset") (after b0b (gotMidS F "memset")) (freeRegs slots) = true ∧
+    (after b0b (gotMidS F "memset")).reg .rsp = some (.ptr 0 0) ∧
+    (∀ w ∈ (after b0b (gotMidS F "memset")).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by
   decide +kernel
 
-public theorem b1_keeps : keepsAll regsS (after b1 regsS) (freeRegs slots) = true := by
-  decide +kernel
-
-public theorem b2_write : keepsRegs (midS 1104) (after b2 (midS 1104)) (.rsp :: freeRegs slots) = true ∧
-    (∀ w ∈ (after b2 (midS 1104)).mem, w.r = 0 ∧ 16 ≤ w.off ∧ w.off + w.n ≤ 40) ∧
-    (∀ i < 8, findWrite 0 (32 + i) (after b2 (midS 1104)).mem = some (.lit 1, i)) ∧
-    (∀ i < 8, findWrite 0 (16 + i) (after b2 (midS 1104)).mem = some (.reg .r15, i)) ∧
-    (∀ i < 8, findWrite 0 (24 + i) (after b2 (midS 1104)).mem = some (.reg .rbp, i)) := by
-  decide +kernel
-
-public theorem b3_write : keepsRegs (midS 1104) (after b3 (midS 1104)) (.rsp :: freeRegs slots) = true ∧
-    (∀ w ∈ (after b3 (midS 1104)).mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 16) ∧
-    (∀ i < 8, findWrite 0 (8 + i) (after b3 (midS 1104)).mem =
-      some (.bin .add .W64 (.reg .r12) (.bin .mul .W64 (.reg .r13) (.lit 8)), i)) := by
-  decide +kernel
-
-public theorem b4_keeps : keepsAll (midS 1104) (after b4 (midS 1104)) (freeRegs slots) = true := by
-  decide +kernel
-public theorem b5_keeps : keepsAll w5S (after b5 w5S) (freeRegs slots) = true := by
-  decide +kernel
-public theorem b6a_keeps : keepsAll ldS (after b6a ldS) (freeRegs slots) = true := by
-  decide +kernel
-
-public theorem b6b_call : keepsRegs (midS 1104) (after b6b (midS 1104)) (freeRegs slots) = true ∧
-    (after b6b (midS 1104)).reg .rsp = some (.ptr 0 0) ∧
-    (∀ w ∈ (after b6b (midS 1104)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by
-  decide +kernel
-
-public theorem b7_write : keepsRegs hiS (after b7 hiS) (.rsp :: freeRegs slots) = true ∧
-    (∀ w ∈ (after b7 hiS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
-    (∀ i < 8, findWrite 0 (0 + i) (after b7 hiS).mem = some (.reg .rax, i)) := by
-  decide +kernel
-
-public theorem b8_keeps : keepsAll regsS (after b8 regsS) (freeRegs slots) = true := by
-  decide +kernel
-public theorem b9_keeps : keepsAll regsS (after b9 regsS) (freeRegs slots) = true := by
-  decide +kernel
-
-public theorem b10_write : keepsRegs (midS 1104) (after b10 (midS 1104)) (.rsp :: freeRegs slots) = true ∧
-    (∀ w ∈ (after b10 (midS 1104)).mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 16) ∧
-    (∀ i < 8, findWrite 0 (8 + i) (after b10 (midS 1104)).mem =
-      some (.bin .shl .W64 (.reg .r14) (.lit 3), i)) := by
-  decide +kernel
-
-public theorem b11a_keeps : keepsAll sumS (after b11a sumS) (freeRegs slots) = true := by
-  decide +kernel
-
-public theorem b11b_call : keepsRegs (midS 1104) (after b11b (midS 1104)) (freeRegs slots) = true ∧
-    (after b11b (midS 1104)).reg .rsp = some (.ptr 0 0) ∧
-    (∀ w ∈ (after b11b (midS 1104)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by
-  decide +kernel
-
-public theorem b12_call : keepsRegs (midS 1104) (after b12 (midS 1104)) (freeRegs slots) = true ∧
-    (after b12 (midS 1104)).reg .rsp = some (.ptr 0 0) ∧
-    (∀ w ∈ (after b12 (midS 1104)).mem, w.r = 0 ∧ w.off + w.n ≤ 8) := by
-  decide +kernel
-
-public theorem b13_keeps : keepsAll (midS 1104) (after b13 (midS 1104)) (freeRegs slots) = true := by
-  decide +kernel
-public theorem b14_keeps : keepsAll regsS (after b14 regsS) (freeRegs slots) = true := by
-  decide +kernel
-public theorem b15_keeps : keepsAll regsS (after b15 regsS) (freeRegs slots) = true := by
-  decide +kernel
-
-public theorem b16_write : keepsRegs outS (after b16 outS) (.rsp :: freeRegs slots) = true ∧
-    (∀ w ∈ (after b16 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
-    (∀ i < 8, findWrite 1 (8 + i) (after b16 outS).mem = some (.reg .r14, i)) ∧
-    (∀ i < 8, findWrite 1 (8 + 8 + i) (after b16 outS).mem = some (.reg .rbx, i)) := by
-  decide +kernel
-
-public theorem b17a_write : keepsRegs tagS (after b17a tagS) (.rsp :: freeRegs slots) = true ∧
-    (∀ w ∈ (after b17a tagS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
-    (∀ i < 8, findWrite 0 (0 + i) (after b17a tagS).mem = some (.reg .rbx, i)) := by
-  decide +kernel
-
-public theorem b17b_restores : restores slots 1104 (after b17b (midS 1104)) = true ∧
-    (after b17b (midS 1104)).mem = [] := by
-  decide +kernel
-
-public theorem slots_ok : ∀ p ∈ slots, 1056 ≤ p.1 ∧ p.1 + 8 ≤ 1104 := by decide
-
+public theorem slots_ok : ∀ p ∈ slots, 384 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
 public theorem freeRegs_nil : freeRegs slots = [] := by decide
 
 end NativeRustcVmX64.Whir.NovelEval

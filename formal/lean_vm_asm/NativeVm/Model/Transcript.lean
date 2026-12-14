@@ -20,14 +20,15 @@ bytes between its two cursors, and the roots read so far (`TState`). A step that
 | `readScalar` | `read` | `takeScalar`, `absorb` with `dsObserve` |
 | `sampleChallenge` | `sample` | `squeeze` |
 | `grind` | `grindProofOfWork` | `takeScalar`, `absorbNonce`, `powOk` |
-| `readCommitment` | `commit` | two reads, `digestFromHalves` |
+| `readCommitment` | `commit` | `readDigest`, absorb zero-extended halves, register the root |
 | `queryOpenings` | `query` | `openWith` |
 | `require` | `require` | |
 
-The front cursor takes every scalar, 16 bytes (`nextScalar`); the back cursor takes the openings,
-the last bytes left (`back`): an opening's rows, then level by level each sibling no node of the
-level gives (`climbLevel`, `backDigest`). The rows are read in place (`RowsW`): the row of the
-`k`-th distinct position, ascending (`NativeVm.Transcript.sortD`), is the `k`-th from the end.
+The front cursor takes scalars (`nextScalar`, 24 bytes) and digests (`readDigest`, 32 bytes);
+the back cursor takes the openings, the last bytes left (`back`): an opening's rows, then level by
+level each sibling no node of the level gives (`climbLevel`, `backDigest`). The rows are read in
+place (`RowsW`): the row of the `k`-th distinct position, ascending (`NativeVm.Transcript.sortD`),
+is the `k`-th from the end.
 
 Keccak-256 is `keccak256` of the bytes of words in memory (`Native.Keccak.wordsBytes`): a leaf's
 words, or two digests' eight words. The sumcheck rounds (`sumcheckRoundPoly`, `sumcheck`) are here
@@ -74,15 +75,15 @@ abbrev VM := StateT TState Option
 
 namespace SpongeW
 
-/-- `duplexInput`: the waiting scalars' lanes (two limbs, a zero lane, the tag) over the rate,
-zeros up to lane `16`, the capacity kept. -/
+/-- `duplexInput`: the waiting scalars' lanes (three limbs, then the tag), zeros up to lane `16`,
+the capacity kept. -/
 def duplexInput (sp : SpongeW) : KeccakState :=
   Vector.ofFn fun i ↦
     if i.val < 16 then
       match sp.pending[i.val / 4]? with
       | some (x, tag) =>
         if i.val % 4 = 0 then x.c0 else if i.val % 4 = 1 then x.c1
-        else if i.val % 4 = 2 then 0 else tag
+        else if i.val % 4 = 2 then x.c2 else tag
       | none => 0
     else sp.state[i]
 
@@ -94,10 +95,11 @@ def absorb (sp : SpongeW) (x : EW) (tag : UInt64) : SpongeW :=
   let sp := if sp.pending.size = rateScalars then sp.duplex else sp
   { sp with pending := sp.pending.push (x, tag) }
 
-/-- `challengeOf`: a state's first two lanes. -/
-def challengeOf (state : KeccakState) : EW := ⟨state[0], state[1]⟩
+/-- `challengeOf`: reduce the state's first four lanes modulo `y³ + y + 1`. -/
+def challengeOf (state : KeccakState) : EW :=
+  ⟨state[0] ^^^ state[3], state[1] ^^^ state[3], state[2]⟩
 
-/-- `squeeze`: the ground challenge, or a permutation's first two lanes. -/
+/-- `squeeze`: the ground challenge, or the challenge from a new permutation. -/
 def squeeze (sp : SpongeW) : EW × SpongeW :=
   match sp.ground with
   | some c => (c, { sp with ground := none })
@@ -105,11 +107,11 @@ def squeeze (sp : SpongeW) : EW × SpongeW :=
     let sp := sp.duplex
     (challengeOf sp.state, sp)
 
-/-- `absorbNonce`: absorb the nonce with `dsPowNonce` and permute; the third lane, and the
+/-- `absorbNonce`: absorb the nonce with `dsPowNonce` and permute; the fourth lane, and the
 sponge with the next challenge ground. -/
 def absorbNonce (sp : SpongeW) (nonce : EW) : UInt64 × SpongeW :=
   let sp := (sp.absorb nonce dsPowNonce.toUInt64).duplex
-  (sp.state[2], { sp with ground := some (challengeOf sp.state) })
+  (sp.state[3], { sp with ground := some (challengeOf sp.state) })
 
 end SpongeW
 
@@ -117,6 +119,14 @@ end SpongeW
 
 /-- `word_at`: the little-endian word of the eight bytes of `bytes` from byte `start`. -/
 def wordAt (bytes : List UInt8) (start : Nat) : UInt64 := littleEndianLane (bytes.drop start) 0
+
+/-- The four little-endian words of a digest token. -/
+def digestWords (bytes : List UInt8) : Digest256 :=
+  #v[wordAt bytes 0, wordAt bytes 8, wordAt bytes 16, wordAt bytes 24]
+
+/-- Observe a digest's low and high halves, in that order, each zero-extended to a scalar. -/
+def SpongeW.observeDigest (sp : SpongeW) (d : Digest256) : SpongeW :=
+  (sp.absorb ⟨d[0], d[1], 0⟩ dsObserve.toUInt64).absorb ⟨d[2], d[3], 0⟩ dsObserve.toUInt64
 
 /-- Keccak-256 of the bytes of words (`keccak256_words`). -/
 def hashWords (ws : Array UInt64) : Digest256 := keccak256 (Native.Keccak.wordsBytes ws.toList)
@@ -179,14 +189,14 @@ def liftOpt {α : Type} : Option α → VM α
   | some a => pure a
   | none => reject
 
-/-- `nextScalar`: the front cursor's next scalar, its two words, unobserved, rejecting where the
+/-- `nextScalar`: the front cursor's next scalar, its three words, unobserved, rejecting where the
 cursors meet or while a grind's challenge waits. -/
 def nextScalar : VM EW := do
   let s ← get
   if s.sponge.ground.isSome then reject
-  else if 16 ≤ s.proof.length then do
-    set { s with proof := s.proof.drop 16 }
-    pure ⟨wordAt s.proof 0, wordAt s.proof 8⟩
+  else if 24 ≤ s.proof.length then do
+    set { s with proof := s.proof.drop 24 }
+    pure ⟨wordAt s.proof 0, wordAt s.proof 8, wordAt s.proof 16⟩
   else reject
 
 /-- `back n`: the back cursor's next token, the last `n` bytes left. -/
@@ -199,8 +209,7 @@ def back (n : Nat) : VM (List UInt8) := do
 
 /-- `back_digest`: the back cursor's next sibling, four words. -/
 def backDigest : VM Digest256 := do
-  let token ← back 32
-  pure #v[wordAt token 0, wordAt token 8, wordAt token 16, wordAt token 24]
+  pure (digestWords (← back 32))
 
 /-- `read`: the next scalar, absorbed with `dsObserve`. -/
 def readScalar : VM EW := do
@@ -228,7 +237,7 @@ def powOkW (bits : Nat) (pow : UInt64) : Bool :=
   if 64 ≤ bits then pow == 0 else pow &&& ((1 <<< bits.toUInt64) - 1) == 0
 
 /-- `grindProofOfWork bits`: nothing at `0` bits; otherwise the nonce read, absorbed with its tag
-and permuted, and the third lane checked. -/
+and permuted, and the fourth lane checked. -/
 def grind (bits : Nat) : VM Unit := do
   if bits = 0 then pure ()
   else
@@ -238,12 +247,20 @@ def grind (bits : Nat) : VM Unit := do
     set { s with sponge := sp }
     require (powOkW bits pow)
 
-/-- `readCommitment height width row`: a root as two absorbed scalars (`digestFromHalves`). -/
+/-- Read a digest from the front and observe its halves without registering it as a root. -/
+def readDigest : VM Digest256 := do
+  let s ← get
+  if s.sponge.ground.isSome then reject
+  else if 32 ≤ s.proof.length then do
+    let d := digestWords s.proof
+    set { s with sponge := s.sponge.observeDigest d, proof := s.proof.drop 32 }
+    pure d
+  else reject
+
+/-- `readCommitment height width row`: a digest and its Merkle tree shape. -/
 def readCommitment (height width row : Nat) : VM Unit := do
-  let x0 ← readScalar
-  let x1 ← readScalar
-  modify fun s ↦
-    { s with roots := s.roots.push ⟨#v[x0.c0, x0.c1, x1.c0, x1.c1], height, width, row⟩ }
+  let digest ← readDigest
+  modify fun s ↦ { s with roots := s.roots.push ⟨digest, height, width, row⟩ }
 
 /-- `climb_level`: each of a level's nodes, ascending, hashed with its sibling, the next node when
 that is its position's other child, else the back cursor's next digest; the parents. -/
@@ -286,20 +303,15 @@ def queryOpenings (i : Nat) (queries : Array UInt64) : VM RowsW := do
 
 /-! ## Sumcheck rounds (`transcript.rs`) -/
 
-/-- `grindingBits`, on the statement's constant. -/
-abbrev grindingBits (numerator : Nat) : Nat := LeanVM.Protocol.Compile.grindingBits numerator
-
 /-- `sumcheckRoundPoly count claim eq`: the round polynomial, the coefficient the claim fixes
-derived, after its grind; constant first. -/
+derived; constant first. -/
 def sumcheckRoundPoly (count : Nat) (claim : EW) : Option EW → VM (Array EW)
   | none => do
     let constant ← readScalar
     let tail ← readScalars (count - 2)
-    grind (grindingBits (count - 1))
     pure (#[constant, claim + sumE tail] ++ tail)
   | some eqFactor => do
     let tail ← readScalars (count - 1)
-    grind (grindingBits (count - 1 + 1))
     pure (#[claim + eqFactor * sumE tail] ++ tail)
 
 /-- `sumcheck claim count equalities`: a round per entry; the challenges and the final claim. -/

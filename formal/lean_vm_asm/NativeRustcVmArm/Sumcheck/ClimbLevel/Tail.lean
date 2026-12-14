@@ -6,8 +6,8 @@ public import NativeRustcVmArm.Sumcheck.ClimbLevel.Head
 # A node of `climb_level`, from `hash_pair` (AArch64)
 
 `tail_spec`: from `Ready`, `b2` or `b12` calls `hash_pair` (the sibling right or left of node `i`'s
-digest: `NodeW.parent`); `b3` or `b13` compare the parents' count with `230` (below, as
-`|ps| ≤ i < n ≤ 230`); `b4` (`write_spec`) writes the parent at X25 minus `8` and tests for a node
+digest: `NodeW.parent`); `b3` or `b13` compare the parents' count with `226` (below, as
+`|ps| ≤ i < n ≤ 226`); `b4` (`write_spec`) writes the parent at X25 minus `8` and tests for a node
 left: back to the head (`Inv` at the next node), or `b16`, `b17` return `1` and the count.
 -/
 
@@ -48,7 +48,7 @@ theorem write_spec (hp : Placed code k) (hpre : ClimbLevelPre a s ns m0) {i j : 
   have hlen : ns.length = m0.regs.X2.toNat := hpre.2.2.2.2.1
   have hcap : ns.length ≤ queryCap := hpre.2.2.2.2.2.1
   unfold queryCap at hcap
-  have hpl : ps.length < 230 := by have := R.le; have := R.hi; omega
+  have hpl : ps.length < 226 := by have := R.le; have := R.hi; omega
   have hf := hm.frame
   set x := off m0.regs.X3.toBitVec (40 * ps.length) with hx
   have hxn : x.toNat = m0.regs.X3.toBitVec.toNat + 40 * ps.length :=
@@ -91,7 +91,7 @@ theorem write_spec (hp : Placed code k) (hpre : ClimbLevelPre a s ns m0) {i j : 
   have hs1 : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (NativeRustcVm.InRange x 40) :=
     sameOutside_region hwf hm1 (r := 1) rfl hws
   have hxIn : ∀ q, NativeRustcVm.InRange x 40 q →
-      NativeRustcVm.InRange m0.regs.X3.toBitVec 9200 q := fun q hq ↦ by
+      NativeRustcVm.InRange m0.regs.X3.toBitVec 9040 q := fun q hq ↦ by
     rw [inRange_iff' hxok.2, hxn] at hq
     rw [inRange_iff' A.xnw]
     omega
@@ -183,7 +183,7 @@ theorem tail_spec (hp : Placed code k)
   have hlen : ns.length = m0.regs.X2.toNat := hpre.2.2.2.2.1
   have hcap : ns.length ≤ queryCap := hpre.2.2.2.2.2.1
   unfold queryCap at hcap
-  have hpl : ps.length < 230 := by have := R.le; have := R.hi; omega
+  have hpl : ps.length < 226 := by have := R.le; have := R.hi; omega
   obtain ⟨hok, hap⟩ := node_region hpre R.mem.same R.hi
   have hwf : (frameEnv m0 st.data 208 [(off m0.regs.X1.toBitVec (40 * i), 40)]).WF :=
     Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 208) hst (by decide)) hf.kept, g.fnw⟩, hok,
@@ -277,7 +277,7 @@ theorem tail_spec (hp : Placed code k)
       b3_in_code (by simp [b3]) run_b2 ⟨hmid, hmem, hx1, hx2, hkeep⟩ b2_next run_b3
       (after_eq run_b3 ▸ ok_b3) ?_ hpc hnodeArg hsibArg (by simp [he])
     intro d hm st2 hpc2
-    simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, hc19 hm, beq_230 hpl,
+    simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, hc19 hm, beq_226 hpl,
       Bool.false_eq_true, ↓reduceIte] at hpc2
     exact hpc2.trans (by rw [Nat.add_assoc, b3_next])
   · simp only [he, ↓reduceIte] at hpc
@@ -286,7 +286,7 @@ theorem tail_spec (hp : Placed code k)
       b13_in_code (by simp [b13]) run_b12 ⟨hmid, hmem, hx1, hx2, hkeep⟩ b12_next run_b13
       (after_eq run_b13 ▸ ok_b13) ?_ hpc hsibArg hnodeArg (by simp [he])
     intro d hm st2 hpc2
-    simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, hc19 hm, beq_230 hpl,
+    simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, hc19 hm, beq_226 hpl,
       Bool.not_false, ↓reduceIte] at hpc2
     exact hpc2.trans (hp.label (j := b4Offset) label_3_at)
 

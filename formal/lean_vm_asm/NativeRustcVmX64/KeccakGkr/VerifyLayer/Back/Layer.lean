@@ -1,264 +1,249 @@
 module
 
-public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Back.Inst
-public import NativeRustcVm.Top.Phases
+public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Back.State
+public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Challenge
+public import NativeRustcVmX64.Bus.GkrModel
 public import NativeRustcVmX64.Code.Vm.SumcheckOfVerifyLayer.Names
 
-/-!
-# `verify_layer` on x86-64: the equality-mode sumcheck
-
-From `C2` (`b50`): the stack arguments (the slots at the frame's `1224`, the point's size from the
-frame's `96`) pushed, `sumcheck<verify_layer>` into the frame at `296` (`b50`), its `None` to the
-exit (`b51`): at `b52` with `C3`: `layer`.
--/
+/-! The equality-mode sumcheck borrows the old claim's point and mutates the local cubic
+claim returned by `poly_eval`. Its challenge buffer is reused by the final point copy. -/
 
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
-open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeVm.Model
 open NativeRustcVmX64.Vm.VerifyLayer
-open NativeRustcVmX64.Sumcheck (Ctx At)
-open NativeRustcVm.Transcript (tstateBytes TStateAt off)
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open NativeRustcVm.Transcript (TStateAt tstateBytes off)
+open NativeRustcVm (EWAt EWsAt WordAt)
 
 @[expose] public section
 
-/-- **After the equality-mode sumcheck** (`b52`): its challenges `pt` at the frame's `1224`, its
-final claim `v` at `304`, the `TState` `s3` (in R13), and `κ` in R14, R15. -/
-structure C3 (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (ch : EW) (pt : Array EW)
-    (v : EW) (s3 : TState) (d : MachineData) : Prop where
-  body : Body m0 (wFront m0) 24 d
-  ts : TStateAt d.dmem (tA m0) a s3
-  fw : FWs m0 d.dmem (backWords m0 c)
-  mu : NativeRustcVm.BufEWAt d.dmem (off (stackBelow m0 2016) 1704) 16
-    (keccakInstanceWeights ch).toList
-  hpt : NativeRustcVm.EWsAt d.dmem (off (stackBelow m0 2016) 1224) pt.toList
+abbrev ScWrites (m : MachineData) (o n cp : Nat) (q : BitVec 64) : Prop :=
+  Local m 576 32 q ∨ Local m o (24 * n) q ∨ InRange (tA m) tstateBytes q ∨ Local m cp 24 q
+
+/-- The state before copying the equality sumcheck result into the plain sumcheck's claim. -/
+structure C3 (m : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (ch : EW)
+    (pt : Array EW) (v : EW) (s : TState) (d : MachineData) : Prop where
+  body : Body m (wFront m) 8 d
+  tape : TStateAt d.dmem (tA m) a s
+  args : BackArgs m d.dmem
+  mu : NativeRustcVm.BufEWAt d.dmem (backLoc m 2352) 16 (keccakInstanceWeights ch).toList
+  kappa : EWAt d.dmem (backLoc m 288) (sumE (keccakInstanceWeights ch))
+  point : EWsAt d.dmem (backLoc m 1368) pt.toList
   psz : pt.size = c.point.size
-  hv : NativeRustcVm.EWAt d.dmem (off (stackBelow m0 2016) 304) v
-  r13 : reg d .r13 = tA m0
-  kap : ewArg (reg d .r14) (reg d .r15) = kap ch
+  value : EWAt d.dmem (backLoc m 584) v
+  tapeReg : reg d .rbp = tA m
+  pointLen : reg d .r12 = BitVec.ofNat 64 c.point.size
+  pointCount : WordAt d.dmem (backLoc m 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size))
 
 end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+variable [Labels] {m : MachineData} {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
 
-/-- **The claim's point** in a body of the front. -/
-theorem claimPt (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
-    (hW : ∀ q, W q → wFront m0 q) {o : Nat} {d : MachineData} (hb : Body m0 W o d) :
-    c.point.size ≤ 30 ∧ NativeRustcVm.EWsAt d.dmem (cA m0 + 288#64) c.point.toList := by
-  obtain ⟨-, -, hplen, -, hpts⟩ := hb.claim hpre hW
-  refine ⟨by simpa [NativeRustcVm.KeccakGkr.claimPointCap] using hplen, ?_⟩
-  have e : NativeRustcVm.KeccakGkr.off (cA m0) NativeRustcVm.KeccakGkr.pointOff + 8#64 =
-      cA m0 + 288#64 := by
-    unfold NativeRustcVm.KeccakGkr.off NativeRustcVm.KeccakGkr.pointOff; bv_omega
-  rwa [e] at hpts
-
-end
-
-public section
-
-variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData} {k : Nat}
-  {p : Array EW}
-
-/-- **The equality-mode sumcheck**, from `b50` to `b52`. -/
-theorem layer (hp : Placed code k) (hpre : VerifyLayerPre a s c m0)
-    (hsl : ∀ s pt, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfVerifyLayer.entryLabel) (SumcheckLayerPre a s pt)
-      (SumcheckLayerPost a s pt))
-    {ch : EW} {s2 : TState} {d : MachineData} (h : C2 m0 a c p ch s2 d)
-    (hrun : runL s c m0 = rest3 c p ch s2)
-    (cont : ∀ pt v s3 d', C3 m0 a c ch pt v s3 d' → runL s c m0 = rest4 c ch pt v s3 →
-      Eventually (step1 Host.exe) (Goal a s c m0) ⟨d', Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b52Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b50Offset)⟩ := by
+/-- The old point survived the front's writes to the transcript and slice factors. -/
+theorem claimPt (hpre : VerifyLayerPre a s c m) {o : Nat} {d : MachineData}
+    (hb : Body m (wFront m) o d) :
+    c.point.size ≤ 30 ∧ EWsAt d.dmem (off (cA m) 424) c.point.toList := by
   have g := geo_of hpre
-  have hWo := wFront_outs hpre
+  obtain ⟨-, -, hlen, -, hp⟩ := pre_claim hpre
+  have hn : c.point.size ≤ 30 := by simpa [NativeRustcVm.KeccakGkr.claimPointCap] using hlen
+  refine ⟨hn, ?_⟩
+  have he : NativeRustcVm.KeccakGkr.off (cA m) NativeRustcVm.KeccakGkr.pointOff + 8#64 =
+      off (cA m) 424 := by
+    unfold NativeRustcVm.KeccakGkr.off NativeRustcVm.KeccakGkr.pointOff off
+    bv_omega
+  rw [he] at hp
+  refine NativeRustcVm.BytesAt.of_sameOutside hp hb.same fun i hi hq ↦ ?_
+  rw [NativeRustcVm.length_ewsBytes, Array.length_toList] at hi
+  have hw : InRange (cA m) 1144 (off (cA m) 424 + BitVec.ofNat 64 i) :=
+    inRange_of_off g.hc (show 424 + 24 * c.point.size ≤ 1144 by omega)
+      (NativeRustcVm.inRange_add hi (by omega))
+  have hm := (Sym.inRange_iff g.hc).mp hw
+  rcases hq with hq | hq
+  · have hh := g.hcs
+    have := g.top; have := g.hN
+    have hs0 : (stackBelow m 5240).toNat = (rspOf m).toNat - 5240 := g.sbN
+    rw [stack_eq, Sym.inRange_iff (by rw [hs0]; omega), hs0] at hq
+    omega
+  · rcases hq with hx | hx
+    · have hh := g.htc
+      change InRange (tA m) 728 _ at hx
+      have hx' := (Sym.inRange_iff g.ht).mp hx
+      omega
+    · have hh := g.hcsc
+      change InRange (off (sA m) 161280) 1536 _ at hx
+      have hx' := (Sym.inRange_iff g.hs).mp (inRange_of_off g.hs (by decide : 161280 + 1536 ≤ 168960) hx)
+      omega
+
+/-- Sumcheck writes confined to its actual three local outputs and the transcript. -/
+theorem sc_body (hpre : VerifyLayerPre a s c m) {mc d : MachineData}
+    (hb : Body m (wFront m) 0 mc) {N o n cp : Nat} (hN : 3920 + N ≤ verifyLayerStack)
+    (ho : 8 ≤ o) (hon : o + 24 * n ≤ 3872) (hcp : 8 ≤ cp) (hcn : cp + 24 ≤ 3872)
+    (hs : Saved mc d) (hsp : rspOf d = rspOf mc + 8#64)
+    (hso : SameOutside mc.dmem d.dmem (fun q ↦ InRange (stackBelow mc N) N q ∨ ScWrites m o n cp q)) :
+    Body m (wFront m) 8 d := by
+  have g := geo_of hpre
+  refine hb.backCall hpre (front_outs hpre) hN hs hsp hso fun _ h ↦ ?_
+  rcases h with h | h | h | h
+  · exact .inr (back_sub g (by decide) (by decide) (by decide) (by decide) (by decide) h)
+  · exact .inr (back_sub g (by omega) (by decide) ho (by omega) (by decide) h)
+  · exact .inl (.inl h)
+  · exact .inr (back_sub g (by omega) (by decide) hcp (by omega) (by decide) h)
+
+/-- Frame slices outside the sumcheck's three local outputs are preserved. -/
+theorem sc_keep (hpre : VerifyLayerPre a s c m) {mc : MachineData} {d : DataMem}
+    (hb : Body m (wFront m) 0 mc) {N o n cp : Nat} (hN : 3920 + N ≤ verifyLayerStack)
+    (hon : o + 24 * n ≤ 3920) (hcn : cp + 24 ≤ 3920)
+    (hso : SameOutside mc.dmem d (fun q ↦ InRange (stackBelow mc N) N q ∨ ScWrites m o n cp q))
+    {j l : Nat} (hj : 8 ≤ j) (hjl : j + l ≤ 3920)
+    (h1 : j + l ≤ 576 ∨ 608 ≤ j) (h2 : j + l ≤ o ∨ o + 24 * n ≤ j)
+    (h3 : j + l ≤ cp ∨ cp + 24 ≤ j) : FrSame m mc.dmem d j l := by
+  have g := geo_of hpre
+  refine frSame_call g hb (by rw [← stack_eq]; omega) hso hj (by omega) fun q hq hq' ↦ ?_
+  rcases hq with hq | hq | hq | hq
+  · exact back_miss g (by omega) (by decide) h1 hq' hq
+  · exact back_miss g (by omega) (by omega) h2 hq' hq
+  · exact ((ctx hpre (F := 3920) (by decide)).stack_not_t (back_stack hpre hjl hq')).1 hq
+  · exact back_miss g (by omega) (by omega) h3 hq' hq
+
+end
+
+public section
+
+variable [Host] {m : MachineData} {a : NativeRustcVm.Region} {s : TState}
+  {c : KeccakClaimW} {p : Array EW} {ch : EW} {ss : TState} {d : MachineData} {k : Nat}
+
+/-- The equality-mode sumcheck, including the machine's rejection and the exact slot count. -/
+theorem layer (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
+    (hsl : ∀ s x pt, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfVerifyLayer.entryLabel)
+      (SumcheckLayerPre a s x pt) (SumcheckLayerPost a s x pt))
+    (h : BeforeLayer m a c p ch ss d) (hrun : runL s c m = rest3 c p ch ss)
+    (cont : ∀ pt v s' d', C3 m a c ch pt v s' d' → runL s c m = rest4 c ch pt v s' →
+      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b44Offset)⟩) :
+    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b42Offset)⟩ := by
+  have g := geo_of hpre
+  have hW := front_outs hpre
   have hS := pre_stack hpre
-  have cx := ctx hpre (F := 2016) (by decide)
-  obtain ⟨hsz, hpts⟩ := claimPt hpre (fun _ h ↦ h) h.body
-  have hN := g.hN; have htop := g.top; have hfb := g.fbN; have hsb := g.sbN
-  have hc := g.hc; have ht := g.ht; have hts := g.hts; have hcs := g.hcs; have htc := g.htc
-  -- `b50`: the stack arguments pushed.
+  have cx := ctx hpre (F := 3920) (by decide)
+  have hN : 3920 + sumcheckLayerStack ≤ verifyLayerStack := by decide
+  have hn := (claimPt hpre h.body).1
+  refine back_block (o := 0) g hS h.body (blk hp b42_in_code (by simp [b42])) e42
+    (by decide +kernel) (by decide +kernel) fun st hm hpc hb ↦ ?_
   have hwf := wf0 hS h.body (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b50Offset + b50.length)).toBitVec)
-  have hm : Match (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b50Offset + b50.length)).toBitVec)
-      (fr 24) d :=
-    match_ofMachine ⟨rfl, trivial⟩ ⟨h.body.rsp, trivial⟩ trivial trivial trivial
-  have hl96 : (envB m0 d [] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyLayer.b50Offset + b50.length)).toBitVec).load 0 96 8 =
-      BitVec.ofNat 64 c.point.size := (fload8 (bw96 h.fw)).trans rfl
-  refine Body.blk (o' := 0) g h.body hwf (blk hp b50_in_code (by simp [b50])) e51
-    (fun _ _ ↦ rfl) hm (by decide +kernel) (hex0 (by decide +kernel)) fun st hm1 hpc1 hb1 _ ↦ ?_
-  have hts1 := ts_blk0 hpre hwf hm1 (by decide +kernel) (by decide +kernel) h.ts
-  have hfw1 : FWs m0 st.data.dmem (backWords m0 c) :=
-    FWs.blkO (os := [72, 80, 96, 104, 112, 120, 216, 224]) rfl hwf hm1 (by decide +kernel)
-      (by decide +kernel) h.fw
-  have hw8 : NativeRustcVm.WordAt st.data.dmem (off (stackBelow m0 2016) 8)
-      (.ofBitVec (off (stackBelow m0 2016) 1224)) :=
-    fwW hm1 rfl rfl (by decide) (by decide +kernel) (by exact eval_ptr0 1224)
-  have hw16 : NativeRustcVm.WordAt st.data.dmem (off (stackBelow m0 2016) 16)
-      (.ofBitVec (BitVec.ofNat 64 c.point.size)) :=
-    fwW hm1 rfl rfl (by decide) (by decide +kernel) (by exact hl96)
-  have hmu1 := (frSame_blk (o := 1704) (n := 8 + 16 * 16) hwf hm1 (by decide +kernel) (by decide)
-    (by decide +kernel)).buf h.mu
-  have hsp1 : rspOf st.data = stackBelow m0 2016 := by
-    rw [hb1.fr.sp]; exact NativeRustcVm.Transcript.off_zero _
-  have hrdi : reg st.data .rdi = off (stackBelow m0 2016) 296 :=
-    (hm1.regs .rdi _ rfl).trans (eval_ptr0 296)
-  have hrsi : reg st.data .rsi = tA m0 := (hm1.regs .rsi _ rfl).trans h.r13
-  have hr8 : reg st.data .r8 = cA m0 + 288#64 := (hm1.regs .r8 _ rfl).trans (fload8 h.ptr)
-  have hr9 : reg st.data .r9 = BitVec.ofNat 64 c.point.size := (hm1.regs .r9 _ rfl).trans hl96
-  have hr12 : reg st.data .r13 = tA m0 := (hm1.regs .r13 _ rfl).trans h.r13
-  have hkap1 : ewArg (reg st.data .r14) (reg st.data .r15) = kap ch := by
-    rw [show reg st.data .r14 = _ from hm1.regs .r14 _ rfl,
-      show reg st.data .r15 = _ from hm1.regs .r15 _ rfl]
-    exact h.kap
-  have hcl : claimArg st.data = polyEval p ch := by
-    show ewArg (reg st.data .rdx) (reg st.data .rcx) = _
-    rw [show reg st.data .rdx = _ from hm1.regs .rdx _ rfl,
-      show reg st.data .rcx = _ from hm1.regs .rcx _ rfl]
-    exact h.pe
-  have hszN : (BitVec.ofNat 64 c.point.size).toNat = c.point.size := by
-    rw [BitVec.toNat_ofNat]; omega
-  have ha0 : stackArg st.data 0 = off (stackBelow m0 2016) 1224 := by
+    (ret := (Host.addrOf (k + b42Offset + b42.length)).toBitVec)
+  have hloc : ∀ {o n : Nat}, 16 ≤ o → o + n ≤ 3928 → FrSame m d.dmem st.data.dmem o n := by
+    intro o n ho hn'
+    refine frSame_blk hwf hm (by decide +kernel) hn' ?_
+    simp [missB, show 8 ≤ o by omega, ho]
+  have hts := back_tape_blk hpre hwf hm (by decide +kernel) (by decide +kernel) h.tape
+  have hArgs := h.args.keep (hloc (o := 48) (n := 168) (by decide) (by decide)) (by decide) (by decide)
+  have hmu := (hloc (o := 2352) (n := 392) (by decide) (by decide)).buf h.mu
+  have hcnt := (hloc (o := 120) (n := 8) (by decide) (by decide)).word h.pointCount (by decide)
+  have hkap := (hloc (o := 288) (n := 24) (by decide) (by decide)).ew h.kappa
+  have hval := (hloc (o := 2088) (n := 24) (by decide) (by decide)).ew h.value
+  have hrbp : reg st.data .rbp = tA m := (hm.regs .rbp _ rfl).trans h.tapeReg
+  have hr12 : reg st.data .r12 = BitVec.ofNat 64 c.point.size := (hm.regs .r12 _ rfl).trans h.pointLen
+  have e0 : reg st.data .rdi = backLoc m 576 := by
+    rw [show reg st.data .rdi = Sym.eval _ (.ptr 0 576) from hm.regs .rdi _ rfl]
+    rfl
+  have e1 : reg st.data .rsi = tA m := (hm.regs .rsi _ rfl).trans h.tapeReg
+  have e2 : reg st.data .rdx = backLoc m 2088 := (hm.regs .rdx _ rfl).trans h.valueReg
+  have e3 : reg st.data .rcx = off (cA m) 424 := (hm.regs .rcx _ rfl).trans h.pointPtr
+  have e4 : (reg st.data .r8).toNat = c.point.size := by
+    rw [show reg st.data .r8 = reg d .r12 from hm.regs .r8 _ rfl, h.pointLen, BitVec.toNat_ofNat]
+    omega
+  have e5 : reg st.data .r9 = backLoc m 1368 := (hm.regs .r9 _ rfl).trans h.slotsReg
+  have hsp : rspOf st.data = stackBelow m frameBytes := by simpa [off] using hb.fr.sp
+  have hw : WordAt st.data.dmem (backLoc m 8) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size)) := by
+    have hw := back_store hm (o := 8) (v := .reg .r12) (by decide) (by decide +kernel)
+    simpa [Sym.eval, Env.ofMachine_regs, h.pointLen] using hw
+  have est : (stackArg st.data 0).toNat = c.point.size := by
     unfold stackArg
-    rw [hsp1, show stackBelow m0 2016 + BitVec.ofNat 64 (8 + 8 * 0) = off (stackBelow m0 2016) 8
-      from rfl, NativeRustcVm.wordOf_of_wordAt hw8]
-  have ha1 : stackArg st.data 1 = BitVec.ofNat 64 c.point.size := by
-    unfold stackArg
-    rw [hsp1, show stackBelow m0 2016 + BitVec.ofNat 64 (8 + 8 * 1) = off (stackBelow m0 2016) 16
-      from rfl, NativeRustcVm.wordOf_of_wordAt hw16]
-  have hat : At m0 2016 st.data := hb1.at_ hpre hWo (by decide)
-  have hle : 2016 + sumcheckLayerStack ≤ 3232 := by decide
-  have hslN : sumcheckLayerStack ≤ 1216 := by decide
-  have hstk : (stackBelow st.data sumcheckLayerStack).toNat =
-      (rspOf m0).toNat - 2016 - sumcheckLayerStack := by
-    rw [stackBelow_toNat (by rw [hsp1, hfb]; omega), hsp1, hfb]
-  have f8 : (off (stackBelow m0 2016) 8).toNat = (rspOf m0).toNat - 2016 + 8 := g.fa (by decide)
-  have f296 : (off (stackBelow m0 2016) 296).toNat = (rspOf m0).toNat - 2016 + 296 :=
-    g.fa (by decide)
-  have f1224 : (off (stackBelow m0 2016) 1224).toNat = (rspOf m0).toNat - 2016 + 1224 :=
-    g.fa (by decide)
-  have c288 : (cA m0 + 288#64).toNat = (cA m0).toNat + 288 := g.ca (by decide)
-  have hr8sp : rspOf st.data + 8#64 = off (stackBelow m0 2016) 8 := by rw [hsp1]
-  have hpre1 : SumcheckLayerPre a s2 c.point st.data := by
-    unfold SumcheckLayerPre SumcheckOk
-    rw [hrsi, hrdi, hr8, hr9, ha0, ha1, hszN, hr8sp]
-    refine ⟨⟨?_, ?_⟩, ⟨cx.stackOk hat hle, cx.rcAt hat hle, hts1, cx.tstateOk hat hle,
-      by decide, by decide, cx.outOk_frame hat hle (by decide) (by decide),
-      cx.outOk_frame hat hle (by decide) (by omega), ?_, ?_⟩, rfl, (claimPt hpre (fun _ h ↦ h) hb1).2,
-      ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · show NativeRustcVm.Mapped _ (rspOf st.data + 8#64) _
-      rw [hr8sp]
-      exact mapped_off (NativeRustcVm.Transcript.Mapped.keeps (frame_mapped (F := 2016) hS
-        (by decide)) hb1.fr.kept) (by decide)
-    · rw [hsp1, hfb]; omega
-    · unfold NativeRustcX64.Apart; rw [f296, f1224]; omega
-    · apply hb1.got hpre hWo (by decide) (by decide)
-      intro p hp
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl
-      · exact ⟨(tA m0, tstateBytes), by simp, le_rfl, le_rfl⟩
-      · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
-      · refine ⟨(stackBelow m0 verifyLayerStack, verifyLayerStack + 8), by simp, ?_, ?_⟩
-        all_goals simp only [stack_eq, g.sbN, f296]; omega
-      · refine ⟨(stackBelow m0 verifyLayerStack, verifyLayerStack + 8), by simp, ?_, ?_⟩
-        all_goals simp only [stack_eq, g.sbN, f1224]; omega
-      · exact ⟨(rcAddr, 192), by simp, le_rfl, le_rfl⟩
-    · unfold NativeRustcX64.NoWrap; rw [c288]; omega
-    · unfold NativeRustcX64.Apart; rw [c288, hstk]; omega
-    · unfold NativeRustcX64.Apart tstateBytes; rw [c288]; omega
-    · unfold NativeRustcX64.Apart; rw [c288, f1224]; omega
-    · unfold NativeRustcX64.Apart tstateBytes; rw [f8]; omega
-    · unfold NativeRustcX64.Apart; rw [f8, f1224]; omega
-  refine call_then hpc1 (hsl s2 c.point) hpre1 fun st2 hpc2 hrsp2 hq2 ↦ ?_
-  obtain ⟨hout, hso, hsv⟩ := hq2
-  rw [hrsi, hrdi, ha0, ha1, hszN, hcl, NativeRustcVm.Sumcheck.sumcheckFn_getElem?] at hout
-  rw [hrsi, hrdi, ha0, ha1, hszN] at hso
-  have hso' : SameOutside st.data.dmem st2.data.dmem (fun q ↦
-      InRange (stackBelow st.data sumcheckLayerStack) sumcheckLayerStack q ∨
-        (InRange (off (stackBelow m0 2016) 296) 24 q ∨
-          InRange (off (stackBelow m0 2016) 1224) (16 * c.point.size) q ∨
-          InRange (tA m0) tstateBytes q)) :=
-    NativeRustcVm.SameOutside.mono hso fun q hq ↦ by
-      rcases hq with hq | hq | hq | hq
-      · exact .inr (.inl hq)
-      · exact .inr (.inr (.inl hq))
-      · exact .inr (.inr (.inr hq))
-      · exact .inl hq
-  have hb2 : Body m0 (wFront m0) 8 st2.data :=
-    Body.call g hWo hb1 (oc := 0) (by decide) hsv hrsp2 (by decide) hso' fun q hq ↦ by
-      rcases hq with hq | hq | hq
-      · exact .inr (fr_sub g (lo := 8) (len := 1960) (by decide) (by decide) (by decide) hq)
-      · exact .inr (fr_sub g (lo := 8) (len := 1960) (by decide) (by omega) (by decide) hq)
-      · exact .inl (.inl hq)
-  have hmiss : ∀ {o n : Nat}, 24 ≤ o → o + n ≤ 2024 → o + n ≤ 296 ∨ (320 ≤ o ∧ o + n ≤ 1224) ∨
-      1704 ≤ o → FrSame m0 st.data.dmem st2.data.dmem o n := fun h1 h2 h3 ↦
-    frSame_call g hb1 (oc := 0) (by decide) hso' (by omega) h2 fun q hq hq' ↦ by
-      rcases hq with hq | hq | hq
-      · exact fr_miss g (by omega) (by decide) (by omega) hq hq'
-      · exact fr_miss g (by omega) (by omega) (by omega) hq hq'
-      · exact (frame_not_t hpre (fr_in g (by omega) hq')).1 hq
-  have hfw2 : FWs m0 st2.data.dmem (backWords m0 c) :=
-    FWs.keepR (os := [72, 80, 96, 104, 112, 120, 216, 224]) rfl (hmiss (o := 24) (n := 248) (by decide) (by decide) (by decide))
-      (by decide +kernel) hfw1
-  have hmu2 := (hmiss (o := 1704) (n := 8 + 16 * 16) (by decide) (by decide) (by decide)).buf hmu1
-  have hr12' : reg st2.data .r13 = tA m0 := (hsv.1 .r13 rfl).trans hr12
-  have hkap2 : ewArg (reg st2.data .r14) (reg st2.data .r15) = kap ch := by
-    rw [show reg st2.data .r14 = _ from hsv.1 .r14 rfl, show reg st2.data .r15 = _ from hsv.1 .r15 rfl]
-    exact hkap1
-  obtain ⟨d2, pc2⟩ := st2
-  simp only at hpc2 hb2 hout hfw2 hmu2 hr12' hkap2
-  subst hpc2
-  -- `b51`: `None` exits.
-  rw [show k + NativeRustcVmX64.Vm.VerifyLayer.b50Offset + b50.length = k + NativeRustcVmX64.Vm.VerifyLayer.b51Offset from by rw [Nat.add_assoc, NativeRustcVmX64.Vm.VerifyLayer.b50_next]]
-  have hwf3 := wf0 hS hb2 (vars := fun _ ↦ 0) (ret := 0)
-  have hm3 : Match (envB m0 d2 [] (fun _ ↦ 0) 0) (fr 8) d2 :=
-    match_ofMachine ⟨rfl, trivial⟩ ⟨hb2.rsp, trivial⟩ trivial trivial trivial
-  refine Body.blk (o' := 24) g hb2 hwf3 (blk hp b51_in_code (by simp [b51])) e52 nofun hm3
-    (by decide +kernel) (hex0 (by decide +kernel)) fun st4 hm4 hpc4 hb4 _ ↦ ?_
-  simp only [PcOk] at hpc4
-  have hd4 : st4.data.dmem = d2.dmem := hm4.dmem_eq hwf3 rfl
-  have hr12'' : reg st4.data .r13 = tA m0 := (hm4.regs .r13 _ rfl).trans hr12'
-  have hkap4 : ewArg (reg st4.data .r14) (reg st4.data .r15) = kap ch := by
-    rw [show reg st4.data .r14 = _ from hm4.regs .r14 _ rfl,
-      show reg st4.data .r15 = _ from hm4.regs .r15 _ rfl]
-    exact hkap2
-  obtain ⟨d4, pc4⟩ := st4
-  simp only at hpc4 hb4 hd4 hr12'' hkap4
-  cases hr : (sumcheck (polyEval p ch) 3 (c.point.map some)).run s2 with
+    rw [hsp, show stackBelow m frameBytes + BitVec.ofNat 64 (8 + 8 * 0) = backLoc m 8 from rfl,
+      NativeRustcVm.wordOf_of_wordAt hw, UInt64.toBitVec_ofBitVec, BitVec.toNat_ofNat]
+    omega
+  have hpt := (claimPt hpre hb).2
+  have hptA := claimSlice hpre hW hb hN (o := 424) (n := 24 * c.point.size) (by decide) (by omega)
+  have hca := g.ca (o := 424) (by decide)
+  have hfa := g.fa (o := 1368) (by decide)
+  have hfc := g.fa (o := 2088) (by decide)
+  have hcs := g.hcs
+  have hct := g.htc
+  have hN0 := g.hN
+  have htop := g.top
+  have hfb := g.fbN
+  have hin : SumcheckLayerPre a ss (polyEval p ch) c.point st.data := by
+    unfold SumcheckLayerPre SumcheckClaimOk
+    rw [e0, e1, e2, e3, e4, e5, est]
+    refine ⟨?_, back_scOk hpre hb hts hN (by decide) (by decide) (by decide) (by decide)
+      (by omega) (by decide) (.inl (by decide)) e2, ⟨hval, back_out hpre hW hb hN (by decide) (by decide),
+        back_apart g (by decide) (by decide) (.inr (by decide)),
+        back_apart g (by decide) (by decide) (.inr (by omega))⟩, rfl, hpt, hptA.2.1, hptA.2.2,
+      ?_, ?_, ?_, ?_⟩
+    · unfold ArgsOk
+      refine ⟨?_, ?_⟩
+      · rw [hsp, show stackBelow m frameBytes + 8#64 = backLoc m 8 from rfl]
+        exact (back_out hpre hW hb hN (o := 8) (n := 8) (by decide) (by decide)).1
+      · rw [hsp, hfb]; omega
+    · unfold Apart tstateBytes; rw [hca]; omega
+    · unfold Apart; rw [hca, hfa]; omega
+    · unfold Apart; rw [hca, hfc]; omega
+    · rw [hsp, show stackBelow m frameBytes + 8#64 = backLoc m 8 from rfl]
+      exact back_apart g (by decide) (by decide) (.inr (by decide))
+  refine call_then hpc (hsl ss (polyEval p ch) c.point) hin fun st' hpc' hspp hq ↦ ?_
+  obtain ⟨hout, hso, hsv⟩ := hq
+  rw [e0, e1, e5, est, NativeRustcVm.Sumcheck.sumcheckFn_getElem?] at hout
+  rw [e0, e1, e2, e5, est] at hso
+  have hso' : SameOutside st.data.dmem st'.data.dmem (fun q ↦
+      InRange (stackBelow st.data sumcheckLayerStack) sumcheckLayerStack q ∨ ScWrites m 1368 c.point.size 2088 q) :=
+    NativeRustcVm.SameOutside.mono hso fun _ h ↦ by
+      rcases h with h | h | h | h | h
+      · exact .inr (.inl h)
+      · exact .inr (.inr (.inl h))
+      · exact .inr (.inr (.inr (.inl h)))
+      · exact .inr (.inr (.inr (.inr h)))
+      · exact .inl h
+  have hb' := sc_body hpre hb hN (by decide) (by omega) (by decide) (by decide) hsv hspp hso'
+  have hkeep {j l : Nat} := sc_keep hpre hb hN (by omega) (by decide) hso' (j := j) (l := l)
+  have hArgs' := hArgs.keep (hkeep (j := 48) (l := 168) (by decide) (by decide)
+    (by decide) (.inl (by decide)) (by decide)) (by decide) (by decide)
+  have hmu' := (hkeep (j := 2352) (l := 392) (by decide) (by decide) (by decide)
+    (.inr (by omega)) (by decide)).buf hmu
+  have hcnt' := (hkeep (j := 120) (l := 8) (by decide) (by decide) (by decide)
+    (.inl (by decide)) (by decide)).word hcnt (by decide)
+  have hk' := (hkeep (j := 288) (l := 24) (by decide) (by decide) (by decide)
+    (.inl (by decide)) (by decide)).ew hkap
+  change st'.pc = Host.addrOf (k + b43Offset) at hpc'
+  refine back_at_pc hpc' (back_block (o := 8) g hS hb' (blk hp b43_in_code (by simp [b43])) e43
+    (by decide +kernel) (by decide +kernel) fun st'' hm' hpc'' hb'' ↦ ?_)
+  have hd : st''.data.dmem = st'.data.dmem := hm'.dmem_eq (wf0 hS hb') rfl
+  have ht4 (w : UInt64) (hw : w = 0 ∨ w = 1) (ha : WordAt st'.data.dmem (backLoc m 576) w) :
+      (envB m st'.data [] (fun _ ↦ 0) (Host.addrOf (k + b43Offset + b43.length)).toBitVec).load 0 576 4 =
+        BitVec.ofNat 64 w.toNat := load4_of_tag hw ha
+  simp only [PcOk, SBool.eval, Sym.eval] at hpc''
+  cases hr : (sumcheck (polyEval p ch) 3 (c.point.map some)).run ss with
   | none =>
     rw [hr] at hout
-    have hl : (envB m0 d2 [] (fun _ ↦ 0) 0).load 0 296 4 = BitVec.ofNat 64 0 :=
-      bk_load4 (w := 0) (.inl rfl) hout.1
-    rw [show ((SBool.cmp .eq .W32 (.load 0 296 4) (.lit 1)).not).eval
-        (envB m0 d2 [] (fun _ ↦ 0) 0) = true by simp only [SBool.eval, Sym.eval, hl]; decide]
-      at hpc4
-    simp only [↓reduceIte] at hpc4
-    subst hpc4
-    rw [lbl hp b86_in_code rfl]
-    exact exit49 hp hpre hWo hb4 (by rw [hrun, rest3, hr]; rfl)
-  | some r =>
-    obtain ⟨⟨pt, v⟩, s3⟩ := r
+    simp only [ht4 0 (.inl rfl) hout.1] at hpc''
+    change st''.pc = Labels.label ".LVerifyLayer_39" at hpc''
+    have he : runL s c m = none := by rw [hrun, rest3, hr]; rfl
+    exact back_at_pc (hpc''.trans (hp.label label_39_at)) (exit39 hp hpre hW hb'' he)
+  | some out =>
+    obtain ⟨⟨pt, v⟩, s'⟩ := out
     rw [hr] at hout
-    obtain ⟨h1, hv⟩ := hout.1
-    have hl : (envB m0 d2 [] (fun _ ↦ 0) 0).load 0 296 4 = BitVec.ofNat 64 1 :=
-      bk_load4 (w := 1) (.inr rfl) h1
-    rw [show ((SBool.cmp .eq .W32 (.load 0 296 4) (.lit 1)).not).eval
-        (envB m0 d2 [] (fun _ ↦ 0) 0) = false by simp only [SBool.eval, Sym.eval, hl]; decide]
-      at hpc4
-    simp only [Bool.false_eq_true, ↓reduceIte] at hpc4
-    subst hpc4
-    have hpsz : pt.size = c.point.size := by
-      have := (NativeRustcVm.Top.sumcheck_size _ _ _).gives s2 _ s3 hr
-      simpa using this
-    have e304 : off (off (stackBelow m0 2016) 296) 8 = off (stackBelow m0 2016) 304 :=
-      NativeRustcVm.Transcript.off_add _ _ _
-    rw [e304] at hv
-    refine cont pt v s3 d4 ⟨hb4, by rw [hd4]; exact hout.2.2 _ s3 rfl, by rw [hd4]; exact hfw2,
-      by rw [hd4]; exact hmu2, by rw [hd4]; exact hout.2.1 pt v s3 rfl, hpsz, by rw [hd4]; exact hv,
-      hr12'', hkap4⟩ ?_
-    rw [hrun, rest3, hr]
-    rfl
+    simp only [ht4 1 (.inr rfl) hout.1.1] at hpc''
+    change st''.pc = Host.addrOf (k + b44Offset) at hpc''
+    have hn' := NativeRustcVmX64.Bus.Gkr.sumcheckFn_size (polyEval p ch) 3 (c.point[·]?) c.point.size
+      (by rw [NativeRustcVm.Sumcheck.sumcheckFn_getElem?]; exact hr)
+    have he : runL s c m = rest4 c ch pt v s' := by rw [hrun, rest3, hr]; rfl
+    refine back_at_pc hpc'' (cont pt v s' st''.data ⟨hb'', by rw [hd]; exact hout.2.2 _ _ rfl,
+      by rwa [hd], by rwa [hd], by rwa [hd], by rw [hd]; exact hout.2.1 _ _ _ rfl, hn', ?_,
+      (hm'.regs .rbp _ rfl).trans ((hsv.1 .rbp rfl).trans hrbp),
+      (hm'.regs .r12 _ rfl).trans ((hsv.1 .r12 rfl).trans hr12), by rwa [hd]⟩ he)
+    have hv : EWAt st'.data.dmem (off (backLoc m 576) 8) v := hout.1.2
+    rw [NativeRustcVm.Transcript.off_off] at hv
+    rwa [hd]
 
 end
 

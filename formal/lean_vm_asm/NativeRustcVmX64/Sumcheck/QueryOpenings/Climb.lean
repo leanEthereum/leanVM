@@ -22,7 +22,7 @@ open NativeVm.Transcript (sortD)
 @[expose] public section
 
 /-- The address of the `MerkleW`'s node array `p`. -/
-abbrev arrQ (m0 : MachineData) (p : Nat) : BitVec 64 := off (mwQ m0) (1840 + 9200 * p)
+abbrev arrQ (m0 : MachineData) (p : Nat) : BitVec 64 := off (mwQ m0) (1808 + 9040 * p)
 
 /-- What every level keeps: the frame, its words, the rows, the `MerkleW` and the output's
 addresses in RBX, RCX. -/
@@ -122,15 +122,15 @@ theorem chg_area (hpre : QueryOpeningsPre a s Q m0) {q : BitVec 64} (hq : Chg m0
   · exact Or.inl hq
 
 omit [Labels] in
-theorem arrQ_zero : arrQ m0 0 = off (mwQ m0) 1840 := by
+theorem arrQ_zero : arrQ m0 0 = off (mwQ m0) 1808 := by
   rw [arrQ, Nat.mul_zero, Nat.add_zero]
 
 omit [Labels] in
-theorem arrQ_one : arrQ m0 1 = off (mwQ m0) 11040 := by
+theorem arrQ_one : arrQ m0 1 = off (mwQ m0) 10848 := by
   rw [arrQ, Nat.mul_one]
 
 theorem arrQ_toNat (L : Lay m0 a) {p : Nat} (hp : p < 2) :
-    (arrQ m0 p).toNat = (mwQ m0).toNat + 1840 + 9200 * p := by
+    (arrQ m0 p).toNat = (mwQ m0).toNat + 1808 + 9040 * p := by
   have := L.nwM
   rw [arrQ, toNat_off (by omega)]
   omega
@@ -169,20 +169,20 @@ theorem climb_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hsp := L.sp
   have hsp8 := L.sp8
   have c := ctx hpre
-  have hPl : (PQ Q).length ≤ 230 := length_PQ_le (pre_cap hpre)
+  have hPl : (PQ Q).length ≤ 226 := length_PQ_le (pre_cap hpre)
   have hck := hI.ck
   obtain ⟨ns, sj, hrun, hts, hnodes, hnsl, hrdx⟩ := hI.run
   have hh := hok.height
-  -- `b20`: the count below `231`.
+  -- `b20`: the count below `227`.
   refine stepR hp hpre b20_in_code (by simp [b20]) exit_b20 ok_b20.1 (ret := 0) nofun hpc hck.fr
     fun st1 hf1 _ hd1 hm1 hpc1 ↦ ?_
   obtain ⟨-, hmem20, hR20⟩ := ok_b20
   have hd1 := hd1 hmem20
-  have hc20 : (SBool.not (.cmp .ult .W64 (.reg .rdx) (.lit 231))).eval (envQ m0 st.data [] 0) =
+  have hc20 : (SBool.not (.cmp .ult .W64 (.reg .rdx) (.lit 227))).eval (envQ m0 st.data [] 0) =
       false := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
     rw [show st.data.regs.get64 .rdx = _ from hrdx, ← u64_ofNat,
-      show BitVec.ofNat 64 231 = (231 : Nat).toUInt64.toBitVec from rfl,
+      show BitVec.ofNat 64 227 = (227 : Nat).toUInt64.toBitVec from rfl,
       ult_u64 (by omega) (by decide)]
     simp; omega
   simp only [PcOk, hc20, Bool.false_eq_true, ↓reduceIte] at hpc1
@@ -234,12 +234,12 @@ theorem climb_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   obtain ⟨hloc2, hrows2⟩ := keepLR L (hck.loc.of_eq hd1) (by rw [hd1]; exact hck.rows) hs2'
     fun q hq ↦ Or.inl (by have := hs2n q hq; omega)
   have hat := hf2.at_ L
-  have hlv : (arrQ m0 (j % 2)).toNat + 40 * ns.length ≤ (mwQ m0).toNat + 20240 := by
+  have hlv : (arrQ m0 (j % 2)).toNat + 40 * ns.length ≤ (mwQ m0).toNat + 19888 := by
     rw [hlvA]; omega
-  have hnx : (arrQ m0 ((j + 1) % 2)).toNat + 9200 ≤ (mwQ m0).toNat + 20240 := by
+  have hnx : (arrQ m0 ((j + 1) % 2)).toNat + 9040 ≤ (mwQ m0).toNat + 19888 := by
     rw [hnxA]; omega
   have hlvnx : (arrQ m0 (j % 2)).toNat + 40 * ns.length ≤ (arrQ m0 ((j + 1) % 2)).toNat ∨
-      (arrQ m0 ((j + 1) % 2)).toNat + 9200 ≤ (arrQ m0 (j % 2)).toNat := by
+      (arrQ m0 ((j + 1) % 2)).toNat + 9040 ≤ (arrQ m0 (j % 2)).toNat := by
     have hpp : j % 2 = 0 ∧ (j + 1) % 2 = 1 ∨ j % 2 = 1 ∧ (j + 1) % 2 = 0 := by omega
     rw [hlvA, hnxA]
     rcases hpp with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> rw [h1, h2] <;> omega
@@ -258,10 +258,10 @@ theorem climb_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     · rw [hrsi2, hrdi2]; show _ ∨ _; unfold tstateBytes nodeBytes; omega
     · rw [hrcx2, hrdi2]
       have hmapN : NativeRustcVm.Mapped m0.dmem (arrQ m0 ((j + 1) % 2)) (nodeBytes * queryCap) :=
-        mapped_off (pre_mw hpre).1 (N := 20240) (by unfold nodeBytes queryCap; omega)
+        mapped_off (pre_mw hpre).1 (N := 19888) (by unfold nodeBytes queryCap; omega)
       refine ⟨Mapped.keeps hmapN hf2.frame.kept, ?_, ?_, ?_,
         c.apart hat le_climb (apStk L (by unfold nodeBytes queryCap; omega)), ?_⟩
-      · show _ + 40 * 230 ≤ _; omega
+      · show _ + 40 * 226 ≤ _; omega
       · show _ ∨ _; unfold tstateBytes nodeBytes queryCap; omega
       · show _ ∨ _; unfold nodeBytes queryCap; omega
       · show _ ∨ _; unfold nodeBytes queryCap; omega
@@ -285,15 +285,15 @@ theorem climb_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hR3 : ∀ q, (NativeRustcVm.InRange (arrQ m0 ((j + 1) % 2)) (nodeBytes * queryCap) q ∨
       NativeRustcVm.InRange (tQ m0) tstateBytes q ∨
       NativeRustcVm.InRange (stackBelow st2.data climbLevelStack) climbLevelStack q) →
-      ((arrQ m0 ((j + 1) % 2)).toNat ≤ q.toNat ∧ q.toNat < (arrQ m0 ((j + 1) % 2)).toNat + 9200) ∨
-      ((tQ m0).toNat ≤ q.toNat ∧ q.toNat < (tQ m0).toNat + 688) ∨
+      ((arrQ m0 ((j + 1) % 2)).toNat ≤ q.toNat ∧ q.toNat < (arrQ m0 ((j + 1) % 2)).toNat + 9040) ∨
+      ((tQ m0).toNat ≤ q.toNat ∧ q.toNat < (tQ m0).toNat + 728) ∨
       ((rspOf m0).toNat - 1184 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 208) := by
     intro q hq
     rcases hq with hq | hq | hq
     · rw [inR (by unfold nodeBytes queryCap; omega)] at hq
       unfold nodeBytes queryCap at hq
       exact Or.inl hq
-    · rw [show tstateBytes = 688 from rfl, inR L.nwT] at hq
+    · rw [show tstateBytes = 728 from rfl, inR L.nwT] at hq
       exact Or.inr (Or.inl hq)
     · have := callee_below L hf2 (Nc := climbLevelStack) (by decide) hq
       have e : climbLevelStack = 976 := by decide
@@ -404,7 +404,7 @@ theorem climb_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
       (fun st' ↦ Goal a s Q m0 st' ∨ st'.pc = Host.addrOf (k + b27Offset) ∧
         TI a s Q m0 root st'.data) st := by
   have L := lay hpre
-  have hPl : (PQ Q).length ≤ 230 := length_PQ_le (pre_cap hpre)
+  have hPl : (PQ Q).length ≤ 226 := length_PQ_le (pre_cap hpre)
   have hh := hok.height
   have hrs := h.rs
   have hlvl : (lvQ s Q root).length = (PQ Q).length := length_leaves _ _
@@ -461,11 +461,11 @@ theorem climb_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     · rw [regV hm2 hR19 .rdi rfl rfl]
       exact load_ofMachine (r := 0) (o := 24) rfl (by rw [hd1]; exact hrs.loc.t)
     · rw [regV hm2 hR19 .r14 rfl rfl]
-      show BinOp.apply .add .W64 (reg st1.data .rbx) (BitVec.ofNat 64 1840) = _
+      show BinOp.apply .add .W64 (reg st1.data .rbx) (BitVec.ofNat 64 1808) = _
       simp only [BinOp.apply, low_W64, ext_W64]
       rw [hrbx1, arrQ_zero]
     · rw [regV hm2 hR19 .r15 rfl rfl]
-      show BinOp.apply .add .W64 (reg st1.data .rbx) (BitVec.ofNat 64 11040) = _
+      show BinOp.apply .add .W64 (reg st1.data .rbx) (BitVec.ofNat 64 10848) = _
       simp only [BinOp.apply, low_W64, ext_W64]
       rw [hrbx1, arrQ_one]
   simp only [PcOk] at hpc2
@@ -486,19 +486,19 @@ theorem climb_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     Nat.pos_of_ne_zero h0, hI0⟩) fun st3 h3 ↦ ?_
   rcases h3 with h3 | ⟨hpc3, hI3⟩
   · exact .done _ (.inl h3)
-  -- `b24`: the count below `231`.
+  -- `b24`: the count below `227`.
   obtain ⟨ns, sh, hrun, hts, hnodes, hnsl, hrdx⟩ := hI3.run
   refine stepR hp hpre b24_in_code (by simp [b24]) exit_b24 ok_b24.1 (ret := 0) nofun hpc3
     hI3.ck.fr fun st4 hf4 _ hd4 hm4 hpc4 ↦ ?_
   obtain ⟨-, hmem24, hR24⟩ := ok_b24
   have hd4 := hd4 hmem24
-  have hc24 : (SBool.or (.cmp .ult .W64 (.reg .rdx) (.lit 230)) (.cmp .eq .W64 (.reg .rdx)
-      (.lit 230))).eval (envQ m0 st3.data [] 0) = true := by
+  have hc24 : (SBool.or (.cmp .ult .W64 (.reg .rdx) (.lit 226)) (.cmp .eq .W64 (.reg .rdx)
+      (.lit 226))).eval (envQ m0 st3.data [] 0) = true := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
     rw [show st3.data.regs.get64 .rdx = _ from hrdx, ofNat_eq_iff (by omega) (by decide),
-      ← u64_ofNat, show BitVec.ofNat 64 230 = (230 : Nat).toUInt64.toBitVec from rfl,
+      ← u64_ofNat, show BitVec.ofNat 64 226 = (226 : Nat).toUInt64.toBitVec from rfl,
       ult_u64 (by omega) (by decide)]
-    by_cases h230 : ns.length = 230 <;> simp [h230]; omega
+    by_cases h230 : ns.length = 226 <;> simp [h230]; omega
   simp only [PcOk, hc24, ↓reduceIte] at hpc4
   refine .done _ (.inr ⟨hpc4.trans (by rw [hp.label label_24_at]; rfl), ⟨hf4,
     hI3.ck.loc.of_eq hd4, by rw [hd4]; exact hI3.ck.rows, hI3.ck.len,

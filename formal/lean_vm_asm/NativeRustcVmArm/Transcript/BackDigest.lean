@@ -35,7 +35,7 @@ theorem run_ok {s : TState} (hl : 32 ≤ s.proof.length) :
       wordAt (s.proof.drop (s.proof.length - 32)) 8, wordAt (s.proof.drop (s.proof.length - 32)) 16,
       wordAt (s.proof.drop (s.proof.length - 32)) 24],
       { s with proof := s.proof.take (s.proof.length - 32) }) := by
-  simp [backDigest, back, StateT.run, get, getThe, MonadStateOf.get, StateT.get, bind,
+  simp [backDigest, back, digestWords, StateT.run, get, getThe, MonadStateOf.get, StateT.get, bind,
     StateT.bind, pure, StateT.pure, set, StateT.set, MonadStateOf.set, hl]
 
 theorem toNat_toUInt64 {n : Nat} (h : n < 2 ^ 64) : n.toUInt64.toNat = n := by
@@ -65,18 +65,18 @@ theorem backDigest_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
   have hfb' : fb.toNat = m0.regs.SP.toNat - 48 := frameBase_toNat hn le_rfl
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, hTA⟩ := hts.footprint
   have hend := hts.proof_end
-  have hTn' : t.toNat + 688 ≤ 2 ^ 64 := hTn
+  have hTn' : t.toNat + 728 ≤ 2 ^ 64 := hTn
   have hon' : o.toNat + 40 ≤ 2 ^ 64 := hon
-  have hoT' : o.toNat + 40 ≤ t.toNat ∨ t.toNat + 688 ≤ o.toNat := hoT
-  have hTF : NativeRustcVm.Apart t 688 fb 48 := apart_frame hapT hn le_rfl
+  have hoT' : o.toNat + 40 ≤ t.toNat ∨ t.toNat + 728 ≤ o.toNat := hoT
+  have hTF : NativeRustcVm.Apart t 728 fb 48 := apart_frame hapT hn le_rfl
   have hAF : NativeRustcVm.Apart a.addr a.size fb 48 := apart_frame hapA hn le_rfl
   have hoF : NativeRustcVm.Apart o 40 fb 48 := apart_frame hoS hn le_rfl
-  have hTF' : t.toNat + 688 ≤ fb.toNat ∨ fb.toNat + 48 ≤ t.toNat := hTF
+  have hTF' : t.toNat + 728 ≤ fb.toNat ∨ fb.toNat + 48 ≤ t.toNat := hTF
   have hAF' : a.addr.toNat + a.size ≤ fb.toNat ∨ fb.toNat + 48 ≤ a.addr.toNat := hAF
   have hoF' : o.toNat + 40 ≤ fb.toNat ∨ fb.toNat + 48 ≤ o.toNat := hoF
-  have hwfT : (Env.ofMachine m0 [(t, 688)]).WF :=
+  have hwfT : (Env.ofMachine m0 [(t, 728)]).WF :=
     Env.wf_of ⟨⟨fun i hi ↦ hTm i hi, hTn⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hmT : Match (Env.ofMachine m0 [(t, 688)]) tsS m0 :=
+  have hmT : Match (Env.ofMachine m0 [(t, 728)]) tsS m0 :=
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl ⟨known_ptr rfl rfl, trivial⟩ trivial trivial trivial
   obtain ⟨q, hq0, hqw, hlw, hqb, hqa⟩ := hts.proof
   rw [off_off] at hlw
@@ -84,8 +84,8 @@ theorem backDigest_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
     rcases Nat.eq_zero_or_pos s.proof.length with h | h
     · omega
     · have := hqa h; have := q.isLt; omega
-  have hlen' : (Env.ofMachine m0 [(t, 688)]).load 0 336 8 = s.proof.length.toUInt64.toBitVec :=
-    load_ofMachine (o := 336) rfl hlw
+  have hlen' : (Env.ofMachine m0 [(t, 728)]).load 0 376 8 = s.proof.length.toUInt64.toBitVec :=
+    load_ofMachine (o := 376) rfl hlw
   -- `b0`: the bytes' count against `31`.
   unfold NativeRustcVmArm.Vm.TStateBackDigest.entryLabel
   rw [hp.label NativeRustcVmArm.Vm.TStateBackDigest.entry_at]
@@ -98,26 +98,12 @@ theorem backDigest_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
     ⟨hm1.dmem_eq hwfT hmem1, Match.saved hmT hm1 hwfT rfl hk1,
       hreg .X0 (.reg .X0) (by decide) (by decide), hreg .X1 (.ptr 0 0) (by decide) (by decide),
       hreg .X30 (.reg .X30) (by decide) (by decide)⟩
-  have hx8 : (st1.data.regs.getXReg .X8).toBitVec = s.proof.length.toUInt64.toBitVec :=
-    (hm1.regs .X8 _ hx81).trans hlen'
-  have hcond : condB0.eval (Env.ofMachine m0 [(t, 688)]) = decide (32 ≤ s.proof.length) := by
-    simp only [condB0, SBool.eval, CmpOp.apply, Sym.eval, hlen', low_W64]
-    have h1 : s.proof.length.toUInt64.toBitVec.ult (BitVec.ofNat 64 31) =
-        decide (s.proof.length < 31) := by
-      simp only [BitVec.ult, UInt64.toNat_toBitVec, toNat_toUInt64 hlen, BitVec.toNat_ofNat]
-    have h2 : (s.proof.length.toUInt64.toBitVec == BitVec.ofNat 64 31) =
-        decide (s.proof.length = 31) := by
-      rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
-      constructor
-      · intro e
-        have := congrArg BitVec.toNat e
-        rwa [UInt64.toNat_toBitVec, toNat_toUInt64 hlen, BitVec.toNat_ofNat] at this
-      · intro e
-        apply BitVec.eq_of_toNat_eq
-        rw [UInt64.toNat_toBitVec, toNat_toUInt64 hlen, BitVec.toNat_ofNat, e]
-    rw [h1, h2]
-    cases h1' : decide (s.proof.length < 31) <;> cases h2' : decide (s.proof.length = 31) <;>
-      cases h3 : decide (32 ≤ s.proof.length) <;> simp_all <;> omega
+  have hcond : condB0.eval (Env.ofMachine m0 [(t, 728)]) = decide (32 ≤ s.proof.length) := by
+    simp only [condB0, SBool.eval, CmpOp.apply, Sym.eval, hlen', low_W64, BitVec.ult,
+      UInt64.toNat_toBitVec, toNat_toUInt64 hlen, BitVec.toNat_ofNat]
+    by_cases h : s.proof.length < 32
+    · simp [h, show ¬ 32 ≤ s.proof.length by omega]
+    · simp [h, show 32 ≤ s.proof.length by omega]
   simp only [PcOk, hcond] at hpc1
   by_cases hl : 32 ≤ s.proof.length
   swap
@@ -147,15 +133,23 @@ theorem backDigest_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
       rw [hsame x fun h ↦ hx (Or.inl h), hK1.dmem]
   simp only [hl, decide_true, ↓reduceIte] at hpc1
   -- `b2`: the last 32 bytes.
+  have hx8 : (st1.data.regs.getXReg .X8).toBitVec = BitVec.ofNat 64 (s.proof.length - 32) := by
+    rw [hm1.regs .X8 _ hx81]
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hlen']
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, UInt64.toNat_toBitVec,
+      toNat_toUInt64 hlen]
+    dsimp only [MemWidth.bits]
+    omega
   have hpos : 0 < s.proof.length := by omega
   obtain ⟨hqa1, hqa2⟩ := hqa hpos
   set L := s.proof.length with hL
   have hoA' : o.toNat + 40 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ o.toNat := hoA
-  have hTA' : t.toNat + 688 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ t.toNat := hTA
+  have hTA' : t.toNat + 728 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ t.toNat := hTA
   set e := off q (L - 32) with he
   have he' : e.toNat = q.toNat + (L - 32) := toNat_off (by omega)
   have hsp1 : st1.data.regs.SP = m0.regs.SP := hK1.saved.2.1
-  have hwf2 : (Env.ofMachine st1.data [(fb, 48), (t, 688), (o, 40), (e, 32)]).WF := by
+  have hwf2 : (Env.ofMachine st1.data [(fb, 48), (t, 728), (o, 40), (e, 32)]).WF := by
     refine Env.wf_of ⟨⟨fun i hi ↦ ?_, hfnw⟩, ⟨fun i hi ↦ ?_, hTn⟩, ⟨fun i hi ↦ ?_, hon⟩,
       ⟨fun i hi ↦ ?_, ?_⟩, trivial⟩ ?_
     · show (st1.data.dmem.get? _).isSome
@@ -172,7 +166,7 @@ theorem backDigest_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
         (List.Pairwise.cons (fun x hx ↦ ?_) (List.pairwise_singleton _ _)))
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl
-        · show fb.toNat + 48 ≤ t.toNat ∨ t.toNat + 688 ≤ fb.toNat
+        · show fb.toNat + 48 ≤ t.toNat ∨ t.toNat + 728 ≤ fb.toNat
           omega
         · show fb.toNat + 48 ≤ o.toNat ∨ o.toNat + 40 ≤ fb.toNat
           omega
@@ -180,17 +174,17 @@ theorem backDigest_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
           omega
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl
-        · show t.toNat + 688 ≤ o.toNat ∨ o.toNat + 40 ≤ t.toNat
+        · show t.toNat + 728 ≤ o.toNat ∨ o.toNat + 40 ≤ t.toNat
           omega
-        · show t.toNat + 688 ≤ e.toNat ∨ e.toNat + 32 ≤ t.toNat
+        · show t.toNat + 728 ≤ e.toNat ∨ e.toNat + 32 ≤ t.toNat
           omega
       · simp only [List.mem_singleton] at hx
         subst hx
         show o.toNat + 40 ≤ e.toNat ∨ e.toNat + 32 ≤ o.toNat
         omega
-  set env2 := Env.ofMachine st1.data [(fb, 48), (t, 688), (o, 40), (e, 32)] with henv2
-  have hlq : env2.load 1 328 8 = q :=
-    load_ofMachine (o := 328) rfl (by rw [hK1.dmem]; exact hqw)
+  set env2 := Env.ofMachine st1.data [(fb, 48), (t, 728), (o, 40), (e, 32)] with henv2
+  have hlq : env2.load 1 368 8 = q :=
+    load_ofMachine (o := 368) rfl (by rw [hK1.dmem]; exact hqw)
   have hm2 : Match env2 bodyS st1.data := by
     refine match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst le_rfl (by decide), rfl, nofun, rfl,
       nofun, rfl, nofun, trivial⟩ ?_
@@ -201,22 +195,16 @@ theorem backDigest_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
       rw [show env2.base 0 = fb from rfl, hsp1]
       exact frameBase_add.symm
     · show lastAddr.eval env2 = env2.base 3 + BitVec.ofInt 64 0
-      have hx8e : env2.regs .X8 = s.proof.length.toUInt64.toBitVec := hx8
+      have hx8e : env2.regs .X8 = BitVec.ofNat 64 (L - 32) := hx8
       simp only [lastAddr, Sym.eval, BinOp.apply, low_W64, ext_W64, hlq, hx8e]
       rw [show env2.base 3 = e from rfl, ofInt_zero64, BitVec.add_zero]
-      apply BitVec.eq_of_toNat_eq
-      rw [BitVec.toNat_add, BitVec.toNat_sub, he',
-        show L.toUInt64.toBitVec.toNat = L by rw [UInt64.toNat_toBitVec, toNat_toUInt64 hlen],
-        BitVec.toNat_ofNat]
-      dsimp only [MemWidth.bits]
-      omega
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) exit_b2 hwf2
     (hpc1.trans (hp.label NativeRustcVmArm.Vm.TStateBackDigest.label_2_at)) hm2
     fun st3 hm3 hpc3 => ?_
   obtain ⟨hw336, hwt, hww, hws, hkeeps, h30⟩ := body_b2
   have hx30 : st3.data.regs.X30 = m0.regs.X30 := (Match.reg_eq hm2 hm3 rfl h30).trans hK1.x30
   have hs3 : SameOutside st1.data.dmem st3.data.dmem (fun x ↦ NativeRustcVm.InRange fb 48 x ∨
-      Touch t 688 (fun j ↦ 336 ≤ j ∧ j < 344) x ∨ NativeRustcVm.InRange o 40 x) :=
+      Touch t 728 (fun j ↦ 376 ≤ j ∧ j < 384) x ∨ NativeRustcVm.InRange o 40 x) :=
     fun x hx ↦ hm3.get?_mem0 hwf2 fun hW ↦ hx (by
       obtain ⟨w, hw, b, sz, hb, j, h1, h2, rfl⟩ := written_off hwf2 hW
       rcases hws w hw with ⟨hr, -, h⟩ | ⟨hr, hlo, h⟩ | ⟨hr, h⟩ <;> rw [hr] at hb
@@ -227,7 +215,7 @@ theorem backDigest_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
       · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
         exact Or.inr (Or.inr (inRange_off_self (by omega) (by omega))))
   have hs03 : SameOutside m0.dmem st3.data.dmem (fun x ↦ NativeRustcVm.InRange fb 48 x ∨
-      Touch t tstateBytes (fun j ↦ 328 ≤ j ∧ j < 344) x ∨ NativeRustcVm.InRange o 40 x) :=
+      Touch t tstateBytes (fun j ↦ 368 ≤ j ∧ j < 384) x ∨ NativeRustcVm.InRange o 40 x) :=
     fun x hx ↦ by
       rw [hs3 x fun h ↦ hx (by
         rcases h with h | ⟨j, hj, hj', rfl⟩ | h
@@ -255,37 +243,31 @@ theorem backDigest_spec (hp : Placed code k) (a : NativeRustcVm.Region) (s : TSt
       rw [off_off]
       convert this using 2
       interval_cases i <;> rfl
-  have hl' : NativeRustcVm.WordAt st3.data.dmem (off (off t 328) 8)
+  have hl' : NativeRustcVm.WordAt st3.data.dmem (off (off t 368) 8)
       (s.proof.take (L - 32)).length.toUInt64 := by
-    have := wordAt_write hm3 (r := 1) (o := 336) rfl (by omega) hw336
+    have := wordAt_write hm3 (r := 1) (o := 376) rfl (by omega) hw336
     rw [off_off]
-    have e2 : (Sym.bin .sub .W64 (.reg .X8) (.lit 32)).eval env2 =
-        BitVec.ofNat 64 (s.proof.take (L - 32)).length := by
-      have hx8e : env2.regs .X8 = s.proof.length.toUInt64.toBitVec := hx8
-      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hx8e, List.length_take]
-      apply BitVec.eq_of_toNat_eq
-      rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, UInt64.toNat_toBitVec,
-        toNat_toUInt64 hlen]
-      dsimp only [MemWidth.bits]
-      omega
-    rw [e2] at this
+    change NativeRustcVm.WordAt st3.data.dmem (off t 376) (UInt64.ofBitVec (env2.regs .X8)) at this
+    have hx8e : env2.regs .X8 = BitVec.ofNat 64 (L - 32) := hx8
+    rw [hx8e] at this
+    rw [List.length_take, Nat.min_eq_left (by omega)]
     exact this
   have hsv : Saved m0 st3.data := hK1.saved.trans (Match.saved hm2 hm3 hwf2 rfl hkeeps)
-  have hslice : SliceAt st3.data.dmem (off t 328) a (s.proof.take (L - 32)) := by
-    have hq' : NativeRustcVm.WordAt st3.data.dmem (off t 328) (UInt64.ofBitVec q) := by
+  have hslice : SliceAt st3.data.dmem (off t 368) a (s.proof.take (L - 32)) := by
+    have hq' : NativeRustcVm.WordAt st3.data.dmem (off t 368) (UInt64.ofBitVec q) := by
       intro i hi
       rw [hs3 _ fun h ↦ ?_, hK1.dmem]
       · exact hqw i hi
       · have hi8 : i < 8 := by simpa [NativeRustcVm.wordBytes, LeanVM.Protocol.KeccakHash.wordBytes]
           using hi
-        have hx : off t 328 + BitVec.ofNat 64 i = off t (328 + i) := off_off t 328 i
-        have hin : NativeRustcVm.InRange t 688 (off t (328 + i)) :=
-          inRange_off_self (b := t) (N := 688) (j := 328 + i) (by omega) (by omega)
+        have hx : off t 368 + BitVec.ofNat 64 i = off t (368 + i) := off_off t 368 i
+        have hin : NativeRustcVm.InRange t 728 (off t (368 + i)) :=
+          inRange_off_self (b := t) (N := 728) (j := 368 + i) (by omega) (by omega)
         rw [hx] at h
         rcases h with h | ⟨j, hj, hj', hje⟩ | h
         · exact not_inRange_of_apart hTF hTn hfnw hin h
         · have := congrArg BitVec.toNat hje
-          rw [toNat_off (b := t) (j := 328 + i) (by omega),
+          rw [toNat_off (b := t) (j := 368 + i) (by omega),
             toNat_off (b := t) (j := j) (by omega)] at this
           omega
         · exact not_inRange_of_apart hoT hon hTn h hin

@@ -2,193 +2,196 @@ module
 
 public import NativeRustcVmArm.Bus.BytecodeShare.Copy
 
-/-!
-# `bytecode_share`: the copy's loops
-
-`b12` sets the point's end and length and skips an empty `bytecode_low`; `b13` sends a single
-element to the odd tail (`b14`), more to the pair loop (`b17`). The pair loop's head
-`.LBytecodeShare_12` (`PairHead`): `b18` copies two elements; at the even end `b19` goes to
-`b22`, else to the odd tail `.LBytecodeShare_14` (`b20`, then `b21` copies the last element).
-`copy_spec`: from `b12` to the return, given what `b22` needs (`Fin`).
--/
-
 namespace NativeRustcVmArm.Bus.BytecodeShare
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.BytecodeShare
-open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Transcript NativeRustcVm.Bus
-open NativeRustcVmArm.Bus.Gkr
+open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Transcript NativeRustcVmArm.Bus.Gkr
 
 public section
 
-/-- The writes of a block in a three-region environment, in region 2, inside the outputs. -/
-theorem writeOk_r2 {m : MachineData} {vars : Nat → BitVec 64} {F : Nat}
-    {slots : List (Nat × XReg)} {outs : BitVec 64 → Prop} {b0 b1 b2 : BitVec 64} {n1 n2 : Nat}
-    (hout2 : ∀ i < n2, outs (b2 + BitVec.ofNat 64 i)) {w : Write}
-    (h : w.r = 2 ∧ w.off + w.n ≤ n2) :
-    WriteOk (Env.ofMachine m [(b0, F), (b1, n1), (b2, n2)] vars) F slots outs w := by
-  refine .inr ⟨by omega, fun b sz hb ↦ ?_⟩
-  change [(b0, F), (b1, n1), (b2, n2)][w.r]? = some (b, sz) at hb
-  rw [h.1] at hb
-  simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
-    Prod.mk.injEq] at hb
-  obtain ⟨rfl, rfl⟩ := hb
-  exact ⟨h.2, hout2⟩
+variable [Host] {a : NativeRustcVm.Region} {m0 m : MachineData} {s0 : TState} {k : Nat}
 
-/-- What a three-region block, writing region 2 only, changed. -/
-theorem same_r2 [Labels] {m m' : MachineData} {b0 b1 b2 : BitVec 64} {F n1 n2 : Nat}
-    {S : SState} (hm : Match (Env.ofMachine m [(b0, F), (b1, n1), (b2, n2)]) S m')
-    (hwf : (Env.ofMachine m [(b0, F), (b1, n1), (b2, n2)]).WF)
-    (h : ∀ w ∈ S.mem, w.r = 2 ∧ w.off + w.n ≤ n2) :
-    SameOutside m.dmem m'.dmem (InRange b2 n2) :=
-  NativeRustcVm.SameOutside.mono (hm.sameOutside hwf) fun q hq ↦ by
-    obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := hq
-    obtain ⟨hr, hle⟩ := h w hw
-    change [(b0, F), (b1, n1), (b2, n2)][w.r]? = some (b, sz) at hb
-    rw [hr] at hb
-    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
-      Prod.mk.injEq] at hb
-    obtain ⟨rfl, rfl⟩ := hb
-    have := hwf.noWrap 2 b2 n2 rfl
-    rw [Sym.inRange_iff this]
-    omega
+abbrev src (m0 : MachineData) (j : Nat) := m0.regs.X3.toBitVec + BitVec.ofNat 64 (24 * j)
+abbrev dst (m0 : MachineData) (j : Nat) := m0.regs.X5.toBitVec + BitVec.ofNat 64 (24 * j)
 
-theorem eval_ptr_off [Labels] (m : MachineData) (rs : List (BitVec 64 × Nat)) {r n : Nat}
-    {b : BitVec 64} (hb : rs[r]? = some (b, n)) (o : Nat) :
-    (Sym.ptr r (o : Int)).eval (Env.ofMachine m rs) = b + BitVec.ofNat 64 o := by
-  simp only [Sym.eval, Env.base_ofMachine m rs _ hb, BitVec.ofInt_natCast]
+structure Head (m0 m : MachineData) (j : Nat) (st : MachineData) : Prop where
+  copied : Cp m0 m j st
+  lt : j < m0.regs.X4.toNat
+  count : (st.regs.getXReg .X21).toNat = m0.regs.X4.toNat - j
+  source : (st.regs.getXReg .X22).toBitVec = src m0 j
+  target : (st.regs.getXReg .X20).toBitVec = dst m0 j
 
-/-- The pair loop's head `.LBytecodeShare_12`, `j` elements copied. -/
-structure PairHead (m0 m : MachineData) (sh v : EW) (j : Nat) (st : MachineData) : Prop where
-  cp : Cp m0 m sh v j st
-  even : j % 2 = 0
-  lt : j + 2 ≤ m0.regs.X4.toNat - m0.regs.X4.toNat % 2
-  x10 : (st.regs.getXReg .X10).toNat = m0.regs.X4.toNat - m0.regs.X4.toNat % 2
-  x13 : (st.regs.getXReg .X13).toNat + j = m0.regs.X4.toNat - m0.regs.X4.toNat % 2
-  x11 : (st.regs.getXReg .X11).toBitVec = m0.regs.X3.toBitVec + BitVec.ofNat 64 (16 * j + 16)
-  x12 : (st.regs.getXReg .X12).toBitVec = m0.regs.X5.toBitVec + BitVec.ofNat 64 (16 * j + 16)
-
-variable {a : NativeRustcVm.Region} {s0 : TState} {m0 m : MachineData} {k : Nat} {sh v : EW}
-
-/-- `Cp` through a block that wrote nothing and kept the registers. -/
-theorem Cp.ofRun [Labels] {j : Nat} {st st' : MachineData} {S : SState} (hc : Cp m0 m sh v j st)
-    (hfr : Fr m0 432 bytecodeShareStack slots keep (outsP m0) st') (hd : st'.dmem = st.dmem)
-    (hm : Match (Env.ofMachine st [(base m0 432, 432)]) S st')
-    (hk : ([.X8, .X9, .X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26] : List XReg).all
-      (fun r ↦ S.reg r == some (.reg r)) = true) : Cp m0 m sh v j st' := by
-  have kk := fun r (hr : r ∈ ([.X8, .X9, .X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26] :
-      List XReg)) ↦ mov_reg hm (beq_iff_eq.mp (List.all_eq_true.mp hk r hr))
-  refine ⟨hfr, Regs.block hc.regs hm (by
-      simp only [List.all_cons, List.all_nil, Bool.and_true] at hk ⊢
-      simp only [Bool.and_eq_true] at hk ⊢
-      exact ⟨hk.2.2.1, hk.2.2.2.1, hk.2.2.2.2.1, hk.2.2.2.2.2.1, hk.2.2.2.2.2.2.1,
-        hk.2.2.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.2.1, hk.2.2.2.2.2.2.2.2.2⟩),
-    (kk .X8 (by simp)).trans hc.x8, by rw [kk .X9 (by simp)]; exact hc.x9, hc.le,
-    fun i hi ↦ by rw [hd]; exact hc.cpy i hi, fun q hq ↦ by rw [hd]; exact hc.same q hq,
-    by rw [hd]; exact hc.kept⟩
-
-variable [Host]
-
-/-- The continuations: `b22` with every element copied, the odd tail with one left. -/
-structure Fin (a : NativeRustcVm.Region) (s0 : TState) (m0 m : MachineData) (sh v : EW) (k : Nat) : Prop where
-  fin : ∀ st, Cp m0 m sh v m0.regs.X4.toNat st →
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.BytecodeShare.b22Offset)⟩
-
-/-- The odd tail `.LBytecodeShare_14` (`b20`, `b21`): the last element copied. -/
-theorem odd (hp : Placed code k) (h : BytecodeSharePre a s0 m0) (F : Fin a s0 m0 m sh v k)
-    {j : Nat} {st : MachineData} (hc : Cp m0 m sh v j st)
-    (h10 : (st.regs.getXReg .X10).toNat = j) (hj : j + 1 = m0.regs.X4.toNat) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.BytecodeShare.b20Offset)⟩ := by
-  obtain ⟨hS, -, -, -, -, -, hbl, -, hpo, -⟩ := pre_parts h
+/-- The exact one-element input and output windows are disjoint. -/
+private theorem stepGeometry (h : BytecodeSharePre a s0 m0) {j : Nat} {st : MachineData}
+    (H : Head m0 m j st) :
+    (Env.ofMachine st [(base m0 672, 672), (src m0 j, 24), (dst m0 j, 24)]).WF := by
+  obtain ⟨hS, -, -, -, -, -, hbl, -, hp, -⟩ := pre_parts h
   have A := addr_of h
-  have hN := A.sp
+  have hj := H.lt
+  obtain ⟨hs, hns, hs'⟩ := sub_range (d := st.dmem) (o := 24 * j) (n := 24)
+    (fun i hi ↦ H.copied.fr.kept _ (hbl.1.1 i hi)) A.bnw (by omega)
+  obtain ⟨hd, hnd, hd'⟩ := sub_range (d := st.dmem) (o := 24 * j) (n := 24)
+    (fun i hi ↦ H.copied.fr.kept _ (hp.1 i hi)) A.pnw (by rw [ptBytes_eq]; have := A.len; omega)
+  have es := hs' (by omega)
+  have ed := hd' (by rw [ptBytes_eq]; have := A.len; omega)
+  refine wf_frame3 hS N_ge H.copied.fr.kept hs hns hd hnd ?_ ?_ ?_
+  · have hb := A.bst
+    unfold Apart at hb ⊢
+    rw [es]; omega
+  · have hp := A.pst
+    rw [ptBytes_eq] at hp
+    unfold Apart at hp ⊢
+    rw [ed]; have := A.len; omega
+  · have hp := A.pb
+    rw [ptBytes_eq] at hp
+    unfold Apart at hp ⊢
+    rw [es, ed]; have := A.len; omega
+
+omit [Host] in
+private theorem inDst (A : Addr m0) {j i : Nat} (hj : j < m0.regs.X4.toNat) (hi : i < 24) :
+    InRange m0.regs.X5.toBitVec ptBytes (dst m0 j + BitVec.ofNat 64 i) := by
+  rw [NativeRustcVm.addr_add_add, ptBytes_eq]
+  exact NativeRustcVm.inRange_add (by have := A.len; omega) (by decide)
+
+/-- One iteration of the copy, with its precise remaining length. -/
+theorem copyStep (hp : Placed code k) (h : BytecodeSharePre a s0 m0) {j : Nat} {st : MachineData}
+    (H : Head m0 m j st) :
+    Eventually (step1 Host.exe) (fun st' ↦
+      (st'.pc = Host.addrOf (k + b17Offset) ∧ Cp m0 m m0.regs.X4.toNat st'.data) ∨
+      (st'.pc = Host.addrOf (k + b16Offset) ∧ Head m0 m (j + 1) st'.data))
+      ⟨st, Host.addrOf (k + b16Offset)⟩ := by
+  have hS := (pre_parts h).1
+  have A := addr_of h
+  have hj := H.lt
   have hlen := A.len
-  refine Fr.runBlock hS N_ge rfl hc.fr (b20_in_code.trans hp.1 (by simp [b20])) run_b20 rfl rfl
-    (by decide) (by decide) fun st1 hfr1 hd1 hm1 hpc1 ↦ ?_
-  have hc1 := Cp.ofRun hc hfr1 hd1 hm1 (by decide)
-  have e10 := hm1.regs .X10 _ rfl
-  have e11 := hm1.regs .X11 _ rfl
-  have e12 := hm1.regs .X12 _ rfl
-  simp only [Sym.eval, BinOp.apply, UnOp.apply, Sym.ext_W64, Sym.low_W64, Env.ofMachine_regs,
-    shiftW] at e10 e11 e12
-  have h10' : (st.regs.getXReg .X10).toBitVec.toNat < 64 := by
-    rw [UInt64.toNat_toBitVec, h10]; omega
-  rw [orr8 _ h10', UInt64.toNat_toBitVec, h10, hc.regs.x24] at e11
-  rw [orr8 _ h10', UInt64.toNat_toBitVec, h10, hc.regs.x23] at e12
-  have f10 : (st1.data.regs.getXReg .X10).toNat = 1 := by
-    rw [← UInt64.toNat_toBitVec, e10, BitVec.toNat_sub_of_le, UInt64.toNat_toBitVec,
-      UInt64.toNat_toBitVec, hc.regs.x22, h10]
-    · omega
-    · rw [BitVec.le_def, UInt64.toNat_toBitVec, UInt64.toNat_toBitVec, hc.regs.x22, h10]; omega
-  simp only [PcOk] at hpc1
-  -- `b21`: the last element.
-  have hj16 : 16 * j + 16 ≤ 16 * m0.regs.X4.toNat := by omega
-  obtain ⟨hmB, hnwB, hB⟩ := sub_range (d := st1.data.dmem) (o := 16 * j) (n := 16)
-    (fun i hi ↦ hc1.fr.kept _ (hbl.1.1 i hi)) A.bnw hj16
-  obtain ⟨hmP, hnwP, hP⟩ := sub_range (d := st1.data.dmem) (o := 16 * j) (n := 16)
-    (fun i hi ↦ hc1.fr.kept _ (hpo.1 i hi)) A.pnw (by show _ ≤ 1072; omega)
-  have hB' := hB (by omega)
-  have hP' := hP (by show _ < 1072; omega)
-  have hwf : (Env.ofMachine st1.data [(base m0 432, 432),
-      (m0.regs.X3.toBitVec + BitVec.ofNat 64 (16 * j), 16),
-      (m0.regs.X5.toBitVec + BitVec.ofNat 64 (16 * j), 16)]).WF :=
-    wf_frame3 hS N_ge hc1.fr.kept hmB hnwB hmP hnwP
-      (by have := A.bst; unfold Apart at this ⊢; rw [hB']; omega)
-      (by have := A.pst; rw [ptBytes_eq] at this; unfold Apart at this ⊢; rw [hP']; omega)
-      (by have := A.pb; rw [ptBytes_eq] at this; unfold Apart at this ⊢; rw [hB', hP']; omega)
-  have hm := match_frame3 (n1 := 16) (n2 := 16) (c1 := 8) (c2 := 8) hS N_ge rfl hc1.fr.sp
-    (r1 := .X11) (r2 := .X12) (x1 := m0.regs.X3.toBitVec + BitVec.ofNat 64 (16 * j))
-    (x2 := m0.regs.X5.toBitVec + BitVec.ofNat 64 (16 * j))
-    (by rw [e11, NativeRustcVm.addr_add_add]) (by rw [e12, NativeRustcVm.addr_add_add])
-  refine exec_at (b21_in_code.trans hp.1 (by simp [b21])) run_b21 hwf hpc1 hm
-    fun st2 hm2 hpc2 ↦ ?_
-  have hW : ∀ w ∈ (after b21 frOne).mem, w.r = 2 ∧ w.off + w.n ≤ 16 := by
-    rw [Bus.after_eq run_b21]; decide
-  rw [Bus.after_eq run_b21] at hW
-  have hfr2 : Fr m0 432 bytecodeShareStack slots keep (outsP m0) st2.data :=
-    Fr.ofBlockW hc1.fr hm hm2 hwf rfl rfl (fun r hr ↦ absurd hr List.not_mem_nil) rfl N_ge hN
-      slots_le fun w hw ↦ writeOk_r2 (fun i hi ↦ .inr (by
-        rw [NativeRustcVm.addr_add_add]
-        exact NativeRustcVm.inRange_add (by show _ < 1072; omega) (by show 1072 ≤ _; omega)))
-        (hW w hw)
-  have hs := same_r2 hm2 hwf hW
-  have hcpy := copy_words hm2 (rd := 2) (rr := 1) (od := 0) (os := 0) (nw := 2) rfl rfl
-    (by omega) (by rw [NativeRustcVm.addr_add_zero]; exact hmB) (by decide)
-  have hb := Fr.bytes_eq hc1.fr hS A.bnw A.bst (b_not_outsP h)
-  have hc2 : Cp m0 m sh v (j + 1) st2.data := by
-    refine ⟨hfr2, Regs.block hc1.regs hm2 (by decide), (mov_reg hm2 rfl).trans hc1.x8,
-      by rw [mov_reg hm2 rfl]; exact hc1.x9, by omega, fun i hi ↦ ?_, fun q hq ↦ ?_,
-      kept_trans hc1.kept (hm2.kept hwf)⟩
-    · rcases Nat.lt_or_ge i (16 * j) with hi' | hi'
-      · rw [hs _ fun hq ↦ ?_]
-        · exact hc1.cpy i hi'
-        · rw [Sym.inRange_iff hnwP, hP', toNat_in A.pnw (by show _ < 1072; omega)] at hq
-          omega
-      · have e := hcpy (i - 16 * j) (by omega)
-        simp only [Nat.zero_add, NativeRustcVm.addr_add_add] at e
-        rw [show 16 * j + (i - 16 * j) = i by omega] at e
-        rw [e, hb i (by omega)]
-    · have hpn : m0.regs.X5.toBitVec.toNat + 1072 ≤ 2 ^ 64 := A.pnw
-      have h1 : ¬InRange (m0.regs.X5.toBitVec + BitVec.ofNat 64 (16 * j)) 16 q := fun h' ↦ hq (by
-        rw [Sym.inRange_iff hnwP, hP'] at h'
-        rw [Sym.inRange_iff (by omega)]
-        omega)
-      have h2 : ¬InRange m0.regs.X5.toBitVec (16 * j) q := fun h' ↦ hq (by
-        rw [Sym.inRange_iff (by omega)] at h' ⊢
-        omega)
-      rw [hs q h1]
-      exact hc1.same q h2
-  have hc : SBool.eval (Env.ofMachine st1.data [(base m0 432, 432),
-      (m0.regs.X3.toBitVec + BitVec.ofNat 64 (16 * j), 16),
-      (m0.regs.X5.toBitVec + BitVec.ofNat 64 (16 * j), 16)])
-      (.not (.cmp .eq .W64 (.reg .X10) (.lit 1))) = false := by
-    show (!(SBool.cmp .eq .W64 (.reg .X10) (.lit 1)).eval _) = false
-    rw [eval_eq_lit _ _ _ _ (by decide), f10]
-    rfl
-  simp only [PcOk, hc, Bool.false_eq_true, ↓reduceIte] at hpc2
-  refine at_pc hpc2 (F.fin _ ?_)
-  rw [← hj]
-  exact hc2
+  have hwf := stepGeometry h H
+  have hm := match_frame3 (n1 := 24) (n2 := 24) (c1 := 0) (c2 := 0) hS N_ge rfl H.copied.fr.sp
+    (r1 := .X22) (r2 := .X20) (x1 := src m0 j) (x2 := dst m0 j)
+    (by rw [H.source, NativeRustcVm.addr_add_zero]) (by rw [H.target, NativeRustcVm.addr_add_zero])
+  refine exec_then (b16_in_code.trans hp.1 (by simp [b16])) run_b16 hwf hm fun st' hm' hc ↦ ?_
+  have hW : ∀ w ∈ (Bus.after b16 frCopy).mem, w.r = 2 ∧ w.off + w.n ≤ 24 := by
+    rw [Bus.after_eq run_b16]; decide
+  rw [Bus.after_eq run_b16] at hW
+  have hfr : Fr m0 672 bytecodeShareStack slots keep (outsP m0) st'.data :=
+    Fr.ofBlockW H.copied.fr hm hm' hwf rfl rfl (fun _ hr ↦ absurd hr List.not_mem_nil) rfl
+      N_ge hS.2.1 slots_le fun w hw ↦ by
+        obtain ⟨hr, hle⟩ := hW w hw
+        refine .inr ⟨by omega, fun b sz hb ↦ ?_⟩
+        change [(base m0 672, 672), (src m0 j, 24), (dst m0 j, 24)][w.r]? = _ at hb
+        rw [hr] at hb
+        simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
+        obtain ⟨rfl, rfl⟩ := hb
+        exact ⟨hle, fun i hi ↦ .inr (inDst A hj hi)⟩
+  have hs : SameOutside st.dmem st'.data.dmem (InRange (dst m0 j) 24) := by
+    exact NativeRustcVm.SameOutside.mono (hm'.sameOutside hwf) fun _ hq ↦
+      Written.inRange (r := 2) rfl (hwf.noWrap 2 _ _ rfl) hW hq
+  have cm := copy_words hm' (rd := 2) (rr := 1) (od := 0) (os := 0) (nw := 3) rfl rfl (by decide)
+    (by rw [NativeRustcVm.addr_add_zero]; exact hwf.mapped 1 _ _ rfl) (by decide)
+  have old := Bus.Fr.bytes_eq H.copied.fr hS A.bnw A.bst (b_not_outsP h)
+  have hcpy : ∀ i < 24 * (j + 1), st'.data.dmem.get? (m0.regs.X5.toBitVec + BitVec.ofNat 64 i) =
+      m0.dmem.get? (m0.regs.X3.toBitVec + BitVec.ofNat 64 i) := by
+    intro i hi
+    by_cases hil : i < 24 * j
+    · rw [hs _ ?_, H.copied.cpy _ hil]
+      have hn := hwf.noWrap 2 (dst m0 j) 24 rfl
+      rw [Sym.inRange_iff hn, toNat_in A.pnw (by rw [ptBytes_eq]; omega),
+        toNat_in A.pnw (by rw [ptBytes_eq]; omega)]
+      omega
+    · have hq := cm (i - 24 * j) (by omega)
+      simp only [Nat.zero_add, src, dst, NativeRustcVm.addr_add_add] at hq
+      rw [show 24 * j + (i - 24 * j) = i by omega] at hq
+      rw [hq, old _ (by omega)]
+  have HC : Cp m0 m (j + 1) st'.data := ⟨hfr,
+    (Bus.mov_reg hm' rfl).trans H.copied.x19,
+    by rw [Bus.mov_reg hm' rfl, H.copied.x25],
+    (Bus.mov_reg hm' rfl).trans H.copied.x8,
+    by rw [Bus.mov_reg hm' rfl, H.copied.x9], hcpy,
+    fun q hq ↦ by
+      rw [hs q (fun hhi ↦ hq (by
+        obtain ⟨i, hi, rfl⟩ := NativeRustcVm.InRange.exists hhi; exact inDst A hj hi)),
+        H.copied.same q hq],
+    kept_trans H.copied.kept (hm'.kept hwf)⟩
+  have cb : ((SBool.cmp .eq .W64 (.reg .X21) (.lit 1)).not).eval
+      (Env.ofMachine st [(base m0 672, 672), (src m0 j, 24), (dst m0 j, 24)]) =
+      decide (j + 1 ≠ m0.regs.X4.toNat) := by
+    simp only [SBool.eval, CmpOp.apply, Sym.low_W64, Sym.eval, Env.ofMachine_regs]
+    have he : (st.regs.getXReg .X21).toBitVec = 1#64 ↔ j + 1 = m0.regs.X4.toNat := by
+      rw [← BitVec.toNat_inj, UInt64.toNat_toBitVec, H.count]; simp; omega
+    by_cases e : j + 1 = m0.regs.X4.toNat
+    · simp [e, he.mpr e]
+    · have hne : (st.regs.getXReg .X21).toBitVec ≠ 1#64 := fun h ↦ e (he.mp h)
+      simp [e, hne]
+  simp only [PcOk, cb] at hc
+  by_cases e : j + 1 = m0.regs.X4.toNat
+  · simp [e] at hc
+    exact .done _ (.inl ⟨hc, e ▸ HC⟩)
+  · simp [e] at hc
+    refine .done _ (.inr ⟨hc.trans (hp.label label_8_at), HC, by omega, ?_, ?_, ?_⟩)
+    · have hx := hm'.regs .X21 (.bin .sub .W64 (.reg .X21) (.lit 1)) rfl
+      have hx' : st'.data.regs.getXReg .X21 = st.regs.getXReg .X21 - 1 :=
+        UInt64.toBitVec_inj.mp (by simpa [Sym.eval, BinOp.apply, Env.ofMachine_regs, UInt64.toBitVec_sub] using hx)
+      have hpos : (1 : UInt64) ≤ st.regs.getXReg .X21 := by
+        change 1 ≤ (st.regs.getXReg .X21).toNat
+        rw [H.count]; omega
+      rw [hx', UInt64.toNat_sub_of_le _ _ hpos, H.count]
+      change m0.regs.X4.toNat - j - 1 = _
+      omega
+    · have hx := hm'.regs .X22 (.ptr 1 24) rfl
+      rw [hx]
+      change src m0 j + BitVec.ofNat 64 24 = src m0 (j + 1)
+      rw [NativeRustcVm.addr_add_add]; rfl
+    · have hx := hm'.regs .X20 (.ptr 2 24) rfl
+      rw [hx]
+      change dst m0 j + BitVec.ofNat 64 24 = dst m0 (j + 1)
+      rw [NativeRustcVm.addr_add_add]; rfl
+
+/-- The copy terminates after exactly the original slice length. -/
+theorem copy (hp : Placed code k) (h : BytecodeSharePre a s0 m0)
+    {sh v : EW} {sp : Array EW} {s3 : TState} (H : Checked a s0 m0 sh v sp s3 m) :
+    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨m, Host.addrOf (k + b15Offset)⟩ := by
+  obtain ⟨hf, hr, e25, hsh, hv, hsp, ht, hsz, hres⟩ := H
+  have reach {j : Nat} {st : MachineData} (H : Head m0 m j st) :
+      Eventually (step1 Host.exe) (Goal a s0 m0) ⟨st, Host.addrOf (k + b16Offset)⟩ := by
+    let I (n : Nat) (st : MachineState) := ∃ j, st.pc = Host.addrOf (k + b16Offset) ∧
+      Head m0 m j st.data ∧ n = m0.regs.X4.toNat - j
+    refine Sym.loop I ?_ (n := m0.regs.X4.toNat - j) ⟨j, rfl, H, rfl⟩
+    intro n st hn
+    obtain ⟨j, hpc, hh, hn⟩ := hn
+    refine Eventually.bind (at_pc hpc (copyStep hp h hh)) fun st' hh' ↦ ?_
+    rcases hh' with ⟨hp', hf'⟩ | ⟨hp', hh'⟩
+    · exact Eventually.mono (at_pc hp' (finish hp h hf' hsp hsh hv hsz ht hres)) (fun _ hq ↦ .inl hq)
+    · exact .done _ (.inr ⟨m0.regs.X4.toNat - (j + 1), by have := hh.lt; omega, j + 1, hp', hh', rfl⟩)
+  refine Fr.runBlock (pre_parts h).1 N_ge rfl hf (b15_in_code.trans hp.1 (by simp [b15]))
+    run_b15 rfl rfl (by decide) (by decide) fun st hf' hd hm pc ↦ ?_
+  have x8 : st.data.regs.getXReg .X8 = m0.regs.X4 + 4 := by
+    apply UInt64.toBitVec_inj.mp
+    have e := hm.regs .X8 _ rfl
+    simpa [Sym.eval, BinOp.apply, Env.ofMachine_regs, hr.x21] using e
+  have x9 : (st.data.regs.getXReg .X9).toBitVec = tailAddr m0 := by
+    have e := hm.regs .X9 _ rfl
+    simpa [Sym.eval, BinOp.apply, Env.ofMachine_regs, hr.x21, hr.x20, tailAddr,
+      BitVec.ofNat_mul, BitVec.mul_comm, BitVec.add_comm] using e
+  have cp0 : Cp m0 m 0 st.data := ⟨Bus.Fr.mono hf' outsT_P,
+    (Bus.mov_reg hm rfl).trans hr.x19, by rw [Bus.mov_reg hm rfl, e25], x8, x9,
+    fun _ hi ↦ False.elim (by omega), fun _ _ ↦ by rw [hd], by rw [hd]; exact fun _ h ↦ h⟩
+  have cb : (SBool.cmp .eq .W64 (.reg .X21) (.lit 0)).eval (Env.ofMachine m [(base m0 672, 672)]) =
+      decide (m0.regs.X4.toNat = 0) := by
+    simp only [SBool.eval, CmpOp.apply, Sym.low_W64, Sym.eval, Env.ofMachine_regs, hr.x21]
+    have he : m0.regs.X4.toBitVec = 0#64 ↔ m0.regs.X4.toNat = 0 := by
+      rw [← BitVec.toNat_inj, UInt64.toNat_toBitVec]; rfl
+    by_cases h : m0.regs.X4.toNat = 0
+    · simp [h, he.mpr h]
+    · have hn : m0.regs.X4.toBitVec ≠ 0#64 := fun hx ↦ h (he.mp hx)
+      simp [h, hn]
+  simp only [PcOk, cb] at pc
+  by_cases e : m0.regs.X4.toNat = 0
+  · simp [e] at pc
+    exact at_pc (pc.trans (hp.label label_9_at)) (finish hp h (e.symm ▸ cp0) hsp hsh hv hsz ht hres)
+  · simp [e] at pc
+    refine at_pc pc (reach ⟨cp0, Nat.pos_of_ne_zero e, ?_, ?_, ?_⟩)
+    · rw [Bus.mov_reg hm rfl, hr.x21, Nat.sub_zero]
+    · rw [Bus.mov_reg hm rfl, hr.x22]; simp [src]
+    · rw [Bus.mov_reg hm rfl, hr.x20]; simp [dst]
 
 end
-
 end NativeRustcVmArm.Bus.BytecodeShare

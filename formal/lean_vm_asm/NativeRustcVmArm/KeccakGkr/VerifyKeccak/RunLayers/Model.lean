@@ -55,38 +55,31 @@ theorem layer_sizes {logSteps step : Nat} {c c' : KeccakClaimW} {s s' : TState}
   | some p =>
     rw [h1, Option.bind_some] at h
     split at h
-    · cases h2 : (grind (grindingBits (productBits - 1))).run p.2 with
-      | none => rw [h2] at h; cases h
-      | some q =>
-        rw [h2, Option.bind_some] at h
-        cases h3 : (sumcheck (polyEval p.1 (VerifyLayer.sqS q.2).1) 3 (c.point.map some)).run
-          (VerifyLayer.sqS q.2).2 with
-        | none => rw [h3] at h; cases h
-        | some r =>
-          rw [h3, Option.bind_some] at h
-          cases h4 : (sumcheckPlain r.1.2 4 keccakLocalBits).run r.2 with
-          | none => rw [h4] at h; cases h
-          | some u =>
-            rw [h4, Option.bind_some] at h
-            cases h5 : (readScalars 3).run u.2 with
-            | none => rw [h5] at h; cases h
-            | some v =>
-              rw [h5, Option.bind_some] at h
-              split at h
-              · cases h6 : (grind (grindingBits 2)).run v.2 with
-                | none => rw [h6] at h; cases h
-                | some w =>
-                  rw [h6, Option.bind_some, Option.some.injEq, Prod.mk.injEq] at h
-                  rw [← h.1]
-                  constructor
-                  · show r.1.1.size = _
-                    obtain ⟨⟨xs, cv⟩, s3⟩ := r
-                    rw [← NativeRustcVm.Sumcheck.sumcheckFn_getElem?] at h3
-                    simpa using Bus.Gkr.sumcheckFn_size _ _ _ _ h3
-                  · have hsize : rmfeEmbedW.size = 16 := by decide +kernel
-                    change (NativeVm.Model.keccakInstanceWeights _).size = 16
-                    simp only [NativeVm.Model.keccakInstanceWeights, Array.size_map, hsize]
-              · cases h
+    · cases h3 : (sumcheck (polyEval p.1 (VerifyLayer.layerS p.2)) 3 (c.point.map some)).run
+        (VerifyLayer.sqS p.2).2 with
+      | none => rw [h3] at h; cases h
+      | some r =>
+        rw [h3, Option.bind_some] at h
+        cases h4 : (sumcheckPlain r.1.2 4 keccakLocalBits).run r.2 with
+        | none => rw [h4] at h; cases h
+        | some u =>
+          rw [h4, Option.bind_some] at h
+          cases h5 : (readScalars 3).run u.2 with
+          | none => rw [h5] at h; cases h
+          | some v =>
+            rw [h5, Option.bind_some] at h
+            split at h
+            · rw [Option.some.injEq, Prod.mk.injEq] at h
+              rw [← h.1]
+              constructor
+              · show r.1.1.size = _
+                obtain ⟨⟨xs, cv⟩, s3⟩ := r
+                rw [← NativeRustcVm.Sumcheck.sumcheckFn_getElem?] at h3
+                simpa using Bus.Gkr.sumcheckFn_size _ _ _ _ h3
+              · have hsize : rmfeEmbedW.size = 16 := by decide +kernel
+                change (NativeVm.Model.keccakInstanceWeights _).size = 16
+                simp only [NativeVm.Model.keccakInstanceWeights, Array.size_map, hsize]
+            · cases h
     · cases h
 
 end

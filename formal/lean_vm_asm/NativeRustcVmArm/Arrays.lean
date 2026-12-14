@@ -15,8 +15,6 @@ public import NativeRustcVmArm.Arrays.BufEW30Extend
 public import NativeRustcVmArm.Arrays.BufEW36Extend
 public import NativeRustcVmArm.Arrays.BufEW63Extend
 public import NativeRustcVmArm.Arrays.BufEW67Extend
-public import NativeRustcVmArm.Arrays.BufEW230Extend
-public import NativeRustcVmArm.Arrays.BufU64x230Extend
 public import NativeRustcVmArm.Arrays.MultilinearEvalByOfMultilinearEval
 
 /-!
@@ -77,14 +75,6 @@ it; their axioms checked below.
 /-- info: 'NativeRustcVmArm.Arrays.BufEW67Extend.bufEW67Extend_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcVmArm.Arrays.BufEW67Extend.bufEW67Extend_spec
-
-/-- info: 'NativeRustcVmArm.Arrays.BufEW230Extend.bufEW230Extend_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms NativeRustcVmArm.Arrays.BufEW230Extend.bufEW230Extend_spec
-
-/-- info: 'NativeRustcVmArm.Arrays.BufU64x230Extend.bufU64x230Extend_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms NativeRustcVmArm.Arrays.BufU64x230Extend.bufU64x230Extend_spec
 
 /-- info: 'NativeRustcVmArm.Arrays.SelectorPoint.selectorPoint_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

@@ -45,28 +45,15 @@ private theorem load_holds {bs : List Buffer} (horder : (bs.map range).Pairwise 
       exact holdsAt_storeBytes_other hkeep hbFit hcFit
         (.inr (hbefore (range b) (List.mem_map_of_mem hb)))
 
-private def rawTableBuffers : List Buffer :=
+private def tableBuffers : List Buffer :=
   List.ofFn (n := NativeRustcVmArm.tableLabels.length) fun i =>
     (BitVec.ofNat 64 (lay.rodataAddrs.getD i 0), tableBytes NativeRustcVmArm.tableLabels[i])
-
-/-- In the linked library, the table at index 11 precedes all the other tables. -/
-private def tableBuffers : List Buffer :=
-  (rawTableBuffers.drop 11).take 1 ++ rawTableBuffers.take 11 ++ (rawTableBuffers.drop 11).drop 1
 
 private theorem tableBuffer_mem (l : Label) (hl : l ∈ NativeRustcVmArm.tableLabels) :
     ((label l).toBitVec, tableBytes l) ∈ tableBuffers := by
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hl
   rw [tableAddress i hi]
-  have hm : _ ∈ rawTableBuffers := List.mem_ofFn.mpr ⟨⟨i, hi⟩, rfl⟩
-  have hsplit : rawTableBuffers = rawTableBuffers.take 11 ++
-      ((rawTableBuffers.drop 11).take 1 ++ (rawTableBuffers.drop 11).drop 1) := by
-    rw [List.take_append_drop, List.take_append_drop]
-  rw [hsplit] at hm
-  simp only [tableBuffers, List.mem_append] at hm ⊢
-  rcases hm with h | h | h
-  · exact .inl (.inr h)
-  · exact .inl (.inl h)
-  · exact .inr h
+  exact List.mem_ofFn.mpr ⟨⟨i, hi⟩, rfl⟩
 
 private abbrev sp : UInt64 := 0x70000000
 private abbrev ctxBuffer : Buffer := (Caller.ctx.toBitVec, Caller.context.flatMap wordBytes)

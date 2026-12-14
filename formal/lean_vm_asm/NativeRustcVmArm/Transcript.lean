@@ -11,6 +11,7 @@ public import NativeRustcVmArm.Transcript.ReadScalar
 public import NativeRustcVmArm.Transcript.ReadScalars
 public import NativeRustcVmArm.Transcript.SampleChallenges
 public import NativeRustcVmArm.Transcript.Grind
+public import NativeRustcVmArm.Transcript.ReadDigest
 public import NativeRustcVmArm.Transcript.ReadCommitment
 
 /-!
@@ -18,7 +19,8 @@ public import NativeRustcVmArm.Transcript.ReadCommitment
 
 The contracts (`NativeRustcVmArm.Spec.Transcript`) of the sponge's (`duplex_input`, `duplex`,
 `absorb`, `squeeze`, `absorb_nonce`) and the transcript's functions (`next_scalar`, `back_digest`,
-`read_scalar`, `read_scalars`, `sample_challenges`, `grind`, `read_commitment`) met, each given its callees' contracts; their axioms checked below.
+`read_scalar`, `read_scalars`, `sample_challenges`, `grind`, `read_digest`, `read_commitment`) met,
+each given its callees' contracts; their axioms checked below.
 -/
 
 /-- info: 'NativeRustcVmArm.Transcript.DuplexInput.duplexInput_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -64,6 +66,10 @@ The contracts (`NativeRustcVmArm.Spec.Transcript`) of the sponge's (`duplex_inpu
 /-- info: 'NativeRustcVmArm.Transcript.Grind.grind_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcVmArm.Transcript.Grind.grind_spec
+
+/-- info: 'NativeRustcVmArm.Transcript.ReadDigest.readDigest_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcVmArm.Transcript.ReadDigest.readDigest_spec
 
 /-- info: 'NativeRustcVmArm.Transcript.ReadCommitment.readCommitment_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

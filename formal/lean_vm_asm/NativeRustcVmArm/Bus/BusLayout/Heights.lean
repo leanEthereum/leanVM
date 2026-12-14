@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVmArm.Bus.BusLayout.Sizes
+import NativeVm.Equiv.LayoutBuild
 
 /-!
 # `bus_layout`: the blocks' heights
@@ -78,7 +79,7 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
     (ofBlock_keep (by decide))
   have K1 : Bus.KeepRegs [.X8, .X9, .X19, .X20, .X21, .X22, .X24, .X25, .X26] st.data st1.data :=
     Bus.KeepRegs.of_block hm1' rfl
-  have hown6 : bl[i].owner < 6 := hown _ (List.getElem_mem hlt)
+  have hown6 : bl[i].owner < 6 := by simpa only [nTables_eq_six] using hown _ (List.getElem_mem hlt)
   have hld : (Env.ofMachine st.data [(m0.regs.X3.toBitVec + BitVec.ofNat 64 (16 * i), 16)]).load
       0 0 8 = bl[i].owner.toUInt64.toBitVec := by
     rw [load_eq_wordOf]

@@ -30,10 +30,10 @@ variable [Labels]
 /-- **The first loop**: the stacked columns below `c` gathered, RCX `a`. -/
 structure I1 (m0 : MachineData) (c a : Nat) (d : MachineData) : Prop where
   b : B m0 8 d
-  le : c ≤ 194
+  le : c ≤ 201
   ac : a ≤ c
   rcx : (reg d .rcx).toNat = a
-  rax : (reg d .rax).toNat = 1552 - 8 * a
+  rax : (reg d .rax).toNat = 1608 - 8 * a
   r14 : (reg d .r14).toNat = (below c).length
   rbp : reg d .rbp = rodataAddr .keccakSlot
   r13 : reg d .r13 = rodataAddr .keccakVirtual
@@ -41,7 +41,7 @@ structure I1 (m0 : MachineData) (c a : Nat) (d : MachineData) : Prop where
   r15 : reg d .r15 = pp m0
   out : WordAt d.dmem (off (fb m0) 8) (UInt64.ofBitVec (oo m0))
   cols : ∀ q (h : q < (below c).length),
-    WordAt d.dmem (off (fb m0) (816 + 8 * q)) ((below c)[q]).toUInt64
+    WordAt d.dmem (off (fb m0) (872 + 8 * q)) ((below c)[q]).toUInt64
   sizes : ∀ q (h : q < (below c).length),
     WordAt d.dmem (off (fb m0) (24 + 8 * q)) (κ m0 (below c)[q]).toUInt64
 
@@ -74,7 +74,7 @@ theorem I1.of {c a : Nat} {d d' : MachineData} (h : I1 m0 c a d) (hb : B m0 8 d'
   sizes := by rw [hd]; exact h.sizes
 
 /-- A column not stacked leaves the stacked columns. -/
-theorem I1.skip {c : Nat} {d : MachineData} (h : I1 m0 c c d) (hc : c < 194)
+theorem I1.skip {c : Nat} {d : MachineData} (h : I1 m0 c c d) (hc : c < 201)
     (hn : isBlockF c = false) : I1 m0 (c + 1) c d := by
   have e : below (c + 1) = below c := by rw [below_succ, hn]; simp
   exact ⟨h.b, by omega, by omega, h.rcx, h.rax, e ▸ h.r14, h.rbp, h.r13, h.r12, h.r15, h.out,
@@ -83,7 +83,7 @@ theorem I1.skip {c : Nat} {d : MachineData} (h : I1 m0 c c d) (hc : c < 194)
 /-- **`memset` on a part of the frame**: its precondition. -/
 theorem memset_pre (hF : Facts m0) {d : MachineData} (hb : B m0 0 d) {o n : Nat}
     (hrdi : reg d .rdi = off (fb m0) o) (hrdx : (reg d .rdx).toNat = n) (h8 : 8 ≤ o)
-    (hon : o + n ≤ 3952) : MemsetPre d := by
+    (hon : o + n ≤ 4176) : MemsetPre d := by
   have hsp := hb.rsp0
   have hp := hF.part (o := o) (l := n) hb (by omega)
   unfold MemsetPre
@@ -96,11 +96,11 @@ theorem memset_pre (hF : Facts m0) {d : MachineData} (hb : B m0 0 d) {o n : Nat}
 /-- **`memset` on a part of the frame**: the body after it. -/
 theorem memset_post (hF : Facts m0) {d d' : MachineData} (hb : B m0 0 d) {o n : Nat}
     (hrdi : reg d .rdi = off (fb m0) o) (hrdx : (reg d .rdx).toNat = n)
-    (hon : o + n ≤ 3952) (hpost : MemsetPost d d') (hrsp : rspOf d' = rspOf d + 8#64) :
+    (hon : o + n ≤ 4176) (hpost : MemsetPost d d') (hrsp : rspOf d' = rspOf d + 8#64) :
     B m0 8 d' := by
   obtain ⟨-, -, hso, hsv⟩ := hpost
   rw [show reg d .rdi = off (fb m0) o from hrdi, show (reg d .rdx).toNat = n from hrdx] at hso
-  have hnot : ∀ j, 3952 ≤ j → j < 4008 → ¬ NativeRustcVm.InRange (off (fb m0) o) n
+  have hnot : ∀ j, 4176 ≤ j → j < 4232 → ¬ NativeRustcVm.InRange (off (fb m0) o) n
       (off (fb m0) j) := fun j h1 h2 h ↦ by
     rw [inRange_off_iff (by omega) (by omega)] at h; omega
   exact hb.call hsv hrsp hso
@@ -120,13 +120,13 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
       ⟨m0, Labels.label NativeRustcVmX64.Vm.PlacementsOf.entryLabel⟩ := by
   rw [show Labels.label NativeRustcVmX64.Vm.PlacementsOf.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset) from hp.label NativeRustcVmX64.Vm.PlacementsOf.entry_at]
   have hslot := hF.got.1 "memset" (by simp)
-  have hwf0 : (frameEnv m0 m0 4000 [(gotAddr "memset", 8)] (fun _ ↦ 0)
+  have hwf0 : (frameEnv m0 m0 4224 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset + b0.length)).toBitVec).WF :=
     frame_wf ⟨frame_mapped hF.stack (by decide), frame_noWrap hF.stack (by decide)⟩
       (by intro x hx; simp only [List.mem_singleton] at hx; subst x
           exact ⟨hF.got.mapped (by simp), hslot.2.1⟩)
       (List.pairwise_pair.mpr (apart_frame hslot.2.2.1 hF.stack.1 (by decide)).symm)
-  have hm0 : Match (frameEnv m0 m0 4000 [(gotAddr "memset", 8)] (fun _ ↦ 0)
+  have hm0 : Match (frameEnv m0 m0 4224 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset + b0.length)).toBitVec)
       entryS m0 := by
     apply Match.withKnownBytes
@@ -142,8 +142,8 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
   have hout1 : WordAt st1.data.dmem (off (fb m0) 8) (UInt64.ofBitVec (oo m0)) := by
     have h := wordAt_write hm1 (r := 0) (o := 8) rfl (by decide) b0_out
     exact h
-  have hrdi1 : reg st1.data .rdi = off (fb m0) 816 := (hm1.regs .rdi _ h7).trans (eval_ptr0 816)
-  have hrdx1 : (reg st1.data .rdx).toNat = 792 := by
+  have hrdi1 : reg st1.data .rdi = off (fb m0) 872 := (hm1.regs .rdi _ h7).trans (eval_ptr0 872)
+  have hrdx1 : (reg st1.data .rdx).toNat = 848 := by
     show (st1.data.regs.get64 .rdx).toNat = _; rw [hm1.regs .rdx _ h2]; rfl
   refine call_then hpc1 hms (memset_pre hF hb1 hrdi1 hrdx1 (by omega) (by omega))
     fun st2 hpc2 hrsp2 hpost2 ↦ ?_
@@ -158,7 +158,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
   have hwf1 := fr_wf0 (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b1Offset + b1.length)).toBitVec)
     hb2 hF.stack (by decide)
-  have hmCached : Match (frameEnv m0 st2.data 4000 [] (fun _ ↦ 0)
+  have hmCached : Match (frameEnv m0 st2.data 4224 [] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b1Offset + b1.length)).toBitVec)
       cachedS st2.data :=
     match_ofMachine ⟨rfl, trivial⟩
@@ -171,7 +171,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
     word_keep hout2 (sameOutside_low hwf1 hm3 (r := 0) rfl (by decide) hw1) fun i hi ↦
       notin_base (by omega) (by omega)
   have hrdi3 : reg st3.data .rdi = off (fb m0) 24 := (hm3.regs .rdi _ h17).trans (eval_ptr0 24)
-  have hrdx3 : (reg st3.data .rdx).toNat = 792 := by
+  have hrdx3 : (reg st3.data .rdx).toNat = 848 := by
     show (st3.data.regs.get64 .rdx).toNat = _; rw [hm3.regs .rdx _ h12']; rfl
   refine call_then hpc3 hms (memset_pre hF hb3 hrdi3 hrdx3 (by omega) (by omega))
     fun st4 hpc4 hrsp4 hpost4 ↦ ?_

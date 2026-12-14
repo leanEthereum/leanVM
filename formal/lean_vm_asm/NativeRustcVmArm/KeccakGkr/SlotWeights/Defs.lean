@@ -20,15 +20,15 @@ abbrev rowA (m : MachineData) := m.regs.X5.toBitVec
 abbrev wA (m : MachineData) := m.regs.X2.toBitVec
 abbrev slotsA (m : MachineData) := m.regs.X3.toBitVec
 abbrev segA (m : MachineData) := m.regs.X0.toBitVec
-abbrev fb (m : MachineData) := base m 208
-abbrev cell (a : BitVec 64) (i : Nat) := a + BitVec.ofNat 64 (16 * i)
+abbrev fb (m : MachineData) := base m 368
+abbrev cell (a : BitVec 64) (i : Nat) := a + BitVec.ofNat 64 (24 * i)
 
 def savedSlots : List (Nat × XReg) :=
-  [(112, .X29), (120, .X30), (128, .X28), (136, .X27), (144, .X26), (152, .X25),
-    (160, .X24), (168, .X23), (176, .X22), (184, .X21), (192, .X20), (200, .X19)]
+  [(272, .X29), (280, .X30), (288, .X28), (296, .X27), (304, .X26), (312, .X25),
+    (320, .X24), (328, .X23), (336, .X22), (344, .X21), (352, .X20), (360, .X19)]
 
 abbrev Body (m0 m : MachineData) : Prop :=
-  Fr m0 208 slotWeightsStack savedSlots [] (InRange (rowA m0) 1024) m
+  Fr m0 368 slotWeightsStack savedSlots [] (InRange (rowA m0) 1536) m
 
 structure Context (m0 : MachineData) (segment weights slots : Array EW) : Prop where
   stack : StackOk m0 slotWeightsStack
@@ -48,16 +48,15 @@ def partialRow (segments weights slots : Array EW) (lane i z : Nat) : EW :=
   if z < i then (slotRowPrefix segments weights slots (lane + 1)).getD z 0
   else (slotRowPrefix segments weights slots lane).getD z 0
 
-/-- The entry to the bit loop. `X20` counts remaining bits after this lane. -/
+/-- The entry to the column loop. X21 counts the bit weights remaining after this lane. -/
 structure Inner (m0 m : MachineData) (segments weights slots : Array EW) (lane i : Nat) : Prop where
   frame : Body m0 m
-  x19 : m.regs.X19.toBitVec = rowA m0
-  x20 : m.regs.X20.toNat = 1600 - 64 * (lane + 1)
-  x21 : m.regs.X21.toBitVec = cell (wA m0) (64 * lane)
-  x25 : m.regs.X25.toBitVec = cell (wA m0) (64 * (lane + 1))
-  x26 : m.regs.X26.toNat = 16 * i
-  factor : (⟨m.regs.X27, m.regs.X28⟩ : EW) = slotLaneFactor segments slots lane
-  x29 : m.regs.X29.toNat = lane + 1
+  nextLane : m.regs.X22.toNat = lane + 1
+  remain : m.regs.X21.toNat = 1600 - 64 * (lane + 1)
+  weightsPtr : m.regs.X20.toBitVec = cell (wA m0) (64 * lane)
+  rowPtr : m.regs.X29.toBitVec = cell (rowA m0) i + 16#64
+  offset : m.regs.X28.toNat = 24 * i + 16
+  factor : (⟨m.regs.X25, m.regs.X27, m.regs.X19⟩ : EW) = slotLaneFactor segments slots lane
   row : ElemsAt m.dmem (rowA m0) (partialRow segments weights slots lane i) 64
 
 end
@@ -72,23 +71,23 @@ theorem Context.of_pre (h : SlotWeightsPre segment weights slots m0) :
   obtain ⟨hS, hseg, hln, hw, hs, hs', ha, hb, hc, hA⟩ := h
   exact ⟨hS, hseg, hln, hw, hs, hs', ha, hb, hc, hA⟩
 
-theorem frame_le : 208 ≤ slotWeightsStack := by decide
+theorem frame_le : 368 ≤ slotWeightsStack := by decide
 
-theorem mul_le : 208 + ewMulStack ≤ slotWeightsStack := by decide
+theorem mul_le : 368 + ewMulStack ≤ slotWeightsStack := by decide
 
-theorem savedSlots_le : ∀ p ∈ savedSlots, p.1 + 8 ≤ 208 := by decide
+theorem savedSlots_le : ∀ p ∈ savedSlots, p.1 + 8 ≤ 368 := by decide
 
-theorem row_ok (h : Context m0 segment weights slots) : Region.Ok m0.dmem ⟨rowA m0, 1024⟩ :=
+theorem row_ok (h : Context m0 segment weights slots) : Region.Ok m0.dmem ⟨rowA m0, 1536⟩ :=
   Areas.ok h.areas (Or.inl List.mem_cons_self)
 
-theorem weights_ok (h : Context m0 segment weights slots) : Region.Ok m0.dmem ⟨wA m0, 25600⟩ :=
+theorem weights_ok (h : Context m0 segment weights slots) : Region.Ok m0.dmem ⟨wA m0, 38400⟩ :=
   Areas.ok h.areas (r := ⟨wA m0, weightsBytes⟩) (Or.inr (by simp))
 
 theorem row_apart (h : Context m0 segment weights slots) :
-    Apart (rowA m0) 1024 (fb m0) 208 :=
+    Apart (rowA m0) 1536 (fb m0) 368 :=
   apart_frame h.stack.2.1 frame_le (Areas.apart_stack h.areas List.mem_cons_self)
 
-theorem row_weights (h : Context m0 segment weights slots) : Apart (rowA m0) 1024 (wA m0) 25600 :=
+theorem row_weights (h : Context m0 segment weights slots) : Apart (rowA m0) 1536 (wA m0) 38400 :=
   Areas.apart_rs h.areas (w := ewsRegion (rowA m0) 64) (r := ⟨wA m0, weightsBytes⟩) (by simp) (by simp)
 
 theorem Body.keep_read (h : Context m0 segment weights slots) (hb : Body m0 m)
@@ -135,8 +134,8 @@ theorem partialRow_next (segments weights slots : Array EW) {lane i : Nat} (hi :
     · rw [ite_eq_right h, ite_eq_right (by omega)]
 
 theorem update_element {d d' : DataMem} {a : BitVec 64} {f : Nat → EW} {N i : Nat} {v : EW}
-    (h : ElemsAt d a f N) (hnw : NoWrap a (16 * N)) (hi : i < N)
-    (hs : SameOutside d d' (InRange (cell a i) 16)) (hv : NativeRustcVm.EWAt d' (cell a i) v) :
+    (h : ElemsAt d a f N) (hnw : NoWrap a (24 * N)) (hi : i < N)
+    (hs : SameOutside d d' (InRange (cell a i) 24)) (hv : NativeRustcVm.EWAt d' (cell a i) v) :
     ElemsAt d' a (fun j ↦ if j = i then v else f j) N := by
   intro j hj
   by_cases he : j = i

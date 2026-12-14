@@ -1,132 +1,118 @@
 module
 
-public import NativeRustcVmArm.KeccakGkr.LinearTranspose.Lanes
+public import NativeRustcVmArm.KeccakGkr.LinearTranspose.Defs
 
-/-!
-# `linear_transpose`: an element of a column
-
-Each column loop (`b11`, `b13`, `b15`, `b17`, `b19`, column `x`) loads the five elements of `g` at
-position `z` of the column's lanes `x + 5 y` (from the region at `g + 16 z`, offsets
-`1024 x + 5120 y`), sums them (`tree`, the `eor` tree rustc emits) and stores the sum at the column's
-element `z`. `col_mem`: what memory then holds (`ColMem`).
--/
-
+/-! Each column block XORs five cubic elements and writes one complete element. -/
 namespace NativeRustcVmArm.KeccakGkr.LinearTranspose
 
-open NativeRustcArm NativeRustcArm.Sym NativeVm.Model
-open NativeRustcVmArm.Arrays NativeRustcVmArm.Sumcheck
-open NativeRustcVmArm.Vm.LinearTranspose LeanVM.Parameters
-open NativeRustcVm (Region)
-open NativeRustcVm.KeccakGkr (gW colW outW weightsBytes)
+open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVmArm.Sumcheck
+open NativeRustcVmArm.Arrays
+open NativeRustcVm (Region addr_add_add)
+open NativeRustcVm.KeccakGkr (weightsBytes colW)
 
 @[expose] public section
 
-/-- The load of word `d` of lane `x + 5 y`'s element. -/
-def ldx (x y d : Nat) : Sym := .load 0 (1024 * x + 5120 * y + d) 8
+def colTree (d : Nat) : Sym :=
+  let load (row : Nat) := Sym.load 0 (7680 * row + d) 8
+  let xor := Sym.bin .eor .W64
+  xor (load 4) (xor (xor (load 3) (load 2)) (xor (load 1) (load 0)))
 
-/-- The sum of a column's word `d`, as rustc's `eor` tree. -/
-def tree (x d : Nat) : Sym :=
-  .bin .eor .W64 (ldx x 4 d) (.bin .eor .W64 (.bin .eor .W64 (ldx x 3 d) (ldx x 2 d))
-    (.bin .eor .W64 (ldx x 1 d) (ldx x 0 d)))
+def colWrites : List Write := [⟨1, 16, 8, colTree 16⟩, ⟨1, 8, 8, colTree 8⟩, ⟨1, 0, 8, colTree 0⟩]
 
-/-- What the column loops' memory holds: `g`, and the columns up to column `x`'s element `z`. -/
-structure ColMem [Labels] (m0 : MachineData) (ws : Array EW) (x z : Nat) (st : MachineData) :
-    Prop where
-  g : ElemsAt st.dmem (gA m0) (gF ws) 1600
-  c : ElemsAt st.dmem (cA m0) (cF ws) (64 * x + z)
+structure ColMem (m0 : MachineData) (ws : Array EW) (n : Nat) (s : MachineData) : Prop where
+  g : ElemsAt s.dmem (gA m0) (gF ws) 1600
+  c : ElemsAt s.dmem (cA m0) (cF ws) n
 
 end
 
 public section
 
-theorem tree_eval [Labels] (env : Env) (x d : Nat) :
-    (tree x d).eval env = env.load 0 (1024 * x + 5120 * 4 + d) 8 ^^^
-      ((env.load 0 (1024 * x + 5120 * 3 + d) 8 ^^^ env.load 0 (1024 * x + 5120 * 2 + d) 8) ^^^
-        (env.load 0 (1024 * x + 5120 * 1 + d) 8 ^^^ env.load 0 (1024 * x + 5120 * 0 + d) 8)) := by
-  simp [tree, ldx, Sym.eval, BinOp.apply]
+variable [Labels] {m0 s s' : MachineData} {ws : Array EW}
 
-/-- The five elements summed as the `eor` trees. -/
-theorem col_ew (a0 a1 a2 a3 a4 : EW) :
-    (⟨UInt64.ofBitVec (a4.c0.toBitVec ^^^ ((a3.c0.toBitVec ^^^ a2.c0.toBitVec) ^^^
-        (a1.c0.toBitVec ^^^ a0.c0.toBitVec))),
-      UInt64.ofBitVec (a4.c1.toBitVec ^^^ ((a3.c1.toBitVec ^^^ a2.c1.toBitVec) ^^^
-        (a1.c1.toBitVec ^^^ a0.c1.toBitVec)))⟩ : EW) = a0 + a1 + a2 + a3 + a4 := by
-  show EW.mk _ _ = EW.mk ((((a0.c0 ^^^ a1.c0) ^^^ a2.c0) ^^^ a3.c0) ^^^ a4.c0)
+omit [Labels] in
+private theorem col_ew (a0 a1 a2 a3 a4 : EW) :
+    let x (p : EW → UInt64) := UInt64.ofBitVec ((p a4).toBitVec ^^^ (((p a3).toBitVec ^^^ (p a2).toBitVec) ^^^
+      ((p a1).toBitVec ^^^ (p a0).toBitVec)))
+    (⟨x EW.c0, x EW.c1, x EW.c2⟩ : EW) = a0 + a1 + a2 + a3 + a4 := by
+  change EW.mk _ _ _ = EW.mk ((((a0.c0 ^^^ a1.c0) ^^^ a2.c0) ^^^ a3.c0) ^^^ a4.c0)
     ((((a0.c1 ^^^ a1.c1) ^^^ a2.c1) ^^^ a3.c1) ^^^ a4.c1)
+    ((((a0.c2 ^^^ a1.c2) ^^^ a2.c2) ^^^ a3.c2) ^^^ a4.c2)
   congr 1 <;> apply UInt64.toBitVec_inj.mp <;> simp only [UInt64.toBitVec_xor] <;> ac_rfl
 
-theorem cF_eq (ws : Array EW) {x z : Nat} (hz : z < 64) :
-    cF ws (64 * x + z) = gF ws (64 * (x + 5 * 0) + z) + gF ws (64 * (x + 5 * 1) + z) +
-      gF ws (64 * (x + 5 * 2) + z) + gF ws (64 * (x + 5 * 3) + z) + gF ws (64 * (x + 5 * 4) + z) := by
-  simp only [cF, gF, colW]
-  rw [show (64 * x + z) / 64 = x by omega, show (64 * x + z) % 64 = z by omega]
-  simp only [show ∀ y, (64 * (x + 5 * y) + z) / 64 = x + 5 * y from fun y ↦ by omega,
-    show ∀ y, (64 * (x + 5 * y) + z) % 64 = z from fun y ↦ by omega]
-  rfl
+theorem gc_apart (hpre : LinearTransposePre ws m0) : Apart (gA m0) 38400 (cA m0) 7680 :=
+  Areas.apart_ws (pre_areas hpre) (i := 0) (j := 1) (by simp [wsR]) (by simp [wsR]) (by decide)
 
-variable [Labels] {ws : Array EW} {m0 : MachineData}
+omit [Labels] in
+theorem keep_apart {a b : BitVec 64} {f : Nat → EW} {n o N : Nat} (h : ElemsAt s.dmem a f n)
+    (hs : SameOutside s.dmem s'.dmem (InRange (b + BitVec.ofNat 64 o) 24))
+    (hap : Apart a (24 * n) b N) (ha : NoWrap a (24 * n)) (hb : NoWrap b N) (hle : o + 24 ≤ N) :
+    ElemsAt s'.dmem a f n :=
+  h.keep hs (fun _ hx hy ↦ NativeRustcVm.Apart.not_inRange hap ha hb hx (inRange_mono hy hle)) ha
 
-/-- **An element of a column**: after a column loop's block from the state `s` (regions: `g`'s
-lanes from `g + 16 z`, the column's element), memory holds it. -/
-theorem col_mem (hpre : LinearTransposePre ws m0) {x z : Nat} (hz : z < 64)
-    {s s' : MachineData} (hI : ColMem m0 ws x z s) {n : Nat}
-    (hn : 1024 * x + 20496 ≤ n) (hn' : 16 * z + n ≤ 25600) {S' : SState}
-    (hm' : Match (Env.ofMachine s [(gA m0 + BitVec.ofNat 64 (16 * z), n),
-      (cA m0 + BitVec.ofNat 64 (16 * (64 * x + z)), 16)]) S' s')
-    (hwf : (Env.ofMachine s [(gA m0 + BitVec.ofNat 64 (16 * z), n),
-      (cA m0 + BitVec.ofNat 64 (16 * (64 * x + z)), 16)]).WF)
-    (hmem : S'.mem = [⟨1, 8, 8, tree x 8⟩, ⟨1, 0, 8, tree x 0⟩]) :
-    ColMem m0 ws x (z + 1) s' := by
-  have hA := pre_areas hpre
-  have hgok := Areas.ok hA (r := ⟨gA m0, weightsBytes⟩) (Or.inl (by simp [wsR]))
-  have hcok := Areas.ok hA (r := ⟨cA m0, 5120⟩) (Or.inl (by simp [wsR]))
-  have hgc := Areas.apart_ws hA (i := 0) (j := 1) (by simp [wsR]) (by simp [wsR]) (by decide)
-  simp only [wsR, List.getElem_cons_zero, List.getElem_cons_succ] at hgc
-  have hnw1 := (sub_ok hcok (o := 16 * (64 * x + z)) (n := 16)
-    (by show 16 * (64 * x + z) + 16 ≤ 5120; omega)).2
-  have h := KeccakGkr.Match.ewAt_write2 hm' (pre := []) (by rw [hmem]; rfl) rfl nofun (r := 1) rfl
-    (by decide)
-  rw [tree_eval, tree_eval] at h
-  have hld : ∀ y < 5,
-      (Env.ofMachine s [(gA m0 + BitVec.ofNat 64 (16 * z), n),
-        (cA m0 + BitVec.ofNat 64 (16 * (64 * x + z)), 16)]).load 0 (1024 * x + 5120 * y + 0) 8 =
-        (gF ws (64 * (x + 5 * y) + z)).c0.toBitVec ∧
-      (Env.ofMachine s [(gA m0 + BitVec.ofNat 64 (16 * z), n),
-        (cA m0 + BitVec.ofNat 64 (16 * (64 * x + z)), 16)]).load 0 (1024 * x + 5120 * y + 8) 8 =
-        (gF ws (64 * (x + 5 * y) + z)).c1.toBitVec := by
-    intro y hy
-    have he := hI.g (64 * (x + 5 * y) + z) (by omega)
-    rw [show gA m0 + BitVec.ofNat 64 (16 * (64 * (x + 5 * y) + z)) =
-        (gA m0 + BitVec.ofNat 64 (16 * z)) + BitVec.ofNat 64 (1024 * x + 5120 * y) by
-      rw [NativeRustcVm.addr_add_add]; congr 2; omega] at he
-    exact load_ew (env := Env.ofMachine s [(gA m0 + BitVec.ofNat 64 (16 * z), n),
-      (cA m0 + BitVec.ofNat 64 (16 * (64 * x + z)), 16)]) (r := 0) he
-  rw [(hld 0 (by decide)).1, (hld 1 (by decide)).1, (hld 2 (by decide)).1, (hld 3 (by decide)).1,
-    (hld 4 (by decide)).1, (hld 0 (by decide)).2, (hld 1 (by decide)).2, (hld 2 (by decide)).2,
-    (hld 3 (by decide)).2, (hld 4 (by decide)).2, col_ew, ← cF_eq ws hz] at h
-  have hW : ∀ w ∈ S'.mem, w.r = 1 ∧ w.off + w.n ≤ 16 := by
-    rw [hmem]; intro w hw; simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
-    rcases hw with rfl | rfl <;> exact ⟨rfl, by simp⟩
-  have hso : SameOutside s.dmem s'.dmem (InRange (cA m0 + BitVec.ofNat 64 (16 * (64 * x + z))) 16) :=
-    NativeRustcVm.SameOutside.mono (hm'.sameOutside hwf) fun p hw ↦
-      Written.inRange (env := Env.ofMachine s [(gA m0 + BitVec.ofNat 64 (16 * z), n),
-        (cA m0 + BitVec.ofNat 64 (16 * (64 * x + z)), 16)]) (r := 1) rfl hnw1 hW hw
-  refine ⟨hI.g.keep hso (fun p hp hc ↦ ?_) (by unfold NoWrap; have := hgok.2; unfold NativeRustcVm.NoWrap at this; simp only [weightsBytes] at this; omega), ?_⟩
-  · have hgc' : Apart (gA m0) (16 * 1600) (cA m0 + BitVec.ofNat 64 (16 * (64 * x + z))) 16 := by
-      have := Apart.sub (o := 0) (n := 16 * 1600) (o' := 16 * (64 * x + z)) (n' := 16) hgc hgok.2
-        hcok.2 (by decide) (by show 16 * (64 * x + z) + 16 ≤ 5120; omega) (by decide) (by decide)
-      rwa [NativeRustcVm.addr_add_zero] at this
-    exact NativeRustcVm.Apart.not_inRange hgc'
-      (by unfold NativeRustcVm.NoWrap; have := hgok.2; unfold NativeRustcVm.NoWrap at this; simp only [weightsBytes] at this; omega)
-      hnw1 hp hc
-  · rw [show 64 * x + (z + 1) = 64 * x + z + 1 by omega]
-    refine hI.c.grow (k := 1) (NativeRustcVm.NoWrap.sub (o := 0) (by rw [NativeRustcVm.addr_add_zero] at *; exact hcok.2)
-        (by show 0 + 16 * (64 * x + z + 1) ≤ 5120; omega) |>.trans_eq' (by rw [NativeRustcVm.addr_add_zero]))
-      (by rw [Nat.mul_one]; exact hso) fun j hj ↦ ?_
-    obtain rfl : j = 0 := by omega
-    rw [Nat.add_zero]
-    rw [NativeRustcVm.addr_add_zero] at h
-    exact h
+/-- The selected column's five `g` entries, at stride 7680 from its first entry. -/
+@[expose]
+def colEnv (m0 s : MachineData) (x z : Nat) : Env := Env.ofMachine s
+  [(gA m0 + BitVec.ofNat 64 (24 * (64 * x + z)), 30744), (cA m0 + BitVec.ofNat 64 (24 * (64 * x + z)), 24)]
+
+omit [Labels] in
+theorem colEnv_base0 (m0 s : MachineData) (x z : Nat) :
+    (colEnv m0 s x z).base 0 = gA m0 + BitVec.ofNat 64 (24 * (64 * x + z)) := rfl
+
+omit [Labels] in
+theorem colEnv_base1 (m0 s : MachineData) (x z : Nat) :
+    (colEnv m0 s x z).base 1 = cA m0 + BitVec.ofNat 64 (24 * (64 * x + z)) := rfl
+
+omit [Labels] in
+theorem colEnv_regs (m0 s : MachineData) (x z : Nat) (r : XReg) :
+    (colEnv m0 s x z).regs r = (s.regs.getXReg r).toBitVec := rfl
+
+theorem col_wf (hpre : LinearTransposePre ws m0) (hb : Body m0 s) {x z : Nat} (hx : x < 5) (hz : z < 64) :
+    (colEnv m0 s x z).WF := by
+  have hg := gok hpre
+  have hc := cok hpre
+  have hL : 24 * (64 * x + z) + 30744 ≤ 38400 := by omega
+  have hR : 24 * (64 * x + z) + 24 ≤ 7680 := by omega
+  exact Env.wf_of ⟨slice_ok hg hb hL, slice_ok hc hb hR, trivial⟩
+    (List.pairwise_pair.mpr (Apart.sub (gc_apart hpre) hg.2 hc.2 hL hR (by show 0 < 30744; decide)
+      (by show 0 < 24; decide)))
+
+theorem col_mem (hpre : LinearTransposePre ws m0) (hb : Body m0 s) {x z : Nat} (hx : x < 5) (hz : z < 64)
+    (h : ColMem m0 ws (64 * x + z) s) {S T : SState} (hm : Match (colEnv m0 s x z) S s)
+    (hm' : Match (colEnv m0 s x z) T s') (hwf : (colEnv m0 s x z).WF)
+    (hw : T.mem = colWrites) (hk : keepsRegs S T [.X28, .X29] = true) :
+    Body m0 s' ∧ ColMem m0 ws (64 * x + (z + 1)) s' := by
+  let n := 64 * x + z
+  have hL : 24 * n + 24 ≤ 7680 := by omega
+  have hW : ∀ w ∈ T.mem, w.r = 1 ∧ w.off + w.n ≤ 24 := by
+    rw [hw]; intro w hw
+    simp only [colWrites, List.mem_cons, List.not_mem_nil, or_false] at hw
+    rcases hw with rfl | rfl | rfl <;> exact ⟨rfl, by decide⟩
+  obtain ⟨hb', hsame⟩ := writeElement hpre hb hm hm' hwf rfl (r := ⟨cA m0, 7680⟩)
+    (by simp [wsR]) hL rfl hk hW
+  have hl (y : Nat) (hy : y < 5) :
+      let e := gF ws (64 * (x + 5 * y) + z)
+      let env := colEnv m0 s x z
+      env.load 0 (7680 * y + 0) 8 = e.c0.toBitVec ∧ env.load 0 (7680 * y + 8) 8 = e.c1.toBitVec ∧
+        env.load 0 (7680 * y + 16) 8 = e.c2.toBitVec := by
+    apply load_ew
+    have haddr : (colEnv m0 s x z).base 0 + BitVec.ofNat 64 (7680 * y) =
+        gA m0 + BitVec.ofNat 64 (24 * (64 * (x + 5 * y) + z)) := by
+      change (gA m0 + BitVec.ofNat 64 (24 * n)) + _ = _
+      rw [addr_add_add]; congr 2; omega
+    rw [show (colEnv m0 s x z).mem0 = s.dmem from rfl, Nat.add_zero, haddr]
+    exact h.g _ (by omega)
+  have he := KeccakGkr.Match.ewAt_write3 hm' (pre := []) (r := 1) (o := 0) hw (by simp) rfl (by decide)
+  simp only [colTree, Sym.eval, BinOp.apply, low_W64, ext_W64, NativeRustcVm.addr_add_zero] at he
+  have h0 := hl 0 (by decide); have h1 := hl 1 (by decide); have h2 := hl 2 (by decide)
+  have h3 := hl 3 (by decide); have h4 := hl 4 (by decide)
+  rw [h0.1, h0.2.1, h0.2.2, h1.1, h1.2.1, h1.2.2, h2.1, h2.2.1, h2.2.2, h3.1, h3.2.1, h3.2.2,
+    h4.1, h4.2.1, h4.2.2, col_ew] at he
+  have hval : NativeRustcVm.EWAt s'.dmem (cA m0 + BitVec.ofNat 64 (24 * n)) (cF ws n) := by
+    rw [c_index ws hz, colW]
+    change NativeRustcVm.EWAt s'.dmem (cA m0 + BitVec.ofNat 64 (24 * (64 * x + z))) _
+    simpa only [g_index ws hz, Nat.mul_zero, Nat.add_zero] using he
+  exact ⟨hb', keep_apart h.g hsame (gc_apart hpre) (gok hpre).2 (cok hpre).2 hL,
+    grow h.c (NativeRustcVm.NoWrap.mono (cok hpre).2 (by omega)) hsame hval⟩
 
 end
 

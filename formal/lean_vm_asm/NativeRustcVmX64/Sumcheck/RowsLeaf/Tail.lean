@@ -33,7 +33,7 @@ abbrev stop (k : Nat) : Nat := rows.bytes.length - k * (8 * rows.row)
 structure Fd (P : BitVec 64) (k : Nat) : Prop where
   g : Geo a q rows m0
   hk : k < rows.positions.size
-  hn : rows.positions.size ≤ 230
+  hn : rows.positions.size ≤ 226
   hW : (rows.zeros + rows.row) ≤ 64
   hlen : rows.bytes.length = 8 * rows.row * rows.positions.size
   hB : NativeRustcVm.BytesAt m0.dmem P rows.bytes
@@ -67,12 +67,12 @@ theorem Fd.stop_eq (fd : Fd a q rows m0 P k) : stop rows k = start rows k + 8 * 
   rw [Nat.add_mul]
   omega
 
-theorem Fd.len_lt (fd : Fd a q rows m0 P k) : rows.bytes.length ≤ 117760 := by
+theorem Fd.len_lt (fd : Fd a q rows m0 P k) : rows.bytes.length ≤ 115712 := by
   rw [fd.hlen]
   have : rows.zeros + rows.row ≤ 64 := fd.hW
-  calc 8 * rows.row * rows.positions.size ≤ 8 * 64 * 230 :=
+  calc 8 * rows.row * rows.positions.size ≤ 8 * 64 * 226 :=
         Nat.mul_le_mul (Nat.mul_le_mul_left 8 (by omega)) fd.hn
-    _ = 117760 := rfl
+    _ = 115712 := rfl
 
 /-- **The row's word `j`**: mapped, not wrapping, apart from the frame and the output, the proof's
 bytes' word. -/

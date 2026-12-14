@@ -6,7 +6,7 @@ public import NativeRustcVm.Transcript.Rep
 # An opening's working words and its rows in memory
 
 `TState::query_openings` (`rustc/vm/src/transcript.rs`) works in a `MerkleW` (`#[repr(C)]`,
-20240 bytes, `MerkleAt`): the distinct positions, ascending, `ins_d` keeps in its first
+19888 bytes, `MerkleAt`): the distinct positions, ascending, `ins_d` keeps in its first
 `QUERY_CAP` words (`PositionsAt`), then two arrays of `QUERY_CAP` nodes, a level's and the next
 level's alternately (`merkleNodesOff`). A `Node` (40 bytes, `NodeAt`) is its position then its
 digest's four words; a level's nodes lie end to end (`NodesAt`).
@@ -26,7 +26,7 @@ open NativeVm NativeVm.Model
 @[expose] public section
 
 /-- `QUERY_CAP`: the most distinct positions an opening reads. -/
-def queryCap : Nat := 230
+def queryCap : Nat := 226
 
 /-- `MAX_LEAF_WORDS`: the most words of a leaf. -/
 def maxLeafWords : Nat := 64

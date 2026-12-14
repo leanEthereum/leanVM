@@ -306,7 +306,7 @@ theorem gkrStateWAt_keep {d d' : DataMem} {p : BitVec 64} {g : NativeVm.Model.Gk
     (hs : NativeRustcVm.SameOutside d d' R)
     (hR : ∀ q, R q → ¬InRange p NativeRustcVm.Bus.gkrStateBytes q) :
     NativeRustcVm.Bus.GkrStateWAt d' p g := by
-  have hin : ∀ o, o < 1064 → ¬R (p + BitVec.ofNat 64 o) := fun o ho hr ↦
+  have hin : ∀ o, o < 1592 → ¬R (p + BitVec.ofNat 64 o) := fun o ho hr ↦
     hR _ hr (NativeRustcVm.inRange_add ho (by decide))
   obtain ⟨hsz, hv, hl, hw, he⟩ := h
   refine ⟨hsz, NativeRustcVm.BytesAt.of_sameOutside hv hs fun i hi ↦ hin i ?_, hl,
@@ -315,12 +315,12 @@ theorem gkrStateWAt_keep {d d' : DataMem} {p : BitVec 64} {g : NativeVm.Model.Gk
   · rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hsz] at hi
     omega
   · rw [NativeRustcVm.length_wordBytes] at hi
-    show ¬R (p + BitVec.ofNat 64 48 + BitVec.ofNat 64 i)
+    show ¬R (p + BitVec.ofNat 64 72 + BitVec.ofNat 64 i)
     rw [NativeRustcVm.addr_add_add]
     exact hin _ (by omega)
   · rw [NativeRustcVm.length_ewsBytes] at hi
     have hl' : (g.point.toList).length ≤ 63 := hl
-    show ¬R (p + BitVec.ofNat 64 48 + BitVec.ofNat 64 8 + BitVec.ofNat 64 i)
+    show ¬R (p + BitVec.ofNat 64 72 + BitVec.ofNat 64 8 + BitVec.ofNat 64 i)
     rw [NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add]
     exact hin _ (by omega)
 

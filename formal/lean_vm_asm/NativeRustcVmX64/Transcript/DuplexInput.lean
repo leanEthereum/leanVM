@@ -21,11 +21,11 @@ open NativeRustcVm.Transcript NativeVm.Model LeanVM.Parameters
 public section
 
 /-- The environment: the return address at RSP, region 0; the sponge at RDI, region 1. -/
-abbrev envOf (m : MachineData) : Env := frameEnv m m 0 [(reg m .rdi, 328)]
+abbrev envOf (m : MachineData) : Env := frameEnv m m 0 [(reg m .rdi, 368)]
 
 /-- The queue's count, loaded. -/
 theorem load_count {m : MachineData} {sp : SpongeW} (hsp : SpongeAt m.dmem (reg m .rdi) sp) :
-    (envOf m).load 1 296 8 = BitVec.ofNat 64 sp.pending.size :=
+    (envOf m).load 1 328 8 = BitVec.ofNat 64 sp.pending.size :=
   load_of_wordAt hsp.n_pending
 
 /-- **A rate lane** as the paths store it. -/
@@ -39,21 +39,20 @@ theorem lane_eval [Labels] {m : MachineData} {sp : SpongeW}
   · simp only [h, dite_true, show i < 4 * sp.pending.size by omega, ite_true]
     obtain ⟨hx, htag⟩ := hsp.pending (i / 4) h
     rw [ewAt_iff] at hx
-    have h0 : (envOf m).load 1 (200 + 24 * (i / 4)) 8 = sp.pending[i / 4].1.c0.toBitVec :=
+    have h0 : (envOf m).load 1 (200 + 32 * (i / 4)) 8 = sp.pending[i / 4].1.c0.toBitVec :=
       load_of_wordAt hx.1
-    have h1 : (envOf m).load 1 (208 + 24 * (i / 4)) 8 = sp.pending[i / 4].1.c1.toBitVec :=
-      load_of_wordAt (by
-        have := hx.2
-        rwa [off_off, show 200 + 24 * (i / 4) + 8 = 208 + 24 * (i / 4) by omega] at this)
-    have h3 : (envOf m).load 1 (216 + 24 * (i / 4)) 8 = sp.pending[i / 4].2.toBitVec :=
-      load_of_wordAt (by
-        rwa [off_off, show 200 + 24 * (i / 4) + 16 = 216 + 24 * (i / 4) by omega] at htag)
+    have h1 : (envOf m).load 1 (200 + 32 * (i / 4) + 8) 8 = sp.pending[i / 4].1.c1.toBitVec :=
+      load_of_wordAt (by rw [off_off] at hx; exact hx.2.1)
+    have h2 : (envOf m).load 1 (200 + 32 * (i / 4) + 16) 8 = sp.pending[i / 4].1.c2.toBitVec :=
+      load_of_wordAt (by rw [off_off, off_off] at hx; exact hx.2.2)
+    have h3 : (envOf m).load 1 (200 + 32 * (i / 4) + 24) 8 = sp.pending[i / 4].2.toBitVec :=
+      load_of_wordAt (by rw [off_off] at htag; exact htag)
     have : i % 4 = 0 ∨ i % 4 = 1 ∨ i % 4 = 2 ∨ i % 4 = 3 := by omega
     rcases this with c | c | c | c
-    · simp (config := { decide := true }) only [c, ↓reduceIte, Sym.eval, h0]
-    · simp (config := { decide := true }) only [c, ↓reduceIte, Sym.eval, h1]
-    · simp (config := { decide := true }) only [c, ↓reduceIte, Sym.eval]
-    · simp (config := { decide := true }) only [c, ↓reduceIte, Sym.eval, h3]
+    · simp (config := {decide := true}) only [c, Nat.mul_zero, Nat.add_zero, Sym.eval, h0, ↓reduceIte]
+    · simp (config := {decide := true}) only [c, Nat.mul_one, Sym.eval, h1, ↓reduceIte]
+    · simp (config := {decide := true}) only [c, show 8 * 2 = 16 by decide, Sym.eval, h2, ↓reduceIte]
+    · simp (config := {decide := true}) only [c, show 8 * 3 = 24 by decide, Sym.eval, h3, ↓reduceIte]
   · simp only [h, dite_false, show ¬ i < 4 * sp.pending.size by omega, ite_false, Sym.eval]
     rfl
 
@@ -70,12 +69,12 @@ theorem finish {m0 : MachineData} {sp : SpongeW} (hst : StackOk m0 0)
   subst hn
   obtain ⟨hlanes, hw, hepi⟩ := hE
   set p := reg m0 .rdi with hpdef
-  have hnw : NativeRustcVm.NoWrap p 328 := hwf.noWrap 1 p 328 rfl
+  have hnw : NativeRustcVm.NoWrap p 368 := hwf.noWrap 1 p 368 rfl
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue Frame.entry hwf hm hepi
   have hsame : NativeRustcVm.SameOutside m0.dmem st.data.dmem
-      (fun q ↦ Touch p 328 (fun j ↦ 0 ≤ j ∧ j < 128) q ∨ False) :=
+      (fun q ↦ Touch p 368 (fun j ↦ 0 ≤ j ∧ j < 128) q ∨ False) :=
     SameOutside.mono (sameOutside_touch hwf hm (r := 1) rfl (by omega) hw) fun _ h ↦ Or.inl h
-  have hA0 : Agree m0.dmem st.data.dmem p 328 (fun j ↦ 0 ≤ j ∧ j < 128) :=
+  have hA0 : Agree m0.dmem st.data.dmem p 368 (fun j ↦ 0 ≤ j ∧ j < 128) :=
     agree_of_sameOutside hnw (fun _ h ↦ h.elim) hsame
   have hA : Agree m0.dmem st.data.dmem p spongeBytes (· < 200) := hA0.mono fun j h ↦ by omega
   refine .done _ ⟨by simp only [PcOk] at hpc; rw [hpc]; exact Frame.entry.load_ret hst le_rfl,

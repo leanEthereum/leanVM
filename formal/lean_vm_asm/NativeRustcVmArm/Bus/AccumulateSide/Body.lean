@@ -31,15 +31,16 @@ theorem body_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (hpw : Spec (Labels.label NativeRustcVmArm.Vm.PaddingWeight.entryLabel) PaddingWeightPre PaddingWeightPost)
     (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hev : ∀ f, Spec (Labels.label NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
-    {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) DL m)
+    {m : MachineData} (hst : FrameworkReady SL m0 m)
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) :
     Eventually (step1 Host.exe)
       (fun st ↦ st.pc = retOf m0 ∧ AccumulateSidePost L rows bl Fm SL m0 st.data)
-      ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b27Offset)⟩ := by
-  have hstart : 0 < bl.length := by have := h.blen; omega
-  have ht := tableLoop hp h hee hbf has hpw hmul hev (j := 0) (Nat.zero_le _) hst hG
-    (fun _ hs hf ↦ exit_spec hp h hs hf)
-  simpa only [hstart, ↓reduceIte] using ht
+      ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b21Offset)⟩ := by
+  refine tableCheck hp h hst hG fun _ hs hG ↦ ?_
+  refine tablePrepare hp h hs hG fun m' hs hG ↦ ?_
+  refine tableLoop hp h hee hbf has hpw hmul hev ?_ 0 h.blen m' hs hG
+  intro m'' hf ht hG
+  exact Eventually.mono (exit_spec hp h hf hG _ _ _ ht) (fun _ hr ↦ returned_post h hr)
 
 end
 

@@ -73,8 +73,6 @@ theorem Sim.verifyBusBalance (layout : LayoutW) (bytecode : List K) :
   have hcount := busLayout_toSpec #[] layout.count
   unfold Model.verifyBusBalance Verifier.verifyBusBalance
   simp only [LayoutW.toSpec, ← hpush, ← hpull, ← hcount]
-  refine Sim.bind (Sim.require decide_eq_true_iff) fun _ _ _ ↦ ?_
-  refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
   refine Sim.bind (Sim.sampleChallenges _) fun w w' ⟨hw, _⟩ ↦ ?_
   refine Sim.bind Sim.sampleChallenge fun b b' hb ↦ ?_
   refine Sim.bind (Sim.verifyGkrGrandProducts _) ?_
@@ -83,7 +81,7 @@ theorem Sim.verifyBusBalance (layout : LayoutW) (bytecode : List K) :
   subst hw hb hcr hpt htv
   refine Sim.bind (Sim.require ?_) fun _ _ _ ↦ ?_
   · rw [bne_iff_ne, ne_eq, ne_eq, ← EW.toE_zero, EW.toE_inj]
-  refine Sim.bind (Sim.readScalars 2) fun m m' ⟨hm, hml⟩ ↦ ?_
+  refine Sim.bind (Sim.readScalars 3) fun m m' ⟨hm, _⟩ ↦ ?_
   refine Sim.bind Sim.readScalar fun mf mf' hmf ↦ ?_
   refine Sim.bind Sim.readScalar fun bf bf' hbf ↦ ?_
   subst hm hmf hbf
@@ -111,7 +109,7 @@ theorem Sim.verifyBusBalance (layout : LayoutW) (bytecode : List K) :
     accumulateSide_eq rfl rfl rfl hfp1 rfl rfl rfl (getD_toE tv 1).symm,
     accumulateSide_eq (ffp := #[]) (ffp' := []) (ws := #[1]) (ws' := [1]) rfl rfl rfl rfl
       (by simp) EW.toE_zero rfl (getD_toE tv 2).symm]
-  obtain ⟨_ | ⟨m0, _ | ⟨m1, _ | ⟨_, _⟩⟩⟩⟩ := m <;> simp at hml
-  simp [BusResultW.toSpec, ColumnClaimW.toSpec]
+  simp [BusResultW.toSpec, ColumnClaimW.toSpec, Array.toList_zipWith, List.map_zipWith,
+    List.zipWith_map_right]
 
 end NativeVm.Equiv

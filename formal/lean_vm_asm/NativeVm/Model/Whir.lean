@@ -7,27 +7,20 @@ public import NativeVm.Model.RingSwitch
 
 Models `verifyStackedOpening`, `verifyWhir` and `whirLevels` (`Statement/Verifier/Whir.lean`,
 `lib.rs`, `whir.rs`), with `sampleQueries`, `extRow`, `subspaceRoots`, `subspaceAt`, `novelBasis`,
-`novelEval`, `foldRound`, `foldLanes`, `foldRow`, `inducedWeight` and `glueLevel`.
+`novelEval`, `foldRounds`, `foldLanes`, `foldRow`, `inducedWeight` and `glueLevel`.
 
-**Takes** the stack's log-size, the rate exponent and the stack claims (the ring-switched one,
-every column claim with a placement, the stack's out-of-domain one). **Samples** the batching
-challenge, then runs the ladder (`Whir.ladder`, the statement's parameter table): per level its
-fold rounds (four scalars, a grind, `α`, `β`), then either (non-final) the next commitment, the
-high part, the out-of-domain sample, a grind, the query positions, `λ`, the openings of the
-level's commitment, or (final) the folded lane, a grind, the query positions, the openings and a
-sumcheck over the remaining variables. **Returns** nothing: the last check is the final level's.
+The batching challenge gives scales for the stack claims. Each level runs a plain degree-two
+sumcheck, whose challenges fold its opened rows. Non-final levels read the next root and its
+out-of-domain claim, then grind, sample queries and `λ`, and glue the two claims into one slot.
+The final level reads the residual polynomial, grinds, checks the queries and closes the
+remaining variables with a sumcheck.
 
-The statement's functions become data:
+`BasisW` holds the stack claims and their scales. Each `GluedClaimW` stores the point and queries
+of one level, their shared point suffix, and `λ`; the powers needed for its induced weight are
+recomputed on demand.
 
-* `evaluateBasis` (`fun point ↦ dot scales (claims.map (·.1 point))`) is `BasisW`, the scales and
-  the stack claims, applied by `BasisW.eval`;
-* a `GluedClaim`'s `weightAt` is `GluedWeight`: `eq p` for the out-of-domain claim
-  (`eqEval p`), `induced μ queries weights` for the query batch (`inducedWeight μ queries
-  weights`), applied by `GluedWeight.eval`.
-
-A query position is a word (`< 2^64`); `subspaceAt μ` takes its roots and their inverses from a
-table computed per call (`subspaceTable`), the statement's `(subspaceRoots μ).map fun r ↦ (r,
-r⁻¹)`. A query's row is its leaf in the opening's rows (`RowsW.leaf`), read in place.
+A query position is a word (`< 2^64`); `subspaceTable` computes the roots and inverses once per
+call. A row comes from the authenticated opening (`RowsW.leaf`).
 -/
 
 @[expose] public section
@@ -38,12 +31,16 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 /-! ## Query positions -/
 
-/-- `(bits >>> shift) % 2^depth` of the 128-bit integer of a challenge's limbs, on words. -/
+/-- The 64-bit window at shift `s < 64` of the pair `(hi, lo)`. -/
+def queryPair (lo hi : UInt64) (s : Nat) : UInt64 :=
+  if s = 0 then lo else (lo >>> s.toUInt64) ||| (hi <<< (64 - s).toUInt64)
+
+/-- `(bits >>> shift) % 2^depth` of the 192-bit integer of a challenge's limbs, on words. -/
 def queryBits (c : EW) (shift depth : Nat) : UInt64 :=
-  let v : UInt64 :=
-    if shift = 0 then c.c0
-    else if shift < 64 then (c.c0 >>> shift.toUInt64) ||| (c.c1 <<< (64 - shift).toUInt64)
-    else if shift < 128 then c.c1 >>> (shift - 64).toUInt64
+  let v :=
+    if shift < 64 then queryPair c.c0 c.c1 shift
+    else if shift < 128 then queryPair c.c1 c.c2 (shift - 64)
+    else if shift < 192 then c.c2 >>> (shift - 128).toUInt64
     else 0
   if 64 ≤ depth then v else v &&& (((1 : UInt64) <<< depth.toUInt64) - 1)
 
@@ -54,7 +51,7 @@ def sampleQueriesAux (depth : Nat) : Nat → Nat → VM (Array UInt64)
     if remaining = 0 then pure #[]
     else do
       let c ← sampleChallenge
-      let n := min (128 / depth) remaining
+      let n := min (192 / depth) remaining
       let chunk := (Array.range n).map fun i ↦ queryBits c (i * depth) depth
       let rest ← sampleQueriesAux depth fuel (remaining - n)
       pure (chunk ++ rest)
@@ -64,9 +61,10 @@ def sampleQueries (depth count : Nat) : VM (Array UInt64) := sampleQueriesAux de
 
 /-! ## Rows, the subspace polynomials, the novel basis -/
 
-/-- `ext_row(words)`: words regrouped into `E` values, two per lane. -/
+/-- `ext_row(words)`: words regrouped into `E` values, three per lane. -/
 def extRow (row : Array UInt64) : Array EW :=
-  (Array.range (row.size / 2)).map fun i ↦ ⟨row.getD (2 * i) 0, row.getD (2 * i + 1) 0⟩
+  (Array.range (row.size / 3)).map fun i ↦
+    ⟨row.getD (3 * i) 0, row.getD (3 * i + 1) 0, row.getD (3 * i + 2) 0⟩
 
 /-- `subspace_roots(log_n)`: `1`, then the normalizers of the subspace polynomials. -/
 def subspaceRoots (logN : Nat) : Array UInt64 :=
@@ -102,51 +100,47 @@ def novelEval (coefficients : Array EW) (what : Array UInt64) : EW :=
 
 /-! ## Folding -/
 
-/-- `FoldRound`: `α`, `β`. -/
-structure FoldRoundW where
-  alpha : EW
-  beta : EW
-  deriving Inhabited
-
-/-- `foldLanes`: adjacent lanes `(f, g)` become `g + (α + β·x)·f`. -/
-def foldLanes (x : UInt64) (round : FoldRoundW) (values : Array EW) : Array EW :=
-  let factor := round.alpha + EW.scale x round.beta
+/-- Fold adjacent lanes by interpolating between them at `alpha`. -/
+def foldLanes (alpha : EW) (values : Array EW) : Array EW :=
   (Array.range (values.size / 2)).map fun i ↦
-    values.getD (2 * i + 1) 0 + factor * values.getD (2 * i) 0
+    let v0 := values.getD (2 * i) 0
+    let v1 := values.getD (2 * i + 1) 0
+    v0 + alpha * (v0 + v1)
 
-/-- `fold_row(values, x, rounds)`. -/
-def foldRow (values : Array EW) (x : UInt64) (rounds : Array FoldRoundW) : EW :=
-  (rounds.foldl (fun values round ↦ foldLanes x round values) values).getD 0 0
+/-- `fold_row(values, alphas)`. -/
+def foldRow (values alphas : Array EW) : EW :=
+  (alphas.foldl (fun values alpha ↦ foldLanes alpha values) values).getD 0 0
 
-/-- `induced_weight(message_log, queries, query_weights, point)`. -/
-def inducedWeight (messageLog : Nat) (queries : Array UInt64) (queryWeights point : Array EW) :
+/-- The input row's lanes in `eqKernel` order. -/
+def lanesOf (index : Nat) (row : Array UInt64) : Array EW :=
+  if index = 0 then row.reverse.map EW.ofK else extRow row
+
+/-- Accumulate contributions weighted by successive powers of `lambda`, starting with one. -/
+def sumWithPowers {α : Type} (lambda : EW) (items : Array α) (term : EW → α → EW) : EW :=
+  (items.foldl (fun (acc : EW × EW) item ↦
+    (acc.1 + term acc.2 item, acc.2 * lambda)) (0, 1)).1
+
+/-- `induced_weight(message_log, queries, lambda, point)`. -/
+def inducedWeight (messageLog : Nat) (queries : Array UInt64) (lambda : EW) (point : Array EW) :
     EW :=
-  (queryWeights.zip queries).foldl (fun total (weight, query) ↦
-    let what := subspaceAt messageLog query
-    total + (point.zip what).foldl
-      (fun product (challenge, value) ↦ product * (1 + EW.scale (1 ^^^ value) challenge)) weight) 0
+  let table := subspaceTable messageLog
+  sumWithPowers lambda queries fun weight query ↦
+    (point.zip (subspaceAtTable table query)).foldl
+      (fun product (challenge, value) ↦ product * (1 + EW.scale (1 ^^^ value) challenge)) weight
 
 /-! ## Weights as data -/
 
-/-- A glued claim's weight function (`GluedClaim.weightAt`). -/
-inductive GluedWeight where
-  /-- `eqEval p`, the out-of-domain claim's. -/
-  | eq (p : Array EW)
-  /-- `inducedWeight μ queries weights`, the query batch's. -/
-  | induced (mu : Nat) (queries : Array UInt64) (weights : Array EW)
-  deriving Inhabited
-
-/-- The weight at a point. -/
-def GluedWeight.eval : GluedWeight → Array EW → EW
-  | .eq p, x => eqEval p x
-  | .induced mu queries weights, x => inducedWeight mu queries weights x
-
-/-- `GluedClaim`: the power of `λ`, the fold rounds before its level, its weight. -/
+/-- A non-final level's two glued claims, sharing a suffix of the terminal point. -/
 structure GluedClaimW where
-  scalar : EW
+  lambda : EW
   foldStart : Nat
-  weight : GluedWeight
+  p : Array EW
+  queries : Array UInt64
   deriving Inhabited
+
+/-- Both glued claims' scaled weights at their level's point. -/
+def GluedClaimW.eval (g : GluedClaimW) (x : Array EW) : EW :=
+  g.lambda * eqEval g.p x + g.lambda.square * inducedWeight g.p.size g.queries g.lambda x
 
 /-- `evaluateBasis` of the stacked opening: the batching scales and the stack claims. -/
 structure BasisW where
@@ -167,78 +161,63 @@ structure WhirStateW where
   glued : Array GluedClaimW
   deriving Inhabited
 
-/-- `foldRound`. -/
-def foldRound (s : WhirStateW) : VM (WhirStateW × FoldRoundW) := do
-  let u0 ← readScalar
-  let w ← readScalar
-  let c0 ← readScalar
-  let c1 ← readScalar
-  grind Whir.foldGrindingBits
-  let alpha ← sampleChallenge
-  let beta ← sampleChallenge
-  let claim := u0 + alpha * (u0 + s.claim) + alpha.square * w + beta * c0 +
-    alpha * beta * (c0 + c1)
-  pure ({ s with claim := claim, alphas := s.alphas.push alpha }, ⟨alpha, beta⟩)
+/-- `fold_rounds`: advance the claim and append this level's plain sumcheck challenges. -/
+def foldRounds (n : Nat) (s : WhirStateW) : VM (WhirStateW × Array EW) := do
+  let (alphas, claim) ← sumcheckPlain s.claim 3 n
+  pure ({ s with claim, alphas := s.alphas ++ alphas }, alphas)
 
-/-- `foldRounds n`. -/
-def foldRounds (n : Nat) (s : WhirStateW) : VM (WhirStateW × Array FoldRoundW) :=
-  (List.range n).foldlM (fun (acc : WhirStateW × Array FoldRoundW) _ ↦ do
-    let (s, round) ← foldRound acc.1
-    pure (s, acc.2.push round)) (s, #[])
-
-/-- `glueLevel`. -/
-def glueLevel (s : WhirStateW) (lam : EW) (mu : Nat) (oodPoint : Array EW) (oodValue : EW)
-    (queries : Array UInt64) (queryWeights : Array EW) (batched : EW) : WhirStateW :=
+/-- `glue_level`: add the OOD claim and the weighted batch of opened rows. -/
+def glueLevel (s : WhirStateW) (lam : EW) (oodPoint : Array EW) (oodValue : EW)
+    (queries : Array UInt64) (batched : EW) : WhirStateW :=
   { s with claim := s.claim + lam * oodValue + lam.square * batched,
-           glued := s.glued ++ #[⟨lam, s.alphas.size, .eq oodPoint⟩,
-             ⟨lam.square, s.alphas.size, .induced mu queries queryWeights⟩] }
+           glued := s.glued.push ⟨lam, s.alphas.size, oodPoint, queries⟩ }
+
+/-- Fold and batch the opened rows of a non-final level. -/
+def batchedOf (index : Nat) (alphas : Array EW) (words : Array (Array UInt64)) (lambda : EW) : EW :=
+  sumWithPowers lambda words fun weight row ↦ weight * foldRow (lanesOf index row) alphas
+
+/-- Check the final level's folded rows against its residual polynomial. -/
+def finalOk (index mu : Nat) (alphas folded : Array EW) (queries : Array UInt64)
+    (words : Array (Array UInt64)) : Bool :=
+  let table := subspaceTable mu
+  (queries.zip words).all fun (query, row) ↦
+    foldRow (lanesOf index row) alphas == novelEval folded (subspaceAtTable table query)
+
+/-- The terminal weight, including all non-final levels' glued claims. -/
+def finalWeight (laneFolds : Nat) (basis : BasisW) (s : WhirStateW) (tail : Array EW) : EW :=
+  let point := s.alphas ++ tail
+  s.glued.foldl (fun weight g ↦ weight + g.eval (point.extract g.foldStart point.size))
+    (basis.eval (point.extract laneFolds point.size ++ point.extract 0 laneFolds))
 
 /-- `whirLevels`: level `index` and every level after it. -/
 def whirLevels (logN laneFolds : Nat) (basis : BasisW) :
     Nat → List Whir.Level → WhirStateW → VM Unit
   | _, [], _ => reject
   | index, level :: rest, s => do
-    let (s, rounds) ← foldRounds level.fold s
+    let (s, alphas) ← foldRounds level.fold s
     let mu := logN - s.alphas.size
     let depth := mu + level.logInvRate
-    let lanesOf : Array UInt64 → Array EW := fun row ↦
-      if index = 0 then row.reverse.map EW.ofK else extRow row
     match rest with
     | [] => do
-      let folded ← readScalars (2 ^ mu + level.fold)
+      let folded ← readScalars (2 ^ mu)
       grind Whir.queryGrindingBits
       let queries ← sampleQueries depth level.queries
       let rows ← queryOpenings index queries
       let words ← liftOpt (queries.mapM rows.leaf)
-      let table := subspaceTable mu
-      require ((queries.zip words).all fun (query, row) ↦
-        foldRow (lanesOf row) query rounds == novelEval folded (subspaceAtTable table query))
+      require (finalOk index mu alphas folded queries words)
       let (tail, claim) ← sumcheckPlain s.claim 3 mu
-      let point := s.alphas ++ tail
-      let weight := s.glued.foldl
-        (fun weight glued ↦
-          weight + glued.scalar * glued.weight.eval (point.extract glued.foldStart point.size))
-        (basis.eval (point.extract laneFolds point.size ++ point.extract 0 laneFolds))
-      require (weight * multilinearEval (folded.extract 0 (2 ^ mu)) tail == claim)
+      require (finalWeight laneFolds basis s tail * multilinearEval folded tail == claim)
     | next :: _ => do
-      let (height, width) := levelShape mu next (2 * 2 ^ next.fold)
+      let (height, width) := levelShape mu next (3 * 2 ^ next.fold)
       readCommitment height width width
-      let high ← readScalars level.fold
-      grind Whir.oodGrindingBits
       let oodPoint ← sampleChallenges mu
       let oodValue ← readScalar
       grind Whir.queryGrindingBits
       let queries ← sampleQueries depth level.queries
       let lam ← sampleChallenge
-      let queryWeights := powers lam queries.size
       let rows ← queryOpenings index queries
       let words ← liftOpt (queries.mapM rows.leaf)
-      let table := subspaceTable mu
-      let batched := sumE (Array.zipWith (fun (query, row) queryWeight ↦
-        let what := subspaceAtTable table query
-        queryWeight * (foldRow (lanesOf row) query rounds +
-          EW.scale (what.getD mu 0) (novelEval high what))) (queries.zip words) queryWeights)
-      let s := glueLevel s lam mu oodPoint oodValue queries queryWeights batched
+      let s := glueLevel s lam oodPoint oodValue queries (batchedOf index alphas words lam)
       whirLevels logN laneFolds basis (index + 1) rest s
 
 /-- `verifyWhir`: the ladder from commitment `0`. -/

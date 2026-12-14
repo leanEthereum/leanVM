@@ -42,8 +42,8 @@ variable [Labels] {inst segment output : Array EW} {m0 st : MachineData}
 /-- **Frame bytes kept** by a change in a callee's stack below the body's SP, in the written
 regions and in the frame's bytes `o'` to `o' + n'` apart from them. -/
 theorem local_same (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
-    {st' : MachineData} {o n o' n' s : Nat} (hon : o + n ≤ 944) (hs : s < 2 ^ 63)
-    (ho' : o' + n' ≤ 944) (hdis : o + n ≤ o' ∨ o' + n' ≤ o) {R : BitVec 64 → Prop}
+    {st' : MachineData} {o n o' n' s : Nat} (hon : o + n ≤ 1344) (hs : s < 2 ^ 63)
+    (ho' : o' + n' ≤ 1344) (hdis : o + n ≤ o' ∨ o' + n' ≤ o) {R : BitVec 64 → Prop}
     (hso : SameOutside st.dmem st'.dmem R)
     (hR : ∀ p, R p → InRange (stackBelow st s) s p ∨ NativeRustcVm.InAny (wsOf m0) p ∨
       InRange (fbA m0 + BitVec.ofNat 64 o') n' p) :
@@ -54,7 +54,7 @@ theorem local_same (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 s
     · unfold stackBelow at h'
       rw [hb.sp] at h'
       exact not_inRange_below (by omega) h'
-    · exact slot_not hpre.1 (by decide) (wsOff hpre) (show o + i < 944 by omega) h'
+    · exact slot_not hpre.1 (by decide) (wsOff hpre) (show o + i < 1344 by omega) h'
     · unfold InRange at h'
       rw [show fbA m0 + BitVec.ofNat 64 (o + i) - (fbA m0 + BitVec.ofNat 64 o') =
         BitVec.ofNat 64 (o + i) - BitVec.ofNat 64 o' by bv_omega, BitVec.toNat_sub,
@@ -64,7 +64,7 @@ theorem local_same (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 s
 /-- **Part of an argument's region** is apart from the frame's bytes `o'` to `o' + n'`. -/
 theorem arg_local_apart' (hpre : FirstClaimPre inst segment output m0) {r : Region}
     (hr : r ∈ rsOf m0 inst.size) {o l : Nat} (hol : o + l ≤ r.size) {o' n' : Nat}
-    (hon : o' + n' ≤ 944) :
+    (hon : o' + n' ≤ 1344) :
     Apart (r.addr + BitVec.ofNat 64 o) l (fbA m0 + BitVec.ofNat 64 o') n' := by
   have h := arg_local_apart hpre hr hon
   have hnw := (Areas.ok (pre_areas hpre) (Or.inr hr)).2
@@ -79,7 +79,7 @@ theorem arg_local_apart' (hpre : FirstClaimPre inst segment output m0) {r : Regi
 
 /-- **The result's bytes** `o` to `o + n` are apart from the frame's `o'` to `o' + n'`. -/
 theorem out_local_apart (hpre : FirstClaimPre inst segment output m0) {o n o' n' : Nat}
-    (hon : o + n ≤ 776) (hon' : o' + n' ≤ 944) (hn : 0 < n) (hn' : 0 < n') :
+    (hon : o + n ≤ 1152) (hon' : o' + n' ≤ 1344) (hn : 0 < n) (hn' : 0 < n') :
     Apart (outA m0 + BitVec.ofNat 64 o) n (fbA m0 + BitVec.ofNat 64 o') n' := by
   have hS := hpre.1
   have hA := pre_areas hpre
@@ -87,21 +87,21 @@ theorem out_local_apart (hpre : FirstClaimPre inst segment output m0) {o n o' n'
   have h := Areas.apart_stack hA hw
   have hook := Areas.ok hA (Or.inl hw)
   have e : fbA m0 + BitVec.ofNat 64 o' =
-      stackBelow m0 firstClaimStack + BitVec.ofNat 64 (firstClaimStack - 944 + o') := by
+      stackBelow m0 firstClaimStack + BitVec.ofNat 64 (firstClaimStack - 1344 + o') := by
     rw [stack_eq]; unfold stackBelow fbA; bv_omega
   rw [e]
-  exact Apart.sub (o := o) (n := n) (o' := firstClaimStack - 944 + o') (n' := n') h hook.2
-    (noWrap_stackBelow hS) (by show o + n ≤ 8 + 768; omega) (by rw [stack_eq]; omega) hn hn'
+  exact Apart.sub (o := o) (n := n) (o' := firstClaimStack - 1344 + o') (n' := n') h hook.2
+    (noWrap_stackBelow hS) (by show o + n ≤ 8 + 1144; omega) (by rw [stack_eq]; omega) hn hn'
 
 /-- **Frame bytes kept** by a change in the result's bytes `o'` to `o' + n'`. -/
 theorem local_same_out (hpre : FirstClaimPre inst segment output m0) {d d' : DataMem}
-    {o n o' n' : Nat} (hon : o + n ≤ 944) (hon' : o' + n' ≤ 776) (hn' : 0 < n')
+    {o n o' n' : Nat} (hon : o + n ≤ 1344) (hon' : o' + n' ≤ 1152) (hn' : 0 < n')
     (hs : SameOutside d d' (InRange (outA m0 + BitVec.ofNat 64 o') n')) :
     Same d d' (fbA m0 + BitVec.ofNat 64 o) n :=
   NativeRustcVm.Layout.Same.of_sameOutside hs fun j hj ↦ by
-    have hfw : (fbA m0).toNat + 960 ≤ 2 ^ 64 := (frame_word_ok hpre).2
+    have hfw : (fbA m0).toNat + 1344 ≤ 2 ^ 64 := (frame_word_ok hpre).2
     have hw : (⟨outA m0, 8 + claimBytes⟩ : Region) ∈ wsOf m0 := by simp
-    have hook : (outA m0).toNat + 776 ≤ 2 ^ 64 := (Areas.ok (pre_areas hpre) (Or.inl hw)).2
+    have hook : (outA m0).toNat + 1152 ≤ 2 ^ 64 := (Areas.ok (pre_areas hpre) (Or.inl hw)).2
     exact NativeRustcVm.Apart.not_inRange_add
       (out_local_apart hpre (o := o') (n := n') (o' := o) (n' := n) hon' hon hn' (by omega)).symm
       (by unfold NativeRustcVm.NoWrap; rw [toNat_add_ofNat' (by omega)]; omega)
@@ -113,7 +113,7 @@ theorem local_same_out (hpre : FirstClaimPre inst segment output m0) {d d' : Dat
 omit [Labels] in
 /-- **The result's bytes kept** by a change in its bytes `o'` to `o' + n'` apart from them. -/
 theorem out_same {d d' : DataMem} {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
-    {o n o' n' : Nat} (hon : o + n ≤ 776) (hon' : o' + n' ≤ 776) (hdis : o + n ≤ o' ∨ o' + n' ≤ o)
+    {o n o' n' : Nat} (hon : o + n ≤ 1152) (hon' : o' + n' ≤ 1152) (hdis : o + n ≤ o' ∨ o' + n' ≤ o)
     (hR : ∀ p, R p → InRange (outA m0 + BitVec.ofNat 64 o') n' p) :
     Same d d' (outA m0 + BitVec.ofNat 64 o) n :=
   NativeRustcVm.Layout.Same.of_sameOutside hs fun j hj hRp ↦ by
@@ -129,7 +129,7 @@ theorem w_keep_out (hpre : FirstClaimPre inst segment output m0) {d d' : DataMem
   have hA := pre_areas hpre
   have hap := Areas.apart_ws hA (i := 1) (j := 0) (by simp) (by simp) (by decide)
   simp only [wsOf, List.getElem_cons_succ, List.getElem_cons_zero] at hap
-  have hwok : (wtsA m0).toNat + 25600 ≤ 2 ^ 64 :=
+  have hwok : (wtsA m0).toNat + 38400 ≤ 2 ^ 64 :=
     (Areas.ok hA (Or.inl (show (⟨wtsA m0, weightsBytes⟩ : Region) ∈ wsOf m0 by simp))).2
   have hook : (outA m0).toNat + (8 + claimBytes) ≤ 2 ^ 64 :=
     (Areas.ok hA (Or.inl (show (⟨outA m0, 8 + claimBytes⟩ : Region) ∈ wsOf m0 by simp))).2

@@ -30,7 +30,7 @@ public section
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 192 := by decide
 
-theorem stack_eq : commitStackStack = 640 := rfl
+theorem stack_eq : commitStackStack = 672 := rfl
 
 /-- `commitStack` in the window: the root at level `0`'s shape. -/
 theorem run_some {μ lanes r : Nat} (h : Whir.Admissible μ r) (s : TState) :
@@ -83,17 +83,17 @@ theorem commitStack_spec (hp : Placed code k)
   rw [stack_eq] at hst hrcA hro htok
   set t := m0.regs.X0.toBitVec with ht
   set fb := frameBase m0 192 with hfb
-  have hn : 640 ≤ m0.regs.SP.toNat := hst.2.1
+  have hn : 672 ≤ m0.regs.SP.toNat := hst.2.1
   have hlt := m0.regs.SP.toNat_lt
   have hfbN : fb.toNat = m0.regs.SP.toNat - 192 := frameBase_toNat hn (by decide)
-  have hsbN : (stackBelow m0 640).toNat = m0.regs.SP.toNat - 640 := toNat_stackBelow hn
+  have hsbN : (stackBelow m0 672).toNat = m0.regs.SP.toNat - 672 := toNat_stackBelow hn
   have hfnw : NativeRustcVm.NoWrap fb 192 := by unfold NativeRustcVm.NoWrap; omega
-  have hsnw : NativeRustcVm.NoWrap (stackBelow m0 640) 640 := by
+  have hsnw : NativeRustcVm.NoWrap (stackBelow m0 672) 672 := by
     unfold NativeRustcVm.NoWrap; omega
   have hfm : Mapped m0.dmem fb 192 := frame_mapped hst (by decide)
   -- Frame bytes are stack bytes, apart from the `TState`, its area, the constants, the data.
   have hfs : ∀ q, NativeRustcVm.InRange fb 192 q →
-      NativeRustcVm.InRange (stackBelow m0 640) 640 q :=
+      NativeRustcVm.InRange (stackBelow m0 672) 672 q :=
     fun q h ↦ inRange_frame_stack hn (by decide) h
   have hTn := hts.footprint.1.2
   have hAn := hts.footprint.2.1.2
@@ -173,7 +173,7 @@ theorem commitStack_spec (hp : Placed code k)
   have hd2 : st2.data.dmem = st1.data.dmem := hm3.dmem_eq hwf1 okmem1
   have hf2 : Frame m0 192 slots st2.data := Frame.of_block hf1 hwf1 hm3 okm1 slots_le
   have hst4 : ∀ {st4 : MachineData}, Saved m0 st4 → st4.dmem = st1.data.dmem →
-      StackOk st4 640 ∧ st4.regs.SP = m0.regs.SP := fun {st4} hs hd ↦ by
+      StackOk st4 672 ∧ st4.regs.SP = m0.regs.SP := fun {st4} hs hd ↦ by
     refine ⟨⟨by rw [hs.2.1]; exact hst.1, by rw [hs.2.1]; exact hst.2.1, fun i hi ↦ ?_⟩, hs.2.1⟩
     rw [show st4.regs.SP = m0.regs.SP from hs.2.1]
     exact hs.2.2 _ (hst.2.2 i hi)
@@ -261,13 +261,13 @@ theorem commitStack_spec (hp : Placed code k)
       exact congrArg UInt64.toBitVec hY19
     -- `read_commitment`'s precondition.
     obtain ⟨hst5, hsp5⟩ := hst4 hs5 hd5
-    have hsb5 : stackBelow st5.data 640 = stackBelow m0 640 := by unfold stackBelow; rw [hsp5]
+    have hsb5 : stackBelow st5.data 672 = stackBelow m0 672 := by unfold stackBelow; rw [hsp5]
     have hso5 : NativeRustcVm.SameOutside m0.dmem st5.data.dmem (NativeRustcVm.InRange fb 192) := by
       rw [hd5]; exact hso1
     have hpre5 : ReadCommitmentPre a s st5.data := by
       show StackOk _ _ ∧ RcAt _ _ ∧ TStateAt _ st5.data.regs.X0.toBitVec a s ∧
         TStateOk _ st5.data.regs.X0.toBitVec a _ ∧ _
-      rw [hy0, show readCommitmentStack = 640 from rfl]
+      rw [hy0, show readCommitmentStack = 672 from rfl]
       refine ⟨hst5, ?_, TStateAt.frame hts hs5.2.2 hfT hso5, ?_, hroots⟩
       · refine Sumcheck.RcAt.sub hrcA (f := 0) (by rw [hsp5]; simp) (by omega) hn fun q hq ↦ ?_
         exact hso5 q fun hf ↦ NativeRustcVm.Apart.not_inRange hrcA.2.2 hrcA.2.1 hsnw hq (hfs q hf)

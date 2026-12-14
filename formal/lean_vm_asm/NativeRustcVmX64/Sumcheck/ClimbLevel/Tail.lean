@@ -6,8 +6,8 @@ public import NativeRustcVmX64.Sumcheck.ClimbLevel.Head
 # A node of `climb_level`, from `hash_pair` (x86-64)
 
 `tail_spec`: from `Ready`, `b5` or `b12` calls `hash_pair` (the sibling right or left of node
-`i`'s digest: `NodeW.parent`); `b6` or `b13` compare the parents' count with `230` (below, as
-`|ps| ≤ i < n ≤ 230`), `b14` writes the parent at R14 minus `8` and tests for a node left: back
+`i`'s digest: `NodeW.parent`); `b6` or `b13` compare the parents' count with `226` (below, as
+`|ps| ≤ i < n ≤ 226`), `b14` writes the parent at R14 minus `8` and tests for a node left: back
 to the head (`Inv` at the next node), or `b15`, `b18` return `1` and the count.
 -/
 
@@ -39,7 +39,7 @@ theorem write_spec (hp : Placed code k) (hpre : ClimbLevelPre a s ns m0) {i j : 
   have hlen : ns.length = (reg m0 .rdx).toNat := hpre.2.2.2.2.1
   have hcap : ns.length ≤ queryCap := hpre.2.2.2.2.2.1
   unfold queryCap at hcap
-  have hpl : ps.length < 230 := by have := R.le; have := R.hi; omega
+  have hpl : ps.length < 226 := by have := R.le; have := R.hi; omega
   have hf := hm.frame
   set x := off (reg m0 .rcx) (40 * ps.length) with hx
   have hxn : x.toNat = (reg m0 .rcx).toNat + 40 * ps.length := toNat_off (by have := A.xnw; omega)
@@ -81,7 +81,7 @@ theorem write_spec (hp : Placed code k) (hpre : ClimbLevelPre a s ns m0) {i j : 
       exact load_ofMachine (o := 72 + 8 * j) rfl this
   have hs1 : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (NativeRustcVm.InRange x 40) :=
     sameOutside_region hwf hm1 (r := 1) rfl hws
-  have hxIn : ∀ q, NativeRustcVm.InRange x 40 q → NativeRustcVm.InRange (reg m0 .rcx) 9200 q :=
+  have hxIn : ∀ q, NativeRustcVm.InRange x 40 q → NativeRustcVm.InRange (reg m0 .rcx) 9040 q :=
     fun q hq ↦ by
       rw [inRange_iff' hxok.2, hxn] at hq
       rw [inRange_iff' A.xnw]
@@ -174,13 +174,13 @@ theorem tail_spec (hp : Placed code k)
   have hlen : ns.length = (reg m0 .rdx).toNat := hpre.2.2.2.2.1
   have hcap : ns.length ≤ queryCap := hpre.2.2.2.2.2.1
   unfold queryCap at hcap
-  have hpl : ps.length < 230 := by have := R.le; have := R.hi; omega
+  have hpl : ps.length < 226 := by have := R.le; have := R.hi; omega
   have hc13 : ∀ {d : MachineData}, Mem0 m0 a ps s' 8 d →
-      (SBool.cmp .eq .W64 (.reg .r13) (.lit 230)).eval (frameEnv m0 d 192 [] (fun _ ↦ 0) 0) =
+      (SBool.cmp .eq .W64 (.reg .r13) (.lit 226)).eval (frameEnv m0 d 192 [] (fun _ ↦ 0) 0) =
         false := fun {d} hm ↦ by
     simp only [SBool.eval, CmpOp.apply, Sym.eval, Env.ofMachine_regs]
     rw [show d.regs.get64 .r13 = _ from hm.r13]
-    exact beq_230 hpl
+    exact beq_226 hpl
   have hpar : ∀ {L Rd : LeanVM.Protocol.Digest256}, (if (ns[i]'R.hi).key % 2 = 0 then
       (L, Rd) = ((ns[i]'R.hi).digest, sib) else (L, Rd) = (sib, (ns[i]'R.hi).digest)) →
       hashPair L Rd = ((ns[i]'R.hi).parent sib).digest := fun {L Rd} h ↦ by

@@ -1,18 +1,6 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.EWMul.Names
-public import NativeRustcVmArm.Code.Vm.EWSqIter.Names
 public import NativeRustcVmArm.Ring.Coeff.Env
-public import NativeRustcVmArm.Ring.Coeff.Model
-
-/-!
-# `ring_coefficients`: the loop's blocks
-
-Each block of turn `p` from the loop's environment (`midS`), checked by `decide` on its literal
-result: the head (`b1`, `stepHead`: `f_p`, the counter saved, `f_p · G_0`), a product block
-(`b2` to `b8`, `stepMul`), the first Frobenius block (`b9`, `stepSq0`: the last product stored,
-`G_0`'s image), a Frobenius block (`b10` to `b16`, `stepSq`).
--/
 
 namespace NativeRustcVmArm.Ring.Coeff
 
@@ -20,325 +8,277 @@ open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Ring
 
 @[expose] public section
 
-/-- **The head**: `f_p` in X0, X1 and X24, X25, `G_0` in X2, X3, the counter (X10) saved. -/
-def headOk (S : SState) : Bool :=
-  S.reg .X0 == some (.load 2 0 8) && S.reg .X1 == some (.load 2 8 8) &&
-    S.reg .X24 == some (.load 2 0 8) && S.reg .X25 == some (.load 2 8 8) &&
-    S.reg .X2 == some (gLoc 0).1 && S.reg .X3 == some (gLoc 0).2 && ptrsOk S && gKeep 8 S &&
-    locSet 176 S (.reg .X10) cntLoc && wrOk 128 128 S
+/-- The order of the three symbolic stores in a copied element. -/
+def copy3 (r dst src : Nat) : List Write :=
+  [⟨r, dst+16, 8, .load 0 (src+16) 8⟩, ⟨r, dst+8, 8, .load 0 (src+8) 8⟩,
+    ⟨r, dst, 8, .load 0 src 8⟩]
 
-/-- **The first Frobenius block**: the last product stored at row byte `112`, `G_0` squared. -/
-def sq0Ok (S : SState) : Bool :=
-  S.reg .X0 == some (.lit 8) && S.reg .X1 == some (gLoc 0).1 && S.reg .X2 == some (gLoc 0).2 &&
-    S.reg .X24 == some (.reg .X24) && S.reg .X25 == some (.reg .X25) && ptrsOk S &&
-    gKeep 8 S && locKeep 176 S cntLoc && rowSet 112 S && wrOk 112 128 S
+/-- The body blocks preserve all the loop registers until the back edge. -/
+def steady (S : SState) : Prop :=
+  S.sp = midS.sp ∧ S.reg .X19 = some (.reg .X19) ∧ S.reg .X20 = some (.ptr 1 96) ∧
+  S.reg .X21 = some (.ptr 0 0) ∧ S.reg .X22 = some (.reg .X22) ∧
+  (∀ r ∈ keep, S.reg r = some (.reg r))
+
+instance (S : SState) : Decidable (steady S) := by unfold steady; infer_instance
+
+instance (flo fhi olo ohi : Nat) (w : Write) : Decidable (window flo fhi olo ohi w) := by
+  unfold window
+  infer_instance
 
 end
 
 public section
 
-variable {m0 : MachineData} {p : Nat}
+variable {m0 m m' : MachineData} {p : Nat}
 
-/-! ## Facts the steps share -/
+theorem copy_window {r dst src : Nat} {w : Write} (h : w ∈ copy3 r dst src) :
+    w.r = r ∧ dst ≤ w.off ∧ w.off+w.n ≤ dst+24 := by
+  simp only [copy3, List.mem_cons, List.not_mem_nil, or_false] at h
+  rcases h with rfl | rfl | rfl <;> exact ⟨rfl, by simp, by simp⟩
 
-theorem reg_of [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {r : XReg}
-    {v : Sym} (h : S.reg r = some v) {w : UInt64} (hv : v.eval env = w.toBitVec) :
-    m.regs.getXReg r = w :=
-  UInt64.toBitVec_inj.mp ((hm.regs r v h).trans hv)
+theorem copy_element [Labels] {S : SState} (hm : Match (envB m0 p m) S m')
+    {r dst src sz : Nat} {a : BitVec 64} {xs ys : List Write}
+    (hr : (envB m0 p m).regions[r]? = some (a,sz)) (hd : dst+24 ≤ sz)
+    (hw : S.mem = xs ++ copy3 r dst src ++ ys)
+    (hp : ∀ w ∈ xs, w.r ≠ r ∨ w.off+w.n ≤ dst ∨ dst+24 ≤ w.off)
+    {v : EW} (hv : NativeRustcVm.EWAt m.dmem (atF m0 src) v) :
+    NativeRustcVm.EWAt m'.dmem (a + BitVec.ofNat 64 dst) v := by
+  have hw' : S.mem = xs ++ ⟨r, dst+16, 8, .load 0 (src+16) 8⟩ ::
+      ⟨r, dst+8, 8, .load 0 (src+8) 8⟩ :: ⟨r, dst, 8, .load 0 src 8⟩ :: ys := by
+    simpa [copy3, List.append_assoc] using hw
+  have he := KeccakGkr.Match.ewAt_write3 hm hw' hp hr hd
+  have hload := KeccakGkr.load_ew (env := envB m0 p m) (r := 0) (o := src) hv
+  simpa [Sym.eval, hload.1, hload.2.1, hload.2.2] using he
 
-theorem mulQ : ∀ m m', EWMulPost m m' → SameOutside m.dmem m'.dmem
-    (fun q ↦ InRange (stackBelow m ewMulStack) ewMulStack q ∨ InRange (oA m0) 1024 q) ∧
-      Saved m m' :=
-  fun _ _ h ↦ ⟨NativeRustcVm.SameOutside.mono h.2.2.1 fun _ hq ↦ .inl hq, h.2.2.2⟩
+theorem body_steady [Labels] (h : P m0) (b : Body m0 p m) {S : SState}
+    (hm : Match (envB m0 p m) S m') (hs : steady S) (hf : CFr m0 m') : Body m0 p m' := by
+  have hm0 := body_match h b
+  obtain ⟨_, h19, h20, h21, h22, _⟩ := hs
+  refine ⟨hf, b.lt, ?_, ?_, ?_, ?_⟩
+  · rw [Match.reg_eq hm0 hm rfl h19]; exact b.x19
+  · rw [Match.reg_eq hm0 hm rfl h20]; exact b.x20
+  · rw [Match.reg_eq hm0 hm rfl h21]; exact b.x21
+  · rw [Match.reg_eq hm0 hm rfl h22]; exact b.x22
 
-theorem sqQ : ∀ m m', EWSqIterPost m m' → SameOutside m.dmem m'.dmem
-    (fun q ↦ InRange (stackBelow m ewSqIterStack) ewSqIterStack q ∨ InRange (oA m0) 1024 q) ∧
-      Saved m m' :=
-  fun _ _ h ↦ ⟨NativeRustcVm.SameOutside.mono h.2.2.1 fun _ hq ↦ .inl hq, h.2.2.2⟩
+theorem body_call (b : Body m0 p m) (hf : CFr m0 m') (hcs : ∀ r, calleeSaved r = true →
+    m'.regs.getXReg r = m.regs.getXReg r) : Body m0 p m' :=
+  ⟨hf, b.lt, by rw [hcs .X19 rfl]; exact b.x19, by rw [hcs .X20 rfl]; exact b.x20,
+    by rw [hcs .X21 rfl]; exact b.x21, by rw [hcs .X22 rfl]; exact b.x22⟩
 
-theorem keep_nil : ∀ r ∈ ([] : List XReg), calleeSaved r = true := by simp
+theorem produced_len (hp : p < 8) (b : Nat) : ((rc m0 p).1.toList ++ prods m0 p b).length = 8*p+b := by
+  rw [List.length_append, rc_length1 (by omega), prods_length]
 
-/-- `f`'s words are the entry's in every state of the frame. -/
-theorem f_word (h : P m0) {m : MachineData} (hfr : CFr m0 m) {o : Nat} (ho : o + 8 ≤ 128) :
-    NativeRustcVm.wordOf m.dmem (fA m0 + BitVec.ofNat 64 o) =
-      NativeRustcVm.wordOf m0.dmem (fA m0 + BitVec.ofNat 64 o) :=
-  NativeRustcVm.wordOf_congr fun i hi ↦ by
-    apply hfr.same
-    rw [NativeRustcVm.addr_add_add]
-    rintro (hq | hq)
-    · exact NativeRustcVm.Apart.not_inRange_add h.fs h.fw
-        (base_noWrap h.hN) (i := o + i) (by omega) hq
-    · exact NativeRustcVm.Apart.not_inRange_add h.of.symm h.fw h.ow (i := o + i) (by omega) hq
-
-/-- The row's element `j` is `out`'s element `8 p + j`. -/
-theorem row_addr {j : Nat} :
-    rowA m0 p + BitVec.ofNat 64 (16 * j) = oA m0 + BitVec.ofNat 64 (16 * (8 * p + j)) := by
-  rw [rowA, NativeRustcVm.addr_add_add]
-  congr 2
-  omega
-
-/-- **A stored element**: X0, X1 (of `m`) stored at the row's bytes `16 j`, `16 j + 8`. -/
-theorem row_elt [Labels] {m m' : MachineData} {S' : SState}
-    (hm1 : Match (envB m0 p m) S' m') {j : Nat} (hj : j < 8) (hs : rowSet (16 * j) S' = true) :
-    NativeRustcVm.EWAt m'.dmem (oA m0 + BitVec.ofNat 64 (16 * (8 * p + j)))
-      ⟨m.regs.getXReg .X0, m.regs.getXReg .X1⟩ := by
-  simp only [rowSet, List.all_eq_true, List.mem_range, Bool.and_eq_true, beq_iff_eq] at hs
-  have w0 := hm1.bytesAt_write (r := 1) (o := 16 * j) (n := 8) (b := rowA m0 p) (sz := 128) rfl
-    (by omega) (v := .reg .X0) fun i hi ↦ (hs i hi).1
-  have w1 := hm1.bytesAt_write (r := 1) (o := 16 * j + 8) (n := 8) (b := rowA m0 p) (sz := 128)
-    rfl (by omega) (v := .reg .X1) fun i hi ↦ (hs i hi).2
-  rw [wordBytes_reg] at w0 w1
-  rw [← row_addr, NativeRustcVm.ewAt_iff, NativeRustcVm.addr_add_add]
-  exact ⟨w0, w1⟩
+theorem put_product [Labels] (h : P m0) {j : Nat} (hj : j < 8) (d : MulD m0 p j m)
+    {S : SState} (hm : Match (envB m0 p m) S m') {xs : List Write}
+    (hw : S.mem = xs ++ copy3 1 (24*j) 216)
+    (hxs : ∀ w ∈ xs, w.r = 0 ∧ 216 ≤ w.off ∧ w.off+w.n ≤ 240) : Produced m0 p (j+1) m' := by
+  have hwin : ∀ w ∈ S.mem, window 0 0 (24*j) (24*j+24) w := by
+    rw [hw]
+    intro w hw
+    rcases List.mem_append.mp hw with hx | hx
+    · have ⟨hr, hl, hh⟩ := hxs _ hx
+      exact Or.inl ⟨hr, .inr ⟨hl, hh⟩⟩
+    · exact Or.inr (copy_window hx)
+  have he := copy_element hm (r := 1) (a := rowA m0 p) (sz := 192) (dst := 24*j) (src := 216) rfl (by omega)
+    (ys := []) (by simpa using hw) (fun w h ↦ .inl (by rw [(hxs _ h).1]; decide)) d.prod
+  have hlen := produced_len (m0 := m0) d.lt j
+  change NativeRustcVm.EWsAt _ _ _
+  rw [prods_succ, ← List.append_assoc, NativeRustcVm.ewsAt_append_iff, NativeRustcVm.ewsAt_singleton_iff, hlen]
+  refine ⟨out_block h d.toBody hm hwin (by decide) (by omega) (by have := d.lt; omega) d.out, ?_⟩
+  rw [rowA, NativeRustcVm.addr_add_add] at he
+  rw [Nat.mul_add, show 24 * (8 * p) = 192*p by omega]
+  exact he
 
 variable [Host]
 
-/-! ## The head -/
+theorem call_mul (h : P m0) (b : Body m0 p m)
+    (hs : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    {j : Nat} (hj : j < 8) {pc next : Int64}
+    (hpc : pc = Labels.label Vm.EWMul.entryLabel ∧ retOf m = next)
+    (h0 : m.regs.X0.toBitVec = atF m0 216) (h1 : m.regs.X1.toBitVec = fP m0 p)
+    (h2 : m.regs.X2.toBitVec = atF m0 (24*j))
+    (hg : GG m0 p 0 m) (ho : Produced m0 p j m) {R : MachineState → Prop}
+    (cont : ∀ m', MulD m0 p j m' → Eventually (step1 Host.exe) R ⟨m', next⟩) :
+    Eventually (step1 Host.exe) R ⟨m, pc⟩ := by
+  have hn : 288 + ewMulStack ≤ ringCoefficientsStack := by decide
+  have a0 := h.argF b.fr (lo := 216) (n := 24) (by decide) hn
+  have a1 := h.argExt b.fr h.f h.fs (lo := 24*p) (n := 24) (by have := b.lt; omega) (by decide) hn
+  have a2 := h.argF b.fr (lo := 24*j) (n := 24) (by omega) hn
+  refine Fr.leafIn b.fr h.hN hn (by decide : 216+24 ≤ 288) keep_cs ?_ (fun _ hx ↦ h.off hx) hs hpc
+    ⟨b.fr.stackOk h.st (by decide) hn, h0 ▸ a0.1, h0 ▸ a0.2, h1 ▸ a1.1, h1 ▸ a1.2, h2 ▸ a2.1, h2 ▸ a2.2⟩
+    (fun _ q ↦ ?_) fun m' hf q hc ↦ ?_
+  · exact fun a ha ↦ ⟨slots_le a ha, .inr (slots_ge a ha)⟩
+  · refine ⟨NativeRustcVm.SameOutside.mono q.2.1 ?_, q.2.2⟩
+    intro a ha
+    rw [h0] at ha
+    exact ha.elim (fun ha ↦ .inr (.inl ha)) Or.inl
+  · have hh : SameOutside m.dmem m'.dmem fun q ↦ InRange (stackBelow m ewMulStack) ewMulStack q ∨
+        InRange (atF m0 216) 24 q := by
+      intro a ha
+      apply q.2.1 a
+      rw [h0]
+      exact fun ha' ↦ ha (ha'.elim Or.inr Or.inl)
+    refine cont m' ⟨body_call b hf hc, fun a ha ↦ g_keep h b.fr hn hh (by decide) (by decide) ha (hg a ha),
+      out_call h b.fr hn hh (by decide) (by rw [produced_len b.lt]; have := b.lt; omega) ho, ?_⟩
+    rw [← h0]
+    exact q.1 _ _ (h1 ▸ h.atFp b.fr b.lt) (h2 ▸ by simpa using hg j hj)
 
-/-- **The head** (`b1`): `f_p · G_0`. -/
-theorem stepHead (h : P m0) (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {i : Nat}
-    {ds : List Directive} {S' : SState} (hk : ds.IsInfixAt Host.prog i)
-    (hrun : exec ds midS = some (S', .call NativeRustcVmArm.Vm.EWMul.entryLabel)) (hS : headOk S' = true) {m : MachineData}
-    (hH : Head m0 p m) {R : MachineState → Prop}
-    (cont : ∀ m2, MulD m0 p 0 m2 → Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (i + ds.length)⟩) :
+/-- First product: the previous block is the loop head, so there is no pending store. -/
+theorem step_head (h : P m0) {i : Nat} (hk : Vm.RingCoefficients.b2.IsInfixAt Host.prog i)
+    (hs : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost) (b : Head m0 p m) {R : MachineState → Prop}
+    (cont : ∀ m', MulD m0 p 0 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (i+Vm.RingCoefficients.b2.length)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
-  have hwf := body_wf h hH.toBody
-  refine exec_then hk hrun hwf (body_match h hH.toBody) fun st hm1 hpc ↦ ?_
-  simp only [headOk, Bool.and_eq_true, beq_iff_eq] at hS
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h24⟩, h25⟩, h2⟩, h3⟩, hptr⟩, hg⟩, hc⟩, hwr⟩ := hS
-  obtain ⟨hB1, hout1⟩ := after_block h hH.toBody hm1 hptr hwr (le_refl _) (le_refl _)
-  have hp := hH.lt
-  have hfE0 : (Sym.load 2 0 8).eval (envB m0 p m) = (fE m0 p).c0.toBitVec := by
-    simp only [Sym.eval]
-    rw [load_eq_wordOf, NativeRustcVm.addr_add_zero]
-    show _ = (NativeRustcVm.wordOf m0.dmem _).toBitVec
-    rw [show (envB m0 p m).base 2 = fA m0 + BitVec.ofNat 64 (16 * p) from rfl,
-      show (envB m0 p m).mem0 = m.dmem from rfl, f_word h hH.fr (by omega)]
-  have hfE1 : (Sym.load 2 8 8).eval (envB m0 p m) = (fE m0 p).c1.toBitVec := by
-    simp only [Sym.eval]
-    rw [load_eq_wordOf]
-    show _ = (NativeRustcVm.wordOf m0.dmem _).toBitVec
-    rw [show (envB m0 p m).base 2 = fA m0 + BitVec.ofNat 64 (16 * p) from rfl,
-      show (envB m0 p m).mem0 = m.dmem from rfl, NativeRustcVm.addr_add_add,
-      f_word h hH.fr (by omega), ← NativeRustcVm.addr_add_add]
-  have hx0 : st.data.regs.X0 = (fE m0 p).c0 := reg_of hm1 h0 hfE0
-  have hx1 : st.data.regs.X1 = (fE m0 p).c1 := reg_of hm1 h1 hfE1
-  have hx2 : st.data.regs.X2 = (gG m0 p 0).c0 := reg_of hm1 h2 (by
-    rw [eval_gLoc1, ← hH.g 0 (by decide)]; rfl)
-  have hx3 : st.data.regs.X3 = (gG m0 p 0).c1 := reg_of hm1 h3 (by
-    rw [eval_gLoc2, ← hH.g 0 (by decide)]; rfl)
-  have hgv : ∀ b < 8, gv m0 st.data b = gG m0 p b := by
-    intro b hb
-    simp only [gKeep, List.all_eq_true, List.mem_range, Bool.or_eq_true, beq_iff_eq,
-      Bool.and_eq_true] at hg
-    rcases hg b hb with hb8 | ⟨k1, k2⟩
-    · omega
-    rw [← hH.g b hb]
-    simp only [gv]
-    rw [locVal_keep hm1 k1, locVal_keep hm1 k2]
-  have hcnt : locVal (fb m0) 176 st.data cntLoc = (8 - p : Nat).toUInt64 := by
-    rw [locVal_set hm1 hc]
-    simp only [Sym.eval]
-    rw [Env.ofMachine_regs, hH.x10]
-  refine Fr.leaf hB1.fr h.hN (by decide) keep_nil slots_le (out_frame h) hmul mulQ hpc
-    (hB1.fr.stackOk h.st (by decide) (by decide)) fun m2 hfr2 hq hcs ↦ cont m2 ?_
-  obtain ⟨q0, q1, hs, -⟩ := hq
-  obtain ⟨hB2, hloc, hout⟩ := after_call h hB1 (N' := ewMulStack) (by decide) hcs
-    (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ .inl hq) hfr2
-  rw [hx0, hx1, hx2, hx3] at q0 q1
-  exact {
-    toBody := hB2
-    cnt := by rw [hloc _ rfl, hcnt]
-    x24 := by rw [hcs .X24 rfl]; exact reg_of hm1 h24 hfE0
-    x25 := by rw [hcs .X25 rfl]; exact reg_of hm1 h25 hfE1
-    g := fun b hb ↦ by
-      simp only [gv]
-      rw [hloc _ (gLoc_cs b).1, hloc _ (gLoc_cs b).2]
-      exact hgv b hb
-    x0 := q0
-    x1 := q1
-    out := by
-      rw [show prods m0 p 0 = [] from rfl, List.append_nil]
-      refine hout _ (by rw [rc_length1 (by omega)]; omega) (hout1 _ ?_ hH.out)
-      rw [rc_length1 (by omega)]; omega }
+  have hwf := body_wf h b.toBody
+  refine exec_then hk run_b2 hwf (body_match h b.toBody) fun st hm hpc ↦ ?_
+  have hf := body_block h b.toBody hm rfl (by decide) (flo := 0) (fhi := 0) (olo := 0) (ohi := 0)
+    (by decide) (by decide) (by decide)
+  have hb := body_steady h b.toBody hm (by decide) hf
+  have hd := hm.dmem_eq hwf rfl
+  have hx1 := hm.regs .X1 _ (show _ = some (.reg .X19) from rfl)
+  refine call_mul h hb hs (j := 0) (by decide) hpc (hm.regs .X0 (.ptr 0 216) rfl)
+    (hx1.trans b.x19) ?_ ?_ ?_ cont
+  · change (st.data.regs.getXReg .X2).toBitVec = _
+    simpa [Sym.eval] using hm.regs .X2 (.ptr 0 0) rfl
+  · intro j hj; rw [hd]; exact b.g j hj
+  · unfold Produced; rw [hd]; exact b.out
 
-/-! ## A product -/
-
-/-- **A product block** (`b2` to `b8`): the last product stored, `f_p · G_b`. -/
-theorem stepMul (h : P m0) (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {i b : Nat}
-    {ds : List Directive} {S' : SState} (hk : ds.IsInfixAt Host.prog i)
-    (hrun : exec ds midS = some (S', .call NativeRustcVmArm.Vm.EWMul.entryLabel)) (hS : mulOk (b + 1) S' = true)
-    (hb : b + 1 < 8) {m : MachineData} (hM : MulD m0 p b m) {R : MachineState → Prop}
-    (cont : ∀ m2, MulD m0 p (b + 1) m2 →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (i + ds.length)⟩) :
+theorem step_mul (h : P m0) {i j : Nat} (hj : j+1 < 8) {ds : List Directive} {S : SState}
+    (hk : ds.IsInfixAt Host.prog i) (hx : exec ds midS = some (S, .call Vm.EWMul.entryLabel))
+    (hs : Spec (Labels.label Vm.EWMul.entryLabel) EWMulPre EWMulPost) (b : MulD m0 p j m)
+    (hb : steady S) (hw : S.mem = copy3 1 (24*j) 216)
+    (h0 : S.reg .X0 = some (.ptr 0 216)) (h1 : S.reg .X1 = some (.reg .X19))
+    (h2 : S.reg .X2 = some (.ptr 0 (24*(j+1) : Nat))) {R : MachineState → Prop}
+    (cont : ∀ m', MulD m0 p (j+1) m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (i+ds.length)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
-  have hwf := body_wf h hM.toBody
-  refine exec_then hk hrun hwf (body_match h hM.toBody) fun st hm1 hpc ↦ ?_
-  simp only [mulOk, Bool.and_eq_true, beq_iff_eq, Nat.add_sub_cancel] at hS
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h24⟩, h25⟩, hptr⟩, hg⟩, hc⟩, hrow⟩, hwr⟩ := hS
-  obtain ⟨hB1, hout1⟩ := after_block h hM.toBody hm1 hptr hwr (by omega) (by omega)
-  have hp := hM.lt
-  have hx0 : st.data.regs.X0 = (fE m0 p).c0 := reg_of hm1 h0 (by
-    simp only [Sym.eval, Env.ofMachine_regs, hM.x24])
-  have hx1 : st.data.regs.X1 = (fE m0 p).c1 := reg_of hm1 h1 (by
-    simp only [Sym.eval, Env.ofMachine_regs, hM.x25])
-  have hx2 : st.data.regs.X2 = (gG m0 p (b + 1)).c0 := reg_of hm1 h2 (by
-    rw [eval_gLoc1, ← hM.g (b + 1) hb]; rfl)
-  have hx3 : st.data.regs.X3 = (gG m0 p (b + 1)).c1 := reg_of hm1 h3 (by
-    rw [eval_gLoc2, ← hM.g (b + 1) hb]; rfl)
-  have hgv : ∀ b' < 8, gv m0 st.data b' = gG m0 p b' := by
-    intro b' hb'
-    simp only [gKeep, List.all_eq_true, List.mem_range, Bool.or_eq_true, beq_iff_eq,
-      Bool.and_eq_true] at hg
-    rcases hg b' hb' with hb8 | ⟨k1, k2⟩
-    · omega
-    rw [← hM.g b' hb']
-    simp only [gv]
-    rw [locVal_keep hm1 k1, locVal_keep hm1 k2]
-  have hnew := row_elt hm1 (j := b) (by omega) hrow
-  rw [hM.x0, hM.x1] at hnew
-  have hlen : ((rc m0 p).1.toList ++ prods m0 p b).length = 8 * p + b := by
-    rw [List.length_append, rc_length1 (by omega), prods_length]
-  have hout2 : NativeRustcVm.EWsAt st.data.dmem (oA m0) ((rc m0 p).1.toList ++ prods m0 p (b + 1)) := by
-    rw [prods_succ, ← List.append_assoc, NativeRustcVm.ewsAt_append_iff, hlen,
-      NativeRustcVm.ewsAt_singleton_iff]
-    exact ⟨hout1 _ (by rw [hlen]; omega) hM.out, hnew⟩
-  refine Fr.leaf hB1.fr h.hN (by decide) keep_nil slots_le (out_frame h) hmul mulQ hpc
-    (hB1.fr.stackOk h.st (by decide) (by decide)) fun m2 hfr2 hq hcs ↦ cont m2 ?_
-  obtain ⟨q0, q1, hs, -⟩ := hq
-  obtain ⟨hB2, hloc, hout⟩ := after_call h hB1 (N' := ewMulStack) (by decide) hcs
-    (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ .inl hq) hfr2
-  rw [hx0, hx1, hx2, hx3] at q0 q1
-  exact {
-    toBody := hB2
-    cnt := by rw [hloc _ rfl, locVal_keep hm1 hc, hM.cnt]
-    x24 := by rw [hcs .X24 rfl]; exact reg_of hm1 h24 (by simp [Sym.eval, hM.x24])
-    x25 := by rw [hcs .X25 rfl]; exact reg_of hm1 h25 (by simp [Sym.eval, hM.x25])
-    g := fun b' hb' ↦ by
-      simp only [gv]
-      rw [hloc _ (gLoc_cs b').1, hloc _ (gLoc_cs b').2]
-      exact hgv b' hb'
-    x0 := q0
-    x1 := q1
-    out := hout _ (by rw [List.length_append, rc_length1 (by omega), prods_length]; omega) hout2 }
+  refine exec_then hk hx (body_wf h b.toBody) (body_match h b.toBody) fun st hm hpc ↦ ?_
+  have hwin : ∀ w ∈ S.mem, window 0 0 (24*j) (24*j+24) w := by
+    rw [hw]
+    intro w hw
+    exact Or.inr (copy_window hw)
+  have hf := body_block h b.toBody hm hb.1 hb.2.2.2.2.2 (by decide) (by omega) hwin
+  have hB := body_steady h b.toBody hm hb hf
+  have hg : GG m0 p 0 st.data := fun a ha ↦ g_block h b.toBody hm hwin (by omega) ha (.inr (Nat.zero_le _)) (b.g a ha)
+  refine call_mul h hB hs hj hpc (hm.regs .X0 _ h0) ((hm.regs .X1 _ h1).trans b.x19) ?_ hg
+    (put_product h (by omega) b hm (xs := []) hw (by simp)) cont
+  change (st.data.regs.getXReg .X2).toBitVec = _
+  rw [hm.regs .X2 _ h2]
+  change fb m0 + BitVec.ofInt 64 ((24*(j+1) : Nat) : Int) = _
+  rw [BitVec.ofInt_natCast]
 
-/-! ## The Frobenius images -/
+theorem call_sq (h : P m0) (b : Body m0 p m)
+    (hs : Spec (Labels.label Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    {j : Nat} (hj : j < 8) {pc next : Int64}
+    (hpc : pc = Labels.label Vm.EWSqIter.entryLabel ∧ retOf m = next)
+    (h0 : m.regs.X0.toBitVec = atF m0 192) (h1 : m.regs.X1.toNat = 8)
+    (h2 : m.regs.X2.toBitVec = atF m0 216)
+    (hg : GG m0 p j m) (ho : Produced m0 p 8 m)
+    (hv : NativeRustcVm.EWAt m.dmem (atF m0 216) (gG m0 p j)) {R : MachineState → Prop}
+    (cont : ∀ m', SqD m0 p j m' → Eventually (step1 Host.exe) R ⟨m', next⟩) :
+    Eventually (step1 Host.exe) R ⟨m, pc⟩ := by
+  have hn : 288 + ewSqIterStack ≤ ringCoefficientsStack := by decide
+  have a0 := h.argF b.fr (lo := 192) (n := 24) (by decide) hn
+  have a2 := h.argF b.fr (lo := 216) (n := 24) (by decide) hn
+  have widen {a : BitVec 64} (hx : InRange (atF m0 216) 24 a) : InRange (atF m0 192) 48 a := by
+    rw [show atF m0 216 = atF m0 192 + BitVec.ofNat 64 24 from (NativeRustcVm.addr_add_add (fb m0) 192 24).symm] at hx
+    exact NativeRustcVm.InRange.of_sub hx (NativeRustcVm.NoWrap.sub h.frame.2 (by decide : 192+48 ≤ 288)) (by decide)
+  have widen' {a : BitVec 64} (hx : InRange (atF m0 192) 24 a) : InRange (atF m0 192) 48 a :=
+    NativeRustcVm.InRange.of_sub (o := 0) (by rw [NativeRustcVm.addr_add_zero]; exact hx)
+      (NativeRustcVm.NoWrap.sub h.frame.2 (by decide : 192+48 ≤ 288)) (by decide)
+  refine Fr.leafIn b.fr h.hN hn (by decide : 192+48 ≤ 288) keep_cs ?_ (fun _ hx ↦ h.off hx) hs hpc
+    ⟨b.fr.stackOk h.st (by decide) hn, h0 ▸ a0.1, h0 ▸ a0.2, h2 ▸ a2.1, h2 ▸ a2.2⟩
+    (fun _ q ↦ ?_) fun m' hf q hc ↦ ?_
+  · exact fun a ha ↦ ⟨slots_le a ha, .inr (slots_ge a ha)⟩
+  · refine ⟨NativeRustcVm.SameOutside.mono q.2.1 ?_, q.2.2⟩
+    intro a ha
+    rw [h0, h2] at ha
+    rcases ha with ha | ha | ha
+    · exact .inr (.inl (widen' ha))
+    · exact .inr (.inl (widen ha))
+    · exact .inl ha
+  · have hh : SameOutside m.dmem m'.dmem fun q ↦ InRange (stackBelow m ewSqIterStack) ewSqIterStack q ∨
+        InRange (atF m0 192) 48 q := by
+      intro a ha
+      apply q.2.1 a
+      rw [h0, h2]
+      rintro (ha' | ha' | ha')
+      · exact ha (.inr (widen' ha'))
+      · exact ha (.inr (widen ha'))
+      · exact ha (.inl ha')
+    refine cont m' ⟨body_call b hf hc, fun a ha ↦ g_keep h b.fr hn hh (by decide) (by decide) ha (hg a ha),
+      out_call h b.fr hn hh (by decide) (by rw [produced_len b.lt]; have := b.lt; omega) ho, ?_⟩
+    rw [gG_succ b.lt hj, frobenius8_one, ← h1, ← h0]
+    exact q.1 _ (h2 ▸ hv)
 
-/-- **The first Frobenius block** (`b9`): the last product stored, `G_0`'s image. -/
-theorem stepSq0 (h : P m0) (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
-    {i : Nat} {ds : List Directive} {S' : SState} (hk : ds.IsInfixAt Host.prog i)
-    (hrun : exec ds midS = some (S', .call NativeRustcVmArm.Vm.EWSqIter.entryLabel)) (hS : sq0Ok S' = true)
-    {m : MachineData} (hM : MulD m0 p 7 m) {R : MachineState → Prop}
-    (cont : ∀ m2, SqD m0 p 0 m2 →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (i + ds.length)⟩) :
+omit [Host] in
+theorem commit_g [Labels] (h : P m0) {j : Nat} (hj : j < 8) (b : SqD m0 p j m)
+    {S : SState} (hm : Match (envB m0 p m) S m') {xs : List Write}
+    (hw : S.mem = xs ++ copy3 0 (24*j) 192)
+    (hxs : ∀ w ∈ xs, w.r = 0 ∧ 216 ≤ w.off ∧ w.off+w.n ≤ 240) : GG m0 p (j+1) m' := by
+  have hwin : ∀ w ∈ S.mem, window (24*j) (24*j+24) 0 0 w := by
+    rw [hw]
+    intro w hw
+    rcases List.mem_append.mp hw with hh | hh
+    · exact Or.inl ⟨(hxs _ hh).1, .inr (hxs _ hh).2⟩
+    · exact Or.inl ⟨(copy_window hh).1, .inl (copy_window hh).2⟩
+  intro a ha
+  by_cases he : a = j
+  · subst a
+    rw [ite_eq_left (by omega)]
+    exact copy_element hm (r := 0) (a := fb m0) (sz := 288) rfl (by omega) (ys := []) (by simpa using hw)
+      (fun w h ↦ .inr (.inr (by have := (hxs _ h).2.1; omega))) b.sq
+  · have hi : (if a < j+1 then p+1 else p) = (if a < j then p+1 else p) := by
+      split <;> split <;> omega
+    rw [hi]
+    exact g_block h b.toBody hm hwin (by decide) ha (by omega) (b.g a ha)
+
+omit [Host] in
+theorem sq_regs [Labels] {S : SState} (hm : Match (envB m0 p m) S m')
+    (h0 : S.reg .X0 = some (.ptr 0 192)) (h1 : S.reg .X1 = some (.lit 8))
+    (h2 : S.reg .X2 = some (.ptr 0 216)) :
+    m'.regs.X0.toBitVec = atF m0 192 ∧ m'.regs.X1.toNat = 8 ∧ m'.regs.X2.toBitVec = atF m0 216 :=
+  ⟨hm.regs .X0 _ h0, congrArg BitVec.toNat (hm.regs .X1 _ h1), hm.regs .X2 _ h2⟩
+
+theorem step_sq0 (h : P m0) {i : Nat} (hk : Vm.RingCoefficients.b10.IsInfixAt Host.prog i)
+    (hs : Spec (Labels.label Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
+    (b : MulD m0 p 7 m) {R : MachineState → Prop}
+    (cont : ∀ m', SqD m0 p 0 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (i+Vm.RingCoefficients.b10.length)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
-  have hwf := body_wf h hM.toBody
-  refine exec_then hk hrun hwf (body_match h hM.toBody) fun st hm1 hpc ↦ ?_
-  simp only [sq0Ok, Bool.and_eq_true, beq_iff_eq] at hS
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h24⟩, h25⟩, hptr⟩, hg⟩, hc⟩, hrow⟩, hwr⟩ := hS
-  obtain ⟨hB1, hout1⟩ := after_block h hM.toBody hm1 hptr hwr (by omega) (by omega)
-  have hp := hM.lt
-  have hx0 : st.data.regs.X0 = 8 := reg_of hm1 h0 rfl
-  have hx1 : st.data.regs.X1 = (gG m0 p 0).c0 := reg_of hm1 h1 (by
-    rw [eval_gLoc1, ← hM.g 0 (by decide)]; rfl)
-  have hx2 : st.data.regs.X2 = (gG m0 p 0).c1 := reg_of hm1 h2 (by
-    rw [eval_gLoc2, ← hM.g 0 (by decide)]; rfl)
-  have hgv : ∀ b' < 8, gv m0 st.data b' = gG m0 p b' := by
-    intro b' hb'
-    simp only [gKeep, List.all_eq_true, List.mem_range, Bool.or_eq_true, beq_iff_eq,
-      Bool.and_eq_true] at hg
-    rcases hg b' hb' with hb8 | ⟨k1, k2⟩
-    · omega
-    rw [← hM.g b' hb']
-    simp only [gv]
-    rw [locVal_keep hm1 k1, locVal_keep hm1 k2]
-  have hnew := row_elt hm1 (j := 7) (by omega) hrow
-  rw [hM.x0, hM.x1] at hnew
-  have hlen : ((rc m0 p).1.toList ++ prods m0 p 7).length = 8 * p + 7 := by
-    rw [List.length_append, rc_length1 (by omega), prods_length]
-  have hout2 : NativeRustcVm.EWsAt st.data.dmem (oA m0) (rc m0 (p + 1)).1.toList := by
-    rw [rc_succ_fst hp, show prods m0 p 8 = prods m0 p 7 ++ [fE m0 p * gG m0 p 7] from prods_succ _ _,
-      ← List.append_assoc, NativeRustcVm.ewsAt_append_iff, hlen,
-      NativeRustcVm.ewsAt_singleton_iff]
-    exact ⟨hout1 _ (by rw [hlen]; omega) hM.out, hnew⟩
-  refine Fr.leaf hB1.fr h.hN (by decide) keep_nil slots_le (out_frame h) hsq sqQ hpc
-    (hB1.fr.stackOk h.st (by decide) (by decide)) fun m2 hfr2 hq hcs ↦ cont m2 ?_
-  obtain ⟨q0, q1, hs, -⟩ := hq
-  obtain ⟨hB2, hloc, hout⟩ := after_call h hB1 (N' := ewSqIterStack) (by decide) hcs
-    (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ .inl hq) hfr2
-  rw [hx0, hx1, hx2] at q0 q1
-  exact {
-    toBody := hB2
-    cnt := by rw [hloc _ rfl, locVal_keep hm1 hc, hM.cnt]
-    x24 := by rw [hcs .X24 rfl]; exact reg_of hm1 h24 (by simp [Sym.eval, hM.x24])
-    x25 := by rw [hcs .X25 rfl]; exact reg_of hm1 h25 (by simp [Sym.eval, hM.x25])
-    g := fun b' hb' ↦ by
-      simp only [gv, Nat.not_lt_zero, ite_false]
-      rw [hloc _ (gLoc_cs b').1, hloc _ (gLoc_cs b').2]
-      exact hgv b' hb'
-    x0 := q0
-    x1 := q1
-    out := hout _ (by rw [rc_length1 (by omega)]; omega) hout2 }
+  refine exec_then hk run_b10 (body_wf h b.toBody) (body_match h b.toBody) fun st hm hpc ↦ ?_
+  have hf := body_block h b.toBody hm rfl (by decide) (flo := 0) (fhi := 0) (olo := 168) (ohi := 192)
+    (by decide) (by decide) (by decide)
+  have hb := body_steady h b.toBody hm (by decide) hf
+  have ⟨h0, h1, h2⟩ := sq_regs hm rfl rfl rfl
+  refine call_sq h hb hs (j := 0) (by decide) hpc h0 h1 h2 ?_
+    (put_product h (by decide) b hm (xs := copy3 0 216 0) rfl (fun w hw ↦ copy_window hw)) ?_ cont
+  · exact fun j hj ↦ g_block h b.toBody hm (flo := 0) (fhi := 0) (olo := 168) (ohi := 192)
+      (by decide) (by decide) hj (.inr (Nat.zero_le _)) (b.g j hj)
+  · exact copy_element hm (r := 0) (dst := 216) (src := 0) (a := fb m0) (sz := 288)
+      rfl (by decide) (xs := []) (ys := copy3 1 168 216) rfl (by simp) (b.g 0 (by decide))
 
-/-- **A Frobenius block** (`b10` to `b16`): `G_(b)`'s image stored, `G_(b+1)`'s. -/
-theorem stepSq (h : P m0) (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost)
-    {i b : Nat} {ds : List Directive} {S' : SState} (hk : ds.IsInfixAt Host.prog i)
-    (hrun : exec ds midS = some (S', .call NativeRustcVmArm.Vm.EWSqIter.entryLabel)) (hS : sqOk (b + 1) S' = true)
-    (hb : b + 1 < 8) {m : MachineData} (hQ : SqD m0 p b m) {R : MachineState → Prop}
-    (cont : ∀ m2, SqD m0 p (b + 1) m2 →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (i + ds.length)⟩) :
+theorem step_sq (h : P m0) {i j : Nat} (hj : j+1 < 8) {ds : List Directive} {S : SState}
+    (hk : ds.IsInfixAt Host.prog i) (hx : exec ds midS = some (S, .call Vm.EWSqIter.entryLabel))
+    (hs : Spec (Labels.label Vm.EWSqIter.entryLabel) EWSqIterPre EWSqIterPost) (b : SqD m0 p j m)
+    (hb : steady S) (hw : S.mem = copy3 0 216 (24*(j+1)) ++ copy3 0 (24*j) 192)
+    (h0 : S.reg .X0 = some (.ptr 0 192)) (h1 : S.reg .X1 = some (.lit 8))
+    (h2 : S.reg .X2 = some (.ptr 0 216)) {R : MachineState → Prop}
+    (cont : ∀ m', SqD m0 p (j+1) m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (i+ds.length)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
-  have hwf := body_wf h hQ.toBody
-  refine exec_then hk hrun hwf (body_match h hQ.toBody) fun st hm1 hpc ↦ ?_
-  simp only [sqOk, Bool.and_eq_true, beq_iff_eq, Nat.add_sub_cancel] at hS
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, hs1⟩, hs2⟩, h24⟩, h25⟩, hptr⟩, hg⟩, hc⟩, hwr⟩ := hS
-  obtain ⟨hB1, hout1⟩ := after_block h hQ.toBody hm1 hptr hwr (le_refl _) (le_refl _)
-  have hp := hQ.lt
-  have hx0 : st.data.regs.X0 = 8 := reg_of hm1 h0 rfl
-  have hgb : gv m0 m (b + 1) = gG m0 p (b + 1) := by
-    have := hQ.g (b + 1) hb
-    simpa [show ¬b + 1 < b by omega] using this
-  have hx1 : st.data.regs.X1 = (gG m0 p (b + 1)).c0 := reg_of hm1 h1 (by
-    rw [eval_gLoc1, ← hgb]; rfl)
-  have hx2 : st.data.regs.X2 = (gG m0 p (b + 1)).c1 := reg_of hm1 h2 (by
-    rw [eval_gLoc2, ← hgb]; rfl)
-  have hgv : ∀ b' < 8, gv m0 st.data b' =
-      if b' < b + 1 then frobenius8 (gG m0 p b') 1 else gG m0 p b' := by
-    intro b' hb'
-    by_cases hbb : b' = b
-    · subst hbb
-      simp only [Nat.lt_succ_self, ite_true, gv]
-      rw [locVal_set hm1 hs1, locVal_set hm1 hs2]
-      simp only [Sym.eval, Env.ofMachine_regs, hQ.x0, hQ.x1]
-    simp only [gKeep, List.all_eq_true, List.mem_range, Bool.or_eq_true, beq_iff_eq,
-      Bool.and_eq_true] at hg
-    rcases hg b' hb' with hb8 | ⟨k1, k2⟩
-    · exact absurd hb8 hbb
-    have := hQ.g b' hb'
-    simp only [gv] at this ⊢
-    rw [locVal_keep hm1 k1, locVal_keep hm1 k2, this]
-    by_cases hlt : b' < b
-    · simp [hlt, show b' < b + 1 by omega]
-    · simp [hlt, show ¬b' < b + 1 by omega]
-  refine Fr.leaf hB1.fr h.hN (by decide) keep_nil slots_le (out_frame h) hsq sqQ hpc
-    (hB1.fr.stackOk h.st (by decide) (by decide)) fun m2 hfr2 hq hcs ↦ cont m2 ?_
-  obtain ⟨q0, q1, hs, -⟩ := hq
-  obtain ⟨hB2, hloc, hout⟩ := after_call h hB1 (N' := ewSqIterStack) (by decide) hcs
-    (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ .inl hq) hfr2
-  rw [hx0, hx1, hx2] at q0 q1
-  exact {
-    toBody := hB2
-    cnt := by rw [hloc _ rfl, locVal_keep hm1 hc, hQ.cnt]
-    x24 := by rw [hcs .X24 rfl]; exact reg_of hm1 h24 (by simp [Sym.eval, hQ.x24])
-    x25 := by rw [hcs .X25 rfl]; exact reg_of hm1 h25 (by simp [Sym.eval, hQ.x25])
-    g := fun b' hb' ↦ by
-      simp only [gv]
-      rw [hloc _ (gLoc_cs b').1, hloc _ (gLoc_cs b').2]
-      exact hgv b' hb'
-    x0 := q0
-    x1 := q1
-    out := hout _ (by rw [rc_length1 (by omega)]; omega)
-      (hout1 _ (by rw [rc_length1 (by omega)]; omega) hQ.out) }
+  refine exec_then hk hx (body_wf h b.toBody) (body_match h b.toBody) fun st hm hpc ↦ ?_
+  have hwin : ∀ w ∈ S.mem, window (24*j) (24*j+24) 192 192 w := by
+    rw [hw]
+    intro w hw
+    rcases List.mem_append.mp hw with h | h
+    · exact Or.inl ⟨(copy_window h).1, .inr (copy_window h).2⟩
+    · exact Or.inl ⟨(copy_window h).1, .inl (copy_window h).2⟩
+  have hf := body_block h b.toBody hm hb.1 hb.2.2.2.2.2 (by omega) (by decide) hwin
+  have hB := body_steady h b.toBody hm hb hf
+  obtain ⟨h0', h1', h2'⟩ := sq_regs hm h0 h1 h2
+  refine call_sq h hB hs hj hpc h0' h1' h2'
+    (commit_g h (by omega) b hm hw (fun w hh ↦ copy_window hh)) ?_ ?_ cont
+  · exact out_block h b.toBody hm hwin (by omega)
+      (by rw [produced_len b.lt]; omega) (by rw [produced_len b.lt]; have := b.lt; omega) b.out
+  · exact copy_element hm (r := 0) (dst := 216) (src := 24*(j+1)) (a := fb m0) (sz := 288) rfl
+      (by decide) (xs := []) (ys := copy3 0 (24*j) 192) hw (by simp) (by simpa using b.g (j+1) hj)
 
 end
 

@@ -9,11 +9,8 @@ public import NativeRustcVmX64.Tables.Common
 /-!
 # `public_input_phase`'s frame (x86-64)
 
-The frame (`Bus.Gkr.Fr`, `F = 608`) with the outputs the `TState` (RDI) and the claims (RCX,
-`outs`). A callee entered with RSP at the frame's offset `0` uses `Nc` bytes below it,
-`608 + Nc ≤ publicInputPhaseStack`: its stack, an input (`readIn_call`), a local of the frame from
-offset `8` (`local_out`); a local kept (`local_keep`); an input kept (`same_in`); the `TState` kept
-across changes apart from it (`tstate_keep`). The model's run (`run_eq`), the point (`pt`).
+The frame has transcript and claims outputs. The challenge, evaluation result, and
+31-coordinate point start at frame offsets 64, 88, and 112 respectively.
 -/
 
 namespace NativeRustcVmX64.Tables.PublicInputPhase
@@ -22,7 +19,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 open NativeRustcVm.Transcript NativeVm.Model NativeRustcVm.Tables
 open NativeRustcVmX64.Bus.Gkr (Fr off_fb)
 open NativeRustcVm.Layout (LayoutWAt layoutBytes Same ClaimsWAt claimsBytes claimCap)
-open LeanVM.Protocol.Verifier (memory0 memory1)
+open LeanVM.Protocol.Verifier (memory0 memory1 memory2)
 
 @[expose] public section
 
@@ -38,10 +35,10 @@ def wsOf (m0 : MachineData) : List NativeRustcVm.Region :=
   [⟨reg m0 .rdi, tstateBytes⟩, ⟨reg m0 .rcx, claimsBytes⟩]
 
 /-- The frame. -/
-abbrev St (m0 : MachineData) (o : Nat) (d : MachineData) : Prop := Fr m0 608 N slots (outs m0) o d
+abbrev St (m0 : MachineData) (o : Nat) (d : MachineData) : Prop := Fr m0 F N slots (outs m0) o d
 
 /-- The frame's base. -/
-abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 608
+abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 F
 
 /-- The memory placement's variable count. -/
 abbrev vcOf (L : LayoutW) : Nat := (L.placement memory0).variableCount
@@ -53,28 +50,31 @@ end
 
 public section
 
-theorem N_ge : 608 ≤ N := by decide
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 608 := by decide
+theorem N_ge : F ≤ N := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem slots_hi : ∀ p ∈ slots, 560 ≤ p.1 := by decide
+theorem slots_hi : ∀ p ∈ slots, 856 ≤ p.1 := by decide
 
-/-- **The model's run**: the challenge, the two claims at the point `pt`. -/
+/-- The two interpolated limbs of the digest, indexed by memory column. -/
+@[expose] def limbValue (pub : Vector UInt64 4) (ch : EW) (i : Nat) : EW :=
+  multilinearEval #[EW.ofK pub[i]!, EW.ofK pub[2 + i]!] #[ch]
+
+/-- The model samples once, then appends the two digest limbs and a zero limb. -/
 theorem run_eq (L : LayoutW) (pub : Vector UInt64 4) (s : TState) :
     (publicInputPhase L pub).run s = some (#[
-      ⟨memory0, pt s.sponge.squeeze.1 (vcOf L),
-        multilinearEval #[EW.ofK pub[0], EW.ofK pub[2]] #[s.sponge.squeeze.1]⟩,
-      ⟨memory1, pt s.sponge.squeeze.1 (vcOf L),
-        multilinearEval #[EW.ofK pub[1], EW.ofK pub[3]] #[s.sponge.squeeze.1]⟩],
+      ⟨memory0, pt s.sponge.squeeze.1 (vcOf L), limbValue pub s.sponge.squeeze.1 0⟩,
+      ⟨memory1, pt s.sponge.squeeze.1 (vcOf L), limbValue pub s.sponge.squeeze.1 1⟩,
+      ⟨memory2, pt s.sponge.squeeze.1 (vcOf L), 0⟩],
       { s with sponge := s.sponge.squeeze.2 }) := by
-  simp [publicInputPhase, sampleChallenge, pt]
+  simp [publicInputPhase, sampleChallenge, pt, limbValue]
 
 theorem pt_max (ch : EW) (v : Nat) : pt ch (max v 1) = pt ch v := by
   unfold pt
   congr 2
   omega
 
-theorem push_push (cs : Array ColumnClaimW) (x y : ColumnClaimW) :
-    (cs.push x).push y = cs ++ #[x, y] := by
+theorem push_three (cs : Array ColumnClaimW) (x y z : ColumnClaimW) :
+    ((cs.push x).push y).push z = cs ++ #[x, y, z] := by
   apply Array.toList_inj.mp
   simp
 
@@ -95,8 +95,8 @@ theorem pre_parts (h : PublicInputPhasePre a s L pub cs m0) :
 theorem got (h : PublicInputPhasePre a s L pub cs m0) :
     GotAt m0 N [(reg m0 .rdi, tstateBytes), (a.addr, a.size),
       (reg m0 .rcx, claimsBytes), (reg m0 .rsi, layoutBytes), (reg m0 .rdx, 32),
-      (rcAddr, 192)] ["memcpy"] :=
-  h.2.2.2.2.2.2.2.2.2.2.2
+      (rcAddr, 192)] ["memcpy", "memset"] :=
+  h.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem ctx (h : PublicInputPhasePre a s L pub cs m0) {F : Nat} (hF : F ≤ N) :
     Ctx m0 (reg m0 .rdi) a N F :=
@@ -104,10 +104,10 @@ theorem ctx (h : PublicInputPhasePre a s L pub cs m0) {F : Nat} (hF : F ≤ N) :
   ⟨p.1, p.2.1, p.2.2.2.1, p.2.2.1.footprint, hF⟩
 
 theorem outs_not_frame (h : PublicInputPhasePre a s L pub cs m0) {q : BitVec 64} (hq : outs m0 q) :
-    ¬NativeRustcVm.InRange (fb m0) (608 + 8) q := by
+    ¬NativeRustcVm.InRange (fb m0) (F + 8) q := by
   have p := pre_parts h
   have c := ctx h N_ge
-  have hfr : NativeRustcVm.NoWrap (fb m0) (608 + 8) := c.noWrap_frame
+  have hfr : NativeRustcVm.NoWrap (fb m0) (F + 8) := c.noWrap_frame
   rcases hq with hq | hq
   · exact NativeRustcVm.Apart.not_inRange (apart_frame p.2.2.2.1.1 c.spN N_ge)
       p.2.2.1.footprint.1.2 hfr hq
@@ -138,14 +138,14 @@ theorem same_in (h : PublicInputPhasePre a s L pub cs m0) {o : Nat} {d : Machine
 
 /-- At a call from the frame's base. -/
 theorem at_call (h : PublicInputPhasePre a s L pub cs m0) {d : MachineData} (fr : St m0 0 d) :
-    At m0 608 d := by
+    At m0 F d := by
   have := fr.at_ (ctx h N_ge) (Nat.zero_le _) (fun _ hq ↦ outs_not_rc h hq)
   rwa [Nat.sub_zero] at this
 
 theorem got_call (h : PublicInputPhasePre a s L pub cs m0) {Nc : Nat} {d : MachineData}
-    (fr : St m0 0 d) (hle : 608 + Nc ≤ N) {areas : List (BitVec 64 × Nat)}
-    (ha : ∀ l ∈ ["memcpy"], ∀ b ∈ areas, Apart (gotAddr l) 8 b.1 b.2) :
-    GotAt d Nc areas ["memcpy"] := by
+    (fr : St m0 0 d) (hle : F + Nc ≤ N) {areas : List (BitVec 64 × Nat)}
+    (ha : ∀ l ∈ ["memcpy", "memset"], ∀ b ∈ areas, Apart (gotAddr l) 8 b.1 b.2) :
+    GotAt d Nc areas ["memcpy", "memset"] := by
   have p := pre_parts h
   refine got_callee (got h) (got_keep (got h) p.1
     (writes := [(reg m0 .rdi, tstateBytes), (reg m0 .rcx, claimsBytes)])
@@ -168,7 +168,7 @@ theorem got_call (h : PublicInputPhasePre a s L pub cs m0) {Nc : Nat} {d : Machi
 
 /-- **An input for a callee** at the frame's base. -/
 theorem readIn_call (h : PublicInputPhasePre a s L pub cs m0) {d : MachineData} (fr : St m0 0 d)
-    {Nc : Nat} (hle : 608 + Nc ≤ N) {x : BitVec 64} {n : Nat} (hx : ReadIn m0 x n N (wsOf m0)) :
+    {Nc : Nat} (hle : F + Nc ≤ N) {x : BitVec 64} {n : Nat} (hx : ReadIn m0 x n N (wsOf m0)) :
     ReadIn d x n Nc (wsOf m0) :=
   ⟨⟨Mapped.keeps hx.1.1 fr.frame.kept, hx.1.2⟩, (ctx h N_ge).apart (at_call h fr) hle hx.2.1, hx.2.2⟩
 
@@ -187,17 +187,17 @@ theorem tstate_keep (h : PublicInputPhasePre a s L pub cs m0) {d d' : DataMem}
   · exact c.out_not_t ho hq'
 
 /-- **A local of the frame from offset `8`** as an output of a callee at the frame's base. -/
-theorem local_out (h : PublicInputPhasePre a s L pub cs m0) {d : MachineData} (hat : At m0 608 d)
-    {Nc : Nat} (hle : 608 + Nc ≤ N) {o n : Nat} (ho : 8 ≤ o) (hon : o + n ≤ 608) :
+theorem local_out (h : PublicInputPhasePre a s L pub cs m0) {d : MachineData} (hat : At m0 F d)
+    {Nc : Nat} (hle : F + Nc ≤ N) {o n : Nat} (ho : 8 ≤ o) (hon : o + n ≤ F) :
     OutOk d (reg m0 .rdi) a (off (fb m0) o) n Nc :=
   (ctx h N_ge).outOk_frame hat hle ho hon
 
 /-- **A local kept** across a callee's changes in its stack and elsewhere. -/
 theorem local_keep (h : PublicInputPhasePre a s L pub cs m0) {d d' : MachineData}
-    (hat : At m0 608 d) {Nc : Nat} (hle : 608 + Nc ≤ N) {R : BitVec 64 → Prop}
+    (hat : At m0 F d) {Nc : Nat} (hle : F + Nc ≤ N) {R : BitVec 64 → Prop}
     (hs : NativeRustcVm.SameOutside d.dmem d'.dmem
       (fun q ↦ NativeRustcVm.InRange (stackBelow d Nc) Nc q ∨ R q)) {o n : Nat} (ho : 8 ≤ o)
-    (hon : o + n ≤ 608) (hR : ∀ q, R q → ¬NativeRustcVm.InRange (off (fb m0) o) n q) :
+    (hon : o + n ≤ F) (hR : ∀ q, R q → ¬NativeRustcVm.InRange (off (fb m0) o) n q) :
     ∀ j < n, d'.dmem.get? (off (fb m0) o + BitVec.ofNat 64 j) =
       d.dmem.get? (off (fb m0) o + BitVec.ofNat 64 j) := by
   have hO := local_out h hat hle ho hon
@@ -210,12 +210,12 @@ theorem local_keep (h : PublicInputPhasePre a s L pub cs m0) {d d' : MachineData
 
 /-- The frame below its return address is in the stack. -/
 theorem frame_in (h : PublicInputPhasePre a s L pub cs m0) {q : BitVec 64}
-    (hq : NativeRustcVm.InRange (fb m0) 608 q) : NativeRustcVm.InRange (stackBelow m0 N) N q :=
+    (hq : NativeRustcVm.InRange (fb m0) F q) : NativeRustcVm.InRange (stackBelow m0 N) N q :=
   (ctx h N_ge).inRange_frame hq
 
 /-- A callee's stack is in the function's. -/
-theorem callee_in (h : PublicInputPhasePre a s L pub cs m0) {d : MachineData} (hat : At m0 608 d)
-    {Nc : Nat} (hle : 608 + Nc ≤ N) {q : BitVec 64}
+theorem callee_in (h : PublicInputPhasePre a s L pub cs m0) {d : MachineData} (hat : At m0 F d)
+    {Nc : Nat} (hle : F + Nc ≤ N) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (stackBelow d Nc) Nc q) :
     NativeRustcVm.InRange (stackBelow m0 N) N q :=
   ((ctx h N_ge).inRange_callee hat hle hq).1
@@ -223,15 +223,26 @@ theorem callee_in (h : PublicInputPhasePre a s L pub cs m0) {d : MachineData} (h
 /-- The frame's environment of a state of the frame is well formed. -/
 theorem wfF (h : PublicInputPhasePre a s L pub cs m0) {o : Nat} {d : MachineData}
     (fr : St m0 o d) {vars : Nat → BitVec 64} {ret : BitVec 64} :
-    (frameEnv m0 d 608 [] vars ret).WF :=
+    (frameEnv m0 d F [] vars ret).WF :=
   frame_wf ⟨Mapped.keeps (frame_mapped (pre_parts h).1 N_ge) fr.frame.kept,
     frame_noWrap (pre_parts h).1 N_ge⟩ (by simp) (List.pairwise_singleton _ _)
 
 /-- A state of the frame at offset `o` in its frame's environment. -/
 theorem matchF {o : Nat} {d : MachineData} (fr : St m0 o d) {vars : Nat → BitVec 64}
-    {ret : BitVec 64} : Match (frameEnv m0 d 608 [] vars ret) (stO o) d :=
+    {ret : BitVec 64} : Match (frameEnv m0 d F [] vars ret) (stO o) d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨fr.frame.sp.trans (eval_ptr0 o).symm, trivial⟩ trivial trivial
     trivial
+
+theorem locals_apart (h : PublicInputPhasePre a s L pub cs m0)
+    {o n p l : Nat} (hon : o + n ≤ F) (hpl : p + l ≤ F)
+    (hsep : o + n ≤ p ∨ p + l ≤ o) :
+    Apart (off (fb m0) o) n (off (fb m0) p) l := by
+  have hn := (ctx h N_ge).noWrap_frame
+  unfold NativeRustcVm.NoWrap at hn
+  change (fb m0).toNat + (F + 8) ≤ 2 ^ 64 at hn
+  unfold Apart
+  rw [toNat_off (by omega), toNat_off (by omega)]
+  omega
 
 end
 

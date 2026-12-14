@@ -31,22 +31,23 @@ theorem ringPsi : Spec (label NativeRustcVmArm.Vm.RingPsi.entryLabel) RingPsiPre
 
 theorem ringCoefficients :
     Spec (label NativeRustcVmArm.Vm.RingCoefficients.entryLabel) RingCoefficientsPre RingCoefficientsPost :=
-  Ring.Coeff.ringCoefficients_spec (placed_RingCoefficients hP) (ewMul hP) (ewSqIter hP)
+  Ring.Coeff.ringCoefficients_spec (placed_RingCoefficients hP) (memcpy hP) (ewMul hP)
+    (ewSqIter hP)
 
 theorem ringTarget : Spec (label NativeRustcVmArm.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost :=
-  Ring.Target.ringTarget_spec (placed_RingTarget hP) (ringPsi hP) (memcpy hP) (ewSqIter hP)
+  Ring.Target.ringTarget_spec (placed_RingTarget hP) (ringPsi hP) (ewSqIter hP)
     (polyEval hP) (ewMul hP)
 
-theorem ringSwitch : ∀ a s point,
-    Spec (label NativeRustcVmArm.Vm.RingSwitch.entryLabel) (RingSwitchPre a s) (RingSwitchPost a s point) :=
-  Ring.Switch.ringSwitch_spec (placed_RingSwitch hP) (grind hP) (sampleChallenges hP)
+theorem ringSwitch : ∀ a s,
+    Spec (label NativeRustcVmArm.Vm.RingSwitch.entryLabel) (RingSwitchPre a s) (RingSwitchPost a s) :=
+  Ring.Switch.ringSwitch_spec (placed_RingSwitch hP) (memset hP) (sampleChallenges hP)
     (ringCoefficients hP) (ringTarget hP)
 
 theorem columnWeight : Spec (label NativeRustcVmArm.Vm.ColumnWeight.entryLabel) ColumnWeightPre ColumnWeightPost :=
   Ring.Column.columnWeight_spec (placed_ColumnWeight hP) (stackPoint hP) (eqEval hP)
 
 theorem ringWeight : Spec (label NativeRustcVmArm.Vm.RingWeight.entryLabel) RingWeightPre RingWeightPost :=
-  Ring.Weight.ringWeight_spec (placed_RingWeight hP) (ewMul hP) (ewSquare hP)
+  Ring.Weight.ringWeight_spec (placed_RingWeight hP) (ewMul hP) (ewSquare hP) (memset hP)
 
 theorem ringClaimWeight :
     Spec (label NativeRustcVmArm.Vm.RingClaimWeight.entryLabel) RingClaimWeightPre RingClaimWeightPost :=

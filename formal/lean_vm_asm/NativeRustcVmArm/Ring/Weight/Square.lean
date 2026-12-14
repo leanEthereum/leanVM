@@ -1,59 +1,62 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.EWMul.Names
 public import NativeRustcVmArm.Code.Vm.EWSquare.Names
 public import NativeRustcVmArm.Ring.Weight.Step
 
-/-!
-# `ring_weight`: the powers squared
-
-After each coefficient's product the powers are squared in place, one per turn of a two-block
-loop: a block loading the power at register `p` and calling `EW::square` (`b17`, `b23`), one
-storing the square and stepping `p` (`b18`, `b24`); both checked by `decide` on their literal
-results (`sqA`, `sqB`). `SqI`: the first `j` powers squared, the callee-saved registers but `p`
-as at the loop's start (`ref`); `sqLoop`: all squared (`SqDone`).
--/
+/-! Both nonempty coefficient loops square the powers in place, using the same scratch slot. -/
 
 namespace NativeRustcVmArm.Ring.Weight
 
-open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Ring
-open NativeRustcVmArm.Arrays (calleeRegs mem_calleeRegs)
+open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVmArm.Vm.RingWeight
+open NativeRustcVmArm.Arrays (after calleeRegs mem_calleeRegs)
+open NativeRustcVm (EWAt)
+
+set_option linter.concreteInstances false
 
 @[expose] public section
 
-/-- The loading block: no write, SP kept, the power in X0, X1, the callee-saved
-registers kept. -/
-def sqA (p : XReg) (S : SState) : Bool :=
-  S.mem.isEmpty && S.sp == .sp && S.reg .X0 == some (.load 0 0 8) &&
-    S.reg .X1 == some (.load 0 8 8) &&
-    calleeRegs.all fun r ↦ ((sqS p).reg r).isSome && S.reg r == (sqS p).reg r
+abbrev SquareSpec [Host] := Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost
 
-/-- The storing block: X0, X1 stored at the power, nothing else written, SP kept, `p` the next
-power, the other callee-saved registers kept. -/
-def sqB (p : XReg) (S : SState) : Bool :=
-  (List.range 8).all (fun i ↦ findWrite 0 (0 + i) S.mem == some (.reg .X0, i) &&
-      findWrite 0 (8 + i) S.mem == some (.reg .X1, i)) &&
-    S.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 16)) && S.sp == .sp &&
-    S.reg p == some (.ptr 0 16) &&
-    calleeRegs.all fun r ↦ r == p || (((sqS p).reg r).isSome && S.reg r == (sqS p).reg r)
+/-- The non-loop registers, including the total and the coefficient index, are preserved. -/
+def Stable (p t : XReg) (m ref : MachineData) : Prop :=
+  ∀ r ∈ calleeRegs, r ≠ p → r ≠ t → r ≠ .X25 → m.regs.getXReg r = ref.regs.getXReg r
 
-/-- **The squares' loop, turn `j`**: powers `l < j` squared, the others `P`'s; `p` at power `j`;
-the callee-saved registers but `p` as in `ref`. -/
-structure SqI (m0 : MachineData) (p : XReg) (P : Array EW) (ref : MachineData) (j : Nat)
-    (m : MachineData) : Prop where
+structure SqI (m0 : MachineData) (p t : XReg) (P : Array EW) (ref : MachineData)
+    (i : Nat) (m : MachineData) : Prop where
   fr : WFr m0 m
-  lt : j < nR m0
-  ptr : (m.regs.getXReg p).toBitVec = slotA m0 j
-  regs : ∀ r ∈ calleeRegs, r ≠ p → m.regs.getXReg r = ref.regs.getXReg r
-  done : ∀ l < j, NativeRustcVm.EWAt m.dmem (slotA m0 l) (P.getD l 0).square
-  todo : ∀ l, j ≤ l → l < nR m0 → NativeRustcVm.EWAt m.dmem (slotA m0 l) (P.getD l 0)
+  args : Meta m0 m
+  stable : Stable p t m ref
+  ptr : (m.regs.getXReg p).toBitVec = slotA m0 i
+  count : m.regs.X25.toBitVec = BitVec.ofNat 64 (24*(nR m0-i))
+  powers : PowAt m0 m.dmem (fun j ↦ if j < i then (P.getD j 0).square else P.getD j 0)
 
-/-- **The powers squared.** -/
-structure SqDone (m0 : MachineData) (p : XReg) (P : Array EW) (ref : MachineData)
-    (m : MachineData) : Prop where
-  fr : WFr m0 m
-  regs : ∀ r ∈ calleeRegs, r ≠ p → m.regs.getXReg r = ref.regs.getXReg r
-  sq : ∀ l < nR m0, NativeRustcVm.EWAt m.dmem (slotA m0 l) (P.getD l 0).square
+/-- What the two symbolic blocks differ in: their power register, temporary, and loop label. -/
+structure SqCode [Host] (p t : XReg) (a b : Nat) (l : Label) where
+  prep : List Directive
+  store : List Directive
+  prepAt : prep.IsInfixAt Host.prog a
+  storeAt : store.IsInfixAt Host.prog b
+  next : Host.addrOf (a+prep.length) = Host.addrOf b
+  loop : Labels.label l = Host.addrOf a
+  hprep : exec prep frameS = some (after prep frameS, .call NativeRustcVmArm.Vm.EWSquare.entryLabel)
+  hstore : exec store (sqRetS p) = some (after store (sqRetS p),
+    .cond (.not (.cmp .eq .W64 (.reg .X25) (.lit 24))) l)
+  ptr0 : (after prep frameS).reg .X0 = some (.ptr 0 928)
+  ptr1 : (after prep frameS).reg .X1 = some (.reg p)
+  temp : (after prep frameS).reg t = some (.bin .add .W64 (.reg p) (.lit 24))
+  keepP : (after prep frameS).reg p = some (.reg p)
+  keepN : (after prep frameS).reg .X25 = some (.reg .X25)
+  prepMem : (after prep frameS).mem = []
+  prepSP : (after prep frameS).sp = .ptr 0 0
+  storeSP : (after store (sqRetS p)).sp = .ptr 0 (-912)
+  ptrNext : (after store (sqRetS p)).reg p = some (.reg t)
+  countNext : (after store (sqRetS p)).reg .X25 = some (.bin .sub .W64 (.reg .X25) (.lit 24))
+  writes : ∀ w ∈ (after store (sqRetS p)).mem, w.r = 1 ∧ w.off+w.n ≤ 24
+  w0 : ∀ i < 8, findWrite 1 (0+i) (after store (sqRetS p)).mem = some (.load 0 16 8,i)
+  w1 : ∀ i < 8, findWrite 1 (8+i) (after store (sqRetS p)).mem = some (.load 0 24 8,i)
+  w2 : ∀ i < 8, findWrite 1 (16+i) (after store (sqRetS p)).mem = some (.load 0 32 8,i)
+  keep : ∀ r ∈ calleeRegs, r ≠ p → r ≠ t → r ≠ .X25 →
+    (after prep frameS).reg r = some (.reg r) ∧ (after store (sqRetS p)).reg r = some (.reg r)
 
 end
 
@@ -61,173 +64,155 @@ public section
 
 variable {m0 : MachineData}
 
-theorem calleeRegs_cs : ∀ r ∈ calleeRegs, calleeSaved r = true := by decide
-
-theorem slotA_toNat (h : RingWeightPre m0) {j : Nat} (hj : j ≤ 36) :
-    (slotA m0 j).toNat = m0.regs.SP.toNat - 688 + 16 + 16 * j := by
-  rw [frame_toNat h (by omega)]
+/-- The symbolic scratch-region SP is 912 bytes below that region's base. -/
+theorem scratchSP {m : MachineData} (hf : WFr m0 m) :
+    m.regs.SP.toBitVec = atF m0 912 + BitVec.ofInt 64 (-912) := by
+  rw [hf.sp]
+  change fb m0 = fb m0 + 912#64 + BitVec.ofInt 64 (-912)
+  rw [BitVec.add_assoc]
+  exact (BitVec.add_zero _).symm
+theorem scratchAlign (h : RingWeightPre m0) : (atF m0 912).toNat % 16 = 0 := by
+  rw [frame_toNat h (by decide)]
+  have := h.1.1
+  have hn := hN h
+  rw [stack_eq] at hn
   omega
-
-theorem slot_win (h : RingWeightPre m0) {m : MachineData} (hfr : WFr m0 m) {j : Nat}
-    (hj : j < nR m0) : (Env.ofMachine m [(slotA m0 j, 16)]).WF :=
-  win_wf1 (frame_win h hfr (by have := n36 h; omega) (by decide))
-
-theorem slot_apart (h : RingWeightPre m0) {j l : Nat} (hj : j < 36) (hl : l < 36) (hjl : l ≠ j) :
-    (slotA m0 l).toNat + 16 ≤ (slotA m0 j).toNat ∨ (slotA m0 j).toNat + 16 ≤ (slotA m0 l).toNat := by
-  rw [slotA_toNat h (by omega), slotA_toNat h (by omega)]
+theorem scratchApart (h : RingWeightPre m0) {i : Nat} (hi : i < nR m0) :
+    Apart (atF m0 912) 80 (slotA m0 i) 24 := by
+  have hn := n36 h
+  unfold Apart
+  rw [frame_toNat h (o := 912) (by decide), frame_toNat h (o := 40+24*i) (by omega)]
   omega
-
-theorem slot_nw (h : RingWeightPre m0) {l : Nat} (hl : l < 36) : (slotA m0 l).toNat + 16 ≤ 2 ^ 64 := by
-  rw [slotA_toNat h (by omega)]
-  have := m0.regs.SP.toNat_lt
-  omega
-
-theorem slot_next {j : Nat} : slotA m0 j + BitVec.ofInt 64 16 = slotA m0 (j + 1) := by
-  rw [show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 from rfl, addr_eq (z := 16 + 16 * (j + 1)) (by omega)]
-
-theorem slot_eq_iff (h : RingWeightPre m0) {j n : Nat} (hj : j ≤ 36) (hn : n ≤ 36) :
-    slotA m0 j = slotA m0 n ↔ j = n := by
-  constructor
-  · intro e
-    have := congrArg BitVec.toNat e
-    rw [slotA_toNat h hj, slotA_toNat h hn] at this
-    have := hN h
-    rw [stack_eq] at this
-    omega
-  · rintro rfl; rfl
-
-section
-variable [Labels]
-
-theorem reg_keep {env : Env} {S0 S : SState} {m m' : MachineData} (hm0 : Match env S0 m)
-    (hm : Match env S m') {r : XReg} (h : (S0.reg r).isSome = true ∧ S.reg r = S0.reg r) :
-    m'.regs.getXReg r = m.regs.getXReg r := by
-  obtain ⟨hs, he⟩ := h
-  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hs
-  exact Match.reg_eq hm0 hm hv (he.trans hv)
-
-theorem sqS_match {m : MachineData} {p : XReg} {j : Nat}
-    (hp : (m.regs.getXReg p).toBitVec = slotA m0 j) :
-    Match (Env.ofMachine m [(slotA m0 j, 16)]) (sqS p) m :=
-  match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
-    ⟨by
-      show _ = slotA m0 j + BitVec.ofInt 64 (0 : Nat)
-      rw [ofInt_lit, NativeRustcVm.addr_add_zero, hp], trivial⟩
-    trivial trivial trivial
-
-end
 
 variable [Host]
 
-/-- **A turn of the squares' loop.** -/
-theorem sqTurn (h : RingWeightPre m0) (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
-    {p : XReg} (hpc : calleeSaved p = true) {P : Array EW} {ref : MachineData}
-    (href : (ref.regs.getXReg .X22).toBitVec = slotA m0 (nR m0)) (hp22 : p ≠ .X22)
-    {iA iB : Nat} {dA dB : List Directive} {SA SB : SState} {L : Label}
-    (hkA : dA.IsInfixAt Host.prog iA) (hrA : exec dA (sqS p) = some (SA, .call NativeRustcVmArm.Vm.EWSquare.entryLabel))
-    (hA : sqA p SA = true) (hiB : iA + dA.length = iB) (hkB : dB.IsInfixAt Host.prog iB)
-    (hrB : exec dB (sqS p) = some (SB, .cond (.not (.cmp .eq .W64 (.ptr 0 16) (.reg .X22))) L))
-    (hB : sqB p SB = true) (hL : Labels.label L = Host.addrOf iA) {j : Nat} {m : MachineData}
-    (hI : SqI m0 p P ref j m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf iA ∧ ∃ j', SqI m0 p P ref j' st.data ∧
-        nR m0 - j' < nR m0 - j) ∨
-      (st.pc = Host.addrOf (iB + dB.length) ∧ SqDone m0 p P ref st.data)) ⟨m, Host.addrOf iA⟩ := by
+private theorem keepSq (h : RingWeightPre m0) (hsq : SquareSpec)
+    {p t : XReg} (hp : calleeSaved p = true) (ht : calleeSaved t = true)
+    (h20p : (.X20 : XReg) ≠ p) (h20t : (.X20 : XReg) ≠ t)
+    {a b : Nat} {l : Label} (code : SqCode p t a b l)
+    {P : Array EW} {ref : MachineData} {R : MachineState → Prop}
+    (cont : ∀ m, WFr m0 m → Meta m0 m → Stable p t m ref →
+      PowAt m0 m.dmem (fun j ↦ (P.getD j 0).square) →
+      Eventually (step1 Host.exe) R ⟨m, Host.addrOf (b+code.store.length)⟩)
+    (i : Nat) (m : MachineData) (hi : i < nR m0) (hI : SqI m0 p t P ref i m) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf a⟩ := by
   have hn := n36 h
-  have hj := hI.lt
-  have hpr : p ∈ calleeRegs := mem_calleeRegs hpc
-  simp only [sqA, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff, List.all_eq_true] at hA
-  obtain ⟨⟨⟨⟨hAm, hAsp⟩, hA0⟩, hA1⟩, hAc⟩ := hA
-  simp only [sqB, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range,
-    Bool.or_eq_true] at hB
-  obtain ⟨⟨⟨⟨hBw, hBm⟩, hBsp⟩, hBp⟩, hBc⟩ := hB
-  have hwf := slot_win h hI.fr hj
-  have hm := sqS_match hI.ptr
-  have hx : NativeRustcVm.ewOf m.dmem (slotA m0 j) = P.getD j 0 :=
-    NativeRustcVm.ewOf_of_ewAt (hI.todo j (le_refl _) hj)
-  refine squareStep h hsq hkA hrA hI.fr hm hwf hAm hAsp fun st m2 hm1 hfr1 hfr2 hq hcs ↦ ?_
-  rw [hiB]
-  have hd1 : st.dmem = m.dmem := hm1.dmem_eq hwf hAm
-  have e0 : st.regs.getXReg .X0 = (P.getD j 0).c0 := reg_of hm1 hA0 (by
-    rw [load_c0 rfl 0, NativeRustcVm.addr_add_zero, hx])
-  have e1 : st.regs.getXReg .X1 = (P.getD j 0).c1 := reg_of hm1 hA1 (by
-    rw [show (8 : Nat) = 0 + 8 from rfl, load_c1 rfl 0, NativeRustcVm.addr_add_zero, hx])
-  have hsqv : (⟨m2.regs.X0, m2.regs.X1⟩ : EW) = (P.getD j 0).square := by
-    rw [hq.1, hq.2.1]
-    show EW.square ⟨st.regs.getXReg .X0, st.regs.getXReg .X1⟩ = _
-    rw [e0, e1]
-  have hreg2 : ∀ r ∈ calleeRegs, m2.regs.getXReg r = m.regs.getXReg r := fun r hr ↦ by
-    rw [hcs r (calleeRegs_cs r hr)]
-    exact reg_keep hm hm1 (hAc r hr)
-  have hm2 := sqS_match (m := m2) (p := p) (j := j) (by rw [hreg2 p hpr]; exact hI.ptr)
-  have hwf2 := slot_win h hfr2 hj
-  refine exec_then hkB hrB hwf2 hm2 fun st3 hm3 hpc3 ↦ ?_
-  have hW : ∀ w ∈ SB.mem, w.r = 0 ∧ w.off + w.n ≤ 16 := fun w hw ↦ by
-    have := hBm w hw
-    simp only [decide_eq_true_eq] at this
-    exact this
-  have hfr3 : WFr m0 st3.data :=
-    frWin h hfr2 hm2 hm3 hwf2 hBsp (r := 0) rfl (by omega) (by omega) hW
-  have hreg3 : ∀ r ∈ calleeRegs, r ≠ p → st3.data.regs.getXReg r = ref.regs.getXReg r := by
-    intro r hr hrp
-    have := hBc r hr
-    rcases this with hrp' | hk
-    · exact absurd (XReg.eq_of_beq hrp') hrp
-    · rw [reg_keep hm2 hm3 hk, hreg2 r hr]
-      exact hI.regs r hr hrp
-  have hj' : NativeRustcVm.EWAt st3.data.dmem (slotA m0 j) (P.getD j 0).square := by
-    have := ew_write hm3 (r := 0) (o := 0) (b := slotA m0 j) (sz := 16) rfl (by omega)
-      (v0 := .reg .X0) (v1 := .reg .X1) (fun i hi ↦ (hBw i hi).1) (fun i hi ↦ (hBw i hi).2)
-    simp only [Sym.eval, Env.ofMachine_regs, UInt64.ofBitVec_toBitVec,
-      NativeRustcVm.addr_add_zero] at this
-    rw [← hsqv]
-    exact this
-  have keep : ∀ l, l < nR m0 → l ≠ j → ∀ x, NativeRustcVm.EWAt m.dmem (slotA m0 l) x →
-      NativeRustcVm.EWAt st3.data.dmem (slotA m0 l) x := fun l hl hlj x hx ↦ by
-    have hx2 := ew_callSq h hfr1 hq (o := 16 + 16 * l) (by omega) (by rw [hd1]; exact hx)
-    exact ew_keep hm3 hwf2 (r := 0) rfl hW hx2 (slot_nw h (by omega))
-      (slot_apart h (by omega) (by omega) hlj)
-  have hptr3 : (st3.data.regs.getXReg p).toBitVec = slotA m0 (j + 1) := by
-    rw [reg_bv hm3 hBp rfl]
-    exact slot_next
-  simp only [PcOk] at hpc3
-  have hc := NativeRustcVmArm.Arrays.pc_cond hpc3
-  have h22 : (m2.regs.getXReg .X22).toBitVec = slotA m0 (nR m0) := by
-    rw [hreg2 .X22 (by simp [calleeRegs]), hI.regs .X22 (by simp [calleeRegs]) (Ne.symm hp22)]
-    exact href
-  have he : (SBool.not (SBool.cmp .eq .W64 (.ptr 0 16) (.reg .X22))).eval
-      (Env.ofMachine m2 [(slotA m0 j, 16)]) = true ↔ j + 1 ≠ nR m0 := by
-    simp only [SBool.eval, CmpOp.apply, Sym.eval, Env.ofMachine_regs, Sym.low_W64,
-      Bool.not_eq_true', Bool.eq_false_iff, ne_eq, beq_iff_eq]
-    rw [show (Env.ofMachine m2 [(slotA m0 j, 16)]).base 0 = slotA m0 j from rfl, slot_next, h22,
-      slot_eq_iff h (by omega) (by omega)]
-  by_cases hlast : j + 1 = nR m0
-  · refine .done _ (.inr ⟨hc.2 (fun e ↦ he.mp e hlast), hfr3, hreg3, fun l hl ↦ ?_⟩)
-    by_cases hlj : l = j
-    · subst hlj; exact hj'
-    · exact keep l hl hlj _ (hI.done l (by omega))
-  · refine .done _ (.inl ⟨(hc.1 (he.mpr hlast)).trans hL, j + 1, ⟨hfr3, by omega, hptr3, hreg3,
-      fun l hl ↦ ?_, fun l hl1 hl2 ↦ keep l hl2 (by omega) _ (hI.todo l (by omega) hl2)⟩, by omega⟩)
-    by_cases hlj : l = j
-    · subst hlj; exact hj'
-    · exact keep l (by omega) hlj _ (hI.done l (by omega))
+  have hm := match_frame h hI.fr
+  have hwf := wf_frame h hI.fr
+  refine exec_then code.prepAt code.hprep hwf hm fun st hm' hpc ↦ ?_
+  have hf := hI.fr.ofBlock hm hm' hwf rfl code.prepMem code.prepSP (fun _ hr ↦ False.elim (List.not_mem_nil hr))
+  have hd : st.data.dmem = m.dmem := hm'.dmem_eq hwf code.prepMem
+  have e0 : st.data.regs.X0.toBitVec = atF m0 928 := by
+    change (st.data.regs.getXReg .X0).toBitVec = _
+    rw [hm'.regs .X0 (.ptr 0 928) code.ptr0]
+    rfl
+  have e1 : st.data.regs.X1.toBitVec = slotA m0 i := by
+    change (st.data.regs.getXReg .X1).toBitVec = _
+    rw [hm'.regs .X1 (.reg p) code.ptr1]
+    exact hI.ptr
+  have hpre : EWSquarePre st.data := by
+    unfold EWSquarePre; rw [e0,e1]
+    refine ⟨hf.stackOk h.1 (by decide) (by decide), frame_win h hf (by decide) (by decide),
+      apartCall h hf (by decide) (by decide), frame_win h hf (by omega) (by decide),
+      apartCall h hf (by omega) (by decide)⟩
+  refine Fr.leafIn hf (hN h) (N' := ewSquareStack) (lo := 928) (n := 24) (by decide) (by decide)
+    keep_nil (by decide) (fun _ h ↦ h.elim) hsq hpc hpre ?_ fun m2 hf2 hq hs ↦ ?_
+  · intro _ hq
+    refine ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun _ hq ↦ hq.elim ?_ Or.inl, hq.2.2⟩
+    intro hq
+    right; left
+    change InRange (atF m0 928) 24 _
+    rwa [← e0]
+  rw [code.next]
+  have hs2 : FrameSame m0 st.data.dmem m2.dmem 928 952 := callSame h hf (by decide) (by decide) (e0 ▸ hq.2.1)
+  have hsqv : EWAt m2.dmem (atF m0 928) (P.getD i 0).square := by
+    rw [← e0]
+    apply hq.1
+    rw [e1,hd]
+    simpa only [ite_eq_right (Nat.lt_irrefl i)] using hI.powers i hi
+  have hp2 : (m2.regs.getXReg p).toBitVec = slotA m0 i := by
+    rw [hs p hp, hm'.regs p _ code.keepP]; exact hI.ptr
+  have ht2 : (m2.regs.getXReg t).toBitVec = slotA m0 (i+1) := by
+    rw [hs t ht, hm'.regs t _ code.temp]
+    simp only [Sym.eval,eval_add,Env.ofMachine_regs,hI.ptr]
+    exact slot_next i
+  have hn2 : m2.regs.X25.toBitVec = BitVec.ofNat 64 (24*(nR m0-i)) := by
+    change (m2.regs.getXReg .X25).toBitVec = _
+    rw [hs .X25 rfl, hm'.regs .X25 _ code.keepN]; exact hI.count
+  let rs := [(atF m0 912,80),(slotA m0 i,24)]
+  have hwf2 : (Env.ofMachine m2 rs).WF := win_wf2
+    (frame_win h hf2 (by decide) (by decide)) (frame_win h hf2 (by omega) (by decide)) (scratchApart h hi)
+  have hm2 : Match (Env.ofMachine m2 rs) (sqRetS p) m2 :=
+    match_ofMachine ⟨rfl,fun _ ↦ scratchAlign h,rfl,nofun,trivial⟩ (scratchSP hf2)
+      ⟨by change _ = slotA m0 i + 0#64; rw [BitVec.add_zero]; exact hp2,trivial⟩ trivial trivial trivial
+  refine exec_then code.storeAt code.hstore hwf2 hm2 fun st3 hm3 hpc3 ↦ ?_
+  have hfr3 : WFr m0 st3.data := blockFr h hf2 hm2 hm3 hwf2 code.storeSP (r := 1) (lo := 40+24*i)
+    rfl (by omega) (fun p hp ↦ by
+      have := (by decide : ∀ p ∈ slots, p.1 + 8 ≤ 40 ∨ 992 ≤ p.1) p hp
+      omega) code.writes
+  have hsm := blockSame h hm3 hwf2 (r := 1) (lo := 40+24*i) rfl (by omega) code.writes
+  have hargs : Meta m0 st3.data := by
+    have e20 := code.keep .X20 (mem_calleeRegs rfl) h20p h20t (by decide)
+    have h20s : st.data.regs.X20 = m.regs.X20 := reg_of hm' e20.1 rfl
+    have h20t' : st3.data.regs.X20 = m2.regs.X20 := reg_of hm3 e20.2 rfl
+    have h20c : m2.regs.X20 = st.data.regs.X20 := hs .X20 rfl
+    have hm' : Meta m0 st.data := ⟨h20s.trans hI.args.x20, hd.symm ▸ hI.args.bytes, hd.symm ▸ hI.args.count⟩
+    exact ((hm'.frame h20c hs2 (by decide)).frame h20t' hsm (by omega))
+  have hst : Stable p t st3.data ref := by
+    intro r hr hrp hrt hrN
+    obtain ⟨ha,hb⟩ := code.keep r hr hrp hrt hrN
+    have hcs : calleeSaved r = true := by
+      simp only [calleeRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+    rw [reg_of hm3 hb (w := m2.regs.getXReg r) rfl, hs r hcs, reg_of hm' ha (w := m.regs.getXReg r) rfl]
+    exact hI.stable r hr hrp hrt hrN
+  have hnew : EWAt st3.data.dmem (slotA m0 i) (P.getD i 0).square := by
+    have hx : NativeRustcVm.ewOf m2.dmem (atF m0 912 + BitVec.ofNat 64 16) = (P.getD i 0).square := by
+      rw [atF_add]; exact NativeRustcVm.ewOf_of_ewAt hsqv
+    have := ew_copy hm3 (r := 1) (o := 0) (s := 0) (p := 16) rfl rfl (by decide) code.w0 code.w1 code.w2 hx
+    simpa only [NativeRustcVm.addr_add_zero] using this
+  have hpow : PowAt m0 st3.data.dmem (fun j ↦ if j < i+1 then (P.getD j 0).square else P.getD j 0) := by
+    intro j hj
+    by_cases hji : j = i
+    · subst j; simpa using hnew
+    · have hJ := hI.powers j hj
+      have he : j < i+1 ↔ j < i := by omega
+      simp only [he]
+      have hx : EWAt st.data.dmem (slotA m0 j) (if j<i then (P.getD j 0).square else P.getD j 0) := hd.symm ▸ hJ
+      exact hsm.ew (hs2.ew hx (by omega) (.inl (by omega))) (by omega) (by omega)
+  have hc : (SBool.not (.cmp .eq .W64 (.reg .X25) (.lit 24))).eval (Env.ofMachine m2 rs) =
+      decide (i+1 ≠ nR m0) := by
+    simp only [SBool.eval,CmpOp.apply,low_W64,Sym.eval,Env.ofMachine_regs]
+    change Bool.not (m2.regs.X25.toBitVec == BitVec.ofNat 64 24) = _
+    rw [hn2, beq_nat (by omega) (by decide)]
+    by_cases he : i+1 = nR m0 <;> simp [he, show 24*(nR m0-i) = 24 ↔ i+1 = nR m0 by omega]
+  simp only [PcOk,hc,decide_eq_true_eq] at hpc3
+  by_cases hd' : i+1 = nR m0
+  · rw [ite_eq_right (not_not_intro hd')] at hpc3
+    exact at_pc hpc3 (cont _ hfr3 hargs hst (fun j hj ↦ by simpa [hd',hj] using hpow j hj))
+  · rw [ite_eq_left hd',code.loop] at hpc3
+    refine at_pc hpc3 (keepSq h hsq hp ht h20p h20t code cont (i+1) st3.data (by omega)
+      ⟨hfr3,hargs,hst,(hm3.regs _ _ code.ptrNext).trans ht2,?_ ,hpow⟩)
+    change (st3.data.regs.getXReg .X25).toBitVec = _
+    rw [hm3.regs _ _ code.countNext]
+    simp only [Sym.eval,eval_sub,Env.ofMachine_regs]
+    change m2.regs.X25.toBitVec - BitVec.ofNat 64 24 = _
+    rw [hn2,subNat (by omega) (by omega),show 24*(nR m0-i)-24 = 24*(nR m0-(i+1)) by omega]
+termination_by nR m0-i
 
-/-- **The squares' loop.** -/
-theorem sqLoop (h : RingWeightPre m0) (hsq : Spec (Labels.label NativeRustcVmArm.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
-    {p : XReg} (hpc : calleeSaved p = true) {P : Array EW} {ref : MachineData}
-    (href : (ref.regs.getXReg .X22).toBitVec = slotA m0 (nR m0)) (hp22 : p ≠ .X22)
-    {iA iB : Nat} {dA dB : List Directive} {SA SB : SState} {L : Label}
-    (hkA : dA.IsInfixAt Host.prog iA) (hrA : exec dA (sqS p) = some (SA, .call NativeRustcVmArm.Vm.EWSquare.entryLabel))
-    (hA : sqA p SA = true) (hiB : iA + dA.length = iB) (hkB : dB.IsInfixAt Host.prog iB)
-    (hrB : exec dB (sqS p) = some (SB, .cond (.not (.cmp .eq .W64 (.ptr 0 16) (.reg .X22))) L))
-    (hB : sqB p SB = true) (hL : Labels.label L = Host.addrOf iA) {m : MachineData}
-    (hI : SqI m0 p P ref 0 m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (iB + dB.length) ∧
-      SqDone m0 p P ref st.data) ⟨m, Host.addrOf iA⟩ :=
-  Sym.loop (I := fun n st ↦ st.pc = Host.addrOf iA ∧ ∃ j, n = nR m0 - j ∧ SqI m0 p P ref j st.data)
-    (fun _ _ ⟨hpc', _, hn, hI⟩ ↦ at_pc hpc' ((sqTurn h hsq hpc href hp22 hkA hrA hA hiB hkB hrB
-      hB hL hI).mono fun _ h' ↦ h'.elim (fun ⟨hp', j', hI', hlt⟩ ↦ .inr ⟨_, hn ▸ hlt, hp', j',
-        rfl, hI'⟩) .inl))
-    ⟨rfl, 0, rfl, hI⟩
+/-- Square the entire power array, preserving the outer loop's registers. -/
+theorem squareLoop (h : RingWeightPre m0) (hsq : SquareSpec) {p t : XReg}
+    (hp : calleeSaved p = true) (ht : calleeSaved t = true)
+    (h20p : (.X20 : XReg) ≠ p) (h20t : (.X20 : XReg) ≠ t)
+    {a b : Nat} {l : Label} (code : SqCode p t a b l)
+    {P : Array EW} {R : MachineState → Prop} {m : MachineData} (hf : WFr m0 m) (hm : Meta m0 m)
+    (hr : 0 < nR m0) (hptr : (m.regs.getXReg p).toBitVec = slotA m0 0)
+    (hcount : m.regs.X25.toBitVec = BitVec.ofNat 64 (24*nR m0)) (hpow : PowAt m0 m.dmem (P.getD · 0))
+    (cont : ∀ m', WFr m0 m' → Meta m0 m' → Stable p t m' m → PowAt m0 m'.dmem (fun j ↦ (P.getD j 0).square) →
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (b+code.store.length)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf a⟩ :=
+  keepSq h hsq hp ht h20p h20t code cont 0 m hr
+    ⟨hf,hm,fun _ _ _ _ _ ↦ rfl,hptr,hcount,fun j hj ↦ by simpa using hpow j hj⟩
 
 end
 

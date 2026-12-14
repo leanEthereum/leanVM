@@ -57,30 +57,30 @@ wrapping, apart from each other where the function needs it. -/
 structure Lay (m0 : MachineData) (a : NativeRustcVm.Region) : Prop where
   sp : 1184 ≤ (rspOf m0).toNat
   sp8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64
-  nwT : (tQ m0).toNat + 688 ≤ 2 ^ 64
+  nwT : (tQ m0).toNat + 728 ≤ 2 ^ 64
   nwO : (outQ m0).toNat + 48 ≤ 2 ^ 64
-  nwM : (mwQ m0).toNat + 20240 ≤ 2 ^ 64
+  nwM : (mwQ m0).toNat + 19888 ≤ 2 ^ 64
   nwA : a.addr.toNat + a.size ≤ 2 ^ 64
   nwP : (posQ m0).toNat + 8 * nQ m0 ≤ 2 ^ 64
   nwRc : rcAddr.toNat + 192 ≤ 2 ^ 64
-  sT : (tQ m0).toNat + 688 ≤ (rspOf m0).toNat - 1184 ∨ (rspOf m0).toNat + 8 ≤ (tQ m0).toNat
+  sT : (tQ m0).toNat + 728 ≤ (rspOf m0).toNat - 1184 ∨ (rspOf m0).toNat + 8 ≤ (tQ m0).toNat
   sO : (outQ m0).toNat + 48 ≤ (rspOf m0).toNat - 1184 ∨ (rspOf m0).toNat + 8 ≤ (outQ m0).toNat
-  sM : (mwQ m0).toNat + 20240 ≤ (rspOf m0).toNat - 1184 ∨ (rspOf m0).toNat + 8 ≤ (mwQ m0).toNat
+  sM : (mwQ m0).toNat + 19888 ≤ (rspOf m0).toNat - 1184 ∨ (rspOf m0).toNat + 8 ≤ (mwQ m0).toNat
   sA : a.addr.toNat + a.size ≤ (rspOf m0).toNat - 1184 ∨ (rspOf m0).toNat + 8 ≤ a.addr.toNat
   sP : (posQ m0).toNat + 8 * nQ m0 ≤ (rspOf m0).toNat - 1184 ∨
     (rspOf m0).toNat + 8 ≤ (posQ m0).toNat
   sRc : rcAddr.toNat + 192 ≤ (rspOf m0).toNat - 1184 ∨ (rspOf m0).toNat + 8 ≤ rcAddr.toNat
-  tO : (tQ m0).toNat + 688 ≤ (outQ m0).toNat ∨ (outQ m0).toNat + 48 ≤ (tQ m0).toNat
-  tM : (tQ m0).toNat + 688 ≤ (mwQ m0).toNat ∨ (mwQ m0).toNat + 20240 ≤ (tQ m0).toNat
-  tA : (tQ m0).toNat + 688 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (tQ m0).toNat
-  tRc : (tQ m0).toNat + 688 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (tQ m0).toNat
-  oM : (outQ m0).toNat + 48 ≤ (mwQ m0).toNat ∨ (mwQ m0).toNat + 20240 ≤ (outQ m0).toNat
+  tO : (tQ m0).toNat + 728 ≤ (outQ m0).toNat ∨ (outQ m0).toNat + 48 ≤ (tQ m0).toNat
+  tM : (tQ m0).toNat + 728 ≤ (mwQ m0).toNat ∨ (mwQ m0).toNat + 19888 ≤ (tQ m0).toNat
+  tA : (tQ m0).toNat + 728 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (tQ m0).toNat
+  tRc : (tQ m0).toNat + 728 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (tQ m0).toNat
+  oM : (outQ m0).toNat + 48 ≤ (mwQ m0).toNat ∨ (mwQ m0).toNat + 19888 ≤ (outQ m0).toNat
   oA : (outQ m0).toNat + 48 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (outQ m0).toNat
   oRc : (outQ m0).toNat + 48 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (outQ m0).toNat
-  mA : (mwQ m0).toNat + 20240 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (mwQ m0).toNat
-  mRc : (mwQ m0).toNat + 20240 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (mwQ m0).toNat
+  mA : (mwQ m0).toNat + 19888 ≤ a.addr.toNat ∨ a.addr.toNat + a.size ≤ (mwQ m0).toNat
+  mRc : (mwQ m0).toNat + 19888 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (mwQ m0).toNat
   pM : (posQ m0).toNat + 8 * nQ m0 ≤ (mwQ m0).toNat ∨
-    (mwQ m0).toNat + 20240 ≤ (posQ m0).toNat
+    (mwQ m0).toNat + 19888 ≤ (posQ m0).toNat
 
 end
 
@@ -161,10 +161,10 @@ positions. -/
 theorem rows_keep {d d' : Mem 64} {r : BitVec 64} {a : NativeRustcVm.Region} {m : BitVec 64}
     {rows : RowsW} {R : BitVec 64 → Prop} (h : RowsAt d r a m rows)
     (hs : NativeRustcVm.SameOutside d d' R) (hr : r.toNat + 48 ≤ 2 ^ 64)
-    (ha : a.addr.toNat + a.size ≤ 2 ^ 64) (hm : m.toNat + 1840 ≤ 2 ^ 64)
+    (ha : a.addr.toNat + a.size ≤ 2 ^ 64) (hm : m.toNat + 1808 ≤ 2 ^ 64)
     (hR : ∀ q, R q → ¬ (r.toNat ≤ q.toNat ∧ q.toNat < r.toNat + 48) ∧
       ¬ (a.addr.toNat ≤ q.toNat ∧ q.toNat < a.addr.toNat + a.size) ∧
-      ¬ (m.toNat ≤ q.toNat ∧ q.toNat < m.toNat + 1840)) : RowsAt d' r a m rows := by
+      ¬ (m.toNat ≤ q.toNat ∧ q.toNat < m.toNat + 1808)) : RowsAt d' r a m rows := by
   have hw : ∀ o, o + 8 ≤ 48 → ∀ {w : UInt64}, NativeRustcVm.WordAt d (off r o) w →
       NativeRustcVm.WordAt d' (off r o) w := fun o ho w hw' ↦ by
     have ho' : (off r o).toNat = r.toNat + o := toNat_off (by omega)
@@ -180,7 +180,7 @@ theorem rows_keep {d d' : Mem 64} {r : BitVec 64} {a : NativeRustcVm.Region} {m 
     · intro i hi; omega
     · obtain ⟨h1, h2⟩ := hin h0
       exact bytes_keep hb hs (by omega) fun q hq h' ↦ (hR q hq).2.1 (by omega)
-  · have hl : 8 * rows.positions.toList.length ≤ 1840 := by
+  · have hl : 8 * rows.positions.toList.length ≤ 1808 := by
       have := hpos.1; unfold queryCap at this; omega
     exact words_keep hpos.2 hs (by omega) fun q hq h' ↦ (hR q hq).2.2 (by omega)
 

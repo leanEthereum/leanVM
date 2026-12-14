@@ -6,7 +6,9 @@ public import NativeRustcVmX64.Code.Vm.BufEW30Extend.Names
 public import NativeRustcVmX64.Code.Vm.EWMul.Names
 public import NativeRustcVmX64.Code.Vm.EqKernel.Names
 public import NativeRustcVmX64.Code.Vm.FirstClaim.Names
+public import NativeRustcVmX64.Code.Vm.Kmul.Names
 public import NativeRustcVmX64.Code.Vm.Memcpy.Names
+public import NativeRustcVmX64.Code.Vm.Memset.Names
 
 /-!
 # `first_claim` meets its contract (x86-64)
@@ -29,6 +31,8 @@ theorem firstClaim_spec (hp : Placed code k)
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
     (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmemset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (inst segment outputWeights : Array EW) :
     Spec (Labels.label NativeRustcVmX64.Vm.FirstClaim.entryLabel) (FirstClaimPre inst segment outputWeights)
       (FirstClaimPost inst segment outputWeights) := by
@@ -36,8 +40,8 @@ theorem firstClaim_spec (hp : Placed code k)
   have hl : Labels.label NativeRustcVmX64.Vm.FirstClaim.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FirstClaim.b0Offset) := label_of_infix hp b0_in_code rfl
   rw [hl]
   exact (initialize_weights hp hpre).bind fun _ ⟨hpc, hI⟩ ↦
-    (output_weight_loop hp hpre hmul hpc hI).bind fun _ ⟨hpc, hI⟩ ↦
-    finish_chain hp hpre heq hmul hext hmemcpy hpc hI
+    (output_weight_loop hp hpre hkmul hpc hI).bind fun _ ⟨hpc, hI⟩ ↦
+    finish_chain hp hpre heq hmul hext hmemcpy hmemset hpc hI
 
 end
 

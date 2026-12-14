@@ -7,8 +7,8 @@ public import NativeRustcVmArm.Tables.Frame
 /-!
 # `table_sumcheck`: the proofs' shared terms
 
-The outputs (`outs`: the `TState` at X0, the evaluations at X7), the model's result (`res`), what
-the function reaches (`Goal`); `lsr #1`, `lsl #4` and a negative offset as numbers.
+The transcript at X0, evaluations at X6, mutable target at X5, and the model result.
+The frame helpers relate machine pointer operations to their natural-number offsets.
 -/
 
 namespace NativeRustcVmArm.Tables.TableSumcheck
@@ -18,15 +18,15 @@ open NativeVm.Model NativeRustcVm.Tables
 
 @[expose] public section
 
-/-- The outputs: the `TState` (X0) and the evaluations (X7). -/
+/-- The transcript, evaluations and mutable by-value target. -/
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange m0.regs.X0.toBitVec tstateBytes q ∨ InRange m0.regs.X7.toBitVec tableEvalsBytes q
+  InRange m0.regs.X0.toBitVec tstateBytes q ∨ InRange m0.regs.X6.toBitVec tableEvalsBytes q ∨
+    InRange m0.regs.X5.toBitVec 24 q
 
 /-- The model's result. -/
-def res (s : TState) (heights : Array Nat) (bus : BusResultW) (m0 : MachineData) :
-    Option (Array (Array EW × Array EW) × TState) :=
+def res (s : TState) (heights : Array Nat) (bus : BusResultW) (m0 : MachineData) :=
   (tableSumcheck heights bus.forms (arrE m0 m0.regs.X3 2) (arrE m0 m0.regs.X4 3) bus.point
-    ⟨m0.regs.X5, m0.regs.X6⟩).run s
+    (NativeRustcVm.ewOf m0.dmem m0.regs.X5.toBitVec)).run s
 
 /-- What `table_sumcheck` reaches. -/
 abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (bus : BusResultW)
@@ -34,23 +34,45 @@ abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array Na
   st.pc = retOf m0 ∧ TableSumcheckPost a s heights bus m0 st.data
 
 /-- The frame's base. -/
-abbrev fb (m0 : MachineData) : BitVec 64 := base m0 720
+abbrev fb (m0 : MachineData) : BitVec 64 := base m0 1024
 
-/-- The registers from `b1` on: the arguments in callee-saved registers, `n` in X25. -/
+/-- The registers from `b2` on: the arguments in callee-saved registers, `n` in X25. -/
 structure Regs (m0 m : MachineData) (n : Nat) : Prop where
-  x19 : m.regs.getXReg .X19 = m0.regs.X2
-  x20 : m.regs.getXReg .X20 = m0.regs.X4
-  x21 : m.regs.getXReg .X21 = m0.regs.X1
+  x19 : m.regs.getXReg .X19 = m0.regs.X1
+  x20 : m.regs.getXReg .X20 = m0.regs.X2
+  x21 : m.regs.getXReg .X21 = m0.regs.X4
   x22 : m.regs.getXReg .X22 = m0.regs.X3
   x23 : m.regs.getXReg .X23 = m0.regs.X0
-  x24 : m.regs.getXReg .X24 = m0.regs.X7
+  x24 : m.regs.getXReg .X24 = m0.regs.X6
   x25 : (m.regs.getXReg .X25).toNat = n
 
 end
 
 public section
 
-theorem N_ge [Labels] : 720 ≤ tableSumcheckStack := by unfold tableSumcheckStack; omega
+theorem N_ge [Labels] : 1024 ≤ tableSumcheckStack := by unfold tableSumcheckStack; omega
+
+/-- The allowed non-stack writes do not overlap this function's local frame. -/
+theorem outs_not_frame [Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState}
+    {heights : Array Nat} {bus : BusResultW} (h : TableSumcheckPre a s heights bus m0)
+    (cx : Sumcheck.Ctx m0 m0.regs.X0.toBitVec a tableSumcheckStack 1024) :
+    ∀ q, outs m0 q → ¬InRange (fb m0) 1024 q := by
+  obtain ⟨-, -, -, -, -, he, -, -, -, -, -, -, -, -, -, hc, -⟩ := h
+  rintro q (ht | he' | hc')
+  · exact Bus.Gkr.tstate_not_frame cx ht
+  · exact Bus.Gkr.out_not_frame cx he he'
+  · exact Bus.Gkr.out_not_frame cx hc hc'
+
+/-- The allowed non-stack writes do not overlap the round constants. -/
+theorem outs_not_rc [Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState}
+    {heights : Array Nat} {bus : BusResultW} (h : TableSumcheckPre a s heights bus m0)
+    (cx : Sumcheck.Ctx m0 m0.regs.X0.toBitVec a tableSumcheckStack 1024) :
+    ∀ q, outs m0 q → ¬InRange rcAddr 192 q := by
+  obtain ⟨-, -, -, -, -, he, -, -, -, -, -, -, -, -, -, hc, -⟩ := h
+  rintro q (ht | he' | hc')
+  · exact cx.not_rc_tstate ht
+  · exact Bus.Gkr.out_not_rc cx he he'
+  · exact Bus.Gkr.out_not_rc cx hc hc'
 
 /-- Registers kept: the same `Regs`. -/
 theorem Regs.of {m0 m m' : MachineData} {n : Nat} (h : Regs m0 m n)
@@ -105,13 +127,6 @@ theorem lsr1 (x : BitVec 64) : (UnOp.apply (.ubfm 1 63) .W64 x).toNat = x.toNat 
   have := x.isLt
   omega
 
-/-- `lsl #4`. -/
-theorem lsl4 (x : BitVec 64) (h : x.toNat < 2 ^ 59) :
-    (UnOp.apply (.shift .LSL 4) .W64 x).toNat = 16 * x.toNat := by
-  simp only [UnOp.apply, Sym.ext_W64, Sym.low_W64, shiftW]
-  simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-  omega
-
 /-- A pointer's negative offset. -/
 theorem add_ofInt_neg (a : BitVec 64) {n c : Nat} (h : c ≤ n) :
     a + BitVec.ofNat 64 n + BitVec.ofInt 64 (-(c : Int)) = a + BitVec.ofNat 64 (n - c) := by
@@ -122,21 +137,21 @@ theorem add_ofInt_neg (a : BitVec 64) {n c : Nat} (h : c ≤ n) :
   omega
 
 /-- The frame's base, as a number. -/
-theorem fb_toNat {m0 : MachineData} {N : Nat} (hS : StackOk m0 N) (hN : 720 ≤ N) :
-    (fb m0).toNat = m0.regs.SP.toNat - 720 :=
+theorem fb_toNat {m0 : MachineData} {N : Nat} (hS : StackOk m0 N) (hN : 1024 ≤ N) :
+    (fb m0).toNat = m0.regs.SP.toNat - 1024 :=
   base_toNat (by have := hS.2.1; omega)
 
 /-- The frame's byte `o`, as a number. -/
-theorem fb_add {m0 : MachineData} {N : Nat} (hS : StackOk m0 N) (hN : 720 ≤ N) {o : Nat}
-    (ho : o ≤ 720) : (fb m0 + BitVec.ofNat 64 o).toNat = (fb m0).toNat + o := by
+theorem fb_add {m0 : MachineData} {N : Nat} (hS : StackOk m0 N) (hN : 1024 ≤ N) {o : Nat}
+    (ho : o ≤ 1024) : (fb m0 + BitVec.ofNat 64 o).toNat = (fb m0).toNat + o := by
   have h1 := fb_toNat hS hN
   have h2 := m0.regs.SP.toNat_lt
   have h3 := hS.2.1
   exact NativeRustcVm.toNat_add_ofNat (by omega)
 
 /-- The frame's bytes from `o` do not wrap. -/
-theorem noWrap_fb {m0 : MachineData} {N : Nat} (hS : StackOk m0 N) (hN : 720 ≤ N) {o n : Nat}
-    (h : o + n ≤ 720) : NoWrap (fb m0 + BitVec.ofNat 64 o) n := by
+theorem noWrap_fb {m0 : MachineData} {N : Nat} (hS : StackOk m0 N) (hN : 1024 ≤ N) {o n : Nat}
+    (h : o + n ≤ 1024) : NoWrap (fb m0 + BitVec.ofNat 64 o) n := by
   unfold NoWrap
   rw [fb_add hS hN (by omega), fb_toNat hS hN]
   have := m0.regs.SP.toNat_lt
@@ -144,18 +159,18 @@ theorem noWrap_fb {m0 : MachineData} {N : Nat} (hS : StackOk m0 N) (hN : 720 ≤
   omega
 
 /-- A byte of the frame's `n` bytes from `o`, in its `n'` bytes from `o' ≤ o`. -/
-theorem inRange_fb {m0 : MachineData} {N : Nat} (hS : StackOk m0 N) (hN : 720 ≤ N)
-    {o n o' n' : Nat} (h1 : o' ≤ o) (h2 : o + n ≤ o' + n') (h3 : o' + n' ≤ 720) {q : BitVec 64}
+theorem inRange_fb {m0 : MachineData} {N : Nat} (hS : StackOk m0 N) (hN : 1024 ≤ N)
+    {o n o' n' : Nat} (h1 : o' ≤ o) (h2 : o + n ≤ o' + n') (h3 : o' + n' ≤ 1024) {q : BitVec 64}
     (hq : InRange (fb m0 + BitVec.ofNat 64 o) n q) : InRange (fb m0 + BitVec.ofNat 64 o') n' q := by
   rw [Sym.inRange_iff (noWrap_fb hS hN (by omega)), fb_add hS hN (by omega)] at hq
   rw [Sym.inRange_iff (noWrap_fb hS hN h3), fb_add hS hN (by omega)]
   omega
 
 /-- A byte of the frame is in the function's stack. -/
-theorem fb_stack {m0 : MachineData} {N : Nat} (hS : StackOk m0 N) (hN : 720 ≤ N) {o n : Nat}
-    (h : o + n ≤ 720) {q : BitVec 64} (hq : InRange (fb m0 + BitVec.ofNat 64 o) n q) :
+theorem fb_stack {m0 : MachineData} {N : Nat} (hS : StackOk m0 N) (hN : 1024 ≤ N) {o n : Nat}
+    (h : o + n ≤ 1024) {q : BitVec 64} (hq : InRange (fb m0 + BitVec.ofNat 64 o) n q) :
     InRange (base m0 N) N q := by
-  have h0 := inRange_fb hS hN (o' := 0) (n' := 720) (by omega) (by omega) (by omega) hq
+  have h0 := inRange_fb hS hN (o' := 0) (n' := 1024) (by omega) (by omega) (by omega) hq
   rw [NativeRustcVm.addr_add_zero] at h0
   exact Bus.frame_inRange hS.2.1 hN h0
 

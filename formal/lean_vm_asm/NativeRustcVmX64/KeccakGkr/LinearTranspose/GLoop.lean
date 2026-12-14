@@ -39,7 +39,7 @@ theorem lane_end (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineS
   have hl := hI.l_lt
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) exit_b4 (Env.wf_nil _) nofun hpc
     (match_nil _) fun st' hm' hpc' ↦ ?_
-  obtain ⟨hreg, hat, hr13, hrbp⟩ := ok_b4
+  obtain ⟨hreg, hat, hr13, hr15⟩ := ok_b4
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq (Env.wf_nil _) (regOk_mem hreg)
   have hc := hI.ctx.of_regs h hm' hreg (atoms_eq hm' hat (by simp)) (atoms_eq hm' hat (by simp))
   simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64,
@@ -50,20 +50,20 @@ theorem lane_end (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineS
   · rw [decide_eq_true hlast] at hpc'
     simp only [Bool.not_true, Bool.false_eq_true, ite_false] at hpc'
     refine .done _ (Or.inr ⟨hpc'.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.LinearTranspose.b4_next), hc,
-      (atoms_eq hm' hat (by simp)).trans hI.r15, (atoms_eq hm' hat (by simp)).trans hI.rbx, ?_⟩)
+      (atoms_eq hm' hat (by simp)).trans hI.rbp, (atoms_eq hm' hat (by simp)).trans hI.rbx, ?_⟩)
     rw [hd, show 1600 = 64 * l + 64 by omega]; exact hI.g
   · rw [decide_eq_false hlast] at hpc'
     simp only [Bool.not_false, ite_true] at hpc'
     refine .done _ (Or.inl ⟨by omega, hpc'.trans (label_of_infix hp b1_in_code rfl), hc, by omega,
-      ?_, ?_, (atoms_eq hm' hat (by simp)).trans hI.r15, (atoms_eq hm' hat (by simp)).trans hI.rbx,
+      ?_, ?_, (atoms_eq hm' hat (by simp)).trans hI.rbp, (atoms_eq hm' hat (by simp)).trans hI.rbx,
       by rw [hd, show 64 * (l + 1) = 64 * l + 64 by omega]; exact hI.g⟩)
     · rw [show reg st'.data .r13 = _ from hm'.regs .r13 _ hr13]
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
       rw [show st.data.regs.get64 .r13 = _ from hI.r13, add_ofNat']
-    · rw [show reg st'.data .rbp = _ from hm'.regs .rbp _ hrbp]
+    · rw [show reg st'.data .r15 = _ from hm'.regs .r15 _ hr15]
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-      rw [show st.data.regs.get64 .rbp = _ from hI.rbp, BitVec.add_comm,
-        NativeRustcVm.Transcript.off_add, show 24 + 1024 * l + 1024 = 24 + 1024 * (l + 1) by omega]
+      rw [show st.data.regs.get64 .r15 = _ from hI.r15, BitVec.add_comm,
+        NativeRustcVm.Transcript.off_add, show 1536 * l + 1536 = 1536 * (l + 1) by omega]
 
 /-- **A lane's copy loop**. -/
 theorem copy_loop (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineState}

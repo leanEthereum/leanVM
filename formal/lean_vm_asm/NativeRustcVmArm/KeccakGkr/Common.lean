@@ -268,7 +268,7 @@ theorem bytes_copy {d d' : DataMem} {src dst : BitVec 64} {n o : Nat} {bs : List
 /-- **A `Buf<EW, N>` copied.** -/
 theorem BufEWAt.copy {d d' : DataMem} {src dst : BitVec 64} {N : Nat} {xs : List EW}
     (h : NativeRustcVm.BufEWAt d src N xs)
-    (hc : NativeRustcVm.BytesAt d' dst (NativeRustcArm.bytesOf d src (8 + 16 * N))) :
+    (hc : NativeRustcVm.BytesAt d' dst (NativeRustcArm.bytesOf d src (8 + 24 * N))) :
     NativeRustcVm.BufEWAt d' dst N xs := by
   obtain ⟨hl, hw, he⟩ := h
   refine ⟨hl, ?_, ?_⟩
@@ -482,39 +482,41 @@ theorem Frame.bytesAt {rs : List Region} (hb : Frame m0 F N slots ws st) (hA : A
 /-- **An element at a region's offset** is what the environment loads there, word by word. -/
 theorem load_ew {env : Env} {r o : Nat} {x : EW}
     (h : NativeRustcVm.EWAt env.mem0 (env.base r + BitVec.ofNat 64 o) x) :
-    env.load r o 8 = x.c0.toBitVec ∧ env.load r (o + 8) 8 = x.c1.toBitVec := by
-  rw [NativeRustcVm.ewAt_iff, NativeRustcVm.addr_add_add] at h
-  exact ⟨load_word h.1, load_word h.2⟩
+    env.load r o 8 = x.c0.toBitVec ∧ env.load r (o + 8) 8 = x.c1.toBitVec ∧
+      env.load r (o + 16) 8 = x.c2.toBitVec := by
+  rw [NativeRustcVm.ewAt_iff, NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add] at h
+  exact ⟨load_word h.1, load_word h.2.1, load_word h.2.2⟩
 
-/-- **An element a block wrote**: `v0` at `o`, `v1` at `o + 8`. -/
+/-- **An element a block wrote**: the three limbs at bytes `o`, `o + 8` and `o + 16`. -/
 theorem Match.ewAt_write [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
-    (hle : o + 16 ≤ sz) {v0 v1 : Sym}
+    (hle : o + 24 ≤ sz) {v0 v1 v2 : Sym}
     (hw0 : ∀ i < 8, findWrite r (o + i) S.mem = some (v0, i))
-    (hw1 : ∀ i < 8, findWrite r (o + 8 + i) S.mem = some (v1, i)) :
+    (hw1 : ∀ i < 8, findWrite r (o + 8 + i) S.mem = some (v1, i))
+    (hw2 : ∀ i < 8, findWrite r (o + 16 + i) S.mem = some (v2, i)) :
     NativeRustcVm.EWAt m.dmem (b + BitVec.ofNat 64 o)
-      ⟨UInt64.ofBitVec (v0.eval env), UInt64.ofBitVec (v1.eval env)⟩ := by
-  rw [NativeRustcVm.ewAt_iff, NativeRustcVm.addr_add_add]
+      ⟨UInt64.ofBitVec (v0.eval env), UInt64.ofBitVec (v1.eval env), UInt64.ofBitVec (v2.eval env)⟩ := by
+  rw [NativeRustcVm.ewAt_iff, NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add]
   exact ⟨Sumcheck.Match.wordAt_write hm hb (by omega) hw0,
-    Sumcheck.Match.wordAt_write hm hb (by omega) hw1⟩
+    Sumcheck.Match.wordAt_write hm hb (by omega) hw1,
+    Sumcheck.Match.wordAt_write hm hb (by omega) hw2⟩
 
 theorem findWrite_skip {r i : Nat} {w : Write} {ws : List Write}
     (h : ¬(w.r = r ∧ w.off ≤ i ∧ i < w.off + w.n)) : findWrite r i (w :: ws) = findWrite r i ws := by
   rw [findWrite_cons, ite_neg h]
 
 
-/-- **An element a block wrote**, its two words newest-first after writes `pre` elsewhere. -/
-theorem Match.ewAt_write2 [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
-    {pre ws : List Write} {r o o' : Nat} {v0 v1 : Sym}
-    (hS : S.mem = pre ++ ⟨r, o', 8, v1⟩ :: ⟨r, o, 8, v0⟩ :: ws) (ho : o' = o + 8)
-    (hpre : ∀ w ∈ pre, w.r ≠ r ∨ w.off + w.n ≤ o ∨ o + 16 ≤ w.off)
-    {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hle : o + 16 ≤ sz) :
+/-- **An element a block wrote**, its limbs newest-first after writes `pre` elsewhere. -/
+theorem Match.ewAt_write3 [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+    {pre ws : List Write} {r o : Nat} {v0 v1 v2 : Sym}
+    (hS : S.mem = pre ++ ⟨r, o + 16, 8, v2⟩ :: ⟨r, o + 8, 8, v1⟩ :: ⟨r, o, 8, v0⟩ :: ws)
+    (hpre : ∀ w ∈ pre, w.r ≠ r ∨ w.off + w.n ≤ o ∨ o + 24 ≤ w.off)
+    {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (hle : o + 24 ≤ sz) :
     NativeRustcVm.EWAt m.dmem (b + BitVec.ofNat 64 o)
-      ⟨UInt64.ofBitVec (v0.eval env), UInt64.ofBitVec (v1.eval env)⟩ := by
-  subst ho
-  have hskip : ∀ i < 16, findWrite r (o + i) S.mem =
-      findWrite r (o + i) (⟨r, o + 8, 8, v1⟩ :: ⟨r, o, 8, v0⟩ :: ws) := by
-    intro i hi
+      ⟨UInt64.ofBitVec (v0.eval env), UInt64.ofBitVec (v1.eval env), UInt64.ofBitVec (v2.eval env)⟩ := by
+  have hskip : ∀ j, o ≤ j → j < o + 24 → findWrite r j S.mem =
+      findWrite r j (⟨r, o + 16, 8, v2⟩ :: ⟨r, o + 8, 8, v1⟩ :: ⟨r, o, 8, v0⟩ :: ws) := by
+    intro j hlo hhi
     rw [hS]
     clear hS
     induction pre with
@@ -522,10 +524,13 @@ theorem Match.ewAt_write2 [Labels] {env : Env} {S : SState} {m : MachineData} (h
     | cons w pre ih =>
       rw [List.cons_append, findWrite_skip ?_, ih fun w hw ↦ hpre w (List.mem_cons_of_mem _ hw)]
       rcases hpre w List.mem_cons_self with h | h | h <;> omega
-  refine KeccakGkr.Match.ewAt_write hm hb hle (fun i hi ↦ ?_) (fun i hi ↦ ?_)
-  · rw [hskip i (by omega), findWrite_skip (by simp; omega)]
+  refine KeccakGkr.Match.ewAt_write hm hb hle (fun i hi ↦ ?_) (fun i hi ↦ ?_) (fun i hi ↦ ?_)
+  · rw [hskip _ (by omega) (by omega), findWrite_skip (by simp; omega),
+      findWrite_skip (by simp; omega)]
     exact findWrite_head hi
-  · rw [show o + 8 + i = o + (8 + i) by omega, hskip _ (by omega), show o + (8 + i) = o + 8 + i by omega]
+  · rw [hskip _ (by omega) (by omega), findWrite_skip (by simp; omega)]
+    exact findWrite_head hi
+  · rw [hskip _ (by omega) (by omega)]
     exact findWrite_head hi
 
 /-- **Registers a block kept**: those whose symbolic value is unchanged. -/
@@ -543,15 +548,15 @@ theorem Match.regs_keep [Labels] {env : Env} {S S' : SState} {m m' : MachineData
 theorem Mapped.kept' {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d a n) (hk : Kept d d') :
     Mapped d' a n := fun i hi ↦ hk _ (h i hi)
 
-/-- `n` elements `f i` from `a`, sixteen bytes each. -/
+/-- `n` cubic extension elements `f i` from `a`. -/
 @[expose] def ElemsAt (d : DataMem) (a : BitVec 64) (f : Nat → EW) (n : Nat) : Prop :=
-  ∀ i < n, NativeRustcVm.EWAt d (a + BitVec.ofNat 64 (16 * i)) (f i)
+  ∀ i < n, NativeRustcVm.EWAt d (a + BitVec.ofNat 64 (24 * i)) (f i)
 
 /-- **Elements grown**: `k` more written after `n`, nothing else of the range changed. -/
 theorem ElemsAt.grow {d d' : DataMem} {a : BitVec 64} {f : Nat → EW} {n k : Nat}
-    (h : ElemsAt d a f n) (hnw : NoWrap a (16 * (n + k)))
-    (hs : SameOutside d d' (InRange (a + BitVec.ofNat 64 (16 * n)) (16 * k)))
-    (hnew : ∀ j < k, NativeRustcVm.EWAt d' (a + BitVec.ofNat 64 (16 * (n + j))) (f (n + j))) :
+    (h : ElemsAt d a f n) (hnw : NoWrap a (24 * (n + k)))
+    (hs : SameOutside d d' (InRange (a + BitVec.ofNat 64 (24 * n)) (24 * k)))
+    (hnew : ∀ j < k, NativeRustcVm.EWAt d' (a + BitVec.ofNat 64 (24 * (n + j))) (f (n + j))) :
     ElemsAt d' a f (n + k) := by
   intro i hi
   by_cases hin : i < n
@@ -566,7 +571,7 @@ theorem ElemsAt.grow {d d' : DataMem} {a : BitVec 64} {f : Nat → EW} {n k : Na
 /-- **Elements kept** where memory changed only apart from them. -/
 theorem ElemsAt.keep {d d' : DataMem} {a : BitVec 64} {f : Nat → EW} {n : Nat} {R : BitVec 64 → Prop}
     (h : ElemsAt d a f n) (hs : SameOutside d d' R)
-    (hR : ∀ p, InRange a (16 * n) p → ¬R p) (hnw : NoWrap a (16 * n)) : ElemsAt d' a f n :=
+    (hR : ∀ p, InRange a (24 * n) p → ¬R p) (hnw : NoWrap a (24 * n)) : ElemsAt d' a f n :=
   fun i hi ↦ NativeRustcVm.BytesAt.of_sameOutside (h i hi) hs fun j hj ↦ by
     rw [NativeRustcVm.length_ewBytes] at hj
     rw [NativeRustcVm.addr_add_add]
@@ -575,7 +580,7 @@ theorem ElemsAt.keep {d d' : DataMem} {a : BitVec 64} {f : Nat → EW} {n : Nat}
 /-- Element `i` of an array whose elements are at `a`. -/
 theorem ewsAt_getD {d : DataMem} {a : BitVec 64} {xs : Array EW}
     (h : NativeRustcVm.EWsAt d a xs.toList) {i : Nat} (hi : i < xs.size) :
-    NativeRustcVm.EWAt d (a + BitVec.ofNat 64 (16 * i)) (xs.getD i 0) := by
+    NativeRustcVm.EWAt d (a + BitVec.ofNat 64 (24 * i)) (xs.getD i 0) := by
   have hi' : i < xs.toList.length := by simpa using hi
   rw [Array.getD_eq_getD_getElem?, ← Array.getElem?_toList, List.getElem?_eq_getElem hi',
     Option.getD_some]

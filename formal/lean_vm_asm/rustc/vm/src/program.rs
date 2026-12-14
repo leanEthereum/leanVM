@@ -13,8 +13,8 @@
 use crate::field::{EW, Scaled, ZERO, bit_e, eq_eval_fn, eq_kernel_scaled};
 use crate::transcript::require;
 
-/// How many low coordinates a block spans: their eq table stays in cache.
-pub const BLOCK_LOG: usize = 14;
+/// How many low coordinates a block spans; its cubic-field equality table fits the working area.
+pub const BLOCK_LOG: usize = 13;
 /// The words before the blocks.
 const HEADER: usize = 5;
 /// The positions a word packs.

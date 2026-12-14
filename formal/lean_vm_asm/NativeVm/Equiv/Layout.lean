@@ -11,7 +11,7 @@ public import Statement.Verifier.Lib
 `Sim.readAnnouncedSizes`: the model's `readAnnouncedSizes` simulates the statement's on the
 bytecode's lanes read as `K`, its layout the statement's through `LayoutW.toSpec`
 (`buildLayout_toSpec`, `NativeVm/Equiv/LayoutBuild.lean`) and its rate exponent the statement's. An
-announced size is the integer of a scalar's low limb (`getD_c0_toNat`), its high limb checked zero.
+announced size is the integer of a scalar's low limb (`getD_c0_toNat`), both high limbs checked zero.
 -/
 
 @[expose] public section
@@ -79,6 +79,7 @@ theorem Sim.readAnnouncedSizes (bytecode : List K) :
         2 ^ (a.1.logBytecode + Verifier.busBits) = bytecode.length ∧ a.1.logBytecode ≤ 30 ∧
         (∀ c, isVirtualColumn c = true → (a.1.placements[c]?).getD none = none)) := by
   unfold Model.readAnnouncedSizes Verifier.readAnnouncedSizes
+  rw [show 2 + nTables = 2 + Verifier.tables.length from congrArg (2 + ·) nTables_eq]
   refine Sim.bind (Sim.readScalars _) fun a l ⟨hal, hlen⟩ ↦ ?_
   refine Sim.bind (Sim.require ?_) fun _ _ _ ↦ ?_
   · subst hal
@@ -100,7 +101,7 @@ theorem Sim.readAnnouncedSizes (bytecode : List K) :
     cases List.map (fun x ↦ x.c0.toNat) a.toList <;> simp
   simp only []
   rw [hm, hi, ← hr]
-  refine Sim.bind (Sim.require (by simp)) fun _ _ _ ↦ ?_
+  refine Sim.bind (Sim.require (by simp [minLogInvRate, maxLogInvRate])) fun _ _ _ ↦ ?_
   refine Sim.bind (Sim.liftOpt (R := fun lw L ↦ lw.toSpec bytecode = L ∧
     (lw.stackLanes ≤ 2 ^ Whir.initialFold ∧
       2 ^ (lw.logBytecode + Verifier.busBits) = bytecode.length ∧ lw.logBytecode ≤ 30 ∧

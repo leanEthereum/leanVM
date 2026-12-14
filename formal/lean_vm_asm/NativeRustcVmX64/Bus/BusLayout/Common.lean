@@ -206,7 +206,7 @@ theorem height_word (hpre : BusLayoutPre L bl m0) {d : MachineData}
     NativeRustcVm.wordOf d.dmem (reg m0 .r9 + BitVec.ofNat 64 (32 + 8 * o)) =
       (L.tableLogHeights.getD o 0).toUInt64 := by
   obtain ⟨hst, -, -, -, -, -, -, -, -, -, hL, hLok, -⟩ := hpre
-  have hsz : L.tableLogHeights.size = 6 := hL.heights_size
+  have hsz : L.tableLogHeights.size = 6 := hL.heights_size.trans (by decide +kernel)
   have hw := NativeRustcVm.WordsAt.getElem hL.heights (i := o) (by simp [hsz, ho])
   simp only [List.getElem_map, Array.getElem_toList] at hw
   rw [show off (reg m0 .r9) 32 + BitVec.ofNat 64 (8 * o) = reg m0 .r9 + BitVec.ofNat 64 (32 + 8 * o)

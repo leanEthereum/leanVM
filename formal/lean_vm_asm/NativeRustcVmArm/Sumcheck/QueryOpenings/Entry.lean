@@ -65,12 +65,12 @@ private structure RootRegs (m0 d : MachineData) (root : RootW) : Prop where
 variable [Host] {a : Region} {s : TState} {Q : Array UInt64} {m0 : MachineData} {k : Nat}
 
 private theorem rootRegion (h : QueryOpeningsPre a s Q m0) (hi : m0.regs.X2.toNat < s.roots.size) :
-    Mapped m0.dmem (rootBase m0) 400 ∧ NoWrap (rootBase m0) 400 ∧
-      Apart (fb m0) frameBytes (rootBase m0) 400 := by
+    Mapped m0.dmem (rootBase m0) 440 ∧ NoWrap (rootBase m0) 440 ∧
+      Apart (fb m0) frameBytes (rootBase m0) 440 := by
   have ht := (pre_tstate h).footprint.1
   have hcnt : s.roots.size ≤ 6 := (pre_tstate h).roots_le
-  have hsub : 56 * m0.regs.X2.toNat + 400 ≤ 688 := by omega
-  have hn : (transcript m0).toNat + 688 ≤ 2 ^ 64 := ht.2
+  have hsub : 56 * m0.regs.X2.toNat + 440 ≤ 728 := by omega
+  have hn : (transcript m0).toNat + 728 ≤ 2 ^ 64 := ht.2
   have hb : (rootBase m0).toNat = (transcript m0).toNat + 56 * m0.regs.X2.toNat :=
     toNat_off (by omega)
   have hf := frame_toNat h.1.2.1 frame_le
@@ -79,7 +79,7 @@ private theorem rootRegion (h : QueryOpeningsPre a s Q m0) (hi : m0.regs.X2.toNa
     frame_toNat hsp le_rfl
   have ha := (pre_state_ok h).1
   refine ⟨NativeRustcVm.Mapped.sub ht.1 hsub, by show _ ≤ _; rw [hb]; omega, ?_⟩
-  change (transcript m0).toNat + 688 ≤ (stackBelow m0 queryOpeningsStack).toNat ∨
+  change (transcript m0).toNat + 728 ≤ (stackBelow m0 queryOpeningsStack).toNat ∨
     (stackBelow m0 queryOpeningsStack).toNat + queryOpeningsStack ≤ (transcript m0).toNat at ha
   rw [hs] at ha
   change _ ∨ _
@@ -90,7 +90,7 @@ private theorem rootRegion (h : QueryOpeningsPre a s Q m0) (hi : m0.regs.X2.toNa
 omit [Host] in
 private theorem rootAt {d : MachineData} (h : TStateAt d.dmem (transcript m0) a s) {root : RootW}
     (hg : s.roots[m0.regs.X2.toNat]? = some root) (hi : m0.regs.X2.toNat < s.roots.size) :
-    RootAt d.dmem (off (rootBase m0) 344) root := by
+    RootAt d.dmem (off (rootBase m0) 384) root := by
   rw [Array.getElem?_eq_getElem hi, Option.some.injEq] at hg
   simpa only [off_off, Nat.add_comm (56 * m0.regs.X2.toNat), hg] using h.roots _ hi
 
@@ -201,7 +201,7 @@ private theorem checkRows (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) {
     · rw [hd1]; exact hf.kept
   have hs1 : SameOutside m0.dmem st1.data.dmem (InRange (fb m0) frameBytes) := by rwa [hd1]
   have ⟨hmr, hnr, hfr⟩ := rootRegion h hi
-  let E := frameEnv m0 st1.data frameBytes [(rootBase m0, 400)]
+  let E := frameEnv m0 st1.data frameBytes [(rootBase m0, 440)]
   have hwf : E.WF := Env.wf_of ⟨⟨Mapped.keeps (frame_mapped h.1 frame_le) hf1.kept, frame_no_wrap h⟩,
     ⟨Mapped.keeps hmr hf1.kept, hnr⟩, trivial⟩ (List.pairwise_pair.mpr hfr)
   have hm : Match E readRootS st1.data :=
@@ -217,20 +217,20 @@ private theorem checkRows (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) {
     NativeRustcVm.SameOutside.mono (NativeRustcVm.SameOutside.trans hs1 hs2) (fun _ hq ↦ hq.elim id id)
   obtain ⟨ht, hq⟩ := keepInputs h hF.kept hs'
   obtain ⟨hheight, -, -, hdig, hh, -, -⟩ := rootAt (keepInputs h hf1.kept hs1).1 hg hi
-  have hload (i : Nat) (hi : i < 4) : E.load 1 (344 + 8 * i) 8 = root.digest[i].toBitVec := by
+  have hload (i : Nat) (hi : i < 4) : E.load 1 (384 + 8 * i) 8 = root.digest[i].toBitVec := by
     have hh := NativeRustcVm.WordsAt.getElem hdig (i := i) (by simpa using hi)
-    change WordAt st1.data.dmem (off (off (rootBase m0) 344) (8 * i)) root.digest[i] at hh
-    rw [show off (off (rootBase m0) 344) (8 * i) = off (rootBase m0) (344 + 8 * i) from off_off ..] at hh
+    change WordAt st1.data.dmem (off (off (rootBase m0) 384) (8 * i)) root.digest[i] at hh
+    rw [show off (off (rootBase m0) 384) (8 * i) = off (rootBase m0) (384 + 8 * i) from off_off ..] at hh
     exact NativeRustcVmArm.Top.load_wordAt (env := E) (r := 1) hh
-  have hheightW : E.load 1 376 8 = root.height.toUInt64.toBitVec := by
+  have hheightW : E.load 1 416 8 = root.height.toUInt64.toBitVec := by
     rw [off_off] at hh
     exact NativeRustcVmArm.Top.load_wordAt (env := E) (r := 1) hh
   have hd (o : Nat) (i : _root_.Fin 4) (ho : o + 8 ≤ frameBytes)
-      (hw : ∀ k < 8, findWrite 0 (o + k) (after b4 readRootS).mem = some (.load 1 (344 + 8 * i.val) 8, k)) :
+      (hw : ∀ k < 8, findWrite 0 (o + k) (after b4 readRootS).mem = some (.load 1 (384 + 8 * i.val) 8, k)) :
       WordAt st2.data.dmem (off (fb m0) o) root.digest[i.val] := by
     rw [after_eq run_b4] at hw
     have hword := wordAt_write hm2 (r := 0) rfl ho hw
-    change WordAt st2.data.dmem (off (fb m0) o) (UInt64.ofBitVec (E.load 1 (344 + 8 * i.val) 8)) at hword
+    change WordAt st2.data.dmem (off (fb m0) o) (UInt64.ofBitVec (E.load 1 (384 + 8 * i.val) 8)) at hword
     simpa only [hload i.val i.isLt, UInt64.ofBitVec_toBitVec] using hword
   have hdigest : WordsAt st2.data.dmem (off (fb m0) 8) [root.digest[3], root.digest[2], root.digest[1]] := by
     apply NativeRustcVm.wordsAt_iff.mpr
@@ -291,9 +291,9 @@ private theorem enterFrame (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) 
   have hg : s.roots[m0.regs.X2.toNat]? = some root := Array.getElem?_eq_getElem hi
   have hwidth : root.width ≤ maxLeafWords := h.2.2.2.2.1 _ hg
   obtain ⟨hmr, hnr, hfr⟩ := rootRegion h hi
-  let E := frameEnv m0 st.data frameBytes [(rootBase m0, 400)]
+  let E := frameEnv m0 st.data frameBytes [(rootBase m0, 440)]
   have hmF : Mapped st.data.dmem (fb m0) frameBytes := by rw [hb.dm]; exact frame_mapped h.1 frame_le
-  have hmR : Mapped st.data.dmem (rootBase m0) 400 := by rwa [hb.dm]
+  have hmR : Mapped st.data.dmem (rootBase m0) 440 := by rwa [hb.dm]
   have hwf : E.WF := Env.wf_of ⟨⟨hmF, frame_no_wrap h⟩, ⟨hmR, hnr⟩, trivial⟩
     (List.pairwise_pair.mpr hfr)
   have ha : rootSym.eval E = rootBase m0 := by
@@ -311,10 +311,10 @@ private theorem enterFrame (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) 
       ⟨by change rootSym.eval E = rootBase m0 + BitVec.ofInt 64 0; simpa using ha, trivial⟩
   have ht : TStateAt st.data.dmem (transcript m0) a s := by rw [hb.dm]; exact pre_tstate h
   obtain ⟨-, hwlt, hrlt, -, -, hww, hrw⟩ := rootAt ht hg hi
-  have hww' : E.load 1 384 8 = root.width.toUInt64.toBitVec := by
+  have hww' : E.load 1 424 8 = root.width.toUInt64.toBitVec := by
     rw [off_off] at hww
     exact NativeRustcVmArm.Top.load_wordAt (env := E) (r := 1) hww
-  have hrw' : E.load 1 392 8 = root.row.toUInt64.toBitVec := by
+  have hrw' : E.load 1 432 8 = root.row.toUInt64.toBitVec := by
     rw [off_off] at hrw
     exact NativeRustcVmArm.Top.load_wordAt (env := E) (r := 1) hrw
   refine exec_at (b2_in_code.trans hp.1 (by simp [b2])) run_b2 hwf hpc hm fun st1 hm1 hc ↦ ?_
@@ -347,7 +347,7 @@ private theorem enterFrame (hp : Placed code k) (h : QueryOpeningsPre a s Q m0) 
         (congrArg BitVec.toNat ((hm1.regs .X23 _ rfl).trans hrw')).trans (u64Nat hrlt),
         by have he := hm1.regs .X24 _ rfl
            simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at he
-           change st1.data.regs.X24.toBitVec = E.load 1 384 8 - E.load 1 392 8 at he
+           change st1.data.regs.X24.toBitVec = E.load 1 424 8 - E.load 1 432 8 at he
            rw [← UInt64.toNat_toBitVec, he, hww', hrw', hd]⟩ (cont root)
   · have hp' : st1.pc = Host.addrOf (k + b25Offset) := by
       simpa only [Nat.lt_of_not_ge hrow, ite_true, hp.label label_21_at,
@@ -368,7 +368,7 @@ theorem entry_spec (hp : Placed code k) (h : QueryOpeningsPre a s Q m0)
         st.pc = Host.addrOf (k + b11Offset) ∧ Q.size = 0) →
       Eventually (step1 Host.exe) (Fin a s Q m0) st) :
     Eventually (step1 Host.exe) (Fin a s Q m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
-  let E := Env.ofMachine m0 [(transcript m0, 688)]
+  let E := Env.ofMachine m0 [(transcript m0, 728)]
   have ht := pre_tstate h
   have hn : s.roots.size ≤ 6 := ht.roots_le
   have hN := u64Nat (n := s.roots.size) (by omega)
@@ -377,7 +377,7 @@ theorem entry_spec (hp : Placed code k) (h : QueryOpeningsPre a s Q m0)
   have hm : Match E checkRootS m0 :=
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
       ⟨by change (transcript m0) = transcript m0 + BitVec.ofInt 64 0; simp, trivial⟩ trivial trivial trivial
-  have hl : E.load 0 680 8 = s.roots.size.toUInt64.toBitVec :=
+  have hl : E.load 0 720 8 = s.roots.size.toUInt64.toBitVec :=
     NativeRustcVmArm.Top.load_wordAt (env := E) (r := 0) ht.n_roots
   refine exec_at (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf rfl hm fun st1 hm1 hc ↦ ?_
   have hx : st1.data.regs.X8.toNat = s.roots.size :=

@@ -1,119 +1,148 @@
 module
 
 public import NativeRustcVmArm.KeccakGkr.KeccakOpen.Defs
+public import NativeRustcVmArm.Whir.MathFrame
+
+/-! Frame and memory invariants for the terminal opening check. The callees use the stack
+below SP and return cubic values into slots between offsets 176 and 328. -/
 
 namespace NativeRustcVmArm.KeccakGkr.KeccakOpen.Check
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Arrays NativeVm.Model
 open NativeRustcVmArm.Vm.KeccakOpen
-open NativeRustcVm (Region EWsAt WordAt)
-open NativeRustcVm.KeccakGkr (off)
+open NativeRustcVm (Region EWsAt EWAt WordAt)
+open NativeRustcVm.Transcript (TStateAt tstateBytes)
+open NativeRustcVm.KeccakGkr (off claimBytes pointOff outBytes KeccakOutAt rowsOff)
+open LeanVM.Protocol.Verifier
+
+set_option linter.concreteInstances false
 
 @[expose] public section
 
-/-- The check's callees may write below the opening's frame, not in it. -/
-abbrev Below (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange (stackBelow m0 keccakOpenStack) keccakOpenStack q ∧ q.toNat < (fbA m0).toNat
+abbrev entryOff := b37Offset
+abbrev F : Nat := 448
+abbrev N : Nat := keccakOpenStack
 
-structure Stable (m0 orig m : MachineData) : Prop where
-  same : SameOutside orig.dmem m.dmem (Below m0)
-  kept : Kept orig.dmem m.dmem
+/-- The window pass sets up these pointers and values for the final arithmetic. -/
+structure Ready (m : MachineData) (gamma value : EW) (st : MachineData) : Prop where
+  x19 : st.regs.X19.toBitVec = scA m
+  x21 : st.regs.X21 = value.c0
+  x22 : st.regs.X22.toBitVec = oA m
+  x23 : st.regs.X23.toBitVec = off (oA m) 8
+  w8 : WordAt st.dmem (loc m 8) (UInt64.ofBitVec (off m.regs.X4.toBitVec (pointOff + 8)))
+  w16 : WordAt st.dmem (loc m 16) value.c2
+  w24 : WordAt st.dmem (loc m 24) value.c1
+  w32 : WordAt st.dmem (loc m 32) m.regs.X2
+  w40 : WordAt st.dmem (loc m 40) (m.regs.X2 - 4)
+  w96 : WordAt st.dmem (loc m 96) (UInt64.ofBitVec (comRowA m))
+  w128 : WordAt st.dmem (loc m 128) m.regs.X1
+  w136 : WordAt st.dmem (loc m 136) m.regs.X4
+  gammaAt : EWAt st.dmem (loc m 328) gamma
+
+/-- Data from a successful opening parse, before the final comparison. -/
+structure Opening (a : Region) (m : MachineData) (t : TState) (p sl : Array EW) (st : MachineData) : Prop where
+  ts : TStateAt st.dmem (tA m) a t
+  out : KeccakOutAt st.dmem (oA m) p sl
+  pointSize : p.size = m.regs.X2.toNat + qkeccakSlotBits
+
+structure State (m orig : MachineData) (gamma value : EW) (st : MachineData) : Prop where
+  body : Body m st
+  ready : Ready m gamma value st
+  same : SameOutside orig.dmem st.dmem (InRange (stackBelow m N) N)
+  kept : Kept orig.dmem st.dmem
+
+/-- The result slot and callee stack are the only memory a terminal call can change. -/
+def Clobber (m st : MachineData) (n o : Nat) (q : BitVec 64) : Prop :=
+  InRange (loc m o) 24 q ∨ InRange (stackBelow st n) n q
+
 end
 
 public section
 
 variable {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
-  {m0 orig m : MachineData}
+  {m orig st st' : MachineData} {gamma value : EW}
 
-/-- Turn the array value in a readable slice into the value used by a callee's model. -/
-theorem slice_eq {q : BitVec 64} {xs : Array EW} {p n : UInt64}
-    (h : EWsAt m.dmem q xs.toList) (hp : p.toBitVec = q) (hn : n.toNat = xs.size) :
-    slice m p n = xs := by
-  unfold slice
-  rw [hp, hn, ← Array.length_toList, NativeRustcVm.ewsOf_of_ewsAt h, Array.toArray_toList]
 
-/-- The array at a slice's offset, truncated to the requested bounds. -/
-theorem ewsAt_extract {d : DataMem} {b : BitVec 64} {xs : Array EW} (h : EWsAt d b xs.toList)
-    (lo hi : Nat) : EWsAt d (off b (16 * lo)) (xs.extract lo hi).toList := by
-  apply ElemsAt.ewsAt
-  intro j hj
-  rw [Array.length_toList, Array.size_extract] at hj
-  have hj' : j + lo < xs.size := by omega
-  simp only [List.getD_eq_getElem?_getD, Array.getElem?_toList, ← Array.getD_eq_getD_getElem?]
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_extract,
-    ite_eq_left (show j < min hi xs.size - lo from hj), ← Array.getD_eq_getD_getElem?,
-    NativeRustcVm.addr_add_add, show 16 * lo + 16 * j = 16 * (lo + j) by omega]
-  exact ewsAt_getD h (by omega)
+theorem frameReadable (hS : StackOk m N) (hb : Body m st) : Readable st (fbA m) F :=
+  ⟨Mapped.kept' (frame_ok hS frame_le).1 hb.kept, (frame_ok hS frame_le).2.1⟩
 
-/-- The bytes of an external region are unchanged by the leaf calls in the check. -/
-theorem keep_bytes {q b : BitVec 64} {n o : Nat} {bs : List UInt8}
-    (hS : StackOk m0 keccakOpenStack) (hs : Stable m0 orig m)
-    (hap : Apart b n (stackBelow m0 keccakOpenStack) keccakOpenStack)
-    (hn : NoWrap b n) (hsize : o + bs.length ≤ n) (hq : q = off b o)
-    (hbs : NativeRustcVm.BytesAt orig.dmem q bs) : NativeRustcVm.BytesAt m.dmem q bs := by
-  subst q
-  refine hbs.of_sameOutside hs.same fun i hi ⟨hin, _⟩ ↦ ?_
-  rw [NativeRustcVm.addr_add_add] at hin
-  exact NativeRustcVm.Apart.not_inRange_add hap hn (noWrap_stackBelow hS) (by omega) hin
-
-/-- The frame itself is above the check's leaf scratch space. -/
-theorem frame_not_below (hS : StackOk m0 keccakOpenStack) {o i : Nat} (hi : o + i < 272) :
-    ¬ Below m0 (loc m0 o + BitVec.ofNat 64 i) := by
-  obtain ⟨_, hn, _⟩ := frame_ok hS frame_le
-  have hn' : (fbA m0).toNat + 272 ≤ 2 ^ 64 := hn
-  intro ⟨_, hlt⟩
-  change (fbA m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat < (fbA m0).toNat at hlt
-  rw [NativeRustcVm.addr_add_add, NativeRustcVm.toNat_add_ofNat (by omega)] at hlt
+theorem frameArg (hS : StackOk m N) (hb : Body m st) {n o : Nat} (hle : F + n ≤ N)
+    (ho : o + 24 ≤ F) : Readable st (loc m o) 24 ∧ OffStack st (loc m o) 24 n := by
+  have hw := frameReadable hS hb
+  have hN : N ≤ m.regs.SP.toNat := hS.2.1
+  have he : (fbA m).toNat = m.regs.SP.toBitVec.toNat - F := (frame_ok hS frame_le).2.2
+  have hsp : st.regs.SP.toNat = m.regs.SP.toNat - F := hb.sp_toNat hS frame_le
+  refine ⟨⟨NativeRustcVm.Mapped.sub hw.1 ho, NativeRustcVm.NoWrap.sub hw.2 ho⟩, ?_⟩
+  unfold OffStack Apart
+  apply Or.inr
+  rw [Whir.toNat_stackBelow (show n ≤ st.regs.SP.toNat by omega), hsp]
+  rw [Arrays.toNat_add_ofNat' (by rw [he, UInt64.toNat_toBitVec]; have := m.regs.SP.toNat_lt; omega),
+    he, UInt64.toNat_toBitVec]
   omega
 
+theorem Clobber.stack (hS : StackOk m N) (hb : Body m st) {n o : Nat} (hle : F + n ≤ N)
+    (ho : o + 24 ≤ F) {q : BitVec 64} (hq : Clobber m st n o q) :
+    InRange (stackBelow m N) N q :=
+  hq.elim (Whir.inRange_frame_sub hS frame_le ho) (hb.stack_in hS hle)
 
-variable [Host]
+/-- An unrelated slot in the frame keeps all its bytes across a call. -/
+theorem Clobber.keepLocal (hb : Body m st) {n o p : Nat} {bs : List UInt8}
+    (hs : SameOutside st.dmem st'.dmem (Clobber m st n o))
+    (hN : n ≤ N) (ho : o + 24 ≤ F) (hp : p + bs.length ≤ F)
+    (hap : p + bs.length ≤ o ∨ o + 24 ≤ p) (hS : StackOk m N)
+    (hat : NativeRustcVm.BytesAt st.dmem (loc m p) bs) : NativeRustcVm.BytesAt st'.dmem (loc m p) bs := by
+  refine NativeRustcVm.BytesAt.of_sameOutside hat hs fun i hi hq ↦ ?_
+  change Clobber m st n o (loc m p + BitVec.ofNat 64 i) at hq
+  rw [NativeRustcVm.addr_add_add] at hq
+  rcases hq with hq | hq
+  · have hsmall : p + i < 2 ^ 63 := by have : F = 448 := rfl; omega
+    have ho' : o + 24 ≤ 2 ^ 63 := by have : F = 448 := rfl; omega
+    exact not_inRange_off hsmall ho' (by omega) hq
+  · unfold stackBelow at hq
+    rw [hb.sp] at hq
+    have : N ≤ m.regs.SP.toBitVec.toNat := hS.2.1
+    have hnat := m.regs.SP.toNat_lt
+    have hframe := frame_le
+    have hbelow : n + (p + i) < 2 ^ 64 := by
+      -- The actual stack bounds are fixed, independent of the entry SP.
+      have hn : N < 2 ^ 63 := by decide
+      have hf : F = 448 := rfl
+      omega
+    exact not_inRange_below hbelow hq
 
-/-- Execute a leaf and keep the opening body, protected memory, and callee-saved registers. -/
-theorem leaf {l : Label} {env : Env} {st : MachineState} {next : Int64} {N : Nat}
-    {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {R : MachineState → Prop}
-    (h : KeccakOpenPre a s inst first claim iw m0) (hle : 272 + N ≤ keccakOpenStack)
-    (hb : Body m0 st.data) (hs : Stable m0 orig st.data)
-    (hpc : PcOk env (.call l) next st) (spec : Spec (Labels.label l) P Q) (hpre : P st.data)
-    (hpost : ∀ m', Q st.data m' →
-      SameOutside st.data.dmem m'.dmem (InRange (stackBelow st.data N) N) ∧ Saved st.data m')
-    (cont : ∀ z, z.pc = next → Body m0 z.data → Stable m0 orig z.data →
-      Q st.data z.data → Saved st.data z.data → Eventually (step1 Host.exe) R z) :
-    Eventually (step1 Host.exe) R st := by
-  refine call_then hpc spec hpre fun z hz hq ↦ ?_
-  obtain ⟨hmem, hsv⟩ := hpost z.data hq
-  have hzbody := hb.call h.1 hle (fun p hp ↦ (slots_le p hp).2)
-    (wsOff_of_areas (pre_areas h) h.1) hmem (fun _ hp ↦ .inl hp) hsv
-  refine cont z hz hzbody ⟨NativeRustcVm.SameOutside.trans' hs.same
-    (NativeRustcVm.SameOutside.mono hmem fun q hq ↦ ⟨hb.stack_in h.1 hle hq, ?_⟩),
-    fun q hq ↦ hsv.2.2 q (hs.kept q hq)⟩ hq hsv
-  have hS := hb.stackOk h.1 (by decide) hle
-  have hr := (NativeRustcVm.inRange_iff (noWrap_stackBelow hS)).mp hq
-  rw [show (stackBelow st.data N).toNat = st.data.regs.SP.toBitVec.toNat - N from
-    NativeRustcVm.toNat_sub_ofNat hS.2.1] at hr
-  change q.toNat < (m0.regs.SP.toBitVec - 272#64).toNat
-  rw [← hb.sp]
-  have hN : N ≤ st.data.regs.SP.toBitVec.toNat := hS.2.1
-  omega
+theorem Ready.keep (h : Ready m gamma value st) (hb : Body m st) (hS : StackOk m N)
+    {n o : Nat} (hle : F + n ≤ N) (hlo : 176 ≤ o) (hhi : o + 24 ≤ 328)
+    (hs : SameOutside st.dmem st'.dmem (Clobber m st n o)) (hr : Saved st st') :
+    Ready m gamma value st' := by
+  have w {p : Nat} {v : UInt64} (hp : p + 8 ≤ 176) (hw : WordAt st.dmem (loc m p) v) :
+      WordAt st'.dmem (loc m p) v := by
+    have hlen : (NativeRustcVm.wordBytes v).length = 8 := NativeRustcVm.length_wordBytes _
+    exact Clobber.keepLocal hb hs (by omega) (by change o + 24 ≤ 448; omega)
+      (by rw [hlen]; change p + 8 ≤ 448; omega) (.inl (by omega)) hS hw
+  refine ⟨(congrArg UInt64.toBitVec (hr.1 .X19 rfl)).trans h.x19, (hr.1 .X21 rfl).trans h.x21,
+    (congrArg UInt64.toBitVec (hr.1 .X22 rfl)).trans h.x22,
+    (congrArg UInt64.toBitVec (hr.1 .X23 rfl)).trans h.x23, w (by decide) h.w8, w (by decide) h.w16,
+    w (by decide) h.w24, w (by decide) h.w32, w (by decide) h.w40, w (by decide) h.w96,
+    w (by decide) h.w128, w (by decide) h.w136, ?_⟩
+  exact Clobber.keepLocal hb hs (by omega) (by change o + 24 ≤ 448; omega)
+    (by rw [NativeRustcVm.length_ewBytes]; decide) (.inr hhi) hS h.gammaAt
 
-omit [Host] in
-/-- Empty output of contracts for two-slice arithmetic means only the stack changes. -/
-theorem changes_stack {m m' : MachineData} {n : Nat} (h : Changes m m' n 0 0) :
-    SameOutside m.dmem m'.dmem (InRange (stackBelow m n) n) :=
-  NativeRustcVm.SameOutside.mono h fun _ hq ↦ hq.elim (fun h0 ↦ by
-    change ( _ - _ : BitVec 64).toNat < 0 at h0
-    omega) id
+theorem State.call (h : State m orig gamma value st) (hS : StackOk m N)
+    (hws : WsOff m N (wsOf m)) {n o : Nat} (hle : F + n ≤ N) (hlo : 176 ≤ o) (hhi : o + 24 ≤ 328)
+    (hs : SameOutside st.dmem st'.dmem (Clobber m st n o)) (hr : Saved st st') :
+    State m orig gamma value st' := by
+  have ho : o + 24 ≤ F := Nat.le_trans hhi (by decide)
+  have hb := h.body.call_local hS hle (fun p hp ↦ ⟨Nat.le_trans (by decide : 328 ≤ 352)
+    (slots_le p hp).1, (slots_le p hp).2⟩) (by decide : 328 ≤ F) hws hs
+    (fun q hq ↦ hq.elim (fun h' ↦ .inr (.inr (Arrays.inRange_mono h' hhi))) .inl) hr
+  exact ⟨hb, h.ready.keep h.body hS hle hlo hhi hs hr,
+    NativeRustcVm.SameOutside.trans' h.same (NativeRustcVm.SameOutside.mono hs (fun _ ↦
+      Clobber.stack hS h.body hle ho)), fun p hp ↦ hr.2.2 p (h.kept p hp)⟩
 
-/-- A register obtained by a direct register move in a block. -/
-theorem moved {m m' : MachineData} {es : List (BitVec 64 × Nat)} {S : SState} {r r' : XReg}
-    (hm : Match (Env.ofMachine m es) S m') (he : S.reg r = some (.reg r')) :
-    m'.regs.getXReg r = m.regs.getXReg r' := UInt64.toBitVec_inj.mp (hm.regs r _ he)
+variable [Labels]
 
-/-- A register obtained by loading a word from the frame. -/
-theorem loaded {m m' : MachineData} {o : Nat} {v : UInt64} {S : SState} {r : XReg}
-    (hm : Match (Env.ofMachine m [(fbA m0, 296)]) S m') (he : S.reg r = some (.load 0 o 8))
-    (hw : WordAt m.dmem (loc m0 o) v) : m'.regs.getXReg r = v :=
-  UInt64.toBitVec_inj.mp ((hm.regs r _ he).trans (Sumcheck.load_word hw))
+theorem wsOff (h : KeccakOpenPre a s inst first claim iw m) : WsOff m N (wsOf m) :=
+  wsOff_of_areas (pre_areas h) h.1
 
 end
 

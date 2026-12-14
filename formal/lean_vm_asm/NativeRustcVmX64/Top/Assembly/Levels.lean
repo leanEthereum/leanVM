@@ -25,17 +25,18 @@ variable [Host] (hP : VmAsm.Statement.X64.AllPlaced)
 include hP
 
 theorem nextLevel :
-    ∀ a s level w rounds, Spec (label NativeRustcVmX64.Vm.NextLevel.entryLabel) (NextLevelPre a s level w rounds)
-      (NextLevelPost a s level w rounds) :=
+    ∀ a s level w alphas, Spec (label NativeRustcVmX64.Vm.NextLevel.entryLabel)
+      (NextLevelPre a s level w alphas) (NextLevelPost a s level w alphas) :=
   Whir.Levels.NL.nextLevel_spec (placed_NextLevel hP) (eachRowNext hP) (glueLevel hP)
-    (memcpy hP) (powers hP) (squeeze hP) (grind hP) (queryOpenings hP) (readCommitment hP)
-    (readScalar hP) (readScalars hP) (sampleChallenges hP) (sampleQueries hP)
+    (squeeze hP) (grind hP) (queryOpenings hP) (readCommitment hP)
+    (readScalar hP) (sampleChallenges hP) (sampleQueries hP)
 
-theorem finalLevel : ∀ a s level ba b w rounds, Spec (label NativeRustcVmX64.Vm.FinalLevel.entryLabel)
-    (FinalLevelPre a s level ba b w rounds) (FinalLevelPost a s level b w rounds) :=
-  Whir.Levels.FL.finalLevel_spec (placed_FinalLevel hP) (readScalars hP) (grind hP)
-    (sampleQueries hP) (queryOpenings hP) (eachRowFinal hP) (sumcheckPlain hP)
-    (bufEW30Extend hP) (basisWEval hP) (gluedEval hP) (ewMul hP) (mleOfMultilinearEval hP)
+theorem finalLevel : ∀ a s level ba b w alphas, Spec (label NativeRustcVmX64.Vm.FinalLevel.entryLabel)
+    (FinalLevelPre a s level ba b w alphas) (FinalLevelPost a s level b w alphas) :=
+  Whir.Levels.FL.finalLevel_spec (placed_FinalLevel hP) (memset hP) (readScalars hP)
+    (grind hP) (sampleQueries hP) (queryOpenings hP) (subspaceTable hP) (memcpy hP)
+    (eachRowFinal hP) (sumcheckPlain hP) (bufEW30Extend hP) (basisWEval hP) (gluedEval hP)
+    (mleOfMultilinearEval hP) (ewMul hP)
 
 theorem whirLevels : ∀ a s levels ba b claim, Spec (label NativeRustcVmX64.Vm.WhirLevels.entryLabel)
     (WhirLevelsPre a s levels ba b claim) (WhirLevelsPost a s levels b claim) :=

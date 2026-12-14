@@ -10,9 +10,9 @@ public import NativeRustcVmArm.Tables.TableSumcheck.Terms
 /-!
 # `table_sumcheck` meets its contract
 
-`start` (`b0`: the prologue, `n` the heights' maximum), `sum` (`b1`, `b2`: the plain sumcheck of
-`n` rounds), `rev` (`b3` to `b5`: the challenges reversed in place), `weights` (`b6`:
-`table_weights`), `terms` (`b7` to `b11`: `table_terms`, the final check, the exit).
+`start` (`b0`: the prologue, `n` the heights' maximum), `sum` (`b2`, `b3`: the plain sumcheck of
+`n` rounds), `rev` (`b4` to `b6`: the challenges reversed in place), `weights` (`b7`:
+`table_weights`), `terms` (`b8` to `b12`: `table_terms`, the final check, the exit).
 -/
 
 namespace NativeRustcVmArm.Tables.TableSumcheck
@@ -25,10 +25,11 @@ public section
 
 variable [Host] {k : Nat}
 
-/-- **`table_sumcheck` meets its contract.** -/
+/-- `table_sumcheck` meets its contract. -/
 theorem tableSumcheck_spec (hp : Placed code k)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s)
-      (SumcheckPlainPost a s))
+    (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hsc : ∀ a s c, Spec (Labels.label NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
+      (SumcheckPlainPre a s c) (SumcheckPlainPost a s c))
     (hw : Spec (Labels.label NativeRustcVmArm.Vm.TableWeights.entryLabel) TableWeightsPre TableWeightsPost)
     (htt : ∀ a s heights forms, Spec (Labels.label NativeRustcVmArm.Vm.TableTerms.entryLabel)
       (TableTermsPre a s heights forms) (TableTermsPost a s heights forms))
@@ -38,12 +39,12 @@ theorem tableSumcheck_spec (hp : Placed code k)
   intro m0 hpre
   rw [show Labels.label NativeRustcVmArm.Vm.TableSumcheck.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.TableSumcheck.b0Offset) from hp.label (j := NativeRustcVmArm.Vm.TableSumcheck.entryOffset) NativeRustcVmArm.Vm.TableSumcheck.entry_at]
   have hpre' := hpre
-  obtain ⟨hS, hrc, -, hts0, htok, -, -, -, -, hH, -⟩ := hpre'
-  have cx : Ctx m0 m0.regs.X0.toBitVec a tableSumcheckStack 720 :=
+  obtain ⟨hS, hrc, -, hts0, htok, -, -, -, -, -, hH, -⟩ := hpre'
+  have cx : Ctx m0 m0.regs.X0.toBitVec a tableSumcheckStack 1024 :=
     Bus.Gkr.ctx_of hS hrc hts0 htok N_ge rfl
-  have hn30 : heights.foldl max 0 ≤ 30 := foldl_max_le heights hH.1 hH.2.1
-  refine start hp hpre fun m hfr hx h25 hts ↦ ?_
-  refine sum hp hsc hpre rfl hn30 hfr hx h25 hts fun m3 xs c s1 hfr3 rg3 hr hts3 hsz hel hcl ↦ ?_
+  have hn30 : heights.foldl max 0 ≤ 30 := foldl_max_le heights (hH.1.trans nTables_eq_six) hH.2.1
+  refine start hp hms hpre fun m hfr hx h26 hts hcp ↦ ?_
+  refine sum hp hsc hpre rfl hn30 hfr hx h26 hts hcp fun m3 xs c s1 hfr3 rg3 hr hts3 hsz hel hcl ↦ ?_
   have hlen : xs.toList.length = heights.foldl max 0 := by simp [hsz]
   have hres : res s heights bus m0 = ((tableTerms (arrE m0 m0.regs.X3 2) (arrE m0 m0.regs.X4 3)
       xs.reverse (tableRows heights bus.forms (tableWeights heights bus.point xs.reverse))).run

@@ -2,133 +2,168 @@ module
 
 public import NativeRustcVmX64.Transcript.Frame
 public import NativeRustcVmX64.Code.Vm.InstanceWeights
-public import NativeRustcVmX64.KeccakGkr.InstanceWeights.Mask
+public import NativeRustcVmX64.Code.Vm.Names
+public import NativeRustcVmX64.Code.Vm.Memcpy.Names
+public import NativeRustcVmX64.Code.Vm.Memset.Names
+public import NativeRustcVmX64.Code.Vm.Powers.Names
 public meta import NativeRustcVmX64.Code.Vm.InstanceWeights
 public meta import NativeRustcVmX64.Transcript.Frame
-public meta import NativeRustcVmX64.KeccakGkr.InstanceWeights.Mask
-import Mathlib.Tactic.IntervalCases
-public import NativeRustcVmX64.Code.Vm.InstanceWeights.Names
-public import NativeRustcVmX64.Code.Vm.Memcpy.Names
-public import NativeRustcVmX64.Code.Vm.Powers.Names
 
-/-!
-# `instance_weights`' blocks, run by the symbolic executor (x86-64)
-
-Region 0 the 1048-byte frame and the return address: the six pushes (offsets `1000` to `1040`),
-the 984 bytes of locals from offset `16` (RSP's in the body), below them the 8-byte slot a call
-pushes its return address in (offset `8`) and eight unused bytes. Region 1 in the body is the
-read-only `memcpy` GOT slot. The prologue (`b0`, up to the call of `powers`) from the entry; after the call, `b1`,
-the fourteen turns of the loop (`b2`, its control flow constant: the loop counter is a literal)
-and the tail (`b3`, up to the call of `memcpy`) in one environment (`it`); the epilogue (`b4`).
--/
+/-! Symbolic blocks of `instance_weights`. The frame starts at the nested call's return slot.
+The bit loop uses a fresh 24-byte region for the current power; the outer loop uses a fresh
+24-byte region for the weight it writes. -/
 
 namespace NativeRustcVmX64.KeccakGkr.InstanceWeights
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.InstanceWeights
-open NativeRustcVmX64.Transcript
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.InstanceWeights NativeRustcVmX64.Transcript
 
 @[expose] public section
 
-/-- The entry: region 0 the frame below RSP and the return address. -/
-def entryS : SState := init [1056] [(.rsp, .ptr 0 1048)]
-/-- The body: RSP at offset `16`, with the ordinary-memory `memcpy` slot. -/
-def bodyS : SState :=
-  (init [1056, 8] [(.rsp, .ptr 0 16)]
+abbrev embedL : Label := NativeRustcVmX64.Vm.Symbols.rodata7Label
+
+def slots : Slots := [(1016, .r15), (1008, .r14), (1000, .r13), (992, .r12), (984, .rbx)]
+
+abbrev powOff : Nat := 408
+abbrev bufOff : Nat := 16
+
+def proS : SState :=
+  (init [1032, 8] [(.rsp, .ptr 0 1024)]
+    (aliases := [(.gotSlot "memset", 1, 0)])).withKnownBytes 1 0 8 (.label "memset")
+
+def powS : SState := init [1032] [(.rsp, .ptr 0 8), (.r15, .ptr 0 powOff)]
+def zeroS : SState := init [1032] [(.rsp, .ptr 0 8), (.r13, .label "memset")]
+def startS : SState := init [1032] [(.rsp, .ptr 0 8)]
+def tailS : SState :=
+  (init [1032, 8] [(.rsp, .ptr 0 8)]
     (aliases := [(.gotSlot "memcpy", 1, 0)])).withKnownBytes 1 0 8 (.label "memcpy")
 
-/-- The epilogue reads only its frame. -/
-def exitS : SState := init [1056] [(.rsp, .ptr 0 16)]
-/-- After `b1` and `n` turns of the loop. -/
-def it : Nat → SState
-  | 0 => after b1 bodyS
-  | n + 1 => after b2 (it n)
+def regsS : SState := init []
+def readS : SState := init [24] [(.r9, .ptr 0 16)]
+def maskS : SState := init [128] [(.rcx, .ptr 0 0)] [] [(.reg .r12, 16)]
 
-/-- The pushed registers' slots. -/
-def slots : Slots :=
-  [(1040, .rbp), (1032, .r15), (1024, .r14), (1016, .r13), (1008, .r12), (1000, .rbx)]
+def weightOffS : Sym := .bin .mul .W64 (.bin .add .W64 (.reg .r12)
+  (.bin .mul .W64 (.reg .r12) (.lit 2))) (.lit 8)
+def storeS : SState := init [24] [] [] []
+  [(.bin .add .W64 (.reg .r14) weightOffS, 0, 0)]
+
+def atoms (S : SState) (rs : List Reg64) : Bool := rs.all fun r ↦ S.reg r == some (.reg r)
+
+/-- Registers stable between one weight and the next. -/
+def outerRegs : List Reg64 := [.rsp, .rax, .rbx, .rcx, .r14, .rbp]
 
 end
 
 set_option Elab.async false
 
-sym_block e0 := exec b0 entryS
-sym_block e1 := exec b1 bodyS
-sym_block l0 := exec b2 (it 0)
-sym_block l1 := exec b2 (it 1)
-sym_block l2 := exec b2 (it 2)
-sym_block l3 := exec b2 (it 3)
-sym_block l4 := exec b2 (it 4)
-sym_block l5 := exec b2 (it 5)
-sym_block l6 := exec b2 (it 6)
-sym_block l7 := exec b2 (it 7)
-sym_block l8 := exec b2 (it 8)
-sym_block l9 := exec b2 (it 9)
-sym_block l10 := exec b2 (it 10)
-sym_block l11 := exec b2 (it 11)
-sym_block l12 := exec b2 (it 12)
-sym_block l13 := exec b2 (it 13)
-sym_block e3 := exec b3 (it 14)
-sym_block e4 := exec b4 exitS
+sym_block e0 := exec b0 proS
+sym_block e1 := exec b1 powS
+sym_block e2 := exec b2 zeroS
+sym_block e3 := exec b3 startS
+sym_block e5 := exec b5 storeS
+sym_block e6 := exec b6 maskS
+sym_block e8 := exec b8 readS
+sym_block e9 := exec b9 regsS
+sym_block e10 := exec b10 regsS
+sym_block e11 := exec b11 regsS
+sym_block e12 := exec b12 tailS
+sym_block e13 := exec b13 startS
 
 public section
 
-theorem it_zero : it 0 = after b1 bodyS := rfl
+theorem exit_b0 : exec b0 proS = some (after b0 proS, .call "memset") := e0.trans (by rw [after_eq e0])
+theorem exit_b1 : exec b1 powS = some (after b1 powS, .call NativeRustcVmX64.Vm.Powers.entryLabel) :=
+  e1.trans (by rw [after_eq e1])
+theorem exit_b2 : exec b2 zeroS = some (after b2 zeroS, .call "memset") := e2.trans (by rw [after_eq e2])
+theorem exit_b3 : exec b3 startS = some (after b3 startS, .jump label_1) := e3.trans (by rw [after_eq e3])
+theorem exit_b5 : exec b5 storeS = some (after b5 storeS, .cond
+    (.cmp .eq .W64 (.bin .add .W64 (.reg .r12) (.lit 1)) (.lit 16)) label_7) :=
+  e5.trans (by rw [after_eq e5])
+theorem exit_b6 : exec b6 maskS = some (after b6 maskS, .jump label_2) := e6.trans (by rw [after_eq e6])
+theorem exit_b8 : exec b8 readS = some (after b8 readS, .fall) := e8.trans (by rw [after_eq e8])
+theorem exit_b9 : exec b9 regsS = some (after b9 regsS, .cond
+    (.cmp .eq .W64 (.bin .add .W64 (.reg .r10) (.lit 1)) (.lit 24)) label_6) :=
+  e9.trans (by rw [after_eq e9])
+theorem exit_b10 : exec b10 regsS = some (after b10 regsS, .cond
+    (.cmp .bit .W64 (.reg .r8) (.reg .r10)) label_4) := e10.trans (by rw [after_eq e10])
+theorem exit_b11 : exec b11 regsS = some (after b11 regsS, .jump label_5) :=
+  e11.trans (by rw [after_eq e11])
+theorem exit_b12 : exec b12 tailS = some (after b12 tailS, .call "memcpy") :=
+  e12.trans (by rw [after_eq e12])
+theorem exit_b13 : exec b13 startS = some (after b13 startS, .ret (.load 0 1024 8)) :=
+  e13.trans (by rw [after_eq e13])
 
-theorem b2_ne : b2 ≠ [] := List.ne_nil_of_length_pos (by rw [b2_length]; decide)
+theorem ok_b0 : ProOk 1024 0 slots (after b0 proS) = true ∧
+    (∀ w ∈ (after b0 proS).mem, w.r = 0 ∧ w.off + w.n ≤ 1024) ∧
+    (after b0 proS).reg .rbx = some (.reg .rdi) ∧ (after b0 proS).reg .r14 = some (.reg .rsi) ∧
+    (after b0 proS).reg .r15 = some (.ptr 0 powOff) ∧ (after b0 proS).reg .r12 = some (.lit 0) ∧
+    (after b0 proS).reg .r13 = some (.label "memset") ∧
+    (after b0 proS).reg .rdi = some (.ptr 0 powOff) ∧ (after b0 proS).reg .rsi = some (.lit 0) ∧
+    (after b0 proS).reg .rdx = some (.lit 576) := by rw [after_eq e0]; decide +kernel
 
-/-- The prologue: the slots pushed, the result's address saved at `512`, `powers`' arguments. -/
-theorem ok_b0 : ProOk 1048 8 slots (after b0 entryS) = true ∧
-    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 1048) ∧
-    (∀ i < 8, findWrite 0 (512 + i) (after b0 entryS).mem = some (.reg .rdi, i)) ∧
-    (after b0 entryS).reg .rdi = some (.reg .rsi) ∧ (after b0 entryS).reg .rsi = some (.reg .rdx) ∧
-    (after b0 entryS).reg .rdx = some (.ptr 0 112) ∧ (after b0 entryS).reg .rcx = some (.lit 24) := by
-  rw [after_eq e0]
-  decide +kernel
+theorem ok_b1 : MidOk 1024 0 slots (after b1 powS) = true ∧
+    (∀ w ∈ (after b1 powS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
+    atoms (after b1 powS) [.rbx, .r13, .r12] = true ∧
+    (after b1 powS).reg .rdi = some (.reg .r14) ∧ (after b1 powS).reg .rsi = some (.ptr 0 powOff) ∧
+    (after b1 powS).reg .rdx = some (.lit 24) := by rw [after_eq e1]; decide +kernel
 
-theorem exit_b0 : exec b0 entryS =
-    some (after b0 entryS, .call NativeRustcVmX64.Vm.Powers.entryLabel) :=
-  e0.trans (by rw [after_eq e0])
+theorem ok_b2 : MidOk 1024 0 slots (after b2 zeroS) = true ∧
+    (∀ w ∈ (after b2 zeroS).mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
+    atoms (after b2 zeroS) [.rbx, .r12] = true ∧
+    (after b2 zeroS).reg .r14 = some (.ptr 0 24) ∧ (after b2 zeroS).reg .rdi = some (.ptr 0 24) ∧
+    (after b2 zeroS).reg .rsi = some (.lit 0) ∧ (after b2 zeroS).reg .rdx = some (.lit 384) ∧
+    (∀ i < 8, findWrite 0 (bufOff + i) (after b2 zeroS).mem = some (.lit 16, i)) := by
+  rw [after_eq e2]; decide +kernel
 
-theorem exit_b1 : exec b1 bodyS = some (it 0, .fall) := e1.trans (by rw [it_zero, after_eq e1])
+theorem ok_b3 : MidOk 1024 8 slots (after b3 startS) = true ∧ (after b3 startS).mem = [] ∧
+    atoms (after b3 startS) [.rbx, .r12, .r14] = true ∧
+    (after b3 startS).reg .rax = some (.ptr 0 424) ∧ (after b3 startS).reg .rcx = some (.label embedL) := by
+  rw [after_eq e3]; decide +kernel
 
-/-- **A turn of the loop**: back at the head but after the last. -/
-theorem loop_exec {j : Nat} (hj : j < 14) :
-    exec b2 (it j) = some (it (j + 1), .cond (.lit (j != 13)) NativeRustcVmX64.Vm.InstanceWeights.label_1) := by
-  show exec b2 (it j) = some (after b2 (it j), _)
-  interval_cases j
-  · rw [after_eq l0]; exact l0
-  · rw [after_eq l1]; exact l1
-  · rw [after_eq l2]; exact l2
-  · rw [after_eq l3]; exact l3
-  · rw [after_eq l4]; exact l4
-  · rw [after_eq l5]; exact l5
-  · rw [after_eq l6]; exact l6
-  · rw [after_eq l7]; exact l7
-  · rw [after_eq l8]; exact l8
-  · rw [after_eq l9]; exact l9
-  · rw [after_eq l10]; exact l10
-  · rw [after_eq l11]; exact l11
-  · rw [after_eq l12]; exact l12
-  · rw [after_eq l13]; exact l13
+theorem ok_b5 : atoms (after b5 storeS) outerRegs = true ∧
+    (after b5 storeS).reg .r12 = some (.bin .add .W64 (.reg .r12) (.lit 1)) ∧
+    (∀ w ∈ (after b5 storeS).mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
+    (∀ i < 8, findWrite 0 i (after b5 storeS).mem = some (.reg .rdx, i) ∧
+      findWrite 0 (8 + i) (after b5 storeS).mem = some (.reg .rsi, i) ∧
+      findWrite 0 (16 + i) (after b5 storeS).mem = some (.reg .rdi, i)) := by
+  rw [after_eq e5]; decide +kernel
 
-theorem exit_b3 : exec b3 (it 14) = some (after b3 (it 14), .call NativeRustcVmX64.Vm.Memcpy.entryLabel) :=
-  e3.trans (by rw [after_eq e3])
+theorem ok_b6 : (after b6 maskS).mem = [] ∧ atoms (after b6 maskS) [.rsp, .rax, .rbx, .r12, .r14, .rbp] = true ∧
+    (after b6 maskS).reg .rcx = some (.ptr 0 0) ∧ (after b6 maskS).reg .r9 = some (.reg .rax) ∧
+    (after b6 maskS).reg .r10 = some (.lit 0) ∧ (after b6 maskS).reg .rdx = some (.lit 0) ∧
+    (after b6 maskS).reg .rsi = some (.lit 0) ∧ (after b6 maskS).reg .rdi = some (.lit 0) ∧
+    (after b6 maskS).reg .r8 = some (.loadx 0 0 (.bin .mul .W64 (.reg .r12) (.lit 8)) 8) := by
+  rw [after_eq e6]; decide +kernel
 
-/-- The tail leaves the `Buf` `itemsOk` checks, writes only the frame's locals and calls `memcpy`
-from the `Buf` to the result. -/
-theorem ok_b3 : MidOk 1048 8 slots (after b3 (it 14)) = true ∧ itemsOk (after b3 (it 14)).mem = true ∧
-    (∀ w ∈ (after b3 (it 14)).mem, w.r = 0 ∧ w.off + w.n ≤ 1000) ∧
-    (after b3 (it 14)).reg .rdi = some (.load 0 512 8) ∧
-    (after b3 (it 14)).reg .rsi = some (.ptr 0 736) ∧ (after b3 (it 14)).reg .rdx = some (.lit 264) := by
-  rw [after_eq e3]
-  decide +kernel
+@[expose] def bitRegs : List Reg64 := outerRegs ++ [.r12, .r8, .r9, .r10, .rdx, .rsi, .rdi]
 
-theorem exit_b4 : exec b4 exitS = some (after b4 exitS, .ret (.load 0 1048 8)) :=
-  e4.trans (by rw [after_eq e4])
+theorem ok_b8 : (after b8 readS).mem = [] ∧
+    atoms (after b8 readS) [.rsp, .rax, .rbx, .rcx, .r14, .rbp, .r12, .r8, .r10, .rdx, .rsi, .rdi] = true ∧
+    (after b8 readS).reg .r9 = some (.ptr 0 16) ∧
+    (after b8 readS).reg .r11 = some (.load 0 0 8) ∧ (after b8 readS).reg .r15 = some (.load 0 8 8) ∧
+    (after b8 readS).reg .r13 = some (.load 0 16 8) := by rw [after_eq e8]; decide +kernel
 
-theorem ok_b4 : EpiOk 1048 slots (after b4 exitS) = true ∧ (after b4 exitS).mem = [] := by
-  rw [after_eq e4]
-  decide +kernel
+theorem ok_b9 : (after b9 regsS).mem = [] ∧ atoms (after b9 regsS) (outerRegs ++ [.r12, .r8]) = true ∧
+    (after b9 regsS).reg .r10 = some (.bin .add .W64 (.reg .r10) (.lit 1)) ∧
+    (after b9 regsS).reg .r9 = some (.bin .add .W64 (.lit 24) (.reg .r9)) ∧
+    (after b9 regsS).reg .rdx = some (.bin .xor .W64 (.reg .rdx) (.reg .r11)) ∧
+    (after b9 regsS).reg .rsi = some (.bin .xor .W64 (.reg .rsi) (.reg .r15)) ∧
+    (after b9 regsS).reg .rdi = some (.bin .xor .W64 (.reg .rdi) (.reg .r13)) := by
+  rw [after_eq e9]; decide +kernel
+
+theorem ok_b10 : (after b10 regsS).mem = [] ∧ atoms (after b10 regsS) allRegs = true := by
+  rw [after_eq e10]; decide +kernel
+
+theorem ok_b11 : (after b11 regsS).mem = [] ∧ atoms (after b11 regsS) bitRegs = true ∧
+    (after b11 regsS).reg .r11 = some (.lit 0) ∧ (after b11 regsS).reg .r15 = some (.lit 0) ∧
+    (after b11 regsS).reg .r13 = some (.lit 0) := by rw [after_eq e11]; decide +kernel
+
+theorem ok_b12 : MidOk 1024 0 slots (after b12 tailS) = true ∧
+    (∀ w ∈ (after b12 tailS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
+    (after b12 tailS).reg .rdi = some (.reg .rbx) ∧ (after b12 tailS).reg .rsi = some (.ptr 0 bufOff) ∧
+    (after b12 tailS).reg .rdx = some (.lit 392) := by rw [after_eq e12]; decide +kernel
+
+theorem ok_b13 : EpiOk 1024 slots (after b13 startS) = true ∧ (after b13 startS).mem = [] := by
+  rw [after_eq e13]; decide +kernel
 
 end
 

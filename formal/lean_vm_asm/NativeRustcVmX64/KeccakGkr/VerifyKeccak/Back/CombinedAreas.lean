@@ -4,13 +4,15 @@ public import NativeRustcVmX64.KeccakGkr.VerifyKeccak.CallGeometry
 
 /-! Footprints of the opening call: locals and the disjoint pieces of the verifier's scratch. -/
 
-namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.V6
+namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak
 
 open NativeRustcX64 NativeRustcVmX64.Transcript NativeRustcVmX64.KeccakGkr
 open NativeRustcVm (Region)
 open NativeRustcVm.Transcript (off toNat_off tstateBytes)
 open NativeRustcVm.KeccakGkr (claimBytes weightsBytes weightsOff eqOff rowsOff rowsBytes scratchBytes outBytes)
 open LeanVM.Protocol.Verifier NativeVm.Model
+
+set_option maxRecDepth 1024
 
 @[expose] public section
 
@@ -19,18 +21,19 @@ abbrev scArea (m : MachineData) := (⟨keccakScratch m, scratchBytes⟩ : Region
 abbrev outArea (m : MachineData) := (⟨keccakOutArg m, outBytes⟩ : Region)
 abbrev ptArea (m : MachineData) (inst : Array EW) := ewsRegion (reg m .rdx) inst.size
 abbrev scratchPart (m : MachineData) (o n : Nat) := (⟨off (keccakScratch m) o, n⟩ : Region)
-abbrev openEqArea (m : MachineData) := scratchPart m eqOff (16 * 2 ^ qkeccakSlotBits)
+abbrev openEqArea (m : MachineData) := scratchPart m eqOff (24 * 2 ^ qkeccakSlotBits)
 abbrev openRowsArea (m : MachineData) := scratchPart m rowsOff rowsBytes
 abbrev combinedLocal (m : MachineData) (o n : Nat) := (⟨off (frontBase m) o, n⟩ : Region)
-abbrev openIwArea (m : MachineData) := scratchPart m 143104 (16 * keccakInputWords)
+abbrev openIwArea (m : MachineData) := scratchPart m inputWeightsOff (24 * keccakInputWords)
 
 abbrev combinedWs (m : MachineData) : List Region :=
   [trArea m, outArea m, openEqArea m, openRowsArea m]
 
 abbrev combinedRs [Labels] (m : MachineData) (a : Region) (inst : Array EW) : List Region :=
-  [a, ptArea m inst, combinedLocal m 1008 claimBytes, combinedLocal m 232 claimBytes,
+  [a, ptArea m inst, combinedLocal m firstOff claimBytes, combinedLocal m runningOff claimBytes,
+    combinedLocal m committedOff 24, combinedLocal m inputValueOff 24,
     ⟨keccakScratch m, weightsBytes⟩, scratchPart m weightsOff weightsBytes, openIwArea m,
-    rcRegion, inputWindowsRegion, combinedLocal m 8 40]
+    rcRegion, inputWindowsRegion, combinedLocal m 8 24]
 
 end
 
@@ -70,7 +73,7 @@ private theorem tr_out_sc (h : VerifyKeccakPre a s inst values m) :
     NativeRustcVm.Apart (outArea m).addr (outArea m).size (scArea m).addr (scArea m).size := by
   have hd := (outer_areas h).2.1
   change List.Pairwise (fun a b : Region ↦ NativeRustcVm.Apart a.addr a.size b.addr b.size)
-    (outerStack m :: trArea m :: scArea m :: _ :: outArea m :: []) at hd
+    (outerStack m :: trArea m :: scArea m :: outArea m :: []) at hd
   have htail := hd.tail
   exact ⟨List.rel_of_pairwise_cons htail (by simp), List.rel_of_pairwise_cons htail (by simp),
     Apart.symm' (List.rel_of_pairwise_cons htail.tail (by simp))⟩
@@ -91,7 +94,7 @@ private theorem loc_ws (h : VerifyKeccakPre a s inst values m) {r : Region} (hr 
   · exact ⟨_, sc_mem, rows_within h⟩
 
 theorem combined_write_cover (h : VerifyKeccakPre a s inst values m) :
-    ∀ r ∈ combinedWs m, Within r (combinedLocal m 0 2544) ∨ ∃ p ∈ frontWrites m, Within r p :=
+    ∀ r ∈ combinedWs m, Within r (combinedLocal m 0 3760) ∨ ∃ p ∈ frontWrites m, Within r p :=
   fun _ hr ↦ .inr (loc_ws h hr)
 
 private theorem combined_disjoint (h : VerifyKeccakPre a s inst values m) :
@@ -123,9 +126,11 @@ private theorem opening_reads (g : CallGeometry (s := s) m d a inst values kecca
         (Within r (outerStack m) ∧ NativeRustcVm.Apart (stackBelow d keccakOpenStack)
           (keccakOpenStack + 8) r.addr r.size) := by
   simp only [combinedRs, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact .inr (.inl ⟨_, by simp [outerReads], within_self _⟩)
   · exact .inr (.inl ⟨_, by simp [outerReads], within_self _⟩)
+  · exact .inr (.inr (g.localRegion (by decide) (by decide) (by decide)))
+  · exact .inr (.inr (g.localRegion (by decide) (by decide) (by decide)))
   · exact .inr (.inr (g.localRegion (by decide) (by decide) (by decide)))
   · exact .inr (.inr (g.localRegion (by decide) (by decide) (by decide)))
   · exact .inl ⟨_, sc_mem, ⟨le_rfl, Nat.add_le_add_left (show weightsBytes ≤ scratchBytes by decide) _⟩⟩
@@ -156,7 +161,7 @@ private theorem opening_sep (h : VerifyKeccakPre a s inst values m)
       NativeRustcVm.Apart w.addr w.size (combinedLocal m o n).addr n :=
     within_apart hwp (hl o n ho hn) (Areas.apart_stack hA hp)
   have hex (o n : Nat) (ho : o < scratchBytes) (hn : o + n ≤ scratchBytes)
-      (hEq : o + n ≤ eqOff ∨ eqOff + 16 * 2 ^ qkeccakSlotBits ≤ o)
+      (hEq : o + n ≤ eqOff ∨ eqOff + 24 * 2 ^ qkeccakSlotBits ≤ o)
       (hRow : o + n ≤ rowsOff ∨ rowsOff + rowsBytes ≤ o) :
       NativeRustcVm.Apart w.addr w.size (scratchPart m o n).addr n := by
     obtain ⟨_, hts, hos⟩ := tr_out_sc h
@@ -167,15 +172,17 @@ private theorem opening_sep (h : VerifyKeccakPre a s inst values m)
     · exact scratch_apart h (by decide) ho (hEq.elim Or.inr Or.inl)
     · exact scratch_apart h (by decide) ho (hRow.elim Or.inr Or.inl)
   simp only [combinedRs, List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact hro (by simp [outerReads])
   · exact hro (by simp [outerReads])
+  · exact hloc (by decide) (by decide)
+  · exact hloc (by decide) (by decide)
   · exact hloc (by decide) (by decide)
   · exact hloc (by decide) (by decide)
   · simpa only [scratchPart, NativeRustcVm.Transcript.off_zero] using hex 0 weightsBytes
       (by decide) (by decide) (by decide) (by decide)
   · exact hex weightsOff weightsBytes (by decide) (by decide) (by decide) (by decide)
-  · exact hex 143104 (16 * keccakInputWords) (by decide) (by decide) (by decide) (by decide)
+  · exact hex inputWeightsOff (24 * keccakInputWords) (by decide) (by decide) (by decide) (by decide)
   · exact hro (by simp [outerReads, keccakTables])
   · exact hro (by simp [outerReads, keccakTables])
   · exact hloc (by decide) (by decide)
@@ -196,7 +203,8 @@ theorem combined_areas (g : CallGeometry (s := s) m d a inst values keccakOpenSt
       · exact ⟨p, List.mem_cons_of_mem _ (List.mem_append_right _ hp), hpr⟩
       · exact ⟨_, List.mem_cons_self, hpr⟩
   refine ⟨g.areas hpart (combined_disjoint g.outer) ?_ (fun _ hw _ hr ↦ opening_sep g.outer hw hr),
-    g.got _ hpart⟩
+    ⟨fun l hl ↦ (g.got _ hpart).1 l (List.mem_cons.mpr (.inl (List.mem_singleton.mp hl))),
+      by simp⟩⟩
   intro r hr
   rcases List.mem_append.mp hr with hr | hr
   · obtain ⟨p, hp, hpr⟩ := loc_ws g.outer hr
@@ -208,4 +216,4 @@ theorem combined_areas (g : CallGeometry (s := s) m d a inst values keccakOpenSt
 
 end
 
-end NativeRustcVmX64.KeccakGkr.VerifyKeccak.V6
+end NativeRustcVmX64.KeccakGkr.VerifyKeccak

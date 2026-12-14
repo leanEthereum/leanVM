@@ -8,14 +8,14 @@ public import NativeRustcVm.Arrays.ReadLemmas
 /-!
 # The array functions' proofs: what they share
 
-- Loads: the eight bytes the executor loads are `wordOf` of them (`load8_eq`), sixteen an `ewOf`
-  (`ewOf_loads`).
+- Loads: the eight bytes the executor loads are `wordOf` of them (`load8_eq`), and
+  three such words form `ewOf` (`ewOf_loads`).
 - Addresses: a callee's stack inside the caller's (`inRange_mono`), apart from the caller's frame
   (`not_inRange_below`).
 - The frame: the prologue's slots (`SlotsAt`, from the writes `slotsAt_of_writes`), read back
   (`slot_load`); the state of a function's body, `F` bytes of frame below the entry's SP, `S`
-  bytes of stack in all (`Body`): kept across a call of `EW::mul` (`Body.call`, its precondition
-  `Body.ewMulPre`) and a block that writes nothing (`Body.of_block`); the epilogue restores the
+  bytes of stack in all (`Body`): kept across a call writing only below the frame
+  (`Body.call_of`) and a block that writes nothing (`Body.of_block`). The epilogue restores the
   entry's registers (`restores`, `Body.saved`).
 -/
 
@@ -73,11 +73,13 @@ theorem load8_eq (env : Env) (r off : Nat) :
   simp only [Nat.cast_pow, Nat.cast_ofNat]
   omega
 
-/-- **Sixteen bytes loaded as two words** are an `E` element. -/
+/-- Three eight-byte loads are the limbs of an `EW`. -/
 theorem ewOf_loads (env : Env) (r off : Nat) :
-    (ewOf env.mem0 (env.base r + BitVec.ofNat 64 off)) =
-      ⟨UInt64.ofBitVec (env.load r off 8), UInt64.ofBitVec (env.load r (off + 8) 8)⟩ := by
-  rw [load8_eq, load8_eq, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec, ← addr_add]
+    ewOf env.mem0 (env.base r + BitVec.ofNat 64 off) =
+      ⟨UInt64.ofBitVec (env.load r off 8), UInt64.ofBitVec (env.load r (off + 8) 8),
+        UInt64.ofBitVec (env.load r (off + 16) 8)⟩ := by
+  rw [load8_eq, load8_eq, load8_eq, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec,
+    UInt64.ofBitVec_toBitVec, ← addr_add, ← addr_add]
   rfl
 
 /-! ## Addresses -/
@@ -158,10 +160,10 @@ theorem same_of_apart {m0 st : MachineData} {S : Nat} {oa : BitVec 64} {on : Nat
 
 /-- **An element of an argument slice**, read in a body. -/
 theorem elem_of_apart {m0 st : MachineData} {S : Nat} {oa : BitVec 64} {on : Nat} {a : BitVec 64}
-    {n i : Nat} (hc : Changes m0 st S oa on) (hS : StackOk m0 S) (hna : NoWrap a (16 * n))
-    (hst : OffStack m0 a (16 * n) S) (ho : Apart a (16 * n) oa on) (hno : NoWrap oa on)
+    {n i : Nat} (hc : Changes m0 st S oa on) (hS : StackOk m0 S) (hna : NoWrap a (24 * n))
+    (hst : OffStack m0 a (24 * n) S) (ho : Apart a (24 * n) oa on) (hno : NoWrap oa on)
     (hi : i < n) :
-    ewOf st.dmem (a + BitVec.ofNat 64 (16 * i)) = (ewsOf m0.dmem a n)[i]'(by simp; exact hi) := by
+    ewOf st.dmem (a + BitVec.ofNat 64 (24 * i)) = (ewsOf m0.dmem a n)[i]'(by simp; exact hi) := by
   rw [NativeRustcVm.getElem_ewsOf]
   exact NativeRustcVm.ewOf_congr fun j hj ↦ by
     rw [NativeRustcVm.addr_add]
@@ -171,10 +173,10 @@ theorem apart_zero (a : BitVec 64) (n : Nat) : Apart a n 0 0 := Or.inr (Nat.zero
 
 theorem noWrap_zero : NoWrap 0 0 := by unfold NoWrap; simp
 
-/-- The `16` bytes of element `i < n` of a readable slice are mapped in a state that kept them. -/
-theorem elem_mapped {m0 st : MachineData} {a : BitVec 64} {n i : Nat} (h : Readable m0 a (16 * n))
+/-- One element of a readable slice stays mapped in a state that kept its bytes. -/
+theorem elem_mapped {m0 st : MachineData} {a : BitVec 64} {n i : Nat} (h : Readable m0 a (24 * n))
     (hk : Kept m0.dmem st.dmem) (hi : i < n) :
-    Mapped st.dmem (a + BitVec.ofNat 64 (16 * i)) 16 ∧ NoWrap (a + BitVec.ofNat 64 (16 * i)) 16 := by
+    Mapped st.dmem (a + BitVec.ofNat 64 (24 * i)) 24 ∧ NoWrap (a + BitVec.ofNat 64 (24 * i)) 24 := by
   obtain ⟨hm, hn⟩ := h
   unfold NoWrap at *
   refine ⟨fun j hj ↦ ?_, ?_⟩
@@ -266,10 +268,6 @@ theorem Body.stackOk {m0 st : MachineData} {F S : Nat} {slots : List (Nat × XRe
   rw [e]
   exact this
 
-/-- `EW::mul`'s precondition in a body. -/
-theorem Body.ewMulPre {m0 st : MachineData} {F S : Nat} {slots : List (Nat × XReg)} {oa : BitVec 64}
-    {on : Nat} (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S) (hF : F % 16 = 0)
-    (hle : F + ewMulStack ≤ S) : EWMulPre st := hb.stackOk hS hF hle
 
 /-- **A call** using `C` bytes of stack below a body's frame keeps the body. -/
 theorem Body.call_of {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
@@ -295,19 +293,6 @@ theorem Body.call_of {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat ×
   · rw [hsame p fun h ↦ hp (Or.inr (hcallee p h))]
     exact hb.same p hp
 
-/-- **A call of `EW::mul`** keeps a body. -/
-theorem Body.call {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
-    {oa : BitVec 64} {on : Nat} (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S)
-    (hle : F + ewMulStack ≤ S) (hslots : ∀ p ∈ slots, p.1 + 8 ≤ F)
-    (hpost : EWMulPost st st') : Body m0 F S slots oa on st' :=
-  hb.call_of hS hle hslots hpost.2.2.1 hpost.2.2.2
-
-/-- **A call of `EW::square`** keeps a body. -/
-theorem Body.callSquare {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
-    {oa : BitVec 64} {on : Nat} (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S)
-    (hle : F + ewSquareStack ≤ S) (hslots : ∀ p ∈ slots, p.1 + 8 ≤ F)
-    (hpost : EWSquarePost st st') : Body m0 F S slots oa on st' :=
-  hb.call_of hS hle hslots hpost.2.2.1 hpost.2.2.2
 
 /-- `r` is one of the slots' registers. -/
 @[expose] def inSlots (slots : List (Nat × XReg)) (r : XReg) : Bool := slots.any (·.2 == r)
@@ -458,20 +443,24 @@ theorem Body.of_entry [Labels] {m0 st : MachineData} {F S : Nat} {slots : List (
     rfl
   · exact changes_of_frame hS hF hm hmem p hp
 
-/-- **An element loaded into two registers** from region 0 of a fresh environment. -/
+/-- An element loaded into three registers from region 0 of a fresh environment. -/
 theorem ew_of_loads [Labels] {st m : MachineData} {a : BitVec 64} {n : Nat}
-    {rs : List (BitVec 64 × Nat)} {S' : SState} {lo hi : XReg} {off : Nat}
+    {rs : List (BitVec 64 × Nat)} {S' : SState} {lo mid hi : XReg} {off : Nat}
     (hm : Match (Env.ofMachine st ((a, n) :: rs)) S' m) (hlo : S'.reg lo = some (.load 0 off 8))
-    (hhi : S'.reg hi = some (.load 0 (off + 8) 8)) :
-    (⟨m.regs.getXReg lo, m.regs.getXReg hi⟩ : EW) = ewOf st.dmem (a + BitVec.ofNat 64 off) := by
+    (hmid : S'.reg mid = some (.load 0 (off + 8) 8))
+    (hhi : S'.reg hi = some (.load 0 (off + 16) 8)) :
+    (⟨m.regs.getXReg lo, m.regs.getXReg mid, m.regs.getXReg hi⟩ : EW) =
+      ewOf st.dmem (a + BitVec.ofNat 64 off) := by
   have h := ewOf_loads (Env.ofMachine st ((a, n) :: rs)) 0 off
   simp only [Env.ofMachine_mem0, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some,
     Option.getD_some] at h
   rw [h]
   have h0 := hm.regs lo _ hlo
-  have h1 := hm.regs hi _ hhi
-  simp only [Sym.eval] at h0 h1
-  rw [← h0, ← h1, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec]
+  have h1 := hm.regs mid _ hmid
+  have h2 := hm.regs hi _ hhi
+  simp only [Sym.eval] at h0 h1 h2
+  rw [← h0, ← h1, ← h2, UInt64.ofBitVec_toBitVec, UInt64.ofBitVec_toBitVec,
+    UInt64.ofBitVec_toBitVec]
 
 @[simp] theorem base0 (st : MachineData) (a : BitVec 64) (n : Nat) (rs : List (BitVec 64 × Nat))
     (vars : Nat → BitVec 64) : (Env.ofMachine st ((a, n) :: rs) vars).base 0 = a := rfl
@@ -500,7 +489,7 @@ theorem pc_cond {pc a b : Int64} {c : Prop} {inst : Decidable c} (h : pc = @ite 
 /-! ## Loading a slice's element -/
 
 /-- At a load of an element: region 0 the element, `r` its address plus `o`. -/
-@[expose] def ldS (r : XReg) (o : Int) : SState := init [(16, false)] .sp [(r, .ptr 0 o)]
+@[expose] def ldS (r : XReg) (o : Int) : SState := init [(24, false)] .sp [(r, .ptr 0 o)]
 
 theorem regs_eq_of [Labels] {env : Env} {S₀ S₁ : SState} {m m' : MachineData}
     (hm : Match env S₀ m) (hm' : Match env S₁ m') (rs : List XReg)
@@ -515,34 +504,35 @@ theorem regs_eq_of [Labels] {env : Env} {S₀ S₁ : SState} {m m' : MachineData
 
 /-- **A block loading element `i` of a slice** (`a`, `n` elements, apart from the outputs and the
 stack) from a body, register `r` holding its address plus `o`: the block's run from `ldS r o`,
-then `cont` with the element in `lo`, `hi`, the body kept, the registers `rs` kept. -/
+then `cont` with the element in `lo`, `mid`, `hi'`, the body kept, and the registers `rs` kept. -/
 theorem load_step [Host] {m0 st : MachineData} {pc : Int64} {F S : Nat}
     {slots : List (Nat × XReg)} {oa : BitVec 64} {on : Nat} {a : BitVec 64} {n i : Nat}
-    {ds : List Directive} {kk : Nat} {r lo hi' : XReg} {o : Int} {S' : SState} {x : Exit}
+    {ds : List Directive} {kk : Nat} {r lo mid hi' : XReg} {o : Int} {S' : SState} {x : Exit}
     {R : MachineState → Prop} (hk : ds.IsInfixAt Host.prog kk) (hx : exec ds (ldS r o) = some (S', x))
-    (hlo : S'.reg lo = some (.load 0 0 8)) (hhi : S'.reg hi' = some (.load 0 8 8))
+    (hlo : S'.reg lo = some (.load 0 0 8)) (hmid : S'.reg mid = some (.load 0 8 8))
+    (hhi : S'.reg hi' = some (.load 0 16 8))
     (hkeep : keepsAll (ldS r o) S' (calleeRegs.filter fun r ↦ !inSlots slots r) = true)
     (rs : List XReg) (hrs : (rs.all fun q ↦ ((ldS r o).reg q).isSome &&
       S'.reg q == (ldS r o).reg q) = true)
-    (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S) (hr : Readable m0 a (16 * n))
-    (hst : OffStack m0 a (16 * n) S) (ho : Apart a (16 * n) oa on) (hno : NoWrap oa on)
+    (hb : Body m0 F S slots oa on st) (hS : StackOk m0 S) (hr : Readable m0 a (24 * n))
+    (hst : OffStack m0 a (24 * n) S) (ho : Apart a (24 * n) oa on) (hno : NoWrap oa on)
     (hi : i < n) (hpc : pc = Host.addrOf kk)
-    (hreg : (st.regs.getXReg r).toBitVec = a + BitVec.ofNat 64 (16 * i) + BitVec.ofInt 64 o)
-    (cont : ∀ st', Match (Env.ofMachine st [(a + BitVec.ofNat 64 (16 * i), 16)]) S' st'.data →
-      PcOk (Env.ofMachine st [(a + BitVec.ofNat 64 (16 * i), 16)]) x (Host.addrOf (kk + ds.length)) st' →
+    (hreg : (st.regs.getXReg r).toBitVec = a + BitVec.ofNat 64 (24 * i) + BitVec.ofInt 64 o)
+    (cont : ∀ st', Match (Env.ofMachine st [(a + BitVec.ofNat 64 (24 * i), 24)]) S' st'.data →
+      PcOk (Env.ofMachine st [(a + BitVec.ofNat 64 (24 * i), 24)]) x (Host.addrOf (kk + ds.length)) st' →
       Body m0 F S slots oa on st'.data →
-      (⟨st'.data.regs.getXReg lo, st'.data.regs.getXReg hi'⟩ : EW) =
+      (⟨st'.data.regs.getXReg lo, st'.data.regs.getXReg mid, st'.data.regs.getXReg hi'⟩ : EW) =
         (ewsOf m0.dmem a n)[i]'(by simp; exact hi) →
       (∀ q ∈ rs, st'.data.regs.getXReg q = st.regs.getXReg q) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R ⟨st, pc⟩ := by
   obtain ⟨hmA, hnA⟩ := elem_mapped hr hb.kept hi
   have hwf := wf_one hmA hnA (m := st)
-  have hm : Match (Env.ofMachine st [(a + BitVec.ofNat 64 (16 * i), 16)]) (ldS r o) st :=
+  have hm : Match (Env.ofMachine st [(a + BitVec.ofNat 64 (24 * i), 24)]) (ldS r o) st :=
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl ⟨hreg, trivial⟩ trivial trivial trivial
   refine exec_at (st := ⟨st, pc⟩) hk hx hwf hpc hm fun st' hm' hpc' ↦ cont st' hm' hpc'
     (hb.of_block hm hm' hwf rfl hkeep) ?_ (regs_eq_of hm hm' rs hrs)
-  rw [ew_of_loads (off := 0) hm' hlo hhi, add_ofNat_zero]
+  rw [ew_of_loads (off := 0) hm' hlo hmid hhi, add_ofNat_zero]
   exact elem_of_apart hb.same hS hr.2 hst ho hno hi
 
 /-! ## Entry and exit states -/
@@ -673,9 +663,16 @@ theorem reg_of {env : Env} {S : SState} {m : MachineData} [Labels] (hm : Match e
   toBitVec_eq (hm.regs r v h)
 
 /-- `1 + x` on the lanes `EW::mul`'s callers form (`eor #1`). -/
-theorem one_add (x : EW) : (1 : EW) + x = ⟨x.c0 ^^^ 1, x.c1⟩ := by
-  show (⟨1 ^^^ x.c0, 0 ^^^ x.c1⟩ : EW) = _
-  rw [UInt64.xor_comm, UInt64.zero_xor]
+theorem one_add (x : EW) : (1 : EW) + x = ⟨x.c0 ^^^ 1, x.c1, x.c2⟩ := by
+  show (⟨1 ^^^ x.c0, 0 ^^^ x.c1, 0 ^^^ x.c2⟩ : EW) = _
+  rw [UInt64.xor_comm 1, UInt64.zero_xor, UInt64.zero_xor]
+
+/-- `lsl #3` as rustc writes it (`ubfm #61, #60`). -/
+theorem lsl3 (x : BitVec 64) : UnOp.apply (.ubfm 61 60) .W64 x = BitVec.ofNat 64 (8 * x.toNat) := by
+  simp only [UnOp.apply, Sym.ext_W64, Sym.low_W64]
+  apply BitVec.eq_of_toNat_eq
+  simp [evalUBFM, toNat_take', BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+  omega
 
 theorem nbit_toNat (T : BitVec 64) :
     (BinOp.apply .and .W64 (BinOp.apply .orn .W32 (BitVec.ofNat 64 0)
@@ -704,46 +701,8 @@ theorem nbit_eval (x y : BitVec 64) (hy : y.toNat < 64) :
 
 /-- `1 + b` for a bit `b`, as `1 - b` in limb `0`. -/
 theorem one_add_bit (b : Nat) (hb : b < 2) :
-    (⟨UInt64.ofBitVec (BitVec.ofNat 64 (1 - b)), 0⟩ : EW) = 1 + EW.ofNat b := by
+    (⟨UInt64.ofBitVec (BitVec.ofNat 64 (1 - b)), 0, 0⟩ : EW) = 1 + EW.ofNat b := by
   rcases (show b = 0 ∨ b = 1 by omega) with rfl | rfl <;> rfl
-
-/-- `EW::mul`'s precondition from the caller's stack, SP restored. -/
-theorem ewMulPre_of {m0 st : MachineData} {S : Nat} (hS : StackOk m0 S) (hle : ewMulStack ≤ S)
-    (hsaved : Saved m0 st) : EWMulPre st := by
-  obtain ⟨hal, hSle, hmap⟩ := hS
-  have hsp := hsaved.2.1
-  refine ⟨by rw [hsp]; exact hal, by rw [hsp]; omega, fun i hi ↦ ?_⟩
-  have hS' : S ≤ m0.regs.SP.toBitVec.toNat := hSle
-  have := hsaved.2.2 _ (hmap (S - ewMulStack + i) (by omega))
-  rw [hsp]
-  have e : m0.regs.SP.toBitVec - BitVec.ofNat 64 ewMulStack + BitVec.ofNat 64 i =
-      m0.regs.SP.toBitVec - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - ewMulStack + i) := by
-    simp only [ewMulStack] at *
-    bv_omega
-  rw [e]
-  exact this
-
-/-- **A tail call of `EW::mul`** (`b`, SP and the callee-saved registers and X30 the entry's): the
-callee returns to the entry's caller, the `S` bytes of stack its only other change. -/
-theorem tail_mul [Host] (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost) {m0 st : MachineData}
-    {S : Nat} {pc : Int64} {oa : BitVec 64} {on : Nat} (hS : StackOk m0 S) (hle : ewMulStack ≤ S)
-    (hsaved : Saved m0 st) (hx30 : st.regs.X30 = m0.regs.X30) (hc : Changes m0 st S oa on)
-    (hpc : pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧
-      (⟨s.data.regs.X0, s.data.regs.X1⟩ : EW) = EW.mul ⟨st.regs.X0, st.regs.X1⟩ ⟨st.regs.X2, st.regs.X3⟩ ∧
-      Changes m0 s.data S oa on ∧ Saved m0 s.data) ⟨st, pc⟩ := by
-  refine Eventually.mono (Spec.apply (s := ⟨st, pc⟩) hmul hpc (ewMulPre_of hS hle hsaved))
-    fun s ⟨hpc', hpost⟩ ↦ ⟨?_, ?_, ?_, hsaved.trans hpost.2.2.2⟩
-  · rw [hpc']; simp only [retOf, hx30]
-  · rw [hpost.1, hpost.2.1]
-  · intro p hp
-    rw [hpost.2.2.1 p ?_]
-    · exact hc p hp
-    · intro h
-      apply hp (Or.inr _)
-      unfold stackBelow at h
-      rw [hsaved.2.1] at h
-      exact inRange_stack (F := 0) (n := ewMulStack) (by omega) hS.2.1 (by simpa using h)
 
 /-! ## Stores -/
 
@@ -783,7 +742,7 @@ theorem bytesAt_keep {d d' : DataMem} {a : BitVec 64} {bs : List UInt8} {n : Nat
     (he : ∀ p, InRange a n p → d'.get? p = d.get? p) : BytesAt d' a bs :=
   bytesAt_congr h fun j hj ↦ he _ (inRange_add hnw (by omega))
 
-theorem length_flatMap_ewBytes (xs : List EW) : (xs.flatMap NativeRustcVm.ewBytes).length = 16 * xs.length := by
+theorem length_flatMap_ewBytes (xs : List EW) : (xs.flatMap NativeRustcVm.ewBytes).length = 24 * xs.length := by
   rw [List.length_flatMap]
   simp [NativeRustcVm.length_ewBytes, Nat.mul_comm]
 

@@ -125,7 +125,7 @@ private theorem checkNodes (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m
     (hr : (queryOpenings m0.regs.X2.toNat Q).run s =
       if (node :: ns).all (·.digest == root.digest) then some (rows, sh) else none) :
     Eventually (step1 Host.exe) (Fin a s Q m0) st := by
-  have hcap : queryCap = 230 := rfl
+  have hcap : queryCap = 226 := rfl
   have hnsize : nodeBytes = 40 := rfl
   have hsz : o + 8 + 32 ≤ merkleBytes := by rw [hnsize, List.length_cons] at hb; omega
   let base := off (merkle m0) (o + 8)
@@ -168,7 +168,7 @@ private theorem checkNodes (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m
     have heq : (BitVec.ofNat 64 (40 * (node :: y :: ys).length) == 40#64) = false := by
       refine beq_eq_false_iff_ne.mpr fun e ↦ ?_
       have hn' := congrArg BitVec.toNat e
-      have hlen' : (node :: y :: ys).length ≤ 230 := hlen
+      have hlen' : (node :: y :: ys).length ≤ 226 := hlen
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at hn'
       change 40 * (node :: y :: ys).length = 40 at hn'
       simp only [List.length_cons] at hn'
@@ -223,7 +223,7 @@ theorem check_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     have hn0 : (BitVec.ofNat 64 (x :: xs).length == 0#64) = false := by
       refine beq_eq_false_iff_ne.mpr fun e ↦ ?_
       have hn' := congrArg BitVec.toNat e
-      have hlen' : (x :: xs).length ≤ 230 := hlen
+      have hlen' : (x :: xs).length ≤ 226 := hlen
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at hn'
       change (x :: xs).length = 0 at hn'
       simp only [List.length_cons] at hn'
@@ -246,8 +246,8 @@ theorem check_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
       change (st2.data.regs.getXReg .X9).toBitVec = _
       rw [hm2.regs .X9 _ rfl]
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-      change (UnOp.apply .trunc .W32 (st1.data.regs.X27.toBitVec &&& 1#64) * 9200#64 +
-        st1.data.regs.X19.toBitVec) + 1872#64 = _
+      change (UnOp.apply .trunc .W32 (st1.data.regs.X27.toBitVec &&& 1#64) * 9040#64 +
+        st1.data.regs.X19.toBitVec) + 1840#64 = _
       rw [nx27, nx19, nodeStart, off_off]
     have p24 := (hm2.regs .X24 (.reg .X24) rfl).trans (hm1.regs .X24 (.reg .X24) rfl)
     have hd' := hd2.trans hd1

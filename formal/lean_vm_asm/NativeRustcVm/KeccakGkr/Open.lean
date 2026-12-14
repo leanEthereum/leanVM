@@ -181,7 +181,6 @@ theorem openingValue_eq (onInputs onInstance gamma : EW) (inputs committed rho s
 theorem keccakOpen_factored (logSteps : Nat) (inst : Array EW) (first claim : KeccakClaimW)
     (committed : EW) (inputs : Array EW × EW) :
     Model.keccakOpen logSteps inst first claim committed inputs = (do
-      grind (grindingBits 2)
       let gamma ← sampleChallenge
       let (point, value) ← sumcheckPlain (claim.value + gamma * (committed + gamma * inputs.2)) 3
         (logSteps + qkeccakSlotBits)
@@ -203,8 +202,8 @@ open NativeRustcVm.Top in
 private theorem keccakLayer_gives (logSteps step : Nat) (claim : KeccakClaimW) :
     Gives (Model.verifyKeccakLayer logSteps step claim) (fun c ↦ c.point.size = claim.point.size) := by
   unfold Model.verifyKeccakLayer
-  refine Gives.bind fun _ ↦ Gives.bind fun _ ↦ Gives.bind fun _ ↦ Gives.bind fun s ↦ ?_
-  refine (sumcheck_size (polyEval _ s) 3 (claim.point.map some)).bind' fun (point, value) hp ↦ ?_
+  refine Gives.bind fun _ ↦ Gives.bind fun _ ↦ Gives.bind fun t ↦ ?_
+  refine (sumcheck_size (polyEval _ (keccakLayerPoint t)) 3 (claim.point.map some)).bind' fun (point, value) hp ↦ ?_
   simp only [Array.size_map] at hp
   gives
   exact hp

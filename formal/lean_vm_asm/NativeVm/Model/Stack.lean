@@ -11,7 +11,7 @@ Models `commitStack` and `readOod` (`Statement/Verifier/Whir.lean`, `lib.rs`).
   shape the one level `0` of the ladder (`Whir.ladder`, the statement's parameter table) opens it
   at, its leaves' rows the `lanes` the commitment encodes; **returns** nothing, the root in the
   transcript's `roots`.
-* `readOod stackLog`: a grind, `stackLog` challenges `z`, one scalar; **returns** the stack claim
+* `readOod stackLog`: `stackLog` challenges `z`, then one scalar; **returns** the stack claim
   `⟨.eq z, value⟩`, the last of the stacked opening's claims.
 -/
 
@@ -37,7 +37,6 @@ def commitStack (logN lanes logInvRate : Nat) : VM Unit := do
 
 /-- **`readOod`**: the stack commitment's out-of-domain claim. -/
 def readOod (stackLog : Nat) : VM StackClaimW := do
-  grind Whir.oodGrindingBits
   let z ← sampleChallenges stackLog
   let value ← readScalar
   pure ⟨.eq z, value⟩

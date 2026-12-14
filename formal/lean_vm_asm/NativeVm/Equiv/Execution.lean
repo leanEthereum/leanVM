@@ -89,17 +89,17 @@ theorem Sim.verifyExecution (bc : List UInt64) (hbc : bc.length < 2 ^ 64)
     fun pc pc' hpc ↦ ?_
   refine Sim.bind (Keccak.sim_keccakPhase layout (bc.map K.ofLane) ev ev' hev)
     fun ⟨kp, ks⟩ ⟨kp', ks'⟩ ⟨hkp, hks⟩ ↦ ?_
-  refine Sim.bind (Sim.ringSwitch hkp hks) fun ⟨t, rp, co⟩ ⟨t', w'⟩ hrs ↦ ?_
+  refine Sim.bind (Sim.ringSwitch hkp hks) fun ⟨t, co⟩ ⟨t', w'⟩ hrs ↦ ?_
   refine Sim.bind (Sim.verifyStackedOpening layout.stackLog rate ?_) fun _ _ _ ↦ ?_
   · have hfm := forall₂_filterMap_onStack layout (bc.map K.ofLane)
       (bus.claims ++ tableColumnClaims ev ++ pc).toList
     rw [← Array.toList_filterMap] at hfm
     simp only [Array.toList_append, List.map_append, List.filterMap_append,
       tableColumnClaims_filterMap_toSpec ev layout _ hvirtual, hev, hpc] at hfm
-    have hl : (#[Model.ringSwitchClaim layout t rp co] ++
+    have hl : (#[Model.ringSwitchClaim layout t kp co] ++
         Array.filterMap (fun x ↦ x.onStack layout)
           (bus.claims ++ tableColumnClaims ev ++ pc) ++ #[ood]).toList =
-        Model.ringSwitchClaim layout t rp co ::
+        Model.ringSwitchClaim layout t kp co ::
           ((Array.filterMap (fun x ↦ x.onStack layout)
             (bus.claims ++ tableColumnClaims ev ++ pc)).toList ++ [ood]) := by
       simp only [Array.toList_append, List.cons_append, List.nil_append]

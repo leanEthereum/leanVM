@@ -1,115 +1,140 @@
 module
 
-public import NativeRustcVmArm.Whir.FoldRow.Inv
-
-/-!
-# What `fold_row`'s rounds share
-
-The rounds' words in a body (`rd_words`), the spills (`spill_word`) and the lanes across a call
-(`Spills.call`, `lanes_call`), across a store to a lane (`Spills.of_store`), across a block
-writing the frame (`lanes_frame`).
--/
+public import NativeRustcVmArm.Whir.FoldRow.Exec
+public import NativeRustcVm.Whir.MathFold
+public import NativeRustcVmArm.Whir.EachRowOfFinalLevel.Frame
 
 namespace NativeRustcVmArm.Whir.FoldRow
 
-open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Whir
-open NativeRustcVm (Region wordOf ewOf ewsOf)
+open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.FoldRow NativeVm.Model
+open NativeRustcVm.Whir
+open NativeRustcVm.Transcript (off off_off off_zero)
+open NativeRustcVm (EWAt Region InAny ewOf ewsOf)
+
+@[expose] public section
+
+abbrev fb (m : MachineData) := stackBelow m 144
+abbrev out (m : MachineData) := m.regs.X0.toBitVec
+abbrev lanes (m : MachineData) := m.regs.X1.toBitVec
+abbrev alphaPtr (m : MachineData) (r : Nat) := off m.regs.X3.toBitVec (24 * r)
+abbrev count (m : MachineData) := m.regs.X2.toNat
+abbrev rounds (m : MachineData) := m.regs.X4.toNat
+abbrev alphas (m : MachineData) := slice m m.regs.X3 m.regs.X4
+abbrev lanePtr (m : MachineData) (i : Nat) := off (lanes m) (24 * i)
+abbrev rowAt (m : MachineData) (r : Nat) :=
+  foldMem (alphas m) (count m) (fun i ↦ ewOf m.dmem (lanePtr m i)) r
+abbrev size (m : MachineData) (r : Nat) := count m >>> r
+abbrev outs (m : MachineData) : List Region := [⟨lanes m, lanesBytes⟩]
+abbrev Fr (m : MachineData) := Frame m 144 foldRowStack slots (outs m)
+
+/-- The state before writing the result has only modified the lanes and stack. -/
+structure Round (m : MachineData) (r : Nat) (st : MachineData) : Prop where
+  fr : Fr m st
+  v : st.regs.X20.toBitVec = lanes m
+  o : st.regs.X19.toBitVec = out m
+  n : st.regs.X21.toNat = size m r
+  mem : ∀ i < laneCap, ewOf st.dmem (lanePtr m i) = rowAt m r i
+
+/-- An in-place pass writes the first `i` lanes, reading the two original lanes for its next turn. -/
+structure Cursor (m : MachineData) (r i : Nat) (st : MachineData) : Prop where
+  fr : Fr m st
+  v : st.regs.X20.toBitVec = lanes m
+  o : st.regs.X19.toBitVec = out m
+  n : st.regs.X21.toNat = size m (r + 1)
+  a : st.regs.X22.toBitVec = alphaPtr m r
+  endA : st.regs.X23.toBitVec = alphaPtr m (rounds m)
+  turn : st.regs.X24.toNat = i
+  src : st.regs.X25.toBitVec = off (lanePtr m (2 * i)) 24
+  dst : st.regs.X26.toBitVec = off (lanePtr m i) 16
+
+structure Turn (m : MachineData) (r i : Nat) (st : MachineData) : Prop extends Cursor m r i st where
+  mem : ∀ j < laneCap, ewOf st.dmem (lanePtr m j) =
+    foldPart (ewOf m.dmem (alphaPtr m r)) i (rowAt m r) j
+
+end
 
 public section
 
-variable {m0 st st' : MachineData}
+variable {m st st' : MachineData}
+variable {r i : Nat}
 
-theorem pre_parts (hpre : FoldRowPre m0) :
-    StackOk m0 foldRowStack ∧ WhirIn m0 (vOf m0) 1024 foldRowStack ∧
-      WhirIn m0 m0.regs.X3.toBitVec (32 * rnOf m0) foldRowStack ∧
-      NativeRustcVm.Apart (vOf m0) 1024 m0.regs.X3.toBitVec (32 * rnOf m0) ∧ rnOf m0 ≤ 6 ∧
-      nOf m0 ≤ 64 :=
-  hpre
+theorem stackFrame : 144 ≤ foldRowStack := by unfold foldRowStack; omega
 
-/-- **The rounds' words** in a body. -/
-theorem rd_words (hpre : FoldRowPre m0) (hfr : Fr m0 st) {r : Nat} (hr : r < rnOf m0) :
-    wordOf st.dmem (m0.regs.X3.toBitVec + BitVec.ofNat 64 (32 * r)) = (rdOf m0 r).alpha.c0 ∧
-    wordOf st.dmem (m0.regs.X3.toBitVec + BitVec.ofNat 64 (32 * r + 8)) =
-      (rdOf m0 r).alpha.c1 ∧
-    wordOf st.dmem (m0.regs.X3.toBitVec + BitVec.ofNat 64 (32 * r + 16)) =
-      (rdOf m0 r).beta.c0 ∧
-    wordOf st.dmem (m0.regs.X3.toBitVec + BitVec.ofNat 64 (32 * r + 24)) =
-      (rdOf m0 r).beta.c1 := by
-  obtain ⟨hS, hvin, hrin, hap, -⟩ := pre_parts hpre
-  have key : ∀ o, o + 8 ≤ 32 * rnOf m0 →
-      wordOf st.dmem (m0.regs.X3.toBitVec + BitVec.ofNat 64 o) =
-        wordOf m0.dmem (m0.regs.X3.toBitVec + BitVec.ofNat 64 o) := fun o ho ↦
-    NativeRustcVm.wordOf_congr fun i hi ↦ by
-      rw [addr_add]
-      refine hfr.get?_arg hS hrin (fun q hq ↦ ?_) _ (by omega)
-      simp only [outsOf, List.mem_singleton] at hq
-      subst hq
-      exact ⟨hap.symm, hvin.1.2⟩
-  rw [rdOf_eq m0 hr]
-  simp only [ewOf, addr_add]
-  exact ⟨key _ (by omega), key _ (by omega), key _ (by omega), key _ (by omega)⟩
+theorem mulFrame : 144 + ewMulStack ≤ foldRowStack := le_rfl
 
-/-- A spilled word. -/
-theorem spill_word (h : Spills m0 st) {i : Nat} (hi : i < 4) :
-    NativeRustcVm.WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 (8 * i))
-      [m0.regs.X2, m0.regs.X1, m0.regs.X4, m0.regs.X0][i] :=
-  NativeRustcVm.wordsAt_getElem h (by simpa using hi)
+theorem slotBound : ∀ p ∈ slots, 48 ≤ p.1 ∧ p.1 + 8 ≤ 144 := by decide +kernel
 
-theorem spills_len :
-    ([m0.regs.X2, m0.regs.X1, m0.regs.X4, m0.regs.X0].flatMap NativeRustcVm.wordBytes).length =
-      32 := by
-  rw [NativeRustcVm.length_wordsBytes]; rfl
+theorem valsIn (pre : FoldRowPre m) : WhirIn m (lanes m) lanesBytes foldRowStack := pre.2.2.1
 
-/-- The spills across a call. -/
-theorem Spills.call (h : Spills m0 st) (hfr : Fr m0 st) (hS : StackOk m0 foldRowStack) {N : Nat}
-    (hle : 128 + N ≤ foldRowStack)
-    (hsame : SameOutside st.dmem st'.dmem (InRange (stackBelow st N) N)) : Spills m0 st' := by
-  have := hfr.bytes_call hS hle hsame (o := 0) (by rw [spills_len (m0 := m0)]; omega)
-    (by rw [NativeRustcVm.addr_add_zero]; exact h)
-  rwa [NativeRustcVm.addr_add_zero] at this
+theorem alphaIn (pre : FoldRowPre m) : WhirIn m m.regs.X3.toBitVec (24 * rounds m) foldRowStack :=
+  pre.2.2.2.1
 
-/-- The spills where memory is kept. -/
-theorem Spills.of_dmem (h : Spills m0 st) (hd : st'.dmem = st.dmem) : Spills m0 st' := by
-  unfold Spills; rw [hd]; exact h
+theorem sizeBound (pre : FoldRowPre m) (r : Nat) : size m r ≤ 64 :=
+  (Nat.shiftRight_le _ _).trans pre.2.2.2.2.2
 
-theorem Spills.of_same (h : Spills m0 st) {R : BitVec 64 → Prop}
-    (hs : SameOutside st.dmem st'.dmem R) (hR : ∀ i < 32, ¬R (fbOf m0 + BitVec.ofNat 64 i)) :
-    Spills m0 st' := fun i hi ↦ (hs _ (hR i (by rw [spills_len] at hi; exact hi))).trans (h i hi)
+theorem halfSize (pre : FoldRowPre m) (r : Nat) : size m (r + 1) ≤ 32 := by
+  have h : count m >>> r ≤ 64 := sizeBound pre r
+  change count m >>> (r + 1) ≤ 32
+  rw [shiftRight_succ']; omega
 
-/-- The lanes across a call. -/
-theorem lanes_call (hpre : FoldRowPre m0) (hfr : Fr m0 st) {N : Nat} (hle : 128 + N ≤ foldRowStack)
-    (hsame : SameOutside st.dmem st'.dmem (InRange (stackBelow st N) N)) {f : Nat → EW}
-    (h : LanesAt st.dmem (vOf m0) f) : LanesAt st'.dmem (vOf m0) f := by
-  obtain ⟨hS, hvin, -, -, -⟩ := pre_parts hpre
-  refine h.of_same hsame fun i hi ↦ not_inRange_of_apart (hfr.offStack hS hle hvin.2) hvin.1.2
-    (stack_noWrap (hfr.stackOk hS rfl hle)) hi
+theorem alphaSize : (alphas m).size = rounds m := by simp [slice, ewsOf]
 
-/-- The frame is apart from a lane. -/
-theorem frame_not_lane (hpre : FoldRowPre m0) {i : Nat} (hi : i < 64) :
-    ∀ j < 128, ¬InRange (vOf m0 + BitVec.ofNat 64 (16 * i)) 16 (fbOf m0 + BitVec.ofNat 64 j) := by
-  obtain ⟨hS, hvin, -, -, -⟩ := pre_parts hpre
-  have hF : 128 ≤ foldRowStack := by decide
-  have hap := apart_frame hvin.2 hF hS.2.1
-  have hnw := hvin.1.2
-  obtain ⟨-, hfnw, hfe⟩ := frame_ok hS hF
-  have hfb : (fbOf m0).toNat = m0.regs.SP.toBitVec.toNat - 128 := hfe
-  intro j hj
-  refine not_inRange_of_apart (n := 128) ?_ hfnw (NativeRustcVm.NoWrap.sub hnw (by omega))
-    (by omega)
-  unfold Apart NoWrap at *
-  rw [toNat_add_ofNat' (by omega), hfb]
-  rw [hfe] at hap
-  omega
+theorem alphaRead (hr : r < rounds m) : (alphas m).getD r default = ewOf m.dmem (alphaPtr m r) := by
+  simp [slice, ewsOf, Array.getD, hr]
 
-/-- The lanes across a block writing the frame only. -/
-theorem lanes_frame (hpre : FoldRowPre m0) {f : Nat → EW}
-    (h : LanesAt st.dmem (vOf m0) f)
-    (hs : SameOutside st.dmem st'.dmem (InRange (fbOf m0) 128)) : LanesAt st'.dmem (vOf m0) f := by
-  obtain ⟨hS, hvin, -, -, -⟩ := pre_parts hpre
-  have hF : 128 ≤ foldRowStack := by decide
-  obtain ⟨-, hfnw, -⟩ := frame_ok hS hF
-  exact h.of_same hs fun i hi ↦ not_inRange_of_apart (apart_frame hvin.2 hF hS.2.1) hvin.1.2
-    hfnw hi
+theorem rowAt_succ (pre : FoldRowPre m) (hr : r < rounds m) :
+    rowAt m (r + 1) = foldPart (ewOf m.dmem (alphaPtr m r)) (size m (r + 1)) (rowAt m r) := by
+  unfold rowAt
+  rw [foldMem, alphaRead hr, show min (count m) 64 = count m from
+    Nat.min_eq_left pre.2.2.2.2.2]
+
+theorem rowResult (pre : FoldRowPre m) :
+    foldRow (ewSlice m (lanes m) (count m)) (alphas m) =
+      if size m (rounds m) = 0 then 0 else rowAt m (rounds m) 0 := by
+  have hn : min (count m) 64 = count m := Nat.min_eq_left pre.2.2.2.2.2
+  rw [foldRow_eq (alphas m) (count m) (fun i ↦ ewOf m.dmem (lanePtr m i)) _
+    (by simp [ewSlice, ewsOf, hn]) (fun i _ ↦ by simp [ewSlice, ewsOf]), hn, alphaSize]
+
+/-- A lane address is based at the start of the caller's full lane array. -/
+theorem lane_sub (pre : FoldRowPre m) (hi : i < laneCap) :
+    WhirIn m (lanePtr m i) 24 foldRowStack :=
+  WhirIn.sub (o := 24 * i) (n := 24) (valsIn pre) (by simp only [lanesBytes, laneCap] at hi ⊢; omega)
+
+theorem alpha_sub (pre : FoldRowPre m) (hr : r < rounds m) :
+    WhirIn m (alphaPtr m r) 24 foldRowStack :=
+  WhirIn.sub (o := 24 * r) (n := 24) (alphaIn pre) (by omega)
+
+theorem alphaPtr_inj (pre : FoldRowPre m) {r t : Nat} (hr : r ≤ rounds m) (ht : t ≤ rounds m) :
+    (alphaPtr m r == alphaPtr m t) = decide (r = t) := by
+  have hn : m.regs.X3.toBitVec.toNat + 24 * rounds m ≤ 2 ^ 64 := (alphaIn pre).1.2
+  have hr' : 24 * r < 2 ^ 64 := by omega
+  have ht' : 24 * t < 2 ^ 64 := by omega
+  suffices (alphaPtr m r = alphaPtr m t) ↔ r = t by
+    by_cases h : r = t
+    · simp [h]
+    · simp [h, show alphaPtr m r ≠ alphaPtr m t from fun h' ↦ h (this.mp h')]
+  constructor
+  · intro h
+    have hb : (BitVec.ofNat 64 (24 * r)) = BitVec.ofNat 64 (24 * t) :=
+      (BitVec.add_right_inj m.regs.X3.toBitVec).mp h
+    have h := congrArg BitVec.toNat hb
+    simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hr', Nat.mod_eq_of_lt ht'] at h
+    omega
+  · rintro rfl; rfl
+
+/-- The alpha's three input limbs are kept by every folding step. -/
+theorem alphaAt (pre : FoldRowPre m) (h : Fr m st) (hr : r < rounds m) :
+    EWAt st.dmem (alphaPtr m r) (ewOf m.dmem (alphaPtr m r)) := by
+  have hIn := alpha_sub pre hr
+  refine (NativeRustcVm.ewAt_of_mapped hIn.1.1).of_sameOutside h.same fun j hj hh ↦ ?_
+  rw [NativeRustcVm.length_ewBytes] at hj
+  rw [NativeRustcVm.Transcript.off_add] at hh
+  have hj' : 24 * r + j < 24 * m.regs.X4.toNat := by change r < m.regs.X4.toNat at hr; omega
+  rcases hh with ⟨s, hs, hp⟩ | hp
+  · simp only [outs, List.mem_singleton] at hs
+    subst s
+    exact not_inRange_of_apart pre.2.2.2.2.1.symm (alphaIn pre).1.2 (valsIn pre).1.2 hj' hp
+  · exact not_inRange_of_apart (alphaIn pre).2 (alphaIn pre).1.2 (stack_noWrap pre.1) hj' hp
 
 end
 

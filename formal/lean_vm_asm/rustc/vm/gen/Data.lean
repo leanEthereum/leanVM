@@ -27,7 +27,7 @@ def hex (w : UInt64) : String :=
   let s := String.ofList (Nat.toDigits 16 w.toNat)
   "0x" ++ String.ofList (List.replicate (16 - s.length) '0') ++ s
 
-def ew (x : EW) : String := s!"EW::new({hex x.c0}, {hex x.c1})"
+def ew (x : EW) : String := s!"EW::new({hex x.c0}, {hex x.c1}, {hex x.c2})"
 
 def list (xs : List String) : String := ",\n    ".intercalate xs
 
@@ -41,6 +41,27 @@ def tuplesOf (t : TableW) : Nat → Array (Array FormW)
 def addMonomials (seen : Array (Array Nat)) (tuple : Array FormW) : Array (Array Nat) :=
   tuple.foldl (fun seen form ↦ form.foldl (fun seen term ↦
     if seen.contains term.cols then seen else seen.push term.cols) seen) seen
+
+/-- Layout indices and bounds used by the native verifier. -/
+def layoutConstants : List (String × Nat) :=
+  let jump := columnIndexByName jumpColumns
+  [("BUS_BITS", busBits), ("OP_JUMP", opJump), ("OP_KECCAK", opKeccak),
+    ("GLOBAL_COLUMN_COUNT", globalColumnCount),
+    ("MEMORY_0", memory0), ("MEMORY_1", memory1), ("MEMORY_2", memory2),
+    ("MEMORY_FINAL_COUNTERS", memoryFinalCounters),
+    ("BYTECODE_FINAL_COUNTERS", bytecodeFinalCounters),
+    ("QKECCAK", qkeccak), ("QKECCAK_SLOT_BITS", qkeccakSlotBits),
+    ("JUMP_CONDITION", jump "v_cond"), ("JUMP_INVERSE", jump "w"), ("JUMP_FLAG", jump "b"),
+    ("MIN_STACKED_LOG", Whir.minLogStack), ("MAX_STACKED_LOG", Whir.maxLogStack),
+    ("MAX_TABLE_LOG", maxTableLog), ("MAX_LOG_BYTECODE", maxLogBytecode),
+    ("MIN_LOG_MEMORY", minLogMem), ("MAX_LOG_MEMORY", maxLogMem),
+    ("MIN_LOG_INV_RATE", minLogInvRate), ("MAX_LOG_INV_RATE", maxLogInvRate)]
+
+/-- WHIR parameters used by the native verifier, apart from the query table and its bounds. -/
+def whirConstants : List (String × Nat) :=
+  [("INITIAL_FOLD", Whir.initialFold), ("SUBSEQUENT_FOLD", Whir.subsequentFold),
+    ("INITIAL_REDUCTION", Whir.initialReduction), ("SUBSEQUENT_REDUCTION", Whir.subsequentReduction),
+    ("RESIDUAL_MAX_LOG", Whir.residualMaxLog), ("MAX_STACKED_CLAIMS", maxStackedClaims)]
 
 def main (args : List String) : IO Unit := do
   let path := args.headD "data.rs"
@@ -86,9 +107,15 @@ def main (args : List String) : IO Unit := do
   let tableClaims := (keccakVirtualTable.extract globalColumnCount columnCount).filter (· == false)
   let outputWindows ← windows keccakOutputWords outputWordWindows
   let inputWindows ← windows keccakInputWords inputWordWindows
+  let nRates := maxLogInvRate - minLogInvRate + 1
+  let nStackLogs := Whir.maxLogStack - Whir.minLogStack + 1
+  unless Whir.queryTable.length == nRates && Whir.queryTable.all (·.length == nStackLogs) do
+    throw (IO.userError "the WHIR query table does not cover the admissible rate and stack bounds")
+  let levelCap := Whir.queryTable.flatten.foldl (fun n counts ↦ max n counts.length) 0
+  let queryCap := Whir.queryTable.flatten.flatten.foldl max 0
   let queries := Whir.queryTable.map fun row ↦
     "[" ++ list (row.map fun counts ↦
-      "[" ++ list ((counts ++ List.replicate (6 - counts.length) 0).map toString) ++ "]") ++ "]"
+      "[" ++ list ((counts ++ List.replicate (levelCap - counts.length) 0).map toString) ++ "]") ++ "]"
   let qlens := Whir.queryTable.map fun row ↦
     "[" ++ list (row.map fun counts ↦ toString counts.length) ++ "]"
   let out := String.intercalate "\n" [
@@ -119,6 +146,9 @@ def main (args : List String) : IO Unit := do
     s!"pub const KECCAK_VIRTUAL: [bool; {virtual.length}] = [{list virtual}];",
     s!"/// `globalColumnBasesW`.",
     s!"pub const GLOBAL_COLUMN_BASES: [usize; {globalColumnBasesW.size}] = [{list (globalColumnBasesW.toList.map toString)}];",
+    s!"pub const TABLE_LOG_FLOORS: [usize; {tableLogFloors.length}] = [{list (tableLogFloors.map toString)}];",
+    String.intercalate "\n" (layoutConstants.map fun (name, value) ↦
+      s!"pub const {name}: usize = {value};"),
     s!"/// The largest union of monomials on any table and bus side, including the constant.",
     s!"pub const FORM_CAP: usize = {formCap};",
     s!"/// The widest table.",
@@ -143,9 +173,14 @@ def main (args : List String) : IO Unit := do
     s!"pub const KECCAK_RC: [u64; {keccakRC.length}] = [{list (keccakRC.map hex)}];",
     s!"/// `keccakRho`.",
     s!"pub const KECCAK_RHO: [u32; {keccakRho.length}] = [{list (keccakRho.map toString)}];",
-    s!"/// `Whir.queryTable`, each entry padded with zeros to six levels.",
-    s!"pub const QUERY_TABLE: [[[u64; 6]; 15]; 4] = [{list queries}];",
+    String.intercalate "\n" (whirConstants.map fun (name, value) ↦
+      s!"pub const {name}: usize = {value};"),
+    s!"pub const QUERY_GRINDING_BITS: u32 = {Whir.queryGrindingBits};",
+    s!"pub const LEVEL_CAP: usize = {levelCap};",
+    s!"pub const QUERY_CAP: usize = {queryCap};",
+    s!"/// `Whir.queryTable`, each entry padded with zeros to {levelCap} levels.",
+    s!"pub const QUERY_TABLE: [[[u64; {levelCap}]; {nStackLogs}]; {nRates}] = [{list queries}];",
     s!"/// The levels of each entry of `Whir.queryTable`.",
-    s!"pub const QUERY_LEVELS: [[usize; 15]; 4] = [{list qlens}];",
+    s!"pub const QUERY_LEVELS: [[usize; {nStackLogs}]; {nRates}] = [{list qlens}];",
     ""]
   IO.FS.writeFile path out

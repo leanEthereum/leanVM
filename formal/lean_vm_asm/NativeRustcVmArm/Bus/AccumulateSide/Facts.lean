@@ -35,49 +35,39 @@ variable [Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
 /-- **An input's word** in a state of the body is the entry's. -/
 theorem word_in (h : Pre L rows bl Fm SL m0) {st : MachineData}
     (hfr : Fr m0 F N slots keep (outs m0) st) {a : BitVec 64} {n o : Nat}
-    (hok : InOk m0 a n N) (hap : Apart a n m0.regs.X1.toBitVec formsBytes) (ho : o + 8 ≤ n) :
+    (ha : (a, n) ∈ inputs m0 bl.length) (ho : o + 8 ≤ n) :
     wordOf st.dmem (a + BitVec.ofNat 64 o) = wordOf m0.dmem (a + BitVec.ofNat 64 o) :=
   NativeRustcVm.wordOf_congr fun i hi ↦ by
     rw [NativeRustcVm.addr_add_add]
-    exact Bus.Fr.bytes_eq hfr h.stack hok.1.2 hok.2
-      (fun j hj ↦ NativeRustcVm.Apart.not_inRange_add hap hok.1.2 h.formsOk.1.2 hj) _
-      (by omega)
-
-/-- A read-only item: readable, apart from the stack and the forms. -/
-theorem ro_ok (h : Pre L rows bl Fm SL m0) (t : NativeRustcVm.Data.Item) :
-    InOk m0 (NativeRustcVmArm.rodataAddr t) t.bytes.length N ∧
-      Apart (NativeRustcVmArm.rodataAddr t) t.bytes.length m0.regs.X1.toBitVec formsBytes :=
-  ⟨⟨⟨(h.rodata t).1.mapped, (h.rodata t).2.1⟩, (h.rodata t).2.2⟩,
-    NativeRustcVm.Apart.symm (h.formsRo t)⟩
+    exact h.input_kept (fun q hq ↦ hfr.same q (fun he ↦ hq (he.elim .inr
+      (fun he ↦ .inl (.inr he))))) ha (by change o + i < n; omega)
 
 /-! ## The side layout -/
 
 theorem fw_word (h : Pre L rows bl Fm SL m0) :
-    wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 8) = SL.framework.size.toUInt64 :=
+    wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 8) = SL.framework.size.toUInt64 :=
   NativeRustcVm.wordOf_of_wordAt h.sl.framework.2.1
 
 theorem fw_le (h : Pre L rows bl Fm SL m0) : SL.framework.size ≤ 3 := h.sl.framework.1
 
 theorem sv17 (h : Pre L rows bl Fm SL m0) : (sv m0 17).toNat = SL.framework.size := by
-  show (wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 8)).toNat = _
+  show (wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 8)).toNat = _
   rw [fw_word h, Nat.toUInt64,
     UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt (fw_le h) (by decide))]
 
 theorem sv19 (h : Pre L rows bl Fm SL m0) : (sv m0 19).toNat = cK SL m0 := by
-  show (if (stackArg m0 0).toNat <
-      (wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 8)).toNat
-      then stackArg m0 0 else wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 8)).toNat = _
+  show (if (stackArg m0 8).toNat < (sv m0 17).toNat
+      then stackArg m0 8 else sv m0 17).toNat = _
   have e := sv17 h
-  change (wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 8)).toNat = _ at e
   unfold cK nA
   split <;> omega
 
 /-- Framework placement `i`'s words. -/
 theorem fw_p (h : Pre L rows bl Fm SL m0) {i : Nat} (hi : i < SL.framework.size) :
     SL.framework[i].variableCount < 2 ^ 64 ∧ SL.framework[i].index < 2 ^ 64 ∧
-      wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 (16 + 16 * i)) =
+      wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 (16 + 16 * i)) =
         SL.framework[i].variableCount.toUInt64 ∧
-      wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 (24 + 16 * i)) =
+      wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 (24 + 16 * i)) =
         SL.framework[i].index.toUInt64 := by
   obtain ⟨h1, h2, h3, h4⟩ := h.sl.framework.2.2 i hi
   simp only [NativeRustcVm.Transcript.off, NativeRustcVm.addr_add_add] at h3 h4
@@ -91,16 +81,16 @@ theorem fw_p (h : Pre L rows bl Fm SL m0) {i : Nat} (hi : i < SL.framework.size)
 
 /-- The table blocks' count. -/
 theorem tb_word (h : Pre L rows bl Fm SL m0) :
-    wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 64) = bl.length.toUInt64 := by
+    wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 64) = bl.length.toUInt64 := by
   rw [← h.sl_size]
   exact NativeRustcVm.wordOf_of_wordAt h.sl.tables.2.1
 
 /-- Table placement `j`'s words. -/
 theorem tb_p (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < SL.tables.size) :
     SL.tables[j].variableCount < 2 ^ 64 ∧ SL.tables[j].index < 2 ^ 64 ∧
-      wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 (72 + 16 * j)) =
+      wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 (72 + 16 * j)) =
         SL.tables[j].variableCount.toUInt64 ∧
-      wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 (80 + 16 * j)) =
+      wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 (80 + 16 * j)) =
         SL.tables[j].index.toUInt64 := by
   obtain ⟨h1, h2, h3, h4⟩ := h.sl.tables.2.2 j hj
   simp only [NativeRustcVm.Transcript.off, NativeRustcVm.addr_add_add] at h3 h4
@@ -116,20 +106,26 @@ theorem tb_p (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < SL.tables.size) :
 
 omit [Labels] in
 theorem fp_c0 {i : Nat} (hi : i < nA m0) :
-    wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 (16 * i)) = (fpv m0 i).c0 := by
-  simp [fpv, fpsA, NativeRustcVm.ewsOf, Array.getD_eq_getD_getElem?, hi, NativeRustcVm.ewOf]
+    wordOf m0.dmem ((stackArg m0 0).toBitVec + BitVec.ofNat 64 (24 * i)) = (fpv m0 i).c0 := by
+  simp [fpv, fpsA, accArgs, slice, NativeRustcVm.ewsOf, Array.getD_eq_getD_getElem?, hi, NativeRustcVm.ewOf]
 
 omit [Labels] in
 theorem fp_c1 {i : Nat} (hi : i < nA m0) :
-    wordOf m0.dmem (m0.regs.X7.toBitVec + BitVec.ofNat 64 (16 * i + 8)) = (fpv m0 i).c1 := by
-  simp [fpv, fpsA, NativeRustcVm.ewsOf, Array.getD_eq_getD_getElem?, hi, NativeRustcVm.ewOf,
-    ← NativeRustcVm.addr_add_add]
+    wordOf m0.dmem ((stackArg m0 0).toBitVec + BitVec.ofNat 64 (24 * i + 8)) = (fpv m0 i).c1 := by
+  simp [fpv, fpsA, accArgs, slice, NativeRustcVm.ewsOf, Array.getD_eq_getD_getElem?, hi,
+    NativeRustcVm.ewOf, ← NativeRustcVm.addr_add_add]
+
+omit [Labels] in
+theorem fp_c2 {i : Nat} (hi : i < nA m0) :
+    wordOf m0.dmem ((stackArg m0 0).toBitVec + BitVec.ofNat 64 (24 * i + 16)) = (fpv m0 i).c2 := by
+  simp [fpv, fpsA, accArgs, slice, NativeRustcVm.ewsOf, Array.getD_eq_getD_getElem?, hi,
+    NativeRustcVm.ewOf, ← NativeRustcVm.addr_add_add]
 
 /-! ## The blocks -/
 
 theorem bl_words (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.length) :
-    wordOf m0.dmem (m0.regs.X3.toBitVec + BitVec.ofNat 64 (16 * j)) = bl[j].owner.toUInt64 ∧
-      wordOf m0.dmem (m0.regs.X3.toBitVec + BitVec.ofNat 64 (16 * j + 8)) =
+    wordOf m0.dmem (m0.regs.X4.toBitVec + BitVec.ofNat 64 (16 * j)) = bl[j].owner.toUInt64 ∧
+      wordOf m0.dmem (m0.regs.X4.toBitVec + BitVec.ofNat 64 (16 * j + 8)) =
         bl[j].tuple.toUInt64 := by
   have hb := NativeRustcVm.BytesAt.flatMap_getElem (f := NativeRustcVm.Data.Block.bytes) (k := 16)
     (fun x ↦ by simp [NativeRustcVm.Data.Block.bytes, NativeRustcVm.Data.natBytes,
@@ -144,7 +140,7 @@ theorem bl_words (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.length) :
 /-! ## The layout -/
 
 theorem ht_word (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < nTables) :
-    wordOf m0.dmem (m0.regs.X5.toBitVec + BitVec.ofNat 64 (32 + 8 * o)) =
+    wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 (32 + 8 * o)) =
       (L.tableLogHeights.getD o 0).toUInt64 := by
   have hs := h.lay.heights_size
   have hw := NativeRustcVm.WordsAt.getElem h.lay.heights
@@ -160,7 +156,7 @@ theorem ht_le (h : Pre L rows bl Fm SL m0) (o : Nat) : L.tableLogHeights.getD o 
   | some x => exact h.lay.heights_le x (Array.mem_of_getElem? hx)
 
 theorem rw_word (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < nTables) :
-    wordOf m0.dmem (m0.regs.X5.toBitVec + BitVec.ofNat 64 (80 + 8 * o)) =
+    wordOf m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 (80 + 8 * o)) =
       (rows.getD o 0).toUInt64 := by
   have hs := h.rows_size
   have hw := NativeRustcVm.WordsAt.getElem h.rowsW (i := o) (by simp [hs]; exact ho)

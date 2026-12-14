@@ -43,13 +43,13 @@ structure Cm (d : MachineData) : Prop where
 structure Geo : Prop where
   ra : RowsAt m0.dmem (rp m0) a q rows
   nwR : (rp m0).toNat + 48 ≤ 2 ^ 64
-  nwQ : q.toNat + 1840 ≤ 2 ^ 64
+  nwQ : q.toNat + 1808 ≤ 2 ^ 64
   anw : a.addr.toNat + a.size ≤ 2 ^ 64
   mO : NativeRustcVm.Mapped m0.dmem (out m0) 512
   nwO : (out m0).toNat + 512 ≤ 2 ^ 64
   apOR : NativeRustcVm.Apart (out m0) 512 (rp m0) 48
   apOA : NativeRustcVm.Apart (out m0) 512 a.addr a.size
-  apOQ : NativeRustcVm.Apart (out m0) 512 q 1840
+  apOQ : NativeRustcVm.Apart (out m0) 512 q 1808
 
 /-- The goal: the return, the postcondition. -/
 abbrev Goal [Host] (st : MachineState) : Prop := st.pc = retOf m0 ∧ RowsLeafPost rows m0 st.data

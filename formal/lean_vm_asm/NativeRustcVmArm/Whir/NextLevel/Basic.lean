@@ -2,21 +2,11 @@ module
 
 public import NativeRustcVmArm.Whir.NextLevel.Exec
 public import NativeRustcVmArm.Whir.TFrame
-public import NativeRustcVmArm.Whir.Block
-public import NativeRustcVmArm.Whir.FoldRounds.Basic
+public import NativeRustcVmArm.Whir.Frame
 public import NativeRustcVmArm.Whir.State
 public import NativeRustcVm.Whir.Model
-public import NativeRustcVm.Whir.Sample
 
-/-!
-# `next_level`: its frame, its context, the model
-
-From the entry `m0` (the `TState` X0, the index X1, the level X2, the next level's fold X3 and rate
-exponent X4, `μ` X5, the `WhirW` X6): the 8208-byte frame (`NFr`, X19 to X30 saved at `8112` to
-`8208`), the outputs until `glue_level` (`outs`: the `TState` and the query buffer), the context
-`ctx` for the calls, the addresses as numbers (`Geo`). `run_eq`: `nextLevelM` as a chain of its
-steps.
--/
+/-! Addresses, frame, and the model continuation at the query-sampling boundary. -/
 
 namespace NativeRustcVmArm.Whir.NextLevel
 
@@ -25,218 +15,129 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir LeanVM.Parameters
 
 @[expose] public section
 
-/-- The `TState`. -/
 abbrev tA (m0 : MachineData) : BitVec 64 := m0.regs.X0.toBitVec
-/-- The level. -/
-abbrev lA (m0 : MachineData) : BitVec 64 := m0.regs.X2.toBitVec
-/-- The `WhirW`. -/
-abbrev pA (m0 : MachineData) : BitVec 64 := m0.regs.X6.toBitVec
-/-- The `WhirW`'s query buffer. -/
-abbrev qA (m0 : MachineData) : BitVec 64 := off (pA m0) queriesOff
+abbrev pA (m0 : MachineData) : BitVec 64 := (whirStackArg m0 0).toBitVec
+abbrev gA (m0 : MachineData) (w : WhirStateW) : BitVec 64 :=
+  off (pA m0) (gluedOff + 8 + gluedBytes * w.glued.size)
 
-/-- The `WhirW`'s bytes from the query buffer on: the query buffer, then the `MerkleW`. -/
-abbrev qTail : Nat := 22088
-
-/-- The outputs before `glue_level`: the `TState`, the `WhirW` from the query buffer on (the
-query buffer and the `MerkleW` `query_openings` fills). -/
+/-- The two externally mutable objects. -/
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange (tA m0) tstateBytes q ∨ InRange (qA m0) qTail q
+  InRange (tA m0) tstateBytes q ∨ InRange (pA m0) whirBytes q
 
-/-- The frame. -/
-abbrev NFr (m0 st : MachineData) : Prop := Fr m0 8208 nextLevelStack slots [] (outs m0) st
+abbrev NFr (m0 st : MachineData) : Prop := Fr m0 272 nextLevelStack slots keptRegs (outs m0) st
+abbrev loc (m0 : MachineData) (o : Nat) : BitVec 64 := off (base m0 272) o
+abbrev mu (m0 : MachineData) : Nat := m0.regs.X7.toNat
+abbrev alphas (m0 : MachineData) (w : WhirStateW) : Array EW := w.alphas.extract m0.regs.X6.toNat w.alphas.size
+abbrev nextParams (m0 : MachineData) : Whir.Level := ⟨m0.regs.X4.toNat, m0.regs.X5.toNat, 0⟩
 
-/-- The frame's byte `o`. -/
-abbrev loc (m0 : MachineData) (o : Nat) : BitVec 64 := base m0 8208 + BitVec.ofNat 64 o
+abbrev runN (level : Whir.Level) (w : WhirStateW) (m0 : MachineData) (s : TState) :
+    Option (WhirStateW × TState) :=
+  (nextLevelM m0.regs.X1.toNat level (nextParams m0) (mu m0) w (alphas m0 w)).run s
 
-/-- The addresses as numbers: SP, the `TState`, the `WhirW`, the level, the decoded area. -/
-structure Geo (sp t p l aw al : Nat) : Prop where
-  hN : 11952 ≤ sp
-  hsp : sp < 2 ^ 64
-  tW : t + 688 ≤ 2 ^ 64
-  pW : p + 83440 ≤ 2 ^ 64
-  lW : l + 24 ≤ 2 ^ 64
-  aW : aw + al ≤ 2 ^ 64
-  tS : t + 688 ≤ sp - 11952 ∨ sp ≤ t
-  aS : aw + al ≤ sp - 11952 ∨ sp ≤ aw
-  pS : p + 83440 ≤ sp - 11952 ∨ sp ≤ p
-  lS : l + 24 ≤ sp - 11952 ∨ sp ≤ l
-  pT : p + 83440 ≤ t ∨ t + 688 ≤ p
-  pA : p + 83440 ≤ aw ∨ aw + al ≤ p
-  tA : t + 688 ≤ aw ∨ aw + al ≤ t
-  lP : l + 24 ≤ p ∨ p + 83440 ≤ l
-  lT : l + 24 ≤ t ∨ t + 688 ≤ l
+abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (level : Whir.Level) (w : WhirStateW)
+    (m0 : MachineData) (st : MachineState) : Prop :=
+  st.pc = retOf m0 ∧ NextLevelPost a s level w m0 st.data
+
+/-- The model's suffix after drawing the query indices. -/
+def suffixM (m0 : MachineData) (point : Array EW) (v : EW) (qs : Array UInt64)
+    (w : WhirStateW) : VM WhirStateW := do
+  let lam ← sampleChallenge
+  let rows ← queryOpenings m0.regs.X1.toNat qs
+  let words ← liftOpt (qs.mapM rows.leaf)
+  pure (glueLevel w lam point v qs (batchedOf m0.regs.X1.toNat (alphas m0 w) words lam))
+
+abbrev tailSample (m0 : MachineData) (point : Array EW) (v : EW) (qs : Array UInt64)
+    (w : WhirStateW) (s : TState) : Option (WhirStateW × TState) :=
+  (suffixM m0 point v qs w).run s
 
 end
 
 public section
 
-theorem stack_eq : nextLevelStack = 11952 := rfl
+theorem stack_eq : nextLevelStack = 3248 := rfl
 
-theorem slots_le : ∀ p ∈ slots, 8112 ≤ p.1 ∧ p.1 + 8 ≤ 8208 := by decide
+theorem slots_le : ∀ p ∈ slots, 192 ≤ p.1 ∧ p.1 + 8 ≤ 272 := by decide
 
-theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ 8208 := fun p hp ↦ (slots_le p hp).2
+theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ 272 := fun p hp ↦ (slots_le p hp).2
+
+theorem kept_saved : ∀ r ∈ keptRegs, calleeSaved r = true := by decide
 
 theorem apart_nat {a b : BitVec 64} {n m : Nat} (h : Apart a n b m) :
     a.toNat + n ≤ b.toNat ∨ b.toNat + m ≤ a.toNat := h
 
-/-- Not in a range, by numbers. -/
 theorem nin {b q : BitVec 64} {n : Nat} (hb : b.toNat + n ≤ 2 ^ 64)
     (h : q.toNat < b.toNat ∨ b.toNat + n ≤ q.toNat) : ¬InRange b n q := by
   rw [Sym.inRange_iff hb]; omega
 
-/-- In a range, by numbers. -/
 theorem inr {b q : BitVec 64} {n : Nat} (hb : b.toNat + n ≤ 2 ^ 64) (h : InRange b n q) :
     b.toNat ≤ q.toNat ∧ q.toNat < b.toNat + n := (Sym.inRange_iff hb).mp h
 
-theorem toNat_off' {b : BitVec 64} {j : Nat} (h : b.toNat + j < 2 ^ 64) :
-    (b + BitVec.ofNat 64 j).toNat = b.toNat + j := NativeRustcVm.toNat_add_ofNat h
-
-theorem qA_toNat {m0 : MachineData} (h : (pA m0).toNat + 83440 ≤ 2 ^ 64) :
-    (qA m0).toNat = (pA m0).toNat + 61352 :=
-  toNat_off (by unfold queriesOff; omega)
-
-theorem base_nat {m0 : MachineData} {F : Nat} (h : F ≤ m0.regs.SP.toNat) :
-    (base m0 F).toNat = m0.regs.SP.toNat - F := base_toNat h
-
-theorem loc_toNat {m0 : MachineData} {o : Nat} (h : 8208 ≤ m0.regs.SP.toNat) (ho : o ≤ 8208) :
-    (loc m0 o).toNat = m0.regs.SP.toNat - 8208 + o := by
+theorem loc_toNat {m0 : MachineData} {o : Nat} (h : 272 ≤ m0.regs.SP.toNat) (ho : o ≤ 272) :
+    (loc m0 o).toNat = m0.regs.SP.toNat - 272 + o := by
   have := m0.regs.SP.toNat_lt
-  rw [toNat_off' (by rw [base_nat h]; omega), base_nat h]
+  rw [show loc m0 o = base m0 272 + BitVec.ofNat 64 o from rfl,
+    NativeRustcVm.toNat_add_ofNat (by rw [base_toNat h]; omega), base_toNat h]
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
-  {rounds : Array FoldRoundW} {m0 : MachineData}
+  {m0 : MachineData}
 
-/-- **The addresses as numbers.** -/
-theorem geo (h : NextLevelPre a s level w rounds m0) :
-    Geo m0.regs.SP.toNat (tA m0).toNat (pA m0).toNat (lA m0).toNat a.addr.toNat (a.size) := by
-  obtain ⟨⟨hS, -, -, htok, -⟩, hts, -, -, -, -, -, -, -, -, -, -, -, ⟨hpo, -⟩, ⟨⟨-, hlw⟩, hls⟩, hlp,
-    hlt⟩ := h
-  have hN : nextLevelStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hsb : (stackBelow m0 nextLevelStack).toNat = m0.regs.SP.toNat - 11952 := base_nat hN
-  have hfp := hts.footprint
-  have h1 := apart_nat htok.1
-  have h2 := apart_nat htok.2.1
-  have h3 := apart_nat hpo.2.2.2.2.1
-  have h4 := apart_nat hls
-  have h5 := apart_nat hpo.2.2.1
-  have h6 := apart_nat hpo.2.2.2.1
-  have h7 := apart_nat hfp.2.2
-  have h8 := apart_nat hlp
-  have h9 := apart_nat hlt
-  have w1 : m0.regs.X0.toBitVec.toNat + 688 ≤ 2 ^ 64 := hfp.1.2
-  have w2 : m0.regs.X6.toBitVec.toNat + 83440 ≤ 2 ^ 64 := hpo.2.1
-  have w3 : m0.regs.X2.toBitVec.toNat + 24 ≤ 2 ^ 64 := hlw
-  have w4 : a.addr.toNat + a.size ≤ 2 ^ 64 := hfp.2.1.2
-  rw [hsb] at h1 h2 h3 h4
-  rw [stack_eq] at hN h1 h2 h3 h4
-  simp only [tstateBytes, whirBytes, levelBytes] at h1 h3 h4 h5 h6 h7 h8 h9 w1
-  show Geo m0.regs.SP.toNat m0.regs.X0.toBitVec.toNat m0.regs.X6.toBitVec.toNat
-    m0.regs.X2.toBitVec.toNat _ _
-  exact ⟨hN, m0.regs.SP.toNat_lt, w1, w2, w3, w4, by omega, by omega, by omega, by omega, by omega,
-    by omega, by omega, by omega, by omega⟩
+/-- Named precondition projections for the prefix and suffix. -/
+structure Input (a : NativeRustcVm.Region) (s : TState) (level : Whir.Level) (w : WhirStateW)
+    (m0 : MachineData) : Prop where
+  transcript : WhirT m0 (tA m0) a nextLevelStack
+  ts : TStateAt m0.dmem (tA m0) a s
+  roots : s.roots.size < maxRoots
+  openings : OpenOk a s
+  state : WhirStateAt m0.dmem (pA m0) w
+  rate : level.logInvRate = m0.regs.X2.toNat
+  queries : level.queries = m0.regs.X3.toNat
+  rate64 : level.logInvRate < 64
+  queriesCap : level.queries ≤ queryCap
+  width : 3 * 2 ^ m0.regs.X4.toNat ≤ maxLeafWords
+  nextRate64 : m0.regs.X5.toNat < 64
+  foldStart : m0.regs.X6.toNat ≤ w.alphas.size
+  residual : mu m0 ≤ stackCap
+  glued : w.glued.size < gluedCap
+  arg : Readable m0 m0.regs.SP.toBitVec 8
+  argApart : Apart m0.regs.SP.toBitVec 8 (tA m0) tstateBytes
+  output : WhirOut m0 (tA m0) a (pA m0) whirBytes nextLevelStack
 
-/-- **The context of `next_level`'s calls.** -/
-theorem ctx (h : NextLevelPre a s level w rounds m0) :
-    TCtx m0 8208 nextLevelStack (tA m0) a (outs m0) := by
-  have g := geo h
-  obtain ⟨⟨hS, hrc, -, htok, -⟩, hts, -, -, -, -, -, -, -, -, -, -, -, ⟨hpo, -⟩, -⟩ := h
-  have hfp := hts.footprint
-  have hq := qA_toNat (m0 := m0) g.pW
-  have hrw : rcAddr.toNat + 192 ≤ 2 ^ 64 := hrc.2.1
-  have hr1 : (tA m0).toNat + tstateBytes ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (tA m0).toNat :=
-    htok.2.2
-  have hr2 : (pA m0).toNat + whirBytes ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ (pA m0).toNat :=
-    hpo.2.2.2.2.2
-  have hrs := apart_nat hrc.2.2
-  have hN : nextLevelStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hsb : (stackBelow m0 nextLevelStack).toNat = m0.regs.SP.toNat - 11952 := base_nat hN
-  have hb := base_nat (F := 8208) (m0 := m0) (by rw [stack_eq] at hN; omega)
-  rw [hsb] at hrs
-  simp only [tstateBytes, whirBytes] at hr1 hr2
-  have hqw : (qA m0).toNat + qTail ≤ 2 ^ 64 := by
-    rw [hq, Nat.add_assoc]; exact g.pW
-  have hqb : qTail = 22088 := rfl
-  have tS := g.tS
-  have pS := g.pS
-  have tA' := g.tA
-  have pA' := g.pA
-  have hsp := g.hsp
-  have hN' := g.hN
-  rw [hqb] at hqw
-  refine ⟨hS, hrc, htok, hfp, by rw [stack_eq]; decide, rfl, fun q hq' hr ↦ ?_, fun q hq' hd ↦ ?_,
-    fun q hq' ↦ Or.inl hq', fun q hq' hf ↦ ?_⟩
-  · have r1 := inr hrw hr
-    rcases hq' with hq' | hq'
-    · have r2 := inr g.tW hq'; omega
-    · rw [hqb] at hq'; have r2 := inr hqw hq'; omega
-  · have r1 := inr g.aW hd
-    rcases hq' with hq' | hq'
-    · have r2 := inr g.tW hq'; omega
-    · rw [hqb] at hq'; have r2 := inr hqw hq'; omega
-  · have r1 := inr (by rw [hb]; omega) hf
-    rw [hb] at r1
-    rcases hq' with hq' | hq'
-    · have r2 := inr g.tW hq'; omega
-    · rw [hqb] at hq'; have r2 := inr hqw hq'; omega
+theorem input (h : NextLevelPre a s level w m0) : Input a s level w m0 := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩
+
+theorem whirOut (h : NextLevelPre a s level w m0) :
+    WhirOut m0 (tA m0) a (pA m0) whirBytes nextLevelStack := (input h).output
+
+theorem hN8 (h : NextLevelPre a s level w m0) : 272 ≤ m0.regs.SP.toNat := by
+  have hh := (input h).transcript.1.2.1
+  rw [stack_eq] at hh
+  omega
+
+/-- Context for every callee's transcript and caller-owned output footprint. -/
+theorem ctx (h : NextLevelPre a s level w m0) : TCtx m0 272 nextLevelStack (tA m0) a (outs m0) := by
+  obtain ⟨hS, hrc, -, htok, -⟩ := (input h).transcript
+  have hfp := (input h).ts.footprint
+  have ho := (input h).output.1
+  have hfr := base_noWrap (F := 272) (hN8 h)
+  refine ⟨hS, hrc, htok, hfp, by decide, rfl, ?_, ?_, fun _ hq ↦ Or.inl hq, ?_⟩
+  · intro q hq
+    rcases hq with hq | hq
+    · exact NativeRustcVm.Apart.not_inRange htok.2.2 hfp.1.2 hrc.2.1 hq
+    · exact NativeRustcVm.Apart.not_inRange ho.2.2.2.2.2 ho.2.1 hrc.2.1 hq
+  · intro q hq
+    rcases hq with hq | hq
+    · exact NativeRustcVm.Apart.not_inRange hfp.2.2 hfp.1.2 hfp.2.1.2 hq
+    · exact NativeRustcVm.Apart.not_inRange ho.2.2.2.1 ho.2.1 hfp.2.1.2 hq
+  · intro q hq
+    rcases hq with hq | hq
+    · exact NativeRustcVm.Apart.not_inRange
+        (NativeRustcVmArm.Ring.apart_frame hS.2.1 (by decide) htok.1) hfp.1.2 hfr hq
+    · exact NativeRustcVm.Apart.not_inRange
+        (NativeRustcVmArm.Ring.apart_frame hS.2.1 (by decide) ho.2.2.2.2.1) ho.2.1 hfr hq
 
 end
-
-
-/-! ## The model -/
-
-end
-
-/-! The model's run from each step on: `tail8` after the squeeze for `λ`, `tail6` after the second
-grind, `tail4` after the out-of-domain sample, `tail3` after the first grind. -/
-
-@[expose] public section
-
-/-- From the openings on: the leaves, then `glue_level`. -/
-def tail9 (index mu : Nat) (w : WhirStateW) (rounds : Array FoldRoundW) (xs ood : Array EW)
-    (v : EW) (qs : Array UInt64) (lam : EW) (rws : RowsW) (s9 : TState) :
-    Option (WhirStateW × TState) :=
-  ((liftOpt (qs.mapM rws.leaf)).run s9).bind fun p10 ↦
-    some (glueLevel w lam mu ood v qs (powers lam qs.size)
-      (batchedOf index mu rounds xs qs p10.1 (powers lam qs.size)), p10.2)
-
-/-- From `query_openings` on. -/
-def tail8 (index mu : Nat) (w : WhirStateW) (rounds : Array FoldRoundW) (xs ood : Array EW)
-    (v : EW) (qs : Array UInt64) (lam : EW) (s8 : TState) : Option (WhirStateW × TState) :=
-  ((queryOpenings index qs).run s8).bind fun p9 ↦
-    tail9 index mu w rounds xs ood v qs lam p9.1 p9.2
-
-/-- From `sample_queries` on. -/
-def tail6 (index mu : Nat) (level : Whir.Level) (w : WhirStateW) (rounds : Array FoldRoundW)
-    (xs ood : Array EW) (v : EW) (s6 : TState) : Option (WhirStateW × TState) :=
-  ((sampleQueries (mu + level.logInvRate) level.queries).run s6).bind fun p7 ↦
-    tail8 index mu w rounds xs ood v p7.1 (sq p7.2).1 (sq p7.2).2
-
-/-- From `read_scalar` on. -/
-def tail4 (index mu : Nat) (level : Whir.Level) (w : WhirStateW) (rounds : Array FoldRoundW)
-    (xs ood : Array EW) (s4 : TState) : Option (WhirStateW × TState) :=
-  (readScalar.run s4).bind fun p5 ↦ ((grind Whir.queryGrindingBits).run p5.2).bind fun p6 ↦
-    tail6 index mu level w rounds xs ood p5.1 p6.2
-
-/-- From `sample_challenges` on. -/
-def tail3 (index mu : Nat) (level : Whir.Level) (w : WhirStateW) (rounds : Array FoldRoundW)
-    (xs : Array EW) (s3 : TState) : Option (WhirStateW × TState) :=
-  ((sampleChallenges mu).run s3).bind fun p4 ↦ tail4 index mu level w rounds xs p4.1 p4.2
-
-end
-
-public section
-
-/-- **`nextLevelM` as a chain of its steps.** -/
-theorem run_eq (index : Nat) (level next : Whir.Level) (mu : Nat) (w : WhirStateW)
-    (rounds : Array FoldRoundW) (s : TState) :
-    (nextLevelM index level next mu w rounds).run s =
-      ((readCommitment (mu - next.fold + next.logInvRate) (2 * 2 ^ next.fold)
-        (2 * 2 ^ next.fold)).run s).bind
-        fun p1 ↦ ((readScalars level.fold).run p1.2).bind
-        fun p2 ↦ ((grind Whir.oodGrindingBits).run p2.2).bind
-        fun p3 ↦ tail3 index mu level w rounds p2.1 p3.2 := by
-  rfl
 
 end
 

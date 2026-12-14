@@ -9,7 +9,7 @@ public meta import NativeRustcVmArm.Whir.Common
 /-!
 # `ring_claim_weight`'s blocks, run by the symbolic executor
 
-- `entryS`, at the entry (`b0`): region 0 the 112-byte frame below SP;
+- `entryS`, at the entry (`b0`): region 0 the 144-byte frame below SP;
 - `midS`, after `eq_eval_fn` (`b1`): region 0 the frame (SP);
 - `retS`, after `ring_weight` (`b2` then `b3`) and after `EW::mul` (`b4` then `b5`): region 0 the
   frame (SP), region 1 the `Option<EW>` X19 points to.
@@ -22,13 +22,13 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.RingClaimWeight Nativ
 @[expose] public section
 
 /-- At the entry: the frame (region 0). -/
-def entryS : SState := init [(112, true)] (.ptr 0 112)
+def entryS : SState := init [(144, true)] (.ptr 0 144)
 
 /-- After `eq_eval_fn`: the frame (region 0, SP). -/
-def midS : SState := init [(112, true)] (.ptr 0 0)
+def midS : SState := init [(144, true)] (.ptr 0 0)
 
 /-- After a later call: the frame (region 0, SP), the output (region 1, X19). -/
-def retS : SState := init [(112, true), (24, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+def retS : SState := init [(144, true), (32, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
 end
 

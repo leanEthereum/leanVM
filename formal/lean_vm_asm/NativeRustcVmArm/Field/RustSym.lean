@@ -5,7 +5,7 @@ public import NativeRustcVmArm.Field.Norm
 /-!
 # `field.rs`'s products as symbolic values
 
-`Field.clmulLow`, `clmul`, `reduce`, `ewMul` and `spread` (`NativeRustcVm.Field.Rust`) built as
+`Field.clmulLow`, `clmul`, `reduce` and `spread` (`NativeRustcVm.Field.Rust`) built as
 symbolic values of their arguments (`clmulLowS`, …, `spreadS`), each evaluating to the
 transcription of the arguments' values (`eval_clmulLowS`, …, `eval_spreadS`), for `Lin.check` to
 compare with rustc's.
@@ -51,17 +51,6 @@ def reduceS (lo hi : Sym) : Sym :=
   let v := xorS hi spill
   xorS (xorS (xorS (xorS lo v) (shlS v 1)) (shlS v 3)) (shlS v 4)
 
-/-- `ewMul`. -/
-def ewMulS (a0 a1 b0 b1 : Sym) : Sym × Sym :=
-  let p0 := clmulS a0 b0
-  let p1 := clmulS a1 b1
-  let m := clmulS (xorS a0 a1) (xorS b0 b1)
-  let ml := xorS (xorS m.1 p0.1) p1.1
-  let mh := xorS (xorS m.2 p0.2) p1.2
-  let sl := shlS p1.1 1
-  let sh := orS (shlS p1.2 1) (shrS p1.1 63)
-  (reduceS (xorS p0.1 p1.1) (xorS p0.2 p1.2), reduceS (xorS ml sl) (xorS mh sh))
-
 /-- A step of `spread`. -/
 def spreadStepS (s m : Nat) (x : Sym) : Sym := andS (orS x (shlS x s)) m
 
@@ -91,12 +80,6 @@ theorem eval_reduceS (lo hi : Sym) :
     (reduceS lo hi).eval env = NativeRustcVm.Field.reduce (lo.eval env) (hi.eval env) := by
   simp only [reduceS, xorS, shlS, shrS, Sym.eval, eor_apply, lsl_apply, lsr_apply,
     NativeRustcVm.Field.reduce]
-
-theorem eval_ewMulS (a0 a1 b0 b1 : Sym) :
-    ((ewMulS a0 a1 b0 b1).1.eval env, (ewMulS a0 a1 b0 b1).2.eval env) =
-      NativeRustcVm.Field.ewMul (a0.eval env) (a1.eval env) (b0.eval env) (b1.eval env) := by
-  simp only [ewMulS, NativeRustcVm.Field.ewMul, eval_reduceS, xorS, orS, shlS, shrS, Sym.eval,
-    eor_apply, orr_apply, lsl_apply, lsr_apply, eval_clmulS_fst, eval_clmulS_snd]
 
 theorem eval_spreadStepS (s m : Nat) (x : Sym) :
     (spreadStepS s m x).eval env =

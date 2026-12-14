@@ -28,7 +28,7 @@ theorem ok_b15 : (after b15 regsS).mem = [] ∧ (after b15 regsS).sp = .sp ∧
     keeps (after b15 regsS) leafKeep ∧
     (after b15 regsS).reg .X4 = some (.lit 0) ∧
     (after b15 regsS).reg .X22 = some (.un (.ubfm 61 60) .W64 (.reg .X21)) ∧
-    (after b15 regsS).reg .X24 = some (.bin .add .W64 (.reg .X19) (.lit 1848)) := by
+    (after b15 regsS).reg .X24 = some (.bin .add .W64 (.reg .X19) (.lit 1816)) := by
   decide +kernel
 
 theorem exit_b16 : exec b16 leafReadS = some (after b16 leafReadS,

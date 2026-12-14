@@ -31,11 +31,11 @@ abbrev np (m : MachineData) : Nat := m.regs.X1.toNat
 /-- `out`. -/
 abbrev out (m : MachineData) : BitVec 64 := m.regs.X2.toBitVec
 /-- `|out|`. -/
-abbrev len (m : MachineData) : Nat := m.regs.X3.toNat
+abbrev len (_ : MachineData) : Nat := eqKernelScaledCapacity
 /-- The `Scaled`. -/
-abbrev sc (m : MachineData) : BitVec 64 := m.regs.X4.toBitVec
+abbrev sc (m : MachineData) : BitVec 64 := m.regs.X3.toBitVec
 /-- The frame's base. -/
-abbrev fb (m : MachineData) : BitVec 64 := stackBelow m 112
+abbrev fb (m : MachineData) : BitVec 64 := stackBelow m 128
 /-- `point`'s coordinates. -/
 abbrev pts (m : MachineData) : List EW := ewsOf m.dmem (pt m) (np m)
 /-- The coordinates `eq_kernel` takes. -/
@@ -56,7 +56,7 @@ def KS (m : MachineData) (i : Nat) : Array EW :=
 
 /-- The bytes the function may change. -/
 def Out (m : MachineData) (p : BitVec 64) : Prop :=
-  InRange (out m) (16 * len m) p ∨ InRange (sc m) NativeRustcVm.Field.scaledBytes p ∨
+  InRange (out m) (24 * len m) p ∨ InRange (sc m) NativeRustcVm.Field.scaledBytes p ∨
     InRange (stackBelow m eqKernelScaledStack) eqKernelScaledStack p
 
 /-- **The body**: SP the frame's base, the saved registers in the frame, memory as at the entry
@@ -74,7 +74,7 @@ end
 
 public section
 
-theorem eqKernelScaledStack_eq : eqKernelScaledStack = 816 := rfl
+theorem eqKernelScaledStack_eq : eqKernelScaledStack = 848 := rfl
 
 /-! ## The model -/
 
@@ -158,26 +158,27 @@ theorem halfF_succ_split (f : EW → EW) (K : List EW) {j : Nat} (h : j < K.leng
 
 /-- The precondition's numbers: the regions don't wrap and are pairwise apart, the stack's. -/
 structure Nums (m0 : MachineData) : Prop where
-  np14 : np m0 ≤ 14
-  sp : 816 ≤ m0.regs.SP.toNat
+  np13 : np m0 ≤ 13
+  sp : 848 ≤ m0.regs.SP.toNat
   al : m0.regs.SP.toNat % 16 = 0
-  fbv : (fb m0).toNat = m0.regs.SP.toNat - 112
-  pw : (pt m0).toNat + 16 * np m0 ≤ 2 ^ 64
-  ow : (out m0).toNat + 16 * len m0 ≤ 2 ^ 64
-  cw : (sc m0).toNat + 22528 ≤ 2 ^ 64
-  ps : (pt m0).toNat + 16 * np m0 ≤ m0.regs.SP.toNat - 816 ∨ m0.regs.SP.toNat ≤ (pt m0).toNat
-  os : (out m0).toNat + 16 * len m0 ≤ m0.regs.SP.toNat - 816 ∨ m0.regs.SP.toNat ≤ (out m0).toNat
-  cs : (sc m0).toNat + 22528 ≤ m0.regs.SP.toNat - 816 ∨ m0.regs.SP.toNat ≤ (sc m0).toNat
-  po : (pt m0).toNat + 16 * np m0 ≤ (out m0).toNat ∨ (out m0).toNat + 16 * len m0 ≤ (pt m0).toNat
-  cp : (sc m0).toNat + 22528 ≤ (pt m0).toNat ∨ (pt m0).toNat + 16 * np m0 ≤ (sc m0).toNat
-  co : (sc m0).toNat + 22528 ≤ (out m0).toNat ∨ (out m0).toNat + 16 * len m0 ≤ (sc m0).toNat
+  fbv : (fb m0).toNat = m0.regs.SP.toNat - 128
+  pw : (pt m0).toNat + 24 * np m0 ≤ 2 ^ 64
+  ow : (out m0).toNat + 24 * len m0 ≤ 2 ^ 64
+  cw : (sc m0).toNat + 50688 ≤ 2 ^ 64
+  ps : (pt m0).toNat + 24 * np m0 ≤ m0.regs.SP.toNat - 848 ∨ m0.regs.SP.toNat ≤ (pt m0).toNat
+  os : (out m0).toNat + 24 * len m0 ≤ m0.regs.SP.toNat - 848 ∨ m0.regs.SP.toNat ≤ (out m0).toNat
+  cs : (sc m0).toNat + 50688 ≤ m0.regs.SP.toNat - 848 ∨ m0.regs.SP.toNat ≤ (sc m0).toNat
+  po : (pt m0).toNat + 24 * np m0 ≤ (out m0).toNat ∨ (out m0).toNat + 24 * len m0 ≤ (pt m0).toNat
+  cp : (sc m0).toNat + 50688 ≤ (pt m0).toNat ∨ (pt m0).toNat + 24 * np m0 ≤ (sc m0).toNat
+  co : (sc m0).toNat + 50688 ≤ (out m0).toNat ∨ (out m0).toNat + 24 * len m0 ≤ (sc m0).toNat
 
 theorem nums {m0 : MachineData} (hpre : EqKernelScaledPre m0) : Nums m0 := by
   obtain ⟨hS, h14, hP, hO, hap, hR, hOs, hcp, hco⟩ := hpre
-  have hS1 : 816 ≤ m0.regs.SP.toNat := hS.2.1
-  have hb : (stackBelow m0 eqKernelScaledStack).toNat = m0.regs.SP.toNat - 816 :=
+  have hS1 : 848 ≤ m0.regs.SP.toNat := hS.2.1
+  have hb : (stackBelow m0 eqKernelScaledStack).toNat = m0.regs.SP.toNat - 848 :=
     NativeRustcVmArm.stackBelow_toNat hS1
   have hP2 := hP.2; have hO2 := hO.2; have hR2 := hR.2
+  simp only [show eqKernelScaledCapacity.toUInt64.toNat = eqKernelScaledCapacity from rfl] at hO2
   unfold OffStack Apart at hP2 hO2 hOs
   unfold Apart at hap hcp hco
   unfold NoWrap at hR2
@@ -189,8 +190,8 @@ theorem nums {m0 : MachineData} (hpre : EqKernelScaledPre m0) : Nums m0 := by
     hcp, hco⟩
 
 /-- A frame byte is not one of `out`'s or the `Scaled`'s. -/
-theorem frame_not {m0 : MachineData} (hn : Nums m0) {j : Nat} (hj : j < 112) :
-    ¬InRange (out m0) (16 * len m0) (fb m0 + BitVec.ofNat 64 j) ∧
+theorem frame_not {m0 : MachineData} (hn : Nums m0) {j : Nat} (hj : j < 128) :
+    ¬InRange (out m0) (24 * len m0) (fb m0 + BitVec.ofNat 64 j) ∧
       ¬InRange (sc m0) NativeRustcVm.Field.scaledBytes (fb m0 + BitVec.ofNat 64 j) := by
   have := m0.regs.SP.toNat_lt
   have e := toNat_add_ofNat (fb m0) j (by rw [hn.fbv]; omega)
@@ -202,76 +203,55 @@ theorem frame_not {m0 : MachineData} (hn : Nums m0) {j : Nat} (hj : j < 112) :
 
 /-- An address of the stack below the entry's SP is `Out`. -/
 theorem out_stack {m0 : MachineData} (hn : Nums m0) {p : BitVec 64}
-    (h1 : m0.regs.SP.toNat - 816 ≤ p.toNat) (h2 : p.toNat < m0.regs.SP.toNat) : Out m0 p := by
+    (h1 : m0.regs.SP.toNat - 848 ≤ p.toNat) (h2 : p.toNat < m0.regs.SP.toNat) : Out m0 p := by
   have := m0.regs.SP.toNat_lt
   refine Or.inr (Or.inr ?_)
   rw [eqKernelScaledStack_eq, Sym.inRange_iff
     (by rw [NativeRustcVmArm.stackBelow_toNat hn.sp]; omega), NativeRustcVmArm.stackBelow_toNat hn.sp]
   exact ⟨h1, by omega⟩
 
-theorem slots_range : ∀ p ∈ EqKernelScaled.slots, 16 ≤ p.1 ∧ p.1 + 8 ≤ 112 := by decide
+theorem slots_range : ∀ p ∈ EqKernelScaled.slots, 32 ≤ p.1 ∧ p.1 + 8 ≤ 128 := by decide
 
 /-- **A body kept**: SP, the slots unchanged, memory unchanged outside `Out`. -/
 theorem BK.step {m0 st st' : MachineData} (hb : BK m0 st)
     (hsp : st'.regs.SP = st.regs.SP)
-    (hsl : ∀ j, 16 ≤ j → j < 112 →
+    (hsl : ∀ j, 32 ≤ j → j < 128 →
       st'.dmem.get? (fb m0 + BitVec.ofNat 64 j) = st.dmem.get? (fb m0 + BitVec.ofNat 64 j))
     (hout : ∀ p, ¬Out m0 p → st'.dmem.get? p = st.dmem.get? p) (hk : Kept st.dmem st'.dmem) :
     BK m0 st' := by
   refine ⟨by rw [hsp]; exact hb.sp, fun p hp i hi ↦ ?_, fun p hp ↦ (hout p hp).trans (hb.same p hp),
     fun p h ↦ hk p (hb.kept p h)⟩
-  have : 16 ≤ p.1 ∧ p.1 + 8 ≤ 112 := slots_range p hp
+  have : 32 ≤ p.1 ∧ p.1 + 8 ≤ 128 := slots_range p hp
   simp only [List.length_map, List.length_range] at hi
   rw [addr_add, hsl _ (by omega) (by omega), ← addr_add]
   exact hb.frame p hp i (by simpa using hi)
 
 /-- The frame's bytes are `Out`. -/
 theorem frame_out {m0 : MachineData} (hn : Nums m0) {p : BitVec 64}
-    (h : (fb m0).toNat ≤ p.toNat ∧ p.toNat < (fb m0).toNat + 112) : Out m0 p := by
+    (h : (fb m0).toNat ≤ p.toNat ∧ p.toNat < (fb m0).toNat + 128) : Out m0 p := by
   have := hn.fbv; have := hn.sp
   exact out_stack hn (by omega) (by omega)
-
-/-- **A call** using `C` bytes below the frame keeps the body and the frame. -/
-theorem BK.call {m0 st st' : MachineData} (hn : Nums m0) (hb : BK m0 st) {C : Nat} (hC : C ≤ 704)
-    (hso : SameOutside st.dmem st'.dmem (InRange (stackBelow st C) C)) (hsv : Saved st st') :
-    BK m0 st' ∧ ∀ p, ¬(m0.regs.SP.toNat - 816 ≤ p.toNat ∧ p.toNat < (fb m0).toNat) →
-      st'.dmem.get? p = st.dmem.get? p := by
-  have := m0.regs.SP.toNat_lt
-  have hfb := hn.fbv; have := hn.sp
-  have hin : ∀ p, InRange (stackBelow st C) C p →
-      m0.regs.SP.toNat - 816 ≤ p.toNat ∧ p.toNat < (fb m0).toNat := fun p h ↦ by
-    have hst : (stackBelow st C).toNat = (fb m0).toNat - C := by
-      unfold stackBelow
-      rw [hb.sp, toNat_sub_ofNat (by omega)]
-    rw [Sym.inRange_iff (by rw [hst]; omega), hst] at h
-    omega
-  have hkeep : ∀ p, ¬(m0.regs.SP.toNat - 816 ≤ p.toNat ∧ p.toNat < (fb m0).toNat) →
-      st'.dmem.get? p = st.dmem.get? p := fun p h ↦ hso p fun h' ↦ h (hin p h')
-  refine ⟨hb.step (UInt64.toBitVec_inj.mp (by rw [hsv.2.1])) (fun j h1 h2 ↦ hkeep _ ?_)
-    (fun p hp ↦ hkeep p fun h ↦ hp (out_stack hn h.1 (by omega))) hsv.2.2, hkeep⟩
-  rw [toNat_add_ofNat _ _ (by omega)]
-  omega
 
 /-- The `Scaled` where its bytes are unchanged. -/
 theorem scaledAt_congr {d d' : DataMem} {p : BitVec 64} {s : Scaled}
     (h : NativeRustcVm.Field.ScaledAt d p s)
-    (he : ∀ x < 22528, d'.get? (p + BitVec.ofNat 64 x) = d.get? (p + BitVec.ofNat 64 x)) :
+    (he : ∀ x < 50688, d'.get? (p + BitVec.ofNat 64 x) = d.get? (p + BitVec.ofNat 64 x)) :
     NativeRustcVm.Field.ScaledAt d' p s := by
   refine ⟨h.1, fun k hk ↦ ⟨(h.2 k hk).1, fun j hj ↦ ?_⟩⟩
-  have hk' : k < 22 := by have := h.1; rw [this] at hk; exact hk
+  have hk' : k < 33 := by have := h.1; rw [this] at hk; exact hk
   have hsz : s.tables[k].size = 64 := (h.2 k hk).1
-  have hj' : j < 16 * s.tables[k].size := by
+  have hj' : j < 24 * s.tables[k].size := by
     have := hj
     rw [length_flatMap_ewBytes, Array.length_toList] at this
     exact this
   rw [hsz] at hj'
   have e := (h.2 k hk).2 j hj
-  rw [show NativeRustcVm.Field.scaledTableBytes = 1024 from rfl] at e ⊢
-  rw [addr_add, he (1024 * k + j) (by omega), ← addr_add]
+  rw [show NativeRustcVm.Field.scaledTableBytes = 1536 from rfl] at e ⊢
+  rw [addr_add, he (1536 * k + j) (by omega), ← addr_add]
   exact e
 
 theorem ewsAt_congr' {d d' : DataMem} {a : BitVec 64} {xs : List EW} (h : EWsAt d a xs)
-    (he : ∀ j < 16 * xs.length, d'.get? (a + BitVec.ofNat 64 j) = d.get? (a + BitVec.ofNat 64 j)) :
+    (he : ∀ j < 24 * xs.length, d'.get? (a + BitVec.ofNat 64 j) = d.get? (a + BitVec.ofNat 64 j)) :
     EWsAt d' a xs := fun j hj ↦ by
   rw [he j (by rw [length_flatMap_ewBytes] at hj; exact hj)]; exact h j hj
 

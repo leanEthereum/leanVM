@@ -45,7 +45,7 @@ theorem out_lane_end (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : Mach
   have hl := hI.regs.l_lt
   refine exec_at (infix_of b18_in_code (by simp [b18]) hp) exit_b18 (Env.wf_nil _) nofun hpc
     (match_nil _) fun st' hm' hpc' ↦ ?_
-  obtain ⟨hreg, hat, hrcx, hrbx, hr15⟩ := ok_b18
+  obtain ⟨hreg, hat, hrcx, hrbx, hrbp⟩ := ok_b18
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq (Env.wf_nil _) (regOk_mem hreg)
   have hc := hI.regs.ctx.of_regs h hm' hreg (atoms_eq hm' hat (by simp))
   simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64,
@@ -61,9 +61,8 @@ theorem out_lane_end (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : Mach
   · rw [decide_eq_false hlast] at hpc'
     simp only [Bool.not_false, ite_true] at hpc'
     refine .done _ (Or.inl ⟨by omega, hpc'.trans (label_of_infix hp b16_in_code rfl),
-      ⟨⟨hc, by omega, ?_, (atoms_eq hm' hat (by simp)).trans hI.regs.r8,
-        (atoms_eq hm' hat (by simp)).trans hI.regs.r9, (atoms_eq hm' hat (by simp)).trans hI.regs.rdi,
-        (atoms_eq hm' hat (by simp)).trans hI.regs.rsi, ?_, ?_⟩, hd ▸ hI.g, hd ▸ hI.c,
+      ⟨⟨hc, by omega, ?_, (atoms_eq hm' hat (by simp)).trans hI.regs.rsi,
+        (atoms_eq hm' hat (by simp)).trans hI.regs.rdi, ?_, ?_⟩, hd ▸ hI.g, hd ▸ hI.c,
         by rw [hd, show 64 * (l + 1) = 64 * l + 64 by omega]; exact ho⟩⟩)
     · rw [show reg st'.data .rcx = _ from hm'.regs .rcx _ hrcx]
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
@@ -71,11 +70,11 @@ theorem out_lane_end (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : Mach
     · rw [show reg st'.data .rbx = _ from hm'.regs .rbx _ hrbx]
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
       rw [show st.data.regs.get64 .rbx = _ from hI.regs.rbx, BitVec.add_comm,
-        NativeRustcVm.Transcript.off_add, show 8 + 1024 * l + 1024 = 8 + 1024 * (l + 1) by omega]
-    · rw [show reg st'.data .r15 = _ from hm'.regs .r15 _ hr15]
+        NativeRustcVm.Transcript.off_add, show 1536 * l + 1536 = 1536 * (l + 1) by omega]
+    · rw [show reg st'.data .rbp = _ from hm'.regs .rbp _ hrbp]
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-      rw [show st.data.regs.get64 .r15 = _ from hI.regs.r15, BitVec.add_comm,
-        NativeRustcVm.Transcript.off_add, show 8 + 1024 * l + 1024 = 8 + 1024 * (l + 1) by omega]
+      rw [show st.data.regs.get64 .rbp = _ from hI.regs.rbp, BitVec.add_comm,
+        NativeRustcVm.Transcript.off_add, show 1536 * l + 1536 = 1536 * (l + 1) by omega]
 
 /-- **The output**: from the columns complete to the epilogue. -/
 theorem output (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}

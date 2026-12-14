@@ -150,6 +150,19 @@ theorem getLsbD_lit (n : Nat) {i : Nat} (hi : i < 64) :
 theorem and_apply (x y : BitVec 64) : BinOp.apply .and .W64 x y = x &&& y := by
   simp only [BinOp.apply, low_W64, ext_W64]
 
+theorem and32_apply (x : BitVec 64) {n : Nat} (hn : n < 2 ^ 32) :
+    BinOp.apply .and .W32 x (BitVec.ofNat 64 n) = x &&& BitVec.ofNat 64 n := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BinOp.apply, ext, low, Width.bits, BitVec.getLsbD_setWidth, BitVec.getLsbD_and,
+    BitVec.getLsbD_ofNat]
+  by_cases h : i < 32
+  · simp [h, hi]
+  · have : n.testBit i = false := Nat.testBit_lt_two_pow (by
+      have hpow : 2 ^ 32 ≤ 2 ^ i := Nat.pow_le_pow_right (by decide) (by omega)
+      omega)
+    simp [h, this]
+
 theorem or_apply (x y : BitVec 64) : BinOp.apply .or .W64 x y = x ||| y := by
   simp only [BinOp.apply, low_W64, ext_W64]
 

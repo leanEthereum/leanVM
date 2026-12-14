@@ -1,240 +1,202 @@
 module
 
-public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Segs
+public import NativeRustcVmX64.KeccakGkr.VerifyLayer.ProjLoop
+public import NativeRustcVmX64.Code.Vm.EqKernel.Names
+public import NativeVm.Math.Keccak.Facts
 
-/-!
-# `verify_layer` on x86-64: ι's tools
-
-The state kept from the segment kernel to the first check (`K0`: the body, the `TState`, the
-product, the spills but the pack's, the segment kernel, R14 and RBP the projection), kept by a
-block writing the frame below `24` only (`K0.blk`) and by a leaf call
-(`K0.leaf`). A round constant's bit tested by raw `bt` (`rcBit`) and its next bit as a
-mask (`rcMask`), by `decide` over the 24 constants; the bit weights loaded (`wLoad`).
--/
+/-! Before ι, the native code builds the two segment factors from the tail of the claim point. -/
 
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Vm.VerifyLayer
-open NativeRustcVmX64.Sumcheck (Ctx At)
-open NativeRustcVm.Transcript (tstateBytes TStateAt off)
-open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt)
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open NativeRustcVm.Transcript (off TStateAt)
+open NativeRustcVm (EWsAt EWAt)
+open LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- The spills kept through both ι loops. -/
-abbrev spills3 (m0 : MachineData) (c : KeccakClaimW) : List (Nat × UInt64) := spills2 m0 c
-
-/-- The spills of ι's loops: `spills3`, the bit weights' and the point's addresses. -/
-def spillsI (m0 : MachineData) (c : KeccakClaimW) : List (Nat × UInt64) :=
-  spills3 m0 c ++ [(120, .ofBitVec (sA m0 + 25600#64)), (216, .ofBitVec (cA m0 + 280#64))]
-
-/-- **What ι keeps**, the spills `L`. -/
-structure K0 [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW)
-    (s1 : TState) (L : List (Nat × UInt64)) (d : MachineData) : Prop where
-  body : Body m0 (wFront m0) 24 d
-  ts : TStateAt d.dmem (tA m0) a s1
-  prod : NativeRustcVm.EWsAt d.dmem (off (stackBelow m0 2016) 472) p.toList
-  sp : FWs m0 d.dmem L
-  seg : NativeRustcVm.EWsAt d.dmem (off (stackBelow m0 2016) 232) (segK m0 c).toList
-  acc : ewArg (reg d .r14) (reg d .rbp) = projectedOf c.mu p
-  psize : p.size = 47
-  ssize : 2 ≤ (segK m0 c).size
-
-/-- The round constant `r`. -/
+abbrev packN (m : MachineData) : Nat := (reg m .rsi).toNat - 4
+abbrev stepN (m : MachineData) : Nat := (reg m .rdx).toNat
+abbrev segPoint (m : MachineData) (c : KeccakClaimW) : Array EW := c.point.extract (packN m) c.point.size
+abbrev segK (m : MachineData) (c : KeccakClaimW) : Array EW := eqKernel (segPoint m c)
 abbrev rcW (r : Nat) : UInt64 := keccakRCW.getD r 0
 
-/-- All ones, or zero. -/
-def maskOf (b : Bool) : BitVec 64 := if b then BitVec.allOnes 64 else 0#64
+/-- The state after the segment kernel, before the first round-constant scan. -/
+structure IotaStart (m : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW)
+    (p : Array EW) (s1 : TState) (d : MachineData) : Prop where
+  core : ProjData m a c p s1 8 d
+  seg : EWsAt d.dmem (localAddr m 456) (segK m c).toList
+  point : reg d .r15 = cA m
+  pointPtr : reg d .r13 = off (cA m) 424
+  pointLen : reg d .r12 = BitVec.ofNat 64 c.point.size
+  accHi : ∃ w, NativeRustcVm.WordAt d.dmem (localAddr m 64) w ∧
+    ewArg (reg d .rbp) (reg d .r14) w.toBitVec = projectedOf c.mu p
 
 end
 
 public section
 
-theorem spills3_in (c : KeccakClaimW) {m0 : MachineData} :
-    ∀ q ∈ spills3 m0 c, 24 ≤ q.1 ∧ q.1 + 8 ≤ 232 := by
-  exact spills2_in c
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
+  {k : Nat} {p : Array EW} {s1 : TState}
 
-theorem spillsI_in (c : KeccakClaimW) {m0 : MachineData} :
-    ∀ q ∈ spillsI m0 c, 24 ≤ q.1 ∧ q.1 + 8 ≤ 232 := by
-  intro q hq
-  rcases List.mem_append.mp hq with hq | hq
-  · exact spills3_in c q hq
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl <;> simp
+omit [Host] in
+/-- The exact segment slice is inside the claim's point region. -/
+theorem ewsExtract {d : DataMem} {b : BitVec 64} {xs : Array EW}
+    (h : EWsAt d b xs.toList) (i j : Nat) : EWsAt d (off b (24 * i)) (xs.extract i j).toList := by
+  rw [Array.toList_extract]
+  simpa only [List.extract] using (h.drop i).take (j - i)
 
-theorem spills3_sub {m0 : MachineData} {c : KeccakClaimW} {d : DataMem}
-    (h : FWs m0 d (spills2 m0 c)) : FWs m0 d (spills3 m0 c) := h
+omit [Host] in
+/-- A contiguous list representation determines the array read by a callee. -/
+theorem exactSlice {m : MachineData} {b n : BitVec 64} {xs : Array EW}
+    (h : EWsAt m.dmem b xs.toList) (hn : n.toNat = xs.size) : slice m b n = xs := by
+  unfold slice
+  rw [hn, ← Array.length_toList (xs := xs), NativeRustcVm.ewsOf_of_ewsAt h]
 
-/-- **The raw `bt`**: bit `j` of a round constant. -/
+omit [Host] in
+/-- The native `bt` reads precisely the model bit of the selected constant. -/
 theorem rcBit : ∀ r < 24, ∀ j < 64,
     CmpOp.apply .bit .W64 (rcW r).toBitVec (BitVec.ofNat 64 j) = testBitW (rcW r) j := by
   unfold rcW
   rw [NativeVm.Math.Keccak.keccakRCW_eq]
   decide +kernel
 
-/-- **The next bit as a mask.** -/
-theorem rcMask : ∀ r < 24, ∀ j < 63,
-    BinOp.apply .sar .W64 (BinOp.apply .shl .W64 (BinOp.apply .shr .W64 (rcW r).toBitVec
-      (BitVec.ofNat 64 j)) (BitVec.ofNat 64 62)) (BitVec.ofNat 64 63) = maskOf (testBitW (rcW r) (j + 1)) := by
-  unfold rcW
-  rw [NativeVm.Math.Keccak.keccakRCW_eq]
-  decide +kernel
-
-theorem and_mask (x : BitVec 64) (b : Bool) :
-    BinOp.apply .and .W64 x (maskOf b) = if b then x else 0#64 := by
-  cases b
-  · simp [BinOp.apply, maskOf]
-  · simp [BinOp.apply, maskOf]; exact BitVec.and_allOnes
-
-theorem mask_and (x : BitVec 64) (b : Bool) :
-    BinOp.apply .and .W64 (maskOf b) x = if b then x else 0#64 := by
-  cases b
-  · simp [BinOp.apply, maskOf]
-  · simp [BinOp.apply, maskOf]; exact BitVec.allOnes_and
-
-theorem sel_ewArg' (b : Bool) (x y : BitVec 64) :
-    ewArg (if b then x else 0#64) (if b then y else 0#64) = sel b (ewArg x y) := by
-  cases b <;> rfl
-
-theorem sel_ewArg (b : Bool) (x : EW) :
-    ewArg (if b then x.c0.toBitVec else 0#64) (if b then x.c1.toBitVec else 0#64) = sel b x := by
-  cases b
-  · rfl
-  · exact ewArg_ew x
-
-theorem segK_le4 {m0 : MachineData} {c : KeccakClaimW} (h : SegmentsFit (reg m0 .rsi).toNat c) :
-    (segK m0 c).size ≤ 4 := by
-  rw [segK_size]
-  have h2 : c.point.size - ((reg m0 .rsi).toNat - 4) ≤ 2 := h.2.1
-  calc 2 ^ (c.point.size - ((reg m0 .rsi).toNat - 4)) ≤ 2 ^ 2 :=
-        Nat.pow_le_pow_right (by decide) h2
-    _ = 4 := rfl
-
-theorem ew_add_assoc'' (x y z : EW) : x + y + z = x + (y + z) := by
-  show (⟨(x.c0 ^^^ y.c0) ^^^ z.c0, (x.c1 ^^^ y.c1) ^^^ z.c1⟩ : EW) =
-    ⟨x.c0 ^^^ (y.c0 ^^^ z.c0), x.c1 ^^^ (y.c1 ^^^ z.c1)⟩
-  rw [UInt64.xor_assoc, UInt64.xor_assoc]
-
-/-- Two terms of a sum, added in the loops' order. -/
-theorem xs_two (f : Nat → EW) (i : Nat) (acc : EW) (h : acc = xs f (2 * i)) :
-    f (2 * i + 1) + (acc + f (2 * i)) = xs f (2 * (i + 1)) := by
-  rw [show 2 * (i + 1) = 2 * i + 1 + 1 by omega, xs_succ, xs_succ, h, ew_add_comm' (f (2 * i + 1))]
-
-theorem ofBitVec_eq (x : BitVec 64) : UInt64.ofBitVec x = UInt64.ofNat x.toNat := by
-  apply UInt64.toBitVec_inj.mp
-  simp
-
-theorem low4 : ∀ n < 12, BitVec.ofInt 64 (Int.ofBytes ((NativeRustcVm.wordBytes (UInt64.ofNat n)).take 4)) =
-    BitVec.ofNat 64 n := by decide +kernel
-
-/-- A small word's low four bytes, loaded. -/
-theorem load4_small [Labels] {env : Env} {r o n : Nat} (hn : n < 12)
-    (h : NativeRustcVm.WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) (UInt64.ofNat n)) :
-    env.load r o 4 = BitVec.ofNat 64 n := by
-  have h1 : NativeRustcVm.BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o)
-      ((NativeRustcVm.wordBytes (UInt64.ofNat n)).take 4) := fun i hi ↦ by
-    have hi' : i < 4 := by simp at hi; omega
-    have := h i (by simp [NativeRustcVm.wordBytes, LeanVM.Protocol.KeccakHash.wordBytes]; omega)
-    rw [List.getElem_take]
-    exact this
-  rw [Env.load_of_bytesAt (n := 4) (by simp [NativeRustcVm.wordBytes,
-    LeanVM.Protocol.KeccakHash.wordBytes]) h1]
-  exact low4 n hn
-
-/-- `8 (b - step)` as the code computes it, `step ≤ b < 2^31`. -/
-theorem idx8 (b st : Nat) (h : st ≤ b) (hb : b < 2 ^ 28) :
-    BinOp.apply .shl .W32 (BinOp.apply .sub .W32 (BitVec.ofNat 64 b) (BitVec.ofNat 64 st))
-      (BitVec.ofNat 64 3) = BitVec.ofNat 64 (8 * (b - st)) := by
-  simp only [BinOp.apply, shiftCount, shiftMask]
-  apply BitVec.eq_of_toNat_eq
-  simp only [toNat_ext, BitVec.toNat_shiftLeft, toNat_low, BitVec.toNat_sub, BitVec.toNat_ofNat,
-    Nat.shiftLeft_eq]
-  have : st < 2 ^ 64 := by omega
-  rw [show Width.W32.bits = 32 from rfl, show Width.W8.bits = 8 from rfl,
-    show (3 % 2 ^ 64 % 2 ^ 8 &&& 31) = 3 from rfl]
-  omega
-
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
-  {p : Array EW} {s1 : TState}
-
-/-- A region of the scratch beside the frame. -/
-theorem wfScr (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop} {o : Nat}
-    {d : MachineData} (hb : Body m0 W o d) {x : BitVec 64} {n : Nat}
-    (h1 : (sA m0).toNat ≤ x.toNat) (h2 : x.toNat + n ≤ (sA m0).toNat + 144384)
-    {vars : Nat → BitVec 64} {ret : BitVec 64} : (envB m0 d [(x, n)] vars ret).WF := by
+/-- `b14` passes the claim point's segment coordinates to `eq_kernel`; the length is one or two. -/
+theorem segmentStart (hp : Placed code k)
+    (hek : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
+    (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : PEnd m0 a c p s1 d)
+    {R : MachineState → Prop}
+    (cont : ∀ d', IotaStart m0 a c p s1 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b16Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b14Offset)⟩ := by
+  let E := envB m0 d [(cA m0, 1144)] (fun _ ↦ 0) (Host.addrOf (k + b14Offset + b14.length)).toBitVec
+  have hwf : E.WF := wfSub hpre h.core.body (Nat.le_refl _) (Nat.le_refl _)
+  have hcp : E.load 0 128 8 = cA m0 := fload8 h.core.claim
+  have hm : Match E (claimS (.load 0 128 8)) d :=
+    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.core.body.rsp, trivial⟩ trivial trivial
+      ⟨by change E.load 0 128 8 = cA m0 + 0#64; rw [BitVec.add_zero, hcp], trivial⟩
   have g := geo_of hpre
-  have hs := g.hs; have := g.fbN; have := g.hN; have := g.hss; have := g.top
-  have hok := areas_ok (pre_areas hpre) (r := ⟨sA m0, 144384⟩) (.inl (by simp))
-  refine wf1 (pre_stack hpre) hb (fun i hi ↦ ?_) (by unfold NativeRustcVm.NoWrap; dsimp only; omega) ?_
-  · dsimp only at hi ⊢
-    have hx : x + BitVec.ofNat 64 i = sA m0 + BitVec.ofNat 64 (x.toNat - (sA m0).toNat + i) := by
-      apply BitVec.eq_of_toNat_eq
-      rw [NativeRustcVm.toNat_add_ofNat (by omega), NativeRustcVm.toNat_add_ofNat (by omega)]
-      omega
-    rw [hx]
-    exact hb.fr.kept _ (hok.1 _ (by dsimp only; omega))
-  · unfold NativeRustcVm.Apart
-    dsimp only
+  have hW := wFront_outs g
+  obtain ⟨hfit, hfit2, _⟩ := pre_seg hpre
+  change packN m0 < c.point.size at hfit
+  change c.point.size - packN m0 ≤ 2 at hfit2
+  have hd0 := (h.core.body.claim_first hpre).2.2
+  have hcap : c.point.size ≤ 30 := by simpa [NativeRustcVm.KeccakGkr.claimPointCap] using hd0.1
+  have hload : E.load 1 416 8 = BitVec.ofNat 64 c.point.size := load_of_wordAt (env := E) hd0.2.1
+  have htrue : CmpOp.apply .ult .W64 (E.load 1 416 8) 31#64 = true := by
+    rw [hload]
+    change decide ((BitVec.ofNat 64 c.point.size).toNat < (31#64).toNat) = true
+    rw [decide_eq_true_eq, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    exact Nat.lt_succ_of_le hcap
+  have hfalse : CmpOp.apply .ult .W64 (E.load 1 416 8) (reg d .rcx) = false := by
+    rw [hload, h.packReg]
+    change decide ((BitVec.ofNat 64 c.point.size).toNat < (BitVec.ofNat 64 (packN m0)).toNat) = false
+    rw [decide_eq_false_iff_not, BitVec.toNat_ofNat, BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
     omega
-
-/-- The round constant `r`, loaded from its region. -/
-theorem rcLoad (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
-    (hWo : ∀ q, W q → outs m0 q) {o : Nat} {d : MachineData} (hb : Body m0 W o d)
-    {vars : Nat → BitVec 64} {ret : BitVec 64} {r : Nat} (hr : r < 24) :
-    (envB m0 d [(rcAddr, 192)] vars ret).load 1 (8 * r) 8 = (rcW r).toBitVec := by
-  have hw : NativeRustcVm.WordsAt d.dmem rcAddr keccakRC := by
-    have := hb.keep_ro hpre hWo (r := rcRegion) (by simp) (bs := _) (pre_rc hpre).1
-      (by rw [NativeRustcVm.length_wordsBytes]; rfl)
-    exact this
-  have := hw.getElem (i := r) (by rw [show keccakRC.length = 24 from rfl]; exact hr)
-  apply load_of_wordAt
-  rw [show rcW r = keccakRC[r]'(by rw [show keccakRC.length = 24 from rfl]; exact hr) by
-    unfold rcW keccakRCW
-    rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getElem?_eq_getElem]; rfl]
-  exact this
-
-/-- A pair of bit weights, loaded from a region at them. -/
-theorem wLoad (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
-    (hW : ∀ q, W q → wFront m0 q) {o : Nat} {d : MachineData} (hb : Body m0 W o d)
-    {vars : Nat → BitVec 64} {ret : BitVec 64} {i oo : Nat} (hi : i < 1600) {n : Nat}
-    {x : BitVec 64} (hx : x + BitVec.ofNat 64 oo = lA m0 + BitVec.ofNat 64 (16 * i)) :
-    ewArg ((envB m0 d [(x, n)] vars ret).load 1 oo 8)
-      ((envB m0 d [(x, n)] vars ret).load 1 (oo + 8) 8) = c.weights.getD i 0 := by
-  obtain ⟨hs, hw⟩ := hb.weights hpre hW
-  have hs' : c.weights.size = 1600 := hs
-  have := hw.getElem (i := i) (by rw [Array.length_toList, hs']; exact hi)
-  rw [NativeRustcVm.ewAt_iff, Array.getElem_toList] at this
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by rw [hs']; exact hi),
-    Option.getD_some]
-  have hb1 : (envB m0 d [(x, n)] vars ret).base 1 = x := rfl
-  have l0 : (envB m0 d [(x, n)] vars ret).load 1 oo 8 = c.weights[i].c0.toBitVec := by
-    apply load_of_wordAt
-    rw [hb1, hx]; exact this.1
-  have l1 : (envB m0 d [(x, n)] vars ret).load 1 (oo + 8) 8 = c.weights[i].c1.toBitVec := by
-    apply load_of_wordAt
-    rw [hb1, show x + BitVec.ofNat 64 (oo + 8) = (x + BitVec.ofNat 64 oo) + BitVec.ofNat 64 8 by
-      bv_omega, hx]; exact this.2
-  rw [l0, l1, ewArg_ew]
-
-/-- **A block writing the frame below `24` only** keeps ι's state. -/
-theorem K0.blk (hpre : VerifyLayerPre a s c m0) {L : List (Nat × UInt64)}
-    (hL : ∀ q ∈ L, 24 ≤ q.1 ∧ q.1 + 8 ≤ 232) {d d' : MachineData} (h : K0 m0 a c p s1 L d)
-    {ex : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
-    (hwf : (envB m0 d ex vars ret).WF) (hm : Match (envB m0 d ex vars ret) S d')
-    (hb' : Body m0 (wFront m0) 24 d') (h0 : S.mem.all (fun w ↦ w.r == 0) = true)
-    (hbr : belowRet 2016 S = true) (hin : writesIn S = true) (hmiss : missB 24 1992 S = true)
-    (hr : ∀ r ∈ [Reg64.r14, .rbp], reg d' r = reg d r) : K0 m0 a c p s1 L d' := by
-  have hfr := frSame_blk (o := 24) (n := 1992) hwf hm hin (by decide) hmiss
-  exact ⟨hb', ts_blk0 hpre hwf hm h0 hbr h.ts,
-    (hfr.sub (o' := 472) (n' := 752) (by decide) (by decide)).ews h.prod
-      (by rw [Array.length_toList, h.psize]),
-    h.sp.keepIn hfr fun q hq ↦ by have := hL q hq; omega,
-    (hfr.sub (o' := 232) (n' := 64) (by decide) (by decide)).ews h.seg
-      (by rw [Array.length_toList]; have := segK_le4 (pre_seg hpre); omega),
-    by rw [hr .r14 (by simp), hr .rbp (by simp)]; exact h.acc, h.psize, h.ssize⟩
+  let len := c.point.size - packN m0
+  let ptr := off (cA m0) (424 + 24 * packN m0)
+  have hlen : (BitVec.ofNat 64 len).toNat = len := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by dsimp [len]; omega)]
+  have hsize : (segPoint m0 c).size = len := by rw [Array.size_extract, Nat.min_self]
+  obtain ⟨w, hw, hacc⟩ := h.accHi
+  refine Body.blk (o' := 0) g h.core.body hwf (blk hp b14_in_code (by decide)) e14
+    (fun _ _ ↦ rfl) hm (by decide +kernel) (hex0 (by decide +kernel)) ?_
+  intro st hm' hpc hb _
+  let valid := CmpOp.apply .ult .W64 (E.load 1 416 8) 31#64
+  let npt := if !valid then 0#64 else E.load 1 416 8
+  let ppt := if !valid then 8#64 else E.load 0 128 8 + 424#64
+  have hv : valid = true := htrue
+  have hnpt : npt = BitVec.ofNat 64 c.point.size := by
+    simp only [npt, hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hload]
+  have hppt : ppt = off (cA m0) 424 := by
+    simp only [ppt, hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hcp]
+  have hgood : CmpOp.apply .ult .W64 npt (reg d .rcx) = false := by rw [hnpt, ← hload, hfalse]
+  have hdi : reg st.data .rdi = ptr := by
+    have e : reg st.data .rdi = (if CmpOp.apply .ult .W64 npt (reg d .rcx) then 8#64 else
+      ppt + (reg d .rcx + reg d .rcx * 2#64) * 8#64) := hm'.regs .rdi _ rfl
+    rw [e, hgood, hppt, h.packReg]
+    change (cA m0 + 424#64) + (BitVec.ofNat 64 (packN m0) + BitVec.ofNat 64 (packN m0) * 2#64) * 8#64 = ptr
+    dsimp [ptr, off, packN]
+    bv_omega
+  have hsi : reg st.data .rsi = BitVec.ofNat 64 len := by
+    have e : reg st.data .rsi = (if CmpOp.apply .ult .W64 npt (reg d .rcx) then 0#64 else npt - reg d .rcx) := hm'.regs .rsi _ rfl
+    rw [e, hgood, hnpt, h.packReg]
+    change BitVec.ofNat 64 c.point.size - BitVec.ofNat 64 (packN m0) = _
+    apply BitVec.eq_of_toNat_eq
+    rw [NativeRustcVm.toNat_sub_ofNat (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
+      hlen, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have hdx : reg st.data .rdx = localAddr m0 456 := (hm'.regs .rdx _ rfl).trans (eval_ptr0 456)
+  have hcx : reg st.data .rcx = 4#64 := hm'.regs .rcx _ rfl
+  have hbudget : 3920 + eqKernelStack ≤ verifyLayerStack := by decide
+  have hLen : len ≤ 2 := hfit2
+  have hpN := g.ca (o := 424 + 24 * packN m0) (by omega)
+  have hOutN := g.fa (o := 456) (by decide)
+  have hOut := (ctx hpre (F := 3920) (by decide)).outOk_frame (hb.at_ hpre hW (by decide)) hbudget
+    (o := 456) (n := 96) (by decide) (by decide)
+  have hpre' : EqKernelPre st.data := by
+    rw [EqKernelPre, hdi, hsi, hdx, hcx]
+    simp only [SliceOk, Readable, OffStack, hlen]
+    refine ⟨(ctx hpre (F := 3920) (by decide)).stackOk (hb.at_ hpre hW (by decide)) hbudget,
+      by omega, ?_, ⟨⟨hOut.1, hOut.2.1⟩, hOut.2.2.2.2.1⟩, ?_⟩
+    · have hslice := claimSlice hpre hW hb hbudget (o := 424 + 24 * packN m0) (n := 24 * len)
+        (by omega) (by dsimp only [len]; omega)
+      exact ⟨⟨hslice.1, hslice.2.1⟩, hslice.2.2⟩
+    · change NativeRustcVm.Apart ptr (24 * len) (localAddr m0 456) 96
+      unfold NativeRustcVm.Apart
+      rw [show ptr.toNat = _ from hpN, show (localAddr m0 456).toNat = _ from hOutN]
+      have := g.hN; have := g.hcs
+      dsimp only [len]
+      omega
+  have hpt := (hb.claim_first hpre).2.2.2.2
+  change EWsAt _ (off (off (cA m0) 416) 8) _ at hpt
+  rw [NativeRustcVm.Transcript.off_off] at hpt
+  have hslice : EWsAt st.data.dmem ptr (segPoint m0 c).toList := by
+    simpa only [NativeRustcVm.Transcript.off_off] using ewsExtract hpt (packN m0) c.point.size
+  refine call_then hpc hek hpre' fun st' hpc' hsp' hpost ↦ ?_
+  obtain ⟨hr, hso, hsv⟩ := hpost
+  have hpow : 2 ^ len ≤ 4 := Nat.pow_le_pow_right (by decide) hLen
+  simp only [hsi, hcx, hlen, hdx, hdi, exactSlice hslice (hlen.trans hsize.symm)] at hr hso
+  simp only [show 2 ^ len ≤ (4#64).toNat from hpow, ↓reduceIte] at hr
+  obtain ⟨hb', hfr', ht'⟩ := localCallX hpre hb hbudget (o := 456) (len := 96) (by decide) (by decide) hsv hsp'
+    (NativeRustcVm.SameOutside.mono hso fun _ hq ↦ hq.symm)
+  have hfr := frSame_blk hwf hm' (by decide +kernel) (o := 40) (n := 176) (by decide) (by decide +kernel)
+  have hC := h.core.keep hb (tape_blk hpre hwf hm' (by decide +kernel) (by decide +kernel) h.core.ts)
+    (hfr.sub (by decide) (by decide)) (hfr.sub (by decide) (by decide))
+    (frSame_blk hwf hm' (by decide +kernel) (by decide) (by decide +kernel))
+  have hC' := hC.keep hb' (ht' _ hC.ts) (hfr' _ _ (by decide) (by decide) (.inl (by decide)))
+    (hfr' _ _ (by decide) (by decide) (.inl (by decide))) (hfr' _ _ (by decide) (by decide) (.inr (by decide)))
+  have hw' := ((hfr.sub (o' := 64) (n' := 8) (by decide) (by decide)).trans
+    (hfr' 64 8 (by decide) (by decide) (.inl (by decide)))).word hw (by decide)
+  have h15 : reg st'.data .r15 = cA m0 := (hsv.1 .r15 rfl).trans ((hm'.regs .r15 _ rfl).trans hcp)
+  have h13 : reg st'.data .r13 = off (cA m0) 424 := (hsv.1 .r13 rfl).trans ((hm'.regs .r13 _ rfl).trans hppt)
+  have h12 : reg st'.data .r12 = BitVec.ofNat 64 c.point.size := (hsv.1 .r12 rfl).trans ((hm'.regs .r12 _ rfl).trans hnpt)
+  have hbp : reg st'.data .rbp = reg d .rbp := (hsv.1 .rbp rfl).trans (hm'.regs .rbp _ rfl)
+  have h14 : reg st'.data .r14 = reg d .r14 := (hsv.1 .r14 rfl).trans (hm'.regs .r14 _ rfl)
+  have he : st'.pc = Host.addrOf (k + b15Offset) := hpc'.trans (by rw [Nat.add_assoc]; rfl)
+  obtain ⟨d', pc⟩ := st'
+  dsimp only at he
+  subst pc
+  let E' := envB m0 d' [] (fun _ ↦ 0) 0
+  have hwf' : E'.WF := wf0 (pre_stack hpre) hC'.body
+  have hm₂ : Match E' bodyS d' := match_ofMachine ⟨rfl, trivial⟩ ⟨hC'.body.rsp, trivial⟩ trivial trivial trivial
+  refine Body.blk (o' := 8) g hC'.body hwf' (blk hp b15_in_code (by decide)) e15
+    (fun _ e ↦ nomatch e) hm₂ (by decide +kernel) (hex0 (by decide +kernel)) ?_
+  intro st hm₃ hpc₃ hb₃ _
+  have hmEq := hm₃.dmem_eq hwf' rfl
+  change st.pc = (if CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg d' .rax) 1#64) 0#64
+    then Labels.label ".LVerifyLayer_40" else Host.addrOf (k + b15Offset + b15.length)) at hpc₃
+  rw [show reg d' .rax = 1#64 from hr.1] at hpc₃
+  have e : st.pc = Host.addrOf (k + b16Offset) := hpc₃.trans (by rw [Nat.add_assoc]; rfl)
+  obtain ⟨d'', pc⟩ := st
+  dsimp only at e
+  subst pc
+  refine cont d'' ⟨hC'.keep hb₃ (hmEq ▸ hC'.ts) (by rw [hmEq]; exact FrSame.refl _ _ _)
+    (by rw [hmEq]; exact FrSame.refl _ _ _) (by rw [hmEq]; exact FrSame.refl _ _ _), hmEq ▸ hr.2.2,
+    (hm₃.regs .r15 _ rfl).trans h15, (hm₃.regs .r13 _ rfl).trans h13, (hm₃.regs .r12 _ rfl).trans h12,
+    ⟨w, hmEq ▸ hw', ?_⟩⟩
+  rw [show reg d'' .rbp = reg d' .rbp from hm₃.regs .rbp _ rfl,
+    show reg d'' .r14 = reg d' .r14 from hm₃.regs .r14 _ rfl, hbp, h14]
+  exact hacc
 
 end
-
 end NativeRustcVmX64.KeccakGkr.VerifyLayer

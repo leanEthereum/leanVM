@@ -1,90 +1,69 @@
 module
 
 public import NativeRustcVmX64.Ring.Weight.Basic
-public import NativeRustcVmX64.Ring.Weight.Facts
-
-/-!
-# `ring_weight`'s epilogue (x86-64)
-
-`b25` from `tE` with the output (`rsO`, writable): the tag `1` and the total stored, the pushed
-registers restored, back at the entry's return address (`exitW`). `Goal` is what `ring_weight`'s
-contract asks of the state it returns in.
--/
 
 namespace NativeRustcVmX64.Ring.Weight
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeVm.Model NativeRustcVm.Ring
-open NativeRustcVmX64.Vm.RingWeight
-open NativeRustcVmX64.Transcript (after wordAt_write)
-
-@[expose] public section
-
-/-- What the contract asks of the state `ring_weight` returns in. -/
-abbrev Goal [Host] (m0 : MachineData) : MachineState → Prop :=
-  fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ RingWeightPost m0 st.data
-
-/-- The output's window. -/
-abbrev rsO (m0 : MachineData) : List (BitVec 64 × Nat) := [(reg m0 .rdi + BitVec.ofNat 64 0, 24)]
-
-end
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript
+open NativeRustcVmX64.Arrays hiding after after_eq
+open NativeRustcVmX64.Vm.RingWeight NativeVm.Model NativeRustcVm.Ring
+open NativeRustcVm (EWAt WordAt)
+open NativeRustcVm.Transcript (OptEWAt off off_add off_zero)
 
 public section
 
-variable {m0 : MachineData}
+set_option linter.concreteInstances false
 
-theorem layO (h : RingWeightPre m0) : Lay m0 672 NW (rsO m0) :=
-  lay1 h.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2.1 (by omega)
+variable [Host] {m : MachineData} {k : Nat}
 
-variable [Host] {k : Nat}
+omit [Host] in
+private theorem exitFacts :
+    EpiOk F slots (after b26 exitS) = true ∧
+    (∀ w ∈ (after b26 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 32) ∧
+    (∀ j < 8, findWrite 1 (0 + j) (after b26 exitS).mem = some (.lit 1, j)) ∧
+    Stores (after b26 exitS) 1 8 (.reg .rsi) (.reg .rdx) (.reg .rcx) := by
+  unfold Stores
+  decide +kernel
 
-/-- **The epilogue**: the total `T` stored as `some T`, back at the return address. -/
-theorem exitW (hp : Placed code k) (h : RingWeightPre m0) {vals : Nat → BitVec 64} {T : EW}
-    (hv : ∀ i < 6, vals i = vv m0 0 0 0 0 i)
-    (h20 : vals 20 = c0 T) (h21 : vals 21 = c1 T)
-    (hT : T = ringWeight (rL m0) (qL m0) (cL m0)) {I : MachineData → Prop} {st : MachineState}
-    (hA : At m0 k NativeRustcVmX64.Vm.RingWeight.b25Offset (rsO m0) oWr (tE (sz1 24) oAl) vals I st) :
-    Eventually (step1 Host.exe) (Goal m0) st := by
-  obtain ⟨d, pc⟩ := st
-  obtain ⟨hpc, hB, -⟩ := hA
-  simp only at hpc hB
-  subst hpc
-  obtain ⟨hrun, hwr, hsp, hbx, hbp, h12, h13, h14, h15, hw⟩ := f_b25
-  refine exitStep (layO h) hB (b25_in_code.trans hp.1 (by simp [b25])) hrun hwr hsp ?_
-    fun st hm hret hrsp hso hsv ↦ .done _ ⟨hret, hrsp, ?_, ?_, hsv⟩
-  · intro r hr
-    cases r <;> simp only [calleeSaved, Bool.false_eq_true] at hr
-    · exact ⟨_, hbx, hv 5 (by decide)⟩
-    · exact ⟨_, hbp, hv 0 (by decide)⟩
-    · exact ⟨_, h12, hv 4 (by decide)⟩
-    · exact ⟨_, h13, hv 3 (by decide)⟩
-    · exact ⟨_, h14, hv 2 (by decide)⟩
-    · exact ⟨_, h15, hv 1 (by decide)⟩
-  · rw [← hT]
-    have w0 := wordAt_write hm (r := 1) (o := 0) rfl (by decide) fun u hu ↦ by rw [Nat.zero_add]; exact (hw u hu).1
-    have w8 := wordAt_write hm (r := 1) (o := 8) rfl (by decide) fun u hu ↦ (hw u hu).2.1
-    have w16 := wordAt_write hm (r := 1) (o := 16) rfl (by decide) fun u hu ↦ (hw u hu).2.2
-    have e0 : NativeRustcVm.WordAt st.data.dmem (reg m0 .rdi + BitVec.ofNat 64 0 + BitVec.ofNat 64 0)
-        1 := w0
-    have e8 : NativeRustcVm.WordAt st.data.dmem (reg m0 .rdi + BitVec.ofNat 64 0 + BitVec.ofNat 64 8)
-        (UInt64.ofBitVec (vals 20)) := w8
-    have e16 : NativeRustcVm.WordAt st.data.dmem
-        (reg m0 .rdi + BitVec.ofNat 64 0 + BitVec.ofNat 64 16) (UInt64.ofBitVec (vals 21)) := w16
-    rw [NativeRustcVm.addr_add_zero, NativeRustcVm.addr_add_zero] at e0
-    rw [NativeRustcVm.addr_add_zero, h20] at e8
-    rw [NativeRustcVm.addr_add_zero, h21] at e16
-    refine ⟨e0, NativeRustcVm.ewAt_iff.mpr ⟨e8, ?_⟩⟩
-    rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, NativeRustcVm.addr_add_add]
-    exact e16
-  · intro q hq
-    refine hso q fun h' ↦ hq (h'.elim .inr fun ⟨i, e, _, he, hin⟩ ↦ .inl ?_)
-    cases i with
-    | zero =>
-      simp only [List.getElem?_cons_zero, Option.some.injEq] at he
-      subst he
-      have hin' : InRange (reg m0 .rdi + BitVec.ofNat 64 0) 24 q := hin
-      rwa [NativeRustcVm.addr_add_zero] at hin'
-    | succ i => simp at he
+/-- Write the discriminant and all three limbs, then restore the six saved registers. -/
+theorem exitW (hp : Placed code k) (h : RingWeightPre m) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + b26Offset)) (hc : Ctx m 8 st.data)
+    (ho : localWord m st.data 128 (out m)) (ha : total st.data = T m 64) :
+    Eventually (step1 Host.exe) (Goal m) st := by
+  have hr := h.2.2.2.2.2.1.1
+  have hof := h.2.2.2.2.2.1.2.1
+  let env := E m st.data [(out m, 32)] 0
+  have hwf : env.WF := wf h hc (fun e he ↦ by rw [List.mem_singleton] at he; subst e; exact hr)
+    (List.pairwise_pair.mpr (apart_frame hof h.1.1 frameLe).symm)
+  have hm : Match env exitS st.data := by
+    refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc.frame.rsp_eval, trivial⟩ trivial trivial ⟨?_, trivial⟩
+    change env.load 0 128 8 = out m + BitVec.ofInt 64 0
+    rw [wordLoad ho]; simp
+  refine exec_at (placed hp b26_in_code) run_b26 hwf nofun hpc hm fun fin hm' hpc' ↦ ?_
+  obtain ⟨hepi, hmem, htag, hval⟩ := exitFacts
+  have hrest := hc.frame.epilogue hwf hm' (after_eq run_b26 ▸ hepi)
+  have hw : SameOutside st.data.dmem fin.data.dmem (InRange (out m) 32) :=
+    sameOutside_low hwf hm' (r := 1) rfl (by decide) (after_eq run_b26 ▸ hmem)
+  have hd : WordAt fin.data.dmem (out m) 1 := by
+    have v := wordAt_of_write (r := 1) (o := 0) (sz := 32) hm'
+      (show env.regions[1]? = some (out m, 32) from rfl) (by decide)
+      (after_eq run_b26 ▸ htag)
+    rw [add_ofNat_zero] at v
+    exact v
+  have val := after_eq run_b26 ▸ hval
+  have he := ewAt_of_writes (r := 1) (o := 8) (sz := 32) hm'
+    (show env.regions[1]? = some (out m, 32) from rfl) (by decide)
+    val.1 val.2.1 val.2.2
+  change EWAt fin.data.dmem (off (out m) 8) (total st.data) at he
+  simp only [PcOk] at hpc'
+  refine .done _ ⟨hpc'.trans (hc.frame.load_ret h.1 frameLe), hrest.2, ?_, ?_, hrest.1⟩
+  · have hT : ringWeight (rL m) (qL m) (cL m) = T m 64 := by rw [ringWeight_eq, cSize]
+    show OptEWAt fin.data.dmem (out m) (some (ringWeight (rL m) (qL m) (cL m)))
+    rw [hT, ← ha]
+    exact ⟨hd, he⟩
+  · intro p hp'
+    rw [hw p (fun hq ↦ hp' (Or.inl hq))]
+    exact hc.same p (fun hq ↦ hq.elim id fun ht ↦ hp' (Or.inr ht))
 
 end
-
 end NativeRustcVmX64.Ring.Weight

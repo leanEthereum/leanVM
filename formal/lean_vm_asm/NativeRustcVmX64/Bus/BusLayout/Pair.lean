@@ -208,7 +208,8 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
   have hsl1 : ∀ a n, a + n ≤ 1888 → ∀ p ∈ slots, a + n ≤ p.1 := fun a n h p hp ↦ by
     have := slots_lo p hp; omega
   have hbi := hI.bd
-  have hwk : ∀ j (hj : j < bl.length), bl[j].owner < 6 := fun j hj ↦ hown _ (List.getElem_mem hj)
+  have hwk : ∀ j (hj : j < bl.length), bl[j].owner < 6 := fun j hj ↦
+    Nat.lt_of_lt_of_eq (hown _ (List.getElem_mem hj)) (by decide +kernel)
   have htoN : ∀ {x : Nat}, x < 6 → (x.toUInt64.toBitVec).toNat = x := fun hx ↦ by
     rw [UInt64.toNat_toBitVec, Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega)]
   have hvarN : ∀ {x : Nat}, x < 6 →

@@ -5,15 +5,14 @@ public import NativeRustcVm.Whir.Rep
 public import NativeRustcVm.Transcript.Update
 public import NativeRustcVm.MemLemmas
 
+set_option linter.concreteInstances false
+
 /-!
 # The state's bytes across `glue_level`'s steps
 
-`glue_level` writes the state at `p` piecewise: the claim, the glued claims' count, the two new
-glued claims' fields and buffers. Between two points of the run memory agrees with the earlier one
-on the state's bytes but at the offsets `W` written (`Agree d d' p N W`): from a block's run
-(`agree_of_foot`, its writes placed by `Foot`) or a callee's changed range (`agree_of_inRange`).
-A representation over bytes no later step writes is kept (`bytesAt_of_agree`, `bufEWAt_of_agree`,
-`bufWordsAt_of_agree`, `gluedAt_of_agree`, each from `agree_sub` of the area's agreement).
+`glue_level` updates the running claim and fills the next glued slot's scalar and suffix index.
+The point and queries were already stored there by `next_level`; `Agree` records which offsets a
+step kept. The same lemmas carry unchanged fields across the plain fold sumcheck.
 -/
 
 namespace NativeRustcVmArm.Whir
@@ -21,7 +20,7 @@ namespace NativeRustcVmArm.Whir
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model
 open NativeRustcVm (WordAt EWAt EWsAt WordsAt BufEWAt BufWordsAt)
 open NativeRustcVm.Transcript (off off_off off_zero toNat_off Agree)
-open NativeRustcVm.Whir (GluedAt GluedWeightAt gluedBytes stackCap queryCap)
+open NativeRustcVm.Whir (GluedAt gluedBytes stackCap queryCap)
 
 public section
 
@@ -45,16 +44,16 @@ theorem wordAt_of_agree {a : BitVec 64} {n : Nat} {w : UInt64}
     (by rw [NativeRustcVm.length_wordBytes]; exact hle) hb
 
 theorem ewAt_of_agree {a : BitVec 64} {n : Nat} {x : EW}
-    (h : Agree d d' a n (fun _ ↦ False)) (hle : 16 ≤ n) (hb : EWAt d a x) : EWAt d' a x :=
+    (h : Agree d d' a n (fun _ ↦ False)) (hle : 24 ≤ n) (hb : EWAt d a x) : EWAt d' a x :=
   bytesAt_of_agree (bs := NativeRustcVm.ewBytes x) h
     (by rw [NativeRustcVm.length_ewBytes]; exact hle) hb
 
 theorem bufEWAt_of_agree {a : BitVec 64} {n N : Nat} {xs : List EW}
-    (h : Agree d d' a n (fun _ ↦ False)) (hle : 8 + 16 * N ≤ n) (hb : BufEWAt d a N xs) :
+    (h : Agree d d' a n (fun _ ↦ False)) (hle : 8 + 24 * N ≤ n) (hb : BufEWAt d a N xs) :
     BufEWAt d' a N xs := by
   obtain ⟨hl, hw, he⟩ := hb
   refine ⟨hl, wordAt_of_agree h (by omega) hw, ?_⟩
-  have h8 : Agree d d' (off a 8) (16 * N) (fun _ ↦ False) := agree_sub h (by omega) fun _ _ ↦ id
+  have h8 : Agree d d' (off a 8) (24 * N) (fun _ ↦ False) := agree_sub h (by omega) fun _ _ ↦ id
   exact bytesAt_of_agree (bs := xs.flatMap NativeRustcVm.ewBytes) h8
     (by rw [NativeRustcVm.length_ewsBytes]; omega) he
 
@@ -67,25 +66,16 @@ theorem bufWordsAt_of_agree {a : BitVec 64} {n N : Nat} {xs : List UInt64}
   exact bytesAt_of_agree (bs := xs.flatMap NativeRustcVm.wordBytes) h8
     (by rw [NativeRustcVm.length_wordsBytes]; omega) he
 
-/-- **A glued claim kept**: its `6064` bytes not written. -/
+/-- The glued claim is kept when its slot is not written. -/
 theorem gluedAt_of_agree {q : BitVec 64} {g : GluedClaimW}
     (h : Agree d d' q gluedBytes (fun _ ↦ False)) (hg : GluedAt d q g) : GluedAt d' q g := by
   have hs : ∀ o k, o + k ≤ gluedBytes → Agree d d' (off q o) k (fun _ ↦ False) :=
     fun o k hle ↦ agree_sub h hle fun _ _ ↦ id
-  obtain ⟨sc, fs, w⟩ := g
-  obtain ⟨hsc, hfs, h16, hw⟩ := hg
-  refine ⟨ewAt_of_agree h (by decide) hsc, hfs, wordAt_of_agree (hs 16 8 (by decide)) le_rfl h16, ?_⟩
-  cases w with
-  | eq z =>
-    obtain ⟨h24, hp⟩ := hw
-    exact ⟨wordAt_of_agree (hs 24 8 (by decide)) le_rfl h24,
-      bufEWAt_of_agree (hs 40 488 (by decide)) (by decide) hp⟩
-  | induced mu qs ws =>
-    obtain ⟨h24, hmu, h32, hq, hws⟩ := hw
-    exact ⟨wordAt_of_agree (hs 24 8 (by decide)) le_rfl h24, hmu,
-      wordAt_of_agree (hs 32 8 (by decide)) le_rfl h32,
-      bufWordsAt_of_agree (hs 528 1848 (by decide)) (by decide) hq,
-      bufEWAt_of_agree (hs 2376 3688 (by decide)) (by decide) hws⟩
+  obtain ⟨hl, hbound, hf, hp, hq⟩ := hg
+  exact ⟨ewAt_of_agree h (by decide) hl, hbound,
+    wordAt_of_agree (hs 24 8 (by decide)) le_rfl hf,
+    bufEWAt_of_agree (hs 32 728 (by decide)) (by decide) hp,
+    bufWordsAt_of_agree (hs 760 1816 (by decide)) (by decide) hq⟩
 
 /-! ## Agreements -/
 

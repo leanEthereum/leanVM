@@ -8,7 +8,7 @@ public import Mathlib.Tactic.Ring
 
 The node addresses `RSI + 8 (R + 4 R)` (`addr40`), the counters (`ofNat_succ`), and the blocks'
 tests as numbers: an index against `n` (`ult_ofNat`), the sibling test (`xor_beq_one`), a key's
-low bit (`and1_beq_zero`), the parents' count against `230` (`beq_230`).
+low bit (`and1_beq_zero`), the parents' count against `226` (`beq_226`).
 -/
 
 namespace NativeRustcVmX64.Sumcheck.ClimbLevel
@@ -62,9 +62,9 @@ theorem and1_beq_zero (x : UInt64) :
   simp only [UInt64.toNat_mod, UInt64.toNat_toBitVec, UInt64.reduceToNat]
   omega
 
-/-- The parents' count is not `230`. -/
-theorem beq_230 {p : Nat} (hp : p < 230) :
-    (low .W64 (BitVec.ofNat 64 p) == low .W64 (BitVec.ofNat 64 230)) = false := by
+/-- The parents' count is not `226`. -/
+theorem beq_226 {p : Nat} (hp : p < 226) :
+    (low .W64 (BitVec.ofNat 64 p) == low .W64 (BitVec.ofNat 64 226)) = false := by
   rw [low_W64, low_W64]
   rw [Bool.eq_false_iff, ne_eq, beq_iff_eq, ← BitVec.toNat_inj, BitVec.toNat_ofNat,
     BitVec.toNat_ofNat]

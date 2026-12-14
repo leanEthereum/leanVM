@@ -1,106 +1,103 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.BitLength.Names
-public import NativeRustcVmArm.Code.Vm.EWMul.Names
 public import NativeRustcVmArm.Code.Vm.SumE.Names
-public import NativeRustcVmArm.Code.Vm.TStateGrind.Names
-public import NativeRustcVmArm.Code.Vm.TStateSumcheckRoundPoly.Names
-public import NativeRustcVmArm.Sumcheck.RoundPoly.SomeTail
+public import NativeRustcVmArm.Code.Vm.TStateReadScalars.Names
+public import NativeRustcVmArm.Sumcheck.RoundPoly.Post
 
-/-!
-# `sumcheck_round_poly` in equality mode, after `read_scalars`
-
-At `.L2` (`b2`): a rejection, or the tail's sum (`sum_e`, `b3`), then `some_b4`.
--/
-
+/-! Read and sum the tail, shared by the equality and plain branches. -/
 namespace NativeRustcVmArm.Sumcheck.RoundPoly
 
-open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.TStateSumcheckRoundPoly
-open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Sumcheck
+open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVm.Transcript NativeVm.Model
 
 public section
 
-variable [Host] {a : NativeRustcVm.Region} {s : TState} {ev : EW} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : EW} {e : Option EW} {m0 : MachineData}
 
-/-- **After `read_scalars`**, at `b2`: the tail's sum, or a rejection. -/
-theorem some_b2 (hp : Placed code k)
-    (hsum : Spec (Labels.label NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost)
-    (hbl : Spec (Labels.label NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
-    (hgr : ∀ a s, Spec (Labels.label NativeRustcVmArm.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
-    (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hpre : RoundPolyPre a s (some ev) m0) {m : MachineData}
-    (hf : RFrame m0 m) (hg : SomeRegs m0 ev m)
-    (hx0 : m.regs.X0 = okWord ((readScalars (cnt m0 - 1)).run s).isSome)
-    (htail : ∀ tail s1, (readScalars (cnt m0 - 1)).run s = some (tail, s1) →
-      NativeRustcVm.EWsAt m.dmem (msgAt m0 + BitVec.ofNat 64 16) tail.toList ∧
-        TStateAt m.dmem (tAt m0) a s1) :
-    Eventually (step1 Host.exe)
-      (fun st ↦ st.pc = retOf m0 ∧ RoundPolyPost a s (some ev) m0 st.data)
-      ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.b2Offset)⟩ := by
-  have hc2 : 2 ≤ cnt m0 := hpre.2.2.2.2.1
-  have hc5 : cnt m0 ≤ maxCount := hpre.2.2.2.2.2.1
-  have hmc : maxCount = 5 := rfl
-  have hwf := wf_envB hpre hf
-  have hk2 : b2.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.b2Offset) := b2_in_code.trans hp.1 (by simp [b2])
-  have hk3 : b3.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.b3Offset) := b3_in_code.trans hp.1 (by simp [b3])
-  have hl8 : Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.label_8 = Host.addrOf (k + NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.b18Offset) :=
-    hp.label (j := NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.b18Offset) NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.label_8_at
-  refine exec_then hk2 run_b2 hwf (match_bodyS hpre hf hg.x19) fun st2 hm2 hpc2 ↦ ?_
-  obtain ⟨hf2, -⟩ := RFrame.of_block hpre hf hm2 rfl rfl rfl rfl
-  have hm2' : Match (envB m0 m) (after b2 bodyS) st2.data := by rw [after_eq run_b2]; exact hm2
-  have hX0 : (envB m0 m).regs .X0 = m.regs.X0.toBitVec := rfl
-  simp only [PcOk, SBool.eval, Sym.eval, hX0, getLsbD_low_zero] at hpc2
-  cases hr1 : (readScalars (cnt m0 - 1)).run s with
-  | none =>
-    rw [hr1] at hx0
-    have hpc : st2.pc = Host.addrOf (k + NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.b18Offset) := by
-      rw [hpc2, hx0]; simp [okWord, hl8]
-    obtain ⟨d2, pc2⟩ := st2
-    simp only at hpc
-    subst hpc
-    refine Eventually.mono (fail_spec hp hpre hf2) fun st ⟨h1, h2, h3, h4⟩ ↦ ⟨h1, ?_⟩
-    refine post_none ?_ h2 (h3 ▸ hf2.same) h4
-    simp [runR, roundPoly_some_run, hr1]
-  | some p =>
-    obtain ⟨tail, s1⟩ := p
-    rw [hr1] at hx0
-    obtain ⟨htl, hts⟩ := htail tail s1 hr1
-    have hsz : tail.size = cnt m0 - 1 := readScalars_size hr1
-    have hpc : st2.pc = Host.addrOf (k + NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.b3Offset) := by
-      rw [hpc2, hx0]; simp [okWord]; rfl
-    refine exec_at hk3 run_b3 hwf hpc hm2' fun st3 hm3 hpc3 ↦ ?_
-    obtain ⟨hf3, hd3⟩ := RFrame.of_block hpre hf hm3 rfl rfl rfl rfl
-    have hg3 := hg.of_block hm3 rfl rfl rfl rfl rfl rfl rfl
-    have ht3 : TailAt m0 a tail s1 st3.data := ⟨hf3, hd3 ▸ htl, hd3 ▸ hts⟩
-    have h30 : st3.data.regs.X0.toBitVec = msgAt m0 + BitVec.ofNat 64 16 :=
-      reg_msg (r := .X0) (o := 16) hm3 rfl
-    have h31 : st3.data.regs.X1.toNat = cnt m0 - 1 := by
-      rw [show st3.data.regs.X1 = st3.data.regs.getXReg .X1 from rfl,
-        reg_of_match' (r := .X1) (r' := .X27) hm3 rfl]
-      exact hg.x27
-    have ho := msgOk hpre
-    rw [hmc] at ho
-    refine call_then hpc3 hsum ?pre fun st4 hpc4 hpost4 ↦ ?_
-    case pre =>
-      have hr : Readable st3.data st3.data.regs.X0.toBitVec (16 * st3.data.regs.X1.toNat) := by
-        rw [h30, h31]
-        exact ⟨NativeRustcVm.Mapped.sub (fun i hi ↦ hf3.at_.kept _ (ho.1 i hi)) (by omega),
-          NativeRustcVm.NoWrap.sub ho.2.1 (by omega)⟩
-      exact ⟨by rw [h31]; omega, hr⟩
-    obtain ⟨hsumv, hs4, hsv4⟩ := hpost4
-    have hsl : slice st3.data st3.data.regs.X0 st3.data.regs.X1 = tail := by
+abbrev ReadTailSpec := ∀ a s,
+  Spec (Labels.label NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s)
+
+abbrev SumSpec := Spec (Labels.label NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost
+
+/-- Read the tail at offset `o`, passing the exact changed range to the continuation. -/
+theorem readTail (h : RoundPolyPre a s c e m0) (hrs : ReadTailSpec)
+    {env : Env} {st : MachineState} {next : Int64}
+    (pc : PcOk env (.call NativeRustcVmArm.Vm.TStateReadScalars.entryLabel) next st)
+    (hf : RFrame m0 st.data) {si : TState} (ht : TStateAt st.data.dmem (tAt m0) a si)
+    {o n : Nat} (hon : o + 24 * n ≤ 120) (ho : o < 120)
+    (h0 : st.data.regs.X0.toBitVec = tAt m0)
+    (h1 : st.data.regs.X1.toBitVec = msgAt m0 + BitVec.ofNat 64 o)
+    (h2 : st.data.regs.X2.toNat = n)
+    {P : MachineState → Prop} (cont : ∀ st', st'.pc = next → RFrame m0 st'.data →
+      st'.data.regs.X0 = okWord ((readScalars n).run si).isSome →
+      (∀ xs sj, (readScalars n).run si = some (xs, sj) →
+        NativeRustcVm.EWsAt st'.data.dmem (msgAt m0 + BitVec.ofNat 64 o) xs.toList ∧
+          TStateAt st'.data.dmem (tAt m0) a sj) →
+      SameOutside st.data.dmem st'.data.dmem (fun q ↦
+        InRange (msgAt m0 + BitVec.ofNat 64 o) (24 * n) q ∨ InRange (tAt m0) tstateBytes q ∨
+        InRange (stackBelow st.data readScalarsStack) readScalarsStack q) →
+      Saved st.data st'.data → Eventually (step1 Host.exe) P st') :
+    Eventually (step1 Host.exe) P st := by
+  have ctx := ctx_of h
+  have hat := hf.at_ h
+  have hle : 144 + readScalarsStack ≤ roundPolyStack := by decide
+  refine call_then pc (hrs a si) ?_ fun st' hpc hpost ↦ ?_
+  · simp only [ReadScalarsPre, h0, h1, h2]
+    exact ⟨ctx.stackOk hat hle, ctx.rcAt hat hle, ht, ctx.tstateOk hat hle, msgOut h hf hle hon ho⟩
+  · simp only [ReadScalarsPost, h0, h1, h2] at hpost
+    obtain ⟨hok, hmsg, hts, hs, hsv⟩ := hpost
+    have hf' := hf.callExt h hle (R := fun q ↦
+      InRange (msgAt m0 + BitVec.ofNat 64 o) (24 * n) q ∨ InRange (tAt m0) tstateBytes q)
+      (fun _ hq ↦ hq.elim (.inl ∘ msgRange h hon) .inr)
+      (NativeRustcVm.SameOutside.mono hs fun _ hq ↦
+        hq.elim (.inl ∘ .inl) (fun hq ↦ hq.elim (.inl ∘ .inr) .inr)) hsv
+    exact cont st' hpc hf' hok (fun xs sj hr ↦ ⟨hmsg xs sj hr, hts xs sj hr⟩) hs hsv
+
+/-- `sum_e` sums a slice into the first 24 bytes of the frame. -/
+theorem sumTail (h : RoundPolyPre a s c e m0) (hsum : SumSpec)
+    {env : Env} {st : MachineState} {next : Int64}
+    (pc : PcOk env (.call NativeRustcVmArm.Vm.SumE.entryLabel) next st)
+    (hf : RFrame m0 st.data) {o : Nat} {xs : Array EW} (hon : o + 24 * xs.size ≤ 120) (ho : o < 120)
+    (hxs : NativeRustcVm.EWsAt st.data.dmem (msgAt m0 + BitVec.ofNat 64 o) xs.toList)
+    (h0 : st.data.regs.X0.toBitVec = fr m0) (h1 : st.data.regs.X1.toBitVec = msgAt m0 + BitVec.ofNat 64 o)
+    (h2 : st.data.regs.X2.toNat = xs.size)
+    {P : MachineState → Prop} (cont : ∀ st', st'.pc = next → RFrame m0 st'.data →
+      NativeRustcVm.EWAt st'.data.dmem (fr m0) (sumE xs) →
+      (∀ si, TStateAt st.data.dmem (tAt m0) a si → TStateAt st'.data.dmem (tAt m0) a si) →
+      (∀ o bs, o + bs.length ≤ 120 →
+        NativeRustcVm.BytesAt st.data.dmem (msgAt m0 + BitVec.ofNat 64 o) bs →
+        NativeRustcVm.BytesAt st'.data.dmem (msgAt m0 + BitVec.ofNat 64 o) bs) →
+      Saved st.data st'.data → Eventually (step1 Host.exe) P st') :
+    Eventually (step1 Host.exe) P st := by
+  have ctx := ctx_of h
+  have hat := hf.at_ h
+  have hle : 144 + sumEStack ≤ roundPolyStack := by decide
+  have hlocal := ctx.outOk hat hle (o := 0) (n := 24) (by decide)
+  rw [NativeRustcVm.addr_add_zero] at hlocal
+  have hm := msgOut h hf hle hon ho
+  refine call_then pc hsum ?_ fun st' hpc hpost ↦ ?_
+  · unfold SumEPre SliceOk
+    rw [h0, h1, h2]
+    exact ⟨ctx.stackOk hat hle, by omega, ⟨⟨hm.1, hm.2.1⟩, hm.2.2.2.2.1⟩,
+      ⟨hlocal.1, hlocal.2.1⟩, hlocal.2.2.2.2.1⟩
+  · obtain ⟨hsum, hs, hsv⟩ := hpost
+    have hslice : slice st.data st.data.regs.X1 st.data.regs.X2 = xs := by
       unfold slice
-      rw [show st3.data.regs.X1.toNat = tail.toList.length by simp [h31, hsz], h30,
-        NativeRustcVm.ewsOf_of_ewsAt ht3.tail]
-    rw [hsl] at hsumv
-    have ht4 := ht3.of_call hpre (by omega) (Nc := sumEStack) (by decide)
-      (fun p hp ↦ hs4 p fun h ↦ h.elim (fun h' ↦ Nat.not_lt_zero _ h') hp) hsv4
-    obtain ⟨d4, pc4⟩ := st4
-    simp only at hpc4
-    subst hpc4
-    exact some_b4 hp hbl hgr hmul hpre hr1 (hg3.of_saved hsv4) ht4
-      (congrArg EW.c0 hsumv) (congrArg EW.c1 hsumv)
+      rw [h1, show st.data.regs.X2.toNat = xs.toList.length by simpa using h2,
+        NativeRustcVm.ewsOf_of_ewsAt hxs]
+    rw [h0, hslice] at hsum
+    change SameOutside _ _ (fun q ↦ InRange st.data.regs.X0.toBitVec 24 q ∨
+      InRange (stackBelow st.data sumEStack) sumEStack q) at hs
+    rw [h0] at hs
+    have hf' := hf.localCall h hle (o := 0) (n := 24) (by decide) (R := fun _ ↦ False)
+      (fun _ hq ↦ hq.elim) (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ hq.elim
+        (fun hq ↦ .inl (by rwa [NativeRustcVm.addr_add_zero])) (.inr ∘ .inr)) hsv
+    have hR : ∀ q, (InRange (fr m0) 24 q ∨ InRange (stackBelow st.data sumEStack) sumEStack q) →
+        InRange (stackBelow m0 roundPolyStack) roundPolyStack q := fun _ hq ↦
+      hq.elim (fun hq ↦ ctx.inRange_frame (NativeRustcVm.InRange.mono hq hlocal.2.1 ctx.noWrap_fr
+        (Nat.le_refl _) (Nat.add_le_add_left (by decide : 24 ≤ 144) _))) (ctx.inRange_stack hat hle)
+    exact cont st' hpc hf' hsum
+      (fun _ ht ↦ keep_t h hs hsv.2.2 (fun q hq ↦ .inr (hR q hq)) ht)
+      (fun _ _ hsize hbytes ↦ msgKeep h hs (fun q hq ↦ stack_not_msg h (hR q hq)) hsize hbytes) hsv
 
 end
-
 end NativeRustcVmArm.Sumcheck.RoundPoly

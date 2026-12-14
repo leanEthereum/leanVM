@@ -3,7 +3,7 @@ module
 public import NativeRustcVmX64.Bus.AccumulateSide.Exec
 public import NativeRustcVmX64.Bus.AccumulateSide.Track
 public import NativeRustcVmX64.Bus.AccumulateSide.Model
-public import NativeRustcVmX64.Bus.BlockForm.Lemmas
+public import NativeRustcVmX64.Bus.Common
 
 /-!
 # `accumulate_side`: what its proof shares (x86-64)
@@ -29,9 +29,10 @@ abbrev N : Nat := accumulateSideStack
 /-- The frame's base. -/
 abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 F
 
-/-- The forms: the outputs until the end. -/
+/-- The accumulated forms and caller-owned scratch: the outputs before the epilogue. -/
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
-  NativeRustcVm.InRange (reg m0 .rsi) formsBytes q
+  NativeRustcVm.InRange (reg m0 .rsi) formsBytes q ∨
+    NativeRustcVm.InRange (reg m0 .rdx) formBufBytes q
 
 /-- A location a call keeps, the call writing the frame's `n` bytes from `lo`: a callee-saved
 register, a literal, a frame word outside those bytes. -/
@@ -45,17 +46,17 @@ section
 variable (m0 : MachineData)
 
 /-- The fingerprints' count. -/
-abbrev nA : Nat := (stackArg m0 2).toNat
+abbrev nA : Nat := (stackArg m0 3).toNat
 /-- The fingerprints. -/
-abbrev fpsA : Array EW := (NativeRustcVm.ewsOf m0.dmem (stackArg m0 1) (nA m0)).toArray
+abbrev fpsA : Array EW := (NativeRustcVm.ewsOf m0.dmem (stackArg m0 2) (nA m0)).toArray
 /-- The weights. -/
-abbrev wA : Array EW := slice m0 (stackArg m0 3) (stackArg m0 4)
+abbrev wA : Array EW := slice m0 (stackArg m0 4) (stackArg m0 5)
 /-- `side_beta`. -/
-abbrev betaA : EW := ewArg (stackArg m0 5) (stackArg m0 6)
+abbrev betaA : EW := NativeRustcVm.ewOf m0.dmem (stackArg m0 6)
 /-- The point. -/
 abbrev ptA : Array EW := slice m0 (stackArg m0 7) (stackArg m0 8)
 /-- The tree's value. -/
-abbrev treeA : EW := ewArg (stackArg m0 9) (stackArg m0 10)
+abbrev treeA : EW := NativeRustcVm.ewOf m0.dmem (stackArg m0 9)
 
 end
 
@@ -72,49 +73,40 @@ structure Pre (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.Data.Blo
     (Fm : Array (Array FormW)) (SL : BusLayoutW) (m0 : MachineData) : Prop where
   stack : StackOk m0 N
   rodata : RodataAt m0 N
-  args : ArgsOk m0 11
-  side : (reg m0 .rdx).toNat < 3
+  args : ArgsOk m0 10
+  side : (reg m0 .rcx).toNat < 3
   forms : FormsAt m0.dmem (reg m0 .rsi) Fm
   formsOk : InOk m0 (reg m0 .rsi) formsBytes N
   formsRo : RodataApart (reg m0 .rsi) formsBytes
+  scratchOk : InOk m0 (reg m0 .rdx) formBufBytes N
+  scratchRo : RodataApart (reg m0 .rdx) formBufBytes
+  formsScratch : Apart (reg m0 .rsi) formsBytes (reg m0 .rdx) formBufBytes
   blen : 1 ≤ bl.length
-  r8 : (reg m0 .r8).toNat = bl.length
+  count : (reg m0 .r9).toNat = bl.length
   bown : ∀ x ∈ bl, x.owner < nTables ∧ x.tuple < NativeRustcVm.Data.tuples.length
-  blocks : NativeRustcVm.BytesAt m0.dmem (reg m0 .rcx) (bl.flatMap NativeRustcVm.Data.Block.bytes)
-  blocksOk : InOk m0 (reg m0 .rcx) (16 * bl.length) N
-  lay : LayoutWAt m0.dmem (reg m0 .r9) L
+  blocks : NativeRustcVm.BytesAt m0.dmem (reg m0 .r8) (bl.flatMap NativeRustcVm.Data.Block.bytes)
+  blocksIn : AccInputOk m0 (reg m0 .r8) (16 * bl.length)
+  lay : LayoutWAt m0.dmem (stackArg m0 0) L
   rows_size : rows.size = nTables
-  rowsW : NativeRustcVm.WordsAt m0.dmem (off (reg m0 .r9) 80) (rows.toList.map Nat.toUInt64)
-  layOk : InOk m0 (reg m0 .r9) layoutBytes N
-  sl : BusLayoutWAt m0.dmem (stackArg m0 0) SL
+  rowsW : NativeRustcVm.WordsAt m0.dmem (off (stackArg m0 0) 80) (rows.toList.map Nat.toUInt64)
+  layIn : AccInputOk m0 (stackArg m0 0) layoutBytes
+  sl : BusLayoutWAt m0.dmem (stackArg m0 1) SL
   sl_size : SL.tables.size = bl.length
-  slOk : InOk m0 (stackArg m0 0) busLayoutBytes N
-  fp : 0 < nA m0 → InOk m0 (stackArg m0 1) (16 * nA m0) N
-  w : SliceOk m0 (stackArg m0 3) (stackArg m0 4) N
+  slIn : AccInputOk m0 (stackArg m0 1) busLayoutBytes
+  fp : 0 < nA m0 → AccInputOk m0 (stackArg m0 2) (24 * nA m0)
+  w : AccInputOk m0 (stackArg m0 4) (24 * (stackArg m0 5).toNat)
+  beta : AccInputOk m0 (stackArg m0 6) 24
   pn : (stackArg m0 8).toNat < 64
-  pt : SliceOk m0 (stackArg m0 7) (stackArg m0 8) N
-  fits : SideFits Fm (reg m0 .rdx).toNat (BA L rows bl) SL (fpsA m0) (wA m0) (betaA m0) (ptA m0)
+  pt : AccInputOk m0 (stackArg m0 7) (24 * (stackArg m0 8).toNat)
+  tree : AccInputOk m0 (stackArg m0 9) 24
+  fits : SideFits Fm (reg m0 .rcx).toNat (BA L rows bl) SL (fpsA m0) (wA m0) (betaA m0) (ptA m0)
     (treeA m0)
-  out : InOk m0 (reg m0 .rdi) 24 N
-  outRo : RodataApart (reg m0 .rdi) 24
-  outF : Apart (reg m0 .rdi) 24 (reg m0 .rsi) formsBytes
-  fB : Apart (reg m0 .rsi) formsBytes (reg m0 .rcx) (16 * bl.length)
-  fL : Apart (reg m0 .rsi) formsBytes (reg m0 .r9) layoutBytes
-  fSL : Apart (reg m0 .rsi) formsBytes (stackArg m0 0) busLayoutBytes
-  fFp : 0 < nA m0 → Apart (reg m0 .rsi) formsBytes (stackArg m0 1) (16 * nA m0)
-  fW : Apart (reg m0 .rsi) formsBytes (stackArg m0 3) (16 * (stackArg m0 4).toNat)
-  fPt : Apart (reg m0 .rsi) formsBytes (stackArg m0 7) (16 * (stackArg m0 8).toNat)
-  fArgs : Apart (reg m0 .rsi) formsBytes (rspOf m0 + 8#64) 88
-  slArgs : Apart (stackArg m0 0) busLayoutBytes (rspOf m0 + 8#64) 88
-  slFp : 0 < nA m0 → Apart (stackArg m0 0) busLayoutBytes (stackArg m0 1) (16 * nA m0)
-  got : GotAt m0 N ([(reg m0 .rdi, 24), (reg m0 .rsi, formsBytes),
-    (reg m0 .rcx, 16 * bl.length), (reg m0 .r9, layoutBytes),
-    (stackArg m0 0, busLayoutBytes),
-    (stackArg m0 3, 16 * (stackArg m0 4).toNat),
-    (stackArg m0 7, 16 * (stackArg m0 8).toNat), (rspOf m0 + 8#64, 88)] ++
-    (if nA m0 = 0 then [] else [(stackArg m0 1, 16 * nA m0)]) ++
-    ([.tuples, .tables, .padding, .one] : List NativeRustcVm.Data.Item).map
-      (fun i => (rodataAddr i, i.bytes.length))) ["memcpy"]
+  out : InOk m0 (reg m0 .rdi) 32 N
+  outRo : RodataApart (reg m0 .rdi) 32
+  outF : Apart (reg m0 .rdi) 32 (reg m0 .rsi) formsBytes
+  outScratch : Apart (reg m0 .rdi) 32 (reg m0 .rdx) formBufBytes
+  fArgs : Apart (reg m0 .rsi) formsBytes (rspOf m0 + 8#64) 80
+  sArgs : Apart (reg m0 .rdx) formBufBytes (rspOf m0 + 8#64) 80
 
 /-- **The body's state**: the frame (RSP at offset `o`), memory changed only in the outputs `O`
 and the stack, the description `D` of the table `V`. -/
@@ -135,9 +127,9 @@ theorem pre_of [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcV
     {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
     (h : AccumulateSidePre L rows bl Fm SL m0) : Pre L rows bl Fm SL m0 := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
-    h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, hg⟩ := h
+    h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
-    h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35, h36, hg⟩
+    h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, h30, h31, h32, h33, h34, h35⟩
 
 theorem le_F : F ≤ N := by decide
 theorem le_ee : F + eqEvalFnStack ≤ N := by decide
@@ -146,10 +138,9 @@ theorem le_bf : F + blockFormStack ≤ N := by decide
 theorem le_as : F + formBufAddScaledStack ≤ N := by decide
 theorem le_pw : F + paddingWeightStack ≤ N := by decide
 theorem le_ev : F + evaluateStack ≤ N := by decide
-theorem le_mc : F + 0 ≤ N := by decide
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := by decide
-theorem slots_ge : ∀ p ∈ slots, 11712 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 240 ≤ p.1 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
 theorem isLoc_of_loc0 {s : Sym} (h : loc0 s = true) : isLoc s = true := by
@@ -184,10 +175,14 @@ theorem Pre.frame_nw (h : Pre L rows bl Fm SL m0) : NativeRustcVm.NoWrap (fb m0)
 theorem Pre.forms_nw (h : Pre L rows bl Fm SL m0) :
     NativeRustcVm.NoWrap (reg m0 .rsi) formsBytes := h.formsOk.1.2
 
-/-- The forms are apart from the frame. -/
+/-- Neither writable caller region overlaps the frame. -/
 theorem Pre.outs_frame (h : Pre L rows bl Fm SL m0) {q : BitVec 64} (hq : outs m0 q) :
-    ¬ NativeRustcVm.InRange (fb m0) (F + 8) q :=
-  NativeRustcVm.Apart.not_inRange (apart_frame h.formsOk.2 h.spN le_F) h.forms_nw h.frame_nw hq
+    ¬ NativeRustcVm.InRange (fb m0) (F + 8) q := by
+  rcases hq with hq | hq
+  · exact NativeRustcVm.Apart.not_inRange (apart_frame h.formsOk.2 h.spN le_F)
+      h.forms_nw h.frame_nw hq
+  · exact NativeRustcVm.Apart.not_inRange (apart_frame h.scratchOk.2 h.spN le_F)
+      h.scratchOk.1.2 h.frame_nw hq
 
 /-- A frame byte is no byte of the forms. -/
 theorem Pre.frame_not_outs (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < F + 8) :
@@ -218,6 +213,126 @@ theorem Pre.frame_stk (h : Pre L rows bl Fm SL m0) {lo n : Nat} (hlo : lo + n �
 
 end
 
+
+section
+variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
+  {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
+
+abbrev envRo (m0 m : MachineData) (rest : List (BitVec 64 × Nat)) (ret : BitVec 64)
+    (vs : Nat → BitVec 64 := fun _ ↦ 0) : Env :=
+  { frameEnv m0 m F rest vs ret with roRegions := List.range' 1 rest.length }
+
+theorem wfRo (h : Pre L rows bl Fm SL m0) {m : MachineData}
+    (hk : Kept m0.dmem m.dmem) {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+    {vs : Nat → BitVec 64} (hr : ∀ p ∈ rest, InOk m0 p.1 p.2 N) :
+    (envRo m0 m rest ret vs).WFRo := by
+  constructor
+  · intro r b n hb
+    cases r with
+    | zero => cases hb; exact h.frame_nw
+    | succ r => exact (hr _ (List.mem_of_getElem? hb)).1.2
+  · intro r b n hb
+    apply Mapped.keeps _ hk
+    cases r with
+    | zero => cases hb; exact frame_mapped h.stack le_F
+    | succ r => exact (hr _ (List.mem_of_getElem? hb)).1.1
+  · intro r r' b b' n n' hro hne hb hb'
+    cases r with
+    | zero =>
+      cases hb
+      cases r' with
+      | zero => exact (hne rfl).elim
+      | succ r' =>
+        exact Apart.symm' (apart_frame (hr _ (List.mem_of_getElem? hb')).2 h.spN le_F)
+    | succ r =>
+      have hr' := (List.getElem?_eq_some_iff.mp (show rest[r]? = _ from hb)).1
+      exact (hro (List.mem_range'_1.mpr (by omega))).elim
+
+omit [Labels] in
+private theorem frame_write_bounds {m : MachineData} {rest : List (BitVec 64 × Nat)}
+    {vs : Nat → BitVec 64} {ret : BitVec 64} {S : SState} {q : BitVec 64}
+    (hw : S.mem.all (fun w ↦ w.r == 0) = true) (hW : Written (envRo m0 m rest ret vs) S q) :
+    ∃ w ∈ S.mem, w.r = 0 ∧
+      (fb m0).toNat + w.off ≤ q.toNat ∧ q.toNat < (fb m0).toNat + w.off + w.n := by
+  obtain ⟨w, hw', b, n, hb, h1, h2⟩ := hW
+  have hr : w.r = 0 := by simpa using List.all_eq_true.mp hw w hw'
+  rw [hr] at hb
+  change some (fb m0, F + 8) = _ at hb
+  cases hb
+  exact ⟨w, hw', hr, h1, h2⟩
+
+private theorem frame_free {m : MachineData} {rest : List (BitVec 64 × Nat)}
+    {vs : Nat → BitVec 64} {ret : BitVec 64} {S : SState} {j : Nat}
+    (h : Pre L rows bl Fm SL m0) (hj : j < F + 8)
+    (hw : S.mem.all (fun w ↦ w.r == 0) = true)
+    (hskip : ∀ w ∈ S.mem, w.r = 0 → j < w.off ∨ w.off + w.n ≤ j) :
+    ¬ Written (envRo m0 m rest ret vs) S (off (fb m0) j) := by
+  intro hW
+  obtain ⟨w, hm, hr, h1, h2⟩ := frame_write_bounds hw hW
+  have hn := h.frame_nw
+  unfold NativeRustcVm.NoWrap at hn
+  rw [toNat_off (by omega)] at h1 h2
+  have := hskip w hm hr
+  omega
+
+theorem written_stack {m : MachineData} {rest : List (BitVec 64 × Nat)}
+    {vs : Nat → BitVec 64} {ret : BitVec 64} {S : SState} {q : BitVec 64}
+    (h : Pre L rows bl Fm SL m0) (hw : S.mem.all (fun w ↦ w.r == 0) = true)
+    (hbr : belowRet F S = true) (hW : Written (envRo m0 m rest ret vs) S q) :
+    NativeRustcVm.InRange (stackBelow m0 N) N q := by
+  obtain ⟨w, hm, hr, h1, h2⟩ := frame_write_bounds hw hW
+  have hlt := belowRet_spec hbr w hm hr
+  have he : q = off (fb m0) (q.toNat - (fb m0).toNat) :=
+    BitVec.eq_of_toNat_eq (by rw [toNat_off (by have := q.isLt; omega)]; omega)
+  have hn := h.frame_nw
+  unfold NativeRustcVm.NoWrap at hn
+  apply inRange_frame_stack h.sp8 h.spN le_F
+  rw [he]
+  exact inRange_off_self (by omega) (by omega)
+
+theorem prologue_frame {d : MachineData} {rest : List (BitVec 64 × Nat)} {o : Nat}
+    {S : SState} (h : Pre L rows bl Fm SL m0)
+    (hwf : (envRo m0 m0 rest 0).WFRo) (hm : Match (envRo m0 m0 rest 0) S d)
+    (hS : ProOk F o slots S = true) (hw : S.mem.all (fun w ↦ w.r == 0) = true) :
+    Frame m0 F slots o d := by
+  simp only [ProOk, Bool.and_eq_true, beq_iff_eq] at hS
+  obtain ⟨⟨⟨⟨hslots, hk⟩, hbr⟩, _⟩, hsp⟩ := hS
+  refine ⟨?_, fun p hp ↦ ?_, fun j hj ↦ ?_, hm.kept_ro hwf,
+    fun r hr hs ↦ hm.regs r _ (keepsOthers_spec hk hr hs)⟩
+  · show d.regs.get64 .rsp = _
+    rw [hm.regs .rsp _ hsp]
+    rfl
+  · exact wordAt_write hm (r := 0) (o := p.1) rfl (by have := slots_le p hp; omega)
+      (v := .reg p.2) (fun t ht ↦ by
+        have h' := List.all_eq_true.mp (List.all_eq_true.mp hslots p hp) t (List.mem_range.mpr ht)
+        simpa using h')
+  · exact hm.get?_mem0_ro hwf (frame_free h (by omega) hw fun w hmem hr ↦
+      .inr (by have := belowRet_spec hbr w hmem hr; omega))
+
+private theorem body_frame {m d : MachineData} {rest : List (BitVec 64 × Nat)}
+    {vs : Nat → BitVec 64} {ret : BitVec 64} {S : SState} {o o' : Nat}
+    (h : Pre L rows bl Fm SL m0) (hf : Frame m0 F slots o m)
+    (hwf : (envRo m0 m rest ret vs).WFRo) (hm : Match (envRo m0 m rest ret vs) S d)
+    (hS : MidOk F o' slots S = true) (hw : S.mem.all (fun w ↦ w.r == 0) = true) :
+    Frame m0 F slots o' d := by
+  simp only [MidOk, Bool.and_eq_true, beq_iff_eq] at hS
+  obtain ⟨⟨⟨⟨hu, hbr⟩, _⟩, hk⟩, hsp⟩ := hS
+  refine ⟨?_, fun p hp ↦ ?_, fun j hj ↦ ?_, kept_trans hf.kept (hm.kept_ro hwf),
+    fun r hr hs ↦ (hm.regs r _ (keepsOthers_spec hk hr hs)).trans (hf.regs r hr hs)⟩
+  · show d.regs.get64 .rsp = _
+    rw [hm.regs .rsp _ hsp]
+    rfl
+  · refine bytesAt_congr (hf.slot p hp) fun i hi ↦ ?_
+    have hi' : i < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi
+    rw [off_add]
+    exact hm.get?_mem0_ro hwf (frame_free h (by have := slots_le p hp; omega) hw
+      fun w hmem hr ↦ by have := slotsUntouched_spec hu w hmem hr p hp; omega)
+  · rw [hm.get?_mem0_ro hwf (frame_free h (by omega) hw fun w hmem hr ↦
+      .inr (by have := belowRet_spec hbr w hmem hr; omega))]
+    exact hf.ret j hj
+
+end
+
 variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData}
 
@@ -234,21 +349,20 @@ theorem St.run (h : Pre L rows bl Fm SL m0) {rest : List (BitVec 64 × Nat)} {sz
     (hfr : Frame m0 F slots o m) (hsame : NativeRustcVm.SameOutside m0.dmem m.dmem
       (fun q ↦ O q ∨ NativeRustcVm.InRange (stackBelow m0 N) N q))
     (hH : Holds ((fb m0, F + 8) :: rest) V D0 m) (hD0 : D0.all (fun p ↦ isLoc p.1) = true)
-    (hwf : (frameEnv m0 m F rest vs ret).WF) (hm : Match (frameEnv m0 m F rest vs ret) S m)
+    (hwf : (envRo m0 m rest ret vs).WFRo) (hm : Match (envRo m0 m rest ret vs) S m)
     (hmid : MidOk F o' slots S' = true) (hw : S'.mem.all (fun w ↦ w.r == 0) = true)
     (hD' : D'.all (fun p ↦ loc0 p.1) = true) (htr : trackOk sz S' D0 D' = true)
-    (cont : ∀ st, Match (frameEnv m0 m F rest vs ret) S' st.data →
-      PcOk (frameEnv m0 m F rest vs ret) x (Host.addrOf (k + ds.length)) st →
+    (cont : ∀ st, Match (envRo m0 m rest ret vs) S' st.data →
+      PcOk (envRo m0 m rest ret vs) x (Host.addrOf (k + ds.length)) st →
       St m0 O V D' o' st.data →
       (∀ s c, loc0 s = true → content sz S' s = some c →
-        tval [(fb m0, F + 8)] st.data s = UInt64.ofBitVec (c.eval (frameEnv m0 m F rest vs ret))) →
+        tval [(fb m0, F + 8)] st.data s = UInt64.ofBitVec (c.eval (envRo m0 m rest ret vs))) →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ :=
-  exec_then hk hrun hwf (fun l hl ↦ hret l hl) hm fun st hm' hpc ↦ cont st hm' hpc
-    ⟨Frame.of_block hfr hwf hm' hmid slots_le,
-      fun q hq ↦ (hm'.get?_mem0 hwf fun hW ↦ hq (.inr (inRange_frame_stack h.sp8 h.spN le_F
-        (written_low hwf (fun w hw' ↦ by simpa using List.all_eq_true.mp hw w hw')
-          (belowRet_of_mid hmid) hW)))).trans (hsame q hq),
+  exec_then_ro hk hrun hwf (fun l hl ↦ hret l hl) hm fun st hm' hpc ↦ cont st hm' hpc
+    ⟨body_frame h hfr hwf hm' hmid hw,
+      fun q hq ↦ (hm'.get?_mem0_ro hwf fun hW ↦ hq (.inr (written_stack h hw
+        (belowRet_of_mid hmid) hW))).trans (hsame q hq),
       Holds.reg0 (Holds.after hsz hH hD0 hm' htr) hD' rfl⟩
     fun s c hs hc ↦ by
       rw [← content_eval hsz hm' hc]
@@ -286,7 +400,7 @@ outputs `W` among `O` (apart from the frame) written, the description's location
 theorem St.call (h : Pre L rows bl Fm SL m0) {l : Label} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} {Nc lo n : Nat} {st : MachineState} {next : Int64}
     {R : MachineState → Prop} {O W : BitVec 64 → Prop} {V : Nat → UInt64} {D : List (Sym × Nat)}
-    (hst : St m0 O V D 0 st.data) (hle : F + Nc ≤ N) (hlo : lo + n ≤ 11712)
+    (hst : St m0 O V D 0 st.data) (hle : F + Nc ≤ N) (hlo : lo + n ≤ 240)
     (hD : D.all (fun p ↦ callOk lo n p.1) = true) (hspec : Spec (Labels.label l) P Q)
     (hpc : st.pc = Labels.label l ∧ retOf st.data = next) (hP : P st.data)
     (hW : ∀ q, W q → O q ∧ ¬ NativeRustcVm.InRange (fb m0) (F + 8) q)
@@ -296,7 +410,7 @@ theorem St.call (h : Pre L rows bl Fm SL m0) {l : Label} {P : MachineData → Pr
     (cont : ∀ m2, St m0 O V D 8 m2 → Q st.data m2 → Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
   have hsp : rspOf st.data = fb m0 := by rw [hst.fr.sp, off_zero]
-  have hF : F = 11760 := rfl
+  have hF : F = 288 := rfl
   have hnotR : ∀ j, j < F + 8 → (j < lo ∨ lo + n ≤ j) → ¬ (NativeRustcVm.InRange
       (stackBelow st.data Nc) Nc (off (fb m0) j) ∨
         NativeRustcVm.InRange (off (fb m0) lo) n (off (fb m0) j) ∨ W (off (fb m0) j)) :=

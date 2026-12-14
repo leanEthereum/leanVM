@@ -3,184 +3,105 @@ module
 public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Back.ClaimValue
 public import NativeRustcVm.Layout.RepLemmas
 
-/-! # Preserving the tail's live memory while writing the claim -/
+/-! Geometry and framing for the final writes to the running claim. -/
 
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (tstateBytes off)
+open NativeRustcVm.Transcript (off)
+open NativeRustcVm (Region)
 
 public section
 
-variable [Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
-  {ch b : EW} {pt lp t : Array EW}
+variable [Host] {a : Region} {s s6 : TState} {c : KeccakClaimW} {m : MachineData}
+  {d d' : MachineData} {ch beta : EW} {pt lp t : Array EW}
 
-theorem claim_not_t (hpre : VerifyLayerPre a s c m0) {q : BitVec 64}
-    (hq : InRange (cA m0) 768 q) :
-    ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr (a.size) q := by
-  have g := geo_of hpre
-  have hn := g.hc
-  have ht := g.ht
-  have ha := g.htc
-  have hd := pre_apart hpre (w := ⟨cA m0, 768⟩) (by simp) (r := a) (by simp)
-  have hdn := (pre_rok hpre (r := a) (by simp)).2
-  dsimp only at hd
-  unfold NativeRustcVm.NoWrap at hdn
-  rw [Sym.inRange_iff hn] at hq
-  constructor
-  · intro h'
-    change InRange (tA m0) 688 q at h'
-    rw [Sym.inRange_iff ht] at h'
-    change (tA m0).toNat ≤ q.toNat ∧ q.toNat < (tA m0).toNat + 688 at h'
-    omega
-  · intro h'
-    rw [Sym.inRange_iff hdn] at h'
-    omega
+/-- The claim is disjoint from the complete local frame. -/
+theorem claimFrameApart (h : VerifyLayerPre a s c m) :
+    Apart (stackBelow m frameBytes) 3928 (cA m) 1144 :=
+  (apart_frame (areas_stack (pre_areas h) (w := ⟨cA m, NativeRustcVm.KeccakGkr.claimBytes⟩) (by simp)) h.1.1
+    (by decide : frameBytes ≤ verifyLayerStack)).symm
 
-theorem claim_not_scratch (hpre : VerifyLayerPre a s c m0) {o n : Nat} (hon : o + n ≤ 144384)
-    {q : BitVec 64} (hq : InRange (cA m0) 768 q) :
-    ¬InRange (sA m0 + BitVec.ofNat 64 o) n q := by
-  have g := geo_of hpre
-  have hc := g.hc
-  have hs := g.hs
-  have ha := g.hcsc
-  by_cases hn : n = 0
-  · subst hn; unfold InRange; omega
-  intro h'
-  rw [Sym.inRange_iff hc] at hq
-  rw [Sym.inRange_iff (by rw [g.sa (by omega)]; omega), g.sa (by omega)] at h'
+omit [Host] in
+/-- A subrange of the claim is disjoint from a local slice. -/
+theorem claimLocalApart (g : Geo m) {o n l j : Nat} (ho : o < 1144) (hn : o + n ≤ 1144)
+    (hl : l + j ≤ 3920) : Apart (off (cA m) o) n (localAddr m l) j := by
+  have hN := g.hN; have hs := g.hcs
+  unfold Apart
+  rw [g.ca ho, g.fa (o := l) (by omega)]
   omega
 
-theorem TailLive.claim (hpre : VerifyLayerPre a s c m0) {d d' : DataMem}
-    (h : TailLive m0 a c ch b pt lp t s6 d) (hpt : pt.size ≤ 30)
-    (hf : FrSame m0 d d' 24 1944) (hk : Kept d d')
-    (hs : SameOutside d d' (fun q ↦ InRange (stackBelow m0 3232) 3232 q ∨ InRange (cA m0) 768 q)) :
-    TailLive m0 a c ch b pt lp t s6 d' := by
-  have g := geo_of hpre
-  refine ⟨h.ts.frame hk (fun q hq ↦ hq.elim
-      (fun hq ↦ (ctx hpre (F := 2000) (by decide)).stack_not_t hq)
-      (fun hq ↦ claim_not_t hpre hq)) hs,
-    FWs.keepR (os := weightOS)
-      rfl hf (by decide +kernel) h.fw,
-    (hf.sub (o' := 1704) (n' := 264) (by decide) (by decide)).buf h.mu,
-    (hf.sub (o' := 1224) (n' := 480) (by decide) (by decide)).ews h.pt
-      (by rw [Array.length_toList]; omega), ?_⟩
-  apply NativeRustcVm.BytesAt.of_sameOutside h.weights hs
-  intro i hi hq
-  rw [NativeRustcVm.length_ewsBytes, Array.length_toList,
-    NativeRustcVm.KeccakGkr.linearTranspose_size'] at hi
-  have hq' : InRange (sA m0 + BitVec.ofNat 64 25600) 25600
-      (lA m0 + BitVec.ofNat 64 i) := NativeRustcVm.Transcript.inRange_off_self hi (by decide)
-  rcases hq with hq | hq
-  · have hn := g.hN
-    have htop := g.top
-    have ha := g.hss
-    have hsc := g.hs
-    rw [Sym.inRange_iff (by rw [g.sbN]; omega), g.sbN] at hq
-    rw [Sym.inRange_iff (by rw [g.sa (by decide)]; omega), g.sa (by decide)] at hq'
-    omega
-  · exact claim_not_scratch hpre (by decide) hq hq'
-
-omit [Labels] in
-theorem hexClaim {d : MachineData} {ret : BitVec 64} {S : SState} {extra : List (BitVec 64 × Nat)}
-    (g : Geo m0)
-    (h : S.mem.all (fun w ↦ w.r == 0 || (w.r == 1 && decide (w.off + w.n ≤ 768))) = true) :
-    ∀ w ∈ S.mem, w.r ≠ 0 → ∀ p n,
-      (envB m0 d ((cA m0, 768) :: extra) (fun _ ↦ 0) ret).regions[w.r]? = some (p, n) →
-      ∀ q, p.toNat + w.off ≤ q.toNat → q.toNat < p.toNat + w.off + w.n → InRange (cA m0) 768 q := by
-  intro w hw hr p n he q h1 h2
-  have hh := List.all_eq_true.mp h w hw
-  simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hh
-  rcases hh with hh | ⟨hh, hn⟩
-  · exact (hr hh).elim
-  · rw [hh] at he
-    change some (cA m0, 768) = some (p, n) at he
-    cases he
-    rw [Sym.inRange_iff g.hc]
-    omega
-
-theorem claim_same (hpre : VerifyLayerPre a s c m0) {d d' : DataMem} {o n p len : Nat}
-    (hon : o + n ≤ 768) (hpl : p + len ≤ 768) (hap : p + len ≤ o ∨ o + n ≤ p)
-    (hs : SameOutside d d' (fun q ↦ InRange (stackBelow m0 3232) 3232 q ∨
-      InRange (cA m0 + BitVec.ofNat 64 o) n q)) :
-    NativeRustcVm.Layout.Same d d' (cA m0 + BitVec.ofNat 64 p) len := by
-  have g := geo_of hpre
-  have hn := g.hN
-  have ht := g.top
-  have hc := g.hc
-  have hcs := g.hcs
-  apply NativeRustcVm.Layout.Same.of_sameOutside hs
-  intro i hi hq
-  have he : (cA m0 + BitVec.ofNat 64 p + BitVec.ofNat 64 i).toNat =
-      (cA m0).toNat + p + i := by
-    rw [NativeRustcVm.addr_add_add, g.ca (by omega)]
-    omega
-  rcases hq with hq | hq
-  · rw [Sym.inRange_iff (by rw [g.sbN]; omega), g.sbN, he] at hq
-    omega
-  · by_cases hzero : n = 0
-    · subst hzero; unfold InRange at hq; omega
-    · rw [Sym.inRange_iff (by rw [g.ca (by omega)]; omega), g.ca (by omega), he] at hq
-      omega
-
-omit [Labels] in
-theorem hexClaimRange {d : MachineData} {ret : BitVec 64} {S : SState}
-    (g : Geo m0) {o n : Nat} (ho : o < 768) (hon : o + n ≤ 768)
-    (h : S.mem.all (fun w ↦ w.r == 0 ||
-      (w.r == 1 && decide (o ≤ w.off ∧ w.off + w.n ≤ o + n))) = true) :
-    ∀ w ∈ S.mem, w.r ≠ 0 → ∀ p sz,
-      (envB m0 d [(cA m0, 768)] (fun _ ↦ 0) ret).regions[w.r]? = some (p, sz) →
-      ∀ q, p.toNat + w.off ≤ q.toNat → q.toNat < p.toNat + w.off + w.n →
-        InRange (cA m0 + BitVec.ofNat 64 o) n q := by
-  intro w hw hr p sz he q h1 h2
-  have hh := List.all_eq_true.mp h w hw
-  simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hh
-  rcases hh with hh | ⟨hh, hlo, hhi⟩
-  · exact (hr hh).elim
-  · rw [hh] at he
-    change some (cA m0, 768) = some (p, sz) at he
-    cases he
-    have hc := g.hc
-    rw [Sym.inRange_iff (by rw [g.ca ho]; omega), g.ca ho]
-    omega
-
-omit [Labels] in
-theorem claim_subrange (g : Geo m0) {o n : Nat} (hon : o + n ≤ 768)
-    {q : BitVec 64} (hq : InRange (cA m0 + BitVec.ofNat 64 o) n q) :
-    InRange (cA m0) 768 q := by
-  by_cases hz : n = 0
-  · subst hz; unfold InRange at hq; omega
-  have hc := g.hc
-  rw [Sym.inRange_iff (by rw [g.ca (by omega)]; omega), g.ca (by omega)] at hq
-  rw [Sym.inRange_iff hc]
+omit [Host] in
+/-- A block's external stores are inside the indicated claim subrange. The certificate checks the
+region and constant offsets before using the symbolic executor's write footprint. -/
+theorem claimHex (g : Geo m) {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
+    {o n : Nat} (ho : o < 1144) (hn : o + n ≤ 1144)
+    (hcert : S.mem.all (fun w ↦ w.r == 0 || (w.r == 1 && decide (o ≤ w.off) && decide (w.off + w.n ≤ o + n))) = true)
+    {w : Write} (hw : w ∈ S.mem) (hw₀ : w.r ≠ 0) {b : BitVec 64} {sz : Nat}
+    (hb : (envB m d ((cA m, 1144) :: rest) (fun _ ↦ 0) ret).regions[w.r]? = some (b, sz))
+    {q : BitVec 64} (h1 : b.toNat + w.off ≤ q.toNat) (h2 : q.toNat < b.toNat + w.off + w.n) :
+    InRange (off (cA m) o) n q := by
+  have hW := List.all_eq_true.mp hcert w hw
+  simp only [beq_iff_eq, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hW
+  obtain ⟨⟨hW, hlo⟩, hhi⟩ := hW.resolve_left hw₀
+  rw [hW] at hb
+  change some (cA m, 1144) = some (b, sz) at hb
+  cases hb
+  have hs := g.hc
+  have hj := g.ca ho
+  rw [Sym.inRange_iff (by rw [hj]; omega), hj]
   omega
 
-theorem claim_not_fr (hpre : VerifyLayerPre a s c m0) {q : BitVec 64}
-    (hq : InRange (cA m0) 768 q) :
-    ¬InRange (stackBelow m0 2016) 2024 q := by
-  have g := geo_of hpre
-  have hc := g.hc
-  have hcs := g.hcs
-  have hn := g.hN
-  have ht := g.top
-  rw [Sym.inRange_iff hc] at hq
-  intro hf
-  rw [Sym.inRange_iff (by rw [g.fbN]; omega), g.fbN] at hf
-  omega
+/-- A call that writes only a subrange of the claim preserves the transcript, the transposed
+weights and every local above the outgoing return slot. -/
+theorem claimCall (h : VerifyLayerPre a s c m)
+    {call : MachineData} (hb : Body m (outs m) 0 call)
+    (ht : NativeRustcVm.Transcript.TStateAt call.dmem (tA m) a s6)
+    (hw : NativeRustcVm.KeccakGkr.WeightsAt call.dmem (lA m) (newClaim ch pt lp t beta))
+    {o n sk : Nat} (hn : o + n ≤ 1144) (hk : 3920 + sk ≤ verifyLayerStack)
+    (hsv : Saved call d') (hsp : rspOf d' = rspOf call + 8#64)
+    (hs : SameOutside call.dmem d'.dmem (fun q ↦
+      InRange (off (cA m) o) n q ∨ InRange (stackBelow call sk) sk q)) :
+    TailOutputs m a ch pt lp t beta s6 d' ∧ FrSame m call.dmem d'.dmem 8 3912 := by
+  have g := geo_of h
+  have cx := ctx h (F := 3920) (by decide)
+  have ha := hb.at_ h (fun _ h ↦ h) (by decide)
+  have hk' : 3920 - 0 + sk ≤ 5240 := stack_eq ▸ hk
+  have hs' : SameOutside call.dmem d'.dmem (fun q ↦
+      InRange (stackBelow call sk) sk q ∨ InRange (off (cA m) o) n q) :=
+    NativeRustcVm.SameOutside.mono hs fun _ hq ↦ hq.symm
+  have hP : ∀ q, InRange (off (cA m) o) n q ∨ InRange (stackBelow call sk) sk q →
+      InRange (stackBelow m verifyLayerStack) verifyLayerStack q ∨ InRange (cA m) 1144 q :=
+    fun q hq ↦ hq.elim (fun hq ↦ .inr (claim_range g hn hq)) (fun hq ↦ .inl (cx.inRange_callee ha hk hq).1)
+  refine ⟨⟨Body.call g (W := outs m) (fun _ h ↦ h) hb (by decide) hsv hsp hk' hs'
+    (fun q hq ↦ .inl (.inr (.inl (claim_range g hn hq)))),
+    tailTape h ht hsv.2 hs (fun q hq ↦ (hP q hq).elim .inl (fun h ↦ .inr (.inl h))),
+    keepTailWeights h _ hw hs hP⟩, ?_⟩
+  refine frSame_call g hb hk' hs' (by decide) (by decide) ?_
+  intro q hq hq'
+  have hQ := claim_range g hn hq
+  have hA := claimLocalApart g (o := 0) (n := 1144) (l := 8) (j := 3912) (by decide) (by decide) (by decide)
+  rw [NativeRustcVm.Transcript.off_zero] at hA
+  exact NativeRustcVm.Transcript.not_inRange_of_apart hA g.hc (by
+    change (localAddr m 8).toNat + 3912 ≤ 2 ^ 64
+    rw [g.fa (o := 8) (by decide)]; have := g.top; omega) hQ hq'
 
-theorem TailLive.claimBlk (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
-    (h : TailLive m0 a c ch b pt lp t s6 d.dmem) (hpt : pt.size ≤ 30)
-    {ret : BitVec 64} {S : SState} {extra : List (BitVec 64 × Nat)}
-    (hwf : (envB m0 d ((cA m0, 768) :: extra) (fun _ ↦ 0) ret).WF)
-    (hm : Match (envB m0 d ((cA m0, 768) :: extra) (fun _ ↦ 0) ret) S d')
-    (hbr : belowRet 2016 S = true) (hin : writesIn S = true)
-    (hmiss : missB 24 1944 S = true)
-    (hex : S.mem.all (fun w ↦ w.r == 0 || (w.r == 1 && decide (w.off + w.n ≤ 768))) = true) :
-    TailLive m0 a c ch b pt lp t s6 d'.dmem :=
-  h.claim hpre hpt (frSame_blk hwf hm hin (by decide) hmiss) (hm.kept hwf)
-    (NativeRustcVm.SameOutside.mono (hm.sameOutside hwf)
-      fun _ hq ↦ written_chg (geo_of hpre) hbr (hexClaim (geo_of hpre) hex) hq)
+omit [Host] in
+/-- A claim write does not affect a disjoint part of the same claim. -/
+theorem claimSame (g : Geo m) {o n p l : Nat} (ho : o < 1144) (hn : o + n ≤ 1144)
+    (hp : p < 1144) (hl : p + l ≤ 1144) (hap : o + n ≤ p ∨ p + l ≤ o)
+    (hs : SameOutside d.dmem d'.dmem (fun q ↦
+      InRange (stackBelow m verifyLayerStack) verifyLayerStack q ∨ InRange (off (cA m) o) n q)) :
+    NativeRustcVm.Layout.Same d.dmem d'.dmem (off (cA m) p) l := by
+  intro i hi
+  rw [NativeRustcVm.Transcript.off_add]
+  have hC := g.hc; have hN := g.hN; have hTop := g.top; have hCS := g.hcs
+  have hO := g.ca ho
+  have hAddr : (off (cA m) (p + i)).toNat = (cA m).toNat + (p + i) := g.ca (by omega)
+  apply hs
+  rintro (hst | hc)
+  · rw [Sym.inRange_iff (by rw [g.sbN, stack_eq]; omega), g.sbN, stack_eq, hAddr] at hst; omega
+  · rw [Sym.inRange_iff (by rw [hO]; omega), hO, hAddr] at hc; omega
 
 end
-
 end NativeRustcVmX64.KeccakGkr.VerifyLayer

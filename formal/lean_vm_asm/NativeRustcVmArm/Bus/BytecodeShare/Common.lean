@@ -8,13 +8,12 @@ public import NativeRustcVmArm.Bus.Frame
 /-!
 # `bytecode_share`: the frame, the model, the exits
 
-The 432-byte frame saves X19 to X30 at offsets 336 to 432 (`slots`); the locals are the slot
-point (four elements at 16) and the kernel (sixteen at 80), whose first 24 bytes are also the
-`Option<EW>` the transcript's calls return. The outputs grow as the proof goes: the `TState`
-(`outsT`) until the copy, then the point (`outsP`), then the output (`outs`).
+The 672-byte frame holds the share at SP, the slot point at SP + 24, and the transcript
+option and kernel at SP + 120. The claim, dot product, and value use the final scratch
+slots below the saved registers.
 
 - `bytecodeShare_run`: the model step by step.
-- `exit16`: the epilogue `.LBytecodeShare_10`; `none15`: the tag `0` (`.LBytecodeShare_9`).
+- `exit19`: the epilogue; `none18`: the tag `0`.
 - `match_frame3`, `wf_frame3`: the frame and two regions at registers.
 -/
 
@@ -29,20 +28,20 @@ public section
 
 /-- The frame's saved registers. -/
 abbrev slots : List (Nat × XReg) :=
-  [(336, .X29), (344, .X30), (352, .X28), (360, .X27), (368, .X26), (376, .X25), (384, .X24),
-    (392, .X23), (400, .X22), (408, .X21), (416, .X20), (424, .X19)]
+  [(576, .X29), (584, .X30), (592, .X28), (600, .X27), (608, .X26), (616, .X25), (624, .X24),
+    (632, .X23), (640, .X22), (648, .X21), (656, .X20), (664, .X19)]
 
 /-- Every callee-saved register is saved. -/
 abbrev keep : List XReg := []
 
 theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 432 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 672 := by decide
 
 /-- The point's bytes. -/
-abbrev ptBytes : Nat := 16 * sharePointSlots
+abbrev ptBytes : Nat := 24 * sharePointSlots
 
-theorem ptBytes_eq : ptBytes = 1072 := rfl
+theorem ptBytes_eq : ptBytes = 1608 := rfl
 
 /-- The outputs before the copy: the `TState`. -/
 @[expose] def outsT (m0 : MachineData) (q : BitVec 64) : Prop :=
@@ -54,21 +53,21 @@ theorem ptBytes_eq : ptBytes = 1072 := rfl
 
 /-- All the outputs. -/
 @[expose] def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange m0.regs.X0.toBitVec 48 q ∨ outsP m0 q
+  InRange m0.regs.X0.toBitVec 64 q ∨ outsP m0 q
 
 theorem outsT_P {m0 : MachineData} : ∀ q, outsT m0 q → outsP m0 q := fun _ h ↦ .inl h
 theorem outsP_all {m0 : MachineData} : ∀ q, outsP m0 q → outs m0 q := fun _ h ↦ .inr h
 
-theorem N_ge : 432 ≤ bytecodeShareStack := by unfold bytecodeShareStack; omega
-theorem le_rs : 432 + readScalarStack ≤ bytecodeShareStack := by
+theorem N_ge : 672 ≤ bytecodeShareStack := by unfold bytecodeShareStack; omega
+theorem le_rs : 672 + readScalarStack ≤ bytecodeShareStack := by
   unfold bytecodeShareStack maxOf; simp only [List.foldr]; omega
-theorem le_sc : 432 + sumcheckPlainStack ≤ bytecodeShareStack := by
+theorem le_sc : 672 + sumcheckPlainStack ≤ bytecodeShareStack := by
   unfold bytecodeShareStack maxOf; simp only [List.foldr]; omega
-theorem le_ek : 432 + eqKernelStack ≤ bytecodeShareStack := by
+theorem le_ek : 672 + eqKernelStack ≤ bytecodeShareStack := by
   unfold bytecodeShareStack maxOf; simp only [List.foldr]; omega
-theorem le_dot : 432 + dotStack ≤ bytecodeShareStack := by
+theorem le_dot : 672 + dotStack ≤ bytecodeShareStack := by
   unfold bytecodeShareStack maxOf; simp only [List.foldr]; omega
-theorem le_mul : 432 + ewMulStack ≤ bytecodeShareStack := by
+theorem le_mul : 672 + ewMulStack ≤ bytecodeShareStack := by
   unfold bytecodeShareStack maxOf; simp only [List.foldr]; omega
 
 /-- **`bytecodeShare` step by step.** -/
@@ -103,12 +102,12 @@ theorem pre_parts [Labels] {a : NativeRustcVm.Region} {s0 : TState} {m0 : Machin
       TStateOk m0 m0.regs.X1.toBitVec a bytecodeShareStack ∧
       EWsOk m0 m0.regs.X2.toBitVec 16 bytecodeShareStack ∧ m0.regs.X4.toNat ≤ busPointCap ∧
       SliceOk m0 m0.regs.X3 m0.regs.X4 bytecodeShareStack ∧
-      OutOk m0 m0.regs.X1.toBitVec a m0.regs.X0.toBitVec 48 bytecodeShareStack ∧
+      OutOk m0 m0.regs.X1.toBitVec a m0.regs.X0.toBitVec 64 bytecodeShareStack ∧
       OutOk m0 m0.regs.X1.toBitVec a m0.regs.X5.toBitVec ptBytes bytecodeShareStack ∧
-      Apart m0.regs.X0.toBitVec 48 m0.regs.X5.toBitVec ptBytes ∧
-      Apart m0.regs.X5.toBitVec ptBytes m0.regs.X3.toBitVec (16 * m0.regs.X4.toNat) ∧
-      Apart m0.regs.X2.toBitVec (16 * 16) m0.regs.X1.toBitVec tstateBytes ∧
-      Apart m0.regs.X3.toBitVec (16 * m0.regs.X4.toNat) m0.regs.X1.toBitVec tstateBytes := h
+      Apart m0.regs.X0.toBitVec 64 m0.regs.X5.toBitVec ptBytes ∧
+      Apart m0.regs.X5.toBitVec ptBytes m0.regs.X3.toBitVec (24 * m0.regs.X4.toNat) ∧
+      Apart m0.regs.X2.toBitVec (24 * 16) m0.regs.X1.toBitVec tstateBytes ∧
+      Apart m0.regs.X3.toBitVec (24 * m0.regs.X4.toNat) m0.regs.X1.toBitVec tstateBytes := h
 
 /-- A state in the frame with two more regions at the addresses in registers `r1`, `r2`, less
 `c1`, `c2`. -/
@@ -161,18 +160,18 @@ abbrev res (s0 : TState) (m0 : MachineData) : Option ((EW × Array EW × EW) × 
   (bytecodeShare (NativeRustcVm.ewsOf m0.dmem m0.regs.X2.toBitVec 16).toArray
     (slice m0 m0.regs.X3 m0.regs.X4)).run s0
 
-/-- **The epilogue** `.LBytecodeShare_10` (`b16`): the result as the memory has it. -/
-theorem exit16 (hp : Placed code k) (h : BytecodeSharePre a s0 m0) {m : MachineData}
-    (hfr : Fr m0 432 bytecodeShareStack slots keep (outs m0) m)
+/-- **The epilogue** `.LBytecodeShare_11` (`b19`): the result as the memory has it. -/
+theorem exit19 (hp : Placed code k) (h : BytecodeSharePre a s0 m0) {m : MachineData}
+    (hfr : Fr m0 672 bytecodeShareStack slots keep (outs m0) m)
     (hpost : OptShareAt m.dmem m0.regs.X0.toBitVec ((res s0 m0).map (·.1)) ∧
       (∀ x s', res s0 m0 = some (x, s') →
         NativeRustcVm.EWsAt m.dmem m0.regs.X5.toBitVec x.2.1.toList ∧
           TStateAt m.dmem m0.regs.X1.toBitVec a s')) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.BytecodeShare.b16Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.BytecodeShare.b19Offset)⟩ := by
   have hS := (pre_parts h).1
-  have hwf := Bus.wf_frame (F := 432) hS N_ge hfr.kept
+  have hwf := Bus.wf_frame (F := 672) hS N_ge hfr.kept
   have hm := Bus.match_frame (m := m) hS N_ge rfl hfr.sp
-  refine exec_then (b16_in_code.trans hp.1 (by simp [b16])) run_b16 hwf hm fun st hm' hpc ↦ ?_
+  refine exec_then (b19_in_code.trans hp.1 (by simp [b19])) run_b19 hwf hm fun st hm' hpc ↦ ?_
   obtain ⟨hret, hsv⟩ := hfr.exit hm' hwf (by decide)
   have hd : st.data.dmem = m.dmem := hm'.dmem_eq hwf rfl
   refine .done _ ⟨by simp only [PcOk] at hpc; rw [hpc, hret], ?_, ?_, ?_, hsv⟩
@@ -187,17 +186,17 @@ theorem exit16 (hp : Placed code k) (h : BytecodeSharePre a s0 m0) {m : MachineD
     · exact .inr (.inr (.inl h'))
     · exact .inr (.inl h')
 
-/-- **The tag `0`** (`.LBytecodeShare_9`, `b15`): the model failed. -/
-theorem none15 (hp : Placed code k) (h : BytecodeSharePre a s0 m0) {m : MachineData}
-    (hfr : Fr m0 432 bytecodeShareStack slots keep (outs m0) m)
+/-- **The tag `0`** (`.LBytecodeShare_10`, `b18`): the model failed. -/
+theorem none18 (hp : Placed code k) (h : BytecodeSharePre a s0 m0) {m : MachineData}
+    (hfr : Fr m0 672 bytecodeShareStack slots keep (outs m0) m)
     (h19 : m.regs.getXReg .X19 = m0.regs.X0) (hr : res s0 m0 = none) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.BytecodeShare.b15Offset)⟩ := by
+    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.BytecodeShare.b18Offset)⟩ := by
   obtain ⟨hS, -, -, -, -, -, -, hoo, -⟩ := pre_parts h
-  have hwf : (Env.ofMachine m [(base m0 432, 432), (m0.regs.X0.toBitVec, 48)]).WF :=
+  have hwf : (Env.ofMachine m [(base m0 672, 672), (m0.regs.X0.toBitVec, 64)]).WF :=
     Bus.wf_frame2 hS N_ge hfr.kept ⟨hoo.1, hoo.2.1⟩ hoo.2.2.2.2.1
-  have hm := match_frameW (n := 48) hS N_ge rfl hfr.sp (r := .X19) (by rw [h19])
-  refine exec_then (b15_in_code.trans hp.1 (by simp [b15])) run_b15 hwf hm fun st hm' hpc ↦ ?_
-  have hfr' : Fr m0 432 bytecodeShareStack slots keep (outs m0) st.data :=
+  have hm := match_frameW (n := 64) hS N_ge rfl hfr.sp (r := .X19) (by rw [h19])
+  refine exec_then (b18_in_code.trans hp.1 (by simp [b18])) run_b18 hwf hm fun st hm' hpc ↦ ?_
+  have hfr' : Fr m0 672 bytecodeShareStack slots keep (outs m0) st.data :=
     Fr.ofBlockW hfr hm hm' hwf rfl rfl (fun r hr ↦ absurd hr List.not_mem_nil) rfl N_ge hS.2.1
       slots_le fun w hw ↦ writeOk_two' (fun i hi ↦ .inl (NativeRustcVm.inRange_add hi
         (by have := hoo.2.1; unfold NoWrap at this; omega))) (by revert w; decide)
@@ -205,7 +204,7 @@ theorem none15 (hp : Placed code k) (h : BytecodeSharePre a s0 m0) {m : MachineD
     have := Bus.wordAt_write hm' (r := 1) (o := 0) rfl (by omega) (v := .lit 0) (by decide)
     simpa [Sym.eval, NativeRustcVm.addr_add_zero] using this
   simp only [PcOk] at hpc
-  refine at_pc hpc (exit16 hp h hfr' ⟨?_, fun _ _ he ↦ ?_⟩)
+  refine at_pc hpc (exit19 hp h hfr' ⟨?_, fun _ _ he ↦ ?_⟩)
   · rw [hr]; exact hw0
   · rw [hr] at he; cases he
 

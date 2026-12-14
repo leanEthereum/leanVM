@@ -6,16 +6,17 @@ use crate::data::{
     KECCAK_INPUT_BASE, KECCAK_INPUT_WINDOWS, KECCAK_INW, KECCAK_OUT, KECCAK_OUTPUT_WINDOWS, KECCAK_RC, KECCAK_RHO,
     KECCAK_WORD_BITS, RMFE_EMBED, RMFE_PROJECT,
 };
-use crate::field::{EW, Scaled, ZERO, dot, eq_eval, eq_kernel, eq_kernel_scaled, multilinear_eval, poly_eval, powers, sum_e};
+use crate::field::{EW, Scaled, ZERO, dot, eq_eval, eq_kernel, multilinear_eval, poly_eval, powers, sum_e};
 use crate::layout::{LayoutW, OP_KECCAK, QKECCAK_SLOT_BITS};
 use crate::stack::POINT_CAP;
 use crate::tables::{TABLE_POINT_CAP, TableEvalW};
-use crate::transcript::{TState, grinding_bits, require};
+use crate::transcript::{TState, require};
 
 /// `keccakBits`.
 const BITS: usize = 1600;
 /// `keccakLocalBits`.
 const LOCAL_BITS: usize = 11;
+const SLICE_BITS: usize = 6;
 /// `keccakDepth`, `keccakSegments`, `keccakSegmentBits`.
 const DEPTH: usize = 12;
 const SEGMENTS: usize = 2;
@@ -24,6 +25,9 @@ const LANES: usize = 25;
 /// `embedBits`, `productBits`.
 const EMBED_BITS: usize = 24;
 const PRODUCT_BITS: usize = 2 * EMBED_BITS - 1;
+/// An element of absolute trace one, and `1 / y = 1 + y²` in the cubic extension.
+const POINT_OFFSET: EW = EW::new(1 << 61, 0, 0);
+const Y_INV: EW = EW::new(1, 0, 1);
 /// The instance weights: one per entry of `RMFE_EMBED`.
 const MU: usize = RMFE_EMBED.len();
 /// `kBits`.
@@ -49,7 +53,7 @@ pub struct KeccakScratch {
     layer_weights: [EW; BITS],
     g: [EW; BITS],
     columns: [EW; 5 * 64],
-    eq: [EW; 1 << LOCAL_BITS],
+    eq: [EW; K_BITS],
     rows: [[EW; K_BITS]; 2],
     word_eq: [EW; 1 << KECCAK_WORD_BITS],
 }
@@ -135,7 +139,6 @@ fn verify_layer(
     step: usize,
     claim: &mut KeccakClaimW,
     scratch: &mut KeccakScratch,
-    scaled: &mut Scaled,
 ) -> Option<()> {
     let pack_bits = log_steps.saturating_sub(4);
     let mut product = [ZERO; PRODUCT_BITS];
@@ -148,16 +151,17 @@ fn verify_layer(
     }
     let mut segments = [ZERO; 4];
     segment_kernel(claim.point.as_slice(), pack_bits, &mut segments)?;
+    let weights = if step == 0 { &scratch.first_weights } else { &scratch.weights };
     let mut iota = ZERO;
     for (segment, &weight) in segments.iter().enumerate().take(SEGMENTS) {
         let round = (DEPTH * (segment + 1)).checked_sub(step + 1);
         let constant = round.and_then(|r| KECCAK_RC.get(r).copied()).unwrap_or(0);
-        let bits = scratch.weights[..64].iter().enumerate().fold(ZERO, |acc, (z, &w)| if test_bit(constant, z) { acc + w } else { acc });
+        let bits = weights[..K_BITS].iter().enumerate().fold(ZERO, |acc, (z, &w)| if test_bit(constant, z) { acc + w } else { acc });
         iota = iota + weight * bits;
     }
     require(projected + iota * sum_e(mu) == claim.value)?;
-    t.grind(grinding_bits(PRODUCT_BITS as u64 - 1))?;
-    let s = t.sample_challenge();
+    let challenge = t.sample_challenge();
+    let s = (challenge.square() + challenge + POINT_OFFSET) * Y_INV;
     let mu = instance_weights(s);
     let kappa = sum_e(mu.as_slice());
     let mut point = [ZERO; CLAIM_POINT_CAP];
@@ -168,16 +172,24 @@ fn verify_layer(
     let value = t.sumcheck_plain(value, 4, &mut local_point)?;
     let mut tv = [ZERO; 3];
     t.read_scalars(&mut tv)?;
-    eq_kernel_scaled(&local_point, &mut scratch.eq, scaled)?;
-    let eq = &scratch.eq;
+    // Position `64 * lane + z` splits into independent lane and slice equality factors.
+    let eq_z = &mut scratch.eq;
+    let mut eq_lane = [ZERO; 1 << (LOCAL_BITS - SLICE_BITS)];
+    eq_kernel(&local_point[..SLICE_BITS], eq_z)?;
+    eq_kernel(&local_point[SLICE_BITS..], &mut eq_lane)?;
+    let mut at_local = ZERO;
+    for (lane, &lane_weight) in weights.chunks_exact(K_BITS).zip(&eq_lane) {
+        at_local = at_local + lane_weight * dot(eq_z, lane);
+    }
     let [t0, t1, t2] = tv;
-    require(dot(&eq[..BITS], &scratch.weights) * (kappa * t0 + (kappa + t1) * t2) == value)?;
-    t.grind(grinding_bits(2))?;
+    require(at_local * (kappa * t0 + (kappa + t1) * t2) == value)?;
     let beta = t.sample_challenge();
-    scaled.fill(beta);
-    for (j, w) in scratch.layer_weights.iter_mut().enumerate() {
-        let at = |i: usize| eq.get(i).copied().unwrap_or(ZERO);
-        *w = at(j) + scaled.mul(at(along(j, 4)) + scaled.mul(at(along(j, 3))));
+    for (lane, weights) in scratch.layer_weights.chunks_exact_mut(K_BITS).enumerate() {
+        let shifted = |k| eq_lane[along(K_BITS * lane, k) / K_BITS];
+        let lane_weight = eq_lane[lane] + beta * (shifted(4) + beta * shifted(3));
+        for (weight, &z_weight) in weights.iter_mut().zip(eq_z.iter()) {
+            *weight = lane_weight * z_weight;
+        }
     }
     linear_transpose(&scratch.layer_weights, &mut scratch.g, &mut scratch.columns, &mut scratch.weights);
     claim.value = t0 + beta * (t1 + beta * t2);
@@ -208,7 +220,7 @@ fn slot_weights(segment_point: &[EW], weights: &[EW; BITS], slots: &[EW], row: &
 #[inline(always)]
 fn add_window(row: &mut [EW], to: usize, weight: EW) {
     for (z, out) in (to..).zip(row) {
-        *out = *out + weight * EW::of_k(1u64 << z);
+        *out = *out + EW::scale(1u64 << z, weight);
     }
 }
 
@@ -225,7 +237,6 @@ fn keccak_open(
     scratch: &mut KeccakScratch,
     out: &mut KeccakOutW,
 ) -> Option<()> {
-    t.grind(grinding_bits(2))?;
     let gamma = t.sample_challenge();
     let value = claim.value + gamma * (committed + gamma * input_value);
     let at = out.point.resize(inst.len() + QKECCAK_SLOT_BITS)?;
@@ -269,8 +280,10 @@ fn first_claim(
     weights.fill(ZERO);
     for (&weight, windows) in output_weights.iter().zip(&KECCAK_OUTPUT_WINDOWS) {
         for &(lane, from, len, to) in windows {
-            let start = K_BITS * lane + from;
-            add_window(weights.get_mut(start..start + len)?, to, weight);
+            if len != 0 {
+                let start = K_BITS * lane + from;
+                add_window(weights.get_mut(start..start + len)?, to, weight);
+            }
         }
     }
     let mut mu = Buf { len: 0, items: [ZERO; MU] };
@@ -289,7 +302,6 @@ fn verify_keccak(
     inst: &[EW],
     values: &[EW],
     scratch: &mut KeccakScratch,
-    scaled: &mut Scaled,
     out: &mut KeccakOutW,
 ) -> Option<()> {
     require(inst.len() == log_steps && log_steps >= 4)?;
@@ -301,15 +313,13 @@ fn verify_keccak(
     let output_value = dot(output_weights, values.get(KECCAK_OUT..KECCAK_OUT + OUTPUT_WORDS)?);
     let input_value = dot(input_weights, values.get(KECCAK_INW..KECCAK_INW + INPUT_WORDS)?);
 
-    t.grind(grinding_bits(SEGMENT_BITS as u64))?;
     let mut segment = [ZERO; SEGMENT_BITS];
     t.sample_challenges(&mut segment);
     let committed = t.read_scalar()?;
     let first = first_claim(inst, &segment, output_weights, output_value, committed, &mut scratch.first_weights)?;
     let mut claim = first;
-    scratch.weights = scratch.first_weights;
     for step in 0..DEPTH {
-        verify_layer(t, log_steps, step, &mut claim, scratch, scaled)?;
+        verify_layer(t, log_steps, step, &mut claim, scratch)?;
     }
     keccak_open(t, inst, &first, &claim, committed, input_value, scratch, out)
 }
@@ -321,9 +331,9 @@ pub fn keccak_phase(
     layout: &LayoutW,
     evals: &[TableEvalW],
     scratch: &mut KeccakScratch,
-    scaled: &mut Scaled,
+    _scaled: &mut Scaled,
     out: &mut KeccakOutW,
 ) -> Option<()> {
     let e = evals.get(OP_KECCAK)?;
-    verify_keccak(t, layout.table_log_heights[OP_KECCAK], e.point.as_slice(), e.values.as_slice(), scratch, scaled, out)
+    verify_keccak(t, layout.table_log_heights[OP_KECCAK], e.point.as_slice(), e.values.as_slice(), scratch, out)
 }

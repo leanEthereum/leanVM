@@ -7,7 +7,7 @@ public import NativeRustcVmX64.Spec.Tables
 /-!
 # `table_terms`: the states its proof walks through (x86-64)
 
-From the entry state `m0`: the 272-byte frame at `fb m0` with the pushed registers (`slots`), the
+From the entry state `m0`: the 384-byte frame at `fb m0` with the pushed registers (`slots`), the
 outputs (`outs`: `out`, the `TState`, the evaluations' entries), the four stack arguments at
 `argA m0`, the frame's words (`FW`), the model's rows and its fold over the first `i`
 (`preRun`), the loop head before table `i` (`Head`), the iteration's outputs (`It`). The
@@ -27,7 +27,7 @@ open NativeRustcVm (wordOf ewsOf)
 abbrev N : Nat := tableTermsStack
 
 /-- The frame's base. -/
-abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 272
+abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 384
 
 /-- The stack arguments' address. -/
 abbrev argA (m0 : MachineData) : BitVec 64 := rspOf m0 + 8#64
@@ -43,25 +43,30 @@ abbrev wA (m0 : MachineData) : BitVec 64 := stackArg m0 2
 abbrev ev (m0 : MachineData) : BitVec 64 := stackArg m0 3
 
 /-- Table `i`'s evaluations' entry. -/
-def evi (m0 : MachineData) (i : Nat) : BitVec 64 := ev m0 + BitVec.ofNat 64 (2544 * i)
+def evi (m0 : MachineData) (i : Nat) : BitVec 64 := ev m0 + BitVec.ofNat 64 (3808 * i)
 
 /-- The outputs: `out`, the `TState`, the evaluations' entries. -/
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
-  NativeRustcVm.InRange (oA m0) 24 q ∨ NativeRustcVm.InRange (tA m0) tstateBytes q ∨
+  NativeRustcVm.InRange (oA m0) 32 q ∨ NativeRustcVm.InRange (tA m0) tstateBytes q ∨
     NativeRustcVm.InRange (ev m0) tableEvalsBytes q
 
 /-- The regions the function writes, as `ReadIn` lists them. -/
 def wsL (m0 : MachineData) : List NativeRustcVm.Region :=
-  [⟨oA m0, 24⟩, ⟨tA m0, tstateBytes⟩, ⟨ev m0, tableEvalsBytes⟩, ⟨argA m0, 32⟩]
+  [⟨oA m0, 32⟩, ⟨tA m0, tstateBytes⟩, ⟨ev m0, tableEvalsBytes⟩, ⟨argA m0, 32⟩]
 
 /-- The frame's words `L` (offset, value). -/
 def FW (m0 d : MachineData) (L : List (Nat × UInt64)) : Prop :=
   ∀ p ∈ L, NativeRustcVm.WordAt d.dmem (off (fb m0) p.1) p.2
 
-/-- The words `b0` stores but table `i`'s entry: `out`, the powers, the point, the `TState`. -/
+/-- The invariant frame words: `out`, the powers, the point and the transcript. -/
 def cws (m0 : MachineData) : List (Nat × UInt64) :=
-  [(8, .ofBitVec (oA m0)), (24, .ofBitVec (reg m0 .rdx)), (32, .ofBitVec (reg m0 .rcx)),
-    (40, .ofBitVec (reg m0 .r8)), (48, .ofBitVec (reg m0 .r9)), (56, .ofBitVec (tA m0))]
+  [(40, .ofBitVec (oA m0)), (64, .ofBitVec (reg m0 .rdx)), (72, .ofBitVec (reg m0 .rcx)),
+    (80, .ofBitVec (reg m0 .r8)), (88, .ofBitVec (reg m0 .r9)), (96, .ofBitVec (tA m0))]
+
+/-- Reading a pointed-to array only needs its current address, not the original argument slot. -/
+def walks (m0 : MachineData) (i : Nat) : List (Nat × UInt64) :=
+  [(48, .ofBitVec (hA m0 + BitVec.ofNat 64 (8 * i))),
+    (56, .ofBitVec (wA m0 + BitVec.ofNat 64 (24 * i)))]
 
 /-! ## The model's side -/
 
@@ -115,26 +120,25 @@ the entries before it `o`. -/
 structure It (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (o : Array (Array EW × Array EW))
     (xs : Array EW) (s' : TState) (d : MachineData) : Prop where
   ts : TStateAt d.dmem (tA m0) a s'
-  vals : NativeRustcVm.BufEWAt d.dmem (evi m0 i + BitVec.ofNat 64 488) 128 xs.toList
+  vals : NativeRustcVm.BufEWAt d.dmem (evi m0 i + BitVec.ofNat 64 728) 128 xs.toList
   evs : ∀ j (h : j < o.size), TableEvalAt d.dmem (evi m0 j) o[j]
   osz : o.size = i
 
 /-- **The loop head** before table `i` (`NativeRustcVmX64.Vm.TableTerms.label_1`): the body, the frame's words, the
-registers walking the tables, the forms, the heights, the running sum (RDX, RCX) and the cursor
-(R15); the model's fold over the first `i` rows at `acc`, `si`; the `TState` at `si`; the first
+registers walking the tables, forms and evaluation entries, the running sum (RSI, RDX, RCX) and
+the cursor (R14); the model's fold over the first `i` rows at `acc`, `si`; the `TState` at `si`; the first
 `i` entries hold their tables' points and evaluations. -/
 structure Head (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
     (m0 : MachineData) (i : Nat) (acc : Acc) (si : TState) (d : MachineData) : Prop where
-  bd : Bd m0 272 N slots (outs m0) 8 d
-  fw : FW m0 d (cws m0)
-  w16 : NativeRustcVm.WordAt d.dmem (off (fb m0) 16) (.ofBitVec (evi m0 i))
-  r14 : reg d .r14 = BitVec.ofNat 64 (16 + 40 * i)
-  rbp : reg d .rbp = (Labels.label tablesL).toBitVec
-  r13 : reg d .r13 = fA m0 + BitVec.ofNat 64 (11592 + 17376 * i)
-  rax : reg d .rax = BitVec.ofNat 64 (8 * i)
-  r15 : reg d .r15 = BitVec.ofNat 64 (cursorAt i)
-  rdx : reg d .rdx = acc.2.1.c0.toBitVec
-  rcx : reg d .rcx = acc.2.1.c1.toBitVec
+  bd : Bd m0 384 N slots (outs m0) 8 d
+  fw : FW m0 d (cws m0 ++ walks m0 i)
+  rbx : reg d .rbx = evi m0 i
+  r15 : reg d .r15 = (Labels.label tablesL).toBitVec + BitVec.ofNat 64 (16 + 40 * i)
+  r12 : reg d .r12 = BitVec.ofNat 64 (23160 * i)
+  r14 : reg d .r14 = BitVec.ofNat 64 (cursorAt i)
+  rsi : reg d .rsi = acc.2.1.c0.toBitVec
+  rdx : reg d .rdx = acc.2.1.c1.toBitVec
+  rcx : reg d .rcx = acc.2.1.c2.toBitVec
   run : preRun heights forms m0 i s = some (acc, si)
   cur : acc.1 = cursorAt i
   osz : acc.2.2.size = i
@@ -161,32 +165,32 @@ theorem tables : TablesAt m0 N := h.2.2.1
 theorem args : ArgsOk m0 4 := h.2.2.2.1
 theorem ts : TStateAt m0.dmem (tA m0) a s := h.2.2.2.2.1
 theorem tok : TStateOk m0 (tA m0) a N := h.2.2.2.2.2.1
-theorem out : OutOk m0 (tA m0) a (oA m0) 24 N := h.2.2.2.2.2.2.1
+theorem out : OutOk m0 (tA m0) a (oA m0) 32 N := h.2.2.2.2.2.2.1
 theorem evs : OutOk m0 (tA m0) a (ev m0) tableEvalsBytes N := h.2.2.2.2.2.2.2.1
-theorem out_ev : NativeRustcVm.Apart (oA m0) 24 (ev m0) tableEvalsBytes := h.2.2.2.2.2.2.2.2.1
-theorem out_arg : NativeRustcVm.Apart (oA m0) 24 (argA m0) 32 := h.2.2.2.2.2.2.2.2.2.1
+theorem out_ev : NativeRustcVm.Apart (oA m0) 32 (ev m0) tableEvalsBytes := h.2.2.2.2.2.2.2.2.1
+theorem out_arg : NativeRustcVm.Apart (oA m0) 32 (argA m0) 32 := h.2.2.2.2.2.2.2.2.2.1
 theorem t_arg : NativeRustcVm.Apart (tA m0) tstateBytes (argA m0) 32 := h.2.2.2.2.2.2.2.2.2.2.1
 theorem ev_arg : NativeRustcVm.Apart (ev m0) tableEvalsBytes (argA m0) 32 :=
   h.2.2.2.2.2.2.2.2.2.2.2.1
 theorem rt : RodataApart (tA m0) tstateBytes := h.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem ro : RodataApart (oA m0) 24 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem ro : RodataApart (oA m0) 32 := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem re : RodataApart (ev m0) tableEvalsBytes := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem r9 : (reg m0 .r9).toNat ≤ tablePointCap := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem cp : ReadIn m0 (reg m0 .rdx) 32 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem fp : ReadIn m0 (reg m0 .rcx) 48 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem pt : ReadIn m0 (reg m0 .r8) (16 * (reg m0 .r9).toNat) N (wsL m0) :=
+theorem cp : ReadIn m0 (reg m0 .rdx) 48 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem fp : ReadIn m0 (reg m0 .rcx) 72 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem pt : ReadIn m0 (reg m0 .r8) (24 * (reg m0 .r9).toNat) N (wsL m0) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem hs : ReadIn m0 (hA m0) 48 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem hts : HeightsAt m0.dmem (hA m0) heights := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem fs : ReadIn m0 (fA m0) formsBytes N (wsL m0) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem fms : FormsAt m0.dmem (fA m0) forms := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem ws : ReadIn m0 (wA m0) 96 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+theorem ws : ReadIn m0 (wA m0) 144 N (wsL m0) := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-theorem got : GotAt m0 N [(oA m0, 24), (tA m0, tstateBytes), (a.addr, a.size),
-    (ev m0, tableEvalsBytes), (argA m0, 32), (reg m0 .rdx, 32), (reg m0 .rcx, 48),
-    (reg m0 .r8, 16 * (reg m0 .r9).toNat), (hA m0, 48), (fA m0, formsBytes),
-    (wA m0, 96), (rcAddr, 192),
+theorem got : GotAt m0 N [(oA m0, 32), (tA m0, tstateBytes), (a.addr, a.size),
+    (ev m0, tableEvalsBytes), (argA m0, 32), (reg m0 .rdx, 48), (reg m0 .rcx, 72),
+    (reg m0 .r8, 24 * (reg m0 .r9).toNat), (hA m0, 48), (fA m0, formsBytes),
+    (wA m0, 144), (rcAddr, 192),
     (rodataAddr .tables, NativeRustcVm.Data.Item.tables.bytes.length)] ["memcpy"] :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 

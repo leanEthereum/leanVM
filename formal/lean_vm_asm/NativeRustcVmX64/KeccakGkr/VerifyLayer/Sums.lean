@@ -39,16 +39,17 @@ end
 public section
 
 theorem ew_add_zero' (x : EW) : x + 0 = x := by
-  show (⟨x.c0 ^^^ 0, x.c1 ^^^ 0⟩ : EW) = x
+  show (⟨x.c0 ^^^ 0, x.c1 ^^^ 0, x.c2 ^^^ 0⟩ : EW) = x
   simp
 
 theorem ew_zero_add' (x : EW) : 0 + x = x := by
-  show (⟨0 ^^^ x.c0, 0 ^^^ x.c1⟩ : EW) = x
+  show (⟨0 ^^^ x.c0, 0 ^^^ x.c1, 0 ^^^ x.c2⟩ : EW) = x
   simp
 
 theorem ew_add_comm' (x y : EW) : x + y = y + x := by
-  show (⟨x.c0 ^^^ y.c0, x.c1 ^^^ y.c1⟩ : EW) = ⟨y.c0 ^^^ x.c0, y.c1 ^^^ x.c1⟩
-  rw [UInt64.xor_comm x.c0, UInt64.xor_comm x.c1]
+  show (⟨x.c0 ^^^ y.c0, x.c1 ^^^ y.c1, x.c2 ^^^ y.c2⟩ : EW) =
+    ⟨y.c0 ^^^ x.c0, y.c1 ^^^ x.c1, y.c2 ^^^ x.c2⟩
+  rw [UInt64.xor_comm x.c0, UInt64.xor_comm x.c1, UInt64.xor_comm x.c2]
 
 theorem xs_zero (f : Nat → EW) : xs f 0 = 0 := rfl
 

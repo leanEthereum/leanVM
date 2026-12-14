@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Bus.BlockForm.Exec
 public import NativeRustcVmX64.Bus.Common
 public import NativeRustcVm.Bus.Tuples
 public import NativeRustcVm.Tables.Same
+public import NativeRustcX64.WotsLeaf.ChainBytes
 
 /-!
 # `block_form`'s proof: what its blocks need (x86-64)
@@ -134,11 +135,11 @@ theorem terms_ok [Labels] {m : MachineData} {N : Nat} (hR : RodataAt m N) {a : B
     exact NativeRustcVm.length_flatMap_const length_term_bytes _
   have hmap := hT.mapped
   rw [hlen] at hTn hTa hTb hmap
-  have h40 : termBytes = 24 := rfl
-  rw [h40] at ha hTn hTa hTb hmap ⊢
+  have h32 : termBytes = 32 := rfl
+  rw [h32] at ha hTn hTa hTb hmap ⊢
   rw [terms_length] at hTn hTa hTb hmap hk
   unfold NativeRustcVm.NoWrap at hTn
-  have hat : a.toNat = (rodataAddr .terms).toNat + 24 * k := by
+  have hat : a.toNat = (rodataAddr .terms).toNat + 32 * k := by
     rw [ha, NativeRustcVm.toNat_add_ofNat (by omega)]
   refine ⟨⟨fun i hi ↦ ?_, ?_⟩, ?_, ?_⟩
   · rw [ha, NativeRustcVm.addr_add_add]; exact hmap _ (by omega)
@@ -161,20 +162,103 @@ theorem termsAt_keep {d d' : DataMem} {R : BitVec 64 → Prop} (hs : NativeRustc
   omega
 
 /-- Element `j` of `n` readable elements apart from the stack: readable, apart from the stack. -/
-theorem elem_ok {m : MachineData} {a : BitVec 64} {n j N : Nat} (hr : Readable m a (16 * n))
-    (ho : OffStack m a (16 * n) N) (hj : j < n) :
-    Readable m (a + BitVec.ofNat 64 (16 * j)) 16 ∧
-      NativeRustcVm.Apart (a + BitVec.ofNat 64 (16 * j)) 16 (stackBelow m N) (N + 8) := by
-  have hnw : a.toNat + 16 * n ≤ 2 ^ 64 := hr.2
-  have he : (a + BitVec.ofNat 64 (16 * j)).toNat = a.toNat + 16 * j :=
+theorem elem_ok {m : MachineData} {a : BitVec 64} {n j N : Nat} (hr : Readable m a (24 * n))
+    (ho : OffStack m a (24 * n) N) (hj : j < n) :
+    Readable m (a + BitVec.ofNat 64 (24 * j)) 24 ∧
+      NativeRustcVm.Apart (a + BitVec.ofNat 64 (24 * j)) 24 (stackBelow m N) (N + 8) := by
+  have hnw : a.toNat + 24 * n ≤ 2 ^ 64 := hr.2
+  have he : (a + BitVec.ofNat 64 (24 * j)).toNat = a.toNat + 24 * j :=
     NativeRustcVm.toNat_add_ofNat (by omega)
   refine ⟨⟨fun i hi ↦ ?_, ?_⟩, ?_⟩
   · rw [NativeRustcVm.addr_add_add]; exact hr.1 _ (by omega)
   · show NativeRustcVm.NoWrap _ _
     unfold NativeRustcVm.NoWrap; rw [he]; omega
-  · have h' : NativeRustcVm.Apart a (16 * n) (stackBelow m N) (N + 8) := ho
+  · have h' : NativeRustcVm.Apart a (24 * n) (stackBelow m N) (N + 8) := ho
     unfold NativeRustcVm.Apart at h' ⊢
     rw [he]; omega
+
+/-- Transfer a byte from a mapped source through a symbolic load/store. -/
+theorem copyByte [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+    (hwf : env.WF) {r r' o o' n i sz sz' : Nat} {b b' : BitVec 64}
+    (hb : env.regions[r]? = some (b, sz)) (hb' : env.regions[r']? = some (b', sz'))
+    (hi : i < n) (hn : n ≤ 8) (ho : o + n ≤ sz) (ho' : o' + n ≤ sz') {v : Sym}
+    (hw : findWrite r (o + i) S.mem = some (v, i))
+    (hv : byteOf (v.eval env) i = byteOf (env.load r' o' n) i) :
+    m.dmem.get? (off b (o + i)) = env.mem0.get? (off b' (o' + i)) := by
+  rw [hm.mem r b sz hb _ (by omega), memByte, hw]
+  simp only [hv, byteOf_load hi hn, Env.base_eq hb']
+  have hmap := hwf.mapped _ _ _ hb' (o' + i) (by omega)
+  cases h : env.mem0.get? (off b' (o' + i)) with
+  | none =>
+    change (env.mem0.get? (off b' (o' + i))).isSome = true at hmap
+    rw [h] at hmap
+    contradiction
+  | some x => rfl
+
+/-- Three consecutive stores supply the three limbs of a local field element. -/
+theorem ewAt_write_words [Labels] {env : Env} {S : SState} {m : MachineData}
+    (hm : Match env S m) {b : BitVec 64} {r sz o : Nat} (hb : env.regions[r]? = some (b, sz))
+    (hle : o + 24 ≤ sz) {u v w : Sym}
+    (hw : Wrote r [(o, u), (o + 8, v), (o + 16, w)] S)
+    {x : EW} (hu : u.eval env = x.c0.toBitVec) (hv : v.eval env = x.c1.toBitVec)
+    (hw' : w.eval env = x.c2.toBitVec) : NativeRustcVm.EWAt m.dmem (off b o) x := by
+  rw [NativeRustcVm.ewAt_iff]
+  change _ ∧ NativeRustcVm.WordAt m.dmem (off (off b o) 8) x.c1 ∧
+    NativeRustcVm.WordAt m.dmem (off (off b o) 16) x.c2
+  rw [off_off, off_off]
+  exact ⟨wordAt_write_eq hm hb (by omega) u (hw.find (by simp)) hu,
+    wordAt_write_eq hm hb (by omega) v (hw.find (by simp)) hv,
+    wordAt_write_eq hm hb (by omega) w (hw.find (by simp)) hw'⟩
+
+/-- Store the three loaded limbs without relying on definitional reduction of the caller state. -/
+theorem ewAt_write_loads [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
+    {b : BitVec 64} {r sz o src s : Nat} (hb : env.regions[r]? = some (b, sz))
+    (hle : o + 24 ≤ sz)
+    (hw : Wrote r [(o, .load src s 8), (o + 8, .load src (s + 8) 8),
+      (o + 16, .load src (s + 16) 8)] S) :
+    NativeRustcVm.EWAt m.dmem (off b o) (NativeRustcVm.ewOf env.mem0 (off (env.base src) s)) := by
+  refine ewAt_write_words hm hb hle hw ?_ ?_ ?_
+  · rw [Sym.eval, NativeRustcVmX64.Arrays.load8_eq]; rfl
+  · rw [Sym.eval, NativeRustcVmX64.Arrays.load8_eq]
+    change (NativeRustcVm.wordOf env.mem0 (off (env.base src) (s + 8))).toBitVec =
+      (NativeRustcVm.wordOf env.mem0 (off (off (env.base src) s) 8)).toBitVec
+    rw [off_off]
+  · rw [Sym.eval, NativeRustcVmX64.Arrays.load8_eq]
+    change (NativeRustcVm.wordOf env.mem0 (off (env.base src) (s + 16))).toBitVec =
+      (NativeRustcVm.wordOf env.mem0 (off (off (env.base src) s) 16)).toBitVec
+    rw [off_off]
+
+/-- The prologue's unaligned stack copy is moved to the packed coefficient field. -/
+theorem initForm_coeff [Labels] {env : Env} {m : MachineData} {b p : BitVec 64}
+    (hm : Match env (after initForm initFormS) m) (hwf : env.WF)
+    (hb : env.regions[1]? = some (b, 7720)) (hp : env.regions[0]? = some (p, 120))
+    {x : EW} (hx : NativeRustcVm.EWAt env.mem0 (off p 18) x) :
+    NativeRustcVm.EWAt m.dmem (off b 16) x := by
+  obtain ⟨_, _, hword, _, hlast, _⟩ := ok_initForm
+  intro i hi
+  have hi24 : i < 24 := by simpa [NativeRustcVm.ewBytes, NativeRustcVm.length_wordBytes] using hi
+  change m.dmem.get? (off (off b 16) i) = _
+  rw [off_off]
+  have hc : m.dmem.get? (off b (16 + i)) = env.mem0.get? (off p (18 + i)) := by
+    if h : i < 6 then
+      have he := copyByte hm hwf hb hp (i := i + 2) (n := 8) (by omega) (by decide)
+        (o := 14) (o' := 16) (by decide) (by decide) (v := .load 0 16 8) (hword.find (by simp) _ (by omega)) rfl
+      rwa [show 14 + (i + 2) = 16 + i by omega, show 16 + (i + 2) = 18 + i by omega] at he
+    else if h' : i < 14 then
+      have he := copyByte hm hwf hb hp (i := i - 6) (n := 8) (by omega) (by decide)
+        (o := 22) (o' := 24) (by decide) (by decide) (v := .load 0 24 8) (hword.find (by simp) _ (by omega)) rfl
+      rwa [show 22 + (i - 6) = 16 + i by omega, show 24 + (i - 6) = 18 + i by omega] at he
+    else if h'' : i < 22 then
+      have he := copyByte hm hwf hb hp (i := i - 14) (n := 8) (by omega) (by decide)
+        (o := 30) (o' := 32) (by decide) (by decide) (v := .load 0 32 8) (hword.find (by simp) _ (by omega)) rfl
+      rwa [show 30 + (i - 14) = 16 + i by omega, show 32 + (i - 14) = 18 + i by omega] at he
+    else
+      have he := copyByte hm hwf hb hp (i := i - 22) (n := 2) (by omega) (by decide)
+        (o := 38) (o' := 40) (by decide) (by decide) (hlast _ (by omega))
+        (NativeRustcX64.WotsLeafProof.byteOf_trunc_zext .W16 (by decide) _ (by change i - 22 < 2; omega))
+      rwa [show 38 + (i - 22) = 16 + i by omega, show 40 + (i - 22) = 18 + i by omega] at he
+  rw [hc, ← off_off]
+  exact hx i hi
 
 /-! ## Values -/
 

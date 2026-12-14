@@ -172,24 +172,30 @@ theorem Body.of_call {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat ×
   · rw [hsame p fun h ↦ hp (Or.inl (hR p h).1)]
     exact hb.same p hp
 
-/-- **An element copied** by a block: the two words it loaded from region 1 at `os`, stored in
+/-- **An element copied** by a block: the three words it loaded from region 1 at `os`, stored in
 region 0 at `od`. -/
 theorem copy_ew [Labels] {st m : MachineData} {dst src : BitVec 64} {nd ns : Nat}
     {rs : List (BitVec 64 × Nat)} {S : SState} {od os : Nat}
-    (hm : Match (Env.ofMachine st ((dst, nd) :: (src, ns) :: rs)) S m) (hle : od + 16 ≤ nd)
+    (hm : Match (Env.ofMachine st ((dst, nd) :: (src, ns) :: rs)) S m) (hle : od + 24 ≤ nd)
     (h0 : ∀ i < 8, findWrite 0 (od + i) S.mem = some (.load 1 os 8, i))
-    (h1 : ∀ i < 8, findWrite 0 (od + 8 + i) S.mem = some (.load 1 (os + 8) 8, i)) :
+    (h1 : ∀ i < 8, findWrite 0 (od + 8 + i) S.mem = some (.load 1 (os + 8) 8, i))
+    (h2 : ∀ i < 8, findWrite 0 (od + 16 + i) S.mem = some (.load 1 (os + 16) 8, i)) :
     NativeRustcVm.EWAt m.dmem (dst + BitVec.ofNat 64 od)
       (NativeRustcVm.ewOf st.dmem (src + BitVec.ofNat 64 os)) := by
   rw [NativeRustcVm.ewAt_iff]
   have w0 := Match.wordAt_write hm (r := 0) (b := dst) (sz := nd) rfl (by omega) h0
   have w1 := Match.wordAt_write hm (r := 0) (b := dst) (sz := nd) rfl (by omega) h1
-  simp only [Sym.eval, load8_eq, UInt64.ofBitVec_toBitVec, Env.ofMachine_mem0] at w0 w1
-  refine ⟨w0, ?_⟩
-  show NativeRustcVm.WordAt m.dmem (dst + BitVec.ofNat 64 od + BitVec.ofNat 64 8)
-    (NativeRustcVm.wordOf st.dmem (src + BitVec.ofNat 64 os + BitVec.ofNat 64 8))
-  rw [NativeRustcVm.addr_add, NativeRustcVm.addr_add]
-  exact w1
+  have w2 := Match.wordAt_write hm (r := 0) (b := dst) (sz := nd) rfl (by omega) h2
+  simp only [Sym.eval, load8_eq, UInt64.ofBitVec_toBitVec, Env.ofMachine_mem0] at w0 w1 w2
+  refine ⟨w0, ?_, ?_⟩
+  · show NativeRustcVm.WordAt m.dmem (dst + BitVec.ofNat 64 od + BitVec.ofNat 64 8)
+      (NativeRustcVm.wordOf st.dmem (src + BitVec.ofNat 64 os + BitVec.ofNat 64 8))
+    rw [NativeRustcVm.addr_add, NativeRustcVm.addr_add]
+    exact w1
+  · show NativeRustcVm.WordAt m.dmem (dst + BitVec.ofNat 64 od + BitVec.ofNat 64 16)
+      (NativeRustcVm.wordOf st.dmem (src + BitVec.ofNat 64 os + BitVec.ofNat 64 16))
+    rw [NativeRustcVm.addr_add, NativeRustcVm.addr_add]
+    exact w2
 
 theorem ult_iff {x : BitVec 64} {n : Nat} (hn : n < 2 ^ 64) :
     x.ult (BitVec.ofNat 64 n) = true ↔ x.toNat < n := by
@@ -290,9 +296,9 @@ theorem apart_sub {a b : BitVec 64} {n n' o o' j j' : Nat} (h : Apart a n b n') 
 /-- **The elements copied so far, and `c` more**: the first `i` elements at `o`, kept where a block
 wrote elsewhere, and the next `c` written. -/
 theorem copied_step {d d' : Mem 64} {o : BitVec 64} {xs : List NativeVm.Model.EW} {i c : Nat}
-    (hnw : NoWrap o (16 * xs.length)) (hc : NativeRustcVm.EWsAt d o (xs.take i))
-    (hsame : ∀ p, ¬InRange (o + BitVec.ofNat 64 (16 * i)) (16 * c) p → d'.get? p = d.get? p)
-    (hnew : NativeRustcVm.EWsAt d' (o + BitVec.ofNat 64 (16 * i)) ((xs.drop i).take c))
+    (hnw : NoWrap o (24 * xs.length)) (hc : NativeRustcVm.EWsAt d o (xs.take i))
+    (hsame : ∀ p, ¬InRange (o + BitVec.ofNat 64 (24 * i)) (24 * c) p → d'.get? p = d.get? p)
+    (hnew : NativeRustcVm.EWsAt d' (o + BitVec.ofNat 64 (24 * i)) ((xs.drop i).take c))
     (hic : i + c ≤ xs.length) (hc0 : 0 < c) : NativeRustcVm.EWsAt d' o (xs.take (i + c)) := by
   rw [List.take_add, NativeRustcVm.ewsAt_append, List.length_take, Nat.min_eq_left (by omega)]
   refine ⟨Arrays.bytesAt_congr hc fun j hj ↦ hsame _ fun h ↦ ?_, hnew⟩

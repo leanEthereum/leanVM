@@ -25,7 +25,7 @@ variable (a : NativeRustcVm.Region) (q : BitVec 64) (rows : RowsW) (m0 : Machine
 structure Fd (P : BitVec 64) (k : Nat) : Prop where
   g : Geo a q rows m0
   hk : k < rows.positions.size
-  hn : rows.positions.size ≤ 230
+  hn : rows.positions.size ≤ 226
   hW : rows.zeros + rows.row ≤ 64
   hlen : rows.bytes.length = 8 * rows.row * rows.positions.size
   hB : NativeRustcVm.BytesAt m0.dmem P rows.bytes
@@ -54,12 +54,12 @@ public section
 variable (a : NativeRustcVm.Region) (q : BitVec 64) (rows : RowsW) (m0 : MachineData)
 variable {a q rows m0} {P : BitVec 64} {k : Nat}
 
-theorem Fd.len_le (fd : Fd a q rows m0 P k) : rows.bytes.length ≤ 117760 := by
+theorem Fd.len_le (fd : Fd a q rows m0 P k) : rows.bytes.length ≤ 115712 := by
   rw [fd.hlen]
   have : rows.zeros + rows.row ≤ 64 := fd.hW
-  calc 8 * rows.row * rows.positions.size ≤ 8 * 64 * 230 :=
+  calc 8 * rows.row * rows.positions.size ≤ 8 * 64 * 226 :=
         Nat.mul_le_mul (Nat.mul_le_mul_left 8 (by omega)) fd.hn
-    _ = 117760 := rfl
+    _ = 115712 := rfl
 
 /-- **The row's word `j`**: not wrapping, apart from the output, the proof's bytes' word. -/
 theorem rowW (fd : Fd a q rows m0 P k) {d : MachineData} (hc : Cm m0 d) {j : Nat}

@@ -3,6 +3,7 @@ module
 public import NativeVm.Model.Whir
 public import NativeRustcVm.Whir.Rep
 public import NativeRustcVm.Arrays.ReadLemmas
+import NativeRustcVm.Transcript.Frame
 
 /-!
 # `induced_weight` as `whir.rs` computes it
@@ -27,10 +28,11 @@ def indFactor (c : EW) (v : UInt64) : EW := 1 + EW.scale (1 ^^^ v) c
 def indProd (point : Array EW) (what : Array UInt64) (w : EW) (t : Nat) : EW :=
   ((point.toList.zip what.toList).take t).foldl (fun p cv ↦ p * indFactor cv.1 cv.2) w
 
-/-- The sum over the first `j` queries. -/
-def indTot (mu : Nat) (queries : Array UInt64) (weights point : Array EW) (j : Nat) : EW :=
-  ((weights.toList.zip queries.toList).take j).foldl (fun total wq ↦
-    total + indProd point (subspaceAt mu wq.2) wq.1 (min point.size (subspaceAt mu wq.2).size)) 0
+/-- The weighted sum and the next power after the first `j` queries. -/
+def indTot (mu : Nat) (queries : Array UInt64) (lambda : EW) (point : Array EW) (j : Nat) : EW × EW :=
+  (queries.toList.take j).foldl (fun (acc : EW × EW) q ↦
+    let what := subspaceAt mu q
+    (acc.1 + indProd point what acc.2 (min point.size what.size), acc.2 * lambda)) (0, 1)
 
 end
 
@@ -38,9 +40,10 @@ public section
 
 /-- The factor as the code computes it. -/
 theorem indFactor_eq (c : EW) (v : UInt64) :
-    indFactor c v = ⟨kmul (1 ^^^ v) c.c0 ^^^ 1, kmul (1 ^^^ v) c.c1⟩ := by
-  show (⟨1 ^^^ kmul (1 ^^^ v) c.c0, 0 ^^^ kmul (1 ^^^ v) c.c1⟩ : EW) = _
-  rw [UInt64.xor_comm 1, UInt64.zero_xor]
+    indFactor c v = ⟨kmul (1 ^^^ v) c.c0 ^^^ 1, kmul (1 ^^^ v) c.c1, kmul (1 ^^^ v) c.c2⟩ := by
+  show (⟨1 ^^^ kmul (1 ^^^ v) c.c0, 0 ^^^ kmul (1 ^^^ v) c.c1,
+    0 ^^^ kmul (1 ^^^ v) c.c2⟩ : EW) = _
+  rw [UInt64.xor_comm 1, UInt64.zero_xor, UInt64.zero_xor]
 
 theorem indProd_zero (point : Array EW) (what : Array UInt64) (w : EW) :
     indProd point what w 0 = w := by
@@ -60,47 +63,48 @@ theorem indProd_full (point : Array EW) (what : Array UInt64) (w : EW) :
   rw [indProd, List.take_of_length_le (by simp), ← Array.foldl_toList, Array.toList_zip]
   rfl
 
-theorem indTot_zero (mu : Nat) (queries : Array UInt64) (weights point : Array EW) :
-    indTot mu queries weights point 0 = 0 := by
-  simp [indTot]
+theorem indTot_zero (mu : Nat) (queries : Array UInt64) (lambda : EW) (point : Array EW) :
+    indTot mu queries lambda point 0 = (0, 1) := rfl
 
-theorem indTot_succ (mu : Nat) (queries : Array UInt64) (weights point : Array EW) {j : Nat}
-    (h1 : j < weights.size) (h2 : j < queries.size) :
-    indTot mu queries weights point (j + 1) = indTot mu queries weights point j +
-      indProd point (subspaceAt mu queries[j]) weights[j]
-        (min point.size (subspaceAt mu queries[j]).size) := by
+theorem indTot_succ (mu : Nat) (queries : Array UInt64) (lambda : EW) (point : Array EW) {j : Nat}
+    (hj : j < queries.size) :
+    indTot mu queries lambda point (j + 1) =
+      let acc := indTot mu queries lambda point j
+      let what := subspaceAt mu queries[j]
+      (acc.1 + indProd point what acc.2 (min point.size what.size), acc.2 * lambda) := by
   rw [indTot, indTot, List.take_add_one, List.foldl_append]
-  simp [h1, h2]
+  simp [hj]
 
-/-- **`inducedWeight`** is the sum over the queries the weights and the queries both have. -/
-theorem inducedWeight_eq (mu : Nat) (queries : Array UInt64) (weights point : Array EW) :
-    inducedWeight mu queries weights point =
-      indTot mu queries weights point (min weights.size queries.size) := by
-  rw [inducedWeight, indTot, List.take_of_length_le (by simp), ← Array.foldl_toList,
-    Array.toList_zip]
-  congr 1
-  funext total wq
-  rw [← indProd_full]
+/-- `inducedWeight` is the weighted sum after all queries. -/
+theorem inducedWeight_eq (mu : Nat) (queries : Array UInt64) (lambda : EW) (point : Array EW) :
+    inducedWeight mu queries lambda point = (indTot mu queries lambda point queries.size).1 := by
+  simp only [inducedWeight, sumWithPowers, indTot, subspaceAt, indProd_full,
+    List.take_of_length_le (by simp : queries.toList.length ≤ queries.size)]
+  rw [← Array.foldl_toList]
 
-/-- The pairs of a table read back. -/
+/-- The pairs of a table read back at their two-word stride. -/
 theorem pairsOf_of_pairsAt {d : Mem 64} {p : BitVec 64} {ps : List (UInt64 × UInt64)}
     (h : PairsAt d p ps) : pairsOf d p ps.length = ps := by
-  have hb : ∀ ps : List (UInt64 × UInt64), (pairWords ps).flatMap wordBytes =
-      (ps.map fun q ↦ (⟨q.1, q.2⟩ : EW)).flatMap ewBytes := by
-    intro ps
-    induction ps with
-    | nil => rfl
-    | cons q qs ih =>
-      simp only [pairWords, List.flatMap_cons, List.map_cons] at ih ⊢
-      rw [← ih]
-      simp [ewBytes]
-  have he : EWsAt d p (ps.map fun q ↦ (⟨q.1, q.2⟩ : EW)) := by
-    unfold EWsAt; rw [← hb]; exact h
-  have := ewsOf_of_ewsAt he
-  rw [List.length_map] at this
-  rw [pairsOf, this, List.map_map]
-  conv => rhs; rw [← List.map_id ps]
-  rfl
+  have hp {p ps} (h : PairsAt d p ps) (i : Nat) (hi : i < ps.length) :
+      WordAt d (Transcript.off p (16 * i)) ps[i].1 ∧
+        WordAt d (Transcript.off p (16 * i + 8)) ps[i].2 := by
+    induction ps generalizing p i with
+    | nil => simp at hi
+    | cons x xs ih =>
+      have h' : WordsAt d p (x.1 :: x.2 :: pairWords xs) := h
+      rw [Transcript.wordsAt_cons, Transcript.wordsAt_cons, Transcript.off_off] at h'
+      rcases i with _ | i
+      · simpa only [Nat.mul_zero, Nat.zero_add, Transcript.off_zero, List.getElem_cons_zero]
+          using And.intro h'.1 h'.2.1
+      · obtain ⟨h0, h1⟩ := ih (p := Transcript.off p 16) h'.2.2 i (by simpa using hi)
+        simp only [Transcript.off_off] at h0 h1
+        rw [show 16 + 16 * i = 16 * (i + 1) by omega] at h0
+        rw [show 16 + (16 * i + 8) = 16 * (i + 1) + 8 by omega] at h1
+        exact ⟨h0, h1⟩
+  apply List.ext_getElem
+  · simp [pairsOf]
+  · intro i _ hi
+    simp [pairsOf, wordOf_of_wordAt (hp h i hi).1, wordOf_of_wordAt (hp h i hi).2]
 
 end
 

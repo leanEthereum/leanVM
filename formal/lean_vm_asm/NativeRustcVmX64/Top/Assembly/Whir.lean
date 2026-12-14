@@ -12,7 +12,6 @@ public import NativeRustcVmX64.Whir.SubspaceAtTable
 public import NativeRustcVmX64.Whir.SubspaceTable
 public import NativeRustcVmX64.Whir.EachRowOfFinalLevel.Spec
 public import NativeRustcVmX64.Whir.EachRowOfNextLevel.Spec
-public import NativeRustcVmX64.Whir.FoldRound
 public import NativeRustcVmX64.Whir.FoldRounds
 public import NativeRustcVmX64.Top.Assembly.Ring
 public import NativeRustcVmX64.Whir.BasisWEval
@@ -43,15 +42,15 @@ theorem sampleQueries :
     ∀ a s, Spec (label NativeRustcVmX64.Vm.SampleQueries.entryLabel) (SampleQueriesPre a s) (SampleQueriesPost a s) :=
   Whir.SampleQueries.sampleQueries_spec (placed_SampleQueries hP) (squeeze hP) (queryBits hP)
 
-theorem glueLevel : ∀ s, Spec (label NativeRustcVmX64.Vm.GlueLevel.entryLabel) (GlueLevelPre s) (GlueLevelPost s) :=
-  Whir.GlueLevel.glueLevel_spec (placed_GlueLevel hP) (ewMul hP) (ewSquare hP) (bufEW30Extend hP)
-    (bufU64x230Extend hP) (bufEW230Extend hP)
+theorem glueLevel : ∀ s p qs, Spec (label NativeRustcVmX64.Vm.GlueLevel.entryLabel)
+    (GlueLevelPre s p qs) (GlueLevelPost s p qs) :=
+  Whir.GlueLevel.glueLevel_spec (placed_GlueLevel hP) (ewMul hP) (ewSquare hP)
 
 theorem lanesOf : Spec (label NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost :=
   Whir.LanesOf.lanesOf_spec (placed_LanesOf hP)
 
 theorem foldRow : Spec (label NativeRustcVmX64.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost :=
-  Whir.FoldRow.foldRow_spec (placed_FoldRow hP) (kmul hP) (ewMul hP)
+  Whir.FoldRow.foldRow_spec (placed_FoldRow hP) (ewMul hP)
 
 theorem novelEval : Spec (label NativeRustcVmX64.Vm.NovelEval.entryLabel) NovelEvalPre NovelEvalPost :=
   Whir.NovelEval.novelEval_spec (placed_NovelEval hP) (kmul hP) (memset hP)
@@ -61,42 +60,38 @@ theorem subspaceAtTable : Spec (label NativeRustcVmX64.Vm.SubspaceAtTable.entryL
   Whir.SubspaceAtTable.subspaceAtTable_spec (placed_SubspaceAtTable hP) (kmul hP) (ksquare hP)
     (memset hP) (memcpy hP)
 
-theorem subspaceTable : Spec (label NativeRustcVmX64.Vm.SubspaceTable.entryLabel) SubspaceTablePre SubspaceTablePost :=
+theorem subspaceTable : Spec (label NativeRustcVmX64.Vm.SubspaceTable.entryLabel)
+    (fun m ↦ SubspaceTablePre m ∧ (reg m .rsi).toNat ≤ NativeRustcVm.Whir.stackCap) SubspaceTablePost :=
   Whir.SubspaceTable.subspaceTable_spec (placed_SubspaceTable hP) (kmul hP) (ksquare hP)
     (kinv hP) (memset hP) (memcpy hP)
 
-theorem eachRowFinal : ∀ a q rows, Spec (label NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel)
-    (EachRowFinalPre a q rows) (EachRowFinalPost rows) :=
-  fun a q rows ↦ Whir.EachRowOfFinalLevel.eachRowFinal_spec (placed_EachRowOfFinalLevel hP)
-    (subspaceTable hP) (memcpy hP) (memset hP) (lanesOf hP) (foldRow hP) (subspaceAtTable hP)
-    (novelEval hP) a q rows (rowsLeaf hP a q rows)
+theorem eachRowFinal : ∀ a q rows mu, Spec (label NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel)
+    (EachRowFinalPre a q rows mu) (EachRowFinalPost rows mu) :=
+  fun a q rows mu ↦ Whir.EachRowOfFinalLevel.eachRowFinal_spec (placed_EachRowOfFinalLevel hP)
+    (memset hP) (lanesOf hP) (foldRow hP) (subspaceAtTable hP) (novelEval hP)
+    a q rows mu (rowsLeaf hP a q rows)
 
 theorem eachRowNext : ∀ a q rows, Spec (label NativeRustcVmX64.Vm.EachRowOfNextLevel.entryLabel)
     (EachRowNextPre a q rows) (EachRowNextPost rows) :=
   fun a q rows ↦ Whir.EachRowOfNextLevel.eachRowNext_spec (placed_EachRowOfNextLevel hP)
-    (subspaceTable hP) (memcpy hP) (memset hP) (lanesOf hP) (foldRow hP) (subspaceAtTable hP)
-    (novelEval hP) (kmul hP) (ewMul hP) a q rows (rowsLeaf hP a q rows)
-
-theorem foldRound :
-    ∀ a s w, Spec (label NativeRustcVmX64.Vm.FoldRound.entryLabel) (FoldRoundPre a s w) (FoldRoundPost a s w) :=
-  Whir.FoldRound.foldRound_spec (placed_FoldRound hP) (readScalar hP) (grind hP) (squeeze hP)
-    (ewMul hP) (ewSquare hP)
+    (memset hP) (lanesOf hP) (foldRow hP) (ewMul hP) a q rows (rowsLeaf hP a q rows)
 
 theorem foldRounds :
     ∀ a s w, Spec (label NativeRustcVmX64.Vm.FoldRounds.entryLabel) (FoldRoundsPre a s w) (FoldRoundsPost a s w) :=
-  Whir.FoldRounds.foldRounds_spec (placed_FoldRounds hP) (foldRound hP)
+  Whir.FoldRounds.foldRounds_spec (placed_FoldRounds hP) (sumcheckPlain hP)
 
 theorem basisWEval :
     ∀ ba b, Spec (label NativeRustcVmX64.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba b) (BasisWEvalPost b) :=
   Whir.BasisWEval.basisWEval_spec (placed_BasisWEval hP) (layoutWPlacement hP)
     (ringClaimWeight hP) (columnWeight hP) (eqEval hP) (ewMul hP)
 
-theorem inducedWeight : Spec (label NativeRustcVmX64.Vm.InducedWeight.entryLabel) InducedWeightPre InducedWeightPost :=
+theorem inducedWeight : Spec (label NativeRustcVmX64.Vm.InducedWeight.entryLabel)
+    (fun m ↦ InducedWeightPre m ∧ (reg m .rsi).toNat ≤ NativeRustcVm.Whir.stackCap) InducedWeightPost :=
   Whir.InducedWeight.inducedWeight_spec (placed_InducedWeight hP) (subspaceTable hP)
     (subspaceAtTable hP) (kmul hP) (ewMul hP) (memcpy hP)
 
 theorem gluedEval : ∀ g, Spec (label NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g) :=
-  Whir.GluedEval.gluedEval_spec (placed_GluedEval hP) (eqEval hP) (inducedWeight hP)
+  Whir.GluedEval.gluedEval_spec (placed_GluedEval hP) (eqEval hP) (inducedWeight hP) (ewMul hP) (ewSquare hP)
 
 end
 

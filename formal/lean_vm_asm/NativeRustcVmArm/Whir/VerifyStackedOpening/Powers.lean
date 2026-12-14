@@ -27,50 +27,64 @@ abbrev cntOf (layout : LayoutW) (cs : Array ColumnClaimW) : Nat := placedOf layo
 abbrev scalesOf (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW) : Array EW :=
   powers (sq s).1 (cntOf layout cs)
 
-/-- **From the scales to the ladder**: the frame, the `TState` after the squeeze, the frame's
-words, the scales' count and the scales, the layout and the ring switch's output in X22, X24, the
-scales in X23 (their count in X25). -/
-structure Common [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+/-- The caller arguments saved before the first weighted product. -/
+abbrev savedArgs (m0 : MachineData) : List (Nat × UInt64) :=
+  [(8, m0.regs.X0), (16, m0.regs.X3), (24, m0.regs.X4), (32, m0.regs.X5),
+    (40, m0.regs.X6), (48, m0.regs.X2)]
+
+/-- The powers and the transcript after batching. -/
+structure Batch [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
     (m0 st : MachineData) : Prop where
   fr : VFr m0 st
   ts : TStateAt st.dmem (tA m0) a (sq s).2
-  fw : FW st.dmem m0 [(16, m0.regs.X0), (24, m0.regs.X4), (32, m0.regs.X5), (40, m0.regs.X6),
-    (48, m0.regs.X2)]
   scw : NativeRustcVm.WordAt st.dmem (scA m0) (cntOf layout cs).toUInt64
   scs : NativeRustcVm.EWsAt st.dmem (scA m0 + BitVec.ofNat 64 8) (scalesOf s layout cs).toList
-  x22 : st.regs.getXReg .X22 = m0.regs.X1
-  x23 : (st.regs.getXReg .X23).toBitVec = scA m0 + BitVec.ofNat 64 8
-  x24 : st.regs.getXReg .X24 = m0.regs.X3
-  x25 : st.regs.getXReg .X25 = (cntOf layout cs).toUInt64
 
-/-- **The target's loop head**, before claim `i`: the claim in X28, the bytes left in X29, the
-layout's placements in X20, the next scale in X19, the scales' end in X21, the target's terms so
-far in X27, X26. -/
-structure Tgt [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
-    (cs : Array ColumnClaimW) (value : EW) (m0 : MachineData) (i : Nat) (st : MachineData) :
-    Prop where
-  com : Common a s layout cs m0 st
-  hi : i < cs.size
-  x28 : (st.regs.getXReg .X28).toBitVec = m0.regs.X5.toBitVec + BitVec.ofNat 64 (8 + 608 * i)
-  x29 : st.regs.getXReg .X29 = (608 * (cs.size - i)).toUInt64
-  x20 : (st.regs.getXReg .X20).toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 128
-  x19 : (st.regs.getXReg .X19).toBitVec =
-    scA m0 + BitVec.ofNat 64 (8 + 16 * (1 + placedOf layout cs i))
-  x21 : (st.regs.getXReg .X21).toBitVec = scA m0 + BitVec.ofNat 64 (8 + 16 * cntOf layout cs)
-  acc : (⟨st.regs.getXReg .X27, st.regs.getXReg .X26⟩ : EW) =
-    dotL ((scalesOf s layout cs).toList.take (1 + placedOf layout cs i))
+/-- The common data kept during the accumulation. -/
+structure Common [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW)
+    (m0 st : MachineData) : Prop extends Batch a s layout cs m0 st where
+  fw : FW st.dmem m0 (savedArgs m0)
+  x23 : st.regs.getXReg .X23 = m0.regs.X1
+  x20 : (st.regs.getXReg .X20).toBitVec = scA m0 + BitVec.ofNat 64 8
+  x26 : st.regs.getXReg .X26 = (cntOf layout cs).toUInt64
+
+/-- A scale or the one-past-end pointer, in the loop and the OOD tail. -/
+abbrev scaleAddr (m0 : MachineData) (i : Nat) : BitVec 64 := scA m0 + BitVec.ofNat 64 (8 + 24 * i)
+
+abbrev scaleAt (s : TState) (layout : LayoutW) (cs : Array ColumnClaimW) (i : Nat) : EW :=
+  (scalesOf s layout cs).getD i 0
+
+/-- The weighted value of the ring target and the first i column claims. -/
+abbrev accOf (s : TState) (layout : LayoutW) (target : EW) (cs : Array ColumnClaimW) (value : EW)
+    (i : Nat) : EW := dotL ((scalesOf s layout cs).toList.take (1 + placedOf layout cs i))
       ((valsOf layout target cs value).take (1 + placedOf layout cs i))
 
-/-- **At `b26`**: every claim's term added. -/
-structure AtB26 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
-    (cs : Array ColumnClaimW) (value : EW) (m0 st : MachineData) : Prop where
+/-- The three limbs of the accumulator. -/
+abbrev accReg (st : MachineData) : EW :=
+  ⟨st.regs.getXReg .X29, st.regs.getXReg .X24, st.regs.getXReg .X19⟩
+
+/-- The target computation after the first i column claims. -/
+structure Acc [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+    (cs : Array ColumnClaimW) (value : EW) (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   com : Common a s layout cs m0 st
-  x19 : (st.regs.getXReg .X19).toBitVec =
-    scA m0 + BitVec.ofNat 64 (8 + 16 * (1 + placedOf layout cs cs.size))
-  x21 : (st.regs.getXReg .X21).toBitVec = scA m0 + BitVec.ofNat 64 (8 + 16 * cntOf layout cs)
-  acc : (⟨st.regs.getXReg .X27, st.regs.getXReg .X26⟩ : EW) =
-    dotL ((scalesOf s layout cs).toList.take (1 + placedOf layout cs cs.size))
-      ((valsOf layout target cs value).take (1 + placedOf layout cs cs.size))
+  x27 : (st.regs.getXReg .X27).toBitVec = scaleAddr m0 (1 + placedOf layout cs i)
+  x21 : (st.regs.getXReg .X21).toBitVec = scaleAddr m0 (cntOf layout cs)
+  acc : accReg st = accOf s layout target cs value i
+  accAt : NativeRustcVm.EWAt st.dmem (loc m0 80) (accOf s layout target cs value i)
+
+/-- The accumulation loop at its head, before claim i. -/
+structure Tgt [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+    (cs : Array ColumnClaimW) (value : EW) (m0 : MachineData) (i : Nat) (st : MachineData) : Prop
+    extends Acc a s layout target cs value m0 i st where
+  hi : i < cs.size
+  x28 : (st.regs.getXReg .X28).toBitVec = m0.regs.X5.toBitVec + BitVec.ofNat 64 (8 + 904 * i)
+  x25 : st.regs.getXReg .X25 = (904 * (cs.size - i)).toUInt64
+  x22 : (st.regs.getXReg .X22).toBitVec = m0.regs.X1.toBitVec + BitVec.ofNat 64 128
+
+/-- The column accumulation is complete; the last scale is for the OOD claim. -/
+abbrev AtB27 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+    (cs : Array ColumnClaimW) (value : EW) (m0 st : MachineData) : Prop :=
+  Acc a s layout target cs value m0 cs.size st
 
 end
 
@@ -94,51 +108,85 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {ta
   {coefficients point slices : Array EW} {cs : Array ColumnClaimW} {z : Array EW} {value : EW}
   {m0 : MachineData}
 
-/-- `Common` across a block without writes keeping X22 to X25. -/
+omit [Labels] in
+theorem cnt_bounds (hcs : cs.size ≤ 160) : 2 ≤ cntOf layout cs ∧ cntOf layout cs ≤ 162 := by
+  have := (placedOf_le_self (layout := layout) (cs := cs) cs.size).trans hcs
+  unfold cntOf; omega
+
+/-- Powers and their count are unchanged by a write to the frame or below it. -/
+theorem Batch.keep {st st' : MachineData} (hb : Batch a s layout cs m0 st)
+    (h : Parts a s layout target coefficients point slices cs z value m0) (hf' : VFr m0 st')
+    {N' : Nat} (hle : 560 + N' ≤ verifyStackedOpeningStack)
+    (hs : SameOutside st.dmem st'.dmem fun q ↦ InRange (stackBelow st N') N' q ∨
+      InRange (base m0 560) 560 q) (hk : NativeRustcVm.Transcript.Keeps st.dmem st'.dmem) :
+    Batch a s layout cs m0 st' := by
+  have hbnd := cnt_bounds (layout := layout) h.cl.len_le
+  have hscb : scalesBytes = 3896 := rfl
+  refine ⟨hf', hb.ts.frame hk (fun q hq ↦ ?_) hs, ?_, ?_⟩
+  · rcases hq with hq | hq
+    · have htok := h.ctx.tstateOk hb.fr hle
+      have hN := h.hN
+      have hn : NoWrap (stackBelow st N') N' := by
+        rw [stackBelow_eq hb.fr.sp (by omega)]
+        exact NativeRustcVm.NoWrap.mono (base_noWrap (m0 := m0) (F := 560 + N') (by omega)) (by omega)
+      exact ⟨fun ht ↦ NativeRustcVm.Apart.not_inRange htok.1 h.ts.footprint.1.2 hn ht hq,
+        fun hd ↦ NativeRustcVm.Apart.not_inRange htok.2.1 h.ts.footprint.2.1.2 hn hd hq⟩
+    · exact h.frame_not_t hq
+  · have := h.sc_keep hb.fr hle (o := 0) (bs := NativeRustcVm.wordBytes (cntOf layout cs).toUInt64)
+      hs (by rw [NativeRustcVm.length_wordBytes, hscb]; decide)
+      (by rw [NativeRustcVm.length_wordBytes]; decide)
+      (by rw [NativeRustcVm.addr_add_zero]; exact hb.scw)
+    rwa [NativeRustcVm.addr_add_zero] at this
+  · exact h.sc_keep hb.fr hle (o := 8) hs
+      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, size_scalesOf, hscb]; omega)
+      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, size_scalesOf]; omega) hb.scs
+
+/-- Read the i-th power. -/
+theorem Batch.scale {st : MachineData} (hb : Batch a s layout cs m0 st) {i : Nat}
+    (hi : i < cntOf layout cs) : NativeRustcVm.EWAt st.dmem (scaleAddr m0 i) (scaleAt s layout cs i) := by
+  have hlist : i < (scalesOf s layout cs).toList.length := by simpa [size_scalesOf] using hi
+  have harray : i < (scalesOf s layout cs).size := by simpa [size_scalesOf] using hi
+  have he := NativeRustcVm.ewsAt_getElem hb.scs hlist
+  rw [NativeRustcVm.addr_add_add] at he
+  simp only [scaleAt, Array.getD, harray, ↓reduceDIte]
+  rwa [Array.getElem_toList] at he
+
+abbrev commonRegs : List XReg := [.X20, .X23, .X26]
+
+/-- Keep the batching inputs across a step preserving the argument slots and registers. -/
+theorem Common.keep {st st' : MachineData} (hc : Common a s layout cs m0 st)
+    (hb : Batch a s layout cs m0 st') (hw : FW st'.dmem m0 (savedArgs m0))
+    (hk : ∀ r ∈ commonRegs, st'.regs.getXReg r = st.regs.getXReg r) :
+    Common a s layout cs m0 st' :=
+  ⟨hb, hw, (hk .X23 (by simp [commonRegs])).trans hc.x23,
+    (hk .X20 (by simp [commonRegs])) ▸ hc.x20, (hk .X26 (by simp [commonRegs])).trans hc.x26⟩
+
+/-- Keep the batching inputs across a read-only block. -/
 theorem Common.same {st st' : MachineData} (hc : Common a s layout cs m0 st) (hf : VFr m0 st')
     (hd : st'.dmem = st.dmem)
-    (hk : ∀ r ∈ [XReg.X22, .X23, .X24, .X25], st'.regs.getXReg r = st.regs.getXReg r) :
+    (hk : ∀ r ∈ commonRegs, st'.regs.getXReg r = st.regs.getXReg r) :
     Common a s layout cs m0 st' :=
-  ⟨hf, hd ▸ hc.ts, hd ▸ hc.fw, hd ▸ hc.scw, hd ▸ hc.scs, (hk .X22 (by simp)).trans hc.x22,
-    (hk .X23 (by simp)) ▸ hc.x23, (hk .X24 (by simp)).trans hc.x24,
-    (hk .X25 (by simp)).trans hc.x25⟩
+  hc.keep ⟨hf, hd ▸ hc.ts, hd ▸ hc.scw, hd ▸ hc.scs⟩ (hd ▸ hc.fw) hk
 
-/-- `Common` across a block without writes from an environment of the state. -/
-theorem Common.blk {rs : List (BitVec 64 × Nat)} {S S' : SState} {st st' : MachineData}
-    (hc : Common a s layout cs m0 st) (hm : Match (Env.ofMachine st rs) S st)
-    (hm' : Match (Env.ofMachine st rs) S' st') (hwf : (Env.ofMachine st rs).WF)
-    (hmem : S'.mem = []) (hsp : S'.sp = S.sp)
-    (hk : ∀ r ∈ [XReg.X22, .X23, .X24, .X25], S'.reg r = some (.reg r)) :
-    Common a s layout cs m0 st' :=
-  hc.same (Fr.ofBlock hc.fr hm hm' hwf rfl hmem hsp (by simp)) (hm'.dmem_eq hwf hmem)
-    fun r hr ↦ (rv hm' (hk r hr)).trans rfl
-
-/-- `Common` across a call writing its stack only. -/
+/-- Keep the batching inputs through a multiplication in scratch. -/
 theorem Common.call (h : Parts a s layout target coefficients point slices cs z value m0)
-    {st st' : MachineData} (hc : Common a s layout cs m0 st) (hf' : VFr m0 st') {N' : Nat}
-    (hle : 512 + N' ≤ verifyStackedOpeningStack)
-    (hs : SameOutside st.dmem st'.dmem (InRange (stackBelow st N') N'))
-    (hk : NativeRustcVm.Transcript.Keeps st.dmem st'.dmem)
+    {st st' : MachineData} (hc : Common a s layout cs m0 st) (hf' : VFr m0 st') {o : Nat}
+    (ho : o + 24 ≤ 560) (hoa : 56 ≤ o)
+    (hs : SameOutside st.dmem st'.dmem (fun q ↦ InRange (stackBelow st ewMulStack) ewMulStack q ∨
+      InRange (loc m0 o) 24 q)) (hk : NativeRustcVm.Transcript.Keeps st.dmem st'.dmem)
     (hcs : ∀ r, calleeSaved r = true → st'.regs.getXReg r = st.regs.getXReg r) :
     Common a s layout cs m0 st' := by
-  have hP : placedOf layout cs cs.size ≤ 160 := (placedOf_le_self _).trans h.cl.len_le
-  have hscb : scalesBytes = 2600 := rfl
-  refine ⟨hf', h.ts_call hc.fr hle hc.ts hk (NativeRustcVm.SameOutside.mono hs fun q hq ↦ .inl hq),
-    fw_call h hc.fr hle (NativeRustcVm.SameOutside.mono hs fun q hq ↦ .inl hq) (by simp) hc.fw,
-    ?_, ?_, (hcs .X22 rfl).trans hc.x22, (hcs .X23 rfl) ▸ hc.x23, (hcs .X24 rfl).trans hc.x24,
-    (hcs .X25 rfl).trans hc.x25⟩
-  · have := h.sc_keep hc.fr hle (o := 0) (bs := NativeRustcVm.wordBytes (cntOf layout cs).toUInt64)
-      (NativeRustcVm.SameOutside.mono hs fun q hq ↦ .inl hq)
-      (by rw [NativeRustcVm.length_wordBytes, hscb]; omega)
-      (by rw [NativeRustcVm.length_wordBytes]; omega)
-      (by rw [NativeRustcVm.addr_add_zero]; exact hc.scw)
-    rwa [NativeRustcVm.addr_add_zero] at this
-  · exact h.sc_keep hc.fr hle (o := 8) (NativeRustcVm.SameOutside.mono hs fun q hq ↦ .inl hq)
-      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, size_scalesOf, hscb]; unfold cntOf
-          omega)
-      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, size_scalesOf]; unfold cntOf
-          omega)
-      hc.scs
+  have hle : 560 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  refine hc.keep (hc.toBatch.keep h hf' hle (NativeRustcVm.SameOutside.mono hs fun _ hq ↦
+    hq.elim .inl (fun hq ↦ .inr (NativeRustcVm.InRange.of_sub hq (base_noWrap (by have := h.hS; omega)) ho))) hk)
+    (fun p v hp ↦ ?_) (fun r hr ↦ hcs _ (by
+      simp only [commonRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl | rfl <;> rfl))
+  have hp8 : p + 8 ≤ 56 := by simp [savedArgs] at hp; rcases hp with h | h | h | h | h | h <;> omega
+  exact Fr.bytes_keep hc.fr h.hN h.ctx.frame_outs hle ho
+    (NativeRustcVm.SameOutside.mono hs fun _ hr ↦ hr.elim .inl (fun hq ↦ .inr (.inl hq)))
+    (by rw [NativeRustcVm.length_wordBytes]; omega)
+    (.inl (by rw [NativeRustcVm.length_wordBytes]; omega)) (hc.fw p v hp)
 
 end
 

@@ -46,16 +46,16 @@ structure ColHead (m0 : MachineData) (ws : Array EW) (x z : Nat) (st : MachineDa
   ctx : Ctx m0 st
   x_lt : x < 5
   z_lt : z < 64
-  r15 : reg st .r15 = gA m0
+  rbp : reg st .rbp = gA m0
   rbx : reg st .rbx = oA m0
-  rax : reg st .rax = BitVec.ofNat 64 (16 * z)
+  rax : reg st .rax = BitVec.ofNat 64 (24 * z)
   g : ElemsAt st.dmem (gA m0) (gF ws) 1600
   c : ElemsAt st.dmem (cA m0) (cF ws) (64 * x + z)
 
 /-- **The columns complete**. -/
 structure CDone (m0 : MachineData) (ws : Array EW) (st : MachineData) : Prop where
   ctx : Ctx m0 st
-  r15 : reg st .r15 = gA m0
+  rbp : reg st .rbp = gA m0
   rbx : reg st .rbx = oA m0
   g : ElemsAt st.dmem (gA m0) (gF ws) 1600
   c : ElemsAt st.dmem (cA m0) (cF ws) 320
@@ -103,7 +103,7 @@ private theorem zero_next {x : Nat} (hx : x < 5) : zeroOff x + (zB x).length = c
 
 /-- Column `x`'s loop run from its state. -/
 theorem col_exec {x : Nat} (hx : x < 5) : ∃ S, exec (colB x) (colS x) = some (S,
-    .cond (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 16) (.reg .rax)) (.lit 1024)).not (colL x)) ∧
+    .cond (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 24) (.reg .rax)) (.lit 1536)).not (colL x)) ∧
     colOk x S = true := by
   obtain ⟨h0, h1, h2, h3, h4⟩ := ok_cols
   have key : ∀ {b : List Directive} {e : Exit},
@@ -121,9 +121,9 @@ theorem col_exec {x : Nat} (hx : x < 5) : ∃ S, exec (colB x) (colS x) = some (
 
 /-- The zeroing block run. -/
 theorem z_exec {x : Nat} (hx : x < 5) : ∃ S, exec (zB x) regsS = some (S, .fall) ∧
-    (regOk S && atoms S [.r12, .r14, .r15, .rbx] && S.reg .rax == some (.lit 0)) = true := by
+    (regOk S && atoms S [.r12, .r14, .rbp, .rbx] && S.reg .rax == some (.lit 0)) = true := by
   have key : ∀ b ∈ [b5, b7, b9, b11, b13], ∃ S, exec b regsS = some (S, .fall) ∧
-      (regOk S && atoms S [.r12, .r14, .r15, .rbx] && S.reg .rax == some (.lit 0)) = true := by
+      (regOk S && atoms S [.r12, .r14, .rbp, .rbx] && S.reg .rax == some (.lit 0)) = true := by
     intro b hb
     have h := ok_zero b hb
     cases he : exec b regsS with
@@ -137,9 +137,9 @@ theorem z_exec {x : Nat} (hx : x < 5) : ∃ S, exec (zB x) regsS = some (S, .fal
 
 /-- The sum chain's value. -/
 theorem treeS_eval [Labels] (env : Env) (x d : Nat) :
-    (treeS x d).eval env = (((env.load 0 (1024 * x + 5120 + d) 8 ^^^ env.load 0 (1024 * x + d) 8) ^^^
-      env.load 0 (1024 * x + 10240 + d) 8) ^^^ env.load 0 (1024 * x + 15360 + d) 8) ^^^
-        env.load 0 (1024 * x + 20480 + d) 8 := by
+    (treeS x d).eval env = (((env.load 0 (1536 * x + 7680 + d) 8 ^^^ env.load 0 (1536 * x + d) 8) ^^^
+      env.load 0 (1536 * x + 15360 + d) 8) ^^^ env.load 0 (1536 * x + 23040 + d) 8) ^^^
+        env.load 0 (1536 * x + 30720 + d) 8 := by
   simp [treeS, Sym.eval, BinOp.apply]
 
 variable [Host] {k : Nat}
@@ -147,7 +147,7 @@ variable [Host] {k : Nat}
 /-- **The zeroing block** before column `x`. -/
 theorem col_zero (hp : Placed code k) (h : PreOk m0 ws) {x : Nat} (hx : x < 5) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + zeroOff x)) (hc : Ctx m0 st.data)
-    (hr15 : reg st.data .r15 = gA m0) (hrbx : reg st.data .rbx = oA m0)
+    (hrbp : reg st.data .rbp = gA m0) (hrbx : reg st.data .rbx = oA m0)
     (hg : ElemsAt st.data.dmem (gA m0) (gF ws) 1600)
     (hcol : ElemsAt st.data.dmem (cA m0) (cF ws) (64 * x)) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + colOff x) ∧
@@ -161,7 +161,7 @@ theorem col_zero (hp : Placed code k) (h : PreOk m0 ws) {x : Nat} (hx : x < 5) {
   simp only [PcOk] at hpc'
   exact .done _ ⟨hpc'.trans (by rw [Nat.add_assoc, zero_next hx]),
     hc.of_regs h hm' hreg (atoms_eq hm' hat (by simp)) (atoms_eq hm' hat (by simp)), hx, by decide,
-    (atoms_eq hm' hat (by simp)).trans hr15, (atoms_eq hm' hat (by simp)).trans hrbx,
+    (atoms_eq hm' hat (by simp)).trans hrbp, (atoms_eq hm' hat (by simp)).trans hrbx,
     hm'.regs .rax _ hrax, hd ▸ hg, by rw [hd]; exact hcol⟩
 
 /-- **A turn of column `x`'s loop**. -/
@@ -169,7 +169,7 @@ theorem col_step (hp : Placed code k) (h : PreOk m0 ws) {x z : Nat} {st : Machin
     (hpc : st.pc = Host.addrOf (k + colOff x)) (hI : ColHead m0 ws x z st.data) :
     Eventually (step1 Host.exe) (fun s' ↦ (z + 1 < 64 ∧ s'.pc = Host.addrOf (k + colOff x) ∧
       ColHead m0 ws x (z + 1) s'.data) ∨ (z + 1 = 64 ∧ s'.pc = Host.addrOf (k + zeroOff (x + 1)) ∧
-      Ctx m0 s'.data ∧ reg s'.data .r15 = gA m0 ∧ reg s'.data .rbx = oA m0 ∧
+      Ctx m0 s'.data ∧ reg s'.data .rbp = gA m0 ∧ reg s'.data .rbx = oA m0 ∧
       ElemsAt s'.data.dmem (gA m0) (gF ws) 1600 ∧
       ElemsAt s'.data.dmem (cA m0) (cF ws) (64 * x + 64))) st := by
   have hx := hI.x_lt
@@ -177,32 +177,32 @@ theorem col_step (hp : Placed code k) (h : PreOk m0 ws) {x z : Nat} {st : Machin
   have hgn := h.gn
   have hcn := h.cn
   have hgc := h.gc
-  set gb := off (gA m0) (16 * z) with hgb
-  set ce := off (cA m0) (1024 * x + 16 * z) with hce
-  have hgbn : gb.toNat = (gA m0).toNat + 16 * z := toNat_off (by omega)
-  have hcen : ce.toNat = (cA m0).toNat + (1024 * x + 16 * z) := toNat_off (by omega)
+  set gb := off (gA m0) (24 * z) with hgb
+  set ce := off (cA m0) (1536 * x + 24 * z) with hce
+  have hgbn : gb.toNat = (gA m0).toNat + 24 * z := toNat_off (by omega)
+  have hcen : ce.toNat = (cA m0).toNat + (1536 * x + 24 * z) := toNat_off (by omega)
   obtain ⟨S, hS, hok⟩ := col_exec hx
-  have hwf : (Env.ofMachine st.data [(gb, 20496 + 1024 * x), (ce, 16)] (fun _ ↦ 0) 0).WF :=
+  have hwf : (Env.ofMachine st.data [(gb, 30744 + 1536 * x), (ce, 24)] (fun _ ↦ 0) 0).WF :=
     Env.wf_of ⟨⟨Mapped.keeps (mapped_off h.gM (by omega)) hI.ctx.frame.kept,
         by show gb.toNat + _ ≤ 2 ^ 64; omega⟩,
       ⟨Mapped.keeps (mapped_off h.cM (by omega)) hI.ctx.frame.kept,
-        by show ce.toNat + 16 ≤ 2 ^ 64; omega⟩, trivial⟩
-      (List.pairwise_pair.mpr (by show gb.toNat + _ ≤ ce.toNat ∨ ce.toNat + 16 ≤ gb.toNat; omega))
-  have hm : Match (Env.ofMachine st.data [(gb, 20496 + 1024 * x), (ce, 16)] (fun _ ↦ 0) 0) (colS x)
+        by show ce.toNat + 24 ≤ 2 ^ 64; omega⟩, trivial⟩
+      (List.pairwise_pair.mpr (by show gb.toNat + _ ≤ ce.toNat ∨ ce.toNat + 24 ≤ gb.toNat; omega))
+  have hm : Match (Env.ofMachine st.data [(gb, 30744 + 1536 * x), (ce, 24)] (fun _ ↦ 0) 0) (colS x)
       st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ trivial trivial trivial
       ⟨by
         simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-        rw [show st.data.regs.get64 .r15 = _ from hI.r15, show st.data.regs.get64 .rax = _ from hI.rax,
+        rw [show st.data.regs.get64 .rbp = _ from hI.rbp, show st.data.regs.get64 .rax = _ from hI.rax,
           show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
         rfl,
        by
         simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
         rw [show st.data.regs.get64 .r14 = _ from hI.ctx.r14,
           show st.data.regs.get64 .rax = _ from hI.rax,
-          show (Env.ofMachine st.data [(gb, 20496 + 1024 * x), (ce, 16)] (fun _ ↦ 0) 0).base 1 = ce
+          show (Env.ofMachine st.data [(gb, 30744 + 1536 * x), (ce, 24)] (fun _ ↦ 0) 0).base 1 = ce
             from rfl, hce, BitVec.ofInt_neg, BitVec.ofInt_natCast, ← BitVec.sub_eq_add_neg,
-          show 1024 * x + 16 * z = 16 * z + 1024 * x by omega, ← NativeRustcVm.Transcript.off_off,
+          show 1536 * x + 24 * z = 24 * z + 1536 * x by omega, ← NativeRustcVm.Transcript.off_off,
           off, off, BitVec.add_sub_cancel], trivial⟩
   refine exec_at (infix_of (colB_in_code hx) (colB_ne hx) hp) hS hwf nofun hpc hm
     fun st' hm' hpc' ↦ ?_
@@ -210,62 +210,67 @@ theorem col_step (hp : Placed code k) (h : PreOk m0 ws) {x z : Nat} {st : Machin
   simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq,
     List.mem_range] at hok
   obtain ⟨⟨⟨⟨hrsp, hat⟩, hrax⟩, hws⟩, hw⟩ := hok
-  have hso : NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange ce 16) :=
+  have hso : NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange ce 24) :=
     sameOutside_region hwf hm' (r := 1) rfl fun w hw' ↦ by
       have := hws w hw'
       exact ⟨this.1, Nat.zero_le _, this.2⟩
-  have hcec : ∀ q, NativeRustcVm.InRange ce 16 q → NativeRustcVm.InRange (cA m0) 5120 q :=
+  have hcec : ∀ q, NativeRustcVm.InRange ce 24 q → NativeRustcVm.InRange (cA m0) 7680 q :=
     fun q hq ↦ off_in (by unfold NativeRustcVm.NoWrap; omega) (by omega) hq
   have hf' : Frame m0 64 slots 8 st'.data :=
     Frame.keep hI.ctx.frame (hm'.kept hwf) (hm'.regs .rsp _ hrsp) hso
       (fun q hq ↦ not_frame h.st h.cn h.cS (le_refl _) (hcec q hq)) (frame_nw h)
-  have hreg : ∀ r ∈ [Reg64.r12, .r14, .r15, .rbx], reg st'.data r = reg st.data r :=
+  have hreg : ∀ r ∈ [Reg64.r12, .rbp, .r14, .rbx], reg st'.data r = reg st.data r :=
     fun r hr ↦ atoms_eq hm' hat hr
   have hctx : Ctx m0 st'.data :=
     ⟨hf', fun q hq ↦ by rw [hso q fun h' ↦ hq (Or.inr (Or.inl (hcec q h')))]; exact hI.ctx.same q hq,
       (hreg .r12 (by simp)).trans hI.ctx.r12, (hreg .r14 (by simp)).trans hI.ctx.r14⟩
   -- the element
-  have hld : ∀ y < 5, ∀ d < 2, (Env.ofMachine st.data [(gb, 20496 + 1024 * x), (ce, 16)]
-      (fun _ ↦ 0) 0).load 0 (1024 * x + 5120 * y + 8 * d) 8 =
-      (if d = 0 then (gF ws (64 * (x + 5 * y) + z)).c0 else (gF ws (64 * (x + 5 * y) + z)).c1).toBitVec := by
-    intro y hy d hd
+  let env := Env.ofMachine st.data [(gb, 30744 + 1536 * x), (ce, 24)] (fun _ ↦ 0) 0
+  let word (d : Nat) (v : EW) : UInt64 := if d = 0 then v.c0 else if d = 1 then v.c1 else v.c2
+  let v (y : Nat) := gF ws (64 * (x + 5 * y) + z)
+  have hld (y : Nat) (hy : y < 5) (d : Nat) (hd : d < 3) :
+      env.load 0 (1536 * x + 7680 * y + 8 * d) 8 = (word d (v y)).toBitVec := by
     have he := NativeRustcVm.ewAt_iff.mp (hI.g (64 * (x + 5 * y) + z) (by omega))
     refine load_of_wordAt ?_
-    show NativeRustcVm.WordAt st.data.dmem (off gb (1024 * x + 5120 * y + 8 * d)) _
-    rw [hgb, off_off]
-    rcases (show d = 0 ∨ d = 1 by omega) with rfl | rfl
-    · rw [ite_eq_left_iff.mpr (fun h ↦ absurd rfl h), show 16 * z + (1024 * x + 5120 * y + 8 * 0) = 16 * (64 * (x + 5 * y) + z) by
-        omega]; exact he.1
-    · rw [ite_eq_right_iff.mpr (fun h ↦ absurd h (by decide)), show 16 * z + (1024 * x + 5120 * y + 8 * 1) =
-        16 * (64 * (x + 5 * y) + z) + 8 by omega, ← off_off]; exact he.2
-  have hel := Match.ewAt_write hm' (r := 1) (o := 0) (v0 := treeS x 0) (v1 := treeS x 8) rfl
-    (by decide) (fun t ht ↦ by have := (hw t ht).1; simpa using this)
-    (fun t ht ↦ by have := (hw t ht).2; simpa using this)
-  rw [off_zero] at hel
-  simp only [treeS_eval] at hel
-  rw [show 1024 * x + 5120 + 0 = 1024 * x + 5120 * 1 + 8 * 0 by omega,
-    show 1024 * x + 0 = 1024 * x + 5120 * 0 + 8 * 0 by omega,
-    show 1024 * x + 10240 + 0 = 1024 * x + 5120 * 2 + 8 * 0 by omega,
-    show 1024 * x + 15360 + 0 = 1024 * x + 5120 * 3 + 8 * 0 by omega,
-    show 1024 * x + 20480 + 0 = 1024 * x + 5120 * 4 + 8 * 0 by omega,
-    show 1024 * x + 5120 + 8 = 1024 * x + 5120 * 1 + 8 * 1 by omega,
-    show 1024 * x + 8 = 1024 * x + 5120 * 0 + 8 * 1 by omega,
-    show 1024 * x + 10240 + 8 = 1024 * x + 5120 * 2 + 8 * 1 by omega,
-    show 1024 * x + 15360 + 8 = 1024 * x + 5120 * 3 + 8 * 1 by omega,
-    show 1024 * x + 20480 + 8 = 1024 * x + 5120 * 4 + 8 * 1 by omega,
-    hld 0 (by decide) 0 (by decide), hld 1 (by decide) 0 (by decide), hld 2 (by decide) 0 (by decide),
-    hld 3 (by decide) 0 (by decide), hld 4 (by decide) 0 (by decide),
-    hld 0 (by decide) 1 (by decide), hld 1 (by decide) 1 (by decide), hld 2 (by decide) 1 (by decide),
-    hld 3 (by decide) 1 (by decide), hld 4 (by decide) 1 (by decide)] at hel
-  simp only [ite_true, show (1 : Nat) = 0 ↔ False by decide, ite_false] at hel
-  rw [col_ew, ← cF_eq ws hz] at hel
+    change NativeRustcVm.WordAt st.data.dmem (off gb (1536 * x + 7680 * y + 8 * d)) _
+    rw [hgb, off_off, show 24 * z + (1536 * x + 7680 * y + 8 * d) =
+      24 * (64 * (x + 5 * y) + z) + 8 * d by omega, ← off_off]
+    rcases (show d = 0 ∨ d = 1 ∨ d = 2 by omega) with rfl | rfl | rfl
+    · simpa only [word, eq_self, ite_true, Nat.mul_zero, off_zero] using he.1
+    · exact he.2.1
+    · exact he.2.2
+  have htree (d : Nat) (hd : d < 3) : (treeS x (8 * d)).eval env =
+      (((((word d (v 1)).toBitVec ^^^ (word d (v 0)).toBitVec) ^^^ (word d (v 2)).toBitVec) ^^^
+        (word d (v 3)).toBitVec) ^^^ (word d (v 4)).toBitVec) := by
+    rw [treeS_eval]
+    change (((env.load 0 (1536 * x + 7680 * 1 + 8 * d) 8 ^^^
+      env.load 0 (1536 * x + 7680 * 0 + 8 * d) 8) ^^^
+      env.load 0 (1536 * x + 7680 * 2 + 8 * d) 8) ^^^
+      env.load 0 (1536 * x + 7680 * 3 + 8 * d) 8) ^^^
+      env.load 0 (1536 * x + 7680 * 4 + 8 * d) 8 = _
+    rw [hld 0 (by decide) d hd, hld 1 (by decide) d hd, hld 2 (by decide) d hd,
+      hld 3 (by decide) d hd, hld 4 (by decide) d hd]
+  have hel := Match.ewAt_write hm' (r := 1) (o := 0) (v0 := treeS x (8 * 0))
+    (v1 := treeS x (8 * 1)) (v2 := treeS x (8 * 2)) rfl (by decide)
+    (fun t ht ↦ by rw [Nat.zero_add]; exact (hw t ht).1.1)
+    (fun t ht ↦ (hw t ht).1.2) (fun t ht ↦ (hw t ht).2)
+  change NativeRustcVm.EWAt st'.data.dmem (off ce 0)
+    ⟨UInt64.ofBitVec ((treeS x (8 * 0)).eval env), UInt64.ofBitVec ((treeS x (8 * 1)).eval env),
+      UInt64.ofBitVec ((treeS x (8 * 2)).eval env)⟩ at hel
+  rw [off_zero, htree 0 (by decide), htree 1 (by decide), htree 2 (by decide)] at hel
+  dsimp only [word] at hel
+  simp only [ite_true, show (1 : Nat) ≠ 0 by decide, show (2 : Nat) ≠ 0 by decide,
+    show (2 : Nat) ≠ 1 by decide, ite_false] at hel
+  rw [col_ew (v 0) (v 1) (v 2) (v 3) (v 4)] at hel
+  have hel' : NativeRustcVm.EWAt st'.data.dmem ce (cF ws (64 * x + z)) := by
+    rw [cF_eq ws hz]; exact hel
   have hc' : ElemsAt st'.data.dmem (cA m0) (cF ws) (64 * x + (z + 1)) := by
     rw [show 64 * x + (z + 1) = (64 * x + z) + 1 by omega]
     refine ElemsAt.grow hI.c (by omega) (by
-      rw [show 16 * (64 * x + z) = 1024 * x + 16 * z by omega, show 16 * 1 = 16 from rfl]
+      rw [show 24 * (64 * x + z) = 1536 * x + 24 * z by omega, show 24 * 1 = 24 from rfl]
       exact hso) fun j hj ↦ ?_
-    rw [show j = 0 by omega, Nat.add_zero, show 16 * (64 * x + z) = 1024 * x + 16 * z by omega]
-    exact hel
+    rw [show j = 0 by omega, Nat.add_zero, show 24 * (64 * x + z) = 1536 * x + 24 * z by omega]
+    exact hel'
   have hg' : ElemsAt st'.data.dmem (gA m0) (gF ws) 1600 :=
     hI.g.keep hso (fun q hq hq' ↦ by
       rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; omega)] at hq
@@ -275,28 +280,28 @@ theorem col_step (hp : Placed code k) (h : PreOk m0 ws) {x z : Nat} {st : Machin
     Env.ofMachine_regs] at hpc'
   rw [show st.data.regs.get64 .rax = _ from hI.rax, add_ofNat', beq_ofNat (by omega) (by omega)]
     at hpc'
-  have hrax' : reg st'.data .rax = BitVec.ofNat 64 (16 * (z + 1)) := by
+  have hrax' : reg st'.data .rax = BitVec.ofNat 64 (24 * (z + 1)) := by
     rw [show reg st'.data .rax = _ from hm'.regs .rax _ hrax]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
     rw [show st.data.regs.get64 .rax = _ from hI.rax, add_ofNat']
     congr 1; omega
   by_cases hlast : z + 1 = 64
-  · rw [decide_eq_true (show 16 + 16 * z = 1024 by omega)] at hpc'
+  · rw [decide_eq_true (show 24 + 24 * z = 1536 by omega)] at hpc'
     simp only [Bool.not_true, Bool.false_eq_true, ite_false] at hpc'
     refine .done _ (Or.inr ⟨hlast, hpc'.trans (by rw [Nat.add_assoc, col_next hx]),
-      hctx, (hreg .r15 (by simp)).trans hI.r15, (hreg .rbx (by simp)).trans hI.rbx, hg', ?_⟩)
+      hctx, (hreg .rbp (by simp)).trans hI.rbp, (hreg .rbx (by simp)).trans hI.rbx, hg', ?_⟩)
     rw [show 64 * x + 64 = 64 * x + (z + 1) by omega]; exact hc'
-  · rw [decide_eq_false (show ¬16 + 16 * z = 1024 by omega)] at hpc'
+  · rw [decide_eq_false (show ¬24 + 24 * z = 1536 by omega)] at hpc'
     simp only [Bool.not_false, ite_true] at hpc'
     exact .done _ (Or.inl ⟨by omega, hpc'.trans (label_of_infix hp (colB_in_code hx) (colB_label hx)),
-      hctx, hx, by omega, (hreg .r15 (by simp)).trans hI.r15, (hreg .rbx (by simp)).trans hI.rbx,
+      hctx, hx, by omega, (hreg .rbp (by simp)).trans hI.rbp, (hreg .rbx (by simp)).trans hI.rbx,
       hrax', hg', hc'⟩)
 
 /-- **Column `x`'s loop**. -/
 theorem col_loop (hp : Placed code k) (h : PreOk m0 ws) {x : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + colOff x)) (hI : ColHead m0 ws x 0 st.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + zeroOff (x + 1)) ∧
-      Ctx m0 s'.data ∧ reg s'.data .r15 = gA m0 ∧ reg s'.data .rbx = oA m0 ∧
+      Ctx m0 s'.data ∧ reg s'.data .rbp = gA m0 ∧ reg s'.data .rbx = oA m0 ∧
       ElemsAt s'.data.dmem (gA m0) (gF ws) 1600 ∧
       ElemsAt s'.data.dmem (cA m0) (cF ws) (64 * x + 64)) st :=
   loop (fun n st ↦ ∃ z, n = 64 - z ∧ z < 64 ∧ st.pc = Host.addrOf (k + colOff x) ∧
@@ -313,18 +318,18 @@ theorem columns (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b15Offset) ∧ CDone m0 ws s'.data) st :=
   loop (Q := fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b15Offset) ∧ CDone m0 ws s'.data)
     (fun n st ↦ ∃ x, n = 5 - x ∧ x < 5 ∧ st.pc = Host.addrOf (k + zeroOff x) ∧
-      Ctx m0 st.data ∧ reg st.data .r15 = gA m0 ∧ reg st.data .rbx = oA m0 ∧
+      Ctx m0 st.data ∧ reg st.data .rbp = gA m0 ∧ reg st.data .rbx = oA m0 ∧
       ElemsAt st.data.dmem (gA m0) (gF ws) 1600 ∧ ElemsAt st.data.dmem (cA m0) (cF ws) (64 * x))
-    (fun _ st ⟨x, hn, hx, hpc, hc, h15, h3, hg, hcol⟩ ↦
-      (col_zero hp h hx hpc hc h15 h3 hg hcol).bind fun s1 ⟨hpc1, hI1⟩ ↦
-        (col_loop hp h hpc1 hI1).mono fun s' ⟨hpc', hc', h15', h3', hg', hcol'⟩ ↦ by
+    (fun _ st ⟨x, hn, hx, hpc, hc, hbp, h3, hg, hcol⟩ ↦
+      (col_zero hp h hx hpc hc hbp h3 hg hcol).bind fun s1 ⟨hpc1, hI1⟩ ↦
+        (col_loop hp h hpc1 hI1).mono fun s' ⟨hpc', hc', hbp', h3', hg', hcol'⟩ ↦ by
           by_cases hlast : x = 4
           · subst hlast
-            exact Or.inl ⟨hpc', hc', h15', h3', hg', hcol'⟩
+            exact Or.inl ⟨hpc', hc', hbp', h3', hg', hcol'⟩
           · exact Or.inr ⟨5 - (x + 1), by omega, x + 1, rfl, by omega,
-              hpc', hc', h15', h3', hg',
+              hpc', hc', hbp', h3', hg',
               by rw [show 64 * (x + 1) = 64 * x + 64 by omega]; exact hcol'⟩)
-    ⟨0, rfl, by decide, hpc, hI.ctx, hI.r15, hI.rbx, hI.g, fun i hi ↦ absurd hi (by omega)⟩
+    ⟨0, rfl, by decide, hpc, hI.ctx, hI.rbp, hI.rbx, hI.g, fun i hi ↦ absurd hi (by omega)⟩
 
 end
 

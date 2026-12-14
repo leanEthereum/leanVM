@@ -5,37 +5,37 @@ public import NativeRustcVmArm.Tables.ColumnClaims.Loop
 /-!
 # The table setup blocks
 
-The count block chooses the value slice and skips an empty table. The point block chooses the point slice, computes the end pointer and initializes the global column counter.
+The count block chooses the value slice and skips an empty table. The point block chooses the point slice and initializes the global column counter.
 -/
 
 namespace NativeRustcVmArm.Tables.ColumnClaims
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVmArm.Vm.TableColumnClaims
-open NativeVm.Model
+open NativeVm.Model NativeRustcVm.Tables
 
 set_option Elab.async false
 
 @[expose] public section
 
-abbrev valueCount (i : Nat) : Sym := .load 1 (2544 * i + 488) 8
+abbrev valueCount (i : Nat) : Sym := .load 1 (3808 * i + 728) 8
 abbrev validCount (i : Nat) : SBool := .cmp .ult .W64 (valueCount i) (.lit 129)
 abbrev countAddr (i : Nat) : Sym :=
-  .ite (validCount i) (.ptr 1 ((2544 * i + 496 : Nat) : Int)) (.lit 8)
+  .ite (validCount i) (.ptr 1 ((3808 * i + 736 : Nat) : Int)) (.lit 8)
+abbrev triple (v : Sym) : Sym := .bin .add .W64 v (.un (.shift .LSL 1) .W64 v)
 abbrev countBytes (i : Nat) : Sym :=
-  .ite (validCount i) (.un (.ubfm 60 59) .W64 (valueCount i)) (.lit 0)
+  .ite (validCount i) (.un (.ubfm 61 60) .W64 (triple (valueCount i))) (.lit 0)
 abbrev emptyTable (i : Nat) : SBool := .cmp .eq .W64 (countBytes i) (.lit 0)
 
-abbrev pointCount (i : Nat) : Sym := .load 1 (2544 * i) 8
+abbrev pointCount (i : Nat) : Sym := .load 1 (3808 * i) 8
 abbrev validPoint (i : Nat) : SBool := .cmp .ult .W64 (pointCount i) (.lit 31)
 abbrev pointAddr (i : Nat) : Sym :=
-  .ite (validPoint i) (.ptr 1 ((2544 * i + 8 : Nat) : Int)) (.lit 8)
+  .ite (validPoint i) (.ptr 1 ((3808 * i + 8 : Nat) : Int)) (.lit 8)
 abbrev pointLength (i : Nat) : Sym := .ite (validPoint i) (pointCount i) (.lit 0)
 
 abbrev CountShape (R : Regs) (i : Nat) (S : SState) : Prop :=
-  S.reg R.a = some (countAddr i) ∧ S.reg .X8 = some (countBytes i)
+  S.reg R.a = some (countAddr i) ∧ S.reg R.n = some (countBytes i)
 
 abbrev PointShape (R : Regs) (i : Nat) (S : SState) : Prop :=
-  S.reg R.e = some (.bin .add .W64 (.reg R.a) (.reg .X8)) ∧
   S.reg R.p = some (pointAddr i) ∧ S.reg R.l = some (pointLength i) ∧
   S.reg R.c = some (.lit (globalColumnBasesW.getD i 0))
 
@@ -51,7 +51,8 @@ structure PointBlock [Host] (k : Nat) (R : Regs) (i ja js : Nat) where
   z : Nat
   ls : Label
   block : Window k ja z setS (.jump ls)
-  ok : Quiet block.result ∧ Preserves setS block.result ([XReg.X19, .X24, R.a] ++ keep) ∧ PointShape R i block.result
+  ok : Quiet block.result ∧
+    Preserves setS block.result ([XReg.X19, .X25, R.a, R.n] ++ keep) ∧ PointShape R i block.result
   x20 : i < 5 → block.result.reg .X20 = some (.ptr 1 0)
   target : Labels.label ls = Host.addrOf (k + js)
 
@@ -67,7 +68,7 @@ theorem entryOk : (Bus.after b0 entryS).sp = .ptr 0 0 ∧ slotsOk (Bus.after b0 
     (∀ r ∈ keep, (Bus.after b0 entryS).reg r = some (.reg r)) ∧
     (Bus.after b0 entryS).reg .X19 = some (.reg .X1) ∧
     (Bus.after b0 entryS).reg .X20 = some (.ptr 1 0) ∧
-    (Bus.after b0 entryS).reg .X24 = some (.label NativeRustcVmArm.Vm.Symbols.rodata18Label) ∧
+    (Bus.after b0 entryS).reg .X25 = some (.label (itemLabel .keccakVirtual)) ∧
     CountShape R04 0 (Bus.after b0 entryS) := by
   rw [Bus.after_eq run_b0]; decide
 

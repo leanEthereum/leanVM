@@ -1,16 +1,10 @@
 module
 
 public import NativeRustcVmX64.Bus.AccumulateSide.TPre
+public import NativeRustcVmX64.Bus.AccumulateSide.Arith
 public import NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 
-/-!
-# `accumulate_side`: the table loop's turn, to `eq_above` (x86-64)
-
-`b18` keeps the padding rows in the frame, reads table placement `j` and calls `eq_eval_fn` for
-`eq_above`: `turnA`, from the loop's head at turn `j` to the call's return with the selector in
-RAX, RDX.
--/
-
+/-! Read the current table placement and evaluate its equality selector into the frame. -/
 namespace NativeRustcVmX64.Bus.AccumulateSide
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
@@ -22,93 +16,126 @@ public section
 variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData} {k : Nat}
 
-/-- **The table loop's turn `j`, to `eq_above`'s return.** -/
+private abbrev cutT : Sym := .load 2 72 8
+private abbrev cmpT : SBool := .cmp .ult .W64 (.reg .r14) cutT
+private abbrev lenT : Sym := .ite cmpT (.reg .r8) (.bin .sub .W64 (.reg .r14) cutT)
+private abbrev idxT : Sym := .ite (.not (.cmp .ult .W64 cutT (.lit 64))) (.reg .r8)
+  (.bin .shr .W64 (.load 2 80 8) cutT)
+private abbrev ptrT : Sym := .ite cmpT (.reg .r10) (.bin .add .W64 (.reg .r11)
+  (.bin .mul .W64 (.bin .add .W64 cutT (.bin .mul .W64 cutT (.lit 2))) (.lit 8)))
+
+/-- The suffix pointer uses a 24-byte element stride, or the empty-slice sentinel. -/
+private theorem evalPtr {e : Env} {n a : BitVec 64} {v : Nat}
+    (hn : (Sym.reg .r14).eval e = n) (ha : (Sym.reg .r11).eval e = a)
+    (hz : (Sym.reg .r10).eval e = 8#64) (hv : cutT.eval e = BitVec.ofNat 64 v) (hv64 : v < 2 ^ 64) :
+    ptrT.eval e = if n.toNat < v then 8#64 else off a (24 * v) := by
+  have hcmp : cmpT.eval e = decide (n.toNat < v) := by
+    change ((Sym.reg .r14).eval e).ult (cutT.eval e) = _
+    rw [hn, hv]
+    simp only [BitVec.ult, table_u64 hv64]
+  change (if cmpT.eval e then (Sym.reg .r10).eval e else
+    (Sym.bin .add .W64 (.reg .r11)
+      (.bin .mul .W64 (.bin .add .W64 cutT (.bin .mul .W64 cutT (.lit 2))) (.lit 8))).eval e) = _
+  simp only [hcmp, decide_eq_true_eq, hz]
+  congr 1
+  change BinOp.apply .add .W64 ((Sym.reg .r11).eval e)
+    (BinOp.apply .mul .W64 (BinOp.apply .add .W64 (cutT.eval e)
+      (BinOp.apply .mul .W64 (cutT.eval e) 2#64)) 8#64) = _
+  simp only [BinOp.apply, low_W64, ext_W64]
+  rw [ha, mul24, hv, table_u64 hv64]
+
+/-- **`b13`**: read placement `j`, pass its suffix to `eq_eval_fn`, and save the selector. -/
 theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
-    {j : Nat} (hj : j < bl.length) {st : MachineData} (hth : TH L rows bl Fm SL m0 j st)
+    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+      EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
+    {j : Nat} (hj : j < bl.length) {m : MachineData} (ht : TableAt h j m)
     {R : MachineState → Prop}
-    (cont : ∀ m2, St m0 (outs m0) (VT L rows bl Fm SL m0 j) D17 8 m2 →
-      ewRet m2 = tsel SL (ptA m0) j →
-      FormsAt m2.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 j).1 →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b19Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b18Offset)⟩ := by
-  obtain ⟨hst, hG⟩ := hth
-  have hlen := h.sl_size
-  have hj51 := h.bl55
+    (cont : ∀ m', St m0 (outs m0) (TV h j) DSelector 8 m' →
+      NativeRustcVm.EWAt m'.dmem (localAt m0 208) (tsel SL (ptA m0) j) →
+      FormsAt m'.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 j).1 →
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b14Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b13Offset)⟩ := by
+  have hst := ht.st
+  have hsz := h.sl_size
+  have hcap := h.sl.tables.1
   have hjS : j < SL.tables.size := by omega
   have hpl := tb_place h hjS
-  let pl := off (stackArg m0 0) (16 * j)
-  have hplIn : In m0 pl 88 := h.slIn.sub (by omega) (by decide)
-  have hApl : Apart (rspOf m0 + 8#64) 88 pl 88 :=
-    apart_sub (Apart.symm' h.slArgs) h.slIn.2.1 (by rw [busLayoutBytes_eq]; omega) (by decide)
-  let V := VT L rows bl Fm SL m0 j
-  let env1 := frameEnv m0 st F [(rspOf m0 + 8#64, 88), (pl, 88)] (fun _ ↦ 0)
-    (Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b18Offset + b18.length)).toBitVec
-  have hwf1 : env1.WF := wf2 h hst.fr.kept h.argsIn hplIn hApl
-  have hl0 : env1.load 1 0 8 = stackArg m0 0 := St.arg h hst outs_id (i := 0) (by decide)
-  have hl72 : env1.load 2 72 8 = BitVec.ofNat 64 (tpl SL j).variableCount :=
-    St.load h hst outs_id h.slIn (r := 2) (j := 16 * j) rfl (o' := 72)
-      (by omega) (by rw [Nat.add_comm]; exact hpl.2.2.1)
-  have hl80 : env1.load 2 80 8 = BitVec.ofNat 64 (tpl SL j).index :=
-    St.load h hst outs_id h.slIn (r := 2) (j := 16 * j) rfl (o' := 80)
-      (by omega)
+  let pl := off (stackArg m0 1) (16 * j)
+  have hb : 16 * j + 88 ≤ busLayoutBytes := by
+    change 16 * j + 88 ≤ 72 + 16 * maxBlocks
+    omega
+  have hplIn : In m0 pl 88 := In.sub h.slIn hb (by decide)
+  let rest := [(rspOf m0 + 8#64, 80), (pl, 88)]
+  let ret := (Host.addrOf (k + b13Offset + b13.length)).toBitVec
+  let e := envRo m0 m rest ret
+  have hwf : e.WFRo := wfRo h hst.fr.kept fun p hp ↦ by
+    simp only [rest, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · exact h.argsIn.1
+    · exact hplIn.1
+  have hl0 : e.load 1 8 8 = stackArg m0 1 := St.arg h hst (fun _ q ↦ q) (i := 1) (by decide)
+  have hl72 : e.load 2 72 8 = BitVec.ofNat 64 (tpl SL j).variableCount :=
+    St.load h hst (fun _ q ↦ q) h.slIn (r := 2) (j := 16 * j) rfl (o' := 72)
+      (by omega) (by rw [show 16*j+72 = 72+16*j by omega]; exact hpl.2.2.1)
+  have hl80 : e.load 2 80 8 = BitVec.ofNat 64 (tpl SL j).index :=
+    St.load h hst (fun _ q ↦ q) h.slIn (r := 2) (j := 16 * j) rfl (o' := 80)
+      hb
       (by rw [show 16 * j + 80 = 72 + 16 * j + 8 by omega, ← off_off]; exact hpl.2.2.2)
-  have hr12 := hst.hd.reg (r := .r12) (i := 32) (by decide)
-  have hrbp := hst.hd.reg (r := .rbp) (i := 14) (by decide)
-  have hrbx := hst.hd.reg (r := .rbx) (i := 13) (by decide)
-  have hr8 := hst.hd.reg (r := .r8) (i := 27) (by decide)
-  have hr9 := hst.hd.reg (r := .r9) (i := 26) (by decide)
-  have hm1 : Match env1 pS st :=
+  have hr15 := hst.hd.reg (r := .r15) (i := 9) (by decide)
+  have hm : Match e placeS m :=
     St.mt hst ⟨rfl, rfl, rfl, trivial⟩ trivial trivial (allOf_append argAliases_ok ⟨by
-      show BinOp.apply .add .W64 (env1.load 1 0 8) (st.regs.get64 .r12) = pl + BitVec.ofInt 64 0
-      rw [add64, hl0, hr12, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+      change BinOp.apply .add .W64 (e.load 1 8 8) (m.regs.get64 .r15) = pl + 0#64
+      rw [table_add64, hl0, hr15, BitVec.add_zero]
       rfl, trivial⟩)
-  obtain ⟨hmid, hw, htr, hdi, hcx, hsi, hdx⟩ := ok_b18
-  refine St.run h (rest := [(rspOf m0 + 8#64, 88), (pl, 88)]) rfl
-    (infix_of b18_in_code (by simp [b18]) hp) exit_b18 (fun _ _ ↦ rfl) hst.fr hst.same
-    ((hst.hd.reg0 (rs' := (fb m0, F + 8) :: [(rspOf m0 + 8#64, 88), (pl, 88)]) (by decide)
-      rfl).append (St.holdsDA h hst outs_id)) (by decide) hwf1 hm1 hmid hw (by decide) htr
-    fun st2 hm2 hpc2 hst2 _ ↦ ?_
-  have hvc := hpl.1
-  have hix := hpl.2.1
-  have hz : (Sym.reg .r8).eval env1 = 0#64 := by
-    show st.regs.get64 .r8 = _; rw [hr8]; rfl
-  have s72 : (Sym.load 2 72 8).eval env1 = BitVec.ofNat 64 (tpl SL j).variableCount := hl72
-  have s80 : (Sym.load 2 80 8).eval env1 = BitVec.ofNat 64 (tpl SL j).index := hl80
-  have sbp : (Sym.reg .rbp).eval env1 = stackArg m0 8 := by
-    show st.regs.get64 .rbp = _; rw [hrbp]; rfl
-  have eSat : (satT.eval env1).toNat = (stackArg m0 8).toNat - (tpl SL j).variableCount := by
-    unfold satT; rw [ev_sat env1 _ _ (.reg .r8) hz, sbp, s72, toNat_ofNat_lt hvc]
-  have eShr : (shrT.eval env1).toNat = (tpl SL j).index >>> (tpl SL j).variableCount := by
-    unfold shrT
-    rw [ev_shr env1 _ _ (.reg .r8) hz, s80, s72, toNat_ofNat_lt hvc, toNat_ofNat_lt hix]
-  have eAbove : aboveT.eval env1 = if (stackArg m0 8).toNat < (tpl SL j).variableCount then 8#64
-      else stackArg m0 7 + BitVec.ofNat 64 (16 * (tpl SL j).variableCount) := by
-    unfold aboveT
-    rw [ev_above env1 _ _ (.reg .rbx) (.reg .r9) (by
-      show st.regs.get64 .r9 = _; rw [hr9]; rfl), sbp, s72, toNat_ofNat_lt hvc]
-    rw [show (Sym.reg .rbx).eval env1 = stackArg m0 7 from by
-      show st.regs.get64 .rbx = _; rw [hrbx]; rfl]
-  have g0 : (reg st2.data .rdi).toNat = (stackArg m0 8).toNat - (tpl SL j).variableCount := by
-    rw [show reg st2.data .rdi = _ from hm2.regs .rdi _ hdi]; exact eSat
-  have g1 : (reg st2.data .rsi).toNat = (tpl SL j).index >>> (tpl SL j).variableCount := by
-    rw [show reg st2.data .rsi = _ from hm2.regs .rsi _ hsi]; exact eShr
-  have g2 : reg st2.data .rdx = if (stackArg m0 8).toNat < (tpl SL j).variableCount then 8#64
-      else stackArg m0 7 + BitVec.ofNat 64 (16 * (tpl SL j).variableCount) := by
-    rw [show reg st2.data .rdx = _ from hm2.regs .rdx _ hdx]; exact eAbove
-  have g3 : (reg st2.data .rcx).toNat = (stackArg m0 8).toNat - (tpl SL j).variableCount := by
-    rw [show reg st2.data .rcx = _ from hm2.regs .rcx _ hcx]; exact eSat
-  have hk2 : KeepF m0 st.dmem st2.data.dmem := run_keep hwf1 hm2 low_T.1 (writesIn_of_mid hmid)
-  have hG2 := KeepF.forms h hk2 hG
-  have hsp2 : rspOf st2.data = fb m0 := by rw [hst2.fr.sp, off_zero]
-  refine St.call h hst2 le_ee (lo := 0) (n := 0) (by decide) (by decide) hee hpc2
-    (eqAbove_pre (St.stackOk h hst2 le_ee) h.pn (St.sliceOk h hst2 le_ee h.pt)
-      (St.sb8 h hst2 (by decide)) g0 g2 g3) (W := Z) (fun _ h ↦ h.elim)
-    (fun _ hq ↦ ⟨changes_call hq.2.1, hq.2.2⟩) fun m4 hst4 hq4 ↦ ?_
-  refine cont m4 hst4 ?_ (call_forms h hsp2 le_ee (by decide) (changes_call hq4.2.1) hG2)
-  rw [eqAbove_ret g0 g1 g2 g3 hq4, St.pt h hst2 outs_id]
-  rfl
+  refine St.run h (rest := rest) (sz := [296, 80, 88]) (ret := ret) (vs := fun _ ↦ 0)
+    (o' := 0) rfl
+    (infix_of b13_in_code (by simp [b13]) hp) run_b13 (fun _ _ ↦ rfl) hst.fr hst.same
+    (hst.hd.reg0 (by decide) rfl) (by decide) hwf hm (by decide) (by decide)
+    (by decide) (D' := DSelector) (by decide +kernel) fun st hm' pc hs _ ↦ ?_
+  have h0 : reg st.data .rdi = localAt m0 208 :=
+    (hm'.regs .rdi _ rfl).trans (hst.hd.reg (r := .rdi) (i := 16) (by decide))
+  have hn : (Sym.reg .r14).eval e = stackArg m0 8 := hst.hd.reg (r := .r14) (i := 20) (by decide)
+  have ha : (Sym.reg .r11).eval e = stackArg m0 7 := hst.hd.reg (r := .r11) (i := 19) (by decide)
+  have he : (Sym.reg .r10).eval e = 8#64 := hst.hd.reg (r := .r10) (i := 18) (by decide)
+  have hz : (Sym.reg .r8).eval e = 0#64 := hst.hd.reg (r := .r8) (i := 17) (by decide)
+  have hslen : (lenT.eval e).toNat = (stackArg m0 8).toNat - (tpl SL j).variableCount := by
+    change ((Sym.ite (ult (.reg .r14) cutT) (.reg .r8)
+      (.bin .sub .W64 (.reg .r14) cutT)).eval e).toNat = _
+    rw [eval_select_count hz, hn, show cutT.eval e = _ from hl72, table_u64 hpl.1]
+  have hsidx : (idxT.eval e).toNat = (tpl SL j).index >>> (tpl SL j).variableCount := by
+    change ((Sym.ite (ult cutT (.lit 64)).not (.reg .r8)
+      (.bin .shr .W64 (.load 2 80 8) cutT)).eval e).toNat = _
+    rw [eval_select_shift hz, show cutT.eval e = _ from hl72, show (Sym.load 2 80 8).eval e = _ from hl80,
+      table_u64 hpl.1, table_u64 hpl.2.1]
+  have hsi : (reg st.data .rsi).toNat = _ := (congrArg BitVec.toNat (hm'.regs .rsi lenT rfl)).trans hslen
+  have hdx : (reg st.data .rdx).toNat = _ := (congrArg BitVec.toNat (hm'.regs .rdx idxT rfl)).trans hsidx
+  have hcx : reg st.data .rcx = _ := (hm'.regs .rcx ptrT rfl).trans (evalPtr hn ha he hl72 hpl.1)
+  have hr8 : (reg st.data .r8).toNat = _ := (congrArg BitVec.toNat (hm'.regs .r8 lenT rfl)).trans hslen
+  have hsp : rspOf st.data = fb m0 := by rw [hs.fr.sp, off_zero]
+  have hBefore : FormsAt st.data.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 j).1 :=
+    forms_kept h (NativeRustcVm.SameOutside.mono
+      (table_block_same h hm' hwf rfl (by decide)) (fun _ hq ↦ Or.inl (b := False) hq))
+      (fun _ _ hq ↦ hq) ht.forms
+  have hout : EWResultOk st.data eqEvalFnStack := by
+    unfold EWResultOk
+    rw [h0]
+    have harg := local_arg h hs le_ee (o := 208) (by decide)
+    exact ⟨⟨harg.1, harg.2.1⟩, harg.2.2⟩
+  have hap := h.slotSliceApart h.pt.1 (j := 216) (by decide)
+  have hg := St.sb8 h hs (Nc := eqEvalFnStack) (by decide)
+  have h8 : 8 ≤ (reg st.data .rdi).toNat := by
+    have hn := h.frame_nw
+    change (fb m0).toNat + 296 ≤ 2 ^ 64 at hn
+    rw [h0, toNat_off (b := fb m0) (j := 216) (by omega)]
+    omega
+  have pre := eqAbove_pre (p := tpl SL j) (St.stackOk h hs le_ee) h.pn (St.sliceOk h hs le_ee h.pt.1)
+    hg hout h8 (h0 ▸ hap) hsi hcx hr8
+  refine table_call_local h hs le_ee (o := 208) (by decide) (by decide) hee pc pre
+    (fun m' hq ↦ ⟨h0 ▸ hq.2.1, hq.2.2⟩) fun m' hs' hq hsame ↦ ?_
+  have hv := eqAbove_ret hsi hdx hcx hr8 hq
+  rw [h0, St.pt h hs (fun _ q ↦ q)] at hv
+  have hG := forms_kept h (table_call_same h hsp le_ee (by decide) hsame) (fun _ _ q ↦ q) hBefore
+  exact cont m' hs' hv hG
 
 end
-
 end NativeRustcVmX64.Bus.AccumulateSide

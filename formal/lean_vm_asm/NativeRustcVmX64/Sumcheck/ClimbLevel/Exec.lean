@@ -20,7 +20,7 @@ at `16`, `hash_pair`'s output at `72`, `back_digest`'s at `104`, a callee's retu
   then `b1` (`n`, the nodes saved; R14 the next level's first digest, R15 = R13 = `0`).
 - `frS`, the frame alone: the loop head `b2` (RBX node `i`'s address `nodeAddr`, RBP = `i + 1`,
   against `n`); `b9` (`call back_digest`); `b5`, `b12` (`call hash_pair`, the sibling at `16`
-  left or right of the node's digest at RBX); `b6`, `b13` (the parents' count against `230`, RSI
+  left or right of the node's digest at RBX); `b6`, `b13` (the parents' count against `226`, RSI
   the nodes reloaded); the ends `b15`, `b16`, `b17`, each then `b18` (RDX = R13, the epilogue).
 - `cmpS` at `b3`: region 1 node `i` (RBX), region 2 node `i + 1` (`sibAddr`): the sibling test;
   then `b4` (the sibling copied to the frame, R15 = `i + 2`, the key's low bit).
@@ -67,10 +67,10 @@ def c3 : SBool :=
 def c4 : SBool := .cmp .eq .W8 (.bin .and .W8 (.load 1 0 8) (.lit 1)) (.lit 0)
 /-- `b10`'s exit: `back_digest`'s `None`. -/
 def c10 : SBool := .cmp .eq .W8 (.load 0 104 1) (.lit 0)
-/-- `b6`'s exit: below `230` parents. -/
-def c6 : SBool := (SBool.cmp .eq .W64 (.reg .r13) (.lit 230)).not
-/-- `b13`'s exit: `230` parents. -/
-def c13 : SBool := .cmp .eq .W64 (.reg .r13) (.lit 230)
+/-- `b6`'s exit: below `226` parents. -/
+def c6 : SBool := (SBool.cmp .eq .W64 (.reg .r13) (.lit 226)).not
+/-- `b13`'s exit: `226` parents. -/
+def c13 : SBool := .cmp .eq .W64 (.reg .r13) (.lit 226)
 /-- `b14`'s exit: a node left. -/
 def c14 : SBool := .cmp .ult .W64 (.reg .r15) (.load 0 56 8)
 

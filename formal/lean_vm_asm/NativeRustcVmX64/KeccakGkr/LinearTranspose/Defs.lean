@@ -48,8 +48,8 @@ def oF (ws : Array EW) (i : Nat) : EW := NativeRustcVm.KeccakGkr.outW ws (i / 64
 
 /-- What the function may change: `g`, the columns, the output, its stack. -/
 def Out (m0 : MachineData) (q : BitVec 64) : Prop :=
-  NativeRustcVm.InRange (gA m0) 25600 q ∨ NativeRustcVm.InRange (cA m0) 5120 q ∨
-    NativeRustcVm.InRange (oA m0) 25600 q ∨
+  NativeRustcVm.InRange (gA m0) 38400 q ∨ NativeRustcVm.InRange (cA m0) 7680 q ∨
+    NativeRustcVm.InRange (oA m0) 38400 q ∨
     NativeRustcVm.InRange (stackBelow m0 linearTransposeStack) linearTransposeStack q
 
 /-- **The precondition's numbers.** -/
@@ -58,32 +58,32 @@ structure PreOk [Labels] (m0 : MachineData) (ws : Array EW) : Prop where
   rho : RhoAt m0
   sz : ws.size = 1600
   wAt : NativeRustcVm.EWsAt m0.dmem (wA m0) ws.toList
-  gM : NativeRustcVm.Mapped m0.dmem (gA m0) 25600
-  cM : NativeRustcVm.Mapped m0.dmem (cA m0) 5120
-  oM : NativeRustcVm.Mapped m0.dmem (oA m0) 25600
-  wM : NativeRustcVm.Mapped m0.dmem (wA m0) 25600
+  gM : NativeRustcVm.Mapped m0.dmem (gA m0) 38400
+  cM : NativeRustcVm.Mapped m0.dmem (cA m0) 7680
+  oM : NativeRustcVm.Mapped m0.dmem (oA m0) 38400
+  wM : NativeRustcVm.Mapped m0.dmem (wA m0) 38400
   rM : NativeRustcVm.Mapped m0.dmem rhoAddr 100
   sp : 64 ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64
-  gn : (gA m0).toNat + 25600 ≤ 2 ^ 64
-  cn : (cA m0).toNat + 5120 ≤ 2 ^ 64
-  on : (oA m0).toNat + 25600 ≤ 2 ^ 64
-  wn : (wA m0).toNat + 25600 ≤ 2 ^ 64
+  gn : (gA m0).toNat + 38400 ≤ 2 ^ 64
+  cn : (cA m0).toNat + 7680 ≤ 2 ^ 64
+  on : (oA m0).toNat + 38400 ≤ 2 ^ 64
+  wn : (wA m0).toNat + 38400 ≤ 2 ^ 64
   rn : rhoAddr.toNat + 100 ≤ 2 ^ 64
   /-- The stack's bottom `S = rsp - 64`, apart from every region. -/
-  gS : (gA m0).toNat + 25600 ≤ (rspOf m0).toNat - 64 ∨ (rspOf m0).toNat + 8 ≤ (gA m0).toNat
-  cS : (cA m0).toNat + 5120 ≤ (rspOf m0).toNat - 64 ∨ (rspOf m0).toNat + 8 ≤ (cA m0).toNat
-  oS : (oA m0).toNat + 25600 ≤ (rspOf m0).toNat - 64 ∨ (rspOf m0).toNat + 8 ≤ (oA m0).toNat
-  wS : (wA m0).toNat + 25600 ≤ (rspOf m0).toNat - 64 ∨ (rspOf m0).toNat + 8 ≤ (wA m0).toNat
+  gS : (gA m0).toNat + 38400 ≤ (rspOf m0).toNat - 64 ∨ (rspOf m0).toNat + 8 ≤ (gA m0).toNat
+  cS : (cA m0).toNat + 7680 ≤ (rspOf m0).toNat - 64 ∨ (rspOf m0).toNat + 8 ≤ (cA m0).toNat
+  oS : (oA m0).toNat + 38400 ≤ (rspOf m0).toNat - 64 ∨ (rspOf m0).toNat + 8 ≤ (oA m0).toNat
+  wS : (wA m0).toNat + 38400 ≤ (rspOf m0).toNat - 64 ∨ (rspOf m0).toNat + 8 ≤ (wA m0).toNat
   rS : rhoAddr.toNat + 100 ≤ (rspOf m0).toNat - 64 ∨ (rspOf m0).toNat + 8 ≤ rhoAddr.toNat
-  gc : (gA m0).toNat + 25600 ≤ (cA m0).toNat ∨ (cA m0).toNat + 5120 ≤ (gA m0).toNat
-  go : (gA m0).toNat + 25600 ≤ (oA m0).toNat ∨ (oA m0).toNat + 25600 ≤ (gA m0).toNat
-  co : (cA m0).toNat + 5120 ≤ (oA m0).toNat ∨ (oA m0).toNat + 25600 ≤ (cA m0).toNat
-  gw : (gA m0).toNat + 25600 ≤ (wA m0).toNat ∨ (wA m0).toNat + 25600 ≤ (gA m0).toNat
-  cw : (cA m0).toNat + 5120 ≤ (wA m0).toNat ∨ (wA m0).toNat + 25600 ≤ (cA m0).toNat
-  ow : (oA m0).toNat + 25600 ≤ (wA m0).toNat ∨ (wA m0).toNat + 25600 ≤ (oA m0).toNat
-  gr : (gA m0).toNat + 25600 ≤ rhoAddr.toNat ∨ rhoAddr.toNat + 100 ≤ (gA m0).toNat
-  cr : (cA m0).toNat + 5120 ≤ rhoAddr.toNat ∨ rhoAddr.toNat + 100 ≤ (cA m0).toNat
-  or : (oA m0).toNat + 25600 ≤ rhoAddr.toNat ∨ rhoAddr.toNat + 100 ≤ (oA m0).toNat
+  gc : (gA m0).toNat + 38400 ≤ (cA m0).toNat ∨ (cA m0).toNat + 7680 ≤ (gA m0).toNat
+  go : (gA m0).toNat + 38400 ≤ (oA m0).toNat ∨ (oA m0).toNat + 38400 ≤ (gA m0).toNat
+  co : (cA m0).toNat + 7680 ≤ (oA m0).toNat ∨ (oA m0).toNat + 38400 ≤ (cA m0).toNat
+  gw : (gA m0).toNat + 38400 ≤ (wA m0).toNat ∨ (wA m0).toNat + 38400 ≤ (gA m0).toNat
+  cw : (cA m0).toNat + 7680 ≤ (wA m0).toNat ∨ (wA m0).toNat + 38400 ≤ (cA m0).toNat
+  ow : (oA m0).toNat + 38400 ≤ (wA m0).toNat ∨ (wA m0).toNat + 38400 ≤ (oA m0).toNat
+  gr : (gA m0).toNat + 38400 ≤ rhoAddr.toNat ∨ rhoAddr.toNat + 100 ≤ (gA m0).toNat
+  cr : (cA m0).toNat + 7680 ≤ rhoAddr.toNat ∨ rhoAddr.toNat + 100 ≤ (cA m0).toNat
+  or : (oA m0).toNat + 38400 ≤ rhoAddr.toNat ∨ rhoAddr.toNat + 100 ≤ (oA m0).toNat
 
 /-- **The body's context**: the frame, memory changed only in `Out`, R12 the weights, R14 the
 columns. -/
@@ -123,11 +123,11 @@ theorem preOk [Labels] (h : LinearTransposePre ws m0) : PreOk m0 ws := by
   have hsz := h.2.2.1
   have hw := h.2.2.2.1
   have hA := h.2.2.2.2
-  have mg : (⟨gA m0, weightsBytes⟩ : Region) ∈ [⟨gA m0, weightsBytes⟩, ⟨cA m0, 5120⟩,
+  have mg : (⟨gA m0, weightsBytes⟩ : Region) ∈ [⟨gA m0, weightsBytes⟩, ⟨cA m0, 7680⟩,
       ⟨oA m0, weightsBytes⟩] := List.mem_cons_self
-  have mc : (⟨cA m0, 5120⟩ : Region) ∈ [⟨gA m0, weightsBytes⟩, ⟨cA m0, 5120⟩,
+  have mc : (⟨cA m0, 7680⟩ : Region) ∈ [⟨gA m0, weightsBytes⟩, ⟨cA m0, 7680⟩,
       ⟨oA m0, weightsBytes⟩] := List.mem_cons_of_mem _ List.mem_cons_self
-  have mo : (⟨oA m0, weightsBytes⟩ : Region) ∈ [⟨gA m0, weightsBytes⟩, ⟨cA m0, 5120⟩,
+  have mo : (⟨oA m0, weightsBytes⟩ : Region) ∈ [⟨gA m0, weightsBytes⟩, ⟨cA m0, 7680⟩,
       ⟨oA m0, weightsBytes⟩] := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have mw : (⟨wA m0, weightsBytes⟩ : Region) ∈ [⟨wA m0, weightsBytes⟩, rhoRegion] :=
     List.mem_cons_self
@@ -144,7 +144,7 @@ theorem preOk [Labels] (h : LinearTransposePre ws m0) : PreOk m0 ws := by
   have sw : _ ∨ _ := Areas.stack_read hA mw
   have sr : _ ∨ _ := Areas.stack_read hA mr
   have hd := (List.pairwise_cons.mp hA.2.1).2
-  have dgc : _ ∨ _ := List.rel_of_pairwise_cons hd (List.mem_cons_self (a := (⟨cA m0, 5120⟩ : Region)))
+  have dgc : _ ∨ _ := List.rel_of_pairwise_cons hd (List.mem_cons_self (a := (⟨cA m0, 7680⟩ : Region)))
   have dgo : _ ∨ _ := List.rel_of_pairwise_cons hd
     (List.mem_cons_of_mem _ (List.mem_singleton.mpr (rfl : (⟨oA m0, weightsBytes⟩ : Region) = _)))
   have dco : _ ∨ _ := List.rel_of_pairwise_cons (List.pairwise_cons.mp hd).2 (List.mem_singleton.mpr rfl)
@@ -184,11 +184,11 @@ theorem Frame.keep {o : Nat} (hf : Frame m0 64 slots o d) (hk : Kept d.dmem d'.d
 
 /-- **An element of the weights**, in a state changed only in `Out`. -/
 theorem w_at [Labels] (h : PreOk m0 ws) (hs : NativeRustcVm.SameOutside m0.dmem d.dmem (Out m0)) {i : Nat}
-    (hi : i < 1600) : NativeRustcVm.EWAt d.dmem (off (wA m0) (16 * i)) (ws.getD i 0) := by
+    (hi : i < 1600) : NativeRustcVm.EWAt d.dmem (off (wA m0) (24 * i)) (ws.getD i 0) := by
   have h' := ewsAt_getD h.wAt (i := i) (by rw [h.sz]; exact hi)
   refine bytesAt_congr h' fun j hj ↦ hs _ fun hO ↦ ?_
   rw [NativeRustcVm.length_ewBytes] at hj
-  have hq : (off (wA m0) (16 * i) + BitVec.ofNat 64 j).toNat = (wA m0).toNat + (16 * i + j) := by
+  have hq : (off (wA m0) (24 * i) + BitVec.ofNat 64 j).toNat = (wA m0).toNat + (24 * i + j) := by
     rw [NativeRustcVm.Transcript.off_add, toNat_off (by have := h.wn; omega)]
   have hsb := stackBelow_toNat (m := m0) (n := 64) h.sp.1
   have := h.gn; have := h.cn; have := h.on; have := h.wn
@@ -242,19 +242,27 @@ theorem load_rho [Labels] {env : Env} {r : Nat} (hb : env.base r = rhoAddr)
 
 /-! ## Positions -/
 
-/-- A position's byte offset: `16 (x % 64)`, for `x < 2 ^ 32`. -/
+/-- The LEA index for an element in a 64-position lane. -/
 theorem posS_eval [Labels] (env : Env) (x : Sym) (hx : (x.eval env).toNat < 2 ^ 32) :
-    ((posS x).eval env).toNat = 16 * ((x.eval env).toNat % 64) := by
-  unfold posS
-  simp only [Sym.eval, BinOp.apply, UnOp.apply, toNat_ext,
-    show shiftCount .W32 (BitVec.ofNat 64 4) = 4 by decide]
-  rw [BitVec.toNat_shiftLeft, low, BitVec.toNat_setWidth, toNat_ext, BitVec.toNat_and, low,
-    BitVec.toNat_setWidth, toNat_ext, low, BitVec.toNat_setWidth, low, BitVec.toNat_setWidth,
-    BitVec.toNat_ofNat]
-  simp only [Width.bits]
-  rw [Nat.mod_eq_of_lt (show (x.eval env).toNat < 2 ^ 32 from hx),
-    show 63 % 2 ^ 64 % 2 ^ 32 = 63 from rfl, show (63 : Nat) = 2 ^ 6 - 1 from rfl,
-    Nat.and_two_pow_sub_one_eq_mod, Nat.shiftLeft_eq]
+    ((posS x).eval env).toNat = 3 * ((x.eval env).toNat % 64) := by
+  let p := Sym.bin .and .W32 (.un .trunc .W32 x) (.lit 63)
+  have hp : (p.eval env).toNat = (x.eval env).toNat % 64 := by
+    simp only [p, Sym.eval, BinOp.apply, UnOp.apply, toNat_ext]
+    rw [BitVec.toNat_and, low, BitVec.toNat_setWidth, toNat_ext, low,
+      BitVec.toNat_setWidth, low, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
+    simp only [Width.bits]
+    rw [Nat.mod_eq_of_lt hx, show 63 % 2 ^ 64 % 2 ^ 32 = 2 ^ 6 - 1 from rfl,
+      Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt hx]
+  change ((Sym.bin .add .W64 p (.bin .mul .W64 p (.lit 2))).eval env).toNat = _
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, BitVec.toNat_mul,
+    hp, show (2#64).toNat = 2 from rfl]
+  omega
+
+/-- The byte offset within that lane. -/
+theorem bytePosS_eval [Labels] (env : Env) (x : Sym) (hx : (x.eval env).toNat < 2 ^ 32) :
+    ((bytePosS x).eval env).toNat = 24 * ((x.eval env).toNat % 64) := by
+  simp only [bytePosS, Sym.eval, BinOp.apply, low_W64, ext_W64, BitVec.toNat_mul,
+    posS_eval env x hx, show (8#64).toNat = 8 from rfl]
   omega
 
 /-! ## The model -/
@@ -284,16 +292,21 @@ theorem col_ew (a0 a1 a2 a3 a4 : EW) :
     (⟨UInt64.ofBitVec ((((a1.c0.toBitVec ^^^ a0.c0.toBitVec) ^^^ a2.c0.toBitVec) ^^^
         a3.c0.toBitVec) ^^^ a4.c0.toBitVec),
       UInt64.ofBitVec ((((a1.c1.toBitVec ^^^ a0.c1.toBitVec) ^^^ a2.c1.toBitVec) ^^^
-        a3.c1.toBitVec) ^^^ a4.c1.toBitVec)⟩ : EW) = a0 + a1 + a2 + a3 + a4 := by
-  show EW.mk _ _ = EW.mk ((((a0.c0 ^^^ a1.c0) ^^^ a2.c0) ^^^ a3.c0) ^^^ a4.c0)
+        a3.c1.toBitVec) ^^^ a4.c1.toBitVec),
+      UInt64.ofBitVec ((((a1.c2.toBitVec ^^^ a0.c2.toBitVec) ^^^ a2.c2.toBitVec) ^^^
+        a3.c2.toBitVec) ^^^ a4.c2.toBitVec)⟩ : EW) = a0 + a1 + a2 + a3 + a4 := by
+  change EW.mk _ _ _ = EW.mk ((((a0.c0 ^^^ a1.c0) ^^^ a2.c0) ^^^ a3.c0) ^^^ a4.c0)
     ((((a0.c1 ^^^ a1.c1) ^^^ a2.c1) ^^^ a3.c1) ^^^ a4.c1)
+    ((((a0.c2 ^^^ a1.c2) ^^^ a2.c2) ^^^ a3.c2) ^^^ a4.c2)
   congr 1 <;> apply UInt64.toBitVec_inj.mp <;> simp only [UInt64.toBitVec_xor] <;> ac_rfl
 
 /-- The output element as the loop's `xor`s. -/
 theorem out_ew (g a b : EW) :
     (⟨UInt64.ofBitVec ((a.c0.toBitVec ^^^ g.c0.toBitVec) ^^^ b.c0.toBitVec),
-      UInt64.ofBitVec ((a.c1.toBitVec ^^^ g.c1.toBitVec) ^^^ b.c1.toBitVec)⟩ : EW) = g + a + b := by
-  show EW.mk _ _ = EW.mk ((g.c0 ^^^ a.c0) ^^^ b.c0) ((g.c1 ^^^ a.c1) ^^^ b.c1)
+      UInt64.ofBitVec ((a.c1.toBitVec ^^^ g.c1.toBitVec) ^^^ b.c1.toBitVec),
+      UInt64.ofBitVec ((a.c2.toBitVec ^^^ g.c2.toBitVec) ^^^ b.c2.toBitVec)⟩ : EW) = g + a + b := by
+  change EW.mk _ _ _ = EW.mk ((g.c0 ^^^ a.c0) ^^^ b.c0) ((g.c1 ^^^ a.c1) ^^^ b.c1)
+    ((g.c2 ^^^ a.c2) ^^^ b.c2)
   congr 1 <;> apply UInt64.toBitVec_inj.mp <;> simp only [UInt64.toBitVec_xor] <;> ac_rfl
 
 /-- The output's elements as the model's list. -/

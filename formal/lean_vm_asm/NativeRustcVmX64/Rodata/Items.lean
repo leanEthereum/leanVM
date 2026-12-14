@@ -19,10 +19,14 @@ open NativeRustcX64 (dataAt)
 
 /-- **Each item's bytes in the program's data.** -/
 public theorem data_eq : ∀ t : Item, dataAt (itemLabel t) Vm.rodata = some t.bytes
+  | .zero => data_zero
+  | .one => data_one
   | .keccakOutputWindows => data_keccakOutputWindows
   | .keccakInputWindows => data_keccakInputWindows
   | .rmfeProject => data_rmfeProject
   | .keccakRC => data_keccakRC
+  | .yInv => data_yInv
+  | .rmfeEmbed => data_rmfeEmbed
   | .keccakRho => data_keccakRho
   | .tuples => data_tuples
   | .tables => data_tables
@@ -30,7 +34,6 @@ public theorem data_eq : ∀ t : Item, dataAt (itemLabel t) Vm.rodata = some t.b
   | .pushBlocks => data_pushBlocks
   | .pullBlocks => data_pullBlocks
   | .countBlocks => data_countBlocks
-  | .one => data_one
   | .perChallenge => data_perChallenge
   | .queryTable => data_queryTable
   | .queryLevels => data_queryLevels

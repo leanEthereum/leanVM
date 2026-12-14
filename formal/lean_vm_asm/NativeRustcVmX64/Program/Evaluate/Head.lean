@@ -26,7 +26,7 @@ abbrev lowN (m0 : MachineData) : Nat := min (pN m0) blockLog
 /-- The low coordinates. -/
 abbrev lpt (m0 : MachineData) : Array EW := (ewsOf m0.dmem (pA m0) (lowN m0)).toArray
 /-- The high coordinates' address and count. -/
-abbrev hA (m0 : MachineData) : BitVec 64 := pA m0 + BitVec.ofNat 64 (16 * lowN m0)
+abbrev hA (m0 : MachineData) : BitVec 64 := pA m0 + BitVec.ofNat 64 (24 * lowN m0)
 abbrev hN (m0 : MachineData) : Nat := pN m0 - lowN m0
 /-- The high coordinates. -/
 abbrev hpt (m0 : MachineData) : Array EW := (ewsOf m0.dmem (hA m0) (hN m0)).toArray
@@ -39,7 +39,7 @@ abbrev prg (m0 : MachineData) : NativeVm.Model.Program := progOf m0 (reg m0 .rsi
 def s5 (m0 : MachineData) (b : Nat) (acc : EW × Nat) : Ev :=
   { lowN := BitVec.ofNat 64 (lowN m0), size := BitVec.ofNat 64 (2 ^ lowN m0), hp := hA m0,
     hn := BitVec.ofNat 64 (hN m0), blk := BitVec.ofNat 64 b, t0 := acc.1.c0.toBitVec,
-    t1 := acc.1.c1.toBitVec }
+    t1 := acc.1.c1.toBitVec, t2 := acc.1.c2.toBitVec }
 
 /-- **The loop's invariant** before block `b`: `low` the weights, the cursor `acc.2` in the frame,
 the rest of `evaluate` from block `b`. -/
@@ -53,7 +53,7 @@ public section
 
 variable {m0 : MachineData}
 
-theorem lowN_le : lowN m0 ≤ 14 := Nat.min_le_right _ _
+theorem lowN_le : lowN m0 ≤ 13 := Nat.min_le_right _ _
 
 theorem slice_pt : slice m0 (reg m0 .rcx) (reg m0 .r8) = (ewsOf m0.dmem (pA m0) (pN m0)).toArray :=
   rfl
@@ -126,18 +126,18 @@ theorem offStack_shrink {m : MachineData} {a : BitVec 64} {n n' s : Nat} (h : Of
 
 /-- An input of the entry for a callee below the frame. -/
 theorem slice_callee (h : P m0) {mc : MachineData} (hk : Kept m0.dmem mc.dmem)
-    (hsp : rspOf mc = stackBelow m0 144) {a : BitVec 64} {n S : Nat} (hS : 144 + S ≤ NE)
+    (hsp : rspOf mc = stackBelow m0 224) {a : BitVec 64} {n S : Nat} (hS : 224 + S ≤ NE)
     (hr : Readable m0 a n) (ho : OffStack m0 a n NE) : Readable mc a n ∧ OffStack mc a n S :=
   ⟨⟨fun j hj ↦ hk _ (hr.1 j hj), hr.2⟩,
     NativeRustcVmX64.Transcript.apart_callee ho hsp h.st.1 hS⟩
 
 /-- The writable windows are apart from the frame. -/
-theorem frame_not_out (h : P m0) {j : Nat} (hj : j < 152) {e : BitVec 64 × Nat} (he : e ∈ rsE m0) :
-    ¬InRange e.1 e.2 (stackBelow m0 144 + BitVec.ofNat 64 j) := by
+theorem frame_not_out (h : P m0) {j : Nat} (hj : j < 232) {e : BitVec 64 × Nat} (he : e ∈ rsE m0) :
+    ¬InRange e.1 e.2 (stackBelow m0 224 + BitVec.ofNat 64 j) := by
   have ha := (lay h).frame_apart he
   have hnw := (mem_of_allOf (lay h).arr he).2.1
   have g := (lay h).geo
-  have hfw : NoWrap (stackBelow m0 144) (144 + 8) := by
+  have hfw : NoWrap (stackBelow m0 224) (224 + 8) := by
     unfold NoWrap; rw [g.base]; have := g.top; have := g.sp; omega
   exact NativeRustcVm.Apart.not_inRange_add ha hfw hnw hj
 

@@ -8,7 +8,7 @@
 //! `proof PATH`, one per line, absolute paths. The cases: `honest`, the proof as exported; the proof cut at the end
 //! (`cut-1`, `cut-8`, `cut-half`, `cut-to-3`, `cut-to-0`) or at the front (`cut-front-16`); extended with zero bytes
 //! at the end (`extra-1`, `extra-8`, `extra-32`) or at the front (`extra-front-16`); bit 0 and bit 7 flipped in the
-//! first byte, in the announced sizes (`log-memory-high`, `rate`), in the first root and in the last byte; a bit
+//! first byte, in the announced sizes, in both ends of the first root and in the last byte; a bit
 //! flipped at `RANDOM_FLIPS` pseudo-random positions; the public input with a bit flipped in its first and last
 //! byte; and the bytecode with a bit flipped in an operand that keeps it a valid program.
 
@@ -35,8 +35,18 @@ fn variants(proof: &[u8], random: usize) -> Vec<(String, Vec<u8>)> {
         ("extra-32".into(), [proof, &[0; 32]].concat()),
         ("extra-front-16".into(), [&[0; 16], proof].concat()),
     ];
-    // The announced sizes and the first root at the front, the first opening's rows at the back.
-    for (name, byte) in [("first", 0), ("log-memory-high", 8), ("rate", 16 * 9), ("root", 16 * 10), ("last", l - 1)] {
+    let scalar_bytes = verifier::E::ZERO.to_bytes().len();
+    let rate = scalar_bytes * (1 + verifier::layout::N_TABLES);
+    let root = rate + scalar_bytes;
+    for (name, byte) in [
+        ("first", 0),
+        ("log-memory-mid", 8),
+        ("log-memory-high", 16),
+        ("rate", rate),
+        ("root-first", root),
+        ("root-last", root + 31),
+        ("last", l - 1),
+    ] {
         for bit in [0, 7] {
             let mut w = proof.to_vec();
             w[byte] ^= 1 << bit;

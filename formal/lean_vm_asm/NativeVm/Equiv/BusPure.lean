@@ -152,7 +152,7 @@ theorem fingerprints_toSpec (w m ml bl : Array EW) (s pc mc bc : EW) :
     (fingerprints w m ml bl s pc mc bc).toList.map EW.toE =
       Verifier.fingerprints (w.toList.map EW.toE) (m.toList.map EW.toE) (ml.toList.map EW.toE)
         (bl.toList.map EW.toE) s.toE pc.toE mc.toE bc.toE := by
-  simp [fingerprints, Verifier.fingerprints, toE_dot, toE_indexMle, Array.toList_extract,
+  simp [fingerprints, fingerprintsAtIndices, Verifier.fingerprints, toE_dot, toE_indexMle, Array.toList_extract,
     List.extract_eq_take_drop, sepStateW, sepMemW, sepBytecodeW, Verifier.sepState,
     Verifier.sepMem, Verifier.sepBytecode, toE_gen, toE_gpow, Verifier.gpow]
 

@@ -122,9 +122,10 @@ theorem eval_loc {m : MachineData} {vs : Nat → BitVec 64} {ret : BitVec 64} {s
 
 /-- **A location's value after a block** is its content's at the block's start. -/
 theorem content_eval (hsz : rs.map Prod.snd = sz) {m m' : MachineData} {vs : Nat → BitVec 64}
-    {ret : BitVec 64} {S : SState} (hm : Match (Env.ofMachine m rs vs ret) S m') {s c : Sym}
+    {ret : BitVec 64} {ro : List Nat} {S : SState}
+    (hm : Match { Env.ofMachine m rs vs ret with roRegions := ro } S m') {s c : Sym}
     (h : content sz S s = some c) :
-    tval rs m' s = UInt64.ofBitVec (c.eval (Env.ofMachine m rs vs ret)) := by
+    tval rs m' s = UInt64.ofBitVec (c.eval { Env.ofMachine m rs vs ret with roRegions := ro }) := by
   unfold tval
   congr 1
   match s, h with
@@ -136,13 +137,16 @@ theorem content_eval (hsz : rs.map Prod.snd = sz) {m m' : MachineData} {vs : Nat
     case isFalse => cases h
     case isTrue hle =>
     obtain ⟨b, hb⟩ := getD_sz hsz hle (by omega)
-    have hbm : (Env.ofMachine m rs vs ret).regions[r]? = some (b, sz.getD r 0) := hb
+    have hbm : ({ Env.ofMachine m rs vs ret with roRegions := ro }).regions[r]? =
+        some (b, sz.getD r 0) := hb
     have hbm' : (Env.ofMachine m' rs).base r = b := Env.base_ofMachine m' rs _ _ hb
     split at h
     case isTrue hall =>
       simp only [Option.some.injEq] at h
       subst h
       simp only [List.all_eq_true, List.mem_range, beq_iff_eq] at hall
+      change (Sym.load r off 8).eval (Env.ofMachine m' rs) =
+        (Sym.load r off 8).eval (Env.ofMachine m rs vs ret)
       simp only [Sym.eval, Env.load]
       rw [hbm', Env.base_ofMachine m rs vs ret hb]
       congr 2
@@ -167,7 +171,8 @@ theorem content_eval (hsz : rs.map Prod.snd = sz) {m m' : MachineData} {vs : Nat
       rw [hbm']
       have hbytes : ((List.range 8).map fun i ↦
           ((Env.ofMachine m' rs).mem0.get? (b + BitVec.ofNat 64 (off + i))).getD 0) =
-          (List.range 8).map fun i ↦ byteOf (v.eval (Env.ofMachine m rs vs ret)) (0 + i) := by
+          (List.range 8).map (fun i ↦ byteOf (v.eval { Env.ofMachine m rs vs ret with
+            roRegions := ro }) (0 + i)) := by
         apply List.map_congr_left
         intro i hi
         rw [List.mem_range] at hi
@@ -179,13 +184,15 @@ theorem content_eval (hsz : rs.map Prod.snd = sz) {m m' : MachineData} {vs : Nat
       rw [hbytes, ofBytes_byteOf, BitVec.ofInt_natCast]
       apply BitVec.eq_of_toNat_eq
       simp only [Nat.mul_zero, Nat.pow_zero, Nat.div_one, BitVec.toNat_ofNat]
-      have := (v.eval (Env.ofMachine m rs vs ret)).isLt
+      have := (v.eval { Env.ofMachine m rs vs ret with roRegions := ro }).isLt
       omega
 
 /-- **The description after a block.** -/
 theorem Holds.after (hsz : rs.map Prod.snd = sz) {m m' : MachineData} {vs : Nat → BitVec 64}
-    {ret : BitVec 64} {S : SState} (h : Holds rs V D m) (hD : D.all (fun p ↦ isLoc p.1) = true)
-    (hm : Match (Env.ofMachine m rs vs ret) S m') (ht : trackOk sz S D D' = true) :
+    {ret : BitVec 64} {ro : List Nat} {S : SState}
+    (h : Holds rs V D m) (hD : D.all (fun p ↦ isLoc p.1) = true)
+    (hm : Match { Env.ofMachine m rs vs ret with roRegions := ro } S m')
+    (ht : trackOk sz S D D' = true) :
     Holds rs V D' m' := by
   intro p hp
   simp only [trackOk, List.all_eq_true] at ht
@@ -194,7 +201,12 @@ theorem Holds.after (hsz : rs.map Prod.snd = sz) {m m' : MachineData} {vs : Nat 
   case h_2 => cases this
   case h_1 c hc =>
   have hmem := List.contains_iff_mem.mp this
-  rw [content_eval hsz hm hc, eval_loc (List.all_eq_true.mp hD _ hmem)]
+  have hl := List.all_eq_true.mp hD _ hmem
+  have e : c.eval { Env.ofMachine m rs vs ret with roRegions := ro } =
+      c.eval (Env.ofMachine m rs vs ret) := by
+    match c, hl with
+    | .reg _, _ | .lit _, _ | .load _ _ 8, _ => rfl
+  rw [content_eval hsz hm hc, e, eval_loc hl]
   exact h (c, p.2) hmem
 
 /-- **A description over another list of regions** with the same region `0`. -/

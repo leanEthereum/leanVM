@@ -2,8 +2,11 @@ module
 
 public import NativeRustcX64.Spec.Keccak
 public import NativeVm.Model.Field
+public import NativeRustcVm.Arrays.Read
+public import NativeRustcVm.Field.Rust
 public import Statement.Verifier.Multilinear
 public import NativeRustcVmX64.Code.Vm.BitLength.Names
+public import NativeRustcVmX64.Code.Vm.Clmul.Names
 public import NativeRustcVmX64.Code.Vm.EWMul.Names
 public import NativeRustcVmX64.Code.Vm.EWSqIter.Names
 public import NativeRustcVmX64.Code.Vm.EWSquare.Names
@@ -18,24 +21,24 @@ public import NativeRustcVmX64.Code.Vm.Kpow.Names
 
 Each function uses the stack below RSP (`<fn>Stack` bytes: its pushes, its frame, its callees'
 return addresses and stacks; `StackOk` in its precondition, which also maps its return address at
-RSP) and returns with the callee-saved registers kept (and RSP 8 above, `Spec`), no byte changed
-outside that stack (`stackBelow`). Its result is the model's (`NativeVm.Model`), a register's
-value read as the model's word (`UInt64.ofBitVec`):
+RSP) and returns with the callee-saved registers kept (and RSP 8 above, `Spec`).
+Word results are returned in registers; extension results are written at the result pointer.
 
 - `kmul(a, b)` (RDI, RSI): `Model.kmul a b` in RAX.
 - `ksquare(a)` (RDI): `Model.ksquare a` in RAX.
-- `EW::mul(x, y)` (`x` in RDI, RSI, `y` in RDX, RCX): `Model.EW.mul x y` in RAX, RDX.
-- `EW::square(x)` (RDI, RSI): `Model.EW.square x` in RAX, RDX.
+- `clmul(a, b)` (RDI, RSI): the low and high carry-less product in RAX, RDX.
+- `EW::mul(x, y)` and `EW::square(x)`: result pointer in RDI, input pointers in RSI and RDX.
 - `kinv::sq(v, n)` (RDI, ESI, `n ≠ 0`): `v` squared `n` times (`kmul v v`) in RAX.
 - `kinv(a)` (RDI): `Model.kinv a` in RAX.
 - `kpow(n)` (RDI; rustc specialised `kpow(a, n)` to its only base, `2`): `Model.gpowK n` in RAX.
-- `EW::sq_iter(k, x)` (RDI, `x` in RSI, RDX): `Model.EW.sqIter k x` in RAX, RDX.
+- `EW::sq_iter(k, x)`: result pointer in RDI, count in RSI, mutable copy of `x` at RDX.
 - `bit_length(v)` (RDI): the bit length of `v` (`LeanVM.bitLength`, `0` at `0`) in RAX.
 -/
 
 namespace NativeRustcVmX64
 
 open NativeRustcX64 NativeVm.Model
+open NativeRustcVm (EWAt ewOf)
 
 @[expose] public section
 
@@ -45,10 +48,12 @@ open NativeRustcX64 NativeVm.Model
 def kmulStack : Nat := 48
 /-- `ksquare` uses no stack. -/
 def ksquareStack : Nat := 0
-/-- The stack `EW::mul` uses: its 6 pushes and its 96-byte frame. -/
-def ewMulStack : Nat := 144
-/-- The stack `EW::square` uses: its 3 pushes, `ksquare`'s return address and stack. -/
-def ewSquareStack : Nat := 32 + ksquareStack
+/-- The stack `clmul` uses: seven pushes. -/
+def clmulStack : Nat := 56
+/-- `EW::mul`'s six pushes, 72 bytes of locals, and `clmul`'s call and frame. -/
+def ewMulStack : Nat := 128 + clmulStack
+/-- `EW::square`'s five pushes and `ksquare`'s call and frame. -/
+def ewSquareStack : Nat := 48 + ksquareStack
 /-- The stack `kinv::sq` uses: its push, `ksquare`'s return address and stack. -/
 def kinvSqStack : Nat := 16 + ksquareStack
 /-- The stack `kinv` uses: its 3 pushes, its callees' return address and stacks (`kinv::sq`'s or
@@ -56,8 +61,8 @@ def kinvSqStack : Nat := 16 + ksquareStack
 def kinvStack : Nat := 32 + max kinvSqStack kmulStack
 /-- The stack `kpow` uses: its 3 pushes, `kmul`'s (or `ksquare`'s) return address and stack. -/
 def kpowStack : Nat := 32 + max kmulStack ksquareStack
-/-- The stack `EW::sq_iter` uses: its push, `EW::square`'s return address and stack. -/
-def ewSqIterStack : Nat := 16 + ewSquareStack
+/-- `EW::sq_iter`'s four pushes, 24-byte local, and `EW::square`'s call and frame. -/
+def ewSqIterStack : Nat := 64 + ewSquareStack
 /-- `bit_length` uses no stack. -/
 def bitLengthStack : Nat := 0
 
@@ -87,25 +92,42 @@ def KsquarePost (m m' : MachineData) : Prop :=
   reg m' .rax = (ksquare (.ofBitVec (reg m .rdi))).toBitVec ∧
     SameOutside m.dmem m'.dmem (InRange (stackBelow m ksquareStack) ksquareStack) ∧ Saved m m'
 
-/-- `EW::square`'s precondition. -/
-def EWSquarePre (m : MachineData) : Prop := StackOk m ewSquareStack
+/-- An `EW` input or result, mapped and disjoint from the callee's frame and return address. -/
+def EWArgOk (m : MachineData) (p : BitVec 64) (stack : Nat) : Prop :=
+  Mapped m.dmem p 24 ∧ NoWrap p 24 ∧ Apart p 24 (stackBelow m stack) (stack + 8)
+
+/-- The portable carry-less product's stack is mapped. -/
+def ClmulPre (m : MachineData) : Prop := StackOk m clmulStack
+
+/-- The two words of the portable carry-less product, with just its private stack writable. -/
+def ClmulPost (m m' : MachineData) : Prop :=
+  reg m' .rax = (NativeRustcVm.Field.clmul (reg m .rdi) (reg m .rsi)).1 ∧
+    reg m' .rdx = (NativeRustcVm.Field.clmul (reg m .rdi) (reg m .rsi)).2 ∧
+    SameOutside m.dmem m'.dmem (InRange (stackBelow m clmulStack) clmulStack) ∧ Saved m m'
+
+/-- `EW::square`'s result and input may alias: it reads the input before writing. -/
+def EWSquarePre (m : MachineData) : Prop :=
+  StackOk m ewSquareStack ∧ EWArgOk m (reg m .rdi) ewSquareStack ∧
+    EWArgOk m (reg m .rsi) ewSquareStack
 
 /-- `EW::square`'s postcondition. -/
 def EWSquarePost (m m' : MachineData) : Prop :=
-  reg m' .rax = (EW.square ⟨.ofBitVec (reg m .rdi), .ofBitVec (reg m .rsi)⟩).c0.toBitVec ∧
-    reg m' .rdx = (EW.square ⟨.ofBitVec (reg m .rdi), .ofBitVec (reg m .rsi)⟩).c1.toBitVec ∧
-    SameOutside m.dmem m'.dmem (InRange (stackBelow m ewSquareStack) ewSquareStack) ∧ Saved m m'
+  EWAt m'.dmem (reg m .rdi) (ewOf m.dmem (reg m .rsi)).square ∧
+    SameOutside m.dmem m'.dmem
+      (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange (stackBelow m ewSquareStack) ewSquareStack p) ∧
+    Saved m m'
 
-/-- `EW::mul`'s precondition. -/
-def EWMulPre (m : MachineData) : Prop := StackOk m ewMulStack
+/-- `EW::mul` reads both inputs before writing, so all three pointers may alias. -/
+def EWMulPre (m : MachineData) : Prop :=
+  StackOk m ewMulStack ∧ EWArgOk m (reg m .rdi) ewMulStack ∧
+    EWArgOk m (reg m .rsi) ewMulStack ∧ EWArgOk m (reg m .rdx) ewMulStack
 
 /-- `EW::mul`'s postcondition. -/
 def EWMulPost (m m' : MachineData) : Prop :=
-  reg m' .rax = (EW.mul ⟨.ofBitVec (reg m .rdi), .ofBitVec (reg m .rsi)⟩
-      ⟨.ofBitVec (reg m .rdx), .ofBitVec (reg m .rcx)⟩).c0.toBitVec ∧
-    reg m' .rdx = (EW.mul ⟨.ofBitVec (reg m .rdi), .ofBitVec (reg m .rsi)⟩
-      ⟨.ofBitVec (reg m .rdx), .ofBitVec (reg m .rcx)⟩).c1.toBitVec ∧
-    SameOutside m.dmem m'.dmem (InRange (stackBelow m ewMulStack) ewMulStack) ∧ Saved m m'
+  EWAt m'.dmem (reg m .rdi) ((ewOf m.dmem (reg m .rsi)).mul (ewOf m.dmem (reg m .rdx))) ∧
+    SameOutside m.dmem m'.dmem
+      (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange (stackBelow m ewMulStack) ewMulStack p) ∧
+    Saved m m'
 
 /-- `kinv::sq`'s precondition: a nonzero count. -/
 def KinvSqPre (m : MachineData) : Prop := StackOk m kinvSqStack ∧ kinvSqCount m ≠ 0
@@ -131,17 +153,17 @@ def KpowPost (m m' : MachineData) : Prop :=
   reg m' .rax = (gpowK (reg m .rdi).toNat).toBitVec ∧
     SameOutside m.dmem m'.dmem (InRange (stackBelow m kpowStack) kpowStack) ∧ Saved m m'
 
-/-- `EW::sq_iter`'s precondition. -/
-def EWSqIterPre (m : MachineData) : Prop := StackOk m ewSqIterStack
+/-- `EW::sq_iter` writes the iterative result back to its mutable input before copying it out. -/
+def EWSqIterPre (m : MachineData) : Prop :=
+  StackOk m ewSqIterStack ∧ EWArgOk m (reg m .rdi) ewSqIterStack ∧
+    EWArgOk m (reg m .rdx) ewSqIterStack ∧ Apart (reg m .rdi) 24 (reg m .rdx) 24
 
-/-- `EW::sq_iter`'s postcondition. -/
+/-- The result and the mutable input contain the iterated square. -/
 def EWSqIterPost (m m' : MachineData) : Prop :=
-  reg m' .rax =
-      (EW.sqIter (reg m .rdi).toNat ⟨.ofBitVec (reg m .rsi), .ofBitVec (reg m .rdx)⟩).c0.toBitVec ∧
-    reg m' .rdx =
-      (EW.sqIter (reg m .rdi).toNat ⟨.ofBitVec (reg m .rsi), .ofBitVec (reg m .rdx)⟩).c1.toBitVec ∧
-    SameOutside m.dmem m'.dmem (InRange (stackBelow m ewSqIterStack) ewSqIterStack) ∧
-    Saved m m'
+  let x := EW.sqIter (reg m .rsi).toNat (ewOf m.dmem (reg m .rdx))
+  EWAt m'.dmem (reg m .rdi) x ∧ EWAt m'.dmem (reg m .rdx) x ∧
+    SameOutside m.dmem m'.dmem (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange (reg m .rdx) 24 p ∨
+      InRange (stackBelow m ewSqIterStack) ewSqIterStack p) ∧ Saved m m'
 
 /-- `bit_length`'s precondition: its return address mapped. -/
 def BitLengthPre (m : MachineData) : Prop := StackOk m bitLengthStack

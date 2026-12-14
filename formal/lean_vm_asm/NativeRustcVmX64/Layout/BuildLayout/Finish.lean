@@ -60,26 +60,26 @@ theorem PlacementWAt.keep {d d' : Mem 64} {a : BitVec 64} {p : Option Placement}
     rw [off_zero] at h0'
     exact ⟨h0', h1, h2, wordAt_keep hs (by decide) hR h3, wordAt_keep hs (by decide) hR h4⟩
 
-theorem rng6 {A : Nat} (hA : 6528 ≤ A) : A - 6528 + (4864 + 8) ≤ A - 1600 := by omega
-theorem rng7 {A L : Nat} (hLA : L + 4784 ≤ A - 6528 ∨ A + 8 ≤ L) (hA : 6528 ≤ A) :
-    L + 128 + 4656 ≤ A - 6528 ∨ A - 6528 + (4864 + 8) ≤ L + 128 := by omega
-theorem rng8 {A L : Nat} (hLA : L + 4784 ≤ A - 6528 ∨ A + 8 ≤ L) (hA : 6528 ≤ A) :
-    A - 1600 + 1552 ≤ L + 128 ∨ L + 128 + 4656 ≤ A - 1600 := by omega
-theorem rng9 {A L : Nat} (hLA : L + 4784 ≤ A - 6528 ∨ A + 8 ≤ L) (hA : 6528 ≤ A) :
-    A - 1624 + 24 ≤ L + 128 ∨ L + 128 + 4656 ≤ A - 1624 := by omega
+theorem rng6 {A : Nat} (hA : 6880 ≤ A) : A - 6880 + (5152 + 8) ≤ A - 1656 := by omega
+theorem rng7 {A L : Nat} (hLA : L + 4952 ≤ A - 6880 ∨ A + 8 ≤ L) (hA : 6880 ≤ A) :
+    L + 128 + 4824 ≤ A - 6880 ∨ A - 6880 + (5152 + 8) ≤ L + 128 := by omega
+theorem rng8 {A L : Nat} (hLA : L + 4952 ≤ A - 6880 ∨ A + 8 ≤ L) (hA : 6880 ≤ A) :
+    A - 1656 + 1608 ≤ L + 128 ∨ L + 128 + 4824 ≤ A - 1656 := by omega
+theorem rng9 {A L : Nat} (hLA : L + 4952 ≤ A - 6880 ∨ A + 8 ≤ L) (hA : 6880 ≤ A) :
+    A - 1680 + 24 ≤ L + 128 ∨ L + 128 + 4824 ≤ A - 1680 := by omega
 
 section
 variable [Labels]
 
-/-- The frame's bytes from `64`: not in a callee's stack, the layout nor `placements_of`'s
+/-- The frame's bytes from `72`: not in a callee's stack, the layout nor `placements_of`'s
 result. -/
 theorem Facts.frame_not (hF : Facts bc m0) {d : MachineData} (hb : B m0 0 d) {n' : Nat}
-    (hn' : 1664 + n' ≤ 6528) {n o : Nat} (hon : o + n ≤ 4784) {j : Nat} (hj : j < 1672)
-    (hj' : 64 ≤ j) :
+    (hn' : 1728 + n' ≤ 6880) {n o : Nat} (hon : o + n ≤ 4952) {j : Nat} (hj : j < 1736)
+    (hj' : 72 ≤ j) :
     ¬ (NativeRustcVm.InRange (off (ll m0) o) n (off (fb m0) j) ∨
-      NativeRustcVm.InRange (off (fb m0) 40) 24 (off (fb m0) j) ∨
+      NativeRustcVm.InRange (off (fb m0) 48) 24 (off (fb m0) j) ∨
       NativeRustcVm.InRange (stackBelow d n') n' (off (fb m0) j)) := by
-  have hin := fb_in (F := 1664) hF.stack (by decide) (j := j) (by omega)
+  have hin := fb_in (F := 1728) hF.stack (by decide) (j := j) (by omega)
   rintro (h | h | h)
   · exact hF.R_frame (hF.lay_R hon h) hin
   · rw [inRange_off_iff (by omega) (by omega)] at h; omega
@@ -87,18 +87,18 @@ theorem Facts.frame_not (hF : Facts bc m0) {d : MachineData} (hb : B m0 0 d) {n'
 
 /-- The layout's bytes: not in a callee's stack. -/
 theorem Facts.lay_not_callee (hF : Facts bc m0) {d : MachineData} (hb : B m0 0 d) {n' : Nat}
-    (hn' : 1664 + n' ≤ 6528) {j : Nat} (hj : j < 4784) :
+    (hn' : 1728 + n' ≤ 6880) {j : Nat} (hj : j < 4952) :
     ¬ NativeRustcVm.InRange (stackBelow d n') n' (off (ll m0) j) := fun h ↦
   not_inRange_of_apart hF.lo hF.lr.2 (noWrap_stackBelow hF.stack)
     (inRange_off_self (by rw [layoutBytes_eq]; exact hj) (by rw [layoutBytes_eq]; decide))
     (inRange_mono' (hb.callee hF.stack hn' h).1 (by omega))
 
 /-- A part of the frame is in `build_layout`'s stack. -/
-theorem Facts.part_stack (hF : Facts bc m0) {o n : Nat} (hon : o + n ≤ 1664) {q : BitVec 64}
+theorem Facts.part_stack (hF : Facts bc m0) {o n : Nat} (hon : o + n ≤ 1728) {q : BitVec 64}
     (h : NativeRustcVm.InRange (off (fb m0) o) n q) :
-    NativeRustcVm.InRange (stackBelow m0 6528) 6528 q := by
-  have hnw : NativeRustcVm.NoWrap (stackBelow m0 1664) 1664 := by
-    have := frame_noWrap (F := 1664) hF.stack (by decide)
+    NativeRustcVm.InRange (stackBelow m0 6880) 6880 q := by
+  have hnw : NativeRustcVm.NoWrap (stackBelow m0 1728) 1728 := by
+    have := frame_noWrap (F := 1728) hF.stack (by decide)
     unfold NativeRustcVm.NoWrap at this ⊢; omega
   exact inRange_frame_stack hF.rsp.2 hF.rsp.1 (by decide) (NativeRustcVm.InRange.of_sub h hnw hon)
 
@@ -127,21 +127,21 @@ theorem finish (hp : Placed code k)
     fun st1 hm1 hpc1 hb1 ↦ ?_
   have hs1 : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem
       (NativeRustcVm.InRange (fb m0) 8) := sameOutside_low hwf0 hm1 rfl (by decide) h0
-  have hsi1 : reg st1.data .rsi = off (fb m0) 64 := (hm1.regs .rsi _ hsi).trans hs.r12
-  have hdi1 : reg st1.data .rdi = off (fb m0) 40 := (hm1.regs .rdi _ hdi).trans (eval_ptr0 40)
+  have hsi1 : reg st1.data .rsi = off (fb m0) 72 := (hm1.regs .rsi _ hsi).trans hs.r12
+  have hdi1 : reg st1.data .rdi = off (fb m0) 48 := (hm1.regs .rdi _ hdi).trans (eval_ptr0 48)
   have hdx1 : reg st1.data .rdx = off (ll m0) 128 := by
     rw [show reg st1.data .rdx = _ from hm1.regs .rdx _ hdx]
     show BinOp.apply .add .W64 (reg st.data .r13) (BitVec.ofNat 64 128) = _
     simp only [BinOp.apply, low_W64, ext_W64, hs.r13]
   have k1 := fun r (hr : r ∈ cs) ↦ kreg hm1 hK16 hr
-  have hfr8 : ∀ {j : Nat}, 8 ≤ j → j < 1672 → ¬ NativeRustcVm.InRange (fb m0) 8 (off (fb m0) j) :=
+  have hfr8 : ∀ {j : Nat}, 8 ≤ j → j < 1736 → ¬ NativeRustcVm.InRange (fb m0) 8 (off (fb m0) j) :=
     fun h1 h2 ↦ not_inRange_off h1 (by omega)
-  have hkap1 : WordsAt st1.data.dmem (off (fb m0) 64)
+  have hkap1 : WordsAt st1.data.dmem (off (fb m0) 72)
       (natWords (columnKappas (lmN m0) (bitLength (nN m0) - 5) (heightsF (rowsOf m0)))) :=
     wordsAt_keep hs1 (fun o ho ↦ by
       rw [off_off]
       have : (natWords (columnKappas (lmN m0) (bitLength (nN m0) - 5)
-        (heightsF (rowsOf m0)))).length = 194 := by simp [natWords, columnKappas_size']
+        (heightsF (rowsOf m0)))).length = 201 := by simp [natWords, columnKappas_size']
       exact hfr8 (by omega) (by omega)) hs.kap
   have hn : natsOf st1.data (reg st1.data .rsi) columnCountW =
       columnKappas (lmN m0) (bitLength (nN m0) - 5) (heightsF (rowsOf m0)) := by
@@ -149,17 +149,17 @@ theorem finish (hp : Placed code k)
     exact natsOf_of_words hkap1 (fun x hx ↦ by have := cols_lt hrs hlm30 hlb30 hr x hx; omega)
       (by rw [columnKappas_size']; rfl)
   have hsp1 := hb1.rsp0
-  have hcs : stackBelow st1.data 4864 = stackBelow m0 6528 :=
-    stackBelow_callee hsp1 (by show 1664 + 4864 ≤ _; omega)
+  have hcs : stackBelow st1.data 5152 = stackBelow m0 6880 :=
+    stackBelow_callee hsp1 (by show 1728 + 5152 ≤ _; omega)
   have hsb := hF.sb_toNat
-  have hk48 : (off (fb m0) 64).toNat = (rspOf m0).toNat - 1600 := by
+  have hk48 : (off (fb m0) 72).toNat = (rspOf m0).toNat - 1656 := by
     rw [hF.off_toNat (by decide)]; omega
   have hl120 : (off (ll m0) 128).toNat = (ll m0).toNat + 128 := toNat_off (by omega)
-  have hk40 : (off (fb m0) 40).toNat = (rspOf m0).toNat - 1624 := by
+  have hk40 : (off (fb m0) 48).toNat = (rspOf m0).toNat - 1680 := by
     rw [hF.off_toNat (by decide)]; omega
-  have hfm : NativeRustcVm.Mapped st1.data.dmem (fb m0) 1672 :=
+  have hfm : NativeRustcVm.Mapped st1.data.dmem (fb m0) 1736 :=
     Mapped.keeps (frame_mapped hF.stack (by decide)) hb1.fr.kept
-  have hlm : NativeRustcVm.Mapped st1.data.dmem (ll m0) 4784 :=
+  have hlm : NativeRustcVm.Mapped st1.data.dmem (ll m0) 4952 :=
     Mapped.keeps hF.lr.1 hb1.fr.kept
   have hpre : PlacementsOfPre st1.data := by
     refine ⟨hb1.stackOk hF.stack (by decide), fun t ↦ ⟨?_, hF.rod.noWrap t, ?_⟩, ?_, ?_, ?_, ?_,
@@ -168,28 +168,28 @@ theorem finish (hp : Placed code k)
       · exact (hF.lrod t).symm.not_inRange_add (hF.rod.noWrap t) hF.lr.2 hi h
       · exact (hF.rod.apart t).not_inRange_add (hF.rod.noWrap t) (noWrap_stackBelow hF.stack) hi
           (inRange_mono' h (by omega))
-    · show NativeRustcVm.Apart _ _ (stackBelow st1.data 4864) (4864 + 8)
+    · show NativeRustcVm.Apart _ _ (stackBelow st1.data 5152) (5152 + 8)
       rw [hcs]
       have := hF.rod.apart t
       unfold NativeRustcVm.Apart at this ⊢
       omega
     · rw [hsi1]
       exact ⟨mapped_off hfm (by decide),
-        (show (off (fb m0) 64).toNat + 1552 ≤ 2 ^ 64 by rw [hk48]; omega)⟩
+        (show (off (fb m0) 72).toNat + 1608 ≤ 2 ^ 64 by rw [hk48]; omega)⟩
     · rw [hsi1]
-      show _ + _ ≤ (stackBelow st1.data 4864).toNat ∨ (stackBelow st1.data 4864).toNat + (4864 + 8) ≤ _
+      show _ + _ ≤ (stackBelow st1.data 5152).toNat ∨ (stackBelow st1.data 5152).toNat + (5152 + 8) ≤ _
       rw [hcs]
-      exact (show (off (fb m0) 64).toNat + 1552 ≤ (stackBelow m0 6528).toNat ∨
-        (stackBelow m0 6528).toNat + (4864 + 8) ≤ (off (fb m0) 64).toNat by
+      exact (show (off (fb m0) 72).toNat + 1608 ≤ (stackBelow m0 6880).toNat ∨
+        (stackBelow m0 6880).toNat + (5152 + 8) ≤ (off (fb m0) 72).toNat by
         rw [hk48, hsb]; exact .inr (rng6 hA1))
     · rw [hdx1]
       exact ⟨mapped_off hlm (by decide),
-        (show (off (ll m0) 128).toNat + 4656 ≤ 2 ^ 64 by rw [hl120]; omega)⟩
+        (show (off (ll m0) 128).toNat + 4824 ≤ 2 ^ 64 by rw [hl120]; omega)⟩
     · rw [hdx1]
-      show _ + _ ≤ (stackBelow st1.data 4864).toNat ∨ (stackBelow st1.data 4864).toNat + (4864 + 8) ≤ _
+      show _ + _ ≤ (stackBelow st1.data 5152).toNat ∨ (stackBelow st1.data 5152).toNat + (5152 + 8) ≤ _
       rw [hcs]
-      exact (show (off (ll m0) 128).toNat + 4656 ≤ (stackBelow m0 6528).toNat ∨
-        (stackBelow m0 6528).toNat + (4864 + 8) ≤ (off (ll m0) 128).toNat by
+      exact (show (off (ll m0) 128).toNat + 4824 ≤ (stackBelow m0 6880).toNat ∨
+        (stackBelow m0 6880).toNat + (5152 + 8) ≤ (off (ll m0) 128).toNat by
         rw [hl120, hsb]; exact rng7 hLA hA1)
     · rw [hdx1]
       intro t
@@ -197,20 +197,20 @@ theorem finish (hp : Placed code k)
       unfold NativeRustcVm.Apart at this ⊢
       rw [hl120]
       rw [layoutBytes_eq] at this
-      show _ + 4656 ≤ _ ∨ _
+      show _ + 4824 ≤ _ ∨ _
       omega
     · rw [hsi1, hdx1]
-      exact (show (off (fb m0) 64).toNat + 1552 ≤ (off (ll m0) 128).toNat ∨
-        (off (ll m0) 128).toNat + 4656 ≤ (off (fb m0) 64).toNat by
+      exact (show (off (fb m0) 72).toNat + 1608 ≤ (off (ll m0) 128).toNat ∨
+        (off (ll m0) 128).toNat + 4824 ≤ (off (fb m0) 72).toNat by
         rw [hk48, hl120]; exact rng8 hLA hA1)
     · rw [hdi1]
       exact ⟨mapped_off hfm (by decide),
-        (show (off (fb m0) 40).toNat + 24 ≤ 2 ^ 64 by rw [hk40]; omega)⟩
+        (show (off (fb m0) 48).toNat + 24 ≤ 2 ^ 64 by rw [hk40]; omega)⟩
     · rw [hdi1]
-      show _ + _ ≤ (stackBelow st1.data 4864).toNat ∨ (stackBelow st1.data 4864).toNat + (4864 + 8) ≤ _
+      show _ + _ ≤ (stackBelow st1.data 5152).toNat ∨ (stackBelow st1.data 5152).toNat + (5152 + 8) ≤ _
       rw [hcs]
-      show (off (fb m0) 40).toNat + 24 ≤ (stackBelow m0 6528).toNat ∨
-        (stackBelow m0 6528).toNat + (4864 + 8) ≤ (off (fb m0) 40).toNat
+      show (off (fb m0) 48).toNat + 24 ≤ (stackBelow m0 6880).toNat ∨
+        (stackBelow m0 6880).toNat + (5152 + 8) ≤ (off (fb m0) 48).toNat
       rw [hk40, hsb]; omega
     · rw [hdi1]
       intro t
@@ -221,11 +221,11 @@ theorem finish (hp : Placed code k)
       rw [hk40]
       omega
     · rw [hdi1, hsi1]
-      show (off (fb m0) 40).toNat + 24 ≤ (off (fb m0) 64).toNat ∨ _
+      show (off (fb m0) 48).toNat + 24 ≤ (off (fb m0) 72).toNat ∨ _
       rw [hk40, hk48]; omega
     · rw [hdi1, hdx1]
-      show (off (fb m0) 40).toNat + 24 ≤ (off (ll m0) 128).toNat ∨
-        (off (ll m0) 128).toNat + 4656 ≤ (off (fb m0) 40).toNat
+      show (off (fb m0) 48).toNat + 24 ≤ (off (ll m0) 128).toNat ∨
+        (off (ll m0) 128).toNat + 4824 ≤ (off (fb m0) 48).toNat
       rw [hk40, hl120]; exact rng9 hLA hA1
     · rw [hn]; exact cols_lt hrs hlm30 hlb30 hr
     · have hgbytes := got_keep hF.got hF.stack (writes := [(ll m0, layoutBytes)])
@@ -241,7 +241,7 @@ theorem finish (hp : Placed code k)
       · rw [hdx1]
         exact Transcript.Apart.sub ((hF.got.1 l (by simp_all)).2.2.2 (ll m0, layoutBytes) (by simp))
           (by dsimp only; rw [hl120]; omega)
-          (by change (off (ll m0) 128).toNat + 4656 ≤ (ll m0).toNat + 4784
+          (by change (off (ll m0) 128).toNat + 4824 ≤ (ll m0).toNat + 4952
               rw [hl120])
       · rw [hdi1]
         exact got_apart_frame hF.got hF.stack (by simp_all) (by decide) (by dsimp only; decide)
@@ -250,7 +250,7 @@ theorem finish (hp : Placed code k)
   rw [hn] at hsl64 h8' hsn64 h16' hsz hpw
   rw [hdx1] at hch hpw
   rw [hdi1] at hch h0' h8' h16'
-  rw [show placementsOfStack = 4864 from rfl, show placementsRetBytes = 24 from rfl] at hch
+  rw [show placementsOfStack = 5152 from rfl, show placementsRetBytes = 24 from rfl] at hch
   have hb2 : B m0 8 st2.data := hb1.call hsv hrsp2 hch
     (fun q hq ↦ hq.elim (fun h ↦ .inl (hF.lay_R (o := 128) (by decide) h)) fun h ↦ h.elim
       (fun h ↦ .inr (hF.part_stack (by decide) h))
@@ -261,13 +261,13 @@ theorem finish (hp : Placed code k)
   have hW2 : Ws st2.data.dmem (ll m0) (wsK0 m0) := by
     refine (hs.ws.same hs1 fun p hp i hi h ↦ ?_).same hch fun p hp i hi h ↦ ?_
     · have := wsK_le p hp
-      have hin := inRange_off_self (b := ll m0) (j := p.1 + i) (N := 4784) (by omega) (by decide)
+      have hin := inRange_off_self (b := ll m0) (j := p.1 + i) (N := 4952) (by omega) (by decide)
       exact hF.R_frame (by rw [R, layoutBytes_eq]; exact hin) (inRange_mono' h (by decide))
     · have := wsK_le p hp
       rcases h with h | h | h
       · exact absurd ((inRange_off_iff (by omega) (by decide)).mp h) (by omega)
-      · have hin := inRange_off_self (b := ll m0) (j := p.1 + i) (N := 4784) (by omega) (by decide)
-        have hnw : NativeRustcVm.NoWrap (fb m0) (1664 + 8) := frame_noWrap hF.stack (by decide)
+      · have hin := inRange_off_self (b := ll m0) (j := p.1 + i) (N := 4952) (by omega) (by decide)
+        have hnw : NativeRustcVm.NoWrap (fb m0) (1728 + 8) := frame_noWrap hF.stack (by decide)
         exact hF.R_frame (by rw [R, layoutBytes_eq]; exact hin)
           (NativeRustcVm.InRange.of_sub h hnw (by omega))
       · exact hF.lay_not_callee hb1 (by decide) (by omega) h
@@ -276,13 +276,13 @@ theorem finish (hp : Placed code k)
   refine step0 hF (b17_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b17 nofun (hpc2.trans rfl)
     hb2 ok17 mem17 fun st3 hm3 hpc3 hb3 hd3 ↦ ?_
   have k3 := fun r (hr : r ∈ cs) ↦ kreg hm3 hK17 hr
-  have htag : (frameEnv m0 st2.data 1664 [] (fun _ ↦ 0) 0).load 0 40 8 = (1 : UInt64).toBitVec :=
-    load_ofMachine (o := 40) rfl h0'
-  have hcond : (SBool.cmp .eq .W64 (.load 0 40 8) (.lit 1)).not.eval
-      (frameEnv m0 st2.data 1664 [] (fun _ ↦ 0) 0) = false := by
-    show (!(SBool.cmp .eq .W64 (.load 0 40 8) (.lit 1)).eval _) = false
+  have htag : (frameEnv m0 st2.data 1728 [] (fun _ ↦ 0) 0).load 0 48 8 = (1 : UInt64).toBitVec :=
+    load_ofMachine (o := 48) rfl h0'
+  have hcond : (SBool.cmp .eq .W64 (.load 0 48 8) (.lit 1)).not.eval
+      (frameEnv m0 st2.data 1728 [] (fun _ ↦ 0) 0) = false := by
+    show (!(SBool.cmp .eq .W64 (.load 0 48 8) (.lit 1)).eval _) = false
     rw [eq_eval, lit_eval _ (by decide)]
-    show (!decide (((frameEnv m0 st2.data 1664 [] (fun _ ↦ 0) 0).load 0 40 8).toNat = 1)) = false
+    show (!decide (((frameEnv m0 st2.data 1728 [] (fun _ ↦ 0) 0).load 0 48 8).toNat = 1)) = false
     rw [htag]; rfl
   simp only [PcOk, hcond, Bool.false_eq_true, ↓reduceIte] at hpc3
   have hax3 : reg st3.data .rax = 1#64 := by
@@ -308,17 +308,17 @@ theorem finish (hp : Placed code k)
   have hW4 : Ws st4.data.dmem (ll m0) (wsK0 m0) :=
     Ws.keep hwf hm4 (writesIn_of ok18) (r := 1) rfl wsK_le (misses_of miss18 rfl)
       (hW2.of_eq hd3)
-  have h48 : WordAt st3.data.dmem (off (fb m0) 48) Lw.stackLog.toUInt64 := by
-    rw [hd3, show off (fb m0) 48 = off (off (fb m0) 40) 8 by rw [off_off]]; exact h8'
-  have h56 : WordAt st3.data.dmem (off (fb m0) 56) Lw.stackLanes.toUInt64 := by
-    rw [hd3, show off (fb m0) 56 = off (off (fb m0) 40) 16 by rw [off_off]]; exact h16'
+  have h48 : WordAt st3.data.dmem (off (fb m0) 56) Lw.stackLog.toUInt64 := by
+    rw [hd3, show off (fb m0) 56 = off (off (fb m0) 48) 8 by rw [off_off]]; exact h8'
+  have h56 : WordAt st3.data.dmem (off (fb m0) 64) Lw.stackLanes.toUInt64 := by
+    rw [hd3, show off (fb m0) 64 = off (off (fb m0) 48) 16 by rw [off_off]]; exact h16'
   have hS16 : WordAt st4.data.dmem (off (ll m0) 16) Lw.stackLog.toUInt64 :=
     w_write hm4 (r := 1) rfl (by decide) w18 (by
-      show ((envL m0 st3.data 0).load 0 48 8).toNat = _
+      show ((envL m0 st3.data 0).load 0 56 8).toNat = _
       simp only [load_fr h48, UInt64.toNat_toBitVec])
   have hS24 : WordAt st4.data.dmem (off (ll m0) 24) Lw.stackLanes.toUInt64 :=
     w_write hm4 (r := 1) rfl (by decide) w18' (by
-      show ((envL m0 st3.data 0).load 0 56 8).toNat = _
+      show ((envL m0 st3.data 0).load 0 64 8).toNat = _
       simp only [load_fr h56, UInt64.toNat_toBitVec])
   have hax4 : reg st4.data .rax = 1#64 := by
     rw [kreg hm4 hK18 (by simp)]; exact hax3
@@ -334,7 +334,7 @@ theorem finish (hp : Placed code k)
     cases hL
     rw [hs6']
     refine layoutWAt_of hrs hlm30 hlb30 hr hW4 hsl64 hS16 hsn64 hS24 fun c hc ↦ ?_
-    have hc' : c < 194 := lt_of_lt_of_eq hc hsz
+    have hc' : c < 201 := lt_of_lt_of_eq hc hsz
     have h2 : PlacementWAt st2.data.dmem (off (ll m0) (128 + placementBytes * c))
         Lw.placements[c] := by
       have := hpw c hc

@@ -1,18 +1,15 @@
 module
 
-public import NativeRustcVmX64.Bus.VerifyBusBalance.Tail
+public import NativeRustcVmX64.Bus.VerifyBusBalance.Calls
 
 /-!
 # `verify_bus_balance`'s state kept across blocks and calls (x86-64)
 
-- `TailMem`: the frame's words the tail reads (the bus's address, the point's address and length,
-  the point); `TailMem.of_keep` through `KeepIv tailIv`.
 - `tc_keep`: the `TState` and the claims kept by changes in the stack and the bus.
 - `BcAt`, `BcAt.keep`: the bus's bytecode point and claimed value, kept by changes in the stack
-  and the bus's first `busBytecodePointOff` bytes.
+  and the bus outside the bytecode outputs.
 - `blk_same`: a block writing only the frame changes nothing else.
-- `stackArg_loc`, `wr_loc`, `tag8_false`, `tag32_false`: a stack argument the frame holds, a word a
-  block wrote, a `Some` tag's tests.
+- `stackArg_loc`, `tag8_false`, `tag32_false`: a stack argument the frame holds and `Some` tag tests.
 -/
 
 namespace NativeRustcVmX64.Bus.VerifyBusBalance
@@ -23,29 +20,11 @@ open NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Bus NativeRustcVm.Lay
 
 public section
 
-/-- The tail's words: the bus's address at `112`, the point's address and length at `104`, `120`,
-the point at `1800`. -/
-structure TailMem (m0 : MachineData) (pt : Array EW) (d : Mem 64) : Prop where
-  w112 : NativeRustcVm.WordAt d (loc m0 112) (UInt64.ofBitVec (reg m0 .rdx))
-  w104 : NativeRustcVm.WordAt d (loc m0 104) (UInt64.ofBitVec (loc m0 1800))
-  w120 : NativeRustcVm.WordAt d (loc m0 120) pt.size.toUInt64
-  hpt : NativeRustcVm.EWsAt d (loc m0 1800) pt.toList
-  psz : pt.size ≤ 63
-
-/-- The tail's words' intervals. -/
-abbrev tailIv : List (Nat × Nat) := [(104, 128), (1800, 2808)]
-
-theorem TailMem.of_keep {m0 : MachineData} {pt : Array EW} {d d' : Mem 64} (h : TailMem m0 pt d)
-    (hk : KeepIv tailIv m0 d d') : TailMem m0 pt d' :=
-  ⟨NativeRustcVm.Layout.WordAt.of_same h.w112 (hk.sameIn (lo := 104) (hi := 128) (by simp)
-      (by omega) (by omega)) le_rfl,
-    NativeRustcVm.Layout.WordAt.of_same h.w104 (hk.sameIn (lo := 104) (hi := 128) (by simp)
-      (by omega) (by omega)) le_rfl,
-    NativeRustcVm.Layout.WordAt.of_same h.w120 (hk.sameIn (lo := 104) (hi := 128) (by simp)
-      (by omega) (by omega)) le_rfl,
-    NativeRustcVm.Tables.EWsAt.of_same h.hpt (hk.sameIn (lo := 1800) (hi := 2808)
-      (n := 16 * pt.size) (by simp) (by omega) (by have := h.psz; omega)) (by simp),
-    h.psz⟩
+/-- Read a represented word through the frame's symbolic environment. -/
+theorem load_loc {m0 d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+    {o : Nat} {w : UInt64} (hw : NativeRustcVm.WordAt d.dmem (loc m0 o) w) :
+    (frameEnv m0 d 7120 rest (fun _ ↦ 0) ret).load 0 o 8 = w.toBitVec :=
+  load_ofMachine (r := 0) rfl hw
 
 /-- A stack argument the frame holds, RSP at its base. -/
 theorem stackArg_loc {m0 d : MachineData} (hsp : rspOf d = loc m0 0) {i : Nat} {w : UInt64}
@@ -82,47 +61,62 @@ structure BcAt (m0 : MachineData) (bp : Array EW) (bv : EW) (d : Mem 64) : Prop 
     bp.toList
   value : NativeRustcVm.EWAt d (off (reg m0 .rdx) busBytecodeValueOff) bv
 
-/-- **The bytecode point and value kept** by changes in the stack and the bus below them. -/
+/-- Keep the bytecode outputs when writes stay in the stack, before them, or in scratch. -/
 theorem BcAt.keep (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64} {bp : Array EW} {bv : EW}
     (hb : BcAt m0 bp bv d) {X : BitVec 64 → Prop} (hs : NativeRustcVm.SameOutside d d' X)
     (hX : ∀ q, X q → NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨
-      NativeRustcVm.InRange (reg m0 .rdx) busBytecodePointOff q) : BcAt m0 bp bv d' := by
+      NativeRustcVm.InRange (reg m0 .rdx) busBytecodePointOff q ∨
+      NativeRustcVm.InRange (off (reg m0 .rdx) busScratchOff) formBufBytes q) : BcAt m0 bp bv d' := by
   have hbus := pre_bus h
-  have hbnw : (reg m0 .rdx).toNat + 106416 ≤ 2 ^ 64 := hbus.2.1
-  have hS : ∀ o n, 105320 ≤ o → o + n ≤ 106416 → Same d d' (off (reg m0 .rdx) o) n :=
+  have hn : (reg m0 .rdx).toNat + 149912 ≤ 2 ^ 64 := by
+    rw [← busBytes_eq]
+    exact hbus.2.1
+  have hsAddr : (off (reg m0 .rdx) busScratchOff).toNat = (reg m0 .rdx).toNat + 142192 := by
+    rw [busScratchOff_eq, toNat_off (by omega)]
+  have hsWrap : NativeRustcVm.NoWrap (off (reg m0 .rdx) busScratchOff) formBufBytes := by
+    unfold NativeRustcVm.NoWrap
+    rw [hsAddr, show formBufBytes = 7720 from by decide]
+    omega
+  have hpWrap : NativeRustcVm.NoWrap (reg m0 .rdx) busBytecodePointOff := by
+    unfold NativeRustcVm.NoWrap
+    rw [busBytecodePointOff_eq]
+    omega
+  have hS : ∀ o n, 140552 ≤ o → o + n ≤ 142192 → Same d d' (off (reg m0 .rdx) o) n :=
     fun o n ho hon ↦ Same.of_sameOutside hs fun j hj hq ↦ by
       rw [off_add] at hq
-      rcases hX _ hq with hq | hq
+      rcases hX _ hq with hq | hq | hq
       · exact NativeRustcVm.Apart.not_inRange_add hbus.2.2.2.2.1 hbus.2.1
           (noWrap_stackBelow (pre_stack h)) (i := o + j) (by rw [busBytes_eq]; omega)
           (inRange_mono hq (by omega))
-      · unfold NativeRustcVm.InRange at hq
-        rw [show off (reg m0 .rdx) (o + j) - reg m0 .rdx = BitVec.ofNat 64 (o + j) by
-          rw [off, BitVec.add_comm, BitVec.add_sub_cancel], BitVec.toNat_ofNat,
-          Nat.mod_eq_of_lt (by omega), busBytecodePointOff_eq] at hq
+      · rw [inRange_toNat hpWrap, busBytecodePointOff_eq, toNat_off (by omega)] at hq
         omega
-  exact ⟨NativeRustcVm.Layout.BufEWAt.of_same hb.point (hS _ 1080 (by decide) (by decide))
-      (by decide),
-    NativeRustcVm.Layout.EWAt.of_same hb.value (hS _ 16 (by decide) (by decide)) le_rfl⟩
+      · rw [inRange_toNat hsWrap, hsAddr, toNat_off (by omega)] at hq
+        omega
+  have hp := hS 140552 1616 (by omega) (by omega)
+  have hv := hS 142168 24 (by omega) (by omega)
+  rw [← busBytecodePointOff_eq] at hp
+  rw [← busBytecodeValueOff_eq] at hv
+  exact ⟨NativeRustcVm.Layout.BufEWAt.of_same hb.point hp (by decide),
+    NativeRustcVm.Layout.EWAt.of_same hb.value hv le_rfl⟩
 
 omit [Labels] in
 /-- **A block writing only the frame** changes nothing else. -/
 theorem blk_same [Labels] (hS : StackOk m0 NN) {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    {S : SState} {d d' : MachineData} (hwf : (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret).WF)
-    (hm : Match (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) S d') {lo hi : Nat} (h0 : W0 lo hi S)
-    (hhi : hi ≤ 5712) : NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (fb m0) 5712) :=
+    {S : SState} {d d' : MachineData} (hwf : (frameEnv m0 d 7120 rest (fun _ ↦ 0) ret).WF)
+    (hm : Match (frameEnv m0 d 7120 rest (fun _ ↦ 0) ret) S d') {lo hi : Nat} (h0 : W0 lo hi S)
+    (hhi : hi ≤ 7120) : NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (fb m0) 7120) :=
   fun _ hq ↦ hm.get?_mem0 hwf fun hw ↦ hq (written_fb hS N_ge (fun w hw ↦
     ⟨(h0 w hw).1, by have := h0 w hw; omega⟩) hw)
 
 omit [Labels] in
 theorem frame_stack (hS : StackOk m0 NN) {q : BitVec 64}
-    (hq : NativeRustcVm.InRange (fb m0) 5712 q) : NativeRustcVm.InRange (stackBelow m0 NN) NN q :=
+    (hq : NativeRustcVm.InRange (fb m0) 7120 q) : NativeRustcVm.InRange (stackBelow m0 NN) NN q :=
   inRange_frame_stack (rsp_top hS) (rsp_ge hS) N_ge hq
 
 omit [Labels] in
 /-- A callee's stack below the frame's offset `c` is in the stack. -/
 theorem callee_stack (hS : StackOk m0 NN) {c Nc : Nat} {st : MachineData}
-    (hsp : rspOf st = loc m0 c) (hc : c ≤ 5712) (hle : 5712 - c + Nc ≤ NN) {q : BitVec 64}
+    (hsp : rspOf st = loc m0 c) (hc : c ≤ 7120) (hle : 7120 - c + Nc ≤ NN) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (stackBelow st Nc) Nc q) :
     NativeRustcVm.InRange (stackBelow m0 NN) NN q := by
   have := callee_iv hS hsp hc hle hq
@@ -133,17 +127,36 @@ theorem callee_stack (hS : StackOk m0 NN) {c Nc : Nat} {st : MachineData}
 
 omit [Labels] in
 /-- A range of the frame is in the stack. -/
-theorem loc_stack (hS : StackOk m0 NN) {j n : Nat} (hjn : j + n ≤ 5712) {q : BitVec 64}
+theorem loc_stack (hS : StackOk m0 NN) {j n : Nat} (hjn : j + n ≤ 7120) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (loc m0 j) n q) : NativeRustcVm.InRange (stackBelow m0 NN) NN q :=
   frame_stack hS (inRange_of_off (NativeRustcVm.NoWrap.mono (frame_noWrap hS N_ge) (by omega))
     hjn hq)
 
+/-- A call that writes only its stack and a local leaves the transcript unchanged. -/
+theorem call_keep_ts (h : VerifyBusBalancePre a s0 L m0) {Nc o n : Nat} {d d' : MachineData}
+    (fr : St m0 80 d) (hle : 7040 + Nc ≤ NN) (hon : o + n ≤ 7120) (hk : Kept d.dmem d'.dmem)
+    (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (fun q ↦
+      NativeRustcVm.InRange (stackBelow d Nc) Nc q ∨ NativeRustcVm.InRange (loc m0 o) n q))
+    {s : TState} (ht : TStateAt d.dmem (reg m0 .rdi) a s) : TStateAt d'.dmem (reg m0 .rdi) a s :=
+  ts_keep h hk hs (fun q hq ↦ .inl (hq.elim
+    (callee_stack (pre_stack h) fr.frame.sp (by omega) hle) (loc_stack (pre_stack h) hon))) ht
+
+/-- A local is disjoint from a list of intervals with certified endpoints. -/
+theorem notLocalIv (h : VerifyBusBalancePre a s0 L m0) {o n : Nat} {ivs : List (Nat × Nat)}
+    (hon : o + n ≤ 7120) (hlt : ivs.all (fun p ↦ decide (p.2 ≤ 7072)) = true)
+    (hap : ivs.all (fun p ↦ decide (p.2 ≤ o) || decide (o + n ≤ p.1)) = true)
+    (j : Nat) (hj : InIv ivs j) : ¬ NativeRustcVm.InRange (loc m0 o) n (loc m0 j) := by
+  have := inIv_lt hlt hj
+  exact loc_notIn (pre_stack h) (by omega) (by omega) (inIv_apart hap hj)
+
 /-- The bus apart from a range of the frame. -/
-theorem bus_notLoc (h : VerifyBusBalancePre a s0 L m0) {o n j l : Nat} (hon : o + n ≤ 106416)
-    (hjl : j + l ≤ 5712) {q : BitVec 64} (hq : NativeRustcVm.InRange (off (reg m0 .rdx) o) n q) :
+theorem bus_notLoc (h : VerifyBusBalancePre a s0 L m0) {o n j l : Nat} (hon : o + n ≤ 149912)
+    (hjl : j + l ≤ 7120) {q : BitVec 64} (hq : NativeRustcVm.InRange (off (reg m0 .rdx) o) n q) :
     ¬ NativeRustcVm.InRange (loc m0 j) l q := by
   have hbus := pre_bus h
-  have hbnw : (reg m0 .rdx).toNat + 106416 ≤ 2 ^ 64 := hbus.2.1
+  have hbnw : (reg m0 .rdx).toNat + 149912 ≤ 2 ^ 64 := by
+    rw [← busBytes_eq]
+    exact hbus.2.1
   rcases Nat.eq_zero_or_pos n with h0 | h0
   · subst h0; exact absurd hq (by unfold NativeRustcVm.InRange; omega)
   have ho : (off (reg m0 .rdx) o).toNat = (reg m0 .rdx).toNat + o := toNat_off (by omega)
@@ -160,10 +173,10 @@ variable [Labels] {m0 : MachineData}
 /-- A `Some` tag's low byte is not `0`. -/
 theorem tag8_false {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {o : Nat}
     (hw : NativeRustcVm.WordAt d.dmem (loc m0 o) 1) :
-    (tag8 o).eval (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) = false := by
-  have hl : (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret).load 0 o 1 = BitVec.ofNat 64 1 :=
+    (tag8 o).eval (frameEnv m0 d 7120 rest (fun _ ↦ 0) ret) = false := by
+  have hl : (frameEnv m0 d 7120 rest (fun _ ↦ 0) ret).load 0 o 1 = BitVec.ofNat 64 1 :=
     load1_of_tag (w := 1) (.inr rfl) hw
-  show CmpOp.apply .eq .W8 ((frameEnv m0 d 5712 rest (fun _ ↦ 0) ret).load 0 o 1)
+  show CmpOp.apply .eq .W8 ((frameEnv m0 d 7120 rest (fun _ ↦ 0) ret).load 0 o 1)
     (BitVec.ofNat 64 0) = false
   rw [hl]
   rfl
@@ -171,17 +184,17 @@ theorem tag8_false {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : Bit
 /-- A `Some` tag's low half is `1`. -/
 theorem tag32_false {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {o : Nat}
     (hw : NativeRustcVm.WordAt d.dmem (loc m0 o) 1) :
-    (tag32 o).eval (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) = false := by
-  have hl : (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret).load 0 o 4 = BitVec.ofNat 64 1 :=
+    (tag32 o).eval (frameEnv m0 d 7120 rest (fun _ ↦ 0) ret) = false := by
+  have hl : (frameEnv m0 d 7120 rest (fun _ ↦ 0) ret).load 0 o 4 = BitVec.ofNat 64 1 :=
     load4_of_tag (w := 1) (.inr rfl) hw
-  show (!CmpOp.apply .eq .W32 ((frameEnv m0 d 5712 rest (fun _ ↦ 0) ret).load 0 o 4)
+  show (!CmpOp.apply .eq .W32 ((frameEnv m0 d 7120 rest (fun _ ↦ 0) ret).load 0 o 4)
     (BitVec.ofNat 64 1)) = false
   rw [hl]
   rfl
 
 /-- AL = `1`: `testb %al, %al` is not zero. -/
 theorem alZ_false {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    (hal : boolRet d = 1) : alZ.eval (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) = false := by
+    (hal : boolRet d = 1) : alZ.eval (frameEnv m0 d 7120 rest (fun _ ↦ 0) ret) = false := by
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg d .rax) (reg d .rax))
     (BitVec.ofNat 64 0) = false
   rw [testAl_eq]
@@ -190,7 +203,7 @@ theorem alZ_false {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitV
 
 /-- AL = `0`: `testb %al, %al` is zero. -/
 theorem alZ_true {d : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    (hal : boolRet d = 0) : alZ.eval (frameEnv m0 d 5712 rest (fun _ ↦ 0) ret) = true := by
+    (hal : boolRet d = 0) : alZ.eval (frameEnv m0 d 7120 rest (fun _ ↦ 0) ret) = true := by
   show CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (reg d .rax) (reg d .rax))
     (BitVec.ofNat 64 0) = true
   rw [testAl_eq]

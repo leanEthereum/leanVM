@@ -3,16 +3,6 @@ module
 public import NativeRustcVmArm.Whir.VerifyStackedOpening.Exit
 public import NativeRustcVmArm.Whir.FoldRounds.Basic
 
-/-!
-# `verify_stacked_opening`: the ladder
-
-`ladder_b30`: `b30` reads the stack's log-size, writes the `BasisW`'s words (`basisWords`) to the
-frame's bytes 56 to 111 and calls `ladder` into the frame's bytes 256 to 415; `b31` checks its tag:
-`None` goes to `b36`, `Some` to `b32` (`AtB32`). Helpers: a window of the frame (`Parts.win`),
-the frame's words and `Common` across a step writing such a window (`fw_win`, `Common.frame`),
-the read-only data for a callee (`Parts.rodataAt`).
--/
-
 namespace NativeRustcVmArm.Whir.VerifyStackedOpening
 
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Transcript
@@ -21,29 +11,23 @@ open LeanVM.Parameters
 
 @[expose] public section
 
-/-- The `BasisW`'s words at the frame's bytes 56 to 111: the scales and their count, the layout,
-the ring switch's output, the Keccak output, the column claims, the out-of-domain claim. -/
-def basisWords (layout : LayoutW) (cs : Array ColumnClaimW) (m0 : MachineData) :
-    List (Nat × UInt64) :=
-  [(56, UInt64.ofBitVec (scA m0 + BitVec.ofNat 64 8)), (64, (cntOf layout cs).toUInt64),
-    (72, m0.regs.X1), (80, m0.regs.X3), (88, m0.regs.X4), (96, m0.regs.X5), (104, m0.regs.X6)]
+/-- The basis slice and input pointers serialized in the frame. -/
+def basisWords (layout : LayoutW) (cs : Array ColumnClaimW) (m0 : MachineData) : List (Nat × UInt64) :=
+  [(104, UInt64.ofBitVec (scaleAddr m0 0)), (112, (cntOf layout cs).toUInt64),
+    (120, m0.regs.X1), (128, m0.regs.X3), (136, m0.regs.X4), (144, m0.regs.X5), (152, m0.regs.X6)]
 
-/-- **At `b32`**: the ladder `ls` at the frame's byte 256 (its levels from 264, their count at
-408), its address in X19, the `BasisW`'s words, the stack's log-size in X21, the batched target's
-two parts in X28, X29 and X27, X26. -/
-structure AtB32 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
-    (cs : Array ColumnClaimW) (value : EW) (ls : List Whir.Level) (m0 st : MachineData) :
-    Prop where
+/-- The accepted ladder, the serialized basis, and the complete target. -/
+structure AtB33 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW) (target : EW)
+    (cs : Array ColumnClaimW) (value : EW) (ls : List Whir.Level) (m0 st : MachineData) : Prop where
   com : Common a s layout cs m0 st
   fwb : FW st.dmem m0 (basisWords layout cs m0)
   lad : Whir.ladder layout.stackLog m0.regs.X2.toNat = some ls
   len : ls.length ≤ 6
-  lv : LevelsAt st.dmem (loc m0 264) ls
-  cnt : NativeRustcVm.WordAt st.dmem (loc m0 408) ls.length.toUInt64
-  x19 : (st.regs.getXReg .X19).toBitVec = loc m0 256
-  x21 : st.regs.getXReg .X21 = layout.stackLog.toUInt64
-  claim : (⟨st.regs.getXReg .X28, st.regs.getXReg .X29⟩ : EW) +
-    ⟨st.regs.getXReg .X27, st.regs.getXReg .X26⟩ = claimOf s layout target cs value
+  lv : LevelsAt st.dmem (loc m0 312) ls
+  cnt : NativeRustcVm.WordAt st.dmem (loc m0 456) ls.length.toUInt64
+  x19 : (st.regs.getXReg .X19).toBitVec = loc m0 304
+  x22 : st.regs.getXReg .X22 = layout.stackLog.toUInt64
+  claim : NativeRustcVm.EWAt st.dmem (loc m0 80) (claimOf s layout target cs value)
 
 end
 
@@ -58,20 +42,20 @@ variable (h : Parts a s layout target coefficients point slices cs z value m0)
 include h
 
 /-- The frame's byte `o`. -/
-theorem Parts.loc_toNat {o : Nat} (ho : o ≤ 512) :
-    (loc m0 o).toNat = m0.regs.SP.toNat - 512 + o := by
+theorem Parts.loc_toNat {o : Nat} (ho : o ≤ 560) :
+    (loc m0 o).toNat = m0.regs.SP.toNat - 560 + o := by
   have hS := h.hS
-  have := base_toNat (m0 := m0) (F := 512) (by omega)
+  have := base_toNat (m0 := m0) (F := 560) (by omega)
   rw [NativeRustcVm.toNat_add_ofNat (by have := m0.regs.SP.toNat_lt; omega), this]
 
 /-- A window of the frame is in the frame. -/
-theorem Parts.win {o n : Nat} (hon : o + n ≤ 512) {q : BitVec 64}
-    (hq : InRange (loc m0 o) n q) : InRange (base m0 512) 512 q :=
+theorem Parts.win {o n : Nat} (hon : o + n ≤ 560) {q : BitVec 64}
+    (hq : InRange (loc m0 o) n q) : InRange (base m0 560) 560 q :=
   NativeRustcVm.InRange.of_sub hq (base_noWrap (by have := h.hS; omega)) hon
 
 /-- A window of the frame, readable in a state of the frame. -/
 theorem Parts.loc_readable {O : BitVec 64 → Prop} {st : MachineData} (hf : OFr m0 O st) {o n : Nat}
-    (hon : o + n ≤ 512) :
+    (hon : o + n ≤ 560) :
     Readable st (loc m0 o) n := by
   have hS := h.hS
   refine ⟨fun i hi ↦ ?_, ?_⟩
@@ -84,7 +68,7 @@ theorem Parts.loc_readable {O : BitVec 64 → Prop} {st : MachineData} (hf : OFr
 
 /-- The read-only data for a callee, from a frame with outputs among `outsF`. -/
 theorem Parts.rodataAt {O : BitVec 64 → Prop} (hO : ∀ q, O q → outsF m0 q) {st : MachineData}
-    (hf : OFr m0 O st) {N' : Nat} (hle : 512 + N' ≤ verifyStackedOpeningStack) :
+    (hf : OFr m0 O st) {N' : Nat} (hle : 560 + N' ≤ verifyStackedOpeningStack) :
     RodataAt st N' := by
   have hro := h.wt.2.2.1
   refine rodataAt_callee hro hf.same (fun q hq t ↦ ?_) hf.sp h.hN (by rw [stack_eq]; decide)
@@ -97,7 +81,7 @@ theorem Parts.rodataAt {O : BitVec 64 → Prop} (hO : ∀ q, O q → outsF m0 q)
   · exact rodata_not_out h.wt.2.2.2.2 h.ts.footprint.1.2 t hq (hro t).2.1
 
 /-- A window of the frame is apart from the read-only data. -/
-theorem Parts.loc_rodata {o n : Nat} (hon : o + n ≤ 512) :
+theorem Parts.loc_rodata {o n : Nat} (hon : o + n ≤ 560) :
     NativeRustcVm.RodataApart rodataAddr (loc m0 o) n := by
   have hS := h.hS
   have hN := h.hN
@@ -106,7 +90,7 @@ theorem Parts.loc_rodata {o n : Nat} (hon : o + n ≤ 512) :
   all_goals rw [stack_eq]; omega
 
 /-- **The frame's words** across a step writing a window of the frame above them. -/
-theorem fw_win {st : MachineData} (hf : VFr m0 st) {o' n' : Nat} (ho' : o' + n' ≤ 512)
+theorem fw_win {st : MachineData} (hf : VFr m0 st) {o' n' : Nat} (ho' : o' + n' ≤ 560)
     {d' : Mem 64} (hs : SameOutside st.dmem d' (InRange (loc m0 o') n'))
     {L : List (Nat × UInt64)} (hL : ∀ p ∈ L, p.1 + 8 ≤ o') (hw : FW st.dmem m0 L) :
     FW d' m0 L := fun o v hp ↦
@@ -116,45 +100,27 @@ theorem fw_win {st : MachineData} (hf : VFr m0 st) {o' n' : Nat} (ho' : o' + n' 
     (by rw [NativeRustcVm.length_wordBytes]; have := hL _ hp; omega)
     (.inl (by rw [NativeRustcVm.length_wordBytes]; exact hL _ hp)) (hw o v hp)
 
-/-- **`Common`** across a step writing the frame only, its words given. -/
-theorem Common.frame {st st' : MachineData} (hc : Common a s layout cs m0 st) (hf' : VFr m0 st')
-    (hs : SameOutside st.dmem st'.dmem (InRange (base m0 512) 512))
-    (hk : NativeRustcVm.Transcript.Keeps st.dmem st'.dmem)
-    (hfw : FW st'.dmem m0 [(16, m0.regs.X0), (24, m0.regs.X4), (32, m0.regs.X5),
-      (40, m0.regs.X6), (48, m0.regs.X2)])
-    (hr : ∀ r ∈ [XReg.X22, .X23, .X24, .X25], st'.regs.getXReg r = st.regs.getXReg r) :
-    Common a s layout cs m0 st' := by
-  have hP : placedOf layout cs cs.size ≤ 160 := (placedOf_le_self _).trans h.cl.len_le
-  have hscb : scalesBytes = 2600 := rfl
-  refine ⟨hf', h.ts_frame hc.ts hk hs, hfw, ?_, ?_, (hr .X22 (by simp)).trans hc.x22,
-    (hr .X23 (by simp)) ▸ hc.x23, (hr .X24 (by simp)).trans hc.x24,
-    (hr .X25 (by simp)).trans hc.x25⟩
-  · have := h.sc_keep hc.fr (N' := 0) (by rw [stack_eq]; decide) (o := 0)
-      (bs := NativeRustcVm.wordBytes (cntOf layout cs).toUInt64)
-      (NativeRustcVm.SameOutside.mono hs fun q hq ↦ .inr hq)
-      (by rw [NativeRustcVm.length_wordBytes, hscb]; omega)
-      (by rw [NativeRustcVm.length_wordBytes]; omega)
-      (by rw [NativeRustcVm.addr_add_zero]; exact hc.scw)
-    rwa [NativeRustcVm.addr_add_zero] at this
-  · exact h.sc_keep hc.fr (N' := 0) (by rw [stack_eq]; decide) (o := 8)
-      (NativeRustcVm.SameOutside.mono hs fun q hq ↦ .inr hq)
-      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, size_scalesOf, hscb]; unfold cntOf
-          omega)
-      (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, size_scalesOf]; unfold cntOf
-          omega)
-      hc.scs
-
-/-- **`Common`** across a step writing a window of the frame from byte `56` on. -/
+/-- The batching context survives writes above the saved arguments. -/
 theorem Common.win {st st' : MachineData} (hc : Common a s layout cs m0 st) (hf' : VFr m0 st')
-    {o' n' : Nat} (ho : 56 ≤ o') (ho' : o' + n' ≤ 512)
+    {o' n' : Nat} (ho : 56 ≤ o') (ho' : o' + n' ≤ 560)
     (hs : SameOutside st.dmem st'.dmem (InRange (loc m0 o') n'))
     (hk : NativeRustcVm.Transcript.Keeps st.dmem st'.dmem)
-    (hr : ∀ r ∈ [XReg.X22, .X23, .X24, .X25], st'.regs.getXReg r = st.regs.getXReg r) :
+    (hr : ∀ r ∈ commonRegs, st'.regs.getXReg r = st.regs.getXReg r) :
     Common a s layout cs m0 st' :=
-  hc.frame h hf' (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ h.win ho' hq) hk
+  hc.keep (hc.toBatch.keep h hf' (N' := 0) (by rw [stack_eq]; decide)
+    (NativeRustcVm.SameOutside.mono hs fun _ hq ↦ .inr (h.win ho' hq)) hk)
     (fw_win h hc.fr ho' hs (fun p hp ↦ by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl <;> simp only <;> omega) hc.fw) hr
+      simp only [savedArgs, List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> simp only <;> omega) hc.fw) hr
+
+/-- The finished target survives writes above its slot. -/
+theorem claim_win {st : MachineData} (hf : VFr m0 st) {o n : Nat} (ho : 104 ≤ o) (hon : o + n ≤ 560)
+    {d' : Mem 64} (hs : SameOutside st.dmem d' (InRange (loc m0 o) n)) {e : EW}
+    (he : NativeRustcVm.EWAt st.dmem (loc m0 80) e) : NativeRustcVm.EWAt d' (loc m0 80) e :=
+  Fr.bytes_keep (N' := 0) hf h.hN h.ctx.frame_outs (by rw [stack_eq]; decide) hon
+    (NativeRustcVm.SameOutside.mono hs fun _ hh ↦ .inr (.inl hh))
+    (by rw [NativeRustcVm.length_ewBytes]; decide)
+    (.inl (by rw [NativeRustcVm.length_ewBytes]; exact ho)) he
 
 end
 

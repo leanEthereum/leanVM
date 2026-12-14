@@ -10,14 +10,12 @@ public import NativeRustcVmArm.Bus.GkrModel
 - `resultOf`: the bus's result from the values the transcript gave.
 - `tailRun`: the run from the memory's scalars on.
 - `vbb_run`: `verifyBusBalance` step by step.
-- `busGrindingBits_eq`, `bitLength_mask`: the grind's bit count, as the Rust computes it.
 -/
 
 namespace NativeRustcVmArm.Bus.VerifyBusBalance
 
 open NativeVm.Model
-open LeanVM (bitLength)
-open LeanVM.Protocol.Verifier (busGrindingBits memory0 memory1 memoryFinalCounters
+open LeanVM.Protocol.Verifier (memory0 memory1 memory2 memoryFinalCounters
   bytecodeFinalCounters)
 
 @[expose] public section
@@ -32,12 +30,13 @@ abbrev pullL (L : LayoutW) : BusLayoutW := busLayout (fwRows L) L.pull
 /-- The count side's layout. -/
 abbrev countL (L : LayoutW) : BusLayoutW := busLayout #[] L.count
 
-/-- The four framework column claims. -/
+/-- The five framework column claims, in verifier order. -/
 def claimsOf (L : LayoutW) (pt mem : Array EW) (mf bf : EW) : Array ColumnClaimW :=
-  #[⟨memory0, pt.extract 0 L.logMemory, mem.getD 0 0⟩,
-    ⟨memory1, pt.extract 0 L.logMemory, mem.getD 1 0⟩,
-    ⟨memoryFinalCounters, pt.extract 0 L.logMemory, mf⟩,
-    ⟨bytecodeFinalCounters, pt.extract 0 L.logBytecode, bf⟩]
+  let ml := pt.extract 0 L.logMemory
+  let bl := pt.extract 0 L.logBytecode
+  let cs := Array.zipWith (fun column value ↦ (⟨column, ml, value⟩ : ColumnClaimW))
+    #[memory0, memory1, memory2] mem
+  (cs.push ⟨memoryFinalCounters, ml, mf⟩).push ⟨bytecodeFinalCounters, bl, bf⟩
 
 /-- The empty forms. -/
 def forms0 : Array (Array FormW) := tablesW.map fun _ ↦ #[#[], #[], #[]]
@@ -73,7 +72,7 @@ def resultOf (L : LayoutW) (w : Array EW) (beta : EW) (pt tv mem : Array EW) (mf
 /-- **The run from the memory's scalars on.** -/
 def tailRun (L : LayoutW) (w : Array EW) (beta : EW) (pt tv : Array EW) (s : TState) :
     Option (BusResultW × TState) :=
-  ((readScalars 2).run s).bind fun y1 ↦ (readScalar.run y1.2).bind fun y2 ↦
+  ((readScalars 3).run s).bind fun y1 ↦ (readScalar.run y1.2).bind fun y2 ↦
     (readScalar.run y2.2).bind fun y3 ↦
       ((bytecodeShare w (pt.extract 0 L.logBytecode)).run y3.2).bind fun y4 ↦
         some (resultOf L w beta pt tv y1.1 y2.1 y3.1 y4.1.1 y4.1.2.1 y4.1.2.2, y4.2)
@@ -81,52 +80,27 @@ def tailRun (L : LayoutW) (w : Array EW) (beta : EW) (pt tv : Array EW) (s : TSt
 /-- **`verifyBusBalance` step by step.** -/
 theorem vbb_run (L : LayoutW) (s0 : TState) :
     (verifyBusBalance L).run s0 =
-      if (pushL L).depth < 64 then
-        ((grind (busGrindingBits (pushL L).depth)).run s0).bind fun x1 ↦
-          ((sampleChallenges 16).run x1.2).bind fun x2 ↦
-            (sampleChallenge.run x2.2).bind fun x3 ↦
-              ((verifyGkrGrandProducts (pushL L).depth).run x3.2).bind fun x4 ↦
-                ((require (x4.1.1 != 0)).run x4.2).bind fun x5 ↦
-                  tailRun L x2.1 x3.1 x4.1.2.1 x4.1.2.2 x5.2
-      else none := by
-  by_cases h : (busLayout #[0, L.logMemory, L.logBytecode] L.push).depth < 64
-  · simp only [show (pushL L).depth < 64 from h, ↓reduceIte]
-    unfold verifyBusBalance
-    dsimp only
-    rw [show require (decide ((busLayout #[0, L.logMemory, L.logBytecode] L.push).depth < 64)) =
-        pure () from by simp only [require, h, decide_true, ↓reduceIte]]
-    simp only [StateT.run_bind, pure_bind, Option.bind_eq_bind]
-    rfl
-  · simp only [show ¬(pushL L).depth < 64 from h, ↓reduceIte]
-    unfold verifyBusBalance
-    dsimp only
-    rw [show require (decide ((busLayout #[0, L.logMemory, L.logBytecode] L.push).depth < 64)) =
-        reject from by simp only [require, h, decide_false, Bool.false_eq_true, ↓reduceIte]]
-    rfl
-
-/-- The grind's bit count. -/
-theorem busGrindingBits_eq (d : Nat) : busGrindingBits d = d - 3 := by
-  unfold busGrindingBits LeanVM.Protocol.Compile.grindingBits LeanVM.Protocol.Compile.securityBits
-  rcases d with _ | d
-  · rfl
-  · have h1 : ¬ 2 ^ (d + 1) ≤ 1 := by
-      have := Nat.one_lt_two_pow (n := d + 1) (by omega); omega
-    have h2 : (2 ^ (d + 1) - 1).log2 = d :=
-      (Nat.log2_eq_iff (by have := Nat.one_lt_two_pow (n := d + 1) (by omega); omega)).mpr
-        ⟨by have := Nat.one_le_two_pow (n := d); rw [Nat.pow_succ]; omega, by omega⟩
-    simp only [h1, ↓reduceIte, h2]
-
-/-- The bit length of `2^d - 1` is `d`. -/
-theorem bitLength_mask (d : Nat) : bitLength (2 ^ d - 1) = d := by
-  unfold bitLength
-  rcases d with _ | d
-  · rfl
-  · have h1 : 2 ^ (d + 1) - 1 ≠ 0 := by
-      have := Nat.one_lt_two_pow (n := d + 1) (by omega); omega
-    have h2 : (2 ^ (d + 1) - 1).log2 = d :=
-      (Nat.log2_eq_iff h1).mpr
-        ⟨by have := Nat.one_le_two_pow (n := d); rw [Nat.pow_succ]; omega, by omega⟩
-    simp only [h1, ↓reduceIte, h2]
+      ((sampleChallenges 16).run s0).bind fun ws ↦
+        (sampleChallenge.run ws.2).bind fun beta ↦
+          ((verifyGkrGrandProducts (pushL L).depth).run beta.2).bind fun gkr ↦
+            if gkr.1.1 = 0 then none
+            else tailRun L ws.1 beta.1 gkr.1.2.1 gkr.1.2.2 gkr.2 := by
+  simp only [verifyBusBalance, StateT.run_bind, pushL, fwRows,
+    show 2 ^ LeanVM.Protocol.Verifier.busBits = 16 from rfl, Option.bind_eq_bind]
+  refine congrArg ((sampleChallenges 16).run s0).bind ?_
+  funext ws
+  refine congrArg (sampleChallenge.run ws.2).bind ?_
+  funext beta
+  refine congrArg ((verifyGkrGrandProducts (pushL L).depth).run beta.2).bind ?_
+  funext gkr
+  have hre : (require (gkr.1.1 != 0)).run gkr.2 =
+      if gkr.1.1 = 0 then none else some ((), gkr.2) := by
+    by_cases h : gkr.1.1 = 0
+    · simp [require, h]
+      rfl
+    · simp [require, h]
+  rw [hre]
+  split <;> rfl
 
 end
 

@@ -11,13 +11,9 @@ public import NativeRustcVm.Arrays.ReadLemmas
 /-!
 # `whir_levels`: its frame, its context, its invariant (x86-64)
 
-From the entry `m0` (the `TState` RDI, `logN` RSI, `laneFolds` RDX, the basis RCX, the levels R8,
-their count R9, the state `w` the stack argument): the 112-byte frame (`Fr`: `Frame` and memory
-changed only in the stack and the outputs `outs`), the entry's facts (`Ctx`, the levels the ladder
-`ladderW logN rate`), the loop's invariant at its head `NativeRustcVmX64.Vm.WhirLevels.label_1` before level `k`'s fold
-rounds (`Head`): RBX the level, R12 `24` times the levels left, R13 `k - 1`, R15 the `TState`, RBP
-the state, the frame's words (`24` the last index, `32` `laneFolds`, `40` the basis, `48`
-`1 - n`, `56` `logN`), the run so far the model's.
+The 144-byte frame contains a 24-byte outgoing argument area and the incoming argument spills.
+`Ctx` records the entry's ladder and memory separation, and `Head` relates the unread suffix
+of the ladder to the running transcript, original proof memory and WHIR state.
 -/
 
 namespace NativeRustcVmX64.Whir.Levels.WL
@@ -41,7 +37,7 @@ abbrev logN (m0 : MachineData) : Nat := (reg m0 .rsi).toNat
 /-- `laneFolds`. -/
 abbrev lf (m0 : MachineData) : Nat := (reg m0 .rdx).toNat
 /-- The frame's base. -/
-abbrev fa (m0 : MachineData) : BitVec 64 := stackBelow m0 112
+abbrev fa (m0 : MachineData) : BitVec 64 := stackBelow m0 144
 
 /-- The outputs: the state and the `TState`. -/
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
@@ -54,7 +50,7 @@ abbrev Sm (m0 d : MachineData) : Prop :=
 
 /-- **The frame**, RSP at offset `o`: `Frame`, memory changed only in the stack and the outputs. -/
 structure Fr (m0 : MachineData) (o : Nat) (d : MachineData) : Prop where
-  frame : Frame m0 112 slots o d
+  frame : Frame m0 144 slots o d
   same : Sm m0 d
 
 /-- The whole run. -/
@@ -95,53 +91,59 @@ structure Ctx (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level
     ([(tA m0, tstateBytes), (a.addr, a.size), (pA m0, whirBytes),
       (lvA m0, levelBytes * levels.length), (rspOf m0 + 8#64, 8)] ++ rodataAreas)
     ["memcpy", "memset"]
+  lanes : lf m0 ≤ logN m0
+  basisGot : GotAt m0 whirLevelsStack (basisRingAreas ba) ["memset"]
 
-/-- **The loop's registers and the frame's words** at level `k`, RSP at offset `o`: RBX the level,
-R12 `24` times the levels left, R13 `k - 1`, R15 the `TState`, RBP the state; the words `24` (the
-last index), `32` (`laneFolds`), `40` (the basis), `48` (`1 - n`), `56` (`logN`). -/
+/-- The stable argument words above the outgoing by-value stack arguments. -/
+structure Words (m0 : MachineData) (n : Nat) (d : MachineData) : Prop where
+  wt : NativeRustcVm.WordAt d.dmem (off (fa m0) 48) (.ofBitVec (tA m0))
+  wi : NativeRustcVm.WordAt d.dmem (off (fa m0) 56) (.ofNat (n - 1))
+  wb : NativeRustcVm.WordAt d.dmem (off (fa m0) 64) (.ofBitVec (bA m0))
+  wl : NativeRustcVm.WordAt d.dmem (off (fa m0) 72) (.ofBitVec (reg m0 .rdx))
+  wn : NativeRustcVm.WordAt d.dmem (off (fa m0) 80) (w48 m0)
+  wm : NativeRustcVm.WordAt d.dmem (off (fa m0) 88) (.ofBitVec (reg m0 .rsi))
+
+/-- At level `k`, R14 points to the level, RBP is the unread size, RBX is `k - 1`
+and R13 points to the work area. -/
 structure Loop (levels : List Whir.Level) (m0 : MachineData) (k o : Nat) (d : MachineData) :
     Prop where
   fr : Fr m0 o d
-  rbx : reg d .rbx = lvA m0 + BitVec.ofNat 64 (levelBytes * k)
-  r12 : reg d .r12 = BitVec.ofNat 64 (levelBytes * (levels.length - k))
-  r13 : reg d .r13 = BitVec.ofNat 64 k - 1#64
-  r15 : reg d .r15 = tA m0
-  rbp : reg d .rbp = pA m0
-  w24 : NativeRustcVm.WordAt d.dmem (off (fa m0) 24) (.ofNat (levels.length - 1))
-  w32 : NativeRustcVm.WordAt d.dmem (off (fa m0) 32) (.ofBitVec (reg m0 .rdx))
-  w40 : NativeRustcVm.WordAt d.dmem (off (fa m0) 40) (.ofBitVec (reg m0 .rcx))
-  w48 : NativeRustcVm.WordAt d.dmem (off (fa m0) 48) (w48 m0)
-  w56 : NativeRustcVm.WordAt d.dmem (off (fa m0) 56) (.ofBitVec (reg m0 .rsi))
+  r14 : reg d .r14 = lvA m0 + BitVec.ofNat 64 (levelBytes * k)
+  rbp : reg d .rbp = BitVec.ofNat 64 (levelBytes * (levels.length - k))
+  rbx : reg d .rbx = BitVec.ofNat 64 k - 1#64
+  r13 : reg d .r13 = pA m0
+  words : Words m0 levels.length d
 
-/-- **Before level `k`'s fold rounds** (at `NativeRustcVmX64.Vm.WhirLevels.label_1`): `Loop`, the `TState` `s` and the
-state `w` (`alphasAt k` `α`s, `2 k` glued claims), room for a root per level left but the last,
-the roots narrow enough to open (`OpenOk`), the run the
-model's from level `k`. -/
+/-- At the loop head, one slot per earlier level and room for one root per remaining
+non-final level. -/
 structure Head (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
     (m0 : MachineData) (k : Nat) (s : TState) (w : WhirStateW) (d : MachineData) : Prop where
-  loop : Loop levels m0 k 8 d
+  loop : Loop levels m0 k 40 d
   ts : TStateAt d.dmem (tA m0) a s
   ws : WhirStateAt d.dmem (pA m0) w
   lt : k < levels.length
   alphas : w.alphas.size = alphasAt k
-  glued : w.glued.size = 2 * k
+  glued : w.glued.size = k
+  starts : ∀ g ∈ w.glued, g.foldStart ≤ w.alphas.size
   roots : s.roots.size + (levels.length - k) ≤ maxRoots + 1
   openOk : OpenOk a s
   run : runAll s0 levels b claim m0 =
     (whirLevels (logN m0) (lf m0) b k (levels.drop k) w).run s
 
-/-- **After level `k`'s fold rounds** (at `b4`): `Loop`, the `TState` `s`, the state `w` and the
-rounds `rs`, the run the model's `final_level` (the last level) or `next_level` then the levels
-after. -/
+/-- After folding, R12 still carries the old alpha count. The current level's
+challenges are exactly the appended suffix. -/
 structure Mid (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level) (b : BasisW) (claim : EW)
-    (m0 : MachineData) (rate k : Nat) (s : TState) (w : WhirStateW) (rs : Array FoldRoundW)
+    (m0 : MachineData) (rate k : Nat) (s : TState) (w : WhirStateW) (rs : Array EW)
     (d : MachineData) : Prop where
-  loop : Loop levels m0 k 8 d
+  loop : Loop levels m0 k 40 d
+  r12 : reg d .r12 = BitVec.ofNat 64 (alphasAt k)
   ts : TStateAt d.dmem (tA m0) a s
-  wa : WhirAt d.dmem (pA m0) w rs
+  wa : WhirAt d.dmem (pA m0) w
   lt : k < levels.length
   alphas : w.alphas.size = alphasAt (k + 1)
-  glued : w.glued.size = 2 * k
+  suffix : rs = w.alphas.extract (alphasAt k) w.alphas.size
+  glued : w.glued.size = k
+  starts : ∀ g ∈ w.glued, g.foldStart ≤ w.alphas.size
   roots : s.roots.size + (levels.length - k) ≤ maxRoots + 1
   openOk : OpenOk a s
   fin : k + 1 = levels.length → runAll s0 levels b claim m0 =
@@ -163,19 +165,17 @@ end
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 112 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 144 := by decide
 theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem slots_ge : ∀ p ∈ slots, 64 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 96 ≤ p.1 := by decide
 
 theorem fold_le : 112 + foldRoundsStack ≤ whirLevelsStack := by
-  unfold whirLevelsStack; exact Nat.add_le_add_left (Nat.le_max_left _ _) _
-theorem next_le : 112 + nextLevelStack ≤ whirLevelsStack := by
-  unfold whirLevelsStack
-  exact Nat.add_le_add_left ((Nat.le_max_left _ _).trans (Nat.le_max_right _ _)) _
-theorem final_le : finalLevelStack ≤ whirLevelsStack := by
-  unfold whirLevelsStack
-  exact ((Nat.le_max_right _ _).trans (Nat.le_max_right _ _)).trans (Nat.le_add_left _ _)
-theorem frame_le : 112 ≤ whirLevelsStack := by unfold whirLevelsStack; omega
+  unfold whirLevelsStack; omega
+theorem next_le : 144 + nextLevelStack ≤ whirLevelsStack := by
+  unfold whirLevelsStack; omega
+theorem final_le : 144 + finalLevelStack ≤ whirLevelsStack := by
+  unfold whirLevelsStack; omega
+theorem frame_le : 144 ≤ whirLevelsStack := by unfold whirLevelsStack; omega
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
@@ -184,11 +184,11 @@ variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.L
 theorem Ctx.of_pre (h : WhirLevelsPre a s0 levels ba b claim m0) :
     ∃ rate, Ctx a s0 levels ba b claim m0 rate := by
   obtain ⟨hwt, hargs, hts, hroots, hopen, ⟨rate, hlad⟩, hlen, hlvs, hbw, hws, hpo, hlin, hlp, hlt,
-    hbp, hbt, hbap, hat, hap, hgot⟩ := h
+    hbp, hbt, hbap, hat, hap, hgot, hlanes, hbgot⟩ := h
   by_cases hadm : Whir.Admissible (reg m0 .rsi).toNat rate
   · rw [ladder_eq hadm, Option.some.injEq] at hlad
     exact ⟨rate, hwt, hargs, hts, hroots, hopen, hadm, hlad.symm, hlen, hlvs, hbw, hws, hpo, hlin,
-      hlp, hlt, hbp, hbt, hbap, hat, hap, hgot⟩
+      hlp, hlt, hbp, hbt, hbap, hat, hap, hgot, hlanes, hbgot⟩
   · rw [ladder_none hadm] at hlad
     cases hlad
 
@@ -220,10 +220,10 @@ theorem drop_eq {k : Nat} (h : k < levels.length) :
   rw [drop_cons h, c.getElem h]
 
 /-- The `Sumcheck` context of the calls. -/
-theorem sctx : Sumcheck.Ctx m0 (tA m0) a whirLevelsStack 112 :=
+theorem sctx : Sumcheck.Ctx m0 (tA m0) a whirLevelsStack 144 :=
   ⟨c.wt.1, c.wt.2.1, c.wt.2.2.2.1, c.ts0.footprint, frame_le⟩
 
-theorem fa_toNat : (fa m0).toNat = (rspOf m0).toNat - 112 :=
+theorem fa_toNat : (fa m0).toNat = (rspOf m0).toNat - 144 :=
   stackBelow_toNat (by have := c.hN; have := frame_le; omega)
 
 theorem stk_toNat : (stackBelow m0 whirLevelsStack).toNat = (rspOf m0).toNat - whirLevelsStack :=
@@ -239,17 +239,17 @@ theorem noWrap_arg : NativeRustcVm.NoWrap (rspOf m0 + 8#64) 8 := by
 
 /-- The frame's region with the argument word: mapped, not wrapping. -/
 theorem region_ok {d : MachineData} (hk : Kept m0.dmem d.dmem) :
-    NativeRustcVm.Mapped d.dmem (fa m0) 128 ∧ NativeRustcVm.NoWrap (fa m0) 128 := by
-  have hfm := frame_mapped (F := 112) c.stack frame_le
+    NativeRustcVm.Mapped d.dmem (fa m0) 160 ∧ NativeRustcVm.NoWrap (fa m0) 160 := by
+  have hfm := frame_mapped (F := 144) c.stack frame_le
   have ham := c.args.1
   have hf := c.fa_toNat
   have ha := c.arg_toNat
   have := c.hN; have := frame_le
   have := c.sp16
   refine ⟨fun i hi ↦ hk _ ?_, ?_⟩
-  · by_cases h : i < 120
+  · by_cases h : i < 152
     · exact hfm i h
-    · have e : fa m0 + BitVec.ofNat 64 i = rspOf m0 + 8#64 + BitVec.ofNat 64 (i - 120) := by
+    · have e : fa m0 + BitVec.ofNat 64 i = rspOf m0 + 8#64 + BitVec.ofNat 64 (i - 152) := by
         apply BitVec.eq_of_toNat_eq
         rw [NativeRustcVm.toNat_add_ofNat (by omega), NativeRustcVm.toNat_add_ofNat (by omega), hf,
           ha]
@@ -260,7 +260,7 @@ theorem region_ok {d : MachineData} (hk : Kept m0.dmem d.dmem) :
 
 /-- The frame's region, without the argument word. -/
 theorem frame_ok {d : MachineData} (hk : Kept m0.dmem d.dmem) :
-    NativeRustcVm.Mapped d.dmem (fa m0) 120 ∧ NativeRustcVm.NoWrap (fa m0) 120 :=
+    NativeRustcVm.Mapped d.dmem (fa m0) 152 ∧ NativeRustcVm.NoWrap (fa m0) 152 :=
   ⟨(c.region_ok hk).1.mono (by omega), (c.region_ok hk).2.mono (by omega)⟩
 
 /-- The outputs are apart from the stack, its return address and the argument word. -/
@@ -276,7 +276,7 @@ theorem outs_not_stack {q : BitVec 64} (hq : outs m0 q) :
       NativeRustcVm.Apart.not_inRange (NativeRustcVm.Apart.symm c.at') c.ts0.footprint.1.2 hna hq⟩
 
 /-- A byte of the frame's region (with the argument word) is in the stack or the argument word. -/
-theorem region_split {j : Nat} (hj : j < 128) :
+theorem region_split {j : Nat} (hj : j < 160) :
     NativeRustcVm.InRange (stackBelow m0 whirLevelsStack) (whirLevelsStack + 8) (off (fa m0) j) ∨
       NativeRustcVm.InRange (rspOf m0 + 8#64) 8 (off (fa m0) j) := by
   have hf := c.fa_toNat
@@ -284,9 +284,9 @@ theorem region_split {j : Nat} (hj : j < 128) :
   have := c.sp16
   have hs := c.stk_toNat
   have ha := c.arg_toNat
-  have ho : (off (fa m0) j).toNat = (rspOf m0).toNat - 112 + j := by
+  have ho : (off (fa m0) j).toNat = (rspOf m0).toNat - 144 + j := by
     rw [toNat_off (by omega), hf]
-  by_cases h : j < 120
+  by_cases h : j < 152
   · left
     rw [inRange_iff' (noWrap_stackBelow c.stack), ho, hs]
     omega
@@ -295,41 +295,13 @@ theorem region_split {j : Nat} (hj : j < 128) :
     omega
 
 /-- The outputs miss the frame's region. -/
-theorem outs_not_frame {q : BitVec 64} (hq : outs m0 q) : ¬NativeRustcVm.InRange (fa m0) 128 q := by
+theorem outs_not_frame {q : BitVec 64} (hq : outs m0 q) : ¬NativeRustcVm.InRange (fa m0) 160 q := by
   intro hin
   obtain ⟨j, hj, rfl⟩ := NativeRustcVm.InRange.exists hin
   have := c.outs_not_stack hq
   rcases c.region_split hj with h | h
   · exact this.1 h
   · exact this.2 h
-
-/-- The stack below RSP is apart from the argument word. -/
-theorem stack_not_arg {q : BitVec 64}
-    (hq : NativeRustcVm.InRange (stackBelow m0 whirLevelsStack) whirLevelsStack q) :
-    ¬NativeRustcVm.InRange (rspOf m0 + 8#64) 8 q := by
-  have := c.hN; have := c.sp16; have hs := c.stk_toNat; have ha := c.arg_toNat
-  rw [inRange_iff' ((noWrap_stackBelow c.stack).mono (by omega)), hs] at hq
-  rw [inRange_iff' c.noWrap_arg, ha]
-  omega
-
-/-- The argument word stays in the frame's states. -/
-theorem arg_keep {d : MachineData} (hsm : Sm m0 d) :
-    NativeRustcVm.WordAt d.dmem (rspOf m0 + 8#64) (UInt64.ofBitVec (pA m0)) := by
-  obtain ⟨v, hv⟩ : ∃ v, NativeRustcVm.WordAt m0.dmem (rspOf m0 + 8#64) v :=
-    ⟨_, NativeRustcVm.wordAt_of_mapped fun i hi ↦ c.args.1 i (by omega)⟩
-  have hpa : UInt64.ofBitVec (pA m0) = v := by
-    show UInt64.ofBitVec
-      (NativeRustcVm.wordOf m0.dmem (rspOf m0 + BitVec.ofNat 64 (8 + 8 * 0))).toBitVec = v
-    rw [show rspOf m0 + BitVec.ofNat 64 (8 + 8 * 0) = rspOf m0 + 8#64 from rfl,
-      NativeRustcVm.wordOf_of_wordAt hv]
-  rw [hpa]
-  refine hv.of_sameOutside hsm fun i hi hq ↦ ?_
-  have hi8 : i < 8 := by rw [NativeRustcVm.length_wordBytes] at hi; exact hi
-  have hin : NativeRustcVm.InRange (rspOf m0 + 8#64) 8 (rspOf m0 + 8#64 + BitVec.ofNat 64 i) :=
-    NativeRustcVm.inRange_add hi8 (by omega)
-  rcases hq with hq | hq
-  · exact c.stack_not_arg hq hin
-  · exact (c.outs_not_stack hq).2 hin
 
 /-- The rodata items are apart from the outputs. -/
 theorem ro_not_outs (t : NativeRustcVm.Data.Item) {q : BitVec 64} (hq : outs m0 q) :
@@ -359,8 +331,8 @@ theorem sctxF {F : Nat} (hF : F ≤ whirLevelsStack) :
     Sumcheck.Ctx m0 (tA m0) a whirLevelsStack F :=
   ⟨c.wt.1, c.wt.2.1, c.wt.2.2.2.1, c.ts0.footprint, hF⟩
 
-/-- At a call (RSP at the frame's base). -/
-theorem at_call {d : MachineData} (hf : Fr m0 0 d) : At m0 112 d :=
+/-- At the outgoing argument frame's base. -/
+theorem at_call {d : MachineData} (hf : Fr m0 0 d) : At m0 144 d :=
   At.of_frame hf.frame (c.rc_keep hf.same)
 
 /-- The read-only data for a callee with `N'` bytes of stack below `F` bytes. -/

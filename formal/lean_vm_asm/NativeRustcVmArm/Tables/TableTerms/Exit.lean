@@ -24,7 +24,7 @@ variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Arr
 
 /-- **The epilogue** (`b16`): the registers restored, `ret`; the memory the block's. -/
 theorem exit16 (hp : Placed code k) (h : TableTermsPre a s heights forms m0) {m : MachineData}
-    (hfr : Fr m0 288 N slots [] (outs m0) m)
+    (hfr : Fr m0 384 N slots [] (outs m0) m)
     (hpost : ∀ m' : MachineData, m'.dmem = m.dmem →
       OptEWAt m'.dmem m0.regs.X0.toBitVec ((R heights forms m0 s).map (·.1.1)) ∧
       (∀ x s', R heights forms m0 s = some (x, s') → TableEvalsAt m'.dmem (ev m0) x.2) ∧
@@ -45,9 +45,9 @@ theorem exit16 (hp : Placed code k) (h : TableTermsPre a s heights forms m0) {m 
 
 /-- `out` as region 1 of a block's environment. -/
 theorem out_env (h : TableTermsPre a s heights forms m0) {m : MachineData}
-    (hfr : Fr m0 288 N slots [] (outs m0) m) (hw : FW m0 m (cws m0)) :
-    (E1 m0 m m0.regs.X0.toBitVec 24).WF ∧
-      Match (E1 m0 m m0.regs.X0.toBitVec 24) outS m := by
+    (hfr : Fr m0 384 N slots [] (outs m0) m) (hw : FW m0 m (cws m0)) :
+    (E1 m0 m m0.regs.X0.toBitVec 32).WF ∧
+      Match (E1 m0 m m0.regs.X0.toBitVec 32) outS m := by
   have hS := Pre.stack h
   have ho := Pre.out h
   refine ⟨wf1 hS hfr.kept ⟨ho.1, ho.2.1⟩ ho.2.2.2.2.1, match1 hS hfr.sp ?_⟩
@@ -56,13 +56,13 @@ theorem out_env (h : TableTermsPre a s heights forms m0) {m : MachineData}
 
 /-- **A failed run** (`b15`): `None` at `out`. -/
 theorem exit_none (hp : Placed code k) (h : TableTermsPre a s heights forms m0) {m : MachineData}
-    (hfr : Fr m0 288 N slots [] (outs m0) m) (hw : FW m0 m (cws m0))
+    (hfr : Fr m0 384 N slots [] (outs m0) m) (hw : FW m0 m (cws m0))
     (hr : R heights forms m0 s = none) :
     Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b15Offset)⟩ := by
   have hS := Pre.stack h
   obtain ⟨hwf, hm⟩ := out_env h hfr hw
   refine exec_then (hb15 hp) run_b15 hwf hm fun st hm1 hpc ↦ ?_
-  have hm1' : Match (E1 m0 m m0.regs.X0.toBitVec 24) (after b15 outS) st.data := by
+  have hm1' : Match (E1 m0 m m0.regs.X0.toBitVec 32) (after b15 outS) st.data := by
     rw [Bus.after_eq run_b15]; exact hm1
   obtain ⟨hsp, hW, -, h0⟩ := ok_b15
   have hfr1 := fr_block hfr (spN h) hm hm1' hwf hsp rfl (hout_one fun _ hi ↦ out_outs hi) hW
@@ -85,13 +85,13 @@ theorem exit_some (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have hcw : FW m0 m (cws m0) := fun p hp ↦ H.fw p (List.mem_append_left _ hp)
   obtain ⟨hwf, hm⟩ := out_env h H.fr hcw
   refine exec_then (hb14 hp) run_b14 hwf hm fun st hm1 hpc ↦ ?_
-  have hm1' : Match (E1 m0 m m0.regs.X0.toBitVec 24) (after b14 outS) st.data := by
+  have hm1' : Match (E1 m0 m m0.regs.X0.toBitVec 32) (after b14 outS) st.data := by
     rw [Bus.after_eq run_b14]; exact hm1
-  obtain ⟨hsp, hW, -, hin, l0, l8, l16⟩ := ok_b14
+  obtain ⟨hsp, hW, -, hin, l0, l8, l16, l24⟩ := ok_b14
   have hfr1 := fr_block H.fr (spN h) hm hm1' hwf hsp rfl (hout_one fun _ hi ↦ out_outs hi) hW
   have ho := Pre.out h
-  have hwr : ∀ q, Written (E1 m0 m m0.regs.X0.toBitVec 24) (after b14 outS) q →
-      InRange m0.regs.X0.toBitVec 24 q :=
+  have hwr : ∀ q, Written (E1 m0 m m0.regs.X0.toBitVec 32) (after b14 outS) q →
+      InRange m0.regs.X0.toBitVec 32 q :=
     fun q hq ↦ Bus.Written.inRange (r := 1) rfl ho.2.1 hin hq
   have hrun : R heights forms m0 s = some ((acc.2.1, acc.2.2), si) := by
     rw [R, run_full hh hf, H.run]; rfl
@@ -105,18 +105,15 @@ theorem exit_some (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   · rw [NativeRustcVm.ewAt_iff]
     have e8 := wordAt_of_load hm1' hwf (r := 1) (o := 8) rfl (by omega) l8
     have e16 := wordAt_of_load hm1' hwf (r := 1) (o := 16) rfl (by omega) l16
-    rw [show m0.regs.X0.toBitVec + BitVec.ofNat 64 16 =
-      m0.regs.X0.toBitVec + BitVec.ofNat 64 8 + 8#64 from (NativeRustcVm.addr_add_add _ 8 8).symm]
-      at e16
-    refine ⟨?_, ?_⟩
-    · have hx : UInt64.ofBitVec ((Sym.reg .X22).eval (E1 m0 m m0.regs.X0.toBitVec 24)) =
-          acc.2.1.c0 := H.x22
-      rw [hx] at e8; exact e8
-    · have hx : UInt64.ofBitVec ((Sym.reg .X23).eval (E1 m0 m m0.regs.X0.toBitVec 24)) =
-          acc.2.1.c1 := H.x23
-      rw [hx] at e16; exact e16
+    have e24 := wordAt_of_load hm1' hwf (r := 1) (o := 24) rfl (by omega) l24
+    rw [← NativeRustcVm.addr_add_add _ 8 8] at e16
+    rw [← NativeRustcVm.addr_add_add _ 8 16] at e24
+    change NativeRustcVm.WordAt _ _ m.regs.X23 at e8
+    change NativeRustcVm.WordAt _ _ m.regs.X24 at e16
+    change NativeRustcVm.WordAt _ _ m.regs.X21 at e24
+    exact ⟨H.x23 ▸ e8, H.x24 ▸ e16, H.x21 ▸ e24⟩
   · cases h'
-    refine ⟨by rw [H.osz]; rfl, fun j hj ↦ ?_⟩
+    refine ⟨by simp only [H.osz, nTables, NativeVm.Math.Tables.tablesW_size], fun j hj ↦ ?_⟩
     refine TableEvalAt.of_same (H.evs j hj) (Same.of_sameOutside (hm1'.sameOutside hwf)
       fun i hi hq ↦ ?_)
     have hj6 : j < 6 := by rw [H.osz] at hj; exact hj

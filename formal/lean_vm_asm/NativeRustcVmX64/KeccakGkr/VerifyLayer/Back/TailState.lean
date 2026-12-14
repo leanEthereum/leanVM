@@ -1,73 +1,75 @@
 module
 
-public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Back.WeightsState
 public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Back.TailAreas
-public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Back.Return
-public import NativeRustcVm.KeccakGkr.Transpose
 
-/-! # Live values between the transpose and the claim update -/
+/-! Data live from the last weight through installation of the next claim. -/
 
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVm.Transcript (TStateAt off)
-
-@[expose] public section
-
-structure TailLive (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (ch b : EW)
-    (pt lp t : Array EW) (s6 : TState) (d : DataMem) : Prop where
-  ts : TStateAt d (tA m0) a s6
-  fw : FWs m0 d (weightWords m0 c t b)
-  mu : NativeRustcVm.BufEWAt d (off (stackBelow m0 2016) 1704) 16
-    (keccakInstanceWeights ch).toList
-  pt : NativeRustcVm.EWsAt d (off (stackBelow m0 2016) 1224) pt.toList
-  weights : NativeRustcVm.EWsAt d (lA m0)
-    (keccakLinearTranspose (layerWeights (eqKernel lp) b)).toList
-
-end
+open NativeRustcVm.Transcript (off TStateAt)
+open NativeRustcVm (Region WordAt EWAt EWsAt BufEWAt)
 
 public section
 
-variable [Labels] {m0 : MachineData} {a : NativeRustcVm.Region} {s s6 : TState} {c : KeccakClaimW}
-  {ch b : EW} {pt lp t : Array EW}
+/-- The loops have built the factored weights, and the frame still holds the data from both
+sumchecks and the last squeeze. -/
+structure TailInput (m : MachineData) (a : Region) (c : KeccakClaimW) (ch : EW)
+    (pt lp t : Array EW) (beta : EW) (s : TState) (d : MachineData) : Prop where
+  body : Body m (outs m) 8 d
+  tape : TStateAt d.dmem (tA m) a s
+  chi : EWsAt d.dmem (off (sA m) 76800) (layerWeights lp beta).toList
+  chiPtr : WordAt d.dmem (localAddr m 136) (UInt64.ofBitVec (off (sA m) 76800))
+  scratch : WordAt d.dmem (localAddr m 112) (UInt64.ofBitVec (sA m))
+  claim : WordAt d.dmem (localAddr m 128) (UInt64.ofBitVec (cA m))
+  weights : WordAt d.dmem (localAddr m 192) (UInt64.ofBitVec (lA m))
+  point : WordAt d.dmem (localAddr m 200) (UInt64.ofBitVec (off (cA m) 416))
+  muPtr : WordAt d.dmem (localAddr m 208) (UInt64.ofBitVec (off (cA m) 24))
+  pointCount : WordAt d.dmem (localAddr m 120) (UInt64.ofBitVec (BitVec.ofNat 64 pt.size))
+  mu : BufEWAt d.dmem (localAddr m 2352) 16 (keccakInstanceWeights ch).toList
+  pt : EWsAt d.dmem (localAddr m 1368) pt.toList
+  beta : EWAt d.dmem (localAddr m 552) beta
+  t0Lo : WordAt d.dmem (localAddr m 184) (t.getD 0 0).c0
+  t0Mid : WordAt d.dmem (localAddr m 176) (t.getD 0 0).c1
+  t0Hi : WordAt d.dmem (localAddr m 168) (t.getD 0 0).c2
+  t1Lo : WordAt d.dmem (localAddr m 160) (t.getD 1 0).c0
+  t1Mid : WordAt d.dmem (localAddr m 152) (t.getD 1 0).c1
+  t1Hi : WordAt d.dmem (localAddr m 144) (t.getD 1 0).c2
+  t2 : EWAt d.dmem (localAddr m 264) (t.getD 2 0)
 
-theorem TailLive.blk (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
-    (h : TailLive m0 a c ch b pt lp t s6 d.dmem) (hpt : pt.size ≤ 30)
-    {ex : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
-    (hwf : (envB m0 d ex (fun _ ↦ 0) ret).WF)
-    (hm : Match (envB m0 d ex (fun _ ↦ 0) ret) S d')
-    (h0 : S.mem.all (fun w ↦ w.r == 0) = true) (hbr : belowRet 2016 S = true)
-    (hin : writesIn S = true) (hmiss : missB 24 1944 S = true) :
-    TailLive m0 a c ch b pt lp t s6 d'.dmem := by
-  have hf := frSame_blk hwf hm hin (show 24 + 1944 ≤ 2024 by decide) hmiss
-  refine ⟨ts_blk0 hpre hwf hm h0 hbr h.ts,
-    FWs.keepR (os := weightOS)
-      rfl hf (by decide +kernel) h.fw,
-    (hf.sub (o' := 1704) (n' := 264) (by decide) (by decide)).buf h.mu,
-    (hf.sub (o' := 1224) (n' := 480) (by decide) (by decide)).ews h.pt
-      (by rw [Array.length_toList]; omega),
-    scr_blk0E hpre hwf hm h0 hbr (by decide) ?_ h.weights⟩
-  rw [Array.length_toList, NativeRustcVm.KeccakGkr.linearTranspose_size']
-  decide
+/-- Once the weights have been transposed, the rest of the tail preserves them and the tape. -/
+structure TailOutputs (m : MachineData) (a : Region) (ch : EW) (pt lp t : Array EW)
+    (beta : EW) (s : TState) (d : MachineData) : Prop where
+  body : Body m (outs m) 8 d
+  tape : TStateAt d.dmem (tA m) a s
+  weights : NativeRustcVm.KeccakGkr.WeightsAt d.dmem (lA m) (newClaim ch pt lp t beta)
 
-theorem TailLive.leaf (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
-    (h : TailLive m0 a c ch b pt lp t s6 d.dmem) (hpt : pt.size ≤ 30)
-    (hb : Body m0 (outs m0) 16 d) (hf : FrSame m0 d.dmem d'.dmem 24 2000)
-    (ht : TStateAt d'.dmem (tA m0) a s6) {Sk : Nat} (hSk : 2000 + Sk ≤ 3232)
-    (hso : SameOutside d.dmem d'.dmem (InRange (stackBelow d Sk) Sk)) :
-    TailLive m0 a c ch b pt lp t s6 d'.dmem := by
-  refine ⟨ht,
-    FWs.keepR (os := weightOS)
-      rfl hf (by decide +kernel) h.fw,
-    (hf.sub (o' := 1704) (n' := 264) (by decide) (by decide)).buf h.mu,
-    (hf.sub (o' := 1224) (n' := 480) (by decide) (by decide)).ews h.pt
-      (by rw [Array.length_toList]; omega),
-    scr_call hpre (fun _ h ↦ h) hb hSk
-      (NativeRustcVm.SameOutside.mono hso fun _ hq ↦ Or.inl hq) (X := fun _ ↦ False)
-      (by decide) ?_ (fun _ hq ↦ hq.elim) h.weights⟩
-  rw [Array.length_toList, NativeRustcVm.KeccakGkr.linearTranspose_size']
-  decide
+variable [Labels] {a : Region} {s : TState} {c : KeccakClaimW} {m : MachineData}
+  {d d' : MachineData}
+
+/-- For writes known to lie in the claim or the stack, the running weight output is invariant. -/
+theorem keepTailWeights (h : VerifyLayerPre a s c m) (cx : KeccakClaimW)
+    (hw : NativeRustcVm.KeccakGkr.WeightsAt d.dmem (lA m) cx)
+    {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
+    (hr : ∀ q, R q → InRange (stackBelow m verifyLayerStack) verifyLayerStack q ∨ InRange (cA m) 1144 q) :
+    NativeRustcVm.KeccakGkr.WeightsAt d'.dmem (lA m) cx := by
+  have g := geo_of h
+  have hl := g.lN; have hsc := g.hcsc; have hs' := g.hs; have hss := g.hss
+  have hN := g.hN; have htop := g.top
+  have hlen : (cx.weights.toList.flatMap NativeRustcVm.ewBytes).length = 38400 := by
+    rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hw.1]; decide
+  refine ⟨hw.1, fun i hi ↦ (hs _ ?_).trans (hw.2 i hi)⟩
+  have hi' : i < 38400 := hlen ▸ hi
+  have hwAddr : (off (lA m) i).toNat = (sA m).toNat + (38400 + i) := by
+    change (off (off (sA m) 38400) i).toNat = _
+    rw [NativeRustcVm.Transcript.off_off]
+    exact g.sa (by omega)
+  intro hp
+  rcases hr _ hp with hh | hh
+  · rw [Sym.inRange_iff (by rw [g.sbN, stack_eq]; omega), g.sbN, stack_eq, hwAddr] at hh
+    omega
+  · rw [Sym.inRange_iff g.hc, hwAddr] at hh
+    omega
 
 end
-
 end NativeRustcVmX64.KeccakGkr.VerifyLayer

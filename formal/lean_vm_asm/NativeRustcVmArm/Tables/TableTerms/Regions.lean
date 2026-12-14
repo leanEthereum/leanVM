@@ -20,7 +20,7 @@ open NativeRustcVm (wordOf ewsOf)
 
 /-- The regions the function writes, as `ReadIn` lists them. -/
 def wsL (m0 : MachineData) : List NativeRustcVm.Region :=
-  [⟨m0.regs.X0.toBitVec, 24⟩, ⟨m0.regs.X1.toBitVec, tstateBytes⟩, ⟨ev m0, tableEvalsBytes⟩]
+  [⟨m0.regs.X0.toBitVec, 32⟩, ⟨m0.regs.X1.toBitVec, tstateBytes⟩, ⟨ev m0, tableEvalsBytes⟩]
 
 end
 
@@ -68,7 +68,7 @@ theorem tab_rin (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) 
 
 /-- **Word `o` of table `i`'s entry** in a state of the frame. -/
 theorem tw_get (h : TableTermsPre a s heights forms m0) {m : MachineData}
-    (hfr : Fr m0 288 N slots [] (outs m0) m) {i o : Nat} (hi : i < 6) (ho : o < 5) :
+    (hfr : Fr m0 384 N slots [] (outs m0) m) {i o : Nat} (hi : i < 6) (ho : o < 5) :
     wordOf m.dmem (T + BitVec.ofNat 64 (40 * i) + BitVec.ofNat 64 (8 * o)) =
       tablesWords.getD (5 * i + o) 0 := by
   rw [NativeRustcVm.addr_add_add, show 40 * i + 8 * o = 8 * (5 * i + o) by omega]
@@ -76,17 +76,17 @@ theorem tw_get (h : TableTermsPre a s heights forms m0) {m : MachineData}
 
 /-- Entry `i` of the evaluations. -/
 theorem evi_out (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
-    OutOk m0 m0.regs.X1.toBitVec a (evi m0 i) 2544 N :=
-  outOk_sub (Pre.evs h) (by unfold tableEvalsBytes nTables tableEvalBytes; omega)
+    OutOk m0 m0.regs.X1.toBitVec a (evi m0 i) 3808 N :=
+  outOk_sub (Pre.evs h) (by simp only [show tableEvalBytes = 3808 by decide, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
 
 /-- Table `i`'s three forms. -/
 theorem form_rin (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
-    ReadIn m0 (m0.regs.X7.toBitVec + BitVec.ofNat 64 (17376 * i)) 17376 N (wsL m0) :=
-  rin_sub (Pre.fs h) (by simp only [NativeRustcVm.Bus.formsBytes, formBufBytes_eq, nTables]; omega)
+    ReadIn m0 (m0.regs.X7.toBitVec + BitVec.ofNat 64 (23160 * i)) 23160 N (wsL m0) :=
+  rin_sub (Pre.fs h) (by simp only [NativeRustcVm.Bus.formsBytes, formBufBytes_eq, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
 
 /-- Table `i`'s weight. -/
 theorem w_rin (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
-    ReadIn m0 (wp m0 + BitVec.ofNat 64 (16 * i)) 16 N (wsL m0) :=
+    ReadIn m0 (wp m0 + BitVec.ofNat 64 (24 * i)) 24 N (wsL m0) :=
   rin_sub (Pre.ws h) (by omega)
 
 /-- Table `i`'s height. -/

@@ -17,7 +17,7 @@ count, X25 the next parent's digest.
 
 - `entryS` at the entry: `b0` (the prologue; `n = 0`?), then `b1` (the loop's registers).
 - `frS`, the frame alone: the head `b5` (X28 node `i`, X27 = `i + 1`, against `n`); `b9`
-  (`bl back_digest`); `b10` (its tag); `b3`, `b13` (the count against `230`); `b8`; the ends
+  (`bl back_digest`); `b10` (its tag); `b3`, `b13` (the count against `226`); `b8`; the ends
   `b14`, `b15`, `b16`, then `b17` (X1 = X19, the epilogue).
 - `cmpS` at `b6`: region 1 node `i` (X28), region 2 node `i + 1` (`sibAddr`): the sibling test;
   then `b7` (the sibling copied, X20 = `i + 2`, the key's low bit).

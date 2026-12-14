@@ -3,14 +3,7 @@ module
 public import NativeRustcVmX64.Tables.TableTerms.Blocks
 public import NativeRustcVmX64.Code.Vm.TableTerms.Names
 
-/-!
-# `table_terms`: the entry (x86-64)
-
-`b0` pushes RBP to RBX, stores the arguments in the frame (`out` at `8`, the evaluations' entries
-at `16`, the powers at `24`, `32`, the point at `40`, `48`, the `TState` at `56`), points R13 at
-table `0`'s third form's terms, R14 + RBP at `TABLES`' byte `16`, and clears the running sum and
-the cursor: the loop head before table `0` (`entry`). Then the labels' addresses.
--/
+/-! # Prologue and loop entry -/
 
 namespace NativeRustcVmX64.Tables.TableTerms
 
@@ -52,64 +45,82 @@ theorem ld_arg {ret : BitVec 64} {j : Nat} :
   rw [NativeRustcVm.addr_add_add]
   rfl
 
-/-- **The entry**: `b0`, to the loop head before table `0`. -/
+omit [Host] in
+private theorem entryW40 : WordW 0 40 (.reg .rdi) S0 := by decide +kernel
+omit [Host] in
+private theorem entryW64 : WordW 0 64 (.reg .rdx) S0 := by decide +kernel
+omit [Host] in
+private theorem entryW72 : WordW 0 72 (.reg .rcx) S0 := by decide +kernel
+omit [Host] in
+private theorem entryW80 : WordW 0 80 (.reg .r8) S0 := by decide +kernel
+omit [Host] in
+private theorem entryW88 : WordW 0 88 (.reg .r9) S0 := by decide +kernel
+omit [Host] in
+private theorem entryW96 : WordW 0 96 (.reg .rsi) S0 := by decide +kernel
+omit [Host] in
+private theorem entryW48 : WordW 0 48 (.load 1 0 8) S0 := by decide +kernel
+omit [Host] in
+private theorem entryW56 : WordW 0 56 (.load 1 16 8) S0 := by decide +kernel
+
+/-- The prologue establishes the first loop head. -/
 theorem entry (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     {R : MachineState → Prop}
     (cont : ∀ d, Head a s heights forms m0 0 (0, 0, #[]) s d →
-      Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b1Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b0Offset)⟩ := by
+      Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b1Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hS := Pre.stack h
   have hwf : (E m0 m0 [(argA m0, 32)] 0).WF := wf_args h (fun _ h ↦ h)
-  have hal : ∀ o : Nat, (Sym.ptr 0 ((280 + o : Nat) : Int)).eval (E m0 m0 [(argA m0, 32)] 0) =
+  have hal : ∀ o : Nat, (Sym.ptr 0 ((392 + o : Nat) : Int)).eval (E m0 m0 [(argA m0, 32)] 0) =
       (E m0 m0 [(argA m0, 32)] 0).base 1 + BitVec.ofInt 64 (o : Int) := by
     intro o
-    rw [eval_ptr0, show 280 + o = 272 + (8 + o) by omega, frame_add]
+    rw [eval_ptr0, show 392 + o = 384 + (8 + o) by omega, frame_add]
     show _ = rspOf m0 + 8#64 + BitVec.ofInt 64 (o : Int)
     rw [BitVec.ofInt_natCast, NativeRustcVm.addr_add_add]
   have hm : Match (E m0 m0 [(argA m0, 32)] 0) entryS m0 :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-      ⟨hal 8, hal 24, trivial⟩
+      ⟨hal 0, hal 16, hal 24, trivial⟩
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hwf nofun hm
     fun st hm' hpc ↦ ?_
-  obtain ⟨hpro, hW, w8, w16, w24, w32, w40, w48, w56, r13, r14, rbp, rax, rcx, rdx, r15⟩ := ok_b0
-  have hin := writesIn_of_pro hpro
-  have hbr := belowRet_of_pro hpro
-  have hfr : Frame m0 272 slots 8 st.data :=
+  have hpro : ProOk 384 8 slots S0 = true := by decide +kernel
+  have hW : WrOk S0 [] = true := by decide +kernel
+  have hfr : Frame m0 384 slots 8 st.data :=
     Frame.of_prologue Frame.entry hwf hm' hpro (fun p hp ↦ (slots_le p hp).2) slots_cs
-  have hs0 := same_block hwf hm' hin hbr hW (X := fun _ ↦ False) (fun _ h ↦ nomatch h)
-  have hFst : ∀ q, NativeRustcVm.InRange (stackBelow m0 272) 272 q →
+  have hs0 := same_block hwf hm' (writesIn_of_pro hpro) (belowRet_of_pro hpro) hW
+    (X := fun _ ↦ False) (fun _ h ↦ nomatch h)
+  have hFst : ∀ q, NativeRustcVm.InRange (stackBelow m0 384) 384 q →
       NativeRustcVm.InRange (stackBelow m0 N) N q :=
     fun q hq ↦ inRange_frame_stack hS.2.1 hS.1 (by rw [N_eq]; omega) hq
   have hs : NativeRustcVm.SameOutside m0.dmem st.data.dmem
       (fun q ↦ outs m0 q ∨ NativeRustcVm.InRange (stackBelow m0 N) N q) :=
     NativeRustcVm.SameOutside.mono hs0 fun q hq ↦ hq.elim (fun h ↦ .inr (hFst q h)) False.elim
-  have c := ctx h
-  simp only [PcOk] at hpc
-  refine at_pc (hpc.trans (addr_eq (by rw [Nat.add_assoc]; exact congrArg (k + ·) NativeRustcVmX64.Vm.TableTerms.b0_next))) (cont st.data ?_)
-  have rg : ∀ {r : Reg64} {v : Sym}, (after b0 entryS).reg r = some v →
+  change st.pc = Host.addrOf (k + b0Offset + b0.length) at hpc
+  refine at_pc (hpc.trans (addr_eq (by rw [Nat.add_assoc, b0_next]))) (cont st.data ?_)
+  have rg : ∀ {r : Reg64} {v : Sym}, S0.reg r = some v →
       reg st.data r = v.eval (E m0 m0 [(argA m0, 32)] 0) := fun hv ↦ hm'.regs _ _ hv
-  refine ⟨⟨hfr, hs⟩, ?_, ?_, (rg r14).trans rfl, (rg rbp).trans rfl, ?_, (rg rax).trans rfl,
-    (rg r15).trans rfl, (rg rdx).trans rfl, (rg rcx).trans rfl, rfl, rfl, rfl, ?_,
-    fun j hj ↦ absurd hj (Nat.not_lt_zero _)⟩
+  refine ⟨⟨hfr, hs⟩, ?_, ?_,
+    rg (r := .r15) (v := .bin .add .W64 (.label tablesL) (.lit 16)) rfl,
+    rg (r := .r12) (v := .lit 0) rfl, rg (r := .r14) (v := .lit 0) rfl,
+    rg (r := .rsi) (v := .lit 0) rfl, rg (r := .rdx) (v := .lit 0) rfl,
+    rg (r := .rcx) (v := .lit 0) rfl,
+    rfl, rfl, rfl, ?_, fun _ hj ↦ absurd hj (Nat.not_lt_zero _)⟩
   · intro p hp
-    simp only [cws, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
-    · exact wroteW hm' (by omega) w8 rfl
-    · exact wroteW hm' (by omega) w24 rfl
-    · exact wroteW hm' (by omega) w32 rfl
-    · exact wroteW hm' (by omega) w40 rfl
-    · exact wroteW hm' (by omega) w48 rfl
-    · exact wroteW hm' (by omega) w56 rfl
-  · refine wroteW hm' (by omega) w16 ?_
-    show _ = stackArg m0 3 + BitVec.ofNat 64 (2544 * 0)
-    rw [Nat.mul_zero, NativeRustcVm.addr_add_zero, ← ld_arg]
-  · rw [rg r13]
-    show BinOp.apply .add .W64 ((Sym.load 1 (8 * 1) 8).eval (E m0 m0 [(argA m0, 32)] 0))
-      (BitVec.ofNat 64 11592) = _
-    rw [ld_arg]
-    simp only [BinOp.apply, low_W64, ext_W64]
-  · exact (Pre.ts h).frame (hm'.kept hwf) (fun q hq ↦ c.stack_not_t (hq.elim (hFst q) False.elim))
-      hs0
+    simp only [cws, walks, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with (rfl | rfl | rfl | rfl | rfl | rfl) | (rfl | rfl)
+    · exact wroteW hm' (by omega) (v := .reg .rdi) entryW40 rfl
+    · exact wroteW hm' (by omega) (v := .reg .rdx) entryW64 rfl
+    · exact wroteW hm' (by omega) (v := .reg .rcx) entryW72 rfl
+    · exact wroteW hm' (by omega) (v := .reg .r8) entryW80 rfl
+    · exact wroteW hm' (by omega) (v := .reg .r9) entryW88 rfl
+    · exact wroteW hm' (by omega) (v := .reg .rsi) entryW96 rfl
+    · have hw : (Sym.load 1 0 8).eval (E m0 m0 [(argA m0, 32)] 0) = hA m0 := ld_arg (j := 0)
+      exact wroteW hm' (by omega) entryW48 (by simpa only [Nat.mul_zero, NativeRustcVm.addr_add_zero] using hw)
+    · have hw : (Sym.load 1 16 8).eval (E m0 m0 [(argA m0, 32)] 0) = wA m0 := ld_arg (j := 2)
+      exact wroteW hm' (by omega) entryW56 (by simpa only [Nat.mul_zero, NativeRustcVm.addr_add_zero] using hw)
+  · have hw : (Sym.load 1 24 8).eval (E m0 m0 [(argA m0, 32)] 0) = ev m0 := ld_arg (j := 3)
+    exact (rg (r := .rbx) (v := .load 1 24 8) rfl).trans (by
+      simpa only [evi, Nat.mul_zero, NativeRustcVm.addr_add_zero] using hw)
+  · exact (Pre.ts h).frame (hm'.kept hwf)
+      (fun q hq ↦ (ctx h).stack_not_t (hq.elim (hFst q) False.elim)) hs0
 
 end
 

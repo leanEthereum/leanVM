@@ -241,10 +241,10 @@ theorem FrameWords.block [Labels] {rest : List (BitVec 64 × Nat)} {vars : Nat �
     fun w hw hr ↦ by rcases hmiss p hp w hw hr with h' | h' <;> omega)]
   rfl
 
-/-- **An array of the frame**, `16 n` bytes at offset `o` above a callee's return address:
+/-- **An array of the frame**, `24 n` bytes at offset `o` above a callee's return address:
 a slice a callee reads. -/
 theorem local_sliceOk (hst : StackOk m0 N) (hb : Body m0 F N slots 0 d) {S' : Nat}
-    (hFS : F + S' ≤ N) {o n : Nat} (h8 : 8 ≤ o) (hon : o + 16 * n ≤ F) :
+    (hFS : F + S' ≤ N) {o n : Nat} (h8 : 8 ≤ o) (hon : o + 24 * n ≤ F) :
     SliceOk d (off (stackBelow m0 F) o) (BitVec.ofNat 64 n) S' := by
   have hrsp := hst.1
   have htop := hst.2.1
@@ -273,12 +273,15 @@ theorem slice_of_ewsAt {m : MachineData} {a n : BitVec 64} {xs : List NativeVm.M
 
 /-- Elements from their words, at offset `o` of `b`. -/
 theorem ewsAt_words {d : DataMem} {b : BitVec 64} {o : Nat} {xs : List NativeVm.Model.EW}
-    (h : ∀ i (hi : i < xs.length), NativeRustcVm.WordAt d (off b (o + 16 * i)) xs[i].c0 ∧
-      NativeRustcVm.WordAt d (off b (o + 16 * i + 8)) xs[i].c1) :
+    (h : ∀ i (hi : i < xs.length), NativeRustcVm.WordAt d (off b (o + 24 * i)) xs[i].c0 ∧
+      NativeRustcVm.WordAt d (off b (o + 24 * i + 8)) xs[i].c1 ∧
+      NativeRustcVm.WordAt d (off b (o + 24 * i + 16)) xs[i].c2) :
     NativeRustcVm.EWsAt d (off b o) xs :=
   NativeRustcVm.Transcript.ewsAt_iff.mpr fun i hi ↦
     NativeRustcVm.Transcript.ewAt_iff.mpr
-      ⟨by rw [off_off]; exact (h i hi).1, by rw [off_off, off_off]; exact (h i hi).2⟩
+      ⟨by rw [off_off]; exact (h i hi).1,
+        by rw [off_off, off_off, ← Nat.add_assoc]; exact (h i hi).2.1,
+        by rw [off_off, off_off, ← Nat.add_assoc]; exact (h i hi).2.2⟩
 
 /-- **A word a block wrote**, its value given. -/
 theorem wordAt_write_eq [Labels] {env : Env} {S : SState} {m : MachineData}
@@ -365,29 +368,32 @@ theorem merge8_toNat (x v : BitVec 64) :
     Nat.mod_mod_of_dvd _ (by decide : 256 ∣ 2 ^ 64)]
   omega
 
-/-- **`xor`, `xor`, `or`, `sete`**: AL is `1` iff two elements are equal. -/
-theorem sete_ew (old a b c e : BitVec 64) :
+/-- XOR the limbs and OR the differences: AL is `1` iff all three limbs agree. -/
+theorem sete_ew (old a b c x y z : BitVec 64) :
     (BinOp.merge.apply .W8 old
-      (if CmpOp.eq.apply .W64 (BinOp.or.apply .W64 (BinOp.xor.apply .W64 b e)
-          (BinOp.xor.apply .W64 a c)) (BitVec.ofNat 64 0) = true then BitVec.ofNat 64 1
+      (if CmpOp.eq.apply .W64 (BinOp.or.apply .W64
+          (BinOp.or.apply .W64 (BinOp.xor.apply .W64 a x) (BinOp.xor.apply .W64 b y))
+          (BinOp.xor.apply .W64 c z)) (BitVec.ofNat 64 0) = true then BitVec.ofNat 64 1
         else BitVec.ofNat 64 0)).toNat % 256 =
-      (NativeRustcVmX64.okWord (ewArg a b == ewArg c e)).toNat := by
+      (NativeRustcVmX64.okWord (ewArg a b c == ewArg x y z)).toNat := by
   rw [merge8_toNat]
-  have hiff : ewArg a b = ewArg c e ↔ a = c ∧ b = e := by
+  have hiff : ewArg a b c = ewArg x y z ↔ a = x ∧ b = y ∧ c = z := by
     constructor
     · intro h
-      exact ⟨congrArg (fun x : NativeVm.Model.EW ↦ x.c0.toBitVec) h,
-        congrArg (fun x : NativeVm.Model.EW ↦ x.c1.toBitVec) h⟩
-    · rintro ⟨rfl, rfl⟩
+      exact ⟨congrArg (fun e : NativeVm.Model.EW ↦ e.c0.toBitVec) h,
+        congrArg (fun e : NativeVm.Model.EW ↦ e.c1.toBitVec) h,
+        congrArg (fun e : NativeVm.Model.EW ↦ e.c2.toBitVec) h⟩
+    · rintro ⟨rfl, rfl, rfl⟩
       rfl
-  have key : CmpOp.eq.apply .W64 (BinOp.or.apply .W64 (BinOp.xor.apply .W64 b e)
-      (BinOp.xor.apply .W64 a c)) (BitVec.ofNat 64 0) = (ewArg a b == ewArg c e) := by
+  have key : CmpOp.eq.apply .W64 (BinOp.or.apply .W64
+      (BinOp.or.apply .W64 (BinOp.xor.apply .W64 a x) (BinOp.xor.apply .W64 b y))
+      (BinOp.xor.apply .W64 c z)) (BitVec.ofNat 64 0) = (ewArg a b c == ewArg x y z) := by
     simp only [CmpOp.apply, BinOp.apply, low_W64, ext_W64]
     rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq, hiff,
-      show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.or_eq_zero_iff, BitVec.xor_eq_zero_iff,
-      BitVec.xor_eq_zero_iff, and_comm]
+      show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.or_eq_zero_iff, BitVec.or_eq_zero_iff,
+      BitVec.xor_eq_zero_iff, BitVec.xor_eq_zero_iff, BitVec.xor_eq_zero_iff, and_assoc]
   rw [key]
-  cases ewArg a b == ewArg c e <;> rfl
+  cases ewArg a b c == ewArg x y z <;> rfl
 
 end
 

@@ -9,6 +9,7 @@ open NativeRustcX64 NativeRustcVmX64.Transcript NativeRustcVm.Transcript NativeV
 open NativeRustcVm (Region EWsAt)
 open NativeRustcVm.KeccakGkr (ClaimAt KeccakOutAt claimBytes outBytes slicesOff rowsBytes)
 open LeanVM.Protocol.Verifier
+set_option linter.concreteInstances false
 
 @[expose] public section
 
@@ -24,14 +25,14 @@ public section
 
 variable {m0 d d' : MachineData} {p n : BitVec 64} {xs : Array EW}
 
-theorem CheckArray.keep (h : CheckArray m0 d p n xs) (hst : StackOk m0 N) {lo : Nat}
-    (hk : CheckKeep m0 lo d d') : CheckArray m0 d' p n xs := by
+theorem CheckArray.keep (h : CheckArray m0 d p n xs) (hst : StackOk m0 N) {os : List Nat}
+    (hk : CheckKeep m0 os d d') : CheckArray m0 d' p n xs := by
   refine ⟨h.ok, hk.bytes hst h.contents ?_ h.ok.1.2 h.ok.2, h.count⟩
   rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.count]
 
 theorem CheckArray.slice (h : CheckArray m0 d p n xs) : NativeRustcVmX64.slice d p n = xs := by
-  have he := Bus.slice_of_ewsAt h.contents (by rw [Array.length_toList, h.count])
-  simpa using he
+  unfold NativeRustcVmX64.slice
+  rw [h.count, ← Array.length_toList, NativeRustcVm.ewsOf_of_ewsAt h.contents, Array.toArray_toList]
 
 variable [Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
   {x : OpenData}
@@ -58,20 +59,20 @@ theorem check_claim (h : PreOk a s inst first claim iw m0) (hb : Body m0 d) :
   refine ⟨?_, ⟨hmn, ?_, ?_⟩, ⟨hpn, ?_, ?_⟩⟩
   · rw [← off_zero (reg m0 .r8)] at hv ⊢
     exact keep (p := 0) hv (by simp [NativeRustcVm.length_ewBytes, claimBytes])
-  · exact keep (p := 16) hmw (by rw [NativeRustcVm.length_wordBytes]; decide)
-  · change EWsAt _ (off (off (reg m0 .r8) 16) 8) _ at hma ⊢
+  · exact keep (p := 24) hmw (by rw [NativeRustcVm.length_wordBytes]; decide)
+  · change EWsAt _ (off (off (reg m0 .r8) 24) 8) _ at hma ⊢
     rw [off_off] at hma ⊢
-    refine keep (p := 24) (bs := claim.mu.toList.flatMap NativeRustcVm.ewBytes) hma ?_
+    refine keep (p := 32) (bs := claim.mu.toList.flatMap NativeRustcVm.ewBytes) hma ?_
     rw [NativeRustcVm.length_ewsBytes]
-    change 24 + 16 * _ ≤ 768
+    change 32 + 24 * _ ≤ 1144
     change _ ≤ 16 at hmn
     omega
-  · exact keep (p := 280) hpw (by rw [NativeRustcVm.length_wordBytes]; decide)
-  · change EWsAt _ (off (off (reg m0 .r8) 280) 8) _ at hpa ⊢
+  · exact keep (p := 416) hpw (by rw [NativeRustcVm.length_wordBytes]; decide)
+  · change EWsAt _ (off (off (reg m0 .r8) 416) 8) _ at hpa ⊢
     rw [off_off] at hpa ⊢
-    refine keep (p := 288) (bs := claim.point.toList.flatMap NativeRustcVm.ewBytes) hpa ?_
+    refine keep (p := 424) (bs := claim.point.toList.flatMap NativeRustcVm.ewBytes) hpa ?_
     rw [NativeRustcVm.length_ewsBytes]
-    change 288 + 16 * _ ≤ 768
+    change 424 + 24 * _ ≤ 1144
     change _ ≤ 30 at hpn
     omega
 
@@ -83,8 +84,8 @@ theorem check_inst (h : PreOk a s inst first claim iw m0) (hb : Body m0 d) :
   refine ⟨?_, bytesAt_congr h.instAt (fun i hi ↦ read_kept h hb.same hm ?_), toNat_ofNat_lt hs⟩
   · simpa only [off_zero] using check_region h.areas (Or.inr hm) (p := 0) (n := inst.size) (by simp) hs
   · rw [NativeRustcVm.length_ewsBytes, Array.length_toList] at hi
-    change InRange (reg m0 .rsi) (16 * inst.size) _
-    change (reg m0 .rsi).toNat + 16 * inst.size ≤ 2 ^ 64 at hn
+    change InRange (reg m0 .rsi) (24 * inst.size) _
+    change (reg m0 .rsi).toNat + 24 * inst.size ≤ 2 ^ 64 at hn
     exact inRange_off_self hi (by omega)
 
 omit [Labels] in
@@ -95,26 +96,26 @@ theorem check_take (n : Nat) (he : EWsAt d.dmem p xs.toList) :
 
 omit [Labels] in
 theorem check_extract (l r : Nat) (he : EWsAt d.dmem p xs.toList) :
-    EWsAt d.dmem (off p (16 * l)) (xs.extract l r).toList := by
+    EWsAt d.dmem (off p (24 * l)) (xs.extract l r).toList := by
   rw [Array.toList_extract]
   simpa only [List.extract] using (he.drop l).take (r - l)
 
 theorem check_out_slice (h : PreOk a s inst first claim iw m0) (hI : Ready a inst claim x m0 d)
     {l r : Nat} (hl : l ≤ r) (hr : r ≤ x.pt.size) :
-    CheckArray m0 d (off (oA m0) (8 + 16 * l)) (BitVec.ofNat 64 (r - l)) (x.pt.extract l r) := by
+    CheckArray m0 d (off (oA m0) (8 + 24 * l)) (BitVec.ofNat 64 (r - l)) (x.pt.extract l r) := by
   have hp := hI.out.1.1
   rw [Array.length_toList] at hp
   have hp' : x.pt.size ≤ 36 := hp
   have hn : r - l < 2 ^ 64 := by omega
-  refine ⟨check_region h.areas (.inl check_output_region) (by change _ ≤ 1608; omega) hn, ?_, ?_⟩
+  refine ⟨check_region h.areas (.inl check_output_region) (by change _ ≤ 2408; omega) hn, ?_, ?_⟩
   · rw [← off_off]
     exact check_extract l r hI.out.1.2.2
   · rw [toNat_ofNat_lt hn, Array.size_extract, Nat.min_eq_left hr]
 
 omit [Labels] in
-private theorem keep_out {p : BitVec 64} {pt sl : Array EW} {lo : Nat}
+private theorem keep_out {p : BitVec 64} {pt sl : Array EW} {os : List Nat}
     (hst : StackOk m0 N) (hn : NativeRustcVm.NoWrap p outBytes) (ha : OffStack m0 p outBytes N)
-    (hk : CheckKeep m0 lo d d') (hOut : KeccakOutAt d.dmem p pt sl) :
+    (hk : CheckKeep m0 os d d') (hOut : KeccakOutAt d.dmem p pt sl) :
     KeccakOutAt d'.dmem p pt sl := by
   have keep {o : Nat} {bs : List UInt8} (hB : NativeRustcVm.BytesAt d.dmem (off p o) bs)
       (hle : o + bs.length ≤ outBytes) : NativeRustcVm.BytesAt d'.dmem (off p o) bs :=
@@ -124,12 +125,12 @@ private theorem keep_out {p : BitVec 64} {pt sl : Array EW} {lo : Nat}
   refine ⟨⟨hp, ?_, ?_⟩, hsl, ?_⟩
   · exact hk.bytes hst hw (by rw [NativeRustcVm.length_wordBytes]; decide) hn ha
   · exact keep (o := 8) (bs := pt.toList.flatMap NativeRustcVm.ewBytes) he
-      (by rw [NativeRustcVm.length_ewsBytes]; change _ ≤ 1608; change _ ≤ 36 at hp; omega)
-  · exact keep (o := 584) (bs := sl.toList.flatMap NativeRustcVm.ewBytes) hs
+      (by rw [NativeRustcVm.length_ewsBytes]; change _ ≤ 2408; change _ ≤ 36 at hp; omega)
+  · exact keep (o := slicesOff) (bs := sl.toList.flatMap NativeRustcVm.ewBytes) hs
       (by rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hsl]; decide)
 
-theorem check_out_keep (h : PreOk a s inst first claim iw m0) {lo : Nat}
-    (hk : CheckKeep m0 lo d d') (hOut : KeccakOutAt d.dmem (oA m0) x.pt x.sl) :
+theorem check_out_keep (h : PreOk a s inst first claim iw m0) {os : List Nat}
+    (hk : CheckKeep m0 os d d') (hOut : KeccakOutAt d.dmem (oA m0) x.pt x.sl) :
     KeccakOutAt d'.dmem (oA m0) x.pt x.sl := by
   let r : Region := ⟨oA m0, outBytes⟩
   have hr : r ∈ openWrites m0 := check_output_region
@@ -138,8 +139,8 @@ theorem check_out_keep (h : PreOk a s inst first claim iw m0) {lo : Nat}
   have ha := Areas.apart_stack h.areas hr
   exact keep_out (p := oA m0) (pt := x.pt) (sl := x.sl) h.stack hn ha hk hOut
 
-theorem check_ts_keep (h : PreOk a s inst first claim iw m0) {lo : Nat}
-    (hk : CheckKeep m0 lo d d') (ht : TStateAt d.dmem (tA m0) a x.state) :
+theorem check_ts_keep (h : PreOk a s inst first claim iw m0) {os : List Nat}
+    (hk : CheckKeep m0 os d d') (ht : TStateAt d.dmem (tA m0) a x.state) :
     TStateAt d'.dmem (tA m0) a x.state := by
   have htMem : (⟨tA m0, tstateBytes⟩ : Region) ∈ openWrites m0 := .head _
   have haMem : a ∈ reads a inst m0 := .head _

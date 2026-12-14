@@ -1,5 +1,7 @@
 module
 
+public import NativeRustcVmX64.Spec.Layout
+public import NativeRustcVm.Top.Same
 public import NativeRustcVmX64.Top.VerifyExecution.Bus
 import NativeVm.Equiv.Stack
 
@@ -11,6 +13,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution Nativ
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region WordAt)
 open NativeRustcVm.Top (walkCommit walkOod run_bind_eq commitStack_roots)
+open NativeRustcVm.Top (workLayoutOff workOodOff workBusOff workEvalsOff workClaimsOff
+  workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff)
 open NativeRustcVm.Layout (LayoutWAt eqClaimBytes)
 open LeanVM.Parameters
 
@@ -40,26 +44,19 @@ private theorem commitmentOpenOk {a : Region} {s s' : TState} {logN lanes rate :
       rw [hf] at hr
       unfold readCommitment at hr
       rw [run_bind_eq] at hr
-      cases h0 : readScalar.run s with
-      | none => simp [h0] at hr
-      | some p0 =>
-        obtain ⟨x, t⟩ := p0
-        simp only [h0, Option.bind_some] at hr
-        rw [run_bind_eq] at hr
-        cases h1 : readScalar.run t with
-        | none => simp [h1] at hr
-        | some p1 =>
-          obtain ⟨y, v⟩ := p1
-          simp only [h1, Option.bind_some] at hr
-          have hv := (NativeVm.Math.KeepsRoots.readScalar.keeps _ _ _ h1).trans
-            (NativeVm.Math.KeepsRoots.readScalar.keeps _ _ _ h0)
-          have hnil : v.roots = #[] := Array.eq_empty_of_size_eq_zero (by rw [hv, he])
-          have hs := (Option.some.inj hr)
-          cases hs
-          intro r hmem
-          simp only [hnil, Array.mem_push, Array.not_mem_empty, false_or] at hmem
-          subst r
-          exact (by decide : 2 ^ Whir.initialFold ≤ maxLeafWords)
+      cases hd : readDigest.run s with
+      | none => simp [hd] at hr
+      | some p =>
+        obtain ⟨digest, t⟩ := p
+        simp only [hd, Option.bind_some] at hr
+        have ht := NativeVm.Math.KeepsRoots.readDigest.keeps _ _ _ hd
+        have hnil : t.roots = #[] := Array.eq_empty_of_size_eq_zero (by rw [ht, he])
+        have hs := Option.some.inj hr
+        cases hs
+        intro r hmem
+        simp only [hnil, Array.mem_push, Array.not_mem_empty, false_or] at hmem
+        subst r
+        exact (by decide : 2 ^ Whir.initialFold ≤ maxLeafWords)
 
 /-- The out-of-domain sample and its success test. -/
 theorem callOod (hp : Placed code k)
@@ -69,9 +66,9 @@ theorem callOod (hp : Placed code k)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b4Offset)) {rate : Nat} (h13 : (reg st.data .r13).toNat = rate)
     (hbp : reg st.data .rbp = reg m0 .rcx)
-    (hn : WordAt st.data.dmem (off (fb m0) 48) (UInt64.ofBitVec (reg m0 .rdx)))
+    (hn : WordAt st.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdx)))
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
-    {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) 0) L) (hsl : L.stackLog ≤ 30)
+    {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L) (hsl : L.stackLog ≤ 30)
     (h14 : (reg st.data .r14).toNat = L.stackLog)
     {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate) :
     Eventually (step1 Host.exe) (Done a m0 ((walkOod program P L rate).run s)) st := by
@@ -83,9 +80,9 @@ theorem callOod (hp : Placed code k)
   have eRdi : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ hrdi).trans h.r12
   have eRsi : (reg st1.data .rsi).toNat = L.stackLog := by
     rw [show reg st1.data .rsi = reg st.data .r14 from hm1.regs .rsi _ hrsi, h14]
-  have eRdx : reg st1.data .rdx = off (reg m0 .r8) 4784 := (hm1.regs .rdx _ hrdx).trans (wptr _)
+  have eRdx : reg st1.data .rdx = off (reg m0 .r8) workOodOff := (hm1.regs .rdx _ hrdx).trans (wptr _)
   have hts1 := g.keepT hts hk1 hs1 (by decide) (by decide)
-  have hN : readOodStack ≤ 17840 := by decide
+  have hN : readOodStack ≤ 17568 := by decide
   have hpre : ReadOodPre a s st1.data := by
     unfold ReadOodPre
     simp only [eRdi, eRsi, eRdx]
@@ -103,15 +100,15 @@ theorem callOod (hp : Placed code k)
   refine call_then hpc1 (hro a s) hpre fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hok, hres, hch, hsv⟩ := hpost
   simp only [eRdi, eRsi, eRdx] at hok hres hch
-  have hR : ∀ q, (InRange (off (reg m0 .r8) 4784) eqClaimBytes q ∨
+  have hR : ∀ q, (InRange (off (reg m0 .r8) workOodOff) eqClaimBytes q ∨
       InRange (reg m0 .rdi) tstateBytes q ∨ InRange (stackBelow st1.data readOodStack) readOodStack q) →
-      Chg m0 40 4784 5288 q := by
+      Chg m0 40 workOodOff workBusOff q := by
     rintro q (hq | hq | hq)
     · exact Or.inl (Or.inr (g.inW (by decide) (by decide) hq))
     · exact Or.inr (g.inT hq)
     · exact hC.chgS g hN hq _ _ _
-  have h2 := hC.ret g hsv hrsp2 hch (L := 40) (lo := 4784) (hi := 5288) (by decide) (by decide) hR
-  have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 40 4784 5288) :=
+  have h2 := hC.ret g hsv hrsp2 hch (L := 40) (lo := workOodOff) (hi := workBusOff) (by decide) (by decide) hR
+  have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 40 workOodOff workBusOff) :=
     (NativeRustcVm.Transcript.SameOutside.trans hs1
       (NativeRustcVm.SameOutside.mono hch hR)).mono fun _ hq ↦ chg_join (by decide) (by decide) hq
   have hn2 := g.keepFrame hs2 (by decide) (by decide) (by decide) hn
@@ -143,20 +140,20 @@ theorem callCommit (hp : Placed code k)
     (hpc : st.pc = Host.addrOf (k + b2Offset)) {rate : Nat} (hrdx : (reg st.data .rdx).toNat = rate)
     (hr14 : reg st.data .r14 = reg m0 .rdx) (hbp : reg st.data .rbp = reg m0 .rcx)
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size = 0)
-    {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) 0) L) (hsl : L.stackLog ≤ 30)
+    {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L) (hsl : L.stackLog ≤ 30)
     {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate) :
     Eventually (step1 Host.exe) (Done a m0 ((walkCommit program P L rate).run s)) st := by
   refine callBlock hp g h b2_in_code (by simp [b2]) exit_b2 ok_b2.1 (by decide) (by decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
   obtain ⟨-, hw48, hrdi, hrsi, hrdx', hrcx, hr13, hr14', hrbp⟩ := ok_b2
-  have hn1 : WordAt st1.data.dmem (off (fb m0) 48) (UInt64.ofBitVec (reg m0 .rdx)) := by
+  have hn1 : WordAt st1.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdx)) := by
     have hw := wordAt_write (r := 0) (b := fb m0) (sz := 136) hm1 rfl (by decide) hw48
-    change WordAt st1.data.dmem (off (fb m0) 48) (UInt64.ofBitVec (reg st.data .r14)) at hw
+    change WordAt st1.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg st.data .r14)) at hw
     rw [hr14] at hw
     exact hw
   have hlog := hL.stack_log
   have hlanes := hL.stack_lanes
-  rw [off_zero] at hlog hlanes
+  rw [show workLayoutOff = 0 by decide, off_zero] at hlog hlanes
   have natWord (x : Nat) (hx : x < 2 ^ 64) : x.toUInt64.toBitVec.toNat = x := by
     rw [UInt64.toNat_toBitVec, Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hx]
   have eRdi : reg st1.data .rdi = reg m0 .rdi := (hm1.regs .rdi _ hrdi).trans h.r12
@@ -175,7 +172,7 @@ theorem callCommit (hp : Placed code k)
     exact natWord _ hL.stack_log_lt
   have eRbp : reg st1.data .rbp = reg m0 .rcx := (hm1.regs .rbp _ hrbp).trans hbp
   have hts1 := g.keepT hts hk1 hs1 (by decide) (by decide)
-  have hN : commitStackStack ≤ 17840 := by decide
+  have hN : commitStackStack ≤ 17568 := by decide
   have hRo := hC.rodataAt g hN
   have hpre : CommitStackPre a s st1.data := by
     unfold CommitStackPre
@@ -200,7 +197,7 @@ theorem callCommit (hp : Placed code k)
   have h2 := hC.ret g hsv hrsp2 hch (L := 40) (lo := 0) (hi := 0) (by decide) (by decide) hR
   have hch' := NativeRustcVm.SameOutside.mono hch hR
   have hn2 := g.keepFrame hch' (by decide) (by decide) (by decide) hn1
-  have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 56 0 0) :=
+  have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 48 0 0) :=
     (NativeRustcVm.Transcript.SameOutside.trans hs1 hch').mono
       fun _ hq ↦ chg_join (by decide) (by decide) hq
   have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same hL (g.keep hs2 (by decide) (by decide) (by decide))

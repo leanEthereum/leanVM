@@ -14,7 +14,7 @@ public import NativeRustcVm.Sumcheck.RoundPoly
 `Gives.foldlM`). Phase 1's layout holds the bytecode, its stack's log-size and memory column `0`'s
 variable count are at most `30`, and it reads no root (`readAnnouncedSizes_some`); phase 2's
 commitment adds one root (`commitStack_roots`), ring switching none (`ringSwitch_roots`). The bus
-returns four claims (`verifyBusBalance_claims`), the public input two (`publicInputPhase_size`);
+returns five claims (`verifyBusBalance_claims`), the public input three (`publicInputPhase_size`);
 the table sumcheck six tables' points and evaluations, table `t`'s evaluations `widths[t]` long at
 its point's first `heights[t]` coordinates (`tablePhase_shape`), then one claim per committed table
 column (`tableColumnClaims_size`).
@@ -95,7 +95,8 @@ theorem readAnnouncedSizes_some {n : Nat} {s s' : TState} {L : LayoutW} {rate : 
   | some p =>
     obtain ⟨a, t1⟩ := p
     rw [hr, Option.bind_some] at h
-    have ha : a.size = 8 := NativeRustcVm.Sumcheck.readScalars_size hr
+    have ha := NativeRustcVm.Sumcheck.readScalars_size hr
+    rw [nTables_eq_six] at ha
     rw [NativeVm.Math.Layout.tailP_eq n a ha] at h
     split_ifs at h with hok
     swap
@@ -113,7 +114,8 @@ theorem readAnnouncedSizes_some {n : Nat} {s s' : TState} {L : LayoutW} {rate : 
       (NativeVm.Math.Layout.rowsA a) from rfl, hp]
     simp only [NativeVm.Math.Layout.plF, NativeVm.Math.Layout.slotF, NativeVm.Math.Layout.virtualF,
       NativeVm.Math.Layout.kapF]
-    simpa using hlm
+    simp only [ite_eq_left (by decide : 0 < LeanVM.Protocol.Verifier.bytecodeFinalCounters)]
+    exact hlm
 
 /-- Every announced layout gives the `KECCAK` table at least its minimum log-height. -/
 theorem readAnnouncedSizes_keccakHeight {n : Nat} {s s' : TState} {L : LayoutW} {rate : Nat}
@@ -124,7 +126,8 @@ theorem readAnnouncedSizes_keccakHeight {n : Nat} {s s' : TState} {L : LayoutW} 
   · rw [hr] at h
     cases h
   rw [hr, Option.bind_some] at h
-  have ha : a.size = 8 := NativeRustcVm.Sumcheck.readScalars_size hr
+  have ha := NativeRustcVm.Sumcheck.readScalars_size hr
+  rw [nTables_eq_six] at ha
   rw [NativeVm.Math.Layout.tailP_eq n a ha] at h
   split_ifs at h
   · simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
@@ -148,18 +151,22 @@ theorem commitStack_roots (logN lanes rate : Nat) : GrowsRoots 1 (commitStack lo
   · exact readCommitment_roots _ _ _
 
 /-- **Ring switching** reads no root. -/
-theorem ringSwitch_roots (point s : Array EW) : KeepsRoots (ringSwitch point s) := by
+theorem ringSwitch_roots (s : Array EW) : KeepsRoots (ringSwitch s) := by
   unfold ringSwitch; keeps
 
 /-! ## Phases 3 and 5: the claims' counts -/
 
-/-- **The bus** returns four claims. -/
-theorem verifyBusBalance_claims (L : LayoutW) : Gives (verifyBusBalance L) (·.claims.size = 4) := by
-  unfold verifyBusBalance; gives
+/-- **The bus** returns five claims. -/
+theorem verifyBusBalance_claims (L : LayoutW) : Gives (verifyBusBalance L) (·.claims.size = 5) := by
+  unfold verifyBusBalance
+  refine Gives.bind fun _ ↦ Gives.bind fun _ ↦ Gives.bind fun _ ↦ Gives.bind fun _ ↦ ?_
+  refine (readScalars_gives 3).bind' fun _ hmem ↦ ?_
+  gives
+  simp [hmem]
 
-/-- **The public input** returns two claims. -/
+/-- **The public input** returns three claims. -/
 theorem publicInputPhase_size (L : LayoutW) (P : Vector UInt64 4) :
-    Gives (publicInputPhase L P) (·.size = 2) := by
+    Gives (publicInputPhase L P) (·.size = 3) := by
   unfold publicInputPhase; gives
 
 /-! ## Phase 4: the tables' evaluations -/
@@ -256,7 +263,7 @@ theorem tablePhase_shape {L : LayoutW} {bus : BusResultW} (hh : L.tableLogHeight
 /-- The table evaluations yield one claim per committed table column. -/
 theorem tableColumnClaims_size {ev : Array (Array EW × Array EW)} (hev : ev.size = 6)
     (hwid : ∀ t < 6, (ev.getD t (#[], #[])).2.size = NativeVm.Math.Tables.widths.getD t 0) :
-    (tableColumnClaims ev).size = 133 :=
+    (tableColumnClaims ev).size = 139 :=
   NativeVm.Math.Tables.tableColumnClaims_size hev hwid
 
 theorem keccakOut_le : keccakOut + 25 ≤ NativeVm.Math.Tables.widths.getD opKeccak 0 := by decide

@@ -12,13 +12,13 @@ the model's values (`NativeVm/Model/Layout.lean`, `Claims.lean`):
 
 | struct | bytes | fields | represents |
 |---|---|---|---|
-| `TermW` | `24` | `degree` `0`, `cols[2]` `2`, `coeff` `8` | `TermW` (`TermWAt`): the monomial's columns, at most two |
-| `FormBuf` | `5792` | `len` `0`, `terms[241]` `8` | `FormW` (`FormBufAt`), at most `formCap` terms |
+| `TermW` | `32` | `degree` `0`, `cols[2]` `2`, `coeff` `8` | `TermW` (`TermWAt`): the monomial's columns, at most two |
+| `FormBuf` | `7720` | `len` `0`, `terms[241]` `8` | `FormW` (`FormBufAt`), at most `formCap` terms |
 | `PlacementAt` | `24` | `present` `0`, `variable_count` `8`, `index` `16` | `Option Placement` (`PlacementWAt`) |
-| `LayoutW` | `4784` | `log_memory` `0`, `log_bytecode` `8`, `stack_log` `16`, `stack_lanes` `24`, `table_log_heights[6]` `32`, `rows[6]` `80`, `placements[194]` `128` | `LayoutW` (`LayoutWAt`) |
-| `ColumnClaimW` | `608` | `column` `0`, `point: Buf<EW, 36>` `8`, `value` `592` | `ColumnClaimW` (`ColumnClaimAt`) |
-| `ClaimsW = Buf<ColumnClaimW, 160>` | `97288` | `len` `0`, `items` `8` | `Array ColumnClaimW` (`ClaimsWAt`) |
-| `EqClaimW` | `504` | `z: Buf<EW, 30>` `0`, `value` `488` | the stack claim `⟨.eq z, value⟩` (`EqClaimAt`) |
+| `LayoutW` | `4952` | `log_memory` `0`, `log_bytecode` `8`, `stack_log` `16`, `stack_lanes` `24`, `table_log_heights[6]` `32`, `rows[6]` `80`, `placements[201]` `128` | `LayoutW` (`LayoutWAt`) |
+| `ColumnClaimW` | `904` | `column` `0`, `point: Buf<EW, 36>` `8`, `value` `880` | `ColumnClaimW` (`ColumnClaimAt`) |
+| `ClaimsW = Buf<ColumnClaimW, 160>` | `144648` | `len` `0`, `items` `8` | `Array ColumnClaimW` (`ClaimsWAt`) |
+| `EqClaimW` | `752` | `z: Buf<EW, 30>` `0`, `value` `728` | the stack claim `⟨.eq z, value⟩` (`EqClaimAt`) |
 
 The Rust's `LayoutW` keeps the tables' row counts in place of the model's bus blocks, which are
 `busBlocks` of the heights and those rows (`LayoutWAt.rows`). A term's unused `cols` words, a
@@ -35,7 +35,7 @@ open NativeRustcVm.Transcript (off)
 /-! ## Sizes -/
 
 /-- `TermW`'s bytes. -/
-def termBytes : Nat := 24
+def termBytes : Nat := 32
 /-- `FORM_CAP`: the most terms of a `FormBuf`. -/
 def formCap : Nat := 241
 /-- `FormBuf`'s bytes. -/
@@ -43,25 +43,27 @@ def formBufBytes : Nat := 8 + termBytes * formCap
 /-- `PlacementAt`'s bytes. -/
 def placementBytes : Nat := 24
 /-- `COLUMN_COUNT`. -/
-def columnCountW : Nat := 194
+def columnCountW : Nat := 201
 /-- `LayoutW`'s bytes. -/
 def layoutBytes : Nat := 128 + placementBytes * columnCountW
 /-- `POINT_CAP`: a column claim's point. -/
 def pointCap : Nat := 36
 /-- `CLAIM_CAP`: the most column claims. -/
 def claimCap : Nat := 160
+/-- `ColumnClaimW.value` begins after the column and the point buffer. -/
+def columnClaimValueOff : Nat := 8 + (8 + 24 * pointCap)
 /-- `ColumnClaimW`'s bytes. -/
-def columnClaimBytes : Nat := 608
+def columnClaimBytes : Nat := columnClaimValueOff + 24
 /-- `ClaimsW`'s bytes. -/
 def claimsBytes : Nat := 8 + columnClaimBytes * claimCap
 /-- `STACK_CAP`: a point on the stack. -/
 def stackCap : Nat := 30
 /-- `EqClaimW`'s bytes. -/
-def eqClaimBytes : Nat := 504
+def eqClaimBytes : Nat := 8 + 24 * stackCap + 24
 
-theorem formBufBytes_eq : formBufBytes = 5792 := rfl
-theorem layoutBytes_eq : layoutBytes = 4784 := rfl
-theorem claimsBytes_eq : claimsBytes = 97288 := rfl
+theorem formBufBytes_eq : formBufBytes = 7720 := rfl
+theorem layoutBytes_eq : layoutBytes = 4952 := rfl
+theorem claimsBytes_eq : claimsBytes = 144648 := rfl
 
 /-- The model's `columnCount` is `COLUMN_COUNT`. -/
 theorem columnCount_eq : columnCount = columnCountW := by decide +kernel
@@ -121,25 +123,25 @@ structure LayoutWAt (d : Mem 64) (a : BitVec 64) (L : LayoutW) : Prop where
 
 /-! ## The claims -/
 
-/-- **A column claim** at `a` (`ColumnClaimW`, 608 bytes): the column, the point (a
+/-- **A column claim** at `a` (`ColumnClaimW`, 904 bytes): the column, the point (a
 `Buf<EW, 36>`), the value. -/
 structure ColumnClaimAt (d : Mem 64) (a : BitVec 64) (c : ColumnClaimW) : Prop where
   column_lt : c.column < 2 ^ 64
   column : WordAt d a c.column.toUInt64
   point : BufEWAt d (off a 8) pointCap c.point.toList
-  value : EWAt d (off a 592) c.value
+  value : EWAt d (off a columnClaimValueOff) c.value
 
-/-- **The column claims** at `a` (`ClaimsW`, a `Buf<ColumnClaimW, 160>`, 97288 bytes): at most
-`claimCap`, the count, then claim `i` at byte `8 + 608 i`. -/
+/-- **The column claims** at `a` (`ClaimsW`, a `Buf<ColumnClaimW, 160>`, 144648 bytes): at most
+`claimCap`, the count, then claim `i` at byte `8 + columnClaimBytes * i`. -/
 structure ClaimsWAt (d : Mem 64) (a : BitVec 64) (cs : Array ColumnClaimW) : Prop where
   len_le : cs.size ≤ claimCap
   len : WordAt d a cs.size.toUInt64
   claims : ∀ i (h : i < cs.size), ColumnClaimAt d (off a (8 + columnClaimBytes * i)) cs[i]
 
-/-- **An equality claim** at `a` (`EqClaimW`, 504 bytes): the stack claim `⟨.eq z, value⟩`, `z`
-a `Buf<EW, 30>`, the value at byte `488`. -/
+/-- **An equality claim** at `a` (`EqClaimW`, 752 bytes): the stack claim `⟨.eq z, value⟩`, `z`
+a `Buf<EW, 30>`, the value at byte `728`. -/
 def EqClaimAt (d : Mem 64) (a : BitVec 64) (z : Array EW) (value : EW) : Prop :=
-  BufEWAt d a stackCap z.toList ∧ EWAt d (off a 488) value
+  BufEWAt d a stackCap z.toList ∧ EWAt d (off a (8 + 24 * stackCap)) value
 
 end
 

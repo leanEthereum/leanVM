@@ -151,9 +151,9 @@ theorem outOk (c : Ctx m0 t a N F) (h : At m0 F m) (hle : F + Nc ≤ N) {o n : N
 theorem spongeOk (c : Ctx m0 t a N F) (h : At m0 F m) (hle : F + Nc ≤ N) :
     SpongeOk m t Nc := by
   have ht := c.fp.1
-  have hsz : (⟨t, tstateBytes⟩ : NativeRustcVm.Region).size = 688 := rfl
-  refine ⟨fun i hi ↦ h.kept _ (ht.1 i (by unfold spongeBytes at hi; omega)),
-    NativeRustcVm.NoWrap.mono ht.2 (by unfold spongeBytes; omega),
+  have hs : spongeBytes ≤ tstateBytes := by decide
+  refine ⟨fun i hi ↦ h.kept _ (ht.1 i (Nat.lt_of_lt_of_le hi hs)),
+    NativeRustcVm.NoWrap.mono ht.2 hs,
     c.apart h hle (NativeRustcVm.Apart.mono c.tok.1 (Nat.le_refl _)
       (by unfold spongeBytes tstateBytes; omega) (Nat.le_refl _) (Nat.le_refl _)),
     NativeRustcVm.Apart.mono c.tok.2.2 (Nat.le_refl _) (by unfold spongeBytes tstateBytes; omega)

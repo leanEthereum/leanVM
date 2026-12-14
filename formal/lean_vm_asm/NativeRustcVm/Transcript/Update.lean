@@ -74,7 +74,7 @@ theorem wordAt_agree {o : Nat} {w : UInt64} (hle : o + 8 ≤ N) (hW : ∀ i < 8,
     (hb : WordAt d (off b o) w) : WordAt d' (off b o) w :=
   bytesAt_agree h hle hW hb
 
-theorem ewAt_agree {o : Nat} {x : EW} (hle : o + 16 ≤ N) (hW : ∀ i < 16, ¬ W (o + i))
+theorem ewAt_agree {o : Nat} {x : EW} (hle : o + 24 ≤ N) (hW : ∀ i < 24, ¬ W (o + i))
     (hb : EWAt d (off b o) x) : EWAt d' (off b o) x :=
   bytesAt_agree h hle hW hb
 
@@ -84,8 +84,8 @@ theorem wordsAt_agree {o : Nat} {ws : List UInt64} (hle : o + 8 * ws.length ≤ 
   bytesAt_agree h (by rw [length_flatMap_wordBytes]; omega)
     (fun i hi ↦ hW i (by rw [length_flatMap_wordBytes] at hi; omega)) hb
 
-theorem optEWAt_agree {o : Nat} {g : Option EW} (hle : o + 24 ≤ N)
-    (hW : ∀ i < 24, ¬ W (o + i)) (hb : OptEWAt d (off b o) g) : OptEWAt d' (off b o) g := by
+theorem optEWAt_agree {o : Nat} {g : Option EW} (hle : o + 32 ≤ N)
+    (hW : ∀ i < 32, ¬ W (o + i)) (hb : OptEWAt d (off b o) g) : OptEWAt d' (off b o) g := by
   cases g with
   | none => exact wordAt_agree h (by omega) (fun i hi ↦ hW i (by omega)) hb
   | some c =>
@@ -134,15 +134,15 @@ section sponge
 variable {p : BitVec 64} {sp : SpongeW}
 
 theorem pendingAt_agree {N : Nat} {W : Nat → Prop} (hA : Agree d d' p N W) {o : Nat}
-    {x : EW × UInt64} (hle : o + 24 ≤ N) (hW : ∀ i < 24, ¬ W (o + i))
+    {x : EW × UInt64} (hle : o + 32 ≤ N) (hW : ∀ i < 32, ¬ W (o + i))
     (h : PendingAt d (off p o) x) : PendingAt d' (off p o) x := by
   refine ⟨ewAt_agree hA (by omega) (fun i hi ↦ hW i (by omega)) h.1, ?_⟩
   have := h.2
   rw [off_off] at this ⊢
   exact wordAt_agree hA (by omega) (fun i hi ↦ by
-    have := hW (16 + i) (by omega); rwa [← Nat.add_assoc] at this) this
+    have := hW (24 + i) (by omega); rwa [← Nat.add_assoc] at this) this
 
-/-- The sponge kept where the memory agrees with the old one on its 328 bytes. -/
+/-- The sponge kept where the memory agrees with the old one on its 368 bytes. -/
 theorem SpongeAt.agree {N : Nat} {W : Nat → Prop} (h : SpongeAt d p sp) (hA : Agree d d' p N W)
     (hN : spongeBytes ≤ N) (hW : ∀ j < spongeBytes, ¬ W j) : SpongeAt d' p sp := by
   unfold spongeBytes at hN hW
@@ -175,9 +175,9 @@ theorem SpongeAt.with_state (h : SpongeAt d p sp) (hA : Agree d d' p spongeBytes
 
 /-- **The queue changed**: its slots and count. -/
 theorem SpongeAt.with_pending (h : SpongeAt d p sp)
-    (hA : Agree d d' p spongeBytes (fun j ↦ 200 ≤ j ∧ j < 304)) {pend : Array (EW × UInt64)}
-    (hle : pend.size ≤ rateScalars) (hn : WordAt d' (off p 296) pend.size.toUInt64)
-    (hp : ∀ i (h : i < pend.size), PendingAt d' (off p (200 + 24 * i)) pend[i]) :
+    (hA : Agree d d' p spongeBytes (fun j ↦ 200 ≤ j ∧ j < 336)) {pend : Array (EW × UInt64)}
+    (hle : pend.size ≤ rateScalars) (hn : WordAt d' (off p 328) pend.size.toUInt64)
+    (hp : ∀ i (h : i < pend.size), PendingAt d' (off p (200 + 32 * i)) pend[i]) :
     SpongeAt d' p { sp with pending := pend } := by
   unfold spongeBytes at hA
   refine ⟨?_, hle, hn, hp, ?_⟩
@@ -188,10 +188,10 @@ theorem SpongeAt.with_pending (h : SpongeAt d p sp)
 
 /-- **A scalar pushed** on a queue of `n < rateScalars`: its slot and the count written. -/
 theorem SpongeAt.push (h : SpongeAt d p sp) (hlt : sp.pending.size < rateScalars)
-    (hA : Agree d d' p spongeBytes (fun j ↦ (200 + 24 * sp.pending.size ≤ j ∧
-      j < 224 + 24 * sp.pending.size) ∨ (296 ≤ j ∧ j < 304)))
-    {x : EW × UInt64} (hn : WordAt d' (off p 296) (sp.pending.size + 1).toUInt64)
-    (hx : PendingAt d' (off p (200 + 24 * sp.pending.size)) x) :
+    (hA : Agree d d' p spongeBytes (fun j ↦ (200 + 32 * sp.pending.size ≤ j ∧
+      j < 232 + 32 * sp.pending.size) ∨ (328 ≤ j ∧ j < 336)))
+    {x : EW × UInt64} (hn : WordAt d' (off p 328) (sp.pending.size + 1).toUInt64)
+    (hx : PendingAt d' (off p (200 + 32 * sp.pending.size)) x) :
     SpongeAt d' p { sp with pending := sp.pending.push x } := by
   unfold rateScalars at hlt
   unfold spongeBytes at hA
@@ -210,8 +210,8 @@ theorem SpongeAt.push (h : SpongeAt d p sp) (hlt : sp.pending.size < rateScalars
 
 /-- **The ground challenge changed.** -/
 theorem SpongeAt.with_ground (h : SpongeAt d p sp)
-    (hA : Agree d d' p spongeBytes (fun j ↦ 304 ≤ j)) {g : Option EW}
-    (hg : OptEWAt d' (off p 304) g) : SpongeAt d' p { sp with ground := g } := by
+    (hA : Agree d d' p spongeBytes (fun j ↦ 336 ≤ j)) {g : Option EW}
+    (hg : OptEWAt d' (off p 336) g) : SpongeAt d' p { sp with ground := g } := by
   unfold spongeBytes at hA
   have hle := h.pending_le
   unfold rateScalars at hle
@@ -248,9 +248,9 @@ theorem rootAt_agree {N : Nat} {W : Nat → Prop} (hA : Agree d d' t N W) {o : N
 
 /-- The `TState` with its parts given anew, the footprint kept. -/
 theorem TStateAt.agree (h : TStateAt d t a s) (hk : Keeps d d') {s' : TState}
-    (hsp : SpongeAt d' t s'.sponge) (hp : SliceAt d' (off t 328) a s'.proof)
-    (hrl : s'.roots.size ≤ maxRoots) (hnr : WordAt d' (off t 680) s'.roots.size.toUInt64)
-    (hr : ∀ i (hi : i < s'.roots.size), RootAt d' (off t (344 + 56 * i)) s'.roots[i]) :
+    (hsp : SpongeAt d' t s'.sponge) (hp : SliceAt d' (off t 368) a s'.proof)
+    (hrl : s'.roots.size ≤ maxRoots) (hnr : WordAt d' (off t 720) s'.roots.size.toUInt64)
+    (hr : ∀ i (hi : i < s'.roots.size), RootAt d' (off t (384 + 56 * i)) s'.roots[i]) :
     TStateAt d' t a s' :=
   have hf := h.footprint
   ⟨⟨Region.Ok.keeps hf.1 hk, Region.Ok.keeps hf.2.1 hk, hf.2.2⟩, h.proof_end, hsp, hp, hrl, hnr,
@@ -266,8 +266,8 @@ theorem TStateAt.agrees {W : Nat → Prop} {R : BitVec 64 → Prop} (h : TStateA
 
 /-- The roots kept where the memory agrees on the `TState` but at offsets `W` before them. -/
 theorem TStateAt.roots_agree {W : Nat → Prop} (h : TStateAt d t a s)
-    (hA : Agree d d' t tstateBytes W) (hW : ∀ j, W j → j < 344) :
-    ∀ i (hi : i < s.roots.size), RootAt d' (off t (344 + 56 * i)) s.roots[i] := fun i hi ↦ by
+    (hA : Agree d d' t tstateBytes W) (hW : ∀ j, W j → j < 384) :
+    ∀ i (hi : i < s.roots.size), RootAt d' (off t (384 + 56 * i)) s.roots[i] := fun i hi ↦ by
   have := h.roots_le
   unfold maxRoots at this
   unfold tstateBytes at hA
@@ -289,8 +289,8 @@ theorem TStateAt.with_sponge {R : BitVec 64 → Prop} (h : TStateAt d t a s) (hk
 /-- **The proof's bytes between the cursors changed** (`next_scalar`, `back`). -/
 theorem TStateAt.with_proof {R : BitVec 64 → Prop} (h : TStateAt d t a s) (hk : Keeps d d')
     (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.addr a.size q)
-    (hs : SameOutside d d' (fun q ↦ Touch t tstateBytes (fun j ↦ 328 ≤ j ∧ j < 344) q ∨ R q))
-    {bs : List UInt8} (hp : SliceAt d' (off t 328) a bs) :
+    (hs : SameOutside d d' (fun q ↦ Touch t tstateBytes (fun j ↦ 368 ≤ j ∧ j < 384) q ∨ R q))
+    {bs : List UInt8} (hp : SliceAt d' (off t 368) a bs) :
     TStateAt d' t a { s with proof := bs } := by
   obtain ⟨hA, -⟩ := h.agrees hR hs
   have hA' := hA
@@ -300,14 +300,26 @@ theorem TStateAt.with_proof {R : BitVec 64 → Prop} (h : TStateAt d t a s) (hk 
     (wordAt_agree hA' (by omega) (fun i hi ↦ by omega) h.n_roots)
     (h.roots_agree hA fun j hj ↦ hj.2)
 
+/-- A front read can advance the proof slice and observe its value in the sponge together. -/
+theorem TStateAt.with_sponge_proof {R : BitVec 64 → Prop} (h : TStateAt d t a s) (hk : Keeps d d')
+    (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.addr a.size q)
+    (hs : SameOutside d d' (fun q ↦ Touch t tstateBytes (· < 384) q ∨ R q))
+    {sp : SpongeW} {bs : List UInt8} (hsp : SpongeAt d' t sp) (hp : SliceAt d' (off t 368) a bs) :
+    TStateAt d' t a { s with sponge := sp, proof := bs } := by
+  obtain ⟨hA, _⟩ := h.agrees hR hs
+  have hA' := hA
+  unfold tstateBytes at hA'
+  exact h.agree hk hsp hp h.roots_le
+    (wordAt_agree hA' (by omega) (fun i hi ↦ by omega) h.n_roots) (h.roots_agree hA fun _ hj ↦ hj)
+
 /-- **A root pushed.** -/
 theorem TStateAt.with_root {R : BitVec 64 → Prop} (h : TStateAt d t a s) (hk : Keeps d d')
     (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.addr a.size q)
     (hs : SameOutside d d' (fun q ↦ Touch t tstateBytes (fun j ↦
-      (344 + 56 * s.roots.size ≤ j ∧ j < 400 + 56 * s.roots.size) ∨ 680 ≤ j) q ∨ R q))
+      (384 + 56 * s.roots.size ≤ j ∧ j < 440 + 56 * s.roots.size) ∨ 720 ≤ j) q ∨ R q))
     (hlt : s.roots.size < maxRoots) {r : RootW}
-    (hr : RootAt d' (off t (344 + 56 * s.roots.size)) r)
-    (hn : WordAt d' (off t 680) (s.roots.size + 1).toUInt64) :
+    (hr : RootAt d' (off t (384 + 56 * s.roots.size)) r)
+    (hn : WordAt d' (off t 720) (s.roots.size + 1).toUInt64) :
     TStateAt d' t a { s with roots := s.roots.push r } := by
   obtain ⟨hA, hD⟩ := h.agrees hR hs
   unfold tstateBytes at hA

@@ -1,24 +1,12 @@
 module
 
 public import NativeRustcVmX64.Ring.Switch.Basic
-public import NativeRustcVmX64.Got
-public import NativeRustcVmX64.Code.Vm.RingCoefficients.Names
-public import NativeRustcVmX64.Code.Vm.RingSwitch.Names
-public import NativeRustcVmX64.Code.Vm.RingTarget.Names
-public import NativeRustcVmX64.Code.Vm.TStateGrind.Names
-public import NativeRustcVmX64.Code.Vm.TStateSampleChallenges.Names
+public import Elf.X64.Spec.Mem
+public import NativeRustcVmX64.KeccakGkr.Common
+public import NativeRustcVm.Transcript.Update
 
-/-!
-# `ring_switch` on x86-64
-
-**`ringSwitch_spec`**: rustc's `ring_switch(t, s, out)`, placed anywhere in the program, given the
-contracts of `grind`, `sample_challenges`, `ring_coefficients` and `ring_target`, returns
-`ringSwitch`'s `Option<()>` in AL and, on `Some`, the target and the coefficients in the `RingW`
-at `out`, the next state in the `TState`. `b0` (the prologue, `call grind(13)`), `b1` (AL's test):
-`None`, `b6` (the epilogue); `Some`, `b2` (the challenges zeroed, `call sample_challenges(16)`),
-`b3` (`g` copied, `call ring_coefficients(f, g, out.coefficients)`), `b4` (`call
-ring_target(s, f, g)`), `b5`, `b6` (the target stored, AL the grind's, the epilogue).
--/
+/-! `ring_switch` clears and samples `f` and `g`, calls the coefficient and target routines,
+and copies the target into `RingW`. The compiled call has no failure branch. -/
 
 namespace NativeRustcVmX64.Ring.Switch
 
@@ -27,608 +15,453 @@ open NativeRustcVm.Transcript NativeVm.Model NativeRustcVm.Ring
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 432 := by decide
+variable [Host] {m : MachineData} {a : NativeRustcVm.Region} {s : TState} {k : Nat}
 
-/-- The slots' bytes and the return address are at or above offset `392`. -/
-theorem slot_bytes : ∀ p ∈ slots, ∀ i < 8, 392 ≤ p.1 + i ∧ p.1 + i < 440 := by
-  intro p hp i hi
-  simp only [slots, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl | rfl | rfl | rfl <;> simp <;> omega
+private abbrev SetSpec := Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost
+private abbrev SampleSpec := ∀ a s,
+  Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
+    (SampleChallengesPre a s) (SampleChallengesPost a s)
 
-variable [Host] {k : Nat}
+private structure Bases (m d : MachineData) : Prop where
+  t : reg d .r13 = tr m
+  s : reg d .r14 = sl m
+  o : reg d .rbx = out m
+  f : reg d .r15 = off (fb m) 32
+  g : reg d .r12 = off (fb m) 224
 
-/-- **`ring_switch` meets its contract.** -/
-theorem ringSwitch_spec (hp : Placed code k)
-    (hgr : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s)
-      (SampleChallengesPost a s))
-    (hrc : Spec (Labels.label NativeRustcVmX64.Vm.RingCoefficients.entryLabel) RingCoefficientsPre RingCoefficientsPost)
-    (hrt : Spec (Labels.label NativeRustcVmX64.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost)
-    (a : NativeRustcVm.Region) (s : TState) (point : Array EW) :
-    Spec (Labels.label NativeRustcVmX64.Vm.RingSwitch.entryLabel) (RingSwitchPre a s) (RingSwitchPost a s point) := by
-  intro m0 hpre
-  have h := P.intro hpre
-  have hst := h.st
-  set t := reg m0 .rdi with htdef
-  set sA := reg m0 .rsi with hsAdef
-  set o := reg m0 .rdx with hodef
-  set fb := stackBelow m0 432 with hfb
-  have hn : 3008 ≤ (rspOf m0).toNat := hst.1
-  have h8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hst.2.1
-  have hfbN : fb.toNat = (rspOf m0).toNat - 432 := stackBelow_toNat (by omega)
-  have hSN : (stackBelow m0 ringSwitchStack).toNat = (rspOf m0).toNat - 3008 :=
-    stackBelow_toNat hst.1
-  have hfnw : NativeRustcVm.NoWrap fb (432 + 8) := frame_noWrap hst (by decide)
-  obtain ⟨hom, hon, hoT, hoA, hoS, hoR⟩ := h.out
-  obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, hTA⟩ := h.ts.footprint
-  obtain ⟨hTS, hAS, hTR⟩ := h.tok
-  have hoF : NativeRustcVm.Apart o 1040 fb (432 + 8) := apart_frame hoS hst.1 (by decide)
-  have hpw : [(fb, 432 + 8), (o, 1040)].Pairwise
-      fun x y : BitVec 64 × Nat ↦ NativeRustcVm.Apart x.1 x.2 y.1 y.2 :=
-    List.pairwise_pair.mpr (Apart.symm' hoF)
-  have hwfE : ∀ (d : MachineData) (ret : BitVec 64), Kept m0.dmem d.dmem →
-      (frameEnv m0 d 432 [(o, 1040)] (fun _ ↦ 0) ret).WF := fun d ret hk ↦
-    frame_wf ⟨Mapped.keeps (frame_mapped hst (by decide)) hk, hfnw⟩
-      (fun x hx ↦ by
-        simp only [List.mem_singleton] at hx
-        subst hx
-        exact ⟨Mapped.keeps hom hk, hon⟩) hpw
-  -- What may change, and what it misses.
-  have hframe : ∀ q, NativeRustcVm.InRange fb 432 q → Ch m0 q :=
-    fun q hq ↦ .inr (.inr (frame_in hst (by decide) hq))
-  have hcallee : ∀ (d : MachineData) n', rspOf d = fb → 432 + n' ≤ ringSwitchStack →
-      ∀ q, NativeRustcVm.InRange (stackBelow d n') n' q → Ch m0 q :=
-    fun d n' hsp hle q hq ↦ .inr (.inr (callee_in hst hsp hle hq))
-  have hChR : ∀ q, Ch m0 q → ¬ NativeRustcVm.InRange rcAddr 192 q := by
-    have hrw := h.rc.2.1
-    rintro q (hq | hq | hq) hr
-    · exact NativeRustcVm.Apart.not_inRange hoR hon hrw hq hr
-    · exact NativeRustcVm.Apart.not_inRange hTR hTn hrw hq hr
-    · exact NativeRustcVm.Apart.not_inRange (Apart.symm' h.rc.2.2) (noWrap_stackBelow hst) hrw
-        (inRange_le hq (by omega)) hr
-  have hOS_T : ∀ q, (NativeRustcVm.InRange o 1040 q ∨
-      NativeRustcVm.InRange (stackBelow m0 ringSwitchStack) ringSwitchStack q) →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q := by
-    rintro q (hq | hq)
-    · exact ⟨NativeRustcVm.Apart.not_inRange hoT hon hTn hq,
-        NativeRustcVm.Apart.not_inRange hoA hon hAn hq⟩
-    · have hq' := inRange_le hq (show ringSwitchStack ≤ ringSwitchStack + 8 by omega)
-      exact ⟨fun h' ↦ NativeRustcVm.Apart.not_inRange hTS hTn (noWrap_stackBelow hst) h' hq',
-        fun h' ↦ NativeRustcVm.Apart.not_inRange hAS hAn (noWrap_stackBelow hst) h' hq'⟩
-  have hFT : ∀ q, NativeRustcVm.InRange fb 432 q →
-      ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q :=
-    fun q hq ↦ hOS_T q (.inr (frame_in hst (by decide) hq))
-  have hsl := h.sl
-  have hgot := hpre.2.2.2.2.2.2.2.2
-  have hgotCall {d : MachineData} {n' : Nat} {areas' : List (BitVec 64 × Nat)}
-      (hsame : SameOutside m0.dmem d.dmem (Ch m0)) (hsp : rspOf d = fb)
-      (hle : 432 + n' ≤ ringSwitchStack)
-      (hcover : ∀ ar ∈ areas', ∃ b ∈ (stackBelow m0 ringSwitchStack, ringSwitchStack + 8) ::
-        [(t, tstateBytes), (a.addr, a.size), (o, ringWBytes), (sA, 16 * coeffCount), (rcAddr, 192)],
-        b.1.toNat ≤ ar.1.toNat ∧ ar.1.toNat + ar.2 ≤ b.1.toNat + b.2) :
-      GotAt d n' areas' ["memcpy"] := by
-    have hb := hgot.unchanged hst
-      (by
-        intro ar har
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at har
-        rcases har with rfl | rfl | rfl | rfl | rfl
-        · exact hTn
-        · exact hAn
-        · exact hon
-        · exact hsl.1.2
-        · exact h.rc.2.1)
-      (fun q hq => hsame q (fun hc => hq (by
-        rcases hc with hc | hc | hc
-        · exact Or.inr ⟨(o, ringWBytes), by simp [o], hc⟩
-        · exact Or.inr ⟨(t, tstateBytes), by simp [t], hc⟩
-        · exact Or.inl hc)))
-    have hd : (stackBelow d n').toNat = (rspOf m0).toNat - 432 - n' := by
-      rw [stackBelow_toNat (by rw [hsp, hfbN]; change 432 + n' ≤ 3008 at hle; omega),
-        hsp, hfbN]
-    apply NativeRustcVmX64.GotAt.callee hgot hb _ _ hcover
-    · rw [hSN, hd]
-      change 432 + n' ≤ 3008 at hle
-      omega
-    · rw [hSN, hd]
-      change _ + (n' + 8) ≤ _ + (3008 + 8)
-      change 432 + n' ≤ 3008 at hle
-      omega
-  have hsl_keep : ∀ d : MachineData, SameOutside m0.dmem d.dmem (Ch m0) →
-      arr d sA coeffCount = arr m0 sA coeffCount := by
-    intro d hs
-    unfold arr
-    refine congrArg List.toArray (NativeRustcVm.ewsOf_congr fun i hi ↦ hs _ ?_)
-    have hw := hsl.1.2
+omit [Host] in
+private theorem Bases.saved {d d' : MachineData} (hb : Bases m d) (hs : Saved d d') : Bases m d' :=
+  ⟨(hs.1 .r13 rfl).trans hb.t, (hs.1 .r14 rfl).trans hb.s, (hs.1 .rbx rfl).trans hb.o,
+    (hs.1 .r15 rfl).trans hb.f, (hs.1 .r12 rfl).trans hb.g⟩
+
+private theorem bare_wf {d : MachineData} {ret : BitVec 64} {o : Nat}
+    (h : P m a s) (hc : Ctx m o d) : (frameEnv m d 464 [] (fun _ ↦ 0) ret).WF :=
+  frame_wf ⟨h.frame_m hc.frame.kept, h.frame_nw⟩ nofun (List.pairwise_singleton _ _)
+
+private theorem out_wf {d : MachineData} {ret : BitVec 64} {o : Nat}
+    (h : P m a s) (hc : Ctx m o d) :
+    (frameEnv m d 464 [(out m, 1560)] (fun _ ↦ 0) ret).WF :=
+  frame_wf ⟨h.frame_m hc.frame.kept, h.frame_nw⟩
+    (fun p hp ↦ by rw [List.mem_singleton] at hp; subst p
+                   exact ⟨Mapped.keeps h.outOk.1 hc.frame.kept, h.outOk.2.1⟩)
+    (List.pairwise_pair.mpr (apart_frame h.outOk.2.2.2.2.1 h.st.1 h.frame_le).symm)
+
+private theorem sample_match {d : MachineData} {ret : BitVec 64} (hc : Ctx m 8 d) (hb : Bases m d) :
+    Match (frameEnv m d 464 [] (fun _ ↦ 0) ret) sampleS d :=
+  match_ofMachine ⟨rfl, trivial⟩ ⟨hc.frame.rsp_eval, hb.f.trans (eval_ptr0 32).symm,
+    hb.g.trans (eval_ptr0 224).symm, trivial⟩ trivial trivial trivial
+
+private theorem out_match {d : MachineData} {ret : BitVec 64} (hc : Ctx m 8 d) (hb : Bases m d) :
+    Match (frameEnv m d 464 [(out m, 1560)] (fun _ ↦ 0) ret) outS d :=
+  match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc.frame.rsp_eval, hb.f.trans (eval_ptr0 32).symm,
+    hb.g.trans (eval_ptr0 224).symm, known_ptr rfl hb.o, trivial⟩ trivial trivial trivial
+
+private theorem not_frame_off {x n o : Nat} (h : P m a s) (hx : x + n ≤ 472)
+    (ho : o < 472) (hap : o < x ∨ x + n ≤ o) : ¬ InRange (off (fb m) x) n (off (fb m) o) := by
+  have hw : (fb m).toNat + 472 ≤ 2 ^ 64 := h.frame_nw
+  change ¬ NativeRustcVm.InRange (off (fb m) x) n (off (fb m) o)
+  rw [inRange_off_iff (by omega) (by omega)]
+  omega
+
+private theorem low_apart (h : P m a s) {o n : Nat} (hlo : 8 ≤ o) (hhi : o + n ≤ 464) :
+    NativeRustcVm.Apart (off (fb m) o) n (fb m) 8 := by
+  have ha := h.off_disj (x := o) (y := 0) (n := n) (k := 8) (by omega) (by decide) (.inr hlo)
+  change NativeRustcVm.Apart (off (fb m) o) n (off (fb m) 0) 8 at ha
+  simpa only [off_zero] using ha
+
+private theorem memset_pre {d : MachineData} {j : Nat} (h : P m a s) (hc : Ctx m 0 d)
+    (hdi : reg d .rdi = off (fb m) j) (hdx : reg d .rdx = 192#64)
+    (hj : 8 ≤ j) (hEnd : j + 192 ≤ 416) : MemsetPre d := by
+  have hread := h.frame_read hc.frame.kept (o := j) (n := 192) (by omega)
+  have hap := low_apart h hj (by omega : j + 192 ≤ 464)
+  unfold MemsetPre
+  simp only [hdi, hdx, show (192#64).toNat = 192 from rfl, hc.sp]
+  exact ⟨stackOk_callee h.st hc.frame.kept hc.sp (by unfold ringSwitchStack; omega),
+    hread.1, hread.2, hap⟩
+
+private theorem memset_after {d d' : MachineData} {j : Nat} (h : P m a s)
+    (hc : Ctx m 0 d) (hT : TStateAt d.dmem (tr m) a s)
+    (hdi : reg d .rdi = off (fb m) j) (hdx : reg d .rdx = 192#64) (hEnd : j + 192 ≤ 416)
+    (hsp : rspOf d' = rspOf d + 8#64) (hpost : MemsetPost d d') :
+    Ctx m 8 d' ∧ TStateAt d'.dmem (tr m) a s ∧ Saved d d' := by
+  obtain ⟨-, -, hW, hsv⟩ := hpost
+  simp only [hdi, hdx, show (192#64).toNat = 192 from rfl] at hW
+  have hsub : ∀ q, InRange (off (fb m) j) 192 q → InRange (fb m) 464 q :=
+    fun _ hq ↦ h.in_frame (by omega) hq
+  exact ⟨hc.call hsv hsp hW (fun q hq ↦ h.frame_ch (hsub q hq))
+    (fun z hz hlt ↦ not_frame_off h (by omega) hlt (.inr (by omega))),
+    hT.frame hsv.2 (fun q hq ↦ h.frame_misses (hsub q hq)) hW, hsv⟩
+
+private theorem start_at {st : MachineState} {pc : Int64} {R : MachineState → Prop}
+    (e : st.pc = pc) (h : Eventually (step1 Host.exe) R ⟨st.data, pc⟩) :
+    Eventually (step1 Host.exe) R st := by
+  cases st with
+  | mk d p => cases e; exact h
+
+private theorem sample_pre {d : MachineData} {t : TState} {o : Nat} (h : P m a s) (hc : Ctx m 0 d)
+    (ht : TStateAt d.dmem (tr m) a t) (hdi : reg d .rdi = tr m) (hsi : reg d .rsi = off (fb m) o)
+    (hdx : reg d .rdx = 8#64) (ho : 8 ≤ o) (hf : o + 192 ≤ 416) : SampleChallengesPre a t d := by
+  have hle : 464 + sampleChallengesStack ≤ ringSwitchStack := by unfold ringSwitchStack; omega
+  unfold SampleChallengesPre
+  simp only [hdi, hsi, hdx, show (8#64).toNat = 8 from rfl]
+  refine ⟨stackOk_callee h.st hc.frame.kept hc.sp hle,
+    RcAt.callee h.rc (rc_keep hc.same (fun _ hq ↦ h.ch_misses_rc hq)) hc.sp h.st.1 hle, ht,
+    TStateOk.callee h.tok hc.sp h.st.1 hle,
+    OutOk.frame h.st hle hc.sp hc.frame.kept ho (by omega) h.tok h.rc, ?_⟩
+  apply h.got_memcpy hc.same hc.sp hle
+  intro p hp
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl
+  · exact ⟨_, by simp [areas], le_rfl, le_rfl⟩
+  · exact ⟨_, by simp [areas], le_rfl, le_rfl⟩
+  · exact ⟨_, List.mem_cons_self, h.cover_frame (n := 192) (by omega)⟩
+  · exact ⟨_, by simp [areas], le_rfl, le_rfl⟩
+
+private abbrev SamplesWrites (m : MachineData) (o : Nat) (q : BitVec 64) : Prop :=
+  InRange (fb m) 8 q ∨ InRange (off (fb m) o) 192 q ∨ InRange (tr m) tstateBytes q ∨
+    InRange (stackBelow m (464 + sampleChallengesStack)) sampleChallengesStack q
+
+private theorem sample_at (h : P m a s) (hs : SampleSpec) {bb : List Directive} {i o : Nat}
+    (hcode : bb.IsInfixAt Host.prog i)
+    (hexec : exec bb sampleS = some (after bb sampleS, .call NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel))
+    (hargs : SampleArgs (after bb sampleS) o) (ho : 8 ≤ o) (hf : o + 192 ≤ 416)
+    {d : MachineData} {t : TState} (hc : Ctx m 8 d) (hb : Bases m d) (ht : TStateAt d.dmem (tr m) a t) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (i + bb.length) ∧
+      Ctx m 8 st.data ∧ Bases m st.data ∧ SameOutside d.dmem st.data.dmem (SamplesWrites m o) ∧
+      ∃ xs t', (sampleChallenges 8).run t = some (xs, t') ∧
+        TStateAt st.data.dmem (tr m) a t' ∧ arr st.data (off (fb m) o) ringWidth = xs)
+      ⟨d, Host.addrOf i⟩ := by
+  let E := frameEnv m d 464 [] (fun _ ↦ 0) (Host.addrOf (i + bb.length)).toBitVec
+  have hwf : E.WF := bare_wf h hc
+  refine exec_then hcode hexec hwf (fun _ _ ↦ rfl) (sample_match hc hb) fun st hm hpc ↦ ?_
+  obtain ⟨hbody, hdi, hsi, hdx, hr13, hr14, hrbx, hr15, hr12⟩ := hargs
+  obtain ⟨hc', hW⟩ := hc.of_block h hwf hm hbody
+  have hT := ht.frame (hm.kept hwf) (fun _ hq ↦ h.frame_misses (Ring.inRange_le hq (by decide))) hW
+  have hdi' := (hm.regs .rdi _ hdi).trans hb.t
+  have hsi' := (hm.regs .rsi _ hsi).trans (eval_ptr0 o)
+  have hdx' : reg st.data .rdx = 8#64 := hm.regs .rdx _ hdx
+  have hb' : Bases m st.data := ⟨(hm.regs .r13 _ hr13).trans hb.t, (hm.regs .r14 _ hr14).trans hb.s,
+    (hm.regs .rbx _ hrbx).trans hb.o, (hm.regs .r15 _ hr15).trans (eval_ptr0 32),
+    (hm.regs .r12 _ hr12).trans (eval_ptr0 224)⟩
+  refine call_then hpc (hs a t) (sample_pre h hc' hT hdi' hsi' hdx' ho hf) fun fin hpc' hsp' hpost ↦ ?_
+  obtain ⟨⟨xs, t', hr, hx, ht'⟩, hC, hS⟩ := hpost
+  simp only [hdi', hsi', hdx', show (8#64).toNat = 8 from rfl] at hr hx ht' hC
+  have hn : 464 + sampleChallengesStack ≤ ringSwitchStack := by unfold ringSwitchStack; omega
+  have hc'' := hc'.call hS hsp' hC (fun q hq ↦ by
+    rcases hq with hq | hq | hq
+    · exact h.frame_ch (h.in_frame (by omega) hq)
+    · exact .inr (.inl hq)
+    · exact h.callee_ch hc'.sp hn hq) (fun j hj hlt ↦ by
     rintro (hq | hq | hq)
-    · exact NativeRustcVm.Apart.not_inRange_add h.slO hw hon hi hq
-    · exact NativeRustcVm.Apart.not_inRange_add h.slT hw hTn hi hq
-    · exact NativeRustcVm.Apart.not_inRange_add hsl.2 hw (noWrap_stackBelow hst) hi
-        (inRange_le hq (by omega))
-  have hoNot : ∀ q, NativeRustcVm.InRange o 1040 q →
-      ¬ NativeRustcVm.InRange (stackBelow m0 ringSwitchStack) ringSwitchStack q := fun q hq h' ↦
-    NativeRustcVm.Apart.not_inRange hoS hon (noWrap_stackBelow hst) hq (inRange_le h' (by omega))
-  have not_low : ∀ j, 8 ≤ j → j < 440 → ¬ NativeRustcVm.InRange fb 8 (off fb j) := by
-    intro j h1 h2 h'
-    rw [inRange_iff' (by unfold NativeRustcVm.NoWrap at hfnw ⊢; omega), toNat_off (by omega)] at h'
-    omega
-  have hfr : ∀ j, j < 440 → NativeRustcVm.InRange fb 440 (off fb j) :=
-    fun j hj ↦ inRange_off_self hj (by unfold NativeRustcVm.NoWrap at hfnw; omega)
-  have hoFr : ∀ j, j < 440 → ¬ NativeRustcVm.InRange o 1040 (off fb j) := fun j hj h' ↦
-    NativeRustcVm.Apart.not_inRange hoF hon hfnw h' (hfr j hj)
-  have hstk : ∀ q, NativeRustcVm.InRange fb 432 q →
-      NativeRustcVm.InRange (stackBelow m0 ringSwitchStack) ringSwitchStack q :=
-    fun q hq ↦ frame_in hst (by decide) hq
-  -- `b0`: the prologue, `call grind(13)`.
-  have hwf0 := hwfE m0 (Host.addrOf (k + NativeRustcVmX64.Vm.RingSwitch.b0Offset + b0.length)).toBitVec fun _ h ↦ h
-  have hm0 : Match (frameEnv m0 m0 432 [(o, 1040)] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.RingSwitch.b0Offset + b0.length)).toBitVec) entryS m0 :=
-    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, known_ptr rfl rfl, trivial⟩ trivial trivial
-      trivial
-  unfold NativeRustcVmX64.Vm.RingSwitch.entryLabel
-  rw [hp.label NativeRustcVmX64.Vm.RingSwitch.entry_at]
-  refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf0 (fun _ _ ↦ rfl) hm0
-    fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hpro, hws1, hrsi, hrbx, hr12, hr14, hrdi⟩ := after_eq run_b0 ▸ ok_b0
-  have hf1 : Frame m0 432 slots 0 st1.data :=
-    Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le (by decide)
-  have hs1 : SameOutside m0.dmem st1.data.dmem (NativeRustcVm.InRange fb 432) :=
-    sameOutside_low hwf0 hm1 (r := 0) rfl (by decide) hws1
-  have hs1' : SameOutside m0.dmem st1.data.dmem (Ch m0) := fun q hq ↦ hs1 q fun h' ↦ hq (hframe q h')
-  have hsp1 : rspOf st1.data = fb := by rw [hf1.sp, off_zero]
-  have e1di : reg st1.data .rdi = t := hm1.regs .rdi _ hrdi
-  have e1si : reg st1.data .rsi = BitVec.ofNat 64 13 := hm1.regs .rsi _ hrsi
-  have e1bx : reg st1.data .rbx = o := (hm1.regs .rbx _ hrbx).trans (eval_ptr rfl)
-  have e1r12 : reg st1.data .r12 = t := hm1.regs .r12 _ hr12
-  have e1r14 : reg st1.data .r14 = sA := hm1.regs .r14 _ hr14
-  have hts1 : TStateAt st1.data.dmem t a s := h.ts.frame hf1.kept hFT hs1
-  have hgb : grindBits st1.data = LeanVM.Parameters.Whir.batchGrindingBits := by
-    unfold grindBits
-    rw [e1si]
-    rfl
-  have hpre1 : GrindPre a s st1.data := by
-    unfold GrindPre
-    rw [e1di, hgb]
-    refine ⟨stackOk_callee hst hf1.kept hsp1 (by decide),
-      RcAt.callee h.rc (rc_keep hs1' hChR) hsp1 hst.1 (by decide), hts1,
-      TStateOk.callee h.tok hsp1 hst.1 (by decide), by decide, ?_⟩
-    apply hgotCall hs1' hsp1 (by decide)
-    intro ar har
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at har
-    rcases har with rfl | rfl | rfl
-    · exact ⟨(t, tstateBytes), by simp, le_rfl, le_rfl⟩
-    · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
-    · exact ⟨(rcAddr, 192), by simp, le_rfl, le_rfl⟩
-  refine call_then hpc1 (hgr a s) hpre1 fun st2 hpc2 hrsp2 hQ2 ↦ ?_
-  obtain ⟨hok2, hnext2, hs2, hsv2⟩ := hQ2
-  rw [e1di, hgb] at hnext2
-  rw [e1di] at hs2
-  rw [hgb] at hok2
-  have hR2 : ∀ j, j < 432 + 8 → ¬ (NativeRustcVm.InRange t tstateBytes (off fb j) ∨
-      NativeRustcVm.InRange (stackBelow st1.data grindStack) grindStack (off fb j)) := by
-    rintro j hj (h' | h')
-    · exact not_frame hst hTS hTn hj h'
-    · exact not_callee hst hsp1 (by decide) hj h'
-  have hf2 : Frame m0 432 slots 8 st2.data :=
-    Frame.call_slots hf1 hsv2 hrsp2 hs2
-      (fun p hp i hi ↦ hR2 _ (by have := slots_le p hp; omega)) (fun j hj ↦ hR2 _ (by omega))
-  have hs2' : SameOutside m0.dmem st2.data.dmem (Ch m0) := fun q hq ↦
-    (hs2 q fun h' ↦ hq (h'.elim (fun h' ↦ .inr (.inl h'))
-      (fun h' ↦ hcallee st1.data _ hsp1 (by decide) q h'))).trans (hs1' q hq)
-  have e2bx : reg st2.data .rbx = o := (hsv2.1 .rbx rfl).trans e1bx
-  -- `b1`: AL's test.
-  have hwf2 := hwfE st2.data (Host.addrOf (k + NativeRustcVmX64.Vm.RingSwitch.b2Offset + b2.length)).toBitVec hf2.kept
-  have hm2 : Match (frameEnv m0 st2.data 432 [(o, 1040)] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.RingSwitch.b2Offset + b2.length)).toBitVec) gS st2.data :=
-    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hf2.rsp_eval, known_ptr rfl e2bx, trivial⟩ trivial
-      trivial trivial
-  refine exec_at (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hwf2 nofun
-    (hpc2.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.RingSwitch.b0_next)) hm2 fun st3 hm3 hpc3 ↦ ?_
-  have hc3 : (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)).eval
-      (frameEnv m0 st2.data 432 [(o, 1040)] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.RingSwitch.b2Offset + b2.length)).toBitVec) =
-      decide ((reg st2.data .rax).toNat % 256 = 0) := by
-    simp only [SBool.eval, Sym.eval, Env.ofMachine_regs]
-    exact al_test _
-  simp only [PcOk, hc3] at hpc3
-  have hal2 : (reg st2.data .rax).toNat % 256 =
-      (okWord ((grind LeanVM.Parameters.Whir.batchGrindingBits).run s).isSome).toNat := hok2
-  cases hg : (grind LeanVM.Parameters.Whir.batchGrindingBits).run s with
-  | none =>
-    -- `None`: the epilogue.
-    rw [hg] at hal2
-    have hz : (reg st2.data .rax).toNat % 256 = 0 := hal2
-    simp (config := { decide := true }) only [hz,
-      ↓reduceIte] at hpc3
-    refine exec_at (infix_of b6_in_code (by simp [b6]) hp) run_b6n hwf2 nofun
-      (hpc3.trans (hp.label NativeRustcVmX64.Vm.RingSwitch.label_2_at)) hm3 fun st4 hm4 hpc4 ↦ ?_
-    obtain ⟨hepi, hmem4, hrax4⟩ := after_eq run_b6n ▸ ok_n
-    obtain ⟨hsv4, hrsp4⟩ := Frame.epilogue hf2 hwf2 hm4 hepi
-    have hs4 : SameOutside m0.dmem st4.data.dmem (Ch m0) := fun q hq ↦
-      (hm4.get?_mem0 hwf2 fun ⟨w, hw, _⟩ ↦ by rw [hmem4] at hw; cases hw).trans (hs2' q hq)
-    simp only [PcOk] at hpc4
-    refine .done _ ⟨by rw [hpc4]; exact hf2.load_ret hst (by decide), hrsp4, ?_, ?_, hs4, hsv4⟩
-    · show boolRet st4.data = _
-      rw [ringSwitch_none hg]
-      unfold boolRet
-      rw [show reg st4.data .rax = reg st2.data .rax from hm4.regs .rax _ hrax4, hz]
-      rfl
-    · intro x s' hr
-      rw [ringSwitch_none hg] at hr
-      cases hr
-  | some p =>
-  obtain ⟨⟨⟩, t1⟩ := p
-  rw [hg] at hal2
-  have hone : (reg st2.data .rax).toNat % 256 = 1 := hal2
-  simp (config := { decide := true }) only [hone,
-    ↓reduceIte] at hpc3
-  -- `b2`: the challenges zeroed, `call sample_challenges(16)`.
-  refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 hwf2 (fun _ _ ↦ rfl)
-    (hpc3.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.RingSwitch.b1_next)) hm3 fun st5 hm5 hpc5 ↦ ?_
-  obtain ⟨hmid5, hws5, h5di, h5si, h5dx, h5bx, h5bp, h5r14, h5r15⟩ := after_eq run_b2 ▸ ok_b2
-  have hf5 : Frame m0 432 slots 0 st5.data := Frame.of_block hf2 hwf2 hm5 hmid5 slots_le
-  have hsp5 : rspOf st5.data = fb := by rw [hf5.sp, off_zero]
-  have hs5 : SameOutside st2.data.dmem st5.data.dmem (NativeRustcVm.InRange fb 264) :=
-    sameOutside_low hwf2 hm5 (r := 0) rfl (by decide) hws5
-  have hs5' : SameOutside m0.dmem st5.data.dmem (Ch m0) := fun q hq ↦
-    (hs5 q fun h' ↦ hq (hframe q (inRange_le h' (by decide)))).trans (hs2' q hq)
-  have f5di : reg st5.data .rdi = t := (hm5.regs .rdi _ h5di).trans ((hsv2.1 .r12 rfl).trans e1r12)
-  have f5si : reg st5.data .rsi = off fb 8 := (hm5.regs .rsi _ h5si).trans (eval_ptr0 8)
-  have f5dx : reg st5.data .rdx = BitVec.ofNat 64 16 := hm5.regs .rdx _ h5dx
-  have f5bx : reg st5.data .rbx = o := (hm5.regs .rbx _ h5bx).trans (eval_ptr rfl)
-  have f5bp : reg st5.data .rbp = UnOp.apply .trunc .W32 (reg st2.data .rax) := hm5.regs .rbp _ h5bp
-  have f5r14 : reg st5.data .r14 = sA :=
-    (hm5.regs .r14 _ h5r14).trans ((hsv2.1 .r14 rfl).trans e1r14)
-  have f5r15 : reg st5.data .r15 = off fb 8 := (hm5.regs .r15 _ h5r15).trans (eval_ptr0 8)
-  have hts5 : TStateAt st5.data.dmem t a t1 :=
-    (hnext2 () t1 hg).frame (hm5.kept hwf2) (fun q hq ↦ hFT q (inRange_le hq (by decide))) hs5
-  have hpre5 : SampleChallengesPre a t1 st5.data := by
-    unfold SampleChallengesPre
-    rw [f5di, f5si, f5dx]
-    refine ⟨stackOk_callee hst hf5.kept hsp5 (by decide),
-      RcAt.callee h.rc (rc_keep hs5' hChR) hsp5 hst.1 (by decide), hts5,
-      TStateOk.callee h.tok hsp5 hst.1 (by decide),
-      OutOk.frame hst (by decide) hsp5 hf5.kept (by decide) (by decide) h.tok h.rc, ?_⟩
-    apply hgotCall hs5' hsp5 (by decide)
-    intro ar har
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at har
-    rcases har with rfl | rfl | rfl | rfl
-    · exact ⟨(t, tstateBytes), by simp, le_rfl, le_rfl⟩
-    · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
-    · refine ⟨(stackBelow m0 ringSwitchStack, ringSwitchStack + 8), by simp, ?_, ?_⟩ <;>
-        dsimp only [Prod.fst, Prod.snd] <;>
-        rw [hSN, toNat_off (by unfold NativeRustcVm.NoWrap at hfnw; omega), hfbN]
-      · omega
-      · change _ + 16 * 16 ≤ _ + (3008 + 8)
-        omega
-    · exact ⟨(rcAddr, 192), by simp, le_rfl, le_rfl⟩
-  refine call_then hpc5 (hsc a t1) hpre5 fun st6 hpc6 hrsp6 hQ6 ↦ ?_
-  obtain ⟨⟨xs, t2, hrun, hxs6, hts6⟩, hs6, hsv6⟩ := hQ6
-  rw [f5dx, show (BitVec.ofNat 64 16).toNat = 16 from rfl] at hrun
-  rw [f5si] at hxs6
-  rw [f5di] at hts6
-  rw [f5di, f5si, f5dx, show (BitVec.ofNat 64 16).toNat = 16 from rfl] at hs6
-  have hxsz : xs.size = 16 := sample_size hrun
-  have hR6 : ∀ j, (j < 8 ∨ 264 ≤ j) → j < 432 + 8 →
-      ¬ (NativeRustcVm.InRange (off fb 8) (16 * 16) (off fb j) ∨
-        NativeRustcVm.InRange t tstateBytes (off fb j) ∨
-        NativeRustcVm.InRange (stackBelow st5.data sampleChallengesStack) sampleChallengesStack
-          (off fb j)) := by
-    rintro j hj hj' (h' | h' | h')
-    · rw [inRange_off_iff (by omega) (by omega)] at h'
-      omega
-    · exact not_frame hst hTS hTn hj' h'
-    · exact not_callee hst hsp5 (by decide) hj' h'
-  have hf6 : Frame m0 432 slots 8 st6.data :=
-    Frame.call_slots hf5 hsv6 hrsp6 hs6
-      (fun p hp i hi ↦ hR6 _ (by have := slot_bytes p hp i hi; omega)
-        (by have := slot_bytes p hp i hi; omega)) (fun j hj ↦ hR6 _ (by omega) (by omega))
-  have hs6' : SameOutside m0.dmem st6.data.dmem (Ch m0) := fun q hq ↦
-    (hs6 q fun h' ↦ hq (by
-      rcases h' with h' | h' | h'
-      · exact hframe q (inRange_of_off (N := 432) (by unfold NativeRustcVm.NoWrap at hfnw ⊢; omega)
-          (by decide) h')
-      · exact .inr (.inl h')
-      · exact hcallee st5.data _ hsp5 (by decide) q h')).trans (hs5' q hq)
-  have e6bx : reg st6.data .rbx = o := (hsv6.1 .rbx rfl).trans f5bx
-  have e6r14 : reg st6.data .r14 = sA := (hsv6.1 .r14 rfl).trans f5r14
-  have e6r15 : reg st6.data .r15 = off fb 8 := (hsv6.1 .r15 rfl).trans f5r15
-  have e6bp : reg st6.data .rbp = UnOp.apply .trunc .W32 (reg st2.data .rax) :=
-    (hsv6.1 .rbp rfl).trans f5bp
-  -- `b3`: `g` copied, `call ring_coefficients`.
-  have hwf6 := hwfE st6.data (Host.addrOf (k + NativeRustcVmX64.Vm.RingSwitch.b3Offset + b3.length)).toBitVec hf6.kept
-  have hm6 : Match (frameEnv m0 st6.data 432 [(o, 1040)] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.RingSwitch.b3Offset + b3.length)).toBitVec) cS st6.data :=
-    match_ofMachine ⟨rfl, rfl, trivial⟩
-      ⟨hf6.rsp_eval, known_ptr rfl e6bx, e6r15.trans (eval_ptr0 8).symm, trivial⟩ trivial
-      trivial trivial
-  refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 hwf6 (fun _ _ ↦ rfl)
-    (hpc6.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.RingSwitch.b2_next)) hm6 fun st7 hm7 hpc7 ↦ ?_
-  obtain ⟨hmid7, hws7, hcopy, h7di, h7si, h7dx, h7bx, h7r12, h7r15, h7r14, h7bp⟩ :=
-    after_eq run_b3 ▸ ok_b3
-  have hf7 : Frame m0 432 slots 0 st7.data := Frame.of_block hf6 hwf6 hm7 hmid7 slots_le
-  have hsp7 : rspOf st7.data = fb := by rw [hf7.sp, off_zero]
-  have hs7 : SameOutside st6.data.dmem st7.data.dmem
-      (fun q ↦ Touch fb (432 + 8) (fun j ↦ j < 8 ∨ (264 ≤ j ∧ j < 392)) q) :=
-    sameOutside_W hwf6 hm7 (r := 0) rfl fun w hw ↦ by
-      obtain ⟨hr, hw'⟩ := hws7 w hw
-      refine ⟨hr, by omega, fun j h1 h2 ↦ by omega⟩
-  have hT7 : ∀ q, Touch fb (432 + 8) (fun j ↦ j < 8 ∨ (264 ≤ j ∧ j < 392)) q →
-      NativeRustcVm.InRange fb 432 q := by
-    rintro q ⟨j, hj, hW, rfl⟩
-    exact inRange_off_self (by omega) (by unfold NativeRustcVm.NoWrap at hfnw; omega)
-  have hT7' : ∀ j, 8 ≤ j → j < 264 →
-      ¬ Touch fb (432 + 8) (fun j ↦ j < 8 ∨ (264 ≤ j ∧ j < 392)) (off fb j) := by
-    rintro j h1 h2 ⟨j', hj', hW, he⟩
-    have := off_inj hfnw (by omega) hj' he.symm
-    omega
-  have f7di : reg st7.data .rdi = off fb 8 := (hm7.regs .rdi _ h7di).trans (eval_ptr0 8)
-  have f7si : reg st7.data .rsi = off fb 264 := (hm7.regs .rsi _ h7si).trans (eval_ptr0 264)
-  have f7dx : reg st7.data .rdx = off o 16 := (hm7.regs .rdx _ h7dx).trans rfl
-  have f7bx : reg st7.data .rbx = o := (hm7.regs .rbx _ h7bx).trans (eval_ptr rfl)
-  have f7r12 : reg st7.data .r12 = off fb 264 := (hm7.regs .r12 _ h7r12).trans (eval_ptr0 264)
-  have f7r15 : reg st7.data .r15 = off fb 8 := (hm7.regs .r15 _ h7r15).trans (eval_ptr0 8)
-  have f7r14 : reg st7.data .r14 = sA := (hm7.regs .r14 _ h7r14).trans e6r14
-  have f7bp : reg st7.data .rbp = UnOp.apply .trunc .W32 (reg st2.data .rax) :=
-    (hm7.regs .rbp _ h7bp).trans e6bp
-  -- `f` and `g` as the frame holds them.
-  have hfA : NativeRustcVm.ewsOf st7.data.dmem (off fb 8) 8 = NativeRustcVm.ewsOf st6.data.dmem (off fb 8) 8 :=
-    frame_keep hs7 fun j h1 h2 ↦ hT7' j h1 (by omega)
-  have hgA : NativeRustcVm.ewsOf st7.data.dmem (off fb 264) 8 =
-      NativeRustcVm.ewsOf st6.data.dmem (off fb 8 + BitVec.ofNat 64 128) 8 := by
-    rw [off_add]
-    refine ewsOf_of_words fun j hj ↦ ?_
-    have hw := wordAt_write hm7 (r := 0) (o := 264 + 8 * j) (b := fb) (sz := 432 + 8) rfl
-      (by omega) (v := .load 0 (136 + 8 * j) 8) fun i hi ↦ hcopy j hj i hi
-    rw [off_add, off_add, NativeRustcVm.wordOf_of_wordAt hw]
-    simp only [Sym.eval]
-    rw [load_eq_wordOf]
-    rfl
-  have hfx : arr st7.data (off fb 8) ringWidth = xs.extract 0 8 := by
-    unfold arr ringWidth
-    rw [hfA, take_of hxsz hxs6]
-  have hgx : arr st7.data (off fb 264) ringWidth = xs.extract 8 xs.size := by
-    unfold arr ringWidth
-    rw [hgA, drop_of hxsz hxs6]
-  have hframeOk : ∀ (d : MachineData) (n' ob l : Nat), Kept m0.dmem d.dmem →
-      rspOf d = fb → 432 + n' ≤ ringSwitchStack → 8 ≤ ob → ob + l ≤ 432 →
-      Readable d (off fb ob) l ∧ OffStack d (off fb ob) l n' := by
-    intro d n' ob l hk hsp hn' hob hl
-    rw [stack_eq] at hn'
-    have hsb := stackBelow_callee (n' := n') hsp (by omega)
-    have hsbN := stackBelow_toNat (m := m0) (n := 432 + n') (by omega)
-    refine ⟨⟨Mapped.keeps (mapped_off (frame_mapped (F := 432) hst (by decide)) (by omega)) hk, ?_⟩,
-      ?_⟩
-    · show (off fb ob).toNat + l ≤ 2 ^ 64
-      rw [toNat_off (by omega)]
-      omega
-    · unfold OffStack Apart
-      rw [hsb, hsbN, toNat_off (by omega)]
-      omega
-  have hoOk : ∀ (d : MachineData) (n'' : Nat), Kept m0.dmem d.dmem → rspOf d = fb →
-      432 + n'' ≤ ringSwitchStack → ArrOk d (off o 16) coeffCount n'' := fun d n'' hk hsp hn'' ↦
-    ⟨⟨Mapped.keeps (mapped_off (o := 16) (k := 1024) hom (by decide)) hk,
-      by
-        have hon2 : o.toNat + 1040 ≤ 2 ^ 64 := hon
-        show (off o 16).toNat + 16 * 64 ≤ 2 ^ 64
-        rw [toNat_off (by omega)]
-        omega⟩,
-      apart_part_callee hoS hon (by decide) (by decide) hsp hst.1 hn''⟩
-  have hpre7 : RingCoefficientsPre st7.data := by
-    unfold RingCoefficientsPre ArrOk
-    rw [f7di, f7si, f7dx]
-    exact ⟨stackOk_callee hst hf7.kept hsp7 (by decide),
-      hframeOk st7.data _ 8 128 hf7.kept hsp7 (by decide) (by decide) (by decide),
-      hframeOk st7.data _ 264 128 hf7.kept hsp7 (by decide) (by decide) (by decide),
-      hoOk st7.data _ hf7.kept hsp7 (by decide),
-      apart_parts hoF hon hfnw (by decide) (by decide) (by decide) (by decide),
-      apart_parts hoF hon hfnw (by decide) (by decide) (by decide) (by decide)⟩
-  refine call_then hpc7 hrc hpre7 fun st8 hpc8 hrsp8 ⟨hc8, hs8, hsv8⟩ ↦ ?_
-  rw [f7di, f7si, f7dx, hfx, hgx] at hc8
-  rw [f7dx] at hs8
-  have hR8 : ∀ j, j < 432 + 8 → ¬ (NativeRustcVm.InRange (off o 16) (16 * coeffCount) (off fb j) ∨
-      NativeRustcVm.InRange (stackBelow st7.data ringCoefficientsStack) ringCoefficientsStack
-        (off fb j)) := by
-    rintro j hj (h' | h')
-    · exact hoFr j hj (inRange_of_off hon (by decide) h')
-    · exact not_callee hst hsp7 (by decide) hj h'
-  have hf8 : Frame m0 432 slots 8 st8.data :=
-    Frame.call_slots hf7 hsv8 hrsp8 hs8
-      (fun p hp i hi ↦ hR8 _ (by have := slots_le p hp; omega)) (fun j hj ↦ hR8 _ (by omega))
-  have e8bx : reg st8.data .rbx = o := (hsv8.1 .rbx rfl).trans f7bx
-  have e8r12 : reg st8.data .r12 = off fb 264 := (hsv8.1 .r12 rfl).trans f7r12
-  have e8r15 : reg st8.data .r15 = off fb 8 := (hsv8.1 .r15 rfl).trans f7r15
-  have e8r14 : reg st8.data .r14 = sA := (hsv8.1 .r14 rfl).trans f7r14
-  have e8bp : reg st8.data .rbp = UnOp.apply .trunc .W32 (reg st2.data .rax) :=
-    (hsv8.1 .rbp rfl).trans f7bp
-  -- `b4`: `call ring_target(s, f, g)`.
-  have hwf8 := hwfE st8.data (Host.addrOf (k + NativeRustcVmX64.Vm.RingSwitch.b4Offset + b4.length)).toBitVec hf8.kept
-  have hm8 : Match (frameEnv m0 st8.data 432 [(o, 1040)] (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.RingSwitch.b4Offset + b4.length)).toBitVec) tS st8.data :=
-    match_ofMachine ⟨rfl, rfl, trivial⟩
-      ⟨hf8.rsp_eval, known_ptr rfl e8bx, e8r15.trans (eval_ptr0 8).symm,
-        e8r12.trans (eval_ptr0 264).symm, trivial⟩ trivial trivial trivial
-  refine exec_at (infix_of b4_in_code (by simp [b4]) hp) run_b4 hwf8 (fun _ _ ↦ rfl)
-    (hpc8.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.RingSwitch.b3_next)) hm8 fun st9 hm9 hpc9 ↦ ?_
-  obtain ⟨hmid9, hws9, h9di, h9si, h9dx, h9bx, h9bp⟩ := after_eq run_b4 ▸ ok_b4
-  have hf9 : Frame m0 432 slots 0 st9.data := Frame.of_block hf8 hwf8 hm9 hmid9 slots_le
-  have hsp9 : rspOf st9.data = fb := by rw [hf9.sp, off_zero]
-  have hs9 : SameOutside st8.data.dmem st9.data.dmem (NativeRustcVm.InRange fb 8) :=
-    sameOutside_low hwf8 hm9 (r := 0) rfl (by decide) hws9
-  have f9di : reg st9.data .rdi = sA := (hm9.regs .rdi _ h9di).trans e8r14
-  have f9si : reg st9.data .rsi = off fb 8 := (hm9.regs .rsi _ h9si).trans (eval_ptr0 8)
-  have f9dx : reg st9.data .rdx = off fb 264 := (hm9.regs .rdx _ h9dx).trans (eval_ptr0 264)
-  have f9bx : reg st9.data .rbx = o := (hm9.regs .rbx _ h9bx).trans (eval_ptr rfl)
-  have f9bp : reg st9.data .rbp = UnOp.apply .trunc .W32 (reg st2.data .rax) :=
-    (hm9.regs .rbp _ h9bp).trans e8bp
-  -- What changed from `st6` on: the `RingW` and the stack.
-  have hS7 : SameOutside st6.data.dmem st7.data.dmem (fun q ↦ NativeRustcVm.InRange o 1040 q ∨
-      NativeRustcVm.InRange (stackBelow m0 ringSwitchStack) ringSwitchStack q) :=
-    fun q hq ↦ hs7 q fun h' ↦ hq (.inr (hstk q (hT7 q h')))
-  have hS8 : SameOutside st7.data.dmem st8.data.dmem (fun q ↦ NativeRustcVm.InRange o 1040 q ∨
-      NativeRustcVm.InRange (stackBelow m0 ringSwitchStack) ringSwitchStack q) :=
-    fun q hq ↦ hs8 q fun h' ↦ hq (h'.elim (fun h' ↦ .inl (inRange_of_off hon (by decide) h'))
-      (fun h' ↦ .inr (callee_in hst hsp7 (by decide) h')))
-  have hS9 : SameOutside st8.data.dmem st9.data.dmem (fun q ↦ NativeRustcVm.InRange o 1040 q ∨
-      NativeRustcVm.InRange (stackBelow m0 ringSwitchStack) ringSwitchStack q) :=
-    fun q hq ↦ hs9 q fun h' ↦ hq (.inr (hstk q (inRange_le h' (by decide))))
-  have hS : ∀ q, (NativeRustcVm.InRange o 1040 q ∨
-      NativeRustcVm.InRange (stackBelow m0 ringSwitchStack) ringSwitchStack q) → Ch m0 q :=
-    fun q h' ↦ h'.elim .inl (fun h' ↦ .inr (.inr h'))
-  have hs9' : SameOutside m0.dmem st9.data.dmem (Ch m0) := fun q hq ↦ by
-    rw [hS9 q fun h' ↦ hq (hS q h'), hS8 q fun h' ↦ hq (hS q h'), hS7 q fun h' ↦ hq (hS q h')]
-    exact hs6' q hq
-  have hk79 : ∀ ob, 8 ≤ ob → ob + 128 ≤ 432 →
-      arr st9.data (off fb ob) ringWidth = arr st7.data (off fb ob) ringWidth := by
-    intro ob h1 h2
-    unfold arr ringWidth
-    exact congrArg List.toArray (frame_keep (SameOutside.trans hs8 hs9) fun j hj1 hj2 h' ↦
-      h'.elim (fun h' ↦ hR8 j (by omega) h') (fun h' ↦ not_low j (by omega) (by omega) h'))
-  have hgotBytes := hgot.unchanged hst
-    (by
-      intro ar har
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at har
-      rcases har with rfl | rfl | rfl | rfl | rfl
-      · exact hTn
-      · exact hAn
-      · exact hon
-      · exact hsl.1.2
-      · exact h.rc.2.1)
-    (fun q hq => hs9' q (fun hc => hq (by
-      rcases hc with hc | hc | hc
-      · exact Or.inr ⟨(o, ringWBytes), by simp [o], hc⟩
-      · exact Or.inr ⟨(t, tstateBytes), by simp [t], hc⟩
-      · exact Or.inl hc)))
-  have hgot9 : GotAt st9.data ringTargetStack
-      [(sA, 16 * coeffCount), (off fb 8, 16 * ringWidth),
-        (off fb 264, 16 * ringWidth)] ["memcpy"] := by
-    have hs9N : (stackBelow st9.data ringTargetStack).toNat =
-        (rspOf m0).toNat - 3008 := by
-      rw [stackBelow_toNat (by
-        rw [hsp9, hfbN]
-        change 2576 ≤ (rspOf m0).toNat - 432
-        have hN : 3008 ≤ (rspOf m0).toNat := hst.1
-        omega), hsp9, hfbN]
-      change (rspOf m0).toNat - 432 - 2576 = _
-      omega
-    apply NativeRustcVmX64.GotAt.callee hgot hgotBytes
-    · rw [hSN, hs9N]
-    · rw [hSN, hs9N]
-      change _ + (2576 + 8) ≤ _ + (3008 + 8)
-      omega
-    · intro ar har
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at har
-      rcases har with rfl | rfl | rfl
-      · exact ⟨(sA, 16 * coeffCount), by simp [sA], le_rfl, le_rfl⟩
-      · refine ⟨(stackBelow m0 ringSwitchStack, ringSwitchStack + 8),
-          List.mem_cons_self, ?_, ?_⟩ <;>
-          dsimp only [Prod.fst, Prod.snd] <;>
-          rw [hSN, toNat_off (by unfold NativeRustcVm.NoWrap at hfnw; omega), hfbN]
-        · omega
-        · change _ + 16 * 8 ≤ _ + (3008 + 8)
-          omega
-      · refine ⟨(stackBelow m0 ringSwitchStack, ringSwitchStack + 8),
-          List.mem_cons_self, ?_, ?_⟩ <;>
-          dsimp only [Prod.fst, Prod.snd] <;>
-          rw [hSN, toNat_off (by unfold NativeRustcVm.NoWrap at hfnw; omega), hfbN]
-        · omega
-        · change _ + 16 * 8 ≤ _ + (3008 + 8)
-          omega
-  have hpre9 : RingTargetPre st9.data := by
-    unfold RingTargetPre ArrOk
-    rw [f9di, f9si, f9dx]
-    exact ⟨stackOk_callee hst hf9.kept hsp9 (by decide),
-      ⟨⟨Mapped.keeps hsl.1.1 hf9.kept, hsl.1.2⟩, apart_callee hsl.2 hsp9 hst.1 (by decide)⟩,
-      hframeOk st9.data _ 8 128 hf9.kept hsp9 (by decide) (by decide) (by decide),
-      hframeOk st9.data _ 264 128 hf9.kept hsp9 (by decide) (by decide) (by decide), hgot9⟩
-  refine call_then hpc9 hrt hpre9 fun st10 hpc10 hrsp10 ⟨hv10, hs10, hsv10⟩ ↦ ?_
-  rw [f9di, f9si, f9dx, hk79 8 (by decide) (by decide), hk79 264 (by decide) (by decide), hfx, hgx,
-    hsl_keep st9.data hs9'] at hv10
-  have hR10 : ∀ j, j < 432 + 8 → ¬ (NativeRustcVm.InRange 0 0 (off fb j) ∨
-      NativeRustcVm.InRange (stackBelow st9.data ringTargetStack) ringTargetStack (off fb j)) := by
-    rintro j hj (h' | h')
-    · unfold NativeRustcVm.InRange at h'; omega
-    · exact not_callee hst hsp9 (by decide) hj h'
-  have hf10 : Frame m0 432 slots 8 st10.data :=
-    Frame.call_slots hf9 hsv10 hrsp10 hs10
-      (fun p hp i hi ↦ hR10 _ (by have := slots_le p hp; omega)) (fun j hj ↦ hR10 _ (by omega))
-  have hS10 : SameOutside st9.data.dmem st10.data.dmem (fun q ↦ NativeRustcVm.InRange o 1040 q ∨
-      NativeRustcVm.InRange (stackBelow m0 ringSwitchStack) ringSwitchStack q) :=
-    fun q hq ↦ hs10 q fun h' ↦ hq (h'.elim (fun h' ↦ by unfold NativeRustcX64.InRange at h'; omega)
-      (fun h' ↦ .inr (callee_in hst hsp9 (by decide) h')))
-  have e10bx : reg st10.data .rbx = o := (hsv10.1 .rbx rfl).trans f9bx
-  have e10bp : reg st10.data .rbp = UnOp.apply .trunc .W32 (reg st2.data .rax) :=
-    (hsv10.1 .rbp rfl).trans f9bp
-  -- `b5`, `b6`: the target stored, AL the grind's, the epilogue.
-  have hwf10 := hwfE st10.data 0 hf10.kept
-  have hm10 : Match (frameEnv m0 st10.data 432 [(o, 1040)] (fun _ ↦ 0) 0) gS st10.data :=
-    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hf10.rsp_eval, known_ptr rfl e10bx, trivial⟩ trivial
-      trivial trivial
-  refine exec_at (infix_of b5_in_code (by simp [b5]) hp) run_b5 hwf10 nofun
-    (hpc10.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.RingSwitch.b4_next)) hm10 fun st11 hm11 hpc11 ↦ ?_
-  simp only [PcOk] at hpc11
-  refine exec_at (infix_of b6_in_code (by simp [b6]) hp) (exec_after run_b5 run_b6s) hwf10 nofun
-    (hpc11.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.RingSwitch.b5_next)) hm11 fun st12 hm12 hpc12 ↦ ?_
-  obtain ⟨hepi, hw0, hw1, hws12, hrax12⟩ := after_eq run_b6s ▸ ok_s
-  obtain ⟨hsv12, hrsp12⟩ := Frame.epilogue hf10 hwf10 hm12 hepi
-  have hs12 : SameOutside st10.data.dmem st12.data.dmem (NativeRustcVm.InRange o 16) :=
-    sameOutside_low hwf10 hm12 (r := 1) rfl (by decide) fun w hw ↦
-      ⟨(hws12 w hw).1, (hws12 w hw).2.2⟩
-  have hS12 : SameOutside st10.data.dmem st12.data.dmem (fun q ↦ NativeRustcVm.InRange o 1040 q ∨
-      NativeRustcVm.InRange (stackBelow m0 ringSwitchStack) ringSwitchStack q) :=
-    fun q hq ↦ hs12 q fun h' ↦ hq (.inl (inRange_le h' (by decide)))
-  have hsAll : SameOutside st6.data.dmem st12.data.dmem (fun q ↦ NativeRustcVm.InRange o 1040 q ∨
-      NativeRustcVm.InRange (stackBelow m0 ringSwitchStack) ringSwitchStack q) := fun q hq ↦ by
-    rw [hS12 q hq, hS10 q hq, hS9 q hq, hS8 q hq, hS7 q hq]
-  have hk612 : Kept st6.data.dmem st12.data.dmem :=
-    kept_trans (hm7.kept hwf6) (kept_trans hsv8.2 (kept_trans (hm9.kept hwf8)
-      (kept_trans hsv10.2 (hm12.kept hwf10))))
-  have ht0 := wordAt_write hm12 (r := 1) (o := 0) rfl (by decide)
-    (fun i hi ↦ by rw [Nat.zero_add]; exact hw0 i hi)
-  have ht1 := wordAt_write hm12 (r := 1) (o := 8) rfl (by decide) hw1
-  rw [off_zero] at ht0
-  simp only [Sym.eval, Env.ofMachine_regs] at ht0 ht1
-  have hr := ringSwitch_some (point := point) (s := arr m0 sA coeffCount) hg hrun
-  simp only [PcOk] at hpc12
-  refine .done _ ⟨by rw [hpc12]; exact hf10.load_ret hst (by decide), hrsp12, ?_, ?_, ?_, hsv12⟩
-  · show boolRet st12.data = _
-    rw [hr]
-    unfold boolRet
-    rw [show reg st12.data .rax = _ from hm12.regs .rax _ hrax12]
-    simp only [Sym.eval, Env.ofMachine_regs]
-    rw [show st10.data.regs.get64 .rbp = _ from e10bp, boolRet_trunc, hone]
-    rfl
-  · intro x s' hx
-    rw [hr] at hx
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hx)
-    refine ⟨⟨ewAt_iff.mpr ⟨?_, ?_⟩, ?_, ?_⟩, hts6.frame hk612 hOS_T hsAll⟩
-    · rw [← hv10]; exact ht0
-    · rw [← hv10]; exact ht1
-    · rw [← hfx, ← hgx]
-      unfold arr
-      rw [ringCoefficients_size]
-      simp [ringWidth, coeffCount]
-    · have hCsz : (ringCoefficients (xs.extract 0 8) (xs.extract 8 xs.size)).size = 64 := by
-        rw [← hfx, ← hgx]
-        unfold arr
-        rw [ringCoefficients_size]
-        simp [ringWidth]
-      refine NativeRustcVm.BytesAt.of_sameOutside hc8
-        (SameOutside.trans (SameOutside.trans hs9 hs10) hs12) fun i hi h' ↦ ?_
-      rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hCsz] at hi
-      rw [off_add] at h'
-      have hon' : o.toNat + 1040 ≤ 2 ^ 64 := hon
-      have hin : NativeRustcVm.InRange o 1040 (off o (16 + i)) :=
-        inRange_off_self (by omega) (by omega)
-      rcases h' with (h' | h' | h') | h'
-      · exact hoNot _ hin (hstk _ (inRange_le h' (by decide)))
-      · unfold NativeRustcX64.InRange at h'; omega
-      · exact hoNot _ hin (callee_in hst hsp9 (by decide) h')
-      · rw [inRange_iff' (show NativeRustcVm.NoWrap o 16 by unfold NativeRustcVm.NoWrap; omega),
-          toNat_off (b := o) (j := 16 + i) (by omega)] at h'
-        omega
+    · exact not_frame_off h (by omega) hlt (.inr (by omega)) hq
+    · exact h.off_not_in h.tok.1 ht.footprint.1.2 hlt hq
+    · exact Ring.not_callee h.st hc'.sp hn hlt hq)
+  have he := stackBelow_callee (n' := sampleChallengesStack) hc'.sp (by have := h.st.1; omega)
+  have hw' : SameOutside d.dmem fin.data.dmem (SamplesWrites m o) :=
+    NativeRustcVm.SameOutside.trans' (NativeRustcVm.SameOutside.mono hW fun _ hq ↦ .inl hq)
+      (NativeRustcVm.SameOutside.mono hC fun _ hq ↦ .inr (by rwa [← he]))
+  have hsz : xs.size = 8 := NativeRustcVm.Transcript.pushes_size (by
+    rwa [← NativeRustcVm.Transcript.sampleChallenges_eq])
+  exact .done _ ⟨hpc', hc'', hb'.saved hS, hw', xs, t', hr, ht', arr_sample hsz hx⟩
+
+omit [Host] in
+private theorem keep_arr {d d' : MachineData} {R : BitVec 64 → Prop} {p : BitVec 64}
+    (hs : SameOutside d.dmem d'.dmem R) (hn : NoWrap p 192)
+    (hmiss : ∀ q, InRange p 192 q → ¬ R q) : arr d' p ringWidth = arr d p ringWidth :=
+  congrArg List.toArray (NativeRustcVm.ewsOf_congr fun j hj ↦
+    hs _ (hmiss _ (inRange_off_self hj (by have hw : p.toNat + 192 ≤ 2 ^ 64 := hn; omega))))
+
+private theorem keep_f {d d' : MachineData} {f : Array EW} (h : P m a s)
+    (hs : SameOutside d.dmem d'.dmem (SamplesWrites m 224))
+    (hF : arr d (off (fb m) 32) ringWidth = f) : arr d' (off (fb m) 32) ringWidth = f := by
+  have hn := (h.frame_read (d := m) (fun _ hp ↦ hp) (o := 32) (n := 192) (by decide)).2
+  have hg := (h.frame_read (d := m) (fun _ hp ↦ hp) (o := 224) (n := 192) (by decide)).2
+  rw [keep_arr hs hn]
+  · exact hF
   · intro q hq
-    rw [hS12 q fun h' ↦ hq (hS q h'), hS10 q fun h' ↦ hq (hS q h')]
-    exact hs9' q hq
+    rintro (hq' | hq' | hq' | hq')
+    · exact NativeRustcVm.Apart.not_inRange (low_apart h (by decide) (by decide))
+        hn (h.frame_nw.mono (by decide)) hq hq'
+    · exact NativeRustcVm.Apart.not_inRange
+        (h.off_disj (x := 32) (y := 224) (n := 192) (k := 192) (by decide) (by decide) (.inl (by decide)))
+        hn hg hq hq'
+    · exact (h.frame_misses (h.in_frame (by decide) hq)).1 hq'
+    · have hN := h.st.1
+      have hB : 464 + sampleChallengesStack ≤ ringSwitchStack := by unfold ringSwitchStack; omega
+      have hbase := stackBelow_toNat (m := m) (n := 464) (by omega)
+      have hcallee := stackBelow_toNat (m := m) (n := 464 + sampleChallengesStack) (by omega)
+      have hqf : NativeRustcVm.InRange (fb m) 464 q := h.in_frame (by decide) hq
+      rw [inRange_iff' (h.frame_nw.mono (by decide)), hbase] at hqf
+      have htop := h.st.2.1
+      change NativeRustcVm.InRange (stackBelow m (464 + sampleChallengesStack)) sampleChallengesStack q at hq'
+      rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; rw [hcallee]; omega), hcallee] at hq'
+      omega
+
+private theorem outputs_miss (h : P m a s) {q : BitVec 64}
+    (hq : InRange (out m) ringWBytes q ∨ InRange (stackBelow m ringSwitchStack) ringSwitchStack q) :
+    ¬ InRange (tr m) tstateBytes q ∧ ¬ InRange a.addr a.size q := by
+  obtain ⟨⟨_, ht⟩, ⟨_, ha⟩, _⟩ := h.ts.footprint
+  rcases hq with hq | hq
+  · exact ⟨NativeRustcVm.Apart.not_inRange h.outOk.2.2.1 h.outOk.2.1 ht hq,
+      NativeRustcVm.Apart.not_inRange h.outOk.2.2.2.1 h.outOk.2.1 ha hq⟩
+  · exact ⟨NativeRustcVm.Apart.not_inRange h.tok.1.symm (noWrap_stackBelow h.st) ht
+      (Ring.inRange_le hq (by omega)),
+      NativeRustcVm.Apart.not_inRange h.tok.2.1.symm (noWrap_stackBelow h.st) ha
+        (Ring.inRange_le hq (by omega))⟩
+
+private theorem finish (h : P m a s) (hp : Placed code k)
+    (hcoeff : Spec (Labels.label NativeRustcVmX64.Vm.RingCoefficients.entryLabel)
+      RingCoefficientsPre RingCoefficientsPost)
+    (htarget : Spec (Labels.label NativeRustcVmX64.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost)
+    {st : MachineState} {f g : Array EW} {tf tg : TState}
+    (hpc : st.pc = Host.addrOf (k + b3Offset + b3.length)) (hc : Ctx m 8 st.data)
+    (hb : Bases m st.data) (ht : TStateAt st.data.dmem (tr m) a tg)
+    (hF : arr st.data (off (fb m) 32) ringWidth = f)
+    (hG : arr st.data (off (fb m) 224) ringWidth = g)
+    (hrf : (sampleChallenges 8).run s = some (f, tf))
+    (hrg : (sampleChallenges 8).run tf = some (g, tg)) :
+    Eventually (step1 Host.exe) (fun fin ↦ fin.pc = retOf m ∧ rspOf fin.data = rspOf m + 8#64 ∧
+      RingSwitchPost a s m fin.data) st := by
+  have hwf := out_wf (ret := (Host.addrOf (k + b4Offset + b4.length)).toBitVec) h hc
+  refine exec_at (infix_of b4_in_code (by simp [b4]) hp) exit_b4 hwf (fun _ _ ↦ rfl)
+    (hpc.trans (by rw [Nat.add_assoc]; rfl)) (out_match hc hb) fun sc hm hcp ↦ ?_
+  obtain ⟨hbody, hdi, hsi, hdx, hbx, hr15, hr12, hr14, hr13⟩ := ok_b4
+  obtain ⟨hc₄, hw₄⟩ := hc.of_block h hwf hm hbody
+  have eDi : reg sc.data .rdi = off (fb m) 32 := (hm.regs .rdi _ hdi).trans (eval_ptr0 32)
+  have eSi : reg sc.data .rsi = off (fb m) 224 := (hm.regs .rsi _ hsi).trans (eval_ptr0 224)
+  have eDx : reg sc.data .rdx = off (out m) 24 := hm.regs .rdx _ hdx
+  have hCoeffN : 464 + ringCoefficientsStack ≤ ringSwitchStack := by unfold ringSwitchStack; omega
+  have hoN : NativeRustcVm.NoWrap (out m) 1560 := h.outOk.2.1
+  have hoSub : NativeRustcVm.NoWrap (off (out m) 24) 1536 := hoN.sub (by decide)
+  have hOutAddr : (off (out m) 24).toNat = (out m).toNat + 24 :=
+    toNat_off (by have hw : (out m).toNat + 1560 ≤ 2 ^ 64 := hoN; omega)
+  have hApart : ∀ j, j + 192 ≤ 464 → Apart (off (out m) 24) 1536 (off (fb m) j) 192 := by
+    intro j hj
+    have hf := apart_frame h.outOk.2.2.2.2.1 h.st.1 h.frame_le
+    change NativeRustcVm.Apart (out m) 1560 (fb m) 472 at hf
+    unfold NativeRustcVm.Apart at hf
+    unfold Apart
+    rw [hOutAddr, h.off_nat (by omega)]
+    omega
+  have hpre₄ : RingCoefficientsPre sc.data := by
+    unfold RingCoefficientsPre
+    rw [eDi, eSi, eDx]
+    refine ⟨stackOk_callee h.st hc₄.frame.kept hc₄.sp hCoeffN,
+      h.frame_arr hc₄.frame.kept hc₄.sp (by decide) (by decide) hCoeffN,
+      h.frame_arr hc₄.frame.kept hc₄.sp (by decide) (by decide) hCoeffN,
+      ⟨⟨Mapped.keeps (mapped_off h.outOk.1 (by decide)) hc₄.frame.kept, hoSub⟩, ?_⟩,
+      hApart _ (by decide), hApart _ (by decide), ?_⟩
+    · have hs := apart_callee h.outOk.2.2.2.2.1 hc₄.sp h.st.1 hCoeffN
+      change NativeRustcVm.Apart (out m) 1560 (stackBelow sc.data ringCoefficientsStack)
+        (ringCoefficientsStack + 8) at hs
+      unfold NativeRustcVm.Apart at hs
+      unfold OffStack Apart
+      rw [hOutAddr]
+      change (out m).toNat + 24 + 1536 ≤ _ ∨ _ ≤ (out m).toNat + 24
+      omega
+    · apply h.got_memcpy hc₄.same hc₄.sp hCoeffN
+      intro p hp'
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
+      rcases hp' with rfl | rfl | rfl
+      · exact ⟨_, List.mem_cons_self, h.cover_frame (n := 192) (by decide)⟩
+      · exact ⟨_, List.mem_cons_self, h.cover_frame (n := 192) (by decide)⟩
+      · exact ⟨(out m, ringWBytes), by simp [areas],
+          by dsimp only [Prod.fst]; rw [hOutAddr]; omega,
+          by dsimp only [Prod.fst, Prod.snd]; rw [hOutAddr]; rfl⟩
+  have hKeep₄ (j : Nat) (hj : 8 ≤ j) (hEnd : j + 192 ≤ 464) :
+      arr sc.data (off (fb m) j) ringWidth = arr st.data (off (fb m) j) ringWidth :=
+    keep_arr hw₄ (h.frame_read hc.frame.kept hEnd).2 (fun _ hq ↦
+      NativeRustcVm.Apart.not_inRange (low_apart h hj hEnd)
+        (h.frame_read hc.frame.kept hEnd).2 (h.frame_nw.mono (by decide)) hq)
+  refine call_then hcp hcoeff hpre₄ fun sc' hpc₄ hsp₄ ⟨hCs, hwCs, hsv₄⟩ ↦ ?_
+  rw [eDi, eSi, eDx, hKeep₄ 32 (by decide) (by decide), hKeep₄ 224 (by decide) (by decide), hF, hG] at hCs
+  rw [eDx] at hwCs
+  have hWc : ∀ q, (InRange (off (out m) 24) (24 * coeffCount) q ∨
+      InRange (stackBelow sc.data ringCoefficientsStack) ringCoefficientsStack q) →
+      InRange (out m) ringWBytes q ∨ InRange (stackBelow m ringSwitchStack) ringSwitchStack q := by
+    intro q hq
+    exact hq.elim (fun hq ↦ .inl (inRange_of_off hoN (by decide) hq))
+      (fun hq ↦ .inr (Ring.callee_in h.st hc₄.sp hCoeffN hq))
+  have hc₄' := hc₄.call hsv₄ hsp₄ hwCs
+    (fun q hq ↦ (hWc q hq).elim .inl (fun hp' ↦ .inr (.inr hp'))) (fun j hj hlt ↦ by
+      rintro (hq | hq)
+      · exact h.off_not_in h.outOk.2.2.2.2.1 hoN hlt (inRange_of_off hoN (by decide) hq)
+      · exact Ring.not_callee h.st hc₄.sp hCoeffN hlt hq)
+  have ht₄ := ht.frame (hm.kept hwf) (fun _ hq ↦ h.frame_misses (Ring.inRange_le hq (by decide))) hw₄
+  have ht₄' := ht₄.frame hsv₄.2 (fun q hq ↦ outputs_miss h (hWc q hq)) hwCs
+  have hb₄ : Bases m sc.data := ⟨(hm.regs .r13 _ hr13).trans hb.t, (hm.regs .r14 _ hr14).trans hb.s,
+    (hm.regs .rbx _ hbx).trans (eval_ptr rfl), (hm.regs .r15 _ hr15).trans (eval_ptr0 32),
+    (hm.regs .r12 _ hr12).trans (eval_ptr0 224)⟩
+  have hwf₅ := bare_wf (ret := (Host.addrOf (k + b5Offset + b5.length)).toBitVec) h hc₄'
+  refine exec_at (infix_of b5_in_code (by simp [b5]) hp) exit_b5 hwf₅ (fun _ _ ↦ rfl)
+    (hpc₄.trans (by rw [Nat.add_assoc]; rfl)) (sample_match hc₄' (hb₄.saved hsv₄)) fun sr hm₅ hpc₅ ↦ ?_
+  obtain ⟨hbody₅, hdi₅, hsi₅, hdx₅, hcx₅, hbx₅⟩ := ok_b5
+  obtain ⟨hc₅, hw₅⟩ := hc₄'.of_block h hwf₅ hm₅ hbody₅
+  have eDi₅ : reg sr.data .rdi = off (fb m) 8 := (hm₅.regs .rdi _ hdi₅).trans (eval_ptr0 8)
+  have eSi₅ : reg sr.data .rsi = sl m := (hm₅.regs .rsi _ hsi₅).trans (hb₄.saved hsv₄).s
+  have eDx₅ : reg sr.data .rdx = off (fb m) 32 := (hm₅.regs .rdx _ hdx₅).trans (eval_ptr0 32)
+  have eCx₅ : reg sr.data .rcx = off (fb m) 224 := (hm₅.regs .rcx _ hcx₅).trans (eval_ptr0 224)
+  have hTargetN : 464 + ringTargetStack ≤ ringSwitchStack := by unfold ringSwitchStack; omega
+  have hpre₅ : RingTargetPre sr.data := by
+    unfold RingTargetPre
+    rw [eDi₅, eSi₅, eDx₅, eCx₅]
+    exact ⟨stackOk_callee h.st hc₅.frame.kept hc₅.sp hTargetN,
+      ⟨⟨Mapped.keeps h.slOk.1.1 hc₅.frame.kept, h.slOk.1.2⟩,
+        apart_callee h.slOk.2 hc₅.sp h.st.1 hTargetN⟩,
+      h.frame_arr hc₅.frame.kept hc₅.sp (by decide) (by decide) hTargetN,
+      h.frame_arr hc₅.frame.kept hc₅.sp (by decide) (by decide) hTargetN,
+      h.frame_arr hc₅.frame.kept hc₅.sp (by decide) (by decide) hTargetN⟩
+  have hKeep₅ (j : Nat) (hj : 8 ≤ j) (hEnd : j + 192 ≤ 464) :
+      arr sr.data (off (fb m) j) ringWidth = arr sc.data (off (fb m) j) ringWidth := by
+    have hn := (h.frame_read hc₄.frame.kept hEnd).2
+    refine keep_arr (NativeRustcVm.SameOutside.trans hwCs hw₅) hn (fun q hq ↦ ?_)
+    rintro ((hq' | hq') | hq')
+    · exact NativeRustcVm.Apart.not_inRange (hApart j hEnd).symm hn hoSub hq hq'
+    · exact (inRange_callee hc₄.sp h.st.2.1 h.st.1 hCoeffN hq').2
+        (Ring.inRange_le (h.in_frame hEnd hq) (by decide))
+    · exact NativeRustcVm.Apart.not_inRange (low_apart h hj hEnd)
+        hn (h.frame_nw.mono (by decide)) hq hq'
+  refine call_then hpc₅ htarget hpre₅ fun sr' hpc₆ hsp₆ ⟨hTarget, hWr, hsv₆⟩ ↦ ?_
+  rw [eDi₅, eSi₅, eDx₅, eCx₅, h.arr_sl hc₅.same, hKeep₅ 32 (by decide) (by decide),
+    hKeep₅ 224 (by decide) (by decide), hKeep₄ 32 (by decide) (by decide),
+    hKeep₄ 224 (by decide) (by decide), hF, hG] at hTarget
+  rw [eDi₅] at hWr
+  have hRr : ∀ q, (InRange (off (fb m) 8) 24 q ∨
+      InRange (stackBelow sr.data ringTargetStack) ringTargetStack q) →
+      InRange (stackBelow m ringSwitchStack) ringSwitchStack q := fun q hq ↦
+    hq.elim (fun hq ↦ Ring.frame_in h.st h.frame_le (h.in_frame (by decide) hq))
+      (Ring.callee_in h.st hc₅.sp hTargetN)
+  have hc₆ := hc₅.call hsv₆ hsp₆ hWr (fun q hq ↦ .inr (.inr (hRr q hq))) (fun j hj hlt ↦ by
+    rintro (hq | hq)
+    · exact not_frame_off h (by decide) hlt (.inr (by omega)) hq
+    · exact Ring.not_callee h.st hc₅.sp hTargetN hlt hq)
+  have ht₅ := ht₄'.frame (hm₅.kept hwf₅) (fun _ hq ↦ h.frame_misses (Ring.inRange_le hq (by decide))) hw₅
+  have ht₆ := ht₅.frame hsv₆.2 (fun q hq ↦ outputs_miss h (.inr (hRr q hq))) hWr
+  have eBx₆ : reg sr'.data .rbx = out m :=
+    (hsv₆.1 .rbx rfl).trans ((hm₅.regs .rbx _ hbx₅).trans (hb₄.saved hsv₄).o)
+  have hwf₆ := out_wf (ret := 0) h hc₆
+  refine exec_at (infix_of b6_in_code (by simp [b6]) hp) exit_b6 hwf₆ nofun
+    (hpc₆.trans (by rw [Nat.add_assoc]; rfl))
+    (match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc₆.frame.rsp_eval, known_ptr rfl eBx₆, trivial⟩
+      trivial trivial trivial) fun fin hm₆ hpc_fin ↦ ?_
+  obtain ⟨hepi, hmem, hw0, hw1, hw2⟩ := ok_b6
+  obtain ⟨hsv_fin, hsp_fin⟩ := hc₆.frame.epilogue hwf₆ hm₆ hepi
+  have hWfin : SameOutside sr'.data.dmem fin.data.dmem (InRange (out m) 24) :=
+    sameOutside_low hwf₆ hm₆ (r := 1) rfl (by decide) hmem
+  have ht_fin := ht₆.frame (hm₆.kept hwf₆)
+    (fun q hq ↦ outputs_miss h (.inl (Ring.inRange_le hq (by decide)))) hWfin
+  have hTfin : NativeRustcVm.EWAt fin.data.dmem (out m) (ringTarget (arr m (sl m) coeffCount) f g) := by
+    rw [← NativeRustcVm.ewOf_of_ewAt hTarget]
+    have hw := KeccakGkr.Match.ewAt_write (r := 1) (o := 0) (b := out m) hm₆ rfl (by decide)
+      (by simpa only [Nat.zero_add] using hw0) (by simpa only [Nat.zero_add] using hw1)
+      (by simpa only [Nat.zero_add] using hw2)
+    simp only [off_zero, Sym.eval, load_eq_wordOf, UInt64.ofBitVec_toBitVec] at hw
+    change NativeRustcVm.EWAt fin.data.dmem (out m)
+      ⟨NativeRustcVm.wordOf sr'.data.dmem (off (fb m) 8),
+        NativeRustcVm.wordOf sr'.data.dmem (off (fb m) 16),
+        NativeRustcVm.wordOf sr'.data.dmem (off (fb m) 24)⟩ at hw
+    simpa only [NativeRustcVm.ewOf, NativeRustcVm.addr_add_add] using hw
+  have hsz {xs : Array EW} {u v : TState} (hr : (sampleChallenges 8).run u = some (xs, v)) :
+      xs.size = 8 := NativeRustcVm.Transcript.pushes_size (by
+    rwa [← NativeRustcVm.Transcript.sampleChallenges_eq])
+  have hCoeffSize : (ringCoefficients f g).size = coeffCount := by
+    simpa [hsz hrf, hsz hrg, coeffCount] using ringCoefficients_size f.toList g
+  have hCfin : NativeRustcVm.EWsAt fin.data.dmem (off (out m) 24) (ringCoefficients f g).toList := by
+    apply ewsAt_keep (NativeRustcVm.SameOutside.trans (NativeRustcVm.SameOutside.trans hw₅ hWr) hWfin)
+    · rw [Array.length_toList, hCoeffSize]; decide
+    · rw [Array.length_toList, hCoeffSize]
+      intro q hq
+      rintro ((hq' | hq' | hq') | hq')
+      · exact NativeRustcVm.Apart.not_inRange
+          (apart_frame h.outOk.2.2.2.2.1 h.st.1 h.frame_le) hoN h.frame_nw
+          (inRange_of_off hoN (by decide) hq) (Ring.inRange_le hq' (by decide))
+      · exact NativeRustcVm.Apart.not_inRange
+          (apart_frame h.outOk.2.2.2.2.1 h.st.1 h.frame_le) hoN h.frame_nw
+          (inRange_of_off hoN (by decide) hq) (Ring.inRange_le (h.in_frame (by decide) hq') (by decide))
+      · exact NativeRustcVm.Apart.not_inRange h.outOk.2.2.2.2.1 hoN (noWrap_stackBelow h.st)
+          (inRange_of_off hoN (by decide) hq)
+          (Ring.inRange_le (Ring.callee_in h.st hc₅.sp hTargetN hq') (by omega))
+      · exact NativeRustcVm.Apart.not_inRange
+          (by unfold NativeRustcVm.Apart; rw [hOutAddr]; exact .inr le_rfl) hoSub
+          (hoN.mono (show 24 ≤ 1560 by decide)) hq hq'
+    · exact hCs
+  have hr := ringSwitch_some (s := arr m (sl m) coeffCount) hrf hrg
+  simp only [PcOk] at hpc_fin
+  exact .done _ ⟨hpc_fin.trans (hc₆.frame.load_ret h.st h.frame_le), hsp_fin,
+    ⟨_, _, _, hr, ⟨hTfin, hCoeffSize, hCfin⟩, ht_fin⟩,
+    NativeRustcVm.SameOutside.trans' hc₆.same
+      (NativeRustcVm.SameOutside.mono hWfin fun _ hq ↦ .inl (Ring.inRange_le hq (by decide))), hsv_fin⟩
+
+/-- `ring_switch` meets its exact, unconditional v8 contract. -/
+theorem ringSwitch_spec (hp : Placed code k)
+    (hmset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel)
+      (SampleChallengesPre a s) (SampleChallengesPost a s))
+    (hcoeff : Spec (Labels.label NativeRustcVmX64.Vm.RingCoefficients.entryLabel)
+      RingCoefficientsPre RingCoefficientsPost)
+    (htarget : Spec (Labels.label NativeRustcVmX64.Vm.RingTarget.entryLabel) RingTargetPre RingTargetPost)
+    (a : NativeRustcVm.Region) (s : TState) :
+    Spec (Labels.label NativeRustcVmX64.Vm.RingSwitch.entryLabel) (RingSwitchPre a s) (RingSwitchPost a s) := by
+  intro m hpre
+  have h := P.intro hpre
+  let E₀ := frameEnv m m 464 [(gotAddr "memset", 8)] (fun _ ↦ 0)
+    (Host.addrOf (k + b0Offset + b0.length)).toBitVec
+  have hG := h.got.1 "memset" (by simp)
+  have hwf₀ : E₀.WF := frame_wf ⟨h.frame_m (fun _ hp ↦ hp), h.frame_nw⟩
+    (fun x hx ↦ by rw [List.mem_singleton] at hx; subst x
+                   exact ⟨h.got.mapped (by simp), hG.2.1⟩)
+    (List.pairwise_pair.mpr (apart_frame hG.2.2.1 h.st.1 h.frame_le).symm)
+  have hm₀ : Match E₀ entryS m := by
+    apply Match.withKnownBytes
+    · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
+        ⟨by simp [Sym.eval, Env.base, gotAddr], trivial⟩
+    · intro i hi
+      simpa [E₀, Sym.eval, Env.base, frameEnv] using h.got.byte (by simp : "memset" ∈ _) hi
+  rw [hp.label NativeRustcVmX64.Vm.RingSwitch.entry_at]
+  refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hwf₀ (fun _ _ ↦ rfl) hm₀
+    fun st₀ hm₀' hpc₀ ↦ ?_
+  obtain ⟨hpro, hw₀, hdi₀, hsi₀, hdx₀, hbx₀, hr14₀, hr13₀, hr15₀, hbp₀⟩ := ok_b0
+  have hw₀' := sameOutside_low hwf₀ hm₀' (r := 0) rfl (show 464 ≤ 472 by decide) hw₀
+  have hc₀ : Ctx m 0 st₀.data := ⟨Frame.of_prologue Frame.entry hwf₀ hm₀' hpro slots_le slots_cs,
+    hw₀'.mono fun _ hq ↦ h.frame_ch hq⟩
+  have ht₀ := h.ts.frame hc₀.frame.kept (fun _ hq ↦ h.frame_misses hq) hw₀'
+  have hdi₀' := (hm₀'.regs .rdi _ hdi₀).trans (eval_ptr0 32)
+  have hdx₀' : reg st₀.data .rdx = 192#64 := hm₀'.regs .rdx _ hdx₀
+  have eBx₀ : reg st₀.data .rbx = out m := hm₀'.regs .rbx _ hbx₀
+  have e14₀ : reg st₀.data .r14 = sl m := hm₀'.regs .r14 _ hr14₀
+  have e13₀ : reg st₀.data .r13 = tr m := hm₀'.regs .r13 _ hr13₀
+  have e15₀ : reg st₀.data .r15 = off (fb m) 32 := (hm₀'.regs .r15 _ hr15₀).trans (eval_ptr0 32)
+  have eBp₀ : reg st₀.data .rbp = (Labels.label "memset").toBitVec := hm₀'.regs .rbp _ hbp₀
+  refine call_then hpc₀ hmset (memset_pre h hc₀ hdi₀' hdx₀' (by decide) (by decide))
+    fun st₁ hpc₁ hsp₁ hp₁ ↦ ?_
+  obtain ⟨hc₁, ht₁, hs₁⟩ := memset_after h hc₀ ht₀ hdi₀' hdx₀' (by decide) hsp₁ hp₁
+  have hwf₁ := bare_wf (ret := (Host.addrOf (k + b1Offset + b1.length)).toBitVec) h hc₁
+  refine exec_at (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hwf₁ (fun _ _ ↦ rfl)
+    (hpc₁.trans (by rw [Nat.add_assoc]; rfl))
+    (match_ofMachine ⟨rfl, trivial⟩ ⟨hc₁.frame.rsp_eval, (hs₁.1 .rbp rfl).trans eBp₀, trivial⟩
+      trivial trivial trivial) fun st₁' hm₁' hpc₁' ↦ ?_
+  obtain ⟨hB₁, hdi₁, hsi₁, hdx₁, hr12₁, hbx₁, hr14₁, hr13₁, hr15₁⟩ := ok_b1
+  obtain ⟨hc₁', hW₁⟩ := hc₁.of_block h hwf₁ hm₁' hB₁
+  have ht₁' := ht₁.frame (hm₁'.kept hwf₁)
+    (fun _ hq ↦ h.frame_misses (Ring.inRange_le hq (by decide))) hW₁
+  have hdi₁' := (hm₁'.regs .rdi _ hdi₁).trans (eval_ptr0 224)
+  have hdx₁' : reg st₁'.data .rdx = 192#64 := hm₁'.regs .rdx _ hdx₁
+  have hb₁' : Bases m st₁'.data :=
+    ⟨(hm₁'.regs .r13 _ hr13₁).trans ((hs₁.1 .r13 rfl).trans e13₀),
+     (hm₁'.regs .r14 _ hr14₁).trans ((hs₁.1 .r14 rfl).trans e14₀),
+     (hm₁'.regs .rbx _ hbx₁).trans ((hs₁.1 .rbx rfl).trans eBx₀),
+     (hm₁'.regs .r15 _ hr15₁).trans ((hs₁.1 .r15 rfl).trans e15₀),
+     (hm₁'.regs .r12 _ hr12₁).trans (eval_ptr0 224)⟩
+  refine call_then hpc₁' hmset (memset_pre h hc₁' hdi₁' hdx₁' (by decide) (by decide))
+    fun st₂ hpc₂ hsp₂ hp₂ ↦ ?_
+  obtain ⟨hc₂, ht₂, hs₂⟩ := memset_after h hc₁' ht₁' hdi₁' hdx₁' (by decide) hsp₂ hp₂
+  refine Eventually.bind (sample_at h hsc (infix_of b2_in_code (by simp [b2]) hp) exit_b2 ok_b2
+    (by decide) (by decide) hc₂ (hb₁'.saved hs₂) ht₂ |> start_at (hpc₂.trans (by rw [Nat.add_assoc]; rfl)))
+    fun sf ⟨hpcf, hcf, hbf, _, f, tf, hrf, htf, hF⟩ ↦ ?_
+  refine Eventually.bind (sample_at h hsc (infix_of b3_in_code (by simp [b3]) hp) exit_b3 ok_b3
+    (by decide) (by decide) hcf hbf htf |> start_at (hpcf.trans (by rw [Nat.add_assoc]; rfl)))
+    fun sg ⟨hpcg, hcg, hbg, hWg, g, tg, hrg, htg, hG⟩ ↦ ?_
+  exact finish h hp hcoeff htarget hpcg hcg hbg htg (keep_f h hWg hF) hG hrf hrg
 
 end
-
 end NativeRustcVmX64.Ring.Switch

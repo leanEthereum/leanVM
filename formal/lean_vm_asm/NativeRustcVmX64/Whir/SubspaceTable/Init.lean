@@ -6,10 +6,7 @@ public import NativeRustcVmX64.Code.Vm.Memset.Names
 /-!
 # `subspace_table`: from the entry to the layer (x86-64)
 
-`start`: `b0a` pushes the callee-saved registers and opens the 792-byte frame, `b0b` zeroes the
-layer (`memset`). `entry`: `b1` tests `μ < 32` (else `b5` stores `None`'s tag), `b2` spills the
-output; the layer's first `μ` words are set to `2^(i+1)`, eight at a time (`b6`, `b7`) then one
-at a time (`b9`, `b10`), to `Init μ` at `b11`.
+`start` saves the callee-saved registers, spills the output pointer and zeroes the layer.
 -/
 
 namespace NativeRustcVmX64.Whir.SubspaceTable
@@ -81,7 +78,7 @@ variable [Host] {k : Nat}
 theorem hb0 (hp : Placed code k) : b0a.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b0Offset) ∧
     b0b.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b0Offset + b0a.length) := by
   have h := b0_in_code.trans hp.1 (by simp [b0])
-  rw [← List.take_append_drop 8 b0] at h
+  rw [← List.take_append_drop 10 b0] at h
   exact h.append
 theorem hb1 (hp : Placed code k) : b1.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b1Offset) :=
   b1_in_code.trans hp.1 (by simp [b1])
@@ -99,17 +96,13 @@ theorem hb7 (hp : Placed code k) : b7.IsInfixAt Host.prog (k + NativeRustcVmX64.
   b7_in_code.trans hp.1 (by simp [b7])
 theorem hb8 (hp : Placed code k) : b8.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b8Offset) :=
   b8_in_code.trans hp.1 (by simp [b8])
-theorem hb9 (hp : Placed code k) : b9.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b9Offset) :=
-  b9_in_code.trans hp.1 (by simp [b9])
-theorem hb10 (hp : Placed code k) : b10.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b10Offset) :=
-  b10_in_code.trans hp.1 (by simp [b10])
 
 /-- **The prologue and `memset`**: at `b1`, the layer zeroed. -/
 theorem start (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b1Offset) ∧ Fr m0 s.data ∧
       WordsAt s.data.dmem (fbOf m0 + BitVec.ofNat 64 552) (initL 0) ∧
-      reg s.data .rbx = reg m0 .rdi ∧ reg s.data .r14 = reg m0 .rsi ∧
+      OutAt m0 s.data ∧ reg s.data .rbx = reg m0 .rsi ∧
       reg s.data .r15 = fbOf m0 + BitVec.ofNat 64 552) ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b0Offset)⟩ := by
   obtain ⟨hS, hout, hgot⟩ := hpre
   obtain ⟨hF, -, -, hle0⟩ := stack_le
@@ -121,11 +114,13 @@ theorem start (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
     fun _ h ↦ h
   refine exec_then (hb0 hp).1 run_b0a hwf0 (by intro l h; cases h) match_frame
     fun st1 hm1 hpc1 ↦ ?_
-  simp only [PcOk, show b0a.length = 8 from rfl] at hpc1
-  obtain ⟨hw0, hregs0, hmem0, hsp0, hargs0⟩ := after_eq run_b0a ▸ b0a_entry
+  simp only [PcOk, show b0a.length = 10 from rfl] at hpc1
+  obtain ⟨hw0, hregs0, hmem0, hsp0, hbx0, hout0⟩ := after_eq run_b0a ▸ b0a_entry
   have hfr1 : Fr m0 st1.data := Frame.of_entry hS hF hm1 hsp0 hw0 hregs0 hmem0
-  have harg : ∀ r ∈ [Reg64.rdi, .rsi], reg st1.data r = reg m0 r := fun r hr ↦
-    hm1.regs r (.reg r) (hargs0 r hr)
+  have hout1 : OutAt m0 st1.data := by
+    have hw := wordAt_of_write hm1 (r := 0) (o := 8) (v := .reg .rdi) rfl (by decide) hout0
+    rw [eval_reg, Env.ofMachine_regs] at hw
+    exact hw
   have hwf2 := hfr1.got_wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b1Offset)).toBitVec) hS hF hgot (by simp : "memset" ∈ _)
   have hm2start := hfr1.got_match (l := "memset") (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b1Offset)).toBitVec)
@@ -157,13 +152,22 @@ theorem start (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
     (fun m' ⟨_, _, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inr (.inl (by
       simp only [hrdi2, hrdx2] at h
       exact inRange_low_of hS hF (by omega) (by omega) h)))⟩)
-    fun st3 hpc3 hfr3 ⟨_, hset, _, hsv3⟩ ↦ .done _ ⟨hpc3, hfr3, ?_, ?_, ?_, ?_⟩
+    fun st3 hpc3 hfr3 ⟨_, hset, hso3, hsv3⟩ ↦ .done _ ⟨hpc3, hfr3, ?_, ?_, ?_, ?_⟩
   · simp only [hrdi2, hrdx2, hrsi2] at hset
     unfold WordsAt
     rw [zero_words]
     exact hset
-  · exact (hsv3.1 .rbx rfl).trans ((hm2.regs .rbx _ rfl).trans (harg .rdi (by simp)))
-  · exact (hsv3.1 .r14 rfl).trans ((hm2.regs .r14 _ rfl).trans (harg .rsi (by simp)))
+  · have hout2 : OutAt m0 st2.data :=
+      bytesAt_block hm2 hwf2 rfl (by rw [NativeRustcVm.length_wordBytes]; decide)
+        (fun w hw ↦ ⟨(hw2 w hw).1, .inl (hw2 w hw).2⟩) hout1
+    apply NativeRustcVm.BytesAt.of_sameOutside hout2 hso3
+    intro i hi hin
+    rw [NativeRustcVm.length_wordBytes] at hi
+    simp only [hrdi2, hrdx2] at hin
+    rw [addr_add, fbOf, inRange_fb_iff hS hF (by decide) (by decide) (by omega)] at hin
+    omega
+  · exact (hsv3.1 .rbx rfl).trans
+      ((hm2.regs .rbx (.reg .rbx) rfl).trans (hm1.regs .rbx (.reg .rsi) hbx0))
   · exact (hsv3.1 .r15 rfl).trans ((hm2.regs .r15 _ rfl).trans (gotEnv_ptr 552))
 
 end

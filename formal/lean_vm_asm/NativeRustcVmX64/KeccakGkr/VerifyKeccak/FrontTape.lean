@@ -5,7 +5,7 @@ public import NativeRustcVm.Transcript.Update
 
 /-! Read-only slices and local transcript outputs in the Keccak frame. -/
 
-namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.V6
+namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVmX64.KeccakGkr
 open NativeRustcVmX64.Layout.BuildFrame NativeVm.Model
@@ -42,11 +42,11 @@ theorem localOk (g : CallGeometry (s := s) m d a inst values n o) {j k : Nat}
   within_ok (g.localRegion hj hk hp).1 (g.parentOk List.mem_cons_self)
 
 omit [Labels] in
-theorem localBelowSlots (h : StackOk m verifyKeccakStack) {j k : Nat} (hk : j + k ≤ 2544) :
-    Within (fLocal m j k) (fLocal m 0 2544) := by
-  have hN : (frontBase m).toNat + 2600 ≤ 2 ^ 64 := frontNoWrap h
+theorem localBelowSlots (h : StackOk m verifyKeccakStack) {j k : Nat} (hk : j + k ≤ 3760) :
+    Within (fLocal m j k) (fLocal m 0 3760) := by
+  have hN : (frontBase m).toNat + 3816 ≤ 2 ^ 64 := frontNoWrap h
   change (off (frontBase m) 0).toNat ≤ (off (frontBase m) j).toNat ∧
-    (off (frontBase m) j).toNat + k ≤ (off (frontBase m) 0).toNat + 2544
+    (off (frontBase m) j).toNat + k ≤ (off (frontBase m) 0).toNat + 3760
   rw [off_zero, toNat_off (by omega)]
   exact ⟨by omega, by omega⟩
 
@@ -67,20 +67,10 @@ theorem tapeOut (g : CallGeometry (s := s) m d a inst values n o) {j k : Nat}
     within_apart hl (within_self a) (Areas.stack_read hA proof_mem),
     NativeRustcVm.Apart.symm ha, within_apart hl (within_self rcRegion) (Areas.stack_read hA rc_mem)⟩
 
-theorem tapeGot (g : CallGeometry (s := s) m d a inst values n o) :
-    GotAt d n [(reg m .rdi, tstateBytes), (a.addr, a.size), (rcAddr, 192)] ["memcpy"] := by
-  apply g.got [tRegion m, a, rcRegion]
-  intro r hr
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-  rcases hr with rfl | rfl | rfl
-  · exact ⟨_, .tail _ (List.mem_append_left _ transcript_mem), within_self _⟩
-  · exact ⟨_, .tail _ (List.mem_append_right _ proof_mem), within_self _⟩
-  · exact ⟨_, .tail _ (List.mem_append_right _ rc_mem), within_self _⟩
-
 theorem tapeOutGot (g : CallGeometry (s := s) m d a inst values n o) {j k : Nat}
     (hj : o + 8 ≤ j) (hk : j + k ≤ frameSize + 8) (hp : 0 < k) :
     GotAt d n [(reg m .rdi, tstateBytes), (a.addr, a.size), (off (frontBase m) j, k), (rcAddr, 192)] ["memcpy"] := by
-  apply g.got [tRegion m, a, fLocal m j k, rcRegion]
+  refine (g.got [tRegion m, a, fLocal m j k, rcRegion] ?_).symbols (by simp)
   intro r hr
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl | rfl | rfl
@@ -132,4 +122,4 @@ theorem readSlice {xs : Array EW} {d : MachineData} {p k : BitVec 64}
 
 end
 
-end NativeRustcVmX64.KeccakGkr.VerifyKeccak.V6
+end NativeRustcVmX64.KeccakGkr.VerifyKeccak

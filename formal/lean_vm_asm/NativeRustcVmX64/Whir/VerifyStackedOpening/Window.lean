@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcVmX64.Whir.VerifyStackedOpening.Ood
+public import NativeRustcVmX64.Whir.VerifyStackedOpening.OodState
 
 /-!
 # `verify_stacked_opening`: windows of the frame (x86-64)
@@ -8,7 +8,7 @@ public import NativeRustcVmX64.Whir.VerifyStackedOpening.Ood
 A window `[lo, lo + n)` of the frame (`win m0 lo`): its address as a number (`Parts.win_toNat`),
 readable and off a callee's stack in a state of the frame (`Ok.win_in`), apart from an area apart
 from the stack (`Parts.win_apart`) and from the outputs. The frame's words across a call writing
-a window and its stack (`FW.callWin`). The `BasisW`'s words at the frame's `104` (`basisW`); the
+a window and its stack (`FW.callWin`). The `BasisW`'s words at the frame's `288` (`basisW`); the
 levels copied (`levelsAt_copy`).
 -/
 
@@ -20,15 +20,15 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir NativeRustcVmX64.Vm.VerifySt
 @[expose] public section
 
 /-- The frame's byte `lo`. -/
-abbrev win (m0 : MachineData) (lo : Nat) : BitVec 64 := off (stackBelow m0 512) lo
+abbrev win (m0 : MachineData) (lo : Nat) : BitVec 64 := off (fb m0) lo
 
-/-- The `BasisW`'s words at the frame's `104` to `159`: the scales and their count, the layout, the
+/-- The `BasisW`'s words at the frame's `288` to `343`: the scales and their count, the layout, the
 ring switch's output, the Keccak output, the column claims, the out-of-domain claim. -/
 def basisW (m0 : MachineData) (layout : LayoutW) (cs : Array ColumnClaimW) : List (Nat × UInt64) :=
-  [(104, UInt64.ofBitVec (off (scA m0) 8)), (112, (cntOf layout cs).toUInt64),
-    (120, UInt64.ofBitVec (layA m0)), (128, UInt64.ofBitVec (reg m0 .rcx)),
-    (136, UInt64.ofBitVec (reg m0 .r8)), (144, UInt64.ofBitVec (clA m0)),
-    (152, UInt64.ofBitVec (oA m0))]
+  [(288, UInt64.ofBitVec (off (scA m0) 8)), (296, (cntOf layout cs).toUInt64),
+    (304, UInt64.ofBitVec (layA m0)), (312, UInt64.ofBitVec (reg m0 .rcx)),
+    (320, UInt64.ofBitVec (reg m0 .r8)), (328, UInt64.ofBitVec (clA m0)),
+    (336, UInt64.ofBitVec (oA m0))]
 
 end
 
@@ -64,47 +64,47 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {ta
 variable (h : Parts a s layout target coefficients point slices cs z value m0)
 include h
 
-theorem Parts.win_toNat {lo : Nat} (hlo : lo ≤ 520) :
-    (win m0 lo).toNat = (rspOf m0).toNat - 512 + lo := by
-  have hf : (stackBelow m0 512).toNat = (rspOf m0).toNat - 512 := h.fbn
+theorem Parts.win_toNat {lo : Nat} (hlo : lo ≤ 568) :
+    (win m0 lo).toNat = (rspOf m0).toNat - 560 + lo := by
+  have hf := h.fbn
   have hr := h.rsp
   rw [toNat_off (by omega)]
   omega
 
 /-- A window apart from an area apart from the stack. -/
-theorem Parts.win_apart {lo n : Nat} (hlo : lo + n ≤ 520) {x : BitVec 64} {l : Nat}
+theorem Parts.win_apart {lo n : Nat} (hlo : lo + n ≤ 568) {x : BitVec 64} {l : Nat}
     (hx : NativeRustcVm.Apart x l (stackBelow m0 verifyStackedOpeningStack)
       (verifyStackedOpeningStack + 8)) : NativeRustcVm.Apart (win m0 lo) n x l := by
   have hw := h.win_toNat (lo := lo) (by omega)
-  have hs : (stackBelow m0 verifyStackedOpeningStack).toNat = (rspOf m0).toNat - 12464 := h.sb
+  have hs := h.sb
   have hr := h.rsp
   unfold NativeRustcVm.Apart at hx ⊢
   rw [hs, stack_eq] at hx
   omega
 
 /-- A window apart from the `TState`. -/
-theorem Parts.win_t {lo n : Nat} (hlo : lo + n ≤ 520) :
+theorem Parts.win_t {lo n : Nat} (hlo : lo + n ≤ 568) :
     NativeRustcVm.Apart (win m0 lo) n (tA m0) tstateBytes :=
   h.win_apart hlo h.wt.2.2.2.1.1
 
 /-- A window apart from the `WhirW`. -/
-theorem Parts.win_p {lo n : Nat} (hlo : lo + n ≤ 520) :
+theorem Parts.win_p {lo n : Nat} (hlo : lo + n ≤ 568) :
     NativeRustcVm.Apart (win m0 lo) n (pA m0) whirBytes :=
   h.win_apart hlo h.po.1.2.2.2.2.1
 
 /-- A window, readable and off a callee's stack, in a state of the frame at a call. -/
 theorem Ok.win_in {st : MachineData} (hok : Ok m0 st 0) {lo n : Nat} (hlo : 8 ≤ lo)
-    (hn : lo + n ≤ 520) {N' : Nat} (hN' : 512 + N' ≤ verifyStackedOpeningStack) :
+    (hn : lo + n ≤ 568) {N' : Nat} (hN' : 560 + N' ≤ verifyStackedOpeningStack) :
     WhirIn st (win m0 lo) n N' := by
   have hw := h.win_toNat (lo := lo) (by omega)
   have hR := h.rsp
-  have hfb : (stackBelow m0 512).toNat = (rspOf m0).toNat - 512 := h.fbn
+  have hfb := h.fbn
   refine ⟨⟨mapped_off (hok.frame_ok h).1 hn, ?_⟩, ?_⟩
   · show (win m0 lo).toNat + n ≤ 2 ^ 64
     omega
   · show NativeRustcVm.Apart _ _ _ _
     rw [stack_eq] at hN'
-    have hsb : (stackBelow st N').toNat = (rspOf m0).toNat - 512 - N' := by
+    have hsb : (stackBelow st N').toNat = (rspOf m0).toNat - 560 - N' := by
       rw [stackBelow_toNat (by rw [Ok.sp hok, hfb]; omega), Ok.sp hok, hfb]
     unfold NativeRustcVm.Apart
     rw [hsb, hw]
@@ -112,16 +112,15 @@ theorem Ok.win_in {st : MachineData} (hok : Ok m0 st 0) {lo n : Nat} (hlo : 8 �
 
 /-- **The frame's words** across a call writing a window and its stack below the frame. -/
 theorem FW.callWin {st : MachineData} (hok : Ok m0 st 0) {d' : Mem 64} {N' lo n : Nat}
-    (hN' : 512 + N' ≤ verifyStackedOpeningStack) (hn : lo + n ≤ 520)
+    (hN' : 560 + N' ≤ verifyStackedOpeningStack) (hn : lo + n ≤ 568)
     (hso : NativeRustcVm.SameOutside st.dmem d'
       (fun q ↦ NativeRustcVm.InRange (win m0 lo) n q ∨
         NativeRustcVm.InRange (stackBelow st N') N' q))
     {L : List (Nat × UInt64)} (hL : FW st.dmem m0 L)
-    (hmiss : ∀ p ∈ L, p.1 + 8 ≤ lo ∨ lo + n ≤ p.1) (hle : ∀ p ∈ L, p.1 + 8 ≤ 520) :
+    (hmiss : ∀ p ∈ L, p.1 + 8 ≤ lo ∨ lo + n ≤ p.1) (hle : ∀ p ∈ L, p.1 + 8 ≤ 568) :
     FW d' m0 L := fun p hp ↦ by
   have hR := h.rsp
-  have hfb : (stackBelow m0 512).toNat = (rspOf m0).toNat - 512 := h.fbn
-  have hfb' : (fb m0).toNat = (rspOf m0).toNat - 512 := h.fbn
+  have hfb := h.fbn
   have hle' := hle p hp
   have hm := hmiss p hp
   refine NativeRustcVm.BytesAt.of_sameOutside (hL p hp) hso fun i hi hq ↦ ?_

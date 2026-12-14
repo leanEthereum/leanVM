@@ -14,21 +14,21 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.FirstClaim NativeRust
 
 @[expose] public section
 
-/-- The call slot is at offset zero; the entry RSP is at offset 896. -/
+/-- The call slot is at offset zero; the entry RSP is at offset 1328. -/
 def slots : Slots :=
-  [(888, .rbp), (880, .r15), (872, .r14), (864, .r13), (856, .r12), (848, .rbx)]
+  [(1320, .rbp), (1312, .r15), (1304, .r14), (1296, .r13), (1288, .r12), (1280, .rbx)]
 
-/-- The four argument words above the caller's return address. -/
+/-- The two argument words above the caller's return address. -/
 def argAliases : List (Sym × Nat × Int) :=
-  [(.ptr 0 904, 1, 0), (.ptr 0 912, 1, 8), (.ptr 0 920, 1, 16), (.ptr 0 928, 1, 24)]
+  [(.ptr 0 1336, 1, 0), (.ptr 0 1344, 1, 8)]
 
-def entryS : SState := init [904, 32] [(.rsp, .ptr 0 896)] [] [] argAliases
+def entryS : SState := init [1336, 16] [(.rsp, .ptr 0 1328)] [] [] argAliases
 
-def callS : SState := init [904, 32] [(.rsp, .ptr 0 8)] [] [] argAliases
+def callS : SState := init [1336, 16] [(.rsp, .ptr 0 8)] [] [] argAliases
 
-/-- The current group of five weights is region 2. -/
-def zeroS : SState := init [904, 32, 80] [(.rsp, .ptr 0 8)] [] []
-  [(.bin .add .W64 (.reg .rdx) (.reg .rax), 2, 72)]
+/-- The current group of ten weights is region 2. -/
+def zeroS : SState := init [1336, 16, 240] [(.rsp, .ptr 0 8)] [] []
+  [(.bin .add .W64 (.reg .rdi) (.reg .rax), 2, 0)]
 
 /-- Registers holding their atoms. -/
 def atoms (S : SState) (rs : List Reg64) : Bool := rs.all fun r ↦ S.reg r == some (.reg r)
@@ -58,36 +58,36 @@ public section
 
 /-- Prologue spills, in increasing frame order. -/
 @[expose] def spills : List (Nat × Reg64) :=
-  [(16, .rdi), (32, .rcx), (40, .rsi), (48, .r9), (56, .rdx), (64, .r8)]
+  [(16, .rdi), (56, .rcx), (64, .rsi), (72, .rdx), (96, .r9), (104, .r8)]
 
-theorem spills_fit : ∀ p ∈ spills, p.1 + 8 ≤ 904 := by decide
+theorem spills_fit : ∀ p ∈ spills, p.1 + 8 ≤ 1336 := by decide
 
-theorem ok_b0 : ProOk 896 8 slots (after b0 entryS) = true ∧
-    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 896) ∧
+theorem ok_b0 : ProOk 1328 8 slots (after b0 entryS) = true ∧
+    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 1328) ∧
     (∀ p ∈ spills, ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
-    (after b0 entryS).reg .rdx = some (.load 1 24 8) ∧
-    (after b0 entryS).reg .rax = some (.lit 72) := by
+    (after b0 entryS).reg .rdi = some (.load 1 8 8) ∧
+    (after b0 entryS).reg .rax = some (.lit 0) := by
   rw [after_eq e0]; decide +kernel
 
 theorem exit_b0 : exec b0 entryS = some (after b0 entryS, .fall) := e0.trans (by rw [after_eq e0])
 
-/-- Advance the zeroing cursor by 80 bytes. -/
-@[expose] def nextZero : Sym := .bin .add .W64 (.lit 80) (.reg .rax)
+/-- Advance the zeroing cursor by 240 bytes. -/
+@[expose] def nextZero : Sym := .bin .add .W64 (.lit 240) (.reg .rax)
 
-theorem ok_b1 : MidOk 896 8 slots (after b1 zeroS) = true ∧
-    withinR (after b1 zeroS) 2 0 80 = true ∧ zerosR (after b1 zeroS) 2 0 10 = true ∧
-    (after b1 zeroS).reg .rax = some nextZero ∧ atoms (after b1 zeroS) [.rdx] = true := by
+theorem ok_b1 : MidOk 1328 8 slots (after b1 zeroS) = true ∧
+    withinR (after b1 zeroS) 2 0 240 = true ∧ zerosR (after b1 zeroS) 2 0 30 = true ∧
+    (after b1 zeroS).reg .rax = some nextZero ∧ atoms (after b1 zeroS) [.rdi] = true := by
   rw [after_eq e1]; decide +kernel
 
 theorem exit_b1 : exec b1 zeroS = some (after b1 zeroS,
-    .cond (SBool.cmp .eq .W64 nextZero (.lit 25672)).not label_1) :=
+    .cond (SBool.cmp .eq .W64 nextZero (.lit 38400)).not label_1) :=
   e1.trans (by rw [after_eq e1]; rfl)
 
-theorem ok_b2 : MidOk 896 8 slots (after b2 callS) = true ∧ (after b2 callS).mem = [] ∧
-    (after b2 callS).reg .rcx = some (.lit 0) ∧ atoms (after b2 callS) [.rdx] = true := by
+theorem ok_b2 : MidOk 1328 8 slots (after b2 callS) = true ∧ (after b2 callS).mem = [] ∧
+    (after b2 callS).reg .rax = some (.lit 0) ∧ atoms (after b2 callS) [.rdi] = true := by
   rw [after_eq e2]; decide +kernel
 
-theorem exit_b2 : exec b2 callS = some (after b2 callS, .jump label_3) := e2.trans (by rw [after_eq e2])
+theorem exit_b2 : exec b2 callS = some (after b2 callS, .jump label_16) := e2.trans (by rw [after_eq e2])
 
 end
 

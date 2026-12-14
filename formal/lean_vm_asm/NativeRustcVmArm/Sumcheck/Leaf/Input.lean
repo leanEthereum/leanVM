@@ -41,16 +41,16 @@ theorem input {q : BitVec 64} (h : Keccak256WordsLeafPre a q r m) : ∃ P, Input
   exact ⟨P, ⟨⟨q, ha⟩, hP, hsz, hb, hi, hapA, hapR, hnA, hnR, hk⟩⟩
 
 omit [Labels] in
-theorem Input.len (g : Input m a r P) : r.bytes.length ≤ 117760 := by
+theorem Input.len (g : Input m a r P) : r.bytes.length ≤ 115712 := by
   obtain ⟨_, hr⟩ := g.ra
   have hw : r.zeros + r.row ≤ 64 := hr.width_le
-  have hn : r.positions.size ≤ 230 := by
+  have hn : r.positions.size ≤ 226 := by
     have := hr.positions.1
     rwa [Array.length_toList] at this
   rw [hr.bytes_len]
-  calc 8 * r.row * r.positions.size ≤ 8 * 64 * 230 :=
+  calc 8 * r.row * r.positions.size ≤ 8 * 64 * 226 :=
         Nat.mul_le_mul (Nat.mul_le_mul_left 8 (by omega)) hn
-    _ = 117760 := rfl
+    _ = 115712 := rfl
 
 omit [Labels] in
 theorem Input.ends (g : Input m a r P) :

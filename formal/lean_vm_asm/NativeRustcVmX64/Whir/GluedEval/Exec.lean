@@ -5,19 +5,7 @@ public import NativeRustcVmX64.Code.Vm.GluedEval
 public meta import NativeRustcVmX64.Code.Vm.GluedEval
 public meta import NativeRustcVmX64.Whir.MathFrame
 
-/-!
-# `glued_eval`'s blocks, run by the symbolic executor (x86-64)
-
-Region 0 is the 32 bytes below the entry's RSP and the return address (`push rbx` at offset 24,
-then either the two stack arguments of `induced_weight` at 8, 16 and its return address at 0, or
-`eq_eval`'s return address at 16); region 1 the glued claim (RSI, 6064 bytes).
-- `entryS` (`b0`: push RBX, test the kind), then `b1` (kind `≠ 0`: `induced_weight`'s arguments,
-  the point's slice pushed, the call) or `b3` (kind `0`: `eq_eval`'s arguments, the call);
-- `Field.midS 32` (`b2`, after `induced_weight`): drop the stack arguments, pop RBX, return
-  (`slots32`: RBX at 24 of the 32 bytes);
-- `stS` (`b4a`, after `eq_eval`): region 0 the `Option<EW>` RBX points to, `Some` stored;
-  `Field.midS 16` (`b4b`): pop RBX, return (`slots16`: RBX at 8 of the 16 bytes).
--/
+/-! Symbolic blocks of `glued_eval`: one frame for the equality, induced and scaled terms. -/
 
 namespace NativeRustcVmX64.Whir.GluedEval
 
@@ -26,74 +14,64 @@ open NativeRustcVmX64.Arrays (keepsRegs freeRegs restores)
 
 @[expose] public section
 
-/-- At the entry: the frame, the glued claim. -/
-def entryS : SState := init [40, 6064] [(.rsp, .ptr 0 32), (.rsi, .ptr 1 0)]
-/-- After `eq_eval`: the output RBX points to. -/
-def stS : SState := init [24] [(.rbx, .ptr 0 0)]
+abbrev F : Nat := 208
 
-/-- The stores of `Some`. -/
-def b4a : List Directive := b4.take 3
-/-- The epilogue after `eq_eval`. -/
-def b4b : List Directive := b4.drop 3
+def slots : List (Nat × Reg64) :=
+  [(200, .rbp), (192, .r15), (184, .r14), (176, .r13), (168, .r12), (160, .rbx)]
 
-/-- RBX's slot among the 32 bytes below the entry's RSP. -/
-def slots32 : List (Nat × Reg64) := [(24, .rbx)]
-/-- RBX's slot among the 16 bytes below the entry's RSP. -/
-def slots16 : List (Nat × Reg64) := [(8, .rbx)]
+def b0a : List Directive := b0.take 8
+def b0b : List Directive := b0.drop 8
+def b8a : List Directive := b8.take 2
+def b8b : List Directive := b8.drop 2
 
-/-- The callee-saved registers but RBX. -/
-def others : List Reg64 := [.rbp, .r12, .r13, .r14, .r15]
+def eqS : SState := init [216, 2576] [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0)]
+def argS : SState := init [216, 2576] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]
+def outS : SState := init [216, 32] [(.rsp, .ptr 0 8)] [] [] [(.load 0 24 8, 1, 0)]
+def tagS : SState := init [32] [(.rcx, .ptr 0 0)]
 
 end
 
 set_option Elab.async false
 
-sym_block run_b0 := exec b0 entryS
-sym_block run_b1 := exec b1 (after b0 entryS)
-sym_block run_b2 := exec b2 (midS 32)
-sym_block run_b3 := exec b3 (after b0 entryS)
-sym_block run_b4a := exec b4a stS
-sym_block run_b4b := exec b4b (midS 16)
+sym_block run_b0a := exec b0a (frameS F)
+sym_block run_b0b := exec b0b eqS
+sym_block run_b1 := exec b1 argS
+sym_block run_b2 := exec b2 (midS F)
+sym_block run_b3 := exec b3 (midS F)
+sym_block run_b4 := exec b4 (midS F)
+sym_block run_b5 := exec b5 (midS F)
+sym_block run_b6 := exec b6 outS
+sym_block run_b8a := exec b8a tagS
+sym_block run_b8b := exec b8b (midS F)
 
-public theorem b1_facts : (∀ w ∈ (after b1 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 32) ∧
-    (∀ i < 8, findWrite 0 (24 + i) (after b1 (after b0 entryS)).mem = some (.reg .rbx, i)) ∧
-    (∀ i < 8, findWrite 0 (8 + i) (after b1 (after b0 entryS)).mem = some (.reg .rdx, i)) ∧
-    (∀ i < 8, findWrite 0 (16 + i) (after b1 (after b0 entryS)).mem = some (.reg .rcx, i)) ∧
-    (∀ r ∈ others, (after b1 (after b0 entryS)).reg r = some (.reg r)) ∧
-    (after b1 (after b0 entryS)).reg .rdi = some (.reg .rdi) ∧
-    (after b1 (after b0 entryS)).reg .rsp = some (.ptr 0 0) := by
+public theorem entry_facts :
+    (∀ p ∈ slots, p.1 + 8 ≤ F ∧ ∀ i < 8,
+      findWrite 0 (p.1 + i) (after b0a (frameS F)).mem = some (.reg p.2, i)) ∧
+    (∀ w ∈ (after b0a (frameS F)).mem, w.r = 0 ∧ w.off + w.n ≤ F) ∧
+    (after b0a (frameS F)).reg .rsp = some (.ptr 0 8) ∧
+    (∀ r ∈ [Reg64.rdi, .rsi, .rdx, .rcx], (after b0a (frameS F)).reg r = some (.reg r)) := by
   decide +kernel
 
-public theorem b3_facts : (∀ w ∈ (after b3 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 32) ∧
-    (∀ i < 8, findWrite 0 (24 + i) (after b3 (after b0 entryS)).mem = some (.reg .rbx, i)) ∧
-    (∀ r ∈ others, (after b3 (after b0 entryS)).reg r = some (.reg r)) ∧
-    (after b3 (after b0 entryS)).reg .rdx = some (.reg .rdx) ∧
-    (after b3 (after b0 entryS)).reg .rcx = some (.reg .rcx) ∧
-    (after b3 (after b0 entryS)).reg .rbx = some (.reg .rdi) ∧
-    (after b3 (after b0 entryS)).reg .rsp = some (.ptr 0 16) := by
-  decide +kernel
+public theorem freeRegs_nil : freeRegs slots = [] := by decide
+public theorem slots_ok : ∀ q ∈ slots, 160 ≤ q.1 ∧ q.1 + 8 ≤ F := by decide
 
-public theorem b2_restores : restores slots32 32 (after b2 (midS 32)) = true ∧
-    (after b2 (midS 32)).mem = [] := by
-  decide +kernel
+@[expose] public def CallFoot (s t : SState) : Prop :=
+  keepsRegs s t (freeRegs slots) = true ∧ t.reg .rsp = some (.ptr 0 0) ∧
+    ∀ w ∈ t.mem, w.r = 0 ∧ w.off + w.n ≤ 160
 
-public theorem b4a_facts : keepsRegs stS (after b4a stS) (.rsp :: freeRegs slots16) = true ∧
-    (∀ w ∈ (after b4a stS).mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
-    (∀ i < 8, findWrite 0 (0 + i) (after b4a stS).mem = some (.lit 1, i)) ∧
-    (∀ i < 8, findWrite 0 (8 + i) (after b4a stS).mem = some (.reg .rax, i)) ∧
-    (∀ i < 8, findWrite 0 (8 + 8 + i) (after b4a stS).mem = some (.reg .rdx, i)) := by
-  decide +kernel
+public theorem b0b_foot : CallFoot eqS (after b0b eqS) := by unfold CallFoot; decide +kernel
+public theorem b1_foot : CallFoot argS (after b1 argS) := by unfold CallFoot; decide +kernel
+public theorem b3_foot : CallFoot (midS F) (after b3 (midS F)) := by unfold CallFoot; decide +kernel
+public theorem b4_foot : CallFoot (midS F) (after b4 (midS F)) := by unfold CallFoot; decide +kernel
+public theorem b5_foot : CallFoot (midS F) (after b5 (midS F)) := by unfold CallFoot; decide +kernel
 
-public theorem b4b_restores : restores slots16 16 (after b4b (midS 16)) = true ∧
-    (after b4b (midS 16)).mem = [] := by
-  decide +kernel
+public theorem b6_foot : keepsRegs outS (after b6 outS) (.rsp :: freeRegs slots) = true ∧
+    ∀ w ∈ (after b6 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 32 := by decide +kernel
 
-public theorem others_spec : ∀ r, calleeSaved r = true → r ∉ slots32.map (·.2) → r ∈ others := by
-  intro r h h'
-  cases r <;> simp_all [others, calleeSaved, slots32]
+public theorem b8a_foot : keepsRegs tagS (after b8a tagS) (.rsp :: freeRegs slots) = true ∧
+    ∀ w ∈ (after b8a tagS).mem, w.r = 0 ∧ w.off + w.n ≤ 32 := by decide +kernel
 
-public theorem others_spec16 : ∀ r, calleeSaved r = true → r ∉ slots16.map (·.2) → r ∈ others := by
-  intro r h h'
-  cases r <;> simp_all [others, calleeSaved, slots16]
+public theorem b8b_restores : restores slots F (after b8b (midS F)) = true ∧
+    (after b8b (midS F)).mem = [] := by decide +kernel
 
 end NativeRustcVmX64.Whir.GluedEval

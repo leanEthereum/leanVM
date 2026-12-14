@@ -5,20 +5,20 @@ use crate::data::{COUNT_BLOCKS, PULL_BLOCKS, PUSH_BLOCKS, TABLES};
 use crate::field::{EW, GEN, ONE, ZERO, dot, eq_kernel, gpow, index_mle, padding_weight};
 use crate::gkr::{BUS_POINT_CAP, GkrStateW, N_TREES, verify_gkr_grand_products};
 use crate::layout::{
-    BUS_BITS, BYTECODE_FINAL_COUNTERS, Block, FormBuf, LayoutW, MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS, N_TABLES,
-    Placement, eq_above, evaluate, form_terms, stack_offsets, tuple_forms,
+    BUS_BITS, BYTECODE_FINAL_COUNTERS, Block, FormBuf, LayoutW, MAX_LOG_STACK, MEMORY_0, MEMORY_1, MEMORY_2,
+    MEMORY_FINAL_COUNTERS, N_TABLES, Placement, eq_above, evaluate, form_terms, stack_offsets, tuple_forms,
 };
 use crate::stack::{ClaimsW, push_claim};
-use crate::transcript::{TState, grinding_bits, require};
+use crate::transcript::{TState, require};
 
 /// The most table blocks on a side, the push side's.
 const MAX_BLOCKS: usize = PUSH_BLOCKS.len();
 
-// Each block has at most 2^30 rows, including the framework's three blocks.
+// Each push block is the size of a committed column; their total fits in the stack.
 const _: () = {
     assert!(PULL_BLOCKS.len() <= MAX_BLOCKS && COUNT_BLOCKS.len() <= MAX_BLOCKS);
     assert!(3 + MAX_BLOCKS <= crate::layout::MAX_SIZES);
-    assert!(31 + (3 + MAX_BLOCKS - 1).ilog2() as usize <= BUS_POINT_CAP);
+    assert!(MAX_LOG_STACK <= BUS_POINT_CAP);
 };
 
 /// `BusLayoutW`: a side's depth, the framework blocks' placements, the table blocks'.
@@ -62,20 +62,23 @@ pub struct BusW {
     pub totals: [EW; N_TREES],
     pub bytecode_point: Buf<EW, { BUS_POINT_CAP + BUS_BITS }>,
     pub bytecode_value: EW,
+    /// Reused to assemble one block's form before adding it to the table's form.
+    scratch: FormBuf,
 }
 
-/// `sepStateW`, `sepMemW`.
+/// Domain separators for the three framework tuples.
 const SEP_STATE: EW = ONE;
 const SEP_MEM: EW = GEN;
+const SEP_BYTECODE: EW = EW::new(4, 0, 0);
 
 /// `fingerprints`: the boundary state's, the memory cell's and the bytecode tuple's.
 #[allow(clippy::too_many_arguments)]
 #[inline(never)]
 fn fingerprints(
     weights: &[EW],
-    memory: &[EW; 2],
-    memory_low: &[EW],
-    bytecode_low: &[EW],
+    memory: &[EW; 3],
+    memory_index: &EW,
+    bytecode_index: &EW,
     bytecode_share: EW,
     pc: EW,
     memory_count: EW,
@@ -83,9 +86,9 @@ fn fingerprints(
 ) -> [EW; 3] {
     let w = |n: usize| weights.get(..n).unwrap_or(weights);
     [
-        dot(w(3), &[SEP_STATE, pc, gpow(0)]),
-        dot(w(5), &[SEP_MEM, index_mle(memory_low), memory_count, memory[0], memory[1]]),
-        dot(w(3), &[gpow(2), index_mle(bytecode_low), bytecode_count]) + bytecode_share,
+        dot(w(3), &[SEP_STATE, pc, ONE]),
+        dot(w(6), &[SEP_MEM, *memory_index, memory_count, memory[0], memory[1], memory[2]]),
+        dot(w(3), &[SEP_BYTECODE, *bytecode_index, bytecode_count]) + bytecode_share,
     ]
 }
 
@@ -104,6 +107,7 @@ fn block_form(block: &Block, side_weights: &[EW], side_beta: EW, form: &mut Form
 #[inline(never)]
 fn accumulate_side(
     forms: &mut [[FormBuf; 3]; N_TABLES],
+    form: &mut FormBuf,
     side: usize,
     blocks: &[Block],
     layout: &LayoutW,
@@ -124,11 +128,10 @@ fn accumulate_side(
         ones_padding = ones_padding + eq_above(p, point);
     }
     let mut padding_rows = ZERO;
-    let mut form = FormBuf { len: 0, terms: [crate::layout::TermW { degree: 0, cols: [0, 0], coeff: ZERO }; crate::layout::FORM_CAP] };
     for (&p, block) in side_layout.tables.as_slice().iter().zip(blocks) {
         let selector = eq_above(p, point);
         ones_padding = ones_padding + selector;
-        block_form(block, side_weights, side_beta, &mut form)?;
+        block_form(block, side_weights, side_beta, form)?;
         let padding = TABLES.get(block.owner)?.padding();
         forms.get_mut(block.owner)?.get_mut(side)?.add_scaled(form.terms(), selector)?;
         let (log_rows, rows) = layout.block_rows(block.owner);
@@ -165,7 +168,7 @@ fn bytecode_share(
     Some((share, n, value))
 }
 
-/// **Phase 3** (`verifyBusBalance`): the bus's result into `bus`, its four column claims appended
+/// **Phase 3** (`verifyBusBalance`): the bus's result into `bus`, its five column claims appended
 /// to `claims`.
 #[inline(never)]
 pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, claims: &mut ClaimsW) -> Option<()> {
@@ -173,8 +176,6 @@ pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, clai
     let push_layout = bus_layout(&framework_log_rows, &PUSH_BLOCKS, layout)?;
     let pull_layout = bus_layout(&framework_log_rows, &PULL_BLOCKS, layout)?;
     let count_layout = bus_layout(&[], &COUNT_BLOCKS, layout)?;
-    require(push_layout.depth < 64)?;
-    t.grind(grinding_bits(1u64 << push_layout.depth))?;
     let mut weights = [ZERO; 1 << BUS_BITS];
     t.sample_challenges(&mut weights);
     let beta = t.sample_challenge();
@@ -184,21 +185,24 @@ pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, clai
     let point = gkr.point.as_slice();
     let memory_low = point.get(..layout.log_memory).unwrap_or(point);
     let bytecode_low = point.get(..layout.log_bytecode).unwrap_or(point);
-    let mut memory = [ZERO; 2];
+    let mut memory = [ZERO; 3];
     t.read_scalars(&mut memory)?;
     let memory_final = t.read_scalar()?;
     let bytecode_final = t.read_scalar()?;
     claims.clear();
     push_claim(claims, MEMORY_0, memory_low, memory[0])?;
     push_claim(claims, MEMORY_1, memory_low, memory[1])?;
+    push_claim(claims, MEMORY_2, memory_low, memory[2])?;
     push_claim(claims, MEMORY_FINAL_COUNTERS, memory_low, memory_final)?;
     push_claim(claims, BYTECODE_FINAL_COUNTERS, bytecode_low, bytecode_final)?;
     let mut bytecode_point = [ZERO; BUS_POINT_CAP + BUS_BITS];
     let (share, n, value) = bytecode_share(t, &weights, bytecode_low, &mut bytecode_point)?;
     bus.bytecode_point.set(bytecode_point.get(..n)?)?;
     bus.bytecode_value = value;
+    let memory_index = index_mle(memory_low);
+    let bytecode_index = index_mle(bytecode_low);
     let fp = |pc, memory_count, bytecode_count| {
-        fingerprints(&weights, &memory, memory_low, bytecode_low, share, pc, memory_count, bytecode_count)
+        fingerprints(&weights, &memory, &memory_index, &bytecode_index, share, pc, memory_count, bytecode_count)
     };
     let pc_final = gpow((1u64 << layout.log_bytecode) - 1);
     for row in bus.forms.iter_mut() {
@@ -208,10 +212,11 @@ pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, clai
     }
     let tree = gkr.values;
     let total0 = accumulate_side(
-        &mut bus.forms, 0, &PUSH_BLOCKS, layout, &push_layout, &fp(gpow(0), ONE, ONE), &weights, beta, point, tree[0],
+        &mut bus.forms, &mut bus.scratch, 0, &PUSH_BLOCKS, layout, &push_layout, &fp(ONE, ONE, ONE), &weights, beta, point, tree[0],
     )?;
     let total1 = accumulate_side(
         &mut bus.forms,
+        &mut bus.scratch,
         1,
         &PULL_BLOCKS,
         layout,
@@ -222,7 +227,9 @@ pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, clai
         point,
         tree[1],
     )?;
-    let total2 = accumulate_side(&mut bus.forms, 2, &COUNT_BLOCKS, layout, &count_layout, &[], &[ONE], ZERO, point, tree[2])?;
+    let total2 = accumulate_side(
+        &mut bus.forms, &mut bus.scratch, 2, &COUNT_BLOCKS, layout, &count_layout, &[], &[ONE], ZERO, point, tree[2],
+    )?;
     bus.point.set(point)?;
     bus.totals = [total0, total1, total2];
     Some(())

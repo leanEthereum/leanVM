@@ -1,19 +1,11 @@
 module
 
-public import NativeRustcVmArm.Field.Frame
 public import NativeRustcVmArm.Arrays.Common
 public meta import NativeRustcVmArm.Arrays.Common
 public import NativeRustcVmArm.Code.Vm.ScaledMul
 public meta import NativeRustcVmArm.Code.Vm.ScaledMul
 
-/-!
-# `Scaled::mul`'s block, run by the symbolic executor (AArch64)
-
-`Scaled::mul` is one straight-line block (`b0`), a leaf: region 0 the tables at X0. Each of its 44
-loads reads table `t` at a window of `a`'s limb (`idxS`, bounded by `64`, `bnds`) times 16. rustc
-reorders the `eor`s: X0 and X1 are trees of `eor`s whose leaves (`leaves`) are a permutation of the
-loads of limb `0`, `1` of each table's entry (`expL`).
--/
+/-! Symbolic blocks of `Scaled::mul`: load the argument, accumulate a window, store the result. -/
 
 namespace NativeRustcVmArm.Field.ScaledMul
 
@@ -23,39 +15,79 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- Window `j` of the limb in `r`, as rustc extracts it. -/
-def idxS (r : XReg) : Nat → Sym
-  | 0 => .bin .and .W64 (.reg r) (.lit 63)
-  | j => .un (.ubfm (6 * j) (min (6 * j + 5) 63)) .W64 (.reg r)
+abbrev entryS : SState := init [(24, false)] .sp [(.X2, .ptr 0 0)]
 
-/-- The windows' bounds. -/
-def bnds : List (Sym × Nat) :=
-  (List.range 11).flatMap fun j ↦ [(idxS .X1 j, 64), (idxS .X2 j, 64)]
+/-- The window read from one argument limb. -/
+def idx (r : XReg) : Sym := .bin .and .W64 (.bin .lsrv .W64 (.reg r) (.reg .X8)) (.lit 63)
 
-/-- Region 0 the tables at X0, the windows bounded. -/
-def startS : SState := init [(22528, false)] .sp [(.X0, .ptr 0 0)] [] bnds
+/-- The `umaddl` computes the entry displacement from the current first-limb table. -/
+def indexed (r : XReg) : Sym := .bin .add .W64
+  (.bin .mul .W64 (.un .trunc .W32 (idx r)) (.lit 24)) (.reg .X1)
 
-/-- Limb `h / 8` of entry `idxS r j` of table `t`. -/
-def entS (r : XReg) (h t j : Nat) : Sym :=
-  .loadx 0 (1024 * t + h) (.un (.shift .LSL 4) .W64 (idxS r j)) 8
+/-- The three regions are the three individual entries selected by this iteration. -/
+def loopS : SState := init [(24, false), (24, false), (24, false)] .sp
+  [(.X12, .lit 24), (.X13, .lit 16896)] [] []
+  [(indexed .X10, 0, 0), (indexed .X11, 1, -16896), (indexed .X9, 2, -33792)]
 
-/-- The loads of limb `h / 8`, window by window. -/
-def expL (h : Nat) : List Sym :=
-  (List.range 11).flatMap fun j ↦ [entS .X1 h j j, entS .X2 h (11 + j) j]
+abbrev storeS : SState := init [(24, false)] .sp [(.X0, .ptr 0 0)]
 
-/-- The leaves of a tree of 64-bit `eor`s. -/
-def leaves : Sym → List Sym
-  | .bin .eor .W64 a b => leaves a ++ leaves b
-  | s => [s]
+/-- The next window's bit shift. -/
+def nextShift : Sym := .bin .add .W64 (.reg .X8) (.lit 6)
+
+abbrev more : SBool := .not (.cmp .eq .W64 nextShift (.lit 66))
+
+/-- The three selected entries added to the accumulator, for a single output limb. -/
+def accum (r : XReg) (off : Nat) : Sym :=
+  .bin .eor .W64 (.bin .eor .W64 (.bin .eor .W64 (.load 0 off 8) (.reg r))
+    (.load 1 off 8)) (.load 2 off 8)
 
 end
 
-sym_block run_b0 := exec b0 startS
+sym_block run_entry := exec b0 entryS
+sym_block run_loop := exec b1 loopS
+sym_block run_store := exec b2 storeS
 
-public theorem facts : (after b0 startS).mem = [] ∧ keeps startS (after b0 startS) = true ∧
-    (after b0 startS).reg .X30 = some (.reg .X30) ∧
-    ((after b0 startS).reg .X0).map (fun v ↦ (leaves v).isPerm (expL 0)) = some true ∧
-    ((after b0 startS).reg .X1).map (fun v ↦ (leaves v).isPerm (expL 8)) = some true := by
-  decide +kernel
+public theorem entry_run : exec b0 entryS = some (after b0 entryS, .fall) := by
+  rw [after_eq run_entry, run_entry]
+
+public theorem loop_run : exec b1 loopS = some (after b1 loopS, .cond more label_1) := by
+  rw [after_eq run_loop, run_loop]
+  rfl
+
+public theorem store_run : exec b2 storeS = some (after b2 storeS, .ret) := by
+  rw [after_eq run_store, run_store]
+
+public theorem entry_facts :
+    (after b0 entryS).mem = [] ∧ keeps entryS (after b0 entryS) = true ∧
+    (after b0 entryS).reg .X0 = some (.reg .X0) ∧ (after b0 entryS).reg .X1 = some (.reg .X1) ∧
+    (after b0 entryS).reg .X30 = some (.reg .X30) ∧
+    (after b0 entryS).reg .X8 = some (.lit 0) ∧
+    (after b0 entryS).reg .X10 = some (.load 0 0 8) ∧
+    (after b0 entryS).reg .X11 = some (.load 0 8 8) ∧
+    (after b0 entryS).reg .X9 = some (.load 0 16 8) ∧
+    (after b0 entryS).reg .X12 = some (.lit 24) ∧ (after b0 entryS).reg .X13 = some (.lit 16896) ∧
+    (after b0 entryS).reg .X14 = some (.lit 0) ∧ (after b0 entryS).reg .X15 = some (.lit 0) ∧
+    (after b0 entryS).reg .X16 = some (.lit 0) := by decide +kernel
+
+public theorem loop_facts :
+    (after b1 loopS).mem = [] ∧ keeps loopS (after b1 loopS) = true ∧
+    (after b1 loopS).reg .X0 = some (.reg .X0) ∧
+    (after b1 loopS).reg .X1 = some (.bin .add .W64 (.reg .X1) (.lit 1536)) ∧
+    (after b1 loopS).reg .X30 = some (.reg .X30) ∧
+    (after b1 loopS).reg .X8 = some nextShift ∧
+    (after b1 loopS).reg .X10 = some (.reg .X10) ∧ (after b1 loopS).reg .X11 = some (.reg .X11) ∧
+    (after b1 loopS).reg .X9 = some (.reg .X9) ∧
+    (after b1 loopS).reg .X12 = some (.lit 24) ∧ (after b1 loopS).reg .X13 = some (.lit 16896) ∧
+    (after b1 loopS).reg .X14 = some (accum .X14 0) ∧
+    (after b1 loopS).reg .X15 = some (accum .X15 8) ∧
+    (after b1 loopS).reg .X16 = some (accum .X16 16) := by decide +kernel
+
+public theorem store_facts :
+    keeps storeS (after b2 storeS) = true ∧
+    (after b2 storeS).reg .X30 = some (.reg .X30) ∧
+    (∀ w ∈ (after b2 storeS).mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
+    (∀ i < 8, findWrite 0 i (after b2 storeS).mem = some (.reg .X14, i)) ∧
+    (∀ i < 8, findWrite 0 (8 + i) (after b2 storeS).mem = some (.reg .X15, i)) ∧
+    (∀ i < 8, findWrite 0 (16 + i) (after b2 storeS).mem = some (.reg .X16, i)) := by decide +kernel
 
 end NativeRustcVmArm.Field.ScaledMul

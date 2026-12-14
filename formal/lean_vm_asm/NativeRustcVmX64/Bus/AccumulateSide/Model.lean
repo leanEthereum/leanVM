@@ -11,7 +11,7 @@ public import Mathlib.Data.List.GetD
 `accumulateSide` loop by loop (`accumulateSide_eq`): the known part over the first
 `min |framework| |fingerprints|` framework blocks (`knownN`), the ones over the framework then
 the table blocks (`onesF`, `onesT`), the table blocks' forms and padding rows (`stAt`, a turn
-`stepT`). `E`'s sum limb by limb (`add_c0`, `add_c1`), commutative and associative. `TABLES`'
+`stepT`). `EW`'s sum limb by limb, commutative and associative. `TABLES`'
 padding spans read `PADDING` (`padding_read`). The forms only grow through the loop
 (`slot_size_mono`).
 -/
@@ -67,26 +67,32 @@ public section
 
 /-! ## `E`'s sum -/
 
-theorem ew_ext {a b : EW} (h0 : a.c0 = b.c0) (h1 : a.c1 = b.c1) : a = b := by
-  cases a; cases b; simp only at h0 h1; rw [h0, h1]
+theorem ew_ext {a b : EW} (h0 : a.c0 = b.c0) (h1 : a.c1 = b.c1) (h2 : a.c2 = b.c2) :
+    a = b := by
+  cases a; cases b; simp only at h0 h1 h2; rw [h0, h1, h2]
 
 theorem add_c0 (a b : EW) : (a + b).c0 = a.c0 ^^^ b.c0 := rfl
 theorem add_c1 (a b : EW) : (a + b).c1 = a.c1 ^^^ b.c1 := rfl
+theorem add_c2 (a b : EW) : (a + b).c2 = a.c2 ^^^ b.c2 := rfl
 
 theorem ew_add_comm (a b : EW) : a + b = b + a :=
-  ew_ext (UInt64.xor_comm _ _) (UInt64.xor_comm _ _)
+  ew_ext (UInt64.xor_comm _ _) (UInt64.xor_comm _ _) (UInt64.xor_comm _ _)
 
 theorem ew_add_assoc (a b c : EW) : a + b + c = a + (b + c) :=
-  ew_ext (UInt64.xor_assoc _ _ _) (UInt64.xor_assoc _ _ _)
+  ew_ext (UInt64.xor_assoc _ _ _) (UInt64.xor_assoc _ _ _) (UInt64.xor_assoc _ _ _)
 
-theorem ew_zero_add (a : EW) : 0 + a = a := ew_ext UInt64.zero_xor UInt64.zero_xor
+theorem ew_zero_add (a : EW) : 0 + a = a :=
+  ew_ext UInt64.zero_xor UInt64.zero_xor UInt64.zero_xor
 
-theorem ew_add_zero (a : EW) : a + 0 = a := ew_ext UInt64.xor_zero UInt64.xor_zero
+theorem ew_add_zero (a : EW) : a + 0 = a :=
+  ew_ext UInt64.xor_zero UInt64.xor_zero UInt64.xor_zero
 
 theorem c0_zero : (0 : EW).c0 = 0 := rfl
 theorem c1_zero : (0 : EW).c1 = 0 := rfl
+theorem c2_zero : (0 : EW).c2 = 0 := rfl
 theorem c0_one : (1 : EW).c0 = 1 := rfl
 theorem c1_one : (1 : EW).c1 = 0 := rfl
+theorem c2_one : (1 : EW).c2 = 0 := rfl
 
 /-- A sum's start moved out. -/
 theorem foldl_add_shift (l : List EW) (a b : EW) :
@@ -225,11 +231,11 @@ theorem accumulateSide_eq (F : Array (Array FormW)) (side : Nat) (B : Array BusB
 theorem padding_read {o : Nat} (ho : o < 6) :
     let st := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o + 3) 0).toNat
     let ln := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o + 4) 0).toNat
-    st + ln < 190 ∧ ((NativeRustcVm.Data.padding.drop st).take ln) =
+    st + ln < 196 ∧ ((NativeRustcVm.Data.padding.drop st).take ln) =
       (tablesW.getD o default).padding.toList := by
   have h1 : ∀ o : Fin 6,
       (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o.val + 3) 0).toNat +
-        (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o.val + 4) 0).toNat < 190 := by
+        (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o.val + 4) 0).toNat < 196 := by
     decide +kernel
   have h2 : ∀ o : Fin 6,
       ((NativeRustcVm.Data.padding.drop
@@ -241,7 +247,7 @@ theorem padding_read {o : Nat} (ho : o < 6) :
   rw [NativeVm.Math.Tables.tablesW_get]
   exact h2 ⟨o, ho⟩
 
-theorem padding_length : NativeRustcVm.Data.padding.length = 189 := by decide +kernel
+theorem padding_length : NativeRustcVm.Data.padding.length = 195 := by decide +kernel
 
 /-! ## The forms grow -/
 

@@ -3,12 +3,10 @@ module
 public import NativeRustcVmX64.Tables.TableTerms.Iter
 
 /-!
-# `table_terms`: blocks and calls of the body (x86-64)
+# Table terms block and call framing
 
-`block`: a body block from a literal start state, its result and the body after it. `callO`: a
-call changing outputs; `callL`: `constraints_w`'s, changing the frame's constraints (offsets `144`
-to `176`). The frame's words across them (`fw_block`, `fw_callO`, `fw_callL`); a callee's
-`OutOk` of a part of an output (`outOk_sub`); `test %al, %al` of an `Option<()>` (`cAl_eval`).
+Each block maintains the function's frame and write footprint. Calls may write a local result
+slot or an external output; the current frame words are preserved exactly outside that result.
 -/
 
 namespace NativeRustcVmX64.Tables.TableTerms
@@ -40,18 +38,18 @@ theorem cAl_eval [Labels] {env : Env} {b : Bool}
   cases b <;> rfl
 
 theorem frame_wd {L : List (Nat × UInt64)} {p : Nat × UInt64} (hp : p ∈ L)
-    (hL : ∀ p ∈ L, 8 ≤ p.1 ∧ p.1 + 8 ≤ 280) : 8 ≤ p.1 ∧ p.1 + 8 ≤ 280 := hL p hp
+    (hL : ∀ p ∈ L, 8 ≤ p.1 ∧ p.1 + 8 ≤ 392) : 8 ≤ p.1 ∧ p.1 + 8 ≤ 392 := hL p hp
 
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
 
 /-- **A block of the body**, its writes in the frame and the regions `outs` of outputs. -/
 theorem blockB (h : TableTermsPre a s heights forms m0) {d d' : MachineData} {o o' : Nat}
-    (hb : Bd m0 272 N slots (outs m0) o d) {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+    (hb : Bd m0 384 N slots (outs m0) o d) {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {Sy : SState} (hwf : (E m0 d rest ret).WF) (hm : Match (E m0 d rest ret) Sy d')
-    (hmid : MidOk 272 o' slots Sy = true) {os : List Nat} (hW : WrOk Sy os = true)
+    (hmid : MidOk 384 o' slots Sy = true) {os : List Nat} (hW : WrOk Sy os = true)
     (hR : ∀ r ∈ os, ∀ x, rest[r - 1]? = some x → ∀ q, NativeRustcVm.InRange x.1 x.2 q → outs m0 q) :
-    Bd m0 272 N slots (outs m0) o' d' ∧
+    Bd m0 384 N slots (outs m0) o' d' ∧
       NativeRustcVm.SameOutside d.dmem d'.dmem
         (fun q ↦ NativeRustcVm.InRange (stackBelow m0 N) N q ∨
           ∃ r ∈ os, ∃ x, rest[r - 1]? = some x ∧ NativeRustcVm.InRange x.1 x.2 q) := by
@@ -67,23 +65,14 @@ theorem blockB (h : TableTermsPre a s heights forms m0) {d d' : MachineData} {o 
 /-- The frame's words a block left alone (`missO`). -/
 theorem fw_block {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {Sy : SState} (hwf : (E m0 d rest ret).WF) (hm : Match (E m0 d rest ret) Sy d')
-    (hin : writesIn Sy = true) {L : List (Nat × UInt64)} (hL : ∀ p ∈ L, p.1 + 8 ≤ 280)
+    (hin : writesIn Sy = true) {L : List (Nat × UInt64)} (hL : ∀ p ∈ L, p.1 + 8 ≤ 392)
     (hmiss : missO Sy (L.map Prod.fst) = true) (hfw : FW m0 d L) : FW m0 d' L :=
   FW.block hwf hm hin hL hmiss hfw
 
-/-- The frame's words a block left alone, by its `missO` over `UW ex`. -/
-theorem fw_blockU {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    {Sy : SState} (hwf : (E m0 d rest ret).WF) (hm : Match (E m0 d rest ret) Sy d')
-    (hin : writesIn Sy = true) {ex : List Nat} (hmiss : missO Sy (UW ex) = true)
-    {L : List (Nat × UInt64)} (hL : (L.map Prod.fst).all (fun o ↦ (UW ex).contains o) = true)
-    (hle : ∀ p ∈ L, p.1 + 8 ≤ 280) (hfw : FW m0 d L) : FW m0 d' L :=
-  FW.block hwf hm hin hle (missO_sub hmiss fun o ho ↦ by
-    have := List.all_eq_true.mp hL o ho
-    simpa using this) hfw
 
 /-- A word a block wrote, at its offset in the frame. -/
 theorem fw_wrote {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    {Sy : SState} (hm : Match (E m0 d rest ret) Sy d') {o : Nat} (hle : o + 8 ≤ 280) {v : Sym}
+    {Sy : SState} (hm : Match (E m0 d rest ret) Sy d') {o : Nat} (hle : o + 8 ≤ 392) {v : Sym}
     (hw : WordW 0 o v Sy) {w : UInt64} (hv : v.eval (E m0 d rest ret) = w.toBitVec) :
     FW m0 d' [(o, w)] := fun p hp ↦ by
   rw [List.mem_singleton] at hp; subst hp; exact wroteW hm hle hw hv
@@ -109,74 +98,102 @@ theorem FW.of_dmem {d d' : MachineData} {L : List (Nat × UInt64)} (hd : d'.dmem
 
 /-- **A call changing outputs** keeps the frame's words. -/
 theorem fw_callO (h : TableTermsPre a s heights forms m0) {d d' : MachineData}
-    (hb : Bd m0 272 N slots (outs m0) 0 d) {Nc : Nat} (hle : 272 + Nc ≤ N)
+    (hb : Bd m0 384 N slots (outs m0) 0 d) {Nc : Nat} (hle : 384 + Nc ≤ N)
     {Ro : BitVec 64 → Prop}
     (hso : NativeRustcVm.SameOutside d.dmem d'.dmem
       (fun q ↦ Ro q ∨ NativeRustcVm.InRange (stackBelow d Nc) Nc q))
     (hRo : ∀ q, Ro q → outs m0 q) {L : List (Nat × UInt64)}
-    (hL : ∀ p ∈ L, 8 ≤ p.1 ∧ p.1 + 8 ≤ 280) (hfw : FW m0 d L) : FW m0 d' L :=
+    (hL : ∀ p ∈ L, 8 ≤ p.1 ∧ p.1 + 8 ≤ 392) (hfw : FW m0 d L) : FW m0 d' L :=
   FW.call hb (Pre.stack h) hle hso hL (fun p hp i hi hq ↦ outs_not_frame h (hRo _ hq)
-    (frame_in_280 h (by have := hL p hp; omega))) hfw
+    (frame_in_392 h (by have := hL p hp; omega))) hfw
 where
-  frame_in_280 (h : TableTermsPre a s heights forms m0) {j : Nat} (hj : j < 280) :
-      NativeRustcVm.InRange (fb m0) 280 (off (fb m0) j) :=
+  frame_in_392 (h : TableTermsPre a s heights forms m0) {j : Nat} (hj : j < 392) :
+      NativeRustcVm.InRange (fb m0) 392 (off (fb m0) j) :=
     inRange_off_self hj (by norm_num)
 
-/-- The frame's bytes `144` to `176`, the constraints. -/
-@[expose] def loc (m0 : MachineData) (q : BitVec 64) : Prop := NativeRustcVm.InRange (off (fb m0) 144) 32 q
+/-- A frame slice used by a callee is mapped and does not overlap its stack. -/
+theorem frameSlice (h : TableTermsPre a s heights forms m0) {d : MachineData}
+    (hb : Bd m0 384 N slots (outs m0) 0 d) {Nc : Nat} (hc : 384 + Nc ≤ N)
+    {j l : Nat} (hj : 8 ≤ j) (hj' : j < 392) (hl : j + l ≤ 392) :
+    Readable d (off (fb m0) j) l ∧ OffStack d (off (fb m0) j) l Nc := by
+  have hw := frame_noWrap (F := 384) (Pre.stack h) (by rw [N_eq]; omega)
+  have hm := Mapped.keeps (frame_mapped (F := 384) (Pre.stack h)
+    (by rw [N_eq]; omega)) hb.fr.kept
+  have hA := frame_apart_callee hb (Pre.stack h) (by rw [N_eq]; omega) (by omega)
+    (by simpa using hc) hj (l := max 1 l) (by omega) (by omega)
+  change OffStack d (off (fb m0) j) (max 1 l) Nc at hA
+  exact ⟨⟨NativeRustcVm.Mapped.sub hm hl, NativeRustcVm.NoWrap.sub hw hl⟩,
+    NativeRustcVm.Apart.mono hA le_rfl (by omega) le_rfl le_rfl⟩
 
-/-- **`constraints_w`'s call**, changing the frame's constraints, keeps the body. -/
+/-- Read-only input kept by the caller, with the callee's shorter stack bound. -/
+theorem readSlice (h : TableTermsPre a s heights forms m0) {d : MachineData}
+    (hb : Bd m0 384 N slots (outs m0) 0 d) {Nc : Nat} (hc : 384 + Nc ≤ N)
+    {p : BitVec 64} {l : Nat} (hr : Readable m0 p l) (ha : OffStack m0 p l N) :
+    Readable d p l ∧ OffStack d p l Nc :=
+  ⟨⟨Mapped.keeps hr.1 hb.fr.kept, hr.2⟩,
+    hb.apart_at (Pre.stack h) (by omega) (by simpa using hc) ha⟩
+
+/-- The subregion used for a return value lies below all saved registers. -/
+theorem localCover (h : TableTermsPre a s heights forms m0) {j l : Nat} (hl : j + l ≤ 384)
+    {q : BitVec 64} (hq : NativeRustcVm.InRange (off (fb m0) j) l q) :
+    NativeRustcVm.InRange (stackBelow m0 N) N q :=
+  fr_stack h (NativeRustcVm.InRange.of_sub hq
+    (NativeRustcVm.NoWrap.mono (frame_noWrap (F := 384) (Pre.stack h) (by rw [N_eq]; omega))
+      (by omega)) hl)
+
+/-- A call returning to a local buffer preserves the frame and the external write footprint. -/
 theorem callL (h : TableTermsPre a s heights forms m0) {d d' : MachineData}
-    (hb : Bd m0 272 N slots (outs m0) 0 d) {Nc : Nat} (hle : 272 + Nc ≤ N) (hs : Saved d d')
-    (hrsp : rspOf d' = rspOf d + 8#64)
-    (hso : NativeRustcVm.SameOutside d.dmem d'.dmem
-      (fun q ↦ loc m0 q ∨ NativeRustcVm.InRange (stackBelow d Nc) Nc q)) :
-    Bd m0 272 N slots (outs m0) 8 d' := by
+    (hb : Bd m0 384 N slots (outs m0) 0 d) {Nc : Nat} (hc : 384 + Nc ≤ N)
+    (hs : Saved d d') (hrsp : rspOf d' = rspOf d + 8#64)
+    {j l : Nat} (hl : j + l ≤ 336)
+    (hso : Changes d d' Nc (off (fb m0) j) l) : Bd m0 384 N slots (outs m0) 8 d' := by
   have hS := Pre.stack h
-  have hnw : (fb m0).toNat + (272 + 8) ≤ 2 ^ 64 := frame_noWrap (F := 272) hS (by rw [N_eq]; omega)
-  have hloc : ∀ j, j < 144 ∨ 176 ≤ j → j < 280 → ¬ loc m0 (off (fb m0) j) := fun j hj hj' hq ↦ by
-    unfold loc at hq
-    rw [inRange_off_iff (by omega) (by omega)] at hq
-    omega
-  have hcal : ∀ j, 8 ≤ j → j < 280 →
-      ¬ NativeRustcVm.InRange (stackBelow d Nc) Nc (off (fb m0) j) := fun j hj hj' hq ↦ by
-    have := (hb.callee_in hS (Nat.zero_le _) (by simpa using hle) hq).2
-    exact this (by
-      rw [off_zero]; exact inRange_off_self (by omega) (by omega))
-  refine hb.call_at hs hrsp hso (fun q hq ↦ ?_) (fun p hp i hi hq ↦ ?_) (fun j hj hq ↦ ?_)
-  · rcases hq with hq | hq
-    · right
-      refine fr_stack h ?_
-      unfold loc at hq
-      have hnw' : NativeRustcVm.NoWrap (off (fb m0) 144) 32 := by
-        unfold NativeRustcVm.NoWrap; rw [toNat_off (by omega)]; omega
-      rw [inRange_iff' hnw', toNat_off (by omega)] at hq
-      show NativeRustcVm.InRange (fb m0) 272 q
-      rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; omega)]
+  have hnw : (fb m0).toNat + 392 ≤ 2 ^ 64 := frame_noWrap (F := 384) hS (by rw [N_eq]; omega)
+  have miss : ∀ t, 336 ≤ t → t < 392 →
+      ¬ (NativeRustcVm.InRange (off (fb m0) j) l (off (fb m0) t) ∨
+        NativeRustcVm.InRange (stackBelow d Nc) Nc (off (fb m0) t)) := by
+    rintro t ht ht' (hq | hq)
+    · rw [inRange_off_iff (by omega) (by omega)] at hq
       omega
-    · exact .inr (callee_stack h hb hle hq)
-  · have hp' := slots_le p hp
-    rcases hq with hq | hq
-    · exact hloc _ (.inr (by omega)) (by omega) hq
-    · exact hcal _ (by omega) (by omega) hq
-  · rcases hq with hq | hq
-    · exact hloc _ (.inr (by omega)) (by omega) hq
-    · exact hcal _ (by omega) (by omega) hq
+    · have hnot := (hb.callee_in hS (Nat.zero_le _) (by simpa using hc) hq).2
+      exact hnot (by rw [off_zero]; exact inRange_off_self ht' (by omega))
+  refine hb.call_at hs hrsp hso (fun q hq ↦ .inr (hq.elim (localCover h (by omega)) (callee_stack h hb hc)))
+    (fun p hp i hi ↦ ?_) (fun i hi ↦ miss _ (by omega) (by omega))
+  have hp' := slots_le p hp
+  exact miss _ (by omega) (by omega)
 
-/-- **`constraints_w`'s call** keeps the frame's words outside the constraints. -/
+/-- Local calls only change stack bytes, even though their results are outside their own stack. -/
+theorem localSame (h : TableTermsPre a s heights forms m0) {d d' : MachineData}
+    (hb : Bd m0 384 N slots (outs m0) 0 d) {Nc : Nat} (hc : 384 + Nc ≤ N)
+    {j l : Nat} (hl : j + l ≤ 384) (hso : Changes d d' Nc (off (fb m0) j) l) :
+    NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (stackBelow m0 N) N) :=
+  NativeRustcVm.SameOutside.mono hso fun _ hq ↦ hq.elim (localCover h hl) (callee_stack h hb hc)
+
+/-- A local result does not overwrite the listed words when their offsets miss the result. -/
 theorem fw_callL (h : TableTermsPre a s heights forms m0) {d d' : MachineData}
-    (hb : Bd m0 272 N slots (outs m0) 0 d) {Nc : Nat} (hle : 272 + Nc ≤ N)
-    (hso : NativeRustcVm.SameOutside d.dmem d'.dmem
-      (fun q ↦ loc m0 q ∨ NativeRustcVm.InRange (stackBelow d Nc) Nc q))
-    {L : List (Nat × UInt64)} (hL : ∀ p ∈ L, 8 ≤ p.1 ∧ p.1 + 8 ≤ 280 ∧ (p.1 + 8 ≤ 144 ∨ 176 ≤ p.1))
+    (hb : Bd m0 384 N slots (outs m0) 0 d) {Nc : Nat} (hc : 384 + Nc ≤ N)
+    {j l : Nat} (hj : j + l ≤ 384) (hso : Changes d d' Nc (off (fb m0) j) l)
+    {L : List (Nat × UInt64)}
+    (hL : ∀ p ∈ L, 8 ≤ p.1 ∧ p.1 + 8 ≤ 392 ∧ (p.1 + 8 ≤ j ∨ j + l ≤ p.1))
     (hfw : FW m0 d L) : FW m0 d' L := by
-  have hS := Pre.stack h
-  have hnw : (fb m0).toNat + (272 + 8) ≤ 2 ^ 64 := frame_noWrap (F := 272) hS (by rw [N_eq]; omega)
-  refine FW.call hb hS hle hso (fun p hp ↦ ⟨(hL p hp).1, (hL p hp).2.1⟩) (fun p hp i hi hq ↦ ?_) hfw
+  have hnw : (fb m0).toNat + 392 ≤ 2 ^ 64 := frame_noWrap (F := 384) (Pre.stack h)
+    (by rw [N_eq]; omega)
+  refine FW.call hb (Pre.stack h) hc hso (fun p hp ↦ ⟨(hL p hp).1, (hL p hp).2.1⟩)
+    (fun p hp i hi hq ↦ ?_) hfw
   have hp' := hL p hp
-  unfold loc at hq
+  change NativeRustcVm.InRange (off (fb m0) j) l (off (fb m0) (p.1 + i)) at hq
   rw [inRange_off_iff (by omega) (by omega)] at hq
   omega
+
+/-- A block without external stores only changes the stack. -/
+theorem blockL (h : TableTermsPre a s heights forms m0) {d d' : MachineData} {o o' : Nat}
+    (hb : Bd m0 384 N slots (outs m0) o d) {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
+    {Sy : SState} (hwf : (E m0 d rest ret).WF) (hm : Match (E m0 d rest ret) Sy d')
+    (hmid : MidOk 384 o' slots Sy = true) (hW : WrOk Sy [] = true) :
+    Bd m0 384 N slots (outs m0) o' d' ∧
+      NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (stackBelow m0 N) N) := by
+  have ⟨hb', hs⟩ := blockB h hb hwf hm hmid hW nofun
+  exact ⟨hb', NativeRustcVm.SameOutside.mono hs (by rintro _ (h | ⟨r, hr, _⟩); exact h; cases hr)⟩
 
 end
 

@@ -45,13 +45,13 @@ theorem WordAt.of_same {d d' : Mem 64} {a : BitVec 64} {w : UInt64} {n : Nat}
   BytesAt.of_same h hs (by rw [length_wordBytes]; exact hl)
 
 theorem EWAt.of_same {d d' : Mem 64} {a : BitVec 64} {x : EW} {n : Nat}
-    (h : EWAt d a x) (hs : Same d d' a n) (hl : 16 ≤ n) : EWAt d' a x :=
+    (h : EWAt d a x) (hs : Same d d' a n) (hl : 24 ≤ n) : EWAt d' a x :=
   BytesAt.of_same h hs (by rw [length_ewBytes]; exact hl)
 
 theorem BufEWAt.of_same {d d' : Mem 64} {a : BitVec 64} {N : Nat} {xs : List EW} {n : Nat}
-    (h : BufEWAt d a N xs) (hs : Same d d' a n) (hl : 8 + 16 * N ≤ n) : BufEWAt d' a N xs := by
+    (h : BufEWAt d a N xs) (hs : Same d d' a n) (hl : 8 + 24 * N ≤ n) : BufEWAt d' a N xs := by
   obtain ⟨hle, hw, he⟩ := h
-  refine ⟨hle, WordAt.of_same hw hs (by omega), BytesAt.of_same he (hs.sub (o := 8) (k := 16 * N)
+  refine ⟨hle, WordAt.of_same hw hs (by omega), BytesAt.of_same he (hs.sub (o := 8) (k := 24 * N)
     (by omega)) ?_⟩
   rw [length_ewsBytes]; omega
 
@@ -59,8 +59,8 @@ theorem BufEWAt.of_same {d d' : Mem 64} {a : BitVec 64} {N : Nat} {xs : List EW}
 theorem ColumnClaimAt.of_same {d d' : Mem 64} {a : BitVec 64} {c : ColumnClaimW}
     (h : ColumnClaimAt d a c) (hs : Same d d' a columnClaimBytes) : ColumnClaimAt d' a c :=
   ⟨h.column_lt, WordAt.of_same h.column hs (by decide),
-    BufEWAt.of_same h.point (hs.sub (o := 8) (k := 584) (by decide)) (by decide),
-    EWAt.of_same h.value (hs.sub (o := 592) (k := 16) (by decide)) (by decide)⟩
+    BufEWAt.of_same h.point (hs.sub (o := 8) (k := 8 + 24 * pointCap) (by decide)) le_rfl,
+    EWAt.of_same h.value (hs.sub (o := columnClaimValueOff) (k := 24) (by decide)) le_rfl⟩
 
 /-- **One claim pushed**: the count `n + 1`, the claims before as they were, the new one at its
 place. -/

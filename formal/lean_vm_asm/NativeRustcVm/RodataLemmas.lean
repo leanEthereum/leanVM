@@ -41,15 +41,23 @@ theorem mono {sb' : BitVec 64} {n' : Nat} (h : RodataAt d addr sb n) (h1 : sb.to
 theorem rmfeProject (h : RodataAt d addr sb n) : WordsAt d (addr .rmfeProject) Data.rmfeProject :=
   h.bytesAt .rmfeProject
 
+theorem rmfeEmbed (h : RodataAt d addr sb n) : WordsAt d (addr .rmfeEmbed) Data.rmfeEmbed :=
+  h.bytesAt .rmfeEmbed
+
 theorem keccakRC (h : RodataAt d addr sb n) : WordsAt d (addr .keccakRC) Data.keccakRC :=
   h.bytesAt .keccakRC
 
 theorem padding (h : RodataAt d addr sb n) : EWsAt d (addr .padding) Data.padding :=
   h.bytesAt .padding
 
-theorem one (h : RodataAt d addr sb n) : EWAt d (addr .one) ⟨1, 0⟩ := by
-  have := h.bytesAt .one
-  simpa [Item.bytes, Data.one, EWAt] using this
+theorem zero (h : RodataAt d addr sb n) : EWAt d (addr .zero) 0 :=
+  h.bytesAt .zero
+
+theorem one (h : RodataAt d addr sb n) : EWAt d (addr .one) 1 :=
+  h.bytesAt .one
+
+theorem yInv (h : RodataAt d addr sb n) : EWAt d (addr .yInv) Data.yInv :=
+  h.bytesAt .yInv
 
 end
 

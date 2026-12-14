@@ -9,7 +9,7 @@ public import NativeRustcVmArm.Whir.VerifyStackedOpening.CallPre
 
 `run_eq`: the model's run is `whirLevels`' from the squeezed state, with the ladder's levels, the
 basis `basisOf` and the batched target `claimOf`. `call_whir`: from the call of `whir_levels`
-(`AtCall`), its contract, `b35`, the epilogue: the function's postcondition.
+(`AtCall`), its contract, `b36`, the epilogue: the function's postcondition.
 -/
 
 namespace NativeRustcVmArm.Whir.VerifyStackedOpening
@@ -53,10 +53,10 @@ theorem call_whir (hp : Placed code k)
     (hwl : ∀ a s levels ba b claim, Spec (Labels.label NativeRustcVmArm.Vm.WhirLevels.entryLabel)
       (WhirLevelsPre a s levels ba b claim) (WhirLevelsPost a s levels b claim))
     {st : MachineState} (hc : AtCall a s layout target cs value ls m0 st.data)
-    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.WhirLevels.entryLabel ∧ retOf st.data = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b35Offset)) :
+    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.WhirLevels.entryLabel ∧ retOf st.data = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b36Offset)) :
     Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
   have hF : ∀ q, outsF m0 q → outsF m0 q := fun _ hq ↦ hq
-  have cF : TCtx m0 512 verifyStackedOpeningStack (tA m0) a (outsF m0) :=
+  have cF : TCtx m0 560 verifyStackedOpeningStack (tA m0) a (outsF m0) :=
     h.ctxOf hF fun _ hq ↦ .inr (.inr hq)
   have e0 : st.data.regs.X0.toBitVec = tA m0 := by rw [hc.x0]
   refine Fr.leafAt (N' := whirLevelsStack) hc.fr h.hN (by rw [stack_eq]; decide)
@@ -76,17 +76,17 @@ theorem call_whir (hp : Placed code k)
   obtain ⟨hx0, hnext, -, -⟩ := hq2
   rw [← run_eq h hc] at hx0 hnext
   rw [e0] at hnext
-  -- `b35`
-  have hk35 : b35.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b35Offset) := b35_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine hf2.regsBlock (st := ⟨m2, _⟩) hk35 run_b35 rfl rfl rfl rfl fun st3 hf3 hd3 hm3 hpc3 ↦ ?_
+  -- `b36`
+  have hk35 : b36.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b36Offset) := b36_in_code.trans hp.1 (List.cons_ne_nil _ _)
+  refine hf2.regsBlock (st := ⟨m2, _⟩) hk35 run_b36 rfl rfl rfl rfl fun st3 hf3 hd3 hm3 hpc3 ↦ ?_
   simp only [PcOk] at hpc3
-  rw [show Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.label_28 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b37Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b37Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_28_at]
+  rw [show Labels.label NativeRustcVmArm.Vm.VerifyStackedOpening.label_28 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b38Offset) from hp.label (j := NativeRustcVmArm.Vm.VerifyStackedOpening.b38Offset) NativeRustcVmArm.Vm.VerifyStackedOpening.label_28_at]
     at hpc3
   obtain ⟨d3, pc3⟩ := st3
   simp only at hpc3
   subst hpc3
   have e3 : d3.regs.X0 = m2.regs.X0 := (rv hm3 (r := .X0) rfl).trans rfl
-  refine exit_b37 hp h hf3 fun m' e0' hd hS ↦ ⟨rfl, post_of ?_ ?_ ?_ hS⟩
+  refine exit_b38 hp h hf3 fun m' e0' hd hS ↦ ⟨rfl, post_of ?_ ?_ ?_ hS⟩
   · rw [e0', e3, hx0]
   · rw [hd, hd3]; exact hnext
   · rw [hd]; exact hf3.same

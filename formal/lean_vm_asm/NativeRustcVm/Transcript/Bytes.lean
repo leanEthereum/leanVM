@@ -57,6 +57,56 @@ theorem wordAt_of_bytesAt (h : BytesAt d q bs) {o : Nat} (ho : o + 8 ≤ bs.leng
     Option.getD_some]
   exact Option.some.inj h2
 
+/-- The first three words are the scalar returned by a successful front read. -/
+theorem scalarAt_of_bytesAt (h : BytesAt d q bs) (hlen : 24 ≤ bs.length) :
+    EWAt d q ⟨wordAt bs 0, wordAt bs 8, wordAt bs 16⟩ := by
+  refine ewAt_iff.mpr ⟨?_, wordAt_of_bytesAt h (by omega), wordAt_of_bytesAt h (by omega)⟩
+  simpa only [off_zero] using wordAt_of_bytesAt h (o := 0) (by omega)
+
+/-- The first four words are the model's digest, whether the token came from the front or back. -/
+theorem digestAt_of_bytesAt (h : BytesAt d q bs) (hlen : 32 ≤ bs.length) :
+    WordsAt d q (digestWords bs).toList := by
+  change WordsAt d q [wordAt bs 0, wordAt bs 8, wordAt bs 16, wordAt bs 24]
+  simp only [wordsAt_cons, off_off]
+  exact ⟨by simpa only [off_zero] using wordAt_of_bytesAt h (o := 0) (by omega),
+    wordAt_of_bytesAt h (by omega), wordAt_of_bytesAt h (by omega), wordAt_of_bytesAt h (by omega),
+    wordsAt_nil _ _⟩
+
+/-- Advancing the front cursor preserves the proof area and produces a non-null address, even
+when it consumes the last byte. -/
+theorem sliceAt_advance {d' : Mem 64} {p : BitVec 64} {a : Region} {n : Nat}
+    (hn : n ≤ bs.length) (hend : a.addr.toNat + a.size < 2 ^ 64) (hq : q ≠ 0)
+    (ha : InArea a q bs.length) (hb : BytesAt d' q bs)
+    (hp : WordAt d' p (UInt64.ofBitVec (off q n)))
+    (hl : WordAt d' (off p 8) (bs.drop n).length.toUInt64) :
+    SliceAt d' p a (bs.drop n) := by
+  by_cases hn0 : n = 0
+  · subst n
+    rw [off_zero] at hp
+    exact ⟨q, hq, hp, hl, hb, ha⟩
+  · obtain ⟨hstart, hstop⟩ := ha (by omega)
+    have hnat := toNat_off (b := q) (j := n) (by omega)
+    refine ⟨off q n, ?_, hp, hl, bytesAt_drop hb n, ?_⟩
+    · intro hz
+      rw [hz] at hnat
+      have hz0 : (0 : BitVec 64).toNat = 0 := rfl
+      omega
+    · intro _
+      rw [hnat, List.length_drop]
+      omega
+
+/-- Retreating the back cursor leaves the proof slice's address unchanged. -/
+theorem sliceAt_retreat {d' : Mem 64} {p : BitVec 64} {a : Region} {n : Nat}
+    (hq : q ≠ 0) (ha : InArea a q bs.length) (hb : BytesAt d' q bs)
+    (hp : WordAt d' p (UInt64.ofBitVec q))
+    (hl : WordAt d' (off p 8) (bs.take n).length.toUInt64) :
+    SliceAt d' p a (bs.take n) := by
+  refine ⟨q, hq, hp, hl, bytesAt_take hb n, ?_⟩
+  rw [InArea, List.length_take]
+  intro h
+  obtain ⟨hstart, hstop⟩ := ha (by omega)
+  exact ⟨hstart, by omega⟩
+
 end
 
 end NativeRustcVm.Transcript

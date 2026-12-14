@@ -1,7 +1,8 @@
 module
 
 public import NativeRustcVmX64.Code.Vm.VerifyBusBalance.Names
-public import Kraken.X64.Syntax
+public import NativeRustcVmX64.Code.Vm.VerifyBusBalance.Part0
+public import NativeRustcVmX64.Code.Vm.VerifyBusBalance.Part1
 public import Elf.Infix
 public meta import RustcIngest.X64
 

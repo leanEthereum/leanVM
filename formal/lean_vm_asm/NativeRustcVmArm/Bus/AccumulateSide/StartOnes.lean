@@ -1,410 +1,372 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.AccumulateSide.Names
-public import NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate.Names
 public import NativeRustcVmArm.Bus.AccumulateSide.StartKnown
 
-/-!
-# `accumulate_side` up to the table loop: the tree's value plus the known part, the ones
-
-`b15` (after the known part) and `b5` (none) leave the tree's value plus the known part in X29
-and the frame word at `32`, the weights at `88`, `96` (`QO`), and branch on the framework's
-count. For each framework block, its selector added to the ones (`b6`, `b16` to `b21`): the ones
-over the framework in X25, X20 at `b22` (`QZ`).
--/
+/-! The three unrolled framework selector additions. -/
 
 namespace NativeRustcVmArm.Bus.AccumulateSide
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.AccumulateSide
-open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout
+open NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout NativeVm.Model
+open NativeRustcVm (EWAt)
 
-public section
+@[expose] public section
 
-section
-variable [Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
-  {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
+abbrev onesCarry : List (Sym × Nat) :=
+  [(.load 0 16 8, 24), (.load 0 32 8, 25), (.load 0 24 8, 26),
+    (.reg .X23, 18), (.reg .X20, 7), (.reg .X21, 6), (.reg .X24, 2), (.reg .X25, 3),
+    (.reg .X27, 13), (.reg .X28, 14), (.reg .X19, 12),
+    (.load 0 96 8, 12), (.load 0 104 8, 2), (.load 0 112 8, 13),
+    (.load 0 136 8, 1), (.load 0 144 8, 5), (.load 0 40 8, 0), (.load 0 152 8, 4)]
 
-/-- The frame and the stack arguments in a state of the body. -/
-theorem wfA' (h : Pre L rows bl Fm SL m0) {m : MachineData} (hk : Kept m0.dmem m.dmem) :
-    (Env.ofMachine m ((base m0 F, F + 72) :: [])).WF :=
-  wfB h hk (.inr rfl) (fun _ h ↦ nomatch h) List.Pairwise.nil
+abbrev onesSum : List (Sym × Nat) := [(.load 0 168 8, 27), (.reg .X29, 28), (.reg .X22, 29)]
+abbrev onesCount : List (Sym × Nat) := [(.reg .X26, 17)]
 
-/-- The framework's count as X22 holds it. -/
-theorem x22_eq {rs : List (BitVec 64 × Nat)} {D : List (Sym × Nat)} {m : MachineData}
-    (h : Pre L rows bl Fm SL m0) (hH : Holds rs (TT SL m0 L rows bl Fm 0) D m)
-    (hp : D.contains (.reg .X22, 17) = true) (c : Nat) (hc : c < 2 ^ 64) :
-    SBool.eval (Env.ofMachine m rs) (.cmp .eq .W64 (.reg .X22) (.lit c)) =
-      decide (SL.framework.size = c) := by
-  have he := cmp_eq_lit _ (Holds.evc hH hp) hc
-  rw [TT_sv (by decide), sv17 h] at he
-  exact he
+def onesValues (SL : BusLayoutW) (m0 : MachineData) (j : Nat) : Nat → UInt64
+  | 27 => (onF SL m0 j).c0 | 28 => (onF SL m0 j).c1 | 29 => (onF SL m0 j).c2
+  | i => frameworkValues SL m0 i
 
 end
+
+public section
 
 variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW} {k : Nat}
 
-/-- The ones' start: the framework's first block, or none. -/
-abbrev onesPc (SL : BusLayoutW) (k : Nat) : Int64 :=
-  if SL.framework.size = 0 then Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b6Offset) else Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b16Offset)
+private theorem transportOnes {m : MachineData} {D : List (Sym × Nat)} {j j' : Nat}
+    (hf : St m0 (onesValues SL m0 j) D m)
+    (hd : ∀ p ∈ D, p.2 < 27 ∨ 29 < p.2) : St m0 (onesValues SL m0 j') D m :=
+  ⟨hf.fr, Holds.congrV hf.hd fun p hp ↦ by
+    have := hd p hp
+    cases p with
+    | mk l i =>
+      unfold onesValues
+      split <;> first | rfl | omega⟩
 
-/-! ## The tree's value plus the known part -/
+private theorem finalOnes {m : MachineData} {D : List (Sym × Nat)} {j : Nat}
+    (hj : SL.framework.size = j) (hf : St m0 (onesValues SL m0 j) D m) :
+    St m0 (frameworkValues SL m0) D m := by
+  subst j
+  refine ⟨hf.fr, Holds.congrV hf.hd fun p _ ↦ ?_⟩
+  rcases p with ⟨_, i⟩
+  change onesValues SL m0 SL.framework.size i = frameworkValues SL m0 i
+  unfold onesValues
+  split <;> rfl
 
-/-- **`b15`**: the tree's value plus the known part; the weights in the frame. -/
-theorem k15 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) Q15 m)
-    (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
-    (cont : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) QO m2 →
-      FormsAt m2.dmem m0.regs.X1.toBitVec Fm →
-      Eventually (step1 Host.exe) R ⟨m2, onesPc SL k⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b15Offset)⟩ := by
-  have hH0 : Holds ((base m0 F, F + 72) :: []) (TT SL m0 L rows bl Fm 0) (Q15 ++ QArgs) m :=
-    Holds.append (St.lift hst (by decide) 72 []) (holds_QArgs h hst.fr)
-  have hwf := wfA' h hst.fr.kept
-  refine St.run h.stack (A := 72) (rs := []) (sz := [11896]) rfl
-    (b15_in_code.trans hp.1 (by simp [b15])) run_b15 hst.fr hH0 hwf (matchA h hst.fr.sp)
-    rfl (by decide) (D' := QOr) (E := [(.reg .X29, 81), (.load 0 32 8, 80)]) (by decide)
-    (by decide) (fun st hm' p hp' ↦ ?_) fun st hm' hpc hst' ↦ ?_
-  · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp'
-    rcases hp' with rfl | rfl
-    · change st.regs.getXReg .X29 = _
-      refine (reg_eor hH0 hm' rfl (i := 67) (j := 15) (by decide) (by decide)).trans ?_
-      show (kn SL m0 (cK SL m0)).c1 ^^^ stackArg m0 64 = (treeA m0 + kn SL m0 (cK SL m0)).c1
-      rw [add_c1]
-      exact UInt64.xor_comm _ _
-    · rw [tval_write hm' rfl rfl (by decide) (v := .bin .eor .W64 (.reg .X19) (.load 0 32 8))
-        (by decide), ofBitVec_eor, Holds.evc hH0 (s := .reg .X19) (i := 66) (by decide),
-        Holds.evc hH0 (s := .load 0 32 8) (i := 14) (by decide), UInt64.ofBitVec_toBitVec,
-        UInt64.ofBitVec_toBitVec]
-      show (kn SL m0 (cK SL m0)).c0 ^^^ stackArg m0 56 = (treeA m0 + kn SL m0 (cK SL m0)).c0
-      rw [add_c0]
-      exact UInt64.xor_comm _ _
-  · have he := x22_eq h hH0 (by decide) 0 (by decide)
-    simp only [PcOk, he] at hpc
-    rw [hp.label (j := NativeRustcVmArm.Vm.AccumulateSide.b6Offset) NativeRustcVmArm.Vm.AccumulateSide.label_4_at,
-      show k + NativeRustcVmArm.Vm.AccumulateSide.b15Offset + b15.length = k + NativeRustcVmArm.Vm.AccumulateSide.b16Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.AccumulateSide.b15_next]] at hpc
-    exact Gkr.at_pc (by simpa [onesPc] using hpc) (cont _ ⟨hst'.fr, Holds.sub hst'.hd
-      (by decide)⟩ (forms_wrOk h (.inr rfl) hm' hwf (by decide) hF))
+private theorem wordAt224 {m : MachineData} {x : EW}
+    (hx : EWAt m.dmem (frameWord m0 224) x) :
+    tval (rs0 m0) m (.load 0 224 8) = x.c0 ∧
+      tval (rs0 m0) m (.load 0 232 8) = x.c1 ∧
+      tval (rs0 m0) m (.load 0 240 8) = x.c2 := by
+  obtain ⟨h0, h1, h2⟩ := NativeRustcVm.ewAt_iff.mp hx
+  change NativeRustcVm.WordAt m.dmem (base m0 F + BitVec.ofNat 64 224 + BitVec.ofNat 64 8) x.c1 at h1
+  change NativeRustcVm.WordAt m.dmem (base m0 F + BitVec.ofNat 64 224 + BitVec.ofNat 64 16) x.c2 at h2
+  rw [NativeRustcVm.addr_add_add] at h1 h2
+  exact ⟨tval_load rfl h0, tval_load rfl h1, tval_load rfl h2⟩
 
-/-- **`b5`**: no known part: the tree's value; the weights in the frame. -/
-theorem k5 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hc0 : cK SL m0 = 0)
-    {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) QA m)
-    (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
-    (cont : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) QO m2 →
-      FormsAt m2.dmem m0.regs.X1.toBitVec Fm →
-      Eventually (step1 Host.exe) R ⟨m2, onesPc SL k⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b5Offset)⟩ := by
-  have hH0 : Holds ((base m0 F, F + 72) :: []) (TT SL m0 L rows bl Fm 0)
-      ((.reg .X29, 81) :: (.load 0 32 8, 80) :: (QA ++ QArgs)) m := by
-    refine Holds.dup (Holds.dup (Holds.append (St.lift hst (by decide) 72 [])
-      (holds_QArgs h hst.fr)) (i := 14) (by decide) ?_) (i := 15) (by decide) ?_
-    · show stackArg m0 56 = (treeA m0 + kn SL m0 (cK SL m0)).c0
-      rw [hc0, add_c0]
-      exact UInt64.xor_zero.symm
-    · show stackArg m0 64 = (treeA m0 + kn SL m0 (cK SL m0)).c1
-      rw [hc0, add_c1]
-      exact UInt64.xor_zero.symm
-  have hwf := wfA' h hst.fr.kept
-  refine St.run h.stack (A := 72) (rs := []) (sz := [11896]) rfl
-    (b5_in_code.trans hp.1 (by simp [b5])) run_b5 hst.fr hH0 hwf (matchA h hst.fr.sp)
-    rfl (by decide) (D' := QO) (E := []) (by decide) (by decide)
-    (fun _ _ ↦ holds_nil _ _ _) fun st hm' hpc hst' ↦ ?_
-  have he := x22_eq h hH0 (by decide) 0 (by decide)
-  have hc : SBool.eval (Env.ofMachine m ((base m0 F, F + 72) :: []))
-      (.not (.cmp .eq .W64 (.reg .X22) (.lit 0))) = !decide (SL.framework.size = 0) := by
-    show (!SBool.eval _ _) = _
-    rw [he]
-  simp only [PcOk, hc] at hpc
-  rw [hp.label (j := NativeRustcVmArm.Vm.AccumulateSide.b16Offset) NativeRustcVmArm.Vm.AccumulateSide.label_10_at,
-    show k + NativeRustcVmArm.Vm.AccumulateSide.b5Offset + b5.length = k + NativeRustcVmArm.Vm.AccumulateSide.b6Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.AccumulateSide.b5_next]] at hpc
-  exact Gkr.at_pc (by by_cases h0 : SL.framework.size = 0 <;> simpa [onesPc, h0] using hpc)
-    (cont _ ⟨hst'.fr, Holds.sub hst'.hd (by decide)⟩
-      (forms_wrOk h (.inr rfl) hm' hwf (by decide) hF))
+private theorem eqCount (h : Pre L rows bl Fm SL m0) {m : MachineData} {V : Nat → UInt64}
+    {D : List (Sym × Nat)} (hd : Holds (rs0 m0) V D m)
+    (hr : (.reg .X26, 17) ∈ D) (hv : V 17 = sv m0 17) {n : Nat} (hn : n < 2 ^ 64) :
+    SBool.eval (Env.ofMachine m (rs0 m0)) (.cmp .eq .W64 (.reg .X26) (.lit n)) =
+      decide (SL.framework.size = n) := by
+  have he := slotBits hd hr
+  simp only [SBool.eval, CmpOp.apply, low_W64, he, hv]
+  change ((sv m0 17).toBitVec == BitVec.ofNat 64 n) = _
+  apply Bool.eq_iff_iff.mpr
+  rw [beq_iff_eq, decide_eq_true_eq, ← sv17 h]
+  constructor
+  · intro ht
+    have := congrArg BitVec.toNat ht
+    simpa only [UInt64.toNat_toBitVec, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] using this
+  · intro ht
+    apply BitVec.eq_of_toNat_eq
+    simpa only [UInt64.toNat_toBitVec, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] using ht
 
-/-! ## The ones -/
+private theorem completeOnes (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
+    {m : MachineData} (hf : St m0 (frameworkValues SL m0) (onesCarry ++ onesSum) m)
+    (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
+    (cont : ∀ st, FrameworkReady SL m0 st → FormsAt st.dmem m0.regs.X1.toBitVec Fm →
+      Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b21Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b20Offset)⟩ := by
+  have hwf := Bus.wf_frame h.stack (show F ≤ N by decide) hf.fr.kept
+  have hm := Bus.match_frame h.stack (show F ≤ N by decide) (by decide) hf.fr.sp
+  refine St.run h.stack (A := 0) (rs := []) (sz := [368]) rfl
+    (b20_in_code.trans hp.1 (by simp [b20])) run_b20 hf.fr hf.hd hwf hm rfl (by decide)
+    (D' := frameworkSlots) (E := []) (by decide) (by decide) (fun _ _ _ hp ↦ nomatch hp)
+    fun st hm' hpc hs ↦ ?_
+  have hs' : FrameworkReady SL m0 st.data := by simpa only [List.append_nil] using hs
+  have hc : st.pc = Host.addrOf (k + b21Offset) := by
+    change st.pc = Host.addrOf (k + b20Offset + b20.length) at hpc
+    simpa only [Nat.add_assoc, b20_next] using hpc
+  exact Gkr.at_pc hc (cont st.data hs' (keep_forms h (frameworkWrites h.stack hm' hwf (by decide)) hG))
 
-/-- **`b6`**: no framework block: the ones are `1`. -/
-theorem o6 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (h0 : SL.framework.size = 0)
-    {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) QO m)
-    (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
-    (cont : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) QZ m2 →
-      FormsAt m2.dmem m0.regs.X1.toBitVec Fm →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b22Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b6Offset)⟩ := by
-  have hH0 := St.lift (D := QO) hst (by decide) 0 []
-  have hwf := wf0 h hst.fr.kept
-  refine St.run h.stack (A := 0) (rs := []) (sz := [11824]) rfl
-    (b6_in_code.trans hp.1 (by simp [b6])) run_b6 hst.fr hH0 hwf (matchF h hst.fr.sp)
-    rfl (by decide) (D' := QO) (E := [(.reg .X25, 78), (.reg .X20, 79)]) (by decide)
-    (by decide) (fun st hm' p hp' ↦ ?_) fun st hm' hpc hst' ↦ ?_
-  · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp'
-    rcases hp' with rfl | rfl
-    · rw [tval_reg_of hm' rfl]
-      show (1 : UInt64) = (onesF SL (ptA m0) SL.framework.size).c0
-      rw [h0]
+/-- The compiler skips every framework selector at size zero. -/
+theorem ones_empty (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
+    {m : MachineData} (hz : SL.framework.size = 0) (hf : OnesReady SL m0 m)
+    (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
+    (cont : ∀ st, FrameworkReady SL m0 st → FormsAt st.dmem m0.regs.X1.toBitVec Fm →
+      Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b21Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b9Offset)⟩ := by
+  let D := frameworkSlots.filter (fun p ↦ p.2 < 27 || 29 < p.2)
+  have hwf := Bus.wf_frame h.stack (show F ≤ N by decide) hf.fr.kept
+  have hm := Bus.match_frame h.stack (show F ≤ N by decide) (by decide) hf.fr.sp
+  refine St.run h.stack (A := 0) (rs := []) (sz := [368]) rfl
+    (b9_in_code.trans hp.1 (by simp [b9])) run_b9 hf.fr hf.hd hwf hm rfl (by decide)
+    (D' := D) (E := onesSum) (by decide) (by decide) ?_ fun st hm' hpc hst ↦ ?_
+  · intro st hm' p hp'
+    simp only [onesSum, List.mem_cons, List.mem_nil_iff, or_false] at hp'
+    rcases hp' with rfl | rfl | rfl
+    · rw [tval_write hm' rfl rfl (by decide) (v := .lit 1)
+        (by intro i hi; interval_cases i <;> rfl)]
+      change _ = (onF SL m0 SL.framework.size).c0
+      rw [hz]; rfl
+    · rw [tval_reg_of hm' (r := .X29) (s := .lit 0) rfl]
+      change _ = (onF SL m0 SL.framework.size).c1
+      rw [hz]; rfl
+    · rw [tval_reg_of hm' (r := .X22) (s := .lit 0) rfl]
+      change _ = (onF SL m0 SL.framework.size).c2
+      rw [hz]; rfl
+  · have hs : FrameworkReady SL m0 st.data := ⟨hst.fr, narrowDesc hst.hd (by decide)⟩
+    have hc : st.pc = Host.addrOf (k + b21Offset) := hpc.trans (hp.label (j := b21Offset) label_12_at)
+    exact Gkr.at_pc hc (cont st.data hs (keep_forms h (frameworkWrites h.stack hm' hwf (by decide)) hG))
+
+/-- Evaluate framework placement zero and add its three limbs to the initial one. -/
+theorem ones_first (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
+    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+      EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
+    {m : MachineData} (hn : 0 < SL.framework.size) (hf : OnesReady SL m0 m)
+    (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
+    (rest : ∀ st, St m0 (onesValues SL m0 1) ((onesCarry ++ onesCount) ++ onesSum) st →
+      FormsAt st.dmem m0.regs.X1.toBitVec Fm → 1 < SL.framework.size →
+      Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b16Offset)⟩)
+    (finish : ∀ st, FrameworkReady SL m0 st → FormsAt st.dmem m0.regs.X1.toBitVec Fm →
+      Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b21Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b14Offset)⟩ := by
+  have hf' : St m0 (onesValues SL m0 1) onesSlots m := by
+    refine ⟨hf.fr, Holds.congrV hf.hd fun p hp ↦ ?_⟩
+    have hlt : ∀ p' ∈ onesSlots, p'.2 < 27 := by decide
+    have := hlt p hp
+    unfold onesValues
+    split <;> first | rfl | omega
+  have h23 : m.regs.X23 = sv m0 18 :=
+    Holds.reg hf.hd (r := .X23) (i := 18) (by decide)
+  have h28 : m.regs.X28 = stackArg m0 48 :=
+    Holds.reg hf.hd (r := .X28) (i := 14) (by decide)
+  have h27 : m.regs.X27 = stackArg m0 40 :=
+    Holds.reg hf.hd (r := .X27) (i := 13) (by decide)
+  refine callFwSelector h he hn (b14_in_code.trans hp.1 (by simp [b14])) run_b14
+    rfl (by decide) rfl rfl rfl rfl rfl hf' (E := onesCarry ++ onesCount)
+    (by decide) (by decide) rfl (by decide) (by decide) h23 h28 h27 hG fun st hf1 hx hG1 ↦ ?_
+  have hwf := Bus.wf_frame h.stack (show F ≤ N by decide) hf1.fr.kept
+  have hm := Bus.match_frame h.stack (show F ≤ N by decide) (by decide) hf1.fr.sp
+  have hnext : k + b14Offset + b14.length = k + b15Offset := by rw [Nat.add_assoc, b14_next]
+  rw [hnext]
+  have ⟨hc0, hc1, hc2⟩ := wordAt224 hx
+  have hyn : onF SL m0 1 = 1 + sel SL m0 0 := onesF_succ SL (ptA m0) 0
+  refine St.run h.stack (A := 0) (rs := []) (sz := [368]) rfl
+    (b15_in_code.trans hp.1 (by simp [b15])) run_b15 hf1.fr hf1.hd hwf hm rfl (by decide)
+    (D' := onesCarry ++ onesCount) (E := onesSum) (by decide) (by decide)
+    ?_ fun st' hm' hc hf2 ↦ ?_
+  · intro st' hm' p hp'
+    simp only [onesSum, List.mem_cons, List.mem_nil_iff, or_false] at hp'
+    rcases hp' with rfl | rfl | rfl
+    · rw [tval_write hm' rfl rfl (by decide)
+        (v := .bin .eor .W64 (.load 0 224 8) (.lit 1))
+        (by intro i hi; interval_cases i <;> rfl), ofBitVec_eor]
+      change tval (rs0 m0) st (.load 0 224 8) ^^^ 1 = (onF SL m0 1).c0
+      rw [hc0, hyn, add_c0, c0_one, UInt64.xor_comm]
+    · rw [tval_reg_of hm' (r := .X29) (s := .load 0 232 8) rfl]
+      change tval (rs0 m0) st (.load 0 232 8) = (onF SL m0 1).c1
+      rw [hc1, hyn, add_c1, c1_one, UInt64.zero_xor]
+    · rw [tval_reg_of hm' (r := .X22) (s := .load 0 240 8) rfl]
+      change tval (rs0 m0) st (.load 0 240 8) = (onF SL m0 1).c2
+      rw [hc2, hyn, add_c2, c2_one, UInt64.zero_xor]
+  · have hG2 := keep_forms h (frameworkWrites h.stack hm' hwf (by decide)) hG1
+    have hz := eqCount h hf1.hd (by decide) rfl (by decide : 1 < 2 ^ 64)
+    change st'.pc = (if _ then _ else _) at hc
+    rw [hz, hp.label (j := b20Offset) label_11_at] at hc
+    by_cases hq : SL.framework.size = 1
+    · have hp' : st'.pc = Host.addrOf (k + b20Offset) := by simpa [hq] using hc
+      have hh : St m0 (onesValues SL m0 1) (onesCarry ++ onesSum) st'.data :=
+        ⟨hf2.fr, narrowDesc hf2.hd (by decide)⟩
+      exact Gkr.at_pc hp' (completeOnes hp h (finalOnes hq hh) hG2 finish)
+    · have hfall : k + b15Offset + b15.length = k + b16Offset := by rw [Nat.add_assoc, b15_next]
+      have hp' : st'.pc = Host.addrOf (k + b16Offset) := by simpa [hq, hfall] using hc
+      exact Gkr.at_pc hp' (rest st'.data hf2 hG2 (by omega))
+
+private def sumShift (i : Nat) : Nat := if 27 ≤ i ∧ i ≤ 29 then i + 7 else i
+private def sumsAt (SL : BusLayoutW) (m0 : MachineData) (j : Nat) : Nat → UInt64
+  | 34 => (onF SL m0 (j + 1)).c0 | 35 => (onF SL m0 (j + 1)).c1 | 36 => (onF SL m0 (j + 1)).c2
+  | i => onesValues SL m0 j i
+
+omit [Host] in
+private theorem oldSum {i : Nat} (hi : i < 34) (j : Nat) :
+    sumsAt SL m0 j i = onesValues SL m0 j i := by
+  unfold sumsAt
+  split <;> first | rfl | omega
+
+omit [Host] in
+private theorem nextSum (i j : Nat) (hi : i < 34) :
+    sumsAt SL m0 j (sumShift i) = onesValues SL m0 (j + 1) i := by
+  by_cases h : 27 ≤ i ∧ i ≤ 29
+  · have : i = 27 ∨ i = 28 ∨ i = 29 := by omega
+    rcases this with rfl | rfl | rfl <;> rfl
+  · rw [sumShift, ite_eq_right h, oldSum hi]
+    unfold onesValues
+    split <;> first | rfl | omega
+
+private theorem shiftSum {m : MachineData} {D E : List (Sym × Nat)} {j : Nat}
+    (hf : St m0 (sumsAt SL m0 j) E m)
+    (hi : ∀ p ∈ D, p.2 < 34)
+    (he : (D.map fun p ↦ (p.1, sumShift p.2)).all (E.contains ·) = true) :
+    St m0 (onesValues SL m0 (j + 1)) D m := by
+  refine ⟨hf.fr, fun p hp ↦ ?_⟩
+  have hm := List.contains_iff_mem.mp (List.all_eq_true.mp he _
+    (List.mem_map_of_mem hp))
+  exact (hf.hd _ hm).trans (nextSum p.2 j (hi _ hp))
+
+private abbrev newSum : List (Sym × Nat) :=
+  [(.load 0 168 8, 34), (.reg .X29, 35), (.reg .X22, 36)]
+
+private def sumLimb (o : Nat) (s : Sym) : Sym := .bin .eor .W64 (.load 0 o 8) s
+
+private theorem runAddOnes (h : Pre L rows bl Fm SL m0) {m : MachineData} {i j : Nat}
+    {ds : List Directive} {S : SState} {x : Exit}
+    {D E : List (Sym × Nat)} (hf : St m0 (onesValues SL m0 j) D m)
+    (hD : ∀ p ∈ D, p.2 < 34) (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm)
+    (hv : EWAt m.dmem (frameWord m0 224) (sel SL m0 j))
+    (hp : ds.IsInfixAt Host.prog i) (hr : exec ds sF = some (S, x))
+    (hs : S.sp = .ptr 0 0) (hw : wrOk S = true)
+    (ht : trackOk [368] S D E = true)
+    {sc : Sym} (hsc : (sc, 27) ∈ D) (h1 : (.reg .X29, 28) ∈ D) (h2 : (.reg .X22, 29) ∈ D)
+    (hw0 : ∀ q < 8, findWrite 0 (168 + q) S.mem = some (sumLimb 224 sc, q))
+    (hw1 : S.reg .X29 = some (sumLimb 232 (.reg .X29)))
+    (hw2 : S.reg .X22 = some (sumLimb 240 (.reg .X22)))
+    (more : List (Sym × Nat))
+    (hnloc : ((E ++ newSum) ++ more).all (fun p ↦ loc0 p.1) = true)
+    (hextra : ∀ st, Match (Env.ofMachine m (rs0 m0)) S st →
+      Holds (rs0 m0) (sumsAt SL m0 j) newSum st → Holds (rs0 m0) (sumsAt SL m0 j) more st)
+    {R : MachineState → Prop}
+    (cont : ∀ st, St m0 (sumsAt SL m0 j) (E ++ (newSum ++ more)) st.data →
+      FormsAt st.data.dmem m0.regs.X1.toBitVec Fm →
+      PcOk (Env.ofMachine m (rs0 m0)) x (Host.addrOf (i + ds.length)) st →
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
+  have hd := Holds.congrV hf.hd fun p hp ↦ (oldSum (hD p hp) j).symm
+  have hwf := Bus.wf_frame h.stack (show F ≤ N by decide) hf.fr.kept
+  have hm := Bus.match_frame h.stack (show F ≤ N by decide) (by decide) hf.fr.sp
+  have ⟨he0, he1, he2⟩ := wordAt224 hv
+  have hy : onF SL m0 (j + 1) = onF SL m0 j + sel SL m0 j := onesF_succ SL (ptA m0) j
+  have hnew : ∀ st, Match (Env.ofMachine m (rs0 m0)) S st →
+      Holds (rs0 m0) (sumsAt SL m0 j) newSum st := by
+    intro st hm' p hp
+    simp only [newSum, List.mem_cons, List.mem_nil_iff, or_false] at hp
+    rcases hp with rfl | rfl | rfl
+    · rw [tval_write hm' rfl rfl (by decide) hw0, sumLimb, ofBitVec_eor]
+      change tval (rs0 m0) m (.load 0 224 8) ^^^ tval (rs0 m0) m sc = (onF SL m0 (j + 1)).c0
+      rw [he0, hf.hd _ hsc, hy, add_c0, UInt64.xor_comm]
       rfl
-    · rw [tval_reg_of hm' rfl]
-      show (0 : UInt64) = (onesF SL (ptA m0) SL.framework.size).c1
-      rw [h0]
+    · rw [tval_reg_of hm' hw1, sumLimb, ofBitVec_eor]
+      change tval (rs0 m0) m (.load 0 232 8) ^^^ tval (rs0 m0) m (.reg .X29) = (onF SL m0 (j + 1)).c1
+      rw [he1, hf.hd _ h1, hy, add_c1, UInt64.xor_comm]
       rfl
-  · simp only [PcOk] at hpc
-    rw [hp.label (j := NativeRustcVmArm.Vm.AccumulateSide.b22Offset) NativeRustcVmArm.Vm.AccumulateSide.label_13_at] at hpc
-    exact Gkr.at_pc hpc (cont _ ⟨hst'.fr, Holds.sub hst'.hd (by decide)⟩
-      (forms_wrOk h (.inl rfl) hm' hwf (by decide) hF))
+    · rw [tval_reg_of hm' hw2, sumLimb, ofBitVec_eor]
+      change tval (rs0 m0) m (.load 0 240 8) ^^^ tval (rs0 m0) m (.reg .X22) = (onF SL m0 (j + 1)).c2
+      rw [he2, hf.hd _ h2, hy, add_c2, UInt64.xor_comm]
+      rfl
+  refine St.run h.stack (A := 0) (rs := []) (sz := [368]) rfl hp hr hf.fr hd hwf hm hs hw
+    (D' := E) (E := newSum ++ more) (by simpa only [List.append_assoc] using hnloc) ht
+    (fun st hm' ↦ Holds.append (hnew st hm') (hextra st hm' (hnew st hm')))
+    (fun st hm' hpc hf' ↦ cont st hf' (keep_forms h (frameworkWrites h.stack hm' hwf hw) hG) hpc)
 
-/-- A framework block's selector, as `b16`, `b18`, `b20` call `eq_eval_fn`. -/
-theorem oSel (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
-      EqEvalFnOfProgramEvaluatePost)
-    {i : Nat} (hi : i < SL.framework.size) {ds : List Directive} {j : Nat}
-    (hk : ds.IsInfixAt Host.prog (k + j)) {S' : SState}
-    (hrun : exec ds sW = some (S', .call NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)) (hsp : S'.sp = .ptr 0 0)
-    (hw : wrOk S' = true)
-    (h0 : S'.reg .X0 = some (.ite (.cmp .ult .W64 (.reg .X26) (.load 1 (16 + 16 * i) 8)) (.lit 0)
-      (.bin .sub .W64 (.reg .X26) (.load 1 (16 + 16 * i) 8))))
-    (h1 : S'.reg .X1 = some (.ite (.and (.not (.cmp .ult .W64 (.load 1 (16 + 16 * i) 8)
-      (.lit 63))) (.not (.cmp .eq .W64 (.load 1 (16 + 16 * i) 8) (.lit 63)))) (.lit 0)
-      (.bin .lsrv .W64 (.load 1 (24 + 16 * i) 8) (.load 1 (16 + 16 * i) 8))))
-    (h2 : S'.reg .X2 = some (.ite (.cmp .ult .W64 (.reg .X26) (.load 1 (16 + 16 * i) 8))
-      (.lit 8) (.bin .add .W64 (.reg .X28) (.un (.shift .LSL 4) .W64
-        (.load 1 (16 + 16 * i) 8)))))
-    (h3 : S'.reg .X3 = some (.ite (.cmp .ult .W64 (.reg .X26) (.load 1 (16 + 16 * i) 8)) (.lit 0)
-      (.bin .sub .W64 (.reg .X26) (.load 1 (16 + 16 * i) 8))))
-    {D : List (Sym × Nat)} (hDl : D.all (fun p ↦ loc0 p.1) = true)
-    (hD : trackOk [11824, 64] S' ((.ptr 1 16, 18) :: D) D = true)
-    (hDc : D.all (fun p ↦ callOk 0 0 p.1) = true)
-    (hD13 : D.contains (.reg .X26, 13) = true) (hD12 : D.contains (.reg .X28, 12) = true)
-    (hD18 : D.contains (.reg .X21, 18) = true)
-    {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) D m)
-    (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
-    (cont : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) D m2 → ewRet m2 = sel SL m0 i →
-      FormsAt m2.dmem m0.regs.X1.toBitVec Fm →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + j + ds.length)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + j)⟩ := by
-  have hfr := hst.fr
-  have hi3 : i < 3 := Nat.lt_of_lt_of_le hi (fw_le h)
-  have hwf := wf1 h hfr.kept (rok_sl h (n := 64) (by decide) (by decide))
-  have hH0 : Holds ((base m0 F, F + 0) :: [(m0.regs.X6.toBitVec, 64)])
-      (TT SL m0 L rows bl Fm 0) ((.ptr 1 16, 18) :: D) m := by
-    refine Holds.cons (St.lift hst hDl 0 _) ?_
-    unfold tval
-    rw [ptr_eval (oi := 16) (o := 16) rfl rfl, TT_sv (by decide)]
-    rfl
-  have h21 : (m.regs.getXReg .X21).toBitVec = m0.regs.X6.toBitVec + BitVec.ofNat 64 16 := by
-    rw [Holds.regv hst.hd (r := .X21) (i := 18) hD18, TT_sv (by decide)]
-    rfl
-  obtain ⟨hv1, hv2, hw0, hw1⟩ := fw_p h hi
-  refine St.eqCall h hee (.inl rfl) (rs := [(m0.regs.X6.toBitVec, 64)]) (sz := [11824, 64]) rfl
-    hk hrun hfr hH0 hwf (matchR h hfr.sp h21) hsp hw (D' := D) (E := [])
-    (by rw [List.append_nil]; exact hDl) hD (fun _ _ ↦ holds_nil _ _ _)
-    (by rw [List.append_nil]; exact hDc)
-    (p := SL.framework[i]) h0 h1 h2 h3 ?_ ?_ rfl ?_ ?_ fun m2 hst2 hret hKF _ ↦ ?_
-  · rw [Holds.evc (St.lift hst hDl 0 [(m0.regs.X6.toBitVec, 64)]) hD13, TT_sv (by decide)]
-    rfl
-  · rw [Holds.evc (St.lift hst hDl 0 [(m0.regs.X6.toBitVec, 64)]) hD12, TT_sv (by decide)]
-    rfl
-  · rw [load_rk rfl, sl_word h hfr (o := 16 + 16 * i) (by omega), hw0, UInt64.toNat_toBitVec,
-      Nat.toUInt64, UInt64.toNat_ofNat_of_lt' hv1]
-  · rw [load_rk rfl, sl_word h hfr (o := 24 + 16 * i) (by omega), hw1, UInt64.toNat_toBitVec,
-      Nat.toUInt64, UInt64.toNat_ofNat_of_lt' hv2]
-  · refine cont m2 ⟨hst2.fr, by have := hst2.hd; rwa [List.append_nil] at this⟩ ?_ (hKF _ hF)
-    rw [hret]
-    show _ = eqAbove (SL.framework.getD i default) (ptA m0)
-    rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hi, Option.getD_some]
+private abbrev secondTotal := (onesCarry ++ onesSum) ++ [(.reg .X8, 27)]
+private abbrev thirdCall := onesCarry ++ [(.reg .X26, 27), (.reg .X29, 28), (.reg .X22, 29)]
 
-/-- **`b16`**: framework block `0`'s selector. -/
-theorem o16 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
-      EqEvalFnOfProgramEvaluatePost)
-    (hfw : 0 < SL.framework.size) {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) QO m)
-    (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
-    (cont : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) Q17 m2 →
-      FormsAt m2.dmem m0.regs.X1.toBitVec Fm →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b17Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b16Offset)⟩ :=
-  oSel h hee (i := 0) hfw (b16_in_code.trans hp.1 (by simp [b16])) run_b16 rfl (by decide) rfl rfl rfl rfl (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) hst hF fun m2 hst2 hret hF2 ↦
-      cont m2 ⟨hst2.fr, holds_ewRet hst2.hd (r0 := 40) hret rfl rfl⟩ hF2
+private theorem ones_third (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
+    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+      EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
+    {m : MachineData} (hn : 2 < SL.framework.size) (hf : St m0 (onesValues SL m0 2) secondTotal m)
+    (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
+    (finish : ∀ st, FrameworkReady SL m0 st → FormsAt st.dmem m0.regs.X1.toBitVec Fm →
+      Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b21Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b18Offset)⟩ := by
+  refine callFwSelector h he hn (b18_in_code.trans hp.1 (by simp [b18])) run_b18
+    rfl (by decide) rfl rfl rfl rfl rfl hf (E := thirdCall)
+    (by decide) (by decide) rfl (by decide) (by decide)
+    (Holds.reg hf.hd (r := .X23) (i := 18) (by decide))
+    (Holds.reg hf.hd (r := .X28) (i := 14) (by decide))
+    (Holds.reg hf.hd (r := .X27) (i := 13) (by decide)) hG fun st hf1 hx hG1 ↦ ?_
+  rw [Nat.add_assoc, b18_next]
+  refine runAddOnes h hf1 (by decide) hG1 hx
+    (b19_in_code.trans hp.1 (by simp [b19])) run_b19 rfl (by decide)
+    (E := onesCarry) (by decide) (sc := .reg .X26) (by decide) (by decide) (by decide)
+    (by intro i hi; interval_cases i <;> rfl) rfl rfl [] (by decide)
+    (fun _ _ _ _ hp ↦ nomatch hp) fun st' hh hG2 hpc ↦ ?_
+  have hp' : st'.pc = Host.addrOf (k + b20Offset) := by
+    change st'.pc = Host.addrOf (k + b19Offset + b19.length) at hpc
+    simpa only [Nat.add_assoc, b19_next] using hpc
+  have hsize : SL.framework.size = 3 := by have := fw_le h; omega
+  have hfin : St m0 (onesValues SL m0 3) (onesCarry ++ onesSum) st'.data :=
+    shiftSum hh (by decide) (by decide)
+  exact Gkr.at_pc hp' (completeOnes hp h (finalOnes hsize hfin) hG2 finish)
 
-/-- **`b17`**: the ones over one block; the framework's count one or more. -/
-theorem o17 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) Q17 m)
-    (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
-    (c22 : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) Q18 m2 →
-      FormsAt m2.dmem m0.regs.X1.toBitVec Fm → SL.framework.size = 1 →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b22Offset)⟩)
-    (c18 : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) Q18 m2 →
-      FormsAt m2.dmem m0.regs.X1.toBitVec Fm → SL.framework.size ≠ 1 →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b18Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b17Offset)⟩ := by
-  have hH0 := St.lift (D := Q17) hst (by decide) 0 []
-  have hwf := wf0 h hst.fr.kept
-  refine St.run h.stack (A := 0) (rs := []) (sz := [11824]) rfl
-    (b17_in_code.trans hp.1 (by simp [b17])) run_b17 hst.fr hH0 hwf (matchF h hst.fr.sp)
-    rfl (by decide) (D' := QO) (E := [(.reg .X25, 72), (.reg .X20, 73)]) (by decide)
-    (by decide) (fun st hm' p hp' ↦ ?_) fun st hm' hpc hst' ↦ ?_
-  · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp'
-    rcases hp' with rfl | rfl
-    · rw [tval_reg_of hm' rfl, ofBitVec_eor, Holds.evc hH0 (s := .reg .X0) (i := 40) (by decide),
-        UInt64.ofBitVec_toBitVec]
-      show (sel SL m0 0).c0 ^^^ 1 = (onesF SL (ptA m0) 1).c0
-      rw [onesF_succ, onesF_zero, add_c0, c0_one]
-      exact UInt64.xor_comm _ _
-    · rw [tval_reg_of hm' rfl, Holds.evc hH0 (s := .reg .X1) (i := 41) (by decide),
-        UInt64.ofBitVec_toBitVec]
-      show (sel SL m0 0).c1 = (onesF SL (ptA m0) 1).c1
-      rw [onesF_succ, onesF_zero, add_c1, c1_one, UInt64.zero_xor]
-  · have he := x22_eq h hH0 (by decide) 1 (by decide)
-    simp only [PcOk, he] at hpc
-    rw [hp.label (j := NativeRustcVmArm.Vm.AccumulateSide.b22Offset) NativeRustcVmArm.Vm.AccumulateSide.label_13_at,
-      show k + NativeRustcVmArm.Vm.AccumulateSide.b17Offset + b17.length = k + NativeRustcVmArm.Vm.AccumulateSide.b18Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.AccumulateSide.b17_next]] at hpc
-    have hF' := forms_wrOk h (.inl rfl) hm' hwf (by decide) hF
-    have hst2 : St m0 (TT SL m0 L rows bl Fm 0) Q18 st.data :=
-      ⟨hst'.fr, Holds.sub hst'.hd (by decide)⟩
-    by_cases h1 : SL.framework.size = 1
-    · exact Gkr.at_pc (by simpa [h1] using hpc) (c22 _ hst2 hF' h1)
-    · exact Gkr.at_pc (by simpa [h1] using hpc) (c18 _ hst2 hF' h1)
+/-- Evaluate framework placement one, and placement two when present. -/
+theorem ones_rest (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
+    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+      EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
+    {m : MachineData} (hn : 1 < SL.framework.size)
+    (hf : St m0 (onesValues SL m0 1) ((onesCarry ++ onesCount) ++ onesSum) m)
+    (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
+    (finish : ∀ st, FrameworkReady SL m0 st → FormsAt st.dmem m0.regs.X1.toBitVec Fm →
+      Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b21Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b16Offset)⟩ := by
+  refine callFwSelector h he hn (b16_in_code.trans hp.1 (by simp [b16])) run_b16
+    rfl (by decide) rfl rfl rfl rfl rfl hf (E := (onesCarry ++ onesCount) ++ onesSum)
+    (by decide) (by decide) rfl (by decide) (by decide)
+    (Holds.reg hf.hd (r := .X23) (i := 18) (by decide))
+    (Holds.reg hf.hd (r := .X28) (i := 14) (by decide))
+    (Holds.reg hf.hd (r := .X27) (i := 13) (by decide)) hG fun st hf1 hx hG1 ↦ ?_
+  rw [Nat.add_assoc, b16_next]
+  refine runAddOnes h hf1 (by decide) hG1 hx
+    (b17_in_code.trans hp.1 (by simp [b17])) run_b17 rfl (by decide)
+    (E := onesCarry) (by decide) (sc := .load 0 168 8) (by decide) (by decide) (by decide)
+    (by intro i hi; interval_cases i <;> rfl) rfl rfl [(.reg .X8, 34)] (by decide) ?_
+    fun st' hh hG2 hpc ↦ ?_
+  · intro st' hm' hs p hp
+    have hp' := List.mem_singleton.mp hp
+    subst p
+    have he := tval_reg_of hm' (rs' := rs0 m0) (r := .X8) (s := sumLimb 224 (.load 0 168 8)) rfl
+    have hw := tval_write hm' (rs' := rs0 m0) (o := 168) rfl rfl (by decide)
+      (v := sumLimb 224 (.load 0 168 8)) (by intro i hi; interval_cases i <;> rfl)
+    exact he.trans (hw.symm.trans (hs (.load 0 168 8, 34) (by decide)))
+  · have hz := eqCount h hf1.hd (by decide) rfl (by decide : 2 < 2 ^ 64)
+    change st'.pc = (if _ then _ else _) at hpc
+    rw [hz, hp.label (j := b20Offset) label_11_at] at hpc
+    have hfin : St m0 (onesValues SL m0 2) secondTotal st'.data :=
+      shiftSum hh (by decide) (by decide)
+    by_cases hq : SL.framework.size = 2
+    · have hp' : st'.pc = Host.addrOf (k + b20Offset) := by simpa [hq] using hpc
+      have hh' : St m0 (onesValues SL m0 2) (onesCarry ++ onesSum) st'.data :=
+        ⟨hfin.fr, narrowDesc hfin.hd (by decide)⟩
+      exact Gkr.at_pc hp' (completeOnes hp h (finalOnes hq hh') hG2 finish)
+    · have hfall : k + b17Offset + b17.length = k + b18Offset := by rw [Nat.add_assoc, b17_next]
+      have hp' : st'.pc = Host.addrOf (k + b18Offset) := by simpa [hq, hfall] using hpc
+      exact Gkr.at_pc hp' (ones_third hp h he (by omega) hfin hG2 finish)
 
-/-- **`b18`**: framework block `1`'s selector. -/
-theorem o18 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
-      EqEvalFnOfProgramEvaluatePost)
-    (hfw : 1 < SL.framework.size) {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) Q18 m)
-    (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
-    (cont : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) Q19 m2 →
-      FormsAt m2.dmem m0.regs.X1.toBitVec Fm →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b19Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b18Offset)⟩ :=
-  oSel h hee (i := 1) hfw (b18_in_code.trans hp.1 (by simp [b18])) run_b18 rfl (by decide) rfl rfl rfl rfl (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) hst hF fun m2 hst2 hret hF2 ↦
-      cont m2 ⟨hst2.fr, holds_ewRet hst2.hd (r0 := 42) hret rfl rfl⟩ hF2
-
-/-- **`b19`**: the ones over two blocks; the framework's count two or three. -/
-theorem o19 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) Q19 m)
-    (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
-    (c22 : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) Q20 m2 →
-      FormsAt m2.dmem m0.regs.X1.toBitVec Fm → SL.framework.size = 2 →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b22Offset)⟩)
-    (c20 : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) Q20 m2 →
-      FormsAt m2.dmem m0.regs.X1.toBitVec Fm → SL.framework.size ≠ 2 →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b20Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b19Offset)⟩ := by
-  have hH0 := St.lift (D := Q19) hst (by decide) 0 []
-  have hwf := wf0 h hst.fr.kept
-  refine St.run h.stack (A := 0) (rs := []) (sz := [11824]) rfl
-    (b19_in_code.trans hp.1 (by simp [b19])) run_b19 hst.fr hH0 hwf (matchF h hst.fr.sp)
-    rfl (by decide) (D' := QO) (E := [(.reg .X25, 74), (.reg .X20, 75)]) (by decide)
-    (by decide) (fun st hm' p hp' ↦ ?_) fun st hm' hpc hst' ↦ ?_
-  · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp'
-    rcases hp' with rfl | rfl
-    · change st.regs.getXReg .X25 = _
-      refine (reg_eor hH0 hm' rfl (i := 42) (j := 72) (by decide) (by decide)).trans ?_
-      show (sel SL m0 1).c0 ^^^ (onesF SL (ptA m0) 1).c0 = (onesF SL (ptA m0) 2).c0
-      rw [onesF_succ SL (ptA m0) 1, add_c0]
-      exact UInt64.xor_comm _ _
-    · change st.regs.getXReg .X20 = _
-      refine (reg_eor hH0 hm' rfl (i := 43) (j := 73) (by decide) (by decide)).trans ?_
-      show (sel SL m0 1).c1 ^^^ (onesF SL (ptA m0) 1).c1 = (onesF SL (ptA m0) 2).c1
-      rw [onesF_succ SL (ptA m0) 1, add_c1]
-      exact UInt64.xor_comm _ _
-  · have he := x22_eq h hH0 (by decide) 2 (by decide)
-    simp only [PcOk, he] at hpc
-    rw [hp.label (j := NativeRustcVmArm.Vm.AccumulateSide.b22Offset) NativeRustcVmArm.Vm.AccumulateSide.label_13_at,
-      show k + NativeRustcVmArm.Vm.AccumulateSide.b19Offset + b19.length = k + NativeRustcVmArm.Vm.AccumulateSide.b20Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.AccumulateSide.b19_next]] at hpc
-    have hF' := forms_wrOk h (.inl rfl) hm' hwf (by decide) hF
-    have hst2 : St m0 (TT SL m0 L rows bl Fm 0) Q20 st.data :=
-      ⟨hst'.fr, Holds.sub hst'.hd (by decide)⟩
-    by_cases h2 : SL.framework.size = 2
-    · exact Gkr.at_pc (by simpa [h2] using hpc) (c22 _ hst2 hF' h2)
-    · exact Gkr.at_pc (by simpa [h2] using hpc) (c20 _ hst2 hF' h2)
-
-/-- **`b20`**: framework block `2`'s selector. -/
-theorem o20 (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
-      EqEvalFnOfProgramEvaluatePost)
-    (hfw : 2 < SL.framework.size) {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) Q20 m)
-    (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
-    (cont : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) Q21 m2 →
-      FormsAt m2.dmem m0.regs.X1.toBitVec Fm →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b21Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b20Offset)⟩ :=
-  oSel h hee (i := 2) hfw (b20_in_code.trans hp.1 (by simp [b20])) run_b20 rfl (by decide) rfl rfl rfl rfl (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) hst hF fun m2 hst2 hret hF2 ↦
-      cont m2 ⟨hst2.fr, holds_ewRet hst2.hd (r0 := 44) hret rfl rfl⟩ hF2
-
-/-- **`b21`**: the ones over three blocks, the framework's. -/
-theorem o21 (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (h3 : SL.framework.size = 3)
-    {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) Q21 m)
-    (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
-    (cont : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) QZ m2 →
-      FormsAt m2.dmem m0.regs.X1.toBitVec Fm →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b22Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b21Offset)⟩ := by
-  have hH0 := St.lift (D := Q21) hst (by decide) 0 []
-  have hwf := wf0 h hst.fr.kept
-  refine St.run h.stack (A := 0) (rs := []) (sz := [11824]) rfl
-    (b21_in_code.trans hp.1 (by simp [b21])) run_b21 hst.fr hH0 hwf (matchF h hst.fr.sp)
-    rfl (by decide) (D' := QO) (E := [(.reg .X25, 78), (.reg .X20, 79)]) (by decide)
-    (by decide) (fun st hm' p hp' ↦ ?_) fun st hm' hpc hst' ↦ ?_
-  · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp'
-    rcases hp' with rfl | rfl
-    · change st.regs.getXReg .X25 = _
-      refine (reg_eor hH0 hm' rfl (i := 44) (j := 74) (by decide) (by decide)).trans ?_
-      show (sel SL m0 2).c0 ^^^ (onesF SL (ptA m0) 2).c0 =
-        (onesF SL (ptA m0) SL.framework.size).c0
-      rw [h3, onesF_succ SL (ptA m0) 2, add_c0]
-      exact UInt64.xor_comm _ _
-    · change st.regs.getXReg .X20 = _
-      refine (reg_eor hH0 hm' rfl (i := 45) (j := 75) (by decide) (by decide)).trans ?_
-      show (sel SL m0 2).c1 ^^^ (onesF SL (ptA m0) 2).c1 =
-        (onesF SL (ptA m0) SL.framework.size).c1
-      rw [h3, onesF_succ SL (ptA m0) 2, add_c1]
-      exact UInt64.xor_comm _ _
-  · simp only [PcOk] at hpc
-    rw [show k + NativeRustcVmArm.Vm.AccumulateSide.b21Offset + b21.length = k + NativeRustcVmArm.Vm.AccumulateSide.b22Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.AccumulateSide.b21_next]] at hpc
-    exact Gkr.at_pc hpc (cont _ ⟨hst'.fr, Holds.sub hst'.hd (by decide)⟩
-      (forms_wrOk h (.inl rfl) hm' hwf (by decide) hF))
-
-/-- **The ones**: from `b6` or `b16` to `b22`, the framework's blocks. -/
-theorem ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre
-      EqEvalFnOfProgramEvaluatePost)
-    {m : MachineData} (hst : St m0 (TT SL m0 L rows bl Fm 0) QO m)
-    (hF : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
-    (cont : ∀ m2, St m0 (TT SL m0 L rows bl Fm 0) QZ m2 →
-      FormsAt m2.dmem m0.regs.X1.toBitVec Fm →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.AccumulateSide.b22Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, onesPc SL k⟩ := by
-  have h3 := fw_le h
-  have dupQZ : ∀ {m2 : MachineData} {a b : Nat},
-      TT SL m0 L rows bl Fm 0 a = TT SL m0 L rows bl Fm 0 78 →
-      TT SL m0 L rows bl Fm 0 b = TT SL m0 L rows bl Fm 0 79 →
-      St m0 (TT SL m0 L rows bl Fm 0) ([(.reg .X25, a), (.reg .X20, b)] ++ QO) m2 →
-      St m0 (TT SL m0 L rows bl Fm 0) QZ m2 := fun ha hb hs ↦
-    ⟨hs.fr, fun p hp ↦ by
-      simp only [QZ, List.cons_append, List.nil_append, List.mem_cons] at hp
-      rcases hp with rfl | rfl | hp
-      · exact (hs.hd _ (List.mem_cons_self ..)).trans ha
-      · exact (hs.hd _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))).trans hb
-      · exact hs.hd _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hp))⟩
-  unfold onesPc
-  by_cases h0 : SL.framework.size = 0
-  · simp only [h0, ↓reduceIte]
-    exact o6 hp h h0 hst hF cont
-  · simp only [h0, ↓reduceIte]
-    refine o16 hp h hee (by omega) hst hF fun m2 hs2 hF2 ↦ o17 hp h hs2 hF2
-      (fun m3 hs3 hF3 h1 ↦ cont m3 (dupQZ (by
-        show (onesF SL (ptA m0) 1).c0 = (onesF SL (ptA m0) SL.framework.size).c0; rw [h1])
-        (by show (onesF SL (ptA m0) 1).c1 = (onesF SL (ptA m0) SL.framework.size).c1; rw [h1])
-        hs3) hF3) fun m3 hs3 hF3 h1 ↦ ?_
-    refine o18 hp h hee (by omega) hs3 hF3 fun m4 hs4 hF4 ↦ o19 hp h hs4 hF4
-      (fun m5 hs5 hF5 h2 ↦ cont m5 (dupQZ (by
-        show (onesF SL (ptA m0) 2).c0 = (onesF SL (ptA m0) SL.framework.size).c0; rw [h2])
-        (by show (onesF SL (ptA m0) 2).c1 = (onesF SL (ptA m0) SL.framework.size).c1; rw [h2])
-        hs5) hF5) fun m5 hs5 hF5 h2 ↦ ?_
-    exact o20 hp h hee (by omega) hs5 hF5 fun m6 hs6 hF6 ↦ o21 hp h (by omega) hs6 hF6 cont
+/-- All selector paths reconverge at `b21`. -/
+theorem ones_spec (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
+    (he : Spec (Labels.label NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate.entryLabel)
+      EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
+    {m : MachineData} (hf : OnesReady SL m0 m)
+    (hG : FormsAt m.dmem m0.regs.X1.toBitVec Fm) {R : MachineState → Prop}
+    (finish : ∀ st, FrameworkReady SL m0 st → FormsAt st.dmem m0.regs.X1.toBitVec Fm →
+      Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b21Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, onesEntry SL k⟩ := by
+  by_cases hz : SL.framework.size = 0
+  · simpa only [onesEntry, hz, ↓reduceIte] using ones_empty hp h hz hf hG finish
+  · have hn : 0 < SL.framework.size := by omega
+    have hw := ones_first hp h he hn hf hG (fun _ hf hG hn ↦ ones_rest hp h he hn hf hG finish) finish
+    simpa only [onesEntry, hz, ↓reduceIte] using hw
 
 end
-
 end NativeRustcVmArm.Bus.AccumulateSide

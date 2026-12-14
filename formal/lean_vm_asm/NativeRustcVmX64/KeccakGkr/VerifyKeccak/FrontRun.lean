@@ -6,7 +6,7 @@ public import NativeRustcVmX64.Arrays.Common
 
 /-! Frame, stack arguments and call transport for the Keccak entry blocks. -/
 
-namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.V6
+namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVmX64.Layout.BuildFrame
 open NativeRustcVmX64.Vm.VerifyKeccak NativeVm.Model NativeRustcVmX64.KeccakGkr
@@ -18,7 +18,7 @@ open NativeRustcVm.Transcript (off off_add off_zero toNat_off inRange_iff' inRan
 abbrev frontEnv (m d : MachineData) (rs : List (BitVec 64 × Nat)) (ret : BitVec 64 := 0) :=
   frameEnv m d frameSize rs (fun _ ↦ 0) ret
 
-abbrev argRest (m : MachineData) : List (BitVec 64 × Nat) := [((argsRegion m 3).addr, 24)]
+abbrev argRest (m : MachineData) : List (BitVec 64 × Nat) := [((argsRegion m 2).addr, 16)]
 abbrev fLocal (m : MachineData) (o n : Nat) : Region := ⟨off (frontBase m) o, n⟩
 
 end
@@ -27,8 +27,8 @@ public section
 
 variable {m d d' : MachineData} {a : Region} {s : TState} {inst values : Array EW} {o : Nat}
 
-theorem frame_le : frameSize ≤ verifyKeccakStack := by decide
-theorem front_slots_low : ∀ p ∈ frontSlots, 2544 ≤ p.1 := by decide
+theorem frame_le : frameSize ≤ verifyKeccakStack := front_frame_le
+theorem front_slots_low : ∀ p ∈ frontSlots, 3760 ≤ p.1 := by decide
 theorem front_slots_saved : ∀ p ∈ frontSlots, calleeSaved p.2 = true := by decide
 
 theorem frontNoWrap (h : StackOk m verifyKeccakStack) : NativeRustcVm.NoWrap (frontBase m) (frameSize + 8) :=
@@ -47,7 +47,7 @@ theorem geom (h : VerifyKeccakPre a s inst values m) (hf : FrontBody m o d) {n :
 /-- The complete frame and the caller's three stack arguments. -/
 theorem frontWfArgs (h : VerifyKeccakPre a s inst values m) (hf : FrontBody m o d) {ret : BitVec 64} :
     (frontEnv m d (argRest m) ret).WF := by
-  let r := argsRegion m 3
+  let r := argsRegion m 2
   have hr : r ∈ outerReads m a inst values := by simp [r, outerReads]
   have hA := outer_areas h
   have hok := Areas.ok hA (List.mem_append_right _ hr)
@@ -61,26 +61,26 @@ theorem frontWfArgs (h : VerifyKeccakPre a s inst values m) (hf : FrontBody m o 
       exact ⟨by omega, by omega⟩) (within_self r) (Areas.stack_read hA hr)
   exact fr_wf1 hf h.1 frame_le hok.1 hok.2 hap
 
-private theorem arg_alias {ret : BitVec 64} (i : Nat) :
-    (Sym.ptr 0 ((2600 + 8 * i : Nat) : Int)).eval (frontEnv m d (argRest m) ret) =
+theorem arg_alias {ret : BitVec 64} (i : Nat) :
+    (Sym.ptr 0 ((3816 + 8 * i : Nat) : Int)).eval (frontEnv m d (argRest m) ret) =
       (frontEnv m d (argRest m) ret).base 1 + BitVec.ofInt 64 ((8 * i : Nat) : Int) := by
-  rw [eval_ptr0, show 2600 + 8 * i = frameSize + (8 + 8 * i) by simp only [frameSize]; omega, frame_add]
+  rw [eval_ptr0, show 3816 + 8 * i = frameSize + (8 + 8 * i) by simp only [frameSize]; omega, frame_add]
   show _ = rspOf m + 8#64 + _
   rw [BitVec.add_assoc, BitVec.ofInt_natCast, ← BitVec.ofNat_add]
 
 theorem frontMatchArgs (hf : FrontBody m bodyOff d) {ret : BitVec 64} :
     Match (frontEnv m d (argRest m) ret) argsS d :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hf.fr.rsp_eval, trivial⟩ trivial trivial
-    ⟨arg_alias 0, arg_alias 1, arg_alias 2, trivial⟩
+    ⟨arg_alias 0, arg_alias 1, trivial⟩
 
 theorem frontMatchBody (hf : FrontBody m bodyOff d) {ret : BitVec 64} :
     Match (frontEnv m d [] ret) bodyS d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hf.fr.rsp_eval, trivial⟩ trivial trivial trivial
 
 theorem frontLoadArg (h : VerifyKeccakPre a s inst values m) (hf : FrontBody m o d) {ret : BitVec 64}
-    {i : Nat} (hi : i < 3) (extra : List (BitVec 64 × Nat) := []) :
+    {i : Nat} (hi : i < 2) (extra : List (BitVec 64 × Nat) := []) :
     (frontEnv m d (argRest m ++ extra) ret).load 1 (8 * i) 8 = stackArg m i := by
-  let r := argsRegion m 3
+  let r := argsRegion m 2
   have hm : NativeRustcVm.Mapped m.dmem (off r.addr (8 * i)) 8 :=
     mapped_off h.2.1.1 (by omega)
   have hw := NativeRustcVm.wordAt_of_mapped hm
@@ -89,7 +89,7 @@ theorem frontLoadArg (h : VerifyKeccakPre a s inst values m) (hf : FrontBody m o
     bytesAt_congr hw (fun j hj ↦ by
       rw [NativeRustcVm.length_wordBytes] at hj
       rw [off_add]
-      exact hsame _ (by show 8 * i + j < 24; omega))
+      exact hsame _ (by show 8 * i + j < 16; omega))
   rw [load_of_wordAt (w := NativeRustcVm.wordOf m.dmem (off r.addr (8 * i))) hw']
   unfold stackArg
   congr 2
@@ -120,13 +120,6 @@ theorem matchedReg {E : Env} {T : SState} (hm : Match E T d)
   hm.regs r v h
 
 omit [Labels] in
-theorem savedReg (hsv : Saved d d') (r : Reg64) (hr : calleeSaved r = true) :
-    reg d' r = reg d r := hsv.1 r hr
-
-theorem evalReg (r : Reg64) (rs : List (BitVec 64 × Nat)) (ret : BitVec 64) :
-    (Sym.reg r).eval (frontEnv m d rs ret) = reg d r := rfl
-
-omit [Labels] in
 theorem frameWithin (hst : StackOk m verifyKeccakStack) :
     Within ⟨frontBase m, frameSize + 8⟩ (outerStack m) := by
   have hs := hst.1
@@ -145,9 +138,9 @@ theorem localWithin (hst : StackOk m verifyKeccakStack) {j n : Nat} (hj : j < fr
 
 /-- The callee writes only the verifier's output regions, the locals below the saved registers,
 or its nested stack. -/
-theorem frontCallBody {n : Nat} (g : CallGeometry (s := s) m d a inst values n o) (ho : o ≤ 2544)
+theorem frontCallBody {n : Nat} (g : CallGeometry (s := s) m d a inst values n o) (ho : o ≤ 3760)
     {ws : List Region}
-    (hw : ∀ r ∈ ws, Within r (fLocal m 0 2544) ∨ ∃ p ∈ frontWrites m, Within r p)
+    (hw : ∀ r ∈ ws, Within r (fLocal m 0 3760) ∨ ∃ p ∈ frontWrites m, Within r p)
     (hso : Writes d d' n ws) (hsv : Saved d d') (hsp : rspOf d' = rspOf d + 8#64) :
     FrontBody m (o + 8) d' := by
   have hS := g.outer.1
@@ -160,8 +153,8 @@ theorem frontCallBody {n : Nat} (g : CallGeometry (s := s) m d a inst values n o
   have hsd := g.stack.1
   have hsB := stackBelow_toNat hsd
   have hk : NativeRustcVm.NoWrap (stackBelow d n) n := by unfold NativeRustcVm.NoWrap; rw [hsB]; omega
-  have hk' : NativeRustcVm.NoWrap (frontBase m) 2544 :=
-    NativeRustcVm.NoWrap.mono (frontNoWrap hS) (by show 2544 ≤ 2600; decide)
+  have hk' : NativeRustcVm.NoWrap (frontBase m) 3760 :=
+    NativeRustcVm.NoWrap.mono (frontNoWrap hS) (by show 3760 ≤ 3816; decide)
   have h_outer := frame_noWrap hS (Nat.le_refl _)
   have hA := outer_areas g.outer
   have hstack : ∀ q, NativeRustcVm.InRange (stackBelow d n) n q →
@@ -180,12 +173,12 @@ theorem frontCallBody {n : Nat} (g : CallGeometry (s := s) m d a inst values n o
     rcases List.mem_cons.mp hr' with rfl | hr'
     · exact .inr (hstack _ hq')
     · rcases hw r hr' with hloc | ⟨p, hp, hpart⟩
-      · have : NativeRustcVm.NoWrap (fLocal m 0 2544).addr 2544 := by simpa only [fLocal, off_zero] using hk'
+      · have : NativeRustcVm.NoWrap (fLocal m 0 3760).addr 3760 := by simpa only [fLocal, off_zero] using hk'
         have hq'' := within_range hloc this hq'
         simp only [Region.Holds, off_zero] at hq''
-        exact .inr (inRange_frame_stack hr hs frame_le (inRange_mono' hq'' (by show 2544 ≤ 2592; decide)))
+        exact .inr (inRange_frame_stack hr hs frame_le (inRange_mono' hq'' (by show 3760 ≤ 3808; decide)))
       · exact .inl ⟨p, hp, within_range hpart (Areas.ok hA (List.mem_append_left _ hp)).2 hq'⟩
-  have protect : ∀ j, 2544 ≤ j → j < frameSize + 8 →
+  have protect : ∀ j, 3760 ≤ j → j < frameSize + 8 →
       ¬ InAny (⟨stackBelow d n, n⟩ :: ws) (off (frontBase m) j) := by
     intro j hj hj' hq
     have ha := off_fb_toNat hS frame_le hj'
@@ -195,9 +188,9 @@ theorem frontCallBody {n : Nat} (g : CallGeometry (s := s) m d a inst values n o
       rw [inRange_iff' hk, hsB, hd, ha] at hq'
       omega
     · rcases hw r hr' with hloc | ⟨p, hp, hpart⟩
-      · have : NativeRustcVm.NoWrap (fLocal m 0 2544).addr 2544 := by simpa only [fLocal, off_zero] using hk'
+      · have : NativeRustcVm.NoWrap (fLocal m 0 3760).addr 3760 := by simpa only [fLocal, off_zero] using hk'
         have hq'' := within_range hloc this hq'
-        change NativeRustcVm.InRange (off (frontBase m) 0) 2544 _ at hq''
+        change NativeRustcVm.InRange (off (frontBase m) 0) 3760 _ at hq''
         rw [off_zero, inRange_iff' hk', hb, ha] at hq''
         omega
       · have hn := (Areas.ok hA (List.mem_append_left _ hp)).2
@@ -208,7 +201,7 @@ theorem frontCallBody {n : Nat} (g : CallGeometry (s := s) m d a inst values n o
         omega
   refine ⟨NativeRustcVmX64.KeccakGkr.Frame.call_at g.frame.fr hsv hsp hso (fun p hp i hi ↦
     protect _ (by have := front_slots_low p hp; omega) (by have := front_slots_le p hp; omega))
-    (fun j hj ↦ protect _ (by show 2544 ≤ 2592 + j; omega) (by omega)), ?_⟩
+    (fun j hj ↦ protect _ (by show 3760 ≤ 3808 + j; omega) (by omega)), ?_⟩
   exact fun q hq ↦ (hso q (fun h ↦ hq (cover q h))).trans (g.frame.same q hq)
 
 end
@@ -240,4 +233,4 @@ end
 
 end
 
-end NativeRustcVmX64.KeccakGkr.VerifyKeccak.V6
+end NativeRustcVmX64.KeccakGkr.VerifyKeccak

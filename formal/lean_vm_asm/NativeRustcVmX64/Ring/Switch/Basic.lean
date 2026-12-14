@@ -3,17 +3,12 @@ module
 public import NativeRustcVmX64.Ring.Switch.Exec
 public import NativeRustcVmX64.Ring.Stack
 public import NativeRustcVmX64.Transcript.Callee
+public import NativeRustcVmX64.Got
 public import NativeRustcVm.Ring.Math
-public import NativeRustcVm.Transcript.Update
+public import NativeRustcVm.Transcript.Loop
 
-/-!
-# `ring_switch`: its facts between the blocks (x86-64)
-
-From the entry state `m0` (the `TState` at RDI, `s` at RSI, the `RingW` at RDX): what changes
-(`Ch`: the `RingW`, the `TState`, the stack), the entry's facts unpacked (`P`), the frame's bytes
-kept by a callee below it or a write outside it (`frame_keep`), the challenges' halves read from
-the frame (`take_of`, `drop_of`), AL's test (`al_test`).
--/
+/-! Geometry of the two challenge arrays and the target temporary. The caller's transcript,
+proof tape, slices, output, frame and loader slots retain their separation across calls. -/
 
 namespace NativeRustcVmX64.Ring.Switch
 
@@ -22,176 +17,204 @@ open NativeVm.Model NativeRustcVm.Ring
 
 @[expose] public section
 
-/-- The bytes `ring_switch` may change: the `RingW`, the `TState`, the stack. -/
-def Ch (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange (reg m0 .rdx) ringWBytes q ∨ InRange (reg m0 .rdi) tstateBytes q ∨
-    InRange (stackBelow m0 ringSwitchStack) ringSwitchStack q
+abbrev fb (m : MachineData) := stackBelow m 464
+abbrev tr (m : MachineData) := reg m .rdi
+abbrev sl (m : MachineData) := reg m .rsi
+abbrev out (m : MachineData) := reg m .rdx
+abbrev areas [Labels] (m : MachineData) (a : NativeRustcVm.Region) : List (BitVec 64 × Nat) :=
+  [(tr m, tstateBytes), (a.addr, a.size), (out m, ringWBytes), (sl m, 24 * coeffCount), (rcAddr, 192)]
+
+abbrev Ch (m : MachineData) (q : BitVec 64) : Prop :=
+  InRange (out m) ringWBytes q ∨ InRange (tr m) tstateBytes q ∨
+    InRange (stackBelow m ringSwitchStack) ringSwitchStack q
+
+structure P [Labels] (m : MachineData) (a : NativeRustcVm.Region) (s : TState) : Prop where
+  st : StackOk m ringSwitchStack
+  rc : RcAt m ringSwitchStack
+  ts : TStateAt m.dmem (tr m) a s
+  tok : TStateOk m (tr m) a ringSwitchStack
+  outOk : OutOk m (tr m) a (out m) ringWBytes ringSwitchStack
+  slOk : ArrOk m (sl m) coeffCount ringSwitchStack
+  slT : Apart (sl m) (24 * coeffCount) (tr m) tstateBytes
+  slO : Apart (sl m) (24 * coeffCount) (out m) ringWBytes
+  got : GotAt m ringSwitchStack (areas m a) ["memcpy", "memset"]
+
+structure Ctx (m : MachineData) (o : Nat) (d : MachineData) : Prop where
+  frame : Frame m 464 slots o d
+  same : SameOutside m.dmem d.dmem (Ch m)
 
 end
 
 public section
 
-variable {m0 : MachineData}
+variable [Labels] {m d d' : MachineData} {a : NativeRustcVm.Region} {s : TState}
 
-theorem stack_eq : ringSwitchStack = 3008 := rfl
+theorem P.intro (h : RingSwitchPre a s m) : P m a s := by
+  obtain ⟨hst, hrc, hts, htok, ho, hs, hst', hso, hg⟩ := h
+  exact ⟨hst, hrc, hts, htok, ho, hs, hst', hso, hg⟩
 
-/-- The entry's facts. -/
-structure P [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (s : TState) : Prop where
-  st : StackOk m0 ringSwitchStack
-  rc : RcAt m0 ringSwitchStack
-  ts : TStateAt m0.dmem (reg m0 .rdi) a s
-  tok : TStateOk m0 (reg m0 .rdi) a ringSwitchStack
-  out : OutOk m0 (reg m0 .rdi) a (reg m0 .rdx) ringWBytes ringSwitchStack
-  sl : ArrOk m0 (reg m0 .rsi) coeffCount ringSwitchStack
-  slT : Apart (reg m0 .rsi) (16 * coeffCount) (reg m0 .rdi) tstateBytes
-  slO : Apart (reg m0 .rsi) (16 * coeffCount) (reg m0 .rdx) ringWBytes
+omit [Labels] in
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 464 := by decide
+omit [Labels] in
+theorem slots_ge : ∀ p ∈ slots, 416 ≤ p.1 := by decide
+omit [Labels] in
+theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
 
-theorem P.intro [Labels] {a : NativeRustcVm.Region} {s : TState} (h : RingSwitchPre a s m0) : P m0 a s :=
-  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.1⟩
+theorem P.frame_le (_h : P m a s) : 464 ≤ ringSwitchStack := by unfold ringSwitchStack; omega
 
-/-- A range apart from the stack (and the return address) has no byte of the frame. -/
-theorem not_frame (hst : StackOk m0 ringSwitchStack) {a : BitVec 64} {n : Nat}
-    (hap : Apart a n (stackBelow m0 ringSwitchStack) (ringSwitchStack + 8)) (hw : NoWrap a n)
-    {j : Nat} (hj : j < 432 + 8) : ¬InRange a n (off (stackBelow m0 432) j) := by
-  have h1 := hst.1
-  have h2 := hst.2.1
-  have hs := stackBelow_toNat (m := m0) (n := 432) (by rw [stack_eq] at h1; omega)
-  have hS := stackBelow_toNat (m := m0) (n := ringSwitchStack) h1
-  show ¬NativeRustcVm.InRange a n _
-  rw [inRange_iff' hw, toNat_off (by omega), hs]
-  unfold Apart at hap
-  rw [hS] at hap
-  rw [stack_eq] at h1 hap
+theorem P.frame_nw (h : P m a s) : NativeRustcVm.NoWrap (fb m) 472 := frame_noWrap h.st h.frame_le
+
+theorem P.frame_m (h : P m a s) (hk : Kept m.dmem d.dmem) : Mapped d.dmem (fb m) 472 :=
+  Mapped.keeps (frame_mapped h.st h.frame_le) hk
+
+theorem P.off_nat (h : P m a s) {o : Nat} (ho : o < 472) :
+    (off (fb m) o).toNat = (fb m).toNat + o :=
+  toNat_off (by have hw : (fb m).toNat + 472 ≤ 2 ^ 64 := h.frame_nw; omega)
+
+theorem P.in_frame (h : P m a s) {q : BitVec 64} {o n : Nat} (hn : o + n ≤ 464)
+    (hq : InRange (off (fb m) o) n q) : InRange (fb m) 464 q :=
+  inRange_of_off (h.frame_nw.mono (by decide)) hn hq
+
+theorem P.frame_ch (h : P m a s) {q : BitVec 64} (hq : InRange (fb m) 464 q) : Ch m q :=
+  .inr (.inr (Ring.frame_in h.st h.frame_le hq))
+
+theorem P.callee_ch (h : P m a s) {n : Nat} (hsp : rspOf d = fb m) (hn : 464 + n ≤ ringSwitchStack)
+    {q : BitVec 64} (hq : InRange (stackBelow d n) n q) : Ch m q :=
+  .inr (.inr (Ring.callee_in h.st hsp hn hq))
+
+theorem P.off_not_in (h : P m a s) {p : BitVec 64} {n o : Nat}
+    (ha : Apart p n (stackBelow m ringSwitchStack) (ringSwitchStack + 8))
+    (hp : NoWrap p n) (ho : o < 472) : ¬ InRange p n (off (fb m) o) := fun hi ↦
+  NativeRustcVm.Apart.not_inRange (apart_frame ha h.st.1 h.frame_le) hp h.frame_nw hi
+    (inRange_off_self ho (by have hn : (fb m).toNat + 472 ≤ 2 ^ 64 := h.frame_nw; omega))
+
+theorem P.frame_misses (h : P m a s) {q : BitVec 64} (hq : InRange (fb m) 464 q) :
+    ¬ InRange (tr m) tstateBytes q ∧ ¬ InRange a.addr a.size q := by
+  obtain ⟨⟨_, ht⟩, ⟨_, ha⟩, _⟩ := h.ts.footprint
+  exact ⟨NativeRustcVm.Apart.not_inRange
+    (apart_frame h.tok.1 h.st.1 h.frame_le).symm h.frame_nw ht (Ring.inRange_le hq (by decide)),
+    NativeRustcVm.Apart.not_inRange
+      (apart_frame h.tok.2.1 h.st.1 h.frame_le).symm h.frame_nw ha (Ring.inRange_le hq (by decide))⟩
+
+theorem P.ch_misses_rc (h : P m a s) {q : BitVec 64} (hq : Ch m q) : ¬ InRange rcAddr 192 q := by
+  obtain ⟨⟨_, ht⟩, _, _⟩ := h.ts.footprint
+  rcases hq with hq | hq | hq
+  · exact NativeRustcVm.Apart.not_inRange h.outOk.2.2.2.2.2 h.outOk.2.1 h.rc.2.1 hq
+  · exact NativeRustcVm.Apart.not_inRange h.tok.2.2 ht h.rc.2.1 hq
+  · exact NativeRustcVm.Apart.not_inRange h.rc.2.2.symm (noWrap_stackBelow h.st) h.rc.2.1
+      (Ring.inRange_le hq (by omega))
+
+theorem P.arr_sl (h : P m a s) (hs : SameOutside m.dmem d.dmem (Ch m)) :
+    arr d (sl m) coeffCount = arr m (sl m) coeffCount := by
+  obtain ⟨⟨_, ht⟩, _, _⟩ := h.ts.footprint
+  refine congrArg List.toArray (NativeRustcVm.ewsOf_congr fun j hj ↦ hs _ ?_)
+  rintro (hq | hq | hq)
+  · exact NativeRustcVm.Apart.not_inRange_add h.slO h.slOk.1.2 h.outOk.2.1 hj hq
+  · exact NativeRustcVm.Apart.not_inRange_add h.slT h.slOk.1.2 ht hj hq
+  · exact NativeRustcVm.Apart.not_inRange_add h.slOk.2 h.slOk.1.2
+      (noWrap_stackBelow h.st) hj (Ring.inRange_le hq (by omega))
+
+theorem P.frame_read (h : P m a s) (hk : Kept m.dmem d.dmem) {o n : Nat} (hn : o + n ≤ 464) :
+    Readable d (off (fb m) o) n := by
+  refine ⟨mapped_off (h.frame_m hk) (by omega), ?_⟩
+  change (off (fb m) o).toNat + n ≤ 2 ^ 64
+  rw [h.off_nat (by omega)]
+  have hw : (fb m).toNat + 472 ≤ 2 ^ 64 := h.frame_nw
   omega
 
-/-- The frame's bytes from `o` (`16 n` of them) read the same after a change outside the frame. -/
-theorem frame_keep {d d' : DataMem} {R : BitVec 64 → Prop}
-    (hs : SameOutside d d' R) {o n : Nat}
-    (hR : ∀ j, o ≤ j → j < o + 16 * n → ¬R (off (stackBelow m0 432) j)) :
-    NativeRustcVm.ewsOf d' (off (stackBelow m0 432) o) n =
-      NativeRustcVm.ewsOf d (off (stackBelow m0 432) o) n :=
-  NativeRustcVm.ewsOf_congr fun i hi ↦ by
-    rw [off_add]
-    exact hs _ (hR _ (by omega) (by omega))
-
-theorem ewsOf_take (d : DataMem) (b : BitVec 64) {n k : Nat} (h : k ≤ n) :
-    (NativeRustcVm.ewsOf d b n).take k = NativeRustcVm.ewsOf d b k := by
-  apply List.ext_getElem (by simp; omega)
-  intro i h1 h2
-  simp only [List.getElem_take, NativeRustcVm.getElem_ewsOf]
-
-theorem ewsOf_drop (d : DataMem) (b : BitVec 64) (n k : Nat) :
-    (NativeRustcVm.ewsOf d b (k + n)).drop k =
-      NativeRustcVm.ewsOf d (b + BitVec.ofNat 64 (16 * k)) n := by
-  apply List.ext_getElem (by simp)
-  intro i h1 h2
-  simp only [List.getElem_drop, NativeRustcVm.getElem_ewsOf]
-  rw [NativeRustcVm.addr_add_add, Nat.mul_add]
-
-/-- Elements read from words equal pairwise. -/
-theorem ewsOf_of_words {d d' : DataMem} {b b' : BitVec 64} {n : Nat}
-    (h : ∀ j < 2 * n, NativeRustcVm.wordOf d' (b' + BitVec.ofNat 64 (8 * j)) =
-      NativeRustcVm.wordOf d (b + BitVec.ofNat 64 (8 * j))) :
-    NativeRustcVm.ewsOf d' b' n = NativeRustcVm.ewsOf d b n := by
-  apply List.ext_getElem (by simp)
-  intro i h1 h2
-  simp only [NativeRustcVm.getElem_ewsOf]
-  simp only [NativeRustcVm.length_ewsOf] at h1
-  unfold NativeRustcVm.ewOf
-  have e0 := h (2 * i) (by omega)
-  have e1 := h (2 * i + 1) (by omega)
-  rw [show 8 * (2 * i) = 16 * i by omega] at e0
-  rw [show 8 * (2 * i + 1) = 16 * i + 8 by omega, ← NativeRustcVm.addr_add_add,
-    ← NativeRustcVm.addr_add_add] at e1
-  rw [e0]
-  exact congrArg _ e1
-
-/-- The challenges' first `8`, from the 16 the frame holds. -/
-theorem take_of {d : DataMem} {b : BitVec 64} {xs : Array EW} (hsz : xs.size = 16)
-    (h : NativeRustcVm.EWsAt d b xs.toList) :
-    (NativeRustcVm.ewsOf d b 8).toArray = xs.extract 0 8 := by
-  have e := NativeRustcVm.ewsOf_of_ewsAt h
-  rw [Array.length_toList, hsz] at e
-  rw [← ewsOf_take d b (show 8 ≤ 16 by decide), e]
-  apply Array.toList_inj.mp
-  simp [Array.toList_extract, List.extract]
-
-/-- The challenges' last `8`. -/
-theorem drop_of {d : DataMem} {b : BitVec 64} {xs : Array EW} (hsz : xs.size = 16)
-    (h : NativeRustcVm.EWsAt d b xs.toList) :
-    (NativeRustcVm.ewsOf d (b + BitVec.ofNat 64 128) 8).toArray = xs.extract 8 xs.size := by
-  have e := NativeRustcVm.ewsOf_of_ewsAt h
-  rw [Array.length_toList, hsz] at e
-  rw [show (128 : Nat) = 16 * 8 from rfl, ← ewsOf_drop d b 8 8, e]
-  apply Array.toList_inj.mp
-  simp [Array.toList_extract, List.extract, hsz]
-
-/-- AL's test: `test %al, %al` is zero exactly when AL is. -/
-theorem al_test (x : BitVec 64) :
-    CmpOp.apply .eq .W8 (BinOp.apply .and .W8 x x) (BitVec.ofNat 64 0) =
-      decide (x.toNat % 256 = 0) := by
-  simp only [CmpOp.apply, BinOp.apply]
-  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj, toNat_low, toNat_low,
-    toNat_ext, BitVec.toNat_and, toNat_low, Nat.and_self]
-  simp [Width.bits]
-
-theorem boolRet_trunc (x : BitVec 64) :
-    (UnOp.apply .trunc .W32 (UnOp.apply .trunc .W32 x)).toNat % 256 = x.toNat % 256 := by
-  simp only [UnOp.apply, toNat_ext, toNat_low]
-  simp only [Width.bits]
+theorem P.frame_arr (h : P m a s) (hk : Kept m.dmem d.dmem) (hsp : rspOf d = fb m)
+    {N o n : Nat} (ho : 8 ≤ o) (hf : o + 24 * n ≤ 464) (hN : 464 + N ≤ ringSwitchStack) :
+    ArrOk d (off (fb m) o) n N := by
+  refine ⟨h.frame_read hk hf, ?_⟩
+  have hn := h.st.1
+  have hb := stackBelow_toNat (m := m) (n := 464) (by omega)
+  have hcallee := stackBelow_toNat (m := m) (n := 464 + N) (by omega)
+  unfold OffStack Apart
+  rw [h.off_nat (by omega), stackBelow_callee hsp (by omega), hcallee, hb]
   omega
 
-/-- `sampleChallenges n` returns `n` challenges. -/
-theorem sample_size {n : Nat} {s s' : TState} {xs : Array EW}
-    (h : (sampleChallenges n).run s = some (xs, s')) : xs.size = n := by
-  have key : ∀ (l : List Nat) (acc : Array EW) (s s' : TState) (xs : Array EW),
-      (l.foldlM (fun acc _ ↦ do pure (acc.push (← sampleChallenge))) acc : VM (Array EW)).run s =
-        some (xs, s') → xs.size = acc.size + l.length := by
-    intro l
-    induction l with
-    | nil =>
-      intro acc s s' xs h
-      simp only [List.foldlM_nil, StateT.run_pure, Option.pure_def, Option.some.injEq,
-        Prod.mk.injEq] at h
-      rw [← h.1]; simp
-    | cons x l ih =>
-      intro acc s s' xs h
-      simp only [List.foldlM_cons, StateT.run_bind] at h
-      cases hr : (sampleChallenge.run s) with
-      | none =>
-        simp only [bind, StateT.run] at h hr
-        simp [hr] at h
-      | some p =>
-        obtain ⟨x, s1⟩ := p
-        simp only [bind, StateT.run] at h hr
-        simp only [hr, pure, StateT.pure, Option.bind_some] at h
-        have := ih _ _ _ _ h
-        simp at this
-        simp; omega
-  have := key (List.range n) #[] s s' xs h
-  simpa using this
-
-/-- Parts of two apart ranges are apart. -/
-theorem apart_parts {a b : BitVec 64} {N M oa la ob lb : Nat} (h : Apart a N b M)
-    (ha : NoWrap a N) (hb : NoWrap b M) (h1 : oa + la ≤ N) (h2 : ob + lb ≤ M) (hla : 0 < la)
-    (hlb : 0 < lb) : Apart (off a oa) la (off b ob) lb := by
-  unfold NoWrap at ha hb
-  unfold Apart at h ⊢
-  rw [toNat_off (b := a) (j := oa) (by omega), toNat_off (b := b) (j := ob) (by omega)]
-  omega
-
-/-- A part of a range apart from the stack, apart from a callee's stack below the frame. -/
-theorem apart_part_callee {d : MachineData} {a : BitVec 64} {N o l n F n' : Nat}
-    (h : Apart a N (stackBelow m0 n) (n + 8)) (ha : NoWrap a N) (hol : o + l ≤ N) (hl : 0 < l)
-    (hsp : rspOf d = stackBelow m0 F) (hn : n ≤ (rspOf m0).toNat) (hn' : F + n' ≤ n) :
-    Apart (off a o) l (stackBelow d n') (n' + 8) := by
-  have := apart_callee h hsp hn hn'
-  unfold NoWrap at ha
-  unfold NativeRustcVm.Apart at this
+theorem P.off_disj (h : P m a s) {x y n k : Nat} (hx : x < 472) (hy : y < 472)
+    (hap : x + n ≤ y ∨ y + k ≤ x) : Apart (off (fb m) x) n (off (fb m) y) k := by
   unfold Apart
-  rw [toNat_off (b := a) (j := o) (by omega)]
+  rw [h.off_nat (by omega), h.off_nat (by omega)]
   omega
+
+theorem P.got_keep (h : P m a s) (hs : SameOutside m.dmem d.dmem (Ch m)) :
+    ∀ l ∈ ["memcpy", "memset"], ∀ j < 8,
+      d.dmem.get? (off (gotAddr l) j) = m.dmem.get? (off (gotAddr l) j) := by
+  have hx := h.ts.footprint
+  apply h.got.unchanged h.st
+  · intro p hp
+    simp only [areas, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl | rfl
+    · exact hx.1.2
+    · exact hx.2.1.2
+    · exact h.outOk.2.1
+    · exact h.slOk.1.2
+    · exact h.rc.2.1
+  · intro q hq
+    apply hs
+    rintro (hq' | hq' | hq')
+    · exact hq (.inr ⟨(out m, ringWBytes), List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        List.mem_cons_self), hq'⟩)
+    · exact hq (.inr ⟨(tr m, tstateBytes), List.mem_cons_self, hq'⟩)
+    · exact hq (.inl hq')
+
+theorem P.got_memcpy (h : P m a s) (hs : SameOutside m.dmem d.dmem (Ch m))
+    (hsp : rspOf d = fb m) {N : Nat} (hn : 464 + N ≤ ringSwitchStack)
+    {rs : List (BitVec 64 × Nat)}
+    (hcover : ∀ p ∈ rs, ∃ q ∈ (stackBelow m ringSwitchStack, ringSwitchStack + 8) :: areas m a,
+      q.1.toNat ≤ p.1.toNat ∧ p.1.toNat + p.2 ≤ q.1.toNat + q.2) : GotAt d N rs ["memcpy"] := by
+  apply NativeRustcVmX64.GotAt.callee (h.got.symbols (by simp)) ?_ _ _ hcover
+  · intro l hl j hj
+    rw [List.mem_singleton.mp hl]
+    exact h.got_keep hs "memcpy" (by simp) j hj
+  · have hss := stackBelow_toNat (m := m) (n := 464 + N) (by have := h.st.1; omega)
+    rw [stackBelow_callee hsp (by have := h.st.1; omega), hss, stackBelow_toNat h.st.1]
+    omega
+  · have hss := stackBelow_toNat (m := m) (n := 464 + N) (by have := h.st.1; omega)
+    rw [stackBelow_callee hsp (by have := h.st.1; omega), hss, stackBelow_toNat h.st.1]
+    have := h.st.1
+    omega
+
+/-- Every fixed-size frame buffer is covered by the caller's declared stack. -/
+theorem P.cover_frame (h : P m a s) {o n : Nat} (hn : o + n ≤ 464) :
+    (stackBelow m ringSwitchStack).toNat ≤ (off (fb m) o).toNat ∧
+      (off (fb m) o).toNat + n ≤ (stackBelow m ringSwitchStack).toNat + (ringSwitchStack + 8) := by
+  have hn' := h.st.1
+  have hF := h.frame_le
+  rw [h.off_nat (by omega), stackBelow_toNat h.st.1, stackBelow_toNat (m := m) (n := 464) (by omega)]
+  omega
+
+omit [Labels] in
+theorem Ctx.sp (hc : Ctx m 0 d) : rspOf d = fb m := by rw [hc.frame.sp, off_zero]
+
+theorem Ctx.of_block (hp : P m a s) (hc : Ctx m 8 d) {rs : List (BitVec 64 × Nat)}
+    {ret : BitVec 64} {S : SState} (hwf : (frameEnv m d 464 rs (fun _ ↦ 0) ret).WF)
+    (hm : Match (frameEnv m d 464 rs (fun _ ↦ 0) ret) S d') (hb : bodyS S) :
+    Ctx m 0 d' ∧ SameOutside d.dmem d'.dmem (InRange (fb m) 8) := by
+  have hs := sameOutside_low hwf hm (r := 0) rfl (show 8 ≤ 472 by decide) hb.2
+  exact ⟨⟨hc.frame.of_block hwf hm hb.1 slots_le,
+    NativeRustcVm.SameOutside.trans' hc.same (hs.mono fun _ hq ↦ hp.frame_ch (Ring.inRange_le hq (by decide)))⟩, hs⟩
+
+omit [Labels] in
+/-- A subcall preserves the saved slots, its effects being confined to the declared regions. -/
+theorem Ctx.call (hc : Ctx m 0 d) (hs : Saved d d') (hsp : rspOf d' = rspOf d + 8#64)
+    {R : BitVec 64 → Prop} (hm : SameOutside d.dmem d'.dmem R)
+    (hmem : ∀ q, R q → Ch m q) (hslots : ∀ o, 416 ≤ o → o < 472 → ¬ R (off (fb m) o)) :
+    Ctx m 8 d' :=
+  ⟨hc.frame.call_slots hs hsp hm
+      (fun p hp j hj ↦ hslots _ (by have := slots_ge p hp; omega) (by have := slots_le p hp; omega))
+      (fun j hj ↦ hslots _ (by omega) (by omega)),
+    NativeRustcVm.SameOutside.trans' hc.same (NativeRustcVm.SameOutside.mono hm hmem)⟩
+
+omit [Labels] in
+/-- Load a sampled challenge array with the exact length supplied by the transcript. -/
+theorem arr_sample {xs : Array EW} (hi : xs.size = 8) {b : BitVec 64}
+    (hx : NativeRustcVm.EWsAt d.dmem b xs.toList) : arr d b ringWidth = xs := by
+  have he := NativeRustcVm.ewsOf_of_ewsAt hx
+  rw [Array.length_toList, hi] at he
+  simp [arr, ringWidth, he]
 
 end
-
 end NativeRustcVmX64.Ring.Switch

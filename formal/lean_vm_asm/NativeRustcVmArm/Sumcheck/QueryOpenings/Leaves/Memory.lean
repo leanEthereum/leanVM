@@ -14,12 +14,12 @@ open NativeRustcVm (Region WordAt WordsAt)
 
 abbrev leafStackBase (m0 : MachineData) := stackBelow m0 (frameBytes + keccak256WordsLeafStack)
 abbrev leafDigest (m0 : MachineData) := off (fb m0) 80
-abbrev leafNodes (m0 : MachineData) := off (merkle m0) 1840
+abbrev leafNodes (m0 : MachineData) := off (merkle m0) 1808
 
 /-- The loop may change the hash's stack, the temporary digest and the first node array. -/
 def LeafWrites (m0 : MachineData) (p : BitVec 64) : Prop :=
   InRange (leafStackBase m0) keccak256WordsLeafStack p ∨ InRange (leafDigest m0) 32 p ∨
-    InRange (leafNodes m0) 9200 p
+    InRange (leafNodes m0) 9040 p
 
 end
 
@@ -92,10 +92,10 @@ theorem leafNotFrame (h : QueryOpeningsPre a s Q m0) {j : Nat} (hj : j < frameBy
     change NativeRustcVm.InRange (off (fb m0) 80) 32 (off (fb m0) j) at hs
     rw [inRange_off_iff hj64 (by decide)] at hs
     omega
-  · have hm' := inRange_of_off hm.2.1 (o := 1840) (n := 9200) (by decide) hs
+  · have hm' := inRange_of_off hm.2.1 (o := 1808) (n := 9040) (by decide) hs
     exact leafApartPoint hm.2.1 hf (apart_frame hm.2.2.2.2.1 h.1.2.1 frame_le) hm' hi
 
-theorem leafNotPos (h : QueryOpeningsPre a s Q m0) {j : Nat} (hj : j < 1840) :
+theorem leafNotPos (h : QueryOpeningsPre a s Q m0) {j : Nat} (hj : j < 1808) :
     ¬ LeafWrites m0 (off (merkle m0) j) := by
   have hm := pre_merkle h
   have hi : InRange (merkle m0) merkleBytes (off (merkle m0) j) :=
@@ -105,7 +105,7 @@ theorem leafNotPos (h : QueryOpeningsPre a s Q m0) {j : Nat} (hj : j < 1840) :
   · exact leafApartPoint hm.2.1 (frame_no_wrap h)
       (apart_frame hm.2.2.2.2.1 h.1.2.1 frame_le) hi (inRange_of_off (frame_no_wrap h) (by decide) hs)
   · have hj64 : j < 2 ^ 64 := lt_trans hj (by decide)
-    change NativeRustcVm.InRange (off (merkle m0) 1840) 9200 (off (merkle m0) j) at hs
+    change NativeRustcVm.InRange (off (merkle m0) 1808) 9040 (off (merkle m0) j) at hs
     rw [inRange_off_iff hj64 (by decide)] at hs
     omega
 
@@ -120,7 +120,7 @@ theorem leafNotArea (h : QueryOpeningsPre a s Q m0) {j : Nat} (hj : j < a.size) 
   · exact leafApartPoint ha (leafFullNw h) hap hp
       (inRange_frame_stack h.1.2.1 frame_le (inRange_of_off (frame_no_wrap h) (by decide) hs))
   · exact leafApartPoint hm.2.1 ha hm.2.2.2.1
-      (inRange_of_off hm.2.1 (o := 1840) (n := 9200) (by decide) hs) hp
+      (inRange_of_off hm.2.1 (o := 1808) (n := 9040) (by decide) hs) hp
 
 theorem rows_leaf_keep (h : QueryOpeningsPre a s Q m0) {rows : RowsW}
     (hs : SameOutside d.dmem d'.dmem (LeafWrites m0)) (hr : RowsAt d.dmem (off (fb m0) 32) a (merkle m0) rows) :
@@ -132,9 +132,9 @@ theorem rows_leaf_keep (h : QueryOpeningsPre a s Q m0) {rows : RowsW}
       WordAt d'.dmem (off (fb m0) o) w := fun ho hh ↦
     wordAt_agree hF (ho.trans (by decide)) (fun _ _ hno ↦ by omega) hh
   have hp := hr.positions
-  have hpl : 8 * rows.positions.toList.length ≤ 1840 := by
+  have hpl : 8 * rows.positions.toList.length ≤ 1808 := by
     have := hp.1
-    have hcap : queryCap = 230 := rfl
+    have hcap : queryCap = 226 := rfl
     omega
   refine ⟨SliceAt.agree hF hA (by decide) (by omega) hr.bytes, ?_, ?_, ⟨hp.1, ?_⟩, ?_, ?_,
     hr.width_le, hr.bytes_len⟩
@@ -148,7 +148,7 @@ theorem leafWrites_work (h : QueryOpeningsPre a s Q m0) {p : BitVec 64} (hp : Le
   rcases hp with hp | hp | hp
   · exact Or.inr (Or.inr (leafRangeStack h hp).1)
   · exact frame_work h (inRange_of_off (frame_no_wrap h) (by decide) hp)
-  · exact Or.inr (Or.inl (inRange_of_off (pre_merkle h).2.1 (o := 1840) (n := 9200) (by decide) hp))
+  · exact Or.inr (Or.inl (inRange_of_off (pre_merkle h).2.1 (o := 1808) (n := 9040) (by decide) hp))
 
 end
 end NativeRustcVmArm.Sumcheck.QueryOpenings

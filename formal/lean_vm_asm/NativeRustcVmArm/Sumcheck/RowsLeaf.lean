@@ -297,7 +297,7 @@ private structure Scan (j : Nat) (d : MachineData) : Prop where
   ne : ∀ i (hi : i < j), rows.positions[i]'(by omega) ≠ m0.regs.X1
 
 omit [Host] in
-private theorem positions_le (g : Geo a q rows m0) : rows.positions.size ≤ 230 := by
+private theorem positions_le (g : Geo a q rows m0) : rows.positions.size ≤ 226 := by
   have h := g.ra.positions.1
   rwa [Array.length_toList] at h
 

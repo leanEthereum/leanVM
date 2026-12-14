@@ -1,66 +1,59 @@
 module
 
-public import NativeRustcVmArm.Arrays.Common
+public import NativeRustcVmArm.Whir.MathFrame
 public import NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate
 public meta import NativeRustcVmArm.Code.Vm.EqEvalFnOfProgramEvaluate
-public meta import NativeRustcVmArm.Arrays.Common
+public meta import NativeRustcVmArm.Whir.Common
 
-/-!
-# `eq_eval_fn` (`Program::evaluate`'s closure)'s blocks, run by the symbolic executor
-
-- `entryS`, at the entry (`b0`, then `b1` or `b5`): region 0 the 48-byte frame below SP;
-- `ldS .X21 8`, at the loop head `.LEqEvalFnOfProgramEvaluate_2` (`b2`: loads `right[k]`, forms
-  `1 + bit_e(selector, k) + right[k]`, calls `EW::mul`): region 0 the element;
-- `regsS`, after the call (`b3`): no region;
-- `exitS`, at the epilogue (`b4`): region 0 the frame.
--/
+/-! Symbolic blocks for `eq_eval_fn` on AArch64: three limbs at frame offsets 8, 32, and 72
+hold the accumulator, its copy for `EW::mul`, and the current factor. -/
 
 namespace NativeRustcVmArm.Arrays.EqEvalFn
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.EqEvalFnOfProgramEvaluate
+open NativeRustcVmArm.Whir (after keepsRegs freeRegs restores)
 
 @[expose] public section
 
-/-- At the entry: the frame. -/
-def entryS : SState := init [(48, true)] (.ptr 0 48)
-/-- Registers only. -/
+def entryS : SState := init [(144, true)] (.ptr 0 144)
 def regsS : SState := init [] .sp
-/-- At the epilogue: the frame. -/
-def exitS : SState := init [(48, true)] (.ptr 0 0)
+def stepS : SState := init [(144, true), (24, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def exitS : SState := init [(144, true), (24, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
-/-- The prologue's slots. -/
-def slots : List (Nat × XReg) := [(0, .X30), (16, .X22), (24, .X21), (32, .X20), (40, .X19)]
-
-/-- The registers the loop keeps. -/
-def keptRegs : List XReg := calleeRegs.filter fun r ↦ !inSlots slots r
+def slots : List (Nat × XReg) :=
+  [(96, .X30), (104, .X23), (112, .X22), (120, .X21), (128, .X20), (136, .X19)]
 
 end
 
 set_option Elab.async false
 
 sym_block run_b0 := exec b0 entryS
-sym_block run_b1 := exec b1 (after b0 entryS)
-sym_block run_b5 := exec b5 (after b0 entryS)
-sym_block run_b2 := exec b2 (ldS .X21 8)
+sym_block run_b1 := exec b1 regsS
+sym_block run_b2 := exec b2 stepS
 sym_block run_b3 := exec b3 regsS
 sym_block run_b4 := exec b4 exitS
 
-public theorem b1_frame : (∀ p ∈ slots, p.1 + 8 ≤ 48 ∧
-      ∀ i < 8, findWrite 0 (p.1 + i) (after b1 (after b0 entryS)).mem = some (.reg p.2, i)) ∧
-    (∀ w ∈ (after b1 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 48) ∧
-    (∀ r ∈ calleeRegs, inSlots slots r = false →
-      (after b1 (after b0 entryS)).reg r = some (.reg r)) := by
-  decide +kernel
+public theorem entry_frame :
+    (∀ p ∈ slots, p.1 + 8 ≤ 144 ∧
+      ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
+    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 144) ∧
+    (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by decide +kernel
 
-public theorem b5_frame : ∀ w ∈ (after b5 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 48 := by
-  decide +kernel
-public theorem b5_keeps : keeps entryS (after b5 (after b0 entryS)) = true := by decide +kernel
+public theorem init_acc :
+    (∀ i < 8, findWrite 0 (8 + i) (after b0 entryS).mem = some (.lit 1, i) ∧
+      findWrite 0 (16 + i) (after b0 entryS).mem = some (.lit 0, i) ∧
+      findWrite 0 (24 + i) (after b0 entryS).mem = some (.lit 0, i)) := by decide +kernel
 
-public theorem b2_facts : keepsAll (ldS .X21 8) (after b2 (ldS .X21 8)) keptRegs = true ∧
-    ([XReg.X0, .X1, .X19, .X20].all fun q ↦ ((ldS .X21 8).reg q).isSome &&
-      (after b2 (ldS .X21 8)).reg q == (ldS .X21 8).reg q) = true := by
-  decide +kernel
-public theorem b3_keeps : keepsAll regsS (after b3 regsS) keptRegs = true := by decide +kernel
-public theorem b4_restores : restores slots 48 (after b4 exitS) = true := by decide +kernel
+public theorem b1_keeps : keepsRegs regsS (after b1 regsS) (freeRegs slots) = true ∧
+    (after b1 regsS).mem = [] := by decide +kernel
+
+public theorem b2_keeps : keepsRegs stepS (after b2 stepS) (freeRegs slots) = true ∧
+    (∀ w ∈ (after b2 stepS).mem, w.r = 0 ∧ 32 ≤ w.off ∧ w.off + w.n ≤ 96) := by decide +kernel
+
+public theorem b3_keeps : keepsRegs regsS (after b3 regsS) (freeRegs slots) = true ∧
+    (after b3 regsS).mem = [] := by decide +kernel
+
+public theorem b4_restores : restores slots 144 (after b4 exitS) = true ∧
+    (∀ w ∈ (after b4 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 24) := by decide +kernel
 
 end NativeRustcVmArm.Arrays.EqEvalFn

@@ -11,11 +11,11 @@ product in `K` (`kmul`), the square by spreading the bits to the even positions 
 `ksquare`), the product by `x` (`timesX`), in `E` by Karatsuba (`ewMul`), the square in `E`
 (`ewSquare`), the power (`kpow`, `kpowLoop`), the Itoh-Tsujii inverse (`sq`, `kinv`), and
 `bit_length`'s halving loop as rustc unrolls it (`bitLengthStep`, `bitLength`), with its uses
-`log2_ceil`, `grinding_bits`, `log2_strict`.
+`log2_ceil`, `log2_strict`.
 
 Each is the model's (`NativeVm.Model`): `kmul_eq` (`NativeRustcVm.Field.Clmul`), `ksquare_eq`,
 `ewSquare_eq` (`…Square`), `ewMul_eq` (`…EW`), `kpow_eq`, `kinv_eq` (`…Pow`), `bitLength_eq`,
-`log2Ceil_eq`, `grindingBits_eq`, `log2Strict_eq` (`…BitLength`).
+`log2Ceil_eq`, `log2Strict_eq` (`…BitLength`).
 -/
 
 namespace NativeRustcVm.Field
@@ -72,23 +72,29 @@ def ksquare (a : BitVec 64) : BitVec 64 := reduce (spread a) (spread (a >>> 32))
 /-- `times_x`: `x·a` in `K`, a shift and the modulus's low terms where `x^63` spills. -/
 def timesX (a : BitVec 64) : BitVec 64 := a <<< 1 ^^^ ((0#64 - (a >>> 63)) &&& 0x1B#64)
 
-/-- `EW::square`: `(c0 + c1·y)² = (c0² + c1²) + x·c1²·y`; the result's limbs. -/
-def ewSquare (a0 a1 : BitVec 64) : BitVec 64 × BitVec 64 :=
+/-- `EW::square`: square each limb, then fold `y⁴ = y² + y`. -/
+def ewSquare (a0 a1 a2 : BitVec 64) : BitVec 64 × BitVec 64 × BitVec 64 :=
   let s0 := ksquare a0
   let s1 := ksquare a1
-  (s0 ^^^ s1, timesX s1)
+  let s2 := ksquare a2
+  (s0, s2, s1 ^^^ s2)
 
-/-- `EW::mul`: the product in `E` (`y² = x·y + 1`), Karatsuba over the carry-less products;
-`self = (a0, a1)`, `b = (b0, b1)`, the result's limbs `(c0, c1)`. -/
-def ewMul (a0 a1 b0 b1 : BitVec 64) : BitVec 64 × BitVec 64 :=
+/-- `EW::mul`: six carry-less products and three reductions, with `y³ = y + 1`. -/
+def ewMul (a0 a1 a2 b0 b1 b2 : BitVec 64) : BitVec 64 × BitVec 64 × BitVec 64 :=
   let p0 := clmul a0 b0
   let p1 := clmul a1 b1
-  let m := clmul (a0 ^^^ a1) (b0 ^^^ b1)
-  let ml := m.1 ^^^ p0.1 ^^^ p1.1
-  let mh := m.2 ^^^ p0.2 ^^^ p1.2
-  let sl := p1.1 <<< 1
-  let sh := (p1.2 <<< 1) ||| (p1.1 >>> 63)
-  (reduce (p0.1 ^^^ p1.1) (p0.2 ^^^ p1.2), reduce (ml ^^^ sl) (mh ^^^ sh))
+  let p2 := clmul a2 b2
+  let e1 := clmul (a0 ^^^ a1) (b0 ^^^ b1)
+  let e2 := clmul (a0 ^^^ a2) (b0 ^^^ b2)
+  let e3 := clmul (a1 ^^^ a2) (b1 ^^^ b2)
+  let e1l := e1.1 ^^^ p0.1 ^^^ p1.1
+  let e1h := e1.2 ^^^ p0.2 ^^^ p1.2
+  let e2l := e2.1 ^^^ p0.1 ^^^ p2.1 ^^^ p1.1
+  let e2h := e2.2 ^^^ p0.2 ^^^ p2.2 ^^^ p1.2
+  let e3l := e3.1 ^^^ p1.1 ^^^ p2.1
+  let e3h := e3.2 ^^^ p1.2 ^^^ p2.2
+  (reduce (p0.1 ^^^ e3l) (p0.2 ^^^ e3h), reduce (e1l ^^^ e3l ^^^ p2.1) (e1h ^^^ e3h ^^^ p2.2),
+    reduce (e2l ^^^ p2.1) (e2h ^^^ p2.2))
 
 /-- `kpow`'s loop: `while n != 0 { if n & 1 == 1 { acc = kmul(acc, base) } base =
 ksquare(base); n >>= 1 }`, then `acc`. -/
@@ -138,11 +144,6 @@ def satSub (a b : BitVec 64) : BitVec 64 := if b ≤ a then a - b else 0#64
 
 /-- `log2_ceil` (`layout.rs`): `bit_length(value.saturating_sub(1))`. -/
 def log2Ceil (value : BitVec 64) : BitVec 64 := bitLength (satSub value 1#64)
-
-/-- `grinding_bits` (`transcript.rs`): `bit_length(numerator.saturating_sub(1)).saturating_sub(3)`
-(the `u32` is below `65`, kept in a word). -/
-def grindingBits (numerator : BitVec 64) : BitVec 64 :=
-  satSub (bitLength (satSub numerator 1#64)) 3#64
 
 /-- `log2_strict` (`layout.rs`). -/
 def log2Strict (value : BitVec 64) : Option (BitVec 64) :=

@@ -239,6 +239,52 @@ theorem frame_readable {m0 st : MachineData} {F S : Nat} {slots : List (Nat × X
   obtain ⟨hmap, hnw, he⟩ := frame_ok hS hF
   exact readable_sub ⟨hmap, hnw⟩ hb.kept hk
 
+/-- A call returning into a local before the save slots keeps the frame. -/
+theorem Frame.call_local {m0 st st' : MachineData} {F S C o n : Nat}
+    {slots : List (Nat × XReg)} {R : BitVec 64 → Prop}
+    (hb : Frame m0 F S slots R st) (hS : StackOk m0 S) (hle : F + C ≤ S)
+    (hn : o + n ≤ F) (hslots : ∀ p ∈ slots, o + n ≤ p.1 ∧ p.1 + 8 ≤ F)
+    (hc : Changes st st' C (fbase m0 F + BitVec.ofNat 64 o) n) (hs : Saved st st') :
+    Frame m0 F S slots R st' := by
+  have hF : F ≤ S := by omega
+  have hnw : (fbase m0 F).toNat + F ≤ 2 ^ 64 := (frame_ok hS hF).2.1
+  refine Frame.call hb hc hs (fun q hq ↦ .inr ?_) ?_
+  · rcases hq with hq | hq
+    · exact frame_in_stack hS hF (Arrays.inRange_mono hq hn)
+    · exact callee_stack hS hb.sp hle hq
+  · intro p hp i hi hq
+    have hs := hslots p hp
+    rw [NativeRustcVm.addr_add] at hq
+    rcases hq with hq | hq
+    · by_cases hz : n = 0
+      · subst n
+        exact absurd hq (by unfold InRange; omega)
+      · have ho : o < F := by omega
+        have he : (fbase m0 F + BitVec.ofNat 64 o).toNat = (fbase m0 F).toNat + o :=
+          Arrays.toNat_add_ofNat' (by omega)
+        rw [inRange_iff (show NoWrap (fbase m0 F + BitVec.ofNat 64 o) n by
+          unfold NoWrap; rw [he]; omega), he, show
+          (fbase m0 F + BitVec.ofNat 64 (p.1 + i)).toNat = (fbase m0 F).toNat + (p.1 + i) from
+          Arrays.toNat_add_ofNat' (by omega)] at hq
+        omega
+    · exact callee_below hS hb.sp hle (by omega) hq
+
+/-- An `EW::mul` call with three frame locals needs no input/output separation. -/
+theorem Frame.ewMulPre {m0 st : MachineData} {F S o a b : Nat}
+    {slots : List (Nat × XReg)} {R : BitVec 64 → Prop}
+    (hb : Frame m0 F S slots R st) (hS : StackOk m0 S) (hF16 : F % 16 = 0)
+    (hle : F + ewMulStack ≤ S) (ho : o + 24 ≤ F) (ha : a + 24 ≤ F) (hb' : b + 24 ≤ F)
+    (hx0 : st.regs.X0.toBitVec = fbase m0 F + BitVec.ofNat 64 o)
+    (hx1 : st.regs.X1.toBitVec = fbase m0 F + BitVec.ofNat 64 a)
+    (hx2 : st.regs.X2.toBitVec = fbase m0 F + BitVec.ofNat 64 b) : EWMulPre st := by
+  have hF : F ≤ S := by omega
+  unfold EWMulPre
+  rw [hx0, hx1, hx2]
+  exact ⟨stackOk_callee hS hb hF16 hle,
+    frame_readable hS hF hb ho, frame_apart_callee hS hb.sp hle ho,
+    frame_readable hS hF hb ha, frame_apart_callee hS hb.sp hle ha,
+    frame_readable hS hF hb hb', frame_apart_callee hS hb.sp hle hb'⟩
+
 /-- **The read-only data for a callee** using `n'` bytes below the frame, memory changed only
 apart from it. -/
 theorem rodataAt_callee [Labels] {m0 st : MachineData} {F S n' : Nat} {R : BitVec 64 → Prop}

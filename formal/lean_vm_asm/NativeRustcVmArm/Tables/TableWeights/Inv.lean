@@ -1,203 +1,104 @@
 module
 
-public import NativeRustcVmArm.Tables.MulCall
 public import NativeRustcVmArm.Tables.TableWeights.Exec
 public import NativeRustcVmArm.Spec.Tables
+public import NativeRustcVmArm.Tables.Common
 public import NativeRustcVm.Tables.Weights
 
-/-!
-# `table_weights`'s states
-
-From the entry state `m0` (`out` X0, the heights X1, `equality_point` X2, X3, `point` X4, X5):
-the 240-byte frame at `fb m0` (SP inside the function); the words of the frame the loop keeps
-(`kslots`: `out`, `|equality_point|`, the point's end, the six heights, the saved registers);
-what every state keeps (`Frm`); the weights' places (`lo j`, `hi j`: weight `j`'s limbs in X21/104,
-X20/112, X28/120, X19/128, 96/136, 80/88; `WAt`). The states: the loop head with `c` coordinates
-done (`It`, weight 5 in X0, X9), `.LTableWeights_3` with coordinate `c`'s factor computed
-(`Pre3`), after the `j`th multiplication of coordinate `c` (`Mid`), the exit `.LTableWeights_7`
-(`Fin`).
--/
+/-! The 368-byte frame keeps the six weights contiguous. Between multiplications, just one
+new weight is in the return slot; the next block writes it back before selecting its factor. -/
 
 namespace NativeRustcVmArm.Tables.TableWeights
 
-open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Tables
-open NativeRustcVm (wordOf)
+open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Transcript
+open NativeRustcVm (EWAt wordOf)
+open NativeRustcVm.Transcript NativeRustcVm.Tables NativeVm.Model
 
 @[expose] public section
 
-variable (m0 : MachineData)
+abbrev fb (m0 : MachineData) := frameBase m0 F
+abbrev rg (d : MachineData) (r : XReg) := (d.regs.getXReg r).toBitVec
+abbrev fw (m0 d : MachineData) (o : Nat) := (wordOf d.dmem (off (fb m0) o)).toBitVec
+abbrev out (m0 : MachineData) := rg m0 .X0
+abbrev n (m0 : MachineData) := m0.regs.X5.toNat
+abbrev ep (m0 : MachineData) := rg m0 .X2
+abbrev pt (m0 : MachineData) := rg m0 .X4
+abbrev heights (m0 : MachineData) := rg m0 .X1
+abbrev hword (m0 : MachineData) (j : Nat) := (wordOf m0.dmem (off (heights m0) (8 * j))).toBitVec
+abbrev endPt (m0 : MachineData) := off (pt m0) (24 * n m0)
+abbrev H (m0 : MachineData) := heightsOf m0.dmem (heights m0)
+abbrev E (m0 : MachineData) := slice m0 m0.regs.X2 m0.regs.X3
+abbrev P (m0 : MachineData) := slice m0 m0.regs.X4 m0.regs.X5
+abbrev W (m0 : MachineData) (c : Nat) := twPrefix (H m0) (E m0) (P m0) c
+abbrev ch (m0 : MachineData) (c : Nat) : EW := (P m0).getD c 0
+abbrev adj (m0 : MachineData) (c : Nat) : EW := 1 + (E m0).getD c 0
+abbrev fac (m0 : MachineData) (c : Nat) : EW := adj m0 c + ch m0 c
 
-/-- A register's value. -/
-abbrev rg (m : MachineData) (r : XReg) : BitVec 64 := (m.regs.getXReg r).toBitVec
+def limb (x : EW) (l : Fin 3) : UInt64 :=
+  match l.val with | 0 => x.c0 | 1 => x.c1 | _ => x.c2
 
-/-- The frame's base: SP inside the function. -/
-def fb : BitVec 64 := m0.regs.SP.toBitVec - BitVec.ofNat 64 240
+/-- The expected values at the frame's fixed slots. The empty-point branch only needs the
+first two, set by the prologue. -/
+def fixed (m0 : MachineData) : List (Nat × BitVec 64) := [(16, out m0), (72, rg m0 .X3)]
+def setup (m0 : MachineData) : List (Nat × BitVec 64) :=
+  [(24, hword m0 4), (32, hword m0 3), (40, hword m0 2), (48, hword m0 1),
+    (56, hword m0 0), (64, endPt m0)]
 
-/-- The frame's word at `o`. -/
-def fw (m : MachineData) (o : Nat) : BitVec 64 :=
-  (wordOf m.dmem (fb m0 + BitVec.ofNat 64 o)).toBitVec
+structure Live (m0 d : MachineData) : Prop where
+  frame : Frame m0 F slots d
+  same : SameOutside m0.dmem d.dmem (InRange (stackBelow m0 tableWeightsStack) tableWeightsStack)
+  fields : ∀ p ∈ fixed m0, fw m0 d p.1 = p.2
 
-/-- Height `j`'s word. -/
-def hword (j : Nat) : BitVec 64 :=
-  (wordOf m0.dmem (m0.regs.X1.toBitVec + BitVec.ofNat 64 (8 * j))).toBitVec
+structure Cfg (m0 d : MachineData) : Prop where
+  fields : ∀ p ∈ setup m0, fw m0 d p.1 = p.2
+  x19 : rg d .X19 = off (fb m0) 80
+  x29 : rg d .X29 = hword m0 5
 
-/-- The heights. -/
-def H : Array Nat := heightsOf m0.dmem m0.regs.X1.toBitVec
-/-- The equality point. -/
-def E : Array EW := slice m0 m0.regs.X2 m0.regs.X3
-/-- The point. -/
-def P : Array EW := slice m0 m0.regs.X4 m0.regs.X5
-/-- The point's length. -/
-def n : Nat := m0.regs.X5.toNat
+structure Cursor (m0 : MachineData) (c p : Nat) (d : MachineData) : Prop where
+  x20 : rg d .X20 = off (pt m0) (24 * p)
+  x21 : rg d .X21 = off (ep m0) (24 * c + 16)
+  x22 : rg d .X22 = BitVec.ofNat 64 c
 
-/-- The weights after `c` coordinates. -/
-def W (c : Nat) : Array EW := twPrefix (H m0) (E m0) (P m0) c
+/-- The equality adjustment's low limb has not yet been added to the challenge; its other two
+limbs were added by the equality-point branch. -/
+structure Adj (m0 : MachineData) (c : Nat) (d : MachineData) : Prop where
+  x8 : rg d .X8 = (adj m0 c).c0.toBitVec
+  x24 : rg d .X24 = (ch m0 c).c1.toBitVec
+  x23 : rg d .X23 = (ch m0 c).c2.toBitVec
+  x25 : rg d .X25 = (fac m0 c).c1.toBitVec
+  x26 : rg d .X26 = (fac m0 c).c2.toBitVec
 
-/-- Coordinate `c`'s challenge. -/
-def ch (c : Nat) : EW := (P m0).getD c 0
+/-- Once the low limb of the challenge is read, the two complete factors are in saved registers. -/
+structure Factors (m0 : MachineData) (c : Nat) (d : MachineData) : Prop where
+  x27 : rg d .X27 = (ch m0 c).c0.toBitVec
+  x24 : rg d .X24 = (ch m0 c).c1.toBitVec
+  x23 : rg d .X23 = (ch m0 c).c2.toBitVec
+  x28 : rg d .X28 = (fac m0 c).c0.toBitVec
+  x25 : rg d .X25 = (fac m0 c).c1.toBitVec
+  x26 : rg d .X26 = (fac m0 c).c2.toBitVec
 
-/-- Coordinate `c`'s factor in a table taller than `c`. -/
-def fac (c : Nat) : EW := 1 + (E m0).getD c 0 + ch m0 c
+/-- During a turn `done` weights have been written back; the others still have their old values. -/
+def Weights (m0 : MachineData) (c done : Nat) (d : MachineData) : Prop :=
+  ∀ j : Fin 6, EWAt d.dmem (off (fb m0) (weightOff j))
+    ((W m0 (if j.val < done then c + 1 else c)).getD j 0)
 
-/-- The frame's words the loop keeps, and their values. -/
-def kslots : List (Nat × BitVec 64) :=
-  [(8, rg m0 .X0), (72, rg m0 .X3), (64, rg m0 .X4 + rg m0 .X5 <<< 4),
-    (56, hword m0 0), (48, hword m0 1), (40, hword m0 2), (32, hword m0 3), (24, hword m0 4),
-    (16, hword m0 5),
-    (144, rg m0 .X29), (152, rg m0 .X30), (160, rg m0 .X28), (168, rg m0 .X27),
-    (176, rg m0 .X26), (184, rg m0 .X25), (192, rg m0 .X24), (200, rg m0 .X23),
-    (208, rg m0 .X22), (216, rg m0 .X21), (224, rg m0 .X20), (232, rg m0 .X19)]
-
-/-- The kept words' offsets. -/
-def koffs : List Nat :=
-  [8, 72, 64, 56, 48, 40, 32, 24, 16, 144, 152, 160, 168, 176, 184, 192, 200, 208, 216, 224, 232]
-
-/-- **What every state of the function's body keeps**: SP the frame's base, the kept words,
-memory changed only in the frame and `EW::mul`'s stack below it, every mapped byte. -/
-structure Frm (m : MachineData) : Prop where
-  sp : m.regs.SP.toBitVec = fb m0
-  slots : ∀ p ∈ kslots m0, fw m0 m p.1 = p.2
-  same : SameOutside m0.dmem m.dmem (StackArea (fb m0) ewMulStack 240)
-  kept : Kept m0.dmem m.dmem
-
-/-- The frame's words the exit reads: `out` and the saved registers. -/
-def xslots : List (Nat × BitVec 64) :=
-  [(8, rg m0 .X0), (144, rg m0 .X29), (152, rg m0 .X30), (160, rg m0 .X28), (168, rg m0 .X27),
-    (176, rg m0 .X26), (184, rg m0 .X25), (192, rg m0 .X24), (200, rg m0 .X23),
-    (208, rg m0 .X22), (216, rg m0 .X21), (224, rg m0 .X20), (232, rg m0 .X19)]
-
-/-- What the exit needs of the frame: `Frm` with the exit's words only. -/
-structure FrmX (m : MachineData) : Prop where
-  sp : m.regs.SP.toBitVec = fb m0
-  slots : ∀ p ∈ xslots m0, fw m0 m p.1 = p.2
-  same : SameOutside m0.dmem m.dmem (StackArea (fb m0) ewMulStack 240)
-  kept : Kept m0.dmem m.dmem
-
-/-- A place: a register or a frame word. -/
-inductive Pl where
-  | reg (r : XReg)
-  | slot (o : Nat)
-  deriving DecidableEq
-
-/-- A place's value. -/
-def Pl.val (m0 m : MachineData) : Pl → BitVec 64
-  | .reg r => rg m r
-  | .slot o => fw m0 m o
-
-/-- A place's symbolic value in a block's start state. -/
-def Pl.sym : Pl → Sym
-  | .reg r => .reg r
-  | .slot o => .load 0 o 8
-
-/-- A place's symbolic value after a block. -/
-def Pl.after (S : SState) : Pl → Option Sym
-  | .reg r => S.reg r
-  | .slot o => some (loadSym S.mem 0 o 8)
-
-/-- Weight `j`'s low limb's place. -/
-def lo : Nat → Pl
-  | 0 => .reg .X21
-  | 1 => .reg .X20
-  | 2 => .reg .X28
-  | 3 => .reg .X19
-  | 4 => .slot 96
-  | _ => .slot 80
-
-/-- Weight `j`'s high limb's place. -/
-def hi : Nat → Pl
-  | 0 => .slot 104
-  | 1 => .slot 112
-  | 2 => .slot 120
-  | 3 => .slot 128
-  | 4 => .slot 136
-  | _ => .slot 88
-
-/-- Height `j`'s frame word. -/
-def hoff : Nat → Nat
-  | 0 => 56
-  | 1 => 48
-  | 2 => 40
-  | 3 => 32
-  | 4 => 24
-  | _ => 16
-
-variable (m0 : MachineData)
-
-/-- Weight `j` is `w`. -/
-def WAt (m : MachineData) (j : Nat) (w : EW) : Prop :=
-  (lo j).val m0 m = w.c0.toBitVec ∧ (hi j).val m0 m = w.c1.toBitVec
-
-/-- **The loop head**, `c < n` coordinates done: the coordinate (X22), the equality point's
-(X23, past its first word) and the point's (X27) cursors, weights `0` to `4` in place, weight `5`
-in X0, X9. -/
-structure It (c : Nat) (m : MachineData) : Prop where
+structure Head (m0 : MachineData) (c : Nat) (d : MachineData) : Prop where
   lt : c < n m0
-  frm : Frm m0 m
-  x22 : rg m .X22 = BitVec.ofNat 64 c
-  x23 : rg m .X23 = rg m0 .X2 + BitVec.ofNat 64 (8 + 16 * c)
-  x27 : rg m .X27 = rg m0 .X4 + BitVec.ofNat 64 (16 * c)
-  w : ∀ j < 5, WAt m0 m j ((W m0 c).getD j 0)
-  x0 : rg m .X0 = ((W m0 c).getD 5 0).c0.toBitVec
-  x9 : rg m .X9 = ((W m0 c).getD 5 0).c1.toBitVec
+  live : Live m0 d
+  cfg : Cfg m0 d
+  cursor : Cursor m0 c c d
+  weights : Weights m0 c 0 d
 
-/-- **`.LTableWeights_3`**, coordinate `c`'s challenge's high limb (X24) and factor (X25 with the
-challenge's low limb, X26) computed, the six weights in place. -/
-structure Pre3 (c : Nat) (m : MachineData) : Prop where
-  lt : c < n m0
-  frm : Frm m0 m
-  x22 : rg m .X22 = BitVec.ofNat 64 c
-  x23 : rg m .X23 = rg m0 .X2 + BitVec.ofNat 64 (8 + 16 * c)
-  x27 : rg m .X27 = rg m0 .X4 + BitVec.ofNat 64 (16 * c)
-  x24 : rg m .X24 = (ch m0 c).c1.toBitVec
-  x25 : rg m .X25 = ((fac m0 c).c0 ^^^ (ch m0 c).c0).toBitVec
-  x26 : rg m .X26 = (fac m0 c).c1.toBitVec
-  w : ∀ j < 6, WAt m0 m j ((W m0 c).getD j 0)
+structure Turn (m0 : MachineData) (c j : Nat) (d : MachineData) : Prop where
+  live : Live m0 d
+  cfg : Cfg m0 d
+  cursor : Cursor m0 c (c + 1) d
+  factors : Factors m0 c d
+  weights : Weights m0 c j d
+  product : EWAt d.dmem (off (fb m0) productOff) ((W m0 (c + 1)).getD j 0)
 
-/-- **After the `j`th multiplication** of coordinate `c`: the cursors, the challenge (X29, X24),
-the factor (X25 with the challenge's low limb, X26), the product in X0, X1, the weights before
-`j` updated, after it not. -/
-structure Mid (c j : Nat) (m : MachineData) : Prop where
-  lt : c < n m0
-  frm : Frm m0 m
-  x22 : rg m .X22 = BitVec.ofNat 64 c
-  x23 : rg m .X23 = rg m0 .X2 + BitVec.ofNat 64 (8 + 16 * c)
-  x27 : rg m .X27 = rg m0 .X4 + BitVec.ofNat 64 (16 * (c + 1))
-  x29 : rg m .X29 = (ch m0 c).c0.toBitVec
-  x24 : rg m .X24 = (ch m0 c).c1.toBitVec
-  x25 : rg m .X25 = ((fac m0 c).c0 ^^^ (ch m0 c).c0).toBitVec
-  x26 : rg m .X26 = (fac m0 c).c1.toBitVec
-  x0 : rg m .X0 = ((W m0 (c + 1)).getD j 0).c0.toBitVec
-  x1 : rg m .X1 = ((W m0 (c + 1)).getD j 0).c1.toBitVec
-  w : ∀ i < 6, i ≠ j → WAt m0 m i ((W m0 (if i < j then c + 1 else c)).getD i 0)
-
-/-- **The exit** `.LTableWeights_7`: all coordinates done, weights `0` to `4` in place, weight `5`
-in X0, X9. -/
-structure Fin (m : MachineData) : Prop where
-  frm : FrmX m0 m
-  w : ∀ j < 5, WAt m0 m j ((W m0 (n m0)).getD j 0)
-  x0 : rg m .X0 = ((W m0 (n m0)).getD 5 0).c0.toBitVec
-  x9 : rg m .X9 = ((W m0 (n m0)).getD 5 0).c1.toBitVec
+abbrev Goal [Host] (m0 : MachineData) (st : MachineState) :=
+  st.pc = retOf m0 ∧ TableWeightsPost m0 st.data
 
 end
-
 end NativeRustcVmArm.Tables.TableWeights

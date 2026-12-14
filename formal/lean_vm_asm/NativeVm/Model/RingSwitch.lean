@@ -9,11 +9,9 @@ public import Statement.Verifier.RingSwitch
 Models `ringSwitch` and `ringSwitchClaim` (`Statement/Verifier/RingSwitch.lean`, `Statement/Verifier/Lib.lean`, `ring_switch.rs`),
 with `frobenius8`, `ringPsi`, `ringTarget` and `ringCoefficients`.
 
-**Takes** `q_keccak`'s point and its 64 slices from phase 6. **Reads** a grind and the map's 16
-challenges, `f` then `g`. **Returns** the target `T` and the ring-switched claim's weight as data,
-the point and the 64 Frobenius coefficients `c_k` (`ringSwitch`'s `fun rPrime ↦ ringWeight point
-rPrime coefficients`); `ringSwitchClaim` makes the stack claim `⟨.ring p point coefficients, T⟩`,
-`p` the placement of `q_keccak`.
+**Takes** `q_keccak`'s 64 slices from phase 6. **Samples** the map's 16 challenges, `f` then `g`.
+**Returns** the target `T` and the 64 Frobenius coefficients `c_k`. `ringSwitchClaim` uses those
+and `q_keccak`'s opening point to make the `.ring` claim at its stack placement.
 -/
 
 @[expose] public section
@@ -41,15 +39,14 @@ def ringCoefficients (f g : Array EW) : Array EW :=
   (f.foldl (fun (acc : Array EW × Array EW) fP ↦
     (acc.1 ++ acc.2.map (fP * ·), acc.2.map (frobenius8 · 1))) (#[], g)).1
 
-/-- **Phase 7a** (`ringSwitch`): the target, and the weight's point and coefficients. -/
-def ringSwitch (point s : Array EW) : VM (EW × Array EW × Array EW) := do
-  grind Whir.batchGrindingBits
+/-- **Phase 7a** (`ringSwitch`): the target and the weight's coefficients. -/
+def ringSwitch (s : Array EW) : VM (EW × Array EW) := do
   let challenges ← sampleChallenges (2 * ringMapWidth)
   let f := challenges.extract 0 ringMapWidth
   let g := challenges.extract ringMapWidth challenges.size
   let coefficients := ringCoefficients f g
   let target := ringTarget s f g
-  pure (target, point, coefficients)
+  pure (target, coefficients)
 
 /-- `ringSwitchClaim`: the claim on `q_keccak`'s region of the stack. -/
 def ringSwitchClaim (layout : LayoutW) (target : EW) (point coefficients : Array EW) :

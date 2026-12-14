@@ -36,19 +36,20 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
 `Option<()>` as X0 `0`/`1` (`okWord`), a larger value through a pointer in X0.
 
 - `form_terms(form)` (X0): the slice (X0, X1) of `formAt form`'s terms, inside `TERMS` (`InTerms`).
-- `evaluate(terms, row)` (X0, X1; X2, X3): `FormW.evaluate` in X0, X1.
-- `FormBuf::add_term(self, t, c)` (X0, X1; `c` X2, X3): `FormW.addTerm`, `None` past `formCap`.
-- `FormBuf::add_scaled(self, other, weight)` (X0; X1, X2; X3, X4): `FormW.addScaled`, `None` past
-  `formCap`.
+- `evaluate(out, terms, row)` (X0; X1, X2; X3, X4): `FormW.evaluate` at `out`.
+- `FormBuf::add_term(self, t, c)` (X0, X1; `c` points to an `EW` in X2): `FormW.addTerm`,
+  `None` past `formCap`.
+- `FormBuf::add_scaled(self, other, weight)` (X0; X1, X2; X3 points to an `EW`): `FormW.addScaled`,
+  `None` past `formCap`.
 - `constraints_w(opcode, row, out)` (X0; X1, X2; X3): `constraintsW` at `out`, its count in X0.
-- `LayoutW::placement(self, column)` (X0, X1; rustc dropped the bounds check: `column < 194`):
+- `LayoutW::placement(self, column)` (X0, X1; rustc dropped the bounds check: `column < 201`):
   `LayoutW.placement` in X0, X1.
 - `stack_point(p, point, stack_log, out)` (`p` X0, X1; X2, X3; X4; X5, rustc fixed `out`'s length
   to `66`): `stackPoint` at `out`, its length in X1, or `None` when longer than `66`.
 - `insertion_sort(order, |i, j| …)` (X0, X1; the closure's `sizes` X2, X3): `insertionSort`.
-- `stack_offsets(sizes, offsets)` (X0, X1; X2, X3; rustc dropped `n ≤ 99`): `stackOffsets`, or
+- `stack_offsets(sizes, offsets)` (X0, X1; X2, X3; rustc dropped `n ≤ 106`): `stackOffsets`, or
   `None` when `offsets` is shorter or the blocks do not fit a `u64` (`OffsetsFit`).
-- `column_kappas(out, log_memory, log_bytecode, heights)` (X0 the `[usize; 194]`; X1; X2; X3):
+- `column_kappas(out, log_memory, log_bytecode, heights)` (X0 the `[usize; 201]`; X1; X2; X3):
   `columnKappas`.
 - `placements_of(kappas, placements)` (the 24-byte `Option<(usize, usize)>` result at X0; X1, X2;
   every `kappa ≤ 36`, as `build_layout` gives): `placementsOf`, always `Some` (tag `1`, the stack's
@@ -61,15 +62,15 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
 - `commit_stack(t, log_n, lanes, log_inv_rate)` (X0 to X3; fewer than `maxRoots` roots read):
   `commitStack`.
 - `read_ood(t, stack_log, out)` (X0, X1, X2; `stack_log ≤ 30`): `readOod`, the claim at `out`.
-- `push_claim(claims, column, point, value)` (X0; X1; X2, X3; X4, X5): the claim appended, `None`
-  at `claimCap` claims or past `pointCap` coordinates.
+- `push_claim(claims, column, point, value)` (X0; X1; X2, X3; X4 points to an `EW`): the claim
+  appended, `None` at `claimCap` claims or past `pointCap` coordinates.
 -/
 
 namespace NativeRustcVmArm
 
 open NativeRustcArm NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Layout
 open LeanVM.Parameters
-open NativeRustcVm (wordsOf EWsAt WordsAt WordAt)
+open NativeRustcVm (wordsOf ewOf EWsAt EWAt WordsAt WordAt)
 
 @[expose] public section
 
@@ -80,45 +81,43 @@ open NativeRustcVm (wordsOf EWsAt WordsAt WordAt)
 
 /-- `form_terms` uses no stack. -/
 def formTermsStack : Nat := 0
-/-- The stack `evaluate` uses: its 96-byte frame and `EW::mul`'s. -/
-def evaluateStack : Nat := 96 + ewMulStack
-/-- `FormBuf::add_term` uses no stack. -/
-def formBufAddTermStack : Nat := 0
-/-- The stack `FormBuf::add_scaled` uses: its 48-byte frame and `EW::mul`'s (`add_term` uses
-none). -/
-def formBufAddScaledStack : Nat := 48 + ewMulStack
-/-- The stack `constraints_w` uses: its 48-byte frame and `EW::mul`'s. -/
-def constraintsWStack : Nat := 48 + ewMulStack
+/-- The stack `evaluate` uses: its 192-byte frame and `EW::mul`'s. -/
+def evaluateStack : Nat := 192 + ewMulStack
+/-- The stack `FormBuf::add_term` uses: its 96-byte frame (`memcpy` uses none). -/
+def formBufAddTermStack : Nat := 96
+/-- The stack `FormBuf::add_scaled` uses: its 80-byte frame and either `EW::mul`'s or `add_term`'s. -/
+def formBufAddScaledStack : Nat := 80 + max ewMulStack formBufAddTermStack
+/-- The stack `constraints_w` uses: its 144-byte frame and `EW::mul`'s. -/
+def constraintsWStack : Nat := 144 + ewMulStack
 /-- `LayoutW::placement` uses no stack. -/
 def layoutWPlacementStack : Nat := 0
 /-- The stack `stack_point` uses: its 16-byte frame (`selector_point` uses none). -/
 def stackPointStack : Nat := 16 + selectorPointStack
 /-- `insertion_sort` uses no stack. -/
 def insertionSortStack : Nat := 0
-/-- The stack `stack_offsets` uses: 64 bytes of saved registers and 800 bytes of locals
+/-- The stack `stack_offsets` uses: 64 bytes of saved registers and 848 bytes of locals
 (`memset`, `insertion_sort` and `bit_length` use none). -/
-def stackOffsetsStack : Nat := 64 + 800 + insertionSortStack + bitLengthStack
+def stackOffsetsStack : Nat := 64 + 848 + insertionSortStack + bitLengthStack
 /-- `column_kappas` uses no stack. -/
 def columnKappasStack : Nat := 0
-/-- The stack `placements_of` uses: 80 bytes of saved registers, 3936 bytes of locals,
+/-- The stack `placements_of` uses: 80 bytes of saved registers, 4160 bytes of locals,
 and `stack_offsets`'s stack. -/
-def placementsOfStack : Nat := 80 + 3936 + stackOffsetsStack
-/-- The stack `build_layout` uses: 96 bytes of saved registers, 1584 bytes of locals, and
+def placementsOfStack : Nat := 80 + 4160 + stackOffsetsStack
+/-- The stack `build_layout` uses: 96 bytes of saved registers, 1632 bytes of locals, and
 `placements_of`'s stack. -/
-def buildLayoutStack : Nat := 96 + 1584 + placementsOfStack
-/-- The stack `read_announced_sizes` uses: its 208-byte frame and `read_scalars`' or
+def buildLayoutStack : Nat := 96 + 1632 + placementsOfStack
+/-- The stack `read_announced_sizes` uses: its 288-byte frame and `read_scalars`' or
 `build_layout`'s. -/
-def readAnnouncedSizesStack : Nat := 208 + max readScalarsStack buildLayoutStack
+def readAnnouncedSizesStack : Nat := 288 + max readScalarsStack buildLayoutStack
 /-- `ladder` uses no stack. -/
 def ladderStack : Nat := 0
 /-- The stack `commit_stack` uses: its 192-byte frame (`ladder` uses none), or `read_commitment`'s,
 which it tail-calls from its own entry's SP. -/
 def commitStackStack : Nat := max (192 + ladderStack) readCommitmentStack
-/-- The stack `read_ood` uses: its 64-byte frame and `grind`'s, `sample_challenges`' or
-`read_scalar`'s. -/
-def readOodStack : Nat := 64 + max grindStack (max sampleChallengesStack readScalarStack)
-/-- The stack `push_claim` uses: its 48-byte frame (`Buf::extend` uses none). -/
-def pushClaimStack : Nat := 48 + bufExtendStack
+/-- The stack `read_ood` uses: its 96-byte frame and `sample_challenges`' or `read_scalar`'s. -/
+def readOodStack : Nat := 96 + max sampleChallengesStack readScalarStack
+/-- The stack `push_claim` uses: its 32-byte frame (`Buf::extend` uses none). -/
+def pushClaimStack : Nat := 32 + bufExtendStack
 
 /-! ## Values -/
 
@@ -132,7 +131,7 @@ def natWords (xs : Array Nat) : List UInt64 := xs.toList.map Nat.toUInt64
 /-- `stack_point`'s output: `66` elements of `E`. -/
 def stackPointOut : Nat := 66
 
-/-- The `[usize; 194]` `column_kappas` returns and `placements_of` reads. -/
+/-- The `[usize; 201]` `column_kappas` returns and `placements_of` reads. -/
 def kappasBytes : Nat := 8 * columnCountW
 
 /-- `LayoutW.placements`' bytes. -/
@@ -160,27 +159,32 @@ def FormTermsPost (m m' : MachineData) : Prop :=
   m'.regs.X1.toNat = f.size ∧ TermsAt m'.dmem m'.regs.X0.toBitVec f ∧
     InTerms m'.regs.X0.toBitVec f.size ∧ SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
 
-/-- `evaluate`'s precondition: the terms (X0, X1) represent `f`. -/
+/-- `evaluate`'s precondition: the terms (X1, X2) represent `f`; its result at X0. -/
 def EvaluatePre (f : FormW) (m : MachineData) : Prop :=
-  let t := m.regs.X0.toBitVec; let n := termBytes * m.regs.X1.toNat
-  StackOk m evaluateStack ∧ m.regs.X1.toNat = f.size ∧ TermsAt m.dmem t f ∧ Readable m t n ∧
-    OffStack m t n evaluateStack ∧ SliceOk m m.regs.X2 m.regs.X3 evaluateStack
+  let o := m.regs.X0.toBitVec; let t := m.regs.X1.toBitVec; let n := termBytes * m.regs.X2.toNat
+  StackOk m evaluateStack ∧ m.regs.X2.toNat = f.size ∧ TermsAt m.dmem t f ∧ Readable m t n ∧
+    OffStack m t n evaluateStack ∧ SliceOk m m.regs.X3 m.regs.X4 evaluateStack ∧
+    Readable m o 24 ∧ OffStack m o 24 evaluateStack
 
 /-- `evaluate`'s postcondition. -/
 def EvaluatePost (f : FormW) (m m' : MachineData) : Prop :=
-  ewRet m' = f.evaluate (slice m m.regs.X2 m.regs.X3) ∧ Changes m m' evaluateStack 0 0 ∧
-    Saved m m'
+  let o := m.regs.X0.toBitVec
+  EWAt m'.dmem o (f.evaluate (slice m m.regs.X3 m.regs.X4)) ∧
+    Changes m m' evaluateStack o 24 ∧ Saved m m'
 
 /-- `FormBuf::add_term`'s precondition: the `FormBuf` at X0 represents `f`, the term at X1 `t`. -/
 def FormBufAddTermPre (f : FormW) (t : TermW) (m : MachineData) : Prop :=
-  let b := m.regs.X0.toBitVec; let p := m.regs.X1.toBitVec
-  FormBufAt m.dmem b f ∧ TermWAt m.dmem p t ∧ Readable m b formBufBytes ∧ Readable m p termBytes ∧
-    Apart b formBufBytes p termBytes
+  let b := m.regs.X0.toBitVec; let p := m.regs.X1.toBitVec; let c := m.regs.X2.toBitVec
+  let s := formBufAddTermStack
+  StackOk m s ∧ FormBufAt m.dmem b f ∧ TermWAt m.dmem p t ∧
+    Readable m b formBufBytes ∧ OffStack m b formBufBytes s ∧
+    Readable m p termBytes ∧ OffStack m p termBytes s ∧ Readable m c 24 ∧ OffStack m c 24 s ∧
+    Apart b formBufBytes p termBytes ∧ Apart b formBufBytes c 24
 
 /-- `FormBuf::add_term`'s postcondition. -/
 def FormBufAddTermPost (f : FormW) (t : TermW) (m m' : MachineData) : Prop :=
   let b := m.regs.X0.toBitVec
-  let g := f.addTerm t.cols (ewArg m.regs.X2 m.regs.X3)
+  let g := f.addTerm t.cols (ewOf m.dmem m.regs.X2.toBitVec)
   (if g.size ≤ formCap then m'.regs.X0 = 1 ∧ FormBufAt m'.dmem b g else m'.regs.X0 = 0) ∧
     Changes m m' formBufAddTermStack b formBufBytes ∧ Saved m m'
 
@@ -191,30 +195,31 @@ def FormBufAddScaledPre (f other : FormW) (m : MachineData) : Prop :=
   let n := termBytes * m.regs.X2.toNat; let s := formBufAddScaledStack
   StackOk m s ∧ m.regs.X2.toNat = other.size ∧ FormBufAt m.dmem b f ∧ TermsAt m.dmem p other ∧
     Readable m b formBufBytes ∧ OffStack m b formBufBytes s ∧ Readable m p n ∧ OffStack m p n s ∧
-    Apart b formBufBytes p n
+    Apart b formBufBytes p n ∧ Readable m m.regs.X3.toBitVec 24 ∧
+    OffStack m m.regs.X3.toBitVec 24 s ∧ Apart b formBufBytes m.regs.X3.toBitVec 24
 
 /-- `FormBuf::add_scaled`'s postcondition. -/
 def FormBufAddScaledPost (f other : FormW) (m m' : MachineData) : Prop :=
   let b := m.regs.X0.toBitVec
-  let g := f.addScaled other (ewArg m.regs.X3 m.regs.X4)
+  let g := f.addScaled other (ewOf m.dmem m.regs.X3.toBitVec)
   (if g.size ≤ formCap then m'.regs.X0 = 1 ∧ FormBufAt m'.dmem b g else m'.regs.X0 = 0) ∧
     Changes m m' formBufAddScaledStack b formBufBytes ∧ Saved m m'
 
 /-- `constraints_w`'s precondition: the row (X1, X2), the output's two elements at X3. -/
 def ConstraintsWPre (m : MachineData) : Prop :=
   StackOk m constraintsWStack ∧ SliceOk m m.regs.X1 m.regs.X2 constraintsWStack ∧
-    Readable m m.regs.X3.toBitVec 32 ∧ OffStack m m.regs.X3.toBitVec 32 constraintsWStack
+    Readable m m.regs.X3.toBitVec 48 ∧ OffStack m m.regs.X3.toBitVec 48 constraintsWStack
 
 /-- `constraints_w`'s postcondition. -/
 def ConstraintsWPost (m m' : MachineData) : Prop :=
   let r := constraintsW m.regs.X0.toNat (slice m m.regs.X1 m.regs.X2)
   m'.regs.X0.toNat = r.size ∧ EWsAt m'.dmem m.regs.X3.toBitVec r.toList ∧
-    Changes m m' constraintsWStack m.regs.X3.toBitVec 32 ∧ Saved m m'
+    Changes m m' constraintsWStack m.regs.X3.toBitVec 48 ∧ Saved m m'
 
 /-! ## Placements -/
 
 /-- `LayoutW::placement`'s precondition: the layout at X0 represents `L`, readable, a column below
-`194`. -/
+`201`. -/
 def LayoutWPlacementPre (L : LayoutW) (m : MachineData) : Prop :=
   m.regs.X1.toNat < columnCountW ∧ LayoutWAt m.dmem m.regs.X0.toBitVec L ∧
     Readable m m.regs.X0.toBitVec layoutBytes
@@ -226,11 +231,11 @@ def LayoutWPlacementPost (L : LayoutW) (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
 
 /-- `stack_point`'s precondition: the point (X2, X3), the output's `66` elements at X5, fewer than
-`64` coordinates (rustc's copy loop takes `|point| < 64` from its callers: `and x13, x3, #0x3e`). -/
+`64` coordinates, as in its callers. -/
 def StackPointPre (m : MachineData) : Prop :=
-  let o := m.regs.X5.toBitVec; let n := 16 * stackPointOut
+  let o := m.regs.X5.toBitVec; let n := 24 * stackPointOut
   StackOk m stackPointStack ∧ SliceOk m m.regs.X2 m.regs.X3 stackPointStack ∧ Readable m o n ∧
-    OffStack m o n stackPointStack ∧ Apart o n m.regs.X2.toBitVec (16 * m.regs.X3.toNat) ∧
+    OffStack m o n stackPointStack ∧ Apart o n m.regs.X2.toBitVec (24 * m.regs.X3.toNat) ∧
     m.regs.X3.toNat < 64
 
 /-- `stack_point`'s postcondition. -/
@@ -241,7 +246,7 @@ def StackPointPost (m m' : MachineData) : Prop :=
         EWsAt m'.dmem o (stackPoint ⟨m.regs.X0.toNat, m.regs.X1.toNat⟩
           (slice m m.regs.X2 m.regs.X3) m.regs.X4.toNat).toList
     else m'.regs.X0 = 0) ∧
-    Changes m m' stackPointStack o (16 * stackPointOut) ∧ Saved m m'
+    Changes m m' stackPointStack o (24 * stackPointOut) ∧ Saved m m'
 
 /-- `insertion_sort`'s precondition: the order (X0, X1), the sizes (X2, X3) apart from it. -/
 def InsertionSortPre (m : MachineData) : Prop :=
@@ -257,11 +262,11 @@ def InsertionSortPost (m m' : MachineData) : Prop :=
       (natsOf m m.regs.X0 m.regs.X1.toNat))) ∧
     Changes m m' insertionSortStack o (8 * m.regs.X1.toNat) ∧ Saved m m'
 
-/-- `stack_offsets`' precondition: at most `99` sizes (X0, X1), the offsets (X2, X3) apart. -/
+/-- `stack_offsets`' precondition: at most `106` sizes (X0, X1), the offsets (X2, X3) apart. -/
 def StackOffsetsPre (m : MachineData) : Prop :=
   let a := m.regs.X0.toBitVec; let n := 8 * m.regs.X1.toNat
   let o := m.regs.X2.toBitVec; let k := 8 * m.regs.X3.toNat
-  StackOk m stackOffsetsStack ∧ m.regs.X1.toNat ≤ 99 ∧ Readable m a n ∧
+  StackOk m stackOffsetsStack ∧ m.regs.X1.toNat ≤ 106 ∧ Readable m a n ∧
     OffStack m a n stackOffsetsStack ∧ Readable m o k ∧ OffStack m o k stackOffsetsStack ∧
     Apart a n o k
 
@@ -275,7 +280,7 @@ def StackOffsetsPost (m m' : MachineData) : Prop :=
     else m'.regs.X0 = 0) ∧
     Changes m m' stackOffsetsStack o (8 * m.regs.X3.toNat) ∧ Saved m m'
 
-/-- `column_kappas`' precondition: the output's `194` words at X0, the six heights at X3, the
+/-- `column_kappas`' precondition: the output's `201` words at X0, the six heights at X3, the
 keccak table's `+ qkeccakSlotBits` not wrapping. -/
 def ColumnKappasPre (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec; let h := m.regs.X3.toBitVec
@@ -293,7 +298,7 @@ def ColumnKappasPost (m m' : MachineData) : Prop :=
 /-- `placements_of`'s result, an `Option<(usize, usize)>`: its tag, the two values. -/
 def placementsRetBytes : Nat := 24
 
-/-- `placements_of`'s precondition: the result at X0, the `194` log-sizes at X1, each at most `36`,
+/-- `placements_of`'s precondition: the result at X0, the `201` log-sizes at X1, each at most `36`,
 the placements at X2. -/
 def PlacementsOfPre (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec; let k := m.regs.X1.toBitVec; let p := m.regs.X2.toBitVec
@@ -405,14 +410,16 @@ def PushClaimPre (cs : Array ColumnClaimW) (m : MachineData) : Prop :=
   let c := m.regs.X0.toBitVec
   StackOk m pushClaimStack ∧ ClaimsWAt m.dmem c cs ∧ Readable m c claimsBytes ∧
     OffStack m c claimsBytes pushClaimStack ∧ SliceOk m m.regs.X2 m.regs.X3 pushClaimStack ∧
-    Apart c claimsBytes m.regs.X2.toBitVec (16 * m.regs.X3.toNat)
+    Apart c claimsBytes m.regs.X2.toBitVec (24 * m.regs.X3.toNat) ∧
+    Readable m m.regs.X4.toBitVec 24 ∧ OffStack m m.regs.X4.toBitVec 24 pushClaimStack ∧
+    Apart c claimsBytes m.regs.X4.toBitVec 24
 
 /-- `push_claim`'s postcondition. -/
 def PushClaimPost (cs : Array ColumnClaimW) (m m' : MachineData) : Prop :=
   let c := m.regs.X0.toBitVec
   (if cs.size < claimCap ∧ m.regs.X3.toNat ≤ pointCap then
       m'.regs.X0 = 1 ∧ ClaimsWAt m'.dmem c
-        (cs.push ⟨m.regs.X1.toNat, slice m m.regs.X2 m.regs.X3, ewArg m.regs.X4 m.regs.X5⟩)
+        (cs.push ⟨m.regs.X1.toNat, slice m m.regs.X2 m.regs.X3, ewOf m.dmem m.regs.X4.toBitVec⟩)
     else m'.regs.X0 = 0) ∧
     Changes m m' pushClaimStack c claimsBytes ∧ Saved m m'
 

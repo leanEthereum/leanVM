@@ -1,119 +1,168 @@
 module
 
-public import NativeRustcVmX64.Bus.AccumulateSide.Ones
-public import NativeRustcVmX64.Code.Vm.AccumulateSide.Names
-public import NativeRustcVmX64.Code.Vm.EWMul.Names
-public import NativeRustcVmX64.Code.Vm.EqEvalFnOfProgramEvaluate.Names
-
-/-!
-# `accumulate_side`: the known part and the framework ones (x86-64)
-
-`knownLoop`: the known part's loop (`b2` to `b4`) to its end; `b5` adds the known part to the
-tree's value in the frame. `front`: from the entry to `b12`, the frame holding the tree's value
-plus the known part (offsets `64`, `72`), R14, R15 the ones over the framework.
--/
+public import NativeRustcVmX64.Bus.AccumulateSide.LoopKB
+public import NativeRustcVmX64.Bus.AccumulateSide.LoopO
+import all NativeRustcVmX64.Bus.AccumulateSide.Exec
 
 namespace NativeRustcVmX64.Bus.AccumulateSide
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
-open NativeRustcVmX64.Vm.AccumulateSide
-open NativeVm.Model NativeRustcVm.Bus NativeRustcVm.Layout
+open NativeRustcVmX64.Vm.AccumulateSide NativeVm.Model NativeRustcVm.Bus NativeRustcVm.Layout
 
 public section
 
 variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData} {k : Nat}
 
-/-- **The known part's loop** from turn `i`. -/
-theorem knownLoop (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    {i : Nat} (hi : i < cA SL m0) {st : MachineData}
-    (hst : St m0 Z (Vt SL m0 (lpK SL m0 i)) DK 8 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b5Offset) ∧
-      St m0 Z (Vt SL m0 (lpK SL m0 (cA SL m0))) DK 8 st'.data)
-      ⟨st, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b2Offset)⟩ := by
-  refine Sym.loop (fun n (s : MachineState) ↦ ∃ i, n = cA SL m0 - i ∧ i < cA SL m0 ∧
-      s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b2Offset) ∧ St m0 Z (Vt SL m0 (lpK SL m0 i)) DK 8 s.data)
-    (fun n s ⟨i, hn, hi, hpc, hst⟩ ↦ ?_) ⟨i, rfl, hi, rfl, hst⟩
-  obtain ⟨d, pc⟩ := s
-  simp only at hpc hst
-  subst hpc
-  refine Eventually.bind (turnKA hp h hee hi hst) fun s ⟨hpc, hst', hret⟩ ↦ ?_
-  obtain ⟨d', pc'⟩ := s
-  simp only at hpc hst' hret
-  subst hpc
-  refine (turnKB hp h hmul hi hst' hret).mono fun s' ⟨hst'', hx⟩ ↦ ?_
-  rcases hx with ⟨hpc'', hlt⟩ | ⟨hpc'', heq⟩
-  · exact .inr ⟨cA SL m0 - (i + 1), by omega, i + 1, rfl, hlt, hpc'', hst''⟩
-  · exact .inl ⟨hpc'', heq ▸ hst''⟩
+private abbrev OnesPrep :=
+  frontCore ++ knownSpill ++ [(Rg .r14, 6), (Rg .r15, 7), (Rg .r11, 8)]
 
-/-- `b5`: the known part added to the tree's value. -/
-theorem addKnown (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {st : MachineData}
-    (hst : St m0 Z (Vt SL m0 (lpK SL m0 (cA SL m0))) DK 8 st) (lp : Nat → UInt64) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b6Offset) ∧
-      St m0 Z (Vt SL m0 lp) D6 8 st'.data)
-      ⟨st, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b5Offset)⟩ := by
-  obtain ⟨hmid, hw, htr, h64, h72⟩ := ok_b5
-  refine St.run h (rest := [(rspOf m0 + 8#64, 88)]) (vs := fun _ ↦ 0) (ret := 0) rfl
-    (infix_of b5_in_code (by simp [b5]) hp) exit_b5 nofun hst.fr hst.same
-    (((hst.hd.reg0 (rs' := (fb m0, F + 8) :: [(rspOf m0 + 8#64, 88)]) (by decide) rfl)).append
-      (St.holdsDA h hst Z_outs)) (by decide)
-    (wf1 h hst.fr.kept h.argsIn)
-    (St.mt hst ⟨rfl, rfl, trivial⟩ trivial trivial argAliases_ok) hmid hw (by decide) htr
-    fun st1 _ hpc1 hst1 hc ↦ .done _ ⟨hpc1, ?_⟩
-  have g15 := hst.hd.reg (r := .r15) (i := 33) (by decide)
-  have g13 := hst.hd.reg (r := .r13) (i := 34) (by decide)
-  have l64 := hst.hd.load (r := 0) (o := 64) (i := 15) (by decide)
-  have l72 := hst.hd.load (r := 0) (o := 72) (i := 16) (by decide)
-  refine St.sub (St.add (V' := Vt SL m0 lp) hst1 (fun p hp ↦ Vt_lt (by revert p hp; decide))
-    (holds_content (s := Lw 64) (i := 20) (hc _ _ rfl h64) ?_
-      (holds_content (s := Lw 72) (i := 21) (hc _ _ rfl h72) ?_ (holds_nil _ _ _)))) (by decide)
-  · show BinOp.apply .xor .W64 ((Env.ofMachine st [(fb m0, F + 8), (rspOf m0 + 8#64, 88)]).load 0 64 8)
-      (st.regs.get64 .r15) = _
-    rw [xor64, show (Env.ofMachine st [(fb m0, F + 8), (rspOf m0 + 8#64, 88)]).load 0 64 8 =
-      (Env.ofMachine st [(fb m0, F + 8)]).load 0 64 8 from rfl, l64, g15]
-    rw [Vt15, Vt33, lpK1, Vt20, add_c0, UInt64.toBitVec_xor]
-  · show BinOp.apply .xor .W64 ((Env.ofMachine st [(fb m0, F + 8), (rspOf m0 + 8#64, 88)]).load 0 72 8)
-      (st.regs.get64 .r13) = _
-    rw [xor64, show (Env.ofMachine st [(fb m0, F + 8), (rspOf m0 + 8#64, 88)]).load 0 72 8 =
-      (Env.ofMachine st [(fb m0, F + 8)]).load 0 72 8 from rfl, l72, g13]
-    rw [Vt16, Vt34, lpK2, Vt21, add_c1, UInt64.toBitVec_xor]
+private theorem to_ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
+    (hs : St m0 noWrites (frontV SL m0 (cA SL m0) 0) knownAfter 8 m) :
+    Eventually (step1 Host.exe) (fun d ↦
+      (d.pc = Host.addrOf (k + b6Offset) ∧ 0 < SL.framework.size ∨
+        d.pc = Host.addrOf (k + b10Offset) ∧ SL.framework.size = 0) ∧
+      St m0 noWrites (frontV SL m0 (cA SL m0) 0) OnesPrep 8 d.data)
+      ⟨m, Host.addrOf (k + b5Offset)⟩ := by
+  have hr : exec b5 fS = some (testFramework.out, .cond (zeroQ (Lw 64)) label_4) := testFramework.run
+  refine St.run h (rest := []) (sz := [296]) (vs := fun _ ↦ 0) (ret := 0) (D' := OnesPrep) (o' := 8) rfl
+    (infix_of b5_in_code (by simp [b5]) hp) hr nofun hs.fr hs.same hs.hd (by decide)
+    (wfRo h hs.fr.kept (by simp)) hs.mt_frame (by decide +kernel) (by decide +kernel)
+    (by decide) (by decide +kernel) fun d _ hpc hd _ ↦ ?_
+  have hn : (Lw 64).eval (envRo m0 m [] 0) = BitVec.ofNat 64 SL.framework.size :=
+    hs.hd.load (r := 0) (o := 72) (i := 6) (by decide)
+  have hl := h.fw.1
+  simp only [PcOk] at hpc
+  rw [eval_zero, hn, bvNat (by omega)] at hpc
+  refine .done _ ⟨?_, hd⟩
+  by_cases he : SL.framework.size = 0
+  · exact .inr ⟨by rw [hpc, he]; exact hp.label label_4_at, he⟩
+  · refine .inl ⟨?_, by omega⟩
+    rw [hpc, decide_eq_false he]
+    change Host.addrOf (k + b5Offset + b5.length) = _
+    rw [Nat.add_assoc, b5_next]
 
-/-- **From the entry to `b12`.** -/
-theorem front (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    (hee : Spec (Labels.label NativeRustcVmX64.Vm.EqEvalFnOfProgramEvaluate.entryLabel) EqEvalFnOfProgramEvaluatePre EqEvalFnOfProgramEvaluatePost)
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) (lp : Nat → UInt64) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b12Offset) ∧
-      St m0 Z (Vt SL m0 lp) D12 8 st'.data)
-      ⟨m0, Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel⟩ := by
-  refine Eventually.bind (entry hp h lp) fun s hs ↦ ?_
-  obtain ⟨d, pc⟩ := s
-  rcases hs with ⟨hpc, hpos, hst⟩ | ⟨hpc, hz, hst⟩
-  · simp only at hpc hst
-    subst hpc
-    refine Eventually.bind (knownLoop hp h hee hmul hpos hst) fun s ⟨hpc1, hst1⟩ ↦ ?_
-    obtain ⟨d1, pc1⟩ := s
-    simp only at hpc1 hst1
-    subst hpc1
-    refine Eventually.bind (addKnown hp h hst1 lp) fun s ⟨hpc2, hst2⟩ ↦ ?_
-    obtain ⟨d2, pc2⟩ := s
-    simp only at hpc2 hst2
-    subst hpc2
-    exact ones hp h hee hst2 lp
-  · simp only at hpc hst
-    subst hpc
-    have l64 := hst.hd (Lw 64, 15) (by decide)
-    have l72 := hst.hd (Lw 72, 16) (by decide)
-    have hkn : knA SL m0 (cA SL m0) = 0 := by rw [hz]; rfl
-    have hD6 : St m0 Z (Vt SL m0 lp) D6 8 d :=
-      St.sub (St.add (V' := Vt SL m0 lp) hst (fun _ _ ↦ rfl)
-        (holds_cons (s := Lw 64) (i := 20) (by
-          rw [l64]; show Vt SL m0 lp 15 = _; rw [Vt15, Vt20, hkn, ew_add_zero])
-        (holds_cons (s := Lw 72) (i := 21) (by
-          rw [l72]; show Vt SL m0 lp 16 = _; rw [Vt16, Vt21, hkn, ew_add_zero]) (holds_nil _ _ _)))) (by decide)
-    exact ones hp h hee hD6 lp
+private theorem ones_init (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
+    (hs : St m0 noWrites (frontV SL m0 (cA SL m0) 0) OnesPrep 8 m) :
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b7Offset) ∧
+      St m0 noWrites (frontV SL m0 (cA SL m0) 0) onesHead 8 d.data)
+      ⟨m, Host.addrOf (k + b6Offset)⟩ := by
+  let e := envRo m0 m [] 0
+  let V := frontV SL m0 (cA SL m0) 0
+  let D := frontCore ++ knownSpill ++ [(Rg .r11, 8)]
+  have hr : exec b6 fS = some (initFramework.out, .fall) := initFramework.run
+  refine St.run h (rest := []) (sz := [296]) (vs := fun _ ↦ 0) (ret := 0) (D' := D) (o' := 8) rfl
+    (infix_of b6_in_code (by simp [b6]) hp) hr nofun hs.fr hs.same hs.hd (by decide)
+    (wfRo h hs.fr.kept (by simp)) hs.mt_frame (by decide +kernel) (by decide +kernel)
+    (by decide) (by decide +kernel) fun d _ hpc hd hfresh ↦ ?_
+  have hn := hs.hd.reg (r := .r14) (i := 6) (by decide)
+  have ha := hs.hd.reg (r := .r15) (i := 7) (by decide)
+  have hlen := h.fw.1
+  have hnew : Holds [(fb m0, F + 8)] V
+      (onesSum ++ [(Rg .r14, 23), (Rg .r12, 24), (Rg .r15, 25)]) d.data := by
+    refine holds_cons ?_ (holds_cons ?_ (holds_cons ?_ (holds_cons ?_
+      (holds_cons ?_ (holds_cons ?_ (holds_nil _ _ _))))))
+    · exact hfresh (Rg .r13) (.lit 1) rfl (by rfl)
+    · exact hfresh (Rg .rbp) (.lit 0) rfl (by rfl)
+    · exact hfresh (Rg .rbx) (.lit 0) rfl (by rfl)
+    · rw [hfresh (Rg .r14) (plus (Rg .r15) (shl (Rg .r14))) rfl (by rfl)]
+      change U (m.regs.get64 .r15 + BinOp.apply .shl .W64 (m.regs.get64 .r14) 4#64) = _
+      rw [ha, hn, shl4]
+      change U (off (stackArg m0 1) 16 +
+        BitVec.ofNat 64 (16 * (BitVec.ofNat 64 SL.framework.size).toNat)) = _
+      rw [bvNat (by omega : SL.framework.size < 2 ^ 64)]
+      exact congrArg U (off_off _ _ _)
+    · exact hfresh (Rg .r12) (.lit 0) rfl (by rfl)
+    · rw [hfresh (Rg .r15) (Rg .r15) rfl (by rfl)]
+      exact congrArg U ha
+  refine .done _ ⟨?_, (St.add hd (V' := V) (fun _ _ ↦ rfl) hnew).sub (D' := onesHead) (by decide)⟩
+  rw [hpc]
+  rw [Nat.add_assoc, b6_next]
+
+private theorem empty_ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
+    (hn : SL.framework.size = 0) (hs : St m0 noWrites (frontV SL m0 (cA SL m0) 0) OnesPrep 8 m) :
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b11Offset) ∧
+      St m0 noWrites (frontV SL m0 (cA SL m0) SL.framework.size) frontDone 8 d.data)
+      ⟨m, Host.addrOf (k + b10Offset)⟩ := by
+  let D := frontCore ++ knownSpill ++ [(Rg .r11, 8)]
+  have hr : exec b10 fS = some (emptyFramework.out, .fall) := emptyFramework.run
+  refine St.run h (rest := []) (sz := [296]) (vs := fun _ ↦ 0) (ret := 0) (D' := D) (o' := 8) rfl
+    (infix_of b10_in_code (by simp [b10]) hp) hr nofun hs.fr hs.same hs.hd (by decide)
+    (wfRo h hs.fr.kept (by simp)) hs.mt_frame (by decide +kernel) (by decide +kernel)
+    (by decide) (by decide +kernel) fun d _ hpc hd hfresh ↦ ?_
+  have hnew : Holds [(fb m0, F + 8)] (frontV SL m0 (cA SL m0) 0) onesSum d.data :=
+    holds_cons (hfresh (Rg .r13) (.lit 1) rfl (by rfl))
+      (holds_cons (hfresh (Rg .rbp) (.lit 0) rfl (by rfl))
+      (holds_cons (hfresh (Rg .rbx) (.lit 0) rfl (by rfl)) (holds_nil _ _ _)))
+  refine .done _ ⟨?_, ?_⟩
+  · rw [hpc]
+    rw [Nat.add_assoc, b10_next]
+  · rw [hn]
+    exact (St.add hd (V' := frontV SL m0 (cA SL m0) 0) (fun _ _ ↦ rfl) hnew).sub (by decide)
+
+private theorem jump_ones (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
+    (hs : St m0 noWrites (frontV SL m0 (cA SL m0) SL.framework.size) frontDone 8 m) :
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b11Offset) ∧
+      St m0 noWrites (frontV SL m0 (cA SL m0) SL.framework.size) frontDone 8 d.data)
+      ⟨m, Host.addrOf (k + b9Offset)⟩ := by
+  have hr : exec b9 fS = some (jumpFramework.out, .jump label_7) := jumpFramework.run
+  refine St.run h (rest := []) (sz := [296]) (vs := fun _ ↦ 0) (ret := 0) (D' := frontDone) (o' := 8) rfl
+    (infix_of b9_in_code (by simp [b9]) hp) hr nofun hs.fr hs.same hs.hd (by decide)
+    (wfRo h hs.fr.kept (by simp)) hs.mt_frame (by decide +kernel) (by decide +kernel)
+    (by decide) (by decide +kernel) fun d _ hpc hd _ ↦ .done _ ⟨hpc.trans (hp.label label_7_at), hd⟩
+
+private theorem known_loop (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec) (hmul : MulSpec)
+    {i : Nat} (hi : i < cA SL m0) {m : MachineData} (hs : St m0 noWrites (frontV SL m0 i 0) knownHead 8 m) :
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b5Offset) ∧
+      St m0 noWrites (frontV SL m0 (cA SL m0) 0) knownAfter 8 d.data) ⟨m, Host.addrOf (k + b2Offset)⟩ := by
+  refine Eventually.bind (known_turn hp h hee hmul hi hs) fun ⟨d, pc⟩ hc ↦ ?_
+  rcases hc with ⟨hpc, hi', hd⟩ | ⟨hpc, hi', hd⟩
+  · simp only at hpc hd; subst pc
+    exact known_loop hp h hee hmul hi' hd
+  · rw [hi'] at hd
+    exact .done _ ⟨hpc, hd⟩
+termination_by cA SL m0 - i
+
+private theorem ones_loop (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec)
+    {j : Nat} (hj : j < SL.framework.size) {m : MachineData}
+    (hs : St m0 noWrites (frontV SL m0 (cA SL m0) j) onesHead 8 m) :
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b11Offset) ∧
+      St m0 noWrites (frontV SL m0 (cA SL m0) SL.framework.size) frontDone 8 d.data)
+      ⟨m, Host.addrOf (k + b7Offset)⟩ := by
+  refine Eventually.bind (ones_turn hp h hee hj hs) fun ⟨d, pc⟩ hc ↦ ?_
+  rcases hc with ⟨hpc, hj', hd⟩ | ⟨hpc, hj', hd⟩
+  · simp only at hpc hd; subst pc
+    exact ones_loop hp h hee hj' hd
+  · simp only at hpc hd; subst pc
+    rw [hj'] at hd
+    exact jump_ones hp h hd
+termination_by SL.framework.size - j
+
+/-- The prologue and the two framework loops precede any caller-buffer write. -/
+theorem front (hp : Placed code k) (h : Pre L rows bl Fm SL m0) (hee : EqSpec) (hmul : MulSpec) :
+    Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b11Offset) ∧
+      St m0 noWrites (frontV SL m0 (cA SL m0) SL.framework.size) frontDone 8 d.data)
+      ⟨m0, Labels.label entryLabel⟩ := by
+  have hknown : Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b5Offset) ∧
+      St m0 noWrites (frontV SL m0 (cA SL m0) 0) knownAfter 8 d.data) ⟨m0, Labels.label entryLabel⟩ := by
+    refine Eventually.bind (entry hp h) fun ⟨d, pc⟩ ⟨hbranch, hs⟩ ↦ ?_
+    rcases hbranch with ⟨hpc, hi⟩ | ⟨hpc, hi⟩
+    · simp only at hpc hs; subst pc
+      refine Eventually.bind (known_init hp h hs) fun ⟨d, pc⟩ ⟨hpc, hd⟩ ↦ ?_
+      simp only at hpc hd; subst pc
+      exact known_loop hp h hee hmul hi hd
+    · rw [hi]
+      exact .done _ ⟨hpc, hs.sub (D' := knownAfter) (by decide)⟩
+  refine Eventually.bind hknown fun ⟨d, pc⟩ ⟨hpc, hd⟩ ↦ ?_
+  simp only at hpc hd; subst pc
+  refine Eventually.bind (to_ones hp h hd) fun ⟨d, pc⟩ ⟨hbranch, hs⟩ ↦ ?_
+  rcases hbranch with ⟨hpc, hi⟩ | ⟨hpc, hi⟩
+  · simp only at hpc hs; subst pc
+    refine Eventually.bind (ones_init hp h hs) fun ⟨d, pc⟩ ⟨hpc, hd⟩ ↦ ?_
+    simp only at hpc hd; subst pc
+    exact ones_loop hp h hee hi hd
+  · simp only at hpc hs; subst pc
+    exact empty_ones hp h hi hs
 
 end
-
 end NativeRustcVmX64.Bus.AccumulateSide

@@ -9,7 +9,7 @@ public import NativeRustcVmArm.Bus.Frame
 `It` across a call (`It.call`); a slice the memory holds (`slice_of_ewsAt`); a slice of an input
 read as at the entry (`ewsOf_in`); a part of an array (`extract_toArray`); the values of `b5`'s
 arguments (`cpS_eval`, `nc_eval`); the frame's words across a call (`FW.out`, `FW.stack`); the
-callee-saved registers of the body (`it_cs`, `body_cs`).
+callee-saved loop registers (`it_cs`).
 -/
 
 namespace NativeRustcVmArm.Tables.TableTerms
@@ -20,10 +20,7 @@ open NativeRustcVm (wordOf ewsOf BufEWAt)
 
 public section
 
-theorem it_cs : ∀ r ∈ [XReg.X20, .X21, .X26, .X27, .X29], r ∈ cs := by simp [cs]
-
-theorem body_cs : ∀ r ∈ [XReg.X19, .X20, .X21, .X24, .X25, .X26, .X27, .X28, .X29], r ∈ cs := by
-  simp [cs]
+theorem it_cs : ∀ r ∈ [XReg.X20, .X26, .X25, .X27, .X28], r ∈ cs := by simp [cs]
 
 /-- `add x, #c`. -/
 theorem eval_add_lit [Labels] (env : Env) (x : Sym) (c : Nat) :
@@ -52,21 +49,22 @@ theorem extract_toArray {α : Type} (l : List α) (c n : Nat) :
   apply Array.toList_inj.mp
   simp
 
-/-- `b5`'s first argument: the constraint powers from the cursor `c ≤ 2`. -/
+/-- `b5`'s first slice pointer: the constraint powers from the cursor `c ≤ 2`. -/
 theorem cpS_eval [Labels] {env : Env} {c : Nat} (hc : c ≤ 2)
-    (h26 : env.regs .X26 = BitVec.ofNat 64 c) :
-    cpS.eval env = (Sym.load 0 24 8).eval env + BitVec.ofNat 64 (16 * c) := by
-  simp only [Sym.eval, SBool.eval, h26, BinOp.apply, UnOp.apply, shiftW, low_W64, ext_W64]
+    (h25 : env.regs .X25 = BitVec.ofNat 64 c) :
+    cpS.eval env = (Sym.load 0 24 8).eval env + BitVec.ofNat 64 (24 * c) := by
+  simp only [Sym.eval, SBool.eval, h25, BinOp.apply, low_W64, ext_W64]
+  rw [BitVec.add_comm]
   interval_cases c <;> rfl
 
-/-- `b5`'s second argument: the table's constraints, `c + n ≤ 2`. -/
+/-- `b5`'s first slice length: the table's constraints, `c + n ≤ 2`. -/
 theorem nc_eval [Labels] {env : Env} {c n : Nat} (hcn : c + n ≤ 2)
-    (h26 : env.regs .X26 = BitVec.ofNat 64 c)
+    (h25 : env.regs .X25 = BitVec.ofNat 64 c)
     (hl : (Sym.load 1 16 8).eval env = BitVec.ofNat 64 n) :
     (Sym.ite (.cmp .ult .W64 (.load 1 16 8) restS) (.load 1 16 8) restS).eval env =
       BitVec.ofNat 64 n := by
   have hl' : env.load 1 16 8 = BitVec.ofNat 64 n := hl
-  simp only [Sym.eval, SBool.eval, h26, hl', BinOp.apply, low_W64, ext_W64]
+  simp only [Sym.eval, SBool.eval, h25, hl', BinOp.apply, low_W64, ext_W64]
   have hc : c ≤ 2 := by omega
   have hn : n ≤ 2 - c := by omega
   interval_cases c <;> interval_cases n <;> rfl
@@ -78,11 +76,11 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} 
 /-- **`It` across a call** using `N'` bytes of stack and writing `X`. -/
 theorem It.call (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6)
     {o : Array (Array EW × Array EW)} {xs : Array EW} {s' : TState} {m m' : MachineData}
-    (H : It a m0 i o xs s' m) (hfr : Fr m0 288 N slots [] (outs m0) m') {N' : Nat}
-    (hle : 288 + N' ≤ N) {X : BitVec 64 → Prop}
+    (H : It a m0 i o xs s' m) (hfr : Fr m0 384 N slots [] (outs m0) m') {N' : Nat}
+    (hle : 384 + N' ≤ N) {X : BitVec 64 → Prop}
     (hs : SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m N') N' q ∨ X q))
-    (hX : ∀ q, X q → InRange (stackBelow m0 N) N q ∨ InRange (evi m0 i) 488 q)
-    (hXc : ∀ p ∈ cws m0, ∀ j < 8, ¬X (base m0 288 + BitVec.ofNat 64 (p.1 + j)))
+    (hX : ∀ q, X q → InRange (stackBelow m0 N) N q ∨ InRange (evi m0 i) 728 q)
+    (hXc : ∀ p ∈ cws m0, ∀ j < 8, ¬X (base m0 384 + BitVec.ofNat 64 (p.1 + j)))
     (hS : Saved m m') : It a m0 i o xs s' m' := by
   have hat := Bus.Gkr.Fr.at_ (ctx h) H.fr (outs_rc h)
   have hN := spN h
@@ -96,8 +94,8 @@ theorem It.call (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6)
 
 /-- **The frame's words across a call** writing its stack and outputs. -/
 theorem FW.out (h : TableTermsPre a s heights forms m0) {m m' : MachineData}
-    (hfr : Fr m0 288 N slots [] (outs m0) m) {N' : Nat} (hle : 288 + N' ≤ N)
-    {L : List (Nat × BitVec 64)} (hL : ∀ p ∈ L, p.1 + 8 ≤ 288)
+    (hfr : Fr m0 384 N slots [] (outs m0) m) {N' : Nat} (hle : 384 + N' ≤ N)
+    {L : List (Nat × BitVec 64)} (hL : ∀ p ∈ L, p.1 + 8 ≤ 384)
     (hs : SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m N') N' q ∨ outs m0 q))
     (hw : FW m0 m L) : FW m0 m' L :=
   FW.call hfr.sp (by have := spN h; omega) hs hL
@@ -105,16 +103,16 @@ theorem FW.out (h : TableTermsPre a s heights forms m0) {m m' : MachineData}
 
 /-- **The frame's words across a call** writing its stack only. -/
 theorem FW.stack (h : TableTermsPre a s heights forms m0) {m m' : MachineData}
-    (hfr : Fr m0 288 N slots [] (outs m0) m) {N' : Nat} (hle : 288 + N' ≤ N)
-    {L : List (Nat × BitVec 64)} (hL : ∀ p ∈ L, p.1 + 8 ≤ 288)
+    (hfr : Fr m0 384 N slots [] (outs m0) m) {N' : Nat} (hle : 384 + N' ≤ N)
+    {L : List (Nat × BitVec 64)} (hL : ∀ p ∈ L, p.1 + 8 ≤ 384)
     (hs : SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m N') N' q))
     (hw : FW m0 m L) : FW m0 m' L :=
   FW.out h hfr hle hL (NativeRustcVm.SameOutside.mono hs fun _ h ↦ .inl h) hw
 
 /-- **A slice of an input** in a state of the frame: the entry's elements. -/
 theorem ewsOf_in (h : TableTermsPre a s heights forms m0) {m : MachineData}
-    (hfr : Fr m0 288 N slots [] (outs m0) m) {x : BitVec 64} {n : Nat}
-    (hr : ReadIn m0 x (16 * n) N (wsL m0)) : ewsOf m.dmem x n = ewsOf m0.dmem x n :=
+    (hfr : Fr m0 384 N slots [] (outs m0) m) {x : BitVec 64} {n : Nat}
+    (hr : ReadIn m0 x (24 * n) N (wsL m0)) : ewsOf m.dmem x n = ewsOf m0.dmem x n :=
   NativeRustcVm.ewsOf_congr (readIn_same h hfr hr)
 
 end

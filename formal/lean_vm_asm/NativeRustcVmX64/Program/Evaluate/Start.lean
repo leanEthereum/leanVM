@@ -25,16 +25,16 @@ theorem ofNat_ult (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     (BitVec.ofNat 64 a).ult (BitVec.ofNat 64 b) = decide (a < b) := by
   rw [BitVec.ult, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
 
-/-- `min n 14` by `cmp`, `cmovb`. -/
-theorem eval_min14 [Labels] {env : Env} {n : Nat} (hn : n < 2 ^ 64)
+/-- `min n 13` by `cmp`, `cmovb`. -/
+theorem eval_min13 [Labels] {env : Env} {n : Nat} (hn : n < 2 ^ 64)
     (h : env.vars 11 = BitVec.ofNat 64 n) :
-    (Sym.ite (.cmp .ult .W64 (.var 11) (.lit 14)) (.var 11) (.lit 14)).eval env =
-      BitVec.ofNat 64 (min n 14) := by
+    (Sym.ite (.cmp .ult .W64 (.var 11) (.lit 13)) (.var 11) (.lit 13)).eval env =
+      BitVec.ofNat 64 (min n 13) := by
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, h]
-  rw [show (14 : Nat) = 14 from rfl, ofNat_ult _ _ hn (by decide)]
-  by_cases h14 : n < 14
-  · simp [h14, Nat.min_eq_left h14.le]
-  · simp only [h14, decide_false, Bool.false_eq_true, ↓reduceIte]
+  rw [show (13 : Nat) = 13 from rfl, ofNat_ult _ _ hn (by decide)]
+  by_cases h13 : n < 13
+  · simp [h13, Nat.min_eq_left h13.le]
+  · simp only [h13, decide_false, Bool.false_eq_true, ↓reduceIte]
     rw [Nat.min_eq_right (by omega)]
 
 theorem r8_eq : reg m0 .r8 = BitVec.ofNat 64 (pN m0) := by simp [pN]
@@ -48,11 +48,11 @@ theorem readable_shrink {m : MachineData} {a : BitVec 64} {n n' : Nat} (h : Read
 /-- A template whose writes are all in the frame: a callee's outputs `W` apart from the frame
 miss them. -/
 theorem wt_frame [Labels] {T : SState}
-    (hT : T.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 152)) = true)
-    {W : BitVec 64 → Prop} (hW : ∀ j < 152, ¬W (stackBelow m0 144 + BitVec.ofNat 64 j))
+    (hT : T.mem.all (fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 232)) = true)
+    {W : BitVec 64 → Prop} (hW : ∀ j < 232, ¬W (stackBelow m0 224 + BitVec.ofNat 64 j))
     {vals : Nat → BitVec 64} :
     ∀ (mc : MachineData) ret r b sz j v t,
-      (envS m0 mc 144 (rsE m0) vals ret).regions[r]? = some (b, sz) → j < sz →
+      (envS m0 mc 224 (rsE m0) vals ret).regions[r]? = some (b, sz) → j < sz →
       findWrite r j T.mem = some (v, t) → ¬W (b + BitVec.ofNat 64 j) := by
   intro mc ret r b sz j v t hb hj hf
   obtain ⟨w, hw, hr, h1, h2, -⟩ := findWrite_spec hf
@@ -65,14 +65,14 @@ theorem wt_frame [Labels] {T : SState}
   exact hW j (by omega)
 
 /-- `low`'s and the `Scaled`'s bytes miss the frame. -/
-theorem ls_frame (h : P m0) : ∀ j < 152, ¬(InRange (lA m0) nL (stackBelow m0 144 + BitVec.ofNat 64 j) ∨
-    InRange (sA m0) nS (stackBelow m0 144 + BitVec.ofNat 64 j)) := fun j hj hq ↦
+theorem ls_frame (h : P m0) : ∀ j < 232, ¬(InRange (lA m0) nL (stackBelow m0 224 + BitVec.ofNat 64 j) ∨
+    InRange (sA m0) nS (stackBelow m0 224 + BitVec.ofNat 64 j)) := fun j hj hq ↦
   hq.elim (frame_not_out h hj (e := (lA m0, nL)) (by simp [rsE]))
     (frame_not_out h hj (e := (sA m0, nS)) (by simp [rsE]))
 
 /-- The state before `eq_kernel_scaled`. -/
 def Rk (m0 mc : MachineData) : Prop :=
-  reg mc .rdx = lA m0 ∧ reg mc .rcx = BitVec.ofNat 64 16384 ∧ reg mc .r8 = sA m0 ∧
+  reg mc .rdx = lA m0 ∧ reg mc .rcx = sA m0 ∧
     reg mc .rdi = pA m0 ∧ reg mc .rsi = BitVec.ofNat 64 (lowN m0) ∧
     ewsOf mc.dmem (pA m0) (lowN m0) = ewsOf m0.dmem (pA m0) (lowN m0)
 
@@ -85,15 +85,17 @@ def s4 (m0 : MachineData) : Ev :=
   { r6 := 1#64, r7 := BitVec.ofNat 64 (2 ^ lowN m0), lowN := BitVec.ofNat 64 (lowN m0),
     size := BitVec.ofNat 64 (2 ^ lowN m0) }
 
-theorem pow_lowN : 2 ^ lowN m0 ≤ 16384 :=
+theorem pow_lowN : 2 ^ lowN m0 ≤ 8192 :=
   Nat.pow_le_pow_right (by decide) lowN_le
 
 theorem lowW_length : (lowW m0).toList.length = 2 ^ lowN m0 := by
   rw [Array.length_toList, eqKernelScaled_size]
   simp [ewsOf]
 
-theorem shl32_4 : ∀ x ≤ 14, BinOp.apply .shl .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 x))
-    (BitVec.ofNat 64 4) = BitVec.ofNat 64 (16 * x) := by
+private theorem high_offset : ∀ x ≤ 13,
+    BinOp.apply .mul .W64
+      (UnOp.apply .trunc .W32 (BinOp.apply .add .W64 (BitVec.ofNat 64 x)
+        (BinOp.apply .mul .W64 (BitVec.ofNat 64 x) 2#64))) 8#64 = BitVec.ofNat 64 (24 * x) := by
   intro x hx
   interval_cases x <;> rfl
 
@@ -113,13 +115,13 @@ theorem start5 (hp : Placed code k) (h : P m0)
     (hks : Spec (Labels.label NativeRustcVmX64.Vm.FieldEqKernelScaled.entryLabel)
       EqKernelScaledPre EqKernelScaledPost) :
     Eventually (step1 Host.exe) (fun st ↦ Goal m0 st ∨ (pN m0 < 64 ∧
-      At m0 144 NE k b5Offset (rsE m0) wr t5 (vv m0 (s5 m0 0 (0, programHeader)))
+      At m0 224 NE k b5Offset (rsE m0) wr t5 (vv m0 (s5 m0 0 (0, programHeader)))
         (I5 m0 0 (0, programHeader)) st)) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hL := lay h
   -- the entry, then its aliases
-  have hA0 : At m0 144 NE k b0Offset (rsE m0) wr tE0 (vv m0 {}) (fun m ↦ m = m0)
+  have hA0 : At m0 224 NE k b0Offset (rsE m0) wr tE0 (vv m0 {}) (fun m ↦ m = m0)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ :=
-    ⟨rfl, start rfl fun ret ↦ ⟨((Field.frame_rsp 144 0).trans (BitVec.add_zero _)).symm,
+    ⟨rfl, start rfl fun ret ↦ ⟨((Field.frame_rsp 224 0).trans (BitVec.add_zero _)).symm,
       rfl, rfl, rfl, rfl, rfl, rfl, trivial⟩, rfl⟩
   have hA := hA0.relay sw_tE0_tE rfl (fun _ _ ↦ al_ok) (fun _ h ↦ h)
   -- `b0`: `|point| < 64`
@@ -168,98 +170,81 @@ theorem start5 (hp : Placed code k) (h : P m0)
   have hpw := pow_lowN (m0 := m0)
   -- `b2`: `eq_kernel_scaled` into `low`
   obtain ⟨-, hwr2, hsp2, -, -⟩ := COk.spec f_b2
-  obtain ⟨a_di, a_si, a_dx, a_cx, a_r8, a_ax, a_dx3⟩ := a_b2
-  have hS2 : 144 + eqKernelScaledStack ≤ NE := by decide
+  obtain ⟨a_di, a_si, a_dx, a_cx, a_ax, a_dx3⟩ := a_b2
+  have hS2 : 224 + eqKernelScaledStack ≤ NE := by decide
   refine (cstepW hp (Spec.pre hks (Rk m0)) hS2 hL b2_in_code (by simp [b2]) b2_next f_b2
     (vals' := vv m0 (s3 m0)) (I' := fun m ↦ LowAt m0 m (lowW m0).toList)
     (W := fun q ↦ InRange (lA m0) nL q ∨ InRange (sA m0) nS q)
     (fun m hB _ mc hm hk hst ↦ ?_) (fun mc m' hq ↦ ?_)
     (fun q hq ↦ hq.elim (fun h' ↦ .inr ⟨3, _, rfl, rfl, h'⟩) fun h' ↦ .inr ⟨4, _, rfl, rfl, h'⟩)
-    (fun _ _ _ _ ↦ by wl; exact eval_min14 pN_lt r8_eq)
+    (fun _ _ _ _ ↦ by wl; exact eval_min13 pN_lt r8_eq)
     (fun _ _ _ i hi mc m' hm hq ↦ ?_) (fun _ _ _ i hi mc m' hm hq ↦ ?_)
     (wt_frame (T := t3) (W := fun q ↦ InRange (lA m0) nL q ∨ InRange (sA m0) nS q) (by decide)
       (ls_frame h)) rfl rfl rfl (fun _ _ ↦ al_ok) rfl
     (fun m mc m' hB _ _ _ hq ↦ ?_) h2).bind fun st3 h3 ↦ ?_
   · -- `eq_kernel_scaled`'s precondition
-    have hsp : rspOf mc = stackBelow m0 144 := by
+    have hsp : rspOf mc = stackBelow m0 224 := by
       show mc.regs.get64 .rsp = _
       rw [hm.regs .rsp _ hsp2]
-      show stackBelow m0 144 + BitVec.ofInt 64 0 = _
+      show stackBelow m0 224 + BitVec.ofInt 64 0 = _
       simp
     have rdi : reg mc .rdi = pA m0 := hm.regs .rdi _ a_di
     have rsi : reg mc .rsi = BitVec.ofNat 64 (lowN m0) :=
-      (hm.regs .rsi _ a_si).trans (eval_min14 pN_lt r8_eq)
+      (hm.regs .rsi _ a_si).trans (eval_min13 pN_lt r8_eq)
     have rdx : reg mc .rdx = lA m0 := hm.regs .rdx _ a_dx
-    have rcx : reg mc .rcx = BitVec.ofNat 64 16384 := hm.regs .rcx _ a_cx
-    have r8 : reg mc .r8 = sA m0 := (hm.regs .r8 _ a_r8).trans (load3 h hB _)
+    have rcx : reg mc .rcx = sA m0 := (hm.regs .rcx _ a_cx).trans (load3 h hB _)
     have hs := same_block h hB hm hwr2
     have hpt : ewsOf mc.dmem (pA m0) (lowN m0) = ewsOf m0.dmem (pA m0) (lowN m0) := by
       have := point_same h hs (j := 0) (c := lowN m0) (by omega)
       simpa using this
     have hsi : (reg mc .rsi).toNat = lowN m0 := by
       rw [rsi, BitVec.toNat_ofNat]; omega
-    have hcx : (reg mc .rcx).toNat = 16384 := by rw [rcx]; rfl
-    have hpr : Readable m0 (pA m0) (16 * pN m0) := h.p.1
-    have hpo : OffStack m0 (pA m0) (16 * pN m0) NE := h.p.2
-    refine ⟨⟨hst, by omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rdx, rcx, r8, rdi, rsi, hpt⟩
+    have hpr : Readable m0 (pA m0) (24 * pN m0) := h.p.1
+    have hpo : OffStack m0 (pA m0) (24 * pN m0) NE := h.p.2
+    refine ⟨⟨hst, by omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, rdx, rcx, rdi, rsi, hpt⟩
     · rw [rdi]; unfold SliceOk; rw [hsi]
       exact slice_callee h hk hsp hS2 (readable_shrink hpr (by omega)) (offStack_shrink hpo (by omega))
-    · rw [rdx]; unfold SliceOk; rw [hcx]
+    · rw [rdx]
       exact slice_callee h hk hsp hS2 h.l.1 h.l.2
-    · rw [rdi, hsi, rdx, hcx]
+    · rw [rdi, hsi, rdx]
       exact apart_shrink (apart_shrink' (NativeRustcVm.Apart.symm h.lp) (by decide)) (by omega)
-    · rw [r8]
+    · rw [rcx]
       exact (slice_callee h hk hsp hS2 h.s.1 h.s.2).1
-    · rw [r8]
+    · rw [rcx]
       exact (slice_callee h hk hsp hS2 h.s.1 h.s.2).2
-    · rw [r8, rdi, hsi]
+    · rw [rcx, rdi, hsi]
       exact apart_shrink' h.sp (by omega)
-    · rw [r8, rdx, hcx]
+    · rw [rcx, rdx]
       exact NativeRustcVm.Apart.symm h.ls
   · -- its changes
-    obtain ⟨⟨rdx, rcx, r8, -⟩, -, hso, hsv⟩ := hq
+    obtain ⟨⟨rdx, rcx, -⟩, -, hso, hsv⟩ := hq
     refine ⟨fun q hq' ↦ hso q fun h' ↦ hq' ?_, hsv⟩
     rcases h' with h' | h' | h'
-    · rw [rdx, rcx] at h'
-      exact .inr (.inl h')
-    · rw [r8] at h'
-      exact .inr (.inr h')
+    · rw [rdx] at h'; exact .inr (.inl h')
+    · rw [rcx] at h'; exact .inr (.inr h')
     · exact .inl h'
   · rw [a_ax] at hi
     cases hi
-    obtain ⟨⟨-, rcx, -, -, rsi, -⟩, hres, -⟩ := hq
-    have hc : 2 ^ (reg mc .rsi).toNat ≤ (reg mc .rcx).toNat := by
-      rw [rsi, rcx, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-      exact hpw
-    simp only [hc, ↓reduceIte] at hres
-    exact hres.1
+    exact hq.2.1.1
   · rw [a_dx3] at hi
     cases hi
-    obtain ⟨⟨-, rcx, -, -, rsi, -⟩, hres, -⟩ := hq
+    have rsi := hq.1.2.2.2.1
     have hsi : (reg mc .rsi).toNat = lowN m0 := by rw [rsi, BitVec.toNat_ofNat]; omega
-    have hc : 2 ^ (reg mc .rsi).toNat ≤ (reg mc .rcx).toNat := by
-      rw [hsi, rcx, BitVec.toNat_ofNat]
-      omega
-    simp only [hc, ↓reduceIte] at hres
     apply BitVec.eq_of_toNat_eq
-    rw [hres.2.1, hsi]
+    rw [hq.2.1.2.1, hsi]
     show _ = (BitVec.ofNat 64 (2 ^ lowN m0)).toNat
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   · -- `low` holds the weights
-    obtain ⟨⟨rdx, rcx, -, rdi, rsi, hpt⟩, hres, -⟩ := hq
+    obtain ⟨⟨rdx, _, rdi, rsi, hpt⟩, hres, -⟩ := hq
     have hsi : (reg mc .rsi).toNat = lowN m0 := by rw [rsi, BitVec.toNat_ofNat]; omega
-    have hc : 2 ^ (reg mc .rsi).toNat ≤ (reg mc .rcx).toNat := by
-      rw [hsi, rcx, BitVec.toNat_ofNat]
-      omega
-    simp only [hc, ↓reduceIte] at hres
-    have := hres.2.2
-    rw [rdx] at this
-    unfold slice at this
-    rw [rdi, hsi, hpt] at this
-    exact this
+    have hw := hres.2.2
+    rw [rdx] at hw
+    unfold slice at hw
+    rw [rdi, hsi, hpt] at hw
+    exact hw
   -- `b3`: its success
-  have hlw : 16 * (lowW m0).toList.length ≤ nL := by
-    rw [lowW_length]; show _ ≤ 16 * 16384; omega
+  have hlw : 24 * (lowW m0).toList.length ≤ nL := by
+    rw [lowW_length]; show _ ≤ 24 * 8192; omega
   refine (jcond hp hL b3_in_code (by simp [b3]) b3_next
     (by exact hp.label NativeRustcVmX64.Vm.ProgramEvaluate.label_5_at) f_b3
     (vals' := vv m0 (s4 m0)) (I' := fun m ↦ LowAt m0 m (lowW m0).toList) (b := false)
@@ -278,16 +263,10 @@ theorem start5 (hp : Placed code k) (h : P m0)
     (fun _ _ _ _ ↦ ?_) rfl rfl rfl (fun _ _ ↦ al_ok) rfl
     (fun _ m' _ hI hm ↦ ?_) h4).mono fun _ g ↦ .inr ⟨h64, g⟩
   · wl
-    · simp only [Sym.eval, envS_vars, vv, s4, s5]
-      rw [shl32_4 _ hlow]
-      simp only [BinOp.apply, low_W64, ext_W64]
-      exact BitVec.add_comm _ _
-    · simp only [Sym.eval, envS_vars, vv, s4, s5]
-      rw [r8_eq, sub_nat hlp pN_lt]
-    · simp only [Sym.eval, envS_vars, vv, s4, s5]
-      rw [shl32_4 _ hlow]
-      simp only [BinOp.apply, low_W64, ext_W64]
-      exact BitVec.add_comm _ _
+    all_goals simp only [Sym.eval, envS_vars, vv, s4, s5]
+    · rw [r8_eq, sub_nat hlp pN_lt]
+    · rw [high_offset _ hlow]
+      rfl
   · refine ⟨?_, ?_, h.hdr, Nat.two_pow_pos _, resE_eq h64 hlen'⟩
     · have := region_keep hm (r := 4) rfl hno (o := 0)
         (bs := (lowW m0).toList.flatMap NativeRustcVm.ewBytes)

@@ -29,11 +29,11 @@ public section
 theorem run_tail (bc : Nat) {s s1 : TState} {xs : Array EW}
     (hrs : (readScalars 8).run s = some (xs, s1)) :
     (readAnnouncedSizes bc).run s = (tailP bc xs).map (·, s1) := by
-  rw [readAnnouncedSizes_run, show 2 + nTables = 8 from rfl, hrs]
+  rw [readAnnouncedSizes_run, nTables_eq_six, show 2 + 6 = 8 from rfl, hrs]
   rfl
 
 /-- `tailP` with the high limbs zero: the rate's check, `build_layout`, the stack's check. -/
-theorem tailP_of (bc : Nat) {xs : Array EW} (hall : (xs.all fun x ↦ x.c1 == 0) = true) :
+theorem tailP_of (bc : Nat) {xs : Array EW} (hall : (xs.all fun x ↦ x.c1 == 0 && x.c2 == 0) = true) :
     tailP bc xs = if 1 ≤ rateA xs ∧ rateA xs ≤ 4 then
       (buildLayout bc (lmA xs) (rowsA xs)).bind fun L ↦
         if 16 ≤ L.stackLog ∧ L.stackLog ≤ 30 then some (L, rateA xs) else none
@@ -41,34 +41,29 @@ theorem tailP_of (bc : Nat) {xs : Array EW} (hall : (xs.all fun x ↦ x.c1 == 0)
   have e1 : (xs.getD 0 0).c0.toNat = lmA xs := rfl
   have e2 : (xs.extract 1 (1 + nTables)).map (·.c0.toNat) = rowsA xs := rfl
   have e3 : (xs.back?.getD 0).c0.toNat = rateA xs := rfl
-  unfold tailP
-  simp only [e1, e2, e3, hall, ↓reduceIte]
+  simp only [tailP, e1, e2, e3, hall, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq,
+    show minLogInvRate = 1 from rfl, show maxLogInvRate = 4 from rfl,
+    show Whir.minLogStack = 16 from rfl, show Whir.maxLogStack = 30 from rfl]
   by_cases h : 1 ≤ rateA xs ∧ rateA xs ≤ 4
   · simp only [h]
-    cases buildLayout bc (lmA xs) (rowsA xs) with
-    | none => rfl
-    | some L =>
-      simp only [Option.bind_some, show Whir.minLogStack = 16 from rfl,
-        show Whir.maxLogStack = 30 from rfl, Bool.and_eq_true, decide_eq_true_eq]
-  · have h' : (decide (1 ≤ rateA xs) && decide (rateA xs ≤ 4)) = false := by
-      simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
-    simp only [h', h, Bool.false_eq_true, ↓reduceIte]
+    cases buildLayout bc (lmA xs) (rowsA xs) <;> rfl
+  · simp only [h, ↓reduceIte]
 
 /-- The high limbs zero, as `tailP` tests them. -/
-theorem all_c1 {xs : Array EW} (h : ∀ i (hi : i < xs.size), xs[i].c1 = 0) :
-    (xs.all fun x ↦ x.c1 == 0) = true :=
-  Array.all_eq_true.mpr fun i hi ↦ by simp [h i hi]
+theorem all_high_zero {xs : Array EW} (h : ∀ i (hi : i < xs.size), xs[i].c1 = 0 ∧ xs[i].c2 = 0) :
+    (xs.all fun x ↦ x.c1 == 0 && x.c2 == 0) = true :=
+  Array.all_eq_true.mpr fun i hi ↦ by simp [(h i hi).1, (h i hi).2]
 
 /-- A nonzero high limb: `None`. -/
-theorem run_none_c1 {bc : Nat} {s s1 : TState} {xs : Array EW}
+theorem run_none_high {bc : Nat} {s s1 : TState} {xs : Array EW}
     (hrs : (readScalars 8).run s = some (xs, s1)) {i : Nat} (hi : i < xs.size)
-    (h : xs[i].c1 ≠ 0) : (readAnnouncedSizes bc).run s = none := by
-  rw [readAnnouncedSizes_run, show 2 + nTables = 8 from rfl, hrs]
-  have : (xs.all fun x ↦ x.c1 == 0) = false := by
+    (h : ¬ (xs[i].c1 = 0 ∧ xs[i].c2 = 0)) : (readAnnouncedSizes bc).run s = none := by
+  rw [readAnnouncedSizes_run, nTables_eq_six, show 2 + 6 = 8 from rfl, hrs]
+  have : (xs.all fun x ↦ x.c1 == 0 && x.c2 == 0) = false := by
     rw [Bool.eq_false_iff]
     intro ha
     rw [Array.all_eq_true] at ha
-    exact h (by simpa using ha i hi)
+    exact h (by simpa only [Bool.and_eq_true, beq_iff_eq] using ha i hi)
   simp only [Option.bind_some, tailP, this, Bool.false_eq_true, ↓reduceIte,
     Option.map_none]
 
@@ -78,11 +73,11 @@ theorem natsOf_rows {m : MachineData} {xs : Array EW} (hsz : xs.size = 8) {p : B
       (xs[1 + t]'(by omega)).c0) :
     natsOf m p nTables = rowsA xs := by
   have hs1 : (natsOf m p nTables).size = 6 := by
-    simp [natsOf, NativeRustcVm.wordsOf, nTables]
+    simp [natsOf, NativeRustcVm.wordsOf, nTables_eq_six]
   have hs2 := rowsA_size hsz
   refine Array.ext (by rw [hs1, hs2]) fun i h1 h2 ↦ ?_
   have hi : i < 6 := by rw [hs1] at h1; exact h1
-  have e1 := natsOf_getD m p (n := nTables) (t := i) (by simp only [nTables]; omega)
+  have e1 := natsOf_getD m p (n := nTables) (t := i) (by rwa [nTables_eq_six])
   have e2 := rowsA_getD hsz hi
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h1,
     Array.getElem?_eq_getElem h2, Option.getD_some,
@@ -101,30 +96,23 @@ theorem lmA_get {xs : Array EW} (hsz : xs.size = 8) :
 
 variable [Labels]
 
-/-- `b1`'s test: AL (of EAX) zero. -/
-theorem c1_eval (env : Env) : c1.eval env = decide ((env.regs .rax).toNat % 256 = 0) := by
-  simp only [c1, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, UnOp.apply]
-  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← BitVec.toNat_inj]
-  simp only [toNat_low, toNat_ext, BitVec.toNat_and, Nat.and_self, BitVec.toNat_ofNat,
-    show Width.W8.bits = 8 from rfl, show Width.W32.bits = 32 from rfl]
-  omega
-
-/-- `b12`'s test: AL zero. -/
-theorem c12_eval (env : Env) : c12.eval env = decide ((env.regs .rax).toNat % 256 = 0) := by
-  simp only [c12, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply]
+/-- The success tag in AL, tested against zero. -/
+theorem cAl_eval (env : Env) : cAl.eval env = decide ((env.regs .rax).toNat % 256 = 0) := by
+  simp only [cAl, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← BitVec.toNat_inj]
   simp only [toNat_low, toNat_ext, BitVec.toNat_and, Nat.and_self, BitVec.toNat_ofNat,
     show Width.W8.bits = 8 from rfl]
   omega
 
-/-- A high limb's test. -/
-theorem cnz_eval (env : Env) {o : Nat} {v : UInt64} (h : env.load 0 o 8 = v.toBitVec) :
-    (cnz o).eval env = decide (v ≠ 0) := by
-  simp only [cnz, SBool.eval, Sym.eval, CmpOp.apply, low_W64, h]
-  by_cases hv : v = 0
-  · subst hv; rfl
-  · have : v.toBitVec ≠ BitVec.ofNat 64 0 := fun h' ↦ hv (UInt64.toBitVec_inj.mp h')
-    simp [this, hv]
+/-- The OR of the two high limbs vanishes precisely when both limbs vanish. -/
+theorem cnz_eval (env : Env) {o : Nat} {u v : UInt64}
+    (hu : env.load 0 o 8 = u.toBitVec) (hv : env.load 0 (o + 8) 8 = v.toBitVec) :
+    (cnz o).eval env = decide (¬ (u = 0 ∧ v = 0)) := by
+  simp only [cnz, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hu, hv]
+  rw [Bool.eq_iff_iff, Bool.not_eq_true', beq_eq_false_iff_ne, decide_eq_true_eq]
+  change (v.toBitVec ||| u.toBitVec) ≠ 0#64 ↔ _
+  rw [ne_eq, BitVec.or_eq_zero_iff]
+  simp only [← UInt64.toBitVec_inj, UInt64.toBitVec_zero, and_comm]
 
 omit [Labels] in
 /-- The rate's test: `rate - 1 > 3` (unsigned). -/
@@ -138,18 +126,18 @@ theorem rate_cond (x : BitVec 64) :
   · rintro ⟨h1, h2⟩; bv_omega
   · intro h; constructor <;> bv_omega
 
-/-- `b10`'s test: the rate out of `1..=4`. -/
-theorem c10_eval (env : Env) : c10.eval env = true ↔
-    ¬(1 ≤ (env.load 0 120 8).toNat ∧ (env.load 0 120 8).toNat ≤ 4) := by
-  simp only [c10, r10S, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
+/-- `b11`'s test: the rate out of `1..=4`. -/
+theorem c11_eval (env : Env) : c11.eval env = true ↔
+    ¬(1 ≤ (env.load 0 224 8).toNat ∧ (env.load 0 224 8).toNat ≤ 4) := by
+  simp only [c11, r11S, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
   exact rate_cond _
 
-/-- `b13`'s RAX: `1` for a stack log-size in `16..=30`, else `0`. -/
-theorem ax13_eval (env : Env) {n : Nat} (hn : n < 2 ^ 64)
+/-- `b14`'s R14: `1` for a stack log-size in `16..=30`, else `0`. -/
+theorem ax14_eval (env : Env) {n : Nat} (hn : n < 2 ^ 64)
     (h : env.load 1 16 8 = n.toUInt64.toBitVec) :
-    ax13.eval env = if 16 ≤ n ∧ n ≤ 30 then 1#64 else 0#64 := by
+    ax14.eval env = if 16 ≤ n ∧ n ≤ 30 then 1#64 else 0#64 := by
   have e : n.toUInt64.toBitVec.toNat = n := by simp; omega
-  simp only [ax13, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, h,
+  simp only [ax14, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, h,
     BitVec.ult]
   by_cases hc : 16 ≤ n ∧ n ≤ 30
   · have : decide ((BitVec.ofNat 64 18446744073709551600 + n.toUInt64.toBitVec).toNat <

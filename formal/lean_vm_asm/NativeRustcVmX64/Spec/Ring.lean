@@ -19,21 +19,21 @@ public import NativeRustcVmX64.Code.Vm.StackPoint.Names
 
 The AArch64 contracts (`NativeRustcVmArm.Spec.Ring`) with the System V registers: arguments in
 RDI, RSI, RDX, RCX, R8, R9, then on the stack above the return address (`stackArg`, mapped by
-`ArgsOk`); an `E` result in RAX, RDX; an `Option<()>` in AL (`OkAl`); an `Option<EW>` result the
-24 bytes at the `sret` pointer RDI (`OptEWAt`). Each function uses the stack below RSP
+`ArgsOk`); an `EW` result through RDI, and an `Option<EW>` as its 8-byte discriminant
+and 24-byte value (`OptEWAt`). Each function uses the stack below RSP
 (`<fn>Stack` bytes: its pushes, its frame, its callees' return addresses and stacks; `StackOk` also
 maps its return address at RSP) and returns with the callee-saved registers kept (and RSP 8 above,
 `Spec`), no byte changed outside its outputs and that stack. rustc fixed the lengths of the arrays
 (`f`, `g`: `8`; `s`, the coefficients: `64`) and passes only their pointers. The results are the
 model's (`NativeVm.Model`):
 
-- `ring_psi(value, g)` (`value` RDI, RSI; `g` RDX): `ringPsi value g` in RAX, RDX.
+- `ring_psi(value, g)` (`value` temporary at RSI; `g` RDX): `ringPsi value g` at RDI.
 - `ring_coefficients(f, g, out)` (RDI, RSI, RDX): the 64 elements at `out` become
   `ringCoefficients f g`.
-- `ring_target(s, f, g)` (RDI, RSI, RDX): `ringTarget s f g` in RAX, RDX.
-- `ring_switch(t, s, out)` (RDI, RSI, RDX): `ringSwitch point s` (the point passes through): AL the
-  `Option<()>`, and on `some` the `RingW` at `out` holds the target and the coefficients
-  (`NativeRustcVm.Ring.RingWAt`), the `TState` the next state.
+- `ring_target(s, f, g)` (RSI, RDX, RCX): `ringTarget s f g` at RDI.
+- `ring_switch(t, s, out)` (RDI, RSI, RDX): the `RingW` holds the target and coefficients
+  (`NativeRustcVm.Ring.RingWAt`) and the `TState` holds the next state. The compiler
+  eliminated the discriminant of the always-successful `Option<()>`.
 - `ring_weight(out, r, r', coefficients)` (RDI; RSI, RDX; RCX, R8; R9): `some (ringWeight r r'
   coefficients)`, for `|r| ≤ 36` (AArch64's bound: its only caller passes `KeccakOutW`'s point).
 - `ring_claim_weight(out, p, r, coefficients, x)` (RDI; `p` RSI, RDX; `r` RCX, R8; R9; `x` the two
@@ -58,31 +58,22 @@ open LeanVM.Protocol.Verifier (Placement)
 
 /-! ## Stacks -/
 
-/-- The stack `ring_psi` uses: 6 pushes, its 24-byte frame, `EW::mul`'s return address and
-stack (above `EW::square`'s). -/
-def ringPsiStack : Nat := 80 + ewMulStack
-/-- The stack `ring_coefficients` uses: 6 pushes, its 120-byte frame, the return address and stack
-of `EW::mul` or `EW::sq_iter`, the larger. -/
-def ringCoefficientsStack : Nat := 176 + max ewMulStack ewSqIterStack
-/-- The stack `ring_target` uses: 6 pushes, its 2296-byte frame (the images twice, the
-products), the return address and stack of `ring_psi` (the largest of its callees': `poly_eval`,
-`memcpy`, `EW::sq_iter`, `EW::mul`). -/
-def ringTargetStack : Nat := 2352 + ringPsiStack
-/-- The stack `ring_switch` uses: 5 pushes, its 384-byte frame (the challenges, `g`), the return
-address and stack of `ring_target` (the largest of its callees': `grind`, `sample_challenges`,
-`ring_coefficients`). -/
-def ringSwitchStack : Nat := 432 + ringTargetStack
-/-- The stack `ring_weight` uses: 6 pushes, its 616-byte frame (the powers), `EW::mul`'s return
-address and stack (above `EW::square`'s). -/
-def ringWeightStack : Nat := 672 + ewMulStack
-/-- The stack `ring_claim_weight` uses: 6 pushes, its 40-byte frame (`ring_weight`'s output), the
-return address and stack of `ring_weight` (above `eq_eval_fn`'s and `EW::mul`'s). -/
-def ringClaimWeightStack : Nat := 96 + ringWeightStack
+/-- The `ring_psi` frame plus its largest callee. -/
+def ringPsiStack : Nat := 96 + max ewMulStack ewSquareStack
+/-- The `ring_coefficients` frame plus its largest callee (`memcpy` needs no stack). -/
+def ringCoefficientsStack : Nat := 304 + max ewMulStack ewSqIterStack
+/-- The `ring_target` frame plus its largest callee. -/
+def ringTargetStack : Nat := 1712 + max ringPsiStack (max polyEvalStack (max ewSqIterStack ewMulStack))
+/-- The `ring_switch` frame plus its largest callee (`memset` needs no stack). -/
+def ringSwitchStack : Nat := 464 + max sampleChallengesStack (max ringCoefficientsStack ringTargetStack)
+/-- The `ring_weight` frame plus its largest callee (`memset` needs no stack). -/
+def ringWeightStack : Nat := 1104 + max ewMulStack ewSquareStack
+/-- The `ring_claim_weight` frame plus its largest callee. -/
+def ringClaimWeightStack : Nat := 144 + max ringWeightStack (max eqEvalFnStack ewMulStack)
 /-- The stack `stack_point` uses: 5 pushes, `selector_point`'s return address and stack. -/
 def stackPointStack : Nat := 48 + selectorPointStack
-/-- The stack `column_weight` uses: 3 pushes, its 1056-byte frame (the stack point's 66 slots),
-the return address and stack of `eq_eval` (above `stack_point`'s). -/
-def columnWeightStack : Nat := 1088 + eqEvalStack
+/-- The `column_weight` frame plus its largest callee. -/
+def columnWeightStack : Nat := 1600 + max stackPointStack eqEvalStack
 
 /-! ## Arguments -/
 
@@ -98,55 +89,65 @@ def arr (m : MachineData) (a : BitVec 64) (n : Nat) : Array EW := (ewsOf m.dmem 
 /-- A readable array of `n` elements of `E` from `a`, apart from the `s` bytes below RSP and the
 return address. -/
 def ArrOk (m : MachineData) (a : BitVec 64) (n s : Nat) : Prop :=
-  Readable m a (16 * n) ∧ OffStack m a (16 * n) s
+  Readable m a (24 * n) ∧ OffStack m a (24 * n) s
 
-/-- An `Option<EW>` output (24 bytes) at `o`: readable, apart from the `s` bytes below RSP, the
+/-- An `Option<EW>` output (32 bytes) at `o`: readable, apart from the `s` bytes below RSP, the
 return address and the `k` argument words above it. -/
 def OptOutOk (m : MachineData) (o : BitVec 64) (s k : Nat) : Prop :=
-  Readable m o 24 ∧ OffStack m o 24 s ∧ Apart o 24 (rspOf m + 8#64) (8 * k)
+  Readable m o 32 ∧ OffStack m o 32 s ∧ Apart o 32 (rspOf m + 8#64) (8 * k)
 
 /-- The placement `p` in RSI (`variable_count`), RDX (`index`). -/
 def placementArg (m : MachineData) : Placement := ⟨(reg m .rsi).toNat, (reg m .rdx).toNat⟩
 
 /-! ## `ring_switch.rs` -/
 
-/-- `ring_psi`'s precondition: `g`'s 8 elements at RDX. -/
+/-- `ring_psi` uses the by-value input at RSI as its private Frobenius accumulator.
+It must be separate from `g` (RDX) and the result (RDI). -/
 def RingPsiPre (m : MachineData) : Prop :=
-  StackOk m ringPsiStack ∧ ArrOk m (reg m .rdx) ringWidth ringPsiStack
+  let x := reg m .rsi; let g := reg m .rdx; let o := reg m .rdi
+  StackOk m ringPsiStack ∧ ArrOk m x 1 ringPsiStack ∧
+    ArrOk m g ringWidth ringPsiStack ∧ ArrOk m o 1 ringPsiStack ∧
+    Apart x 24 g (24 * ringWidth) ∧ Apart x 24 o 24
 
 /-- `ring_psi`'s postcondition. -/
 def RingPsiPost (m m' : MachineData) : Prop :=
-  ewRet m' = ringPsi (ewArg (reg m .rdi) (reg m .rsi)) (arr m (reg m .rdx) ringWidth) ∧
-    Changes m m' ringPsiStack 0 0 ∧ Saved m m'
+  let x := reg m .rsi; let o := reg m .rdi
+  let v := NativeRustcVm.ewOf m.dmem x
+  NativeRustcVm.EWAt m'.dmem o (ringPsi v (arr m (reg m .rdx) ringWidth)) ∧
+    NativeRustcVm.EWAt m'.dmem x (EW.sqIter ringWidth v) ∧
+    SameOutside m.dmem m'.dmem (fun q ↦ InRange o 24 q ∨ InRange x 24 q ∨
+      InRange (stackBelow m ringPsiStack) ringPsiStack q) ∧ Saved m m'
 
 /-- `ring_coefficients`'s precondition: `f` (RDI) and `g` (RSI), 8 elements each, `out` (RDX) 64,
 apart from them. -/
-def RingCoefficientsPre (m : MachineData) : Prop :=
+def RingCoefficientsPre [Labels] (m : MachineData) : Prop :=
   StackOk m ringCoefficientsStack ∧ ArrOk m (reg m .rdi) ringWidth ringCoefficientsStack ∧
     ArrOk m (reg m .rsi) ringWidth ringCoefficientsStack ∧
     ArrOk m (reg m .rdx) coeffCount ringCoefficientsStack ∧
-    Apart (reg m .rdx) (16 * coeffCount) (reg m .rdi) (16 * ringWidth) ∧
-    Apart (reg m .rdx) (16 * coeffCount) (reg m .rsi) (16 * ringWidth)
+    Apart (reg m .rdx) (24 * coeffCount) (reg m .rdi) (24 * ringWidth) ∧
+    Apart (reg m .rdx) (24 * coeffCount) (reg m .rsi) (24 * ringWidth) ∧
+    GotAt m ringCoefficientsStack [(reg m .rdi, 24 * ringWidth), (reg m .rsi, 24 * ringWidth),
+      (reg m .rdx, 24 * coeffCount)] ["memcpy"]
 
 /-- `ring_coefficients`'s postcondition. -/
 def RingCoefficientsPost (m m' : MachineData) : Prop :=
   EWsAt m'.dmem (reg m .rdx)
       (ringCoefficients (arr m (reg m .rdi) ringWidth) (arr m (reg m .rsi) ringWidth)).toList ∧
-    Changes m m' ringCoefficientsStack (reg m .rdx) (16 * coeffCount) ∧ Saved m m'
+    Changes m m' ringCoefficientsStack (reg m .rdx) (24 * coeffCount) ∧ Saved m m'
 
-/-- `ring_target`'s precondition: `s` (RDI, 64 elements), `f` (RSI) and `g` (RDX), 8 each,
-and the read-only `memcpy` GOT slot. -/
-def RingTargetPre [Labels] (m : MachineData) : Prop :=
-  StackOk m ringTargetStack ∧ ArrOk m (reg m .rdi) coeffCount ringTargetStack ∧
-    ArrOk m (reg m .rsi) ringWidth ringTargetStack ∧ ArrOk m (reg m .rdx) ringWidth ringTargetStack ∧
-    GotAt m ringTargetStack [(reg m .rdi, 16 * coeffCount),
-      (reg m .rsi, 16 * ringWidth), (reg m .rdx, 16 * ringWidth)] ["memcpy"]
+/-- `ring_target` reads the slices `s` (RSI) and the maps `f` (RDX), `g` (RCX);
+RDI points to its field result. -/
+def RingTargetPre (m : MachineData) : Prop :=
+  StackOk m ringTargetStack ∧ ArrOk m (reg m .rsi) coeffCount ringTargetStack ∧
+    ArrOk m (reg m .rdx) ringWidth ringTargetStack ∧ ArrOk m (reg m .rcx) ringWidth ringTargetStack ∧
+    ArrOk m (reg m .rdi) 1 ringTargetStack
 
 /-- `ring_target`'s postcondition. -/
 def RingTargetPost (m m' : MachineData) : Prop :=
-  ewRet m' = ringTarget (arr m (reg m .rdi) coeffCount) (arr m (reg m .rsi) ringWidth)
-      (arr m (reg m .rdx) ringWidth) ∧
-    Changes m m' ringTargetStack 0 0 ∧ Saved m m'
+  NativeRustcVm.EWAt m'.dmem (reg m .rdi)
+    (ringTarget (arr m (reg m .rsi) coeffCount) (arr m (reg m .rdx) ringWidth)
+      (arr m (reg m .rcx) ringWidth)) ∧
+    Changes m m' ringTargetStack (reg m .rdi) 24 ∧ Saved m m'
 
 section
 variable [Labels]
@@ -157,17 +158,17 @@ def RingSwitchPre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) : Pr
   let t := reg m .rdi; let sl := reg m .rsi; let o := reg m .rdx
   StackOk m ringSwitchStack ∧ RcAt m ringSwitchStack ∧ TStateAt m.dmem t a s ∧
     TStateOk m t a ringSwitchStack ∧ OutOk m t a o ringWBytes ringSwitchStack ∧
-    ArrOk m sl coeffCount ringSwitchStack ∧ Apart sl (16 * coeffCount) t tstateBytes ∧
-    Apart sl (16 * coeffCount) o ringWBytes ∧
+    ArrOk m sl coeffCount ringSwitchStack ∧ Apart sl (24 * coeffCount) t tstateBytes ∧
+    Apart sl (24 * coeffCount) o ringWBytes ∧
     GotAt m ringSwitchStack [(t, tstateBytes), (a.addr, a.size), (o, ringWBytes),
-      (sl, 16 * coeffCount), (rcAddr, 192)] ["memcpy"]
+      (sl, 24 * coeffCount), (rcAddr, 192)] ["memcpy", "memset"]
 
-/-- `ring_switch`'s postcondition, for any point the model passes through. -/
-def RingSwitchPost (a : NativeRustcVm.Region) (s : TState) (point : Array EW) (m m' : MachineData) : Prop :=
+/-- `ring_switch` returns the exact target and coefficients and advances the transcript. -/
+def RingSwitchPost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData) : Prop :=
   let t := reg m .rdi; let o := reg m .rdx
-  let r := (ringSwitch point (arr m (reg m .rsi) coeffCount)).run s
-  OkAl m' r.isSome ∧
-    (∀ x s', r = some (x, s') → RingWAt m'.dmem o x.1 x.2.2 ∧ TStateAt m'.dmem t a s') ∧
+  let r := (ringSwitch (arr m (reg m .rsi) coeffCount)).run s
+  (∃ target coefficients s', r = some ((target, coefficients), s') ∧
+    RingWAt m'.dmem o target coefficients ∧ TStateAt m'.dmem t a s') ∧
     SameOutside m.dmem m'.dmem (fun q ↦ InRange o ringWBytes q ∨ InRange t tstateBytes q ∨
       InRange (stackBelow m ringSwitchStack) ringSwitchStack q) ∧ Saved m m'
 
@@ -177,41 +178,46 @@ end
 
 /-- `ring_weight`'s precondition: `r` (RSI, RDX; at most `36`), `r'` (RCX, R8), the 64
 coefficients (R9), the `Option<EW>` at RDI. -/
-def RingWeightPre (m : MachineData) : Prop :=
+def RingWeightPre [Labels] (m : MachineData) : Prop :=
   StackOk m ringWeightStack ∧ (reg m .rdx).toNat ≤ 36 ∧
     SliceOk m (reg m .rsi) (reg m .rdx) ringWeightStack ∧
     SliceOk m (reg m .rcx) (reg m .r8) ringWeightStack ∧
-    ArrOk m (reg m .r9) coeffCount ringWeightStack ∧ OptOutOk m (reg m .rdi) ringWeightStack 0
+    ArrOk m (reg m .r9) coeffCount ringWeightStack ∧ OptOutOk m (reg m .rdi) ringWeightStack 0 ∧
+    GotAt m ringWeightStack [(reg m .rdi, 32), (reg m .rsi, 24 * (reg m .rdx).toNat),
+      (reg m .rcx, 24 * (reg m .r8).toNat), (reg m .r9, 24 * coeffCount)] ["memset"]
 
 /-- `ring_weight`'s postcondition. -/
 def RingWeightPost (m m' : MachineData) : Prop :=
   OptEWAt m'.dmem (reg m .rdi) (some (ringWeight (slice m (reg m .rsi) (reg m .rdx))
       (slice m (reg m .rcx) (reg m .r8)) (arr m (reg m .r9) coeffCount))) ∧
-    Changes m m' ringWeightStack (reg m .rdi) 24 ∧ Saved m m'
+    Changes m m' ringWeightStack (reg m .rdi) 32 ∧ Saved m m'
 
 /-- `ring_claim_weight`'s precondition: `r` (RCX, R8; at most `36`), the 64 coefficients (R9),
 `x` (stack words `0`, `1`; at most `64`), the `Option<EW>` at RDI. -/
-def RingClaimWeightPre (m : MachineData) : Prop :=
+def RingClaimWeightPre [Labels] (m : MachineData) : Prop :=
   StackOk m ringClaimWeightStack ∧ ArgsOk m 2 ∧ (reg m .r8).toNat ≤ 36 ∧
     (stackArg m 1).toNat ≤ 64 ∧ SliceOk m (reg m .rcx) (reg m .r8) ringClaimWeightStack ∧
     ArrOk m (reg m .r9) coeffCount ringClaimWeightStack ∧
     SliceOk m (stackArg m 0) (stackArg m 1) ringClaimWeightStack ∧
-    OptOutOk m (reg m .rdi) ringClaimWeightStack 2
+    OptOutOk m (reg m .rdi) ringClaimWeightStack 2 ∧
+    GotAt m ringClaimWeightStack [(reg m .rdi, 32), (reg m .rcx, 24 * (reg m .r8).toNat),
+      (reg m .r9, 24 * coeffCount), (stackArg m 0, 24 * (stackArg m 1).toNat),
+      (rspOf m + 8#64, 16)] ["memset"]
 
 /-- `ring_claim_weight`'s postcondition. -/
 def RingClaimWeightPost (m m' : MachineData) : Prop :=
   OptEWAt m'.dmem (reg m .rdi) (some (StackWeight.eval
       (.ring (placementArg m) (slice m (reg m .rcx) (reg m .r8)) (arr m (reg m .r9) coeffCount))
       (slice m (stackArg m 0) (stackArg m 1)))) ∧
-    Changes m m' ringClaimWeightStack (reg m .rdi) 24 ∧ Saved m m'
+    Changes m m' ringClaimWeightStack (reg m .rdi) 32 ∧ Saved m m'
 
 /-- `stack_point`'s precondition: the point (RDX, RCX; fewer than `64` coordinates), the output's
 `66` elements at R9. -/
 def StackPointPre (m : MachineData) : Prop :=
-  let o := reg m .r9; let n := 16 * stackPointOut
+  let o := reg m .r9; let n := 24 * stackPointOut
   StackOk m stackPointStack ∧ SliceOk m (reg m .rdx) (reg m .rcx) stackPointStack ∧
     Readable m o n ∧ OffStack m o n stackPointStack ∧
-    Apart o n (reg m .rdx) (16 * (reg m .rcx).toNat) ∧ (reg m .rcx).toNat < 64
+    Apart o n (reg m .rdx) (24 * (reg m .rcx).toNat) ∧ (reg m .rcx).toNat < 64
 
 /-- `stack_point`'s postcondition. -/
 def StackPointPost (m m' : MachineData) : Prop :=
@@ -221,7 +227,7 @@ def StackPointPost (m m' : MachineData) : Prop :=
         EWsAt m'.dmem o (stackPoint ⟨(reg m .rdi).toNat, (reg m .rsi).toNat⟩
           (slice m (reg m .rdx) (reg m .rcx)) (reg m .r8).toNat).toList
     else reg m' .rax = 0#64) ∧
-    Changes m m' stackPointStack o (16 * stackPointOut) ∧ Saved m m'
+    Changes m m' stackPointStack o (24 * stackPointOut) ∧ Saved m m'
 
 /-- `column_weight`'s precondition: `point` (RCX, R8; fewer than `64`, as `stack_point` needs),
 `x` (stack words `0`, `1`), the `Option<EW>` at RDI. -/
@@ -237,7 +243,7 @@ def ColumnWeightPost (m m' : MachineData) : Prop :=
         some (StackWeight.eval (.eq (stackPoint (placementArg m) (slice m (reg m .rcx) (reg m .r8))
           (reg m .r9).toNat)) (slice m (stackArg m 0) (stackArg m 1)))
       else none) ∧
-    Changes m m' columnWeightStack (reg m .rdi) 24 ∧ Saved m m'
+    Changes m m' columnWeightStack (reg m .rdi) 32 ∧ Saved m m'
 
 end
 

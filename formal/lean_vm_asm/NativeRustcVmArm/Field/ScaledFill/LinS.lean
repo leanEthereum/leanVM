@@ -7,7 +7,7 @@ public import NativeRustcVmArm.Field.EWSquare
 # Xor-linear forms with the sign mask (AArch64)
 
 `Scaled::fill` multiplies by `x` (`times_x`) as `(27 & (a asr 63)) ^ (a << 1)`; its values are
-xor-linear in its argument's two limbs. `linS` is `Lin.lin` without products, with the arithmetic
+xor-linear in its argument's three limbs. `linS` is `Lin.lin` without products, with the arithmetic
 shift by 63 (every bit the sign bit, `sarF`); `linS_sound`: its form is the value's (`Lin.Sound`
 over no products). `timesXF`: the form of `times_x` (`sound_timesX`).
 -/

@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcVmX64.Bus.AccumulateSide.TableLoop
+public import NativeRustcVmX64.Bus.AccumulateSide.TPre
 
 /-! # `accumulate_side`: output and return (x86-64) -/
 
@@ -9,6 +9,8 @@ namespace NativeRustcVmX64.Bus.AccumulateSide
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
 open NativeRustcVmX64.Vm.AccumulateSide
 open NativeVm.Model NativeRustcVm.Bus NativeRustcVm.Layout
+open NativeRustcVmX64.Bus (wf1 wordAt_write_eq)
+open NativeRustcVm (EWAt WordAt)
 
 @[expose] public section
 
@@ -19,145 +21,217 @@ abbrev totalA (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.Data.Blo
 
 end
 
+/-- The order of the machine's XORs, with the tree read last. -/
+private def sumLimb (known : Nat) (pad ones : Reg64) (tree : Nat) : Sym :=
+  .bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (Lw known) (Rg pad)) (Rg ones)) (.load 2 tree 8)
+
+private theorem total_order (k p o t : EW) : k + p + o + t = t + k + o + p := by
+  calc
+    k + p + o + t = t + (k + (p + o)) := by rw [ew_add_comm (k + p + o) t, ew_add_assoc k p o]
+    _ = t + (k + (o + p)) := by rw [ew_add_comm p o]
+    _ = t + k + o + p := by simp only [ew_add_assoc]
+
+private def outWord : List (Sym × Nat) := [(Lw 128,5)]
+
+private theorem exit26a : exec b26a treeS = some (after b26a treeS, .fall) := run_b26a
+private theorem exit26b : exec b26b outS = some (after b26b outS, .fall) := run_b26b
+private theorem exit27 : exec b27 outS = some (after b27 outS, .ret (.load 0 288 8)) := run_b27
+
+private theorem ok26a : MidOk F 8 slots (after b26a treeS) = true ∧
+    (after b26a treeS).mem = [] ∧ trackOk [296,80,24] (after b26a treeS) DTableHead outWord = true ∧
+    (after b26a treeS).reg .rcx = some (sumLimb 120 .rax .r13 0) ∧
+    (after b26a treeS).reg .rsi = some (sumLimb 104 .r9 .rbp 8) ∧
+    (after b26a treeS).reg .rdx = some (sumLimb 112 .rsi .rbx 16) := by decide +kernel
+
+private def StoreWord (S : SState) (r o : Nat) (v : Sym) : Prop :=
+  ∀ i < 8, findWrite r (o+i) S.mem = some (v,i)
+private instance (S : SState) (r o : Nat) (v : Sym) : Decidable (StoreWord S r o v) := by
+  unfold StoreWord; infer_instance
+
+private theorem ok26b : MidOk F 8 slots (after b26b outS) = true ∧
+    trackOk [296,32] (after b26b outS) outWord outWord = true ∧
+    StoreWord (after b26b outS) 1 8 (Rg .rcx) ∧ StoreWord (after b26b outS) 1 16 (Rg .rsi) ∧
+    StoreWord (after b26b outS) 1 24 (Rg .rdx) ∧ StoreWord (after b26b outS) 0 56 (.lit 1) := by
+  decide +kernel
+
+private theorem ok27 : EpiOk F slots (after b27 outS) = true ∧
+    StoreWord (after b27 outS) 1 0 (Lw 48) ∧
+    (∀ w ∈ (after b27 outS).mem, w.r = 1 ∧ w.off + w.n ≤ 8) := by decide +kernel
+
 public section
-
- theorem track_end : trackOk [11768] (after b29 fS) DT DT = true ∧
-    trackOk [11768, 24] (after b31 outS) DT [(Lw 80, 0)] = true := by
-  rw [after_eq run_b29, after_eq run_b31]; decide +kernel
-
-theorem tag_write : ∀ i < 8, findWrite 0 (32 + i) (after b31 outS).mem = some (.lit 1, i) := by
-  rw [after_eq run_b31]; decide +kernel
 
 variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData} {k : Nat}
 
- theorem finish (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
-    {m : MachineData} (hth : TH L rows bl Fm SL m0 bl.length m) :
+/-- Read the tree before writing any result bytes, so it may alias the return slot. -/
+theorem finish (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineData}
+    (hDone : TableDone h m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧
       rspOf st.data = rspOf m0 + 8#64 ∧ AccumulateSidePost L rows bl Fm SL m0 st.data)
-      ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b29Offset)⟩ := by
-  obtain ⟨hst, hG⟩ := hth
-  obtain ⟨hmid28, hw28, _⟩ := ok_b29
-  refine St.run h (rest := []) (vs := fun _ ↦ 0) (ret := 0) rfl
-    (infix_of b29_in_code (by simp [b29]) hp) exit_b29 nofun hst.fr hst.same
-    (hst.hd.reg0 (by decide) rfl) (by decide) (wf0 h hst.fr.kept)
-    (St.mt hst ⟨rfl, trivial⟩ trivial trivial trivial) hmid28 (by rw [hw28]; rfl)
-    (by decide) track_end.1 fun st1 hm1 hpc1 hs1 _ ↦ ?_
-  have hG1 : FormsAt st1.data.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 bl.length).1 :=
-    FormsAt.of_same hG fun i _ ↦ hm1.get?_mem0 (wf0 h hst.fr.kept) fun hw ↦ by
-      obtain ⟨w, hw, _⟩ := hw
-      rw [hw28] at hw
-      contradiction
-  have hpc1' : st1.pc = Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b31Offset) := hpc1.trans (hp.label NativeRustcVmX64.Vm.AccumulateSide.label_13_at)
-  obtain ⟨d1, pc1⟩ := st1
-  simp only at hpc1' hs1 hG1
-  subst hpc1'
+      ⟨m, Host.addrOf (k + b26Offset)⟩ := by
+  let args := rspOf m0 + 8#64
+  let tr := stackArg m0 9
   let out := reg m0 .rdi
-  let env := frameEnv m0 d1 F [(out, 24)] (fun _ ↦ 0) 0
-  have hin : In m0 out 24 := In.of_inOk h.out h.outF
-  have hwf : env.WF := wf1 h hs1.fr.kept hin
-  have g80 : env.load 0 80 8 = out := hs1.hd.load (r := 0) (o := 80) (i := 0) (by decide)
-  have hm : Match env outS d1 := St.mt hs1 ⟨rfl, rfl, trivial⟩ trivial trivial
-    ⟨by change env.load 0 80 8 = out + 0#64
-        rw [BitVec.add_zero]; exact g80, trivial⟩
-  obtain ⟨hmid30, hw30, _, h32, h8, h16⟩ := ok_b31
-  refine exec_then (infix_of b31_in_code (by simp [b31]) hp) exit_b31 hwf nofun hm
-    fun st2 hm2 hpc2 ↦ ?_
-  have hfr2 := Frame.of_block hs1.fr hwf hm2 hmid30 slots_le
-  have hhd2 := Holds.after (show ((fb m0, F + 8) :: [(out, 24)]).map Prod.snd = [11768, 24] from rfl)
-    (hs1.hd.reg0 (rs' := [(fb m0, F + 8), (out, 24)]) (by decide) rfl) (by decide) hm2 track_end.2
-  have hso2 : NativeRustcVm.SameOutside d1.dmem st2.data.dmem
-      (fun q ↦ NativeRustcVm.InRange (fb m0) F q ∨ NativeRustcVm.InRange out 24 q) :=
-    fun q hq ↦ hm2.get?_mem0 hwf fun hW ↦ hq
-      (NativeRustcVmX64.Sumcheck.written_frame2 hm2 (writesIn_of_mid hmid30)
-        (belowRet_of_mid hmid30) h.out.1.2 h.frame_nw hW)
-  have hword32 : NativeRustcVm.WordAt st2.data.dmem (off (fb m0) 32) 1 := by
-    apply wordAt_write_eq hm2 (r := 0) (b := fb m0) (o := 32) (sz := F + 8) rfl (by decide) (.lit 1)
-    · exact tag_write
-    · rfl
-  have hval0 : (Sym.bin .xor .W64 (.bin .xor .W64 (.load 0 64 8) (.reg .r14)) (.reg .rax)).eval env =
-      (totalA L rows bl Fm SL m0).c0.toBitVec := by
-    change BinOp.apply .xor .W64 (BinOp.apply .xor .W64
-      ((Env.ofMachine d1 [(fb m0, F + 8)]).load 0 64 8) (d1.regs.get64 .r14)) (d1.regs.get64 .rax) = _
-    rw [xor64, xor64, hs1.hd.load (r := 0) (o := 64) (i := 20) (by decide),
-      hs1.hd.reg (r := .r14) (i := 35) (by decide), hs1.hd.reg (r := .rax) (i := 33) (by decide)]
-    simp only [totalA, add_c0, UInt64.toBitVec_xor]; rfl
-  have hval1 : (Sym.bin .xor .W64 (.bin .xor .W64 (.load 0 72 8) (.reg .r15)) (.reg .rdx)).eval env =
-      (totalA L rows bl Fm SL m0).c1.toBitVec := by
-    change BinOp.apply .xor .W64 (BinOp.apply .xor .W64
-      ((Env.ofMachine d1 [(fb m0, F + 8)]).load 0 72 8) (d1.regs.get64 .r15)) (d1.regs.get64 .rdx) = _
-    rw [xor64, xor64, hs1.hd.load (r := 0) (o := 72) (i := 21) (by decide),
-      hs1.hd.reg (r := .r15) (i := 36) (by decide), hs1.hd.reg (r := .rdx) (i := 34) (by decide)]
-    simp only [totalA, add_c1, UInt64.toBitVec_xor]; rfl
-  have hout0 := wordAt_write_eq hm2 (b := out) (o := 8) rfl (by decide) _ h8 hval0
-  have hout1 := wordAt_write_eq hm2 (b := out) (o := 16) rfl (by decide) _ h16 hval1
-  have hsameForms2 : Same d1.dmem st2.data.dmem (reg m0 .rsi) formsBytes := fun i hi ↦
-    hso2 _ fun hq ↦ hq.elim
-      (fun hq ↦ (forms_out h hi).1 (Ring.inRange_le hq (by omega)))
-      (fun hq ↦ NativeRustcVm.Apart.not_inRange_add (Apart.symm' h.outF) h.forms_nw h.out.1.2 hi hq)
-  have hG2 := FormsAt.of_same hG1 hsameForms2
-  let env3 := frameEnv m0 st2.data F [(out, 24)] (fun _ ↦ 0) 0
-  have hwf3 : env3.WF := wf1 h hfr2.kept hin
-  have g80' : env3.load 0 80 8 = out := hhd2.load (r := 0) (o := 80) (i := 0) (by decide)
-  have hm3 : Match env3 outS st2.data := match_ofMachine ⟨rfl, rfl, trivial⟩
-    ⟨hfr2.rsp_eval, trivial⟩ trivial trivial ⟨by
-      change env3.load 0 80 8 = out + 0#64
-      rw [BitVec.add_zero]; exact g80', trivial⟩
-  refine exec_at (infix_of b32_in_code (by simp [b32]) hp) exit_b32 hwf3 nofun hpc2 hm3
-    fun st3 hm3' hpc3 ↦ ?_
-  obtain ⟨hepi, h0, hw31⟩ := ok_b32
-  obtain ⟨hsv, hsp⟩ := Frame.epilogue hfr2 hwf3 hm3' hepi
-  have hso3 : NativeRustcVm.SameOutside st2.data.dmem st3.data.dmem (NativeRustcVm.InRange out 8) :=
-    sameOutside_low hwf3 hm3' (r := 1) (N := 24) rfl (by decide) fun w hw ↦ by
-      have hw' := List.all_eq_true.mp hw31 w hw
-      simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hw'
-      exact hw'
-  have htag : NativeRustcVm.WordAt st3.data.dmem out 1 := by
-    have hx := wordAt_write_eq hm3' (r := 1) (b := out) (o := 0) (sz := 24) rfl (by decide)
-      (.load 0 32 8) (by simpa only [Nat.zero_add] using h0)
-      (load_ofMachine (r := 0) rfl hword32)
-    simpa only [off_zero] using hx
-  have hwkeep {o : Nat} {w : UInt64} (ho : 8 ≤ o) (hon : o + 8 ≤ 24)
-      (hx : NativeRustcVm.WordAt st2.data.dmem (off out o) w) :
-      NativeRustcVm.WordAt st3.data.dmem (off out o) w := by
-    apply bytesAt_congr hx
-    intro i hi
+  let ro := [(args,80), (tr,24)]
+  let E := envRo m0 m ro 0
+  let V := TV h bl.length
+  let t := totalA L rows bl Fm SL m0
+  have hwf : E.WFRo := wfRo h hDone.st.fr.kept fun p hp ↦ by
+    change p ∈ [(args,80),(tr,24)] at hp
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl
+    · exact h.argsIn.1
+    · exact h.tree.1
+  have harg : E.load 1 72 8 = tr := St.arg h hDone.st (fun _ hq ↦ hq) (i := 9) (by decide)
+  have halias : AllOf (fun p ↦ p.1.eval E = E.base p.2.1 + BitVec.ofInt 64 p.2.2)
+      (argAliases ++ [(.load 1 72 8, 2, 0)]) :=
+    allOf_append argAliases_ok ⟨by
+      change E.load 1 72 8 = E.base 2 + BitVec.ofInt 64 0
+      rw [Env.base_eq (b := tr) (n := 24) rfl, harg]
+      change tr = tr + 0#64
+      exact (BitVec.add_zero _).symm, trivial⟩
+  have hmatch : Match E treeS m := hDone.st.mt ⟨rfl,rfl,rfl,trivial⟩ trivial trivial halias
+  have hb := b26_in_code
+  rw [← List.take_append_drop 14 b26] at hb
+  obtain ⟨ha,hb⟩ := hb.append
+  have ha : b26a.IsInfixAt code b26Offset := ha
+  have hb : b26b.IsInfixAt code (b26Offset + b26a.length) := hb
+  obtain ⟨hmid, hmem, htr, hrcx, hrsi, hrdx⟩ := ok26a
+  refine St.run h (rest := ro) (vs := fun _ ↦ 0) (ret := 0) rfl
+    (infix_of ha (by decide) hp) exit26a nofun hDone.st.fr hDone.st.same
+    (hDone.st.hd.reg0 (by decide) rfl) (by decide) hwf hmatch hmid (by rw [hmem]; rfl)
+    (by decide) htr fun st1 hm1 hp1 hs1 _ ↦ ?_
+  have hG1 : FormsAt st1.data.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 bl.length).1 :=
+    FormsAt.of_same hDone.forms fun j _ ↦ hm1.get?_mem0_ro hwf fun hw ↦ by
+      obtain ⟨w, hw, _⟩ := hw
+      rw [hmem] at hw
+      cases hw
+  have ht := NativeRustcVm.ewAt_of_mapped h.tree.1.1.1
+  obtain ⟨ht0,ht1,ht2⟩ := NativeRustcVm.ewAt_iff.mp ht
+  have e0 : E.load 2 0 8 = (treeA m0).c0.toBitVec :=
+    hDone.st.load h (fun _ hq ↦ hq) (r := 2) (j := 0) (o' := 0) h.tree
+      (by change some (tr,24) = some (off tr 0,24); rw [off_zero]) (by decide)
+      (by simpa only [Nat.zero_add, off_zero] using ht0)
+  have e1 : E.load 2 8 8 = (treeA m0).c1.toBitVec :=
+    hDone.st.load h (fun _ hq ↦ hq) (r := 2) (j := 0) (o' := 8) h.tree
+      (by change some (tr,24) = some (off tr 0,24); rw [off_zero]) (by decide) ht1
+  have e2 : E.load 2 16 8 = (treeA m0).c2.toBitVec :=
+    hDone.st.load h (fun _ hq ↦ hq) (r := 2) (j := 0) (o' := 16) h.tree
+      (by change some (tr,24) = some (off tr 0,24); rw [off_zero]) (by decide) ht2
+  have hcalc : knA SL m0 (cA SL m0) + (stA L rows bl Fm SL m0 bl.length).2 +
+      onesT SL (ptA m0) bl.length + treeA m0 = t := total_order _ _ _ _
+  have v0 : reg st1.data .rcx = t.c0.toBitVec := by
+    rw [show reg st1.data .rcx = _ from hm1.regs _ _ hrcx]
+    simp only [sumLimb, Sym.eval, table_xor64]
+    rw [table_load hDone.st.hd (o := 120) (i := 4) (by decide), e0]
+    change (V 4).toBitVec ^^^ m.regs.get64 .rax ^^^ m.regs.get64 .r13 ^^^ (treeA m0).c0.toBitVec = _
+    rw [hDone.st.hd.reg (r := .rax) (i := 10) (by decide), hDone.st.hd.reg (r := .r13) (i := 13) (by decide), ← hcalc]
+    simp only [V, TV, add_c0, UInt64.toBitVec_xor]
+  have v1 : reg st1.data .rsi = t.c1.toBitVec := by
+    rw [show reg st1.data .rsi = _ from hm1.regs _ _ hrsi]
+    simp only [sumLimb, Sym.eval, table_xor64]
+    rw [table_load hDone.st.hd (o := 104) (i := 2) (by decide), e1]
+    change (V 2).toBitVec ^^^ m.regs.get64 .r9 ^^^ m.regs.get64 .rbp ^^^ (treeA m0).c1.toBitVec = _
+    rw [hDone.st.hd.reg (r := .r9) (i := 11) (by decide), hDone.st.hd.reg (r := .rbp) (i := 14) (by decide), ← hcalc]
+    simp only [V, TV, add_c1, UInt64.toBitVec_xor]
+  have v2 : reg st1.data .rdx = t.c2.toBitVec := by
+    rw [show reg st1.data .rdx = _ from hm1.regs _ _ hrdx]
+    simp only [sumLimb, Sym.eval, table_xor64]
+    rw [table_load hDone.st.hd (o := 112) (i := 3) (by decide), e2]
+    change (V 3).toBitVec ^^^ m.regs.get64 .rsi ^^^ m.regs.get64 .rbx ^^^ (treeA m0).c2.toBitVec = _
+    rw [hDone.st.hd.reg (r := .rsi) (i := 12) (by decide), hDone.st.hd.reg (r := .rbx) (i := 15) (by decide), ← hcalc]
+    simp only [V, TV, add_c2, UInt64.toBitVec_xor]
+  let E1 := frameEnv m0 st1.data F [(out,32)] (fun _ ↦ 0) 0
+  have hwf1 : E1.WF := wf1 h.stack le_F hs1.fr.kept h.out.1 h.out.2
+  have ho1 : E1.load 0 136 8 = out := hs1.hd.load (r := 0) (o := 136) (i := 5) (by decide)
+  have hmatch1 : Match E1 outS st1.data := match_ofMachine ⟨rfl,rfl,trivial⟩
+    ⟨hs1.fr.rsp_eval,trivial⟩ trivial trivial ⟨by
+      change E1.load 0 136 8 = E1.base 1 + BitVec.ofInt 64 0
+      rw [Env.base_eq (b := out) (n := 32) rfl, ho1]
+      change out = out + 0#64
+      exact (BitVec.add_zero _).symm, trivial⟩
+  obtain ⟨hmid2, htr2, hw0, hw1, hw2, hwtag⟩ := ok26b
+  have hkb := infix_of hb (by decide) hp
+  have hpc1 : st1.pc = Host.addrOf (k + (b26Offset + b26a.length)) := by
+    simpa only [PcOk, Nat.add_assoc] using hp1
+  refine exec_at hkb exit26b hwf1 nofun hpc1 hmatch1 fun st2 hm2 hp2 ↦ ?_
+  have hf2 := Frame.of_block hs1.fr hwf1 hm2 hmid2 slots_le
+  have hhd2 := Holds.after (show ((fb m0,F+8) :: [(out,32)]).map Prod.snd = [296,32] from rfl)
+    (hs1.hd.reg0 (rs' := [(fb m0,F+8),(out,32)]) (by decide) rfl) (by decide) hm2 htr2
+  have hs2 : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem (fun q ↦
+      NativeRustcVm.InRange (fb m0) F q ∨ NativeRustcVm.InRange out 32 q) :=
+    fun _ hq ↦ hm2.get?_mem0 hwf1 fun hw ↦ hq (NativeRustcVmX64.Sumcheck.written_frame2 hm2
+      (writesIn_of_mid hmid2) (belowRet_of_mid hmid2) h.out.1.2 h.frame_nw hw)
+  have word0 := wordAt_write_eq hm2 (r := 1) (b := out) (o := 8) rfl (by decide) _ hw0 v0
+  have word1 := wordAt_write_eq hm2 (r := 1) (b := out) (o := 16) rfl (by decide) _ hw1 v1
+  have word2 := wordAt_write_eq hm2 (r := 1) (b := out) (o := 24) rfl (by decide) _ hw2 v2
+  have tagF : WordAt st2.data.dmem (off (fb m0) 56) 1 :=
+    wordAt_write_eq hm2 (r := 0) (b := fb m0) (o := 56) rfl (by decide) _ hwtag rfl
+  have hG2 := FormsAt.of_same hG1 fun i hi ↦ hs2 _ fun hq ↦ hq.elim
+    (fun hq ↦ h.outs_frame (.inl (inRange_off_self hi (Nat.le_trans (Nat.le_add_left _ _) h.forms_nw)))
+      (NativeRustcVmX64.Bus.inRange_le hq (by decide)))
+    (NativeRustcVm.Apart.not_inRange_add (Apart.symm' h.outF) h.forms_nw h.out.1.2 hi)
+  let E2 := frameEnv m0 st2.data F [(out,32)] (fun _ ↦ 0) 0
+  have hwf2 : E2.WF := wf1 h.stack le_F hf2.kept h.out.1 h.out.2
+  have ho2 : E2.load 0 136 8 = out := hhd2.load (r := 0) (o := 136) (i := 5) (by decide)
+  have hmatch2 : Match E2 outS st2.data := match_ofMachine ⟨rfl,rfl,trivial⟩
+    ⟨hf2.rsp_eval,trivial⟩ trivial trivial ⟨by
+      change E2.load 0 136 8 = E2.base 1 + BitVec.ofInt 64 0
+      rw [Env.base_eq (b := out) (n := 32) rfl, ho2]
+      change out = out + 0#64
+      exact (BitVec.add_zero _).symm, trivial⟩
+  have hend : b26Offset + b26a.length + b26b.length = b27Offset := by decide
+  have hpc2 : st2.pc = Host.addrOf (k + b27Offset) := by
+    change st2.pc = Host.addrOf (k + (b26Offset + b26a.length) + b26b.length) at hp2
+    rwa [Nat.add_assoc k, hend] at hp2
+  refine exec_at (infix_of b27_in_code (by decide) hp) exit27 hwf2 nofun hpc2 hmatch2
+    fun st3 hm3 hp3 ↦ ?_
+  obtain ⟨hepi, hwm, hwlow⟩ := ok27
+  obtain ⟨hsv, hsp⟩ := Frame.epilogue hf2 hwf2 hm3 hepi
+  have hs3 := sameOutside_low hwf2 hm3 (r := 1) (b := out) (N := 32) rfl (by decide) hwlow
+  have htag : WordAt st3.data.dmem out 1 := by
+    have hw := wordAt_write_eq hm3 (r := 1) (b := out) (o := 0) (sz := 32) rfl (by decide) _ hwm
+      (load_ofMachine (r := 0) rfl tagF)
+    rwa [off_zero] at hw
+  have keepWord {o : Nat} {w : UInt64} (ho : 8 ≤ o) (hon : o + 8 ≤ 32)
+      (hw : WordAt st2.data.dmem (off out o) w) : WordAt st3.data.dmem (off out o) w := by
+    refine bytesAt_congr hw fun i hi ↦ ?_
     have hi' : i < 8 := by simpa only [NativeRustcVm.length_wordBytes] using hi
     rw [off_add]
-    apply hso3
-    have hnw : out.toNat + 24 ≤ 2 ^ 64 := h.out.1.2
-    have he := inRange_off_iff (b := out) (o := 0) (n := 8) (j := o + i) (by omega) (by omega)
+    apply hs3
+    have he := inRange_off_iff (b := out) (o := 0) (n := 8) (j := o+i) (by omega) (by omega)
     rw [off_zero] at he
     rw [he]
     omega
-  have hG3 := FormsAt.of_same hG2 (fun i hi ↦ hso3 _ fun hq ↦
+  have hG3 := FormsAt.of_same hG2 fun i hi ↦ hs3 _ fun hq ↦
     NativeRustcVm.Apart.not_inRange_add (Apart.symm' h.outF) h.forms_nw h.out.1.2 hi
-      (Ring.inRange_le hq (by decide)))
-  have hmodel : accumulateSide Fm (reg m0 .rdx).toNat (BA L rows bl) SL (fpsA m0) (wA m0)
-      (betaA m0) (ptA m0) (treeA m0) =
-      ((stA L rows bl Fm SL m0 bl.length).1, totalA L rows bl Fm SL m0) := by
+      (NativeRustcVmX64.Bus.inRange_le hq (by decide))
+  have hmodel : accumulateSide Fm (reg m0 .rcx).toNat (BA L rows bl) SL (fpsA m0) (wA m0)
+      (betaA m0) (ptA m0) (treeA m0) = ((stA L rows bl Fm SL m0 bl.length).1, t) := by
     rw [accumulateSide_eq _ _ _ _ _ _ _ _ _ (by rw [BA_size]; exact h.sl_size), BA_size]
     have hfps : (fpsA m0).size = nA m0 := by simp [fpsA, NativeRustcVm.ewsOf]
     rw [hfps, Nat.min_comm]
   refine .done _ ⟨?_, hsp, ?_⟩
-  · change st3.pc = Int64.ofBitVec (env3.load 0 11760 8) at hpc3
-    rw [hpc3]; exact hfr2.load_ret h.stack le_F
-  · change OptEWAt st3.data.dmem out (some (accumulateSide Fm (reg m0 .rdx).toNat (BA L rows bl)
+  · change st3.pc = Int64.ofBitVec (E2.load 0 288 8) at hp3
+    rw [hp3]; exact hf2.load_ret h.stack le_F
+  · change OptEWAt st3.data.dmem out (some (accumulateSide Fm (reg m0 .rcx).toNat (BA L rows bl)
       SL (fpsA m0) (wA m0) (betaA m0) (ptA m0) (treeA m0)).2) ∧
-      FormsAt st3.data.dmem (reg m0 .rsi) (accumulateSide Fm (reg m0 .rdx).toNat (BA L rows bl)
+      FormsAt st3.data.dmem (reg m0 .rsi) (accumulateSide Fm (reg m0 .rcx).toNat (BA L rows bl)
       SL (fpsA m0) (wA m0) (betaA m0) (ptA m0) (treeA m0)).1 ∧ _
     rw [hmodel]
-    refine ⟨⟨htag, ?_⟩, hG3, ?_, hsv⟩
-    · exact ewAt_iff.mpr ⟨hwkeep (by decide) (by decide) hout0, by
-        rw [off_off]; exact hwkeep (by decide) (by decide) hout1⟩
+    refine ⟨⟨htag, NativeRustcVm.ewAt_iff.mpr ⟨keepWord (by decide) (by decide) word0, ?_, ?_⟩⟩, hG3, ?_, hsv⟩
+    · change WordAt st3.data.dmem (off (off out 8) 8) t.c1
+      rw [off_off]; exact keepWord (by decide) (by decide) word1
+    · change WordAt st3.data.dmem (off (off out 8) 16) t.c2
+      rw [off_off]; exact keepWord (by decide) (by decide) word2
     · intro q hq
-      have ho : ¬ NativeRustcVm.InRange out 24 q := fun hq' ↦ hq (.inl hq')
-      have hf : ¬ outs m0 q := fun hq' ↦ hq (.inr (.inl hq'))
-      have hs : ¬ NativeRustcVm.InRange (stackBelow m0 N) N q := fun hq' ↦ hq (.inr (.inr hq'))
-      exact (hso3 q (fun hx ↦ ho (Ring.inRange_le hx (by decide)))).trans
-        ((hso2 q (fun hx ↦ hx.elim (fun hx ↦ hs (inRange_frame_stack h.sp8 h.spN le_F hx)) ho)).trans
+      have ho : ¬ NativeRustcVm.InRange out 32 q := fun hq' ↦ hq (.inl hq')
+      have hf : ¬ outs m0 q := fun hq' ↦ hq' |>.elim (fun ha ↦ hq (.inr (.inl ha)))
+        (fun ha ↦ hq (.inr (.inr (.inl ha))))
+      have hs : ¬ NativeRustcVm.InRange (stackBelow m0 N) N q := fun hq' ↦ hq (.inr (.inr (.inr hq')))
+      exact (hs3 q (fun hx ↦ ho (NativeRustcVmX64.Bus.inRange_le hx (by decide)))).trans
+        ((hs2 q (fun hx ↦ hx.elim (fun hx ↦ hs (inRange_frame_stack h.sp8 h.spN le_F hx)) ho)).trans
           (hs1.same q (fun hx ↦ hx.elim hf hs)))
 
 end
-
 end NativeRustcVmX64.Bus.AccumulateSide

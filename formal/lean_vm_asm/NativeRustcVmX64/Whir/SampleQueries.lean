@@ -1,147 +1,107 @@
 module
 
 public import NativeRustcVmX64.Whir.SampleQueries.Entry
-public import NativeRustcVmX64.Code.Vm.QueryBits.Names
-public import NativeRustcVmX64.Code.Vm.SampleQueries.Names
-public import NativeRustcVmX64.Code.Vm.SpongeWSqueeze.Names
+public import NativeRustcVmX64.Whir.SampleQueries.Fin
 
-/-!
-# `sample_queries` on x86-64
-
-**`sampleQueries_spec`**: rustc's `sample_queries`, placed anywhere in the program, meets
-`SampleQueriesPre`/`SampleQueriesPost` given `squeeze`'s and `query_bits`' contracts. The entry
-(`Entry`) clears the buffer's count; an empty count returns at once; a depth above `128` squeezes
-`count` challenges (`Big`, `big_step`); else the outer loop (`Outer`, `outer_step`, `b12_step`)
-squeezes a challenge and pushes its `n = min(r, 128 / depth)` positions (`b13_step`, the inner
-loop `inner_call`, `b16_step`; `exit_step`, `b9_step`) until the count or the challenges are
-done. The positions and the transcript's state are `auxP`'s (`NativeRustcVm.Whir.Sample`), the
-model's `sampleQueries`.
--/
+/-! `sample_queries` squeezes a cubic challenge, samples at most `192 / depth`
+positions, and advances the transcript even when no position fits. -/
 
 namespace NativeRustcVmX64.Whir.SampleQueries
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Whir
-open NativeRustcVmX64.Vm.SampleQueries
+open NativeRustcVmX64.Whir NativeRustcVmX64.Vm.SampleQueries
 open NativeRustcVmX64.Transcript (Frame frameEnv)
-open NativeRustcVmX64.Arrays (pc_cond)
 
 public section
 
-variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData}
+variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m : MachineData}
 
-/-- **The inner loop**, from its head after `i` positions, to `b17`. -/
-theorem inner_run (hp : Placed code k) (h : SampleQueriesPre a s0 m0)
-    (hqb : Spec (Labels.label NativeRustcVmX64.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost) {j r : Nat} {s : TState}
-    {qs : List UInt64} {i : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SampleQueries.b14Offset))
-    (hI : Inner a s0 m0 j r s qs i st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SampleQueries.b17Offset) ∧
-      AtB17 a s0 m0 j r s qs st'.data) st := by
-  refine Sym.loop (I := fun n st ↦ ∃ i, n = nOf m0 r - i ∧ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SampleQueries.b14Offset) ∧
-      Inner a s0 m0 j r s qs i st.data) (fun n st ⟨i, hn, hpc, hI⟩ ↦ ?_) ⟨i, rfl, hpc, hI⟩
-  have hilt := hI.ilt
-  refine Eventually.bind (at_pc (inner_call hp h hqb hI) rfl hpc) fun st1 ⟨hpc1, hB⟩ ↦ ?_
-  refine Eventually.mono (at_pc (b16_step hp h hB) rfl hpc1) fun st2 h2 ↦ ?_
-  rcases h2 with ⟨hpc2, hI2⟩ | h2
-  · exact .inr ⟨nOf m0 r - (i + 1), by omega, i + 1, rfl, hpc2, hI2⟩
-  · exact .inl h2
+private theorem guard (hp : Placed code k) (h : SampleQueriesPre a s0 m)
+    {st : MachineState} {j r : Nat} {s : TState} {qs : List UInt64}
+    (hpc : st.pc = Labels.label label_4) (hh : Outer m a s0 j r s qs st.data) :
+    Eventually (step1 Host.exe) (fun d ↦
+      d.pc = (if r = 0 then Labels.label label_14 else Host.addrOf (k + b6Offset)) ∧
+      Outer m a s0 j r s qs d.data) st := by
+  have hwf : (frameEnv m st.data 144 []).WF := (context h).wf0 hh.body.fr.kept
+  refine exec_at (Transcript.infix_of b5_in_code (by decide) hp) run_b5 hwf (fun _ hl ↦ nomatch hl)
+    (hpc.trans (hp.label label_4_at)) hh.body.mid fun d hm hpc' ↦ .done _ ?_
+  rw [← after_eq run_b5] at hm
+  obtain ⟨hb, hd⟩ := noWrites h hh.body hwf hm (by decide) (by decide)
+  have keep : ∀ t ∈ [Reg64.rbx, .r15, .rbp, .r12, .r13, .rax, .rcx, .r14], reg d.data t = reg st.data t :=
+    fun t ht ↦ hm.regs _ _ (kept_spec (by decide) ht)
+  refine ⟨?_, ⟨hb,
+    ⟨(keep .rbx (by simp)).trans hh.static.out, (keep .r15 (by simp)).trans hh.static.dep,
+      (keep .rbp (by simp)).trans hh.static.regPer, (keep .r12 (by simp)).trans hh.static.fuel,
+      (keep .r13 (by simp)).trans hh.static.ts, hd.symm ▸ hh.static.locPer,
+      hd.symm ▸ hh.static.locT, hd.symm ▸ hh.static.locFuel⟩,
+    (keep .rax (by simp)).trans hh.idx, (keep .rcx (by simp)).trans hh.rem,
+    (keep .r14 (by simp)).trans hh.len, hh.fuel, hh.total, hd.symm ▸ hh.ts, hd.symm ▸ hh.buf, hh.model⟩⟩
+  simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self] at hpc'
+  have he : (frameEnv m st.data 144 []).regs .rcx = u r := hh.rem
+  rw [he, Nat.add_assoc, b5_next] at hpc'
+  have hcnt : count m ≤ 226 := count_le h
+  have ht := hh.total
+  have hzero : (u r == 0#64) = true ↔ r = 0 := by
+    simp only [beq_iff_eq]
+    constructor
+    · intro he
+      have hx := congrArg BitVec.toNat he
+      change r % 2 ^ 64 = 0 at hx
+      rwa [Nat.mod_eq_of_lt (by omega)] at hx
+    · intro hz; rw [hz]
+  simpa only [hzero] using hpc'
 
-/-- **A turn of the outer loop**: from its head, the return or the head after one more
-challenge. -/
-theorem outer_turn (hp : Placed code k) (h : SampleQueriesPre a s0 m0)
+private theorem finishFuel (hp : Placed code k) (h : SampleQueriesPre a s0 m)
+    {st : MachineState} {j r : Nat} {s : TState} {qs : List UInt64}
+    (hh : Outer m a s0 j r s qs st.data) (hj : j = count m)
+    (hpc : st.pc = Labels.label label_14) : Eventually (step1 Host.exe) (Post a s0 m) st := by
+  apply finish hp h hpc hh.body hh.buf hh.ts
+  have hm := hh.model
+  unfold ModelAt at hm
+  simpa only [hj, Nat.sub_self, auxP_zero_left, Array.append_empty] using hm
+
+private theorem outerLoop (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hqb : Spec (Labels.label NativeRustcVmX64.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost) {j r : Nat} {s : TState}
-    {qs : List UInt64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SampleQueries.b10Offset))
-    (hO : Outer a s0 m0 j r s qs st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ Post a s0 m0 st' ∨ (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SampleQueries.b10Offset) ∧
-      ∃ r' s' qs', Outer a s0 m0 (j + 1) r' s' qs' st'.data)) st := by
-  have hb9 : ∀ {n : Nat} {qs' : List UInt64} {st' : MachineState},
-      st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SampleQueries.b9Offset) → AtB9 a s0 m0 j r n (sq s).2 qs' st'.data →
-      Eventually (step1 Host.exe) (fun st' ↦ Post a s0 m0 st' ∨ (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SampleQueries.b10Offset) ∧
-        ∃ r' s' qs', Outer a s0 m0 (j + 1) r' s' qs' st'.data)) st' := fun hpc' hA ↦
-    Eventually.mono (at_pc (b9_step hp h hA) rfl hpc') fun _ h ↦ h.elim .inl
-      fun ⟨hp', hO'⟩ ↦ .inr ⟨hp', _, _, _, hO'⟩
-  refine Eventually.bind (at_pc (outer_step hp h hsq hO) rfl hpc) fun st1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨hpc1, hB⟩
-  · exact .done _ (.inl h1)
-  refine Eventually.bind (at_pc (b12_step hp h hB) rfl hpc1) fun st2 h2 ↦ ?_
-  rcases h2 with ⟨hpc2, hA⟩ | ⟨hpc2, hB13⟩
-  · exact hb9 hpc2 hA
-  refine Eventually.bind (at_pc (b13_step hp h hB13) rfl hpc2) fun st3 ⟨hpc3, hI⟩ ↦ ?_
-  refine Eventually.bind (inner_run hp h hqb hpc3 hI) fun st4 ⟨hpc4, hB17⟩ ↦ ?_
-  refine Eventually.bind (at_pc (exit_step hp h hB17) rfl hpc4) fun st5 ⟨hpc5, hA⟩ ↦ ?_
-  exact hb9 hpc5 hA
+    (hqb : Spec (Labels.label NativeRustcVmX64.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
+    {st : MachineState} {j r : Nat} {s : TState} {qs : List UInt64}
+    (hpc : st.pc = Labels.label label_4) (hh : Outer m a s0 j r s qs st.data) (hfuel : j < count m) :
+    Eventually (step1 Host.exe) (Post a s0 m) st := by
+  refine (guard hp h hpc hh).bind fun st0 ⟨hp0, h0⟩ ↦ ?_
+  by_cases hr : r = 0
+  · have hp' : st0.pc = Labels.label label_14 := by simpa only [hr, ite_true] using hp0
+    apply finish hp h hp' h0.body h0.buf h0.ts
+    have hm := h0.model
+    unfold ModelAt at hm
+    simpa only [hr, auxP_zero_right, Array.append_empty] using hm
+  · have hp' : st0.pc = Host.addrOf (k + b6Offset) := by simpa only [hr, ite_false] using hp0
+    refine (squeezeStep hp h hsq h0 hp').bind fun st1 ⟨hp1, ch, hb, hv, hf, ht, hl⟩ ↦ ?_
+    refine (setupChunk hp h ch hb hv hf ht hl hr h0.total hp1).bind fun st2 h2 ↦ ?_
+    by_cases hz : per m = 0
+    · obtain ⟨hp2, he⟩ := ite_eq_left hz ▸ h2
+      refine (advanceEmpty hp h he hfuel hr hz h0.total h0.model hp2).bind fun e ⟨hpe, hh'⟩ ↦ ?_
+      by_cases hj : j + 1 = count m
+      · exact finishFuel hp h hh' hj (by simpa only [hj, ite_true] using hpe)
+      · exact outerLoop hp h hsq hqb (by simpa only [hj, ite_false] using hpe) hh' (by omega)
+    · obtain ⟨hp2, hi⟩ := ite_eq_right hz ▸ h2
+      have hn : 0 < nOf m r := Nat.lt_min.mpr ⟨Nat.pos_of_ne_zero hz, Nat.pos_of_ne_zero hr⟩
+      refine (innerLoop hp h hqb hi hn h0.total hp2).bind fun st3 ⟨hp3, hi3⟩ ↦ ?_
+      refine (advanceChunk hp h hi3 hfuel hr h0.total h0.model hp3).bind fun e ⟨hpe, hh'⟩ ↦ ?_
+      by_cases hj : j + 1 = count m
+      · exact finishFuel hp h hh' hj (by simpa only [hj, ite_true] using hpe)
+      · exact outerLoop hp h hsq hqb (by simpa only [hj, ite_false] using hpe) hh' (by omega)
+termination_by count m - j
 
-/-- **`sample_queries` meets its contract.** -/
+/-- The placed sampler returns exactly the model positions and advanced transcript. -/
 theorem sampleQueries_spec (hp : Placed code k)
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
-    (hqb : Spec (Labels.label NativeRustcVmX64.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost) (a : NativeRustcVm.Region)
-    (s : TState) :
+    (hqb : Spec (Labels.label NativeRustcVmX64.Vm.QueryBits.entryLabel) QueryBitsPre QueryBitsPost)
+    (a : NativeRustcVm.Region) (s : TState) :
     Spec (Labels.label NativeRustcVmX64.Vm.SampleQueries.entryLabel) (SampleQueriesPre a s) (SampleQueriesPost a s) := by
-  intro m0 h
-  rw [show Labels.label NativeRustcVmX64.Vm.SampleQueries.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.SampleQueries.b0Offset) from hp.label NativeRustcVmX64.Vm.SampleQueries.entry_at]
-  have hwf := entry_wf h
-  have hx : ∀ r, (entryEnv m0).regs r = reg m0 r := fun _ ↦ rfl
-  refine exec_then (inf hp b0_in_code (by simp [b0])) run_b0 hwf (by intro l h; cases h)
-    entry_match fun st1 hm1 hpc1 ↦ ?_
-  simp only [PcOk] at hpc1
-  have hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rdx) (.reg .rdx)) (.lit 0)).eval
-      (entryEnv m0) = decide (cnt m0 = 0) := by
-    simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
-    rw [beq_of_toNat, hx]
-    simp
-  rw [hc] at hpc1
-  obtain ⟨hT, hF⟩ := pc_cond hpc1
-  by_cases h0 : cnt m0 = 0
-  · have hpc := (hT (decide_eq_true h0)).trans (hp.label NativeRustcVmX64.Vm.SampleQueries.label_13_at)
-    refine exec_at (inf hp b19_in_code (by simp [b19])) (exec_after run_b0 run_b19z) hwf
-      (by intro l h; cases h) hpc hm1 fun st2 hm2 hpc2 ↦ .done _ ?_
-    rw [← after_eq run_b19z] at hm2
-    exact ret0 h h0 hm2 hpc2
-  have hpc := hF fun h ↦ h0 (of_decide_eq_true h)
-  refine exec_at (inf hp b1_in_code (by simp [b1])) (exec_after run_b0 run_b1) hwf
-    (by intro l h; cases h) (hpc.trans rfl) hm1 fun st2 hm2 hpc2 ↦ ?_
-  simp only [PcOk] at hpc2
-  have hc2 : (SBool.not (.cmp .ult .W64 (.reg .rsi) (.lit 129))).eval (entryEnv m0) =
-      decide (129 ≤ dep m0) := by
-    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hx, BitVec.ult, BitVec.toNat_ofNat]
-    have hd' : dep m0 = (reg m0 .rsi).toNat := rfl
-    by_cases hh : 129 ≤ dep m0
-    · simp [hh]
-    · simp [hh]; omega
-  rw [hc2] at hpc2
-  obtain ⟨hT2, hF2⟩ := pc_cond hpc2
-  by_cases hd : 129 ≤ dep m0
-  · -- the squeezes' loop
-    have hpc := (hT2 (decide_eq_true hd)).trans (hp.label NativeRustcVmX64.Vm.SampleQueries.label_11_at)
-    have hB : Big a s m0 0 s st2.data := by
-      refine big0 h h0 hd ?_
-      show Match _ (after b1 S0) _
-      rw [after_eq run_b1]
-      exact hm2
-    refine Sym.loop (I := fun n st ↦ ∃ j s', n = cnt m0 - j ∧ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SampleQueries.b4Offset) ∧
-        Big a s m0 j s' st.data) (fun n st ⟨j, s', hn, hpc, hB⟩ ↦ ?_) ⟨0, s, rfl, hpc, hB⟩
-    have hj := hB.jlt
-    refine Eventually.mono (at_pc (big_step hp h hsq hB) rfl hpc) fun st' h' ↦ ?_
-    rcases h' with h' | ⟨hpc', hB'⟩
-    · exact .inl h'
-    · exact .inr ⟨cnt m0 - (j + 1), by omega, j + 1, _, rfl, hpc', hB'⟩
-  · -- the outer loop
-    have hpc := hF2 fun h ↦ hd (of_decide_eq_true h)
-    refine exec_at (inf hp b2_in_code (by simp [b2])) (exec_after run_b1 run_b2) hwf
-      (by intro l h; cases h) (hpc.trans rfl) hm2 fun st3 hm3 hpc3 ↦ ?_
-    simp only [PcOk] at hpc3
-    have hO : Outer a s m0 0 (cnt m0) s [] st3.data := by
-      refine outer0 h h0 (by omega) ?_
-      rw [← after_eq run_b2] at hm3
-      exact hm3
-    refine Sym.loop (I := fun n st ↦ ∃ j r s' qs, n = cnt m0 - j ∧ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SampleQueries.b10Offset) ∧
-        Outer a s m0 j r s' qs st.data) (fun n st ⟨j, r, s', qs, hn, hpc, hO⟩ ↦ ?_)
-      ⟨0, _, _, _, rfl, hpc3.trans (hp.label NativeRustcVmX64.Vm.SampleQueries.label_3_at), hO⟩
-    have hj := hO.jlt
-    refine Eventually.mono (outer_turn hp h hsq hqb hpc hO) fun st' h' ↦ ?_
-    rcases h' with h' | ⟨hpc', r', s'', qs', hO'⟩
-    · exact .inl h'
-    · exact .inr ⟨cnt m0 - (j + 1), by omega, j + 1, r', s'', qs', rfl, hpc', hO'⟩
+  intro m h
+  refine (enter hp h rfl).bind fun st hst ↦ ?_
+  rcases hst with hdone | ⟨hpc, hh, hn⟩
+  · exact .done _ hdone
+  · exact outerLoop hp h hsq hqb hpc hh hn
 
 end
 

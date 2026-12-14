@@ -1,384 +1,201 @@
 module
 
 public import NativeRustcVmX64.Whir.FoldRounds.Exec
-public import NativeRustcVmX64.Whir.TFrame
-public import NativeRustcVmX64.Whir.State
-public import NativeRustcVmX64.Whir.SampleQueries.Basic
-public import NativeRustcVm.Whir.Fold
-
-/-!
-# `fold_rounds` on x86-64: the model, the frame, the invariant
-
-The model: `foldRounds` one round more (`foldRounds_succ`), rejecting from a rejected round on
-(`foldRounds_none_of`), a round's `α` pushed (`foldRound_alphas`); the buffer of rounds kept and
-pushed (`bufRoundsAt_agree`, `bufRoundsAt_push`). (The AArch64 proof's, restated here.)
-
-`fold_rounds` keeps a 160-byte frame (`fb m0`), the `TState` at RDI (`tA`), `n` in RSI, WHIR's
-state at RDX (`pA`), the buffer at RCX (`rA`); its outputs `outs` (`ctx`: the `TCtx`). `Inv i o`:
-after `i` rounds, RSP at the frame's offset `o`, the registers (`r12` to `r15` the arguments, BL
-`1`, RBP the output's `α` after a round), `foldRounds i`'s state, rounds and transcript in memory.
-`callPre`: `fold_round`'s precondition at a call. The tag tests (`tag8_*`, `tag32_*`) and the
-rounds' count test (`cnt_eq`) evaluated; a store's writes (`storeR`, `store_written`).
--/
+public import NativeRustcVmX64.Spec.Whir
+public import NativeRustcVmX64.Code.Vm.SumcheckOfSumcheckPlain.Names
+public import NativeRustcVm.Arrays.ReadLemmas
 
 namespace NativeRustcVmX64.Whir.FoldRounds
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Whir
 open NativeRustcVmX64.Vm.FoldRounds
-open NativeRustcVmX64.Transcript (Frame frameEnv MidOk)
-open NativeRustcVm (WordAt EWAt EWsAt)
-
-/-! ## The model -/
-
-public section
-
-theorem foldRounds_succ (n : Nat) (w : WhirStateW) (s : TState) :
-    (foldRounds (n + 1) w).run s = ((foldRounds n w).run s).bind fun p ↦
-      ((foldRound p.1.1).run p.2).map fun q ↦ ((q.1.1, p.1.2.push q.1.2), q.2) := by
-  unfold foldRounds
-  rw [List.range_succ, List.foldlM_append, StateT.run_bind]
-  show Option.bind _ _ = Option.bind _ _
-  congr 1
-  funext p
-  rcases hm : (foldRound p.1.1).run p.2 with _ | ⟨⟨w', r⟩, s'⟩ <;>
-    simp [List.foldlM_cons, List.foldlM_nil, hm]
-
-theorem foldRounds_none_of {i : Nat} {w w' : WhirStateW} {rs : Array FoldRoundW} {s s' : TState}
-    (h : (foldRounds i w).run s = some ((w', rs), s')) (hm : (foldRound w').run s' = none) :
-    ∀ n, i < n → (foldRounds n w).run s = none := by
-  intro n hn
-  induction n with
-  | zero => omega
-  | succ n ih =>
-    rw [foldRounds_succ]
-    rcases Nat.lt_succ_iff_lt_or_eq.mp hn with hlt | heq
-    · rw [ih hlt]; rfl
-    · subst heq
-      rw [h]
-      show ((foldRound w').run s').map _ = none
-      rw [hm]; rfl
-
-theorem foldRounds_some {i : Nat} {w w' w'' : WhirStateW} {rs : Array FoldRoundW} {r : FoldRoundW}
-    {s s' s'' : TState} (h : (foldRounds i w).run s = some ((w', rs), s'))
-    (hm : (foldRound w').run s' = some ((w'', r), s'')) :
-    (foldRounds (i + 1) w).run s = some ((w'', rs.push r), s'') := by
-  rw [foldRounds_succ, h]
-  show ((foldRound w').run s').map _ = _
-  rw [hm]; rfl
-
-theorem foldRound_alphas {w w' : WhirStateW} {r : FoldRoundW} {s s' : TState}
-    (h : (foldRound w).run s = some ((w', r), s')) : w'.alphas.size = w.alphas.size + 1 := by
-  rw [foldRound_run] at h
-  simp only [Option.bind_eq_some_iff] at h
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, h⟩ := h
-  cases h
-  simp [foldW]
-
-theorem length_roundEWs (rs : List FoldRoundW) : (roundEWs rs).length = 2 * rs.length := by
-  induction rs with
-  | nil => rfl
-  | cons r rs ih => simp only [roundEWs, List.flatMap_cons, List.length_append, List.length_cons,
-      List.length_nil] at ih ⊢; omega
-
-/-- **The buffer kept.** -/
-theorem bufRoundsAt_agree {d d' : Mem 64} {r : BitVec 64} {rs : List FoldRoundW}
-    (h : BufRoundsAt d r rs) (hA : Agree d d' r 200 (fun _ ↦ False)) : BufRoundsAt d' r rs := by
-  obtain ⟨hl, hw, he⟩ := h
-  have h0 := agree_sub hA (o := 0) (k := 8) (by omega) fun _ _ ↦ id
-  rw [off_zero] at h0
-  refine ⟨hl, wordAt_of_agree h0 le_rfl hw,
-    bytesAt_of_agree (agree_sub hA (o := 8) (k := 192) (by omega) fun _ _ ↦ id) ?_ he⟩
-  rw [NativeRustcVm.length_ewsBytes, length_roundEWs]
-  unfold roundCap at hl
-  omega
-
-/-- **A round pushed** on the buffer. -/
-theorem bufRoundsAt_push {d d' : Mem 64} {r : BitVec 64} {rs : List FoldRoundW}
-    (h : BufRoundsAt d r rs) (hlt : rs.length < roundCap)
-    (hA : Agree d d' r 200 (fun j ↦ j < 8 ∨ (8 + 32 * rs.length ≤ j ∧ j < 40 + 32 * rs.length)))
-    (hn : WordAt d' r (rs.length + 1).toUInt64) {ρ : FoldRoundW}
-    (hx : EWsAt d' (off r (8 + 32 * rs.length)) [ρ.alpha, ρ.beta]) :
-    BufRoundsAt d' r (rs ++ [ρ]) := by
-  obtain ⟨-, -, he⟩ := h
-  unfold roundCap at hlt
-  refine ⟨by simp [roundCap]; omega, by simpa using hn, ?_⟩
-  unfold RoundsAt
-  rw [show roundEWs (rs ++ [ρ]) = roundEWs rs ++ [ρ.alpha, ρ.beta] by simp [roundEWs],
-    NativeRustcVm.ewsAt_append_iff]
-  refine ⟨bytesAt_of_agree (agree_sub hA (o := 8) (k := 32 * rs.length) (by omega)
-    fun j hj hw ↦ by omega) ?_ he, ?_⟩
-  · rw [NativeRustcVm.length_ewsBytes, length_roundEWs]; omega
-  · rw [length_roundEWs, off_add, show 8 + 16 * (2 * rs.length) = 8 + 32 * rs.length by omega]
-    exact hx
-
-/-- `movl %ebx, %eax`: AL is BL. -/
-theorem trunc32_low8 (x : BitVec 64) : (UnOp.apply .trunc .W32 x).toNat % 256 = x.toNat % 256 := by
-  simp only [UnOp.apply, ext, BitVec.toNat_setWidth, toNat_low]
-  show x.toNat % 2 ^ 32 % 2 ^ 64 % 256 = x.toNat % 256
-  omega
-
-end
-
-/-! ## The frame and the invariant -/
+open NativeRustcVmX64.Transcript (Frame frameEnv)
+open NativeRustcVm (EWAt WordAt)
 
 @[expose] public section
 
-/-- The `TState`. -/
-abbrev tA (m0 : MachineData) : BitVec 64 := reg m0 .rdi
-/-- WHIR's state. -/
-abbrev pA (m0 : MachineData) : BitVec 64 := reg m0 .rdx
-/-- The buffer of rounds. -/
-abbrev rA (m0 : MachineData) : BitVec 64 := reg m0 .rcx
-/-- The frame's base. -/
-abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 160
+abbrev fb (m : MachineData) := stackBelow m 96
+abbrev tA (m : MachineData) := reg m .rdi
+abbrev pA (m : MachineData) := reg m .rdx
+abbrev count (m : MachineData) := (reg m .rsi).toNat
+abbrev tailOff (w : WhirStateW) := 32 + 24 * w.alphas.size
+abbrev outA (m : MachineData) := off (fb m) 32
+abbrev claimA (m : MachineData) := off (fb m) 8
+abbrev alphaA (m : MachineData) (w : WhirStateW) := off (pA m) (tailOff w)
 
-/-- What the function may change but its stack: the buffer, the state, the `TState`. -/
-def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange (rA m0) 200 q ∨ InRange (pA m0) stateBytes q ∨ InRange (tA m0) tstateBytes q
-
-/-- Memory changed only in the outputs and the stack. -/
-abbrev Sm (m0 d : MachineData) : Prop :=
-  SameOutside m0.dmem d.dmem (fun q ↦ outs m0 q ∨ InRange (stackBelow m0 foldRoundsStack)
-    foldRoundsStack q)
-
-/-- What `i` rounds leave: `foldRounds i`'s state, rounds and transcript. -/
-abbrev Run (a : NativeRustcVm.Region) (s : TState) (w : WhirStateW) (m0 : MachineData) (i : Nat)
-    (d : Mem 64) : Prop :=
-  ∃ w' rs s', (foldRounds i w).run s = some ((w', rs), s') ∧ rs.size = i ∧
-    w'.alphas.size = w.alphas.size + i ∧ WhirStateAt d (pA m0) w' ∧
-    BufRoundsAt d (rA m0) rs.toList ∧ TStateAt d (tA m0) a s'
-
-/-- **After `i` rounds**, RSP at the frame's offset `o`. -/
-structure Inv (a : NativeRustcVm.Region) (s : TState) (w : WhirStateW) (m0 : MachineData) (i o : Nat)
-    (d : MachineData) : Prop where
-  fr : Frame m0 160 slots o d
-  same : Sm m0 d
-  r12 : reg d .r12 = rA m0
-  r13 : reg d .r13 = reg m0 .rsi
-  r14 : reg d .r14 = pA m0
-  r15 : reg d .r15 = tA m0
-  rbx : (reg d .rbx).toNat % 256 = 1
-  rbp : 0 < i → reg d .rbp = off (fb m0) 48
-  run : Run a s w m0 i d.dmem
-
-/-- `fold_rounds`' postcondition, reached. -/
-abbrev Goal [Labels] (a : NativeRustcVm.Region) (s : TState) (w : WhirStateW) (m0 : MachineData)
-    (st : MachineState) : Prop :=
-  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FoldRoundsPost a s w m0 st.data
+/-- The state with the claim copied into the frame, the alpha count extended, and
+all six native arguments set for the single, plain sumcheck call. -/
+structure HeadAt (m : MachineData) (w : WhirStateW) (d : MachineData) : Prop where
+  frame : Frame m 96 slots 0 d
+  rdi : reg d .rdi = outA m
+  rsi : reg d .rsi = tA m
+  rdx : reg d .rdx = claimA m
+  rcx : reg d .rcx = 3#64
+  r8 : reg d .r8 = alphaA m w
+  r9 : reg d .r9 = reg m .rsi
+  rbx : reg d .rbx = pA m
+  len : WordAt d.dmem (off (pA m) 24) (w.alphas.size + count m).toUInt64
+  claim : EWAt d.dmem (claimA m) w.claim
+  same : SameOutside m.dmem d.dmem (fun q ↦ InRange (fb m) 96 q ∨ InRange (off (pA m) 24) 8 q)
 
 end
 
 public section
 
-theorem stack_eq : foldRoundsStack = 160 + foldRoundStack := rfl
-theorem F_le : 160 ≤ foldRoundsStack := by rw [stack_eq]; omega
-theorem call_le : 160 + foldRoundStack ≤ foldRoundsStack := by rw [stack_eq]
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 160 := by decide
-theorem slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
-theorem slots_112 : ∀ p ∈ slots, 112 ≤ p.1 := by decide
-theorem rb_eq : 8 + roundBytes * roundCap = 200 := rfl
+private abbrev envOf (m : MachineData) (ret : BitVec 64) : Env := frameEnv m m 96 [(pA m, 32)] (ret := ret)
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {m : MachineData} {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW}
 
-theorem inf (hp : Placed code k) {b : List Directive} {j : Nat} (hb : b.IsInfixAt code j)
-    (hne : b ≠ []) : b.IsInfixAt Host.prog (k + j) :=
-  hb.trans hp.1 hne
+private theorem stack_ok (h : FoldRoundsPre a s w m) : StackOk m foldRoundsStack := h.1.1
 
-end
+private theorem state_out (h : FoldRoundsPre a s w m) :
+    OutOk m (tA m) a (pA m) stateBytes foldRoundsStack := h.2.2.2.2.2.1.1
 
-/-! ## The precondition's parts and the context -/
+private theorem state_rep (h : FoldRoundsPre a s w m) : WhirStateAt m.dmem (pA m) w := h.2.2.1
 
-public section
+private theorem alphas_cap (h : FoldRoundsPre a s w m) : w.alphas.size + count m ≤ 30 := h.2.2.2.2.1
 
-section
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData}
+private theorem entry_wf (h : FoldRoundsPre a s w m) (ret : BitVec 64) : (envOf m ret).WF := by
+  have hS := stack_ok h
+  have hp := state_out h
+  have hF : 96 ≤ foldRoundsStack := Nat.le_add_right _ _
+  apply Transcript.frame_wf
+  · exact ⟨Transcript.frame_mapped hS hF, Transcript.frame_noWrap hS hF⟩
+  · intro r hr
+    simp only [List.mem_singleton] at hr
+    subst r
+    exact ⟨fun i hi ↦ hp.1 i (by unfold stateBytes; omega),
+      NativeRustcVm.NoWrap.mono hp.2.1 (by decide : 32 ≤ stateBytes)⟩
+  · refine List.pairwise_pair.mpr ?_
+    have hb := Transcript.apart_frame hp.2.2.2.2.1 hS.1 hF
+    exact (NativeRustcVm.Apart.mono hb le_rfl (Nat.add_le_add_left (by decide : 32 ≤ stateBytes) _)
+      le_rfl le_rfl).symm
 
-theorem pre_S (h : FoldRoundsPre a s w m0) : StackOk m0 foldRoundsStack := h.1.1
-theorem pre_rc (h : FoldRoundsPre a s w m0) : RcAt m0 foldRoundsStack := h.1.2.1
-theorem pre_ro (h : FoldRoundsPre a s w m0) : RodataAt m0 foldRoundsStack := h.1.2.2.1
-theorem pre_tok (h : FoldRoundsPre a s w m0) : TStateOk m0 (tA m0) a foldRoundsStack :=
-  h.1.2.2.2.1
-theorem pre_trt (h : FoldRoundsPre a s w m0) : RodataApart (tA m0) tstateBytes := h.1.2.2.2.2
-theorem pre_ts (h : FoldRoundsPre a s w m0) : TStateAt m0.dmem (tA m0) a s := h.2.1
-theorem pre_ws (h : FoldRoundsPre a s w m0) : WhirStateAt m0.dmem (pA m0) w := h.2.2.1
-theorem pre_n6 (h : FoldRoundsPre a s w m0) : (reg m0 .rsi).toNat ≤ 6 := h.2.2.2.1
-theorem pre_al (h : FoldRoundsPre a s w m0) : w.alphas.size + (reg m0 .rsi).toNat ≤ 30 := h.2.2.2.2.1
-theorem pre_p (h : FoldRoundsPre a s w m0) :
-    OutOk m0 (tA m0) a (pA m0) stateBytes foldRoundsStack := h.2.2.2.2.2.1.1
-theorem pre_pr (h : FoldRoundsPre a s w m0) : RodataApart (pA m0) stateBytes := h.2.2.2.2.2.1.2
-theorem pre_r (h : FoldRoundsPre a s w m0) : OutOk m0 (tA m0) a (rA m0) 200 foldRoundsStack :=
-  h.2.2.2.2.2.2.1.1
-theorem pre_rr (h : FoldRoundsPre a s w m0) : RodataApart (rA m0) 200 := h.2.2.2.2.2.2.1.2
-theorem pre_rp (h : FoldRoundsPre a s w m0) : Apart (rA m0) 200 (pA m0) stateBytes :=
-  h.2.2.2.2.2.2.2.1
+private theorem entry_match (ret : BitVec 64) : Match (envOf m ret) entryS m :=
+  match_ofMachine ⟨rfl, rfl, trivial⟩
+    ⟨Frame.entry.rsp_eval, Transcript.known_ptr rfl rfl, trivial⟩ trivial trivial trivial
 
-theorem ctx (h : FoldRoundsPre a s w m0) :
-    TCtx m0 160 foldRoundsStack (tA m0) a (outs m0) := by
-  have hS := pre_S h
-  have hrc := pre_rc h
-  have htok := pre_tok h
-  have hfp := (pre_ts h).footprint
-  have ho := pre_r h
-  have hp := pre_p h
-  have hfnw := Transcript.frame_noWrap hS F_le
-  have hn : foldRoundsStack ≤ (rspOf m0).toNat := hS.1
-  have hg := h.2.2.2.2.2.2.2.2
-  refine ⟨hS, hrc, htok, hfp, F_le, fun q hq ↦ .inr (.inr hq), ?_, ?_, ?_, ?_, ?_⟩
-  · rintro q (hq | hq | hq) hr
-    · exact not_inRange_of_apart (Transcript.Apart.symm' ho.2.2.2.2.2) hrc.2.1 ho.2.1 hr hq
-    · exact not_inRange_of_apart (Transcript.Apart.symm' hp.2.2.2.2.2) hrc.2.1 hp.2.1 hr hq
-    · exact not_inRange_of_apart (Transcript.Apart.symm' htok.2.2) hrc.2.1 hfp.1.2 hr hq
-  · rintro q (hq | hq | hq) hr
-    · exact not_inRange_of_apart (Transcript.Apart.symm' ho.2.2.2.1) hfp.2.1.2 ho.2.1 hr hq
-    · exact not_inRange_of_apart (Transcript.Apart.symm' hp.2.2.2.1) hfp.2.1.2 hp.2.1 hr hq
-    · exact not_inRange_of_apart (Transcript.Apart.symm' hfp.2.2) hfp.2.1.2 hfp.1.2 hr hq
-  · rintro q (hq | hq | hq) hr
-    · exact not_inRange_of_apart (Transcript.Apart.symm' (Transcript.apart_frame ho.2.2.2.2.1 hn
-        F_le)) hfnw ho.2.1 hr hq
-    · exact not_inRange_of_apart (Transcript.Apart.symm' (Transcript.apart_frame hp.2.2.2.2.1 hn
-        F_le)) hfnw hp.2.1 hr hq
-    · exact not_inRange_of_apart (Transcript.Apart.symm' (Transcript.apart_frame htok.1 hn F_le))
-        hfnw hfp.1.2 hr hq
-  · apply hg.areas
-    intro ar har
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at har
-    rcases har with rfl | rfl | rfl
-    · simp
-    · simp
-    · exact List.mem_append_right _ rc_mem_rodata
-  · intro d hs
-    have hg' := hg.areas (areas' := [(rA m0, 200), (pA m0, stateBytes), (tA m0, tstateBytes)])
-      (by intro ar har; simp only [List.mem_cons, List.not_mem_nil, or_false] at har
-          rcases har with rfl | rfl | rfl <;>
-            simp [rA, pA, tA, roundBytes, roundCap])
-    apply hg'.unchanged hS ?_ ?_ "memcpy" (by simp)
-    · intro ar har
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at har
-      rcases har with rfl | rfl | rfl
-      · exact noWrap_iff.mpr ho.2.1
-      · exact noWrap_iff.mpr hp.2.1
-      · exact noWrap_iff.mpr hfp.1.2
-    · intro q hnot
-      apply hs q
-      intro hq
-      apply hnot
-      rcases hq with (hq | hq | hq) | hq
-      · exact .inr ⟨(rA m0, 200), List.mem_cons_self, hq⟩
-      · exact .inr ⟨(pA m0, stateBytes), List.mem_cons_of_mem _ List.mem_cons_self, hq⟩
-      · exact .inr ⟨(tA m0, tstateBytes),
-          List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩
-      · exact .inl hq
+private theorem load_len (h : FoldRoundsPre a s w m) (ret : BitVec 64) :
+    (envOf m ret).load 1 24 8 = BitVec.ofNat 64 w.alphas.size :=
+  Transcript.load_ofMachine rfl (state_rep h).alphas.2.1
 
-/-- The frame's base as a number. -/
-theorem fb_toNat (h : FoldRoundsPre a s w m0) : (fb m0).toNat = (rspOf m0).toNat - 160 :=
-  stackBelow_toNat (by have := (pre_S h).1; have := F_le; omega)
+private theorem new_count (h : FoldRoundsPre a s w m) (ret : BitVec 64) :
+    newLength.eval (envOf m ret) = BitVec.ofNat 64 (w.alphas.size + count m) := by
+  simp only [newLength, Sym.eval, BinOp.apply, low_W64, ext_W64, load_len h ret,
+    BitVec.ofNat_add]
+  rw [show (envOf m ret).regs .rsi = reg m .rsi from rfl, BitVec.ofNat_toNat]
+  rfl
 
-/-- An area apart from the stack is apart from the frame's `40` bytes at `40`. -/
-theorem out_apart (h : FoldRoundsPre a s w m0) {x : BitVec 64} {n : Nat}
-    (hA : NativeRustcVm.Apart x n (stackBelow m0 foldRoundsStack) (foldRoundsStack + 8)) :
-    NativeRustcVm.Apart (off (fb m0) 40) 40 x n := by
-  show NativeRustcVm.Apart (off (stackBelow m0 160) 40) 40 x n
-  have hS := pre_S h
-  have h1 := Transcript.apart_frame hA hS.1 F_le
-  have hfnw := Transcript.frame_noWrap hS F_le
-  unfold NativeRustcVm.NoWrap at hfnw
-  refine Transcript.Apart.symm' (Transcript.Apart.sub h1 ?_ ?_) <;>
-    rw [toNat_off (by omega)] <;> omega
-
-/-- The rodata items are apart from the outputs. -/
-theorem ro_not_outs (h : FoldRoundsPre a s w m0) (t : NativeRustcVm.Data.Item) {q : BitVec 64}
-    (hq : outs m0 q) : ¬ InRange (rodataAddr t) t.bytes.length q := by
-  have hro := pre_ro h
-  rcases hq with hq | hq | hq
-  · exact NativeRustcVm.Apart.not_inRange (pre_rr h t) (pre_r h).2.1 (hro.noWrap t) hq
-  · exact NativeRustcVm.Apart.not_inRange (pre_pr h t) (pre_p h).2.1 (hro.noWrap t) hq
-  · exact NativeRustcVm.Apart.not_inRange (pre_trt h t) (pre_ts h).footprint.1.2 (hro.noWrap t) hq
-
-/-- The read-only data for `fold_round`. -/
-theorem rodataAt_call (h : FoldRoundsPre a s w m0) {d : MachineData} (hs : Sm m0 d)
-    (hsp : rspOf d = stackBelow m0 160) : RodataAt d foldRoundStack := by
-  have hro := pre_ro h
-  intro t
-  refine ⟨(hro.bytesAt t).of_sameOutside hs fun i hi hq ↦ ?_, hro.noWrap t,
-    Transcript.apart_callee (hro.apart t) hsp (pre_S h).1 call_le⟩
-  have hin : InRange (rodataAddr t) t.bytes.length (rodataAddr t + BitVec.ofNat 64 i) :=
-    NativeRustcVm.inRange_add hi (by have := hro.noWrap t; unfold NativeRustcVm.NoWrap at this; omega)
-  rcases hq with hq | hq
-  · exact ro_not_outs h t hq hin
-  · exact NativeRustcVm.Apart.not_inRange (hro.apart t) (hro.noWrap t) (noWrap_stackBelow (pre_S h))
-      hin (Transcript.inRange_mono hq (by omega))
-
-end
-
-section
-variable [Host] {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData}
-
-/-- **`fold_round`'s precondition** at a call: the frame with RSP at its base, the `i`-th round's
-state and transcript, RDI the output in the frame, RSI the `TState`, RDX the state. -/
-theorem callPre (h : FoldRoundsPre a s w m0) {d : MachineData} {i : Nat} {s1 : TState}
-    {w1 : WhirStateW} (hf : Frame m0 160 slots 0 d) (hs : Sm m0 d) (hi : i < (reg m0 .rsi).toNat)
-    (hal : w1.alphas.size = w.alphas.size + i) (hts : TStateAt d.dmem (tA m0) a s1)
-    (hws : WhirStateAt d.dmem (pA m0) w1) (hdi : reg d .rdi = off (fb m0) 40)
-    (hsi : reg d .rsi = tA m0) (hdx : reg d .rdx = pA m0) : FoldRoundPre a s1 w1 d := by
-  have c := ctx h
-  have hsp : rspOf d = stackBelow m0 160 := by rw [hf.sp, off_zero]
-  have hp := pre_p h
-  have hal' := pre_al h
-  unfold FoldRoundPre
-  rw [hsi, hdx, hdi]
-  refine ⟨⟨c.stackOk hf.kept hsp call_le, c.rcAt hs hsp call_le, rodataAt_call h hs hsp,
-    c.tstateOk hsp call_le, pre_trt h⟩, hts, hws, by unfold stackCap; omega,
-    ⟨⟨Mapped.keeps hp.1 hf.kept, hp.2.1, hp.2.2.1, hp.2.2.2.1,
-      Transcript.apart_callee hp.2.2.2.2.1 hsp c.hN call_le, hp.2.2.2.2.2⟩, pre_pr h⟩,
-    ⟨c.localOk hf.kept hsp call_le (by omega) (by omega),
-      fun t ↦ out_apart h ((pre_ro h).apart t)⟩, out_apart h hp.2.2.2.2.1, ?_⟩
-  have hg := h.2.2.2.2.2.2.2.2
-  have hn := c.hN
-  have h8 := c.h8
-  have hle := call_le
-  have hfb := fb_toNat h
-  have hsb := stackBelow_toNat hn
-  have hd : (stackBelow d foldRoundStack).toNat =
-      (rspOf m0).toNat - 160 - foldRoundStack := by
-    rw [stackBelow_toNat (by
-      rw [hsp]
-      change foldRoundStack ≤ (fb m0).toNat
-      rw [hfb]
-      omega), hsp]
-    change (fb m0).toNat - foldRoundStack = _
-    rw [hfb]
-  apply NativeRustcVmX64.GotAt.callee hg _ _ _ _
-  · intro l hl j hj
-    simp only [List.mem_singleton] at hl
-    subst l
-    exact c.got_keep d hs j hj
-  · rw [hsb, hd]; omega
-  · rw [hsb, hd]; omega
-  · intro ar har
-    rcases List.mem_append.mp har with har | har
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at har
-      rcases har with rfl | rfl | rfl | rfl
-      · exact ⟨(tA m0, tstateBytes), by simp [tA], le_rfl, le_rfl⟩
-      · exact ⟨(a.addr, a.size), by simp, le_rfl, le_rfl⟩
-      · exact ⟨(pA m0, stateBytes), by simp [pA], le_rfl, le_rfl⟩
-      · refine ⟨(stackBelow m0 foldRoundsStack, foldRoundsStack + 8), by simp, ?_, ?_⟩ <;>
-          rw [hsb, toNat_off (by rw [hfb]; omega), hfb] <;> omega
-    · exact ⟨ar, by simp [har], le_rfl, le_rfl⟩
+private theorem slots_address (h : FoldRoundsPre a s w m) (ret : BitVec 64) :
+    alphaSlots.eval (envOf m ret) = alphaA m w := by
+  simp only [alphaSlots, Sym.eval, BinOp.apply, low_W64, ext_W64, load_len h ret]
+  change pA m + 32#64 + ((BitVec.ofNat 64 w.alphas.size + BitVec.ofNat 64 w.alphas.size * 2#64) * 8#64) = _
+  rw [← BitVec.ofNat_mul, ← BitVec.ofNat_add, ← BitVec.ofNat_mul, BitVec.add_assoc, ← BitVec.ofNat_add]
+  congr 2
+  unfold tailOff
+  omega
 
 omit [Host] in
-/-- The changes in the outputs and the stack, as `ChangesIn`. -/
-theorem changes {d : MachineData} (hs : Sm m0 d) :
-    ChangesIn m0 d foldRoundsStack
-      [⟨rA m0, 8 + roundBytes * roundCap⟩, ⟨pA m0, stateBytes⟩, ⟨tA m0, tstateBytes⟩] := by
-  intro q hq
-  refine hs q fun h ↦ hq ?_
-  rcases h with (h | h | h) | h
-  · exact .inl ⟨_, List.mem_cons_self .., h⟩
-  · exact .inl ⟨_, List.mem_cons_of_mem _ (List.mem_cons_self ..), h⟩
-  · exact .inl ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)), h⟩
-  · exact .inr h
+private theorem wrote_eq {S : SState} {r o : Nat} {v : Sym} (hw : wroteWord S r o v = true) :
+    ∀ i < 8, findWrite r (o + i) S.mem = some (v, i) := by
+  simp only [wroteWord, List.all_eq_true, List.mem_range, beq_iff_eq] at hw
+  exact hw
 
-end
+private theorem copied_word (h : FoldRoundsPre a s w m) {ret : BitVec 64} {d : MachineData}
+    (hm : Match (envOf m ret) (after b3 s1) d) {i : Nat} (hi : i < 3) :
+    WordAt d.dmem (off (fb m) (8 + 8 * i))
+      ([w.claim.c0, w.claim.c1, w.claim.c2][i]'(by simpa using hi)) := by
+  have hw := head_ok
+  simp only [headOk, Bool.and_eq_true] at hw
+  have hws := hw.1.1.2
+  rw [List.all_eq_true] at hws
+  have hf := Transcript.wordAt_write hm (r := 0) rfl (by omega) (wrote_eq (hws i (List.mem_range.mpr hi)))
+  have he := (NativeRustcVm.ewAt_iff.mp (state_rep h).claim)
+  have hload : ∀ i (hi : i < 3), (envOf m ret).load 1 (8 * i) 8 =
+        ([w.claim.c0, w.claim.c1, w.claim.c2][i]'(by simpa using hi)).toBitVec := by
+    intro j hj
+    interval_cases j
+    · exact Transcript.load_ofMachine rfl (by simpa using he.1)
+    · exact Transcript.load_ofMachine rfl he.2.1
+    · exact Transcript.load_ofMachine rfl he.2.2
+  simpa only [Sym.eval, hload i hi, UInt64.ofBitVec_toBitVec] using hf
+
+private theorem head_at (h : FoldRoundsPre a s w m) {ret : BitVec 64} {d : MachineData}
+    (hm : Match (envOf m ret) (after b3 s1) d) : HeadAt m w d := by
+  have hwf := entry_wf h ret
+  have hk := head_ok
+  simp only [headOk, Bool.and_eq_true, beq_iff_eq] at hk
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hd, hs⟩, hx⟩, hc⟩, h9⟩, _⟩, hb⟩, _⟩, _⟩, hl⟩, hstores⟩ := hk
+  refine ⟨Frame.of_prologue Frame.entry hwf hm head_prologue (by decide) (by decide),
+    hm.regs .rdi _ hd, hm.regs .rsi _ hs, hm.regs .rdx _ hx, hm.regs .rcx _ hc,
+    (hm.regs .r8 _ head_alpha_slots).trans (slots_address h ret), hm.regs .r9 _ h9,
+    (hm.regs .rbx _ hb).trans (Transcript.eval_ptr rfl), ?_, ?_, ?_⟩
+  · have hn := Transcript.wordAt_write hm (r := 1) rfl (by decide) (wrote_eq hl)
+    simpa only [new_count h ret, show ∀ n : Nat, UInt64.ofBitVec (BitVec.ofNat 64 n) = n.toUInt64
+      from fun _ ↦ rfl] using hn
+  · rw [NativeRustcVm.ewAt_iff]
+    exact ⟨copied_word h hm (i := 0) (by decide),
+      by simpa [off_off] using copied_word h hm (i := 1) (by decide),
+      by simpa [off_off] using copied_word h hm (i := 2) (by decide)⟩
+  · intro q hq
+    apply hm.get?_mem0 hwf
+    intro hwr
+    obtain ⟨z, hz, b, sz, hb, j, hj, hj', rfl⟩ := Transcript.written_off hwf hwr
+    rw [List.all_eq_true] at hstores
+    have hz' := hstores z hz
+    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hz'
+    apply hq
+    rcases hz' with ⟨hr, hend⟩ | ⟨hr, hlo, hend⟩
+    · rw [hr] at hb
+      cases hb
+      exact .inl (inRange_off_self (by omega) (by decide))
+    · rw [hr] at hb
+      cases hb
+      refine .inr ?_
+      rw [show j = 24 + (j - 24) by omega, ← off_off]
+      exact inRange_off_self (by omega) (by decide)
+
+/-- The bounded resize does not reject: the machine reaches the call to the actual
+plain sumcheck with the current claim and the appended alpha slice. -/
+theorem enter (hp : Placed code k) (h : FoldRoundsPre a s w m) :
+    Eventually (step1 Host.exe) (fun st ↦
+      st.pc = Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel ∧
+      retOf st.data = Host.addrOf (k + b4Offset) ∧ HeadAt m w st.data)
+      ⟨m, Labels.label entryLabel⟩ := by
+  let r := (Host.addrOf (k + b3Offset + b3.length)).toBitVec
+  have hwf := entry_wf h r
+  rw [hp.label entry_at]
+  refine exec_then (Transcript.infix_of b0_in_code (by decide) hp) run_b0 hwf
+    (by intro l hh; cases hh) (entry_match r) fun st0 hm0 pc0 ↦ ?_
+  simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64] at pc0
+  have hn := alphas_cap h
+  have hv : (envOf m r).load 1 24 8 + (envOf m r).regs .rsi =
+      BitVec.ofNat 64 (w.alphas.size + count m) := new_count h r
+  have hNat : (BitVec.ofNat 64 (w.alphas.size + count m)).toNat = w.alphas.size + count m := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have hgt : ¬ (BitVec.ofNat 64 (w.alphas.size + count m)).toNat > 30 := by omega
+  have hb (x : BitVec 64) : (!x.ult 30#64 && !(x == 30#64)) = decide (30 < x.toNat) := by
+    change (!decide (x.toNat < 30) && !(x == 30#64)) = _
+    by_cases hlt : x.toNat < 30
+    · simp [hlt, show ¬30 < x.toNat by omega]
+    · by_cases he : x = 30#64
+      · simp [he]
+      · have : x.toNat ≠ 30 := fun h ↦ he (BitVec.eq_of_toNat_eq h)
+        simp [hlt, beq_eq_false_iff_ne.mpr he, show 30 < x.toNat by omega]
+  rw [hv, hb, decide_eq_false hgt] at pc0
+  simp only [Bool.false_eq_true, ↓reduceIte] at pc0
+  refine exec_at (Transcript.infix_of b1_in_code (by decide) hp) (exec_after run_b0 run_b1)
+    hwf (by intro l hh; cases hh) pc0 hm0 fun st1 hm1 pc1 ↦ ?_
+  simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
+    BitVec.ult_eq_decide] at pc1
+  rw [hv, hNat, load_len h r, BitVec.toNat_ofNat] at pc1
+  have hlen : w.alphas.size % 2 ^ 64 = w.alphas.size := Nat.mod_eq_of_lt (by omega)
+  simp only [hlen, show ¬ w.alphas.size + count m < w.alphas.size by omega,
+    decide_false, Bool.not_false, ↓reduceIte, hp.label label_4_at] at pc1
+  refine exec_at (Transcript.infix_of b3_in_code (by decide) hp) (exec_after run_b1 run_b3)
+    hwf (fun _ _ ↦ rfl) pc1 hm1 fun st3 hm3 pc3 ↦ .done _ ?_
+  exact ⟨pc3.1, pc3.2.trans (by rw [Nat.add_assoc, b3_next]),
+    head_at h (after_eq run_b3 ▸ hm3)⟩
 
 end
 

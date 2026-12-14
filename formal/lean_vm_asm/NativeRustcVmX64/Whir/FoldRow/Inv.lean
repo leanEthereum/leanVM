@@ -1,165 +1,160 @@
 module
 
 public import NativeRustcVmX64.Whir.FoldRow.Exec
-public import NativeRustcVmX64.Whir.SubspaceAtTable.Leaf
 public import NativeRustcVm.Whir.MathFold
-
-/-!
-# `fold_row`'s loop invariants (x86-64)
-
-The lanes at RDI (`aOf`) after `r` rounds are `foldMem` of the entry's (`lanesOf`, `LanesAt`);
-the frame from `fbOf` spills `x` at 32, the rounds' end at 24 (`Base`), the round's pointer at 40,
-the size left at 8, the factor's limb `c0` at 16 (`c1` in R15).
-- `RInv r` at a round's head (`b3`); `TInv r i` at the turn's head (`b7`): turn `i` of round
-  `r`; `EInv r` after round `r` (`b2`); `Done` after the rounds (`b10`).
--/
+public import NativeRustcVmX64.Arrays.Common
 
 namespace NativeRustcVmX64.Whir.FoldRow
 
-open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Whir NativeRustcVmX64.Whir.Leaf
-open NativeRustcVm (Region WordAt WordsAt EWAt ewOf)
+open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Whir
+open NativeRustcVm (Region WordAt EWAt ewOf)
+open NativeRustcVmX64.Arrays (load_word)
+open NativeRustcVmX64.Field (frameEnv)
 
 @[expose] public section
 
-/-- The frame's base. -/
-def fbOf (m0 : MachineData) : BitVec 64 := stackBelow m0 96
-/-- The lanes. -/
-def aOf (m0 : MachineData) : BitVec 64 := reg m0 .rdi
-/-- `n`. -/
-def nOf (m0 : MachineData) : Nat := (reg m0 .rsi).toNat
-/-- `x`. -/
-def xOf (m0 : MachineData) : UInt64 := .ofBitVec (reg m0 .rdx)
-/-- The rounds' pointer. -/
-def rpOf (m0 : MachineData) : BitVec 64 := reg m0 .rcx
-/-- The rounds' count. -/
-def rnOf (m0 : MachineData) : Nat := (reg m0 .r8).toNat
-/-- The rounds. -/
-def roundsAr (m0 : MachineData) : Array FoldRoundW := (roundsOf m0.dmem (rpOf m0) (rnOf m0)).toArray
-/-- The entry's lanes. -/
-def v0 (m0 : MachineData) (j : Nat) : EW := ewOf m0.dmem (aOf m0 + BitVec.ofNat 64 (16 * j))
-/-- The lanes after `r` rounds. -/
-def lanesAt (m0 : MachineData) (r : Nat) : Nat → EW := foldMem (xOf m0) (roundsAr m0) (nOf m0) (v0 m0) r
-/-- Round `r`. -/
-def rdOf (m0 : MachineData) (r : Nat) : FoldRoundW := (roundsAr m0).getD r default
-/-- Round `r`'s factor. -/
-def facOf (m0 : MachineData) (r : Nat) : EW := foldFactor (xOf m0) (rdOf m0 r)
-/-- The output. -/
-def outsOf (m0 : MachineData) : List Region := [⟨aOf m0, lanesBytes⟩]
+abbrev fb (m : MachineData) := stackBelow m frameBytes
+abbrev o (m : MachineData) := reg m .rdi
+abbrev a (m : MachineData) := reg m .rsi
+abbrev n (m : MachineData) := (reg m .rdx).toNat
+abbrev p (m : MachineData) := reg m .rcx
+abbrev rn (m : MachineData) := (reg m .r8).toNat
+abbrev alphas (m : MachineData) := slice m (p m) (reg m .r8)
+abbrev lane (m : MachineData) (i : Nat) := a m + BitVec.ofNat 64 (24 * i)
+abbrev challenge (m : MachineData) (r : Nat) := p m + BitVec.ofNat 64 (24 * r)
+abbrev count (m : MachineData) (r : Nat) := n m >>> r
+abbrev initial (m : MachineData) (i : Nat) := ewOf m.dmem (lane m i)
+abbrev lanes (m : MachineData) (r : Nat) := foldMem (alphas m) (n m) (initial m) r
+abbrev alpha (m : MachineData) (r : Nat) := (alphas m).getD r default
 
-/-- The 64 lanes in memory. -/
-def LanesAt (m0 : MachineData) (d : DataMem) (f : Nat → EW) : Prop :=
-  ∀ j < 64, EWAt d (aOf m0 + BitVec.ofNat 64 (16 * j)) (f j)
+def LanesAt (m : MachineData) (d : DataMem) (f : Nat → EW) : Prop :=
+  ∀ i < laneCap, EWAt d (lane m i) (f i)
 
-/-- A body of `fold_row`. -/
-abbrev Fr (m0 st : MachineData) : Prop := Frame m0 96 foldRowStack slots (outsOf m0) st
+abbrev outs (m : MachineData) : List Region := [⟨o m, 24⟩, ⟨a m, lanesBytes⟩]
+abbrev Fr (m st : MachineData) := Frame m frameBytes foldRowStack slots (outs m) st
+abbrev Local (m st : MachineData) (i : Nat) (w : BitVec 64) :=
+  WordAt st.dmem (fb m + BitVec.ofNat 64 i) (.ofBitVec w)
 
-/-- What every state of the loops has. -/
-structure Base (m0 st : MachineData) : Prop where
-  fr : Fr m0 st
-  x : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 32) (xOf m0)
-  ed : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 24)
-    (.ofBitVec (rpOf m0 + BitVec.ofNat 64 (32 * rnOf m0)))
-  r14 : reg st .r14 = aOf m0
+structure Inputs (m : MachineData) : Prop where
+  stk : StackOk m foldRowStack
+  out : WhirIn m (o m) 24 foldRowStack
+  vec : WhirIn m (a m) lanesBytes foldRowStack
+  point : WhirIn m (p m) (24 * rn m) foldRowStack
+  vp : Apart (a m) lanesBytes (p m) (24 * rn m)
+  ov : Apart (o m) 24 (a m) lanesBytes
+  op : Apart (o m) 24 (p m) (24 * rn m)
+  rounds : rn m ≤ roundCap
+  active : n m ≤ laneCap
 
-/-- A round's head. -/
-structure RInv (m0 : MachineData) (r : Nat) (st : MachineData) : Prop where
-  base : Base m0 st
-  hr : r < rnOf m0
-  rcx : reg st .rcx = rpOf m0 + BitVec.ofNat 64 (32 * r)
-  r12 : reg st .r12 = BitVec.ofNat 64 (nOf m0 >>> r)
-  lanes : LanesAt m0 st.dmem (lanesAt m0 r)
+theorem inputs {m : MachineData} (h : FoldRowPre m) : Inputs m := by
+  obtain ⟨s, o, v, p, vp, ov, op, hr, hn⟩ := h
+  exact ⟨s, o, v, p, vp, ov, op, hr, hn⟩
 
-/-- A turn's head. -/
-structure TInv (m0 : MachineData) (r i : Nat) (st : MachineData) : Prop where
-  base : Base m0 st
-  hr : r < rnOf m0
-  rd : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 40) (.ofBitVec (rpOf m0 + BitVec.ofNat 64 (32 * r)))
-  f0 : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 16) (facOf m0 r).c0
-  f1 : reg st .r15 = (facOf m0 r).c1.toBitVec
-  half : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 8) (.ofBitVec (BitVec.ofNat 64 (nOf m0 >>> (r + 1))))
-  hi : i < nOf m0 >>> (r + 1)
-  rbx : reg st .rbx = BitVec.ofNat 64 (16 * (nOf m0 >>> (r + 1)))
-  r13 : reg st .r13 = BitVec.ofNat 64 (16 * i)
-  lanes : LanesAt m0 st.dmem (foldPart (xOf m0) (rdOf m0 r) i (lanesAt m0 r))
+structure Body (m st : MachineData) : Prop where
+  fr : Fr m st
+  out : Local m st 8 (o m)
+  vec : Local m st 16 (a m)
 
-/-- After round `r`. -/
-structure EInv (m0 : MachineData) (r : Nat) (st : MachineData) : Prop where
-  base : Base m0 st
-  hr : r < rnOf m0
-  rd : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 40) (.ofBitVec (rpOf m0 + BitVec.ofNat 64 (32 * r)))
-  half : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 8) (.ofBitVec (BitVec.ofNat 64 (nOf m0 >>> (r + 1))))
-  lanes : LanesAt m0 st.dmem (lanesAt m0 (r + 1))
+structure RBase (m st : MachineData) : Prop extends Body m st where
+  last : Local m st 24 (challenge m (rn m))
+  vecReg : reg st .r14 = a m
 
-/-- After the rounds. -/
-structure Done (m0 : MachineData) (st : MachineData) : Prop where
-  fr : Fr m0 st
-  r14 : reg st .r14 = aOf m0
-  r12 : reg st .r12 = BitVec.ofNat 64 (nOf m0 >>> rnOf m0)
-  lanes : LanesAt m0 st.dmem (lanesAt m0 (rnOf m0))
+structure RInv (m : MachineData) (r : Nat) (st : MachineData) : Prop extends RBase m st where
+  hr : r < rn m
+  cursor : reg st .r9 = challenge m r
+  active : reg st .rdx = BitVec.ofNat 64 (count m r)
+  vecAt : LanesAt m st.dmem (lanes m r)
+
+structure TRegs (m : MachineData) (r i : Nat) (st : MachineData) : Prop extends RBase m st where
+  hr : r < rn m
+  hi : i < count m (r + 1)
+  cursor : reg st .r9 = challenge m r
+  active : reg st .rdx = BitVec.ofNat 64 (count m (r + 1))
+  index : reg st .r13 = BitVec.ofNat 64 i
+  laneOff : reg st .rbx = BitVec.ofNat 64 (16 + 24 * i)
+  savedCursor : Local m st 32 (challenge m r)
+  savedActive : Local m st 40 (BitVec.ofNat 64 (count m (r + 1)))
+
+structure TInv (m : MachineData) (r i : Nat) (st : MachineData) : Prop extends TRegs m r i st where
+  vecAt : LanesAt m st.dmem (foldPart (alpha m r) i (lanes m r))
+
+structure Done (m st : MachineData) : Prop extends Body m st where
+  active : reg st .rdx = BitVec.ofNat 64 (count m (rn m))
+  vecAt : LanesAt m st.dmem (lanes m (rn m))
 
 end
 
 public section
 
-theorem stack_le : 96 ≤ foldRowStack ∧ 96 + kmulStack ≤ foldRowStack ∧
-    96 + ewMulStack ≤ foldRowStack := by decide
+theorem frame_le : frameBytes ≤ foldRowStack := by decide
+theorem callee_le : frameBytes + ewMulStack ≤ foldRowStack := le_rfl
 
-theorem roundsAr_size (m0 : MachineData) : (roundsAr m0).size = rnOf m0 := by
-  simp [roundsAr, roundsOf]
+theorem Inputs.outputs {m : MachineData} (h : Inputs m) :
+    ∀ x ∈ outs m, OffStack m x.addr x.size foldRowStack ∧ NoWrap x.addr x.size := by
+  intro x hx
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+  rcases hx with rfl | rfl
+  · exact ⟨h.out.2, h.out.1.2⟩
+  · exact ⟨h.vec.2, h.vec.1.2⟩
 
-theorem rdOf_eq (m0 : MachineData) {r : Nat} (hr : r < rnOf m0) :
-    rdOf m0 r = ⟨ewOf m0.dmem (rpOf m0 + BitVec.ofNat 64 (32 * r)),
-      ewOf m0.dmem (rpOf m0 + BitVec.ofNat 64 (32 * r + 16))⟩ := by
-  simp [rdOf, roundsAr, roundsOf, hr]
+theorem alpha_at {m : MachineData} {r : Nat} (hr : r < rn m) :
+    alpha m r = ewOf m.dmem (challenge m r) := by
+  simp [slice, NativeRustcVm.ewsOf, hr]
 
-theorem lanesAt_succ (m0 : MachineData) (r : Nat) :
-    lanesAt m0 (r + 1) = foldPart (xOf m0) (rdOf m0 r) (nOf m0 >>> (r + 1)) (lanesAt m0 r) := rfl
+theorem Local.load {m st : MachineData} {i : Nat} {w : BitVec 64}
+    (h : Local m st i w) {rs : List (BitVec 64 × Nat)} {x : Nat → BitVec 64} {ret : BitVec 64} :
+    (Env.ofMachine st ((fb m, 152) :: rs) x ret).load 0 i 8 = w := by
+  rw [load_word (show WordAt st.dmem ((fb m) + BitVec.ofNat 64 i) (.ofBitVec w) from h),
+    UInt64.toBitVec_ofBitVec]
 
-/-- **The result**: lane `0` after the rounds, `0` once no lane is left. -/
-theorem foldRow_eq' (m0 : MachineData) (hR : rnOf m0 ≤ 6) (hn : nOf m0 ≤ laneCap) :
-    foldRow (ewSlice m0 (reg m0 .rdi) (reg m0 .rsi).toNat) (.ofBitVec (reg m0 .rdx))
-      (roundsOf m0.dmem (reg m0 .rcx) (reg m0 .r8).toNat).toArray =
-      if nOf m0 >>> rnOf m0 = 0 then 0 else lanesAt m0 (rnOf m0) 0 := by
-  have := foldRow_eq (xOf m0) (roundsAr m0) (nOf m0) (v0 m0)
-    (ewSlice m0 (reg m0 .rdi) (reg m0 .rsi).toNat)
-    (by unfold nOf laneCap at hn; simp [ewSlice, nOf]; omega) (fun j hj ↦ by simp [ewSlice, v0, aOf])
-    (by rw [roundsAr_size]; exact hR)
-  rw [roundsAr_size] at this
-  exact this
+theorem count_le {m : MachineData} (h : Inputs m) (r : Nat) : count m r ≤ 64 :=
+  (Nat.shiftRight_le _ _).trans h.active
 
-/-- Lanes after a store of lane `i`. -/
-theorem lanesAt_update {m0 : MachineData} {d d' : DataMem} {f : Nat → EW} {i : Nat} {v : EW}
-    (hf : LanesAt m0 d f) (hi : i < 64) (hnw : NoWrap (aOf m0) lanesBytes)
-    (hv : EWAt d' (aOf m0 + BitVec.ofNat 64 (16 * i)) v)
-    (hs : SameOutside d d' (InRange (aOf m0 + BitVec.ofNat 64 (16 * i)) 16)) :
-    LanesAt m0 d' (Function.update f i v) := by
+theorem half_le {m : MachineData} (h : Inputs m) (r : Nat) : count m (r + 1) ≤ 32 := by
+  change n m >>> (r + 1) ≤ 32
+  rw [shiftRight_succ']
+  have hr : n m >>> r ≤ 64 := count_le h r
+  omega
+
+theorem lanes_succ {m : MachineData} (h : Inputs m) (r : Nat) :
+    lanes m (r + 1) = foldPart (alpha m r) (count m (r + 1)) (lanes m r) := by
+  rw [show lanes m (r + 1) = foldPart (alpha m r) (min (n m) 64 >>> (r + 1)) (lanes m r) from rfl,
+    Nat.min_eq_left (show n m ≤ 64 from h.active)]
+
+theorem result_eq {m : MachineData} (h : Inputs m) :
+    foldRow (ewSlice m (a m) (n m)) (alphas m) =
+      if count m (rn m) = 0 then 0 else lanes m (rn m) 0 := by
+  have hn : n m ≤ 64 := h.active
+  have ha : (alphas m).size = rn m := by simp [slice, NativeRustcVm.ewsOf]
+  rw [foldRow_eq (alphas m) (n m) (initial m) _ (by
+    simp [ewSlice, NativeRustcVm.ewsOf, hn]) (fun i hi ↦ by
+    simp [ewSlice, NativeRustcVm.ewsOf]), ha, Nat.min_eq_left hn]
+
+theorem LanesAt.congr {m : MachineData} {d d' : DataMem} {f : Nat → EW}
+    (hf : LanesAt m d f) (h : ∀ i < lanesBytes,
+      d'.get? (a m + BitVec.ofNat 64 i) = d.get? (a m + BitVec.ofNat 64 i)) : LanesAt m d' f := by
+  intro i hi j hj
+  rw [NativeRustcVm.length_ewBytes] at hj
+  rw [show lane m i + BitVec.ofNat 64 j = a m + BitVec.ofNat 64 (24 * i + j) from addr_add _ _ _, h]
+  · rw [← addr_add]; exact hf i hi j (by rw [NativeRustcVm.length_ewBytes]; exact hj)
+  · change i < 64 at hi; change _ < 1536; omega
+
+theorem LanesAt.update {m : MachineData} {d d' : DataMem} {f : Nat → EW} {i : Nat} {v : EW}
+    (hf : LanesAt m d f) (h : Inputs m) (hi : i < laneCap) (hv : EWAt d' (lane m i) v)
+    (hs : SameOutside d d' (InRange (lane m i) 24)) : LanesAt m d' (Function.update f i v) := by
   intro j hj
   by_cases hji : j = i
-  · subst hji; rw [Function.update_self]; exact hv
+  · subst j; simpa using hv
   · rw [Function.update_of_ne hji]
-    have hlb : lanesBytes = 1024 := rfl
-    unfold NoWrap at hnw
-    rw [hlb] at hnw
+    have hn := h.vec.1.2
+    change NoWrap (a m) 1536 at hn
+    change i < 64 at hi; change j < 64 at hj
     refine NativeRustcVm.BytesAt.of_sameOutside_apart (hf j hj) hs ?_ ?_ ?_
-    rotate_left
-    · unfold NativeRustcVm.NoWrap
-      rw [NativeRustcVm.length_ewBytes, toNat_add_ofNat _ _ (by omega)]; omega
-    · unfold NativeRustcVm.NoWrap
-      rw [toNat_add_ofNat _ _ (by omega)]; omega
-    rw [NativeRustcVm.length_ewBytes]
-    unfold NativeRustcVm.Apart
-    rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
-    omega
-
-/-- Lanes kept by a change apart from them. -/
-theorem lanesAt_keep {m0 : MachineData} {d d' : DataMem} {f : Nat → EW} {R : BitVec 64 → Prop}
-    (hf : LanesAt m0 d f) (hs : SameOutside d d' R)
-    (hR : ∀ j < 1024, ¬R (aOf m0 + BitVec.ofNat 64 j)) : LanesAt m0 d' f := fun j hj ↦
-  NativeRustcVm.BytesAt.of_sameOutside (hf j hj) hs fun i hi ↦ by
-    rw [NativeRustcVm.length_ewBytes] at hi
-    rw [addr_add]
-    exact hR _ (by omega)
+    · rw [NativeRustcVm.length_ewBytes]; unfold NativeRustcVm.Apart
+      rw [toNat_add_ofNat _ _ (by unfold NoWrap at hn; omega),
+        toNat_add_ofNat _ _ (by unfold NoWrap at hn; omega)]; omega
+    · rw [NativeRustcVm.length_ewBytes]; exact NativeRustcVm.NoWrap.sub hn (by omega)
+    · exact NativeRustcVm.NoWrap.sub hn (by omega)
 
 end
-
 end NativeRustcVmX64.Whir.FoldRow

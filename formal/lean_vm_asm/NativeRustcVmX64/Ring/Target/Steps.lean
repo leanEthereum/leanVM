@@ -1,212 +1,185 @@
 module
 
-public import NativeRustcVmX64.Ring.Target.Basic
-public import NativeRustcVmX64.Ring.Stack
+public import NativeRustcVmX64.Ring.Target.Values
 
-/-!
-# `ring_target`: a block and its call, with an invariant (x86-64)
-
-`At`: before the block at `off`, the template `T` with the values `vals` in the layout `rs`, and an
-invariant `I` of the machine state. `cstep`: a block ending in a call whose callee changes only its
-stack, the invariant kept (`hI`). The images' copy at the frame's offset `1280` is kept by a block
-writing below it and a callee below the frame (`cAt_call`). A callee's results (`sq_res`, `mul_res`,
-`poly_res`).
--/
-
+/-! Read back the live symbolic words after an actual callee writes its field results. -/
 namespace NativeRustcVmX64.Ring.Target
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeVm.Model NativeRustcVm.Ring
-open NativeRustcVmX64.Vm.RingTarget
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript LeafFrame
+open NativeRustcVm.Transcript (off off_add off_off off_zero)
+open NativeRustcVm (EWAt WordAt)
+open NativeVm.Model
 
 @[expose] public section
 
-variable [Host]
+abbrev Writes (m0 : MachineData) (j : Nat) (q : BitVec 64) :=
+  InRange (loc m0 (outputOffset j)) 24 q ∨ ∃ o, secondOutput j = some o ∧ InRange (loc m0 o) 24 q
 
-/-- Before the block at `off`. -/
-def At (m0 : MachineData) (k off : Nat) (rs : List (BitVec 64 × Nat)) (T : SState)
-    (vals : Nat → BitVec 64) (I : MachineData → Prop) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + off) ∧ Bnd m0 2352 NT rs noWr T vals st.data ∧ I st.data
-
-/-- The images' copy, `64` elements at the frame's offset `1280`. -/
-def CAt (m0 : MachineData) (d : MachineData) : Prop :=
-  NativeRustcVm.EWsAt d.dmem (stackBelow m0 2352 + BitVec.ofNat 64 1280) (imgs m0).toList
-
-/-- A block's writes miss the frame's bytes from `lo` to `hi`. -/
-def missOk (lo hi : Nat) (S : SState) : Bool :=
-  S.mem.all fun w ↦ w.r == 0 && (decide (w.off + w.n ≤ lo) || decide (hi ≤ w.off))
+structure CalleeResult (m0 : MachineData) (j C : Nat) (m m' : MachineData) : Prop where
+  out : EWAt m'.dmem (loc m0 (outputOffset j)) (result m0 j)
+  other : ∀ o, secondOutput j = some o → EWAt m'.dmem (loc m0 o) (result m0 j)
+  same : SameOutside m.dmem m'.dmem (fun q ↦ Writes m0 j q ∨ StackWrites m C q)
+  saved : Saved m m'
 
 end
 
 public section
 
-variable {m0 : MachineData}
-
-theorem imgs_size : (imgs m0).size = 64 := by
-  simp [imgs, sl, arr, coeffCount]
-
-/-- A byte of the frame between `lo` and `hi` no write covers. -/
-theorem not_written_mid [Labels] {rs : List (BitVec 64 × Nat)} {m : MachineData}
-    {vals : Nat → BitVec 64} {ret : BitVec 64} (g : NativeRustcVmX64.Field.Geo m0 2352 NT)
-    {S : SState} {lo hi : Nat} (hS : missOk lo hi S = true) {j : Nat} (h1 : lo ≤ j) (h2 : j < hi)
-    (hhi : hi ≤ 2360) :
-    ¬Written (envS m0 m 2352 rs vals ret) S (stackBelow m0 2352 + BitVec.ofNat 64 j) := by
-  rintro ⟨w, hw, b, sz, hb, hw1, hw2⟩
-  simp only [missOk, List.all_eq_true, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true,
-    decide_eq_true_eq] at hS
-  obtain ⟨hr, hok⟩ := hS w hw
-  rw [hr] at hb
-  simp only [Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq,
-    Prod.mk.injEq] at hb
-  obtain ⟨rfl, rfl⟩ := hb
-  rw [g.addr (by omega)] at hw1 hw2
-  rw [g.base] at hw1 hw2
-  omega
-
-/-- **The copy kept** through a block writing below it and a callee below the frame. -/
-theorem cAt_call [Labels] {rs : List (BitVec 64 × Nat)} {m mc m' : MachineData}
-    {vals : Nat → BitVec 64} {ret : BitVec 64} (g : NativeRustcVmX64.Field.Geo m0 2352 NT)
-    {S : SState} (hwf : (envS m0 m 2352 rs vals ret).WF) (hS : missOk 1280 2304 S = true)
-    (hm : Match (envS m0 m 2352 rs vals ret) S mc) (hC : CAt m0 m) {n : Nat}
-    (hsp : rspOf mc = stackBelow m0 2352) (hn : 2352 + n ≤ NT)
-    (hq : SameOutside mc.dmem m'.dmem (InRange (stackBelow mc n) n)) : CAt m0 m' := by
-  refine NativeRustcVm.BytesAt.of_sameOutside hC (R := fun q ↦ ?_) ?_ ?_
-  · exact InRange (stackBelow mc n) n q ∨ Written (envS m0 m 2352 rs vals ret) S q
-  · intro q hq'
-    rw [hq q fun h ↦ hq' (.inl h)]
-    exact hm.get?_mem0 hwf fun h ↦ hq' (.inr h)
-  · intro i hi hR
-    rw [NativeRustcVm.length_ewsBytes, Array.length_toList, imgs_size] at hi
-    rw [NativeRustcVm.addr_add] at hR
-    rcases hR with hR | hR
-    · exact not_callee g.ok hsp hn (j := 1280 + i) (by omega) hR
-    · exact not_written_mid g hS (j := 1280 + i) (by omega) (by omega) (by omega) hR
-
-/-- **Frame bytes kept** through a block writing outside them. -/
-theorem bytes_block [Labels] {rs : List (BitVec 64 × Nat)} {m mc : MachineData}
-    {vals : Nat → BitVec 64} {ret : BitVec 64} (g : NativeRustcVmX64.Field.Geo m0 2352 NT)
-    {S : SState} (hwf : (envS m0 m 2352 rs vals ret).WF) {lo hi : Nat}
-    (hS : missOk lo hi S = true) (hhi : hi ≤ 2360)
-    (hm : Match (envS m0 m 2352 rs vals ret) S mc) {a : Nat} {bs : List UInt8}
-    (hb : NativeRustcVm.BytesAt m.dmem (stackBelow m0 2352 + BitVec.ofNat 64 a) bs)
-    (hlo : lo ≤ a) (hlen : a + bs.length ≤ hi) :
-    NativeRustcVm.BytesAt mc.dmem (stackBelow m0 2352 + BitVec.ofNat 64 a) bs :=
-  NativeRustcVm.BytesAt.of_sameOutside hb (R := Written (envS m0 m 2352 rs vals ret) S)
-    (fun q hq ↦ hm.get?_mem0 hwf hq) fun i hi hR ↦ by
-      rw [NativeRustcVm.addr_add] at hR
-      exact not_written_mid g hS (j := a + i) (by omega) (by omega) hhi hR
-
-/-- **Frame bytes kept** by a callee below the frame. -/
-theorem bytes_callee {mc m' : MachineData} (g : NativeRustcVmX64.Field.Geo m0 2352 NT) {lo : Nat}
-    {bs : List UInt8}
-    (hb : NativeRustcVm.BytesAt mc.dmem (stackBelow m0 2352 + BitVec.ofNat 64 lo) bs)
-    (hlen : lo + bs.length ≤ 2360) {n : Nat} (hsp : rspOf mc = stackBelow m0 2352)
-    (hn : 2352 + n ≤ NT) (hq : SameOutside mc.dmem m'.dmem (InRange (stackBelow mc n) n)) :
-    NativeRustcVm.BytesAt m'.dmem (stackBelow m0 2352 + BitVec.ofNat 64 lo) bs :=
-  NativeRustcVm.BytesAt.of_sameOutside hb hq fun i hi hR ↦ by
-    rw [NativeRustcVm.addr_add] at hR
-    exact not_callee g.ok hsp hn (j := lo + i) (by omega) hR
-
-/-! ## A callee's results -/
-
-section
-variable [Labels] {env : Env} {S' : SState} {mc m' : MachineData}
-
-theorem regv (hm : Match env S' mc) {r : Reg64} {a : Sym} (h : S'.reg r = some a) {v : BitVec 64}
-    (hv : a.eval env = v) : reg mc r = v := (hm.regs r a h).trans hv
+variable [Labels] {m0 m m' d : MachineData} {j C : Nat} {ret : BitVec 64} {A : SState}
 
 omit [Labels] in
-theorem ew_eta (x : EW) : (⟨.ofBitVec (c0 x), .ofBitVec (c1 x)⟩ : EW) = x := rfl
+lemma out_le (j : Nat) : outputOffset j + 24 ≤ 128 := by unfold outputOffset; cases op j <;> decide
+omit [Labels] in
+lemma other_le {o : Nat} (h : secondOutput j = some o) : o + 24 ≤ 128 := by
+  cases h' : op j <;> simp [secondOutput, h'] at h
+  all_goals subst o; decide
 
-/-- `EW::sq_iter`'s result. -/
-theorem sq_res (hm : Match env S' mc) (hq : EWSqIterPost mc m') {n : Nat} (hn : n < 2 ^ 64)
-    (h0 : S'.reg .rdi = some (.lit n)) {a b : Sym} (h1 : S'.reg .rsi = some a)
-    (h2 : S'.reg .rdx = some b) {x y : EW} (ha : a.eval env = c0 x) (hb : b.eval env = c1 x)
-    (hy : EW.sqIter n x = y) : reg m' .rax = c0 y ∧ reg m' .rdx = c1 y := by
-  have e0 : (reg mc .rdi).toNat = n := by
-    rw [regv hm h0 rfl]
-    show (BitVec.ofNat 64 n).toNat = n
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
-  rw [hq.1, hq.2.1, e0, regv hm h1 ha, regv hm h2 hb, ew_eta, hy]
-  exact ⟨rfl, rfl⟩
+omit [Labels] in
+lemma resultArea (h : RingTargetPre m0) (hc : F + C ≤ N) (hf : Ctx m0 0 m) :
+    Area m0 (fun q ↦ Writes m0 j q ∨ StackWrites m C q) := by
+  have ho : Area m0 (InRange (loc m0 (outputOffset j)) 24) := localAllow h ((out_le j).trans (by decide))
+  have he (o : Nat) (ho : secondOutput j = some o) : Area m0 (InRange (loc m0 o) 24) :=
+    localAllow h ((other_le ho).trans (by decide))
+  have hStack := stackAllow h hc hf
+  constructor
+  · rintro q (hq | hq)
+    · rcases hq with hq | ⟨o, hod, hq⟩
+      · exact ho.own _ hq
+      · exact (he o hod).own _ hq
+    · exact hStack.own _ hq
+  · rintro i hi hi' (hiR | hiR)
+    · rcases hiR with hiR | ⟨o, hod, hiR⟩
+      · exact ho.spared i hi hi' hiR
+      · exact (he o hod).spared i hi hi' hiR
+    · exact hStack.spared i hi hi' hiR
 
-/-- `EW::mul`'s result. -/
-theorem mul_res (hm : Match env S' mc) (hq : EWMulPost mc m') {a b c d : Sym}
-    (h0 : S'.reg .rdi = some a) (h1 : S'.reg .rsi = some b) (h2 : S'.reg .rdx = some c)
-    (h3 : S'.reg .rcx = some d) {x y z : EW} (ha : a.eval env = c0 x) (hb : b.eval env = c1 x)
-    (hc : c.eval env = c0 y) (hd : d.eval env = c1 y) (hz : x * y = z) :
-    reg m' .rax = c0 z ∧ reg m' .rdx = c1 z := by
-  rw [hq.1, hq.2.1, regv hm h0 ha, regv hm h1 hb, regv hm h2 hc, regv hm h3 hd, ew_eta, ew_eta,
-    ← hz]
-  exact ⟨rfl, rfl⟩
+omit [Labels] in
+lemma outputs_member {w : Write} (hw : w ∈ outputs j) :
+    ∃ o, (o = outputOffset j ∨ secondOutput j = some o) ∧ w ∈ words o j := by
+  rw [outputs, List.mem_append] at hw
+  rcases hw with hw | hw
+  · exact ⟨_, .inl rfl, hw⟩
+  · rw [List.mem_flatMap] at hw
+    obtain ⟨o, ho, hw⟩ := hw
+    exact ⟨o, .inr (by simpa using ho), hw⟩
 
-/-- `poly_eval`'s result, over a slice of known elements. -/
-theorem poly_res (hm : Match env S' mc) (hq : PolyEvalPost mc m') {xs : Array EW}
-    (hs : slice mc (reg mc .rdi) (reg mc .rsi) = xs) {c d : Sym}
-    (h2 : S'.reg .rdx = some c) (h3 : S'.reg .rcx = some d) {y z : EW}
-    (hc : c.eval env = c0 y) (hd : d.eval env = c1 y) (hz : polyEval xs y = z) :
-    reg m' .rax = c0 z ∧ reg m' .rdx = c1 z := by
-  have h := hq.1
-  rw [hs, regv hm h2 hc, regv hm h3 hd, ewArg, ew_eta, hz] at h
-  unfold ewRet ewArg at h
-  rw [← h]
-  exact ⟨rfl, rfl⟩
+omit [Labels] in
+lemma outputs_bounds {w : Write} (hw : w ∈ outputs j) : w.r = 0 ∧ w.n = 8 ∧ w.off % 8 = 0 := by
+  obtain ⟨o, ho, hw⟩ := outputs_member hw
+  have ha : o % 8 = 0 := by
+    rcases ho with rfl | ho
+    · unfold outputOffset
+      cases op j <;> decide
+    · cases h : op j <;> simp [secondOutput, h] at ho
+      all_goals subst o; decide
+  simp only [words, List.mem_cons, List.not_mem_nil, or_false] at hw
+  rcases hw with rfl | rfl | rfl <;> exact ⟨rfl, rfl, by dsimp; omega⟩
+
+lemma wordFresh {i : Nat} {w : Write} (hr : CalleeResult m0 j C m m') (hw : w ∈ outputs j)
+    (hi : w.off ≤ i) (hj : i < w.off + w.n) :
+    m'.dmem.get? (loc m0 i) = some (byteOf (w.v.eval (E m0 m' ret)) (i - w.off)) := by
+  obtain ⟨o, ho, hw⟩ := outputs_member hw
+  have hEW : EWAt m'.dmem (loc m0 o) (result m0 j) := by
+    rcases ho with rfl | ho
+    · exact hr.out
+    · exact hr.other _ ho
+  obtain ⟨w0, w1, w2⟩ := NativeRustcVm.Transcript.ewAt_iff.mp hEW
+  simp only [words, List.mem_cons, List.not_mem_nil, or_false] at hw
+  rcases hw with rfl | rfl | rfl
+  · rw [value_eval _ _ (by decide)]; exact wordByte w0 hi hj
+  · rw [value_eval _ _ (by decide), off_off] at *; exact wordByte w1 hi hj
+  · rw [value_eval _ _ (by decide), off_off] at *; exact wordByte w2 hi hj
+
+omit [Labels] in
+lemma words_subset {o : Nat} (ho : o = outputOffset j ∨ secondOutput j = some o) :
+    ∀ w ∈ words o j, w ∈ outputs j := by
+  intro w hw
+  rw [outputs, List.mem_append]
+  rcases ho with rfl | ho
+  · exact .inl hw
+  · right; simp only [ho, Option.toList_some, List.flatMap_cons, List.flatMap_nil, List.append_nil]; exact hw
+
+omit [Labels] in
+lemma output_misses {i o : Nat} (he : findWrite 0 i (outputs j) = none)
+    (ho : o = outputOffset j ∨ secondOutput j = some o) : i < o ∨ o + 24 ≤ i := by
+  let w (d k : Nat) : Write := ⟨0, o+d, 8, value j k⟩
+  have h0 := notFound he (w 0 0) (words_subset ho _ (by simp [w, words]))
+  have h1 := notFound he (w 8 1) (words_subset ho _ (by simp [w, words]))
+  have h2 := notFound he (w 16 2) (words_subset ho _ (by simp [w, words]))
+  dsimp [w] at h0 h1 h2
+  omega
+
+omit [Labels] in
+private lemma priorLookup {i : Nat} (hi : 8 ≤ i) (hout : findWrite 0 i (outputs j) = none)
+    (hal : ∀ w ∈ A.mem, w.n = 8 ∧ w.off % 8 = 0) :
+    findWrite 0 i (A.mem.filter (prior j)) = findWrite 0 i A.mem := by
+  apply findWrite_filter
+  intro w hw hf hcover
+  obtain ⟨hs, ha⟩ := hal _ hw
+  have h8 : 8 ≤ w.off := by omega
+  have hp : prior j w = true := by
+    unfold prior
+    simp only [h8, decide_true, Bool.true_and, List.all_eq_true, decide_eq_true_eq]
+    intro u hu
+    obtain ⟨hr, hn, hm⟩ := outputs_bounds hu
+    have hmiss := notFound hout u hu
+    omega
+  rw [hp] at hf
+  contradiction
+
+/-- The caller starts the next block with stable registers and the exact words last written. -/
+lemma nextMatch (h : RingTargetPre m0) (hc : F + C ≤ N) (hf : Ctx m0 0 m) (hf' : Ctx m0 8 m')
+    (hm : Match (E m0 d ret) A m) (hr : CalleeResult m0 j C m m')
+    (hmem : ∀ w ∈ A.mem, w.r = 0 ∧ w.off + w.n ≤ 128 ∧ (8 ≤ w.off → stableExpr w.v = true))
+    (hal : ∀ w ∈ A.mem, w.n = 8 ∧ w.off % 8 = 0) {ra : BitVec 64} :
+    Match (E m0 m' ra) (nextTemplate j A) m' := by
+  refine template_match ?_ ?_
+  · intro r s hs
+    rw [show (init [1720] ((.rsp, .ptr 0 8) :: allRegs.map fun r ↦ (r, keptReg A r))).reg r = _ from template_reg A j r] at hs
+    by_cases hsp : r = .rsp
+    · subst r
+      cases hs
+      exact hf'.frame.rsp_eval
+    · simp only [hsp, ite_false, keptReg] at hs
+      by_cases hcs : calleeSaved r = true
+      · cases hR : A.reg r with
+        | none =>
+          simp only [hcs, ite_true, hR, Option.filter_none, Option.getD_none, Option.some.injEq] at hs
+          subst s; rfl
+        | some u =>
+          by_cases hP : stableExpr u = true
+          · have he : s = u := by simpa [hcs, hR, Option.filter, hP] using hs.symm
+            subst s
+            exact (hr.saved.1 r hcs).trans ((hm.regs r u hR).trans (stable_eval u hP))
+          · have he : s = .reg r := by simpa [hcs, hR, Option.filter, hP] using hs.symm
+            subst s; rfl
+      · have he : s = .reg r := by simpa [hcs] using hs.symm
+        subst s; rfl
+  · intro i hi s k he
+    rw [findWrite_append] at he
+    cases hout : findWrite 0 i (outputs j) with
+    | some u =>
+      rw [hout] at he
+      have he : u = (s,k) := Option.some.inj he
+      subst u
+      obtain ⟨w, hw, _, h1, h2, rfl, rfl⟩ := foundWrite hout
+      exact wordFresh hr hw h1 h2
+    | none =>
+      rw [hout] at he
+      change findWrite 0 i (A.mem.filter (prior j)) = some (s,k) at he
+      obtain ⟨w, hw, -, h1, h2, hwv, -⟩ := foundWrite he
+      obtain ⟨hw, hp⟩ := List.mem_filter.mp hw
+      have hw8 : 8 ≤ w.off := by
+        unfold prior at hp
+        exact of_decide_eq_true (Bool.and_eq_true_iff.mp hp).1
+      have hi8 : 8 ≤ i := by omega
+      have hstable : stableExpr s = true := hwv ▸ (hmem w hw).2.2 hw8
+      rw [hr.same _ ?_, hm.mem 0 (fb m0) 1720 rfl i hi, memByte, ← priorLookup hi8 hout hal, he]
+      · exact congrArg (fun v ↦ some (byteOf v k)) (stable_eval s hstable)
+      · rintro ((hq | ⟨o, ho, hq⟩) | hq)
+        · exact localNoByte h ((out_le j).trans (by decide)) hi (output_misses hout (.inl rfl)) hq
+        · exact localNoByte h ((other_le ho).trans (by decide)) hi (output_misses hout (.inr ho)) hq
+        · exact calleeNoByte h hc hf hi hq
 
 end
-
-/-! ## A step -/
-
-variable [Host] {k : Nat}
-
-/-- **A block and its call**, the callee changing only its stack, the invariant kept. -/
-theorem cstep (hp : Placed code k) {rs : List (BitVec 64 × Nat)} (h : Lay m0 2352 NT rs)
-    {ds : List Directive} {off off' : Nat} (hds : ds.IsInfixAt code off) (hne : ds ≠ [])
-    (hoff : off + ds.length = off') {T T' S' : SState} {vals vals' : Nat → BitVec 64} {l : Label}
-    (hrun : exec ds T = some (S', .call l))
-    (hwr : S'.mem.all (writeOk 2352 ((2352 + 8) :: rs.map Prod.snd) noWr) = true)
-    (hsp : S'.reg .rsp = some (.ptr 0 0))
-    {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (hspec : Spec (Labels.label l) P Q) {S : Nat} (hS : 2352 + S ≤ NT)
-    {I : MachineData → Prop}
-    (hP : ∀ m mc, Bnd m0 2352 NT rs noWr T vals m → I m →
-      Match (envS m0 m 2352 rs vals (Host.addrOf (k + off + ds.length)).toBitVec) S' mc →
-      Kept m0.dmem mc.dmem → StackOk mc S → P mc)
-    (hQ : ∀ m m', Q m m' → SameOutside m.dmem m'.dmem (InRange (stackBelow m S) S) ∧ Saved m m')
-    {L LW : List (Nat × Sym)} (hL : rlinks true S' T' = some L) (hLW : wlinks S' T'.mem = some LW)
-    (hvals : ∀ m, Bnd m0 2352 NT rs noWr T vals m → ∀ ret, ∀ p ∈ L ++ LW,
-      p.2.eval (envS m0 m 2352 rs vals ret) = vals' p.1)
-    (hrax : T'.reg .rax = some (.var 6)) (hrdx : T'.reg .rdx = some (.var 7))
-    (hres : ∀ m, Bnd m0 2352 NT rs noWr T vals m → I m → ∀ mc m',
-      Match (envS m0 m 2352 rs vals (Host.addrOf (k + off + ds.length)).toBitVec) S' mc →
-      Q mc m' → reg m' .rax = vals' 6 ∧ reg m' .rdx = vals' 7)
-    (hI : ∀ m mc m', Bnd m0 2352 NT rs noWr T vals m → I m →
-      Match (envS m0 m 2352 rs vals (Host.addrOf (k + off + ds.length)).toBitVec) S' mc →
-      rspOf mc = stackBelow m0 2352 → Q mc m' → I m')
-    (hsz : T'.regions = (2352 + 8) :: rs.map Prod.snd) (hfl : T'.flags = atomFlags)
-    (hlab : T'.labels = []) (hal : ∀ m' ret, AliasesOk T' (envS m0 m' 2352 rs vals' ret))
-    (hbd : T'.bounds = []) {st : MachineState}
-    (hA : At m0 k off rs T vals I st) (hknown : T'.known = [] := by rfl)
-    (hro : T'.roRegions = [] := by rfl) :
-    Eventually (step1 Host.exe) (At m0 k off' rs T' vals' I) st := by
-  obtain ⟨d, pc⟩ := st
-  obtain ⟨hpc, hB, hId⟩ := hA
-  simp only at hpc hB hId
-  subst hpc
-  refine callStep (hknown := hknown) (hro := hro) h hB (hds.trans hp.1 hne) hrun hwr hsp hspec hS
-    (fun mc hm hk hso ↦ hP d mc hB hId hm hk hso)
-    (W := fun _ ↦ False)
-    (fun m m' hq ↦ ⟨fun q hq' ↦ (hQ m m' hq).1 q fun h ↦ hq' (.inl h), (hQ m m' hq).2⟩)
-    (fun _ h ↦ h.elim) hL hLW (hvals d hB)
-    (fun i hi mc m' hm hq ↦ by
-      rw [hrax] at hi; cases hi
-      exact (hres d hB hId mc m' hm hq).1)
-    (fun i hi mc m' hm hq ↦ by
-      rw [hrdx] at hi; cases hi
-      exact (hres d hB hId mc m' hm hq).2)
-    (fun _ _ _ _ _ _ _ _ _ _ _ h ↦ h) hsz hfl hlab hal
-    (fun _ _ _ _ hx ↦ by rw [hbd] at hx; cases hx)
-    fun st hpc' hB' ⟨mc, hm, hsp', hq⟩ ↦ .done _ ⟨by rw [hpc', Nat.add_assoc, hoff], hB',
-      hI d mc st.data hB hId hm hsp' hq⟩
-
-end
-
 end NativeRustcVmX64.Ring.Target

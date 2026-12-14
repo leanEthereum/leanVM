@@ -1,7 +1,7 @@
 module
 
 public import NativeVm.Model.Transcript
-public import NativeVm.Equiv.Field
+public import Mathlib.Tactic.Ring
 
 /-!
 # The proof's bytes: the model's reads are the statement's
@@ -9,8 +9,8 @@ public import NativeVm.Equiv.Field
 A little-endian word reads only its eight bytes (`littleEndianLane_congr`), so the model's `wordAt`
 at `8 i` is the statement's `littleEndianLane … i` (`wordAt_eq`), and a word taken off the front is
 `wordAt` there (`takeWord_eq`). Then each of the statement's reads is the model's: a scalar off the
-front (`takeScalar_eq`), `n` words (`takeWords_eq`), the last `n` bytes (`takeBytesBack`, the
-model's `back`), a digest (`takeDigestBack_eq`) and a row (`takeRowBack_eq`) off the back.
+front (`takeScalar_eq`, `takeDigest_eq`), `n` words (`takeWords_eq`), the last `n` bytes
+(`takeBytesBack`, the model's `back`), a digest (`takeDigestBack_eq`) and a row (`takeRowBack_eq`).
 -/
 
 @[expose] public section
@@ -67,24 +67,48 @@ theorem takeWord_eq (l : List UInt8) :
     rw [List.drop_zero]
   · simp [h]
 
-/-- **A scalar off the front**: its two words, if there are sixteen bytes. -/
+/-- A scalar off the front: its three words, if there are 24 bytes. -/
 theorem takeScalar_eq (l : List UInt8) :
-    takeScalar l = if 16 ≤ l.length then
-      some ((⟨wordAt l 0, wordAt l 8⟩ : EW).toE, l.drop 16) else none := by
-  unfold takeScalar
-  rw [takeWord_eq]
+    takeScalar l = if 24 ≤ l.length then
+      some ((⟨wordAt l 0, wordAt l 8, wordAt l 16⟩ : EW).toE, l.drop 24) else none := by
+  have enough (n : ℕ) : 8 ≤ (l.drop n).length ↔ n + 8 ≤ l.length := by
+    simp only [List.length_drop]
+    omega
+  simp only [takeScalar, takeWord_eq]
   by_cases h8 : 8 ≤ l.length
-  · simp only [h8, ↓reduceIte, Option.bind_eq_bind, Option.bind_some]
-    rw [takeWord_eq]
+  · simp only [h8, ↓reduceIte, Option.bind_eq_bind, Option.bind_some, enough]
     by_cases h16 : 16 ≤ l.length
-    · have : 8 ≤ (l.drop 8).length := by simp; omega
-      simp only [this, ↓reduceIte, Option.bind_some, h16, List.drop_drop, wordAt_drop,
-        Option.pure_def]
-      rfl
-    · simp [h16]
-      omega
-  · have : ¬ 16 ≤ l.length := by omega
-    simp [h8, this]
+    · simp only [show (8 : ℕ) + 8 = 16 from rfl, h16, ↓reduceIte, Option.bind_some, List.drop_drop,
+        enough, show (16 : ℕ) + 8 = 24 from rfl]
+      split
+      · simp only [Option.pure_def, wordAt_drop]
+        rfl
+      · rfl
+    · simp [show (8 : ℕ) + 8 = 16 from rfl, h16, show ¬ 24 ≤ l.length by omega]
+  · simp [h8, show ¬ 24 ≤ l.length by omega]
+
+private theorem digestWords_eq (l : List UInt8) :
+    digestWords l =
+      #v[littleEndianLane l 0, littleEndianLane l 1, littleEndianLane l 2, littleEndianLane l 3] := by
+  unfold digestWords
+  rw [show (0 : ℕ) = 8 * 0 from rfl, show (8 : ℕ) = 8 * 1 from rfl,
+    show (16 : ℕ) = 8 * 2 from rfl, show (24 : ℕ) = 8 * 3 from rfl,
+    wordAt_eq, wordAt_eq, wordAt_eq, wordAt_eq]
+
+private theorem digestWords_take (l : List UInt8) : digestWords (l.take 32) = digestWords l := by
+  simp only [digestWords, wordAt_take _ _ _ (by decide : 0 + 8 ≤ 32),
+    wordAt_take _ _ _ (by decide : 8 + 8 ≤ 32), wordAt_take _ _ _ (by decide : 16 + 8 ≤ 32),
+    wordAt_take _ _ _ (by decide : 24 + 8 ≤ 32)]
+
+/-- A digest off the front. -/
+theorem takeDigest_eq (l : List UInt8) :
+    takeDigest l = if 32 ≤ l.length then some (digestWords l, l.drop 32) else none := by
+  have enough : (l.take 32).length = 32 ↔ 32 ≤ l.length := by
+    simp [List.length_take]
+  simp only [takeDigest, takeBytes, enough]
+  split
+  · simp only [Option.map_some, ← digestWords_eq, digestWords_take]
+  · rfl
 
 /-- `n` words off the front, if there are `8 n` bytes. -/
 theorem takeWords_eq : ∀ (n : ℕ) (l : List UInt8), 8 * n ≤ l.length →
@@ -112,16 +136,11 @@ theorem takeBytesBack_eq (n : ℕ) (l : List UInt8) :
 /-- **A digest off the back.** -/
 theorem takeDigestBack_eq (l : List UInt8) :
     takeDigestBack l = if 32 ≤ l.length then
-      some ((let d := l.drop (l.length - 32)
-        #v[wordAt d 0, wordAt d 8, wordAt d 16, wordAt d 24] : Digest256),
-        l.take (l.length - 32)) else none := by
+      some (digestWords (l.drop (l.length - 32)), l.take (l.length - 32)) else none := by
   unfold takeDigestBack
   rw [takeBytesBack_eq]
   split
-  · simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq, and_true]
-    rw [show (0 : ℕ) = 8 * 0 from rfl, show (8 : ℕ) = 8 * 1 from rfl,
-      show (16 : ℕ) = 8 * 2 from rfl, show (24 : ℕ) = 8 * 3 from rfl, wordAt_eq, wordAt_eq,
-      wordAt_eq, wordAt_eq]
+  · simp only [Option.map_some, digestWords_eq]
   · rfl
 
 /-- **A row of `n` words off the back.** -/

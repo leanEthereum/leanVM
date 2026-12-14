@@ -6,13 +6,11 @@ public import NativeVm.Equiv.Opening
 /-!
 # Phase 7b: the stacked opening, the model against the statement
 
-`Sim.sampleQueries`: the query positions are the statement's as numbers (`depth ≤ 64`).
-`Sim.foldRound`, `Sim.foldRounds`: the fold rounds, the level loop's state related by
-`WhirStateW.Rel` and the rounds' challenges equal. `Sim.whirLevels`: every level from related
-states, each level's depth `μ + ν` at most `64` (`ladder_depth`: the ladder's rates are at most
-`34` and the stack at most `30` variables). `Sim.verifyWhir` and `Sim.verifyStackedOpening`: the
-phase, from stack claims related by `StackClaimW.Rel`, the batching scales and claims (`BasisW`)
-evaluating as the statement's `evaluateBasis`.
+`Sim.sampleQueries` reads the statement's positions when `depth ≤ 64`. `Sim.foldRounds`
+advances the plain sumcheck and appends the same challenges. `Sim.whirLevels` uses these
+to open each level, glue its claims and check the final polynomial, starting from states
+related by `WhirStateW.Rel`. `ladder_depth` bounds every query position. `Sim.verifyWhir`
+and `Sim.verifyStackedOpening` compose the ladder with batching the original claims.
 -/
 
 @[expose] public section
@@ -45,74 +43,79 @@ theorem Sim.sampleQueries {depth : ℕ} (hd : depth ≤ 64) (count : ℕ) :
 
 /-! ## Fold rounds -/
 
-theorem Sim.foldRound {s : WhirStateW} {s' : Verifier.WhirState} (h : s.Rel s') :
-    Sim (Model.foldRound s) (Verifier.foldRound s') fun a b ↦ a.1.Rel b.1 ∧ a.2.toSpec = b.2 := by
-  unfold Model.foldRound Verifier.foldRound
-  refine Sim.bind Sim.readScalar fun u0 u0' hu ↦ ?_
-  refine Sim.bind Sim.readScalar fun w w' hw ↦ ?_
-  refine Sim.bind Sim.readScalar fun c0 c0' h0 ↦ ?_
-  refine Sim.bind Sim.readScalar fun c1 c1' h1 ↦ ?_
-  refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
-  refine Sim.bind Sim.sampleChallenge fun al al' ha ↦ ?_
-  refine Sim.bind Sim.sampleChallenge fun be be' hb ↦ Sim.pure ⟨⟨?_, ?_, h.glued⟩, ?_⟩
-  · simp only [EW.toE_add, EW.toE_mul, EW.toE_square, hu, hw, h0, h1, ha, hb, h.claim]
-  · simp [h.alphas, ha]
-  · simp [FoldRoundW.toSpec, ha, hb]
-
-theorem Sim.foldRounds_aux
-    {step : WhirStateW × Array FoldRoundW → ℕ → VM (WhirStateW × Array FoldRoundW)}
-    (hstep : ∀ acc x, step acc x = Model.foldRound acc.1 >>= fun p ↦ Pure.pure (p.1, acc.2.push p.2)) :
-    ∀ (l : List ℕ) {s : WhirStateW} {s' : Verifier.WhirState} (acc : Array FoldRoundW)
-      (acc' : List Verifier.FoldRound), s.Rel s' → acc.toList.map FoldRoundW.toSpec = acc' →
-      Sim (l.foldlM step (s, acc)) (Verifier.foldRounds l.length s')
-        fun a b ↦ a.1.Rel b.1 ∧ a.2.toList.map FoldRoundW.toSpec = acc' ++ b.2
-  | [], _, _, _, _, hs, hacc => Sim.pure ⟨hs, by simpa using hacc⟩
-  | x :: l, s, s', acc, acc', hs, hacc => by
-    rw [List.foldlM_cons, hstep, bind_assoc, List.length_cons, Verifier.foldRounds]
-    refine Sim.bind (Sim.foldRound hs) fun ⟨s1, r⟩ ⟨s1', r'⟩ ⟨h1, hr⟩ ↦ ?_
-    simp only [pure_bind]
-    rw [← bind_pure (List.foldlM step (s1, acc.push r) l)]
-    refine Sim.bind (Sim.foldRounds_aux hstep l (acc' := acc' ++ [r']) (acc.push r) h1
-      (by simp [hacc, hr])) fun a ⟨b1, b2⟩ hab ↦ Sim.pure ⟨hab.1, ?_⟩
-    simp [hab.2]
-
 theorem Sim.foldRounds (n : ℕ) {s : WhirStateW} {s' : Verifier.WhirState} (h : s.Rel s') :
-    Sim (Model.foldRounds n s) (Verifier.foldRounds n s')
-      fun a b ↦ a.1.Rel b.1 ∧ a.2.toList.map FoldRoundW.toSpec = b.2 := by
-  have := Sim.foldRounds_aux (fun _ _ ↦ rfl) (List.range n) #[] [] h rfl
-  rw [List.length_range] at this
-  exact Sim.mono this fun _ _ h ↦ ⟨h.1, by simpa using h.2⟩
+    Sim (Model.foldRounds n s) (Verifier.sumcheck s'.claim 3 (List.replicate n none))
+      fun a b ↦ a.1.Rel { s' with claim := b.2, alphas := s'.alphas ++ b.1 } ∧
+        a.2.toList.map EW.toE = b.1 := by
+  unfold Model.foldRounds
+  rw [← bind_pure (Verifier.sumcheck s'.claim 3 (List.replicate n none))]
+  refine Sim.bind (Sim.sumcheckPlain h.claim 3 n) fun ⟨alphas, claim⟩ ⟨alphas', claim'⟩
+    ⟨ha, hc⟩ ↦ Sim.pure ⟨⟨hc, ?_, h.glued⟩, ha⟩
+  rw [Array.toList_append, List.map_append, h.alphas, ha]
 
 /-! ## A level's pure steps -/
 
-theorem toList_map_lanes (index : ℕ) (row : Array UInt64) :
-    (if index = 0 then row.reverse.map EW.ofK else Model.extRow row).toList.map EW.toE =
-      if index = 0 then (row.toList.map K.ofLane).reverse.map ofK
-      else Verifier.extRow (row.toList.map K.ofLane) := by
-  split
-  · simp [Function.comp_def]
-  · exact toList_map_extRow row
+private theorem finalOk_eq (index mu : ℕ) (alphas folded : Array EW)
+    (queries : Array UInt64) (words : Array (Array UInt64)) {alphas' folded' : List E}
+    {queries' : List ℕ} {words' : List (List K)}
+    (ha : alphas.toList.map EW.toE = alphas') (hf : folded.toList.map EW.toE = folded')
+    (hq : queries.toList.map UInt64.toNat = queries')
+    (hw : words.toList.map (·.toList.map K.ofLane) = words') :
+    finalOk index mu alphas folded queries words =
+      (List.zip queries' words').all fun row ↦
+        Verifier.foldRow (if index = 0 then row.2.reverse.map ofK else Verifier.extRow row.2) alphas' =
+          Verifier.novelEval folded' (Verifier.subspaceAt mu (K.ofBits row.1)) := by
+  rw [finalOk, ← Array.all_toList, Array.toList_zip, ← hq, ← hw, List.zip_map, List.all_map]
+  refine congrArg (List.all _) (funext fun pair ↦ ?_)
+  rcases pair with ⟨q, row⟩
+  rw [Function.comp_apply, Prod.map_apply, Bool.eq_iff_iff, EW.beq_iff_toE, ← subspaceAt,
+    toE_foldRow, toE_novelEval, toList_map_lanes, toList_map_subspaceAt, ofBits_toNat, ha, hf,
+    decide_eq_true_iff]
+
+private theorem foldl_glued_toE (point : Array EW) (gs : List GluedClaimW) (weight : EW) :
+    (gs.foldl (fun w g ↦ w + g.eval (point.extract g.foldStart point.size)) weight).toE =
+      (gs.flatMap GluedClaimW.toSpec).foldl (fun w g ↦
+        w + g.scalar * g.weightAt ((point.toList.map EW.toE).drop g.foldStart)) weight.toE := by
+  induction gs generalizing weight with
+  | nil => rfl
+  | cons g gs ih =>
+    rw [List.foldl_cons, ih, List.flatMap_cons, List.foldl_append]
+    congr 1
+    simp only [GluedClaimW.toSpec, GluedClaimW.eval, List.foldl_cons, List.foldl_nil,
+      EW.toE_add, EW.toE_mul, EW.toE_square, toE_eqEval, toE_inducedWeight, toList_extract_end,
+      List.map_drop, add_assoc]
+
+private theorem finalWeight_toE {basis : BasisW} {eval : List E → E} (hb : basis.Rel eval)
+    {s : WhirStateW} {s' : Verifier.WhirState} (hs : s.Rel s')
+    (laneFolds : ℕ) {tail : Array EW} {tail' : List E} (ht : tail.toList.map EW.toE = tail') :
+    (finalWeight laneFolds basis s tail).toE =
+      s'.glued.foldl (fun w g ↦ w + g.scalar * g.weightAt ((s'.alphas ++ tail').drop g.foldStart))
+        (eval ((s'.alphas ++ tail').drop laneFolds ++ (s'.alphas ++ tail').take laneFolds)) := by
+  have hpoint : (s.alphas ++ tail).toList.map EW.toE = s'.alphas ++ tail' := by
+    rw [Array.toList_append, List.map_append, hs.alphas, ht]
+  unfold finalWeight
+  rw [← Array.foldl_toList, foldl_glued_toE, hs.glued, hb, hpoint,
+    Array.toList_append, List.map_append, toList_extract_end, toList_extract_zero,
+    List.map_drop, List.map_take, hpoint]
 
 theorem glueLevel_rel {s : WhirStateW} {s' : Verifier.WhirState} (h : s.Rel s') {lam : EW} {lam' : E}
     (hl : lam.toE = lam') (mu : ℕ) {oodPoint : Array EW} {oodPoint' : List E}
-    (hp : oodPoint.toList.map EW.toE = oodPoint') {oodValue : EW} {oodValue' : E}
-    (hv : oodValue.toE = oodValue') {queries : Array UInt64} {queries' : List ℕ}
-    (hq : queries.toList.map UInt64.toNat = queries') {queryWeights : Array EW}
-    {queryWeights' : List E} (hw : queryWeights.toList.map EW.toE = queryWeights')
+    (hp : oodPoint.toList.map EW.toE = oodPoint') (hm : oodPoint'.length = mu)
+    {oodValue : EW} {oodValue' : E} (hv : oodValue.toE = oodValue')
+    {queries : Array UInt64} {queries' : List ℕ} (hq : queries.toList.map UInt64.toNat = queries')
     {batched : EW} {batched' : E} (hb : batched.toE = batched') :
-    (Model.glueLevel s lam mu oodPoint oodValue queries queryWeights batched).Rel
-      (Verifier.glueLevel s' lam' mu oodPoint' oodValue' queries' queryWeights' batched') := by
+    (Model.glueLevel s lam oodPoint oodValue queries batched).Rel
+      (Verifier.glueLevel s' lam' mu oodPoint' oodValue' queries' (Verifier.powers lam' queries'.length)
+        batched') := by
   have hsize : s.alphas.size = s'.alphas.length := by
     rw [← h.alphas, List.length_map, Array.length_toList]
+  have hpSize : oodPoint.size = mu := by rw [← hm, ← hp, List.length_map, Array.length_toList]
+  have hqSize : queries.size = queries'.length := by rw [← hq, List.length_map, Array.length_toList]
   refine ⟨?_, h.alphas, ?_⟩
   · simp [Model.glueLevel, Verifier.glueLevel, h.claim, hl, hv, hb, EW.toE_square]
-  · simp only [Model.glueLevel, Verifier.glueLevel, Array.toList_append]
-    refine List.rel_append h.glued (.cons ⟨hl, hsize, ?_⟩ (.cons ⟨?_, hsize, ?_⟩ .nil))
-    · subst hp
-      exact GluedWeight.rel_eq oodPoint
-    · simp [hl, EW.toE_square]
-    · subst hq hw
-      exact GluedWeight.rel_induced mu queries queryWeights
+  · simp only [Model.glueLevel, Verifier.glueLevel, Array.toList_push, List.flatMap_append,
+      List.flatMap_cons, List.flatMap_nil, List.append_nil, h.glued, GluedClaimW.toSpec, hl,
+      hsize, hp, hpSize, hq, hqSize]
 
 /-! ## The ladder's depths -/
 
@@ -173,14 +176,14 @@ statement's openings. -/
 theorem Sim.queryLeaves_bind {α β : Type} {R : α → β → Prop} (i : ℕ) (qs : Array UInt64)
     {qs' : List ℕ} (hq : qs.toList.map UInt64.toNat = qs') {k : Array (Array UInt64) → VM α}
     {k' : List (List K) → VerifierProgram β}
-    (hk : ∀ a b, a.toList.map (·.toList.map K.ofLane) = b → Sim (k a) (k' b) R) :
+    (hk : ∀ a b, a.toList.map (·.toList.map K.ofLane) = b → a.size = qs.size → Sim (k a) (k' b) R) :
     Sim (do
         let rows ← Model.queryOpenings i qs
         let words ← Model.liftOpt (qs.mapM rows.leaf)
         k words)
       (VerifierProgram.queryOpenings i qs' >>= k') R := by
   subst hq
-  simpa only [bind_assoc] using Sim.bind (Sim.queryLeaves i qs) hk
+  simpa only [bind_assoc] using Sim.bind (Sim.queryLeavesSized i qs) (fun a b h ↦ hk a b h.1 h.2)
 
 /-- **The level loop**: from related states, every level of the ladder. -/
 theorem Sim.whirLevels {logN laneFolds : ℕ} {basis : BasisW} {evaluateBasis : List E → E}
@@ -192,7 +195,8 @@ theorem Sim.whirLevels {logN laneFolds : ℕ} {basis : BasisW} {evaluateBasis : 
   | [], _, _, _, _, _ => Sim.reject
   | level :: rest, index, s, s', hdepth, hs => by
     rw [Model.whirLevels, Verifier.whirLevels]
-    refine Sim.bind (Sim.foldRounds _ hs) fun ⟨s1, rounds⟩ ⟨s1', rounds'⟩ ⟨h1, hr⟩ ↦ ?_
+    refine Sim.bind (Sim.foldRounds _ hs) fun ⟨s1, alphas⟩ ⟨alphas', claim'⟩ ⟨h1, ha⟩ ↦ ?_
+    let s1' : Verifier.WhirState := { s' with claim := claim', alphas := s'.alphas ++ alphas' }
     have hmu : s1.alphas.size = s1'.alphas.length := by
       rw [← h1.alphas, List.length_map, Array.length_toList]
     have hd : logN - s1'.alphas.length + level.logInvRate ≤ 64 := by
@@ -205,53 +209,25 @@ theorem Sim.whirLevels {logN laneFolds : ℕ} {basis : BasisW} {evaluateBasis : 
       refine Sim.bind (Sim.readScalars _) fun folded folded' ⟨hf, _⟩ ↦ ?_
       refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
       refine Sim.bind (Sim.sampleQueries hd _) fun queries queries' hq ↦ ?_
-      refine Sim.queryLeaves_bind _ _ hq fun words words' hw ↦ ?_
-      refine Sim.bind (Sim.require ?_) fun _ _ _ ↦ ?_
-      · rw [← Array.all_toList, Array.toList_zip, ← hq, ← hw, List.zip_map, List.all_map]
-        refine Eq.to_iff (congrArg (· = true) (congrArg (List.all _) (funext fun x ↦ ?_)))
-        rcases x with ⟨q, row⟩
-        rw [Function.comp_apply, Prod.map_apply, Bool.eq_iff_iff, EW.beq_iff_toE, ← subspaceAt,
-          toE_foldRow, toE_novelEval, toList_map_lanes, toList_map_subspaceAt, ofBits_toNat, hr, hf,
-          decide_eq_true_iff]
+      refine Sim.queryLeaves_bind _ _ hq fun words words' hw _ ↦ ?_
+      refine Sim.bind (Sim.require (by rw [finalOk_eq index _ _ _ _ _ ha hf hq hw])) fun _ _ _ ↦ ?_
       refine Sim.bind (Sim.sumcheckPlain h1.claim 3 _) fun ⟨tail, claim⟩ ⟨tail', claim'⟩ ⟨ht, hc⟩ ↦ ?_
       refine Sim.require ?_
-      have hpoint : (s1.alphas ++ tail).toList.map EW.toE = s1'.alphas ++ tail' := by
-        rw [Array.toList_append, List.map_append, h1.alphas, ht]
-      rw [EW.beq_iff_toE, EW.toE_mul, toE_multilinearEval, toList_extract_zero, List.map_take, hf, ht,
-        hc, ← Array.foldl_toList, foldl_forall₂ EW.toE (Q := GluedClaimW.Rel)
-          (f' := fun weight glued ↦ weight + glued.scalar *
-            glued.weightAt ((s1'.alphas ++ tail').drop glued.foldStart)) ?_ h1.glued, hb,
-        Array.toList_append, toList_extract_end, toList_extract_zero, List.map_append,
-        List.map_drop, List.map_take, hpoint]
-      intro weight g g' hg
-      rw [EW.toE_add, EW.toE_mul, hg.scalar, hg.weight, toList_extract_end, List.map_drop, hpoint,
-        hg.foldStart]
+      rw [EW.beq_iff_toE, EW.toE_mul, toE_multilinearEval,
+        finalWeight_toE hb h1 laneFolds ht, hf, ht, hc]
     | cons next rest =>
       simp only [Model.levelShape, Verifier.levelHeight]
       refine Sim.bind (Sim.readCommitment _ _ _ le_rfl) fun _ _ _ ↦ ?_
-      refine Sim.bind (Sim.readScalars _) fun high high' ⟨hh, _⟩ ↦ ?_
-      refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
-      refine Sim.bind (Sim.sampleChallenges _) fun oodPoint oodPoint' ⟨hp, _⟩ ↦ ?_
+      refine Sim.bind (Sim.sampleChallenges _) fun oodPoint oodPoint' ⟨hp, hm⟩ ↦ ?_
       refine Sim.bind Sim.readScalar fun oodValue oodValue' hv ↦ ?_
       refine Sim.bind (Sim.grind _) fun _ _ _ ↦ ?_
       refine Sim.bind (Sim.sampleQueries hd _) fun queries queries' hq ↦ ?_
       refine Sim.bind Sim.sampleChallenge fun lam lam' hl ↦ ?_
-      refine Sim.queryLeaves_bind _ _ hq fun words words' hw ↦ ?_
-      have hsize : queries.size = queries'.length := by
-        rw [← hq, List.length_map, Array.length_toList]
+      refine Sim.queryLeaves_bind _ _ hq fun words words' hw hsize ↦ ?_
       refine Sim.whirLevels hb (next :: rest) (index + 1)
         (fun l hl ↦ hdepth l (List.mem_cons_of_mem _ hl))
-        (glueLevel_rel h1 hl _ hp hv hq (by rw [toList_map_powers, hl, hsize]) ?_)
-      rw [toE_sumE, Array.toList_zipWith, Array.toList_zip, List.map_zipWith, ← hq, ← hw,
-        List.length_map, Array.length_toList, ← hl, ← toList_map_powers, List.zip_map,
-        List.zipWith_map]
-      refine congrArg Verifier.sumE
-        (congrArg (fun F ↦ List.zipWith F _ _) (funext fun x ↦ funext fun qw ↦ ?_))
-      rcases x with ⟨q, row⟩
-      simp only [Prod.map_apply]
-      rw [EW.toE_mul, EW.toE_add, EW.toE_scale, toE_foldRow, toE_novelEval, toList_map_lanes, hr, hh,
-        ← subspaceAt, toList_map_subspaceAt, ofBits_toNat, getD_map K.ofLane, K_ofLane_zero,
-        toList_map_subspaceAt, mul_comm (ofK _)]
+        (glueLevel_rel h1 hl _ hp hm hv hq ?_)
+      rw [toE_batchedOf, hw, ha, hl, hsize, ← hq, List.length_map, Array.length_toList]
 
 /-! ## The phase -/
 
@@ -266,7 +242,7 @@ theorem Sim.verifyWhir {logN logInvRate : ℕ} {target : EW} {target' : E} (ht :
     · exact .none
     · exact .some ⟨rfl, rfl⟩
   subst hc
-  exact Sim.whirLevels hb config 0 (ladder_depth hl) ⟨ht, rfl, .nil⟩
+  exact Sim.whirLevels hb config 0 (ladder_depth hl) ⟨ht, rfl, rfl⟩
 
 /-- **Phase 7b.** -/
 theorem Sim.verifyStackedOpening (stackLog logInvRate : ℕ) {claims : Array StackClaimW}

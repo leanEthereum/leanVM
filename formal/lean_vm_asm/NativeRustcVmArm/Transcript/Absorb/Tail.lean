@@ -6,9 +6,8 @@ public import NativeRustcVmArm.Transcript.Absorb.Exec
 /-!
 # `SpongeW::absorb`'s push and epilogue
 
-**`tail`**: from `.LSpongeWAbsorb_2` with a queue of `n < 4` scalars at the sponge (X20, X8 = `n`)
-and the scalar and tag in X22, X21, X19, `b3` stores them in slot `n` and the count `n + 1`; `b4`
-restores the registers and returns.
+**`tail`**: with a queue of `n < 4` scalars (sponge X19, count X8), `b3` reads the scalar
+at X21 and stores it with the tag in X20, then increments the count and returns through `b4`.
 -/
 
 namespace NativeRustcVmArm.Transcript.Absorb
@@ -18,80 +17,98 @@ open NativeRustcVm.Transcript NativeVm.Model NativeRustcArm LeanVM.Parameters Le
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 48 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 32 := by decide
 
 /-- The absorb's outputs: the sponge and the stack. -/
 abbrev Out (m0 : MachineData) (q : BitVec 64) : Prop :=
-  NativeRustcVm.InRange m0.regs.X0.toBitVec 328 q ∨
+  NativeRustcVm.InRange m0.regs.X0.toBitVec 368 q ∨
     NativeRustcVm.InRange (stackBelow m0 absorbStack) absorbStack q
 
 variable [Host] {k : Nat}
 
 /-- **The push and the epilogue.** -/
 theorem tail (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 absorbStack)
-    (hmap : Mapped m0.dmem m0.regs.X0.toBitVec 328) (hnw : m0.regs.X0.toBitVec.toNat + 328 ≤ 2 ^ 64)
-    (hapF : NativeRustcVm.Apart m0.regs.X0.toBitVec 328 (frameBase m0 48) 48) {sp0 : SpongeW}
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SpongeWAbsorb.b3Offset)) (hf : Frame m0 48 slots st.data)
+    (hmap : Mapped m0.dmem m0.regs.X0.toBitVec 368) (hnw : m0.regs.X0.toBitVec.toNat + 368 ≤ 2 ^ 64)
+    (hapF : NativeRustcVm.Apart m0.regs.X0.toBitVec 368 (frameBase m0 32) 32) {sp0 : SpongeW}
+    {x : EW} (hxn : NativeRustcVm.NoWrap m0.regs.X1.toBitVec 24)
+    (hxP : NativeRustcVm.Apart m0.regs.X1.toBitVec 24 m0.regs.X0.toBitVec 368)
+    (hxF : NativeRustcVm.Apart m0.regs.X1.toBitVec 24 (frameBase m0 32) 32)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SpongeWAbsorb.b3Offset)) (hf : Frame m0 32 slots st.data)
     (hlt : sp0.pending.size < 4) (hx8 : st.data.regs.X8.toNat = sp0.pending.size)
-    (hx19 : st.data.regs.X19 = m0.regs.X3) (hx20 : st.data.regs.X20.toBitVec = m0.regs.X0.toBitVec)
-    (hx21 : st.data.regs.X21 = m0.regs.X2) (hx22 : st.data.regs.X22 = m0.regs.X1)
+    (hx19 : st.data.regs.X19.toBitVec = m0.regs.X0.toBitVec) (hx20 : st.data.regs.X20 = m0.regs.X2)
+    (hx21 : st.data.regs.X21.toBitVec = m0.regs.X1.toBitVec)
+    (hx : NativeRustcVm.EWAt st.data.dmem m0.regs.X1.toBitVec x)
     (hsp : SpongeAt st.data.dmem m0.regs.X0.toBitVec sp0)
     (hso : SameOutside m0.dmem st.data.dmem (Out m0)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
       SpongeAt st'.data.dmem m0.regs.X0.toBitVec
-        { sp0 with pending := sp0.pending.push (⟨m0.regs.X1, m0.regs.X2⟩, m0.regs.X3) } ∧
+        { sp0 with pending := sp0.pending.push (x, m0.regs.X2) } ∧
       SameOutside m0.dmem st'.data.dmem (Out m0) ∧ Saved m0 st'.data) st := by
   set p := m0.regs.X0.toBitVec with hpdef
   set n := sp0.pending.size with hndef
-  have hfnw := frame_noWrap (m := m0) (F := 48) (by
-    have := hst.2.1; have e : absorbStack = 464 := rfl; omega)
-  have hwf : (frameEnv m0 st.data 48 [(p, 328)]).WF :=
-    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 48) hst (by decide)) hf.kept, hfnw⟩,
-      ⟨Mapped.keeps hmap hf.kept, hnw⟩, trivial⟩ (List.pairwise_pair.mpr (Apart.symm' hapF))
-  have hm : Match (frameEnv m0 st.data 48 [(p, 328)]) (pushS n) st.data := by
-    refine match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun,
+  have hfnw := frame_noWrap (m := m0) (F := 32) (by
+    have := hst.2.1; have e : absorbStack = 448 := rfl; omega)
+  set a := m0.regs.X1.toBitVec
+  have hax : Mapped st.data.dmem a 24 := fun i hi ↦ by
+    show (st.data.dmem.get? _).isSome
+    rw [hx i (by simpa [NativeRustcVm.ewBytes, length_wordBytes] using hi)]
+    rfl
+  have hwf : (frameEnv m0 st.data 32 [(p, 368), (a, 24)]).WF := by
+    refine Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 32) hst (by decide)) hf.kept, hfnw⟩,
+      ⟨Mapped.keeps hmap hf.kept, hnw⟩, ⟨hax, hxn⟩, trivial⟩ ?_
+    refine List.Pairwise.cons (fun e he ↦ ?_) (List.pairwise_pair.mpr (Apart.symm' hxP))
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl
+    · exact Apart.symm' hapF
+    · exact Apart.symm' hxF
+  have hm : Match (frameEnv m0 st.data 32 [(p, 368), (a, 24)]) (pushS n) st.data := by
+    refine match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, rfl, nofun,
       trivial⟩ (by rw [hf.sp]; exact (eval_ptr rfl).symm)
-      ⟨known_ptr rfl hx20, ?_, trivial⟩ trivial trivial trivial
+      ⟨known_ptr rfl hx19, ?_, known_ptr rfl hx21, trivial⟩ trivial trivial trivial
     show st.data.regs.X8.toBitVec = BitVec.ofNat 64 n
     apply BitVec.eq_of_toNat_eq
     rw [BitVec.toNat_ofNat, UInt64.toNat_toBitVec, hx8]
     omega
-  obtain ⟨hrun, hok, hwc, hw0, hw1, hw2, hws⟩ := run_b3 n hlt
+  obtain ⟨hrun, hok, hwc, hw0, hw1, hw2, hwt, hws⟩ := run_b3 n hlt
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) hrun hwf hpc hm fun st4 hm4 hpc4 => ?_
-  have hf4 : Frame m0 48 slots st4.data := Frame.of_block hf hwf hm4 hok slots_le
-  have hs4 := sameOutside_W hwf hm4 (r := 1) (W := fun j ↦ (200 + 24 * n ≤ j ∧ j < 224 + 24 * n) ∨
-    (296 ≤ j ∧ j < 304)) rfl (fun w hw ↦ by
+  have hf4 : Frame m0 32 slots st4.data := Frame.of_block hf hwf hm4 hok slots_le
+  have hs4 := sameOutside_W hwf hm4 (r := 1) (W := fun j ↦ (200 + 32 * n ≤ j ∧ j < 232 + 32 * n) ∨
+    (328 ≤ j ∧ j < 336)) rfl (fun w hw ↦ by
       obtain ⟨hr, h⟩ := hws w hw
       exact ⟨hr, by omega, fun j h1 h2 ↦ by omega⟩)
   have hA : Agree st.data.dmem st4.data.dmem p spongeBytes
-      (fun j ↦ (200 + 24 * n ≤ j ∧ j < 224 + 24 * n) ∨ (296 ≤ j ∧ j < 304)) :=
+      (fun j ↦ (200 + 32 * n ≤ j ∧ j < 232 + 32 * n) ∨ (328 ≤ j ∧ j < 336)) :=
     agree_of_sameOutside hnw (fun _ h ↦ h.elim) hs4
   have hsp4 : SpongeAt st4.data.dmem p
-      { sp0 with pending := sp0.pending.push (⟨m0.regs.X1, m0.regs.X2⟩, m0.regs.X3) } := by
-    refine hsp.push (by unfold rateScalars; omega) hA ?_ ⟨ewAt_iff.mpr ⟨?_, ?_⟩, ?_⟩
-    · have h := wordAt_write hm4 (r := 1) (o := 296) (b := p) (sz := 328) rfl (by omega) hwc
-      have e : UInt64.ofBitVec ((Sym.lit (n + 1)).eval (frameEnv m0 st.data 48 [(p, 328)])) =
+      { sp0 with pending := sp0.pending.push (x, m0.regs.X2) } := by
+    obtain ⟨hx0, hx1, hx2⟩ := ewAt_iff.mp hx
+    refine hsp.push (by unfold rateScalars; omega) hA ?_ ⟨ewAt_iff.mpr ⟨?_, ?_, ?_⟩, ?_⟩
+    · have h := wordAt_write hm4 (r := 1) (o := 328) (b := p) (sz := 368) rfl (by omega) hwc
+      have e : UInt64.ofBitVec ((Sym.lit (n + 1)).eval (frameEnv m0 st.data 32 [(p, 368), (a, 24)])) =
           (n + 1).toUInt64 := rfl
       rw [e] at h; exact h
-    · have h := wordAt_write hm4 (r := 1) (o := 200 + 24 * n) (b := p) (sz := 328) rfl (by omega) hw0
-      have e : UInt64.ofBitVec ((Sym.reg .X22).eval (frameEnv m0 st.data 48 [(p, 328)])) =
-          m0.regs.X1 := hx22
-      rw [e] at h; exact h
-    · have h := wordAt_write hm4 (r := 1) (o := 208 + 24 * n) (b := p) (sz := 328) rfl (by omega) hw1
-      have e : UInt64.ofBitVec ((Sym.reg .X21).eval (frameEnv m0 st.data 48 [(p, 328)])) =
-          m0.regs.X2 := hx21
+    · have h := wordAt_write hm4 (r := 1) (o := 200 + 32 * n) (b := p) (sz := 368) rfl (by omega) hw0
+      rw [show (Sym.load 2 0 8).eval (frameEnv m0 st.data 32 [(p, 368), (a, 24)]) = x.c0.toBitVec from
+        load_ofMachine (o := 0) rfl (by simpa only [off_zero] using hx0)] at h
+      exact h
+    · have h := wordAt_write hm4 (r := 1) (o := 208 + 32 * n) (b := p) (sz := 368) rfl (by omega) hw1
+      rw [show (Sym.load 2 8 8).eval (frameEnv m0 st.data 32 [(p, 368), (a, 24)]) = x.c1.toBitVec from
+        load_ofMachine (o := 8) rfl hx1] at h
+      rw [off_off, show 200 + 32 * n + 8 = 208 + 32 * n by omega]; exact h
+    · have h := wordAt_write hm4 (r := 1) (o := 216 + 32 * n) (b := p) (sz := 368) rfl (by omega) hw2
+      rw [show (Sym.load 2 16 8).eval (frameEnv m0 st.data 32 [(p, 368), (a, 24)]) = x.c2.toBitVec from
+        load_ofMachine (o := 16) rfl hx2] at h
+      rw [off_off, show 200 + 32 * n + 16 = 216 + 32 * n by omega]; exact h
+    · have h := wordAt_write hm4 (r := 1) (o := 224 + 32 * n) (b := p) (sz := 368) rfl (by omega) hwt
+      have e : UInt64.ofBitVec ((Sym.reg .X20).eval (frameEnv m0 st.data 32 [(p, 368), (a, 24)])) =
+          m0.regs.X2 := hx20
       rw [e] at h
-      rw [off_off, show 200 + 24 * n + 8 = 208 + 24 * n by omega]; exact h
-    · have h := wordAt_write hm4 (r := 1) (o := 216 + 24 * n) (b := p) (sz := 328) rfl (by omega) hw2
-      have e : UInt64.ofBitVec ((Sym.reg .X19).eval (frameEnv m0 st.data 48 [(p, 328)])) =
-          m0.regs.X3 := hx19
-      rw [e] at h
-      rw [off_off, show 200 + 24 * n + 16 = 216 + 24 * n by omega]; exact h
+      rw [off_off, show 200 + 32 * n + 24 = 224 + 32 * n by omega]; exact h
   -- `b4`: the epilogue.
-  have hwf4 : (frameEnv m0 st4.data 48 []).WF :=
-    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 48) hst (by decide)) hf4.kept, hfnw⟩, trivial⟩
+  have hwf4 : (frameEnv m0 st4.data 32 []).WF :=
+    Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 32) hst (by decide)) hf4.kept, hfnw⟩, trivial⟩
       (List.pairwise_singleton _ _)
-  have hm4' : Match (frameEnv m0 st4.data 48 []) exitS st4.data :=
+  have hm4' : Match (frameEnv m0 st4.data 32 []) exitS st4.data :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), trivial⟩
       (by rw [hf4.sp]; exact (eval_ptr rfl).symm) trivial trivial trivial trivial
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) run_b4 hwf4

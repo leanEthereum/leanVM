@@ -1,148 +1,82 @@
 module
 
-public import NativeRustcVmX64.Whir.EachRowOfNextLevel.Start
-public import NativeRustcVmX64.Code.Vm.EachRowOfNextLevel.Names
+public import NativeRustcVmX64.Whir.EachRowOfNextLevel.Entry
 
-/-!
-# `each_row` with `next_level`'s closure: clearing the lanes (x86-64)
-
-`b13` stores eight zero words at `RSP + RAX + 88` for RAX from 56 in steps of 64 below 1080: the
-lanes `[152, 1176)` of the frame. An iteration (`clear_step`) runs `b13` in a region of its own
-(the 64 bytes from `RSP + RAX + 88`), keeps the frame, the registers of `keepL` and memory outside
-the lanes; sixteen of them (`clear_loop`) reach `b14`.
--/
+/-! Read the closure pointer before dereferencing it. The closure can overlap
+its stack argument, so the dereference environment excludes argument bytes. -/
 
 namespace NativeRustcVmX64.Whir.EachRowOfNextLevel
 
-open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Whir
-open NativeRustcVmX64.Vm.EachRowOfNextLevel
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVmX64.Sumcheck
+open NativeVm.Model NativeRustcVm.Transcript NativeRustcVmX64.Vm.EachRowOfNextLevel
+open NativeRustcVmX64.Bus.Gkr (at_pc)
+
+set_option linter.concreteInstances false
 
 public section
 
-variable {a : NativeRustcVm.Region} {q : BitVec 64} {rows : RowsW} {m0 : MachineData}
+abbrev envNoArgs (m0 d : MachineData) (rest : List (BitVec 64 × Nat)) (ret : BitVec 64) :=
+  EachRow.envE m0 d F 0 rest (fun _ ↦ 0) ret
 
-abbrev HitL (m0 : MachineData) : BitVec 64 → Prop := EachRow.Hit m0 2496 eachRowNextStack 152 1176
+variable [Host] {a : NativeRustcVm.Region} {q : BitVec 64} {rows : RowsW} {m0 : MachineData} {k : Nat}
 
-/-- The registers the lanes' clearing keeps. -/
-@[expose] def keepL : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15, .rdx, .rsp]
-
-theorem clear_writes : ∀ w ∈ (after b13 zS).mem, w.r = 0 ∧ w.off + w.n ≤ 64 := by
-  rw [after_eq run_b13]; decide
-
-theorem clear_keeps : ∀ r ∈ keepL, (after b13 zS).reg r = some (.reg r) := by
-  rw [after_eq run_b13]; decide
-
-variable [Host] {k : Nat}
-
-/-- **An iteration of the lanes' clearing.** -/
-theorem clear_step (hp : Placed code k) (c : Ctx a q rows m0) {ms m : MachineData}
-    {i : Nat} (hi : i ≤ 15) (hfr : FR m0 8 m) (hrax : reg m .rax = BitVec.ofNat 64 (56 + 64 * i))
-    (hs : SameOutside ms.dmem m.dmem (HitL m0)) (hk : ∀ r ∈ keepL, reg m r = reg ms r)
-    {R : MachineState → Prop}
-    (next : ∀ m', i < 15 → FR m0 8 m' → reg m' .rax = BitVec.ofNat 64 (56 + 64 * (i + 1)) →
-      SameOutside ms.dmem m'.dmem (HitL m0) → (∀ r ∈ keepL, reg m' r = reg ms r) →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + NativeRustcVmX64.Vm.EachRowOfNextLevel.b13Offset)⟩)
-    (done : ∀ m', FR m0 8 m' → SameOutside ms.dmem m'.dmem (HitL m0) →
-      (∀ r ∈ keepL, reg m' r = reg ms r) →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + NativeRustcVmX64.Vm.EachRowOfNextLevel.b14Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.EachRowOfNextLevel.b13Offset)⟩ := by
-  have hl := lay c
-  have hsp := hl.sp
-  have htop := hl.ok.2.1
-  have hb : (fb m0 + BitVec.ofNat 64 (152 + 64 * i)).toNat =
-      (rspOf m0).toNat - 2496 + (152 + 64 * i) := hl.addr (by omega)
-  let env := Env.ofMachine m [(fb m0 + BitVec.ofNat 64 (152 + 64 * i), 64)]
-  have hwf : env.WF :=
-    Env.wf_of ⟨⟨fun j hj ↦ by
-        rw [addr_add]
-        exact hfr.kept _ (hl.mapped0 _ (by omega)), by
-        show _ + 64 ≤ _
-        rw [hb]
-        have : eachRowNextStack = 3648 := rfl
-        omega⟩, trivial⟩
-      (List.pairwise_singleton _ _)
-  have hm : Match env zS m :=
-    match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨by
-      show (Sym.bin .add .W64 (.reg .rsp) (.reg .rax)).eval env =
-        fb m0 + BitVec.ofNat 64 (152 + 64 * i) + BitVec.ofInt 64 (-88)
-      rw [NativeRustcVmX64.Arrays.eval_add]
-      show m.regs.get64 .rsp + m.regs.get64 .rax = _
-      rw [show m.regs.get64 .rsp = _ from hfr.rsp, show m.regs.get64 .rax = _ from hrax, addr_add]
-      apply BitVec.eq_of_toNat_eq
-      have hfb := hl.base
-      rw [toNat_add_ofNat _ _ (by rw [hfb]; omega), hfb, BitVec.toNat_add,
-        toNat_add_ofNat _ _ (by rw [hfb]; omega), hfb]
-      simp only [BitVec.toNat_ofInt]
-      omega, trivial⟩
-  have hk11 : b13.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.EachRowOfNextLevel.b13Offset) := b13_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_then hk11 run_b13 hwf (fun _ h ↦ by cases h) hm fun st hm' hpc ↦ ?_
-  rw [← after_eq run_b13] at hm'
-  have hs' : SameOutside m.dmem st.data.dmem (HitL m0) := by
-    intro q hq
-    refine hm'.get?_mem0 hwf fun ⟨w, hw, b', sz, hb', h1, h2⟩ ↦ hq ?_
-    obtain ⟨hr, ho2⟩ := clear_writes w hw
-    rw [hr] at hb'
-    have hb'' : ([(fb m0 + BitVec.ofNat 64 (152 + 64 * i), 64)] : List (BitVec 64 × Nat))[0]? =
-      some (b', sz) := hb'
-    simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb''
-    obtain ⟨rfl, rfl⟩ := hb''
-    rw [hb] at h1 h2
-    show EachRow.Hit m0 2496 eachRowNextStack 152 1176 q
-    rw [hl.hit_iff (by decide) (by decide)]
-    left
-    omega
-  have hfr' : FR m0 8 st.data :=
-    hfr.step hl (by decide) (by decide) ((rv hm' (v := .reg .rsp) (clear_keeps _ (by simp [keepL]))).trans
-      hfr.rsp) (hm'.kept hwf) hs' (by decide)
-  have hso : SameOutside ms.dmem st.data.dmem (HitL m0) := fun q hq ↦ (hs' q hq).trans (hs q hq)
-  have hkeep : ∀ r ∈ keepL, reg st.data r = reg ms r := fun r hr ↦
-    (rv hm' (clear_keeps r hr)).trans (hk r hr)
-  have hra : env.regs .rax = BitVec.ofNat 64 (56 + 64 * i) := hrax
-  simp only [PcOk] at hpc
-  rw [after_eq run_b13] at hm'
-  split at hpc
-  · rename_i hc
-    have hi15 : i < 15 := by
-      rcases Nat.lt_or_ge i 15 with h | h
-      · exact h
-      · obtain rfl : i = 15 := by omega
-        simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hra] at hc
-        exact absurd hc (by decide)
-    rw [show Labels.label NativeRustcVmX64.Vm.EachRowOfNextLevel.label_5 = Host.addrOf (k + NativeRustcVmX64.Vm.EachRowOfNextLevel.b13Offset) from hp.label NativeRustcVmX64.Vm.EachRowOfNextLevel.label_5_at]
-      at hpc
-    obtain ⟨d, pc⟩ := st
-    simp only at hpc hfr' hso hkeep hm'
-    subst hpc
-    refine next d hi15 hfr' ?_ hso hkeep
-    rw [rv hm' (v := .bin .add .W64 (.lit 64) (.reg .rax)) rfl]
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hra]
-    apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_add, BitVec.toNat_ofNat, show Width.W64.bits = 64 from rfl]
-    omega
-  · obtain ⟨d, pc⟩ := st
-    simp only at hpc hfr' hso hkeep
-    subst hpc
-    exact done d hfr' hso hkeep
-
-/-- **The lanes' clearing**, from iteration `i`. -/
-theorem clear_loop (hp : Placed code k) (c : Ctx a q rows m0) {ms : MachineData}
-    {R : MachineState → Prop}
-    (done : ∀ m', FR m0 8 m' → SameOutside ms.dmem m'.dmem (HitL m0) →
-      (∀ r ∈ keepL, reg m' r = reg ms r) →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + NativeRustcVmX64.Vm.EachRowOfNextLevel.b14Offset)⟩) :
-    ∀ n i m, 15 - i = n → i ≤ 15 → FR m0 8 m → reg m .rax = BitVec.ofNat 64 (56 + 64 * i) →
-      SameOutside ms.dmem m.dmem (HitL m0) → (∀ r ∈ keepL, reg m r = reg ms r) →
-      Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.EachRowOfNextLevel.b13Offset)⟩ := by
-  intro n
-  induction n with
-  | zero =>
-    intro i m hn hi hfr hrax hs hk
-    exact clear_step hp c hi hfr hrax hs hk (fun _ hlt ↦ absurd hlt (by omega)) done
-  | succ n ih =>
-    intro i m hn hi hfr hrax hs hk
-    exact clear_step hp c hi hfr hrax hs hk
-      (fun m' _ hfr' hrax' hs' hk' ↦ ih (i + 1) m' (by omega) (by omega) hfr' hrax' hs' hk') done
+theorem closure (hp : Placed code k) (c : Ctx a q rows m0) {d : MachineData}
+    (fr : FR m0 8 d) (ls : Locals m0 d) (r15 : reg d .r15 = reg m0 .rdx) (hn : 0 < count m0)
+    (vals : Acc m0 d (0, 1)) (cont : ∀ d', Inv rows m0 0 d' (0, 1) →
+      Eventually (step1 Host.exe) (Done rows m0) ⟨d', Host.addrOf (k + b3Offset)⟩) :
+    Eventually (step1 Host.exe) (Done rows m0) ⟨d, Host.addrOf (k + b2Offset)⟩ := by
+  have hArg : b2Arg.IsInfixAt code b2Offset :=
+    (show b2Arg.IsInfixAt b2 0 from ⟨b2Rest, (List.take_append_drop 1 b2).symm⟩).trans b2_in_code (by decide)
+  have hRest : b2Rest.IsInfixAt code (b2Offset + 1) :=
+    (show b2Rest.IsInfixAt b2 1 from ⟨[], by simp [b2Rest]⟩).trans b2_in_code (by decide)
+  have wf := read_frame c fr 0
+  refine exec_then (infix_of hArg (by decide) hp) exit_b2Arg wf nofun
+    (match_body fr 0) fun st hm pc ↦ ?_
+  obtain ⟨_, mem, k15, ax⟩ := ok_b2Arg
+  have fr' := fr.ofBlock wf hm mem (by decide : (after b2Arg bodyS).reg .rsp = some (.ptr 0 8))
+  have hd : st.data.dmem = d.dmem := hm.dmem_eq wf mem
+  have hax : reg st.data .rax = stackArg m0 0 := (rv hm ax).trans (argLoad c fr)
+  have hr15 := (keep_reg hm k15 (by simp)).trans r15
+  let clos := stackArg m0 0
+  let env := envNoArgs m0 st.data [(clos, 24)] 0
+  have wf' : env.WF := EachRow.envE_wf c.geo (Nat.zero_le _) fr'.kept
+    (fun p hp ↦ by
+      simp only [List.mem_singleton] at hp
+      subst p
+      exact ⟨fun i hi ↦ fr'.kept _ (c.clos.1.1 i hi), c.clos.1.2⟩)
+    (List.pairwise_pair.mpr (c.geo.apart0 c.clos.2))
+  have hm' : Match env closureS st.data :=
+    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨fr'.match_rsp, known_ptr rfl hax, trivial⟩ trivial trivial trivial
+  refine exec_at (infix_of hRest (by decide) hp) exit_b2Rest wf' nofun
+    (pc.trans (by rw [Nat.add_assoc]; rfl)) hm' fun st1 hm1 pc1 ↦ ?_
+  obtain ⟨mid, ws, rbp, r14, r15', r13, r12, wl, wn⟩ := ok_b2
+  obtain ⟨fr1, hs⟩ := stepLocal c fr' wf' hm1 mid (lo := 40) (hi := 56) (by decide) (by decide)
+    (fun w hmem ↦ by obtain ⟨i, hi, hh⟩ := ws w hmem; exact ⟨i, by simp_all, hh⟩)
+  have ld (i : Nat) (hi : i < 3) : (Sym.load 1 (8 * i) 8).eval env = rowEnv m0 i :=
+    load_ofMachine (m := st.data) (rs := [(fb m0, F + 8), (clos, 24)]) (ret := 0)
+      (r := 1) (b := clos) (o := 8 * i) rfl (ctxEnvWord c fr' (i := i) hi)
+  have ld0 : (Sym.load 1 0 8).eval env = bat m0 := ld 0 (by decide)
+  have ld1 : (Sym.load 1 8 8).eval env = pow m0 := ld 1 (by decide)
+  have ld2 : (Sym.load 1 16 8).eval env = lam m0 := ld 2 (by decide)
+  have hp15 : BinOp.apply .shl .W64 (reg st.data .r15) 3#64 = BitVec.ofNat 64 (8 * count m0) :=
+    count_shift _ hr15
+  have lam' := wordAt_write hm1 (r := 0) (o := 40) (b := fb m0) (sz := F + 8)
+    (v := .load 1 16 8) rfl (by decide) wl
+  rw [ld2] at lam'
+  have n' := wordAt_write hm1 (r := 0) (o := 48) (b := fb m0) (sz := F + 8)
+    (v := .bin .shl .W64 (.reg .r15) (.lit 3)) rfl (by decide) wn
+  change NativeRustcVm.WordAt st1.data.dmem (loc m0 48) (UInt64.ofBitVec (BinOp.apply .shl .W64 (reg st.data .r15) 3#64)) at n'
+  rw [hp15] at n'
+  have l' : Locals m0 st1.data := keepLocals (fun ho he hb ↦
+    EachRow.keep_frame c.geo (lo := 40) (hi := 56) (by decide) (by decide) hs (by omega)
+      (.inr ⟨ho, by change _ ≤ 2240; omega⟩) (by rw [hd]; exact hb)) ls
+  have v' : Acc m0 st.data (0, 1) := ⟨by rw [hd]; exact vals.batch, by rw [hd]; exact vals.power⟩
+  have inv : Inv rows m0 0 st1.data (0, 1) :=
+    ⟨fr1, ⟨l', lam', n'⟩,
+      ⟨(rv hm1 r12).trans (EachRow.eval_ptr0 1664), (rv hm1 r15').trans hp15,
+        (rv hm1 rbp).trans ld0, (rv hm1 r14).trans ld1, rv hm1 r13⟩,
+      keep_acc c (by decide) (by decide) hs v', by rwa [qs_size], rfl⟩
+  exact at_pc (pc1.trans (by rw [← Nat.add_assoc]; rfl)) (cont _ inv)
 
 end
-
 end NativeRustcVmX64.Whir.EachRowOfNextLevel

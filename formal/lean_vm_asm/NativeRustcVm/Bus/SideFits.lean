@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVm.Bus.Blocks
 public import NativeRustcVm.Bus.FitsModel
+import NativeVm.Equiv.LayoutBuild
 
 /-!
 # The bus's sides fit
@@ -125,7 +126,7 @@ theorem fits_accumulateSide {F : Array (Array FormW)} {side : Nat} (hs : side < 
       exact slotFold_eq B.toList o
     · rfl
   have hshape : Shape (NativeVm.Model.accumulateSide F side B SL fps w beta point tree).1 :=
-    (hslot 0 (by decide) 0 (by decide)).1
+    (hslot 0 (by rw [nTables_eq_six]; decide) 0 (by decide)).1
   refine ⟨⟨fun b hb ↦ ?_, fun row hrow f hf ↦ ?_⟩, hshape, fun o ho s hs' ↦ ⟨fun hlt ↦ ?_, fun hle ↦ ?_⟩⟩
   · rw [blockForm_size]
     have hk : blockKey b ∈ sideTuples side := by

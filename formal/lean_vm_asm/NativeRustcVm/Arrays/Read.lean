@@ -32,12 +32,13 @@ def wordOf (d : Mem 64) (a : BitVec 64) : UInt64 := UInt64.ofNat (leNat (bytesFr
 def wordsOf (d : Mem 64) (a : BitVec 64) (n : Nat) : List UInt64 :=
   (List.range n).map fun i ↦ wordOf d (a + BitVec.ofNat 64 (8 * i))
 
-/-- The `E` element at `a`: limb `0`'s word, then limb `1`'s. -/
-def ewOf (d : Mem 64) (a : BitVec 64) : EW := ⟨wordOf d a, wordOf d (a + 8#64)⟩
+/-- The `E` element at `a`: the words of limbs 0, 1 and 2, in order. -/
+def ewOf (d : Mem 64) (a : BitVec 64) : EW :=
+  ⟨wordOf d a, wordOf d (a + 8#64), wordOf d (a + 16#64)⟩
 
-/-- The `n` elements of `E` from `a`, sixteen bytes each. -/
+/-- The `n` elements of `E` from `a`, 24 bytes each. -/
 def ewsOf (d : Mem 64) (a : BitVec 64) (n : Nat) : List EW :=
-  (List.range n).map fun i ↦ ewOf d (a + BitVec.ofNat 64 (16 * i))
+  (List.range n).map fun i ↦ ewOf d (a + BitVec.ofNat 64 (24 * i))
 
 /-- A `Buf<EW, N>` at `p` holding `xs`: at most `N` of them, the count, then the entries. -/
 def BufEWAt (d : Mem 64) (p : BitVec 64) (N : Nat) (xs : List EW) : Prop :=

@@ -5,7 +5,7 @@ use crate::buf::Buf;
 use crate::field::{EW, ONE, ZERO, eq_eval};
 use crate::layout::{LayoutW, MAX_LOG_STACK, Placement, eq_above, stack_point};
 use crate::transcript::TState;
-use crate::whir::{Level, OOD_GRINDING_BITS, ladder};
+use crate::whir::{Level, ladder};
 
 /// `pointCap`: a column claim's point.
 pub const POINT_CAP: usize = 36;
@@ -98,7 +98,6 @@ pub fn commit_stack(t: &mut TState, log_n: usize, lanes: usize, log_inv_rate: us
 /// **`readOod`**: the stack commitment's out-of-domain claim, into `out`.
 #[inline(never)]
 pub fn read_ood(t: &mut TState, stack_log: usize, out: &mut EqClaimW) -> Option<()> {
-    t.grind(OOD_GRINDING_BITS)?;
     t.sample_challenges(out.z.resize(stack_log)?);
     out.value = t.read_scalar()?;
     Some(())

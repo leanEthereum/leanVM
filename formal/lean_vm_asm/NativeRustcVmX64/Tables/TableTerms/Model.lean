@@ -105,7 +105,7 @@ theorem ewsOf_take (d : Mem 64) (a : BitVec 64) (n h : Nat) :
 
 /-- A part of a slice. -/
 theorem ewsOf_sub (d : Mem 64) (a : BitVec 64) {n c k : Nat} (hck : c + k ≤ n) :
-    ewsOf d (a + BitVec.ofNat 64 (16 * c)) k = ((ewsOf d a n).drop c).take k := by
+    ewsOf d (a + BitVec.ofNat 64 (24 * c)) k = ((ewsOf d a n).drop c).take k := by
   apply List.ext_getElem
   · simp only [ewsOf, List.length_map, List.length_range, List.length_take, List.length_drop]
     omega

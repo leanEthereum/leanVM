@@ -1,7 +1,6 @@
 module
 
 public import NativeRustcVmArm.Bus.Fingerprints
-public import NativeRustcVmArm.Bus.FpClosure
 public import NativeRustcVmArm.Bus.BlockForm
 public import NativeRustcVmArm.Bus.BusLayout
 public import NativeRustcVmArm.Bus.BytecodeShare
@@ -20,10 +19,6 @@ from its callees' contracts; the guards check they use Lean's three axioms only 
 /-- info: 'NativeRustcVmArm.Bus.Fingerprints.fingerprints_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcVmArm.Bus.Fingerprints.fingerprints_spec
-
-/-- info: 'NativeRustcVmArm.Bus.FpClosure.fpClosure_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms NativeRustcVmArm.Bus.FpClosure.fpClosure_spec
 
 /-- info: 'NativeRustcVmArm.Bus.BlockForm.blockForm_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

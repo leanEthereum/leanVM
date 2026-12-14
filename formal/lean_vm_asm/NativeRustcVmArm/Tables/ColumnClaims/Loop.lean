@@ -6,11 +6,12 @@ public import NativeRustcVmArm.Tables.Frame
 public import NativeRustcVmArm.Tables.Common
 public import NativeRustcVm.Tables.Columns
 public import NativeRustcVm.Tables.EvalReads
+import NativeVm.Equiv.LayoutBuild
 
 /-!
 # The table column scan
 
-The scan walks the raw evaluations, but its claims invariant records only nonvirtual columns. The end pointer is fixed while the value pointer and column advance, whether the iteration pushed a claim or skipped a virtual column.
+The scan records only nonvirtual columns. The remaining byte count decreases by 24 as the value pointer and column advance, whether the iteration pushed a claim or skipped a virtual column.
 -/
 
 namespace NativeRustcVmArm.Tables.ColumnClaims
@@ -28,26 +29,26 @@ abbrev slots : List (Nat × XReg) :=
 
 abbrev keep : List XReg := [.X27, .X28, .X29]
 
-/-- Value, column, end pointer, point, and point length registers. -/
+/-- Value pointer, column, remaining bytes, point pointer, and point length registers. -/
 structure Regs where
   a : XReg
   c : XReg
-  e : XReg
+  n : XReg
   p : XReg
   l : XReg
 
-def R04 : Regs := ⟨.X25, .X23, .X26, .X21, .X22⟩
-def R5 : Regs := ⟨.X23, .X22, .X25, .X20, .X21⟩
+def R04 : Regs := ⟨.X21, .X24, .X26, .X22, .X23⟩
+def R5 : Regs := ⟨.X21, .X23, .X24, .X20, .X22⟩
 
-abbrev carryRegs : List XReg := [.X19, .X20, .X24]
-abbrev stableRegs (R : Regs) : List XReg := carryRegs ++ [R.e, R.p, R.l]
-abbrev loopRegs (R : Regs) : List XReg := R.a :: R.c :: stableRegs R
+abbrev carryRegs : List XReg := [.X19, .X20, .X25]
+abbrev stableRegs (R : Regs) : List XReg := carryRegs ++ [R.p, R.l]
+abbrev loopRegs (R : Regs) : List XReg := R.a :: R.c :: R.n :: stableRegs R
 
 abbrev outs (m0 : MachineData) (q : BitVec 64) : Prop := InRange m0.regs.X1.toBitVec claimsBytes q
 abbrev InFrame (m0 m : MachineData) : Prop := Fr m0 80 tableColumnClaimsStack slots keep (outs m0) m
 
 abbrev valueAddr (m0 : MachineData) (i j : Nat) : BitVec 64 :=
-  m0.regs.X0.toBitVec + BitVec.ofNat 64 (2544 * i + 496 + 16 * j)
+  m0.regs.X0.toBitVec + BitVec.ofNat 64 (3808 * i + 736 + 24 * j)
 
 /-- The selected claims after examining the first `j` raw columns of table `i`. -/
 structure PrefixAt [Labels] (ev : Array (Array EW × Array EW)) (cs : Array ColumnClaimW)
@@ -55,7 +56,7 @@ structure PrefixAt [Labels] (ev : Array (Array EW × Array EW)) (cs : Array Colu
   fr : InFrame m0 m
   x19 : m.regs.getXReg .X19 = m0.regs.X1
   x20 : i < 5 → m.regs.getXReg .X20 = m0.regs.X0
-  x24 : (m.regs.getXReg .X24).toBitVec = rodataAddr .keccakVirtual
+  x25 : (m.regs.getXReg .X25).toBitVec = rodataAddr .keccakVirtual
   claims : ClaimsWAt m.dmem m0.regs.X1.toBitVec (cs ++ (pre ev i j).toArray)
 
 /-- The scan's pointers and column number at raw index `j`. -/
@@ -63,18 +64,18 @@ structure LoopAt [Labels] (R : Regs) (ev : Array (Array EW × Array EW)) (cs : A
     (m0 : MachineData) (i j : Nat) (m : MachineData) : Prop extends PrefixAt ev cs m0 i j m where
   a : (m.regs.getXReg R.a).toBitVec = valueAddr m0 i j
   c : (m.regs.getXReg R.c).toNat = globalColumnBasesW.getD i 0 + j
-  e : (m.regs.getXReg R.e).toBitVec = valueAddr m0 i (valsOf ev i).size
-  p : (m.regs.getXReg R.p).toBitVec = m0.regs.X0.toBitVec + BitVec.ofNat 64 (2544 * i + 8)
+  n : (m.regs.getXReg R.n).toBitVec = BitVec.ofNat 64 (24 * ((valsOf ev i).size - j))
+  p : (m.regs.getXReg R.p).toBitVec = m0.regs.X0.toBitVec + BitVec.ofNat 64 (3808 * i + 8)
   l : (m.regs.getXReg R.l).toNat = (ptOf ev i).size
 
 abbrev addReg (r : XReg) (n : Nat) : Sym := .bin .add .W64 (.reg r) (.lit n)
 abbrev subReg (r : XReg) (n : Nat) : Sym := .bin .sub .W64 (.reg r) (.lit n)
-abbrev atEnd (R : Regs) : SBool := .cmp .eq .W64 (addReg R.a 16) (.reg R.e)
+abbrev atEnd (R : Regs) : SBool := .cmp .eq .W64 (.reg R.n) (.lit 24)
 abbrev failed : SBool := .cmp .eq .W32 (.reg .X0) (.lit 0)
 abbrev realFlag : SBool := .not (.bit .W32 (.load 1 0 1) 0)
 abbrev outsideFlag (R : Regs) (c : Nat) : SBool :=
   let off := subReg R.c c
-  .and (.not (.cmp .ult .W64 off (.lit (193 - c)))) (.not (.cmp .eq .W64 off (.lit (193 - c))))
+  .and (.not (.cmp .ult .W64 off (.lit (200 - c)))) (.not (.cmp .eq .W64 off (.lit (200 - c))))
 
 abbrev Preserves (S T : SState) (rs : List XReg) : Prop :=
   rs.all (fun r ↦ (S.reg r).isSome && T.reg r == S.reg r) = true
@@ -102,22 +103,23 @@ structure LB [Host] (k : Nat) (R : Regs) (i js je : Nat) where
   lp : Label
   la : Label
   le : Label
-  scan : Window k js jv (valueS R.a) (.cond (outsideFlag R (globalColumnBasesW.getD i 0)) lp)
+  scan : Window k js jv sF (.cond (outsideFlag R (globalColumnBasesW.getD i 0)) lp)
   flag : Window k jv jl (flagS R.c) (.cond realFlag lp)
   skip : Window k jl (jl + 1) sF (.jump la)
   push : Window k jp jf sF (.call NativeRustcVmArm.Vm.PushClaim.entryLabel)
   result : Window k jf ja sF (.cond failed label_37)
   advance : Window k ja js sF (.cond (atEnd R) le)
-  scanOk : Quiet scan.result ∧ Preserves (valueS R.a) scan.result (loopRegs R ++ keep) ∧
-    scan.result.reg .X4 = some (.load 1 0 8) ∧ scan.result.reg .X5 = some (.load 1 8 8)
-  flagOk : Quiet flag.result ∧ Preserves (flagS R.c) flag.result (loopRegs R ++ [.X4, .X5] ++ keep)
+  scanOk : Quiet scan.result ∧ Preserves sF scan.result (loopRegs R ++ keep)
+  flagOk : Quiet flag.result ∧ Preserves (flagS R.c) flag.result (loopRegs R ++ keep)
   skipOk : Quiet skip.result ∧ Preserves sF skip.result (loopRegs R ++ keep)
-  pushOk : Quiet push.result ∧ Preserves sF push.result (loopRegs R ++ [.X4, .X5] ++ keep) ∧
+  pushOk : Quiet push.result ∧ Preserves sF push.result (loopRegs R ++ keep) ∧
     push.result.reg .X0 = some (.reg .X19) ∧ push.result.reg .X1 = some (.reg R.c) ∧
-    push.result.reg .X2 = some (.reg R.p) ∧ push.result.reg .X3 = some (.reg R.l)
+    push.result.reg .X2 = some (.reg R.p) ∧ push.result.reg .X3 = some (.reg R.l) ∧
+    push.result.reg .X4 = some (.reg R.a)
   resultOk : Quiet result.result ∧ Preserves sF result.result (loopRegs R ++ [.X0] ++ keep)
   advanceOk : Quiet advance.result ∧ Preserves sF advance.result (stableRegs R ++ keep) ∧
-    advance.result.reg R.a = some (addReg R.a 16) ∧ advance.result.reg R.c = some (addReg R.c 1)
+    advance.result.reg R.a = some (addReg R.a 24) ∧ advance.result.reg R.c = some (addReg R.c 1) ∧
+    advance.result.reg R.n = some (subReg R.n 24)
   callee : (loopRegs R).all calleeSaved = true
   labelScan : Labels.label ls = Host.addrOf (k + js)
   labelPush : Labels.label lp = Host.addrOf (k + jp)
@@ -132,9 +134,15 @@ theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 80 := by decide
 theorem F_le : 80 ≤ tableColumnClaimsStack := by decide
 theorem le_push : 80 + pushClaimStack ≤ tableColumnClaimsStack := Nat.le_refl _
-theorem evalsBytes_eq : tableEvalsBytes = 15264 := rfl
+theorem evalsBytes_eq : tableEvalsBytes = 22848 := by
+  rw [tableEvalsBytes, nTables_eq_six]
+  rfl
 
-theorem base_le (i : Nat) : globalColumnBasesW.getD i 0 ≤ 66 := by
+theorem evals_size {d : DataMem} {a : BitVec 64} {ev : Array (Array EW × Array EW)}
+    (h : TableEvalsAt d a ev) : ev.size = 6 :=
+  h.1.trans nTables_eq_six
+
+theorem base_le (i : Nat) : globalColumnBasesW.getD i 0 ≤ 73 := by
   rw [bases_eq]
   rcases i with _ | _ | _ | _ | _ | _ | i <;> simp
 
@@ -200,16 +208,17 @@ theorem PrefixAt.of_keep (h : PrefixAt ev cs m0 i j m) (hf : InFrame m0 m')
   fr := hf
   x19 := (hk _ (by simp)).trans h.x19
   x20 hi := (hk _ (by simp)).trans (h.x20 hi)
-  x24 := by rw [hk _ (by simp)]; exact h.x24
+  x25 := by rw [hk _ (by simp)]; exact h.x25
   claims := hd ▸ h.claims
 
 theorem LoopAt.of_keep (h : LoopAt R ev cs m0 i j m) (hf : InFrame m0 m')
     (hk : Bus.KeepRegs (loopRegs R) m m') (hd : m'.dmem = m.dmem) : LoopAt R ev cs m0 i j m' where
   toPrefixAt := h.toPrefixAt.of_keep hf
-    (fun r hr ↦ hk r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hr)))) hd
+    (fun r hr ↦ hk r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ (List.mem_append_left _ hr))))) hd
   a := by rw [hk _ (by simp)]; exact h.a
   c := by rw [hk _ (by simp)]; exact h.c
-  e := by rw [hk _ (by simp)]; exact h.e
+  n := by rw [hk _ (by simp)]; exact h.n
   p := by rw [hk _ (by simp)]; exact h.p
   l := by rw [hk _ (by simp)]; exact h.l
 

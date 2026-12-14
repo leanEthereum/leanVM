@@ -2,7 +2,11 @@
 //! parameter table (`Whir.ladder`).
 
 use crate::buf::Buf;
-use crate::data::{QUERY_LEVELS, QUERY_TABLE};
+use crate::data::{
+    INITIAL_REDUCTION, MAX_LOG_INV_RATE, MAX_STACKED_CLAIMS, MIN_LOG_INV_RATE, QUERY_GRINDING_BITS,
+    QUERY_LEVELS, QUERY_TABLE, RESIDUAL_MAX_LOG, SUBSEQUENT_FOLD, SUBSEQUENT_REDUCTION,
+};
+pub use crate::data::{INITIAL_FOLD, LEVEL_CAP, QUERY_CAP};
 use crate::field::{EW, ONE, ZERO, eq_eval, kinv, kmul, ksquare, multilinear_eval, powers};
 use crate::keccak_gkr::KeccakOutW;
 use crate::layout::{LayoutW, MAX_LOG_STACK, MIN_LOG_STACK, QKECCAK};
@@ -10,34 +14,14 @@ use crate::ring_switch::RingW;
 use crate::stack::{ClaimsW, EqClaimW, STACK_CAP, column_weight, level_shape, on_stack, ring_claim_weight};
 use crate::transcript::{MAX_LEAF_WORDS, MerkleW, Rows, TState, require};
 
-/// `Whir.queryGrindingBits`, `foldGrindingBits`, `batchGrindingBits`, `oodGrindingBits`.
-pub const QUERY_GRINDING_BITS: u32 = 17;
-pub const FOLD_GRINDING_BITS: u32 = 7;
-pub const BATCH_GRINDING_BITS: u32 = 13;
-pub const OOD_GRINDING_BITS: u32 = 15;
-/// `Whir.initialFold`, `subsequentFold`, `initialReduction`, `subsequentReduction`,
-/// `residualMaxLog`.
-pub const INITIAL_FOLD: usize = 6;
-const SUBSEQUENT_FOLD: usize = 4;
-const INITIAL_REDUCTION: usize = 3;
-const SUBSEQUENT_REDUCTION: usize = 1;
-const RESIDUAL_MAX_LOG: usize = 5;
-/// `maxStackedClaims`.
-const MAX_STACKED_CLAIMS: usize = 512;
-/// `levelCap`: the longest ladder.
-pub const LEVEL_CAP: usize = 6;
-/// `queryCap`: a level's query positions.
-pub const QUERY_CAP: usize = 230;
-/// `gluedCap`: two glued claims per non-final level.
-const GLUED_CAP: usize = 2 * (LEVEL_CAP - 1);
-/// `roundCap`: a level's fold rounds.
-const ROUND_CAP: usize = INITIAL_FOLD;
+/// One pair of glued claims per non-final level.
+const GLUED_CAP: usize = LEVEL_CAP - 1;
 /// `stackClaimCap`: the ring-switched claim, every column claim, the out-of-domain one.
 pub const STACK_CLAIM_CAP: usize = crate::stack::CLAIM_CAP + 2;
 /// The lanes of an opened row: `2^initialFold` at level `0`.
 const LANE_CAP: usize = 1 << INITIAL_FOLD;
-/// The final level's folded lane, `2^μ + fold` scalars.
-const FOLDED_CAP: usize = 64;
+/// The final level's residual polynomial, `2^μ` scalars.
+const FOLDED_CAP: usize = 1 << RESIDUAL_MAX_LOG;
 /// The roots of `subspaceRoots μ`, `μ + 1`.
 const ROOT_CAP: usize = MAX_LOG_STACK + 1;
 
@@ -54,7 +38,7 @@ pub struct Level {
 /// table has not one count per level. The geometry is `ladderShape` (`levelsFrom`).
 #[inline(never)]
 pub fn ladder(mu: usize, log_inv_rate: usize) -> Option<([Level; LEVEL_CAP], usize)> {
-    require((MIN_LOG_STACK..=MAX_LOG_STACK).contains(&mu) && (1..=4).contains(&log_inv_rate))?;
+    require((MIN_LOG_STACK..=MAX_LOG_STACK).contains(&mu) && (MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).contains(&log_inv_rate))?;
     let mut levels = [Level::default(); LEVEL_CAP];
     let mut n = 0;
     let mut push = |fold, rate| -> Option<()> {
@@ -75,8 +59,10 @@ pub fn ladder(mu: usize, log_inv_rate: usize) -> Option<([Level; LEVEL_CAP], usi
         push(fold, rate)?;
         (remaining, prev_fold, prev_rate, reduction) = (remaining - fold, fold, rate, SUBSEQUENT_REDUCTION);
     }
-    let row = QUERY_TABLE.get(log_inv_rate - 1)?.get(mu - MIN_LOG_STACK)?;
-    let count = *QUERY_LEVELS.get(log_inv_rate - 1)?.get(mu - MIN_LOG_STACK)?;
+    let rate_index = log_inv_rate - MIN_LOG_INV_RATE;
+    let stack_index = mu - MIN_LOG_STACK;
+    let row = QUERY_TABLE.get(rate_index)?.get(stack_index)?;
+    let count = *QUERY_LEVELS.get(rate_index)?.get(stack_index)?;
     require(count == n)?;
     for (level, &q) in levels.iter_mut().zip(row).take(n) {
         level.queries = q as usize;
@@ -84,28 +70,27 @@ pub fn ladder(mu: usize, log_inv_rate: usize) -> Option<([Level; LEVEL_CAP], usi
     Some((levels, n))
 }
 
-/// `queryBits c shift depth`: `(bits >>> shift) % 2^depth` of the challenge's 128-bit integer.
+/// `queryBits c shift depth`: low `depth` bits at `shift` in the 192-bit challenge.
 #[inline(never)]
 fn query_bits(c: EW, shift: usize, depth: usize) -> u64 {
-    let v = if shift == 0 {
-        c.c0
-    } else if shift < 64 {
-        (c.c0 >> shift) | (c.c1 << (64 - shift))
-    } else if shift < 128 {
-        c.c1 >> (shift - 64)
-    } else {
-        0
+    let v = match shift {
+        0 => c.c0,
+        1..=63 => (c.c0 >> shift) | (c.c1 << (64 - shift)),
+        64 => c.c1,
+        65..=127 => (c.c1 >> (shift - 64)) | (c.c2 << (128 - shift)),
+        128..=191 => c.c2 >> (shift - 128),
+        _ => 0,
     };
     if depth >= 64 { v } else { v & ((1u64 << depth) - 1) }
 }
 
-/// `128 / d` for `d ≤ 128` (`0` at `0`), by table: no division instruction (`div`), which Kraken's
+/// `192 / d` for `d ≤ 192` (`0` at `0`), by table: no division instruction (`div`), which Kraken's
 /// x86-64 lacks.
-const PER_CHALLENGE: [u8; 129] = {
-    let mut table = [0u8; 129];
+const PER_CHALLENGE: [u8; 193] = {
+    let mut table = [0u8; 193];
     let mut d = 1;
-    while d < 129 {
-        table[d] = (128 / d) as u8;
+    while d < 193 {
+        table[d] = (192 / d) as u8;
         d += 1;
     }
     table
@@ -115,13 +100,14 @@ const PER_CHALLENGE: [u8; 129] = {
 #[inline(never)]
 fn sample_queries(t: &mut TState, depth: usize, count: usize, out: &mut Buf<u64, QUERY_CAP>) -> Option<()> {
     out.clear();
+    let per_challenge = PER_CHALLENGE.get(depth).copied().unwrap_or(0) as usize;
     let mut remaining = count;
     for _ in 0..count {
         if remaining == 0 {
             break;
         }
         let c = t.sample_challenge();
-        let n = (PER_CHALLENGE.get(depth).copied().unwrap_or(0) as usize).min(remaining);
+        let n = per_challenge.min(remaining);
         for i in 0..n {
             out.push(query_bits(c, i * depth, depth))?;
         }
@@ -140,10 +126,11 @@ fn lanes_of(index: usize, row: &[u64], out: &mut [EW; LANE_CAP]) -> Option<usize
         }
         Some(row.len())
     } else {
-        let n = row.len() / 2;
+        let (words, _) = row.as_chunks::<3>();
+        let n = words.len();
         let lanes = out.get_mut(..n)?;
-        for (lane, pair) in lanes.iter_mut().zip(row.chunks_exact(2)) {
-            *lane = EW::new(pair[0], pair[1]);
+        for (lane, &[c0, c1, c2]) in lanes.iter_mut().zip(words) {
+            *lane = EW::new(c0, c1, c2);
         }
         Some(n)
     }
@@ -196,16 +183,16 @@ fn subspace_at_table(table: &[(u64, u64)], x: u64) -> Buf<u64, ROOT_CAP> {
 #[inline(never)]
 fn novel_eval(coefficients: &[EW], what: &[u64]) -> Option<EW> {
     let count = coefficients.len();
-    let mut basis = [0u64; 2 * FOLDED_CAP];
+    let mut basis = [0u64; FOLDED_CAP];
     require(count <= FOLDED_CAP)?;
     basis[0] = 1;
     let mut size = 1;
     for &value in what {
         if count <= size {
-            continue;
+            break;
         }
         let (low, high) = basis.split_at_mut_checked(size)?;
-        for (h, &l) in high.iter_mut().zip(low.iter()) {
+        for (h, &l) in high.get_mut(..size)?.iter_mut().zip(low.iter()) {
             *h = kmul(l, value);
         }
         size *= 2;
@@ -214,24 +201,14 @@ fn novel_eval(coefficients: &[EW], what: &[u64]) -> Option<EW> {
     Some(coefficients.iter().zip(basis).fold(ZERO, |acc, (&p, &b)| acc + EW::scale(b, p)))
 }
 
-/// `FoldRoundW`: `α`, `β`.
-#[derive(Clone, Copy)]
-#[repr(C)]
-pub struct FoldRoundW {
-    pub alpha: EW,
-    pub beta: EW,
-}
-
-/// `foldRow values x rounds`: each round's `foldLanes` (adjacent lanes `(f, g)` become
-/// `g + (α + β·x)·f`), the first lane left or `0`.
+/// `foldRow`: each round takes adjacent lanes `(v0, v1)` to `v0 + α·(v0 + v1)`.
 #[inline(never)]
-fn fold_row(values: &mut [EW; LANE_CAP], n: usize, x: u64, rounds: &[FoldRoundW]) -> EW {
+fn fold_row(values: &mut [EW; LANE_CAP], n: usize, alphas: &[EW]) -> EW {
     let mut size = n.min(LANE_CAP);
-    for round in rounds {
-        let factor = round.alpha + EW::scale(x, round.beta);
+    for &alpha in alphas {
         for i in 0..size / 2 {
             if let (Some(&f), Some(&g)) = (values.get(2 * i), values.get(2 * i + 1)) {
-                values[i % LANE_CAP] = g + factor * f;
+                values[i % LANE_CAP] = f + alpha * (f + g);
             }
         }
         size /= 2;
@@ -239,44 +216,42 @@ fn fold_row(values: &mut [EW; LANE_CAP], n: usize, x: u64, rounds: &[FoldRoundW]
     if size > 0 { values[0] } else { ZERO }
 }
 
-/// `GluedClaimW`: the power of `λ`, the fold rounds before its level, its weight: `kind` `0` for
-/// `eq p`, `1` for `induced μ queries weights` (`GluedAt`).
+/// The two claims glued by a level: `λ` times the OOD equality weight and `λ²` times
+/// the induced query weight. Both use the same suffix of the terminal point.
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub struct GluedClaimW {
-    pub scalar: EW,
+    pub lambda: EW,
     pub fold_start: usize,
-    pub kind: u64,
-    pub mu: usize,
     pub p: Buf<EW, STACK_CAP>,
     pub queries: Buf<u64, QUERY_CAP>,
-    pub weights: Buf<EW, QUERY_CAP>,
 }
 
-/// `inducedWeight μ queries weights point`, `subspaceTable μ` computed once.
+/// `inducedWeight μ queries (powers λ queries.length) point`, without storing the powers.
 #[inline(never)]
-fn induced_weight(mu: usize, queries: &[u64], query_weights: &[EW], point: &[EW]) -> Option<EW> {
+fn induced_weight(mu: usize, queries: &[u64], lambda: EW, point: &[EW]) -> Option<EW> {
     let table = subspace_table(mu)?;
     let mut total = ZERO;
-    for (&weight, &query) in query_weights.iter().zip(queries) {
+    let mut weight = ONE;
+    for &query in queries {
         let what = subspace_at_table(table.as_slice(), query);
         let product = point
             .iter()
             .zip(what.as_slice())
             .fold(weight, |product, (&challenge, &value)| product * (ONE + EW::scale(1 ^ value, challenge)));
         total = total + product;
+        weight = weight * lambda;
     }
     Some(total)
 }
 
-/// `GluedWeight.eval`.
+/// The sum of both glued claims' scaled weights.
 #[inline(never)]
 fn glued_eval(g: &GluedClaimW, x: &[EW]) -> Option<EW> {
-    if g.kind == 0 {
-        Some(eq_eval(g.p.as_slice(), x))
-    } else {
-        induced_weight(g.mu, g.queries.as_slice(), g.weights.as_slice(), x)
-    }
+    let p = g.p.as_slice();
+    let ood = eq_eval(p, x);
+    let queries = induced_weight(p.len(), g.queries.as_slice(), g.lambda, x)?;
+    Some(g.lambda * ood + g.lambda.square() * queries)
 }
 
 /// `WhirAt`: the running claim, every fold round's `α`, the glued claims.
@@ -287,12 +262,10 @@ pub struct WhirStateW {
     pub glued: Buf<GluedClaimW, GLUED_CAP>,
 }
 
-/// The phase-7 state in the working area but the batching scales: WHIR's state, a level's fold
-/// rounds, its query positions and its opening's working words.
+/// WHIR's state, the final level's query positions and the Merkle opening's working words.
 #[repr(C)]
 pub struct WhirW {
     pub state: WhirStateW,
-    pub rounds: Buf<FoldRoundW, ROUND_CAP>,
     pub queries: Buf<u64, QUERY_CAP>,
     pub merkle: MerkleW,
 }
@@ -330,64 +303,42 @@ impl BasisW<'_> {
     }
 }
 
-/// `foldRound`: four scalars, a grind, `α`, `β`; the claim folded at `α`.
+/// Append one level's plain degree-two sumcheck challenges, and update the claim.
 #[inline(never)]
-fn fold_round(t: &mut TState, s: &mut WhirStateW) -> Option<FoldRoundW> {
-    let u0 = t.read_scalar()?;
-    let w = t.read_scalar()?;
-    let c0 = t.read_scalar()?;
-    let c1 = t.read_scalar()?;
-    t.grind(FOLD_GRINDING_BITS)?;
-    let alpha = t.sample_challenge();
-    let beta = t.sample_challenge();
-    s.claim = u0 + alpha * (u0 + s.claim) + alpha.square() * w + beta * c0 + alpha * beta * (c0 + c1);
-    s.alphas.push(alpha)?;
-    Some(FoldRoundW { alpha, beta })
-}
-
-/// `foldRounds n`, the rounds into `rounds`.
-#[inline(never)]
-fn fold_rounds(t: &mut TState, n: usize, s: &mut WhirStateW, rounds: &mut Buf<FoldRoundW, ROUND_CAP>) -> Option<()> {
-    rounds.clear();
-    for _ in 0..n {
-        let round = fold_round(t, s)?;
-        rounds.push(round)?;
-    }
+fn fold_rounds(t: &mut TState, n: usize, s: &mut WhirStateW) -> Option<()> {
+    let start = s.alphas.len;
+    let alphas = s.alphas.resize(start + n)?.get_mut(start..)?;
+    s.claim = t.sumcheck_plain(s.claim, 3, alphas)?;
     Some(())
 }
 
-/// Every opened row folded and checked: `foldRow (lanesOf row) query rounds` with the queries'
-/// `What`s, `f` given each query's index, `What`s, and folded row.
+/// Fold each authenticated row at the level's challenges, visiting rows in query order.
 #[inline(never)]
 fn each_row(
     index: usize,
     queries: &[u64],
     rows: &Rows,
-    mu: usize,
-    rounds: &[FoldRoundW],
-    mut f: impl FnMut(usize, &[u64], EW) -> Option<()>,
+    alphas: &[EW],
+    mut f: impl FnMut(u64, EW) -> Option<()>,
 ) -> Option<()> {
-    let table = subspace_table(mu)?;
-    for (j, &query) in queries.iter().enumerate() {
-        let mut leaf = [0u64; MAX_LEAF_WORDS];
+    let mut leaf = [0u64; MAX_LEAF_WORDS];
+    let mut lanes = [ZERO; LANE_CAP];
+    for &query in queries {
         let width = rows.leaf(query, &mut leaf)?;
-        let mut lanes = [ZERO; LANE_CAP];
         let n = lanes_of(index, leaf.get(..width)?, &mut lanes)?;
-        let folded = fold_row(&mut lanes, n, query, rounds);
-        let what = subspace_at_table(table.as_slice(), query);
-        f(j, what.as_slice(), folded)?;
+        f(query, fold_row(&mut lanes, n, alphas))?;
     }
     Some(())
 }
 
-/// The final level of `whirLevels`, after its fold rounds `rounds` (`w.rounds`): the folded lane
-/// read, the queries checked against it, the last sumcheck and the end check.
+/// The final level: read the residual, check the folded rows against it, then close the sumcheck.
 #[allow(clippy::too_many_arguments)]
 #[inline(never)]
 fn final_level(
     t: &mut TState,
     index: usize,
     level: &Level,
+    fold_start: usize,
     mu: usize,
     lane_folds: usize,
     basis: &BasisW,
@@ -396,91 +347,73 @@ fn final_level(
     let depth = mu + level.log_inv_rate;
     let mut folded = [ZERO; FOLDED_CAP];
     let size = 1usize.checked_shl(u32::try_from(mu).ok()?)?;
-    let folded = folded.get_mut(..size.checked_add(level.fold)?)?;
+    let folded = folded.get_mut(..size)?;
     t.read_scalars(folded)?;
     t.grind(QUERY_GRINDING_BITS)?;
     sample_queries(t, depth, level.queries, &mut w.queries)?;
     let queries = w.queries.as_slice();
     let rows = t.query_openings(index, queries, &mut w.merkle)?;
-    each_row(index, queries, &rows, mu, w.rounds.as_slice(), |_, what, row| require(row == novel_eval(folded, what)?))?;
-    let mut tail = [ZERO; STACK_CAP];
-    let tail = tail.get_mut(..mu)?;
-    let claim = t.sumcheck_plain(w.state.claim, 3, tail)?;
-    let mut point = Buf { len: 0, items: [ZERO; STACK_CAP] };
-    point.set(w.state.alphas.as_slice())?;
-    point.extend(tail)?;
-    let point = point.as_slice();
+    let alphas = w.state.alphas.as_slice().get(fold_start..)?;
+    let table = subspace_table(mu)?;
+    each_row(index, queries, &rows, alphas, |query, row| {
+        let what = subspace_at_table(table.as_slice(), query);
+        require(row == novel_eval(folded, what.as_slice())?)
+    })?;
+    let fold_end = w.state.alphas.len;
+    let point = w.state.alphas.resize(fold_end + mu)?;
+    let claim = t.sumcheck_plain(w.state.claim, 3, point.get_mut(fold_end..)?)?;
     let mut rotated = Buf { len: 0, items: [ZERO; STACK_CAP] };
-    rotated.set(point.get(lane_folds..).unwrap_or(&[]))?;
-    rotated.extend(point.get(..lane_folds).unwrap_or(point))?;
+    rotated.set(point.get(lane_folds..)?)?;
+    rotated.extend(point.get(..lane_folds)?)?;
     let mut weight = basis.eval(rotated.as_slice())?;
     for g in w.state.glued.as_slice() {
-        weight = weight + g.scalar * glued_eval(g, point.get(g.fold_start..).unwrap_or(&[]))?;
+        weight = weight + glued_eval(g, point.get(g.fold_start..)?)?;
     }
-    require(weight * multilinear_eval(folded.get(..size)?, tail) == claim)
+    require(weight * multilinear_eval(folded, point.get(fold_end..)?) == claim)
 }
 
-/// A level of `whirLevels` before the last, after its fold rounds `rounds` (`w.rounds`): the next
-/// commitment, the out-of-domain sample, the queries batched, and the level glued (`glueLevel`).
-#[inline(never)]
-fn next_level(t: &mut TState, index: usize, level: &Level, next: &Level, mu: usize, w: &mut WhirW) -> Option<()> {
-    let depth = mu + level.log_inv_rate;
-    let (height, width) = level_shape(mu, next, 2 << next.fold);
-    t.read_commitment(height, width, width)?;
-    let mut high = [ZERO; ROUND_CAP];
-    let high = high.get_mut(..level.fold)?;
-    t.read_scalars(high)?;
-    t.grind(OOD_GRINDING_BITS)?;
-    let mut ood_point = Buf { len: 0, items: [ZERO; STACK_CAP] };
-    t.sample_challenges(ood_point.resize(mu)?);
-    let ood_value = t.read_scalar()?;
-    t.grind(QUERY_GRINDING_BITS)?;
-    sample_queries(t, depth, level.queries, &mut w.queries)?;
-    let lam = t.sample_challenge();
-    let queries = w.queries.as_slice();
-    let mut query_weights = Buf { len: 0, items: [ZERO; QUERY_CAP] };
-    powers(lam, query_weights.resize(queries.len())?);
-    let rows = t.query_openings(index, queries, &mut w.merkle)?;
-    let qw = query_weights.as_slice();
-    let mut batched = ZERO;
-    each_row(index, queries, &rows, mu, w.rounds.as_slice(), |j, what, row| {
-        let correction = EW::scale(what.get(mu).copied().unwrap_or(0), novel_eval(high, what)?);
-        batched = batched + qw.get(j).copied().unwrap_or(ZERO) * (row + correction);
-        Some(())
-    })?;
-    glue_level(&mut w.state, lam, mu, ood_point.as_slice(), ood_value, queries, qw, batched)
-}
-
-/// `glueLevel`: the claim moved by the out-of-domain value and the batched queries, and the level's
-/// two glued claims appended.
+/// A non-final level: read the next root and its OOD claim, then batch and glue the opened rows.
 #[allow(clippy::too_many_arguments)]
 #[inline(never)]
-fn glue_level(
-    s: &mut WhirStateW,
-    lam: EW,
+fn next_level(
+    t: &mut TState,
+    index: usize,
+    level: &Level,
+    next: &Level,
+    fold_start: usize,
     mu: usize,
-    ood_point: &[EW],
-    ood_value: EW,
-    queries: &[u64],
-    query_weights: &[EW],
-    batched: EW,
+    w: &mut WhirW,
 ) -> Option<()> {
+    let depth = mu + level.log_inv_rate;
+    let (height, width) = level_shape(mu, next, 3 << next.fold);
+    t.read_commitment(height, width, width)?;
+    let g = w.state.glued.items.get_mut(w.state.glued.len)?;
+    t.sample_challenges(g.p.resize(mu)?);
+    let ood_value = t.read_scalar()?;
+    t.grind(QUERY_GRINDING_BITS)?;
+    sample_queries(t, depth, level.queries, &mut g.queries)?;
+    let lam = t.sample_challenge();
+    let queries = g.queries.as_slice();
+    let rows = t.query_openings(index, queries, &mut w.merkle)?;
+    let alphas = w.state.alphas.as_slice().get(fold_start..)?;
+    let mut batched = ZERO;
+    let mut weight = ONE;
+    each_row(index, queries, &rows, alphas, |_, row| {
+        batched = batched + weight * row;
+        weight = weight * lam;
+        Some(())
+    })?;
+    glue_level(&mut w.state, lam, ood_value, batched)
+}
+
+/// `glueLevel`: finish the claims whose point and queries were read into the next glued slot.
+#[inline(never)]
+fn glue_level(s: &mut WhirStateW, lam: EW, ood_value: EW, batched: EW) -> Option<()> {
+    let g = s.glued.items.get_mut(s.glued.len)?;
+    g.lambda = lam;
+    g.fold_start = s.alphas.len;
+    s.glued.len += 1;
     s.claim = s.claim + lam * ood_value + lam.square() * batched;
-    let fold_start = s.alphas.len;
-    let g = s.glued.items.get_mut(s.glued.len)?;
-    g.scalar = lam;
-    g.fold_start = fold_start;
-    g.kind = 0;
-    g.p.set(ood_point)?;
-    s.glued.len += 1;
-    let g = s.glued.items.get_mut(s.glued.len)?;
-    g.scalar = lam.square();
-    g.fold_start = fold_start;
-    g.kind = 1;
-    g.mu = mu;
-    g.queries.set(queries)?;
-    g.weights.set(query_weights)?;
-    s.glued.len += 1;
     Some(())
 }
 
@@ -495,11 +428,12 @@ fn whir_levels(
     w: &mut WhirW,
 ) -> Option<()> {
     for (index, level) in levels.iter().enumerate() {
-        fold_rounds(t, level.fold, &mut w.state, &mut w.rounds)?;
-        let mu = log_n.saturating_sub(w.state.alphas.len);
+        let fold_start = w.state.alphas.len;
+        fold_rounds(t, level.fold, &mut w.state)?;
+        let mu = log_n - w.state.alphas.len;
         match levels.get(index + 1) {
-            None => return final_level(t, index, level, mu, lane_folds, basis, w),
-            Some(next) => next_level(t, index, level, next, mu, w)?,
+            None => return final_level(t, index, level, fold_start, mu, lane_folds, basis, w),
+            Some(next) => next_level(t, index, level, next, fold_start, mu, w)?,
         }
     }
     None

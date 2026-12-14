@@ -1,151 +1,112 @@
 module
 
 public import NativeRustcVmX64.Whir.GlueLevel.Mem
-public import NativeRustcVmX64.Transcript.Glue
-public import NativeRustcVmX64.Transcript.Arith
-public import NativeRustcVmX64.Field.LinSound
-
-/-!
-# `glue_level`'s steps: what they share (x86-64)
-
-The machine state before the block at `off` (`At`), the variables' values of the templates
-(`v1`, `v2`, `v3`, `vA`), the regions' bases (`base_1` to `base_8`), the templates' aliases
-(`alias_tac`), a word of a region loaded (`ldW`), the branches `glue_level` never takes
-(`above_false`, `al_false`).
--/
 
 namespace NativeRustcVmX64.Whir.GlueLevel
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeRustcVmX64.Whir.Rows
-open NativeVm.Model NativeRustcVm.Whir
-open NativeRustcVm (WordAt EWAt BufEWAt BufWordsAt)
-open NativeRustcVm.Transcript (off off_off off_zero toNat_off)
-
-@[expose] public section
-
-/-- The environment of a block of `glue_level`. -/
-abbrev envG (s : WhirStateW) (m0 m : MachineData) (vals : Nat → BitVec 64) (ret : BitVec 64) :
-    Env :=
-  envA m0 m 96 64 (rsOf s m0) vals ret
-
-/-- Between blocks. -/
-abbrev BndG [Labels] (s : WhirStateW) (m0 : MachineData) (wr : Nat → Bool) (T : SState)
-    (vals : Nat → BitVec 64) (m : MachineData) : Prop :=
-  BndA m0 96 64 glueLevelStack (rsOf s m0) wr T vals m
-
-/-- **Before the block at `off`**: the template `T` with the values `vals`. -/
-def At [Host] (s : WhirStateW) (m0 : MachineData) (k off : Nat) (wr : Nat → Bool) (T : SState)
-    (vals : Nat → BitVec 64) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + off) ∧ BndG s m0 wr T vals st.data
-
-/-- No array written. -/
-abbrev noWr : Nat → Bool := fun _ ↦ false
-
-/-- After `λ · oodValue`. -/
-abbrev v1 (s : WhirStateW) (m0 : MachineData) : Nat → BitVec 64 :=
-  V s m0 (c0 (mul1 m0)) (c1 (mul1 m0))
-/-- After `λ²`. -/
-abbrev v2 (s : WhirStateW) (m0 : MachineData) : Nat → BitVec 64 := V s m0 (c0 (l2 m0)) (c1 (l2 m0))
-/-- After `λ² · batched`. -/
-abbrev v3 (s : WhirStateW) (m0 : MachineData) : Nat → BitVec 64 :=
-  V s m0 (c0 (cc2 m0)) (c1 (cc2 m0))
-/-- After the products. -/
-abbrev vA (s : WhirStateW) (m0 : MachineData) : Nat → BitVec 64 := V s m0 0 0
-
-end
-
-/-- The values a block leaves: each link's symbolic value, evaluated. -/
-macro "vtac0" : tactic => `(tactic|
-  (simp only [List.cons_append, List.nil_append, List.forall_mem_cons, Sym.eval,
-    NativeRustcVmX64.Field.Lin.xor_apply, NativeRustcVmX64.Field.Lin.add_apply,
-    NativeRustcVmX64.Field.Lin.mul_apply, List.not_mem_nil, IsEmpty.forall_iff, implies_true,
-    and_true]) <;> and_intros <;> (try rfl))
-
-/-- `vtac0` with each value goal closed by unfolding `V` and reading its list, not by `rfl`: the
-kernel would compare two templates' `V`s argument by argument, unfolding the products. -/
-macro "vtacV" : tactic => `(tactic|
-  (simp only [List.cons_append, List.nil_append, List.forall_mem_cons, Sym.eval,
-    NativeRustcVmX64.Field.Lin.xor_apply, NativeRustcVmX64.Field.Lin.add_apply,
-    NativeRustcVmX64.Field.Lin.mul_apply, List.not_mem_nil, IsEmpty.forall_iff, implies_true,
-    and_true]) <;> and_intros <;> (dsimp only [envA, Env.ofMachine, v1, v2, v3, vA]) <;>
-    (try simp only [V, List.getD_cons_succ, List.getD_cons_zero]))
+open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Whir
+open NativeRustcVm.Transcript NativeRustcVmX64.Transcript
+open NativeRustcVmX64.Vm.GlueLevel NativeRustcVmX64.Whir.Levels
+open NativeRustcVm (EWAt BufEWAt BufWordsAt WordAt ewOf InAny Region)
+open NativeRustcVm.Layout (Same)
+open NativeRustcVmX64.Arrays (stackOk_mono not_inRange_of_apart inRange_add)
 
 public section
 
-variable {s : WhirStateW} {m0 : MachineData}
+variable {s : WhirStateW} {p : Array EW} {qs : Array UInt64} {m0 mc d d' : MachineData}
 
-theorem rs_sizes : (rsOf s m0).map Prod.snd = [16, 488, 8, 40, 488, 40, 1848, 3688] := rfl
+theorem slots_le : ∀ q ∈ slots, q.1 + 8 ≤ 112 := by decide
+theorem slots_ge : ∀ q ∈ slots, 64 ≤ q.1 := by decide
+theorem slots_cs : ∀ q ∈ slots, calleeSaved q.2 = true := by decide
 
-section
-variable {m : MachineData} {vals : Nat → BitVec 64} {ret : BitVec 64}
+theorem Ctx.ext_in (c : Ctx s p qs m0) (hf : Fr m0 0 mc) {N : Nat}
+    (hle : 112 + N ≤ glueLevelStack) {r : Reg64} (hr : r ∈ [Reg64.rsi, .rdx, .rcx]) :
+    EWArgOk mc (reg m0 r) N := by
+  have h := whirIn_callee (c.inputIn r hr).1 c.stack hf.kept
+    (show rspOf mc = base m0 by simpa [off] using hf.sp) hle
+  exact ⟨h.1.1, h.1.2, h.2⟩
 
-theorem base_0 : (envG s m0 m vals ret).base 0 = stackBelow m0 96 := rfl
-theorem base_1 : (envG s m0 m vals ret).base 1 = off (pOf m0) 0 := rfl
-theorem base_2 : (envG s m0 m vals ret).base 2 = off (pOf m0) 16 := rfl
-theorem base_3 : (envG s m0 m vals ret).base 3 = off (pOf m0) 504 := rfl
-theorem base_4 : (envG s m0 m vals ret).base 4 = off (pOf m0) (o1 s.glued.size) := rfl
-theorem base_5 : (envG s m0 m vals ret).base 5 = off (pOf m0) (o1 s.glued.size + 40) := rfl
-theorem base_6 : (envG s m0 m vals ret).base 6 = off (pOf m0) (o2 s.glued.size) := rfl
-theorem base_7 : (envG s m0 m vals ret).base 7 = off (pOf m0) (o2 s.glued.size + 528) := rfl
-theorem base_8 : (envG s m0 m vals ret).base 8 = off (pOf m0) (o2 s.glued.size + 2376) := rfl
+theorem Ctx.local_in (c : Ctx s p qs m0) (hf : Fr m0 0 mc) {N o : Nat}
+    (hle : 112 + N ≤ glueLevelStack) (ho : 8 ≤ o) (hh : o + 24 ≤ 64) : EWArgOk mc (loc m0 o) N := by
+  have h := in_frame c.stack hf.kept (show rspOf mc = base m0 by simpa [off] using hf.sp)
+    hle ho (by omega) (show o + 24 ≤ 120 by omega)
+  exact ⟨h.1.1, h.1.2, h.2⟩
 
-end
+theorem Ctx.callee_stack (c : Ctx s p qs m0) (hf : Fr m0 0 mc) {N : Nat}
+    (hle : 112 + N ≤ glueLevelStack) : StackOk mc N :=
+  Transcript.stackOk_callee c.stack hf.kept (by simpa [off] using hf.sp) hle
 
-/-- Bases of a region as a sum, as the executor builds them. -/
-theorem off_eq {p : BitVec 64} {a c : Nat} (b : Int) (hb : 0 ≤ b) (h : a + b.toNat = c) :
-    off p a + BitVec.ofInt 64 b = off p c + BitVec.ofInt 64 0 := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [off, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofInt]
-  omega
+theorem Ctx.frame_range (c : Ctx s p qs m0) {j : Nat} (hj : j < 112) :
+    InRange (stackBelow m0 glueLevelStack) glueLevelStack (loc m0 j) :=
+  inRange_frame c.stack (by decide : 112 ≤ glueLevelStack) le_rfl
+    (inRange_add ((noWrap_stackBelow (stackOk_mono c.stack (by decide : 112 ≤ glueLevelStack))).mono
+      (by decide)) hj)
 
-end
+theorem Ctx.state_stack_apart (c : Ctx s p qs m0) {o n : Nat} (h : o + n ≤ stateBytes)
+    {j : Nat} (hj : j < n) :
+    ¬ InRange (stackBelow m0 glueLevelStack) glueLevelStack
+      (off (off (pOf m0) o) j) := by
+  rw [off_off]
+  exact not_inRange_of_apart (Arrays.apart_mono c.stateIn.2 (by omega)) c.stateIn.1.2
+    ((noWrap_stackBelow c.stack).mono (by omega)) (by omega)
 
-/-- An alias's two sides: their numbers. -/
-macro "alias_tac" : tactic => `(tactic|
-  (apply BitVec.eq_of_toNat_eq
-   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, NativeRustcVm.Transcript.off,
-     BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofInt]
-   omega))
-
-public section
-
-variable {s : WhirStateW} {m0 : MachineData}
-
-theorem toNat_mod_int (b : Nat) : ((b : Int) % 2 ^ 64).toNat = b % 2 ^ 64 := by omega
-
-/-- **A word loaded** from a region. -/
-theorem ldW {env : Env} {r o : Nat} {w : UInt64}
-    (h : WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) w) : env.load r o 8 = w.toBitVec :=
-  NativeRustcVmX64.Transcript.load_of_wordAt h
-
-/-- `cmpq $9; ja`: not taken below `10`. -/
-theorem above_false [Labels] {env : Env} {a : Sym} (h : (a.eval env).toNat ≤ 9) :
-    (SBool.and (SBool.cmp .ult .W64 a (.lit 9)).not (SBool.cmp .eq .W64 a (.lit 9)).not).eval env =
-      false := by
-  simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval]
-  generalize a.eval env = x at h
-  rcases Nat.lt_or_eq_of_le h with h | h
-  · have : x.ult (BitVec.ofNat 64 9) = true := by
-      rw [BitVec.ult_eq_decide]
-      simp [h]
-    rw [this]
-    rfl
-  · have : x = BitVec.ofNat 64 9 := BitVec.eq_of_toNat_eq (by rw [h]; rfl)
-    subst this
-    simp
-
-/-- `testb %al, %al; je`: not taken where AL is `1`. -/
-theorem al_false [Labels] {env : Env} (h : (env.regs .rax).toNat % 256 = 1) :
-    (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)).eval env = false := by
-  simp only [SBool.eval, CmpOp.apply, BinOp.apply, Sym.eval, BitVec.and_self]
-  rw [Bool.eq_false_iff]
+theorem Ctx.field_after (c : Ctx s p qs m0) (hf : Fr m0 0 mc) (hc : Changes m0 mc)
+    {N o : Nat} (hle : 112 + N ≤ glueLevelStack) (ho : 8 ≤ o) (hhi : o + 24 ≤ 64)
+    (hsp : rspOf d' = rspOf mc + 8#64) (sv : Saved mc d')
+    (hb : SameOutside mc.dmem d'.dmem (fun q ↦ InRange (loc m0 o) 24 q ∨ InRange (stackBelow mc N) N q)) :
+    Fr m0 8 d' ∧ Changes m0 d' ∧ Same mc.dmem d'.dmem (pOf m0) stateBytes := by
+  have hS := stackOk_mono c.stack hle
+  have hbase : rspOf mc = base m0 := by simpa [off] using hf.sp
+  have hN := noWrap_stackBelow (stackOk_mono c.stack (by decide : 112 ≤ glueLevelStack))
+  have hs : ∀ q, InRange (loc m0 o) 24 q ∨ InRange (stackBelow mc N) N q →
+      InRange (stackBelow m0 glueLevelStack) glueLevelStack q := by
+    rintro q (hq | hq)
+    · obtain ⟨i, hi, rfl⟩ := NativeRustcVm.InRange.exists hq
+      rw [off_add]
+      exact c.frame_range (by omega)
+    · exact inRange_callee c.stack hbase hle hq
+  refine ⟨after_call hf hS (by decide) (fun q hq ↦ ⟨by have := slots_ge q hq; omega, slots_le q hq⟩)
+    (fun j _ hj hs' ↦ ?_) sv hsp hb, fun q hq ↦ (hb q (fun h ↦ hq (.inr (hs q h)))).trans (hc q hq),
+    fun j hj ↦ hb _ (fun h ↦ c.state_stack_apart (o := 0) (by simp) hj
+      (by rw [off_zero]; exact hs _ h))⟩
+  have hj' : 64 ≤ j := hs'.elim (by omega) fun ⟨q,hq,hl,_⟩ ↦ by have := slots_ge q hq; omega
   intro he
-  have := congrArg BitVec.toNat (beq_iff_eq.mp he)
-  rw [toNat_low, toNat_low, toNat_ext, toNat_low] at this
-  rw [show Width.W8.bits = 8 from rfl] at this
-  simp only [BitVec.toNat_ofNat] at this
+  have h0 := hN.sub (o := o) (m := 24) (by omega)
+  rw [Sym.inRange_iff h0, toNat_off (by unfold NativeRustcVm.NoWrap at hN; omega),
+    toNat_off (by unfold NativeRustcVm.NoWrap at hN; omega)] at he
   omega
 
-end
+/-- The saved pointer to the row batch is below the result of either field call. -/
+theorem keep_batch (c : Ctx s p qs m0) (h : Fr m0 0 mc) {N o : Nat}
+    (hN : 112 + N ≤ glueLevelStack) (ho : 16 ≤ o) (ho' : o + 24 ≤ 112)
+    (hs : SameOutside mc.dmem d'.dmem (fun q ↦ InRange (loc m0 o) 24 q ∨ InRange (stackBelow mc N) N q))
+    (hb : WordAt mc.dmem (loc m0 8) (.ofBitVec (reg m0 .rcx))) :
+    WordAt d'.dmem (loc m0 8) (.ofBitVec (reg m0 .rcx)) := by
+  refine NativeRustcVm.BytesAt.of_sameOutside hb hs fun j hj hh ↦ ?_
+  rw [NativeRustcVm.length_wordBytes] at hj
+  rw [off_add] at hh
+  have hn : NativeRustcVm.NoWrap (base m0) 120 :=
+    noWrap_stackBelow (Arrays.stackOk_mono c.stack (by decide : 112 ≤ glueLevelStack))
+  rcases hh with hh | hh
+  · rw [Sym.inRange_iff (hn.sub (o := o) (show o + 24 ≤ 120 by omega)),
+      toNat_off (by unfold NativeRustcVm.NoWrap at hn; omega),
+      toNat_off (by unfold NativeRustcVm.NoWrap at hn; omega)] at hh
+    omega
+  · exact not_inRange_callee (Arrays.stackOk_mono c.stack hN)
+      (by simpa [off] using h.sp) le_rfl (by omega) hh
 
+set_option linter.concreteInstances false in
+theorem bounded_above [Labels] {env : Env} {x : Sym} {n : Nat}
+    (hn : n < 2 ^ 64) (hx : (x.eval env).toNat ≤ n) :
+    (SBool.and (SBool.cmp .ult .W64 x (.lit n)).not (SBool.cmp .eq .W64 x (.lit n)).not).eval env = false := by
+  simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, Whir.bv_ult_toNat, Whir.bv_beq_toNat]
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
+  by_cases hh : (x.eval env).toNat < n
+  · simp [hh]
+  · have he : (x.eval env).toNat = n := by omega
+    simp [he]
+
+theorem ew_xor (x y : EW) : x + y = ⟨x.c0 ^^^ y.c0, x.c1 ^^^ y.c1, x.c2 ^^^ y.c2⟩ := rfl
+
+end
 end NativeRustcVmX64.Whir.GlueLevel

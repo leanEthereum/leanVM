@@ -28,7 +28,10 @@ namespace NativeVm.Model
 open LeanVM LeanVM.Protocol.Verifier NativeVm.Equiv
 
 /-- `N_TABLES`. -/
-theorem nTables_eq : nTables = tables.length := rfl
+theorem nTables_eq : nTables = tables.length := by simp [nTables, tablesW]
+
+/-- The protocol has one announced row count for each of its six tables. -/
+theorem nTables_eq_six : nTables = 6 := by rw [nTables_eq]; rfl
 
 /-- The tables zipped with one entry each, by position, are each table with its opcode's entry:
 a table's opcode is its index. -/
@@ -235,17 +238,19 @@ theorem buildLayout_toSpec (bytecode : List LeanVM.Parameters.K) (logMemory : �
   rcases log2Strict bytecode.length with _ | logLength
   · rfl
   simp only []
-  have hcond : (busBits ≤ logLength ∧ 1 ≤ logMemory ∧ logMemory ≤ 30 ∧
-      tableRows.all (· ≤ 2 ^ 30) ∧ logLength - busBits ≤ 30 ∧ tableRows.size = nTables) ↔
-      (busBits ≤ logLength ∧ Parameters.minLogMem ≤ logMemory ∧ logMemory ≤ Parameters.maxLogMem ∧
-      tableRows.toList.all (· ≤ 2 ^ 30) ∧ logLength - busBits ≤ 30 ∧
-      tableRows.toList.length = tables.length) := by
-    simp [nTables_eq, Parameters.minLogMem, Parameters.maxLogMem]
-  by_cases hc : busBits ≤ logLength ∧ 1 ≤ logMemory ∧ logMemory ≤ 30 ∧
-      tableRows.all (· ≤ 2 ^ 30) ∧ logLength - busBits ≤ 30 ∧ tableRows.size = nTables
+  have hcond : (busBits ≤ logLength ∧ Parameters.minLogMem ≤ logMemory ∧
+      logMemory ≤ Parameters.maxLogMem ∧ tableRows.all (· ≤ 2 ^ maxTableLog) ∧
+      logLength - busBits ≤ Parameters.maxLogBytecode ∧ tableRows.size = nTables) ↔
+      (busBits ≤ logLength ∧ Parameters.minLogMem ≤ logMemory ∧
+      logMemory ≤ Parameters.maxLogMem ∧ tableRows.toList.all (· ≤ 2 ^ 30) ∧
+      logLength - busBits ≤ 30 ∧ tableRows.toList.length = tables.length) := by
+    rw [← Array.all_toList, Array.length_toList, nTables_eq, maxTableLog, Parameters.maxLogBytecode]
+  by_cases hc : busBits ≤ logLength ∧ Parameters.minLogMem ≤ logMemory ∧
+      logMemory ≤ Parameters.maxLogMem ∧ tableRows.all (· ≤ 2 ^ maxTableLog) ∧
+      logLength - busBits ≤ Parameters.maxLogBytecode ∧ tableRows.size = nTables
   · have hc' := hcond.1 hc
     split_ifs
-    have hrows : tableRows.size = 6 := hc.2.2.2.2.2
+    have hrows : tableRows.size = 6 := hc.2.2.2.2.2.trans nTables_eq_six
     have hh : (Array.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) tableRows
         tableLogFloors.toArray).toList =
         List.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) tableRows.toList

@@ -33,24 +33,24 @@ def slots : List (Nat × XReg) :=
 /-- The selected root's offset from the transcript is `56 * X2`. -/
 def rootSym : Sym := mkBin .add .W64 (mkBin .mul .W64 (.reg .X2) (.lit 56)) (.reg .X1)
 
-def checkRootS : SState := init [(688, false)] .sp [(.X1, .ptr 0 0)]
+def checkRootS : SState := init [(728, false)] .sp [(.X1, .ptr 0 0)]
 
-def enterS : SState := init [(frameBytes, true), (400, false)] (.ptr 0 frameBytes)
+def enterS : SState := init [(frameBytes, true), (440, false)] (.ptr 0 frameBytes)
   (aliases := [(rootSym, (1, 0))])
 
-def readRootS : SState := init [(frameBytes, true), (400, false)] (.ptr 0 0) [(.X8, .ptr 1 0)]
+def readRootS : SState := init [(frameBytes, true), (440, false)] (.ptr 0 0) [(.X8, .ptr 1 0)]
 
 def sortS : SState := init [(8, false)] .sp [(.X22, .ptr 0 0)]
 
 def rejectS : SState := init [(8, false)] .sp [(.X0, .ptr 0 0)]
 
-def checkRowsS : SState := init [(688, false)] .sp [(.X29, .ptr 0 0)]
+def checkRowsS : SState := init [(728, false)] .sp [(.X29, .ptr 0 0)]
 
-def readRowsS : SState := init [(688, false)] .sp [(.X9, .ptr 0 0)]
+def readRowsS : SState := init [(728, false)] .sp [(.X9, .ptr 0 0)]
 
 /-- The current position slot read by the leaf loop. -/
 def leafPos : Sym :=
-  mkBin .sub .W64 (mkBin .add .W64 (.reg .X23) (mkUn (.shift .LSL 3) .W64 (.reg .X4))) (.lit 1840)
+  mkBin .sub .W64 (mkBin .add .W64 (.reg .X23) (mkUn (.shift .LSL 3) .W64 (.reg .X4))) (.lit 1808)
 
 def leafReadS : SState := init [(frameBytes, true), (8, false)] (.ptr 0 0)
   (aliases := [(leafPos, (1, 0))])

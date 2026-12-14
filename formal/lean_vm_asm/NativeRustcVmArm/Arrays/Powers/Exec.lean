@@ -1,20 +1,9 @@
 module
 
-public import NativeRustcVmArm.Arrays.Common
+public import NativeRustcVmArm.Arrays.Dot.Frame
 public import NativeRustcVmArm.Code.Vm.Powers
 public meta import NativeRustcVmArm.Code.Vm.Powers
 public meta import NativeRustcVmArm.Arrays.Common
-
-/-!
-# `powers`'s blocks, run by the symbolic executor
-
-- `entryS`, at the entry (`b0`: `|out| = 0` returns, `b5`; else the prologue `b1`): region 0 the
-  48-byte frame below SP;
-- `ldS .X19 0`, at the loop head `.LPowers_2` (`b2`: stores the power in `out[i]` post-indexed,
-  calls `EW::mul` for `power·base`): region 0 the slot `out[i]`;
-- `regsS`, the loop test (`b3`), the return (`b5`);
-- `exitS`, at the epilogue (`b4`): region 0 the frame.
--/
 
 namespace NativeRustcVmArm.Arrays.Powers
 
@@ -22,18 +11,17 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.Powers
 
 @[expose] public section
 
-/-- The prologue: the frame. -/
-def entryS : SState := init [(48, true)] (.ptr 0 48)
-/-- Registers only. -/
-def regsS : SState := init [] .sp
-/-- At the epilogue: the frame. -/
-def exitS : SState := init [(48, true)] (.ptr 0 0)
+abbrev entryS : SState := init [(80, true)] (.ptr 0 80)
+abbrev frameS : SState := init [(80, true)] (.ptr 0 0)
+abbrev storeS : SState := init [(24, false)] .sp [(.X20, .ptr 0 0)]
+abbrev regsS : SState := init [] .sp
 
-/-- The prologue's slots. -/
-def slots : List (Nat × XReg) := [(0, .X30), (16, .X22), (24, .X21), (32, .X20), (40, .X19)]
+def slots : List (Nat × XReg) := [(48, .X30), (56, .X21), (64, .X20), (72, .X19)]
 
-/-- The registers the loop keeps. -/
-def keptRegs : List XReg := calleeRegs.filter fun r ↦ !inSlots slots r
+-- Prepare the pointers and load the power, then store one entry and call `EW::mul`.
+def b2a : List Directive := b2.take 6
+
+def b2b : List Directive := b2.drop 6
 
 end
 
@@ -41,28 +29,37 @@ set_option Elab.async false
 
 sym_block run_b0 := exec b0 entryS
 sym_block run_b1 := exec b1 (after b0 entryS)
-sym_block run_b5e := exec b5 (after b0 entryS)
-sym_block run_b2 := exec b2 (ldS .X19 0)
-sym_block run_b3 := exec b3 regsS
-sym_block run_b4 := exec b4 exitS
-sym_block run_b5 := exec b5 regsS
+sym_block run_b2a := exec b2a frameS
+sym_block run_b2b := exec b2b storeS
+sym_block run_b3 := exec b3 frameS
+sym_block run_b4 := exec b4 frameS
 
-public theorem b1_frame : (∀ p ∈ slots, p.1 + 8 ≤ 48 ∧
-      ∀ i < 8, findWrite 0 (p.1 + i) (after b1 (after b0 entryS)).mem = some (.reg p.2, i)) ∧
-    (∀ w ∈ (after b1 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 48) ∧
-    (∀ r ∈ calleeRegs, inSlots slots r = false →
-      (after b1 (after b0 entryS)).reg r = some (.reg r)) := by
+public theorem entry_frame : (∀ p ∈ slots, p.1 + 8 ≤ 80 ∧
+      ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
+    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 80) ∧
+    (∀ r ∈ calleeRegs, inSlots slots r = false → (after b0 entryS).reg r = some (.reg r)) ∧
+    (∀ j < 8, findWrite 0 (0 + j) (after b0 entryS).mem = some (.lit 1, j)) ∧
+    (∀ j < 8, findWrite 0 (8 + j) (after b0 entryS).mem = some (.lit 0, j)) ∧
+    (∀ j < 8, findWrite 0 (16 + j) (after b0 entryS).mem = some (.lit 0, j)) := by
   decide +kernel
 
-public theorem b2_facts : keepsAll (ldS .X19 0) { after b2 (ldS .X19 0) with mem := [] } keptRegs = true ∧
-    (∀ w ∈ (after b2 (ldS .X19 0)).mem, w.r = 0 ∧ w.off + w.n ≤ 16) ∧
-    (∀ i < 8, findWrite 0 (0 + i) (after b2 (ldS .X19 0)).mem = some (.reg .X0, i)) ∧
-    (∀ i < 8, findWrite 0 (8 + i) (after b2 (ldS .X19 0)).mem = some (.reg .X1, i)) := by
+public theorem scratch_before_slots : ∀ p ∈ slots, 48 ≤ p.1 ∧ p.1 + 8 ≤ 80 := by decide +kernel
+
+public theorem store_facts :
+    keepsAll storeS { after b2b storeS with mem := [] }
+      (calleeRegs.filter fun r ↦ !inSlots slots r) = true ∧
+    (∀ w ∈ (after b2b storeS).mem, w.r = 0 ∧ w.off + w.n ≤ 24) ∧
+    (∀ j < 8, findWrite 0 (0 + j) (after b2b storeS).mem = some (.reg .X8, j)) ∧
+    (∀ j < 8, findWrite 0 (8 + j) (after b2b storeS).mem = some (.reg .X9, j)) ∧
+    (∀ j < 8, findWrite 0 (16 + j) (after b2b storeS).mem = some (.reg .X10, j)) := by
   decide +kernel
-public theorem b5e_keeps : keeps entryS (after b5 (after b0 entryS)) = true ∧
-    (after b5 (after b0 entryS)).mem = [] := by decide +kernel
-public theorem b3_keeps : keepsAll regsS (after b3 regsS) keptRegs = true := by decide +kernel
-public theorem b4_restores : restores slots 48 (after b4 exitS) = true := by decide +kernel
-public theorem b5_keeps : keepsAll regsS (after b5 regsS) savedRegs = true := by decide +kernel
+
+public theorem advance_facts :
+    (∀ r ∈ calleeRegs, inSlots slots r = false → (after b3 frameS).reg r = some (.reg r)) ∧
+    (∀ w ∈ (after b3 frameS).mem, w.r = 0 ∧ 0 ≤ w.off ∧ w.off + w.n ≤ 24) ∧
+    (∀ j < 8, findWrite 0 (0 + j) (after b3 frameS).mem = some (.load 0 24 8, j)) ∧
+    (∀ j < 8, findWrite 0 (8 + j) (after b3 frameS).mem = some (.load 0 32 8, j)) ∧
+    (∀ j < 8, findWrite 0 (16 + j) (after b3 frameS).mem = some (.load 0 40 8, j)) := by
+  decide +kernel
 
 end NativeRustcVmArm.Arrays.Powers

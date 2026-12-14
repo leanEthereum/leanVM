@@ -79,7 +79,7 @@ structure Geo (a : NativeRustcVm.Region) (rows : RowsW) (m0 : MachineData) (P : 
   hW : wid rows ≤ 64
   hlen : rows.bytes.length = 8 * rows.row * rows.positions.size
   hk : (reg m0 .r8).toNat < rows.positions.size
-  hsz : rows.positions.size ≤ 230
+  hsz : rows.positions.size ≤ 226
   rsi : (reg m0 .rsi).toNat = wid rows
   rdx : (reg m0 .rdx).toNat = 8 * wid rows
   apA : NativeRustcVm.Apart a.addr a.size (stackBelow m0 816) 824
@@ -106,7 +106,7 @@ theorem geo {q : BitVec 64} (h : Keccak256WordsLeafPre a q rows m0) :
     ∃ P, Geo a rows m0 P := by
   obtain ⟨hst, hrc, hR, hnwR, hrsi, hrdx, hk, hapR, hapA, hnwA, hmO, hnwO, hapO, hapORc, hgot⟩ := h
   obtain ⟨P, -, hw0, hw8, hB, hIn⟩ := hR.bytes
-  have hsz : rows.positions.size ≤ 230 := by
+  have hsz : rows.positions.size ≤ 226 := by
     have := hR.positions.1; simpa [queryCap] using this
   have hw0' : NativeRustcVm.WordAt m0.dmem (off (reg m0 .rcx) 0) (UInt64.ofBitVec P) := by
     rw [off_zero]; exact hw0

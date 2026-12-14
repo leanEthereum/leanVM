@@ -1,160 +1,219 @@
 module
 
 public import NativeRustcVmX64.Bus.AccumulateSide.TurnC
+public import NativeRustcVmX64.Bus.AccumulateSide.Arith
+public import NativeRustcVmX64.Code.Vm.PaddingWeight.Names
+public import NativeRustcVmX64.Arrays.Common
 
-/-! # `accumulate_side`: the table ones and padding arguments (x86-64) -/
-
+/-! Read the selected padding span and call `padding_weight` on the point prefix. -/
 namespace NativeRustcVmX64.Bus.AccumulateSide
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm.Transcript
-open NativeRustcVmX64.Vm.AccumulateSide
+open NativeRustcVmX64.Vm.AccumulateSide NativeRustcVmX64.Tables.TableTerms
 open NativeVm.Model NativeRustcVm.Bus NativeRustcVm.Layout
 
 public section
 
- theorem okP_false [Labels] (env : Env) {a n : Nat} (hb : a + n < 190)
-    (ha : env.regs .r12 = BitVec.ofNat 64 a) (hn : env.load 0 24 8 = BitVec.ofNat 64 n) :
-    okP.eval env = false := by
-  have hs : sumP.eval env = BitVec.ofNat 64 (a + n) := by
-    show BinOp.apply .add .W64 (env.load 0 24 8) (env.regs .r12) = _
-    rw [add64, hn, ha, ← BitVec.ofNat_add, Nat.add_comm]
-  have hge : CmpOp.apply .ult .W64 (sumP.eval env) (env.regs .r12) = false := by
-    rw [hs, ha]
-    simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat]
-    simp only [Nat.mod_eq_of_lt (by omega : a + n < 2 ^ 64),
-      Nat.mod_eq_of_lt (by omega : a < 2 ^ 64), decide_eq_false_iff_not]
+abbrev tableSum : Sym := .bin .add .W64 (Lw 8) (Lw 16)
+abbrev tablePadOk : SBool := .cmp .eq .W8
+  (.bin .and .W8
+    (.bin .merge .W8 (.reg .rcx) (.ite (.not (.cmp .ult .W64 tableSum (Lw 16))) (.lit 1) (.lit 0)))
+    (.bin .merge .W8 tableSum (.ite (.cmp .ult .W64 tableSum (.lit 196)) (.lit 1) (.lit 0)))) (.lit 0)
+abbrev tablePadPtr : Sym := .ite tablePadOk (.lit 8)
+  (.bin .add .W64 (.label (itemLabel .padding))
+    (.bin .mul .W64 (.bin .add .W64 (Lw 16) (.bin .mul .W64 (Lw 16) (.lit 2))) (.lit 8)))
+abbrev tablePadLen : Sym := .ite tablePadOk (.lit 0) (Lw 8)
+
+private theorem pad_ok_false [Labels] {e : Env} {a n : Nat} (hb : a+n < 196)
+    (ha : (Lw 16).eval e = BitVec.ofNat 64 a) (hn : (Lw 8).eval e = BitVec.ofNat 64 n) :
+    tablePadOk.eval e = false := by
+  have hs : tableSum.eval e = BitVec.ofNat 64 (a+n) := by
+    change BinOp.apply .add .W64 ((Lw 8).eval e) ((Lw 16).eval e) = _
+    rw [table_add64, ha, hn, ← BitVec.ofNat_add, Nat.add_comm]
+  have hge : CmpOp.apply .ult .W64 (tableSum.eval e) ((Lw 16).eval e) = false := by
+    rw [hs, ha]; simp only [CmpOp.apply,low_W64,BitVec.ult,table_u64 (by omega : a+n < 2^64),
+      table_u64 (by omega : a < 2^64), decide_eq_false_iff_not]
     omega
-  have hlt : CmpOp.apply .ult .W64 (sumP.eval env) (BitVec.ofNat 64 190) = true := by
-    rw [hs]
-    simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat,
-      Nat.mod_eq_of_lt (by omega : a + n < 2 ^ 64)]
-    exact decide_eq_true hb
-  simp +instances only [okP, SBool.eval, Sym.eval]
-  simp +instances only [hge, hlt, Bool.not_false, ↓reduceIte]
-  simp only [CmpOp.apply, BinOp.apply]
+  have hlt : CmpOp.apply .ult .W64 (tableSum.eval e) 196#64 = true := by
+    rw [hs]; change (BitVec.ofNat 64 (a+n)).ult 196#64 = true
+    simp only [BitVec.ult, table_u64 (by omega : a+n < 2^64), decide_eq_true_eq]
+    exact hb
+  change CmpOp.apply .eq .W8
+    (BinOp.apply .and .W8
+      (BinOp.apply .merge .W8 (e.regs .rcx)
+        (if !CmpOp.apply .ult .W64 (tableSum.eval e) ((Lw 16).eval e) then 1#64 else 0#64))
+      (BinOp.apply .merge .W8 (tableSum.eval e)
+        (if CmpOp.apply .ult .W64 (tableSum.eval e) 196#64 then 1#64 else 0#64))) 0#64 = false
+  rw [hge, hlt]
+  simp only [Bool.not_false, ↓reduceIte, CmpOp.apply, BinOp.apply]
   rw [Arrays.low8_replaceLow, Arrays.low8_replaceLow]
   decide
 
 variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.Block}
   {Fm : Array (Array FormW)} {SL : BusLayoutW} {m0 : MachineData} {k : Nat}
 
- theorem turnD (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
+/-- **`b19`**: preserve the padding span and compute the weight. -/
+theorem turnD (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
+    (hpw : Spec (Labels.label NativeRustcVmX64.Vm.PaddingWeight.entryLabel) PaddingWeightPre PaddingWeightPost)
     {j : Nat} (hj : j < bl.length) {m : MachineData}
-    (hst : St m0 (outs m0) (VT L rows bl Fm SL m0 j) (D21c ++ E21) 8 m)
+    (hs : St m0 (outs m0) (TV h j) DAdded 8 m)
+    (hx : NativeRustcVm.EWAt m.dmem (localAt m0 208) (tsel SL (ptA m0) j))
     (hfb : FB m0 m.dmem (fmA L rows bl m0 j))
-    (hG : FormsAt m.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 (j + 1)).1)
-    {R : MachineState → Prop}
-    (cont : ∀ m2, St m0 (outs m0) (VT L rows bl Fm SL m0 j) (D23 ++ E23) 8 m2 →
-      FB m0 m2.dmem (fmA L rows bl m0 j) →
-      FormsAt m2.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 (j + 1)).1 →
-      reg m2 .rsi = BitVec.ofNat 64 (bkA L rows bl j).logRows →
-      reg m2 .rdx = BitVec.ofNat 64 (bkA L rows bl j).rows →
-      Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b24Offset + b24a.length)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b24Offset)⟩ := by
-  let V := VT L rows bl Fm SL m0 j
+    (hG : FormsAt m.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 (j+1)).1) {R : MachineState → Prop}
+    (cont : ∀ m', St m0 (outs m0) (TV h j) DPadded 8 m' →
+      NativeRustcVm.EWAt m'.dmem (localAt m0 208) (tsel SL (ptA m0) j) →
+      NativeRustcVm.EWAt m'.dmem (localAt m0 24) (pwA L rows bl m0 j) →
+      FB m0 m'.dmem (fmA L rows bl m0 j) →
+      FormsAt m'.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 (j+1)).1 →
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k+b20Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k+b19Offset)⟩ := by
   let o := (bkA L rows bl j).owner
+  let log := (bkA L rows bl j).logRows
+  let row := (bkA L rows bl j).rows
+  have ho : o < 6 := (table_owner h hj).2
+  have hnT : nTables = 6 := by decide +kernel
   have hbx : bkA L rows bl j = blockW L.tableLogHeights rows bl[j] := BA_getD L rows bl hj
-  have ho : o < 6 := by
-    dsimp [o]; rw [hbx]; exact (h.bown _ (List.getElem_mem hj)).1
-  have hIn := (In.of_inOk h.layOk (Apart.symm' h.fL)).sub (o := 0) (k := 128)
-    (by decide) (by decide)
-  rw [off_zero] at hIn
-  let env := frameEnv m0 m F [(reg m0 .r9, 128)] (fun _ ↦ 0) 0
-  have hwf : env.WF := wf1 h hst.fr.kept hIn
-  have g48 : env.load 0 48 8 = BitVec.ofNat 64 o :=
-    hst.hd.load (r := 0) (o := 48) (i := 39) (by decide)
-  have g104 : env.load 0 104 8 = reg m0 .r9 :=
-    hst.hd.load (r := 0) (o := 104) (i := 5) (by decide)
-  have hm : Match env hS m := St.mt hst ⟨rfl, rfl, trivial⟩ trivial
-    ⟨by change (env.load 0 48 8).toNat < 6
-        rw [g48, toNat_ofNat_lt (by omega)]; exact ho, trivial⟩
-    ⟨by change env.load 0 104 8 = reg m0 .r9 + 0#64
-        rw [BitVec.add_zero]; exact g104, trivial⟩
-  have g12 : env.regs .r12 = (twA (5 * o + 3)).toBitVec :=
-    hst.hd.reg (r := .r12) (i := 43) (by decide)
-  have g24 : env.load 0 24 8 = (twA (5 * o + 4)).toBitVec :=
-    hst.hd.load (r := 0) (o := 24) (i := 44) (by decide)
-  have hP := okP_false env (padding_read ho).1
-    (g12.trans (by simp)) (g24.trans (by simp))
-  have hidx : (BinOp.apply .mul .W64 (env.load 0 48 8) (BitVec.ofNat 64 8)).toNat = 8 * o := by
-    rw [mul64, g48]
-    simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]; omega
-  have hheight : env.load 1 (32 + 8 * o) 8 = BitVec.ofNat 64 (bkA L rows bl j).logRows := by
-    have hw := NativeRustcVm.WordsAt.getElem h.lay.heights (i := o) (by
-      simp only [List.length_map, Array.length_toList, h.lay.heights_size]; exact ho)
-    simp only [List.getElem_map, Array.getElem_toList, off_off] at hw
-    have hl : L.tableLogHeights.getD o 0 = L.tableLogHeights[o]'(by
-        rw [h.lay.heights_size]; exact ho) := by
-      rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by rw [h.lay.heights_size]; exact ho)]
-      rfl
-    have hb : (bkA L rows bl j).logRows = L.tableLogHeights.getD o 0 := by
-      change (bkA L rows bl j).logRows = L.tableLogHeights.getD (bkA L rows bl j).owner 0
-      rw [hbx]; rfl
-    rw [hb, hl]
-    exact load_ofMachine (r := 1) rfl (St.word h hst outs_id hIn (by omega) hw)
-  have hrows : env.load 1 (80 + 8 * o) 8 = BitVec.ofNat 64 (bkA L rows bl j).rows := by
-    have hw := NativeRustcVm.WordsAt.getElem h.rowsW (i := o) (by
-      simp only [List.length_map, Array.length_toList, h.rows_size]; exact ho)
-    simp only [List.getElem_map, Array.getElem_toList, off_off] at hw
-    have hl : rows.getD o 0 = rows[o]'(by rw [h.rows_size]; exact ho) := by
-      rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by rw [h.rows_size]; exact ho)]
-      rfl
-    have hb : (bkA L rows bl j).rows = rows.getD o 0 := by
-      change (bkA L rows bl j).rows = rows.getD (bkA L rows bl j).owner 0
-      rw [hbx]; rfl
-    rw [hb, hl]
-    exact load_ofMachine (r := 1) rfl (St.word h hst outs_id hIn (by omega) hw)
-  obtain ⟨hmid, hw, htr, h14, h15, h12, h24, hsi, hdx⟩ := ok_b24a
-  refine St.run h (rest := [(reg m0 .r9, 128)]) (vs := fun _ ↦ 0) (ret := 0) rfl
-    (infix_of b24a_in_code (by simp [b24a, b24]) hp) exit_b24a nofun hst.fr hst.same
-    (hst.hd.reg0 (by decide) rfl) (by decide) hwf hm hmid hw (by decide) htr
-    fun st hm' hpc hst' hc ↦ ?_
-  have hk := run_keep hwf hm' low_T.2.2.2.2.2.2.2.1 (writesIn_of_mid hmid)
-  have e14 : st.data.regs.get64 .r14 = (V 45).toBitVec := by
-    rw [hm'.regs .r14 _ h14]
-    show BinOp.apply .xor .W64 (m.regs.get64 .r14) (m.regs.get64 .rbx) = _
-    rw [xor64, hst.hd.reg (r := .r14) (i := 35) (by decide),
-      hst.hd.reg (r := .rbx) (i := 37) (by decide)]
-    change (onesT SL (ptA m0) j).c0.toBitVec ^^^ (tsel SL (ptA m0) j).c0.toBitVec = _
-    change _ = (onesT SL (ptA m0) (j + 1)).c0.toBitVec
-    rw [onesT_succ, add_c0, UInt64.toBitVec_xor]
-  have e15 : st.data.regs.get64 .r15 = (V 46).toBitVec := by
-    rw [hm'.regs .r15 _ h15]
-    show BinOp.apply .xor .W64 (m.regs.get64 .r15) ((Env.ofMachine m [(fb m0, F + 8)]).load 0 16 8) = _
-    rw [xor64, hst.hd.reg (r := .r15) (i := 36) (by decide),
-      hst.hd.load (r := 0) (o := 16) (i := 38) (by decide)]
-    change (onesT SL (ptA m0) j).c1.toBitVec ^^^ (tsel SL (ptA m0) j).c1.toBitVec = _
-    change _ = (onesT SL (ptA m0) (j + 1)).c1.toBitVec
-    rw [onesT_succ, add_c1, UInt64.toBitVec_xor]
-  have e12 : st.data.regs.get64 .r12 = (V 47).toBitVec := by
-    rw [hm'.regs .r12 _ h12]
-    change (if okP.eval env = true then _ else _) = _
-    rw [hP]; simp only [Bool.false_eq_true, ↓reduceIte]
-    show BinOp.apply .add .W64 (rodataAddr .padding)
-      (BinOp.apply .shl .W64 (env.regs .r12) (BitVec.ofNat 64 4)) = _
-    rw [add64, shl4, g12]; rfl
-  have e24 : lenP.eval env = (V 44).toBitVec := by
-    change (if okP.eval env = true then _ else _) = _
-    rw [hP]; exact g24
-  have hst2 := St.add hst' (fun _ _ ↦ rfl)
-    (holds_reg (i := 45) e14 (holds_reg (i := 46) e15 (holds_reg (i := 47) e12
-      (holds_content (s := Lw 24) (i := 44) (hc _ _ rfl h24) e24 (holds_nil _ _ _)))))
-  have esi : reg st.data .rsi = BitVec.ofNat 64 (bkA L rows bl j).logRows := by
-    change st.data.regs.get64 .rsi = _
-    rw [hm'.regs .rsi _ hsi]
-    change env.load 1 (32 + (BinOp.apply .mul .W64 (env.load 0 48 8) (BitVec.ofNat 64 8)).toNat) 8 = _
-    rw [hidx]; exact hheight
-  have edx : reg st.data .rdx = BitVec.ofNat 64 (bkA L rows bl j).rows := by
-    change st.data.regs.get64 .rdx = _
-    rw [hm'.regs .rdx _ hdx]
-    change env.load 1 (80 + (BinOp.apply .mul .W64 (env.load 0 48 8) (BitVec.ofNat 64 8)).toNat) 8 = _
-    rw [hidx]; exact hrows
-  have hpc' : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.AccumulateSide.b24Offset + b24a.length) := hpc
-  obtain ⟨d, pc⟩ := st
-  simp only at hpc' hst2 hk esi edx
-  subst hpc'
-  exact cont d hst2 (KeepF.fbuf hk hfb) (KeepF.forms h hk hG) esi edx
+  have hl : o < L.tableLogHeights.size := by rw [h.lay.heights_size,hnT]; exact ho
+  have hloge : log = L.tableLogHeights[o] := by
+    change (bkA L rows bl j).logRows = _
+    conv => lhs; rw [hbx]
+    rw [show (blockW L.tableLogHeights rows bl[j]).logRows =
+      L.tableLogHeights.getD bl[j].owner 0 from rfl, ← (table_owner h hj).1]
+    change L.tableLogHeights.getD o 0 = _
+    simp only [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hl, Option.getD_some]
+  let rest := [(rspOf m0 + 8#64,80),(stackArg m0 0,128)]
+  let ret := (Host.addrOf (k+b19Offset+b19.length)).toBitVec
+  let e := envRo m0 m rest ret
+  have hly : In m0 (stackArg m0 0) 128 := by
+    have hl := In.sub h.layIn (o := 0) (k := 128) (by decide) (by decide)
+    simpa only [off_zero] using hl
+  have hwf : e.WFRo := wfRo h hs.fr.kept fun p hp ↦ by
+    simp only [rest,List.mem_cons,List.not_mem_nil,or_false] at hp
+    rcases hp with rfl | rfl
+    · exact h.argsIn.1
+    · exact hly.1
+  have eo : e.regs .r14 = BitVec.ofNat 64 o := hs.hd.reg (r := .r14) (i := 27) (by decide)
+  have e0 : e.load 1 0 8 = stackArg m0 0 := St.arg h hs (fun _ q ↦ q) (i := 0) (by decide)
+  have ep : e.load 1 56 8 = stackArg m0 7 := St.arg h hs (fun _ q ↦ q) (i := 7) (by decide)
+  have en : e.load 1 64 8 = stackArg m0 8 := St.arg h hs (fun _ q ↦ q) (i := 8) (by decide)
+  have hm : Match e padS m := hs.mt ⟨rfl,rfl,rfl,trivial⟩ trivial
+    ⟨by change (e.regs .r14).toNat < 6; rw [eo,table_u64 (by omega)]; exact ho,trivial⟩
+    (allOf_append argAliases_ok ⟨by change e.load 1 0 8 = stackArg m0 0 + 0#64; simpa only [BitVec.add_zero] using e0,trivial⟩)
+  let ix := Sym.bin .mul .W64 (.reg .r14) (.lit 8)
+  have hix : (ix.eval e).toNat = 8*o := by
+    change (BinOp.apply .mul .W64 (e.regs .r14) 8#64).toNat = _
+    rw [table_mul64, eo, ← BitVec.ofNat_mul, table_u64 (by omega), Nat.mul_comm]
+  have hlog : (Sym.loadx 2 32 ix 8).eval e = BitVec.ofNat 64 log := by
+    change e.load 2 (32+(ix.eval e).toNat) 8 = _
+    rw [hix]
+    rw [hloge]
+    have hword := NativeRustcVm.WordsAt.getElem h.lay.heights (i := o)
+      (by simp only [List.length_map,Array.length_toList]; exact hl)
+    simp only [List.getElem_map,Array.getElem_toList, off_off] at hword
+    exact load_ofMachine (r := 2) (vs := fun _ ↦ 0) (ret := ret) rfl
+      (hs.word h (fun _ q ↦ q) hly (by omega) hword)
+  have hrow : (Sym.loadx 2 80 ix 8).eval e = BitVec.ofNat 64 row := by
+    change e.load 2 (80+(ix.eval e).toNat) 8 = _
+    rw [hix]
+    have hl : o < rows.size := by rw [h.rows_size,hnT]; exact ho
+    have hword := NativeRustcVm.WordsAt.getElem h.rowsW (i := o)
+      (by simp only [List.length_map,Array.length_toList]; exact hl)
+    simp only [List.getElem_map,Array.getElem_toList,off_off] at hword
+    have he : row = rows[o] := by
+      change (bkA L rows bl j).rows = _
+      conv => lhs; rw [hbx]
+      rw [show (blockW L.tableLogHeights rows bl[j]).rows = rows.getD bl[j].owner 0 from rfl,
+        ← (table_owner h hj).1]
+      change rows.getD o 0 = _
+      simp only [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hl, Option.getD_some]
+    rw [he]
+    exact load_ofMachine (r := 2) (vs := fun _ ↦ 0) (ret := ret) rfl
+      (hs.word h (fun _ q ↦ q) hly (by omega) hword)
+  let start := (twA (5*o+3)).toNat
+  let len := (twA (5*o+4)).toNat
+  have hbound : start+len < 196 := (padding_read ho).1
+  have ha : (Lw 16).eval e = BitVec.ofNat 64 start := by
+    change e.load 0 24 8 = _
+    refine (table_load hs.hd (o := 16) (i := 31) (by decide)).trans ?_
+    exact ((BitVec.ofNat_toNat 64 _).trans (BitVec.setWidth_eq _)).symm
+  have hb : (Lw 8).eval e = BitVec.ofNat 64 len := by
+    change e.load 0 16 8 = _
+    refine (table_load hs.hd (o := 8) (i := 32) (by decide)).trans ?_
+    exact ((BitVec.ofNat_toNat 64 _).trans (BitVec.setWidth_eq _)).symm
+  have hf := pad_ok_false hbound ha hb
+  have hlPtr : tablePadPtr.eval e = (TV h j 33).toBitVec := by
+    change (if tablePadOk.eval e then 8#64 else _) = _
+    rw [hf]
+    change BinOp.apply .add .W64 (rodataAddr .padding)
+      (BinOp.apply .mul .W64 (BinOp.apply .add .W64 ((Lw 16).eval e)
+        (BinOp.apply .mul .W64 ((Lw 16).eval e) 2#64)) 8#64) = _
+    rw [table_add64, table_mul64, table_add64, table_mul64, mul24, ha, table_u64 (by omega)]
+    rfl
+  have hlLen : tablePadLen.eval e = (TV h j 32).toBitVec := by
+    change (if tablePadOk.eval e then 0#64 else (Lw 8).eval e) = _
+    simp only [hf, Bool.false_eq_true, ↓reduceIte]
+    exact hb.trans ((BitVec.ofNat_toNat 64 _).trans (BitVec.setWidth_eq _))
+  let D := DTableCore ++ DTablePad ++ DTableOnes ++ [(Lw 64,9),(Rg .r12,8),(Rg .r15,29)]
+  refine St.run h (rest := rest) (sz := [296,80,128]) (ret := ret) (vs := fun _ ↦ 0) (o' := 0) rfl
+    (infix_of b19_in_code (by simp [b19]) hp) run_b19 (fun _ _ ↦ rfl) hs.fr hs.same
+    (hs.hd.reg0 (by decide) rfl) (by decide) hwf hm (by decide) (by decide)
+    (D' := D) (by decide) (by decide +kernel) fun st hm' hpc hs' hc ↦ ?_
+  have hwp : tval [(fb m0,F+8)] st.data (Lw 16) = TV h j 33 := by
+    rw [hc _ tablePadPtr rfl (by decide +kernel), hlPtr, UInt64.ofBitVec_toBitVec]
+  have hwn : tval [(fb m0,F+8)] st.data (Lw 8) = TV h j 32 := by
+    rw [hc _ tablePadLen rfl (by decide +kernel), hlLen, UInt64.ofBitVec_toBitVec]
+  have hr14 : st.data.regs.get64 .r14 = (TV h j 20).toBitVec := (hm'.regs .r14 _ rfl).trans en
+  have hsc : St m0 (outs m0) (TV h j) DPadded 0 st.data := St.sub
+    ⟨hs'.fr, hs'.same, holds_cons hwp (holds_cons hwn (table_holds_reg hr14 hs'.hd))⟩ (by decide)
+  have edi : reg st.data .rdi = localAt m0 24 := hm'.regs .rdi _ rfl
+  have esi : reg st.data .rsi = stackArg m0 7 := (hm'.regs .rsi _ rfl).trans ep
+  have ecx : reg st.data .rcx = BitVec.ofNat 64 row := (hm'.regs .rcx _ rfl).trans hrow
+  have hlog64 : log < 2^64 := by
+    rw [hloge]
+    have := h.lay.heights_le L.tableLogHeights[o] (Array.getElem_mem hl)
+    omega
+  have edx : (reg st.data .rdx).toNat = min log (stackArg m0 8).toNat := by
+    change (st.data.regs.get64 .rdx).toNat = _
+    rw [hm'.regs .rdx _ rfl]
+    change (if !CmpOp.apply .ult .W64 ((Sym.loadx 2 32 ix 8).eval e) (e.load 1 64 8)
+      then e.load 1 64 8 else (Sym.loadx 2 32 ix 8).eval e).toNat = _
+    rw [hlog,en]
+    simp only [CmpOp.apply,low_W64,BitVec.ult,table_u64 hlog64,Bool.not_eq_true',decide_eq_false_iff_not]
+    split <;> rename_i hh
+    · exact (Nat.min_eq_right (by omega)).symm
+    · rw [table_u64 hlog64, Nat.min_eq_left (by omega)]
+  have hpre : PaddingWeightPre st.data := by
+    refine ⟨hsc.stackOk h le_pw, by rw [edx]; have := h.pn; omega, ?_, ?_, ?_⟩
+    · rw [esi]; exact hsc.inOk h le_pw (table_in_prefix h.pt.1 (by rw [edx]; omega))
+    · unfold EWResultOk; rw [edi]
+      have ha := local_arg h hsc le_pw (o := 24) (by decide)
+      exact ⟨⟨ha.1,ha.2.1⟩,ha.2.2⟩
+    · unfold EWResultApart; rw [edi,esi,edx]
+      have ha := h.slotSliceApart h.pt.1 (j := 32) (by decide)
+      change Apart (off (fb m0) 32) 24 _ _
+      exact ha.imp id (fun hn ↦ by omega)
+  have hkeep := NativeRustcVm.SameOutside.mono (table_block_same h hm' hwf rfl (by decide +kernel))
+    (fun _ q ↦ Or.inl (b := False) q)
+  have hx' : NativeRustcVm.EWAt st.data.dmem (localAt m0 208) (tsel SL (ptA m0) j) :=
+    table_block_keep h hm' hwf rfl (o := 216) (by rw [NativeRustcVm.length_ewBytes]; decide)
+      (by rw [NativeRustcVm.length_ewBytes]; decide +kernel) hx
+  refine table_call_local h hsc le_pw (o := 24) (by decide) (by decide) hpw hpc hpre
+    (fun d q ↦ ⟨edi ▸ q.2.1,q.2.2⟩) fun d hd hq hsame ↦ ?_
+  have hsp : rspOf st.data = fb m0 := by rw [hsc.fr.sp,off_zero]
+  have hs' := table_call_same h hsp le_pw (by decide) hsame
+  have hsd : NativeRustcVm.EWAt d.dmem (localAt m0 208) (tsel SL (ptA m0) j) :=
+    keep_local h hsp le_pw (by decide) (o := 216) (by rw [NativeRustcVm.length_ewBytes]; decide)
+      (Or.inr (by decide)) (fun _ q ↦ q.elim) hsame hx'
+  have hwd := hq.1
+  change NativeRustcVm.EWAt d.dmem (reg st.data .rdi)
+    (paddingWeight (slice st.data (reg st.data .rsi) (reg st.data .rdx)) (reg st.data .rcx).toNat) at hwd
+  have hsz : ((ptA m0).extract 0 log).size < 64 := by
+    rw [Array.size_extract, slice_size]; have := h.pn; omega
+  rw [edi,esi,ecx, slice_low edx, hsc.pt h (fun _ q ↦ q), BitVec.toNat_ofNat,
+    paddingWeight_mod64 _ _ hsz] at hwd
+  exact cont d hd hsd hwd
+    (scratch_kept h hs' (fun _ _ q ↦ q) (scratch_kept h hkeep (fun _ _ q ↦ q) hfb))
+    (forms_kept h hs' (fun _ _ q ↦ q) (forms_kept h hkeep (fun _ _ q ↦ q) hG))
 
 end
-
 end NativeRustcVmX64.Bus.AccumulateSide

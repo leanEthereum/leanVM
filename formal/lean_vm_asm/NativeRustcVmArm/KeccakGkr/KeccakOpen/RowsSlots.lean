@@ -19,7 +19,7 @@ abbrev rowClaimA (b : Bool) (m : MachineData) : BitVec 64 :=
   if b then m.regs.X3.toBitVec else m.regs.X4.toBitVec
 abbrev rowWeightsA (b : Bool) (m : MachineData) : BitVec 64 :=
   if b then scA m else off (scA m) weightsOff
-abbrev rowDstOff (b : Bool) : Nat := if b then 1024 else 0
+abbrev rowDstOff (b : Bool) : Nat := if b then 1536 else 0
 abbrev rowDst (b : Bool) (m : MachineData) : BitVec 64 := if b then comRowA m else inRowA m
 abbrev rowSlotStart (b : Bool) : Nat := if b then 25 else 0
 abbrev rowSlotCount (b : Bool) : Nat := if b then 25 else 50
@@ -28,10 +28,10 @@ abbrev rowSlots (b : Bool) (sl : Array EW) : Array EW := sl.extract (rowSlotStar
 
 /-- The ABI of either row call. -/
 structure RowArgs (b : Bool) (m st : MachineData) (n : Nat) : Prop where
-  addr : st.regs.X0.toBitVec = off (rowClaimA b m) (288 + 16 * (n - 4))
+  addr : st.regs.X0.toBitVec = off (rowClaimA b m) (424 + 24 * (n - 4))
   len : st.regs.X1.toNat = 1
   weights : st.regs.X2.toBitVec = rowWeightsA b m
-  slots : st.regs.X3.toBitVec = off (eqA m) (16 * rowSlotStart b)
+  slots : st.regs.X3.toBitVec = off (eqA m) (24 * rowSlotStart b)
   count : st.regs.X4.toNat = rowSlotCount b
   dst : st.regs.X5.toBitVec = rowDst b m
 
@@ -55,9 +55,9 @@ theorem row_slot_pre (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m
   let cp : Region := ⟨rowClaimA b m0, claimBytes⟩
   let wp : Region := ⟨rowWeightsA b m0, weightsBytes⟩
   let row : Region := ewsRegion (rowDst b m0) 64
-  let o := 288 + 16 * (inst.size - 4)
+  let o := 424 + 24 * (inst.size - 4)
   let sp : Region := ewsRegion (off cp.addr o) 1
-  let so := 16 * rowSlotStart b
+  let so := 24 * rowSlotStart b
   let sr : Region := ewsRegion (off (eqA m0) so) (rowSlotCount b)
   have cpMem : cp ∈ rsOf a inst.size m0 := by cases b <;> simp [cp, rowClaimA]
   have wpMem : wp ∈ rsOf a inst.size m0 := by cases b <;> simp [wp, rowWeightsA]
@@ -66,24 +66,24 @@ theorem row_slot_pre (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m
   have eqOk := Areas.ok ha (Or.inl mem_eq)
   have rowsOk := Areas.ok ha (Or.inl mem_rows)
   have hlo : o + sp.size ≤ cp.size := by
-    change 288 + 16 * (inst.size - 4) + 16 ≤ claimBytes
+    change 424 + 24 * (inst.size - 4) + 24 ≤ claimBytes
     unfold claimBytes
     omega
   have hso : so + sr.size ≤ (eqR m0).size := by
-    change 16 * rowSlotStart b + 16 * rowSlotCount b ≤ 1024
+    change 24 * rowSlotStart b + 24 * rowSlotCount b ≤ 1536
     cases b <;> decide
   have hro : rowDstOff b + row.size ≤ (rowsR m0).size := by
-    change rowDstOff b + 1024 ≤ 2048
+    change rowDstOff b + 1536 ≤ 3072
     cases b <;> decide
   have hdst : row.addr = off (inRowA m0) (rowDstOff b) := by
     cases b
     · exact (NativeRustcVm.addr_add_zero _).symm
     · exact (NativeRustcVm.addr_add_add ..).symm
   have hsn : 0 < sr.size := by
-    change 0 < 16 * rowSlotCount b
+    change 0 < 24 * rowSlotCount b
     cases b <;> decide
-  have hrn : 0 < row.size := by show 0 < 1024; decide
-  have hpn : 0 < sp.size := by show 0 < 16; decide
+  have hrn : 0 < row.size := by show 0 < 1536; decide
+  have hpn : 0 < sp.size := by show 0 < 24; decide
   have hz : c.point.size = inst.size - 4 + 1 := by cases b; exact hh.claimSize; exact hh.firstSize
   have segSz : (rowSegment c inst.size).size = 1 := by
     rw [Array.size_extract, Nat.min_self, hz]
@@ -95,7 +95,7 @@ theorem row_slot_pre (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m
   have hw : WeightsAt m0.dmem wp.addr c := by cases b; exact hh.claimWeights; exact hh.firstWeights
   have hsegAt : EWsAt st.dmem sp.addr (rowSegment c inst.size).toList := by
     have hx := rows_extract hc.2.2.2.2 (inst.size - 4) c.point.size
-    change EWsAt m0.dmem (off (off (off cp.addr 280) 8) (16 * (inst.size - 4))) _ at hx
+    change EWsAt m0.dmem (off (off (off cp.addr 416) 8) (24 * (inst.size - 4))) _ at hx
     simp only [off, NativeRustcVm.addr_add_add] at hx
     exact read_bytes h hb cpMem (o := o) (by
       rw [NativeRustcVm.length_ewsBytes, Array.length_toList, segSz]; exact hlo) hx
@@ -103,11 +103,11 @@ theorem row_slot_pre (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m
     have hx : EWsAt m0.dmem (off wp.addr 0) c.weights.toList := by simpa only [NativeRustcVm.addr_add_zero] using hw.2
     have hy := read_bytes h hb wpMem (o := 0) (by
       rw [NativeRustcVm.length_ewsBytes, Array.length_toList, hw.1]
-      show 0 + 16 * keccakBits ≤ weightsBytes
+      show 0 + 24 * keccakBits ≤ weightsBytes
       decide) hx
     change EWsAt st.dmem (wp.addr + BitVec.ofNat 64 0) c.weights.toList at hy
     rwa [NativeRustcVm.addr_add_zero] at hy
-  have hstack : 272 + slotWeightsStack ≤ keccakOpenStack := by decide
+  have hstack : 448 + slotWeightsStack ≤ keccakOpenStack := by decide
   have rStack : Apart (stackBelow st slotWeightsStack) slotWeightsStack row.addr row.size := by
     rw [hdst]
     exact (rows_slice_stack h hb rowsOk (Areas.apart_stack ha mem_rows) hro hrn hstack).symm
@@ -165,11 +165,11 @@ theorem row_slot_pre (h : KeccakOpenPre a s inst first claim iw m0) (hb : Body m
 omit [Labels] in
 /-- The two row destinations are within the opening's scratch row region. -/
 theorem row_dst_in (b : Bool) {q : BitVec 64}
-    (hq : InRange (rowDst b m0) 1024 q) : (rowsR m0).Holds q := by
+    (hq : InRange (rowDst b m0) 1536 q) : (rowsR m0).Holds q := by
   cases b
-  · exact Nat.lt_of_lt_of_le hq (by decide : 1024 ≤ 2048)
-  · have e : inRowA m0 + 1024#64 = comRowA m0 := NativeRustcVm.addr_add_add ..
-    exact inRange_mono (e.symm ▸ hq) (show 1024 + 1024 ≤ 2048 by decide)
+  · exact Nat.lt_of_lt_of_le hq (by decide : 1536 ≤ 3072)
+  · have e : inRowA m0 + 1536#64 = comRowA m0 := NativeRustcVm.addr_add_add ..
+    exact inRange_mono (e.symm ▸ hq) (show 1536 + 1536 ≤ 3072 by decide)
 
 omit [Labels] in
 /-- The `slot_weights` implementation computes the appropriate slice of the abstract slot row. -/

@@ -27,9 +27,9 @@ include hP
 
 theorem verifyKeccak : ∀ a s inst values, Spec (label NativeRustcVmArm.Vm.VerifyKeccak.entryLabel)
     (VerifyKeccakPre a s inst values) (VerifyKeccakPost a s inst values) :=
-  KeccakGkr.VerifyKeccak.verifyKeccak_spec (placed_VerifyKeccak hP) (memcpy hP)
-    (sampleChallenges hP) (eqKernel hP) (dot hP) (bitLength hP) (grind hP) (readScalar hP)
-    (firstClaim hP) (verifyLayer hP) (keccakOpen hP)
+  KeccakGkr.VerifyKeccak.verifyKeccak_spec (placed_VerifyKeccak hP) (memset hP)
+    (sampleChallenges hP) (eqKernel hP) (dot hP) (readScalar hP) (firstClaim hP)
+    (memcpy hP) (verifyLayer hP) (keccakOpen hP)
 
 theorem keccakPhase : ∀ a s layout evals, Spec (label NativeRustcVmArm.Vm.KeccakPhase.entryLabel)
     (KeccakPhasePre a s layout evals) (KeccakPhasePost a s layout evals) :=

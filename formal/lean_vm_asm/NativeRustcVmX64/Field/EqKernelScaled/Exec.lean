@@ -1,188 +1,157 @@
 module
 
 public import NativeRustcVmX64.Arrays.Common
+public meta import NativeRustcVmX64.Arrays.Common
 public import NativeRustcVmX64.Field.Parts
+public meta import NativeRustcVmX64.Field.Parts
 public import NativeRustcVmX64.Code.Vm.FieldEqKernelScaled
-public import NativeRustcVmX64.Code.Vm.EqKernel.Names
+public meta import NativeRustcVmX64.Code.Vm.FieldEqKernelScaled
 public import NativeRustcVmX64.Code.Vm.ScaledFill.Names
 public import NativeRustcVmX64.Code.Vm.ScaledMul.Names
-public meta import NativeRustcVmX64.Field.Parts
-public meta import NativeRustcVmX64.Arrays.Common
-public meta import NativeRustcVmX64.Code.Vm.FieldEqKernelScaled
 
-/-!
-# `eq_kernel_scaled`'s blocks, run by the symbolic executor (x86-64)
-
-Region 0 is the frame (`Field.frameS 96`, `Field.midS 96`): the call's return-address slot at
-0, the size at 16 (`[rsp + 8]`), `out`'s second word at 24 (`[rsp + 16]`, first `out`), `point`'s
-end at 32, `|out|` at 40, the six pushes at 48-95, the return address at 96.
-- `k0`: the entry, calling `eq_kernel` (`b0`);
-- `k1`, `k2`: its result's test and the size's (`b1`, `b2`); `k3`: `None` (`b3`);
-- `kE`: the epilogue (`b4`); `k5`, `k6`: the plain kernel's end and the loop's set-up;
-- `k9`: a coordinate's `Scaled::fill` (region 1 the coordinate at RBP);
-- `k10`-`k12`: the round's pair count; `k13`: a pair's `Scaled::mul` (region 1 `out[j]`,
-  R13 eight above); `k14`: the pair's stores (region 2 `out[2^i + j]`, R13 + R12 eight above);
-- `k8`: a round's end; `k16`, `k17`, `k18`: the returns' values.
--/
+/-! Symbolic blocks of the specialization with exactly 8192 output slots. RSP is 8 into
+its 112-byte frame outside of calls. The `Scaled::mul` return slot is at offset 40. -/
 
 namespace NativeRustcVmX64.Field.EqKernelScaled
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.FieldEqKernelScaled
-  NativeRustcVmX64.Field NativeRustcVmX64.Arrays
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Field NativeRustcVmX64.Arrays
+  NativeRustcVmX64.Vm.FieldEqKernelScaled
 
 @[expose] public section
 
-/-- The pushed registers' slots. -/
+/-- The pushed registers, high to low. -/
 def slots : List (Nat × Reg64) :=
-  [(88, .rbp), (80, .r15), (72, .r14), (64, .r13), (56, .r12), (48, .rbx)]
+  [(104, .rbp), (96, .r15), (88, .r14), (80, .r13), (72, .r12), (64, .rbx)]
 
-/-- At a pair's stores: region 1 `out[j]`, region 2 `out[2^i + j]`. -/
-def pairS : SState := init [104, 16, 16] [(.rsp, .ptr 0 8)] [] []
-  [(.reg .r13, 1, 8), (.bin .add .W64 (.reg .r13) (.reg .r12), 2, 8)]
+def pairS : SState := init [120, 24, 24] [(.rsp, .ptr 0 8)] [] []
+  [(.reg .r14, 1, 0), (.bin .add .W64 (.reg .r14) (.reg .r15), 2, 0)]
 
-/-- `min |point| 8`. -/
 def plainS : Sym := .ite (.cmp .ult .W64 (.reg .rsi) (.lit 8)) (.reg .rsi) (.lit 8)
 
-/-- The pair count. -/
-def cntS : Sym :=
-  .ite (.not (.cmp .ult .W64 (.bin .sub .W64 (.reg .r12) (.reg .r14)) (.reg .r14))) (.reg .r14)
-    (.bin .sub .W64 (.reg .r12) (.reg .r14))
+def ofsS (r : Reg64) : Sym :=
+  .bin .mul .W64 (.bin .add .W64 (.reg r) (.bin .mul .W64 (.reg r) (.lit 2))) (.lit 8)
+
+def shiftS (n : Nat) : SState := init [120] [(.rsp, .ptr 0 8), (.rbp, .lit n)]
+def shifted (n : Nat) : SState × Exit := (exec b2 (shiftS n)).getD (shiftS n, .fall)
+
+def splitS (i : Nat) : SState := init [120] [(.rsp, .ptr 0 8), (.r12, .lit (2 ^ i))]
+def guarded (i : Nat) : SState × Exit := (exec b7 (splitS i)).getD (splitS i, .fall)
+def counted (i : Nat) : SState × Exit := (exec b8 (guarded i).1).getD (splitS i, .fall)
+
+def cursorS : Sym := .bin .add .W64 (.lit 24) (.load 0 32 8)
+def leftS (o : Nat) : Sym := .bin .xor .W64 (.load 1 o 8) (.load 0 (40 + o) 8)
+
+def keptLoop : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
 
 end
 
 set_option Elab.async false
 
-sym_part k0 := exec b0 (frameS 96)
-sym_part k1 := exec b1 (midS 96)
-sym_part k2 := exec b2 k1.out
-sym_part k3 := exec b3 (midS 96)
-sym_part kE := exec b4 (midS 96)
-sym_part k5 := exec b5 (midS 96)
-sym_part k6 := exec b6 k5.out
-sym_part k8 := exec b8 (midS 96)
-sym_part k9 := exec b9 (elemS 96 (.reg .rbp) 0)
-sym_part k10 := exec b10 (midS 96)
-sym_part k11 := exec b11 k10.out
-sym_part k12 := exec b12 k11.out
-sym_part k13 := exec b13 (elemS 96 (.reg .r13) 8)
-sym_part k14 := exec b14 pairS
-sym_part k15 := exec b15 (midS 96)
-sym_part k16 := exec b16 (midS 96)
-sym_part k17 := exec b17 (midS 96)
-sym_part k18 := exec b18 (midS 96)
+sym_part k0 := exec b0 (frameS 112)
+sym_part k1 := exec b1 (midS 112)
+sym_part k3 := exec b3 (midS 112)
+sym_part k5 := exec b5 (midS 112)
+sym_part k6 := exec b6 (midS 112)
+sym_part k9 := exec b9 (midS 112)
+sym_part k10 := exec b10 (midS 112)
+sym_part k11 := exec b11 pairS
+sym_part k12 := exec b12 (midS 112)
+sym_part k15 := exec b15 (midS 112)
+sym_part k16 := exec b16 (midS 112)
 
-public theorem exits :
+public theorem slots_ok : ∀ p ∈ slots, 64 ≤ p.1 ∧ p.1 + 8 ≤ 112 := by decide
+public theorem freeRegs_slots : Arrays.freeRegs slots = [] := by decide
+
+public theorem cert0 :
     k0.exit = .call NativeRustcVmX64.Vm.EqKernel.entryLabel ∧
-    k1.exit = .cond (.not (.cmp .eq .W64 (.reg .rax) (.lit 1))) label_1 ∧
-    k2.exit = .cond (.not (.cmp .ult .W64 (.reg .r12)
-      (.bin .shl .W64 (.lit 1) (.un .trunc .W32 (.reg .r13))))) label_3 ∧
-    k3.exit = .fall ∧ kE.exit = .ret (.load 0 96 8) ∧
-    k5.exit = .cond (.cmp .ult .W64 (.reg .r13) (.lit 9)) label_13 ∧ k6.exit = .jump label_5 ∧
-    k8.exit = .cond (.cmp .eq .W64 (.bin .add .W64 (.lit 16) (.reg .rbp)) (.load 0 32 8)) label_11 ∧
-    k9.exit = .call NativeRustcVmX64.Vm.ScaledFill.entryLabel ∧
-    k10.exit = .cond (.cmp .ult .W64 (.reg .r12) (.reg .r14)) label_6 ∧
-    k11.exit = .cond (.cmp .eq .W64 (.bin .and .W64 cntS cntS) (.lit 0)) label_10 ∧
-    k12.exit = .fall ∧ k13.exit = .call NativeRustcVmX64.Vm.ScaledMul.entryLabel ∧
-    k14.exit = .cond (.not (.cmp .eq .W64 (.bin .sub .W64 (.reg .r15) (.lit 1)) (.lit 0))) label_9 ∧
-    k15.exit = .jump label_10 ∧ k16.exit = .jump label_12 ∧ k17.exit = .fall ∧
-    k18.exit = .jump label_13 := by
-  decide +kernel
-
-public theorem k0_facts :
-    (∀ p ∈ EqKernelScaled.slots, p.1 + 8 ≤ 96 ∧
-      ∀ i < 8, findWrite 0 (p.1 + i) k0.out.mem = some (.reg p.2, i)) ∧
-    (∀ w ∈ k0.out.mem, w.r = 0 ∧ w.off + w.n ≤ 96) ∧
-    (∀ i < 8, findWrite 0 (24 + i) k0.out.mem = some (.reg .rdx, i)) ∧
+    (∀ p ∈ slots, ∀ i < 8, findWrite 0 (p.1 + i) k0.out.mem = some (.reg p.2, i)) ∧
+    (∀ w ∈ k0.out.mem, w.r = 0 ∧ w.off + w.n ≤ 112) ∧
+    (∀ i < 8, findWrite 0 (16 + i) k0.out.mem = some (.reg .rdx, i)) ∧
     k0.out.reg .rsp = some (.ptr 0 0) ∧ k0.out.reg .rdi = some (.reg .rdi) ∧
     k0.out.reg .rsi = some plainS ∧ k0.out.reg .rdx = some (.reg .rdx) ∧
-    k0.out.reg .rcx = some (.reg .rcx) := by
-  decide +kernel
+    k0.out.reg .rcx = some (.lit 8192) ∧ k0.out.reg .rbx = some (.reg .rcx) ∧
+    k0.out.reg .rbp = some (.reg .rsi) ∧ k0.out.reg .r13 = some (.reg .rdi) ∧
+    k0.out.reg .r14 = some plainS := by decide +kernel
 
-public theorem k0_regs :
-    k0.out.reg .rbx = some (.reg .r8) ∧ k0.out.reg .r12 = some (.reg .rcx) ∧
-    k0.out.reg .r13 = some (.reg .rsi) ∧ k0.out.reg .r15 = some (.reg .rdi) ∧
-    k0.out.reg .rbp = some plainS := by
-  decide +kernel
+public theorem cert1 :
+    k1.exit = .cond (.not (.cmp .eq .W64 (.reg .rax) (.lit 1))) label_1 ∧
+    k1.out.mem = [] ∧ keepsRegs (midS 112) k1.out (.rsp :: .rdx :: keptLoop) = true := by decide +kernel
 
-public theorem k12_facts :
-    k2.out.mem = [] ∧ k2.out.reg .rsp = some (.ptr 0 8) ∧ k2.out.reg .r14 = some (.reg .rdx) ∧
-    k2.out.reg .rax = some (.lit 1) ∧
-    k2.out.reg .rdx = some (.bin .shl .W64 (.lit 1) (.un .trunc .W32 (.reg .r13))) ∧
-    keepsRegs (midS 96) k2.out [.rbx, .r12, .r13, .r15, .rbp] = true := by
-  decide +kernel
+public theorem cert2 (n : Nat) (hn : n ≤ 13) :
+    exec b2 (shiftS n) = some (shifted n) ∧
+    (shifted n).2 = .cond (.lit (decide (n < 9))) label_11 ∧
+    (shifted n).1.mem = [] ∧ (shifted n).1.reg .rax = some (.lit 1) ∧
+    (shifted n).1.reg .rdx = some (.lit (2 ^ n)) ∧
+    (shifted n).1.reg .r12 = some (.reg .rdx) ∧
+    keepsRegs (shiftS n) (shifted n).1 [.rsp, .rbx, .rbp, .r13, .r14] = true := by
+  interval_cases n <;> decide +kernel
 
-public theorem k3_facts : k3.out.mem = [] ∧ k3.out.reg .rsp = some (.ptr 0 8) ∧
-    k3.out.reg .rax = some (.lit 0) := by
-  decide +kernel
+public theorem cert3 :
+    k3.exit = .jump label_4 ∧
+    (∀ w ∈ k3.out.mem, w.r = 0 ∧ w.off + w.n ≤ 32) ∧
+    (∀ i < 8, findWrite 0 (8 + i) k3.out.mem = some (.reg .rdx, i)) ∧
+    (∀ i < 8, findWrite 0 (24 + i) k3.out.mem = some (.bin .add .W64 (.reg .r13) (ofsS .rbp), i)) ∧
+    k3.out.reg .rbp = some (.ptr 0 40) ∧
+    k3.out.reg .r14 = some (.bin .add .W64 (.reg .r13) (ofsS .r14)) ∧
+    keepsRegs (midS 112) k3.out [.rsp, .rbx, .r12] = true := by decide +kernel
 
-public theorem kE_facts : Arrays.restores EqKernelScaled.slots 96 kE.out = true ∧ kE.out.mem = [] ∧
-    kE.out.reg .rax = some (.reg .rax) ∧ kE.out.reg .rdx = some (.reg .rdx) := by
-  decide +kernel
+public theorem cert3_gap :
+    ∀ w ∈ k3.out.mem, w.r = 0 ∧ (w.off + w.n ≤ 16 ∨ 24 ≤ w.off) := by decide +kernel
 
-public theorem k6_facts :
-    (∀ w ∈ k6.out.mem, w.r = 0 ∧ 16 ≤ w.off ∧ w.off + w.n ≤ 48) ∧
-    k6.out.reg .rsp = some (.ptr 0 8) ∧
-    k6.out.reg .rbp = some (.bin .add .W64 (.reg .r15) (.bin .shl .W64 (.reg .rbp) (.lit 4))) ∧
-    k6.out.reg .r13 = some (.bin .add .W64 (.reg .r15) (.bin .shl .W64 (.reg .r13) (.lit 4))) ∧
-    (∀ i < 8, findWrite 0 (16 + i) k6.out.mem = some (.reg .rdx, i)) ∧
-    (∀ i < 8, findWrite 0 (24 + i) k6.out.mem = some (.bin .add .W64 (.lit 8) (.load 0 24 8), i)) ∧
-    (∀ i < 8, findWrite 0 (32 + i) k6.out.mem =
-      some (.bin .add .W64 (.reg .r15) (.bin .shl .W64 (.reg .r13) (.lit 4)), i)) ∧
-    (∀ i < 8, findWrite 0 (40 + i) k6.out.mem = some (.reg .r12, i)) ∧
-    keepsRegs (midS 96) k6.out [.rbx, .rdx, .r12, .r14, .r15] = true := by
-  decide +kernel
+public theorem cert5 :
+    k5.exit = .cond (.cmp .eq .W64 cursorS (.load 0 24 8)) label_10 ∧ k5.out.mem = [] ∧
+    k5.out.reg .r14 = some cursorS ∧
+    k5.out.reg .r12 = some (.bin .add .W64 (.reg .r12) (.reg .r12)) ∧
+    keepsRegs (midS 112) k5.out [.rsp, .rbx, .rbp] = true := by decide +kernel
 
-public theorem k8_facts : k8.out.mem = [] ∧ k8.out.reg .rsp = some (.ptr 0 8) ∧
-    k8.out.reg .rbp = some (.bin .add .W64 (.lit 16) (.reg .rbp)) ∧
-    k8.out.reg .r12 = some (.load 0 40 8) ∧ k8.out.reg .r13 = some (.load 0 32 8) ∧
-    k8.out.reg .r14 = some (.bin .add .W64 (.reg .r14) (.reg .r14)) ∧
-    keepsRegs (midS 96) k8.out [.rbx] = true := by
-  decide +kernel
+public theorem cert6 :
+    k6.exit = .call NativeRustcVmX64.Vm.ScaledFill.entryLabel ∧
+    (∀ w ∈ k6.out.mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
+    k6.out.reg .rsp = some (.ptr 0 0) ∧ k6.out.reg .rdi = some (.reg .rbx) ∧
+    k6.out.reg .rsi = some (.reg .r14) ∧ keepsRegs (midS 112) k6.out keptLoop = true := by decide +kernel
 
-public theorem k9_facts : (∀ w ∈ k9.out.mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
-    k9.out.reg .rsp = some (.ptr 0 0) ∧ k9.out.reg .rdi = some (.reg .rbx) ∧
-    k9.out.reg .rsi = some (.load 1 0 8) ∧ k9.out.reg .rdx = some (.load 1 8 8) ∧
-    keepsRegs (elemS 96 (.reg .rbp) 0) k9.out [.rbx, .rbp, .r12, .r13, .r14] = true := by
-  decide +kernel
+public theorem split_cert (i : Nat) (hi : 8 ≤ i) (hi' : i < 13) :
+    exec b7 (splitS i) = some (guarded i) ∧ (guarded i).2 = .cond (.lit false) label_5 ∧
+    exec b8 (guarded i).1 = some (counted i) ∧ (counted i).2 = .cond (.lit false) label_9 ∧
+    (counted i).1.reg .r13 = some (.lit (2 ^ i)) ∧ (counted i).1.reg .r15 = some (.lit (24 * 2 ^ i)) ∧
+    (∀ w ∈ (counted i).1.mem, w.r = 0 ∧ 32 ≤ w.off ∧ w.off + w.n ≤ 40) ∧
+    (∀ j < 8, findWrite 0 (32 + j) (counted i).1.mem = some (.reg .r14, j)) ∧
+    keepsRegs (splitS i) (counted i).1 [.rsp, .rbx, .rbp, .r12, .r14] = true := by
+  interval_cases i <;> decide +kernel
 
-public theorem k12_out : k12.out.mem = [] ∧ k12.out.reg .rsp = some (.ptr 0 8) ∧
-    k12.out.reg .r15 = some cntS ∧ k12.out.reg .r12 = some (.bin .shl .W64 (.reg .r14) (.lit 4)) ∧
-    k12.out.reg .r13 = some (.load 0 24 8) ∧ k10.out.mem = [] ∧ k11.out.mem = [] ∧
-    k10.out.reg .rsp = some (.ptr 0 8) ∧ k11.out.reg .rsp = some (.ptr 0 8) ∧
-    keepsRegs (midS 96) k12.out [.rbx, .rbp, .r14] = true := by
-  decide +kernel
+public theorem cert9 : k9.exit = .fall ∧ k9.out.mem = [] ∧
+    k9.out.reg .r14 = some (.load 0 16 8) ∧
+    keepsRegs (midS 112) k9.out [.rsp, .rbx, .rbp, .r12, .r13, .r15] = true := by decide +kernel
 
-public theorem k13_facts : (∀ w ∈ k13.out.mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
-    k13.out.reg .rsp = some (.ptr 0 0) ∧ k13.out.reg .rdi = some (.reg .rbx) ∧
-    k13.out.reg .rsi = some (.load 1 0 8) ∧ k13.out.reg .rdx = some (.load 1 8 8) ∧
-    keepsRegs (elemS 96 (.reg .r13) 8) k13.out [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
-  decide +kernel
+public theorem cert10 :
+    k10.exit = .call NativeRustcVmX64.Vm.ScaledMul.entryLabel ∧
+    (∀ w ∈ k10.out.mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
+    k10.out.reg .rsp = some (.ptr 0 0) ∧ k10.out.reg .rdi = some (.reg .rbp) ∧
+    k10.out.reg .rsi = some (.reg .rbx) ∧ k10.out.reg .rdx = some (.reg .r14) ∧
+    keepsRegs (midS 112) k10.out keptLoop = true := by decide +kernel
 
-public theorem k14_facts :
-    (∀ w ∈ k14.out.mem, (w.r = 1 ∧ w.off + w.n ≤ 16) ∨ (w.r = 2 ∧ w.off + w.n ≤ 16)) ∧
-    k14.out.reg .rsp = some (.ptr 0 8) ∧
-    k14.out.reg .r13 = some (.bin .add .W64 (.lit 16) (.reg .r13)) ∧
-    k14.out.reg .r15 = some (.bin .sub .W64 (.reg .r15) (.lit 1)) ∧
-    (∀ i < 8, findWrite 1 (0 + i) k14.out.mem =
-      some (.bin .xor .W64 (.load 1 0 8) (.reg .rax), i)) ∧
-    (∀ i < 8, findWrite 1 (0 + 8 + i) k14.out.mem =
-      some (.bin .xor .W64 (.load 1 8 8) (.reg .rdx), i)) ∧
-    (∀ i < 8, findWrite 2 (0 + i) k14.out.mem = some (.reg .rax, i)) ∧
-    (∀ i < 8, findWrite 2 (0 + 8 + i) k14.out.mem = some (.reg .rdx, i)) ∧
-    keepsRegs pairS k14.out [.rbx, .rbp, .r12, .r14] = true := by
-  decide +kernel
+public theorem cert11 :
+    k11.exit = .cond (.not (.cmp .eq .W64 (.bin .sub .W64 (.reg .r13) (.lit 1)) (.lit 0))) label_8 ∧
+    (∀ w ∈ k11.out.mem, (w.r = 1 ∨ w.r = 2) ∧ w.off + w.n ≤ 24) ∧
+    (∀ j < 8, findWrite 1 j k11.out.mem = some (leftS 0, j)) ∧
+    (∀ j < 8, findWrite 1 (8 + j) k11.out.mem = some (leftS 8, j)) ∧
+    (∀ j < 8, findWrite 1 (16 + j) k11.out.mem = some (leftS 16, j)) ∧
+    (∀ j < 8, findWrite 2 j k11.out.mem = some (.load 0 40 8, j)) ∧
+    (∀ j < 8, findWrite 2 (8 + j) k11.out.mem = some (.load 0 48 8, j)) ∧
+    (∀ j < 8, findWrite 2 (16 + j) k11.out.mem = some (.load 0 56 8, j)) ∧
+    k11.out.reg .r13 = some (.bin .sub .W64 (.reg .r13) (.lit 1)) ∧
+    k11.out.reg .r14 = some (.bin .add .W64 (.lit 24) (.reg .r14)) ∧
+    keepsRegs pairS k11.out [.rsp, .rbx, .rbp, .r12, .r15] = true := by decide +kernel
 
-public theorem kret_facts : k15.out.mem = [] ∧ k15.out.reg .rsp = some (.ptr 0 8) ∧
-    k16.out.mem = [] ∧ k16.out.reg .rsp = some (.ptr 0 8) ∧ k16.out.reg .rax = some (.lit 0) ∧
-    k17.out.mem = [] ∧ k17.out.reg .rsp = some (.ptr 0 8) ∧ k17.out.reg .rax = some (.lit 1) ∧
-    k18.out.mem = [] ∧ k18.out.reg .rsp = some (.ptr 0 8) ∧ k18.out.reg .rax = some (.reg .rax) ∧
-    k18.out.reg .rdx = some (.load 0 16 8) ∧ k1.out.mem = [] ∧ k5.out.mem = [] ∧
-    k15.out = midS 96 ∧ keepsRegs (midS 96) k1.out allRegs = true ∧
-    keepsRegs (midS 96) k5.out allRegs = true := by
-  decide +kernel
+public theorem cert12 : k12.exit = .jump label_9 ∧ k12.out.mem = [] ∧
+    keepsRegs (midS 112) k12.out (.rsp :: keptLoop) = true := by decide +kernel
 
-public theorem slots_ok : ∀ p ∈ EqKernelScaled.slots, 48 ≤ p.1 ∧ p.1 + 8 ≤ 96 := by decide
+public theorem cert15 : k15.exit = .fall ∧ k15.out.mem = [] ∧
+    k15.out.reg .rax = some (.lit 1) ∧ k15.out.reg .rdx = some (.load 0 8 8) ∧
+    k15.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
 
-public theorem freeRegs_slots : Arrays.freeRegs EqKernelScaled.slots = [] := by decide
+public theorem cert16 : k16.exit = .ret (.load 0 112 8) ∧ k16.out.mem = [] ∧
+    restores slots 112 k16.out = true ∧ k16.out.reg .rax = some (.reg .rax) ∧
+    k16.out.reg .rdx = some (.reg .rdx) := by decide +kernel
 
 end NativeRustcVmX64.Field.EqKernelScaled

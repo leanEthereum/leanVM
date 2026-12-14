@@ -6,9 +6,9 @@ public import NativeRustcVmX64.Whir.WhirLevels.Exit
 # `whir_levels`: the entry (x86-64)
 
 `b0` (in `argEnv`: the frame, the return address, the state's address above it) pushes RBX, RBP,
-R12 to R15 (`Frame.of_prologueA`), keeps the arguments in the frame's words `24` to `56` and the
-loop's registers (RBX the levels, R12 `24 n`, R13 `-1`, R15 the `TState`, RBP the state, loaded
-from the stack argument), and falls to the loop's head: `Head 0` (`entry`).
+R12 to R15 (`Frame.of_prologueA`) and spills the arguments. The loop starts with R14
+pointing to the first level, RBP holding the byte count, RBX equal to -1, and R13
+pointing to the work area.
 -/
 
 namespace NativeRustcVmX64.Whir.Levels.WL
@@ -62,7 +62,7 @@ theorem entry (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate) :
       Head a s0 levels b claim m0 0 s0 ⟨claim, #[], #[]⟩ st.data) ⟨m0, Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b0Offset)⟩ := by
   have hl := c.len_le
   have hlen := c.len
-  let env0 := argEnv m0 m0 112 8 []
+  let env0 := argEnv m0 m0 144 8 []
   have hwf0 : env0.WF := argEnv_wf (c.region_ok fun _ h ↦ h) (by simp)
     (List.pairwise_singleton _ _)
   have hm0 : Match env0 entryS m0 :=
@@ -71,32 +71,31 @@ theorem entry (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate) :
     fun st1 hm1 hpc1 ↦ .done _ ⟨?_, ?_⟩
   · simp only [PcOk] at hpc1
     exact hpc1
-  obtain ⟨hpro, hw, h24, h32, h40, h48, h56, hrbx, hr12, hr13, hr15, hrbp⟩ := ok_b0
-  have hfr : Frame m0 112 slots 8 st1.data :=
+  obtain ⟨hpro, hw, ht, hi, hb, hlane, hn, hmu, hr14, hrbp, hrbx, hr13⟩ := ok_b0
+  have hfr : Frame m0 144 slots 40 st1.data :=
     Frame.of_prologueA Frame.entry hwf0 hm1 hpro slots_le slots_cs
-  have hs : NativeRustcVm.SameOutside m0.dmem st1.data.dmem (NativeRustcVm.InRange (fa m0) 112) :=
+  have hs : NativeRustcVm.SameOutside m0.dmem st1.data.dmem (NativeRustcVm.InRange (fa m0) 144) :=
     sameOutside_low hwf0 hm1 (r := 0) rfl (by omega) hw
-  have hf : Fr m0 8 st1.data :=
+  have hf : Fr m0 40 st1.data :=
     ⟨hfr, NativeRustcVm.SameOutside.mono hs fun q hq ↦ Or.inl (c.frame_stack le_rfl hq)⟩
   have hr9 : (env0.regs .r9).toNat = levels.length := hlen.symm
-  have hw' : ∀ (o : Nat) (v : Sym) (u : UInt64), o + 8 ≤ 112 → WordW 0 o v (after b0 entryS) →
+  have hw' : ∀ (o : Nat) (v : Sym) (u : UInt64), o + 8 ≤ 144 → WordW 0 o v (after b0 entryS) →
       v.eval env0 = u.toBitVec → NativeRustcVm.WordAt st1.data.dmem (off (fa m0) o) u :=
     fun o v u ho hW hv ↦ wordAt_written hm1 (r := 0) rfl (by omega) hW hv
-  refine ⟨⟨hf, ?_, ?_, ?_, ?_, ?_, hw' 24 _ _ (by omega) h24 ?_, hw' 32 _ _ (by omega) h32 rfl,
-    hw' 40 _ _ (by omega) h40 rfl, hw' 48 _ _ (by omega) h48 ?_, hw' 56 _ _ (by omega) h56 rfl⟩,
+  refine ⟨⟨hf, ?_, ?_, ?_, ?_, hw' 48 _ _ (by omega) ht rfl, hw' 56 _ _ (by omega) hi ?_,
+    hw' 64 _ _ (by omega) hb rfl, hw' 72 _ _ (by omega) hlane rfl,
+    hw' 80 _ _ (by omega) hn ?_, hw' 88 _ _ (by omega) hmu rfl⟩,
     c.ts_frame (by omega) (hm1.kept hwf0) hs c.ts0,
     WhirStateAt.of_same c.ws0 fun j hj ↦ c.same_frame (by omega) hs j
-      (by unfold stateBytes at hj; unfold whirBytes; omega), by omega, rfl, rfl,
+      (by unfold stateBytes at hj; unfold whirBytes; omega), by omega, rfl, rfl, by simp,
     by have := c.roots0; omega, c.open0, by rw [List.drop_zero]⟩
-  · rw [show reg st1.data .rbx = _ from hm1.regs .rbx _ hrbx]
+  · rw [show reg st1.data .r14 = _ from hm1.regs .r14 _ hr14]
     simp only [Nat.mul_zero, NativeRustcVm.addr_add_zero]
     rfl
-  · rw [show reg st1.data .r12 = _ from hm1.regs .r12 _ hr12, v12_eval env0 hr9]
+  · rw [show reg st1.data .rbp = _ from hm1.regs .rbp _ hrbp, v12_eval env0 hr9]
     simp
+  · exact hm1.regs .rbx _ hrbx
   · rw [show reg st1.data .r13 = _ from hm1.regs .r13 _ hr13]
-    rfl
-  · exact hm1.regs .r15 _ hr15
-  · rw [show reg st1.data .rbp = _ from hm1.regs .rbp _ hrbp]
     obtain ⟨v, hv⟩ : ∃ v, NativeRustcVm.WordAt m0.dmem (rspOf m0 + 8#64) v :=
       ⟨_, NativeRustcVm.wordAt_of_mapped fun i hi ↦ c.args.1 i (by omega)⟩
     have hpv : pA m0 = v.toBitVec := by
@@ -104,7 +103,7 @@ theorem entry (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate) :
       rw [show rspOf m0 + BitVec.ofNat 64 (8 + 8 * 0) = rspOf m0 + 8#64 from rfl,
         NativeRustcVm.wordOf_of_wordAt hv]
     rw [hpv]
-    exact load_argA (F := 112) (A := 8) (i := 0) hv
+    exact load_argA (F := 144) (A := 8) (i := 0) hv
   · rw [v24_eval env0 hr9 (by omega)]
     rfl
   · rw [v48_eval env0 hr9 (by omega)]

@@ -6,7 +6,7 @@ public import NativeRustcVmArm.Code.Vm
 /-!
 # The functions of the AArch64 leanVM verifier
 
-`vmFunctions`: the 130 functions of rustc's `leanvm_verify` call tree on AArch64, each as its entry
+`vmFunctions`: the 128 functions of rustc's `leanvm_verify` call tree on AArch64, each as its entry
 label and its ingested code (`NativeRustcVmArm.Vm.<Fn>.code`, from the committed assembly
 `rustc/vm/asm/vm-aarch64.s`), `leanvm_verify` first. `AllPlaced`: each of them is placed somewhere in
 the host's program (`Placed`: its code at an index, each of its labels resolving there).
@@ -31,7 +31,6 @@ def vmFunctions : List (String × Program) := [
     (NativeRustcVmArm.Vm.Keccak256WordsOfHashWords.entryLabel, NativeRustcVmArm.Vm.Keccak256WordsOfHashWords.code),
     (NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.entryLabel, NativeRustcVmArm.Vm.Keccak256WordsOfQueryOpenings.code),
     (NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.entryLabel, NativeRustcVmArm.Vm.InsertionSortOfStackOffsets.code),
-    (NativeRustcVmArm.Vm.VerifyBusBalanceClosure0.entryLabel, NativeRustcVmArm.Vm.VerifyBusBalanceClosure0.code),
     (NativeRustcVmArm.Vm.SpongeWAbsorbNonce.entryLabel, NativeRustcVmArm.Vm.SpongeWAbsorbNonce.code),
     (NativeRustcVmArm.Vm.SpongeWDuplexInput.entryLabel, NativeRustcVmArm.Vm.SpongeWDuplexInput.code),
     (NativeRustcVmArm.Vm.SpongeWAbsorb.entryLabel, NativeRustcVmArm.Vm.SpongeWAbsorb.code),
@@ -41,8 +40,6 @@ def vmFunctions : List (String × Program) := [
     (NativeRustcVmArm.Vm.BufEW36Extend.entryLabel, NativeRustcVmArm.Vm.BufEW36Extend.code),
     (NativeRustcVmArm.Vm.BufEW63Extend.entryLabel, NativeRustcVmArm.Vm.BufEW63Extend.code),
     (NativeRustcVmArm.Vm.BufEW67Extend.entryLabel, NativeRustcVmArm.Vm.BufEW67Extend.code),
-    (NativeRustcVmArm.Vm.BufEW230Extend.entryLabel, NativeRustcVmArm.Vm.BufEW230Extend.code),
-    (NativeRustcVmArm.Vm.BufU64x230Extend.entryLabel, NativeRustcVmArm.Vm.BufU64x230Extend.code),
     (NativeRustcVmArm.Vm.BasisWEval.entryLabel, NativeRustcVmArm.Vm.BasisWEval.code),
     (NativeRustcVmArm.Vm.EWMul.entryLabel, NativeRustcVmArm.Vm.EWMul.code),
     (NativeRustcVmArm.Vm.EWSquare.entryLabel, NativeRustcVmArm.Vm.EWSquare.code),
@@ -56,6 +53,7 @@ def vmFunctions : List (String × Program) := [
     (NativeRustcVmArm.Vm.TStateReadScalars.entryLabel, NativeRustcVmArm.Vm.TStateReadScalars.code),
     (NativeRustcVmArm.Vm.TStateQueryOpenings.entryLabel, NativeRustcVmArm.Vm.TStateQueryOpenings.code),
     (NativeRustcVmArm.Vm.TStateReadCommitment.entryLabel, NativeRustcVmArm.Vm.TStateReadCommitment.code),
+    (NativeRustcVmArm.Vm.TStateReadDigest.entryLabel, NativeRustcVmArm.Vm.TStateReadDigest.code),
     (NativeRustcVmArm.Vm.TStateSampleChallenges.entryLabel, NativeRustcVmArm.Vm.TStateSampleChallenges.code),
     (NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel, NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.code),
     (NativeRustcVmArm.Vm.TStateGrind.entryLabel, NativeRustcVmArm.Vm.TStateGrind.code),
@@ -88,7 +86,6 @@ def vmFunctions : List (String × Program) := [
     (NativeRustcVmArm.Vm.GkrLayers.entryLabel, NativeRustcVmArm.Vm.GkrLayers.code),
     (NativeRustcVmArm.Vm.VerifyGkrGrandProducts.entryLabel, NativeRustcVmArm.Vm.VerifyGkrGrandProducts.code),
     (NativeRustcVmArm.Vm.GkrStep.entryLabel, NativeRustcVmArm.Vm.GkrStep.code),
-    (NativeRustcVmArm.Vm.FoldRound.entryLabel, NativeRustcVmArm.Vm.FoldRound.code),
     (NativeRustcVmArm.Vm.GlueLevel.entryLabel, NativeRustcVmArm.Vm.GlueLevel.code),
     (NativeRustcVmArm.Vm.GluedEval.entryLabel, NativeRustcVmArm.Vm.GluedEval.code),
     (NativeRustcVmArm.Vm.NextLevel.entryLabel, NativeRustcVmArm.Vm.NextLevel.code),
@@ -113,6 +110,7 @@ def vmFunctions : List (String × Program) := [
     (NativeRustcVmArm.Vm.Dot.entryLabel, NativeRustcVmArm.Vm.Dot.code),
     (NativeRustcVmArm.Vm.Kinv.entryLabel, NativeRustcVmArm.Vm.Kinv.code),
     (NativeRustcVmArm.Vm.Kmul.entryLabel, NativeRustcVmArm.Vm.Kmul.code),
+    (NativeRustcVmArm.Vm.Clmul.entryLabel, NativeRustcVmArm.Vm.Clmul.code),
     (NativeRustcVmArm.Vm.Kpow.entryLabel, NativeRustcVmArm.Vm.Kpow.code),
     (NativeRustcVmArm.Vm.SumE.entryLabel, NativeRustcVmArm.Vm.SumE.code),
     (NativeRustcVmArm.Vm.Powers.entryLabel, NativeRustcVmArm.Vm.Powers.code),

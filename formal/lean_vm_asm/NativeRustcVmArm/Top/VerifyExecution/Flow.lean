@@ -37,17 +37,17 @@ registers and SP kept. -/
 
 /-- The environment between calls: the frame (region 0) and the work header (region 1). -/
 @[expose] def envOf (m0 st : MachineData) : Env :=
-  Env.ofMachine st [(m0.regs.SP.toBitVec - BitVec.ofNat 64 128, 128), (m0.regs.X4.toBitVec, 80)]
+  Env.ofMachine st [(m0.regs.SP.toBitVec - BitVec.ofNat 64 144, 144), (m0.regs.X4.toBitVec, 80)]
 
 theorem frame_toNat (g : Geo a m0) :
-    (m0.regs.SP.toBitVec - BitVec.ofNat 64 128).toNat = m0.regs.SP.toBitVec.toNat - 128 :=
+    (m0.regs.SP.toBitVec - BitVec.ofNat 64 144).toNat = m0.regs.SP.toBitVec.toNat - 144 :=
   toNat_subAddr (by have := g.s; omega)
 
 theorem At.frameMapped (h : At m0 st) (g : Geo a m0) :
-    Mapped st.dmem (m0.regs.SP.toBitVec - BitVec.ofNat 64 128) 128 := by
+    Mapped st.dmem (m0.regs.SP.toBitVec - BitVec.ofNat 64 144) 144 := by
   have hs := g.s
   have hsl := m0.regs.SP.toBitVec.isLt
-  have hsb : (stackBelow m0 verifyExecutionStack).toNat = m0.regs.SP.toBitVec.toNat - 18416 :=
+  have hsb : (stackBelow m0 verifyExecutionStack).toNat = m0.regs.SP.toBitVec.toNat - 18128 :=
     toNat_subAddr hs
   have := frame_toNat g
   exact h.mapped (Mapped.within g.mS (by rw [hsb, verifyExecutionStack_eq]; omega)
@@ -61,27 +61,27 @@ theorem At.env (h : At m0 st) (g : Geo a m0) : (envOf m0 st).WF ∧ Match (envOf
   have hal := g.al
   have := g.wS
   have := g.wN
-  refine ⟨Env.wf_of ⟨⟨h.frameMapped g, show (m0.regs.SP.toBitVec - BitVec.ofNat 64 128).toNat + 128 ≤
+  refine ⟨Env.wf_of ⟨⟨h.frameMapped g, show (m0.regs.SP.toBitVec - BitVec.ofNat 64 144).toNat + 144 ≤
       2 ^ 64 by rw [hF]; omega⟩,
       ⟨h.mapped (Mapped.within (a' := m0.regs.X4.toBitVec) (n' := 80) g.mW (by omega) le_rfl
         (by omega)),
         show m0.regs.X4.toBitVec.toNat + 80 ≤ 2 ^ 64 by omega⟩,
-      trivial⟩ (List.pairwise_pair.mpr (show (m0.regs.SP.toBitVec - BitVec.ofNat 64 128).toNat + 128 ≤
+      trivial⟩ (List.pairwise_pair.mpr (show (m0.regs.SP.toBitVec - BitVec.ofNat 64 144).toNat + 144 ≤
         m0.regs.X4.toBitVec.toNat ∨ m0.regs.X4.toBitVec.toNat + 80 ≤
-        (m0.regs.SP.toBitVec - BitVec.ofNat 64 128).toNat by rw [hF]; omega)),
-    match_ofMachine ⟨rfl, fun _ ↦ show (m0.regs.SP.toBitVec - BitVec.ofNat 64 128).toNat % 16 = 0 by
+        (m0.regs.SP.toBitVec - BitVec.ofNat 64 144).toNat by rw [hF]; omega)),
+    match_ofMachine ⟨rfl, fun _ ↦ show (m0.regs.SP.toBitVec - BitVec.ofNat 64 144).toNat % 16 = 0 by
       rw [hF]; omega, rfl, fun h ↦ absurd h (by decide),
       trivial⟩ (show st.regs.SP.toBitVec = _ + BitVec.ofInt 64 0 by rw [h.body.sp]; simp)
-      ⟨show (st.regs.getXReg .X20).toBitVec = _ + BitVec.ofInt 64 0 by
-        show st.regs.X20.toBitVec = _
-        rw [h.x20]; simp, trivial⟩ trivial trivial trivial⟩
+      ⟨show (st.regs.getXReg .X21).toBitVec = _ + BitVec.ofInt 64 0 by
+        show st.regs.X21.toBitVec = _
+        rw [h.x21]; simp, trivial⟩ trivial trivial trivial⟩
 
 /-- **A block between the calls** writing only where `Writable` and off the slots, keeping
 `kept`, keeps the body. -/
 theorem At.blockW (h : At m0 st) (g : Geo a m0) {st' : MachineData} {S₁ : SState}
     (hm : Match (envOf m0 st) S₁ st') (hk : keepsRegs callS S₁ kept = true)
     (hW : ∀ p, Written (envOf m0 st) S₁ p → Writable m0 p ∧
-      (p.toNat < m0.regs.SP.toBitVec.toNat - 128 + 32 ∨ m0.regs.SP.toBitVec.toNat ≤ p.toNat)) :
+      (p.toNat < m0.regs.SP.toBitVec.toNat - 144 + 48 ∨ m0.regs.SP.toBitVec.toNat ≤ p.toNat)) :
     At m0 st' := by
   obtain ⟨hwf, hm₀⟩ := h.env g
   have hk' := hk
@@ -172,20 +172,22 @@ theorem hb23 (hp : Placed code k) : b23.IsInfixAt Host.prog (k + NativeRustcVmAr
   b23_in_code.trans hp.1 (by simp [b23])
 theorem hb24 (hp : Placed code k) : b24.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.VerifyExecution.b24Offset) :=
   b24_in_code.trans hp.1 (by simp [b24])
+theorem hb25 (hp : Placed code k) : b25.IsInfixAt Host.prog (k + b25Offset) :=
+  b25_in_code.trans hp.1 (by simp [b25])
 
 theorem lbl_entry (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.VerifyExecution.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyExecution.b0Offset) :=
-  hp.label (j := NativeRustcVmArm.Vm.VerifyExecution.entryOffset) NativeRustcVmArm.Vm.VerifyExecution.entry_at
-theorem lbl_12 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.VerifyExecution.label_12 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyExecution.b23Offset) :=
-  hp.label (j := NativeRustcVmArm.Vm.VerifyExecution.b23Offset) NativeRustcVmArm.Vm.VerifyExecution.label_12_at
-theorem lbl_13 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.VerifyExecution.label_13 = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyExecution.b24Offset) :=
-  hp.label (j := NativeRustcVmArm.Vm.VerifyExecution.b24Offset) NativeRustcVmArm.Vm.VerifyExecution.label_13_at
+  hp.label (j := entryOffset) entry_at
+theorem lbl_13 (hp : Placed code k) : Labels.label label_13 = Host.addrOf (k + b24Offset) :=
+  hp.label (j := b24Offset) label_13_at
+theorem lbl_14 (hp : Placed code k) : Labels.label label_14 = Host.addrOf (k + b25Offset) :=
+  hp.label (j := b25Offset) label_14_at
 
 
 variable {a : Region} {m0 : MachineData}
 
 /-- **The epilogue**: X0 and memory kept, the entry's registers back. -/
 theorem exitRet (hp : Placed code k) (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyExecution.b24Offset)) :
+    (hpc : st.pc = Host.addrOf (k + b25Offset)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
       st'.data.regs.X0 = st.data.regs.X0 ∧ st'.data.dmem = st.data.dmem ∧
         Saved m0 st'.data) st := by
@@ -193,24 +195,24 @@ theorem exitRet (hp : Placed code k) (g : Geo a m0) {st : MachineState} (h : At 
   have hsl := m0.regs.SP.toBitVec.isLt
   have hF := frame_toNat g
   have hal := g.al
-  have hwf : (Env.ofMachine st.data [(m0.regs.SP.toBitVec - BitVec.ofNat 64 128, 128)]).WF :=
-    Env.wf_of ⟨⟨h.frameMapped g, show (m0.regs.SP.toBitVec - BitVec.ofNat 64 128).toNat + 128 ≤
+  have hwf : (Env.ofMachine st.data [(m0.regs.SP.toBitVec - BitVec.ofNat 64 144, 144)]).WF :=
+    Env.wf_of ⟨⟨h.frameMapped g, show (m0.regs.SP.toBitVec - BitVec.ofNat 64 144).toNat + 144 ≤
       2 ^ 64 by rw [hF]; omega⟩, trivial⟩
       (List.pairwise_singleton _ _)
-  have hm : Match (Env.ofMachine st.data [(m0.regs.SP.toBitVec - BitVec.ofNat 64 128, 128)]) frameS
+  have hm : Match (Env.ofMachine st.data [(m0.regs.SP.toBitVec - BitVec.ofNat 64 144, 144)]) frameS
       st.data :=
-    match_ofMachine ⟨rfl, fun _ ↦ show (m0.regs.SP.toBitVec - BitVec.ofNat 64 128).toNat % 16 = 0 by
+    match_ofMachine ⟨rfl, fun _ ↦ show (m0.regs.SP.toBitVec - BitVec.ofNat 64 144).toNat % 16 = 0 by
       rw [hF]; omega, trivial⟩
       (show st.data.regs.SP.toBitVec = _ + BitVec.ofInt 64 0 by rw [h.body.sp]; simp)
       trivial trivial trivial trivial
-  refine exec_at (hb24 hp) run_b24 hwf hpc hm fun st' hm' hpc' ↦ ?_
-  have hr := b24_restores
-  rw [after_eq run_b24] at hr
+  refine exec_at (hb25 hp) run_b25 hwf hpc hm fun st' hm' hpc' ↦ ?_
+  have hr := b25_restores
+  rw [after_eq run_b25] at hr
   obtain ⟨hsv, hret, hdm⟩ := h.body.ret hm' hwf (by simp [slots]) hr.1 hr.2
   exact Eventually.done _ ⟨hpc'.trans hret, UInt64.toBitVec_inj.mp (hm'.regs .X0 _ rfl), hdm, hsv⟩
 
-private theorem exitNone (hp : Placed code k) (g : Geo a m0) {st : MachineState}
-    (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b24Offset))
+theorem exitNone (hp : Placed code k) (g : Geo a m0) {st : MachineState}
+    (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b25Offset))
     (hx : st.data.regs.X0 = 0) : Eventually (step1 Host.exe) (Done a m0 none) st := by
   refine Eventually.mono (exitRet hp g h hpc) fun st' ⟨hret, h0, hd, hsv⟩ ↦ ?_
   have hnext : NextAt st'.data.dmem m0.regs.X0.toBitVec a (none : Option (Unit × TState)) := by
@@ -222,11 +224,11 @@ private theorem exitNone (hp : Placed code k) (g : Geo a m0) {st : MachineState}
 
 /-- **The failure path** clears X0 before returning. -/
 theorem fail (hp : Placed code k) (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + b23Offset)) : Eventually (step1 Host.exe) (Done a m0 none) st := by
+    (hpc : st.pc = Host.addrOf (k + b24Offset)) : Eventually (step1 Host.exe) (Done a m0 none) st := by
   obtain ⟨hwf, hm⟩ := h.env g
-  refine exec_at (hb23 hp) run_b23 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
-  have hk := call_keeps b23 (by simp)
-  rw [after_eq run_b23] at hk
+  refine exec_at (hb24 hp) run_b24 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
+  have hk := call_keeps b24 (by simp)
+  rw [after_eq run_b24] at hk
   exact exitNone hp g (h.block g hm1 hk.1 hk.2).1 hpc1
     (UInt64.toBitVec_inj.mp (hm1.regs .X0 _ rfl))
 
@@ -264,7 +266,7 @@ private theorem branchTo (g : Geo a m0) {ds : List Directive} {j : Nat} {S₁ : 
 /-- A zero result branches straight to the epilogue; otherwise execution continues. -/
 theorem branch (hp : Placed code k) (g : Geo a m0) {ds : List Directive} {j : Nat} {S₁ : SState}
     {c : SBool} (hk : ds.IsInfixAt Host.prog (k + j))
-    (hrun : exec ds callS = some (S₁, .cond c label_13))
+    (hrun : exec ds callS = some (S₁, .cond c label_14))
     (hkeep : S₁.regs = callS.regs ∧ S₁.sp = callS.sp ∧ S₁.mem = [])
     (hkept : keepsRegs callS S₁ kept = true) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + j)) {b : Bool} (hc : c.eval (envOf m0 st.data) = !b)
@@ -275,13 +277,13 @@ theorem branch (hp : Placed code k) (g : Geo a m0) {ds : List Directive} {j : Na
       st'.pc = Host.addrOf (k + j + ds.length) → Eventually (step1 Host.exe) (Done a m0 r) st') :
     Eventually (step1 Host.exe) (Done a m0 r) st :=
   branchTo g hk hrun hkeep hkept h hpc hc hnone (fun hb st' h' hregs hpc' ↦
-    exitNone hp g h' (hpc'.trans (lbl_13 hp)) ((hregs .X0).trans (show st.data.regs.X0 = 0 by
+    exitNone hp g h' (hpc'.trans (lbl_14 hp)) ((hregs .X0).trans (show st.data.regs.X0 = 0 by
       rw [hx, hb]; rfl))) cont
 
 /-- A failed announced-sizes call branches to the block that clears X0. -/
 theorem branchFail (hp : Placed code k) (g : Geo a m0) {ds : List Directive} {j : Nat}
     {S₁ : SState} {c : SBool} (hk : ds.IsInfixAt Host.prog (k + j))
-    (hrun : exec ds callS = some (S₁, .cond c label_12))
+    (hrun : exec ds callS = some (S₁, .cond c label_13))
     (hkeep : S₁.regs = callS.regs ∧ S₁.sp = callS.sp ∧ S₁.mem = [])
     (hkept : keepsRegs callS S₁ kept = true) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + j)) {b : Bool} (hc : c.eval (envOf m0 st.data) = !b)
@@ -291,7 +293,7 @@ theorem branchFail (hp : Placed code k) (g : Geo a m0) {ds : List Directive} {j 
       st'.pc = Host.addrOf (k + j + ds.length) → Eventually (step1 Host.exe) (Done a m0 r) st') :
     Eventually (step1 Host.exe) (Done a m0 r) st :=
   branchTo g hk hrun hkeep hkept h hpc hc hnone (fun _ _ h' _ hpc' ↦
-    fail hp g h' (hpc'.trans (lbl_12 hp))) cont
+    fail hp g h' (hpc'.trans (lbl_13 hp))) cont
 
 end
 

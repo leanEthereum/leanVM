@@ -2,12 +2,20 @@
 //! instruction tables as data (`data.rs`, generated from `tablesW`), the placements and
 //! `stackOffsets`.
 
-use crate::data::{FORMS, GLOBAL_COLUMN_BASES, KECCAK_SLOT, KECCAK_VIRTUAL, PADDING, TABLES, TERMS, TUPLES};
+use crate::data::{
+    FORMS, GLOBAL_COLUMN_BASES, GLOBAL_COLUMN_COUNT, JUMP_CONDITION, JUMP_FLAG, JUMP_INVERSE, KECCAK_SLOT,
+    KECCAK_VIRTUAL, MAX_LOG_BYTECODE, MAX_LOG_INV_RATE, MAX_LOG_MEMORY, MIN_LOG_INV_RATE, MIN_LOG_MEMORY, PADDING,
+    TABLES, TERMS, TUPLES,
+};
 use crate::field::{EW, ONE, ZERO, eq_eval_fn, selector_point, shr};
 use crate::transcript::{TState, require};
 use crate::whir::INITIAL_FOLD;
 
-pub use crate::data::FORM_CAP;
+pub use crate::data::{
+    BUS_BITS, BYTECODE_FINAL_COUNTERS, FORM_CAP, MAX_STACKED_LOG as MAX_LOG_STACK, MAX_TABLE_LOG, MEMORY_0, MEMORY_1,
+    MEMORY_2, MEMORY_FINAL_COUNTERS, MIN_STACKED_LOG as MIN_LOG_STACK, OP_JUMP, OP_KECCAK, QKECCAK, QKECCAK_SLOT_BITS,
+    TABLE_LOG_FLOORS,
+};
 
 /// A run of a constant array: its first index and length.
 #[derive(Clone, Copy)]
@@ -25,6 +33,13 @@ pub struct TermW {
     pub cols: [u16; 2],
     pub coeff: EW,
 }
+
+const _: () = {
+    assert!(core::mem::size_of::<EW>() == 24);
+    assert!(core::mem::align_of::<TermW>() == 8);
+    assert!(core::mem::offset_of!(TermW, coeff) == 8);
+    assert!(core::mem::size_of::<TermW>() == 32);
+};
 
 impl TermW {
     #[inline(always)]
@@ -64,27 +79,9 @@ pub struct Block {
 /// `keccakSlotTable`'s `none`.
 pub const NO_SLOT: u8 = 255;
 /// `nTables`.
-pub const N_TABLES: usize = 6;
+pub const N_TABLES: usize = TABLES.len();
 /// `columnCount`.
 pub const COLUMN_COUNT: usize = KECCAK_SLOT.len();
-/// `busBits`.
-pub const BUS_BITS: usize = 4;
-/// `opJump`, `opKeccak`.
-pub const OP_JUMP: usize = 4;
-pub const OP_KECCAK: usize = 5;
-/// `qkeccak`, `memory0`, `memory1`, `memoryFinalCounters`, `bytecodeFinalCounters`.
-pub const QKECCAK: usize = 4;
-pub const MEMORY_0: usize = 0;
-pub const MEMORY_1: usize = 1;
-pub const MEMORY_FINAL_COUNTERS: usize = 2;
-pub const BYTECODE_FINAL_COUNTERS: usize = 3;
-/// `qkeccakSlotBits`.
-pub const QKECCAK_SLOT_BITS: usize = 6;
-/// `tableLogFloors`.
-pub const TABLE_LOG_FLOORS: [usize; N_TABLES] = [0, 0, 0, 0, 0, 9];
-/// `Whir.minLogStack`, `Whir.maxLogStack`.
-pub const MIN_LOG_STACK: usize = 16;
-pub const MAX_LOG_STACK: usize = 30;
 
 /// A form of `data.rs` (`FormW`), by its index in `FORMS`.
 #[inline(never)]
@@ -170,7 +167,7 @@ impl FormBuf {
 pub fn constraints_w(opcode: usize, row: &[EW], out: &mut [EW; 2]) -> usize {
     if opcode == OP_JUMP {
         let at = |i: usize| row.get(i).copied().unwrap_or(ZERO);
-        let (condition, inverse, flag) = (at(5), at(12), at(13));
+        let (condition, inverse, flag) = (at(JUMP_CONDITION), at(JUMP_INVERSE), at(JUMP_FLAG));
         out[0] = flag + condition * inverse;
         out[1] = condition * (flag + ONE);
         2
@@ -324,11 +321,13 @@ impl LayoutW {
 #[inline(never)]
 fn column_kappas(log_memory: usize, log_bytecode: usize, heights: &[usize; N_TABLES]) -> [usize; COLUMN_COUNT] {
     let mut kappas = [0; COLUMN_COUNT];
-    let head = [log_memory, log_memory, log_memory, log_bytecode, heights[OP_KECCAK] + QKECCAK_SLOT_BITS];
-    for (slot, k) in kappas.iter_mut().zip(head) {
-        *slot = k;
-    }
-    let mut c = head.len();
+    kappas[MEMORY_0] = log_memory;
+    kappas[MEMORY_1] = log_memory;
+    kappas[MEMORY_2] = log_memory;
+    kappas[MEMORY_FINAL_COUNTERS] = log_memory;
+    kappas[BYTECODE_FINAL_COUNTERS] = log_bytecode;
+    kappas[QKECCAK] = heights[OP_KECCAK] + QKECCAK_SLOT_BITS;
+    let mut c = GLOBAL_COLUMN_COUNT;
     for table in &TABLES {
         let h = heights.get(table.opcode).copied().unwrap_or(0);
         for _ in 0..table.width {
@@ -399,9 +398,9 @@ fn build_layout(bytecode_len: u64, log_memory: u64, table_rows: &[u64; N_TABLES]
     let log_length = log2_strict(bytecode_len)?;
     require(
         BUS_BITS <= log_length
-            && (1..=30).contains(&log_memory)
-            && table_rows.iter().all(|&rows| rows <= 1 << 30)
-            && log_length - BUS_BITS <= 30,
+            && (MIN_LOG_MEMORY as u64..=MAX_LOG_MEMORY as u64).contains(&log_memory)
+            && table_rows.iter().all(|&rows| rows <= 1 << MAX_TABLE_LOG)
+            && log_length - BUS_BITS <= MAX_LOG_BYTECODE,
     )?;
     layout.log_memory = log_memory as usize;
     layout.log_bytecode = log_length - BUS_BITS;
@@ -420,11 +419,11 @@ fn build_layout(bytecode_len: u64, log_memory: u64, table_rows: &[u64; N_TABLES]
 pub fn read_announced_sizes(t: &mut TState, bytecode_len: u64, layout: &mut LayoutW) -> Option<usize> {
     let mut announced = [ZERO; 2 + N_TABLES];
     t.read_scalars(&mut announced)?;
-    require(announced.iter().all(|a| a.c1 == 0))?;
+    require(announced.iter().all(|a| a.c1 == 0 && a.c2 == 0))?;
     let log_memory = announced[0].c0;
     let table_rows: [u64; N_TABLES] = core::array::from_fn(|i| announced[1 + i].c0);
     let log_inverse_rate = announced[1 + N_TABLES].c0;
-    require((1..=4).contains(&log_inverse_rate))?;
+    require((MIN_LOG_INV_RATE as u64..=MAX_LOG_INV_RATE as u64).contains(&log_inverse_rate))?;
     build_layout(bytecode_len, log_memory, &table_rows, layout)?;
     require((MIN_LOG_STACK..=MAX_LOG_STACK).contains(&layout.stack_log))?;
     Some(log_inverse_rate as usize)

@@ -2,18 +2,13 @@ module
 
 public import NativeRustcVmX64.Whir.WhirLevels.Basic
 public import NativeRustcVmX64.Got
+public import NativeRustcVmX64.Bus.GkrCommon
 
 /-!
 # `whir_levels`: blocks, calls, conditions (x86-64)
 
-`Ctx.blk`: a body block (in `frameEnv`, writing the frame below offset `hi`) keeps the frame and
-changes only those bytes; the `TState`, the state, the frame's words across it (`Ctx.ts_blk`,
-`Ctx.ws_blk`, `keepW`). `Ctx.call`: a callee whose changes are its stack below the frame and the
-outputs keeps the frame and its bytes. `Frame.tail`: the registers restored before the tail call,
-RSP the entry's. The exits' conditions (`c1_eval`, `c3_eval`, `c4_eval`, `c6_eval`) and `b4`'s
-`μ` (`v9_eval`).
-The entry's loader slots remain unchanged across these writes (`Ctx.got_bytes`); `Ctx.got_call`
-transports their separation to ordinary calls and the final tail call.
+Body blocks and callees preserve the saved registers, argument spill words and proof.
+The fold call uses frame offset 32; the two level calls additionally push three argument words.
 -/
 
 namespace NativeRustcVmX64.Whir.Levels.WL
@@ -58,53 +53,12 @@ theorem level_le {len k : Nat} (hk : k < len) : levelBytes * k + levelBytes ≤ 
   rw [Nat.mul_succ] at this
   exact this
 
-/-- `ret`'s address in a state with the same RSP and the same bytes at it. -/
-theorem retOf_congr {m m' : MachineData} (hsp : rspOf m' = rspOf m)
-    (hmap : NativeRustcVm.Mapped m.dmem (rspOf m) 8)
-    (hb : ∀ j < 8, m'.dmem.get? (rspOf m + BitVec.ofNat 64 j) =
-      m.dmem.get? (rspOf m + BitVec.ofNat 64 j)) : retOf m' = retOf m := by
-  have hget : ∀ j < 8, m.dmem.get? (rspOf m + BitVec.ofNat 64 j) =
-      some ((m.dmem.get? (rspOf m + BitVec.ofNat 64 j)).getD 0) := fun j hj ↦ by
-    have := hmap j hj
-    revert this
-    cases m.dmem.get? (rspOf m + BitVec.ofNat 64 j) <;> simp
-  unfold retOf
-  rw [hsp, loadInt_of_get? _ _ 8 _ fun j hj ↦ (hb j hj).trans (hget j hj),
-    loadInt_of_get? _ _ 8 _ hget]
-
-/-- **The tail call's epilogue**: the registers restored, RSP the entry's. -/
-theorem Frame.tail [Labels] {m0 d d' : MachineData} {o : Nat} {rest : List (BitVec 64 × Nat)}
-    {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} (hf : Frame m0 112 slots o d)
-    (hwf : (frameEnv m0 d 112 rest vars ret).WF)
-    (hm : Match (frameEnv m0 d 112 rest vars ret) S d') (hS : TailOk S) :
-    Saved m0 d' ∧ rspOf d' = rspOf m0 ∧ d'.dmem = d.dmem := by
-  obtain ⟨hl, hk, hsp, hmem, -⟩ := hS
-  have hslot : ∀ p ∈ slots, reg d' p.2 = reg m0 p.2 := by
-    intro p hp
-    unfold slotsLoaded at hl
-    rw [List.all_eq_true] at hl
-    have := hm.regs p.2 _ (by simpa using hl p hp)
-    rw [Sym.eval, load_ofMachine (o := p.1) rfl (hf.slot p hp)] at this
-    exact this
-  have hd : d'.dmem = d.dmem := hm.dmem_eq hwf hmem
-  refine ⟨⟨fun r hr ↦ ?_, by rw [hd]; exact hf.kept⟩, ?_, hd⟩
-  · cases hs : slots.any (·.2 == r)
-    · have := hm.regs r _ (keepsOthers_spec hk hr hs)
-      rw [Sym.eval, Env.ofMachine_regs] at this
-      exact this.trans (hf.regs r hr hs)
-    · obtain ⟨p, hp, hpr⟩ := List.any_eq_true.mp hs
-      rw [← Reg64.eq_of_beq hpr]
-      exact hslot p hp
-  · show d'.regs.get64 .rsp = _
-    rw [hm.regs .rsp _ hsp]
-    exact (eval_ptr0 (F := 112) 112).trans off_frame_F
-
 /-! ## Conditions -/
 
 section
 variable [Labels] (env : Env)
 
-theorem c1_eval (h : env.regs .r12 ≠ 0) : c1.eval env = false := by
+theorem c1_eval (h : env.regs .rbp ≠ 0) : c1.eval env = false := by
   simp only [c1, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
     BitVec.and_self]
   simpa using h
@@ -114,12 +68,12 @@ theorem c3_eval : c3.eval env = decide ((env.regs .rax).toNat % 256 = 0) := by
   exact testAl_eq _
 
 theorem c6_eval : c6.eval env = !decide ((env.regs .rax).toNat % 256 = 0) := by
-  simp only [c6, SBool.eval, Sym.eval]
-  rw [testAl_eq]
+  change (! (c3.eval env)) = _
+  rw [c3_eval]
 
 theorem c4_eval {k n : Nat} (hk : k < n) (hn : n < 2 ^ 32)
-    (h13 : env.regs .r13 = BitVec.ofNat 64 k - 1#64)
-    (h48 : env.load 0 48 8 = 1#64 - BitVec.ofNat 64 n) :
+    (h13 : env.regs .rbx = BitVec.ofNat 64 k - 1#64)
+    (h48 : env.load 0 80 8 = 1#64 - BitVec.ofNat 64 n) :
     c4.eval env = decide (k + 1 = n) := by
   simp only [c4, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, h13, h48]
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj]
@@ -127,19 +81,28 @@ theorem c4_eval {k n : Nat} (hk : k < n) (hn : n < 2 ^ 32)
     show (2 : Nat) ^ Width.W64.bits = 2 ^ 64 from rfl]
   constructor <;> intro h <;> omega
 
-theorem v9_eval {x y : BitVec 64} (hx : env.load 0 56 8 = x) (hy : env.load 1 16 8 = y) :
-    (v9.eval env).toNat = x.toNat - y.toNat := by
-  simp only [v9, Sym.eval, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hx, hy]
-  split
-  · rename_i h
-    simp only [Bool.not_eq_true', BitVec.ult, decide_eq_false_iff_not, Nat.not_lt] at h
-    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; exact h)]
-  · rename_i h
-    simp only [Bool.not_eq_true, Bool.not_eq_false', BitVec.ult, decide_eq_true_eq] at h
-    simp
-    omega
+theorem vMu_eval {x y : BitVec 64} (hx : env.load 0 88 8 = x) (hy : env.load 1 24 8 = y)
+    (h : y.toNat ≤ x.toNat) :
+    (vMu.eval env).toNat = x.toNat - y.toNat := by
+  simp only [vMu, Sym.eval, BinOp.apply, low_W64, ext_W64, hx, hy]
+  exact BitVec.toNat_sub_of_le (by exact h)
 
 end
+
+theorem Words.keep {m : MachineData} {n : Nat} {d d' : MachineData} (w : Words m n d)
+    (h : ∀ j, 40 ≤ j → j < 152 → d'.dmem.get? (off (fa m) j) = d.dmem.get? (off (fa m) j)) :
+    Words m n d' := by
+  have hw {o : Nat} {u : UInt64} (ho : 40 ≤ o) (he : o + 8 ≤ 152)
+      (hw : NativeRustcVm.WordAt d.dmem (off (fa m) o) u) :
+      NativeRustcVm.WordAt d'.dmem (off (fa m) o) u :=
+    bytesAt_congr hw fun i hi ↦ by
+      rw [NativeRustcVm.length_wordBytes] at hi
+      rw [off_add]
+      exact h _ (by omega) (by omega)
+  exact ⟨hw (by decide) (by decide) w.wt, hw (by decide) (by decide) w.wi,
+    hw (by decide) (by decide) w.wb, hw (by decide) (by decide) w.wl,
+    hw (by decide) (by decide) w.wn, hw (by decide) (by decide) w.wm⟩
+
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
@@ -171,7 +134,7 @@ theorem got_bytes {d : MachineData} (hs : Sm m0 d) :
     · exact hq (.inr ⟨(pA m0, whirBytes), by simp, hp⟩)
     · exact hq (.inr ⟨(tA m0, tstateBytes), by simp, ht⟩)
 
-/-- Ordinary and tail callees use contained stack and input/output areas. -/
+/-- Callees use contained stack and input/output areas. -/
 theorem got_call {d : MachineData} {F N : Nat} (hat : At m0 F d) (hs : Sm m0 d)
     (hle : F + N ≤ whirLevelsStack) {areas : List (BitVec 64 × Nat)}
     {symbols : List Label} (hlabels : symbols.Sublist ["memcpy", "memset"])
@@ -188,7 +151,7 @@ theorem got_call {d : MachineData} {F N : Nat} (hat : At m0 F d) (hs : Sm m0 d)
     rw [hsb, hd, c.stk_toNat] <;> have := c.hN <;> omega
 
 /-- A local argument word is protected by the caller's stack separation. -/
-theorem got_loc {areas : List (BitVec 64 × Nat)} {j n : Nat} (hjn : j + n ≤ 120) :
+theorem got_loc {areas : List (BitVec 64 × Nat)} {j n : Nat} (hjn : j + n ≤ 152) :
     ∃ b ∈ (stackBelow m0 whirLevelsStack, whirLevelsStack + 8) :: areas,
       b.1.toNat ≤ (off (fa m0) j).toNat ∧
         (off (fa m0) j).toNat + n ≤ b.1.toNat + b.2 := by
@@ -202,33 +165,15 @@ theorem got_loc {areas : List (BitVec 64 × Nat)} {j n : Nat} (hjn : j + n ≤ 1
     rw [toNat_off hj, c.fa_toNat, c.stk_toNat] <;>
     have := c.hN <;> have := frame_le <;> omega
 
-/-- A single level is contained in the protected level array. -/
-theorem got_level {k : Nat} (hk : k < levels.length) :
-    ∃ b ∈ (stackBelow m0 whirLevelsStack, whirLevelsStack + 8) ::
-      ([(tA m0, tstateBytes), (a.addr, a.size), (pA m0, whirBytes),
-        (lvA m0, levelBytes * levels.length), (rspOf m0 + 8#64, 8)] ++ rodataAreas),
-      b.1.toNat ≤ (lvA m0 + BitVec.ofNat 64 (levelBytes * k)).toNat ∧
-        (lvA m0 + BitVec.ofNat 64 (levelBytes * k)).toNat + levelBytes ≤ b.1.toNat + b.2 := by
-  have hle := level_le hk
-  have hnw : (lvA m0).toNat + levelBytes * levels.length ≤ 2 ^ 64 := c.lin.1.2
-  have hadd := NativeRustcVm.toNat_add_ofNat (a := lvA m0) (i := levelBytes * k)
-    (by have : 0 < levelBytes := by decide
-        omega)
-  refine ⟨(lvA m0, levelBytes * levels.length), by simp, ?_⟩
-  change (lvA m0).toNat ≤ (lvA m0 + BitVec.ofNat 64 (levelBytes * k)).toNat ∧
-    (lvA m0 + BitVec.ofNat 64 (levelBytes * k)).toNat + levelBytes ≤
-      (lvA m0).toNat + levelBytes * levels.length
-  rw [hadd]
-  constructor <;> omega
 
-/-- The frame's region below offset `hi ≤ 112` is in the stack. -/
-theorem frame_stack {hi : Nat} (hhi : hi ≤ 112) {q : BitVec 64}
+/-- The frame's region below offset `hi ≤ 144` is in the stack. -/
+theorem frame_stack {hi : Nat} (hhi : hi ≤ 144) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (fa m0) hi q) :
     NativeRustcVm.InRange (stackBelow m0 whirLevelsStack) whirLevelsStack q :=
   c.sctx.inRange_frame (inRange_mono hq hhi)
 
 /-- The frame's region misses the `TState`, its area and the state. -/
-theorem frame_not {hi : Nat} (hhi : hi ≤ 112) {q : BitVec 64}
+theorem frame_not {hi : Nat} (hhi : hi ≤ 144) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (fa m0) hi q) :
     ¬NativeRustcVm.InRange (tA m0) tstateBytes q ∧ ¬NativeRustcVm.InRange a.addr a.size q ∧
       ¬NativeRustcVm.InRange (pA m0) whirBytes q :=
@@ -239,15 +184,15 @@ theorem frame_not {hi : Nat} (hhi : hi ≤ 112) {q : BitVec 64}
 theorem wf {d : MachineData} (hk : Kept m0.dmem d.dmem) {rest : List (BitVec 64 × Nat)}
     {ret : BitVec 64}
     (hrest : ∀ x ∈ rest, NativeRustcVm.Mapped d.dmem x.1 x.2 ∧ NativeRustcVm.NoWrap x.1 x.2)
-    (hap : ((fa m0, 120) :: rest).Pairwise fun x y ↦ NativeRustcVm.Apart x.1 x.2 y.1 y.2) :
-    (frameEnv m0 d 112 rest (fun _ ↦ 0) ret).WF :=
+    (hap : ((fa m0, 152) :: rest).Pairwise fun x y ↦ NativeRustcVm.Apart x.1 x.2 y.1 y.2) :
+    (frameEnv m0 d 144 rest (fun _ ↦ 0) ret).WF :=
   frame_wf (c.frame_ok hk) hrest hap
 
 /-- **A body block** keeps the frame; it writes the frame below offset `hi`. -/
 theorem blk {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
-    {o' : Nat} (hf : Fr m0 o d) (hwf : (frameEnv m0 d 112 rest (fun _ ↦ 0) ret).WF)
-    (hm : Match (frameEnv m0 d 112 rest (fun _ ↦ 0) ret) S d')
-    (hmid : MidOk 112 o' slots S = true) {hi : Nat} (hhi : hi ≤ 112)
+    {o' : Nat} (hf : Fr m0 o d) (hwf : (frameEnv m0 d 144 rest (fun _ ↦ 0) ret).WF)
+    (hm : Match (frameEnv m0 d 144 rest (fun _ ↦ 0) ret) S d')
+    (hmid : MidOk 144 o' slots S = true) {hi : Nat} (hhi : hi ≤ 144)
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ hi) :
     Fr m0 o' d' ∧ NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (fa m0) hi) := by
   have hs : NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (fa m0) hi) :=
@@ -259,54 +204,92 @@ theorem blk {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : BitVec 
   · exact Or.inl (c.frame_stack hhi hq)
 
 /-- The `TState` across a change of the frame. -/
-theorem ts_frame {d d' : MachineData} {hi : Nat} (hhi : hi ≤ 112) (hk : Kept d.dmem d'.dmem)
+theorem ts_frame {d d' : MachineData} {hi : Nat} (hhi : hi ≤ 144) (hk : Kept d.dmem d'.dmem)
     (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (fa m0) hi)) {s : TState}
     (ht : TStateAt d.dmem (tA m0) a s) : TStateAt d'.dmem (tA m0) a s :=
   ht.frame hk (fun _ hq ↦ ⟨(c.frame_not hhi hq).1, (c.frame_not hhi hq).2.1⟩) hs
 
 /-- The state's bytes across a change of the frame. -/
-theorem same_frame {d d' : MachineData} {hi : Nat} (hhi : hi ≤ 112)
+theorem same_frame {d d' : MachineData} {hi : Nat} (hhi : hi ≤ 144)
     (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (NativeRustcVm.InRange (fa m0) hi)) :
     NativeRustcVm.Layout.Same d.dmem d'.dmem (pA m0) whirBytes :=
   NativeRustcVm.Layout.Same.of_sameOutside hs fun j hj hq ↦ (c.frame_not hhi hq).2.2
     (NativeRustcVm.inRange_add hj (by unfold whirBytes; omega))
 
-/-- **A call** whose changes are its stack below the frame and the outputs keeps the frame and
-its bytes. -/
-theorem call {d d' : MachineData} (hf : Fr m0 0 d) {N' : Nat} (hle : 112 + N' ≤ whirLevelsStack)
-    (hsv : Saved d d') (hrsp : rspOf d' = rspOf d + 8#64) {rs : List NativeRustcVm.Region}
+/-- A call at `o` uses stack below `o`, so every frame byte at or above `o` is kept. -/
+theorem call {d d' : MachineData} (hf : Fr m0 o d) (ho : o ≤ 40) {N' : Nat}
+    (hle : 144 - o + N' ≤ whirLevelsStack) (hsv : Saved d d')
+    (hrsp : rspOf d' = rspOf d + 8#64) {rs : List NativeRustcVm.Region}
     (hrs : ∀ q, NativeRustcVm.InAny rs q → outs m0 q) (hch : ChangesIn d d' N' rs) :
-    Fr m0 8 d' ∧ ∀ j < 120, d'.dmem.get? (off (fa m0) j) = d.dmem.get? (off (fa m0) j) := by
-  have hat := c.at_call hf
-  have hR : ∀ q, (NativeRustcVm.InAny rs q ∨
-      NativeRustcVm.InRange (stackBelow d N') N' q) →
-      ¬NativeRustcVm.InRange (stackBelow m0 112) (112 + 8) q := fun q hq ↦ by
-    rcases hq with hq | hq
-    · exact fun h ↦ c.outs_not_frame (hrs q hq) (inRange_mono h (by omega))
-    · exact (c.sctx.inRange_callee hat hle hq).2
-  refine ⟨⟨Frame.call hf.frame hsv hrsp hch hR c.sctx.noWrap_frame slots_le,
-    NativeRustcVm.SameOutside.mono (hf.same.trans hch) fun q hq ↦ ?_⟩, fun j hj ↦ hch _ ?_⟩
-  · rcases hq with (hq | hq) | (hq | hq)
-    · exact Or.inl hq
-    · exact Or.inr hq
-    · exact Or.inr (hrs q hq)
-    · exact Or.inl (c.sctx.inRange_callee hat hle hq).1
-  · have := c.sctx.noWrap_frame
-    unfold NativeRustcVm.NoWrap at this
-    exact fun h ↦ hR _ h (inRange_off_self hj (by omega))
+    Fr m0 (o + 8) d' ∧ ∀ j, o ≤ j → j < 152 →
+      d'.dmem.get? (off (fa m0) j) = d.dmem.get? (off (fa m0) j) := by
+  have hsp : rspOf d = stackBelow m0 (144 - o) := by
+    rw [hf.frame.sp, NativeRustcVmX64.Bus.Gkr.off_fb c.stack frame_le (by omega)]
+  have hat : At m0 (144 - o) d := ⟨hsp, hf.frame.kept, c.rc_keep hf.same⟩
+  have sc := c.sctxF (F := 144 - o) (by omega)
+  have hmiss : ∀ j, o ≤ j → j < 152 → ¬
+      (NativeRustcVm.InAny rs (off (fa m0) j) ∨
+        NativeRustcVm.InRange (stackBelow d N') N' (off (fa m0) j)) := by
+    intro j hj he h
+    have hfr := inRange_off_self (b := fa m0) he (by decide)
+    rcases h with h | h
+    · exact c.outs_not_frame (hrs _ h) (inRange_mono hfr (by omega))
+    · have hcal := (sc.inRange_callee hat hle h).2
+      apply hcal
+      rw [inRange_iff' sc.noWrap_frame]
+      change (stackBelow m0 (144 - o)).toNat ≤ (off (stackBelow m0 144) j).toNat ∧ _
+      rw [NativeRustcVmX64.Bus.Gkr.fb_off_toNat (F := 144) c.stack frame_le he,
+        stackBelow_toNat (n := 144 - o) (by have := c.hN; omega)]
+      have := c.hN
+      have := frame_le
+      omega
+  exact ⟨⟨NativeRustcVmX64.Bus.Gkr.Frame.call_at hf.frame hsv hrsp hch
+      (fun p hp i hi ↦ hmiss _ (by have := slots_ge p hp; omega) (by have := slots_le p hp; omega))
+      (fun j hj ↦ hmiss _ (by omega) (by omega)), (hf.same.trans hch).mono (by
+        rintro q (hq | hq | hq)
+        · exact hq
+        · exact .inr (hrs q hq)
+        · exact .inl (sc.inRange_callee hat hle hq).1)⟩,
+    fun j hj he ↦ hch _ (hmiss j hj he)⟩
 
-/-- The `TState` across a call. -/
-theorem ts_call {d d' : MachineData} (hf : Fr m0 0 d) {N' : Nat}
-    (hle : 112 + N' ≤ whirLevelsStack) (hsv : Saved d d') {rs : List NativeRustcVm.Region}
-    (hrs : ∀ q, NativeRustcVm.InAny rs q → ¬NativeRustcVm.InRange (tA m0) tstateBytes q ∧
-      ¬NativeRustcVm.InRange a.addr a.size q)
-    (hch : ChangesIn d d' N' rs) {s : TState} (ht : TStateAt d.dmem (tA m0) a s) :
-    TStateAt d'.dmem (tA m0) a s := by
-  have hat := c.at_call hf
-  refine ht.frame hsv.2 (fun q hq ↦ ?_) hch
-  rcases hq with hq | hq
-  · exact hrs q hq
-  · exact c.sctx.stack_not_t (c.sctx.inRange_callee hat hle hq).1
+/-- The outgoing stack arguments occupy offsets 8 through 31. -/
+theorem arg_area {d : MachineData} (hf : Fr m0 0 d) :
+    ArgsOk d 3 ∧ NativeRustcVm.Apart (off (fa m0) 8) 24 (tA m0) tstateBytes ∧
+      NativeRustcVm.Apart (off (fa m0) 8) 24 (pA m0) whirBytes := by
+  have hs : rspOf d = fa m0 := by rw [hf.frame.sp, off_zero]
+  have hm := (c.frame_ok hf.frame.kept).1
+  have hn := c.sctx.noWrap_frame
+  have ha := apart_sub (NativeRustcVm.Apart.symm
+    (NativeRustcVm.Apart.mono_right c.wt.2.2.2.1.1
+      (by rw [c.fa_toNat, c.stk_toNat]; have := c.hN; have := frame_le; omega)
+      (by rw [c.fa_toNat, c.stk_toNat]; have := c.hN; have := frame_le; omega))) hn
+    (show 8 + 24 ≤ 152 by decide)
+  have hp := apart_sub (NativeRustcVm.Apart.symm
+    (NativeRustcVm.Apart.mono_right c.pout.1.2.2.2.2.1
+      (by rw [c.fa_toNat, c.stk_toNat]; have := c.hN; have := frame_le; omega)
+      (by rw [c.fa_toNat, c.stk_toNat]; have := c.hN; have := frame_le; omega))) hn
+    (show 8 + 24 ≤ 152 by decide)
+  exact ⟨⟨by
+    rw [hs]
+    intro i hi
+    change (d.dmem.get? (off (fa m0) 8 + BitVec.ofNat 64 i)).isSome = true
+    rw [off_add]
+    exact hm _ (by omega),
+    by rw [hs, c.fa_toNat]; have := c.sp8; omega⟩, ha, hp⟩
+
+theorem got_level_call {d : MachineData} (hf : Fr m0 0 d) {N : Nat}
+    (hle : 144 + N ≤ whirLevelsStack) :
+    GotAt d N ([(tA m0, tstateBytes), (a.addr, a.size), (pA m0, whirBytes),
+      (off (fa m0) 8, 24)] ++ rodataAreas) ["memcpy", "memset"] := by
+  apply c.got_call (c.at_call hf) hf.same hle (List.Sublist.refl _)
+  intro ar har
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at har
+  rcases har with (rfl | rfl | rfl | rfl) | har
+  · exact ⟨_, by simp, le_rfl, le_rfl⟩
+  · exact ⟨_, by simp, le_rfl, le_rfl⟩
+  · exact ⟨_, by simp, le_rfl, le_rfl⟩
+  · exact c.got_loc (by decide : 8 + 24 ≤ 152)
+  · exact ⟨_, by simp [har], le_rfl, le_rfl⟩
 
 end Ctx
 

@@ -38,7 +38,7 @@ variable {m0 : MachineData}
 
 /-- `out`'s word `0` and element at `8` kept by a block that writes none of `out`. -/
 theorem optEW_keep [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
-    (hb : env.regions[1]? = some (oA m0, 24)) (hno : S.mem.all (fun w ↦ w.r != 1) = true)
+    (hb : env.regions[1]? = some (oA m0, 32)) (hno : S.mem.all (fun w ↦ w.r != 1) = true)
     {x : Option EW} (h : OptEWAt env.mem0 (oA m0) x) : OptEWAt m.dmem (oA m0) x := by
   have k0 : ∀ {w : UInt64}, WordAt env.mem0 (oA m0) w → WordAt m.dmem (oA m0) w := fun hw ↦ by
     have := region_keep hm hb hno (o := 0) (bs := NativeRustcVm.wordBytes _)
@@ -55,7 +55,7 @@ variable [Host] {k : Nat}
 
 /-- **The epilogue** `b14`: back at the entry's return address with `out` holding the result. -/
 theorem exit14 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
-    (hA : At m0 144 NE k b14Offset (rsE m0) wr t14 (vv m0 s)
+    (hA : At m0 224 NE k b14Offset (rsE m0) wr t14 (vv m0 s)
       (fun m ↦ OptEWAt m.dmem (oA m0) (resE m0)) st) :
     Eventually (step1 Host.exe) (Goal m0) st := by
   obtain ⟨d, pc⟩ := st
@@ -84,14 +84,14 @@ theorem exit14 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
 omit [Host] in
 /-- `out`'s tag `0` stored. -/
 theorem none_of_write [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
-    (hb : env.regions[1]? = some (oA m0, 24)) (hw : ∀ i < 8, findWrite 1 i S.mem = some (.lit 0, i)) :
+    (hb : env.regions[1]? = some (oA m0, 32)) (hw : ∀ i < 8, findWrite 1 i S.mem = some (.lit 0, i)) :
     OptEWAt m.dmem (oA m0) none := by
   have := wordAt_write hm (o := 0) hb (by decide) fun i hi ↦ by rw [Nat.zero_add]; exact hw i hi
   rwa [off, NativeRustcVm.addr_add_zero] at this
 
 /-- **`b12`**: `none` stored, to the epilogue. -/
 theorem fail12 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
-    (hA : At m0 144 NE k b12Offset (rsE m0) wr t12 (vv m0 s) (fun _ ↦ resE m0 = none) st) :
+    (hA : At m0 224 NE k b12Offset (rsE m0) wr t12 (vv m0 s) (fun _ ↦ resE m0 = none) st) :
     Eventually (step1 Host.exe) (Goal m0) st :=
   (jjump hp (lay h) b12_in_code (by simp [b12])
     (by exact hp.label NativeRustcVmX64.Vm.ProgramEvaluate.label_2_at) f_b12
@@ -102,7 +102,7 @@ theorem fail12 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
 
 /-- **`b13`**: `none` stored through the spilled `out`, to the epilogue. -/
 theorem fail13 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
-    (hA : At m0 144 NE k b13Offset (rsE m0) wr t13 (vv m0 s) (fun _ ↦ resE m0 = none) st) :
+    (hA : At m0 224 NE k b13Offset (rsE m0) wr t13 (vv m0 s) (fun _ ↦ resE m0 = none) st) :
     Eventually (step1 Host.exe) (Goal m0) st :=
   (jfall hp (lay h) b13_in_code (by simp [b13]) b13_next f_b13
     (vals' := vv m0 s) (I' := fun m ↦ OptEWAt m.dmem (oA m0) (resE m0))
@@ -112,8 +112,8 @@ theorem fail13 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
 
 /-- **`b11`**: `some` total stored, to the epilogue. -/
 theorem done11 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
-    (hA : At m0 144 NE k b11Offset (rsE m0) wr t10 (vv m0 s)
-      (fun _ ↦ resE m0 = some (ewArg s.t0 s.t1)) st) :
+    (hA : At m0 224 NE k b11Offset (rsE m0) wr t10 (vv m0 s)
+      (fun _ ↦ resE m0 = some (ewArg s.t0 s.t1 s.t2)) st) :
     Eventually (step1 Host.exe) (Goal m0) st :=
   (jjump hp (lay h) b11_in_code (by simp [b11])
     (by exact hp.label NativeRustcVmX64.Vm.ProgramEvaluate.label_2_at) f_b11
@@ -125,11 +125,15 @@ theorem done11 (hp : Placed code k) (h : P m0) {s : Ev} {st : MachineState}
         fun i hi ↦ by rw [Nat.zero_add]; exact (f_outW.1 i hi).1
       have w8 := wordAt_write hm (r := 1) (o := 8) rfl (by decide) fun i hi ↦ (f_outW.1 i hi).2.1
       have w16 := wordAt_write hm (r := 1) (o := 16) rfl (by decide)
-        fun i hi ↦ (f_outW.1 i hi).2.2
+        fun i hi ↦ (f_outW.1 i hi).2.2.1
+      have w24 := wordAt_write hm (r := 1) (o := 24) rfl (by decide)
+        fun i hi ↦ (f_outW.1 i hi).2.2.2
       rw [off, NativeRustcVm.addr_add_zero] at w0
-      refine ⟨w0, NativeRustcVm.ewAt_iff.mpr ⟨w8, ?_⟩⟩
-      rw [off, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, NativeRustcVm.addr_add_add]
-      exact w16) hA).bind fun _ hA' ↦ exit14 hp h hA'
+      refine ⟨w0, NativeRustcVm.ewAt_iff.mpr ⟨w8, ?_, ?_⟩⟩
+      · rw [off, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, NativeRustcVm.addr_add_add]
+        exact w16
+      · rw [off, show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, NativeRustcVm.addr_add_add]
+        exact w24) hA).bind fun _ hA' ↦ exit14 hp h hA'
 
 end
 

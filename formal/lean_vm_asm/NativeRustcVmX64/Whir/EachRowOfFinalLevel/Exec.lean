@@ -1,22 +1,13 @@
 module
 
-public import NativeRustcVmX64.Whir.Common
 public import NativeRustcVmX64.Code.Vm.EachRowOfFinalLevel
-public meta import NativeRustcVmX64.Code.Vm.EachRowOfFinalLevel
-public meta import NativeRustcVmX64.Whir.Common
 public import NativeRustcVmX64.Whir.EachRowOfFinalLevel.Frame
+public meta import NativeRustcVmX64.Code.Vm.EachRowOfFinalLevel
 public meta import NativeRustcVmX64.Whir.EachRowOfFinalLevel.Frame
 
-/-!
-# `each_row` with `final_level`'s closure: its blocks, run by the symbolic executor (x86-64)
-
-Region 0 is the 2416 bytes below the entry's RSP (the call slot, the 2360-byte frame, the six
-pushes), the return address and the 24 bytes of stack arguments (`stackBelow m0 2416`, 2448
-bytes); the body's RSP is its offset `8`. `entryS` at the entry; `frameS` the frame alone, RSP at
-`8`; `queryS` at `b5`: the frame without the arguments, `memset`'s loader slot region 1, query
-`j` (R15) region 2; `zS` an iteration of the lanes' clearing (`b9`): region 0 the 72 bytes at
-`RSP + RAX`.
--/
+/-! Symbolic blocks of the final row iterator. Region 0 contains the 2496-byte frame and
+return slot. The prologue also reads the stack argument, and some blocks have one extra
+read-only region for the loader slot, closure, query word or subspace table. -/
 
 namespace NativeRustcVmX64.Whir.EachRowOfFinalLevel
 
@@ -24,39 +15,65 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.EachRowOfFinalLevel
 
 @[expose] public section
 
-/-- The entry. -/
-def entryS : SState := init [2448] [(.rsp, .ptr 0 2416)]
-/-- The frame alone, RSP at offset `8`. -/
-def frameS : SState := init [2448] [(.rsp, .ptr 0 8)]
-/-- At `b5`: `memset`'s loader slot, query `j` (R15). -/
-def queryS : SState := EachRow.gotInS 2416 8 .r15 "memset"
-/-- The bytes `b9` clears: `RSP + RAX` and the 72 bytes from it (the 64 from `8`). -/
-def zS : SState := init [72] [] [] [] [(.bin .add .W64 (.reg .rsp) (.reg .rax), 0, 0)]
+abbrev F : Nat := 2496
+abbrev A : Nat := 8
+abbrev N : Nat := eachRowFinalStack
+abbrev slots : List (Nat × Reg64) :=
+  [(2448, .rbx), (2456, .r12), (2464, .r13), (2472, .r14), (2480, .r15), (2488, .rbp)]
+
+abbrev entryS : SState :=
+  (init [F + 8 + A, 8] [(.rsp, .ptr 0 F)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes 1 0 8 (.label "memset")
+
+abbrev frameS : SState := init [F + 8] [(.rsp, .ptr 0 8)]
+abbrev closureS : SState := init [F + 8, 24] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]
+abbrev queryAddr : Sym := .bin .add .W64 (.load 0 72 8) (.reg .r14)
+abbrev queryS : SState := init [F + 8, 8] [(.rsp, .ptr 0 8)] [] [] [(queryAddr, 1, 0)]
+abbrev tableS : SState := init [F + 8, 504] [(.rsp, .ptr 0 8)] [] [] [(.load 0 40 8, 1, 0)]
+
+abbrev RegFacts (S : SState) (rs : List (Reg64 × Sym)) : Prop := ∀ p ∈ rs, S.reg p.1 = some p.2
+abbrev StoreWord (S : SState) (p : Nat × Sym) : Prop := ∀ j < 8, findWrite 0 (p.1 + j) S.mem = some (p.2, j)
+abbrev onlyCallSlot (S : SState) : Bool := S.mem.all fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 8)
+
+abbrev qBytesSym : Sym := .bin .shl .W64 (.reg .r14) (.lit 3)
+abbrev tabPtrSym : Sym := .bin .add .W64 (.lit 8) (.load 1 0 8)
+abbrev tableGuard : SBool := .cmp .ult .W64 (.load 1 0 8) (.lit 32)
+abbrev whatGuard : SBool := .cmp .ult .W64 (.load 0 1680 8) (.lit 32)
 
 end
 
 set_option Elab.async false
 
 sym_block run_b0 := exec b0 entryS
-sym_block run_b1 := exec b1 (EachRow.gotFrameS 2416 24 "memcpy")
-sym_block run_b2 := exec b2 (after b1 (EachRow.gotFrameS 2416 24 "memcpy"))
-sym_block run_b3 := exec b3 frameS
+sym_block run_b1 := exec b1 closureS
+sym_block run_b2 := exec b2 frameS
+sym_block run_b3 := exec b3 queryS
 sym_block run_b4 := exec b4 frameS
-sym_block run_b5 := exec b5 queryS
+sym_block run_b5 := exec b5 frameS
 sym_block run_b6 := exec b6 frameS
-sym_block run_b7 := exec b7 frameS
+sym_block run_b7 := exec b7 tableS
 sym_block run_b8 := exec b8 frameS
-sym_block run_b9 := exec b9 zS
+sym_block run_b9 := exec b9 frameS
 sym_block run_b10 := exec b10 frameS
 sym_block run_b11 := exec b11 frameS
 sym_block run_b12 := exec b12 frameS
 sym_block run_b13 := exec b13 frameS
-sym_block run_b14 := exec b14 frameS
-sym_block run_b15 := exec b15 (after b14 frameS)
-sym_block run_b16 := exec b16 (after b15 (after b14 frameS))
-sym_block run_b17 := exec b17 (after b16 (after b15 (after b14 frameS)))
-sym_block run_b18 := exec b18 frameS
-sym_block run_b19 := exec b19 frameS
-sym_block run_b20 := exec b20 frameS
+public section
+
+theorem b0_ok : (after b0 entryS).reg .rsp = some (.ptr 0 0) ∧
+    (∀ p ∈ slots, p.1 + 8 ≤ F ∧ StoreWord (after b0 entryS) (p.1, .reg p.2)) ∧
+    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ F) ∧
+    (∀ p ∈ [(48, .reg .rdi), (56, .reg .r8), (64, .reg .r9), (72, .reg .rsi), (80, .reg .rcx)],
+      StoreWord (after b0 entryS) p) := by
+  rw [after_eq run_b0]; decide
+
+theorem b1_ok : (after b1 closureS).reg .rsp = some (.ptr 0 8) ∧
+    (after b1 closureS).mem.all (fun w ↦ w.r == 0 && decide (8 ≤ w.off) && decide (w.off + w.n ≤ 1680)) = true ∧
+    (∀ p ∈ [(8, qBytesSym), (16, .load 1 16 8), (24, tabPtrSym), (32, .load 1 8 8), (40, .load 1 0 8)],
+      StoreWord (after b1 closureS) p) ∧
+    (∀ p ∈ [48, 56, 64, 72, 80], firstOverlap 0 p 8 (after b1 closureS).mem = none) := by
+  rw [after_eq run_b1]; decide +kernel
+
+end
+
 
 end NativeRustcVmX64.Whir.EachRowOfFinalLevel

@@ -5,14 +5,8 @@ public import NativeRustcVmArm.Whir.LanesOf.Exec
 /-!
 # `lanes_of`'s states
 
-The row's words at the entry (`rowW`), the lanes the model asks for (`revL` at level `0`, `pairL`
-later; `lanes_rev`, `lanes_pair`), the lanes written so far (`Lanes`), what every state keeps
-(`Body`: no frame, `Fr`), and the loops' heads:
-- `index ≠ 0`, `n = len / 2` pairs: `CpLoop j` (`b14`, `2j` lanes copied two at a time),
-  `CpTail e` (`b16`, the scalar tail from lane `e`), `Cp1Loop i` (`b17`, `i` lanes copied);
-- `index = 0`: `RvLoop j` (`b7`, `4j` lanes reversed four at a time), `RvTail e` (`b9`, the scalar
-  tail from lane `e`), `Rv1Loop i` (`b10`, `i` lanes reversed);
-- `Done f n` (`b18`): the `n` lanes `f` written, X2 `n`.
+The model decodes cubic triples at later levels and reverses scalar words at level zero.
+The invariants record the decoded prefix and keep the unread row disjoint from all writes.
 -/
 
 namespace NativeRustcVmArm.Whir.LanesOf
@@ -28,8 +22,8 @@ def rowOf (m0 : MachineData) : BitVec 64 := m0.regs.X1.toBitVec
 def outOf (m0 : MachineData) : BitVec 64 := m0.regs.X3.toBitVec
 /-- The row's word count. -/
 def lenOf (m0 : MachineData) : Nat := m0.regs.X2.toNat
-/-- The pairs' count. -/
-def nOf (m0 : MachineData) : Nat := lenOf m0 / 2
+/-- The number of complete triples. -/
+def nOf (m0 : MachineData) : Nat := lenOf m0 / 3
 /-- The reversal's four-lane turns. -/
 def qOf (m0 : MachineData) : Nat := lenOf m0 / 4
 /-- The row's word `i` at the entry. -/
@@ -37,11 +31,11 @@ def rowW (m0 : MachineData) (i : Nat) : UInt64 :=
   wordOf m0.dmem (rowOf m0 + BitVec.ofNat 64 (8 * i))
 /-- Level `0`'s lane `j`: the row's words reversed. -/
 def revL (m0 : MachineData) (j : Nat) : EW := EW.ofK (rowW m0 (lenOf m0 - 1 - j))
-/-- A later level's lane `j`: the row's pair `j`. -/
-def pairL (m0 : MachineData) (j : Nat) : EW := ⟨rowW m0 (2 * j), rowW m0 (2 * j + 1)⟩
+/-- A later level's lane `j`: the row's triple `j`. -/
+def tripleL (m0 : MachineData) (j : Nat) : EW := ⟨rowW m0 (3 * j), rowW m0 (3 * j + 1), rowW m0 (3 * j + 2)⟩
 /-- The model's lanes. -/
 def lanesM (m0 : MachineData) : Array EW :=
-  lanesOf m0.regs.X0.toNat (wordSlice m0 (rowOf m0) (lenOf m0))
+  NativeVm.Model.lanesOf m0.regs.X0.toNat (wordSlice m0 (rowOf m0) (lenOf m0))
 /-- The output. -/
 def outs (m0 : MachineData) : List Region := [⟨outOf m0, lanesBytes⟩]
 
@@ -50,7 +44,7 @@ abbrev Fr (m0 st : MachineData) : Prop := Frame m0 0 lanesOfStack [] (outs m0) s
 
 /-- The lanes `f` below `c` written. -/
 def Lanes (m0 : MachineData) (f : Nat → EW) (c : Nat) (st : MachineData) : Prop :=
-  ∀ j < c, NativeRustcVm.EWAt st.dmem (outOf m0 + BitVec.ofNat 64 (16 * j)) (f j)
+  ∀ j < c, NativeRustcVm.EWAt st.dmem (outOf m0 + BitVec.ofNat 64 (24 * j)) (f j)
 
 /-- What every state keeps. -/
 structure Body (m0 : MachineData) (f : Nat → EW) (c : Nat) (st : MachineData) : Prop where
@@ -60,72 +54,47 @@ structure Body (m0 : MachineData) (f : Nat → EW) (c : Nat) (st : MachineData) 
   x3 : st.regs.X3 = m0.regs.X3
   x30 : st.regs.X30 = m0.regs.X30
 
-/-- `b14`'s head after `j` turns. -/
-structure CpLoop (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
-  body : Body m0 (pairL m0) (2 * j) st
-  x2 : st.regs.X2.toNat = nOf m0
-  x8 : st.regs.X8.toNat = 2 * (nOf m0 / 2)
-  x11 : st.regs.X11.toNat = 2 * (nOf m0 / 2) - 2 * j
-  x9 : st.regs.X9.toBitVec = outOf m0 + BitVec.ofNat 64 (32 * j + 16)
-  x10 : st.regs.X10.toBitVec = rowOf m0 + BitVec.ofNat 64 (32 * j + 16)
-  hj : j < nOf m0 / 2
-  hn : lenOf m0 < 65
-
-/-- `b16`: the scalar tail from lane `e`. -/
-structure CpTail (m0 : MachineData) (e : Nat) (st : MachineData) : Prop where
-  body : Body m0 (pairL m0) e st
-  x2 : st.regs.X2.toNat = nOf m0
-  x8 : st.regs.X8.toNat = e
-  he : e < nOf m0
-  hn : lenOf m0 < 65
-
-/-- `b17`'s head, `i` lanes copied. -/
-structure Cp1Loop (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
-  body : Body m0 (pairL m0) i st
+/-- Later levels: one complete triple per iteration. -/
+structure CpLoop (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
+  body : Body m0 (tripleL m0) i st
   x2 : st.regs.X2.toNat = nOf m0
   x8 : st.regs.X8.toNat = nOf m0 - i
-  x9 : st.regs.X9.toBitVec = rowOf m0 + BitVec.ofNat 64 (16 * i + 8)
-  x10 : st.regs.X10.toBitVec = outOf m0 + BitVec.ofNat 64 (16 * i + 8)
+  x9 : st.regs.X9.toBitVec = rowOf m0 + BitVec.ofNat 64 (24 * i + 16)
+  x10 : st.regs.X10.toBitVec = outOf m0 + BitVec.ofNat 64 (24 * i + 16)
   hi : i < nOf m0
-  hn : lenOf m0 < 65
 
-/-- `b7`'s head after `j` turns. -/
+/-- Level zero: four reversed scalar embeddings per iteration. -/
 structure RvLoop (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
   body : Body m0 (revL m0) (4 * j) st
   x2 : st.regs.X2.toNat = lenOf m0
-  x11 : st.regs.X11.toNat = lenOf m0
-  x12 : st.regs.X12.toNat = 4 * qOf m0
-  x15 : st.regs.X15.toNat = 4 * qOf m0 - 4 * j
-  x14 : st.regs.X14.toBitVec = rowOf m0 + BitVec.ofNat 64 (8 * lenOf m0 - 16 - 32 * j)
-  x13 : st.regs.X13.toBitVec = outOf m0 + BitVec.ofNat 64 (64 * j + 32)
-  x8 : st.regs.X8.toBitVec = outOf m0 + BitVec.ofNat 64 (64 * qOf m0)
-  x10 : st.regs.X10.toBitVec = rowOf m0 + BitVec.ofNat 64 (8 * (lenOf m0 - 4 * qOf m0))
-  x9 : st.regs.X9.toNat = 16 * lenOf m0
+  x10 : st.regs.X10.toNat = lenOf m0
+  x11 : st.regs.X11.toNat = 4 * qOf m0
+  x14 : st.regs.X14.toNat = 4 * qOf m0 - 4 * j
+  x13 : st.regs.X13.toBitVec = rowOf m0 + BitVec.ofNat 64 (8 * lenOf m0 - 16 - 32 * j)
+  x12 : st.regs.X12.toBitVec = outOf m0 + BitVec.ofNat 64 (96 * j + 48)
+  x8 : st.regs.X8.toBitVec = outOf m0 + BitVec.ofNat 64 (96 * qOf m0)
+  x9 : st.regs.X9.toBitVec = rowOf m0 + BitVec.ofNat 64 (8 * (lenOf m0 - 4 * qOf m0))
   hj : j < qOf m0
-  hn : lenOf m0 < 65
 
-/-- `b9`: the scalar tail from lane `e`. -/
+/-- Scalar tail dispatch at lane `e`. -/
 structure RvTail (m0 : MachineData) (e : Nat) (st : MachineData) : Prop where
   body : Body m0 (revL m0) e st
   x2 : st.regs.X2.toNat = lenOf m0
-  x8 : st.regs.X8.toBitVec = outOf m0 + BitVec.ofNat 64 (16 * e)
-  x10 : st.regs.X10.toBitVec = rowOf m0 + BitVec.ofNat 64 (8 * (lenOf m0 - e))
-  x9 : st.regs.X9.toNat = 16 * lenOf m0
+  x8 : st.regs.X8.toBitVec = outOf m0 + BitVec.ofNat 64 (24 * e)
+  x9 : st.regs.X9.toBitVec = rowOf m0 + BitVec.ofNat 64 (8 * (lenOf m0 - e))
   he : e < lenOf m0
-  hn : lenOf m0 < 65
 
-/-- `b10`'s head, `i` lanes reversed. -/
+/-- Scalar tail loop head. -/
 structure Rv1Loop (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   body : Body m0 (revL m0) i st
   x2 : st.regs.X2.toNat = lenOf m0
-  x8 : st.regs.X8.toBitVec = outOf m0 + BitVec.ofNat 64 (16 * i)
-  x9 : st.regs.X9.toBitVec = outOf m0 + BitVec.ofNat 64 (16 * lenOf m0)
-  x10 : st.regs.X10.toBitVec = rowOf m0 + BitVec.ofNat 64 (8 * (lenOf m0 - 1 - i))
+  x8 : st.regs.X8.toBitVec = outOf m0 + BitVec.ofNat 64 (24 * i)
+  x10 : st.regs.X10.toBitVec = outOf m0 + BitVec.ofNat 64 (24 * lenOf m0)
+  x9 : st.regs.X9.toBitVec = rowOf m0 + BitVec.ofNat 64 (8 * (lenOf m0 - 1 - i))
   x11 : st.regs.X11.toBitVec = rowOf m0 + BitVec.ofNat 64 (8 * (lenOf m0 - 1 - i))
   hi : i < lenOf m0
-  hn : lenOf m0 < 65
 
-/-- `b18`: the `n` lanes `f` written. -/
+/-- `b13`: the `n` lanes `f` written. -/
 structure Done (m0 : MachineData) (f : Nat → EW) (n : Nat) (st : MachineData) : Prop where
   body : Body m0 f n st
   x2 : st.regs.X2.toNat = n
@@ -140,9 +109,9 @@ theorem pre_parts {m0 : MachineData} (hpre : LanesOfPre m0) :
   hpre.2
 
 theorem pre_len {m0 : MachineData} (hpre : LanesOfPre m0) : lenOf m0 < 65 := by
-  have := hpre.1; unfold laneCap at this; unfold lenOf; omega
+  have := hpre.1; unfold NativeRustcVm.Transcript.maxLeafWords at this; unfold lenOf; omega
 
-theorem lanesBytes_eq : lanesBytes = 1024 := rfl
+theorem lanesBytes_eq : lanesBytes = 1536 := rfl
 
 /-! ## The model -/
 
@@ -151,22 +120,22 @@ theorem lanes_rev {m0 : MachineData} (h0 : m0.regs.X0.toNat = 0) :
     (lanesM m0).size = lenOf m0 ∧
       ∀ j (h : j < (lanesM m0).size), (lanesM m0)[j] = revL m0 j := by
   have hs : (lanesM m0).size = lenOf m0 := by
-    simp [lanesM, lanesOf, h0, wordSlice]
+    simp [lanesM, NativeVm.Model.lanesOf, h0, wordSlice]
   refine ⟨hs, fun j h ↦ ?_⟩
   rw [hs] at h
-  simp [lanesM, lanesOf, h0, wordSlice, revL, rowW, NativeRustcVm.wordsOf]
+  simp [lanesM, NativeVm.Model.lanesOf, h0, wordSlice, revL, rowW, NativeRustcVm.wordsOf]
 
-/-- **A later level's lanes**: the row's pairs. -/
-theorem lanes_pair {m0 : MachineData} (h0 : m0.regs.X0.toNat ≠ 0) :
+/-- **A later level's lanes**: the row's complete triples. -/
+theorem lanes_triple {m0 : MachineData} (h0 : m0.regs.X0.toNat ≠ 0) :
     (lanesM m0).size = nOf m0 ∧
-      ∀ j (h : j < (lanesM m0).size), (lanesM m0)[j] = pairL m0 j := by
+      ∀ j (h : j < (lanesM m0).size), (lanesM m0)[j] = tripleL m0 j := by
   have hs : (lanesM m0).size = nOf m0 := by
-    simp [lanesM, lanesOf, h0, wordSlice, extRow, nOf]
+    simp [lanesM, NativeVm.Model.lanesOf, h0, wordSlice, extRow, nOf]
   refine ⟨hs, fun j h ↦ ?_⟩
   rw [hs] at h
-  have h1 : 2 * j + 1 < lenOf m0 := by unfold nOf at h; omega
-  simp [lanesM, lanesOf, h0, wordSlice, extRow, pairL, rowW, NativeRustcVm.wordsOf,
-    Array.getD_eq_getD_getElem?, h1, show 2 * j < lenOf m0 by omega]
+  have h1 : 3 * j + 2 < lenOf m0 := by unfold nOf at h; omega
+  simp [lanesM, NativeVm.Model.lanesOf, h0, wordSlice, extRow, tripleL, rowW, NativeRustcVm.wordsOf,
+    Array.getD_eq_getD_getElem?, h1, show 3 * j < lenOf m0 by omega, show 3 * j + 1 < lenOf m0 by omega]
 
 /-! ## Frames and memory -/
 
@@ -202,15 +171,15 @@ theorem lanes_zero (f : Nat → EW) : Lanes m0 f 0 st := fun _ h ↦ absurd h (b
 
 /-- **Lanes written** from `c`, `w` of them: the earlier ones kept. -/
 theorem Lanes.extend {f : Nat → EW} {c w : Nat} (h : Lanes m0 f c st)
-    (hnw : NativeRustcVm.NoWrap (outOf m0) 1024) (hcw : c + w ≤ 64)
-    (hs : SameOutside st.dmem st'.dmem (InRange (outOf m0 + BitVec.ofNat 64 (16 * c)) (16 * w)))
+    (hnw : NativeRustcVm.NoWrap (outOf m0) 1536) (hcw : c + w ≤ 64)
+    (hs : SameOutside st.dmem st'.dmem (InRange (outOf m0 + BitVec.ofNat 64 (24 * c)) (24 * w)))
     (hn : ∀ t < w,
-      NativeRustcVm.EWAt st'.dmem (outOf m0 + BitVec.ofNat 64 (16 * (c + t))) (f (c + t))) :
+      NativeRustcVm.EWAt st'.dmem (outOf m0 + BitVec.ofNat 64 (24 * (c + t))) (f (c + t))) :
     Lanes m0 f (c + w) st' := by
   intro j hj
   by_cases hjc : j < c
   · intro b hb
-    have hb16 : b < 16 := by rwa [NativeRustcVm.length_ewBytes] at hb
+    have hb24 : b < 24 := by rwa [NativeRustcVm.length_ewBytes] at hb
     rw [hs _ fun hin ↦ ?_]
     · exact h j hjc b hb
     · unfold NativeRustcVm.NoWrap at hnw
@@ -220,18 +189,19 @@ theorem Lanes.extend {f : Nat → EW} {c w : Nat} (h : Lanes m0 f c st)
   · have := hn (j - c) (by omega)
     rwa [show c + (j - c) = j by omega] at this
 
-/-- **A lane a block wrote**: its two words, at offsets `o` and `o + 8` of region `r`. -/
+/-- A lane a block wrote: three consecutive words. -/
 theorem Match.ewAt_write [Labels] {env : Env} {S : SState} {m : MachineData}
     (hm : Match env S m) {r o : Nat} {b : BitVec 64} {sz : Nat}
-    (hb : env.regions[r]? = some (b, sz)) (hle : o + 16 ≤ sz) {v0 v1 : Sym}
+    (hb : env.regions[r]? = some (b, sz)) (hle : o + 24 ≤ sz) {v0 v1 v2 : Sym}
     (hw0 : ∀ i < 8, findWrite r (o + i) S.mem = some (v0, i))
-    (hw1 : ∀ i < 8, findWrite r (o + 8 + i) S.mem = some (v1, i)) :
+    (hw1 : ∀ i < 8, findWrite r (o + 8 + i) S.mem = some (v1, i))
+    (hw2 : ∀ i < 8, findWrite r (o + 16 + i) S.mem = some (v2, i)) :
     NativeRustcVm.EWAt m.dmem (b + BitVec.ofNat 64 o)
-      ⟨UInt64.ofBitVec (v0.eval env), UInt64.ofBitVec (v1.eval env)⟩ := by
+      ⟨UInt64.ofBitVec (v0.eval env), UInt64.ofBitVec (v1.eval env), UInt64.ofBitVec (v2.eval env)⟩ := by
   rw [NativeRustcVm.ewAt_iff]
-  refine ⟨Match.wordAt_write hm hb (by omega) hw0, ?_⟩
-  rw [addr_add]
-  exact Match.wordAt_write hm hb (by omega) hw1
+  refine ⟨Match.wordAt_write hm hb (by omega) hw0, ?_, ?_⟩ <;> rw [addr_add]
+  · exact Match.wordAt_write hm hb (by omega) hw1
+  · exact Match.wordAt_write hm hb (by omega) hw2
 
 /-- A row word an environment loads: region `0` the row from word `o`. -/
 theorem load_row (hpre : LanesOfPre m0) (hfr : Fr m0 st) {o t : Nat}
@@ -254,16 +224,16 @@ theorem load_eval [Labels] (hpre : LanesOfPre m0) (hfr : Fr m0 st) {o t off : Na
 /-- **A loop body's environment**: the row's `n` bytes from word `o`, the lanes' `n'` from lane
 `c`. -/
 theorem wf_two (hpre : LanesOfPre m0) (hfr : Fr m0 st) {o n c n' : Nat}
-    (hrow : 8 * o + n ≤ 8 * lenOf m0) (hout : 16 * c + n' ≤ 1024) (hn : 0 < n) (hn' : 0 < n') :
+    (hrow : 8 * o + n ≤ 8 * lenOf m0) (hout : 24 * c + n' ≤ 1536) (hn : 0 < n) (hn' : 0 < n') :
     (Env.ofMachine st [(rowOf m0 + BitVec.ofNat 64 (8 * o), n),
-      (outOf m0 + BitVec.ofNat 64 (16 * c), n')]).WF := by
+      (outOf m0 + BitVec.ofNat 64 (24 * c), n')]).WF := by
   obtain ⟨hrin, hoin, hap⟩ := pre_parts hpre
   have hr := hfr.readable (Readable.sub hrin.1 hrow)
   have ho := hfr.readable (Readable.sub hoin.1 hout)
   refine Env.wf_of ⟨⟨hr.1, hr.2⟩, ⟨ho.1, ho.2⟩, trivial⟩ (List.pairwise_pair.mpr ?_)
   have h1 : (rowOf m0).toNat + 8 * lenOf m0 ≤ 2 ^ 64 := hrin.1.2
-  have h2 : (outOf m0).toNat + 1024 ≤ 2 ^ 64 := hoin.1.2
-  have hap' : (outOf m0).toNat + 1024 ≤ (rowOf m0).toNat ∨
+  have h2 : (outOf m0).toNat + 1536 ≤ 2 ^ 64 := hoin.1.2
+  have hap' : (outOf m0).toNat + 1536 ≤ (rowOf m0).toNat ∨
       (rowOf m0).toNat + 8 * lenOf m0 ≤ (outOf m0).toNat := hap
   show Apart _ _ _ _
   unfold Apart
@@ -274,8 +244,8 @@ theorem wf_two (hpre : LanesOfPre m0) (hfr : Fr m0 st) {o n c n' : Nat}
 theorem Fr.of_lanes [Labels] {env : Env} {S₀ S₁ : SState} (hpre : LanesOfPre m0) (hb : Fr m0 st)
     (hm₀ : Match env S₀ st) (hm : Match env S₁ st') (hwf : env.WF) (hd : st.dmem = env.mem0)
     (hk : keepsRegs S₀ S₁ (freeRegs []) = true) {c n len : Nat}
-    (hr : env.regions[1]? = some (outOf m0 + BitVec.ofNat 64 (16 * c), n)) (hlen : len ≤ n)
-    (hall : ∀ w ∈ S₁.mem, w.r = 1 ∧ w.off + w.n ≤ len) (hc : 16 * c + len ≤ 1024) :
+    (hr : env.regions[1]? = some (outOf m0 + BitVec.ofNat 64 (24 * c), n)) (hlen : len ≤ n)
+    (hall : ∀ w ∈ S₁.mem, w.r = 1 ∧ w.off + w.n ≤ len) (hc : 24 * c + len ≤ 1536) :
     Fr m0 st' :=
   hb.of_block hm₀ hm hwf hd hk hr hlen hall
     (fun p h ↦ .inl ⟨_, List.mem_singleton_self _,
@@ -359,7 +329,8 @@ theorem shl_apply (x : BitVec 64) (n : Nat) :
 /-- Level `0`'s lane `c`: the row's word `o + u`, `0`. -/
 theorem revL_of [Labels] {env : Env} {m0 : MachineData} {o u c : Nat}
     (h : o + u = lenOf m0 - 1 - c) :
-    (⟨rowW m0 (o + u), UInt64.ofBitVec ((Sym.lit 0).eval env)⟩ : EW) = revL m0 c := by
+    (⟨rowW m0 (o + u), UInt64.ofBitVec ((Sym.lit 0).eval env),
+      UInt64.ofBitVec ((Sym.lit 0).eval env)⟩ : EW) = revL m0 c := by
   rw [h]; rfl
 
 theorem toNat_take' {w : Nat} (x : BitVec w) (n : Nat) : (x.take n).toNat = x.toNat % 2 ^ n := by
@@ -373,21 +344,6 @@ theorem lsl3 (x : BitVec 64) : UnOp.apply (.ubfm 61 60) .W64 x = BitVec.ofNat 64
   omega
 
 /-- `lsl #4` as rustc writes it (`ubfm #60, #59`). -/
-theorem lsl4 (x : BitVec 64) : UnOp.apply (.ubfm 60 59) .W64 x = BitVec.ofNat 64 (16 * x.toNat) := by
-  simp only [UnOp.apply, Sym.ext_W64, Sym.low_W64]
-  apply BitVec.eq_of_toNat_eq
-  simp [evalUBFM, toNat_take', BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-  omega
-
-/-- `lsr #1`. -/
-theorem lsr1 (x : BitVec 64) : UnOp.apply (.ubfm 1 63) .W64 x = BitVec.ofNat 64 (x.toNat / 2) := by
-  simp only [UnOp.apply, Sym.ext_W64, Sym.low_W64]
-  apply BitVec.eq_of_toNat_eq
-  simp [evalUBFM, toNat_take', BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
-  have := x.isLt
-  omega
-
-/-- `lsr #3`. -/
 theorem lsr3 (x : BitVec 64) : UnOp.apply (.ubfm 3 63) .W64 x = BitVec.ofNat 64 (x.toNat / 8) := by
   simp only [UnOp.apply, Sym.ext_W64, Sym.low_W64]
   apply BitVec.eq_of_toNat_eq
@@ -395,44 +351,20 @@ theorem lsr3 (x : BitVec 64) : UnOp.apply (.ubfm 3 63) .W64 x = BitVec.ofNat 64 
   have := x.isLt
   omega
 
-/-- `lsr #4`. -/
-theorem lsr4 (x : BitVec 64) : UnOp.apply (.ubfm 4 63) .W64 x = BitVec.ofNat 64 (x.toNat / 16) := by
-  simp only [UnOp.apply, Sym.ext_W64, Sym.low_W64]
-  apply BitVec.eq_of_toNat_eq
-  simp [evalUBFM, toNat_take', BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
-  have := x.isLt
-  omega
-
-/-- `and #0x1ffffffffffffffc` of a small count: its multiple of `4`. -/
+/-- Round a row length down to a multiple of four. -/
 theorem and_mask4 (x : BitVec 64) (h : x.toNat < 65) :
-    (x &&& BitVec.ofNat 64 2305843009213693948).toNat = 4 * (x.toNat / 4) := by
+    (x &&& BitVec.ofNat 64 4611686018427387900).toNat = 4 * (x.toNat / 4) := by
   have key : ∀ L < 65,
-      (BitVec.ofNat 64 L &&& BitVec.ofNat 64 2305843009213693948).toNat = 4 * (L / 4) := by
-    decide
-  simpa using key x.toNat h
-
-/-- `and #0x3e` of a small count: its multiple of `2`. -/
-theorem and_mask2 (x : BitVec 64) (h : x.toNat < 64) :
-    (x &&& BitVec.ofNat 64 62).toNat = 2 * (x.toNat / 2) := by
-  have key : ∀ L < 64, (BitVec.ofNat 64 L &&& BitVec.ofNat 64 62).toNat = 2 * (L / 2) := by
-    decide
-  simpa using key x.toNat h
-
-/-- `orr #8, x, lsl #4` of a small count. -/
-theorem orr_lsl4 (x : BitVec 64) (h : x.toNat < 65) :
-    (BitVec.ofNat 64 8 ||| x <<< 4).toNat = 16 * x.toNat + 8 := by
-  have key : ∀ L < 65, (BitVec.ofNat 64 8 ||| BitVec.ofNat 64 L <<< 4).toNat = 16 * L + 8 := by
+      (BitVec.ofNat 64 L &&& BitVec.ofNat 64 4611686018427387900).toNat = 4 * (L / 4) := by
     decide
   simpa using key x.toNat h
 
 end
 
-/-! ## Loops -/
-
 public section
 variable [Host]
 
-/-- **A loop's turns**: from turn `0` at `pc` until `Q`. -/
+/-- Run a bounded loop to its exit. -/
 theorem run_loop {L : Nat → MachineData → Prop} {Q : MachineState → Prop} {pc : Int64}
     (B : Nat) (hB : ∀ i st, L i st → i < B)
     (ht : ∀ i st, L i st →

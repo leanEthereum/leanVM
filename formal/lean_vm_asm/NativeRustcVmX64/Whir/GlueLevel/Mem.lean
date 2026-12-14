@@ -1,123 +1,115 @@
 module
 
 public import NativeRustcVmX64.Whir.GlueLevel.Basic
-
-/-!
-# `glue_level`'s memory facts (x86-64)
-
-Representations over bytes where nothing changed (`bytesAt_keep'`, `wordAt_keep`, `ewAt_keep`,
-`bufEWAt_keep`, `bufWordsAt_keep`, `gluedAt_keep`); the state's parts as the entry has them and
-as region loads read them (`loadW`); the templates' aliases (`headA_ok`, `glued_addr`).
--/
+public import NativeRustcVm.Layout.RepLemmas
 
 namespace NativeRustcVmX64.Whir.GlueLevel
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeRustcVmX64.Whir.Rows
-open NativeVm.Model NativeRustcVm.Whir
-open NativeRustcVm (WordAt EWAt BufEWAt BufWordsAt)
-open NativeRustcVm.Transcript (off off_off off_zero toNat_off)
+open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Whir
+open NativeRustcVm.Transcript NativeRustcVmX64.Transcript
+open NativeRustcVm (EWAt BufEWAt BufWordsAt WordAt ewOf InAny Region)
+open NativeRustcVm.Layout (Same)
+open NativeRustcVmX64.Arrays (stackOk_mono not_inRange_of_apart)
 
-public section
+@[expose] public section
 
-variable {d d' : DataMem} {a : BitVec 64} {n : Nat}
+abbrev base (m0 : MachineData) := stackBelow m0 112
+abbrev loc (m0 : MachineData) (o : Nat) := off (base m0) o
+abbrev pOf (m0 : MachineData) := reg m0 .rdi
+abbrev pos (s : WhirStateW) := 760 + 2576 * s.glued.size
+abbrev slot (s : WhirStateW) (m0 : MachineData) := off (pOf m0) (pos s)
+abbrev input (m0 : MachineData) (r : Reg64) := ewOf m0.dmem (reg m0 r)
+abbrev Out (m0 : MachineData) : List Region := [⟨pOf m0, stateBytes⟩]
+abbrev Changes (m0 d : MachineData) := ChangesIn m0 d glueLevelStack (Out m0)
+abbrev Fr (m0 : MachineData) (o : Nat) (d : MachineData) := Transcript.Frame m0 112 slots o d
 
-/-! ## Representations kept -/
+structure Ctx (s : WhirStateW) (p : Array EW) (qs : Array UInt64) (m0 : MachineData) : Prop where
+  stack : StackOk m0 glueLevelStack
+  state : WhirStateAt m0.dmem (pOf m0) s
+  room : s.glued.size < gluedCap
+  point : BufEWAt m0.dmem (off (slot s m0) 32) stackCap p.toList
+  queries : BufWordsAt m0.dmem (off (slot s m0) 760) queryCap qs.toList
+  stateIn : WhirIn m0 (pOf m0) stateBytes glueLevelStack
+  inputIn : ∀ r ∈ [Reg64.rsi, .rdx, .rcx], WhirIn m0 (reg m0 r) 24 glueLevelStack ∧
+    Apart (reg m0 r) 24 (pOf m0) stateBytes
 
-/-- The `n` bytes from `a` the same in `d` and `d'`. -/
-abbrev Same (d d' : DataMem) (a : BitVec 64) (n : Nat) : Prop :=
-  ∀ j < n, d'.get? (a + BitVec.ofNat 64 j) = d.get? (a + BitVec.ofNat 64 j)
-
-theorem bytesAt_keep' (hk : Same d d' a n) {o : Nat} {bs : List UInt8} (hle : o + bs.length ≤ n)
-    (h : NativeRustcVm.BytesAt d (off a o) bs) : NativeRustcVm.BytesAt d' (off a o) bs :=
-  NativeRustcVm.Transcript.bytesAt_congr h fun i hi ↦ by
-    rw [NativeRustcVm.Transcript.off_add]
-    exact hk _ (by omega)
-
-theorem wordAt_keep (hk : Same d d' a n) {o : Nat} {w : UInt64} (hle : o + 8 ≤ n)
-    (h : WordAt d (off a o) w) : WordAt d' (off a o) w :=
-  bytesAt_keep' hk (by rw [NativeRustcVm.length_wordBytes]; exact hle) h
-
-theorem ewAt_keep (hk : Same d d' a n) {o : Nat} {x : EW} (hle : o + 16 ≤ n)
-    (h : EWAt d (off a o) x) : EWAt d' (off a o) x :=
-  bytesAt_keep' hk (by rw [NativeRustcVm.length_ewBytes]; exact hle) h
-
-theorem bufEWAt_keep (hk : Same d d' a n) {o N : Nat} {xs : List EW} (hle : o + (8 + 16 * N) ≤ n)
-    (h : BufEWAt d (off a o) N xs) : BufEWAt d' (off a o) N xs := by
-  obtain ⟨hl, hw, he⟩ := h
-  refine ⟨hl, wordAt_keep hk (by omega) hw, ?_⟩
-  have he' : NativeRustcVm.BytesAt d (off a (o + 8)) (xs.flatMap NativeRustcVm.ewBytes) := by
-    rw [← off_off]
-    exact he
-  have := bytesAt_keep' hk (by rw [NativeRustcVm.length_ewsBytes]; omega) he'
-  rw [← off_off] at this
-  exact this
-
-theorem bufWordsAt_keep (hk : Same d d' a n) {o N : Nat} {xs : List UInt64}
-    (hle : o + (8 + 8 * N) ≤ n) (h : BufWordsAt d (off a o) N xs) :
-    BufWordsAt d' (off a o) N xs := by
-  obtain ⟨hl, hw, he⟩ := h
-  refine ⟨hl, wordAt_keep hk (by omega) hw, ?_⟩
-  have he' : NativeRustcVm.BytesAt d (off a (o + 8)) (xs.flatMap NativeRustcVm.wordBytes) := by
-    rw [← off_off]
-    exact he
-  have := bytesAt_keep' hk (by rw [NativeRustcVm.length_wordsBytes]; omega) he'
-  rw [← off_off] at this
-  exact this
-
-/-- **A glued claim kept**: its `6064` bytes the same. -/
-theorem gluedAt_keep {o : Nat} {g : GluedClaimW} (hk : Same d d' a n) (hle : o + gluedBytes ≤ n)
-    (h : GluedAt d (off a o) g) : GluedAt d' (off a o) g := by
-  have hg : gluedBytes = 6064 := rfl
-  obtain ⟨sc, fs, w⟩ := g
-  obtain ⟨hsc, hfs, h16, hw⟩ := h
-  refine ⟨ewAt_keep hk (by omega) hsc, hfs, ?_, ?_⟩
-  · rw [off_off] at h16 ⊢
-    exact wordAt_keep hk (by omega) h16
-  cases w with
-  | eq z =>
-    obtain ⟨h24, hp⟩ := hw
-    rw [off_off] at h24 hp
-    show WordAt d' (off (off a o) 24) 0 ∧ BufEWAt d' (off (off a o) 40) stackCap z.toList
-    rw [off_off, off_off]
-    exact ⟨wordAt_keep hk (by omega) h24, bufEWAt_keep hk (by unfold stackCap; omega) hp⟩
-  | induced mu qs ws =>
-    obtain ⟨h24, hmu, h32, hq, hws⟩ := hw
-    rw [off_off] at h24 h32 hq hws
-    show WordAt d' (off (off a o) 24) 1 ∧ mu ≤ stackCap ∧
-      WordAt d' (off (off a o) 32) mu.toUInt64 ∧
-      BufWordsAt d' (off (off a o) 528) queryCap qs.toList ∧
-      BufEWAt d' (off (off a o) 2376) queryCap ws.toList
-    rw [off_off, off_off, off_off, off_off]
-    exact ⟨wordAt_keep hk (by omega) h24, hmu, wordAt_keep hk (by omega) h32,
-      bufWordsAt_keep hk (by unfold queryCap; omega) hq,
-      bufEWAt_keep hk (by unfold queryCap; omega) hws⟩
-
-theorem bufEWAt_keep0 (hk : Same d d' a n) {N : Nat} {xs : List EW} (hle : 8 + 16 * N ≤ n)
-    (h : BufEWAt d a N xs) : BufEWAt d' a N xs := by
-  rw [← off_zero a] at h ⊢
-  exact bufEWAt_keep hk (by omega) h
-
-theorem bufWordsAt_keep0 (hk : Same d d' a n) {N : Nat} {xs : List UInt64} (hle : 8 + 8 * N ≤ n)
-    (h : BufWordsAt d a N xs) : BufWordsAt d' a N xs := by
-  rw [← off_zero a] at h ⊢
-  exact bufWordsAt_keep hk (by omega) h
-
-theorem wordAt_keep0 (hk : Same d d' a n) {w : UInt64} (hle : 8 ≤ n) (h : WordAt d a w) :
-    WordAt d' a w := by
-  rw [← off_zero a] at h ⊢
-  exact wordAt_keep hk (by omega) h
-
-theorem wordAt_add0 {w : UInt64} (h : WordAt d a w) : WordAt d (a + BitVec.ofNat 64 0) w := by
-  rw [show a + BitVec.ofNat 64 0 = a from BitVec.add_zero a]
-  exact h
-
-theorem same_trans {d'' : DataMem} (h1 : Same d d' a n) (h2 : Same d' d'' a n) : Same d d'' a n :=
-  fun j hj ↦ (h2 j hj).trans (h1 j hj)
-
-/-- A part of the bytes the same. -/
-theorem same_off {o k : Nat} (h : Same d d' a n) (hle : o + k ≤ n) : Same d d' (off a o) k :=
-  fun j hj ↦ by rw [NativeRustcVm.Transcript.off_add]; exact h _ (by omega)
+theorem Ctx.of_pre {s : WhirStateW} {p : Array EW} {qs : Array UInt64} {m0 : MachineData}
+    (h : GlueLevelPre s p qs m0) : Ctx s p qs m0 :=
+  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1,
+    fun r hr ↦ h.2.2.2.2.2.2 _ (List.mem_map.mpr ⟨r, hr, rfl⟩)⟩
 
 end
 
+public section
+
+variable {s : WhirStateW} {p : Array EW} {qs : Array UInt64} {m0 d d' : MachineData}
+
+@[simp] theorem out_range {q : BitVec 64} : InAny (Out m0) q ↔ InRange (pOf m0) stateBytes q := by
+  simp [InAny, NativeRustcVm.Region.Holds]
+  rfl
+
+theorem Ctx.pos_bound (c : Ctx s p qs m0) : pos s + 2576 ≤ stateBytes := by
+  have := c.room
+  simp only [pos, gluedCap, stateBytes] at *
+  omega
+
+theorem Ctx.frame (c : Ctx s p qs m0) (hk : Kept m0.dmem d.dmem)
+    {rs : List (BitVec 64 × Nat)} {ret : BitVec 64}
+    (areas : ∀ x ∈ rs, WhirIn m0 x.1 x.2 glueLevelStack)
+    (hap : rs.Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2) : (frameEnv m0 d 112 rs (fun _ ↦ 0) ret).WF := by
+  refine frame_wf ⟨fun i hi ↦ hk _ (frame_mapped c.stack (by decide) i hi),
+    (noWrap_stackBelow (stackOk_mono c.stack (by decide : 112 ≤ glueLevelStack)))⟩ ?_ ?_
+  · intro x hx
+    exact ⟨fun i hi ↦ hk _ ((areas x hx).1.1 i hi), (areas x hx).1.2⟩
+  · exact .cons (fun x hx ↦ ((apart_frame (areas x hx).2 c.stack.1 (by decide : 112 ≤ glueLevelStack))).symm) hap
+
+theorem Ctx.old_input (c : Ctx s p qs m0) (h : Changes m0 d) {r : Reg64}
+    (hr : r ∈ [Reg64.rsi, .rdx, .rcx]) : ewOf d.dmem (reg m0 r) = input m0 r := by
+  have ⟨hi, ha⟩ := c.inputIn r hr
+  have ew := NativeRustcVm.ewAt_of_mapped hi.1.1
+  refine NativeRustcVm.ewOf_of_ewAt (NativeRustcVm.Layout.EWAt.of_same ew
+    (n := 24) (fun j hj ↦ h _ ?_) (by decide))
+  simp only [out_range]
+  exact fun hp ↦ hp.elim (not_inRange_of_apart ha hi.1.2 c.stateIn.1.2 hj)
+    (not_inRange_of_apart (Arrays.apart_mono hi.2 (by omega)) hi.1.2
+      ((noWrap_stackBelow c.stack).mono (by omega)) hj)
+
+/-- Read the three limbs of a represented extension-field value in a block. -/
+theorem loads {env : Env} {r o : Nat} {x : EW}
+    (h : EWAt env.mem0 (off (env.base r) o) x) :
+    env.load r o 8 = x.c0.toBitVec ∧ env.load r (o + 8) 8 = x.c1.toBitVec ∧
+    env.load r (o + 16) 8 = x.c2.toBitVec := by
+  have h := NativeRustcVm.ewAt_iff.mp h
+  refine ⟨load_of_wordAt h.1, load_of_wordAt ?_, load_of_wordAt ?_⟩
+  · change WordAt env.mem0 (off (env.base r) (o + 8)) x.c1
+    rw [← off_add]
+    exact h.2.1
+  · change WordAt env.mem0 (off (env.base r) (o + 16)) x.c2
+    rw [← off_add]
+    exact h.2.2
+
+theorem of_same_glued {d d' : DataMem} {b : BitVec 64} {g : GluedClaimW}
+    (hg : GluedAt d b g) (hs : Same d d' b gluedBytes) : GluedAt d' b g := by
+  refine ⟨NativeRustcVm.Layout.EWAt.of_same hg.1 hs (by decide), hg.2.1,
+    NativeRustcVm.Layout.WordAt.of_same hg.2.2.1 (hs.sub (o := 24) (k := 8) (by decide)) le_rfl,
+    NativeRustcVm.Layout.BufEWAt.of_same hg.2.2.2.1 (hs.sub (o := 32) (k := 728) (by decide)) (by decide), ?_⟩
+  obtain ⟨hl, hw, hwds⟩ := hg.2.2.2.2
+  have hh := hs.sub (o := 760) (k := 1816) (by decide)
+  exact ⟨hl, NativeRustcVm.Layout.WordAt.of_same hw hh (by decide),
+    NativeRustcVm.Layout.BytesAt.of_same hwds (hh.sub (o := 8) (k := 1808) (by decide))
+    (by rw [NativeRustcVm.length_wordsBytes]; unfold queryCap at hl; omega)⟩
+
+/-- The occupied prefix of the work state ends at the pending record. -/
+theorem state_of_same_prefix {d d' : DataMem} {b : BitVec 64} {s : WhirStateW}
+    (hs : WhirStateAt d b s) (h : Same d d' b (pos s)) : WhirStateAt d' b s where
+  claim := NativeRustcVm.Layout.EWAt.of_same hs.claim h (by dsimp [pos]; omega)
+  alphas := NativeRustcVm.Layout.BufEWAt.of_same hs.alphas
+    (h.sub (o := 24) (k := 728) (by dsimp [pos]; omega)) (by decide)
+  glued_le := hs.glued_le
+  glued_len := NativeRustcVm.Layout.WordAt.of_same hs.glued_len
+    (h.sub (o := 752) (k := 8) (by dsimp [pos]; omega)) le_rfl
+  glued i hi := of_same_glued (hs.glued i hi)
+    (h.sub (o := 760 + 2576 * i) (k := gluedBytes) (by dsimp [pos, gluedBytes]; omega))
+
+end
 end NativeRustcVmX64.Whir.GlueLevel

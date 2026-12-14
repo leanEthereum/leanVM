@@ -147,12 +147,11 @@ theorem timesX_eq (a : BitVec 64) :
   rfl
 
 /-- **`EW::square` is the model's `EW.square`.** -/
-theorem ewSquare_eq (a0 a1 : BitVec 64) :
-    ewSquare a0 a1 =
-      ((NativeVm.Model.EW.square ⟨.ofBitVec a0, .ofBitVec a1⟩).c0.toBitVec,
-        (NativeVm.Model.EW.square ⟨.ofBitVec a0, .ofBitVec a1⟩).c1.toBitVec) := by
-  simp only [ewSquare, ksquare_eq a0, ksquare_eq a1, timesX_eq, NativeVm.Model.EW.square,
-    UInt64.toBitVec_xor, UInt64.ofBitVec_toBitVec]
+theorem ewSquare_eq (a0 a1 a2 : BitVec 64) :
+    ewSquare a0 a1 a2 =
+      let r := NativeVm.Model.EW.square ⟨.ofBitVec a0, .ofBitVec a1, .ofBitVec a2⟩
+      (r.c0.toBitVec, r.c1.toBitVec, r.c2.toBitVec) := by
+  simp only [ewSquare, ksquare_eq, NativeVm.Model.EW.square, UInt64.toBitVec_xor]
 
 end
 

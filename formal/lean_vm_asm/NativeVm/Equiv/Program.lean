@@ -522,8 +522,8 @@ theorem evaluate_prepare (bc : List UInt64) (point : Array EW) (hlen : bc.length
     (0, programHeader) [] (fun c hc ↦ by
       obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hc
       rw [hfl b (List.mem_range.mp hb), hlowsize]
-      have hL14 : L ≤ 14 := by rw [hL]; exact Nat.min_le_right _ _
-      refine ⟨le_rfl, Nat.pow_le_pow_right (by norm_num) (by omega)⟩)
+      have hLb : L ≤ blockLog := by rw [hL]; exact Nat.min_le_right _ _
+      refine ⟨le_rfl, Nat.pow_le_pow_right (by norm_num) (by unfold blockLog at hLb; omega)⟩)
     (by rw [← hcs]; exact hwords)
   rw [List.length_map, List.length_range, ← List.range_eq_range'] at ht
   refine ⟨total, ?_, ?_⟩

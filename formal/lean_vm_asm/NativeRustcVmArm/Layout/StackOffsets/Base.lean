@@ -17,7 +17,7 @@ public import NativeVm.Math.Layout
 - Memory: the order array's first `j` words (`Ords`), the offsets placed so far (`OutAt`), each
   kept by the writes of the next block (`Ords.step`, `OutAt.step`) and complete at the end
   (`OutAt.words`).
-- The frame (`Fr`: `Frame` with the offsets as output, `864` bytes, all the stack): a block
+- The frame (`Fr`: `Frame` with the offsets as output, `912` bytes, all the stack): a block
   writing only into one region (`Frame.of_region`), a block of registers only (`run_regs`).
 - The callee-saved registers the body reads (`Regs`).
 -/
@@ -172,13 +172,9 @@ theorem fit_end {m : MachineData} (h : (P m (n m)).2 < 2 ^ 64) : OffsetsFit (siz
 /-! ## Memory -/
 
 /-- The frame's base. -/
-abbrev fb (m : MachineData) : BitVec 64 := fbase m 864
-/-- The order array starts eight bytes above the frame base. -/
-abbrev ob (m : MachineData) : BitVec 64 := fb m + BitVec.ofNat 64 8
-theorem ob_range {m : MachineData} {n : Nat} {p : BitVec 64}
-    (hnw : NativeRustcVm.NoWrap (fb m) 864) (hn : 8 + n ≤ 864)
-    (hp : InRange (ob m) n p) : InRange (fb m) (8 + n) p :=
-  NativeRustcVm.InRange.of_sub (o := 8) hp (hnw.mono hn) (Nat.le_refl _)
+abbrev fb (m : MachineData) : BitVec 64 := fbase m 912
+/-- The order array starts at the frame's base. -/
+abbrev ob (m : MachineData) : BitVec 64 := fb m
 /-- `offsets`. -/
 abbrev out (m : MachineData) : BitVec 64 := m.regs.X2.toBitVec
 /-- `offsets`' length. -/
@@ -190,7 +186,7 @@ def Ords (m0 : MachineData) (j : Nat) (d : Mem 64) : Prop :=
 
 /-- **`c` more words of the order array**, written by a block into `8 c` bytes from word `j`. -/
 theorem Ords.step {m0 : MachineData} {j c : Nat} {d d' : Mem 64} (h : Ords m0 j d)
-    (hnw : NativeRustcVm.NoWrap (ob m0) 792) (hle : 8 * (j + c) ≤ 792)
+    (hnw : NativeRustcVm.NoWrap (ob m0) 848) (hle : 8 * (j + c) ≤ 848)
     (hs : ∀ p, ¬InRange (ob m0 + BitVec.ofNat 64 (8 * j)) (8 * c) p → d'.get? p = d.get? p)
     (hnew : ∀ t, j ≤ t → t < j + c → WordAt d' (ob m0 + BitVec.ofNat 64 (8 * t)) t.toUInt64) :
     Ords m0 (j + c) d' := fun t ht ↦ by
@@ -266,11 +262,11 @@ theorem OutAt.words {m0 : MachineData} {d : Mem 64} (h : OutAt m0 (n m0) d) :
 
 /-! ## The frame -/
 
-/-- **The body's frame**: `Frame` with the offsets as output, the 864 bytes of stack. -/
+/-- **The body's frame**: `Frame` with the offsets as output, the 912 bytes of stack. -/
 abbrev Fr (m0 : MachineData) : MachineData → Prop :=
-  Frame m0 864 864 slots (InRange (out m0) (8 * cap m0))
+  Frame m0 912 912 slots (InRange (out m0) (8 * cap m0))
 
-theorem stack_eq : stackOffsetsStack = 864 := rfl
+theorem stack_eq : stackOffsetsStack = 912 := rfl
 
 /-- **A block writing only into region 0** (`b`, `len`), inside the outputs or the stack and apart
 from the slots, keeps a frame. -/
@@ -309,29 +305,25 @@ theorem mem_nil_of_keepsAll {S₀ S₁ : SState} {rs : List XReg} (h : keepsAll 
 theorem with_mem_nil {S₁ : SState} (h : S₁.mem = []) : { S₁ with mem := [] } = S₁ := by
   cases S₁; cases h; rfl
 
-theorem slots_bounds : ∀ q ∈ slots, 800 ≤ q.1 ∧ q.1 + 8 ≤ 864 := by decide
+theorem slots_bounds : ∀ q ∈ slots, 848 ≤ q.1 ∧ q.1 + 8 ≤ 912 := by decide
 
-theorem fb_noWrap {m0 : MachineData} (hS : StackOk m0 864) : NativeRustcVm.NoWrap (fb m0) 864 :=
+theorem fb_noWrap {m0 : MachineData} (hS : StackOk m0 912) : NativeRustcVm.NoWrap (fb m0) 912 :=
   (Arrays.frame_ok hS (Nat.le_refl _)).2.1
 
 /-- **A block writing only into the order array** (`len` bytes from its byte `o`) keeps the
 frame. -/
-theorem Fr.of_ords [Labels] {m0 st st' : MachineData} (hS : StackOk m0 864) {o len : Nat}
-    (hol : o + len ≤ 792) {S₀ S₁ : SState} (hb : Fr m0 st)
+theorem Fr.of_ords [Labels] {m0 st st' : MachineData} (hS : StackOk m0 912) {o len : Nat}
+    (hol : o + len ≤ 848) {S₀ S₁ : SState} (hb : Fr m0 st)
     (hm₀ : Match (Env.ofMachine st [(ob m0 + BitVec.ofNat 64 o, len)]) S₀ st)
     (hm : Match (Env.ofMachine st [(ob m0 + BitVec.ofNat 64 o, len)]) S₁ st')
     (hwf : (Env.ofMachine st [(ob m0 + BitVec.ofNat 64 o, len)]).WF)
     (hk : keepsAll S₀ { S₁ with mem := [] } keptRegs = true)
     (hw : ∀ w ∈ S₁.mem, w.r = 0 ∧ w.off + w.n ≤ len) : Fr m0 st' := by
-  have hon : 8 + o + len ≤ 864 := by omega
   have hnw := fb_noWrap hS
-  have he : ob m0 + BitVec.ofNat 64 o = fb m0 + BitVec.ofNat 64 (8 + o) :=
-    NativeRustcVm.addr_add_add ..
   refine Frame.of_region hb hm₀ hm hwf hk hw (fun p h ↦ Or.inr (frame_in_stack hS (Nat.le_refl _)
-    (NativeRustcVm.InRange.of_sub (he ▸ h)
-      hnw hon))) fun q hq i hi ↦ ?_
+    (NativeRustcVm.InRange.of_sub h hnw (by omega)))) fun q hq i hi ↦ ?_
   obtain ⟨h1, h2⟩ := slots_bounds q hq
-  rw [he, NativeRustcVm.addr_add]
+  rw [NativeRustcVm.addr_add]
   exact NativeRustcVm.not_inRange_sub hnw (by omega) (by omega) (by omega)
 
 /-- A `Nat` value of a word. -/
@@ -383,29 +375,24 @@ theorem Regs.call {m0 st st' : MachineData} (h : Regs m0 st) (hs : Saved st st')
   h.of fun r hr ↦ hs.1 r (by
     simp [regsList] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl <;> rfl)
 
-theorem fb_toNat {m0 : MachineData} (hS : StackOk m0 864) :
-    (fb m0).toNat + 864 ≤ 2 ^ 64 := fb_noWrap hS
+theorem fb_toNat {m0 : MachineData} (hS : StackOk m0 912) :
+    (fb m0).toNat + 912 ≤ 2 ^ 64 := fb_noWrap hS
 
-theorem fb_add {m0 : MachineData} (hS : StackOk m0 864) {c : Nat} (hc : c < 864) :
+theorem fb_add {m0 : MachineData} (hS : StackOk m0 912) {c : Nat} (hc : c < 912) :
     (fb m0 + BitVec.ofNat 64 c).toNat = (fb m0).toNat + c := by
   have := fb_toNat hS
   exact Arrays.toNat_add_ofNat' (by omega)
 
-theorem ob_noWrap {m0 : MachineData} (hS : StackOk m0 864) : NativeRustcVm.NoWrap (ob m0) 792 :=
-  (fb_noWrap hS).sub (o := 8) (by decide)
+theorem ob_noWrap {m0 : MachineData} (hS : StackOk m0 912) : NativeRustcVm.NoWrap (ob m0) 848 :=
+  (fb_noWrap hS).mono (by decide)
 
-theorem ob_add {m0 : MachineData} (hS : StackOk m0 864) {c : Nat} (hc : c ≤ 792) :
+theorem ob_add {m0 : MachineData} (hS : StackOk m0 912) {c : Nat} (hc : c ≤ 848) :
     (ob m0 + BitVec.ofNat 64 c).toNat = (ob m0).toNat + c := by
-  have h := fb_toNat hS
-  have hob : (ob m0).toNat = (fb m0).toNat + 8 := fb_add hS (c := 8) (by decide)
-  exact Arrays.toNat_add_ofNat' (by omega)
+  exact fb_add hS (by omega)
 
-theorem ord_readable {m0 st : MachineData} (hS : StackOk m0 864) (hfr : Fr m0 st)
-    {o k : Nat} (h : o + k ≤ 792) : Readable st (ob m0 + BitVec.ofNat 64 o) k := by
-  rw [show ob m0 + BitVec.ofNat 64 o = fb m0 + BitVec.ofNat 64 (8 + o) from
-    NativeRustcVm.addr_add_add ..]
-  exact
-    frame_readable hS (Nat.le_refl _) hfr (o := 8 + o) (k := k) (by omega)
+theorem ord_readable {m0 st : MachineData} (hS : StackOk m0 912) (hfr : Fr m0 st)
+    {o k : Nat} (h : o + k ≤ 848) : Readable st (ob m0 + BitVec.ofNat 64 o) k := by
+  exact frame_readable hS (Nat.le_refl _) hfr (o := o) (k := k) (by omega)
 
 theorem lit_toNat {c : Nat} (h : c < 2 ^ 64) : (BitVec.ofNat 64 c).toNat = c :=
   NativeRustcVm.toNat_ofNat_of_lt h
@@ -469,7 +456,7 @@ theorem lbl_20 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffs
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b22Offset) NativeRustcVmArm.Vm.StackOffsets.label_20_at
 
 /-- **A block of registers only** from a fresh state keeps the frame and memory. -/
-theorem run_regs {m0 : MachineData} (hS : StackOk m0 864) {ds : List Directive} {kk : Nat}
+theorem run_regs {m0 : MachineData} (hS : StackOk m0 912) {ds : List Directive} {kk : Nat}
     {S1 : SState} {x : Exit} (hk : ds.IsInfixAt Host.prog kk) (hx : exec ds regsS = some (S1, x))
     (hkeep : keepsAll regsS S1 keptRegs = true) {st : MachineState} (hpc : st.pc = Host.addrOf kk)
     (hb : Fr m0 st.data) {R : MachineState → Prop}

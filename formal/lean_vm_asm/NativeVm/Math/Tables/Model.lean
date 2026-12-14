@@ -5,8 +5,8 @@ public import NativeVm.Equiv.TablesPure
 /-!
 # Phase 4's model in the code's shape
 
-`tablePhase` with its constants evaluated (`tablePhase_eq`: no grind, `ξ`'s five powers, the
-constraints' two and the forms' three), a round of the table sumcheck as the code runs it
+`tablePhase` with its constants evaluated (`tablePhase_eq`: `ξ`'s five powers, the constraints'
+two and the forms' three), a round of the table sumcheck as the code runs it
 (`roundPoly_eq`: three scalars read, then the message), and the tables' data the code holds as
 literals (`tableW_width`, `tableW_opcode`, `tableW_nConstraints`).
 -/
@@ -19,12 +19,6 @@ open NativeVm.Model LeanVM.Parameters
 
 theorem nConstraints_two : (tablesW.map (·.nConstraints)).sum = 2 := by
   rw [nConstraints_eq]; rfl
-
-theorem grindingBits_four : grindingBits 4 = 0 := by decide
-
-theorem grindingBits_three : grindingBits 3 = 0 := by decide
-
-theorem grind_zero : Model.grind 0 = pure () := rfl
 
 /-- `ξ`'s powers: the constraints' two. -/
 def cpOf (xi : EW) : Array EW := (powers xi 5).extract 0 2
@@ -55,8 +49,6 @@ theorem tablePhase_eq (layout : LayoutW) (bus : BusResultW) :
       tableSumcheck layout.tableLogHeights bus.forms (cpOf xi) (fpOf xi) bus.point
         (dot (fpOf xi) bus.totals)) := by
   simp only [tablePhase, nConstraints_two]
-  rw [show (2 + LeanVM.Protocol.Verifier.nTrees - 1) = 4 from rfl, grindingBits_four, grind_zero,
-    pure_bind]
   congr 1
 
 /-- The message of a round from its three scalars. -/
@@ -75,7 +67,7 @@ theorem readScalars_two : readScalars 2 = (Model.readScalar >>= fun x1 ↦
 theorem roundPoly_eq (claim : EW) :
     sumcheckRoundPoly 4 claim none = (readScalars 3 >>= fun xs ↦ pure (msgOf claim xs)) := by
   simp only [sumcheckRoundPoly, readScalars_three, show (4 - 2) = 2 from rfl, readScalars_two,
-    bind_assoc, pure_bind, show (4 - 1) = 3 from rfl, grindingBits_three, grind_zero]
+    bind_assoc, pure_bind]
   rfl
 
 end NativeVm.Math.Tables

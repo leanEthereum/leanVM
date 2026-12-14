@@ -2,7 +2,6 @@ module
 
 public import NativeRustcVmArm.Whir.QueryBits
 public import NativeRustcVmArm.Whir.SampleQueries
-public import NativeRustcVmArm.Whir.FoldRound
 public import NativeRustcVmArm.Whir.FoldRounds
 public import NativeRustcVmArm.Whir.GluedEval
 public import NativeRustcVmArm.Whir.SubspaceAtTable
@@ -50,10 +49,6 @@ contracts; their axioms checked below.
 /-- info: 'NativeRustcVmArm.Whir.FoldRow.foldRow_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcVmArm.Whir.FoldRow.foldRow_spec
-
-/-- info: 'NativeRustcVmArm.Whir.FoldRound.foldRound_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms NativeRustcVmArm.Whir.FoldRound.foldRound_spec
 
 /-- info: 'NativeRustcVmArm.Whir.GlueLevel.glueLevel_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

@@ -5,22 +5,23 @@ public meta import NativeRustcVmX64.Field.Frame
 public import NativeRustcVmX64.Code.Vm.EWSquare
 public meta import NativeRustcVmX64.Code.Vm.EWSquare
 
-/-!
-# `EW::square`'s blocks, run by the symbolic executor (x86-64)
-
-The prologue `b0` from `frameS 32` (its three pushes and its calls' slot, ending in the first
-`call ksquare`), `b1` (the second `call ksquare`, limb `1`), and the epilogue `b2` from `midS 32`,
-which xors the squares into RAX and multiplies limb `1`'s by `x` into RDX.
--/
-
 namespace NativeRustcVmX64.Field.EWSquare
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Field NativeRustcVmX64.Vm.EWSquare
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.EWSquare
+
+@[expose] public section
+
+abbrev entryS : SState := init [56, 24] [(.rsp, .ptr 0 48), (.rsi, .ptr 1 0)]
+abbrev limbS : SState := init [56, 24] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]
+abbrev returnS : SState := init [56, 24] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]
+
+end
 
 set_option Elab.async false
 
-sym_block run_b0 := exec b0 (frameS 32)
-sym_block run_b1 := exec b1 (midS 32)
-sym_block run_b2 := exec b2 (midS 32)
+sym_block run_b0 := exec b0 entryS
+sym_block run_b1 := exec b1 limbS
+sym_block run_b2 := exec b2 limbS
+sym_block run_b3 := exec b3 returnS
 
 end NativeRustcVmX64.Field.EWSquare

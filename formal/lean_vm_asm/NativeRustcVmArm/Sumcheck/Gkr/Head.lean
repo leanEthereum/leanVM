@@ -1,17 +1,9 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.SumcheckOfGkrStep.Names
 public import NativeRustcVmArm.Code.Vm.TStateSumcheckRoundPoly.Names
 public import NativeRustcVmArm.Sumcheck.Gkr.Frame
 
-/-!
-# `sumcheck` with `gkr_step`'s closure: a round's polynomial
-
-From the loop's head (`Inv`), `b2` tests `i < |pt|`: `b3` copies the point's coordinate `i` into
-the frame's `eq` and sets its tag, `b4` the tag `None`; `b5` writes the tag and calls
-`sumcheck_round_poly` (`b5_spec`); `b6` leaves for `.L8` on a rejection (`exit_fail`), else at
-`b7` the polynomial read (`Mid`, `head_spec`).
--/
+/-! Read a coordinate, form the equality option and obtain a round's polynomial. -/
 
 namespace NativeRustcVmArm.Sumcheck.Gkr
 
@@ -20,371 +12,279 @@ open NativeRustcVmArm.Ring NativeRustcVm.Transcript NativeVm.Model NativeRustcVm
 
 @[expose] public section
 
-/-- At `b7`, round `i`'s polynomial `msg` read, the state `s1`, the first `i` challenges `xs`. -/
-structure Mid [Labels] (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
-    (i : Nat) (xs msg : Array EW) (s1 : TState) (m : MachineData) : Prop where
+/-- The state after reading the successful round polynomial and before squeezing. -/
+structure Mid (a : NativeRustcVm.Region) (s : TState) (claim : EW) (pt : Array EW) (n : Nat)
+    (m0 : MachineData) (i : Nat) (xs msg : Array EW) (s1 : TState) (m : MachineData) : Prop where
   fr : FrG m0 n m
   lt : i < n
-  x19 : m.regs.getXReg .X19 = m0.regs.X0
-  x20 : (m.regs.getXReg .X20).toBitVec = slG m0 + BitVec.ofNat 64 (16 * i)
-  x21 : m.regs.getXReg .X21 = m0.regs.X6
-  x22 : m.regs.getXReg .X22 = m0.regs.X4
-  x23 : m.regs.getXReg .X23 = m0.regs.X1
-  x24 : (m.regs.getXReg .X24).toNat = i
-  x25 : (m.regs.getXReg .X25).toBitVec = slG m0 + BitVec.ofNat 64 (16 * n)
-  x26 : (m.regs.getXReg .X26).toBitVec = ptG m0 + BitVec.ofNat 64 (16 * i + 8)
-  run : (sumcheckFn (claimG m0) (cntG m0) (fun j ↦ pt[j]?) (i + 1)).run s =
+  regs : Regs pt n m0 i m
+  run : (sumcheckFn claim (cntG m0) (pt[·]?) (i + 1)).run s =
     some ((xs.push s1.sponge.squeeze.1, polyEval msg s1.sponge.squeeze.1),
       { s1 with sponge := s1.sponge.squeeze.2 })
   xsz : xs.size = i
   xs : NativeRustcVm.EWsAt m.dmem (slG m0) xs.toList
   msz : msg.size = cntG m0
-  msg : NativeRustcVm.EWsAt m.dmem (base m0 192 + BitVec.ofNat 64 8) msg.toList
+  msg : NativeRustcVm.EWsAt m.dmem (base m0 256 + BitVec.ofNat 64 8) msg.toList
   ts : TStateAt m.dmem (tG m0) a s1
 
-/-- What the loop ends in: the exit (a rejection), or `.L7` after the last round. -/
-abbrev Goal [Host] (a : NativeRustcVm.Region) (s : TState) (pt : Array EW) (n : Nat) (m0 : MachineData)
-    (k : Nat) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ SumcheckGkrPost a s pt n m0 st.data) ∨
-    (st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b10Offset) ∧ Done a s pt n m0 st.data)
+/-- A rejection has returned, or all rounds succeeded and the claim is ready to copy. -/
+abbrev Goal [Host] (a : NativeRustcVm.Region) (s : TState) (claim : EW) (pt : Array EW) (n : Nat)
+    (m0 : MachineData) (k : Nat) (st : MachineState) : Prop :=
+  (st.pc = retOf m0 ∧ SumcheckGkrPost a s claim pt m0 st.data) ∨
+    (st.pc = Host.addrOf (k + b11Offset) ∧ Done a s claim pt n m0 st.data)
+
+abbrev HeadGoal [Host] (a : NativeRustcVm.Region) (s : TState) (claim : EW) (pt : Array EW) (n : Nat)
+    (m0 : MachineData) (k i : Nat) (st : MachineState) : Prop :=
+  Goal a s claim pt n m0 k st ∨
+    (st.pc = Host.addrOf (k + b8Offset) ∧ ∃ xs msg s1, Mid a s claim pt n m0 i xs msg s1 st.data)
+
+/-- The registers needed by the loop. -/
+def loopRegs : List XReg := [.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26, .X27, .X28]
 
 end
 
 public section
 
-variable [Host] {a : NativeRustcVm.Region} {s : TState} {pt : Array EW} {n : Nat} {m0 : MachineData} {k : Nat}
+variable [Host] {a : NativeRustcVm.Region} {s : TState} {claim : EW} {pt : Array EW}
+  {n : Nat} {m0 : MachineData} {k : Nat}
 
-/-- The registers the loop keeps, from one state to the next. -/
-theorem regs_eq {m m' : MachineData}
-    (h : ∀ r, r = .X19 ∨ r = .X20 ∨ r = .X21 ∨ r = .X22 ∨ r = .X23 ∨ r = .X24 ∨ r = .X25 ∨
-      r = .X26 → m'.regs.getXReg r = m.regs.getXReg r)
-    {i : Nat} (hi : Inv a s pt n m0 i m) (hf : FrG m0 n m')
-    (hrun : RoundsG a s pt m0 m'.dmem i ⟨m'.regs.X2, m'.regs.X3⟩) : Inv a s pt n m0 i m' := by
-  refine ⟨hf, hi.lt, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hrun⟩
-  · rw [h .X19 (by simp)]; exact hi.x19
-  · rw [h .X20 (by simp)]; exact hi.x20
-  · rw [h .X21 (by simp)]; exact hi.x21
-  · rw [h .X22 (by simp)]; exact hi.x22
-  · rw [h .X23 (by simp)]; exact hi.x23
-  · rw [h .X24 (by simp)]; exact hi.x24
-  · rw [h .X25 (by simp)]; exact hi.x25
-  · rw [h .X26 (by simp)]; exact hi.x26
+omit [Host] in
+theorem Regs.transfer {i : Nat} {m m' : MachineData} (h : Regs pt n m0 i m)
+    (hs : ∀ r ∈ loopRegs, m'.regs.getXReg r = m.regs.getXReg r) : Regs pt n m0 i m' := by
+  constructor
+  · rw [hs .X19 (by simp [loopRegs])]; exact h.x19
+  · rw [hs .X20 (by simp [loopRegs])]; exact h.x20
+  · rw [hs .X21 (by simp [loopRegs])]; exact h.x21
+  · rw [hs .X22 (by simp [loopRegs])]; exact h.x22
+  · rw [hs .X23 (by simp [loopRegs])]; exact h.x23
+  · rw [hs .X24 (by simp [loopRegs])]; exact h.x24
+  · rw [hs .X25 (by simp [loopRegs])]; exact h.x25
+  · rw [hs .X26 (by simp [loopRegs])]; exact h.x26
+  · rw [hs .X27 (by simp [loopRegs])]; exact h.x27
+  · rw [hs .X28 (by simp [loopRegs])]; exact h.x28
 
-/-- **`b5`, `b6`**: the tag of `eq`, `sumcheck_round_poly`; a rejection's exit or `b7` with the
-polynomial. -/
-theorem b5_spec (hp : Placed code k)
-    (hrp : ∀ a s e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s e) (RoundPolyPost a s e))
-    (hpre : SumcheckGkrPre a s pt n m0) {i : Nat} {m : MachineData} (hi : Inv a s pt n m0 i m)
+omit [Host] in
+theorem loopRegs_saved {r : XReg} (hr : r ∈ loopRegs) : calleeSaved r = true := by
+  simp only [loopRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+
+/-- Write the option tag, call the round reader, then take its success or failure branch. -/
+theorem read_round (hp : Placed code k)
+    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel)
+      (RoundPolyPre a s c e) (RoundPolyPost a s c e))
+    (hpre : GPre a s claim pt n m0) {i : Nat} {m : MachineData} (hi : Inv a s claim pt n m0 i m)
     (hx8 : m.regs.X8 = if i < pt.size then 1 else 0)
-    (hv : ∀ h : i < pt.size,
-      NativeRustcVm.EWAt m.dmem (base m0 192 + BitVec.ofNat 64 96) pt[i]) :
-    Eventually (step1 Host.exe)
-      (fun st ↦ Goal a s pt n m0 k st ∨
-        (st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b7Offset) ∧ ∃ xs msg s1, Mid a s pt n m0 i xs msg s1 st.data))
-      ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b5Offset)⟩ := by
+    (hv : ∀ h : i < pt.size, NativeRustcVm.EWAt m.dmem (base m0 256 + BitVec.ofNat 64 136) pt[i]) :
+    Eventually (step1 Host.exe) (HeadGoal a s claim pt n m0 k i) ⟨m, Host.addrOf (k + b6Offset)⟩ := by
   have g := geo hpre
-  have hS := hpre.1.1
-  obtain ⟨xs, si, hrun, hsz, hxs, hts⟩ := hi.run
-  have hlt := hi.lt
-  have hk5 : b5.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b5Offset) := b5_in_code.trans hp.1 (by simp [b5])
-  have hk6 : b6.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b6Offset) := b6_in_code.trans hp.1 (by simp [b6])
-  have hl8 : Labels.label NativeRustcVmArm.Vm.SumcheckOfGkrStep.label_8 = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b11Offset) :=
-    hp.label (j := NativeRustcVmArm.Vm.SumcheckOfGkrStep.b11Offset) NativeRustcVmArm.Vm.SumcheckOfGkrStep.label_8_at
-  have hwf2 := Bus.wf_frame (F := 192) hS (by decide) hi.fr.kept
-  have hm2 : Match (Env.ofMachine m [(base m0 192, 192)]) frS m :=
+  have hS := g.ok.1
+  obtain ⟨c, ⟨xs, si, hrun, hsz, hxs, hts⟩, hc⟩ := hi.run
+  have hk6 : b6.IsInfixAt Host.prog (k + b6Offset) := b6_in_code.trans hp.1 (by simp [b6])
+  have hk7 : b7.IsInfixAt Host.prog (k + b7Offset) := b7_in_code.trans hp.1 (by simp [b7])
+  have hl8 := hp.label (j := b12Offset) label_8_at
+  have hwf := Bus.wf_frame (F := 256) hS (by decide) hi.fr.kept
+  have hm : Match (Env.ofMachine m [(base m0 256, 256)]) frS m :=
     Bus.match_frame hS (by decide) (by decide) hi.fr.sp
-  refine exec_then hk5 run_b5 hwf2 hm2 fun st2 hm2' hpc2 ↦ ?_
-  have hm2A : Match (Env.ofMachine m [(base m0 192, 192)]) (after b5 frS) st2.data := by
-    rw [after_eq run_b5]; exact hm2'
-  have hW2 : ∀ w ∈ (after b5 frS).mem, w.r = 0 ∧ w.off + w.n ≤ 192 ∧
-      ∀ p ∈ slotsG, w.off + w.n ≤ p.1 ∨ p.1 + 8 ≤ w.off := by
-    rw [after_eq run_b5]; decide +kernel
-  have hfr2 : FrG m0 n st2.data :=
-    Bus.Fr.block hi.fr g.hN (by decide) hm2A hwf2 (by rw [after_eq run_b5]) hW2
-      (by rw [after_eq run_b5]; decide +kernel) slotsG8
-  have hbN := base_noWrap (m0 := m0) (F := 192) (le_trans (by decide) g.hN)
-  have hbt := base_toNat (m0 := m0) (F := 192) (le_trans (by decide) g.hN)
-  have hWr : ∀ q, Written (Env.ofMachine m [(base m0 192, 192)]) (after b5 frS) q →
-      (base m0 192).toNat + 88 ≤ q.toNat ∧ q.toNat < (base m0 192).toNat + 96 := fun q hq ↦ by
-    have := Written.toNat (r := 0) (lo := 88) (hi := 96) rfl
-      (by rw [after_eq run_b5]; decide) hq
-    exact this
-  have hWr2 : ∀ q, Written (Env.ofMachine m [(base m0 192, 192)]) (after b5 frS) q →
-      InRange (stackBelow m0 sumcheckGkrStack) sumcheckGkrStack q := fun q hq ↦
-    g.ctx.inRange_frame (Written.inRange rfl hbN (fun w hw ↦ ⟨(hW2 w hw).1, (hW2 w hw).2.1⟩) hq)
-  have hs2 := hm2A.sameOutside hwf2
-  have hts2 : TStateAt st2.data.dmem (tG m0) a si :=
-    g.t_keep hs2 (hm2A.kept hwf2) (fun q hq ↦ .inl (hWr2 q hq)) hts
-  have hxs2 : NativeRustcVm.EWsAt st2.data.dmem (slG m0) xs.toList :=
-    g.sl_keep hs2 (fun q hq ↦ .inl (hWr2 q hq)) (by simp [hsz]; omega) hxs
-  have htag := NativeRustcVmArm.Sumcheck.Match.wordAt_write hm2' (r := 0) (o := 88) rfl
+  refine exec_then hk6 run_b6 hwf hm fun st2 hm2 hpc2 ↦ ?_
+  have hfr2 : FrG m0 n st2.data := Bus.Fr.block hi.fr g.hN (by decide) hm2 hwf rfl
+    (by decide +kernel) (by decide +kernel) slotsG8
+  have htagmem : ∀ q, Written (Env.ofMachine m [(base m0 256, 256)]) (after b6 frS) q →
+      InRange (base m0 256 + BitVec.ofNat 64 128) 8 q := by
+    intro q hq
+    have hb := g.ctx.noWrap_frame (o := 128) (n := 8) (by decide)
+    rw [show base m0 256 = frAt m0 256 from rfl, Sym.inRange_iff hb, g.ctx.frame_toNat (by decide : 128 ≤ 256)]
+    have hW : ∀ w ∈ (after b6 frS).mem, w.r = 0 ∧ 128 ≤ w.off ∧ w.off + w.n ≤ 136 := by
+      rw [after_eq run_b6]; decide +kernel
+    have hb0 : (Env.ofMachine m [(base m0 256, 256)]).regions[0]? = some (base m0 256, 256) := rfl
+    have hnum : (base m0 256).toNat + 128 ≤ q.toNat ∧ q.toNat < (base m0 256).toNat + 136 :=
+      Written.toNat hb0 hW hq
+    rw [base_toNat (Nat.le_trans g.ctx.le g.hN)] at hnum
+    omega
+  have hR : ∀ q, Written (Env.ofMachine m [(base m0 256, 256)]) (after b6 frS) q →
+      InRange (stackBelow m0 sumcheckGkrStack) sumcheckGkrStack q :=
+    fun q hq ↦ g.frame_stack (by decide : 128 + 8 ≤ 256) (htagmem q hq)
+  have hs2 := hm2.sameOutside hwf
+  have hts2 := g.t_keep hs2 (hm2.kept hwf) (fun q hq ↦ .inl (hR q hq)) hts
+  have hxs2 := g.sl_keep hs2 (fun q hq ↦ .inl (hR q hq))
+    (by simp [hsz]; exact Nat.le_of_lt hi.lt) hxs
+  have hc2 := g.claim_keep hs2 (fun q hq ↦ .inl (hR q hq)) hc
+  have htag := NativeRustcVmArm.Sumcheck.Match.wordAt_write hm2 (r := 0) (o := 128) rfl
     (by decide) (v := .reg .X8) (by decide +kernel)
-  have heq2 : OptEWAt st2.data.dmem (base m0 192 + BitVec.ofNat 64 88) pt[i]? := by
-    by_cases hp' : i < pt.size
-    · rw [Array.getElem?_eq_getElem hp']
-      refine ⟨?_, ?_⟩
-      · have e : UInt64.ofBitVec ((Sym.reg .X8).eval (Env.ofMachine m [(base m0 192, 192)])) =
-            1 := by
-          show m.regs.X8 = 1
-          rw [hx8]; simp only [hp', ↓reduceIte]
-        rw [e] at htag; exact htag
-      · have := hv hp'
-        rw [off, NativeRustcVm.addr_add_add]
-        refine NativeRustcVm.BytesAt.of_sameOutside this hs2 fun j hj hq ↦ ?_
-        have := hWr _ hq
-        rw [NativeRustcVm.length_ewBytes] at hj
-        unfold NoWrap at hbN
-        rw [NativeRustcVm.addr_add_add, NativeRustcVm.toNat_add_ofNat (by omega)] at this
-        omega
+  change NativeRustcVm.WordAt st2.data.dmem (base m0 256 + BitVec.ofNat 64 128) m.regs.X8 at htag
+  rw [hx8] at htag
+  have he2 : OptEWAt st2.data.dmem (base m0 256 + BitVec.ofNat 64 128) pt[i]? := by
+    by_cases h : i < pt.size
+    · rw [Array.getElem?_eq_getElem h]
+      refine ⟨by simpa only [h, ↓reduceIte] using htag, ?_⟩
+      rw [off, NativeRustcVm.addr_add_add]
+      refine NativeRustcVm.BytesAt.of_sameOutside (hv h) hs2 fun j hj hq ↦ ?_
+      have hw := htagmem _ hq
+      have hb := g.ctx.noWrap_frame (o := 128) (n := 8) (by decide)
+      have hlen := NativeRustcVm.length_ewBytes pt[i]
+      rw [hlen] at hj
+      rw [show base m0 256 = frAt m0 256 from rfl, Sym.inRange_iff hb, g.ctx.frame_toNat (by decide : 128 ≤ 256)] at hw
+      rw [NativeRustcVm.addr_add_add, g.ctx.frame_toNat (by omega : 136 + j ≤ 256)] at hw
+      omega
     · rw [Array.getElem?_eq_none (by omega)]
-      have e : UInt64.ofBitVec ((Sym.reg .X8).eval (Env.ofMachine m [(base m0 192, 192)])) =
-          0 := by
-        show m.regs.X8 = 0
-        rw [hx8]; simp only [hp', ↓reduceIte]
-      rw [e] at htag; exact htag
-  have hx0 : st2.data.regs.X0.toBitVec = tG m0 :=
-    (hm2'.regs .X0 _ rfl).trans (congrArg UInt64.toBitVec hi.x23)
-  have hx1 : st2.data.regs.X1 = m0.regs.X4 :=
-    UInt64.toBitVec_inj.mp ((hm2'.regs .X1 _ rfl).trans (congrArg UInt64.toBitVec hi.x22))
-  have hx2 : st2.data.regs.X2 = m.regs.X2 := UInt64.toBitVec_inj.mp ((hm2'.regs .X2 _ rfl).trans rfl)
-  have hx3 : st2.data.regs.X3 = m.regs.X3 := UInt64.toBitVec_inj.mp ((hm2'.regs .X3 _ rfl).trans rfl)
-  have hx4 : st2.data.regs.X4.toBitVec = base m0 192 + BitVec.ofNat 64 88 := by
-    rw [show st2.data.regs.X4 = st2.data.regs.getXReg .X4 from rfl, hm2'.regs .X4 _ rfl]
-    simp [Sym.eval, Env.base, Env.ofMachine]
-  have hx5 : st2.data.regs.X5.toBitVec = base m0 192 + BitVec.ofNat 64 8 := by
-    rw [show st2.data.regs.X5 = st2.data.regs.getXReg .X5 from rfl, hm2'.regs .X5 _ rfl]
-    simp [Sym.eval, Env.base, Env.ofMachine]
-  have hreg2 : ∀ r, r = .X19 ∨ r = .X20 ∨ r = .X21 ∨ r = .X22 ∨ r = .X23 ∨ r = .X24 ∨ r = .X25 ∨
-      r = .X26 → st2.data.regs.getXReg r = m.regs.getXReg r := by
-    rintro r (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;>
-      exact UInt64.toBitVec_inj.mp ((hm2'.regs _ _ rfl).trans rfl)
-  refine call_then hpc2 (hrp a si pt[i]?)
-    (g.roundPolyPre hfr2 hts2 heq2 hx0 (by rw [hx1]) hx4 hx5) fun st3 hpc3 hpost3 ↦ ?_
-  obtain ⟨hfr3, hmsg3, hsl3⟩ := g.afterRoundPoly hfr2 hpost3 hx0 hx5 keepG_saved
+      simpa only [h, ↓reduceIte, OptEWAt] using htag
+  have h0 : st2.data.regs.X0.toBitVec = tG m0 :=
+    (hm2.regs .X0 _ rfl).trans (congrArg UInt64.toBitVec hi.regs.x24)
+  have h1 : st2.data.regs.X1.toNat = cntG m0 := by
+    exact congrArg BitVec.toNat ((hm2.regs .X1 _ rfl).trans (congrArg UInt64.toBitVec hi.regs.x23))
+  have h2 : st2.data.regs.X2.toBitVec = cpG m0 :=
+    (hm2.regs .X2 _ rfl).trans (congrArg UInt64.toBitVec hi.regs.x20)
+  have h3 : st2.data.regs.X3.toBitVec = base m0 256 + BitVec.ofNat 64 128 := hm2.regs .X3 _ rfl
+  have h4 : st2.data.regs.X4.toBitVec = base m0 256 + BitVec.ofNat 64 8 := hm2.regs .X4 _ rfl
+  have hr2 : Regs pt n m0 i st2.data := hi.regs.transfer (keepRegs hm hm2 (by decide +kernel))
+  refine call_then hpc2 (hrp a si c pt[i]?)
+    (g.roundPolyPre hfr2 hts2 hc2 he2 h0 h1 h2 h3 h4) fun st3 hpc3 hpost3 ↦ ?_
+  obtain ⟨hfr3, hmsg3, hsl3, -⟩ := g.afterRoundPoly hfr2 hpost3 h0 h4 keepG_saved
   have hok3 := hpost3.1
-  have hsv3 := hpost3.2.2.2.2
-  rw [hx1, hx2, hx3] at hok3 hmsg3
-  have hreg3 : ∀ r, r = .X19 ∨ r = .X20 ∨ r = .X21 ∨ r = .X22 ∨ r = .X23 ∨ r = .X24 ∨ r = .X25 ∨
-      r = .X26 → st3.data.regs.getXReg r = m.regs.getXReg r := fun r hr ↦
-    (hsv3.1 r (by rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)).trans
-      (hreg2 r hr)
-  have hwf3 := Bus.wf_frame (F := 192) hS (by decide) hfr3.kept
-  have hm3 : Match (Env.ofMachine st3.data [(base m0 192, 192)]) frS st3.data :=
+  change st3.data.regs.X0 = okWord ((sumcheckRoundPoly st2.data.regs.X1.toNat c pt[i]?).run si).isSome at hok3
+  rw [h1] at hok3 hmsg3
+  have hr3 : Regs pt n m0 i st3.data := hr2.transfer (fun r hr ↦ hpost3.2.2.2.2.1 r (loopRegs_saved hr))
+  have hwf3 := Bus.wf_frame (F := 256) hS (by decide) hfr3.kept
+  have hm3 : Match (Env.ofMachine st3.data [(base m0 256, 256)]) frS st3.data :=
     Bus.match_frame hS (by decide) (by decide) hfr3.sp
-  refine exec_at hk6 run_b6 hwf3 hpc3 hm3 fun st4 hm4 hpc4 ↦ ?_
-  obtain ⟨hfr4, hd4⟩ := frBlock hfr3 hS (by decide) (by decide) hm4 rfl rfl (by decide)
-    (by decide)
-  have hreg4 : ∀ r, r = .X19 ∨ r = .X20 ∨ r = .X21 ∨ r = .X22 ∨ r = .X23 ∨ r = .X24 ∨ r = .X25 ∨
-      r = .X26 → st4.data.regs.getXReg r = m.regs.getXReg r := by
-    intro r hr
-    refine Eq.trans ?_ (hreg3 r hr)
-    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-      exact UInt64.toBitVec_inj.mp ((hm4.regs _ _ rfl).trans rfl)
-  have hX0 : (Env.ofMachine st3.data [(base m0 192, 192)]).regs .X0 =
-      st3.data.regs.X0.toBitVec := rfl
+  refine exec_at hk7 run_b7 hwf3 hpc3 hm3 fun st4 hm4 hpc4 ↦ ?_
+  obtain ⟨hfr4, hd4⟩ := frBlock hfr3 hS (by decide) (by decide) hm4 rfl rfl (by decide) (by decide)
+  have hr4 : Regs pt n m0 i st4.data := hr3.transfer (keepRegs hm3 hm4 (by decide +kernel))
+  have hX0 : (Env.ofMachine st3.data [(base m0 256, 256)]).regs .X0 = st3.data.regs.X0.toBitVec := rfl
   simp only [PcOk, SBool.eval, Sym.eval, hX0, getLsbD_low_zero] at hpc4
-  cases hr : (sumcheckRoundPoly (cntG m0) ⟨m.regs.X2, m.regs.X3⟩ pt[i]?).run si with
+  cases hr : (sumcheckRoundPoly (cntG m0) c pt[i]?).run si with
   | none =>
     rw [hr] at hok3
-    have hpc : st4.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b11Offset) := by
+    have hpc : st4.pc = Host.addrOf (k + b12Offset) := by
       rw [hpc4, hok3]; simp [okWord, hl8]
-    have hnone := sumcheckFn_run_none_le (E := fun j ↦ pt[j]?)
-      (sumcheckFn_run_succ_none hrun hr) (show i + 1 ≤ n by omega)
+    have hnone := sumcheckFn_run_none_le (E := (pt[·]?))
+      (sumcheckFn_run_succ_none hrun hr) (show i + 1 ≤ n by have := hi.lt; omega)
     obtain ⟨d4, pc4⟩ := st4
     simp only at hpc
     subst hpc
-    exact Eventually.mono (exit_fail hp hpre hfr4
-      (by rw [hreg4 .X19 (.inl rfl)]; exact hi.x19) hnone) fun st h ↦ .inl (.inl h)
+    exact Eventually.mono (exit_fail hp hpre hfr4 hr4.x19 hr4.x20 hnone) fun st h ↦ .inl (.inl h)
   | some p =>
     obtain ⟨msg, s1⟩ := p
     rw [hr] at hok3
-    have hpc : st4.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b7Offset) := by
+    have hpc : st4.pc = Host.addrOf (k + b8Offset) := by
       rw [hpc4, hok3]; simp [okWord]; rfl
     obtain ⟨hmsg, hts3⟩ := hmsg3 msg s1 hr
-    refine Eventually.done _ (.inr ⟨hpc, xs, msg, s1, hfr4, hlt, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    refine Eventually.done _ (.inr ⟨hpc, xs, msg, s1, hfr4, hi.lt, hr4,
       sumcheckFn_run_succ_some hrun hr, hsz, ?_, roundPoly_size g.ok.2.2.2.2.1 hr, ?_, ?_⟩)
-    · rw [hreg4 .X19 (by simp)]; exact hi.x19
-    · rw [hreg4 .X20 (by simp)]; exact hi.x20
-    · rw [hreg4 .X21 (by simp)]; exact hi.x21
-    · rw [hreg4 .X22 (by simp)]; exact hi.x22
-    · rw [hreg4 .X23 (by simp)]; exact hi.x23
-    · rw [hreg4 .X24 (by simp)]; exact hi.x24
-    · rw [hreg4 .X25 (by simp)]; exact hi.x25
-    · rw [hreg4 .X26 (by simp)]; exact hi.x26
-    · rw [hd4]; exact hsl3 xs.toList (by simp [hsz]; omega) hxs2
+    · rw [hd4]; exact hsl3 xs.toList (by simp [hsz]; have := hi.lt; omega) hxs2
     · rw [hd4]; exact hmsg
     · rw [hd4]; exact hts3
 
-/-- **A round's polynomial**: from the head, `eq` set from the point, a rejection's exit or `b7`
-with the polynomial. -/
+/-- Test the point length and copy a cubic coordinate only when one exists. -/
 theorem head_spec (hp : Placed code k)
-    (hrp : ∀ a s e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s e) (RoundPolyPost a s e))
-    (hpre : SumcheckGkrPre a s pt n m0) {i : Nat} {m : MachineData} (hi : Inv a s pt n m0 i m) :
-    Eventually (step1 Host.exe)
-      (fun st ↦ Goal a s pt n m0 k st ∨
-        (st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b7Offset) ∧ ∃ xs msg s1, Mid a s pt n m0 i xs msg s1 st.data))
-      ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b2Offset)⟩ := by
+    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmArm.Vm.TStateSumcheckRoundPoly.entryLabel)
+      (RoundPolyPre a s c e) (RoundPolyPost a s c e))
+    (hpre : GPre a s claim pt n m0) {i : Nat} {m : MachineData} (hi : Inv a s claim pt n m0 i m) :
+    Eventually (step1 Host.exe) (HeadGoal a s claim pt n m0 k i) ⟨m, Host.addrOf (k + b3Offset)⟩ := by
   have g := geo hpre
-  have hS := hpre.1.1
-  have hsz : pt.size = m0.regs.X6.toNat := hpre.2.1
-  have hk2 : b2.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b2Offset) := b2_in_code.trans hp.1 (by simp [b2])
-  have hk3 : b3.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b3Offset) := b3_in_code.trans hp.1 (by simp [b3])
-  have hk4 : b4.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b4Offset) := b4_in_code.trans hp.1 (by simp [b4])
-  have hl4 : Labels.label NativeRustcVmArm.Vm.SumcheckOfGkrStep.label_4 = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b4Offset) :=
-    hp.label (j := NativeRustcVmArm.Vm.SumcheckOfGkrStep.b4Offset) NativeRustcVmArm.Vm.SumcheckOfGkrStep.label_4_at
-  have hl5 : Labels.label NativeRustcVmArm.Vm.SumcheckOfGkrStep.label_5 = Host.addrOf (k + NativeRustcVmArm.Vm.SumcheckOfGkrStep.b5Offset) :=
-    hp.label (j := NativeRustcVmArm.Vm.SumcheckOfGkrStep.b5Offset) NativeRustcVmArm.Vm.SumcheckOfGkrStep.label_5_at
-  have hwf := Bus.wf_frame (F := 192) hS (by decide) hi.fr.kept
-  have hm : Match (Env.ofMachine m [(base m0 192, 192)]) frS m :=
+  have hS := g.ok.1
+  have hsz : pt.size = m0.regs.X5.toNat := hpre.1.2.1
+  have hk3 : b3.IsInfixAt Host.prog (k + b3Offset) := b3_in_code.trans hp.1 (by simp [b3])
+  have hk4 : b4.IsInfixAt Host.prog (k + b4Offset) := b4_in_code.trans hp.1 (by simp [b4])
+  have hk5 : b5.IsInfixAt Host.prog (k + b5Offset) := b5_in_code.trans hp.1 (by simp [b5])
+  have hl4 := hp.label (j := b5Offset) label_4_at
+  have hl5 := hp.label (j := b6Offset) label_5_at
+  have hwf := Bus.wf_frame (F := 256) hS (by decide) hi.fr.kept
+  have hm : Match (Env.ofMachine m [(base m0 256, 256)]) frS m :=
     Bus.match_frame hS (by decide) (by decide) hi.fr.sp
-  refine exec_then hk2 run_b2 hwf hm fun st2 hm2 hpc2 ↦ ?_
-  obtain ⟨hfr2, hd2⟩ := frBlock hi.fr hS (by decide) (by decide) hm2 rfl rfl (by decide)
-    (by decide)
-  have hsame2 : ∀ r, r = .X19 ∨ r = .X20 ∨ r = .X21 ∨ r = .X22 ∨ r = .X23 ∨ r = .X24 ∨
-      r = .X25 ∨ r = .X26 → st2.data.regs.getXReg r = m.regs.getXReg r := by
-    rintro r (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;>
-      exact UInt64.toBitVec_inj.mp ((hm2.regs _ _ rfl).trans rfl)
-  have hx2 : st2.data.regs.X2 = m.regs.X2 := UInt64.toBitVec_inj.mp ((hm2.regs .X2 _ rfl).trans rfl)
-  have hx3 : st2.data.regs.X3 = m.regs.X3 := UInt64.toBitVec_inj.mp ((hm2.regs .X3 _ rfl).trans rfl)
-  have hi2 : Inv a s pt n m0 i st2.data :=
-    regs_eq hsame2 hi hfr2 (by rw [hx2, hx3, hd2]; exact hi.run)
-  have hc : ((SBool.cmp CmpOp.ult RegWidth.W64 (.reg .X24) (.reg .X21)).not.eval
-      (Env.ofMachine m [(base m0 192, 192)])) = !(decide (i < pt.size)) := by
+  refine exec_then hk3 run_b3 hwf hm fun st2 hm2 hpc2 ↦ ?_
+  obtain ⟨hfr2, hd2⟩ := frBlock hi.fr hS (by decide) (by decide) hm2 rfl rfl (by decide) (by decide)
+  have hr2 : Regs pt n m0 i st2.data := hi.regs.transfer (keepRegs hm hm2 (by decide +kernel))
+  have hrun2 : RoundsG a s claim pt m0 st2.data.dmem i := by rw [hd2]; exact hi.run
+  have hc : ((SBool.cmp CmpOp.ult RegWidth.W64 (.reg .X27) (.reg .X21)).not.eval
+      (Env.ofMachine m [(base m0 256, 256)])) = !(decide (i < pt.size)) := by
     simp only [SBool.eval, CmpOp.apply, Sym.eval, Sym.low_W64]
-    show (!(BitVec.ult (m.regs.getXReg .X24).toBitVec (m.regs.getXReg .X21).toBitVec)) = _
-    rw [hi.x21, BitVec.ult]
+    show (!(BitVec.ult (m.regs.getXReg .X27).toBitVec (m.regs.getXReg .X21).toBitVec)) = _
+    rw [hi.regs.x21, BitVec.ult]
     congr 2
-    rw [show (m.regs.getXReg .X24).toBitVec.toNat = i from hi.x24, hsz]
+    rw [show (m.regs.getXReg .X27).toBitVec.toNat = i from hi.regs.x27, hsz]
     rfl
   simp only [PcOk] at hpc2
   rw [hc] at hpc2
-  by_cases hp' : i < pt.size
-  · simp only [hp', decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc2
-    -- `b3`: the coordinate into the frame.
-    have hpi := (pt_keep hpre hfr2).getElem (i := i) (by simpa using hp')
-    have hnwp : (ptG m0).toNat + 16 * pt.size ≤ 2 ^ 64 := hpre.2.2.2.1
-    have hst : Apart (ptG m0) (16 * pt.size) (stackBelow m0 sumcheckGkrStack)
-        sumcheckGkrStack := hpre.2.2.2.2.1
-    have hpoff : (ptG m0 + BitVec.ofNat 64 (16 * i)).toNat = (ptG m0).toNat + 16 * i :=
-      NativeRustcVm.toNat_add_ofNat (by omega)
-    have hrd : Readable m0 (ptG m0 + BitVec.ofNat 64 (16 * i)) 16 := by
-      refine ⟨fun j hj ↦ ?_, NativeRustcVm.NoWrap.sub hpre.2.2.2.1 (by omega)⟩
-      have := (NativeRustcVm.BytesAt.mapped hpre.2.2.1)
-      rw [NativeRustcVm.length_ewsBytes, Array.length_toList] at this
-      rw [NativeRustcVm.addr_add_add]; exact this _ (by omega)
-    have hos : OffStack m0 (ptG m0 + BitVec.ofNat 64 (16 * i)) 16 sumcheckGkrStack :=
-      NativeRustcVm.Apart.mono hst (by rw [hpoff]; omega) (by rw [hpoff]; omega)
-        (Nat.le_refl _) (Nat.le_refl _)
-    have hwf3 : (Env.ofMachine st2.data [(base m0 192, 192),
-        (ptG m0 + BitVec.ofNat 64 (16 * i), 16)]).WF :=
-      Bus.wf_frame2 hS (by decide) hfr2.kept hrd hos
-    have hm3 : Match (Env.ofMachine st2.data [(base m0 192, 192),
-        (ptG m0 + BitVec.ofNat 64 (16 * i), 16)]) ptS st2.data :=
-      match_ofMachine ⟨rfl, fun _ ↦ Bus.base_aligned hS (by decide) (by decide), rfl, nofun,
-          trivial⟩
-        (by simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_zero,
-              Option.map_some, Option.getD_some]; rw [hfr2.sp]; simp)
-        ⟨by
-          show (st2.data.regs.getXReg .X26).toBitVec = _
-          rw [hi2.x26]
-          simp only [Sym.eval, Env.base, Env.ofMachine, List.getElem?_cons_succ,
-            List.getElem?_cons_zero, Option.map_some, Option.getD_some]
-          rw [show (BitVec.ofInt 64 8) = BitVec.ofNat 64 8 from rfl, NativeRustcVm.addr_add_add],
-          trivial⟩ trivial trivial trivial
-    refine exec_at hk3 run_b3 hwf3 hpc2 hm3 fun st3 hm3' hpc3 ↦ ?_
-    have hm3A : Match (Env.ofMachine st2.data [(base m0 192, 192),
-        (ptG m0 + BitVec.ofNat 64 (16 * i), 16)]) (after b3 ptS) st3.data := by
-      rw [after_eq run_b3]; exact hm3'
-    have hW3 : ∀ w ∈ (after b3 ptS).mem, w.r = 0 ∧ w.off + w.n ≤ 192 ∧
-        ∀ p ∈ slotsG, w.off + w.n ≤ p.1 ∨ p.1 + 8 ≤ w.off := by
-      rw [after_eq run_b3]; decide +kernel
-    have hfr3 : FrG m0 n st3.data :=
-      Bus.Fr.block hfr2 g.hN (by decide) hm3A hwf3 (by rw [after_eq run_b3]) hW3
-        (by rw [after_eq run_b3]; decide +kernel) slotsG8
-    have hWr3 : ∀ q, Written (Env.ofMachine st2.data [(base m0 192, 192),
-        (ptG m0 + BitVec.ofNat 64 (16 * i), 16)]) (after b3 ptS) q →
-        InRange (stackBelow m0 sumcheckGkrStack) sumcheckGkrStack q := fun q hq ↦
-      g.ctx.inRange_frame (Written.inRange rfl
-        (base_noWrap (m0 := m0) (F := 192) (le_trans (by decide) g.hN))
-        (fun w hw ↦ ⟨(hW3 w hw).1, (hW3 w hw).2.1⟩) hq)
-    have hs3 := hm3A.sameOutside hwf3
-    have hsame3 : ∀ r, r = .X19 ∨ r = .X20 ∨ r = .X21 ∨ r = .X22 ∨ r = .X23 ∨ r = .X24 ∨
-        r = .X25 ∨ r = .X26 → st3.data.regs.getXReg r = st2.data.regs.getXReg r := by
-      have e : ∀ r, r = .X19 ∨ r = .X20 ∨ r = .X21 ∨ r = .X22 ∨ r = .X23 ∨ r = .X24 ∨
-          r = .X25 → st3.data.regs.getXReg r = st2.data.regs.getXReg r := by
-        rintro r (rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;>
-          exact UInt64.toBitVec_inj.mp ((hm3'.regs _ _ rfl).trans rfl)
-      rintro r (h | h | h | h | h | h | h | rfl)
-      · exact e r (.inl h)
-      · exact e r (.inr (.inl h))
-      · exact e r (.inr (.inr (.inl h)))
-      · exact e r (.inr (.inr (.inr (.inl h))))
-      · exact e r (.inr (.inr (.inr (.inr (.inl h)))))
-      · exact e r (.inr (.inr (.inr (.inr (.inr (.inl h))))))
-      · exact e r (.inr (.inr (.inr (.inr (.inr (.inr h))))))
-      apply UInt64.toBitVec_inj.mp
-      rw [hm3'.regs .X26 _ rfl, hi2.x26]
-      simp only [Sym.eval, Env.base, Env.ofMachine, List.getElem?_cons_succ,
-        List.getElem?_cons_zero, Option.map_some, Option.getD_some]
-      rw [show (BitVec.ofInt 64 8) = BitVec.ofNat 64 8 from rfl, NativeRustcVm.addr_add_add]
-    have hx2' : st3.data.regs.X2 = st2.data.regs.X2 :=
-      UInt64.toBitVec_inj.mp ((hm3'.regs .X2 _ rfl).trans rfl)
-    have hx3' : st3.data.regs.X3 = st2.data.regs.X3 :=
-      UInt64.toBitVec_inj.mp ((hm3'.regs .X3 _ rfl).trans rfl)
-    obtain ⟨xs, si, hrun, hsz', hxs, hts⟩ := hi2.run
-    have hi3 : Inv a s pt n m0 i st3.data := regs_eq hsame3 hi2 hfr3 (by
-      rw [hx2', hx3']
-      exact ⟨xs, si, hrun, hsz', g.sl_keep hs3 (fun q hq ↦ .inl (hWr3 q hq))
-        (by simp [hsz']; exact Nat.le_of_lt hi.lt) hxs,
-        g.t_keep hs3 (hm3A.kept hwf3) (fun q hq ↦ .inl (hWr3 q hq)) hts⟩)
-    have hv3 : NativeRustcVm.EWAt st3.data.dmem (base m0 192 + BitVec.ofNat 64 96) pt[i] := by
-      have hpi' := NativeRustcVm.ewAt_iff.1 hpi
-      have w0 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hm3' (r := 0) (o := 96) rfl
+  by_cases h : i < pt.size
+  · simp only [h, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc2
+    let p := ptG m0 + BitVec.ofNat 64 (24 * i)
+    have hpi : NativeRustcVm.EWAt st2.data.dmem p pt[i] :=
+      (pt_keep hpre hfr2).getElem (i := i) (by simpa using h)
+    obtain ⟨hpt, hnw, hst, -, -, -⟩ := hpre.1.2.2
+    change NoWrap (ptG m0) (24 * pt.size) at hnw
+    change Apart (ptG m0) (24 * pt.size) (stackBelow m0 sumcheckGkrStack) sumcheckGkrStack at hst
+    have hpoff : p.toNat = (ptG m0).toNat + 24 * i := by
+      unfold NoWrap at hnw
+      exact NativeRustcVm.toNat_add_ofNat (by omega)
+    have hrd : Readable m0 p 24 := by
+      have hmap := hpt.mapped
+      rw [Array.length_toList] at hmap
+      exact ⟨NativeRustcVm.Mapped.sub hmap (by omega), NativeRustcVm.NoWrap.sub hnw (by omega)⟩
+    have hap : OffStack m0 p 24 sumcheckGkrStack :=
+      NativeRustcVm.Apart.mono hst (by rw [hpoff]; omega) (by rw [hpoff]; omega) (le_refl _) (le_refl _)
+    let ep := Env.ofMachine st2.data [(base m0 256, 256), (p, 24)]
+    have hwfp : ep.WF := Bus.wf_frame2 hS (by decide) hfr2.kept hrd hap
+    have hmp : Match ep ptS st2.data := match_ofMachine
+      ⟨rfl, fun _ ↦ Bus.base_aligned hS (by decide) (by decide), rfl, nofun, trivial⟩
+      (by simp [Sym.eval, hfr2.sp])
+      ⟨by simpa [Sym.eval] using hr2.x22, by simpa [Sym.eval] using hr2.x28, trivial⟩
+      trivial trivial trivial
+    refine exec_at hk4 run_b4 hwfp hpc2 hmp fun st3 hm3 hpc3 ↦ ?_
+    have hfr3 : FrG m0 n st3.data := Bus.Fr.block hfr2 g.hN (by decide) hm3 hwfp rfl
+      (by decide +kernel) (by decide +kernel) slotsG8
+    have hw : ∀ q, Written ep (after b4 ptS) q → InRange (stackBelow m0 sumcheckGkrStack) sumcheckGkrStack q :=
+      fun q hq ↦ g.ctx.inRange_frame (Written.inRange (r := 0) rfl g.ctx.noWrap_fr
+        (by rw [after_eq run_b4]; decide +kernel) hq)
+    have hs3 := hm3.sameOutside hwfp
+    have hr3 : Regs pt n m0 i st3.data := hr2.transfer (keepRegs hmp hm3 (by decide +kernel))
+    obtain ⟨c, ⟨xs, si, hrun, hsz', hxs, hts⟩, hc⟩ := hrun2
+    have hi3 : Inv a s claim pt n m0 i st3.data := ⟨hfr3, hi.lt, hr3,
+      c, ⟨xs, si, hrun, hsz', g.sl_keep hs3 (fun q hq ↦ .inl (hw q hq))
+        (by simp [hsz']; have := hi.lt; omega) hxs,
+        g.t_keep hs3 (hm3.kept hwfp) (fun q hq ↦ .inl (hw q hq)) hts⟩,
+      g.claim_keep hs3 (fun q hq ↦ .inl (hw q hq)) hc⟩
+    have hv3 : NativeRustcVm.EWAt st3.data.dmem (base m0 256 + BitVec.ofNat 64 136) pt[i] := by
+      obtain ⟨h0, h1, h2⟩ := NativeRustcVm.ewAt_iff.1 hpi
+      have w0 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hm3 (r := 0) (o := 136) rfl
         (by decide) (v := .load 1 0 8) (by decide +kernel)
-      have w8 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hm3' (r := 0) (o := 104) rfl
+      have w8 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hm3 (r := 0) (o := 144) rfl
         (by decide) (v := .load 1 8 8) (by decide +kernel)
-      rw [NativeRustcVm.ewAt_iff, NativeRustcVm.addr_add_add]
-      refine ⟨?_, ?_⟩
+      have w16 := NativeRustcVmArm.Sumcheck.Match.wordAt_write hm3 (r := 0) (o := 152) rfl
+        (by decide) (v := .load 1 16 8) (by decide +kernel)
+      rw [NativeRustcVm.ewAt_iff]
+      simp only [NativeRustcVm.addr_add_add]
+      refine ⟨?_, ?_, ?_⟩
       · convert w0 using 1
         show pt[i].c0 = UInt64.ofBitVec (Env.load _ 1 0 8)
-        rw [NativeRustcVmArm.Sumcheck.load_word (by
-          rw [NativeRustcVm.addr_add_zero]; exact hpi'.1)]
-        rfl
+        rw [NativeRustcVmArm.Sumcheck.load_word (by rw [NativeRustcVm.addr_add_zero]; exact h0)]
       · convert w8 using 1
         show pt[i].c1 = UInt64.ofBitVec (Env.load _ 1 8 8)
-        rw [NativeRustcVmArm.Sumcheck.load_word (by exact hpi'.2)]
-        rfl
+        rw [NativeRustcVmArm.Sumcheck.load_word h1]
+      · convert w16 using 1
+        show pt[i].c2 = UInt64.ofBitVec (Env.load _ 1 16 8)
+        rw [NativeRustcVmArm.Sumcheck.load_word h2]
     have hx8 : st3.data.regs.X8 = if i < pt.size then 1 else 0 := by
-      simp only [hp', ↓reduceIte]; exact UInt64.toBitVec_inj.mp ((hm3'.regs .X8 _ rfl).trans rfl)
+      simp only [h, ↓reduceIte]; exact UInt64.toBitVec_inj.mp (hm3.regs .X8 _ rfl)
     obtain ⟨d3, pc3⟩ := st3
     simp only [PcOk] at hpc3
     rw [hl5] at hpc3
     subst hpc3
-    exact b5_spec hp hrp hpre hi3 hx8 fun _ ↦ hv3
-  · simp only [hp', decide_false, Bool.not_false, ↓reduceIte] at hpc2
+    exact read_round hp hrp hpre hi3 hx8 fun _ ↦ hv3
+  · simp only [h, decide_false, Bool.not_false, ↓reduceIte] at hpc2
     rw [hl4] at hpc2
-    have hwf4 := Bus.wf_frame (F := 192) hS (by decide) hfr2.kept
-    have hm4 : Match (Env.ofMachine st2.data [(base m0 192, 192)]) frS st2.data :=
+    have hwf2 := Bus.wf_frame (F := 256) hS (by decide) hfr2.kept
+    have hm2' : Match (Env.ofMachine st2.data [(base m0 256, 256)]) frS st2.data :=
       Bus.match_frame hS (by decide) (by decide) hfr2.sp
-    refine exec_at hk4 run_b4 hwf4 hpc2 hm4 fun st3 hm3 hpc3 ↦ ?_
-    obtain ⟨hfr3, hd3⟩ := frBlock hfr2 hS (by decide) (by decide) hm3 rfl rfl (by decide)
-      (by decide)
-    have hsame3 : ∀ r, r = .X19 ∨ r = .X20 ∨ r = .X21 ∨ r = .X22 ∨ r = .X23 ∨ r = .X24 ∨
-        r = .X25 ∨ r = .X26 → st3.data.regs.getXReg r = st2.data.regs.getXReg r := by
-      rintro r (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;>
-        exact UInt64.toBitVec_inj.mp ((hm3.regs _ _ rfl).trans rfl)
-    have hx2' : st3.data.regs.X2 = st2.data.regs.X2 :=
-      UInt64.toBitVec_inj.mp ((hm3.regs .X2 _ rfl).trans rfl)
-    have hx3' : st3.data.regs.X3 = st2.data.regs.X3 :=
-      UInt64.toBitVec_inj.mp ((hm3.regs .X3 _ rfl).trans rfl)
-    have hi3 : Inv a s pt n m0 i st3.data :=
-      regs_eq hsame3 hi2 hfr3 (by rw [hx2', hx3', hd3]; exact hi2.run)
+    refine exec_at hk5 run_b5 hwf2 hpc2 hm2' fun st3 hm3 hpc3 ↦ ?_
+    obtain ⟨hfr3, hd3⟩ := frBlock hfr2 hS (by decide) (by decide) hm3 rfl rfl (by decide) (by decide)
+    have hr3 : Regs pt n m0 i st3.data := hr2.transfer (keepRegs hm2' hm3 (by decide +kernel))
+    have hi3 : Inv a s claim pt n m0 i st3.data := ⟨hfr3, hi.lt, hr3, by rw [hd3]; exact hrun2⟩
     have hx8 : st3.data.regs.X8 = if i < pt.size then 1 else 0 := by
-      simp only [hp', ↓reduceIte]; exact UInt64.toBitVec_inj.mp ((hm3.regs .X8 _ rfl).trans rfl)
+      simp only [h, ↓reduceIte]; exact UInt64.toBitVec_inj.mp (hm3.regs .X8 _ rfl)
     obtain ⟨d3, pc3⟩ := st3
     simp only [PcOk] at hpc3
     subst hpc3
-    exact b5_spec hp hrp hpre hi3 hx8 fun h ↦ absurd h hp'
+    exact read_round hp hrp hpre hi3 hx8 fun hh ↦ absurd hh h
 
 end
 

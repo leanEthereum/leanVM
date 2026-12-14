@@ -1,887 +1,181 @@
 module
 
 public import NativeRustcVmX64.Ring.Target.Basic
+import Mathlib.Tactic.IntervalCases
 
-/-!
-# `ring_target`: the turns' templates' values (x86-64)
-
-`v<j>`: the values of the template `t<j>`'s variables, over the table `E` (generated from the
-assembly: each register and spill the limb of `E`'s entry it holds).
--/
-
+/-! The symbolic turns interpret only frame-relative pointers and three-word model values. -/
 namespace NativeRustcVmX64.Ring.Target
 
-open NativeRustcX64 NativeVm.Model
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript LeafFrame
+open NativeRustcVm.Transcript (off off_add off_zero)
+open NativeRustcVm (EWAt WordAt)
+open NativeVm.Model NativeRustcVm.Ring
 
 @[expose] public section
 
-def v4 (m0 : MachineData) (_E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(10, fA m0)]
+def limbBits (x : EW) (k : Nat) : BitVec 64 :=
+  match k with | 0 => x.c0.toBitVec | 1 => x.c1.toBitVec | _ => x.c2.toBitVec
 
-def v5 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 9)),
-    (7, c1 (E 9)),
-    (10, fA m0)]
+def vars (m0 : MachineData) (i : Nat) : BitVec 64 :=
+  if i = 0 then fA m0 else if i = 1 then outA m0 else limbBits (result m0 ((i - 2) / 3)) ((i - 2) % 3)
 
-def v6 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 27)),
-    (7, c1 (E 27)),
-    (8, c0 (E 9)),
-    (10, fA m0),
-    (12, c1 (E 9)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
+abbrev E (m0 m : MachineData) (ret : BitVec 64) : Env := frameEnv m0 m F [] (vars m0) ret
+abbrev EOut (m0 m : MachineData) : Env := frameEnv m0 m F [(outA m0, 24)] (vars m0) 0
 
-def v7 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 37)),
-    (7, c1 (E 37)),
-    (8, c0 (E 9)),
-    (10, fA m0),
-    (12, c1 (E 9)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
+def inputValue (m0 : MachineData) (j : Nat) :=
+  if j = 0 then gen else result m0 (if op j = .rotate then j - 4 else j - 1)
 
-def v8 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 10)),
-    (7, c1 (E 10)),
-    (8, c0 (E 9)),
-    (10, fA m0),
-    (12, c1 (E 9)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v9 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 26)),
-    (7, c1 (E 26)),
-    (8, c0 (E 10)),
-    (10, fA m0),
-    (12, c1 (E 10)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v10 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 36)),
-    (7, c1 (E 36)),
-    (8, c0 (E 10)),
-    (10, fA m0),
-    (12, c1 (E 10)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v11 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 11)),
-    (7, c1 (E 11)),
-    (8, c0 (E 10)),
-    (10, fA m0),
-    (12, c1 (E 10)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v12 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 25)),
-    (7, c1 (E 25)),
-    (8, c0 (E 11)),
-    (10, fA m0),
-    (12, c1 (E 11)),
-    (20, c0 (E 5)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v13 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 35)),
-    (7, c1 (E 35)),
-    (8, c0 (E 11)),
-    (10, fA m0),
-    (12, c1 (E 11)),
-    (20, c0 (E 5)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v14 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 12)),
-    (7, c1 (E 12)),
-    (8, c0 (E 11)),
-    (10, fA m0),
-    (12, c1 (E 11)),
-    (20, c0 (E 5)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v15 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 24)),
-    (7, c1 (E 24)),
-    (8, c0 (E 12)),
-    (10, fA m0),
-    (12, c1 (E 12)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v16 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 34)),
-    (7, c1 (E 34)),
-    (8, c0 (E 12)),
-    (10, fA m0),
-    (12, c1 (E 12)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v17 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 13)),
-    (7, c1 (E 13)),
-    (8, c0 (E 12)),
-    (10, fA m0),
-    (12, c1 (E 12)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v18 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 23)),
-    (7, c1 (E 23)),
-    (8, c0 (E 13)),
-    (10, fA m0),
-    (12, c1 (E 13)),
-    (17, c1 (E 3)),
-    (18, c0 (E 3)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v19 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 33)),
-    (7, c1 (E 33)),
-    (8, c0 (E 13)),
-    (10, fA m0),
-    (12, c1 (E 13)),
-    (17, c1 (E 3)),
-    (18, c0 (E 3)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v20 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 14)),
-    (7, c1 (E 14)),
-    (8, c0 (E 13)),
-    (10, fA m0),
-    (12, c1 (E 13)),
-    (17, c1 (E 3)),
-    (18, c0 (E 3)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v21 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 22)),
-    (7, c1 (E 22)),
-    (8, c0 (E 13)),
-    (9, c1 (E 14)),
-    (10, fA m0),
-    (12, c0 (E 14)),
-    (14, c1 (E 2)),
-    (15, c0 (E 2)),
-    (17, c1 (E 3)),
-    (18, c0 (E 3)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v22 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 32)),
-    (7, c1 (E 32)),
-    (8, c0 (E 13)),
-    (9, c1 (E 14)),
-    (10, fA m0),
-    (12, c0 (E 14)),
-    (14, c1 (E 2)),
-    (15, c0 (E 2)),
-    (17, c1 (E 3)),
-    (18, c0 (E 3)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v23 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 15)),
-    (7, c1 (E 15)),
-    (8, c0 (E 13)),
-    (9, c1 (E 14)),
-    (10, fA m0),
-    (12, c0 (E 14)),
-    (14, c1 (E 2)),
-    (15, c0 (E 2)),
-    (17, c1 (E 3)),
-    (18, c0 (E 3)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (21, c1 (E 32)),
-    (22, c0 (E 32)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v24 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 21)),
-    (7, c1 (E 21)),
-    (8, c1 (E 15)),
-    (9, c0 (E 1)),
-    (10, fA m0),
-    (11, c0 (E 15)),
-    (12, c0 (E 14)),
-    (14, c1 (E 2)),
-    (15, c0 (E 2)),
-    (16, c1 (E 1)),
-    (17, c1 (E 3)),
-    (18, c0 (E 3)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (21, c1 (E 32)),
-    (22, c0 (E 32)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v25 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 31)),
-    (7, c1 (E 31)),
-    (8, c1 (E 15)),
-    (9, c0 (E 1)),
-    (10, fA m0),
-    (11, c0 (E 15)),
-    (12, c0 (E 14)),
-    (14, c1 (E 2)),
-    (15, c0 (E 2)),
-    (16, c1 (E 1)),
-    (17, c1 (E 3)),
-    (18, c0 (E 3)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (21, c1 (E 32)),
-    (22, c0 (E 32)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v26 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 16)),
-    (7, c1 (E 16)),
-    (8, c1 (E 15)),
-    (9, c0 (E 1)),
-    (10, fA m0),
-    (11, c0 (E 15)),
-    (12, c1 (E 31)),
-    (13, c0 (E 31)),
-    (14, c1 (E 2)),
-    (15, c0 (E 2)),
-    (16, c1 (E 1)),
-    (17, c1 (E 3)),
-    (18, c0 (E 3)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (21, c1 (E 32)),
-    (22, c0 (E 32)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v27 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 41)),
-    (7, c1 (E 41)),
-    (8, c1 (E 15)),
-    (9, c0 (E 1)),
-    (10, fA m0),
-    (11, c0 (E 15)),
-    (12, c1 (E 31)),
-    (13, c0 (E 31)),
-    (14, c1 (E 2)),
-    (15, c0 (E 2)),
-    (16, c1 (E 1)),
-    (17, c1 (E 3)),
-    (18, c0 (E 3)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (21, c1 (E 32)),
-    (22, c0 (E 32)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (26, c1 (E 16)),
-    (27, c0 (E 16)),
-    (28, c1 (E 0)),
-    (29, c0 (E 0)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v28 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 42)),
-    (7, c1 (E 42)),
-    (8, c1 (E 15)),
-    (9, c0 (E 1)),
-    (10, fA m0),
-    (11, c0 (E 15)),
-    (12, c1 (E 31)),
-    (13, c0 (E 31)),
-    (14, c1 (E 2)),
-    (15, c0 (E 2)),
-    (16, c0 (E 41)),
-    (17, c1 (E 3)),
-    (18, c0 (E 3)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (21, c1 (E 32)),
-    (22, c0 (E 32)),
-    (23, c1 (E 41)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (26, c1 (E 16)),
-    (27, c0 (E 16)),
-    (28, c1 (E 0)),
-    (29, c0 (E 0)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v29 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 43)),
-    (7, c1 (E 43)),
-    (8, c1 (E 15)),
-    (9, c0 (E 1)),
-    (10, fA m0),
-    (11, c0 (E 15)),
-    (12, c1 (E 31)),
-    (13, c0 (E 31)),
-    (14, c1 (E 42)),
-    (15, c0 (E 42)),
-    (16, c0 (E 41)),
-    (17, c1 (E 3)),
-    (18, c0 (E 3)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (21, c1 (E 32)),
-    (22, c0 (E 32)),
-    (23, c1 (E 41)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (26, c1 (E 16)),
-    (27, c0 (E 16)),
-    (28, c1 (E 0)),
-    (29, c0 (E 0)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v30 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 44)),
-    (7, c1 (E 44)),
-    (8, c1 (E 15)),
-    (9, c0 (E 1)),
-    (10, fA m0),
-    (11, c0 (E 15)),
-    (12, c1 (E 31)),
-    (13, c0 (E 31)),
-    (14, c1 (E 42)),
-    (15, c0 (E 42)),
-    (16, c0 (E 41)),
-    (17, c1 (E 43)),
-    (18, c0 (E 43)),
-    (19, c0 (E 4)),
-    (20, c0 (E 5)),
-    (21, c1 (E 32)),
-    (22, c0 (E 32)),
-    (23, c1 (E 41)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (26, c1 (E 16)),
-    (27, c0 (E 16)),
-    (28, c1 (E 0)),
-    (29, c0 (E 0)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v31 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 45)),
-    (7, c1 (E 45)),
-    (8, c1 (E 15)),
-    (9, c0 (E 1)),
-    (10, fA m0),
-    (11, c1 (E 44)),
-    (12, c1 (E 31)),
-    (13, c0 (E 31)),
-    (14, c1 (E 42)),
-    (15, c0 (E 42)),
-    (16, c0 (E 41)),
-    (17, c1 (E 43)),
-    (18, c0 (E 43)),
-    (19, c0 (E 44)),
-    (20, c0 (E 5)),
-    (21, c1 (E 32)),
-    (22, c0 (E 32)),
-    (23, c1 (E 41)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (26, c1 (E 16)),
-    (27, c0 (E 16)),
-    (28, c1 (E 0)),
-    (29, c0 (E 0)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v32 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 46)),
-    (7, c1 (E 46)),
-    (8, c1 (E 15)),
-    (9, c0 (E 1)),
-    (10, fA m0),
-    (11, c1 (E 44)),
-    (12, c1 (E 45)),
-    (13, c0 (E 31)),
-    (14, c1 (E 42)),
-    (15, c0 (E 42)),
-    (16, c0 (E 41)),
-    (17, c1 (E 43)),
-    (18, c0 (E 43)),
-    (19, c0 (E 44)),
-    (20, c0 (E 45)),
-    (21, c1 (E 32)),
-    (22, c0 (E 32)),
-    (23, c1 (E 41)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (26, c1 (E 16)),
-    (27, c0 (E 16)),
-    (28, c1 (E 0)),
-    (29, c0 (E 0)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v33 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 47)),
-    (7, c1 (E 47)),
-    (8, c1 (E 46)),
-    (9, c0 (E 46)),
-    (10, fA m0),
-    (11, c1 (E 44)),
-    (12, c1 (E 45)),
-    (13, c0 (E 31)),
-    (14, c1 (E 42)),
-    (15, c0 (E 42)),
-    (16, c0 (E 41)),
-    (17, c1 (E 43)),
-    (18, c0 (E 43)),
-    (19, c0 (E 44)),
-    (20, c0 (E 45)),
-    (21, c1 (E 32)),
-    (22, c0 (E 32)),
-    (23, c1 (E 41)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (26, c1 (E 16)),
-    (27, c0 (E 16)),
-    (28, c1 (E 0)),
-    (29, c0 (E 0)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v34 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 20)),
-    (7, c1 (E 20)),
-    (8, c1 (E 46)),
-    (9, c0 (E 46)),
-    (10, ((((((c0 (E 47) ^^^ c0 (E 46)) ^^^ c0 (E 45)) ^^^ c0 (E 44)) ^^^ c0 (E 43)) ^^^ c0 (E 42)) ^^^ c0 (E 41))),
-    (11, c1 (E 44)),
-    (12, c1 (E 45)),
-    (13, ((((((c1 (E 47) ^^^ c1 (E 46)) ^^^ c1 (E 45)) ^^^ c1 (E 44)) ^^^ c1 (E 43)) ^^^ c1 (E 42)) ^^^ c1 (E 41))),
-    (14, c1 (E 42)),
-    (15, c0 (E 42)),
-    (16, c0 (E 41)),
-    (17, c1 (E 43)),
-    (18, c0 (E 43)),
-    (19, c0 (E 44)),
-    (20, c0 (E 45)),
-    (21, c1 (E 32)),
-    (22, c0 (E 32)),
-    (23, c1 (E 41)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (26, c1 (E 16)),
-    (27, c0 (E 16)),
-    (28, c1 (E 0)),
-    (29, c0 (E 0)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v35 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 30)),
-    (7, c1 (E 30)),
-    (8, c1 (E 46)),
-    (9, c0 (E 46)),
-    (10, ((((((c0 (E 47) ^^^ c0 (E 46)) ^^^ c0 (E 45)) ^^^ c0 (E 44)) ^^^ c0 (E 43)) ^^^ c0 (E 42)) ^^^ c0 (E 41))),
-    (11, c1 (E 44)),
-    (12, c1 (E 45)),
-    (13, ((((((c1 (E 47) ^^^ c1 (E 46)) ^^^ c1 (E 45)) ^^^ c1 (E 44)) ^^^ c1 (E 43)) ^^^ c1 (E 42)) ^^^ c1 (E 41))),
-    (14, c1 (E 42)),
-    (15, c0 (E 42)),
-    (16, c0 (E 41)),
-    (17, c1 (E 43)),
-    (18, c0 (E 43)),
-    (19, c0 (E 44)),
-    (20, c0 (E 45)),
-    (21, c1 (E 32)),
-    (22, c0 (E 32)),
-    (23, c1 (E 41)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (26, c1 (E 16)),
-    (27, c0 (E 16)),
-    (28, c1 (E 0)),
-    (29, c0 (E 0)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
-
-def v36 (m0 : MachineData) (E : Nat → EW) : Nat → BitVec 64 :=
-  upd (pv0 m0) [(6, c0 (E 40)),
-    (7, c1 (E 40)),
-    (8, c1 (E 46)),
-    (9, c0 (E 46)),
-    (10, ((((((c0 (E 47) ^^^ c0 (E 46)) ^^^ c0 (E 45)) ^^^ c0 (E 44)) ^^^ c0 (E 43)) ^^^ c0 (E 42)) ^^^ c0 (E 41))),
-    (11, c1 (E 44)),
-    (12, c1 (E 45)),
-    (13, ((((((c1 (E 47) ^^^ c1 (E 46)) ^^^ c1 (E 45)) ^^^ c1 (E 44)) ^^^ c1 (E 43)) ^^^ c1 (E 42)) ^^^ c1 (E 41))),
-    (14, c1 (E 42)),
-    (15, c0 (E 42)),
-    (16, c0 (E 41)),
-    (17, c1 (E 43)),
-    (18, c0 (E 43)),
-    (19, c0 (E 44)),
-    (20, c0 (E 45)),
-    (21, c1 (E 32)),
-    (22, c0 (E 32)),
-    (23, c1 (E 41)),
-    (24, c1 (E 33)),
-    (25, c0 (E 33)),
-    (26, c1 (E 16)),
-    (27, c0 (E 16)),
-    (28, c1 (E 0)),
-    (29, c0 (E 0)),
-    (30, c1 (E 34)),
-    (31, c0 (E 34)),
-    (32, c1 (E 4)),
-    (33, c1 (E 35)),
-    (34, c0 (E 35)),
-    (35, c1 (E 5)),
-    (36, c1 (E 36)),
-    (37, c0 (E 36)),
-    (38, c1 (E 6)),
-    (39, c0 (E 6)),
-    (40, c1 (E 37)),
-    (41, c0 (E 37)),
-    (42, c1 (E 7)),
-    (43, c0 (E 7))]
+def accum (m0 : MachineData) : Nat → EW
+  | 0 => result m0 3
+  | j + 1 => accum m0 j + result m0 (mulIndex (j + 1))
 
 end
 
+public section
+
+variable [Labels] {m0 m m' : MachineData} {ret : BitVec 64} {rest : List (BitVec 64 × Nat)}
+
+abbrev EnvV (m0 m : MachineData) (rest : List (BitVec 64 × Nat)) (ret : BitVec 64) : Env :=
+  frameEnv m0 m F rest (vars m0) ret
+
+/-- The modeled symbols are independent of temporary machine registers and the return address. -/
+lemma stable_eval (u : Sym) (h : stableExpr u = true) {rs' : List (BitVec 64 × Nat)} {ret' : BitVec 64} :
+    u.eval (EnvV m0 m rest ret) = u.eval (EnvV m0 m' rs' ret') := by
+  cases u with
+  | var | lit => rfl
+  | ptr r o => cases r with | zero => rfl | succ r => cases h
+  | bin op w a b =>
+    obtain ⟨ha, hb⟩ := Bool.and_eq_true_iff.mp h
+    exact congrArg₂ (op.apply w) (stable_eval a ha) (stable_eval b hb)
+  | _ => cases h
+termination_by sizeOf u
+
+lemma value_eval (j k : Nat) (hk : k < 3) : (value j k).eval (EnvV m0 m rest ret) = limbBits (result m0 j) k := by
+  change vars m0 (2 + 3*j + k) = _
+  unfold vars
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), show (2 + 3*j + k - 2) / 3 = j by omega,
+    show (2 + 3*j + k - 2) % 3 = k by omega]
+
+lemma limb_eval (j k : Nat) (hk : k < 3) : (limb j k).eval (EnvV m0 m rest ret) = limbBits (inputValue m0 j) k := by
+  by_cases hj : j = 0
+  · subst j
+    interval_cases k <;> rfl
+  · simp only [limb, inputValue, hj, ite_false, value_eval _ _ hk]
+
+omit [Labels] in
+lemma limb_xor (x y : EW) (k : Nat) (hk : k < 3) :
+    limbBits (x + y) k = limbBits x k ^^^ limbBits y k := by
+  interval_cases k <;> exact UInt64.toBitVec_xor _ _
+
+lemma accum_eval (j k : Nat) (hk : k < 3) :
+    (accSym k j).eval (EnvV m0 m rest ret) = limbBits (accum m0 j) k := by
+  induction j with
+  | zero => exact value_eval 3 k hk
+  | succ j ih =>
+    simp only [accSym, Sym.eval, BinOp.apply, low_W64, ext_W64, accum, ih,
+      value_eval _ _ hk, limb_xor _ _ _ hk]
+
+omit [Labels] in
+lemma acc_final (m0 : MachineData) : accum m0 7 = ringTarget (ss m0) (fs m0) (gs m0) := sum_eq m0
+
+omit [Labels] in
+lemma finCoeff (j : Nat) : p j < 8 := by dsimp [p]; omega
+
+lemma ptr_eval (j : Nat) : (Sym.ptr 0 (j : Int)).eval (EnvV m0 m rest ret) = loc m0 j := by
+  change fb m0 + BitVec.ofInt 64 (j : Int) = _
+  rw [BitVec.ofInt_natCast]
+
+lemma fPtr_eval (j : Nat) (hop : op j = .multiply) : (argI j).eval (EnvV m0 m rest ret) = off (fA m0) (24 * p j) := by
+  unfold argI
+  rw [hop]
+  by_cases hj : p j = 0
+  · simp only [hj, ite_true, Nat.mul_zero, off_zero]
+    rfl
+  · simp only [hj, ite_false, Sym.eval, BinOp.apply, low_W64, ext_W64]
+    rfl
+
+omit [Labels] in
+/-- A symbolic write located by the executor's newest-write lookup. -/
+lemma foundWrite {ws : List Write} {r i k : Nat} {s : Sym} (he : findWrite r i ws = some (s, k)) :
+    ∃ w ∈ ws, w.r = r ∧ w.off ≤ i ∧ i < w.off + w.n ∧ w.v = s ∧ i - w.off = k := by
+  induction ws with
+  | nil => cases he
+  | cons w ws ih =>
+    rw [findWrite_cons] at he
+    split at he
+    · rename_i h
+      cases he
+      exact ⟨w, .head _, h.1, h.2.1, h.2.2, rfl, rfl⟩
+    · obtain ⟨w', hw', hs⟩ := ih he
+      exact ⟨w', .tail _ hw', hs⟩
+
+omit [Labels] in
+lemma notFound {ws : List Write} {r i : Nat} (he : findWrite r i ws = none) (w : Write) (hw : w ∈ ws) :
+    ¬ (w.r = r ∧ w.off ≤ i ∧ i < w.off + w.n) := by
+  induction ws with
+  | nil => cases hw
+  | cons v ws ih =>
+    rw [findWrite_cons] at he
+    split at he
+    · cases he
+    · rename_i h
+      rcases List.mem_cons.mp hw with rfl | hw
+      · exact h
+      · exact ih he hw
+
+omit [Labels] in
+lemma noWrites {ws : List Write} {r i : Nat} (he : ∀ w ∈ ws, ¬ (w.r = r ∧ w.off ≤ i ∧ i < w.off + w.n)) :
+    findWrite r i ws = none := by
+  induction ws with
+  | nil => rfl
+  | cons w ws ih => rw [findWrite_cons, ite_eq_right (he w (.head _)), ih (fun w hw ↦ he w (.tail _ hw))]
+
+omit [Labels] in
+/-- The complete bytes of an established word also specify the executor's memory byte. -/
+lemma wordByte {o i : Nat} {w : BitVec 64} (h : WordAt m.dmem (loc m0 o) (UInt64.ofBitVec w))
+    (hle : o ≤ i) (hi : i < o + 8) : m.dmem.get? (loc m0 i) = some (byteOf w (i - o)) := by
+  have hi' : i - o < 8 := by omega
+  have hb := h (i - o) (by rw [NativeRustcVm.length_wordBytes]; exact hi')
+  rw [NativeRustcVm.addr_add] at hb
+  change m.dmem.get? (loc m0 (o + (i - o))) = _ at hb
+  rw [show o + (i - o) = i by omega] at hb
+  simpa only [Hasher.wordBytes_ofBitVec, List.getElem_map, List.getElem_range] using hb
+
+/-- Start or resume a template built with `init`, with some exact words supplied. -/
+lemma template_match {known : List (Reg64 × Sym)} {ws : List Write}
+    (hreg : ∀ r s, (init [1720] known).reg r = some s → reg m r = s.eval (E m0 m ret))
+    (hword : ∀ i < 1720, ∀ s k, findWrite 0 i ws = some (s, k) →
+      m.dmem.get? (loc m0 i) = some (byteOf (s.eval (E m0 m ret)) k)) :
+    Match (E m0 m ret) { init [1720] known with mem := ws } m := by
+  have hb : Match (E m0 m ret) (init [1720] []) m := match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial trivial
+  refine ⟨hreg, hb.flags, hb.regions, ?_, hb.labels, hb.bounds, hb.aliases, hb.outside, hb.known, hb.roRegions⟩
+  intro r b n he i hi
+  cases r with
+  | zero =>
+    cases he
+    unfold memByte
+    cases hf : findWrite 0 i ws with
+    | none => rfl
+    | some u => exact hword i hi u.1 u.2 hf
+  | succ r => simp at he
+
+omit [Labels] in
+lemma template_reg (A : SState) (j : Nat) (r : Reg64) :
+    (nextTemplate j A).reg r = some (if r = .rsp then .ptr 0 8 else keptReg A r) := by
+  cases r <;> rfl
+
+lemma startMatch (h : Ctx m0 8 m) (hf : reg m .rbp = fA m0) (hw : OutAt m0 m) :
+    Match (E m0 m ret) turnStart m := by
+  refine template_match ?_ ?_
+  · intro r s hs
+    cases r <;> cases hs <;> first | exact hf | exact h.frame.rsp_eval | rfl
+  · intro i hi s k he
+    rw [findWrite_cons] at he
+    split at he
+    · rename_i hey
+      cases he
+      exact wordByte hw hey.2.1 hey.2.2
+    · cases he
+
+end
 end NativeRustcVmX64.Ring.Target

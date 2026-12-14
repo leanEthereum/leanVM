@@ -1,91 +1,168 @@
 module
 
-public import NativeRustcVmX64.Whir.SampleQueries.Basic
-
-/-!
-# `sample_queries` on x86-64: the return, the outer loop's end
-
-`fin`: from `NativeRustcVmX64.Vm.SampleQueries.label_12` (`b6`, AL `1`, then `b19`) with the model's positions in the
-buffer and its state in the `TState` (`Done`), the postcondition. `b9_step`: after a challenge's
-positions (`AtB9`), back at the outer loop's head (`Outer`) or, after the last challenge, `fin`.
--/
+public import NativeRustcVmX64.Whir.SampleQueries.Steps
+public import NativeRustcVmX64.Whir.SampleQueries.Exit
 
 namespace NativeRustcVmX64.Whir.SampleQueries
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Whir
-open NativeRustcVmX64.Vm.SampleQueries
+open NativeRustcVmX64.Whir NativeRustcVmX64.Vm.SampleQueries
 open NativeRustcVmX64.Transcript (Frame frameEnv)
-open NativeRustcVmX64.Arrays (pc_cond)
-open NativeRustcVm (BufWordsAt WordsAt WordAt)
-
-@[expose] public section
-
-/-- **The end**: the model's positions `qs` in the buffer, its state `s'` in the `TState`. -/
-structure Done [Labels] (a : NativeRustcVm.Region) (s0 : TState) (m0 : MachineData) (qs : List UInt64)
-    (s' : TState) (st : MachineData) : Prop where
-  ctx : Ctx m0 st
-  ts : TStateAt st.dmem (tA m0) a s'
-  buf : BufWordsAt st.dmem (oA m0) queryCap qs
-  model : auxP (dep m0) (cnt m0) (cnt m0) s0 = (qs.toArray, s')
-
-end
 
 public section
 
-variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s0 : TState} {m0 : MachineData} {qs : List UInt64}
-  {s' : TState}
+variable [Host] {k : Nat} {m : MachineData} {a : NativeRustcVm.Region} {s0 : TState}
 
-theorem inf (hp : Placed code k) {b : List Directive} {j : Nat} (hb : b.IsInfixAt code j)
-    (hne : b ≠ []) : b.IsInfixAt Host.prog (k + j) :=
-  hb.trans hp.1 hne
+private abbrev env (m d : MachineData) := frameEnv m d 144 []
 
-/-- Continue from a state at `pc`. -/
-theorem at_pc {R : MachineState → Prop} {pc : Int64} {d : MachineData}
-    (h : Eventually (step1 Host.exe) R ⟨d, pc⟩) {s : MachineState} (hd : s.data = d)
-    (hpc : s.pc = pc) : Eventually (step1 Host.exe) R s := by
-  obtain ⟨d', pc'⟩ := s
-  simp only at hd hpc
-  subst hd hpc
-  exact h
+theorem noWrites (h : SampleQueriesPre a s0 m) {d d' : MachineData} {S : SState}
+    (hb : Body m d) (hwf : (frameEnv m d 144 []).WF) (hm : Match (frameEnv m d 144 []) S d')
+    (hmid : Transcript.MidOk 144 8 slots S = true) (hmem : S.mem = []) : Body m d' ∧ d'.dmem = d.dmem :=
+  ⟨hb.block (context h) hwf hm hmid slots_le (fun q hw ↦ by
+    obtain ⟨w, hw, _⟩ := hw; rw [hmem] at hw; cases hw), hm.dmem_eq hwf hmem⟩
 
-/-- The postcondition from the end's state with AL `1`, back at the return address. -/
-theorem post_of (h : SampleQueriesPre a s0 m0) {st : MachineData} (hd : Done a s0 m0 qs s' st)
-    {st' : MachineData} (hdm : st'.dmem = st.dmem) (hal : (reg st' .rax).toNat % 256 = 1)
-    (hs : Saved m0 st') : SampleQueriesPost a s0 m0 st' := by
-  have _ := h
-  refine ⟨hal, ⟨qs.toArray, s', ?_, hdm ▸ hd.buf, hdm ▸ hd.ts⟩, fun q hq ↦ ?_, hs⟩
-  · rw [sampleQueries_run, hd.model]
-  · rw [hdm]
-    refine hd.ctx.same q fun ho ↦ hq ?_
-    rcases ho with ho | ho | ho
-    · exact .inl ⟨_, List.mem_cons_self .., ho⟩
-    · exact .inl ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), ho⟩
-    · exact .inr ho
+omit [Host] in
+private theorem uinj {n m : Nat} (hn : n < 2 ^ 64) (hm : m < 2 ^ 64) : u n = u m ↔ n = m := by
+  constructor
+  · intro h
+    have hh := congrArg BitVec.toNat h
+    change n % 2 ^ 64 = m % 2 ^ 64 at hh
+    rwa [Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt hm] at hh
+  · intro h; rw [h]
 
-/-- **The return** from `NativeRustcVmX64.Vm.SampleQueries.label_12`: AL `1`, `b19`. -/
-theorem fin (hp : Placed code k) (h : SampleQueriesPre a s0 m0) {st : MachineData}
-    (hd : Done a s0 m0 qs s' st) :
-    Eventually (step1 Host.exe) (Post a s0 m0) ⟨st, Host.addrOf (k + NativeRustcVmX64.Vm.SampleQueries.b6Offset)⟩ := by
-  have hwf := mid_wf (vars := fun _ ↦ 0) (ret := 0) h hd.ctx.fr.kept
-  refine exec_then (inf hp b6_in_code (by simp [b6])) run_b6 hwf (by intro l h; cases h)
-    (mid_match hd.ctx.fr) fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hmid, hmem, hax, hk⟩ := after_eq run_b6 ▸ ok_b6
-  have hc1 := hd.ctx.block h hm1 (L := 0) (by omega) hmid (wr0_nil hmem 0) (kept_spec hk (by simp))
-  have hd1 : st1.data.dmem = st.dmem := hm1.dmem_eq hwf hmem
-  simp only [PcOk] at hpc1
-  have hwf1 := mid_wf (vars := fun _ ↦ 0) (ret := 0) h hc1.fr.kept
-  refine exec_at (inf hp b19_in_code (by simp [b19])) run_b19 hwf1 (by intro l h; cases h)
-    (hpc1.trans (hp.label NativeRustcVmX64.Vm.SampleQueries.label_13_at)) (mid_match hc1.fr) fun st2 hm2 hpc2 ↦ .done _ ?_
-  obtain ⟨he, hmem2, hk2⟩ := after_eq run_b19 ▸ ok_b19
-  obtain ⟨hsv, hrsp⟩ := Frame.epilogue hc1.fr hwf1 hm2 he
-  have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq hwf1 hmem2
-  refine ⟨?_, hrsp, post_of h hd (hd2.trans hd1) ?_ hsv⟩
-  · simp only [PcOk] at hpc2
-    rw [hpc2]
-    exact hc1.fr.load_ret (pre_S h) N_ge
-  · rw [show reg st2.data .rax = reg st1.data .rax from reg_kept hm2 (kept_spec hk2 (by simp)),
-      show reg st1.data .rax = _ from hm1.regs .rax _ hax]
-    exact al_one _
+omit [Host] in
+private theorem uinc (j : Nat) : u j + 1#64 = u (j + 1) := (BitVec.ofNat_add ..).symm
+
+omit [Host] in
+private theorem usub {r n : Nat} (hn : n ≤ r) : u r - u n = u (r - n) := by
+  have he : u r = u (r - n) + u n := by
+    rw [← BitVec.ofNat_add, Nat.sub_add_cancel hn]
+  rw [he]
+  bv_omega
+
+/-- The nonzero-chunk latch restores the outer loop's registers and accounts for every
+word appended by the inner loop; the fallthrough jumps to success at the fuel limit. -/
+theorem advanceChunk (hp : Placed code k) (h : SampleQueriesPre a s0 m)
+    {st : MachineState} {j r : Nat} {s : TState} {qs : List UInt64}
+    (hh : Inner m a j r s qs (nOf m r) st.data) (hj : j < count m) (hr : r ≠ 0)
+    (htot : qs.length + r = count m) (hmodel : ModelAt m s0 j r s qs)
+    (hpc : st.pc = Host.addrOf (k + b12Offset)) :
+    Eventually (step1 Host.exe) (fun d ↦
+      d.pc = (if j + 1 = count m then Labels.label label_14 else Labels.label label_4) ∧
+      Outer m a s0 (j + 1) (r - nOf m r) (sq s).2
+        (qs ++ (chunk (depth m) (sq s).1 (nOf m r)).toList) d.data) st := by
+  have hc := hh.ch
+  have hwf : (env m st.data).WF := (context h).wf0 hc.body.fr.kept
+  have hjl : (env m st.data).load 0 16 8 = u j := Transcript.load_ofMachine rfl hc.locJ
+  have hrl : (env m st.data).load 0 24 8 = u r := Transcript.load_ofMachine rfl hc.locRem
+  have hpl : (env m st.data).load 0 32 8 = u (per m) := Transcript.load_ofMachine rfl hc.locPer
+  have htl : (env m st.data).load 0 40 8 = transcript m := Transcript.load_ofMachine rfl hc.locT
+  have hfl : (env m st.data).load 0 48 8 = u (count m) := Transcript.load_ofMachine rfl hc.locFuel
+  have hnl : (env m st.data).load 0 56 8 = u (nOf m r) := Transcript.load_ofMachine rfl hh.locN
+  have hcnt : count m ≤ 226 := count_le h
+  have hn : nOf m r ≤ r := Nat.min_le_right ..
+  let qs' := qs ++ (chunk (depth m) (sq s).1 (nOf m r)).toList
+  have hlen : qs'.length = qs.length + nOf m r := by simp [qs', chunk_size]
+  refine exec_at (Transcript.infix_of b12_in_code (by decide) hp) run_b12 hwf (fun _ hl ↦ nomatch hl)
+    hpc hc.body.mid fun d hm hpc' ↦ ?_
+  rw [← after_eq run_b12] at hm
+  obtain ⟨hb, hd⟩ := noWrites h hc.body hwf hm (by decide) (by decide)
+  have vrcx : reg d.data .rcx = u (r - nOf m r) := by
+    have he := hm.regs .rcx (.bin .sub .W64 (.load 0 24 8) (.load 0 56 8)) (by decide)
+    change reg d.data .rcx = (env m st.data).load 0 24 8 - (env m st.data).load 0 56 8 at he
+    rw [he, hrl, hnl, usub hn]
+  have vrax : reg d.data .rax = u (j + 1) := by
+    have he := hm.regs .rax (.bin .add .W64 (.load 0 16 8) (.lit 1)) (by decide)
+    change reg d.data .rax = (env m st.data).load 0 16 8 + 1#64 at he
+    rw [he, hjl, uinc]
+  have vr14 : reg d.data .r14 = u qs'.length := by
+    have he := hm.regs .r14 (.bin .sub .W64 (.reg .r14) (.lit 1)) (by decide)
+    change reg d.data .r14 = reg st.data .r14 - 1#64 at he
+    rw [he, hh.index, ← uinc, hlen]
+    bv_omega
+  have hh' : Outer m a s0 (j + 1) (r - nOf m r) (sq s).2 qs' d.data := by
+    refine ⟨hb, ⟨(hm.regs _ (.reg .rbx) (by decide)).trans hc.out,
+      (hm.regs _ (.reg .r15) (by decide)).trans hc.dep,
+      (hm.regs _ (.load 0 32 8) (by decide)).trans hpl,
+      (hm.regs _ (.load 0 48 8) (by decide)).trans hfl,
+      (hm.regs _ (.load 0 40 8) (by decide)).trans htl,
+      hd.symm ▸ hc.locPer, hd.symm ▸ hc.locT, hd.symm ▸ hc.locFuel⟩,
+      vrax, vrcx, vr14, by omega, by omega, hd.symm ▸ hc.ts, ?_, auxP_next hmodel hj hr⟩
+    rw [hd]
+    simpa only [chunk_take_all] using hh.buf
+  change d.pc = (if !((env m st.data).load 0 16 8 + 1#64 == (env m st.data).load 0 48 8) then
+    Labels.label label_4 else Host.addrOf (k + b12Offset + b12.length)) at hpc'
+  rw [hjl, hfl, uinc] at hpc'
+  have he := uinj (n := j + 1) (m := count m) (by omega) (by omega)
+  by_cases hj' : j + 1 = count m
+  · have hfall : d.pc = Host.addrOf (k + b13Offset) := by
+      simpa only [hj', beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ite_false,
+        Nat.add_assoc, b12_next] using hpc'
+    have hwf' : (env m d.data).WF := (context h).wf0 hb.fr.kept
+    refine exec_at (Transcript.infix_of b13_in_code (by decide) hp) run_b13 hwf' (fun _ hl ↦ nomatch hl)
+      hfall hb.mid fun e hm' hpe ↦ .done _ ?_
+    rw [← after_eq run_b13] at hm'
+    obtain ⟨hbe, hde⟩ := noWrites h hb hwf' hm' (by decide) (by decide)
+    have keep : ∀ t ∈ [Reg64.rbx, .r15, .rbp, .r12, .r13, .rax, .rcx, .r14], reg e.data t = reg d.data t :=
+      fun t ht ↦ hm'.regs _ _ (kept_spec (by decide) ht)
+    have hpe' : e.pc = Labels.label label_14 := hpe
+    exact ⟨by simpa only [hj', ite_true] using hpe', ⟨hbe,
+      ⟨(keep .rbx (by simp)).trans hh'.static.out, (keep .r15 (by simp)).trans hh'.static.dep,
+        (keep .rbp (by simp)).trans hh'.static.regPer, (keep .r12 (by simp)).trans hh'.static.fuel,
+        (keep .r13 (by simp)).trans hh'.static.ts, hde.symm ▸ hh'.static.locPer,
+        hde.symm ▸ hh'.static.locT, hde.symm ▸ hh'.static.locFuel⟩,
+      (keep .rax (by simp)).trans hh'.idx, (keep .rcx (by simp)).trans hh'.rem,
+      (keep .r14 (by simp)).trans hh'.len, hh'.fuel, hh'.total, hde.symm ▸ hh'.ts,
+      hde.symm ▸ hh'.buf, hh'.model⟩⟩
+  · exact .done _ ⟨by simpa only [hj', ite_false, Bool.not_eq_true', beq_eq_false_iff_ne,
+      ne_eq, he, hj', not_false_eq_true, ite_true] using hpc', hh'⟩
+
+/-- The zero-chunk latch consumes the squeeze and one unit of fuel, but leaves the
+query buffer and positional remainder unchanged. -/
+theorem advanceEmpty (hp : Placed code k) (h : SampleQueriesPre a s0 m)
+    {st : MachineState} {j r : Nat} {s : TState} {qs : List UInt64}
+    (hh : EmptyChunk m a j r s qs st.data) (hj : j < count m) (hr : r ≠ 0) (hz : per m = 0)
+    (htot : qs.length + r = count m) (hmodel : ModelAt m s0 j r s qs)
+    (hpc : st.pc = Labels.label label_10) :
+    Eventually (step1 Host.exe) (fun d ↦
+      d.pc = (if j + 1 = count m then Labels.label label_14 else Labels.label label_4) ∧
+      Outer m a s0 (j + 1) r (sq s).2 qs d.data) st := by
+  have hc := hh.challenge
+  have hwf : (env m st.data).WF := (context h).wf0 hc.body.fr.kept
+  have hjl : (env m st.data).load 0 16 8 = u j := Transcript.load_ofMachine rfl hc.locJ
+  have hnl : (env m st.data).load 0 56 8 = 0#64 := Transcript.load_ofMachine rfl hh.n
+  have hcnt : count m ≤ 226 := count_le h
+  refine exec_at (Transcript.infix_of b15_in_code (by decide) hp) run_b15 hwf (fun _ hl ↦ nomatch hl)
+    (hpc.trans (hp.label label_10_at)) hc.body.mid fun d hm hpc' ↦ .done _ ?_
+  rw [← after_eq run_b15] at hm
+  obtain ⟨hb, hd⟩ := noWrites h hc.body hwf hm (by decide) (by decide)
+  have vrcx : reg d.data .rcx = u r := by
+    have he := hm.regs .rcx (.bin .sub .W64 (.reg .rcx) (.load 0 56 8)) (by decide)
+    change reg d.data .rcx = reg st.data .rcx - (env m st.data).load 0 56 8 at he
+    rw [he, hnl, BitVec.sub_zero, hh.rem]
+  have vrax : reg d.data .rax = u (j + 1) := by
+    have he := hm.regs .rax (.bin .add .W64 (.load 0 16 8) (.lit 1)) (by decide)
+    change reg d.data .rax = (env m st.data).load 0 16 8 + 1#64 at he
+    rw [he, hjl, uinc]
+  refine ⟨?_, ⟨hb, ⟨(hm.regs _ (.reg .rbx) (by decide)).trans hc.out,
+      (hm.regs _ (.reg .r15) (by decide)).trans hc.dep,
+      (hm.regs _ (.reg .rbp) (by decide)).trans hh.rbp,
+      (hm.regs _ (.reg .r12) (by decide)).trans hh.r12,
+      (hm.regs _ (.reg .r13) (by decide)).trans hh.r13,
+      hd.symm ▸ hc.locPer, hd.symm ▸ hc.locT, hd.symm ▸ hc.locFuel⟩,
+    vrax, vrcx, (hm.regs _ (.reg .r14) (by decide)).trans hh.r14, by omega, htot,
+    hd.symm ▸ hc.ts, hd.symm ▸ hh.buf, ?_⟩⟩
+  · change d.pc = (if !((env m st.data).load 0 16 8 + 1#64 == reg st.data .r12) then
+      Labels.label label_4 else Host.addrOf (k + b15Offset + b15.length)) at hpc'
+    have he := uinj (n := j + 1) (m := count m) (by omega) (by omega)
+    have hlabel : Labels.label label_14 = Host.addrOf (k + b16Offset) := hp.label label_14_at
+    rw [hjl, hh.r12, uinc, Nat.add_assoc, b15_next, ← hlabel] at hpc'
+    by_cases hj' : j + 1 = count m
+    · simpa only [hj', beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ite_false, ite_true] using hpc'
+    · simpa only [hj', ite_false, Bool.not_eq_true', beq_eq_false_iff_ne,
+        ne_eq, he, hj', not_false_eq_true, ite_true] using hpc'
+  · unfold ModelAt at hmodel ⊢
+    rw [hmodel, show count m - j = count m - (j + 1) + 1 by omega, auxP_big hz _ _ _ hr]
 
 end
 

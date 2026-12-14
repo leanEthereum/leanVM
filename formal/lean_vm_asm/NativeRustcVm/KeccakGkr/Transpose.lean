@@ -34,9 +34,9 @@ end
 public section
 
 theorem zero_add_ew (x : EW) : (0 : EW) + x = x := by
-  obtain ⟨a, b⟩ := x
-  show EW.mk ((0 : UInt64) ^^^ a) ((0 : UInt64) ^^^ b) = _
-  congr 1 <;> apply UInt64.toBitVec_inj.mp <;> simp
+  obtain ⟨a, b, c⟩ := x
+  change EW.mk (0 ^^^ a) (0 ^^^ b) (0 ^^^ c) = _
+  simp
 
 theorem sumE_five (f : Nat → EW) :
     sumE ((Array.range 5).map f) = f 0 + f 1 + f 2 + f 3 + f 4 := by

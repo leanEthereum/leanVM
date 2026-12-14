@@ -1,9 +1,8 @@
 module
 
-public import NativeRustcVmArm.KeccakGkr.SlotWeights.Zero
 public import NativeRustcVmArm.KeccakGkr.SlotWeights.SegB
 
-/-! Machine correctness of the v6 lane-major `slot_weights` opening row. -/
+/-! Machine correctness of the lane-major `slot_weights` opening row. -/
 
 namespace NativeRustcVmArm.KeccakGkr.SlotWeights
 
@@ -19,7 +18,7 @@ private theorem epilogue (hp : Placed code k) (h : Context m0 segment weights sl
     (p : Lane m0 m (eqKernel segment) weights slots 25) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ SlotWeightsPost segment weights slots m0 st.data)
       ⟨m, Host.addrOf (k + b13Offset)⟩ := by
-  let env := Env.ofMachine m [(fb m0, 208)]
+  let env := Env.ofMachine m [(fb m0, 368)]
   have fw : env.WF := Bus.wf_frame h.stack frame_le p.frame.kept
   have mm : Match env bodyS m := Bus.match_frame h.stack frame_le rfl p.frame.sp
   refine exec_then (b13_in_code.trans hp.1 (by simp [b13])) e13 fw mm fun st hm pc ↦ .done _ ?_
@@ -27,14 +26,14 @@ private theorem epilogue (hp : Placed code k) (h : Context m0 segment weights sl
   have hd : st.data.dmem = m.dmem := hm.dmem_eq fw rfl
   refine ⟨?_, ?_, ?_, ?_, sv⟩
   · simpa only [PcOk, rt] using pc
-  · have w8 := p.words (8, 1) (by simp [locals])
+  · have w8 := p.fixed.words (8, 1) (by simp [locals])
     have ht : env.load 0 8 8 = 1#64 := load_word w8
     apply UInt64.toBitVec_inj.mp
     change (st.data.regs.getXReg .X0).toBitVec = 1#64
     rw [hm.regs .X0 _ rfl]
     sym_simp
     rw [ht]
-    rfl
+    decide
   · rw [hd]
     apply ElemsAt.ewsAt
     intro i hi
@@ -54,13 +53,13 @@ private theorem epilogue (hp : Placed code k) (h : Context m0 segment weights sl
       · right
         rw [NativeRustcVm.inAny_cons_iff]
         left
-        rw [NativeRustcVm.region_holds_iff (show NativeRustcVm.NoWrap (rowA m0) 1024 from (row_ok h).2)]
+        rw [NativeRustcVm.region_holds_iff (show NativeRustcVm.NoWrap (rowA m0) 1536 from (row_ok h).2)]
         exact (Sym.inRange_iff (row_ok h).2).mp ho)
 
 /-- `slot_weights` returns the exact opening row, modifying only that row and its own stack. -/
 theorem slotWeights_spec (hp : Placed code k)
     (heq : Spec (label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
-    (hmul : Spec (label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
+    (hmul : Mul) (hmemcpy : Copy)
     (segment weights slots : Array EW) :
     Spec (label NativeRustcVmArm.Vm.SlotWeights.entryLabel)
       (SlotWeightsPre segment weights slots) (SlotWeightsPost segment weights slots) := by
@@ -71,7 +70,8 @@ theorem slotWeights_spec (hp : Placed code k)
   rw [entry]
   refine (prologue hp h heq).bind fun s1 ⟨pc1, p1⟩ ↦ ?_
   refine at_pc pc1 ((initializeRow hp h p1).bind fun s2 ⟨pc2, p2⟩ ↦ ?_)
-  refine at_pc pc2 ((lane_loop hp h hmul 25 0 s2.data (by decide) rfl p2).bind fun s3 ⟨pc3, p3⟩ ↦ ?_)
+  have hsz : (eqKernel segment).size = 2 := by rw [NativeVm.Math.Keccak.eqKernel_size, h.segSize]; rfl
+  refine at_pc pc2 ((lanes hp h hmul hmemcpy hsz 25 0 rfl (by decide) p2).bind fun s3 ⟨pc3, p3⟩ ↦ ?_)
   exact at_pc pc3 (epilogue hp h p3)
 
 end

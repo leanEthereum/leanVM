@@ -1,6 +1,7 @@
 module
 
 public import NativeVm.Model.RingSwitch
+import NativeRustcVm.Transcript.Loop
 
 /-!
 # Ring switching's functions, as the Rust computes them
@@ -40,15 +41,15 @@ end
 
 public section
 
-theorem EW.add_def (x y : EW) : x + y = ⟨x.c0 ^^^ y.c0, x.c1 ^^^ y.c1⟩ := rfl
+theorem EW.add_def (x y : EW) : x + y = ⟨x.c0 ^^^ y.c0, x.c1 ^^^ y.c1, x.c2 ^^^ y.c2⟩ := rfl
 
 theorem EW.zero_add' (x : EW) : (0 : EW) + x = x := by
   rw [EW.add_def]
-  show (⟨0 ^^^ x.c0, 0 ^^^ x.c1⟩ : EW) = x
+  show (⟨0 ^^^ x.c0, 0 ^^^ x.c1, 0 ^^^ x.c2⟩ : EW) = x
   simp
 
 theorem EW.add_comm' (x y : EW) : x + y = y + x := by
-  rw [EW.add_def, EW.add_def, UInt64.xor_comm x.c0, UInt64.xor_comm x.c1]
+  rw [EW.add_def, EW.add_def, UInt64.xor_comm x.c0, UInt64.xor_comm x.c1, UInt64.xor_comm x.c2]
 
 theorem EW.add_assoc' (x y z : EW) : x + y + z = x + (y + z) := by
   simp only [EW.add_def, UInt64.xor_assoc]
@@ -112,19 +113,22 @@ theorem ringCoefficients_size (f : List EW) (g : Array EW) :
     (ringCoefficients f.toArray g).size = g.size * f.length := by
   rw [← rcAt_length, rcAt_size1 f g _ (le_refl _)]
 
-/-- **`ringSwitch` when the grind fails.** -/
-theorem ringSwitch_none {point s : Array EW} {t : TState}
-    (h : (grind LeanVM.Parameters.Whir.batchGrindingBits).run t = none) :
-    (ringSwitch point s).run t = none := by
-  simp [ringSwitch, StateT.run_bind, h]
-
-/-- **`ringSwitch` when the grind succeeds**: the challenges' first `8` are `f`, the rest `g`. -/
-theorem ringSwitch_some {point s xs : Array EW} {t t1 t2 : TState}
-    (h1 : (grind LeanVM.Parameters.Whir.batchGrindingBits).run t = some ((), t1))
-    (h2 : (sampleChallenges 16).run t1 = some (xs, t2)) :
-    (ringSwitch point s).run t = some ((ringTarget s (xs.extract 0 8) (xs.extract 8 xs.size),
-      point, ringCoefficients (xs.extract 0 8) (xs.extract 8 xs.size)), t2) := by
-  simp [ringSwitch, StateT.run_bind, h1, h2, LeanVM.Protocol.Verifier.ringMapWidth]
+/-- The two consecutive buffers of eight samples implement the model's single 16-sample read. -/
+theorem ringSwitch_some {s f g : Array EW} {t t1 t2 : TState}
+    (h1 : (sampleChallenges 8).run t = some (f, t1))
+    (h2 : (sampleChallenges 8).run t1 = some (g, t2)) :
+    (ringSwitch s).run t = some ((ringTarget s f g, ringCoefficients f g), t2) := by
+  rw [Transcript.sampleChallenges_eq] at h1 h2
+  have hf := Transcript.pushes_size h1
+  have hs := Transcript.pushes_append (n := 8) (k := 8) h1 h2
+  rw [← Transcript.sampleChallenges_eq] at hs
+  have hleft : (f ++ g).extract 0 8 = f := by
+    rw [← hf, Array.extract_append_left, Array.extract_size]
+  have hright : (f ++ g).extract 8 (f ++ g).size = g := by
+    rw [← hf, Array.size_append, Array.extract_append_right, Array.extract_size]
+  have hw : LeanVM.Protocol.Verifier.ringMapWidth = 8 := rfl
+  simp only [ringSwitch, StateT.run_bind, hs, Option.bind_eq_bind, Option.bind_some,
+    StateT.run_pure, Option.pure_def, hw, hleft, hright]
 
 end
 

@@ -2,72 +2,14 @@ module
 
 public import NativeRustcVmArm.Spec.Whir
 public import NativeRustcVmArm.Transcript.Callee
-public import NativeRustcVm.Whir.Fold
 
-/-!
-# What `fold_rounds`, `next_level` and `final_level` share
-
-The model: `foldRounds` one round more (`foldRounds_succ`), rejecting from a rejected round on
-(`foldRounds_none_of`), a round's `α` pushed (`foldRound_alphas`). The calls from a frame of a
-function holding WHIR's areas: the read-only data for a callee (`rodataAt_callee`), an output in
-the frame apart from it (`rodataApart_frame`), a caller's output for the callee (`OutOk.callee`).
--/
+/-! Read-only regions and outputs across calls from a WHIR frame. -/
 
 namespace NativeRustcVmArm.Whir
 
-open NativeRustcArm NativeVm.Model NativeRustcVm.Transcript NativeRustcVmArm.Transcript
-open NativeRustcVm.Whir
+open NativeRustcArm NativeRustcVm.Transcript NativeRustcVmArm.Transcript
 
 public section
-
-/-! ## The model -/
-
-theorem foldRounds_zero (w : WhirStateW) (s : TState) :
-    (foldRounds 0 w).run s = some ((w, #[]), s) := rfl
-
-theorem foldRounds_succ (n : Nat) (w : WhirStateW) (s : TState) :
-    (foldRounds (n + 1) w).run s = ((foldRounds n w).run s).bind fun p ↦
-      ((foldRound p.1.1).run p.2).map fun q ↦ ((q.1.1, p.1.2.push q.1.2), q.2) := by
-  unfold foldRounds
-  rw [List.range_succ, List.foldlM_append, StateT.run_bind]
-  show Option.bind _ _ = Option.bind _ _
-  congr 1
-  funext p
-  rcases hm : (foldRound p.1.1).run p.2 with _ | ⟨⟨w', r⟩, s'⟩ <;>
-    simp [List.foldlM_cons, List.foldlM_nil, hm]
-
-theorem foldRounds_none_of {i : Nat} {w w' : WhirStateW} {rs : Array FoldRoundW} {s s' : TState}
-    (h : (foldRounds i w).run s = some ((w', rs), s')) (hm : (foldRound w').run s' = none) :
-    ∀ n, i < n → (foldRounds n w).run s = none := by
-  intro n hn
-  induction n with
-  | zero => omega
-  | succ n ih =>
-    rw [foldRounds_succ]
-    rcases Nat.lt_succ_iff_lt_or_eq.mp hn with hlt | heq
-    · rw [ih hlt]; rfl
-    · subst heq
-      rw [h]
-      show ((foldRound w').run s').map _ = none
-      rw [hm]; rfl
-
-theorem foldRounds_some {i : Nat} {w w' w'' : WhirStateW} {rs : Array FoldRoundW} {r : FoldRoundW}
-    {s s' s'' : TState} (h : (foldRounds i w).run s = some ((w', rs), s'))
-    (hm : (foldRound w').run s' = some ((w'', r), s'')) :
-    (foldRounds (i + 1) w).run s = some ((w'', rs.push r), s'') := by
-  rw [foldRounds_succ, h]
-  show ((foldRound w').run s').map _ = _
-  rw [hm]; rfl
-
-theorem foldRound_alphas {w w' : WhirStateW} {r : FoldRoundW} {s s' : TState}
-    (h : (foldRound w).run s = some ((w', r), s')) : w'.alphas.size = w.alphas.size + 1 := by
-  rw [foldRound_run] at h
-  simp only [Option.bind_eq_some_iff] at h
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, h⟩ := h
-  cases h
-  simp [foldW]
-
-/-! ## Calls -/
 
 variable [Labels]
 

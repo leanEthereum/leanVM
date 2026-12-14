@@ -1,287 +1,245 @@
 module
 
 public import NativeRustcVmX64.Whir.EachRowOfFinalLevel.Exec
-public import NativeRustcVmX64.Whir.EachRowOfFinalLevel.Frame
 public import NativeRustcVmX64.Whir.EachRowOfFinalLevel.Model
-public import NativeRustcVmX64.Code.Vm.EachRowOfFinalLevel.Names
+public import NativeRustcVmX64.Transcript.Glue
+public import NativeRustcVm.Tables.Same
 
-/-!
-# `each_row` with `final_level`'s closure: frame, invariant, exit (x86-64)
-
-The 2416 bytes below the entry's RSP (`fb`, region 0's base; the body's `X(%rsp)` is region 0's
-`X + 8`): `[8]` the queries' end, `[16]` the table's pairs' address, `[24]` the index, `[32]` the
-rounds' address, `[40]` the `Rows`' address (`Low`); `novel_eval`'s result at 48, the table's
-`Option` and then the lanes from 72, the `What`s at 1096, the table's count at 1352 and its pairs
-from 1360 (`Low`), the leaf at 1856, the pushes from 2368 (`slots`), the return address at 2416,
-the stack arguments at 2424, 2432, 2440. The calls change the frame's `[48, 1352)` and the leaf's
-`[1856, 2368)`. The loop's invariant at `NativeRustcVmX64.Vm.EachRowOfFinalLevel.label_3`
-(`Inv j`): queries `0 … j - 1` checked (`leafOk`), R15 query `j`'s address, R13 the table's
-count, RBX the leaf. The exit (`exit_true`, `exit_false`) returns the outcome in AL.
--/
+/-! Frame layout, saved inputs, and the common call/branch frames. -/
 
 namespace NativeRustcVmX64.Whir.EachRowOfFinalLevel
 
-open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Whir NativeRustcVm.Transcript
+open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Transcript
 open NativeRustcVmX64.Vm.EachRowOfFinalLevel
-open NativeRustcVm (WordAt WordsAt EWAt EWsAt BufWordsAt Region)
+open NativeRustcVm (WordAt WordsAt EWAt EWsAt Region)
+
+set_option linter.concreteInstances false
 
 @[expose] public section
 
-/-- The pushed registers' slots. -/
-def slots : List (Nat × Reg64) :=
-  [(2368, .rbx), (2376, .r12), (2384, .r13), (2392, .r14), (2400, .r15), (2408, .rbp)]
+abbrev fb (m0 : MachineData) := stackBelow m0 F
+abbrev loc (m0 : MachineData) (o : Nat) := off (fb m0) o
+abbrev FR (m0 : MachineData) (o : Nat) (m : MachineData) := EachRow.Fr m0 F N slots (fun _ ↦ False) o m
+abbrev EnvF (m0 m : MachineData) (rs : List (BitVec 64 × Nat)) (ret : BitVec 64) := EachRow.envE m0 m F 0 rs (fun _ ↦ 0) ret
+abbrev qsOf (m0 : MachineData) := (eachRowArgs m0).1
+abbrev alphasOf (m0 : MachineData) := (eachRowArgs m0).2
+abbrev foldedOf (m0 : MachineData) := slice m0 (rowEnv m0 1) (rowEnv m0 2)
+abbrev okOf (rows : RowsW) (mu : Nat) (m0 : MachineData) :=
+  EachRow.leafOk (reg m0 .rdi).toNat mu (alphasOf m0) (foldedOf m0) rows
+abbrev qBytes (j : Nat) := BitVec.ofNat 64 (8 * j)
+abbrev saved (m0 : MachineData) (d : DataMem) (o : Nat) (v : BitVec 64) := WordAt d (loc m0 o) (UInt64.ofBitVec v)
 
-/-- The frame's base. -/
-abbrev fb (m0 : MachineData) : BitVec 64 := stackBelow m0 2416
+abbrev entryWords (m0 : MachineData) : List (Nat × BitVec 64) :=
+  [(48, reg m0 .rdi), (56, reg m0 .r8), (64, reg m0 .r9), (72, reg m0 .rsi), (80, reg m0 .rcx)]
 
-/-- Between the prologue and the epilogue, RSP at offset `o`. -/
-abbrev FR (m0 : MachineData) (o : Nat) (m : MachineData) : Prop :=
-  EachRow.Fr m0 2416 eachRowFinalStack slots (fun _ ↦ False) o m
+abbrev closureWords (m0 : MachineData) : List (Nat × BitVec 64) :=
+  [(8, qBytes (reg m0 .rdx).toNat), (16, rowEnv m0 2), (24, off (rowEnv m0 0) 8),
+    (32, rowEnv m0 1), (40, rowEnv m0 0)]
 
-/-- The queries. -/
-abbrev qsOf (m0 : MachineData) : Array UInt64 := (eachRowArgs m0).1
+abbrev FrameWords (m0 : MachineData) (d : DataMem) (xs : List (Nat × BitVec 64)) :=
+  ∀ p ∈ xs, saved m0 d p.1 p.2
 
-/-- The folded scalars. -/
-abbrev foldedOf (m0 : MachineData) : Array EW := slice m0 (stackArg m0 1) (stackArg m0 2)
+abbrev Low (m0 : MachineData) (d : DataMem) := FrameWords m0 d (closureWords m0 ++ entryWords m0)
 
-/-- Query `q`'s check. -/
-abbrev okOf (rows : RowsW) (m0 : MachineData) (q : UInt64) : Bool :=
-  EachRow.leafOk (reg m0 .rdi).toNat (reg m0 .r8).toNat (eachRowArgs m0).2 (foldedOf m0) rows q
-
-/-- The table `subspace_table` computes. -/
-abbrev tableOf (m0 : MachineData) : Array (UInt64 × UInt64) := subspaceTable (reg m0 .r8).toNat
-
-/-- The queries' end. -/
-abbrev qEnd (m0 : MachineData) : BitVec 64 :=
-  reg m0 .rsi + BitVec.ofNat 64 (8 * (reg m0 .rdx).toNat)
-
-/-- **The frame's locals** kept by the loop. -/
-structure Low (m0 : MachineData) (d : DataMem) : Prop where
-  w8 : WordAt d (fb m0 + BitVec.ofNat 64 8) (UInt64.ofBitVec (qEnd m0))
-  w16 : WordAt d (fb m0 + BitVec.ofNat 64 16) (UInt64.ofBitVec (fb m0 + BitVec.ofNat 64 1360))
-  w24 : WordAt d (fb m0 + BitVec.ofNat 64 24) (UInt64.ofBitVec (reg m0 .rdi))
-  w32 : WordAt d (fb m0 + BitVec.ofNat 64 32) (UInt64.ofBitVec (reg m0 .r9))
-  w40 : WordAt d (fb m0 + BitVec.ofNat 64 40) (UInt64.ofBitVec (reg m0 .rcx))
-  tab : BufPairsAt d (fb m0 + BitVec.ofNat 64 1352) rootCap (tableOf m0).toList
-
-/-- **The loop's invariant** at `NativeRustcVmX64.Vm.EachRowOfFinalLevel.label_3`, before query
-`j`. -/
-structure Inv (rows : RowsW) (m0 : MachineData) (j : Nat) (m : MachineData) : Prop where
+structure Iter (rows : RowsW) (mu : Nat) (m0 : MachineData) (j : Nat) (m : MachineData) : Prop where
   fr : FR m0 8 m
   low : Low m0 m.dmem
-  hj : j < (qsOf m0).size
-  ok : ∀ i (h : i < (qsOf m0).size), i < j → okOf rows m0 (qsOf m0)[i] = true
-  r15 : reg m .r15 = reg m0 .rsi + BitVec.ofNat 64 (8 * j)
-  r13 : reg m .r13 = BitVec.ofNat 64 (tableOf m0).size
-  rbx : reg m .rbx = fb m0 + BitVec.ofNat 64 1856
+  bound : j ≤ (qsOf m0).size
+  checked : ∀ i (h : i < (qsOf m0).size), i < j → okOf rows mu m0 (qsOf m0)[i] = true
+  rax : reg m .rax = qBytes j
+  r15 : reg m .r15 = loc m0 1936
 
-/-- The end: back at the caller with the contract's postcondition. -/
-def Done (rows : RowsW) (m0 : MachineData) (st : MachineState) : Prop :=
-  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ EachRowFinalPost rows m0 st.data
+abbrev Done (rows : RowsW) (mu : Nat) (m0 : MachineData) (st : MachineState) :=
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ EachRowFinalPost rows mu m0 st.data
 
 end
 
 public section
 
-theorem stack_eq : eachRowFinalStack = 3568 := rfl
+variable {a : Region} {q : BitVec 64} {rows : RowsW} {mu : Nat} {m0 m d : MachineData}
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 2416 := by decide
+theorem qs_size : (qsOf m0).size = (reg m0 .rdx).toNat := by simp [qsOf, eachRowArgs, wordSlice]
 
-theorem slots_cs : ∀ r, calleeSaved r = true → ∃ p ∈ slots, p.2 = r := by
-  intro r hr
-  cases r <;> simp_all [calleeSaved, slots]
+variable [Labels]
 
-variable {a : Region} {q : BitVec 64} {rows : RowsW} {m0 : MachineData}
+theorem lay (h : EachRowFinalPre a q rows mu m0) : EachRow.Lay m0 F A N :=
+  ⟨h.1.1, by decide, by decide, h.1.2.1.1, h.1.2.1.2⟩
 
-section Pre
+theorem pre_rows (h : EachRowFinalPre a q rows mu m0) : RowsAt m0.dmem (reg m0 .rcx) a q rows := h.1.2.2.1
+theorem pre_rin (h : EachRowFinalPre a q rows mu m0) : WhirIn m0 (reg m0 .rcx) rowsBytes N := h.1.2.2.2.1
+theorem pre_ain (h : EachRowFinalPre a q rows mu m0) : WhirIn m0 a.addr a.size N := h.1.2.2.2.2.1
+theorem pre_qin (h : EachRowFinalPre a q rows mu m0) : WhirIn m0 q (8 * queryCap) N := h.1.2.2.2.2.2.1
+theorem pre_sin (h : EachRowFinalPre a q rows mu m0) : WhirIn m0 (reg m0 .rsi) (8 * (reg m0 .rdx).toNat) N :=
+  h.1.2.2.2.2.2.2.1
+theorem pre_alphas (h : EachRowFinalPre a q rows mu m0) : SliceOk m0 (reg m0 .r8) (reg m0 .r9) N :=
+  h.1.2.2.2.2.2.2.2.2.1
+theorem pre_alpha_cap (h : EachRowFinalPre a q rows mu m0) : (reg m0 .r9).toNat ≤ NativeRustcVm.Whir.roundCap :=
+  h.1.2.2.2.2.2.2.2.1
+theorem pre_closure (h : EachRowFinalPre a q rows mu m0) : WhirIn m0 (stackArg m0 0) 24 N :=
+  h.1.2.2.2.2.2.2.2.2.2
+theorem pre_table (h : EachRowFinalPre a q rows mu m0) : WhirIn m0 (rowEnv m0 0) NativeRustcVm.Whir.tableBytes N :=
+  h.2.2.2.1
+theorem pre_folded (h : EachRowFinalPre a q rows mu m0) : SliceOk m0 (rowEnv m0 1) (rowEnv m0 2) N :=
+  h.2.2.2.2.2.1
 
-variable [Labels] (hpre : EachRowFinalPre a q rows m0)
-include hpre
+abbrev AllInputs (a : Region) (q : BitVec 64) (m0 : MachineData) := eachRowInputs a q m0 ++
+  [(rowEnv m0 0, NativeRustcVm.Whir.tableBytes), (rowEnv m0 1, 24 * (rowEnv m0 2).toNat)]
 
-theorem pre_rows : RowsAt m0.dmem (reg m0 .rcx) a q rows := hpre.1.2.2.1
-theorem pre_rin : WhirIn m0 (reg m0 .rcx) rowsBytes eachRowFinalStack := hpre.1.2.2.2.1
-theorem pre_ain : WhirIn m0 a.addr a.size eachRowFinalStack := hpre.1.2.2.2.2.1
-theorem pre_qin : WhirIn m0 q (8 * queryCap) eachRowFinalStack := hpre.1.2.2.2.2.2.1
-theorem pre_sin : WhirIn m0 (reg m0 .rsi) (8 * (reg m0 .rdx).toNat) eachRowFinalStack :=
-  hpre.1.2.2.2.2.2.2.1
-theorem pre_mu : (reg m0 .r8).toNat ≤ stackCap := hpre.1.2.2.2.2.2.2.2.1
-theorem pre_nr : (stackArg m0 0).toNat ≤ roundCap := hpre.1.2.2.2.2.2.2.2.2.1
-theorem pre_r9 : WhirIn m0 (reg m0 .r9) (roundBytes * (stackArg m0 0).toNat) eachRowFinalStack :=
-  hpre.1.2.2.2.2.2.2.2.2.2
+theorem pre_got (h : EachRowFinalPre a q rows mu m0) : GotAt m0 N (AllInputs a q m0) ["memcpy", "memset"] :=
+  h.2.2.2.2.2.2
 
-/-- The layout. -/
-theorem lay : EachRow.Lay m0 2416 24 eachRowFinalStack :=
-  ⟨hpre.1.1, by decide, by decide, hpre.1.2.1.1, hpre.1.2.1.2⟩
+theorem got_nw (h : EachRowFinalPre a q rows mu m0) : ∀ p ∈ AllInputs a q m0, NoWrap p.1 p.2 := by
+  intro p hp
+  simp only [AllInputs, eachRowInputs, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact (pre_rin h).1.2
+  · exact (pre_ain h).1.2
+  · exact (pre_qin h).1.2
+  · exact (pre_sin h).1.2
+  · exact (pre_alphas h).1.2
+  · have hh := (lay h).top
+    unfold NoWrap
+    have e : (rspOf m0 + 8#64).toNat = (rspOf m0).toNat + 8 := toNat_add_ofNat _ _ (by change _ + 8 + 8 ≤ _ at hh; omega)
+    rw [e]; exact hh
+  · exact (pre_closure h).1.2
+  · exact (pre_table h).1.2
+  · exact (pre_folded h).1.2
 
-/-- The loader's protected inputs do not wrap. -/
-theorem got_nw :
-    ∀ x ∈ [(reg m0 .rcx, rowsBytes), (a.addr, a.size), (q, 8 * queryCap),
-      (reg m0 .rsi, 8 * (reg m0 .rdx).toNat),
-      (reg m0 .r9, roundBytes * (stackArg m0 0).toNat),
-      (stackArg m0 1, 16 * (stackArg m0 2).toNat), (rspOf m0 + 8#64, 24)],
-      NoWrap x.1 x.2 := by
-  have ht := (lay hpre).top
-  intro x hx
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact (pre_rin hpre).1.2
-  · exact (pre_ain hpre).1.2
-  · exact (pre_qin hpre).1.2
-  · exact (pre_sin hpre).1.2
-  · exact (pre_r9 hpre).1.2
-  · exact hpre.2.2.1.1.2
-  · unfold NoWrap
-    rw [toNat_add_ofNat _ _ (by omega)]
-    omega
+abbrev Scratch (m0 : MachineData) := EachRow.Hit m0 F N 88 2448
 
-end Pre
+omit [Labels] in
+/-- The spill words are all below the scratch buffers. -/
+theorem Low.keep {d d' : DataMem} (hl : EachRow.Lay m0 F A N) (hs : SameOutside d d' (Scratch m0))
+    (hp : Low m0 d) : Low m0 d' := by
+  intro p hp'
+  have he : 8 ≤ p.1 ∧ p.1 + 8 ≤ 88 := by
+    simp only [closureWords, entryWords, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp'
+    rcases hp' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+  exact EachRow.keep_frame hl (lo := 88) (hi := 2448) (by decide) (by decide) hs he.1
+    (.inl (by rw [NativeRustcVm.length_wordBytes]; exact he.2)) (hp p hp')
 
-/-- The frame alone, as an environment. -/
-theorem frame_env [Labels] (hpre : EachRowFinalPre a q rows m0) {m : MachineData}
-    (hfr : FR m0 8 m) (ret : BitVec 64) :
-    (EachRow.envE m0 m 2416 24 [] (fun _ ↦ 0) ret).WF ∧
-      Match (EachRow.envE m0 m 2416 24 [] (fun _ ↦ 0) ret) frameS m :=
-  ⟨EachRow.envE_wf (lay hpre) le_rfl hfr.kept (fun _ h ↦ by cases h)
-      (List.pairwise_singleton _ _),
-    match_ofMachine ⟨rfl, trivial⟩ ⟨hfr.match_rsp, trivial⟩ trivial trivial trivial⟩
+theorem frame_env {ret : BitVec 64} (hl : EachRow.Lay m0 F A N) (hf : FR m0 8 m) :
+    (EnvF m0 m [] ret).WF ∧ Match (EnvF m0 m [] ret) frameS m :=
+  ⟨EachRow.envE_wf hl (Nat.zero_le _) hf.kept (by simp) (List.pairwise_singleton _ _),
+    match_ofMachine ⟨rfl, trivial⟩ ⟨hf.match_rsp, trivial⟩ trivial trivial trivial⟩
 
-/-- A word of the frame from `8`, outside `[lo, hi)`, kept by a step changing memory in `Hit`. -/
-theorem keepW {lo hi : Nat} (hl : EachRow.Lay m0 2416 24 eachRowFinalStack) (hlh : lo ≤ hi)
-    (hhi : hi ≤ 2416) {d d' : DataMem}
-    (hs : SameOutside d d' (EachRow.Hit m0 2416 eachRowFinalStack lo hi)) {o : Nat} {w : UInt64}
-    (h8 : 8 ≤ o) (ho : o + 8 ≤ lo ∨ (hi ≤ o ∧ o + 8 ≤ 2448))
-    (h : WordAt d (fb m0 + BitVec.ofNat 64 o) w) : WordAt d' (fb m0 + BitVec.ofNat 64 o) w :=
-  EachRow.keep_frame hl hlh hhi hs h8 (by rw [NativeRustcVm.length_wordBytes]; omega) h
+theorem rv {env : Env} {T : SState} {r : Reg64} {v : Sym} (hm : Match env T m)
+    (hr : T.reg r = some v) : reg m r = v.eval env := hm.regs _ _ hr
 
-/-- A callee-saved register kept. -/
-theorem sv {m m' : MachineData} (h : Saved m m') (r : Reg64) (hc : calleeSaved r = true) :
-    reg m' r = reg m r :=
-  h.1 r hc
+theorem reg_ptr {old : MachineData} {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} {T : SState} {o : Nat}
+    {r : Reg64} (hm : Match (EnvF m0 old rs ret) T m) (hr : T.reg r = some (.ptr 0 (o : Int))) :
+    reg m r = loc m0 o := (rv hm hr).trans (EachRow.eval_ptr0 o)
 
-/-- The table's pairs, kept by a step changing memory in `Hit … lo hi` outside them. -/
-theorem tab_keep {lo hi : Nat} {d d' : DataMem} (hl : EachRow.Lay m0 2416 24 eachRowFinalStack)
-    (hlh : lo ≤ hi) (hhi : hi ≤ 2416) (hd : hi ≤ 1352 ∨ 1856 ≤ lo)
-    (h : BufPairsAt d (fb m0 + BitVec.ofNat 64 1352) rootCap (tableOf m0).toList)
-    (hs : SameOutside d d' (EachRow.Hit m0 2416 eachRowFinalStack lo hi)) :
-    BufPairsAt d' (fb m0 + BitVec.ofNat 64 1352) rootCap (tableOf m0).toList := by
-  obtain ⟨hl', hw, hp⟩ := h
-  refine ⟨hl', EachRow.keep_frame hl hlh hhi hs (by decide)
-      (by rw [NativeRustcVm.length_wordBytes]; omega) hw, ?_⟩
-  have e : off (fb m0 + BitVec.ofNat 64 1352) 8 = fb m0 + BitVec.ofNat 64 1360 :=
-    NativeRustcVm.addr_add_add _ _ _
-  rw [e] at hp ⊢
-  refine EachRow.keep_frame hl hlh hhi hs (by decide) ?_ hp
-  rw [NativeRustcVm.length_wordsBytes, EachRow.length_pairWords]
-  have : (tableOf m0).toList.length ≤ 31 := hl'
+theorem reg_word {old : MachineData} {rs : List (BitVec 64 × Nat)} {ret : BitVec 64} {T : SState}
+    {o : Nat} {v : BitVec 64} {r : Reg64} (hm : Match (EnvF m0 old rs ret) T m)
+    (hr : T.reg r = some (.load 0 o 8)) (hw : saved m0 old.dmem o v) : reg m r = v :=
+  (rv hm hr).trans (NativeRustcVmX64.Arrays.load_word hw)
+
+omit [Labels] in
+theorem same_input (hl : EachRow.Lay m0 F A N) {o : Nat} (hf : FR m0 o m) {x : BitVec 64} {n : Nat}
+    (hin : WhirIn m0 x n N) : NativeRustcVm.Layout.Same m0.dmem m.dmem x n :=
+  hf.input_same hl hin fun _ _ h ↦ h
+
+omit [Labels] in
+theorem frame_apart (hl : EachRow.Lay m0 F A N) {x : BitVec 64} {n o c : Nat}
+    (hin : WhirIn m0 x n N) (hoc : o + c ≤ F) : Apart (loc m0 o) c x n := by
+  have h0 := hl.apart0 hin.2
+  have e := hl.addr (o := o) (by omega)
+  unfold Apart at h0 ⊢
+  rw [hl.base] at h0
+  rw [e]
   omega
 
-/-- **The locals kept** by a step changing memory in `Hit … lo hi`, `48 ≤ lo`, apart from the
-table. -/
-theorem Low.keep {lo hi : Nat} {d d' : DataMem} (hl : EachRow.Lay m0 2416 24 eachRowFinalStack)
-    (hlh : lo ≤ hi) (hhi : hi ≤ 2416) (hlo : 48 ≤ lo) (hd : hi ≤ 1352 ∨ 1856 ≤ lo)
-    (h : Low m0 d) (hs : SameOutside d d' (EachRow.Hit m0 2416 eachRowFinalStack lo hi)) :
-    Low m0 d' :=
-  ⟨keepW hl hlh hhi hs (by decide) (by omega) h.w8, keepW hl hlh hhi hs (by decide) (by omega) h.w16,
-    keepW hl hlh hhi hs (by decide) (by omega) h.w24, keepW hl hlh hhi hs (by decide) (by omega) h.w32,
-    keepW hl hlh hhi hs (by decide) (by omega) h.w40, tab_keep hl hlh hhi hd h.tab hs⟩
+omit [Labels] in
+theorem local_apart (hl : EachRow.Lay m0 F A N) {l n r c : Nat}
+    (hl' : l + n ≤ F) (hr : r + c ≤ F) (hd : l + n ≤ r ∨ r + c ≤ l) :
+    Apart (loc m0 l) n (loc m0 r) c := by
+  unfold Apart
+  rw [hl.addr (o := l) (by omega), hl.addr (o := r) (by omega)]
+  omega
 
-/-- **A stack argument** loaded through region 0 in a body. -/
-theorem argW [Labels] (hpre : EachRowFinalPre a q rows m0) {o : Nat} {m : MachineData}
-    (hfr : FR m0 o m) {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
-    (i : Nat) (hi : i < 3) :
-    (EachRow.envE m0 m 2416 24 rest vars ret).load 0 (2416 + 8 + 8 * i) 8 = stackArg m0 i :=
-  EachRow.load_arg i fun j hj ↦ hfr.args_same (lay hpre) (fun _ _ h ↦ h) _ (by omega)
+/-- The GOT hypotheses at a call admit subregions of original inputs and local buffers. -/
+theorem got_callee (h : EachRowFinalPre a q rows mu m0) {N' : Nat} (hf : FR m0 0 m)
+    (hle : F + N' ≤ N) {areas : List (BitVec 64 × Nat)} {symbols : List Label}
+    (hsy : List.Sublist symbols ["memcpy", "memset"])
+    (ha : ∀ p ∈ areas, (∃ o, p.1 = loc m0 o ∧ o + p.2 ≤ F) ∨
+      ∃ r ∈ AllInputs a q m0, r.1.toNat ≤ p.1.toNat ∧ p.1.toNat + p.2 ≤ r.1.toNat + r.2) : GotAt m N' areas symbols := by
+  have hl := lay h
+  apply hf.got_callee hl ((pre_got h).symbols hsy) (got_nw h) (by intro x h; cases h) hle
+  intro p hp
+  rcases ha p hp with ⟨o, ho, hb⟩ | he
+  · refine ⟨(stackBelow m0 N, N + 8), by simp, ?_, ?_⟩
+    · change (stackBelow m0 N).toNat ≤ p.1.toNat
+      rw [ho, hl.addr (by omega), hl.baseN]
+      have := hl.le; omega
+    · change p.1.toNat + p.2 ≤ (stackBelow m0 N).toNat + (N + 8)
+      rw [ho, hl.addr (by omega), hl.baseN]
+      have := hl.le; have := hl.sp; omega
+  · obtain ⟨r, hr, h0, h1⟩ := he
+    exact ⟨r, List.mem_cons_of_mem _ hr, h0, h1⟩
+omit [Labels] in
 
-theorem rv [Labels] {env : Env} {S : SState} {m : MachineData} {r : Reg64} {v : Sym}
-    (hm : Match env S m) (h : S.reg r = some v) : reg m r = v.eval env :=
-  hm.regs r v h
+/-- Each specialized callee writes only its bounded local results and its own stack. -/
+theorem call_scratch (hl : EachRow.Lay m0 F A N) (hf : FR m0 0 m) {N' : Nat} (hle : F + N' ≤ N)
+    {rs : List Region} (hrs : ∀ r ∈ rs, ∃ o, r.addr = loc m0 o ∧ 88 ≤ o ∧ o + r.size ≤ 2448)
+    (hs : ChangesIn m d N' rs) : SameOutside m.dmem d.dmem (Scratch m0) := by
+  intro p hp
+  refine hs p fun h ↦ hp ?_
+  change EachRow.Hit m0 F N 88 2448 p
+  rw [hl.hit_iff (by decide : 88 ≤ 2448) (by decide : 2448 ≤ F)]
+  rcases h with ⟨r, hr, hR⟩ | h
+  · obtain ⟨o, he, hlo, hhi⟩ := hrs r hr
+    have hF : 2448 ≤ F := by decide
+    have en := hl.addr (o := o) (by omega)
+    change InRange r.addr r.size p at hR
+    rw [he, Sym.inRange_iff (by rw [en]; have := hl.sp; have := (rspOf m0).isLt; omega), en] at hR
+    exact .inl (by omega)
+  · have en := hf.stackBelow_toNat hl hle
+    have := hl.sp
+    have := hl.le
+    rw [Sym.inRange_iff (by rw [en]; have := (rspOf m0).isLt; omega), en] at h
+    exact .inr (by omega)
+end
 
-variable [Host] {k : Nat}
+public section
 
-/-- The epilogue's facts, from a body. -/
-theorem done_of (hpre : EachRowFinalPre a q rows m0) {m : MachineData} (hfr : FR m0 8 m)
-    {S : SState} {st : MachineState} {b : Bool}
-    (hm : Match (EachRow.envE m0 m 2416 24 [] (fun _ ↦ 0) 0) S st.data)
-    (hpc : PcOk (EachRow.envE m0 m 2416 24 [] (fun _ ↦ 0) 0) (.ret (.load 0 2416 8))
-      (Host.addrOf (k + b20End)) st)
-    (hmem : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 2416)
-    (hrs : ∀ p ∈ slots, S.reg p.2 = some (.load 0 p.1 8))
-    (hsp : S.reg .rsp = some (.ptr 0 ((2416 + 8 : Nat) : Int)))
-    (hal : boolRet st.data = (okWord b).toNat)
-    (hres : eachRowFinal (reg m0 .rdi).toNat (reg m0 .r8).toNat (eachRowArgs m0).2 (foldedOf m0)
-      (qsOf m0) rows = b) :
-    Done rows m0 st := by
-  have hwf := (frame_env hpre hfr 0).1
-  obtain ⟨hpc', hrsp, hsv, hso⟩ := EachRow.Fr.exit (lay hpre) hfr hwf hm hpc hmem hrs slots_cs hsp
-    fun _ _ h ↦ h
-  refine ⟨hpc', hrsp, ?_, fun q hq ↦ hso q fun h ↦ hq (h.elim .inr False.elim), hsv⟩
-  show boolRet st.data = _
-  rw [hal, hres]
+variable {m0 : MachineData}
 
-/-- **The exit** at `NativeRustcVmX64.Vm.EachRowOfFinalLevel.label_12`, AL the outcome `b`. -/
-theorem exit_at (hp : Placed code k) (hpre : EachRowFinalPre a q rows m0) {m : MachineData}
-    (hfr : FR m0 8 m) {b : Bool} (hal : boolRet m = (okWord b).toNat)
-    (hres : eachRowFinal (reg m0 .rdi).toNat (reg m0 .r8).toNat (eachRowArgs m0).2 (foldedOf m0)
-      (qsOf m0) rows = b) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨m, Host.addrOf (k + b20Offset)⟩ := by
-  obtain ⟨hwf, hm⟩ := frame_env hpre hfr 0
-  have hk20 : b20.IsInfixAt Host.prog (k + b20Offset) :=
-    b20_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_then hk20 run_b20 hwf (fun _ h ↦ by cases h) hm fun st' hm' hpc' ↦
-    .done _ (done_of hpre hfr hm' hpc' (fun _ h ↦ by cases h) (by decide) rfl ?_ hres)
-  show (st'.data.regs.get64 .rax).toNat % 256 = _
-  rw [hm'.regs .rax _ rfl]
-  exact hal
-
-/-- **The exit with outcome `true`**, from `b18`. -/
-theorem exit_true (hp : Placed code k) (hpre : EachRowFinalPre a q rows m0) {m : MachineData}
-    (hfr : FR m0 8 m)
-    (hres : eachRowFinal (reg m0 .rdi).toNat (reg m0 .r8).toNat (eachRowArgs m0).2 (foldedOf m0)
-      (qsOf m0) rows = true) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨m, Host.addrOf (k + b18Offset)⟩ := by
-  obtain ⟨hwf, hm⟩ := frame_env hpre hfr 0
-  have hk18 : b18.IsInfixAt Host.prog (k + b18Offset) :=
-    b18_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_then hk18 run_b18 hwf (fun _ h ↦ by cases h) hm fun st hm1 hpc1 ↦ ?_
-  obtain ⟨d, pc⟩ := st
-  simp only [PcOk] at hpc1
-  subst hpc1
-  rw [show Labels.label label_12 = Host.addrOf (k + b20Offset) from hp.label label_12_at]
-  refine exit_at hp hpre (hfr.ofBlock hwf hm1 rfl (by decide)) ?_ hres
-  show (d.regs.get64 .rax).toNat % 256 = 1
-  rw [hm1.regs .rax _ rfl]
-  exact NativeRustcVmX64.Arrays.merge_one_mod _
-
-/-- **The exit with outcome `false`**, from `NativeRustcVmX64.Vm.EachRowOfFinalLevel.label_11`. -/
-theorem exit_false (hp : Placed code k) (hpre : EachRowFinalPre a q rows m0) {m : MachineData}
-    (hfr : FR m0 8 m)
-    (hres : eachRowFinal (reg m0 .rdi).toNat (reg m0 .r8).toNat (eachRowArgs m0).2 (foldedOf m0)
-      (qsOf m0) rows = false) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨m, Host.addrOf (k + b19Offset)⟩ := by
-  obtain ⟨hwf, hm⟩ := frame_env hpre hfr 0
-  have hk19 : b19.IsInfixAt Host.prog (k + b19Offset) :=
-    b19_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_then hk19 run_b19 hwf (fun _ h ↦ by cases h) hm fun st hm1 hpc1 ↦ ?_
-  obtain ⟨d, pc⟩ := st
-  simp only [PcOk] at hpc1
-  subst hpc1
-  refine exit_at hp hpre (hfr.ofBlock hwf hm1 rfl (by decide)) ?_ hres
-  show (d.regs.get64 .rax).toNat % 256 = 0
-  rw [hm1.regs .rax _ rfl]
-  rfl
-
-/-- **A failed query**: the outcome `false`, from `label_11`. -/
-theorem exit_fail (hp : Placed code k) (hpre : EachRowFinalPre a q rows m0) {m : MachineData}
-    (hfr : FR m0 8 m) {j : Nat} (hj : j < (qsOf m0).size)
-    (hb : okOf rows m0 (qsOf m0)[j] = false) :
-    Eventually (step1 Host.exe) (Done rows m0) ⟨m, Host.addrOf (k + b19Offset)⟩ := by
-  refine exit_false hp hpre hfr ?_
-  rw [EachRow.eachRowFinal_eq]
-  cases h : (qsOf m0).all (okOf rows m0)
-  · rfl
-  · rw [Array.all_eq_true] at h
-    rw [h j hj] at hb
-    cases hb
+/-- Run the argument block and its callee, keeping all the outer loop's spills. -/
+theorem direct_call [Host] {k j Sc : Nat} {st : MachineState} {R : MachineState → Prop}
+    {ds : List Directive} {l : Label} {B T : SState} {rest : List (BitVec 64 × Nat)}
+    {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    (hl : EachRow.Lay m0 F A N) (hf : FR m0 8 st.data) (low : Low m0 st.data.dmem) (_hle : F + Sc ≤ N)
+    (hcode : ds.IsInfixAt Host.prog (k + j)) (hpc : st.pc = Host.addrOf (k + j))
+    (hex : exec ds B = some (T, .call l)) (hsp : T.reg .rsp = some (.ptr 0 0))
+    (hmem : onlyCallSlot T = true)
+    (hwf : (EnvF m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec).WF)
+    (hm : Match (EnvF m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec) B st.data)
+    (hspec : Spec (label l) P Q)
+    (hpre : ∀ mc, Match (EnvF m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec) T mc →
+      FR m0 0 mc → SameOutside st.data.dmem mc.dmem (EachRow.Hit m0 F N 88 88) → P mc)
+    (hpost : ∀ mc d, Match (EnvF m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec) T mc →
+      FR m0 0 mc → Q mc d → Saved mc d ∧ SameOutside mc.dmem d.dmem (Scratch m0))
+    (cont : ∀ mc d, d.pc = Host.addrOf (k + j + ds.length) → FR m0 8 d.data → Low m0 d.data.dmem →
+      Match (EnvF m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec) T mc → FR m0 0 mc → Saved mc d.data →
+      Q mc d.data → SameOutside st.data.dmem mc.dmem (EachRow.Hit m0 F N 88 88) → Eventually (step1 Host.exe) R d) :
+    Eventually (step1 Host.exe) R st := by
+  refine exec_at hcode hex hwf (fun _ _ ↦ rfl) hpc hm fun mc hm' hpc' ↦ ?_
+  have hs : SameOutside st.data.dmem mc.data.dmem (EachRow.Hit m0 F N 88 88) :=
+    EachRow.hit_of_block (lo := 88) (hi := 88) hl (by decide) (by decide) hm' hwf (by
+      apply List.all_eq_true.mpr
+      intro w hw
+      have he := List.all_eq_true.mp hmem w hw
+      simp only [Bool.and_eq_true] at he ⊢
+      exact ⟨he.1, by simp [he.2]⟩)
+  have hf' : FR m0 0 mc.data := hf.step hl (by decide) (by decide) (reg_ptr hm' (r := .rsp) hsp)
+    (hm'.kept hwf) hs (by decide)
+  refine call_then hpc' hspec (hpre mc.data hm' hf' hs) fun m' hpc'' hsp' hq ↦ ?_
+  obtain ⟨hsv, hs'⟩ := hpost mc.data m'.data hm' hf' hq
+  have hkeep : SameOutside st.data.dmem m'.data.dmem (Scratch m0) := fun p hp ↦
+    (hs' p hp).trans (hs p fun he ↦ hp (he.elim (fun h ↦ False.elim (Nat.not_lt_zero _ h)) .inr))
+  exact cont mc.data m' hpc'' (hf'.call hl (by decide) (by decide) hsp' hsv hs' (by decide))
+    (low.keep hl hkeep) hm' hf' hsv hq hs
 
 end
 

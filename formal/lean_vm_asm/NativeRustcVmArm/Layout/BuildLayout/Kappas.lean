@@ -46,7 +46,7 @@ theorem Facts.lay_toNat {bc : Nat} {m0 : MachineData} (hF : Facts bc m0) {o : Na
     (ho : o < layoutBytes) : (ll m0 + BitVec.ofNat 64 o).toNat = (ll m0).toNat + o := by
   have := hF.lr.2
   unfold NoWrap at this
-  have : layoutBytes = 4784 := rfl
+  have : layoutBytes = 4952 := rfl
   exact toNat_add_ofNat (by omega)
 
 /-- A part of the layout is apart from the stack. -/
@@ -169,24 +169,26 @@ theorem kappas (hp : Placed code k)
     sym_simp at this
     show (st1.data.regs.getXReg .X0).toBitVec = _
     rw [this]
-    show st.data.regs.SP.toBitVec + BitVec.ofNat 64 8 = _
-    rw [hbd.sp]
+    exact hbd.sp
   have hx3 : st1.data.regs.X3.toBitVec = ll m0 + BitVec.ofNat 64 32 := by
     have := hm1.regs .X3 _ rfl
     exact this.trans rfl
   have hhw : WordsAt st1.data.dmem (ll m0 + BitVec.ofNat 64 32) (natWords (heightsF rows)) :=
     heights_words hrs hW1
   have hnat : natsOf st1.data st1.data.regs.X3 nTables = heightsF rows :=
-    natsOf_of_words (by rw [hx3]; exact hhw) (heights_lt hrs hr) (heightsF_size hrs)
-  have hfr := Arrays.frame_ok hS (F := 1680) (by decide)
+    natsOf_of_words (by rw [hx3]; exact hhw) (heights_lt hrs hr) (by rw [table_count]; exact heightsF_size hrs)
+  have hfr := Arrays.frame_ok hS (F := 1728) (by decide)
   have hpre : ColumnKappasPre st1.data := by
     refine ⟨?_, ?_, ?_, ?_⟩
-    · rw [hx0']; exact Layout.readable_sub ⟨hfr.1, hfr.2.1⟩ hb1.kept (by decide)
-    · rw [hx3]; exact Layout.readable_sub hF.lr hb1.kept (by decide)
-    · rw [hx0', hx3]
-      have := apart_frame_sub hS (F := 1680) (by decide) (hF.lay_apart (o := 32) (n := 48) (by decide) (by decide))
-        (o := 8) (k := kappasBytes) (by decide)
-      exact this
+    · rw [hx0']
+      simpa only [kb, NativeRustcVm.addr_add_zero] using
+        (Layout.readable_sub (o := 0) (j := kappasBytes) ⟨hfr.1, hfr.2.1⟩ hb1.kept (by decide))
+    · rw [hx3, table_count]; exact Layout.readable_sub hF.lr hb1.kept (by decide)
+    · rw [hx0', hx3, table_count]
+      simpa only [kb, NativeRustcVm.addr_add_zero] using
+        (apart_frame_sub hS (F := 1728) (by decide)
+          (hF.lay_apart (o := 32) (n := 48) (by decide) (by decide))
+          (o := 0) (k := kappasBytes) (by decide))
     · rw [hnat, heightsF_getD hrs (by decide)]
       have := log2Ceil_le (hr opKeccak (by decide))
       have hq : qkeccakSlotBits < 64 := by decide
@@ -200,16 +202,7 @@ theorem kappas (hp : Placed code k)
     intro p hp
     rcases hp with hp | hp
     · rw [hx0'] at hp
-      have hfs : (fb m0).toNat = m0.regs.SP.toNat - 1680 := sp_toNat_sub (m0 := m0) (n := 1680) hsp
-      have hlt := m0.regs.SP.toNat_lt
-      have hspe : m0.regs.SP.toBitVec.toNat = m0.regs.SP.toNat := rfl
-      have hkb : kappasBytes = 1552 := rfl
-      refine kap_in hS (F := 1680) (K := kappasBytes + 8) (by decide) (by decide)
-        (NativeRustcVm.InRange.mono hp ?_ ?_ ?_ ?_)
-      · unfold NativeRustcVm.NoWrap; rw [NativeRustcVm.toNat_add_ofNat (by rw [hfs]; omega), hfs]; omega
-      · unfold NativeRustcVm.NoWrap; rw [hfs]; omega
-      · rw [NativeRustcVm.toNat_add_ofNat (by rw [hfs]; omega)]; omega
-      · rw [NativeRustcVm.toNat_add_ofNat (by rw [hfs]; omega)]; omega
+      exact kap_in hS (F := 1728) (K := kappasBytes) (by decide) (by decide) hp
     · exact absurd hp (by unfold InRange columnKappasStack; omega)
   have hb2 : Bd m0 st2.data := Body.of_call_stack (G := 96) hb1 hch
     (fun p hp ↦ ⟨.inr (hR p hp).1, (hR p hp).2⟩) hs2 slots_top (by decide) hsp

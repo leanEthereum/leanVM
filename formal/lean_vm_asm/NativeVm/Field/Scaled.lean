@@ -1,7 +1,6 @@
 module
 
-public import NativeVm.Model.Field
-public import NativeVm.Field.Basic
+public import NativeVm.Field.Scalar
 import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Data.Nat.Bitwise
 
@@ -12,12 +11,11 @@ import Mathlib.Data.Nat.Bitwise
 entry per six bits of the other operand's limbs: it is the product by `r` (`Scaled.mul_fill`).
 The argument is `F2`-linearity. A window's table holds `p·n` at every six-bit `n`, each bit
 doubling it (`windowStep_fold`); table `j` of a limb starts from `r·x^(6j)` (`limbStep_fold`), and
-the limb-`1` tables from `r·y`; a limb is the sum of its windows times `x^(6j)`
-(`ofLane_windows`, from `ofBits_windows` on words). `eqKernelScaled` is then `eqKernel`
+the limb-`1` and limb-`2` tables from `r·y` and `r·y²`; a limb is the sum of its windows times
+`x^(6j)` (`ofLane_windows`, from `ofBits_windows` on words). `eqKernelScaled` is then `eqKernel`
 (`eqKernelScaled_eq`).
 
-On words: `x·u` is `u` moved up a bit while it fits (`g_mul_ofBits`, `gpow_mul_ofBits`), and
-`mulX` is the statement's product by `x` (`mulX_eq_mul`).
+On words, `x·u` is `u` moved up a bit while it fits (`g_mul_ofBits`, `gpow_mul_ofBits`).
 -/
 
 @[expose] public section
@@ -30,38 +28,6 @@ namespace NativeVm.Field
 theorem ofLane_eq_ofBits (c : UInt64) : K.ofLane c = K.ofBits c.toNat := by
   apply K.ext
   simp [K.toBitVec, K.ofBits]
-
-/-- The fold of a bit `h` shifted out of `u`'s top, as `mulX` masks it and as the reduction
-folds it. -/
-private theorem fold_bit (u h : UInt64) (hh : h = 0 ∨ h = 1) :
-    u ^^^ ((0 - h) &&& 0x1B) = K.reduce h u := by
-  rcases hh with rfl | rfl
-  · simp [K.reduce, K.tailLow, K.tailHigh]
-  · have e1 : K.tailHigh 1 = 0 := by decide
-    have e2 : K.tailLow 1 = 0x1B := by decide
-    have e3 : K.tailLow 0 = 0 := by decide
-    have e4 : ((0 : UInt64) - 1) &&& 0x1B = 0x1B := by decide
-    rw [K.reduce, e1, e2, e3, e4, UInt64.xor_zero]
-
-/-- `mulX` is the statement's product by `x`: the bit shifted out folds as the reduction folds
-it. -/
-theorem mulX_eq_mul (t : UInt64) : mulX t = (K.ofLane 2 * K.ofLane t).lane := by
-  show _ = K.reduce (K.clmul 64 2 0 t 0 0).1 (K.clmul 64 2 0 t 0 0).2
-  rw [clmul_two]
-  have h2 : (t >>> 63).toNat < 2 := by
-    rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
-    have := t.toNat_lt
-    norm_num
-    omega
-  have hh : t >>> 63 = 0 ∨ t >>> 63 = 1 := by
-    rcases Nat.lt_succ_iff_lt_or_eq.mp h2 with h3 | h3
-    · left; exact UInt64.toNat_inj.mp (by simpa using h3)
-    · right; exact UInt64.toNat_inj.mp (by simpa using h3)
-  exact fold_bit _ _ hh
-
-/-- **`mulX` is the product by `g = x`.** -/
-theorem ofLane_mulX (t : UInt64) : K.ofLane (mulX t) = g * K.ofLane t := by
-  rw [mulX_eq_mul]; rfl
 
 /-- `x·u` for a word `u` below `2^63`: the word moved up a bit. -/
 theorem g_mul_ofBits {u : Nat} (hu : u < 2 ^ 63) : g * K.ofBits u = K.ofBits (2 * u) := by
@@ -138,42 +104,7 @@ end NativeVm.Field
 
 namespace NativeVm.Model
 
-open NativeVm.Field
-
-private theorem toE_add' (a b : EW) : (a + b).toE = a.toE + b.toE := by
-  show E.ofLimbs (K.ofLane (a.c0 ^^^ b.c0)) (K.ofLane (a.c1 ^^^ b.c1)) = _
-  rw [ofLane_xor, ofLane_xor, EW.toE, EW.toE, add_limbs]
-
-private theorem toE_mul' (a b : EW) : (a * b).toE = a.toE * b.toE := by
-  show E.ofLimbs (K.ofLane (kmul a.c0 b.c0 ^^^ kmul a.c1 b.c1))
-    (K.ofLane (kmul a.c0 b.c1 ^^^ kmul a.c1 b.c0 ^^^ mulX (kmul a.c1 b.c1))) = _
-  rw [EW.toE, EW.toE, mul_limbs]
-  simp only [ofLane_xor, ofLane_mulX]
-  rfl
-
-private theorem toE_zero' : (0 : EW).toE = 0 := by
-  show E.ofLimbs (K.ofLane 0) (K.ofLane 0) = 0
-  rw [ofLane_zero, ← ofK_eq_ofLimbs]
-  exact map_zero (algebraMap K E)
-
-private theorem toE_timesX (p : EW) : p.timesX.toE = ofK g * p.toE := by
-  show E.ofLimbs (K.ofLane (mulX p.c0)) (K.ofLane (mulX p.c1)) = _
-  rw [ofLane_mulX, ofLane_mulX, EW.toE, ofK_eq_ofLimbs, mul_limbs]
-  congr 1 <;> ring
-
-private theorem toE_timesY (p : EW) : p.timesY.toE = p.toE * y := by
-  show E.ofLimbs (K.ofLane p.c1) (K.ofLane (p.c0 ^^^ mulX p.c1)) = _
-  rw [ofLane_xor, ofLane_mulX, EW.toE, y, mul_limbs]
-  congr 1 <;> ring
-
-private theorem toE_injective' : Function.Injective EW.toE := fun a b h ↦ by
-  rcases a with ⟨a0, a1⟩
-  rcases b with ⟨b0, b1⟩
-  have h0 := congrArg (fun z : E ↦ z.limb 0) h
-  have h1 := congrArg (fun z : E ↦ z.limb 1) h
-  simp only [EW.toE, limb_ofLimbs, Matrix.cons_val_zero, Matrix.cons_val_one] at h0 h1
-  rw [ofLane_injective h0, ofLane_injective h1]
-
+open NativeVm.Field NativeVm.Equiv.EW
 
 namespace Scaled
 
@@ -212,7 +143,7 @@ theorem windowStep_fold (p : EW) (k : Nat) (hk : k < 64) :
     refine ⟨rfl, by simp, fun n hn ↦ ?_⟩
     obtain rfl : n = 0 := by simpa using hn
     show (0 : EW).toE = _
-    rw [toE_zero', K.ofBits_zero, ofK_zero, mul_zero]
+    rw [toE_zero, K.ofBits_zero, ofK_zero, mul_zero]
   | succ k ih =>
     obtain ⟨hs, hp, ht⟩ := ih (by omega)
     simp only [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -226,7 +157,7 @@ theorem windowStep_fold (p : EW) (k : Nat) (hk : k < 64) :
     · have hm : n - 2 ^ k < 2 ^ k := by rw [pow_succ] at hn; omega
       rw [Array.getD_eq_getD_getElem?, Array.getElem?_append_right (by omega), hs,
         Array.getElem?_map, Array.getElem?_eq_getElem (by omega), Option.map_some,
-        Option.getD_some, toE_add', Array.getElem_eq_getD 0, ht _ hm, hp,
+        Option.getD_some, toE_add, Array.getElem_eq_getD 0, ht _ hm, hp,
         ← mul_add, ← ofK_add, ← ofBits_two_pow k (by omega), add_comm,
         ← K.ofBits_two_pow_add hm]
       congr 3
@@ -288,15 +219,16 @@ theorem windowOf_lt (c : UInt64) (j : Nat) : windowOf c j < 64 := by
   simp only [windowOf, UInt64.toNat_mod]
   exact Nat.mod_lt _ (by decide)
 
-/-- The sum of the entries `A j`, `B j` over `k` windows. -/
-private theorem toE_foldl_add (A B : Nat → EW) (k : Nat) :
-    ((List.range k).foldl (fun product j ↦ product + A j + B j) 0).toE =
-      ∑ j ∈ Finset.range k, ((A j).toE + (B j).toE) := by
+/-- The sum of the three limbs' entries over `k` windows. -/
+private theorem toE_foldl_add (A B C : Nat → EW) (k : Nat) :
+    ((List.range k).foldl (fun product j ↦ product + A j + B j + C j) 0).toE =
+      ∑ j ∈ Finset.range k, ((A j).toE + (B j).toE + (C j).toE) := by
   induction k with
-  | zero => exact toE_zero'
+  | zero => exact toE_zero
   | succ k ih =>
-    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, toE_add', toE_add',
-      ih, Finset.sum_range_succ, add_assoc]
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, toE_add, toE_add,
+      toE_add, ih, Finset.sum_range_succ]
+    simp only [add_assoc]
 
 /-- A limb is the sum of its windows, window `j` times `x^(6j)`. -/
 theorem ofLane_windows (c : UInt64) :
@@ -314,31 +246,38 @@ private theorem ofK_sum (f : Nat → K) (k : Nat) :
 
 /-- **`Scaled.mul` of `Scaled.fill r` is the product by `r`.** -/
 theorem mul_fill (r a : EW) : (fill r).mul a = r * a := by
-  apply toE_injective'
+  apply toE_injective
   obtain ⟨hs0, ht0⟩ := limb_spec r
-  obtain ⟨-, ht1⟩ := limb_spec r.timesY
+  obtain ⟨hs1, ht1⟩ := limb_spec r.timesY
+  obtain ⟨-, ht2⟩ := limb_spec r.timesY.timesY
+  have hs01 : (limb r ++ limb r.timesY).size = 2 * scaledWindows := by
+    rw [Array.size_append, hs0, hs1, two_mul]
   have h0 : ∀ j < scaledWindows, (((fill r).tables.getD j #[]).getD (windowOf a.c0 j) 0).toE =
       r.toE * ofK (g ^ (6 * j) * K.ofBits (windowOf a.c0 j)) := fun j hj ↦ by
     dsimp only [fill]
-    rw [getD_append_left (by omega), ht0 j hj _ (windowOf_lt _ _)]
+    rw [getD_append_left (by omega), getD_append_left (by omega), ht0 j hj _ (windowOf_lt _ _)]
   have h1 : ∀ j < scaledWindows,
       (((fill r).tables.getD (scaledWindows + j) #[]).getD (windowOf a.c1 j) 0).toE =
         r.toE * y * ofK (g ^ (6 * j) * K.ofBits (windowOf a.c1 j)) := fun j hj ↦ by
     dsimp only [fill]
-    rw [getD_append_right (by omega), hs0, Nat.add_sub_cancel_left,
+    rw [getD_append_left (by omega), getD_append_right (by omega), hs0, Nat.add_sub_cancel_left,
       ht1 j hj _ (windowOf_lt _ _), toE_timesY]
-  rw [mul, toE_foldl_add, toE_mul',
+  have h2 : ∀ j < scaledWindows,
+      (((fill r).tables.getD (2 * scaledWindows + j) #[]).getD (windowOf a.c2 j) 0).toE =
+        r.toE * y ^ 2 * ofK (g ^ (6 * j) * K.ofBits (windowOf a.c2 j)) := fun j hj ↦ by
+    dsimp only [fill]
+    rw [getD_append_right (by omega), hs01, Nat.add_sub_cancel_left,
+      ht2 j hj _ (windowOf_lt _ _), toE_timesY, toE_timesY,
+      mul_assoc r.toE y y, ← pow_two]
+  rw [mul, toE_foldl_add, toE_mul,
     Finset.sum_congr rfl fun j hj ↦ by
-      rw [h0 j (Finset.mem_range.mp hj), h1 j (Finset.mem_range.mp hj)],
-    Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum, ← ofK_sum, ← ofK_sum,
-    ← ofLane_windows, ← ofLane_windows]
+      rw [h0 j (Finset.mem_range.mp hj), h1 j (Finset.mem_range.mp hj),
+        h2 j (Finset.mem_range.mp hj)],
+    Finset.sum_add_distrib, Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum,
+    ← Finset.mul_sum, ← ofK_sum, ← ofK_sum, ← ofK_sum, ← ofLane_windows, ← ofLane_windows,
+    ← ofLane_windows]
   simp only [EW.toE, ofLimbs_eq]
   ring
-
-private theorem toE_one' : (1 : EW).toE = 1 := by
-  show E.ofLimbs (K.ofLane 1) (K.ofLane 0) = 1
-  rw [ofLane_one, ofLane_zero, ← ofK_eq_ofLimbs]
-  exact map_one (algebraMap K E)
 
 end Scaled
 
@@ -350,9 +289,9 @@ theorem eqKernelScaled_eq (point : Array EW) : eqKernelScaled point = eqKernel p
       fun (out : Array EW) r ↦ out.map (· * (1 + r)) ++ out.map (· * r) := by
     funext out r
     dsimp only
-    congr 1 <;> (apply Array.map_congr_left; intro lo _; apply toE_injective')
-    · rw [toE_add', Scaled.mul_fill, toE_mul', toE_mul', toE_add', Scaled.toE_one']; ring
-    · rw [Scaled.mul_fill, toE_mul', toE_mul']; ring
+    congr 1 <;> (apply Array.map_congr_left; intro lo _; apply toE_injective)
+    · rw [toE_add, Scaled.mul_fill, toE_mul, toE_mul, toE_add, toE_one]; ring
+    · rw [Scaled.mul_fill, toE_mul, toE_mul]; ring
   have hsplit : point = point.extract 0 (min point.size scaledLog) ++
       point.extract (min point.size scaledLog) point.size := by
     simp

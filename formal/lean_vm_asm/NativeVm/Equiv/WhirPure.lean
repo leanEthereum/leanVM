@@ -18,10 +18,8 @@ import Mathlib.Data.Nat.Bitwise
   `(subspaceRoots μ).map fun r ↦ (r, r⁻¹)` (`toList_map_subspaceTable`), so `subspaceAtTable` on
   it, computed once per level, is `subspaceAt μ` at every position (`toList_map_subspaceAtTable`,
   `toList_map_subspaceAt`); `toList_map_novelBasis`, `toE_novelEval`, `toE_inducedWeight`.
-* The weights as data: `GluedWeight.Rel`, `GluedClaimW.Rel`, `BasisW.Rel` say the data evaluate as
-  the statement's functions at every point; `GluedWeight.rel_eq`, `GluedWeight.rel_induced`,
-  `BasisW.rel_mk` prove it of what the model builds. `WhirStateW.Rel` relates the level loop's
-  states.
+* The weights as data: `GluedClaimW.toSpec` expands a slot into the statement's two claims,
+  `BasisW.Rel` relates the basis to its function, and `WhirStateW.Rel` relates the loop states.
 -/
 
 @[expose] public section
@@ -35,55 +33,75 @@ open NativeVm.Model LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile
 theorem testBit_word (w : UInt64) {i : ℕ} (hi : 64 ≤ i) : w.toNat.testBit i = false :=
   Nat.testBit_eq_false_of_lt (lt_of_lt_of_le w.toNat_lt (Nat.pow_le_pow_right (by omega) hi))
 
-/-- The shifted 64-bit window of a challenge's 128-bit integer, before the mask. -/
+private theorem queryPair_testBit (lo hi : UInt64) {s i : ℕ} (hs : s < 64) (hi' : i < 64) :
+    (queryPair lo hi s).toNat.testBit i =
+      if s + i < 64 then lo.toNat.testBit (s + i) else hi.toNat.testBit (s + i - 64) := by
+  by_cases h0 : s = 0
+  · subst s
+    simp [queryPair, hi']
+  simp only [queryPair, h0, ite_false, UInt64.toNat_or, Nat.testBit_or,
+    UInt64.toNat_shiftRight, UInt64.toNat_shiftLeft, Nat.testBit_mod_two_pow,
+    Nat.testBit_shiftRight, Nat.testBit_shiftLeft]
+  have hr : s.toUInt64.toNat % 64 = s := by simp; omega
+  have hl : (64 - s).toUInt64.toNat % 64 = 64 - s := by simp; omega
+  rw [hr, hl]
+  by_cases h : s + i < 64
+  · have hh : ¬ i ≥ 64 - s := by omega
+    simp [hi', h, hh]
+  · have hh : i ≥ 64 - s := by omega
+    simp [hi', h, hh, testBit_word lo (by omega : 64 ≤ s + i)]
+    congr 1
+    omega
+
+private theorem eToNat_testBit (c : EW) (i : ℕ) :
+    (Verifier.eToNat c.toE).testBit i =
+      if i < 64 then c.c0.toNat.testBit i
+      else if i < 128 then c.c1.toNat.testBit (i - 64)
+      else c.c2.toNat.testBit (i - 128) := by
+  have h : Verifier.eToNat c.toE =
+      2 ^ 64 * (2 ^ 64 * c.c2.toNat + c.c1.toNat) + c.c0.toNat := by
+    change c.c0.toNat + 2 ^ 64 * c.c1.toNat + 2 ^ 128 * c.c2.toNat = _
+    omega
+  rw [h, Nat.testBit_two_pow_mul_add _ c.c0.toNat_lt]
+  by_cases hi : i < 64
+  · simp [hi]
+  simp only [hi, ite_false, Nat.testBit_two_pow_mul_add _ c.c1.toNat_lt]
+  have h₁ : i - 64 < 64 ↔ i < 128 := by omega
+  simp only [h₁, show i - 64 - 64 = i - 128 by omega]
+
+/-- The shifted 64-bit window of a challenge's 192-bit integer, before the mask. -/
 theorem queryWindow_toNat (c : EW) (shift : ℕ) :
-    (if shift = 0 then c.c0
-      else if shift < 64 then (c.c0 >>> shift.toUInt64) ||| (c.c1 <<< (64 - shift).toUInt64)
-      else if shift < 128 then c.c1 >>> (shift - 64).toUInt64
-      else 0).toNat = ((2 ^ 64 * c.c1.toNat + c.c0.toNat) >>> shift) % 2 ^ 64 := by
+    (if shift < 64 then queryPair c.c0 c.c1 shift
+      else if shift < 128 then queryPair c.c1 c.c2 (shift - 64)
+      else if shift < 192 then c.c2 >>> (shift - 128).toUInt64
+      else 0).toNat = (Verifier.eToNat c.toE >>> shift) % 2 ^ 64 := by
   apply Nat.eq_of_testBit_eq
   intro i
-  rw [Nat.testBit_mod_two_pow, Nat.testBit_shiftRight, Nat.testBit_two_pow_mul_add _ c.c0.toNat_lt]
-  by_cases h0 : shift = 0
-  · subst h0
-    by_cases hi : i < 64
-    · simp [hi]
-    · simp [hi, testBit_word c.c0 (by omega : 64 ≤ i)]
-  by_cases h1 : shift < 64
-  · simp only [h0, h1, ite_false, ite_true, UInt64.toNat_or, Nat.testBit_or,
-      UInt64.toNat_shiftRight, UInt64.toNat_shiftLeft, Nat.testBit_mod_two_pow,
-      Nat.testBit_shiftRight, Nat.testBit_shiftLeft]
-    have e1 : shift.toUInt64.toNat % 64 = shift := by simp; omega
-    have e2 : (64 - shift).toUInt64.toNat % 64 = 64 - shift := by simp; omega
-    rw [e1, e2]
-    by_cases hi : i < 64
-    · by_cases h3 : shift + i < 64
-      · have : ¬ (i ≥ 64 - shift) := by omega
-        simp [hi, h3, this]
-      · have : (i ≥ 64 - shift) := by omega
-        simp [hi, h3, this, testBit_word c.c0 (by omega : 64 ≤ shift + i)]
-        congr 1; omega
-    · simp [hi, testBit_word c.c0 (by omega : 64 ≤ shift + i)]
-  by_cases h2 : shift < 128
-  · simp only [h0, h1, h2, ite_false, ite_true, UInt64.toNat_shiftRight, Nat.testBit_shiftRight]
-    have e1 : (shift - 64).toUInt64.toNat % 64 = shift - 64 := by simp; omega
-    rw [e1]
-    by_cases hi : i < 64
-    · have : ¬ shift + i < 64 := by omega
-      simp [hi, this]; congr 1; omega
-    · simp [hi]
-      exact testBit_word c.c1 (by omega)
-  · simp only [h0, h1, h2, ite_false]
-    have : ¬ shift + i < 64 := by omega
-    simp [this, testBit_word c.c1 (by omega : 64 ≤ shift + i - 64)]
+  rw [Nat.testBit_mod_two_pow, Nat.testBit_shiftRight, eToNat_testBit]
+  by_cases hi : i < 64
+  swap
+  · simp only [hi, decide_false, Bool.false_and]
+    exact testBit_word _ (by omega)
+  simp only [hi, decide_true, Bool.true_and]
+  by_cases h₀ : shift < 64
+  · rw [ite_eq_left h₀, queryPair_testBit _ _ h₀ hi,
+      ite_eq_left (show shift + i < 128 by omega)]
+  simp only [h₀, ite_false, ite_eq_right (show ¬ shift + i < 64 by omega)]
+  by_cases h₁ : shift < 128
+  · rw [ite_eq_left h₁, queryPair_testBit _ _ (by omega : shift - 64 < 64) hi]
+    simp only [show shift - 64 + i = shift + i - 64 by omega,
+      show shift + i - 64 < 64 ↔ shift + i < 128 by omega,
+      show shift + i - 64 - 64 = shift + i - 128 by omega]
+  simp only [h₁, ite_false, ite_eq_right (show ¬ shift + i < 128 by omega)]
+  by_cases h₂ : shift < 192
+  · have hr : (shift - 128).toUInt64.toNat % 64 = shift - 128 := by simp; omega
+    rw [ite_eq_left h₂, UInt64.toNat_shiftRight, Nat.testBit_shiftRight, hr,
+      show shift - 128 + i = shift + i - 128 by omega]
+  simp [h₂, testBit_word c.c2 (by omega : 64 ≤ shift + i - 128)]
 
 /-- **`queryBits`** is the statement's position, `depth ≤ 64`. -/
 theorem queryBits_toNat (c : EW) (shift : ℕ) {depth : ℕ} (hd : depth ≤ 64) :
     (queryBits c shift depth).toNat = (Verifier.eToNat c.toE >>> shift) % 2 ^ depth := by
-  have hX : Verifier.eToNat c.toE = 2 ^ 64 * c.c1.toNat + c.c0.toNat := by
-    show c.c0.toNat + 2 ^ 64 * c.c1.toNat = _
-    omega
-  rw [hX]
   unfold queryBits
   by_cases h : 64 ≤ depth
   · simp only [h, ite_true]
@@ -121,16 +139,20 @@ theorem toList_extract_zero {α : Type} (a : Array α) (k : ℕ) :
 
 /-! ## Rows and folds -/
 
-theorem extRow_aux : ∀ l : List UInt64,
-    (List.range (l.length / 2)).map (fun i ↦ (⟨l.getD (2 * i) 0, l.getD (2 * i + 1) 0⟩ : EW).toE) =
+private theorem extRow_aux : ∀ l : List UInt64,
+    (List.range (l.length / 3)).map (fun i ↦
+      (⟨l.getD (3 * i) 0, l.getD (3 * i + 1) 0, l.getD (3 * i + 2) 0⟩ : EW).toE) =
       Verifier.extRow (l.map K.ofLane)
   | [] => rfl
   | [_] => by simp [Verifier.extRow]
-  | a :: b :: l => by
-    rw [show (a :: b :: l).length / 2 = l.length / 2 + 1 by simp; omega, List.range_succ_eq_map,
-      List.map_cons, List.map_map, List.map_cons, List.map_cons, Verifier.extRow, ← extRow_aux l]
+  | [_, _] => by simp [Verifier.extRow]
+  | a :: b :: c :: l => by
+    rw [show (a :: b :: c :: l).length / 3 = l.length / 3 + 1 by simp; omega,
+      List.range_succ_eq_map, List.map_cons, List.map_map, List.map_cons, List.map_cons, List.map_cons,
+      Verifier.extRow, ← extRow_aux l]
     refine congrArg₂ _ rfl (List.map_congr_left fun i _ ↦ ?_)
-    simp only [Function.comp_apply, show 2 * (i + 1) = 2 * i + 1 + 1 by omega, List.getD_cons_succ]
+    simp only [Function.comp_apply, show 3 * (i + 1) = 3 * i + 1 + 1 + 1 by omega,
+      List.getD_cons_succ]
 
 theorem toList_map_extRow (row : Array UInt64) :
     (Model.extRow row).toList.map EW.toE = Verifier.extRow (row.toList.map K.ofLane) := by
@@ -138,43 +160,47 @@ theorem toList_map_extRow (row : Array UInt64) :
     ← Array.length_toList]
   simp only [Function.comp_def, Array.getD_eq_toList_getD]
 
-/-- A fold round's challenges. -/
-def _root_.NativeVm.Model.FoldRoundW.toSpec (r : FoldRoundW) : Verifier.FoldRound := ⟨r.alpha.toE, r.beta.toE⟩
-
-theorem foldLanes_aux (x : UInt64) (round : FoldRoundW) : ∀ l : List EW,
+private theorem foldLanes_aux (alpha : EW) : ∀ l : List EW,
     (List.range (l.length / 2)).map (fun i ↦
-      (l.getD (2 * i + 1) 0 + (round.alpha + EW.scale x round.beta) * l.getD (2 * i) 0).toE) =
-      Verifier.foldLanes (K.ofLane x) round.toSpec (l.map EW.toE)
+      (l.getD (2 * i) 0 + alpha * (l.getD (2 * i) 0 + l.getD (2 * i + 1) 0)).toE) =
+      Verifier.foldLanes alpha.toE (l.map EW.toE)
   | [] => rfl
   | [_] => by simp [Verifier.foldLanes]
   | a :: b :: l => by
     rw [show (a :: b :: l).length / 2 = l.length / 2 + 1 by simp; omega, List.range_succ_eq_map,
       List.map_cons, List.map_map, List.map_cons, List.map_cons, Verifier.foldLanes,
-      ← foldLanes_aux x round l]
+      ← foldLanes_aux alpha l]
     refine congrArg₂ _ ?_ (List.map_congr_left fun i _ ↦ ?_)
-    · simp only [FoldRoundW.toSpec, EW.toE_add, EW.toE_mul, EW.toE_scale,
-        List.getD_cons_succ, mul_comm (ofK _)]
-      rfl
+    · simp [EW.toE_add, EW.toE_mul]
     · simp only [Function.comp_apply, show 2 * (i + 1) = 2 * i + 1 + 1 by omega,
         List.getD_cons_succ]
 
-theorem toList_map_foldLanes (x : UInt64) (round : FoldRoundW) (values : Array EW) :
-    (Model.foldLanes x round values).toList.map EW.toE =
-      Verifier.foldLanes (K.ofLane x) round.toSpec (values.toList.map EW.toE) := by
+theorem toList_map_foldLanes (alpha : EW) (values : Array EW) :
+    (Model.foldLanes alpha values).toList.map EW.toE =
+      Verifier.foldLanes alpha.toE (values.toList.map EW.toE) := by
   rw [← foldLanes_aux, Model.foldLanes, Array.toList_map, Array.toList_range, List.map_map,
     ← Array.length_toList]
   simp only [Function.comp_def, Array.getD_eq_toList_getD]
 
-theorem toE_foldRow (values : Array EW) (x : UInt64) (rounds : Array FoldRoundW) :
-    (Model.foldRow values x rounds).toE =
-      Verifier.foldRow (values.toList.map EW.toE) (K.ofLane x) (rounds.toList.map FoldRoundW.toSpec) := by
+theorem toE_foldRow (values alphas : Array EW) :
+    (Model.foldRow values alphas).toE =
+      Verifier.foldRow (values.toList.map EW.toE) (alphas.toList.map EW.toE) := by
   unfold Model.foldRow Verifier.foldRow
   rw [← Array.foldl_toList, getD_map EW.toE, EW.toE_zero,
-    foldl_hom (fun v : Array EW ↦ v.toList.map EW.toE) FoldRoundW.toSpec
-      (g := fun values round ↦ Verifier.foldLanes (K.ofLane x) round values)
-      (fun a b ↦ toList_map_foldLanes x b a)]
+    foldl_hom (fun v : Array EW ↦ v.toList.map EW.toE) EW.toE
+      (g := fun values alpha ↦ Verifier.foldLanes alpha values)
+      (fun a b ↦ toList_map_foldLanes b a)]
   generalize List.foldl _ _ _ = l
   cases l <;> rfl
+
+theorem toList_map_lanes (index : ℕ) (row : Array UInt64) :
+    (lanesOf index row).toList.map EW.toE =
+      if index = 0 then (row.toList.map K.ofLane).reverse.map ofK
+      else Verifier.extRow (row.toList.map K.ofLane) := by
+  unfold lanesOf
+  split
+  · simp [Function.comp_def]
+  · exact toList_map_extRow row
 
 /-! ## The subspace polynomials -/
 
@@ -266,49 +292,88 @@ theorem toE_novelEval (coefficients : Array EW) (what : Array UInt64) :
     ← toList_map_novelBasis, List.zipWith_map]
   simp [EW.toE_scale, mul_comm]
 
-theorem toE_inducedWeight (mu : ℕ) (queries : Array UInt64) (weights point : Array EW) :
-    (Model.inducedWeight mu queries weights point).toE =
-      Verifier.inducedWeight mu (queries.toList.map UInt64.toNat) (weights.toList.map EW.toE)
-        (point.toList.map EW.toE) := by
+/-! ## Batching and induced weights -/
+
+private theorem foldPowers_eq {α : Type} (base : E) (f : E → α → E)
+    (items : List α) (total power : E) :
+    (items.foldl (fun (acc : E × E) item ↦ (acc.1 + f acc.2 item, acc.2 * base))
+      (total, power)).1 =
+      (List.zipWith f (Verifier.powersFrom power base items.length) items).foldl (· + ·) total := by
+  induction items generalizing total power with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.foldl_cons, List.length_cons, Verifier.powersFrom, List.zipWith_cons_cons]
+    exact ih _ _
+
+private theorem toE_sumWithPowers {α β : Type} (lambda : EW) (items : Array α)
+    (map : α → β) (term : EW → α → EW) (term' : E → β → E)
+    (hterm : ∀ w a, (term w a).toE = term' w.toE (map a)) :
+    (sumWithPowers lambda items term).toE =
+      Verifier.sumE (List.zipWith term' (Verifier.powers lambda.toE items.size)
+        (items.toList.map map)) := by
+  unfold sumWithPowers Verifier.sumE Verifier.powers
+  rw [← Array.foldl_toList]
+  have h := foldl_hom (fun p : EW × EW ↦ (p.1.toE, p.2.toE)) map
+    (f := fun (acc : EW × EW) item ↦ (acc.1 + term acc.2 item, acc.2 * lambda))
+    (g := fun (acc : E × E) item ↦ (acc.1 + term' acc.2 item, acc.2 * lambda.toE))
+    (fun a b ↦ by simp only [EW.toE_add, EW.toE_mul, hterm]) items.toList (0, 1)
+  simpa only [EW.toE_zero, EW.toE_one, foldPowers_eq, List.length_map, Array.length_toList] using
+    congrArg Prod.fst h
+
+private theorem foldl_zip_contributions {α : Type} (f : E → α → E)
+    (weights : List E) (items : List α) (total : E) :
+    (List.zip weights items).foldl (fun t (w, a) ↦ t + f w a) total =
+      (List.zipWith f weights items).foldl (· + ·) total := by
+  induction weights generalizing items total with
+  | nil => rfl
+  | cons w ws ih =>
+    cases items with
+    | nil => rfl
+    | cons a as => exact ih as (total + f w a)
+
+theorem toE_inducedWeight (mu : ℕ) (queries : Array UInt64) (lambda : EW) (point : Array EW) :
+    (Model.inducedWeight mu queries lambda point).toE =
+      Verifier.inducedWeight mu (queries.toList.map UInt64.toNat)
+        (Verifier.powers lambda.toE queries.size) (point.toList.map EW.toE) := by
   unfold Model.inducedWeight Verifier.inducedWeight
-  rw [← Array.foldl_toList, Array.toList_zip, List.zip_map,
-    foldl_hom EW.toE (Prod.map EW.toE UInt64.toNat)
-      (g := fun total (weight, query) ↦
-        total + (List.zip (point.toList.map EW.toE) (Verifier.subspaceAt mu (K.ofBits query))).foldl
-          (fun product (challenge, value) ↦ product * (1 + challenge * ofK (1 + value))) weight)]
-  · rfl
-  intro total ⟨weight, query⟩
-  simp only [Prod.map, EW.toE_add, ofBits_toNat]
-  rw [← toList_map_subspaceAt, ← Array.foldl_toList, Array.toList_zip, List.zip_map,
+  let term (weight : E) (query : ℕ) :=
+    (List.zip (point.toList.map EW.toE) (Verifier.subspaceAt mu (K.ofBits query))).foldl
+      (fun product (challenge, value) ↦ product * (1 + challenge * ofK (1 + value))) weight
+  change _ = (List.zip _ _).foldl (fun total (weight, query) ↦ total + term weight query) 0
+  rw [foldl_zip_contributions]
+  refine toE_sumWithPowers lambda queries UInt64.toNat _ term fun weight query ↦ ?_
+  dsimp only [term]
+  rw [ofBits_toNat, ← toList_map_subspaceAt, Model.subspaceAt, ← Array.foldl_toList,
+    Array.toList_zip, List.zip_map,
     foldl_hom EW.toE (Prod.map EW.toE K.ofLane)
       (g := fun product (challenge, value) ↦ product * (1 + challenge * ofK (1 + value)))]
   intro product ⟨challenge, value⟩
   simp [EW.toE_scale, K_ofLane_xor, K_ofLane_one, mul_comm]
 
+/-- The non-final level batches its folded rows in query order. -/
+theorem toE_batchedOf (index : ℕ) (alphas : Array EW) (words : Array (Array UInt64)) (lambda : EW) :
+    (batchedOf index alphas words lambda).toE =
+      Verifier.sumE (List.zipWith
+        (fun row w ↦ w * Verifier.foldRow
+          (if index = 0 then row.reverse.map ofK else Verifier.extRow row)
+          (alphas.toList.map EW.toE))
+        (words.toList.map (·.toList.map K.ofLane)) (Verifier.powers lambda.toE words.size)) := by
+  rw [batchedOf, List.zipWith_comm]
+  exact toE_sumWithPowers lambda words (·.toList.map K.ofLane) _ _
+    fun w row ↦ by rw [EW.toE_mul, toE_foldRow, toList_map_lanes]
+
 /-! ## The weights as data -/
 
-/-- A glued claim's weight evaluates as the statement's function at every point of words. -/
-def _root_.NativeVm.Model.GluedWeight.Rel (w : GluedWeight) (f : List E → E) : Prop :=
-  ∀ x : Array EW, (w.eval x).toE = f (x.toList.map EW.toE)
-
-/-- A glued claim is the statement's. -/
-structure _root_.NativeVm.Model.GluedClaimW.Rel (g : GluedClaimW) (g' : Verifier.GluedClaim) : Prop where
-  scalar : g.scalar.toE = g'.scalar
-  foldStart : g.foldStart = g'.foldStart
-  weight : g.weight.Rel g'.weightAt
+/-- Expand one level's slot into its two claims in transcript order. -/
+def _root_.NativeVm.Model.GluedClaimW.toSpec (g : GluedClaimW) : List Verifier.GluedClaim :=
+  let lam := g.lambda.toE
+  [⟨lam, g.foldStart, Verifier.eqEval (g.p.toList.map EW.toE)⟩,
+   ⟨lam * lam, g.foldStart, Verifier.inducedWeight g.p.size (g.queries.toList.map UInt64.toNat)
+     (Verifier.powers lam g.queries.size)⟩]
 
 /-- `evaluateBasis` as data evaluates as the statement's function at every point of words. -/
 def _root_.NativeVm.Model.BasisW.Rel (b : BasisW) (f : List E → E) : Prop :=
   ∀ x : Array EW, (b.eval x).toE = f (x.toList.map EW.toE)
-
-theorem _root_.NativeVm.Model.GluedWeight.rel_eq (p : Array EW) :
-    (GluedWeight.eq p).Rel fun x ↦ Verifier.eqEval (p.toList.map EW.toE) x :=
-  fun x ↦ toE_eqEval p x
-
-theorem _root_.NativeVm.Model.GluedWeight.rel_induced (mu : ℕ) (queries : Array UInt64) (weights : Array EW) :
-    (GluedWeight.induced mu queries weights).Rel
-      (Verifier.inducedWeight mu (queries.toList.map UInt64.toNat) (weights.toList.map EW.toE)) :=
-  fun x ↦ toE_inducedWeight mu queries weights x
 
 theorem _root_.NativeVm.Model.BasisW.rel_mk {scales : Array EW} {claims : Array StackClaimW} {scales' : List E}
     {claims' : List Verifier.StackClaim} (hs : scales.toList.map EW.toE = scales')
@@ -326,6 +391,6 @@ theorem _root_.NativeVm.Model.BasisW.rel_mk {scales : Array EW} {claims : Array 
 structure _root_.NativeVm.Model.WhirStateW.Rel (s : WhirStateW) (s' : Verifier.WhirState) : Prop where
   claim : s.claim.toE = s'.claim
   alphas : s.alphas.toList.map EW.toE = s'.alphas
-  glued : List.Forall₂ GluedClaimW.Rel s.glued.toList s'.glued
+  glued : s.glued.toList.flatMap GluedClaimW.toSpec = s'.glued
 
 end NativeVm.Equiv

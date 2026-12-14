@@ -4,7 +4,9 @@ public import NativeRustcVmArm.Code.Vm.BufEW30Extend.Names
 public import NativeRustcVmArm.Code.Vm.EWMul.Names
 public import NativeRustcVmArm.Code.Vm.EqKernel.Names
 public import NativeRustcVmArm.Code.Vm.FirstClaim.Names
+public import NativeRustcVmArm.Code.Vm.Kmul.Names
 public import NativeRustcVmArm.Code.Vm.Memcpy.Names
+public import NativeRustcVmArm.Code.Vm.Memset.Names
 public import NativeRustcVmArm.KeccakGkr.FirstClaim.Loop
 public import NativeRustcVmArm.KeccakGkr.FirstClaim.Result
 
@@ -25,13 +27,14 @@ public section
 
 variable [NativeRustcArm.Host] {k : Nat}
 
-/-- **`first_claim` meets its contract**, given `eq_kernel`'s, `EW::mul`'s,
-`Buf<EW, 30>::extend`'s and `memcpy`'s. -/
+/-- The native first claim computes all bit weights, both claim buffers, and the cubic value. -/
 theorem firstClaim_spec (hp : Placed code k)
     (heq : Spec (Labels.label NativeRustcVmArm.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
     (hmemcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hkmul : Spec (Labels.label NativeRustcVmArm.Vm.Kmul.entryLabel) KmulPre KmulPost)
+    (hmemset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (inst segment output : Array EW) :
     Spec (Labels.label NativeRustcVmArm.Vm.FirstClaim.entryLabel) (FirstClaimPre inst segment output)
       (FirstClaimPost inst segment output) := by
@@ -39,10 +42,13 @@ theorem firstClaim_spec (hp : Placed code k)
   have hl : Labels.label NativeRustcVmArm.Vm.FirstClaim.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.FirstClaim.b0Offset) := hp.label (j := NativeRustcVmArm.Vm.FirstClaim.entryOffset) NativeRustcVmArm.Vm.FirstClaim.entry_at
   rw [hl]
   refine (prologue hp hpre).bind fun _ ⟨hpc, hI⟩ ↦ ?_
-  refine (w_loop hp hpre hmul 0 (by decide) (by simpa using hpc) hI).bind
-    fun _ ⟨hpc, hb, ha, hw⟩ ↦ ?_
-  exact (mid hp hpre heq hpc hb ha hw).bind fun _ ⟨hpc, hI⟩ ↦
-    (tail hp hpre hext hpc hI).bind fun _ ⟨hpc, hI⟩ ↦ finish hp hpre hmul hmemcpy hpc hI
+  refine (w_loop hp hpre hkmul 0 (by decide) (by simpa using hpc) hI).bind
+    fun st ⟨hpc, hb, ha, hw⟩ ↦ ?_
+  have hw' : ElemsAt st.data.dmem (firstWeights m0) ((keccakOutputWeights output).getD · 0) 1600 := by
+    rw [NativeVm.Math.Keccak.keccakOutputWeights_wordsPrefix]
+    exact hw
+  exact (mid hp hpre heq hmemset hpc ⟨hb, ha, hw'⟩).bind fun _ ⟨hpc, hI⟩ ↦
+    (tail hp hpre hext hmemset hpc hI).bind fun _ ⟨hpc, hI⟩ ↦ finish hp hpre hmul hmemcpy hpc hI
 
 end
 

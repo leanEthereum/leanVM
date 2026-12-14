@@ -59,15 +59,14 @@ theorem pushClaim : ∀ cs, Spec (label NativeRustcVmArm.Vm.PushClaim.entryLabel
   Layout.PushClaim.pushClaim_spec (placed_PushClaim hP) (bufEW36Extend hP)
 
 theorem readOod : ∀ a s, Spec (label NativeRustcVmArm.Vm.ReadOod.entryLabel) (ReadOodPre a s) (ReadOodPost a s) :=
-  Layout.ReadOod.readOod_spec (placed_ReadOod hP) (grind hP) (sampleChallenges hP)
-    (readScalar hP)
+  Layout.ReadOod.readOod_spec (placed_ReadOod hP) (sampleChallenges hP) (readScalar hP)
 
 theorem evaluate : ∀ f, Spec (label NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f) :=
   fun _ ↦ Layout.Evaluate.evaluate_spec (placed_Evaluate hP) (ewMul hP)
 
 theorem formBufAddTerm :
     ∀ f t, Spec (label NativeRustcVmArm.Vm.FormBufAddTerm.entryLabel) (FormBufAddTermPre f t) (FormBufAddTermPost f t) :=
-  fun _ _ ↦ Layout.FormBufAddTerm.formBufAddTerm_spec (placed_FormBufAddTerm hP)
+  fun _ _ ↦ Layout.FormBufAddTerm.formBufAddTerm_spec (placed_FormBufAddTerm hP) (memcpy hP)
 
 theorem formBufAddScaled : ∀ f o,
     Spec (label NativeRustcVmArm.Vm.FormBufAddScaled.entryLabel) (FormBufAddScaledPre f o) (FormBufAddScaledPost f o) :=
@@ -96,7 +95,7 @@ theorem readAnnouncedSizes :
     ∀ bc a s, Spec (label NativeRustcVmArm.Vm.ReadAnnouncedSizes.entryLabel) (ReadAnnouncedSizesPre bc a s)
       (ReadAnnouncedSizesPost bc a s) :=
   Layout.ReadAnnouncedSizes.readAnnouncedSizes_spec (placed_ReadAnnouncedSizes hP)
-    (readScalars hP) (buildLayout hP)
+    (memset hP) (readScalars hP) (buildLayout hP)
 
 end
 

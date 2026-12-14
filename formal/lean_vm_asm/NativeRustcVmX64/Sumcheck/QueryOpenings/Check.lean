@@ -32,7 +32,7 @@ structure DI [Labels] (a : NativeRustcVm.Region) (s : TState) (Q : Array UInt64)
   rdx : reg d .rdx = off (arrQ m0 (root.height % 2)) 32
   rax : reg d .rax = BitVec.ofNat 64 (40 * top.length)
   rsi : reg d .rsi = BitVec.ofNat 64 (40 * i)
-  tl : top.length ≤ 230
+  tl : top.length ≤ 226
   ok : ∀ i' (h : i' < top.length), i' < i → top[i'].digest = root.digest
 
 end
@@ -62,8 +62,8 @@ theorem digest_eq {D E : LeanVM.Protocol.Digest256} (h0 : D[0] = E[0]) (h1 : D[1
   interval_cases i <;> assumption
 
 theorem topR_eq (b : BitVec 64) (p : Nat) :
-    BitVec.ofNat 64 1872 + (b + BitVec.ofNat 64 p * BitVec.ofNat 64 9200) =
-      off (off b (1840 + 9200 * p)) 32 := by
+    BitVec.ofNat 64 1840 + (b + BitVec.ofNat 64 p * BitVec.ofNat 64 9040) =
+      off (off b (1808 + 9040 * p)) 32 := by
   simp only [off]
   rw [← BitVec.ofNat_mul, BitVec.add_comm, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add,
     ← BitVec.ofNat_add]
@@ -129,7 +129,7 @@ theorem exit_ok (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root : 
         have := hoR x hx; have := L.oA; omega
     · exact cp 16 (by omega) hpp w16
     · exact cp 24 (by omega) hpl w24
-    · have hl : 8 * (rowsQ s Q root).positions.toList.length ≤ 1840 := by
+    · have hl : 8 * (rowsQ s Q root).positions.toList.length ≤ 1808 := by
         unfold queryCap at hpsl; omega
       refine words_keep hps hs1 (by have := L.nwM; omega) fun x hx h' ↦ ?_
       have := hoR x hx; have := L.oM; omega
@@ -199,9 +199,9 @@ theorem check_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root
   have hp2 : root.height % 2 < 2 := Nat.mod_lt _ (by omega)
   have hA := arrQ_toNat L hp2
   set base := off (arrQ m0 (root.height % 2)) (40 * i) with hbase
-  have hbn : base.toNat = (mwQ m0).toNat + 1840 + 9200 * (root.height % 2) + 40 * i := by
+  have hbn : base.toNat = (mwQ m0).toNat + 1808 + 9040 * (root.height % 2) + 40 * i := by
     rw [hbase, toNat_off (by have := L.nwM; omega), hA]
-  have hbase' : base = off (mwQ m0) (1840 + 9200 * (root.height % 2) + 40 * i) := off_off _ _ _
+  have hbase' : base = off (mwQ m0) (1808 + 9040 * (root.height % 2) + 40 * i) := off_off _ _ _
   have hnode : NodeAt st.data.dmem base top[i] := hI.nodes i hi
   have hdw : ∀ w (hw : w < 4), NativeRustcVm.WordAt st.data.dmem (off base (8 + 8 * w))
       (top[i].digest[w]) := fun w hw ↦ by
@@ -317,7 +317,7 @@ theorem check_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root
     (h : TI a s Q m0 root st.data) : Eventually (step1 Host.exe) (Goal a s Q m0) st := by
   have L := lay hpre
   obtain ⟨top, sh, hrun, hts, hnodes, htl, hrdx⟩ := h.run
-  have hPl : (PQ Q).length ≤ 230 := length_PQ_le (pre_cap hpre)
+  have hPl : (PQ Q).length ≤ 226 := length_PQ_le (pre_cap hpre)
   have hck := h.ck
   -- `b27`: an empty top level.
   refine stepR hp hpre b27_in_code (by simp [b27]) exit_b27 ok_b27.1 (ret := 0) nofun hpc hck.fr
@@ -349,9 +349,9 @@ theorem check_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0) {root
       by rw [hd2]; exact hnodes, ?_, ?_, ?_, ?_, by omega, fun _ _ h ↦ absurd h (Nat.not_lt_zero _)⟩
     · rw [regK hm2 hR28 .rcx rfl rfl, regK hm1 hR27 .rcx rfl rfl]; exact hck.rcx
     · rw [regV hm2 hR28 .rdx rfl rfl]
-      show BinOp.apply .add .W64 (BitVec.ofNat 64 1872) (BinOp.apply .add .W64 (reg st1.data .rbx)
+      show BinOp.apply .add .W64 (BitVec.ofNat 64 1840) (BinOp.apply .add .W64 (reg st1.data .rbx)
         (BinOp.apply .mul .W64 (BinOp.apply .and .W32 (reg st1.data .r13) (BitVec.ofNat 64 1))
-          (BitVec.ofNat 64 9200))) = _
+          (BitVec.ofNat 64 9040))) = _
       rw [regK hm1 hR27 .rbx rfl rfl, regK hm1 hR27 .r13 rfl rfl, hck.rbx, h.r13, and1_W32]
       simp only [BinOp.apply, low_W64, ext_W64]
       exact topR_eq _ _

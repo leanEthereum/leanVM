@@ -12,12 +12,9 @@ public import NativeRustcVmX64.Code.Vm.WhirLevels.Names
 
 **`whirLevels_spec`**: AL becomes `whirLevels logN laneFolds b 0 levels`'s `Some`/`None`, the
 `TState` its next state, given `fold_rounds`', `next_level`'s and `final_level`'s contracts. The
-prologue (`entry`) keeps the arguments in the frame's words and RBX, R12, R13, R15, RBP; the loop
-at `NativeRustcVmX64.Vm.WhirLevels.label_1` runs a level's fold rounds (`fold_step`), computes `μ` and tests for the last
-level (`mu_step`), then either calls `next_level` and goes on with the next level (`next_step`) or
-restores the registers and jumps to `final_level` (`final_tail`), whose stack argument is the
-function's own; a `None` returns `0` (`none_exit`). Model: `whirLevels_single`,
-`whirLevels_cons_cons`.
+prologue spills the arguments; `fold_step` runs a level's plain sumcheck rounds and
+`mu_step` computes the residual domain. `next_step` continues the ladder, while `final_step`
+calls the final level and returns its result through the common epilogue.
 -/
 
 namespace NativeRustcVmX64.Whir.Levels.WL
@@ -34,10 +31,10 @@ variable [Host] {k0 : Nat}
 theorem whirLevels_spec (hp : Placed code k0)
     (hfr : ∀ a s w, Spec (Labels.label NativeRustcVmX64.Vm.FoldRounds.entryLabel) (FoldRoundsPre a s w)
       (FoldRoundsPost a s w))
-    (hnl : ∀ a s level w rounds, Spec (Labels.label NativeRustcVmX64.Vm.NextLevel.entryLabel)
-      (NextLevelPre a s level w rounds) (NextLevelPost a s level w rounds))
-    (hfl : ∀ a s level ba b w rounds, Spec (Labels.label NativeRustcVmX64.Vm.FinalLevel.entryLabel)
-      (FinalLevelPre a s level ba b w rounds) (FinalLevelPost a s level b w rounds))
+    (hnl : ∀ a s level w alphas, Spec (Labels.label NativeRustcVmX64.Vm.NextLevel.entryLabel)
+      (NextLevelPre a s level w alphas) (NextLevelPost a s level w alphas))
+    (hfl : ∀ a s level ba b w alphas, Spec (Labels.label NativeRustcVmX64.Vm.FinalLevel.entryLabel)
+      (FinalLevelPre a s level ba b w alphas) (FinalLevelPost a s level b w alphas))
     (a : NativeRustcVm.Region) (s : TState) (levels : List Whir.Level) (ba : BasisAddrs) (b : BasisW)
     (claim : EW) :
     Spec (Labels.label NativeRustcVmX64.Vm.WhirLevels.entryLabel) (WhirLevelsPre a s levels ba b claim)
@@ -55,7 +52,7 @@ theorem whirLevels_spec (hp : Placed code k0)
     · exact .done _ (Or.inl h1)
     refine Eventually.bind (mu_step hp c hpc1 hm1) fun st2 ⟨hmm, h2⟩ ↦ ?_
     rcases h2 with ⟨hlast, hpc2⟩ | ⟨hnext, hpc2⟩
-    · exact Eventually.mono (final_tail hp hfl c hpc2 hmm hlast) fun _ h ↦ Or.inl h
+    · exact Eventually.mono (final_step hp hfl c hpc2 hmm hlast) fun _ h ↦ Or.inl h
     · refine Eventually.mono (next_step hp hnl c hpc2 hmm hnext) fun st3 h3 ↦ ?_
       rcases h3 with h3 | ⟨hpc3, s3, w3, hh3⟩
       · exact Or.inl h3

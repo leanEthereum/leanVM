@@ -40,13 +40,13 @@ theorem storeLeaf (hp : Placed code c) (h : QueryOpeningsPre a s Q m0)
       Stored m0 st.data st'.data i node → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hm := pre_merkle h
-  have hn' : count ≤ 230 := hn
+  have hn' : count ≤ 226 := hn
   let nd := leafSlot m0 i
   let e := frameEnv m0 st.data frameBytes [(nd, 40)]
-  have hnd : nd = off (merkle m0) (1840 + 40 * i) := off_off _ _ _
-  have hbnd : (1840 + 40 * i) + 40 ≤ merkleBytes := by have hmB : merkleBytes = 20240 := rfl; omega
+  have hnd : nd = off (merkle m0) (1808 + 40 * i) := off_off _ _ _
+  have hbnd : (1808 + 40 * i) + 40 ≤ merkleBytes := by have hmB : merkleBytes = 19888 := rfl; omega
   have hndN : NoWrap nd 40 := by rw [hnd]; exact leafNwOff hm.2.1 hbnd (by decide)
-  have hndNat : nd.toNat = (merkle m0).toNat + (1840 + 40 * i) := by
+  have hndNat : nd.toNat = (merkle m0).toNat + (1808 + 40 * i) := by
     rw [hnd]
     apply toNat_off
     have hmw := hm.2.1
@@ -69,8 +69,8 @@ theorem storeLeaf (hp : Placed code c) (h : QueryOpeningsPre a s Q m0)
   obtain ⟨hwk, hw0, hw1, hw2, hw3⟩ := writes_b17
   have hsd := sameOutside_region hwf hm1 (r := 1) (b := nd) (N := 40) rfl
     (fun w hw ↦ ⟨(hmem w hw).1, Nat.zero_le _, (hmem w hw).2⟩)
-  have hsub : ∀ p, InRange nd 40 p → InRange (leafNodes m0) 9200 p := by
-    have hN : NoWrap (leafNodes m0) 9200 := leafNwOff hm.2.1 (by decide) (by decide)
+  have hsub : ∀ p, InRange nd 40 p → InRange (leafNodes m0) 9040 p := by
+    have hN : NoWrap (leafNodes m0) 9040 := leafNwOff hm.2.1 (by decide) (by decide)
     exact fun _ hh ↦ inRange_of_off hN (by omega) hh
   have hfr := hb.frame.of_block hwf hm1 hmid slots_le
   have hb1 : BodyAt m0 st1.data := ⟨hfr, NativeRustcVm.SameOutside.trans hb.same hsd |>.mono

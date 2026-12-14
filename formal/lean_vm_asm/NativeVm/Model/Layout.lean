@@ -9,7 +9,7 @@ public import Statement.Verifier.Layout
 Models `readAnnouncedSizes` and `buildLayout` (`Statement/Verifier/Lib.lean`,
 `Statement/Verifier/Layout.lean`, `layout.rs`).
 
-**Takes** the bytecode's word count and the transcript at the proof's start. **Reads** `2 + 6`
+**Takes** the bytecode's word count and the transcript at the proof's start. **Reads** `2 + nTables`
 scalars. **Returns** `(LayoutW, logInverseRate)`: the memory's and the bytecode's log-sizes, the
 three bus sides' blocks, every global column's placement (`none` for a `KECCAK` virtual column), the
 stack's log-size and the lanes its commitment encodes, and the tables' log-heights. The bytecode
@@ -88,7 +88,7 @@ def TableW.ofTable (t : Table) : TableW :=
 def tablesW : Array TableW := tables.toArray.map TableW.ofTable
 
 /-- `N_TABLES`. -/
-def nTables : Nat := 6
+def nTables : Nat := tablesW.size
 
 /-- A table's constraints on a row (`Table.constraints`): `jumpConstraints` for `JUMP`, none
 otherwise. -/
@@ -189,7 +189,8 @@ def LayoutW.placement (layout : LayoutW) (column : Nat) : Placement :=
 
 /-- `columnKappas`: every column's log-size. -/
 def columnKappas (logMemory logBytecode : Nat) (heights : Array Nat) : Array Nat :=
-  #[logMemory, logMemory, logMemory, logBytecode, heights.getD opKeccak 0 + qkeccakSlotBits] ++
+  #[logMemory, logMemory, logMemory, logMemory, logBytecode,
+    heights.getD opKeccak 0 + qkeccakSlotBits] ++
     tablesW.flatMap fun t ↦ Array.replicate t.width (heights.getD t.opcode 0)
 
 /-- `placementsOf`: the committed columns stacked, a column with a `q_keccak` slot inside
@@ -215,13 +216,21 @@ def placementsOf (kappas : Array Nat) : Array (Option Placement) × Nat × Nat :
   let shift := stackLog - LeanVM.Parameters.Whir.initialFold
   (placements, stackLog, (placed + 2 ^ shift - 1) >>> shift)
 
+/-- The row-count bound of `Statement.Verifier.Layout.buildLayout`. -/
+def maxTableLog : Nat := 30
+
+/-- The rate bounds of `Whir.Admissible`. -/
+def minLogInvRate : Nat := 1
+def maxLogInvRate : Nat := 4
+
 /-- `build_layout(bytecode_len, log_memory, table_rows)`; `none` where the Rust errs. -/
 def buildLayout (bytecodeLen logMemory : Nat) (tableRows : Array Nat) : Option LayoutW :=
   match log2Strict bytecodeLen with
   | none => none
   | some logLength =>
-    if busBits ≤ logLength ∧ 1 ≤ logMemory ∧ logMemory ≤ 30 ∧
-        tableRows.all (· ≤ 2 ^ 30) ∧ logLength - busBits ≤ 30 ∧ tableRows.size = nTables then
+    if busBits ≤ logLength ∧ minLogMem ≤ logMemory ∧ logMemory ≤ maxLogMem ∧
+        tableRows.all (· ≤ 2 ^ maxTableLog) ∧ logLength - busBits ≤ maxLogBytecode ∧
+        tableRows.size = nTables then
       let logBytecode := logLength - busBits
       let heights := Array.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) tableRows
         tableLogFloors.toArray
@@ -235,11 +244,11 @@ def buildLayout (bytecodeLen logMemory : Nat) (tableRows : Array Nat) : Option L
 rate exponent, each a scalar in `K`, checked; the layout and the rate exponent. -/
 def readAnnouncedSizes (bytecodeLen : Nat) : VM (LayoutW × Nat) := do
   let announced ← readScalars (2 + nTables)
-  require (announced.all (·.c1 == 0))
+  require (announced.all fun x ↦ x.c1 == 0 && x.c2 == 0)
   let logMemory := (announced.getD 0 0).c0.toNat
   let tableRows := (announced.extract 1 (1 + nTables)).map (·.c0.toNat)
   let logInverseRate := (announced.back?.getD 0).c0.toNat
-  require (1 ≤ logInverseRate && logInverseRate ≤ 4)
+  require (minLogInvRate ≤ logInverseRate && logInverseRate ≤ maxLogInvRate)
   let layout ← liftOpt (buildLayout bytecodeLen logMemory tableRows)
   require (LeanVM.Parameters.Whir.minLogStack ≤ layout.stackLog &&
     layout.stackLog ≤ LeanVM.Parameters.Whir.maxLogStack)

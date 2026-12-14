@@ -16,9 +16,9 @@ ascending, then level by level the siblings no node of the level gives. The mode
 * **The rows.** The statement takes a row at a time from the back; the model takes them as one
   token and reads row `k` the `k`-th from its end (`leaves_fold`, `rowAt_eq_rowBytes`).
 * **A level.** On ascending nodes, the model's sibling test (`other.key == node.key ^^^ 1`) is the
-  statement's (`i % 2 = 0 ∧ j = i + 1`), a missing sibling is the next digest off the back in both,
-  and the parents are ascending again (`climbLevel_rel`, `pairUp_keys`). Then the levels
-  (`climbLevels_rel`), and the top's check.
+  statement's (`i % 2 = 0 ∧ j = i + 1`), a missing sibling is the same raw 32-byte digest off
+  the back in both, and the parents are ascending again (`climbLevel_rel`, `pairUp_keys`). Then
+  the levels (`climbLevels_rel`), and the top's check. No opening changes the sponge.
 
 `Sim.queryLeaves`: the model's opening, then each query's leaf (`RowsW.leaf`, as `whir.rs`'s
 `each_row` reads it), simulates `VerifierProgram.queryOpenings`.
@@ -84,14 +84,19 @@ theorem sibling_iff {a b : UInt64} (hab : a.toNat < b.toNat) :
     have := Nat.odd_iff.mp ho
     omega
 
+theorem back_run (n : ℕ) (t : TState) :
+    (back n).run t = if n ≤ t.proof.length then
+      some (t.proof.drop (t.proof.length - n),
+        { t with proof := t.proof.take (t.proof.length - n) })
+    else none := by
+  unfold back
+  simp only [StateT.run_bind, StateT.run_get, pure_bind]
+  split <;> rfl
+
 theorem backDigest_run (t : TState) :
     backDigest.run t = (takeDigestBack t.proof).map fun p ↦ (p.1, { t with proof := p.2 }) := by
-  rw [takeDigestBack_eq]
-  unfold backDigest back
-  simp only [StateT.run_bind, StateT.run_get, pure_bind]
-  split
-  · rfl
-  · rfl
+  rw [takeDigestBack_eq, backDigest, StateT.run_bind, back_run]
+  split <;> rfl
 
 /-- Every parent's position is half a child's. -/
 theorem pairUp_keys : ∀ (l : List (ℕ × Digest256)) (b : Bytes) {pairs : List (ℕ × Digest256 ×
@@ -562,15 +567,6 @@ theorem openWith_eq (root : Digest256) (height width row : ℕ) (positions : Lis
     rw [id_run_mapM]
     rfl
 
-theorem back_run (n : ℕ) (t : TState) :
-    (back n).run t = if n ≤ t.proof.length then
-      some (t.proof.drop (t.proof.length - n),
-        { t with proof := t.proof.take (t.proof.length - n) })
-    else none := by
-  unfold back
-  simp only [StateT.run_bind, StateT.run_get, pure_bind]
-  split <;> rfl
-
 /-- The model's opening, its steps named. -/
 theorem queryOpenings_run (i : ℕ) (qs : Array UInt64) (t : TState) :
     (queryOpenings i qs).run t =
@@ -657,10 +653,10 @@ theorem array_mapM_some {α β : Type} (f : α → Option β) (g : α → β) (x
 namespace Sim
 
 /-- **The model's opening, then each query's leaf, is the statement's query.** -/
-theorem queryLeaves (i : ℕ) (qs : Array UInt64) :
+theorem queryLeavesSized (i : ℕ) (qs : Array UInt64) :
     Sim (do let rows ← Model.queryOpenings i qs; Model.liftOpt (qs.mapM rows.leaf))
       (VerifierProgram.queryOpenings i (qs.toList.map UInt64.toNat))
-      fun a b ↦ a.toList.map (·.toList.map K.ofLane) = b := by
+      fun a b ↦ a.toList.map (·.toList.map K.ofLane) = b ∧ a.size = qs.size := by
   intro t s h
   rw [StateT.run_bind, queryOpenings_run, VerifierProgram.queryOpenings]
   rcases hr : t.roots[i]? with _ | root
@@ -754,7 +750,7 @@ theorem queryLeaves (i : ℕ) (qs : Array UInt64) :
       simp [RowsW.leaf, hrows, this]
   show Option.Rel _ ((Model.liftOpt (qs.mapM rows.leaf)).run _) _
   rw [hW]
-  refine .some ⟨?_, ⟨h.sponge, rfl, h.roots, h.rowLe⟩⟩
+  refine .some ⟨⟨?_, by simp⟩, ⟨h.sponge, rfl, h.roots, h.rowLe⟩⟩
   simp only [Array.toList_map, List.map_map]
   apply List.map_congr_left
   intro q hq
@@ -766,6 +762,13 @@ theorem queryLeaves (i : ℕ) (qs : Array UInt64) :
   simp only [List.getElem_map] at h2
   simp only [Function.comp_apply, hrows, h1, Option.getD_some, h2]
   exact (hleafk k hk).symm
+
+/-- The model's queried leaves, in the statement's query order. -/
+theorem queryLeaves (i : ℕ) (qs : Array UInt64) :
+    Sim (do let rows ← Model.queryOpenings i qs; Model.liftOpt (qs.mapM rows.leaf))
+      (VerifierProgram.queryOpenings i (qs.toList.map UInt64.toNat))
+      fun a b ↦ a.toList.map (·.toList.map K.ofLane) = b :=
+  (queryLeavesSized i qs).mono fun _ _ h ↦ h.1
 
 end Sim
 

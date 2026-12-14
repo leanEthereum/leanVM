@@ -2,129 +2,126 @@ module
 
 public import NativeRustcVmArm.KeccakGkr.VerifyKeccak.CommitV6Base
 
-/-! `first_claim` writes only to the scalar slot and the first scratch row. -/
+/-! The `first_claim` call's argument regions. -/
 
 namespace NativeRustcVmArm.KeccakGkr.VerifyKeccak.V6
 
-open NativeRustcArm NativeRustcVmArm.Ring NativeRustcVmArm.Sumcheck
-open NativeRustcVm.Transcript NativeVm.Model
-open LeanVM.Protocol.Verifier (keccakSegmentBits keccakOutputWords keccakInputWords)
-open NativeRustcVm (Region InAny EWsAt)
+open NativeRustcArm NativeRustcVmArm.Ring NativeRustcVm.Transcript NativeVm.Model
+open LeanVM.Protocol.Verifier (keccakSegmentBits keccakOutputWords)
+open NativeRustcVm (Region InAny)
 open NativeRustcVm.KeccakGkr (claimBytes weightsBytes scratchBytes wordEqOff)
+
+@[expose] public section
+
+def firstWriteRegions (m0 : MachineData) : List Region :=
+  [⟨loc m0 1392, 8 + claimBytes⟩, ⟨scA m0, weightsBytes⟩]
+
+def firstReadRegions [Labels] (m0 : MachineData) (inst : Array EW) : List Region :=
+  [ewsRegion (instA m0) inst.size, ewsRegion (loc m0 224) keccakSegmentBits,
+    ewsRegion (owAddr m0) keccakOutputWords, outputWindowsRegion,
+    ewsRegion (loc m0 176) 1, ewsRegion (loc m0 3688) 1]
+
+end
 
 public section
 
-variable [Labels] {m0 m m' : MachineData} {a : Region} {s : TState} {inst values : Array EW}
+variable [Labels] {m0 m : MachineData} {a : Region} {s : TState} {inst values : Array EW}
 
-@[expose] public def firstWriteRegions (m0 : MachineData) : List Region :=
-  [⟨loc m0 936, 8 + claimBytes⟩, ⟨scA m0, weightsBytes⟩]
-
-@[expose] public def firstReadRegions (m0 : MachineData) (inst : Array EW) : List Region :=
-  [ewsRegion (instA m0) inst.size, ewsRegion (loc m0 152) keccakSegmentBits,
-    ewsRegion (owAddr m0) keccakOutputWords, outputWindowsRegion, ⟨loc m0 0, 16⟩]
-
-omit [Labels] in
-private theorem locals_apart (h : StackOk m0 verifyKeccakStack) {o n p l : Nat}
-    (ho : o ≤ 2576) (hp : p ≤ 2576) (hsep : o + n ≤ p ∨ p + l ≤ o) :
-    Apart (loc m0 o) n (loc m0 p) l := by
-  unfold Apart
-  rw [loc_nat h ho, loc_nat h hp]
-  omega
-
-private theorem scratch_ok (h : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) :
-    (⟨scA m0, scratchBytes⟩ : Region).Ok m.dmem :=
-  outer_ok (mainAreas h) hb (.inl (by simp [outputs]))
-
-private theorem scratch_apart (h : VerifyKeccakPre a s inst values m0) {r : Region}
-    (hr : r ∈ inputs a inst values m0) : Apart (scA m0) scratchBytes r.addr r.size :=
-  Areas.apart_rs (mainAreas h) (w := ⟨scA m0, scratchBytes⟩) (by simp [outputs]) hr
-
-/-- The caller's scratch and readonly inputs supply the callee's regions; the other three live in the frame. -/
+/-- The caller's scratch and readonly inputs supply the callee's regions; four live in the frame. -/
 theorem commit_first_areas (h : VerifyKeccakPre a s inst values m0) (hb : Body m0 m) :
     Areas m firstClaimStack (firstWriteRegions m0) (firstReadRegions m0 inst) := by
   have ha := mainAreas h
-  have c := commit_ctx h
-  have hat := commit_at h hb
-  have hle : 2576 + firstClaimStack ≤ verifyKeccakStack := by decide
+  have hs := h.1
+  have hN : 3792 + firstClaimStack ≤ verifyKeccakStack := by decide
   have hsc : (⟨scA m0, scratchBytes⟩ : Region) ∈ outputs m0 := by simp [outputs]
   have hip : ewsRegion (instA m0) inst.size ∈ inputs a inst values m0 := by simp [inputs]
   have hwin : outputWindowsRegion ∈ inputs a inst values m0 := by simp [inputs]
+  have hsco := Areas.ok ha (.inl hsc)
+  have hok : (⟨scA m0, scratchBytes⟩ : Region).Ok m.dmem := ⟨fun i hi => hb.kept _ (hsco.1 i hi), hsco.2⟩
+  have houter {r : Region} (hr : r ∈ inputs a inst values m0) : r.Ok m.dmem :=
+    ⟨fun i hi => hb.kept _ ((Areas.ok ha (.inr hr)).1 i hi), (Areas.ok ha (.inr hr)).2⟩
+  have hlocals {o n : Nat} (hn : o + n ≤ 3792) := loc_ok hs hb hn
   have hscS := Areas.apart_stack ha hsc
-  have hok := scratch_ok h hb
-  have hlocals {o n : Nat} (hn : o + n ≤ 2576) := loc_ok h.1 hb hn
-  have hscCall := c.apart hat hle hscS
-  have hscFrame {o n : Nat} (hn : o + n ≤ 2576) := loc_apart h.1 hscS hn
-  have hscLow := NativeRustcVm.Apart.mono hscCall (Nat.le_refl _)
-    (Nat.add_le_add_left (by decide : weightsBytes ≤ scratchBytes) _) (Nat.le_refl _) (Nat.le_refl _)
-  have hlw := hscFrame (o := 936) (n := 8 + claimBytes) (by decide)
-  have hwords_of {x : BitVec 64} {n : Nat} (hh : Apart x n (scA m0) scratchBytes) :
-      Apart x n (owAddr m0) (16 * keccakOutputWords) := by
-    have hn : (scA m0).toNat + scratchBytes ≤ 2 ^ 64 := hok.2
-    have he : 142336 + 16 * keccakOutputWords ≤ scratchBytes := by decide
-    have hlt : 142336 < scratchBytes := by decide
-    change Apart x n (scA m0 + BitVec.ofNat 64 142336) (16 * keccakOutputWords)
-    rw [Apart, NativeRustcVm.toNat_add_ofNat (by omega)]
-    unfold Apart at hh
+  have hscCall := hb.apart hs.2.1 hscS hN
+  have hframe {q : BitVec 64} {sz o n : Nat}
+      (hp : Apart q sz (base m0 verifyKeccakStack) verifyKeccakStack) (hle : o + n ≤ 3792) :
+      Apart q sz (loc m0 o) n := by
+    have hb' := apart_frame hs.2.1 frame_le hp
+    change q.toNat + sz ≤ (base m0 3792).toNat ∨ (base m0 3792).toNat + 3792 ≤ q.toNat at hb'
+    change q.toNat + sz ≤ (loc m0 o).toNat ∨ (loc m0 o).toNat + n ≤ q.toNat
+    rw [loc_toNat hs (by omega), base_toNat (frame_le.trans hs.2.1)] at *
     omega
-  have hlow_of {x : BitVec 64} {n : Nat} (hh : Apart (scA m0) scratchBytes x n) :
-      Apart (scA m0) weightsBytes x n :=
-    NativeRustcVm.Apart.mono hh (Nat.le_refl _) (Nat.add_le_add_left (by decide) _) (Nat.le_refl _) (Nat.le_refl _)
-  have hrowApart : Apart (scA m0) weightsBytes (owAddr m0) (16 * keccakOutputWords) := by
+  have hlocsep {i j n n' : Nat} (hi : i + n ≤ 3792) (hj : j + n' ≤ 3792)
+      (hij : i + n ≤ j ∨ j + n' ≤ i) : Apart (loc m0 i) n (loc m0 j) n' := by
+    change (loc m0 i).toNat + n ≤ (loc m0 j).toNat ∨ (loc m0 j).toNat + n' ≤ (loc m0 i).toNat
+    rw [loc_toNat hs (by omega), loc_toNat hs (by omega)]
+    omega
+  have hlow {q : BitVec 64} {n : Nat} (hh : Apart (scA m0) scratchBytes q n) :
+      Apart (scA m0) weightsBytes q n :=
+    NativeRustcVm.Apart.mono hh le_rfl (Nat.add_le_add_left (by decide : weightsBytes ≤ scratchBytes) _) le_rfl le_rfl
+  have hwords {q : BitVec 64} {n : Nat} (hh : Apart q n (scA m0) scratchBytes) :
+      Apart q n (owAddr m0) (24 * keccakOutputWords) := by
     have hn : (scA m0).toNat + scratchBytes ≤ 2 ^ 64 := hok.2
-    have he : 142336 < scratchBytes := by decide
-    unfold Apart
-    change (scA m0).toNat + weightsBytes ≤ (scA m0 + BitVec.ofNat 64 142336).toNat ∨ _
+    have he : wordEqOff + 24 * keccakOutputWords ≤ scratchBytes := by decide
+    have hpos : 0 < 24 * keccakOutputWords := by decide
+    change q.toNat + n ≤ (scA m0 + BitVec.ofNat 64 wordEqOff).toNat ∨
+      (scA m0 + BitVec.ofNat 64 wordEqOff).toNat + 24 * keccakOutputWords ≤ q.toNat
     rw [NativeRustcVm.toNat_add_ofNat (by omega)]
-    exact .inl (Nat.add_le_add_left (by decide) _)
+    change q.toNat + n ≤ (scA m0).toNat ∨ (scA m0).toNat + scratchBytes ≤ q.toNat at hh
+    omega
+  have hrowApart : Apart (scA m0) weightsBytes (owAddr m0) (24 * keccakOutputWords) := by
+    have hn : (scA m0).toNat + scratchBytes ≤ 2 ^ 64 := hok.2
+    have he : wordEqOff < scratchBytes := by decide
+    left
+    change (scA m0).toNat + weightsBytes ≤ (scA m0 + BitVec.ofNat 64 wordEqOff).toNat
+    rw [NativeRustcVm.toNat_add_ofNat (by omega)]
+    exact Nat.add_le_add_left (by decide) _
   have hrowOk : (ewsRegion (owAddr m0) keccakOutputWords).Ok m.dmem :=
-    ⟨hok.1.sub (by decide : 142336 + 16 * keccakOutputWords ≤ scratchBytes),
-      hok.2.sub (by decide : 142336 + 16 * keccakOutputWords ≤ scratchBytes)⟩
-  change Areas m firstClaimStack
-    [⟨loc m0 936, 8 + claimBytes⟩, ⟨scA m0, weightsBytes⟩]
-    [ewsRegion (instA m0) inst.size, ⟨loc m0 152, 16⟩, ewsRegion (owAddr m0) keccakOutputWords,
-      outputWindowsRegion, ⟨loc m0 0, 16⟩]
-  unfold Areas
+    KeccakGkr.sub_ok hok (by decide : wordEqOff + 24 * keccakOutputWords ≤ scratchBytes)
+  unfold firstWriteRegions firstReadRegions Areas
   refine ⟨?_, ?_, ?_⟩
   · intro r hr
     simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact hlocals (by decide)
-    · exact ⟨hok.1.mono (by change weightsBytes ≤ scratchBytes; decide),
-        hok.2.mono (by change weightsBytes ≤ scratchBytes; decide)⟩
-    · exact outer_ok ha hb (.inr hip)
+    · exact ⟨hok.1.mono (by decide : weightsBytes ≤ scratchBytes), hok.2.mono (by decide : weightsBytes ≤ scratchBytes)⟩
+    · exact houter hip
     · exact hlocals (by decide)
     · exact hrowOk
-    · exact outer_ok ha hb (.inr hwin)
+    · exact houter hwin
+    · exact hlocals (by decide)
     · exact hlocals (by decide)
   · simp only [NativeRustcVm.disjoint_cons_iff, NativeRustcVm.disjoint_nil, and_true, List.mem_cons,
       List.not_mem_nil, or_false, stackRegion]
     refine ⟨?_, ?_⟩
     · rintro r (rfl | rfl)
-      · exact stack_apart_loc h.1 hb (by decide) (by change 936 + (8 + claimBytes) ≤ 2576; decide)
-      · exact hscLow.symm
+      · exact (loc_offStack hs hb (by decide : 1392 ≤ 3792) hN).symm
+      · exact (hlow hscCall).symm
     · refine ⟨?_, fun _ hf ↦ hf.elim⟩
       rintro r rfl
-      exact (hlow_of (x := loc m0 936) (n := 8 + claimBytes) hlw).symm
+      exact (hlow (hframe hscS (by decide : 1392 + (8 + claimBytes) ≤ 3792))).symm
   · intro w hw r hr
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hw hr
-    rcases hw with rfl | rfl | rfl <;> rcases hr with rfl | rfl | rfl | rfl | rfl <;>
+    rcases hw with rfl | rfl | rfl <;> rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;>
       dsimp only [stackRegion, ewsRegion, Region.addr, Region.size]
-    · exact (c.apart hat hle (Areas.stack_rs ha hip).symm).symm
-    · exact stack_apart_loc h.1 hb (by decide) (by decide)
-    · exact (hwords_of hscCall.symm)
-    · exact (c.apart hat hle (Areas.stack_rs ha hwin).symm).symm
-    · exact stack_apart_loc h.1 hb (by decide) (by decide)
-    · exact (loc_apart h.1 (Areas.stack_rs ha hip).symm (by decide)).symm
-    · exact locals_apart h.1 (by decide) (by decide) (Or.inr (by decide))
-    · exact hwords_of (x := loc m0 936) (n := 8 + claimBytes) hlw.symm
-    · exact (loc_apart h.1 (Areas.stack_rs ha hwin).symm (by decide)).symm
-    · exact locals_apart h.1 (by decide) (by decide) (Or.inr (by decide))
-    · exact hlow_of (scratch_apart h hip)
-    · exact hlow_of (hscFrame (by decide))
+    · exact (hb.apart hs.2.1 (Areas.stack_rs ha hip).symm hN).symm
+    · exact (loc_offStack hs hb (by decide : 224 ≤ 3792) hN).symm
+    · exact hwords hscCall.symm
+    · exact (hb.apart hs.2.1 (Areas.stack_rs ha hwin).symm hN).symm
+    · exact (loc_offStack hs hb (by decide : 176 ≤ 3792) hN).symm
+    · exact (loc_offStack hs hb (by decide : 3688 ≤ 3792) hN).symm
+    · exact (hframe (Areas.stack_rs ha hip).symm (by decide : 1392 + (8 + claimBytes) ≤ 3792)).symm
+    · exact hlocsep (by decide) (by decide) (.inr (by decide))
+    · exact hwords (hframe hscS (by decide : 1392 + (8 + claimBytes) ≤ 3792)).symm
+    · exact (hframe (Areas.stack_rs ha hwin).symm (by decide : 1392 + (8 + claimBytes) ≤ 3792)).symm
+    · exact hlocsep (by decide) (by decide) (.inr (by decide))
+    · exact hlocsep (by decide) (by decide) (.inl (by decide))
+    · exact hlow (Areas.apart_rs ha hsc hip)
+    · exact hlow (hframe hscS (by decide : 224 + 24 ≤ 3792))
     · exact hrowApart
-    · exact hlow_of (scratch_apart h hwin)
-    · exact hlow_of (hscFrame (by decide))
+    · exact hlow (Areas.apart_rs ha hsc hwin)
+    · exact hlow (hframe hscS (by decide : 176 + 24 ≤ 3792))
+    · exact hlow (hframe hscS (by decide : 3688 + 24 ≤ 3792))
 
 end
-
 end NativeRustcVmArm.KeccakGkr.VerifyKeccak.V6

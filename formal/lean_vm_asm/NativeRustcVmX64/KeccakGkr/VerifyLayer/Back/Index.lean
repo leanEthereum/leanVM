@@ -2,112 +2,81 @@ module
 
 public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Exec
 public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Model
+public import NativeRustcVmX64.Arrays.Common
 import Mathlib.Tactic.FinCases
+public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Mem
 
-/-! # Bounded certificates for the weights loop's machine index arithmetic -/
-
+/-! Check the compiler's bounded modulo-five arithmetic by executing b66 at each of its 25
+lane indices. The loaded cubic limbs stay symbolic. -/
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model LeanVM.Protocol.Verifier
+open NativeRustcVmX64.Arrays NativeRustcVmX64.Transcript NativeRustcVmX64.Vm.VerifyLayer
 
 @[expose] public section
 
-def alongRow (j n : Nat) : Nat := (j / 64 % 5 + n) % 5 + 5 * (j / 320)
+def shiftedLane (i n : Nat) : Nat := (i % 5 + n) % 5 + 5 * (i / 5)
 
-def idxCol (x : BitVec 64) : BitVec 64 :=
-  let l := BinOp.apply .shr .W64 x 6#64
-  let q := BinOp.apply .mulhi .W64 l (BitVec.ofNat 64 3689348814741910324)
-  BinOp.apply .sub .W64 l (BinOp.apply .add .W64 q (BinOp.apply .mul .W64 q 4#64))
+def laneSlot (i : Nat) : Nat := 576 + 24 * i
 
-def idxRow (x : BitVec 64) : BitVec 64 :=
-  let q := BinOp.apply .shr .W64
-    (BinOp.apply .mulhi .W64 x (BitVec.ofNat 64 14757395258967641293)) 8#64
-  BinOp.apply .add .W64 q (BinOp.apply .mul .W64 q 4#64)
+def wLoad (o : Nat) : Sym := .load 0 o 8
 
-def idx4 (x : BitVec 64) : BitVec 64 :=
-  let l := BinOp.apply .shr .W64 x 6#64
-  let q := BinOp.apply .mulhi .W64 l (BitVec.ofNat 64 3689348814741910324)
-  let f := BinOp.apply .add .W64 q (BinOp.apply .mul .W64 q 4#64)
-  let n := if CmpOp.apply .eq .W64 l f then 4#64
-    else BinOp.apply .add .W64
-      (BinOp.apply .add .W64 (BitVec.ofNat 64 288230376151711742) (idxCol x)) 1#64
-  BinOp.apply .shl .W64 (BinOp.apply .add .W64 (idxRow x) n) 6#64
+def wAdd (a b : Sym) : Sym := .bin .add .W64 a b
 
-def idx3 (col row : BitVec 64) : BitVec 64 :=
-  BinOp.apply .shl .W64 (BinOp.apply .add .W64
-    (if CmpOp.apply .ult .W64 col 2#64 then 3#64 else BitVec.ofNat 64 288230376151711742)
-    (BinOp.apply .add .W64 col row)) 6#64
+def wXor (a b : Sym) : Sym := .bin .xor .W64 a b
 
-def indexCheck (j : Nat) : Bool :=
-  idxCol (BitVec.ofNat 64 j) == BitVec.ofNat 64 (j / 64 % 5) &&
-  idxRow (BitVec.ofNat 64 j) == BitVec.ofNat 64 (5 * (j / 320)) &&
-  idx4 (BitVec.ofNat 64 j) == BitVec.ofNat 64 (64 * alongRow j 4) &&
-  idx3 (BitVec.ofNat 64 (j / 64 % 5)) (BitVec.ofNat 64 (5 * (j / 320))) ==
-    BitVec.ofNat 64 (64 * alongRow j 3)
+def wRegs (S : SState) (rs : List (Reg64 × Sym)) : Prop := ∀ p ∈ rs, S.reg p.1 = some p.2
 
-def laneS : Sym := .bin .shr .W64 (.reg .r14) (.lit 6)
-def quotS : Sym := .bin .mulhi .W64 laneS (.lit 3689348814741910324)
-def fiveS : Sym := .bin .add .W64 quotS (.bin .mul .W64 quotS (.lit 4))
-def colS : Sym := .bin .sub .W64 laneS fiveS
-def div320S : Sym := .bin .shr .W64
-  (.bin .mulhi .W64 (.reg .r14) (.lit 14757395258967641293)) (.lit 8)
-def rowS : Sym := .bin .add .W64 div320S (.bin .mul .W64 div320S (.lit 4))
-def fourS : Sym := .bin .shl .W64
-  (.bin .add .W64 rowS (.ite (.cmp .eq .W64 laneS fiveS) (.lit 4)
-    (.bin .add .W64 (.bin .add .W64 (.reg .r15) colS) (.lit 1)))) (.lit 6)
-def threeS : Sym := .bin .shl .W64
-  (.bin .add .W64 (.ite (.cmp .ult .W64 (.reg .rcx) (.lit 2)) (.lit 3) (.reg .r15))
-    (.bin .add .W64 (.reg .rcx) (.reg .rax))) (.lit 6)
+instance (S : SState) (rs : List (Reg64 × Sym)) : Decidable (wRegs S rs) := by
+  unfold wRegs; infer_instance
+
+def wWrite (S : SState) (r o : Nat) (v : Sym) : Prop :=
+  ∀ j < 8, findWrite r (o + j) S.mem = some (v, j)
+
+instance (S : SState) (r o : Nat) (v : Sym) : Decidable (wWrite S r o v) := by
+  unfold wWrite; infer_instance
+
+def wWrites (S : SState) (rs : List (Nat × Sym)) : Prop := ∀ p ∈ rs, wWrite S 0 p.1 p.2
+
+instance (S : SState) (rs : List (Nat × Sym)) : Decidable (wWrites S rs) := by
+  unfold wWrites; infer_instance
+
+def wLocalWrites (S : SState) : Prop := ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 112
+
+instance (S : SState) : Decidable (wLocalWrites S) := by
+  unfold wLocalWrites; infer_instance
+
+def laneResult (i : Nat) : SState := NativeRustcVmX64.Arrays.after b66 (laneS i)
+
+def LaneCert (i : Nat) : Prop :=
+  let S := laneResult i
+  exec b66 (laneS i) = some (S, .call NativeRustcVmX64.Vm.EWMul.entryLabel) ∧
+  MidOk frameBytes 0 slots S = true ∧ wLocalWrites S ∧
+  wRegs S [(.rdi, .reg .r14), (.rsi, .ptr 0 552), (.rdx, .ptr 0 (laneSlot (shiftedLane i 3))),
+    (.rbx, .ptr 0 552), (.r14, .reg .r14), (.r13, .reg .r13),
+    (.r15, wLoad (laneSlot i)), (.rbp, wLoad (laneSlot (shiftedLane i 4))),
+    (.r12, wLoad (laneSlot (shiftedLane i 4) + 8))] ∧
+  wWrites S [(40, wLoad (laneSlot i + 16)), (48, .lit i), (56, .lit (1600 - 64 * i)),
+    (96, wLoad (laneSlot i + 8)), (104, wLoad (laneSlot (shiftedLane i 4) + 16))] ∧
+  missB 64 8 S = true
+
+instance (i : Nat) : Decidable (LaneCert i) := by
+  unfold LaneCert; dsimp only; infer_instance
 
 end
 
 public section
 
-theorem index_chunks (b : Fin 16) : (List.range 100).all (fun i ↦ indexCheck (100 * b.val + i)) = true := by
-  fin_cases b <;> decide +kernel
+theorem lane_cert (i : Fin 25) : LaneCert i := by
+  fin_cases i <;> decide +kernel
 
-theorem index_checked {j : Nat} (hj : j < 1600) : indexCheck j = true := by
-  have h := List.all_eq_true.mp (index_chunks ⟨j / 100, by omega⟩) (j % 100)
-    (List.mem_range.mpr (Nat.mod_lt _ (by decide)))
-  simpa only [Nat.div_add_mod] using h
-
-theorem index_values {j : Nat} (hj : j < 1600) :
-    idxCol (BitVec.ofNat 64 j) = BitVec.ofNat 64 (j / 64 % 5) ∧
-    idxRow (BitVec.ofNat 64 j) = BitVec.ofNat 64 (5 * (j / 320)) ∧
-    idx4 (BitVec.ofNat 64 j) = BitVec.ofNat 64 (64 * alongRow j 4) ∧
-    idx3 (BitVec.ofNat 64 (j / 64 % 5)) (BitVec.ofNat 64 (5 * (j / 320))) =
-      BitVec.ofNat 64 (64 * alongRow j 3) := by
-  have h := index_checked hj
-  simp only [indexCheck, Bool.and_eq_true, beq_iff_eq] at h
-  exact ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
-
-theorem colS_eval [Labels] (env : Env) :
-    colS.eval env = idxCol (env.regs .r14) := by
-  simp only [colS, fiveS, quotS, laneS, idxCol, Sym.eval]
-
-theorem rowS_eval [Labels] (env : Env) :
-    rowS.eval env = idxRow (env.regs .r14) := by
-  simp only [rowS, div320S, idxRow, Sym.eval]
-
-theorem fourS_eval [Labels] (env : Env)
-    (h : env.regs .r15 = BitVec.ofNat 64 288230376151711742) :
-    fourS.eval env = idx4 (env.regs .r14) := by
-  simp only [fourS, colS, fiveS, quotS, laneS, rowS, div320S, idx4, idxCol, idxRow,
-    Sym.eval, SBool.eval, h]
-
-theorem threeS_eval [Labels] (env : Env)
-    (h : env.regs .r15 = BitVec.ofNat 64 288230376151711742) :
-    threeS.eval env = idx3 (env.regs .rcx) (env.regs .rax) := by
-  simp only [threeS, idx3, Sym.eval, SBool.eval, h]
-
-theorem along_eq (j n : Nat) : keccakAlong j n = 64 * alongRow j n + j % 64 := by
-  simp only [keccakAlong, alongRow]
+theorem shiftedLane_lt {i : Nat} (hi : i < 25) (n : Nat) : shiftedLane i n < 25 := by
+  unfold shiftedLane
   omega
 
-theorem alongRow_lt (j n : Nat) (hj : j < 1600) : alongRow j n < 25 := by
-  unfold alongRow
+theorem shiftedLane_eq (i n : Nat) : keccakAlong (64 * i) n / 64 = shiftedLane i n := by
+  simp only [keccakAlong, shiftedLane]
   omega
 
 end
-
 end NativeRustcVmX64.KeccakGkr.VerifyLayer

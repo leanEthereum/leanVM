@@ -9,7 +9,7 @@ public import NativeVm.Math.Keccak.FirstClaim
 # `first_claim`: the body's context
 
 The entry's arguments (`outA` the result, `wtsA` the bit weights, `fbA` the frame), the body
-(`Body`: the 944-byte frame, the result and the bit weights written), and the slices a call reads:
+(`Body`: the 1344-byte frame, the result and the bit weights written), and the slices a call reads:
 an argument's elements (`arg_slice`), the frame's locals (`local_readable`, `local_offStack`),
 the two apart (`arg_local_apart`).
 -/
@@ -28,12 +28,12 @@ abbrev outA (m0 : MachineData) : BitVec 64 := m0.regs.X0.toBitVec
 /-- The bit weights. -/
 abbrev wtsA (m0 : MachineData) : BitVec 64 := firstWeights m0
 /-- The frame's base. -/
-abbrev fbA (m0 : MachineData) : BitVec 64 := m0.regs.SP.toBitVec - BitVec.ofNat 64 944
+abbrev fbA (m0 : MachineData) : BitVec 64 := m0.regs.SP.toBitVec - BitVec.ofNat 64 1344
 
 /-- The prologue's slots. -/
 def slots : List (Nat × XReg) :=
-  [(936, .X19), (928, .X20), (920, .X21), (912, .X22), (904, .X23), (896, .X24),
-    (888, .X25), (880, .X26), (872, .X27), (864, .X28), (848, .X29), (856, .X30)]
+  [(1336, .X19), (1328, .X20), (1320, .X21), (1312, .X22), (1304, .X23), (1296, .X24),
+    (1288, .X25), (1280, .X26), (1272, .X27), (1264, .X28), (1248, .X29), (1256, .X30)]
 
 /-- The regions `first_claim` writes. -/
 abbrev wsOf (m0 : MachineData) : List Region := [⟨outA m0, 8 + claimBytes⟩, ⟨wtsA m0, weightsBytes⟩]
@@ -41,27 +41,26 @@ abbrev wsOf (m0 : MachineData) : List Region := [⟨outA m0, 8 + claimBytes⟩, 
 /-- The regions `first_claim` reads. -/
 abbrev rsOf [Labels] (m0 : MachineData) (n : Nat) : List Region :=
   [ewsRegion m0.regs.X1.toBitVec n, ewsRegion m0.regs.X3.toBitVec 1,
-    ewsRegion m0.regs.X4.toBitVec 35, outputWindowsRegion, ⟨m0.regs.SP.toBitVec, 16⟩]
+    ewsRegion m0.regs.X4.toBitVec 35, outputWindowsRegion,
+    ewsRegion m0.regs.X5.toBitVec 1, ewsRegion m0.regs.X6.toBitVec 1]
 
-/-- The body: the 944-byte frame, the result and the bit weights written. -/
-abbrev Body (m0 st : MachineData) : Prop := Frame m0 944 firstClaimStack slots (wsOf m0) st
+/-- The body: the 1344-byte frame, the result and the bit weights written. -/
+abbrev Body (m0 st : MachineData) : Prop := Frame m0 1344 firstClaimStack slots (wsOf m0) st
 
-/-- The entry arguments saved as contiguous words in the frame. -/
-def argWords (m0 : MachineData) : List UInt64 :=
-  [(firstCommitted m0).c1, m0.regs.X5, m0.regs.X6, (firstCommitted m0).c0, m0.regs.X3,
-    m0.regs.X1, m0.regs.X2, m0.regs.X0, m0.regs.X4, UInt64.ofBitVec (firstWeights m0)]
+/-- The actual stack slots holding the eight incoming registers. -/
+def argSlots : List (Nat × XReg) :=
+  [(8, .X6), (16, .X5), (24, .X3), (32, .X1), (40, .X2), (48, .X0), (56, .X4), (72, .X7)]
 
 def Args (m0 st : MachineData) : Prop :=
-  ∀ i (hi : i < (argWords m0).length),
-    NativeRustcVm.WordAt st.dmem (fbA m0 + BitVec.ofNat 64 (16 + 8 * i)) (argWords m0)[i]
+  SlotsAt st.dmem (fbA m0) m0 argSlots
 
 end
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, 848 ≤ p.1 ∧ p.1 + 8 ≤ 944 := by decide
+theorem slots_le : ∀ p ∈ slots, 1248 ≤ p.1 ∧ p.1 + 8 ≤ 1344 := by decide
 
-theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ 944 := fun p hp ↦ (slots_le p hp).2
+theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ 1344 := fun p hp ↦ (slots_le p hp).2
 
 theorem all_slots : ∀ r, calleeSaved r = true → r ∉ slots.map (·.2) → r ∈ ([] : List XReg) := by
   intro r hr hn
@@ -69,7 +68,7 @@ theorem all_slots : ∀ r, calleeSaved r = true → r ∉ slots.map (·.2) → r
   apply hn
   cases r <;> simp_all [calleeSaved, slots]
 
-theorem stack_eq : firstClaimStack = 1648 := rfl
+theorem stack_eq : firstClaimStack = 2064 := rfl
 
 variable [Labels] {inst segment output : Array EW} {m0 st : MachineData}
 
@@ -84,7 +83,7 @@ theorem wsOff (hpre : FirstClaimPre inst segment output m0) :
 /-- **An argument's elements** in a body: a slice a callee using `n` bytes of stack reads. -/
 theorem arg_slice (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
     {a : BitVec 64} {xs : Array EW} (hr : ewsRegion a xs.size ∈ rsOf m0 inst.size)
-    (hx : NativeRustcVm.EWsAt m0.dmem a xs.toList) {n : Nat} (hn : 944 + n ≤ firstClaimStack)
+    (hx : NativeRustcVm.EWsAt m0.dmem a xs.toList) {n : Nat} (hn : 1344 + n ≤ firstClaimStack)
     {x l : UInt64} (hxa : x.toBitVec = a) (hl : l.toNat = xs.size) :
     SliceOk st x l n ∧ slice st x l = xs := by
   have hA := pre_areas hpre
@@ -93,7 +92,7 @@ theorem arg_slice (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st
   have hst := NativeRustcVm.Apart.symm (Areas.stack_rs hA hr)
   have hx' : NativeRustcVm.EWsAt st.dmem a xs.toList := by
     have := hb.bytesAt hA hS hr (o := 0) (bs := xs.toList.flatMap NativeRustcVm.ewBytes) (by
-      rw [length_flatMap_ewBytes, Array.length_toList]; show 0 + 16 * xs.size ≤ 16 * xs.size; omega)
+      rw [length_flatMap_ewBytes, Array.length_toList]; exact Nat.zero_add _ |>.le)
       (by rw [NativeRustcVm.addr_add_zero]; exact hx)
     rwa [NativeRustcVm.addr_add_zero] at this
   refine ⟨⟨by rw [hxa, hl]; exact ⟨Mapped.kept' hok.1 hb.kept, hok.2⟩,
@@ -106,19 +105,19 @@ theorem arg_slice (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st
 
 /-- **The frame's locals** below the slots are data memory and do not wrap. -/
 theorem local_readable (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
-    {o n : Nat} (hon : o + n ≤ 944) :
+    {o n : Nat} (hon : o + n ≤ 1344) :
     Readable st (fbA m0 + BitVec.ofNat 64 o) n := by
-  obtain ⟨hmap, hnw, -⟩ := frame_ok hpre.1 (show 944 ≤ firstClaimStack by decide)
-  have := sub_ok (show Region.Ok m0.dmem ⟨fbA m0, 944⟩ from ⟨hmap, hnw⟩) hon
+  obtain ⟨hmap, hnw, -⟩ := frame_ok hpre.1 (show 1344 ≤ firstClaimStack by decide)
+  have := sub_ok (show Region.Ok m0.dmem ⟨fbA m0, 1344⟩ from ⟨hmap, hnw⟩) hon
   exact ⟨Mapped.kept' this.1 hb.kept, this.2⟩
 
 /-- **The frame's locals** are apart from a callee's stack. -/
 theorem local_offStack (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
-    {o n s : Nat} (ho : o ≤ 944) (hs : 944 + s ≤ firstClaimStack) :
+    {o n s : Nat} (ho : o ≤ 1344) (hs : 1344 + s ≤ firstClaimStack) :
     OffStack st (fbA m0 + BitVec.ofNat 64 o) n s := by
   have hS := hpre.1
   have hN : firstClaimStack ≤ m0.regs.SP.toBitVec.toNat := hS.2.1
-  have hfb := (frame_ok hS (show 944 ≤ firstClaimStack by decide)).2.2
+  have hfb := (frame_ok hS (show 1344 ≤ firstClaimStack by decide)).2.2
   have hSP := m0.regs.SP.toBitVec.isLt
   unfold OffStack Apart stackBelow
   right
@@ -128,12 +127,12 @@ theorem local_offStack (hpre : FirstClaimPre inst segment output m0) (hb : Body 
 
 /-- **An argument's region and a frame local** are apart. -/
 theorem arg_local_apart (hpre : FirstClaimPre inst segment output m0) {r : Region}
-    (hr : r ∈ rsOf m0 inst.size) {o n : Nat} (hon : o + n ≤ 944) :
+    (hr : r ∈ rsOf m0 inst.size) {o n : Nat} (hon : o + n ≤ 1344) :
     Apart r.addr r.size (fbA m0 + BitVec.ofNat 64 o) n := by
   have hA := pre_areas hpre
   have hS := hpre.1
   have hN : firstClaimStack ≤ m0.regs.SP.toBitVec.toNat := hS.2.1
-  have hfb := (frame_ok hS (show 944 ≤ firstClaimStack by decide)).2.2
+  have hfb := (frame_ok hS (show 1344 ≤ firstClaimStack by decide)).2.2
   have hSP := m0.regs.SP.toBitVec.isLt
   have hap := Areas.stack_rs hA hr
   have hnw := (Areas.ok hA (Or.inr hr)).2
@@ -150,64 +149,54 @@ theorem arg_local_apart (hpre : FirstClaimPre inst segment output m0) {r : Regio
 theorem arg_sub (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
     {a : BitVec 64} {xs : Array EW} (hr : ewsRegion a xs.size ∈ rsOf m0 inst.size)
     (hx : NativeRustcVm.EWsAt m0.dmem a xs.toList) {o l : Nat} (hol : o + l ≤ xs.size) {n : Nat}
-    (hn : 944 + n ≤ firstClaimStack) :
-    Readable st (a + BitVec.ofNat 64 (16 * o)) (16 * l) ∧
-      OffStack st (a + BitVec.ofNat 64 (16 * o)) (16 * l) n ∧
-      NativeRustcVm.ewsOf st.dmem (a + BitVec.ofNat 64 (16 * o)) l = (xs.toList.drop o).take l := by
+    (hn : 1344 + n ≤ firstClaimStack) :
+    Readable st (a + BitVec.ofNat 64 (24 * o)) (24 * l) ∧
+      OffStack st (a + BitVec.ofNat 64 (24 * o)) (24 * l) n ∧
+      NativeRustcVm.ewsOf st.dmem (a + BitVec.ofNat 64 (24 * o)) l = (xs.toList.drop o).take l := by
   have hA := pre_areas hpre
   have hS := hpre.1
   have hok := Areas.ok hA (Or.inr hr)
   have hx' : NativeRustcVm.EWsAt st.dmem a xs.toList := by
     have := hb.bytesAt hA hS hr (o := 0) (bs := xs.toList.flatMap NativeRustcVm.ewBytes) (by
-      rw [length_flatMap_ewBytes, Array.length_toList]; show 0 + 16 * xs.size ≤ 16 * xs.size; omega)
+      rw [length_flatMap_ewBytes, Array.length_toList]; exact Nat.zero_add _ |>.le)
       (by rw [NativeRustcVm.addr_add_zero]; exact hx)
     rwa [NativeRustcVm.addr_add_zero] at this
-  have hsub := sub_ok hok (o := 16 * o) (n := 16 * l) (by show _ ≤ 16 * xs.size; omega)
+  have hsub := sub_ok hok (o := 24 * o) (n := 24 * l) (by show _ ≤ 24 * xs.size; omega)
   refine ⟨⟨Mapped.kept' hsub.1 hb.kept, hsub.2⟩, ?_, ?_⟩
-  · have hst : Apart (stackBelow m0 firstClaimStack) firstClaimStack a (16 * xs.size) :=
+  · have hst : Apart (stackBelow m0 firstClaimStack) firstClaimStack a (24 * xs.size) :=
       Areas.stack_rs hA hr
     have hN : firstClaimStack ≤ m0.regs.SP.toBitVec.toNat := hS.2.1
-    have hnw : a.toNat + 16 * xs.size ≤ 2 ^ 64 := hok.2
-    have hsp' : st.regs.SP.toBitVec.toNat = m0.regs.SP.toBitVec.toNat - 944 :=
+    have hnw : a.toNat + 24 * xs.size ≤ 2 ^ 64 := hok.2
+    have hsp' : st.regs.SP.toBitVec.toNat = m0.regs.SP.toBitVec.toNat - 1344 :=
       hb.sp_toNat hS (by decide)
     unfold Apart stackBelow at hst
     rw [toNat_sub_ofNat hN] at hst
     unfold OffStack Apart stackBelow
     rw [stack_eq] at hst hN hn
     rw [toNat_sub_ofNat (by rw [hsp']; omega), hsp']
-    rcases Nat.lt_or_ge (a.toNat + 16 * o) (2 ^ 64) with hlt | hge
+    rcases Nat.lt_or_ge (a.toNat + 24 * o) (2 ^ 64) with hlt | hge
     · rw [toNat_add_ofNat' hlt]; omega
-    · have e : (a + BitVec.ofNat 64 (16 * o)).toNat = 0 := by
-        rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 16 * o < 2 ^ 64 by omega),
-          show a.toNat + 16 * o = 2 ^ 64 by omega, Nat.mod_self]
+    · have e : (a + BitVec.ofNat 64 (24 * o)).toNat = 0 := by
+        rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 24 * o < 2 ^ 64 by omega),
+          show a.toNat + 24 * o = 2 ^ 64 by omega, Nat.mod_self]
       rw [e]; omega
   · have := NativeRustcVm.ewsOf_of_ewsAt ((hx'.drop o).take l)
     rwa [List.length_take, List.length_drop, Array.length_toList,
       Nat.min_eq_left (by omega)] at this
 
-/-- The frame and the two incoming stack arguments above it are data memory. -/
+/-- The frame is data memory and does not wrap. -/
 theorem frame_word_ok (hpre : FirstClaimPre inst segment output m0) :
-    Mapped m0.dmem (fbA m0) 960 ∧ NoWrap (fbA m0) 960 := by
-  have hS := hpre.1
-  obtain ⟨hmap, hnw, hfb⟩ := frame_ok hS (show 944 ≤ firstClaimStack by decide)
-  have hw := Areas.ok (pre_areas hpre) (r := ⟨m0.regs.SP.toBitVec, 16⟩) (Or.inr (by simp))
-  have e : fbA m0 + BitVec.ofNat 64 944 = m0.regs.SP.toBitVec := by
-    unfold fbA; exact BitVec.sub_add_cancel _ _
-  refine ⟨show Mapped m0.dmem (fbA m0) (944 + 16) from
-    NativeRustcVm.mapped_append_iff.mpr ⟨hmap, e ▸ hw.1⟩, ?_⟩
-  have h16 : m0.regs.SP.toBitVec.toNat + 16 ≤ 2 ^ 64 := hw.2
-  unfold NoWrap
-  rw [hfb]
-  have : 944 ≤ m0.regs.SP.toBitVec.toNat := Nat.le_trans (by decide) hS.2.1
-  omega
+    Mapped m0.dmem (fbA m0) 1344 ∧ NoWrap (fbA m0) 1344 :=
+  ⟨(frame_ok hpre.1 (show 1344 ≤ firstClaimStack by decide)).1,
+    (frame_ok hpre.1 (show 1344 ≤ firstClaimStack by decide)).2.1⟩
 
 
 /-- **A frame local kept** by a change in a callee's stack below the body's SP, in the written
 regions and in the frame's bytes `o'` to `o' + n'` apart from it. -/
 theorem local_keep' (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
     {st' : MachineData} {o n o' n' : Nat} {bs : List UInt8}
-    (h : NativeRustcVm.BytesAt st.dmem (fbA m0 + BitVec.ofNat 64 o) bs) (ho : o + bs.length ≤ 944)
-    (hn : n < 2 ^ 63) (ho' : o' + n' ≤ 944) (hdis : o + bs.length ≤ o' ∨ o' + n' ≤ o)
+    (h : NativeRustcVm.BytesAt st.dmem (fbA m0 + BitVec.ofNat 64 o) bs) (ho : o + bs.length ≤ 1344)
+    (hn : n < 2 ^ 63) (ho' : o' + n' ≤ 1344) (hdis : o + bs.length ≤ o' ∨ o' + n' ≤ o)
     {R : BitVec 64 → Prop} (hs : SameOutside st.dmem st'.dmem R)
     (hR : ∀ p, R p → InRange (stackBelow st n) n p ∨ NativeRustcVm.InAny (wsOf m0) p ∨
       InRange (fbA m0 + BitVec.ofNat 64 o') n' p) :
@@ -218,7 +207,7 @@ theorem local_keep' (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 
     · unfold stackBelow at h'
       rw [hb.sp] at h'
       exact not_inRange_below (by omega) h'
-    · exact slot_not hpre.1 (by decide) (wsOff hpre) (show o + i < 944 by omega) h'
+    · exact slot_not hpre.1 (by decide) (wsOff hpre) (show o + i < 1344 by omega) h'
     · unfold InRange at h'
       rw [show fbA m0 + BitVec.ofNat 64 (o + i) - (fbA m0 + BitVec.ofNat 64 o') =
         BitVec.ofNat 64 (o + i) - BitVec.ofNat 64 o' by bv_omega, BitVec.toNat_sub,
@@ -229,7 +218,7 @@ theorem local_keep' (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 
 written regions. -/
 theorem local_keep (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
     {st' : MachineData} {o n : Nat} {bs : List UInt8}
-    (h : NativeRustcVm.BytesAt st.dmem (fbA m0 + BitVec.ofNat 64 o) bs) (ho : o + bs.length ≤ 944)
+    (h : NativeRustcVm.BytesAt st.dmem (fbA m0 + BitVec.ofNat 64 o) bs) (ho : o + bs.length ≤ 1344)
     (hn : n < 2 ^ 63) {R : BitVec 64 → Prop} (hs : SameOutside st.dmem st'.dmem R)
     (hR : ∀ p, R p → InRange (stackBelow st n) n p ∨ NativeRustcVm.InAny (wsOf m0) p) :
     NativeRustcVm.BytesAt st'.dmem (fbA m0 + BitVec.ofNat 64 o) bs :=
@@ -240,7 +229,7 @@ theorem local_keep (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 s
 body's SP, and in the frame's bytes `o'` to `o' + n'`. -/
 theorem ws_keep (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
     {st' : MachineData} {w : Region} (hw : w ∈ wsOf m0) {n N o' n' : Nat}
-    (hn : 944 + n ≤ firstClaimStack) (ho' : o' + n' ≤ 944) (hN : 16 * N ≤ w.size)
+    (hn : 1344 + n ≤ firstClaimStack) (ho' : o' + n' ≤ 1344) (hN : 24 * N ≤ w.size)
     {f : Nat → EW} (h : ElemsAt st.dmem w.addr f N) {R : BitVec 64 → Prop}
     (hs : SameOutside st.dmem st'.dmem R)
     (hR : ∀ p, R p → InRange (stackBelow st n) n p ∨ InRange (fbA m0 + BitVec.ofNat 64 o') n' p) :
@@ -251,16 +240,16 @@ theorem ws_keep (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
   have hap := Areas.apart_stack hA hw
   refine h.keep hs (fun p hp hc ↦ NativeRustcVm.Apart.not_inRange hap hok.2 (noWrap_stackBelow hS)
     (show InRange w.addr w.size p by unfold InRange at hp ⊢; omega) ?_)
-    (show w.addr.toNat + 16 * N ≤ 2 ^ 64 by
+    (show w.addr.toNat + 24 * N ≤ 2 ^ 64 by
       have := hok.2; unfold NativeRustcVm.NoWrap at this; omega)
   rcases hR p hc with h' | h'
   · exact hb.stack_in hS hn h'
-  · exact local_inStack hS (F := 944) (by decide) (lo := 944) (by decide) (inRange_mono h' ho')
+  · exact local_inStack hS (F := 1344) (by decide) (lo := 1344) (by decide) (inRange_mono h' ho')
 
 /-- **Elements of a written region kept** by a callee using `n` bytes below a body's SP. -/
 theorem ws_keep_call (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
     {st' : MachineData} {w : Region} (hw : w ∈ wsOf m0) {n N : Nat}
-    (hn : 944 + n ≤ firstClaimStack) (hN : 16 * N ≤ w.size) {f : Nat → EW}
+    (hn : 1344 + n ≤ firstClaimStack) (hN : 24 * N ≤ w.size) {f : Nat → EW}
     (h : ElemsAt st.dmem w.addr f N)
     (hs : SameOutside st.dmem st'.dmem (InRange (stackBelow st n) n)) :
     ElemsAt st'.dmem w.addr f N :=
@@ -268,29 +257,29 @@ theorem ws_keep_call (hpre : FirstClaimPre inst segment output m0) (hb : Body m0
 
 /-- Saved argument words survive changes below SP or in locations other than the argument area. -/
 theorem Args.keep (ha : Args m0 st) (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st)
-    {st' : MachineData} {n o k : Nat} (hn : n < 2 ^ 63) (hok : o + k ≤ 944)
-    (hdis : 96 ≤ o ∨ o + k ≤ 16) {R : BitVec 64 → Prop}
+    {st' : MachineData} {n o k : Nat} (hn : n < 2 ^ 63) (hok : o + k ≤ 1344)
+    (hdis : ∀ p ∈ argSlots, p.1 + 8 ≤ o ∨ o + k ≤ p.1) {R : BitVec 64 → Prop}
     (hs : SameOutside st.dmem st'.dmem R)
     (hR : ∀ p, R p → InRange (stackBelow st n) n p ∨ NativeRustcVm.InAny (wsOf m0) p ∨
       InRange (fbA m0 + BitVec.ofNat 64 o) k p) : Args m0 st' := by
-  intro i hi
-  have hi' : i < 10 := hi
-  refine local_keep' hpre hb (ha i hi) ?_ hn hok ?_ hs hR <;>
-    rw [NativeRustcVm.length_wordBytes] <;> omega
+  intro p hp
+  have hfit : p.1 + 8 ≤ 1344 :=
+    (show ∀ p ∈ argSlots, p.1 + 8 ≤ 1344 by decide) p hp
+  exact local_keep' hpre hb (ha p hp) (by simpa using hfit) hn hok
+    (by simpa using hdis p hp) hs hR
 
-omit [Labels] in
-theorem Args.load (ha : Args m0 st) (i : Nat) (hi : i < (argWords m0).length) :
-    (Env.ofMachine st [(fbA m0, 960)]).load 0 (16 + 8 * i) 8 = (argWords m0)[i].toBitVec :=
-  load_word (ha i hi)
+theorem Args.load (ha : Args m0 st) {o : Nat} {r : XReg} (hr : (o, r) ∈ argSlots) :
+    (Env.ofMachine st [(fbA m0, 1344)]).load 0 o 8 = (m0.regs.getXReg r).toBitVec :=
+  slot_load (env := Env.ofMachine st [(fbA m0, 1344)]) (r := 0) ha hr
 
 theorem body_wf (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st) :
-    (Env.ofMachine st [(fbA m0, 960)]).WF :=
+    (Env.ofMachine st [(fbA m0, 1344)]).WF :=
   let ⟨hmap, hnw⟩ := frame_word_ok hpre
   wf_one (Mapped.kept' hmap hb.kept) hnw
 
 theorem body_match (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st) :
-    Match (Env.ofMachine st [(fbA m0, 960)]) bodyS st :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hpre.1 (F := 944) (by decide) rfl, trivial⟩
+    Match (Env.ofMachine st [(fbA m0, 1344)]) bodyS st :=
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hpre.1 (F := 1344) (by decide) rfl, trivial⟩
     (by rw [hb.sp]; simp [Sym.eval]) trivial trivial trivial trivial
 
 end

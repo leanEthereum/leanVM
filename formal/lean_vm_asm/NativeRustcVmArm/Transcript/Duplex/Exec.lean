@@ -23,11 +23,11 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.SpongeWDuplex
 def slots : Slots := [(0, .X30), (8, .X19)]
 
 /-- At the entry: the frame (region 0), the sponge (region 1, X0). -/
-def entryS : SState := init [(16, true), (328, false)] (.ptr 0 16) [(.X0, .ptr 1 0)]
+def entryS : SState := init [(16, true), (368, false)] (.ptr 0 16) [(.X0, .ptr 1 0)]
 /-- After `duplex_input`: the frame. -/
 def midS : SState := init [(16, true)] (.ptr 0 0)
 /-- After `keccak_f`: the frame, the sponge (region 1, X19). -/
-def exitS : SState := init [(16, true), (328, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+def exitS : SState := init [(16, true), (368, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
 end
 
@@ -45,8 +45,8 @@ public theorem ok_b1 : MidOk slots (after b1 midS) = true ∧ (after b1 midS).me
     (after b1 midS).reg .X0 = some (.reg .X19) ∧ (after b1 midS).reg .X19 = some (.reg .X19) := by
   decide +kernel
 public theorem ok_b2 : EpiOk 16 slots (after b2 exitS) = true ∧
-    (∀ t < 8, findWrite 1 (296 + t) (after b2 exitS).mem = some (.lit 0, t)) ∧
-    (∀ w ∈ (after b2 exitS).mem, w.r = 1 ∧ 296 ≤ w.off ∧ w.off + w.n ≤ 304) := by
+    (∀ t < 8, findWrite 1 (328 + t) (after b2 exitS).mem = some (.lit 0, t)) ∧
+    (∀ w ∈ (after b2 exitS).mem, w.r = 1 ∧ 328 ≤ w.off ∧ w.off + w.n ≤ 336) := by
   decide +kernel
 
 end NativeRustcVmArm.Transcript.Duplex

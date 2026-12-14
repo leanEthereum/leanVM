@@ -70,8 +70,18 @@ fn variants(proof: &[u8], random: usize) -> Vec<(String, Vec<u8>)> {
         ("extra-32".into(), [proof, &[0; 32]].concat()),
         ("extra-front-16".into(), [&[0; 16], proof].concat()),
     ];
-    // The announced sizes and the first root at the front, the first opening's rows at the back.
-    for (name, byte) in [("first", 0), ("log-memory-high", 8), ("rate", 16 * 9), ("root", 16 * 10), ("last", l - 1)] {
+    let scalar_bytes = verifier::E::ZERO.to_bytes().len();
+    let rate = scalar_bytes * (1 + verifier::layout::N_TABLES);
+    let root = rate + scalar_bytes;
+    for (name, byte) in [
+        ("first", 0),
+        ("log-memory-mid", 8),
+        ("log-memory-high", 16),
+        ("rate", rate),
+        ("root-first", root),
+        ("root-last", root + 31),
+        ("last", l - 1),
+    ] {
         for bit in [0, 7] {
             let mut w = proof.to_vec();
             w[byte] ^= 1 << bit;

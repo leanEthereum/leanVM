@@ -25,14 +25,14 @@ variable [Host] {k : Nat}
 
 /-- **The loop**: from the head, the exit on a rejection or `.L5` after the last round. -/
 theorem loop_spec (hp : Placed code k)
-    (hrp : ∀ a s e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s e) (RoundPolyPost a s e))
+    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData} (hpre : SumcheckPlainPre a s m0) {i : Nat}
-    {m : MachineData} (hi : Inv a s m0 i m) :
-    Eventually (step1 Host.exe) (Goal a s m0 k) ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b2Offset)⟩ := by
+    {a : NativeRustcVm.Region} {s : TState} {x : EW} {m0 : MachineData} (hpre : SumcheckPlainPre a s x m0) {i : Nat}
+    {m : MachineData} (hi : Inv a s x m0 i m) :
+    Eventually (step1 Host.exe) (Goal a s x m0 k) ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b2Offset)⟩ := by
   refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b2Offset) ∧
-      ∃ i, nP m0 - i = n ∧ Inv a s m0 i st.data) (fun n st ⟨hpc, i, hn, hi⟩ ↦ ?_)
+      ∃ i, nP m0 - i = n ∧ Inv a s x m0 i st.data) (fun n st ⟨hpc, i, hn, hi⟩ ↦ ?_)
     ⟨rfl, i, rfl, hi⟩
   obtain ⟨d, pc⟩ := st
   simp only at hpc
@@ -51,17 +51,17 @@ theorem loop_spec (hp : Placed code k)
 
 /-- **`sumcheck` with `sumcheck_plain`'s closure: its contract.** -/
 theorem sumcheckPlain_spec (hp : Placed code k)
-    (hrp : ∀ a s e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s e) (RoundPolyPost a s e))
+    (hrp : ∀ a s c e, Spec (Labels.label NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     (hpe : Spec (Labels.label NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
-    (a : NativeRustcVm.Region) (s : TState) :
-    Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s) (SumcheckPlainPost a s) := by
+    (a : NativeRustcVm.Region) (s : TState) (x : EW) :
+    Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s x) (SumcheckPlainPost a s x) := by
   intro m0 hpre
   rw [show Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b0Offset) from hp.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entry_at]
-  have fin : ∀ st : MachineState, Goal a s m0 k st →
+  have fin : ∀ st : MachineState, Goal a s x m0 k st →
       Eventually (step1 Host.exe)
         (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-          SumcheckPlainPost a s m0 st'.data) st := by
+          SumcheckPlainPost a s x m0 st'.data) st := by
     intro st h
     rcases h with h | ⟨hpc, hd⟩
     · exact Eventually.done _ h

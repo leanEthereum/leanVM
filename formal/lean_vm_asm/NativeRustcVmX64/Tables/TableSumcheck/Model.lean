@@ -9,7 +9,7 @@ public import NativeRustcVm.Arrays.ReadLemmas
 
 The phase step by step (`tableSumcheck_run`); the six heights' maximum (`foldl_max6`, at most
 `30`); the heights `table_weights` reads (`heightsOf_eq`); the in-place reverse of the challenges,
-`j` swaps in (`rv`, `rv_zero`, `rv_succ`, `rv_half`); `EW`'s `==` by halves (`ew_beq`).
+`j` swaps in (`rv`, `rv_zero`, `rv_succ`, `rv_half`); `EW`'s `==` by limbs (`ew_beq`).
 -/
 
 namespace NativeRustcVmX64.Tables.TableSumcheck
@@ -113,8 +113,8 @@ theorem rv_half {xs : List EW} {i : Nat} (hi : i < xs.length) :
     simp only [e]
     exact getD0 hi
 
-/-- `EW`'s `==`: both halves. -/
-theorem ew_beq (x y : EW) : (x == y) = (x.c0 == y.c0 && x.c1 == y.c1) := by
+/-- `EW`'s `==`: all three limbs. -/
+theorem ew_beq (x y : EW) : (x == y) = (x.c0 == y.c0 && (x.c1 == y.c1 && x.c2 == y.c2)) := by
   cases x; cases y; rfl
 
 end

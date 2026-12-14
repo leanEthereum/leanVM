@@ -21,11 +21,11 @@ variable [Host] {k : Nat} {m0 : MachineData} {segment weights slots : Array EW}
 
 private theorem slice_loop (hp : Placed code k) (h : PreOk m0 segment weights slots)
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    {lane : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b11Offset))
+    {lane : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b12Offset))
     (hI : SliceHead m0 segment weights slots lane 0 st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b13Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b14Offset) ∧
       LaneEnd m0 segment weights slots lane s.data) st :=
-  loop (fun n st ↦ ∃ z, n = 64 - z ∧ z < 64 ∧ st.pc = Host.addrOf (k + b11Offset) ∧
+  loop (fun n st ↦ ∃ z, n = 64 - z ∧ z < 64 ∧ st.pc = Host.addrOf (k + b12Offset) ∧
       SliceHead m0 segment weights slots lane z st.data)
     (fun _ _ ⟨z, hn, hz, hpc, hI⟩ ↦ (slice_mul hp h hmul hz hpc hI).bind fun _ ⟨hpc', hi⟩ ↦
       (slice_store hp h hz hpc' hi).mono fun _ hs ↦ by
@@ -38,7 +38,7 @@ private theorem lane_loop (hp : Placed code k) (h : PreOk m0 segment weights slo
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hI : LaneHead m0 segment weights slots 0 st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b14Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b15Offset) ∧
       Done m0 segment weights slots s.data) st :=
   loop (fun n st ↦ ∃ lane, n = 25 - lane ∧ st.pc = Host.addrOf (k + b3Offset) ∧
       LaneHead m0 segment weights slots lane st.data)
@@ -66,9 +66,9 @@ theorem slotWeights_spec (hp : Placed code k)
   refine (zero_row hp h hpc hI).bind fun _ ⟨hpc, hI⟩ ↦ ?_
   refine (lane_loop hp h hmul hpc hI).bind fun st ⟨hpc, hI⟩ ↦ ?_
   have hwf := wf_frame h hI.ctx.frame.kept (ret := 0)
-  refine exec_at (infix_of b14_in_code (by simp [b14]) hp) exit_b14 hwf nofun hpc
+  refine exec_at (infix_of b15_in_code (by simp [b15]) hp) exit_b15 hwf nofun hpc
     (match_body hI.ctx.frame) fun st' hm hpc' ↦ .done _ ?_
-  obtain ⟨hepi, hmem, hrax⟩ := ok_b14
+  obtain ⟨hepi, hmem, hrax⟩ := ok_b15
   obtain ⟨hsv, hrsp⟩ := hI.ctx.frame.epilogue hwf hm hepi
   have hd := hm.dmem_eq hwf hmem
   simp only [PcOk] at hpc'

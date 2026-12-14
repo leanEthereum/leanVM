@@ -8,8 +8,8 @@ public import NativeRustcVmX64.Top.VerifyExecution.Basic
 The blocks' places and labels; between the calls the blocks run from `bodyS` (`At.env`) or
 `workS` (`At.envW`, region 1 the working area). A block ending in a call (`callBlock`) reaches the
 callee with `AtCall`, its writes in the frame below its offset `hi`. The failure path at
-`label_12` (`fail`: `0`, the epilogue), the test after a call (`branch`: to `fail` when the callee
-returned `None`), the epilogue (`exit24`).
+`label_13` (`fail`: `0`, the epilogue), the test after a call (`branch`: to `fail` when the callee
+returned `None`), the epilogue (`exit25`).
 -/
 
 namespace NativeRustcVmX64.Top.VerifyExecution
@@ -108,10 +108,10 @@ variable [Host] {k : Nat}
 theorem lbl_entry (hp : Placed code k) :
     Labels.label NativeRustcVmX64.Vm.VerifyExecution.entryLabel = Host.addrOf (k + b0Offset) :=
   hp.label entry_at
-theorem lbl_12 (hp : Placed code k) : Labels.label label_12 = Host.addrOf (k + b23Offset) :=
-  hp.label label_12_at
 theorem lbl_13 (hp : Placed code k) : Labels.label label_13 = Host.addrOf (k + b24Offset) :=
   hp.label label_13_at
+theorem lbl_14 (hp : Placed code k) : Labels.label label_14 = Host.addrOf (k + b25Offset) :=
+  hp.label label_14_at
 
 /-- **A block ending in a call** (`CallOk`): the callee reached with `AtCall`, the block's writes
 in the frame below its offset `hi`. -/
@@ -145,36 +145,36 @@ theorem callBlock (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo 
   rw [hs1' q fun h' ↦ hq (g.writable_of (L := hi) (by omega) (Nat.zero_le _) h'.chg)]
   exact h.same q hq
 
-/-- **The epilogue** (`b24`), RSP at offset `40`, RAX kept. -/
-theorem exit24 (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b24Offset))
+/-- **The epilogue** (`b25`), RSP at offset `40`, RAX kept. -/
+theorem exit25 (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b25Offset))
     (hf : Frame m0 128 slots 40 st.data) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ reg st'.data .rax = reg st.data .rax ∧
       st'.data.dmem = st.data.dmem ∧ Saved m0 st'.data) st := by
   have hwf := frame_wf (m0 := m0) (d := st.data) (F := 128) (rest := []) (vars := fun _ ↦ 0)
     (ret := 0) ⟨Mapped.keeps g.fmapped hf.kept, g.fnw⟩ (by simp) (List.pairwise_singleton _ _)
-  refine exec_at (infix_of b24_in_code (by simp [b24]) hp) exit_b24 hwf nofun hpc
+  refine exec_at (infix_of b25_in_code (by simp [b25]) hp) exit_b25 hwf nofun hpc
     (match_ofMachine ⟨rfl, trivial⟩ ⟨hf.rsp_eval, trivial⟩ trivial trivial trivial)
     fun st' hm hpc' ↦ ?_
-  obtain ⟨hepi, hmem, hrax⟩ := ok_b24
+  obtain ⟨hepi, hmem, hrax⟩ := ok_b25
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue hf hwf hm hepi
   simp only [PcOk] at hpc'
   exact .done _ ⟨by rw [hpc']; exact hf.load_ret g.stackOk (by decide), hrsp,
     hm.regs .rax _ hrax, hm.dmem_eq hwf hmem, hsv⟩
 
-/-- **The failure path** at `label_12`: `0`, returned. -/
+/-- **The failure path** at `label_13`: `0`, returned. -/
 theorem fail (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
-    {st : MachineState} (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b23Offset)) :
+    {st : MachineState} (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b24Offset)) :
     Eventually (step1 Host.exe) (Done a m0 none) st := by
   obtain ⟨hwf, hm⟩ := h.env g (ret := 0)
-  refine exec_at (infix_of b23_in_code (by simp [b23]) hp) exit_b23 hwf nofun hpc hm
+  refine exec_at (infix_of b24_in_code (by simp [b24]) hp) exit_b24 hwf nofun hpc hm
     fun st' hm' hpc' ↦ ?_
-  obtain ⟨hmid, hmem, hrax⟩ := ok_b23
+  obtain ⟨hmid, hmem, hrax⟩ := ok_b24
   have hf' : Frame m0 128 slots 40 st'.data := Frame.of_block h.frame hwf hm' hmid slots_le
   have hd := hm'.dmem_eq hwf hmem
   simp only [PcOk] at hpc'
-  refine Eventually.mono (exit24 hp g (hpc'.trans (by rw [Nat.add_assoc, b23_next])) hf')
+  refine Eventually.mono (exit25 hp g (hpc'.trans (by rw [Nat.add_assoc, b24_next])) hf')
     fun s ⟨h1, h2, h3, h4, h5⟩ ↦ ⟨h1, h2, by
       unfold OkAl boolRet
       rw [h3, show reg st'.data .rax = BitVec.ofNat 64 0 from hm'.regs .rax _ hrax]
@@ -205,7 +205,7 @@ theorem branchAt (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a
   | false =>
     simp only [Bool.not_false, ↓reduceIte] at hpc'
     rw [hnone rfl]
-    exact fail hp g h' (hpc'.trans (lbl_12 hp))
+    exact fail hp g h' (hpc'.trans (lbl_13 hp))
   | true =>
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc'
     exact cont st' rfl h' hd hkr hpc'
@@ -213,7 +213,7 @@ theorem branchAt (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a
 /-- A test after a call without outgoing stack arguments. -/
 theorem branch (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
     {b : List Directive} {j : Nat} (hin : b.IsInfixAt code j) (hne : b ≠ [])
-    (hb : b ∈ [b3, b5, b7, b9, b11, b13, b15, b17])
+    (hb : b ∈ [b3, b5, b7, b9, b11, b13, b15])
     {st : MachineState} (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + j)) {ok : Bool}
     (hok : OkAl st.data ok) {R : Option (Unit × TState)} (hnone : ok = false → R = none)
     (cont : ∀ st', ok = true → At m0 st'.data → st'.data.dmem = st.data.dmem →

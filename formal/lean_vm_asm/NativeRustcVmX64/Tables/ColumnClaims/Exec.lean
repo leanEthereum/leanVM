@@ -8,9 +8,9 @@ public import NativeRustcVmX64.Rodata
 /-!
 # `table_column_claims`'s blocks on x86-64
 
-Each table tests its value count, sets the point and the end pointer, and walks the values. A
-value is loaded before the bitmap bounds check. In-range columns are tested against the bitmap;
-only real columns reach `push_claim`. Both paths advance the value pointer and column counter.
+Each table checks the byte count, sets the point, and filters columns through the virtual bitmap.
+Only real columns pass the address of their cubic value to `push_claim`; each turn consumes
+24 bytes, independently of whether it appended a claim.
 -/
 
 namespace NativeRustcVmX64.Tables.ColumnClaims
@@ -27,23 +27,24 @@ abbrev F : Nat := 80
 def slots : List (Nat × Reg64) :=
   [(72, .rbp), (64, .r15), (56, .r14), (48, .r13), (40, .r12), (32, .rbx)]
 
-/-- The three register layouts: a bitmap address loaded in the loop, held in RBX, or the final
-loop with its success flag held in BPL. -/
+/-- The compiler's register layouts: direct bitmap addressing, two held-bitmap variants, and
+ the final table with a success flag in BPL. -/
 inductive Regs where
-  | direct | held | last
+  | direct | held | heldAlt | last
   deriving DecidableEq
 
-def Regs.a : Regs → Reg64 | .direct => .rbp | _ => .r13
-def Regs.c : Regs → Reg64 | .held => .rbp | _ => .rbx
-def Regs.p : Regs → Reg64 | .direct => .r15 | _ => .r12
-def Regs.l : Regs → Reg64 | .direct => .r12 | _ => .r15
+def Regs.a : Regs → Reg64 | .direct => .r12 | _ => .r15
+def Regs.c : Regs → Reg64 | .held => .r14 | .heldAlt => .rbp | _ => .rbx
+def Regs.p (_ : Regs) : Reg64 := .r13
+def Regs.l : Regs → Reg64 | .direct => .rbp | _ => .r12
+def Regs.n : Regs → Reg64 | .held => .rbp | _ => .r14
 
 def Regs.bitmap : Regs → Sym
-  | .held => .reg .rbx
+  | .held | .heldAlt => .reg .rbx
   | _ => .label (itemLabel .keccakVirtual)
 
 /-- The evaluations' byte length and the frame with the evaluations at its saved pointer. -/
-abbrev evB : Nat := 15264
+abbrev evB : Nat := 22848
 abbrev evPtr : Sym := .load 0 16 8
 abbrev clPtr : Sym := .load 0 24 8
 
@@ -94,8 +95,9 @@ def PlacedStep [Host] (s : SState) (x : Exit) (P : SState → Prop) (pc next : I
 def ltW (o b : Nat) : SBool := .cmp .ult .W64 (.load 1 o 8) (.lit b)
 
 def valBytes (t : Nat) : Sym :=
-  let off := 2544 * t + 488
-  .ite (ltW off 129) (.bin .shl .W64 (.load 1 off 8) (.lit 4)) (.lit 0)
+  let off := 3808 * t + 728
+  let w := Sym.bin .mul .W64 (.load 1 off 8) (.lit 8)
+  .ite (ltW off 129) (.bin .add .W64 w (.bin .mul .W64 w (.lit 2))) (.lit 0)
 
 def emptyTest (t : Nat) : SBool :=
   .cmp .eq .W64 (.bin .and .W64 (valBytes t) (valBytes t)) (.lit 0)
@@ -105,15 +107,15 @@ def addE (x : Sym) (o : Nat) (sw : Bool) : Sym :=
   if sw then .bin .add .W64 (.lit o) x else .bin .add .W64 x (.lit o)
 
 def valueStart (R : Regs) (t : Nat) (x : Sym) : Sym :=
-  let o := 2544 * t + 496
+  let o := 3808 * t + 736
   let lt := ltW (o - 8) 129
   match R with
   | .direct => .ite lt.not (.lit 8) (addE x o false)
-  | .held => .ite lt (addE x o true) (.reg .r13)
-  | .last => .ite lt (addE x o false) (.reg .r13)
+  | .held | .heldAlt => .ite lt (addE x o true) (.reg .r15)
+  | .last => .ite lt (addE x o false) (.reg .r15)
 
 def CountRegs (R : Regs) (t : Nat) (x : Sym) (S : SState) : Prop :=
-  RegsAre S ([(R.a, valueStart R t x), (.r14, valBytes t), (.rsp, .ptr 0 8)] ++
+  RegsAre S ([(R.a, valueStart R t x), (R.n, valBytes t), (.rsp, .ptr 0 8)] ++
     if R = .last then [(.rbp, .bin .merge .W8 (.reg .rbp) (.lit 1)), (.rsi, evPtr)] else [])
 
 instance (R : Regs) (t : Nat) (x : Sym) (S : SState) : Decidable (CountRegs R t x S) := by
@@ -136,35 +138,25 @@ def PointS (R : Regs) : SState :=
   evalS evPtr (if R = .last then [(.rsi, evPtr)] else [])
 
 def pointStart (R : Regs) (t : Nat) : Sym :=
-  let lt := ltW (2544 * t) 31
-  let p := addE evPtr (2544 * t + 8) (R = .last)
-  if R = .direct then .ite lt.not (.reg .r13) p else .ite lt p (.lit 8)
-
-def endPtr (R : Regs) : Sym := .bin .add .W64 (.reg R.a) (.reg .r14)
+  let lt := ltW (3808 * t) 31
+  let p := addE evPtr (3808 * t + 8) (R = .last)
+  if R = .direct then .ite lt.not (.reg .r15) p else .ite lt p (.lit 8)
 
 def PointOk (R : Regs) (t : Nat) (S : SState) : Prop :=
-  RegsAre S ([(R.p, pointStart R t), (R.l, .ite (ltW (2544 * t) 31).not (.lit 0) (.load 1 (2544 * t) 8)),
-    (.r14, endPtr R), (R.c, .lit 0), (R.a, .reg R.a), (.rsp, .ptr 0 8)] ++
+  RegsAre S ([(R.p, pointStart R t), (R.l, .ite (ltW (3808 * t) 31).not (.lit 0) (.load 1 (3808 * t) 8)),
+    (R.n, .reg R.n), (R.c, .lit 0), (R.a, .reg R.a), (.rsp, .ptr 0 8)] ++
     match R with
     | .direct => []
-    | .held => [(.rbx, .label (itemLabel .keccakVirtual))]
+    | .held | .heldAlt => [(.rbx, .label (itemLabel .keccakVirtual))]
     | .last => [(.rbp, .reg .rbp)]) ∧ S.mem = []
 
 instance (R : Regs) (t : Nat) (S : SState) : Decidable (PointOk R t S) := by
   unfold PointOk; infer_instance
 
-def LoadS (R : Regs) : SState := elemS F (.reg R.a) 0
-
 def overBitmap (R : Regs) (b : Nat) : SBool :=
   let c := Sym.reg R.c
-  let z := Sym.lit (193 - b)
+  let z := Sym.lit (200 - b)
   (.cmp .ult .W64 c z : SBool).not.and (.cmp .eq .W64 c z : SBool).not
-
-def LoadOk (S : SState) : Prop :=
-  RegsAre S [(.r8, .load 1 0 8), (.r9, .load 1 8 8), (.rsp, .ptr 0 8)] ∧
-    KeptBut S [.r8, .r9, .rsp] ∧ S.mem = []
-
-instance (S : SState) : Decidable (LoadOk S) := by unfold LoadOk; infer_instance
 
 def bitmapExpr (R : Regs) (b : Nat) : Sym :=
   .bin .add .W64 (.bin .add .W64 (.reg R.c) R.bitmap) (.lit b)
@@ -181,19 +173,20 @@ def callColumn (R : Regs) (b : Nat) : Sym := .bin .add .W64 (.reg R.c) (.lit b)
 
 def PushOk (R : Regs) (b : Nat) (S : SState) : Prop :=
   RegsAre S [(.rdi, clPtr), (.rsi, callColumn R b), (.rdx, .reg R.p), (.rcx, .reg R.l),
-    (.r8, .reg .r8), (.r9, .reg .r9), (.rsp, .ptr 0 0)] ∧
-    KeptBut S [.rdi, .rsi, .rdx, .rcx, .rsp] ∧ InFrame S 8
+    (.r8, .reg R.a), (.rsp, .ptr 0 0)] ∧
+    KeptBut S [.rdi, .rsi, .rdx, .rcx, .r8, .rsp] ∧ InFrame S 8
 
 instance (R : Regs) (b : Nat) (S : SState) : Decidable (PushOk R b S) := by unfold PushOk; infer_instance
 
 def failed : SBool := .cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)
 
-def nextValue (R : Regs) : Sym := .bin .add .W64 (.lit 16) (.reg R.a)
+def nextValue (R : Regs) : Sym := .bin .add .W64 (.lit 24) (.reg R.a)
 def nextIndex (R : Regs) : Sym := .bin .add .W64 (.reg R.c) (.lit 1)
-def atEnd (R : Regs) : SBool := .cmp .eq .W64 (nextValue R) (.reg .r14)
+def nextBytes (R : Regs) : Sym := .bin .add .W64 (.lit (2 ^ 64 - 24)) (.reg R.n)
+def atEnd (R : Regs) : SBool := .cmp .eq .W64 (nextBytes R) (.lit 0)
 
 def AdvanceOk (R : Regs) (S : SState) : Prop :=
-  RegsAre S [(R.a, nextValue R), (R.c, nextIndex R)] ∧ NoWrite [R.a, R.c] S
+  RegsAre S [(R.a, nextValue R), (R.c, nextIndex R), (R.n, nextBytes R)] ∧ NoWrite [R.a, R.c, R.n] S
 
 instance (R : Regs) (S : SState) : Decidable (AdvanceOk R S) := by unfold AdvanceOk; infer_instance
 

@@ -7,15 +7,11 @@ public import NativeRustcVm.Whir.MathSubspaceRoots
 /-!
 # `subspace_table`'s states (x86-64)
 
-From the entry `m0` (`μ` RSI, below 32 past `b1`), in the 848-byte frame at `fb` (`fbOf`): the
-spilled output at `fb + 8`, `μ` and `8μ` at `fb + 16`, `fb + 24`, the table's length and the turn
-at `fb + 32`, `fb + 40`, the table's `Buf` (`len` at `fb + 48`, the pairs from `fb + 56`), the
-layer's 31 words from `fb + 552`.
-- `Init i`: the layer's first `i` words set (`initL i`), the output spilled;
-- `OInv t` at the turns' head (`b14`): the layer `layerAt μ t`, the table `tableAt μ t`, the
-  last root in R15; `IInv t j` at the layer loop's head (`b15a`): words `t` to `t + j − 1`
-  updated (`innerL`); `PInv t` after the layer loop (`b18a`): the layer `layerAt μ (t + 1)`;
-- `Done` at the copy (`b21`): the whole table; `NoneAt` at `b23`.
+From the entry `m0` (`μ` in RSI, at most 30), in the 848-byte frame at `fb` (`fbOf`):
+the output at `fb + 8`, `8μ` and `μ` at `fb + 16`, `fb + 24`, the turn and table length
+at `fb + 32`, `fb + 40`, the table's `Buf` at `fb + 48`, and the layer at `fb + 552`.
+`Init` tracks initialization, `OInv` the outer loop, `IInv` the layer loop, `PInv` the
+updated layer before pushing a root and `Done` the completed table.
 -/
 
 namespace NativeRustcVmX64.Whir.SubspaceTable
@@ -44,16 +40,16 @@ structure Init (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   fr : Fr m0 st
   out : OutAt m0 st
   layer : WordsAt st.dmem (fbOf m0 + BitVec.ofNat 64 552) (initL i)
-  r14 : reg st .r14 = reg m0 .rsi
-  hmu : muOf m0 < 32
+  rbx : reg st .rbx = reg m0 .rsi
+  hmu : muOf m0 ≤ 30
 
 /-- What the turns keep: `μ`, `8μ` spilled. -/
 structure Turn (m0 : MachineData) (st : MachineData) : Prop where
   fr : Fr m0 st
   out : OutAt m0 st
-  mu : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 16) (.ofBitVec (reg m0 .rsi))
-  mu8 : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 24) (.ofNat (8 * muOf m0))
-  hmu : muOf m0 < 32
+  mu : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 24) (.ofBitVec (reg m0 .rsi))
+  mu8 : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 16) (.ofNat (8 * muOf m0))
+  hmu : muOf m0 ≤ 30
 
 /-- The turns' head after `t` turns. -/
 structure OInv (m0 : MachineData) (t : Nat) (st : MachineData) : Prop where
@@ -61,35 +57,35 @@ structure OInv (m0 : MachineData) (t : Nat) (st : MachineData) : Prop where
   ht : t < muOf m0
   layer : WordsAt st.dmem (fbOf m0 + BitVec.ofNat 64 552) (layerAt (muOf m0) t)
   table : PairsAt st.dmem (fbOf m0 + BitVec.ofNat 64 56) (tableAt (muOf m0) t)
-  rbx : reg st .rbx = fbOf m0 + BitVec.ofNat 64 (552 + 8 * t)
+  r14 : reg st .r14 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * t)
   r12 : reg st .r12 = BitVec.ofNat 64 (t + 1)
   r13 : reg st .r13 = BitVec.ofNat 64 t
-  r14 : reg st .r14 = reg m0 .rsi
+  rbx : reg st .rbx = reg m0 .rsi
   r15 : reg st .r15 = (lastAt (layerAt (muOf m0) t) t).toBitVec
 
 /-- The layer loop's head: words `t` to `t + j − 1` updated. -/
 structure IInv (m0 : MachineData) (t j : Nat) (st : MachineData) : Prop where
   tn : Turn m0 st
   ht : t + j < muOf m0
-  tt : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 40) (.ofNat t)
-  tl : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 32) (.ofNat (t + 1))
+  tt : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 32) (.ofNat t)
+  tl : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 40) (.ofNat (t + 1))
   layer : WordsAt st.dmem (fbOf m0 + BitVec.ofNat 64 552)
     (innerL (layerAt (muOf m0) t) t (t + j))
   table : PairsAt st.dmem (fbOf m0 + BitVec.ofNat 64 56) (tableAt (muOf m0) t)
-  rbx : reg st .rbx = fbOf m0 + BitVec.ofNat 64 (552 + 8 * t)
+  r14 : reg st .r14 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * t)
   rbp : reg st .rbp = BitVec.ofNat 64 (8 * (muOf m0 - t))
-  r14 : reg st .r14 = BitVec.ofNat 64 (8 * j)
+  rbx : reg st .rbx = BitVec.ofNat 64 (8 * j)
   r15 : reg st .r15 = (lastAt (layerAt (muOf m0) t) t).toBitVec
 
 /-- After the layer loop of turn `t`. -/
 structure PInv (m0 : MachineData) (t : Nat) (st : MachineData) : Prop where
   tn : Turn m0 st
   ht : t < muOf m0
-  tt : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 40) (.ofNat t)
-  tl : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 32) (.ofNat (t + 1))
+  tt : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 32) (.ofNat t)
+  tl : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 40) (.ofNat (t + 1))
   layer : WordsAt st.dmem (fbOf m0 + BitVec.ofNat 64 552) (layerAt (muOf m0) (t + 1))
   table : PairsAt st.dmem (fbOf m0 + BitVec.ofNat 64 56) (tableAt (muOf m0) t)
-  rbx : reg st .rbx = fbOf m0 + BitVec.ofNat 64 (552 + 8 * t)
+  r14 : reg st .r14 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * t)
 
 /-- At the copy: the whole table. -/
 structure Done (m0 : MachineData) (st : MachineData) : Prop where
@@ -98,12 +94,6 @@ structure Done (m0 : MachineData) (st : MachineData) : Prop where
   hmu : muOf m0 ≤ 30
   table : PairsAt st.dmem (fbOf m0 + BitVec.ofNat 64 56) (tableAt (muOf m0) (muOf m0))
   r12 : reg st .r12 = BitVec.ofNat 64 (muOf m0 + 1)
-
-/-- At `None` (`b23`). -/
-structure NoneAt (m0 : MachineData) (st : MachineData) : Prop where
-  fr : Fr m0 st
-  out : OutAt m0 st
-  hmu : 30 < muOf m0
 
 end
 

@@ -175,9 +175,8 @@ theorem spec_with [NativeRustcArm.Host] {e : Int64} {P : MachineData → Prop}
 
 theorem sponge_le' : spongeBytes ≤ tstateBytes := by decide
 
-/-- **`SpongeW::squeeze` on the `TState`'s sponge**: the challenge `(sq s).1` in X0, X1, the
-`TState` then `(sq s).2`. -/
-theorem tsqueeze [Host] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : NativeRustcVm.Region}
+/-- Squeeze the transcript's sponge, storing the three-limb challenge in the caller's frame. -/
+theorem tsqueezeWrites [Host] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : NativeRustcVm.Region}
     {outs : BitVec 64 → Prop} {slots : List (Nat × XReg)} {keep : List XReg}
     (c : TCtx m0 F N t a outs)
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
@@ -185,12 +184,15 @@ theorem tsqueeze [Host] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : Nati
     (hf : Fr m0 F N slots keep outs st.data) (hle : F + squeezeStack ≤ N)
     (hkeep : ∀ r ∈ keep, calleeSaved r = true) (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧ retOf st.data = next)
-    (hx0 : st.data.regs.X0.toBitVec = t) {s : TState} (hts : TStateAt st.data.dmem t a s)
+    {o : Nat} (hon : o + 24 ≤ F) (hos : ∀ p ∈ slots, o + 24 ≤ p.1 ∨ p.1 + 8 ≤ o)
+    (hx0 : st.data.regs.X0.toBitVec = off (base m0 F) o)
+    (hx1 : st.data.regs.X1.toBitVec = t) {s : TState} (hts : TStateAt st.data.dmem t a s)
     (cont : ∀ m2 : MachineData, Fr m0 F N slots keep outs m2 →
       TStateAt m2.dmem t a (NativeRustcVm.Whir.sq s).2 →
-      m2.regs.X0 = (NativeRustcVm.Whir.sq s).1.c0 → m2.regs.X1 = (NativeRustcVm.Whir.sq s).1.c1 →
+      NativeRustcVm.EWAt m2.dmem (off (base m0 F) o) (NativeRustcVm.Whir.sq s).1 →
       (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.data.regs.getXReg r) →
-      SameOutside st.data.dmem m2.dmem (fun q ↦ InRange t spongeBytes q ∨
+      NativeRustcVm.SameOutside st.data.dmem m2.dmem (fun q ↦
+        InRange (off (base m0 F) o) 24 q ∨ InRange t spongeBytes q ∨
         InRange (stackBelow st.data squeezeStack) squeezeStack q) →
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
@@ -202,41 +204,65 @@ theorem tsqueeze [Host] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : Nati
     rw [stackBelow_eq hf.sp (by have := c.hF; omega)]
     exact NativeRustcVm.NoWrap.mono (base_noWrap (m0 := m0) (F := F + squeezeStack) (by omega))
       (by omega)
+  have hout := c.localOk hf hle hon
   have hpre : SqueezePre s.sponge st.data := by
-    have sl := sponge_le'
-    refine ⟨c.stackOk hf hle, c.rcAt hf hle, ⟨?_, by rw [hx0]; exact hnwt, ?_, ?_⟩, ?_⟩
-    · rw [hx0]; exact NativeRustcVm.Mapped.mono hfp.1.1 sl
-    · rw [hx0]
-      exact NativeRustcVm.Apart.mono htok.1 (Nat.le_refl _) (by omega) (Nat.le_refl _)
-        (Nat.le_refl _)
-    · rw [hx0]
-      exact NativeRustcVm.Apart.mono htok.2.2 (Nat.le_refl _) (by omega) (Nat.le_refl _)
-        (Nat.le_refl _)
-    · rw [hx0]; exact hts.sponge
-  refine Fr.leaf hf hN hle hkeep hsl c.frame_outs
-    (spec_with (hsq s.sponge) fun m ↦ m.regs.X0.toBitVec = t) (fun m m' hq ↦ ?_) hpc ⟨hpre, hx0⟩
-    fun m2 hf2 hq hcs ↦ ?_
-  · obtain ⟨⟨-, -, -, hs, hsv⟩, hx⟩ := hq
+    unfold SqueezePre SpongeOk
+    rw [hx0, hx1]
+    refine ⟨c.stackOk hf hle, c.rcAt hf hle, ⟨NativeRustcVm.Mapped.mono hfp.1.1 sponge_le', hnwt,
+      ?_, ?_⟩, hts.sponge, hout.1, hout.2.1, ?_, hout.2.2.2.2.1, hout.2.2.2.2.2⟩
+    · exact NativeRustcVm.Apart.mono htok.1 le_rfl (Nat.add_le_add_left sponge_le' _) le_rfl le_rfl
+    · exact NativeRustcVm.Apart.mono htok.2.2 le_rfl (Nat.add_le_add_left sponge_le' _) le_rfl le_rfl
+    · exact NativeRustcVm.Apart.mono hout.2.2.1 le_rfl le_rfl le_rfl (Nat.add_le_add_left sponge_le' _)
+  refine Fr.callW hf hN hle hkeep hsl c.frame_outs hon hos
+    (spec_with (hsq s.sponge) fun m ↦ m.regs.X0.toBitVec = off (base m0 F) o ∧ m.regs.X1.toBitVec = t)
+    (fun m m' hq ↦ ?_) hpc ⟨hpre, hx0, hx1⟩ fun m2 hf2 hq hcs ↦ ?_
+  · obtain ⟨⟨-, -, hs, hsv⟩, e0, e1⟩ := hq
     refine ⟨NativeRustcVm.SameOutside.mono hs fun q hq ↦ ?_, hsv⟩
-    rcases hq with hq | hq
-    · right
-      rw [hx] at hq
-      exact c.t_outs _ (NativeRustcVm.InRange.mono hq hnwt hfp.1.2 (Nat.le_refl _)
+    rcases hq with hq | hq | hq
+    · exact .inr (.inl (by rw [e0] at hq; exact hq))
+    · right; right
+      rw [e1] at hq
+      exact c.t_outs _ (NativeRustcVm.InRange.mono hq hnwt hfp.1.2 le_rfl
         (Nat.add_le_add_left sponge_le' _))
-    · exact Or.inl hq
-  · obtain ⟨⟨h0, h1, hsp, hs, hsv⟩, -⟩ := hq
-    rw [hx0] at hsp hs
-    refine cont m2 hf2 ?_ h0 h1 hcs hs
-    refine hts.with_sponge (R := fun q ↦ InRange (stackBelow st.data squeezeStack) squeezeStack q)
-      hsv.2.2 (fun q hq ↦ ⟨?_, ?_⟩) (NativeRustcVm.SameOutside.mono hs fun q hq ↦ ?_) hsp
-    · exact NativeRustcVm.Apart.not_inRange (NativeRustcVm.Apart.symm htok.1) hnws hfp.1.2 hq
-    · exact NativeRustcVm.Apart.not_inRange (NativeRustcVm.Apart.symm htok.2.1) hnws
-        hfp.2.1.2 hq
-    · rcases hq with hq | hq
+    · exact .inl hq
+  · obtain ⟨⟨hv, hsp, hs, hsv⟩, -, -⟩ := hq
+    rw [hx0, hx1] at hs
+    rw [hx1] at hsp
+    refine cont m2 hf2 ?_ (hx0 ▸ hv) hcs hs
+    refine hts.with_sponge (R := fun q ↦ InRange (off (base m0 F) o) 24 q ∨
+      InRange (stackBelow st.data squeezeStack) squeezeStack q) hsv.2.2 ?_
+      (NativeRustcVm.SameOutside.mono hs ?_) hsp
+    · rintro q (hq | hq)
+      · exact ⟨NativeRustcVm.Apart.not_inRange hout.2.2.1 hout.2.1 hfp.1.2 hq,
+          NativeRustcVm.Apart.not_inRange hout.2.2.2.1 hout.2.1 hfp.2.1.2 hq⟩
+      · exact ⟨NativeRustcVm.Apart.not_inRange htok.1.symm hnws hfp.1.2 hq,
+          NativeRustcVm.Apart.not_inRange htok.2.1.symm hnws hfp.2.1.2 hq⟩
+    · rintro q (hq | hq | hq)
+      · exact .inr (.inl hq)
       · left
         obtain ⟨i, hi, rfl⟩ := NativeRustcVm.InRange.exists hq
-        exact ⟨i, by have := sponge_le'; omega, hi, rfl⟩
-      · exact Or.inr hq
+        exact ⟨i, Nat.lt_of_lt_of_le hi sponge_le', hi, rfl⟩
+      · exact .inr (.inr hq)
+
+/-- Squeeze a transcript when the callers only need the resulting challenge and transcript. -/
+theorem tsqueeze [Host] {m0 : MachineData} {F N : Nat} {t : BitVec 64} {a : NativeRustcVm.Region}
+    {outs : BitVec 64 → Prop} {slots : List (Nat × XReg)} {keep : List XReg}
+    (c : TCtx m0 F N t a outs)
+    (hsq : ∀ sp, Spec (Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
+    {st : MachineState} {next : Int64} {R : MachineState → Prop}
+    (hf : Fr m0 F N slots keep outs st.data) (hle : F + squeezeStack ≤ N)
+    (hkeep : ∀ r ∈ keep, calleeSaved r = true) (hsl : ∀ p ∈ slots, p.1 + 8 ≤ F)
+    (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧ retOf st.data = next)
+    {o : Nat} (hon : o + 24 ≤ F) (hos : ∀ p ∈ slots, o + 24 ≤ p.1 ∨ p.1 + 8 ≤ o)
+    (hx0 : st.data.regs.X0.toBitVec = off (base m0 F) o)
+    (hx1 : st.data.regs.X1.toBitVec = t) {s : TState} (hts : TStateAt st.data.dmem t a s)
+    (cont : ∀ m2 : MachineData, Fr m0 F N slots keep outs m2 →
+      TStateAt m2.dmem t a (NativeRustcVm.Whir.sq s).2 →
+      NativeRustcVm.EWAt m2.dmem (off (base m0 F) o) (NativeRustcVm.Whir.sq s).1 →
+      (∀ r, calleeSaved r = true → m2.regs.getXReg r = st.data.regs.getXReg r) →
+      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
+    Eventually (step1 Host.exe) R st :=
+  tsqueezeWrites c hsq hf hle hkeep hsl hpc hon hos hx0 hx1 hts fun m fr ts ew hr _ ↦ cont m fr ts ew hr
 
 /-- **Frame bytes across a call** writing its stack, another range of the frame and the
 outputs. -/

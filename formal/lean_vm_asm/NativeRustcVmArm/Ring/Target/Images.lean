@@ -1,15 +1,6 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.RingPsi.Names
-public import NativeRustcVmArm.Code.Vm.RingTarget.Names
 public import NativeRustcVmArm.Ring.Target.Loop
-
-/-!
-# `ring_target`: the images loop
-
-A turn stores `Ψ(s_i)` at the buffer's element `i` and counts on (`b2`, `stepStore`); the loop
-(`images`) runs the 64 turns from the prologue's state to `Inv m0 64` after the loop (`b3`).
--/
 
 namespace NativeRustcVmArm.Ring.Target
 
@@ -18,168 +9,125 @@ open NativeRustcVmArm.Vm.RingTarget
 
 public section
 
-variable {m0 : MachineData} [Host] {k : Nat}
+variable [Host] {m0 m : MachineData} {k : Nat}
 
-/-- **The store** (`b2`): `Ψ(s_i)` (X0, X1) at the buffer's element `i`, the counter on, back to
-the head unless the 64 images are done. -/
-theorem stepStore (h : P m0) {i' : Nat} {ds : List Directive} {S' : SState}
-    (hk : ds.IsInfixAt Host.prog i') (hrun : exec ds storeS = some (S', storeExit))
-    (hS : storeOk S' = true) {i : Nat} {m : MachineData} (hI : Inv m0 i m) (hi : i < 64)
-    (hv : (⟨m.regs.X0, m.regs.X1⟩ : EW) = (imgs m0).toList[i]'(by rw [imgs_length]; exact hi))
-    {R : MachineState → Prop}
-    (hnext : ∀ m1, Inv m0 (i + 1) m1 → i + 1 < 64 →
-      Eventually (step1 Host.exe) R ⟨m1, Labels.label NativeRustcVmArm.Vm.RingTarget.label_1⟩)
-    (hdone : ∀ m1, Inv m0 64 m1 →
-      Eventually (step1 Host.exe) R ⟨m1, Host.addrOf (i' + ds.length)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf i'⟩ := by
-  have hfbN := h.fbN
-  have hfbw := h.fbw
-  unfold NoWrap at hfbw
-  have hN := h.hN
-  rw [stack_eq] at hN
-  have hSP := m0.regs.SP.toNat_lt
-  have hfb : (fb m0).toNat = (base m0 2352).toNat := rfl
-  have ha : (fb m0 + BitVec.ofNat 64 (1232 + 16 * i)).toNat = (fb m0).toNat + (1232 + 16 * i) :=
-    NativeRustcVm.toNat_add_ofNat (by omega)
-  have hwf : (Env.ofMachine m [(fb m0 + BitVec.ofNat 64 (1232 + 16 * i), 16)]).WF :=
-    Env.wf_of ⟨⟨fun j hj ↦ by
-        rw [NativeRustcVm.addr_add_add]
-        exact hI.fr.kept _ (frame_mapped h.st (by decide) _ (by omega)),
-      by unfold NoWrap; rw [ha]; omega⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hm : Match (Env.ofMachine m [(fb m0 + BitVec.ofNat 64 (1232 + 16 * i), 16)]) storeS m :=
-    match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl trivial trivial trivial
-      ⟨by
-        simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-        rw [hI.x23, hI.x22]
-        show _ = fb m0 + BitVec.ofNat 64 (1232 + 16 * i) + BitVec.ofInt 64 0
-        rw [NativeRustcVm.addr_add_add]
-        simp, trivial⟩
-  refine exec_then hk hrun hwf hm fun st hm1 hpc ↦ ?_
-  simp only [storeOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq,
-    List.mem_range] at hS
-  obtain ⟨⟨⟨⟨⟨⟨⟨hmem, hw⟩, h19⟩, h20⟩, h21⟩, h23⟩, h22⟩, hsp⟩ := hS
-  have hwr : ∀ q, Written (Env.ofMachine m [(fb m0 + BitVec.ofNat 64 (1232 + 16 * i), 16)]) S' q →
-      (fb m0).toNat + (1232 + 16 * i) ≤ q.toNat ∧ q.toNat < (fb m0).toNat + (1232 + 16 * i) + 16 :=
-    fun q ⟨w, hwm, b, sz, hb, h1, h2⟩ ↦ by
-      obtain ⟨hr, hn⟩ := hmem w hwm
-      rw [hr] at hb
-      simp only [Env.ofMachine, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
-      obtain ⟨rfl, rfl⟩ := hb
-      rw [ha] at h1 h2
-      omega
-  have hfr : TFr m0 st.data := by
-    refine hI.fr.step (W := Written (Env.ofMachine m [(fb m0 + BitVec.ofNat 64 (1232 + 16 * i),
-        16)]) S') (Match.sp_eq hm hm1 (by rw [hsp]; rfl)) (fun _ h ↦ by cases h) (hm1.kept hwf)
-      (hm1.sameOutside hwf) (fun q hq ↦ .inl ?_) fun p hp j hj hq ↦ ?_
-    · have := hwr q hq
-      rw [Sym.inRange_iff (base_noWrap h.hN), base_toNat h.hN, stack_eq]
-      omega
-    · have := hwr _ hq
-      have h1 := slots_ge p hp
-      have h2 := slots_le p hp
-      rw [NativeRustcVm.addr_add_add, NativeRustcVm.toNat_add_ofNat (by omega)] at this
-      omega
-  have hx : (Sym.bin .add .W64 (.reg .X22) (.lit 16)).eval
-      (Env.ofMachine m [(fb m0 + BitVec.ofNat 64 (1232 + 16 * i), 16)]) =
-        BitVec.ofNat 64 (16 * (i + 1)) := by
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-    rw [hI.x22, show 16 * (i + 1) = 16 * i + 16 by omega, BitVec.ofNat_add]
-  have hI' : Inv m0 (i + 1) st.data := {
-    fr := hfr
-    x19 := reg_of hm1 h19 (by simp only [Sym.eval, Env.ofMachine_regs, hI.x19])
-    x20 := reg_of hm1 h20 (by simp only [Sym.eval, Env.ofMachine_regs, hI.x20])
-    x21 := reg_of hm1 h21 (by simp only [Sym.eval, Env.ofMachine_regs, hI.x21])
-    x22 := by rw [hm1.regs .X22 _ h22, hx]
-    x23 := by rw [hm1.regs .X23 _ h23]; simp only [Sym.eval, Env.ofMachine_regs, hI.x23]
-    le := hi
-    img := by
-      have htake : (imgs m0).toList.take (i + 1) = (imgs m0).toList.take i ++
-          [(imgs m0).toList[i]'(by rw [imgs_length]; exact hi)] := by
-        rw [List.take_add_one, List.getElem?_eq_getElem (by rw [imgs_length]; exact hi)]
-        rfl
-      have hlen : ((imgs m0).toList.take i).length = i := by
-        rw [List.length_take, imgs_length]; omega
-      rw [htake, NativeRustcVm.ewsAt_append, NativeRustcVm.ewsAt_singleton, hlen,
-        NativeRustcVm.addr_add_add, ← hv]
-      refine ⟨NativeRustcVm.BytesAt.of_sameOutside hI.img (hm1.sameOutside hwf) fun j hj hq ↦ ?_,
-        ?_⟩
-      · rw [NativeRustcVm.length_ewsBytes, List.length_take, imgs_length] at hj
-        have := hwr _ hq
-        rw [NativeRustcVm.addr_add_add, NativeRustcVm.toNat_add_ofNat (by omega)] at this
-        omega
-      · have w0 := hm1.bytesAt_write (r := 0) (o := 0) (n := 8)
-          (b := fb m0 + BitVec.ofNat 64 (1232 + 16 * i)) (sz := 16) rfl (by omega)
-          (v := .reg .X0) fun j hj ↦ (hw j hj).1
-        have w1 := hm1.bytesAt_write (r := 0) (o := 8) (n := 8)
-          (b := fb m0 + BitVec.ofNat 64 (1232 + 16 * i)) (sz := 16) rfl (by omega)
-          (v := .reg .X1) fun j hj ↦ (hw j hj).2
-        rw [wordBytes_reg] at w0 w1
-        rw [NativeRustcVm.ewAt_iff, NativeRustcVm.addr_add_add]
-        rw [NativeRustcVm.addr_add_zero] at w0
-        rw [NativeRustcVm.addr_add_add] at w1
-        exact ⟨w0, w1⟩ }
-  have hcv : (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.reg .X22) (.lit 16)) (.lit 1024))).eval
-      (Env.ofMachine m [(fb m0 + BitVec.ofNat 64 (1232 + 16 * i), 16)]) =
-        !(BitVec.ofNat 64 (16 * (i + 1)) == BitVec.ofNat 64 1024) := by
-    simp only [SBool.eval, CmpOp.apply, low_W64, hx]
-    rfl
-  simp only [PcOk, storeExit, hcv] at hpc
-  obtain ⟨d, pc⟩ := st
-  simp only at hpc hI'
-  subst hpc
-  by_cases hl : i + 1 = 64
-  · rw [show 16 * (i + 1) = 1024 by omega]
-    simp only [beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    rw [hl] at hI'
-    exact hdone d hI'
-  · have hc : (!(BitVec.ofNat 64 (16 * (i + 1)) == BitVec.ofNat 64 1024)) = true := by
-      rw [Bool.not_eq_true', beq_eq_false_iff_ne]
-      intro he
-      have := congrArg BitVec.toNat he
-      simp only [BitVec.toNat_ofNat] at this
-      omega
-    rw [hc]
-    exact hnext d hI' (by omega)
-
-theorem hb2 (hp : Placed code k) : b2.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.RingTarget.b2Offset) :=
-  hb b2_in_code (by simp [b2]) hp
-
-/-- **A turn** of the images loop. -/
-theorem turn (hp : Placed code k) (h : P m0)
-    (hpsi : Spec (Labels.label NativeRustcVmArm.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost) {i : Nat} {m : MachineData}
-    (hI : Inv m0 i m) (hi : i < 64) :
+theorem step_store (hp : Placed code k) (h : P m0) {i : Nat} (hi : i < 64) (b : Inv m0 i m)
+    (hv : NativeRustcVm.EWAt m.dmem (atF m0 1584) (img m0 i)) :
     Eventually (step1 Host.exe) (fun st ↦
-      (st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.RingTarget.b1Offset) ∧ Inv m0 (i + 1) st.data ∧ i + 1 < 64) ∨
-        (st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.RingTarget.b3Offset) ∧ Inv m0 64 st.data)) ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.RingTarget.b1Offset)⟩ :=
-  stepPsi hp h hpsi hI hi fun m2 hI2 hv ↦
-    stepStore h (hb2 hp) run_b2 (by decide) hI2 hi hv
-      (fun m1 h1 hlt ↦ by
-        rw [show Labels.label NativeRustcVmArm.Vm.RingTarget.label_1 = Host.addrOf (k + NativeRustcVmArm.Vm.RingTarget.b1Offset) from hp.label (j := NativeRustcVmArm.Vm.RingTarget.b1Offset) NativeRustcVmArm.Vm.RingTarget.label_1_at]
-        exact .done _ (.inl ⟨rfl, h1, hlt⟩))
-      fun m1 h1 ↦ by
-        rw [show k + NativeRustcVmArm.Vm.RingTarget.b2Offset + b2.length = k + NativeRustcVmArm.Vm.RingTarget.b3Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.RingTarget.b2_next]]
-        exact .done _ (.inr ⟨rfl, h1⟩)
+      (st.pc = Host.addrOf (k+b1Offset) ∧ i+1 < 64 ∧ Inv m0 (i+1) st.data) ∨
+      (st.pc = Host.addrOf (k+b3Offset) ∧ EvalCtx m0 st.data)) ⟨m, Host.addrOf (k+b2Offset)⟩ := by
+  let env := Env.ofMachine m [(atF m0 1584,24),(atF m0 (48+24*i),24)]
+  have a0 := (h.argF b.fr (lo := 1584) (n := 24) (N := 0) (by decide) (by decide)).1
+  have a1 := (h.argF b.fr (lo := 48+24*i) (n := 24) (N := 0) (by omega) (by decide)).1
+  have hwf : env.WF := Env.wf_of ⟨a0, a1, trivial⟩ (List.pairwise_pair.mpr
+    (apart_frame_range h (a := 1584) (n := 24) (b := 48+24*i) (k := 24) (by decide) (by omega) (.inr (by omega))))
+  have hm : Match env storeS m :=
+    match_ofMachine ⟨rfl, fun _ ↦ by rw [h.atF_nat (by decide)]; have := h.st.1; omega,
+      rfl, fun he ↦ False.elim (by contradiction), trivial⟩
+      (by
+        rw [b.fr.sp]
+        change fb m0 = fb m0 + 1584#64 + BitVec.ofInt 64 (-1584)
+        rw [BitVec.add_assoc, show (1584#64 + BitVec.ofInt 64 (-1584)) = 0#64 by decide, BitVec.add_zero])
+      trivial trivial trivial
+      ⟨by simp [Sym.eval, BinOp.apply, Env.ofMachine_regs, b.x24, b.x23, NativeRustcVm.addr_add_add], trivial⟩
+  refine exec_then (hb b2_in_code (by decide) hp) run_b2 hwf hm fun st hm' hpc ↦ ?_
+  have wins {S : SState} (hm : S.mem = [⟨1,16,8,.load 0 16 8⟩,⟨1,8,8,.load 0 8 8⟩,
+      ⟨1,0,8,.load 0 0 8⟩]) {q : BitVec 64} (hq : Written env S q) : InRange (atF m0 (48+24*i)) 24 q := by
+    obtain ⟨w, hw, a, n, ha, h0, h1⟩ := hq
+    have hw' : ∀ w ∈ ([⟨1,16,8,.load 0 16 8⟩,⟨1,8,8,.load 0 8 8⟩,⟨1,0,8,.load 0 0 8⟩] : List Write),
+        w.r = 1 ∧ w.off+w.n ≤ 24 := by decide
+    obtain ⟨hr, hh⟩ := hw' _ (hm ▸ hw)
+    rw [hr] at ha
+    change some (atF m0 (48+24*i),24) = some (a,n) at ha
+    cases ha
+    exact (Sym.inRange_iff a1.2).2 ⟨by omega,by omega⟩
+  have hf : TFr m0 st.data := by
+    refine b.fr.step (Match.sp_eq hm hm' rfl)
+      (fun r hr ↦ by
+        rcases (show r = .X27 ∨ r = .X28 by simpa [keep] using hr) with rfl | rfl <;> exact Match.reg_eq hm hm' rfl rfl)
+      (hm'.kept hwf) (hm'.sameOutside hwf) (fun q hq ↦ .inl ?_) ?_
+    · have hh := wins rfl hq
+      rw [Sym.inRange_iff a1.2, h.atF_nat (by omega)] at hh
+      rw [Sym.inRange_iff (base_noWrap h.hN), base_toNat h.hN]
+      have he : 1712 ≤ ringTargetStack := by decide
+      have hn := h.hN
+      omega
+    · intro a ha j hj hq
+      have hs := slots_le a ha
+      have hs' := slots_ge a ha
+      have hh := wins rfl hq
+      rw [NativeRustcVm.addr_add_add, Sym.inRange_iff a1.2, h.atF_nat (by omega), h.atF_nat (by omega)] at hh
+      omega
+  have hprefix : NativeRustcVm.EWsAt st.data.dmem (atF m0 48) ((imgs m0).toList.take i) := by
+    refine NativeRustcVm.BytesAt.of_sameOutside b.pref (hm'.sameOutside hwf) fun j hj hq ↦ ?_
+    rw [NativeRustcVm.length_ewsBytes, List.length_take, imgs_length] at hj
+    have hh := wins rfl hq
+    rw [NativeRustcVm.addr_add_add, Sym.inRange_iff a1.2, h.atF_nat (by omega), h.atF_nat (by omega)] at hh
+    omega
+  have he : NativeRustcVm.EWAt st.data.dmem (atF m0 (48+24*i)) (img m0 i) := by
+    have cc := KeccakGkr.Match.ewAt_write3 hm' (r := 1) (o := 0) (pre := []) (ws := [])
+      (v0 := .load 0 0 8) (v1 := .load 0 8 8) (v2 := .load 0 16 8) rfl (by simp)
+      (b := atF m0 (48+24*i)) (sz := 24) rfl (by decide)
+    have hl := KeccakGkr.load_ew (env := env) (r := 0) (o := 0) (by rw [NativeRustcVm.addr_add_zero]; exact hv)
+    simpa [Sym.eval, hl.1, hl.2.1, hl.2.2] using cc
+  have hh : i < (imgs m0).toList.length := by simpa only [imgs_length] using hi
+  have happ : NativeRustcVm.EWsAt st.data.dmem (atF m0 48) ((imgs m0).toList.take (i+1)) := by
+    rw [List.take_add_one, List.getElem?_eq_getElem hh, imgs_get hh, Option.toList_some, NativeRustcVm.ewsAt_append_iff,
+      NativeRustcVm.ewsAt_singleton_iff, List.length_take, imgs_length, Nat.min_eq_left (by omega : i ≤ 64)]
+    refine ⟨hprefix, ?_⟩
+    change NativeRustcVm.EWAt st.data.dmem (fb m0 + BitVec.ofNat 64 48 + BitVec.ofNat 64 (24*i)) _
+    rwa [NativeRustcVm.addr_add_add]
+  have e23 : (.bin .add .W64 (.reg .X23) (.lit 24) : Sym).eval env = BitVec.ofNat 64 (24*(i+1)) := by
+    simp only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64]
+    rw [Nat.mul_succ, BitVec.ofNat_add]
+    exact congrArg (· + BitVec.ofNat 64 24) b.x23
+  have hcond : ((SBool.cmp .eq .W64 (.bin .add .W64 (.reg .X23) (.lit 24)) (.lit 1536)).not.eval env) =
+      decide (i+1 < 64) := by
+    simp only [SBool.eval, CmpOp.apply, Sym.low_W64, e23]
+    change (!(BitVec.ofNat 64 (24*(i+1)) == BitVec.ofNat 64 1536)) = decide (i+1 < 64)
+    by_cases hn : i+1 < 64
+    · have hh : BitVec.ofNat 64 (24*(i+1)) ≠ BitVec.ofNat 64 1536 := by
+        intro he
+        have he' := congrArg BitVec.toNat he
+        rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at he'
+        change 24*(i+1) = 1536 at he'
+        omega
+      simp [hn, hh]
+    · have he : i+1 = 64 := by omega
+      simp [he]
+  change st.pc = (if _ then Labels.label label_1 else Host.addrOf (k+b2Offset+b2.length)) at hpc
+  rw [hcond] at hpc
+  have e19 := (congrArg UInt64.toBitVec (Match.reg_eq hm hm' (r := .X19) (v := .reg .X19) rfl rfl)).trans b.x19
+  have e20 := (congrArg UInt64.toBitVec (Match.reg_eq hm hm' (r := .X20) (v := .reg .X20) rfl rfl)).trans b.x20
+  by_cases hn : i+1 < 64
+  · have hlabel : Labels.label label_1 = Host.addrOf (k+b1Offset) := hp.label label_1_at
+    have hpc' : st.pc = Host.addrOf (k+b1Offset) := by simpa [hn,hlabel] using hpc
+    refine .done _ (.inl ⟨hpc',hn,hf,e19,e20,?_,?_,?_,?_,happ⟩)
+    · rw [Match.reg_eq hm hm' rfl rfl]; exact b.x21
+    · rw [Match.reg_eq hm hm' rfl rfl]; exact b.x22
+    · exact (hm'.regs .X23 _ rfl).trans e23
+    · rw [Match.reg_eq hm hm' rfl rfl]; exact b.x24
+  · have hdone : i+1 = 64 := by omega
+    simp [hn, Nat.add_assoc, b2_next] at hpc
+    rw [hdone, List.take_of_length_le (by rw [imgs_length])] at happ
+    exact .done _ (.inr ⟨hpc, hf, e19, e20, happ⟩)
 
-/-- **The images loop**: from the prologue's state to the 64 images stored. -/
 theorem images (hp : Placed code k) (h : P m0)
-    (hpsi : Spec (Labels.label NativeRustcVmArm.Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost) {m : MachineData}
-    (hI : Inv m0 0 m) {R : MachineState → Prop}
-    (cont : ∀ m', Inv m0 64 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + NativeRustcVmArm.Vm.RingTarget.b3Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.RingTarget.b1Offset)⟩ := by
-  refine Eventually.bind (p := fun st ↦ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.RingTarget.b3Offset) ∧ Inv m0 64 st.data) ?_
-    fun ⟨m', pc⟩ ⟨hpc, hI'⟩ ↦ by
-      simp only at hpc hI'
-      subst hpc
-      exact cont m' hI'
-  refine Sym.loop (I := fun n st ↦ ∃ i, n = 64 - i ∧ i < 64 ∧ st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.RingTarget.b1Offset) ∧
-    Inv m0 i st.data) (fun n st ⟨i, hn, hi, hpc, hI⟩ ↦ ?_) ⟨0, rfl, by decide, rfl, hI⟩
-  obtain ⟨mm, pc⟩ := st
-  simp only at hpc hI
-  subst hpc
-  refine (turn hp h hpsi hI hi).mono fun st hst ↦ ?_
-  rcases hst with ⟨hpc, hI', hlt⟩ | hD
-  · exact .inr ⟨64 - (i + 1), by omega, ⟨i + 1, rfl, hlt, hpc, hI'⟩⟩
-  · exact .inl hD
+    (hs : Spec (Labels.label Vm.RingPsi.entryLabel) RingPsiPre RingPsiPost)
+    (hi : Inv m0 0 m) {R : MachineState → Prop}
+    (cont : ∀ m', EvalCtx m0 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k+b3Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k+b1Offset)⟩ := by
+  refine Eventually.bind (p := fun st ↦ st.pc = Host.addrOf (k+b3Offset) ∧ EvalCtx m0 st.data) ?_
+    fun ⟨m,pc⟩ ⟨hpc,hc⟩ ↦ by cases hpc; exact cont m hc
+  refine Sym.loop (I := fun n st ↦ ∃ j, n = 64-j ∧ j < 64 ∧ st.pc = Host.addrOf (k+b1Offset) ∧ Inv m0 j st.data)
+    (fun n ⟨m,pc⟩ ⟨j,hn,hj,hpc,hI⟩ ↦ ?_) ⟨0,rfl,by decide,rfl,hi⟩
+  simp only at hpc
+  subst pc
+  refine step_psi hp h hs hj hI fun m hI hv ↦ ?_
+  refine (step_store hp h hj hI hv).mono fun st hs ↦ ?_
+  rcases hs with ⟨hpc,hnext,hI⟩ | he
+  · exact .inr ⟨64-(j+1),by omega,j+1,rfl,hnext,hpc,hI⟩
+  · exact .inl he
 
 end
 

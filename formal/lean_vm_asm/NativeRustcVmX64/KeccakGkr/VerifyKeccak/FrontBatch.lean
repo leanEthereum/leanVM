@@ -1,52 +1,53 @@
 module
 
 public import NativeRustcVmX64.KeccakGkr.VerifyKeccak.FrontTape
+public import NativeRustcVmX64.KeccakGkr.VerifyKeccak.Back.Combined
+public import NativeRustcVmX64.Code.Vm.Memset.Names
 public import NativeRustcVmX64.Code.Vm.TStateSampleChallenges.Names
 public import NativeRustcVmX64.Code.Vm.EqKernel.Names
 public import NativeRustcVmX64.Code.Vm.Dot.Names
 public import NativeRustcVmX64.Bus.GkrModel
 public import NativeVm.Math.Keccak.Facts
-public import NativeRustcVm.Tables.Same
 
-/-! Read the word-index challenge and batch the two evaluation slices. -/
+/-! Caller-owned buffers and placed calls for the word-evaluation batch. -/
 
-namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.V6
+namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVmX64.KeccakGkr
 open NativeRustcVmX64.Layout.BuildFrame NativeRustcVmX64.Vm.VerifyKeccak NativeVm.Model
-open LeanVM.Protocol.Verifier (keccakOutputWords keccakInputWords keccakWordBits keccakInputBase keccakOut keccakInw)
+open LeanVM.Protocol.Verifier
 open NativeRustcVm (Region WordAt EWsAt)
-open NativeRustcVm.Transcript (off off_add TStateAt tstateBytes bytesAt_congr)
+open NativeRustcVm.KeccakGkr (wordEqOff scratchBytes)
+open NativeRustcVm.Transcript (off off_add off_zero TStateAt tstateBytes)
+open NativeRustcVm.Layout (Same)
+
+set_option maxRecDepth 1024
+
 @[expose] public section
 
+abbrev SetSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost
 abbrev SampleSpec [Host] := ∀ a s,
   Spec (Labels.label NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) (SampleChallengesPre a s) (SampleChallengesPost a s)
 abbrev KernelSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost
 abbrev DotSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost
 
-/-- The spill words used from batching through the first claim. -/
+/-- The spill words used from batching through the opening. -/
 structure FrontSpill (m d : MachineData) : Prop where
-  log : WordAt d.dmem (off (frontBase m) 64) (UInt64.ofBitVec (reg m .rsi))
-  instAddr : WordAt d.dmem (off (frontBase m) 80) (UInt64.ofBitVec (reg m .rdx))
+  log : WordAt d.dmem (off (frontBase m) logOff) (UInt64.ofBitVec (reg m .rsi))
+  instAddr : WordAt d.dmem (off (frontBase m) instOff) (UInt64.ofBitVec (reg m .rdx))
 
-/-- Both dot products, the original point arguments and the unchanged transcript. -/
-structure Batched [Labels] (m : MachineData) (a : Region) (tr : TState) (outputWeights : Array EW)
-    (outputValue : EW) (inputs : Array EW × EW) (d : MachineData) (lo : Reg64 := .rax)
-    (hi : Reg64 := .rdx) : Prop where
+structure BeforeBatch (m : MachineData) (a : Region) (tr : TState) (d : MachineData) : Prop where
   frame : FrontBody m bodyOff d
   transcript : TStateAt d.dmem (reg m .rdi) a tr
   spill : FrontSpill m d
-  outputWeightsAt : EWsAt d.dmem (off (keccakScratch m) 142336) outputWeights.toList
-  outputWeightsLen : outputWeights.size = keccakOutputWords
-  inputWeightsAt : EWsAt d.dmem (off (keccakScratch m) 143104) inputs.1.toList
-  inputWeightsLen : inputs.1.size = keccakInputWords
-  outputLo : reg d .rbx = outputValue.c0.toBitVec
-  outputHi : WordAt d.dmem (off (frontBase m) 72) outputValue.c1
-  outputReg : reg d .r13 = off (keccakScratch m) 142336
-  transcriptReg : reg d .r12 = reg m .rdi
-  zeroReg : reg d .r14 = 0
-  inputLo : reg d lo = inputs.2.c0.toBitVec
-  inputHi : reg d hi = inputs.2.c1.toBitVec
+  transcriptReg : reg d .rbx = reg m .rdi
+  valuesReg : reg d .r13 = reg m .r8
+  valuesLen : reg d .r14 = reg m .r9
+  scratchReg : reg d .rbp = keccakScratch m
+  pointReg : reg d .r15 = off (frontBase m) wordPointOff
+  zeroReg : reg d .r12 = 0
+
+abbrev wordEqRegion (m : MachineData) : Region := ⟨off (keccakScratch m) wordEqOff, 3072⟩
 
 end
 
@@ -55,26 +56,70 @@ public section
 variable [Host] {k : Nat} {m : MachineData} {a : Region} {s : TState} {inst values : Array EW}
   {Q : MachineState → Prop}
 
-private theorem wordLen (h : VerifyKeccakPre a s inst values m) : 97 ≤ (reg m .r9).toNat := by
-  have hsize := h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hlen := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  rw [← hsize]
-  exact hlen
+omit [Host] in
+theorem batchLocalApart (hS : StackOk m verifyKeccakStack) {i j n l : Nat}
+    (hi : i + n ≤ frameSize + 8) (hj : j + l ≤ frameSize + 8)
+    (hki : 0 < n) (hlj : 0 < l) (hij : i + n ≤ j ∨ j + l ≤ i) :
+    NativeRustcVm.Apart (fLocal m i n).addr n (fLocal m j l).addr l := by
+  have ha := off_fb_toNat hS frame_le (j := i) (by omega)
+  have hb := off_fb_toNat hS frame_le (j := j) (by omega)
+  unfold NativeRustcVm.Apart
+  change (off (frontBase m) i).toNat + n ≤ (off (frontBase m) j).toNat ∨
+    (off (frontBase m) j).toNat + l ≤ (off (frontBase m) i).toNat
+  rw [ha, hb]
+  omega
 
-/-- Stack-only writes before the spill words preserve the transcript and proof data. -/
-theorem tapeKeepBlock (h : VerifyKeccakPre a s inst values m) {d d' : MachineData} {tr : TState}
-    {r : Region} (hw : Within r (outerStack m)) (hn : NativeRustcVm.NoWrap r.addr r.size)
-    (htr : TStateAt d.dmem (reg m .rdi) a tr) (hk : Kept d.dmem d'.dmem)
-    (hs : NativeRustcVm.SameOutside d.dmem d'.dmem r.Holds) : TStateAt d'.dmem (reg m .rdi) a tr := by
-  have hA := outer_areas h
-  have ht := (Areas.ok hA (List.mem_append_left _ transcript_mem)).2
-  have ha := (Areas.ok hA (List.mem_append_right _ proof_mem)).2
-  refine htr.frame hk (fun q hq ↦ ?_) hs
-  exact ⟨NativeRustcVm.Apart.not_inRange
-    (within_apart hw (within_self (tRegion m)) (NativeRustcVm.Apart.symm (Areas.apart_stack hA transcript_mem))) hn ht hq,
-    NativeRustcVm.Apart.not_inRange (within_apart hw (within_self a) (Areas.stack_read hA proof_mem)) hn ha hq⟩
+omit [Host] in
+theorem spillSame {d d' : MachineData} (h : FrontSpill m d)
+    (hs : ∀ j ∈ [logOff, instOff], Same d.dmem d'.dmem (off (frontBase m) j) 8) :
+    FrontSpill m d' := ⟨NativeRustcVm.Layout.WordAt.of_same h.log (hs _ (by simp)) le_rfl,
+      NativeRustcVm.Layout.WordAt.of_same h.instAddr (hs _ (by simp)) le_rfl⟩
 
-/-- The prologue's length rejection is unreachable under the exact table-evaluation contract. -/
+omit [Host] in
+theorem local_call_same [Labels] {d d' : MachineData} {S o j l n z : Nat}
+    (g : CallGeometry (s := s) m d a inst values S o) (hw : Writes d d' S [fLocal m l z])
+    (hj : o + 8 ≤ j) (hl : o + 8 ≤ l) (hjn : j + n ≤ frameSize + 8) (hlz : l + z ≤ frameSize + 8)
+    (hn : 0 < n) (hz : 0 < z) (hap : j + n ≤ l ∨ l + z ≤ j) :
+    Same d.dmem d'.dmem (off (frontBase m) j) n := by
+  refine callSame g (r := fLocal m j n) hw (localOk g hj hjn hn).2
+    (Apart.symm' (g.localRegion hj hjn hn).2) ?_
+  intro w hw'
+  obtain rfl := List.mem_singleton.mp hw'
+  exact ⟨(localOk g hl hlz hz).2, batchLocalApart g.outer.1 hjn hlz hn hz hap⟩
+
+omit [Host] in
+theorem changes_one {d d' : MachineData} {n : Nat} {r : Region}
+    (h : Changes d d' n r.addr r.size) : Writes d d' n [r] := by
+  intro q hq
+  apply h
+  intro h'
+  rcases h' with ho | hs
+  · exact hq ⟨r, List.mem_cons_of_mem _ List.mem_cons_self, ho⟩
+  · exact hq ⟨_, List.mem_cons_self, hs⟩
+
+omit [Host] in
+theorem call_cover_local [Labels] (hpre : VerifyKeccakPre a s inst values m) {j n : Nat}
+    (hj : j + n ≤ 3760) : ∀ r ∈ [fLocal m j n], Within r (fLocal m 0 3760) ∨ ∃ p ∈ frontWrites m, Within r p := by
+  intro r hr
+  obtain rfl := List.mem_singleton.mp hr
+  exact .inl (localBelowSlots hpre.1 hj)
+
+omit [Host] in
+theorem call_local_tape [Labels] {d d' : MachineData} {S o j n : Nat}
+    (g : CallGeometry (s := s) m d a inst values S o) {tr : TState}
+    (hj : o + 8 ≤ j) (hn : j + n ≤ frameSize + 8) (hp : 0 < n)
+    (ht : TStateAt d.dmem (reg m .rdi) a tr) (hsv : Saved d d') (hw : Writes d d' S [fLocal m j n]) :
+    TStateAt d'.dmem (reg m .rdi) a tr := by
+  have hw' := g.localRegion hj hn hp
+  have hA := outer_areas g.outer
+  refine tapeKeep g ht hsv hw ?_
+  intro r hr
+  obtain rfl := List.mem_singleton.mp hr
+  exact ⟨(localOk g hj hn hp).2,
+    within_apart hw'.1 (within_self (tRegion m)) (Apart.symm' (Areas.apart_stack hA transcript_mem)),
+    within_apart hw'.1 (within_self a) (Areas.stack_read hA proof_mem)⟩
+
+/-- The entry length check is unreachable for a full table-point argument. -/
 theorem entry_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
     (cont : ∀ d, FrontBody m bodyOff d → TStateAt d.dmem (reg m .rdi) a s →
       (∀ r ∈ [Reg64.rdi, .rdx, .rcx, .r8, .r9], reg d r = reg m r) →
@@ -83,27 +128,23 @@ theorem entry_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
   let E := frontEnv m m []
   have hwf : E.WF := frame_wf ⟨frame_mapped hpre.1 frame_le, frontNoWrap hpre.1⟩ (by simp) (by simp)
   have hm : Match E entryS m := match_ofMachine ⟨rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial trivial
-  have hc : reg m .rcx = reg m .rsi :=
-    BitVec.eq_of_toNat_eq (hpre.2.2.2.2.2.2.2.2.1.symm.trans hpre.2.2.2.2.2.2.2.2.2.1)
-  have h4 : 4 ≤ (reg m .rsi).toNat := by
-    rw [← hpre.2.2.2.2.2.2.2.2.2.1]
-    exact hpre.2.2.2.2.2.2.2.2.2.2.1
+  have hdata := hpre
+  obtain ⟨_, _, _, _, _, _, _, _, _, ht, hi, hl, h4, _⟩ := hdata
+  have hc : reg m .rcx = reg m .rsi := BitVec.eq_of_toNat_eq (hi.symm.trans hl)
+  have hlt : (reg m .rsi).ult (4#64) = false := by
+    rw [BitVec.ult, decide_eq_false]
+    simpa [← hl] using Nat.not_lt_of_ge h4
   rw [hp.label (j := b0Offset) entry_at]
   refine exec_then (b0_in_code.trans hp.1 (by decide)) front_b0 hwf (by intro l hh; cases hh) hm ?_
   intro st hm' hpc
-  have hf : FrontBody m bodyOff st.data :=
-    Bd.entry_frame hpre.1 frame_le hwf hm' (by decide) front_slots_le front_slots_saved (by decide)
+  obtain ⟨hmid, hmem⟩ := front_entry
+  have hf : FrontBody m bodyOff st.data := Bd.entry_frame hpre.1 frame_le hwf hm'
+    (after_eq front_b0 ▸ hmid) front_slots_le front_slots_saved (after_eq front_b0 ▸ hmem)
   have hr : ∀ r ∈ [Reg64.rdi, .rdx, .rcx, .r8, .r9], reg st.data r = reg m r := fun r hr ↦
-    keeps_reg hm' (by decide) hr
-  have ht : TStateAt st.data.dmem (reg m .rdi) a s := by
-    have hs := sameOutside_low hwf hm' (r := 0) (b := frontBase m) (N := frameSize + 8)
-      rfl (show frameSize ≤ frameSize + 8 by omega) (by decide)
-    have hb : Within ⟨frontBase m, frameSize⟩ (outerStack m) :=
-      ⟨(frameWithin hpre.1).1, le_trans (Nat.add_le_add_left (Nat.le_add_right frameSize 8) _) (frameWithin hpre.1).2⟩
-    exact tapeKeepBlock hpre hb (NativeRustcVm.NoWrap.mono (frontNoWrap hpre.1) (Nat.le_add_right _ _))
-      hpre.2.2.2.2.2.2.2.1 hf.fr.kept hs
-  have hlt : (reg m .rsi).ult (4#64) = false := by
-    rw [BitVec.ult, decide_eq_false]; simpa using Nat.not_lt_of_ge h4
+    keeps_reg hm' (by decide +kernel) hr
+  have hs : SetupSame m m st.data frameSize := sameOutside_low hwf hm' (r := 0) rfl
+    (Nat.le_add_right _ _) (after_eq front_b0 ▸ hmem)
+  have ht' := setup_transcript hpre ht (hm'.kept hwf) (Nat.le_add_right _ _) hs
   simp only [PcOk] at hpc
   sym_simp_at hpc
   simp only [E, Env.ofMachine_regs, hc, hlt, beq_self_eq_true, Bool.not_true, Bool.false_eq_true,
@@ -111,316 +152,418 @@ theorem entry_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
   simp only [low_ext, Arrays.low8_replaceLow, Nat.add_assoc, b0_next] at hpc
   show Eventually (step1 Host.exe) Q ⟨st.data, st.pc⟩
   rw [hpc]
-  exact cont st.data hf ht hr
+  exact cont st.data hf ht' hr
 
-/-- The word-index samples and the arguments saved before the pure batching calls. -/
-structure Sampled (m : MachineData) (a : Region) (tr : TState) (pt : Array EW) (d : MachineData) : Prop where
-  frame : FrontBody m bodyOff d
-  transcript : TStateAt d.dmem (reg m .rdi) a tr
-  spill : FrontSpill m d
-  point : EWsAt d.dmem (off (frontBase m) 120) pt.toList
-  ptLen : pt.size = keccakWordBits
-  transcriptReg : reg d .r12 = reg m .rdi
-  valuesReg : reg d .rbp = reg m .r8
-  valuesLen : reg d .r15 = reg m .r9
-  scratchReg : reg d .r14 = keccakScratch m
-  pointReg : reg d .rbx = off (frontBase m) 120
 
-/-- The prologue's first call samples the seven shared word-index coordinates. -/
-theorem sample_words (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m) (hsample : SampleSpec)
-    {d : MachineData} (hf : FrontBody m bodyOff d) (ht : TStateAt d.dmem (reg m .rdi) a s)
+/-- Zero the word-point buffer before sampling, retaining the original arguments. -/
+theorem prepare_batch (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m) (hmset : SetSpec)
+    {d : MachineData} (hb : FrontBody m bodyOff d) (ht : TStateAt d.dmem (reg m .rdi) a s)
     (hr : ∀ r ∈ [Reg64.rdi, .rdx, .rcx, .r8, .r9], reg d r = reg m r)
-    (cont : ∀ d' tr pt, (sampleChallenges keccakWordBits).run s = some (pt, tr) → Sampled m a tr pt d' →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b2Offset)⟩) :
+    (cont : ∀ d', BeforeBatch m a s d' → Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b2Offset)⟩) :
     Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b1Offset)⟩ := by
-  let ret := (Host.addrOf (k + b2Offset)).toBitVec
-  let E := frontEnv m d (argRest m) ret
-  have hwf : E.WF := frontWfArgs hpre hf
-  refine frontBlock hp hpre.1 hf b1_in_code (by decide) front_b1 hwf (frontMatchArgs hf)
-    (by intro _ _; rw [b1_next]) (o' := 48) (by decide) (by decide) ?_
-  intro st hc hm hpc
-  have g : CallGeometry (s := s) m st.data a inst values sampleChallengesStack 48 := geom hpre hc (by decide) (by decide)
-  have hx0 : reg st.data .rdi = reg m .rdi := by
-    rw [matchedReg hm (r := .rdi) rfl, evalReg]
-    exact hr .rdi (by simp)
-  have hx1 : reg st.data .rsi = off (frontBase m) 120 :=
-    (matchedReg hm (r := .rsi) rfl).trans (eval_ptr0 120)
-  have hx2 : (reg st.data .rdx).toNat = keccakWordBits := by
-    rw [matchedReg hm (r := .rdx) rfl]
-    rfl
-  have hspan : Within (fLocal m 48 184) (outerStack m) := localWithin hpre.1 (by decide) (by decide)
-  have hbc := frontBlockSame hwf hm (lo := 48) (hi := 232) (by decide) (by decide) (by decide)
-  have hno : NativeRustcVm.NoWrap (fLocal m 48 184).addr 184 :=
-    (within_ok hspan (g.parentOk List.mem_cons_self)).2
-  have htr := tapeKeepBlock hpre hspan hno ht (hm.kept hwf) hbc
-  have hP : SampleChallengesPre a s st.data := by
-    unfold SampleChallengesPre
-    rw [hx0, hx1, hx2]
-    exact ⟨g.stack, g.rc, htr, tapeOk g, tapeOut g (by decide) (by decide) (by decide),
-      tapeOutGot g (by decide) (by decide) (by decide)⟩
+  let rs := argRest m ++ [(gotAddr "memset", 8)]
+  let E := frontEnv m d rs (Host.addrOf (k + b2Offset)).toBitVec
+  have gA := outer_areas hpre
+  have gG := outer_got hpre
+  have hg := gG.1 "memset" (by simp)
+  have hrA : argsRegion m 2 ∈ outerReads m a inst values := by simp [outerReads]
+  have ha := Areas.ok gA (List.mem_append_right _ hrA)
+  have hApart := apart_frame (Apart.symm' (Areas.stack_read gA hrA)) hpre.1.1 frame_le
+  have hG := apart_frame hg.2.2.1 hpre.1.1 frame_le
+  have hAG := hg.2.2.2 _ (List.mem_map_of_mem (List.mem_append_right _ hrA))
+  have hwf : E.WF := by
+    refine fr_wf hb hpre.1 frame_le ?_ ?_
+    · intro p hp
+      simp only [rs, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl
+      · exact ha
+      · exact ⟨gG.mapped (by simp), hg.2.1⟩
+    · exact .cons (by
+        intro p hp
+        simp only [rs, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp
+        rcases hp with rfl | rfl
+        · exact Apart.symm' hApart
+        · exact Apart.symm' hG) (List.pairwise_pair.mpr (Apart.symm' hAG))
+  have hm : Match E memsetS d := by
+    apply Match.withKnownBytes
+    · refine match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial ?_
+      refine ⟨?_, ?_, by simp [rs, Sym.eval, Env.base, gotAddr], trivial⟩
+      · change off (frontBase m) 3816 = rspOf m + 8#64 + 0#64
+        rw [BitVec.add_zero]
+        exact frame_add (m0 := m) 3808 8
+      · change off (frontBase m) 3824 = rspOf m + 8#64 + 8#64
+        rw [BitVec.add_assoc]
+        exact frame_add (m0 := m) 3808 16
+    · intro i hi
+      have g : CallGeometry (s := s) m d a inst values 0 bodyOff := geom hpre hb (by decide) (by decide)
+      simpa [E, rs, Sym.eval, Env.base, frameEnv, off] using (g.got [] (by simp)).byte (by simp : "memset" ∈ _) hi
+  obtain ⟨hmid, hmem⟩ := front_frames.1
+  refine frontBlock hp hpre.1 hb b1_in_code (by decide) front_b1 hwf hm (fun _ _ ↦ by rw [b1_next])
+    (after_eq front_b1 ▸ hmid) (fun w hw ↦ ?_) fun st hf hmt hpc ↦ ?_
+  · rw [← after_eq front_b1] at hw
+    exact ⟨(hmem w hw).1, (hmem w hw).2.trans (by decide)⟩
+  rw [← after_eq front_b1] at hmt
+  have g : CallGeometry (s := s) m st.data a inst values 0 callOff := geom hpre hf (by decide) (by decide)
+  have hdi : reg st.data .rdi = off (frontBase m) wordPointOff :=
+    (hmt.regs .rdi (.ptr 0 1304) (by decide +kernel)).trans (eval_ptr0 wordPointOff)
+  have hdx : (reg st.data .rdx).toNat = 168 := by
+    rw [matchedReg hmt (r := .rdx) (v := .lit 168) (by decide +kernel)]; rfl
+  have ht' := setup_transcript hpre ht (hmt.kept hwf) (by decide : 56 ≤ frameSize + 8)
+    (show SetupSame m d st.data 56 by
+      simpa only [off_zero, Nat.sub_zero] using frontBlockSame hwf hmt (lo := 0) (hi := 56)
+        (by decide) (by decide) (fun w hw ↦ ⟨(hmem w hw).1, Nat.zero_le _, (hmem w hw).2⟩))
+  have hpre' : MemsetPre st.data := by
+    unfold MemsetPre
+    rw [hdi, hdx]
+    obtain ⟨hm, hn⟩ := localOk g (j := wordPointOff) (k := 168) (by decide) (by decide) (by decide)
+    have ha := (g.localRegion (j := wordPointOff) (k := 168) (by decide) (by decide) (by decide)).2
+    refine ⟨g.stack, hm, hn, ?_⟩
+    change NativeRustcVm.Apart (off (frontBase m) wordPointOff) 168 (rspOf st.data) 8
+    simpa [stackBelow] using (Apart.symm' ha)
   rw [b1_next] at hpc
-  refine call_then hpc (hsample a s) hP ?_
-  intro st' hpc' hsp hpost
-  obtain ⟨⟨pt, tr, hrun, hpt, htr'⟩, hso, hsv⟩ := hpost
-  rw [hx2] at hrun
-  rw [hx1] at hpt
-  rw [hx0] at htr'
-  rw [hx0, hx1, hx2] at hso
-  let ws := [fLocal m 120 112, tRegion m]
-  have hw : Writes st.data st'.data sampleChallengesStack ws := by
+  refine call_then hpc hmset hpre' fun fin hpc' hsp ⟨_, _, hW, hsv⟩ ↦ ?_
+  rw [hdi, hdx] at hW
+  have hW' : Writes st.data fin.data 0 [fLocal m wordPointOff 168] := by
     intro q hq
-    apply hso
-    rintro (ho | ht | hs)
-    · exact hq ⟨fLocal m 120 112, .tail _ (.head _), ho⟩
-    · exact hq ⟨tRegion m, .tail _ (.tail _ (.head _)), ht⟩
-    · exact hq ⟨⟨stackBelow st.data sampleChallengesStack, sampleChallengesStack⟩, .head _, hs⟩
-  have hb := frontCallBody g (by decide) (ws := ws) (by
-    intro r hr; simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl
-    · exact .inl (localBelowSlots hpre.1 (by decide))
-    · exact .inr ⟨_, transcript_mem, within_self _⟩) hw hsv hsp
-  have hlog : WordAt st.data.dmem (off (frontBase m) 64) (UInt64.ofBitVec (reg m .rsi)) := by
-    have h := wordAt_write hm (r := 0) (o := 64) (b := frontBase m) (sz := 2600)
-      rfl (by decide) (v := .reg .rcx) (by decide)
-    rwa [evalReg, hr .rcx (by simp), show reg m .rcx = reg m .rsi from
-      BitVec.eq_of_toNat_eq (hpre.2.2.2.2.2.2.2.2.1.symm.trans hpre.2.2.2.2.2.2.2.2.2.1)] at h
-  have haddr : WordAt st.data.dmem (off (frontBase m) 80) (UInt64.ofBitVec (reg m .rdx)) := by
-    have h := wordAt_write hm (r := 0) (o := 80) (b := frontBase m) (sz := 2600)
-      rfl (by decide) (v := .reg .rdx) (by decide)
-    rwa [evalReg, hr .rdx (by simp)] at h
-  have keepWord : ∀ j, 56 ≤ j → j + 8 ≤ 120 → ∀ {w}, WordAt st.data.dmem (off (frontBase m) j) w →
-      WordAt st'.data.dmem (off (frontBase m) j) w := by
-    intro j hj hj' w hh
-    have hjb : j + 8 ≤ frameSize + 8 := by show j + 8 ≤ 2600; omega
-    have hl := g.localRegion (j := j) (k := 8) hj hjb (by decide)
-    have hn := (localOk g hj hjb (by decide : 0 < 8)).2
-    apply bytesAt_congr hh
-    intro i hi
-    rw [NativeRustcVm.length_wordBytes] at hi
-    apply callSame g (r := fLocal m j 8) hw hn (NativeRustcVm.Apart.symm hl.2) (fun u hu ↦ ?_) i hi
-    simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hu
-    rcases hu with rfl | rfl
-    · have hJ := off_fb_toNat hpre.1 frame_le (j := j) (by show j < 2600; omega)
-      have h120 := off_fb_toNat hpre.1 frame_le (j := 120) (by decide)
-      refine ⟨(localOk g (j := 120) (k := 112) (by decide) (by decide) (by decide)).2, .inl ?_⟩
-      change (off (frontBase m) j).toNat + 8 ≤ (off (frontBase m) 120).toNat
-      rw [hJ, h120]; omega
-    · exact ⟨(extOk g (.inl transcript_mem)).2,
-        within_apart hl.1 (within_self (tRegion m)) (NativeRustcVm.Apart.symm (Areas.apart_stack (outer_areas hpre) transcript_mem))⟩
-  have r14 : reg st.data .r14 = keccakScratch m := by
-    rw [matchedReg hm (r := .r14) rfl]
-    exact frontLoadArg hpre hf (i := 0) (by decide)
-  show Eventually (step1 Host.exe) Q ⟨st'.data, st'.pc⟩
+    apply hW
+    exact fun hq' ↦ hq ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hq'⟩
+  have hb' := frontCallBody g (by decide) (call_cover_local hpre (j := wordPointOff) (n := 168) (by decide)) hW' hsv hsp
+  have ht'' := call_local_tape g (j := wordPointOff) (n := 168) (by decide) (by decide) (by decide) ht' hsv hW'
+  have hdata := hpre
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, hlen, hlog, _⟩ := hdata
+  have hc : reg m .rcx = reg m .rsi := BitVec.eq_of_toNat_eq (hlen.symm.trans hlog)
+  have hlogAt := wordAt_write hmt (r := 0) (o := 40) (b := frontBase m) (sz := 3816) rfl
+    (by decide) (v := .reg .rcx) (by decide +kernel)
+  have hinstAt := wordAt_write hmt (r := 0) (o := 48) (b := frontBase m) (sz := 3816) rfl
+    (by decide) (v := .reg .rdx) (by decide +kernel)
+  rw [show (Sym.reg .rcx).eval E = reg d .rcx from rfl, hr _ (by simp), hc] at hlogAt
+  rw [show (Sym.reg .rdx).eval E = reg d .rdx from rfl, hr _ (by simp)] at hinstAt
+  have hspill := spillSame ⟨hlogAt, hinstAt⟩ (d' := fin.data) fun j hj ↦ by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
+    rcases hj with rfl | rfl <;> exact local_call_same g hW' (by decide) (by decide)
+      (by decide) (by decide) (by decide) (by decide) (by decide)
+  have keep (r : Reg64) (cr : calleeSaved r = true) (v : Sym) (hv : (after b1 memsetS).reg r = some v) :=
+    (hsv.1 r cr).trans (hmt.regs r v hv)
+  show Eventually (step1 Host.exe) Q ⟨fin.data, fin.pc⟩
   rw [hpc']
-  refine cont st'.data tr pt hrun ⟨hb, htr', ⟨keepWord 64 (by decide) (by decide) hlog,
-    keepWord 80 (by decide) (by decide) haddr⟩, hpt, Bus.Gkr.sampleChallenges_size hrun, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [savedReg hsv .r12 (by decide), matchedReg hm (r := .r12) rfl, evalReg]; exact hr .rdi (by simp)
-  · rw [savedReg hsv .rbp (by decide), matchedReg hm (r := .rbp) rfl, evalReg]; exact hr .r8 (by simp)
-  · rw [savedReg hsv .r15 (by decide), matchedReg hm (r := .r15) rfl, evalReg]; exact hr .r9 (by simp)
-  · exact (savedReg hsv .r14 (by decide)).trans r14
-  · rw [savedReg hsv .rbx (by decide)]
-    exact (matchedReg hm (r := .rbx) rfl).trans (eval_ptr0 120)
+  exact cont fin.data ⟨hb', ht'', hspill,
+    (keep .rbx rfl (.reg .rdi) (by decide +kernel)).trans (hr .rdi (by simp)),
+    (keep .r13 rfl (.reg .r8) (by decide +kernel)).trans (hr .r8 (by simp)),
+    (keep .r14 rfl (.reg .r9) (by decide +kernel)).trans (hr .r9 (by simp)),
+    (keep .rbp rfl (.load 1 0 8) (by decide +kernel)).trans (frontLoadArg hpre hb (i := 0) (by decide) [(gotAddr "memset", 8)]),
+    (keep .r15 rfl (.ptr 0 1304) (by decide +kernel)).trans (eval_ptr0 wordPointOff),
+    keep .r12 rfl (.lit 0) (by decide +kernel)⟩
 
 omit [Host] in
-theorem localNoWrap (hS : StackOk m verifyKeccakStack) {j n : Nat} (h : j + n ≤ frameSize + 8) :
-    NativeRustcVm.NoWrap (fLocal m j n).addr n := NativeRustcVm.NoWrap.sub (frontNoWrap hS) h
+theorem tape_writes {d d' : MachineData} {n : Nat} {r : Region}
+    (h : NativeRustcVm.SameOutside d.dmem d'.dmem (fun q ↦
+      NativeRustcVm.InRange r.addr r.size q ∨ NativeRustcVm.InRange (reg m .rdi) tstateBytes q ∨
+        NativeRustcVm.InRange (stackBelow d n) n q)) : Writes d d' n [r, tRegion m] := by
+  intro q hq
+  apply h
+  rintro (hr | ht | hs)
+  · exact hq ⟨r, .tail _ (.head _), hr⟩
+  · exact hq ⟨tRegion m, .tail _ (.tail _ (.head _)), ht⟩
+  · exact hq ⟨_, .head _, hs⟩
 
 omit [Host] in
-theorem batchLocalApart (hS : StackOk m verifyKeccakStack) {i j k l : Nat}
-    (hi : i + k ≤ frameSize + 8) (hj : j + l ≤ frameSize + 8)
-    (hki : 0 < k) (hlj : 0 < l) (hij : i + k ≤ j ∨ j + l ≤ i) :
-    NativeRustcVm.Apart (fLocal m i k).addr k (fLocal m j l).addr l := by
-  have ha := off_fb_toNat hS frame_le (j := i) (by omega)
-  have hb := off_fb_toNat hS frame_le (j := j) (by omega)
-  unfold NativeRustcVm.Apart
-  change (off (frontBase m) i).toNat + k ≤ (off (frontBase m) j).toNat ∨
-    (off (frontBase m) j).toNat + l ≤ (off (frontBase m) i).toNat
-  rw [ha, hb]
-  omega
+theorem tape_cover_local [Labels] (hpre : VerifyKeccakPre a s inst values m) {j n : Nat}
+    (hjn : j + n ≤ 3760) : ∀ r ∈ [fLocal m j n, tRegion m],
+      Within r (fLocal m 0 3760) ∨ ∃ p ∈ frontWrites m, Within r p := by
+  intro r hr
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl
+  · exact .inl (localBelowSlots hpre.1 hjn)
+  · exact .inr ⟨_, transcript_mem, within_self _⟩
 
 omit [Host] in
-theorem blockSameOfApart {u v : Region} {d d' : MachineData}
-    (hs : NativeRustcVm.SameOutside d.dmem d'.dmem u.Holds)
-    (hn : NativeRustcVm.NoWrap v.addr v.size) (hu : NativeRustcVm.NoWrap u.addr u.size)
-    (ha : NativeRustcVm.Apart v.addr v.size u.addr u.size) :
-    NativeRustcVm.Layout.Same d.dmem d'.dmem v.addr v.size :=
-  fun _ hj ↦ hs _ (NativeRustcVm.Apart.not_inRange_add ha hn hu hj)
+theorem tape_preserve_local [Labels] {d d' : MachineData} {S o j l n z : Nat}
+    (g : CallGeometry (s := s) m d a inst values S o) (hw : Writes d d' S [fLocal m l z, tRegion m])
+    (hj : o + 8 ≤ j) (hl : o + 8 ≤ l) (hjn : j + n ≤ frameSize + 8) (hlz : l + z ≤ frameSize + 8)
+    (hn : 0 < n) (hz : 0 < z) (hap : j + n ≤ l ∨ l + z ≤ j) :
+    Same d.dmem d'.dmem (off (frontBase m) j) n := by
+  have hl' := g.localRegion hj hjn hn
+  refine callSame g (r := fLocal m j n) hw (localOk g hj hjn hn).2 (Apart.symm' hl'.2) ?_
+  intro w hw'
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hw'
+  rcases hw' with rfl | rfl
+  · exact ⟨(localOk g hl hlz hz).2, batchLocalApart g.outer.1 hjn hlz hn hz hap⟩
+  · exact ⟨(extOk g (.inl transcript_mem)).2,
+      within_apart hl'.1 (within_self (tRegion m)) (Apart.symm' (Areas.apart_stack (outer_areas g.outer) transcript_mem))⟩
 
 omit [Host] in
-theorem wordSame {d d' : MachineData} {p : BitVec 64} {w : UInt64}
-    (h : WordAt d.dmem p w) (hs : NativeRustcVm.Layout.Same d.dmem d'.dmem p 8) :
-    WordAt d'.dmem p w := bytesAt_congr h (fun j hj ↦ hs j (by simpa only [NativeRustcVm.length_wordBytes] using hj))
+theorem sample_size {n : Nat} {t tr : TState} {xs : Array EW}
+    (h : (sampleChallenges n).run t = some (xs, tr)) : xs.size = n :=
+  Bus.Gkr.sampleChallenges_size h
+
+/-- Sample into a local slice and keep the exact sample equation and write footprint. -/
+theorem sample_local {st₀ : MachineState} {t : TState} {j n : Nat} {env : Env} {next : Int64}
+    (g : CallGeometry (s := s) m st₀.data a inst values sampleChallengesStack callOff)
+    (hs : SampleSpec) (hpc : PcOk env (.call NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) next st₀)
+    (hdi : reg st₀.data .rdi = reg m .rdi) (hsi : reg st₀.data .rsi = off (frontBase m) j)
+    (hn : (reg st₀.data .rdx).toNat = n) (ht : TStateAt st₀.data.dmem (reg m .rdi) a t)
+    (hj : bodyOff ≤ j) (hend : j + 24 * n ≤ 3760) (hn' : 0 < n)
+    (cont : ∀ st xs tr, st.pc = next →
+      (sampleChallenges n).run t = some (xs, tr) →
+      FrontBody m bodyOff st.data → TStateAt st.data.dmem (reg m .rdi) a tr →
+      EWsAt st.data.dmem (off (frontBase m) j) xs.toList →
+      Writes st₀.data st.data sampleChallengesStack [fLocal m j (24 * n), tRegion m] →
+      Saved st₀.data st.data → Eventually (step1 Host.exe) Q st) :
+    Eventually (step1 Host.exe) Q st₀ := by
+  have hj' : j + 24 * n ≤ frameSize + 8 := hend.trans (by decide)
+  have hN : 0 < 24 * n := by omega
+  have hpre' : SampleChallengesPre a t st₀.data := by
+    unfold SampleChallengesPre
+    rw [hdi, hsi, hn]
+    exact ⟨g.stack, g.rc, ht, tapeOk g, tapeOut g hj hj' hN, tapeOutGot g hj hj' hN⟩
+  refine call_then hpc (hs a t) hpre' fun st hpc' hsp hpost ↦ ?_
+  unfold SampleChallengesPost at hpost
+  rw [hdi, hsi, hn] at hpost
+  obtain ⟨⟨xs, tr, hrun, hxs, htr⟩, hW, hsv⟩ := hpost
+  have hw := tape_writes (r := fLocal m j (24 * n)) hW
+  exact cont st xs tr hpc' hrun (frontCallBody g (by decide) (tape_cover_local g.outer hend) hw hsv hsp)
+    htr hxs hw hsv
+
+/-- The first challenge call samples exactly seven word-index coordinates. -/
+theorem sample_words (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m) (hs : SampleSpec)
+    {d : MachineData} (h : BeforeBatch m a s d)
+    (cont : ∀ d' xs tr, (sampleChallenges keccakWordBits).run s = some (xs, tr) →
+      BeforeBatch m a tr d' → EWsAt d'.dmem (off (frontBase m) wordPointOff) xs.toList →
+      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b3Offset)⟩) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b2Offset)⟩ := by
+  let E := frontEnv m d [] (Host.addrOf (k + b3Offset)).toBitVec
+  have hwf : E.WF := fr_wf0 h.frame hpre.1 frame_le
+  have hm : Match E wordPointS d := match_ofMachine ⟨rfl, trivial⟩
+    ⟨h.frame.fr.rsp_eval, h.pointReg.trans (eval_ptr0 wordPointOff).symm, trivial⟩ trivial trivial trivial
+  obtain ⟨hmid, hmem⟩ := front_frames.2.1
+  refine frontBlock hp hpre.1 h.frame b2_in_code (by decide) front_b2 hwf hm
+    (fun _ _ ↦ by rw [b2_next]) (after_eq front_b2 ▸ hmid) (fun w hw ↦ ?_) fun st hb hmt hpc ↦ ?_
+  · rw [← after_eq front_b2] at hw
+    exact ⟨(hmem w hw).1, (hmem w hw).2.trans (by decide)⟩
+  rw [← after_eq front_b2] at hmt
+  have g : CallGeometry (s := s) m st.data a inst values sampleChallengesStack callOff :=
+    geom hpre hb (by decide) (by decide +kernel)
+  have hdi := (hmt.regs .rdi (.reg .rbx) (by decide +kernel)).trans h.transcriptReg
+  have hsi := (hmt.regs .rsi (.ptr 0 1304) (by decide +kernel)).trans (eval_ptr0 wordPointOff)
+  have hdx : (reg st.data .rdx).toNat = keccakWordBits := by
+    rw [matchedReg hmt (r := .rdx) (v := .lit 7) (by decide +kernel)]; rfl
+  have hP : PushOnly m d st.data := frontBlockSame hwf hmt (lo := 32) (hi := 40) (by decide) (by decide)
+    (by decide +kernel)
+  have hw := frontBlockSame hwf hmt (lo := 0) (hi := 40) (by decide) (by decide)
+    (fun w hw ↦ ⟨(hmem w hw).1, Nat.zero_le _, (hmem w hw).2⟩)
+  have ht := setup_transcript hpre h.transcript (hmt.kept hwf) (by decide : 40 ≤ frameSize + 8)
+    (by simpa only [off_zero, Nat.sub_zero] using hw)
+  rw [b2_next] at hpc
+  refine sample_local g hs hpc hdi hsi hdx ht (by decide) (by decide) (by decide)
+    fun fin xs tr hpc' hrun hfr ht' hxs hW hsv ↦ ?_
+  have keep (r : Reg64) (cr : calleeSaved r = true) (hr : r ∈ [.rbx, .r13, .r14, .rbp, .r12]) :
+      reg fin.data r = reg d r := (hsv.1 r cr).trans (keeps_reg hmt (by decide +kernel) hr)
+  have hSp := spillSame h.spill (d' := fin.data) fun j hj ↦ by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
+    rcases hj with rfl | rfl <;> exact
+      (push_local hpre.1 hP (by decide) (by decide)).trans
+        (tape_preserve_local g hW (by decide) (by decide) (by decide) (by decide) (by decide)
+          (by decide) (by decide))
+  show Eventually (step1 Host.exe) Q ⟨fin.data, fin.pc⟩
+  rw [hpc']
+  exact cont fin.data xs tr hrun ⟨hfr, ht', hSp,
+    (keep .rbx rfl (by simp)).trans h.transcriptReg, (keep .r13 rfl (by simp)).trans h.valuesReg,
+    (keep .r14 rfl (by simp)).trans h.valuesLen, (keep .rbp rfl (by simp)).trans h.scratchReg,
+    (hsv.1 .r15 rfl).trans ((hmt.regs .r15 (.ptr 0 1304) (by decide +kernel)).trans (eval_ptr0 wordPointOff)),
+    (keep .r12 rfl (by simp)).trans h.zeroReg⟩ hxs
 
 omit [Host] in
-theorem spillSame {d d' : MachineData} (h : FrontSpill m d)
-    (hs : ∀ j ∈ [64, 80], NativeRustcVm.Layout.Same d.dmem d'.dmem (off (frontBase m) j) 8) :
-    FrontSpill m d' := ⟨wordSame h.log (hs _ (by simp)), wordSame h.instAddr (hs _ (by simp))⟩
-
-omit [Host] in
-theorem localLowSame {d d' : MachineData}
-    (hS : StackOk m verifyKeccakStack) (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (fLocal m 48 8).Holds)
-    {j n : Nat} (hj : 56 ≤ j) (hn : j + n ≤ frameSize + 8) (hp : 0 < n) :
-    NativeRustcVm.Layout.Same d.dmem d'.dmem (off (frontBase m) j) n :=
-  blockSameOfApart hs (localNoWrap hS hn) (localNoWrap hS (by decide))
-    (batchLocalApart hS hn (by decide) hp (by decide) (.inr hj))
-
-abbrev wordEqRegion (m : MachineData) : Region := ⟨off (keccakScratch m) 142336, 2048⟩
-abbrev wordPointRegion (m : MachineData) : Region := fLocal m 120 112
-
-private theorem wordEqWithin (hpre : VerifyKeccakPre a s inst values m) :
+theorem wordEqWithin [Labels] (hpre : VerifyKeccakPre a s inst values m) :
     Within (wordEqRegion m) (sRegion m) :=
-  within_off (Areas.ok (outer_areas hpre) (List.mem_append_left _ scratch_mem)).2 (by decide) (by decide)
+  within_off (Areas.ok (outer_areas hpre) (List.mem_append_left _ scratch_mem)).2
+    (by decide +kernel) (by decide +kernel)
 
-private theorem wordEqStack {d : MachineData} {n o : Nat}
-    (g : CallGeometry (s := s) m d a inst values n o) :
-    NativeRustcVm.Apart (wordEqRegion m).addr 2048 (stackBelow d n) (n + 8) :=
-  within_apart (wordEqWithin g.outer) (within_self (stackRegion d n))
-    (NativeRustcVm.Apart.symm (extStack g (.inl scratch_mem)))
-
-private theorem wordEqOk {d : MachineData} {n o : Nat}
+omit [Host] in
+theorem wordEqOk [Labels] {d : MachineData} {n o : Nat}
     (g : CallGeometry (s := s) m d a inst values n o) : (wordEqRegion m).Ok d.dmem :=
   within_ok (wordEqWithin g.outer) (extOk g (.inl scratch_mem))
 
-/-- The kernel's complete 128 entries, before cutting out the two batches. -/
+omit [Host] in
+theorem ext_local_same [Labels] {d d' : MachineData} {n o j l : Nat}
+    (g : CallGeometry (s := s) m d a inst values n o) (hw : Writes d d' n [fLocal m j l])
+    (hj : o + 8 ≤ j) (hjl : j + l ≤ frameSize + 8) (hl : 0 < l)
+    {r : Region} (hr : r ∈ frontWrites m ∨ r ∈ outerReads m a inst values) :
+    Same d.dmem d'.dmem r.addr r.size := by
+  have hl' := g.localRegion hj hjl hl
+  have hA := outer_areas g.outer
+  refine callSame g hw (extOk g hr).2 (Apart.symm' (extStack g hr)) ?_
+  intro w hw'
+  obtain rfl := List.mem_singleton.mp hw'
+  exact ⟨(localOk g hj hjl hl).2, within_apart (within_self r) hl'.1
+      (hr.elim (Areas.apart_stack hA) (fun h ↦ Apart.symm' (Areas.stack_read hA h)))⟩
+
+@[expose] public section
+/-- The kernel's complete 128 entries before slicing out the two batches. -/
 structure WordKernel (m : MachineData) (a : Region) (tr : TState) (w : Array EW) (d : MachineData) : Prop where
   frame : FrontBody m bodyOff d
   transcript : TStateAt d.dmem (reg m .rdi) a tr
   spill : FrontSpill m d
   kernel : EWsAt d.dmem (wordEqRegion m).addr w.toList
   len : w.size = 128
-  transcriptReg : reg d .r12 = reg m .rdi
-  valuesReg : reg d .rbp = reg m .r8
-  valuesLen : reg d .r15 = reg m .r9
-  kernelReg : reg d .r13 = (wordEqRegion m).addr
+  transcriptReg : reg d .rbx = reg m .rdi
+  valuesReg : reg d .r13 = reg m .r8
+  valuesLen : reg d .r14 = reg m .r9
+  kernelReg : reg d .rbp = (wordEqRegion m).addr
+end
 
-private theorem wordKernel_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
-    (hkernel : KernelSpec) {d : MachineData} {tr : TState} {pt : Array EW} (h : Sampled m a tr pt d)
+/-- Generate the kernel in its scratch slice without changing the saved frame arguments. -/
+theorem wordKernel_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
+    (hkernel : KernelSpec) {d : MachineData} {tr : TState} {pt : Array EW} (h : BeforeBatch m a tr d)
+    (hpt : EWsAt d.dmem (off (frontBase m) wordPointOff) pt.toList) (hptlen : pt.size = keccakWordBits)
     (cont : ∀ d', WordKernel m a tr (eqKernel pt) d' → reg d' .rax = 1#64 →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b3Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b2Offset)⟩ := by
-  let E := frontEnv m d [] (Host.addrOf (k + b3Offset)).toBitVec
+      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b4Offset)⟩) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b3Offset)⟩ := by
+  let E := frontEnv m d [] (Host.addrOf (k + b4Offset)).toBitVec
   have hwf : E.WF := fr_wf0 h.frame hpre.1 frame_le
-  refine frontBlock hp hpre.1 h.frame b2_in_code (by decide) front_b2 hwf (frontMatchBody h.frame)
-    (by intro _ _; rw [b2_next]) (o' := 48) (by decide) (by decide) ?_
-  intro st hf hm hpc
-  have g : CallGeometry (s := s) m st.data a inst values eqKernelStack 48 := geom hpre hf (by decide) (by decide)
-  have hrdi : reg st.data .rdi = (wordPointRegion m).addr := by
-    rw [matchedReg hm (r := .rdi) rfl, evalReg]
-    exact h.pointReg
-  have hr13 : reg st.data .r13 = (wordEqRegion m).addr := by
-    rw [matchedReg hm (r := .r13) rfl]
-    sym_simp
-    rw [show E.regs .r14 = keccakScratch m from
-      (evalReg (m := m) (d := d) .r14 [] (Host.addrOf (k + b3Offset)).toBitVec).trans h.scratchReg]
-  have hrdx : reg st.data .rdx = (wordEqRegion m).addr := (matchedReg hm (r := .rdx) rfl).trans
-    (matchedReg hm (r := .r13) rfl).symm |>.trans hr13
-  have hrsi : (reg st.data .rsi).toNat = 7 := by rw [matchedReg hm (r := .rsi) rfl]; rfl
-  have hrcx : (reg st.data .rcx).toNat = 128 := by rw [matchedReg hm (r := .rcx) rfl]; rfl
-  have hl := g.localRegion (j := 120) (k := 112) (by decide) (by decide) (by decide)
-  have hP : EqKernelPre st.data := by
+  have hm : Match E wordPointS d := match_ofMachine ⟨rfl, trivial⟩
+    ⟨h.frame.fr.rsp_eval, h.pointReg.trans (eval_ptr0 wordPointOff).symm, trivial⟩ trivial trivial trivial
+  obtain ⟨hmid, hmem⟩ := front_frames.2.2.1
+  refine frontBlock hp hpre.1 h.frame b3_in_code (by decide) front_b3 hwf hm
+    (fun _ _ ↦ by rw [b3_next]) (after_eq front_b3 ▸ hmid) (fun w hw ↦ ?_) fun st hb hmt hpc ↦ ?_
+  · rw [← after_eq front_b3] at hw
+    exact ⟨(hmem w hw).1, (hmem w hw).2.trans (by decide)⟩
+  rw [← after_eq front_b3] at hmt
+  have g : CallGeometry (s := s) m st.data a inst values eqKernelStack callOff :=
+    geom hpre hb (by decide) (by decide +kernel)
+  have hdi : reg st.data .rdi = off (frontBase m) wordPointOff :=
+    (hmt.regs .rdi (.ptr 0 1304) (by decide +kernel)).trans (eval_ptr0 wordPointOff)
+  have hsi : (reg st.data .rsi).toNat = 7 := by
+    rw [matchedReg hmt (r := .rsi) (v := .lit 7) (by decide +kernel)]; rfl
+  have hcx : (reg st.data .rcx).toNat = 128 := by
+    rw [matchedReg hmt (r := .rcx) (v := .lit 128) (by decide +kernel)]; rfl
+  let z : Sym := .bin .add .W64 (.lit 165888) (.reg .rbp)
+  have hz : z.eval E = (wordEqRegion m).addr := by
+    show 165888#64 + reg d .rbp = _
+    rw [h.scratchReg, BitVec.add_comm]
+    rfl
+  have hdx : reg st.data .rdx = (wordEqRegion m).addr := (hmt.regs .rdx z (by decide +kernel)).trans hz
+  have hbp : reg st.data .rbp = (wordEqRegion m).addr := (hmt.regs .rbp z (by decide +kernel)).trans hz
+  have hl := g.localRegion (j := wordPointOff) (k := 168) (by decide) (by decide) (by decide)
+  have hK := wordEqWithin hpre
+  have hA := outer_areas hpre
+  have hpre' : EqKernelPre st.data := by
     unfold EqKernelPre SliceOk
-    rw [hrsi, hrcx, hrdi, hrdx]
-    exact ⟨g.stack, by decide, ⟨localOk g (by decide) (by decide) (by decide), NativeRustcVm.Apart.symm hl.2⟩,
-      ⟨wordEqOk g, wordEqStack g⟩,
-      within_apart hl.1 (wordEqWithin hpre) (NativeRustcVm.Apart.symm (Areas.apart_stack (outer_areas hpre) scratch_mem))⟩
-  have hs := frontBlockSame hwf hm (lo := 48) (hi := 56) (by decide) (by decide) (by decide)
-  have hpt : EWsAt st.data.dmem (wordPointRegion m).addr pt.toList :=
-    NativeRustcVm.Tables.EWsAt.of_same h.point
-      (localLowSame hpre.1 hs (j := 120) (n := 112) (by decide) (by decide) (by decide))
-      (by rw [Array.length_toList, h.ptLen]; decide)
+    rw [hdi, hsi, hcx, hdx]
+    refine ⟨g.stack, by decide, ⟨localOk g (by decide) (by decide) (by decide), Apart.symm' hl.2⟩,
+      ⟨wordEqOk g, within_apart hK (within_self (stackRegion st.data eqKernelStack))
+        (Apart.symm' (extStack g (.inl scratch_mem)))⟩, ?_⟩
+    change NativeRustcVm.Apart (fLocal m wordPointOff 168).addr 168 (wordEqRegion m).addr 3072
+    exact within_apart (r := fLocal m wordPointOff 168) hl.1 hK
+      (Apart.symm' (Areas.apart_stack hA scratch_mem))
+  have hP : PushOnly m d st.data := frontBlockSame hwf hmt (lo := 32) (hi := 40) (by decide) (by decide)
+    (by decide +kernel)
+  have hpt' := NativeRustcVm.Tables.EWsAt.of_same hpt
+    (push_local hpre.1 hP (j := wordPointOff) (n := 168) (by decide) (by decide))
+    (by rw [Array.length_toList, hptlen]; decide)
   have hsl : slice st.data (reg st.data .rdi) (reg st.data .rsi) = pt := by
-    rw [hrdi]
-    exact readSlice (hrsi.trans h.ptLen.symm) hpt
-  rw [b2_next] at hpc
-  refine call_then hpc hkernel hP ?_
-  intro st' hp' hsp hpost
-  obtain ⟨hout, hso, hsv⟩ := hpost
-  rw [hrsi, hrcx, ite_eq_left (by decide : 2 ^ 7 ≤ 128), hrdx, hsl] at hout
-  rw [hrdx, hrcx] at hso
-  have hw : Writes st.data st'.data eqKernelStack [wordEqRegion m] := by
-    intro q hq; apply hso
-    rintro (ho | hs')
-    · exact hq ⟨wordEqRegion m, .tail _ (.head _), ho⟩
-    · exact hq ⟨_, .head _, hs'⟩
-  have hwC : ∀ r ∈ [wordEqRegion m], Within r (fLocal m 0 2544) ∨ ∃ p ∈ frontWrites m, Within r p := by
+    rw [hdi]
+    exact readSlice (hsi.trans hptlen.symm) hpt'
+  have hw' := frontBlockSame hwf hmt (lo := 0) (hi := 40) (by decide) (by decide)
+    (fun w hw ↦ ⟨(hmem w hw).1, Nat.zero_le _, (hmem w hw).2⟩)
+  have ht := setup_transcript hpre h.transcript (hmt.kept hwf) (by decide : 40 ≤ frameSize + 8)
+    (by simpa only [off_zero, Nat.sub_zero] using hw')
+  rw [b3_next] at hpc
+  refine call_then hpc hkernel hpre' fun fin hpc' hsp hpost ↦ ?_
+  unfold EqKernelPost at hpost
+  rw [hsi, hcx, hdx, hsl, ite_eq_left (by decide : 2 ^ 7 ≤ 128)] at hpost
+  obtain ⟨⟨hax, _, hwk⟩, hW, hsv⟩ := hpost
+  have hw := changes_one (r := wordEqRegion m) hW
+  have hc : ∀ r ∈ [wordEqRegion m], Within r (fLocal m 0 3760) ∨ ∃ p ∈ frontWrites m, Within r p := by
     intro r hr
-    rw [List.mem_singleton] at hr; subst r
-    exact .inr ⟨_, scratch_mem, wordEqWithin hpre⟩
-  have hf' := frontCallBody g (by decide) hwC hw hsv hsp
-  have htr := tapeKeepBlock hpre (localWithin hpre.1 (j := 48) (n := 8) (by decide) (by decide))
-    (localNoWrap hpre.1 (j := 48) (n := 8) (by decide)) h.transcript (hm.kept hwf) hs
-  have htr' := tapeKeep g htr hsv hw (by
-    intro r hr; rw [List.mem_singleton] at hr; subst r
-    have hA := outer_areas hpre
-    have hd := List.rel_of_pairwise_cons (List.Pairwise.of_cons hA.2.1) (show sRegion m ∈
-      [sRegion m, ⟨keccakScaled m, NativeRustcVm.Field.scaledBytes⟩, ⟨keccakOutArg m, NativeRustcVm.KeccakGkr.outBytes⟩] from .head _)
-    exact ⟨(wordEqOk g).2, within_apart (wordEqWithin hpre) (within_self (tRegion m)) (NativeRustcVm.Apart.symm hd),
-      within_apart (wordEqWithin hpre) (within_self a) (Areas.apart_read hA scratch_mem proof_mem)⟩)
-  have hspill := spillSame h.spill (fun j hj ↦ by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
-    rcases hj with rfl | rfl <;> exact localLowSame hpre.1 hs (by decide) (by decide) (by decide))
-  have hspill' := spillSame hspill (fun j hj ↦ by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
-    have hb : j + 8 ≤ frameSize + 8 := by show j + 8 ≤ 2600; omega
-    have hc := g.localRegion (j := j) (k := 8) (by omega) hb (by decide)
-    refine callSame g (r := fLocal m j 8) hw (localNoWrap hpre.1 hb) (NativeRustcVm.Apart.symm hc.2) ?_
-    intro r hr; rw [List.mem_singleton] at hr; subst r
-    exact ⟨(wordEqOk g).2, within_apart hc.1 (wordEqWithin hpre)
-      (NativeRustcVm.Apart.symm (Areas.apart_stack (outer_areas hpre) scratch_mem))⟩)
-  show Eventually (step1 Host.exe) Q ⟨st'.data, st'.pc⟩
-  rw [hp']
-  refine cont _ ⟨hf', htr', hspill', hout.2.2, ?_, ?_, ?_, ?_, (savedReg hsv .r13 (by decide)).trans hr13⟩ hout.1
-  · rw [NativeVm.Math.Keccak.eqKernel_size, h.ptLen]; decide
-  · rw [savedReg hsv .r12 (by decide), matchedReg hm (r := .r12) rfl, evalReg]; exact h.transcriptReg
-  · rw [savedReg hsv .rbp (by decide), matchedReg hm (r := .rbp) rfl, evalReg]; exact h.valuesReg
-  · rw [savedReg hsv .r15 (by decide), matchedReg hm (r := .r15) rfl, evalReg]; exact h.valuesLen
+    obtain rfl := List.mem_singleton.mp hr
+    exact .inr ⟨_, scratch_mem, hK⟩
+  have hfr := frontCallBody g (by decide) hc hw hsv hsp
+  have ht' := tapeKeep g ht hsv hw (by
+    intro r hr
+    obtain rfl := List.mem_singleton.mp hr
+    have hts : NativeRustcVm.Apart (tRegion m).addr (tRegion m).size (sRegion m).addr (sRegion m).size :=
+      List.rel_of_pairwise_cons hA.2.1.tail (by simp [sRegion])
+    exact ⟨(wordEqOk g).2, within_apart hK (within_self (tRegion m)) (Apart.symm' hts),
+      within_apart hK (within_self a) (Areas.apart_read hA scratch_mem proof_mem)⟩)
+  have hSp := spillSame h.spill (d' := fin.data) fun j hj ↦ by
+    have hJ : bodyOff ≤ j ∧ j + 8 ≤ frameSize + 8 := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
+      rcases hj with rfl | rfl <;> decide
+    have hj' := g.localRegion hJ.1 hJ.2 (by decide)
+    refine (push_local hpre.1 hP hJ.1 hJ.2).trans
+      (callSame g (r := fLocal m j 8) hw (localOk g hJ.1 hJ.2 (by decide)).2 (Apart.symm' hj'.2) ?_)
+    intro r hr
+    obtain rfl := List.mem_singleton.mp hr
+    exact ⟨(wordEqOk g).2, within_apart hj'.1 hK (Apart.symm' (Areas.apart_stack hA scratch_mem))⟩
+  have keep (r : Reg64) (cr : calleeSaved r = true) (hr : r ∈ [.rbx, .r13, .r14]) :
+      reg fin.data r = reg d r := (hsv.1 r cr).trans (keeps_reg hmt (by decide +kernel) hr)
+  show Eventually (step1 Host.exe) Q ⟨fin.data, fin.pc⟩
+  rw [hpc']
+  exact cont fin.data ⟨hfr, ht', hSp, hwk,
+    by rw [NativeVm.Math.Keccak.eqKernel_size, hptlen]; decide,
+    (keep .rbx rfl (by simp)).trans h.transcriptReg, (keep .r13 rfl (by simp)).trans h.valuesReg,
+    (keep .r14 rfl (by simp)).trans h.valuesLen, (hsv.1 .rbp rfl).trans hbp⟩ hax
 
 omit [Host] in
-private theorem WordKernel.of_eq {w : Array EW} {tr : TState} {d d' : MachineData}
+theorem WordKernel.of_eq {w : Array EW} {tr : TState} {d d' : MachineData}
     (h : WordKernel m a tr w d) (hf : FrontBody m bodyOff d') (hd : d'.dmem = d.dmem)
-    (hr : ∀ r ∈ [Reg64.r12, .rbp, .r15, .r13], reg d' r = reg d r) : WordKernel m a tr w d' :=
+    (hr : ∀ r ∈ [Reg64.rbx, .r13, .r14, .rbp], reg d' r = reg d r) : WordKernel m a tr w d' :=
   ⟨hf, hd ▸ h.transcript, ⟨hd ▸ h.spill.log, hd ▸ h.spill.instAddr⟩, hd ▸ h.kernel, h.len,
     (hr _ (by simp)).trans h.transcriptReg, (hr _ (by simp)).trans h.valuesReg,
     (hr _ (by simp)).trans h.valuesLen, (hr _ (by simp)).trans h.kernelReg⟩
 
-/-- In both assembly guards the exact evaluation length proves the fall-through. -/
-private theorem lenGuard {d : MachineData} {rs : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    (hv : reg d .r15 = reg m .r9) (hn : 97 ≤ (reg m .r9).toNat) {c : Nat} (hc : c ≤ 97) :
-    (SBool.cmp .ult .W64 (.reg .r15) (.lit c)).eval (frontEnv m d rs ret) = false := by
-  have hr := congrArg BitVec.toNat hv
-  simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat]
-  change decide ((reg d .r15).toNat < c % 2 ^ 64) = false
-  rw [Nat.mod_eq_of_lt (by omega : c < 2 ^ 64), decide_eq_false]
-  omega
+theorem valuesLen (h : VerifyKeccakPre a s inst values m) :
+    97 ≤ (reg m .r9).toNat ∧ 97 ≤ values.size := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, he, hl, _⟩ := h
+  exact ⟨he ▸ hl, hl⟩
 
-private theorem kernel_guard (hp : Placed code k) (hst : StackOk m verifyKeccakStack)
+/-- Rejecting on an unset kernel return bit is unreachable after the exact kernel call. -/
+theorem kernel_guard (hp : Placed code k) (hst : StackOk m verifyKeccakStack)
     {d : MachineData} {tr : TState} {w : Array EW} (h : WordKernel m a tr w d)
-    (h1 : reg d .rax = 1#64) (h97 : 97 ≤ (reg m .r9).toNat)
-    (cont : ∀ d', WordKernel m a tr w d' → Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b5Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b3Offset)⟩ := by
-  have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := 0) h.frame hst frame_le
-  refine frontBlock hp hst h.frame b3_in_code (by decide) front_b3 hwf (frontMatchBody h.frame)
-    (by intro l hh; cases hh) (o' := bodyOff) (by decide) (by decide) ?_
-  intro st hf hm hpc
-  have hd := hm.dmem_eq hwf (by decide)
-  have hr : ∀ r ∈ [Reg64.r12, .rbp, .r15, .r13], reg st.data r = reg d r :=
-    fun r hr ↦ keeps_reg hm (by decide) hr
-  have h' := h.of_eq hf hd hr
-  have hx : (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.lit 1)) (.lit 0)).eval
-      (frontEnv m d [] 0) = false := by
-    simp only [SBool.eval, Sym.eval, Env.ofMachine_regs, show d.regs.get64 .rax = 1#64 from h1]
+    (h1 : reg d .rax = 1#64)
+    (cont : ∀ d', WordKernel m a tr w d' →
+      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b5Offset)⟩) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b4Offset)⟩ := by
+  let E := frontEnv m d []
+  have hwf : E.WF := fr_wf0 h.frame hst frame_le
+  refine exec_at (infix_of b4_in_code (by decide) hp) front_b4 hwf nofun rfl
+    (frontMatchBody h.frame) fun st hm hpc ↦ ?_
+  have hf : FrontBody m bodyOff st.data :=
+    h.frame.of_read hwf hm (by decide +kernel) front_slots_le (by decide +kernel)
+  have hd := hm.dmem_eq hwf (by decide +kernel)
+  have hx : (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.lit 1)) (.lit 0)).eval E = false := by
+    simp only [SBool.eval, Sym.eval, E, Env.ofMachine_regs, show d.regs.get64 .rax = 1#64 from h1]
     decide
-  simp only [PcOk, hx, Bool.false_eq_true, ite_false, b3_next] at hpc
+  simp only [PcOk, hx, Bool.false_eq_true, ite_false, Nat.add_assoc, b4_next] at hpc
   show Eventually (step1 Host.exe) Q ⟨st.data, st.pc⟩
   rw [hpc]
-  have hwf' := fr_wf0 (vars := fun _ ↦ 0) (ret := 0) hf hst frame_le
-  refine frontBlock hp hst hf b4_in_code (by decide) front_b4 hwf' (frontMatchBody hf)
-    (by intro l hh; cases hh) (o' := bodyOff) (by decide) (by decide) ?_
-  intro st' hf' hm' hpc'
-  simp only [PcOk, lenGuard h'.valuesLen h97 (by decide : 76 ≤ 97), Bool.false_eq_true, ite_false, b4_next] at hpc'
-  show Eventually (step1 Host.exe) Q ⟨st'.data, st'.pc⟩
-  rw [hpc']
-  exact cont _ (h'.of_eq hf' (hm'.dmem_eq hwf' (by decide)) (fun r hr ↦ keeps_reg hm' (by decide) hr))
+  exact cont _ (h.of_eq hf hd (fun r hr ↦ keeps_reg hm (by decide +kernel) hr))
+
+/-- Both length guards fall through for a complete table evaluation. -/
+theorem length_guard (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
+    {d : MachineData} (hb : FrontBody m bodyOff d) (hv : reg d .r14 = reg m .r9)
+    {b : List Directive} {i j limit : Nat} {T : SState} (hplace : b.IsInfixAt code i) (hne : b ≠ [])
+    (hrun : exec b bodyS = some (T, .cond (.cmp .ult .W64 (.reg .r14) (.lit limit)) label_1))
+    (hnext : i + b.length = j) (hlen : limit ≤ 97) (hmid : MidOk frameSize bodyOff frontSlots T = true)
+    (hmem : T.mem = []) (hk : Keeps T [.rbx, .r13, .r14, .rbp])
+    (cont : ∀ d', FrontBody m bodyOff d' → d'.dmem = d.dmem →
+      (∀ r ∈ [.rbx, .r13, .r14, .rbp], reg d' r = reg d r) →
+      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + j)⟩) :
+    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + i)⟩ := by
+  let E := frontEnv m d []
+  have hwf : E.WF := fr_wf0 hb hpre.1 frame_le
+  refine exec_at (infix_of hplace hne hp) hrun hwf nofun rfl (frontMatchBody hb) fun st hm hpc ↦ ?_
+  have hlt : (SBool.cmp .ult .W64 (.reg .r14) (.lit limit)).eval E = false := by
+    simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat]
+    change decide ((reg d .r14).toNat < limit % 2 ^ 64) = false
+    rw [hv, Nat.mod_eq_of_lt (by omega : limit < 2 ^ 64), decide_eq_false]
+    have := (valuesLen hpre).1
+    omega
+  simp only [PcOk, hlt, Bool.false_eq_true, ite_false, Nat.add_assoc, hnext] at hpc
+  show Eventually (step1 Host.exe) Q ⟨st.data, st.pc⟩
+  rw [hpc]
+  exact cont _ (hb.of_read hwf hm hmid front_slots_le hmem) (hm.dmem_eq hwf hmem)
+    (fun r hr ↦ keeps_reg hm hk hr)
 
 @[expose] def batchSlice (xs : Array EW) (start n : Nat) : Array EW :=
   (Array.range n).map fun i ↦ xs.getD (start + i) 0
@@ -430,298 +573,81 @@ theorem batchSlice_size (xs : Array EW) (start n : Nat) : (batchSlice xs start n
   simp [batchSlice]
 
 omit [Host] in
-private theorem sliceData {d : DataMem} {p : BitVec 64} {xs : Array EW} {j n : Nat}
-    (h : EWsAt d p xs.toList) (hn : j + n ≤ xs.size) :
-    EWsAt d (off p (16 * j)) (batchSlice xs j n).toList := by
-  rw [NativeRustcVm.ewsAt_iff]
-  intro i hi
-  have hin : i < n := by simpa only [Array.length_toList, batchSlice_size] using hi
-  rw [Array.getElem_toList]
-  have he : (batchSlice xs j n)[i] = xs.getD (j + i) 0 := by
-    simp [batchSlice]
-  rw [he, off_add, show 16 * j + 16 * i = 16 * (j + i) by omega]
-  exact ewsAt_getD h (by omega)
-
-omit [Host] in
 theorem batchSlice_extract {xs : Array EW} {j n : Nat} (hn : j + n ≤ xs.size) :
     batchSlice xs j n = xs.extract j (j + n) := by
   apply Array.ext
   · simp [batchSlice, Array.size_extract, Nat.min_eq_left hn]
-  · intro i hi hix
+  · intro i hi _
     have h : i < n := by simpa only [batchSlice_size] using hi
     have hj : j + i < xs.size := by omega
     simp [batchSlice, hj, Array.getD_eq_getD_getElem?]
 
 omit [Host] in
-private theorem stackOnly {d d' : MachineData} (h : Changes d d' dotStack 0 0) : Writes d d' dotStack [] := by
-  intro q hq
-  exact h q (fun h' ↦ h'.elim (by simp [InRange]) (fun h' ↦ hq ⟨_, .head _, h'⟩))
+theorem sliceData {d : DataMem} {p : BitVec 64} {xs : Array EW} {j n : Nat}
+    (h : EWsAt d p xs.toList) (hn : j + n ≤ xs.size) :
+    EWsAt d (off p (24 * j)) (batchSlice xs j n).toList := by
+  rw [NativeRustcVm.ewsAt_iff]
+  intro i hi
+  have hin : i < n := by simpa only [Array.length_toList, batchSlice_size] using hi
+  rw [Array.getElem_toList]
+  have he : (batchSlice xs j n)[i] = xs.getD (j + i) 0 := by simp [batchSlice]
+  rw [he, off_add, show 24 * j + 24 * i = 24 * (j + i) by omega]
+  exact ewsAt_getD h (by omega)
 
-private theorem dotCall {st : MachineState} {env : Env} {next : Int64} {xs ys : Array EW}
-    (g : CallGeometry (s := s) m st.data a inst values dotStack 48)
-    (hpc : PcOk env (.call NativeRustcVmX64.Vm.Dot.entryLabel) next st) (hdot : DotSpec)
-    (hX : SliceOk st.data (reg st.data .rdi) (reg st.data .rsi) dotStack)
-    (hY : SliceOk st.data (reg st.data .rdx) (reg st.data .rcx) dotStack)
-    (hx : slice st.data (reg st.data .rdi) (reg st.data .rsi) = xs)
-    (hy : slice st.data (reg st.data .rdx) (reg st.data .rcx) = ys)
-    (cont : ∀ st', st'.pc = next → FrontBody m bodyOff st'.data →
-      ewRet st'.data = dot xs ys → Writes st.data st'.data dotStack [] → Saved st.data st'.data →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
-  refine call_then hpc hdot ⟨g.stack, hX, hY⟩ (fun st' hp hsp hq ↦ ?_)
-  obtain ⟨hval, hso, hsv⟩ := hq
-  rw [hx, hy] at hval
-  have hw := stackOnly hso
-  exact cont st' hp (frontCallBody g (by decide) (by simp) hw hsv hsp) hval hw hsv
-
-theorem extBlockSame {d d' : MachineData} {u r : Region}
-    (hpre : VerifyKeccakPre a s inst values m)
-    (hu : Within u (outerStack m)) (hw : NativeRustcVm.SameOutside d.dmem d'.dmem u.Holds)
-    (hr : r ∈ frontWrites m) : NativeRustcVm.Layout.Same d.dmem d'.dmem r.addr r.size := by
-  have hA := outer_areas hpre
-  have hs : (outerStack m).Ok m.dmem := ⟨hpre.1.2.2, noWrap_stackBelow hpre.1⟩
-  exact blockSameOfApart hw (Areas.ok hA (List.mem_append_left _ hr)).2 (within_ok hu hs).2
-    (within_apart (within_self r) hu (Areas.apart_stack hA hr))
-
-private theorem batchArgs {c : MachineData} {w : Array EW} {j p n : Nat}
-    (hpre : VerifyKeccakPre a s inst values m) (g : CallGeometry (s := s) m c a inst values dotStack 48)
-    (hw : EWsAt c.dmem (wordEqRegion m).addr w.toList) (hwN : w.size = 128)
+/-- Both dot sites use cubic sret and immutable slices of the same kernel and table. -/
+theorem dot_batch {st : MachineState} {env : Env} {next : Int64} {w : Array EW} {i j p n : Nat}
+    (g : CallGeometry (s := s) m st.data a inst values dotStack callOff)
+    (hdot : DotSpec) (hpc : PcOk env (.call NativeRustcVmX64.Vm.Dot.entryLabel) next st)
+    (hw : EWsAt st.data.dmem (wordEqRegion m).addr w.toList) (hwN : w.size = 128)
     (hjn : j + n ≤ 128) (hpn : p + n ≤ values.size) (hn : 0 < n)
-    (hd : reg c .rdi = off (wordEqRegion m).addr (16 * j)) (hs : (reg c .rsi).toNat = n)
-    (hx : reg c .rdx = off (reg m .r8) (16 * p)) (hc : (reg c .rcx).toNat = n) :
-    SliceOk c (reg c .rdi) (reg c .rsi) dotStack ∧ SliceOk c (reg c .rdx) (reg c .rcx) dotStack ∧
-      slice c (reg c .rdi) (reg c .rsi) = batchSlice w j n ∧
-      slice c (reg c .rdx) (reg c .rcx) = batchSlice values p n := by
+    (hi : bodyOff ≤ i) (hi' : i + 24 ≤ 3760)
+    (hd : reg st.data .rdi = off (frontBase m) i)
+    (hs : reg st.data .rsi = off (wordEqRegion m).addr (24 * j)) (hl : (reg st.data .rdx).toNat = n)
+    (hx : reg st.data .rcx = off (reg m .r8) (24 * p)) (hc : (reg st.data .r8).toNat = n)
+    (cont : ∀ st', st'.pc = next → FrontBody m bodyOff st'.data →
+      NativeRustcVm.EWAt st'.data.dmem (off (frontBase m) i) (dot (batchSlice w j n) (batchSlice values p n)) →
+      Writes st.data st'.data dotStack [fLocal m i 24] → Saved st.data st'.data →
+      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   let vr := ewsRegion (reg m .r8) values.size
   have hvr : vr ∈ outerReads m a inst values := by simp [vr, outerReads]
-  have hv := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hv' : EWsAt c.dmem vr.addr values.toList :=
-    NativeRustcVm.Tables.EWsAt.of_same hv (front_read hpre g.frame hvr) (by simp [vr, ewsRegion])
+  have hd0 := g.outer
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hv, _, _⟩ := hd0
+  have hv' : EWsAt st.data.dmem vr.addr values.toList :=
+    NativeRustcVm.Tables.EWsAt.of_same hv (front_read g.outer g.frame hvr) (by simp [vr, ewsRegion])
+  have hA := outer_areas g.outer
   have ha := wordEqOk g
   have hb := extOk g (.inr hvr)
-  have hQa : Within (ewsRegion (off (wordEqRegion m).addr (16 * j)) n) (wordEqRegion m) := by
-    have hpos : 16 * j < 2048 := by omega
+  have hQa : Within (ewsRegion (off (wordEqRegion m).addr (24 * j)) n) (wordEqRegion m) := by
+    have hpos : 24 * j < 3072 := by omega
     exact within_off ha.2 hpos (by omega)
-  have hQb : Within (ewsRegion (off (reg m .r8) (16 * p)) n) vr := by
-    have hpos : 16 * p < vr.size := by simp only [vr, ewsRegion]; omega
-    exact within_off hb.2 hpos (by show 16 * p + 16 * n ≤ 16 * values.size; omega)
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · unfold SliceOk
-    rw [hd, hs]
-    exact ⟨within_ok hQa ha, within_apart hQa (within_self (stackRegion c dotStack)) (wordEqStack g)⟩
-  · unfold SliceOk
-    rw [hx, hc]
-    exact ⟨within_ok hQb hb, within_apart hQb (within_self (stackRegion c dotStack))
-      (NativeRustcVm.Apart.symm (extStack g (.inr hvr)))⟩
-  · rw [hd]
-    exact readSlice (hs.trans (batchSlice_size ..).symm) (sliceData hw (by omega))
-  · rw [hx]
+  have hQb : Within (ewsRegion (off (reg m .r8) (24 * p)) n) vr := by
+    have hpos : 24 * p < vr.size := by simp only [vr, ewsRegion]; omega
+    exact within_off hb.2 hpos (by show 24 * p + 24 * n ≤ 24 * values.size; omega)
+  have hd' := g.localRegion (j := i) (k := 24) hi (hi'.trans (by decide)) (by decide)
+  have hsk := within_apart (wordEqWithin g.outer) (within_self (stackRegion st.data dotStack))
+    (Apart.symm' (extStack g (.inl scratch_mem)))
+  have hP : DotPre st.data := by
+    unfold DotPre SliceOk EWResultOk EWResultApart
+    rw [hd, hs, hl, hx, hc]
+    exact ⟨g.stack, ⟨within_ok hQa ha, within_apart hQa (within_self (stackRegion st.data dotStack)) hsk⟩,
+      ⟨within_ok hQb hb, within_apart hQb (within_self (stackRegion st.data dotStack))
+        (Apart.symm' (extStack g (.inr hvr)))⟩,
+      ⟨localOk g hi (hi'.trans (by decide)) (by decide), Apart.symm' hd'.2⟩,
+      within_apart hd'.1 ⟨(wordEqWithin g.outer).1.trans hQa.1, hQa.2.trans (wordEqWithin g.outer).2⟩
+        (Apart.symm' (Areas.apart_stack hA scratch_mem)),
+      within_apart hd'.1 hQb (Areas.stack_read hA hvr)⟩
+  have hX : slice st.data (reg st.data .rsi) (reg st.data .rdx) = batchSlice w j n := by
+    rw [hs]
+    exact readSlice (hl.trans (batchSlice_size ..).symm) (sliceData hw (by omega))
+  have hY : slice st.data (reg st.data .rcx) (reg st.data .r8) = batchSlice values p n := by
+    rw [hx]
     exact readSlice (hc.trans (batchSlice_size ..).symm) (sliceData hv' hpn)
-
-omit [Host] in
-private theorem wordKernelBytes {d d' : MachineData} {w : Array EW}
-    (h : EWsAt d.dmem (wordEqRegion m).addr w.toList) (hN : w.size = 128)
-    (hs : NativeRustcVm.Layout.Same d.dmem d'.dmem (wordEqRegion m).addr 2048) :
-    EWsAt d'.dmem (wordEqRegion m).addr w.toList :=
-  NativeRustcVm.Tables.EWsAt.of_same h hs (by rw [Array.length_toList, hN])
-
-private theorem kernelKeepBlock {d d' : MachineData} {u : Region} {w : Array EW}
-    (hpre : VerifyKeccakPre a s inst values m) (hu : Within u (outerStack m))
-    (hw : NativeRustcVm.SameOutside d.dmem d'.dmem u.Holds)
-    (h : EWsAt d.dmem (wordEqRegion m).addr w.toList) (hn : w.size = 128) :
-    EWsAt d'.dmem (wordEqRegion m).addr w.toList := by
-  have hs := extBlockSame hpre hu hw scratch_mem
-  apply wordKernelBytes h hn
-  intro j hj
-  rw [off_add]
-  exact hs _ (by show 142336 + j < 144384; omega)
-
-private theorem spillKeepCall {d d' : MachineData} (h : FrontSpill m d)
-    (g : CallGeometry (s := s) m d a inst values dotStack 48) (hw : Writes d d' dotStack []) :
-    FrontSpill m d' := by
-  refine spillSame h (fun j hj ↦ ?_)
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
-  have hjb : j + 8 ≤ frameSize + 8 := by show j + 8 ≤ 2600; omega
-  have hl := g.localRegion (j := j) (k := 8) (by omega) hjb (by decide)
-  exact callSame g (r := fLocal m j 8) hw (localNoWrap g.outer.1 hjb) (NativeRustcVm.Apart.symm hl.2) (by simp)
-
-private theorem kernelKeepCall {d d' : MachineData} {w : Array EW}
-    (h : EWsAt d.dmem (wordEqRegion m).addr w.toList) (hn : w.size = 128)
-    (g : CallGeometry (s := s) m d a inst values dotStack 48) (hw : Writes d d' dotStack []) :
-    EWsAt d'.dmem (wordEqRegion m).addr w.toList :=
-  wordKernelBytes h hn (callSame g hw (wordEqOk g).2 (wordEqStack g) (by simp))
-
-private theorem outputDot_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
-    (hdot : DotSpec) {d : MachineData} {tr : TState} {w : Array EW} (h : WordKernel m a tr w d)
-    (cont : ∀ d', WordKernel m a tr w d' →
-      ewRet d' = dot (batchSlice w 0 keccakOutputWords) (batchSlice values keccakOut keccakOutputWords) →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b6Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b5Offset)⟩ := by
-  let E := frontEnv m d [] (Host.addrOf (k + b6Offset)).toBitVec
-  have hwf : E.WF := fr_wf0 h.frame hpre.1 frame_le
-  refine frontBlock hp hpre.1 h.frame b5_in_code (by decide) front_b5 hwf (frontMatchBody h.frame)
-    (by intro _ _; rw [b5_next]) (o' := 48) (by decide) (by decide) ?_
-  intro st hf hm hpc
-  have g : CallGeometry (s := s) m st.data a inst values dotStack 48 := geom hpre hf (by decide) (by decide)
-  have hs := frontBlockSame hwf hm (lo := 48) (hi := 56) (by decide) (by decide) (by decide)
-  have hu := localWithin hpre.1 (j := 48) (n := 8) (by decide) (by decide)
-  have htr := tapeKeepBlock hpre hu (localNoWrap hpre.1 (by decide)) h.transcript (hm.kept hwf) hs
-  have hK := kernelKeepBlock hpre hu hs h.kernel h.len
-  have hrdi : reg st.data .rdi = off (wordEqRegion m).addr (16 * 0) := by
-    rw [matchedReg hm (r := .rdi) rfl, evalReg, h.kernelReg, NativeRustcVm.Transcript.off_zero]
-  have hrdx : reg st.data .rdx = off (reg m .r8) (16 * keccakOut) := by
-    rw [matchedReg hm (r := .rdx) rfl]
-    sym_simp
-    rw [show E.regs .rbp = reg m .r8 from
-      (evalReg (m := m) (d := d) .rbp [] (Host.addrOf (k + b6Offset)).toBitVec).trans h.valuesReg]
-    rfl
-  have hsize : keccakOut + keccakOutputWords ≤ values.size := by
-    have hv := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-    exact (by decide : keccakOut + keccakOutputWords ≤ keccakInw + keccakInputWords).trans hv
-  obtain ⟨hX, hY, hx, hy⟩ := batchArgs hpre g hK h.len (by decide) hsize (by decide) hrdi
-    (by rw [matchedReg hm (r := .rsi) rfl]; rfl) hrdx (by rw [matchedReg hm (r := .rcx) rfl]; rfl)
-  rw [b5_next] at hpc
-  refine dotCall g hpc hdot hX hY hx hy (fun st' hp' hf' hv hw hsv ↦ ?_)
-  have hsp := spillSame h.spill (fun j hj ↦ by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
-    rcases hj with rfl | rfl <;> exact localLowSame hpre.1 hs (by decide) (by decide) (by decide))
-  show Eventually (step1 Host.exe) Q ⟨st'.data, st'.pc⟩
-  rw [hp']
-  refine cont _ ⟨hf', tapeKeep g htr hsv hw (by simp), spillKeepCall hsp g hw,
-    kernelKeepCall hK h.len g hw, h.len, ?_, ?_, ?_, ?_⟩ hv
-  · rw [savedReg hsv .r12 (by decide), matchedReg hm (r := .r12) rfl, evalReg]; exact h.transcriptReg
-  · rw [savedReg hsv .rbp (by decide), matchedReg hm (r := .rbp) rfl, evalReg]; exact h.valuesReg
-  · rw [savedReg hsv .r15 (by decide), matchedReg hm (r := .r15) rfl, evalReg]; exact h.valuesLen
-  · rw [savedReg hsv .r13 (by decide), matchedReg hm (r := .r13) rfl, evalReg]; exact h.kernelReg
-
-private theorem input_guard (hp : Placed code k) (hst : StackOk m verifyKeccakStack)
-    {d : MachineData} {tr : TState} {w : Array EW} (h : WordKernel m a tr w d)
-    (h97 : 97 ≤ (reg m .r9).toNat)
-    (cont : ∀ d', WordKernel m a tr w d' → reg d' .r14 = 0 →
-      ewRet d' = ewRet d → Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b7Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b6Offset)⟩ := by
-  have hwf := fr_wf0 (vars := fun _ ↦ 0) (ret := 0) h.frame hst frame_le
-  refine frontBlock hp hst h.frame b6_in_code (by decide) front_b6 hwf (frontMatchBody h.frame)
-    (by intro l hh; cases hh) (o' := bodyOff) (by decide) (by decide) ?_
-  intro st hf hm hpc
-  simp only [PcOk, lenGuard h.valuesLen h97 (by decide : 97 ≤ 97), Bool.false_eq_true, ite_false, b6_next] at hpc
-  show Eventually (step1 Host.exe) Q ⟨st.data, st.pc⟩
-  rw [hpc]
-  refine cont _ (h.of_eq hf (hm.dmem_eq hwf (by decide)) (fun r hr ↦ keeps_reg hm (by decide) hr)) ?_ ?_
-  · rw [matchedReg hm (r := .r14) rfl]; rfl
-  · unfold ewRet ewArg
-    rw [matchedReg hm (r := .rax) rfl, matchedReg hm (r := .rdx) rfl, evalReg, evalReg]
-
-omit [Host] in
-private theorem retLo {d : MachineData} {v : EW} (h : ewRet d = v) : reg d .rax = v.c0.toBitVec := by
-  rw [← h]
-  rfl
-
-omit [Host] in
-private theorem retHi {d : MachineData} {v : EW} (h : ewRet d = v) : reg d .rdx = v.c1.toBitVec := by
-  rw [← h]
-  rfl
-
-private theorem inputDot_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
-    (hdot : DotSpec) {d : MachineData} {tr : TState} {w : Array EW} (h : WordKernel m a tr w d)
-    (hz : reg d .r14 = 0)
-    (cont : ∀ d', Batched m a tr (batchSlice w 0 keccakOutputWords) (ewRet d)
-      (batchSlice w keccakInputBase keccakInputWords,
-        dot (batchSlice w keccakInputBase keccakInputWords) (batchSlice values keccakInw keccakInputWords)) d' →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b8Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b7Offset)⟩ := by
-  let E := frontEnv m d (argRest m) (Host.addrOf (k + b8Offset)).toBitVec
-  have hwf : E.WF := frontWfArgs hpre h.frame
-  refine frontBlock hp hpre.1 h.frame b7_in_code (by decide) front_b7 hwf (frontMatchArgs h.frame)
-    (by intro _ _; rw [b7_next]) (o' := 48) (by decide) (by decide) ?_
-  intro st hf hm hpc
-  have g : CallGeometry (s := s) m st.data a inst values dotStack 48 := geom hpre hf (by decide) (by decide)
-  have hs := frontBlockSame hwf hm (lo := 48) (hi := 80) (by decide) (by decide) (by decide)
-  have hu := localWithin hpre.1 (j := 48) (n := 32) (by decide) (by decide)
-  have htr := tapeKeepBlock hpre hu (localNoWrap hpre.1 (by decide)) h.transcript (hm.kept hwf) hs
-  have hK := kernelKeepBlock hpre hu hs h.kernel h.len
-  have hrdi : reg st.data .rdi = off (wordEqRegion m).addr (16 * keccakInputBase) := by
-    rw [matchedReg hm (r := .rdi) rfl]
-    sym_simp
-    rw [show E.load 1 0 8 = stackArg m 0 from frontLoadArg hpre h.frame (i := 0) (by decide)]
-    show off (keccakScratch m) 143104 = _
-    rw [NativeRustcVm.Transcript.off_off]
-    rw [show 142336 + 16 * keccakInputBase = 143104 by decide +kernel]
-  have hrdx : reg st.data .rdx = off (reg m .r8) (16 * keccakInw) := by
-    rw [matchedReg hm (r := .rdx) rfl]
-    sym_simp
-    rw [show E.regs .rbp = reg m .r8 from
-      (evalReg (m := m) (d := d) .rbp (argRest m) (Host.addrOf (k + b8Offset)).toBitVec).trans h.valuesReg]
-    rw [show keccakInw = 76 by decide +kernel]
-    exact BitVec.add_comm _ _
-  have hsize : keccakInw + keccakInputWords ≤ values.size := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨hX, hY, hx, hy⟩ := batchArgs hpre g hK h.len (by decide) hsize (by decide) hrdi
-    (by rw [matchedReg hm (r := .rsi) rfl]; rfl) hrdx (by rw [matchedReg hm (r := .rcx) rfl]; rfl)
-  rw [b7_next] at hpc
-  refine dotCall g hpc hdot hX hY hx hy (fun st' hp' hf' hv hw hsv ↦ ?_)
-  have hsp : FrontSpill m st.data := spillSame h.spill (fun j hj' i hi ↦ by
-    have hji : j = 64 ∨ j = 80 := by simpa only [List.mem_cons, List.not_mem_nil, or_false] using hj'
-    rw [off_add]
-    have hMiss : ∀ j ∈ [64,80], ∀ i < 8, ∀ w ∈ (after b7 argsS).mem,
-        w.r = 0 → w.off + w.n ≤ j + i ∨ j + i < w.off := by
-      rw [Transcript.after_eq front_b7]
-      decide
-    rw [Transcript.after_eq front_b7] at hMiss
-    exact hm.get?_mem0 hwf (not_written0 hwf hm (by decide) (j := j + i)
-      (by show j + i < 2600; omega) (hMiss _ hj' i hi)))
-  have hHi : WordAt st.data.dmem (off (frontBase m) 72) (ewRet d).c1 := by
-    exact wordAt_write hm (r := 0) (o := 72) (b := frontBase m) (sz := 2600) rfl
-      (by decide) (v := .reg .rdx) (by decide)
-  have hHi' := wordSame hHi (callSame g (r := fLocal m 72 8) hw (localNoWrap hpre.1 (by decide))
-    (NativeRustcVm.Apart.symm (g.localRegion (j := 72) (k := 8) (by decide) (by decide) (by decide)).2) (by simp))
-  have hK' := kernelKeepCall hK h.len g hw
-  have hko : EWsAt st'.data.dmem (off (keccakScratch m) 142336) (batchSlice w 0 keccakOutputWords).toList := by
-    have hh := sliceData hK' (j := 0) (n := keccakOutputWords) (by rw [h.len]; decide)
-    rwa [NativeRustcVm.Transcript.off_zero] at hh
-  have hki : EWsAt st'.data.dmem (off (keccakScratch m) 143104)
-      (batchSlice w keccakInputBase keccakInputWords).toList := by
-    have hh := sliceData hK' (j := keccakInputBase) (n := keccakInputWords) (by rw [h.len]; decide)
-    change EWsAt st'.data.dmem (off (off (keccakScratch m) 142336) (16 * keccakInputBase)) _ at hh
-    rw [NativeRustcVm.Transcript.off_off] at hh
-    exact hh
-  show Eventually (step1 Host.exe) Q ⟨st'.data, st'.pc⟩
-  rw [hp']
-  refine cont _ ⟨hf', tapeKeep g htr hsv hw (by simp), spillKeepCall hsp g hw,
-    hko, batchSlice_size .., hki, batchSlice_size .., ?_, hHi', ?_, ?_, ?_, retLo hv, retHi hv⟩
-  · rw [savedReg hsv .rbx (by decide), matchedReg hm (r := .rbx) rfl, evalReg]
-    rfl
-  · rw [savedReg hsv .r13 (by decide), matchedReg hm (r := .r13) rfl, evalReg]; exact h.kernelReg
-  · rw [savedReg hsv .r12 (by decide), matchedReg hm (r := .r12) rfl, evalReg]; exact h.transcriptReg
-  · rw [savedReg hsv .r14 (by decide), matchedReg hm (r := .r14) rfl, evalReg]; exact hz
-
-/-- All batches computed, with their exact model values and sampled state. -/
-theorem batch_front (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
-    (hs : SampleSpec) (hk : KernelSpec) (hd : DotSpec)
-    (cont : ∀ d tr (out inp : Array EW × EW), (keccakClaims (batchSlice values keccakOut keccakOutputWords)
-      (batchSlice values keccakInw keccakInputWords)).run s = some (((keccakOutputWeights out.1, out.2), inp), tr) →
-      Batched m a tr out.1 out.2 inp d → Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b8Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨m, Labels.label entryLabel⟩ := by
-  refine entry_step hp hpre (fun _ hf ht hr ↦ sample_words hp hpre hs hf ht hr ?_)
-  intro d tr pt hrun h
-  refine wordKernel_step hp hpre hk h (fun _ hw hr ↦ kernel_guard hp hpre.1 hw hr (wordLen hpre) ?_)
-  intro d' hw
-  refine outputDot_step hp hpre hd hw (fun _ h' hv ↦ input_guard hp hpre.1 h' (wordLen hpre) ?_)
-  intro d'' h'' hz he
-  refine inputDot_step hp hpre hd h'' hz (fun dOut hOut ↦ ?_)
-  have hlen : (eqKernel pt).size = 128 := hw.len
-  have hOutEq := batchSlice_extract (xs := eqKernel pt) (j := 0) (n := keccakOutputWords) (by rw [hlen]; decide)
-  have hInEq := batchSlice_extract (xs := eqKernel pt) (j := keccakInputBase) (n := keccakInputWords) (by rw [hlen]; decide)
-  rw [he, hv] at hOut
-  refine cont dOut tr
-    (batchSlice (eqKernel pt) 0 keccakOutputWords,
-      dot (batchSlice (eqKernel pt) 0 keccakOutputWords) (batchSlice values keccakOut keccakOutputWords))
-    (batchSlice (eqKernel pt) keccakInputBase keccakInputWords,
-      dot (batchSlice (eqKernel pt) keccakInputBase keccakInputWords) (batchSlice values keccakInw keccakInputWords))
-    ?_ hOut
-  simp only [keccakClaims, StateT.run_bind, hrun, StateT.run_pure, Option.pure_def]
-  simp only [Nat.zero_add] at hOutEq
-  rw [hOutEq, hInEq]
-  rfl
+  refine call_then hpc hdot hP fun st' hpc' hsp hpost ↦ ?_
+  unfold DotPost at hpost
+  rw [hd, hX, hY] at hpost
+  obtain ⟨hv, hW, hsv⟩ := hpost
+  have hw' := changes_one (r := fLocal m i 24) hW
+  exact cont st' hpc' (frontCallBody g (by decide) (call_cover_local g.outer hi') hw' hsv hsp) hv hw' hsv
 
 end
-
-end NativeRustcVmX64.KeccakGkr.VerifyKeccak.V6
+end NativeRustcVmX64.KeccakGkr.VerifyKeccak

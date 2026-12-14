@@ -15,22 +15,23 @@ open NativeRustcVm.KeccakGkr (claimBytes weightsBytes weightsOff eqOff rowsOff w
 
 @[expose] public section
 
-abbrev F : Nat := 272
+abbrev F : Nat := 448
 abbrev N : Nat := keccakOpenStack
-abbrev slots : Slots := [(264, .rbp), (256, .r15), (248, .r14), (240, .r13), (232, .r12), (224, .rbx)]
+abbrev slots : Slots := [(440, .rbp), (432, .r15), (424, .r14), (416, .r13), (408, .r12), (400, .rbx)]
 abbrev fbA (m0 : MachineData) : BitVec 64 := stackBelow m0 F
 abbrev tA (m0 : MachineData) : BitVec 64 := reg m0 .rdi
 abbrev oA (m0 : MachineData) : BitVec 64 := openOut m0
 abbrev slotsA (m0 : MachineData) : BitVec 64 := off (openScratch m0) eqOff
 abbrev inputsA (m0 : MachineData) : BitVec 64 := off (openScratch m0) rowsOff
-abbrev committedA (m0 : MachineData) : BitVec 64 := off (openScratch m0) (rowsOff + 1024)
-abbrev inputWeightsA (m0 : MachineData) : BitVec 64 := off (openScratch m0) (wordEqOff + 16 * keccakInputBase)
+abbrev committedA (m0 : MachineData) : BitVec 64 := off (openScratch m0) (rowsOff + 1536)
+abbrev inputWeightsA (m0 : MachineData) : BitVec 64 := off (openScratch m0) (wordEqOff + 24 * keccakInputBase)
 
 /-- The non-stack, immutable regions appearing in `KeccakOpenPre`. -/
 abbrev reads [Labels] (a : Region) (inst : Array EW) (m0 : MachineData) : List Region :=
   [a, ewsRegion (reg m0 .rsi) inst.size, ⟨reg m0 .rcx, claimBytes⟩, ⟨reg m0 .r8, claimBytes⟩,
+    ewsRegion (reg m0 .r9) 1, ewsRegion (stackArg m0 0) 1,
     ⟨openScratch m0, weightsBytes⟩, ⟨off (openScratch m0) weightsOff, weightsBytes⟩,
-    ewsRegion (inputWeightsA m0) keccakInputWords, rcRegion, inputWindowsRegion, argsRegion m0 5]
+    ewsRegion (inputWeightsA m0) keccakInputWords, rcRegion, inputWindowsRegion, argsRegion m0 3]
 
 abbrev Out (m0 : MachineData) : BitVec 64 → Prop :=
   InAny (⟨stackBelow m0 N, N⟩ :: openWrites m0)
@@ -53,24 +54,24 @@ structure OpenData where
   value : EW
   state : TState
 
-/-- At `b10`, after the transcript has supplied the point and slices. -/
+/-- At `b7`, after the transcript has supplied the point and slices. -/
 structure RowsInput (a : Region) (inst : Array EW) (x : OpenData) (m0 d : MachineData) : Prop where
   body : Body m0 d
   ts : TStateAt d.dmem (tA m0) a x.state
   out : NativeRustcVm.KeccakGkr.KeccakOutAt d.dmem (oA m0) x.pt x.sl
   ptSize : x.pt.size = inst.size + qkeccakSlotBits
-  rbx : reg d .rbx = BitVec.ofNat 64 inst.size
-  rbp : reg d .rbp = x.value.c0.toBitVec
-  r12 : reg d .r12 = x.value.c1.toBitVec
-  r14 : reg d .r14 = oA m0
-  r15 : reg d .r15 = off (oA m0) 584
-  firstPtr : frameWord m0 d 16 (reg m0 .rcx)
-  ptPtr : frameWord m0 d 32 (off (oA m0) 8)
-  gamma1 : frameWord m0 d 80 x.gamma.c1.toBitVec
-  gamma0 : frameWord m0 d 88 x.gamma.c0.toBitVec
-  claimPtr : frameWord m0 d 96 (reg m0 .r8)
-  instSize : frameWord m0 d 104 (BitVec.ofNat 64 inst.size)
-  instPtr : frameWord m0 d 184 (reg m0 .rsi)
+  r14 : reg d .r14 = BitVec.ofNat 64 inst.size
+  r15 : reg d .r15 = oA m0
+  r12 : reg d .r12 = off (oA m0) 872
+  rbp : reg d .rbp = x.value.c1.toBitVec
+  rbx : reg d .rbx = x.value.c2.toBitVec
+  value0 : frameWord m0 d 232 x.value.c0.toBitVec
+  firstPtr : frameWord m0 d 8 (reg m0 .rcx)
+  ptPtr : frameWord m0 d 224 (off (oA m0) 8)
+  gamma : NativeRustcVm.EWAt d.dmem (off (fbA m0) 256) x.gamma
+  claimPtr : frameWord m0 d 120 (reg m0 .r8)
+  instSize : frameWord m0 d 128 (BitVec.ofNat 64 inst.size)
+  instPtr : frameWord m0 d 240 (reg m0 .rsi)
 
 abbrev OpenData.slotWeights (x : OpenData) (inst : Array EW) : Array EW :=
   eqKernel (x.pt.extract inst.size x.pt.size)
@@ -101,40 +102,39 @@ structure Ready (a : Region) (inst : Array EW) (claim : KeccakClaimW) (x : OpenD
   out : NativeRustcVm.KeccakGkr.KeccakOutAt d.dmem (oA m0) x.pt x.sl
   ptSize : x.pt.size = inst.size + qkeccakSlotBits
   inputs : NativeRustcVm.EWsAt d.dmem (inputsA m0) (x.inputsRow inst claim).toList
-  ptPtr : frameWord m0 d 32 (off (oA m0) 8)
-  committedPtr : frameWord m0 d 40 (committedA m0)
-  packSize : frameWord m0 d 48 (BitVec.ofNat 64 (inst.size - 4))
-  packPtr : frameWord m0 d 64 (off (oA m0) 72)
-  claimPoint : frameWord m0 d 72 (off (reg m0 .r8) 288)
-  gamma1 : frameWord m0 d 80 x.gamma.c1.toBitVec
-  gamma0 : frameWord m0 d 88 x.gamma.c0.toBitVec
-  claimPtr : frameWord m0 d 96 (reg m0 .r8)
-  inputsPtr : frameWord m0 d 112 (inputsA m0)
-  slicesPtr : frameWord m0 d 176 (off (oA m0) 584)
+  ptPtr : frameWord m0 d 224 (off (oA m0) 8)
+  committedPtr : frameWord m0 d 48 (committedA m0)
+  packSize : frameWord m0 d 96 (BitVec.ofNat 64 (inst.size - 4))
+  claimPoint : frameWord m0 d 88 (off (reg m0 .r8) 424)
+  gamma : NativeRustcVm.EWAt d.dmem (off (fbA m0) 256) x.gamma
+  claimPtr : frameWord m0 d 120 (reg m0 .r8)
+  inputsPtr : frameWord m0 d 160 (inputsA m0)
+  slicesPtr : frameWord m0 d 216 (off (oA m0) 872)
+  instSize : frameWord m0 d 128 (BitVec.ofNat 64 inst.size)
+  instPtr : frameWord m0 d 240 (reg m0 .rsi)
+  value2 : frameWord m0 d 168 x.value.c2.toBitVec
 
-/-- At the first turn of the outer window loop (`b23`). -/
+/-- At the first turn of the outer window loop (`b18`). -/
 structure WindowInput [Labels] (a : Region) (inst : Array EW) (first claim : KeccakClaimW)
     (x : OpenData) (m0 d : MachineData) : Prop where
   ready : Ready a inst claim x m0 d
   slotsAt : NativeRustcVm.EWsAt d.dmem (slotsA m0) (x.slotWeights inst).toList
   committed : NativeRustcVm.EWsAt d.dmem (committedA m0) (x.committedRow inst first).toList
-  slotsPtr : frameWord m0 d 56 (slotsA m0)
-  instSize : frameWord m0 d 104 (BitVec.ofNat 64 inst.size)
-  inputWeightsPtr : frameWord m0 d 120 (inputWeightsA m0)
-  value0 : frameWord m0 d 128 x.value.c0.toBitVec
-  value1 : frameWord m0 d 136 x.value.c1.toBitVec
-  instPtr : frameWord m0 d 184 (reg m0 .rsi)
+  slotsPtr : frameWord m0 d 104 (slotsA m0)
+  packPtr : frameWord m0 d 184 (off (oA m0) 104)
+  inputWeightsPtr : frameWord m0 d 176 (inputWeightsA m0)
+  value0 : frameWord m0 d 232 x.value.c0.toBitVec
+  value1 : frameWord m0 d 192 x.value.c1.toBitVec
   rax : reg d .rax = 0#64
-  rcx : reg d .rcx = inputWeightsA m0
-  rbx : reg d .rbx = inputWindowsRegion.addr
+  r14 : reg d .r14 = inputWeightsA m0
+  r12 : reg d .r12 = slotsA m0
 
-/-- At the first block of the final arithmetic check (`b36`). -/
+/-- At the first block of the final arithmetic check (`b37`). -/
 structure CheckInput (a : Region) (inst : Array EW) (first claim : KeccakClaimW)
     (inputWeights : Array EW) (x : OpenData) (m0 d : MachineData) : Prop where
   ready : Ready a inst claim x m0 d
   committed : NativeRustcVm.EWsAt d.dmem (committedA m0) (x.windowed inst first inputWeights).toList
-  r15 : reg d .r15 = BitVec.ofNat 64 inst.size
-  r12 : reg d .r12 = reg m0 .rsi
+  r15 : reg d .r15 = off (oA m0) 104
   rbp : reg d .rbp = x.value.c0.toBitVec
   r13 : reg d .r13 = x.value.c1.toBitVec
 
@@ -142,7 +142,7 @@ structure CheckInput (a : Region) (inst : Array EW) (first claim : KeccakClaimW)
 structure PreOk [Labels] (a : Region) (s : TState) (inst : Array EW) (first claim : KeccakClaimW)
     (inputWeights : Array EW) (m0 : MachineData) : Prop where
   stack : StackOk m0 N
-  args : ArgsOk m0 5
+  args : ArgsOk m0 3
   rc : RcAt m0 N
   windows : InputWindowsAt m0
   ts : TStateAt m0.dmem (tA m0) a s
@@ -174,7 +174,7 @@ abbrev preOk (h : KeccakOpenPre a s inst first claim inputWeights m0) :
   exact ⟨hs, ha, hr, hw, ht, hc, hmin, hmax, hi, hf, hq, hfs, hqs, hfw, hqw, his, hiw, har, hg⟩
 
 omit [Labels] in
-public theorem slots_le : ∀ p ∈ slots, 224 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
+public theorem slots_le : ∀ p ∈ slots, 400 ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
 
 omit [Labels] in
 public theorem slots_le' : ∀ p ∈ slots, p.1 + 8 ≤ F := fun p hp ↦ (slots_le p hp).2
@@ -244,21 +244,21 @@ public theorem BodyAt.call {S : Nat} (hs : StackOk m0 N) (hb : BodyAt m0 0 d) (h
     (hsv : Saved d d') (hsp : rspOf d' = rspOf d + 8#64) {W : BitVec 64 → Prop}
     (hso : NativeRustcVm.SameOutside d.dmem d'.dmem
       (fun q ↦ NativeRustcVm.InRange (stackBelow d S) S q ∨ W q))
-    (hW : ∀ q, W q → Out m0 q ∧ ¬ NativeRustcVm.InRange (off (fbA m0) 224) 56 q) : Body m0 d' := by
+    (hW : ∀ q, W q → Out m0 q ∧ ¬ NativeRustcVm.InRange (off (fbA m0) 400) 56 q) : Body m0 d' := by
   have hbase : rspOf d = fbA m0 := by simpa only [off_zero] using hb.fr.sp
   have hstack {q : BitVec 64} (hq : NativeRustcVm.InRange (stackBelow d S) S q) :=
     inRange_callee hbase hs.2.1 hs.1 hS hq
   have hn := frame_noWrap hs (F := F) (by decide)
-  have hF : F = 272 := rfl
-  have keep : ∀ j, 224 ≤ j → j < F + 8 →
+  have hF : F = 448 := rfl
+  have keep : ∀ j, 400 ≤ j → j < F + 8 →
       ¬ (NativeRustcVm.InRange (stackBelow d S) S (off (fbA m0) j) ∨ W (off (fbA m0) j)) := by
     intro j hj hj' h
-    have hl : j = 224 + (j - 224) := by omega
+    have hl : j = 400 + (j - 400) := by omega
     have hno : (fbA m0).toNat + (F + 8) ≤ 2 ^ 64 := hn
-    have hm : NativeRustcVm.InRange (off (fbA m0) 224) 56 (off (fbA m0) j) := by
+    have hm : NativeRustcVm.InRange (off (fbA m0) 400) 56 (off (fbA m0) j) := by
       rw [hl, ← off_off]
       apply inRange_off_self (by omega)
-      have hn' := toNat_off (b := fbA m0) (j := 224) (by omega : (fbA m0).toNat + 224 < 2 ^ 64)
+      have hn' := toNat_off (b := fbA m0) (j := 400) (by omega : (fbA m0).toNat + 400 < 2 ^ 64)
       omega
     exact h.elim (fun h ↦ (hstack h).2 (inRange_off_self hj' (by omega))) (fun h ↦ (hW _ h).2 hm)
   refine ⟨hb.fr.call_slots hsv hsp hso (fun p hp i hi ↦ ?_) (fun j hj ↦ ?_), fun q hq ↦ ?_⟩

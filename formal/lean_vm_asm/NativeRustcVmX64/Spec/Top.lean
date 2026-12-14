@@ -2,12 +2,6 @@ module
 
 public import NativeRustcVmX64.Spec.Transcript
 public import NativeRustcVmX64.Spec.Keccak
-public import NativeRustcVmX64.Spec.Layout
-public import NativeRustcVmX64.Spec.Bus
-public import NativeRustcVmX64.Spec.Tables
-public import NativeRustcVmX64.Spec.KeccakGkr
-public import NativeRustcVmX64.Spec.Ring
-public import NativeRustcVmX64.Spec.Whir
 public import NativeRustcVmX64.Spec.Program
 public import NativeRustcVmX64.Rodata
 public import NativeRustcVmX64.Got
@@ -62,14 +56,13 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 return address and stack (`memset` and `memcpy` use only their return addresses). -/
 def seedStack : Nat := 16 + 200 + 8 + keccakFStack
 
-/-- The retained ABI stack budget for `verify_execution`. This covers its 88-byte prologue,
-each call's return address and callee stack, and the 32 or 16 outgoing bytes reserved for
-`verify_stacked_opening` or `evaluate`, respectively. -/
-def verifyExecutionStack : Nat := 17936
+/-- Internal budget for `verify_execution`: its 88-byte prologue, return addresses, callee
+stacks, and the 32 or 16 outgoing bytes reserved for `verify_stacked_opening` or `evaluate`. -/
+def verifyExecutionStack : Nat := 17664
 
-/-- The stack `verify` uses: its 6 pushes, its 728-byte frame (the IV at RSP + 8, the `TState` at
-RSP + 40), then `seed`'s or `verify_execution`'s return address and stack. -/
-def verifyStack : Nat := 48 + 728 + 8 + max seedStack verifyExecutionStack
+/-- The retained verifier stack budget: its six pushes and 1000-byte frame, the return address,
+and the larger callee budget. -/
+def verifyStack : Nat := 48 + 1000 + 8 + max seedStack verifyExecutionStack
 
 /-- The stack `leanvm_verify` uses: its push, its 32-byte frame (the public input at RSP), then
 `verify`'s return address and stack. -/

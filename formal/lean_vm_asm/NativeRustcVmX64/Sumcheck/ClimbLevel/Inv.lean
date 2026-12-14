@@ -170,14 +170,14 @@ structure Areas [Labels] (m0 : MachineData) (a : NativeRustcVm.Region) (n : Nat)
   nS : NativeRustcVm.Apart (reg m0 .rsi) (40 * n) (stackBelow m0 climbLevelStack)
     (climbLevelStack + 8)
   nT : NativeRustcVm.Apart (reg m0 .rsi) (40 * n) (reg m0 .rdi) tstateBytes
-  xn : NativeRustcVm.Apart (reg m0 .rcx) 9200 (reg m0 .rsi) (40 * n)
-  xnw : (reg m0 .rcx).toNat + 9200 ≤ 2 ^ 64
-  xS : NativeRustcVm.Apart (reg m0 .rcx) 9200 (stackBelow m0 climbLevelStack)
+  xn : NativeRustcVm.Apart (reg m0 .rcx) 9040 (reg m0 .rsi) (40 * n)
+  xnw : (reg m0 .rcx).toNat + 9040 ≤ 2 ^ 64
+  xS : NativeRustcVm.Apart (reg m0 .rcx) 9040 (stackBelow m0 climbLevelStack)
     (climbLevelStack + 8)
-  xT : NativeRustcVm.Apart (reg m0 .rcx) 9200 (reg m0 .rdi) tstateBytes
-  xA : NativeRustcVm.Apart (reg m0 .rcx) 9200 a.addr a.size
-  xR : NativeRustcVm.Apart (reg m0 .rcx) 9200 rcAddr 192
-  tnw : (reg m0 .rdi).toNat + 688 ≤ 2 ^ 64
+  xT : NativeRustcVm.Apart (reg m0 .rcx) 9040 (reg m0 .rdi) tstateBytes
+  xA : NativeRustcVm.Apart (reg m0 .rcx) 9040 a.addr a.size
+  xR : NativeRustcVm.Apart (reg m0 .rcx) 9040 rcAddr 192
+  tnw : (reg m0 .rdi).toNat + 728 ≤ 2 ^ 64
   anw : a.addr.toNat + a.size ≤ 2 ^ 64
   tS : NativeRustcVm.Apart (reg m0 .rdi) tstateBytes (stackBelow m0 climbLevelStack)
     (climbLevelStack + 8)
@@ -200,7 +200,7 @@ theorem Areas.not_out [Labels] {n : Nat} (h : Areas m0 a n) (g : Geo m0) {j : Na
 
 /-- A byte of the next level's nodes is not in the frame. -/
 theorem Areas.next_frame [Labels] {n : Nat} (h : Areas m0 a n) (g : Geo m0) {j : Nat}
-    (hj : j < 9200) : ¬ NativeRustcVm.InRange (fb m0) 192 (reg m0 .rcx + BitVec.ofNat 64 j) :=
+    (hj : j < 9040) : ¬ NativeRustcVm.InRange (fb m0) 192 (reg m0 .rcx + BitVec.ofNat 64 j) :=
   fun hq ↦ g.not_frame h.xS h.xnw (NativeRustcVm.inRange_add hj (by omega)) (inRange_mono hq (by omega))
 
 /-- The `TState` and its proof area miss the frame. -/

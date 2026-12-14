@@ -1,93 +1,82 @@
 module
 
-public import NativeRustcVmX64.KeccakGkr.SlotWeights.Defs
-public import NativeRustcVmX64.Arrays.Common
+public import NativeRustcVmX64.KeccakGkr.SlotWeights.Zero
 
-/-! Addresses of the sixteen-byte fields used by the hot loops. -/
+/-! Limb reads and writes for the cubic field operations. -/
 
 namespace NativeRustcVmX64.KeccakGkr.SlotWeights
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVmX64.Arrays NativeVm.Model
-open NativeRustcVm (Region EWAt)
-open NativeRustcVm.Transcript (off off_off toNat_off Mapped.keeps)
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeVm.Model
+open NativeRustcVm (EWAt ewOf)
+open NativeRustcVm.Transcript (off off_off inRange_off_self inRange_off_iff)
 
 public section
 
-variable {m0 d : MachineData} {segment weights slots : Array EW}
+variable {m0 d d' : MachineData} {segment weights slots : Array EW}
 
-theorem off_apart {a b : BitVec 64} {N M o p n k : Nat}
-    (ha : NativeRustcVm.NoWrap a N) (hb : NativeRustcVm.NoWrap b M)
-    (h : NativeRustcVm.Apart a N b M) (ho : o + n ≤ N) (hp : p + k ≤ M)
-    (hn : 0 < n) (hk : 0 < k) : NativeRustcVm.Apart (off a o) n (off b p) k := by
-  unfold NativeRustcVm.NoWrap at ha hb
-  unfold NativeRustcVm.Apart at h ⊢
-  rw [toNat_off (by omega), toNat_off (by omega)]
-  omega
+theorem fw_ew {o : Nat} {x : EW}
+    (h0 : FWord m0 d o x.c0.toBitVec) (h1 : FWord m0 d (o + 8) x.c1.toBitVec)
+    (h2 : FWord m0 d (o + 16) x.c2.toBitVec) : EWAt d.dmem (off (fb m0) o) x := by
+  rw [NativeRustcVm.ewAt_iff, NativeRustcVm.Transcript.off_add (fb m0) o 8,
+    NativeRustcVm.Transcript.off_add (fb m0) o 16]
+  simpa only [UInt64.ofBitVec_toBitVec] using And.intro h0 (And.intro h1 h2)
 
-theorem frame_apart_off {a : BitVec 64} {N o n : Nat} (h : PreOk m0 segment weights slots)
-    (ha : NativeRustcVm.NoWrap a N)
-    (hap : NativeRustcVm.Apart (stackBelow m0 slotWeightsStack) (slotWeightsStack + 8) a N)
-    (ho : o + n ≤ N) (hn : 0 < n) : NativeRustcVm.Apart (fb m0) 200 (off a o) n := by
-  have hfa := Apart.symm' (apart_frame (Apart.symm' hap) h.st.1 frame_le)
-  simpa only [NativeRustcVm.Transcript.off_zero] using
-    off_apart (frame_noWrap h.st frame_le) ha hfa (o := 0) (p := o) (n := 200) (k := n)
-      (by decide) ho (by decide) hn
+theorem ew_fw {o : Nat} {x : EW} (h : EWAt d.dmem (off (fb m0) o) x) :
+    FWord m0 d o x.c0.toBitVec ∧ FWord m0 d (o + 8) x.c1.toBitVec ∧
+      FWord m0 d (o + 16) x.c2.toBitVec := by
+  rw [NativeRustcVm.ewAt_iff, NativeRustcVm.Transcript.off_add (fb m0) o 8,
+    NativeRustcVm.Transcript.off_add (fb m0) o 16] at h
+  simpa only [UInt64.ofBitVec_toBitVec] using h
 
-theorem ok_off {a : BitVec 64} {N o n : Nat} (h : Region.Ok m0.dmem ⟨a, N⟩)
-    (hk : Kept m0.dmem d.dmem) (ho : o + n ≤ N) (hn : 0 < n) :
-    NativeRustcVm.Mapped d.dmem (off a o) n ∧ NativeRustcVm.NoWrap (off a o) n := by
-  refine ⟨Mapped.keeps (mapped_off h.1 ho) hk, ?_⟩
-  have ha : a.toNat + N ≤ 2 ^ 64 := h.2
-  unfold NativeRustcVm.NoWrap
-  rw [toNat_off (by omega)]
-  omega
+theorem fw_mul_keep {o : Nat} {v : BitVec 64}
+    (h : PreOk m0 segment weights slots) (hc : Ctx m0 0 d)
+    (hp : EWMulPost d d') (hout : reg d .rdi = off (fb m0) 8)
+    (ho : 32 ≤ o) (hi : o + 8 ≤ 360) (hw : FWord m0 d o v) : FWord m0 d' o v := by
+  have hsp : rspOf d = fb m0 := by rw [hc.frame.sp, NativeRustcVm.Transcript.off_zero]
+  have hN : frameBytes + ewMulStack ≤ slotWeightsStack := by decide
+  have hfnw : (fb m0).toNat + 360 ≤ 2 ^ 64 := (frame_ok h hc.frame.kept).2
+  have hs := hp.2.1
+  rw [hout] at hs
+  refine NativeRustcVm.BytesAt.of_sameOutside hw hs fun j hj hq ↦ ?_
+  rw [NativeRustcVm.length_wordBytes] at hj
+  rw [NativeRustcVm.Transcript.off_add] at hq
+  rcases hq with hq | hq
+  · change NativeRustcVm.InRange (off (fb m0) 8) 24 (off (fb m0) (o + j)) at hq
+    rw [inRange_off_iff (by omega) (by decide)] at hq
+    omega
+  · exact (inRange_callee hsp h.st.2.1 h.st.1 hN hq).2
+      (inRange_off_self (N := 360) (by omega) (by decide))
 
-theorem wf_elem {a : BitVec 64} {N o : Nat} {ret : BitVec 64} (h : PreOk m0 segment weights slots)
-    (hk : Kept m0.dmem d.dmem) (ha : Region.Ok m0.dmem ⟨a, N⟩)
-    (hap : NativeRustcVm.Apart (stackBelow m0 slotWeightsStack) (slotWeightsStack + 8) a N)
-    (ho : o + 16 ≤ N) : (frameEnv m0 d frameBytes [(off a o, 16)] (fun _ ↦ 0) ret).WF :=
-  wf h hk (fun x hx ↦ by
-    rw [List.mem_singleton] at hx
-    subst x
-    exact ok_off ha hk ho (show 0 < 16 by decide))
-    (List.pairwise_pair.mpr (frame_apart_off h ha.2 hap ho (show 0 < 16 by decide)))
+theorem Loc.keepMul (h : PreOk m0 segment weights slots) (hc : Ctx m0 0 d)
+    (hp : EWMulPost d d') (hout : reg d .rdi = off (fb m0) 8) (hl : Loc m0 d segment slots) :
+    Loc m0 d' segment slots := by
+  intro o v ho
+  exact fw_mul_keep h hc hp hout ho.bounds.1 (by have := ho.bounds.2; omega) (hl ho)
 
-theorem load_lo [Labels] {env : Env} {r : Nat} {a : BitVec 64} {x : EW}
-    (hr : env.base r = a) (hx : EWAt env.mem0 a x) : env.load r 0 8 = x.c0.toBitVec := by
-  rw [NativeRustcVm.ewAt_iff] at hx
-  apply load_of_wordAt
-  simpa only [hr, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] using hx.1
+theorem rowFrame [Labels] (h : PreOk m0 segment weights slots) {f : Nat → EW}
+    {rest : List (BitVec 64 × Nat)} {ret : BitVec 64} {s : SState}
+    (hwf : (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret).WF)
+    (hm : Match (frameEnv m0 d frameBytes rest (fun _ ↦ 0) ret) s d')
+    (hr : ElemsAt d.dmem (rowA m0) f 64)
+    (hw : ∀ w ∈ s.mem, w.r = 0 ∧ w.off + w.n ≤ frameBytes) :
+    ElemsAt d'.dmem (rowA m0) f 64 :=
+  row_keep_stack h hr (sameOutside_low hwf hm rfl (by decide) hw)
+    (fun _ hq ↦ frame_in_stack h hq)
 
-theorem load_hi [Labels] {env : Env} {r : Nat} {a : BitVec 64} {x : EW}
-    (hr : env.base r = a) (hx : EWAt env.mem0 a x) : env.load r 8 8 = x.c1.toBitVec := by
-  rw [NativeRustcVm.ewAt_iff] at hx
-  apply load_of_wordAt
-  simpa only [hr, off] using hx.2
+theorem rowMul (h : PreOk m0 segment weights slots) {f : Nat → EW}
+    (hp : EWMulPost d d') (hout : reg d .rdi = off (fb m0) 8)
+    (hW : ∀ q, MulWrite m0 d q → NativeRustcVm.InRange
+      (stackBelow m0 slotWeightsStack) slotWeightsStack q)
+    (hr : ElemsAt d.dmem (rowA m0) f 64) : ElemsAt d'.dmem (rowA m0) f 64 := by
+  have hs := hp.2.1
+  rw [hout] at hs
+  exact row_keep_stack h hr hs hW
 
-theorem shift_lane {lane : Nat} (h : lane < 25) :
-    BitVec.ofNat 64 lane <<< (4 : Nat) = BitVec.ofNat 64 (16 * lane) := by
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_shiftLeft, toNat_ofNat_lt (by omega), toNat_ofNat_lt (by omega), Nat.shiftLeft_eq]
-  rw [show (2 : Nat) ^ 4 = 16 by decide, Nat.mod_eq_of_lt (by omega), Nat.mul_comm]
-
-theorem ewArg_limbs (x : EW) : ewArg x.c0.toBitVec x.c1.toBitVec = x := by cases x; simp [ewArg]
-
-theorem mul_limbs {d' : MachineData} {a b : EW} (h : EWMulPost d d')
-    (ha : ewArg (reg d .rdi) (reg d .rsi) = a) (hb : ewArg (reg d .rdx) (reg d .rcx) = b) :
-    reg d' .rax = (a * b).c0.toBitVec ∧ reg d' .rdx = (a * b).c1.toBitVec := by
-  have hp : EW.mul (ewArg (reg d .rdi) (reg d .rsi)) (ewArg (reg d .rdx) (reg d .rcx)) = a * b := by
-    rw [ha, hb]
-    rfl
-  exact ⟨h.1.trans (congrArg (fun x : EW ↦ x.c0.toBitVec) hp),
-    h.2.1.trans (congrArg (fun x : EW ↦ x.c1.toBitVec) hp)⟩
-
-theorem add_lo (a b : EW) : a.c0.toBitVec ^^^ b.c0.toBitVec = (a + b).c0.toBitVec := by
-  change _ = (a.c0 ^^^ b.c0).toBitVec
-  rw [UInt64.toBitVec_xor]
-
-theorem add_hi (a b : EW) : a.c1.toBitVec ^^^ b.c1.toBitVec = (a + b).c1.toBitVec := by
-  change _ = (a.c1 ^^^ b.c1).toBitVec
-  rw [UInt64.toBitVec_xor]
+theorem add_limbs (a b : EW) :
+    a.c0.toBitVec ^^^ b.c0.toBitVec = (a + b).c0.toBitVec ∧
+    a.c1.toBitVec ^^^ b.c1.toBitVec = (a + b).c1.toBitVec ∧
+    a.c2.toBitVec ^^^ b.c2.toBitVec = (a + b).c2.toBitVec := by
+  cases a; cases b; exact ⟨rfl, rfl, rfl⟩
 
 end
 

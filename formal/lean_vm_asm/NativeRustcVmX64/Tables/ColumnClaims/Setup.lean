@@ -23,7 +23,7 @@ section
 variable [Labels]
 
 abbrev EvalEnv (m0 st : MachineData) : Env :=
-  Env.ofMachine st [(stackBelow m0 F, F + 8), (reg m0 .rdi, tableEvalsBytes)]
+  Env.ofMachine st [(stackBelow m0 F, F + 8), (reg m0 .rdi, evB)]
 
 theorem evalEnv_wf (hpre : TableColumnClaimsPre ev cs m0) {st : MachineData} (hb : Bd m0 st) :
     (EvalEnv m0 st).WF := by
@@ -36,12 +36,13 @@ theorem evalEnv_wf (hpre : TableColumnClaimsPre ev cs m0) {st : MachineData} (hb
     rw [stackBelow_toNat (by omega)]
     rw [stackBelow_toNat hs] at hO
     omega
+  rw [evB_eq] at hE hap
   exact wf_two (stackOk_mono hS hF) hb.kept ⟨fun i hi ↦ hb.kept _ (hE.1 i hi), hE.2⟩ hap
 
 omit [Labels] in
 theorem evalEnv_load {st : MachineData} (o : Nat) :
     (EvalEnv m0 st).load 1 o 8 = (wordOf st.dmem (reg m0 .rdi + BitVec.ofNat 64 o)).toBitVec := by
-  rw [load8_eq, Env.base_eq (b := reg m0 .rdi) (n := tableEvalsBytes) rfl, Env.ofMachine_mem0]
+  rw [load8_eq, Env.base_eq (b := reg m0 .rdi) (n := evB) rfl, Env.ofMachine_mem0]
 
 theorem evalEnv_fw {st : MachineData} (o : Nat) : (Sym.load 0 o 8).eval (EvalEnv m0 st) = fw m0 st o := by
   rw [eval_load, load8_eq, Env.base_eq (b := stackBelow m0 F) (n := F + 8) rfl, Env.ofMachine_mem0]
@@ -67,20 +68,19 @@ private theorem ltW_eval {env : Env} {o b v : Nat} (hv : env.load 1 o 8 = BitVec
     decide_eq_true_eq, show Width.W64.bits = 64 from rfl]
   omega
 
-theorem valBytes_eval {env : Env} {t n : Nat} (hc : env.load 1 (2544 * t + 488) 8 = BitVec.ofNat 64 n)
-    (hn : n ≤ 128) : (valBytes t).eval env = BitVec.ofNat 64 (16 * n) := by
+theorem valBytes_eval {env : Env} {t n : Nat} (hc : env.load 1 (3808 * t + 728) 8 = BitVec.ofNat 64 n)
+    (hn : n ≤ 128) : (valBytes t).eval env = BitVec.ofNat 64 (24 * n) := by
   have hlt := ltW_eval hc (show n < 129 by omega) (by decide)
-  unfold valBytes
-  rw [show (Sym.ite (ltW (2544 * t + 488) 129)
-    (.bin .shl .W64 (.load 1 (2544 * t + 488) 8) (.lit 4)) (.lit 0)).eval env =
-      (Sym.bin .shl .W64 (.load 1 (2544 * t + 488) 8) (.lit 4)).eval env from by
-        simp only [Sym.eval, hlt, ↓reduceIte]]
-  rw [eval_shl_lit _ (by decide), eval_load, hc]
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
-  omega
+  simp only [valBytes, Sym.eval, hlt, ↓reduceIte]
+  change env.load 1 (3808 * t + 728) 8 * 8 + env.load 1 (3808 * t + 728) 8 * 8 * 2 = _
+  rw [hc]
+  calc
+    _ = BitVec.ofNat 64 n * 24 := by ring
+    _ = _ := by
+      change BitVec.ofNat 64 n * BitVec.ofNat 64 24 = _
+      rw [← BitVec.ofNat_mul, Nat.mul_comm n]
 
-theorem emptyTest_eval {env : Env} {t n : Nat} (hc : env.load 1 (2544 * t + 488) 8 = BitVec.ofNat 64 n)
+theorem emptyTest_eval {env : Env} {t n : Nat} (hc : env.load 1 (3808 * t + 728) 8 = BitVec.ofNat 64 n)
     (hn : n ≤ 128) : (emptyTest t).eval env = decide (n = 0) := by
   rw [emptyTest, eval_test, valBytes_eval hc hn, ofNat_beq (by omega) (by decide)]
   simp
@@ -89,24 +89,24 @@ structure CountAt (ev : Array (Array EW × Array EW)) (m0 : MachineData) (R : Re
     (st : MachineData) : Prop where
   frame : FrameAt m0 st
   a : reg st R.a = valAddr m0 t
-  n : reg st .r14 = BitVec.ofNat 64 (16 * cnt ev t)
+  n : reg st R.n = BitVec.ofNat 64 (24 * cnt ev t)
   last : R = .last → reg st .rsi = reg m0 .rdi ∧ (reg st .rbp).toNat % 256 = 1
 
 theorem valueStart_eval {env : Env} {x : Sym} {t n : Nat} {R : Regs}
-    (hx : x.eval env = reg m0 .rdi) (hc : env.load 1 (2544 * t + 488) 8 = BitVec.ofNat 64 n)
+    (hx : x.eval env = reg m0 .rdi) (hc : env.load 1 (3808 * t + 728) 8 = BitVec.ofNat 64 n)
     (hn : n ≤ 128) : (valueStart R t x).eval env = valAddr m0 t := by
   have hlt := ltW_eval hc (show n < 129 by omega) (by decide)
-  have he : 2544 * t + 496 - 8 = 2544 * t + 488 := by omega
+  have he : 3808 * t + 736 - 8 = 3808 * t + 728 := by omega
   cases R <;> simp only [valueStart, he, Sym.eval, SBool.eval, hlt, Bool.not_true, Bool.false_eq_true, ↓reduceIte] <;>
     rw [addE_eval, hx, valAddr]
 
 theorem count_regs {R : Regs} {t : Nat} {x : Sym} {env : Env} {S : SState} {st : MachineData}
     (hs : CountRegs R t x S) (hm : Match env S st) (hf : FrameAt m0 st)
     (hx : x.eval env = reg m0 .rdi) (he : R = .last → evPtr.eval env = reg m0 .rdi)
-    (hc : env.load 1 (2544 * t + 488) 8 = BitVec.ofNat 64 (cnt ev t))
+    (hc : env.load 1 (3808 * t + 728) 8 = BitVec.ofNat 64 (cnt ev t))
     (hn : cnt ev t ≤ 128) : CountAt ev m0 R t st := by
   have ha := hm.regs _ _ (hs (R.a, valueStart R t x) (by simp))
-  have hb := hm.regs _ _ (hs (.r14, valBytes t) (by simp))
+  have hb := hm.regs _ _ (hs (R.n, valBytes t) (by simp))
   refine ⟨hf, ha.trans (valueStart_eval hx hc hn), hb.trans (valBytes_eval hc hn), ?_⟩
   intro h; subst R
   refine ⟨(hm.regs _ _ (hs (.rsi, evPtr) (by simp))).trans (he rfl), ?_⟩
@@ -125,7 +125,7 @@ theorem count_step {R : Regs} {t : Nat} {pc next : Int64} {lEnd : Label}
       st'.pc = (if cnt ev t = 0 then Labels.label lEnd else next) →
       Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hwf := evalEnv_wf hpre hf.body
-  have hc : (EvalEnv m0 st.data).load 1 (2544 * t + 488) 8 = BitVec.ofNat 64 (cnt ev t) := by
+  have hc : (EvalEnv m0 st.data).load 1 (3808 * t + 728) 8 = BitVec.ofNat 64 (cnt ev t) := by
     rw [evalEnv_load]; exact cnt_word hpre (same_ev hpre hf.body) ht
   have hn := cnt_le hpre ht
   refine code.run hwf (fun _ h ↦ by cases h) (evalEnv_match hf) hpc
@@ -156,7 +156,7 @@ theorem point_step {R : Regs} {t : Nat} {pc next : Int64} {lLoop : Label}
           show evPtr.eval env = _
           rw [he]; simp, trivial⟩
     · unfold PointS; rw [ite_eq_right h]; exact evalEnv_match hc.frame
-  have hlen : env.load 1 (2544 * t) 8 = BitVec.ofNat 64 (plen ev t) := by
+  have hlen : env.load 1 (3808 * t) 8 = BitVec.ofNat 64 (plen ev t) := by
     rw [show env = EvalEnv m0 st.data from rfl, evalEnv_load]; exact plen_word hpre (same_ev hpre hc.frame.body) ht
   have hlt := ltW_eval hlen (show plen ev t < 31 by have := plen_le hpre ht; omega) (by decide)
   refine code.run hwf (fun _ h ↦ by cases h) hm hpc fun st' _ hm' ⟨hr, hmem⟩ hpc' ↦ ?_
@@ -164,14 +164,14 @@ theorem point_step {R : Regs} {t : Nat} {pc next : Int64} {lLoop : Label}
   have hsp : rspOf st'.data = rspOf st.data :=
     (hm'.regs _ _ (hr (.rsp, .ptr 0 8) (by simp))).trans hc.frame.body.rsp.symm
   have ha := hm'.regs _ _ (hr (R.a, .reg R.a) (by simp))
-  have hn : reg st'.data .r14 = (endPtr R).eval env := hm'.regs _ _ (hr (.r14, endPtr R) (by simp))
+  have hn : reg st'.data R.n = reg st.data R.n := hm'.regs _ _ (hr (R.n, .reg R.n) (by simp))
   have hp : reg st'.data R.p = (pointStart R t).eval env := hm'.regs _ _ (hr (R.p, pointStart R t) (by simp))
-  let l := Sym.ite (ltW (2544 * t) 31).not (.lit 0) (.load 1 (2544 * t) 8)
+  let l := Sym.ite (ltW (3808 * t) 31).not (.lit 0) (.load 1 (3808 * t) 8)
   have hl : reg st'.data R.l = l.eval env := hm'.regs _ _ (hr (R.l, l) (by simp [l]))
   have hi := hm'.regs _ _ (hr (R.c, .lit 0) (by simp))
   refine cont st' hpc' ⟨⟨hc.frame.congr hsp hd, ?_, ?_, ?_, ?_, hi, ?_⟩, by rw [hd]; exact hcl⟩
   · rw [Nat.mul_zero, add_ofNat_zero]; exact ha.trans hc.a
-  · rw [hn, endPtr, eval_add, eval_reg, eval_reg]; exact congrArg₂ (· + ·) hc.a hc.n
+  · rw [Nat.sub_zero]; exact hn.trans hc.n
   · rw [hp, pointStart]
     by_cases h : R = .direct
     · rw [ite_eq_left h]
@@ -186,6 +186,7 @@ theorem point_step {R : Regs} {t : Nat} {pc next : Int64} {lLoop : Label}
     exact hlen
   · cases R
     · trivial
+    · exact hm'.regs _ _ (hr (.rbx, .label (itemLabel .keccakVirtual)) (by simp))
     · exact hm'.regs _ _ (hr (.rbx, .label (itemLabel .keccakVirtual)) (by simp))
     · simp only [Extra]
       rw [show reg st'.data .rbp = reg st.data .rbp from hm'.regs _ _ (hr (.rbp, .reg .rbp) (by simp))]

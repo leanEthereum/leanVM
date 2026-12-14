@@ -285,9 +285,9 @@ theorem gkrStateWAt_keep {d d' : Mem 64} {p : BitVec 64} {g : NativeVm.Model.Gkr
     (hs : NativeRustcVm.SameOutside d d' R)
     (hR : ∀ q, R q → ¬ NativeRustcVm.InRange p NativeRustcVm.Bus.gkrStateBytes q) :
     NativeRustcVm.Bus.GkrStateWAt d' p g := by
-  have hb : NativeRustcVm.Bus.gkrStateBytes = 1064 := rfl
-  have hin : ∀ j, j < 1064 → ¬ R (off p j) := fun j hj hq ↦
-    hR _ hq (inRange_off_self (by rw [hb]; exact hj) (by rw [hb]; omega))
+  have hin : ∀ j, j < 1592 → ¬ R (off p j) := fun j hj hq ↦
+    hR _ hq (inRange_off_self (by rw [NativeRustcVm.Bus.gkrStateBytes_eq]; exact hj)
+      (by rw [NativeRustcVm.Bus.gkrStateBytes_eq]; omega))
   obtain ⟨hsz, hv, ⟨hl, hw, hx⟩⟩ := h
   refine ⟨hsz, NativeRustcVm.BytesAt.of_sameOutside hv hs fun i hi ↦ hin i ?_,
     hl, NativeRustcVm.BytesAt.of_sameOutside hw hs fun i hi ↦ ?_, ?_⟩
@@ -295,7 +295,7 @@ theorem gkrStateWAt_keep {d d' : Mem 64} {p : BitVec 64} {g : NativeVm.Model.Gkr
     omega
   · rw [off_add]
     exact hin _ (by rw [NativeRustcVm.length_wordBytes] at hi; omega)
-  · have e : off p 48 + 8#64 = off p 56 := off_add _ _ _
+  · have e : off p 72 + 8#64 = off p 80 := off_add _ _ _
     rw [e] at hx ⊢
     refine NativeRustcVm.BytesAt.of_sameOutside hx hs fun i hi ↦ ?_
     rw [off_add]

@@ -145,7 +145,7 @@ theorem call_hash
       fun q hq ↦ (hso q fun h' ↦ hq (Or.inr (Or.inr (hRS q h')))).trans (h.same q hq),
       by rw [show st'.data.regs.X19 = st.data.regs.X19 from hsv.1 .X19 rfl]; exact h.x19,
       by rw [show st'.data.regs.X25 = st.data.regs.X25 from hsv.1 .X25 rfl]; exact h.x25⟩
-    · have hj' : j < 9200 := by have := h.cap; unfold queryCap at this; omega
+    · have hj' : j < 9040 := by have := h.cap; unfold queryCap at this; omega
       exact not_inRange_of_apart A.xS A.xnw (by rw [N_eq]; exact g.snw)
         (NativeRustcVm.inRange_add hj' (by omega)) (hRS _ hq)
     · exact not_inRange_of_apart A.tS A.tnw (by rw [N_eq]; exact g.snw) ht (hRS _ hq)
@@ -220,7 +220,7 @@ theorem call_back
     by rw [show st'.data.regs.X19 = st.data.regs.X19 from hsv.1 .X19 rfl]; exact h.x19,
     by rw [show st'.data.regs.X25 = st.data.regs.X25 from hsv.1 .X25 rfl]; exact h.x25⟩)
     hsame hsv
-  have hj' : j < 9200 := by have := h.cap; unfold queryCap at this; omega
+  have hj' : j < 9040 := by have := h.cap; unfold queryCap at this; omega
   have hin := NativeRustcVm.inRange_add (a := m0.regs.X3.toBitVec) hj' (by omega)
   rcases hq with hq | hq | hq
   · exact not_inRange_of_apart A.xS A.xnw (by rw [N_eq]; exact g.snw) hin

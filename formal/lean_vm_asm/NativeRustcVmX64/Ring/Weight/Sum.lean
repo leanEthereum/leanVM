@@ -1,140 +1,159 @@
 module
 
-public import NativeRustcVmX64.Ring.Weight.Vals
 public import NativeRustcVmX64.Ring.Weight.Exit
-public import NativeRustcVmX64.Ring.Weight.FactsA
-public import NativeRustcVmX64.Ring.Weight.Sw
 
 /-!
 # `ring_weight` with `r` empty (x86-64)
 
-`b3` clears the total; `b4` adds four coefficients a turn (16 turns, the coefficients the window
-`rsC`, `sumTurn`, `sumLoop`); `b5` jumps to the epilogue with the coefficients' sum, `ringWeight`
-of an empty `r` (`csum_eq`).
+`b4` clears the three accumulator limbs. `b5` adds two cubic coefficients a turn with no
+memory writes. `b6` jumps to the epilogue with the sum of all 64 coefficients.
 -/
 
 namespace NativeRustcVmX64.Ring.Weight
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeVm.Model NativeRustcVm.Ring
-open NativeRustcVmX64.Vm.RingWeight
-
-@[expose] public section
-
-/-- The coefficients' window. -/
-abbrev rsC (m0 : MachineData) : List (BitVec 64 × Nat) := [(reg m0 .r9 + BitVec.ofNat 64 0, 1024)]
-
-/-- The first `n` coefficients' sum. -/
-def csum (m0 : MachineData) (n : Nat) : EW := ((cL m0).toList.take n).foldl (· + ·) 0
-
-end
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVmX64.Arrays
+open NativeRustcVmX64.Ring.LeafFrame NativeRustcVmX64.Vm.RingWeight NativeVm.Model NativeRustcVm.Ring
+open NativeRustcVm (EWAt)
+open NativeRustcVm.Transcript (off off_add off_zero)
 
 public section
 
-variable {m0 : MachineData}
+variable {m : MachineData}
 
-theorem layC (h : RingWeightPre m0) : Lay m0 672 NW (rsC m0) :=
-  lay1 h.1 h.2.2.2.2.1.1 h.2.2.2.2.1.2 (by decide)
+private theorem sumStep (hz : nR m = 0) {i : Nat} (hi : i < 64) :
+    T m (i + 1) = T m i + C m i := by
+  have hp : (A m i).2 = #[] := Array.eq_empty_of_size_eq_zero ((pSize m i).trans hz)
+  have hstep : A m (i + 1) = wStep (qL m) (A m i) ((cL m)[i]'(by rwa [cSize])) :=
+    accW_succ (by rwa [cSize])
+  unfold T
+  rw [hstep, wStep_nil hp, cEq m hi]
 
-theorem csum_succ {n : Nat} (hn : n < 64) : csum m0 (n + 1) = csum m0 n + ce m0 n := by
-  unfold csum
-  have hs : n < (cL m0).toList.length := by simp [arr, coeffCount]; omega
-  rw [List.take_add_one, List.foldl_append, List.getElem?_eq_getElem hs]
-  simp [arr]
+private theorem sumPair (hz : nR m = 0) {i : Nat} (hi : i < 32) :
+    T m (2 * (i + 1)) = T m (2 * i) + C m (2 * i) + C m (2 * i + 1) := by
+  rw [show 2 * (i + 1) = 2 * i + 1 + 1 by omega, sumStep hz (by omega), sumStep hz (by omega)]
 
-theorem csum4 {t : Nat} (ht : t < 16) : csum m0 (4 * (t + 1)) =
-    csum m0 (4 * t) + ce m0 (4 * t) + ce m0 (4 * t + 1) + ce m0 (4 * t + 2) + ce m0 (4 * t + 3) := by
-  rw [show 4 * (t + 1) = 4 * t + 3 + 1 by omega, csum_succ (by omega), csum_succ (by omega),
-    csum_succ (by omega), csum_succ (by omega)]
-
-/-- With `r` empty, `ringWeight` is the coefficients' sum. -/
-theorem csum_eq (h0 : nR m0 = 0) : csum m0 64 = ringWeight (rL m0) (qL m0) (cL m0) := by
-  have hr : rL m0 = #[] := by
-    rw [← Array.size_eq_zero_iff, size_rL, h0]
-  rw [ringWeight_eq, hr, accW_nil (by rw [size_cL]), size_cL]
+private theorem byteNext (i : Nat) :
+    48#64 + BitVec.ofNat 64 (48 * i) = BitVec.ofNat 64 (48 * (i + 1)) := by
+  rw [BitVec.add_comm, show 48#64 = BitVec.ofNat 64 48 from rfl, ← BitVec.ofNat_add]
   rfl
 
-theorem sumX0 [Labels] (h : RingWeightPre m0) {T : SState} {vals : Nat → BitVec 64}
-    {m : MachineData} (hB : Bnd m0 672 NW (rsC m0) noWr T vals m) {t : Nat} (ht : t < 16)
-    (h20 : vals 20 = c0 (csum m0 (4 * t))) {ret : BitVec 64} :
-    (sumX 20 (64 * t)).eval (envS m0 m 672 (rsC m0) vals ret) = c0 (csum m0 (4 * (t + 1))) := by
-  have ld := fun (j i : Nat) (hji : 0 + j = 16 * i) (hi : i < 64) ↦
-    win_c0 (ret := ret) h.1 h.2.2.2.2.1.1 h.2.2.2.2.1.2 hB hji (show 16 * i + 16 ≤ 16 * coeffCount by
-      simp only [coeffCount]; omega)
-  simp only [sumX, ev_xor]
-  rw [ld _ (4 * t) (by omega) (by omega), ld _ (4 * t + 1) (by omega) (by omega),
-    ld _ (4 * t + 2) (by omega) (by omega), ld _ (4 * t + 3) (by omega) (by omega), csum4 ht]
-  show vals 20 ^^^ _ ^^^ _ ^^^ _ ^^^ _ = _
-  rw [h20]
-  rfl
+private theorem lastPair {i : Nat} (hi : i < 32) :
+    (BitVec.ofNat 64 (48 * (i + 1)) == 1536#64) = decide (i + 1 = 32) := by
+  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← BitVec.toNat_inj]
+  rw [show 1536#64 = BitVec.ofNat 64 1536 from rfl]
+  simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : 48 * (i + 1) < 2 ^ 64),
+    Nat.mod_eq_of_lt (by decide : 1536 < 2 ^ 64)]
+  omega
 
-theorem sumX1 [Labels] (h : RingWeightPre m0) {T : SState} {vals : Nat → BitVec 64}
-    {m : MachineData} (hB : Bnd m0 672 NW (rsC m0) noWr T vals m) {t : Nat} (ht : t < 16)
-    (h21 : vals 21 = c1 (csum m0 (4 * t))) {ret : BitVec 64} :
-    (sumX 21 (64 * t + 8)).eval (envS m0 m 672 (rsC m0) vals ret) = c1 (csum m0 (4 * (t + 1))) := by
-  have ld := fun (j i : Nat) (hji : 0 + j = 16 * i + 8) (hi : i < 64) ↦
-    win_c1 (ret := ret) h.1 h.2.2.2.2.1.1 h.2.2.2.2.1.2 hB hji (show 16 * i + 16 ≤ 16 * coeffCount by
-      simp only [coeffCount]; omega)
-  simp only [sumX, ev_xor]
-  rw [ld _ (4 * t) (by omega) (by omega), ld _ (4 * t + 1) (by omega) (by omega),
-    ld _ (4 * t + 2) (by omega) (by omega), ld _ (4 * t + 3) (by omega) (by omega), csum4 ht]
-  show vals 21 ^^^ _ ^^^ _ ^^^ _ ^^^ _ = _
-  rw [h21]
-  rfl
+private theorem noWrites {S : SState} (hm : S.mem = []) :
+    Writes S (fun o n ↦ o + n ≤ 1056) := by
+  intro w hw
+  rw [hm] at hw
+  exact (List.not_mem_nil hw).elim
+
+private theorem keepOutput [Labels] {d d' : MachineData} (hd : d'.dmem = d.dmem)
+    (ho : localWord m d 128 (out m)) : localWord m d' 128 (out m) :=
+  keepWord ho (fun i _ _ ↦ congrArg (·.get? (off (fb m) i)) hd)
+
+private theorem pairLane [Labels] {env : Env} {S : SState} {d : MachineData} {r : Reg64}
+    {o p : Nat} {a b : BitVec 64} (hm : Match env S d)
+    (hr : S.reg r = some (.bin .xor .W64 (.bin .xor .W64 (.reg r) (.load 1 o 8)) (.load 1 p 8)))
+    (h₀ : env.load 1 o 8 = a) (h₁ : env.load 1 p 8 = b) :
+    reg d r = (env.regs r ^^^ a) ^^^ b := by
+  change d.regs.get64 r = _
+  rw [hm.regs r _ hr, eval_xor, eval_xor, eval_reg, eval_load, eval_load, h₀, h₁]
 
 variable [Host] {k : Nat}
 
-/-- **A turn of the sum.** -/
-theorem sumTurn (hp : Placed code k) (h : RingWeightPre m0) {t : Nat} (ht : t < 16)
-    {st : MachineState}
-    (hA : At m0 k NativeRustcVmX64.Vm.RingWeight.b4Offset (rsC m0) noWr (tZ (sz1 1024) cAl t) (vv m0 0 0 (csum m0 (4 * t)) 0)
-      (fun _ ↦ True) st) :
-    Eventually (step1 Host.exe) (At m0 k (if decide (t < 15) then 96 else 108) (rsC m0) noWr
-      (tZ (sz1 1024) cAl (t + 1)) (vv m0 0 0 (csum m0 (4 * (t + 1))) 0) (fun _ ↦ True)) st :=
-  jcond hp (layC h) b4_in_code (by simp [b4]) rfl (by exact hp.label NativeRustcVmX64.Vm.RingWeight.label_2_at) (f_b4 t ht)
-    (fun _ _ _ ↦ rfl) (fun m hB _ ret ↦ by
-      wv
-      · exact sumX0 h hB ht rfl
-      · exact sumX1 h hB ht rfl)
-    rfl rfl rfl (fun _ _ ↦ oneAl rfl (al0 _)) rfl (fun _ _ _ _ _ ↦ trivial) hA
+private theorem sumLoop (hp : Placed code k) (h : RingWeightPre m) (hz : nR m = 0)
+    (i : Nat) (hi : i < 32) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + b5Offset)) (hc : Ctx m 8 st.data)
+    (ho : localWord m st.data 128 (out m)) (hcoef : reg st.data .r12 = cPtr m)
+    (hidx : reg st.data .rax = BitVec.ofNat 64 (48 * i))
+    (ha : total st.data = T m (2 * i)) : Eventually (step1 Host.exe) (Goal m) st := by
+  let rs := [(off (cPtr m) (48 * i), 48)]
+  let env := E m st.data rs 0
+  have hrd := h.2.2.2.2.1.1
+  have hap := h.2.2.2.2.1.2
+  have hwf : env.WF := wfWin h hc hrd hap (by change 48 * i + 48 ≤ 24 * 64; omega) (by decide)
+  have hm : Match env sumWin st.data := by
+    refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc.frame.rsp_eval, trivial⟩ trivial trivial ⟨?_, trivial⟩
+    change (ptrPlus .r12 .rax).eval env = off (cPtr m) (48 * i) + BitVec.ofInt 64 0
+    rw [eval_add, eval_reg, eval_reg]
+    change reg st.data .r12 + reg st.data .rax = _
+    rw [hcoef, hidx, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
+  have he0 : EWAt st.data.dmem (off (env.base 1) 0) (C m (2 * i)) := by
+    change EWAt st.data.dmem (off (off (cPtr m) (48 * i)) 0) _
+    rw [off_zero, show 48 * i = 24 * (2 * i) by omega]
+    exact inputEW h hc hrd hap (by change 2 * i < 64; omega)
+  have he1 : EWAt st.data.dmem (off (env.base 1) 24) (C m (2 * i + 1)) := by
+    change EWAt st.data.dmem (off (cPtr m) (48 * i) + BitVec.ofNat 64 24) _
+    rw [off_add, show 48 * i + 24 = 24 * (2 * i + 1) by omega]
+    exact inputEW h hc hrd hap (by change 2 * i + 1 < 64; omega)
+  obtain ⟨h0, h1, h2⟩ := ewLoad (r := 1) (o := 0) he0
+  obtain ⟨h3, h4, h5⟩ := ewLoad (r := 1) (o := 24) he1
+  refine exec_at (placed hp b5_in_code) run_b5 hwf nofun hpc hm fun st' hm' hpc' ↦ ?_
+  have hc' : Ctx m 8 st'.data := blockLow h hc hwf hm' (by decide +kernel) (noWrites rfl)
+  have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf rfl
+  have ho' := keepOutput hd ho
+  have hcoef' : reg st'.data .r12 = cPtr m := (hm'.regs .r12 (.reg .r12) rfl).trans hcoef
+  have hx : (Sym.bin .add .W64 (.lit 48) (.reg .rax)).eval env = BitVec.ofNat 64 (48 * (i + 1)) := by
+    rw [eval_add, eval_lit, eval_reg]
+    change 48#64 + reg st.data .rax = _
+    rw [hidx, byteNext]
+  have hidx' : reg st'.data .rax = BitVec.ofNat 64 (48 * (i + 1)) := (hm'.regs .rax _ rfl).trans hx
+  have hv0 := pairLane hm' (r := .rsi) (o := 0) (p := 24) rfl h0 h3
+  have hv1 := pairLane hm' (r := .rdx) (o := 8) (p := 32) rfl h1 h4
+  have hv2 := pairLane hm' (r := .rcx) (o := 16) (p := 40) rfl h2 h5
+  have ha' : total st'.data = T m (2 * (i + 1)) := by
+    rw [sumPair hz hi, ← ha]
+    unfold total
+    rw [hv0, hv1, hv2]
+    rfl
+  have hmore : (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.lit 48) (.reg .rax)) (.lit 1536))).eval env =
+      decide (i + 1 ≠ 32) := by
+    rw [eval_not, eval_cmp_eq, hx, eval_lit, lastPair hi]
+    by_cases hd : i + 1 = 32 <;> simp [hd]
+  change st'.pc = (if (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.lit 48) (.reg .rax)) (.lit 1536))).eval env
+    then Labels.label label_14 else Host.addrOf (k + b5Offset + b5.length)) at hpc'
+  simp only [hmore, decide_eq_true_eq] at hpc'
+  by_cases hd : i + 1 = 32
+  · rw [ite_eq_right (not_not_intro hd), show k + b5Offset + b5.length = k + b6Offset by
+      rw [Nat.add_assoc, b5_next]] at hpc'
+    have hwf' := wfBare (ret := 0) h hc'
+    refine exec_at (placed hp b6_in_code) run_b6 hwf' nofun hpc' (stkMatch hc') fun fin hm'' hfin ↦ ?_
+    have hcf : Ctx m 8 fin.data := blockLow h hc' hwf' hm'' (by decide +kernel) (noWrites rfl)
+    have hdf : fin.data.dmem = st'.data.dmem := hm''.dmem_eq hwf' rfl
+    have haf : total fin.data = T m 64 := by
+      change ewArg (fin.data.regs.get64 .rsi) (fin.data.regs.get64 .rdx) (fin.data.regs.get64 .rcx) = _
+      rw [hm''.regs .rsi (.reg .rsi) rfl, hm''.regs .rdx (.reg .rdx) rfl, hm''.regs .rcx (.reg .rcx) rfl]
+      change total st'.data = _
+      rw [← show 2 * (i + 1) = 64 by omega]
+      exact ha'
+    simp only [PcOk] at hfin
+    rw [hp.label (j := b26Offset) label_12_at] at hfin
+    exact exitW hp h hfin hcf (keepOutput hdf ho') haf
+  · rw [ite_eq_left hd, hp.label (j := b5Offset) label_14_at] at hpc'
+    exact sumLoop hp h hz (i + 1) (by omega) hpc' hc' ho' hcoef' hidx' ha'
+termination_by 32 - i
 
-/-- **The sum**, from turn `t`. -/
-theorem sumLoop (hp : Placed code k) (h : RingWeightPre m0) :
-    ∀ n t, t + n = 15 → ∀ {st : MachineState},
-      At m0 k NativeRustcVmX64.Vm.RingWeight.b4Offset (rsC m0) noWr (tZ (sz1 1024) cAl t) (vv m0 0 0 (csum m0 (4 * t)) 0)
-        (fun _ ↦ True) st →
-      Eventually (step1 Host.exe) (At m0 k NativeRustcVmX64.Vm.RingWeight.b5Offset (rsC m0) noWr (tZ (sz1 1024) cAl 16)
-        (vv m0 0 0 (csum m0 64) 0) (fun _ ↦ True)) st := by
-  intro n
-  induction n with
-  | zero =>
-    intro t ht st hA
-    obtain rfl : t = 15 := by omega
-    have h' := sumTurn hp h (t := 15) (by decide) hA
-    rw [ite_eq_right (by decide)] at h'
-    exact h'
-  | succ n ih =>
-    intro t ht st hA
-    refine Eventually.bind (sumTurn hp h (by omega) hA) fun st' h' ↦ ?_
-    rw [ite_eq_left (decide_eq_true (by omega))] at h'
-    exact ih (t + 1) (by omega) h'
-
-/-- **`ring_weight` with `r` empty.** -/
-theorem sumPath (hp : Placed code k) (h : RingWeightPre m0) (h0 : nR m0 = 0)
-    {I : MachineData → Prop} {st : MachineState}
-    (hA : At m0 k NativeRustcVmX64.Vm.RingWeight.b3Offset [] noWr (tA sz0 []) (vv m0 0 0 0 0) I st) :
-    Eventually (step1 Host.exe) (Goal m0) st := by
-  refine Eventually.bind (jfall hp (lay0 h.1) b3_in_code (by simp [b3]) (next := b4Offset) b3_next f_b3
-    (vals' := vv m0 0 0 (csum m0 (4 * 0)) 0) (I' := fun _ ↦ True) (fun _ _ _ _ ↦ by wv <;> rfl) rfl rfl rfl
-    (fun _ _ ↦ noAl rfl) rfl (fun _ _ _ _ _ ↦ trivial) hA) fun st hA ↦ ?_
-  have hA := hA.sw sw_sum.1 (rs' := rsC m0) (wr' := noWr) rfl (fun _ _ ↦ oneAl rfl (al0 _)) outs_noWr
-  refine Eventually.bind (sumLoop hp h 15 0 rfl hA) fun st hA ↦ ?_
-  refine Eventually.bind (jjump hp (layC h) b5_in_code (by simp [b5])
-    (by exact hp.label NativeRustcVmX64.Vm.RingWeight.label_13_at) f_b5 (vals' := vv m0 0 0 (csum m0 64) 0)
-    (I' := fun _ ↦ True) (fun _ _ _ _ ↦ by wv) rfl rfl rfl (fun _ _ ↦ noAl rfl) rfl
-    (fun _ _ _ _ _ ↦ trivial) hA) fun st hA ↦ ?_
-  have hA := hA.sw sw_sum.2 (rs' := rsO m0) (wr' := oWr) rfl (fun _ _ ↦ oneAl rfl (al0 _))
-    outs_noWr
-  exact exitW hp h (fun i hi ↦ by interval_cases i <;> simp only [vv]) rfl rfl (csum_eq h0) hA
+/-- In the empty-left branch, the machine adds all coefficients and returns their cubic sum. -/
+theorem sumPath (hp : Placed code k) (h : RingWeightPre m) (hzero : nR m = 0)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + b4Offset)) (hc : Ctx m 8 st.data)
+    (ho : localWord m st.data 128 (out m)) (hcoef : reg st.data .r12 = cPtr m) :
+    Eventually (step1 Host.exe) (Goal m) st := by
+  have hwf := wfBare (ret := 0) h hc
+  refine exec_at (placed hp b4_in_code) run_b4 hwf nofun hpc (stkMatch hc) fun st' hm hpc' ↦ ?_
+  have hc' : Ctx m 8 st'.data := blockLow h hc hwf hm (by decide +kernel) (noWrites rfl)
+  have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq hwf rfl
+  have hcoef' : reg st'.data .r12 = cPtr m := (hm.regs .r12 (.reg .r12) rfl).trans hcoef
+  have ha : total st'.data = T m (2 * 0) := by
+    change ewArg (st'.data.regs.get64 .rsi) (st'.data.regs.get64 .rdx) (st'.data.regs.get64 .rcx) = _
+    rw [hm.regs .rsi (.lit 0) rfl, hm.regs .rdx (.lit 0) rfl, hm.regs .rcx (.lit 0) rfl]
+    rfl
+  simp only [PcOk] at hpc'
+  rw [show k + b4Offset + b4.length = k + b5Offset by rw [Nat.add_assoc, b4_next]] at hpc'
+  exact sumLoop hp h hzero 0 (by decide) hpc' hc' (keepOutput hd ho) hcoef' (hm.regs .rax (.lit 0) rfl) ha
 
 end
 

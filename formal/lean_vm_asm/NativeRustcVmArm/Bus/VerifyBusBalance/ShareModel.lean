@@ -1,7 +1,6 @@
 module
 
 public import NativeRustcVmArm.Bus.VerifyBusBalance.Model
-public import NativeRustcVmArm.Bus.BytecodeShare.Common
 public import NativeRustcVm.Sumcheck.Model
 
 /-!
@@ -48,28 +47,28 @@ theorem sumcheckFn_size {claim : EW} {count : Nat} {E : Nat → Option EW} :
 /-- **The bytecode point**: `bytecode_low` and the slot's four coordinates. -/
 theorem bytecodeShare_size {w bl : Array EW} {s s' : TState} {x : EW × Array EW × EW}
     (h : (bytecodeShare w bl).run s = some (x, s')) : x.2.1.size = bl.size + 4 := by
-  rw [BytecodeShare.bytecodeShare_run] at h
-  cases h1 : readScalar.run s with
+  simp only [bytecodeShare, StateT.run, bind, StateT.bind, pure, StateT.pure, require] at h
+  cases h1 : readScalar s with
   | none => rw [h1] at h; cases h
   | some a =>
     rw [h1, Option.bind_some] at h
-    cases h2 : (sumcheckPlain a.1 3 busBits).run a.2 with
+    cases h2 : sumcheckPlain a.1 3 busBits a.2 with
     | none => rw [h2] at h; cases h
     | some y =>
       rw [h2, Option.bind_some] at h
-      cases h3 : readScalar.run y.2 with
+      cases h3 : readScalar y.2 with
       | none => rw [h3] at h; cases h
       | some z =>
         rw [h3, Option.bind_some] at h
-        split at h
-        · cases h
+        by_cases hc : (y.1.2 == dot (eqKernel y.1.1) w * z.1) = true
+        · simp only [hc, ↓reduceIte, StateT.pure] at h
+          cases h
           obtain ⟨⟨pt, c⟩, s2⟩ := y
-          have := sumcheckFn_size (E := fun _ ↦ none) (claim := a.1) (count := 3) busBits
+          have hs := sumcheckFn_size (E := fun _ ↦ none) (claim := a.1) (count := 3) busBits
             (s := a.2) (by rw [sumcheckFn_none]; exact h2)
-          simp only [Array.size_append]
-          rw [this]
+          rw [Array.size_append, hs]
           rfl
-        · cases h
+        · simp [hc, reject] at h
 
 end
 

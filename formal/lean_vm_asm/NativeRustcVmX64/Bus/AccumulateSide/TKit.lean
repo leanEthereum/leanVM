@@ -1,17 +1,11 @@
 module
 
-public import NativeRustcVmX64.Bus.AccumulateSide.Zero
-public import NativeRustcVmX64.Bus.AccumulateSide.FactsT
+public import NativeRustcVmX64.Bus.AccumulateSide.Calls
 
 /-!
 # `accumulate_side`: what the table loop's turn needs (x86-64)
 
-Memory: the forms and the frame's `FormBuf` kept by a block writing the frame below its offset
-`5920` (`forms_run`, `fbuf_run`) and by a callee changing its stack, a part of the frame below
-`5920` and outputs apart from the frame (`forms_call`, `fbuf_call`). The data: block `j`'s words
-(`block_words`), `TABLES`' and `PADDING`'s (`tables_word`, `padding_slice`), `padding_weight`
-of the rows modulo `2 ^ 64` (`paddingWeight_mod64`). The model: block `j` (`BA_getD`), its form
-(`blockForm_coords`), the forms' shape and fit (`sta_shape`, `slot_fits`).
+The table-loop model and the concrete block, layout and read-only padding words that feed it.
 -/
 
 namespace NativeRustcVmX64.Bus.AccumulateSide
@@ -21,6 +15,28 @@ open NativeRustcVmX64.Vm.AccumulateSide
 open NativeVm.Model NativeRustcVm.Bus NativeRustcVm.Layout
 
 public section
+
+abbrev stA (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.Data.Block)
+    (Fm : Array (Array FormW)) (SL : BusLayoutW) (m0 : MachineData) (j : Nat) :
+    Array (Array FormW) × EW :=
+  stAt Fm (reg m0 .rcx).toNat (BA L rows bl) SL (wA m0) (betaA m0) (ptA m0) j
+
+abbrev bkA (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.Data.Block) (j : Nat) :
+    BusBlockW := (BA L rows bl).getD j default
+
+abbrev fmA (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData)
+    (j : Nat) : FormW :=
+  blockForm (bkA L rows bl j) (wA m0) (betaA m0)
+
+abbrev pwA (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData)
+    (j : Nat) : EW :=
+  paddingWeight ((ptA m0).extract 0 (bkA L rows bl j).logRows) (bkA L rows bl j).rows
+
+abbrev evA (L : LayoutW) (rows : Array Nat) (bl : List NativeRustcVm.Data.Block) (m0 : MachineData)
+    (j : Nat) : EW :=
+  (fmA L rows bl m0 j).evaluate (tablesW.getD (bkA L rows bl j).owner default).padding
+
+abbrev twA (i : Nat) : UInt64 := NativeRustcVmX64.Tables.TableTerms.tablesWords.getD i 0
 
 /-! ## The model -/
 
@@ -77,12 +93,12 @@ variable [Labels] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data
 
 theorem fm_shape (h : Pre L rows bl Fm SL m0) : Fm.size = 6 ∧ ∀ o (ho : o < Fm.size),
     Fm[o].size = 3 :=
-  ⟨h.forms.size, h.forms.row_size⟩
+  ⟨h.forms.size.trans (by decide +kernel), h.forms.row_size⟩
 
 theorem sta_shape (h : Pre L rows bl Fm SL m0) (j : Nat) :
     (stA L rows bl Fm SL m0 j).1.size = 6 ∧ ∀ o (ho : o < (stA L rows bl Fm SL m0 j).1.size),
       (stA L rows bl Fm SL m0 j).1[o].size = 3 := by
-  obtain ⟨h1, h2⟩ := stAt_size Fm (reg m0 .rdx).toNat (BA L rows bl) SL (wA m0) (betaA m0)
+  obtain ⟨h1, h2⟩ := stAt_size Fm (reg m0 .rcx).toNat (BA L rows bl) SL (wA m0) (betaA m0)
     (ptA m0) j
   obtain ⟨s1, s2⟩ := fm_shape h
   refine ⟨h1.trans s1, fun o ho ↦ ?_⟩
@@ -94,7 +110,7 @@ theorem slot_fits (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j ≤ bl.length) 
     (ho : o < 6) (hs : s < 3) :
     (slotOf (stA L rows bl Fm SL m0 j).1 o s).size ≤ formCap := by
   have hjk : j ≤ (BA L rows bl).size := by rw [BA_size]; exact hj
-  have hmono := slot_size_mono Fm (reg m0 .rdx).toNat (BA L rows bl) SL (wA m0) (betaA m0)
+  have hmono := slot_size_mono Fm (reg m0 .rcx).toNat (BA L rows bl) SL (wA m0) (betaA m0)
     (ptA m0) o s (j := j) (k := (BA L rows bl).size) hjk
   refine Nat.le_trans hmono ?_
   obtain ⟨g1, g2⟩ := sta_shape h (BA L rows bl).size
@@ -116,8 +132,8 @@ theorem form_fits (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.length) :
 
 /-- Block `j`'s words: its owner, its tuple. -/
 theorem block_words (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.length) :
-    NativeRustcVm.WordAt m0.dmem (off (reg m0 .rcx) (16 * j)) (bl[j].owner).toUInt64 ∧
-      NativeRustcVm.WordAt m0.dmem (off (reg m0 .rcx) (16 * j + 8)) (bl[j].tuple).toUInt64 := by
+    NativeRustcVm.WordAt m0.dmem (off (reg m0 .r8) (16 * j)) (bl[j].owner).toUInt64 ∧
+      NativeRustcVm.WordAt m0.dmem (off (reg m0 .r8) (16 * j + 8)) (bl[j].tuple).toUInt64 := by
   have hb := NativeRustcVm.BytesAt.flatMap_getElem (k := 16) (fun b ↦ by
     simp [NativeRustcVm.Data.Block.bytes, NativeRustcVm.Data.natBytes,
       NativeRustcVm.length_wordBytes]) h.blocks hj
@@ -155,14 +171,14 @@ theorem tables_word {m : MachineData} {n : Nat} (hr : RodataAt m n) {i : Nat} (h
 /-- The span selected from `TABLES` is a readable padding row. -/
 theorem padding_slice {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o < 6)
     {p n : BitVec 64}
-    (hp : p = rodataAddr .padding + BitVec.ofNat 64 (16 *
+    (hp : p = rodataAddr .padding + BitVec.ofNat 64 (24 *
       (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o + 3) 0).toNat))
     (hn : n.toNat = (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o + 4) 0).toNat) :
     SliceOk m p n s ∧ slice m p n = (tablesW.getD o default).padding := by
   let start := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o + 3) 0).toNat
   let len := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o + 4) 0).toNat
   obtain ⟨hbound, hdata⟩ := padding_read ho
-  change start + len < 190 at hbound
+  change start + len < 196 at hbound
   have hpositive : ∀ o : Fin 6, 0 <
       (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o.val + 4) 0).toNat := by
     decide +kernel
@@ -173,7 +189,7 @@ theorem padding_slice {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o 
     have hlen := congrArg List.length hdata
     simp only [List.length_take, List.length_drop, padding_length, Array.length_toList] at hlen
     omega
-  have bytes : NativeRustcVm.Data.Item.padding.bytes.length = 3024 := by decide +kernel
+  have bytes : NativeRustcVm.Data.Item.padding.bytes.length = 4680 := by decide +kernel
   have hpad : NativeRustcVm.EWsAt m.dmem (rodataAddr .padding) NativeRustcVm.Data.padding :=
     hr.bytesAt .padding
   have hw := (hpad.drop start).take len
@@ -181,8 +197,8 @@ theorem padding_slice {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o 
   have hsize := hr.noWrap .padding
   rw [bytes] at hsize
   unfold NativeRustcVm.NoWrap at hsize
-  have haddr : (rodataAddr .padding + BitVec.ofNat 64 (16 * start)).toNat =
-      (rodataAddr .padding).toNat + 16 * start :=
+  have haddr : (rodataAddr .padding + BitVec.ofNat 64 (24 * start)).toNat =
+      (rodataAddr .padding).toNat + 24 * start :=
     NativeRustcVm.toNat_add_ofNat (by omega)
   constructor
   · unfold SliceOk
@@ -203,7 +219,7 @@ theorem padding_slice {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o 
   · unfold slice
     rw [hp, hn]
     change (NativeRustcVm.ewsOf m.dmem
-      (rodataAddr .padding + BitVec.ofNat 64 (16 * start)) len).toArray = _
+      (rodataAddr .padding + BitVec.ofNat 64 (24 * start)) len).toArray = _
     rw [hlen, ← Array.length_toList, NativeRustcVm.ewsOf_of_ewsAt hw]
 
 end

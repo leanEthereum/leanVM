@@ -26,11 +26,11 @@ public section
 theorem run_tail (bc : Nat) {s s1 : TState} {xs : Array EW}
     (hrs : (readScalars 8).run s = some (xs, s1)) :
     (readAnnouncedSizes bc).run s = (tailP bc xs).map (·, s1) := by
-  rw [readAnnouncedSizes_run, show 2 + nTables = 8 from rfl, hrs]
+  rw [readAnnouncedSizes_run, show 2 + nTables = 8 by rw [size_tables], hrs]
   rfl
 
 /-- `tailP` with the high limbs zero: the rate's check, `build_layout`, the stack's check. -/
-theorem tailP_of (bc : Nat) {xs : Array EW} (hall : (xs.all fun x ↦ x.c1 == 0) = true) :
+theorem tailP_of (bc : Nat) {xs : Array EW} (hall : (xs.all fun x ↦ x.c1 == 0 && x.c2 == 0) = true) :
     tailP bc xs = if 1 ≤ rateA xs ∧ rateA xs ≤ 4 then
       (buildLayout bc (lmA xs) (rowsA xs)).bind fun L ↦
         if 16 ≤ L.stackLog ∧ L.stackLog ≤ 30 then some (L, rateA xs) else none
@@ -38,23 +38,18 @@ theorem tailP_of (bc : Nat) {xs : Array EW} (hall : (xs.all fun x ↦ x.c1 == 0)
   have e1 : (xs.getD 0 0).c0.toNat = lmA xs := rfl
   have e2 : (xs.extract 1 (1 + nTables)).map (·.c0.toNat) = rowsA xs := rfl
   have e3 : (xs.back?.getD 0).c0.toNat = rateA xs := rfl
-  unfold tailP
-  simp only [e1, e2, e3, hall, ↓reduceIte]
+  simp only [tailP, e1, e2, e3, hall, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq,
+    show minLogInvRate = 1 from rfl, show maxLogInvRate = 4 from rfl,
+    show Whir.minLogStack = 16 from rfl, show Whir.maxLogStack = 30 from rfl]
   by_cases h : 1 ≤ rateA xs ∧ rateA xs ≤ 4
   · simp only [h]
-    cases buildLayout bc (lmA xs) (rowsA xs) with
-    | none => rfl
-    | some L =>
-      simp only [Option.bind_some, show Whir.minLogStack = 16 from rfl,
-        show Whir.maxLogStack = 30 from rfl, Bool.and_eq_true, decide_eq_true_eq]
-  · have h' : (decide (1 ≤ rateA xs) && decide (rateA xs ≤ 4)) = false := by
-      simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
-    simp only [h', h, Bool.false_eq_true, ↓reduceIte]
+    cases buildLayout bc (lmA xs) (rowsA xs) <;> rfl
+  · simp only [h, ↓reduceIte]
 
 /-- The high limbs zero, as `tailP` tests them. -/
-theorem all_c1 {xs : Array EW} (h : ∀ i (hi : i < xs.size), xs[i].c1 = 0) :
-    (xs.all fun x ↦ x.c1 == 0) = true :=
-  Array.all_eq_true.mpr fun i hi ↦ by simp [h i hi]
+theorem all_base {xs : Array EW} (h : ∀ i (hi : i < xs.size), xs[i].c1 = 0 ∧ xs[i].c2 = 0) :
+    (xs.all fun x ↦ x.c1 == 0 && x.c2 == 0) = true :=
+  Array.all_eq_true.mpr fun i hi ↦ by simp [(h i hi).1, (h i hi).2]
 
 /-- **The rows** `b10` copied, read back by `build_layout`. -/
 theorem natsOf_rows {m : MachineData} {xs : Array EW} (hsz : xs.size = 8) {p : UInt64}
@@ -62,11 +57,11 @@ theorem natsOf_rows {m : MachineData} {xs : Array EW} (hsz : xs.size = 8) {p : U
       (xs[1 + t]'(by omega)).c0) :
     natsOf m p nTables = rowsA xs := by
   have hs1 : (natsOf m p nTables).size = 6 := by
-    simp [natsOf, NativeRustcVm.wordsOf, nTables]
+    simp [natsOf, NativeRustcVm.wordsOf, size_tables]
   have hs2 := rowsA_size hsz
   refine Array.ext (by rw [hs1, hs2]) fun i h1 h2 ↦ ?_
   have hi : i < 6 := by rw [hs1] at h1; exact h1
-  have e1 := natsOf_getD m p (n := nTables) (t := i) (by simp only [nTables]; omega)
+  have e1 := natsOf_getD m p (n := nTables) (t := i) (by rw [size_tables]; omega)
   have e2 := rowsA_getD hsz hi
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h1,
     Array.getElem?_eq_getElem h2, Option.getD_some,
@@ -120,10 +115,10 @@ theorem rodata_out {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : Mach
 
 /-- The frame is apart from the `TState` and its decoded area. -/
 theorem frame_tstate {bc : Nat} {a : NativeRustcVm.Region} {s : TState} {m0 : MachineData}
-    (hpre : ReadAnnouncedSizesPre bc a s m0) (q : BitVec 64) (hq : InRange (fbase m0 208) 208 q) :
+    (hpre : ReadAnnouncedSizesPre bc a s m0) (q : BitVec 64) (hq : InRange (fbase m0 288) 288 q) :
     ¬InRange (tt m0) tstateBytes q ∧ ¬InRange a.addr a.size q := by
   obtain ⟨hst, -, -, hts, htok, -⟩ := hpre
-  have hF : 208 ≤ N := by have := le_rs; omega
+  have hF : 288 ≤ N := by have := le_rs; omega
   have hfn := (Arrays.frame_ok hst hF).2.1
   obtain ⟨⟨-, hTn⟩, ⟨-, hAn⟩, -⟩ := hts.footprint
   exact ⟨not_inRange_of_apart (apart_frame hst hF htok.1) hfn hTn hq,

@@ -39,21 +39,21 @@ theorem leafKeep_reg [Labels] {d d' : MachineData} {rs : List (BitVec 64 × Nat)
   exact hm.regs r (.reg r) (beq_iff_eq.mp (List.all_eq_true.mp hk r hr))
 
 private theorem leaf_pos_eval [Labels] {d : MachineData} {rs : List (BitVec 64 × Nat)}
-    {m : BitVec 64} {i : Nat} (h23 : d.regs.X23.toBitVec = off m 1840)
+    {m : BitVec 64} {i : Nat} (h23 : d.regs.X23.toBitVec = off m 1808)
     (h4 : d.regs.X4.toBitVec = BitVec.ofNat 64 i) :
     leafPos.eval (Env.ofMachine d rs) = off m (8 * i) := by
   unfold leafPos
   simp only [eval_mkBin, eval_mkUn, Sym.eval, Env.ofMachine_regs,
     BinOp.apply, UnOp.apply, low_W64, ext_W64, shiftW]
-  show d.regs.X23.toBitVec + (d.regs.X4.toBitVec <<< 3) - 1840#64 = _
+  show d.regs.X23.toBitVec + (d.regs.X4.toBitVec <<< 3) - 1808#64 = _
   have hs : BitVec.ofNat 64 i <<< 3 = BitVec.ofNat 64 (8 * i) := by
     apply BitVec.eq_of_toNat_eq
     simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.reducePow]
     rw [Nat.mod_mul_mod]
     rw [Nat.mul_comm i]
   rw [h23, h4, hs]
-  show (m + 1840#64 + BitVec.ofNat 64 (8 * i)) - 1840#64 = m + BitVec.ofNat 64 (8 * i)
-  rw [BitVec.add_assoc, BitVec.add_comm (1840#64), ← BitVec.add_assoc, BitVec.add_sub_cancel]
+  show (m + 1808#64 + BitVec.ofNat 64 (8 * i)) - 1808#64 = m + BitVec.ofNat 64 (8 * i)
+  rw [BitVec.add_assoc, BitVec.add_comm (1808#64), ← BitVec.add_assoc, BitVec.add_sub_cancel]
 
 variable [Host] {c : Nat} {a : Region} {s : TState} {Q : Array UInt64} {m0 : MachineData}
 
@@ -87,10 +87,10 @@ theorem hashLeaf (hp : Placed code c)
       Hashed a m0 st.data st'.data rows i rows.positions[i] → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hm := pre_merkle h
-  have hiCap : i < 230 := by have := hr.positions.1; simp only [Array.length_toList, show queryCap = 230 from rfl] at this; omega
+  have hiCap : i < 226 := by have := hr.positions.1; simp only [Array.length_toList, show queryCap = 226 from rfl] at this; omega
   let pos := off (merkle m0) (8 * i)
   let e := frameEnv m0 st.data frameBytes [(pos, 8)]
-  have hbnd : 8 * i + 8 ≤ merkleBytes := by have hmB : merkleBytes = 20240 := rfl; omega
+  have hbnd : 8 * i + 8 ≤ merkleBytes := by have hmB : merkleBytes = 19888 := rfl; omega
   have hpN := leafNwOff hm.2.1 hbnd (by decide : 0 < 8)
   have hpNum : pos.toNat = (merkle m0).toNat + 8 * i := by
     unfold NoWrap at hpN

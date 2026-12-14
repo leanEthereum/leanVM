@@ -1,87 +1,135 @@
 module
 
 public import NativeRustcVmX64.Ring.Target.Exec
-public import NativeRustcVmX64.Spec.Ring
-public import NativeRustcVmX64.Field.LinSound
-public import NativeRustcVm.Ring.Math
-public import NativeRustcVm.Arrays.ReadLemmas
-
-/-!
-# `ring_target`: its layout, its values (x86-64)
-
-From the entry state `m0` (`s` RDI, `f` RSI, `g` RDX): the frame (`2352` bytes, `NT` of stack),
-the arrays `s`, `f`, `g` (regions `1` to `3`), the images `Ψ(s_i)` (`imgs`), and a table `E` of the
-values the code computes after the images (`Good`): `f`'s elements (`0` to `7`), the points
-`zz n` (`8 + n`), `P_p = Σ_i Z_p^i Ψ(s_i)` (`20 + p`), `T_p = P_p^(2^(8p))` (`30 + p`),
-`M_p = f_p · T_p` (`40 + p`). The templates' values are stated over an abstract table, so that the
-kernel never computes a Frobenius power.
--/
 
 namespace NativeRustcVmX64.Ring.Target
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Ring NativeVm.Model NativeRustcVm.Ring
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript LeafFrame
+open NativeRustcVm.Transcript (off off_add off_off off_zero toNat_off inRange_off_iff inRange_off_self)
+open NativeRustcVm (EWAt EWsAt WordAt ewOf ewsOf)
+open NativeVm.Model
 
 @[expose] public section
 
-abbrev NT : Nat := ringTargetStack
-
-abbrev sA (m0 : MachineData) : BitVec 64 := reg m0 .rdi
-abbrev fA (m0 : MachineData) : BitVec 64 := reg m0 .rsi
-abbrev gA (m0 : MachineData) : BitVec 64 := reg m0 .rdx
-
-/-- Nothing is written outside the stack. -/
-abbrev noWr : Nat → Bool := fun _ ↦ false
-
-def sl (m0 : MachineData) : Array EW := arr m0 (sA m0) coeffCount
-def fl (m0 : MachineData) : Array EW := arr m0 (fA m0) ringWidth
-def gl (m0 : MachineData) : Array EW := arr m0 (gA m0) ringWidth
-
-/-- Element `i` of `s`, of `f`. -/
-def sE (m0 : MachineData) (i : Nat) : EW := NativeRustcVm.ewOf m0.dmem (sA m0 + BitVec.ofNat 64 (16 * i))
-def fE (m0 : MachineData) (p : Nat) : EW := NativeRustcVm.ewOf m0.dmem (fA m0 + BitVec.ofNat 64 (16 * p))
-
-/-- The images `Ψ(s_i)`. -/
-def imgs (m0 : MachineData) : Array EW := (sl m0).map (ringPsi · (gl m0))
-
-abbrev c0 (x : EW) : BitVec 64 := x.c0.toBitVec
-abbrev c1 (x : EW) : BitVec 64 := x.c1.toBitVec
-
-/-- **The table's facts.** -/
-structure Good (m0 : MachineData) (E : Nat → EW) : Prop where
-  f : ∀ p < 8, E p = fE m0 p
-  z1 : E 9 = EW.sqIter 8 ⟨2, 0⟩
-  z : ∀ n, 1 ≤ n → n < 8 → E (9 + n) = EW.sqIter 8 (E (8 + n))
-  pv : ∀ p < 8, E (20 + p) = polyEval (imgs m0) (E (16 - p))
-  tv : ∀ p < 8, E (30 + p) = EW.sqIter (8 * p) (E (20 + p))
-  mv : ∀ p < 8, E (40 + p) = E p * E (30 + p)
-
-/-- Values updated at the listed variables. -/
-def upd (f : Nat → BitVec 64) (l : List (Nat × BitVec 64)) : Nat → BitVec 64 :=
-  fun i ↦ (l.lookup i).getD (f i)
-
-/-- The pushed registers' values: the variables `0` to `5`. -/
-def pv0 (m0 : MachineData) : Nat → BitVec 64 :=
-  upd (fun _ ↦ 0) [(0, reg m0 .rbp), (1, reg m0 .r15), (2, reg m0 .r14), (3, reg m0 .r13),
-    (4, reg m0 .r12), (5, reg m0 .rbx)]
+abbrev NoOuter := fun (_ : BitVec 64) ↦ False
+abbrev Ctx (m0 : MachineData) := Body m0 F N slots NoOuter
+abbrev Area (m0 : MachineData) := CallArea m0 F N L NoOuter
+abbrev ImagesAt (m0 m : MachineData) := EWsAt m.dmem (loc m0 128) (images m0).toList
+abbrev OutAt (m0 m : MachineData) := WordAt m.dmem (loc m0 120) (UInt64.ofBitVec (outA m0))
 
 end
 
 public section
 
-variable {m0 : MachineData}
+variable {m0 m m' : MachineData}
 
-theorem nt_eq : NT = 2576 := rfl
+lemma F_le : F ≤ N := by decide
+lemma L_le : L ≤ F := by decide
+lemma slots_bounds : ∀ p ∈ slots, L ≤ p.1 ∧ p.1 + 8 ≤ F := by decide
+lemma slots_le : ∀ p ∈ slots, p.1 + 8 ≤ F := fun _ h ↦ (slots_bounds _ h).2
+lemma slots_cs : ∀ p ∈ slots, calleeSaved p.2 = true := by decide
+lemma psi_le : F + ringPsiStack ≤ N := by decide
+lemma sq_le : F + ewSqIterStack ≤ N := by decide
+lemma poly_le : F + polyEvalStack ≤ N := by decide
+lemma mul_le : F + ewMulStack ≤ N := by decide
 
-/-- The images loop's layout: `s`. -/
-theorem layL [Labels] (hpre : RingTargetPre m0) : Lay m0 2352 NT [(sA m0, 1024)] :=
-  ⟨hpre.1, by decide, by decide, ⟨⟨hpre.2.1.1.1, hpre.2.1.1.2, hpre.2.1.2⟩, trivial⟩,
-    List.pairwise_singleton _ _⟩
+variable (h : RingTargetPre m0)
+include h
 
-/-- The turns' layout: `f`. -/
-theorem layC [Labels] (hpre : RingTargetPre m0) : Lay m0 2352 NT [(fA m0, 128)] :=
-  ⟨hpre.1, by decide, by decide, ⟨⟨hpre.2.2.1.1.1, hpre.2.2.1.1.2, hpre.2.2.1.2⟩, trivial⟩,
-    List.pairwise_singleton _ _⟩
+lemma wf [Labels] {ret : BitVec 64} {vals : Nat → BitVec 64} {rest : List (BitVec 64 × Nat)}
+    (hk : Kept m0.dmem m.dmem) (hr : ∀ p ∈ rest, Readable m p.1 p.2)
+    (ha : ((fb m0, F + 8) :: rest).Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) :
+    (frameEnv m0 m F rest vals ret).WF :=
+  frame_wf ⟨fun i hi ↦ hk _ (frame_mapped h.1 F_le i hi), frame_noWrap h.1 F_le⟩ hr ha
+
+lemma wfBare [Labels] {ret : BitVec 64} {vals : Nat → BitVec 64} (hk : Kept m0.dmem m.dmem) :
+    (frameEnv m0 m F [] vals ret).WF := wf h hk nofun (List.pairwise_singleton _ _)
+
+lemma nw (o n : Nat) (hl : o + n ≤ F + 8) : NoWrap (loc m0 o) n :=
+  NativeRustcVm.NoWrap.sub (frame_noWrap h.1 F_le) hl
+
+lemma localApart {o n o' n' : Nat} (hl : o + n ≤ F) (hl' : o' + n' ≤ F)
+    (hd : o + n ≤ o' ∨ o' + n' ≤ o) : Apart (loc m0 o) n (loc m0 o') n' := by
+  have hw : (fb m0).toNat + (F + 8) ≤ 2 ^ 64 := frame_noWrap h.1 F_le
+  unfold Apart
+  rw [toNat_off (by omega), toNat_off (by omega)]
+  omega
+
+lemma localArgAt {o n C : Nat} (hC : F + C ≤ N) (hm : Ctx m0 0 m) (ho : 8 ≤ o) (hn : o + n ≤ F) :
+    Readable m (loc m0 o) n ∧ OffStack m (loc m0 o) n C := localArg h.1 hC hm.frame ho hn
+
+lemma localAllow {o n : Nat} (hn : o + n ≤ L) : Area m0 (InRange (loc m0 o) n) :=
+  localArea h.1 F_le L_le hn
+
+lemma stackAllow {C : Nat} (hc : F + C ≤ N) (hm : Ctx m0 0 m) : Area m0 (StackWrites m C) :=
+  calleeArea h.1 hc (hm.frame.sp.trans (off_zero _))
+
+lemma stackOk {C : Nat} (hc : F + C ≤ N) (hm : Ctx m0 0 m) : StackOk m C :=
+  stackOk_callee h.1 hm.frame.kept (hm.frame.sp.trans (off_zero _)) hc
+
+lemma localNoByte {o len i : Nat} (hl : o + len ≤ F + 8) (hi : i < F + 8)
+    (hd : i < o ∨ o + len ≤ i) : ¬ InRange (loc m0 o) len (loc m0 i) := by
+  have hw : (fb m0).toNat + (F + 8) ≤ 2 ^ 64 := frame_noWrap h.1 F_le
+  change ¬ NativeRustcVm.InRange (loc m0 o) len (loc m0 i)
+  rw [inRange_off_iff (by omega) (by omega)]
+  omega
+
+lemma calleeNoByte {C i : Nat} (hc : F + C ≤ N) (hm : Ctx m0 0 m) (hi : i < F + 8) :
+    ¬ StackWrites m C (loc m0 i) := by
+  intro hq
+  have hn := inRange_callee (hm.frame.sp.trans (off_zero _)) h.1.2.1 h.1.1 hc hq
+  have hw : (fb m0).toNat + (F + 8) ≤ 2 ^ 64 := frame_noWrap h.1 F_le
+  exact hn.2 (inRange_off_self hi (by omega))
+
+omit h in
+lemma keepLocal {R : BitVec 64 → Prop} {o : Nat} {bs : List UInt8}
+    (hs : SameOutside m.dmem m'.dmem R) (hmiss : ∀ i, o ≤ i → i < o + bs.length → ¬ R (loc m0 i))
+    (hb : NativeRustcVm.BytesAt m.dmem (loc m0 o) bs) : NativeRustcVm.BytesAt m'.dmem (loc m0 o) bs := by
+  refine NativeRustcVm.BytesAt.of_sameOutside hb hs fun i hi hq ↦ ?_
+  rw [off_add] at hq
+  exact hmiss _ (by omega) (by omega) hq
+
+omit h in
+lemma keepImages {R : BitVec 64 → Prop} (hs : SameOutside m.dmem m'.dmem R)
+    (hmiss : ∀ i, 128 ≤ i → i < 1664 → ¬R (loc m0 i)) (hh : ImagesAt m0 m) : ImagesAt m0 m' :=
+  keepLocal hs (fun i hl hr ↦ hmiss i hl (by
+    rwa [NativeRustcVm.length_ewsBytes, Array.length_toList, images_size] at hr)) hh
+
+lemma blockLow [Labels] {rest vals ret S o o' n} (hm0 : Ctx m0 o m)
+    (hwf : (frameEnv m0 m F rest vals ret).WF) (hm : Match (frameEnv m0 m F rest vals ret) S m')
+    (hmf : MidOk F o' slots S = true) (hle : n ≤ L) (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ n) :
+    Ctx m0 o' m' ∧ SameOutside m.dmem m'.dmem (InRange (fb m0) n) := by
+  have hs := lowFrame hwf hm (by have := L_le; omega) hw
+  refine ⟨hm0.block hwf hm hmf slots_le (fun q hq ↦ hs q fun hq' ↦ hq ?_), hs⟩
+  exact (localAllow h (o := 0) (by omega : 0 + n ≤ L)).own q (by simpa only [loc, off_zero] using hq')
+
+lemma preservesInput {o : Nat} (hm : Ctx m0 o m) {a : BitVec 64} {n i : Nat}
+    (hn : NoWrap a n) (ha : OffStack m0 a n N) (hi : i < n) :
+    m.dmem.get? (off a i) = m0.dmem.get? (off a i) := by
+  apply hm.same
+  rintro (hnone | hs)
+  · exact hnone.elim
+  have hw : a.toNat + n ≤ 2 ^ 64 := hn
+  exact NativeRustcVm.Apart.not_inRange ha hn (noWrap_stackBelow h.1)
+    (inRange_off_self hi (by omega)) (inRange_mono hs (by omega))
+
+lemma gSame {o : Nat} (hm : Ctx m0 o m) : arr m (gA m0) ringWidth = gs m0 := by
+  apply congrArg List.toArray
+  refine NativeRustcVm.ewsOf_congr fun j hj ↦ ?_
+  exact preservesInput h hm h.2.2.2.1.1.2 h.2.2.2.1.2 hj
+
+lemma fSame {o : Nat} (hm : Ctx m0 o m) (j : Nat) (hj : j < 8) :
+    ewOf m.dmem (off (fA m0) (24 * j)) = (fs m0).getD j 0 := by
+  rw [coeff_read m0 j hj]
+  refine NativeRustcVm.ewOf_congr fun i hi ↦ ?_
+  rw [off_add]
+  exact preservesInput h hm h.2.2.1.1.2 h.2.2.1.2 (by change 24 * j + i < 192; omega)
+
+lemma sSame {o : Nat} (hm : Ctx m0 o m) (j : Nat) (hj : j < 64) :
+    ewOf m.dmem (off (sA m0) (24 * j)) = ewOf m0.dmem (off (sA m0) (24 * j)) := by
+  refine NativeRustcVm.ewOf_congr fun i hi ↦ ?_
+  rw [off_add]
+  exact preservesInput h hm h.2.1.1.2 h.2.1.2 (by change 24 * j + i < 1536; omega)
 
 end
-
 end NativeRustcVmX64.Ring.Target

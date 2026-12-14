@@ -1,15 +1,6 @@
 module
 
-public import NativeRustcVmArm.Ring.Coeff.Basic
-
-/-!
-# `ring_coefficients`: the environment of the loop's blocks
-
-The entry's facts (`P`: the stack, `f`, `g`, `out` readable and apart), the loop's environment
-(`envB`: the frame, the row of `out` turn `p` writes, `f_p`) well formed and matching `midS`
-(`body_wf`, `body_match`), what a block keeps (`after_block`: the turn's registers and the frame;
-`out`'s bytes below the block's writes) and what a call keeps (`after_call`).
--/
+public import NativeRustcVmArm.Ring.Coeff.Model
 
 namespace NativeRustcVmArm.Ring.Coeff
 
@@ -17,203 +8,207 @@ open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Ring
 
 public section
 
-variable {m0 : MachineData}
+variable {m0 m m' : MachineData} {p : Nat}
 
-/-! ## The entry's facts -/
-
-theorem stack_eq : ringCoefficientsStack = 768 := rfl
-
-/-- The entry's facts, unpacked. -/
 structure P (m0 : MachineData) : Prop where
   st : StackOk m0 ringCoefficientsStack
-  fm : Mapped m0.dmem (fA m0) 128
-  fw : NoWrap (fA m0) 128
-  fs : Apart (fA m0) 128 (stackBelow m0 ringCoefficientsStack) ringCoefficientsStack
-  gm : Mapped m0.dmem (gA m0) 128
-  gw : NoWrap (gA m0) 128
-  gs : Apart (gA m0) 128 (stackBelow m0 ringCoefficientsStack) ringCoefficientsStack
-  om : Mapped m0.dmem (oA m0) 1024
-  ow : NoWrap (oA m0) 1024
-  os : Apart (oA m0) 1024 (stackBelow m0 ringCoefficientsStack) ringCoefficientsStack
-  of : Apart (oA m0) 1024 (fA m0) 128
-  og : Apart (oA m0) 1024 (gA m0) 128
+  f : Readable m0 (fA m0) 192
+  fs : OffStack m0 (fA m0) 192 ringCoefficientsStack
+  g : Readable m0 (gA m0) 192
+  gs : OffStack m0 (gA m0) 192 ringCoefficientsStack
+  o : Readable m0 (oA m0) 1536
+  os : OffStack m0 (oA m0) 1536 ringCoefficientsStack
+  of : Apart (oA m0) 1536 (fA m0) 192
+  og : Apart (oA m0) 1536 (gA m0) 192
 
 theorem P.intro (h : RingCoefficientsPre m0) : P m0 :=
-  ⟨h.1, h.2.1.1.1, h.2.1.1.2, h.2.1.2, h.2.2.1.1.1, h.2.2.1.1.2, h.2.2.1.2, h.2.2.2.1.1.1,
-    h.2.2.2.1.1.2, h.2.2.2.1.2, h.2.2.2.2.1, h.2.2.2.2.2⟩
+  ⟨h.1, h.2.1.1, h.2.1.2, h.2.2.1.1, h.2.2.1.2, h.2.2.2.1.1, h.2.2.2.1.2, h.2.2.2.2.1, h.2.2.2.2.2⟩
 
 theorem P.hN (h : P m0) : ringCoefficientsStack ≤ m0.regs.SP.toNat := h.st.2.1
 
-theorem P.fbN (h : P m0) : (fb m0).toNat = m0.regs.SP.toNat - 176 :=
-  base_toNat (by have := h.hN; rw [stack_eq] at this; omega)
+theorem P.frame (h : P m0) : Readable m0 (fb m0) 288 :=
+  ⟨frame_mapped h.st (by decide), base_noWrap (Nat.le_trans (by decide) h.hN)⟩
 
-theorem P.sN (h : P m0) : (stackBelow m0 ringCoefficientsStack).toNat = m0.regs.SP.toNat - 768 :=
-  base_toNat h.hN
+theorem slots_le : ∀ a ∈ slots, a.1 + 8 ≤ 288 := by decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 176 := by decide
+theorem slots_ge : ∀ a ∈ slots, 240 ≤ a.1 := by decide
 
-theorem slots_ge : ∀ p ∈ slots, 80 ≤ p.1 := by decide
+theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
 
-/-- `out`'s bytes are outputs. -/
-theorem out_in (h : P m0) {i : Nat} (hi : i < 1024) :
-    InRange (oA m0) 1024 (oA m0 + BitVec.ofNat 64 i) :=
-  NativeRustcVm.inRange_add hi (by have := h.ow; unfold NoWrap at this; omega)
+theorem P.off (h : P m0) {q : BitVec 64} (ho : InRange (oA m0) 1536 q) : ¬InRange (fb m0) 288 q :=
+  NativeRustcVm.Apart.not_inRange (apart_frame h.hN (by decide) h.os) h.o.2 h.frame.2 ho
 
-/-- `out` is apart from the frame. -/
-theorem out_frame (h : P m0) : ∀ q, InRange (oA m0) 1024 q → ¬InRange (fb m0) 176 q := by
-  intro q hq hf
-  have hap : Apart (oA m0) 1024 (fb m0) 176 := apart_frame h.hN (by decide) h.os
-  have hnw : NoWrap (fb m0) 176 := base_noWrap (by have := h.hN; rw [stack_eq] at this; omega)
-  exact NativeRustcVm.Apart.not_inRange hap h.ow hnw hq hf
+theorem P.atF_nat (h : P m0) {lo : Nat} (hl : lo ≤ 288) :
+    (atF m0 lo).toNat = m0.regs.SP.toNat - 288 + lo := by
+  have hn := h.frame.2
+  unfold NoWrap at hn
+  have hsp : (fb m0).toNat = m0.regs.SP.toNat - 288 :=
+    base_toNat (Nat.le_trans (by decide : 288 ≤ ringCoefficientsStack) h.hN)
+  exact (NativeRustcVm.toNat_add_ofNat (by have := m0.regs.SP.toNat_lt; omega)).trans (by rw [hsp])
 
-theorem rowA_toNat (h : P m0) {p : Nat} (hp : p < 8) :
-    (rowA m0 p).toNat = (oA m0).toNat + 128 * p := by
-  unfold rowA
-  rw [NativeRustcVm.toNat_add_ofNat (by have := h.ow; unfold NoWrap at this; omega)]
-
-theorem fp_toNat (h : P m0) {p : Nat} (hp : p < 8) :
-    (fA m0 + BitVec.ofNat 64 (16 * p)).toNat = (fA m0).toNat + 16 * p := by
-  rw [NativeRustcVm.toNat_add_ofNat (by have := h.fw; unfold NoWrap at this; omega)]
-
-/-! ## The loop's environment -/
-
-section
-variable [Labels] {p : Nat} {m : MachineData}
-
-omit [Labels] in
-theorem body_wf (h : P m0) (hB : Body m0 p m) : (envB m0 p m).WF := by
-  have hp := hB.lt
+theorem P.argF (h : P m0) (hf : CFr m0 m) {lo n N : Nat} (hl : lo + n ≤ 288)
+    (hle : 288 + N ≤ ringCoefficientsStack) : Readable m (atF m0 lo) n ∧ OffStack m (atF m0 lo) n N := by
+  refine ⟨⟨fun i hi ↦ hf.kept _ (NativeRustcVm.Mapped.sub h.frame.1 hl i hi),
+    NativeRustcVm.NoWrap.sub h.frame.2 hl⟩, ?_⟩
+  unfold OffStack
+  apply Or.inr
   have hN := h.hN
-  have he := stack_eq
-  have hSP := m0.regs.SP.toNat_lt
-  have hfb := h.fbN
-  have hsN := h.sN
-  have hr := rowA_toNat h hp
-  have hf := fp_toNat h hp
-  have := h.ow; have := h.fw; have := h.os; have := h.fs; have := h.of
-  unfold NoWrap Apart at *
-  refine Env.wf_of ⟨⟨fun i hi ↦ hB.fr.kept _ (frame_mapped h.st (by decide) i hi), ?_⟩,
-    ⟨fun i hi ↦ hB.fr.kept _ ?_, ?_⟩, ⟨fun i hi ↦ hB.fr.kept _ ?_, ?_⟩, trivial⟩ ?_
-  · show (fb m0).toNat + 176 ≤ _; omega
-  · have := h.om (128 * p + i) (by omega)
-    rwa [← NativeRustcVm.addr_add_add] at this
-  · show (rowA m0 p).toNat + 128 ≤ _; omega
-  · have := h.fm (16 * p + i) (by omega)
-    rwa [← NativeRustcVm.addr_add_add] at this
-  · show (fA m0 + BitVec.ofNat 64 (16 * p)).toNat + 16 ≤ _; omega
-  · refine List.Pairwise.cons ?_ (List.Pairwise.cons ?_ (List.pairwise_singleton _ _))
-    · intro e he
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-      rcases he with rfl | rfl
-      · show (fb m0).toNat + 176 ≤ (rowA m0 p).toNat ∨ (rowA m0 p).toNat + 128 ≤ (fb m0).toNat
-        omega
-      · show (fb m0).toNat + 176 ≤ (fA m0 + BitVec.ofNat 64 (16 * p)).toNat ∨
-          (fA m0 + BitVec.ofNat 64 (16 * p)).toNat + 16 ≤ (fb m0).toNat
-        omega
-    · intro e he
-      simp only [List.mem_singleton] at he
-      subst he
-      show (rowA m0 p).toNat + 128 ≤ (fA m0 + BitVec.ofNat 64 (16 * p)).toNat ∨
-        (fA m0 + BitVec.ofNat 64 (16 * p)).toNat + 16 ≤ (rowA m0 p).toNat
-      omega
+  rw [stackBelow_eq hf.sp (by omega), base_toNat (by omega), h.atF_nat (by omega)]
+  omega
 
-theorem body_match (h : P m0) (hB : Body m0 p m) : Match (envB m0 p m) midS m :=
-  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st (by decide) (by decide), rfl,
-      fun h ↦ absurd h (by decide), rfl, fun h ↦ absurd h (by decide), trivial⟩
-    (by rw [hB.fr.sp]; simp [Sym.eval])
-    ⟨by show (m.regs.getXReg .X26).toBitVec = _; rw [hB.x26]; rfl,
-      by show (m.regs.getXReg .X27).toBitVec = _; rw [hB.x27]; rfl, trivial⟩ trivial trivial trivial
+theorem P.argExt (h : P m0) (hf : CFr m0 m) {a : BitVec 64} {M lo n N : Nat}
+    (ha : Readable m0 a M) (hap : OffStack m0 a M ringCoefficientsStack) (hl : lo+n ≤ M) (hn : 0 < n)
+    (hle : 288 + N ≤ ringCoefficientsStack) :
+    Readable m (a + BitVec.ofNat 64 lo) n ∧ OffStack m (a + BitVec.ofNat 64 lo) n N := by
+  refine ⟨⟨fun i hi ↦ hf.kept _ (NativeRustcVm.Mapped.sub ha.1 hl i hi), NativeRustcVm.NoWrap.sub ha.2 hl⟩, ?_⟩
+  have hap' := hf.apart h.hN hap hle
+  have hn' := ha.2
+  unfold OffStack Apart NoWrap at *
+  rw [NativeRustcVm.toNat_add_ofNat (by omega : a.toNat + lo < 2 ^ 64)]
+  omega
 
-/-- The value of a location of the frame in a block's environment. -/
-theorem eval_gLoc1 (b : Nat) :
-    (gLoc b).1.eval (envB m0 p m) = (locVal (fb m0) 176 m (gLoc b).1).toBitVec := by
-  rcases b with _ | _ | _ | _ | _ | _ | _ | _ | b <;> rfl
+theorem P.atFp (h : P m0) (hf : CFr m0 m) (hp : p < 8) :
+    NativeRustcVm.EWAt m.dmem (fP m0 p) (fE m0 p) := by
+  refine NativeRustcVm.BytesAt.of_sameOutside
+    (NativeRustcVm.ewAt_of_mapped (NativeRustcVm.Mapped.sub h.f.1 (by omega : 24 * p + 24 ≤ 192)))
+    hf.same fun i hi hh ↦ ?_
+  rw [NativeRustcVm.length_ewBytes] at hi
+  rw [NativeRustcVm.addr_add_add] at hh
+  rcases hh with hh | hh
+  · exact NativeRustcVm.Apart.not_inRange_add h.fs h.f.2 (base_noWrap h.hN) (by omega) hh
+  · exact NativeRustcVm.Apart.not_inRange_add h.of.symm h.f.2 h.o.2 (by omega) hh
 
-theorem eval_gLoc2 (b : Nat) :
-    (gLoc b).2.eval (envB m0 p m) = (locVal (fb m0) 176 m (gLoc b).2).toBitVec := by
-  rcases b with _ | _ | _ | _ | _ | _ | _ | _ | b <;> rfl
+theorem row_nat (h : P m0) (hp : p < 8) : (rowA m0 p).toNat = (oA m0).toNat + 192 * p :=
+  NativeRustcVm.toNat_add_ofNat (by have := h.o.2; unfold NoWrap at this; omega)
 
-omit [Labels] in
-theorem gLoc_cs (b : Nat) : locCS 176 (gLoc b).1 = true ∧ locCS 176 (gLoc b).2 = true := by
-  rcases b with _ | _ | _ | _ | _ | _ | _ | _ | b <;> exact ⟨rfl, rfl⟩
+theorem body_wf (h : P m0) (b : Body m0 p m) : (envB m0 p m).WF := by
+  have hp := b.lt
+  have hor := NativeRustcVm.NoWrap.sub h.o.2 (by omega : 192*p+192 ≤ 1536)
+  refine Env.wf_of ⟨⟨fun i hi ↦ b.fr.kept _ (h.frame.1 i hi), h.frame.2⟩,
+    ⟨fun i hi ↦ b.fr.kept _ (NativeRustcVm.Mapped.sub h.o.1 (by omega) i hi), hor⟩, trivial⟩
+    (List.pairwise_pair.mpr ?_)
+  have hap := apart_frame h.hN (by decide : 288 ≤ ringCoefficientsStack) h.os
+  have hrow := row_nat h hp
+  change Apart (fb m0) 288 (rowA m0 p) 192
+  change Apart (oA m0) 1536 (fb m0) 288 at hap
+  unfold Apart at *
+  omega
 
-/-! ## After a block -/
+theorem body_match [Labels] (h : P m0) (b : Body m0 p m) : Match (envB m0 p m) midS m :=
+  match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.st (by decide : 288 ≤ ringCoefficientsStack) (by decide),
+      rfl, fun he ↦ False.elim (by contradiction), trivial⟩
+    (by simpa [Sym.eval] using b.fr.sp)
+    ⟨by simpa [Sym.eval] using b.x20, by simpa [Sym.eval] using b.x21, trivial⟩ trivial trivial trivial
 
-/-- **After a block** of turn `p` that keeps the pointers and writes in the frame below the slots
-and in the row's bytes from `lo` to `hi`: the turn's registers and frame, and `out`'s bytes before
-the row's byte `lo`. -/
-theorem after_block (h : P m0) (hB : Body m0 p m) {S' : SState} {m' : MachineData}
-    (hm1 : Match (envB m0 p m) S' m') (hptr : ptrsOk S' = true) {lo hi : Nat}
-    (hwr : wrOk lo hi S' = true) (hlo : lo ≤ hi) (hhi : hi ≤ 128) :
-    Body m0 p m' ∧ ∀ L : List EW, 16 * L.length ≤ 128 * p + lo →
-      NativeRustcVm.EWsAt m.dmem (oA m0) L → NativeRustcVm.EWsAt m'.dmem (oA m0) L := by
-  have hwf := body_wf h hB
-  simp only [ptrsOk, Bool.and_eq_true, beq_iff_eq] at hptr
-  obtain ⟨⟨h26, h27⟩, hsp⟩ := hptr
-  simp only [wrOk, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
-    decide_eq_true_eq] at hwr
-  have hp := hB.lt
-  have hfr := hB.fr.ofBlockW (body_match h hB) hm1 hwf rfl (by rw [hsp]; rfl) (fun _ h ↦ by cases h)
-    rfl (by decide) h.hN slots_le fun w hw ↦ by
-      rcases hwr w hw with ⟨h0, h1⟩ | ⟨⟨h0, h1⟩, h2⟩
-      · exact .inl ⟨h0, by omega, fun q hq ↦ .inl (by have := slots_ge q hq; omega)⟩
-      · refine .inr ⟨by rw [h0]; decide, fun b sz hb ↦ ?_⟩
-        rw [h0] at hb
-        cases hb
-        refine ⟨by omega, fun i hi ↦ ?_⟩
-        rw [rowA, NativeRustcVm.addr_add_add]
-        exact out_in h (by omega)
-  refine ⟨⟨hfr, hp, ?_, ?_⟩, fun L hL hL0 ↦ ?_⟩
-  · rw [hm1.regs .X26 _ h26]; rfl
-  · rw [hm1.regs .X27 _ h27]; rfl
-  · refine NativeRustcVm.BytesAt.of_sameOutside hL0 (hm1.sameOutside hwf) fun i hi ↦ ?_
-    rw [NativeRustcVm.length_ewsBytes] at hi
-    have hai : (oA m0 + BitVec.ofNat 64 i).toNat = (oA m0).toNat + i := by
-      rw [NativeRustcVm.toNat_add_ofNat (by have := h.ow; unfold NoWrap at this; omega)]
-    have hfbN := h.fbN
-    have hfr0 := out_frame h _ (out_in h (i := i) (by omega))
-    rw [Sym.inRange_iff (base_noWrap (by have := h.hN; rw [stack_eq] at this; omega)), hai,
-      hfbN] at hfr0
-    refine not_written fun w hw b sz hb ↦ ?_
-    rw [hai]
-    rcases hwr w hw with ⟨h0, h1⟩ | ⟨⟨h0, h1⟩, h2⟩
-    · rw [h0] at hb
-      obtain ⟨h1, h2⟩ := Prod.mk.inj (Option.some.inj hb)
-      subst h1 h2
-      rw [hfbN]
-      omega
-    · rw [h0] at hb
-      obtain ⟨h1, h2⟩ := Prod.mk.inj (Option.some.inj hb)
-      subst h1 h2
-      rw [rowA_toNat h hp]
-      omega
+/-- The updated element of `G`, the argument scratch, or the written coefficient. -/
+@[expose] def window (flo fhi olo ohi : Nat) (w : Write) : Prop :=
+  (w.r = 0 ∧ ((flo ≤ w.off ∧ w.off + w.n ≤ fhi) ∨ (216 ≤ w.off ∧ w.off + w.n ≤ 240))) ∨
+    (w.r = 1 ∧ olo ≤ w.off ∧ w.off + w.n ≤ ohi)
 
-/-! ## After a call -/
+theorem body_block [Labels] (h : P m0) (b : Body m0 p m) {S : SState}
+    (hm : Match (envB m0 p m) S m') (hsp : S.sp = midS.sp)
+    (hk : ∀ r ∈ keep, S.reg r = some (.reg r))
+    {flo fhi olo ohi : Nat} (hf : fhi ≤ 240) (ho : ohi ≤ 192)
+    (hw : ∀ w ∈ S.mem, window flo fhi olo ohi w) : CFr m0 m' := by
+  have hp := b.lt
+  refine b.fr.ofBlockW (body_match h b) hm (body_wf h b) rfl hsp
+    (fun r hr ↦ ⟨.reg r, ?_, hk r hr⟩) rfl (by decide) h.hN slots_le fun w hm ↦ ?_
+  · simp only [keep, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  · rcases hw w hm with ⟨hr, hwin⟩ | ⟨hr, hlo, hhi⟩
+    · have hhi : w.off + w.n ≤ 240 := by rcases hwin with ⟨_, e⟩ | ⟨_, e⟩ <;> omega
+      exact .inl ⟨hr, by omega, fun a ha ↦ .inl (by have := slots_ge a ha; omega)⟩
+    · refine .inr ⟨by rw [hr]; decide, fun a n ha ↦ ?_⟩
+      rw [hr] at ha
+      change some (rowA m0 p, 192) = some (a,n) at ha
+      cases ha
+      refine ⟨by omega, fun i hi ↦ ?_⟩
+      rw [NativeRustcVm.addr_add_add]
+      exact NativeRustcVm.inRange_add (by omega) (by decide)
 
-/-- **After a call** that keeps the callee-saved registers and changes only its `N'` bytes of
-stack: the turn's registers and frame, every location a call keeps, `out`. -/
-theorem after_call (h : P m0) (hB : Body m0 p m) {m2 : MachineData} {N' : Nat}
-    (hN' : 176 + N' ≤ ringCoefficientsStack)
-    (hcs : ∀ r, calleeSaved r = true → m2.regs.getXReg r = m.regs.getXReg r)
-    (hs : SameOutside m.dmem m2.dmem fun q ↦ InRange (stackBelow m N') N' q ∨ False)
-    (hfr : CFr m0 m2) :
-    Body m0 p m2 ∧ (∀ s, locCS 176 s = true → locVal (fb m0) 176 m2 s = locVal (fb m0) 176 m s) ∧
-      ∀ L : List EW, 16 * L.length ≤ 1024 →
-        NativeRustcVm.EWsAt m.dmem (oA m0) L → NativeRustcVm.EWsAt m2.dmem (oA m0) L := by
-  have hN := h.hN
-  refine ⟨⟨hfr, hB.lt, by rw [hcs .X26 rfl]; exact hB.x26, by rw [hcs .X27 rfl]; exact hB.x27⟩,
-    fun s hl ↦ locVal_call hB.fr.sp (by omega) hcs hs hl, fun L hL hL0 ↦ ?_⟩
-  have hap := hB.fr.apart hN h.os (N' := N') hN'
-  refine NativeRustcVm.BytesAt.of_sameOutside hL0 hs fun i hi ↦ ?_
+/-- Concrete writes of a block imply numerical address windows. -/
+theorem written_windows (h : P m0) (hp : p < 8) {S : SState} {q : BitVec 64}
+    {flo fhi olo ohi : Nat} (hw : ∀ w ∈ S.mem, window flo fhi olo ohi w)
+    (hq : Written (envB m0 p m) S q) :
+    (m0.regs.SP.toNat - 288 + flo ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 288 + fhi) ∨
+    (m0.regs.SP.toNat - 288 + 216 ≤ q.toNat ∧ q.toNat < m0.regs.SP.toNat - 288 + 240) ∨
+    ((oA m0).toNat + 192*p + olo ≤ q.toNat ∧ q.toNat < (oA m0).toNat + 192*p + ohi) := by
+  obtain ⟨w, hw', a, n, ha, h0, h1⟩ := hq
+  rcases hw w hw' with ⟨hr, hwin⟩ | ⟨hr, hlo, hhi⟩
+  · rw [hr] at ha
+    change some (fb m0, 288) = some (a,n) at ha
+    cases ha
+    rw [base_toNat (Nat.le_trans (by decide : 288 ≤ ringCoefficientsStack) h.hN)] at h0 h1
+    rcases hwin with ⟨hl, hh⟩ | ⟨hl, hh⟩
+    · exact .inl ⟨by omega, by omega⟩
+    · exact .inr (.inl ⟨by omega, by omega⟩)
+  · rw [hr] at ha
+    change some (rowA m0 p, 192) = some (a,n) at ha
+    cases ha
+    rw [row_nat h hp] at h0 h1
+    exact .inr (.inr ⟨by omega, by omega⟩)
+
+theorem g_block [Labels] (h : P m0) (b : Body m0 p m) {S : SState}
+    (hm : Match (envB m0 p m) S m') {flo fhi olo ohi j : Nat}
+    (hw : ∀ w ∈ S.mem, window flo fhi olo ohi w) (ho : ohi ≤ 192)
+    (hj : j < 8) (hs : 24*j+24 ≤ flo ∨ fhi ≤ 24*j) {x : EW}
+    (hx : NativeRustcVm.EWAt m.dmem (atF m0 (24*j)) x) :
+    NativeRustcVm.EWAt m'.dmem (atF m0 (24*j)) x := by
+  refine NativeRustcVm.BytesAt.of_sameOutside hx (hm.sameOutside (body_wf h b)) fun i hi hq ↦ ?_
+  rw [NativeRustcVm.length_ewBytes] at hi
+  have hw' := written_windows h b.lt hw hq
+  rw [NativeRustcVm.addr_add_add, h.atF_nat (by omega)] at hw'
+  have hap := apart_frame h.hN (by decide : 288 ≤ ringCoefficientsStack) h.os
+  change Apart (oA m0) 1536 (fb m0) 288 at hap
+  unfold Apart at hap
+  rw [base_toNat (Nat.le_trans (by decide : 288 ≤ ringCoefficientsStack) h.hN)] at hap
+  have := b.lt
+  omega
+
+theorem out_block [Labels] (h : P m0) (b : Body m0 p m) {S : SState}
+    (hm : Match (envB m0 p m) S m') {flo fhi olo ohi : Nat}
+    (hw : ∀ w ∈ S.mem, window flo fhi olo ohi w) (hf : fhi ≤ 240)
+    {L : List EW} (hl : 24*L.length ≤ 192*p+olo) (hl' : 24*L.length ≤ 1536)
+    (hx : NativeRustcVm.EWsAt m.dmem (oA m0) L) : NativeRustcVm.EWsAt m'.dmem (oA m0) L := by
+  refine NativeRustcVm.BytesAt.of_sameOutside hx (hm.sameOutside (body_wf h b)) fun i hi hq ↦ ?_
   rw [NativeRustcVm.length_ewsBytes] at hi
-  rintro (hq | hq)
-  · have hsb := stackBelow_eq hB.fr.sp (N' := N') (by omega)
-    have hnw : NoWrap (stackBelow m N') N' := by
-      rw [hsb]; unfold NoWrap; rw [base_toNat (by omega)]; have := m0.regs.SP.toNat_lt; omega
-    exact NativeRustcVm.Apart.not_inRange_add hap h.ow hnw (i := i) (by omega) hq
-  · exact hq
+  have hw' := written_windows h b.lt hw hq
+  rw [NativeRustcVm.toNat_add_ofNat (by have := h.o.2; unfold NoWrap at this; omega)] at hw'
+  have hap := apart_frame h.hN (by decide : 288 ≤ ringCoefficientsStack) h.os
+  change Apart (oA m0) 1536 (fb m0) 288 at hap
+  unfold Apart at hap
+  rw [base_toNat (Nat.le_trans (by decide : 288 ≤ ringCoefficientsStack) h.hN)] at hap
+  omega
 
-end
+theorem out_call (h : P m0) {N lo n : Nat} (hf : CFr m0 m) (hN : 288 + N ≤ ringCoefficientsStack)
+    (hs : SameOutside m.dmem m'.dmem fun q ↦ InRange (stackBelow m N) N q ∨ InRange (atF m0 lo) n q)
+    (hlo : lo+n ≤ 288) {L : List EW} (hl : 24*L.length ≤ 1536)
+    (hx : NativeRustcVm.EWsAt m.dmem (oA m0) L) : NativeRustcVm.EWsAt m'.dmem (oA m0) L := by
+  refine NativeRustcVm.BytesAt.of_sameOutside hx hs fun i hi hg ↦ ?_
+  rw [NativeRustcVm.length_ewsBytes] at hi
+  rcases hg with hg | hg
+  · exact NativeRustcVm.Apart.not_inRange_add (hf.apart h.hN h.os hN) h.o.2
+      (noWrap_stackBelow (hf.stackOk h.st (by decide) hN)) (by omega) hg
+  · exact h.off (NativeRustcVm.inRange_add (by omega) (by decide))
+      (NativeRustcVm.InRange.of_sub hg h.frame.2 hlo)
+
+theorem g_keep (h : P m0) {N lo n : Nat} (hf : CFr m0 m) (hN : 288 + N ≤ ringCoefficientsStack)
+    (hs : SameOutside m.dmem m'.dmem fun q ↦ InRange (stackBelow m N) N q ∨ InRange (atF m0 lo) n q)
+    (hlo : 192 ≤ lo) (hhi : lo+n ≤ 288) {b : Nat} (hb : b < 8) {x : EW}
+    (hx : NativeRustcVm.EWAt m.dmem (atF m0 (24*b)) x) :
+    NativeRustcVm.EWAt m'.dmem (atF m0 (24*b)) x := by
+  refine NativeRustcVm.BytesAt.of_sameOutside hx hs fun i hi hg ↦ ?_
+  rw [NativeRustcVm.length_ewBytes] at hi
+  rw [NativeRustcVm.addr_add_add] at hg
+  have hn := h.hN
+  have hs' := hf.stackOk h.st (by decide) hN
+  rcases hg with hg | hg
+  · rw [Sym.inRange_iff (noWrap_stackBelow hs'), stackBelow_eq hf.sp (by omega),
+      base_toNat (by omega), h.atF_nat (by omega)] at hg
+    omega
+  · rw [Sym.inRange_iff (NativeRustcVm.NoWrap.sub h.frame.2 hhi), h.atF_nat (by omega),
+      h.atF_nat (by omega)] at hg
+    omega
 
 end
 

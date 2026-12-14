@@ -7,7 +7,7 @@ public import NativeRustcVm.Layout.RepLemmas
 
 /-! Transfer the verifier's stack, writable areas and read-only areas to calls inside its frame. -/
 
-namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak.V6
+namespace NativeRustcVmX64.KeccakGkr.VerifyKeccak
 
 open NativeRustcX64 NativeRustcVmX64.Transcript NativeRustcVmX64.Layout.BuildFrame
 open NativeRustcVm (Region)
@@ -62,7 +62,18 @@ abbrev outerStack (m : MachineData) := stackRegion m verifyKeccakStack
 
 abbrev outerReads (m : MachineData) (a : Region) (inst values : Array EW) : List Region :=
   [a, ewsRegion (reg m .rdx) inst.size, ewsRegion (reg m .r8) values.size] ++
-    keccakTables ++ [argsRegion m 3]
+    keccakTables ++ [argsRegion m 2]
+
+theorem outer_areas (hp : VerifyKeccakPre a s inst values m) :
+    Areas m verifyKeccakStack (frontWrites m) (outerReads m a inst values) := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hA, _⟩ := hp
+  exact hA
+
+theorem outer_got (hp : VerifyKeccakPre a s inst values m) :
+    GotAt m verifyKeccakStack ((frontWrites m ++ outerReads m a inst values).map fun r ↦ (r.addr, r.size))
+      ["memcpy", "memset"] := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hG⟩ := hp
+  exact hG
 
 structure CallGeometry (m d : MachineData) (a : Region) (inst values : Array EW) (n o : Nat) : Prop where
   frame : FrontBody m o d
@@ -92,18 +103,9 @@ theorem CallGeometry.parentOk (g : CallGeometry (s := s) m d a inst values n o) 
   have hk := g.frame.fr.kept
   rcases hr with rfl | hr
   · exact ⟨NativeRustcVm.Transcript.Mapped.keeps g.outer.1.2.2 hk, frame_noWrap g.outer.1 le_rfl⟩
-  · have hA := g.outer.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-    have h := Areas.ok hA hr
+  · have h := Areas.ok (outer_areas g.outer) hr
     exact ⟨NativeRustcVm.Transcript.Mapped.keeps h.1 hk, h.2⟩
 
-theorem outer_areas (hp : VerifyKeccakPre a s inst values m) :
-    Areas m verifyKeccakStack (frontWrites m) (outerReads m a inst values) :=
-  hp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-
-theorem outer_got (hp : VerifyKeccakPre a s inst values m) :
-    GotAt m verifyKeccakStack ((frontWrites m ++ outerReads m a inst values).map fun r ↦ (r.addr, r.size))
-      ["memcpy"] :=
-  hp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- Every read in the entry contract is disjoint from all writes made so far. -/
 theorem front_read {r : Region} (hp : VerifyKeccakPre a s inst values m) {o : Nat}
@@ -124,7 +126,7 @@ theorem CallGeometry.rc (g : CallGeometry (s := s) m d a inst values n o) : RcAt
 
 theorem CallGeometry.got (g : CallGeometry (s := s) m d a inst values n o) (rs : List Region)
     (hparts : ∀ r ∈ rs, ∃ p ∈ outerStack m :: (frontWrites m ++ outerReads m a inst values), Within r p) :
-    GotAt d n (rs.map fun r ↦ (r.addr, r.size)) ["memcpy"] := by
+    GotAt d n (rs.map fun r ↦ (r.addr, r.size)) ["memcpy", "memset"] := by
   have hg := outer_got g.outer
   have hw (p : BitVec 64 × Nat) (hp : p ∈ (frontWrites m).map fun r ↦ (r.addr, r.size)) :
       NativeRustcVm.NoWrap p.1 p.2 := by
@@ -163,7 +165,7 @@ theorem CallGeometry.localRegion (g : CallGeometry (s := s) m d a inst values n 
     Within ⟨off (frontBase m) j, k⟩ (outerStack m) ∧
       NativeRustcVm.Apart (stackBelow d n) (n + 8) (off (frontBase m) j) k := by
   have hS := g.outer.1
-  have hf : frameSize ≤ verifyKeccakStack := by decide
+  have hf : frameSize ≤ verifyKeccakStack := by decide +kernel
   have hF := hS.1
   have ht := hS.2.1
   have hsp := g.frame.fr.sp
@@ -179,4 +181,4 @@ theorem CallGeometry.localRegion (g : CallGeometry (s := s) m d a inst values n 
 
 end
 
-end NativeRustcVmX64.KeccakGkr.VerifyKeccak.V6
+end NativeRustcVmX64.KeccakGkr.VerifyKeccak

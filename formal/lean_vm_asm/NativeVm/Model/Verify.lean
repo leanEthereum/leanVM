@@ -55,9 +55,9 @@ def verifyExecution (program : Program) (publicInput : Vector UInt64 4) : VM Uni
   -- 6] KECCAK validity, by GKR over the rounds
   let (keccakPoint, keccakSlices) ← keccakPhase layout evaluations
   -- 7] ring switching, then one opening of the stack for every claim with a placement
-  let (target, ringPoint, coefficients) ← ringSwitch keccakPoint keccakSlices
+  let (target, coefficients) ← ringSwitch keccakSlices
   verifyStackedOpening layout.stackLog logInverseRate
-    (#[ringSwitchClaim layout target ringPoint coefficients] ++
+    (#[ringSwitchClaim layout target keccakPoint coefficients] ++
       claims.filterMap (·.onStack layout) ++ #[ood])
   -- 8] the bus's bytecode claim, last: a pass over the program
   let value ← liftOpt (program.evaluate bus.bytecodePoint)

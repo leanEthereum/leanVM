@@ -27,13 +27,12 @@ theorem allOf_of {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ a ∈ l
 /-- The forms over bytes that stayed the same. -/
 theorem FormsAt.of_same {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     (h : FormsAt d a G) (hs : Same d d' a formsBytes) : FormsAt d' a G := by
-  have hf : formBufBytes = 5792 := rfl
-  have hb : formsBytes = 104256 := rfl
+  have hf : formBufBytes = 7720 := rfl
   refine ⟨h.size, h.row_size, fun t ht s hs' ↦ ?_⟩
   have h1 := h.row_size t ht
   have h2 := h.size
   exact NativeRustcVm.Tables.FormBufAt.of_same (h.forms t ht s hs')
-    (hs.sub (by rw [hb, hf]; unfold nTables at h2; omega))
+    (hs.sub (by unfold formsBytes; rw [hf]; omega))
 
 /-- A region a block reads besides the frame and `A` bytes above it. -/
 @[expose] def ROk (m0 : MachineData) (A : Nat) (e : BitVec 64 × Nat) : Prop :=
@@ -44,18 +43,17 @@ section
 variable [Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW}
 
-/-- **A block's environment**: the frame and `A` (`0` or `72`) bytes above it, regions `rs`
-apart. -/
+/-- **A block's environment**: the frame, optionally its stack arguments, and pairwise disjoint
+regions `rs`. -/
 theorem wfB (h : Pre L rows bl Fm SL m0) {m : MachineData} (hk : Kept m0.dmem m.dmem) {A : Nat}
-    (hA : A = 0 ∨ A = 72) {rs : List (BitVec 64 × Nat)} (hrs : ∀ e ∈ rs, ROk m0 A e)
+    (hA : A = 0 ∨ A = argsBytes) {rs : List (BitVec 64 × Nat)} (hrs : ∀ e ∈ rs, ROk m0 A e)
     (hd : rs.Pairwise fun e e' ↦ Apart e.1 e.2 e'.1 e'.2) :
     (Env.ofMachine m ((base m0 F, F + A) :: rs)).WF := by
-  have hN := h.stack.2.1
-  have hb := base_toNat (m0 := m0) (F := F) (by rw [N_eq] at hN; show 11824 ≤ _; omega)
+  have hN := N_le h
+  have hb := base_toNat (m0 := m0) (F := F) (F_le h)
   have hsb : (stackBelow m0 N).toNat = m0.regs.SP.toNat - N := base_toNat hN
   have hsp := sp_toNat m0
-  have hF : F = 11824 := rfl
-  have hNe := N_eq
+  have hFN : F ≤ N := by decide
   refine Env.wf_of ⟨?_, allOf_of fun e he ↦
     ⟨fun i hi ↦ hk _ ((hrs e he).2.1.1 i hi), (hrs e he).2.1.2⟩⟩
     (List.Pairwise.cons (fun e he ↦ ?_) hd)
@@ -65,32 +63,37 @@ theorem wfB (h : Pre L rows bl Fm SL m0) {m : MachineData} (hk : Kept m0.dmem m.
     · exact mappedA h hk
   · obtain ⟨hpos, -, hoff, hsa⟩ := hrs e he
     unfold OffStack Apart at hoff
-    show Apart (base m0 F) (F + A) e.1 e.2
-    unfold Apart
+    rw [hsb] at hoff
+    change (base m0 F).toNat + (F + A) ≤ e.1.toNat ∨ e.1.toNat + e.2 ≤ (base m0 F).toNat
+    rw [hb]
     rcases hA with rfl | rfl
     · omega
-    · have := hsa (by omega)
-      unfold Apart at this
+    · have hsa' := hsa (by decide)
+      unfold Apart at hsa'
+      rw [← hsp] at hsa'
       omega
 
 theorem forms_nw (h : Pre L rows bl Fm SL m0) : NoWrap m0.regs.X1.toBitVec formsBytes :=
-  h.formsOk.1.2
+  (h.outputOk (_, formsBytes) (by simp [written])).1.1.2
 
 /-- **The forms through a block** writing only the frame and the stack arguments. -/
 theorem forms_block (h : Pre L rows bl Fm SL m0) {m st : MachineData} {A : Nat}
-    (hA : A = 0 ∨ A = 72) {rs : List (BitVec 64 × Nat)} {S : SState}
+    (hA : A = 0 ∨ A = argsBytes) {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m ((base m0 F, F + A) :: rs)) S st)
     (hwf : (Env.ofMachine m ((base m0 F, F + A) :: rs)).WF)
     (hw : ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ F + A) {G : Array (Array FormW)}
     (hG : FormsAt m.dmem m0.regs.X1.toBitVec G) : FormsAt st.dmem m0.regs.X1.toBitVec G := by
-  have hN := h.stack.2.1
-  have hNe := N_eq
-  have hF : F = 11824 := rfl
-  have hb := base_toNat (m0 := m0) (F := F) (by rw [N_eq] at hN; show 11824 ≤ _; omega)
+  have hN := N_le h
+  have hFl := F_le h
+  have hFN : F ≤ N := by decide
+  have hb := base_toNat (m0 := m0) (F := F) hFl
   have hsb : (stackBelow m0 N).toNat = m0.regs.SP.toNat - N := base_toNat hN
   have hsp := sp_toNat m0
-  have hoff := h.formsOk.2
-  have hfa := h.fArgs
+  have hoff : OffStack m0 m0.regs.X1.toBitVec formsBytes N :=
+    (h.outputOk (m0.regs.X1.toBitVec, formsBytes) (by simp [written])).1.2
+  have hfa := (h.inputOk (m0.regs.SP.toBitVec, 64) (by simp [inputs])).2
+    (m0.regs.X1.toBitVec, formsBytes) (by simp [written])
+  change Apart m0.regs.SP.toBitVec argsBytes m0.regs.X1.toBitVec formsBytes at hfa
   have hnw := forms_nw h
   have hbnw : NoWrap (base m0 F) (F + A) := by
     unfold NoWrap; rw [hb]; have := argsNW h; rcases hA with rfl | rfl <;> omega
@@ -98,15 +101,16 @@ theorem forms_block (h : Pre L rows bl Fm SL m0) {m st : MachineData} {A : Nat}
   have hin := Written.inRange (r := 0) rfl hbnw hw hq
   rw [Sym.inRange_iff hbnw, hb] at hin
   unfold OffStack Apart at hoff
+  rw [hsb] at hoff
   unfold Apart at hfa
   unfold NoWrap at hnw
-  have : formsBytes = 104256 := rfl
+  have hspLt := m0.regs.SP.toNat_lt
   rw [NativeRustcVm.toNat_add_ofNat (by omega)] at hin
   rcases hA with rfl | rfl <;> omega
 
 /-- The forms through a block of the body (`wrOk`). -/
 theorem forms_wrOk (h : Pre L rows bl Fm SL m0) {m st : MachineData} {A : Nat}
-    (hA : A = 0 ∨ A = 72) {rs : List (BitVec 64 × Nat)} {S : SState}
+    (hA : A = 0 ∨ A = argsBytes) {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (Env.ofMachine m ((base m0 F, F + A) :: rs)) S st)
     (hwf : (Env.ofMachine m ((base m0 F, F + A) :: rs)).WF) (hw : wrOk S = true)
     {G : Array (Array FormW)} (hG : FormsAt m.dmem m0.regs.X1.toBitVec G) :
@@ -114,7 +118,7 @@ theorem forms_wrOk (h : Pre L rows bl Fm SL m0) {m st : MachineData} {A : Nat}
   forms_block h hA hm hwf (fun w hw' ↦ by
     have := List.all_eq_true.mp hw w hw'
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at this
-    exact ⟨this.1, by have hF : F = 11824 := rfl; omega⟩) hG
+    exact ⟨this.1, this.2.trans ((show 272 ≤ F by decide).trans (Nat.le_add_right F A))⟩) hG
 
 /-- **The forms through a call** writing its `N'` bytes of stack below the frame. -/
 theorem forms_call (h : Pre L rows bl Fm SL m0) {st m2 : MachineData}
@@ -122,8 +126,9 @@ theorem forms_call (h : Pre L rows bl Fm SL m0) {st m2 : MachineData}
     (hs : SameOutside st.dmem m2.dmem (InRange (stackBelow st N') N'))
     {G : Array (Array FormW)} (hG : FormsAt st.dmem m0.regs.X1.toBitVec G) :
     FormsAt m2.dmem m0.regs.X1.toBitVec G := by
-  have hN := h.stack.2.1
-  have hoff := h.formsOk.2
+  have hN := N_le h
+  have hoff : OffStack m0 m0.regs.X1.toBitVec formsBytes N :=
+    (h.outputOk (m0.regs.X1.toBitVec, formsBytes) (by simp [written])).1.2
   have hnw := forms_nw h
   have hsb : (stackBelow m0 N).toNat = m0.regs.SP.toNat - N := base_toNat hN
   have hsb' : (stackBelow st N').toNat = m0.regs.SP.toNat - (F + N') := by
@@ -133,6 +138,7 @@ theorem forms_call (h : Pre L rows bl Fm SL m0) {st m2 : MachineData}
   refine FormsAt.of_same hG (Same.of_sameOutside hs fun j hj hq ↦ ?_)
   rw [Sym.inRange_iff hcnw, hsb'] at hq
   unfold OffStack Apart at hoff
+  rw [hsb] at hoff
   unfold NoWrap at hnw
   rw [NativeRustcVm.toNat_add_ofNat (by omega)] at hq
   omega

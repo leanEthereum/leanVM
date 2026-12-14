@@ -124,15 +124,15 @@ theorem bytes_eq (h : Fr m0 F N slots keep outs m) (hS : StackOk m0 N) {a : BitV
 
 /-- A slice apart from the stack and the outputs reads as at the entry. -/
 theorem slice_eq (h : Fr m0 F N slots keep outs m) (hS : StackOk m0 N) {a n : UInt64}
-    (hok : SliceOk m0 a n N) (ho : ∀ j < 16 * n.toNat, ¬outs (a.toBitVec + BitVec.ofNat 64 j)) :
+    (hok : SliceOk m0 a n N) (ho : ∀ j < 24 * n.toNat, ¬outs (a.toBitVec + BitVec.ofNat 64 j)) :
     slice m a n = slice m0 a n := by
   unfold slice
   rw [NativeRustcVm.ewsOf_congr (Fr.bytes_eq h hS hok.1.2 hok.2 ho)]
 
 /-- `n` elements apart from the stack and the outputs read as at the entry. -/
 theorem ewsOf_eq (h : Fr m0 F N slots keep outs m) (hS : StackOk m0 N) {a : BitVec 64} {n : Nat}
-    (hna : NoWrap a (16 * n)) (ha : OffStack m0 a (16 * n) N)
-    (ho : ∀ j < 16 * n, ¬outs (a + BitVec.ofNat 64 j)) :
+    (hna : NoWrap a (24 * n)) (ha : OffStack m0 a (24 * n) N)
+    (ho : ∀ j < 24 * n, ¬outs (a + BitVec.ofNat 64 j)) :
     NativeRustcVm.ewsOf m.dmem a n = NativeRustcVm.ewsOf m0.dmem a n :=
   NativeRustcVm.ewsOf_congr (Fr.bytes_eq h hS hna ha ho)
 
@@ -311,30 +311,17 @@ theorem FrameWords.block [Labels] {m m' : MachineData} {b : BitVec 64} {sz : Nat
     FrameWords m'.dmem b ws := fun p hp ↦
   wordAt_keep hm rfl (hws p hp).1 (hws p hp).2 (h p hp)
 
-/-- The words of the elements from `a`, two each. -/
-theorem ewsAt_of_words {d : DataMem} {a : BitVec 64} :
-    ∀ (xs : List NativeVm.Model.EW), (∀ i (h : i < xs.length),
-      NativeRustcVm.WordAt d (a + BitVec.ofNat 64 (16 * i)) xs[i].c0 ∧
-      NativeRustcVm.WordAt d (a + BitVec.ofNat 64 (16 * i + 8)) xs[i].c1) →
-      NativeRustcVm.EWsAt d a xs
-  | [], _ => NativeRustcVm.ewsAt_nil d a
-  | x :: xs, h => by
-    rw [show x :: xs = [x] ++ xs from rfl, NativeRustcVm.ewsAt_append]
-    refine ⟨?_, ?_⟩
-    · rw [NativeRustcVm.ewsAt_singleton, NativeRustcVm.ewAt_iff]
-      have := h 0 (by simp)
-      simp only [Nat.mul_zero, Nat.zero_add, List.getElem_cons_zero] at this
-      refine ⟨by simpa using this.1, ?_⟩
-      have h8 := this.2
-      rwa [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl]
-    · simp only [List.length_singleton]
-      refine ewsAt_of_words xs fun i hi ↦ ?_
-      have := h (i + 1) (by simp; omega)
-      simp only [List.getElem_cons_succ] at this
-      rw [NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add,
-        show 16 * 1 + 16 * i = 16 * (i + 1) by omega,
-        show 16 * 1 + (16 * i + 8) = 16 * (i + 1) + 8 by omega]
-      exact this
+/-- The words of the elements from `a`, three per element. -/
+theorem ewsAt_of_words {d : DataMem} {a : BitVec 64} (xs : List NativeVm.Model.EW)
+    (h : ∀ i (hi : i < xs.length),
+      NativeRustcVm.WordAt d (a + BitVec.ofNat 64 (24 * i)) xs[i].c0 ∧
+      NativeRustcVm.WordAt d (a + BitVec.ofNat 64 (24 * i + 8)) xs[i].c1 ∧
+      NativeRustcVm.WordAt d (a + BitVec.ofNat 64 (24 * i + 16)) xs[i].c2) :
+    NativeRustcVm.EWsAt d a xs := by
+  rw [NativeRustcVm.ewsAt_iff]
+  intro i hi
+  rw [NativeRustcVm.ewAt_iff, NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add]
+  exact h i hi
 
 /-- **A local array** of the frame, `n` bytes at offset `o`: readable, apart from a callee's
 stack. -/
@@ -358,16 +345,17 @@ theorem local_ok {m0 m : MachineData} {F N N' : Nat} {o n : Nat} (hS : StackOk m
 /-- **`cmp`, `ccmp`, `cset eq` of two elements**: X0 = `1` iff they are equal. -/
 theorem cset_ew (x y : NativeVm.Model.EW) :
     (if (!if CmpOp.eq.apply .W64 x.c0.toBitVec y.c0.toBitVec = true then
-          CmpOp.eq.apply .W64 x.c1.toBitVec y.c1.toBitVec else false) = true then 0#64
-      else 1#64) = (okWord (x == y)).toBitVec := by
-  obtain ⟨a, b⟩ := x
-  obtain ⟨c, d⟩ := y
+          if CmpOp.eq.apply .W64 x.c1.toBitVec y.c1.toBitVec = true then
+            CmpOp.eq.apply .W64 x.c2.toBitVec y.c2.toBitVec else false
+          else false) = true then 0#64 else 1#64) = (okWord (x == y)).toBitVec := by
+  obtain ⟨a, b, c⟩ := x
+  obtain ⟨d, e', f⟩ := y
   have e : ∀ u v : UInt64, (u.toBitVec == v.toBitVec) = (u == v) := fun u v ↦ by
     by_cases h : u = v
     · simp [h]
     · simp [h, UInt64.toBitVec_inj]
   simp only [CmpOp.apply, Sym.low_W64, e, okWord]
-  by_cases h1 : a = c <;> by_cases h2 : b = d <;> simp [h1, h2]
+  by_cases h1 : a = d <;> by_cases h2 : b = e' <;> by_cases h3 : c = f <;> simp [h1, h2, h3]
 
 /-- A callee's frame of no outputs as `Fr.leaf` takes it. -/
 theorem changes_zero {m m' : MachineData} {N' : Nat} {outs : BitVec 64 → Prop}
@@ -436,11 +424,8 @@ theorem eval_eor [Labels] (env : Env) (r : XReg) (s : Sym) (x : UInt64)
 /-- Two elements read. -/
 theorem ewsOf_two (d : DataMem) (a : BitVec 64) :
     NativeRustcVm.ewsOf d a 2 =
-      [⟨NativeRustcVm.wordOf d (a + BitVec.ofNat 64 0),
-          NativeRustcVm.wordOf d (a + BitVec.ofNat 64 8)⟩,
-        ⟨NativeRustcVm.wordOf d (a + BitVec.ofNat 64 16),
-          NativeRustcVm.wordOf d (a + BitVec.ofNat 64 24)⟩] := by
-  simp [NativeRustcVm.ewsOf, NativeRustcVm.ewOf, List.range_succ, BitVec.add_assoc]
+      [NativeRustcVm.ewOf d a, NativeRustcVm.ewOf d (a + BitVec.ofNat 64 24)] := by
+  simp [NativeRustcVm.ewsOf, List.range_succ]
 
 /-- **A frame with more outputs.** -/
 theorem Fr.mono {m0 : MachineData} {F N : Nat} {slots : List (Nat × XReg)} {keep : List XReg}

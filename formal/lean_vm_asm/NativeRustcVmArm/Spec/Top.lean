@@ -6,12 +6,6 @@ public import NativeRustcVmArm.Code.Vm.Verify.Names
 public import NativeRustcVmArm.Code.Vm.VerifyExecution.Names
 public import NativeRustcVmArm.Spec.Transcript
 public import NativeRustcVmArm.Spec.Keccak
-public import NativeRustcVmArm.Spec.Layout
-public import NativeRustcVmArm.Spec.Bus
-public import NativeRustcVmArm.Spec.Tables
-public import NativeRustcVmArm.Spec.KeccakGkr
-public import NativeRustcVmArm.Spec.Ring
-public import NativeRustcVmArm.Spec.Whir
 public import NativeRustcVmArm.Spec.Program
 public import NativeRustcVmArm.Rodata
 public import NativeRustcVm.Top.Entry
@@ -59,13 +53,13 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 `memcpy` use none). -/
 def seedStack : Nat := 240 + keccakFStack
 
-/-- The stack bound for `verify_execution`: its 128-byte frame (the stacked-opening argument at
-SP and `evaluate`'s result at SP + 8) and at most 18,288 bytes for each callee. -/
-def verifyExecutionStack : Nat := 18416
+/-- The stack bound for `verify_execution`: its 144-byte frame (the stacked-opening argument at
+SP and `evaluate`'s result at SP + 16), with the rest for its callees. -/
+def verifyExecutionStack : Nat := 18128
 
-/-- The stack `verify` uses: 64 bytes of saved registers, its 720-byte frame (the `TState` at SP,
-the IV at SP + 688), then `seed`'s or `verify_execution`'s. -/
-def verifyStack : Nat := 64 + 720 + max seedStack verifyExecutionStack
+/-- The stack `verify` uses: its 1072-byte frame (the `TState` at SP + 8, the IV at SP + 736),
+then `seed`'s or `verify_execution`'s. -/
+def verifyStack : Nat := 1072 + max seedStack verifyExecutionStack
 
 /-- The stack `leanvm_verify` uses: its 48-byte frame (the public input at SP, X30 at SP + 32), then
 `verify`'s. -/

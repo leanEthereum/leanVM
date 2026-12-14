@@ -46,13 +46,13 @@ theorem exit14 (hp : Placed code k) (h : P m0) {st : MachineState}
 theorem out_block {st st' : MachineData} {env : Env} {S₀ S₁ : SState} (h : P m0)
     (hfr : Fr m0 st) (hm₀ : Match env S₀ st) (hm : Match env S₁ st') (hwf : env.WF)
     (hd : st.dmem = env.mem0) (hk : keepsRegs S₀ S₁ (freeRegs slots) = true)
-    (hr : env.regions[1]? = some (oA m0, 24)) {len : Nat} (hlen : len ≤ 24)
+    (hr : env.regions[1]? = some (oA m0, 32)) {len : Nat} (hlen : len ≤ 32)
     (hall : ∀ w ∈ S₁.mem, w.r = 1 ∧ w.off + w.n ≤ len) : Fr m0 st' := by
   have hnw : NativeRustcVm.NoWrap (oA m0) len := by
     have := h.o.1.2; simp only [NoWrap, NativeRustcVm.NoWrap] at *; omega
   refine hfr.of_block hm₀ hm hwf hd hk hr hlen hall
-    (fun p hp ↦ .inl ⟨⟨oA m0, 24⟩, by simp [outs], ?_⟩) (fun q hq i hi hin ↦ ?_)
-  · show InRange (oA m0) 24 p
+    (fun p hp ↦ .inl ⟨⟨oA m0, 32⟩, by simp [outs], ?_⟩) (fun q hq i hi hin ↦ ?_)
+  · show InRange (oA m0) 32 p
     exact NativeRustcVm.InRange.mono hp hnw h.o.1.2 (le_refl _) (by omega)
   · have hq' := slots_le q hq
     have hap := in_frame h h.o.2
@@ -84,7 +84,7 @@ theorem fail13 (hp : Placed code k) (h : P m0) {st : MachineState}
 theorem done11 (hp : Placed code k) (h : P m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b11Offset)) (hfr : Fr m0 st.data)
     (hout : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 8) m0.regs.X0)
-    (hres : resE m0 = some ⟨st.data.regs.X28, st.data.regs.X29⟩) :
+    (hres : resE m0 = some ⟨st.data.regs.X27, st.data.regs.X28, st.data.regs.X26⟩) :
     Eventually (step1 Host.exe) (Goal m0) st := by
   have hwf := wf_out h hfr
   have hm₀ := match_out h hfr hout
@@ -99,14 +99,17 @@ theorem done11 (hp : Placed code k) (h : P m0) {st : MachineState}
   rw [hres]
   have w0 := Match.wordAt_write hm (r := 1) (o := 0) rfl (by decide) (v := .lit 1)
     fun i hi ↦ by rw [Nat.zero_add]; exact (hw11 i hi).1
-  have w8 := Match.wordAt_write hm (r := 1) (o := 8) rfl (by decide) (v := .reg .X28)
+  have w8 := Match.wordAt_write hm (r := 1) (o := 8) rfl (by decide) (v := .reg .X27)
     fun i hi ↦ (hw11 i hi).2.1
-  have w16 := Match.wordAt_write hm (r := 1) (o := 16) rfl (by decide) (v := .reg .X29)
-    fun i hi ↦ (hw11 i hi).2.2
+  have w16 := Match.wordAt_write hm (r := 1) (o := 16) rfl (by decide) (v := .reg .X28)
+    fun i hi ↦ (hw11 i hi).2.2.1
+  have w24 := Match.wordAt_write hm (r := 1) (o := 24) rfl (by decide) (v := .reg .X26)
+    fun i hi ↦ (hw11 i hi).2.2.2
   rw [NativeRustcVm.addr_add_zero] at w0
-  refine ⟨w0, NativeRustcVm.ewAt_iff.mpr ⟨w8, ?_⟩⟩
-  rw [off, NativeRustcVm.addr_add_add]
-  exact w16
+  refine ⟨w0, NativeRustcVm.ewAt_iff.mpr ⟨w8, ?_, ?_⟩⟩ <;>
+    rw [off, NativeRustcVm.addr_add_add]
+  · exact w16
+  · exact w24
 
 end
 

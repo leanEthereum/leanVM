@@ -6,12 +6,8 @@ public import NativeRustcVmX64.Code.Vm.Memcpy.Names
 /-!
 # `subspace_table`'s exits (x86-64)
 
-- `epi` (`b24`): the epilogue returns with the entry's callee-saved registers and the body's
-  memory, which holds the result (`Res`);
-- `big`: `μ ≥ 32` (`b5` stored tag `0`);
-- `finish_none` (`b23`): tag `0` at turn `30` (`μ = 31`);
-- `finish_done` (`b21`, `b22`): the table's length stored in its `Buf`, the `Buf` copied after the
-  output's tag (`memcpy`), tag `1`.
+`finish_done` stores the table length, copies the buffer, sets the discriminant and
+restores the callee-saved registers.
 -/
 
 namespace NativeRustcVmX64.Whir.SubspaceTable
@@ -40,12 +36,6 @@ public section
 abbrev Post (m0 : MachineData) (s : MachineState) : Prop :=
   s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧ SubspaceTablePost m0 s.data
 
-theorem res_none {m0 : MachineData} {d : DataMem} (h : 30 < muOf m0) (hw : WordAt d (reg m0 .rdi) 0) :
-    Res m0 d := by
-  unfold Res
-  simp only [show ¬muOf m0 ≤ 30 by omega, ↓reduceIte]
-  exact hw
-
 /-- The output's slot `i` of its first `8` is not a slot of the frame. -/
 theorem slot_not_out [Labels] {m0 : MachineData} (hpre : SubspaceTablePre m0) :
     ∀ q ∈ slots, ∀ i < 8, ¬InRange (reg m0 .rdi) 8
@@ -69,73 +59,32 @@ theorem out_tag [Labels] {m0 : MachineData} (hpre : SubspaceTablePre m0) :
 
 variable [Host] {k : Nat}
 
-theorem hb21 (hp : Placed code k) : b21.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b21Offset) :=
-  b21_in_code.trans hp.1 (by simp [b21])
-theorem hb22 (hp : Placed code k) : b22.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b22Offset) :=
-  b22_in_code.trans hp.1 (by simp [b22])
-theorem hb24 (hp : Placed code k) : b24.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b24Offset) :=
-  b24_in_code.trans hp.1 (by simp [b24])
+theorem hb18 (hp : Placed code k) : b18.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b18Offset) :=
+  b18_in_code.trans hp.1 (by simp [b18])
+theorem hb19 (hp : Placed code k) :
+    b19a.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b19Offset) ∧
+      b19b.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.SubspaceTable.b19Offset + b19a.length) := by
+  have h := b19_in_code.trans hp.1 (by simp [b19])
+  rw [← List.take_append_drop 1 b19] at h
+  exact h.append
 
-/-- **The epilogue** (`b24`). -/
+/-- **The epilogue** (`b19b`). -/
 theorem epi (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b24Offset)) (hfr : Fr m0 st.data)
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b19Offset + b19a.length)) (hfr : Fr m0 st.data)
     (hv : Res m0 st.data.dmem) : Eventually (step1 Host.exe) (Post m0) st := by
   obtain ⟨hS, hout, _⟩ := hpre
   obtain ⟨hF, -, -, -⟩ := stack_le
   have hwf := hfr.wf (vars := fun _ ↦ 0) (ret := 0) hS hF
-  refine exec_at (hb24 hp) run_b24 hwf (by intro l h; cases h) hpc hfr.mid_match
+  refine exec_at (hb19 hp).2 run_b19b hwf (by intro l h; cases h) hpc hfr.mid_match
     fun st1 hm1 hpc1 ↦ .done _ ?_
   obtain ⟨hpc', hrsp', hdm, hsaved⟩ := hfr.done hS hF (out_one hout) hm1 hpc1
-    (after_eq run_b24 ▸ b24_restores).1 (after_eq run_b24 ▸ b24_restores).2
+    (after_eq run_b19b ▸ b19b_restores).1 (after_eq run_b19b ▸ b19b_restores).2
   exact ⟨hpc', hrsp', by rw [hdm]; exact hv, fun p hp ↦ by rw [hdm]; exact hfr.same p hp, hsaved⟩
 
-/-- **`μ ≥ 32`**: tag `0` stored, the epilogue. -/
-theorem big (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b24Offset)) (hfr : Fr m0 st.data)
-    (hw : WordAt st.data.dmem (reg m0 .rdi) 0) (hbig : 32 ≤ muOf m0) :
-    Eventually (step1 Host.exe) (Post m0) st :=
-  epi hp hpre hpc hfr (res_none (by omega) hw)
-
-/-- **Turn `30`** (`b23`): tag `0`. -/
-theorem finish_none (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b23Offset)) (hN : NoneAt m0 st.data) :
-    Eventually (step1 Host.exe) (Post m0) st := by
-  have hpre' := hpre
-  obtain ⟨hS, hout, _⟩ := hpre'
-  obtain ⟨hF, -, -, -⟩ := stack_le
-  obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
-  have hfr := hN.fr
-  have hap : NativeRustcVm.Apart (stackBelow m0 848) 856 (reg m0 .rdi) 512 :=
-    apart_symm (apart_frame' hS hF hout.2)
-  have hrd0 : Readable st.data (fbOf m0) 16 :=
-    Readable.keep (Readable.mono (m := m0) ⟨hfmap, hfnw⟩ (by omega)) hfr.kept
-  have hrd1 : Readable st.data (reg m0 .rdi) 8 :=
-    Readable.keep (Readable.mono hout.1 (by decide)) hfr.kept
-  let env := Env.ofMachine st.data [(fbOf m0, 16), (reg m0 .rdi, 8)] (fun _ ↦ 0) 0
-  have hwf : env.WF := Env.wf_of ⟨⟨hrd0.1, hrd0.2⟩, ⟨hrd1.1, hrd1.2⟩, trivial⟩
-    (List.pairwise_pair.mpr (by
-      show (fbOf m0).toNat + 16 ≤ (reg m0 .rdi).toNat ∨ (reg m0 .rdi).toNat + 8 ≤ (fbOf m0).toNat
-      unfold NativeRustcVm.Apart at hap
-      unfold fbOf
-      omega))
-  have hl8 : env.load 0 8 8 = reg m0 .rdi :=
-    load_word (show WordAt st.data.dmem (fbOf m0 + BitVec.ofNat 64 8) _ from hN.out)
-  have hm : Match env noneS st.data :=
-    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hfr.rsp, trivial⟩ trivial trivial ⟨by
-      show env.load 0 8 8 = reg m0 .rdi + 0#64
-      rw [hl8, BitVec.add_zero], trivial⟩
-  refine exec_at (hb23 hp) run_b23 hwf (by intro l h; cases h) hpc hm fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨⟨hk1, hw1⟩, hv1⟩ := after_eq run_b23 ▸ b23_write
-  have hfr1 : Fr m0 st1.data := hfr.of_write hm hm1 hwf rfl hk1 (r := 1) rfl le_rfl hw1
-    (out_tag hpre) (slot_not_out hpre)
-  have htag := wordAt_of_write hm1 (r := 1) (o := 0) rfl (by decide) hv1
-  rw [NativeRustcVm.addr_add_zero] at htag
-  exact epi hp hpre (show st1.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b24Offset) from hpc1) hfr1 (res_none hN.hmu htag)
-
-/-- **The table** (`b21`, `b22`): the length, the copy, tag `1`. -/
+/-- **The table** (`b18`, `b19`): the length, the copy, tag `1`. -/
 theorem finish_done (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b21Offset)) (hD : Done m0 st.data) :
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b18Offset)) (hD : Done m0 st.data) :
     Eventually (step1 Host.exe) (Post m0) st := by
   have hpre' := hpre
   obtain ⟨hS, hout, hgot⟩ := hpre'
@@ -153,19 +102,19 @@ theorem finish_done (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRus
   unfold NativeRustcVm.NoWrap at honw
   have hpl := pairWords_len (tableAt (muOf m0) (muOf m0))
   rw [tableAt_len' le_rfl] at hpl
-  -- `b21`: the length, `memcpy`
-  have hwf := hfr.got_wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b22Offset)).toBitVec) hS hF hgot (by simp : "memcpy" ∈ _)
+  -- `b18`: the length, `memcpy`
+  have hwf := hfr.got_wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b19Offset)).toBitVec) hS hF hgot (by simp : "memcpy" ∈ _)
   have hmcopy := hfr.got_match (l := "memcpy") (vars := fun _ ↦ 0)
-    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b22Offset)).toBitVec)
+    (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b19Offset)).toBitVec)
     (fun i hi => hfr.got_byte hS hgot
     (by intro ar har; simp only [List.mem_singleton] at har; subst ar; exact hout.1.2)
     (by intro r hr; simp only [outsOf, List.mem_singleton] at hr; subst r; simp)
     (by simp) hi)
-  refine exec_at (hb21 hp) run_b21 hwf (fun _ _ ↦ rfl) hpc hmcopy fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨⟨hk1, hsp1, hw1⟩, hw1', hv48⟩ := after_eq run_b21 ▸ b21_call
+  refine exec_at (hb18 hp) run_b18 hwf (fun _ _ ↦ rfl) hpc hmcopy fun st1 hm1 hpc1 ↦ ?_
+  obtain ⟨⟨hk1, hsp1, hw1⟩, hw1', hv48⟩ := after_eq run_b18 ▸ b18_call
   have hrsp1 := rsp_call hm1 hsp1
   have hkept1 : Kept m0.dmem st1.data.dmem := fun p h ↦ hm1.kept hwf p (hfr.kept p h)
-  have hl8 : (gotEnv m0 st.data 848 "memcpy" (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b22Offset)).toBitVec).load 0 8 8 =
+  have hl8 : (gotEnv m0 st.data 848 "memcpy" (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b19Offset)).toBitVec).load 0 8 8 =
       reg m0 .rdi :=
     load_word (show WordAt st.data.dmem (stackBelow m0 848 + BitVec.ofNat 64 8) _ from hD.out)
   have hcnt : WordAt st1.data.dmem (fbOf m0 + BitVec.ofNat 64 48) (muOf m0 + 1).toUInt64 := by
@@ -211,8 +160,8 @@ theorem finish_done (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRus
       exact inAny_one (Arrays.inRange_sub hout.1.2 (c := 8) (m := 504) (by omega) h)))⟩)
     fun st2 hpc2 hfr2 ⟨_, hcopy, _, hsv2⟩ ↦ ?_
   simp only [hrdi, hrsi, hrdx] at hcopy
-  -- `b22`: tag `1`
-  have hpc2' : st2.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b22Offset) := hpc2
+  -- `b19`: tag `1`
+  have hpc2' : st2.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b19Offset) := hpc2
   have hrbx2 : reg st2.data .rbx = reg m0 .rdi := (hsv2.1 .rbx rfl).trans hrbx
   have hrd : Readable st2.data (reg m0 .rdi) 8 :=
     Readable.keep (Readable.mono hout.1 (by decide)) hfr2.kept
@@ -224,8 +173,8 @@ theorem finish_done (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRus
           rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
           exact hrbx2, trivial⟩
       trivial trivial trivial
-  refine exec_at (hb22 hp) run_b22 hwf2 (by intro l h; cases h) hpc2' hm2 fun st3 hm3 hpc3 ↦ ?_
-  obtain ⟨⟨hk3, hw3⟩, hv3⟩ := after_eq run_b22 ▸ b22_write
+  refine exec_at (hb19 hp).1 run_b19a hwf2 (by intro l h; cases h) hpc2' hm2 fun st3 hm3 hpc3 ↦ ?_
+  obtain ⟨⟨hk3, hw3⟩, hv3⟩ := after_eq run_b19a ▸ b19a_write
   have hfr3 : Fr m0 st3.data := hfr2.of_write hm2 hm3 hwf2 rfl hk3 (r := 0) rfl le_rfl hw3
     (out_tag hpre) (slot_not_out hpre)
   have htag := wordAt_of_write hm3 (r := 0) (o := 0) rfl (by decide) hv3
@@ -238,7 +187,7 @@ theorem finish_done (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRus
     · rw [length_bytesOf]; unfold NativeRustcVm.NoWrap; rw [h8]; omega
     · unfold NativeRustcVm.NoWrap; omega
   simp only [PcOk] at hpc3
-  refine epi hp hpre (hpc3.trans (hp.label NativeRustcVmX64.Vm.SubspaceTable.label_2_at)) hfr3 ?_
+  refine epi hp hpre hpc3 hfr3 ?_
   unfold Res
   simp only [hmu, ↓reduceIte]
   have hlen : (((muOf m0 + 1).toUInt64 :: pairWords (tableAt (muOf m0) (muOf m0))).flatMap

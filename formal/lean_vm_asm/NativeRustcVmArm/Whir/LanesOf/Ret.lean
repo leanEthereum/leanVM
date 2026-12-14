@@ -5,7 +5,7 @@ public import NativeRustcVmArm.Whir.LanesOf.Inv
 /-!
 # `lanes_of`'s returns
 
-`b18`: X0 the lane count X2, the lanes written.
+`b13`: X0 the lane count X2, the lanes written.
 -/
 
 namespace NativeRustcVmArm.Whir.LanesOf
@@ -58,14 +58,14 @@ omit [Host] in
 theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
-/-- **`b18`**: X0 the count X2, the lanes written. -/
-theorem ret18 (hp : Placed code k) {m0 st : MachineData} {f : Nat → EW} {n : Nat}
+/-- **`b13`**: X0 the count X2, the lanes written. -/
+theorem ret13 (hp : Placed code k) {m0 st : MachineData} {f : Nat → EW} {n : Nat}
     (hb : Body m0 f n st) (hx2 : st.regs.X2.toNat = n) (hsz : (lanesM m0).size = n)
     (hf : ∀ j (h : j < (lanesM m0).size), (lanesM m0)[j] = f j) :
-    Eventually (step1 Host.exe) (Q m0) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b18Offset)⟩ := by
-  refine exec_then (inf hp b18_in_code (by simp [b18])) run_b18 (Env.wf_nil _) (match_nil _)
+    Eventually (step1 Host.exe) (Q m0) ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.LanesOf.b13Offset)⟩ := by
+  refine exec_then (inf hp b13_in_code (by simp [b13])) run_b13 (Env.wf_nil _) (match_nil _)
     fun s hm hpc ↦ .done _ ?_
-  have hk := after_eq run_b18 ▸ b18_keeps
+  have hk := after_eq run_b13 ▸ b13_keeps
   have hfr := hb.fr.of_regsS hm hk.1 hk.2
   have hd := hm.dmem_eq (Env.wf_nil _) hk.2
   have h30 : s.data.regs.X30 = m0.regs.X30 := (reg_kept hm (r := .X30) rfl).trans hb.x30

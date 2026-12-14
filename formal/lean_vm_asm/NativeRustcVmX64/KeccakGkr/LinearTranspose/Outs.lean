@@ -32,12 +32,10 @@ structure OutRegs (m0 : MachineData) (l : Nat) (st : MachineData) : Prop where
   ctx : OCtx m0 st
   l_lt : l < 25
   rcx : reg st .rcx = BitVec.ofNat 64 l
-  r8 : reg st .r8 = BitVec.ofNat 64 14757395258967641293
-  r9 : reg st .r9 = BitVec.ofNat 64 4096
-  rdi : reg st .rdi = BitVec.ofNat 64 0
-  rsi : reg st .rsi = off (cA m0) 8
-  rbx : reg st .rbx = off (oA m0) (8 + 1024 * l)
-  r15 : reg st .r15 = off (gA m0) (8 + 1024 * l)
+  rsi : reg st .rsi = BitVec.ofNat 64 14757395258967641293
+  rdi : reg st .rdi = BitVec.ofNat 64 6144
+  rbx : reg st .rbx = off (oA m0) (1536 * l)
+  rbp : reg st .rbp = off (gA m0) (1536 * l)
 
 /-- **Lane `l`'s output head**: the lanes before it written. -/
 structure OutLane (m0 : MachineData) (ws : Array EW) (l : Nat) (st : MachineData) : Prop where
@@ -50,10 +48,10 @@ structure OutLane (m0 : MachineData) (ws : Array EW) (l : Nat) (st : MachineData
 structure OutHead (m0 : MachineData) (ws : Array EW) (l z : Nat) (st : MachineData) : Prop where
   lane : OutLane m0 ws l st
   z_lt : z < 64
-  r10 : reg st .r10 = BitVec.ofNat 64 (z + 1)
-  r11 : reg st .r11 = BitVec.ofNat 64 (16 * z)
-  rax : reg st .rax = off (cA m0) (8 + 1024 * ca l)
-  rdx : reg st .rdx = off (cA m0) (1024 * cb l)
+  r9 : reg st .r9 = BitVec.ofNat 64 (z + 1)
+  r8 : reg st .r8 = BitVec.ofNat 64 (16 + 24 * z)
+  rdx : reg st .rdx = off (cA m0) (1536 * ca l)
+  rax : reg st .rax = off (cA m0) (1536 * cb l)
   o : ElemsAt st.dmem (oA m0) (oF ws) (64 * l + z)
 
 end
@@ -76,11 +74,10 @@ theorem OCtx.of_regs [Labels] {d d' : MachineData} (hc : OCtx m0 d) (h : PreOk m
     h14.trans hc.r14⟩
 
 theorem OutRegs.keep {l : Nat} {st st' : MachineData} (h : OutRegs m0 l st) (hc : OCtx m0 st')
-    (e : ∀ r ∈ [Reg64.rcx, .r8, .r9, .rdi, .rsi, .rbx, .r15], reg st' r = reg st r) :
+    (e : ∀ r ∈ [Reg64.rcx, .rsi, .rdi, .rbx, .rbp], reg st' r = reg st r) :
     OutRegs m0 l st' :=
-  ⟨hc, h.l_lt, (e .rcx (by simp)).trans h.rcx, (e .r8 (by simp)).trans h.r8,
-    (e .r9 (by simp)).trans h.r9, (e .rdi (by simp)).trans h.rdi, (e .rsi (by simp)).trans h.rsi,
-    (e .rbx (by simp)).trans h.rbx, (e .r15 (by simp)).trans h.r15⟩
+  ⟨hc, h.l_lt, (e .rcx (by simp)).trans h.rcx, (e .rsi (by simp)).trans h.rsi,
+    (e .rdi (by simp)).trans h.rdi, (e .rbx (by simp)).trans h.rbx, (e .rbp (by simp)).trans h.rbp⟩
 
 variable [Host] {k : Nat}
 
@@ -91,32 +88,25 @@ theorem out_start (hp : Placed code k) (h : PreOk m0 ws) {st : MachineState}
       st := by
   refine exec_at (infix_of b15_in_code (by simp [b15]) hp) exit_b15 (Env.wf_nil _) nofun hpc
     (match_nil _) fun st' hm' hpc' ↦ ?_
-  obtain ⟨hreg, hat, hrsi, hrbx, hr15, hrdi, hr8, hr9, hrcx⟩ := ok_b15
+  obtain ⟨hreg, hat, hrsi, hrdi, hrcx⟩ := ok_b15
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq (Env.wf_nil _) (regOk_mem hreg)
   have hc := OCtx.of_regs ⟨hI.ctx.frame, hI.ctx.same, hI.ctx.r14⟩ h hm' hreg
     (atoms_eq hm' hat (by simp))
   simp only [PcOk] at hpc'
   refine .done _ ⟨hpc'.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.LinearTranspose.b15_next),
-    ⟨⟨hc, by decide, hm'.regs .rcx _ hrcx, hm'.regs .r8 _ hr8, hm'.regs .r9 _ hr9,
-      hm'.regs .rdi _ hrdi, ?_, ?_, ?_⟩, hd ▸ hI.g, hd ▸ hI.c, fun i hi ↦ absurd hi (by omega)⟩⟩
-  · rw [show reg st'.data .rsi = _ from hm'.regs .rsi _ hrsi]
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-    rw [show st.data.regs.get64 .r14 = _ from hI.ctx.r14]
-  · rw [show reg st'.data .rbx = _ from hm'.regs .rbx _ hrbx]
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-    rw [show st.data.regs.get64 .rbx = _ from hI.rbx, BitVec.add_comm]
-  · rw [show reg st'.data .r15 = _ from hm'.regs .r15 _ hr15]
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-    rw [show st.data.regs.get64 .r15 = _ from hI.r15, BitVec.add_comm]
+    ⟨⟨hc, by decide, hm'.regs .rcx _ hrcx, hm'.regs .rsi _ hrsi, hm'.regs .rdi _ hrdi, ?_, ?_⟩,
+      hd ▸ hI.g, hd ▸ hI.c, fun i hi ↦ absurd hi (by omega)⟩⟩
+  · rw [Nat.mul_zero, off_zero]; exact (atoms_eq hm' hat (by simp)).trans hI.rbx
+  · rw [Nat.mul_zero, off_zero]; exact (atoms_eq hm' hat (by simp)).trans hI.rbp
 
 omit [Host] in
 /-- `b16` run at lane `l`. -/
 theorem b16_exec {l : Nat} (hl : l < 25) : ∃ S, exec b16 (s16 l) = some (S, .fall) ∧
-    (regOk S && atoms S [.rsi, .r14, .r15, .rbx] && S.reg .rcx == some (.lit l) &&
-    S.reg .r8 == some (.lit 14757395258967641293) && S.reg .r9 == some (.lit 4096) &&
-    S.reg .rdi == some (.lit 0) && S.reg .r10 == some (.lit 1) && S.reg .r11 == some (.lit 0) &&
-    isAddLit (S.reg .rax) .rsi (1024 * ((l % 5 + 1) % 5)) &&
-    isAddLit (S.reg .rdx) .r14 (1024 * ((l % 5 + 4) % 5))) = true := by
+    (regOk S && atoms S [.r14, .rbp, .rbx] && S.reg .rcx == some (.lit l) &&
+    S.reg .rsi == some (.lit 14757395258967641293) && S.reg .rdi == some (.lit 6144) &&
+    S.reg .r8 == some (.lit 16) && S.reg .r9 == some (.lit 1) &&
+    isAddLit (S.reg .rdx) .r14 (1536 * ((l % 5 + 1) % 5)) &&
+    isAddLit (S.reg .rax) .r14 (1536 * ((l % 5 + 4) % 5))) = true := by
   have h := ok_b16 l hl
   cases he : exec b16 (s16 l) with
   | none => rw [he] at h; cases h
@@ -133,9 +123,9 @@ theorem lane_cols (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : Machine
   have hl := hI.regs.l_lt
   obtain ⟨S, hS, hok⟩ := b16_exec hl
   simp only [Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hreg, hat⟩, hrcx⟩, hr8⟩, hr9⟩, hrdi⟩, hr10⟩, hr11⟩, hrax⟩, hrdx⟩ := hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hreg, hat⟩, hrcx⟩, hrsi⟩, hrdi⟩, hr8⟩, hr9⟩, hrdx⟩, hrax⟩ := hok
   have hm : Match (Env.ofMachine st.data [] (fun _ ↦ 0) 0) (s16 l) st.data :=
-    match_ofMachine trivial ⟨hI.regs.rcx, hI.regs.r8, hI.regs.r9, hI.regs.rdi, trivial⟩ trivial
+    match_ofMachine trivial ⟨hI.regs.rcx, hI.regs.rsi, hI.regs.rdi, trivial⟩ trivial
       trivial trivial
   refine exec_at (infix_of b16_in_code (by simp [b16]) hp) hS (Env.wf_nil _) nofun hpc hm
     fun st' hm' hpc' ↦ ?_
@@ -144,19 +134,17 @@ theorem lane_cols (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : Machine
   simp only [PcOk] at hpc'
   refine .done _ ⟨hpc'.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.LinearTranspose.b16_next),
     ⟨⟨hI.regs.keep hc fun r hr ↦ ?_, hd ▸ hI.g, hd ▸ hI.c, hd ▸ hI.o⟩, by decide,
-      hm'.regs .r10 _ hr10, hm'.regs .r11 _ hr11, ?_, ?_, by rw [hd]; exact hI.o⟩⟩
+      hm'.regs .r9 _ hr9, hm'.regs .r8 _ hr8, ?_, ?_, by rw [hd]; exact hI.o⟩⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hr with rfl | rfl | rfl | rfl | rfl
     · exact (hm'.regs .rcx _ hrcx).trans hI.regs.rcx.symm
-    · exact (hm'.regs .r8 _ hr8).trans hI.regs.r8.symm
-    · exact (hm'.regs .r9 _ hr9).trans hI.regs.r9.symm
+    · exact (hm'.regs .rsi _ hrsi).trans hI.regs.rsi.symm
     · exact (hm'.regs .rdi _ hrdi).trans hI.regs.rdi.symm
     · exact atoms_eq hm' hat (by simp)
     · exact atoms_eq hm' hat (by simp)
-    · exact atoms_eq hm' hat (by simp)
-  · rw [isAddLit_eval hm' hrax, Env.ofMachine_regs, show st.data.regs.get64 .rsi = _ from hI.regs.rsi,
-      NativeRustcVm.Transcript.off_add]
   · rw [isAddLit_eval hm' hrdx, Env.ofMachine_regs, show st.data.regs.get64 .r14 = _ from
+      hI.regs.ctx.r14]
+  · rw [isAddLit_eval hm' hrax, Env.ofMachine_regs, show st.data.regs.get64 .r14 = _ from
       hI.regs.ctx.r14]
 
 end

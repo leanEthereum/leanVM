@@ -99,6 +99,16 @@ theorem apart_of_stack (c : Ctx m0 t a N F) {x : BitVec 64} {n o k : Nat}
   rw [hs] at hx
   omega
 
+/-- Two nonoverlapping local areas are apart. -/
+theorem apart_local (c : Ctx m0 t a N F) {o₁ n₁ o₂ n₂ : Nat}
+    (h₁ : o₁ + n₁ ≤ F) (h₂ : o₂ + n₂ ≤ F) (h : o₁ + n₁ ≤ o₂ ∨ o₂ + n₂ ≤ o₁) :
+    NativeRustcVm.Apart (off (stackBelow m0 F) o₁) n₁ (off (stackBelow m0 F) o₂) n₂ := by
+  have hn := c.noWrap_frame
+  unfold NativeRustcVm.NoWrap at hn
+  unfold NativeRustcVm.Apart
+  rw [toNat_off (by omega), toNat_off (by omega)]
+  omega
+
 /-- The frame's bytes from `o ≥ 8` are apart from a callee's stack. -/
 theorem apart_frame_callee (c : Ctx m0 t a N F) (h : At m0 F d) (hle : F + Nc ≤ N) {o n : Nat}
     (ho : 8 ≤ o) (hon : o + n ≤ F) :

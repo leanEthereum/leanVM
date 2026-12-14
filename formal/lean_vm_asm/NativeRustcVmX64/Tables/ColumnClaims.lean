@@ -53,7 +53,7 @@ private theorem point0 (hp : Placed code k) :
 private theorem loop0 (hp : Placed code k) :
     LoopCode .direct 0 label_32 label_34 label_37 label_1 label_35
       (Host.addrOf (k + b7Offset)) (Host.addrOf (k + b8Offset)) (Host.addrOf (k + b9Offset)) (Host.addrOf (k + b4Offset)) where
-  load := step hp b6_in_code (by decide) (hp.label label_32_at)
+  guard := step hp b6_in_code (by decide) (hp.label label_32_at)
     rfl (by decide +kernel)
   bitmap := step hp b7_in_code (by decide) rfl
     rfl (by decide +kernel)
@@ -81,7 +81,7 @@ private theorem point1 (hp : Placed code k) :
 private theorem loop1 (hp : Placed code k) :
     LoopCode .held 1 label_3 label_5 label_6 label_7 label_35
       (Host.addrOf (k + b16Offset)) (Host.addrOf (k + b17Offset)) (Host.addrOf (k + b18Offset)) (Host.addrOf (k + b13Offset)) where
-  load := step hp b15_in_code (by decide) (hp.label label_3_at)
+  guard := step hp b15_in_code (by decide) (hp.label label_3_at)
     rfl (by decide +kernel)
   bitmap := step hp b16_in_code (by decide) rfl
     rfl (by decide +kernel)
@@ -109,7 +109,7 @@ private theorem point2 (hp : Placed code k) :
 private theorem loop2 (hp : Placed code k) :
     LoopCode .direct 2 label_9 label_11 label_12 label_13 label_35
       (Host.addrOf (k + b25Offset)) (Host.addrOf (k + b26Offset)) (Host.addrOf (k + b27Offset)) (Host.addrOf (k + b22Offset)) where
-  load := step hp b24_in_code (by decide) (hp.label label_9_at)
+  guard := step hp b24_in_code (by decide) (hp.label label_9_at)
     rfl (by decide +kernel)
   bitmap := step hp b25_in_code (by decide) rfl
     rfl (by decide +kernel)
@@ -123,21 +123,21 @@ private theorem loop2 (hp : Placed code k) :
     (hp.label label_9_at) (by decide +kernel)
 
 private theorem count3 (hp : Placed code k) :
-    PlacedStep (evalS evPtr) (.cond (emptyTest 3) label_19) (CountOk .held 3)
+    PlacedStep (evalS evPtr) (.cond (emptyTest 3) label_19) (CountOk .heldAlt 3)
       (Labels.label label_13) (Host.addrOf (k + b28Offset)) :=
   step hp b27_in_code (by decide) (hp.label label_13_at)
     rfl (by decide +kernel)
 
 private theorem point3 (hp : Placed code k) :
-    PlacedStep (PointS .held) (.jump label_15) (PointOk .held 3)
+    PlacedStep (PointS .heldAlt) (.jump label_15) (PointOk .heldAlt 3)
       (Host.addrOf (k + b28Offset)) (Host.addrOf (k + b29Offset)) :=
   step hp b28_in_code (by decide) rfl
     rfl (by decide +kernel)
 
 private theorem loop3 (hp : Placed code k) :
-    LoopCode .held 3 label_15 label_17 label_18 label_19 label_35
+    LoopCode .heldAlt 3 label_15 label_17 label_18 label_19 label_35
       (Host.addrOf (k + b34Offset)) (Host.addrOf (k + b35Offset)) (Host.addrOf (k + b36Offset)) (Host.addrOf (k + b31Offset)) where
-  load := step hp b33_in_code (by decide) (hp.label label_15_at)
+  guard := step hp b33_in_code (by decide) (hp.label label_15_at)
     rfl (by decide +kernel)
   bitmap := step hp b34_in_code (by decide) rfl
     rfl (by decide +kernel)
@@ -165,7 +165,7 @@ private theorem point4 (hp : Placed code k) :
 private theorem loop4 (hp : Placed code k) :
     LoopCode .direct 4 label_21 label_23 label_24 label_25 label_35
       (Host.addrOf (k + b43Offset)) (Host.addrOf (k + b44Offset)) (Host.addrOf (k + b45Offset)) (Host.addrOf (k + b40Offset)) where
-  load := step hp b42_in_code (by decide) (hp.label label_21_at)
+  guard := step hp b42_in_code (by decide) (hp.label label_21_at)
     rfl (by decide +kernel)
   bitmap := step hp b43_in_code (by decide) rfl
     rfl (by decide +kernel)
@@ -193,7 +193,7 @@ private theorem point5 (hp : Placed code k) :
 private theorem loop5 (hp : Placed code k) :
     LoopCode .last 5 label_27 label_29 label_30 label_36 label_35
       (Host.addrOf (k + b52Offset)) (Host.addrOf (k + b53Offset)) (Host.addrOf (k + b54Offset)) (Host.addrOf (k + b49Offset)) where
-  load := step hp b51_in_code (by decide) (hp.label label_27_at)
+  guard := step hp b51_in_code (by decide) (hp.label label_27_at)
     rfl (by decide +kernel)
   bitmap := step hp b52_in_code (by decide) rfl
     rfl (by decide +kernel)
@@ -268,7 +268,7 @@ theorem tableColumnClaims_spec (hp : Placed code k)
     done_step (epilogue hp) hpre hpc hf.body (hal rfl) (claims_end (size_ev hpre) hcl)
   have finish4 : Finish ev cs m0 .direct 4 label_25 :=
     next_table (count5 hp) (point5 hp) (loop5 hp) hpush hpre (by decide) hfail finish5
-  have finish3 : Finish ev cs m0 .held 3 label_19 :=
+  have finish3 : Finish ev cs m0 .heldAlt 3 label_19 :=
     next_table (count4 hp) (point4 hp) (loop4 hp) hpush hpre (by decide) hfail finish4
   have finish2 : Finish ev cs m0 .direct 2 label_13 :=
     next_table (count3 hp) (point3 hp) (loop3 hp) hpush hpre (by decide) hfail finish3

@@ -46,7 +46,7 @@ abbrev blk : BusBlockW := B.getD j default
 abbrev tsl : EW := tsel SL (ptA m0) j
 /-- The first `j` turns. -/
 abbrev sta : Array (Array FormW) × EW :=
-  stAt Fm m0.regs.X2.toNat B SL (wA m0) (betaA m0) (ptA m0) j
+  stAt Fm m0.regs.X3.toNat B SL (wA m0) (betaA m0) (ptA m0) j
 /-- Its form. -/
 abbrev gf : FormW := blockForm (blk B j) (wA m0) (betaA m0)
 /-- Its owner's padding row. -/
@@ -80,18 +80,23 @@ def Tx [Labels] : Nat → UInt64
   | 94 => (tsl SL m0 j).c0 | 95 => (tsl SL m0 j).c1
   | 96 => (blk B j).owner.toUInt64
   | 97 => 8
-  | 98 => UInt64.ofBitVec (m0.regs.X6.toBitVec + BitVec.ofNat 64 (80 + 16 * j))
-  | 99 => UInt64.ofBitVec (m0.regs.X3.toBitVec + BitVec.ofNat 64 (8 + 16 * j))
+  | 98 => UInt64.ofBitVec (m0.regs.X7.toBitVec + BitVec.ofNat 64 (80 + 16 * j))
+  | 99 => UInt64.ofBitVec (m0.regs.X4.toBitVec + BitVec.ofNat 64 (8 + 16 * j))
   | 100 => (B.size - j).toUInt64
   | 101 => (gf m0 B j).size.toUInt64
   | 102 => NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (5 * (blk B j).owner + 4) 0
   | 103 => NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (5 * (blk B j).owner + 3) 0
-  | 104 => UInt64.ofBitVec (NativeRustcVmArm.rodataAddr .padding + BitVec.ofNat 64 (16 *
+  | 104 => UInt64.ofBitVec (NativeRustcVmArm.rodataAddr .padding + BitVec.ofNat 64 (24 *
       (NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (5 * (blk B j).owner + 3) 0).toNat))
   | 106 => (pw m0 B j).c0 | 107 => (pw m0 B j).c1
   | 108 => (sp1 SL m0 B j).c0 | 109 => (sp1 SL m0 B j).c1
   | 110 => (ev m0 B j).c0 | 111 => (ev m0 B j).c1
   | 112 => (pterm SL m0 B j).c0 | 113 => (pterm SL m0 B j).c1
+  | 114 => (tsl SL m0 j).c2
+  | 115 => (sta SL m0 B Fm j).2.c2
+  | 116 => (onesT SL (ptA m0) j).c2
+  | 117 => (pw m0 B j).c2 | 118 => (sp1 SL m0 B j).c2
+  | 119 => (ev m0 B j).c2 | 120 => (pterm SL m0 B j).c2
   | _ => 0
 
 /-- **The values** a description's indices name, in turn `j` of the table loop: the entry's

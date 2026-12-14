@@ -50,7 +50,7 @@ structure BasisAddrs where
 
 /-- The areas' regions. -/
 def BasisAddrs.regions (ba : BasisAddrs) : List Region :=
-  [⟨ba.scales, 16 * ba.count⟩, ⟨ba.layout, layoutBytes⟩, ⟨ba.ring, ringWBytes⟩,
+  [⟨ba.scales, 24 * ba.count⟩, ⟨ba.layout, layoutBytes⟩, ⟨ba.ring, ringWBytes⟩,
     ⟨ba.keccak, outBytes⟩, ⟨ba.claims, claimsBytes⟩, ⟨ba.ood, eqClaimBytes⟩]
 
 /-- The areas hold the stack claims' data: the layout `layout` (its stack's log-size at most

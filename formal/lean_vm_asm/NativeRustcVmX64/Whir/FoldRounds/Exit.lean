@@ -2,102 +2,149 @@ module
 
 public import NativeRustcVmX64.Whir.FoldRounds.Parts
 
-/-!
-# `fold_rounds` on x86-64: the exits
-
-`exit21`: from the frame with RSP at its offset `8`, BL the verdict, `b21` returns it in AL;
-`fail20`: a rejected round (`b20` clears EBX, `b21`); `done`: all `n` rounds done (BL `1`);
-`ret0`: `n = 0`, `b21` right after the prologue.
--/
-
 namespace NativeRustcVmX64.Whir.FoldRounds
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Whir
 open NativeRustcVmX64.Vm.FoldRounds
-open NativeRustcVmX64.Transcript (Frame frameEnv MidOk)
-open NativeRustcVmX64.Whir.SampleQueries (al_one)
-open NativeRustcVm (WordAt EWAt EWsAt)
+open NativeRustcVmX64.Transcript (Frame frameEnv EpiOk)
+open NativeRustcVm (EWAt WordAt)
+
+@[expose] public section
+
+/-- The return path leaves the plain sumcheck's claim in the WHIR state on
+success, and does not change it on failure. -/
+def Returned (m d : MachineData) (x : Option EW) (st : MachineState) : Prop :=
+  st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Saved m st.data ∧
+    Kept d.dmem st.data.dmem ∧
+    OkAl st.data x.isSome ∧ (∀ c, x = some c → EWAt st.data.dmem (pA m) c) ∧
+    SameOutside d.dmem st.data.dmem (fun q ↦ InRange (fb m) 96 q ∨ InRange (pA m) 24 q)
+
+end
 
 public section
 
-variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW} {m0 : MachineData}
+variable [Host] {k : Nat} {m d : MachineData} {a : NativeRustcVm.Region} {s : TState} {w : WhirStateW}
 
-/-- **`b21`**: BL the verdict, returned in AL; the outputs as `foldRounds` leaves them. -/
-theorem exit21 (hp : Placed code k) (h : FoldRoundsPre a s w m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FoldRounds.b21Offset)) (hf : Frame m0 160 slots 8 st.data) (hs : Sm m0 st.data)
-    (hbx : (reg st.data .rbx).toNat % 256 =
-      (okWord ((foldRounds (reg m0 .rsi).toNat w).run s).isSome).toNat)
-    (hout : ∀ w' rs s', (foldRounds (reg m0 .rsi).toNat w).run s = some ((w', rs), s') →
-      WhirStateAt st.data.dmem (pA m0) w' ∧ BufRoundsAt st.data.dmem (rA m0) rs.toList ∧
-        TStateAt st.data.dmem (tA m0) a s') :
-    Eventually (step1 Host.exe) (Goal a s w m0) st := by
-  have c := ctx h
-  have hwf := c.wf0 (d := st.data) (vars := fun _ ↦ 0) (ret := 0) hf.kept
-  refine exec_at (inf hp b21_in_code (by simp [b21])) run_b21 hwf (by intro l h; cases h) hpc
-    (mid hf) fun st1 hm1 hpc1 ↦ .done _ ?_
-  obtain ⟨he, hmem, hax⟩ := after_eq run_b21 ▸ ok_b21
-  obtain ⟨hsv, hrsp⟩ := Frame.epilogue hf hwf hm1 he
-  have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf hmem
-  refine ⟨?_, hrsp, ?_, fun w' rs s' hr ↦ by rw [hd]; exact hout w' rs s' hr,
-    fun q hq ↦ by rw [hd]; exact changes hs q hq, hsv⟩
-  · simp only [PcOk] at hpc1
-    rw [hpc1]
-    exact hf.load_ret c.stack F_le
-  · show (reg st1.data .rax).toNat % 256 = _
-    rw [show reg st1.data .rax = _ from hm1.regs .rax _ hax]
-    exact (trunc32_low8 _).trans hbx
+private abbrev envOf (m d : MachineData) := frameEnv m d 96 [(pA m, 24)]
 
-/-- **A rejected round**: `b20` clears EBX, `b21` returns `0`. -/
-theorem fail20 (hp : Placed code k) (h : FoldRoundsPre a s w m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FoldRounds.b20Offset)) (hf : Frame m0 160 slots 8 st.data) (hs : Sm m0 st.data)
-    (hnone : (foldRounds (reg m0 .rsi).toNat w).run s = none) :
-    Eventually (step1 Host.exe) (Goal a s w m0) st := by
-  have c := ctx h
-  have hwf := c.wf0 (d := st.data) (vars := fun _ ↦ 0) (ret := 0) hf.kept
-  refine exec_at (inf hp b20_in_code (by simp [b20])) run_b20 hwf (by intro l h; cases h) hpc
-    (mid hf) fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hmid, hmem, hbx⟩ := after_eq run_b20 ▸ ok_b20
-  have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf hmem
-  simp only [PcOk] at hpc1
-  refine exit21 hp h (hpc1.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.FoldRounds.b20_next))
-    (Frame.of_block hf hwf hm1 hmid slots_le) (fun q hq ↦ by rw [hd]; exact hs q hq) ?_ ?_
-  · rw [show reg st1.data .rbx = _ from hm1.regs .rbx _ hbx, hnone]
-    rfl
-  · intro _ _ _ hr
-    rw [hnone] at hr
-    cases hr
+private theorem wf (h : FoldRoundsPre a s w m) (hf : Frame m 96 slots 8 d) : (envOf m d).WF := by
+  have hS : StackOk m foldRoundsStack := h.1.1
+  have hF : 96 ≤ foldRoundsStack := Nat.le_add_right _ _
+  have hp : OutOk m (tA m) a (pA m) stateBytes foldRoundsStack := h.2.2.2.2.2.1.1
+  apply Transcript.frame_wf
+  · exact ⟨Mapped.keeps (Transcript.frame_mapped hS hF) hf.kept, Transcript.frame_noWrap hS hF⟩
+  · intro r hr
+    simp only [List.mem_singleton] at hr
+    subst r
+    exact ⟨fun i hi ↦ hf.kept _ (hp.1 i (by unfold stateBytes; omega)),
+      NativeRustcVm.NoWrap.mono hp.2.1 (by decide : 24 ≤ stateBytes)⟩
+  · refine List.pairwise_pair.mpr ?_
+    have hb := Transcript.apart_frame hp.2.2.2.2.1 hS.1 hF
+    exact (NativeRustcVm.Apart.mono hb le_rfl (Nat.add_le_add_left (by decide : 24 ≤ stateBytes) _)
+      le_rfl le_rfl).symm
 
-/-- **All rounds done**: `b21` returns `1`. -/
-theorem done (hp : Placed code k) (h : FoldRoundsPre a s w m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FoldRounds.b21Offset))
-    (hI : Inv a s w m0 (reg m0 .rsi).toNat 8 st.data) :
-    Eventually (step1 Host.exe) (Goal a s w m0) st := by
-  obtain ⟨w', rs, s', hrun, -, -, hws, hbr, hts⟩ := hI.run
-  refine exit21 hp h hpc hI.fr hI.same (by rw [hI.rbx, hrun]; rfl) fun w'' rs' s'' hr ↦ ?_
-  rw [hrun] at hr
-  cases hr
-  exact ⟨hws, hbr, hts⟩
+private theorem result_match (hf : Frame m 96 slots 8 d) (hb : reg d .rbx = pA m) :
+    Match (envOf m d) resultS d :=
+  match_ofMachine ⟨rfl, rfl, trivial⟩
+    ⟨hf.rsp_eval, Transcript.known_ptr rfl hb, trivial⟩ trivial trivial trivial
 
-/-- **`n = 0`**: `b21` right after the prologue returns `1`, the buffer empty. -/
-theorem ret0 (h : FoldRoundsPre a s w m0) (h0 : (reg m0 .rsi).toNat = 0) {st : MachineState}
-    {r : BitVec 64} {nx : Int64} (hm : Match (entryEnv m0 r) (after b21 S0) st.data)
-    (hpc : PcOk (entryEnv m0 r) (.ret (.load 0 160 8)) nx st) : Goal a s w m0 st := by
-  obtain ⟨he, hw, hw0, hax⟩ := ok_b21z
-  have hwf := entry_wf h (r := r)
-  obtain ⟨hsv, hrsp⟩ := Frame.epilogue Frame.entry hwf hm he
-  have hs := entry_same h hm hw
-  have hrun : (foldRounds (reg m0 .rsi).toNat w).run s = some ((w, #[]), s) := by rw [h0]; rfl
-  refine ⟨?_, hrsp, ?_, fun w' rs s' hr ↦ ?_, changes (entry_sm h hs), hsv⟩
-  · simp only [PcOk] at hpc
-    rw [hpc]
-    exact Frame.entry.load_ret (pre_S h) F_le
-  · show (reg st.data .rax).toNat % 256 = _
-    rw [show reg st.data .rax = _ from hm.regs .rax _ hax, hrun]
-    exact (trunc32_low8 _).trans (al_one _)
-  · rw [hrun] at hr
-    cases hr
-    exact ⟨entry_ws h hs, ⟨by simp [roundCap], count0 hm hw0, ewsAt_nil _ _⟩,
-      entry_ts h hsv.2 hs⟩
+private theorem same_stores {S : SState} {d' : MachineData} (hwf : (envOf m d).WF)
+    (hm : Match (envOf m d) S d') (hs : stores S 24 = true) :
+    SameOutside d.dmem d'.dmem (fun q ↦ InRange (fb m) 96 q ∨ InRange (pA m) 24 q) := by
+  simp only [stores, List.all_eq_true] at hs
+  intro q hq
+  apply hm.get?_mem0 hwf
+  intro hwr
+  obtain ⟨z, hz, b, sz, hb, j, hj, hj', rfl⟩ := Transcript.written_off hwf hwr
+  have hz' := hs z hz
+  simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hz'
+  apply hq
+  rcases hz' with ⟨hr, hend⟩ | ⟨hr, hend⟩
+  · rw [hr] at hb
+    cases hb
+    exact .inl (inRange_off_self (by omega) (by decide))
+  · rw [hr] at hb
+    cases hb
+    exact .inr (inRange_off_self (by omega) (by decide))
+
+private theorem success_claim (c : EW) (hc : EWAt d.dmem (off (outA m) 8) c) {d' : MachineData}
+    (hm : Match (envOf m d) (after b5 (after b4 resultS)) d') : EWAt d'.dmem (pA m) c := by
+  have hcast := NativeRustcVm.ewAt_iff.mp hc
+  have hw : ∀ i (hi : i < 3) (z : UInt64),
+      WordAt d.dmem (off (fb m) (40 + 8 * i)) z → WordAt d'.dmem (off (pA m) (8 * i)) z := by
+    intro i hi z hword
+    have H := success_words
+    simp only [List.all_eq_true, List.mem_range, wroteWord, beq_iff_eq] at H
+    have hload : (envOf m d).load 0 (40 + 8 * i) 8 = z.toBitVec :=
+      Transcript.load_ofMachine rfl hword
+    have hv := Transcript.wordAt_write hm (r := 1) rfl (by omega) (H i hi)
+    simpa only [Sym.eval, hload, UInt64.ofBitVec_toBitVec] using hv
+  rw [NativeRustcVm.ewAt_iff]
+  refine ⟨?_, ?_, ?_⟩
+  · have hh := hw 0 (by decide) _ (by simpa [off_off] using hcast.1)
+    simpa [off_zero] using hh
+  · exact hw 1 (by decide) _ (by simpa [off_off] using hcast.2.1)
+  · exact hw 2 (by decide) _ (by simpa [off_off] using hcast.2.2)
+
+omit [Host] in
+private theorem low_byte_one (x : BitVec 64) : (BinOp.apply .merge .W8 x 1#64).toNat % 256 = 1 := by
+  have h : (BitVec.setWidth 8 (x.replaceLow 1#8)) = 1#8 := by
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    simp only [BitVec.replaceLow, show BitVec.append (x.drop 8) 1#8 = x.drop 8 ++ 1#8 from rfl,
+      BitVec.getLsbD_setWidth, BitVec.getLsbD_append, hi, show i < 64 by omega,
+      decide_true, Bool.true_and, ↓reduceIte]
+  exact congrArg BitVec.toNat h
+
+/-- The tag dispatch executes the matching epilogue for the sumcheck result. -/
+theorem exit (hp : Placed code k) (h : FoldRoundsPre a s w m) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + b4Offset)) (hf : Frame m 96 slots 8 st.data)
+    (hrbx : reg st.data .rbx = pA m) (x : Option EW)
+    (hx : OptEWAt st.data.dmem (outA m) x) :
+    Eventually (step1 Host.exe) (Returned m st.data x) st := by
+  have hwf := wf h hf
+  have hret := hf.load_ret (rest := [(pA m, 24)]) (ret := 0) (vars := fun _ ↦ 0)
+    h.1.1 (Nat.le_add_right 96 sumcheckPlainStack)
+  have tag32 (b : UInt64) (hb : b = 0 ∨ b = 1) (hw : WordAt st.data.dmem (outA m) b) :
+      (envOf m st.data).load 0 32 4 = BitVec.ofNat 64 b.toNat := Transcript.load4_of_tag hb hw
+  refine exec_at (Transcript.infix_of b4_in_code (by decide) hp) run_b4 hwf
+    (by intro l hh; cases hh) hpc (result_match hf hrbx) fun st4 hm4 pc4 ↦ ?_
+  simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply] at pc4
+  cases x with
+  | none =>
+    simp only [tag32 0 (.inl rfl) hx] at pc4
+    change st4.pc = Labels.label label_6 at pc4
+    rw [hp.label label_6_at] at pc4
+    refine exec_at (Transcript.infix_of b6_in_code (by decide) hp) (exec_after run_b4 run_b6)
+      hwf (by intro l hh; cases hh) pc4 hm4 fun st6 hm6 pc6 ↦ .done _ ?_
+    have hs : Match (envOf m st.data) (after b6 (after b4 resultS)) st6.data := after_eq run_b6 ▸ hm6
+    obtain ⟨hsv, hsp⟩ := hf.epilogue hwf hs failure_epi
+    have ha := failure_ok.1
+    simp only [returnOk, Bool.and_eq_true, beq_iff_eq] at ha
+    refine ⟨pc6.trans hret, hsp, hsv, hs.kept hwf, ?_, by simp, fun q _ ↦ ?_⟩
+    · show (st6.data.regs.get64 .rax).toNat % 256 = 0
+      rw [hs.regs .rax _ ha.1.1.1]
+      rfl
+    · exact congrArg (fun mem ↦ mem.get? q) (hs.dmem_eq hwf failure_ok.2)
+  | some c =>
+    obtain ⟨htag, hew⟩ := hx
+    simp only [tag32 1 (.inr rfl) htag] at pc4
+    have hz : st4.pc = Host.addrOf (k + b5Offset) := by
+      change st4.pc = Host.addrOf (k + b4Offset + b4.length) at pc4
+      rwa [Nat.add_assoc, b4_next] at pc4
+    refine exec_at (Transcript.infix_of b5_in_code (by decide) hp) (exec_after run_b4 run_b5)
+      hwf (by intro l hh; cases hh) hz hm4 fun st5 hm5 pc5 ↦ .done _ ?_
+    have hs : Match (envOf m st.data) (after b5 (after b4 resultS)) st5.data := after_eq run_b5 ▸ hm5
+    obtain ⟨hsv, hsp⟩ := hf.epilogue hwf hs success_epi
+    have ha := success_ok.1
+    simp only [returnOk, Bool.and_eq_true, beq_iff_eq] at ha
+    refine ⟨pc5.trans hret, hsp, hsv, hs.kept hwf, ?_, ?_, same_stores hwf hs success_ok.2⟩
+    · show (st5.data.regs.get64 .rax).toNat % 256 = 1
+      rw [hs.regs .rax _ ha.1.1.1]
+      exact low_byte_one _
+    · intro c' hc'
+      cases hc'
+      exact success_claim c hew hs
 
 end
 

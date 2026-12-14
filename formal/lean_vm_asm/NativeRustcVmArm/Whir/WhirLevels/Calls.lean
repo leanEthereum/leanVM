@@ -1,15 +1,15 @@
 module
 
 public import NativeRustcVmArm.Code.Vm.FoldRounds.Names
+public import NativeRustcVmArm.Whir.FoldRounds.Basic
 public import NativeRustcVmArm.Whir.WhirLevels.Blocks
 
 /-!
 # `whir_levels`: what a callee gets, and the fold rounds' call
 
-From a state of a frame of `F` bytes (`Fr m0 F …`, the 96-byte frame or, at the tail call, none),
-a callee using `N'` bytes below it gets the transcript's context (`Ctx.whirT`), the outputs
-(`Ctx.whirOut`), the inputs (`Ctx.whirIn`, `Ctx.basisIn`) and their sub-ranges (`apart_sub`,
-`OutOk.sub`). `fold_call`: `fold_rounds` from `Head k`, to `None` (the run rejected) or `Mid k`.
+The transcript and buffer footprints shrink from the dispatcher's stack budget to a callee's.
+`fold_call` links the exact plain-sumcheck call from `Head k` to rejection or `Mid k`. The
+outgoing stack word for the other callees is mapped and apart from the transcript.
 -/
 
 namespace NativeRustcVmArm.Whir.WhirLevels
@@ -105,8 +105,6 @@ theorem Regs.saved {len : Nat} {st st' : MachineData} (h : Regs m0 len st)
   x23 := (hcs .X23 rfl).trans h.x23
   x24 := by rw [hcs .X24 rfl]; exact h.x24
   x25 := (hcs .X25 rfl).trans h.x25
-  x27 := by rw [hcs .X27 rfl]; exact h.x27
-  x28 := by rw [hcs .X28 rfl]; exact h.x28
 
 omit [Labels] in
 /-- Registers and memory kept keep `Regs`. -/
@@ -114,18 +112,51 @@ theorem Regs.congr {len : Nat} {st st' : MachineData} (h : Regs m0 len st)
     (he : ∀ r, st'.regs.getXReg r = st.regs.getXReg r) : Regs m0 len st' :=
   h.saved fun r _ ↦ he r
 
-omit [Labels] in
-/-- Registers and memory kept keep the frame. -/
-theorem WFr.congr {st st' : MachineData} (h : WFr m0 st) (hsp : st'.regs.SP = st.regs.SP)
-    (he : ∀ r, st'.regs.getXReg r = st.regs.getXReg r) (hd : st'.dmem = st.dmem) : WFr m0 st' :=
-  h.step hsp (fun r _ ↦ he r) (fun p hp ↦ by rw [hd]; exact hp)
-    (NativeRustcVm.SameOutside.of_eq hd (fun _ ↦ False)) (fun _ h ↦ h.elim) fun _ _ _ _ h ↦ h
+theorem Ctx.stackArg_ok (c : Ctx a s0 levels ba b claim m0 rate) {st : MachineData}
+    (hf : WFr m0 st) : Readable st st.regs.SP.toBitVec 8 ∧
+      Apart st.regs.SP.toBitVec 8 (tA m0) tstateBytes := by
+  have hN := c.hN
+  have hv := stack_val.1
+  have hs : st.regs.SP.toBitVec = base m0 112 := hf.sp
+  have hb := base_toNat (m0 := m0) (F := 112) (by omega)
+  have hn := base_toNat (m0 := m0) (F := whirLevelsStack) hN
+  obtain ⟨hm, hw⟩ := frame_region c hf
+  rw [hs]
+  refine ⟨⟨fun i hi ↦ hm i (by omega), NativeRustcVm.NoWrap.mono hw (by decide)⟩, ?_⟩
+  have ht := c.tok.1
+  change Apart (tA m0) tstateBytes (base m0 whirLevelsStack) whirLevelsStack at ht
+  unfold Apart at ht ⊢
+  omega
 
+omit [Labels] in
+theorem changesFor {st st' : MachineData} {N : Nat}
+    (ht : st.regs.X0.toBitVec = tA m0) {p : BitVec 64} {size : Nat}
+    (hp : p = pA m0) (hsize : size ≤ whirBytes)
+    (hw : NoWrap (pA m0) whirBytes)
+    (h : ChangesIn st st' N [⟨p, size⟩, ⟨st.regs.X0.toBitVec, tstateBytes⟩]) :
+    SameOutside st.dmem st'.dmem (fun q ↦ InRange (stackBelow st N) N q ∨ outs m0 q) := by
+  refine NativeRustcVm.SameOutside.mono h fun q hq ↦ ?_
+  rcases hq with ⟨r, hr, hq⟩ | hq
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · right; left
+      change InRange p size q at hq
+      rw [hp] at hq
+      exact NativeRustcVm.InRange.mono hq (NativeRustcVm.NoWrap.mono hw hsize) hw le_rfl
+        (Nat.add_le_add_left hsize _)
+    · right; right
+      rw [← ht]
+      exact hq
+  · exact Or.inl hq
 end
 
 /-! ## `fold_rounds` -/
 
-theorem roundsOff_le : roundsOff + (8 + roundBytes * roundCap) ≤ whirBytes := by decide
+/-- The proof state after the fold call, or rejection by its sumcheck. -/
+@[expose] def FoldResult (a : NativeRustcVm.Region) (s0 : TState) (levels : List Whir.Level)
+    (b : BasisW) (claim : EW) (m0 : MachineData) (rate k : Nat) (m : MachineData) : Prop :=
+  (m.regs.X0 = 0 ∧ runAll s0 levels b claim m0 = none) ∨
+    (m.regs.X0 = 1 ∧ ∃ s' w', Mid a s0 levels b claim m0 rate k s' w' m)
 
 section
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Level} {ba : BasisAddrs}
@@ -141,84 +172,62 @@ theorem fold_call
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.FoldRounds.entryLabel ∧ retOf st.data = next)
     (hx0 : st.data.regs.X0 = m0.regs.X0) (hx1 : st.data.regs.X1.toNat = foldAt k)
     (hx2 : st.data.regs.X2 = m0.regs.X6)
-    (hx3 : st.data.regs.X3.toBitVec = pA m0 + BitVec.ofNat 64 roundsOff)
-    (hx26 : X26Ok m0 levels.length k st.data)
-    (cont : ∀ m2, WFr m0 m2 → Regs m0 levels.length m2 →
-      (m2.regs.X0 = 0 ∧ runAll s0 levels b claim m0 = none) ∨
-        (m2.regs.X0 = 1 ∧ ∃ s' w' rs, Mid a s0 levels b claim m0 rate k s' w' rs m2) →
+    (hx26 : (st.data.regs.getXReg .X26).toNat = alphasAt k)
+    (hx27 : X27Ok m0 levels.length k st.data)
+    (cont : ∀ m2, WFr m0 m2 → FoldResult a s0 levels b claim m0 rate k m2 →
       Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hv, hv1, -, -⟩ := stack_val
-  have hle : 96 + foldRoundsStack ≤ whirLevelsStack := by omega
+  have hle : 112 + foldRoundsStack ≤ whirLevelsStack := by omega
   have hf := hh.fr
   have hk := hh.lt
-  have hl6 := c.len_le.2
   have ht : st.data.regs.X0.toBitVec = tA m0 := by rw [hx0]
   have hp : st.data.regs.X2.toBitVec = pA m0 := by rw [hx2]
-  have hro := roundsOff_le
+  have hsize : stateBytes ≤ whirBytes := by decide
+  have hb : w.alphas.size + st.data.regs.X1.toNat ≤ stackCap := by
+    rw [hx1, hh.alphas, alphasAt_succ]
+    exact (c.consumed_le hk).trans c.logN_le.2
   have hpre : FoldRoundsPre a s w st.data := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · rw [ht]; exact c.whirT hf (by omega) rfl hle
-    · rw [ht]; exact hh.ts
-    · rw [hp]; exact hh.ws
-    · rw [hx1]; unfold foldAt roundCap; split_ifs <;> omega
-    · rw [hx1, hh.alphas]; unfold alphasAt foldAt stackCap; split_ifs <;> omega
-    · rw [ht, hp]
-      have := whirOut_sub (o := 0) (k := stateBytes) c.pout (by decide)
-      rw [NativeRustcVm.addr_add_zero] at this
-      exact c.whirOut hf (by omega) rfl hle this
-    · rw [ht, hx3]
-      exact c.whirOut hf (by omega) rfl hle (whirOut_sub c.pout hro)
-    · rw [hx3, hp]
-      have hnw := c.pout.1.2.1
-      have := NativeRustcVm.toNat_add_ofNat (a := pA m0) (i := roundsOff)
-        (by unfold NoWrap at hnw; unfold whirBytes at hnw; unfold roundsOff; omega)
-      unfold Apart
-      rw [this]
-      unfold roundsOff stateBytes
-      omega
+    rw [FoldRoundsPre, ht, hp]
+    have ho := whirOut_sub (o := 0) c.pout (by simpa using hsize)
+    rw [NativeRustcVm.addr_add_zero] at ho
+    exact ⟨c.whirT hf (by omega) rfl hle, hh.ts, hh.ws, hb,
+      c.whirOut hf (by omega) rfl hle ho⟩
   refine Fr.leafAt hf c.hN hle keep_saved slots_le (fun q hq ↦ c.outs_not_frame (by omega) hq)
-    (hfr a s w) hpc hpre (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun q hq ↦ ?_,
-      hq.2.2.2⟩) fun m2 hf2 hq hcs ↦ cont m2 hf2 (hh.regs.saved hcs) ?_
-  · rcases hq with ⟨r, hr, hq⟩ | hq
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl | rfl
-      · right; left
-        have hq' : InRange (pA m0 + BitVec.ofNat 64 roundsOff) (8 + roundBytes * roundCap) q := by
-          rw [← hx3]; exact hq
-        exact NativeRustcVm.InRange.of_sub hq' c.pout.1.2.1 hro
-      · right; left
-        have hq' : InRange (pA m0) stateBytes q := by rw [← hp]; exact hq
-        exact NativeRustcVm.InRange.mono hq' (NativeRustcVm.NoWrap.mono c.pout.1.2.1 (by decide))
-          c.pout.1.2.1 le_rfl (by unfold stateBytes whirBytes; omega)
-      · right; right; rw [← ht]; exact hq
-    · left; exact hq
-  · obtain ⟨h0, hsome, -, -⟩ := hq
-    rw [hx1] at h0 hsome
-    have hrun := hh.run
-    rw [c.drop_eq hk] at hrun
-    rcases hres : (foldRounds (foldAt k) w).run s with _ | ⟨⟨w', rs⟩, s'⟩
-    · rw [hres] at h0
-      exact .inl ⟨h0, hrun.trans (run_none (level := lvl (logN m0) rate k) hres)⟩
-    · rw [hres] at h0
-      obtain ⟨hws', hrs', hts'⟩ := hsome w' rs s' hres
-      obtain ⟨ha', hg', hr'⟩ := foldRounds_facts hres
-      have hx26' : X26Ok m0 levels.length k m2 := by
-        unfold X26Ok at hx26 ⊢; rw [hcs .X26 rfl]; exact hx26
-      refine .inr ⟨h0, s', w', rs, hf2, hh.regs.saved hcs, hx26', ?_, ⟨?_, ?_⟩, hk, ?_, ?_, ?_,
-        ?_, fun hk1 ↦ ?_, fun hk1 ↦ ?_⟩
-      · rw [← ht]; exact hts'
-      · rw [← hp]; exact hws'
-      · show BufRoundsAt m2.dmem (pA m0 + BitVec.ofNat 64 roundsOff) _
-        rw [← hx3]; exact hrs'
-      · rw [ha', hh.alphas, alphasAt_succ]
-      · rw [hg', hh.glued]
-      · rw [hr']; exact hh.roots
-      · exact ⟨hr' ▸ hh.openOk.1, hh.openOk.2⟩
-      · rw [List.drop_eq_nil_of_le (by omega)] at hrun
-        exact hrun.trans (run_final (level := lvl (logN m0) rate k) hres)
-      · rw [c.drop_eq hk1] at hrun ⊢
-        exact hrun.trans (run_next (level := lvl (logN m0) rate k) hres)
+    (hfr a s w) hpc hpre (fun m' hq ↦
+      ⟨changesFor ht hp hsize c.pout.1.2.1 hq.2.2.1, hq.2.2.2⟩)
+    fun m2 hf2 hq hcs ↦ cont m2 hf2 ?_
+  obtain ⟨h0, hsome, -, -⟩ := hq
+  rw [hx1] at h0 hsome
+  have hrun := hh.run
+  rw [c.drop_eq hk] at hrun
+  rcases hres : (foldRounds (foldAt k) w).run s with _ | ⟨⟨w', rs⟩, s'⟩
+  · rw [hres] at h0
+    exact .inl ⟨h0, hrun.trans (run_none (level := lvl (logN m0) rate k) hres)⟩
+  · rw [hres] at h0
+    obtain ⟨hws', hts'⟩ := hsome w' rs s' hres
+    obtain ⟨ha', hg', hr', hrs⟩ := foldRounds_facts hres
+    have e26 : (m2.regs.getXReg .X26).toNat = alphasAt k := by rw [hcs .X26 rfl]; exact hx26
+    have e27 : X27Ok m0 levels.length k m2 := by
+      unfold X27Ok; rw [hcs .X27 rfl]; exact hx27
+    rw [hh.alphas] at hrs
+    refine .inr ⟨h0, s', w', hf2, hh.regs.saved hcs, e26, e27, ?_, ?_, hk, ?_, ?_, ?_, ?_, ?_,
+      fun hk1 ↦ ?_, fun hk1 ↦ ?_⟩
+    · rw [← ht]; exact hts'
+    · rw [← hp]; exact hws'
+    · rw [ha', hh.alphas, alphasAt_succ]
+    · rw [hg', hh.glued]
+    · intro g hg
+      rw [hg'] at hg
+      exact (hh.starts g hg).trans (by omega)
+    · rw [hr']; exact hh.roots
+    · exact ⟨hr' ▸ hh.openOk.1, hh.openOk.2⟩
+    · rw [List.drop_eq_nil_of_le (by omega)] at hrun
+      rw [hrs]
+      exact hrun.trans (run_final (level := lvl (logN m0) rate k) hres)
+    · rw [c.drop_eq hk1] at hrun ⊢
+      rw [hrs]
+      exact hrun.trans (run_next (level := lvl (logN m0) rate k) hres)
 
 end
 

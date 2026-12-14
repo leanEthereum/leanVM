@@ -125,11 +125,11 @@ theorem getElem_getD {xs : Array Nat} {t : Nat} (h : t < xs.size) : xs[t] = xs.g
 /-! ## The rows -/
 
 theorem rowsOf_size (m0 : MachineData) : (rowsOf m0).size = 6 := by
-  simp [natsOf, nTables, NativeRustcVm.wordsOf]
+  simp [natsOf, nTables_eq_six, NativeRustcVm.wordsOf]
 
 theorem rows_getD (m0 : MachineData) {t : Nat} (ht : t < 6) :
     (rowsOf m0).getD t 0 = (rowW m0 t).toNat := by
-  simp [natsOf, NativeRustcVm.wordsOf, Array.getD, nTables, ht]
+  simp [natsOf, NativeRustcVm.wordsOf, Array.getD, nTables_eq_six, ht]
 
 theorem rows_all (m0 : MachineData) :
     (rowsOf m0).all (· ≤ 2 ^ 30) = true ↔ ∀ t < 6, (rowW m0 t).toNat ≤ 2 ^ 30 := by
@@ -150,7 +150,8 @@ theorem model_some {bc : Nat} {m0 : MachineData} (hsz : nN m0 = bc)
       some (layoutF (lmN m0) (bitLength (nN m0) - 5) (rowsOf m0)) := by
   obtain ⟨c1, c2, c3, c4, c5⟩ := hc
   rw [buildLayout_eq, ite_true_of ⟨by rw [← hsz]; exact hp2, by rw [busBits_eq, ← hsz]; omega, c2,
-    c3, (rows_all m0).mpr c4, by rw [busBits_eq, ← hsz]; omega, rowsOf_size m0⟩, ← hsz, busBits_eq,
+    c3, (rows_all m0).mpr c4, by rw [busBits_eq, ← hsz]; omega,
+    nTables_eq_six ▸ rowsOf_size m0⟩, ← hsz, busBits_eq,
     show bitLength (nN m0) - 1 - 4 = bitLength (nN m0) - 5 by omega]
 
 theorem model_none {bc : Nat} {m0 : MachineData} (hsz : nN m0 = bc)
@@ -237,7 +238,7 @@ theorem cols_lt {lm lb : Nat} {rows : Array Nat} (hrs : rows.size = 6) (hlm : lm
     ∀ x ∈ columnKappas lm lb (heightsF rows), x ≤ 36 := by
   intro x hx
   obtain ⟨i, hi, rfl⟩ := Array.getElem_of_mem hx
-  have hi' : i < 194 := by rw [columnKappas_size'] at hi; exact hi
+  have hi' : i < 201 := by rw [columnKappas_size'] at hi; exact hi
   rw [getElem_getD hi, columnKappas_getD _ _ _ hi']
   exact kapF_le hlm hlb (fun t ht ↦ heights_le hrs hr ht) i
 
@@ -253,7 +254,8 @@ theorem layoutWAt_of {d : Mem 64} {a : BitVec 64} {lm lb : Nat}
       PlacementWAt d (off a (128 + placementBytes * c)) (layoutF lm lb rows).placements[c]) :
     LayoutWAt d a (layoutF lm lb rows) := by
   obtain ⟨f1, f2, f4, f5, f6, -, -⟩ := layoutF_facts lm lb rows
-  refine ⟨f1 ▸ hlm, ?_, f2 ▸ hlb, ?_, hsl, hs, hsn, hsw, by rw [f4]; exact heightsF_size hrs, ?_,
+  refine ⟨f1 ▸ hlm, ?_, f2 ▸ hlb, ?_, hsl, hs, hsn, hsw,
+    by rw [f4, nTables_eq_six]; exact heightsF_size hrs, ?_,
     ?_, ?_, by rw [f6]; rfl, hpl⟩
   · rw [f1, ← off_zero a]; exact hK.get (by simp)
   · rw [f2]; exact hK.get (by simp)
@@ -265,7 +267,7 @@ theorem layoutWAt_of {d : Mem 64} {a : BitVec 64} {lm lb : Nat}
     exact heights_le hrs hr hi'
   · rw [f4]
     exact heights_words hrs hK
-  · refine ⟨rows, hrs, fun x hx ↦ ?_, ?_, by rw [f4]; exact f5⟩
+  · refine ⟨rows, nTables_eq_six ▸ hrs, fun x hx ↦ ?_, ?_, by rw [f4]; exact f5⟩
     · obtain ⟨i, hi, rfl⟩ := Array.getElem_of_mem hx
       rw [getElem_getD hi]
       exact hr i (by omega)

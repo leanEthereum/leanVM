@@ -84,15 +84,15 @@ private theorem walk (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     (hpc : st.pc = Host.addrOf (k + b20Offset)) (h : LevelAt a m0 root rows j ns sr st.data)
     (hr : (queryOpenings m0.regs.X2.toNat Q).run s = tailRun root rows (root.height - j) ns sr) :
     Eventually (step1 Host.exe) (Fin a s Q m0) st := by
-  have hn : ns.length ≤ 230 := h.cap
+  have hn : ns.length ≤ 226 := h.cap
   have ht := toBits_eq h.x20
-  have hlt : ((BitVec.ofNat 64 ns.length).ult 231#64) = true := by
-    change decide ((BitVec.ofNat 64 ns.length).toNat < 231) = true
+  have hlt : ((BitVec.ofNat 64 ns.length).ult 227#64) = true := by
+    change decide ((BitVec.ofNat 64 ns.length).toNat < 227) = true
     rw [countLT h.cap]
     exact decide_eq_true (Nat.lt_succ_of_le hn)
   refine readRegs hp b20_in_code (by simp [b20]) run_b20 rfl rfl h.core.frame hpc fun st1 hm1 hd1 hf1 hpc1 ↦ ?_
   simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, Env.ofMachine_regs] at hpc1
-  change st1.pc = (if !st.data.regs.X20.toBitVec.ult 231#64 then Labels.label label_21
+  change st1.pc = (if !st.data.regs.X20.toBitVec.ult 227#64 then Labels.label label_21
     else Host.addrOf (k + b20Offset + b20.length)) at hpc1
   simp only [ht, hlt, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b20_next] at hpc1
   have keep1 := atomKeep hm1 (regs := [.X8, .X19, .X20, .X21, .X22, .X23, .X24, .X27, .X28, .X29]) (by decide)
@@ -201,17 +201,17 @@ private theorem walk (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
       have x196 := (hm6.regs .X19 (.reg .X19) rfl).trans core5.x19
       have x246 := (UInt64.toBitVec_inj.mp (hm6.regs .X24 (.reg .X24) rfl)).trans core5.x24
       have x276 := (congrArg BitVec.toNat (hm6.regs .X27 (.reg .X27) rfl)).trans core5.x27
-      have bound : ((st5.data.regs.X20.toBitVec.ult 230#64) || (st5.data.regs.X20.toBitVec == 230#64)) = true := by
-        have hl : ps.length ≤ 230 := hps
+      have bound : ((st5.data.regs.X20.toBitVec.ult 226#64) || (st5.data.regs.X20.toBitVec == 226#64)) = true := by
+        have hl : ps.length ≤ 226 := hps
         rcases lt_or_eq_of_le hl with hl | heq
-        · have hh : st5.data.regs.X20.toBitVec.ult 230#64 = true := by
-            change decide (st5.data.regs.X20.toBitVec.toNat < 230) = true
+        · have hh : st5.data.regs.X20.toBitVec.ult 226#64 = true := by
+            change decide (st5.data.regs.X20.toBitVec.toNat < 226) = true
             rw [UInt64.toNat_toBitVec, x205]
             exact decide_eq_true hl
           rw [hh]; rfl
         · rw [toBits_eq x205, heq]; rfl
       simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, Env.ofMachine_regs] at hpc6
-      change st6.pc = (if st5.data.regs.X20.toBitVec.ult 230#64 || st5.data.regs.X20.toBitVec == 230#64
+      change st6.pc = (if st5.data.regs.X20.toBitVec.ult 226#64 || st5.data.regs.X20.toBitVec == 226#64
         then Labels.label label_24 else Host.addrOf (k + b24Offset + b24.length)) at hpc6
       rw [bound] at hpc6
       have pc6 := hpc6.trans (hp.label label_24_at)
@@ -296,8 +296,8 @@ theorem tail_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
       rw [hm2.regs .X22 _ rfl]
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
       rw [show (st1.data.regs.getXReg .X19).toBitVec = merkle m0 from x191]
-      change off (merkle m0) 11040 = off (merkle m0) (merkleNodesOff (1 % 2))
-      rw [show merkleNodesOff (1 % 2) = 11040 by decide]
+      change off (merkle m0) 10848 = off (merkle m0) (merkleNodesOff (1 % 2))
+      rw [show merkleNodesOff (1 % 2) = 10848 by decide]
     have x232 := (hm2.regs .X23 (.reg .X23) rfl).trans x231
     have x242 := UInt64.toBitVec_inj.mp ((hm2.regs .X24 (.load 0 0 8) rfl).trans l0)
     have x272 := (congrArg BitVec.toNat (hm2.regs .X27 (.reg .X27) rfl)).trans x271

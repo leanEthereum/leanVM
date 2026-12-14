@@ -18,7 +18,7 @@ public section
 
 variable {heights : Array Nat} {forms : Array (Array FormW)} {m0 : MachineData}
 
-theorem wts_size : (wts m0).size = 6 := by simp [wts, NativeRustcVm.ewsOf, nTables]
+theorem wts_size : (wts m0).size = 6 := by simp [wts, NativeRustcVm.ewsOf, nTables, NativeVm.Math.Tables.tablesW_size]
 
 theorem rowsL_length (hh : heights.size = 6) (hf : forms.size = 6) :
     (rowsL heights forms m0).length = 6 :=

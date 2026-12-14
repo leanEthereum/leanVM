@@ -12,10 +12,11 @@ public import NativeRustcVmX64.Code.Vm.TableTerms.Names
 /-!
 # `table_terms` meets its contract (x86-64)
 
-`entry` (`b0`), then for each of the six tables: its evaluations (`read_step`, `b1` to `b3`), the
-constraints' dot product (`cons_step`, `b4`, `b5`), the forms' (`forms_step`, `b6` to `b9`), its
-point (`point_step`, `b10`, `b11`), its sum (`sum_step`, `b12`, `b13`); after the sixth `Some` of
-the sum (`exit_some`), on a rejection `None` (`exit_none`).
+`entry` (`b0`), then for each of the six tables: its evaluations (`read_step`, `b1` to `b3`),
+the constraints' dot product (`cons_step`, `b4`, `b5`), the three form evaluations and their
+weighted contribution (`eval_forms`, `weight_step`, `b6` to `b10`), its point (`point_step`,
+`b11`, `b12`), and the running sum (`sum_step`, `b13`). The exits return `Some` after the sixth
+row, or `None` if the transcript rejected an evaluation.
 -/
 
 namespace NativeRustcVmX64.Tables.TableTerms
@@ -41,7 +42,7 @@ theorem tableTerms_spec (hp : Placed code k)
       (TableTermsPost a s heights forms) := by
   intro m0 h
   rw [lbl_entry hp]
-  have hh : heights.size = 6 := (Pre.hts h).1
+  have hh : heights.size = 6 := (Pre.hts h).1.trans NativeVm.Math.Tables.tablesW_size
   have hf : forms.size = 6 := forms_size h
   refine entry hp h fun d H ↦ ?_
   have loop : ∀ n i acc si d, 6 - i = n → i < 6 → Head a s heights forms m0 i acc si d →
@@ -51,18 +52,14 @@ theorem tableTerms_spec (hp : Placed code k)
     | zero => intro i _ _ _ hn hi; omega
     | succ n ih =>
       intro i acc si d hn hi H
-      obtain ⟨c, f, o⟩ := acc
       refine read_step hp h hh hf hrs hi H fun xs s' d1 R1 ↦ ?_
-      refine cons_step hp h hcw hdot hi R1 fun d2 C2 rax2 rdx2 fw2 r12 rbx r13 ↦ ?_
-      refine forms_step hp h hev hdot hi C2 rax2 rdx2 fw2 r12 rbx r13
-        fun d3 C3 fw3 rax3 rdx3 r12' r13' ↦ ?_
-      refine point_step hp h hext hi C3 fw3 rax3 rdx3 r12' r13'
-        fun d4 hb4 fw4 it4 pt4 r14 r13'' r15 rbx' rbp r12'' ↦ ?_
-      refine sum_step hp h hh hf hmul hi R1.run R1.cur R1.rs hb4 fw4 it4 pt4 r14 r13'' r15 rbx'
-        rbp r12'' fun acc' d5 _ H5 ↦ ⟨fun hlt ↦ ih (i + 1) acc' s' d5 (by omega) hlt H5,
-          fun heq ↦ ?_⟩
-      have H6 : Head a s heights forms m0 6 acc' s' d5 := heq ▸ H5
-      exact exit_some hp h hh hf H6
+      refine cons_step hp h hcw hdot hi R1 fun d2 C2 ↦ ?_
+      refine eval_forms hp h hev hi C2 (NativeRustcVm.Sumcheck.readScalars_size R1.rs) fun d3 C3 ↦ ?_
+      refine weight_step hp h hdot hmul hi C3 fun d4 W4 ↦ ?_
+      refine point_step hp h hext hi W4 fun d5 P5 ↦ ?_
+      refine sum_step hp h hh hf hi R1.run R1.cur R1.rs P5 fun acc' d6 H6 ↦
+        ⟨fun hlt ↦ ih (i + 1) acc' s' d6 (by omega) hlt H6,
+          fun heq ↦ exit_some hp h hh hf (heq ▸ H6)⟩
   exact loop 6 0 _ _ d rfl (by omega) H
 
 end

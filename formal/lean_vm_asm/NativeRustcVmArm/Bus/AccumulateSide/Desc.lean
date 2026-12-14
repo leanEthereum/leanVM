@@ -1,14 +1,9 @@
 module
 
 public import NativeRustcVmArm.Bus.AccumulateSide.Env
+public import NativeRustcVmArm.Bus.AccumulateSide.StartKit
 
-/-!
-# `accumulate_side`: the descriptions of the table loop
-
-At the loop head (`b27`, turn `j`): `DL`, the registers `DLr` and the frame words `DLf`. In the
-turn, before each block `k`: `L<k>`. A turn ends with `DL` shifted (`shiftD`: the indices from
-`90` on `100` up), the next turn's values (`T_shift`).
--/
+/-! Live registers and stack words for the pinned cubic table loop. -/
 
 namespace NativeRustcVmArm.Bus.AccumulateSide
 
@@ -17,73 +12,116 @@ open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout
 
 @[expose] public section
 
-/-- The frame words the body keeps from the loop's setup on, but the ones and the padding rows. -/
-def DLf0 : List (Sym × Nat) :=
-  [(.load 0 16 8, 0), (.load 0 24 8, 81), (.load 0 32 8, 80), (.load 0 40 8, 21),
-    (.load 0 48 8, 20), (.load 0 56 8, 22), (.load 0 64 8, 10), (.load 0 72 8, 11),
-    (.load 0 80 8, 23), (.load 0 88 8, 8), (.load 0 96 8, 9), (.load 0 104 8, 12),
-    (.load 0 112 8, 13)]
+abbrev tableWord (o c : Nat) : UInt64 :=
+  NativeRustcVmArm.Tables.TableTerms.tablesWords.getD (5 * o + c) 0
 
-/-- The frame words at the loop head. -/
-def DLf : List (Sym × Nat) := DLf0 ++ [(.load 0 136 8, 90), (.load 0 144 8, 91)]
+/-- The two sums, remaining count, and cursors carried from one turn to the next. -/
+def turnValues (SL : BusLayoutW) (m0 : MachineData) (B : Array BusBlockW)
+    (Fm : Array (Array FormW)) (j : Nat) : Nat → UInt64
+  | 27 => (onesT SL (ptA m0) j).c0
+  | 28 => (onesT SL (ptA m0) j).c1
+  | 29 => (onesT SL (ptA m0) j).c2
+  | 30 => (sta SL m0 B Fm j).2.c0
+  | 31 => (sta SL m0 B Fm j).2.c1
+  | 32 => (sta SL m0 B Fm j).2.c2
+  | 33 => (B.size - j).toUInt64
+  | 34 => UInt64.ofBitVec (m0.regs.X7.toBitVec + BitVec.ofNat 64 (80 + 16 * j))
+  | 35 => UInt64.ofBitVec (m0.regs.X4.toBitVec + BitVec.ofNat 64 (8 + 16 * j))
+  | _ => 0
 
-/-- The registers at the loop head but X12. -/
-def DLr : List (Sym × Nat) :=
-  [(.reg .X20, 12), (.reg .X21, 93), (.reg .X22, 92), (.reg .X26, 13),
-    (.reg .X27, 98), (.reg .X28, 99), (.reg .X29, 100)]
+def transientValues [Labels] (SL : BusLayoutW) (m0 : MachineData) (B : Array BusBlockW)
+    (j : Nat) : Nat → UInt64
+  | 40 => (tsl SL m0 j).c0
+  | 41 => (tsl SL m0 j).c1
+  | 42 => (tsl SL m0 j).c2
+  | 43 => (blk B j).owner.toUInt64
+  | 44 => tableWord (blk B j).owner 3
+  | 45 => tableWord (blk B j).owner 4
+  | 46 => (gf m0 B j).size.toUInt64
+  | 48 => UInt64.ofBitVec (NativeRustcVmArm.rodataAddr .padding +
+            BitVec.ofNat 64 (24 * (tableWord (blk B j).owner 3).toNat))
+  | 49 => 1
+  | 50 => (pterm SL m0 B j).c0
+  | 51 => (pterm SL m0 B j).c1
+  | 52 => (pterm SL m0 B j).c2
+  | _ => 0
 
-/-- **The loop head.** -/
-def DL : List (Sym × Nat) := (.reg .X12, 97) :: (DLr ++ DLf)
+def stableValues (SL : BusLayoutW) (m0 : MachineData) : Nat → UInt64
+  | 36 => 24
+  | 37 => 8
+  | 47 => m0.regs.X2 + 8
+  | i => frameworkValues SL m0 i
 
-/-- An index of the next turn. -/
-def shiftI (i : Nat) : Nat := if 90 ≤ i then i + 100 else i
+/-- Indices `127` through `135` describe the next turn. -/
+def tableValues [Labels] (SL : BusLayoutW) (m0 : MachineData) (B : Array BusBlockW)
+    (Fm : Array (Array FormW)) (j i : Nat) : UInt64 :=
+  if 127 ≤ i ∧ i ≤ 135 then turnValues SL m0 B Fm (j + 1) (i - 100)
+  else if 27 ≤ i ∧ i ≤ 35 then turnValues SL m0 B Fm j i
+  else if 40 ≤ i ∧ i ≤ 52 ∧ i ≠ 47 then transientValues SL m0 B j i
+  else stableValues SL m0 i
 
-/-- A description of the next turn. -/
-def shiftD (D : List (Sym × Nat)) : List (Sym × Nat) := D.map fun p ↦ (p.1, shiftI p.2)
+abbrev TV [Labels] (SL : BusLayoutW) (m0 : MachineData) (L : LayoutW) (rows : Array Nat)
+    (bl : List NativeRustcVm.Data.Block) (Fm : Array (Array FormW)) (j : Nat) : Nat → UInt64 :=
+  tableValues SL m0 (BA L rows bl) Fm j
 
-/-- After `b27`'s call: the selector in X0, X1. -/
-def L28 : List (Sym × Nat) := (.reg .X0, 94) :: (.reg .X1, 95) :: (DLr ++ DLf)
+/-- The known sum and output address are invariant across the entire table suffix. -/
+def tableKnown : List (Sym × Nat) :=
+  [(.load 0 16 8, 24), (.load 0 32 8, 25), (.load 0 24 8, 26), (.load 0 40 8, 0)]
 
-/-- The selector in X23, X24 and the registers kept from `b29` on. -/
-def L29r : List (Sym × Nat) :=
-  [(.reg .X21, 93), (.reg .X22, 92), (.reg .X23, 94), (.reg .X24, 95),
-    (.reg .X27, 98), (.reg .X28, 99), (.reg .X29, 100)]
+def tablePrep : List (Sym × Nat) :=
+  [(.reg .X12, 33), (.load 0 160 8, 29)] ++ frameworkSlots
 
-/-- After `block_form`. -/
-def L29 : List (Sym × Nat) := (.reg .X20, 12) :: (.reg .X26, 13) :: (L29r ++ DLf)
+def tableFrame : List (Sym × Nat) :=
+  [(.load 0 168 8, 27), (.load 0 160 8, 29), (.load 0 48 8, 21), (.load 0 56 8, 20),
+    (.load 0 64 8, 47), (.load 0 72 8, 22), (.load 0 80 8, 10), (.load 0 88 8, 11),
+    (.load 0 96 8, 12), (.load 0 104 8, 2), (.load 0 112 8, 13)] ++ tableKnown
 
-/-- After `b29`. -/
-def L30 : List (Sym × Nat) := (.reg .X20, 12) :: (L29r ++ DLf)
+def tableHead : List (Sym × Nat) :=
+  [(.reg .X29, 28), (.reg .X11, 30), (.reg .X23, 31), (.reg .X22, 32), (.reg .X12, 33),
+    (.reg .X25, 34), (.reg .X21, 35), (.reg .X26, 36), (.reg .X13, 37),
+    (.reg .X19, 12), (.reg .X24, 2), (.reg .X27, 13), (.reg .X28, 14)] ++ tableFrame
 
-/-- After `b30`: the owner in X20. -/
-def L31 : List (Sym × Nat) := (.reg .X20, 96) :: (L29r ++ DLf)
+def tableEqKept : List (Sym × Nat) :=
+  [(.reg .X29, 28), (.reg .X23, 31), (.reg .X22, 32),
+    (.reg .X25, 34), (.reg .X21, 35), (.reg .X19, 12), (.reg .X24, 2), (.reg .X28, 14),
+    (.load 0 144 8, 33), (.load 0 152 8, 30)] ++ tableFrame
 
-/-- After `add_scaled`. -/
-def L32 : List (Sym × Nat) :=
-  [(.reg .X19, 101), (.reg .X20, 96), (.reg .X21, 102), (.reg .X22, 103), (.reg .X23, 94),
-    (.reg .X24, 95), (.reg .X25, 23), (.reg .X27, 98), (.reg .X28, 99), (.reg .X29, 100),
-    (.load 0 120 8, 92), (.load 0 128 8, 93)] ++ DLf
+def tableBlockKept : List (Sym × Nat) :=
+  [(.reg .X20, 40), (.reg .X26, 41), (.load 0 136 8, 42)] ++ tableEqKept
 
-/-- The registers and frame words from `padding_weight` on. -/
-def L34c : List (Sym × Nat) :=
-  [(.reg .X19, 101), (.reg .X20, 12), (.reg .X21, 102), (.reg .X22, 104), (.reg .X25, 23),
-    (.reg .X26, 13), (.reg .X27, 198), (.reg .X28, 199), (.reg .X29, 100),
-    (.load 0 120 8, 92), (.load 0 128 8, 93), (.load 0 136 8, 190), (.load 0 144 8, 191)] ++ DLf0
+def tableTag : List (Sym × Nat) := (.reg .X0, 49) :: tableBlockKept
 
-/-- After `padding_weight`: its value in X0, X1. -/
-def L34 : List (Sym × Nat) :=
-  (.reg .X0, 106) :: (.reg .X1, 107) :: (.reg .X23, 94) :: (.reg .X24, 95) :: L34c
+def tableOwner : List (Sym × Nat) :=
+  [(.reg .X21, 43), (.reg .X19, 41), (.reg .X26, 35), (.reg .X20, 40), (.load 0 136 8, 42),
+    (.reg .X29, 28), (.reg .X23, 31), (.reg .X22, 32),
+    (.reg .X25, 34), (.reg .X24, 2), (.reg .X28, 14),
+    (.load 0 144 8, 33), (.load 0 152 8, 30)] ++ tableFrame
 
-/-- After the selector times the padding weight. -/
-def L35 : List (Sym × Nat) := (.reg .X0, 108) :: (.reg .X1, 109) :: L34c
+def tableAddKept : List (Sym × Nat) :=
+  [(.reg .X21, 43), (.reg .X19, 41), (.reg .X26, 35), (.reg .X20, 40), (.load 0 136 8, 42),
+    (.reg .X22, 28), (.reg .X25, 34), (.reg .X27, 14),
+    (.reg .X23, 47), (.reg .X24, 46), (.reg .X29, 44), (.reg .X28, 45),
+    (.load 0 120 8, 31), (.load 0 128 8, 32),
+    (.load 0 144 8, 33), (.load 0 152 8, 30)] ++ tableFrame
 
-/-- After `evaluate`. -/
-def L36 : List (Sym × Nat) :=
-  (.reg .X0, 110) :: (.reg .X1, 111) :: (.reg .X23, 108) :: (.reg .X24, 109) :: L34c
+def tablePadReady : List (Sym × Nat) := (.reg .X0, 49) :: tableAddKept
 
-/-- After the padding row's term. -/
-def L37 : List (Sym × Nat) := (.reg .X0, 112) :: (.reg .X1, 113) :: L34c
+def tablePadKept : List (Sym × Nat) :=
+  [(.load 0 168 8, 127), (.reg .X29, 128), (.load 0 160 8, 129),
+    (.reg .X25, 134), (.reg .X21, 135), (.reg .X26, 36), (.reg .X27, 13), (.reg .X28, 14),
+    (.reg .X23, 47), (.reg .X24, 46), (.reg .X22, 48), (.reg .X20, 45),
+    (.load 0 120 8, 31), (.load 0 128 8, 32), (.load 0 144 8, 33), (.load 0 152 8, 30),
+    (.load 0 48 8, 21), (.load 0 56 8, 20), (.load 0 64 8, 47), (.load 0 72 8, 22),
+    (.load 0 80 8, 10), (.load 0 88 8, 11), (.load 0 96 8, 12), (.load 0 104 8, 2),
+    (.load 0 112 8, 13)] ++ tableKnown
+
+def tableExit : List (Sym × Nat) :=
+  [(.load 0 16 8, 24), (.load 0 32 8, 25), (.load 0 24 8, 26),
+    (.load 0 168 8, 127), (.reg .X29, 128), (.load 0 160 8, 129),
+    (.reg .X11, 130), (.reg .X23, 131), (.reg .X22, 132), (.load 0 40 8, 0)]
+
+def nextHead : List (Sym × Nat) := tableHead.map fun (p, i) ↦
+  (p, if 27 ≤ i && i ≤ 35 then i + 100 else i)
 
 end
-
 end NativeRustcVmArm.Bus.AccumulateSide

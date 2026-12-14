@@ -1,48 +1,22 @@
 module
 
-public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Segs
+public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Exit
+public import NativeRustcVmX64.Transcript.Glue
+public import Elf.X64.Spec.Mem
 
-/-!
-# `verify_layer` on x86-64: the state after the first check
-
-`AfterA`: at `b43`, after `checkA` passed: the body (memory changed in the
-stack and the front's outputs `wFront`), the `TState` after the product's read, the product in
-the frame at `472`, the frame's words the rest reads (`backWords`; the assembly's `x(%rsp)` is the
-frame's `x + 24`), the point's address in RBX.
-
-Tools for the rest: the body's outputs weakened (`Body.mono`), a state at a pc (`at_pc`), a call
-from the frame's `16` writing its stack and `X` (`Body.callX`, `ts_callX`, `frSame_callX`), a
-leaf call (`leafX`).
--/
+/-! Frame operations shared by the two sumchecks and the last equality. The offsets count
+from the outgoing return slot; from the caller's RSP they are eight bytes smaller. -/
 
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
 
-open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcript
-open NativeRustcVmX64.Vm.VerifyLayer
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeVm.Model
 open NativeRustcVmX64.Sumcheck (Ctx At)
-open NativeRustcVm.Transcript (tstateBytes TStateAt off)
-open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt)
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open NativeRustcVm.Transcript (TStateAt tstateBytes off)
 
 @[expose] public section
 
-/-- The frame's words the rest reads: the `TState`, the scratch, the point's count, the `Scaled`,
-the claim, the claim's bit weights, the point's `Buf`, the instance weights' `Buf`. -/
-def backWords (m0 : MachineData) (c : KeccakClaimW) : List (Nat × UInt64) :=
-  [(72, .ofBitVec (tA m0)), (80, .ofBitVec (sA m0)), (96, c.point.size.toUInt64),
-    (104, .ofBitVec (dA m0)), (112, .ofBitVec (cA m0)), (120, .ofBitVec (sA m0 + 25600#64)),
-    (216, .ofBitVec (cA m0 + 280#64)), (224, .ofBitVec (cA m0 + 16#64))]
-
-/-- **After the first check** (`b43`): the body, the `TState` `s1` after the product's read, the
-product `p` at the frame's `472`, the frame's words `backWords`, and the point's address at `64`. -/
-structure AfterA (m0 : MachineData) (a : NativeRustcVm.Region) (c : KeccakClaimW) (p : Array EW) (s1 : TState)
-    (d : MachineData) : Prop where
-  body : Body m0 (wFront m0) 24 d
-  ts : TStateAt d.dmem (tA m0) a s1
-  prod : NativeRustcVm.EWsAt d.dmem (off (stackBelow m0 2016) 472) p.toList
-  psize : p.size = 47
-  fw : FWs m0 d.dmem (backWords m0 c)
-  ptr : NativeRustcVm.WordAt d.dmem (off (stackBelow m0 2016) 64) (.ofBitVec (cA m0 + 288#64))
+abbrev backLoc (m : MachineData) (o : Nat) : BitVec 64 := off (stackBelow m frameBytes) o
+abbrev Local (m : MachineData) (o n : Nat) : BitVec 64 → Prop := InRange (backLoc m o) n
 
 end
 
@@ -50,451 +24,247 @@ public section
 
 variable {m0 : MachineData}
 
-theorem backWords_in {c : KeccakClaimW} : ∀ q ∈ backWords m0 c, 24 ≤ q.1 ∧ q.1 + 8 ≤ 232 := by
+/-- The state with its PC identified by a branch or call. -/
+theorem back_at_pc [Host] {R : MachineState → Prop} {st : MachineState} {x : Int64}
+    (h : st.pc = x) (hR : Eventually (step1 Host.exe) R ⟨st.data, x⟩) :
+    Eventually (step1 Host.exe) R st := by
+  cases st
+  cases h
+  exact hR
+
+/-- A frame slice with a nonempty first byte is non-wrapping. -/
+theorem back_noWrap (g : Geo m0) {o n : Nat} (ho : o < 3928) (hn : o + n ≤ 3928) :
+    NoWrap (backLoc m0 o) n := by
+  have := g.top
+  have := g.hN
+  unfold NoWrap
+  rw [g.fa ho]
+  omega
+
+/-- Containment of frame slices by their byte offsets. -/
+theorem back_sub (g : Geo m0) {i j n l : Nat} (hi : i < 3928) (hj : j < 3928)
+    (hij : j ≤ i) (hn : i + n ≤ j + l) (hl : j + l ≤ 3928) {q : BitVec 64}
+    (hq : Local m0 i n q) : Local m0 j l q := by
+  change InRange (backLoc m0 i) n q at hq
+  change InRange (backLoc m0 j) l q
+  rw [Sym.inRange_iff (back_noWrap g hi (by omega)), g.fa hi] at hq
+  rw [Sym.inRange_iff (back_noWrap g hj hl), g.fa hj]
+  omega
+
+/-- Disjoint frame slices as an `Apart` premise. -/
+theorem back_apart (g : Geo m0) {i j n l : Nat} (hi : i < 3928) (hj : j < 3928)
+    (hs : i + n ≤ j ∨ j + l ≤ i) : Apart (backLoc m0 i) n (backLoc m0 j) l := by
+  unfold Apart
+  rw [g.fa hi, g.fa hj]
+  omega
+
+/-- A concrete frame write misses the bytes of a different local. -/
+theorem back_miss (g : Geo m0) {i j n l : Nat} (hi : i + n ≤ 3928) (hj : j + l ≤ 3928)
+    (hs : i + n ≤ j ∨ j + l ≤ i) {q : BitVec 64} (hq : Local m0 i n q) : ¬Local m0 j l q := by
+  change InRange (backLoc m0 i) n q at hq
+  change ¬InRange (backLoc m0 j) l q
+  by_cases hn : n = 0
+  · subst n; unfold InRange at hq; omega
+  by_cases hl : l = 0
+  · subst l; unfold InRange; omega
+  rw [Sym.inRange_iff (back_noWrap g (by omega) hi), g.fa (by omega)] at hq
+  rw [Sym.inRange_iff (back_noWrap g (by omega) hj), g.fa (by omega)]
+  omega
+
+/-- Typed cubic data from a byte-preserving frame step. -/
+theorem FrSame.ew {d d' : DataMem} {o : Nat} (h : FrSame m0 d d' o 24) {x : EW}
+    (hx : NativeRustcVm.EWAt d (backLoc m0 o) x) : NativeRustcVm.EWAt d' (backLoc m0 o) x :=
+  h.bytes hx (by simp [NativeRustcVm.length_ewBytes])
+
+/-- The count and entries of a cubic buffer remain readable across an unrelated write. -/
+theorem FrSame.buf {d d' : DataMem} {o cap : Nat} {xs : List EW}
+    (h : FrSame m0 d d' o (8 + 24 * cap))
+    (hx : NativeRustcVm.BufEWAt d (backLoc m0 o) cap xs) :
+    NativeRustcVm.BufEWAt d' (backLoc m0 o) cap xs := by
+  refine ⟨hx.1, (h.sub (n' := 8) le_rfl (by omega)).word hx.2.1 (by decide), ?_⟩
+  have he := hx.2.2
+  change NativeRustcVm.EWsAt _ (off (backLoc m0 o) 8) _ at he ⊢
+  rw [NativeRustcVm.Transcript.off_off] at he ⊢
+  exact (h.sub (o' := o + 8) (n' := 24 * cap) (by omega) (by omega)).ews he (by have := hx.1; omega)
+
+/-- A word from the fixed frame region of a block. -/
+theorem back_load {d : MachineData} {ex : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
+    {ret : BitVec 64} {o : Nat} {w : UInt64} (h : NativeRustcVm.WordAt d.dmem (backLoc m0 o) w) :
+    (envB m0 d ex vars ret).load 0 o 8 = w.toBitVec :=
+  load_ofMachine (r := 0) rfl h
+
+variable [Labels] in
+/-- A word written in the fixed frame region of a block. -/
+theorem back_store {d d' : MachineData} {ex : List (BitVec 64 × Nat)}
+    {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} (hm : Match (envB m0 d ex vars ret) S d')
+    {o : Nat} (ho : o + 8 ≤ 3928) {v : Sym}
+    (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i)) :
+    NativeRustcVm.WordAt d'.dmem (backLoc m0 o) (UInt64.ofBitVec (v.eval (envB m0 d ex vars ret))) :=
+  wordAt_write hm (r := 0) rfl ho hw
+
+/-- A body block whose memory is entirely in the fixed frame. -/
+theorem back_block [Host] (g : Geo m0) (hS : StackOk m0 verifyLayerStack)
+    {W : BitVec 64 → Prop} {d : MachineData} (hb : Body m0 W 8 d)
+    {ds : List Directive} {i o : Nat} {S' : SState} {x : Exit}
+    (hk : ds.IsInfixAt Host.prog i) (hrun : exec ds bodyS = some (S', x))
+    (hmid : MidOk frameBytes o slots S' = true) (hmem : S'.mem.all (fun w ↦ w.r == 0) = true)
+    {R : MachineState → Prop}
+    (cont : ∀ st, Match (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (i + ds.length)).toBitVec) S' st.data →
+      PcOk (envB m0 d [] (fun _ ↦ 0) (Host.addrOf (i + ds.length)).toBitVec)
+        x (Host.addrOf (i + ds.length)) st → Body m0 W o st.data →
+      Eventually (step1 Host.exe) R st) :
+    Eventually (step1 Host.exe) R ⟨d, Host.addrOf i⟩ := by
+  refine hb.blk g (wf0 hS hb) hk hrun (fun _ _ ↦ rfl) ?_ hmid (hex0 hmem)
+    fun st hm hpc hb' _ ↦ cont st hm hpc hb'
+  exact match_ofMachine ⟨rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial trivial
+
+variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
+
+/-- Callees may write the transcript and the scratch used for slice factors. -/
+theorem front_outs (hpre : VerifyLayerPre a s c m0) : ∀ q, wFront m0 q → outs m0 q := by
   intro q hq
-  simp only [backWords, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+  rcases hq with h | h
+  · exact .inl h
+  · refine .inr (.inr ?_)
+    have g := geo_of hpre
+    have hs := g.hs
+    have hbase := g.sa (o := 38400) (by decide)
+    change InRange (off (sA m0) 161280) 1536 q at h
+    change InRange (off (sA m0) 38400) 124416 q
+    have he := g.sa (o := 161280) (by decide)
+    rw [Sym.inRange_iff (by rw [he]; omega), he] at h
+    rw [Sym.inRange_iff (by rw [hbase]; omega), hbase]
+    omega
 
-section bw
-variable {d : DataMem} {c : KeccakClaimW} (h : FWs m0 d (backWords m0 c))
-include h
-theorem bw72 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 72) (.ofBitVec (tA m0)) :=
-  h (72, (.ofBitVec (tA m0))) (List.mem_cons_self)
-theorem bw80 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 80) (.ofBitVec (sA m0)) :=
-  h (80, (.ofBitVec (sA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_self)
-theorem bw96 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 96) c.point.size.toUInt64 :=
-  h (96, c.point.size.toUInt64) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
-theorem bw104 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 104) (.ofBitVec (dA m0)) :=
-  h (104, (.ofBitVec (dA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
-theorem bw112 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 112) (.ofBitVec (cA m0)) :=
-  h (112, (.ofBitVec (cA m0))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
-theorem bw120 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 120) (.ofBitVec (sA m0 + 25600#64)) :=
-  h (120, (.ofBitVec (sA m0 + 25600#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
-theorem bw216 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 216) (.ofBitVec (cA m0 + 280#64)) :=
-  h (216, (.ofBitVec (cA m0 + 280#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
-theorem bw224 : NativeRustcVm.WordAt d (off (stackBelow m0 2016) 224) (.ofBitVec (cA m0 + 16#64)) :=
-  h (224, (.ofBitVec (cA m0 + 16#64))) (List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_of_mem _ <| List.mem_cons_self)
-end bw
+/-- The call target's return slot is at offset zero. Use the context's local-output rule
+without adding an obligation on the original caller. -/
+theorem back_out (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
+    (hW : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 0 d) {N o n : Nat}
+    (hN : 3920 + N ≤ verifyLayerStack) (ho : 8 ≤ o) (hn : o + n ≤ 3920) :
+    OutOk d (tA m0) a (backLoc m0 o) n N :=
+  (ctx hpre (F := 3920) (by decide)).outOk_frame (hb.at_ hpre hW (by decide)) hN ho hn
 
-/-- The body with more outputs. -/
-theorem Body.mono {W W' : BitVec 64 → Prop} (hW : ∀ q, W q → W' q) {o : Nat} {d : MachineData}
-    (hb : Body m0 W o d) : Body m0 W' o d :=
-  ⟨hb.fr, fun q hq ↦ hb.same q fun h ↦ hq (h.elim .inl fun h ↦ .inr (hW q h))⟩
+/-- The permitted writes of a call are either a claimed output or a range of locals. -/
+theorem Body.backCall (hpre : VerifyLayerPre a s c m0) {W X : BitVec 64 → Prop}
+    (hW : ∀ q, W q → outs m0 q) {N : Nat} (hN : 3920 + N ≤ verifyLayerStack)
+    {mc d : MachineData} (hb : Body m0 W 0 mc) (hs : Saved mc d)
+    (hsp : rspOf d = rspOf mc + 8#64)
+    (hso : SameOutside mc.dmem d.dmem (fun q ↦ InRange (stackBelow mc N) N q ∨ X q))
+    (hX : ∀ q, X q → W q ∨ Local m0 8 3864 q) : Body m0 W 8 d :=
+  hb.call (geo_of hpre) hW (by decide) hs hsp (by rw [stack_eq] at hN; simpa using hN) hso hX
 
-/-- A state at its pc. -/
-theorem at_pc [Host] {R : MachineState → Prop} {st : MachineState} {x : Int64} (hpc : st.pc = x)
-    (h : Eventually (step1 Host.exe) R ⟨st.data, x⟩) : Eventually (step1 Host.exe) R st := by
-  obtain ⟨d, pc⟩ := st
-  simp only at hpc
-  subst hpc
-  exact h
+/-- A local is inside the function's stack. -/
+theorem back_stack (hpre : VerifyLayerPre a s c m0) {o n : Nat} (h : o + n ≤ 3920)
+    {q : BitVec 64} (hq : Local m0 o n q) : InRange (stackBelow m0 verifyLayerStack) verifyLayerStack q :=
+  ((geo_of hpre).frame_chg (W := fun _ ↦ False) (inRange_of_off (by
+    show (stackBelow m0 frameBytes).toNat + 3920 ≤ 2 ^ 64
+    rw [(geo_of hpre).fbN]
+    have := (geo_of hpre).top
+    omega) h hq)).elim id False.elim
 
-theorem ewArg_c0 {x y : BitVec 64} {e : EW} (h : ewArg x y = e) : x = e.c0.toBitVec := by
-  rw [← h]; rfl
+/-- An indirect call reads the unchanged ordinary-memory GOT slot. -/
+theorem back_got_env (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
+    (hW : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 8 d)
+    {l : Label} (hl : l ∈ ["memcpy", "memset"]) {ret : BitVec 64} :
+    (envB m0 d [(gotAddr l, 8)] (fun _ ↦ 0) ret).WF ∧
+      Match (envB m0 d [(gotAddr l, 8)] (fun _ ↦ 0) ret) (gotS 8 l) d := by
+  have hs := pre_stack hpre
+  have hg := (pre_got hpre).1 l hl
+  have hap := apart_frame hg.2.2.1 hs.1 (by decide : frameBytes ≤ verifyLayerStack)
+  have hx : NativeRustcVm.Mapped m0.dmem (gotAddr l) 8 := (pre_got hpre).mapped hl
+  refine ⟨wf1 hs hb (x := (gotAddr l, 8)) (NativeRustcVm.Transcript.Mapped.keeps hx hb.fr.kept)
+    hg.2.1 hap.symm, ?_⟩
+  have hm := match_ofMachine (m := d) (regions := [(stackBelow m0 frameBytes, 3928), (gotAddr l, 8)])
+    (vars := fun _ ↦ 0) (ret := ret) (sregions := [3928, 8]) (known := [(.rsp, .ptr 0 8)])
+    (labels := []) (bounds := []) (aliases := [(.gotSlot l, 1, 0)])
+    ⟨rfl, rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
+  apply hm.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label l)
+  intro i hi
+  simpa only [Env.ofMachine_mem0, Env.base_ofMachine_eq, List.getElem?_cons_succ,
+    List.getElem?_cons_zero, Option.map_some, Option.getD_some, Nat.zero_add, Sym.eval] using
+    (hb.got_bytes hpre hW l hl i hi).trans ((pre_got hpre).byte hl hi)
 
-theorem ewArg_c1 {x y : BitVec 64} {e : EW} (h : ewArg x y = e) : y = e.c1.toBitVec := by
-  rw [← h]; rfl
+/-- A write confined to a local leaves the transcript unchanged. -/
+theorem back_tape_local (hpre : VerifyLayerPre a s c m0) {d d' : DataMem} {o n : Nat}
+    (hn : o + n ≤ 3920) (hk : Kept d d') (hs : SameOutside d d' (Local m0 o n))
+    {s' : TState} (ht : TStateAt d (tA m0) a s') : TStateAt d' (tA m0) a s' :=
+  ht.frame hk (fun _ hq ↦ (ctx hpre (F := 3920) (by decide)).stack_not_t (back_stack hpre hn hq)) hs
 
-/-- `Changes` with no output: the stack only. -/
-theorem changes_stk {m m' : MachineData} {n : Nat} (h : Changes m m' n 0 0) :
-    SameOutside m.dmem m'.dmem (InRange (stackBelow m n) n) :=
-  NativeRustcVm.SameOutside.mono h fun q hq ↦ hq.elim
-    (fun h ↦ absurd h (by unfold InRange; omega)) id
+/-- A frame-only block leaves the transcript and its external bytes intact. -/
+theorem back_tape_blk (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
+    {ex : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
+    (hwf : (envB m0 d ex vars ret).WF) (hm : Match (envB m0 d ex vars ret) S d')
+    (hbr : belowRet frameBytes S = true) (hmem : S.mem.all (fun w ↦ w.r == 0) = true)
+    {s' : TState} (ht : TStateAt d.dmem (tA m0) a s') : TStateAt d'.dmem (tA m0) a s' :=
+  ht.frame (hm.kept hwf) (fun _ hw ↦ (ctx hpre (F := 3920) (by decide)).stack_not_t
+    ((written_chg (W := fun _ ↦ False) (geo_of hpre) hbr (hex0 hmem) hw).elim id False.elim))
+    (hm.sameOutside hwf)
 
-/-- `Writes` with one region as two ranges. -/
-theorem writes1 {m m' : MachineData} {n : Nat} {x : BitVec 64} {len : Nat}
-    (h : Writes m m' n [⟨x, len⟩]) :
-    SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m n) n q ∨ InRange x len q) :=
-  NativeRustcVm.SameOutside.mono h fun q ⟨r, hr, hq⟩ ↦ by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl
-    · exact .inl hq
-    · exact .inr hq
-
-theorem bk_ite [Labels] {env : Env} (b : SBool) (x y : Sym) :
-    (Sym.ite b x y).eval env = if b.eval env then x.eval env else y.eval env := by
-  rw [Sym.eval]
-
-theorem bk_not [Labels] {env : Env} (b : SBool) : (SBool.not b).eval env = !b.eval env := by
-  rw [SBool.eval]
-
-/-- A slice holding `xs`. -/
-theorem slice_of {m : MachineData} {a : BitVec 64} {n : BitVec 64} {xs : Array EW}
-    (h : NativeRustcVm.EWsAt m.dmem a xs.toList) (hn : n.toNat = xs.size) : slice m a n = xs := by
-  unfold slice
-  rw [hn, ← Array.length_toList, NativeRustcVm.ewsOf_of_ewsAt h, Array.toArray_toList]
-
-/-- Element `i` of `xs` at the frame's `o`, its words loaded. -/
-theorem ewsLoad [Labels] {d : MachineData} {ex : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
-    {ret : BitVec 64} {xs : Array EW} {o : Nat}
-    (h : NativeRustcVm.EWsAt d.dmem (off (stackBelow m0 2016) o) xs.toList) {i : Nat}
-    (hi : i < xs.size) {o0 o1 : Nat} (h0 : o0 = o + 16 * i) (h1 : o1 = o + 16 * i + 8) :
-    (envB m0 d ex vars ret).load 0 o0 8 = (xs.getD i 0).c0.toBitVec ∧
-      (envB m0 d ex vars ret).load 0 o1 8 = (xs.getD i 0).c1.toBitVec := by
-  have := h.getElem (i := i) (by rw [Array.length_toList]; exact hi)
-  rw [NativeRustcVm.ewAt_iff, Array.getElem_toList] at this
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hi, Option.getD_some]
-  have hb0 : (envB m0 d ex vars ret).base 0 = stackBelow m0 2016 := rfl
-  subst h0 h1
-  constructor
-  · apply load_of_wordAt
-    rw [hb0, show stackBelow m0 2016 + BitVec.ofNat 64 (o + 16 * i) =
-      off (stackBelow m0 2016) o + BitVec.ofNat 64 (16 * i) by unfold off; bv_omega]
-    exact this.1
-  · apply load_of_wordAt
-    rw [hb0, show stackBelow m0 2016 + BitVec.ofNat 64 (o + 16 * i + 8) =
-      off (stackBelow m0 2016) o + BitVec.ofNat 64 (16 * i) + BitVec.ofNat 64 8 by
-        unfold off; bv_omega]
-    exact this.2
-
-theorem ews_extract {d : DataMem} {x : BitVec 64} {xs : Array EW} (n : Nat)
-    (h : NativeRustcVm.EWsAt d x xs.toList) : NativeRustcVm.EWsAt d x (xs.extract 0 n).toList := by
-  rw [Array.toList_extract]
-  simpa [List.extract] using h.take n
-
-theorem beq_tbv (x y : UInt64) : (x.toBitVec == y.toBitVec) = (x == y) := by
-  by_cases e : x = y
-  · subst e; simp
-  · have : x.toBitVec ≠ y.toBitVec := fun h ↦ e (UInt64.toBitVec_inj.mp h)
-    simp [e, this]
-
-theorem ew_beq (x y : EW) : (x == y) = (x.c0 == y.c0 && x.c1 == y.c1) := by
-  cases x; cases y; rfl
-
-/-- `EW::mul`'s result as an element. -/
-theorem mulE {m m' : MachineData} (h : EWMulPost m m') :
-    ewArg (reg m' .rax) (reg m' .rdx) =
-      ewArg (reg m .rdi) (reg m .rsi) * ewArg (reg m .rdx) (reg m .rcx) := by
-  rw [h.1, h.2.1, ewArg_ew]
-  rfl
-
-/-- **A `Buf<EW, N>` in the frame** kept with its bytes. -/
-theorem FrSame.buf {d d' : DataMem} {o N : Nat} (h : FrSame m0 d d' o (8 + 16 * N))
-    {xs : List EW} (hb : NativeRustcVm.BufEWAt d (off (stackBelow m0 2016) o) N xs) :
-    NativeRustcVm.BufEWAt d' (off (stackBelow m0 2016) o) N xs := by
-  refine ⟨hb.1, h.word hb.2.1 (by omega), ?_⟩
-  have e : off (stackBelow m0 2016) o + 8#64 = off (stackBelow m0 2016) (o + 8) :=
-    NativeRustcVm.Transcript.off_add _ _ _
-  have h2 := hb.2.2
-  rw [e] at h2 ⊢
-  exact (h.sub (o' := o + 8) (n' := 16 * N) (by omega) (by omega)).ews h2 (by have := hb.1; omega)
-
-/-- The back's words kept with the frame's bytes `[72, 232)`. -/
-theorem FWs.bw_of {d d' : DataMem} {c : KeccakClaimW} (h : FrSame m0 d d' 72 160)
-    (hw : FWs m0 d (backWords m0 c)) : FWs m0 d' (backWords m0 c) :=
-  hw.keepIn h fun q hq ↦ by
-    simp only [backWords, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
-
-/-- The frame's words `L` kept with a range covering their offsets `os`. -/
-theorem FWs.keepR {L : List (Nat × UInt64)} {os : List Nat} (hos : L.map Prod.fst = os)
-    {d d' : DataMem} {lo n : Nat} (hf : FrSame m0 d d' lo n)
-    (hb : os.all (fun o ↦ decide (lo ≤ o ∧ o + 8 ≤ lo + n)) = true) (h : FWs m0 d L) :
-    FWs m0 d' L :=
-  h.keepIn hf fun q hq ↦ by
-    have := List.all_eq_true.mp hb q.1 (hos ▸ List.mem_map_of_mem hq)
-    simpa using this
-
-/-- A word written at the frame's `o` updates the words `L` (`o` replaced). -/
-theorem FWs.set {L L' : List (Nat × UInt64)} {d : DataMem} (h : FWs m0 d L)
-    (h' : ∀ p ∈ L', p ∈ L ∨ NativeRustcVm.WordAt d (off (stackBelow m0 2016) p.1) p.2) :
-    FWs m0 d L' := fun p hp ↦ (h' p hp).elim (h p) id
-
-/-- Membership in a literal list of frame words. -/
-macro "fw_mem" : tactic =>
-  `(tactic| repeat (first | exact List.mem_cons_self | apply List.mem_cons_of_mem))
-
-/-- **A block keeps the frame's words** `L` at the offsets `os` its writes miss. -/
-theorem FWs.blkO [Labels] {L : List (Nat × UInt64)} {os : List Nat} (hos : L.map Prod.fst = os)
-    {d d' : MachineData} {ex : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
-    {ret : BitVec 64} {S : SState} (hwf : (envB m0 d ex vars ret).WF)
-    (hm : Match (envB m0 d ex vars ret) S d') (hin : writesIn S = true)
-    (hmiss : os.all (fun o ↦ decide (o + 8 ≤ 2024) && missB o 8 S) = true)
-    (h : FWs m0 d.dmem L) : FWs m0 d'.dmem L := fun p hp ↦ by
-  have := List.all_eq_true.mp hmiss p.1 (hos ▸ List.mem_map_of_mem hp)
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at this
-  exact (frSame_blk hwf hm hin this.1 this.2).word (h p hp) (Nat.le_refl 8)
-
-theorem bk_load4 [Labels] {env : Env} {r o : Nat} {w : UInt64} (hw : w = 0 ∨ w = 1)
-    (h : NativeRustcVm.WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) w) :
-    env.load r o 4 = BitVec.ofNat 64 w.toNat := by
-  have h4 : NativeRustcVm.BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o)
-      ((NativeRustcVm.wordBytes w).take 4) := fun i hi ↦ by
-    rw [List.length_take, NativeRustcVm.length_wordBytes] at hi
-    have := h i (by rw [NativeRustcVm.length_wordBytes]; omega)
-    rw [List.getElem_take]
-    exact this
-  rw [Env.load_of_bytesAt (n := 4) (by rw [List.length_take, NativeRustcVm.length_wordBytes]; rfl)
-    h4]
-  rcases hw with rfl | rfl <;> decide
-
-theorem bk_load1 [Labels] {env : Env} {r o : Nat} {w : UInt64} (hw : w = 0 ∨ w = 1)
-    (h : NativeRustcVm.WordAt env.mem0 (env.base r + BitVec.ofNat 64 o) w) :
-    env.load r o 1 = BitVec.ofNat 64 w.toNat := by
-  have h1 : NativeRustcVm.BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o)
-      ((NativeRustcVm.wordBytes w).take 1) := fun i hi ↦ by
-    rw [List.length_take, NativeRustcVm.length_wordBytes] at hi
-    have := h i (by rw [NativeRustcVm.length_wordBytes]; omega)
-    rw [List.getElem_take]
-    exact this
-  rw [Env.load_of_bytesAt (n := 1) (by rw [List.length_take, NativeRustcVm.length_wordBytes]; rfl)
-    h1]
-  rcases hw with rfl | rfl <;> decide
+/-- Both sumchecks use the same return option, with caller-local challenge slots and claim. -/
+theorem back_scOk (hpre : VerifyLayerPre a s c m0) {ss : TState} {d : MachineData}
+    (hb : Body m0 (wFront m0) 0 d) (ht : TStateAt d.dmem (tA m0) a ss)
+    {count N slotsOff claimOff n : Nat} (hN : 3920 + N ≤ verifyLayerStack)
+    (hcount : 2 ≤ count) (hmax : count ≤ maxCount) (hs : 8 ≤ slotsOff) (hc : 8 ≤ claimOff)
+    (hs' : slotsOff + 24 * n ≤ 3920) (hc' : claimOff + 24 ≤ 3920)
+    (hap : 608 ≤ slotsOff ∨ slotsOff + 24 * n ≤ 576) (hclaim : reg d .rdx = backLoc m0 claimOff) :
+    SumcheckOk a ss d (tA m0) (backLoc m0 576) (backLoc m0 slotsOff) count n N := by
+  have g := geo_of hpre
+  have hW := front_outs hpre
+  have cx := ctx hpre (F := 3920) (by decide)
+  have hat := hb.at_ hpre hW (by decide)
+  refine ⟨cx.stackOk hat hN, cx.rcAt hat hN, ht, cx.tstateOk hat hN, hcount, hmax,
+    back_out hpre hW hb hN (by decide) (by decide), back_out hpre hW hb hN hs hs',
+    back_apart g (by decide) (by omega) hap, ?_⟩
+  rw [hclaim]
+  have hm : (["memcpy"] : List Label).Sublist ["memcpy", "memset"] := by decide
+  apply GotAt.symbols (hs := hm)
+  apply hb.got hpre hW (by decide) (by rw [← stack_eq]; omega)
+  intro p hp
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+  have hs0 : (stackBelow m0 5240).toNat = (rspOf m0).toNat - 5240 := g.sbN
+  have hf0 := g.fa (o := 576) (by decide)
+  have hf1 := g.fa (o := slotsOff) (by omega)
+  have hf2 := g.fa (o := claimOff) (by omega)
+  have hN0 := g.hN
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
+  · exact ⟨(tA m0, tstateBytes), by simp [gotAreas], le_rfl, le_rfl⟩
+  · exact ⟨(a.addr, a.size), by simp [gotAreas], le_rfl, le_rfl⟩
+  · refine ⟨_, List.mem_cons_self, ?_, ?_⟩ <;> simp only [stack_eq, hs0, hf0] <;> omega
+  · refine ⟨_, List.mem_cons_self, ?_, ?_⟩ <;> simp only [stack_eq, hs0, hf1] <;> omega
+  · refine ⟨_, List.mem_cons_self, ?_, ?_⟩ <;> simp only [stack_eq, hs0, hf2] <;> omega
+  · exact ⟨(rcAddr, 192), by simp [gotAreas], le_rfl, le_rfl⟩
 
 end
 
 public section
 
-variable [Labels] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
-
-/-- **A call** from the frame's `16` writing its `Sk` bytes of stack and `X`, `X` in the outputs
-or the frame from `24`: the body at `24`. -/
-theorem Body.callX (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
-    (hWo : ∀ q, W q → outs m0 q) {mc d' : MachineData} (hb : Body m0 W 16 mc) (hsv : Saved mc d')
-    (hrsp : rspOf d' = rspOf mc + 8#64) {Sk : Nat} (hSk : 2000 + Sk ≤ 3232)
-    {X : BitVec 64 → Prop}
-    (hso : SameOutside mc.dmem d'.dmem (fun q ↦ InRange (stackBelow mc Sk) Sk q ∨ X q))
-    (hX : ∀ q, X q → W q ∨ InRange (off (stackBelow m0 2016) 24) 1944 q) : Body m0 W 24 d' :=
-  Body.call (geo_of hpre) hWo hb (by decide) hsv hrsp (by omega) hso hX
-
-/-- **The `TState` kept** by a call from the frame's `16` writing its stack and `X` apart from the
-`TState` and its area. -/
-theorem ts_callX (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
-    (hWo : ∀ q, W q → outs m0 q) {mc : MachineData} {d' : DataMem} (hb : Body m0 W 16 mc)
-    (hk : Kept mc.dmem d') {Sk : Nat} (hSk : 2000 + Sk ≤ 3232) {X : BitVec 64 → Prop}
-    (hso : SameOutside mc.dmem d' (fun q ↦ InRange (stackBelow mc Sk) Sk q ∨ X q))
-    (hXt : ∀ q, X q → ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr (a.size) q)
-    {s' : TState} (h : TStateAt mc.dmem (tA m0) a s') : TStateAt d' (tA m0) a s' :=
-  h.frame hk (fun q hq ↦ hq.elim (fun hq ↦ (ctx hpre (F := 2000) (by decide)).stack_not_t
-    ((ctx hpre (F := 2000) (by decide)).inRange_callee (hb.at_ hpre hWo (by decide)) hSk hq).1)
-    (hXt q)) hso
-
-omit [Labels] in
-/-- Frame bytes outside `[o, o + n)` are not in it. -/
-theorem fr_miss (g : Geo m0) {o n j m : Nat} (hjm : j + m ≤ 2024) (hon : o + n ≤ 2024)
-    (hd : j + m ≤ o ∨ o + n ≤ j) {q : BitVec 64} (hq : InRange (off (stackBelow m0 2016) o) n q) :
-    ¬InRange (off (stackBelow m0 2016) j) m q := by
-  have := g.top; have := g.hN
-  by_cases hn : n = 0
-  · subst hn; unfold InRange at hq; omega
-  by_cases hm : m = 0
-  · subst hm; unfold InRange; omega
-  intro h'
-  rw [Sym.inRange_iff (by rw [off, g.fa (by omega)]; omega), off, g.fa (by omega)] at hq
-  rw [Sym.inRange_iff (by rw [off, g.fa (by omega)]; omega), off, g.fa (by omega)] at h'
-  omega
-
-/-- **A call writing the `TState`** keeps the frame's bytes from `24`. -/
-theorem frSame_ts (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop} {mc : MachineData}
-    {d' : DataMem} (hb : Body m0 W 16 mc) {Sk : Nat} (hSk : 2000 + Sk ≤ 3232)
-    (hso : SameOutside mc.dmem d'
-      (fun q ↦ InRange (stackBelow mc Sk) Sk q ∨ InRange (tA m0) tstateBytes q)) :
-    FrSame m0 mc.dmem d' 24 2000 :=
-  frSame_call (geo_of hpre) hb (by omega) hso (by decide) (by decide) fun q hq hq' ↦
-    (frame_not_t hpre (fr_in (geo_of hpre) (by decide) hq')).1 hq
-
-/-- **A range of the frame from `24`** for a callee from the frame's `16` using `Sk` bytes of
-stack: mapped, not wrapping, apart from the callee's stack, the `TState`, the round constants. -/
-theorem frArea (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
-    (hWo : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 16 d) {Sk : Nat}
-    (hSk : 2000 + Sk ≤ 3232) {o n : Nat} (ho : 24 ≤ o) (hon : o + n ≤ 2016) :
-    OutOk d (tA m0) a (off (stackBelow m0 2016) o) n Sk := by
-  have := (ctx hpre (F := 2000) (by decide)).outOk_frame (hb.at_ hpre hWo (by decide)) hSk
-    (o := o - 16) (n := n) (by omega) (by omega)
-  rwa [off_fr, show o - 16 + 16 = o by omega] at this
-
-/-- **A range of the scratch**: mapped, not wrapping. -/
-theorem scrOk (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop} {oo : Nat}
-    {d : MachineData} (hb : Body m0 W oo d) {o n : Nat} (ho : o < 144384) (h : o + n ≤ 144384) :
-    NativeRustcVm.Mapped d.dmem (sA m0 + BitVec.ofNat 64 o) n ∧
-      NativeRustcVm.NoWrap (sA m0 + BitVec.ofNat 64 o) n := by
+variable {m0 : MachineData} {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW}
+/-- The callee writes only its stack and a local buffer. -/
+theorem back_memset [Host] (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
+    (hW : ∀ q, W q → outs m0 q)
+    (hms : Spec (Labels.label "memset") MemsetPre MemsetPost)
+    {st : MachineState} {env : Env} {next : Int64} (hpc : PcOk env (.call "memset") next st)
+    (hb : Body m0 W 0 st.data) {o n : Nat} (ho : 8 ≤ o) (hl : o + n ≤ 3872)
+    (hp : reg st.data .rdi = backLoc m0 o) (hn : (reg st.data .rdx).toNat = n)
+    {R : MachineState → Prop}
+    (cont : ∀ d, Body m0 W 8 d → Saved st.data d →
+      SameOutside st.data.dmem d.dmem (Local m0 o n) → Eventually (step1 Host.exe) R ⟨d, next⟩) :
+    Eventually (step1 Host.exe) R st := by
   have g := geo_of hpre
-  have hok := areas_ok (pre_areas hpre) (r := ⟨sA m0, 144384⟩) (.inl (by simp))
-  have := g.hs
-  refine ⟨fun i hi ↦ ?_, ?_⟩
-  · rw [NativeRustcVm.addr_add_add]
-    exact hb.fr.kept _ (hok.1 _ (by dsimp only; omega))
-  · unfold NativeRustcVm.NoWrap
-    rw [g.sa (by omega)]
-    omega
-
-/-- A range of the scratch is apart from the frame's bytes. -/
-theorem scr_not_fr (hpre : VerifyLayerPre a s c m0) {o n : Nat} (h : o + n ≤ 144384)
-    {q : BitVec 64} (hq : InRange (sA m0 + BitVec.ofNat 64 o) n q) {j m : Nat}
-    (hjm : j + m ≤ 2024) : ¬InRange (off (stackBelow m0 2016) j) m q := by
-  have g := geo_of hpre
-  have := g.hs; have := g.hss; have := g.hN; have := g.top
-  by_cases hn : n = 0
-  · subst hn; unfold InRange at hq; omega
-  by_cases hm : m = 0
-  · subst hm; unfold InRange; omega
-  intro h'
-  rw [Sym.inRange_iff (by rw [g.sa (by omega)]; omega), g.sa (by omega)] at hq
-  rw [Sym.inRange_iff (by rw [off, g.fa (by omega)]; omega), off, g.fa (by omega)] at h'
-  omega
-
-/-- A range of the scratch misses the `TState` and its decoded area. -/
-theorem scr_not_t (hpre : VerifyLayerPre a s c m0) {o n : Nat} (h : o + n ≤ 144384)
-    {q : BitVec 64} (hq : InRange (sA m0 + BitVec.ofNat 64 o) n q) :
-    ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr (a.size) q := by
-  have g := geo_of hpre
-  have := g.hs; have := g.ht; have := g.htsc
-  have h0 := pre_apart hpre (w := ⟨sA m0, 144384⟩) (by simp) (r := a) (by simp)
-  have hok := (pre_rok hpre (r := a) (by simp)).2
-  dsimp only at h0
-  unfold NativeRustcVm.NoWrap at hok
-  by_cases hn : n = 0
-  · subst hn; unfold InRange at hq; omega
-  rw [Sym.inRange_iff (by rw [g.sa (by omega)]; omega), g.sa (by omega)] at hq
-  constructor
-  · intro h'; rw [Sym.inRange_iff (by unfold tstateBytes; omega)] at h'
-    unfold tstateBytes at h'; omega
-  · intro h'; rw [Sym.inRange_iff hok] at h'; omega
-
-/-- A range of the scratch's front part is an output of the front. -/
-theorem scr_wFront (hpre : VerifyLayerPre a s c m0) {o n : Nat} (h1 : 51200 ≤ o)
-    (h2 : o + n ≤ 140288) {q : BitVec 64} (hq : InRange (sA m0 + BitVec.ofNat 64 o) n q) :
-    wFront m0 q := by
-  have g := geo_of hpre
-  have := g.hs
-  by_cases hn : n = 0
-  · subst hn; unfold InRange at hq; omega
-  right; left
-  rw [Sym.inRange_iff (by rw [g.sa (by omega)]; omega), g.sa (by omega)] at hq
-  rw [Sym.inRange_iff (by rw [g.sa (by omega)]; omega), g.sa (by omega)]
-  omega
-
-/-- **The scratch's bytes kept by a block** writing the frame only. -/
-theorem scr_blk0 (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
-    {ex : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
-    (hwf : (envB m0 d ex vars ret).WF) (hm : Match (envB m0 d ex vars ret) S d')
-    (h0 : S.mem.all (fun w ↦ w.r == 0) = true) (hbr : belowRet 2016 S = true) {o : Nat}
-    {bs : List UInt8} (ho : o < 144384) (hl : o + bs.length ≤ 144384)
-    (h : NativeRustcVm.BytesAt d.dmem (sA m0 + BitVec.ofNat 64 o) bs) :
-    NativeRustcVm.BytesAt d'.dmem (sA m0 + BitVec.ofNat 64 o) bs :=
-  h.of_sameOutside (hm.sameOutside hwf) fun i hi hw ↦ by
-    have h1 := written0 (geo_of hpre) h0 hbr hw
-    rw [← NativeRustcVm.Transcript.off_zero (stackBelow m0 2016)] at h1
-    exact scr_not_fr hpre (o := o) (n := bs.length) hl
-      (NativeRustcVm.Transcript.inRange_off_self hi (by omega)) (j := 0) (m := 2016) (by decide) h1
-
-/-- **The scratch's elements kept by a block** writing the frame only. -/
-theorem scr_blk0E (hpre : VerifyLayerPre a s c m0) {d d' : MachineData}
-    {ex : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
-    (hwf : (envB m0 d ex vars ret).WF) (hm : Match (envB m0 d ex vars ret) S d')
-    (h0 : S.mem.all (fun w ↦ w.r == 0) = true) (hbr : belowRet 2016 S = true) {o : Nat}
-    {xs : List EW} (ho : o < 144384) (hl : o + 16 * xs.length ≤ 144384)
-    (h : NativeRustcVm.EWsAt d.dmem (sA m0 + BitVec.ofNat 64 o) xs) :
-    NativeRustcVm.EWsAt d'.dmem (sA m0 + BitVec.ofNat 64 o) xs :=
-  scr_blk0 hpre hwf hm h0 hbr ho (by rw [NativeRustcVm.length_ewsBytes]; exact hl) h
-
-/-- **The scratch's elements kept by a call** from the frame's `16` writing its stack and `X`
-apart from them. -/
-theorem scr_call (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
-    (hWo : ∀ q, W q → outs m0 q) {mc : MachineData} {d' : DataMem} (hb : Body m0 W 16 mc)
-    {Sk : Nat} (hSk : 2000 + Sk ≤ 3232) {X : BitVec 64 → Prop}
-    (hso : SameOutside mc.dmem d' (fun q ↦ InRange (stackBelow mc Sk) Sk q ∨ X q))
-    {o : Nat} {xs : List EW} (ho : o < 144384) (hl : o + 16 * xs.length ≤ 144384)
-    (hX : ∀ q, X q → ¬InRange (sA m0 + BitVec.ofNat 64 o) (16 * xs.length) q)
-    (h : NativeRustcVm.EWsAt mc.dmem (sA m0 + BitVec.ofNat 64 o) xs) :
-    NativeRustcVm.EWsAt d' (sA m0 + BitVec.ofNat 64 o) xs := by
-  have g := geo_of hpre
-  refine NativeRustcVm.BytesAt.of_sameOutside h hso fun i hi hq ↦ ?_
-  rw [NativeRustcVm.length_ewsBytes] at hi
-  have hin : InRange (sA m0 + BitVec.ofNat 64 o) (16 * xs.length)
-      (sA m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
-    NativeRustcVm.Transcript.inRange_off_self hi (by omega)
-  rcases hq with hq | hq
-  · have hcc := (ctx hpre (F := 2000) (by decide)).inRange_callee (hb.at_ hpre hWo (by decide)) hSk hq
-    have hs := g.hss; have := g.hs; have hsb := g.sbN; have := g.hN; have := g.top
-    have h1 : InRange (stackBelow m0 3232) 3232 (sA m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
-      hcc.1
-    have e : (sA m0 + BitVec.ofNat 64 o + BitVec.ofNat 64 i).toNat = (sA m0).toNat + o + i := by
-      rw [NativeRustcVm.addr_add_add, g.sa (by omega)]; omega
-    rw [Sym.inRange_iff (by omega), hsb, e] at h1
-    omega
-  · exact hX _ hq hin
-
-/-- **A range of the scratch** for a callee from the frame's `16` using `Sk` bytes of stack:
-mapped, not wrapping, apart from the callee's stack and return address. -/
-theorem scrArea (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
-    (hWo : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 16 d) {Sk : Nat}
-    (hSk : 2000 + Sk ≤ 3232) {o n : Nat} (ho : o < 144384) (h : o + n ≤ 144384) :
-    NativeRustcVm.Mapped d.dmem (sA m0 + BitVec.ofNat 64 o) n ∧
-      NativeRustcVm.NoWrap (sA m0 + BitVec.ofNat 64 o) n ∧
-      NativeRustcVm.Apart (sA m0 + BitVec.ofNat 64 o) n (stackBelow d Sk) (Sk + 8) := by
-  have g := geo_of hpre
-  have hap := areas_stack (pre_areas hpre) (w := ⟨sA m0, 144384⟩) (by simp)
-  refine ⟨(scrOk hpre hb ho h).1, (scrOk hpre hb ho h).2, ?_⟩
-  refine (ctx hpre (F := 2000) (by decide)).apart (hb.at_ hpre hWo (by decide)) hSk ?_
-  have := g.hs
-  unfold NativeRustcVm.Apart at hap ⊢
-  dsimp only at hap
-  rw [g.sa (by omega)]
-  omega
-
-/-- **The `Scaled`** for a callee from the frame's `16` using `Sk` bytes of stack: mapped, not
-wrapping, apart from the callee's stack and return address. -/
-theorem scaledArea (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
-    (hWo : ∀ q, W q → outs m0 q) {d : MachineData} (hb : Body m0 W 16 d) {Sk : Nat}
-    (hSk : 2000 + Sk ≤ 3232) :
-    NativeRustcVm.Mapped d.dmem (dA m0) 22528 ∧ NativeRustcVm.NoWrap (dA m0) 22528 ∧
-      NativeRustcVm.Apart (dA m0) 22528 (stackBelow d Sk) (Sk + 8) := by
-  have hok := areas_ok (pre_areas hpre) (r := ⟨dA m0, 22528⟩) (.inl (by simp))
-  have hap := areas_stack (pre_areas hpre) (w := ⟨dA m0, 22528⟩) (by simp)
-  exact ⟨NativeRustcVm.Transcript.Mapped.keeps hok.1 hb.fr.kept, hok.2,
-    (ctx hpre (F := 2000) (by decide)).apart (hb.at_ hpre hWo (by decide)) hSk hap⟩
-
-/-- The `Scaled` misses the frame, the `TState`, its area and the scratch. -/
-theorem d_apart (hpre : VerifyLayerPre a s c m0) {q : BitVec 64} (hq : InRange (dA m0) 22528 q) :
-    (∀ j m, j + m ≤ 2024 → ¬InRange (off (stackBelow m0 2016) j) m q) ∧
-      ¬InRange (tA m0) tstateBytes q ∧ ¬InRange a.addr a.size q ∧
-      ∀ o n, o + n ≤ 144384 → ¬InRange (sA m0 + BitVec.ofNat 64 o) n q := by
-  have g := geo_of hpre
-  have := g.hd; have := g.hds; have := g.htd; have := g.hsd; have := g.hN; have := g.top
-  have := g.hs; have := g.ht
-  have h0 := pre_apart hpre (w := ⟨dA m0, 22528⟩) (by simp) (r := a) (by simp)
-  have hok := (pre_rok hpre (r := a) (by simp)).2
-  dsimp only at h0
-  unfold NativeRustcVm.NoWrap at hok
-  rw [Sym.inRange_iff (by omega)] at hq
-  refine ⟨fun j m hjm h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_, fun o n hon h ↦ ?_⟩
-  · by_cases hm : m = 0
-    · subst hm; unfold InRange at h; omega
-    rw [Sym.inRange_iff (by rw [off, g.fa (by omega)]; omega), off, g.fa (by omega)] at h
-    omega
-  · rw [Sym.inRange_iff (by unfold tstateBytes; omega)] at h; unfold tstateBytes at h; omega
-  · rw [Sym.inRange_iff hok] at h; omega
-  · by_cases hn : n = 0
-    · subst hn; unfold InRange at h; omega
-    rw [Sym.inRange_iff (by rw [g.sa (by omega)]; omega), g.sa (by omega)] at h
-    omega
-
-end
-
-public section
-
-variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 : MachineData}
-
-/-- **A leaf call** from the frame's `16` (its stack changed only): the body at `24`, the frame's
-bytes from `24` and the `TState` kept. -/
-theorem leafX (hpre : VerifyLayerPre a s c m0) {W : BitVec 64 → Prop}
-    (hWo : ∀ q, W q → outs m0 q) {l : Label} {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} {Sk : Nat} (hSk : 2000 + Sk ≤ 3232)
-    (hspec : Spec (Labels.label l) P Q)
-    (hQ : ∀ m m', Q m m' → SameOutside m.dmem m'.dmem (InRange (stackBelow m Sk) Sk) ∧ Saved m m')
-    {env : Env} {next : Int64} {st : MachineState} (hpc : PcOk env (.call l) next st)
-    (hb : Body m0 W 16 st.data) (hP : P st.data) {R : MachineState → Prop}
-    (cont : ∀ d', Q st.data d' → Body m0 W 24 d' → FrSame m0 st.data.dmem d'.dmem 24 2000 →
-      (∀ s', TStateAt st.data.dmem (tA m0) a s' → TStateAt d'.dmem (tA m0) a s') →
-      (∀ r, calleeSaved r = true → reg d' r = reg st.data r) →
-      SameOutside st.data.dmem d'.dmem (InRange (stackBelow st.data Sk) Sk) →
-      Eventually (step1 Host.exe) R ⟨d', next⟩) :
-    Eventually (step1 Host.exe) R st :=
-  call_then hpc hspec hP fun st' hpc' hrsp hq ↦ by
-    obtain ⟨hso, hsv⟩ := hQ _ _ hq
-    obtain ⟨hb', hfr, hts⟩ := Body.leaf hpre hWo hb hSk hsv hrsp hso
-    exact at_pc hpc' (cont st'.data hq hb' hfr hts hsv.1 hso)
+  have cx := ctx hpre (F := 3920) (by decide)
+  have hat := hb.at_ hpre hW (by decide)
+  have hpre' : MemsetPre st.data := by
+    unfold MemsetPre
+    rw [hp, hn]
+    have hm := back_out hpre hW hb (N := 0) (o := o) (n := n) (by decide) ho (by omega)
+    exact ⟨cx.stackOk hat (by decide), hm.1, hm.2.1, by simpa [stackBelow] using hm.2.2.2.2.1⟩
+  refine call_then hpc hms hpre' fun st' hpc' hsp hq ↦ ?_
+  obtain ⟨-, -, hso, hsv⟩ := hq
+  rw [hp, hn] at hso
+  have hb' := hb.backCall hpre hW (N := 0) (by decide) hsv hsp
+    (NativeRustcVm.SameOutside.mono hso fun _ h ↦ .inr h)
+    (fun _ h ↦ .inr (back_sub g (by omega) (by decide) ho (by omega) (by decide) h))
+  exact back_at_pc hpc' (cont st'.data hb' hsv hso)
 
 end
 

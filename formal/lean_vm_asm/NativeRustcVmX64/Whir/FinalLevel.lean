@@ -1,25 +1,17 @@
 module
 
+public import NativeRustcVmX64.Whir.FinalLevel.Queries
+public import NativeRustcVmX64.Whir.FinalLevel.Check
+public import NativeRustcVmX64.Whir.FinalLevel.Sum
+public import NativeRustcVmX64.Whir.FinalLevel.Glued
 public import NativeRustcVmX64.Whir.FinalLevel.End
 public import NativeRustcVmX64.Code.Vm.BasisWEval.Names
 public import NativeRustcVmX64.Code.Vm.BufEW30Extend.Names
-public import NativeRustcVmX64.Code.Vm.EWMul.Names
 public import NativeRustcVmX64.Code.Vm.EachRowOfFinalLevel.Names
-public import NativeRustcVmX64.Code.Vm.FinalLevel.Names
 public import NativeRustcVmX64.Code.Vm.GluedEval.Names
-public import NativeRustcVmX64.Code.Vm.MultilinearEvalByOfMultilinearEval.Names
-public import NativeRustcVmX64.Code.Vm.SampleQueries.Names
-public import NativeRustcVmX64.Code.Vm.SumcheckOfSumcheckPlain.Names
-public import NativeRustcVmX64.Code.Vm.TStateGrind.Names
+public import NativeRustcVmX64.Code.Vm.Memcpy.Names
+public import NativeRustcVmX64.Code.Vm.SubspaceTable.Names
 public import NativeRustcVmX64.Code.Vm.TStateQueryOpenings.Names
-public import NativeRustcVmX64.Code.Vm.TStateReadScalars.Names
-
-/-!
-# `final_level` on x86-64
-
-The callee contracts compose the transcript, row checks, sumcheck, rotated basis evaluation,
-glued claims and final equality check, preserving the full return and memory contract.
--/
 
 namespace NativeRustcVmX64.Whir.Levels.FL
 
@@ -30,48 +22,47 @@ public section
 
 variable [Host] {k : Nat}
 
-/-- `final_level`'s contract, using its callees' contracts. -/
+/-- The final level checks authenticated rows, finishes the plain sumcheck in the alpha suffix,
+and compares its claim against the weighted evaluation of the residual polynomial. -/
 theorem finalLevel_spec (hp : Placed code k)
-    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel) (ReadScalarsPre a s) (ReadScalarsPost a s))
-    (hgr : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
-    (hsq : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.SampleQueries.entryLabel) (SampleQueriesPre a s)
-      (SampleQueriesPost a s))
-    (hqo : ∀ a s Q, Spec (Labels.label NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel) (QueryOpeningsPre a s Q)
-      (QueryOpeningsPost a s Q))
-    (hrow : ∀ a q rows, Spec (Labels.label NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel)
-      (EachRowFinalPre a q rows) (EachRowFinalPost rows))
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) (SumcheckPlainPre a s)
-      (SumcheckPlainPost a s))
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
-    (hbw : ∀ ba b, Spec (Labels.label NativeRustcVmX64.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba b) (BasisWEvalPost b))
-    (hge : ∀ g, Spec (Labels.label NativeRustcVmX64.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
-    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hmle : Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel) MleOfMultilinearEvalPre
-      MleOfMultilinearEvalPost) :
-    ∀ a s level ba b w rounds, Spec (Labels.label NativeRustcVmX64.Vm.FinalLevel.entryLabel)
-      (FinalLevelPre a s level ba b w rounds) (FinalLevelPost a s level b w rounds) := by
-  intro a s level ba b w rounds m0 hpre
+    (hset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hrs : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
+      (ReadScalarsPre a s) (ReadScalarsPost a s))
+    (hgr : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateGrind.entryLabel)
+      (GrindPre a s) (GrindPost a s))
+    (hsq : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.SampleQueries.entryLabel)
+      (SampleQueriesPre a s) (SampleQueriesPost a s))
+    (hqo : ∀ a s Q, Spec (Labels.label NativeRustcVmX64.Vm.TStateQueryOpenings.entryLabel)
+      (QueryOpeningsPre a s Q) (QueryOpeningsPost a s Q))
+    (htab : Spec (Labels.label NativeRustcVmX64.Vm.SubspaceTable.entryLabel)
+      (fun m ↦ SubspaceTablePre m ∧ (reg m .rsi).toNat ≤ stackCap) SubspaceTablePost)
+    (hcopy : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hrow : ∀ a q rows mu, Spec (Labels.label NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel)
+      (EachRowFinalPre a q rows mu) (EachRowFinalPost rows mu))
+    (hsc : ∀ a s x, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
+      (SumcheckPlainPre a s x) (SumcheckPlainPost a s x))
+    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel)
+      (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hbw : ∀ ba b, Spec (Labels.label NativeRustcVmX64.Vm.BasisWEval.entryLabel)
+      (BasisWEvalPre ba b) (BasisWEvalPost b))
+    (hge : ∀ g, Spec (Labels.label NativeRustcVmX64.Vm.GluedEval.entryLabel)
+      (GluedEvalPre g) (GluedEvalPost g))
+    (hmle : Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
+      MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
+    (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost) :
+    ∀ a s level ba b w alphas, Spec (Labels.label entryLabel)
+      (FinalLevelPre a s level ba b w alphas) (FinalLevelPost a s level b w alphas) := by
+  intro a s level ba b w alphas m hpre
   have c := Ctx.of_pre hpre
-  rw [show Labels.label NativeRustcVmX64.Vm.FinalLevel.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.FinalLevel.b0Offset) from hp.label NativeRustcVmX64.Vm.FinalLevel.entry_at]
-  refine entry hp c hrs fun st1 folded s1 hpc1 hl1 hbx1 hbp1 hts1 hro1 hr1 ↦ ?_
-  refine queries hp c hgr hsq hpc1 hl1 hbx1 hbp1 hts1 hro1 hr1
-    fun st2 qs s3 hpc2 hl2 hq2 hts2 hro2 hr2 ↦ ?_
-  refine openings hp c hqo hpc2 hl2 hq2 hts2 hro2 hr2
-    fun st3 rows s4 hpc3 hl3 hbp3 hbx3 hq3 hrows3 hts3 hr3 ↦ ?_
-  refine check hp c hrow hpc3 hl3 hbp3 hbx3 hq3 hrows3 hts3 hr3
-    fun st4 hpc4 hl4 hts4 hr4 ↦ ?_
-  refine sum hp c hsc hpc4 hl4 hts4 hr4
-    fun st5 tail claim s5 hpc5 hc5 h12 h56 h64 htn htail5 hcl5 hts5 hr5 ↦ ?_
-  refine point hp c hext hpc5 hc5 h12 h56 h64 htn htail5 hcl5 hts5
-    fun st6 hpc6 hc6 h13 h15 hbx hbp h12 h64 hpt hrot htail6 hts6 ↦ ?_
-  refine rotate hp c hbw hpc6 hc6 h13 h15 hbx hbp h12 h64 hpt hrot htail6 htn hts6
-    fun st7 hpc7 hc7 hbx7 h127 h104 h40 h56 hpt hb80 htail7 hts7 ↦ ?_
-  refine glued hp c hge hmul hpc7 hc7 hbx7 h127 h104 h40 h56 hpt hb80 htail7 htn hts7
-    fun st8 hpc8 hgb ↦ ?_
-  exact finish hp c hmul hmle hpc8 htn hgb hr5
+  rw [hp.label NativeRustcVmX64.Vm.FinalLevel.entry_at]
+  refine entry hp c hset hrs fun _ _ _ hpc1 hi1 hw1 ht1 ho1 hn1 hf1 hr1 ↦ ?_
+  refine queries hp c hgr hsq hpc1 hi1 hw1 ht1 ho1 hn1 hf1 hr1 fun _ _ _ hpc2 hq hr2 ↦ ?_
+  refine openAndCheck hp c hqo htab hcopy hrow hpc2 hq hr2 fun _ _ hpc3 hrows hr3 ↦ ?_
+  refine sum hp c hsc hpc3 hrows hr3 fun _ _ _ _ hpc4 ht hr4 ↦ ?_
+  refine rotateAndGlue hp c hset hext hbw hge hpc4 ht fun _ hpc5 hterm ↦ ?_
+  exact finish hp c hmle hmul hpc5 hterm hr4
 
 end
-
 end NativeRustcVmX64.Whir.Levels.FL
 
 /--

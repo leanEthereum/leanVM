@@ -217,20 +217,20 @@ theorem wordsAt_iff {d : Mem 64} {p : BitVec 64} {ws : List UInt64} :
       rwa [off_off, show 8 + 8 * i = 8 * (i + 1) by omega]
 
 theorem ewAt_iff {d : Mem 64} {p : BitVec 64} {x : EW} :
-    EWAt d p x ↔ WordAt d p x.c0 ∧ WordAt d (off p 8) x.c1 := by
+    EWAt d p x ↔ WordAt d p x.c0 ∧ WordAt d (off p 8) x.c1 ∧ WordAt d (off p 16) x.c2 := by
   unfold EWAt ewBytes WordAt
-  rw [bytesAt_append, length_wordBytes]
+  simp only [bytesAt_append, length_wordBytes, off_off]
 
 theorem ewsAt_nil (d : Mem 64) (p : BitVec 64) : EWsAt d p [] := fun _ h ↦ by simp at h
 
 theorem ewsAt_cons {d : Mem 64} {p : BitVec 64} {x : EW} {xs : List EW} :
-    EWsAt d p (x :: xs) ↔ EWAt d p x ∧ EWsAt d (off p 16) xs := by
+    EWsAt d p (x :: xs) ↔ EWAt d p x ∧ EWsAt d (off p 24) xs := by
   unfold EWsAt EWAt
   rw [List.flatMap_cons, bytesAt_append]
   rfl
 
 theorem ewsAt_iff {d : Mem 64} {p : BitVec 64} {xs : List EW} :
-    EWsAt d p xs ↔ ∀ i (h : i < xs.length), EWAt d (off p (16 * i)) xs[i] := by
+    EWsAt d p xs ↔ ∀ i (h : i < xs.length), EWAt d (off p (24 * i)) xs[i] := by
   induction xs generalizing p with
   | nil => exact ⟨fun _ i h ↦ absurd h (by simp), fun _ ↦ ewsAt_nil d p⟩
   | cons x xs ih =>
@@ -241,11 +241,11 @@ theorem ewsAt_iff {d : Mem 64} {p : BitVec 64} {xs : List EW} :
       | zero => rwa [Nat.mul_zero, off_zero]
       | succ i =>
         have := hs i (by simp at hi; omega)
-        rwa [off_off, show 16 + 16 * i = 16 * (i + 1) by omega] at this
+        rwa [off_off, show 24 + 24 * i = 24 * (i + 1) by omega] at this
     · intro h
       refine ⟨by have := h 0 (by simp); rwa [Nat.mul_zero, off_zero] at this, fun i hi ↦ ?_⟩
       have := h (i + 1) (by simp; omega)
-      rwa [off_off, show 16 + 16 * i = 16 * (i + 1) by omega]
+      rwa [off_off, show 24 + 24 * i = 24 * (i + 1) by omega]
 
 /-! ## Words and elements kept -/
 
@@ -260,7 +260,7 @@ theorem wordAt_keep (hN : NoWrap b N) (hR : ∀ q, R q → ¬ InRange b N q)
 
 theorem ewAt_keep (hN : NoWrap b N) (hR : ∀ q, R q → ¬ InRange b N q)
     (hs : SameOutside d d' (fun q ↦ Touch b N W q ∨ R q)) {o : Nat} {x : EW}
-    (hle : o + 16 ≤ N) (hW : ∀ i < 16, ¬ W (o + i)) (h : EWAt d (off b o) x) :
+    (hle : o + 24 ≤ N) (hW : ∀ i < 24, ¬ W (o + i)) (h : EWAt d (off b o) x) :
     EWAt d' (off b o) x :=
   bytesAt_keep hN hR hs hle hW h
 
@@ -273,7 +273,7 @@ theorem wordsAt_keep (hN : NoWrap b N) (hR : ∀ q, R q → ¬ InRange b N q)
 
 theorem optEWAt_keep (hN : NoWrap b N) (hR : ∀ q, R q → ¬ InRange b N q)
     (hs : SameOutside d d' (fun q ↦ Touch b N W q ∨ R q)) {o : Nat} {g : Option EW}
-    (hle : o + 24 ≤ N) (hW : ∀ i < 24, ¬ W (o + i)) (h : OptEWAt d (off b o) g) :
+    (hle : o + 32 ≤ N) (hW : ∀ i < 32, ¬ W (o + i)) (h : OptEWAt d (off b o) g) :
     OptEWAt d' (off b o) g := by
   cases g with
   | none => exact wordAt_keep hN hR hs (by omega) (fun i hi ↦ hW i (by omega)) h

@@ -20,8 +20,7 @@ private theorem open_run_eq (s : TState) (inst : Array EW) (first claim : Keccak
       (prefixRun s inst claim m0).bind fun x ↦
         if x.check inst first claim iw == x.value then some ((x.pt, x.sl), x.state) else none := by
   rw [NativeRustcVm.KeccakGkr.keccakOpen_factored, StateT.run_bind,
-    show grindingBits 2 = 0 by decide, NativeRustcVmX64.Bus.Gkr.grind_zero_run, Option.bind_eq_bind, Option.bind_some]
-  rw [StateT.run_bind, show sampleChallenge.run s = some (s.sponge.squeeze.1, {s with sponge := s.sponge.squeeze.2}) from rfl,
+    show sampleChallenge.run s = some (s.sponge.squeeze.1, {s with sponge := s.sponge.squeeze.2}) from rfl,
     Option.bind_eq_bind, Option.bind_some, StateT.run_bind, Option.bind_eq_bind]
   change (scRun s inst claim m0).bind _ = _
   cases hs : scRun s inst claim m0 with
@@ -44,12 +43,10 @@ private theorem open_run_eq (s : TState) (inst : Array EW) (first claim : Keccak
 
 /-- The opening's transcript steps, the two slot rows, the input windows, and the final check. -/
 theorem keccakOpen_spec [Host] {k : Nat} (hp : Placed code k)
-    (hbit : Spec (Labels.label NativeRustcVmX64.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost)
-    (hgr : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateGrind.entryLabel) (GrindPre a s) (GrindPost a s))
     (hsq : ∀ sp, Spec (Labels.label NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel) (SqueezePre sp) (SqueezePost sp))
     (hmul : Spec (Labels.label NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
-    (hsc : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
-      (SumcheckPlainPre a s) (SumcheckPlainPost a s))
+    (hsc : ∀ a s x, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
+      (SumcheckPlainPre a s x) (SumcheckPlainPost a s x))
     (hrd : ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     (hkernel : Spec (Labels.label NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
@@ -58,15 +55,15 @@ theorem keccakOpen_spec [Host] {k : Nat} (hp : Placed code k)
     (hmle : Spec (Labels.label NativeRustcVmX64.Vm.MultilinearEvalByOfMultilinearEval.entryLabel)
       MleOfMultilinearEvalPre MleOfMultilinearEvalPost)
     (heq : Spec (Labels.label NativeRustcVmX64.Vm.EqEval.entryLabel) EqEvalPre EqEvalPost)
-    (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost) :
+    (hdot : Spec (Labels.label NativeRustcVmX64.Vm.Dot.entryLabel) DotPre DotPost)
+    (hkmul : Spec (Labels.label NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost) :
     ∀ a s inst first claim iw,
       Spec (Labels.label NativeRustcVmX64.Vm.KeccakOpen.entryLabel)
         (KeccakOpenPre a s inst first claim iw) (KeccakOpenPost a s inst first claim iw) := by
   intro a s inst first claim iw m0 hpre
   have h := preOk hpre
   rw [show Labels.label NativeRustcVmX64.Vm.KeccakOpen.entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
-  refine (begin_open hp h hbit hgr).bind fun _ ⟨hpc, hI⟩ ↦ ?_
-  refine (squeeze_open hp h hsq hpc hI).bind fun _ ⟨hpc, hI⟩ ↦ ?_
+  refine (begin_open hp h hsq).bind fun _ ⟨hpc, hI⟩ ↦ ?_
   refine (mul_input hp h hmul hpc hI).bind fun _ ⟨hpc, hI⟩ ↦ ?_
   refine (mul_batch hp h hmul hpc hI).bind fun _ ⟨hpc, hI⟩ ↦ ?_
   refine (sumcheck_open hp h hsc hpc hI).bind fun _ ⟨hpc, hI⟩ ↦ ?_
@@ -81,7 +78,7 @@ theorem keccakOpen_spec [Host] {k : Nat} (hp : Placed code k)
     exact ⟨hal, nofun, hm, hs⟩
   · refine (rows_prepare hp h hkernel hpc hI).bind fun _ ⟨hpc, hI⟩ ↦ ?_
     refine (slots_run hp h hsw hpc hI).bind fun _ ⟨hpc, hI⟩ ↦ ?_
-    refine (windows_run hp hmul h hpc hI).bind fun _ ⟨hpc, hI⟩ ↦ ?_
+    refine (windows_run hp hmul hkmul h hpc hI).bind fun _ ⟨hpc, hI⟩ ↦ ?_
     refine (check_run hp h hmle heq hdot hmul hpc hI).bind fun _ ⟨hpc, hb, hv, ht, ho⟩ ↦ ?_
     refine (finish hp h.stack hpc hb hv).mono fun d ⟨⟨hpc, hsp, hal, hm, hs⟩, hd⟩ ↦ ⟨hpc, hsp, ?_⟩
     unfold KeccakOpenPost

@@ -1,50 +1,74 @@
 module
 
-public import NativeRustcVmArm.Code.Vm.Dot.Names
-public import NativeRustcVmArm.Code.Vm.Evaluate.Names
+public import NativeRustcVmArm.Tables.TableTerms.Cons
 public import NativeRustcVmArm.Tables.TableTerms.Eval
 
-/-!
-# `table_terms`: table `i`'s forms
-
-`b6`, `b7`, `b8` save the summand and the first two form values in the frame and evaluate the
-table's three forms (`eval_step`); `b9` saves the third, loads the table's weight and calls `dot`
-on the form powers and the three values (`forms_step`).
--/
+/-! The three form values, accumulated with the form powers. -/
 
 namespace NativeRustcVmArm.Tables.TableTerms
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeRustcVm.Transcript
 open NativeVm.Model NativeRustcVm.Tables NativeRustcVm.Layout NativeRustcVmArm.Vm.TableTerms
-open NativeRustcVm (wordOf ewsOf ewOf BufEWAt)
+open NativeRustcVm (wordOf ewsOf ewOf EWAt)
 open NativeRustcVmArm.Bus (after)
 
 @[expose] public section
 
-/-- The frame's words through the body of table `i`: the next weight's and height's addresses,
-the running sum `f` at `80`, `88` and the summand `sm` at `64`, `72`. -/
-def Lb (m0 : MachineData) (i : Nat) (f sm : EW) : List (Nat × BitVec 64) :=
-  lws m0 i ++ [(80, f.c1.toBitVec), (88, f.c0.toBitVec), (64, sm.c1.toBitVec),
-    (72, sm.c0.toBitVec)]
+/-- The frame words of a three-limb field element. -/
+def ewWords (o : Nat) (x : EW) : List (Nat × BitVec 64) :=
+  [(o, x.c0.toBitVec), (o + 8, x.c1.toBitVec), (o + 16, x.c2.toBitVec)]
 
-/-- Table `i`'s weight. -/
+/-- Persistent words through the form evaluations. The high sum limb stays in X21. -/
+def Lb (m0 : MachineData) (i : Nat) (f sm : EW) : List (Nat × BitVec 64) :=
+  lws m0 i ++ [(64, f.c1.toBitVec), (72, f.c0.toBitVec)] ++ ewWords 144 sm
+
+/-- The table's weight. -/
 abbrev wt (m0 : MachineData) (i : Nat) : EW := (wts m0).getD i 0
 
 end
 
 public section
 
-/-- Three elements of the frame from its words. -/
-theorem ewsOf_three (d : Mem 64) (b : BitVec 64) :
-    ewsOf d (b + BitVec.ofNat 64 144) 3 =
-      [⟨wordOf d (b + BitVec.ofNat 64 144), wordOf d (b + BitVec.ofNat 64 152)⟩,
-        ⟨wordOf d (b + BitVec.ofNat 64 160), wordOf d (b + BitVec.ofNat 64 168)⟩,
-        ⟨wordOf d (b + BitVec.ofNat 64 176), wordOf d (b + BitVec.ofNat 64 184)⟩] := by
-  simp only [ewsOf, ewOf, List.range_succ, List.range_zero, List.nil_append, List.map_cons,
-    List.map_nil, List.cons_append, NativeRustcVm.addr_add_add]
+theorem fw_ewWords {m0 m : MachineData} {o : Nat} {x : EW}
+    (h : EWAt m.dmem (base m0 384 + BitVec.ofNat 64 o) x) : FW m0 m (ewWords o x) := by
+  obtain ⟨h0, h1, h2⟩ := NativeRustcVm.ewAt_iff.mp h
+  rw [NativeRustcVm.addr_add_add] at h1 h2
+  intro p hp
+  simp only [ewWords, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl
+  · exact congrArg UInt64.toBitVec (NativeRustcVm.wordOf_of_wordAt h0)
+  · exact congrArg UInt64.toBitVec (NativeRustcVm.wordOf_of_wordAt h1)
+  · exact congrArg UInt64.toBitVec (NativeRustcVm.wordOf_of_wordAt h2)
 
-/-- A row of three forms evaluated. -/
-theorem map_three {fs : Array FormW} (h : fs.size = 3) (g : FormW → EW) :
+theorem ewOf_fw {m0 m : MachineData} {o : Nat} {x : EW} (h : FW m0 m (ewWords o x)) :
+    ewOf m.dmem (base m0 384 + BitVec.ofNat 64 o) = x := by
+  have h0 := UInt64.toBitVec_inj.mp (h (o, x.c0.toBitVec) (by simp [ewWords]))
+  have h1 := UInt64.toBitVec_inj.mp (h (o + 8, x.c1.toBitVec) (by simp [ewWords]))
+  have h2 := UInt64.toBitVec_inj.mp (h (o + 16, x.c2.toBitVec) (by simp [ewWords]))
+  unfold ewOf
+  rw [NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add, h0, h1, h2]
+
+private theorem copies {S : SState} {m0 m : MachineData} {o : Nat} {x : EW}
+    (hle : o + 24 ≤ 264) (h : FW m0 m (ewWords 264 x))
+    (l0 : loadSym S.mem 0 o 8 = .load 0 264 8)
+    (l1 : loadSym S.mem 0 (o + 8) 8 = .load 0 272 8)
+    (l2 : loadSym S.mem 0 (o + 16) 8 = .load 0 280 8) :
+    ∀ p ∈ ewWords o x, ∃ src, p.1 + 8 ≤ 264 ∧
+      loadSym S.mem 0 p.1 8 = .load 0 src 8 ∧ fw m0 m src = p.2 := by
+  intro p hp
+  simp only [ewWords, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl
+  · exact ⟨264, by dsimp; omega, l0, h (264, _) (by simp [ewWords])⟩
+  · exact ⟨272, by dsimp; omega, l1, h (272, _) (by simp [ewWords])⟩
+  · exact ⟨280, by dsimp; omega, l2, h (280, _) (by simp [ewWords])⟩
+
+private theorem lb_le {m0 : MachineData} {i : Nat} {f sm : EW} {p : Nat × BitVec 64}
+    (hp : p ∈ Lb m0 i f sm) : p.1 + 8 ≤ 264 := by
+  simp only [Lb, lws, ewWords, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+    or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (dsimp; omega)
+
+private theorem map_three {fs : Array FormW} (h : fs.size = 3) (g : FormW → EW) :
     fs.map g = #[g (fs.getD 0 #[]), g (fs.getD 1 #[]), g (fs.getD 2 #[])] := by
   apply Array.ext
   · simp [h]
@@ -54,187 +78,178 @@ theorem map_three {fs : Array FormW} (h : fs.size = 3) (g : FormW → EW) :
     simp only [Array.getElem_map, Array.getD_eq_getD_getElem?]
     interval_cases j <;> simp [h]
 
-theorem dot_le' : 288 + dotStack ≤ N := by rw [N_eq]; decide
-
-theorem Lb_le {m0 : MachineData} {i : Nat} {f sm : EW} {p : Nat × BitVec 64}
-    (hp : p ∈ Lb m0 i f sm) : p.1 + 8 ≤ 112 := by
-  simp only [Lb, lws, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
-    or_false] at hp
-  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> simp
-
 variable [Host] {k : Nat} {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat}
   {forms : Array (Array FormW)} {m0 : MachineData}
 
-/-- **Table `i`'s three forms evaluated** (`b6`, `b7`, `b8`). -/
+/-- The three evaluations; the last is in scratch, the other two in their array. -/
 theorem forms_eval (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (hev : ∀ f, Spec (Labels.label NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
-    {R : MachineState → Prop}
-    {i : Nat} (hi : i < 6) {o : Array (Array EW × Array EW)} {xs : Array EW} {s' : TState}
-    {m : MachineData} (H : It a m0 i o xs s' m) {f sm : EW}
-    (hw : FW m0 m (lws m0 i ++ [(80, f.c1.toBitVec), (88, f.c0.toBitVec)]))
-    (x28 : (m.regs.X28).toNat = (tb i).width) (hxs : xs.size = (tb i).width)
-    (hsm : ewRet m = sm)
-    (cont : ∀ m', It a m0 i o xs s' m' → FW m0 m' (Lb m0 i f sm ++
-      [(144, ((fm forms i 0).evaluate xs).c0.toBitVec),
-        (152, ((fm forms i 0).evaluate xs).c1.toBitVec),
-        (160, ((fm forms i 1).evaluate xs).c0.toBitVec),
-        (168, ((fm forms i 1).evaluate xs).c1.toBitVec)]) →
-      (∀ r ∈ cs, m'.regs.getXReg r = m.regs.getXReg r) →
-      ewRet m' = (fm forms i 2).evaluate xs →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b9Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b6Offset)⟩ := by
-  obtain ⟨o6a, o6b, o6c, l64, l72⟩ := ok_b6
-  refine eval_step h hev (hb6 hp) run_b6 (j := 0) (by decide) o6a o6b o6c (by decide)
-    (by omega) (by omega) l64 l72 hi H (by simp [lws]) hw x28 hxs
-    fun m1 It1 fw1 kr1 hv1 ↦ ?_
-  rw [NativeRustcVmArm.Vm.TableTerms.b6_length, NativeRustcVmArm.Vm.TableTerms.b6Length]
-  obtain ⟨o7a, o7b, o7c, l144, l152⟩ := ok_b7
-  refine eval_step h hev (hb7 hp) run_b7 (j := 1) (by decide) o7a o7b o7c (by decide)
-    (by omega) (by omega) l144 l152 hi It1 (by simp [lws]) fw1
-    (by show (m1.regs.getXReg .X28).toNat = _; rw [kr1 .X28 (by simp)]; exact x28) hxs
-    fun m2 It2 fw2 kr2 hv2 ↦ ?_
-  rw [NativeRustcVmArm.Vm.TableTerms.b7_length, NativeRustcVmArm.Vm.TableTerms.b7Length]
-  obtain ⟨o8a, o8b, o8c, l160, l168⟩ := ok_b8
-  refine eval_step h hev (hb8 hp) run_b8 (j := 2) (by decide) o8a o8b o8c (by decide)
-    (by omega) (by omega) l160 l168 hi It2 (by simp [lws]) fw2
-    (by show (m2.regs.getXReg .X28).toNat = _; rw [kr2 .X28 (by simp), kr1 .X28 (by simp)]
-        exact x28) hxs fun m3 It3 fw3 kr3 hv3 ↦ ?_
-  rw [NativeRustcVmArm.Vm.TableTerms.b8_length, NativeRustcVmArm.Vm.TableTerms.b8Length]
-  refine cont m3 It3 ?_ (fun r hr ↦ by rw [kr3 r hr, kr2 r hr, kr1 r hr]) hv3
-  have e64 : rg m .X1 = sm.c1.toBitVec := by rw [← hsm]; rfl
-  have e72 : rg m .X0 = sm.c0.toBitVec := by rw [← hsm]; rfl
-  have e10 : rg m1 .X0 = ((fm forms i 0).evaluate xs).c0.toBitVec := by rw [← hv1]; rfl
-  have e11 : rg m1 .X1 = ((fm forms i 0).evaluate xs).c1.toBitVec := by rw [← hv1]; rfl
-  have e20 : rg m2 .X0 = ((fm forms i 1).evaluate xs).c0.toBitVec := by rw [← hv2]; rfl
-  have e21 : rg m2 .X1 = ((fm forms i 1).evaluate xs).c1.toBitVec := by rw [← hv2]; rfl
-  rw [e64, e72, e10, e11, e20, e21] at fw3
-  intro p hp
-  exact fw3 p (by simpa [Lb] using hp)
+    {R : MachineState → Prop} {i : Nat} (hi : i < 6) {o : Array (Array EW × Array EW)}
+    {xs : Array EW} {s' : TState} {m : MachineData} (H : It a m0 i o xs s' m) {f sm : EW}
+    (hw : FW m0 m (Lb m0 i f sm))
+    (x29 : m.regs.X29.toNat = (tb i).width) (hxs : xs.size = (tb i).width)
+    (cont : ∀ m', It a m0 i o xs s' m' →
+      FW m0 m' (Lb m0 i f sm ++ ewWords 168 ((fm forms i 0).evaluate xs) ++
+        ewWords 192 ((fm forms i 1).evaluate xs)) →
+      m'.regs.X19 = m.regs.X19 → m'.regs.X21 = m.regs.X21 →
+      rg m' .X22 = base m0 384 + BitVec.ofNat 64 168 →
+      EWAt m'.dmem (base m0 384 + BitVec.ofNat 64 264) ((fm forms i 2).evaluate xs) →
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b9Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b6Offset)⟩ := by
+  obtain ⟨a6, w6, f6, -⟩ := ok_b6
+  refine eval_step h hev (hb6 hp) run_b6 (j := 0) (by decide) a6 w6 f6 (by decide)
+    hi H (L' := []) (by simp [Lb, lws, ewWords]) hw (by simp) (fun _ hp ↦ lb_le hp)
+    (by rw [Bus.after_eq run_b6]; decide) (z := .reg .X22) (by rw [Bus.after_eq run_b6]; decide)
+    x29 hxs fun m1 it1 fw1 kr1 _ ev1 ↦ ?_
+  rw [b6_length, b6Length]
+  obtain ⟨a7, w7, f7, -, l168, l176, l184⟩ := ok_b7
+  rw [List.append_nil] at fw1
+  refine eval_step h hev (hb7 hp) run_b7 (j := 1) (by decide) a7 w7 f7 (by decide)
+    hi it1 (by simp [Lb, lws, ewWords]) fw1 (copies (by decide) (fw_ewWords ev1) l168 l176 l184)
+    (fun _ hp ↦ lb_le hp)
+    (by rw [Bus.after_eq run_b7]; decide) (z := .reg .X22) (by rw [Bus.after_eq run_b7]; decide)
+    (by show (m1.regs.getXReg .X29).toNat = _; rw [kr1 .X29 (by simp)]; exact x29)
+    hxs fun m2 it2 fw2 kr2 _ ev2 ↦ ?_
+  rw [b7_length, b7Length]
+  obtain ⟨a8, w8, f8, k8, l192, l200, l208, x22⟩ := ok_b8
+  refine eval_step h hev (hb8 hp) run_b8 (j := 2) (by decide) a8 w8 f8 (by decide)
+    hi it2 (by simp [Lb, lws, ewWords]) fw2 (copies (by decide) (fw_ewWords ev2) l192 l200 l208)
+    (fun p hp ↦ by
+      rcases List.mem_append.mp hp with hp | hp
+      · exact lb_le hp
+      · simp only [ewWords, List.mem_cons, List.not_mem_nil, or_false] at hp
+        rcases hp with rfl | rfl | rfl <;> (dsimp; omega))
+    k8 x22 (by show (m2.regs.getXReg .X29).toNat = _; rw [kr2 .X29 (by simp), kr1 .X29 (by simp)]; exact x29)
+    hxs fun m3 it3 fw3 kr3 rp ev3 ↦ ?_
+  rw [b8_length, b8Length]
+  refine cont m3 it3 fw3 ?_ ?_ ?_ ev3
+  · exact (kr3 .X19 (by simp)).trans ((kr2 .X19 (by simp)).trans (kr1 .X19 (by simp)))
+  · exact (kr3 .X21 (by simp)).trans ((kr2 .X21 (by simp)).trans (kr1 .X21 (by simp)))
+  · rw [rp, eval_ptr0]; rfl
 
-/-- **Table `i`'s forms**: the three values and their `dot` with the form powers. -/
+/-- Dot the three evaluations with the powers and load the saved constraint sum. -/
 theorem forms_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (hev : ∀ f, Spec (Labels.label NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
     (hdot : Spec (Labels.label NativeRustcVmArm.Vm.Dot.entryLabel) DotPre DotPost) {R : MachineState → Prop}
     {i : Nat} (hi : i < 6) {o : Array (Array EW × Array EW)} {xs : Array EW} {s' : TState}
     {m : MachineData} (H : It a m0 i o xs s' m) {f sm : EW}
-    (hw : FW m0 m (lws m0 i ++ [(80, f.c1.toBitVec), (88, f.c0.toBitVec)]))
-    (x28 : (m.regs.X28).toNat = (tb i).width) (hxs : xs.size = (tb i).width)
-    (x22 : (m.regs.X22).toNat = (tb i).nConstraints) (hsm : ewRet m = sm)
-    (cont : ∀ m', It a m0 i o xs s' m' → FW m0 m' (Lb m0 i f sm) →
-      rg m' .X19 = wp m0 + BitVec.ofNat 64 (8 + 16 * i) → m'.regs.X28 = (wt m0 i).c0 →
-      m'.regs.X23 = (wt m0 i).c1 → (m'.regs.X22).toNat = (tb i).nConstraints →
-      ewRet m' = dot (fpw m0) ((forms.getD i #[]).map (·.evaluate xs)) →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b10Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b6Offset)⟩ := by
+    (hw : FW m0 m (Lb m0 i f sm))
+    (x29 : m.regs.X29.toNat = (tb i).width) (hxs : xs.size = (tb i).width)
+    (x19 : m.regs.X19.toNat = (tb i).nConstraints) (x21 : m.regs.X21 = f.c2)
+    (cont : ∀ m', It a m0 i o xs s' m' →
+      FW m0 m' (lws m0 i ++ [(64, f.c1.toBitVec), (72, f.c0.toBitVec)]) →
+      m'.regs.X19.toNat = (tb i).nConstraints → m'.regs.X21 = f.c2 →
+      m'.regs.X23 = sm.c0 → m'.regs.X24 = sm.c1 → m'.regs.X29 = sm.c2 →
+      EWAt m'.dmem (base m0 384 + BitVec.ofNat 64 264)
+        (dot (fpw m0) ((forms.getD i #[]).map (·.evaluate xs))) →
+      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b10Offset)⟩) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b6Offset)⟩ := by
   have hS := Pre.stack h
   have hN := spN h
-  refine forms_eval hp h hev hi H hw x28 hxs hsm fun m3 It3 fw3 kr hv3 ↦ ?_
-  -- `b9`: the third value, the weight, `dot`.
-  have wr := w_rin h hi
-  have hwf : (E1 m0 m3 (wp m0 + BitVec.ofNat 64 (16 * i)) 16).WF := wf1 hS It3.fr.kept wr.1 wr.2.1
-  have f96 : fw m0 m3 96 = wp m0 + BitVec.ofNat 64 (8 + 16 * i) :=
-    fw3 (96, _) (by simp [Lb, lws])
-  have hm : Match (E1 m0 m3 (wp m0 + BitVec.ofNat 64 (16 * i)) 16) wS m3 := by
-    refine match1 hS It3.fr.sp ?_
-    rw [ld0, f96, show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 from rfl, NativeRustcVm.addr_add_add,
-      Nat.add_comm]
-  refine exec_then (hb9 hp) run_b9 hwf hm fun st hma0 hpc ↦ ?_
-  have hma : Match (E1 m0 m3 (wp m0 + BitVec.ofNat 64 (16 * i)) 16) (after b9 wS) st.data := by
-    rw [Bus.after_eq run_b9]; exact hma0
-  obtain ⟨sp9, wok9, fok9, l176, l184, k9, r0, r1, r2, r3, r19, r23, r28⟩ := ok_b9
-  have hfr9 := fr_block (szs := [288, 16]) It3.fr hN hm hma hwf (sp9.trans rfl) rfl
-    (hout_none (L := [false, false]) (by decide)) wok9
-  have k9r : ∀ r ∈ [XReg.X20, .X21, .X22, .X24, .X25, .X26, .X27, .X29],
-      st.data.regs.getXReg r = m3.regs.getXReg r := fun r hr ↦ rk hma (keeps_get k9 hr)
+  refine forms_eval hp h hev hi H hw x29 hxs fun m3 it fw3 kr19 kr21 h22 v3 ↦ ?_
+  have hwf := wf0 hS it.fr.kept
+  have hm : Match (E0 m0 m3) dotFormsS m3 := by
+    refine match_ofMachine (regions := [(base m0 384, 384)])
+      ⟨rfl, fun _ ↦ Bus.base_aligned hS (by decide) rfl, trivial⟩ ?_ trivial trivial trivial ⟨?_, trivial⟩
+    · exact it.fr.sp.trans (BitVec.add_zero (base m0 384)).symm
+    · exact h22
+  refine exec_then (hb9 hp) run_b9 hwf hm fun st hm' hpc ↦ ?_
+  have ha : Match (E0 m0 m3) (after b9 dotFormsS) st.data := by rw [Bus.after_eq run_b9]; exact hm'
+  obtain ⟨sp9, w9, f9, kr, l216, l224, l232, r0, r1, r2, r3, r4, r23, r24, r29⟩ := ok_b9
+  have fr9 := fr_block it.fr hN hm ha hwf (sp9.trans rfl) rfl (hout_none (by decide)) w9
+  have k9 : ∀ r ∈ [XReg.X19, .X20, .X21, .X25, .X26, .X27, .X28],
+      st.data.regs.getXReg r = m3.regs.getXReg r := fun r hr ↦ rk ha (keeps_get kr hr)
   have It9 : It a m0 i o xs s' st.data :=
-    It.step h hi It3 hfr9 (hma.kept hwf) (hma.sameOutside hwf)
-      (fun q hq ↦ .inl (written_stack hN (wok_frame (by decide) wok9) hq))
-      (FW.block hma hwf (fun p hp ↦ cl_mem (i := 0) (List.mem_append_left _ hp)) fok9 It3.cw)
-      fun r hr ↦ k9r r (by revert r hr; simp)
-  have fw3' := FW.block hma hwf (fun p hp ↦ mem_of_all (by simp [Lb, lws]) hp) fok9 fw3
-  have fw9 : FW m0 st.data (Lb m0 i f sm) := fun p hp ↦ fw3' p (List.mem_append_left _ hp)
-  -- The three values in the frame.
-  have wv : ∀ {o : Nat} {v : UInt64}, fw m0 st.data o = v.toBitVec →
-      wordOf st.data.dmem (base m0 288 + BitVec.ofNat 64 o) = v := fun hv ↦
-    UInt64.toBitVec_inj.mp hv
-  have v144 := fw3' (144, ((fm forms i 0).evaluate xs).c0.toBitVec) (by simp)
-  have v152 := fw3' (152, ((fm forms i 0).evaluate xs).c1.toBitVec) (by simp)
-  have v160 := fw3' (160, ((fm forms i 1).evaluate xs).c0.toBitVec) (by simp)
-  have v168 := fw3' (168, ((fm forms i 1).evaluate xs).c1.toBitVec) (by simp)
-  have v176 : fw m0 st.data 176 = m3.regs.X0.toBitVec := by
-    rw [fw_write hma hwf (by omega), l176]; rfl
-  have v184 : fw m0 st.data 184 = m3.regs.X1.toBitVec := by
-    rw [fw_write hma hwf (by omega), l184]; rfl
-  have hvals : slice st.data (UInt64.ofBitVec (base m0 288 + BitVec.ofNat 64 144)) 3 =
-      #[(fm forms i 0).evaluate xs, (fm forms i 1).evaluate xs, (fm forms i 2).evaluate xs] := by
-    unfold slice
-    rw [show (3 : UInt64).toNat = 3 from rfl, UInt64.toBitVec_ofBitVec, ewsOf_three,
-      wv v144, wv v152, wv v160, wv v168, wv v176, wv v184]
-    rw [show (⟨m3.regs.X0, m3.regs.X1⟩ : EW) = ewRet m3 from rfl, hv3]
-  -- The arguments.
-  have e0 : st.data.regs.X0 = m0.regs.X3 := by
-    apply UInt64.toBitVec_inj.mp
+    It.step h hi it fr9 (ha.kept hwf) (ha.sameOutside hwf)
+      (fun q hq ↦ .inl (written_stack hN (wok_frame (by decide) w9) hq))
+      (FW.block ha hwf (fun p hp ↦ by
+        have := cl_mem (i := 0) (List.mem_append_left (lws m0 0) hp)
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at this ⊢
+        tauto) f9 it.cw) fun r hr ↦ k9 r (by revert r hr; simp)
+  have keep : ∀ p ∈ (lws m0 i ++ [(64, f.c1.toBitVec), (72, f.c0.toBitVec)]),
+      p.1 ∈ [16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 168, 176, 184, 192, 200, 208] := by
+    intro p hp
+    simp only [lws, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp ⊢
+    rcases hp with rfl | rfl | rfl | rfl <;> simp
+  have fw9 := FW.block ha hwf keep f9 (fun p hp ↦ fw3 p (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hp))))
+  have wf0' : FW m0 st.data (ewWords 168 ((fm forms i 0).evaluate xs)) :=
+    FW.block ha hwf (fun p hp ↦ mem_of_all (by simp [ewWords]) hp) f9
+      (fun p hp ↦ fw3 p (by simp [hp]))
+  have wf1' : FW m0 st.data (ewWords 192 ((fm forms i 1).evaluate xs)) :=
+    FW.block ha hwf (fun p hp ↦ mem_of_all (by simp [ewWords]) hp) f9
+      (fun p hp ↦ fw3 p (by simp [hp]))
+  have wf2' : FW m0 st.data (ewWords 216 ((fm forms i 2).evaluate xs)) := by
+    intro p hp
+    obtain ⟨src, hle, hsym, hv⟩ := copies (by decide) (fw_ewWords v3) l216 l224 l232 p hp
+    rw [fw_write ha hwf (by omega), hsym, ld0, hv]
+  have e0 : st.data.regs.X0.toBitVec = base m0 384 + BitVec.ofNat 64 264 := by
     show rg st.data .X0 = _
-    rw [rv hma r0, ld0, It3.cw (32, rg m0 .X3) (by simp [cws])]; rfl
-  have e1 : st.data.regs.X1 = 3 := UInt64.toBitVec_inj.mp (rv hma r1)
-  have e2 : st.data.regs.X2 = UInt64.ofBitVec (base m0 288 + BitVec.ofNat 64 144) := by
+    rw [rv ha r0, eval_ptr0]; rfl
+  have e1 : st.data.regs.X1 = m0.regs.X3 := by
     apply UInt64.toBitVec_inj.mp
-    show rg st.data .X2 = _
-    rw [rv hma r2, eval_ptr0]; rfl
-  have e3 : st.data.regs.X3 = 3 := UInt64.toBitVec_inj.mp (rv hma r3)
-  have hle := dot_le'
-  have fpr := Pre.fp h
+    show rg st.data .X1 = _
+    rw [rv ha r1, ld0, it.cw (32, rg m0 .X3) (by simp [cws])]; rfl
+  have e2 : st.data.regs.X2 = 3 := UInt64.toBitVec_inj.mp (rv ha r2)
+  have e3 : st.data.regs.X3.toBitVec = base m0 384 + BitVec.ofNat 64 168 := by
+    show rg st.data .X3 = _
+    rw [rv ha r3, eval_ptr0]; rfl
+  have e4 : st.data.regs.X4 = 3 := UInt64.toBitVec_inj.mp (rv ha r4)
   have hpre : DotPre st.data := by
-    refine ⟨hfr9.stackOk hS rfl hle, ?_, ?_⟩
-    · rw [SliceOk, e0, e1]
-      exact ⟨Bus.Fr.readable hfr9 fpr.1, Bus.Fr.offStack hfr9 hS fpr.2.1 hle⟩
-    · rw [SliceOk, e2, e3, UInt64.toBitVec_ofBitVec]
-      exact Bus.local_ok hS hle (by decide) hfr9.kept hfr9.sp
-  have hpc' : st.pc = Labels.label NativeRustcVmArm.Vm.Dot.entryLabel ∧ retOf st.data = Host.addrOf (k + NativeRustcVmArm.Vm.TableTerms.b10Offset) :=
-    ⟨hpc.1, hpc.2.trans (addr_eq (by rw [Nat.add_assoc, NativeRustcVmArm.Vm.TableTerms.b9_next]))⟩
-  refine Bus.Gkr.Fr.callSpec hfr9 hN hle (fun _ h ↦ nomatch h) slots_le (outs_frame h) hdot
-    hpc' hpre (fun m' hq ↦ ⟨Bus.changes_zero hq.2.1, hq.2.2⟩) fun m4 hfr4 hq4 hcs4 ↦ ?_
-  have hs4 : SameOutside st.data.dmem m4.dmem
-      (fun q ↦ InRange (stackBelow st.data dotStack) dotStack q ∨ False) :=
-    Bus.changes_zero hq4.2.1
-  have wrd : ∀ o, o + 8 ≤ 16 → wordOf m3.dmem (wp m0 + BitVec.ofNat 64 (16 * i) +
-      BitVec.ofNat 64 o) = wordOf m0.dmem (wp m0 + BitVec.ofNat 64 (16 * i) +
-      BitVec.ofNat 64 o) := fun o ho ↦
-    NativeRustcVm.wordOf_congr fun j hj ↦ by
-      rw [NativeRustcVm.addr_add_add]
-      exact readIn_same h It3.fr wr (o + j) (by omega)
-  have hwt : wt m0 i = ewOf m0.dmem (wp m0 + BitVec.ofNat 64 (16 * i)) := by
-    rw [wt, wts, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
-      List.getElem?_eq_getElem (by simp [nTables]; omega), Option.getD_some,
-      NativeRustcVm.getElem_ewsOf]
-  refine cont m4 (It.call h hi It9 hfr4 hle hs4 (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) hq4.2.2)
-    (FW.call hfr9.sp (le_trans hle hN) hs4
-      (fun p hp ↦ by have := Lb_le hp; omega)
-      (fun _ _ _ _ h ↦ h) fw9) ?_ ?_ ?_ ?_ ?_
-  · unfold rg; rw [hcs4 .X19 (by decide)]
-    show rg st.data .X19 = _
-    rw [rv hma r19, ld0, f96]
-  · apply UInt64.toBitVec_inj.mp
-    show rg m4 .X28 = _
-    unfold rg; rw [hcs4 .X28 (by decide)]
-    show rg st.data .X28 = _
-    rw [rv hma r28, ld1, hwt, wrd 0 (by omega), NativeRustcVm.addr_add_zero]; rfl
+    refine ⟨fr9.stackOk hS rfl dot_le, ?_, ?_, ?_⟩
+    · rw [SliceOk, e1, e2]
+      exact ⟨Bus.Fr.readable fr9 (Pre.fp h).1, Bus.Fr.offStack fr9 hS (Pre.fp h).2.1 dot_le⟩
+    · rw [SliceOk, e3, e4]; exact Bus.local_ok hS dot_le (by decide) fr9.kept fr9.sp
+    · rw [e0]; exact Bus.local_ok hS dot_le (by decide) fr9.kept fr9.sp
+  have hpc' : st.pc = Labels.label NativeRustcVmArm.Vm.Dot.entryLabel ∧
+      retOf st.data = Host.addrOf (k + b10Offset) :=
+    ⟨hpc.1, hpc.2.trans (addr_eq (by rw [Nat.add_assoc, b9_next]))⟩
+  refine Bus.Gkr.Fr.callLocal (X := fun q ↦ InRange (base m0 384 + BitVec.ofNat 64 264) 24 q)
+    (o := 264) (n := 24) fr9 hN dot_le (fun _ h ↦ nomatch h) (by decide) (by decide) (outs_frame h)
+    (fun q hq ↦ .inr hq) hdot hpc' hpre
+    (fun _ hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 (fun _ hw ↦ by rwa [e0, or_comm] at hw),
+      hq.2.2⟩) fun m4 fr4 q4 cs4 hs4 ↦ ?_
+  have hn : ∀ j < 264, ¬InRange (base m0 384 + BitVec.ofNat 64 264) 24
+      (base m0 384 + BitVec.ofNat 64 j) :=
+    fun j hj ↦ Bus.Gkr.not_loc (by rw [N_eq] at hN; omega) (by omega) (by omega) (.inl hj)
+  have cf : ∀ p ∈ cws m0, p.1 + 8 ≤ 264 := fun p hp ↦ by have := cws_lt hp; omega
+  refine cont m4 (It.call h hi It9 fr4 dot_le hs4
+    (fun _ hq ↦ .inl (Bus.inRange_local hN (by rw [N_eq]; omega) (by omega) hq))
+    (fun p hp j hj ↦ hn _ (by have := cf p hp; omega)) q4.2.2)
+    (FW.call fr9.sp (le_trans dot_le hN) hs4 (fun p hp ↦ by have := body_lt hp; omega)
+      (fun p hp j hj ↦ hn _ (by have := body_lt hp; omega)) fw9) ?_ ?_ ?_ ?_ ?_ ?_
+  · show (m4.regs.getXReg .X19).toNat = _
+    rw [cs4 .X19 (by decide), k9 .X19 (by simp)]; exact congrArg UInt64.toNat kr19 |>.trans x19
+  · show m4.regs.getXReg .X21 = _
+    rw [cs4 .X21 (by decide), k9 .X21 (by simp)]; exact kr21.trans x21
   · apply UInt64.toBitVec_inj.mp
     show rg m4 .X23 = _
-    unfold rg; rw [hcs4 .X23 (by decide)]
-    show rg st.data .X23 = _
-    rw [rv hma r23, ld1, hwt, wrd 8 (by omega)]; rfl
-  · show (m4.regs.getXReg .X22).toNat = _
-    rw [hcs4 .X22 (by decide), k9r .X22 (by simp), kr .X22 (by simp)]; exact x22
+    unfold rg; rw [cs4 .X23 (by decide), ← rg, rv ha r23, ld0]
+    exact fw3 (144, _) (by simp [Lb, ewWords])
+  · apply UInt64.toBitVec_inj.mp
+    show rg m4 .X24 = _
+    unfold rg; rw [cs4 .X24 (by decide), ← rg, rv ha r24, ld0]
+    exact fw3 (152, _) (by simp [Lb, ewWords])
+  · apply UInt64.toBitVec_inj.mp
+    show rg m4 .X29 = _
+    unfold rg; rw [cs4 .X29 (by decide), ← rg, rv ha r29, ld0]
+    exact fw3 (160, _) (by simp [Lb, ewWords])
   · have hF := Pre.fms h
-    have hi' : i < forms.size := by rw [hF.size]; exact hi
+    have hi' : i < forms.size := by rw [hF.size, nTables, NativeVm.Math.Tables.tablesW_size]; exact hi
     have hrow : (forms.getD i #[]).size = 3 := by
       rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hi', Option.getD_some]
       exact hF.row_size i hi'
-    rw [hq4.1, e0, e1, e2, e3, hvals, map_three hrow]
-    unfold slice
-    rw [show (3 : UInt64).toNat = 3 from rfl, ewsOf_in h hfr9 (n := 3) fpr]
-    rfl
+    have hpw : slice st.data st.data.regs.X1 st.data.regs.X2 = fpw m0 := by
+      rw [e1, e2]; unfold slice
+      rw [show (3 : UInt64).toNat = 3 from rfl, ewsOf_in h fr9 (n := 3) (Pre.fp h)]; rfl
+    have hv : slice st.data st.data.regs.X3 st.data.regs.X4 = (forms.getD i #[]).map (·.evaluate xs) := by
+      unfold slice
+      rw [e3, e4, map_three hrow]
+      simp only [ewsOf, show (3 : UInt64).toNat = 3 from rfl, List.range_succ, List.range_zero,
+        List.nil_append, List.map_cons, List.map_nil, List.cons_append, NativeRustcVm.addr_add_add,
+        Nat.mul_zero, Nat.add_zero]
+      rw [ewOf_fw wf0', ewOf_fw wf1', ewOf_fw wf2']; rfl
+    simpa only [e0, hpw, hv] using q4.1
+
 end
 
 end NativeRustcVmArm.Tables.TableTerms
