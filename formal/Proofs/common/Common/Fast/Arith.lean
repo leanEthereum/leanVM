@@ -23,7 +23,7 @@ compile as the word-level computations.
 
 @[expose] public section
 
-namespace LeanVM.Prover.Fast
+namespace LeanVM.Fast
 
 open LeanVM.Parameters
 
@@ -147,6 +147,6 @@ def powEW (x : E) (n : ℕ) : E := (W3.powAcc (W3.ofE x) W3.one n).toE
   funext x n
   rw [powE, powEW, W3.toE_powAcc, W3.toE_one, W3.toE_ofE, one_mul]
 
-end LeanVM.Prover.Fast
+end LeanVM.Fast
 
 end

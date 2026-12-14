@@ -98,6 +98,4 @@ def verifyKeccakLayer.fast (logSteps step : ℕ) (claim : KeccakClaim) :
 
 end LeanVM.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Prover.Fast
-
 fast_copy_modules_complete Spec Security LeanVM.Protocol.RunWithHash LeanVM.Facts.Verifier

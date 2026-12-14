@@ -15,17 +15,19 @@ and `f`'s compiler attributes, and `f.fast_eq : @f = @f.fast`, proved by `rfl` (
 scope, the fast forms' and those of the copies of what it calls, so its code calls them. The code is
 the compiler's, from the copies' values: nothing is trusted beyond the compiler.
 
-A structurally recursive definition is compiled from its body (`f._unsafe_rec`), not its value (a
-recursor): its copy is that body, the recursive call renamed, elaborated again as a recursive
+A recursive definition is compiled from its body (`f._unsafe_rec`), not its value (a recursor, or
+`WellFounded.fix`, through `f._unary` for two or more arguments): the copier reads that body. A
+structural recursion's copy is that body, the recursive call renamed, elaborated again as a recursive
 definition, and the kernel checks `f.fast_eq` by `rfl` as for the others. A well-founded or mutual
-recursion is not copied, nor are its callers.
+recursion is not copied: it waits, with its callers, for a copy written by hand.
 
 `fast_copy_modules p₁ p₂ …` copies, callee-first, every compiled definition of the modules whose
 name starts with one of the prefixes that multiplies in `E`, names a constant with a `@[csimp]`
-lemma, or calls a definition that needs a copy; `holding f …` leaves `f` and its callers for a later
-command, after a copy of `f` written by hand. `fast_copy_modules_complete` fails if a definition is
-left waiting. `tools/fast-check.sh` checks that the compiled runs reach none of the statement's slow
-definitions.
+lemma its module was compiled without (one from outside its imports), or calls a definition that
+needs a copy; `holding f …` leaves `f` and its callers for a later command, after a copy of `f`
+written by hand. `fast_copy_modules_complete` fails if a definition is left waiting. The kernel checks
+each equation before the next copy. `tools/fast-check.sh` checks that the compiled runs reach none of
+the statement's slow definitions.
 
 The copier walks the environment's constants at every command, so this file imports only Lean, names
 `E`, `mulE` and `powE` by their names, and is compiled to a native library that the build loads
@@ -34,7 +36,7 @@ The copier walks the environment's constants at every command, so this file impo
 
 public meta section
 
-namespace LeanVM.Prover.Fast
+namespace LeanVM.Fast
 
 open Lean Meta Elab Command
 
@@ -47,30 +49,25 @@ def isE (t : Expr) : MetaM Bool := withReducible (isDefEq t eType)
 /-- The value with every product and power in `E` replaced by `mulE` and `powE`, where they are
 defined (`Arith.lean`, which the fields' own copies come before). -/
 def rewriteArith (e : Expr) : MetaM Expr := do
-  unless (← getEnv).contains `LeanVM.Prover.Fast.mulE do return e
+  unless (← getEnv).contains `LeanVM.Fast.mulE do return e
   Meta.transform e (post := fun t ↦ do
     match t.getAppFnArgs with
     | (``HMul.hMul, #[α, β, γ, _, a, b]) =>
       if (← isE α) && (← isE β) && (← isE γ) then
-        return .done (mkApp2 (mkConst `LeanVM.Prover.Fast.mulE) a b)
+        return .done (mkApp2 (mkConst `LeanVM.Fast.mulE) a b)
       return .continue
     | (``HPow.hPow, #[α, β, γ, _, a, n]) =>
       if (← isE α) && (← withReducible (isDefEq β (mkConst ``Nat))) && (← isE γ) then
-        return .done (mkApp2 (mkConst `LeanVM.Prover.Fast.powE) a n)
+        return .done (mkApp2 (mkConst `LeanVM.Fast.powE) a n)
       return .continue
     | _ => return .continue)
-
-/-- Whether a value is a recursor's application (a recursive definition), which the compiler
-does not compile. -/
-def isRecursiveValue (v : Expr) : Bool :=
-  v.getUsedConstants.any fun c ↦
-    c == ``WellFounded.fix || c.getString! == "brecOn" || c.getString! == "binductionOn"
 
 /-- The copy's name. -/
 def fastName (c : Name) : Name := c.str "fast"
 
 /-- A recursive definition's body as the compiler reads it, its recursive calls calls of
-`c._unsafe_rec`: its value is a recursor's application, which the compiler does not compile. -/
+`c._unsafe_rec`: its value is a recursor's application or a well-founded fixpoint, which the compiler
+does not compile. -/
 def recBody? (c : Name) : MetaM (Option Expr) := do
   match (← getEnv).find? (Compiler.mkUnsafeRecName c) with
   | some (.defnInfo body) => return some body.value
@@ -90,22 +87,24 @@ def copyAttrs (c n : Name) : MetaM Unit := do
     | .error e => throwError e
 
 /-- Copy `c` as `c.fast`, its value rewritten, with the `@[csimp]` lemma `c.fast_eq` by `rfl`;
-`false` if it is not copied (not a definition, or one the compiler has no code for). A recursive
-definition's copy is its body as the compiler reads it (`c._unsafe_rec`), the recursive call
-renamed, elaborated again as a recursive definition: the kernel checks it against `c`. -/
+`false` if it is not copied (not a definition, or a well-founded or mutual recursion). A structural
+recursion's copy is its body as the compiler reads it (`c._unsafe_rec`), the recursive call renamed,
+elaborated again as a recursive definition: the kernel checks it against `c`. -/
 def copyDecl (c : Name) : TermElabM Bool := do
   let .defnInfo info ← getConstInfo c | return false
   let n := fastName c
-  if isRecursiveValue info.value then
-    -- Structural recursion alone: its termination is found again without a proof.
-    if info.value.getUsedConstants.contains ``WellFounded.fix then return false
+  if let some body ← recBody? c then
+    -- Structural recursion alone (a recursor): its termination is found again without a proof.
+    unless info.value.getUsedConstants.any (· matches .str _ "brecOn" | .str _ "binductionOn") do
+      return false
     let self := Compiler.mkUnsafeRecName c
-    let some body ← recBody? c | return false
     -- Not a mutual recursion: its body calls the others' bodies.
     if body.getUsedConstants.any fun d ↦ d != self && (Compiler.isUnsafeRecName? d).isSome then
       return false
     let v := (← rewriteArith body).replace fun e ↦
       if e.isConstOf self then some (mkConst n e.constLevels!) else none
+    -- The attributes before the definition, which compiles it.
+    copyAttrs c n
     addPreDefinitions ({}, #[]) #[
       { ref := .missing, kind := .def, levelParams := info.levelParams, modifiers := {},
         declName := n, binders := .missing, type := info.type, value := v, termination := .none }]
@@ -128,6 +127,29 @@ def copyDecl (c : Name) : TermElabM Bool := do
 def compilesAsAnother (env : Environment) (c : Name) : Bool :=
   (Compiler.CSimp.ext.getState env).map.contains c
 
+/-- The modules a module imports, directly or not, and itself, by index. -/
+def importClosure (env : Environment) (m : ModuleIdx) : Std.HashSet ModuleIdx := Id.run do
+  let mut seen : Std.HashSet ModuleIdx := ({} : Std.HashSet ModuleIdx).insert m
+  let mut todo := [m]
+  while true do
+    match todo with
+    | [] => break
+    | i :: rest =>
+      todo := rest
+      for imp in env.header.moduleData[i.toNat]!.imports do
+        if let some j := env.getModuleIdx? imp.module then
+          unless seen.contains j do
+            seen := seen.insert j
+            todo := j :: todo
+  return seen
+
+/-- Whether `d` has a `@[csimp]` lemma here that the module `m` was compiled without: from a module
+`m` does not import (`imports`, `m`'s `importClosure`), or added in this one. -/
+def compilesAsAnotherSince (env : Environment) (imports : Std.HashSet ModuleIdx) (d : Name) : Bool :=
+  match (Compiler.CSimp.ext.getState env).map.find? d with
+  | some e => !(env.getModuleIdxFor? e.thmName).any imports.contains
+  | none => false
+
 /-- Whether a constant is a definition the copy may replace: not internal, not a matcher or a
 type's auxiliary recursor, not noncomputable, not already replaced by a `@[csimp]` lemma (it keeps
 that). -/
@@ -141,7 +163,7 @@ def copyable (env : Environment) (c : Name) : Bool :=
 /-- The constants a definition's code refers to and whether it multiplies in `E`. -/
 def codeOf (c : Name) : MetaM (Option (Array Name × Bool)) := do
   let .defnInfo i ← getConstInfo c | return none
-  let body ← if isRecursiveValue i.value then pure ((← recBody? c).getD i.value) else pure i.value
+  let body := (← recBody? c).getD i.value
   return some (body.getUsedConstants, (← rewriteArith body) != body)
 
 /-- The candidate definitions of the modules whose name starts with one of the prefixes,
@@ -180,9 +202,11 @@ def isTypeFormer (c : Name) : MetaM Bool := do
   forallTelescope (← getConstInfo c).type fun _ b ↦ return b.isSort
 
 /-- Copy, callee-first, the definitions of the modules whose name starts with one of the prefixes
-that multiply in `E`, name a constant that compiles as another here (a `@[csimp]` lemma: a copy's,
-or a fast form's), or call a definition that needs a copy. A definition in `hold`, and so its
-callers, wait for a copy written by hand; `complete` fails if one is left waiting. -/
+that multiply in `E`, name a constant that compiles as another here and did not where they were
+compiled (a `@[csimp]` lemma: a copy's, or a fast form's), or call a definition that needs a copy. A
+definition in `hold` or not copied (a well-founded or mutual recursion), and so its callers, wait for a
+copy written by hand; `complete` fails if one is left waiting. The kernel checks each equation at once
+(`Elab.async` off), so a rejected one stops the command. -/
 def copyModules (ps hold : Array Name) (complete : Bool) : TermElabM Unit := do
   let order ← modulesDecls ps
   let cands : NameSet := order.foldl (·.insert ·) {}
@@ -190,11 +214,20 @@ def copyModules (ps hold : Array Name) (complete : Bool) : TermElabM Unit := do
   let mut needs : NameSet := {}
   let mut done : NameSet := {}
   let mut waiting : Array Name := #[]
+  let mut closures : Std.HashMap ModuleIdx (Std.HashSet ModuleIdx) := {}
   for c in order do
     let some (refs, mul) ← codeOf c | continue
     let deps := refs.filter fun d ↦ cands.contains d && d != c
     let held := hold.contains c
-    unless held || mul || deps.any needs.contains || refs.any (compilesAsAnother (← getEnv)) do
+    let env ← getEnv
+    let some m := env.getModuleIdxFor? c | continue
+    let imports ← match closures[m]? with
+      | some s => pure s
+      | none => do
+        let s := importClosure env m
+        closures := closures.insert m s
+        pure s
+    unless held || mul || deps.any needs.contains || refs.any (compilesAsAnotherSince env imports) do
       continue
     if ← isTypeFormer c then continue
     needs := needs.insert c
@@ -202,6 +235,8 @@ def copyModules (ps hold : Array Name) (complete : Bool) : TermElabM Unit := do
       waiting := waiting.push c; continue
     if ← (try copyDecl c catch e => throwError "copying {c}: {e.toMessageData}") then
       done := done.insert c
+    else
+      waiting := waiting.push c
   if complete then
     unless waiting.isEmpty do
       throwError "definitions waiting for a copy written by hand: {waiting}"
@@ -214,11 +249,11 @@ syntax "fast_copy_modules " ident+ (" holding " ident+)? : command
 syntax "fast_copy_modules_complete " ident+ : command
 
 elab_rules : command
-  | `(fast_copy_modules $ps* $[holding $hs*]?) => liftTermElabM do
+  | `(fast_copy_modules $ps* $[holding $hs*]?) => liftTermElabM <| withOptions (Elab.async.set · false) do
     copyModules (ps.map (·.getId)) ((hs.getD #[]).map (·.getId)) false
-  | `(fast_copy_modules_complete $ps*) => liftTermElabM do
+  | `(fast_copy_modules_complete $ps*) => liftTermElabM <| withOptions (Elab.async.set · false) do
     copyModules (ps.map (·.getId)) #[] true
 
-end LeanVM.Prover.Fast
+end LeanVM.Fast
 
 end

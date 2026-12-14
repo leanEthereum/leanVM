@@ -125,8 +125,8 @@ namespace LeanVMTests.Ram.NameRefs
 
 -- `Fast/Copy.lean`
 example := @LeanVM.Parameters.E
-example := @LeanVM.Prover.Fast.mulE
-example := @LeanVM.Prover.Fast.powE
+example := @LeanVM.Fast.mulE
+example := @LeanVM.Fast.powE
 
 -- `Ram/Price/Tactic.lean`
 example := @LeanVM.Ram.Price.Ext.kit_atoms

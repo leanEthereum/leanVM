@@ -5,12 +5,13 @@ import Spec.LeanXmss
 import Spec.LeanSphincs
 
 /-!
-# The fields and the signature schemes, compiled with the fast forms
+# The signature schemes, compiled with the fast forms
 
-The statement's fields (`Spec/Field.lean`), Keccak-256 and the signature schemes
-(`Spec/HashSignatures.lean`, `Spec/LeanXmss.lean`, `Spec/LeanSphincs.lean`) are compiled with `K`'s bit-by-bit product and the round written as
-loops. Here every definition of theirs that reaches one of those is copied (`Copy.lean`),
-callee-first, and compiles with the fast forms (`Field.lean`, `Keccak.lean`): an executable that
+The signature schemes (`Spec/HashSignatures.lean`, `Spec/LeanXmss.lean`, `Spec/LeanSphincs.lean`)
+are compiled with `K`'s bit-by-bit product and the round written as loops. Here every definition of
+theirs that reaches one of those and has no copy yet (the fields' and Keccak's are
+`Fast.FieldCopy`'s) is copied (`Copy.lean`), callee-first, and compiles with the fast forms
+(`Field.lean`, `Keccak.lean`) and `E`'s product on machine words (`Arith.lean`): an executable that
 imports this module runs the copies.
 -/
 

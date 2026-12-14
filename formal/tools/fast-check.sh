@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # `lake env bash tools/fast-check.sh PROJECT [--tests DIR...]`, in a workspace that built the proof project at the
 # path PROJECT (`FastCheck.lean`): each executable of PROJECT's `lakefile.toml` reaches no slow leaf of the
-# statement, and each module below a source directory DIR of PROJECT that runs `#guard` or `#eval` imports the
-# copies, among PROJECT's (its modules outside `cli/` and the DIRs that run `fast_copy_modules`), of the statement's
-# definitions it imports.
+# statement, from `main` or a constant evaluated when it starts, and each module below a source directory DIR of
+# PROJECT that runs `#guard` or `#eval` reaches none from what they name and imports the copies, among PROJECT's (its
+# modules outside `cli/` and the DIRs that run `fast_copy_modules`), of the fields' and Keccak's definitions it
+# imports.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 project_path=${LEAN_PATH:-}
@@ -23,8 +24,8 @@ if [ "${1:-}" = --tests ]; then
   excluded=(--exclude-dir=.lake --exclude-dir=cli --exclude-dir=scripts)
   for dir in "$@"; do
     excluded+=(--exclude-dir="$dir")
-    while IFS= read -r file; do tests+=("$(module "$dir" "$file")"); done \
-      < <(grep -rlE --include='*.lean' '^[[:space:]]*#(guard|eval)[[:space:]]' "$dir" | sort)
+    while IFS= read -r file; do tests+=("$(module "$dir" "$file")=$file"); done \
+      < <(grep -rlE --include='*.lean' '^[[:space:]]*#(guard|eval)([[:space:]]|$)' "$dir" | sort)
   done
   while IFS= read -r file; do copies+=("$(module . "$file")"); done \
     < <(grep -rlE --include='*.lean' "${excluded[@]}" '^fast_copy_modules' . | sort)

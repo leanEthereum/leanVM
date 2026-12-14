@@ -16,8 +16,8 @@ and strings included, so that no lexer's reading of a file can hide one (a user 
   `commitConst`, `Kernel.Environment.add`), an axiom added by a metaprogram (`axiomDecl`), and `open
   private`, which reaches private definitions such as the kernel's environment's own;
 * the metaprograms that add a declaration, change the options it is added under, or elaborate text or
-  syntax built at run time (`RESTRICTED`: `addDecl`, `addAndCompile`, `withOptions`, `modifyEnv`,
-  `setEnv`, `elabCommand`, `runParserCategory`, `evalTactic`): `addDecl` skips the kernel when
+  syntax built at run time (`RESTRICTED`: `addDecl`, `addAndCompile`, `addPreDefinitions`, `withOptions`,
+  `modifyEnv`, `setEnv`, `elabCommand`, `runParserCategory`, `evalTactic`): `addDecl` skips the kernel when
   `debug.skipKernelTC` is set, and an option name spelled from pieces (`"skip" ++ "KernelTC"`) is no
   word a search finds. Each is allowed only in the files `ALLOWED` lists, with the reason it cannot
   skip the kernel there.
@@ -38,7 +38,8 @@ after it before it counts nesting (`/-/- x -/` is one comment). String, raw stri
 literals and `«»` names are kept as code. A lexer that Lean's tokens desynchronize can hide these
 words (`s!"{"/-"}"` opens a comment it does not see the end of); `axiom-footprint.sh`, which
 `check-all.sh` and the CI run, still reports a declaration that depends on one: every declaration of
-`elf` and `lean_sig_asm` (`ROOT.*` arguments), and the other projects' end theorems.
+`elf` and `lean_sig_asm` and of the `Bridge` modules they prove (`ROOT.*` arguments, `Bridge.*` ones
+included), and the other projects' end theorems.
 
 Directories named `.lake` (Lake's fetched packages and build outputs) are not searched, and symbolic
 links to directories are not followed, but Lake builds a module through either like any other
@@ -53,7 +54,7 @@ import subprocess
 import sys
 
 # Allowed only in the files `ALLOWED` lists.
-RESTRICTED = ("addDecl|addAndCompile|withOptions|modifyEnv|setEnv|elabCommand|runParserCategory|evalTactic|"
+RESTRICTED = ("addDecl|addAndCompile|addPreDefinitions|withOptions|modifyEnv|setEnv|elabCommand|runParserCategory|evalTactic|"
               "run_cmd|run_elab|run_meta|evalExpr|evalConst|modifyScope|setBool|setOption")
 # Searched in the raw text, after no letter or `_` (a digit before one is a literal of its own).
 WORDS = ("native_decide|unsafe|implemented_by|extern|bv_decide|bv_check|addDeclCore|"
@@ -79,7 +80,7 @@ CODE_PATTERN = re.compile(START + r"(?:sorry|sorryAx|admit|admitGoal)\b|(?<![.«
 # these files sets an option but `Elab.async`, so every `addDecl` here runs under the options of the
 # command that called it, which the searches above see; and none elaborates text or syntax it did not
 # build from its own quotations, but `DataLit.lean`'s literals, `sym_block`'s own term and the
-# modules that `RustcIngest.Core` writes from the pinned assembly.
+# modules that `Bridge.RustcIngest.Core` writes from the pinned assembly.
 ALLOWED = {
     ("formal/Proofs/lean_vm/LeanVM/KernelRfl.lean", "withOptions"):
         "`kernel_rfl` sets `Elab.async` to false, so that `mkAuxLemma` adds its lemma, checked by the "
@@ -105,8 +106,15 @@ ALLOWED = {
         "`kernel_copy` adds safe copies of definitions and their equations, checked by the kernel",
     ("formal/Proofs/fast/Fast/Copy.lean", "addDecl"):
         "`copyDecl` adds a safe copy of a definition and its equation by `Eq.refl`, checked by the kernel",
+    ("formal/Proofs/fast/Fast/Copy.lean", "addPreDefinitions"):
+        "`copyDecl` elaborates a structural recursion's copy as a safe recursive definition, its equation "
+        "then added by `addDecl`, checked by the kernel",
     ("formal/Proofs/fast/Fast/Copy.lean", "setEnv"):
-        "`copyDecl` sets compiler attributes (`@[inline]`, `@[specialize]`) on the copy `addDecl` added",
+        "`copyDecl` sets compiler attributes (`@[inline]`, `@[specialize]`) on the copy that `addDecl` or "
+        "`addPreDefinitions` adds",
+    ("formal/Proofs/fast/Fast/Copy.lean", "withOptions"):
+        "`fast_copy_modules` sets `Elab.async` to false, so that the kernel checks each equation before "
+        "the next copy and a rejection stops the command",
     ("formal/Proofs/lean_vm/LeanVM/Ram/Compiler.lean", "addDecl"):
         "`ram_compile` adds the compiled function's theorems, checked by the kernel",
     ("formal/Proofs/lean_vm/LeanVM/Ram/Compiler.lean", "modifyEnv"):
@@ -172,7 +180,7 @@ ALLOWED = {
     ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "addDecl"):
         "as `Elf/X64/Sym/Tactic.lean`",
     ("formal/Bridge/RustcIngest/Command.lean", "elabCommand"):
-        "elaborates the modules that `RustcIngest.Core` writes from the pinned assembly, whose only option "
+        "elaborates the modules that `Bridge.RustcIngest.Core` writes from the pinned assembly, whose only option "
         "is `Elab.async`",
 }
 
