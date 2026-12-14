@@ -314,6 +314,47 @@ fn keccak_rows_of_every_flag_word_follow_the_model() {
     assert_proves_identically(&model_program(&cases), &[], &[1], "every flag word");
 }
 
+/// An even row placing its value at byte 8 of the cells from `b8`, the message cell it reads: the cell's low limb is
+/// lane 16, kept, and its high limb, the read limb with no lane, is the value's bytes 0 to 8, which the row also
+/// writes. Both provers prove the row that reads and writes one cell alike, and the proof verifies.
+#[test]
+fn keccak_row_reading_and_writing_one_cell_proves_identically() {
+    let mut rng = Rng(0x5eed_0b8b_8b8b_0001);
+    // The state: the message's rate lanes 0..17 in the even layout, then the capacity's.
+    let a: [u64; 25] = std::array::from_fn(|_| rng.next());
+    let mut h = a;
+    keccak256::keccak_f(&mut h);
+    let kept = rng.next();
+    // Cells 2..10 the message, 10 also the first cell written, 11 the second, 12..16 the capacity, 16..20 the
+    // slots.
+    let mut cells: Vec<(u32, (u64, u64))> = (0..8)
+        .map(|c| (2 + c, (a[2 * c as usize], a[2 * c as usize + 1])))
+        .collect();
+    cells.push((10, (a[16], h[0])));
+    cells.push((11, (h[1], h[2] & 0xffff_ffff | kept << 32)));
+    cells.extend((0..4).map(|k| (12 + k, (a[17 + 2 * k as usize], a[18 + 2 * k as usize]))));
+    cells.extend((16..20).map(|c| (c, (0, 0))));
+    let mut prog: Vec<Op> = (cells.iter())
+        .map(|&(o, (lo, hi))| Op::Set {
+            o,
+            k: E::new(lo, hi, 0),
+        })
+        .collect();
+    prog.push(Op::Keccak {
+        m: [2, 3, 4, 5],
+        tail: 6,
+        b8: 10,
+        cap: 12,
+        out: 10,
+        x: [16, 18],
+        flags: KeccakFlags {
+            place: Some(8),
+            ..KeccakFlags::default()
+        },
+    });
+    assert_proves_identically(&program(prog, [], 64).unwrap(), &[], &[1], "out = b8, place = 8");
+}
+
 /// A `KECCAK` row with two faults, a set top limb in a read cell and a capacity cell past the address space, is refused
 /// with the same fault by both provers: every address before any read.
 #[test]
@@ -349,7 +390,7 @@ fn keccak_faults_are_reported_in_one_order() {
 }
 
 /// A row whose cells hold bits their reads pin otherwise is refused by both provers alike: under `val` a message cell
-/// with a value byte set (lane 5's byte 42, lane 9) or a slot with a byte from 20 on set, without `val` a slot set. A
+/// with a value byte set (lane 5's byte 42, lane 9, lane 10's bytes 80 and 81) or a slot with a byte from 20 on set, without `val` a slot set. A
 /// flag word no verifier accepts, `val` on an odd row, is no program.
 #[test]
 fn keccak_rows_breaking_a_read_are_refused_identically() {
@@ -364,6 +405,8 @@ fn keccak_rows_breaking_a_read_are_refused_identically() {
     let forgeries = [
         (val, At::Cell(2, true), 16),
         (val, At::Cell(4, true), 31),
+        (val, At::Cell(5, false), 0),
+        (val, At::Cell(5, false), 15),
         (val, At::Slot(1, false), 32),
         (val, At::Slot(3, true), 63),
         (none, At::Slot(0, false), 0),
