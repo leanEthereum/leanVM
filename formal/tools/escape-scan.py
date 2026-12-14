@@ -265,8 +265,9 @@ def scan(path: str, top: str = "") -> list[str]:
     seen = set()
     # A match in the stripped text is a match in the raw text at the same place: blanking changes only
     # a comment's characters, and the character beside a code token that is in a comment is the
-    # comment's `/` or the line's end, which both lookbehinds and `\b` accept. So a text with no raw
-    # match has none once stripped.
+    # comment's first character (`-` or `/`) after the token, its closing `/` or the line's end before
+    # it, which both lookbehinds, the lookahead and `\b` accept. So a text with no raw match has none
+    # once stripped.
     stripped = strip_comments(text) if CODE_PATTERN.search(text) else ""
     for pattern, source in ((RAW_PATTERN, text), (CODE_PATTERN, stripped)):
         for m in pattern.finditer(source):

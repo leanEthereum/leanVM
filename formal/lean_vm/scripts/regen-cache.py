@@ -45,6 +45,8 @@ def exporter_crates(root: str) -> list[str]:
     packages = {p["id"]: p for p in meta["packages"]}
     deps = {n["id"]: [d["pkg"] for d in n["deps"]] for n in meta["resolve"]["nodes"]}
     todo = [p["id"] for p in meta["packages"] if p["name"] == "leanvm-guest-export"]
+    if len(todo) != 1:
+        raise SystemExit("regen cache: no package leanvm-guest-export in cargo metadata")
     seen = set(todo)
     while todo:
         for d in deps.get(todo.pop(), []):
