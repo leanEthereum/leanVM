@@ -383,7 +383,11 @@ mod tests {
             } else {
                 let changed = case.iter().zip(&known).filter(|(a, b)| a != b).count();
                 let moved = e != KNOWN_LEAF_INDEX;
-                assert_eq!((changed, moved), if name == "leaf_index" { (0, true) } else { (1, false) }, "{name}");
+                assert_eq!(
+                    (changed, moved),
+                    if name == "leaf_index" { (0, true) } else { (1, false) },
+                    "{name}"
+                );
             }
         }
         assert_eq!(off_sums, [TARGET_SUM - 1, TARGET_SUM + 1]);

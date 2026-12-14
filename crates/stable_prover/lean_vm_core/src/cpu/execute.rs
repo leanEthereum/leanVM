@@ -676,12 +676,7 @@ pub fn execute(
                     let (offset, step) = k.cell_parts(c);
                     *cell = at(at(fp, offset)?, step)?;
                 }
-                // A cell is two lanes in its low limbs: its top limb is zero.
-                let words = cells.map(|cell| m.read(cell));
-                if let Some(c) = words.iter().position(|w| w.c2 != 0) {
-                    return Err(fail(Fault::KeccakInput { cell: cells[c] }));
-                }
-                let reads = words.map(|w| [w.c0, w.c1]);
+                let reads = cells.map(|cell| m.read(cell)).map(|w| [w.c0, w.c1, w.c2]);
                 let (mut lanes, fill) =
                     isa::keccak_input(fl, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
                 keccak_inputs.push(lanes);
@@ -689,22 +684,25 @@ pub fn execute(
                 primitives::hash::keccak_f(&mut lanes);
                 let base = at(fp, k.out())?;
                 let mut written = [None; isa::STATE_CELLS];
-                // A placed write's `fill0` and `fill1`.
-                let mut placed = [0; 2];
+                // A placed write's `fill_b`, `part_b`, `part_a` and `fill_a`.
+                let mut placed = [0; 4];
                 let words = match fl.place {
                     Some(o) => {
                         // A cell's top limb is no byte of the value: one that is nonzero conflicts with the write.
                         let low = |w: F192| [w.c0, w.c1];
-                        let prior = [low(m.get(base)), low(m.get(at(base, 1)?))];
-                        let (words, fills) = isa::place_value(prior, &lanes, usize::from(o));
+                        let prior = (0..fl.written() as u32)
+                            .map(|c| Ok(low(m.get(at(base, c)?))))
+                            .collect::<Result<Vec<_>, _>>()?;
+                        let (words, fills) = isa::place_value(&prior, &lanes, usize::from(o));
                         placed = fills;
-                        words.to_vec()
+                        words
                     }
+                    None if fl.out_val => vec![isa::value_cell(&lanes)],
                     None => isa::cells_of_state(fl.out_odd, &lanes)[..fl.written()].to_vec(),
                 };
                 for (c, (slot, word)) in written.iter_mut().zip(words).enumerate() {
                     let cell = at(base, c as u32)?;
-                    m.put(cell, F192::new(word[0], word[1], 0)).map_err(fail)?;
+                    m.put(cell, F192::new(word[0], word[1], word[2])).map_err(fail)?;
                     *slot = Some(cell);
                 }
                 // In flush order, so a cell two operands alias pairs each access with its own count. A cell not
@@ -723,7 +721,7 @@ pub fn execute(
                     fp,
                     r,
                     bytecode_read,
-                    fill: [fill, placed[0], placed[1]],
+                    fill: [fill, placed[0], placed[1], placed[2], placed[3]],
                 });
                 pc += 1;
             }

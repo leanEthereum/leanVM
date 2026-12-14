@@ -125,16 +125,19 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
 /// The bytecode slot of a `KECCAK`'s flag word: after the opcode and the ten offsets.
 pub const KECCAK_BYTECODE_FLAG_SLOT: usize = 14;
 
-/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): no bit from `KECCAK_FLAGS` on; not both the two-cell write
-/// and the whole state; at most one placed write, a mode of the two-cell write in the even output layout; the value
-/// slots read on an even row.
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): no bit from `KECCAK_FLAGS` on; at most one write mode
+/// (the two-cell write, the whole state, a placed write, the value write), the odd output layout only for a state's
+/// cells; the value cells read on an even row.
 pub fn keccak_flags_are_valid(word: u64) -> bool {
     let flag = |k: usize| word >> k & 1 == 1;
     let places = (word >> KECCAK_FLAG_PLACE & 0xff).count_ones();
+    let modes = places
+        + u32::from(flag(KECCAK_FLAG_OUT_TWO))
+        + u32::from(flag(KECCAK_FLAG_OUT_ALL))
+        + u32::from(flag(KECCAK_FLAG_OUT_VAL));
     word >> KECCAK_FLAGS == 0
-        && !(flag(KECCAK_FLAG_OUT_TWO) && flag(KECCAK_FLAG_OUT_ALL))
-        && places <= 1
-        && (places == 0 || (flag(KECCAK_FLAG_OUT_TWO) && !flag(KECCAK_FLAG_OUT_ODD)))
+        && modes <= 1
+        && !(flag(KECCAK_FLAG_OUT_ODD) && (places == 1 || flag(KECCAK_FLAG_OUT_VAL)))
         && !(flag(KECCAK_FLAG_VAL) && flag(KECCAK_FLAG_IN_ODD))
 }
 

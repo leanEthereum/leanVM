@@ -38,7 +38,11 @@ fn pruned_key_signs_and_verifies_in_its_range() {
             assert_eq!(sign(&sk, &message, leaf_index), signature, "signing is deterministic");
             let bytes = signature.to_bytes();
             assert_eq!(LeanXmssSignature::from_bytes(leaf_index, &bytes), signature);
-            assert!(!verify(&pk, &message, &LeanXmssSignature::from_bytes(leaf_index ^ 1, &bytes)));
+            assert!(!verify(
+                &pk,
+                &message,
+                &LeanXmssSignature::from_bytes(leaf_index ^ 1, &bytes)
+            ));
             let mut other_message = message;
             other_message[0] ^= 1;
             assert!(!verify(&pk, &other_message, &signature));

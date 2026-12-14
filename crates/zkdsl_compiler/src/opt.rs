@@ -78,7 +78,7 @@ fn visit(op: &mut LOp, f: &mut dyn FnMut(&mut Off, Role)) {
             f(b8, Role::Use);
             f(cap, Role::Run(isa::CAP_CELLS as u32));
             for slot in x {
-                f(slot, Role::Run(2));
+                f(slot, Role::Use);
             }
             f(c, Role::OutRun(flags.written() as u32));
         }

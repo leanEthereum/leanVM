@@ -33,10 +33,10 @@ use zkdsl_compiler::parse;
 #[rustfmt::skip]
 const GOLDEN: &[(&str, &str)] = &[
     ("conditionals", "29e445347e9b626f70d8a6697098fd4b4c185df75382cebb7477d281c911f935"),
-    ("const_params", "879065d9e497edb1866c162cba894e7ccbf0356bb448970fca3c0413bb0c8701"),
+    ("const_params", "a908babebacfcb7c2dc31e4a0c9f71e273b59e173d95f9875e2b690df73d27a6"),
     ("fibonacci", "d10f65f1881539f1db2ca6c4724d18cfd3c68d67eb656049cd2051ee6b15a0fe"),
-    ("hash_heap_chain", "d1fa9e49d0662c71de4013f337fb94961b39a32cea8d34797fa46e196302b6d9"),
-    ("hash_slices", "8f054725babc66372be1290dea2427ff870955b11a26a774dc5816d9d0470b5e"),
+    ("hash_heap_chain", "18e35e3c9560734d1a9b11eeee581e4b0589f133cfecb82691ce187312d0f162"),
+    ("hash_slices", "e7b1a38d78db1ceb280e3dab484eca5ab0ee040738f3843d9616d4e0b9b78c04"),
     ("heapbuf_dyn", "2b2077e61104e3a0bd669617dc0bb5101aceefb6287126091917421ddc4741c4"),
     ("hint", "d2ca9d1ee27f10d2906f1a80c45874ab9607f32c556176dd986b8765f324a284"),
     ("identities", "25f406bb603e5c11e10d00e4c2823644e19d13908629563168922c2c635c4b05"),
@@ -47,8 +47,8 @@ const GOLDEN: &[(&str, &str)] = &[
     ("nested", "454e950ceed32797e93ef15d548dc91a7e3058b5346ed5a78ea8da9562464801"),
     ("runtime_loop", "efcbaea035850310b47c887071e475c366ad6dce3c016d0b62a8fb04f840b715"),
     ("scoping", "aa4497940fbd08fac861fe706dce4c47ed3f96fbabb9fa5a959be8c7438720f0"),
-    ("unroll", "acd552bdc48cdfe7d3277106bb4ee911bf0b7a8996e4973a0f4928004349c94d"),
-    ("wots_walk", "8b28f315a596eb6334fab6f8dae2276b3dff809cd678eda6f995d6997b46174b"),
+    ("unroll", "f20ce331c929a3becf2024a980e1262f8b1bd30c648cd94e7021e80fed589f8d"),
+    ("wots_walk", "423274c31b225d788c07968a314bf04a9fad252b6f1530cfc0d1f22cc814ef93"),
 ];
 
 fn digest(p: &Program) -> String {

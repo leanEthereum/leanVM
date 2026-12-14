@@ -111,11 +111,11 @@ mod tests {
             padded[blocks * RATE - 1] ^= PAD_LAST;
             let limb = |c: &[u8]| u64::from_le_bytes(c.try_into().unwrap());
             let cells: Vec<isa::Limbs> = (padded.as_chunks::<16>().0.iter())
-                .map(|c| [limb(&c[..8]), limb(&c[8..])])
+                .map(|c| [limb(&c[..8]), limb(&c[8..]), 0])
                 .collect();
             let mut state = [0; STATE_LANES];
             for k in 0..blocks {
-                let block = |c: usize| if c < 9 { cells[17 * k / 2 + c] } else { [0; 2] };
+                let block = |c: usize| if c < 9 { cells[17 * k / 2 + c] } else { [0; 3] };
                 let lanes = isa::state_of_cells(k % 2 == 1, block);
                 for (lane, block) in state.iter_mut().zip(lanes) {
                     *lane ^= block;

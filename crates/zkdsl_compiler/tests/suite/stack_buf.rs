@@ -239,9 +239,9 @@ def main():
     prove_and_verify(src, &[], want);
 }
 
-/// Two `val` rows: a chain step reading its value from a slot and the padding run `[1, 0]`, its digest's 18 bytes
-/// placed into a fresh slot, then a node reading that slot beside a sibling's, its digest placed at byte 4 of two cells,
-/// the second written before: its placed bytes checked, its last bytes kept.
+/// Two `val` rows: a chain step reading its value from a value cell and the padding cell `[1]`, its digest's 20 bytes
+/// written into a fresh value cell, then a node reading that cell beside a sibling's, its digest placed at byte 6 of two
+/// cells, the second written before: its placed bytes checked, its last bytes kept.
 #[test]
 fn keccak_row_value_slots_and_place() {
     let bytes_of = |cells: &[F192]| -> Vec<u8> {
@@ -249,17 +249,18 @@ fn keccak_row_value_slots_and_place() {
             .flat_map(|c| c.c0.to_le_bytes().into_iter().chain(c.c1.to_le_bytes()))
             .collect()
     };
+    let value_bytes = |c: F192| -> Vec<u8> { [c.c0, c.c1, c.c2].iter().flat_map(|l| l.to_le_bytes()).collect() };
     let cells_of = |b: &[u8]| -> [F192; 2] {
         let limb = |k: usize| u64::from_le_bytes(b[8 * k..8 * k + 8].try_into().unwrap());
         [F192::new(limb(0), limb(1), 0), F192::new(limb(2), limb(3), 0)]
     };
-    // An even row under `val`: the message cells' bytes, input bytes 40..58 and 58..76 the slots' first 18.
+    // An even row under `val`: the message cells' bytes, input bytes 42..62 and 62..82 the value cells' 20.
     let row = |cells: &[F192; 9], x0: &[u8], x1: &[u8]| -> Vec<u8> {
         let mut input = bytes_of(cells);
         input.resize(200, 0);
         input[136..144].fill(0);
-        input[40..58].copy_from_slice(&x0[..18]);
-        input[58..76].copy_from_slice(&x1[..18]);
+        input[42..62].copy_from_slice(&x0[..20]);
+        input[62..82].copy_from_slice(&x1[..20]);
         let mut h: [u64; 25] = std::array::from_fn(|l| u64::from_le_bytes(input[8 * l..8 * l + 8].try_into().unwrap()));
         primitives::hash::keccak_f(&mut h);
         h.iter().flat_map(|l| l.to_le_bytes()).collect()
@@ -268,26 +269,20 @@ fn keccak_row_value_slots_and_place() {
     let mut step = [F192::ZERO; 9];
     step[0] = F192::new(0x1111_2222_3333_4444, 0x5555_6666_7777_8888, 0);
     step[1] = F192::new(0x0102_0304_0506_0708, 0x090a_0b0c_0d0e_0f10, 0);
-    step[2] = F192::new((7 << 24) | (9 << 56), 0, 0);
+    step[2] = F192::new((7 << 24) | (9 << 56), 0x0b0a, 0);
     step[8] = close;
     let mut node = step;
-    node[2] = F192::new(3 << 24, 0, 0);
-    node[4] = F192::new(0, 1 << 32, 0);
-    let start = [
-        F192::new(0xaaaa_bbbb_cccc_dddd, 0xeeee_ffff_1234_5678, 0),
-        F192::new(0x9abc, 0, 0),
-    ];
-    let sib = [
-        F192::new(0x0f0e_0d0c_0b0a_0908, 0x0706_0504_0302_0100, 0),
-        F192::new(0x4321, 0, 0),
-    ];
-    let pad = [F192::new(1, 0, 0), F192::ZERO];
-    let mut slot = [0u8; 32];
-    slot[..18].copy_from_slice(&row(&step, &bytes_of(&start), &bytes_of(&pad))[..18]);
-    let digest = row(&node, &slot, &bytes_of(&sib));
+    node[2] = F192::new(3 << 24, 0x0c, 0);
+    node[5] = F192::new(1 << 16, 0, 0);
+    let start = F192::new(0xaaaa_bbbb_cccc_dddd, 0xeeee_ffff_1234_5678, 0x9abc_def0);
+    let sib = F192::new(0x0f0e_0d0c_0b0a_0908, 0x0706_0504_0302_0100, 0x4321_8765);
+    let pad = F192::new(1, 0, 0);
+    let mut slot = [0u8; 24];
+    slot[..20].copy_from_slice(&row(&step, &value_bytes(start), &value_bytes(pad))[..20]);
+    let digest = row(&node, &slot, &value_bytes(sib));
     let mut out = [0u8; 32];
-    out[24..].copy_from_slice(&0xabcd_u64.to_le_bytes());
-    out[4..22].copy_from_slice(&digest[..18]);
+    out[28..].copy_from_slice(&0xabcd_u32.to_le_bytes());
+    out[6..26].copy_from_slice(&digest[..20]);
     let want = cells_of(&out);
     let list = |cells: &[F192; 9]| {
         (cells.iter())
@@ -304,27 +299,23 @@ fn keccak_row_value_slots_and_place() {
     let src = format!(
         "\
 def main():
-    s = StackBuf(2)
+    s = StackBuf(1)
     s[0] = {}
-    s[1] = {}
-    nxt = StackBuf(2)
-    keccak_row([{}], nxt, x0=s, x1=[1, 0], val=1, out_two=1, place=0)
-    sib = StackBuf(2)
+    nxt = StackBuf(1)
+    keccak_row([{}], nxt, x0=s, x1=[1], val=1, out_val=1)
+    sib = StackBuf(1)
     sib[0] = {}
-    sib[1] = {}
     out = StackBuf(2)
     out[1] = {}
-    keccak_row([{}], out, x0=nxt, x1=sib, val=1, out_two=1, place=4)
+    keccak_row([{}], out, x0=nxt, x1=sib, val=1, place=6)
     p = 1
     p[1] = out[0]
     p[GEN] = out[1]
     return
 ",
-        word_literal(start[0]),
-        word_literal(start[1]),
+        word_literal(start),
         list(&step),
-        word_literal(sib[0]),
-        word_literal(sib[1]),
+        word_literal(sib),
         word_literal(want[1]),
         list(&node),
     );
@@ -449,7 +440,7 @@ fn keccak_out_over_its_reads_is_rejected() {
     for source in [
         "def main():\n    s = StackBuf(13)\n    keccak_cells([0, 0], s, final=0)\n    keccak([0, 0], [0, 0], s, state=s)\n    return\n",
         "def main():\n    t = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, cap=t[9:13], out_all=1)\n    return\n",
-        "def main():\n    t = StackBuf(3)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t[0:2], x1=t[1:3], val=1, out_two=1)\n    return\n",
+        "def main():\n    t = StackBuf(3)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t[0:2], x1=t[1:2], val=1, out_two=1)\n    return\n",
     ] {
         let error = compile_error(source);
         assert!(error.contains("a keccak writes a cell it reads"), "{error}");

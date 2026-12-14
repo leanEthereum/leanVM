@@ -128,8 +128,8 @@ mod tests {
         }
     }
 
-    /// A placed write that is no flag, a placed write without the two-cell write or with the odd output layout, and
-    /// the value slots on an odd row encode no word.
+    /// A placed write that is no flag, a placed write beside another write mode or with the odd output layout, a value
+    /// write beside another, and the value cells on an odd row encode no word.
     #[test]
     fn invalid_keccak_flags_have_no_word() {
         use crate::KeccakFlags;
@@ -139,16 +139,29 @@ mod tests {
         };
         assert_eq!(val.word(), Some(0x10));
         assert_eq!(KeccakFlags { in_odd: true, ..val }.word(), None);
+        assert!(KeccakFlags { place: Some(14), ..val }.word().is_some());
+        assert!(KeccakFlags { out_val: true, ..val }.word().is_some());
+        assert_eq!(KeccakFlags { place: Some(16), ..val }.word(), None);
+        assert_eq!(KeccakFlags { place: Some(3), ..val }.word(), None);
         let two = KeccakFlags { out_two: true, ..val };
-        assert!(KeccakFlags { place: Some(14), ..two }.word().is_some());
-        assert_eq!(KeccakFlags { place: Some(16), ..two }.word(), None);
-        assert_eq!(KeccakFlags { place: Some(3), ..two }.word(), None);
-        assert_eq!(KeccakFlags { place: Some(0), ..val }.word(), None);
-        let odd_out = KeccakFlags {
-            out_odd: true,
-            place: Some(0),
-            ..two
-        };
-        assert_eq!(odd_out.word(), None);
+        assert_eq!(KeccakFlags { place: Some(0), ..two }.word(), None);
+        assert_eq!(KeccakFlags { out_val: true, ..two }.word(), None);
+        let odd_out = KeccakFlags { out_odd: true, ..val };
+        assert_eq!(
+            KeccakFlags {
+                place: Some(0),
+                ..odd_out
+            }
+            .word(),
+            None
+        );
+        assert_eq!(
+            KeccakFlags {
+                out_val: true,
+                ..odd_out
+            }
+            .word(),
+            None
+        );
     }
 }

@@ -213,8 +213,8 @@ fn word(w: F192) -> String {
 }
 
 /// A `KECCAK` cell's word from its two lanes: its top limb is zero.
-fn cell_word([c0, c1]: [u64; 2]) -> F192 {
-    F192::new(c0, c1, 0)
+fn cell_word([c0, c1, c2]: isa::Limbs) -> F192 {
+    F192::new(c0, c1, c2)
 }
 
 /// Bit `j` of a word read as a 192-bit integer, `c0` its low limb.
@@ -1405,8 +1405,8 @@ pub(super) fn walk<M: Machine>(
                 // The counts in flush order, so a cell two operands alias still pairs each access with its own count.
                 // A cell not written keeps count 0.
                 let mut r = [0; ROW_CELLS];
-                // The message cells, then the capacity cells, then the value slots' cells.
-                let mut reads = [[0; 2]; KECCAK_READ_CELLS];
+                // The message cells, then the capacity cells, then the value cells.
+                let mut reads = [[0; 3]; KECCAK_READ_CELLS];
                 let mut cells = [0u32; KECCAK_READ_CELLS];
                 for (c, cell) in cells.iter_mut().enumerate() {
                     let (offset, step) = k.cell_parts(c);
@@ -1414,11 +1414,7 @@ pub(super) fn walk<M: Machine>(
                 }
                 for (c, read) in reads.iter_mut().enumerate() {
                     let (word, count) = m.read(cells[c]);
-                    // A cell's read carries a zero top limb, so a word with one set has no row.
-                    if word.c2 != 0 {
-                        return Err(fail(Fault::KeccakInput { cell: cells[c] }));
-                    }
-                    (*read, r[c]) = ([word.c0, word.c1], count);
+                    (*read, r[c]) = ([word.c0, word.c1, word.c2], count);
                 }
                 let (mut lanes, fill) =
                     isa::keccak_input(fl, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
@@ -1427,15 +1423,21 @@ pub(super) fn walk<M: Machine>(
                 // The written cells' counts follow the reads'.
                 let writes = KECCAK_READ_CELLS;
                 let base = at(fp, k.out())?;
-                let mut placed = [0u64; 2];
+                let mut placed = [0u64; 4];
                 if let Some(o) = fl.place {
-                    let (a, b) = (base, at(base, 1)?);
                     // A prior top limb that is set conflicts with the write's zero one.
                     let low = |w: F192| [w.c0, w.c1];
-                    let (words, fills) = isa::place_value([low(m.get(a)), low(m.get(b))], &lanes, o.into());
+                    let cells = (0..fl.written() as u32)
+                        .map(|c| at(base, c))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    let prior: Vec<_> = cells.iter().map(|&c| low(m.get(c))).collect();
+                    let (words, fills) = isa::place_value(&prior, &lanes, o.into());
                     placed = fills;
-                    r[writes] = m.put_counted(a, cell_word(words[0]))?;
-                    r[writes + 1] = m.put_counted(b, cell_word(words[1]))?;
+                    for (j, (&cell, word)) in cells.iter().zip(words).enumerate() {
+                        r[writes + j] = m.put_counted(cell, cell_word(word))?;
+                    }
+                } else if fl.out_val {
+                    r[writes] = m.put_counted(base, cell_word(isa::value_cell(&lanes)))?;
                 } else {
                     let state = isa::cells_of_state(fl.out_odd, &lanes);
                     for (j, word) in state.into_iter().take(fl.written()).enumerate() {
@@ -1448,7 +1450,7 @@ pub(super) fn walk<M: Machine>(
                     fp,
                     r,
                     bytecode_read,
-                    fill: [fill, placed[0], placed[1]],
+                    fill: [fill, placed[0], placed[1], placed[2], placed[3]],
                 });
                 pc += 1;
             }

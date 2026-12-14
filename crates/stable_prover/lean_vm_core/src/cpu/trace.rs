@@ -50,9 +50,9 @@ pub(crate) struct Krow {
     pub(crate) fp: u32,
     pub(crate) r: [u32; crate::keccak::ROW_CELLS],
     pub(crate) bytecode_read: u32,
-    /// `fill`, `fill0` and `fill1`: the read limb that holds no lane, then a placed write's untouched limb and its
-    /// partial limbs' other bytes.
-    pub(crate) fill: [u64; 3],
+    /// `fill`, then a placed write's `fill_b`, `part_b`, `part_a` and `fill_a` (`isa::place_value`): the read limb that
+    /// holds no lane, then the written cells' bytes below and past the value.
+    pub(crate) fill: [u64; 5],
 }
 
 pub(crate) struct Trace {

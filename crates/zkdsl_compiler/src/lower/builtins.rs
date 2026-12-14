@@ -68,12 +68,13 @@ impl FnLower<'_> {
 
     /// `keccak_row(cells, out, cap=, x0=, x1=, <flags>)`: one `KECCAK` with every operand named, no padding added.
     /// `cells` is a list of the nine message cells (a literal `0` the shared zero cell), the 5th to 8th read as a run;
-    /// `out` the stack run the flags write (`KeccakFlags::written`: 13, 2 or 1 cells); `cap` the four capacity cells, a
-    /// run (the shared zero run by default); `x0` and `x1` the value slots ([`Self::value_slot`]). The flags are
-    /// `isa::KeccakFlags`'s, compile-time keywords: `odd`, `out_odd`, `out_two`, `out_all`, `val` (0 or 1) and
-    /// `place=o` (an even byte offset below 16); they must form a bytecode word the verifier accepts.
+    /// `out` the stack run the flags write (`KeccakFlags::written`: 13, 2 or 1 cells, a placed write's 2 or 3); `cap`
+    /// the four capacity cells, a run (the shared zero run by default); `x0` and `x1` the value cells
+    /// ([`Self::value_slot`]). The flags are `isa::KeccakFlags`'s, compile-time keywords: `odd`, `out_odd`, `out_two`,
+    /// `out_all`, `val`, `out_val` (0 or 1) and `place=o` (an even byte offset below 16); they must form a bytecode
+    /// word the verifier accepts.
     fn lower_keccak_row(&mut self, args: &[Expr]) {
-        const BITS: [&str; 5] = ["odd", "out_odd", "out_two", "out_all", "val"];
+        const BITS: [&str; 6] = ["odd", "out_odd", "out_two", "out_all", "val", "out_val"];
         let allowed: Vec<&str> = ["cap", "x0", "x1", "place"].into_iter().chain(BITS).collect();
         let kwargs = self.keccak_kwargs(args, "keccak_row", &["cells", "out"], &allowed);
         let bit = |key: &str| self.keccak_int(&kwargs, key, 1) == Some(1);
@@ -84,6 +85,7 @@ impl FnLower<'_> {
             out_all: bit("out_all"),
             val: bit("val"),
             place: self.keccak_int(&kwargs, "place", u128::from(u8::MAX)).map(|v| v as u8),
+            out_val: bit("out_val"),
         };
         if flags.word().is_none() {
             self.fail(format!(
@@ -130,16 +132,15 @@ impl FnLower<'_> {
         });
     }
 
-    /// A value slot's two consecutive cells: a run of two in place (a heap run through the stack), a list of two words
-    /// as [`Self::sponge_run`] gathers them (`[0, 0]` the shared zero run, `[1, 0]` the padding run), and the shared
-    /// zero run when omitted.
+    /// A value cell: a run of one in place (a heap run through the stack), a list of one word as [`Self::sponge_run`]
+    /// gathers it (`[0]` the shared zero cell, `[1]` the padding cell), and the shared zero cell when omitted.
     fn value_slot(&mut self, e: Option<&Expr>) -> Off {
         let Some(e) = e else {
             return self.keccak_zero_run();
         };
         if let Expr::ListLit(words) = e {
-            if words.len() != 2 {
-                self.fail(format!("a keccak_row value slot is 2 cells, got {} words", words.len()))
+            if words.len() != 1 {
+                self.fail(format!("a keccak_row value cell is 1 cell, got {} words", words.len()))
             }
             let cells: Vec<SpongeCell> = (words.iter())
                 .map(|w| match self.try_field_const(w) {
@@ -153,9 +154,9 @@ impl FnLower<'_> {
         let run = self.cell_run(e);
         self.exact_run(
             run,
-            2,
+            1,
             0,
-            "a keccak_row value slot is a run of 2 cells or a list of 2 words",
+            "a keccak_row value cell is a run of 1 cell or a list of 1 word",
         )
     }
 
@@ -421,10 +422,10 @@ impl FnLower<'_> {
                 || *o == b8
                 || (tail..tail + 4).contains(o)
                 || (cap..cap + CAP_CELLS).contains(o)
-                || x.iter().any(|&s| (s..s + 2).contains(o))
+                || x.contains(o)
         };
         if keccak_written(c, &flags).iter().any(reads) {
-            self.fail("a keccak writes a cell it reads: its out overlaps its message, state, cap or a value slot")
+            self.fail("a keccak writes a cell it reads: its out overlaps its message, state, cap or a value cell")
         }
         self.emit(op);
     }
