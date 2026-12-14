@@ -25,8 +25,8 @@ def LI (r : Run) [Labels] (m : MachineData) : Prop := r.Frame m ∧ Held r m
 
 /-- No write of the state touches what `Held` covers. -/
 def liKeep (S : SState) : Bool :=
-  Run.noWriteIn S 40 40 && Run.noWriteIn S 2392 6772 && Run.noWriteIn S 128 4 &&
-    Run.noWriteIn S 144 8 && Run.noWriteIn S 152 8
+  Run.noWriteIn S 40 40 && Run.noWriteIn S 1568 6772 && Run.noWriteIn S 108 4 &&
+    Run.noWriteIn S 112 8 && Run.noWriteIn S 120 8
 
 end
 
@@ -54,7 +54,7 @@ theorem Held.of_block (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec
   obtain ⟨⟨hpk, hsig⟩, h144, h152, h128⟩ := h
   simp only [liKeep, Bool.and_eq_true] at hk
   obtain ⟨⟨⟨⟨k1, k2⟩, k3⟩, k4⟩, k5⟩ := hk
-  have w : ∀ {o : Nat} {v : UInt64}, o + 8 ≤ 17304 → BytesAt m.dmem (r.off o) (wordBytes v) →
+  have w : ∀ {o : Nat} {v : UInt64}, o + 8 ≤ 16936 → BytesAt m.dmem (r.off o) (wordBytes v) →
       Run.noWriteIn S o 8 = true → BytesAt m'.dmem (r.off o) (wordBytes v) := fun ho h hn ↦
     r.bytesAt_kept hpre hm hwf (by rw [length_wordBytes]; exact ho) h (by rw [length_wordBytes]; exact hn)
   exact ⟨⟨r.bytesAt_kept hpre hm hwf (by rw [r.hpk]; omega) hpk (by rw [r.hpk]; exact k1),
@@ -65,12 +65,12 @@ theorem Held.of_block (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec
 
 /-- **`Held` after a call** that changed the frame's bytes `a .. a + n` and the callee's stack. -/
 theorem Held.of_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) {a n N : Nat}
-    (ha : a + n ≤ 17304) (hN : N ≤ wotsLeafStack)
+    (ha : a + n ≤ 16936) (hN : N ≤ wotsLeafStack)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N))
-    (hd1 : 80 ≤ a ∨ a + n ≤ 40) (hd2 : 160 ≤ a ∨ a + n ≤ 128) (hd3 : 9164 ≤ a ∨ a + n ≤ 2392)
+    (hd1 : 80 ≤ a ∨ a + n ≤ 40) (hd2 : 128 ≤ a ∨ a + n ≤ 108) (hd3 : 8340 ≤ a ∨ a + n ≤ 1568)
     (h : Held r m) : Held r m' := by
   obtain ⟨⟨hpk, hsig⟩, h144, h152, h128⟩ := h
-  have w : ∀ {o : Nat} {v : UInt64}, o + 8 ≤ 17304 → (o + 8 ≤ a ∨ a + n ≤ o) →
+  have w : ∀ {o : Nat} {v : UInt64}, o + 8 ≤ 16936 → (o + 8 ≤ a ∨ a + n ≤ o) →
       BytesAt m.dmem (r.off o) (wordBytes v) → BytesAt m'.dmem (r.off o) (wordBytes v) :=
     fun ho hd h ↦ r.bytesAt_of_call hpre hc ha hN hout (by rw [length_wordBytes]; exact ho)
       (by rw [length_wordBytes]; exact hd) h
