@@ -84,7 +84,7 @@ specified in `doc/leanvm/body/10-ethereum.tex`
 * **The code** (`encode.rs`). A symbol is a 128-bit word, two limbs of `K` (`Symbol`), the memory
   word `lo + hi·y` (`Symbol.toE`). A row's payload is `2^13` symbols, the evaluations on the
   domain points `0 … 2^13 - 1` (in `K`) of the polynomial of degree below `2^13` they determine,
-  limb by limb. Its codeword is that polynomial's evaluations on all `2^14` points (`encodeRow`):
+  limb by limb. Its codeword is that polynomial's evaluations on all `2^14` points:
   the inverse additive NTT interpolates, the forward one evaluates, each on both limbs, so the
   payload is the codeword's first half. The transforms compute these maps (Annex D, Proposition
   prop:ntt); they are not transcribed here.
