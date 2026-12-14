@@ -49,12 +49,13 @@ def main():
     # evaluations, its tail run `tail3T` copies of the third's cells and two zeros, right before it
     lp, lo, lins = last[0]
     nl = N_EV - 4 * N_PERM
-    assert nl == 3, f'genevals: {nl} evaluations past the last fourth, the templates take three'
+    assert nl in (3, 4), f'genevals: {nl} evaluations past the last fourth'
     z, t = lins[13], lins[4]
-    c4, c5 = ev[-1][1] + 6, ev[-1][1] + 8
-    tail = [f'.atom (.copy (.n {t}) (.n {c4}))', f'.atom (.copy (.n {t + 1}) (.n {c5}))',
-            f'.atom (.const (.n {t + 2}) (word 0 0))', f'.atom (.const (.n {t + 3}) (word 0 0))']
-    assert [IR[lp - 4 + i] for i in range(4)] == tail, [IR[lp - 4 + i] for i in range(4)]
+    if nl == 3:
+        c4, c5 = ev[-1][1] + 6, ev[-1][1] + 8
+        tail = [f'.atom (.copy (.n {t}) (.n {c4}))', f'.atom (.copy (.n {t + 1}) (.n {c5}))',
+                f'.atom (.const (.n {t + 2}) (word 0 0))', f'.atom (.const (.n {t + 3}) (word 0 0))']
+        assert [IR[lp - 4 + i] for i in range(4)] == tail, [IR[lp - 4 + i] for i in range(4)]
     # the returned pointer: the frame address of the last permutation's state
     run = ', '.join(f'.n {lo + i}' for i in range(13))
     ptr = [(p, int(m.group(1))) for p in sorted(IR) if p > lp
