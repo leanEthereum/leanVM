@@ -6,8 +6,8 @@ public import SphincsAsm.Witness.Mem
 /-!
 # Non-vacuity witness for the x86-64 linked-ELF statement
 
-`lay` is the layout that `checkLinkedElfX64` finds in an x86-64 build of
-`bindings/target/release/liblean_pq_native.so` (`cargo build --release -p lean-pq-native`), and
+`lay` is the layout that `checkLinkedElfX64` finds in an x86-64 shared library that links
+`bindings/proved_sphincs`'s wrappers with `-Wl,--no-relax`, as `liblean_pq_native.so` does, and
 `host` is the `Host` that `mkX64Host` builds from it, the host of `LinkedElfVerifyConfined .all`.
 `hypotheses_hold_together` shows that on this one host the hypotheses of `VerifyCorrect`,
 `WrapperBoolCorrect`, `WrapperCheckedInvalid` and `WrapperCheckedValidCorrect` (with their `Placed`
@@ -24,67 +24,69 @@ open SphincsAsm.Statement SphincsAsm.Statement.X64 SphincsAsm.Statement.BinaryX6
 /-- The specification with both wrappers. -/
 abbrev spec : X64ElfSpec := sphincsX64ElfSpecFor .all
 
-/-- The layout that `checkLinkedElfX64 spec` finds in an x86-64 `liblean_pq_native.so`. -/
+/-- The layout that `checkLinkedElfX64 spec` finds in an x86-64 library with the wrappers. -/
 def lay : X64ElfLayout where
-  codeAddrs := [1916304, 1916112, 1916208, 1928112, 1930912, 1931376, 1930448, 1931824, 1935728, 1915952, 1915968]
+  codeAddrs := [290080, 289888, 289984, 302896, 305696, 306160, 305232, 306608, 310624, 289728, 289744]
   instrSizes := [
-       [1, 2, 2, 2, 2, 1, 7, 8, 7, 8, 7, 8, 7, 3, 5, 4, 5, 4, 4, 5, 5, 3, 4, 5, 5, 4, 5, 8, 3, 5, 5, 6, 8,
-        4, 5, 5, 4, 3, 6, 8, 5, 5, 8, 5, 6, 5, 5, 5, 4, 3, 6, 5, 5, 5, 4, 4, 6, 5, 5, 5, 4, 4, 6, 5, 5, 5,
-        4, 4, 9, 5, 5, 8, 4, 4, 9, 5, 8, 8, 4, 4, 9, 5, 8, 8, 4, 4, 9, 8, 8, 8, 7, 4, 9, 8, 8, 8, 7, 7, 5,
-        8, 3, 3, 7, 2, 5, 3, 3, 2, 4, 7, 5, 3, 2, 7, 7, 6, 8, 3, 5, 2, 6, 6, 4, 7, 8, 7, 7, 8, 5, 7, 8, 7,
-        7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8,
-        7, 7, 8, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8,
-        8, 7, 8, 7, 7, 8, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8,
-        7, 7, 8, 8, 7, 8, 7, 7, 8, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8,
-        8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8,
-        7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8,
-        8, 7, 8, 7, 7, 8, 8, 7, 8, 8, 5, 5, 3, 7, 3, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8,
-        7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 8, 5, 3, 3, 3, 8, 5, 3, 3, 3, 8, 5, 3, 3, 3, 8, 5, 3, 3, 3, 8,
-        5, 3, 3, 6, 4, 7, 8, 7, 7, 8, 5, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 7,
-        8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7,
-        7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8,
-        7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7,
-        7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 7, 8, 8, 7, 8, 7, 7,
-        8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 7, 8, 8, 7,
-        8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 5, 8, 3, 5, 3, 7, 8, 7, 7, 8,
-        8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 5, 3, 3, 3, 5, 8, 3, 3,
-        3, 5, 8, 3, 3, 3, 5, 3, 3, 3, 8, 5, 3, 3, 6, 4, 7, 8, 7, 7, 8, 5, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8,
-        8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 7, 8, 8, 7, 8,
-        7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 7, 8,
-        8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7,
-        8, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7,
-        8, 7, 7, 8, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7,
-        8, 8, 7, 8, 7, 7, 8, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7,
-        8, 5, 8, 3, 5, 3, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8,
-        7, 8, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8, 8, 7, 8,
-        7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 8, 7, 7, 8, 7, 8, 8, 7, 8, 7, 7, 8, 8, 7, 7, 8,
-        8, 7, 8, 7, 7, 8, 8, 7, 8, 4, 2, 4, 5, 3, 7, 7, 8, 8, 7, 8, 4, 2, 4, 5, 8, 3, 3, 3, 5, 8, 3, 3, 3,
-        5, 8, 3, 3, 3, 5, 8, 3, 3, 4, 4, 8, 8, 4, 8, 8, 8, 5, 3, 8, 5, 8, 3, 8, 4, 7, 8, 5, 8, 3, 4, 7, 8,
-        8, 5, 3, 4, 8, 4, 4, 8, 8, 5, 5, 8, 8, 5, 8, 5, 3, 4, 8, 8, 4, 8, 10, 8, 10, 8, 10, 8, 10, 8, 10,
-        8, 10, 5, 3, 4, 8, 8, 4, 8, 4, 8, 3, 7, 5, 8, 5, 3, 3, 3, 8, 5, 3, 5, 7, 3, 3, 4, 5, 3, 4, 4, 3, 4,
-        4, 3, 4, 4, 4, 4, 3, 4, 5, 8, 3, 4, 3, 2, 3, 2, 3, 3, 4, 4, 4, 3, 4, 9, 4, 4, 2, 3, 3, 4, 3, 4, 3,
-        4, 3, 4, 2, 8, 3, 3, 3, 4, 3, 4, 8, 3, 3, 2, 2, 2, 3, 3, 4, 3, 4, 2, 8, 3, 3, 3, 3, 2, 2, 4, 4, 9,
-        4, 3, 3, 2, 3, 4, 3, 4, 8, 2, 3, 3, 3, 2, 3, 9, 3, 2, 3, 4, 2, 5, 8, 3, 4, 3, 2, 3, 3, 4, 3, 4, 4,
-        3, 7, 6, 8, 8, 3, 8, 2, 6, 4, 3, 3, 8, 3, 8, 3, 8, 3, 8, 8, 5, 3, 3, 8, 2, 3, 8, 2, 7, 7, 8, 7, 8,
-        7, 4, 7, 8, 8, 5, 8, 2, 3, 8, 2, 2, 5, 5, 8, 7, 11, 7, 5, 3, 2, 3, 5, 3, 5, 5, 5, 3, 5, 5, 5, 3, 5,
-        5, 8, 3, 5, 3, 13, 4, 8, 4, 8, 8, 8, 8, 8, 8, 4, 3, 8, 4, 4, 8, 4, 8, 3, 4, 8, 8, 4, 8, 4, 3, 4, 3,
-        3, 3, 4, 3, 3, 4, 2, 8, 3, 8, 2, 2, 2, 2, 8, 8, 8, 7, 7, 7, 5, 3, 2, 3, 5, 5, 3, 4, 5, 5, 8, 4, 8,
-        7, 6, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 5, 8, 8, 8, 8, 8, 8, 8, 8,
-        8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 8, 3, 5, 12, 2, 6, 8, 2, 5, 3, 3, 3, 6, 5, 3, 3, 4, 4, 3, 6, 7,
-        6, 8, 3, 3, 3, 3, 3, 8, 3, 8, 7, 2, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5,
-        8, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 5, 8, 5, 8, 5, 8, 5, 8, 8, 8, 3, 5, 12, 2, 5, 9,
-        6, 8, 2, 3, 3, 3, 6, 5, 3, 3, 4, 4, 3, 6, 7, 6, 8, 3, 3, 3, 3, 3, 8, 3, 8, 7, 2, 8, 5, 8, 8, 8, 8,
-        8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 5,
-        8, 5, 8, 5, 8, 5, 8, 8, 8, 3, 5, 12, 2, 5, 9, 5, 5, 3, 3, 3, 7, 6, 5, 8, 3, 2, 7, 3, 3, 8, 3, 3, 3,
-        8, 8, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
-        8, 8, 8, 3, 5, 8, 8, 5, 8, 8, 8, 8, 3, 8, 8, 8, 4, 8, 7, 6, 8, 8, 8, 8, 8, 8, 4, 8, 8, 8, 3, 4, 6,
-        5, 5, 8, 7, 12, 8, 5, 3, 2, 6, 5, 5, 3, 3, 5, 5, 5, 3, 5, 8, 5, 3, 5, 5, 3, 3, 5, 9, 8, 8, 8, 7, 8,
-        8, 5, 3, 3, 8, 5, 8, 6, 8, 5, 8, 3, 4, 8, 8, 8, 5, 5, 8, 6, 3, 8, 3, 5, 8, 5, 8, 8, 5, 5, 3, 3, 4,
-        9, 8, 8, 8, 8, 5, 3, 3, 8, 5, 8, 6, 5, 8, 3, 4, 8, 8, 8, 8, 5, 5, 8, 6, 3, 3, 5, 8, 5, 8, 8, 5, 5,
-        8, 3, 9, 12, 7, 8, 8, 5, 3, 3, 8, 5, 8, 6, 5, 8, 3, 4, 8, 8, 8, 8, 5, 5, 8, 6, 5, 8, 5, 8, 8, 5, 5,
-        4, 6, 5, 4, 6, 5, 4, 6, 5, 4, 6, 5, 4, 6, 5, 4, 6, 5, 4, 6, 5, 4, 6, 5, 4, 2, 5, 4, 2, 5, 4, 2, 5,
-        4, 2, 5, 4, 2, 5, 4, 2, 5, 4, 2, 5, 4, 2, 5, 4, 2, 5, 4, 2, 5, 2, 3, 5, 2, 3, 5, 2, 7, 1, 2, 2, 2,
-        2, 1, 1],
+       [1, 2, 2, 2, 2, 1, 7, 8, 7, 8, 7, 8, 7, 8, 7, 3, 5, 3, 4, 4, 4, 5, 5, 3, 4, 5, 5, 3, 4, 8, 3, 8, 7,
+        5, 8, 3, 5, 5, 4, 3, 5, 7, 5, 5, 8, 8, 5, 4, 5, 5, 4, 4, 5, 4, 5, 5, 4, 4, 5, 4, 5, 5, 4, 4, 8, 4,
+        5, 8, 4, 4, 8, 4, 8, 8, 4, 4, 8, 4, 8, 8, 4, 4, 8, 7, 8, 8, 7, 4, 8, 7, 8, 8, 7, 7, 8, 7, 8, 8, 7,
+        7, 5, 8, 3, 3, 7, 2, 5, 3, 3, 2, 4, 7, 5, 3, 2, 7, 7, 6, 8, 2, 5, 2, 6, 8, 4, 8, 7, 8, 8, 8, 8, 8,
+        7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8,
+        8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8,
+        8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8,
+        8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8,
+        8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8,
+        8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8,
+        8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8,
+        8, 7, 8, 8, 5, 3, 7, 3, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8,
+        8, 8, 8, 8, 7, 8, 5, 3, 3, 3, 8, 5, 3, 3, 3, 8, 5, 3, 3, 3, 8, 5, 3, 3, 3, 8, 5, 3, 3, 8, 4, 8, 7,
+        8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 8,
+        7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8,
+        8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8,
+        7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8,
+        8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8,
+        7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8,
+        8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8,
+        8, 8, 8, 8, 8, 8, 7, 5, 8, 3, 8, 3, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8,
+        8, 8, 7, 8, 8, 8, 8, 8, 7, 5, 3, 3, 3, 5, 8, 3, 3, 3, 5, 8, 3, 3, 3, 5, 3, 3, 3, 8, 5, 3, 3, 8, 4,
+        8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 8, 8,
+        8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7,
+        8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 8,
+        8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7,
+        8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8, 8, 8, 8,
+        8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8, 8,
+        8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8,
+        8, 8, 8, 8, 8, 8, 8, 8, 7, 5, 8, 8, 3, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 8,
+        8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7, 8, 8, 8,
+        8, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 7, 8, 8, 7,
+        8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 8, 8, 8, 8, 8, 7, 4, 2, 4, 5, 3,
+        8, 8, 8, 8, 7, 8, 4, 2, 4, 5, 8, 3, 8, 3, 5, 8, 3, 3, 3, 5, 8, 3, 3, 3, 5, 8, 3, 3, 4, 5, 8, 8, 5,
+        7, 8, 8, 5, 3, 8, 5, 8, 3, 8, 8, 5, 8, 3, 4, 7, 8, 5, 8, 3, 4, 7, 8, 8, 5, 3, 5, 7, 4, 5, 8, 8, 5,
+        5, 8, 8, 4, 7, 5, 3, 4, 8, 8, 3, 7, 10, 8, 10, 8, 11, 5, 3, 4, 8, 8, 4, 8, 4, 8, 4, 8, 8, 8, 5, 3, 3,
+        3, 8, 5, 3, 5, 6, 3, 3, 4, 4, 3, 4, 4, 3, 4, 4, 3, 4, 4, 4, 4, 3, 4, 5, 8, 3, 4, 3, 2, 3, 2, 3, 3,
+        4, 4, 4, 3, 4, 9, 4, 4, 2, 3, 3, 4, 3, 4, 3, 4, 3, 4, 2, 8, 3, 3, 3, 4, 3, 4, 9, 3, 3, 2, 3, 3, 4,
+        3, 4, 3, 4, 2, 8, 3, 3, 3, 3, 3, 2, 4, 4, 9, 4, 3, 3, 2, 3, 4, 3, 4, 8, 2, 3, 3, 3, 2, 3, 9, 3, 2,
+        3, 4, 2, 5, 8, 3, 4, 3, 2, 3, 3, 4, 3, 4, 4, 3, 7, 6, 5, 7, 8, 2, 8, 3, 2, 3, 2, 8, 8, 8, 5, 3, 6,
+        8, 3, 3, 7, 3, 8, 2, 5, 7, 8, 7, 8, 7, 8, 4, 8, 3, 6, 5, 8, 2, 3, 8, 2, 2, 8, 8, 8, 7, 11, 7, 5, 3,
+        2, 6, 5, 3, 3, 5, 5, 3, 8, 5, 5, 3, 5, 7, 5, 8, 3, 5, 3, 8, 4, 8, 4, 7, 7, 8, 8, 8, 8, 4, 3, 8, 4,
+        4, 8, 3, 7, 3, 4, 8, 8, 3, 8, 3, 3, 4, 3, 3, 3, 4, 3, 3, 4, 2, 8, 3, 8, 2, 2, 2, 2, 8, 8, 8, 7, 7,
+        7, 5, 3, 2, 2, 5, 5, 4, 4, 4, 4, 8, 4, 8, 7, 6, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8,
+        5, 8, 5, 8, 5, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 8, 3, 5, 12, 3, 6, 8,
+        2, 12, 3, 3, 3, 6, 5, 3, 3, 4, 4, 3, 6, 7, 6, 8, 3, 3, 3, 3, 3, 8, 3, 8, 7, 2, 8, 5, 8, 8, 8, 8, 8,
+        8, 8, 8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 5, 8,
+        5, 8, 5, 8, 5, 8, 5, 8, 3, 5, 12, 3, 5, 14, 6, 8, 2, 3, 3, 3, 6, 5, 3, 3, 4, 4, 3, 6, 7, 6, 8, 3, 3,
+        3, 3, 3, 8, 3, 8, 7, 2, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 5, 8,
+        8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 3, 5, 12, 3, 5, 14, 5, 8, 3, 3,
+        3, 7, 6, 5, 8, 3, 2, 7, 2, 3, 8, 3, 3, 3, 9, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
+        8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 3, 5, 8, 8, 8, 8, 8, 8, 8, 3, 8, 8, 7, 4, 8, 7,
+        6, 7, 7, 8, 8, 8, 8, 4, 8, 7, 8, 3, 4, 5, 6, 8, 8, 8, 7, 12, 8, 5, 3, 2, 6, 5, 5, 3, 3, 5, 8, 5, 3,
+        5, 8, 5, 3, 5, 5, 3, 3, 5, 12, 8, 8, 7, 7, 8, 8, 8, 3, 3, 8, 5, 8, 6, 8, 4, 7, 3, 4, 8, 8, 8, 5, 8,
+        8, 8, 6, 3, 3, 5, 7, 4, 8, 8, 5, 5, 8, 3, 3, 3, 12, 8, 7, 8, 8, 5, 3, 3, 8, 5, 8, 6, 4, 7, 3, 4, 8,
+        8, 8, 8, 5, 8, 8, 6, 3, 3, 5, 7, 4, 8, 8, 5, 5, 4, 12, 12, 8, 8, 8, 5, 3, 3, 8, 5, 8, 6, 4, 7, 3, 4,
+        8, 8, 8, 8, 5, 8, 8, 6, 5, 7, 4, 8, 8, 5, 5, 4, 6, 5, 4, 6, 5, 4, 6, 5, 4, 6, 5, 4, 6, 5, 4, 6, 5,
+        4, 6, 5, 4, 6, 5, 4, 6, 5, 4, 6, 5, 4, 2, 5, 4, 2, 5, 4, 2, 5, 4, 2, 5, 4, 2, 5, 4, 2, 5, 4, 2, 5,
+        4, 2, 5, 4, 2, 5, 4, 2, 5, 2, 3, 5, 2, 3, 5, 2, 7, 1, 2, 2, 2, 2, 1, 1],
        [3, 2, 2, 2, 2, 4, 2, 3, 2, 2, 8, 4, 4, 3, 3, 2, 2, 3, 2, 2, 7, 4, 4, 4, 3, 2, 1],
        [3, 2, 2, 3, 2, 3, 2, 2, 13, 4, 3, 3, 2, 2, 3, 2, 4, 10, 4, 2, 9, 4, 4, 3, 2, 1],
        [1, 2, 2, 2, 2, 1, 4, 3, 4, 4, 4, 7, 5, 3, 5, 5, 3, 3, 4, 4, 7, 5, 3, 5, 5, 3, 3, 4, 4, 4, 5, 5, 3,
@@ -113,38 +115,39 @@ def lay : X64ElfLayout where
        [2, 2, 2, 1, 7, 3, 3, 8, 5, 6, 7, 7, 6, 7, 6, 7, 5, 5, 3, 2, 6, 3, 3, 3, 6, 6, 8, 5, 8, 5, 8, 5, 8,
         5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 8, 8, 8, 8, 5, 8, 4, 8,
         4, 8, 8, 4, 3, 7, 1, 2, 2, 2, 1, 2, 3, 5, 5],
-       [2, 2, 1, 7, 3, 3, 3, 12, 12, 12, 12, 12, 12, 12, 12, 5, 3, 4, 2, 6, 3, 3, 3, 6, 5, 8, 4, 8, 5, 8,
-        5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 8, 8, 5, 8,
-        4, 8, 4, 8, 8, 4, 3, 7, 1, 2, 2, 1],
-       [1, 2, 2, 2, 2, 1, 7, 8, 8, 4, 8, 3, 8, 4, 8, 8, 3, 4, 5, 3, 3, 2, 3, 4, 8, 8, 4, 8, 3, 5, 8, 8, 8,
-        8, 7, 7, 12, 8, 8, 8, 5, 3, 5, 5, 1, 4, 2, 3, 7, 3, 7, 4, 3, 4, 2, 8, 8, 8, 8, 8, 9, 9, 9, 9, 8, 9,
-        9, 9, 5, 5, 3, 5, 5, 4, 3, 5, 5, 4, 8, 3, 3, 8, 8, 4, 8, 3, 8, 3, 3, 8, 8, 8, 4, 8, 3, 8, 8, 3, 8,
-        8, 3, 3, 8, 8, 8, 8, 8, 3, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 3, 8, 9, 9, 8, 4, 3, 9, 3, 9, 3, 8, 3,
-        8, 3, 3, 8, 8, 8, 4, 3, 8, 3, 8, 3, 9, 3, 9, 3, 3, 7, 6, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 8, 5,
-        8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 5,
-        5, 5, 5, 5, 4, 4, 4, 4, 5, 5, 5, 5, 5, 3, 7, 4, 3, 3, 8, 2, 7, 8, 2, 7, 7, 2, 5, 8, 5, 5, 8, 8, 8,
-        8, 8, 8, 3, 4, 6, 6, 8, 4, 8, 5, 5, 4, 8, 5, 5, 5, 4, 6, 8, 2, 7, 2, 5, 8, 5, 5, 8, 8, 8, 3, 2, 8,
-        7, 8, 8, 8, 7, 7, 7, 7, 7, 5, 8, 2, 2, 8, 3, 4, 3, 4, 4, 5, 8, 4, 8, 7, 6, 8, 5, 8, 8, 8, 8, 8, 8,
-        8, 8, 8, 8, 5, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 5, 8, 5,
-        8, 5, 8, 5, 8, 8, 5, 12, 3, 3, 5, 6, 8, 2, 1, 3, 3, 3, 6, 5, 3, 3, 4, 4, 3, 6, 7, 6, 3, 3, 3, 3, 3,
-        8, 3, 8, 7, 2, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 5, 8, 8, 8, 8,
-        8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 5, 12, 3, 5, 1, 6, 8, 2, 3, 3, 3, 6,
-        5, 3, 3, 4, 4, 3, 6, 7, 6, 3, 3, 3, 3, 3, 8, 3, 8, 7, 2, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
-        5, 8, 5, 8, 5, 8, 5, 8, 5, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 5, 8, 5, 8, 5, 8, 5, 8, 5,
-        8, 8, 5, 12, 3, 5, 1, 5, 8, 3, 8, 3, 7, 6, 5, 8, 3, 2, 7, 2, 3, 3, 3, 3, 9, 8, 8, 8, 8, 8, 8, 8, 8,
-        8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 3, 5, 8, 8, 8, 8,
-        8, 8, 5, 5, 5, 5, 4, 6, 5, 8, 3, 7, 1, 2, 2, 2, 2, 1, 1, 3, 5, 8, 8, 5, 3, 6, 5, 7, 8, 8, 8, 7, 7,
-        12, 8, 5, 3, 2, 6, 5, 3, 8, 5, 8, 5, 3, 5, 5, 3, 3, 5, 8, 3, 5, 4, 7, 5, 8, 5, 8, 5, 5, 8, 8, 8, 8,
-        8, 8, 8, 8, 8, 4, 4, 4, 4, 8, 4, 8, 4, 8, 4, 3, 5, 2, 3, 5],
-       [1, 2, 2, 2, 2, 1, 7, 5, 3, 5, 5, 3, 4, 5, 3, 4, 5, 5, 5, 4, 3, 3, 4, 3, 8, 2, 5, 8, 5, 5, 8, 5, 3,
-        3, 2, 3, 8, 4, 8, 3, 4, 4, 5, 3, 4, 5, 5, 4, 5, 3, 4, 4, 3, 3, 3, 3, 2, 3, 3, 2, 2, 5, 4, 5, 5, 8,
-        4, 4, 5, 3, 2, 6, 5, 3, 5, 5, 5, 3, 5, 5, 5, 3, 5, 5, 5, 3, 5, 5, 8, 5, 5, 8, 5, 4, 5, 6, 5, 5, 4,
+       [2, 2, 1, 7, 3, 3, 3, 12, 12, 12, 12, 12, 12, 12, 12, 5, 3, 4, 2, 6, 3, 3, 3, 6, 5, 8, 4, 8, 5, 8, 5, 8, 5,
+        8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 8, 8, 5, 8, 4, 8, 4,
+        8, 8, 4, 3, 7, 1, 2, 2, 1],
+       [1, 2, 2, 2, 2, 1, 7, 8, 8, 3, 7, 3, 8, 4, 8, 8, 3, 4, 5, 3, 3, 2, 3, 4, 8, 8, 3, 7, 3, 5, 8, 8, 8,
+        8, 7, 7, 12, 8, 8, 8, 5, 3, 5, 5, 5, 4, 2, 3, 7, 3, 7, 4, 3, 4, 2, 8, 8, 8, 8, 8, 9, 9, 9, 9, 8, 9,
+        9, 9, 5, 5, 3, 5, 5, 4, 3, 5, 5, 4, 8, 3, 3, 8, 8, 4, 8, 3, 5, 3, 3, 8, 8, 8, 4, 8, 3, 8, 8, 3, 8,
+        8, 3, 3, 8, 8, 8, 8, 8, 3, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 3, 8, 8, 8, 8, 8, 4, 8, 3, 8, 8, 3, 8,
+        8, 3, 8, 3, 8, 3, 3, 8, 8, 8, 4, 3, 8, 3, 8, 3, 9, 3, 9, 3, 9, 3, 3, 9, 9, 9, 4, 3, 3, 7, 6, 5, 5,
+        5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 8, 5, 8, 5, 8, 5, 8, 5, 5, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8,
+        5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 5, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+        3, 7, 4, 3, 3, 8, 2, 7, 8, 2, 7, 7, 2, 5, 7, 7, 5, 5, 8, 8, 8, 7, 8, 5, 3, 4, 6, 6, 5, 4, 8, 4, 7,
+        4, 8, 5, 5, 5, 4, 6, 5, 2, 7, 10, 7, 7, 5, 5, 8, 8, 8, 3, 2, 8, 7, 8, 8, 8, 7, 7, 7, 7, 7, 5, 8, 2,
+        2, 8, 3, 4, 3, 4, 3, 4, 8, 4, 8, 7, 6, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 8, 8, 5, 8, 5, 8,
+        5, 8, 5, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 5, 12, 3, 3, 5, 6,
+        8, 2, 2, 3, 3, 3, 6, 5, 3, 3, 4, 4, 3, 6, 7, 6, 3, 3, 3, 3, 3, 8, 3, 8, 7, 2, 8, 5, 8, 8, 8, 8, 8,
+        8, 8, 8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 5, 8,
+        5, 8, 5, 8, 5, 8, 5, 8, 8, 5, 12, 3, 5, 1, 6, 8, 2, 3, 3, 3, 6, 5, 3, 3, 4, 4, 3, 6, 7, 6, 3, 3, 3,
+        3, 3, 8, 3, 8, 7, 2, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 5, 8, 8,
+        8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 5, 12, 3, 5, 1, 5, 8, 3, 8, 3,
+        7, 6, 5, 8, 3, 2, 7, 2, 3, 3, 3, 3, 9, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
+        8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 3, 5, 8, 8, 8, 8, 8, 7, 5, 5, 7, 5, 4, 6, 5, 8, 3, 7,
+        1, 2, 2, 2, 2, 1, 1, 3, 5, 8, 8, 5, 3, 6, 5, 7, 8, 8, 8, 7, 7, 12, 8, 5, 3, 2, 6, 5, 3, 8, 5, 8, 5,
+        3, 5, 5, 3, 3, 5, 8, 3, 5, 5, 8, 5, 8, 5, 8, 5, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 4, 4, 4, 4, 4, 4, 4,
+        4, 4, 5, 2, 3, 5],
+       [1, 2, 2, 2, 2, 1, 7, 5, 3, 5, 5, 3, 3, 4, 3, 4, 5, 5, 5, 4, 3, 3, 4, 3, 8, 4, 4, 7, 5, 5, 8, 5, 3,
+        3, 2, 3, 8, 4, 8, 3, 4, 3, 4, 3, 4, 5, 5, 3, 4, 3, 4, 4, 3, 3, 3, 3, 2, 3, 3, 2, 2, 5, 4, 5, 5, 8,
+        4, 4, 5, 3, 2, 6, 5, 3, 5, 5, 5, 3, 5, 5, 5, 3, 5, 5, 5, 3, 5, 5, 8, 5, 5, 7, 4, 4, 5, 6, 4, 5, 3,
         5, 5, 4, 3, 7, 1, 2, 2, 2, 2, 1, 1],
        [1, 6, 4, 3, 1, 1],
        [5, 3, 2, 3, 2, 4, 2, 5, 3, 2, 3, 2, 4, 2, 5, 3, 2, 3, 2, 7, 2, 1, 3, 3, 6, 3, 2, 4, 3, 4, 1, 5, 1,
         5, 1, 5, 1] ]
-  rodataAddrs := [644912]
-  gotAddrs := [("memset", 10133800), ("memcpy", 10133792), ("sphincs_verify", 10123512)]
+  rodataAddrs := [35120]
+  gotAddrs := [("memset", 323040), ("memcpy", 323032), ("sphincs_verify", 323024)]
 
 /-- The layout passes the structural checks of `verifyX64Elf`. -/
 theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
@@ -152,16 +155,16 @@ theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
 /-- The host of `LinkedElfVerifyConfined .all` at `lay`. -/
 instance host : Host := mkX64Host spec lay lay_structuralOk
 
-private theorem rcAddr : roundConstsAddr = (0x9d730 : BitVec 64) :=
+private theorem rcAddr : roundConstsAddr = (0x8930 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide))).trans (by decide)
 
-private theorem gotMemcpy : gotAddr "memcpy" = (0x9aa120 : BitVec 64) :=
+private theorem gotMemcpy : gotAddr "memcpy" = (0x4edd8 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memcpy")).trans (by decide)
 
-private theorem gotMemset : gotAddr "memset" = (0x9aa128 : BitVec 64) :=
+private theorem gotMemset : gotAddr "memset" = (0x4ede0 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memset")).trans (by decide)
 
-private theorem gotVerify : gotAddr "sphincs_verify" = (0x9a78f8 : BitVec 64) :=
+private theorem gotVerify : gotAddr "sphincs_verify" = (0x4edd0 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "sphincs_verify")).trans (by decide)
 
 private def rsp : UInt64 := 0x70000000
@@ -177,48 +180,48 @@ private def sigV : Vector UInt8 sigSize := Vector.replicate sigSize 0
 tables and three GOT slots at their addresses in `lay`, and zero inputs. -/
 private def d1 : DataMem := storeBytes {} (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize) (List.replicate wrapperStackSize 0)
 private def d2 : DataMem := storeBytes d1 rsp.toBitVec (wordBytes (UInt64.ofBitVec ret.toBitVec))
-private def d3 : DataMem := storeBytes d2 (0x9d730 : BitVec 64) roundConstsBytes
+private def d3 : DataMem := storeBytes d2 (0x8930 : BitVec 64) roundConstsBytes
 private def d4 : DataMem := storeBytes d3 pk.toBitVec pkV.toList
 private def d5 : DataMem := storeBytes d4 msg.toBitVec msgV.toList
 private def d6 : DataMem := storeBytes d5 sig.toBitVec sigV.toList
-private def d7 : DataMem := storeBytes d6 (0x9aa120 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt)
-private def d8 : DataMem := storeBytes d7 (0x9aa128 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt)
-private def dm : DataMem := storeBytes d8 (0x9a78f8 : BitVec 64) (Int.toBytes 8 (Labels.label "sphincs_verify").toBitVec.toInt)
+private def d7 : DataMem := storeBytes d6 (0x4edd8 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt)
+private def d8 : DataMem := storeBytes d7 (0x4ede0 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt)
+private def dm : DataMem := storeBytes d8 (0x4edd0 : BitVec 64) (Int.toBytes 8 (Labels.label "sphincs_verify").toBitVec.toInt)
 
 /-- Entry state of `sphincs_verify` and `sphincs_verify_bool`. -/
 private def sv : MachineData := { regs := { rsp := rsp, rdi := pk, rsi := msg, rdx := sig }, dmem := dm }
 /-- Entry state of `sphincs_verify_checked` with valid arguments. -/
 private def sc : MachineData :=
-  { regs := { rsp := rsp, rdi := pk, rsi := 36, rdx := msg, rcx := 36, r8 := sig, r9 := 5646 }, dmem := dm }
+  { regs := { rsp := rsp, rdi := pk, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 6772 }, dmem := dm }
 
 private theorem rcLen : roundConstsBytes.length = 192 := by decide +kernel
 
 private theorem bytes :
     HoldsAt dm rsp.toBitVec (wordBytes (UInt64.ofBitVec ret.toBitVec)) ∧
     HoldsAt dm (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize) (List.replicate wrapperStackSize 0) ∧
-    HoldsAt dm (0x9d730 : BitVec 64) roundConstsBytes ∧
+    HoldsAt dm (0x8930 : BitVec 64) roundConstsBytes ∧
     HoldsAt dm pk.toBitVec pkV.toList ∧ HoldsAt dm msg.toBitVec msgV.toList ∧ HoldsAt dm sig.toBitVec sigV.toList ∧
-    HoldsAt dm (0x9aa120 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt) ∧
-    HoldsAt dm (0x9aa128 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt) ∧
-    HoldsAt dm (0x9a78f8 : BitVec 64) (Int.toBytes 8 (Labels.label "sphincs_verify").toBitVec.toInt) := by
+    HoldsAt dm (0x4edd8 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt) ∧
+    HoldsAt dm (0x4ede0 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt) ∧
+    HoldsAt dm (0x4edd0 : BitVec 64) (Int.toBytes 8 (Labels.label "sphincs_verify").toBitVec.toInt) := by
   have hrcLen := rcLen
   have g1 : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have g2 : (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have g3 : (Int.toBytes 8 (Labels.label "sphincs_verify").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by decide
-  have hpkL : pkV.toList.length = 36 := by simp [pkV]
-  have hmsgL : msgV.toList.length = 36 := by simp [msgV]
-  have hsigL : sigV.toList.length = 5646 := by simp [sigV]
-  have hz : (List.replicate wrapperStackSize (0 : UInt8)).length = 17168 := List.length_replicate
-  have hstk : (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize).toNat = 0x70000000 - 17168 := by decide
+  have hpkL : pkV.toList.length = 40 := by simp [pkV]
+  have hmsgL : msgV.toList.length = 40 := by simp [msgV]
+  have hsigL : sigV.toList.length = 6772 := by simp [sigV]
+  have hz : (List.replicate wrapperStackSize (0 : UInt8)).length = 20416 := List.length_replicate
+  have hstk : (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize).toNat = 0x70000000 - 20416 := by decide
   have hrsp : rsp.toBitVec.toNat = 0x70000000 := rfl
   have hpk : pk.toBitVec.toNat = 0x10000000 := rfl
   have hmsg : msg.toBitVec.toNat = 0x10001000 := rfl
   have hsig : sig.toBitVec.toNat = 0x10002000 := rfl
-  have a1 : (0x9d730 : BitVec 64).toNat = 0x9d730 := rfl
-  have a3 : (0x9aa120 : BitVec 64).toNat = 0x9aa120 := rfl
-  have a4 : (0x9aa128 : BitVec 64).toNat = 0x9aa128 := rfl
-  have a5 : (0x9a78f8 : BitVec 64).toNat = 0x9a78f8 := rfl
+  have a1 : (0x8930 : BitVec 64).toNat = 0x8930 := rfl
+  have a3 : (0x4edd8 : BitVec 64).toNat = 0x4edd8 := rfl
+  have a4 : (0x4ede0 : BitVec 64).toNat = 0x4ede0 := rfl
+  have a5 : (0x4edd0 : BitVec 64).toNat = 0x4edd0 := rfl
   -- Each fact: written by one store, kept by every later store to a disjoint range.
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · have b : HoldsAt d2 _ _ := holdsAt_storeBytes _ _ _ (by omega)
@@ -275,20 +278,20 @@ private theorem stackOk (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = rsp
     (hn : n ≤ wrapperStackSize) : StackOk s n := by
   obtain ⟨hretB, hlowB, -⟩ := bytes
   have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by decide
-  have hW : wrapperStackSize = 17168 := rfl
+  have hW : wrapperStackSize = 20416 := rfl
   refine ⟨by rw [hr, hrspv]; change n ≤ 0x70000000; omega, by rw [hr]; decide, fun i hi => ?_⟩
   rw [hr, hd]
   by_cases hlt : i < n
   · have hk : wrapperStackSize - n + i < (List.replicate wrapperStackSize (0 : UInt8)).length := by
       rw [List.length_replicate]; omega
-    have hn' : n ≤ 17168 := hn
+    have hn' : n ≤ 20416 := hn
     have heq : rsp.toBitVec - BitVec.ofNat 64 n + BitVec.ofNat 64 i =
         (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize) + BitVec.ofNat 64 (wrapperStackSize - n + i) := by
       rw [hrspv, hW]; bv_omega
     rw [heq, hlowB _ hk]; rfl
   · have hk : i - n < (wordBytes (UInt64.ofBitVec ret.toBitVec)).length := by rw [hretLen]; omega
     have heq : rsp.toBitVec - BitVec.ofNat 64 n + BitVec.ofNat 64 i = rsp.toBitVec + BitVec.ofNat 64 (i - n) := by
-      have hn' : n ≤ 17168 := hn
+      have hn' : n ≤ 20416 := hn
       rw [hrspv]; bv_omega
     rw [heq, hretB _ hk]; rfl
 
@@ -296,11 +299,11 @@ private theorem stackOk (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = rsp
 from `rsp - n`. -/
 private theorem apart (s : MachineData) (hr : rspOf s = rsp.toBitVec) (a : BitVec 64) (len n : Nat)
     (hn : n ≤ wrapperStackSize)
-    (hap : a.toNat + len ≤ 0x70000000 - 17168 ∨ 0x70000000 + 8 ≤ a.toNat) :
+    (hap : a.toNat + len ≤ 0x70000000 - 20416 ∨ 0x70000000 + 8 ≤ a.toNat) :
     Apart a len (rspOf s - BitVec.ofNat 64 n) (n + 8) := by
-  have hW : wrapperStackSize = 17168 := rfl
+  have hW : wrapperStackSize = 20416 := rfl
   have h : (rsp.toBitVec - BitVec.ofNat 64 n).toNat = 0x70000000 - n := by
-    have hn' : n ≤ 17168 := hn
+    have hn' : n ≤ 20416 := hn
     rw [hrspv]; bv_omega
   rw [hr]; unfold Apart; rw [h]; omega
 
@@ -343,7 +346,7 @@ private theorem gotWrapper (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = 
 
 
 /-- **The hypotheses of the x86-64 theorems hold together on a host from a linked ELF.** On `host`,
-built by `mkX64Host` from the layout of a linked `liblean_pq_native.so`, the nine core functions and
+built by `mkX64Host` from the layout of a linked library, the nine core functions and
 both wrappers are placed, and concrete entry states meet every hypothesis of `VerifyCorrect`, of
 `WrapperBoolCorrect` and of `WrapperCheckedValidCorrect` (the last on valid arguments). -/
 theorem hypotheses_hold_together :
@@ -394,14 +397,14 @@ theorem hypotheses_hold_together :
   obtain ⟨_, hB⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 9 (by decide)
   obtain ⟨_, hC⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 10 (by decide)
   obtain ⟨hretB, -, hrc, hpkB, hmsgB, hsigB, -⟩ := bytes
-  have hpkL : pkV.toList.length = 36 := by simp [pkV]
-  have hmsgL : msgV.toList.length = 36 := by simp [msgV]
-  have hsigL : sigV.toList.length = 5646 := by simp [sigV]
-  have hW : wrapperStackSize = 17168 := rfl
+  have hpkL : pkV.toList.length = 40 := by simp [pkV]
+  have hmsgL : msgV.toList.length = 40 := by simp [msgV]
+  have hsigL : sigV.toList.length = 6772 := by simp [sigV]
+  have hW : wrapperStackSize = 20416 := rfl
   -- One read-only buffer of the entry memory, for the stack of `sphincs_verify` or of a wrapper.
   have ro : ∀ (s : MachineData), s.dmem = dm → rspOf s = rsp.toBitVec → ∀ (n : Nat), n ≤ wrapperStackSize →
       ∀ (a : BitVec 64) (bs : List UInt8), HoldsAt dm a bs → a.toNat + bs.length ≤ 2 ^ 64 →
-      (a.toNat + bs.length ≤ 0x70000000 - 17168 ∨ 0x70000000 + 8 ≤ a.toNat) →
+      (a.toNat + bs.length ≤ 0x70000000 - 20416 ∨ 0x70000000 + 8 ≤ a.toNat) →
       BytesAt s.dmem a bs ∧ NoWrap a bs.length ∧ Apart a bs.length (rspOf s - BitVec.ofNat 64 n) (n + 8) :=
     fun s hd hr n hn a bs hb hno hap => ⟨by rw [hd]; exact hb, hno, apart s hr a bs.length n hn hap⟩
   have hrc' := fun s hd hr n hn => rcAddr ▸ ro s hd hr n hn _ _ hrc (by rw [rcLen]; decide) (by rw [rcLen]; decide)
