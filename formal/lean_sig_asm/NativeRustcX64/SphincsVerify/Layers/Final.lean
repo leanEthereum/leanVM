@@ -3,11 +3,11 @@ module
 public import NativeRustcX64.SphincsVerify.Layers.Layer2
 
 /-!
-# The final comparison (`b82` to `b100`, x86-64)
+# The final comparison (`b84` to `b104`, x86-64)
 
-`b82` copies the last root (`2000`, 18 bytes) to `80` and compares its first byte with `PK.root`'s
-(`58`); `b83` to `b99` compare the other 17 (`cmp_chain`); `b100` returns `1` through the
-epilogue, and any difference returns `0` (`b103`). `final_cmp`: the machine returns whether the
+`b84` copies the last root (`9168`, 20 bytes) to `80` and compares its first byte with `PK.root`'s
+(`60`); `b85` to `b103` compare the other 19 (`cmp_chain`); `b104` returns `1` through the
+epilogue, and any difference returns `0` (`b107`). `final_cmp`: the machine returns whether the
 root is `PK.root`.
 -/
 
@@ -42,26 +42,24 @@ theorem bytesAt_off_get [Labels] (r : Run) {d : DataMem} {a k o : Nat} {bs : Lis
   rw [← Run.off_add]
   exact bytesAt_get h k hk
 
-/-- A byte of `PK.root`, at `58 + k`. -/
+/-- A byte of `PK.root`, at `60 + k`. -/
 theorem bytesAt_root [Labels] (r : Run) {d : DataMem} (h : BytesAt d (r.off 40) r.pkB) {k : Nat}
-    (hk : k < 18) : BytesAt d (r.off (58 + k)) [(r.pkB.drop 18)[k]'(by simp [r.hpk]; omega)] := by
-  have := bytesAt_off_get r h (k := 18 + k) (o := 58 + k) (by rw [r.hpk]; omega) (by omega)
+    (hk : k < 20) : BytesAt d (r.off (60 + k)) [(r.pkB.drop 20)[k]'(by simp [r.hpk]; omega)] := by
+  have := bytesAt_off_get r h (k := 20 + k) (o := 60 + k) (by rw [r.hpk]; omega) (by omega)
   simpa [List.getElem_drop] using this
 
-/-- Block `i` of the comparison chain (`b83 + i`): the byte `81 + i` of the message against the
-byte `59 + i` of the root. -/
+/-- Block `i` of the comparison chain (`b85 + i`): the byte `81 + i` of the message against the
+byte `61 + i` of the root. -/
 def CmpBlk (i : Nat) : Prop :=
-  ∃ (ds : List Directive) (S' : SState), ds.IsInfixAt code (b83Offset + 3 * i) ∧
-    b83Offset + 3 * i + ds.length = b83Offset + 3 * (i + 1) ∧
+  ∃ (ds : List Directive) (S' : SState), ds.IsInfixAt code (b85Offset + 3 * i) ∧
+    b85Offset + 3 * i + ds.length = b85Offset + 3 * (i + 1) ∧
     exec ds (fS []) = some (S', .cond (SBool.cmp .eq .W8
-      (.un (.zext .W8) .W32 (.load 0 (80 + (i + 1)) 1)) (.load 0 (58 + (i + 1)) 1)).not
-      ".LSphincsVerify_45") ∧
+      (.un (.zext .W8) .W32 (.load 0 (80 + (i + 1)) 1)) (.load 0 (60 + (i + 1)) 1)).not
+      ".LSphincsVerify_47") ∧
     keepsRegs [.rsp, .rbx, .r12, .r13, .r14, .r15, .rbp] (fS []) S' = true ∧ S'.mem = []
 
-theorem cmpBlk {i : Nat} (hi : i < 17) : CmpBlk i := by
+theorem cmpBlk {i : Nat} (hi : i < 19) : CmpBlk i := by
   interval_cases i
-  · exact ⟨b83, _, b83_in_code, rfl, run_b83, by decide, rfl⟩
-  · exact ⟨b84, _, b84_in_code, rfl, run_b84, by decide, rfl⟩
   · exact ⟨b85, _, b85_in_code, rfl, run_b85, by decide, rfl⟩
   · exact ⟨b86, _, b86_in_code, rfl, run_b86, by decide, rfl⟩
   · exact ⟨b87, _, b87_in_code, rfl, run_b87, by decide, rfl⟩
@@ -77,43 +75,47 @@ theorem cmpBlk {i : Nat} (hi : i < 17) : CmpBlk i := by
   · exact ⟨b97, _, b97_in_code, rfl, run_b97, by decide, rfl⟩
   · exact ⟨b98, _, b98_in_code, rfl, run_b98, by decide, rfl⟩
   · exact ⟨b99, _, b99_in_code, rfl, run_b99, by decide, rfl⟩
+  · exact ⟨b100, _, b100_in_code, rfl, run_b100, by decide, rfl⟩
+  · exact ⟨b101, _, b101_in_code, rfl, run_b101, by decide, rfl⟩
+  · exact ⟨b102, _, b102_in_code, rfl, run_b102, by decide, rfl⟩
+  · exact ⟨b103, _, b103_in_code, rfl, run_b103, by decide, rfl⟩
 
 variable (r : Run) [Host]
 
 /-- **The rest of the comparison**: from block `i`, with the message's first `i + 1` bytes the
 root's, the machine returns whether the message is the root. -/
-theorem cmp_chain (hp : Placed code r.k) (hpre : r.Pre) {s : List UInt8} (hs : s.length = 18) :
-    ∀ n i : Nat, i + n = 17 → ∀ m : MachineData, r.Frame m → BytesAt m.dmem (r.off 80) s →
-      BytesAt m.dmem (r.off 40) r.pkB → (∀ j < i + 1, s[j]? = (r.pkB.drop 18)[j]?) →
-      Eventually (step1 Host.exe) (r.Done (s == r.pkB.drop 18)) ⟨m, r.pc (b83Offset + 3 * i)⟩ := by
-  have hR : (r.pkB.drop 18).length = 18 := by simp [r.hpk]
+theorem cmp_chain (hp : Placed code r.k) (hpre : r.Pre) {s : List UInt8} (hs : s.length = 20) :
+    ∀ n i : Nat, i + n = 19 → ∀ m : MachineData, r.Frame m → BytesAt m.dmem (r.off 80) s →
+      BytesAt m.dmem (r.off 40) r.pkB → (∀ j < i + 1, s[j]? = (r.pkB.drop 20)[j]?) →
+      Eventually (step1 Host.exe) (r.Done (s == r.pkB.drop 20)) ⟨m, r.pc (b85Offset + 3 * i)⟩ := by
+  have hR : (r.pkB.drop 20).length = 20 := by simp [r.hpk]
   intro n
   induction n with
   | zero =>
     intro i hi m hF _ _ hall
-    obtain rfl : i = 17 := by omega
-    have hsR : s = r.pkB.drop 18 :=
+    obtain rfl : i = 19 := by omega
+    have hsR : s = r.pkB.drop 20 :=
       List.ext_getElem? fun j ↦ by
-        by_cases hj : j < 18
+        by_cases hj : j < 20
         · exact hall j (by omega)
         · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
     have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
     have hm₀ := r.match_frame hpre hF (vars := fun _ ↦ 0) (ret := 0) (known := []) (labels := [])
       (bounds := []) (aliases := []) trivial trivial trivial trivial
-    have hk' : b100.IsInfixAt (Host.prog) (r.k + b100Offset) :=
-      b100_in_code.trans hp.1 (List.cons_ne_nil _ _)
-    refine exec_then hk' run_b100 hwf (fun _ h ↦ nomatch h) hm₀ fun st hm' hpc ↦ ?_
+    have hk' : b104.IsInfixAt (Host.prog) (r.k + b104Offset) :=
+      b104_in_code.trans hp.1 (List.cons_ne_nil _ _)
+    refine exec_then hk' run_b104 hwf (fun _ h ↦ nomatch h) hm₀ fun st hm' hpc ↦ ?_
     have hreg := keepsRegs_regs (rs := [.rsp]) hm₀ hm' (by decide)
     have hd := hm'.dmem_eq hwf (by decide)
     have hF' : r.Frame st.data := Frame_of_same r hF hd (hreg .rsp (by simp))
     simp only [PcOk] at hpc
-    have hpc' : st.pc = r.pc b104Offset := hpc.trans (hp.label label_46_at)
+    have hpc' : st.pc = r.pc b108Offset := hpc.trans (hp.label label_48_at)
     obtain ⟨m', pc⟩ := st
     simp only at hpc' hF'
     subst hpc'
     have hax : reg m' .rax = BitVec.ofNat 64 1 := hm'.regs .rax _ rfl
-    refine done_of_epilogue r hp hpre m' hF' (v := (s == r.pkB.drop 18)) ?_
-    rw [show (s == r.pkB.drop 18) = true by simp [hsR], hax]
+    refine done_of_epilogue r hp hpre m' hF' (v := (s == r.pkB.drop 20)) ?_
+    rw [show (s == r.pkB.drop 20) = true by simp [hsR], hax]
     rfl
   | succ n ih =>
     intro i hi m hF hs80 hpk hall
@@ -121,8 +123,8 @@ theorem cmp_chain (hp : Placed code r.k) (hpre : r.Pre) {s : List UInt8} (hs : s
     have hsb : BytesAt m.dmem (r.off (80 + (i + 1))) [s[i + 1]'(by omega)] :=
       bytesAt_off_get r hs80 (by omega) rfl
     have hrb := bytesAt_root r hpk (k := i + 1) (by omega)
-    refine Eventually.bind (cmp_block r hp hpre hb hjn (label45 r hp) hx hkeep hmem hF
-      (a := s[i + 1]'(by omega)) (b := (r.pkB.drop 18)[i + 1]'(by omega))
+    refine Eventually.bind (cmp_block r hp hpre hb hjn (label47 r hp) hx hkeep hmem hF
+      (a := s[i + 1]'(by omega)) (b := (r.pkB.drop 20)[i + 1]'(by omega))
       (by
         show low .W8 (UnOp.apply (.zext .W8) .W32 ((r.env m (fun _ ↦ 0) 0).load 0 (80 + (i + 1)) 1)) = _
         rw [low8_zext8]
@@ -131,73 +133,73 @@ theorem cmp_chain (hp : Placed code r.k) (hpre : r.Pre) {s : List UInt8} (hs : s
         exact low8_load _ (rest := []) (n := 1) (by rw [Run.env_base0]; exact hrb) rfl))
       fun ⟨m', pc⟩ ⟨hd, hreg, h1, h2⟩ ↦ ?_
     have hF' : r.Frame m' := Frame_of_same r hF hd (hreg .rsp (by simp))
-    by_cases hk : s[i + 1]'(by omega) = (r.pkB.drop 18)[i + 1]'(by omega)
-    · have hpc : pc = r.pc (b83Offset + 3 * (i + 1)) := h1 hk
+    by_cases hk : s[i + 1]'(by omega) = (r.pkB.drop 20)[i + 1]'(by omega)
+    · have hpc : pc = r.pc (b85Offset + 3 * (i + 1)) := h1 hk
       subst hpc
       refine ih (i + 1) (by omega) m' hF' (hd ▸ hs80) (hd ▸ hpk) fun j hj ↦ ?_
       by_cases hji : j = i + 1
       · subst hji
         rw [List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem (by omega), hk]
       · exact hall j (by omega)
-    · have hpc : pc = r.pc b103Offset := h2 hk
+    · have hpc : pc = r.pc b107Offset := h2 hk
       subst hpc
       refine Eventually.mono (fail_return r hp hpre m' hF') fun st' hd' ↦ ?_
-      have : (s == r.pkB.drop 18) = false := by
+      have : (s == r.pkB.drop 20) = false := by
         rw [beq_eq_false_iff_ne]
         intro e
         exact hk (by simp only [e])
       rw [this]
       exact hd'
 
-/-- **The comparison from `b82`**: the last root `s` at `2000`; the machine returns whether it is
+/-- **The comparison from `b84`**: the last root `s` at `9168`; the machine returns whether it is
 `PK.root`. -/
-theorem final_cmp (hp : Placed code r.k) (hpre : r.Pre) {s : List UInt8} (hs : s.length = 18)
-    {m : MachineData} (hF : r.Frame m) (hroot : BytesAt m.dmem (r.off 2000) s)
+theorem final_cmp (hp : Placed code r.k) (hpre : r.Pre) {s : List UInt8} (hs : s.length = 20)
+    {m : MachineData} (hF : r.Frame m) (hroot : BytesAt m.dmem (r.off 9168) s)
     (hpk : BytesAt m.dmem (r.off 40) r.pkB) :
-    Eventually (step1 Host.exe) (r.Done (s == r.pkB.drop 18)) ⟨m, r.pc b82Offset⟩ := by
-  have hR : (r.pkB.drop 18).length = 18 := by simp [r.hpk]
+    Eventually (step1 Host.exe) (r.Done (s == r.pkB.drop 20)) ⟨m, r.pc b84Offset⟩ := by
+  have hR : (r.pkB.drop 20).length = 20 := by simp [r.hpk]
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm₀ := r.match_frame hpre hF (vars := fun _ ↦ 0) (ret := 0) (known := []) (labels := [])
     (bounds := []) (aliases := []) trivial trivial trivial trivial
-  have hk' : b82.IsInfixAt (Host.prog) (r.k + b82Offset) :=
-    b82_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_then hk' run_b82 hwf (fun _ h ↦ nomatch h) hm₀ fun st hm' hpc ↦ ?_
+  have hk' : b84.IsInfixAt (Host.prog) (r.k + b84Offset) :=
+    b84_in_code.trans hp.1 (List.cons_ne_nil _ _)
+  refine exec_then hk' run_b84 hwf (fun _ h ↦ nomatch h) hm₀ fun st hm' hpc ↦ ?_
   have hF' := Run.Frame.of_match r hpre hF hm' hwf rfl (by decide)
   have hs80 : BytesAt st.data.dmem (r.off 80) s :=
-    copy hm' (r := 0) (o := 80) (r' := 0) (o' := 2000) (n := 18) rfl (by decide) (by decide) hs
+    copy hm' (r := 0) (o := 80) (r' := 0) (o' := 9168) (n := 20) rfl (by decide) (by decide) hs
       (by rw [Run.env_base0]; exact hroot)
   have hpk' : BytesAt st.data.dmem (r.off 40) r.pkB :=
     r.bytesAt_kept hpre hm' hwf (by rw [r.hpk]; omega) hpk (by rw [r.hpk]; decide)
-  have hX : low .W8 (Sym.eval (r.env m (fun _ ↦ 0) 0) (.load 0 2000 8)) =
+  have hX : low .W8 (Sym.eval (r.env m (fun _ ↦ 0) 0) (.load 0 9168 8)) =
       BitVec.ofNat 8 (s[0]'(by omega)).toNat :=
     low8_load8 _ (by rw [Run.env_base0]; exact hroot) (by omega)
-  have hY : low .W8 (Sym.eval (r.env m (fun _ ↦ 0) 0) (.load 0 58 1)) =
-      BitVec.ofNat 8 ((r.pkB.drop 18)[0]'(by omega)).toNat :=
+  have hY : low .W8 (Sym.eval (r.env m (fun _ ↦ 0) 0) (.load 0 60 1)) =
+      BitVec.ofNat 8 ((r.pkB.drop 20)[0]'(by omega)).toNat :=
     low8_load _ (rest := []) (n := 1) (by rw [Run.env_base0]; exact bytesAt_root r hpk (k := 0) (by omega)) rfl
   have hc := cmp_not_eval (r.env m (fun _ ↦ 0) 0) hX hY
   simp only [PcOk] at hpc
   rw [hc] at hpc
   obtain ⟨m', pc⟩ := st
   simp only at hpc hF' hs80 hpk'
-  by_cases hk : s[0]'(by omega) = (r.pkB.drop 18)[0]'(by omega)
-  · have hpc' : pc = r.pc b83Offset := by
-      have hc' : decide (s[0]'(by omega) ≠ (r.pkB.drop 18)[0]'(by omega)) = false := by simp [hk]
+  by_cases hk : s[0]'(by omega) = (r.pkB.drop 20)[0]'(by omega)
+  · have hpc' : pc = r.pc b85Offset := by
+      have hc' : decide (s[0]'(by omega) ≠ (r.pkB.drop 20)[0]'(by omega)) = false := by simp [hk]
       rw [hpc]
       simp only [hc', Bool.false_eq_true, ↓reduceIte]
-      show Host.addrOf (r.k + b82Offset + b82.length) = Host.addrOf (r.k + b83Offset)
+      show Host.addrOf (r.k + b84Offset + b84.length) = Host.addrOf (r.k + b85Offset)
       rw [Nat.add_assoc]
       rfl
     subst hpc'
-    refine cmp_chain r hp hpre hs 17 0 rfl m' hF' hs80 hpk' fun j hj ↦ ?_
+    refine cmp_chain r hp hpre hs 19 0 rfl m' hF' hs80 hpk' fun j hj ↦ ?_
     obtain rfl : j = 0 := by omega
     rw [List.getElem?_eq_getElem (by omega), List.getElem?_eq_getElem (by omega), hk]
-  · have hpc' : pc = r.pc b103Offset := by
+  · have hpc' : pc = r.pc b107Offset := by
       rw [hpc]
       simp only [decide_eq_true hk, ↓reduceIte]
-      exact label45 r hp
+      exact label47 r hp
     subst hpc'
     refine Eventually.mono (fail_return r hp hpre m' hF') fun st' hd' ↦ ?_
-    have : (s == r.pkB.drop 18) = false := by
+    have : (s == r.pkB.drop 20) = false := by
       rw [beq_eq_false_iff_ne]
       intro e
       exact hk (by simp only [e])

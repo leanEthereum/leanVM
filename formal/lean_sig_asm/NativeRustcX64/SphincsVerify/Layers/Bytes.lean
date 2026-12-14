@@ -115,14 +115,14 @@ theorem bytesOf_take {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesA
 
 /-- **The digests a callee reads** are the signature's slices. -/
 theorem digestsOfMem_eq {d : DataMem} {p : BitVec 64} {S : List UInt8} {b n : Nat}
-    (hS : b + 18 * n ≤ S.length) (h : BytesAt d p (slice S b (18 * n))) :
-    digestsOfMem d p n = (List.range n).map fun i ↦ slice S (b + 18 * i) 18 := by
+    (hS : b + 20 * n ≤ S.length) (h : BytesAt d p (slice S b (20 * n))) :
+    digestsOfMem d p n = (List.range n).map fun i ↦ slice S (b + 20 * i) 20 := by
   unfold digestsOfMem
   refine List.map_congr_left fun i hi ↦ ?_
   have hi' : i < n := List.mem_range.mp hi
-  have hl : (slice S b (18 * n)).length = 18 * n := length_slice hS
-  have h1 := bytesAt_slice h (18 * i) 18 (by omega)
-  have e : ((slice S b (18 * n)).drop (18 * i)).take 18 = slice S (b + 18 * i) 18 := by
+  have hl : (slice S b (20 * n)).length = 20 * n := length_slice hS
+  have h1 := bytesAt_slice h (20 * i) 20 (by omega)
+  have e : ((slice S b (20 * n)).drop (20 * i)).take 20 = slice S (b + 20 * i) 20 := by
     simp only [slice, List.drop_take, List.take_take, List.drop_drop]
     congr 1
     omega

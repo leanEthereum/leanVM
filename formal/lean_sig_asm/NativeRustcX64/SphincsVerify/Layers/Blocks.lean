@@ -7,7 +7,7 @@ public import NativeRustcX64.SphincsVerify.Epilogue
 /-!
 # Blocks that only test (x86-64)
 
-`tag_block`: `cmpb $1, 2000(%rsp); jnz fail` after `wots_leaf` (the output's tag byte). `cmp_block`: a
+`tag_block`: `cmpb $1, 9168(%rsp); jne fail` after `wots_leaf` (the output's tag byte). `cmp_block`: a
 block of the frame ending in a `cmpb` and a jump to the failure label with no store. Each keeps the
 memory and the registers and goes to the failure label unless its test passes.
 -/
@@ -29,8 +29,8 @@ theorem Frame_of_same (r : Run) [Labels] {m m' : MachineData} (hF : r.Frame m)
   ⟨hsp.trans hF.1, hd ▸ hF.2.1, hd ▸ hF.2.2.1, hd ▸ hF.2.2.2⟩
 
 /-- The test's value: the jump is taken unless the byte is `1`. -/
-theorem tag_eval [Labels] (env : Env) {t : UInt8} (h : env.load 0 2000 1 = BitVec.ofNat 64 t.toNat) :
-    (SBool.cmp .eq .W8 (.load 0 2000 1) (.lit 1)).not.eval env = decide (t ≠ 1) := by
+theorem tag_eval [Labels] (env : Env) {t : UInt8} (h : env.load 0 9168 1 = BitVec.ofNat 64 t.toNat) :
+    (SBool.cmp .eq .W8 (.load 0 9168 1) (.lit 1)).not.eval env = decide (t ≠ 1) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, h, low, Width.bits]
   have ht := t.toNat_lt
   by_cases h1 : t = 1
@@ -85,15 +85,15 @@ theorem bytesAt_get {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt
 
 variable (r : Run) [Host]
 
-/-- **The tag byte's test**: from a state of the frame whose byte at `2000` is `t`, the memory and
+/-- **The tag byte's test**: from a state of the frame whose byte at `9168` is `t`, the memory and
 the registers are kept; the pc is `jn` when `t = 1`, else `jf`. -/
 theorem tag_block (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {jd jn jf : Nat}
     {lab : Label} (hb : ds.IsInfixAt code jd) (hjn : jd + ds.length = jn)
     (hlab : Labels.label lab = r.pc jf) {S' : SState}
-    (hx : exec ds (fS []) = some (S', .cond (SBool.cmp .eq .W8 (.load 0 2000 1) (.lit 1)).not lab))
+    (hx : exec ds (fS []) = some (S', .cond (SBool.cmp .eq .W8 (.load 0 9168 1) (.lit 1)).not lab))
     (hkeep : keepsRegs [.rsp, .rbx, .r12, .r13, .r14, .r15, .rbp] (fS []) S' = true)
     (hmem : S'.mem = []) {m : MachineData} (hF : r.Frame m) {t : UInt8}
-    {rest : List UInt8} (hbyte : BytesAt m.dmem (r.off 2000) (t :: rest)) :
+    {rest : List UInt8} (hbyte : BytesAt m.dmem (r.off 9168) (t :: rest)) :
     Eventually (step1 Host.exe) (fun st ↦ st.data.dmem = m.dmem ∧
       (∀ x ∈ [Reg64.rsp, .rbx, .r12, .r13, .r14, .r15, .rbp], st.data.regs.get64 x = m.regs.get64 x) ∧
       (t = 1 → st.pc = r.pc jn) ∧ (t ≠ 1 → st.pc = r.pc jf)) ⟨m, r.pc jd⟩ := by
@@ -102,11 +102,11 @@ theorem tag_block (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j
   have hm₀ := r.match_frame hpre hF (vars := fun _ ↦ 0) (ret := 0) (known := []) (labels := [])
     (bounds := []) (aliases := []) trivial trivial trivial trivial
   refine exec_then hk' hx hwf (fun _ h ↦ nomatch h) hm₀ fun st hm' hpc ↦ ?_
-  have hb1 : BytesAt m.dmem (r.off 2000) [t] := fun i hi ↦ by
+  have hb1 : BytesAt m.dmem (r.off 9168) [t] := fun i hi ↦ by
     have : i = 0 := by simpa using hi
     subst this
     exact hbyte 0 (by simp)
-  have hload : (r.env m (fun _ ↦ 0) 0).load 0 2000 1 = BitVec.ofNat 64 t.toNat := by
+  have hload : (r.env m (fun _ ↦ 0) 0).load 0 9168 1 = BitVec.ofNat 64 t.toNat := by
     rw [Sym.Env.load_of_bytesAt (n := 1) rfl (by rw [Run.env_base0]; exact hb1), ofBytes_eq_leNat]
     simp [leNat]
   have hc := tag_eval (r.env m (fun _ ↦ 0) 0) hload
