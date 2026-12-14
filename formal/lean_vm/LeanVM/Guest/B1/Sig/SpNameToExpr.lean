@@ -60,6 +60,45 @@ instance : Coded LName where
     | .leaf j => 200000 + j
     | .tmp k => 300000 + k
 
+instance : Coded SphName where
+  code
+    | .bb => 0
+    | .signer => 1
+    | .h k => 10 + k
+    | .rnd j => 30 + j
+    | .junk j => 40 + j
+    | .edge j => 50 + j
+    | .spare r j => 60 + 2 * r + j
+    | .rcj i k => 70 + 3 * i + k
+    | .dg j => 80 + j
+    | .d j => 90 + j
+    | .hx j => 100 + j
+    | .win j => 120 + j
+    | .rcw j k => 130 + 3 * j + k
+    | .fw i => 160 + i
+    | .rcf i k => 200 + 3 * i + k
+    | .rg k => 400 + k
+    | .fsec ch j => 1000 + 100 * ch + j
+    | .fsib ch k => 1000 + 100 * ch + 2 + k
+    | .fq ch k => 1000 + 100 * ch + 22 + k
+    | .fcur ch k => 1000 + 100 * ch + 30 + k
+    | .acc q s => if s < 34 then 1000 + 100 * (s / 2) + 60 + 2 * (s % 2) + q else 4000 + 2 * (s - 34) + q
+    | .rv j => 3000 + j
+    | .rst j => 3100 + j
+    | .signed l j => 3200 + 2 * l + j
+    | .leaf l j => 3300 + 2 * l + j
+    | .sib l k => 3400 + 100 * l + k
+    | .cur l k => 3700 + 100 * l + k
+    | .q k => 4100 + k
+    | .tmp k => 5000 + k
+
+/-- The names `verify_lean_sphincs`'s check starts from (`SphincsLinks.sphPre`): the claim's
+pointer, the window table, the index's parts, the top windows' `q` cells and each FORS tree's `fq`
+cells, which the arms' address cells read before any command names them. -/
+def spPreNames : List SphName :=
+  [.signer, .bb] ++ (List.range 14).map .hx ++ (List.range 21).map .q ++
+    ((List.range 17).flatMap fun ch => (List.range 6).map (.fq ch))
+
 end
 
 public meta section
