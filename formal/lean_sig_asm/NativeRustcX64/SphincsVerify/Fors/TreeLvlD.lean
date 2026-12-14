@@ -18,11 +18,12 @@ open NativeRustcX64.Sphincs.SphincsVerify
 
 @[expose] public section
 
-/-- **At `b69`**: tree `c`'s root at `13688`, the registers reloaded. -/
+/-- **At `b69`**: tree `c`'s root at `13688`, the registers reloaded, R10 the leaf word. -/
 structure AtTail [Labels] (r : Run) (c : Nat) (m : MachineData) : Prop where
   frame : r.Frame m
   keep : Keep0 r c m
   regs : HR r c m
+  r10 : wordBytes (UInt64.ofBitVec (reg m .r10)) = be32 (r.key 0).leaf ++ [0, 0, 0, 0]
   root : BytesAt m.dmem (r.off 13688) (r.forsRoot c)
 
 end
@@ -129,7 +130,7 @@ theorem node_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     hr13, hr14, regIs_reg hm₁ rfl hrbp0⟩
   by_cases h : z + 1 = 10
   · simp only [h, ↓reduceIte] at key
-    refine pc_at key (cont' h _ ⟨hF₁, hK₁, hR, ?_⟩)
+    refine pc_at key (cont' h _ ⟨hF₁, hK₁, hR, hr10, ?_⟩)
     rw [forsRoot_eq r hc16, ← h]
     exact hcur
   · simp only [h, ↓reduceIte] at key

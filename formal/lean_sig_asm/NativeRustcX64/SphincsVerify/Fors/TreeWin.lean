@@ -113,13 +113,13 @@ theorem matchW {m : MachineData} (hF : r.Frame m) {n0 o2 : Nat} {vars : Nat → 
 
 /-- The places a block's writes (`winWrites`) cover are in the stack area off the saved
 registers. -/
-theorem written_areaW (hpre : r.Pre) {m : MachineData} {n0 o2 : Nat} (hn0 : n0 ≤ 17256)
-    (ho2 : o2 + 20 ≤ 17256) {vars : Nat → BitVec 64} {ret : BitVec 64} {S : Sym.SState}
+theorem written_areaW (hpre : r.Pre) {m : MachineData} {n0 o2 : Nat} (hn0 : n0 ≤ 16888)
+    (ho2 : o2 + 20 ≤ 16888) {vars : Nat → BitVec 64} {ret : BitVec 64} {S : Sym.SState}
     (hw : winWrites S n0 = true) :
     ∀ p, Sym.Written (envW r n0 o2 m vars ret) S p →
-      r.StackArea p ∧ ¬InRange (r.off 17256) 48 p := by
+      r.StackArea p ∧ ¬InRange (r.off 16888) 48 p := by
   have hb := r.base_toNat hpre
-  have hs := r.off_toNat hpre (a := 17256) (by decide)
+  have hs := r.off_toNat hpre (a := 16888) (by decide)
   have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
   have h2 := r.off_toNat hpre (a := o2) (by omega)
   rintro p ⟨w, hwm, b, sz, hr, h1, h2'⟩
@@ -148,7 +148,7 @@ theorem rsp_base_of {m' : MachineData} {env : Sym.Env} {S : Sym.SState}
 
 /-- **The invariant after a block with a window**: RSP the base, the writes in the regions. -/
 theorem frame_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n0 o2 : Nat}
-    (hn0 : n0 ≤ 17256) (ho2 : o2 + 20 ≤ 17256) {vars : Nat → BitVec 64} {ret : BitVec 64}
+    (hn0 : n0 ≤ 16888) (ho2 : o2 + 20 ≤ 16888) {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : Sym.SState} (hm : Sym.Match (envW r n0 o2 m vars ret) S m')
     (hwf : (envW r n0 o2 m vars ret).WF) (hsp : S.reg .rsp = some (.ptr 0 0))
     (hw : winWrites S n0 = true) : r.Frame m' :=
@@ -157,7 +157,7 @@ theorem frame_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n0
 
 /-- **At a call after a block with a window**: RSP 8 below the base. -/
 theorem atCall_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n0 o2 : Nat}
-    (hn0 : n0 ≤ 17256) (ho2 : o2 + 20 ≤ 17256) {vars : Nat → BitVec 64} {ret : BitVec 64}
+    (hn0 : n0 ≤ 16888) (ho2 : o2 + 20 ≤ 16888) {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : Sym.SState} (hm : Sym.Match (envW r n0 o2 m vars ret) S m')
     (hwf : (envW r n0 o2 m vars ret).WF) (hsp : S.reg .rsp = some (.ptr 0 (-8)))
     (hw : winWrites S n0 = true) : r.AtCall m' := by
