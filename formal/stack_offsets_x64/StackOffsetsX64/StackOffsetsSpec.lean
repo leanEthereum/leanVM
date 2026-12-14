@@ -10,12 +10,16 @@ offsets and the log size of their total, `log2Ceil`. It specifies `verifier::mul
 The definitions of `bitLength`, `log2Ceil` and `stackOffsets` are the text of the statement's
 (`LeanVM.bitLength` and `LeanVM.log2Ceil` in `formal/Statement/Keccak.lean`, `LeanVM.Protocol.Verifier.stackOffsets`
 in `formal/Statement/Verifier/Layout.lean`), restated because this project requires Kraken alone, not `Statement`.
-`formal/tools/spec-copy-scan.py` checks, in the gate, that the texts are equal, whitespace aside.
+`formal/tools/spec-copy-scan.py` checks, in the gate, that the texts are equal, comments and whitespace aside, and
+that this module holds no other command but its namespace's and the guards.
 
-The `#guard`s below evaluate `stackOffsets` on the inputs of the stub's cases of at most 96 entries
+The first `#guard`s below evaluate `stackOffsets` on the inputs of the stub's cases of at most 96 entries
 (`replay/start-stack-table.S`) and compare it with each case's expected offsets and log size. `replay.sh` runs the
 linked Rust on the same cases and checks its result against the same words, so the guards tie the specification to
-the native runs. `spec-copy-scan.py` also checks that each guard's lists are the stub's words.
+the native runs. The last four evaluate it on small inputs that no stub case covers, with results worked from the
+definition: one block of `2 ^ 1`, two equal blocks placed by index, a larger block placed before an earlier smaller
+one, and three blocks whose total, `3`, is no power of two. `spec-copy-scan.py` also checks that each guard's lists
+are the stub's words or those of the small inputs.
 -/
 
 @[expose] public section
@@ -70,3 +74,7 @@ open StackOffsetsX64.StackOffsetsSpec
     0, 2, 4, 2, 6, 1, 1, 5, 7, 4, 8, 3, 8] == ([2166, 768, 1792, 2144, 2148, 896, 1984, 1408, 2000, 1472, 1536, 1600,
     0, 1824, 2112, 2167, 2168, 1664, 2120, 1856, 2128, 2016, 2032, 2048, 1024, 1888, 2160, 2169, 1152, 1920, 2170,
     2064, 2171, 2152, 2080, 2156, 1728, 2162, 2164, 1952, 1280, 2096, 256, 2136, 512], 12)
+#guard stackOffsets [1] == ([0], 1)
+#guard stackOffsets [0, 0] == ([0, 1], 1)
+#guard stackOffsets [0, 1] == ([2, 0], 2)
+#guard stackOffsets [0, 0, 0] == ([0, 1, 2], 2)

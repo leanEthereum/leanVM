@@ -2,8 +2,11 @@
 # Tests `spec-copy-scan.py` on copies of the files it reads: the files as they are pass, and each planted change to
 # the copy, to the statement or to the stub's case data must fail, for its reason: `<` for `≤` in the copy's
 # `stackOffsets`, another `bitLength` in the statement, an attribute line above the copy's `log2Ceil`, a second
-# `stackOffsets` elsewhere in `Statement/`, a changed expected word in a guard, a guard removed, and a changed log size
-# in a case record.
+# `stackOffsets` elsewhere in `Statement/`, a changed expected word in a guard, a guard removed, a changed log size
+# in a case record, a changed last line of `stackOffsets` after a blank line (the same blank line in the statement
+# alone passes), a line `+ 1` at column 0 after the copy's `log2Ceil`, every one-line guard in a line comment, every
+# guard in a block comment, the statement's `bitLength` kept in a block comment above a changed one, a guard followed by
+# `|| true`, and an added `attribute` command.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 formal=$(dirname "$here")
@@ -75,7 +78,7 @@ grep -qF '`stackOffsets` is declared in' "$work/shadow.out"
 fresh guard_word
 edit 's/== (\[0, 8, 4, 10\], 4)/== ([0, 8, 4, 11], 4)/' "$work/guard_word/$copy"
 expect_status 1 guard_word
-grep -qF 'a guard that is no stub case' "$work/guard_word.out"
+grep -qF 'a guard that is no stub or small case' "$work/guard_word.out"
 
 fresh guard_removed
 edit '/^#guard stackOffsets \[63\]/d' "$work/guard_removed/$copy"
@@ -85,4 +88,58 @@ grep -qF 'no guard for' "$work/guard_removed.out"
 fresh record_log
 edit 's/\.quad input3, 4, expected3, 4/.quad input3, 4, expected3, 5/' "$work/record_log/$stub"
 expect_status 1 record_log
-grep -qF 'a guard that is no stub case' "$work/record_log.out"
+grep -qF 'a guard that is no stub or small case' "$work/record_log.out"
+
+# The blank line alone, in the statement and the copy, changes no definition; the copy's last line changed after it
+# makes `stackOffsets [1]` give `([0], 2)`.
+fresh blank_line
+edit 's/^  (placed\.1, log2Ceil placed\.2)$/\
+&/' "$work/blank_line/$copy"
+edit 's/^  (placed\.1, log2Ceil placed\.2)$/\
+&/' "$work/blank_line/Statement/Verifier/Layout.lean"
+expect_status 0 blank_line
+edit 's/^  (placed\.1, log2Ceil placed\.2)$/  (placed.1, log2Ceil placed.2 + if sizes == [1] then 1 else 0)/' \
+  "$work/blank_line/$copy"
+expect_status 1 blank_line
+grep -qF '`stackOffsets` differs' "$work/blank_line.out"
+
+# Lean reads the line on as `bitLength (value - 1) + 1`: `log2Ceil 5` is 4, not 3.
+fresh column_zero
+edit 's/^def log2Ceil .*$/&\
++ 1/' "$work/column_zero/$copy"
+expect_status 1 column_zero
+grep -qF '`log2Ceil` differs' "$work/column_zero.out"
+
+fresh guard_line_comments
+edit 's/^#guard stackOffsets \[[0-9, ]*\] == .*)$/-- &/' "$work/guard_line_comments/$copy"
+expect_status 1 guard_line_comments
+grep -qF 'no guard for the case of 4 entries [2, 1, 2, 0]' "$work/guard_line_comments.out"
+
+fresh guard_block_comment
+edit 's/^#guard stackOffsets \[\] /\/-\
+&/' "$work/guard_block_comment/$copy"
+printf -- '-/\n' >> "$work/guard_block_comment/$copy"
+expect_status 1 guard_block_comment
+grep -qF 'no guard for the case of 4 entries [2, 1, 2, 0]' "$work/guard_block_comment.out"
+
+fresh definition_commented
+edit 's/^def bitLength .*$/\/-\
+&\
+-\/\
+def bitLength (n : Nat) : Nat := if n = 999 then 0 else if n = 0 then 0 else Nat.log2 n + 1/' \
+  "$work/definition_commented/$copy"
+expect_status 1 definition_commented
+grep -qF '`bitLength` differs' "$work/definition_commented.out"
+
+fresh guard_weakened
+edit 's/^#guard stackOffsets \[63\] == (\[0\], 63)$/& || true/' "$work/guard_weakened/$copy"
+expect_status 1 guard_weakened
+grep -qF 'a command that is no definition, guard or namespace command: #guard stackOffsets [63]' \
+  "$work/guard_weakened.out"
+
+fresh extra_command
+edit 's/^end StackOffsetsX64\.StackOffsetsSpec$/attribute [irreducible] log2Ceil\
+&/' "$work/extra_command/$copy"
+expect_status 1 extra_command
+grep -qF 'a command that is no definition, guard or namespace command: attribute [irreducible] log2Ceil' \
+  "$work/extra_command.out"
