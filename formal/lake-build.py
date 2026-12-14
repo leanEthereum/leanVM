@@ -27,7 +27,9 @@ again, alone; one that crashes (a signal, or another `INTERNAL PANIC` of Lean's 
 recorded time (`HANG_FACTOR`), is run again (`RETRIES`). After the first module that fails nothing more is admitted
 and the run fails (with `--keep-going`, every module that does not import a failed one is still built, so one run
 lists every failure, as when adapting the proofs to a spec change); otherwise `lake build --no-build` must find the targets up to date, and a plain `lake build` of
-them, which replays the warnings, ends the run.
+them, which replays the warnings, ends the run. A module whose peak anonymous memory exceeds `MODULE_CAP`, the
+gate's cap (`formal/AGENTS.md`), fails the run once the build ends; one past `MODULE_WARN`, the generators' window size
+(`lean_vm/scripts/windows.py`), gets a warning.
 
 macOS has neither a systemd scope nor an address-space limit: the budget is the only guard there, and a module's
 anonymous memory is its physical footprint.
@@ -83,6 +85,7 @@ DEFAULT_WALL = 5.0  # an unknown module's time, for the priorities
 # record), doubled at each attempt, is stopped and, like a crashed one, run again, up to `RETRIES` times.
 # CPU time, not wall time, so that a module slowed by a busy machine is left alone.
 HANG_FACTOR, HANG_SLACK, HANG_UNKNOWN, RETRIES = 4.0, 180.0, 1800.0, 2
+MODULE_WARN, MODULE_CAP = 6.5 * GB, 7.5 * GB  # a module's peak anonymous memory
 TABLE = "lake-build.tsv"
 HEADER = "# module\twall s\tcpu s\tpeak rss MB\tpeak anon MB\tinstructions G\n"
 ENV = ("LEAN_SYSROOT", "LAKE_OVERRIDE_LEAN", "LEAN_NUM_THREADS")  # what the run changes for Lake
@@ -875,8 +878,18 @@ def main() -> None:
         log_counter_error(*scheduler.counter_error)
     elif counter is not None and scheduler.done and not scheduler.instructions:
         log("instruction counter probe succeeded but no instructions were recorded")
+    heavy = sorted(((row[3] * MB, m) for m, row in scheduler.measured.items() if row[3] * MB > MODULE_WARN),
+                   reverse=True)
+    for anon, name in heavy:
+        limit, kind = (MODULE_CAP, "error") if anon > MODULE_CAP else (MODULE_WARN, "warning")
+        message = f"{name} peaked at {anon / GB:.1f} GB of anonymous memory, past {limit / GB:.1f} GB"
+        log(message)
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::{kind} title=Lean module memory::{message}", flush=True)
     if scheduler.failed or code:
         sys.exit(f"lake-build: failed: {', '.join(scheduler.failed) or f'lake build exited with {code}'}")
+    if over := [name for anon, name in heavy if anon > MODULE_CAP]:
+        sys.exit(f"lake-build: past the {MODULE_CAP / GB:.1f} GB cap of a module (formal/AGENTS.md): {', '.join(over)}")
     if subprocess.run([*lake, "build", "--no-build", "-q", *opts.targets], cwd=pkg, check=False).returncode:
         sys.exit("lake-build: Lake finds the targets out of date after the run")
     sys.exit(subprocess.run([*lake, "build", *opts.targets], cwd=pkg, check=False).returncode)
