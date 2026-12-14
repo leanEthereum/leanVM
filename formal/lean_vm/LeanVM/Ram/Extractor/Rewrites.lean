@@ -172,7 +172,7 @@ theorem columnKappasLit (logMemory logBytecode : ℕ) (tableLogHeights : List �
     columnKappas logMemory logBytecode tableLogHeights =
       [logMemory, logMemory, logMemory, logMemory, logBytecode,
           tableLogHeights.getD opKeccak 0 + qkeccakSlotBits] ++
-        [(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (128, 5)].flatMap fun p ↦
+        [(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (137, 5)].flatMap fun p ↦
           List.replicate p.1 (tableLogHeights.getD p.2 0) := by
   have e : tables.flatMap (fun t ↦ List.replicate t.width (tableLogHeights.getD t.opcode 0)) =
       (tables.map fun t ↦ (t.width, t.opcode)).flatMap
