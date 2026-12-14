@@ -2237,7 +2237,8 @@ def meetJ (ends : List Pos) : M (Option ℕ) := do
   | c :: rest => return c.find? fun J => rest.all (·.contains J)
 
 /-- After a join: the facts from before, the values named on every path, the cells occupied in
-a branch unknown unless every branch knows one constant there. -/
+a branch unknown unless every branch knows one constant there, and a cell occupied before, its
+value unknown, known where every branch learns one constant of it. -/
 def joinSt (pre : St) (bs : List St) : St :=
   let named := match bs with
     | [] => pre.named
@@ -2249,6 +2250,14 @@ def joinSt (pre : St) (bs : List St) : St :=
     | some k :: rest => if rest.all (· == some k) && !pre.know.contains c then (know.insert c k, unk.insert c) else (know, unk.insert c)
     | _ => (know, unk.insert c)) (pre.know, pre.unk)
   let unk := bs.foldl (fun h b => b.unk.fold (·.insert ·) h) unk
+  -- a cell occupied before, its value unknown, that every branch learns one constant of (a hinted
+  -- value each branch checks): known after the join
+  let learned : Std.HashSet ℕ := bs.foldl (fun h b => b.know.fold (fun h c _ =>
+    if pre.occ.contains c && !pre.know.contains c then h.insert c else h) h) {}
+  let know := learned.fold (fun know c =>
+    match bs.map (·.know.get? c) with
+    | some k :: rest => if rest.all (· == some k) then know.insert c k else know
+    | _ => know) know
   let cnt := bs.foldl (fun c b => maxL c b.cnt) pre.cnt
   let uq := bs.foldl (fun u b => u ||| b.uq) pre.uq
   { pre with named := named, know := know, unk := unk, passed := pre.passed, cnt := cnt, uq := uq }
