@@ -73,9 +73,10 @@ followed it, which may differ where the compiler's sharing emitted nothing; and 
 the expansion (`V.adjacent`), where the compiler also uses cells that its allocator happened to
 place one after another: there the expansion copies them into a fresh run, and a certificate places
 each copy in the cell it copies. A `keccak_row` message word that is no literal `0` is a value, as
-the compiler reads it (`sponge_cells`): a constant one is a constant value, copied into a tail run
-like any other, a copy the certificate places in one cell where the compiler's copy pass (`opt.rs`,
-retarget) moved the constant into the run's cell.
+the compiler reads it (`sponge_cells`); a constant tail word is set into the run's cell the first
+time its constant goes into a tail run, where the compiler copies its pooled cell there and its copy
+pass (`opt.rs`, Retarget) moves the constant into the run's cell, and copied from a constant value
+afterwards, where the run pins that cell and the copy stays (`runConsts`).
 -/
 
 namespace LeanVM.Guest.Expand
@@ -182,6 +183,10 @@ structure St where
   /-- The constants set in this scope, as the compiler pools them (the keys of
   `Scope::const_cells`): which of them are set decides how a shifted pointer is made. -/
   consts : List E := []
+  /-- The constants whose pooled cell a `keccak_row` tail run took (`opt.rs`'s Retarget): the
+  first copy of a constant into a tail run moves the constant into the run's cell, which a run then
+  pins, so a later copy of it stays a copy. -/
+  runConsts : List E := []
   /-- The shifted pointers materialized in this scope, by base (`Scope::mat_cells`). -/
   mats : List (V × List Mat) := []
   /-- The run each `addr` pointer names: the pointer is a name, no value, until materialized. -/
@@ -1980,8 +1985,16 @@ def lowerKeccakRow : Nat → List Expr → M Unit
       state := ← bit "state", two := ← bit "two", place := place }
     let flags ← keccakFlagsOf bits
     let cells : List SpongeCell ← match args.getD 0 default with
-      | .list ws => ws.mapM fun w => do
+      | .list ws => ws.zipIdx.mapM fun (w, i) => do
           if (← tryConstInt w) == some 0 then return SpongeCell.zero
+          -- a constant tail word: the compiler copies its pooled cell into the run, and its copy pass
+          -- (`opt.rs`, Retarget) moves the constant into the run's cell at its first such copy
+          if 4 ≤ i && i < 8 then
+            if let some c ← tryFieldConst w then
+              if !(← get).runConsts.contains c then
+                poolConst c
+                modify fun st => { st with runConsts := c :: st.runConsts }
+                return SpongeCell.const c
           return .cell (← expr n w)
       | e => do
           match ← cellRun n e with
