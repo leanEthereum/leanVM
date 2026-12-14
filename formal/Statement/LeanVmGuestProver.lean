@@ -255,7 +255,7 @@ def sphincsLayer (P : List UInt8) (index layer : Nat) (sig signed : List UInt8) 
   ((digits, keyStream ends.flatten, path),
     Id.run (Sphincs.climb (m := Id) (Sphincs.treeNode keccakF1600 P layer tree) key leaf path))
 
-/-- The top layer's leaf windows, by their first bit and width (`SP_TOP_LO`, `SP_TOP_BITS`). -/
+/-- The top layer's leaf windows, by their first bit and width (`SP_TOP_WINDOWS`, `SP_TOP_HEIGHT`). -/
 def spTopWindows : List (Nat × Nat) := [(0, 7), (7, 7), (14, 6)]
 
 /-- A top window's bits of the top leaf `top`, at their place in it. -/
@@ -267,15 +267,16 @@ def spTopBits (top : Nat) (window : Nat × Nat) : Nat :=
 in the exponent byte `31`, byte `21`'s low `6` bits, byte `22`'s high `7` and byte `26`'s high `3`;
 the streams' edges, the FORS key's then each layer's (`sp_edges`, `keyStream`); the index's parts
 (`sp_index`): the bottom leaf `l₀` and the middle leaf `l₁`, then per top window (`spTopWindows`)
-its bits `v` of the top leaf as their parts of a node's tree (`treeWord (v · 2^5)`) and a key's
-(`treeWord v`) and as `BE_32(v)`'s bytes `1` and `2`, `3`; the windows that spell the index in the
-exponent (`sp_index_windows`); each FORS leaf index's halves in the exponent (`sp_fors_windows`);
-the FORS key's stream (`sp_roots`); per FORS tree its secret (`sp_fors`), its siblings
-(`sp_fors_sibs`) and its leaf index's high half's part of the address words of the leaf and the
-nodes above it (`sp_fors_q`, `indexWord`); per layer, bottom first, the path's siblings
-(`sp_sibs`), the counter's bytes in the exponent (`sp_ctr`), the key's stream (`sp_stream`), its
-codeword's digits in the exponent (`sp_digits`) and every chain's start (`wots_chain`); then the
-upper top windows' parts of the address words below them (`sp_top_q`). -/
+its bits `v` of the top leaf as their parts of the bottom layer's tree (`treeWord (v · 2^5)`), of
+the middle layer's tree (`treeWord v`) and of the top layer's key pair, `BE_32(v)`'s byte `1`, then
+its bytes `2` and `3`; the windows that spell the index in the exponent (`sp_index_windows`); each
+FORS leaf index's halves in the exponent (`sp_fors_windows`); the FORS key's stream (`sp_roots`);
+per FORS tree its secret (`sp_fors`), its siblings (`sp_fors_sibs`) and its leaf index's high half's
+part of the address words of the leaf and the nodes above it (`sp_fors_q`, `indexWord`); per layer,
+bottom first, the path's siblings (`sp_sibs`), the counter's bytes in the exponent (`sp_ctr`), the
+key's stream (`sp_stream`), its codeword's digits in the exponent (`sp_digits`) and every chain's
+start (`wots_chain`); then the upper top windows' parts of the address words below them
+(`sp_top_q`). -/
 def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphincs.Signature) :
     List (String × Entry) :=
   let P := pk.bytes.toList.take Sphincs.valueBytes
