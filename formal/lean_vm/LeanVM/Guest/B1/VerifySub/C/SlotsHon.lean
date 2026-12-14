@@ -94,7 +94,7 @@ theorem vs_slotVals {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildS
     (ha4 : args.getD 4 0 = ptr sqE)
     (h10 : (outs.getD 10 ([], [])).1.getD 1 0 = ptr (ChildSegs.cK S bs) * gen ^ S.xsKk.length)
     (Ch : VsChain S (vsσ rd (vsWo 0 bs ra outs) args))
-    (htarget : vsσ rd (vsWo 0 bs ra outs) args (.n 2101) = S.target) :
+    (htarget : vsσ rd (vsWo 0 bs ra outs) args (.n 2109) = S.target) :
     VsSlotVals S bs sqE (vsσ rd (vsWo 0 bs ra outs) args) := by
   have hl := D.hl
   have hroot : ∀ k < 2, vsσ rd (vsWo 0 bs ra outs) args (.n (vsWv (8 + k))) = [S.x0, S.x1].getD k 0 :=

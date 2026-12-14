@@ -39,7 +39,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
 
-/-- The claims' global columns: the bus's `0 .. 4`, the tables' `6 .. 200` (past `q_keccak`), the
+/-- The claims' global columns: the bus's `0 .. 4`, the tables' `6 .. 209` (past `q_keccak`), the
 public input's `0, 1, 2`. -/
 def claimColOf (j : ℕ) : ℕ :=
   if j < Tables.nBusClaims then j else if j < Tables.nPooled then j + 1 else j - Tables.nPooled
@@ -73,12 +73,12 @@ its sources are `Tables`', a `KECCAK` virtual column's kind is `4`, the bus's cl
 `N_BUS_CLAIMS`, the tables' the rest of the pool, the public input's the last three on the memory's
 columns, and a lane's slot is its column's. -/
 abbrev ClaimFact (j : ℕ) : Prop :=
-  termKind j < 5 ∧ (claimColOf j ∈ (List.range 56).map (114 + ·) ↔ termKind j = 4) ∧
+  termKind j < 5 ∧ (claimColOf j ∈ (List.range 63).map (116 + ·) ↔ termKind j = 4) ∧
     Tables.claimKappaSrc.getD j 0 = claimKappaSrc j ∧ Tables.claimKappaAdj j = claimKappaAdj j ∧
     (termKind j = 0 → j < Tables.nBusClaims ∧ ChainFact j) ∧
     (termKind j = 1 → Tables.nBusClaims ≤ j ∧ j < Tables.nPooled ∧ ChainFact j) ∧
     (termKind j = 2 → Tables.nPooled ≤ j ∧ termCol j < 3 ∧ ChainFact j) ∧
-    (termKind j = 3 → Tables.nBusClaims ≤ j ∧ j < Tables.nPooled ∧ 73 ≤ claimColOf j ∧ claimColOf j < 114 ∧
+    (termKind j = 3 → Tables.nBusClaims ≤ j ∧ j < Tables.nPooled ∧ 73 ≤ claimColOf j ∧ claimColOf j < 116 ∧
       slotOfCol (claimColOf j) = some (termSlot j) ∧ termSlot j < 64 ∧ claimKappaSrc j = 7 ∧
       claimKappaAdj j = 0)
 
@@ -113,7 +113,7 @@ structure ClaimsCtx (rd : Reader) (σ : Val) (layout : Layout) (kappas : List �
   hq : 2 ^ (Tables.committedKappas kappas).getD 5 0 ∣
     (stackOffsets (Tables.committedKappas kappas)).1.getD 5 0
   hK4 : (Tables.committedKappas kappas).getD 5 0 = layout.tableLogHeights.getD opKeccak 0 + 6
-  hlane : ∀ g, 73 ≤ g → g < 114 → kappas.getD g 0 = layout.tableLogHeights.getD opKeccak 0
+  hlane : ∀ g, 73 ≤ g → g < 116 → kappas.getD g 0 = layout.tableLogHeights.getD opKeccak 0
   hmem : ∀ c < 3, (Tables.committedKappas kappas).getD c 0 = layout.logMemory
   hlm : 1 ≤ layout.logMemory
   hmem0 : (layout.placement memory0).variableCount = layout.logMemory

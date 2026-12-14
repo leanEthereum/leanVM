@@ -272,7 +272,7 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   h709 : σ (.n 709) = 1 + σ (.n 704)
   h710 : σ (.n 710) = 1
   hloop : σ (.n 709) ≠ 0 → C fn_idx% «verify_sub_loop0» ([710, 704, 707, 661].map fun i ↦ σ (.n i)) []
-  h713 : σ (.n 713) = σ (.n 703) * gen ^ 108
+  h713 : σ (.n 713) = σ (.n 703) * gen ^ 110
   hkcc : C fn_idx% «keccak_claims» ([698, 713, 711].map fun i ↦ σ (.n i))
     ([714, 715, 716].map fun i ↦ σ (.n i))
   hvkc : C fn_idx% «verify_keccak» ([714, 699, 704, 707, 711, 715, 716, 705, 706, 25].map

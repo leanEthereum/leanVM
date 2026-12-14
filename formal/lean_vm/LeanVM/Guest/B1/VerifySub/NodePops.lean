@@ -104,7 +104,7 @@ theorem vs_pops (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Val
         (([658, 659, 0, 1, 314, 313, 119, 26, 4, 398, 654, 6, 661, 662, 660, 697, 25].map V.n).map σ)
         (((List.range 6).map fun k => V.n (698 + k)).map σ) ∧
       tos.name = vsOpen[i] ∧
-      tos.Valid coreProgram rd (([114, 2102, 2101, 328, 331, 334, 718, 2104, 4].map V.n).map σ)
+      tos.Valid coreProgram rd (([114, 2110, 2109, 328, 331, 334, 718, 2112, 4].map V.n).map σ)
         (((List.range 5).map fun k => V.n ((val% «verify_sub» "sumcheck_target") + k)).map σ) ∧ tcp ∈ kids ∧ tvt ∈ kids ∧ tos ∈ kids ∧
       (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).pops coreProgram rd =
         vsPops rd σ ++ tcp.pops coreProgram rd ++ tvt.pops coreProgram rd ++ tos.pops coreProgram rd := by
