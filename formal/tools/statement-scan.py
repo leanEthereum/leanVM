@@ -3,7 +3,7 @@
 
   python3 -I formal/tools/statement-scan.py [--codeowners PATH] [--list-closure] FORMAL_DIR
 
-Three checks, using a real Lean header parser (skipping `--` and nested `/- ... -/` comments, with
+Four checks, using a real Lean header parser (skipping `--` and nested `/- ... -/` comments, with
 string, raw string and character literals read as code, by `escape-scan.py`'s `strip_comments`):
 
 1. Lake project layering: a project is a directory `FORMAL_DIR/P` or `FORMAL_DIR/G/P` (`G` in `GROUPS`)
@@ -32,7 +32,10 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
    The bodies of `Spec/`, `Security/` and the rest of `Bridge/` hold no `sorry`, `admit` or `axiom`; those
    of every `Statement/` directory and `<Root>/Statement.lean` no `theorem` or `lemma` either.
 
-3. CODEOWNERS coverage (when `--codeowners PATH` is passed): checks that every file of the projects in
+3. Soundness without the honest prover: the import closure of each module of `SOUNDNESS` holds no module of
+   `Spec.Prover.*`, and each has a file.
+
+4. CODEOWNERS coverage (when `--codeowners PATH` is passed): checks that every file of the projects in
    `CODEOWNED` (`formal/Bridge/`: its modules, its lakefile and manifest, the pinned assembly, its hashes and
    its sources) and the root witnesses of their statements (each other project's `<Root>.lean` and
    `<Root>/*.lean` for a root `<Root>/Statement/`) is matched by a rule with at least one owner, each owner
@@ -121,6 +124,8 @@ FORBIDDEN_STMT_BODY_PROJ = re.compile(
 )
 
 BASE_STATEMENT_ROOTS = {"Mathlib", "VCVio", "CompPoly", "Spec", "Init"}
+# The soundness statements, whose import closure holds no honest prover (`Spec.Prover.*`).
+SOUNDNESS = ("Security.LeanVm", "Security.CostMachine", "Security.LeanVmGuest")
 
 
 def projects(formal: str) -> list[str]:
@@ -490,6 +495,23 @@ def scan_with_closure(formal: str) -> tuple[list[str], list[str], list[str]]:
             root_vm = os.path.join(p_dir, "LeanVM.lean")
             if os.path.isfile(root_vm):
                 guarded_paths.add(os.path.abspath(root_vm))
+
+    # 3. The soundness statements import no honest prover, transitively.
+    for root in SOUNDNESS:
+        if root not in mod_index:
+            hits.append(f"{formal}: soundness statement `{root}` has no file")
+            continue
+        queue = [(root, [root])]
+        seen = {root}
+        while queue:
+            module, via = queue.pop(0)
+            path = mod_index[module][0]
+            for line, dep, _is_all in get_imports(path):
+                if dep.startswith("Spec.Prover."):
+                    hits.append(f"{path}:{line}: soundness statement `{root}` imports `{dep}` (via {' -> '.join(via)})")
+                elif dep in mod_index and dep not in seen:
+                    seen.add(dep)
+                    queue.append((dep, via + [dep]))
 
     for tool in ("statement-scan.py", "escape-scan.py", "lakefile-scan.py", "kernel-replay.sh", "KernelReplay.lean"):
         tool_path = os.path.join(formal, "tools", tool)

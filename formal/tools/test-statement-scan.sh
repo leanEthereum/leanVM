@@ -72,6 +72,9 @@ EOF
   echo "module" > "$d/Proofs/elf/Elf/X64/Sym/Run.lean"
   printf 'module\npublic import Std.Data.HashMap\n' > "$d/Spec/LeanSphincs.lean"
   printf 'module\npublic import Spec.LeanSphincs\n' > "$d/Security/LeanSphincs.lean"
+  for m in LeanVm CostMachine LeanVmGuest; do
+    printf 'module\npublic import Spec.LeanSphincs\n' > "$d/Security/$m.lean"
+  done
 }
 
 # Runs `$1` (a scanner) with the remaining arguments; fails unless it exits 1 without a crash and
@@ -148,6 +151,29 @@ make_tree "$TMP/security_axiom"
 printf 'module\npublic import Spec.LeanSphincs\naxiom bad : False\n' > "$TMP/security_axiom/Security/Theorems.lean"
 NAME="Security axiom" EXPECT="Security/Theorems.lean:3: statement module forbids \`axiom\` in body" \
   expect_reject statement-scan.py "$TMP/security_axiom"
+
+# The soundness statements import no honest prover, transitively.
+make_tree "$TMP/sound_prover"
+mkdir -p "$TMP/sound_prover/Spec/Prover"
+printf 'module\npublic import Spec.LeanSphincs\n' > "$TMP/sound_prover/Spec/Prover/Prove.lean"
+printf 'module\npublic import Spec.Prover.Prove\n' > "$TMP/sound_prover/Security/LeanVm.lean"
+NAME="soundness imports the honest prover" \
+  EXPECT="Security/LeanVm.lean:2: soundness statement \`Security.LeanVm\` imports \`Spec.Prover.Prove\`" \
+  expect_reject statement-scan.py "$TMP/sound_prover"
+
+make_tree "$TMP/sound_prover_via"
+mkdir -p "$TMP/sound_prover_via/Spec/Prover"
+printf 'module\npublic import Spec.LeanSphincs\n' > "$TMP/sound_prover_via/Spec/Prover/Run.lean"
+printf 'module\npublic import Spec.Prover.Run\n' > "$TMP/sound_prover_via/Spec/LeanVmGuest.lean"
+printf 'module\npublic import Spec.LeanVmGuest\n' > "$TMP/sound_prover_via/Security/LeanVmGuest.lean"
+NAME="soundness imports the honest prover transitively" \
+  EXPECT="soundness statement \`Security.LeanVmGuest\` imports \`Spec.Prover.Run\` (via Security.LeanVmGuest -> Spec.LeanVmGuest)" \
+  expect_reject statement-scan.py "$TMP/sound_prover_via"
+
+make_tree "$TMP/sound_missing"
+rm "$TMP/sound_missing/Security/CostMachine.lean"
+NAME="a soundness statement has no file" EXPECT="soundness statement \`Security.CostMachine\` has no file" \
+  expect_reject statement-scan.py "$TMP/sound_missing"
 
 # The machine code's statements import `Spec`, not `Security`.
 make_tree "$TMP/asm_security"

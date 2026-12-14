@@ -104,7 +104,7 @@ jobs:
         run: echo "LEAN_NUM_THREADS=12" >> "$GITHUB_ENV"
       - name: Forbid proof escapes and enforce statement/layering boundaries
         run: |
-          python3 -I formal/tools/escape-scan.py formal/Bridge formal/Proofs/elf formal/Proofs/lean_sig_asm
+          python3 -I formal/tools/escape-scan.py formal/Bridge formal/Proofs/elf formal/Proofs/fast formal/Proofs/lean_sig_asm
           python3 -I formal/tools/lakefile-scan.py formal
           python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
       # The Lake build that `sig-asm-proofs.yml` saves from main, which builds these checkers among the rest. A restore
