@@ -20,6 +20,8 @@ on:
         value: ${{ jobs.affected.outputs.lean_vm }}
       sig_asm:
         value: ${{ jobs.affected.outputs.sig_asm }}
+      stack_offsets_x64:
+        value: ${{ jobs.affected.outputs.stack_offsets_x64 }}
       rust:
         value: ${{ jobs.affected.outputs.rust }}
       bench:
@@ -41,6 +43,7 @@ jobs:
       lean_da: ${{ steps.affected.outputs.lean_da }}
       lean_vm: ${{ steps.affected.outputs.lean_vm }}
       sig_asm: ${{ steps.affected.outputs.sig_asm }}
+      stack_offsets_x64: ${{ steps.affected.outputs.stack_offsets_x64 }}
       rust: ${{ steps.affected.outputs.rust }}
       bench: ${{ steps.affected.outputs.bench }}
     steps:

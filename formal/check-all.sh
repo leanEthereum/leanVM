@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Builds and checks the statement package and the seven proof projects as .github/workflows/lean.yml
+# Builds and checks the statement package and the eight proof projects as .github/workflows/lean.yml
 # does, one after another, each in its own directory with its own manifest, then lean_vm against this
 # repository's Rust (`leanvm`). The files derived from the guest are not committed: the first build
 # that reads them writes them (`regen-guest.sh`), so `statement`, `lean_vm`, `leanvm` and `lean` need
 # cargo; `lean_sig_asm` and `lean` need rustup, for the pinned assembly (`lean_sig_asm/rustc/build.sh
 # --check`). `lake build` at the root runs it.
 #
-#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_sphincs] [lean_da] [lean_vm] [elf] [lean_sig_asm] [leanvm]
-#   (default: all nine; `lean` is the first eight, the first six built together first, and `vectors` is `leanvm`)
+#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_sphincs] [lean_da] [lean_vm] [elf] [lean_sig_asm] [stack_offsets_x64] [leanvm]
+#   (default: all ten; `lean` is the first nine, the first six built together first, and `vectors` is `leanvm`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
 # `lake` itself cannot, as it reserves about 1 GB of address space per job: every build runs in
@@ -382,6 +382,25 @@ lean_sig_asm() {
   if wants elf; then replay elf lean_sig_asm; else replay lean_sig_asm; fi
 }
 
+# The proofs of the x86-64 `stack_offsets` fixture over upstream Kraken (`stack_offsets_x64`): its own workspace,
+# with its own Kraken pin, so built, asked for its axioms (every declaration's, and by name those of the results its
+# README presents, so that a deleted or renamed result fails) and replayed through the kernel there. Its encoding
+# replay, which builds its executable, runs before those checks: the body's instruction encodings against GNU binutils.
+stack_offsets_x64() {
+  no_escapes stack_offsets_x64
+  lakefiles
+  build stack_offsets_x64 '(StackOffsetsX64)'
+  step "lakefiles: again, with the packages the build fetched"
+  python3 -I tools/lakefile-scan.py . \
+    || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
+  step "stack_offsets_x64: the encodings (replay-body.sh)"
+  stack_offsets_x64/replay/replay-body.sh || fail "stack_offsets_x64: replay-body.sh"
+  axioms stack_offsets_x64 "StackOffsetsX64 $(modules_in stack_offsets_x64 '^$' StackOffsetsX64)" 'StackOffsetsX64.*' \
+    StackOffsetsX64.Body.bodyTextAt StackOffsetsX64.Body.bodyStep StackOffsetsX64.Body.bodyBranchTargets \
+    StackOffsetsX64.Body.bodyCallTargets StackOffsetsX64.Body.bodyBsrNonzero StackOffsetsX64.Body.bodyBsrZero
+  replay stack_offsets_x64
+}
+
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
 EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run test-runs)
 RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run)
@@ -531,16 +550,16 @@ prover_diff() {
   rm -rf "$pd"
 }
 
-# `lean`: the eight Lean projects; `vectors`: the checks against leanVM's Rust.
+# `lean`: the nine Lean projects; `vectors`: the checks against leanVM's Rust.
 projects=()
 for p in "$@"; do
   case $p in
-    lean) projects+=(together statement common lean_xmss lean_sphincs lean_da lean_vm elf lean_sig_asm) ;;
+    lean) projects+=(together statement common lean_xmss lean_sphincs lean_da lean_vm elf lean_sig_asm stack_offsets_x64) ;;
     vectors) projects+=(leanvm) ;;
     *) projects+=("$p") ;;
   esac
 done
-[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_xmss lean_sphincs lean_da lean_vm elf lean_sig_asm leanvm)
+[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_xmss lean_sphincs lean_da lean_vm elf lean_sig_asm stack_offsets_x64 leanvm)
 # what the early build takes the early part of: the lean_vm builds and executables to come
 for p in "${projects[@]}"; do
   case $p in
@@ -551,7 +570,7 @@ for p in "${projects[@]}"; do
 done
 for p in "${projects[@]}"; do
   case $p in
-    together | statement | common | lean_xmss | lean_sphincs | lean_da | lean_vm | elf | lean_sig_asm | leanvm) "$p" ;;
+    together | statement | common | lean_xmss | lean_sphincs | lean_da | lean_vm | elf | lean_sig_asm | stack_offsets_x64 | leanvm) "$p" ;;
     *) fail "unknown project $p" ;;
   esac
 done

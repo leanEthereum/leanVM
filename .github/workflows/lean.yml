@@ -36,7 +36,8 @@ env:
   COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
   # Nightly and manual runs replay every module of each project through the kernel (`formal/tools/kernel-replay.sh`), in
   # the project's own job: a declaration that the build added without the kernel fails there, though `#print axioms`
-  # lists no axiom for it. Pull requests and pushes to `main` skip it.
+  # lists no axiom for it. Pull requests and pushes to `main` skip it, except `stack_offsets_x64`'s job, which replays
+  # its project whenever it runs.
   KERNEL_REPLAY: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
 jobs:
@@ -90,9 +91,9 @@ jobs:
           python3 -I formal/tools/escape-scan.py formal/Statement
       # No lakefile sets an option that skips the kernel (`debug.skipKernelTC`, any `debug.` option) or
       # loads native code, read as TOML so that no escape hides one, no lakefile is Lean, the statement
-      # requires no package, and each proof project builds against `Statement/` alone: by its lakefile,
-      # by the manifest Lake materializes it from, and by no module of its own named as the statement's
-      # (`lakefile-scan.py`).
+      # requires no package, and a proof project that requires a statement builds against `Statement/`
+      # alone: by its lakefile, by the manifest Lake materializes it from, and by no module of its own
+      # named as the statement's (`lakefile-scan.py`).
       - name: Forbid kernel-skipping options in the lakefiles, the statement's requirements, and a shadow statement
         run: |
           bash formal/tools/test-lakefile-scan.sh
@@ -465,10 +466,23 @@ jobs:
       run: ${{ needs.changes.outputs.sig_asm != 'false' }}
       replay: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
+  # The proofs of the x86-64 `stack_offsets` fixture over upstream Kraken (`formal/stack_offsets_x64`), in their own
+  # workflow: their build, the scans, the encoding replays, the axiom footprint and the kernel replay. None of these
+  # links or runs a native image. The job id names the required check, skipped as
+  # `lean-sig-asm-formalization` is.
+  lean-stack-offsets-x64-formalization:
+    needs: changes
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/stack-offsets-x64-proofs.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+      run: ${{ needs.changes.outputs.stack_offsets_x64 != 'false' }}
+
   # A failed nightly run opens an issue, or comments on the open one.
   nightly-failure:
     needs: [ changes, lean-scans, statement, common, lean-xmss-formalization, lean-sphincs-formalization,
-             lean-da-formalization, lean-vm-formalization, lean-sig-asm-formalization ]
+             lean-da-formalization, lean-vm-formalization, lean-sig-asm-formalization,
+             lean-stack-offsets-x64-formalization ]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:

@@ -1,0 +1,23 @@
+name = "stack_offsets_x64"
+version = "0.1.0"
+defaultTargets = ["StackOffsetsX64"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "Kraken"
+git = "https://github.com/AeneasVerif/kraken"
+rev = "a5c26c42d5f6e08c8f99493544e09736f1017c5d"
+
+[[lean_lib]]
+name = "StackOffsetsX64"
+globs = ["StackOffsetsX64", "StackOffsetsX64.+"]
+
+[[lean_exe]]
+name = "body-encoding"
+root = "BodyEncodingReplay"
+srcDir = "cli"
+supportInterpreter = true

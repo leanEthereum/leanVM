@@ -38,7 +38,8 @@ after it before it counts nesting (`/-/- x -/` is one comment). String, raw stri
 literals and `«»` names are kept as code. A lexer that Lean's tokens desynchronize can hide these
 words (`s!"{"/-"}"` opens a comment it does not see the end of); `axiom-footprint.sh`, which
 `check-all.sh` and the CI run, still reports a declaration that depends on one: every declaration of
-`elf` and `lean_sig_asm` (`ROOT.*` arguments), and the other projects' end theorems.
+`elf`, `lean_sig_asm` and `stack_offsets_x64` (`ROOT.*` arguments), and the other projects' end
+theorems.
 
 Directories named `.lake` (Lake's fetched packages and build outputs) are not searched, and symbolic
 links to directories are not followed, but Lake builds a module through either like any other

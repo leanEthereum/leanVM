@@ -8,11 +8,13 @@ import unittest
 import unittest.mock
 
 import affected
-from affected import ALL, LEAN, NONE, RUST, SCANS
+from affected import ALL, LEAN, NONE, RUST, SCANS, STATEMENT_SCANS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEPENDENTS = affected.dependents(ROOT)
 READERS = RUST | {"statement", "lean_vm"}
+# The Lean jobs whose projects require the statement: all but `stack_offsets_x64`, which requires Kraken alone.
+STATEMENT_USERS = LEAN - {"stack_offsets_x64"}
 
 
 def select(*paths):
@@ -23,7 +25,7 @@ def select(*paths):
 class LeanTests(unittest.TestCase):
     def test_a_project_selects_the_projects_that_require_it(self):
         cases = {
-            "formal/Statement/Theorems.lean": LEAN,
+            "formal/Statement/Theorems.lean": STATEMENT_USERS,
             "formal/common/Common.lean": {"common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm"},
             "formal/lean_xmss/XmssSecurity.lean": {"lean_xmss", "lean_vm"},
             "formal/lean_sphincs/Sphincs.lean": {"lean_sphincs", "lean_vm"},
@@ -31,6 +33,8 @@ class LeanTests(unittest.TestCase):
             "formal/lean_vm/LeanVM/Cli/GuestCase.lean": {"lean_vm"},
             "formal/elf/Elf.lean": {"sig_asm"},
             "formal/lean_sig_asm/rustc/build.sh": {"sig_asm"},
+            "formal/stack_offsets_x64/StackOffsetsX64/Body.lean": {"stack_offsets_x64"},
+            "formal/stack_offsets_x64/replay/replay.sh": {"stack_offsets_x64"},
         }
         for path, groups in cases.items():
             self.assertEqual(select(path), groups, path)
@@ -43,11 +47,38 @@ class LeanTests(unittest.TestCase):
     def test_a_lakefile_or_a_statement_file_selects_the_scans(self):
         self.assertEqual(select("formal/lean_xmss/lakefile.toml"), {"lean_xmss", "lean_vm"} | SCANS)
         self.assertEqual(select("formal/lean_da/lake-manifest.json"), {"lean_da", "lean_vm"} | SCANS)
-        self.assertEqual(select("formal/lean_vm/LeanVM/Arithmetization/Statement.lean"), {"lean_vm"} | SCANS)
+        self.assertEqual(select("formal/lean_vm/LeanVM/Arithmetization/Statement.lean"), {"lean_vm"} | STATEMENT_SCANS)
         self.assertEqual(select("formal/lean_vm/lakefile.lean"), {"lean_vm"} | SCANS)
+        self.assertEqual(select(".github/CODEOWNERS"), STATEMENT_SCANS)
+
+    def test_the_kraken_pin_selects_stack_offsets_x64_and_the_lakefile_scans(self):
+        for name in ("lakefile.toml", "lake-manifest.json", "lean-toolchain"):
+            path = "formal/stack_offsets_x64/" + name
+            self.assertEqual(select(path), {"stack_offsets_x64"} | SCANS, path)
+        # It runs no statement scan, so the statements and their owners do not select it.
+        for path in (".github/CODEOWNERS", "formal/lean_vm/LeanVM/Arithmetization/Statement.lean",
+                     "formal/Statement/Theorems.lean"):
+            self.assertNotIn("stack_offsets_x64", select(path), path)
+
+    def test_the_scans_are_the_gated_jobs_that_run_them(self):
+        # A job of a workflow that `lean.yml` calls takes its caller's groups; a job that reads no group runs on every
+        # run and selects nothing.
+        def readers(scanner):
+            groups = set()
+            for name, called in DEPENDENTS["github"].items():
+                if not name.startswith("workflows/"):
+                    continue
+                with open(os.path.join(ROOT, ".github", name), encoding="utf-8") as f:
+                    head, _, body = affected.uncommented(f.read()).partition("\njobs:\n")
+                for job in affected.JOB.split(body)[1:]:
+                    if scanner in job:
+                        groups |= set(affected.OUTPUT.findall(job)) or (called if "workflow_call" in head else set())
+            return groups
+        self.assertEqual(readers("formal/tools/lakefile-scan.py"), SCANS)
+        self.assertEqual(readers("formal/tools/statement-scan.py"), STATEMENT_SCANS)
 
     def test_the_rust_reads_these_lean_files(self):
-        self.assertEqual(select("formal/Statement/LeanVmVerifier.lean"), LEAN | RUST)
+        self.assertEqual(select("formal/Statement/LeanVmVerifier.lean"), STATEMENT_USERS | RUST)
         self.assertEqual(select("formal/lean_vm/scripts/guest-export/src/main.rs"), {"lean_vm", "statement"})
 
     def test_every_lean_file_that_the_rust_names_selects_rust(self):
@@ -96,6 +127,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_what_a_job_calls_selects_that_job(self):
         self.assertEqual(select(".github/workflows/sig-asm-proofs.yml"), {"sig_asm"})
+        self.assertEqual(select(".github/workflows/stack-offsets-x64-proofs.yml"), {"stack_offsets_x64"})
         self.assertEqual(select(".github/actions/proved-assembly/action.yml"), {"sig_asm"})
         self.assertEqual(select(".github/scripts/sde-host.py"), {"rust"})
 
