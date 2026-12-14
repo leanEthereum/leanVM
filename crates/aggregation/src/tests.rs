@@ -228,7 +228,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (9, "0c03db6861c5f213d953025cfe1973f678550156c95b65eb1b0638e2eaa43f60"),
+        (9, "74056308d0e22ebe647722d40a3086fcb7408842d5bbec463ea2426ad42f30cd"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -645,9 +645,10 @@ fn forge_claim_hint(scheme: &'static str, stream: &'static str, k: usize, value:
 
 /// A raw signature's hinted claim values and `R`'s last four bytes are bounded where the guest reads them, before any
 /// of the signature's hashes: a value past its width fails the guest's run where it bounds that value. `P`'s words, the
-/// root's last bytes and `R`'s last bytes are each below `2^32`, a value past it declared as the claim the guest writes
-/// from it; and every value is in `K`, one outside it beside the claim's own cells, as a claim cell outside `K` fails
-/// the list's hash.
+/// root's last bytes and `R`'s last bytes are each below `2^32`, so in `K`, as a value slot's second cell: a value past
+/// `2^32` declared as the claim the guest writes from it, or outside `K` beside the claim's own cells. Every other value
+/// is in `K` (`assert_in_k`), one outside it beside the claim's own cells, as a claim cell outside `K` fails the list's
+/// hash.
 #[test]
 fn forged_claim_cells_are_rejected() {
     let (lean_xmss, lean_sphincs) = (
@@ -669,17 +670,17 @@ fn forged_claim_cells_are_rejected() {
         });
         run(honest).expect("the claim's own cells");
         let words = (0..6).map(|k| (claim, k, 32, true));
-        let limbs = (0..CLAIM_HINT).map(|k| (claim, k, 64, false));
-        let cases = words.chain(limbs).chain([(rand, 1, 32, true), (rand, 1, 64, false)]);
+        let limbs = (0..CLAIM_HINT).map(|k| (claim, k, 64, k < 6));
+        let cases = words.chain(limbs).chain([(rand, 1, 32, true), (rand, 1, 64, true)]);
         for (stream, k, b, ranged) in cases {
             let forgery = Box::new(move |hints: &mut Hints| {
                 let value = hints.entry_mut(stream, 0)[k] + bit(b);
-                forge_claim_hint(scheme, stream, k, value, ranged)(hints)
+                forge_claim_hint(scheme, stream, k, value, b == 32)(hints)
             });
             let refused = refusal(run(forgery), "a claim value past its width");
             let at = refused_source(&refused);
             let expected = match ranged {
-                true => at.0 == "range_row" && at.1.starts_with("keccak_row("),
+                true => [function, "range_row"].contains(&at.0) && at.1.starts_with("keccak_row("),
                 false => at.0 == function && at.1.starts_with("assert_in_k(h["),
             };
             assert!(expected, "{stream} {k}, bit {b}: {refused}");

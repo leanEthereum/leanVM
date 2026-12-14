@@ -4038,12 +4038,12 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
 
 
 @inline
-def range_row(u32a, u32b, u16, u48):
-    # One KECCAK row whose reads bound four values in K, its output unused: the second cells' low limbs of the two value
-    # slots it reads below 2^32, its message cell 2's high limb below 2^16, and its message cell 5's low limb zero at the
-    # two bytes the second slot gives, so x^16 times a value below 2^48.
+def range_row(a, ka: Const, b, kb: Const, c2):
+    # One KECCAK row whose reads bound values, its output unused. A value slot's bytes 20 to 32 are zero, so the second
+    # cell of each slot, a[ka + 1] and b[kb + 1], read in place, is (v, 0, 0) for a v below 2^32: in K, with no
+    # assert_in_k. Message cell 2 is zero from byte 42, so c2 = Y_TOWER u for u in K is u below 2^16.
     spare = StackBuf(2)
-    keccak_row([0, 0, Y_TOWER * u16, 0, 0, GEN ** 16 * u48, 0, 0, 0], spare, x0=[0, u32a], x1=[0, u32b], val=1, place=0)
+    keccak_row([0, 0, c2, 0, 0, 0, 0, 0, 0], spare, x0=a[ka:ka + 2], x1=b[kb:kb + 2], val=1, place=0)
     return
 
 
@@ -4255,14 +4255,16 @@ def verify_lean_xmss(signer, tabs):
     # The one-time key's stream's last cell: its low limb and the last value's last two bytes, before the padding.
     edge = StackBuf(2)
     hint_witness(edge, "lx_stream_edge")
-    for k in unroll(0, CLAIM_HINT // 2):
+    # The hint's 32-bit words h[0..6] and rnd[1], each the second cell of a slot (`range_row`); the rest in K.
+    for k in unroll(3, CLAIM_HINT // 2):
         assert_in_k(h[2 * k], h[2 * k + 1])
-    assert_in_k(h[CLAIM_HINT - 1], rnd[1])
-    assert_in_k(edge[0], edge[1])
-    range_row(h[0], h[1], edge[1], 0)
-    range_row(h[2], h[3], 0, 0)
-    range_row(h[4], h[5], 0, 0)
-    range_row(rnd[1], 0, 0, 0)
+    assert_in_k(h[CLAIM_HINT - 1], edge[0])
+    assert_in_k(edge[1], edge[1])
+    first = [0, h[0]]
+    range_row(h, 0, h, 1, Y_TOWER * edge[1])
+    range_row(h, 2, h, 3, 0)
+    range_row(h, 4, first, 0, 0)
+    range_row(rnd, 0, rnd, 0, 0)
 
     his = StackBuf(LX_WINDOWS)
     hint_witness(his, "lx_index")
@@ -4570,17 +4572,21 @@ def verify_lean_sphincs(signer, tabs):
     # low limb and the last value's last two bytes.
     edges = StackBuf(8)
     hint_witness(edges, "sp_edges")
-    for k in unroll(0, CLAIM_HINT // 2):
+    # The hint's 32-bit words h[0..6], rnd[1] and junk[0], each the second cell of a slot (`range_row`); the rest in K.
+    for k in unroll(3, CLAIM_HINT // 2):
         assert_in_k(h[2 * k], h[2 * k + 1])
-    assert_in_k(h[CLAIM_HINT - 1], rnd[1])
-    assert_in_k(junk[0], edges[0])
+    assert_in_k(h[CLAIM_HINT - 1], edges[0])
     for k in unroll(0, 3):
         assert_in_k(edges[2 * k + 1], edges[2 * k + 2])
     assert_in_k(edges[7], edges[7])
-    range_row(h[0], h[1], edges[3], edges[1])
-    range_row(h[2], h[3], edges[5], 0)
-    range_row(h[4], h[5], edges[7], 0)
-    range_row(rnd[1], junk[0], 0, 0)
+    first = [0, h[0]]
+    lone = [0, junk[0]]
+    # `range_row`, its message cell 5 also zero below byte 82: x^16 edges[1] for edges[1] in K is edges[1] below 2^48.
+    spare = StackBuf(2)
+    keccak_row([0, 0, Y_TOWER * edges[3], 0, 0, GEN ** 16 * edges[1], 0, 0, 0], spare, x0=h[0:2], x1=h[1:3], val=1, place=0)
+    range_row(h, 2, h, 3, Y_TOWER * edges[5])
+    range_row(h, 4, first, 0, Y_TOWER * edges[7])
+    range_row(rnd, 0, lone, 0, 0)
     assert log(junk[1]) < 256
     assert log(junk[2]) < 64
     assert log(junk[3]) < 128
