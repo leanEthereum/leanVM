@@ -21,7 +21,7 @@ set_option linter.unusedSectionVars false
 
 /-- The environment of the prologue: the frame, the leaf and the key. -/
 abbrev env0 (m0 : MachineData) : Env :=
-  Env.ofMachine m0 [(fAt m0, 624), (m0.regs.X3.toBitVec, 18), (m0.regs.X2.toBitVec, 24)]
+  Env.ofMachine m0 [(fAt m0, 624), (m0.regs.X3.toBitVec, 20), (m0.regs.X2.toBitVec, 24)]
 
 section
 variable [Host] {k : Nat}
@@ -37,8 +37,8 @@ theorem leNat_lt_two32 (bs : List UInt8) (h : bs.length = 4) : leNat bs < 2 ^ 32
 theorem b0_stage {m0 : MachineData} (hp : Placed code k) (hg : Geo m0) (hpre : TreeFoldPre m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b0Offset)) (hdat : st.data = m0) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + b1Offset) ∧
-      Ctx m0 st'.data (m0.regs.X4.toBitVec + BitVec.ofNat 64 (18 * 0)) (BitVec.ofNat 64 0) ∧
-      BytesAt st'.data.dmem (fAt m0 + BitVec.ofNat 64 16) (bytesOf m0.dmem m0.regs.X3.toBitVec 18))
+      Ctx m0 st'.data (m0.regs.X4.toBitVec + BitVec.ofNat 64 (20 * 0)) (BitVec.ofNat 64 0) ∧
+      BytesAt st'.data.dmem (fAt m0 + BitVec.ofNat 64 16) (bytesOf m0.dmem m0.regs.X3.toBitVec 20))
       st := by
   obtain ⟨-, -, hst, -, -, -, -, -, hmk, -, hml, -, -⟩ := hpre
   have hf := fAt_toNat hg
@@ -54,7 +54,7 @@ theorem b0_stage {m0 : MachineData} (hp : Placed code k) (hg : Geo m0) (hpre : T
   have hwf : (env0 m0).WF :=
     Env.wf_of ⟨⟨hmapF, by show _ + 624 ≤ _; rw [hf]; omega⟩, ⟨hml, hg.lw⟩, ⟨hmk, hg.kw⟩, trivial⟩
       (pairwise3 (R := fun e e' : BitVec 64 × Nat => Apart e.1 e.2 e'.1 e'.2)
-        (by show Apart (fAt m0) 624 m0.regs.X3.toBitVec 18; unfold Apart; rw [hf]; omega)
+        (by show Apart (fAt m0) 624 m0.regs.X3.toBitVec 20; unfold Apart; rw [hf]; omega)
         (by show Apart (fAt m0) 624 m0.regs.X2.toBitVec 24; unfold Apart; rw [hf]; omega) hlk)
   have hbF : (env0 m0).base 0 = fAt m0 := Env.base_ofMachine _ _ _ rfl
   have hbL : (env0 m0).base 1 = m0.regs.X3.toBitVec := Env.base_ofMachine _ _ _ rfl
@@ -95,7 +95,7 @@ theorem b0_stage {m0 : MachineData} (hp : Placed code k) (hg : Geo m0) (hpre : T
     rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt (leNat_lt_two32 _ (length_bytesOf ..))]
     rfl
   have htree : (env0 m0).load 2 8 8 = (keyOf m0).tree.toBitVec := hld 8 8 (by omega)
-  have hc : Ctx m0 st1.data (m0.regs.X4.toBitVec + BitVec.ofNat 64 (18 * 0)) (BitVec.ofNat 64 0) :=
+  have hc : Ctx m0 st1.data (m0.regs.X4.toBitVec + BitVec.ofNat 64 (20 * 0)) (BitVec.ofNat 64 0) :=
     { fr := ⟨fun p hp => hm1.get?_mem0 hwf fun hw => hp (by
           have := written_frame hS hw
           unfold Chg
@@ -124,16 +124,16 @@ theorem b0_stage {m0 : MachineData} (hp : Placed code k) (hg : Geo m0) (hpre : T
   have p2 := hm1.bytesAt_write hb0r (by omega) f2
   have p3 := hm1.bytesAt_write hb0r (by omega) f3
   simp only [Sym.eval] at p1 p2 p3
-  have hll := length_bytesOf m0.dmem m0.regs.X3.toBitVec 18
+  have hll := length_bytesOf m0.dmem m0.regs.X3.toBitVec 20
   obtain ⟨l0, l8, l16⟩ := bytesAt_parts hll (bytesAt_bytesOf hml)
   have e0 : (List.range 8).map (byteOf ((env0 m0).load 1 0 8)) =
-      (bytesOf m0.dmem m0.regs.X3.toBitVec 18).take 8 :=
+      (bytesOf m0.dmem m0.regs.X3.toBitVec 20).take 8 :=
     bytes_load (by omega) (by simp; omega) (by rw [hbL]; simpa using l0)
   have e8 : (List.range 8).map (byteOf ((env0 m0).load 1 8 8)) =
-      ((bytesOf m0.dmem m0.regs.X3.toBitVec 18).drop 8).take 8 :=
+      ((bytesOf m0.dmem m0.regs.X3.toBitVec 20).drop 8).take 8 :=
     bytes_load (by omega) (by simp; omega) (by rw [hbL]; exact l8)
-  have e16 : (List.range 2).map (byteOf ((env0 m0).load 1 16 2)) =
-      (bytesOf m0.dmem m0.regs.X3.toBitVec 18).drop 16 :=
+  have e16 : (List.range 4).map (byteOf ((env0 m0).load 1 16 4)) =
+      (bytesOf m0.dmem m0.regs.X3.toBitVec 20).drop 16 :=
     bytes_load (by omega) (by simp; omega) (by rw [hbL]; exact l16)
   rw [e0] at p1
   rw [e8] at p2

@@ -40,25 +40,25 @@ variable [Labels]
 /-- `TreeFoldPre`'s addresses as numbers. -/
 structure Geo (m : MachineData) : Prop where
   n1 : 1 ≤ m.regs.X5.toNat
-  nLe : m.regs.X5.toNat ≤ 18
+  nLe : m.regs.X5.toNat ≤ 20
   s : 1200 ≤ sp0 m
   al : sp0 m % 16 = 0
   rcw : rcAddr.toNat + 192 ≤ 2 ^ 64
   rcs : OutStack m rcAddr 192
-  ow : m.regs.X0.toBitVec.toNat + 18 ≤ 2 ^ 64
-  sw : m.regs.X1.toBitVec.toNat + 18 ≤ 2 ^ 64
+  ow : m.regs.X0.toBitVec.toNat + 20 ≤ 2 ^ 64
+  sw : m.regs.X1.toBitVec.toNat + 20 ≤ 2 ^ 64
   kw : m.regs.X2.toBitVec.toNat + 24 ≤ 2 ^ 64
-  lw : m.regs.X3.toBitVec.toNat + 18 ≤ 2 ^ 64
-  pw : m.regs.X4.toBitVec.toNat + 18 * m.regs.X5.toNat ≤ 2 ^ 64
-  oo : OutStack m m.regs.X0.toBitVec 18
-  so : OutStack m m.regs.X1.toBitVec 18
+  lw : m.regs.X3.toBitVec.toNat + 20 ≤ 2 ^ 64
+  pw : m.regs.X4.toBitVec.toNat + 20 * m.regs.X5.toNat ≤ 2 ^ 64
+  oo : OutStack m m.regs.X0.toBitVec 20
+  so : OutStack m m.regs.X1.toBitVec 20
   ko : OutStack m m.regs.X2.toBitVec 24
-  lo : OutStack m m.regs.X3.toBitVec 18
-  po : OutStack m m.regs.X4.toBitVec (18 * m.regs.X5.toNat)
-  os : Apart m.regs.X0.toBitVec 18 m.regs.X1.toBitVec 18
-  ok : Apart m.regs.X0.toBitVec 18 m.regs.X2.toBitVec 24
-  op : Apart m.regs.X0.toBitVec 18 m.regs.X4.toBitVec (18 * m.regs.X5.toNat)
-  lk : Apart m.regs.X3.toBitVec 18 m.regs.X2.toBitVec 24
+  lo : OutStack m m.regs.X3.toBitVec 20
+  po : OutStack m m.regs.X4.toBitVec (20 * m.regs.X5.toNat)
+  os : Apart m.regs.X0.toBitVec 20 m.regs.X1.toBitVec 20
+  ok : Apart m.regs.X0.toBitVec 20 m.regs.X2.toBitVec 24
+  op : Apart m.regs.X0.toBitVec 20 m.regs.X4.toBitVec (20 * m.regs.X5.toNat)
+  lk : Apart m.regs.X3.toBitVec 20 m.regs.X2.toBitVec 24
 
 theorem toNat_sub_ofNat'' {a : BitVec 64} {j : Nat} (h : j ≤ a.toNat) :
     (a - BitVec.ofNat 64 j).toNat = a.toNat - j := by
