@@ -565,10 +565,9 @@ theorem keccakWrites_all (hp : f.place = none) (hw : f.written = 13)
   · rintro ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ c _
     fin_cases c <;> assumption
 
-/-- **A placed write**: the output's value at byte `2c` of the two cells. -/
+/-- **A placed write**: the output's value at byte `2c` of its cells, each with a zero limb `2`. -/
 theorem keccakWrites_placed {c : Fin 8} (hp : f.place = some c) :
-    KeccakWrites f O outs ↔ (outs.getD 0 0).limb 2 = 0 ∧ (outs.getD 1 0).limb 2 = 0 ∧
-      placedBytes c (outs.getD 0 0) (outs.getD 1 0) = outputValue O := by
+    KeccakWrites f O outs ↔ (∀ x ∈ outs, x.limb 2 = 0) ∧ placedBytes c outs = outputValue O := by
   rw [KeccakWrites, hp]
 
 end Keccak

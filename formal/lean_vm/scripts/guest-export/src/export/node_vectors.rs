@@ -53,7 +53,7 @@ fn byte_vector(bytes: &[u8]) -> String {
 }
 
 /// A claim: its key's bytes, then its message's.
-fn claim(pk: &[u8; 36], message: &[u8; 36]) -> String {
+fn claim(pk: &[u8; 40], message: &[u8; 40]) -> String {
     format!("(⟨{}⟩, ⟨{}⟩)", byte_vector(pk), byte_vector(message))
 }
 
@@ -68,8 +68,8 @@ pub fn file() -> File {
     let kbcv = bytecode_vars();
 
     // Claims as raw keys: the root and parameter halves the lists hash.
-    let xmss: Vec<([u8; 36], [u8; 36])> = (0..3).map(|_| (bytes(&mut rng), bytes(&mut rng))).collect();
-    let sphincs: Vec<([u8; 36], [u8; 36])> = (0..2).map(|_| (bytes(&mut rng), bytes(&mut rng))).collect();
+    let xmss: Vec<([u8; 40], [u8; 40])> = (0..3).map(|_| (bytes(&mut rng), bytes(&mut rng))).collect();
+    let sphincs: Vec<([u8; 40], [u8; 40])> = (0..2).map(|_| (bytes(&mut rng), bytes(&mut rng))).collect();
     let xmss_typed: Vec<LeanXmssClaim> = xmss
         .iter()
         .map(|(pk, m)| {
@@ -88,9 +88,9 @@ pub fn file() -> File {
         .collect();
     let xmss_digest = claim_list_digest(xmss_typed.iter().map(lean_xmss_claim_cells));
     let sphincs_digest = claim_list_digest(sphincs_typed.iter().map(lean_sphincs_claim_cells));
-    // The first claim's cells in each list, and the five cells the list hashes for it.
-    let xmss_cells = lean_xmss_claim_input(&xmss_typed[0]);
-    let sphincs_cells = lean_sphincs_claim_input(&sphincs_typed[0]);
+    // The first claim's hint in each list, and the five cells the list hashes for it.
+    let xmss_hint = lean_xmss_claim_hint(&xmss_typed[0]);
+    let sphincs_hint = lean_sphincs_claim_hint(&sphincs_typed[0]);
     let xmss_claim = lean_xmss_claim_cells(&xmss_typed[0]);
     let sphincs_claim = lean_sphincs_claim_cells(&sphincs_typed[0]);
     let root: [u8; 32] = bytes(&mut rng);
@@ -157,7 +157,7 @@ pub fn file() -> File {
     )
     .unwrap();
     writeln!(out, "def xmssListDigest : Digest256 := {}\n", cells_digest(&xmss_digest)).unwrap();
-    writeln!(out, "/-- The first claim's cells (`lean_xmss_claim_input`). -/\ndef xmssCells : List E :=\n  {}\n", es(&xmss_cells))
+    writeln!(out, "/-- The first claim's hint (`lean_xmss_claim_hint`). -/\ndef xmssHint : List E :=\n  {}\n", es(&xmss_hint))
         .unwrap();
     writeln!(out, "/-- The first claim as a statement carries it (`lean_xmss_claim_cells`). -/\ndef xmssClaim : List E :=\n  {}\n", es(&xmss_claim))
         .unwrap();
@@ -168,7 +168,7 @@ pub fn file() -> File {
     )
     .unwrap();
     writeln!(out, "def sphincsListDigest : Digest256 := {}\n", cells_digest(&sphincs_digest)).unwrap();
-    writeln!(out, "/-- The first claim's cells (`lean_sphincs_claim_input`). -/\ndef sphincsCells : List E :=\n  {}\n", es(&sphincs_cells))
+    writeln!(out, "/-- The first claim's hint (`lean_sphincs_claim_hint`). -/\ndef sphincsHint : List E :=\n  {}\n", es(&sphincs_hint))
         .unwrap();
     writeln!(out, "/-- The first claim as a statement carries it (`lean_sphincs_claim_cells`). -/\ndef sphincsClaim : List E :=\n  {}\n", es(&sphincs_claim))
         .unwrap();

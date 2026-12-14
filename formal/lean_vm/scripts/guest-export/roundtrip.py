@@ -105,11 +105,13 @@ def render(op):
         b = lambda key: "true" if key in set_ else "false"
         # `place=c` is a placed write at byte `2c`, the Rust's `place: Some(2c)`
         place = f"Some({2 * int(set_['place'])})" if "place" in set_ else "None"
-        flags = (f"KeccakFlags {{ in_odd: {b('odd')}, out_odd: {b('outOdd')}, out_two: {b('outTwo')}, "
-                 f"out_all: {b('outAll')}, val: {b('val')}, place: {place} }}")
-        written = 13 if "outAll" in set_ else 2 if "outTwo" in set_ else 1
+        flags = (f"KeccakFlags {{ in_odd: {b('odd')}, out_odd: {b('outOdd')}, val: {b('val')}, "
+                 f"state: {b('state')}, two: {b('two')}, place: {place} }}")
+        # a placed write at byte `o` writes the cells holding its bytes `o` to `o + 19` (`placed_cells`)
+        written = (13 if "state" in set_ else 2 if "two" in set_
+                   else (2 * int(set_["place"]) + 20 + 15) // 16)
         return (f"KECCAK fp[{out}..+{written}] = keccak_f({','.join(f'fp[{v}]' for v in m)}, tail=fp[{tail}..+4], "
-                f"b8=fp[{b8}], cap=fp[{cap}..+4], x=fp[{x[0]}..+2],fp[{x[1]}..+2]) {flags}")
+                f"b8=fp[{b8}], cap=fp[{cap}..+4], x=fp[{x[0]}],fp[{x[1]}]) {flags}")
     raise ValueError(op)
 
 

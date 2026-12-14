@@ -908,9 +908,10 @@ state's rate cells and its capacity read from the state's cells `9` to `12`; the
 cells of `out` (`emit_keccak_message`). Block `k` is read in the layout of its parity, so each block
 but the last writes its state, in a fresh run, in the next one's layout. With `finalLen` the
 message is the cells' first `finalLen` bytes, padded, in `finalLen / rate + 1` blocks
-(`primitives::hash::permutations`), the last writing the digest; without, the cells zero-extended
-to whole blocks, the last writing the state in the even layout. Its value slots are the shared zero
-run's. -/
+(`primitives::hash::permutations`), the last writing the digest: the state into a thirteen-cell
+`out`, its first two cells into a two-cell one, or into a fresh run of two whose first cell a copy
+moves into a one-cell `out`; without, the cells zero-extended to whole blocks, the last writing the
+state in the even layout. Its value slots are the shared zero run's. -/
 def emitKeccakMessage (cells : List SpongeCell) (finalLen : Option Nat) (state : Option (List V))
     (out : KeccakOut) : M Unit := do
   let blocks := match finalLen with
@@ -937,12 +938,15 @@ def emitKeccakMessage (cells : List SpongeCell) (finalLen : Option Nat) (state :
       | some st => pure (st.drop blockCells)
     let odd := k % 2 == 1
     let (c, bits) ← if !last then
-        pure (← freshRun stateCells, ({ odd := odd, outAll := true, outOdd := k % 2 == 0 } :
+        pure (← freshRun stateCells, ({ odd := odd, state := true, outOdd := k % 2 == 0 } :
           LeanVM.Semantics.KeccakFlagBits))
-      else if finalLen.isNone then pure (out.state, { odd := odd, outAll := true })
-      else pure (out.state, { odd := odd, outTwo := out.state.length == 2 })
+      else if finalLen.isNone || out.state.length == stateCells then
+        pure (out.state, { odd := odd, state := true })
+      else if out.state.length == 2 then pure (out.state, { odd := odd, two := true })
+      else pure (← freshRun 2, { odd := odd, two := true })
     let zero ← zeroSlot
     emitKeccak (m ++ tail ++ [b8] ++ cap ++ zero ++ zero) c (← keccakFlagsOf bits)
+    if last && c != out.state then copy (c.getD 0 default) (out.state.getD 0 default)
     state := some c
 
 /-- Copy the values `keccakOut` promised to a heap destination (`keccak_finish`). -/
@@ -1868,7 +1872,7 @@ def lowerKeccak : Nat → List Expr → M Unit
       let (m, tail, b8) ← blockOperands cells
       let zero ← zeroSlot
       emitKeccak (m ++ tail ++ [b8] ++ kept.drop 1 ++ zero ++ zero) out.state
-        (← keccakFlagsOf { outAll := true })
+        (← keccakFlagsOf { state := true })
       keccakFinish out
       return
     let len ← keccakLen kwargs cells.length
@@ -1954,14 +1958,14 @@ termination_by structural n => n
 
 /-- `keccak_row(cells, out, cap=, x0=, x1=, <flags>)` (`lower_keccak_row`): one `KECCAK` atom with
 every operand named and no padding: the nine message cells (a list, a literal `0` the shared zero
-cell, or a run), the stack run `out` its flags write (`keccakOutCount`: thirteen, two or one
+cell, or a run), the stack run `out` its flags write (`keccakOutCount`: thirteen, two or three
 cells), `cap=` the four capacity cells, a run (the shared zero run by default, a heap run through
 fresh values), `x0=` and `x1=` the value slots (`valueSlot`), and the flags: `odd`, `out_odd`,
-`out_two`, `out_all`, `val` (`0` or `1`) and `place=o`, a placed write at the even byte `o < 16`. -/
+`val`, `state`, `two` (`0` or `1`) and `place=o`, a placed write at the even byte `o < 16`. -/
 def lowerKeccakRow : Nat → List Expr → M Unit
   | 0, _ => fail "expansion fuel exhausted"
   | n + 1, args => do
-    let bitKeys := ["odd", "out_odd", "out_two", "out_all", "val"]
+    let bitKeys := ["odd", "out_odd", "val", "state", "two"]
     let kwargs ← keccakKwargs args "keccak_row" ["cells", "out"] (["cap", "x0", "x1", "place"] ++ bitKeys)
     let bit (key : String) : M Bool := return (← keccakFlag kwargs key 1) == 1
     let place : Option (Fin 8) ← match kwGet kwargs "place" with
@@ -1972,8 +1976,8 @@ def lowerKeccakRow : Nat → List Expr → M Unit
             fail "keccak flags are not a valid combination (`KeccakFlagBits.valid`)"
           pure (some ⟨o / 2 % 8, Nat.mod_lt _ (by decide)⟩)
     let bits : LeanVM.Semantics.KeccakFlagBits := {
-      odd := ← bit "odd", outOdd := ← bit "out_odd", outTwo := ← bit "out_two",
-      outAll := ← bit "out_all", val := ← bit "val", place := place }
+      odd := ← bit "odd", outOdd := ← bit "out_odd", val := ← bit "val",
+      state := ← bit "state", two := ← bit "two", place := place }
     let flags ← keccakFlagsOf bits
     let cells : List SpongeCell ← match args.getD 0 default with
       | .list ws => ws.zipIdx.mapM fun (w, i) => do
