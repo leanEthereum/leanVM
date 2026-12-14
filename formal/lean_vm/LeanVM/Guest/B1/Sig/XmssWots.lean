@@ -1,257 +1,371 @@
 /-
   LeanVM.Guest.B1.Sig.XmssWots
 
-  `verify_lean_xmss`'s one-time signature: the codeword's groups and the chains they walk.
+  leanXMSS's verification as the guest orders its checks, in bytes: the digest, each chain's walk
+  from the signature's value at its digit, the leaf, and the path's nodes.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssSig
-public import LeanVM.Guest.B1.Sig.WotsChain
-public import LeanVM.Guest.B1.Sig.ThPre
 public import LeanVM.Guest.B1.Sig.XmssFold
-public import Mathlib.Algebra.BigOperators.Fin
-import LeanVM.Guest.B1.Sig.KBlock
+public import LeanVM.Guest.B1.Sig.Codeword
+public import LeanVM.Guest.B1.Sig.ThRow
 import Common.Codec
-import LeanVM.Parameters.Field
-import LeanVM.Parameters.Generator
-import Mathlib.Tactic.IntervalCases
+import LeanXmss.Codec
 
 /-!
-# The codeword and its chains
+# leanXMSS verification in the guest's order
 
-A group's dispatch takes the arm of its byte (`group_arm`); the products and the encodings the
-arms assign spell the digit sum (`digit_sum`) and the digest's bytes (`digest_bytes`). In arm `v`,
-chain `i` below its top digit is `wotsChain`'s rows from its hinted start (`wotsChain_sound`), each
-step `Th` over `P` and the chain's address (`kWalk_chain`): its end in the grid is the chain the
-scheme recovers from the start; at its top digit the grid's value is the signature's value itself.
-`xGroups_sound` gathers them.
+Every hash of the verifier is the first 20 bytes of Keccak-256 of a message shorter than a block
+(`kstep pre x`, over the prefix `pre = P ‖ address`: a chain step, a node) or of the one-time key's
+80 values (`kHash`: the message digest, the leaf). `xmss_verify_iff_rows` (on a key and the fields' signature) and `xmss_verify_iff_bytes` (on the
+key's and the signature's bytes) say `verifyWithKeccak` holds exactly when
+
+* the digest `D` is the first 20 bytes of Keccak-256 of the 124-byte digest input
+  (`xDigestBytes`) and its bytes' digit sums add to the target `160`;
+* chain `i` walks the steps from its digit `xDigit D i` (digit `i mod 4`, most significant first,
+  of byte `i / 4`) to the top, from the signature's value `i`, over the prefixes
+  `P ‖ address 0 0 0 e i j` (`xEnd`);
+* the leaf is `kHash` of `P ‖ address 0 0 1 e` and the 80 chain ends (`xLeaf`);
+* node `z` over node `z - 1` and the sibling `z - 1` ordered by bit `z - 1` of `e`, under the
+  prefix `P ‖ address 0 0 2 0 z (e / 2^z)`, reaches the root at `z = 32` (`xNode`).
+
+`xmss_verify_of_bytes` is what the guest's rows give: values `D`, `ends`, `nodes` satisfying the
+per-hash equalities. The bytes are the key's root and `P` (`pk.bytes` from `0` and from `20`), the
+randomizer, the chain values and the siblings (`sig.bytes` from `0`, `20 + 20 i` and `1620 + 20 z`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak
+open LeanVM.Semantics HashSig HashSig.OverPermutation LeanXmss LeanXmss.Verification
+open LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
-variable {rd : Reader} {ρ : XName → E}
+/-! ## Prefixes, digits and the hashes in bytes -/
 
-theorem byteDigit_lt (v j : ℕ) : byteDigit v j < 4 := Nat.mod_lt _ (by norm_num)
+/-- The prefix of chain `i`'s step leaving position `j` of the key at leaf index `e`: `P ‖ A`. -/
+def xChainPre (Pb : List UInt8) (e i j : Nat) : List UInt8 := Pb ++ address 0 0 0 e i j
 
-/-! ## The groups -/
+/-- The prefix of the one-time key's leaf hash. -/
+def xLeafPre (Pb : List UInt8) (e : Nat) : List UInt8 := Pb ++ address 0 0 1 e
 
-section Group
+/-- The prefix of tree node `z`, the hash over node `z - 1` and its sibling. -/
+def xNodePre (Pb : List UInt8) (e z : Nat) : List UInt8 := Pb ++ address 0 0 2 0 z (e / 2 ^ z)
 
-/-- **A group's dispatch takes the arm of its byte**: below `256`, the word its power. -/
-theorem group_arm {g : ℕ}
-    (h : Cmd.SatList rd ρ [.match_ (.v (.grp g)) ((List.range 256).map (lxGroup g))]) :
-    xArm ρ g < 256 ∧ ρ (.grp g) = ofK (addressOfIndex (xArm ρ g)) ∧
-      Cmd.SatList rd ρ (lxGroup g (xArm ρ g)) := by
-  obtain ⟨⟨i, hi, e, hs⟩, -⟩ := (Cmd.satList_cons).mp h |>.imp_left (Cmd.satArms_iff 0 _).mp
-  simp only [List.length_map, List.length_range] at hi
-  simp only [Tm.eval, Nat.zero_add] at e
-  have hk : xArm ρ g = i := logG_eq hi (by norm_num) e
-  rw [hk]
-  refine ⟨hi, e, ?_⟩
-  simpa using hs
+/-- Chain `i`'s digit: digit `i mod 4`, most significant first, of byte `i / 4` of `D`. -/
+def xDigit (D : List UInt8) (i : Nat) : Nat := byteDigit (D.getD (i / 4) 0).toNat (i % 4)
 
-/-- `g^s` for a digit sum `s ≤ 12`, as the guest writes `powers[s]`. -/
-theorem word_pow (s : ℕ) (hs : s ≤ 12) : word (2 ^ s) 0 = ofK (addressOfIndex s) := by
-  interval_cases s <;> decide +kernel
+/-- The digest's input in bytes: `R ‖ P ‖ root ‖ M' ‖ BE_32(e)`. -/
+def xDigestInput (R Pb root : List UInt8) (msg : Message) (e : Nat) : List UInt8 :=
+  R ++ Pb ++ root ++ framedMessage msg ++ bigEndian 4 e
 
-/-- A group arm's commands: its four chains, its product and its encoding. -/
-theorem group_eqs {g k : ℕ} (h : Cmd.SatList rd ρ (lxGroup g k)) :
-    (∀ j < 4, Cmd.SatList rd ρ (xChain (4 * g + j) k (byteDigit k j))) ∧
-      ρ (.prod g) = (prodTerm g k).eval ρ ∧ ρ (.encd g) = (encTerm g k).eval ρ := by
-  simp only [lxGroup, Cmd.satList_append, Cmd.satList_unroll, Cmd.satList_cons, Cmd.Sat] at h
-  exact ⟨fun j hj => h.1 j (Nat.zero_le _) hj, h.2.1, h.2.2.1⟩
+/-- The digest `D`: the first 20 bytes of Keccak-256 of its input. -/
+def xDigestBytes (R Pb root : List UInt8) (msg : Message) (e : Nat) : List UInt8 :=
+  kHash (xDigestInput R Pb root msg e)
 
-/-- The target sum in the exponent. -/
-theorem xTargetW_eq_addr : xTargetW = ofK (addressOfIndex 147) := by decide +kernel
+/-- Chain `i`'s end: the walk from the signature's value `val i` at the digest's digit to the
+chain's last position. -/
+def xEnd (Pb : List UInt8) (e : Nat) (D : List UInt8) (val : Fin chainCount → List UInt8)
+    (i : Fin chainCount) : List UInt8 :=
+  kWalk (xChainPre Pb e i.val) (xDigit D i.val) (3 - xDigit D i.val) (val i)
 
-/-- **The products**: after group `g`, `g` to the digit sums of the groups so far. -/
-theorem prod_eval (hp : ∀ g < 18, ρ (.prod g) = (prodTerm g (xArm ρ g)).eval ρ) :
-    ∀ g < 18, ρ (.prod g) =
-      ofK (addressOfIndex ((Finset.range (g + 1)).sum fun g' => digitSum4 (xArm ρ g'))) := by
-  intro g hg
-  induction g with
-  | zero =>
-    rw [hp 0 (by omega)]
-    simp only [prodTerm, ↓reduceIte, Tm.eval]
-    exact word_pow _ (digitSum4_le _)
-  | succ g ih =>
-    rw [hp (g + 1) hg]
-    simp only [prodTerm, Nat.add_one_ne_zero, ↓reduceIte, Tm.eval, Nat.add_sub_cancel]
-    rw [ih (by omega), word_pow _ (digitSum4_le _), ← ofK_mul, ← pow_add,
-      Finset.sum_range_succ _ (g + 1)]
+/-- The one-time key's leaf: `kHash` of its prefix and the chain ends. -/
+def xLeaf (Pb : List UInt8) (e : Nat) (ends : Fin chainCount → List UInt8) : List UInt8 :=
+  kHash (xLeafPre Pb e ++ (List.ofFn ends).flatten)
 
-/-- **The digits sum to leanXMSS's target**, from the last product. -/
-theorem digit_sum (hp : ∀ g < 18, ρ (.prod g) = (prodTerm g (xArm ρ g)).eval ρ)
-    (ht : ρ (.prod 17) = xTargetW) :
-    (Finset.range 18).sum (fun g => digitSum4 (xArm ρ g)) = 147 := by
-  have h := (prod_eval hp 17 (by norm_num)).symm.trans (ht.trans xTargetW_eq_addr)
-  have hle : (Finset.range 18).sum (fun g => digitSum4 (xArm ρ g)) ≤ 18 * 12 := by
-    calc (Finset.range 18).sum (fun g => digitSum4 (xArm ρ g)) ≤ (Finset.range 18).sum (fun _ => 12) :=
-          Finset.sum_le_sum fun g _ => digitSum4_le _
-      _ = 18 * 12 := by simp
-  exact gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega)
-    (ofK_injective h)
+/-- The path's nodes from node `0 = leaf`: node `z + 1` hashes node `z` and the sibling `sib z`,
+the sibling first at bit `z` of `e`. -/
+def xNode (Pb : List UInt8) (e : Nat) (sib : Nat → List UInt8) (leaf : List UInt8) :
+    Nat → List UInt8
+  | 0 => leaf
+  | z + 1 =>
+      kstep (xNodePre Pb e (z + 1))
+        (if e.testBit z then sib z ++ xNode Pb e sib leaf z else xNode Pb e sib leaf z ++ sib z)
 
-theorem lane_kadd (a b : K) : (a + b).lane = a.lane ^^^ b.lane := rfl
+/-- **The check in the guest's order, in bytes**: the digest's digit sum is the target and the
+path from the leaf of the recovered chain ends reaches the root. `val i` is the signature's value
+of chain `i`, `sib z` its sibling at level `z`. -/
+def XmssRowsCheck (R Pb root : List UInt8) (msg : Message) (e : Nat)
+    (val : Fin chainCount → List UInt8) (sib : Nat → List UInt8) : Prop :=
+  let D := xDigestBytes R Pb root msg e
+  ∑ g ∈ Finset.range 20, digitSum4 (D.getD g 0).toNat = targetSum ∧
+    xNode Pb e sib (xLeaf Pb e (xEnd Pb e D val)) logLifetime = root
 
-/-- Byte `j` of a byte `v` placed at byte `m`. -/
-theorem byte_place {v m j : ℕ} (hv : v < 256) (hm : m < 8) (hj : j < 8) :
-    byteOf (UInt64.ofNat (v * 2 ^ (8 * m))) j = if j = m then UInt8.ofNat v else 0 := by
-  rw [byteOf_ofNat' _ hj]
-  apply UInt8.toNat_inj.mp
-  interval_cases m <;> interval_cases j <;> simp <;> omega
-
-/-- The bytes of a group's encoding constant. -/
-theorem byteOf_encConst {g v j : ℕ} (hv : v < 256) (hj : j < 8) :
-    byteOf ((encConst g v).limb 0).lane j = (if g % 16 < 8 ∧ j = g % 16 then UInt8.ofNat v else 0) ∧
-      byteOf ((encConst g v).limb 1).lane j =
-        (if 8 ≤ g % 16 ∧ j = g % 16 - 8 then UInt8.ofNat v else 0) := by
-  have hm := Nat.mod_lt g (show 0 < 16 by decide)
-  have hz : byteOf (UInt64.ofNat 0) j = 0 := by rw [byteOf_ofNat' _ hj, Nat.zero_div]; rfl
-  unfold encConst
-  by_cases h : g % 16 < 8
-  · rw [ite_eq_left h]
-    refine ⟨?_, ?_⟩
-    · simp only [word, E.limb, Fin.isValue, ↓reduceIte, lane_ofBits]
-      rw [byte_place hv h hj]
-      by_cases e : j = g % 16 <;> simp [e, h]
-    · simp only [word, E.limb, Fin.isValue, show (1 : Fin 3) ≠ 0 by decide, ↓reduceIte, lane_ofBits, hz]
-      rw [ite_eq_right (by omega)]
-  · rw [ite_eq_right h]
-    refine ⟨?_, ?_⟩
-    · simp only [word, E.limb, Fin.isValue, ↓reduceIte, lane_ofBits, hz]
-      rw [ite_eq_right (by omega)]
-    · simp only [word, E.limb, Fin.isValue, show (1 : Fin 3) ≠ 0 by decide, ↓reduceIte, lane_ofBits]
-      rw [byte_place hv (by omega) hj]
-      by_cases e : j = g % 16 - 8 <;> simp [e]; omega
-
-theorem encConst_zero (g : ℕ) : encConst g 0 = 0 := by
-  unfold encConst; split <;> simp [word] <;> rfl
-
-/-- A group's encoding past the cell's first: the previous one plus its constant. -/
-theorem encTerm_step {g v : ℕ} (h0 : g ≠ 0) (h16 : g ≠ 16) :
-    (encTerm g v).eval ρ = ρ (.encd (g - 1)) + encConst g v := by
-  unfold encTerm
-  rw [ite_eq_right (by omega)]
-  by_cases hv : v = 0
-  · subst hv; rw [ite_eq_left rfl, encConst_zero, add_zero]; rfl
-  · rw [ite_eq_right hv]; rfl
-
-/-- **The low cell's encoding**: after group `g < 16`, byte `j` of the cell is group `j`'s byte for
-`j ≤ g`, zero past it. -/
-theorem enc_low (henc : ∀ g < 18, ρ (.encd g) = (encTerm g (xArm ρ g)).eval ρ)
-    (hk : ∀ g < 18, xArm ρ g < 256) : ∀ g < 16, ∀ j < 8,
-      byteOf ((ρ (.encd g)).limb 0).lane j = (if j ≤ g then UInt8.ofNat (xArm ρ j) else 0) ∧
-      byteOf ((ρ (.encd g)).limb 1).lane j = (if 8 + j ≤ g then UInt8.ofNat (xArm ρ (8 + j)) else 0) := by
-  intro g hg
-  induction g with
-  | zero =>
-    intro j hj
-    rw [henc 0 (by omega)]
-    simp only [encTerm, true_or, ↓reduceIte, Tm.eval]
-    obtain ⟨e0, e1⟩ := byteOf_encConst (g := 0) (hk 0 (by omega)) hj
-    rw [e0, e1]
-    constructor
-    · by_cases e : j = 0 <;> simp [e]
-    · simp
-  | succ g ih =>
-    intro j hj
-    rw [henc (g + 1) (by omega), encTerm_step (by omega) (by omega), Nat.add_sub_cancel, limb_add,
-      limb_add, lane_kadd, lane_kadd, byteOf_xor, byteOf_xor]
-    obtain ⟨i0, i1⟩ := ih (by omega) j hj
-    obtain ⟨e0, e1⟩ := byteOf_encConst (g := g + 1) (hk (g + 1) (by omega)) hj
-    rw [i0, i1, e0, e1, Nat.mod_eq_of_lt (show g + 1 < 16 by omega)]
-    constructor
-    · by_cases a : j ≤ g
-      · rw [ite_eq_left a, ite_eq_right (by omega), ite_eq_left (by omega), UInt8.xor_zero]
-      · by_cases b : j = g + 1
-        · subst b; rw [ite_eq_right a, ite_eq_left ⟨by omega, rfl⟩, ite_eq_left le_rfl, UInt8.zero_xor]
-        · rw [ite_eq_right a, ite_eq_right (by omega), ite_eq_right (by omega), UInt8.xor_zero]
-    · by_cases a : 8 + j ≤ g
-      · rw [ite_eq_left a, ite_eq_right (by omega), ite_eq_left (by omega), UInt8.xor_zero]
-      · by_cases b : 8 + j = g + 1
-        · rw [ite_eq_right a, ite_eq_left ⟨by omega, by omega⟩, ite_eq_left (by omega), UInt8.zero_xor,
-            show g + 1 = 8 + j by omega]
-        · rw [ite_eq_right a, ite_eq_right (by omega), ite_eq_right (by omega), UInt8.xor_zero]
-
-/-- **The high cell's encoding**: groups `16` and `17`'s bytes at bytes `0` and `1`. -/
-theorem enc_high (henc : ∀ g < 18, ρ (.encd g) = (encTerm g (xArm ρ g)).eval ρ)
-    (hk : ∀ g < 18, xArm ρ g < 256) : ∀ j < 8,
-      byteOf ((ρ (.encd 17)).limb 0).lane j = (if j = 0 then UInt8.ofNat (xArm ρ 16)
-        else if j = 1 then UInt8.ofNat (xArm ρ 17) else 0) := by
-  intro j hj
-  rw [henc 17 (by omega), encTerm_step (by omega) (by omega), henc 16 (by omega), limb_add, lane_kadd,
-    byteOf_xor]
-  have e16 : (encTerm 16 (xArm ρ 16)).eval ρ = encConst 16 (xArm ρ 16) := by
-    simp [encTerm, Tm.eval]
-  rw [e16]
-  rw [(byteOf_encConst (g := 16) (hk 16 (by omega)) hj).1, (byteOf_encConst (g := 17) (hk 17 (by omega)) hj).1]
-  by_cases e0 : j = 0
-  · subst e0; simp
-  · by_cases e1 : j = 1
-    · subst e1; simp
-    · simp [e0, e1]
-
-/-- **The digest's 18 bytes are the groups' bytes**, from `digest[0] = encoded_lo` and
-`digest[1] = encoded_hi`. -/
-theorem digest_bytes (henc : ∀ g < 18, ρ (.encd g) = (encTerm g (xArm ρ g)).eval ρ)
-    (hk : ∀ g < 18, xArm ρ g < 256) (hd0 : ρ (.dig 0) = ρ (.encd 15)) (hd1 : ρ (.dig 1) = ρ (.encd 17)) :
-    slotValue (ρ (.dig 0)) (ρ (.dig 1)) = (List.range 18).map fun g => UInt8.ofNat (xArm ρ g) := by
-  have hl := fun j (hj : j < 8) => (enc_low henc hk 15 (by omega) j hj).1
-  have hh := fun j (hj : j < 8) => (enc_low henc hk 15 (by omega) j hj).2
-  have hx := enc_high henc hk
-  rw [slotValue_eq, hd0, hd1]
-  simp only [K.toBytes, wordBytes_eq_map, List.range_succ, List.range_zero, List.map_cons,
-    List.map_nil, List.nil_append, List.cons_append, List.take_succ_cons, List.take_zero]
-  simp [hl, hh, hx]
-
-end Group
-
-/-! ## The chains -/
+/-- The truncated hash of the scheme's `Th` is `kHash` of `P ‖ A ‖ x`. -/
+theorem kHash_th (P : PublicParameter) (A x : List UInt8) :
+    littleEndianBytes 20 (Id.run (th (m := Id) keccakF1600 P A x)) =
+      kHash (littleEndianBytes 20 P ++ A ++ x) := by
+  show littleEndianBytes 20 (truncateHash (Id.run (keccakHash (m := Id) keccakF1600
+    (hasherInput P A x)))) = _
+  rw [le20_keccakHash]
+  rfl
 
 /-- **A chain's walk, as the scheme's**: over prefixes that are `P` and chain `i`'s step addresses,
 `kWalk` from step `d` is the scheme's `chainWalk` on the value's bytes. -/
-theorem kWalk_chain {pre : ℕ → List UInt8} {P : HashSig.PublicParameter} {key : LeanXmss.LeafIndex}
-    {i : LeanXmss.ChainIndex}
-    (hpre : ∀ j < 3, pre j = HashSig.littleEndianBytes 18 P ++
-      HashSig.address 0 0 0 key.val i.val j) (d : ℕ) :
-    ∀ n, d + n ≤ 3 → ∀ x : HashSig.Digest, kWalk pre d n (HashSig.littleEndianBytes 18 x) =
-      HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Verification.chainWalk (m := Id) keccakF1600 P key i d n x))
+theorem kWalk_chain {pre : Nat → List UInt8} {P : PublicParameter} {key : LeafIndex}
+    {i : ChainIndex}
+    (hpre : ∀ j < 3, pre j = littleEndianBytes 20 P ++ address 0 0 0 key.val i.val j) (d : Nat) :
+    ∀ n, d + n ≤ 3 → ∀ x : Digest,
+      kWalk pre d n (littleEndianBytes 20 x) =
+        littleEndianBytes 20 (Id.run (chainWalk (m := Id) keccakF1600 P key i d n x))
   | 0, _, x => rfl
   | n + 1, hn, x => by
     have hs := chainWalk_succ P key i d n x (Nat.lt_of_lt_of_le (show d + n < 3 by omega) (by decide))
-    have hl : (pre (d + n) ++ HashSig.littleEndianBytes 18
-        (Id.run (LeanXmss.Verification.chainWalk (m := Id) keccakF1600 P key i d n x))).length < 136 := by
+    have hl : (pre (d + n) ++ littleEndianBytes 20
+        (Id.run (chainWalk (m := Id) keccakF1600 P key i d n x))).length < 136 := by
       rw [hpre (d + n) (by omega)]
-      simp [HashSig.littleEndianBytes, HashSig.address, HashSig.bigEndian]
+      simp [littleEndianBytes, address, bigEndian]
     rw [kWalk_succ, kWalk_chain hpre d n (by omega) x, kstep_th P _ _ (hpre (d + n) (by omega)) hl]
-    exact congrArg (HashSig.littleEndianBytes 18) hs.symm
+    exact congrArg (littleEndianBytes 20) hs.symm
 
-/-- **A walked chain's end**: in arm `v`, chain `i` from digit `d < 3` writes the grid's value `i`,
-the scheme's chain recovered from its hinted start, `starts[2 i..2 i + 2]`, given its steps'
-prefixes. -/
-theorem xChain_end {i v d : ℕ} (hd : d < 3) (h : Cmd.SatList rd ρ (xChain i v d))
-    {P : HashSig.PublicParameter} {key : LeanXmss.LeafIndex} {ci : LeanXmss.ChainIndex} (hci : ci.val = i)
-    (hpre : ∀ j < 3, chainPre (ρ (.c 0)) (xTc.eval ρ) i j = HashSig.littleEndianBytes 18 P ++
-      HashSig.address 0 0 0 key.val i j) :
-    gridAt xGrid ρ i = HashSig.littleEndianBytes 18
-      (Id.run (LeanXmss.Verification.recoverChain (m := Id) keccakF1600 P key ci
-        ⟨d, Nat.lt_of_lt_of_le hd (by decide)⟩
-        (HashSig.ofLittleEndianBytes 18 (slotValue (ρ (.start (2 * i))) (ρ (.start (2 * i + 1))))))) := by
-  subst hci
-  rw [wotsChain_sound hd h]
-  simp only [LeanXmss.Verification.recoverChain]
-  have hx : slotAt (xSlot ci.val v) ρ 0 = HashSig.littleEndianBytes 18
-      (HashSig.ofLittleEndianBytes 18 (slotValue (ρ (.start (2 * ci.val))) (ρ (.start (2 * ci.val + 1))))) :=
-    (HashSig.littleEndianBytes_ofLittleEndianBytes (length_slotValue _ _)).symm
-  rw [hx]
-  exact kWalk_chain hpre d (3 - d) (by omega) _
+/-- **A chain recovered from a digit**, as the scheme's `recoverChain`. -/
+theorem xEnd_recover (P : PublicParameter) (e : LeafIndex) (i : ChainIndex)
+    (digit : WinternitzDigit) (x : Digest) :
+    kWalk (xChainPre (littleEndianBytes 20 P) e.val i.val) digit.val (3 - digit.val)
+        (littleEndianBytes 20 x) =
+      littleEndianBytes 20 (Id.run (recoverChain (m := Id) keccakF1600 P e i digit x)) := by
+  have hd := digit.isLt
+  have h4 : chainLength = 4 := rfl
+  refine (kWalk_chain (pre := xChainPre (littleEndianBytes 20 P) e.val i.val) (key := e) (i := i)
+    (fun j _ => rfl) digit.val (3 - digit.val) (by omega) x).trans ?_
+  have : chainLength - 1 - digit.val = 3 - digit.val := by omega
+  simp only [recoverChain, this]
+
+/-! ## The path -/
+
+/-- **The path's nodes are the scheme's fold**: node `z` of `xNode` over the leaf's and the
+siblings' bytes is the bytes of `treeFold` to level `z`. -/
+theorem xNode_treeFold (P : PublicParameter) (e : LeafIndex) (path : Fin logLifetime → Digest)
+    (leaf : Digest) :
+    ∀ z ≤ logLifetime,
+      xNode (littleEndianBytes 20 P) e.val
+          (fun z => littleEndianBytes 20 (if h : z < logLifetime then path ⟨z, h⟩ else 0))
+          (littleEndianBytes 20 leaf) z =
+        littleEndianBytes 20 (Id.run (treeFold (m := Id) keccakF1600 P e path z leaf))
+  | 0, _ => rfl
+  | z + 1, hz => by
+    have hz' : z < logLifetime := hz
+    have ih := xNode_treeFold P e path leaf z (by omega)
+    have h1 := treeFold_succ P e path hz' leaf
+    erw [h1]
+    rw [xNode]
+    have hl : ∀ x : List UInt8, x.length = 40 →
+        (xNodePre (littleEndianBytes 20 P) e.val (z + 1) ++ x).length < 136 := fun x hx => by
+      simp [xNodePre, littleEndianBytes, address, bigEndian, hx]
+    have hlen : ∀ a b : Digest, (nodePayload a b).length = 40 := fun a b => by
+      simp [nodePayload, littleEndianBytes]
+    have hk := kstep_th (pre := xNodePre (littleEndianBytes 20 P) e.val (z + 1)) P
+      (hashDomainAddress (.node (z + 1) (e.val / 2 ^ (z + 1))))
+      (if e.val.testBit z then
+        nodePayload (path ⟨z, hz'⟩) (Id.run (treeFold (m := Id) keccakF1600 P e path z leaf))
+      else nodePayload (Id.run (treeFold (m := Id) keccakF1600 P e path z leaf)) (path ⟨z, hz'⟩))
+      rfl (hl _ (by split_ifs <;> exact hlen _ _))
+    refine Eq.trans ?_ hk
+    congr 1
+    rw [ih]
+    split_ifs
+    · simp [nodePayload, hz']; rfl
+    · simp [nodePayload, hz']; rfl
+
+/-! ## The digest -/
+
+/-- **The digest's bytes**: the first 20 bytes of Keccak-256 of the digest input. -/
+theorem xmssDigest_bytes (P : PublicParameter) (root : Digest) (e : LeafIndex) (σ : SignatureFields)
+    (msg : Message) :
+    littleEndianBytes 20 (xmssDigest P root e σ msg) =
+      xDigestBytes (littleEndianBytes 20 σ.randomizer) (littleEndianBytes 20 P)
+        (littleEndianBytes 20 root) msg e.val := by
+  show littleEndianBytes 20 (truncateHash (Id.run (keccakHash (m := Id) keccakF1600
+    (digestInput σ.randomizer P root msg e)))) = _
+  rw [le20_keccakHash]
+  rfl
+
+/-- **A chain's digit**, as the scheme's `digestDigits` and the guest's byte dispatch have it. -/
+theorem digestDigits_xDigit (D : Digest) (i : ChainIndex) :
+    (digestDigits D i).val = xDigit (littleEndianBytes 20 D) i.val := by
+  have h := digestDigits_val D i.isLt
+  rw [xDigit, le20_byte D (show i.val / 4 < 20 by have := i.isLt; simp only [chainCount] at this; omega)]
+  exact h
+
+/-- **The digest is a codeword** exactly when its bytes' digit sums add to the target. -/
+theorem codeword_iff_bytes (D : Digest) :
+    Codeword.Valid D ↔
+      ∑ g ∈ Finset.range 20, digitSum4 ((littleEndianBytes 20 D).getD g 0).toNat = targetSum := by
+  rw [Codeword.Valid, digitSum_bytes']
+
+/-! ## The scheme's verification in the guest's order -/
+
+theorem digestsPayload_flatten {n : Nat} (digests : Fin n → Digest) :
+    digestsPayload digests = (List.ofFn fun i => littleEndianBytes 20 (digests i)).flatten :=
+  congrArg List.flatten List.map_ofFn
+
+/-- **leanXMSS verification of fields, in the guest's order.** -/
+theorem xmss_verify_iff_rows (pk : PublicKey) (e : LeafIndex) (msg : Message) (σ : SignatureFields) :
+    verifyWithKeccak pk e msg σ.toSignature = true ↔
+      XmssRowsCheck (littleEndianBytes 20 σ.randomizer) (littleEndianBytes 20 pk.fields.parameter)
+        (littleEndianBytes 20 pk.fields.root) msg e.val
+        (fun i => littleEndianBytes 20 (σ.chainValues i))
+        (fun z => littleEndianBytes 20 (if h : z < logLifetime then σ.authenticationPath ⟨z, h⟩ else 0)) := by
+  rw [xmss_verify_fields_iff, codeword_iff_bytes]
+  set P := pk.fields.parameter
+  set D := xmssDigest P pk.fields.root e σ msg with hD
+  have hDb := xmssDigest_bytes P pk.fields.root e σ msg
+  have hends : (xEnd (littleEndianBytes 20 P) e.val (littleEndianBytes 20 D)
+      (fun i => littleEndianBytes 20 (σ.chainValues i))) =
+      fun i => littleEndianBytes 20 (xmssTip P e σ D i) := by
+    funext i
+    rw [xEnd, ← digestDigits_xDigit D i]
+    exact xEnd_recover P e i (digestDigits D i) (σ.chainValues i)
+  have hleaf : xLeaf (littleEndianBytes 20 P) e.val
+      (fun i => littleEndianBytes 20 (xmssTip P e σ D i)) = littleEndianBytes 20 (xmssLeaf P e σ D) := by
+    have h := kHash_th P (hashDomainAddress (.leaf e)) (digestsPayload (xmssTip P e σ D))
+    refine Eq.trans ?_ h.symm
+    rw [xLeaf, xLeafPre, ← digestsPayload_flatten]
+    rfl
+  have hroot : xNode (littleEndianBytes 20 P) e.val
+      (fun z => littleEndianBytes 20 (if h : z < logLifetime then σ.authenticationPath ⟨z, h⟩ else 0))
+      (littleEndianBytes 20 (xmssLeaf P e σ D)) logLifetime =
+        littleEndianBytes 20 (xmssRoot P e σ D) :=
+    xNode_treeFold P e σ.authenticationPath (xmssLeaf P e σ D) logLifetime le_rfl
+  have hinj : ∀ a b : Digest, littleEndianBytes 20 a = littleEndianBytes 20 b ↔ a = b := fun a b =>
+    ⟨fun h => by
+      have := congrArg (ofLittleEndianBytes 20) h
+      rwa [ofLittleEndianBytes_littleEndianBytes_digest,
+        ofLittleEndianBytes_littleEndianBytes_digest] at this,
+      fun h => h ▸ rfl⟩
+  rw [XmssRowsCheck]
+  rw [← hDb, hends, hleaf, hroot, hinj]
+
+/-! ## The key's and the signature's bytes -/
+
+/-- The root's bytes: the key's first `20`. -/
+theorem pk_root_bytes (pk : PublicKey) :
+    littleEndianBytes 20 pk.fields.root = pk.bytes.toList.take 20 := by
+  rw [← pk.fields_toBytes, PublicKeyFields.toBytes,
+    List.take_left' (length_littleEndianBytes_digest _)]
+
+/-- `P`'s bytes: the key's last `20`. -/
+theorem pk_parameter_bytes (pk : PublicKey) :
+    littleEndianBytes 20 pk.fields.parameter = pk.bytes.toList.drop 20 := by
+  rw [← pk.fields_toBytes, PublicKeyFields.toBytes,
+    List.drop_left' (length_littleEndianBytes_digest _)]
+
+/-- The randomizer's bytes: the signature's first `20`. -/
+theorem sig_randomizer_bytes (sig : Signature) :
+    littleEndianBytes 20 sig.fields.randomizer = sig.bytes.toList.take 20 := by
+  have hlen : sig.bytes.toList.length = signatureByteCount := Vector.length_toList
+  have hc : signatureByteCount = 2260 := rfl
+  simp only [Signature.fields]
+  rw [littleEndianBytes_ofLittleEndianBytes (by rw [List.length_take]; omega)]
+
+/-- Chain `i`'s value's bytes: the signature's `20` from `20 + 20 i`. -/
+theorem sig_value_bytes (sig : Signature) (i : ChainIndex) :
+    littleEndianBytes 20 (sig.fields.chainValues i) =
+      (sig.bytes.toList.drop (20 + 20 * i.val)).take 20 := by
+  have hlen : sig.bytes.toList.length = signatureByteCount := Vector.length_toList
+  have hc : signatureByteCount = 2260 := rfl
+  have hn : chainCount = 80 := rfl
+  have hi := i.isLt
+  simp only [Signature.fields, digestsOfPayload]
+  rw [littleEndianBytes_ofLittleEndianBytes (by
+      simp only [List.length_take, List.length_drop]; omega),
+    List.drop_take, List.drop_drop, List.take_take, min_eq_left (by omega),
+    show 20 + 20 * i.val = 20 * i.val + 20 by omega]
+
+/-- Sibling `z`'s bytes: the signature's `20` from `1620 + 20 z`. -/
+theorem sig_sibling_bytes (sig : Signature) (z : Fin logLifetime) :
+    littleEndianBytes 20 (sig.fields.authenticationPath z) =
+      (sig.bytes.toList.drop (1620 + 20 * z.val)).take 20 := by
+  have hlen : sig.bytes.toList.length = signatureByteCount := Vector.length_toList
+  have hc : signatureByteCount = 2260 := rfl
+  have hn : chainCount = 80 := rfl
+  have hl : logLifetime = 32 := rfl
+  have hz := z.isLt
+  simp only [Signature.fields, digestsOfPayload]
+  rw [littleEndianBytes_ofLittleEndianBytes (by simp only [List.length_take, List.length_drop]; omega),
+    List.drop_drop, show 20 + 20 * chainCount + 20 * z.val = 1620 + 20 * z.val by omega]
+
+/-! ## The check from the guest's rows -/
+
+/-- The path's nodes read the siblings below the level only. -/
+theorem xNode_congr {Pb : List UInt8} {e : Nat} {sib sib' : Nat → List UInt8} {leaf : List UInt8}
+    {n : Nat} (h : ∀ z < n, sib z = sib' z) :
+    ∀ m ≤ n, xNode Pb e sib leaf m = xNode Pb e sib' leaf m
+  | 0, _ => rfl
+  | m + 1, hm => by
+    rw [xNode, xNode, xNode_congr h m (by omega), h m (by omega)]
+
+/-- **The check from values**: a digest `D`, chain ends `ends` and nodes `nodes` that satisfy the
+per-hash equalities give `XmssRowsCheck`. -/
+theorem xmssRowsCheck_of (R Pb root : List UInt8) (msg : Message) (e : Nat)
+    (val : Fin chainCount → List UInt8) (sib : Nat → List UInt8) (D : List UInt8)
+    (ends : Fin chainCount → List UInt8) (nodes : Nat → List UInt8)
+    (hD : D = kHash (xDigestInput R Pb root msg e))
+    (hsum : ∑ g ∈ Finset.range 20, digitSum4 (D.getD g 0).toNat = targetSum)
+    (hends : ∀ i : Fin chainCount, ends i =
+      kWalk (xChainPre Pb e i.val) (xDigit D i.val) (3 - xDigit D i.val) (val i))
+    (hleaf : nodes 0 = kHash (xLeafPre Pb e ++ (List.ofFn ends).flatten))
+    (hnodes : ∀ z < logLifetime, nodes (z + 1) = kstep (xNodePre Pb e (z + 1))
+      (if e.testBit z then sib z ++ nodes z else nodes z ++ sib z))
+    (hroot : nodes logLifetime = root) :
+    XmssRowsCheck R Pb root msg e val sib := by
+  have hD' : xDigestBytes R Pb root msg e = D := hD.symm
+  have hE : xEnd Pb e D val = ends := funext fun i => (hends i).symm
+  have hN : ∀ z ≤ logLifetime, xNode Pb e sib (xLeaf Pb e ends) z = nodes z := by
+    intro z
+    induction z with
+    | zero => intro _; exact (hleaf).symm
+    | succ z ih =>
+      intro hz
+      rw [xNode, ih (by omega), hnodes z (by omega)]
+  refine ⟨?_, ?_⟩
+  · simp only [hD']; exact hsum
+  · simp only [hD', hE]
+    rw [hN logLifetime le_rfl, hroot]
+
+/-- **leanXMSS verification on the key's and the signature's bytes, in the guest's order.** The
+bytes are the key's root `pk.bytes[0..20]`, `P` `pk.bytes[20..40]`, the randomizer
+`sig.bytes[0..20]`, chain `i`'s value `sig.bytes[20 + 20 i .. 40 + 20 i]` and sibling `z`
+`sig.bytes[1620 + 20 z .. 1640 + 20 z]`. -/
+theorem xmss_verify_iff_bytes (pk : PublicKey) (e : LeafIndex) (msg : Message) (sig : Signature) :
+    verifyWithKeccak pk e msg sig = true ↔
+      XmssRowsCheck (sig.bytes.toList.take 20) (pk.bytes.toList.drop 20) (pk.bytes.toList.take 20)
+        msg e.val (fun i => (sig.bytes.toList.drop (20 + 20 * i.val)).take 20)
+        (fun z => (sig.bytes.toList.drop (1620 + 20 * z)).take 20) := by
+  have h := xmss_verify_iff_rows pk e msg sig.fields
+  rw [sig.fields_toSignature] at h
+  rw [h, sig_randomizer_bytes, pk_parameter_bytes, pk_root_bytes,
+    show (fun i : ChainIndex => littleEndianBytes 20 (sig.fields.chainValues i)) =
+      fun i => (sig.bytes.toList.drop (20 + 20 * i.val)).take 20 from funext (sig_value_bytes sig)]
+  have hs : ∀ z < logLifetime,
+      (fun z => littleEndianBytes 20 (if h : z < logLifetime then sig.fields.authenticationPath ⟨z, h⟩
+        else 0)) z = (sig.bytes.toList.drop (1620 + 20 * z)).take 20 := fun z hz => by
+    simp only [hz, ↓reduceDIte]
+    exact sig_sibling_bytes sig ⟨z, hz⟩
+  unfold XmssRowsCheck
+  simp only
+  rw [xNode_congr (n := logLifetime) hs logLifetime le_rfl]
+
+/-- **leanXMSS verification from the guest's rows**: given the key's and the signature's bytes
+(`xmss_verify_iff_bytes`), the digest `D`, chain ends `ends` and nodes `nodes` with every hash equal
+to its step over the prefix `P ‖ address`, the signature verifies. -/
+theorem xmss_verify_of_bytes (pk : PublicKey) (e : LeafIndex) (msg : Message) (sig : Signature)
+    (D : List UInt8) (ends : Fin chainCount → List UInt8) (nodes : Nat → List UInt8)
+    (hD : D = kHash (xDigestInput (sig.bytes.toList.take 20) (pk.bytes.toList.drop 20)
+      (pk.bytes.toList.take 20) msg e.val))
+    (hsum : ∑ g ∈ Finset.range 20, digitSum4 (D.getD g 0).toNat = 160)
+    (hends : ∀ i : Fin chainCount, ends i =
+      kWalk (xChainPre (pk.bytes.toList.drop 20) e.val i.val) (xDigit D i.val) (3 - xDigit D i.val)
+        ((sig.bytes.toList.drop (20 + 20 * i.val)).take 20))
+    (hleaf : nodes 0 = kHash (xLeafPre (pk.bytes.toList.drop 20) e.val ++ (List.ofFn ends).flatten))
+    (hnodes : ∀ z < 32, nodes (z + 1) = kstep (xNodePre (pk.bytes.toList.drop 20) e.val (z + 1))
+      (if e.val.testBit z then (sig.bytes.toList.drop (1620 + 20 * z)).take 20 ++ nodes z
+        else nodes z ++ (sig.bytes.toList.drop (1620 + 20 * z)).take 20))
+    (hroot : nodes 32 = pk.bytes.toList.take 20) :
+    verifyWithKeccak pk e msg sig = true :=
+  (xmss_verify_iff_bytes pk e msg sig).mpr
+    (xmssRowsCheck_of _ _ _ msg e.val _ _ D ends nodes hD hsum hends hleaf hnodes hroot)
 
 end
 end LeanVM.Guest.B1.Sig
