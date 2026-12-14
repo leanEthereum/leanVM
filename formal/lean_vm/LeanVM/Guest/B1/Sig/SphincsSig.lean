@@ -2,71 +2,59 @@
   LeanVM.Guest.B1.Sig.SphincsSig
 
   What `verify_lean_sphincs`'s soundness reads off its names and its three `sp_layer` calls' names:
-  the claim's cells and the signature.
+  the signature, and the statement the check is proved to meet.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Sig.Names
 public import LeanVM.Guest.B1.Sig.Codeword
-public import LeanVM.Guest.B1.Sig.InterfaceP
+public import LeanVM.Guest.B1.Sig.IfaceBase
 public import LeanVM.Guest.B1.Sig.SpLayerRef
 
 /-!
 # The signature of `verify_lean_sphincs`
 
-The check's claim cells (`spCs`) are the hinted cells `0` to `7`, the third plus the hinted
-`c[15]`; it stores their raw claim (`spRaw`) at the pointer. Its rows pin them to a claim's cells
-(`Node.LeanSphincsClaim.cells`), which carry the key and the message.
+The claim is not checked, only hashed: the five words at `signer` are the cells of the hinted
+`root ‖ P ‖ M` (`SphincsDigest`), so the key and the message the signature verifies under are the
+hint's.
 
 Every byte of the signature is a hinted word's (`spSigBytes`), in the statement's layout
-(`Sphincs.verifyBytes`): `R` (`rand[0]`'s sixteen bytes, then `rand[1]` and `rand[2]` in the
-exponent); per FORS tree its hinted secret and siblings; per layer, from the bottom up, its counter
+(`Sphincs.verifyBytes`): `R` (`rnd[0]`'s sixteen bytes, then the four bytes of `rnd[1]`, a word of
+`K`); per FORS tree its hinted secret and siblings; per layer, from the bottom up, its counter
 (`ctr[j]` in the exponent), its chains' values and its siblings. A layer's counter and chains are
 names of its `sp_layer` call (`ρl l`): a chain's value is its hinted start, or, at its top digit,
-its end in the key's grid.
+its end: in the key's `vals` slot for the first two chains, else in the key's grid.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest.Value.Keccak (cellBytes)
 
 @[expose] public section
 
-/-! ## The layers' calls
-
-Layer `l`'s call `sp_layer(c[0], ep_l, key_l, signed_l[0], signed_l[1], tabs)`: its arguments
-are terms of the check's names (`spLayerArgs`, `SpLayerRef`), its returns names. -/
-
-/-- Layer `l`'s call's return names, its key's slot `leaf_l`. -/
-def spLayerRetNames (l : ℕ) : List SphName := [.leaf l 0, .leaf l 1]
-
 /-! ## Read off the names -/
-
-/-- The claim's cells: the hinted cells `0` to `7`, the third plus `c[15]` (`canonical_claim`'s
-return). -/
-def spCs (ρ : SphName → E) : List E :=
-  (List.range 8).map fun i => if i = 2 then ρ (.c 2) + ρ (.c 15) else ρ (.c i)
-
-theorem spCs_eq (ρ : SphName → E) : spCs ρ =
-    [ρ (.c 0), ρ (.c 1), ρ (.c 2) + ρ (.c 15), ρ (.c 3), ρ (.c 4), ρ (.c 5), ρ (.c 6), ρ (.c 7)] := rfl
 
 /-- In a layer's call, chain `i`'s digit: the arm its dispatch takes. -/
 noncomputable def spDigit (ρl : LName → E) (i : ℕ) : ℕ := logG (ρl (.dig i)) 16
 
-/-- In a layer's call, chain `i`'s value: its end in the key's grid at its top digit (the grid's
-cells as the call computes them, `slSt`: the first `y·lane`), else its hinted start. -/
+/-- In a layer's call, chain `i`'s value: at its top digit its end, in the `vals` slot (the first
+two chains) or in the key's grid (the grid's cells as the call computes them, `slSt`), else its
+hinted start. -/
 noncomputable def spChainValue (ρl : LName → E) (i : ℕ) : List UInt8 :=
-  if spDigit ρl i = 15 then gridValue (fun k => (slSt k).eval ρl) i
+  if spDigit ρl i = 15 then
+    (if i < 2 then slotValue (ρl (.vals (2 * i))) (ρl (.vals (2 * i + 1)))
+     else gridValue (fun k => (slSt k).eval ρl) i)
   else slotValue (ρl (.start (2 * i))) (ρl (.start (2 * i + 1)))
 
 /-- In a layer's call, the counter's four bytes, hinted in the exponent. -/
 noncomputable def spCounterBytes (ρl : LName → E) : List UInt8 :=
   (List.range 4).map fun j => (logG (ρl (.ctr j)) 256).toUInt8
 
-/-- `R`'s bytes: `rand[0]`'s sixteen, then the bytes `rand[1]` and `rand[2]` spell in the exponent. -/
-noncomputable def spRandBytes (ρ : SphName → E) : List UInt8 :=
-  (Value.Keccak.cellBytes (ρ (.rand 0))) ++ [(logG (ρ (.rand 1)) 256).toUInt8, (logG (ρ (.rand 2)) 256).toUInt8]
+/-- `R`'s bytes: `rnd[0]`'s sixteen, then the four bytes of `rnd[1]`, a word of `K`. -/
+def spRandBytes (ρ : SphName → E) : List UInt8 :=
+  cellBytes (ρ (.rnd 0)) ++ (K.toBytes ((ρ (.rnd 1)).limb 0)).take 4
 
 /-- **The signature's bytes**, in the statement's layout: `R`; per FORS tree its secret and its
 siblings; per layer its counter, its chains and its siblings. -/
@@ -88,22 +76,23 @@ noncomputable def spSigOf (ρ : SphName → E) (ρl : ℕ → LName → E) : Sph
 
 /-- **`verify_lean_sphincs(signer)` is sound, inline in its loop as the statements `seg`**: with its
 calls of `sp_layer` (the function `layerFn`) in the relation `layerR`, whenever `seg` holds of `σ`
-before `rest`, `rest` holds, the five words at the pointer `σ signer` are the raw claim (`spRaw`) of
-the eight cells `csOf σ`, those cells are a claim's, and when they are a key's and a message's (`Node.LeanSphincsClaim.cells`),
-the reader is a memory image's (`ImageReader`) and the window table at `σ bb` is `main`'s
-(`ByteBits`), the signature `sigOf σ ρl` verifies the message under the key for every valuation `ρl` of the three calls that
-`Layers` accepts. -/
-def verify_lean_sphincs_sound_Spec (seg : List Stmt) (signer bb : V) (csOf : Val → List E)
+before `rest`, `rest` holds, and there are a key `pk` and a message `m` such that the five words at
+the pointer `σ signer` are the cells of their claim (`LeanSphincsClaim.bytes`, `cellsOfBytes`) and,
+the reader being a memory image's (`ImageReader`) and the window table at `σ bb` `main`'s
+(`ByteBits`), the signature `sigOf σ ρl` verifies `m` under `pk` for every valuation `ρl` of the
+three calls that `Layers` accepts. -/
+def verify_lean_sphincs_sound_Spec (seg : List Stmt) (signer bb : V)
     (layerFn : FnId) (layerR : Reader → List E → List E → Prop)
     (Layers : Reader → Val → (ℕ → LName → E) → Prop)
     (sigOf : Val → (ℕ → LName → E) → Sphincs.Signature) : Prop :=
   ∀ (C : CallRel) (rd : Reader), (∀ args rets, C layerFn args rets → layerR rd args rets) →
     ∀ (σ : Val) (rest : List Stmt) (next : Prop) (kret : List E → Prop),
       Stmt.HoldsList C rd σ (seg ++ rest) next kret →
-      Stmt.HoldsList C rd σ rest next kret ∧ ClaimAt rd (σ signer) (spRaw (csOf σ)) ∧
-        (∃ c : Node.LeanSphincsClaim, c.cells = csOf σ) ∧
-        ∀ (pk : Sphincs.PublicKey) (m : HashSig.Message), csOf σ = Node.LeanSphincsClaim.cells (pk, m) →
-          ImageReader rd → ByteBits rd (σ bb) → ∀ ρl, Layers rd σ ρl → Sphincs.verifyWithKeccak pk m (sigOf σ ρl) = true
+      Stmt.HoldsList C rd σ rest next kret ∧
+        ∃ (pk : Sphincs.PublicKey) (m : HashSig.Message),
+          ClaimCellsAt rd (σ signer) (Prover.cellsOfBytes (Node.LeanSphincsClaim.bytes (pk, m))) ∧
+            (ImageReader rd → ByteBits rd (σ bb) →
+              ∀ ρl, Layers rd σ ρl → Sphincs.verifyWithKeccak pk m (sigOf σ ρl) = true)
 
 end
 end LeanVM.Guest.B1.Sig
