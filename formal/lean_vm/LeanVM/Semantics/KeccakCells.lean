@@ -551,14 +551,29 @@ def outLimb (O : ℕ → K) : Option ℕ → K
 
 /-- **The cell a row writes at `g^c · o_out`** under the flags `f`, from its output words `O`, its
 input words `W` and its fill limbs (`flushesKeccak`): the output's lanes in the layout `outOdd`;
-under `place` the first three cells' limbs `placeLimb`. -/
+under `place` the `placedCells` first cells' limbs `placeLimb`. -/
 def writeCell (f : KeccakFlagBits) (O W : ℕ → K) (fb fa pa : K) (c : ℕ) : E :=
   match f.place with
   | some pc =>
-    if c < 3 then
+    if c < placedCells pc then
       E.ofLimbs (placeLimb O W fb fa pa (2 * pc) (2 * c)) (placeLimb O W fb fa pa (2 * pc) (2 * c + 1)) 0
     else E.ofLimbs (outLimb O (cellLanes f.outOdd c).1) (outLimb O (cellLanes f.outOdd c).2) 0
   | none => E.ofLimbs (outLimb O (cellLanes f.outOdd c).1) (outLimb O (cellLanes f.outOdd c).2) 0
+
+/-- Past the third cell no placed write writes: the cell is the output's, in the layout `outOdd`. -/
+theorem writeCell_default (f : KeccakFlagBits) (O W : ℕ → K) (fb fa pa : K) {c : ℕ}
+    (hc : 3 ≤ c) :
+    writeCell f O W fb fa pa c =
+      E.ofLimbs (outLimb O (cellLanes f.outOdd c).1) (outLimb O (cellLanes f.outOdd c).2) 0 := by
+  unfold writeCell
+  split
+  · rename_i pc _
+    have : placedCells pc ≤ 3 := by
+      have := pc.isLt
+      simp only [placedCells, keccakValueBytes]
+      omega
+    simp only [show ¬ c < placedCells pc by omega, ↓reduceIte]
+  · rfl
 
 /-- A written cell has a zero limb `2`. -/
 @[simp] theorem writeCell_limb_two (f : KeccakFlagBits) (O W : ℕ → K) (fb fa pa : K) (c : ℕ) :
@@ -693,7 +708,7 @@ theorem placedBytes_writeCell (f : KeccakFlagBits) (S L : KeccakState) (F pb pa 
     rw [getElem?_flatMap_limbs _ _ hlt, List.getElem?_eq_getElem hi',
       ← List.getD_eq_getElem _ 0 hi', outputValue_getD S hi, Option.some.injEq]
     simp only [List.getElem_map, List.getElem_range, writeCell, hp]
-    have hm : (2 * pc.val + i) / 16 < 3 := by omega
+    have hm : (2 * pc.val + i) / 16 < placedCells pc := by rw [hpc]; omega
     simp only [hm, ↓reduceIte, limb_ofLimbs, Fin.isValue]
     split_ifs with hlo
     · simp only [Fin.isValue, Matrix.cons_val_zero]
