@@ -36,23 +36,23 @@ theorem b39b_in_code : b39b.IsInfixAt code (b39Offset + 21) := by
   simpa [b39b] using this
 
 theorem b39c_in_code : b39c.IsInfixAt code (b39Offset + 23) := by
-  have := isInfixAt_sub b39_in_code 23 5 (by decide)
+  have := isInfixAt_sub b39_in_code 23 3 (by decide)
   simpa [b39c] using this
 
-theorem b39d_in_code : b39d.IsInfixAt code (b39Offset + 28) := by
-  have := isInfixAt_sub b39_in_code 28 1 (by decide)
+theorem b39d_in_code : b39d.IsInfixAt code (b39Offset + 26) := by
+  have := isInfixAt_sub b39_in_code 26 1 (by decide)
   simpa [b39d] using this
 
-theorem b39e_in_code : b39e.IsInfixAt code (b39Offset + 29) := by
-  have := isInfixAt_sub b39_in_code 29 1 (by decide)
+theorem b39e_in_code : b39e.IsInfixAt code (b39Offset + 27) := by
+  have := isInfixAt_sub b39_in_code 27 1 (by decide)
   simpa [b39e] using this
 
-theorem b39f_in_code : b39f.IsInfixAt code (b39Offset + 30) := by
-  have := isInfixAt_sub b39_in_code 30 1 (by decide)
+theorem b39f_in_code : b39f.IsInfixAt code (b39Offset + 28) := by
+  have := isInfixAt_sub b39_in_code 28 1 (by decide)
   simpa [b39f] using this
 
-theorem b39g_in_code : b39g.IsInfixAt code (b39Offset + 31) := by
-  have := isInfixAt_sub b39_in_code 31 24 (by decide)
+theorem b39g_in_code : b39g.IsInfixAt code (b39Offset + 29) := by
+  have := isInfixAt_sub b39_in_code 29 25 (by decide)
   rw [List.take_of_length_le (by decide)] at this
   simpa [b39g] using this
 

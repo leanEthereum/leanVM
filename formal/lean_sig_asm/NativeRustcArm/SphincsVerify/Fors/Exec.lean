@@ -29,30 +29,29 @@ def ldE (x : XReg) : SState := init [(20, false)] .sp [(x, .ptr 0 0)]
 
 def b39a : List Directive := b39.take 21
 def b39b : List Directive := (b39.drop 21).take 2
-def b39c : List Directive := (b39.drop 23).take 5
-def b39d : List Directive := (b39.drop 28).take 1
-def b39e : List Directive := (b39.drop 29).take 1
-def b39f : List Directive := (b39.drop 30).take 1
-def b39g : List Directive := b39.drop 31
+def b39c : List Directive := (b39.drop 23).take 3
+def b39d : List Directive := (b39.drop 26).take 1
+def b39e : List Directive := (b39.drop 27).take 1
+def b39f : List Directive := (b39.drop 28).take 1
+def b39g : List Directive := b39.drop 29
 
 def s33 : SState :=
-  fE [(.X25, .ptr 0 15272), (.X24, .ptr 0 16064), (.X21, .ptr 0 14464), (.X9, .lit 220),
-    (.X10, .lit 3)] [(.reg .X26, 17)]
-def sP3 : SState := fE [(.X22, .ptr 0 7520)]
-def sP7 : SState := fE [(.X12, .lit 3)]
-def s40 : SState := fE [(.X20, .ptr 0 7720)] [] [litE 7856 0]
-def s45 : SState := fE [(.X28, .lit 136), (.X23, .lit 20), (.X25, .lit 22), (.X21, .ptr 0 11264)]
+  fE [(.X25, .ptr 0 14464), (.X21, .ptr 0 15256), (.X9, .lit 220), (.X26, .lit 3)]
+    [(.reg .X19, 17)]
+def sP7 : SState := fE [(.X26, .lit 3)]
+def s40 : SState := fE [(.X20, .ptr 0 7712)] [] [litE 7848 0]
+def s45 : SState := fE [(.X24, .lit 136), (.X23, .lit 20), (.X28, .lit 22), (.X21, .ptr 0 6912)]
 def s46 : SState := fE [(.X1, .lit 42), (.X23, .lit 20)]
-def s47 : SState := fE [(.X20, .ptr 0 7720), (.X23, .lit 20), (.X21, .ptr 0 11264), (.X22, .lit 22)]
-def s48 : SState := fE [(.X22, .lit 22)] [] [litE 7856 20]
-def s44 : SState := fE [(.X25, .lit 22), (.X22, .lit 22), (.X21, .ptr 0 11264)]
-def s53 : SState := fE [(.X28, .lit 136), (.X23, .lit 42), (.X25, .lit 40), (.X21, .ptr 0 13664)]
+def s47 : SState := fE [(.X20, .ptr 0 7712), (.X23, .lit 20), (.X21, .ptr 0 6912), (.X22, .lit 22)]
+def s48 : SState := fE [(.X22, .lit 22)] [] [litE 7848 20]
+def s44 : SState := fE [(.X28, .lit 22), (.X22, .lit 22), (.X21, .ptr 0 6912)]
+def s53 : SState := fE [(.X24, .lit 136), (.X23, .lit 42), (.X28, .lit 40), (.X21, .ptr 0 12856)]
 def s54 : SState := fE [(.X1, .lit 82), (.X23, .lit 42)]
-def s55 : SState := fE [(.X20, .ptr 0 7720), (.X23, .lit 42), (.X21, .ptr 0 13664), (.X22, .lit 40)]
-def s56 : SState := fE [(.X22, .lit 40)] [] [litE 7856 42]
-def s52 : SState := fE [(.X25, .lit 40), (.X22, .lit 40), (.X21, .ptr 0 13664)]
+def s55 : SState := fE [(.X20, .ptr 0 7712), (.X23, .lit 42), (.X21, .ptr 0 12856), (.X22, .lit 40)]
+def s56 : SState := fE [(.X22, .lit 40)] [] [litE 7848 42]
+def s52 : SState := fE [(.X28, .lit 40), (.X22, .lit 40), (.X21, .ptr 0 12856)]
 def s60 : SState := fE [(.X23, .lit 82)]
-def s61 : SState := fE [(.X20, .ptr 0 7720), (.X23, .lit 82)]
+def s61 : SState := fE [(.X20, .ptr 0 7712), (.X23, .lit 82)]
 def s62 : SState := fE [(.X23, .lit 82)]
 
 end
@@ -68,7 +67,7 @@ sym_block run_b37 := exec b37 (fE [])
 sym_block run_b38 := exec b38 (fE [])
 sym_block run_b39a := exec b39a (fE [])
 sym_block run_b39b := exec b39b (ldE .X9)
-sym_block run_b39c := exec b39c sP3
+sym_block run_b39c := exec b39c (fE [])
 sym_block run_b39d := exec b39d (ldE .X8)
 sym_block run_b39e := exec b39e (fE [])
 sym_block run_b39f := exec b39f (ldE .X8)
