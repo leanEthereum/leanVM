@@ -15,7 +15,7 @@ Keccak-256 over a permutation `π`), on what it shares with leanSPHINCS
 /-!
 ## leanXMSS
 
-The scheme specified in `doc/lean_xmss`: one Merkle tree of height 32 over the `2^32` WOTS+C
+The scheme specified in https://github.com/ethereum/lean-xmss: one Merkle tree of height 32 over the `2^32` WOTS+C
 one-time keys. A leaf index `idx < 2^32` signs with key `idx`.
 
 * Secret keys, messages, public keys and signatures are 32, 40, 40 and 2260 bytes (`SecretKey`,
@@ -114,7 +114,7 @@ structure SignatureFields where
 deriving DecidableEq
 
 /-- The fields' bytes, `rho || y_0 || ... || y_{v-1} || pi_0 || ... || pi_{h-1}`
-(`doc/lean_xmss` §sec:scheme). -/
+(the leanXMSS specification). -/
 def SignatureFields.toBytes (fields : SignatureFields) : List UInt8 :=
   littleEndianBytes 20 fields.randomizer ++
     digestsPayload fields.chainValues ++ digestsPayload fields.authenticationPath

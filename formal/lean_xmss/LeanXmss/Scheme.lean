@@ -9,7 +9,7 @@ public import Common.WithHash
 /-!
 # leanXMSS
 
-The scheme of `crates/lean_xmss/src`, specified in `doc/lean_xmss`: one Merkle tree of height 32
+The scheme of `crates/lean_xmss/src`, specified in https://github.com/ethereum/lean-xmss: one Merkle tree of height 32
 over the `2^32` WOTS+C one-time keys. A leaf index `idx < 2^32` signs with key `idx`.
 
 * WOTS+C: 80 chains of 4 positions. A 20-byte digest is read as 80 base-4 digits, as FIPS 205's

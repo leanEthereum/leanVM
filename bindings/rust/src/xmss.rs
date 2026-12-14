@@ -4,7 +4,7 @@
 //!
 //! - Paper: "Hash-Based Multi-Signatures for Post-Quantum Ethereum".
 //! - Venue: IACR Communications in Cryptology 2(1), 2025.
-//! - Normative source: the leanXMSS specification, `doc/lean_xmss/`.
+//! - Normative source: the leanXMSS specification, <https://github.com/ethereum/lean-xmss>.
 //!
 //! ```text
 //!     hash         Keccak-256, truncated to n = 20 bytes

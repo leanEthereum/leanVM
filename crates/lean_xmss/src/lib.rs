@@ -16,7 +16,7 @@
 //!
 //! The default `std` feature provides the signing API. Verification works without std.
 //!
-//! [leanXMSS specification]: https://github.com/leanEthereum/leanVM/releases/download/doc-latest/leanXMSS.pdf
+//! [leanXMSS specification]: https://github.com/ethereum/lean-xmss
 
 #![cfg_attr(not(any(feature = "std", test)), no_std)]
 #![cfg_attr(not(feature = "std"), allow(dead_code))]
