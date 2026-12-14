@@ -497,13 +497,14 @@ def x64CopyCallsCopies (elf : File) (prog : Program) (callees : List (String × 
 
 /-- The functions of `fns` of which `elf` holds more than one copy, each with the addresses of its
 copies. A copy counts only if its calls to the functions of `callees` land on copies of them
-(`x64CopyCallsCopies`; every copy counts when `callees` is empty). It counts strict copies only (`x64FuncCopies` at every byte offset of every executable
-segment, writable ones included): bytes that decode to the instructions of the function, any
-target for its calls to other functions. A copy whose GOT loads or calls a linker relaxed (`lea`,
-`addr32 call`) is not counted. Applied to the entry points a binding calls: a second copy of one is
-code that `verifyX64Elf` checks against nothing, so a caller could reach it in place of the checked
-one. A callee needs no such check, as the checked entry points call the checked callee addresses;
-rustc can also emit a callee such as `keccak_f` again for unrelated Rust code. -/
+(`x64CopyCallsCopies`; every copy counts when `callees` is empty). It counts strict copies only
+(`x64FuncCopies` at every byte offset of every executable segment, writable ones included): bytes
+that decode to the instructions of the function, any target for its calls to other functions. A copy
+whose GOT loads or calls a linker relaxed (`lea`, `addr32 call`) is not counted. Applied to the
+entry points a binding calls: a second copy of one is code that `verifyX64Elf` checks against
+nothing, so a caller could reach it in place of the checked one. A callee needs no such check, as
+the checked entry points call the checked callee addresses; rustc can also emit a callee such as
+`keccak_f` again for unrelated Rust code. -/
 def x64DuplicateCopies (fns : List (String × Program)) (elf : File)
     (callees : List (String × Program) := []) : List (String × List Nat) :=
   fns.filterMap fun (name, prog) =>

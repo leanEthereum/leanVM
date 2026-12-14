@@ -396,14 +396,14 @@ def armCopyCallsCopies (elf : File) (prog : Program) (callees : List (String × 
 
 /-- The functions of `fns` of which `elf` holds more than one copy, each with the addresses of its
 copies. A copy counts only if its calls to the functions of `callees` land on copies of them
-(`armCopyCallsCopies`; every copy counts when `callees` is empty). It counts strict copies and relaxed ones (`armFuncCopies` with `allowAdrpRelax`, at every
-4-byte-aligned position of every executable segment, writable ones included): words that decode
-to the instructions of the function, any target for its calls to other functions, or to the same
-with `adrp xN; add xN, xN, :lo12:` pairs rewritten to `nop; adr xN`. Applied to the entry points a
-binding calls: a second copy of one is code that `verifyArmElf` checks against nothing, so a caller
-could reach it in place of the checked one. A callee needs no such check, as the checked entry
-points call the checked callee addresses; rustc can also emit a callee such as `keccak_f` again for
-unrelated Rust code. -/
+(`armCopyCallsCopies`; every copy counts when `callees` is empty). It counts strict copies and
+relaxed ones (`armFuncCopies` with `allowAdrpRelax`, at every 4-byte-aligned position of every
+executable segment, writable ones included): words that decode to the instructions of the function,
+any target for its calls to other functions, or to the same with `adrp xN; add xN, xN, :lo12:` pairs
+rewritten to `nop; adr xN`. Applied to the entry points a binding calls: a second copy of one is
+code that `verifyArmElf` checks against nothing, so a caller could reach it in place of the checked
+one. A callee needs no such check, as the checked entry points call the checked callee addresses;
+rustc can also emit a callee such as `keccak_f` again for unrelated Rust code. -/
 def armDuplicateCopies (fns : List (String × Program)) (elf : File)
     (callees : List (String × Program) := []) : List (String × List Nat) :=
   fns.filterMap fun (name, prog) =>
