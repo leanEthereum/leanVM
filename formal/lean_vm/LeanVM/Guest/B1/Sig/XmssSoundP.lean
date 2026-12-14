@@ -71,31 +71,12 @@ theorem lt_of_shift {g : ℕ} (hg : g < 2 ^ 64) (h : (K.ofBits g).lane >>> 16 = 
 
 /-! ## The prologue -/
 
-/-- **A `range_row`'s command** as the compiler folds it (`xRangeRow`): the slots' second cells are
-canonical with zero top limbs, and `y` times the `u16` cell has limb `1` below `2^16`. -/
-theorem xRangeRow_sat {rd : Reader} {ρ : XName → E} {ua ub : Tm XName} {u16 : Option (Tm XName)}
-    {outs : List (Tm XName)} (h : (xRangeRow ua ub u16 outs).Sat rd ρ) :
-    SlotTail (ua.eval ρ) ∧ SlotTail (ub.eval ρ) ∧
-      (∀ t, u16 = some t → ((y * t.eval ρ).limb 1).lane >>> 16 = 0) ∧ (ua.eval ρ).limb 2 = 0 ∧
-      (ub.eval ρ).limb 2 = 0 := by
-  have hh : KeccakHolds (thFlags 0) _ (outs.map (Tm.eval ρ)) := h.2.2
-  cases u16 with
-  | none =>
-    have := rangeRow_facts (u16 := 0) (u48 := 0) (ua := ua.eval ρ) (ub := ub.eval ρ) (by
-      rw [mul_zero, mul_zero]; exact hh)
-    exact ⟨this.1, this.2.1, fun t ht => by simp at ht, this.2.2.2.2.1, this.2.2.2.2.2.1⟩
-  | some t =>
-    have := rangeRow_facts (u16 := t.eval ρ) (u48 := 0) (ua := ua.eval ρ) (ub := ub.eval ρ) (by
-      rw [mul_zero]; exact hh)
-    exact ⟨this.1, this.2.1, fun t' ht => by cases ht; exact this.2.2.1, this.2.2.2.2.1,
-      this.2.2.2.2.2.1⟩
-
 /-- The hint's numbers from the words' ones. -/
 def hintOf (p : ℕ → ℕ) (rt l0 l1 : ℕ) (m : ℕ → ℕ) : Hint := ⟨p, rt, l0, l1, m⟩
 
-/-- **The prologue**: the hinted words are in `K`, the four range rows bound `h[0..6]` and `rnd[1]`
-below `2^32` and `edge[1]` below `2^16`, and the five stores put the claim's cells at `signer`. The
-hint is the `Hint` of those numbers. -/
+/-- **The prologue**: `h[6..13]` and `edge` are in `K`, the four range rows read `h[0..6]` and
+`rnd[1]` as slots' second cells, which bounds them below `2^32`, and `edge[1]` below `2^16`, and the
+five stores put the claim's cells at `signer`. The hint is the `Hint` of those numbers. -/
 theorem xPrologue_sound {rd : Reader} {ρ : XName → E} (hK : Cmd.SatList rd ρ xInK)
     (hR : Cmd.SatList rd ρ xRanges) (hC : Cmd.SatList rd ρ xClaim) :
     ∃ (h : Hint) (rn : ℕ), h.Ok ∧ h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn ∧ rn < 2 ^ 32 ∧
@@ -103,25 +84,20 @@ theorem xPrologue_sound {rd : Reader} {ρ : XName → E} (hK : Cmd.SatList rd ρ
       ∃ g0 g1 : ℕ, g0 < 2 ^ 64 ∧ g1 < 2 ^ 16 ∧ ρ (.edge 0) = word g0 0 ∧ ρ (.edge 1) = word g1 0 := by
   simp only [xInK, xRanges, Cmd.satList_append, Cmd.satList_unroll] at hK hR
   obtain ⟨hK6, hK12, hKe, -⟩ := hK
-  have k0 := hK6 0 (by omega) (by omega)
-  have k1 := hK6 1 (by omega) (by omega)
-  have k2 := hK6 2 (by omega) (by omega)
   have k3 := hK6 3 (by omega) (by omega)
   have k4 := hK6 4 (by omega) (by omega)
   have k5 := hK6 5 (by omega) (by omega)
-  simp only [Cmd.SatList, Cmd.Sat, Tm.eval, and_true] at k0 k1 k2 k3 k4 k5 hK12 hKe
+  simp only [Cmd.SatList, Cmd.Sat, Tm.eval, and_true] at k3 k4 k5 hK12 hKe
   obtain ⟨r1, r2, r3, r4, -⟩ := hR
-  have r1 := xRangeRow_sat r1
-  have r2 := xRangeRow_sat r2
-  have r3 := xRangeRow_sat r3
-  have r4 := xRangeRow_sat r4
+  have r1 := rangeRow_sat r1
+  have r2 := rangeRow_sat r2
+  have r3 := rangeRow_sat r3
+  have r4 := rangeRow_sat r4
   simp only [Tm.eval] at r1 r2 r3 r4
-  obtain ⟨t0, t1, s16, z0, z1⟩ := r1
-  obtain ⟨t2, t3, -, z2, z3⟩ := r2
-  obtain ⟨t4, t5, -, z4, z5⟩ := r3
-  obtain ⟨t6, -, -, z6, -⟩ := r4
-  have s16 := s16 _ rfl
-  simp only [Tm.eval] at s16
+  obtain ⟨t1, t2, s16, z1, z2, -⟩ := r1
+  obtain ⟨t3, t4, -, z3, z4, -⟩ := r2
+  obtain ⟨t5, t0, -, z5, z0, -⟩ := r3
+  obtain ⟨t6, -, -, z6, -, -⟩ := r4
   obtain ⟨n0, hn0, e0⟩ := slotTail_word t0 z0
   obtain ⟨n1, hn1, e1⟩ := slotTail_word t1 z1
   obtain ⟨n2, hn2, e2⟩ := slotTail_word t2 z2
@@ -136,9 +112,11 @@ theorem xPrologue_sound {rd : Reader} {ρ : XName → E} (hK : Cmd.SatList rd ρ
   obtain ⟨m2, hm2, e10⟩ := isInK_word k5.1
   obtain ⟨m3, hm3, e11⟩ := isInK_word k5.2
   obtain ⟨m4, hm4, e12⟩ := isInK_word hK12.1
-  obtain ⟨g0, hg0, eg0⟩ := isInK_word hKe.1
-  obtain ⟨g1, hg1, eg1⟩ := isInK_word hKe.2
-  rw [eg1, y_word_limb1] at s16
+  obtain ⟨g0, hg0, eg0⟩ := isInK_word hK12.2
+  obtain ⟨g1, hg1, eg1⟩ := isInK_word hKe.1
+  rw [eg1] at s16
+  change ((y * word g1 0).limb 1).lane >>> 16 = 0 at s16
+  rw [y_word_limb1] at s16
   have hg16 := lt_of_shift hg1 s16
   let h : Hint := ⟨fun i => [n0, n1, n2, n3, n4].getD i 0, n5, l0, l1, fun i => [m0, m1, m2, m3, m4].getD i 0⟩
   have ho : h.Ok := by
