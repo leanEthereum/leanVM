@@ -220,11 +220,11 @@ lakefiles() {
 
 spec_copies() {
   once spec-copies || return 0
-  step "stack_offsets_x64: its copy of the statement's stackOffsets, log2Ceil and bitLength is their text, and its" \
-    "guards hold the entry stub's cases (spec-copy-scan.py)"
+  step "stack_offsets_x64: its copy of the statement's stackOffsets, log2Ceil and bitLength holds only the three" \
+    "definitions and its guards, which hold the entry stub's cases (spec-copy-scan.py)"
   bash tools/test-spec-copy-scan.sh >&2 || fail "spec-copy-scan.py misses a planted difference"
   python3 -I tools/spec-copy-scan.py . \
-    || fail "stack_offsets_x64's copy of the statement's stackOffsets differs from it, or its guards from the stub's cases"
+    || fail "stack_offsets_x64's copy of the statement's stackOffsets holds more than the three definitions and its guards, or its guards differ from the stub's cases"
 }
 
 statement() {
@@ -402,6 +402,13 @@ stack_offsets_x64() {
   lakefiles
   spec_copies
   build stack_offsets_x64 '(StackOffsetsX64)'
+  step "stack_offsets_x64: its copy of the statement's stackOffsets, log2Ceil and bitLength holds their kernel" \
+    "declarations, and its end theorems use the copy (spec-copy-check.sh)"
+  (cd Statement && capped lake build -q Statement.Keccak Statement.Verifier.Layout) \
+    || fail "Statement: Statement.Keccak and Statement.Verifier.Layout do not build"
+  bash tools/test-spec-copy-check.sh >&2 || fail "SpecCopyCheck.lean misses a planted difference"
+  bash tools/spec-copy-check.sh . \
+    || fail "stack_offsets_x64's copy of the statement's stackOffsets differs from it as a kernel declaration, or an end theorem uses another"
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"

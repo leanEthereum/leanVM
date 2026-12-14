@@ -10,8 +10,8 @@ offsets and the log size of their total, `log2Ceil`. It specifies `verifier::mul
 The definitions of `bitLength`, `log2Ceil` and `stackOffsets` are the text of the statement's
 (`LeanVM.bitLength` and `LeanVM.log2Ceil` in `formal/Statement/Keccak.lean`, `LeanVM.Protocol.Verifier.stackOffsets`
 in `formal/Statement/Verifier/Layout.lean`), restated because this project requires Kraken alone, not `Statement`.
-`formal/tools/spec-copy-scan.py` checks, in the gate, that the texts are equal, comments and whitespace aside, and
-that this module holds no other command but its namespace's and the guards.
+In the gate, `formal/tools/spec-copy-check.sh` checks that they elaborate to the statement's kernel declarations, and
+`formal/tools/spec-copy-scan.py` that this module holds no other command but its namespace's and the guards.
 
 The first `#guard`s below evaluate `stackOffsets` on the inputs of the stub's cases of at most 96 entries
 (`replay/start-stack-table.S`) and compare it with each case's expected offsets and log size. `replay.sh` runs the

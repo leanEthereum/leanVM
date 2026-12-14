@@ -1,36 +1,31 @@
 #!/usr/bin/env python3
-"""Check that `stack_offsets_x64`'s copy of the statement's `stackOffsets`, `log2Ceil` and `bitLength` is the
-statement's text, that the copy holds nothing else but its guards, and that its guards hold the entry stub's case data.
+"""Check that `stack_offsets_x64`'s copy of the statement's `stackOffsets`, `log2Ceil` and `bitLength` holds those
+three definitions, its namespace's commands and its guards, in that order and nothing else, and that its active guards
+hold the entry stub's case data.
 
   python3 -I tools/spec-copy-scan.py FORMAL_DIR
 
 `stack_offsets_x64` requires Kraken alone, not `Statement`, so `StackOffsetsX64/StackOffsetsSpec.lean` restates
-the three definitions, and its end theorems state the result of `stack_offsets` against them.
+the three definitions. That they mean what the statement's mean is `spec-copy-check.sh`'s check, which compares the
+kernel declarations; this scan checks the copy's text around them, which that check does not read: the attributes and
+commands that could change how the guards evaluate, and the guards.
 
-Every file is read with its comments blanked by `escape-scan.py`'s `strip_comments` (`--` to the end of the line,
-`/- ... -/` nested, string, raw string and character literals and `«»` names kept as code), and then split into
-top-level commands: a command starts at a command keyword (`def`, `end`, `open`, `#guard`, any `#` command, ...)
-that is not part of a name, with the attributes (`@[...]`) and modifiers (`private`, `public`, ...) directly before
-it, and runs to the next command's start, blank and unindented lines included, as Lean reads it. Doc comments
-(`/-- ... -/`) and module docs (`/-! ... -/`) are blanked too: Lean parses no code in them, so they cannot change
-what a definition computes, and the copy's describe its definitions in its own words. Lean ends a definition at
-either, but each is followed by a command whose keyword starts one here, so blanking them moves no definition's
-end, and a doc comment planted inside a definition makes it longer, not shorter, which can fail the comparison but
-not hide text from it. A keyword inside a term (`open ... in`) also starts a command here, which fails the
-comparison or the copy's command list below, never passes text unread.
+The copy is read with `escape-scan.py`'s `read_lean`, which fails on a character that Lean and Python read differently
+(a lone carriage return, another control character, a space other than ` `), and its comments are blanked by
+`strip_comments` (`--` to the end of the line, `/- ... -/` nested, doc comments and module docs too, with string, raw
+string and character literals and `«»` names kept as code). The rest is split into top-level commands: a command
+starts at a command keyword (`def`, `end`, `open`, `#guard`, any `#` command, ...) that is not part of a name, with
+the attributes (`@[...]`) and modifiers (`private`, `public`, ...) directly before it, and runs to the next command's
+start, blank and unindented lines included, as Lean reads it. A keyword inside a term (`open ... in`) also starts a
+command here, which fails the frame below, never passes text unread.
 
 Fails, listing each hit, on:
 
-* a definition missing from `Statement/Keccak.lean` (`bitLength`, `log2Ceil`), from
-  `Statement/Verifier/Layout.lean` (`stackOffsets`) or from the copy, or a copy whose command differs from the
-  statement's, whitespace aside: the attributes and modifiers before its `def`, its header and its body to the next
-  command.
-* a name of the three declared more than once across `Statement/**/*.lean` (as a `def`, `abbrev`, `theorem`,
-  `opaque`, `instance` or another declaration, with any modifiers, by its last component), or anywhere but in its
-  file above: another declaration of the name could shadow the one compared.
-* a command of the copy that is none of `module`, `@[expose] public section`, `namespace`, `end` or `open` of its
-  namespace, the three definitions, each once, and a guard `#guard stackOffsets [input] == ([expected], log)` with
-  nothing after it: anything else could change what the definitions or the guards mean.
+* a character that Lean and Python read differently, on any line of the copy;
+* commands of the copy other than, in this order: `module`, `@[expose] public section`,
+  `namespace StackOffsetsX64.StackOffsetsSpec`, the definitions of `bitLength`, `log2Ceil` and `stackOffsets`, each
+  starting `def` and its name with no attribute or modifier, `end` and `open` of the namespace, and one or more guards
+  `#guard stackOffsets [input] == ([expected], log)` with nothing after them;
 * a case record of `stack_offsets_x64/replay/start-stack-table.S` (`.quad inputN, length, expectedN, log`) with at
   most 96 entries, the lengths that the proofs cover, or a case of `SMALL_CASES`, for which the copy holds no guard
   with the case's input, expected offsets and log size; or a guard that matches no such case. `replay.sh` checks the
@@ -46,16 +41,15 @@ _spec = importlib.util.spec_from_file_location(
 _escape_scan = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_escape_scan)
 strip_comments = _escape_scan.strip_comments
+read_lean = _escape_scan.read_lean
 
-STATEMENT = {
-    "bitLength": "Statement/Keccak.lean",
-    "log2Ceil": "Statement/Keccak.lean",
-    "stackOffsets": "Statement/Verifier/Layout.lean",
-}
 COPY = "stack_offsets_x64/StackOffsetsX64/StackOffsetsSpec.lean"
 NAMESPACE = "StackOffsetsX64.StackOffsetsSpec"
-# The copy's commands besides its definitions and guards, whitespace normalized.
-FRAME = {"module", "@[expose] public section", f"namespace {NAMESPACE}", f"end {NAMESPACE}", f"open {NAMESPACE}"}
+DEFINITIONS = ("bitLength", "log2Ceil", "stackOffsets")
+# The copy's commands before its guards, in order, whitespace normalized: a string is the whole command, a pattern the
+# definition of a name.
+FRAME = ["module", "@[expose] public section", f"namespace {NAMESPACE}",
+         *(re.compile(rf"def {name} .*") for name in DEFINITIONS), f"end {NAMESPACE}", f"open {NAMESPACE}"]
 STUB = "stack_offsets_x64/replay/start-stack-table.S"
 MAX_LENGTH = 96
 # Inputs that no stub case covers, with their results worked from the definition: one block of `2 ^ 1`, two equal
@@ -69,14 +63,14 @@ SMALL_CASES = {
 GUARD = re.compile(r"#guard stackOffsets \[([^\]]*)\] == \(\[([^\]]*)\], (\d+)\)")
 RECORD = re.compile(r"^\s+\.quad\s+(input\w+),\s*(\w+),\s*(expected\w+),\s*(\w+)\s*$")
 
-DECLARATIONS = {"def", "theorem", "lemma", "abbrev", "opaque", "instance", "axiom", "example", "structure", "class",
-                "inductive", "coinductive"}
 MODIFIERS = {"private", "protected", "public", "noncomputable", "partial", "unsafe", "nonrec", "meta", "local",
              "scoped"}
-KEYWORDS = DECLARATIONS | {
-    "module", "import", "namespace", "section", "end", "open", "export", "variable", "universe", "set_option",
-    "attribute", "mutual", "initialize", "builtin_initialize", "macro", "macro_rules", "syntax", "elab",
-    "elab_rules", "notation", "infix", "infixl", "infixr", "prefix", "postfix", "declare_syntax_cat"}
+KEYWORDS = {
+    "def", "theorem", "lemma", "abbrev", "opaque", "instance", "axiom", "example", "structure", "class", "inductive",
+    "coinductive", "module", "import", "namespace", "section", "end", "open", "export", "variable", "universe",
+    "set_option", "attribute", "mutual", "initialize", "builtin_initialize", "macro", "macro_rules", "syntax", "elab",
+    "elab_rules", "notation", "infix", "infixl", "infixr", "prefix", "postfix", "declare_syntax_cat", "unif_hint",
+    "add_decl_doc", "register_option"}
 # An attribute's opening, or a word: a keyword, a `#` command (but `#v[`, a vector literal) or a name's component. A
 # word directly after a name character or a `.` continues a name, as in `Nat.log2` or `x.end`.
 WORD = re.compile(r"@\[|(?<![\w.'!?«»])#?[^\W\d][\w'!?]*")
@@ -111,42 +105,12 @@ def commands(code):
     return [text for text in (" ".join(code[a:b].split()) for a, b in bounds) if text]
 
 
-def declared(command):
-    """The name that `command` declares, if it is a declaration, else None."""
-    i = 0
-    while (word := WORD.match(command, i)) and (word.group() == "@[" or word.group() in MODIFIERS):
-        i = closing(command, word.end()) if word.group() == "@[" else word.end()
-        i += len(command[i:]) - len(command[i:].lstrip())
-    header = re.match(r"(\w+) ([^\s(:{\[]+)", command[i:])
-    return header.group(2) if header and header.group(1) in DECLARATIONS else None
-
-
-def read(formal, path):
-    with open(os.path.join(formal, path), encoding="utf-8") as f:
-        return f.read()
-
-
-def declarations(formal, name):
-    """The files of `Statement/` that declare `name`, as its last component, once per declaration, as paths from
-    `formal`."""
-    found = []
-    for root, _, files in os.walk(os.path.join(formal, "Statement")):
-        for file in sorted(files):
-            if file.endswith(".lean"):
-                path = os.path.relpath(os.path.join(root, file), formal)
-                for command in commands(strip_comments(read(formal, path))):
-                    if (declared(command) or "").split(".")[-1] == name:
-                        found.append(path)
-    return found
-
-
 def words(items):
     return [int(x, 0) for x in items.replace(",", " ").split()]
 
 
 def stub_cases(text):
-    """The case records of at most `MAX_LENGTH` entries, as (input words, expected words, log size), and the
-    records' labels."""
+    """The case records of at most `MAX_LENGTH` entries, as (input words, expected words, log size)."""
     labels, current = {}, None
     for line in text.splitlines():
         label = re.match(r"^(\w+):\s*$", line)
@@ -177,30 +141,23 @@ def stub_cases(text):
 
 
 def main(formal):
-    hits = []
-    copy = commands(strip_comments(read(formal, COPY)))
-    for name, path in STATEMENT.items():
-        found = declarations(formal, name)
-        if found != [path]:
-            hits.append(f"Statement/: `{name}` is declared in {found or 'no file'}, not once in {path}")
-        original = [c for c in commands(strip_comments(read(formal, path))) if declared(c) == name]
-        copied = [c for c in copy if declared(c) == name]
-        if not original:
-            hits.append(f"{path}: no `def {name}`")
-        elif len(copied) != 1:
-            hits.append(f"{COPY}: {len(copied)} declarations of `{name}`, not one")
-        elif original[0] != copied[0]:
-            hits.append(f"{COPY}: `{name}` differs from {path}'s:\n"
-                        f"  statement: {original[0]}\n  copy:      {copied[0]}")
+    text, hits = read_lean(os.path.join(formal, COPY))
+    copy = commands(strip_comments(text))
+    for position, expected in enumerate(FRAME):
+        command = copy[position] if position < len(copy) else ""
+        if command != expected if isinstance(expected, str) else not expected.fullmatch(command):
+            shown = expected if isinstance(expected, str) else f"def {DEFINITIONS[position - 3]} ..."
+            hits.append(f"{COPY}: command {position + 1} is not `{shown}`: {command[:100] or 'none'}")
     guards = set()
-    for command in copy:
+    for command in copy[len(FRAME):]:
         guard = GUARD.fullmatch(command)
         if guard:
             guards.add((tuple(words(guard.group(1))), tuple(words(guard.group(2))), int(guard.group(3))))
-        elif command not in FRAME and declared(command) not in STATEMENT:
-            hits.append(f"{COPY}: a command that is no definition, guard or namespace command: {command[:100]}")
+        else:
+            hits.append(f"{COPY}: a command after the namespace that is no guard: {command[:100]}")
     try:
-        cases = stub_cases(read(formal, STUB))
+        with open(os.path.join(formal, STUB), encoding="utf-8") as f:
+            cases = stub_cases(f.read())
     except ValueError as error:
         hits.append(str(error))
         cases = set()

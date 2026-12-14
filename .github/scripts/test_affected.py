@@ -55,15 +55,27 @@ class LeanTests(unittest.TestCase):
         for name in ("lakefile.toml", "lake-manifest.json", "lean-toolchain"):
             path = "formal/stack_offsets_x64/" + name
             self.assertEqual(select(path), {"stack_offsets_x64"} | SCANS, path)
-        # It runs no statement scan, so the statements and their owners do not select it, except the two statement
-        # files whose specification of `stack_offsets` it restates.
+        # It runs no statement scan, so the statements and their owners do not select it, except the statement files
+        # that its check of the copied specification of `stack_offsets` builds.
         for path in (".github/CODEOWNERS", "formal/lean_vm/LeanVM/Arithmetization/Statement.lean",
                      "formal/Statement/Theorems.lean"):
             self.assertNotIn("stack_offsets_x64", select(path), path)
 
-    def test_the_statement_files_that_stack_offsets_x64_restates_select_it(self):
-        for path in ("formal/Statement/Keccak.lean", "formal/Statement/Verifier/Layout.lean"):
-            self.assertEqual(select(path), STATEMENT_USERS | {"stack_offsets_x64"}, path)
+    def test_the_statement_files_that_stack_offsets_x64_builds_select_it(self):
+        # The modules that `Statement.Keccak` and `Statement.Verifier.Layout` import, read from their headers, so a new
+        # import fails here until the rule lists it.
+        modules, todo = set(), ["Statement.Keccak", "Statement.Verifier.Layout"]
+        while todo:
+            module = todo.pop()
+            if module in modules:
+                continue
+            modules.add(module)
+            with open(os.path.join(ROOT, "formal", *module.split(".")) + ".lean", encoding="utf-8") as f:
+                todo += re.findall(r"^(?:public )?import (Statement\.[\w.]+)", f.read(), re.M)
+        for module in modules:
+            path = "formal/" + module.replace(".", "/") + ".lean"
+            self.assertIn("stack_offsets_x64", select(path), path)
+        self.assertEqual(select("formal/Statement/Keccak.lean"), STATEMENT_USERS | {"stack_offsets_x64"})
 
     def test_the_scans_are_the_gated_jobs_that_run_them(self):
         # A job of a workflow that `lean.yml` calls takes its caller's groups; a job that reads no group runs on every
@@ -82,9 +94,10 @@ class LeanTests(unittest.TestCase):
         self.assertEqual(readers("formal/tools/lakefile-scan.py"), SCANS)
         self.assertEqual(readers("formal/tools/statement-scan.py"), STATEMENT_SCANS)
         self.assertEqual(readers("formal/tools/spec-copy-scan.py"), {"stack_offsets_x64"})
+        self.assertEqual(readers("formal/tools/spec-copy-check.sh"), {"stack_offsets_x64"})
 
     def test_the_rust_reads_these_lean_files(self):
-        self.assertEqual(select("formal/Statement/LeanVmVerifier.lean"), STATEMENT_USERS | RUST)
+        self.assertEqual(select("formal/Statement/LeanVmVerifier.lean"), STATEMENT_USERS | RUST | {"stack_offsets_x64"})
         self.assertEqual(select("formal/lean_vm/scripts/guest-export/src/main.rs"), {"lean_vm", "statement"})
 
     def test_every_lean_file_that_the_rust_names_selects_rust(self):

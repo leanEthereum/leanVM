@@ -118,12 +118,12 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   input, `NEXT`, the arena and the GOT slots (`SortedEntry`), in an executable with `FixtureAt` whose step meets
   `InsertionSortContract` and `DriftsortMainContract`, every run either returns to `0x400449` with RSP, the
   callee-saved registers and DF restored and the offsets and the log size of `stackOffsets`
-  (`StackOffsetsX64.StackOffsetsSpec`, the statement's text, checked by `spec-copy-scan.py`, with `#guard`s on the
-  stub's cases and on four small inputs), written through RDI, or, when the arena has no room for the two blocks,
-  reaches the first `ud2` at `0x400580` (`stackOffsetsOutcomeUnderSortContracts`,
-  `stackOffsetsReturnsUnderSortContracts`); one state meets `SortedEntry` for each length
-  (`sortedPremisesSatisfiable`). The sort functions are assumed through their contracts, not proved, so the run says
-  nothing about the linked image until the sort code is proved to meet them.
+  (`StackOffsetsX64.StackOffsetsSpec`, the statement's definitions, whose kernel declarations `spec-copy-check.sh`
+  compares with the statement's, with `#guard`s on the stub's cases and on four small inputs), written through RDI,
+  or, when the arena has no room for the two blocks, reaches the first `ud2` at `0x400580`
+  (`stackOffsetsOutcomeUnderSortContracts`, `stackOffsetsReturnsUnderSortContracts`); one state meets `SortedEntry`
+  for each length (`sortedPremisesSatisfiable`). The sort functions are assumed through their contracts, not proved,
+  so the run says nothing about the linked image: no theorem shows that its sort code meets the contracts.
 
 ## What is trusted
 
