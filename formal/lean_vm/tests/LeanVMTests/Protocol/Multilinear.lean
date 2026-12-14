@@ -314,7 +314,7 @@ layout, flag word `1 + 2 + 8 = 11`. -/
 def flagsA : KeccakFlags := { odd := true, outOdd := true, state := true }
 
 /-- The flags of the second: a block reading the value slots and writing its value at byte `6` of
-two cells, flag word `4 + 16 + 2^(5 + 3) = 276`. -/
+two cells, flag word `4 + 2^(5 + 3) = 260`. -/
 def flagsB : KeccakFlags := { val := true, place := some 3 }
 
 /-- Sixteen instructions of the six kinds, with distinct operands among `K.ofBits 1` to
@@ -396,7 +396,7 @@ def slot12 : List K := [0, 0, 0, 0, 0, K.ofBits 25, 0, 0, 0, 0, 0, 0, K.ofBits 5
 def slot13 : List K := [0, 0, 0, 0, 0, K.ofBits 26, 0, 0, 0, 0, 0, 0, K.ofBits 56, 0, 0, 0]
 
 /-- Slot 14: `KECCAK`'s flag word. -/
-def slot14 : List K := [0, 0, 0, 0, 0, K.ofBits 11, 0, 0, 0, 0, 0, 0, K.ofBits 276, 0, 0, 0]
+def slot14 : List K := [0, 0, 0, 0, 0, K.ofBits 11, 0, 0, 0, 0, 0, 0, K.ofBits 260, 0, 0, 0]
 
 /-- The table `Program::new` builds (`crates/isa/src/program.rs`, its `encode`): sixteen slots of
 `2 ^ κ_bc` cells, the cell `(slot << κ_bc) + i` holding column `slot` at instruction `i`; the
