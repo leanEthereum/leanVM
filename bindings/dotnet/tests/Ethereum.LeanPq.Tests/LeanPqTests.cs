@@ -16,8 +16,11 @@ public class LeanPqTests
 
         byte[] xmssSignature = xmss.Sign(message, 7);
         Assert.That(xmssSignature, Has.Length.EqualTo(LeanPq.XmssSignatureLength));
-        Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmssSignature), Is.True);
-        Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), other, xmssSignature), Is.False);
+        Assert.That(xmssSignature, Has.Length.EqualTo(2260));
+        // The signature verifies at its leaf index, given beside its bytes, only.
+        Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, 7, xmssSignature), Is.True);
+        Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), other, 7, xmssSignature), Is.False);
+        Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, 8, xmssSignature), Is.False);
         Assert.That(xmss.GetLeafIndices(), Is.EqualTo((4u, 9u)));
         // The checked error, by its message: a caught panic is a LeanPqException too.
         foreach (uint outside in new uint[] { 3, 10 })
@@ -30,6 +33,7 @@ public class LeanPqTests
 
         byte[] sphincsSignature = sphincs.Sign(message);
         Assert.That(sphincsSignature, Has.Length.EqualTo(LeanPq.SphincsSignatureLength));
+        Assert.That(sphincsSignature, Has.Length.EqualTo(6772));
         Assert.That(LeanPq.SphincsVerify(sphincs.GetPublicKey(), message, sphincsSignature), Is.True);
         Assert.That(LeanPq.SphincsVerify(sphincs.GetPublicKey(), other, sphincsSignature), Is.False);
     }
@@ -40,7 +44,7 @@ public class LeanPqTests
         byte[] message = Message(0x42);
         using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(1), uint.MaxValue - 1, uint.MaxValue);
         Assert.That(xmss.GetLeafIndices(), Is.EqualTo((uint.MaxValue - 1, uint.MaxValue)));
-        Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmss.Sign(message, uint.MaxValue)), Is.True);
+        Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, uint.MaxValue, xmss.Sign(message, uint.MaxValue)), Is.True);
     }
 
     [Test]
@@ -60,7 +64,7 @@ public class LeanPqTests
         using (XmssSecretKey restored = XmssSecretKey.FromSeedPruned(xmss.ToBytes(), 0, 15))
         {
             Assert.That(restored.GetPublicKey(), Is.EqualTo(xmss.GetPublicKey()));
-            Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, restored.Sign(message, 9)), Is.True);
+            Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, 9, restored.Sign(message, 9)), Is.True);
         }
         using (SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Bytes(4)))
         using (SphincsSecretKey restored = SphincsSecretKey.FromBytes(sphincs.ToBytes()))
@@ -85,7 +89,7 @@ public class LeanPqTests
             Assert.That(loaded.CacheToBytes(), Is.EqualTo(cache));
             byte[] signature = loaded.Sign(message, 3);
             Assert.That(signature, Is.EqualTo(xmss.Sign(message, 3)));
-            Assert.That(LeanPq.XmssVerify(publicKey, message, signature), Is.True);
+            Assert.That(LeanPq.XmssVerify(publicKey, message, 3, signature), Is.True);
         }
 
         byte[] tampered = (byte[])cache.Clone();
@@ -188,9 +192,9 @@ public class LeanPqTests
         byte[] xmssKey = xmss.GetPublicKey();
         byte[] sphincsKey = sphincs.GetPublicKey();
 
-        using Aggregate left = LeanPq.Aggregate([], [new SignedMessage(xmssKey, first, xmss.Sign(first, 0))], []);
+        using Aggregate left = LeanPq.Aggregate([], [new XmssSignedMessage(xmssKey, first, 0, xmss.Sign(first, 0))], []);
         using Aggregate right = LeanPq.Aggregate([], [], [new SignedMessage(sphincsKey, second, sphincs.Sign(second))]);
-        using Aggregate root = LeanPq.Aggregate([left, right], [new SignedMessage(xmssKey, second, xmss.Sign(second, 1))], []);
+        using Aggregate root = LeanPq.Aggregate([left, right], [new XmssSignedMessage(xmssKey, second, 1, xmss.Sign(second, 1))], []);
         using Aggregate received = Aggregate.FromBytes(root.ToBytes(), root.GetXmssClaims(), root.GetSphincsClaims());
 
         IReadOnlyList<SignatureClaim> xmssClaims = received.GetXmssClaims();
@@ -233,9 +237,10 @@ public class LeanPqTests
     {
         byte[] key = new byte[LeanPq.PublicKeyLength];
         byte[] message = new byte[LeanPq.MessageLength];
+        XmssSignedMessage xmssInput = new(key, message, 0, []);
         SignedMessage input = new(key, message, []);
-        Assert.That(LeanPq.XmssVerify(key, message, []), Is.False);
-        Assert.Throws<ArgumentException>(() => LeanPq.Aggregate([], [input], []));
+        Assert.That(LeanPq.XmssVerify(key, message, 0, []), Is.False);
+        Assert.Throws<ArgumentException>(() => LeanPq.Aggregate([], [xmssInput], []));
         Assert.Throws<ArgumentException>(() => LeanPq.AggregateOnly([], [], [input], [], []));
     }
 

@@ -58,8 +58,8 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_setup(0), OK);
             lpq_set_low_memory(0);
             assert_eq!(lpq_protocol_version(), lean_pq::PROTOCOL_VERSION);
-            let message = [42u8; 36];
-            let other = [43u8; 36];
+            let message = [42u8; 40];
+            let other = [43u8; 40];
 
             // leanXMSS: a pruned key over the leaf indices 4..=9; an empty range fails.
             let mut xmss_key = ptr::null_mut();
@@ -88,7 +88,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             let mut buffer = LpqBuffer::default();
             assert_eq!(lpq_xmss_secret_key_public_key(xmss_key, &mut buffer), OK);
             let xmss_pk = take(buffer);
-            assert_eq!(xmss_pk.len(), 36);
+            assert_eq!(xmss_pk.len(), 40);
             // Just outside the range, the key does not sign.
             let mut buffer = LpqBuffer::default();
             for outside in [3, 10] {
@@ -109,28 +109,23 @@ fn native_abi_signs_verifies_and_aggregates() {
             );
             let xmss_sig = take(buffer);
             assert_eq!(xmss_sig.len(), lean_pq::xmss::SIGNATURE_LEN);
-            assert_eq!(
-                lpq_xmss_verify(
-                    xmss_pk.as_ptr(),
-                    xmss_pk.len(),
-                    message.as_ptr(),
-                    message.len(),
-                    xmss_sig.as_ptr(),
-                    xmss_sig.len()
-                ),
-                OK
-            );
-            assert_eq!(
-                lpq_xmss_verify(
-                    xmss_pk.as_ptr(),
-                    xmss_pk.len(),
-                    other.as_ptr(),
-                    other.len(),
-                    xmss_sig.as_ptr(),
-                    xmss_sig.len()
-                ),
-                ERROR
-            );
+            // The signature verifies at its leaf index only, beside its bytes.
+            for (signed, leaf_index, expected) in
+                [(&message, 5, OK), (&other, 5, ERROR), (&message, 6, ERROR)]
+            {
+                assert_eq!(
+                    lpq_xmss_verify(
+                        xmss_pk.as_ptr(),
+                        xmss_pk.len(),
+                        signed.as_ptr(),
+                        signed.len(),
+                        leaf_index,
+                        xmss_sig.as_ptr(),
+                        xmss_sig.len()
+                    ),
+                    expected
+                );
+            }
             let mut error = LpqBuffer::default();
             assert_eq!(lpq_last_error(&mut error), OK);
             assert!(!take(error).is_empty());
@@ -261,7 +256,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             }
 
             // Aggregate one record of each scheme.
-            let xmss_record = [&xmss_pk[..], &message, &xmss_sig].concat();
+            let xmss_record = [&xmss_pk[..], &message, &5u32.to_le_bytes(), &xmss_sig].concat();
             let sphincs_record = [&sphincs_pk[..], &message, &sphincs_sig].concat();
             let mut aggregate = ptr::null_mut();
             assert_eq!(
@@ -282,7 +277,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             lpq_aggregate_destroy(aggregate);
             assert_kept_then_released(warmed);
 
-            // Decoding takes the claims the proof must prove, as 72-byte records.
+            // Decoding takes the claims the proof must prove, as 80-byte records.
             let xmss_claim = [&xmss_pk[..], &message].concat();
             let sphincs_claim = [&sphincs_pk[..], &message].concat();
             let mut decoded = ptr::null_mut();
@@ -377,7 +372,7 @@ fn native_abi_signs_verifies_and_aggregates() {
 #[test]
 fn native_abi_signs_at_the_last_leaf_index() {
     unsafe {
-        let message = [42u8; 36];
+        let message = [42u8; 40];
         let mut key = ptr::null_mut();
         assert_eq!(
             lpq_xmss_secret_key_from_seed_pruned(
@@ -410,6 +405,7 @@ fn native_abi_signs_at_the_last_leaf_index() {
                 public_key.len(),
                 message.as_ptr(),
                 message.len(),
+                u32::MAX,
                 signature.as_ptr(),
                 signature.len()
             ),
@@ -602,9 +598,9 @@ fn lpq_sphincs_verify_respects_guard_pages_on_all_three_inputs() {
     // unchanged until the guards drop at the end of each iteration; `take` gets buffers the
     // library filled, and the key is destroyed once.
     unsafe {
-        let message = [0x42u8; 36];
+        let message = [0x42u8; 40];
         let mut bad_message = message;
-        bad_message[35] ^= 1;
+        bad_message[39] ^= 1;
 
         let mut key = ptr::null_mut();
         assert_eq!(
@@ -623,7 +619,7 @@ fn lpq_sphincs_verify_respects_guard_pages_on_all_three_inputs() {
         lpq_sphincs_secret_key_destroy(key);
 
         // Test both flush-left (immediately after a PROT_NONE page) and flush-right
-        // (ending immediately before a PROT_NONE page; also unaligned for 5646-byte sig).
+        // (ending immediately before a PROT_NONE page; also unaligned for 6772-byte sig).
         for flush_right in [false, true] {
             let g_pk = GuardedBuf::new(&pk, flush_right);
             let g_msg = GuardedBuf::new(&message, flush_right);

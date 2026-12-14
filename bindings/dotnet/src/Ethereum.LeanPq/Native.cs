@@ -92,7 +92,7 @@ internal static unsafe partial class Native
     internal static partial void XmssDestroy(nint key);
 
     [LibraryImport(Library, EntryPoint = "lpq_xmss_verify")]
-    internal static partial int XmssVerify(byte* publicKey, nuint publicKeyLength, byte* message, nuint messageLength, byte* signature, nuint signatureLength);
+    internal static partial int XmssVerify(byte* publicKey, nuint publicKeyLength, byte* message, nuint messageLength, uint leafIndex, byte* signature, nuint signatureLength);
 
     [LibraryImport(Library, EntryPoint = "lpq_sphincs_secret_key_generate")]
     internal static partial int SphincsGenerate(out SphincsKeyHandle output);

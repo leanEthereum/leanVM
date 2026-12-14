@@ -65,6 +65,7 @@ import org.ethereum.leanpq.SignatureClaim;
 import org.ethereum.leanpq.SignedMessage;
 import org.ethereum.leanpq.SphincsSecretKey;
 import org.ethereum.leanpq.XmssSecretKey;
+import org.ethereum.leanpq.XmssSignedMessage;
 
 public final class Main {
     public static void main(String[] args) throws Exception {
@@ -72,13 +73,13 @@ public final class Main {
         Module module = LeanPq.class.getModule();
         check(module.isNamed() && module.isNativeAccessEnabled(), "org.ethereum.leanpq must be a named module with native access");
 
-        byte[] message = filled(36, 0x42);
-        byte[] other = filled(36, 0x43);
+        byte[] message = filled(40, 0x42);
+        byte[] other = filled(40, 0x43);
         try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(filled(32, 1), 0, 15);
              SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(filled(32, 2))) {
             byte[] xmssSignature = xmss.sign(message, 0);
-            check(LeanPq.xmssVerify(xmss.publicKey(), message, xmssSignature), "leanXMSS signature must verify");
-            check(!LeanPq.xmssVerify(xmss.publicKey(), other, xmssSignature), "leanXMSS signature must not verify another message");
+            check(LeanPq.xmssVerify(xmss.publicKey(), message, 0, xmssSignature), "leanXMSS signature must verify");
+            check(!LeanPq.xmssVerify(xmss.publicKey(), other, 0, xmssSignature), "leanXMSS signature must not verify another message");
             byte[] sphincsSignature = sphincs.sign(message);
             check(LeanPq.sphincsVerify(sphincs.publicKey(), message, sphincsSignature), "leanSPHINCS signature must verify");
             check(!LeanPq.sphincsVerify(sphincs.publicKey(), other, sphincsSignature), "leanSPHINCS signature must not verify another message");
@@ -87,7 +88,7 @@ public final class Main {
             List<SignatureClaim> sphincsClaims = List.of(new SignatureClaim(sphincs.publicKey(), message));
             try (Aggregate aggregate = LeanPq.aggregate(
                      List.of(),
-                     List.of(new SignedMessage(xmss.publicKey(), message, xmssSignature)),
+                     List.of(new XmssSignedMessage(xmss.publicKey(), message, 0, xmssSignature)),
                      List.of(new SignedMessage(sphincs.publicKey(), message, sphincsSignature)));
                  Aggregate received = Aggregate.fromBytes(aggregate.toBytes(), xmssClaims, sphincsClaims)) {
                 check(received.xmssClaims().equals(xmssClaims), "aggregate must attest the leanXMSS claim");

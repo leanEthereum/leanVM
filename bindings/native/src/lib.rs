@@ -12,7 +12,9 @@ pub const LPQ_OK: c_int = 0;
 pub const LPQ_ERROR: c_int = 1;
 pub const LPQ_PANIC: c_int = 2;
 
-const XMSS_RECORD_LEN: usize = PUBLIC_KEY_LEN + MESSAGE_LEN + xmss::SIGNATURE_LEN;
+/// A leanXMSS record: public key | message | leaf index (4 bytes, little-endian) | signature.
+const XMSS_RECORD_LEN: usize = PUBLIC_KEY_LEN + MESSAGE_LEN + LEAF_INDEX_LEN + xmss::SIGNATURE_LEN;
+const LEAF_INDEX_LEN: usize = size_of::<xmss::LeafIndex>();
 const SPHINCS_RECORD_LEN: usize = PUBLIC_KEY_LEN + MESSAGE_LEN + sphincs::SIGNATURE_LEN;
 const CLAIM_RECORD_LEN: usize = PUBLIC_KEY_LEN + MESSAGE_LEN;
 
@@ -318,6 +320,7 @@ pub unsafe extern "C" fn lpq_xmss_verify(
     public_key_len: usize,
     message: *const u8,
     message_len: usize,
+    leaf_index: u32,
     signature: *const u8,
     signature_len: usize,
 ) -> c_int {
@@ -326,8 +329,9 @@ pub unsafe extern "C" fn lpq_xmss_verify(
             xmss::PublicKey::from_bytes(bytes(public_key, public_key_len, "public key")?)
                 .map_err(|e| e.to_string())?;
         let message = array(message, message_len, "message")?;
-        let signature = xmss::Signature::from_bytes(bytes(signature, signature_len, "signature")?)
-            .map_err(|e| e.to_string())?;
+        let signature =
+            xmss::Signature::from_bytes(leaf_index, bytes(signature, signature_len, "signature")?)
+                .map_err(|e| e.to_string())?;
         public_key
             .verify(&message, &signature)
             .map_err(|e| e.to_string())
@@ -499,11 +503,14 @@ unsafe fn inputs<'a>(
         "leanXMSS records",
     )?
     .map(|record| {
-        let (public_key, message, signature) = split_record(record);
+        let (public_key, message, rest) = split_record(record);
+        let (leaf_index, signature) = rest.split_at(LEAF_INDEX_LEN);
+        let leaf_index =
+            u32::from_le_bytes(leaf_index.try_into().expect("record has leaf index length"));
         Ok((
             xmss::PublicKey::from_bytes(public_key)?,
             message,
-            xmss::Signature::from_bytes(signature)?,
+            xmss::Signature::from_bytes(leaf_index, signature)?,
         ))
     })
     .collect::<Result<Vec<_>, lean_pq::Error>>()
@@ -527,7 +534,7 @@ unsafe fn inputs<'a>(
     Ok((children, xmss, sphincs))
 }
 
-/// Claim lists, from concatenated 72-byte public key | message records.
+/// Claim lists, from concatenated 80-byte public key | message records.
 type Claims = (
     Vec<(xmss::PublicKey, Message)>,
     Vec<(sphincs::PublicKey, Message)>,

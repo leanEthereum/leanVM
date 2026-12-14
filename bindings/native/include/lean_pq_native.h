@@ -6,8 +6,9 @@
  * Handles are opaque and must be destroyed exactly once with their matching destroy function.
  * Buffers returned through lpq_buffer must be released with lpq_buffer_free exactly once.
  *
- * Public keys and messages are 36 bytes. Secret keys in both schemes are their 32-byte seed.
- * leanXMSS signatures are 1894 bytes and leanSPHINCS signatures are 5646 bytes.
+ * Public keys and messages are 40 bytes. Secret keys in both schemes are their 32-byte seed.
+ * leanXMSS signatures are 2260 bytes, without their leaf index, which travels beside them.
+ * leanSPHINCS signatures are 6772 bytes.
  *
  * A VRF key is a 32-byte seed and slots [first, last], both included. VRF roots are 36 bytes and
  * proofs 1188: the slot's 36-byte secret, then its leaf's 32 36-byte siblings.
@@ -53,7 +54,7 @@ int32_t lpq_xmss_secret_key_from_seed_pruned(const uint8_t *seed, size_t seed_le
 int32_t lpq_xmss_secret_key_to_bytes(lpq_xmss_secret_key *key, lpq_buffer *out);
 /*
  * A key's cache, without any secret: its range, then the lowest level of its tree it stores. And a key,
- * pruned or not, loaded from its seed, its 36-byte public key and those bytes in place of building the tree.
+ * pruned or not, loaded from its seed, its 40-byte public key and those bytes in place of building the tree.
  * Loading checks the cache against the public key, and fails for any bytes that are not this key's cache.
  * The public key must be authentic, never a copy stored beside the cache: nothing ties its root to the seed,
  * and a forged root and cache make the key sign again at a one-time key it already used.
@@ -63,11 +64,11 @@ int32_t lpq_xmss_secret_key_from_cache_bytes(const uint8_t *seed, size_t seed_le
 int32_t lpq_xmss_secret_key_public_key(lpq_xmss_secret_key *key, lpq_buffer *out);
 /* The leaf indices the key signs at, both ends included: every one unless pruned. */
 int32_t lpq_xmss_secret_key_leaf_indices(lpq_xmss_secret_key *key, uint32_t *first, uint32_t *last);
-/* Fails for a leaf index outside the range. */
+/* The signature's 2260 bytes, without leaf_index. Fails for a leaf index outside the range. */
 int32_t lpq_xmss_secret_key_sign(lpq_xmss_secret_key *key, const uint8_t *message, size_t message_len, uint32_t leaf_index, lpq_buffer *out);
 void lpq_xmss_secret_key_destroy(lpq_xmss_secret_key *key);
-/* Returns 0 when the signature verifies and 1, with lpq_last_error set, when it does not. */
-int32_t lpq_xmss_verify(const uint8_t *public_key, size_t public_key_len, const uint8_t *message, size_t message_len, const uint8_t *signature, size_t signature_len);
+/* Returns 0 when the signature, made at leaf_index, verifies and 1, with lpq_last_error set, when it does not. */
+int32_t lpq_xmss_verify(const uint8_t *public_key, size_t public_key_len, const uint8_t *message, size_t message_len, uint32_t leaf_index, const uint8_t *signature, size_t signature_len);
 
 int32_t lpq_sphincs_secret_key_generate(lpq_sphincs_secret_key **out);
 int32_t lpq_sphincs_secret_key_from_seed(const uint8_t *seed, size_t seed_len, lpq_sphincs_secret_key **out);
@@ -93,9 +94,10 @@ void lpq_sphincs_secret_key_destroy(lpq_sphincs_secret_key *key);
 int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, const uint8_t *message, size_t message_len, const uint8_t *signature, size_t signature_len);
 
 /*
- * Raw signatures are concatenated fixed-width records of public key (36) | message (36) |
- * signature: 1966-byte records for leanXMSS and 5718-byte records for leanSPHINCS. Children are
- * at most 16 aggregates; the call neither consumes nor retains them.
+ * Raw signatures are concatenated fixed-width records: public key (40) | message (40) | leaf index
+ * (4, little-endian) | signature (2260), 2344 bytes, for leanXMSS, and public key (40) | message
+ * (40) | signature (6772), 6852 bytes, for leanSPHINCS. Children are at most 16 aggregates; the
+ * call neither consumes nor retains them.
  */
 int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, lpq_aggregate **out);
 /*
@@ -104,14 +106,14 @@ int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count,
  */
 int32_t lpq_aggregate_create_only(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *xmss_claims, size_t xmss_claim_count, const uint8_t *sphincs_claims, size_t sphincs_claim_count, lpq_aggregate **out);
 /*
- * Verifies that a proof proves exactly these claims, given as concatenated 72-byte public key (36)
- * | message (36) records in any order; a repeated claim counts once. A returned handle is always a
+ * Verifies that a proof proves exactly these claims, given as concatenated 80-byte public key (40)
+ * | message (40) records in any order; a repeated claim counts once. A returned handle is always a
  * verified aggregate.
  */
 int32_t lpq_aggregate_from_bytes(const uint8_t *data, size_t len, const uint8_t *xmss_claims, size_t xmss_count, const uint8_t *sphincs_claims, size_t sphincs_count, lpq_aggregate **out);
 /* The proof alone, without its claims. */
 int32_t lpq_aggregate_to_bytes(lpq_aggregate *aggregate, lpq_buffer *out);
-/* Claims are concatenated 72-byte public key (36) | message (36) records, strictly sorted. */
+/* Claims are concatenated 80-byte public key (40) | message (40) records, strictly sorted. */
 int32_t lpq_aggregate_xmss_claims(lpq_aggregate *aggregate, lpq_buffer *out);
 int32_t lpq_aggregate_sphincs_claims(lpq_aggregate *aggregate, lpq_buffer *out);
 void lpq_aggregate_destroy(lpq_aggregate *aggregate);

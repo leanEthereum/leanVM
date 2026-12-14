@@ -1,8 +1,8 @@
 const std = @import("std");
 const lpq = @import("lean_pq");
 
-const message: lpq.Message = [_]u8{0x42} ** 36;
-const other_message: lpq.Message = [_]u8{0x43} ** 36;
+const message: lpq.Message = [_]u8{0x42} ** 40;
+const other_message: lpq.Message = [_]u8{0x43} ** 40;
 
 test "leanXMSS signs and verifies" {
     const seed: lpq.Seed = [_]u8{1} ** 32;
@@ -11,8 +11,10 @@ test "leanXMSS signs and verifies" {
     const public_key = try key.publicKey();
     const signature = try key.sign(message, 7);
 
-    try lpq.xmssVerify(public_key, message, &signature);
-    try std.testing.expectError(error.InvalidSignature, lpq.xmssVerify(public_key, other_message, &signature));
+    try lpq.xmssVerify(public_key, message, 7, &signature);
+    try std.testing.expectError(error.InvalidSignature, lpq.xmssVerify(public_key, other_message, 7, &signature));
+    // The leaf index travels beside the signature's bytes: at another one, they do not verify.
+    try std.testing.expectError(error.InvalidSignature, lpq.xmssVerify(public_key, message, 8, &signature));
 
     try std.testing.expectEqual(lpq.XmssLeafIndices{ .first = 4, .last = 9 }, try key.leafIndices());
     try std.testing.expectError(error.NativeFailure, key.sign(message, 3));
@@ -25,7 +27,7 @@ test "leanXMSS signs at the last leaf index" {
     var key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{1} ** 32, last - 1, last);
     defer key.deinit();
     try std.testing.expectEqual(lpq.XmssLeafIndices{ .first = last - 1, .last = last }, try key.leafIndices());
-    try lpq.xmssVerify(try key.publicKey(), message, &try key.sign(message, last));
+    try lpq.xmssVerify(try key.publicKey(), message, last, &try key.sign(message, last));
 }
 
 test "leanXMSS rejects a secret key of another length" {
@@ -60,7 +62,7 @@ test "leanXMSS key loads from its tree cache" {
     try std.testing.expectEqual(try key.leafIndices(), try loaded.leafIndices());
     const signature = try loaded.sign(message, 3);
     try std.testing.expectEqual(try key.sign(message, 3), signature);
-    try lpq.xmssVerify(public_key, message, &signature);
+    try lpq.xmssVerify(public_key, message, 3, &signature);
 
     try std.testing.expectError(error.NativeFailure, lpq.XmssSecretKey.fromCacheBytes(seed, public_key, cache[1..]));
     const tampered = try allocator.dupe(u8, cache);
@@ -146,7 +148,8 @@ test "aggregates recursively and round trips through bytes" {
     var xmss_leaf = try lpq.Aggregate.create(&.{}, &.{.{
         .public_key = xmss_public_key,
         .message = message,
-        .signature = try xmss_key.sign(message, 0),
+        .leaf_index = 5,
+        .signature = try xmss_key.sign(message, 5),
     }}, &.{});
     defer xmss_leaf.deinit();
     const too_many = [_]*const lpq.Aggregate{&xmss_leaf} ** (lpq.max_children + 1);
@@ -163,7 +166,8 @@ test "aggregates recursively and round trips through bytes" {
     var root = try lpq.Aggregate.create(&.{ &xmss_leaf, &sphincs_leaf }, &.{.{
         .public_key = extra_public_key,
         .message = other_message,
-        .signature = try extra_key.sign(other_message, 0),
+        .leaf_index = 9,
+        .signature = try extra_key.sign(other_message, 9),
     }}, &.{});
     defer root.deinit();
 

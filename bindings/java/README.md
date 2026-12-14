@@ -37,22 +37,23 @@ import org.ethereum.leanpq.*;
 // A testnet key: XmssSecretKey.fromSeed(seed) is the specification's.
 try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 0, 1023);
      SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(otherSeed32)) {
-    byte[] xmssSig = xmss.sign(message36, 7); // at leaf index 7
-    boolean xmssValid = LeanPq.xmssVerify(xmss.publicKey(), message36, xmssSig);
+    byte[] xmssSig = xmss.sign(message40, 7); // at leaf index 7
+    boolean xmssValid = LeanPq.xmssVerify(xmss.publicKey(), message40, 7, xmssSig);
 
-    byte[] sphincsSig = sphincs.sign(message36);
-    boolean sphincsValid = LeanPq.sphincsVerify(sphincs.publicKey(), message36, sphincsSig);
+    byte[] sphincsSig = sphincs.sign(message40);
+    boolean sphincsValid = LeanPq.sphincsVerify(sphincs.publicKey(), message40, sphincsSig);
 }
 ```
 
-- Public keys and messages are 36 bytes; signatures are 1894 (leanXMSS) or 5646 (leanSPHINCS) bytes.
+- Public keys and messages are 40 bytes; signatures are 2260 (leanXMSS) or 6772 (leanSPHINCS) bytes.
+- A leanXMSS signature's bytes do not hold its leaf index: keep the leaf index beside them, and pass it to `xmssVerify` and to each `XmssSignedMessage` of an aggregation. A leaf index is an unsigned 32-bit value in a `long`; any other value throws `IllegalArgumentException`.
 - `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `Aggregate` are `AutoCloseable`: use try-with-resources.
 - leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `fromSeed`, `fromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `XmssSecretKey.fromSeedPruned(seed, first, last)` builds a key over the leaf indices `first` to `last` only, both included, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range throw `LeanPqException`.
-- leanSPHINCS is stateless and deterministic: a key signs at most 340,000 messages. Building a key (`generate`, `fromSeed`, `fromBytes`) hashes the first `2^10` one-time keys of the top tree, about 565 thousand Keccak permutations, on one thread, and each `sign` hashes them again, before the signature's own hashing.
+- leanSPHINCS is stateless and deterministic: a key signs at most 130,687 messages. Building a key (`generate`, `fromSeed`, `fromBytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations, on one thread, and each `sign` hashes them again, before the signature's own hashing.
 - `toBytes()` is the key's 32-byte seed, which is secret, so `fromBytes` rebuilds the specification's key. Restore a pruned leanXMSS key with `fromSeedPruned` and its range, or from its cache.
-- `cacheToBytes()` returns a leanXMSS key's cache, which is not secret: its range and the lowest level of its tree the key stores (72 MiB for the specification's key). `XmssSecretKey.fromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass the authentic public key, never a copy stored beside the cache: the check does not tie the root to the seed, and a forged root makes the key sign again at a one-time key it already used.
+- `cacheToBytes()` returns a leanXMSS key's cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the specification's key). `XmssSecretKey.fromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass the authentic public key, never a copy stored beside the cache: the check does not tie the root to the seed, and a forged root makes the key sign again at a one-time key it already used.
 
 ## VRF
 
@@ -80,8 +81,8 @@ try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 0, 1023);
      SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(otherSeed32);
      Aggregate leaf = LeanPq.aggregate(
          List.of(),
-         List.of(new SignedMessage(xmss.publicKey(), message36, xmss.sign(message36, 7))),
-         List.of(new SignedMessage(sphincs.publicKey(), message36, sphincs.sign(message36))));
+         List.of(new XmssSignedMessage(xmss.publicKey(), message40, 7, xmss.sign(message40, 7))),
+         List.of(new SignedMessage(sphincs.publicKey(), message40, sphincs.sign(message40))));
      Aggregate root = LeanPq.aggregate(List.of(leaf), List.of(), List.of());
      Aggregate received = Aggregate.fromBytes(root.toBytes(), root.xmssClaims(), root.sphincsClaims())) {
     List<SignatureClaim> xmssClaims = received.xmssClaims();

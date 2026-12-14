@@ -1,14 +1,18 @@
-"""The leanSPHINCS known answer, shared with `crates/lean_sphincs`."""
+"""The leanSPHINCS and leanXMSS known answers, shared with `crates/lean_sphincs` and `crates/lean_xmss`."""
 
 from pathlib import Path
 
 import py_lean_pq as lpq
+import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 KNOWN_ANSWER = ROOT / "crates" / "lean_sphincs" / "tests" / "lean_sphincs" / "known_answer.hex"
+XMSS_KNOWN_ANSWER = ROOT / "crates" / "lean_xmss" / "tests" / "lean_xmss" / "known_answer.hex"
+# The leanXMSS known answer's leaf index, which its file does not hold (`crates/lean_xmss`'s `KNOWN_LEAF_INDEX`).
+XMSS_LEAF_INDEX = 0xA5C37E19
 
 SEED = bytes((37 * i + 11) % 256 for i in range(32))
-MESSAGE = bytes((7 * i + 3) % 256 for i in range(36))
+MESSAGE = bytes((7 * i + 3) % 256 for i in range(40))
 
 
 def fixture(path: Path) -> tuple[bytes, bytes]:
@@ -24,3 +28,10 @@ def test_reproduces_the_known_answer():
     assert key.sign(MESSAGE) == signature
     assert lpq.sphincs_verify(public_key, MESSAGE, signature) is None
 
+
+
+def test_the_xmss_known_answer_verifies_at_its_leaf_index_only():
+    public_key, signature = fixture(XMSS_KNOWN_ANSWER)
+    assert lpq.xmss_verify(public_key, MESSAGE, XMSS_LEAF_INDEX, signature) is None
+    with pytest.raises(lpq.LeanPqError, match="does not verify"):
+        lpq.xmss_verify(public_key, MESSAGE, XMSS_LEAF_INDEX + 1, signature)

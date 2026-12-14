@@ -49,7 +49,7 @@ import (
 )
 
 func main() {
-    message := [36]byte{0x42}
+    message := [40]byte{0x42}
 
     // A testnet key: XmssSecretKeyFromSeed(seed) is the specification's.
     xmssKey, err := leanpq.XmssSecretKeyFromSeedPruned([32]byte{0x01}, 0, 1023)
@@ -65,7 +65,7 @@ func main() {
     if err != nil {
         log.Fatal(err)
     }
-    if err := leanpq.XmssVerify(xmssPublicKey, message, xmssSignature); err != nil {
+    if err := leanpq.XmssVerify(xmssPublicKey, message, 7, xmssSignature); err != nil {
         log.Fatal(err)
     }
 
@@ -90,11 +90,12 @@ func main() {
 ```
 
 - leanXMSS keys are stateful: store your own leaf index next to `XmssSecretKey.Bytes()` and never sign two different messages at the same index.
+- Public keys and messages are 40 bytes; signatures are 2260 (`XmssSignature`) or 6772 (`SphincsSignature`) bytes. A leanXMSS signature's bytes do not hold its leaf index: keep the leaf index beside them, and pass it to `XmssVerify` and as `LeafIndex` in each `XmssSignedMessage`.
 - Building a leanXMSS key (`GenerateXmssSecretKey`, `XmssSecretKeyFromSeed`, `XmssSecretKeyFromBytes`) hashes all 2^32 one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `XmssSecretKeyFromSeedPruned(seed, first, last)` builds a key over the leaf indices `first` to `last` only, both included, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range are errors.
-- leanSPHINCS is stateless and deterministic: a key signs at most 340,000 messages. Building a key (`GenerateSphincsSecretKey`, `SphincsSecretKeyFromSeed`, `SphincsSecretKeyFromBytes`) hashes the first `2^10` one-time keys of the top tree, about 565 thousand Keccak permutations, on one thread, and each `Sign` hashes them again, before the signature's own hashing.
+- leanSPHINCS is stateless and deterministic: a key signs at most 130,687 messages. Building a key (`GenerateSphincsSecretKey`, `SphincsSecretKeyFromSeed`, `SphincsSecretKeyFromBytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations, on one thread, and each `Sign` hashes them again, before the signature's own hashing.
 - `Bytes()` is the key's 32-byte seed, which is secret, so `XmssSecretKeyFromBytes` rebuilds the specification's key. Restore a pruned leanXMSS key with `XmssSecretKeyFromSeedPruned` and its range, or from its cache.
-- `CacheBytes()` returns an `XmssSecretKey`'s cache, which is not secret: its range and the lowest level of its tree the key stores (72 MiB for the specification's key). `XmssSecretKeyFromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass the authentic public key, never a copy stored beside the cache: the check does not tie the root to the seed, and a forged root makes the key sign again at a one-time key it already used.
+- `CacheBytes()` returns an `XmssSecretKey`'s cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the specification's key). `XmssSecretKeyFromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass the authentic public key, never a copy stored beside the cache: the check does not tie the root to the seed, and a forged root makes the key sign again at a one-time key it already used.
 - Copies of a key or an `Aggregate` share one native object: `Close` on any closes all.
 
 ## VRF
@@ -129,7 +130,7 @@ With the keys and signatures above:
 ```go
 leaf, err := leanpq.AggregateSignatures(
     nil,
-    []leanpq.XmssSignedMessage{{PublicKey: xmssPublicKey, Message: message, Signature: xmssSignature}},
+    []leanpq.XmssSignedMessage{{PublicKey: xmssPublicKey, Message: message, LeafIndex: 7, Signature: xmssSignature}},
     []leanpq.SphincsSignedMessage{{PublicKey: sphincsPublicKey, Message: message, Signature: sphincsSignature}},
 )
 if err != nil {

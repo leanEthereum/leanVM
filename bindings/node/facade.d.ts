@@ -1,14 +1,19 @@
-/** A `(publicKey, message)` pair an aggregate proves. A public key and a message are 36 bytes each. */
+/** A `(publicKey, message)` pair an aggregate proves. A public key and a message are 40 bytes each. */
 export interface Claim {
   publicKey: Buffer
   message: Buffer
 }
 
-/** A raw signature to aggregate: a 36-byte public key, a 36-byte message, and its signature. */
+/** A raw signature to aggregate: a 40-byte public key, a 40-byte message, and its signature. */
 export interface SignedMessage {
   publicKey: Buffer
   message: Buffer
   signature: Buffer
+}
+
+/** A raw leanXMSS signature to aggregate: a `SignedMessage` and the leaf index its bytes do not hold. */
+export interface XmssSignedMessage extends SignedMessage {
+  leafIndex: number
 }
 
 /** Proofs and signatures are compatible only between builds with the same protocol version. */
@@ -38,7 +43,7 @@ export declare class XmssSecretKey {
   private constructor()
   /**
    * Builds the specification's key, as `fromSeed` and `fromBytes` do. It hashes all `2^32` one-time
-   * keys, about `237 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
+   * keys, about `266 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
    * `fromCacheBytes`.
    */
   static generate(): Promise<XmssSecretKey>
@@ -55,7 +60,7 @@ export declare class XmssSecretKey {
    */
   static fromBytes(data: Buffer): Promise<XmssSecretKey>
   /**
-   * Loads a key, pruned or not, from its 32-byte seed, its 36-byte public key and the bytes of `cacheToBytes()`,
+   * Loads a key, pruned or not, from its 32-byte seed, its 40-byte public key and the bytes of `cacheToBytes()`,
    * building no tree. The cache is checked against the public key; any other bytes reject.
    */
   static fromCacheBytes(seed: Buffer, publicKey: Buffer, cache: Buffer): Promise<XmssSecretKey>
@@ -63,7 +68,7 @@ export declare class XmssSecretKey {
   toBytes(): Buffer
   /**
    * The key's cache, without any secret: its range, then the lowest level of its tree it stores
-   * (72 MiB for the specification's key).
+   * (80 MiB for the specification's key).
    */
   cacheToBytes(): Buffer
   get publicKey(): Buffer
@@ -71,16 +76,22 @@ export declare class XmssSecretKey {
   get firstLeafIndex(): number
   /** The last leaf index the key signs at: `2^32 - 1` unless pruned. */
   get lastLeafIndex(): number
-  /** Resolves to a 1894-byte signature. Rejects if `leafIndex` is outside the key's range. */
+  /**
+   * Resolves to the signature's 2260 bytes, which do not hold `leafIndex`. Rejects if `leafIndex` is outside the
+   * key's range.
+   */
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 
-/** Throws if `signature` is not a valid leanXMSS signature of `message` under `publicKey`. */
-export declare function xmssVerify(publicKey: Buffer, message: Buffer, signature: Buffer): void
+/**
+ * Throws if `signature` is not a valid leanXMSS signature of `message` under `publicKey` at `leafIndex`, an integer
+ * in `[0, 2^32 - 1]`.
+ */
+export declare function xmssVerify(publicKey: Buffer, message: Buffer, leafIndex: number, signature: Buffer): void
 
 /**
- * A stateless leanSPHINCS secret key. It signs at most 340,000 messages, deterministically. Building
- * a key, and each signature, hashes the first `2^10` one-time keys of the top tree, about 565
+ * A stateless leanSPHINCS secret key. It signs at most 130,687 messages, deterministically. Building
+ * a key, and each signature, hashes the first `2^10` one-time keys of the top tree, about 629
  * thousand Keccak permutations.
  */
 export declare class SphincsSecretKey {
@@ -91,7 +102,7 @@ export declare class SphincsSecretKey {
   /** SECRET KEY MATERIAL: the 32-byte seed. */
   toBytes(): Buffer
   get publicKey(): Buffer
-  /** Resolves to a 5646-byte signature. */
+  /** Resolves to a 6772-byte signature. */
   sign(message: Buffer): Promise<Buffer>
 }
 
@@ -161,7 +172,7 @@ export declare class Aggregate {
  */
 export declare function aggregate(input?: {
   children?: Array<Aggregate>
-  xmss?: Array<SignedMessage>
+  xmss?: Array<XmssSignedMessage>
   sphincs?: Array<SignedMessage>
   only?: { xmss?: Array<Claim>; sphincs?: Array<Claim> }
 }): Promise<Aggregate>

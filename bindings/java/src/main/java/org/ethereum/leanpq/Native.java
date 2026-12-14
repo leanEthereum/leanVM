@@ -24,12 +24,14 @@ import java.util.Objects;
 
 /** All FFM interaction is confined here; public binding classes never expose native addresses. */
 final class Native {
-    static final int PUBLIC_KEY_LENGTH = 36;
-    static final int MESSAGE_LENGTH = 36;
+    static final int PUBLIC_KEY_LENGTH = 40;
+    static final int MESSAGE_LENGTH = 40;
     static final int CLAIM_LENGTH = PUBLIC_KEY_LENGTH + MESSAGE_LENGTH;
     static final int SEED_LENGTH = 32;
-    static final int XMSS_SIGNATURE_LENGTH = 1894;
-    static final int SPHINCS_SIGNATURE_LENGTH = 5646;
+    /** A leaf index in a leanXMSS record: 4 bytes, little-endian. */
+    static final int LEAF_INDEX_LENGTH = 4;
+    static final int XMSS_SIGNATURE_LENGTH = 2260;
+    static final int SPHINCS_SIGNATURE_LENGTH = 6772;
     static final int VRF_ROOT_LENGTH = 36;
 
     private static final int OK = 0;
@@ -64,7 +66,7 @@ final class Native {
     private static final MethodHandle XMSS_LEAF_INDICES = downcall("lpq_xmss_secret_key_leaf_indices", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
     private static final MethodHandle XMSS_SIGN = downcall("lpq_xmss_secret_key_sign", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
     private static final MethodHandle XMSS_DESTROY = downcall("lpq_xmss_secret_key_destroy", DESTROY);
-    private static final MethodHandle XMSS_VERIFY = downcall("lpq_xmss_verify", VERIFY);
+    private static final MethodHandle XMSS_VERIFY = downcall("lpq_xmss_verify", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE));
 
     private static final MethodHandle SPHINCS_GENERATE = downcall("lpq_sphincs_secret_key_generate", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
     private static final MethodHandle SPHINCS_FROM_SEED = downcall("lpq_sphincs_secret_key_from_seed", BYTES_TO_HANDLE);
@@ -178,8 +180,15 @@ final class Native {
         }
     }
 
-    static boolean xmssVerify(byte[] publicKey, byte[] message, byte[] signature) {
-        return verify(XMSS_VERIFY, publicKey, message, signature);
+    static boolean xmssVerify(byte[] publicKey, byte[] message, long leafIndex, byte[] signature) {
+        int leaf = u32(leafIndex, "leafIndex");
+        try (Arena arena = Arena.ofConfined()) {
+            return verified(status(XMSS_VERIFY,
+                copy(arena, publicKey), (long) publicKey.length,
+                copy(arena, message), (long) message.length,
+                leaf,
+                copy(arena, signature), (long) signature.length));
+        }
     }
 
     static void destroyXmss(MemorySegment pointer) {
@@ -248,7 +257,7 @@ final class Native {
         }
     }
 
-    /** Claims are concatenated 72-byte {@code pk|msg} records. */
+    /** Claims are concatenated 80-byte {@code pk|msg} records. */
     static MemorySegment aggregateFromBytes(byte[] bytes, byte[] xmssClaims, long xmssCount, byte[] sphincsClaims, long sphincsCount) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_FROM_BYTES,
@@ -262,12 +271,12 @@ final class Native {
         return buffer(AGGREGATE_TO_BYTES, aggregate);
     }
 
-    /** Returns concatenated 72-byte {@code pk|msg} records. */
+    /** Returns concatenated 80-byte {@code pk|msg} records. */
     static byte[] xmssClaims(MemorySegment aggregate) {
         return buffer(AGGREGATE_XMSS_CLAIMS, aggregate);
     }
 
-    /** Returns concatenated 72-byte {@code pk|msg} records. */
+    /** Returns concatenated 80-byte {@code pk|msg} records. */
     static byte[] sphincsClaims(MemorySegment aggregate) {
         return buffer(AGGREGATE_SPHINCS_CLAIMS, aggregate);
     }
@@ -539,7 +548,7 @@ final class Native {
         return result;
     }
 
-    private static int u32(long value, String name) {
+    static int u32(long value, String name) {
         if (value < 0 || value > U32_MAX) {
             throw new IllegalArgumentException(name + " must fit an unsigned 32-bit integer");
         }

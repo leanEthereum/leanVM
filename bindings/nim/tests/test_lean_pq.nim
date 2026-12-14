@@ -31,13 +31,18 @@ const
   otherMessage = filledMessage(0x43)
   knownAnswer = currentSourcePath().parentDir() / ".." / ".." / ".." / "crates" / "lean_sphincs" / "tests" /
     "lean_sphincs" / "known_answer.hex"
+  xmssKnownAnswer = currentSourcePath().parentDir() / ".." / ".." / ".." / "crates" / "lean_xmss" / "tests" /
+    "lean_xmss" / "known_answer.hex"
+  # The leanXMSS known answer's leaf index, which its file does not hold (`crates/lean_xmss`'s
+  # `KNOWN_LEAF_INDEX`).
+  xmssKnownLeafIndex = 0xA5C37E19'u32
 
 suite "lean_pq":
   test "native record layouts":
     check:
-      sizeof(XmssSignedMessage) == 1966
-      sizeof(SphincsSignedMessage) == 5718
-      sizeof(LeanPqClaim) == 72
+      sizeof(XmssSignedMessage) == 2344
+      sizeof(SphincsSignedMessage) == 6852
+      sizeof(LeanPqClaim) == 80
 
   test "leanXMSS signs and verifies":
     let
@@ -46,8 +51,10 @@ suite "lean_pq":
       signature = key.sign(message, 7).expect("signature")
 
     check:
-      xmssVerify(publicKey, message, signature)
-      not xmssVerify(publicKey, otherMessage, signature)
+      xmssVerify(publicKey, message, 7, signature)
+      not xmssVerify(publicKey, otherMessage, 7, signature)
+      # The leaf index travels beside the signature's bytes: at another one, they do not verify.
+      not xmssVerify(publicKey, message, 8, signature)
       key.leafIndices().expect("leaf indices") == 4'u32 .. 9'u32
       # The checked error, by its message: a caught panic is an error too.
       key.sign(message, 3).error() == "leanXMSS leaf index 3 is outside the key's range"
@@ -61,7 +68,7 @@ suite "lean_pq":
 
     check:
       key.leafIndices().expect("leaf indices") == high(uint32) - 1 .. high(uint32)
-      xmssVerify(key.publicKey().expect("public key"), message, signature)
+      xmssVerify(key.publicKey().expect("public key"), message, high(uint32), signature)
 
   test "leanXMSS key loads from its tree cache":
     let
@@ -79,7 +86,7 @@ suite "lean_pq":
       loaded.publicKey().expect("public key") == publicKey
       loaded.leafIndices().expect("leaf indices") == 0'u32 .. 15'u32
       signature == key.sign(message, 3).expect("signature")
-      xmssVerify(publicKey, message, signature)
+      xmssVerify(publicKey, message, 3, signature)
       XmssSecretKey.fromCacheBytes(seed, publicKey, cache.toOpenArray(1, cache.high)).isErr()
       XmssSecretKey.fromCacheBytes(seed, publicKey, tampered).isErr()
       XmssSecretKey.fromCacheBytes(seed, otherKey, cache).isErr()
@@ -122,6 +129,27 @@ suite "lean_pq":
       key.publicKey().expect("public key") == publicKey
       key.sign(knownMessage).expect("signature") == signature
       sphincsVerify(publicKey, knownMessage, signature)
+
+  test "leanXMSS known answer verifies at its leaf index only":
+    var knownMessage: LeanPqMessage
+    for index in 0 ..< knownMessage.len:
+      knownMessage[index] = byte((7 * index + 3) mod 256)
+    let lines = readFile(xmssKnownAnswer).splitWhitespace()
+    var
+      publicKey: XmssPublicKey
+      signature: XmssSignature
+    let
+      publicKeyBytes = fromHex(lines[0])
+      signatureBytes = fromHex(lines[1])
+    require:
+      publicKeyBytes.len == publicKey.len
+      signatureBytes.len == signature.len
+    copyMem(addr publicKey[0], addr publicKeyBytes[0], publicKey.len)
+    copyMem(addr signature[0], addr signatureBytes[0], signature.len)
+
+    check:
+      xmssVerify(publicKey, knownMessage, xmssKnownLeafIndex, signature)
+      not xmssVerify(publicKey, knownMessage, xmssKnownLeafIndex + 1, signature)
 
   test "VRF key opens its slots":
     let
@@ -204,14 +232,14 @@ suite "lean_pq":
 
     let
       xmssLeaf = LeanPqAggregate.init(xmss = [XmssSignedMessage(
-        publicKey: xmssPublicKey, message: message,
-        signature: xmssKey.sign(message, 0).expect("signature"))]).expect("xmss leaf")
+        publicKey: xmssPublicKey, message: message, leafIndex: 5,
+        signature: xmssKey.sign(message, 5).expect("signature"))]).expect("xmss leaf")
       sphincsLeaf = LeanPqAggregate.init(sphincs = [SphincsSignedMessage(
         publicKey: sphincsPublicKey, message: message,
         signature: sphincsKey.sign(message).expect("signature"))]).expect("sphincs leaf")
       root = LeanPqAggregate.init([xmssLeaf, sphincsLeaf], [XmssSignedMessage(
-        publicKey: extraPublicKey, message: otherMessage,
-        signature: extraKey.sign(otherMessage, 0).expect("signature"))]).expect("root")
+        publicKey: extraPublicKey, message: otherMessage, leafIndex: 9,
+        signature: extraKey.sign(otherMessage, 9).expect("signature"))]).expect("root")
 
     let
       expectedXmss = [

@@ -140,6 +140,34 @@ impl From<SignedMessage> for RawSignedMessage {
     }
 }
 
+/// A raw leanXMSS signature to aggregate, with the leaf index its bytes do not hold.
+#[napi(object)]
+pub struct XmssSignedMessage {
+    pub public_key: Buffer,
+    pub message: Buffer,
+    /// An integer in `[0, 2^32 - 1]`.
+    pub leaf_index: f64,
+    pub signature: Buffer,
+}
+
+struct RawXmssSignedMessage {
+    leaf_index: f64,
+    entry: RawSignedMessage,
+}
+
+impl From<XmssSignedMessage> for RawXmssSignedMessage {
+    fn from(entry: XmssSignedMessage) -> Self {
+        Self {
+            leaf_index: entry.leaf_index,
+            entry: RawSignedMessage {
+                public_key: entry.public_key.to_vec(),
+                message: entry.message.to_vec(),
+                signature: entry.signature.to_vec(),
+            },
+        }
+    }
+}
+
 #[napi]
 pub struct XmssSecretKey {
     inner: Arc<xmss::SecretKey>,
@@ -530,7 +558,7 @@ fn claim_lists(xmss: &[RawClaim], sphincs: &[RawClaim]) -> Result<Claims> {
 
 pub struct AggregateTask {
     children: Vec<Arc<lean_pq::Aggregate>>,
-    xmss: Vec<RawSignedMessage>,
+    xmss: Vec<RawXmssSignedMessage>,
     sphincs: Vec<RawSignedMessage>,
     /// The claims to prove, all covered ones if `None`.
     only: Option<(Vec<RawClaim>, Vec<RawClaim>)>,
@@ -544,11 +572,15 @@ impl Task for AggregateTask {
         let xmss = self
             .xmss
             .iter()
-            .map(|entry| {
+            .map(|RawXmssSignedMessage { leaf_index, entry }| {
                 Ok((
                     xmss::PublicKey::from_bytes(&entry.public_key).map_err(api_error)?,
                     to_message(&entry.message)?,
-                    xmss::Signature::from_bytes(&entry.signature).map_err(api_error)?,
+                    xmss::Signature::from_bytes(
+                        uint32(*leaf_index, "leaf index")?,
+                        &entry.signature,
+                    )
+                    .map_err(api_error)?,
                 ))
             })
             .collect::<Result<Vec<_>>>()?;
@@ -670,9 +702,15 @@ fn xmss_key(env: &Env, source: XmssKeySource) -> Result<XmssKeyPromise<'_>> {
 }
 
 #[napi(catch_unwind)]
-pub fn xmss_verify(public_key: Buffer, message: Buffer, signature: Buffer) -> Result<()> {
+pub fn xmss_verify(
+    public_key: Buffer,
+    message: Buffer,
+    leaf_index: f64,
+    signature: Buffer,
+) -> Result<()> {
     let public_key = xmss::PublicKey::from_bytes(&public_key).map_err(api_error)?;
-    let signature = xmss::Signature::from_bytes(&signature).map_err(api_error)?;
+    let leaf_index = uint32(leaf_index, "leaf index")?;
+    let signature = xmss::Signature::from_bytes(leaf_index, &signature).map_err(api_error)?;
     public_key
         .verify(&to_message(&message)?, &signature)
         .map_err(api_error)
@@ -787,7 +825,7 @@ pub fn aggregate_from_bytes(
 pub fn aggregate<'env>(
     env: &'env Env,
     children: Vec<&Aggregate>,
-    xmss: Vec<SignedMessage>,
+    xmss: Vec<XmssSignedMessage>,
     sphincs: Vec<SignedMessage>,
     only_xmss: Option<Vec<Claim>>,
     only_sphincs: Option<Vec<Claim>>,
@@ -805,7 +843,7 @@ pub fn aggregate<'env>(
         env,
         AggregateTask {
             children: children.iter().map(|child| child.inner.clone()).collect(),
-            xmss: xmss.into_iter().map(RawSignedMessage::from).collect(),
+            xmss: xmss.into_iter().map(RawXmssSignedMessage::from).collect(),
             sphincs: sphincs.into_iter().map(RawSignedMessage::from).collect(),
             only,
         },

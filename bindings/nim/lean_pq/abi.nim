@@ -122,7 +122,7 @@ proc lpqXmssSecretKeyDestroy*(key: ptr LpqXmssSecretKey) {.
   importc: "lpq_xmss_secret_key_destroy", header: lpqHeader.}
 proc lpqXmssVerify*(
   publicKey: ptr byte, publicKeyLen: csize_t, message: ptr byte, messageLen: csize_t,
-  signature: ptr byte, signatureLen: csize_t): int32 {.
+  leafIndex: uint32, signature: ptr byte, signatureLen: csize_t): int32 {.
   importc: "lpq_xmss_verify", header: lpqHeader.}
 
 proc lpqSphincsSecretKeyGenerate*(output: ptr ptr LpqSphincsSecretKey): int32 {.

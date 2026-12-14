@@ -12,17 +12,17 @@ import (
 )
 
 func TestEncodingLengths(t *testing.T) {
-	if got := len(SphincsSignature{}); got != 5646 {
-		t.Fatalf("leanSPHINCS signature length = %d, want 5646", got)
+	if got := len(SphincsSignature{}); got != 6772 {
+		t.Fatalf("leanSPHINCS signature length = %d, want 6772", got)
 	}
-	if sphincsRecordLen != 5718 {
-		t.Fatalf("leanSPHINCS record length = %d, want 5718", sphincsRecordLen)
+	if sphincsRecordLen != 6852 {
+		t.Fatalf("leanSPHINCS record length = %d, want 6852", sphincsRecordLen)
 	}
-	if got := len(XmssSignature{}); got != 1894 {
-		t.Fatalf("leanXMSS signature length = %d, want 1894", got)
+	if got := len(XmssSignature{}); got != 2260 {
+		t.Fatalf("leanXMSS signature length = %d, want 2260", got)
 	}
-	if xmssRecordLen != 1966 {
-		t.Fatalf("leanXMSS record length = %d, want 1966", xmssRecordLen)
+	if xmssRecordLen != 2344 {
+		t.Fatalf("leanXMSS record length = %d, want 2344", xmssRecordLen)
 	}
 	if got := len(VrfProof{}); got != 1188 {
 		t.Fatalf("VRF proof length = %d, want 1188", got)
@@ -30,8 +30,8 @@ func TestEncodingLengths(t *testing.T) {
 }
 
 func TestSignAndVerify(t *testing.T) {
-	message := bytes36(0x42)
-	other := bytes36(0x43)
+	message := bytes40(0x42)
+	other := bytes40(0x43)
 
 	xmssKey := mustXmssKey(t, bytes32(1))
 	xmssPublicKey := mustXmssPublicKey(t, xmssKey)
@@ -39,11 +39,15 @@ func TestSignAndVerify(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := XmssVerify(xmssPublicKey, message, xmssSignature); err != nil {
+	if err := XmssVerify(xmssPublicKey, message, 3, xmssSignature); err != nil {
 		t.Fatalf("leanXMSS signature must verify: %v", err)
 	}
-	if XmssVerify(xmssPublicKey, other, xmssSignature) == nil {
+	if XmssVerify(xmssPublicKey, other, 3, xmssSignature) == nil {
 		t.Fatal("leanXMSS signature must not verify under another message")
+	}
+	// The leaf index travels beside the signature's bytes: at another one, they do not verify.
+	if err := XmssVerify(xmssPublicKey, message, 4, xmssSignature); err == nil || err.Error() != "leanpq: leanXMSS signature at leaf index 4 does not verify" {
+		t.Fatalf("leanXMSS signature must not verify at another leaf index: %v", err)
 	}
 	first, last, err := xmssKey.LeafIndices()
 	if err != nil || first != 0 || last != 15 {
@@ -72,7 +76,7 @@ func TestSignAndVerify(t *testing.T) {
 }
 
 func TestXmssSignsAcrossItsRangeOnly(t *testing.T) {
-	message := bytes36(0x42)
+	message := bytes40(0x42)
 	const last = 1<<32 - 1
 
 	// The last two leaf indices: the key signs at the last one, and not below its first.
@@ -88,7 +92,7 @@ func TestXmssSignsAcrossItsRangeOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := XmssVerify(mustXmssPublicKey(t, key), message, signature); err != nil {
+	if err := XmssVerify(mustXmssPublicKey(t, key), message, last, signature); err != nil {
 		t.Fatalf("leanXMSS signature at the last leaf index must verify: %v", err)
 	}
 	if _, err := key.Sign(message, last-2); err == nil || err.Error() != "leanpq: leanXMSS leaf index 4294967293 is outside the key's range" {
@@ -102,7 +106,7 @@ func TestXmssSignsAcrossItsRangeOnly(t *testing.T) {
 }
 
 func TestXmssKeyLoadsFromItsTreeCache(t *testing.T) {
-	message := bytes36(7)
+	message := bytes40(7)
 	seed := bytes32(8)
 
 	key := mustXmssKey(t, seed)
@@ -133,7 +137,7 @@ func TestXmssKeyLoadsFromItsTreeCache(t *testing.T) {
 	if got != want {
 		t.Fatal("loaded leanXMSS key must sign as the original")
 	}
-	if err := XmssVerify(publicKey, message, got); err != nil {
+	if err := XmssVerify(publicKey, message, 3, got); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := XmssSecretKeyFromCacheBytes(seed, publicKey, cache[1:]); err == nil {
@@ -151,7 +155,7 @@ func TestXmssKeyLoadsFromItsTreeCache(t *testing.T) {
 }
 
 func TestSecretKeysRoundTripThroughBytes(t *testing.T) {
-	message := bytes36(7)
+	message := bytes40(7)
 
 	xmssKey := mustXmssKey(t, bytes32(3))
 	encoded, err := xmssKey.Bytes()
@@ -171,7 +175,7 @@ func TestSecretKeysRoundTripThroughBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := XmssVerify(xmssPublicKey, message, xmssSignature); err != nil {
+	if err := XmssVerify(xmssPublicKey, message, 9, xmssSignature); err != nil {
 		t.Fatal(err)
 	}
 
@@ -257,7 +261,7 @@ func TestVrf(t *testing.T) {
 }
 
 func TestKeyCopiesShareTheNativeKey(t *testing.T) {
-	message := bytes36(0x42)
+	message := bytes40(0x42)
 	xmssKey := mustXmssKey(t, bytes32(1))
 	sphincsKey := mustSphincsKey(t, bytes32(2))
 	vrfKey, err := VrfKeyFromSeedPruned(bytes32(9), 100, 199)
@@ -329,8 +333,8 @@ func TestVrfKeyLoadsFromItsCache(t *testing.T) {
 }
 
 func TestAggregateRecursively(t *testing.T) {
-	first := bytes36(0x11)
-	second := bytes36(0x22)
+	first := bytes40(0x11)
+	second := bytes40(0x22)
 	xmssKey := mustXmssKey(t, bytes32(5))
 	xmssPublicKey := mustXmssPublicKey(t, xmssKey)
 	sphincsKey := mustSphincsKey(t, bytes32(6))
@@ -340,7 +344,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	left, err := AggregateSignatures(nil, []XmssSignedMessage{{xmssPublicKey, first, firstXmss}}, nil)
+	left, err := AggregateSignatures(nil, []XmssSignedMessage{{xmssPublicKey, first, 0, firstXmss}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +365,7 @@ func TestAggregateRecursively(t *testing.T) {
 		t.Fatal(err)
 	}
 	root, err := AggregateSignatures(
-		[]*Aggregate{left, right}, []XmssSignedMessage{{xmssPublicKey, second, secondXmss}}, nil,
+		[]*Aggregate{left, right}, []XmssSignedMessage{{xmssPublicKey, second, 1, secondXmss}}, nil,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -444,7 +448,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if !reflect.DeepEqual(onlyXmss, expectedXmss[:1]) || len(onlySphincs) != 0 {
 		t.Fatalf("claims = %x and %x, want %x and none", onlyXmss, onlySphincs, expectedXmss[:1])
 	}
-	if wrong, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, []Claim{{xmssPublicKey, bytes36(0x33)}}, nil); err == nil || !strings.Contains(err.Error(), "not covered by the inputs") {
+	if wrong, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, []Claim{{xmssPublicKey, bytes40(0x33)}}, nil); err == nil || !strings.Contains(err.Error(), "not covered by the inputs") {
 		wrong.Close()
 		t.Fatalf("a claim the inputs do not cover must be rejected, got %v", err)
 	}
@@ -456,7 +460,7 @@ func TestAggregateRecursively(t *testing.T) {
 	}{
 		{"one leanXMSS claim short", expectedXmss[:1], expectedSphincs},
 		{"no leanSPHINCS claim", expectedXmss, nil},
-		{"another leanXMSS message", []Claim{{xmssPublicKey, first}, {xmssPublicKey, bytes36(0x33)}}, expectedSphincs},
+		{"another leanXMSS message", []Claim{{xmssPublicKey, first}, {xmssPublicKey, bytes40(0x33)}}, expectedSphincs},
 		{"an extra leanSPHINCS claim", expectedXmss, []Claim{{sphincsPublicKey, first}, {sphincsPublicKey, second}}},
 		{"claims of the wrong scheme", expectedSphincs, expectedXmss},
 	}
@@ -581,7 +585,7 @@ func mustSphincsKey(t *testing.T, seed [32]byte) *SphincsSecretKey {
 	return key
 }
 
-func mustXmssPublicKey(t *testing.T, key *XmssSecretKey) [36]byte {
+func mustXmssPublicKey(t *testing.T, key *XmssSecretKey) [40]byte {
 	t.Helper()
 	publicKey, err := key.PublicKey()
 	if err != nil {
@@ -590,7 +594,7 @@ func mustXmssPublicKey(t *testing.T, key *XmssSecretKey) [36]byte {
 	return publicKey
 }
 
-func mustSphincsPublicKey(t *testing.T, key *SphincsSecretKey) [36]byte {
+func mustSphincsPublicKey(t *testing.T, key *SphincsSecretKey) [40]byte {
 	t.Helper()
 	publicKey, err := key.PublicKey()
 	if err != nil {
@@ -607,8 +611,8 @@ func bytes32(value byte) [32]byte {
 	return result
 }
 
-func bytes36(value byte) [36]byte {
-	var result [36]byte
+func bytes40(value byte) [40]byte {
+	var result [40]byte
 	for index := range result {
 		result[index] = value
 	}
