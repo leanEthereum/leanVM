@@ -248,8 +248,8 @@ fn divergence_by(run: &Run, split: &Split) -> (Option<String>, (usize, usize)) {
     (d, SEGMENTS.get())
 }
 
-/// The segments a loop runs as, `n` its iterations past those the run confirms serially: one per worker, at most one
-/// an iteration, none if that leaves fewer than two, so a positive control holds only with two or more workers.
+/// The segments a loop runs as, `n` its iterations past those that run alone: one per worker, at most one an iteration,
+/// none if that leaves fewer than two, so a positive control holds only with two or more workers.
 fn segments_over(n: usize) -> usize {
     let s = parallel::num_threads().min(n);
     if s < 2 { 0 } else { s }
@@ -743,7 +743,7 @@ def main():
         assert!(rows(true) == rows(false), "differs from serial");
         SEGMENTS.get()
     };
-    // The loops' iterations past their first: 60 and 56 of them.
+    // The loops' iterations past their first: 59 and 55 of them.
     let both = segments_over(59) + segments_over(55);
     assert_eq!(segmented(&alike), (both, both));
     let chained = compiled(
@@ -830,8 +830,8 @@ def main():
     assert_eq!(divergence_by(&two, &[]).0, None, "the second");
 }
 
-/// A loop whose iteration 0 reads a cell of iteration 1's frame that iteration 1 does not touch gives the serial result,
-/// the run's highest count included.
+/// A loop whose iteration 0 reads a cell of iteration 1's frame that iteration 1 does not touch gives the serial
+/// result, the run's highest count included.
 #[test]
 fn a_count_on_the_next_frame_is_kept() {
     let mut iterations: Vec<_> = (0..2).map(benign).collect();
@@ -841,4 +841,83 @@ fn a_count_on_the_next_frame_is_kept() {
     run.1[0].1[0][0] = address(cell);
     assert_eq!(divergence(&run).0, None, "the first run");
     assert_eq!(divergence_by(&run, &[]).0, None, "a later run");
+}
+
+/// `run`, each iteration linking the cell its `yp` entry points to with the next frame's cell 1 before its self-call
+/// writes that cell, and a hint then taking that cell's inverse into its cell 47.
+fn testing_the_next_frame((program, mut streams): Run, ys: &[usize]) -> Run {
+    let c: &isa::CompiledProgram = &program;
+    let mut code = c.prog.clone();
+    // The body's self-call and return, past its `DEREF`s and its branch to the extra path, one op later.
+    let back = LOOP as usize + 10;
+    code.copy_within(back..back + 7, back + 1);
+    code[back] = deref(12, (STRIDE + 1) as u32);
+    let mut hints = c.hints.clone();
+    let stack = RHint::WitnessStack {
+        name: "yp".into(),
+        base: 12,
+        len: 1,
+    };
+    hints.insert(back as u32, vec![stack]);
+    let inverse = RHint::Inverse {
+        value: (STRIDE + 1) as u32,
+        dst: 47,
+    };
+    hints.insert(back as u32 + 1, vec![inverse]);
+    let program = Program::from(isa::CompiledProgram {
+        prog: code,
+        hints,
+        ..c.clone()
+    });
+    streams.push(("yp".into(), ys.iter().map(|&y| vec![address(y)]).collect()));
+    (program, streams)
+}
+
+/// A segment that tests a cell of the next segment's first frame it linked gives up: serially the cell linked to may
+/// hold a value by then, another segment's. Every iteration links main's cell 2 with its next frame's cell 1, except
+/// one, which links a cell iteration 1 wrote, wherever the segments end.
+#[test]
+fn a_test_of_a_linked_cell_of_the_next_frame_is_serial() {
+    let q = 4_000;
+    for j in 2..ITERATIONS - 1 {
+        let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+        iterations[1].wptrs[0] = q;
+        iterations[1].values[0] = 1;
+        // Its cell 26, linked with the first write's cell, now with the second's.
+        iterations[1].ptrs[2] = 2_000 + 16 + 9;
+        let mut ys = vec![2; ITERATIONS];
+        ys[j] = q;
+        let run = testing_the_next_frame(plain(FRAME0, &iterations, false), &ys);
+        assert!(execute(&run, None).0.is_ok());
+        assert_eq!(divergence(&run).0, None, "iteration {j}'s cell linked");
+    }
+}
+
+/// What a run learned of a program holds for the program built again, its hints in another `HashMap`.
+#[test]
+fn a_program_built_again_runs_as_what_was_learned() {
+    let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+    let warm = segments_over(ITERATIONS);
+    for _ in 0..8 {
+        assert_eq!(divergence(&plain(FRAME0, &iterations, false)).0, None);
+        assert_eq!(
+            divergence_by(&plain(FRAME0, &iterations, false), &[]),
+            (None, (warm, warm))
+        );
+    }
+}
+
+/// A loop whose entry is past the program is none: the run is the serial one.
+#[test]
+fn a_loop_past_the_program_is_ignored() {
+    let (program, streams) = plain(FRAME0, &(0..ITERATIONS).map(benign).collect::<Vec<_>>(), false);
+    let c: &isa::CompiledProgram = &program;
+    let mut loops = c.loops.clone();
+    loops.push(Loop {
+        entry: 1_000,
+        frame: STRIDE as u32,
+        count: Some(2),
+    });
+    let program = Program::from(isa::CompiledProgram { loops, ..c.clone() });
+    assert_eq!(divergence(&(program, streams)).0, None);
 }

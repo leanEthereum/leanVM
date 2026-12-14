@@ -907,8 +907,10 @@ impl Segment<'_> {
         let cell = *self.slot(c);
         match (cell.state, own) {
             (State::Written, _) | (State::Unwritten, true) => {}
-            // Whether the serial run would find a value here depends on other iterations.
+            // Whether the serial run would find a value here depends on other iterations: also in the next segment's
+            // first frame, whose cells the merge checks only as this segment leaves them.
             (State::Linked, true) => self.abandoned = true,
+            (State::Linked, false) if self.next.contains(&c) => self.abandoned = true,
             (_, false) => self.events.push(Event::Unwritten(c)),
         }
         cell

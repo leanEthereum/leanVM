@@ -2,11 +2,11 @@
 //! statement, byte for byte: three leaves (leanXMSS signatures and blobs, leanSPHINCS signatures, both schemes and
 //! blobs), a recursion node over them, at the four rates, a second-level node over that node, a leaf and a raw
 //! signature, and a node over leaves of 1, 3 and 1 leanXMSS signatures at one rate, which pop alike and differ in
-//! shape; the same refusal of a forged signature the native
-//! pre-check misses; every compiler test program, or the same refusal; a hand-assembled `DEREF` past the cells its run
-//! used; and the same proof or the same fault of hand-assembled `KECCAK` rows, every valid flag word's among them.
-//! Given two or more workers, experimental runs the loop over each of these two nodes' children's proofs as parallel
-//! segments that all merge once it learned their shapes in the node's first run.
+//! shape; the same refusal of a forged signature the native pre-check misses; every compiler test program, or the same
+//! refusal; a hand-assembled `DEREF` past the cells its run used; and the same proof or the same fault of
+//! hand-assembled `KECCAK` rows, every valid flag word's among them. Given two or more workers, experimental runs the
+//! leanXMSS leaf's signature loop and the other leaf's leanSPHINCS loop as parallel segments that all merge, and the
+//! loop over each node's children's proofs as segments that all merge once the node's first run learned their shapes.
 //! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
 //! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 
@@ -28,9 +28,10 @@ struct Proofs {
     proofs: [Vec<u8>; 6],
     /// Why it refuses a forged signature.
     refusal: Option<AggregateError>,
-    /// The segments dispatched and merged in the node's second run, its children of three shapes, and in the second run
-    /// of the node over leaves that pop alike.
-    segments: [(usize, usize); 2],
+    /// The segments dispatched and merged in the leanXMSS leaf and in the leaf of both schemes, each with one signature
+    /// loop long enough to dispatch, in the node's second run, its children of three shapes, and in the second run of
+    /// the node over leaves that pop alike.
+    segments: [(usize, usize); 4],
 }
 
 /// What `P` gives, the segments counted by `segments`.
@@ -44,19 +45,20 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> Proofs {
         .collect();
     let blobs = lean_da::BlobMatrix::build(symbols.as_chunks().0).unwrap();
     let (xmss, sphincs) = (
-        signers_cache::get_signers::<P>(31),
+        signers_cache::get_signers::<P>(128),
         signers_cache::get_lean_sphincs_signers::<P>(23),
     );
-    let left = aggregate(&[], xmss[..3].to_vec(), vec![], Some(&blobs), 1).unwrap();
-    let right = aggregate(&[], vec![], sphincs[..1].to_vec(), None, 2).unwrap();
-    let mixed = aggregate(&[], xmss[3..25].to_vec(), sphincs[1..].to_vec(), Some(&blobs), 3).unwrap();
-    let children = [left.clone(), right.clone(), mixed.clone()];
     let ran = |f: &dyn Fn() -> (AggregateClaims, AggregateProof)| {
         let before = segments();
         let out = f();
         let after = segments();
         (out, (after.0 - before.0, after.1 - before.1))
     };
+    let (left, xmss_loop) = ran(&|| aggregate(&[], xmss[..100].to_vec(), vec![], Some(&blobs), 1).unwrap());
+    let right = aggregate(&[], vec![], sphincs[..1].to_vec(), None, 2).unwrap();
+    let (mixed, sphincs_loop) =
+        ran(&|| aggregate(&[], xmss[100..122].to_vec(), sphincs[1..].to_vec(), Some(&blobs), 3).unwrap());
+    let children = [left.clone(), right.clone(), mixed.clone()];
     let node = aggregate(&children, vec![], vec![], None, 4).unwrap();
     let (again, second) = ran(&|| aggregate(&children, vec![], vec![], None, 4).unwrap());
     assert!(
@@ -65,9 +67,9 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> Proofs {
     );
     // The node's carried deferred claim is at a non-zero point, unlike a leaf's.
     let children = [node.clone(), right.clone()];
-    let top = aggregate(&children, xmss[25..26].to_vec(), vec![], None, 1).unwrap();
+    let top = aggregate(&children, xmss[122..123].to_vec(), vec![], None, 1).unwrap();
     // Children whose checks pop alike, told apart by their shapes alone.
-    let alike: Vec<_> = [26..27, 27..30, 30..31]
+    let alike: Vec<_> = [123..124, 124..127, 127..128]
         .into_iter()
         .map(|r| aggregate(&[], xmss[r].to_vec(), vec![], None, 1).unwrap())
         .collect();
@@ -86,7 +88,7 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> Proofs {
     Proofs {
         proofs: [left, right, mixed, node, top, segmented].map(|(_, proof)| proof.to_bytes()),
         refusal,
-        segments: [second, alike_segments],
+        segments: [xmss_loop, sphincs_loop, second, alike_segments],
     }
 }
 
@@ -106,7 +108,13 @@ fn stable_and_experimental_proofs_are_identical() {
         } = __with_tier(tier, || proofs::<ExperimentalProver>(|| __segments().0));
         let workers = __segments().1;
         if workers > 1 {
-            let [second, alike] = segments;
+            let [xmss_loop, sphincs_loop, second, alike] = segments;
+            for (what, run) in [("leanXMSS", xmss_loop), ("leanSPHINCS", sphincs_loop)] {
+                assert!(
+                    run.0 >= 2 && run.1 == run.0,
+                    "{tier:?}: the {what} signature loop runs as segments that all merge: {run:?}"
+                );
+            }
             // Their first runs learned each shape. Their second runs every child at once.
             for (what, run) in [("the node", second), ("the node over leaves that pop alike", alike)] {
                 assert_eq!(

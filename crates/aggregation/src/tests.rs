@@ -1386,8 +1386,9 @@ fn forged_opening_hints_are_rejected() {
     for forgery in forgeries {
         assert_forgery_rejected(forgery, std::slice::from_ref(&child), vec![], vec![], &[]);
     }
-    // No path is before the first: it is tied at no cap leaf and at no level.
-    for tie in [1, 2, 1 + QUERY_WINDOW_BITS] {
+    // No path is before the first: it is tied at no cap leaf, at no level and to no path at its position.
+    let path_depth = opened_levels(&child)[0].1;
+    for tie in [1, 2, 1 + QUERY_WINDOW_BITS, path_depth + 2] {
         let forgery = Box::new(move |hints: &mut Hints| hints.entry_mut("merkle_slots", 0)[1] = count(tie));
         assert_forgery_rejected(forgery, std::slice::from_ref(&child), vec![], vec![], &[]);
     }

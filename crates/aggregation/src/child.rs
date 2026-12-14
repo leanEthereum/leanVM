@@ -74,7 +74,11 @@ fn group_runs(groups: impl Iterator<Item = usize>) -> Vec<F192> {
 /// What decides the memory the guest's check of a child allocates: its memory's size, its rate and its tables' heights,
 /// as one number ([`isa::Iteration::shape`]).
 pub(super) fn shape(summary: &verifier::Summary) -> u64 {
-    const _: () = assert!(verifier::MAX_LOG_INV_RATE < 8 && verifier::MAX_TABLE_LOG < 64);
+    const _: () = assert!(
+        verifier::MAX_LOG_INV_RATE < 8
+            && verifier::MAX_TABLE_LOG < 64
+            && (verifier::MAX_LOG_MEMORY as u128 + 1) * 8 * 64u128.pow(verifier::layout::N_TABLES as u32) <= 1 << 64
+    );
     let heights = verifier::layout::table_log_heights(&summary.table_rows);
     (heights.iter()).fold((summary.log_memory * 8 + summary.log_inv_rate) as u64, |s, &h| {
         s * 64 + h as u64

@@ -324,12 +324,21 @@ impl<'a> Plan<'a> {
         let mut at = vec![0u32; program.prog.len()];
         let mut lists = Vec::with_capacity(program.hints.len());
         let mut hints = 0;
-        for (&hpc, hs) in &program.hints {
+        // In pc order, so that the streams are numbered alike in every run of the bytecode ([`super::segments`]).
+        let mut pcs: Vec<_> = program.hints.iter().collect();
+        pcs.sort_unstable_by_key(|&(&hpc, _)| hpc);
+        for (&hpc, hs) in pcs {
             lists.push((hs.as_slice(), hints, NONE));
             at[hpc as usize] = lists.len() as u32;
             hints += hs.len();
         }
-        for (i, l) in program.loops.iter().enumerate() {
+        // A loop is metadata, which the serial run ignores: one past the program is not one.
+        for (i, l) in program
+            .loops
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| (l.entry as usize) < program.prog.len())
+        {
             if at[l.entry as usize] == 0 {
                 lists.push((&[][..], hints, NONE));
                 at[l.entry as usize] = lists.len() as u32;
