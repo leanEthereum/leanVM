@@ -8,7 +8,7 @@ public import NativeRustcArm.Spec.Sphincs
 # A key struct and a counter written by a block
 
 `key_of_writes`: where a block writes the `OtsKey` struct's three fields (8, 8 and 4 bytes at
-`16064`, `16072`, `16080`), `keyOfMem` reads the values' low bytes. `counter_load`: a `u32`'s
+`15256`, `15264`, `15272`), `keyOfMem` reads the values' low bytes. `counter_load`: a `u32`'s
 `le32` bytes are the low 32 bits of the 4-byte load.
 -/
 
@@ -75,19 +75,19 @@ variable (r : Run) [Labels]
 /-- **The key struct written by a block**: `keyOfMem` of the three fields' values. -/
 theorem key_of_writes {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
     (hm : Match (r.env m vars) S m') {v0 v1 v2 : Sym}
-    (h0 : ∀ i < 8, findWrite 0 (16064 + i) S.mem = some (v0, i))
-    (h1 : ∀ i < 8, findWrite 0 (16072 + i) S.mem = some (v1, i))
-    (h2 : ∀ i < 4, findWrite 0 (16080 + i) S.mem = some (v2, i)) :
-    keyOfMem m'.dmem (r.off 16064) = ⟨((v0.eval (r.env m vars)).toNat % 256),
+    (h0 : ∀ i < 8, findWrite 0 (15256 + i) S.mem = some (v0, i))
+    (h1 : ∀ i < 8, findWrite 0 (15264 + i) S.mem = some (v1, i))
+    (h2 : ∀ i < 4, findWrite 0 (15272 + i) S.mem = some (v2, i)) :
+    keyOfMem m'.dmem (r.off 15256) = ⟨((v0.eval (r.env m vars)).toNat % 256),
       UInt64.ofNat (v1.eval (r.env m vars)).toNat,
       UInt32.ofNat ((v2.eval (r.env m vars)).toNat % 2 ^ 32)⟩ :=
   keyOfMem_of_bytes (r.write_bytes hm (by omega) h0 rfl)
     (by
-      have := r.write_bytes hm (o := 16072) (by omega) h1 rfl
-      rwa [show r.off 16072 = r.off 16064 + 8 from (Run.off_add r 16064 8).symm] at this)
+      have := r.write_bytes hm (o := 15264) (by omega) h1 rfl
+      rwa [show r.off 15264 = r.off 15256 + 8 from (Run.off_add r 15256 8).symm] at this)
     (by
-      have := r.write_bytes hm (o := 16080) (by omega) h2 rfl
-      rwa [show r.off 16080 = r.off 16064 + 16 from (Run.off_add r 16064 16).symm] at this)
+      have := r.write_bytes hm (o := 15272) (by omega) h2 rfl
+      rwa [show r.off 15272 = r.off 15256 + 16 from (Run.off_add r 15256 16).symm] at this)
 
 omit [Labels] in
 /-- **A counter's load**: a `u32` stored little-endian, loaded. -/
