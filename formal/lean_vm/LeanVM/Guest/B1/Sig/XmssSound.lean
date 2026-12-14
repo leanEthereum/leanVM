@@ -33,7 +33,7 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash LeanXmss HashSig
-open LeanVM.Guest.Prover LeanVM.Node LeanVM.Guest.Value
+open LeanVM.Guest.Prover LeanVM.Node LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -130,12 +130,55 @@ theorem hint_claimCells_limb2 (h : Hint) : ∀ c ∈ h.claimCells, c.limb 2 = 0 
   simp only [Hint.claimCells, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl <;> rfl
 
-/-- **`verify_lean_xmss` is sound**: commands that hold make the five words at `signer` the cells
-of a claim that a signature verifies, at some leaf index. -/
-theorem xmssRef_sound {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ xmssRef) :
-    ∃ (cl : LeanXmssClaim) (e : LeafIndex) (sig : Signature),
-      (∀ i < 5, LoadHolds rd (ρ .signer) i ((cellsOfBytes (LeanXmssClaim.bytes cl)).getD i 0)) ∧
-        verifyWithKeccak cl.1 e cl.2 sig = true := by
+/-! ## What the check reads -/
+
+/-- A key whose bytes are the hint's root, then `P`. -/
+def pkOfHint (h : Hint) : PublicKey :=
+  ⟨⟨(h.rootBytes ++ h.pBytes).toArray, by simp [length_rootBytes, length_pBytes]⟩⟩
+
+/-- The message whose bytes are the hint's. -/
+def msgOfHint (h : Hint) : Message := ⟨⟨h.msgBytes.toArray, by simp [length_msgBytes]⟩⟩
+
+/-- The signature a check reads, `R`'s last four bytes being `rn`: the randomizer's twenty bytes,
+each chain's value, each node's sibling. -/
+def sigOfHint (ρ : XName → E) (rn : ℕ) : Signature :=
+  ⟨⟨(sigBytes (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4)
+      (fun i ↦ xChainVal ρ i (xDigit (xgDigest ρ) i)) (xSibl ρ)).toArray, by
+    have hcv : ∀ i, (xChainVal ρ i (xDigit (xgDigest ρ) i)).length = 20 := fun i ↦ by
+      simp only [xChainVal]; split <;> simp [length_gridValue]
+    have := sigBytes_length (R := cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) (sb := xSibl ρ) (by simp) hcv
+      (fun i ↦ length_slotValue _ _)
+    rw [List.size_toArray, this]; rfl⟩⟩
+
+/-- The hint the names hold: the numbers of the hinted words' low limbs. -/
+def xHintOf (ρ : XName → E) : Hint :=
+  ⟨fun i ↦ kToNat ((ρ (.h i)).limb 0), kToNat ((ρ (.h 5)).limb 0), kToNat ((ρ (.h 6)).limb 0),
+    kToNat ((ρ (.h 7)).limb 0), fun i ↦ kToNat ((ρ (.h (8 + i))).limb 0)⟩
+
+/-- `R`'s last four bytes: the number of `rnd[1]`'s low limb. -/
+def xRn (ρ : XName → E) : ℕ := kToNat ((ρ (.rnd 1)).limb 0)
+
+def xSigOf (ρ : XName → E) : Signature := sigOfHint ρ (xRn ρ)
+
+/-- The leaf index the check reads: `his[0]`. -/
+def xIndexOf (ρ : XName → E) : LeafIndex :=
+  ⟨kToNat ((ρ (.his 0)).limb 0) % lifetime, Nat.mod_lt _ (by decide)⟩
+
+/-- The claim the check reads. -/
+def xClaimOf (ρ : XName → E) : LeanXmssClaim := (pkOfHint (xHintOf ρ), msgOfHint (xHintOf ρ))
+
+/-- **What a check establishes**: the five words at `p` are the cells of the claim's bytes, and the
+signature verifies it at the leaf index. -/
+def XmssOut (rd : Reader) (p : E) (cl : LeanXmssClaim) (e : LeafIndex) (sig : Signature) : Prop :=
+  (∀ i < 5, LoadHolds rd p i ((cellsOfBytes (LeanXmssClaim.bytes cl)).getD i 0)) ∧
+    verifyWithKeccak cl.1 e cl.2 sig = true
+
+/-- **`verify_lean_xmss` is sound**, for some hint `h` and index `e`. -/
+theorem xmssRef_out_gen {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ xmssRef) :
+    ∃ (h : Hint) (rn e : ℕ) (he : e < 2 ^ 32), h.Words (fun i ↦ ρ (.h i)) (ρ (.rnd 1)) rn ∧ h.Ok ∧
+      rn < 2 ^ 32 ∧ ρ (.his 0) = word e 0 ∧
+      XmssOut rd (ρ .signer) (pkOfHint h, msgOfHint h) ⟨e, by simpa [lifetime, logLifetime] using he⟩
+        (sigOfHint ρ rn) := by
   simp only [xmssRef, Cmd.satList_append, and_assoc] at hs
   obtain ⟨hK, hR, hC, hD, hGr, hG, hKey, hW⟩ := hs
   obtain ⟨h, rn, ho, hw, hrn, hload, g0, g1, hg0, hg1, h0, h1⟩ := xPrologue_sound hK hR hC
@@ -154,12 +197,12 @@ theorem xmssRef_sound {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ x
   have hsigL : sigL.length = 2260 := sigBytes_length hR20 hcv hsb
   let pkL := h.rootBytes ++ h.pBytes
   have hpkL : pkL.length = 40 := by simp [pkL, length_rootBytes, length_pBytes]
-  let pk : PublicKey := ⟨⟨pkL.toArray, by simpa using hpkL⟩⟩
-  let msg : Message := ⟨⟨h.msgBytes.toArray, by simpa using length_msgBytes h⟩⟩
-  let sig : Signature := ⟨⟨sigL.toArray, by simpa [signatureByteCount, chainCount, logLifetime] using hsigL⟩⟩
-  have hpk : pk.bytes.toList = pkL := by simp [pk]
-  have hmsg : msg.bytes.toList = h.msgBytes := by simp [msg]
-  have hsig : sig.bytes.toList = sigL := by simp [sig]
+  let pk : PublicKey := pkOfHint h
+  let msg : Message := msgOfHint h
+  let sig : Signature := sigOfHint ρ rn
+  have hpk : pk.bytes.toList = pkL := rfl
+  have hmsg : msg.bytes.toList = h.msgBytes := rfl
+  have hsig : sig.bytes.toList = sigL := rfl
   have hpkroot : pk.bytes.toList.take 20 = h.rootBytes := by
     rw [hpk]; exact List.take_left' (length_rootBytes h)
   have hpkp : pk.bytes.toList.drop 20 = h.pBytes := by
@@ -170,7 +213,7 @@ theorem xmssRef_sound {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ x
     exact List.take_left' hR20
   have hcl : LeanXmssClaim.bytes (pk, msg) = h.rootBytes ++ h.pBytes ++ h.msgBytes := by
     simp only [LeanXmssClaim.bytes, claimBytes, hpkroot, hpkp, hmsg]
-  refine ⟨(pk, msg), ⟨e, by simpa [lifetime, logLifetime] using he⟩, sig, ?_, ?_⟩
+  refine ⟨h, rn, e, he, hw, ho, hrn, by simpa using hhis 0 (by decide), ?_, ?_⟩
   · intro i hi
     rw [hcl, ← Hint.claimCells_bytes ho, cellsOfBytes_cellsBytes _ (hint_claimCells_limb2 h)]
     exact hload i hi
@@ -194,6 +237,50 @@ theorem xmssRef_sound {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ x
       exact hnodes z hz
     · rw [hpkroot]
       exact hroot
+
+/-- The hint the names hold is the hint, in the bytes it gives. -/
+theorem xHintOf_bytes {ρ : XName → E} {h : Hint} {rn : ℕ} (hw : h.Words (fun i ↦ ρ (.h i)) (ρ (.rnd 1)) rn)
+    (ho : h.Ok) :
+    (xHintOf ρ).rootBytes = h.rootBytes ∧ (xHintOf ρ).pBytes = h.pBytes ∧
+      (xHintOf ρ).msgBytes = h.msgBytes := by
+  have kp : ∀ n, n < 2 ^ 64 → kToNat ((word n 0).limb 0) = n := fun n hn ↦ by
+    simp only [word, ofLimbs_limb0, kToNat_ofBits]; exact Nat.mod_eq_of_lt hn
+  have hp : ∀ i < 5, (xHintOf ρ).p i = h.p i := fun i hi ↦ by
+    have := ho.p i hi
+    simp only [xHintOf, hw.p i hi]; exact kp _ (by omega)
+  have hm : ∀ i < 5, (xHintOf ρ).m i = h.m i := fun i hi ↦ by
+    simp only [xHintOf, hw.m i hi]; exact kp _ (ho.m i hi)
+  have hrt : (xHintOf ρ).rt = h.rt := by
+    have := ho.rt; simp only [xHintOf, hw.rt]; exact kp _ (by omega)
+  have hl0 : (xHintOf ρ).l0 = h.l0 := by simp only [xHintOf, hw.l0]; exact kp _ ho.l0
+  have hl1 : (xHintOf ρ).l1 = h.l1 := by simp only [xHintOf, hw.l1]; exact kp _ ho.l1
+  refine ⟨?_, ?_, ?_⟩
+  · simp [Hint.rootBytes, hrt, hl0, hl1]
+  · simp [Hint.pBytes, hp 0 (by decide), hp 1 (by decide), hp 2 (by decide), hp 3 (by decide),
+      hp 4 (by decide)]
+  · simp [Hint.msgBytes, hm 0 (by decide), hm 1 (by decide), hm 2 (by decide), hm 3 (by decide),
+      hm 4 (by decide)]
+
+/-- **`verify_lean_xmss` is sound**: the check's readers. -/
+theorem xmssRef_out {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ xmssRef) :
+    XmssOut rd (ρ .signer) (xClaimOf ρ) (xIndexOf ρ) (xSigOf ρ) := by
+  obtain ⟨h, rn, e, he, hw, ho, hrn, hhis, hout⟩ := xmssRef_out_gen hs
+  obtain ⟨hr, hp, hm⟩ := xHintOf_bytes hw ho
+  have hrn' : xRn ρ = rn := by
+    have : xRn ρ = kToNat (K.ofBits rn) := by simp only [xRn, hw.r]; rfl
+    rw [this, kToNat_ofBits, Nat.mod_eq_of_lt (by omega)]
+  have hidx : xIndexOf ρ = ⟨e, by simpa [lifetime, logLifetime] using he⟩ := by
+    apply Fin.ext
+    have : kToNat ((ρ (.his 0)).limb 0) = e := by
+      rw [hhis]
+      show kToNat (K.ofBits e) = e
+      rw [kToNat_ofBits, Nat.mod_eq_of_lt (by omega)]
+    simp only [xIndexOf, this, lifetime, logLifetime]
+    omega
+  have hpk : pkOfHint (xHintOf ρ) = pkOfHint h := by simp only [pkOfHint, hr, hp]
+  have hmsg : msgOfHint (xHintOf ρ) = msgOfHint h := by simp only [msgOfHint, hm]
+  rw [hidx, xSigOf, hrn', xClaimOf, hpk, hmsg]
+  exact hout
 
 end
 end LeanVM.Guest.B1.Sig
