@@ -4068,9 +4068,10 @@ def claim_cells(signer, h, r, dg, frame0, tail):
 
 
 @inline
-def be_word(v: Const):
-    # BE32(v) where an address's w3 sits: its first two bytes at cell 2's bits 48 to 64, its last two at 64 to 80.
-    return const((v // 2 ** 24) % 256 * 2 ** 48 + (v // 2 ** 16) % 256 * 2 ** 56 + (v // 2 ** 8) % 256 * 2 ** 64 + v % 256 * 2 ** 72)
+def adrs_words(w2: Const, w3: Const):
+    # The address words w2 and w3 where cell 2 holds them, one constant: w2's last byte at bit 40, BE32(w3)'s first two
+    # bytes at bits 48 to 64 and its last two at 64 to 80.
+    return const(w2 * W2_AT + (w3 // 2 ** 24) % 256 * 2 ** 48 + (w3 // 2 ** 16) % 256 * 2 ** 56 + (w3 // 2 ** 8) % 256 * 2 ** 64 + w3 % 256 * W3_AT)
 
 
 @inline
@@ -4100,10 +4101,20 @@ def chain_end(c0, tc, a, src, vals, grid, k: Const, i: Const):
 
 
 @inline
-def wots_chain(c0, tc, kp, grid, vals, starts, i: Const, d: Const, steps: Const):
+def step_words(ja, kp, steps: Const):
+    # Writes ja[j], a chain step's address cell 2 but for the chain's word w2: the key pair's last bytes kp plus the
+    # step's word w3 = j, for each of the `steps` steps.
+    ja[0] = kp
+    for j in unroll(1, steps):
+        ja[j] = kp + adrs_words(0, j)
+    return
+
+
+@inline
+def wots_chain(c0, tc, ja, grid, vals, starts, i: Const, d: Const, steps: Const):
     # Chain i, either scheme's, from digit d to its end: step j hashes the slot the step before wrote, the first the
-    # hinted start starts[2 i..2 i + 2], under the address cells tc and kp plus the words (i, j), the last writing the
-    # end (`chain_end`). A chain at the top digit is its own end, the hinted start.
+    # hinted start starts[2 i..2 i + 2], under the address cells tc and ja[j] (`step_words`) plus the word w2 = i, the
+    # last writing the end (`chain_end`). A chain at the top digit is its own end, the hinted start.
     if const(d == steps):
         if const(i // 2 == 0):
             vals[2 * i] = starts[2 * i]
@@ -4112,7 +4123,9 @@ def wots_chain(c0, tc, kp, grid, vals, starts, i: Const, d: Const, steps: Const)
         src = starts
         k = i
         for j in unroll(d, steps):
-            a = kp + const(i * W2_AT + j * W3_AT)
+            a = ja[j]
+            if const(i != 0):
+                a = ja[j] + adrs_words(i, 0)
             if const(j + 1 == steps):
                 chain_end(c0, tc, a, src, vals, grid, k, i)
             else:
@@ -4186,11 +4199,11 @@ def node_tail_run():
 
 
 @inline
-def lx_group(c0, tc, kp, grid, vals, starts, powers, product, encoded, g: Const, v: Const):
+def lx_group(c0, tc, ja, grid, vals, starts, powers, product, encoded, g: Const, v: Const):
     # The DIGIT_GROUP chains of byte g of the digest at the digits of its value v, most significant first. Folds the
     # digits' sum into `product`, in the exponent, and v into `encoded` where the digest's cell g // 16 holds byte g.
     for r in unroll(0, DIGIT_GROUP):
-        wots_chain(c0, tc, kp, grid, vals, starts, const(DIGIT_GROUP * g + r), const(v // CHAIN_LENGTH ** (DIGIT_GROUP - 1 - r) % CHAIN_LENGTH), CHAIN_STEPS)
+        wots_chain(c0, tc, ja, grid, vals, starts, const(DIGIT_GROUP * g + r), const(v // CHAIN_LENGTH ** (DIGIT_GROUP - 1 - r) % CHAIN_LENGTH), CHAIN_STEPS)
     return product * powers[DIGIT_SUMS[v]], encoded + const(v * 2 ** (8 * (g % 16)))
 
 
@@ -4202,7 +4215,7 @@ def lx_levels(c0, tt, node_tail, dg, cur, sib, q, w: Const, b: Const):
     # input's cells 2 and 3. Pins q's cells of window w, its part of the address words of the nodes below it.
     for s in unroll(1, LX_WINDOW + 1):
         z = const(LX_WINDOW * w + s)
-        a = const(z * W2_AT) + be_word(const(b // 2 ** s))
+        a = adrs_words(z, const(b // 2 ** s))
         for u in unroll(w + 1, LX_WINDOWS):
             a = a + q[const(4 * u * (u - 1) + z - 1)]
         if const(z == LX_HEIGHT):
@@ -4211,7 +4224,7 @@ def lx_levels(c0, tt, node_tail, dg, cur, sib, q, w: Const, b: Const):
             th_node(c0, tt, a, node_tail, cur, sib, cur, z, b // 2 ** (s - 1) % 2, 2 * z, 0)
     if const(w != 0):
         for z in unroll(1, LX_WINDOW * w + 1):
-            pin = be_word(const(b * 2 ** (LX_WINDOW * w - z)))
+            pin = adrs_words(0, const(b * 2 ** (LX_WINDOW * w - z)))
             q[const(4 * w * (w - 1) + z - 1)] = pin
     return
 
@@ -4296,13 +4309,15 @@ def verify_lean_xmss(signer, tabs):
     powers = StackBuf(DIGIT_GROUP * CHAIN_STEPS + 1)
     for s in unroll(0, DIGIT_GROUP * CHAIN_STEPS + 1):
         powers[s] = GEN ** s
+    ja = StackBuf(CHAIN_STEPS)
+    step_words(ja, kp, CHAIN_STEPS)
     digit_product = 1
     encoded_lo = 0
     encoded_hi = 0
     for g in unroll(0, 16):
-        digit_product, encoded_lo = match(log(groups[g]), range(0, DIGIT_GROUPS), lambda v: lx_group(c0, tc, kp, grid, vals, starts, powers, digit_product, encoded_lo, g, v))
+        digit_product, encoded_lo = match(log(groups[g]), range(0, DIGIT_GROUPS), lambda v: lx_group(c0, tc, ja, grid, vals, starts, powers, digit_product, encoded_lo, g, v))
     for g in unroll(16, V // DIGIT_GROUP):
-        digit_product, encoded_hi = match(log(groups[g]), range(0, DIGIT_GROUPS), lambda v: lx_group(c0, tc, kp, grid, vals, starts, powers, digit_product, encoded_hi, g, v))
+        digit_product, encoded_hi = match(log(groups[g]), range(0, DIGIT_GROUPS), lambda v: lx_group(c0, tc, ja, grid, vals, starts, powers, digit_product, encoded_hi, g, v))
     digest[0] = encoded_lo
     digest[1] = encoded_hi
     assert digit_product == GEN ** LX_TARGET_SUM
@@ -4365,7 +4380,7 @@ def sp_fors_low(c0, tf, kp, node_tail, sec, cur, sib, fq, acc, ch: Const, b: Con
     # z - 1 of b, the leaf index's low half. Node z's address words are (z, (ch, index) >> z): the arm's constant for z,
     # ch and b, plus kp and fq[z], the high half's, which its arm pins. Returns acc with b's bits, digest cell q's.
     for z in unroll(0, SP_FORS_HALF + 1):
-        a = kp + fq[z] + (const(z * W2_AT) + be_word(const(ch * 2 ** (SP_FORS_HEIGHT - z) + b // 2 ** z)))
+        a = kp + fq[z] + adrs_words(z, const(ch * 2 ** (SP_FORS_HEIGHT - z) + b // 2 ** z))
         if const(z == 0):
             th_value(c0, tf, a, sec, cur, 0, 0, 0)
         else:
@@ -4386,10 +4401,10 @@ def sp_fors_high(c0, tf, kp, node_tail, cur, sib, fq, rv, rgrid, acc, ch: Const,
     # rv[2 ch..2 ch + 2] for the first two, else the bytes 42 + 20 ch on of the key's stream. Pins fq, the high half's
     # part of the low nodes' address words, and returns acc with its bits.
     for z in unroll(0, SP_FORS_HALF + 1):
-        pin = be_word(const(hb * 2 ** (SP_FORS_HALF - z)))
+        pin = adrs_words(0, const(hb * 2 ** (SP_FORS_HALF - z)))
         fq[z] = pin
     for z in unroll(SP_FORS_HALF + 1, SP_FORS_HEIGHT + 1):
-        a = kp + (const(z * W2_AT) + be_word(const(ch * 2 ** (SP_FORS_HEIGHT - z) + hb // 2 ** (z - SP_FORS_HALF))))
+        a = kp + adrs_words(z, const(ch * 2 ** (SP_FORS_HEIGHT - z) + hb // 2 ** (z - SP_FORS_HALF)))
         bit = const(hb // 2 ** (z - 1 - SP_FORS_HALF) % 2)
         if const(z == SP_FORS_HEIGHT):
             if const(ch // 2 == 0):
@@ -4421,10 +4436,10 @@ def sp_fors_tree(c0, tf, kp, node_tail, fw, rv, rgrid, acc, acc_next, ch: Const)
 
 
 @inline
-def sp_digit(c0, tc, kp, grid, vals, starts, product, encoded, i: Const, v: Const):
+def sp_digit(c0, tc, ja, grid, vals, starts, product, encoded, i: Const, v: Const):
     # Chain i of the encoding at its digit v. Folds v into `product`, in the exponent, and into `encoded` where the
     # encoding's cell i // 32 holds digit i: byte i // 2, its high nibble for an even i.
-    wots_chain(c0, tc, kp, grid, vals, starts, i, v, SP_CHAIN_STEPS)
+    wots_chain(c0, tc, ja, grid, vals, starts, i, v, SP_CHAIN_STEPS)
     return product * GEN ** v, encoded + const(v * 2 ** (8 * (i // 2 % 16) + 4 * (1 - i % 2)))
 
 
@@ -4456,13 +4471,15 @@ def sp_layer(c0, t, kp, signed0, signed1, tabs, last_lo, last_w):
     vals = StackBuf(4)
     for i in unroll(0, SP_V):
         assert log(digits[i]) < SP_CHAIN_LENGTH
+    ja = StackBuf(SP_CHAIN_STEPS)
+    step_words(ja, kp, SP_CHAIN_STEPS)
     digit_product = 1
     encoded_lo = 0
     encoded_hi = 0
     for i in unroll(0, 32):
-        digit_product, encoded_lo = match(log(digits[i]), range(0, SP_CHAIN_LENGTH), lambda v: sp_digit(c0, t, kp, grid, vals, starts, digit_product, encoded_lo, i, v))
+        digit_product, encoded_lo = match(log(digits[i]), range(0, SP_CHAIN_LENGTH), lambda v: sp_digit(c0, t, ja, grid, vals, starts, digit_product, encoded_lo, i, v))
     for i in unroll(32, SP_V):
-        digit_product, encoded_hi = match(log(digits[i]), range(0, SP_CHAIN_LENGTH), lambda v: sp_digit(c0, t, kp, grid, vals, starts, digit_product, encoded_hi, i, v))
+        digit_product, encoded_hi = match(log(digits[i]), range(0, SP_CHAIN_LENGTH), lambda v: sp_digit(c0, t, ja, grid, vals, starts, digit_product, encoded_hi, i, v))
     enc[0] = encoded_lo
     enc[1] = encoded_hi
     assert digit_product == GEN ** SP_TARGET_SUM
@@ -4478,7 +4495,7 @@ def sp_low_path(c0, t, node_tail, cur, sib, out, acc, at: Const, b: Const):
     # `at` of acc's on; node z's address words (z, leaf >> z) the arm's constants. The root writes the slot out,
     # the next layer's signed value. Returns the leaf and acc with b.
     for z in unroll(1, 6):
-        a = const(z * W2_AT) + be_word(const(b // 2 ** z))
+        a = adrs_words(z, const(b // 2 ** z))
         if const(z == 5):
             th_node(c0, t, a, node_tail, cur, sib, out, z, b // 2 ** (z - 1) % 2, 0, 0)
         else:
@@ -4512,7 +4529,7 @@ def sp_top_window(c0, t, node_tail, cur, sib, q, hx, dg, acc, w: Const, b: Const
     n = const(7 - w // 2)
     for r in unroll(0, n):
         z = const(lo + r + 1)
-        a = const(z * W2_AT) + be_word(const(b // 2 ** (r + 1)))
+        a = adrs_words(z, const(b // 2 ** (r + 1)))
         for u in unroll(w + 1, SP_TOP_WINDOWS):
             a = a + q[const((u - 1) * 7 + z - 1)]
         if const(z == SP_TOP_HEIGHT):
@@ -4530,7 +4547,7 @@ def sp_top_window(c0, t, node_tail, cur, sib, q, hx, dg, acc, w: Const, b: Const
     hx[5 + 4 * w] = pin_lo
     if const(w != 0):
         for z in unroll(1, lo + 1):
-            pin = be_word(const(b * 2 ** (lo - z)))
+            pin = adrs_words(0, const(b * 2 ** (lo - z)))
             q[const((w - 1) * 7 + z - 1)] = pin
     return acc + top_fold(b, lo, n)
 
