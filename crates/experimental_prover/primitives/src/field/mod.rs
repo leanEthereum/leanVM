@@ -29,33 +29,12 @@ pub use f192x8::{
     Acc8, F64x8, F192x8, Prod8, fold_pairs8_ext, msg_lone8_ext, msg_terms8_ext, mul_base_splat8, xor_into8,
 };
 pub use gf2_64::F64;
-use gf2_64::R64;
 pub use gf2_64x3::{F192, F192Unreduced, Weights8, dot_base, mul_unreduced4, mul2, mul4};
 
 // ---------------------------------------------------------------------------
 // leanVM g-power helpers: domain separators / opcodes as x^k, and the g-power
 // index encoding (§sec:vm, §sec:e2e-bc).
 // ---------------------------------------------------------------------------
-
-/// Multiply by `x = g` in `K`: a shift, and a fold of bit 64 by `x^64 = x^4 + x^3 + x + 1`.
-/// `const` so table constants (`g^k` separators, opcodes) evaluate at compile time.
-#[inline]
-pub const fn mul_by_g(a: F64) -> F64 {
-    let carry = a.0 >> 63;
-    F64((a.0 << 1) ^ (R64 * carry))
-}
-
-/// Divide by `x = g` in `K`, the inverse of the product by `g`.
-///
-/// Bit 0 of the input says whether that product folded: if so, unfold it and set bit 63.
-#[inline(always)]
-pub const fn div_by_g(a: F64) -> F64 {
-    F64(if a.0 & 1 == 1 {
-        (a.0 ^ R64) >> 1 | 1 << 63
-    } else {
-        a.0 >> 1
-    })
-}
 
 /// `[x^0, x^1, …, x^{n-1}]`: the weights of a random linear combination batched
 /// with the powers of one challenge, rather than `n` independent ones.
@@ -69,9 +48,10 @@ pub fn powers(x: F192, n: usize) -> Vec<F192> {
     out
 }
 
-/// `[g^0, g^1, …, g^{n-1}]`, built in parallel: each chunk seeds with one
-/// [`g_pow`] (`O(log)`) and fills by `mul_by_g`, breaking the serial prefix
-/// chain across cores.
+/// `[g^0, g^1, ..., g^(n-1)]`, built in parallel.
+///
+/// Each chunk seeds with one square-and-multiply and fills by one shift
+/// per power, breaking the serial prefix chain across cores.
 pub fn g_powers(n: usize) -> Vec<F64> {
     const CHUNK: usize = 1 << 12;
     // SAFETY: the fill writes every element before it reads any.
@@ -81,7 +61,7 @@ pub fn g_powers(n: usize) -> Vec<F64> {
                 let mut acc = g_pow(ci * CHUNK);
                 for slot in chunk.iter_mut() {
                     slot.write(acc);
-                    acc = mul_by_g(acc);
+                    acc = acc.mul_by_g();
                 }
             });
         })
