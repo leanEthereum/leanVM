@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Sig.SphincsRef
 public import LeanVM.Guest.B1.Sig.KeyStream
 public import LeanVM.Guest.B1.Sig.SpDigestBits
 public import LeanVM.Guest.B1.Sig.SpVerifyParts
+public import LeanVM.Guest.B1.Sig.SphincsVerify
 public import LeanVM.Guest.B1.Sig.Codeword
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
@@ -333,10 +334,6 @@ noncomputable def spfNode (ρ : SphName → E) (ch z : ℕ) : List UInt8 :=
 /-- Tree `ch`'s opening in the signature: its secret, then its siblings. -/
 noncomputable def spfOpen (ρ : SphName → E) (ch : ℕ) : List UInt8 :=
   spfSec ρ ch ++ (List.range Sphincs.forsTreeHeight).flatMap (spfSib ρ ch)
-
-/-- **The signature's FORS part**: each tree's opening, in tree order. -/
-noncomputable def spForsBytes (ρ : SphName → E) : List UInt8 :=
-  (List.range Sphincs.forsTreeCount).flatMap (spfOpen ρ)
 
 theorem length_spfOpen (ch : ℕ) : (spfOpen ρ ch).length = (Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes := by
   rw [spfOpen, List.length_append, spfSec, length_slotValue,

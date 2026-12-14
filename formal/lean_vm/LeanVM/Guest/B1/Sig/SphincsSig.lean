@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Sig.Names
 public import LeanVM.Guest.B1.Sig.Codeword
 public import LeanVM.Guest.B1.Sig.IfaceBase
 public import LeanVM.Guest.B1.Sig.SpLayerRef
+public import LeanVM.Guest.B1.Sig.SharedSpl
 
 /-!
 # The signature of `verify_lean_sphincs`
@@ -35,22 +36,6 @@ open LeanVM.Guest.Value.Keccak (cellBytes)
 @[expose] public section
 
 /-! ## Read off the names -/
-
-/-- In a layer's call, chain `i`'s digit: the arm its dispatch takes. -/
-noncomputable def spDigit (ρl : LName → E) (i : ℕ) : ℕ := logG (ρl (.dig i)) 16
-
-/-- In a layer's call, chain `i`'s value: at its top digit its end, in the `vals` slot (the first
-two chains) or in the key's grid (the grid's cells as the call computes them, `slSt`), else its
-hinted start. -/
-noncomputable def spChainValue (ρl : LName → E) (i : ℕ) : List UInt8 :=
-  if spDigit ρl i = 15 then
-    (if i < 2 then slotValue (ρl (.vals (2 * i))) (ρl (.vals (2 * i + 1)))
-     else gridValue (fun k => (slSt k).eval ρl) i)
-  else slotValue (ρl (.start (2 * i))) (ρl (.start (2 * i + 1)))
-
-/-- In a layer's call, the counter's four bytes, hinted in the exponent. -/
-noncomputable def spCounterBytes (ρl : LName → E) : List UInt8 :=
-  (List.range 4).map fun j => (logG (ρl (.ctr j)) 256).toUInt8
 
 /-- `R`'s bytes: `rnd[0]`'s sixteen, then the four bytes of `rnd[1]`, a word of `K`. -/
 def spRandBytes (ρ : SphName → E) : List UInt8 :=

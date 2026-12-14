@@ -32,10 +32,6 @@ noncomputable def spForsBytes (ρ : SphName → E) : HashInput :=
   (List.range forsTreeCount).flatMap fun ch => slotValue (ρ (.fsec ch 0)) (ρ (.fsec ch 1)) ++
     (List.range forsTreeHeight).flatMap fun z => slotValue (ρ (.fsib ch (2 * z))) (ρ (.fsib ch (2 * z + 1)))
 
-/-- Layer `l`'s chains' values. -/
-noncomputable def spChainBytes (ρl : LName → E) : HashInput :=
-  (List.range chainCount).flatMap fun i => spChainValue ρl i
-
 /-- Layer `l`'s path. -/
 noncomputable def spPathBytes (ρ : SphName → E) (l : ℕ) : HashInput :=
   (List.range (layerHeights.getD l 0)).flatMap fun z => slotValue (ρ (.sib l (2 * z))) (ρ (.sib l (2 * z + 1)))
@@ -62,14 +58,6 @@ theorem chunks_spPathBytes (ρ : SphName → E) (l : ℕ) :
 
 theorem length_spRandBytes (ρ : SphName → E) : (spRandBytes ρ).length = valueBytes := by
   simp [spRandBytes, cellBytes, K.toBytes, valueBytes]
-
-theorem length_spChainValue (ρl : LName → E) (i : ℕ) : (spChainValue ρl i).length = 20 := by
-  unfold spChainValue
-  split
-  · split
-    · exact length_slotValue _ _
-    · exact length_gridValue _ _
-  · exact length_slotValue _ _
 
 theorem length_spForsBytes (ρ : SphName → E) :
     (spForsBytes ρ).length = forsTreeCount * (forsTreeHeight + 1) * valueBytes := by
