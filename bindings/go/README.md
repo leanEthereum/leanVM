@@ -68,6 +68,11 @@ func main() {
     if err := leanpq.XmssVerify(xmssPublicKey, message, xmssSignature); err != nil {
         log.Fatal(err)
     }
+    otherMessage := message
+    otherMessage[0] ^= 1
+    if leanpq.XmssVerify(xmssPublicKey, otherMessage, xmssSignature) == nil {
+        log.Fatal("a leanXMSS signature verified for another message")
+    }
 
     sphincsKey, err := leanpq.SphincsSecretKeyFromSeed([32]byte{0x02})
     if err != nil {
