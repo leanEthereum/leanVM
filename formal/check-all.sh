@@ -220,11 +220,12 @@ lakefiles() {
 
 spec_copies() {
   once spec-copies || return 0
-  step "stack_offsets_x64: its copy of the statement's stackOffsets, log2Ceil and bitLength holds only the three" \
-    "definitions and its guards, which hold the entry stub's cases (spec-copy-scan.py)"
+  step "stack_offsets_x64: the copy of the statement's stackOffsets holds its frame of commands, its guards hold the" \
+    "entry stub's cases, the package holds no syntax, elaborator or meta command, and no character that Lean and" \
+    "Python read differently (spec-copy-scan.py)"
   bash tools/test-spec-copy-scan.sh >&2 || fail "spec-copy-scan.py misses a planted difference"
   python3 -I tools/spec-copy-scan.py . \
-    || fail "stack_offsets_x64's copy of the statement's stackOffsets holds more than the three definitions and its guards, or its guards differ from the stub's cases"
+    || fail "stack_offsets_x64: the copy's commands, its guards, a syntax, elaborator or meta command, or a character fails spec-copy-scan.py"
 }
 
 statement() {
@@ -239,7 +240,6 @@ statement() {
     python3 -I tools/fast-scan.py Statement/Fast || fail "Statement/Fast holds more than proved fast forms"
   fi
   lakefiles
-  spec_copies
   export_guest
   if once "imports:Statement"; then
     step "Statement: imports only Std.Data.HashMap and itself, its generated data included"
@@ -403,12 +403,13 @@ stack_offsets_x64() {
   spec_copies
   build stack_offsets_x64 '(StackOffsetsX64)'
   step "stack_offsets_x64: its copy of the statement's stackOffsets, log2Ceil and bitLength holds their kernel" \
-    "declarations, and its end theorems use the copy (spec-copy-check.sh)"
+    "declarations, the statement's layouts use them straight, and its end theorems read the copy's result, with no" \
+    "macro, elaborator or parser of the package's but its tactic macros (spec-copy-check.sh)"
   (cd Statement && capped lake build -q Statement.Keccak Statement.Verifier.Layout) \
     || fail "Statement: Statement.Keccak and Statement.Verifier.Layout do not build"
   bash tools/test-spec-copy-check.sh >&2 || fail "SpecCopyCheck.lean misses a planted difference"
   bash tools/spec-copy-check.sh . \
-    || fail "stack_offsets_x64's copy of the statement's stackOffsets differs from it as a kernel declaration, or an end theorem uses another"
+    || fail "stack_offsets_x64's copy of the statement's stackOffsets differs from it as a kernel declaration, the statement's layouts or the end theorems do not use it straight, or the package registers syntax"
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"

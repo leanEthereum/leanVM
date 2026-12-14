@@ -62,8 +62,8 @@ class LeanTests(unittest.TestCase):
             self.assertNotIn("stack_offsets_x64", select(path), path)
 
     def test_the_statement_files_that_stack_offsets_x64_builds_select_it(self):
-        # The modules that `Statement.Keccak` and `Statement.Verifier.Layout` import, read from their headers, so a new
-        # import fails here until the rule lists it.
+        # The modules that `Statement.Keccak` and `Statement.Verifier.Layout` import, read from their headers: a new
+        # import that the rule does not list fails here.
         modules, todo = set(), ["Statement.Keccak", "Statement.Verifier.Layout"]
         while todo:
             module = todo.pop()

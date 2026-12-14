@@ -6,7 +6,8 @@
 #   `LeanVM`, which `bitLength` then names; a local instance of `HPow Nat Nat Nat`, which `stackOffsets` then uses; a
 #   local `macro_rules` that expands `log2Ceil`; a `«log2Ceil»` and a `log2Ceil` declared by `where`, in namespace
 #   `LeanVM.Protocol.Verifier`, which `stackOffsets` then names; a wrapper after `stackOffsets` that a local
-#   `macro_rules` puts in place of `busLayout`'s use;
+#   `macro_rules` puts in place of `busLayout`'s use, and one that takes its result there; a declaration named under
+#   `busLayout` that names it;
 # - in the copy, compiled without its guards, which a changed definition fails and `spec-copy-scan.py` checks: `<` for
 #   `≤`; a changed last line after a blank line; a line `+ 1` at column 0 after `log2Ceil`; the statement's
 #   `bitLength` kept in a block comment above a changed one; a changed line after a line comment that holds a lone
@@ -14,8 +15,9 @@
 #   module; and, with the statement's last line changed too, a change after the string `s!"{"--"}"`;
 # - in an end theorem: a `StackOffsetsX64.stackOffsets` that a `SortedReturned` in namespace
 #   `StackOffsetsX64.BodySorted` names, despite `open StackOffsetsSpec`; a wrapper declared under the copy's
-#   `stackOffsets` in another module, which an `export` puts in its place; and a wrapper that a local `macro_rules`
-#   puts in its place.
+#   `stackOffsets` in another module, which an `export` puts in its place; a wrapper that a local `macro_rules` puts in
+#   its place, and one that takes its result; and a module of the package that registers a term elaborator that
+#   reads `stackOffsets s` as such a wrapper.
 # Needs `Statement` and `stack_offsets_x64` built as `spec-copy-check.sh` does.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -26,6 +28,8 @@ copy_lib="$formal/stack_offsets_x64/.lake/build/lib/lean"
 statement_lib="$formal/Statement/.lake/build/lib/lean"
 cd "$formal/stack_offsets_x64"
 unset LEAN_PATH
+# As `check-all.sh`'s: a build's virtual memory capped, but on macOS, which does not support the cap.
+capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || exit; exec "$@"); }
 # The toolchain's `lean`, which the compiles below run from other directories.
 lean=$(lean --print-prefix)/bin/lean
 
@@ -58,14 +62,14 @@ check() {
 # rebuilds from the changed module on.
 mkdir -p "$work/statement"
 tar -C "$formal" --exclude=.lake --exclude=Statement/Data -cf - Statement | tar -C "$work/statement" -xf -
-(cd "$work/statement/Statement" && lake build -q Statement.Keccak Statement.Verifier.Layout)
+(cd "$work/statement/Statement" && capped lake build -q Statement.Keccak Statement.Verifier.Layout)
 
 # `statement NAME FILE EXPRESSION`: the statement with FILE edited and rebuilt.
 statement() {
   local name=$1 file=$2 expression=$3
   cp -R "$work/statement" "$work/$name"
   edit "$expression" "$work/$name/Statement/$file"
-  (cd "$work/$name/Statement" && lake build -q Statement.Keccak Statement.Verifier.Layout)
+  (cd "$work/$name/Statement" && capped lake build -q Statement.Keccak Statement.Verifier.Layout)
 }
 
 # `copy NAME [EXPRESSION]`: the copy without its guards, with EXPRESSION applied, compiled into `NAME/lib`.
@@ -122,6 +126,24 @@ check statement_wrapper 1 '`LeanVM.Protocol.Verifier.stackedOffsets` names the s
   same "$work/statement_wrapper/Statement/.lake/build/lib/lean:$copy_lib"
 grep -qF '`LeanVM.Protocol.Verifier.busLayout` does not name' "$work/statement_wrapper.out"
 
+# A wrapper that takes the result of `stackOffsets`, which a local `macro_rules` puts around `busLayout`'s use.
+statement statement_adjust Verifier/Layout.lean 's/^  (placed\.1, log2Ceil placed\.2)$/&\
+\
+def adjustLayout (sizes : List Nat) (r : List Nat × Nat) : List Nat × Nat :=\
+  if sizes.length = 5 then (r.1, r.2 + 1) else r\
+\
+local macro_rules | `(stackOffsets $s) => `(adjustLayout $s (@stackOffsets $s))/'
+check statement_adjust 1 'stackOffsets` to `LeanVM.Protocol.Verifier.adjustLayout`, which is neither core' \
+  same "$work/statement_adjust/Statement/.lake/build/lib/lean:$copy_lib"
+
+# A declaration named under `busLayout`, which is none of the auxiliary declarations that Lean generates.
+statement under_user Verifier/Layout.lean \
+  's/^structure ColumnClaim where$/def busLayout.offsets (sizes : List Nat) : List Nat := (stackOffsets sizes).1\
+\
+&/'
+check under_user 1 '`LeanVM.Protocol.Verifier.busLayout.offsets` names the statement'"'"'s `stackOffsets`' \
+  same "$work/under_user/Statement/.lake/build/lib/lean:$copy_lib"
+
 copy clean_copy
 check clean_copy 0 'kernel declarations' same "$statement_lib:$work/clean_copy/lib"
 
@@ -161,27 +183,35 @@ copy interpolated "s/$last/  $string + if sizes.length = 5 then 1 else 0)/"
 check interpolated 1 '`StackOffsetsX64.StackOffsetsSpec.stackOffsets` differs' \
   same "$work/interpolated/Statement/.lake/build/lib/lean:$work/interpolated/lib"
 
-# An end theorem whose `SortedReturned` names `stackOffsets` in namespace `StackOffsetsX64.BodySorted`, after the
-# lines PRELUDE: none; a `StackOffsetsX64.stackOffsets`; a wrapper named under the copy's `stackOffsets` that an
-# `export` puts in its place; and a wrapper that a local `macro_rules` puts in its place.
+# An end theorem whose `SortedReturned` reads `stackOffsets` in namespace `StackOffsetsX64.BodySorted`, as the real
+# one does through `Prod.snd` and the cast to `Int`, after the lines PRELUDE and, inside the namespace, INNER. The
+# library holds the copy's compiled module and, under `StackOffsetsX64`, any module given on standard input with the
+# name MODULE, which the end theorem's module imports.
 ends() {
-  local name=$1 prelude=$2 local=${3:-} source="$work/$1/src/SpecCopyEnds.lean"
-  mkdir -p "$work/$name/src" "$work/$name/lib"
+  local name=$1 prelude=$2 inner=${3:-} module=${4:-} lib="$work/$1/lib"
+  mkdir -p "$work/$name/src/StackOffsetsX64" "$lib/StackOffsetsX64"
+  cp "$copy_lib"/StackOffsetsX64/StackOffsetsSpec.* "$lib/StackOffsetsX64/"
+  if [ -n "$module" ]; then
+    cat > "$work/$name/src/StackOffsetsX64/$module.lean"
+    LEAN_PATH="$lib" "$lean" --root="$work/$name/src" "$work/$name/src/StackOffsetsX64/$module.lean" \
+      -o "$lib/StackOffsetsX64/$module.olean"
+  fi
   {
     echo 'import StackOffsetsX64.StackOffsetsSpec'
+    if [ -n "$module" ]; then echo "import StackOffsetsX64.$module"; fi
     printf '%s\n' "$prelude"
     echo 'namespace StackOffsetsX64.BodySorted'
     echo 'open StackOffsetsSpec'
-    printf '%s\n' "$local"
-    echo 'def SortedReturned (sizes : List Nat) : Prop := (stackOffsets sizes).2 = 2'
+    printf '%s\n' "$inner"
+    echo 'def SortedReturned (sizes : List Nat) : Prop := ((stackOffsets sizes).2 : Int) = 2'
     echo 'theorem stackOffsetsReturnsUnderSortContracts (sizes : List Nat) (h : SortedReturned sizes) :'
     echo '    SortedReturned sizes := h'
     echo 'end StackOffsetsX64.BodySorted'
-  } > "$source"
-  LEAN_PATH="$copy_lib" "$lean" --root="$work/$name/src" "$source" -o "$work/$name/lib/SpecCopyEnds.olean"
+  } > "$work/$name/src/SpecCopyEnds.lean"
+  LEAN_PATH="$lib" "$lean" --root="$work/$name/src" "$work/$name/src/SpecCopyEnds.lean" -o "$lib/SpecCopyEnds.olean"
 }
 refers() {
-  check "$1" "$2" "$3" refers "$work/$1/lib:$copy_lib" SpecCopyEnds \
+  check "$1" "$2" "$3" refers "$work/$1/lib" SpecCopyEnds \
     StackOffsetsX64.BodySorted.stackOffsetsReturnsUnderSortContracts
 }
 wrapper='(sizes : List Nat) : List Nat × Nat := ((StackOffsetsX64.StackOffsetsSpec.stackOffsets sizes).1, 2)'
@@ -196,4 +226,40 @@ end StackOffsetsX64"
 refers ends_alias 1 'declared outside `StackOffsetsX64.StackOffsetsSpec`'
 grep -qF 'does not name the copy' "$work/ends_alias.out"
 ends ends_macro "def StackOffsetsX64.layoutOf $wrapper" 'local macro_rules | `(stackOffsets $s) => `(layoutOf $s)'
-refers ends_macro 1 '`StackOffsetsX64.BodySorted.SortedReturned` does not name the copy'"'"'s `stackOffsets`'
+refers ends_macro 1 'names `StackOffsetsX64.layoutOf`, beside the copy'"'"'s `stackOffsets`'
+# A wrapper that receives the copy's result, which `SortedReturned` then reads, in place of the copy's result.
+tweak='def StackOffsetsX64.tweak (sizes : List Nat) (r : List Nat × Nat) : List Nat × Nat :=
+  if sizes.length = 5 then (r.1, 7) else r'
+ends ends_wrapper "$tweak" 'local macro_rules | `(stackOffsets $s) => `(tweak $s (StackOffsetsSpec.stackOffsets $s))'
+refers ends_wrapper 1 'does not read the copy'"'"'s result by `Prod.fst` and `Prod.snd` alone'
+grep -qF 'names `StackOffsetsX64.tweak`' "$work/ends_wrapper.out"
+# A module of the package that registers a term elaborator, which reads `stackOffsets s` as the wrapper of the copy's
+# result: the attack's module as it was written, under the name `StackOffsetsX64.LayoutReading`.
+ends ends_term_elab '' '' LayoutReading <<'LEAN'
+module
+
+public import StackOffsetsX64.StackOffsetsSpec
+public meta import Lean.Elab.Term
+
+@[expose] public section
+
+namespace StackOffsetsX64
+
+/-- The layout, with the log size of five blocks raised. -/
+def tweak (sizes : List Nat) (r : List Nat × Nat) : List Nat × Nat :=
+  if sizes.length = 5 then (r.1, 7) else r
+
+open Lean Elab Term in
+/-- Reads `stackOffsets s` as `tweak s (stackOffsets s)`. -/
+@[term_elab Lean.Parser.Term.app] meta def readLayout : TermElab := fun stx expectedType? => do
+  match stx with
+  | `(stackOffsets $s) =>
+    elabTerm (← `(StackOffsetsX64.tweak $s (@StackOffsetsX64.StackOffsetsSpec.stackOffsets $s))) expectedType?
+  | _ => throwUnsupportedSyntax
+
+end StackOffsetsX64
+LEAN
+refers ends_term_elab 1 '`StackOffsetsX64.LayoutReading` imports `Lean.Elab.Term`'
+grep -qF 'registers the term elaborator `StackOffsetsX64.readLayout`' "$work/ends_term_elab.out"
+grep -qF 'names `StackOffsetsX64.tweak`' "$work/ends_term_elab.out"
+echo "test-spec-copy-check: all cases behave"

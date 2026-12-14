@@ -27,10 +27,12 @@ Fails, listing each hit, on:
   starting `def` and its name with no attribute or modifier, `end` and `open` of the namespace, and one or more guards
   `#guard stackOffsets [input] == ([expected], log)` with nothing after them;
 * in any `.lean` file of `stack_offsets_x64` (`.lake` aside), the copy included, a command that adds or extends
-  syntax or exports a name under another (`macro_rules`, `macro`, `notation`, `infix`, `infixl`, `infixr`, `prefix`,
-  `postfix`, `syntax`, `elab`, `elab_rules`, `export`, `binder_predicate`, with any modifier), but the tactic macros
-  of `TACTIC_MACROS`: such a command could make unchanged text name a wrapper in place of the copy's definitions,
-  which `spec-copy-check.sh` checks only for the end theorems' `SortedReturned`;
+  syntax, runs code at elaboration or exports a name under another (`macro_rules`, `macro`, `notation`, `infix`,
+  `infixl`, `infixr`, `prefix`, `postfix`, `syntax`, `elab`, `elab_rules`, `export`, `binder_predicate`, `meta`, with
+  any modifier), an import of Lean's own modules, or an attribute that registers an elaborator, a macro, a tactic, a
+  delaborator or an unexpander, but the tactic macros of `TACTIC_MACROS`: such a command could make unchanged text
+  elaborate to a wrapper in place of the copy's definitions. `spec-copy-check.sh` checks the same in the compiled
+  modules that the end theorems import, and this scan, a defense in depth, the text of every module;
 * a case record of `stack_offsets_x64/replay/start-stack-table.S` (`.quad inputN, length, expectedN, log`) with at
   most 96 entries, the lengths that the proofs cover, or a case of `SMALL_CASES`, for which the copy holds no guard
   with the case's input, expected offsets and log size; or a guard that matches no such case. `replay.sh` checks the
@@ -47,19 +49,26 @@ _escape_scan = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_escape_scan)
 strip_comments = _escape_scan.strip_comments
 read_lean = _escape_scan.read_lean
-RAW, CHAR, ident_tail = _escape_scan.RAW, _escape_scan.CHAR, _escape_scan.ident_tail
 
 COPY = "stack_offsets_x64/StackOffsetsX64/StackOffsetsSpec.lean"
 NAMESPACE = "StackOffsetsX64.StackOffsetsSpec"
-DEFINITIONS = ("bitLength", "log2Ceil", "stackOffsets")
-# The copy's commands before its guards, in order, whitespace normalized: a string is the whole command, a pattern the
-# definition of a name.
-FRAME = ["module", "@[expose] public section", f"namespace {NAMESPACE}",
-         *(re.compile(rf"def {name} .*") for name in DEFINITIONS), f"end {NAMESPACE}", f"open {NAMESPACE}"]
+# The copy's commands before its guards, in order, whitespace normalized: each as it is shown, and the pattern that the
+# whole command matches.
+FRAME = [(command, re.compile(re.escape(command))) for command in
+         ("module", "@[expose] public section", f"namespace {NAMESPACE}")] + \
+        [(f"def {name} ...", re.compile(rf"def {name} .*")) for name in ("bitLength", "log2Ceil", "stackOffsets")] + \
+        [(command, re.compile(re.escape(command))) for command in (f"end {NAMESPACE}", f"open {NAMESPACE}")]
 PACKAGE = "stack_offsets_x64"
+# The commands and modifiers that add or extend syntax, run code at elaboration (`meta`), export a name under another
+# or import Lean's own modules, and the attributes that register an elaborator, a macro, a tactic, a delaborator or an
+# unexpander. Each is a keyword, so no name spells it outside `«»`, which `strip_comments` blanks with the literals.
 SYNTAX = re.compile(r"(?<![\w.'!?«»])(macro_rules|macro|notation|infixl|infixr|infix|prefix|postfix|syntax|"
-                    r"elab_rules|elab|export|binder_predicate)(?![\w'!?«»])")
-TACTIC_MACRO = re.compile(r'macro "(\w+) ?"[^\n]*: tactic =>')
+                    r"elab_rules|elab|export|binder_predicate|meta|import\s+(?:all\s+)?Lean\b)(?![\w'!?«»])|"
+                    r"(?:@\[|attribute\s*\[)[^\]]*?(?<![\w.])(term_elab|command_elab|tactic|macro|delab|"
+                    r"app_unexpander|builtin_\w+)(?![\w'!?])")
+# A tactic macro's header: its keyword, its arguments `name:category` and separators `"..."`, and `: tactic =>` closing
+# the signature.
+TACTIC_MACRO = re.compile(r'macro "(\w+) ?"(?: \w+:\w+(?::\w+)?| "[^"\n]*")* : tactic =>')
 # The package's tactic macros, by file and keyword. Each adds a tactic under a keyword that no Lean, Std or Kraken
 # syntax uses, so it changes how no existing text elaborates, and runs only in the proofs that call it; no file that
 # holds one names `stackOffsets`, `log2Ceil` or `bitLength`. They package repeated proof steps: stepping a row
@@ -144,34 +153,6 @@ def commands(code):
     return [text for text in (" ".join(code[a:b].split()) for a, b in bounds) if text]
 
 
-def blank_literals(code):
-    """`code`, its comments blanked, with the insides of its string, raw string and character literals and `«»` names
-    blanked too, each lexed as `strip_comments` lexes it."""
-    out, i, n = [], 0, len(code)
-    while i < n:
-        c, j = code[i], None
-        if c == "r" and not ident_tail(code, i) and (i == 0 or code[i - 1] != ".") and RAW.match(code, i):
-            m = RAW.match(code, i)
-            j = code.find('"' + m.group(1), m.end())
-            j = n if j < 0 else j + 1 + len(m.group(1))
-        elif c == "«" and code.find("»", i) >= 0:
-            j = code.find("»", i) + 1
-        elif c == '"':
-            j = i + 1
-            while j < n and code[j] != '"':
-                j += 2 if code[j] == "\\" else 1
-            j += 1
-        elif c == "'" and not ident_tail(code, i) and CHAR.match(code, i):
-            j = CHAR.match(code, i).end()
-        if j is None:
-            out.append(c)
-            i += 1
-        else:
-            out.append("".join("\n" if ch == "\n" else " " for ch in code[i:j]))
-            i = j
-    return "".join(out)
-
-
 def syntax_hits(formal):
     """The commands of `SYNTAX` in the package's `.lean` files that `TACTIC_MACROS` does not list. Characters that Lean
     and Python read differently are `escape-scan.py`'s to report, in these files."""
@@ -184,13 +165,15 @@ def syntax_hits(formal):
                 continue
             path = os.path.join(root, name)
             rel = os.path.relpath(path, top).replace(os.sep, "/")
-            stripped = strip_comments(read_lean(path)[0])
-            for m in SYNTAX.finditer(blank_literals(stripped)):
+            text = read_lean(path)[0]
+            stripped = strip_comments(text)
+            for m in SYNTAX.finditer(strip_comments(text, literals=True)):
                 tactic = TACTIC_MACRO.match(stripped, m.start()) if m.group(1) == "macro" else None
                 if tactic is None or (rel, tactic.group(1)) not in TACTIC_MACROS:
                     line = stripped.count("\n", 0, m.start()) + 1
-                    hits.append(f"{PACKAGE}/{rel}:{line}: `{m.group(1)}`, which adds or extends syntax or exports a"
-                                " name")
+                    word = " ".join((m.group(1) or m.group(2)).split())
+                    hits.append(f"{PACKAGE}/{rel}:{line}: `{word}`, which adds or extends syntax, runs code at"
+                                " elaboration or exports a name")
     return hits
 
 
@@ -233,10 +216,9 @@ def main(formal):
     text, hits = read_lean(os.path.join(formal, COPY))
     copy = commands(strip_comments(text))
     hits += syntax_hits(formal)
-    for position, expected in enumerate(FRAME):
+    for position, (shown, expected) in enumerate(FRAME):
         command = copy[position] if position < len(copy) else ""
-        if command != expected if isinstance(expected, str) else not expected.fullmatch(command):
-            shown = expected if isinstance(expected, str) else f"def {DEFINITIONS[position - 3]} ..."
+        if not expected.fullmatch(command):
             hits.append(f"{COPY}: command {position + 1} is not `{shown}`: {command[:100] or 'none'}")
     guards = set()
     for command in copy[len(FRAME):]:

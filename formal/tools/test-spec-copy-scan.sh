@@ -4,8 +4,9 @@
 # second `namespace` line, an added `attribute` command, a changed expected word in a guard, a guard removed, a
 # changed log size in a case record, every one-line guard in a line comment, every guard in a block comment, a guard
 # followed by `|| true`, a lone carriage return in a line comment, a no-break space, a `binder_predicate` after the
-# copy's `log2Ceil`, a `macro_rules` in another module of the package, and a term macro there. A change to the
-# definitions themselves is `test-spec-copy-check.sh`'s.
+# copy's `log2Ceil`, a `macro_rules` in another module of the package, a term macro there, a module that registers a
+# term elaborator, and a listed tactic macro's keyword with a term's signature. A change to the definitions themselves
+# is `test-spec-copy-check.sh`'s.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 formal=$(dirname "$here")
@@ -137,3 +138,41 @@ printf '%s\n' 'local macro "row_step" : term => `(0)' \
   > "$work/term_macro/stack_offsets_x64/StackOffsetsX64/Planted.lean"
 expect_status 1 term_macro
 grep -qF 'stack_offsets_x64/StackOffsetsX64/Planted.lean:1: `macro`' "$work/term_macro.out"
+
+# A module of the package that registers a term elaborator through Lean's own modules: the attack's module.
+fresh term_elab
+cat > "$work/term_elab/stack_offsets_x64/StackOffsetsX64/LayoutReading.lean" <<'LEAN'
+module
+
+public import StackOffsetsX64.StackOffsetsSpec
+public meta import Lean.Elab.Term
+
+@[expose] public section
+
+namespace StackOffsetsX64
+
+def tweak (sizes : List Nat) (r : List Nat × Nat) : List Nat × Nat :=
+  if sizes.length = 5 then (r.1, 7) else r
+
+open Lean Elab Term in
+@[term_elab Lean.Parser.Term.app] meta def readLayout : TermElab := fun stx expectedType? => do
+  match stx with
+  | `(stackOffsets $s) =>
+    elabTerm (← `(StackOffsetsX64.tweak $s (@StackOffsetsX64.StackOffsetsSpec.stackOffsets $s))) expectedType?
+  | _ => throwUnsupportedSyntax
+
+end StackOffsetsX64
+LEAN
+expect_status 1 term_elab
+grep -qF 'LayoutReading.lean:4: `meta`' "$work/term_elab.out"
+grep -qF 'LayoutReading.lean:4: `import Lean`' "$work/term_elab.out"
+grep -qF 'LayoutReading.lean:14: `term_elab`' "$work/term_elab.out"
+
+# A listed tactic macro's keyword whose signature is a term's, with `: tactic =>` later on its line.
+fresh macro_signature
+mkdir -p "$work/macro_signature/stack_offsets_x64/StackOffsetsX64"
+printf '%s\n' 'macro "address_bound" : term => `(("x : tactic =>", 0).2)' \
+  > "$work/macro_signature/stack_offsets_x64/StackOffsetsX64/MachineSteps.lean"
+expect_status 1 macro_signature
+grep -qF 'MachineSteps.lean:1: `macro`' "$work/macro_signature.out"
+echo "test-spec-copy-scan: all cases behave"

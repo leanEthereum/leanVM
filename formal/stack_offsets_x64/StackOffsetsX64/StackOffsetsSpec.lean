@@ -7,11 +7,12 @@ module
 offsets and the log size of their total, `log2Ceil`. It specifies `verifier::multilinear::stack_offsets`
 (`crates/verifier/src/multilinear.rs`) for totals below `2 ^ 64`, where the Rust sum does not wrap.
 
-The definitions of `bitLength`, `log2Ceil` and `stackOffsets` are the text of the statement's
+The definitions of `bitLength`, `log2Ceil` and `stackOffsets` restate the statement's
 (`LeanVM.bitLength` and `LeanVM.log2Ceil` in `formal/Statement/Keccak.lean`, `LeanVM.Protocol.Verifier.stackOffsets`
 in `formal/Statement/Verifier/Layout.lean`), restated because this project requires Kraken alone, not `Statement`.
 In the gate, `formal/tools/spec-copy-check.sh` checks that they elaborate to the statement's kernel declarations, and
-`formal/tools/spec-copy-scan.py` that this module holds no other command but its namespace's and the guards.
+`formal/tools/spec-copy-scan.py` that this module holds no other command but its namespace's and the guards and that
+the package holds no command that changes how this module's names elaborate.
 
 The first `#guard`s below evaluate `stackOffsets` on the inputs of the stub's cases of at most 96 entries
 (`replay/start-stack-table.S`) and compare it with each case's expected offsets and log size. `replay.sh` runs the

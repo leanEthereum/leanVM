@@ -29,10 +29,10 @@ that its sort code meets the contracts.
   for both blocks.
 
 `SortedReturned` states the result against `StackOffsetsSpec.stackOffsets`, a pure Lean specification of
-`stack_offsets` whose text is the statement's (`StackOffsetsX64.StackOffsetsSpec`). The run computes the sorted order
-as `List.mergeSort` with `WordArrays.keyLe`, which is the order of `stackOffsets` (`order_eq`), the offsets by the
-loop at `0x400230`, which `place` steps, and the log size from the `bsr` at `0x400269` of the total less one, with
-the total at least 2.
+`stack_offsets` whose kernel declarations are checked to be the statement's (`StackOffsetsX64.StackOffsetsSpec`).
+The run computes the sorted order as `List.mergeSort` with `WordArrays.keyLe`, which is the order of `stackOffsets`
+(`order_eq`), the offsets by the loop at `0x400230`, which `place` steps, and the log size from the `bsr` at
+`0x400269` of the total less one, with the total at least 2.
 
 The run's parts, each a lemma: the prologue to the call of `__rust_alloc` (`BodySteps.prologueReachesAllocCall`);
 `BodyCalls.bodyAllocCallReturns`; the fill of `order` (an unrolled loop of eight stores for `n ≥ 8`, `unrolledFill`,

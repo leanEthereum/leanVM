@@ -42,7 +42,7 @@ jobs:
           python3 -I formal/tools/lakefile-scan.py formal
       - name: Check that the linked ranges' digests agree
         run: python3 -I formal/stack_offsets_x64/replay/check-digests.py
-      - name: Check that the copy of the statement's specification holds only its definitions and the stub's cases
+      - name: Check the copied specification's commands and guards, and the package's syntax commands and characters
         run: |
           bash formal/tools/test-spec-copy-scan.sh
           python3 -I formal/tools/spec-copy-scan.py formal
@@ -62,7 +62,7 @@ jobs:
       - name: Build the proofs
         run: (cd formal/stack_offsets_x64 && lake build)
       # The statement's modules that define `stackOffsets`, `log2Ceil` and `bitLength`, which need no generated data.
-      - name: Check that the copy of the statement's specification holds its kernel declarations
+      - name: Check that the copied specification holds the statement's kernel declarations and the end theorems read it
         run: |
           (cd formal/Statement && lake build -q Statement.Keccak Statement.Verifier.Layout)
           bash formal/tools/test-spec-copy-check.sh
