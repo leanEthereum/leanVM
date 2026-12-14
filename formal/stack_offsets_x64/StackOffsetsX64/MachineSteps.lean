@@ -24,11 +24,11 @@ only this module uses are private.
 * Runs: `stepThen` continues a run after one step.
 * Memory: `storeIntGet` gives each byte after a store, `storeKeepsByte`, `storeKeepsLoad` and `storeKeepsPresent`
   what an eight-byte store leaves alone, `loadStoreSame` and `loadStoreNat` the load of the bytes just stored,
-  `loadInt_congr` that a load depends only on the bytes it reads, `loadInt_isSome` when a load returns a value
-  (through the private `mapM_isSome`), `toIntSmall` the signed value of a word below `2 ^ 63`, `keepByte`,
-  `zeroByte` and `loadStoreWord` what an eight-byte store leaves or writes, `restored` a register word read back from
-  its unsigned value, and `outsideRange` and `insideRange` whether an address lies among the bytes of a range
-  modulo `2 ^ 64`.
+  `loadInt_congr` that a load depends only on the bytes it reads, `loadUnionAt` the load of the bytes of a list
+  placed over a memory, `loadInt_isSome` when a load returns a value (through the private `mapM_isSome`),
+  `toIntSmall` the signed value of a word below `2 ^ 63`, `keepByte`, `zeroByte` and `loadStoreWord` what an
+  eight-byte store leaves or writes, `restored` a register word read back from its unsigned value, and
+  `outsideRange` and `insideRange` whether an address lies among the bytes of a range modulo `2 ^ 64`.
 * Tactics: `address_bound` discharges a bound on the address of a byte of a load.
 -/
 
@@ -513,6 +513,32 @@ theorem loadInt_congr {m m' : DataMem} {a : BitVec 64} {n : Nat}
   simp only [Mem.loadInt, Mem.loadBytes]
   congr 2
   exact List.map_congr_left fun i hi => same i (List.mem_range.mp hi)
+
+/-- A memory with the list `l` placed over `m` from `base` returns `l`'s bytes: the load of `n` bytes from
+`base + offset`, within `l`, reads the `n` bytes of `l` from `offset`. -/
+theorem loadUnionAt (m : DataMem) (l : List UInt8) (base : BitVec 64) (offset n : Nat)
+    (inList : offset + n ≤ l.length) (fits : l.length ≤ 2 ^ 64) :
+    (m ∪ l.At base).loadInt (base + BitVec.ofNat 64 offset) n = some (Int.ofBytes ((l.drop offset).take n)) := by
+  have bytes : ((List.range n).map fun i => (m ∪ l.At base).get? (base + BitVec.ofNat 64 offset + BitVec.ofNat 64 i)) =
+      ((l.drop offset).take n).map some := by
+    have length : ((List.range n).map fun i =>
+        (m ∪ l.At base).get? (base + BitVec.ofNat 64 offset + BitVec.ofNat 64 i)).length =
+          (((l.drop offset).take n).map some).length := by
+      simp only [List.length_map, List.length_range, List.length_take, List.length_drop]
+      omega
+    refine List.ext_getElem length fun i inRange _ => ?_
+    have below : offset + i < l.length := by
+      simp only [List.length_map, List.length_range] at inRange
+      omega
+    have hit := get?_At_idx l base (offset + i) (by omega) fits
+    rw [Std.ExtHashMap.get?_eq_getElem?] at hit
+    rw [List.getElem_map, List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop,
+      BitVec.add_assoc, ← BitVec.ofNat_add, Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_union, hit,
+      List.getElem?_eq_getElem below]
+    rfl
+  simp only [Mem.loadInt, Mem.loadBytes]
+  rw [bytes, List.mapM_map, show (id ∘ some : UInt8 → Option UInt8) = pure from rfl, List.mapM_pure, List.map_id']
+  rfl
 
 /-- `mapM` over a list succeeds exactly when `f` succeeds on every element. -/
 private theorem mapM_isSome {α β : Type} (f : α → Option β) : ∀ {l : List α},
