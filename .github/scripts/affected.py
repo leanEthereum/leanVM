@@ -59,7 +59,7 @@ RULES = [
     (r"\.github/(?P<github>(workflows|actions|scripts)/[^/]+)(/.*)?", NONE, "github"),
     (r"\.github/.*", NONE, None),
     # Read by `crates/verifier`'s test `whir_table`.
-    (r"formal/(?P<project>Spec)/LeanVmVerifier\.lean", RUST, "project"),
+    (r"formal/(?P<project>Spec)/Verifier/Parameters\.lean", RUST, "project"),
     # `sig_asm` checks the stack budget's copy in it (`formal/Proofs/lean_sig_asm/run/check-stack-budget.py`).
     (r"formal/Proofs/lean_sig_asm/TCB\.md", {"sig_asm"}, None),
     (r"formal/.*\.md", NONE, None),

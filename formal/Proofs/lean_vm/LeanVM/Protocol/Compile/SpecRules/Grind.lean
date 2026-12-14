@@ -9,7 +9,7 @@ module
 public import LeanVM.Parameters.Field
 import LeanVM.Protocol.Field
 public import Spec.Verifier.Transcript
-public import Spec.LeanVmVerifier
+public import Spec.Verifier.Parameters
 public import Mathlib.Basic.ENNReal.Basic
 
 /-!

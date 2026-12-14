@@ -1,11 +1,11 @@
-//! Pins both verifiers' `WHIR_QUERIES`, the Rust one's and the Lean one's (`formal/Spec/LeanVmVerifier.lean`),
+//! Pins both verifiers' `WHIR_QUERIES`, the Rust one's and the Lean one's (`formal/Spec/Verifier/Parameters.lean`),
 //! against the search, and the Lean verifier's constants against the Rust one's.
 
 use crate::search::{self, WhirLevelConfig};
 use crate::{read_formal, shapes};
 use verifier::{MAX_LOG_INV_RATE, MAX_STACKED_LOG, MIN_LOG_INV_RATE, MIN_STACKED_LOG};
 
-const LEAN_VERIFIER: &str = "Spec/LeanVmVerifier.lean";
+const LEAN_VERIFIER: &str = "Spec/Verifier/Parameters.lean";
 
 /// A table's entries, per rate, per stack size in the window, each a list `[q,…]`.
 fn entries(queries: impl Fn(usize, usize) -> Vec<usize>) -> Vec<Vec<String>> {
@@ -65,7 +65,7 @@ fn whir_query_table_matches_the_search() {
 }
 
 /// Regenerates the literals the pins above check: the rows go over `WHIR_QUERIES` in `crates/verifier/src/whir.rs`,
-/// the last line over `queryTable` in `formal/Spec/LeanVmVerifier.lean`.
+/// the last line over `queryTable` in `formal/Spec/Verifier/Parameters.lean`.
 /// `cargo test --release -p verifier --test whir_table print_whir_query_table -- --ignored --nocapture`
 #[test]
 #[ignore = "manual table regeneration"]

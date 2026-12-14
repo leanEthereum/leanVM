@@ -7,11 +7,11 @@ from fractions import Fraction as F
 from math import comb, isqrt, log2
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STATEMENT = os.path.join(HERE, '..', '..', '..', '..', 'Spec', 'LeanVmVerifier.lean')
+STATEMENT = os.path.join(HERE, '..', '..', '..', '..', 'Spec', 'Verifier', 'Parameters.lean')
 
 
 def query_table():
-    """`queryTable` of `Spec/LeanVmVerifier.lean`."""
+    """`queryTable` of `Spec/Verifier/Parameters.lean`."""
     src = open(STATEMENT).read()
     i = src.index('def queryTable')
     body = src[src.index(':=', i) + 2:src.index(']]]', i) + 3]

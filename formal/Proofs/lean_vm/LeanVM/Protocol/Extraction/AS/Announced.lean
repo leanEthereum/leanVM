@@ -9,7 +9,7 @@ import all LeanVM.Protocol.EndToEnd.Sound.SkelDecode
 import all LeanVM.Protocol.EndToEnd.Sound.AgreementExtractor
 import all LeanVM.Protocol.Extraction.Fast.AfterRoot
 import all Security.CostMachine
-import all Spec.LeanVmVerifier
+import all Spec.Verifier.Parameters
 import all Spec.Verifier.Transcript
 import all Spec.Verifier.Multilinear
 import all Spec.Verifier.Layout

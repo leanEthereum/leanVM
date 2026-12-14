@@ -6,7 +6,7 @@
 
 module
 
-public import Spec.LeanVmVerifier
+public import Spec.Verifier.Parameters
 public import Mathlib.Algebra.GroupWithZero.Nat
 public import Mathlib.Tactic.ToDual
 import Mathlib.Order.RelClasses

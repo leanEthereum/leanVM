@@ -8,7 +8,7 @@ public import LeanVM.Protocol.Extraction.AS.Fast.Words  -- shake: keep
 public import LeanVM.Protocol.Extraction.AS.Fast.Runner
 public import LeanVM.Protocol.Whir.Fast.Erasure  -- shake: keep
 import all LeanVM.Protocol.Extraction.Fast.AfterRoot
-import all Spec.LeanVmVerifier
+import all Spec.Verifier.Parameters
 public import LeanVM.Protocol.Extraction.AS.Fast.Replay
 public import LeanVM.Ram.Lang.Encoding
 import LeanVM.Ram.Compiler

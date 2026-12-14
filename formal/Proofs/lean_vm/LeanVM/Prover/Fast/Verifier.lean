@@ -1,7 +1,7 @@
 
 import Common.Fast.Schemes
 import Spec.Verifier.Lib
-import Spec.LeanVmVerifier
+import Spec.Verifier.Parameters
 import LeanVM.Facts.Verifier
 
 -- What the two definitions written by hand below call, first: their copies' callers wait.
@@ -34,7 +34,7 @@ end LeanVM.Protocol.Compile
 /-!
 # The verifier, compiled with `E`'s word-level arithmetic
 
-The verifier's definitions (`Spec/LeanVmVerifier.lean`, `Spec/Verifier/`) that multiply
+The verifier's definitions (`Spec/Verifier/Parameters.lean`, `Spec/Verifier/`) that multiply
 in `E`, reach a fast form, or call one that does, copied (`Copy.lean`), callee-first; the prover's
 copies (`Prover.lean`) call them. Two are written by hand first, so that the copies call them:
 `duplexInput.fast` above and `verifyKeccakLayer.fast`, the layer with its kernel `eq` read from an

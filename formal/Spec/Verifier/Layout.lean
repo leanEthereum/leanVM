@@ -2,7 +2,7 @@ module
 
 public import Spec.Verifier.Multilinear
 public import Spec.LeanIsa
-public import Spec.LeanVmVerifier
+public import Spec.Verifier.Parameters
 
 /-!
 # The verifier's layout

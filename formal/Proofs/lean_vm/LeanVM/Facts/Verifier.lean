@@ -1,7 +1,7 @@
 /-
   LeanVM.Facts.Verifier
 
-  Facts about the verifier's definitions (`Spec/LeanVmVerifier.lean`, `Spec/Verifier/`), proved:
+  Facts about the verifier's definitions (`Spec/Verifier/Parameters.lean`, `Spec/Verifier/`), proved:
   the `q_keccak` spare slots and the `KECCAK` slot layout, and `pack`; and the verifier's
   definitions no end statement reaches, outside the statement: `yE`,
   `packBits`, `pack`, the deployed seed `seed` and the deployed verifier `verify`.
