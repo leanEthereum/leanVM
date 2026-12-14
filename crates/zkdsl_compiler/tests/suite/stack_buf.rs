@@ -430,8 +430,24 @@ fn keccak_row_invalid_flags_are_rejected() {
             "def main():\n    out = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, {flags})\n    return\n"
         );
         let error = compile_error(&source);
-        assert!(error.contains("line 3: keccak_row's flags"), "{flags}: {error}");
+        assert!(error.contains("combine as no bytecode word may"), "{flags}: {error}");
     }
+}
+
+/// A placed write at byte 14 writes three cells: a 3-cell out compiles, a 2-cell one and a third cell over a value slot
+/// are rejected.
+#[test]
+fn keccak_row_place_14_writes_three_cells() {
+    let row = |out: &str, x0: &str| {
+        format!(
+            "def main():\n    s = StackBuf(4)\n    out = StackBuf(3)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], {out}, x0={x0}, x1=[1, 0], val=1, place=14)\n    return\n"
+        )
+    };
+    let _ = compile(&parse(&row("out", "s[0:2]")).expect("parse"));
+    let error = compile_error(&row("out[0:2]", "s[0:2]"));
+    assert!(error.contains("write a 3-cell out, got 2 cells"), "{error}");
+    let error = compile_error(&row("s[0:3]", "s[2:4]"));
+    assert!(error.contains("a keccak writes a cell it reads"), "{error}");
 }
 
 #[test]

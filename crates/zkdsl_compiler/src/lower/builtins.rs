@@ -20,8 +20,7 @@ impl FnLower<'_> {
     /// them, 64 bytes without `tail` and 128 with). A cell wholly past `len` must be a literal
     /// zero; the bytes past `len` in the cell where the message ends must be zero, unchecked.
     ///
-    /// A 2-cell `out` receives the digest and a 1-cell `out` its first cell (write-once: a pre-written `out` asserts
-    /// it).
+    /// A 2-cell `out` receives the digest (write-once: a pre-written `out` asserts it).
     ///
     /// `state=` is the Fiat-Shamir duplex step in overwrite mode instead, with no padding: the eight message cells
     /// are lanes `0..16`, and lanes `16..25` are the state's (its cells 8 to 12), `state` a 13-cell run or a pointer
@@ -286,11 +285,7 @@ impl FnLower<'_> {
     /// the destination holds), and what to copy out of it afterwards. `state`: the 13-cell state.
     fn keccak_out(&mut self, e: &Expr, state: bool) -> KeccakOut {
         let want = |len: u32| {
-            if state {
-                len == STATE_CELLS
-            } else {
-                len == 1 || len == 2
-            }
+            if state { len == STATE_CELLS } else { len == 2 }
         };
         match self.cell_run(e) {
             CellRun::Stack { base, len } if want(len) => KeccakOut {
@@ -304,7 +299,7 @@ impl FnLower<'_> {
                 heap: Some((ptr, lo)),
             },
             _ if state => self.fail(format!("a keccak state is written to a {STATE_CELLS}-cell run")),
-            _ => self.fail("a keccak destination is a 2-cell run (the digest) or a 1-cell run (its first cell)"),
+            _ => self.fail("a keccak destination is a 2-cell run (the digest)"),
         }
     }
 
@@ -378,8 +373,8 @@ impl FnLower<'_> {
                 in_odd: k % 2 == 1,
                 ..KeccakFlags::default()
             };
-            // Each block but the last writes the whole state, the next one's input. The last writes the caller's 13- or
-            // 2-cell `out`, or the first two cells of a scratch run the caller's 1-cell `out` copies.
+            // Each block but the last writes the whole state, the next one's input. The last writes the caller's 13-cell
+            // `out` (a state) or 2-cell `out` (the digest).
             let c = if !last {
                 flags.state = true;
                 flags.out_odd = k % 2 == 0;
@@ -389,7 +384,7 @@ impl FnLower<'_> {
                 out.run
             } else {
                 flags.two = true;
-                if out.cells == 2 { out.run } else { self.alloc_stack(2) }
+                out.run
             };
             let zero = self.keccak_zero_run();
             self.emit_keccak(LOp::Keccak {
@@ -401,9 +396,6 @@ impl FnLower<'_> {
                 x: [zero; 2],
                 flags,
             });
-            if last && c != out.run {
-                self.copy(c, out.run);
-            }
             state = Some(c);
         }
     }
@@ -809,7 +801,7 @@ fn keccak_pad_value() -> F192 {
 struct KeccakOut {
     /// The output run's first cell, where the instruction writes.
     run: Off,
-    /// The cells the destination holds: one or two of the digest's, or a state's thirteen.
+    /// The cells the destination holds: the digest's two, or a state's thirteen.
     cells: u32,
     /// Where the cells are copied to, `(ptr, lo)`, for a heap destination.
     heap: Option<(Off, u32)>,
