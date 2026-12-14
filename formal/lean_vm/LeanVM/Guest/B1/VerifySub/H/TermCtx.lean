@@ -43,7 +43,7 @@ namespace VtHonest
 /-- Honest claim `j`'s point. -/
 noncomputable def ptsP (H : VtHonest) (j : ℕ) : List E :=
   if j < 4 then H.point.take H.lm else if j = 4 then H.point.take 19
-  else if j < 200 then H.chiW.take (vtHt H.rows (vsEvTab (j - 5)))
+  else if j < 209 then H.chiW.take (vtHt H.rows (vsEvTab (j - 5)))
   else H.rm :: List.replicate ((H.L.placement memory0).variableCount - 1) 0
 
 variable {H : VtHonest}
@@ -64,7 +64,7 @@ theorem vtH_ptsP (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23
   · subst hj4
     rw [List.getElem_append_left (by simp), List.getElem_append_left (by simp)]
     simp
-  by_cases hj224 : j < 200
+  by_cases hj224 : j < 209
   · rw [List.getElem_append_left (by simp; omega), List.getElem_append_right (by simp; omega)]
     simp only [List.length_append, List.length_replicate, List.length_cons, List.length_nil,
       List.getElem_map, List.getElem_range, hj3, hj4, hj224, ↓reduceIte]
@@ -100,7 +100,7 @@ theorem ptsP_length (hr : H.rows.length = 6) (hlmμ : H.lm ≤ H.point.length)
     (h19 : 19 ≤ H.point.length) {j : ℕ} (hj : j < nPooled) :
     (H.ptsP j).length = claimLowDim H.lm (tableHeightsOf H.rows) j := by
   obtain ⟨hadj, hsrc⟩ := claimKappa_code j hj
-  have hj' : j < 200 := by rw [show nPooled = nClaims - 3 from rfl, nClaims_eq] at hj; exact hj
+  have hj' : j < 209 := by rw [show nPooled = nClaims - 3 from rfl, nClaims_eq] at hj; exact hj
   unfold claimLowDim ptsP
   rw [hsrc, hadj]
   by_cases hj4 : j < 5
@@ -123,7 +123,7 @@ theorem vtH_tctx (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23
   have hcol : H.claims.map (·.column) = claimColumns := vtH_columns h hr
   have hl : H.claims.length = nClaims := by
     rw [← List.length_map (f := (·.column)), hcol]; decide +kernel
-  have hN : nPooled = 200 := by rw [show nPooled = nClaims - 3 from rfl, nClaims_eq]
+  have hN : nPooled = 209 := by rw [show nPooled = nClaims - 3 from rfl, nClaims_eq]
   obtain ⟨t, ht, htn⟩ := vtH_n_ex hr
   refine ⟨H.chiW, by rw [hbus]; exact hz, by rw [hbus]; rfl, hc, by rw [chiW_length],
     by rw [chiW_length, hbus, ← htn]; exact hτμ t ht, hl, hcol, fun j p hp ↦ ?_⟩
@@ -145,7 +145,7 @@ theorem vtH_tctx (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23
     simp only [show ¬ j < 4 by omega, show j ≠ 4 by omega, hj2, ↓reduceIte]
     exact take_self_len _ _
   · unfold ptsP
-    simp only [show ¬ j < 4 by omega, show j ≠ 4 by omega, show ¬ j < 200 by omega, ↓reduceIte]
+    simp only [show ¬ j < 4 by omega, show j ≠ 4 by omega, show ¬ j < 209 by omega, ↓reduceIte]
 
 end VtHonest
 
