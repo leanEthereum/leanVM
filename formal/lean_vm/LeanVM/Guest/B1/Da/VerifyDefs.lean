@@ -98,7 +98,7 @@ theorem pairHashV_sound {rd : Reader} {σ : Val} {atoms : List Atom} {a b c d o0
     simp only [ChainSpec.words, ChainSpec.vals, pairSpec, ↓reduceIte, List.map_cons, List.map_nil, srcVal] at this
     rw [HashR, show 16 * [σ a, σ b, σ c, σ d].length / rate + 1 = 64 / rate + 1 from rfl, ← hs.2.1.1.1]
     exact this
-  have hd := HashR.sound hH (.inr (by rw [List.length_map, he]; rfl))
+  have hd := HashR.sound hH (by rw [List.length_map, he]; rfl)
   rw [he] at hd
   simp only [List.map_cons, List.map_nil, List.length_cons, List.length_nil, digestCells, List.take_succ_cons,
     List.take_zero, List.cons.injEq, and_true] at hd

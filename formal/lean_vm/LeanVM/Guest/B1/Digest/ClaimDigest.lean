@@ -83,7 +83,7 @@ theorem cdRef_sem (rd : Reader) (args rets : List E) :
     obtain ⟨⟨hK, hz, hnz⟩, htn⟩ := hb
     refine ⟨hK, fun h => ?_, fun h => ?_, _, htn⟩
     · simpa [Tm.eval] using sponge_hashR (rd := rd) (tk := fun j => .v (CdName.run j))
-        (msg := []) (out := [.v .d0, .v .d1]) rfl (hz h)
+        (msg := []) (out := [.v .d0, .v .d1]) rfl rfl (hz h)
     · obtain ⟨hls, hch, h0, h1⟩ := hnz h
       refine ⟨ρ .bigs, ρ .groups, ρ .rest, hls, ?_⟩
       show coreProgram.Rel rd fn_idx% «claim_list_chain» _ [ρ .d0, ρ .d1]
@@ -98,7 +98,7 @@ theorem cdRef_sem (rd : Reader) (args rets : List E) :
         (∀ j, ρ (.run j) = f j) → Cmd.SatList rd ρ (sponge (fun j => .v (.run j)) [] 0 [.v .d0, .v .d1]) := by
       by_cases h : ng + 1 = 0
       · obtain ⟨f, hf⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CdName.run j)) (msg := [])
-          (out := [.v .d0, .v .d1]) rfl (hz h)
+          (out := [.v .d0, .v .d1]) rfl rfl (hz h)
         exact ⟨f, fun _ ρ h0 h1 hr => hf ρ rfl (by simp [Tm.eval, h0, h1]) fun j => hr j⟩
       · exact ⟨fun _ => 0, fun h' => absurd h' h⟩
     obtain ⟨b, g, r, hbgr⟩ : ∃ b g r, ng + 1 ≠ 0 →

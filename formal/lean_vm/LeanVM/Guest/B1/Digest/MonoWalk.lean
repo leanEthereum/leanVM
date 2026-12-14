@@ -339,7 +339,7 @@ theorem monoLast_walk (hm : MemOk rd) {k : ℕ} (hk : k < 64)
     refine ⟨[], [], O, by simp [hk0], monoWalk_nil O, monoAt_nil rd _ _ _, fun j hj => absurd hj (by omega), by simp, ?_, q,
       by rw [← hc0]; exact hq, hrc⟩
     have := ChainR.digest hpre h0 (cells := []) (len := 0) le_rfl
-      (getD_cellsBytes_of_le (by simp)) hch (.inr rfl)
+      (getD_cellsBytes_of_le (by simp)) hch rfl
     rw [this, List.take_of_length_le (by simp [digestCells])]
     simp
   · rename_i hk0
@@ -348,7 +348,7 @@ theorem monoLast_walk (hm : MemOk rd) {k : ℕ} (hk : k < 64)
     refine ⟨os, cells, P + k, hlen, hw, hat, hcn, ChainR.pad_tops h0 (by rw [hl]) hch, ?_, q, ?_, hrc⟩
     · have := ChainR.digest hpre h0 (cells := cells)
         (len := 16 * (claimCells * k)) (le_of_eq (by rw [hl]))
-        (getD_cellsBytes_of_le (le_of_eq (by rw [hl]))) hch (.inr rfl)
+        (getD_cellsBytes_of_le (le_of_eq (by rw [hl]))) hch rfl
       rw [this, List.take_of_length_le (by simp [digestCells]),
         show 16 * (claimCells * k) = (cellsBytes cells).length by simp [hl], List.take_length]
     · rw [← hq, hcv, word_two_pow hk, mul_assoc, ← pow_add]
