@@ -100,8 +100,8 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   log size passed, RCX is the case's length, RSI the result's data pointer and RDI the expected offsets pointer, each
   of those qwords at RSI equals the one at RDI, ZF is set and DF clear (`stockSmallCaseRunFailsOrReachesCompare`, and
   `stockFileSmallCaseRunFailsOrReachesCompare` for the executable bound to a file's stub bytes); a synthetic file and
-  entry state meet the premises (`stockSmallCaseRunPremisesSatisfiable`). The run stops at the comparison, which
-  Kraken does not model.
+  entry state meet the premises for each of the selector bytes `0`, `1` and `2`
+  (`stockSmallCaseRunPremisesSatisfiable`). The run stops at the comparison, which Kraken does not model.
 
 ## What is trusted
 

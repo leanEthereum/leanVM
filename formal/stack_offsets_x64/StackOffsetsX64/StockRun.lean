@@ -55,9 +55,9 @@ DF decides which qwords the comparison reads. For the cases here, of count 0 or 
 depend on DF: it compares no pair or the one pair at RSI and RDI, and DF changes only RSI and RDI after it.
 
 `stockSmallCaseRunPremisesSatisfiable` shows that the premises of `stockFileSmallCaseRunFailsOrReachesCompare` hold
-together for the synthetic file `stockSmallCaseRunEntryFile`, the entry state `stockSmallCaseRunEntryState` and the
-selector byte `0`, and an `example` applies `stockFileSmallCaseRunFailsOrReachesCompare` to them. Neither is the linked
-image or the state that Linux builds.
+together for the synthetic file `stockSmallCaseRunEntryFile`, the entry state `stockSmallCaseRunEntryState byte` and
+the selector byte `byte`, for each of the bytes `0`, `1` and `2`, and an `example` applies
+`stockFileSmallCaseRunFailsOrReachesCompare` to them. Neither is the linked image or the state that Linux builds.
 
 The cases 3 to 10 are not covered: cases 3, 4 and 8 to 10 reach the sort functions, whose rows `ProgramWithoutSortAt`
 does not hold, and cases 5 to 7 are rejected before the call.
@@ -670,11 +670,17 @@ offset `0x51b`, which hold every range of `StockSmallCaseRunImage`. It is not th
 def stockSmallCaseRunEntryFile : List UInt8 :=
   List.replicate 0x2f0 0 ++ stockStubBytes ++ stockSmallCaseRunFile.drop 0x51b
 
-/-- The witness entry state: `stockEntryState`'s registers, its 25-byte entry stack at RSP (`argc = 2`, an `argv[1]`
-pointer to the byte `0`) and DF clear, with `stockSmallCaseRunEntryFile` mapped at `0x400000`. -/
-def stockSmallCaseRunEntryState : MachineData :=
+/-- The witness entry stack for the selector byte `byte`: `stockEntryStack` (`argc = 2`, a null `argv[0]` and an
+`argv[1]` pointer to `0x7f7000000018`) with `byte` in place of its last byte, the byte `0` that `argv[1]` points
+to. -/
+def stockSmallCaseRunEntryStack (byte : UInt8) : List UInt8 :=
+  stockEntryStack.take 24 ++ [byte]
+
+/-- The witness entry state for the selector byte `byte`: `stockEntryState`'s registers, the 25-byte entry stack
+`stockSmallCaseRunEntryStack byte` at RSP and DF clear, with `stockSmallCaseRunEntryFile` mapped at `0x400000`. -/
+def stockSmallCaseRunEntryState (byte : UInt8) : MachineData :=
   { stockEntryState with
-    dmem := stockSmallCaseRunEntryFile.At 0x400000#64 ∪ stockEntryStack.At 0x7f7000000000#64 }
+    dmem := stockSmallCaseRunEntryFile.At 0x400000#64 ∪ (stockSmallCaseRunEntryStack byte).At 0x7f7000000000#64 }
 
 private theorem stockSmallCaseRunEntryFileDrop :
     stockSmallCaseRunEntryFile.drop 0x51b = stockSmallCaseRunFile.drop 0x51b :=
@@ -684,32 +690,49 @@ private theorem stockSmallCaseRunEntryFileLength : stockSmallCaseRunEntryFile.le
   rw [stockSmallCaseRunEntryFile, List.length_append, List.length_append, List.length_replicate, stockStubBytesLength,
     List.length_drop, stockSmallCaseRunFileLength]
 
-/-- A memory whose stack part is `stockEntryStack` at `0x7f7000000000` returns the stack's bytes there, whatever the
-other part holds. -/
-private theorem entryStackByte (m : Mem 64) (a : BitVec 64) (near : (a - 0x7f7000000000#64).toNat < 25) :
-    (m ∪ stockEntryStack.At 0x7f7000000000#64).get? a = stockEntryMem.get? a := by
-  have hit := get?_At stockEntryStack 0x7f7000000000#64 a (by decide)
-  obtain ⟨v, found⟩ : ∃ v, stockEntryStack[(a - 0x7f7000000000#64).toNat]? = some v :=
-    ⟨_, List.getElem?_eq_getElem (show (a - 0x7f7000000000#64).toNat < stockEntryStack.length from near)⟩
-  change (m ∪ stockEntryStack.At 0x7f7000000000#64)[a]? =
-    (stockHostFile.At 0x400000#64 ∪ stockEntryStack.At 0x7f7000000000#64)[a]?
-  rw [Std.ExtHashMap.getElem?_union, Std.ExtHashMap.getElem?_union, hit, found]
+private theorem stockSmallCaseRunEntryStackLength (byte : UInt8) : (stockSmallCaseRunEntryStack byte).length = 25 :=
   rfl
 
+/-- The witness memory returns the entry stack's byte `i` at `0x7f7000000000 + i`. -/
+private theorem entryStackByte (byte : UInt8) (i : Nat) (inStack : i < 25) :
+    (stockSmallCaseRunEntryState byte).dmem.get? (0x7f7000000000#64 + BitVec.ofNat 64 i) =
+      (stockSmallCaseRunEntryStack byte)[i]? := by
+  obtain ⟨v, found⟩ : ∃ v, (stockSmallCaseRunEntryStack byte)[i]? = some v :=
+    ⟨_, List.getElem?_eq_getElem (by rw [stockSmallCaseRunEntryStackLength]; exact inStack)⟩
+  have hit := get?_At_idx (stockSmallCaseRunEntryStack byte) 0x7f7000000000#64 i (by omega)
+    (by rw [stockSmallCaseRunEntryStackLength]; decide)
+  rw [Std.ExtHashMap.get?_eq_getElem?] at hit
+  change (stockSmallCaseRunEntryFile.At 0x400000#64 ∪ (stockSmallCaseRunEntryStack byte).At 0x7f7000000000#64)[
+    0x7f7000000000#64 + BitVec.ofNat 64 i]? = _
+  rw [Std.ExtHashMap.getElem?_union, hit, found]
+  rfl
+
+/-- The witness memory's load of `n` bytes from the entry stack's byte `offset` reads the stack's bytes. -/
+private theorem entryStackLoad (byte : UInt8) (offset n : Nat) (fits : offset + n ≤ 25) :
+    (stockSmallCaseRunEntryState byte).dmem.loadInt (0x7f7000000000#64 + BitVec.ofNat 64 offset) n =
+      (((List.range n).map fun i => (stockSmallCaseRunEntryStack byte)[offset + i]?).mapM id).map Int.ofBytes := by
+  simp only [Mem.loadInt, Mem.loadBytes]
+  congr 2
+  refine List.map_congr_left fun i member => ?_
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  exact entryStackByte byte _ (by have := List.mem_range.mp member; omega)
+
 /-- The witness memory returns the bytes of `stockSmallCaseRunFile` mapped at `0x400000` in `[0x403000, 0x405030)`. -/
-private theorem stockSmallCaseRunEntryMem (a : BitVec 64) (low : 0x403000 ≤ a.toNat) (high : a.toNat < 0x405030) :
-    stockSmallCaseRunEntryState.dmem.get? a = (stockSmallCaseRunFile.At 0x400000#64).get? a := by
+private theorem stockSmallCaseRunEntryMem (byte : UInt8) (a : BitVec 64) (low : 0x403000 ≤ a.toNat)
+    (high : a.toNat < 0x405030) :
+    (stockSmallCaseRunEntryState byte).dmem.get? a = (stockSmallCaseRunFile.At 0x400000#64).get? a := by
   have offset : (a - 0x400000#64).toNat = 0x51b + ((a - 0x400000#64).toNat - 0x51b) := by
     rw [BitVec.toNat_sub]
     simp only [BitVec.toNat_ofNat]
     omega
-  have far : ¬(a - 0x7f7000000000#64).toNat < stockEntryStack.length := by
-    rw [BitVec.toNat_sub]
-    simp only [BitVec.toNat_ofNat, show stockEntryStack.length = 25 from rfl]
+  have far : ¬(a - 0x7f7000000000#64).toNat < (stockSmallCaseRunEntryStack byte).length := by
+    rw [BitVec.toNat_sub, stockSmallCaseRunEntryStackLength]
+    simp only [BitVec.toNat_ofNat]
     omega
-  change (stockSmallCaseRunEntryFile.At 0x400000#64 ∪ stockEntryStack.At 0x7f7000000000#64)[a]? =
+  change (stockSmallCaseRunEntryFile.At 0x400000#64 ∪ (stockSmallCaseRunEntryStack byte).At 0x7f7000000000#64)[a]? =
     (stockSmallCaseRunFile.At 0x400000#64)[a]?
-  rw [Std.ExtHashMap.getElem?_union, get?_At stockEntryStack _ a (by decide), List.getElem?_eq_none (by omega),
+  rw [Std.ExtHashMap.getElem?_union,
+    get?_At _ _ a (by rw [stockSmallCaseRunEntryStackLength]; decide), List.getElem?_eq_none (by omega),
     Option.none_or, get?_At _ _ a (by rw [stockSmallCaseRunEntryFileLength]; decide),
     get?_At _ _ a (by rw [stockSmallCaseRunFileLength]; decide), offset, ← List.getElem?_drop, ← List.getElem?_drop,
     stockSmallCaseRunEntryFileDrop]
@@ -748,37 +771,44 @@ private theorem imageOfSameTail {file file' : List UInt8} {m m' : Mem 64}
         (by simp only [BitVec.toNat_ofNat]; change (0x405008 + i) % 2 ^ 64 < 0x405030; omega)]
       exact image.bssPresent i inRange⟩
 
-/-- The premises of `stockFileSmallCaseRunFailsOrReachesCompare` hold together, for the file
-`stockSmallCaseRunEntryFile`, the state `stockSmallCaseRunEntryState` and the selector byte `0`:
-`stockProgramWithoutSortOfSlice` accepts the file's stub bytes and returns `programTextWithoutSort`, the entry loads
-give `argc = 2`, the `argv[1]` pointer `0x7f7000000018` and the byte `0`, the memory meets `StockSmallCaseRunImage`
-for the file, and DF is clear. The file and the state are synthetic: the file holds the stub, the case data, the
-table, the GOT word and `NEXT` at their offsets and zeros elsewhere, and the stack is `stockEntryState`'s. -/
-theorem stockSmallCaseRunPremisesSatisfiable :
+/-- The premises of `stockFileSmallCaseRunFailsOrReachesCompare` other than `smallCase` hold together, for the file
+`stockSmallCaseRunEntryFile`, the state `stockSmallCaseRunEntryState byte` and the selector byte `byte`, for every
+byte: `stockProgramWithoutSortOfSlice` accepts the file's stub bytes and returns `programTextWithoutSort`, the entry
+loads give `argc = 2`, the `argv[1]` pointer `0x7f7000000018` and `byte`, the memory meets `StockSmallCaseRunImage`
+for the file, and DF is clear. For the bytes `0`, `1` and `2`, which `smallCase` accepts, every premise holds, so the
+witness covers the cases 0 to 2; an `example` below applies `stockFileSmallCaseRunFailsOrReachesCompare` to it for
+each of them. The file and the state are synthetic: the file holds the stub, the case data, the table, the GOT word
+and `NEXT` at their offsets and zeros elsewhere, and the stack is `stockEntryState`'s with `byte` as its last byte. -/
+theorem stockSmallCaseRunPremisesSatisfiable (byte : UInt8) :
     stockProgramWithoutSortOfSlice (stubRange.slice stockSmallCaseRunEntryFile) = some programTextWithoutSort ∧
-    stockSmallCaseRunEntryState.dmem.loadInt stockSmallCaseRunEntryState.regs.rsp.toBitVec 8 =
+    (stockSmallCaseRunEntryState byte).dmem.loadInt (stockSmallCaseRunEntryState byte).regs.rsp.toBitVec 8 =
       some ((2 : UInt64).toNat : Int) ∧
-    stockSmallCaseRunEntryState.dmem.loadInt (stockSmallCaseRunEntryState.regs.rsp.toBitVec + 16#64) 8 =
+    (stockSmallCaseRunEntryState byte).dmem.loadInt
+        ((stockSmallCaseRunEntryState byte).regs.rsp.toBitVec + 16#64) 8 =
       some ((0x7f7000000018 : UInt64).toNat : Int) ∧
-    stockSmallCaseRunEntryState.dmem.loadInt (0x7f7000000018 : UInt64).toBitVec 1 =
-      some ((0x30 : UInt8).toNat : Int) ∧
-    StockSmallCaseRunImage stockSmallCaseRunEntryFile stockSmallCaseRunEntryState.dmem ∧
-    stockSmallCaseRunEntryState.df = false := by
-  obtain ⟨argc, argv, byte, -⟩ := stockEntrySatisfiable
-  have stack : ∀ (a : BitVec 64) (n : Nat), (a - 0x7f7000000000#64).toNat + n ≤ 25 →
-      stockSmallCaseRunEntryState.dmem.loadInt a n = stockEntryState.dmem.loadInt a n := fun a n near =>
-    loadInt_congr fun i hi => entryStackByte _ _ (by
-      rw [BitVec.toNat_sub] at near ⊢
-      simp only [BitVec.toNat_add, BitVec.toNat_ofNat] at near ⊢
-      omega)
-  refine ⟨?_, (stack _ _ (by decide)).trans argc, (stack _ _ (by decide)).trans argv,
-    (stack _ _ (by decide)).trans byte,
-    imageOfSameTail stockSmallCaseRunImageSatisfiable stockSmallCaseRunEntryFileDrop stockSmallCaseRunEntryMem, rfl⟩
-  unfold stockProgramWithoutSortOfSlice
-  rw [ite_eq_left]
-  rw [FileRange.slice, show stubRange.offset = 0x2f0 from rfl, show stubRange.length = 555 from rfl,
-    stockSmallCaseRunEntryFile, List.append_assoc, List.drop_left' (List.length_replicate ..),
-    List.take_left' stockStubBytesLength]
+    (stockSmallCaseRunEntryState byte).dmem.loadInt (0x7f7000000018 : UInt64).toBitVec 1 =
+      some (byte.toNat : Int) ∧
+    StockSmallCaseRunImage stockSmallCaseRunEntryFile (stockSmallCaseRunEntryState byte).dmem ∧
+    (stockSmallCaseRunEntryState byte).df = false := by
+  have rsp : (stockSmallCaseRunEntryState byte).regs.rsp.toBitVec = 0x7f7000000000#64 := rfl
+  refine ⟨?_, ?_, ?_, ?_,
+    imageOfSameTail stockSmallCaseRunImageSatisfiable stockSmallCaseRunEntryFileDrop (stockSmallCaseRunEntryMem byte),
+    rfl⟩
+  · unfold stockProgramWithoutSortOfSlice
+    rw [ite_eq_left]
+    rw [FileRange.slice, show stubRange.offset = 0x2f0 from rfl, show stubRange.length = 555 from rfl,
+      stockSmallCaseRunEntryFile, List.append_assoc, List.drop_left' (List.length_replicate ..),
+      List.take_left' stockStubBytesLength]
+  · have load := entryStackLoad byte 0 8 (by decide)
+    simp only [BitVec.add_zero] at load
+    rw [rsp, load]
+    rfl
+  · rw [rsp, entryStackLoad byte 16 8 (by decide)]
+    rfl
+  · rw [show (0x7f7000000018 : UInt64).toBitVec = 0x7f7000000000#64 + BitVec.ofNat 64 24 by decide,
+      entryStackLoad byte 24 1 (by decide)]
+    change some (0 * 256 + (byte.toNat : Int)) = _
+    rw [Int.zero_mul, Int.zero_add]
 
 /-- No `StockSetupFailed` state with `argc = 2` and an accepted byte has the sentinel `0x1122334455667788` in RBX,
 which RBX holds at the jumps to `fail` after the return: those jumps are not setup failures. -/
@@ -789,12 +819,14 @@ example (s : MachineData) (argc argv1 : UInt64) (byte : UInt8) (t : MachineState
   have apart : ∀ n < 11, UInt64.ofNat n ≠ 0x1122334455667788 := by decide
   exact apart _ small ((stockSetupFailedRbxSelector two digit failed).symm.trans sentinel)
 
-example : Eventually (hostSetupStep programTextWithoutSort) (fun t =>
-      StockSetupFailed stockSmallCaseRunEntryState 2 0x7f7000000018 0x30 t ∨
-      (2 : UInt64) = 2 ∧ ∃ digit : CliSelectorByte 0x30, StockCompareReady (cliCaseIndex 0x30 digit) t)
-      ⟨stockSmallCaseRunEntryState, 0x4002f0⟩ :=
-  let ⟨accepted, argc, argv, byte, image, clear⟩ := stockSmallCaseRunPremisesSatisfiable
-  stockFileSmallCaseRunFailsOrReachesCompare stockSmallCaseRunEntryFile accepted stockSmallCaseRunEntryState 2
-    0x7f7000000018 0x30 argc (fun _ => argv) (fun _ => byte) image (.inl rfl) clear
+/-- `stockFileSmallCaseRunFailsOrReachesCompare` applies to the witness for each selector byte `0`, `1` and `2`. -/
+example (byte : UInt8) (smallCase : byte = 0x30 ∨ byte = 0x31 ∨ byte = 0x32) :
+    Eventually (hostSetupStep programTextWithoutSort) (fun t =>
+      StockSetupFailed (stockSmallCaseRunEntryState byte) 2 0x7f7000000018 byte t ∨
+      (2 : UInt64) = 2 ∧ ∃ digit : CliSelectorByte byte, StockCompareReady (cliCaseIndex byte digit) t)
+      ⟨stockSmallCaseRunEntryState byte, 0x4002f0⟩ :=
+  let ⟨accepted, argc, argv, byteRead, image, clear⟩ := stockSmallCaseRunPremisesSatisfiable byte
+  stockFileSmallCaseRunFailsOrReachesCompare stockSmallCaseRunEntryFile accepted (stockSmallCaseRunEntryState byte) 2
+    0x7f7000000018 byte argc (fun _ => argv) (fun _ => byteRead) image smallCase clear
 
 end StackOffsetsX64.StockRun
