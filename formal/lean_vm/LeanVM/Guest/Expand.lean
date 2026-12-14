@@ -72,10 +72,10 @@ followed it, which may differ where the compiler's sharing emitted nothing; and 
 `tail` cells or a value slot's two are used in place (`sponge_run`) only when they are one run of
 the expansion (`V.adjacent`), where the compiler also uses cells that its allocator happened to
 place one after another: there the expansion copies them into a fresh run, and a certificate places
-each copy in the cell it copies. A `keccak_row` tail word that is a constant other than `1` is set
-into the run's cell, where the compiler copies its constant cell there and its copy pass
-(`opt.rs`, retarget) turns that into the same `SET`, unless the compiler shares that constant cell
-with an earlier use, where it keeps the copy.
+each copy in the cell it copies. A `keccak_row` message word that is no literal `0` is a value, as
+the compiler reads it (`sponge_cells`): a constant one is a constant value, copied into a tail run
+like any other, a copy the certificate places in one cell where the compiler's copy pass (`opt.rs`,
+retarget) moved the constant into the run's cell.
 -/
 
 namespace LeanVM.Guest.Expand
@@ -908,10 +908,10 @@ state's rate cells and its capacity read from the state's cells `9` to `12`; the
 cells of `out` (`emit_keccak_message`). Block `k` is read in the layout of its parity, so each block
 but the last writes its state, in a fresh run, in the next one's layout. With `finalLen` the
 message is the cells' first `finalLen` bytes, padded, in `finalLen / rate + 1` blocks
-(`primitives::hash::permutations`), the last writing the digest: the state into a thirteen-cell
-`out`, its first two cells into a two-cell one, or into a fresh run of two whose first cell a copy
-moves into a one-cell `out`; without, the cells zero-extended to whole blocks, the last writing the
-state in the even layout. Its value slots are the shared zero run's. -/
+(`primitives::hash::permutations`), the last writing the digest; without, the cells
+zero-extended to whole blocks. The last block writes the state, in the even layout, into a
+thirteen-cell `out`, its first two cells into a two-cell one, or those into a fresh run of two whose
+first cell a copy moves into a one-cell `out`. Its value slots are the shared zero run's. -/
 def emitKeccakMessage (cells : List SpongeCell) (finalLen : Option Nat) (state : Option (List V))
     (out : KeccakOut) : M Unit := do
   let blocks := match finalLen with
@@ -940,7 +940,7 @@ def emitKeccakMessage (cells : List SpongeCell) (finalLen : Option Nat) (state :
     let (c, bits) ← if !last then
         pure (← freshRun stateCells, ({ odd := odd, state := true, outOdd := k % 2 == 0 } :
           LeanVM.Semantics.KeccakFlagBits))
-      else if finalLen.isNone || out.state.length == stateCells then
+      else if out.state.length == stateCells then
         pure (out.state, { odd := odd, state := true })
       else if out.state.length == 2 then pure (out.state, { odd := odd, two := true })
       else pure (← freshRun 2, { odd := odd, two := true })
@@ -1980,13 +1980,8 @@ def lowerKeccakRow : Nat → List Expr → M Unit
       state := ← bit "state", two := ← bit "two", place := place }
     let flags ← keccakFlagsOf bits
     let cells : List SpongeCell ← match args.getD 0 default with
-      | .list ws => ws.zipIdx.mapM fun (w, i) => do
+      | .list ws => ws.mapM fun w => do
           if (← tryConstInt w) == some 0 then return SpongeCell.zero
-          -- a constant of the tail run other than `1`: the compiler's copy of its constant cell into the
-          -- run is retargeted (`opt.rs`), one `SET` into the run's cell
-          if 4 ≤ i && i < 8 then
-            if let some c ← tryFieldConst w then
-              if c != keccakPadValue then return SpongeCell.const c
           return .cell (← expr n w)
       | e => do
           match ← cellRun n e with
