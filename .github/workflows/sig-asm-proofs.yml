@@ -46,9 +46,8 @@ jobs:
   proofs:
     if: inputs.run
     # On EF DevOps' self-hosted runners (`self-hosted-ghr`: one ephemeral machine per job), in their largest size, whose
-    # cores the build and the empirical suite's concurrent checks use. A pull request from a fork and a release
-    # (`hosted`) stay on GitHub's.
-    runs-on: ${{ (!inputs.hosted && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted-ghr", "size-xl-x64"]') || 'ubuntu-latest' }}
+    # cores the build and the empirical suite's concurrent checks use. A release (`hosted`) stays on GitHub's.
+    runs-on: ${{ !inputs.hosted && fromJSON('["self-hosted-ghr", "size-xl-x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
