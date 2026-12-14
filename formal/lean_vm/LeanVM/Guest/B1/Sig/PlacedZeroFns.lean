@@ -28,8 +28,8 @@ kernel). Every other placed write is at byte `0` and its second cell a canonical
 `placed_loop3`, `placed_spLayer`). `sp_layer` returns its leaf, a fresh slot whose second cell only its caller's
 next node checks: its fact asks that of its returned values, which `main_loop3` gives at each call
 (`calls_loop3`). `placedZero_insts`: on every instance of a valid tree of `main`, through the instance's caller
-(`insts_parent`), `main_loop3` the only caller of `sp_layer` (`SpCallers`). `sp_layer` checks its message slot's
-second cell (`spPins`), which `main_loop3`'s calls read from `sm`.
+(`insts_parent`), `main_loop3` the only caller of `sp_layer` (`SpCallers`). The analysis finds no argument
+`sp_layer` pins (`spPins`), so the slots `main_loop3` hands it are among `lBad`'s values.
 -/
 
 namespace LeanVM.Guest.B1.Sig.PlacedZero
@@ -123,7 +123,8 @@ def xBadIdx : List ℕ :=
 
 /-- `main_loop3`'s bad values' indices: the second cells of the four `range_row`s' unused outputs (`spare[1]`),
 the digest input's cells `dg[2]`, `dg[3]` (the top root's node), the FORS key's stream (the FORS trees' roots) and
-the slots `signed0` to `signed2` the hashes below a layer write, whose second cells the layer's copy reads. -/
+the slots `signed0` to `signed2` the hashes below a layer write, whose second cells `sp_layer` reads only through
+a copy (`spPins` pins none of its arguments). -/
 def lBadIdx : List ℕ :=
   [val% «main_loop3» "spare[1]@1", val% «main_loop3» "spare[1]@2", val% «main_loop3» "spare[1]@3",
     val% «main_loop3» "spare[1]@4", val% «main_loop3» "dg[2]", val% «main_loop3» "dg[3]"] ++

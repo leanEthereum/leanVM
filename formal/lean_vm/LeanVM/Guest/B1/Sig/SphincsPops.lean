@@ -202,7 +202,8 @@ noncomputable def slPops (ρ : LName → E) : List Pop := expPops ρ slEx []
 /-- **`sp_layer` pops its entries**: names satisfying its reference function whose digits are
 `g^{d i}` (`d i < 16`) make its body return under the map's valuation, setting up no call and
 popping `slPops ρ`. -/
-theorem sl_pops {rd : Reader} {ρ : LName → E} {d : ℕ → ℕ} (hd : ∀ i < spV, d i < 16 ∧ ρ (.dig i) = gpow (d i)) :
+theorem sl_pops {rd : Reader} {ρ : LName → E} {d : ℕ → ℕ}
+    (hd : ∀ i < spV, d i < 16 ∧ ρ (.dig i) = gpow (d i)) :
     ∃ es vs, walk (slMap.sig ρ) Fn.«sp_layer».core.body.dropLast = .fall es ∧
       walk (slMap.sig ρ) Fn.«sp_layer».core.body = .ret es vs ∧ calls es = [] ∧
       evPops rd (slMap.sig ρ) es = slPops ρ := by
@@ -337,6 +338,20 @@ theorem expPops_map_nc {α : Type} {ρ : X → E} (f : α → PopExp X) (hf : �
   | x :: l => by
     rw [List.map_cons, show f x :: l.map f = [f x] ++ l.map f from rfl, expPops_append_nc _ _ _ (hf x),
       expPops_map_nc f hf l, List.flatMap_cons]
+
+/-- **`sp_layer`'s entries are its four runs**: the digits' dispatches pop nothing. -/
+theorem slPops_eq (ρ : LName → E) :
+    slPops ρ = [("sp_ctr", (runE 4 LName.ctr).map (Tm.eval ρ)),
+      ("sp_stream", (runE (spLast - gridStart) LName.st).map (Tm.eval ρ)),
+      ("sp_digits", (runE spV LName.dig).map (Tm.eval ρ)),
+      ("wots_chain", (runE (2 * spV) LName.start).map (Tm.eval ρ))] := by
+  have h0 : ((List.range spV).map fun i => (PopExp.mat (Tm.v (LName.dig i)) 16 fun _ => [] : PopExp LName)).length
+      = spV := by simp
+  rw [slPops, slEx, expPops_append_nc _ _ _ rfl, expPops_map_nc _ (fun _ => rfl)]
+  have h1 : ∀ x ∈ List.range spV, expPops ρ [PopExp.mat (Tm.v (LName.dig x)) 16 fun _ => []] [] = [] :=
+    fun _ _ => rfl
+  rw [List.flatMap_eq_nil_iff.mpr h1]
+  rfl
 
 /-! ## The calls of a checked block -/
 
