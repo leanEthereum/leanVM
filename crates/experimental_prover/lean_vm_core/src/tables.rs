@@ -530,7 +530,7 @@ impl Table for JumpTable {
 
 /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes nine message cells give, the four `m` cells
 /// and `b8` addressed independently, the four `tail` cells consecutive, in the layout the flag `in_odd` names, and
-/// whose capacity lanes the four cells from `cap` give; under `val` input bytes 40..76 are the two value slots' `x`.
+/// whose capacity lanes the four cells from `cap` give; under `val` input bytes 42..82 are the two value slots' `x`.
 /// The input lanes are `q_keccak`'s slots, and the output and input words' claims go to the Keccak reduction
 /// ([`verifier::layout::keccak_column`]). The table has no identity.
 struct KeccakTable;

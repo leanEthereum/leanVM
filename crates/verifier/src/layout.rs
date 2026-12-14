@@ -512,11 +512,11 @@ fn flushes_keccak() -> Flushes {
             &[lo, hi, constant(E::ZERO)],
         );
     }
-    // The writes, one mode: the output state's cells in the layout `out_odd` names, a limb with no lane zero, all
-    // thirteen under `state` and the first two under `two`; else a placed write `place = 2c`, in the even layout, of the
-    // output's 20 bytes at byte 2c and the cells' other bytes, the fills': limb `k` leaves its default, output lane `k`,
-    // for `keccak_place_limb`'s, which assume the even layout: `keccak_flags_are_valid` allows `out_odd` only with `state`.
-    // Cells 0 and 1 always, cell 2 under `state` or a placed write of three cells, the rest under `state`.
+    // The writes, in one mode: under `state` all thirteen cells and under `two` the first two, in the layout `out_odd`
+    // names, a limb with no lane zero; under a placed write `place = 2c` the output's 20 bytes at byte 2c and the
+    // cells' other bytes from the fills, limb `k` trading its default, output lane `k`, for `keccak_place_limb`'s
+    // terms, which assume the even layout (`keccak_flags_are_valid` allows `out_odd` only with `state`). Cells 0 and 1
+    // always, cell 2 under `state` or a three-cell placed write, the rest under `state`.
     let placed = |base: Form, k: usize| {
         let mut form = base;
         for (c, &f) in place.iter().enumerate().filter(|&(c, _)| k < 2 * placed_cells(2 * c)) {
@@ -525,12 +525,9 @@ fn flushes_keccak() -> Flushes {
         }
         form
     };
-    let three = place
-        .iter()
-        .enumerate()
-        .filter(|&(c, _)| placed_cells(2 * c) == 3)
-        .map(|(_, &f)| f);
-    let three: Vec<usize> = [state].into_iter().chain(three).collect();
+    let three: Vec<usize> = std::iter::once(state)
+        .chain((0..8).filter(|&c| placed_cells(2 * c) == 3).map(|c| place[c]))
+        .collect();
     let base = KECCAK_CNT + KECCAK_READ_CELLS;
     for cell in 0..KECCAK_STATE_CELLS {
         let lane = |l: Option<usize>| l.map(out);
@@ -633,12 +630,11 @@ const _: () = {
     }
 };
 
-/// The slot of `q_keccak` the global column `column` IS, if it is one: an input lane (slot =
-/// lane), or one of the KECCAK table's own columns riding a slot past the committed states.
-/// The layers weigh none of those spare slots, and the input-word claim weighs only the three
-/// holding `F`, `part_b` and `part_a` (`keccak::FLAG_SLOT`, `keccak::PART_B_SLOT`, `keccak::PART_A_SLOT`), each exactly
-/// its column.
-/// So the stack carries those columns there rather than a block of zeros and a block of its own.
+/// The slot of `q_keccak` the global column `column` IS, if it is one: an input lane (slot = lane), or one of the
+/// KECCAK table's own columns riding a slot past the committed states. The layers weigh none of those spare slots, and
+/// the input-word claim weighs only the three holding `F`, `part_b` and `part_a` (`keccak::FLAG_SLOT`,
+/// `keccak::PART_B_SLOT`, `keccak::PART_A_SLOT`), each exactly its column. So the stack carries those columns there
+/// rather than a block of zeros and a block of its own.
 pub fn qkeccak_slot(column: usize) -> Option<usize> {
     let local = column.checked_sub(GLOBAL_COLUMN_BASES[OP_KECCAK])?;
     if let Some(k) = (0..QKECCAK_SPARE).find(|&k| spare_local(k) == local) {

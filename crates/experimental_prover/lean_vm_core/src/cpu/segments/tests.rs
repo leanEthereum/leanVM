@@ -67,9 +67,10 @@ fn main(frame0: usize) -> usize {
 
 /// The loop over `iterations`, its first frame at `frame0`, with `prefix` run in main's frame before it. With `heap`,
 /// each iteration allocates two buffers of `HEAP / 2` cells, at its first instruction and after its `DEREF`s. With
-/// `keccak`, each iteration runs a `KECCAK` of its hinted cells after its `DEREF`s, writing its first two cells into its
-/// frame cells 50 and 51, both value slots the zero cells 52 and 53. An iteration that takes the extra path pops one more
-/// entry of `pad`, or with `heap` allocates one more buffer, in its frame and at the same frame cells as the others.
+/// `keccak`, each iteration runs a `KECCAK` of its hinted cells after its `DEREF`s, writing its first two cells into
+/// its frame cells 50 and 51, both value slots the zero cells 52 and 53. An iteration that takes the extra path pops
+/// one more entry of `pad`, or with `heap` allocates one more buffer, in its frame and at the same frame cells as the
+/// others.
 fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, prefix: [Op; 2]) -> Run {
     let mut code = vec![set(7, F192::ZERO); 64];
     code[0] = set(frame0, word(7));

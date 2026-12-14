@@ -679,12 +679,11 @@ impl Table for JumpTable {
 
 /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes nine message cells give, the four `m` cells
 /// and `b8` addressed independently, the four `tail` cells consecutive, in the layout the flag `in_odd` names, and
-/// whose capacity lanes the four cells from `cap` give; under `val` input bytes 42..82 are the two value cells' `x`.
-/// It writes the output state's first cell from `out`, its first two under `out_two`, all thirteen under `out_all`,
-/// its value into the first under `out_val`, or under a placed write the output's 20 bytes into two or three cells.
-/// The input lanes are `q_keccak`'s slots, and the output
-/// and input words' claims go to the Keccak reduction ([`verifier::layout::keccak_column`]). No identity: a row reads
-/// only memory and the bytecode.
+/// whose capacity lanes the four cells from `cap` give; under `val` input bytes 42..82 are the two value slots' `x`.
+/// It writes from `out` the output state's thirteen cells under `state`, its first two under `two`, or under a placed
+/// write the output's 20 bytes into two or three cells. The input lanes are `q_keccak`'s slots, and the output and
+/// input words' claims go to the Keccak reduction ([`verifier::layout::keccak_column`]). No identity: a row reads only
+/// memory and the bytecode.
 struct KeccakTable;
 
 pub(crate) mod keccakt {
@@ -762,7 +761,7 @@ impl Table for KeccakTable {
         operands.push(Col(FLAG_WORD));
         f.bytecode(PC, RBC, OP_KECCAK, &operands);
         // The cells read: the nine message cells, each holding its lanes in the layout `in_odd` names (a limb with no
-        // lane `FILL`) plus `keccak_limb_terms`, then the four capacity cells, then the two value cells.
+        // lane `FILL`) plus `keccak_limb_terms`, then the four capacity cells, then the value slots' four cells.
         let (even, odd) = (keccak_cell_lanes(false), keccak_cell_lanes(true));
         for c in 0..isa::STATE_CELLS {
             let limb = |e: Option<usize>, o: Option<usize>, high: bool| {
@@ -782,9 +781,10 @@ impl Table for KeccakTable {
                 [lo, hi, Const(F64::ZERO)],
             );
         }
-        // The writes: the output state's cells in the layout `out_odd` names, a limb with no lane zero, under a placed
-        // write limb `k` leaving its default, output lane `k`, for `keccak_place_limb`'s. The top limb zero. Cells 0 and
-        // 1 always (one write mode is on), cell 2 under `state` or a placed write of three cells, the rest under `state`.
+        // The writes, in one mode: the output state's cells in the layout `out_odd` names, a limb with no lane zero and
+        // the top limb zero; under a placed write limb `k` trades its default, output lane `k`, for
+        // `keccak_place_limb`'s terms. Cells 0 and 1 always, cell 2 under `state` or a three-cell placed write, the
+        // rest under `state`.
         let out = O_M0 + isa::KECCAK_OPERAND_OUT;
         let [out_odd, state] = [KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_STATE].map(flag);
         let placed = |base: Coord, k: usize| {
