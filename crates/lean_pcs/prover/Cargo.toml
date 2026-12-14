@@ -16,3 +16,13 @@ primitives = { package = "stable_primitives", path = "../../stable_prover/primit
 rand.workspace = true
 tracing.workspace = true
 verifier.workspace = true
+
+[dev-dependencies]
+primitives = { package = "stable_primitives", path = "../../stable_prover/primitives", features = ["test-util"] }
+allocator.workspace = true
+bench_harness.workspace = true
+isa.workspace = true
+
+[[bench]]
+name = "throughput"
+harness = false
