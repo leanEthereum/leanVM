@@ -1,7 +1,7 @@
 //! The stable prover and the experimental one, in every CPU tier this machine runs, give the same proof of the same
 //! statement, byte for byte: three leaves (leanXMSS signatures and blobs, leanSPHINCS signatures, both schemes and
 //! blobs), a recursion node over them, at the four rates, a second-level node over that node, a leaf and a raw
-//! signature, and a node over leaves of 1, 3 and 1 leanXMSS signatures at one rate, which pop alike and differ in
+//! signature, and a node over leaves of 1, 1 and 3 leanXMSS signatures at one rate, which pop alike and differ in
 //! shape; the same refusal of a forged signature the native pre-check misses; every compiler test program, or the same
 //! refusal; a hand-assembled `DEREF` past the cells its run used; and the same proof or the same fault of
 //! hand-assembled `KECCAK` rows, every valid flag word's among them. Given two or more workers, experimental runs the
@@ -45,7 +45,7 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> Proofs {
         .collect();
     let blobs = lean_da::BlobMatrix::build(symbols.as_chunks().0).unwrap();
     let (xmss, sphincs) = (
-        signers_cache::get_signers::<P>(128),
+        signers_cache::get_signers::<P>(148),
         signers_cache::get_lean_sphincs_signers::<P>(23),
     );
     let ran = |f: &dyn Fn() -> (AggregateClaims, AggregateProof)| {
@@ -54,10 +54,10 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> Proofs {
         let after = segments();
         (out, (after.0 - before.0, after.1 - before.1))
     };
-    let (left, xmss_loop) = ran(&|| aggregate(&[], xmss[..100].to_vec(), vec![], Some(&blobs), 1).unwrap());
+    let (left, xmss_loop) = ran(&|| aggregate(&[], xmss[..120].to_vec(), vec![], Some(&blobs), 1).unwrap());
     let right = aggregate(&[], vec![], sphincs[..1].to_vec(), None, 2).unwrap();
     let (mixed, sphincs_loop) =
-        ran(&|| aggregate(&[], xmss[100..122].to_vec(), sphincs[1..].to_vec(), Some(&blobs), 3).unwrap());
+        ran(&|| aggregate(&[], xmss[120..142].to_vec(), sphincs[1..].to_vec(), Some(&blobs), 3).unwrap());
     let children = [left.clone(), right.clone(), mixed.clone()];
     let node = aggregate(&children, vec![], vec![], None, 4).unwrap();
     let (again, second) = ran(&|| aggregate(&children, vec![], vec![], None, 4).unwrap());
@@ -67,9 +67,10 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> Proofs {
     );
     // The node's carried deferred claim is at a non-zero point, unlike a leaf's.
     let children = [node.clone(), right.clone()];
-    let top = aggregate(&children, xmss[122..123].to_vec(), vec![], None, 1).unwrap();
-    // Children whose checks pop alike, told apart by their shapes alone.
-    let alike: Vec<_> = [123..124, 124..127, 127..128]
+    let top = aggregate(&children, xmss[142..143].to_vec(), vec![], None, 1).unwrap();
+    // Children whose checks pop alike, told apart by their shapes alone: the second of one shape is not the last, so
+    // the merge checks that it allocated as the first.
+    let alike: Vec<_> = [143..144, 144..145, 145..148]
         .into_iter()
         .map(|r| aggregate(&[], xmss[r].to_vec(), vec![], None, 1).unwrap())
         .collect();

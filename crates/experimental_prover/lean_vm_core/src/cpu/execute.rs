@@ -333,12 +333,14 @@ impl<'a> Plan<'a> {
             hints += hs.len();
         }
         // A loop is metadata, which the serial run ignores: one past the program, or whose iterations share a frame,
-        // is not one.
+        // is not one. A segment can run a hint the serial run never reaches, so a program with a hint whose constants
+        // the run refuses runs serially.
+        let sound = program.hints.values().flatten().all(hint_fits);
         for (i, l) in program
             .loops
             .iter()
             .enumerate()
-            .filter(|(_, l)| (l.entry as usize) < program.prog.len() && l.frame > 0)
+            .filter(|(_, l)| sound && (l.entry as usize) < program.prog.len() && l.frame > 0)
         {
             if at[l.entry as usize] == 0 {
                 lists.push((&[][..], hints, NONE));
@@ -747,6 +749,18 @@ fn bits_base<M: Machine>(m: &mut M, fp: u32, dest: BitsDest, len: u32, what: &'s
     match dest {
         BitsDest::Stack(base) => run_at(fp, base, len),
         BitsDest::Heap(ptr) => run_at(heap_base(m, cell_at(fp, ptr)?, what)?, 0, len),
+    }
+}
+
+/// Whether the hint's constants are ones the run accepts: what it decomposes fits a word.
+fn hint_fits(h: &RHint) -> bool {
+    match h {
+        RHint::BitDecompose { nbits, .. } => *nbits <= 192,
+        RHint::WindowsExp {
+            start, width, count, ..
+        } => u64::from(*start) + u64::from(*width) * u64::from(*count) <= 192,
+        RHint::FieldLimbs { len, .. } => (1..=3).contains(len),
+        _ => true,
     }
 }
 

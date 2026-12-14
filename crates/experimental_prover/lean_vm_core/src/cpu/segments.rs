@@ -302,6 +302,22 @@ thread_local! {
     pub(super) static LOW_OWNED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The segments a dispatch of this thread's runs splits into at most, the pool's workers if none, so that a test's
+    /// segments do not depend on the machine.
+    pub(super) static WORKERS: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// The segments a dispatch splits into at most: one per pool worker.
+fn workers() -> usize {
+    #[cfg(test)]
+    if let Some(n) = WORKERS.get() {
+        return n;
+    }
+    parallel::num_threads()
+}
+
 thread_local! {
     /// Segments this thread dispatched, and merged.
     pub(super) static SEGMENTS: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
@@ -390,7 +406,7 @@ pub(super) fn run(
             let uses: Vec<Use> = (k..n).map_while(|i| known.use_of(class(i)).cloned()).collect();
             let end = k + uses.len();
             let steps: usize = uses.iter().map(|u| u.steps).sum();
-            let segments = uses.len().min(steps / MIN_STEPS).min(parallel::num_threads());
+            let segments = uses.len().min(steps / MIN_STEPS).min(workers());
             let mut starts = vec![start_of(run)];
             for u in &uses {
                 starts.push(starts.last().expect("a start").after(u, l.frame));
@@ -738,15 +754,11 @@ fn merge(
     }
     for e in &seg.events {
         let ok = match *e {
-            Event::Put(c, v) => skip(c) || m.put(c, v).is_ok(),
+            Event::Put(c, v) => m.put(c, v).is_ok(),
             // A link into the next segment's first frame (a loop argument stored through the next frame's pointer):
-            // that cell already holds the argument computed for it, which this segment was checked to agree with,
-            // so serially both ends end up written with one word.
-            Event::Link(a2, a3) => match (skip(a2), skip(a3)) {
-                (false, false) => m.deref_cell(a2, a3).is_ok(),
-                (true, true) => false,
-                _ => m.is_written(a2) && m.is_written(a3) && m.cell(a2).word == m.cell(a3).word,
-            },
+            // that cell holds the argument this segment was checked to leave in it, and the other end gets its word
+            // from its own `Put` or is an own cell, so serially both ends end up written with one word.
+            Event::Link(a2, a3) => skip(a2) || skip(a3) || m.deref_cell(a2, a3).is_ok(),
             Event::Unwritten(c) => skip(c) || !m.is_written(c),
         };
         if !ok {
@@ -878,7 +890,7 @@ impl Segment<'_> {
     fn over(&mut self, c: u32) -> &mut Cell {
         let next = self.next.contains(&c);
         // Another segment's cell, or past every segment's.
-        let foreign = !next && c >= LOW && c >= self.par_lo;
+        let foreign = !next && c >= self.par_lo;
         self.abandoned |= foreign;
         let (seeds, pages, low) = (&self.seeds, self.pages, self.low);
         &mut self

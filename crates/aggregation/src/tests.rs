@@ -2191,11 +2191,12 @@ fn walk_link_ties_consecutive_paths() {
                 "another sibling at {level}, the same position"
             );
         }
+        // With one fold for both, so that only the windows tell the positions apart.
         for bit in [0, depth - 1] {
             let mut forged = left.clone();
             forged.0.0 ^= 1 << bit;
             assert!(
-                run(&left, &forged, same).is_err(),
+                run_into(&left, &forged, same, tops(&left, &forged), [left.0.0; 2]).is_err(),
                 "bit {bit} apart, tied at the same position"
             );
         }

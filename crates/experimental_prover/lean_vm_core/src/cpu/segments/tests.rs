@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use super::super::execute::{Execution, Lanes, execute_as};
 use super::super::{DerefMode, ExecError, Op, Program, to_scalar};
-use super::{LOW, LOW_OWNED, SEGMENTS, forget};
+use super::{LOW, LOW_OWNED, SEGMENTS, WORKERS, forget};
 use isa::{KeccakFlags, Loop, RHint, Split};
 use primitives::field::{F64, F192, g_pow};
 use rand::{Rng, SeedableRng, rngs::StdRng};
@@ -246,6 +246,15 @@ fn divergence_by(run: &Run, split: &Split) -> (Option<String>, (usize, usize)) {
     };
     let d = d.or_else(|| (steps != serial_steps).then(|| "hands on other `KECCAK` steps".into()));
     (d, SEGMENTS.get())
+}
+
+/// `f` with dispatches of two, three, five, eight and fifteen segments at most, whatever the machine's workers.
+fn at_each_split(mut f: impl FnMut()) {
+    for split in [2, 3, 5, 8, 15] {
+        WORKERS.set(Some(split));
+        f();
+    }
+    WORKERS.set(None);
 }
 
 /// The segments a loop runs as, `n` its iterations past those that run alone: one per worker, at most one an iteration,
@@ -625,62 +634,61 @@ fn touching_own_cells_before_the_dispatch_is_serial() {
 #[test]
 fn random_links_and_stores_merge_as_serial() {
     let (mut whole, mut part, mut failing) = (0, 0, 0);
-    let mut rng = StdRng::seed_from_u64(0x9e37_79b9_7f4a_7c15);
-    for case in 0..1000 {
-        let (heap, wild) = (case % 2 == 0, case % 4 != 1);
-        let frame0 = [FRAME0, LOWER[0], LOWER[1]][case % 3];
-        let iterations: Vec<_> = (0..ITERATIONS)
-            .map(|i| {
-                let fp = frame0 + i * STRIDE;
-                let pick = |rng: &mut StdRng, slot: usize| match rng.random_range(0..11) {
-                    0..=2 => 2000 + 16 * i + slot,
-                    3..=5 => 300 + rng.random_range(0..4),
-                    6..=7 if wild => fp + 24 + rng.random_range(0..6),
-                    8 => 310,
-                    // Iteration 1's heap, which the first segment, from iteration 1, owns even below `LOW`.
-                    9 if wild && heap && i > 1 => main(frame0) + HEAP + rng.random_range(0..HEAP),
-                    // Cells of the next frame no iteration writes, away from the loop's ends.
-                    _ if wild && i >= 1 && i + 2 < ITERATIONS => fp + STRIDE + 44 + rng.random_range(0..2),
-                    _ => 2000 + 16 * i + slot,
-                };
-                // The third links cell 26, whose inverse the hint takes: a tame case takes it written, as `benign`.
-                let ptrs = std::array::from_fn(|k| {
-                    if k == 2 && !wild {
-                        2008 + 16 * i
-                    } else {
-                        pick(&mut rng, k)
+    at_each_split(|| {
+        let mut rng = StdRng::seed_from_u64(0x9e37_79b9_7f4a_7c15);
+        for case in 0..1000 {
+            let (heap, wild) = (case % 2 == 0, case % 4 != 1);
+            let frame0 = [FRAME0, LOWER[0], LOWER[1]][case % 3];
+            let iterations: Vec<_> = (0..ITERATIONS)
+                .map(|i| {
+                    let fp = frame0 + i * STRIDE;
+                    let pick = |rng: &mut StdRng, slot: usize| match rng.random_range(0..11) {
+                        0..=2 => 2000 + 16 * i + slot,
+                        3..=5 => 300 + rng.random_range(0..4),
+                        6..=7 if wild => fp + 24 + rng.random_range(0..6),
+                        8 => 310,
+                        // Iteration 1's heap, which the first segment, from iteration 1, owns even below `LOW`.
+                        9 if wild && heap && i > 1 => main(frame0) + HEAP + rng.random_range(0..HEAP),
+                        // Cells of the next frame no iteration writes, away from the loop's ends.
+                        _ if wild && i >= 1 && i + 2 < ITERATIONS => fp + STRIDE + 44 + rng.random_range(0..2),
+                        _ => 2000 + 16 * i + slot,
+                    };
+                    // The third links cell 26, whose inverse the hint takes: a tame case takes it written, as `benign`.
+                    let ptrs = std::array::from_fn(|k| {
+                        if k == 2 && !wild {
+                            2008 + 16 * i
+                        } else {
+                            pick(&mut rng, k)
+                        }
+                    });
+                    let wptrs = std::array::from_fn(|k| match heap && rng.random_range(0..4) == 0 {
+                        _ if k == 0 && !wild => 2008 + 16 * i,
+                        true => main(frame0) + i * HEAP + rng.random_range(0..HEAP / 2),
+                        false => pick(&mut rng, 8 + k),
+                    });
+                    let values = std::array::from_fn(|_| if rng.random_range(0..400) == 0 { 9 } else { 7 });
+                    Iteration {
+                        ptrs,
+                        wptrs,
+                        values,
+                        extra: false,
                     }
-                });
-                let wptrs = std::array::from_fn(|k| match heap && rng.random_range(0..4) == 0 {
-                    _ if k == 0 && !wild => 2008 + 16 * i,
-                    true => main(frame0) + i * HEAP + rng.random_range(0..HEAP / 2),
-                    false => pick(&mut rng, 8 + k),
-                });
-                let values = std::array::from_fn(|_| if rng.random_range(0..400) == 0 { 9 } else { 7 });
-                Iteration {
-                    ptrs,
-                    wptrs,
-                    values,
-                    extra: false,
-                }
-            })
-            .collect();
-        let run = plain(frame0, &iterations, heap);
-        failing += usize::from(execute(&run, None).0.is_err());
-        let (d, (dispatched, merged)) = divergence(&run);
-        assert_eq!(d, None, "case {case}");
-        whole += usize::from(dispatched > 0 && merged == dispatched);
-        part += usize::from(merged < dispatched);
-    }
-    assert!(
-        segments() == 0 || (whole > 0 && part > 0),
-        "{whole} cases merged whole, {part} in part"
-    );
+                })
+                .collect();
+            let run = plain(frame0, &iterations, heap);
+            failing += usize::from(execute(&run, None).0.is_err());
+            let (d, (dispatched, merged)) = divergence(&run);
+            assert_eq!(d, None, "case {case}");
+            whole += usize::from(dispatched > 0 && merged == dispatched);
+            part += usize::from(merged < dispatched);
+        }
+    });
+    assert!(whole > 0 && part > 0, "{whole} cases merged whole, {part} in part");
     assert!(failing > 0, "no case fails serially");
 }
 
 /// A run whose segments are refused for a frame written before the dispatch starts over serially, handing on only the
-/// `KECCAK` steps the first run did not: here none, so every step once.
+/// `KECCAK` steps the first run did not, so every step once.
 #[test]
 fn a_rerun_hands_on_each_keccak_step_once() {
     let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
@@ -880,19 +888,21 @@ fn linking_before_the_self_call((program, mut streams): Run, cell: usize, ys: &[
 /// one, which links a cell iteration 1 wrote, wherever the segments end.
 #[test]
 fn a_test_of_a_linked_cell_of_the_next_frame_is_serial() {
-    let q = 4_000;
-    for j in 2..ITERATIONS - 1 {
-        let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
-        iterations[1].wptrs[0] = q;
-        iterations[1].values[0] = 1;
-        // Its cell 26, linked with the first write's cell, now with the second's.
-        iterations[1].ptrs[2] = 2_000 + 16 + 9;
-        let mut ys = vec![2; ITERATIONS];
-        ys[j] = q;
-        let run = linking_before_the_self_call(plain(FRAME0, &iterations, false), STRIDE + 1, &ys, true);
-        assert!(execute(&run, None).0.is_ok());
-        assert_eq!(divergence(&run).0, None, "iteration {j}'s cell linked");
-    }
+    at_each_split(|| {
+        let q = 4_000;
+        for j in 2..ITERATIONS - 1 {
+            let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+            iterations[1].wptrs[0] = q;
+            iterations[1].values[0] = 1;
+            // Its cell 26, linked with the first write's cell, now with the second's.
+            iterations[1].ptrs[2] = 2_000 + 16 + 9;
+            let mut ys = vec![2; ITERATIONS];
+            ys[j] = q;
+            let run = linking_before_the_self_call(plain(FRAME0, &iterations, false), STRIDE + 1, &ys, true);
+            assert!(execute(&run, None).0.is_ok());
+            assert_eq!(divergence(&run).0, None, "iteration {j}'s cell linked");
+        }
+    });
 }
 
 /// A segment that reaches a cell of a later segment's frames gives up: serially that segment's write reaches it
@@ -900,23 +910,94 @@ fn a_test_of_a_linked_cell_of_the_next_frame_is_serial() {
 /// frame some iterations on, which that iteration sets, wherever the segments end.
 #[test]
 fn a_cell_of_a_later_segment_is_serial() {
-    for ahead in [2, 3, 6] {
-        for j in 2..ITERATIONS - ahead - 1 {
-            let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
-            let ys: Vec<usize> = (0..ITERATIONS)
-                .map(|i| {
-                    if i == j {
-                        FRAME0 + (i + ahead) * STRIDE + 4
-                    } else {
-                        3_000 + i
-                    }
-                })
-                .collect();
-            let run = linking_before_the_self_call(plain(FRAME0, &iterations, false), 45, &ys, false);
-            assert!(execute(&run, None).0.is_ok());
-            assert_eq!(divergence(&run).0, None, "iteration {j}, {ahead} frames on");
+    at_each_split(|| {
+        for ahead in [2, 3, 6] {
+            for j in 2..ITERATIONS - ahead - 1 {
+                let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+                let ys: Vec<usize> = (0..ITERATIONS)
+                    .map(|i| {
+                        if i == j {
+                            FRAME0 + (i + ahead) * STRIDE + 4
+                        } else {
+                            3_000 + i
+                        }
+                    })
+                    .collect();
+                let run = linking_before_the_self_call(plain(FRAME0, &iterations, false), 45, &ys, false);
+                assert!(execute(&run, None).0.is_ok());
+                assert_eq!(divergence(&run).0, None, "iteration {j}, {ahead} frames on");
+            }
         }
-    }
+    });
+}
+
+/// A segment's link of two cells that earlier segments wrote with different words, which it saw unwritten, is the
+/// conflict the serial run reports, found by the link's replay.
+#[test]
+fn a_link_of_two_cells_written_before_is_the_serial_conflict() {
+    let frame0 = LOWER[0];
+    at_each_split(|| {
+        for (i1, j) in [(5, 30), (2, 38), (10, 12), (1, 39), (20, 25)] {
+            let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+            iterations[i1].wptrs[1] = 300;
+            iterations[i1].values[1] = 9;
+            iterations[i1].wptrs[2] = frame0 + j * STRIDE + 24;
+            iterations[j].ptrs[0] = 300;
+            let run = plain(frame0, &iterations, false);
+            assert_eq!(execute(&run, None).0.err().map(|e| e.pc), Some(LOOP + 4));
+            assert_eq!(divergence(&run).0, None, "({i1}, {j}), the first run");
+            assert_eq!(
+                divergence(&plain(frame0, &(0..ITERATIONS).map(benign).collect::<Vec<_>>(), false)).0,
+                None
+            );
+            assert_eq!(divergence_by(&run, &[]).0, None, "({i1}, {j}), a later run");
+        }
+    });
+}
+
+/// The run's highest count can be a later segment's own cell's: the last iteration reads its own cell 44 more often
+/// than any pc runs.
+#[test]
+fn the_highest_count_on_an_own_cell_is_kept() {
+    at_each_split(|| {
+        for n in [2, 3, 4] {
+            let mut iterations: Vec<_> = (0..n).map(benign).collect();
+            let cell = FRAME0 + (n - 1) * STRIDE + 44;
+            iterations[n - 1].ptrs = [cell; 4];
+            let mut run = plain(FRAME0, &iterations, false);
+            run.1[0].1[n - 1][0] = address(cell);
+            assert_eq!(divergence(&run).0, None, "{n} iterations, the first run");
+            assert_eq!(divergence_by(&run, &[]).0, None, "{n} iterations, a later run");
+        }
+    });
+}
+
+/// A run without a split after runs that bound the loop to one gives the serial result.
+#[test]
+fn a_run_without_the_split_after_one_with_it_is_serial() {
+    let (run, split) = two_classes(false);
+    forget();
+    assert_eq!(divergence_by(&run, &split).0, None, "with the split");
+    assert_eq!(divergence_by(&run, &split).0, None, "with the split, again");
+    assert_eq!(divergence_by(&run, &[]).0, None, "without it");
+}
+
+/// A program with a hint whose constants the run refuses, wherever it is, runs serially: a segment could reach it where
+/// the serial run does not.
+#[test]
+fn a_hint_the_run_refuses_runs_the_program_serially() {
+    let (program, streams) = plain(FRAME0, &(0..ITERATIONS).map(benign).collect::<Vec<_>>(), false);
+    let c: &isa::CompiledProgram = &program;
+    let mut hints = c.hints.clone();
+    let wide = RHint::BitDecompose {
+        value: 2,
+        bits: isa::BitsDest::Stack(48),
+        nbits: 200,
+    };
+    // A pc no run reaches.
+    hints.insert(HALT as u32 - 1, vec![wide]);
+    let program = Program::from(isa::CompiledProgram { hints, ..c.clone() });
+    assert_eq!(divergence(&(program, streams)), (None, (0, 0)));
 }
 
 /// What a run learned of a program holds for the program built again, its hints in another `HashMap`.
