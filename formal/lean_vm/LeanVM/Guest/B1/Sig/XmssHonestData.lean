@@ -207,6 +207,14 @@ theorem xdLeaf_eq : xLeaf (xdP pk) e.val (xEnd (xdP pk) e.val (xdD pk e m sig)
     ofFn_flatten_range (xdEnd pk e m sig) chainCount
   exact congrArg (fun L ↦ kHash (xLeafPre (xdP pk) e.val ++ L)) h
 
+/-- **The stream's second edge** is a word of at most two bytes, when the values are `1600` bytes. -/
+theorem keyStream_edge1 {v : List UInt8} (hv : v.length = 1600) :
+    ∃ c : List UInt8, c.length ≤ 2 ∧ (keyStream v).2.getD 1 0 = lowBytesWord c := by
+  refine ⟨(((List.replicate 82 0 ++ v.drop 40).drop (16 * ((42 + v.length - 1) / 16) + 8)).take 8), ?_, ?_⟩
+  · simp only [List.length_take, List.length_drop, List.length_append, List.length_replicate, hv]
+    omega
+  · simp only [keyStream, List.getD_cons_succ, List.getD_cons_zero]
+
 /-- **A verifying signature**: the digest is a codeword and the path folds the leaf into the root. -/
 theorem xd_check (hv : verifyWithKeccak pk e m sig = true) :
     ∑ g ∈ Finset.range 20, digitSum4 (xdByte pk e m sig g) = 160 ∧
