@@ -7,7 +7,7 @@
 //! pointer columns, which become point claims and one ring-switched claim.
 
 use super::base::{Base, Block, Weight};
-use super::index::{self, Array, Scatter, ShiftEq, Tail, Term};
+use super::index::{self, Array, Ranked, Scatter, ShiftEq, Tail, Term};
 use super::pointer::Chunks;
 use super::row::{self, Coef, RowColumn, RowPoints, RowTable};
 use crate::cpu::{Layout, keccak_column};
@@ -567,16 +567,13 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
         let cycles_at: Vec<_> = (0..tables::N_TABLES)
             .map(|t| pointer(t, plans[t].links.state.cycle))
             .collect();
-        let fill = |lens: [usize; 6]| {
+        let fill = |lens: [usize; 5]| {
             let arrays = lens.map(Scatter::new);
-            let [states, nexts, w_mem, w_bc, v_word, w_fp] = &arrays;
-            // Every table's cycles in one pass over the cycle-indexed arrays: `A` and `B`, each row's state and
-            // successor at its cycle.
+            let [states, w_mem, w_bc, v_word, w_fp] = &arrays;
+            // Every table's cycles in one pass over the cycle-indexed array `A`, each row's state at its cycle.
             let cycle_words: Vec<(&[u64], &[u32])> = cycles_at.iter().map(|(w, at)| (w.col(), &at[..])).collect();
-            Scatter::add_sorted_words_to(&chunks, &cycle_words, [(states, 0), (nexts, 0)], |t, rows, out| {
-                for (form, out) in state_forms[t].iter().zip(out) {
-                    form.rows(local(t), rows.clone(), out);
-                }
+            Scatter::add_sorted_words_to(&chunks, &cycle_words, [(states, 0)], |t, rows, [out]| {
+                state_forms[t][0].rows(local(t), rows, out);
             });
             for t in 0..tables::N_TABLES {
                 let (plan, cols, omega) = (&plans[t], local(t), &omegas[t]);
@@ -604,24 +601,40 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
                         each::mul_each(out, &omega[rows]);
                     });
                 }
-                let (bc, at) = pointer(plan.links.bytecode.pointer);
-                w_bc.add_repeated_words::<PROGRAM_SLOTS>(&chunks, bc.col(), &at, 0, |rows, out| {
-                    out.copy_from_slice(&omega[rows])
+            }
+            // The instruction side: each row's `ω` at its instruction's index, and `ω·fp`.
+            let program: Vec<_> = (0..tables::N_TABLES)
+                .map(|t| pointer(t, plans[t].links.bytecode.pointer))
+                .collect();
+            let at: Vec<&[u32]> = program.iter().map(|(_, at)| &at[..]).collect();
+            if let Some(ranked) = Ranked::new(&at, w_bc.len()) {
+                Scatter::add_ranked([w_bc, w_fp], &ranked, &at, |t, rows, [bc, fp]| {
+                    let omega = &omegas[t][rows.clone()];
+                    bc.copy_from_slice(omega);
+                    fp.copy_from_slice(omega);
+                    each::mul_base_each(fp, &local(t)[plans[t].links.state.fp][rows]);
                 });
-                let fp = cols[plan.links.state.fp];
-                w_fp.add_repeated_words::<PROGRAM_SLOTS>(&chunks, bc.col(), &at, 0, |rows, out| {
-                    out.copy_from_slice(&omega[rows.clone()]);
-                    each::mul_base_each(out, &fp[rows]);
-                });
+            } else {
+                for (t, (bc, at)) in program.iter().enumerate() {
+                    let omega = &omegas[t];
+                    w_bc.add_repeated_words::<PROGRAM_SLOTS>(&chunks, bc.col(), at, 0, |rows, out| {
+                        out.copy_from_slice(&omega[rows])
+                    });
+                    let fp = local(t)[plans[t].links.state.fp];
+                    w_fp.add_repeated_words::<PROGRAM_SLOTS>(&chunks, bc.col(), at, 0, |rows, out| {
+                        out.copy_from_slice(&omega[rows.clone()]);
+                        each::mul_base_each(out, &fp[rows]);
+                    });
+                }
             }
             arrays
         };
         // Sized for an honest execution's indices: cycles, memory cells and bytecode entries. An index past these
         // makes the arrays again at the full `2^W`.
-        let lens = [cycles, cycles, 1 << log_mem, bytecode_size, 1 << log_mem, bytecode_size];
+        let lens = [cycles, 1 << log_mem, bytecode_size, 1 << log_mem, bytecode_size];
         let mut arrays = fill(lens.map(|l| l.min(n)));
         if arrays.iter().any(Scatter::overflowed) {
-            arrays = fill([n; 6]);
+            arrays = fill([n; 5]);
         }
 
         drop(scatter);
@@ -629,7 +642,18 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
         // The memory and program tables are `g^j` terms past their cells and instructions: each is stored only as
         // far as the array it multiplies reaches, rounded to a power of two. `eq(ζ, ·)` and its shift are not stored
         // at all.
-        let [states, nexts, w_mem, w_bc, v_word, w_fp] = arrays.map(Scatter::into_vec);
+        let [states, w_mem, w_bc, v_word, w_fp] = arrays.map(Scatter::into_vec);
+        // `B`, each row's successor at its cycle, is `A` a cycle on: the state of the row that follows. The last cycle's
+        // successor is the final state, which is `B`'s one entry past `A`'s.
+        let last = (0..tables::N_TABLES)
+            .flat_map(|t| {
+                let at = &cycles_at[t].1;
+                (0..rows[t])
+                    .rev()
+                    .take_while(|&u| at[u] as usize + 1 == cycles)
+                    .map(move |u| (t, u))
+            })
+            .fold(F192::ZERO, |sum, (t, u)| sum + states_at(t, u)[1]);
         let reach = |own: usize, partner: usize| own.max(partner).max(1).next_power_of_two().min(n);
         let (mem_len, bc_len) = (reach(1 << log_mem, w_mem.len()), reach(bytecode_size, w_bc.len()));
         let gm = ch.gamma_mem;
@@ -703,9 +727,20 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
         drop(_tables);
         base_firsts = firsts;
         let powers = |c: F192| Tail::Powers { c, ratio: F64::G };
+        // Copied, not borrowed: a borrow changes which freed blocks the allocator reuses and raises peak memory.
+        let next = states.get(1..).unwrap_or_default().to_vec();
         let arrays = vec![
-            states.into(),
-            nexts.into(),
+            Array::new(states, Tail::Zero),
+            Array::new(
+                next,
+                Tail::Stepped {
+                    c: F192::ZERO,
+                    ratio: F64::G,
+                    d: F192::ZERO,
+                    end: cycles.saturating_sub(1),
+                    edge: last,
+                },
+            ),
             w_mem.into(),
             y_mem,
             w_bc.into(),

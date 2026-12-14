@@ -29,6 +29,7 @@ use super::pointer::{ChunkEq, Chunks, NO_INDEX, Shifts, SplitEq, eval_chunk, mir
 use super::{at, fold};
 use primitives::bit_fold::fold_sparse_bits;
 use primitives::field::{F192, F192Unreduced, fold_adjacent, fold_slices};
+use primitives::multilinear::eq_table;
 use std::mem::MaybeUninit;
 
 /// Room for the coefficients of one round: degree `max(d + 2, 4) ≤ 11`.
@@ -221,13 +222,17 @@ pub struct RowPoints {
     cert_pairs: Vec<Vec<F192>>,
     /// `eq(r, ·)` over whole pointers.
     split: SplitEq,
+    /// The tables `split` is a product of, over an index's low `split_bits` bits and over the rest.
+    split_bits: usize,
+    split_lo: Vec<F192>,
+    split_hi: Vec<F192>,
     /// `Π_i D_i(r_i)` over sets of chunks at one-hot values.
     clean: CleanEq,
     spread: Spread,
 }
 
 /// Entries of one block of [`CleanEq`], at most.
-const CLEAN_BLOCK: usize = 1 << 13;
+const CLEAN_BLOCK: usize = 1 << 14;
 
 /// Blocks of [`CleanEq`], at most.
 const CLEAN_BLOCKS: usize = 4;
@@ -321,6 +326,8 @@ impl RowPoints {
     pub fn new(chunks: &Chunks, r: &[F192], max_shift: usize) -> Self {
         let eq = ChunkEq::at(chunks, r);
         let bar = ChunkEq::mirrored(chunks, r);
+        // As `SplitEq::new` splits it.
+        let split_bits = r.len().div_ceil(2).max(chunks.widths[0]);
         let cert_pairs = eq
             .tables
             .iter()
@@ -344,6 +351,9 @@ impl RowPoints {
             bar,
             cert_pairs,
             split: SplitEq::new(r, chunks.widths[0]),
+            split_bits,
+            split_lo: eq_table(&r[..split_bits]),
+            split_hi: eq_table(&r[split_bits..]),
         }
     }
 
@@ -943,7 +953,7 @@ fn plain_terms(
                 factors[n] = (x0, x0 + x1);
                 n += 1;
                 if !eps.is_zero() {
-                    let c = eps.mul_unreduced(points.cert_pairs[i][(usize::from(a) << widths[i]) + usize::from(b)]);
+                    let c = F192Unreduced::from(column.cert_pairs[i][(usize::from(a) << widths[i]) + usize::from(b)]);
                     m[1] ^= c;
                     m[2] ^= c;
                 }
@@ -1219,55 +1229,41 @@ unsafe fn fill_sparse(
         .collect()
 }
 
-/// Values in rows of `stride`, explicit on a prefix and one tail row after it. Before the first fold they are the
-/// columns as given, so the first round reads them where they are.
-struct Strided {
-    data: Vec<F192>,
-    /// Until the first fold, the columns in place of `data`, each over the explicit rows.
+/// The aux columns, each explicit on a prefix of the rows and one tail value after it.
+struct Aux {
     columns: Vec<Vec<F192>>,
     tail: Vec<F192>,
-    stride: usize,
 }
 
-impl Strided {
-    /// Row `k` after the first fold.
-    #[inline(always)]
-    fn row(&self, k: usize) -> &[F192] {
-        let s = self.stride;
-        self.data.get(k * s..(k + 1) * s).unwrap_or(&self.tail)
-    }
-
+impl Aux {
     /// Row `u`'s value in column `i`.
     #[inline(always)]
     fn at(&self, u: usize, i: usize) -> F192 {
-        let s = self.stride;
-        let stored = match self.columns.get(i) {
-            Some(column) => column.get(u),
-            None => self.data.get(u * s + i),
-        };
-        stored.copied().unwrap_or(self.tail[i])
+        self.columns[i].get(u).copied().unwrap_or(self.tail[i])
     }
 
     /// Bind the lowest variable at `x`: `len` explicit rows after.
     fn fold(&mut self, len: usize, x: F192) {
-        let s = self.stride;
-        if s == 0 {
-            return;
-        }
-        // SAFETY: every row writes each of its `s` values.
-        self.data = unsafe {
-            primitives::filled_vec(len * s, |out| {
-                parallel::chunks_mut(out, s * TASK_PAIRS, |task, chunk| {
-                    for (j, row) in chunk.chunks_mut(s).enumerate() {
-                        let k = task * TASK_PAIRS + j;
-                        for (i, o) in row.iter_mut().enumerate() {
-                            o.write(fold(self.at(2 * k, i), self.at(2 * k + 1, i), x));
+        for (column, &tail) in self.columns.iter_mut().zip(&self.tail) {
+            let old = std::mem::take(column);
+            // SAFETY: every entry is written.
+            *column = unsafe {
+                primitives::filled_vec(len, |out| {
+                    parallel::chunks_mut(out, ROW_BLOCK, |task, chunk| {
+                        let start = task * ROW_BLOCK;
+                        // The pairs wholly inside the column, then those that reach past its end.
+                        let whole = (old.len() / 2).saturating_sub(start).min(chunk.len());
+                        let (head, rest) = chunk.split_at_mut(whole);
+                        fold_adjacent(head, &old[2 * start..2 * (start + whole)], x);
+                        for (j, o) in rest.iter_mut().enumerate() {
+                            let k = start + whole + j;
+                            let (a, b) = (old.get(2 * k).copied(), old.get(2 * k + 1).copied());
+                            o.write(fold(a.unwrap_or(tail), b.unwrap_or(tail), x));
                         }
-                    }
-                });
-            })
-        };
-        self.columns = Vec::new();
+                    });
+                })
+            };
+        }
     }
 }
 
@@ -1366,6 +1362,11 @@ struct Column<'a> {
     bars: Vec<Vec<F192>>,
     /// `ε_i·π_i` per chunk.
     cert_mirrors: Vec<F192>,
+    /// [`RowPoints::cert_pairs`] times `ε_i` per chunk, empty where `ε_i` is zero.
+    cert_pairs: Vec<Vec<F192>>,
+    /// [`RowPoints::split_hi`] times the coefficient on `ω_F` of the pointer, when that is constant and nonzero and no
+    /// term is under `act_F`; else empty.
+    split_hi_coef: Vec<F192>,
     q: usize,
 }
 
@@ -1412,6 +1413,20 @@ impl<'a> Column<'a> {
                 .map(|(t, &e)| t.iter().map(|&v| bar_scale(e) * v).collect())
                 .collect(),
             cert_mirrors: column.cert.iter().zip(&points.mirrors).map(|(&e, &m)| e * m).collect(),
+            cert_pairs: (points.cert_pairs.iter().zip(&column.cert))
+                .map(|(t, &e)| {
+                    if e.is_zero() {
+                        Vec::new()
+                    } else {
+                        t.iter().map(|&v| e * v).collect()
+                    }
+                })
+                .collect(),
+            split_hi_coef: if column.omega.aux.is_none() && column.act.is_zero() && !column.omega.constant.is_zero() {
+                points.split_hi.iter().map(|&h| column.omega.constant * h).collect()
+            } else {
+                Vec::new()
+            },
             cert: column.cert,
             q: column.q,
         }
@@ -1640,7 +1655,7 @@ struct State<'a> {
     tau: Vec<F192>,
     /// Rows whose whole group of rows is executed: there `act` is one and `ω` is `eq`'s.
     full: usize,
-    aux: Strided,
+    aux: Aux,
     columns: Vec<Column<'a>>,
     /// The table's row variables.
     m: usize,
@@ -1665,9 +1680,7 @@ impl<'a> State<'a> {
             table.columns.iter().all(|c| c.shifts.len() <= 4),
             "at most four shift groups a column"
         );
-        let aux = Strided {
-            data: Vec::new(),
-            stride: table.aux.len(),
+        let aux = Aux {
             columns: table.aux,
             tail: table.aux_tail,
         };
@@ -1754,15 +1767,8 @@ impl<'a> State<'a> {
     #[inline(always)]
     fn aux_pair(&self, k: usize) -> [(F192, F192); MAX_AUX] {
         let mut out = [(F192::ZERO, F192::ZERO); MAX_AUX];
-        if self.aux.columns.is_empty() {
-            let (lo, hi) = (self.aux.row(2 * k), self.aux.row(2 * k + 1));
-            for (o, (&a, &b)) in out.iter_mut().zip(lo.iter().zip(hi)) {
-                *o = (a, b);
-            }
-        } else {
-            for (i, o) in out.iter_mut().enumerate().take(self.aux.stride) {
-                *o = (self.aux.at(2 * k, i), self.aux.at(2 * k + 1, i));
-            }
+        for (i, o) in out.iter_mut().enumerate().take(self.aux.columns.len()) {
+            *o = (self.aux.at(2 * k, i), self.aux.at(2 * k + 1, i));
         }
         out
     }
@@ -1960,7 +1966,12 @@ impl<'a> State<'a> {
         let linear = len == 2 && !coef[1].is_zero();
         let live = !coef[0].is_zero() || linear;
         let act = !column.act.is_zero();
-        if live || act {
+        if !sums.x1 && !column.split_hi_coef.is_empty() {
+            // A constant coefficient and no `X` coefficient: the pointer's value at `lo` is the only product.
+            let lo = lo as usize;
+            let low = points.split_lo[lo & (points.split_lo.len() - 1)];
+            sums.omega[0] ^= low.mul_unreduced(column.split_hi_coef[lo >> points.split_bits]);
+        } else if live || act {
             let split = &points.split;
             let phi_hi = if sums.x1 || linear || act {
                 split.at(hi as usize)
@@ -1980,7 +1991,7 @@ impl<'a> State<'a> {
             let i = varying.trailing_zeros() as usize;
             let eps = column.cert[i];
             if !eps.is_zero() {
-                let t = eps.mul_unreduced(points.cert_pairs[i][(digit(lo, i) << chunks.widths[i]) + digit(hi, i)]);
+                let t = F192Unreduced::from(column.cert_pairs[i][(digit(lo, i) << chunks.widths[i]) + digit(hi, i)]);
                 if sums.x1 {
                     sums.cert[1] ^= t;
                 }
@@ -2244,8 +2255,8 @@ impl<'a> State<'a> {
                         continue;
                     }
                     if digit(lo_diff, i) == 0 && digit(hi_diff, i) == 0 {
-                        let t = eps.mul_unreduced(
-                            points.cert_pairs[i][(digit(lo[0], i) << chunks.widths[i]) + digit(hi[0], i)],
+                        let t = F192Unreduced::from(
+                            column.cert_pairs[i][(digit(lo[0], i) << chunks.widths[i]) + digit(hi[0], i)],
                         );
                         if x1 {
                             m[1] ^= t;
@@ -2423,7 +2434,7 @@ impl<'a> State<'a> {
         TableEnd {
             omega: at(&self.omega, 0),
             act: self.act(0),
-            aux: (0..self.aux.stride).map(|i| self.aux.at(0, i)).collect(),
+            aux: (0..self.aux.columns.len()).map(|i| self.aux.at(0, i)).collect(),
             corner,
             columns: self
                 .columns

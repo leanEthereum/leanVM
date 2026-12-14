@@ -11,7 +11,7 @@
 
 use super::{at, fold};
 use crate::form::Form;
-use primitives::field::{F64, F192, F192Unreduced, F192x8, Prod8, fold_adjacent, mul_base_splat8};
+use primitives::field::{F64, F64x8, F192, F192Unreduced, F192x8, Prod8, fold_adjacent, mul_base_splat8};
 use std::mem::MaybeUninit;
 
 /// What a block's form is multiplied by.
@@ -335,35 +335,77 @@ impl<'a> Base<'a> {
         let whole = if tau0.is_some() { omega.len() / 2 } else { 0 };
         let (factored, direct) = parallel::fold_reduce(
             pairs.div_ceil(FOLD_ROWS),
-            || ([F192Unreduced::ZERO; 4], [F192::ZERO; 5]),
+            || ([F192::ZERO; 4], [F192::ZERO; 5]),
             |(factored, direct), task| {
                 let range = task * FOLD_ROWS..pairs.min((task + 1) * FOLD_ROWS);
                 let rows = self.window(2 * range.start, 2 * range.end);
-                for k in range {
-                    let (w0, w1) = (omega[2 * k], at(omega, 2 * k + 1));
-                    if w0.is_zero() && w1.is_zero() {
+                let (mut f_scalar, mut d_scalar) = ([F192Unreduced::ZERO; 4], [F192::ZERO; 5]);
+                let (mut f_wide, mut d_wide) = ([Prod8::ZERO; 4], [Prod8::ZERO; 5]);
+                let mut k = range.start;
+                while k < range.end {
+                    // Eight pairs at a time where their rows lie in the window and on one side of `whole`.
+                    let u = 2 * (k - range.start);
+                    let group = VECTOR
+                        && self.folded.is_none()
+                        && k + 8 <= range.end
+                        && 2 * (k + 8) <= omega.len()
+                        && (k + 8 <= whole || k >= whole)
+                        && rows.cols.first().is_some_and(|c| u + 16 <= c.len());
+                    if group {
+                        let under = self.omega_group(&rows, u);
+                        let at = 2 * k;
+                        let (first, second) = F192x8::even_odd(
+                            F192x8::from_array(omega[at..at + 8].try_into().unwrap()),
+                            F192x8::from_array(omega[at + 8..at + 16].try_into().unwrap()),
+                        );
+                        let wb = first + second;
+                        if k < whole {
+                            for (f, v) in f_wide.iter_mut().zip(under) {
+                                *f ^= v.mul_unreduced(wb);
+                            }
+                        } else {
+                            for j in 0..5 {
+                                if j < 4 {
+                                    d_wide[j] ^= under[j].mul_unreduced(first);
+                                }
+                                if j > 0 {
+                                    d_wide[j] ^= under[j - 1].mul_unreduced(wb);
+                                }
+                            }
+                        }
+                        k += 8;
                         continue;
                     }
-                    let (mut under, mut eq_blocks) = ([F192::ZERO; 4], [F192::ZERO; 5]);
-                    self.pair(&rows, k, true, true, &mut under, &mut eq_blocks);
-                    if k < whole {
-                        let s = w0 + w1;
-                        for (f, &v) in factored.iter_mut().zip(&under) {
-                            *f ^= v.mul_unreduced(s);
+                    let (w0, w1) = (omega[2 * k], at(omega, 2 * k + 1));
+                    if !(w0.is_zero() && w1.is_zero()) {
+                        let (mut under, mut eq_blocks) = ([F192::ZERO; 4], [F192::ZERO; 5]);
+                        self.pair(&rows, k, true, true, &mut under, &mut eq_blocks);
+                        if k < whole {
+                            let s = w0 + w1;
+                            for (f, &v) in f_scalar.iter_mut().zip(&under) {
+                                *f ^= v.mul_unreduced(s);
+                            }
+                        } else {
+                            let wb = w0 + w1;
+                            d_scalar[0] += under[0] * w0;
+                            for j in 1..4 {
+                                d_scalar[j] += (under[j].mul_unreduced(w0) ^ under[j - 1].mul_unreduced(wb)).reduce();
+                            }
+                            d_scalar[4] += under[3] * wb;
                         }
-                    } else {
-                        let wb = w0 + w1;
-                        direct[0] += under[0] * w0;
-                        for j in 1..4 {
-                            direct[j] += (under[j].mul_unreduced(w0) ^ under[j - 1].mul_unreduced(wb)).reduce();
-                        }
-                        direct[4] += under[3] * wb;
                     }
+                    k += 1;
+                }
+                for j in 0..5 {
+                    direct[j] += d_scalar[j] + d_wide[j].reduce();
+                }
+                for j in 0..4 {
+                    factored[j] += f_scalar[j].reduce() + f_wide[j].reduce();
                 }
             },
             |(mut fa, mut da), (fb, db)| {
                 for (x, y) in fa.iter_mut().zip(fb) {
-                    *x ^= y;
+                    *x += y;
                 }
                 for (x, y) in da.iter_mut().zip(db) {
                     *x += y;
@@ -374,13 +416,75 @@ impl<'a> Base<'a> {
         // `eq(τ_0, X) = 1 + τ_0 + X`.
         let mut out = direct;
         if let Some(t) = tau0 {
-            let f = factored.map(F192Unreduced::reduce);
+            let f = factored;
             for j in 0..4 {
                 out[j] += f[j] * (F192::ONE + t);
                 out[j + 1] += f[j];
             }
         }
         out
+    }
+
+    /// The `ω` blocks without their weight, `Σ gate(X)·form(X)`, at the eight pairs from row `u` of a window, as
+    /// the four coefficients of each pair. Before the first fold only.
+    fn omega_group(&self, rows: &Window, u: usize) -> [F192x8; 4] {
+        let n = self.factors.len();
+        // A linear form at the even and the odd rows of the sixteen from `u`.
+        let linear = |l: usize| {
+            let linear = &self.linears[l - n];
+            let (mut lo, mut hi) = (Prod8::ZERO, Prod8::ZERO);
+            for &(c, w) in &linear.terms {
+                let column = rows.cols[c];
+                lo ^= mul_base_splat8(w, column[u..u + 8].try_into().unwrap());
+                hi ^= mul_base_splat8(w, column[u + 8..u + 16].try_into().unwrap());
+            }
+            let constant = F192x8::splat(linear.constant);
+            F192x8::even_odd(lo.reduce_lanes() + constant, hi.reduce_lanes() + constant)
+        };
+        // The factor columns at the even and the odd rows.
+        let mut cache = [MaybeUninit::<(F64x8, F64x8)>::uninit(); MAX_SLOTS];
+        for (slot, &c) in cache.iter_mut().zip(&self.factors) {
+            let column = rows.cols[c];
+            let at = |parity: usize| F64x8::from_array(&std::array::from_fn(|i| column[u + 2 * i + parity]));
+            slot.write((at(0), at(1)));
+        }
+        // SAFETY: the loop wrote the first `n` slots.
+        let cache = unsafe { cache[..n].assume_init_ref() };
+        let factor = |f: usize| cache[f];
+        let zero = F192x8::splat(F192::ZERO);
+        let (mut gated, mut plain) = ([Prod8::ZERO; 4], [zero; 4]);
+        for block in &self.blocks {
+            if block.weight != Weight::Omega {
+                continue;
+            }
+            let (mut c0, mut c1, mut c2) = (Prod8::ZERO, Prod8::ZERO, Prod8::ZERO);
+            for &(f, l) in &block.products {
+                let ((a0, a1), (b0, b1)) = (factor(f), linear(l));
+                c0 ^= b0.mul_base_unreduced(a0);
+                c1 ^= b1.mul_base_unreduced(a1);
+                c2 ^= (b0 + b1).mul_base_unreduced(a0 + a1);
+            }
+            let (l0, l1) = linear(block.linear);
+            let f0 = l0 + c0.reduce_lanes();
+            let f2 = c2.reduce_lanes();
+            let mid = f0 + l1 + c1.reduce_lanes() + f2;
+            match block.gate {
+                Some(g) => {
+                    let (a0, a1) = factor(g);
+                    let b = a0 + a1;
+                    gated[3] ^= f2.mul_base_unreduced(b);
+                    gated[2] ^= f2.mul_base_unreduced(a0) ^ mid.mul_base_unreduced(b);
+                    gated[1] ^= mid.mul_base_unreduced(a0) ^ f0.mul_base_unreduced(b);
+                    gated[0] ^= f0.mul_base_unreduced(a0);
+                }
+                None => {
+                    plain[0] = plain[0] + f0;
+                    plain[1] = plain[1] + mid;
+                    plain[2] = plain[2] + f2;
+                }
+            }
+        }
+        std::array::from_fn(|j| gated[j].reduce_lanes() + plain[j])
     }
 
     /// Whether a block reaches the padding rows, so the rounds must sum every explicit pair.
@@ -625,12 +729,12 @@ mod tests {
     #[test]
     fn base_matches_the_naive_sum_and_end() {
         let mut rng = Rng::new(0xba5e);
-        let (m, rows, n_cols) = (4usize, 11usize, 5usize);
+        let (m, rows, n_cols) = (7usize, 101usize, 5usize);
         let padrow: Vec<F64> = vec![F64::ZERO; n_cols];
         let columns: Vec<Vec<F64>> = (0..n_cols)
             .map(|_| {
                 (0..1 << m)
-                    .map(|u| if u < 13 { F64(rng.next_u64()) } else { F64::ZERO })
+                    .map(|u| if u < 109 { F64(rng.next_u64()) } else { F64::ZERO })
                     .collect()
             })
             .collect();
