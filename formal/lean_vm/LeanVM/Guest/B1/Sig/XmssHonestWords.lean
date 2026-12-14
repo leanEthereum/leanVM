@@ -50,12 +50,12 @@ def rangeW (rd : Reader) (a j : ℕ) : E :=
 
 /-! ## Numbers -/
 
+/-- The digest's bytes of the encoding's cell up to byte `g`. -/
+def encBytes (D : List UInt8) (g : ℕ) : List UInt8 := (D.take (g + 1)).drop (16 * (g / 16))
+
 /-- The encoding's number after group `g` of the digest `D`: the bytes of `D` from the start of
 the group's cell, at their places. -/
-def encN (D : List UInt8) : ℕ → ℕ
-  | 0 => (D.getD 0 0).toNat
-  | g + 1 => (if (g + 1) % 16 = 0 then 0 else encN D g) +
-      (D.getD (g + 1) 0).toNat * 2 ^ (8 * ((g + 1) % 16))
+def encN (D : List UInt8) (g : ℕ) : ℕ := leNat (encBytes D g)
 
 /-- The state cells an honest run of a key's blocks writes, from the key's cells `P`: state cell
 `k` is cell `k mod 13` of the state after `k / 13 + 1` blocks, in the next block's layout. -/

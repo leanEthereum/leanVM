@@ -9,7 +9,11 @@ module
 
 public import LeanVM.Guest.B1.Sig.XmssHonestWords
 public import LeanVM.Guest.B1.Sig.XmssDigest
+public import LeanVM.Guest.B1.Sig.Addr
+public import Statement.LeanVmGuest
 import LeanVM.Guest.Value.Tower
+import LeanVM.Guest.GuestConst
+import LeanVM.Guest.Data.Consts
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
 
@@ -328,7 +332,60 @@ theorem xRanges_holds : Cmd.SatList rd (xHonest rd p pk e m sig) xRanges := by
     · rfl
     · exact hspP 3
 
+/-! ### The claim's cells -/
+
+/-- A cell with a zero top limb is the cell of its sixteen bytes and any bytes after. -/
+theorem xh_cellOfBytes_cellBytes (c : E) (hc : c.limb 2 = 0) (rest : List UInt8) :
+    cellOfBytes (cellBytes c ++ rest) = c := by
+  have e0 : littleEndianLane (cellBytes c ++ rest) 0 = (c.limb 0).lane := by
+    simpa [cellBytes, K.toBytes, List.append_assoc] using
+      leLane_wordBytes_append (c.limb 0).lane (wordBytes (c.limb 1).lane ++ rest)
+  have e1 : littleEndianLane (cellBytes c ++ rest) 1 = (c.limb 1).lane := by
+    rw [leLane_succ]
+    simpa [cellBytes, K.toBytes, List.append_assoc, List.drop_left' (length_wordBytes _)] using
+      leLane_wordBytes_append (c.limb 1).lane rest
+  rw [cellOfBytes, e0, e1]
+  exact (eq_ofLimbs_of_limb2 hc).symm
+
+/-- The cells of the bytes of cells with zero top limbs are the cells. -/
+theorem xh_cellsOfBytes_cellsBytes (cs : List E) (h : ∀ c ∈ cs, c.limb 2 = 0) :
+    cellsOfBytes (cellsBytes cs) = cs := by
+  apply List.ext_getElem
+  · simp [cellsOfBytes]
+  · intro i h1 h2
+    have hi : i < cs.length := h2
+    simp only [cellsOfBytes, List.getElem_map, List.getElem_range]
+    rw [← cellsBytes_drop cs i, List.drop_eq_getElem_cons hi, cellsBytes_cons,
+      xh_cellOfBytes_cellBytes _ (h _ (List.getElem_mem hi))]
+
+theorem xdHint_claimCells_limb2 (h : Hint) : ∀ c ∈ h.claimCells, c.limb 2 = 0 := by
+  intro c hc
+  simp only [Hint.claimCells, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl <;> rfl
+
+/-- **The claim's cells** are the hint's. -/
+theorem xdHint_cells : cellsOfBytes (Node.LeanXmssClaim.bytes (pk, m)) = (xdHint pk m).claimCells := by
+  have h : Node.LeanXmssClaim.bytes (pk, m) = cellsBytes (xdHint pk m).claimCells := by
+    rw [Hint.claimCells_bytes xdHint_ok, xdHint_rootBytes, xdHint_pBytes, xdHint_msgBytes]
+    rfl
+  rw [h, xh_cellsOfBytes_cellsBytes _ (xdHint_claimCells_limb2 _)]
+
+/-- **The claim's stores hold** when the five words at the pointer are the claim's cells. -/
+theorem xClaim_holds (hc : ∀ i < 5, LoadHolds rd p i ((cellsOfBytes (Node.LeanXmssClaim.bytes (pk, m))).getD i 0)) :
+    Cmd.SatList rd (xHonest rd p pk e m sig) xClaim := by
+  have hg := (xdHint_words (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)).gsig_eq
+    (xdHint_ok (pk := pk) (m := m))
+  rw [← xdHint_cells (pk := pk) (m := m)] at hg
+  have h0 := hc 0 (by norm_num)
+  have h1 := hc 1 (by norm_num)
+  have h2 := hc 2 (by norm_num)
+  have h3 := hc 3 (by norm_num)
+  have h4 := hc 4 (by norm_num)
+  rw [← hg] at h0 h1 h2 h3 h4
+  exact ⟨h0, h1, h2, h3, h4, trivial⟩
+
 end P
+
 
 
 end
