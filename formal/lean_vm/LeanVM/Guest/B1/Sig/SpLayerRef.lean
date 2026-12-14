@@ -138,9 +138,27 @@ def slProdTerm (i v : ℕ) : Tm LName :=
 step's fresh slot. -/
 def slSlot (i v u : ℕ) : Tm LName := if u < 2 then lv (.start (2 * i + u)) else lv (.cv i v u)
 
+/-- A chain step's address cell `kp + chainAddr i j`, `kp` itself at `0` (the compiler folds the sum
+with a zero constant). -/
+def slAddr (i j : ℕ) : Tm LName := if chainAddr i j = 0 then lv .kp else .add (lv .kp) (cn (chainAddr i j))
+
+/-- **Chain `i` from digit `d` to its end** (`wotsChain` with the address cell folded). -/
+def slChain (i d steps : ℕ) : List (Cmd LName) :=
+  if d = steps then
+    (if i / 2 = 0 then [.eq (lv (.vals (2 * i))) (slSlot i d 0), .eq (lv (.vals (2 * i + 1))) (slSlot i d 1)]
+     else [])
+  else
+    (List.range' d (steps - d)).map fun j =>
+      let u := 2 * (j - d)
+      if j + 1 = steps then
+        thValue (lv .c0) (slT 0) (slAddr i j) [slSlot i d u, slSlot i d (u + 1)]
+          (chainEndCells (fun k => lv (.vals k)) slSt i) (chainEndAt i)
+      else thValue (lv .c0) (slT 0) (slAddr i j) [slSlot i d u, slSlot i d (u + 1)]
+        [slSlot i d (u + 2), slSlot i d (u + 3)] 0
+
 /-- **Arm `v` of digit `i`** (`sp_digit`): chain `i` from `v`, then the encoding and the product. -/
 def slDigit (i v : ℕ) : List (Cmd LName) :=
-  wotsChain (lv .c0) (slT 0) (lv .kp) (slSlot i v) (fun j => lv (.vals j)) slSt i v spSteps ++
+  slChain i v spSteps ++
     [.eq (lv (.encd i)) (slEncTerm i v), .eq (lv (.prod i)) (slProdTerm i v)]
 
 /-- The digits' dispatches, then the encoding's cells and the target sum. -/
@@ -172,7 +190,7 @@ def slKey : List (Cmd LName) :=
     (.mk { val := true, state := true, outOdd := true } rfl) ::
   (List.range' 1 (spBlocks - 1)).map (fun b =>
     let a0 := 13 * (b - 1)
-    let ins := (List.range 9).map (slX b) ++ (List.range 4).map (fun j => slS (a0 + 9 + j)) ++ zeroRun ++ zeroRun
+    let ins := (List.range 9).map (slX b) ++ (List.range 4).map (fun j => slS (a0 + 9 + j)) ++ zeroRun
     if b + 1 = spBlocks then
       .keccak ins [lv (.leaf 0), lv (.leaf 1)] (.mk { odd := b % 2 == 1, place := some 0 } rfl)
     else
