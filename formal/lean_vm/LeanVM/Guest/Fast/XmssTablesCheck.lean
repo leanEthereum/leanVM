@@ -20,7 +20,7 @@ public section
 theorem xmssOwnB_xMap : xmssOwnB xMap xmssTabs = true := by decide +kernel
 
 /-- **The tables hold `xMap`'s owners.** -/
-theorem xmssOwn_xMap : XmssOwn xMap xmssTabs := xmssOwn_of rfl xmssOwnB_xMap
+theorem xmssOwn_xMap : XmssOwn xMap xmssTabs := xmssOwn_of xmssOwnB_xMap
 
 end
 end LeanVM.Guest.Fast
