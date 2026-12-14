@@ -5,9 +5,9 @@ public import NativeRustcX64.SphincsVerify.Calls
 /-!
 # What the digest keeps, and its steps (x86-64)
 
-The digest writes only the frame's scratch (below the parsed signature, off the key) and the slots
+The digest writes only the frame's scratch (off the key and the parsed signature) and the slots
 below the frame (`call`'s return address). The frame's invariant and the inputs (the key at `40`,
-the parsed signature at `8696`) stay (`Keep`): through a call changing scratch (`Keep.of_call`), through a
+the parsed signature at `2392`) stay (`Keep`): through a call changing scratch (`Keep.of_call`), through a
 block whose writes miss them (`keepOK`, `inputs_of_block`).
 
 A block run by the executor from the frame's symbolic state (`Run.frameState k`, the registers `k`
@@ -22,8 +22,8 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym
 
 @[expose] public section
 
-/-- The raw key is 36 bytes. -/
-theorem length_pkBytes (r : Run) : r.pkB.length = 36 := r.hpk
+/-- The raw key is 40 bytes. -/
+theorem length_pkBytes (r : Run) : r.pkB.length = 40 := r.hpk
 
 /-- **What the digest keeps**: the frame and the inputs. -/
 def Keep (r : Run) (m : MachineData) : Prop :=
@@ -33,15 +33,15 @@ def Keep (r : Run) (m : MachineData) : Prop :=
 theorem length_sigImage (r : Run) : (sigImage r.sig).length = 6772 :=
   SigMemBytes.length_sigMem r.sigB r.hsig
 
-/-- The frame's scratch bytes `a .. a + n` the digest's calls change: after the key, before the
-parsed signature. -/
+/-- The frame's scratch bytes `a .. a + n` the digest's calls change: between the key and the
+parsed signature, or after the parsed signature. -/
 def Scratch (a n : Nat) : Prop :=
-  76 ≤ a ∧ a + n ≤ 8696
+  (80 ≤ a ∧ a + n ≤ 2392) ∨ (9164 ≤ a ∧ a + n ≤ 17256)
 
 /-- A block's literal state keeps what the digest keeps: its writes in the frame below the saved
 registers or the slots below it, off the key and the parsed signature. -/
 def keepOK (S : SState) : Bool :=
-  Run.frameWrites S && Run.noWriteIn S 40 36 && Run.noWriteIn S 8696 6772
+  Run.frameWrites S && Run.noWriteIn S 40 40 && Run.noWriteIn S 2392 6772
 
 /-- The frame's bytes a block from `m` to `m₁` (literal state `S`) did not write are kept. -/
 def KB (r : Run) (S : SState) (m m₁ : MachineData) : Prop :=
@@ -80,11 +80,11 @@ theorem Keep.of_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) (hI :
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) : Keep r m' := by
   obtain ⟨h1, h2⟩ := hI
   unfold Scratch at ha
-  have hk : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 76 ∨
-      (8696 ≤ o ∧ o + bs.length ≤ 17304) → BytesAt m.dmem (r.off o) bs →
-      BytesAt m'.dmem (r.off o) bs := fun ho h ↦
-    r.bytesAt_of_call hpre hc (by omega) hN hout (by omega) (by omega) h
-  refine ⟨r.frame_of_call hpre hc hS hsp (by omega) hN hout, ⟨hk ?_ h1, hk ?_ h2⟩⟩ <;>
+  have hk : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 17304 →
+      (o + bs.length ≤ a ∨ a + n ≤ o) → BytesAt m.dmem (r.off o) bs →
+      BytesAt m'.dmem (r.off o) bs := fun ho hd h ↦
+    r.bytesAt_of_call hpre hc (by omega) hN hout ho hd h
+  refine ⟨r.frame_of_call hpre hc hS hsp (by omega) hN hout, ⟨hk ?_ ?_ h1, hk ?_ ?_ h2⟩⟩ <;>
     simp only [length_pkBytes, length_sigImage] <;> omega
 
 /-- **A block whose writes miss the kept bytes**: the inputs kept. -/
