@@ -6,8 +6,8 @@
 //! Leaves and every layer are `E`-valued (the bus fingerprints mix `K`-columns
 //! into `E` upstream, [`crate::leaf`]).
 //!
-//! With VPCLMULQDQ the large rounds run eight pairs of rows at a time in transposed form
-//! (`vertical`), and skip the runs of rows known to be the identity.
+//! The rounds skip the runs of rows known to be the identity. With VPCLMULQDQ the large
+//! rounds run eight pairs of rows at a time in transposed form (`vertical`).
 
 use std::mem::MaybeUninit;
 use std::ops::Range;
@@ -252,11 +252,6 @@ fn runs<'a>(range: Range<usize>, ones: &'a [Range<usize>]) -> impl Iterator<Item
         Some(run)
     })
 }
-
-/// Whether the scalar kernels, and the leaf builder's products, skip the rows known to
-/// be the identity: they contribute nothing to a round message and fold to the
-/// identity. Not yet measured on aarch64, so it keeps computing them.
-pub(crate) const SKIP_IDENTITY: bool = cfg!(target_arch = "x86_64");
 
 /// Below this logical height a layer runs the scalar kernels.
 #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "vpclmulqdq"))]
@@ -865,10 +860,9 @@ pub(crate) fn prove_products(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState
         let width = 1usize << round_count;
         let mut trees: [QuaternaryLayerState; N_BUS_TREES] =
             std::array::from_fn(|tree| QuaternaryLayerState::new(std::mem::take(&mut layers[tree][layer - 2]), width));
-        if SKIP_IDENTITY {
-            for (tree, ones) in trees.iter_mut().zip(&identities) {
-                tree.ones = coarsen(ones, layer);
-            }
+        // The rows made of identity leaves only: they add nothing to a round message, and fold to the identity.
+        for (tree, ones) in trees.iter_mut().zip(&identities) {
+            tree.ones = coarsen(ones, layer);
         }
         let mut round_point = Vec::with_capacity(round_count);
         // Round `j` weights its pairs by `eq(point[1 + j..], ·)`.

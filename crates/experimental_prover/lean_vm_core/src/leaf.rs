@@ -431,11 +431,7 @@ pub(crate) fn build_leaves(
                 // it adds onto.
                 let leaves = unsafe { blk.fill(z0, leaves, cols) };
                 // Past the block's real rows every leaf, and so every tuple's product, is the identity.
-                let live = if gkr::SKIP_IDENTITY {
-                    blk.rows.saturating_sub(z0).next_multiple_of(16).min(len)
-                } else {
-                    len
-                };
+                let live = blk.rows.saturating_sub(z0).next_multiple_of(16).min(len);
                 let live_fours = gkr::products_into(&leaves[..live], &mut fours[..live / 4]);
                 gkr::products_into(live_fours, &mut sixteens[..live / 16]);
                 fours[live / 4..].fill(MaybeUninit::new(F192::ONE));
