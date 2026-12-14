@@ -18,6 +18,7 @@ public import NativeRustcArm.Callees
 public import NativeRustcArm.Rodata
 public import Bridge.NativeRustcArm.Code.Sphincs.SphincsVerify.Names
 public import Elf.Arm.Restrict
+public import Bridge.SphincsAsm.Statement.Arm
 
 /-!
 # The rustc-compiled leanSPHINCS verifier on AArch64 is correct
@@ -118,8 +119,8 @@ private theorem ReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : L
     ReadOnlyBuf (restrictMemory d areas) addr bytes { initState with dmem := restrictMemory d areas } stackSpan :=
   ⟨h.1.restrict ha, h.2.1, h.2.2⟩
 
-/-- **The rustc-compiled leanSPHINCS verifier is correct** (AArch64). -/
-theorem verify_correct
+/-- `verify_correct` with its hypotheses written out. -/
+private theorem verify_correct_aux
     -- 1. Loaded program: an AArch64 `Host` containing `sphincs_verify` and its
     --    eight callees (`memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize`,
     --    `keccak256::hash`, `wots_leaf`, `tree_fold`).
@@ -204,9 +205,9 @@ theorem verify_correct
   exact h2.trans (congrArg (fun v : Bool ↦ if v = true then 1 else 0)
     (NativeRustc.Sphincs.sphincsVerifyBytes_eq_verify pkBytes msgBytes sigBytes))
 
-/-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
-Kraken gives `nonmem_load` the proposition `False`. -/
-theorem verify_confined
+/-- `verify_confined` with its hypotheses written out, without the statement's `RetOutside`,
+which it does not use: the wrappers' proofs call it. -/
+theorem verify_confined_aux
     -- 1. Loaded program: an AArch64 `Host` containing `sphincs_verify` and its
     --    eight callees (`memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize`,
     --    `keccak256::hash`, `wots_leaf`, `tree_fold`).
@@ -281,13 +282,34 @@ theorem verify_confined
   have hs : StackOk confinedState sphincsStackSize :=
     ⟨hStackOk.1, hStackOk.2.1, hStackOk.2.2.restrict (by simp [allowedRegions, stackBelow])⟩
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
-  exact verify_correct hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
+  exact verify_correct_aux hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
     pkBytes msgBytes sigBytes confinedState hs
     (hRoundConsts.restrict (by simp [allowedRegions]))
     (hFrame.restrict (by simp [allowedRegions, frameCtxBytes_length]))
     (hPkBuf.restrict (by simp [allowedRegions, pkBytes.length_toList]))
     (hMsgBuf.restrict (by simp [allowedRegions, msgBytes.length_toList]))
     (hSigBuf.restrict (by simp [allowedRegions, sigBytes.length_toList]))
+
+/-! ## The statement's theorems -/
+
+/-- **The rustc-compiled leanSPHINCS verifier is correct** (AArch64). -/
+theorem verify_correct : SphincsAsm.Statement.Arm.VerifyCorrect :=
+  fun {_ _ _ _ _ _ _ _ _ _} hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
+      pkBytes msgBytes sigBytes initState _ hStackOk
+      hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf => by
+    exact verify_correct_aux hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
+      pkBytes msgBytes sigBytes initState hStackOk
+      hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf
+
+/-- **The rustc-compiled leanSPHINCS verifier is correct with every byte outside the contract, ABI
+and loader regions unmapped** (AArch64). Kraken gives `nonmem_load` the proposition `False`. -/
+theorem verify_confined : SphincsAsm.Statement.Arm.VerifyConfined :=
+  fun {_ _ _ _ _ _ _ _ _ _} hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
+      pkBytes msgBytes sigBytes initState _ hStackOk
+      hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf => by
+    exact verify_confined_aux hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
+      pkBytes msgBytes sigBytes initState hStackOk
+      hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf
 
 end
 

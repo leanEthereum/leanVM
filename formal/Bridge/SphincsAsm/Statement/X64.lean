@@ -26,10 +26,12 @@ public import Bridge.NativeRustcX64.Wrapper.Code.Checked
 /-!
 # End-theorem statements for the x86-64 rustc-compiled leanSPHINCS verifier
 
+The end theorem is `SphincsAsm.X64.theorems_hold : Theorems`, proved in
+`Proofs/lean_sig_asm/SphincsAsm/X64.lean` under Lean's three standard axioms.
+
 Statement-only module defining `VerifyCorrect`, `VerifyConfined`, and `Theorems` for the
 x86-64 `sphincs_verify` assembly over Kraken's `Host`. Imports no proof or `Sym`
-modules. `SphincsAsm.X64` proves `SphincsAsm.X64.theorems_hold : Theorems` under Lean's
-three standard axioms.
+modules.
 
 Every statement that runs `sphincs_verify` takes the direction flag clear at entry (`_hDf`), as
 the System V ABI requires of a caller: the code copies with `rep movsq`, which moves down when the
@@ -236,7 +238,7 @@ def WrapperCheckedInvalid : Prop :=
         finalState.data.df = confinedState.df)
       ⟨confinedState, label NativeRustcX64.Wrapper.Checked.entryLabel⟩
 
-/-- Valid pointer/length execution of x86-64 `sphincs_verify_checked`, composed with `verify_confined`. -/
+/-- Valid pointer/length execution of x86-64 `sphincs_verify_checked`, composed with `VerifyConfined`. -/
 def WrapperCheckedValidConfined : Prop :=
   ∀ [Host]
     {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}

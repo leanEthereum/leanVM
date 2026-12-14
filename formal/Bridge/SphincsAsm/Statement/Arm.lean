@@ -27,10 +27,12 @@ public import Bridge.NativeRustcArm.Wrapper.Code.Checked
 /-!
 # End-theorem statements for the AArch64 rustc-compiled leanSPHINCS verifier
 
+The end theorem is `SphincsAsm.Arm.theorems_hold : Theorems`, proved in
+`Proofs/lean_sig_asm/SphincsAsm/Arm.lean` under Lean's three standard axioms.
+
 Statement-only module defining `VerifyCorrect`, `VerifyConfined`, and `Theorems` for the
 AArch64 `sphincs_verify` assembly over `NativeRustcArm.Host`. Imports no proof or `Sym`
-modules. `SphincsAsm.Arm` proves `SphincsAsm.Arm.theorems_hold : Theorems` under Lean's
-three standard axioms.
+modules.
 -/
 
 @[expose] public section
@@ -239,7 +241,7 @@ def WrapperCheckedInvalid : Prop :=
         Saved confinedState finalState.data)
       ⟨confinedState, label NativeRustcArm.Wrapper.Checked.entryLabel⟩
 
-/-- Valid pointer/length execution of AArch64 `sphincs_verify_checked`, composed with `verify_confined`. -/
+/-- Valid pointer/length execution of AArch64 `sphincs_verify_checked`, composed with `VerifyConfined`. -/
 def WrapperCheckedValidConfined : Prop :=
   ∀ [NativeRustcArm.Host]
     {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}

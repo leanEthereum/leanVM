@@ -563,8 +563,8 @@ private theorem verify_bool_confined_raw [Host]
   rw [hrax_val]
   cases _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
 
-/-- **x86-64 `sphincs_verify_bool` is correct, read/write confined, and preserves `zmms` and `df`**. -/
-theorem verify_bool_confined [h : Host]
+/-- `verify_bool_confined` with its hypotheses written out. -/
+private theorem verify_bool_confined_aux [h : Host]
     {kBool kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (hBool : Placed Bool.code kBool)
     (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
@@ -920,10 +920,8 @@ private theorem verify_checked_invalid_raw [Host]
                     exact ret3 (hp9.trans hlbl3) hd9 hs9 ha9.rsp hrax9
                   · cases hErr
 
-/-- **x86-64 `sphincs_verify_checked` rejects invalid pointer/length inputs** confined to ONLY the
-8-byte return address at `RSP`, returning the exact error code `2..7` in `RAX` and preserving
-every byte of memory, callee-saved registers, `zmms`, and `df`. -/
-theorem verify_checked_invalid [h : Host]
+/-- `verify_checked_invalid` with its hypotheses written out. -/
+private theorem verify_checked_invalid_aux [h : Host]
     {kChk : Nat} (hChk : Placed Checked.code kChk)
     (initState : MachineData) (retAddr : Int64) (errCode : Nat)
     (hsp8 : (rspOf initState).toNat + 8 ≤ 2 ^ 64)
@@ -1201,9 +1199,8 @@ private theorem verify_checked_valid_confined_raw [Host]
   rw [hrax_val]
   cases _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
 
-/-- **x86-64 `sphincs_verify_checked` on valid pointer/length inputs is correct, read/write confined,
-and preserves `zmms` and `df`**. Returns `0` iff `Sphincs.verify` accepts else `1`. -/
-theorem verify_checked_valid_confined [h : Host]
+/-- `verify_checked_valid_confined` with its hypotheses written out. -/
+private theorem verify_checked_valid_confined_aux [h : Host]
     {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (hChk : Placed Checked.code kChk)
     (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
@@ -1273,6 +1270,35 @@ theorem verify_checked_valid_confined [h : Host]
   have hlifted := Eventually.lift_stripZmmsDf hstrip
   rw [hL] at hlifted
   exact Eventually.mono hlifted fun st ⟨⟨h1, h2, h3, h4, h5⟩, hz, hd⟩ => ⟨h1, h2, h3, h4, h5, hz, hd⟩
+
+/-! ## The statement's theorems -/
+
+/-- **x86-64 `sphincs_verify_bool` is correct, read/write confined, and preserves `zmms` and
+`df`**. -/
+theorem verify_bool_confined : SphincsAsm.Statement.X64.WrapperBoolConfined :=
+  fun {_ _ _ _ _ _ _ _ _ _ _} hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots => by
+    exact verify_bool_confined_aux hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
+
+/-- **x86-64 `sphincs_verify_checked` rejects invalid pointer/length inputs** confined to the
+8-byte return address at `RSP`, returning the exact error code `2..7` in `RAX` and preserving
+every byte of memory, callee-saved registers, `zmms`, and `df`. -/
+theorem verify_checked_invalid : SphincsAsm.Statement.X64.WrapperCheckedInvalid :=
+  fun {_ _} hChk initState retAddr errCode hsp8 hRetAddr hErr =>
+    verify_checked_invalid_aux hChk initState retAddr errCode hsp8 hRetAddr hErr
+
+/-- **x86-64 `sphincs_verify_checked` on valid pointer/length inputs is correct, read/write
+confined, and preserves `zmms` and `df`**. Returns `0` iff `Sphincs.verify` accepts else `1`. -/
+theorem verify_checked_valid_confined : SphincsAsm.Statement.X64.WrapperCheckedValidConfined :=
+  fun {_ _ _ _ _ _ _ _ _ _ _} hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
+      pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr hDf
+      hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots => by
+    exact verify_checked_valid_confined_aux hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
+      hHash hWots hTree pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr hDf
+      hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
 
 end
 

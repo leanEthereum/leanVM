@@ -145,7 +145,7 @@ private theorem WrapperReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {by
       { initState with dmem := restrictMemory d areas } :=
   ⟨h.1.restrict ha, h.2.1, h.2.2⟩
 
-/-- Lift `verify_confined` to any superset memory `m1.dmem` via `Eventually.frame_restrict`. -/
+/-- Lift `verify_confined_aux` to any superset memory `m1.dmem` via `Eventually.frame_restrict`. -/
 private theorem verify_confined_framed [NativeRustcArm.Host]
     {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
@@ -173,7 +173,7 @@ private theorem verify_confined_framed [NativeRustcArm.Host]
         SameOutside m1.dmem st.data.dmem (InRange (stackBottomAddr m1 sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept m1 st.data)
       ⟨m1, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ := by
-  have ⟨_, hev⟩ := verify_confined hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
+  have ⟨_, hev⟩ := verify_confined_aux hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
     pkBytes msgBytes sigBytes m1 hStackOk hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf
   refine Eventually.mono (Eventually.frame_restrict hev) ?_
   intro st₂ ⟨d₁', hframe, hpc, hx0, hsame, ⟨hregs, hsp, _⟩⟩
@@ -316,9 +316,8 @@ private theorem arm_wrapper_epilogue [NativeRustcArm.Host]
     rw [hdmem3]
     exact h02kept p hp
 
-/-- **AArch64 `sphincs_verify_bool` is correct and read/write confined**, composed directly with
-`verify_confined` via `Eventually.frame_restrict`. -/
-theorem verify_bool_confined [NativeRustcArm.Host]
+/-- `verify_bool_confined` with its hypotheses written out. -/
+private theorem verify_bool_confined_aux [NativeRustcArm.Host]
     {kBool kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (hpBool : Placed Bool.code kBool)
     (hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
@@ -593,10 +592,8 @@ private theorem stepErrRet [NativeRustcArm.Host] {kChk off code : Nat} {b : List
   · intro r hr
     exact (UInt64.eq_of_toBitVec_eq (by simpa [Sym.eval, Env.ofMachine] using hm'.regs r _ (hsav r (mem_calleeSavedList hr)))).trans (hs0.1 r hr)
 
-/-- **AArch64 `sphincs_verify_checked` rejects invalid pointer/length inputs** without reading or
-writing a single byte of data memory (confined to the empty memory `[]`), returning the exact error
-code `2..7` in `X0`. -/
-theorem verify_checked_invalid [NativeRustcArm.Host]
+/-- `verify_checked_invalid` with its hypotheses written out. -/
+private theorem verify_checked_invalid_aux [NativeRustcArm.Host]
     {kChk : Nat} (hpChk : Placed Checked.code kChk)
     (initState : MachineData) (errCode : Nat)
     (hErr : checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
@@ -733,10 +730,8 @@ theorem verify_checked_invalid [NativeRustcArm.Host]
                       (hp9.trans hlbl14) ha9.x30 hd9 hs9
                   · cases hErr
 
-/-- **AArch64 `sphincs_verify_checked` on valid pointers/lengths is correct and read/write confined**,
-composed directly with `verify_confined` via `Eventually.frame_restrict`. Returns `0` iff
-`Sphincs.verify` accepts else `1`. -/
-theorem verify_checked_valid_confined [NativeRustcArm.Host]
+/-- `verify_checked_valid_confined` with its hypotheses written out. -/
+private theorem verify_checked_valid_confined_aux [NativeRustcArm.Host]
     {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (hpChk : Placed Checked.code kChk)
     (hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
@@ -946,6 +941,33 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs, hx02]
   cases _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
+
+/-! ## The statement's theorems -/
+
+/-- **AArch64 `sphincs_verify_bool` is correct and read/write confined.** -/
+theorem verify_bool_confined : SphincsAsm.Statement.Arm.WrapperBoolConfined :=
+  fun {_ _ _ _ _ _ _ _ _ _ _} hpBool hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
+      pkBytes msgBytes sigBytes initState _ hStackOk
+      hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf => by
+    exact verify_bool_confined_aux hpBool hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
+      pkBytes msgBytes sigBytes initState hStackOk
+      hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf
+
+/-- **AArch64 `sphincs_verify_checked` rejects invalid pointer/length inputs** without writing a
+byte of data memory, returning the exact error code `2..7` in `X0`. -/
+theorem verify_checked_invalid : SphincsAsm.Statement.Arm.WrapperCheckedInvalid :=
+  fun {_ _} hpChk initState _ errCode hErr =>
+    verify_checked_invalid_aux hpChk initState errCode hErr
+
+/-- **AArch64 `sphincs_verify_checked` on valid pointers/lengths is correct and read/write
+confined**. Returns `0` iff `Sphincs.verify` accepts else `1`. -/
+theorem verify_checked_valid_confined : SphincsAsm.Statement.Arm.WrapperCheckedValidConfined :=
+  fun {_ _ _ _ _ _ _ _ _ _ _} hpChk hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
+      pkBytes msgBytes sigBytes initState _ hValid hStackOk
+      hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf => by
+    exact verify_checked_valid_confined_aux hpChk hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate
+      hpFinalize hpHash hpWots hpTree pkBytes msgBytes sigBytes initState hValid hStackOk
+      hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf
 
 end
 

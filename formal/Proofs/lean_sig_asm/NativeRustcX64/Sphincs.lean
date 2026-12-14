@@ -22,6 +22,7 @@ public import NativeRustcX64.Hasher.Update
 public import NativeRustcX64.Hasher.Finalize
 public import Elf.X64.Restrict
 public import Elf.X64.Frame
+public import Bridge.SphincsAsm.Statement.X64
 
 /-!
 # The rustc-compiled leanSPHINCS verifier on x86-64 is correct
@@ -142,8 +143,8 @@ private theorem ReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : L
     ReadOnlyBuf (restrictMemory d areas) addr bytes { initState with dmem := restrictMemory d areas } stackSpan :=
   ⟨h.1.restrict ha, h.2.1, h.2.2⟩
 
-/-- **The rustc-compiled leanSPHINCS verifier is correct** (x86-64). -/
-theorem verify_correct
+/-- `verify_correct` with its hypotheses written out. -/
+private theorem verify_correct_aux
     -- 1. Loaded program: a Kraken `Host` containing `sphincs_verify` and its seven callees.
     [Host]
     {kVerify : Nat} (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
@@ -257,9 +258,8 @@ theorem verify_correct
       (NativeRustc.Sphincs.sphincsVerifyBytes_eq_verify pkBytes msgBytes sigBytes)),
       h4, h5, hz, hd⟩
 
-/-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
-Kraken gives `nonmem_load` the proposition `False`. -/
-theorem verify_confined
+/-- `verify_confined` with its hypotheses written out. -/
+private theorem verify_confined_aux
     -- 1. Loaded program: a Kraken `Host` containing `sphincs_verify` and its seven callees.
     [Host]
     {kVerify : Nat} (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
@@ -352,7 +352,7 @@ theorem verify_confined
       (by simp [allowedRegions]) (by unfold retAddrSize; omega), ← haddr]
     exact hRetAddr i hi
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
-  exact verify_correct hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
+  exact verify_correct_aux hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
     pkBytes msgBytes sigBytes confinedState retAddr hs hRetConfined hDf
     (hRoundConsts.restrict (by simp [allowedRegions]))
     (hPkBuf.restrict (by simp [allowedRegions, pkBytes.length_toList]))
@@ -365,6 +365,27 @@ theorem verify_confined
       simp only [Int.toBytes_length]
       simp at hl
       rcases hl with rfl | rfl <;> simp [allowedRegions])
+
+/-! ## The statement's theorems -/
+
+/-- **The rustc-compiled leanSPHINCS verifier is correct** (x86-64). -/
+theorem verify_correct : SphincsAsm.Statement.X64.VerifyCorrect :=
+  fun {_ _} hVerify {_} hMemcpy {_} hMemset {_} hKeccakF {_} hUpdate {_} hFinalize {_} hHash {_} hWots {_} hTree
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots => by
+    exact verify_correct_aux hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
+
+/-- **The rustc-compiled leanSPHINCS verifier is correct with every byte outside the contract, ABI
+and loader regions unmapped** (x86-64). Kraken gives `nonmem_load` the proposition `False`. -/
+theorem verify_confined : SphincsAsm.Statement.X64.VerifyConfined :=
+  fun {_ _} hVerify {_} hMemcpy {_} hMemset {_} hKeccakF {_} hUpdate {_} hFinalize {_} hHash {_} hWots {_} hTree
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots => by
+    exact verify_confined_aux hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
 
 end
 
