@@ -19,7 +19,7 @@ open NativeRustc NativeRustcArm.Sym NativeRustcArm.Hasher NativeRustcArm.Sphincs
 @[expose] public section
 
 /-- The environment's regions of the exits and of the output's writes: the frame and the output. -/
-def regsO (m0 : MachineData) : List (BitVec 64 × Nat) := [(frA m0, 2032), (outA m0, 55)]
+def regsO (m0 : MachineData) : List (BitVec 64 × Nat) := [(frA m0, 2336), (outA m0, 61)]
 
 end
 
@@ -41,12 +41,12 @@ theorem wfO {m0 m : MachineData} (hpre : WotsLeafPre m0) (hk : Kept m0.dmem m.dm
   have hs := g.s
   have hl := m0.regs.SP.toBitVec.isLt
   have e : m0.regs.SP.toBitVec.toNat = m0.regs.SP.toNat := rfl
-  have hom : Mapped m0.dmem m0.regs.X0.toBitVec 55 := hpre.2.2.1
-  have hon : NoWrap m0.regs.X0.toBitVec 55 := hpre.2.2.2.1
+  have hom : Mapped m0.dmem m0.regs.X0.toBitVec 61 := hpre.2.2.1
+  have hon : NoWrap m0.regs.X0.toBitVec 61 := hpre.2.2.2.1
   have hos := g.os
   refine Env.wf_of ⟨⟨fun i hi ↦ hk _ (mapped_frame0 hpre i hi), ?_⟩,
     ⟨fun i hi ↦ hk _ (hom i hi), hon⟩, trivial⟩ ?_
-  · show (frA m0).toNat + 2032 ≤ 2 ^ 64
+  · show (frA m0).toNat + 2336 ≤ 2 ^ 64
     omega
   · simp only [Env.ofMachine_regions, regsO, List.pairwise_cons, List.mem_cons, List.not_mem_nil,
       or_false, forall_eq, List.Pairwise.nil, and_true]
@@ -100,7 +100,7 @@ theorem epilogue (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m
   refine .done _ ⟨?_, hdm, ?_, ?_, ?_⟩
   · simp only [Sym.PcOk] at hpc
     rw [hpc]
-    have := hreg (1944, .X30) (by simp [slotList])
+    have := hreg (2248, .X30) (by simp [slotList])
     show Int64.ofInt (st.data.regs.getXReg .X30).toBitVec.toInt = Int64.ofInt (m0.regs.getXReg .X30).toBitVec.toInt
     rw [this]
   · intro r hr'
@@ -109,9 +109,9 @@ theorem epilogue (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m
     exact UInt64.toBitVec_inj.mp (hreg p hp')
   · apply UInt64.toBitVec_inj.mp
     rw [hm'.sp, hr.2]
-    show (Env.ofMachine m (regsF m0)).base 0 + BitVec.ofInt 64 2032 = _
+    show (Env.ofMachine m (regsF m0)).base 0 + BitVec.ofInt 64 2336 = _
     rw [baseF, frA, sp0]
-    show _ - 2032#64 + 2032#64 = _
+    show _ - 2336#64 + 2336#64 = _
     exact BitVec.sub_add_cancel _ _
   · rw [hdm]; exact hk
 
@@ -123,7 +123,7 @@ theorem written_out [Labels] {m m0 : MachineData} {S : SState} {a : BitVec 64}
   rw [hS] at hw
   simp only [List.mem_singleton] at hw
   subst hw
-  have hb1 : (Env.ofMachine m (regsO m0)).regions[1]? = some (outA m0, 55) := rfl
+  have hb1 : (Env.ofMachine m (regsO m0)).regions[1]? = some (outA m0, 61) := rfl
   have := Option.some.inj (hb.symm.trans hb1)
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj this
   dsimp only at h1 h2
@@ -150,19 +150,19 @@ theorem exit_none (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre 
       omega
     · show m.regs.SP.toBitVec = (Env.ofMachine m (regsO m0)).base 0 + BitVec.ofInt 64 0
       rw [baseO0, hE.sp]; simp
-    · show (Env.ofMachine m (regsO m0)).load 0 80 8 =
+    · show (Env.ofMachine m (regsO m0)).load 0 96 8 =
         (Env.ofMachine m (regsO m0)).base 1 + BitVec.ofInt 64 0
-      rw [load_wordB (baseO0 m m0) hE.c80, baseO1]; simp
+      rw [load_wordB (baseO0 m m0) hE.c96, baseO1]; simp
   refine exec_then (hb32 hp) run_b32 hwf hm fun st hm1 hpc ↦ ?_
   have hmem := b32_mem
   have hsp := b32_sp
   rw [after_eq run_b32] at hmem hsp
   have hcov := b32_cov
   rw [after_eq run_b32] at hcov
-  have hb1 : (Env.ofMachine m (regsO m0)).regions[1]? = some (outA m0, 55) := rfl
+  have hb1 : (Env.ofMachine m (regsO m0)).regions[1]? = some (outA m0, 61) := rfl
   have hwo : ∀ {a : BitVec 64}, Written (Env.ofMachine m (regsO m0)) _ a → a = outA m0 :=
     fun h ↦ written_out hmem h
-  have hfo : ∀ i, i < 2032 → frA m0 + BitVec.ofNat 64 i ≠ outA m0 := by
+  have hfo : ∀ i, i < 2336 → frA m0 + BitVec.ofNat 64 i ≠ outA m0 := by
     intro i hi h
     have := congrArg BitVec.toNat h
     rw [toNat_add_ofNat' (by omega), hf] at this
@@ -186,7 +186,7 @@ theorem exit_none (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre 
     exact (show byteOf (Sym.eval (Env.ofMachine m (regsO m0)) (.lit 0)) 0 = 0 by
       show byteOf (BitVec.ofNat 64 0) 0 = 0
       decide) ▸ this
-  have hs2 : SameOutside m.dmem st.data.dmem (InRange (outA m0) 55) := fun q hq ↦
+  have hs2 : SameOutside m.dmem st.data.dmem (InRange (outA m0) 61) := fun q hq ↦
     hm1.get?_mem0 hwf fun hw ↦ hq (by
       have := hwo hw
       subst this
@@ -209,9 +209,9 @@ omit [Host] in
 theorem post_none {m0 m' : MachineData} (hcw : Sphincs.codeword (encOf m0) = none)
     (hb : BytesAt m'.dmem (outA m0) [0]) (hs : SameOutside m0.dmem m'.dmem (ChgW m0))
     (hS : Saved m0 m') : WotsLeafPost m0 m' := by
-  have hw : Sphincs.wotsLeaf (bytesOf m0.dmem m0.regs.X1.toBitVec 18) (keyOfMem m0.dmem m0.regs.X2.toBitVec)
-      (bytesOf m0.dmem m0.regs.X3.toBitVec 18) (UInt32.ofNat m0.regs.X4.toNat)
-      (digestsOfMem m0.dmem m0.regs.X5.toBitVec 36) = none := by
+  have hw : Sphincs.wotsLeaf (bytesOf m0.dmem m0.regs.X1.toBitVec 20) (keyOfMem m0.dmem m0.regs.X2.toBitVec)
+      (bytesOf m0.dmem m0.regs.X3.toBitVec 20) (UInt32.ofNat m0.regs.X4.toNat)
+      (digestsOfMem m0.dmem m0.regs.X5.toBitVec 40) = none := by
     simp only [encOf, seedA, keyA, msgA] at hcw
     simp only [Sphincs.wotsLeaf, Sphincs.encode, hcw, Option.map_none]
   unfold WotsLeafPost
@@ -221,9 +221,9 @@ theorem post_none {m0 m' : MachineData} (hcw : Sphincs.codeword (encOf m0) = non
 omit [Host] in
 /-- The postcondition with a leaf. -/
 theorem post_some {m0 m' : MachineData} {x leaf : List UInt8}
-    (hw : Sphincs.wotsLeaf (bytesOf m0.dmem m0.regs.X1.toBitVec 18) (keyOfMem m0.dmem m0.regs.X2.toBitVec)
-      (bytesOf m0.dmem m0.regs.X3.toBitVec 18) (UInt32.ofNat m0.regs.X4.toNat)
-      (digestsOfMem m0.dmem m0.regs.X5.toBitVec 36) = some (x, leaf))
+    (hw : Sphincs.wotsLeaf (bytesOf m0.dmem m0.regs.X1.toBitVec 20) (keyOfMem m0.dmem m0.regs.X2.toBitVec)
+      (bytesOf m0.dmem m0.regs.X3.toBitVec 20) (UInt32.ofNat m0.regs.X4.toNat)
+      (digestsOfMem m0.dmem m0.regs.X5.toBitVec 40) = some (x, leaf))
     (hb : BytesAt m'.dmem (outA m0) (1 :: (x ++ leaf))) (hs : SameOutside m0.dmem m'.dmem (ChgW m0))
     (hS : Saved m0 m') : WotsLeafPost m0 m' := by
   unfold WotsLeafPost
