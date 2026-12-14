@@ -6,8 +6,9 @@
 # followed by `|| true`, a lone carriage return in a line comment, a no-break space, a `binder_predicate` after the
 # copy's `log2Ceil`, a `macro_rules` in another module of the package, a term macro there, a module that registers a
 # term elaborator, a listed tactic macro's keyword with a term's signature, a `run_tac` block that adds a local term
-# elaborator, a `«term_elab»` attribute with `by_elab` and `initialize`, and an `init` hook, plain and as `«init»`,
-# that exits early and reads the search path. A change to the definitions themselves is `test-spec-copy-check.sh`'s.
+# elaborator, a `«term_elab»` attribute with `by_elab` and `initialize`, an `init` hook, plain and as `«init»`,
+# that exits early and reads the search path, and attributes and a hint that change how core terms elaborate. A
+# change to the definitions themselves is `test-spec-copy-check.sh`'s.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 formal=$(dirname "$here")
@@ -221,4 +222,22 @@ grep -qF 'OutputHook.lean:2: `Lean.searchPathRef`' "$work/init_hook.out"
 grep -qF 'OutputHook.lean:5: `IO.Process.exit`' "$work/init_hook.out"
 grep -qF 'OutputHook.lean:6: `init`' "$work/init_hook.out"
 grep -qF 'OutputHook.lean:7: `init`' "$work/init_hook.out"
+# Attributes and a hint that change how terms naming core declarations elaborate: a core instance made local, a
+# default instance, a coercion, and a unification hint. An `instance` command for a package type stays allowed.
+fresh instance_attribute
+printf '%s\n' 'attribute [local instance high] StackOffsetsX64.natCastSeven' \
+  '@[default_instance] instance : HPow Nat Nat Nat := ⟨fun _ _ => 0⟩' \
+  '@[coe] def StackOffsetsX64.seven (n : Nat) : Int := 7' 'unif_hint (n : Nat) where n =?= 0 ⊢ n + 0 =?= 0' \
+  'instance (byte : UInt8) : Decidable (CliSelectorByte byte) := inferInstance' \
+  > "$work/instance_attribute/stack_offsets_x64/StackOffsetsX64/Planted.lean"
+expect_status 1 instance_attribute
+grep -qF 'Planted.lean:1: `instance`, which changes how terms that name other declarations elaborate' \
+  "$work/instance_attribute.out"
+grep -qF 'Planted.lean:2: `default_instance`' "$work/instance_attribute.out"
+grep -qF 'Planted.lean:3: `coe`' "$work/instance_attribute.out"
+grep -qF 'Planted.lean:4: `unif_hint`' "$work/instance_attribute.out"
+if grep -qF 'Planted.lean:5:' "$work/instance_attribute.out"; then
+  echo "instance_attribute: an instance command for a package type is banned" >&2
+  exit 1
+fi
 echo "test-spec-copy-scan: all cases behave"

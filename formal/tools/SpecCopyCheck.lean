@@ -78,8 +78,9 @@ section
 open Kraken
 variable {Instr Const : Type}
 
--- `TextLookup` writes `(·.2 == pc)`; its imports resolve `==` on `Int64` by `DecidableEq`, as here, while
--- `BodySorted`'s closure would resolve it by `Std`'s order package.
+-- `TextLookup` writes `(·.2 == pc)`, which its compiled `labelsAt` holds as `instBEqOfDecidableEq` on `Int64`; the
+-- same text elaborated here resolves `==` by `Std`'s order package, as it also does after importing `TextLookup`
+-- alone, so the golden text spells out the compiled instance.
 def labelsAt (labels : List (Kraken.Label × Int64)) (pc : Int64) : List (Sized (Directive Instr Const)) :=
   (labels.filter fun x => @BEq.beq Int64 (@instBEqOfDecidableEq Int64 instDecidableEqInt64) x.2 pc).map
     fun (name, _) => ⟨.label name, 0⟩
@@ -483,19 +484,24 @@ private def registrations (env : Environment) : List String := Id.run do
           errors := errors ++ [s!"`{m}` registers the parser `{d}` in `{c}`"]
   return errors
 
-/-- The fields of a declaration that the golden comparison reads, its names mapped by `fromGolden`: its kind, universe
-parameters, type, value (not a theorem's), and an inductive type's or constructor's arities and constructors. -/
-private def goldenShape (ci : ConstantInfo) : String × List Name × Expr × Option Expr × List Name × List Nat :=
-  let rename (e : Expr) := e.replace fun
+/-- `e` with every constant's name mapped by `fromGolden`. -/
+private def renameGolden (e : Expr) : Expr :=
+  e.replace fun
     | .const n us => some (.const (fromGolden n) us)
     | _ => none
-  let (kind, levels, type, value, _) := shape ci
-  let value := if kind == "theorem" then none else value.map rename
+
+/-- The fields of a declaration that the golden comparison reads, its names mapped by `fromGolden`: its kind, universe
+parameters, type, value (not a theorem's), a definition's safety, and an inductive type's or constructor's arities and
+constructors. -/
+private def goldenShape (ci : ConstantInfo) :
+    String × List Name × Expr × Option Expr × String × List Name × List Nat :=
+  let (kind, levels, type, value, safety) := shape ci
+  let value := if kind == "theorem" then none else value.map renameGolden
   let (names, arities) := match ci with
     | .inductInfo v => (v.ctors.map fromGolden, [v.numParams, v.numIndices])
     | .ctorInfo v => ([fromGolden v.induct], [v.cidx, v.numParams, v.numFields])
     | _ => ([], [])
-  (kind, levels, rename type, value, names, arities)
+  (kind, levels, renameGolden type, value, safety, names, arities)
 
 /-- The failures of the golden comparison in `env`, which holds the package and the declarations of `goldenText`:
 each golden declaration and each auxiliary one it reaches (a `match`, a constructor) is its package declaration up to
@@ -508,14 +514,15 @@ private def compareGolden (env : Environment) (theorems : List Name) : List Stri
     let r := fromGolden g
     match env.find? g, env.find? r with
     | some (.defnInfo a), some (.thmInfo b) =>
-      let rename (e : Expr) := e.replace fun | .const n us => some (.const (fromGolden n) us) | _ => none
-      if rename a.value != b.type then
+      if renameGolden a.value != b.type then
         errors := errors ++ [s!"the type of `{r}` differs from the golden statement's"]
     | some a, some b =>
       if goldenShape a != goldenShape b then
         errors := errors ++ [s!"`{r}` differs from the golden statement's"]
     | _, _ => errors := errors ++ [s!"the package has no `{r}` for the golden statement's `{g}`"]
   let pinnedNames := golden.toList.map fromGolden
+  for t in theorems do
+    if !env.contains t then errors := errors ++ [s!"the end theorem `{t}` is not declared"]
   let (reached, _) := reach env theorems false (!declaredUnder env [`StackOffsetsX64] ·)
   for c in reached.toList do
     if !(pinnedNames.contains c || codeRows.contains c || (rootOf copyRoots c).isSome) then

@@ -30,7 +30,8 @@ Fails, listing each hit, on:
   extends syntax, runs code at elaboration or at import, or exports a name under another (`COMMANDS`: `macro_rules`,
   `macro`, `notation`, `syntax`, `elab`, `export`, `binder_predicate`, `meta`, `run_tac`, `by_elab`, `#eval`,
   `initialize`, ...), an import of Lean's own modules, or an attribute that registers an elaborator, a macro, a
-  tactic, a delaborator, an unexpander or code run at import (`init`), also when written `«name»` (`ATTRIBUTES`),
+  tactic, a delaborator, an unexpander or code run at import (`init`), or that changes how terms elaborate
+  (`instance`, `default_instance`, `coe`, and the command `unif_hint`), also when written `«name»` (`ATTRIBUTES`),
   or a use of `IO.Process.exit` or `searchPathRef`, but the tactic macros of `TACTIC_MACROS`: such a command could
   make unchanged text elaborate to a wrapper in place of the copy's definitions, or run code in a check that imports
   the module (the replays' executables run every imported module's `[init]` code when they start).
@@ -69,13 +70,28 @@ PACKAGE = "stack_offsets_x64"
 # `searchPathRef`).
 COMMANDS = re.compile(r"(?<![\w.'!?«»])(macro_rules|macro|notation|infixl|infixr|infix|prefix|postfix|syntax|"
                       r"declare_syntax_cat|elab_rules|elab|export|binder_predicate|meta|run_tac|by_elab|run_elab|"
-                      r"run_meta|run_cmd|#eval|initialize|builtin_initialize|simproc|dsimproc|"
+                      r"run_meta|run_cmd|#eval|initialize|builtin_initialize|simproc|dsimproc|unif_hint|"
                       r"import\s+(?:all\s+)?Lean\b)(?![\w'!?«»])|"
                       r"(?<![\w'!?«»])((?:[\w']+\.)*(?:Process\.exit|searchPathRef))(?![\w'!?«»])")
 # The attributes that register an elaborator, a macro, a tactic, a delaborator, an unexpander or code run at import
-# (`init`), in `@[...]` or `attribute [...]`, read with each `«name»` as `name`.
+# (`init`), or that change how terms naming core or Kraken declarations elaborate (`instance`, `default_instance`,
+# `coe`; an `instance` command for the package's own types stays), in `@[...]` or `attribute [...]`, read with each
+# `«name»` as `name`.
 ATTRIBUTES = re.compile(r"(?:@\[|attribute\s*\[)[^\]]*?(?<![\w.])(term_elab|command_elab|tactic|macro|delab|"
-                        r"app_unexpander|init|builtin_\w+)(?![\w'!?])")
+                        r"app_unexpander|init|builtin_\w+|instance|default_instance|coe)(?![\w'!?])")
+# What each banned word does, for its hit.
+EFFECTS = {
+    **dict.fromkeys(("macro_rules", "macro", "notation", "infixl", "infixr", "infix", "prefix", "postfix", "syntax",
+                     "declare_syntax_cat", "binder_predicate"), "adds or extends syntax"),
+    **dict.fromkeys(("elab_rules", "elab", "meta", "run_tac", "by_elab", "run_elab", "run_meta", "run_cmd", "#eval",
+                     "simproc", "dsimproc"), "runs code at elaboration"),
+    **dict.fromkeys(("initialize", "builtin_initialize", "init"), "runs code when the module is imported"),
+    **dict.fromkeys(("term_elab", "command_elab", "tactic", "delab", "app_unexpander"),
+                    "registers an elaborator, a tactic or a pretty printer"),
+    **dict.fromkeys(("instance", "default_instance", "coe", "unif_hint"),
+                    "changes how terms that name other declarations elaborate"),
+    "export": "exports a name under another",
+}
 # A tactic macro's header: its keyword, its arguments `name:category` and separators `"..."`, and `: tactic =>` closing
 # the signature.
 TACTIC_MACRO = re.compile(r'macro "(\w+) ?"(?: \w+:\w+(?::\w+)?| "[^"\n]*")* : tactic =>')
@@ -187,8 +203,13 @@ def syntax_hits(formal):
                 if tactic is None or (rel, tactic.group(1)) not in TACTIC_MACROS:
                     line = stripped.count("\n", 0, start) + 1
                     word = " ".join(word.split())
-                    hits.append(f"{PACKAGE}/{rel}:{line}: `{word}`, which adds or extends syntax, runs code at"
-                                " elaboration or exports a name")
+                    if word.startswith("import"):
+                        effect = "imports Lean's own modules"
+                    elif word.endswith(("Process.exit", "searchPathRef")):
+                        effect = "can end a check early or tell a check from its self-test"
+                    else:
+                        effect = EFFECTS.get(word, EFFECTS["init"] if word.startswith("builtin_") else "")
+                    hits.append(f"{PACKAGE}/{rel}:{line}: `{word}`, which {effect}")
     return hits
 
 
