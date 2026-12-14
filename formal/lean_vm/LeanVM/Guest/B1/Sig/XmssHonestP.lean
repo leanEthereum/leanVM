@@ -219,7 +219,7 @@ theorem xInK_holds : Cmd.SatList rd (xHonest rd p pk e m sig) xInK := by
   · simp only [Cmd.SatList, Cmd.Sat, Tm.eval, and_true, hH]
     exact ⟨xdH_inK _, xdH_inK _⟩
   · simp only [Cmd.SatList, Cmd.Sat, Tm.eval, and_true, hH]
-    exact ⟨⟨xdH_inK _, isInK_lowBytesWord _⟩, edge_inK _ 0, edge_inK _ 1⟩
+    exact ⟨⟨xdH_inK _, edge_inK _ 0⟩, edge_inK _ 1, edge_inK _ 1⟩
 
 /-! ### The range rows -/
 
@@ -240,21 +240,20 @@ theorem y_mul_limb2 {x : E} (hx : IsInK x) : (y * x).limb 2 = 0 := by
   rfl
 
 /-- **A range row holds** when its reads are canonical and its output cells hold its value. -/
-theorem xRangeRow_sat {ρ : XName → E} {ua ub : Tm XName} {u16 : Option (Tm XName)} {o0 o1 : XName}
-    (ha : ((((u16.map (Tm.mul yT)).getD (kn 0)).eval ρ).limb 1).lane >>> 16 = 0)
-    (hat : (((u16.map (Tm.mul yT)).getD (kn 0)).eval ρ).limb 2 = 0)
-    (hs : SlotTail (ua.eval ρ)) (hu : SlotTail (ub.eval ρ)) (hua : (ua.eval ρ).limb 2 = 0)
-    (hub : (ub.eval ρ).limb 2 = 0) (ho0 : (ρ o0).limb 2 = 0) (ho1 : (ρ o1).limb 2 = 0)
-    (hp : placedBytes 0 [ρ o0, ρ o1] =
-      xdSpare (((u16.map (Tm.mul yT)).getD (kn 0)).eval ρ) (ua.eval ρ) (ub.eval ρ)) :
-    Cmd.Sat rd ρ (xRangeRow ua ub u16 [.v o0, .v o1]) := by
-  have hins : ([kn 0, kn 0, (u16.map (Tm.mul yT)).getD (kn 0), kn 0, kn 0, kn 0, kn 0, kn 0, kn 0] ++
-      zeroRun ++ [kn 0, ua, kn 0, ub] : List (Tm XName)).map (Tm.eval ρ) =
-      valWords (word 0 0) (word 0 0) (((u16.map (Tm.mul yT)).getD (kn 0)).eval ρ) (word 0 0) (word 0 0)
-        (word 0 0) (word 0 0) (word 0 0) (ua.eval ρ) (word 0 0) (ub.eval ρ) := rfl
-  refine ⟨by simp [zeroRun], by simp [keccakOutCount, thFlags_written, placedCells, keccakValueBytes], ?_⟩
+theorem rangeRow_holds {ρ : XName → E} {a0 a1 b0 b1 c2 : Tm XName} {o0 o1 : XName}
+    (ha : ((c2.eval ρ).limb 1).lane >>> 16 = 0) (hat : (c2.eval ρ).limb 2 = 0)
+    (h0 : (a0.eval ρ).limb 2 = 0) (hs : SlotTail (a1.eval ρ)) (h1 : (a1.eval ρ).limb 2 = 0)
+    (h2 : (b0.eval ρ).limb 2 = 0) (hu : SlotTail (b1.eval ρ)) (h3 : (b1.eval ρ).limb 2 = 0)
+    (ho0 : (ρ o0).limb 2 = 0) (ho1 : (ρ o1).limb 2 = 0)
+    (hp : placedBytes 0 [ρ o0, ρ o1] = xdSpare (c2.eval ρ) (a0.eval ρ) (a1.eval ρ) (b0.eval ρ) (b1.eval ρ)) :
+    Cmd.Sat rd ρ (rangeRow a0 a1 b0 b1 c2 [.v o0, .v o1]) := by
+  have hins : ([kn 0, kn 0, c2, kn 0, kn 0, kn 0, kn 0, kn 0, kn 0] ++ zeroRun ++ [a0, a1, b0, b1] :
+      List (Tm XName)).map (Tm.eval ρ) =
+      valWords (word 0 0) (word 0 0) (c2.eval ρ) (word 0 0) (word 0 0) (word 0 0) (word 0 0)
+        (a0.eval ρ) (a1.eval ρ) (b0.eval ρ) (b1.eval ρ) := rfl
+  refine ⟨by simp [zeroRun], by simp [keccakOutCount, thFlags_written, placedCells, placedCellsAt, keccakValueBytes], ?_⟩
   rw [hins]
-  refine (valRow_iff (thFlags_val 0)).mpr ⟨valWords_tops rfl rfl hat rfl rfl rfl rfl rfl hua rfl hub,
+  refine (valRow_iff (thFlags_val 0)).mpr ⟨valWords_tops rfl rfl hat rfl rfl rfl rfl h0 h1 h2 h3,
     ⟨ha, rfl, hs, hu⟩, ?_⟩
   refine (keccakWrites_placed (thFlags_place 0)).mpr ⟨?_, ?_⟩
   · intro x hx
@@ -274,65 +273,47 @@ theorem xdH_slotTail {i : ℕ} (hi : i < 6) : SlotTail (xdH pk m i) := by
 
 theorem xdH_limb2 (i : ℕ) : (xdH pk m i).limb 2 = 0 := (xdH_inK i).2
 
-theorem xdSpare_length (a ua ub : E) : (xdSpare a ua ub).length = 20 := length_outputValue _
+theorem xdSpare_length (c2 a0 a1 b0 b1 : E) : (xdSpare c2 a0 a1 b0 b1).length = 20 :=
+  length_outputValue _
 
 /-- **The range rows hold.** -/
 theorem xRanges_holds : Cmd.SatList rd (xHonest rd p pk e m sig) xRanges := by
   have hH : ∀ i, xHonest rd p pk e m sig (.h i) = xdH pk m i := fun _ ↦ rfl
   have hsp : ∀ j, xHonest rd p pk e m sig (.spare j) =
-      (bytesCells (xdSpare (xdRangeIn pk e m sig (j / 2)).1 (xdRangeIn pk e m sig (j / 2)).2.1
-        (xdRangeIn pk e m sig (j / 2)).2.2)).getD (j % 2) 0 := fun _ ↦ rfl
+      (bytesCells (xdSpareOf pk e m sig (j / 2))).getD (j % 2) 0 := fun _ ↦ rfl
   have hspP : ∀ r, placedBytes 0 [xHonest rd p pk e m sig (.spare (2 * r)),
-      xHonest rd p pk e m sig (.spare (2 * r + 1))] = xdSpare (xdRangeIn pk e m sig r).1
-        (xdRangeIn pk e m sig r).2.1 (xdRangeIn pk e m sig r).2.2 := fun r ↦ by
+      xHonest rd p pk e m sig (.spare (2 * r + 1))] = xdSpareOf pk e m sig r := fun r ↦ by
     rw [hsp, hsp, show 2 * r / 2 = r by omega, show (2 * r + 1) / 2 = r by omega,
       show 2 * r % 2 = 0 by omega, show (2 * r + 1) % 2 = 1 by omega]
-    exact placedBytes_bytesCells (xdSpare_length _ _ _)
+    refine placedBytes_bytesCells ?_
+    unfold xdSpareOf
+    split_ifs <;> exact xdSpare_length _ _ _ _ _
   have hso : ∀ j, (xHonest rd p pk e m sig (.spare j)).limb 2 = 0 := fun j ↦ by
     rw [hsp]
     exact bytesCells_limb2' _ _
-  have hr1 : (xHonest rd p pk e m sig (.rnd 1)) = lowBytesWord (((xdR sig).drop 16).take 4) := rfl
   obtain ⟨c, hc, hedge⟩ := keyStream_edge1 (length_xdEnds pk e m sig)
   have he1 : xHonest rd p pk e m sig (.edge 1) = lowBytesWord c := hedge
   have hnone : (((kn 0 : Tm XName)).eval (xHonest rd p pk e m sig)).limb 2 = 0 := rfl
+  have hr0 : ((xHonest rd p pk e m sig (.rnd 0))).limb 2 = 0 := bytesCells_limb2' _ _
+  have hr1 : ((xHonest rd p pk e m sig (.rnd 1))).limb 2 = 0 := bytesCells_limb2' _ _
+  have hrt : SlotTail (xHonest rd p pk e m sig (.rnd 1)) :=
+    slotTail_lowBytesWord (c := ((xdR sig).drop 16).take 4) (by simp)
+  have T := fun i (hi : i < 6) ↦ xdH_slotTail (pk := pk) (m := m) hi
+  have Z := fun i ↦ xdH_limb2 (pk := pk) (m := m) i
   refine ⟨?_, ?_, ?_, ?_, trivial⟩
-  · refine xRangeRow_sat ?_ ?_ ?_ ?_ ?_ ?_ (hso 0) (hso 1) ?_
+  · refine rangeRow_holds ?_ ?_ (Z 0) (T 1 (by norm_num)) (Z 1) (Z 1) (T 2 (by norm_num)) (Z 2)
+      (hso 0) (hso 1) (hspP 0)
     · show (((y * xHonest rd p pk e m sig (.edge 1))).limb 1).lane >>> 16 = 0
       rw [he1, y_mul_lowBytesWord_limb1]
       exact leLane_shr16 hc
     · show ((y * xHonest rd p pk e m sig (.edge 1))).limb 2 = 0
       rw [he1]
       exact y_mul_limb2 (isInK_lowBytesWord _)
-    · exact xdH_slotTail (pk := pk) (m := m) (i := 0) (by norm_num)
-    · exact xdH_slotTail (pk := pk) (m := m) (i := 1) (by norm_num)
-    · exact xdH_limb2 (pk := pk) (m := m) 0
-    · exact xdH_limb2 (pk := pk) (m := m) 1
-    · have := hspP 0
-      exact this
-  · refine xRangeRow_sat ?_ ?_ ?_ ?_ ?_ ?_ (hso 2) (hso 3) ?_
-    · exact zero_shr16
-    · exact hnone
-    · exact xdH_slotTail (pk := pk) (m := m) (i := 2) (by norm_num)
-    · exact xdH_slotTail (pk := pk) (m := m) (i := 3) (by norm_num)
-    · exact xdH_limb2 (pk := pk) (m := m) 2
-    · exact xdH_limb2 (pk := pk) (m := m) 3
-    · exact hspP 1
-  · refine xRangeRow_sat ?_ ?_ ?_ ?_ ?_ ?_ (hso 4) (hso 5) ?_
-    · exact zero_shr16
-    · exact hnone
-    · exact xdH_slotTail (pk := pk) (m := m) (i := 4) (by norm_num)
-    · exact xdH_slotTail (pk := pk) (m := m) (i := 5) (by norm_num)
-    · exact xdH_limb2 (pk := pk) (m := m) 4
-    · exact xdH_limb2 (pk := pk) (m := m) 5
-    · exact hspP 2
-  · refine xRangeRow_sat ?_ ?_ ?_ ?_ ?_ ?_ (hso 6) (hso 7) ?_
-    · exact zero_shr16
-    · exact hnone
-    · exact slotTail_lowBytesWord (c := ((xdR sig).drop 16).take 4) (by simp)
-    · exact slotTail_zero
-    · exact lowBytesWord_limb2 (((xdR sig).drop 16).take 4)
-    · rfl
-    · exact hspP 3
+  · exact rangeRow_holds zero_shr16 hnone (Z 2) (T 3 (by norm_num)) (Z 3) (Z 3) (T 4 (by norm_num))
+      (Z 4) (hso 2) (hso 3) (hspP 1)
+  · exact rangeRow_holds zero_shr16 hnone (Z 4) (T 5 (by norm_num)) (Z 5) hnone (T 0 (by norm_num))
+      (Z 0) (hso 4) (hso 5) (hspP 2)
+  · exact rangeRow_holds zero_shr16 hnone hr0 hrt hr1 hr0 hrt hr1 (hso 6) (hso 7) (hspP 3)
 
 /-! ### The claim's cells -/
 
@@ -411,7 +392,7 @@ theorem xDigCmd_holds : Cmd.Sat rd (xHonest rd p pk e m sig) xDigCmd := by
       digestWords (ρ (.rnd 0)) (gdg1 (fun i ↦ ρ (.h i)) (ρ (.rnd 1))) (gdg2 (fun i ↦ ρ (.h i)))
         (gdg3 (fun i ↦ ρ (.h i)) (wordN (guest_const% LX_FRAME0))) (wordN (guest_const% LX_FRAME))
         (gdg5 (fun i ↦ ρ (.h i))) (gdg6 (fun i ↦ ρ (.h i))) (gdg7 (fun i ↦ ρ (.h i)) (xTail.eval ρ)) := rfl
-  refine ⟨by simp [zeroRun], by simp [keccakOutCount, KeccakFlagBits.written, placedCells, keccakValueBytes], ?_⟩
+  refine ⟨by simp [zeroRun], by simp [keccakOutCount, KeccakFlagBits.written, placedCells, placedCellsAt, keccakValueBytes], ?_⟩
   show KeccakHolds digestFlags (List.map (Tm.eval ρ) _) _
   rw [hins, xh_frame0_word, xh_frame_word, xh_xTail_word he hhis]
   have hD := length_xdD pk e m sig
