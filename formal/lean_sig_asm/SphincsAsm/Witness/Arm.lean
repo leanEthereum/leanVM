@@ -13,6 +13,10 @@ checker accepts), and `host` is the `Host` that `mkArmHost` builds from it, the 
 `hypotheses_hold_together` shows that on this one host the hypotheses of `VerifyCorrect`,
 `WrapperBoolCorrect` and `WrapperCheckedValidCorrect` (with their `Placed` hypotheses) all hold for
 concrete entry states, so none of these theorems is vacuous there.
+
+The layout comes from one build of `liblean_pq_native.so`. Absolute addresses (the code, the tables)
+vary with the build (the paths and the crate hashes it embeds); the relative layout the proofs need
+is what `lay_structuralOk` checks, so another build needs another `lay` but the same proofs.
 -/
 
 public section

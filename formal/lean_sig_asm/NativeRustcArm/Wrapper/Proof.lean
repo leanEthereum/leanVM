@@ -12,13 +12,13 @@ Composes the symbolically executed wrapper blocks (`NativeRustcArm.Wrapper.Exec`
 
 - `verify_bool_confined`: `sphincs_verify_bool` forwards `(pk, msg, sig)` to `sphincs_verify`
   and returns `1` iff `Sphincs.verifyWithKeccak` accepts the input bytes, confined to its
-  `20,288`-byte stack plus inputs and `.rodata`.
+  `wrapperStackSize`-byte stack plus inputs and `.rodata`.
 - `verify_checked_invalid`: whenever `checkedErrorCode` rejects `(pk, pkLen, msg, msgLen, sig, sigLen)`,
   `sphincs_verify_checked` returns the exact error code (`2..7`) in `X0` with zero data-memory
   accesses (empty confined memory) and full ABI register preservation.
 - `verify_checked_valid_confined`: whenever `checkedErrorCode` accepts, `sphincs_verify_checked`
   calls `sphincs_verify` and returns `0` iff `Sphincs.verifyWithKeccak` accepts else `1`, confined
-  to its `20,288`-byte stack plus inputs and `.rodata`.
+  to its `wrapperStackSize`-byte stack plus inputs and `.rodata`.
 -/
 
 namespace NativeRustcArm.Wrapper
@@ -28,7 +28,7 @@ open Native.SphincsVerifier
 
 @[expose] public section
 
-/-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + 19888 = 19904`). -/
+/-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + sphincsStackSize`). -/
 abbrev wrapperStackSize : Nat := 16 + sphincsStackSize
 
 /-- Non-wrapping read-only byte buffer at `addr`, disjoint from the wrapper's `wrapperStackSize`-byte
