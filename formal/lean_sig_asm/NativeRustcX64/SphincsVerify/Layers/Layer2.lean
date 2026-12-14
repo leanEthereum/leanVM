@@ -39,7 +39,7 @@ theorem wots2 (hp : Placed code r.k) (hpre : r.Pre) (hlc : LayerCallees) {m : Ma
     refine bytesAt_keyBytes r ?_ ?_ ?_
     · exact bytesAt_lit hm₁ (r := 0) (o := 120) rfl (by decide) (c := 2) (by decide)
     · exact bytesAt_lit hm₁ (r := 0) (o := 128) rfl (by decide) (c := 0) (by decide)
-    · exact bytesAt_low hm₁ (r := 0) (o := 136) (sz := 14400)
+    · exact bytesAt_low hm₁ (r := 0) (o := 136) (sz := 17312)
         (v := .bin .shr .W32 (.load 0 792 8) (.lit 10)) rfl (by decide) (by decide)
         (leaf2_low r.idx (idx_lt r) _
           (load_word_eq _ (by rw [Run.env_base0]; exact h792)))

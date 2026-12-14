@@ -104,7 +104,7 @@ theorem tree_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) {c 
   refine pc_at hpc₁ ?_
   have hF₁ : r.Frame st₁.data := frame_of_matchW r hpre hF (by omega) (by omega) hm₁ hwf rfl
     (by decide +kernel)
-  have keptW : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 14392 →
+  have keptW : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 17304 →
       (o + bs.length ≤ 6464 + 18 * c ∨ 6464 + 18 * c + 18 ≤ o) → (o + bs.length ≤ 2008 ∨ 2018 ≤ o) →
       BytesAt m.dmem (r.off o) bs → BytesAt st₁.data.dmem (r.off o) bs :=
     fun ho hd hn h ↦ bytesAt_keptW r hpre (by omega) hm₁ hwf ho hd h (noWriteW_of_ok (by decide +kernel) hn)
@@ -151,7 +151,7 @@ theorem tree_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) {c 
     (match_frameS hpre hF₁ (k := []) trivial trivial) fun st₂ hm₂ hpc₂ ↦ ?_
   have hF₂ : r.Frame st₂.data := Run.Frame.of_match r hpre hF₁ hm₂ hwf₁ rfl (by decide +kernel)
   have hk₂ : KeptBy r _ st₁.data st₂.data := keptBy_of_match hpre hm₂ hwf₁
-  have kp : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 14392 →
+  have kp : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 17304 →
       (o + bs.length ≤ 6464 + 18 * c ∨ 6464 + 18 * c + 18 ≤ o) → (o + bs.length ≤ 2008 ∨ 2018 ≤ o) →
       BytesAt m.dmem (r.off o) bs → BytesAt st₂.data.dmem (r.off o) bs :=
     fun ho hd hn h ↦ hk₂ ho (by simp [Run.noWriteIn]) (keptW ho hd hn h)

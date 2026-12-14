@@ -305,7 +305,7 @@ theorem env_load_word {env : Env} {o : Nat} {w : UInt64} {n : Nat} {r : Run}
 
 /-- The address of tree `c`'s opening (and secret) computed from `R13`. -/
 theorem eval_openAddr [Labels] {r : Run} (hpre : r.Pre) {c : Nat} {o : Nat}
-    (ho : o + 198 * c ≤ 14392) (x : BitVec 64) (hx : x = BitVec.ofNat 64 c) :
+    (ho : o + 198 * c ≤ 17304) (x : BitVec 64) (hx : x = BitVec.ofNat 64 c) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 o) (BinOp.apply .add .W64 (r.base + BitVec.ofInt 64 0)
       (BinOp.apply .mul .W64 x (BitVec.ofNat 64 198))) = r.off (o + 198 * c) := by
   subst hx

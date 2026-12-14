@@ -44,7 +44,7 @@ theorem wots1 (hp : Placed code r.k) (hpre : r.Pre) (hlc : LayerCallees) {m : Ma
         (.bin .shr .W32 (.un .trunc .W32 (.reg .r12)) (.lit 5)) =
         ((r.idx >>> (5 : UInt64)) >>> (5 : UInt64)).toBitVec from tree1_val r.idx (idx_lt r) _ h12] at this
       exact this
-    · exact bytesAt_low hm₁ (r := 0) (o := 136) (sz := 14400)
+    · exact bytesAt_low hm₁ (r := 0) (o := 136) (sz := 17312)
         (v := .bin .and .W32 (.reg .r12) (.lit 31)) rfl (by decide) (by decide)
         (leaf1_low r.idx (idx_lt r) _ h12)
   · exact regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ rfl)

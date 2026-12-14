@@ -157,7 +157,7 @@ theorem node_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
       (fun _ ↦ BitVec.ofNat 64 (198 * c + 18 * z)) (r.pc b39Offset).toBitVec))) = (pathNode r c z).drop 16 := by
     have := hp 16 2 (by omega) (by omega)
     rwa [List.take_of_length_le (by simp [hpl])] at this
-  have pA := sel18 hm₃ (b := r.base) (sz := 14400) (o := 6752) rfl (by decide) (c := .not bitC)
+  have pA := sel18 hm₃ (b := r.base) (sz := 17312) (o := 6752) rfl (by decide) (c := .not bitC)
     (t := decide (leafOf r c >>> z &&& 1 = 0)) (by simp only [SBool.eval]; rw [hbit]; simp)
     (u1 := .load 0 5168 8) (u2 := .load 0 5176 8)
     (u3 := .un (.bytes 0 2) .W64 (.un .trunc .W16 (.un (.zext .W16) .W32 (.load 0 5184 2))))
@@ -165,7 +165,7 @@ theorem node_head (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
     (by decide +kernel) (by decide +kernel) (by decide +kernel) hl18 hpl
     (hq 0 8 (by omega) (by omega)) (hq 8 8 (by omega) (by omega)) eu3
     (hp 0 8 (by omega) (by omega)) (hp 8 8 (by omega) (by omega)) ev3
-  have pB := sel18 hm₃ (b := r.base) (sz := 14400) (o := 6770) rfl (by decide) (c := bitC)
+  have pB := sel18 hm₃ (b := r.base) (sz := 17312) (o := 6770) rfl (by decide) (c := bitC)
     (t := !decide (leafOf r c >>> z &&& 1 = 0)) hbit
     (u1 := .load 0 5168 8) (u2 := .load 0 5176 8)
     (u3 := .un (.bytes 0 2) .W64 (.un .trunc .W16 (.un (.zext .W16) .W32 (.load 0 5184 2))))

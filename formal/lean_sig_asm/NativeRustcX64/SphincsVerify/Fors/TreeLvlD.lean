@@ -86,7 +86,7 @@ theorem node_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     (finalBlock (r.seed ++ nodeAdrsOf r c z ++ childrenOf r c z))) = O at hout hnew hXl
   have hcur : BytesAt st₁.data.dmem (r.off 5168) (forsUpTo r c (z + 1)) := by
     rw [hnew]
-    refine copy18' hm₁ (b := r.base) (sz := 14400) (o := 5168) rfl (by decide)
+    refine copy18' hm₁ (b := r.base) (sz := 17312) (o := 5168) rfl (by decide)
       (v1 := .load 0 120 8) (v2 := .load 0 128 8) (v3 := .un .trunc .W16 (.load 0 136 8))
       (by decide +kernel) (by decide +kernel) (by decide +kernel) (X := O.take 18)
       (by simp [hXl]) ?_ ?_ ?_

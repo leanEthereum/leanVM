@@ -91,7 +91,7 @@ theorem node_fill (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   have hk₁ : KeptBy r _ m st₁.data := keptBy_of_match hpre hm₁ hwf
   have hseedB : BytesAt st₁.data.dmem (r.off 2200) r.seed := by
     have hs : BytesAt m.dmem (r.off 40) r.seed := take_of_bytesAt hK.1.1.inputs.1 18
-    refine copy18 hm₁ (b := r.base) (sz := 14400) (o := 2200) rfl (by decide) (v1 := .load 0 40 8)
+    refine copy18 hm₁ (b := r.base) (sz := 17312) (o := 2200) rfl (by decide) (v1 := .load 0 40 8)
       (v2 := .load 0 48 8) (u3 := .load 0 56 2) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) hseed ?_ ?_ ?_
     · exact bytes_frameLoad (env := r.env m (fun _ ↦ 0) 0) (o0 := 40) hs (d := 0) (n := 8) (by omega) (by omega)

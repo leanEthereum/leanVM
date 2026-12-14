@@ -42,7 +42,7 @@ theorem wots0 (hp : Placed code r.k) (hpre : r.Pre) (hlc : LayerCallees) {m : Ma
     · exact bytesAt_lit hm₁ (r := 0) (o := 120) rfl (by decide) (c := 0) (by decide)
     · exact copy hm₁ (r := 0) (o := 128) (r' := 0) (o' := 808) (n := 8) rfl (by decide) (by decide)
         (length_wordBytes _) (by rw [Run.env_base0]; exact h808)
-    · exact bytesAt_low hm₁ (r := 0) (o := 136) (sz := 14400) (v := .un .trunc .W32 (.load 0 800 8))
+    · exact bytesAt_low hm₁ (r := 0) (o := 136) (sz := 17312) (v := .un .trunc .W32 (.load 0 800 8))
         rfl (by decide) (by decide)
         (low4_trunc_load _ (load_word_eq _ (by rw [Run.env_base0]; exact h800)))
   · exact regIs_saved hS rfl ((hm₁.regs .r12 _ rfl).trans

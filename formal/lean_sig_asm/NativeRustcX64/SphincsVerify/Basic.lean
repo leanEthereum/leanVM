@@ -28,11 +28,11 @@ root with `PK.root`. It calls `memcpy`, `memset`, `keccak256::hash`, `Hasher::up
 
 ## The frame
 
-The prologue pushes RBP, R15, R14, R13, R12, RBX (48 bytes) and allocates `3 · 4096 + 2056` more:
-RSP stays `base = RSP₀ - 14392` (`frameSize`), the saved registers are at `base + 14344`
-(`savedBytes`: RBX, R12, R13, R14, R15, RBP), the return address at `base + 14392`. A call pushes
+The prologue pushes RBP, R15, R14, R13, R12, RBX (48 bytes) and allocates `4 · 4096 + 872` more:
+RSP stays `base = RSP₀ - 17304` (`frameSize`), the saved registers are at `base + 17256`
+(`savedBytes`: RBX, R12, R13, R14, R15, RBP), the return address at `base + 17304`. A call pushes
 its return address at `base - 8`; the deepest callee, `wots_leaf`, uses `wotsLeafStack` bytes
-below it (`sphincsStack`, 17152 bytes below `RSP₀`). The executor's frame: region 0 the frame with
+below it (`sphincsStack`, 20400 bytes below `RSP₀`). The executor's frame: region 0 the frame with
 the return address (`frameRegion` bytes from `base`, RSP `ptr 0 0`), region 1 the 16 bytes below
 it (the slots `call` writes, aliased as `ptr 0 (-8)` and `ptr 0 (-16)`). Offsets from `base`
 (`r.off`), the assembly's `N(%rsp)`; the regions are in `Spec.lean`:
@@ -60,7 +60,7 @@ it (the slots `call` writes, aliased as `ptr 0 (-8)` and `ptr 0 (-16)`). Offsets
 - `8696 .. 14342`: the parsed signature (`sigImage`: the openings at `8696 + 198 c`, the paths at
   `11864`, layer `l`'s chain values at `12368 + 652 l`, its counter at `13016 + 652 l`, the
   randomizer at `14324`).
-- `14344`: the saved registers, `14392`: the return address.
+- `17256`: the saved registers, `17304`: the return address.
 
 The regions (`Spec.lean`): the parse `b0 .. b27` and the `H_msg` input (up to `b28`, the call of
 `keccak256::hash`), the digest `b28 .. b31` (`H_msg`, `digest_fields`, the copy of the leaves by
@@ -76,8 +76,8 @@ open NativeRustc NativeRustc.Keccak NativeRustc.Sphincs LeanVM.Protocol.KeccakHa
 
 /-! ## The frame -/
 
-/-- The frame: the 48 bytes of pushed registers and `3 · 4096 + 2056`. -/
-def frameSize : Nat := 48 + 3 * 4096 + 2056
+/-- The frame: the 48 bytes of pushed registers and `4 · 4096 + 872`. -/
+def frameSize : Nat := 48 + 4 * 4096 + 872
 
 /-- The executor's frame region: the frame and the return address above it. -/
 def frameRegion : Nat := frameSize + 8
@@ -99,9 +99,9 @@ structure Run where
   pkB : List UInt8
   msgB : List UInt8
   sigB : List UInt8
-  hpk : pkB.length = 36
-  hmsg : msgB.length = 36
-  hsig : sigB.length = 5646
+  hpk : pkB.length = 40
+  hmsg : msgB.length = 40
+  hsig : sigB.length = 6772
   k : Nat
 
 namespace Run
@@ -155,18 +155,18 @@ def resultFrom (l : Nat) (s : List UInt8) : Bool :=
 loader-provided GOT slots, separated from writable memory, and the direction flag clear. -/
 def Pre [Labels] : Prop :=
   StackOk r.m0 sphincsStack ∧ RcAt r.m0 sphincsStack ∧
-    BytesAt r.m0.dmem r.pkPtr r.pkB ∧ NoWrap r.pkPtr 36 ∧
-    Apart r.pkPtr 36 (stackBelow r.m0 sphincsStack) (sphincsStack + 8) ∧
-    BytesAt r.m0.dmem r.msgPtr r.msgB ∧ NoWrap r.msgPtr 36 ∧
-    Apart r.msgPtr 36 (stackBelow r.m0 sphincsStack) (sphincsStack + 8) ∧
-    BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 5646 ∧
-    Apart r.sigPtr 5646 (stackBelow r.m0 sphincsStack) (sphincsStack + 8) ∧
+    BytesAt r.m0.dmem r.pkPtr r.pkB ∧ NoWrap r.pkPtr 40 ∧
+    Apart r.pkPtr 40 (stackBelow r.m0 sphincsStack) (sphincsStack + 8) ∧
+    BytesAt r.m0.dmem r.msgPtr r.msgB ∧ NoWrap r.msgPtr 40 ∧
+    Apart r.msgPtr 40 (stackBelow r.m0 sphincsStack) (sphincsStack + 8) ∧
+    BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 6772 ∧
+    Apart r.sigPtr 6772 (stackBelow r.m0 sphincsStack) (sphincsStack + 8) ∧
     GotAt r.m0 sphincsStack [] ["memcpy", "memset"] ∧ r.m0.df = false
 
 /-- **The frame's invariant**: RSP the base, the pushed registers in place, no byte changed
 outside the stack area (the return address kept), every mapped byte still mapped. -/
 def Frame (m : MachineData) : Prop :=
-  rspOf m = r.base ∧ BytesAt m.dmem (r.off 14344) (savedBytes r.m0) ∧
+  rspOf m = r.base ∧ BytesAt m.dmem (r.off 17256) (savedBytes r.m0) ∧
     SameOutside r.m0.dmem m.dmem r.StackArea ∧ Kept r.m0.dmem m.dmem
 
 /-- Register `x` holds `v`. -/
@@ -177,7 +177,7 @@ def WordAt (m : MachineData) (off : Nat) (v : UInt64) : Prop := BytesAt m.dmem (
 
 /-- The key and the parsed signature in the frame. -/
 def Inputs (m : MachineData) : Prop :=
-  BytesAt m.dmem (r.off 40) r.pkB ∧ BytesAt m.dmem (r.off 8696) (sigImage r.sig)
+  BytesAt m.dmem (r.off 40) r.pkB ∧ BytesAt m.dmem (r.off 2392) (sigImage r.sig)
 
 /-- **Done**: returned to the caller, RSP 8 above, with `v` in RAX, no byte changed outside the
 stack area, its registers and memory kept. -/

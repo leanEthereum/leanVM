@@ -9,7 +9,7 @@ public import NativeRustcX64.SphincsVerify.Compose
 
 `verify_correct_of`: placed in a program, given its callees' contracts (`Callees`,
 `LayerCallees`) and its regions' statements, `sphincs_verify` on raw `(pk, msg, sig)` byte buffers
-(36, 36 and 5646 bytes) returns to its caller `sphincsVerifyBytes pk msg sig` in RAX, RSP 8 above,
+(36, 36 and 6772 bytes) returns to its caller `sphincsVerifyBytes pk msg sig` in RAX, RSP 8 above,
 its registers and memory kept. The direction flag is clear at the entry (`Run.Pre`) and every step
 keeps it (`DfKept`).
 -/
@@ -26,7 +26,7 @@ variable [Host]
 theorem verify_correct_of {k : Nat} (hp : Placed Sphincs.SphincsVerify.code k) (hc : Callees)
     (hl : LayerCallees) (hk : DfKept) (h1 : ParseSpec) (h2 : DigestSpec) (h3 : ForsSpec) (h4 : LayersSpec)
     {pk msg sig : List UInt8} (hpk : pk.length = 36) (hmsg : msg.length = 36)
-    (hsig : sig.length = 5646)
+    (hsig : sig.length = 6772)
     {m : MachineData} (hpre : (Run.mk m pk msg sig hpk hmsg hsig k).Pre) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧
       rspOf st.data = rspOf m + 8#64 ∧

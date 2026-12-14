@@ -55,12 +55,12 @@ abbrev Scratch (a n : Nat) : Prop := (120 ≤ a ∧ a + n ≤ 780) ∨ (848 ≤ 
 
 /-- The frame's bytes apart from `a .. a + n` are kept from `m₁` to `m₂`. -/
 def KC (r : Run) (m₁ m₂ : MachineData) (a n : Nat) : Prop :=
-  ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 14392 → (o + bs.length ≤ a ∨ a + n ≤ o) →
+  ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 17304 → (o + bs.length ≤ a ∨ a + n ≤ o) →
     BytesAt m₁.dmem (r.off o) bs → BytesAt m₂.dmem (r.off o) bs
 
 /-- **Bytes a step keeps**, where its literal state does not write them. -/
 def KeptBy (r : Run) (S : SState) (m m' : MachineData) : Prop :=
-  ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 14392 → Run.noWriteIn S o bs.length = true →
+  ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 17304 → Run.noWriteIn S o bs.length = true →
     BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs
 
 /-- A predicate on states that calls changing scratch bytes keep. -/
@@ -71,7 +71,7 @@ def CallClosed (r : Run) (K : MachineData → Prop) : Prop :=
 the slots below it) and off the kept bytes. -/
 def keepOKB (S : SState) : Bool :=
   Run.frameWrites S && Run.noWriteIn S 40 36 && Run.noWriteIn S 780 4 && Run.noWriteIn S 792 32 &&
-    Run.noWriteIn S 6464 288 && Run.noWriteIn S 8048 136 && Run.noWriteIn S 8696 5646
+    Run.noWriteIn S 6464 288 && Run.noWriteIn S 8048 136 && Run.noWriteIn S 8696 6772
 
 /-- A block's literal state keeps `Base` and `TS`. -/
 def keepOK0 (S : SState) : Bool :=
@@ -111,7 +111,7 @@ variable {r : Run}
 /-! ## The bytes a step keeps -/
 
 theorem Spills.of_kept' {m m' : MachineData} (hS : r.Spills m)
-    (k : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 14392 → (792 ≤ o ∧ o + bs.length ≤ 824) →
+    (k : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 17304 → (792 ≤ o ∧ o + bs.length ≤ 824) →
       BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs) : r.Spills m' := by
   obtain ⟨s808, s800, s792⟩ := hS
   have hl := NativeRustc.length_wordBytes
@@ -128,7 +128,7 @@ theorem Base.of_kept {c : Nat} {m m' : MachineData} (hB : Base r c m) {S : SStat
   have hll := length_leavesBytes r
   have hpk : r.pkB.length = 36 := r.hpk
   have hsl := r.length_sig
-  have hk' : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 14392 →
+  have hk' : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 17304 →
       ((40 ≤ o ∧ o + bs.length ≤ 76) ∨ (780 ≤ o ∧ o + bs.length ≤ 784) ∨
         (792 ≤ o ∧ o + bs.length ≤ 824) ∨ (8048 ≤ o ∧ o + bs.length ≤ 8184) ∨
         (6464 ≤ o ∧ o + bs.length ≤ 6752) ∨ (8696 ≤ o ∧ o + bs.length ≤ 14342)) →
@@ -258,7 +258,7 @@ theorem Keep1.callClosed (c z : Nat) (hz : z < 10) : CallClosed r (Keep1 r c z) 
   ∃ h, BytesAt m.dmem (r.off a) h ∧ Keccak.HasherHolds h x
 
 theorem HasherAt.keepC {m₁ m₂ : MachineData} {a' n : Nat} (hk : KC r m₁ m₂ a' n)
-    {a : Nat} {x : List UInt8} (h : HasherAt r m₁ a x) (ha : a + 344 ≤ 14392)
+    {a : Nat} {x : List UInt8} (h : HasherAt r m₁ a x) (ha : a + 344 ≤ 17304)
     (hd : a + 344 ≤ a' ∨ a' + n ≤ a) : HasherAt r m₂ a x := by
   obtain ⟨b, hb, hh⟩ := h
   have hl := Keccak.length_of_holds hh
@@ -305,7 +305,7 @@ theorem memcpy_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (hpc : PcOk env (.call NativeRustcX64.Common.Memcpy.entryLabel) next st)
     (hA : r.AtCall st.data) (hKm : K st.data) {a b n : Nat}
     (h0 : Run.RegIs st.data .rdi (r.off a)) (h1 : Run.RegIs st.data .rsi (r.off b))
-    (h2 : (reg st.data .rdx).toNat = n) (ha : Scratch a n) (hb : b + n ≤ 14392)
+    (h2 : (reg st.data .rdx).toNat = n) (ha : Scratch a n) (hb : b + n ≤ 17304)
     (hd : a + n ≤ b ∨ b + n ≤ a) {R : MachineState → Prop}
     (k : ∀ m₂, r.Frame m₂ → K m₂ → Saved st.data m₂ → KC r st.data m₂ a n →
       BytesAt m₂.dmem (r.off a) (bytesOf st.data.dmem (r.off b) n) →
@@ -325,7 +325,7 @@ theorem update_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (hpc : PcOk env (.call NativeRustcX64.Common.Update.entryLabel) next st)
     (hA : r.AtCall st.data) (hKm : K st.data) {a b n : Nat}
     (h0 : Run.RegIs st.data .rdi (r.off a)) (h1 : Run.RegIs st.data .rsi (r.off b))
-    (h2 : (reg st.data .rdx).toNat = n) (ha : Scratch a 344) (hb : b + n ≤ 14392)
+    (h2 : (reg st.data .rdx).toNat = n) (ha : Scratch a 344) (hb : b + n ≤ 17304)
     (hd : a + 344 ≤ b ∨ b + n ≤ a) {x bs : List UInt8} (hl : bs.length = n)
     (hH : HasherAt r st.data a x) (hbs : BytesAt st.data.dmem (r.off b) bs)
     {R : MachineState → Prop}
@@ -350,7 +350,7 @@ theorem finalize_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (hpc : PcOk env (.call NativeRustcX64.Common.Finalize.entryLabel) next st)
     (hA : r.AtCall st.data) (hKm : K st.data) {o a : Nat}
     (h0 : Run.RegIs st.data .rdi (r.off o)) (h1 : Run.RegIs st.data .rsi (r.off a))
-    (ho : Scratch o 32) (ha : a + 344 ≤ 14392) (hd : o + 32 ≤ a ∨ a + 344 ≤ o) {x : List UInt8}
+    (ho : Scratch o 32) (ha : a + 344 ≤ 17304) (hd : o + 32 ≤ a ∨ a + 344 ≤ o) {x : List UInt8}
     (hH : HasherAt r st.data a x) {R : MachineState → Prop}
     (k : ∀ m₂, r.Frame m₂ → K m₂ → Saved st.data m₂ → KC r st.data m₂ o 32 →
       BytesAt m₂.dmem (r.off o) (Keccak.hashBytes x) → Eventually (step1 Host.exe) R ⟨m₂, next⟩) :

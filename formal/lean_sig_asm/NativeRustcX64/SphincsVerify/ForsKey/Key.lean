@@ -34,7 +34,7 @@ theorem length_forsRoots16 (r : Run) : (r.forsRoots 16).length = 288 := by
 
 /-- Bytes kept: the frame's bytes `o .. o + n` with `ok o n` are the same in `m'` as in `m`. -/
 def Keeps (r : Run) (m m' : MachineData) (ok : Nat → Nat → Prop) : Prop :=
-  ∀ o (bs : List UInt8), o + bs.length ≤ 14392 → ok o bs.length →
+  ∀ o (bs : List UInt8), o + bs.length ≤ 17304 → ok o bs.length →
     BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs
 
 /-- The index's words kept. -/
@@ -52,7 +52,7 @@ def Base [Labels] (r : Run) (m : MachineData) : Prop :=
   r.Inputs m ∧ BytesAt m.dmem (r.off 6464) (r.forsRoots 16) ∧ r.Spills m
 
 theorem Base.of_keeps [Labels] {r : Run} {m m' : MachineData} {ok : Nat → Nat → Prop}
-    (hk : Keeps r m m' ok) (h40 : ok 40 36) (h8696 : ok 8696 5646) (h6464 : ok 6464 288)
+    (hk : Keeps r m m' ok) (h40 : ok 40 36) (h8696 : ok 8696 6772) (h6464 : ok 6464 288)
     (h808 : ok 808 8) (h800 : ok 800 8) (h792 : ok 792 8) (h : Base r m) : Base r m' := by
   obtain ⟨⟨i1, i2⟩, hr, hs⟩ := h
   refine ⟨⟨hk 40 _ (by rw [r.hpk]; omega) (by rw [r.hpk]; exact h40) i1,
@@ -70,9 +70,9 @@ theorem keeps_bc {r : Run} {S : SState} {m m₁ m₂ : MachineData} {a n : Nat} 
 
 theorem Base.of_bc [Labels] {r : Run} {S : SState} {m m₁ m₂ : MachineData} {a n : Nat}
     (hb : KB r S m m₁) (hc : KC r m₁ m₂ a n) (h : Base r m)
-    (hok : ∀ p ∈ [(40, 36), (8696, 5646), (6464, 288), (808, 8), (800, 8), (792, 8)],
+    (hok : ∀ p ∈ [(40, 36), (8696, 6772), (6464, 288), (808, 8), (800, 8), (792, 8)],
       Run.noWriteIn S p.1 p.2 = true ∧ (p.1 + p.2 ≤ a ∨ a + n ≤ p.1)) : Base r m₂ :=
-  Base.of_keeps (keeps_bc hb hc) (hok (40, 36) (by simp)) (hok (8696, 5646) (by simp))
+  Base.of_keeps (keeps_bc hb hc) (hok (40, 36) (by simp)) (hok (8696, 6772) (by simp))
     (hok (6464, 288) (by simp)) (hok (808, 8) (by simp)) (hok (800, 8) (by simp))
     (hok (792, 8) (by simp)) h
 

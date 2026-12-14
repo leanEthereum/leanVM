@@ -39,7 +39,7 @@ theorem length_forsRoot (c : Nat) : (r.forsRoot c).length = 18 := by
   unfold forsRoot pathFold
   exact ForsLoop.length_foldl_th (fun _ _ ↦ ForsLoop.length_th _ _ _) _ _ (ForsLoop.length_th _ _ _)
 
-theorem length_sig : (sigImage r.sig).length = 5646 := SigMemBytes.length_sigMem r.sigB r.hsig
+theorem length_sig : (sigImage r.sig).length = 6772 := SigMemBytes.length_sigMem r.sigB r.hsig
 
 theorem forsRoots_succ (n : Nat) : r.forsRoots (n + 1) = r.forsRoots n ++ r.forsRoot n := by
   simp [forsRoots, List.range_succ]

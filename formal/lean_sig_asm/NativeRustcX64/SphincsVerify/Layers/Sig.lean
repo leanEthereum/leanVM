@@ -56,7 +56,7 @@ theorem chain_digests {l : Nat} (hl : l < 3) :
 /-- **Layer `l`'s counter** in memory is the model's, little-endian. -/
 theorem ctr_bytes {l : Nat} (hl : l < 3) : BytesAt d (r.off (13016 + 652 * l)) (le32 (ctrOf r l)) := by
   have hsp := sigParts r.hsig (sb := r.sigB) hsig
-  have h4 : ∀ k, k + 4 ≤ 5646 → (slice r.sigB k 4).length = 4 := fun k hk ↦
+  have h4 : ∀ k, k + 4 ≤ 6772 → (slice r.sigB k 4).length = 4 := fun k hk ↦
     length_slice (by rw [r.hsig]; exact hk)
   interval_cases l
   · have := hsp.ct0

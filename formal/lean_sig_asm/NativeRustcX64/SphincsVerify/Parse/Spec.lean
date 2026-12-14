@@ -5,10 +5,10 @@ public import NativeRustcX64.SphincsVerify.Parse.Assemble
 /-!
 # The parse (x86-64): `parse_spec : ParseSpec`
 
-From the entry: the prologue (`prologue_spec`), the 16 FORS openings (`open_loop`), the three
-layers (`layer0_spec`, `layer1_spec`, `layer2_spec`), and the assembly (`asm_b23` to `asm_b27`);
-at `b28` the facts give `AtHMsg`: the key at `40`, the parsed signature at `8696`, the `H_msg`
-input at `120`.
+From the entry: the prologue (`prologue_spec`), the 17 FORS openings (`open_loop`), the three
+layers (`layer0_spec`, `layer1_spec`, `layer2_spec`), and the assembly (`asm_b23` to `asm_b28`);
+at `b29` the facts give `AtHMsg`: the key at `40`, the parsed signature at `2392`, the `H_msg`
+input at `792`.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Parse
@@ -18,7 +18,7 @@ open NativeRustc NativeRustc.Sphincs NativeRustc.Sphincs.ParseMem NativeRustcX64
 
 public section
 
-/-- **The parse** (`b0` to `b27`): from the entry, `AtHMsg` at `b28`. -/
+/-- **The parse** (`b0` to `b28`): from the entry, `AtHMsg` at `b29`. -/
 theorem parse_spec [Host] : ParseSpec := by
   intro r hp hc _ hpre m hm
   subst hm
@@ -49,7 +49,10 @@ theorem parse_spec [Host] : ParseSpec := by
   refine Eventually.bind (asm_b26 r hp hpre hc ⟨hF, hL, hq⟩) fun ⟨m, pc⟩ ⟨hpc, hF, hL, hq⟩ ↦ ?_
   simp only at hpc
   subst hpc
-  exact asm_b27 r hp hpre hc ⟨hF, hL, hq⟩
+  refine Eventually.bind (asm_b27 r hp hpre hc ⟨hF, hL, hq⟩) fun ⟨m, pc⟩ ⟨hpc, hF, hL, hq⟩ ↦ ?_
+  simp only at hpc
+  subst hpc
+  exact asm_b28 r hp hpre hc ⟨hF, hL, hq⟩
 
 end
 

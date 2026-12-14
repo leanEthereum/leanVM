@@ -68,7 +68,7 @@ theorem regIs_via [Labels] {m m' : MachineData} {regions : List (BitVec 64 × Na
 
 /-- The address of tree `c`'s secret computed from `RDI`. -/
 theorem eval_secAddr [Labels] {r : Run} (hpre : r.Pre) {c : Nat} {o : Nat}
-    (ho : o + 198 * c ≤ 14392) (x : BitVec 64) (hx : x = BitVec.ofNat 64 c) :
+    (ho : o + 198 * c ≤ 17304) (x : BitVec 64) (hx : x = BitVec.ofNat 64 c) :
     BinOp.apply .add .W64 (BinOp.apply .add .W64 (r.base + BitVec.ofInt 64 0)
       (BinOp.apply .mul .W64 x (BitVec.ofNat 64 198))) (BitVec.ofNat 64 o) = r.off (o + 198 * c) := by
   rw [← eval_openAddr hpre ho x hx]
@@ -83,7 +83,7 @@ variable [Host] {r : Run}
 
 omit [Host] in
 theorem HasherAt.of_kept {m m' : MachineData} {S : SState} (hk : KeptBy r S m m') {a : Nat}
-    {x : List UInt8} (h : HasherAt r m a x) (ha : a + 344 ≤ 14392)
+    {x : List UInt8} (h : HasherAt r m a x) (ha : a + 344 ≤ 17304)
     (hn : Run.noWriteIn S a 344 = true) : HasherAt r m' a x := by
   obtain ⟨b, hb, hh⟩ := h
   have hl := Keccak.length_of_holds hh

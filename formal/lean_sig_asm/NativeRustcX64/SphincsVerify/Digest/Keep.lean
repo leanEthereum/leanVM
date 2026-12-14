@@ -29,8 +29,8 @@ theorem length_pkBytes (r : Run) : r.pkB.length = 36 := r.hpk
 def Keep (r : Run) (m : MachineData) : Prop :=
   r.Frame m ∧ r.Inputs m
 
-/-- The parsed signature has `5646` bytes. -/
-theorem length_sigImage (r : Run) : (sigImage r.sig).length = 5646 :=
+/-- The parsed signature has `6772` bytes. -/
+theorem length_sigImage (r : Run) : (sigImage r.sig).length = 6772 :=
   SigMemBytes.length_sigMem r.sigB r.hsig
 
 /-- The frame's scratch bytes `a .. a + n` the digest's calls change: after the key, before the
@@ -41,16 +41,16 @@ def Scratch (a n : Nat) : Prop :=
 /-- A block's literal state keeps what the digest keeps: its writes in the frame below the saved
 registers or the slots below it, off the key and the parsed signature. -/
 def keepOK (S : SState) : Bool :=
-  Run.frameWrites S && Run.noWriteIn S 40 36 && Run.noWriteIn S 8696 5646
+  Run.frameWrites S && Run.noWriteIn S 40 36 && Run.noWriteIn S 8696 6772
 
 /-- The frame's bytes a block from `m` to `m₁` (literal state `S`) did not write are kept. -/
 def KB (r : Run) (S : SState) (m m₁ : MachineData) : Prop :=
-  ∀ o (bs : List UInt8), o + bs.length ≤ 14392 → Run.noWriteIn S o bs.length = true →
+  ∀ o (bs : List UInt8), o + bs.length ≤ 17304 → Run.noWriteIn S o bs.length = true →
     BytesAt m.dmem (r.off o) bs → BytesAt m₁.dmem (r.off o) bs
 
 /-- The frame's bytes apart from `a .. a + n` are kept from `m₁` to `m₂`. -/
 def KC (r : Run) (m₁ m₂ : MachineData) (a n : Nat) : Prop :=
-  ∀ o (bs : List UInt8), o + bs.length ≤ 14392 → (o + bs.length ≤ a ∨ a + n ≤ o) →
+  ∀ o (bs : List UInt8), o + bs.length ≤ 17304 → (o + bs.length ≤ a ∨ a + n ≤ o) →
     BytesAt m₁.dmem (r.off o) bs → BytesAt m₂.dmem (r.off o) bs
 
 /-- The known registers of a state hold their values. -/
@@ -81,7 +81,7 @@ theorem Keep.of_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) (hI :
   obtain ⟨h1, h2⟩ := hI
   unfold Scratch at ha
   have hk : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 76 ∨
-      (8696 ≤ o ∧ o + bs.length ≤ 14392) → BytesAt m.dmem (r.off o) bs →
+      (8696 ≤ o ∧ o + bs.length ≤ 17304) → BytesAt m.dmem (r.off o) bs →
       BytesAt m'.dmem (r.off o) bs := fun ho h ↦
     r.bytesAt_of_call hpre hc (by omega) hN hout (by omega) (by omega) h
   refine ⟨r.frame_of_call hpre hc hS hsp (by omega) hN hout, ⟨hk ?_ h1, hk ?_ h2⟩⟩ <;>

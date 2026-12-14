@@ -57,7 +57,7 @@ abbrev retAddrSize : Nat := 8
 abbrev gotSlotSize : Nat := 8
 
 /-- Total stack bytes below entry RSP used by `sphincs_verify` and its callees (17,152 bytes). -/
-abbrev sphincsStackSize : Nat := 17152
+abbrev sphincsStackSize : Nat := 20400
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
 abbrev roundConstsAddr [Labels] : BitVec 64 := (label NativeRustcX64.roundConstantsLabel).toBitVec
@@ -161,7 +161,7 @@ def VerifyConfined : Prop :=
         finalState.data.df = confinedState.df)
       ⟨confinedState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩
 
-/-- Total stack bytes below entry RSP used by the x86-64 wrappers (`16 + 17152 = 17168`). -/
+/-- Total stack bytes below entry RSP used by the x86-64 wrappers (`16 + 20400 = 20416`). -/
 abbrev wrapperStackSize : Nat := 16 + sphincsStackSize
 
 /-- Non-wrapping read-only byte buffer at `addr`, disjoint from the wrapper's entry stack span. -/
