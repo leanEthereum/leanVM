@@ -64,7 +64,7 @@ theorem mPre_calls : mPre.filterMap Main.Stmt.callS =
       (none, fn_idx% «claim_list_digest», [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")]),
       (some (.n (val% «main» "s38#1")), fn_idx% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], []),
       (some (.n (val% «main» "s39#1")), fn_idx% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], []),
-      (some (.n (val% «main» "s43#1")), fn_idx% «main_loop2», [.n (val% «main» "s43#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table"), .n (val% «main» "s43#4")], []),
+      (some (.n (val% «main» "s43#1")), fn_idx% «main_loop2», [.n (val% «main» "s43#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")], []),
       (some (.n (val% «main» "s44#1")), fn_idx% «main_loop3», [.n (val% «main» "s44#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "s44#4")],
           [])] := by
   decide +kernel
