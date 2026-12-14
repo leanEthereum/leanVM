@@ -822,14 +822,15 @@ impl Table for KeccakTable {
         ctx.col(out, rows, FP, |r| ctx.g_at(r.fp));
         ctx.cols(out, rows, FLAG_WORD, |r| {
             let k = op(r);
+            let [fill_b, part_b, part_a, fill_a] = r.placed;
             let mut v = [F64::ZERO; V_IN - FLAG_WORD];
             v[0] = F64(k.flags.word().expect("a program's flags encode"));
-            v[PART_B - FLAG_WORD] = F64(r.fill[2]);
-            v[PART_A - FLAG_WORD] = F64(r.fill[3]);
+            v[PART_B - FLAG_WORD] = F64(part_b);
+            v[PART_A - FLAG_WORD] = F64(part_a);
             v[O_M0 - FLAG_WORD..FILL - FLAG_WORD].copy_from_slice(&k.offsets.map(|o| ctx.g_at(o)));
-            v[FILL - FLAG_WORD] = F64(r.fill[0]);
-            v[FILL_B - FLAG_WORD] = F64(r.fill[1]);
-            v[FILL_A - FLAG_WORD] = F64(r.fill[4]);
+            v[FILL - FLAG_WORD] = F64(r.fill);
+            v[FILL_B - FLAG_WORD] = F64(fill_b);
+            v[FILL_A - FLAG_WORD] = F64(fill_a);
             v
         });
         let inputs = &ctx.trace.keccak_inputs;
@@ -837,8 +838,8 @@ impl Table for KeccakTable {
             let words: [u64; INPUT_WORDS] = verifier::keccak::input_words(
                 &inputs[i],
                 op(&rows[i]).flags.word().expect("a program's flags encode"),
-                rows[i].fill[2],
-                rows[i].fill[3],
+                rows[i].placed[1],
+                rows[i].placed[2],
             );
             words.map(F64)
         });

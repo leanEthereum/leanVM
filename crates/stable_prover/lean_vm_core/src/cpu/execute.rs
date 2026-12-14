@@ -689,20 +689,16 @@ pub fn execute(
                 primitives::hash::keccak_f(&mut lanes);
                 let base = at(fp, k.out())?;
                 let mut written = [None; isa::STATE_CELLS];
-                // A placed write's `fill_b`, `part_b`, `part_a` and `fill_a`.
-                let mut placed = [0; 4];
-                let words = match fl.place {
+                let (words, placed) = match fl.place {
                     Some(o) => {
                         // A cell's top limb is no byte of the value: one that is nonzero conflicts with the write.
                         let low = |w: F192| [w.c0, w.c1];
                         let prior = (0..fl.written() as u32)
                             .map(|c| Ok(low(m.get(at(base, c)?))))
                             .collect::<Result<Vec<_>, _>>()?;
-                        let (words, fills) = isa::place_value(&prior, &lanes, usize::from(o));
-                        placed = fills;
-                        words
+                        isa::place_value(&prior, &lanes, usize::from(o))
                     }
-                    None => isa::cells_of_state(fl.out_odd, &lanes)[..fl.written()].to_vec(),
+                    None => (isa::cells_of_state(fl.out_odd, &lanes)[..fl.written()].to_vec(), [0; 4]),
                 };
                 for (c, (slot, word)) in written.iter_mut().zip(words).enumerate() {
                     let cell = at(base, c as u32)?;
@@ -725,7 +721,8 @@ pub fn execute(
                     fp,
                     r,
                     bytecode_read,
-                    fill: [fill, placed[0], placed[1], placed[2], placed[3]],
+                    fill,
+                    placed,
                 });
                 pc += 1;
             }

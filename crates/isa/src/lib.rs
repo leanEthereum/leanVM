@@ -107,12 +107,12 @@ pub enum Op {
     /// byte 0, or from byte 8 under `in_odd` (`verifier::layout::keccak_cell_lanes`): four independently addressed
     /// cells `m`, four consecutive cells from `tail`, and the cell `b8`; and whose capacity lanes 17..25 the four cells
     /// from `cap` give. Under `val` (an even row) input bytes 42..62 and 62..82 are the values of the slots `x[0]` and
-    /// `x[1]`, each two cells holding a 20-byte value at their bytes 0..20 and zero at 20..32, and the message cells hold
-    /// zero there; without, both slots hold zero.
+    /// `x[1]`, each two cells holding a 20-byte value at their bytes 0..20 and zero at 20..32, and the message cells
+    /// hold zero there; without, both slots hold zero.
     ///
     /// The output, in one mode: under `state` the state's thirteen cells from `out`, its rate from byte 0 or, under
-    /// `out_odd`, byte 8; under `two` its first two cells, 32 bytes; under `place = o` its first 20 bytes at byte `o` of
-    /// the cells from `out`, two, or three when `o = 14`, their other bytes the cells' own. Each prover proves the
+    /// `out_odd`, byte 8; under `two` its first two cells, 32 bytes; under `place = o` its first 20 bytes at byte `o`
+    /// of the cells from `out`, two, or three when `o = 14`, their other bytes the cells' own. Each prover proves the
     /// relation by its Keccak reduction.
     Keccak {
         m: [u32; 4],
@@ -167,9 +167,8 @@ impl KeccakFlags {
     /// The cells written from `out`: the state's 13, its first 2, or a placed write's two or three.
     pub fn written(&self) -> usize {
         match self.place {
-            _ if self.state => STATE_CELLS,
-            _ if self.two => 2,
             Some(o) => verifier::layout::placed_cells(o.into()),
+            None if self.two => 2,
             None => STATE_CELLS,
         }
     }

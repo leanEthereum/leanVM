@@ -147,36 +147,27 @@ pub fn keccak_input(
 }
 
 /// A placed write at byte `o` of the [`placed_cells`] cells holding `prior`: the cells with the output's first
-/// [`VALUE_BYTES`] bytes at byte `o`, their other bytes their own; then the fills `[fill_b, part_b, part_a, fill_a]`: the
-/// limb wholly below the value, the bytes below it of the limb it starts in, the bytes past it of the limb it ends in
-/// (at their own positions), the limb wholly past it, zero where there is none.
+/// [`VALUE_BYTES`] bytes at byte `o`, their other bytes their own; then the fills `[fill_b, part_b, part_a, fill_a]`:
+/// the limb wholly below the value, the bytes below it of the limb it starts in, the bytes past it of the limb it ends
+/// in (at their own positions), the limb wholly past it, zero where there is none.
 pub fn place_value(prior: &[Limbs], output: &[u64; STATE_LANES], o: usize) -> (Vec<Limbs>, [u64; 4]) {
     let n = placed_cells(o);
     assert_eq!(prior.len(), n, "a placed write at byte {o} writes {n} cells");
     let mut bytes: Vec<u8> = prior.iter().flatten().flat_map(|limb| limb.to_le_bytes()).collect();
     let end = o + VALUE_BYTES;
+    // The limb's bytes `range`, at their own positions.
+    let mask = |range: core::ops::Range<usize>| range.fold(0, |m, j| m | 0xff << (8 * j));
     let mut fills = [0; 4];
     for k in 0..2 * n {
-        let (from, to) = (8 * k, 8 * k + 8);
-        let own = limb(&bytes, k);
+        let (from, to, own) = (8 * k, 8 * k + 8, limb(&bytes, k));
         if to <= o {
             fills[0] = own;
         } else if from >= end {
             fills[3] = own;
-        } else {
-            let keep = |range: core::ops::Range<usize>| {
-                let mut b = [0u8; 8];
-                for j in range {
-                    b[j] = bytes[from + j];
-                }
-                u64::from_le_bytes(b)
-            };
-            if from < o {
-                fills[1] = keep(0..o - from);
-            }
-            if to > end {
-                fills[2] = keep(end - from..8);
-            }
+        } else if from < o {
+            fills[1] = own & mask(0..o - from);
+        } else if to > end {
+            fills[2] = own & mask(end - from..8);
         }
     }
     let value: [u8; 24] = bytes_of(output[..3].iter().copied());

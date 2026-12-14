@@ -612,8 +612,8 @@ impl Table for KeccakTable {
                 v[FP] = ctx.g_at(r.fp);
                 v[O_M0..FILL].copy_from_slice(&k.offsets.map(|o| ctx.g_at(o)));
                 v[FLAG_WORD] = F64(word);
-                let [fill, fill_b, part_b, part_a, fill_a] = r.fill;
-                (v[FILL], v[FILL_B], v[FILL_A]) = (F64(fill), F64(fill_b), F64(fill_a));
+                let [fill_b, part_b, part_a, fill_a] = r.placed;
+                (v[FILL], v[FILL_B], v[FILL_A]) = (F64(r.fill), F64(fill_b), F64(fill_a));
                 (v[PART_B], v[PART_A]) = (F64(part_b), F64(part_a));
                 let input = verifier::keccak::input_words(&inputs[j], word, part_b, part_a);
                 v[V_INW..R0].copy_from_slice(&input.map(F64));

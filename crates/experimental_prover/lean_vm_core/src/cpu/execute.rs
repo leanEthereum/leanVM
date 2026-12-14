@@ -1427,8 +1427,7 @@ pub(super) fn walk<M: Machine>(
                 // The written cells' counts follow the reads'.
                 let writes = KECCAK_READ_CELLS;
                 let base = at(fp, k.out())?;
-                let mut placed = [0u64; 4];
-                if let Some(o) = fl.place {
+                let placed = if let Some(o) = fl.place {
                     // A prior top limb that is set conflicts with the write's zero one.
                     let low = |w: F192| [w.c0, w.c1];
                     let cells = (0..fl.written() as u32)
@@ -1436,23 +1435,25 @@ pub(super) fn walk<M: Machine>(
                         .collect::<Result<Vec<_>, _>>()?;
                     let prior: Vec<_> = cells.iter().map(|&c| low(m.get(c))).collect();
                     let (words, fills) = isa::place_value(&prior, &lanes, o.into());
-                    placed = fills;
                     for (j, (&cell, word)) in cells.iter().zip(words).enumerate() {
                         r[writes + j] = m.put_counted(cell, cell_word(word))?;
                     }
+                    fills
                 } else {
                     let state = isa::cells_of_state(fl.out_odd, &lanes);
                     for (j, word) in state.into_iter().take(fl.written()).enumerate() {
                         r[writes + j] = m.put_counted(at(base, j as u32)?, cell_word(word))?;
                     }
-                }
+                    [0; 4]
+                };
                 m.row(Table::Keccak, keccak.len());
                 keccak.push(Krow {
                     pc,
                     fp,
                     r,
                     bytecode_read,
-                    fill: [fill, placed[0], placed[1], placed[2], placed[3]],
+                    fill,
+                    placed,
                 });
                 pc += 1;
             }
