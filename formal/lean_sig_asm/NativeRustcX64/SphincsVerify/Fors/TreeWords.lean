@@ -308,7 +308,7 @@ theorem env_load_word {env : Env} {o : Nat} {w : UInt64} {n : Nat} {r : Run}
   rw [Env.load_of_bytesAt (NativeRustc.length_wordBytes _) (by rw [hb]; exact h),
     ofInt_ofBytes_wordBytes]
 
-/-- The address of tree `c`'s opening computed from `RDI`: the frame's byte `o` plus `220 c`. -/
+/-- The address of tree `c`'s opening computed from `R13`: the frame's byte `o` plus `220 c`. -/
 theorem eval_openAddr [Labels] {r : Run} (hpre : r.Pre) {c : Nat} {o : Nat}
     (ho : o + 220 * c ≤ 16936) (x : BitVec 64) (hx : x = BitVec.ofNat 64 c) :
     BinOp.apply .add .W64 (r.base + BitVec.ofInt 64 (o : Int))

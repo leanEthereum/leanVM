@@ -22,12 +22,12 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym NativeRustcX64.Sphincs.S
 
 /-- The frame's bytes a block from `m` to `m₁` (literal state `S`) did not write are kept. -/
 def KB (r : Run) (S : SState) (m m₁ : MachineData) : Prop :=
-  ∀ o (bs : List UInt8), o + bs.length ≤ 17304 → Run.noWriteIn S o bs.length = true →
+  ∀ o (bs : List UInt8), o + bs.length ≤ 16936 → Run.noWriteIn S o bs.length = true →
     BytesAt m.dmem (r.off o) bs → BytesAt m₁.dmem (r.off o) bs
 
 /-- The frame's bytes apart from `a .. a + n` are kept from `m₁` to `m₂`. -/
 def KC (r : Run) (m₁ m₂ : MachineData) (a n : Nat) : Prop :=
-  ∀ o (bs : List UInt8), o + bs.length ≤ 17304 → (o + bs.length ≤ a ∨ a + n ≤ o) →
+  ∀ o (bs : List UInt8), o + bs.length ≤ 16936 → (o + bs.length ≤ a ∨ a + n ≤ o) →
     BytesAt m₁.dmem (r.off o) bs → BytesAt m₂.dmem (r.off o) bs
 
 /-- What follows a call returning in `m₂`. -/
@@ -37,7 +37,7 @@ abbrev After (r : Run) (m₁ : MachineData) (a n : Nat) (jn : Nat) (Res : Machin
     Eventually (step1 Host.exe) R ⟨m₂, r.pc jn⟩
 
 theorem kc_of_call {r : Run} [Labels] (hpre : r.Pre) {m₁ m₂ : MachineData} (hc : r.AtCall m₁)
-    {a n N : Nat} (ha : a + n ≤ 17304) (hN : N ≤ wotsLeafStack)
+    {a n N : Nat} (ha : a + n ≤ 16936) (hN : N ≤ wotsLeafStack)
     (hout : SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n N)) : KC r m₁ m₂ a n :=
   fun _ _ ho hd h ↦ r.bytesAt_of_call hpre hc ha hN hout ho hd h
 
@@ -75,7 +75,7 @@ theorem memsetCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : Li
     {m : MachineData} (hF : r.Frame m)
     (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)) k)
     {a n : Nat} (h0 : S'.reg .rdi = some (.ptr 0 a)) (h1 : S'.reg .rsi = some (.lit 0))
-    (h2 : S'.reg .rdx = some (.lit n)) (ha : a + n ≤ 17256) {R : MachineState → Prop}
+    (h2 : S'.reg .rdx = some (.lit n)) (ha : a + n ≤ 16888) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ → KB r S' m m₁ →
       After r m₁ a n jn (fun m₂ ↦ BytesAt m₂.dmem (r.off a) (List.replicate n 0)) R) :
     Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
@@ -92,6 +92,35 @@ theorem memsetCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : Li
   exact h st.data hm₁ hkb m₂ (r.frame_of_call hpre hc₁ hS hsp₂ ha (Nat.zero_le _) hout) hS
     (kc_of_call hpre hc₁ (by omega) (Nat.zero_le _) hout) hB
 
+/-- **`memcpy(a, b, n)`** after a block, the bytes `bs` at `b`. -/
+theorem memcpyCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : List Directive}
+    {jd jn : Nat} (hb : ds.IsInfixAt code jd) (hjn : jd + ds.length = jn)
+    {k : List (Reg64 × Sym)} {S' : SState}
+    (hx : exec ds (fS k) = some (S', .call NativeRustcX64.Common.Memcpy.entryLabel))
+    (hfw : Run.frameWrites S' = true) (hrsp : S'.reg .rsp = some (.ptr 0 (-8)))
+    {m : MachineData} (hF : r.Frame m)
+    (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)) k)
+    {a b n : Nat} (h0 : S'.reg .rdi = some (.ptr 0 a)) (h1 : S'.reg .rsi = some (.ptr 0 b))
+    (h2 : S'.reg .rdx = some (.lit n)) (ha : a + n ≤ 16888) (hbn : b + n ≤ 16936)
+    (hd : a + n ≤ b ∨ b + n ≤ a) {bs : List UInt8} (hl : bs.length = n) {R : MachineState → Prop}
+    (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ → KB r S' m m₁ →
+      BytesAt m₁.dmem (r.off b) bs ∧
+        After r m₁ a n jn (fun m₂ ↦ BytesAt m₂.dmem (r.off a) bs) R) :
+    Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
+  refine call_block r hp hpre hb hjn hx hfw hrsp hF hk trivial fun st hm₁ hpc hc₁ hkb ↦ ?_
+  have r0 := regIs_ptr hm₁ h0
+  have r1 := regIs_ptr hm₁ h1
+  have r2 := rdx_lit hm₁ h2 (by omega)
+  obtain ⟨hbs, hcont⟩ := h st.data hm₁ hkb
+  refine call_then hpc hc.1 (r.memcpy_pre hpre hc₁ r0 r1 r2 (by omega) hbn hd) fun st₂ hpc₂ hsp₂ hQ ↦ ?_
+  obtain ⟨hB, hout, hS⟩ := r.memcpy_out r0 r1 r2 hQ
+  obtain ⟨m₂, pc⟩ := st₂
+  simp only at hpc₂
+  subst hpc₂
+  rw [← hl, bytesOf_of_bytesAt hbs] at hB
+  exact hcont m₂ (r.frame_of_call hpre hc₁ hS hsp₂ ha (Nat.zero_le _) hout) hS
+    (kc_of_call hpre hc₁ (by omega) (Nat.zero_le _) hout) hB
+
 /-- **`Hasher::update(a, b, n)`** after a block, the hasher at `a` having absorbed `x`, the bytes
 `bs` at `b`. -/
 theorem updateCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : List Directive}
@@ -102,7 +131,7 @@ theorem updateCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : Li
     {m : MachineData} (hF : r.Frame m)
     (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)) k)
     {a b n : Nat} (h0 : S'.reg .rdi = some (.ptr 0 a)) (h1 : S'.reg .rsi = some (.ptr 0 b))
-    (h2 : S'.reg .rdx = some (.lit n)) (ha : a + 344 ≤ 17256) (hbn : b + n ≤ 17304)
+    (h2 : S'.reg .rdx = some (.lit n)) (ha : a + 344 ≤ 16888) (hbn : b + n ≤ 16936)
     (hd : a + 344 ≤ b ∨ b + n ≤ a) {x bs : List UInt8} (hl : bs.length = n)
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ → KB r S' m m₁ →
@@ -135,7 +164,7 @@ theorem finalizeCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : 
     {m : MachineData} (hF : r.Frame m)
     (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)) k)
     {o a : Nat} (h0 : S'.reg .rdi = some (.ptr 0 o)) (h1 : S'.reg .rsi = some (.ptr 0 a))
-    (ho : o + 32 ≤ 17256) (ha : a + 344 ≤ 17304) (hd : o + 32 ≤ a ∨ a + 344 ≤ o)
+    (ho : o + 32 ≤ 16888) (ha : a + 344 ≤ 16936) (hd : o + 32 ≤ a ∨ a + 344 ≤ o)
     {x : List UInt8} {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ → KB r S' m m₁ →
       HasherAt r m₁ a x ∧
