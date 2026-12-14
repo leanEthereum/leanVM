@@ -24,7 +24,7 @@ import Mathlib.Data.List.GetD
 # The loads
 
 `BufWin`: a pointer starting a run of words inside a buffer. `vtF_loadsInBuf`: the window's loads
-(`x@10 ..< vtLastAt - 4`) read `fp_w`, the evaluations at the cursor, the table sumcheck's sponge pointer's
+(`x@10 ..< vtLastAt`) read `fp_w`, the evaluations at the cursor, the table sumcheck's sponge pointer's
 cells `8 .. 12`, and the running products and the equality prefix at each table's height.
 
 `vtAB_loads`: on a memory holding `verify_tables`' words (`VtMem`), at the oracle's valuation, every load
@@ -73,7 +73,7 @@ theorem vtF_loadsInBuf (hl : args.length = 17) {bufs : List (E × ℕ)}
     (hcp : BufWin σv bufs (.n (val% «verify_tables» "zc_cprod")) (n + 1))
     (hpe : BufWin σv bufs (.n (val% «verify_tables» "zc_peq")) (n + 1))
     (hsp : BufWin σv bufs (.n vtSp) 13) :
-    LoadsInBuf σv bufs ((vtPre.drop vtFLo).take ((vtLastAt - 4) - vtFLo)) := by
+    LoadsInBuf σv bufs ((vtPre.drop vtFLo).take (vtLastAt - vtFLo)) := by
   intro d p off hs
   rw [stmtsEqb_sound vtF_split] at hs
   rcases List.mem_append.mp hs with hs | hs
@@ -284,7 +284,7 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     · exact ⟨_, ownBuf 1 (by norm_num), by rw [e54], le_rfl⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (mU _ mOut2) 13 (by rw [cellsList_length])
       exact ⟨q', h1, by rw [h2, e1606], h3⟩
-  -- statements `x@10 ..< vtLastAt - 4`
+  -- statements `x@10 ..< vtLastAt`
   obtain ⟨-, skb, -⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP hw
   have hkbt : ∀ t < 6, σh (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := by
     intro t ht
@@ -332,11 +332,11 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   -- the body
   have hall := forall_slice_join (a := 0) (l1 := 743) (P := P) P1
     (forall_slice_join (l1 := 1644) (ofBuf LB) (forall_slice_join (l1 := vtZHi - vtZLo) (ofBuf LZ)
-      (forall_slice_join (l1 := (vtLastAt - 4) - vtFLo) (ofBuf LW) (ofBuf LT))))
+      (forall_slice_join (l1 := vtLastAt - vtFLo) (ofBuf LW) (ofBuf LT))))
   have hlen := vtPre_length_le
   intro q hq
   obtain ⟨s, hsP, e⟩ := List.mem_filterMap.mp hq
-  have hs' : s ∈ (vtPre.drop 0).take (743 + (1644 + ((vtZHi - vtZLo) + (((vtLastAt - 4) - vtFLo) +
+  have hs' : s ∈ (vtPre.drop 0).take (743 + (1644 + ((vtZHi - vtZLo) + ((vtLastAt - vtFLo) +
       (vtZtHi - vtZtLo))))) := by
     rw [List.drop_zero, List.take_of_length_le (by simp only [vtZtHi, vtZtLo, vtZHi, vtZLo, vtFLo, vtLastAt] at hlen ⊢; omega)]
     exact hsP

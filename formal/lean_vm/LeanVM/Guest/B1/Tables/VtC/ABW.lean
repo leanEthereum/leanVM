@@ -156,10 +156,10 @@ theorem vtAB_cur5 (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   exact (readsAt_append.mp M.cur).2
 
 set_option maxRecDepth 10000 in
-/-- **Statements `x@10 ..< vtLastAt - 4`**, the window's facts and the evaluations it reads. -/
+/-- **Statements `x@10 ..< vtLastAt`**, the window's facts and the evaluations it reads. -/
 theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S₀ = capOf H.S)
     (M : VtMem H B cert fs S₀ fp fps rd) :
-    (∀ s ∈ (vtPre.drop (pos% «verify_tables» "x@10")).take ((vtLastAt - 4) - pos% «verify_tables» "x@10"),
+    (∀ s ∈ (vtPre.drop (pos% «verify_tables» "x@10")).take (vtLastAt - pos% «verify_tables» "x@10"),
         VSH (coreProgram.Rel rd) rd σh s) ∧ VtF rd σh ∧ vtEvs σh = H.sentW := by
   have hl : (H.args B).length = 17 := rfl
   have hr := hs.hr
@@ -281,7 +281,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have hz := vt_padRunS hS (by decide)
   have hc := vt_cap_capOf hF (stateAt_of_readsAt (vtAB_spRun h hs hn hS₀ M)).ptrOf
   have hst := vtAB_stTop hs hn h hS₀ M
-  have hK : VtHS (vtLastAt - 4) vtPiHi rd σh := VtHS.of_vsh (vt_blockR hl (vtLastAt - 4) (vtPiHi - (vtLastAt - 4))
+  have hK : VtHS vtLastAt vtPiHi rd σh := VtHS.of_vsh (vt_blockR hl vtLastAt (vtPiHi - vtLastAt)
     [.atom (.keccak ([.n 5992, .n 5994, .n 6002, .n 6004, .n 7723, .n 7724, .n 7725, .n 7726, .n 5981, .n 5982,
       .n 5983, .n 5984, .n 5985] ++ zeroSlots 1197) (vRun 7727 13) fsFlags)] (by decide +kernel) fun s hs _ ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
