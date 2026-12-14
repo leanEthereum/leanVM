@@ -97,38 +97,46 @@ inductive DerefMode
   | fp
   deriving DecidableEq
 
+/-- The bytes of a value: an output's first `20`. -/
+def keccakValueBytes : Nat := 20
+
+/-- The cells a placed write at byte `2c` writes, those holding its bytes `2c` to `2c + 19`: two,
+three when `2c = 14`. -/
+def placedCells (c : Fin 8) : Nat := (2 * c.val + keccakValueBytes + 15) / 16
+
 /-- A `KECCAK`'s flags, the bits of its flag word (`keccakFlagWord`), each one bit but `place`, one
 of eight bits or none. The program fixes them, never the prover.
 
 * `odd`: the message cells are read in the odd layout (`cellLanes`).
 * `outOdd`: the output's rate is written in the odd layout.
-* `outTwo`, `outAll`: the output's first two cells are written, or all thirteen; without either,
-  its first cell.
-* `val`: the input's bytes `40` to `57` are the value in the slot at `[o_x₀]`, its bytes `58` to
-  `75` the value in the slot at `[o_x₁]` (`keccakInput`).
-* `place`: `some c`, a placed write at byte `2c`: the output's first `18` bytes are bytes `2c` to
-  `2c + 17` of the two cells `[o_out]`, `[g · o_out]`, whose other bytes the step leaves to memory
-  (`placedBytes`). -/
+* `val`: the input's bytes `42` to `61` are the value in the slot at `[o_x₀]`, its bytes `62` to
+  `81` the value in the slot at `[o_x₁]` (`keccakInput`).
+* the write mode, exactly one: `state`, the output's thirteen cells are written; `two`, its first
+  two; `place = some c`, a placed write at byte `2c`: the output's first `20` bytes are bytes `2c`
+  to `2c + 19` of the `placedCells c` cells from `[o_out]`, whose other bytes the step leaves to
+  memory (`placedBytes`). -/
 structure KeccakFlagBits where
   odd : Bool := false
   outOdd : Bool := false
-  outTwo : Bool := false
-  outAll : Bool := false
   val : Bool := false
+  state : Bool := false
+  two : Bool := false
   place : Option (Fin 8) := none
   deriving DecidableEq
 
-/-- The flag combinations the instruction set has: not both `outTwo` and `outAll`; a placed write
-only with `outTwo` and not `outOdd`; `val` only without `odd`. -/
+/-- The flag combinations the instruction set has: exactly one write mode among `state`, `two` and
+a placed write; `outOdd` only with `state`; `val` only without `odd`. -/
 def KeccakFlagBits.valid (f : KeccakFlagBits) : Bool :=
-  !(f.outTwo && f.outAll) &&
-    (f.place.isNone || (f.outTwo && !f.outOdd)) &&
-    (!f.val || !f.odd)
+  f.state.toNat + f.two.toNat + f.place.isSome.toNat == 1 &&
+    (!f.outOdd || f.state) &&
+    !(f.val && f.odd)
 
-/-- The number of output cells a step writes: thirteen under `outAll`, two under `outTwo` (a placed
-write's two cells too), else one. -/
+/-- The number of output cells a step writes: thirteen under `state`, two under `two`, a placed
+write's `placedCells`. -/
 def KeccakFlagBits.written (f : KeccakFlagBits) : Nat :=
-  if f.outAll then 13 else if f.outTwo then 2 else 1
+  match f.place with
+  | some c => placedCells c
+  | none => if f.state then 13 else 2
 
 /-- A `KECCAK`'s flags: a valid combination (`KeccakFlagBits.valid`). -/
 structure KeccakFlags extends KeccakFlagBits where
@@ -189,9 +197,9 @@ cell it reads or writes has limb `2` zero.
 * odd layout: cell `0` holds `(·, 0)`, cell `1 ≤ c ≤ 8` holds `(2c − 1, 2c)`;
 * both: cell `9 ≤ c < 13` holds `(2c − 1, 2c)`.
 
-A limb `·` holds no lane: it is ignored when read and zero when written. A value is `18` bytes; a
-value slot holds one at its bytes `0` to `17` and zero at its bytes `18` to `31`, an output's value
-is its first `18` bytes (`outputValue`). -/
+A limb `·` holds no lane: it is ignored when read and zero when written. A value is `20` bytes
+(`keccakValueBytes`); a value slot holds one at its bytes `0` to `19` and zero at its bytes `20`
+to `31`, an output's value is its first `20` bytes (`outputValue`). -/
 
 /-- The lanes cell `c` holds in limbs `0` and `1`, in the layout `odd`; `none` marks a limb that
 holds no lane. -/
@@ -220,10 +228,11 @@ def cellsOfState (s : KeccakState) (odd : Bool) (c : Fin 13) : E :=
     | none => 0
   E.ofLimbs (limb (cellLanes odd c).1) (limb (cellLanes odd c).2) 0
 
-/-- The value an output carries: its first `18` bytes, lanes `0` and `1` and lane `2`'s low `16`
+/-- The value an output carries: its first `20` bytes, lanes `0` and `1` and lane `2`'s low `32`
 bits. -/
 def outputValue (output : KeccakState) : List UInt8 :=
-  ((List.range 3).flatMap fun l ↦ Protocol.KeccakHash.wordBytes (Keccak.lane output l)).take 18
+  ((List.range 3).flatMap fun l ↦ Protocol.KeccakHash.wordBytes (Keccak.lane output l)).take
+    keccakValueBytes
 
 /-- The offset of cell `c`: `o_m₀, …, o_m₃`, then `g^k · o_tail` for the message cell
 `4 + k`, then `o_b8`, then `g^k · o_cap` for the capacity cell `9 + k`, then `g^k · o_x₀` for the
@@ -245,31 +254,34 @@ def readCells (read : K → Option E) (fp : K) (offset : Fin 17 → K) : Option 
     pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ 0)
 
 /-- **A `KECCAK`'s input state** with the flags `f`, from its seventeen cells `cells`: the state the
-thirteen state cells hold in the layout `odd`; under `val` its bytes `40` to `57` the value in the
-slot of cells `13` and `14`, its bytes `58` to `75` the value in the slot of cells `15` and `16`,
-that is lanes `5`, `6`, `7` and `8` and lane `9`'s low `32` bits. `none` if a cell's limb `2` is
-not zero, if, under `val`, the state cells' bits there or a slot's bytes `18` to `31` are not zero,
-or, without `val`, a slot cell is not zero. -/
+thirteen state cells hold in the layout `odd`; under `val` its bytes `42` to `61` the value in the
+slot of cells `13` and `14`, its bytes `62` to `81` the value in the slot of cells `15` and `16`,
+that is lane `5`'s bytes `2` to `7`, lanes `6` to `9` and lane `10`'s bytes `0` and `1`. `none` if
+a cell's limb `2` is not zero, if, under `val`, the state cells' bytes there or a slot's bytes `20`
+to `31` are not zero, or, without `val`, a slot cell is not zero. -/
 def keccakInput (f : KeccakFlags) (cells : Fin 17 → E) : Option KeccakState := do
   guard (∀ c : Fin 17, (cells c).limb 2 = 0)
   let s := stateOfCells (fun c ↦ cells (c.castLE (by decide))) f.odd
   let slot (k : Fin 4) : E := cells (Fin.natAdd 13 k)
   if f.val then
     let lane := Keccak.lane s
-    let w (k : Fin 4) (i : Fin 3) : UInt64 := ((slot k).limb i).lane
-    guard (lane 5 = 0 ∧ lane 6 = 0 ∧ lane 7 = 0 ∧ lane 8 = 0 ∧ lane 9 &&& 0xFFFFFFFF = 0)
-    guard (w 1 0 >>> 16 = 0 ∧ w 1 1 = 0 ∧ w 3 0 >>> 16 = 0 ∧ w 3 1 = 0)
-    pure (((((s.set 5 (w 0 0)).set 6 (w 0 1)).set 7 (w 1 0 ||| w 2 0 <<< 16)).set 8
-      (w 2 0 >>> 48 ||| w 2 1 <<< 16)).set 9 (lane 9 ||| w 2 1 >>> 48 ||| w 3 0 <<< 16))
+    let w (k : Fin 4) (i : Fin 2) : UInt64 := ((slot k).limb i.castSucc).lane
+    guard (lane 5 >>> 16 = 0 ∧ lane 6 = 0 ∧ lane 7 = 0 ∧ lane 8 = 0 ∧ lane 9 = 0 ∧
+      lane 10 &&& 0xFFFF = 0)
+    guard (w 1 0 >>> 32 = 0 ∧ w 1 1 = 0 ∧ w 3 0 >>> 32 = 0 ∧ w 3 1 = 0)
+    pure ((((((s.set 5 (lane 5 ||| w 0 0 <<< 16)).set 6 (w 0 0 >>> 48 ||| w 0 1 <<< 16)).set 7
+      (w 0 1 >>> 48 ||| w 1 0 <<< 16 ||| w 2 0 <<< 48)).set 8
+      (w 2 0 >>> 16 ||| w 2 1 <<< 48)).set 9 (w 2 1 >>> 16 ||| w 3 0 <<< 48)).set 10
+      (lane 10 ||| w 3 0 >>> 16))
   else
     guard (∀ k : Fin 4, slot k = 0)
     pure s
 
-/-- The bytes `2c` to `2c + 17` of the `32` bytes of two cells' limbs `0` and `1`, the first's
+/-- The bytes `2c` to `2c + 19` of the bytes of the cells' limbs `0` and `1`, the first cell's
 first: where a placed write at byte `2c` puts an output's value. -/
-def placedBytes (c : Fin 8) (a b : E) : List UInt8 :=
-  ((K.toBytes (a.limb 0) ++ K.toBytes (a.limb 1) ++ K.toBytes (b.limb 0) ++
-    K.toBytes (b.limb 1)).drop (2 * c.val)).take 18
+def placedBytes (c : Fin 8) (cells : List E) : List UInt8 :=
+  ((cells.flatMap fun x ↦ K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)).drop (2 * c.val)).take
+    keccakValueBytes
 
 /-! ## One step -/
 
@@ -337,9 +349,8 @@ def executeWith (read : K → Option E) (registers : Registers K) :
     let output := keccakF1600 input
     match f.place with
     | some c =>
-      let a ← read (registers.fp * oout)
-      let b ← read (registers.fp * (g * oout))
-      guard (a.limb 2 = 0 ∧ b.limb 2 = 0 ∧ placedBytes c a b = outputValue output)
+      let written ← (List.range (placedCells c)).mapM fun k ↦ read (registers.fp * (g ^ k * oout))
+      guard ((∀ x ∈ written, x.limb 2 = 0) ∧ placedBytes c written = outputValue output)
     | none =>
       guard (∀ c : Fin 13, c.val < f.written →
         read (registers.fp * (g ^ c.val * oout)) = some (cellsOfState output f.outOdd c))
@@ -435,11 +446,11 @@ def derefFlags : DerefMode → K × K
   | .pc => (1, 0)
   | .fp => (0, 1)
 
-/-- `KECCAK`'s flag word: bit `0` `odd`, `1` `outOdd`, `2` `outTwo`, `3` `outAll`, `4` `val`,
-`5 + c` under `place = some c`. -/
+/-- `KECCAK`'s flag word: bit `0` `odd`, `1` `outOdd`, `2` `val`, `3` `state`, `4` `two`, `5 + c`
+under `place = some c`. -/
 def keccakFlagWord (f : KeccakFlags) : K :=
-  K.ofBits (f.odd.toNat + 2 * f.outOdd.toNat + 4 * f.outTwo.toNat + 8 * f.outAll.toNat +
-    16 * f.val.toNat + (f.place.map fun c ↦ 2 ^ (5 + c.val)).getD 0)
+  K.ofBits (f.odd.toNat + 2 * f.outOdd.toNat + 4 * f.val.toNat + 8 * f.state.toNat +
+    16 * f.two.toNat + (f.place.map fun c ↦ 2 ^ (5 + c.val)).getD 0)
 
 /-- The bus entry of an instruction, `(opcode, op₁, …, op₁₂)`: slots 3 to 15 of specification
 §8.1, the thirteen public columns: offsets as g-powers, a `SET` immediate as its three limbs, the

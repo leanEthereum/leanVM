@@ -69,22 +69,18 @@ structure NodeStatement where
 Each digest is Keccak-256 of its preimage; the preimages are also the inputs of the candidate
 collisions (`collisionCandidates`, below). -/
 
-/-- **A claim as the `80` bytes its list hashes**, from its key's `P` and root (`18` bytes each)
-and its message `m` (`36`): the root's bytes `12` and `13`, `P`, the root's first `12` bytes,
-`m`'s first `32` bytes from byte `s` then up to byte `s`, `m`'s last `4`, the root's last `4`,
-then eight zero bytes. -/
-def claimBytes (P root : List UInt8) (s : Nat) (message : HashSig.Message) : List UInt8 :=
-  let m := message.bytes.toList
-  (root.drop 12).take 2 ++ P ++ root.take 12 ++ (m.take 32).drop s ++ m.take s ++ m.drop 32 ++
-    root.drop 14 ++ List.replicate 8 0
+/-- **A claim as the `80` bytes its list hashes**: its key's root and `P` (`20` bytes each), then
+its message (`40`). -/
+def claimBytes (root P : List UInt8) (message : HashSig.Message) : List UInt8 :=
+  root ++ P ++ message.bytes.toList
 
-/-- A leanXMSS claim's bytes, its key `root ‖ P`: its message split at byte `30`. -/
+/-- A leanXMSS claim's bytes, its key `root ‖ P`. -/
 def LeanXmssClaim.bytes (claim : LeanXmssClaim) : List UInt8 :=
-  claimBytes (claim.1.bytes.toList.drop 18) (claim.1.bytes.toList.take 18) 30 claim.2
+  claimBytes (claim.1.bytes.toList.take 20) (claim.1.bytes.toList.drop 20) claim.2
 
-/-- A leanSPHINCS claim's bytes, its key `P ‖ root`: its message split at byte `32`. -/
+/-- A leanSPHINCS claim's bytes, its key `P ‖ root`. -/
 def LeanSphincsClaim.bytes (claim : LeanSphincsClaim) : List UInt8 :=
-  claimBytes (claim.1.bytes.toList.take 18) (claim.1.bytes.toList.drop 18) 32 claim.2
+  claimBytes (claim.1.bytes.toList.drop 20) (claim.1.bytes.toList.take 20) claim.2
 
 def claimListPreimage {Claim : Type} (claimBytes : Claim → List UInt8) (claims : List Claim) :
     List UInt8 :=
