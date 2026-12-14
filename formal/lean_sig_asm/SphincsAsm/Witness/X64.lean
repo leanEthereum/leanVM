@@ -12,6 +12,11 @@ public import SphincsAsm.Witness.Mem
 `hypotheses_hold_together` shows that on this one host the hypotheses of `VerifyCorrect`,
 `WrapperBoolCorrect`, `WrapperCheckedInvalid` and `WrapperCheckedValidCorrect` (with their `Placed`
 hypotheses) all hold for concrete entry states, so none of these theorems is vacuous there.
+
+The layout comes from one build of `liblean_pq_native.so`. Absolute addresses (the code, the tables,
+the GOT slots) vary with the build (the paths and the crate hashes it embeds); the relative layout
+the proofs need is what `lay_structuralOk` checks, so another build needs another `lay` but the
+same proofs.
 -/
 
 public section
@@ -191,6 +196,8 @@ private def dm : DataMem := storeBytes d8 (0x99b2c8 : BitVec 64) (Int.toBytes 8 
 
 /-- Entry state of `sphincs_verify` and `sphincs_verify_bool`. -/
 private def sv : MachineData := { regs := { rsp := rsp, rdi := pk, rsi := msg, rdx := sig }, dmem := dm }
+/-- Entry state of `sphincs_verify_checked` with rejected arguments (every argument register zero). -/
+private def si : MachineData := { regs := { rsp := rsp }, dmem := dm }
 /-- Entry state of `sphincs_verify_checked` with valid arguments. -/
 private def sc : MachineData :=
   { regs := { rsp := rsp, rdi := pk, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 6772 }, dmem := dm }
@@ -349,7 +356,8 @@ private theorem gotWrapper (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = 
 /-- **The hypotheses of the x86-64 theorems hold together on a host from a linked ELF.** On `host`,
 built by `mkX64Host` from the layout of a linked `liblean_pq_native.so`, the nine core functions and
 both wrappers are placed, and concrete entry states meet every hypothesis of `VerifyCorrect`, of
-`WrapperBoolCorrect` and of `WrapperCheckedValidCorrect` (the last on valid arguments). -/
+`WrapperBoolCorrect`, of `WrapperCheckedValidCorrect` (on valid arguments) and of
+`WrapperCheckedInvalid` (on rejected arguments). -/
 theorem hypotheses_hold_together :
     ∃ (kV kMc kMs kK kU kF kH kW kT kB kC : Nat),
       Placed Sphincs.SphincsVerify.code kV ∧ Placed Common.Memcpy.code kMc ∧
@@ -360,7 +368,7 @@ theorem hypotheses_hold_together :
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData) (r : Int64),
         StackOk s sphincsStackSize ∧
-        BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧ s.df = false ∧
+        BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧
         ReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s (sphincsStackSize + retAddrSize) ∧
         ReadOnlyBuf s.dmem (reg s .rdi) pkBytes.toList s (sphincsStackSize + retAddrSize) ∧
         ReadOnlyBuf s.dmem (reg s .rsi) msgBytes.toList s (sphincsStackSize + retAddrSize) ∧
@@ -369,7 +377,7 @@ theorem hypotheses_hold_together :
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData) (r : Int64),
         StackOk s wrapperStackSize ∧
-        BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧ s.df = false ∧
+        BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧
         WrapperReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s ∧
         WrapperReadOnlyBuf s.dmem (reg s .rdi) pkBytes.toList s ∧
         WrapperReadOnlyBuf s.dmem (reg s .rsi) msgBytes.toList s ∧
@@ -380,12 +388,17 @@ theorem hypotheses_hold_together :
         Native.SphincsVerifier.checkedErrorCode (reg s .rdi) (reg s .rsi)
           (reg s .rdx) (reg s .rcx) (reg s .r8) (reg s .r9) = none ∧
         StackOk s wrapperStackSize ∧
-        BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧ s.df = false ∧
+        BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧
         WrapperReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s ∧
         WrapperReadOnlyBuf s.dmem (reg s .rdi) pkBytes.toList s ∧
         WrapperReadOnlyBuf s.dmem (reg s .rdx) msgBytes.toList s ∧
         WrapperReadOnlyBuf s.dmem (reg s .r8) sigBytes.toList s ∧
-        GotAt s wrapperStackSize [] ["sphincs_verify", "memcpy", "memset"]) := by
+        GotAt s wrapperStackSize [] ["sphincs_verify", "memcpy", "memset"]) ∧
+      (∃ (s : MachineData) (r : Int64) (errCode : Nat),
+        (rspOf s).toNat + 8 ≤ 2 ^ 64 ∧
+        BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧
+        Native.SphincsVerifier.checkedErrorCode (reg s .rdi) (reg s .rsi)
+          (reg s .rdx) (reg s .rcx) (reg s .r8) (reg s .r9) = some errCode) := by
   obtain ⟨_, hV⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 0 (by decide)
   obtain ⟨_, hMc⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 1 (by decide)
   obtain ⟨_, hMs⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 2 (by decide)
@@ -412,19 +425,20 @@ theorem hypotheses_hold_together :
   have hpk' := fun s hd hr n hn => ro s hd hr n hn _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)
   have hmsg' := fun s hd hr n hn => ro s hd hr n hn _ _ hmsgB (by rw [hmsgL]; decide) (by rw [hmsgL]; decide)
   have hsig' := fun s hd hr n hn => ro s hd hr n hn _ _ hsigB (by rw [hsigL]; decide) (by rw [hsigL]; decide)
-  refine ⟨_, _, _, _, _, _, _, _, _, _, _, hV, hMc, hMs, hK, hU, hF, hH, hWl, hT, hB, hC, ?_, ?_, ?_⟩
-  · exact ⟨pkV, msgV, sigV, sv, ret, stackOk sv rfl rfl _ (by decide), hretB, rfl,
+  refine ⟨_, _, _, _, _, _, _, _, _, _, _, hV, hMc, hMs, hK, hU, hF, hH, hWl, hT, hB, hC, ?_, ?_, ?_, ?_⟩
+  · exact ⟨pkV, msgV, sigV, sv, ret, stackOk sv rfl rfl _ (by decide), hretB,
       hrc' sv rfl rfl _ (by decide),
       hpk' sv rfl rfl _ (by decide), hmsg' sv rfl rfl _ (by decide), hsig' sv rfl rfl _ (by decide),
       gotCore sv rfl rfl⟩
-  · exact ⟨pkV, msgV, sigV, sv, ret, stackOk sv rfl rfl _ le_rfl, hretB, rfl,
+  · exact ⟨pkV, msgV, sigV, sv, ret, stackOk sv rfl rfl _ le_rfl, hretB,
       hrc' sv rfl rfl _ le_rfl,
       hpk' sv rfl rfl _ le_rfl, hmsg' sv rfl rfl _ le_rfl, hsig' sv rfl rfl _ le_rfl,
       gotWrapper sv rfl rfl⟩
-  · exact ⟨pkV, msgV, sigV, sc, ret, by decide, stackOk sc rfl rfl _ le_rfl, hretB, rfl,
+  · exact ⟨pkV, msgV, sigV, sc, ret, by decide, stackOk sc rfl rfl _ le_rfl, hretB,
       hrc' sc rfl rfl _ le_rfl,
       hpk' sc rfl rfl _ le_rfl, hmsg' sc rfl rfl _ le_rfl, hsig' sc rfl rfl _ le_rfl,
       gotWrapper sc rfl rfl⟩
+  · exact ⟨si, ret, 3, by decide, hretB, by decide⟩
 
 end SphincsAsm.Witness.X64
 

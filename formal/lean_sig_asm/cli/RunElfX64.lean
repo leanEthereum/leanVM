@@ -506,9 +506,6 @@ def run (layoutPath snapPath : String) (tracePath? : Option String)
   ]
   let allowedWrite : List (UInt64 × Nat) := [(stkLowU64, sphincsStackSize)]
 
-  if dfOfU64 entryFlagsU64 then
-    IO.eprintln "the entry direction flag is set: `sphincs_verify` is proved from a clear flag"
-    return 1
   let initDmem := dmem
   let entryPc := labels.label Sphincs.SphincsVerify.entryLabel
   let mut state : MachineState := ⟨{
