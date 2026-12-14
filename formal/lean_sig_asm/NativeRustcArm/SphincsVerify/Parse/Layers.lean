@@ -7,10 +7,12 @@ public meta import NativeRustcArm.Code.Sphincs.SphincsVerify.Part2
 public meta import NativeRustcArm.SphincsVerify.Parse.Stage
 
 /-!
-# The parse's layers: `b5` to `b26`
+# The parse's layers: `b5` to `b17`
 
-After the openings' loop the parse zeroes the paths' scratch (`b5`) and, for each layer, copies its
-chain values from the raw signature to `13520` and moves them through a chain of `memcpy`s.
+After the openings' loop the parse zeroes the paths' scratch (`b5`) and, for each of the first two
+layers, copies its chain values and its counter from the raw signature to `120` and `64` (`56` for
+layer 1), its path nodes to `6920` (`7020`), and moves the chain values through a chain of
+`memcpy`s: to `12064` for layer 0, to `11264` for layer 1.
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof
@@ -25,319 +27,306 @@ open NativeRustcArm.Sphincs.SphincsVerify
 
 variable (r : Run)
 
-theorem B0_of_open [Labels] {m : MachineData} (h : r.OpenMem 16 m.dmem) : Facts r m (B0 r) := by
+theorem B0_of_open [Labels] {m : MachineData} (h : r.OpenMem 17 m.dmem) : Facts r m (B0 r) := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   exact Facts.cons r h1 (Facts.cons r h2 (Facts.cons r h3 (Facts.cons r h4 (Facts.nil r m))))
 
-/-- The registers after the openings' loop that the layers read. -/
+/-- The registers after the openings' loop. -/
 def kn5 : List (XReg × Kind) :=
-  [(.X19, .f 288), (.X20, .s 0), (.X23, .f 13520), (.X24, .f 9632), (.X25, .f 6464)]
-
-/-- The pointer words `b5` spills. -/
-def sd5 : List (Nat × Nat) :=
-  [(184, 6446), (176, 6428), (168, 6410), (160, 6374), (152, 6356), (144, 6338), (136, 6302),
-    (128, 6284), (120, 6266), (112, 6230), (104, 6212)]
-
-/-- The pointer words `b6` spills. -/
-def sd6 : List (Nat × Nat) :=
-  [(240, 13772), (232, 13898), (224, 13970), (216, 14042), (208, 14114), (200, 14060), (40, 13844),
-    (32, 13916), (24, 13988), (16, 14132), (8, 14078)]
+  [(.X19, .f 120), (.X20, .s 0), (.X21, .s 3860), (.X22, .f 7520), (.X23, .n 3960),
+    (.X24, .f 16064)]
 
 /-- The registers `b6` sets. -/
 def kn6 : List (XReg × Kind) :=
-  [(.X19, .f 13790), (.X20, .s 0), (.X21, .f 12872), (.X22, .f 13826), (.X23, .f 13520),
-    (.X24, .f 14150), (.X25, .f 6464), (.X26, .f 13862), (.X27, .f 13934), (.X28, .f 14006)]
+  [(.X19, .f 120), (.X20, .s 0), (.X21, .s 3860), (.X22, .f 120), (.X23, .n 3960),
+    (.X24, .f 16064)]
 
 /-- The registers after `b7`. -/
 def kn7 : List (XReg × Kind) :=
-  [(.X19, .f 13790), (.X20, .s 0), (.X21, .f 12872), (.X22, .f 13826), (.X23, .f 13520),
-    (.X24, .f 14150), (.X25, .f 5960), (.X26, .f 13862), (.X27, .f 13934), (.X28, .f 14006)]
+  [(.X19, .f 120), (.X20, .s 0), (.X21, .f 6920), (.X22, .f 120), (.X23, .f 14464),
+    (.X24, .f 16064)]
 
-
-/-- The pointer words `b12` spills. -/
-def sd12 : List (Nat × Nat) :=
-  [(88, 13826), (80, 14150), (72, 13862), (64, 13934), (56, 14006), (48, 13790)]
+/-- The pointer word `b12` spills. -/
+def sd12 : List (Nat × Nat) := [(40, 900)]
 
 /-- The registers after `b12`. -/
 def kn12 : List (XReg × Kind) :=
-  [(.X19, .f 14132), (.X20, .s 0), (.X21, .f 12872), (.X22, .f 13844), (.X23, .f 13520),
-    (.X24, .f 14150), (.X25, .f 5960), (.X26, .f 13916), (.X27, .f 13988), (.X28, .f 14078)]
+  [(.X19, .f 120), (.X20, .s 0), (.X21, .f 6920), (.X22, .f 120), (.X23, .f 14464),
+    (.X24, .f 16064), (.X25, .f 740), (.X26, .f 860), (.X27, .f 820), (.X28, .f 780)]
 
-/-- Layer 0 done: its chain values at `9632`, its path nodes, its counter, the base. -/
-def LL0 (r : Run) : List Fact := ch0 r 9632 :: pa0 r :: ctr0 r :: B0 r
+/-- Layer 0 done: its chain values at `12064`, its path nodes, its counter, the base. -/
+def LL0 (r : Run) : List Fact := ch0 r 12064 :: pa0 r :: ctr0 r :: B0 r
 
 end
 
 set_option Elab.async false
 
 sym_block run_s5 := exec b5 (stageS kn5 [])
-sym_block run_s6 := exec b6 (stageS kn5 sd5)
-sym_block run_s7 := exec b7 (stageS kn6 (sd6 ++ sd5))
-sym_block run_s8 := exec b8 (stageS kn7 (sd6 ++ sd5))
-sym_block run_s9 := exec b9 (stageS kn7 (sd6 ++ sd5))
-sym_block run_s10 := exec b10 (stageS kn7 (sd6 ++ sd5))
-sym_block run_s11 := exec b11 (stageS kn7 (sd6 ++ sd5))
-sym_block run_s12 := exec b12 (stageS kn7 (sd6 ++ sd5))
-sym_block run_s13 := exec b13 (stageS kn12 (sd12 ++ (sd6 ++ sd5)))
-sym_block run_s14 := exec b14 (stageS kn12 (sd12 ++ (sd6 ++ sd5)))
-sym_block run_s15 := exec b15 (stageS kn12 (sd12 ++ (sd6 ++ sd5)))
-sym_block run_s16 := exec b16 (stageS kn12 (sd12 ++ (sd6 ++ sd5)))
-sym_block run_s17 := exec b17 (stageS kn12 (sd12 ++ (sd6 ++ sd5)))
+sym_block run_s6 := exec b6 (stageS kn5 [])
+sym_block run_s7 := exec b7 (stageS kn6 [])
+sym_block run_s8 := exec b8 (stageS kn7 [])
+sym_block run_s9 := exec b9 (stageS kn7 [])
+sym_block run_s10 := exec b10 (stageS kn7 [])
+sym_block run_s11 := exec b11 (stageS kn7 [])
+sym_block run_s12 := exec b12 (stageS kn7 [])
+sym_block run_s13 := exec b13 (stageS kn12 sd12)
+sym_block run_s14 := exec b14 (stageS kn12 sd12)
+sym_block run_s15 := exec b15 (stageS kn12 sd12)
+sym_block run_s16 := exec b16 (stageS kn12 sd12)
+sym_block run_s17 := exec b17 (stageS kn12 sd12)
 
 public section
 
 variable (r : Run) [NativeRustcArm.Host]
 
-/-- **`b5`**: the paths' scratch zeroed, the pointer words spilled. -/
+/-- **`b5`**: the paths' scratch `7020 .. 7520` zeroed. -/
 theorem l5 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : r.AtOpen 16 m) :
+    (h : r.AtOpen 17 m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
-      st.pc = r.pc b6Offset ∧ PS r sd5 (B0 r) kn5 [] st.data) ⟨m, r.pc b5Offset⟩ := by
-  obtain ⟨hF, hOM, h19, h20, h21, h22, h23, h24, h25⟩ := h
+      st.pc = r.pc b6Offset ∧ PS r [] (B0 r) kn5 [] st.data) ⟨m, r.pc b5Offset⟩ := by
+  obtain ⟨hF, hOM, h19, h20, h21, h22, h23, h24⟩ := h
   have hP : PS r [] (B0 r) kn5 [] m := by
     refine ⟨hF, Facts.nil r m, B0_of_open r hOM, ?_, fun _ h ↦ by simp at h⟩
     intro p hp
     simp only [kn5, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
     · exact h19
     · show Run.RegIs m .X20 (r.sigPtr + BitVec.ofNat 64 0)
       rw [add_ofNat_zero]
       exact h20
+    · exact h21
+    · exact h22
     · exact h23
     · exact h24
-    · exact h25
   refine sset r hp hpre hc b5_in_code b5_next run_s5 (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (a := 6050) (n := 414) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) hP ?_
+    (a := 7020) (n := 500) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) hP ?_
   intro m₁ m₂ hm₁ hF₁ hF₂ hS hB hout
   obtain ⟨-, hSp, hL, hK, hC⟩ := hP
   have hwf := r.envG_wf hpre hF (r.sig_mapped hpre hF).1 (r.sig_mapped hpre hF).2 (r.pre_sig hpre).2.2
-  refine .done _ ⟨rfl, hF₂, ?_, ?_, KR.after r hm₁ hS (by decide +kernel), fun _ h ↦ by simp at h⟩
-  · exact Facts.of_range r hpre (by fdec [spillFacts, sd5]) (a := 6050) (n := 414) (by omega)
-      (by fdec [spillFacts, sd5]) hout (spillOfHolds r hm₁ (by decide +kernel) (by decide +kernel))
-  · exact Facts.thru r hpre hm₁ hwf (frameWrites_all0 (by decide +kernel)) (by fdec [B0])
-      (by fdec [B0]) (a := 6050) (n := 414) (by omega) (by fdec [B0]) hout hL
+  refine .done _ ⟨rfl, hF₂, Facts.nil r m₂, ?_, KR.after r hm₁ hS (by decide +kernel), fun _ h ↦ by simp at h⟩
+  exact Facts.thru r hpre hm₁ hwf (frameWrites_all0 (by decide +kernel)) (by fdec [B0])
+    (by fdec [B0]) (a := 7020) (n := 500) (by omega) (by fdec [B0]) hout hL
 
-
-
-/-- **`b6`**: layer 0's counter and chain values from the raw signature, the pointer words spilled,
-the chain values moved to `12872`. -/
+/-- **`b6`**: layer 0's counter and chain values from the raw signature to `64` and `120`, the
+chain values moved to `16064`. -/
 theorem l6 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : PS r sd5 (B0 r) kn5 [] m) :
+    (h : PS r [] (B0 r) kn5 [] m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
-      st.pc = r.pc b7Offset ∧ PS r (sd6 ++ sd5) (ch0 r 12872 :: ctr0 r :: B0 r) kn6 [] st.data)
+      st.pc = r.pc b7Offset ∧ PS r [] (ch0 r 16064 :: ctr0 r :: B0 r) kn6 [] st.data)
       ⟨m, r.pc b6Offset⟩ := by
   have hP := h
   obtain ⟨hF, hSp, hL, hK, hC⟩ := h
   refine scall r hp hpre hc b6_in_code b6_next run_s6 (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (a := 12872) (b := 13520) (n := 648) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega)
+    (a := 16064) (b := 120) (n := 800) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega)
     (by omega) hP ?_
   intro m₁ m₂ hm₁ hF₁ hF₂ hS hB hout
   have hwf := r.envG_wf hpre hF (r.sig_mapped hpre hF).1 (r.sig_mapped hpre hF).2 (r.pre_sig hpre).2.2
-  have hctr := sigCopy r hpre hF hm₁ (o := 100) (s := 3186) (n := 4) (by omega) (by omega) (by decide +kernel)
-  have hch := sigCopy r hpre hF hm₁ (o := 13520) (s := 3190) (n := 648) (by omega) (by omega)
+  have hctr := sigCopy r hpre hF hm₁ (o := 64) (s := 3760) (n := 4) (by omega) (by omega) (by decide +kernel)
+  have hch := sigCopy r hpre hF hm₁ (o := 120) (s := 3764) (n := 800) (by omega) (by omega)
     (by decide +kernel)
-  have hB' : BytesAt m₂.dmem (r.off 12872) (slice r.sigBytes 3190 648) := by
-    have hl : (slice r.sigBytes 3190 648).length = 648 := by simp [slice, r.hsig]
+  have hB' : BytesAt m₂.dmem (r.off 16064) (slice r.sigBytes 3764 800) := by
+    have hl : (slice r.sigBytes 3764 800).length = 800 := by simp [slice, r.hsig]
     rwa [bytesOf_eq hch hl] at hB
-  have hSp₂ : Facts r m₂ (spillFacts r (sd6 ++ sd5)) :=
-    Facts.of_range r hpre (by fdec [sd6, sd5]) (a := 12872) (n := 648) (by omega)
-      (by fdec [sd6, sd5]) hout (spillOfHolds r hm₁ (by decide +kernel) (by decide +kernel))
   have hL₂ := Facts.thru2 r hpre hm₁ hwf (frameWrites_all0 (by decide +kernel)) (Ln := [ctr0 r])
-    (by fdec []) (by fdec []) (a := 12872) (n := 648) (by omega) (by fdec []) hout
+    (by fdec []) (by fdec []) (a := 16064) (n := 800) (by omega) (by fdec []) hout
     (Facts.cons r hctr (Facts.nil r m₁)) hL
-  exact .done _ ⟨rfl, hF₂, hSp₂, Facts.cons r hB' hL₂, KR.after r hm₁ hS (by decide +kernel),
+  exact .done _ ⟨rfl, hF₂, Facts.nil r m₂, Facts.cons r hB' hL₂, KR.after r hm₁ hS (by decide +kernel),
     fun _ h ↦ by simp at h⟩
 
-/-- **`b7`**: layer 0's path nodes from the raw signature, the chain values moved to `11576`. -/
+/-- **`b7`**: layer 0's path nodes from the raw signature to `6920`, the chain values moved to
+`14464`. -/
 theorem l7 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : PS r (sd6 ++ sd5) (ch0 r 12872 :: ctr0 r :: B0 r) kn6 [] m) :
+    (h : PS r [] (ch0 r 16064 :: ctr0 r :: B0 r) kn6 [] m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
       st.pc = r.pc b8Offset ∧
-        PS r (sd6 ++ sd5) (ch0 r 11576 :: pa0 r :: ctr0 r :: B0 r) kn7 [] st.data)
+        PS r [] (ch0 r 14464 :: pa0 r :: ctr0 r :: B0 r) kn7 [] st.data)
       ⟨m, r.pc b7Offset⟩ := by
   have hF := h.1
   refine shop r hp hpre hc b7_in_code b7_next run_s7 (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (a := 11576) (b := 12872) (s := 3190) (n := 648) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (a := 14464) (b := 16064) (s := 3764) (n := 800) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by omega) (by omega) (by omega) (Ln := [pa0 r]) (kn' := kn7) h (by decide +kernel) (by decide +kernel)
-    (by fdec [sd6, sd5]) (by fdec [sd6, sd5])
-    (fun m₁ hm₁ ↦ Facts.cons r (sigCopy r hpre hF hm₁ (o := 5960) (s := 3838) (n := 90)
+    rfl rfl
+    (fun m₁ hm₁ ↦ Facts.cons r (sigCopy r hpre hF hm₁ (o := 6920) (s := 4564) (n := 100)
       (by omega) (by omega) (by decide +kernel)) (Facts.nil r m₁)) (by fdec []) (by fdec []) (by decide +kernel)
     (by fdec []) (by decide +kernel)
     (fun m₁ m₂ hm₁ hS ↦ CR.after r hm₁ hS (by decide +kernel) h.2.2.2.2) ?_
   intro m₂ hm₂
   exact .done _ ⟨rfl, hm₂⟩
 
-/-- **`b8`**: layer 0's chain values moved from `11576` to `10928`. -/
+/-- **`b8`**: layer 0's chain values moved from `14464` to `13664`. -/
 theorem l8 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : PS r (sd6 ++ sd5) (ch0 r 11576 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] m) :
+    (h : PS r [] (ch0 r 14464 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
-      st.pc = r.pc b9Offset ∧ PS r (sd6 ++ sd5) (ch0 r 10928 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] st.data)
+      st.pc = r.pc b9Offset ∧ PS r [] (ch0 r 13664 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] st.data)
       ⟨m, r.pc b8Offset⟩ := by
-  refine shop r hp hpre hc b8_in_code b8_next run_s8 (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (a := 10928) (b := 11576) (s := 3190) (n := 648) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by omega) (by omega) (by omega) (Ln := []) (kn' := kn7) h (by decide +kernel) (by decide +kernel)
-    (by fdec [sd6, sd5]) (by fdec [sd6, sd5]) (fun _ _ ↦ Facts.nil r _) (by fdec [])
+  refine shop r hp hpre hc b8_in_code b8_next run_s8 (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (a := 13664) (b := 14464) (s := 3764) (n := 800) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega)
+    (Ln := []) (kn' := kn7) (cr' := []) h (by decide +kernel) (by decide +kernel)
+    rfl rfl (fun _ _ ↦ Facts.nil r _) (by fdec [])
     (by fdec []) (by decide +kernel) (by fdec []) (by decide +kernel)
     (fun m₁ m₂ hm₁ hS ↦ CR.after r hm₁ hS (by decide +kernel) h.2.2.2.2) ?_
   intro m₂ hm₂
   exact .done _ ⟨rfl, hm₂⟩
 
-/-- **`b9`**: layer 0's chain values moved from `10928` to `10280`. -/
+/-- **`b9`**: layer 0's chain values moved from `13664` to `12864`. -/
 theorem l9 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : PS r (sd6 ++ sd5) (ch0 r 10928 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] m) :
+    (h : PS r [] (ch0 r 13664 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
-      st.pc = r.pc b10Offset ∧ PS r (sd6 ++ sd5) (ch0 r 10280 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] st.data)
+      st.pc = r.pc b10Offset ∧ PS r [] (ch0 r 12864 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] st.data)
       ⟨m, r.pc b9Offset⟩ := by
-  refine shop r hp hpre hc b9_in_code b9_next run_s9 (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (a := 10280) (b := 10928) (s := 3190) (n := 648) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by omega) (by omega) (by omega) (Ln := []) (kn' := kn7) h (by decide +kernel) (by decide +kernel)
-    (by fdec [sd6, sd5]) (by fdec [sd6, sd5]) (fun _ _ ↦ Facts.nil r _) (by fdec [])
+  refine shop r hp hpre hc b9_in_code b9_next run_s9 (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (a := 12864) (b := 13664) (s := 3764) (n := 800) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega)
+    (Ln := []) (kn' := kn7) (cr' := []) h (by decide +kernel) (by decide +kernel)
+    rfl rfl (fun _ _ ↦ Facts.nil r _) (by fdec [])
     (by fdec []) (by decide +kernel) (by fdec []) (by decide +kernel)
     (fun m₁ m₂ hm₁ hS ↦ CR.after r hm₁ hS (by decide +kernel) h.2.2.2.2) ?_
   intro m₂ hm₂
   exact .done _ ⟨rfl, hm₂⟩
 
-/-- **`b10`**: layer 0's chain values moved from `10280` to `12224`. -/
+/-- **`b10`**: layer 0's chain values moved from `12864` to `15264`. -/
 theorem l10 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : PS r (sd6 ++ sd5) (ch0 r 10280 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] m) :
+    (h : PS r [] (ch0 r 12864 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
-      st.pc = r.pc b11Offset ∧ PS r (sd6 ++ sd5) (ch0 r 12224 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] st.data)
+      st.pc = r.pc b11Offset ∧ PS r [] (ch0 r 15264 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] st.data)
       ⟨m, r.pc b10Offset⟩ := by
-  refine shop r hp hpre hc b10_in_code b10_next run_s10 (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (a := 12224) (b := 10280) (s := 3190) (n := 648) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by omega) (by omega) (by omega) (Ln := []) (kn' := kn7) h (by decide +kernel) (by decide +kernel)
-    (by fdec [sd6, sd5]) (by fdec [sd6, sd5]) (fun _ _ ↦ Facts.nil r _) (by fdec [])
+  refine shop r hp hpre hc b10_in_code b10_next run_s10 (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (a := 15264) (b := 12864) (s := 3764) (n := 800) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega)
+    (Ln := []) (kn' := kn7) (cr' := []) h (by decide +kernel) (by decide +kernel)
+    rfl rfl (fun _ _ ↦ Facts.nil r _) (by fdec [])
     (by fdec []) (by decide +kernel) (by fdec []) (by decide +kernel)
     (fun m₁ m₂ hm₁ hS ↦ CR.after r hm₁ hS (by decide +kernel) h.2.2.2.2) ?_
   intro m₂ hm₂
   exact .done _ ⟨rfl, hm₂⟩
 
-/-- **`b11`**: layer 0's chain values moved from `12224` to `9632`. -/
+/-- **`b11`**: layer 0's chain values moved from `15264` to `12064`. -/
 theorem l11 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : PS r (sd6 ++ sd5) (ch0 r 12224 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] m) :
+    (h : PS r [] (ch0 r 15264 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
-      st.pc = r.pc b12Offset ∧ PS r (sd6 ++ sd5) (ch0 r 9632 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] st.data)
+      st.pc = r.pc b12Offset ∧ PS r [] (ch0 r 12064 :: (pa0 r :: ctr0 r :: B0 r)) kn7 [] st.data)
       ⟨m, r.pc b11Offset⟩ := by
-  refine shop r hp hpre hc b11_in_code b11_next run_s11 (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (a := 9632) (b := 12224) (s := 3190) (n := 648) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by omega) (by omega) (by omega) (Ln := []) (kn' := kn7) h (by decide +kernel) (by decide +kernel)
-    (by fdec [sd6, sd5]) (by fdec [sd6, sd5]) (fun _ _ ↦ Facts.nil r _) (by fdec [])
+  refine shop r hp hpre hc b11_in_code b11_next run_s11 (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (a := 12064) (b := 15264) (s := 3764) (n := 800) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega)
+    (Ln := []) (kn' := kn7) (cr' := []) h (by decide +kernel) (by decide +kernel)
+    rfl rfl (fun _ _ ↦ Facts.nil r _) (by fdec [])
     (by fdec []) (by decide +kernel) (by fdec []) (by decide +kernel)
     (fun m₁ m₂ hm₁ hS ↦ CR.after r hm₁ hS (by decide +kernel) h.2.2.2.2) ?_
   intro m₂ hm₂
   exact .done _ ⟨rfl, hm₂⟩
 
-/-- **`b12`**: layer 1's counter and chain values from the raw signature, the pointer words
-spilled, the chain values moved to `12872`. -/
+/-- **`b12`**: layer 1's counter and chain values from the raw signature to `56` and `120`, the
+pointer word spilled, the chain values moved to `16064`. -/
 theorem l12 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : PS r (sd6 ++ sd5) (LL0 r) kn7 [] m) :
+    (h : PS r [] (LL0 r) kn7 [] m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
-      st.pc = r.pc b13Offset ∧
-        PS r (sd12 ++ (sd6 ++ sd5)) (ch1 r 12872 :: ctr1 r :: LL0 r) kn12 [] st.data)
+      st.pc = r.pc b13Offset ∧ PS r sd12 (ch1 r 16064 :: ctr1 r :: LL0 r) kn12 [] st.data)
       ⟨m, r.pc b12Offset⟩ := by
   have hP := h
   obtain ⟨hF, hSp, hL, hK, hC⟩ := h
   refine scall r hp hpre hc b12_in_code b12_next run_s12 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (a := 12872) (b := 13520) (n := 648) (by decide +kernel)
+    (by decide +kernel) (a := 16064) (b := 120) (n := 800) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega) hP ?_
   intro m₁ m₂ hm₁ hF₁ hF₂ hS hB hout
   have hwf := r.envG_wf hpre hF (r.sig_mapped hpre hF).1 (r.sig_mapped hpre hF).2 (r.pre_sig hpre).2.2
-  have hctr := sigCopy r hpre hF hm₁ (o := 96) (s := 3928) (n := 4) (by omega) (by omega)
+  have hctr := sigCopy r hpre hF hm₁ (o := 56) (s := 4664) (n := 4) (by omega) (by omega)
     (by decide +kernel)
-  have hch := sigCopy r hpre hF hm₁ (o := 13520) (s := 3932) (n := 648) (by omega) (by omega)
+  have hch := sigCopy r hpre hF hm₁ (o := 120) (s := 4668) (n := 800) (by omega) (by omega)
     (by decide +kernel)
-  have hB' : BytesAt m₂.dmem (r.off 12872) (slice r.sigBytes 3932 648) := by
-    have hl : (slice r.sigBytes 3932 648).length = 648 := by simp [slice, r.hsig]
+  have hB' : BytesAt m₂.dmem (r.off 16064) (slice r.sigBytes 4668 800) := by
+    have hl : (slice r.sigBytes 4668 800).length = 800 := by simp [slice, r.hsig]
     rwa [bytesOf_eq hch hl] at hB
-  have hSp₂ : Facts r m₂ (spillFacts r (sd12 ++ (sd6 ++ sd5))) :=
-    Facts.of_range r hpre (by fdec [sd12, sd6, sd5]) (a := 12872) (n := 648) (by omega)
-      (by fdec [sd12, sd6, sd5]) hout
-      (spillOfHolds r hm₁ (by decide +kernel) (by decide +kernel))
+  have hSp₂ : Facts r m₂ (spillFacts r sd12) :=
+    Facts.of_range r hpre (by fdec [sd12]) (a := 16064) (n := 800) (by omega)
+      (by fdec [sd12]) hout (spillOfHolds r hm₁ (by decide +kernel) (by decide +kernel))
   have hL₂ := Facts.thru2 r hpre hm₁ hwf (frameWrites_all0 (by decide +kernel)) (Ln := [ctr1 r])
-    (by fdec [LL0]) (by fdec [LL0]) (a := 12872) (n := 648) (by omega) (by fdec [LL0]) hout
+    (by fdec [LL0]) (by fdec [LL0]) (a := 16064) (n := 800) (by omega) (by fdec [LL0]) hout
     (Facts.cons r hctr (Facts.nil r m₁)) hL
   exact .done _ ⟨rfl, hF₂, hSp₂, Facts.cons r hB' hL₂, KR.after r hm₁ hS (by decide +kernel),
     fun _ h ↦ by simp at h⟩
 
-/-- **`b13`**: layer 1's path nodes from the raw signature, the chain values moved to `11576`. -/
+/-- **`b13`**: layer 1's path nodes from the raw signature to `7020`, the chain values moved to
+`14464`. -/
 theorem l13 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : PS r (sd12 ++ (sd6 ++ sd5)) (ch1 r 12872 :: ctr1 r :: LL0 r) kn12 [] m) :
+    (h : PS r sd12 (ch1 r 16064 :: ctr1 r :: LL0 r) kn12 [] m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
       st.pc = r.pc b14Offset ∧
-        PS r (sd12 ++ (sd6 ++ sd5)) (ch1 r 11576 :: pa1 r :: ctr1 r :: LL0 r) kn12 [] st.data)
+        PS r sd12 (ch1 r 14464 :: pa1 r :: ctr1 r :: LL0 r) kn12 [] st.data)
       ⟨m, r.pc b13Offset⟩ := by
   have hF := h.1
   refine shop r hp hpre hc b13_in_code b13_next run_s13 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (a := 11576) (b := 12872) (s := 3932) (n := 648) (by decide +kernel)
+    (by decide +kernel) (a := 14464) (b := 16064) (s := 4668) (n := 800) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega)
     (Ln := [pa1 r]) (kn' := kn12) (cr' := []) h (by decide +kernel) (by decide +kernel)
-    (by fdec [sd12, sd6, sd5]) (by fdec [sd12, sd6, sd5])
-    (fun m₁ hm₁ ↦ Facts.cons r (sigCopy r hpre hF hm₁ (o := 6050) (s := 4580) (n := 90)
+    (by fdec [sd12]) (by fdec [sd12])
+    (fun m₁ hm₁ ↦ Facts.cons r (sigCopy r hpre hF hm₁ (o := 7020) (s := 5468) (n := 100)
       (by omega) (by omega) (by decide +kernel)) (Facts.nil r m₁)) (by fdec [LL0]) (by fdec [LL0])
     (by decide +kernel) (by fdec [LL0]) (by decide +kernel)
     (fun m₁ m₂ hm₁ hS ↦ CR.after r hm₁ hS (by decide +kernel) h.2.2.2.2) ?_
   intro m₂ hm₂
   exact .done _ ⟨rfl, hm₂⟩
 
-/-- **`b14`**: layer 1's chain values moved from `11576` to `10928`. -/
+/-- **`b14`**: layer 1's chain values moved from `14464` to `13664`. -/
 theorem l14 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : PS r (sd12 ++ (sd6 ++ sd5)) (ch1 r 11576 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] m) :
+    (h : PS r sd12 (ch1 r 14464 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
-      st.pc = r.pc b15Offset ∧ PS r (sd12 ++ (sd6 ++ sd5)) (ch1 r 10928 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] st.data)
+      st.pc = r.pc b15Offset ∧ PS r sd12 (ch1 r 13664 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] st.data)
       ⟨m, r.pc b14Offset⟩ := by
   refine shop r hp hpre hc b14_in_code b14_next run_s14 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (a := 10928) (b := 11576) (s := 3932) (n := 648) (by decide +kernel)
+    (by decide +kernel) (a := 13664) (b := 14464) (s := 4668) (n := 800) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega)
     (Ln := []) (kn' := kn12) (cr' := []) h (by decide +kernel) (by decide +kernel)
-    (by fdec [sd12, sd6, sd5]) (by fdec [sd12, sd6, sd5]) (fun _ _ ↦ Facts.nil r _) (by fdec [LL0])
+    (by fdec [sd12]) (by fdec [sd12]) (fun _ _ ↦ Facts.nil r _) (by fdec [LL0])
     (by fdec [LL0]) (by decide +kernel) (by fdec [LL0]) (by decide +kernel)
     (fun m₁ m₂ hm₁ hS ↦ CR.after r hm₁ hS (by decide +kernel) h.2.2.2.2) ?_
   intro m₂ hm₂
   exact .done _ ⟨rfl, hm₂⟩
 
-/-- **`b15`**: layer 1's chain values moved from `10928` to `10280`. -/
+/-- **`b15`**: layer 1's chain values moved from `13664` to `12864`. -/
 theorem l15 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : PS r (sd12 ++ (sd6 ++ sd5)) (ch1 r 10928 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] m) :
+    (h : PS r sd12 (ch1 r 13664 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
-      st.pc = r.pc b16Offset ∧ PS r (sd12 ++ (sd6 ++ sd5)) (ch1 r 10280 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] st.data)
+      st.pc = r.pc b16Offset ∧ PS r sd12 (ch1 r 12864 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] st.data)
       ⟨m, r.pc b15Offset⟩ := by
   refine shop r hp hpre hc b15_in_code b15_next run_s15 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (a := 10280) (b := 10928) (s := 3932) (n := 648) (by decide +kernel)
+    (by decide +kernel) (a := 12864) (b := 13664) (s := 4668) (n := 800) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega)
     (Ln := []) (kn' := kn12) (cr' := []) h (by decide +kernel) (by decide +kernel)
-    (by fdec [sd12, sd6, sd5]) (by fdec [sd12, sd6, sd5]) (fun _ _ ↦ Facts.nil r _) (by fdec [LL0])
+    (by fdec [sd12]) (by fdec [sd12]) (fun _ _ ↦ Facts.nil r _) (by fdec [LL0])
     (by fdec [LL0]) (by decide +kernel) (by fdec [LL0]) (by decide +kernel)
     (fun m₁ m₂ hm₁ hS ↦ CR.after r hm₁ hS (by decide +kernel) h.2.2.2.2) ?_
   intro m₂ hm₂
   exact .done _ ⟨rfl, hm₂⟩
 
-/-- **`b16`**: layer 1's chain values moved from `10280` to `12224`. -/
+/-- **`b16`**: layer 1's chain values moved from `12864` to `15264`. -/
 theorem l16 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : PS r (sd12 ++ (sd6 ++ sd5)) (ch1 r 10280 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] m) :
+    (h : PS r sd12 (ch1 r 12864 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
-      st.pc = r.pc b17Offset ∧ PS r (sd12 ++ (sd6 ++ sd5)) (ch1 r 12224 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] st.data)
+      st.pc = r.pc b17Offset ∧ PS r sd12 (ch1 r 15264 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] st.data)
       ⟨m, r.pc b16Offset⟩ := by
   refine shop r hp hpre hc b16_in_code b16_next run_s16 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (a := 12224) (b := 10280) (s := 3932) (n := 648) (by decide +kernel)
+    (by decide +kernel) (a := 15264) (b := 12864) (s := 4668) (n := 800) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega)
     (Ln := []) (kn' := kn12) (cr' := []) h (by decide +kernel) (by decide +kernel)
-    (by fdec [sd12, sd6, sd5]) (by fdec [sd12, sd6, sd5]) (fun _ _ ↦ Facts.nil r _) (by fdec [LL0])
+    (by fdec [sd12]) (by fdec [sd12]) (fun _ _ ↦ Facts.nil r _) (by fdec [LL0])
     (by fdec [LL0]) (by decide +kernel) (by fdec [LL0]) (by decide +kernel)
     (fun m₁ m₂ hm₁ hS ↦ CR.after r hm₁ hS (by decide +kernel) h.2.2.2.2) ?_
   intro m₂ hm₂
   exact .done _ ⟨rfl, hm₂⟩
 
-/-- **`b17`**: layer 1's chain values moved from `12224` to `4612`. -/
+/-- **`b17`**: layer 1's chain values moved from `15264` to `11264`. -/
 theorem l17 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : PS r (sd12 ++ (sd6 ++ sd5)) (ch1 r 12224 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] m) :
+    (h : PS r sd12 (ch1 r 15264 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
-      st.pc = r.pc b18Offset ∧ PS r (sd12 ++ (sd6 ++ sd5)) (ch1 r 4612 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] st.data)
+      st.pc = r.pc b18Offset ∧ PS r sd12 (ch1 r 11264 :: (pa1 r :: ctr1 r :: LL0 r)) kn12 [] st.data)
       ⟨m, r.pc b17Offset⟩ := by
   refine shop r hp hpre hc b17_in_code b17_next run_s17 (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (a := 4612) (b := 12224) (s := 3932) (n := 648) (by decide +kernel)
+    (by decide +kernel) (a := 11264) (b := 15264) (s := 4668) (n := 800) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by omega) (by omega) (by omega)
     (Ln := []) (kn' := kn12) (cr' := []) h (by decide +kernel) (by decide +kernel)
-    (by fdec [sd12, sd6, sd5]) (by fdec [sd12, sd6, sd5]) (fun _ _ ↦ Facts.nil r _) (by fdec [LL0])
+    (by fdec [sd12]) (by fdec [sd12]) (fun _ _ ↦ Facts.nil r _) (by fdec [LL0])
     (by fdec [LL0]) (by decide +kernel) (by fdec [LL0]) (by decide +kernel)
     (fun m₁ m₂ hm₁ hS ↦ CR.after r hm₁ hS (by decide +kernel) h.2.2.2.2) ?_
   intro m₂ hm₂
