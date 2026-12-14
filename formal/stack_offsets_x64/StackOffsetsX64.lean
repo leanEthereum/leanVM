@@ -109,9 +109,10 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   that `insertion_sort_shift_left` and `driftsort_main` return with the array of distinct indices at RDI sorted by
   the key of the linked comparison, `xs.mergeSort (keyLe sizes)`, the callee-saved registers and DF kept and every
   byte outside the array and a named stack window unchanged. Each holds for a step relation that sorts in one step,
-  and one state meets its premises (`insertionSortContractSatisfiable`, `driftsortMainContractSatisfiable`): not
-  contradictory as predicates on step relations, though no Kraken executable is shown to meet them; a
-  `keyLt`-sorted permutation is that result (`eq_mergeSort_of_perm_of_pairwise`).
+  which is not Kraken code, and one state meets its premises (`insertionSortContractSatisfiable`,
+  `driftsortMainContractSatisfiable`); no executable is shown to place the body and meet both. The stack windows are
+  counted by hand from the disassembly. A `keyLt`-sorted permutation is that result
+  (`eq_mergeSort_of_perm_of_pairwise`).
 - The run for 2 to 96 entries under the sort contracts (`StackOffsetsX64.BodySorted`): from `0x400120` for an input
   of 2 to 96 sizes whose blocks total below `2 ^ 64`, under explicit premises on the stack,
   the result buffer, the input, `NEXT`, the arena and the GOT slots (`SortedEntry`), in an executable with
@@ -121,7 +122,8 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   `#guard`s on the stub's cases), written through RDI, or, when the arena has no room
   for the two blocks, reaches the first `ud2` at `0x400580` (`stackOffsetsOutcomeUnderSortContracts`,
   `stackOffsetsReturnsUnderSortContracts`); one state meets `SortedEntry` for each length
-  (`sortedPremisesSatisfiable`). The sort functions are assumed through their contracts, not proved.
+  (`sortedPremisesSatisfiable`). The sort functions are assumed through their contracts, not proved, so the run
+  says nothing about the linked image until the sort code is proved to meet them.
 
 ## What is trusted
 

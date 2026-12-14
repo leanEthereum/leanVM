@@ -1387,8 +1387,8 @@ private def sortedWitnessState (n : Nat) : MachineData where
 length `n` from 2 to 96: with `fixtureText`, the cursor `0x20000000` (the runtime's `HEAP_START`), the input of `n`
 zero sizes at `0x403d70` and the state `sortedWitnessState n`, `SortedEntry` holds with room for both blocks. The
 sort contracts are premises about the code at `0x401fc0` and `0x4006e0`, which `fixtureText` does not hold;
-`insertionSortContractSatisfiable` and `driftsortMainContractSatisfiable` show that they are not contradictory as
-predicates on step relations; no Kraken executable is shown to meet them. -/
+`insertionSortContractSatisfiable` and `driftsortMainContractSatisfiable` show that a step relation that is not
+Kraken code meets them; no executable is shown to place the body and meet them. -/
 theorem sortedPremisesSatisfiable : ∀ n, 2 ≤ n → n ≤ 96 →
     ∃ (e : Executable) (s : MachineData) (cursor : Nat) (sizes : List Nat),
       FixtureAt e ∧ SortedEntry s cursor sizes ∧ sizes.length = n ∧

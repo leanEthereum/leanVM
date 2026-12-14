@@ -24,16 +24,17 @@ every present byte still present, and every byte outside the array and the stack
 meets it.
 
 The stack window is a named constant, from the frames of the linked code: `insertionSortStackBytes`, 24 bytes for
-the three pushes of `insertion_sort_shift_left`, and `driftsortMainStackBytes n`. These bounds are read from the
-disassembly and the recursion depth of the Rust source, not derived in Lean. They assume that the code uses no red
-zone below RSP: `x86_64-unknown-none` disables it, and the linked sort code addresses no negative offset from RSP.
-The contracts state the bytes that the function may have changed at its return, not the bytes it touches at each
-step before: a footprint and a stack bound of every prefix of the run need a safety judgment of every prefix, which
-Kraken does not define, and are not stated.
+the three pushes of `insertion_sort_shift_left`, and `driftsortMainStackBytes n`. These bounds are counted by hand
+from the disassembly and the recursion depth of the Rust source, and nothing pins the frames they sum. They assume
+that the code uses no red zone below RSP: `x86_64-unknown-none` disables it, and the linked sort code addresses no
+negative offset from RSP. The contracts state the bytes that the function may have changed at its return, not the
+bytes it touches at each step before: a footprint and a stack bound of every prefix of the run need a safety judgment
+of every prefix, which Kraken does not define, and are not stated.
 
 * `insertionSortContractSatisfiable` and `driftsortMainContractSatisfiable`: each contract holds for a step
-  relation, `sortOracleStep`, that sorts the array in one step, and one state meets its call's premises. So each
-  contract is not contradictory as a predicate on step relations; no Kraken executable is shown to meet it.
+  relation, `sortOracleStep`, that sorts the array in one step and is not Kraken code, and one state meets its
+  call's premises. They show only that some step relation meets each contract: no executable is shown to place the
+  body and meet both.
 -/
 
 @[expose] public section
@@ -242,11 +243,10 @@ private def insertionWitnessState : MachineData where
   dmem := insertionWitnessMemory
   df := false
 
-/-- The contract of `insertion_sort_shift_left` is not contradictory as a predicate on step relations, and no Kraken
-executable is shown to meet it: it holds for `sortOracleStep` with the sizes at RDX and their length in RCX, and one
-state meets `InsertionSortCall`: RDI `0x1000` with the array `[1, 0]`,
-RSI 2, RDX `0x2000` with the sizes `[0, 0]`, RCX 2, RSP `0x10000` with the return address `0x4002bd` and the 24
-bytes below it present, DF clear. -/
+/-- The contract of `insertion_sort_shift_left` holds for `sortOracleStep`, a step relation that is not Kraken code,
+with the sizes at RDX and their length in RCX, and one state meets `InsertionSortCall`: RDI `0x1000` with the array
+`[1, 0]`, RSI 2, RDX `0x2000` with the sizes `[0, 0]`, RCX 2, RSP `0x10000` with the return address `0x4002bd` and
+the 24 bytes below it present, DF clear. -/
 theorem insertionSortContractSatisfiable :
     InsertionSortContract (sortOracleStep (fun s => s.regs.rdx.toNat) (fun s => s.regs.rcx.toNat)) ∧
       ∃ (s : MachineData) (sizes xs : List Nat) (ret : Int64), InsertionSortCall s sizes xs ret := by
@@ -281,11 +281,10 @@ private def driftsortWitnessState : MachineData where
   dmem := driftsortWitnessMemory
   df := false
 
-/-- The contract of `driftsort_main` is not contradictory as a predicate on step relations, and no Kraken executable
-is shown to meet it: it holds for `sortOracleStep` with the sizes and their length read through the closure at RDX,
-and one state meets `DriftsortMainCall`: RDI `0x1000` with the array
-`List.range 21`, RSI 21, RDX `0x3000` with the closure, 21 zero sizes at `0x2000`, `memcpy`'s entry in its GOT
-slot, RSP `0x10000` with the return address `0x4002d2` and the 5160 bytes below it present, DF clear. -/
+/-- The contract of `driftsort_main` holds for `sortOracleStep`, a step relation that is not Kraken code, with the
+sizes and their length read through the closure at RDX, and one state meets `DriftsortMainCall`: RDI `0x1000` with
+the array `List.range 21`, RSI 21, RDX `0x3000` with the closure, 21 zero sizes at `0x2000`, `memcpy`'s entry in its
+GOT slot, RSP `0x10000` with the return address `0x4002d2` and the 5160 bytes below it present, DF clear. -/
 theorem driftsortMainContractSatisfiable :
     DriftsortMainContract (sortOracleStep (fun s => readWord s.dmem (readWord s.dmem s.regs.rdx.toNat))
       (fun s => readWord s.dmem (readWord s.dmem s.regs.rdx.toNat + 8))) ∧
