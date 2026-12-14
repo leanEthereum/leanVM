@@ -213,8 +213,8 @@ private theorem bytes :
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
   have hsigL : sigV.toList.length = 6772 := by simp [sigV]
-  have hz : (List.replicate wrapperStackSize (0 : UInt8)).length = 20416 := List.length_replicate
-  have hstk : (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize).toNat = 0x70000000 - 20416 := by decide
+  have hz : (List.replicate wrapperStackSize (0 : UInt8)).length = 20048 := List.length_replicate
+  have hstk : (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize).toNat = 0x70000000 - 20048 := by decide
   have hrsp : rsp.toBitVec.toNat = 0x70000000 := rfl
   have hpk : pk.toBitVec.toNat = 0x10000000 := rfl
   have hmsg : msg.toBitVec.toNat = 0x10001000 := rfl
@@ -279,20 +279,20 @@ private theorem stackOk (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = rsp
     (hn : n ≤ wrapperStackSize) : StackOk s n := by
   obtain ⟨hretB, hlowB, -⟩ := bytes
   have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by decide
-  have hW : wrapperStackSize = 20416 := rfl
+  have hW : wrapperStackSize = 20048 := rfl
   refine ⟨by rw [hr, hrspv]; change n ≤ 0x70000000; omega, by rw [hr]; decide, fun i hi => ?_⟩
   rw [hr, hd]
   by_cases hlt : i < n
   · have hk : wrapperStackSize - n + i < (List.replicate wrapperStackSize (0 : UInt8)).length := by
       rw [List.length_replicate]; omega
-    have hn' : n ≤ 20416 := hn
+    have hn' : n ≤ 20048 := hn
     have heq : rsp.toBitVec - BitVec.ofNat 64 n + BitVec.ofNat 64 i =
         (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize) + BitVec.ofNat 64 (wrapperStackSize - n + i) := by
       rw [hrspv, hW]; bv_omega
     rw [heq, hlowB _ hk]; rfl
   · have hk : i - n < (wordBytes (UInt64.ofBitVec ret.toBitVec)).length := by rw [hretLen]; omega
     have heq : rsp.toBitVec - BitVec.ofNat 64 n + BitVec.ofNat 64 i = rsp.toBitVec + BitVec.ofNat 64 (i - n) := by
-      have hn' : n ≤ 20416 := hn
+      have hn' : n ≤ 20048 := hn
       rw [hrspv]; bv_omega
     rw [heq, hretB _ hk]; rfl
 
@@ -300,11 +300,11 @@ private theorem stackOk (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = rsp
 from `rsp - n`. -/
 private theorem apart (s : MachineData) (hr : rspOf s = rsp.toBitVec) (a : BitVec 64) (len n : Nat)
     (hn : n ≤ wrapperStackSize)
-    (hap : a.toNat + len ≤ 0x70000000 - 20416 ∨ 0x70000000 + 8 ≤ a.toNat) :
+    (hap : a.toNat + len ≤ 0x70000000 - 20048 ∨ 0x70000000 + 8 ≤ a.toNat) :
     Apart a len (rspOf s - BitVec.ofNat 64 n) (n + 8) := by
-  have hW : wrapperStackSize = 20416 := rfl
+  have hW : wrapperStackSize = 20048 := rfl
   have h : (rsp.toBitVec - BitVec.ofNat 64 n).toNat = 0x70000000 - n := by
-    have hn' : n ≤ 20416 := hn
+    have hn' : n ≤ 20048 := hn
     rw [hrspv]; bv_omega
   rw [hr]; unfold Apart; rw [h]; omega
 
@@ -401,11 +401,11 @@ theorem hypotheses_hold_together :
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
   have hsigL : sigV.toList.length = 6772 := by simp [sigV]
-  have hW : wrapperStackSize = 20416 := rfl
+  have hW : wrapperStackSize = 20048 := rfl
   -- One read-only buffer of the entry memory, for the stack of `sphincs_verify` or of a wrapper.
   have ro : ∀ (s : MachineData), s.dmem = dm → rspOf s = rsp.toBitVec → ∀ (n : Nat), n ≤ wrapperStackSize →
       ∀ (a : BitVec 64) (bs : List UInt8), HoldsAt dm a bs → a.toNat + bs.length ≤ 2 ^ 64 →
-      (a.toNat + bs.length ≤ 0x70000000 - 20416 ∨ 0x70000000 + 8 ≤ a.toNat) →
+      (a.toNat + bs.length ≤ 0x70000000 - 20048 ∨ 0x70000000 + 8 ≤ a.toNat) →
       BytesAt s.dmem a bs ∧ NoWrap a bs.length ∧ Apart a bs.length (rspOf s - BitVec.ofNat 64 n) (n + 8) :=
     fun s hd hr n hn a bs hb hno hap => ⟨by rw [hd]; exact hb, hno, apart s hr a bs.length n hn hap⟩
   have hrc' := fun s hd hr n hn => rcAddr ▸ ro s hd hr n hn _ _ hrc (by rw [rcLen]; decide) (by rw [rcLen]; decide)

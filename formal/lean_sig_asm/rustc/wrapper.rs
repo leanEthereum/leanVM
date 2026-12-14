@@ -32,9 +32,9 @@ unsafe extern "C" {
 /// Verified boolean bridge over `sphincs_verify` for typed Rust callers (`proved_sphincs::verify_bytes`).
 ///
 /// # Safety
-/// Same buffer preconditions as `sphincs_verify`, plus at least `20,416` bytes of stack below the
-/// entry stack pointer on x86-64 (`20,288` bytes on AArch64, 16-byte aligned), accounting for the
-/// wrapper's 16-byte frame on top of `sphincs_verify`'s `20,400` / `20,272` byte frame.
+/// Same buffer preconditions as `sphincs_verify`, plus at least `20,048` bytes of stack below the
+/// entry stack pointer on x86-64 (`19,904` bytes on AArch64, 16-byte aligned), accounting for the
+/// wrapper's 16-byte frame on top of `sphincs_verify`'s `20,032` / `19,888` byte frame.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sphincs_verify_bool(
     pk: *const [u8; PUB_KEY_SIZE],
@@ -54,7 +54,7 @@ pub unsafe extern "C" fn sphincs_verify_bool(
 /// # Safety
 /// When `pk_len == 40`, `msg_len == 40`, `sig_len == 6772`, and all three pointers are non-null,
 /// `pk`, `msg`, and `sig` must satisfy `sphincs_verify`'s buffer preconditions and the caller must
-/// provide at least `20,416` bytes of stack below the entry stack pointer on x86-64 (`20,288` bytes
+/// provide at least `20,048` bytes of stack below the entry stack pointer on x86-64 (`19,904` bytes
 /// on AArch64, 16-byte aligned; `16 + sphincsStackSize`). Otherwise the input pointers are never
 /// dereferenced and no stack frame beyond the x86-64 return address is accessed.
 #[unsafe(no_mangle)]
