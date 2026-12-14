@@ -266,8 +266,11 @@ theorem xTc_word (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok
   rw [← this, ← e4, ← h3, ← h2]
   simp only [xTc, xh, yT, xPow, kn, xB, Tm.eval, xHis, ↓reduceIte,
     show (2 : ℕ) ≠ 3 by decide]
-  rw [word_two_pow_eq_gen (by norm_num), word_two_pow_eq_gen (by norm_num), word_two_pow_eq_gen (by norm_num)]
-  rfl
+  simp only [Nat.reduceAdd]
+  have w48 : (word (2 ^ 48) 0 : E) = gen ^ 48 := word_two_pow_eq_gen (s := 48) (by norm_num)
+  have w8 : (word (2 ^ 8) 0 : E) = gen ^ 8 := word_two_pow_eq_gen (s := 8) (by norm_num)
+  rw [w48, w8, show (gen : E) ^ 56 = gen ^ 8 * gen ^ 48 by rw [← pow_add], y_word]
+  ring
 
 /-- **The key pair's cell** `kp`, the word of `kpNum e`. -/
 theorem xKp_word (he : e < 2 ^ 32) (hhis : ∀ k < 4, ρ (.his k) = word (e / 2 ^ (8 * k)) 0) :
@@ -284,15 +287,24 @@ theorem xKp_word (he : e < 2 ^ 32) (hhis : ∀ k < 4, ρ (.his k) = word (e / 2 
   simp only [xKp, xB, xHis, xPow, kn, Tm.eval, show (1 : ℕ) ≠ 3 by decide, show (0 : ℕ) ≠ 3 by decide,
     ↓reduceIte]
   rw [word_two_pow_eq_gen (by norm_num)]
+  simp only [Nat.reduceAdd, Nat.zero_add]
+  ring
 
 /-- **A chain step's row prefix** is `P ‖ address 0 0 0 e i j`, over the key pair's cell plus
 `chainAddr i j`. -/
 theorem xChainPre_eval (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) (he : e < 2 ^ 32)
     (hhis : ∀ k < 4, ρ (.his k) = word (e / 2 ^ (8 * k)) 0) {i j : ℕ} (hi : i < 256) (hj : j < 256) :
-    thPre (xC0.eval ρ) (xTc.eval ρ) ((Tm.add xKp (cn (chainAddr i j))).eval ρ) =
+    thPre (xC0.eval ρ) (xTc.eval ρ)
+        ((if chainAddr i j = 0 then xKp else Tm.add xKp (cn (chainAddr i j))).eval ρ) =
       xChainPre h.pBytes e i j := by
-  have ha : (Tm.add xKp (cn (chainAddr i j))).eval ρ = wordN (kpNum e) + wordN (chainAddr i j) := by
-    simp only [Tm.eval, xKp_word he hhis]
+  have ha : (if chainAddr i j = 0 then xKp else Tm.add xKp (cn (chainAddr i j))).eval ρ =
+      wordN (kpNum e) + wordN (chainAddr i j) := by
+    by_cases hz : chainAddr i j = 0
+    · rw [ite_eq_left hz, hz, xKp_word he hhis]
+      have : wordN 0 = 0 := rfl
+      rw [this, add_zero]
+    · rw [ite_eq_right hz]
+      simp only [Tm.eval, xKp_word he hhis]
   rw [ha]
   exact thPre_address (xC0_bytes hw ho)
     (tcell_thPre (pBytes_drop h) (ho.p 4 (by decide)) (by norm_num) (xTc_word hw ho he hhis))
@@ -315,7 +327,8 @@ slot's value, step `j` over the prefix `pre j`. -/
 theorem wotsChain_walk {X : Type} {rd : Reader} {ρ : X → E} {c0 tc kp : Tm X}
     {slot vals grid : ℕ → Tm X} {i d : ℕ} (hd : d < 3) {pre : ℕ → List UInt8}
     (hpre : ∀ j, j < 3 →
-      thPre (c0.eval ρ) (tc.eval ρ) ((Tm.add kp (cn (chainAddr i j))).eval ρ) = pre j)
+      thPre (c0.eval ρ) (tc.eval ρ)
+        ((if chainAddr i j = 0 then kp else Tm.add kp (cn (chainAddr i j))).eval ρ) = pre j)
     (h : Cmd.SatList rd ρ (wotsChain c0 tc kp slot vals grid i d 3)) :
     placedBytes (placeAt (chainEndAt i)) ((chainEndCells vals grid i).map (Tm.eval ρ)) =
       kWalk pre d (3 - d) (slotValue ((slot 0).eval ρ) ((slot 1).eval ρ)) := by
