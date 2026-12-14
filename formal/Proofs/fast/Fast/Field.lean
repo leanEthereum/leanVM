@@ -7,7 +7,7 @@
 
 module
 
-public import Spec.FieldK
+public import Spec.Field
 
 /-!
 # The compiled fields

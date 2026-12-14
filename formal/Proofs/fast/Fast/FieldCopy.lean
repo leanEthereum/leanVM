@@ -17,4 +17,4 @@ so a module that computes in the fields imports this one.
 
 @[expose] public section
 
-fast_copy_modules_complete Spec.Field Spec.FieldK Spec.Keccak
+fast_copy_modules_complete Spec.Field Spec.Keccak
