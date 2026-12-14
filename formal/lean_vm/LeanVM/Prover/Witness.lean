@@ -311,7 +311,7 @@ theorem written_le (f : KeccakFlags) : f.written ≤ 13 := by
   unfold KeccakFlagBits.written
   split
   · rename_i c _
-    fin_cases c <;> simp [placedCells, keccakValueBytes]
+    fin_cases c <;> simp [placedCells, placedCellsAt, keccakValueBytes]
   · split_ifs <;> omega
 
 /-- A `KECCAK`'s gates: its reads made, then its writes left off. -/
@@ -321,8 +321,9 @@ theorem keccakGates_eq (f : KeccakFlags) :
   obtain ⟨⟨odd, outOdd, val, state, two, place⟩, hv⟩ := f
   cases place with
   | none =>
-    cases state <;> cases two <;>
-      simp_all [keccakGates, KeccakFlagBits.writes, KeccakFlagBits.written]
+    cases state <;> cases two
+    case false.false | true.true => exact absurd hv (by cases odd <;> cases outOdd <;> cases val <;> decide)
+    all_goals simp_all [keccakGates, KeccakFlagBits.writes, KeccakFlagBits.written]
   | some p =>
     cases state <;> cases two
     · fin_cases p <;> rfl

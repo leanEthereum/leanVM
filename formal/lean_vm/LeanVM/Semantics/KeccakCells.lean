@@ -524,7 +524,9 @@ theorem KeccakFlagBits.writes_iff {f : KeccakFlagBits} (hf : f.valid = true) (c 
   obtain ⟨c, hc⟩ := c
   obtain ⟨odd, outOdd, val, state, two, place⟩ := f
   cases place with
-  | none => cases state <;> simp [KeccakFlagBits.writes, KeccakFlagBits.written]; omega
+  | none =>
+    cases state <;> cases two <;>
+      simp_all [KeccakFlagBits.valid, KeccakFlagBits.writes, KeccakFlagBits.written]
   | some p =>
     have hs : state = false := by
       cases state <;> simp_all [KeccakFlagBits.valid]
@@ -570,7 +572,7 @@ theorem writeCell_default (f : KeccakFlagBits) (O W : ℕ → K) (fb fa pa : K) 
   · rename_i pc _
     have : placedCells pc ≤ 3 := by
       have := pc.isLt
-      simp only [placedCells, keccakValueBytes]
+      simp only [placedCells, placedCellsAt, keccakValueBytes]
       omega
     simp only [show ¬ c < placedCells pc by omega, ↓reduceIte]
   · rfl

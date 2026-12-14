@@ -69,7 +69,7 @@ theorem executeWith_keccak_of_row {κ : ℕ} {mem : MemoryImage κ} {r : KeccakR
   · have hwr : f.written = placedCells pc := by simp [KeccakFlagBits.written, hp]
     have hlt : placedCells pc ≤ 3 := by
       have := pc.isLt
-      simp only [placedCells, keccakValueBytes]
+      simp only [placedCells, placedCellsAt, keccakValueBytes]
       omega
     have hread := mapM_eq_some_map (fun k ↦ mem.read (r.fp * (g ^ k * r.oout)))
       (writeCell f.toKeccakFlagBits (outputWordK (keccakF1600 r.lanes))

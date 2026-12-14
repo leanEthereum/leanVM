@@ -337,7 +337,7 @@ set_option hygiene false in
 local macro "write_simp" : tactic => `(tactic| (
   obtain ⟨w6, w4, w2, w0, w2', w4', w6', w8, w10, w12, w14, w16, w18⟩ := windowWord_table
   simp (disch := omega) [keccakWrites, writeCell, placeLimb, outLimb, cellLanes, colOf, h,
-    bitK_mul, keccakFlagCount, placedCells, keccakValueBytes, iwPartLo_eq, w6, w4, w2, w0, w2',
+    bitK_mul, keccakFlagCount, placedCells, placedCellsAt, keccakValueBytes, iwPartLo_eq, w6, w4, w2, w0, w2',
     w4', w6', w8, w10, w12, w14, w16, w18] <;>
   simp only [add_assoc, CharTwo.add_cancel_left, CharTwo.add_self_eq_zero, zero_add, add_zero,
     and_self, and_true, true_and]))

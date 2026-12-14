@@ -122,7 +122,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
       have hF := optMapM_ok _ _ _ hmap
       have hlen : written.length = placedCells c := by simpa using hF.length_eq.symm
       have hk28 : ∀ k < placedCells c, k < 2 ^ 28 := fun k hk ↦ by
-        have := c.isLt; simp only [placedCells, keccakValueBytes] at hk; omega
+        have := c.isLt; simp only [placedCells, placedCellsAt, keccakValueBytes] at hk; omega
       have hent : ∀ k (hk : k < placedCells c),
           s.fp + (out + k) < maxCells ∧ M (s.fp + (out + k)) = written[k]'(by omega) := fun k hk ↦ by
         have := forall₂_getElem hF (i := k) (by simpa using hk) (by omega)
@@ -143,7 +143,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
         (by simp) hl2 (by simpa [List.flatMap_map] using hp.1)
         (by simpa [List.flatMap_map] using hp.2)
       rw [hb2] at hcells
-      have h0 : 0 < placedCells c := by simp only [placedCells, keccakValueBytes]; omega
+      have h0 : 0 < placedCells c := by simp only [placedCells, placedCellsAt, keccakValueBytes]; omega
       refine ⟨fun x hx ↦ ?_, by simpa using hlt 0 h0⟩
       rw [kPlaced_eq, hcells] at hx
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hx

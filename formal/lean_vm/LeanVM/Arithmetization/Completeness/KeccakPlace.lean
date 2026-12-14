@@ -158,7 +158,7 @@ theorem placeFills_spec (pc : Fin 8) (ls : List UInt64) (hl : ls.length = 2 * pl
   obtain ⟨pc, hpc⟩ := pc
   interval_cases pc <;>
   rcases ls with _ | ⟨l0, _ | ⟨l1, _ | ⟨l2, _ | ⟨l3, _ | ⟨l4, _ | ⟨l5, _ | ⟨l6, ls⟩⟩⟩⟩⟩⟩⟩ <;>
-  simp [placedCells, keccakValueBytes] at hl <;>
+  simp [placedCells, placedCellsAt, keccakValueBytes] at hl <;>
   simp [placeFills, keccakValueBytes, List.zipIdx] at h <;>
   (obtain ⟨rfl, rfl, rfl, rfl⟩ := h; refine ⟨?_, ?_, ?_, ?_⟩ <;> intro k hk <;> simp at hk <;>
     interval_cases k <;> simp [lowBytes])

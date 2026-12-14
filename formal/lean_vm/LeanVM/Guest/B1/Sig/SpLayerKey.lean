@@ -57,7 +57,7 @@ theorem spl_gridValue_bytes (st : ℕ → E) {i N : ℕ} (hi : 2 ≤ i)
   set n := placedCells (gridPlace i) with hn
   have hc : (gridPlace i).val = (42 + 20 * i) % 16 / 2 := rfl
   have hn' : 2 * (gridPlace i).val + 20 ≤ 16 * n := by
-    rw [hn, placedCells, keccakValueBytes]; omega
+    rw [hn, placedCells, placedCellsAt, keccakValueBytes]; omega
   have hC : (List.range n).map (fun k => st (m + k)) = (((List.range N).map st).drop m).take n := by
     apply List.ext_getElem (by simp; omega)
     intro k h1 h2

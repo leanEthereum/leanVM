@@ -482,11 +482,11 @@ def flushesKeccakC : FlushesC :=
     f.memory (FormC.prod fp (oX.getD (k / 2) 0) (k % 2)) (keccakCnt + keccakStateCells + k)
       (values ++ [FormC.const .zero])) f
   let placed := fun (base : FormC) (k : ℕ) ↦
-    (place.zipIdx.filter fun (_, j) ↦ k < 2 * placedCellsAt (2 * j)).foldl (fun form (fl, j) ↦
+    (place.zipIdx.filter fun (_, j) ↦ k < 2 * Semantics.placedCellsAt (2 * j)).foldl (fun form (fl, j) ↦
       (form.add (FormC.prod fl (out k))).add
         (FormC.sum ((keccakPlaceLimb j k).map fun col ↦ FormC.prod fl col))) base
   let three := flag keccakFlagState ::
-    (place.zipIdx.filter fun (_, j) ↦ placedCellsAt (2 * j) = 3).map (·.1)
+    (place.zipIdx.filter fun (_, j) ↦ Semantics.placedCellsAt (2 * j) = 3).map (·.1)
   let base := keccakCnt + keccakReadCells
   (List.range keccakStateCells).foldl (fun f cell ↦
     let lane := fun (l : Option ℕ) ↦ l.map out

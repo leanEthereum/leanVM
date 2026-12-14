@@ -105,7 +105,7 @@ theorem length_placedBytes (c : Fin 8) (cs : List E) (h : placedCells c ≤ cs.l
     (placedBytes c cs).length = 20 := by
   have hc : 2 * c.val + 20 ≤ 16 * cs.length := by
     have := c.isLt
-    simp only [placedCells, keccakValueBytes] at h
+    simp only [placedCells, placedCellsAt, keccakValueBytes] at h
     omega
   simp only [placedBytes, List.length_take, List.length_drop, keccakValueBytes]
   have : (cs.flatMap fun x => K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)).length = 16 * cs.length := by
@@ -114,7 +114,7 @@ theorem length_placedBytes (c : Fin 8) (cs : List E) (h : placedCells c ≤ cs.l
   omega
 
 @[simp] theorem length_slotValue (a b : E) : (slotValue a b).length = 20 :=
-  length_placedBytes 0 [a, b] (by simp [placedCells, keccakValueBytes])
+  length_placedBytes 0 [a, b] (by simp [placedCells, placedCellsAt, keccakValueBytes])
 
 theorem length_gridValue (st : ℕ → E) (i : ℕ) : (gridValue st i).length = 20 :=
   length_placedBytes _ _ (by simp)

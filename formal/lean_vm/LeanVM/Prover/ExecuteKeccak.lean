@@ -95,7 +95,7 @@ theorem kWritten_le (f : KeccakFlags) : f.written ≤ 13 := by
   split
   · rename_i c _
     have := c.isLt
-    simp only [placedCells, keccakValueBytes]
+    simp only [placedCells, placedCellsAt, keccakValueBytes]
     omega
   · split_ifs <;> omega
 
@@ -310,7 +310,7 @@ theorem kOut_of_writes {rd : K → Option E} {m : Mem} {fp out : ℕ} {f : Kecca
     simp only [hc, kPlaced_eq] at hw
     have hn : 2 * c.val + keccakValueBytes ≤ 16 * placedCells c := by
       have := c.isLt
-      simp only [placedCells, keccakValueBytes]
+      simp only [placedCells, placedCellsAt, keccakValueBytes]
       omega
     refine ⟨placedWrite c ((List.range (placedCells c)).map fun k ↦ m.peek (fp + (out + k)))
       (outputValue output), by simp [placedWrite_length], fun k hk ↦ ?_, placedWrite_limb_two c _ _,
