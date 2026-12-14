@@ -157,14 +157,14 @@ theorem tablesLength : LeanVM.Protocol.Verifier.tables.length = 6 := by decide +
 literals. -/
 
 open LeanVM.Protocol.Verifier in
-theorem tableWidthsLit : tableWidths = [15, 15, 8, 15, 14, 128] := by decide +kernel
+theorem tableWidthsLit : tableWidths = [15, 15, 8, 15, 14, 137] := by decide +kernel
 
 open LeanVM.Protocol.Verifier in
 theorem globalColumnBasesLit : globalColumnBases = [6, 21, 36, 44, 59, 73] := by
   decide +kernel
 
 open LeanVM.Protocol.Verifier in
-theorem keccakVirtualColumnsLit : keccakVirtualColumns = (List.range 56).map (114 + ·) := by
+theorem keccakVirtualColumnsLit : keccakVirtualColumns = (List.range 63).map (116 + ·) := by
   decide +kernel
 
 open LeanVM.Protocol.Verifier in
@@ -182,14 +182,14 @@ theorem columnKappasLit (logMemory logBytecode : ℕ) (tableLogHeights : List �
   rw [e, tables_shape]
 
 open LeanVM.Protocol.Verifier in
-theorem keccakInLit : keccakIn = 16 := by decide +kernel
+theorem keccakInLit : keccakIn = 18 := by decide +kernel
 
 open LeanVM.Protocol.Verifier in
 theorem keccakSlotOfLit (l : ℕ) : keccakSlotOf l =
-    if 16 ≤ l ∧ l < 16 + 25 then some (l - 16)
+    if 18 ≤ l ∧ l < 18 + 25 then some (l - 18)
     else ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].idxOf? l).map (50 + ·) := by
   unfold keccakSlotOf
-  rw [show keccakIn = 16 by decide +kernel, show qkeccakSlots = 50 by decide +kernel,
+  rw [show keccakIn = 18 by decide +kernel, show qkeccakSlots = 50 by decide +kernel,
     show keccakCommitted.take qkeccakSpare = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] by
       decide +kernel]
 

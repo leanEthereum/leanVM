@@ -301,7 +301,7 @@ theorem flag_atoms : call 4 = 69 ∧ call 5 = 81 ∧ call 6 = 93 ∧ call 7 = 10
     closure 4 = 68 ∧ closure 5 = 80 ∧ ctor 3 = 49 ∧ ctor 4 = 61 ∧ ctor 6 = 85 ∧ field = 18 ∧
     arrGet = 41 ∧ kMul = 144 ∧ fields 3 = 36 ∧ fields 4 = 48 ∧ fields 8 = 96 ∧ capture 1 = 17 ∧
     capture 2 = 34 ∧ capture 3 = 51 ∧ capture 4 = 68 ∧ capture 5 = 85 ∧ capture 0 = 0 ∧
-    num = 24 := by
+    num = 24 ∧ case = 29 := by
   and_intros <;> rfl
 
 theorem ite_le_add {c : Prop} [Decidable c] (a b : ℕ) : (if c then a else b) ≤ a + b := by
@@ -336,10 +336,24 @@ theorem natBitC_price_le (n k : ℕ) (hn : n < 2 ^ 64) (hk : k < 64) :
   bound_ops
   kit_omega [flag_atoms]
 
+theorem cond_le_add (c : Bool) (a b : ℕ) : (bif c then a else b) ≤ a + b := by
+  cases c <;> simp
+
+theorem op_add_le_word {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : op .add a b ≤ word :=
+  op_le_word ha hb
+
+theorem op_equal_le_word {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : op .equal a b ≤ word :=
+  op_le_word ha hb
+
 theorem valid_price_le (f : KeccakFlagBits) :
     LeanVM.Ram.Auto.LeanVM.Semantics.KeccakFlagBits.valid.c0.price f ≤ 5000 := by
+  have := Bool.toNat_le f.state
+  have := Bool.toNat_le f.two
   rw [LeanVM.Ram.Auto.LeanVM.Semantics.KeccakFlagBits.valid.c0.price_eq]
-  cases_opts <;> bound_by [@ite_le_add] <;> kit_omega [flag_atoms]
+  cases_opts <;>
+    simp only [Option.isSome_none, Option.isSome_some, Bool.toNat_false, Bool.toNat_true] <;>
+    bound_by [@ite_le_add, @cond_le_add, @op_add_le_word, @op_equal_le_word] <;>
+    kit_omega [flag_atoms]
 
 theorem flagBitsNat_price_le (f : KeccakFlagBits) :
     LeanVM.Ram.Extractor.flagBitsNat.c0.price f ≤ 4000 := by
