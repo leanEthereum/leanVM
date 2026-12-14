@@ -515,8 +515,8 @@ fn flushes_keccak() -> Flushes {
     // The writes, one mode: the output state's cells in the layout `out_odd` names, a limb with no lane zero, all
     // thirteen under `state` and the first two under `two`; else a placed write `place = 2c`, in the even layout, of the
     // output's 20 bytes at byte 2c and the cells' other bytes, the fills': limb `k` leaves its default, output lane `k`,
-    // for `keccak_place_limb`'s. Cells 0 and 1 always, cell 2 under `state` or a placed write of three cells, the rest
-    // under `state`.
+    // for `keccak_place_limb`'s, which assume the even layout: `keccak_flags_are_valid` allows `out_odd` only with `state`.
+    // Cells 0 and 1 always, cell 2 under `state` or a placed write of three cells, the rest under `state`.
     let placed = |base: Form, k: usize| {
         let mut form = base;
         for (c, &f) in place.iter().enumerate().filter(|&(c, _)| k < 2 * placed_cells(2 * c)) {

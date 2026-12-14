@@ -31,12 +31,12 @@ pub const LOCAL_BITS: usize = 11;
 pub const LANE_BITS: usize = 5;
 /// The lane holding the value's bytes 16 to 19, the piece: its low 32 bits.
 const PIECE_LANE: usize = 2;
-/// A value's bytes: the output's first 20, lanes 0 and 1 then the piece. A value cell holds them in its three limbs,
-/// the third's low 32 bits.
+/// A value's bytes: the output's first 20, lanes 0 and 1 then the piece. A value slot holds them at its bytes 0..20, in
+/// its first cell's two limbs and its second cell's low 32 bits.
 pub const VALUE_BYTES: usize = 20;
 /// The bits of the piece, the value's bytes past its first two limbs.
 pub const PIECE_BITS: usize = 8 * (VALUE_BYTES - 16);
-/// Under `val`, the value cell `x_s` gives input bytes `VALUE_AT[s]..VALUE_AT[s] + VALUE_BYTES`, one run over both
+/// Under `val`, the value slot `x_s` gives input bytes `VALUE_AT[s]..VALUE_AT[s] + VALUE_BYTES`, one run over both
 /// cells, after a hash's 20-byte parameter and 22-byte address.
 pub const VALUE_AT: [usize; 2] = [42, 42 + VALUE_BYTES];
 
@@ -83,7 +83,7 @@ const fn value_windows(s: isize) -> [Option<Window>; 2] {
 /// The output words' value windows past the piece, by their byte offset `s`: limb `k` of a placed write at byte `o`
 /// is window `8 k - o`, for every even `o` below 16.
 pub const WINDOW_OFFSETS: [isize; 10] = [-6, -4, -2, 2, 4, 6, 10, 12, 14, 18];
-/// The words a claim on the output weighs: its 25 lanes, the piece (its bytes 16 and 17), then the value windows.
+/// The words a claim on the output weighs: its 25 lanes, the piece (its bytes 16 to 19), then the value windows.
 pub const OUTPUT_WORDS: usize = STATE_LANES + 1 + WINDOW_OFFSETS.len();
 /// The output word of value window `s` (`W_s`): `W_0` is lane 0, `W_8` lane 1, `W_16` the piece.
 pub const fn window_word(s: isize) -> usize {
@@ -177,7 +177,7 @@ pub const PART_B_SLOT: usize = QKECCAK_SLOTS + KECCAK_PART_B_COL;
 pub const PART_A_SLOT: usize = QKECCAK_SLOTS + KECCAK_PART_A_COL;
 /// The input words holding value bytes, as runs `[from, to)` of input bytes no lane holds whole, placed from byte `at`
 /// of the word: the value bytes of the lanes the values start and end in, where their lanes hold them, then the three
-/// limbs of value cell `x0`, then of `x1`, from byte 0.
+/// limbs of value slot `x0`, then of `x1`, from byte 0.
 const VALUE_WORDS: [(usize, usize, usize); 8] = {
     let ([x0, x1], end) = (VALUE_AT, VALUE_AT[1] + VALUE_BYTES);
     [

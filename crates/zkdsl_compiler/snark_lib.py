@@ -274,9 +274,9 @@ def keccak_row(
     x1=None,
     odd: int = 0,
     out_odd: int = 0,
-    out_two: int = 0,
-    out_all: int = 0,
     val: int = 0,
+    state: int = 0,
+    two: int = 0,
     place: Optional[int] = None,
 ) -> None:
     """One `KECCAK` with every operand named and no padding added: `cells` the
@@ -288,13 +288,13 @@ def keccak_row(
     - `odd`: the message cells in the odd layout (cell 0 holds lane 0 in its
       limb c1, cell c >= 1 lanes 2c - 1 and 2c), else the even one (cell c
       lanes 2c and 2c + 1, cell 8 lane 16 in its low limb).
-    - `val` (not with `odd`): input bytes 40..58 are the value in `x0` and
-      bytes 58..76 the value in `x1`, each slot holding its 18 bytes at its
-      bytes 0..18 and zero at 18..32; the message cells hold zero there.
-    - `out` is a stack run of the cells written: the output state's first cell,
-      its first two under `out_two`, all thirteen under `out_all`, in the
-      layout `out_odd` names.
-    - `place=o` (an even byte offset below 16, with `out_two` and not
-      `out_odd`): the two cells take the output's first 18 bytes at their byte
-      `o`, their other bytes kept as they stand."""
-    _ = cells, out, cap, x0, x1, odd, out_odd, out_two, out_all, val, place
+    - `val` (not with `odd`): input bytes 42..62 are the value in `x0` and
+      bytes 62..82 the value in `x1`, each slot holding its 20 bytes at its
+      bytes 0..20 and zero at 20..32; the message cells hold zero there.
+    - One write mode, into `out`, a stack run of the cells written: `state`
+      all thirteen cells of the output state, in the layout `out_odd` names;
+      `two` its first two cells, 32 bytes; `place=o` (an even byte offset
+      below 16) the output's first 20 bytes at byte `o` of two cells (three
+      when o is 14), their other bytes kept as they stand. `out_odd` only
+      with `state`."""
+    _ = cells, out, cap, x0, x1, odd, out_odd, val, state, two, place

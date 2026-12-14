@@ -25,7 +25,7 @@ pub const RATE_CELLS: usize = verifier::layout::KECCAK_READS;
 /// Capacity cells a `KECCAK` reads, lanes 17..25 two to a cell ([`Op::Keccak`]'s `cap`).
 pub const CAP_CELLS: usize = verifier::layout::KECCAK_CAP_CELLS;
 /// Cells a state takes in memory: its nine rate cells in a layout, then its four capacity cells. A `KECCAK` under
-/// `out_all` writes them at `out`.
+/// `state` writes them at `out`.
 pub const STATE_CELLS: usize = verifier::layout::KECCAK_STATE_CELLS;
 
 /// Frame-relative offset operand.

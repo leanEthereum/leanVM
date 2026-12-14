@@ -4595,7 +4595,7 @@ def verify_lean_sphincs(signer, tabs):
     dg[4] = SP_FRAME
     dg[8] = CLOSE
     c0 = claim_cells(signer, h, rnd[1], dg, SP_FRAME0, 1)
-    # H_msg's 32 bytes, its whole state written.
+    # H_msg's 32 bytes, the output's first two cells.
     d = StackBuf(2)
     keccak_row([rnd[0], dg[1], dg[2], dg[3], dg[4], dg[5], dg[6], dg[7], dg[8]], d, two=1)
     # The rest runs, the cells 3 to 8 of a hash of one value and of a node.
