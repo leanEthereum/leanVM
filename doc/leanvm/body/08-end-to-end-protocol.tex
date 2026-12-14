@@ -69,11 +69,11 @@ The count tree pads the same way, and whatever its padding leaves are, $R_c\neq0
 
 \subsection{The \texttt{KECCAK} claims}\label{sec:e2e-keccak}
 
-The \texttt{KECCAK} table has two kinds of columns that no commitment holds (\S\ref{sec:tab-keccak}): its $35$ \emph{output words}, read from the permutation's output, and its $21$ \emph{input words}, runs of bits of committed slots. The table sumcheck (\S\ref{sec:air}) still uses them: it ends at the table's point $\tau=\fc_{<\kbatch}$ with a value claimed for each, $\bar o_w$ for output word $w<35$ and $\bar\iota_v$ for input word $v<21$. These $56$ values are proved by the Keccak reduction (Annex~\ref{annex:keccak}), which takes one claim on the output and one on the input words, both at $\tau$.
+The \texttt{KECCAK} table has two kinds of columns that no commitment holds (\S\ref{sec:tab-keccak}): its $36$ \emph{output words}, read from the permutation's output, and its $28$ \emph{input words}, runs of bits of committed slots. The table sumcheck (\S\ref{sec:air}) still uses them: it ends at the table's point $\tau=\fc_{<\kbatch}$ with a value claimed for each, $\bar o_w$ for output word $w<36$ and $\bar\iota_v$ for input word $v<28$. These $64$ values are proved by the Keccak reduction (Annex~\ref{annex:keccak}), which takes one claim on the output and one on the input words, both at $\tau$.
 
-To make two claims of the $56$, the verifier weights them with an $\eq$ table. It samples $a\in\E^7$ and sets $e_i=\eq(a,i)$ for $i<128$, bit $k$ of $i$ against $a_k$. Output word $w$ gets the weight $e_w$ and input word $v$ the weight $e_{48+v}$, two disjoint ranges of the $128$ indices. The claims are
+To make two claims of the $64$, the verifier weights them with an $\eq$ table. It samples $a\in\E^7$ and sets $e_i=\eq(a,i)$ for $i<128$, bit $k$ of $i$ against $a_k$. Output word $w$ gets the weight $e_w$ and input word $v$ the weight $e_{48+v}$, two disjoint ranges of the $128$ indices. The claims are
 \[
-  X=\sum_{w<35}e_w\,\bar o_w,\qquad I=\sum_{v<21}e_{48+v}\,\bar\iota_v.
+  X=\sum_{w<36}e_w\,\bar o_w,\qquad I=\sum_{v<28}e_{48+v}\,\bar\iota_v.
 \]
 The prover sends nothing in this step: $X$ and $I$ are the verifier's own combinations of values it already holds.
 
