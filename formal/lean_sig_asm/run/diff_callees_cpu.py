@@ -308,8 +308,8 @@ int main(int argc, char **argv) {
             fn_finalize(out_buf + ooff, hasher_buf);
         }
 
-        // 5. keccak256::hash: input lengths below one block, output at two alignments
-        const size_t hash_lens[] = {0, 1, 7, 8, 18, 36, 91, 134, 135};
+        // 5. keccak256::hash: input lengths below one block (the 160-bit callers pass 20, 40, 66 and 120), output at two alignments
+        const size_t hash_lens[] = {0, 1, 7, 8, 20, 40, 66, 91, 120, 134, 135};
         for (size_t hi = 0; hi < sizeof(hash_lens)/sizeof(hash_lens[0]); hi++) {
             size_t len = hash_lens[hi];
             size_t ooff = (hi % 2) ? 3 : 0;

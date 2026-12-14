@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Checks that every copy of the proved stack budget equals its Lean value.
+"""Checks the copies of the proved stack budget that this script lists against their Lean values.
 
 The Lean values are `sphincsStackSize` and `wrapperStackSize` of `SphincsAsm.Statement.X64` and
 `SphincsAsm.Statement.Arm`, evaluated by `lake env lean` in the built project. The copies are
 `COPIES`: the four `lean_pq_native.h` headers, `bindings/README.md`, `bindings/rust/src/sphincs.rs`,
-`bindings/proved_sphincs/src/lib.rs` and `formal/lean_sig_asm/TCB.md`. A copy passes when every
+`bindings/proved_sphincs/src/lib.rs`, `formal/lean_sig_asm/TCB.md` and the two Rust sources of the
+proved build, `formal/lean_sig_asm/rustc/sphincs.rs` and `rustc/wrapper.rs`. A copy passes when every
 five-digit number in it (`22320` or `22,320`) other than a size (`10002-byte`) is one of the four
-Lean values, and both `wrapperStackSize` values appear in it.
+Lean values, and the values it must state appear in it: both `wrapperStackSize` values, except in
+`rustc/sphincs.rs`, which states both `sphincsStackSize` values. Lean docstrings are not checked:
+they cite the constants instead of the numbers.
 
 Before the check, a self-test plants a stale budget and a missing one in a temporary copy and
 expects both rejected.
@@ -29,7 +32,10 @@ COPIES = [
     "bindings/rust/src/sphincs.rs",
     "bindings/proved_sphincs/src/lib.rs",
     "formal/lean_sig_asm/TCB.md",
+    "formal/lean_sig_asm/rustc/sphincs.rs",
+    "formal/lean_sig_asm/rustc/wrapper.rs",
 ]
+CALLEE_ONLY = {"formal/lean_sig_asm/rustc/sphincs.rs"}
 FIVE_DIGITS = re.compile(r"\b\d{2},?\d{3}\b(?!-byte)")
 
 
@@ -47,10 +53,10 @@ def lean_values(arch: str) -> tuple[int, int]:
 
 def problems(text: str, allowed: set[int], wrappers: tuple[int, int]) -> list[str]:
     """What is wrong with the stack budget in `text`: a five-digit number that is no Lean value, or
-    a `wrapperStackSize` value that does not appear."""
+    a value of `wrappers` (the values `text` must state) that does not appear."""
     found = {int(m.group().replace(",", "")) for m in FIVE_DIGITS.finditer(text)}
     out = [f"{n} is no Lean stack size" for n in sorted(found - allowed)]
-    out += [f"wrapperStackSize {w} is missing" for w in wrappers if w not in found]
+    out += [f"stack size {w} is missing" for w in wrappers if w not in found]
     return out
 
 
@@ -72,7 +78,8 @@ def main() -> int:
     self_test(allowed, wrappers)
     failed = False
     for rel in COPIES:
-        for p in problems((REPO / rel).read_text(), allowed, wrappers):
+        required = (x64[0], arm[0]) if rel in CALLEE_ONLY else wrappers
+        for p in problems((REPO / rel).read_text(), allowed, required):
             print(f"error: {rel}: {p}", file=sys.stderr)
             failed = True
     if failed:
