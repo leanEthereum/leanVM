@@ -478,37 +478,32 @@ def x64ProgramAt (elf : File) (va : Nat) (prog : Program) : Bool :=
       | .ok _ => true
       | .error _ => false
 
-/-- Whether each call that the copy of `prog` at `va` makes to a function of `callees`, directly or
-through a GOT slot whose value the file fixes, lands on code that matches that function's program.
-With no `callees` it holds of every copy. A wrapper is a few instructions around one call, so
-another wrapper with the same instructions and another callee (`xmss_verify_bool` beside
-`sphincs_verify_bool`) matches its program byte for byte; this tells the two apart, and still
-counts a second copy of a proved wrapper that calls a second copy of its proved callee. A copy
-that cannot be scanned counts. -/
-def x64CopyCallsCopies (elf : File) (prog : Program) (callees : List (String × Program))
-    (va : Nat) : Bool :=
+/-- Whether one of the calls that the copy of `prog` at `va` makes, directly or through a GOT slot
+whose value the file fixes, lands on code that matches a program of `others`. A wrapper is a few
+instructions around one call, so the wrapper of another scheme (`xmss_verify_bool` beside
+`sphincs_verify_bool`) matches its program byte for byte and differs only in its callee: with the
+other scheme's proved verifier as `others`, this tells the two apart. A copy that cannot be scanned
+calls none. -/
+def x64CopyCallsOther (elf : File) (prog : Program) (others : List Program) (va : Nat) : Bool :=
   match scanX64Func elf va prog with
-  | .error _ => true
-  | .ok (_, calls, _, _) =>
-    calls.all fun (cname, cva) =>
-      match callees.find? (fun p => p.1 == cname) with
-      | none => true
-      | some (_, cprog) => x64ProgramAt elf cva cprog
+  | .error _ => false
+  | .ok (_, calls, _, _) => calls.any fun (_, cva) => others.any (x64ProgramAt elf cva)
 
 /-- The functions of `fns` of which `elf` holds more than one copy, each with the addresses of its
-copies. A copy counts only if its calls to the functions of `callees` land on copies of them
-(`x64CopyCallsCopies`; every copy counts when `callees` is empty). It counts strict copies only
-(`x64FuncCopies` at every byte offset of every executable segment, writable ones included): bytes
-that decode to the instructions of the function, any target for its calls to other functions. A copy
-whose GOT loads or calls a linker relaxed (`lea`, `addr32 call`) is not counted. Applied to the
-entry points a binding calls: a second copy of one is code that `verifyX64Elf` checks against
-nothing, so a caller could reach it in place of the checked one. A callee needs no such check, as
-the checked entry points call the checked callee addresses; rustc can also emit a callee such as
-`keccak_f` again for unrelated Rust code. -/
-def x64DuplicateCopies (fns : List (String × Program)) (elf : File)
-    (callees : List (String × Program) := []) : List (String × List Nat) :=
+copies. A copy whose calls reach a program of `others` does not count (`x64CopyCallsOther`); every
+other copy counts, whatever it calls. It counts strict copies only (`x64FuncCopies` at every byte
+offset of every executable segment, writable ones included): bytes that decode to the instructions
+of the function, any target for its calls to other functions. A copy whose GOT loads or calls a
+linker relaxed (`lea`, `addr32 call`) is not counted. Applied to the entry points a binding calls: a
+second copy of one is code that `verifyX64Elf` checks against nothing, so a caller could reach it in
+place of the checked one. A callee needs no such check, as the checked entry points call the
+checked callee addresses; rustc can also emit a callee such as `keccak_f` again for unrelated Rust
+code. -/
+def x64DuplicateCopies (fns : List (String × Program)) (elf : File) (others : List Program) :
+    List (String × List Nat) :=
   fns.filterMap fun (name, prog) =>
-    match (x64FuncCopies elf prog [] (writable := true)).filter (x64CopyCallsCopies elf prog callees) with
+    match (x64FuncCopies elf prog [] (writable := true)).filter
+        (! x64CopyCallsOther elf prog others ·) with
     | copies@(_ :: _ :: _) => some (name, copies)
     | _ => none
 

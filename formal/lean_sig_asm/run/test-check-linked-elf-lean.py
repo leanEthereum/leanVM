@@ -49,8 +49,9 @@ Verifies:
   `check-linked-elf-xmss-{x64,arm}`): the wrappers of the two schemes have the same instructions
   apart from their callee, so a library that holds both schemes' wrappers MUST pass all four. A
   second copy of one scheme's wrappers that calls the proved verifier MUST fail that scheme's
-  checker and pass the other's; a second copy of the verifiers, and one of the verifiers and the
-  wrappers that call them, MUST fail all four.
+  checker and pass the other's; a copy of one scheme's wrappers that calls an unproved function
+  (a stub in place of the verifier), a second copy of the verifiers, and one of the verifiers and
+  the wrappers that call them, MUST fail all four.
 """
 
 import glob
@@ -398,6 +399,13 @@ def dup_objects(clang: str, objcopy: str, arch: str, d: Path) -> tuple[Path, Pat
     return outs[0], outs[1]
 
 
+# An unproved function in place of a verifier: it accepts every signature.
+STUB_VERIFY = {
+    "x86_64": ".text\n.globl stub_verify\n.type stub_verify,@function\nstub_verify:\n  movl $1, %eax\n  ret\n",
+    "aarch64": ".text\n.globl stub_verify\n.type stub_verify,%function\nstub_verify:\n  mov x0, #1\n  ret\n",
+}
+
+
 # An exported entry that calls the four wrappers of the two schemes.
 BOTH_CALLER = """
 #define ARGS const unsigned char *pk, unsigned long pkl, const unsigned char *m, unsigned long ml, \\
@@ -468,6 +476,17 @@ def test_copies_across_schemes(clang: str, objcopy: str, linker: str, d: Path) -
                       ["--wrappers", "all", str(lib)])
             neg += 1
             pos += 1
+        stub = assemble(clang, arch, d, f"stub-verify-{arch}", STUB_VERIFY[arch])
+        for stem, verify in (("wrapper", "sphincs_verify"), ("xmss-wrapper", "xmss_verify")):
+            renames = ["--redefine-sym", f"{verify}=stub_verify"]
+            for w in (f"{verify}_bool", f"{verify}_checked"):
+                renames += ["--redefine-sym", f"{w}=stub_{w}"]
+            dup = proved_object(clang, objcopy, arch, d, stem, "-stub", tuple(renames))
+            lib = build_both(clang, objcopy, linker, arch, d, f"both-stub-{stem}", (dup, stub))
+            for b, own in zip(checkers, ("sphincs_verify", "xmss_verify")):
+                expect_fail(f"{arch} {b.name}: a copy of the `{verify}` wrappers that calls a stub", b,
+                            ["--wrappers", "all", str(lib)], f"copies of proved function `{own}_bool`")
+                neg += 1
         dup_sig = proved_object(clang, objcopy, arch, d, "signatures", "-dup", ("--prefix-symbols=dup_",))
         dup_wrappers = tuple(proved_object(clang, objcopy, arch, d, s, "-dup", ("--prefix-symbols=dup_",))
                              for s in ("wrapper", "xmss-wrapper"))

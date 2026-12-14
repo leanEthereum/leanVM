@@ -1,5 +1,6 @@
 module
 
+import SphincsAsm.Statement.BinaryArm
 import XmssAsm.Statement.BinaryArm
 
 /-!
@@ -10,11 +11,11 @@ Verifies linked AArch64 ELF binaries directly from raw bytes using the pure Lean
 Zero invocations of `clang`, `ld`, `objdump`, or `.s` text parsing.
 
 Beyond `checkLinkedElfArm`, it rejects a binary that holds a second copy of a proved entry point
-(`armDuplicateCopies`) and, unless `--no-require-caller`, a binary in which no call outside the
-proved code (`bl`, `b`, or `blr`/`br` through a GOT slot that is read-only at run time) reaches each
-selected wrapper (`xmss_verify` when no wrapper is selected), by
-`armCallersOf`. The caller check is an accident gate, not a proof: a binary can hold a call that
-never runs.
+(`armDuplicateCopies`; a copy that calls the proved `sphincs_verify` is leanSPHINCS's wrapper and
+does not count) and, unless `--no-require-caller`, a binary in which no call outside the proved
+code (`bl`, `b`, or `blr`/`br` through a GOT slot that is read-only at run time) reaches each
+selected wrapper (`xmss_verify` when no wrapper is selected), by `armCallersOf`. The caller check is
+an accident gate, not a proof: a binary can hold a call that never runs.
 -/
 
 namespace CheckLinkedElfXmssArm
@@ -97,7 +98,7 @@ def checkBytes (elfBytes : ByteArray) (wrappers : WrapperMode)
   let elf ← NativeRustc.Binary.Elf64.parse elfBytes
   -- The entry points: `xmss_verify` and the selected wrappers, which follow the core functions.
   for (name, copies) in armDuplicateCopies (spec.codeFns.take 1 ++ spec.codeFns.drop coreCount) elf
-      spec.codeFns do
+      ((SphincsAsm.Statement.BinaryArm.sphincsArmElfSpecFor .none).codeFns.take 1 |>.map (·.2)) do
     throw s!"{copies.length} copies of proved function `{name}` at {copies.map hexNat}"
   let proved := lay.codeAddrs.zip (spec.codeFns.map fun p => countArmInstrs p.2 * 4)
   let mut callerLines : List String := []
