@@ -13,6 +13,13 @@ pub(super) fn pack_16_bytes(bytes: &[u8]) -> F192 {
     F192::new(lane(0), lane(8), 0)
 }
 
+/// Up to eight bytes, little-endian, as a cell's low limb.
+pub(super) fn low_limb(bytes: &[u8]) -> F192 {
+    let mut limb = [0; 8];
+    limb[..bytes.len()].copy_from_slice(bytes);
+    F192::new(u64::from_le_bytes(limb), 0, 0)
+}
+
 /// A LeanDA symbol as the guest reads it: a word whose top limb is zero.
 pub(super) fn symbol(s: lean_da::Symbol) -> F192 {
     F192::new(s as u64, (s >> 64) as u64, 0)

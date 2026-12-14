@@ -4,9 +4,7 @@ use super::MAX_RECURSIONS;
 use super::child::{MU_CAP, QUERY_WINDOW_BITS, STREAM_CAP, block_groups, col_groups, merkle_cap_depth, whir_levels};
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::RECURSION_AGG_LABEL;
-use super::hints::{
-    DIGIT_GROUP, LX_LAST, LX_WINDOW, SP_LAST, SP_ROOTS_LAST, SP_TOP_WINDOWS, SP_WOTS_BLOCKS, WOTS_BLOCKS,
-};
+use super::hints::{DIGIT_GROUP, LX_LAST, LX_WINDOW, SP_LAST, SP_ROOTS_LAST, SP_WOTS_BLOCKS, WOTS_BLOCKS};
 use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, STATEMENT_HEADER, frame_parts};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::RATE_SCALARS;
@@ -975,7 +973,4 @@ fn signature_placeholders(ph: &mut Placeholders) {
     ] {
         ph.set(name, type_cell(t));
     }
-    // The guest's top windows, a constant list there.
-    const _: () = assert!(SP_TOP_WINDOWS[0].0 == 0 && SP_TOP_WINDOWS[1].0 == 7 && SP_TOP_WINDOWS[2].0 == 14);
-    const _: () = assert!(SP_TOP_WINDOWS[0].1 == 7 && SP_TOP_WINDOWS[1].1 == 7 && SP_TOP_WINDOWS[2].1 == 6);
 }

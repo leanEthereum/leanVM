@@ -1,6 +1,6 @@
 //! Claim-list digests and a node's public statement.
 
-use super::cells::{cell_bytes, count, pack_16_bytes, word_bytes};
+use super::cells::{cell_bytes, count, low_limb, pack_16_bytes, word_bytes};
 use super::deferred::DeferredBytecodeClaim;
 use super::guest::fiat_shamir_iv_scalars;
 use super::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim};
@@ -45,21 +45,9 @@ pub(super) const CLAIM_HINT: usize = 13;
 /// A hash value's bytes, a root or a public parameter.
 type Value = [u8; 20];
 
-/// The little-endian number of up to eight bytes, as a cell's low limb.
-fn le(bytes: &[u8]) -> F192 {
-    let mut out = [0; 8];
-    out[..bytes.len()].copy_from_slice(bytes);
-    F192::new(u64::from_le_bytes(out), 0, 0)
-}
-
-/// A claim's bytes: `root | P | M`.
-fn claim_bytes(root: &Value, p: &Value, message: &[u8; 40]) -> Vec<u8> {
-    [&root[..], p, message].concat()
-}
-
-/// A claim's cells in a list, its bytes 16 a cell.
+/// A claim's cells in a list, its bytes `root | P | M` 16 a cell.
 fn claim_cells(root: &Value, p: &Value, message: &[u8; 40]) -> [F192; CLAIM_CELLS] {
-    let bytes = claim_bytes(root, p, message);
+    let bytes = [&root[..], p, message].concat();
     std::array::from_fn(|k| pack_16_bytes(&bytes[16 * k..]))
 }
 
@@ -67,9 +55,9 @@ fn claim_cells(root: &Value, p: &Value, message: &[u8; 40]) -> [F192; CLAIM_CELL
 /// words `P[0..4]` to `P[16..20]`, the root's bytes 16 to 20, its limbs `root[0..8]` and `root[8..16]`, then the
 /// message's five limbs.
 fn claim_hint(root: &Value, p: &Value, message: &[u8; 40]) -> Vec<F192> {
-    let words = p.chunks(4).map(le);
-    let root_parts = [le(&root[16..]), le(&root[..8]), le(&root[8..16])];
-    let hint: Vec<F192> = words.chain(root_parts).chain(message.chunks(8).map(le)).collect();
+    let words = p.chunks(4).map(low_limb);
+    let root_parts = [low_limb(&root[16..]), low_limb(&root[..8]), low_limb(&root[8..16])];
+    let hint: Vec<F192> = words.chain(root_parts).chain(message.chunks(8).map(low_limb)).collect();
     debug_assert_eq!(hint.len(), CLAIM_HINT);
     hint
 }

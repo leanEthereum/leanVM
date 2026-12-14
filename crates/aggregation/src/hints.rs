@@ -1,6 +1,6 @@
 //! Hint streams and the raw signatures' witnesses.
 
-use super::cells::{count, pack_16_bytes};
+use super::cells::{count, low_limb, pack_16_bytes};
 use super::error::AggregateError;
 use super::statement::{lean_sphincs_claim_hint, lean_xmss_claim_hint};
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
@@ -27,7 +27,7 @@ const _: () = {
     assert!(W == 4 && V == 40 && CHAIN_LEN == 16 && N == 20);
     assert!(ENCODING_INPUT_LEN == 66 && COUNTER_LEN == 4 && PREFIX_LEN == 42);
 };
-const _: () = assert!(PREFIX_LEN == lean_sphincs::internals::PREFIX_LEN && PREFIX_LEN == 42);
+const _: () = assert!(PREFIX_LEN == lean_sphincs::internals::PREFIX_LEN);
 
 /// Named hint entries for a single sub-proof, ordered within each stream.
 pub(super) type SubHints = Vec<(&'static str, Vec<F192>)>;
@@ -93,22 +93,15 @@ pub(super) fn digit_hints(codeword: &[u8], group: usize, base: usize) -> Vec<F19
     codeword.chunks(group).map(|digits| count(index(digits))).collect()
 }
 
-/// Up to eight bytes, little endian, in a cell's low limb.
-fn le(bytes: &[u8]) -> F192 {
-    let mut out = [0; 8];
-    out[..bytes.len()].copy_from_slice(bytes);
-    F192::new(u64::from_le_bytes(out), 0, 0)
-}
-
 /// A 20-byte value as a slot: two cells holding its bytes, zero past them.
 pub(super) fn value_slot(value: &[u8; lx::N]) -> [F192; 2] {
-    [pack_16_bytes(value), le(&value[16..])]
+    [pack_16_bytes(value), low_limb(&value[16..])]
 }
 const _: () = assert!(lx::N == 20 && lean_sphincs::internals::N == 20);
 
 /// A randomizer as the guest hints it: its first 16 bytes as a cell, then its last four in K.
 pub(super) fn randomizer_hint(r: &[u8; lx::N]) -> Vec<F192> {
-    vec![pack_16_bytes(r), le(&r[16..])]
+    vec![pack_16_bytes(r), low_limb(&r[16..])]
 }
 
 /// Slots, in order: a key's chain starts (one `wots_chain` entry; a chain at the top digit's start is its end), or a
@@ -129,12 +122,12 @@ fn tree_word(v: u64) -> F192 {
     F192::new(b[0] << 8 | b[1] << 16 | b[2] << 24 | b[3] << 32, 0, 0)
 }
 
-/// The cell from which a key's stream is laid out in grid cells: block 0 reads its first two values from value cells.
+/// The first cell of a key's stream the guest hints: block 0 reads the first two values from slots.
 const GRID0: usize = 5;
 
 /// A key's stream as the guest hints it, the padded input `P | ADRSc | values` 16 bytes a cell: its cells from
-/// [`GRID0`] to the one before its last, the bytes the first two values take zero (block 0 reads them from value cells);
-/// then its edge: the last cell's low limb, and the bytes of its high limb before the padding.
+/// [`GRID0`] to the one before its last, the bytes the first two values take zero (block 0 reads them from slots); then
+/// its edge: the last cell's low limb, and the bytes of its high limb before the padding.
 pub(super) fn key_stream(values: &[u8]) -> (Vec<F192>, [F192; 2]) {
     let mut input = [&[0; PREFIX_LEN][..], values].concat();
     let end = input.len();
@@ -145,11 +138,14 @@ pub(super) fn key_stream(values: &[u8]) -> (Vec<F192>, [F192; 2]) {
     let grid = (GRID0..last).map(|k| pack_16_bytes(&input[16 * k..])).collect();
     (
         grid,
-        [le(&input[16 * last..16 * last + 8]), le(&input[16 * last + 8..end])],
+        [
+            low_limb(&input[16 * last..16 * last + 8]),
+            low_limb(&input[16 * last + 8..end]),
+        ],
     )
 }
 
-/// The last cell of a key's stream of `values` bytes of values, and the stream's blocks.
+/// The last cell of a key's stream of `values` bytes of values.
 pub(super) const fn stream_last(values: usize) -> usize {
     (PREFIX_LEN + values - 1) / 16
 }
@@ -219,8 +215,9 @@ pub(super) fn lean_xmss_hints(
     Ok(hints)
 }
 
-/// The top layer's leaf windows, by their first bit and width: the guest's `SP_TOP_LO` and `SP_TOP_BITS`.
-pub(super) const SP_TOP_WINDOWS: [(u32, u32); 3] = [(0, 7), (7, 7), (14, 6)];
+/// The top layer's leaf windows, by their first bit and width: window `w`'s are `7 w` and `7 - w // 2`, `lo` and `n` in
+/// the guest's `sp_top_window`.
+const SP_TOP_WINDOWS: [(u32, u32); 3] = [(0, 7), (7, 7), (14, 6)];
 const _: () = assert!(lean_sphincs::internals::LAYER_HEIGHTS[2] == 20);
 
 /// One leanSPHINCS signature's witness: its claim's hint ([`lean_sphincs_claim_hint`]), `R`, the digest's bits no window
@@ -254,7 +251,7 @@ pub(super) fn lean_sphincs_hints_at(
     let d = message_digest(r, seed, pk_root(pk), message);
     let (l0, l1, top) = (idx % 32, (idx >> 5) % 32, idx >> 10);
     let junk = vec![
-        le(&d[27..31]),
+        low_limb(&d[27..31]),
         count(d[31].into()),
         count((d[21] & 63).into()),
         count((d[22] >> 1).into()),
