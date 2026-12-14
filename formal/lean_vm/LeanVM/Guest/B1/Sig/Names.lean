@@ -34,69 +34,48 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 inductive XName where
   /-- `signer`, the claim's pointer. -/
   | signer
-  /-- `tabs`, the window table's pointer (`exponent_tables`), whose entry at `g^v` is `v`. -/
+  /-- `tabs`, the window table's pointer (`exponent_tables`). -/
   | bb
-  /-- `c[i]`, the claim's hint (`lx_claim`): its cells, the third plus `c[15]`, then the pieces the
-  rows of `canonical_claim` and the two value reads read. -/
-  | c (i : ℕ)
-  /-- `canonical_claim`'s `state[j]`, the output both its rows write, and `spare[j]`, the value
-  reads' output cells. -/
-  | cst (j : ℕ)
+  /-- `h[i]`, the claim's hint (`lx_claim`, `CLAIM_HINT` words). -/
+  | h (i : ℕ)
+  /-- `rnd[j]` (`lx_rand`): `R`'s first sixteen bytes, then its last four in `K`. -/
+  | rnd (j : ℕ)
+  /-- `edge[j]` (`lx_stream_edge`): the last stream cell's low limb and its high limb's low bytes. -/
+  | edge (j : ℕ)
+  /-- `spare[j]`, the outputs of the `range_row`s: row `r`'s cells `2 r`, `2 r + 1`. -/
   | spare (j : ℕ)
-  /-- `kn[j]`, a node's tail run. -/
-  | kn (j : ℕ)
   /-- `his[w]`, the index above window `w` (`lx_index`). -/
   | his (w : ℕ)
   /-- `windows[w]`, window `w`'s bits in the exponent (`lx_windows`). -/
   | win (w : ℕ)
   /-- `windows[w]`'s range check: its complement (`j = 0`) and the two words it reads. -/
   | rcw (w j : ℕ)
-  /-- `b0` to `b3`, the index's bytes, and `keypair`. -/
-  | b (k : ℕ)
-  | keypair
-  /-- The T cells `tc`, `tpk`, `tt`. -/
-  | tc
-  | tpk
-  | tt
-  /-- `stream[k]`, the one-time key's grid (`lx_stream` for `1 ≤ k ≤ 80`). -/
-  | st (k : ℕ)
-  /-- `edges[j]`, the grid's edge lanes (`lx_stream_edges`). -/
-  | edge (j : ℕ)
-  /-- `rand[j]` (`lx_rand`): `R`'s first sixteen bytes, then its last two in the exponent. -/
-  | rand (j : ℕ)
-  /-- `rand[1 + j]`'s range check and the byte word the window table `tabs` holds at it. -/
-  | rcr (j k : ℕ)
-  | rbyte (j : ℕ)
-  /-- `d1`, `leaf_bytes`, and the digest row's last cell `c[7] + leaf_bytes`. -/
-  | d1
-  | leafBytes
-  | c7
   /-- `digest[j]`. -/
   | dig (j : ℕ)
   /-- `groups[g]`, digit group `g` in the exponent (`lx_digits`). -/
   | grp (g : ℕ)
   /-- `groups[g]`'s range check. -/
   | rc (g j : ℕ)
-  /-- `powers[s]`. -/
-  | pow (s : ℕ)
   /-- `starts[k]`, every chain's hinted start (`wots_chain`): chain `i`'s at `k = 2 i, 2 i + 1`. -/
   | start (k : ℕ)
   /-- Slot cell `u` of chain `i` in arm `v` of its group's dispatch, `u ≥ 2`: each step's fresh
   slot. -/
   | cv (i v u : ℕ)
+  /-- `vals[k]`, the key's first two values' slots. -/
+  | vals (k : ℕ)
+  /-- `grid[k]`, the one-time key's stream from cell `GRID0` (`lx_stream` for `k < LX_LAST - GRID0`). -/
+  | st (k : ℕ)
   /-- `digit_product` and the encoding's cell after group `g`. -/
   | prod (g : ℕ)
   | encd (g : ℕ)
-  /-- `states[j]`, the key's blocks' states, and `xs[j]`, the cells XORed into them. -/
+  /-- `states[j]`, the key's blocks' states. -/
   | state (j : ℕ)
-  | xs (j : ℕ)
   /-- `cur[k]`, the path's slots (`cur[0..2]` the leaf). -/
   | cur (k : ℕ)
   /-- `sib[k]`, the path's siblings (`lx_sibs`). -/
   | sib (k : ℕ)
-  /-- `q[k]`, the windows' parts of the address words below them (`lx_q`), and `p[k]`, their sums. -/
+  /-- `q[k]`, the windows' parts of the address words below them (`lx_q`). -/
   | q (k : ℕ)
-  | p (k : ℕ)
   /-- A temporary of the reference function, numbered by its writer. -/
   | tmp (k : ℕ)
   deriving DecidableEq
