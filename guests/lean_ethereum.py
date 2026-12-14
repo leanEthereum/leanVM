@@ -444,7 +444,7 @@ MONO_REC = KECCAK_STATE + 2
 # two values from slots and the rest from GRID0 on (`stream_hash`).
 PAD_NODE = 2 ** 16
 CLOSE = 2 ** 63
-GRID0 = 5
+GRID0 = GRID0_PLACEHOLDER
 # The address words' places: w2's last byte at cell 2's bit 40, w3's last at bit 72.
 W2_AT = 2 ** 40
 W3_AT = 2 ** 72
@@ -463,7 +463,7 @@ DIGIT_GROUPS = CHAIN_LENGTH ** DIGIT_GROUP
 DIGIT_SUMS = DIGIT_SUMS_PLACEHOLDER
 # A raw signature's claim hint, either scheme's: P's five 32-bit words, the root's last four bytes, its first two
 # limbs, the message's five limbs (`claim_cells`).
-CLAIM_HINT = 13
+CLAIM_HINT = CLAIM_HINT_PLACEHOLDER
 # FRAME's first four bytes at the digest input's cell 3, bit 96, and its bytes 4 to 20, the input's cell 4.
 LX_FRAME0 = LX_FRAME0_PLACEHOLDER
 LX_FRAME = LX_FRAME_PLACEHOLDER

@@ -123,7 +123,7 @@ fn tree_word(v: u64) -> F192 {
 }
 
 /// The first cell of a key's stream the guest hints: block 0 reads the first two values from slots.
-const GRID0: usize = 5;
+pub(super) const GRID0: usize = 5;
 
 /// A key's stream as the guest hints it, the padded input `P | ADRSc | values` 16 bytes a cell: its cells from
 /// [`GRID0`] to the one before its last, the bytes the first two values take zero (block 0 reads them from slots); then
