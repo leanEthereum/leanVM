@@ -181,7 +181,8 @@ structure Child where
 
 structure NodeWitness where
   children : List Child
-  xmssSignatures : List (LeanXmssClaim × LeanXmss.Signature)
+  /-- The raw leanXMSS signatures, each with the leaf index it verifies at. -/
+  xmssSignatures : List (LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature)
   sphincsSignatures : List (LeanSphincsClaim × Sphincs.Signature)
   /-- The blob matrix the node checks directly, with the DA claim it opens. -/
   daMatrix : Option (DaClaim × Da.MatrixWitness)
@@ -207,7 +208,8 @@ times, each raw signature or child's entry holding one (`main`, `child_claims`,
 `child_claims_mono`, `lean_ethereum.py`: each declared claim has a coverage slot of its own, written
 once, and each holder writes one slot); likewise for leanSPHINCS. -/
 def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
-  (∀ raw ∈ witness.xmssSignatures, LeanXmss.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
+  (∀ raw ∈ witness.xmssSignatures,
+    LeanXmss.verifyWithKeccak raw.1.1 raw.2.1 raw.1.2 raw.2.2 = true) ∧
   (∀ raw ∈ witness.sphincsSignatures, Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
   IsSubMultiset statement.claims.xmss (witness.xmssSignatures.map (·.1) ++
     (witness.children.map (·.statement.claims.xmss)).flatten) ∧

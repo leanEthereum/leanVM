@@ -70,8 +70,9 @@ end Sphincs
 namespace Xmss
 open LeanXmss
 
-def verify (publicKey : PublicKey) (message : Message) (signature : LeanXmss.Signature) : Bool :=
-  (Verification.verify (m := StateM Unit) keccak publicKey message signature).run' ()
+def verify (publicKey : PublicKey) (leafIndex : LeafIndex) (message : Message)
+    (signature : LeanXmss.Signature) : Bool :=
+  (Verification.verify (m := StateM Unit) keccak publicKey leafIndex message signature).run' ()
 
 /-- The public parameter of the secret key, and its one-time signature of `message` at
 `leafIndex` under the root `root`: the randomizer and the chain values. -/
@@ -111,9 +112,14 @@ def knownAnswer (path : System.FilePath) : IO Bool := do
   IO.println s!"sphincs known_answer: public key {publicKeyOk}, signature {signatureOk}, verify {verifyOk}"
   return publicKeyOk && signatureOk && verifyOk
 
-/-- leanXMSS's known answer (`known_answer`, `tests/lean_xmss/scheme.rs`): the public key of the
-seed `S_0[i] = 37 i + 11` and its signature of the message `m[i] = 7 i + 3`. The signature
-verifies, and the public parameter, the randomizer and the chain values are the signer's. -/
+/-- The leaf index of leanXMSS's known answer, which its signature's bytes do not hold
+(`KNOWN_LEAF_INDEX`, `lean_xmss/src/scheme.rs`). -/
+def xmssKnownLeafIndex : LeanXmss.LeafIndex := ⟨0xA5C37E19, by decide⟩
+
+/-- leanXMSS's known answer (`known_answer`, `lean_xmss/src/scheme.rs`): the public key of the
+seed `S_0[i] = 37 i + 11` and its signature of the message `m[i] = 7 i + 3` at the leaf index
+`xmssKnownLeafIndex`. The signature verifies at that leaf index and not at the next one, and the
+public parameter, the randomizer and the chain values are the signer's. -/
 def xmssKnownAnswer (path : System.FilePath) : IO Bool := do
   let lines := (← IO.FS.readFile path).splitOn "\n" |>.filter (· ≠ "")
   -- the constants from the file's length, as in `knownAnswer`
@@ -124,15 +130,17 @@ def xmssKnownAnswer (path : System.FilePath) : IO Bool := do
     | IO.println "xmss known_answer: no public key"; return false
   let some signature := (hexBytes lines[1]!).bind LeanXmss.Signature.ofBytes?
     | IO.println "xmss known_answer: no signature"; return false
-  let verifyOk := Xmss.verify publicKey message signature
+  let verifyOk := Xmss.verify publicKey xmssKnownLeafIndex message signature
+  let otherIndexRejected :=
+    !Xmss.verify publicKey ⟨xmssKnownLeafIndex.val + 1, by decide⟩ message signature
   let fields := signature.fields
   let (parameter, signed) :=
-    Xmss.oneTime secretKey publicKey.fields.root fields.leafIndex message
+    Xmss.oneTime secretKey publicKey.fields.root xmssKnownLeafIndex message
   let parameterOk := parameter == publicKey.fields.parameter
   let oneTimeOk :=
     signed == some (fields.randomizer, List.ofFn fields.chainValues)
-  IO.println s!"xmss known_answer: verify {verifyOk}, public parameter {parameterOk}, one-time signature {oneTimeOk}"
-  return verifyOk && parameterOk && oneTimeOk
+  IO.println s!"xmss known_answer: verify {verifyOk}, another leaf index rejected {otherIndexRejected}, public parameter {parameterOk}, one-time signature {oneTimeOk}"
+  return verifyOk && otherIndexRejected && parameterOk && oneTimeOk
 
 end SignatureKat
 

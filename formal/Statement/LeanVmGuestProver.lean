@@ -211,7 +211,7 @@ def packedClaimCells (p x : List UInt8) (m : Nat) : List E :=
 message's lanes from `10`: a claim holds no leaf index. -/
 def LeanXmssClaim.cells (claim : LeanXmssClaim) : List E :=
   let f := claim.1.fields
-  packedClaimCells (HashSig.littleEndianBytes 18 f.parameter)
+  packedClaimCells (HashSig.littleEndianBytes 20 f.parameter)
     (LeanXmss.digestInput 0 f.parameter f.root claim.2 ⟨0, by decide⟩) 10
 
 /-- A leanSPHINCS claim's cells: from the key's `P` (its first 18 bytes, the root the rest) and the
@@ -219,8 +219,9 @@ message digest's input with the randomizer zero (`Sphincs.messageDigestInput`), 
 from `12`. -/
 def LeanSphincsClaim.cells (claim : LeanSphincsClaim) : List E :=
   let pk := claim.1.bytes.toList
-  packedClaimCells (pk.take 18)
-    (Sphincs.messageDigestInput (List.replicate 18 0) (pk.take 18) (pk.drop 18)
+  packedClaimCells (pk.take Sphincs.valueBytes)
+    (Sphincs.messageDigestInput (List.replicate Sphincs.valueBytes 0) (pk.take Sphincs.valueBytes)
+      (pk.drop Sphincs.valueBytes)
       claim.2.bytes.toList) 12
 
 end LeanVM.Node
@@ -273,16 +274,15 @@ def lxQ (index : Nat) : Entry :=
   (List.range (LeanXmss.logLifetime / lxWindow - 1)).flatMap fun m ↦
     windowQ index ((2 ^ lxWindow - 1) * 2 ^ (lxWindow * (m + 1))) lxWindow
 
-/-- A leanXMSS signature's hints: its claim's hint (`lx_claim`, `lxClaimHint`), the leaf index
-shifted by each multiple of `lxWindow` (`lx_index`) and those windows in the exponent
+/-- A leanXMSS signature's hints at the leaf index `index`: its claim's hint (`lx_claim`,
+`lxClaimHint`), the leaf index shifted by each multiple of `lxWindow` (`lx_index`) and those windows in the exponent
 (`lx_windows`), the windows' parts of the nodes' address words (`lx_q`, `lxQ`), the one-time public
 key's grid and edges (`lx_stream`, `lx_stream_edges`, `keyGrid`), the path's siblings from the leaf
 up, one push (`lx_sibs`), the randomizer (`lx_rand`), the codeword's digits (`lx_digits`,
 `digitGroup` at a time, one push), then every chain's start, one push (`wots_chain`): the guest does
 not read the start of a chain at digit `chainLength - 1`, which is its end. -/
-def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
-    (σ : LeanXmss.SignatureFields) : List (String × Entry) :=
-  let index := σ.leafIndex
+def xmssHints (pk : LeanXmss.PublicKeyFields) (index : LeanXmss.LeafIndex)
+    (message : HashSig.Message) (σ : LeanXmss.SignatureFields) : List (String × Entry) :=
   let shifts := (List.range (LeanXmss.logLifetime / lxWindow)).map fun v ↦
     index.val / 2 ^ (lxWindow * v)
   let digest := Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter
@@ -291,7 +291,7 @@ def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
   let digit (i : LeanXmss.ChainIndex) : HashSig.WinternitzDigit := HashSig.digestDigits digest i
   let ends := chains.map fun i ↦ Id.run (LeanXmss.Verification.recoverChain (m := Id) keccakF1600
     pk.parameter index i (digit i) (σ.chainValues i))
-  let grid := keyGrid (ends.flatMap (HashSig.littleEndianBytes 18))
+  let grid := keyGrid (ends.flatMap (HashSig.littleEndianBytes 20))
   [("lx_claim", lxClaimHint (LeanXmssClaim.cells (pk.toPublicKey, message))),
     ("lx_index", shifts.map lowWord),
     ("lx_windows", shifts.map fun x ↦ count (x % 2 ^ lxWindow)),
@@ -299,11 +299,11 @@ def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
     ("lx_stream", grid.1),
     ("lx_stream_edges", grid.2),
     ("lx_sibs", (List.finRange LeanXmss.logLifetime).flatMap fun l ↦
-      bytesCells (HashSig.littleEndianBytes 18 (σ.authenticationPath l))),
-    ("lx_rand", randomizerHint (HashSig.littleEndianBytes 18 σ.randomizer)),
+      bytesCells (HashSig.littleEndianBytes 20 (σ.authenticationPath l))),
+    ("lx_rand", randomizerHint (HashSig.littleEndianBytes 20 σ.randomizer)),
     ("lx_digits", digitHints (chains.map fun i ↦ (digit i).val)),
     ("wots_chain", chains.flatMap fun i ↦
-      bytesCells (HashSig.littleEndianBytes 18 (σ.chainValues i)))]
+      bytesCells (HashSig.littleEndianBytes 20 (σ.chainValues i)))]
 
 /-! ## A leanSPHINCS signature -/
 
@@ -631,7 +631,7 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   listPushes "claims" (s.claims.sphincs.map sCells) ++
   (xr.duplicates.map xCells ++ sr.duplicates.map sCells).map ("dup_claims", ·) ++
   (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦
-    ("raw_index", [count slot]) :: xmssHints c.1.1.fields c.1.2 c.2.fields) ++
+    ("raw_index", [count slot]) :: xmssHints c.1.1.fields c.2.1 c.1.2 c.2.2.fields) ++
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
     ("sp_raw_index", [count slot]) :: sphincsHints c.1.1 c.1.2 c.2) ++
   ((w.children.zip xr.childSlots).zip sr.childSlots).flatMap (fun ((c, xs), ss) ↦

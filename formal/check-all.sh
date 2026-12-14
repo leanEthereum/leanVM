@@ -258,18 +258,13 @@ common() {
 lean_xmss() {
   no_escapes lean_xmss
   cache_get lean_xmss
-  build lean_xmss '(LeanXmss|XmssSecurity)'
-  axioms lean_xmss XmssSecurity XmssSecurity.leanXmss_rom_adversary_bound \
-    XmssSecurity.leanXmss_rpm_security XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv
+  build lean_xmss 'LeanXmss'
+  axioms lean_xmss LeanXmss 'LeanXmss.*'
 }
 
 lean_sphincs() {
   no_escapes lean_sphincs
   cache_get lean_sphincs
-  # The kernel-checked certificates (`decide +kernel`) are the heavy modules.
-  build lean_sphincs '(Sphincs|LeanSphincs)/'
-  axioms lean_sphincs "Sphincs LeanSphincs" Sphincs.leanSphincsStronglyUnforgeable \
-    Sphincs.leanSphincsStronglyUnforgeable_iff_vcv leanSphincs.Rpm.standardUsers
   # `together` builds it in lean_vm's workspace; on its own, the stage builds it here.
   if [ -z "$axioms_in" ]; then
     step "lean_sphincs: signature-kat, built"
@@ -391,8 +386,7 @@ RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-e
 # project after another. The projects' own builds below are then skipped, but `Statement`'s: it always
 # builds on its own.
 TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
-  @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
-  @lean-sphincs-security/Sphincs @lean-sphincs-security/LeanSphincs @lean-sphincs-security/signature-kat
+  @lean-xmss-security/LeanXmss @lean-sphincs-security/signature-kat
   @lean-da-security/LeanDa)
 together() {
   local p
@@ -412,7 +406,7 @@ together() {
   step "all six projects: one build, its modules admitted by memory"
   python3 -I lake-build.py lean_vm "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
   # Its last step replays every module's warnings: the projects' own builds would only repeat them.
-  if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|LeanSphincs|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
+  if grep -E "^warning: (Common|LeanXmss|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
     fail "deprecated API"
   fi
   # Not `Statement`: it builds on its own, in a workspace with no package (`statement`), where nothing

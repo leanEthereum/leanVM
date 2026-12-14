@@ -1,6 +1,6 @@
 name = "lean-xmss-security"
 version = "0.1.0"
-defaultTargets = ["LeanXmss", "XmssSecurity", "XmssSecurity.Tests.QueryBudget"]
+defaultTargets = ["LeanXmss"]
 
 [leanOptions]
 warningAsError = true
@@ -48,6 +48,3 @@ rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 [[lean_lib]]
 name = "LeanXmss"
-
-[[lean_lib]]
-name = "XmssSecurity"

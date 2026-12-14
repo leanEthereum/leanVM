@@ -9,9 +9,8 @@ public import Statement.HashSignatures
 leanXMSS and leanSPHINCS are written over a permutation `π` in any monad. A monad morphism `φ`
 (`φ (pure a) = pure a`, `φ (x >>= f) = φ x >>= φ ∘ f`) carries each of their algorithms over `π`
 to the same algorithm over `φ ∘ π`. This module proves it for the combinators both schemes share
-(`HashSig.OverPermutation`), from Keccak-256's (`keccak256With_natural`); `XmssSecurity.Natural` and
-`Sphincs.Natural` for each scheme. The statement's games are read in VCVio by such a morphism
-(`Rpm.toOracleComp`).
+(`HashSig.OverPermutation`), from Keccak-256's (`keccak256With_natural`). The statement's games
+are read in VCVio by such a morphism (`Rpm.toOracleComp`).
 -/
 
 @[expose] public section

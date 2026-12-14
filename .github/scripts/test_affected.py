@@ -25,8 +25,8 @@ class LeanTests(unittest.TestCase):
         cases = {
             "formal/Statement/Theorems.lean": LEAN,
             "formal/common/Common.lean": {"common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm"},
-            "formal/lean_xmss/XmssSecurity.lean": {"lean_xmss", "lean_vm"},
-            "formal/lean_sphincs/Sphincs.lean": {"lean_sphincs", "lean_vm"},
+            "formal/lean_xmss/LeanXmss.lean": {"lean_xmss", "lean_vm"},
+            "formal/lean_sphincs/cli/SignatureKat.lean": {"lean_sphincs", "lean_vm"},
             "formal/lean_da/LeanDa.lean": {"lean_da", "lean_vm"},
             "formal/lean_vm/LeanVM/Cli/GuestCase.lean": {"lean_vm"},
             "formal/elf/Elf.lean": {"sig_asm"},

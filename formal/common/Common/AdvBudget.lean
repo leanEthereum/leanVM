@@ -28,9 +28,9 @@ answered by Keccak-256 over `π` (`SufCma.schemeHashOverPermutation`):
 * `SufCma.SchemeWithHash.overPermutation`: a hash-query scheme with its queries so answered, a
   scheme of VCVio's game (`Common.SufCma`), whose game is the hash-query one
   (`SufCma.forgeryGame_overPermutation`);
-* `LeanXmss.RandomPermutationModel.overPermutation_generateKeys`, `overPermutation_sign`,
-  `overPermutation_verify`: `schemeWithHashFromSeed` (`schemeWithHash` with the seed as the key) so
-  answered generates, signs and verifies on the fields as the statement does.
+* `LeanXmss.KeyGenerationAndSigning.simulateQ_deriveSignerKey`, `simulateQ_signWithHash`,
+  `LeanXmss.Verification.simulateQ_verifyWithHash`: leanXMSS's hash-query algorithms so answered
+  are the statement's.
 -/
 
 open OracleComp OracleSpec
@@ -174,10 +174,10 @@ theorem simulateQ_treeFoldWithHash (parameter : PublicParameter) (key : LeafInde
       treeFold queryPermutation parameter key path levels value := by
   simp only [treeFoldWithHash, treeFold, simulateQ_foldPath, simulateQ_tweakableHashWithHash]
 
-theorem simulateQ_verifyWithHash (publicKey : PublicKeyFields) (message : Message)
-    (signature : SignatureFields) :
-    simulateQ σ (verifyWithHash (m := OracleComp TwoHash) publicKey message signature) =
-      verifyFields queryPermutation publicKey message signature := by
+theorem simulateQ_verifyWithHash (publicKey : PublicKeyFields) (index : LeafIndex)
+    (message : Message) (signature : SignatureFields) :
+    simulateQ σ (verifyWithHash (m := OracleComp TwoHash) publicKey index message signature) =
+      verifyFields queryPermutation publicKey index message signature := by
   simp only [verifyWithHash, verifyFields, simulateQ_bind, simulateQ_otsLeafWithHash]
   congr 1; funext leaf
   rcases leaf with _ | leaf
@@ -287,44 +287,6 @@ theorem simulateQ_signWithHash (key : SignerKey) (index : LeafIndex) (message : 
   · simp only [simulateQ_bind, simulateQ_pure, simulateQ_treePathWithHash]
 
 end KeyGenerationAndSigning
-
-namespace RandomPermutationModel
-
-open Common.TwoHash
-
-/-- The two-hash scheme with the statement's secret key, both hashes over `π`. -/
-noncomputable abbrev schemeOverPermutation :=
-  schemeWithHashFromSeed.overPermutation digestBytesEquivBitVec ShakeRead.bytes shakeOutputOf
-
-/-- The two-hash scheme's key generation over `π` is the statement's of the fields, beside the
-secret key. -/
-theorem overPermutation_generateKeys (secretKey : SecretKey) :
-    schemeOverPermutation.generateKeys secretKey =
-      (·, secretKey) <$> KeyGenerationAndSigning.keygenFields queryPermutation secretKey := by
-  simp only [schemeOverPermutation, schemeWithHashFromSeed, Common.TwoHash.KeptKey.scheme, keptKey,
-    SchemeWithTwoHashes.overPermutation]
-  rw [simulateQ_bind, KeyGenerationAndSigning.simulateQ_deriveSignerKey]
-  simp only [KeyGenerationAndSigning.keygenFields, keygenRest, bind_assoc, pure_bind,
-    map_bind, simulateQ_pure, map_pure]
-
-/-- The two-hash scheme's signer over `π` is the statement's signer of the fields. -/
-theorem overPermutation_sign (secretKey : SecretKey) (request : SigningRequest) :
-    schemeOverPermutation.sign secretKey request =
-      KeyGenerationAndSigning.signFields queryPermutation secretKey request.leafIndex
-        request.message := by
-  simp only [schemeOverPermutation, schemeWithHashFromSeed, Common.TwoHash.KeptKey.scheme, keptKey,
-    SchemeWithTwoHashes.overPermutation, simulateQ_bind,
-    KeyGenerationAndSigning.simulateQ_deriveSignerKey, KeyGenerationAndSigning.signFields,
-    bind_assoc, pure_bind, schemeWithHash, KeyGenerationAndSigning.simulateQ_signWithHash]
-
-/-- The two-hash scheme's verifier over `π` is the statement's verifier of the fields. -/
-theorem overPermutation_verify (publicKey : PublicKeyFields) (forgery : ForgeryFields) :
-    schemeOverPermutation.verify publicKey forgery =
-      Verification.verifyFields queryPermutation publicKey forgery.message forgery.signature := by
-  simp only [schemeOverPermutation, schemeWithHashFromSeed, Common.TwoHash.KeptKey.scheme,
-    SchemeWithTwoHashes.overPermutation, schemeWithHash, Verification.simulateQ_verifyWithHash]
-
-end RandomPermutationModel
 
 end LeanXmss
 end
