@@ -25,7 +25,8 @@ the four windows' commands hold. Window `w`'s dispatch takes the arm of `e / 2^(
 eight nodes' rows read node `z - 1`'s cells and sibling `z - 1`'s and write node `z`'s, the root's
 placed write at byte `8` into the digest input's cells `dg[2]`, `dg[3]`; its address cells are the
 arm's constants plus the hinted `q` cells of the windows above (`xh_lxQ`: entry `z` of window `u`'s
-part of the leaf index, `indexWord`, is the arm's `be_word`); `his[w]` is as the arm writes it.
+part of the leaf index, `indexWord`, is the arm's `adrs_words(0, v)`); `his[w]` is as the arm
+writes it.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -59,7 +60,7 @@ theorem xh_be_byte (v i : ℕ) (hi : i < 16) :
     generalize v / 16777216 % 256 = A at * <;> generalize v / 65536 % 256 = B at * <;>
     generalize v / 256 % 256 = C at * <;> generalize v % 256 = D at * <;> omega
 
-/-- **`indexWord v` is the address word `be_word(v)`**: `BE32(v)` at bits `48` to `80`. -/
+/-- **`indexWord v` is the address word `adrs_words(0, v)`**: `BE32(v)` at bits `48` to `80`. -/
 theorem xh_indexWord (v : ℕ) : indexWord v = wordN (beW v) := by
   rw [xh_wordN_beW, indexWord, ← xh_cellOfBytes_padN]
   congr 1
@@ -141,7 +142,7 @@ section Q
 
 variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {sig : Signature}
 
-/-- **The `q` cells**: window `u`'s cell for node `z`, `1 ≤ z ≤ 8 u`, is the `be_word` its arm
+/-- **The `q` cells**: window `u`'s cell for node `z`, `1 ≤ z ≤ 8 u`, is the address word its arm
 pins. -/
 theorem xh_lxQ {u z : ℕ} (hu1 : 1 ≤ u) (hu : u < 4) (hz1 : 1 ≤ z) (hz : z ≤ 8 * u) :
     xHonest rd p pk e m sig (.q (4 * u * (u - 1) + z - 1)) =

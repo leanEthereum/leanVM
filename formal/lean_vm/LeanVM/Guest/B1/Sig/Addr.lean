@@ -28,7 +28,7 @@ bytes, `w2`, `w3`, big endian). Given those bytes they are `P ‖ address` (`thP
 The guest's cells, as numbers (`wordN n`, the word whose low two limbs spell `n`): the T cells
 (`tcell_bytes`), the address word of a chain step (`chainAddr_bytes`) and of a node
 (`nodeAddr_word`, from the windows of the index and the hinted cells above them, `beW` being the
-guest's `be_word`).
+guest's `adrs_words(0, v)`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -168,7 +168,7 @@ theorem bigEndian_four_small {x : ℕ} (h : x < 256) :
 
 /-! ## The guest's cells -/
 
-/-- `be_word(v)`: `BE32(v)` at bits `48` to `80`, its first two bytes at cell 2's bits `48` to
+/-- `adrs_words(0, v)`: `BE32(v)` at bits `48` to `80`, its first two bytes at cell 2's bits `48` to
 `64`, its last two at `64` to `80`. -/
 def beW (v : ℕ) : ℕ :=
   v / 2 ^ 24 % 256 * 2 ^ 48 + v / 2 ^ 16 % 256 * 2 ^ 56 + v / 2 ^ 8 % 256 * 2 ^ 64 + v % 256 * 2 ^ 72
@@ -206,14 +206,14 @@ theorem xor_split {s a b r r' : ℕ} (hr : r < 2 ^ s) (hr' : r' < 2 ^ s) :
 theorem xor_mul_two_pow (s a b : ℕ) : 2 ^ s * a ^^^ 2 ^ s * b = 2 ^ s * (a ^^^ b) := by
   simpa using xor_split (s := s) (a := a) (b := b) (Nat.two_pow_pos s) (Nat.two_pow_pos s)
 
-/-- **`be_word` is linear over `XOR`**: a permutation of the four low bytes. -/
+/-- **The word `BE32(v)` is linear over `XOR`**: a permutation of the four low bytes. -/
 theorem beW_xor (a b : ℕ) : beW (a ^^^ b) = beW a ^^^ beW b := by
   rw [beW_horner, beW_horner a, beW_horner b, xor_mul_two_pow,
     xor_split (bAt_lt _ _) (bAt_lt _ _), xor_split (bAt_lt _ _) (bAt_lt _ _),
     xor_split (bAt_lt _ _) (bAt_lt _ _)]
   simp only [bAt_xor]
 
-/-- A node's constant beside `be_word`: their sum is their `XOR`. -/
+/-- A node's constant beside the word `BE32(v)`: their sum is their `XOR`. -/
 theorem node_const_xor {z : ℕ} (hz : z < 256) (v : ℕ) : z * 2 ^ 40 + beW v = beW v ^^^ z * 2 ^ 40 := by
   rw [beW_horner, two_pow_mul_xor (s := 48) (by omega)]
   ring
@@ -400,7 +400,7 @@ theorem beW_dvd (v : ℕ) : ∃ m, beW v = 2 ^ 48 * m ∧ m < 2 ^ 32 :=
   ⟨_, beW_horner v, by have := bAt_lt v 0; have := bAt_lt v 1; have := bAt_lt v 2
                        have := bAt_lt v 3; omega⟩
 
-/-- A node's constant and its `be_word` are disjoint: their `XOR` is their sum, below `2^80`. -/
+/-- A node's constant and its `BE32(v)` are disjoint: their `XOR` is their sum, below `2^80`. -/
 theorem node_lt {z : ℕ} (hz : z < 256) (v : ℕ) : z * 2 ^ 40 + beW v < 2 ^ 80 := by
   obtain ⟨m, hm, hm'⟩ := beW_dvd v
   omega
@@ -430,10 +430,10 @@ theorem div_high (k u z : ℕ) (hz : z ≤ 8 * u) : 2 ^ (8 * u) * k / 2 ^ z = k 
   rw [hd, Nat.add_sub_cancel, pow_add, mul_right_comm, Nat.mul_div_cancel _ (Nat.two_pow_pos z),
     mul_comm]
 
-/-- `adrs_words(z, v)` is `z x^40` and `be_word(v)` apart: the two add. -/
+/-- `adrs_words(z, v)` is `z x^40` and the word `BE32(v)` apart: the two add. -/
 theorem adrsW_eq (z v : ℕ) : adrsW z v = z * 2 ^ 40 + beW v := rfl
 
-/-- `be_word(v)` is `adrs_words(0, v)`. -/
+/-- The word `BE32(v)` is `adrs_words(0, v)`. -/
 theorem beW3_eq (v : ℕ) : beW3 v = beW v := by
   simp only [beW3, adrsW, beW, Nat.zero_mul, Nat.zero_add]
 
@@ -442,7 +442,7 @@ theorem wordN_adrsW {z : ℕ} (hz : z < 256) (v : ℕ) :
     wordN (adrsW z v) = wordN (z * 2 ^ 40) + wordN (beW v) := by
   rw [adrsW_eq, node_const_xor hz, ← wordN_add, add_comm]
 
-/-- `nodeAddr_word`'s parts: the constant and the `be_word` as two words. -/
+/-- `nodeAddr_word`'s parts: the constant and the `BE32(v)` word as two words. -/
 theorem nodeAddr_word_parts {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) {w s : ℕ} (hw : w < 4) (hs : s ≤ 8)
     {q : ℕ → E} (hq : ∀ u, w < u → u < 4 → q u = wordN (beW (b u * 2 ^ (8 * u - (8 * w + s))))) :
     wordN ((8 * w + s) * 2 ^ 40) + wordN (beW (b w / 2 ^ s)) + ∑ u ∈ Finset.Ico (w + 1) 4, q u =
@@ -495,7 +495,7 @@ theorem nodeAddr_word_parts {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) 
 
 /-- **A node's address word.** For node `z = 8 w + s` (`1 ≤ s ≤ 8`), the leaf index `e` given as
 its windows `b u = (e >> 8 u) % 256`, the arm's constant `adrs_words(z, b w >> s)` and the cells
-`q u` of the windows above, each pinned to `be_word(b u 2^(8 u - z))`, add up to the word of
+`q u` of the windows above, each pinned to `adrs_words(0, b u 2^(8 u - z))`, add up to the word of
 `adrs_words(z, e >> z)`, whose bytes are `0 0 BE32(z) BE32(e >> z)` (`nodeAddr_bytes`). -/
 theorem nodeAddr_word {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) {w s : ℕ} (hw : w < 4) (hs : s ≤ 8)
     {q : ℕ → E} (hq : ∀ u, w < u → u < 4 → q u = wordN (beW (b u * 2 ^ (8 * u - (8 * w + s))))) :

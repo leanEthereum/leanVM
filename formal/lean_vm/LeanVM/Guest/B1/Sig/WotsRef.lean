@@ -79,7 +79,7 @@ def adrsW (w2 w3 : ℕ) : ℕ :=
   w2 * 2 ^ 40 + (w3 / 2 ^ 24 % 256 * 2 ^ 48 + w3 / 2 ^ 16 % 256 * 2 ^ 56 + w3 / 2 ^ 8 % 256 * 2 ^ 64 +
     w3 % 256 * 2 ^ 72)
 
-/-- `be_word(v)`'s number: `BE32(v)` at bits `48` to `80`. -/
+/-- `adrs_words(0, v)`'s number: `BE32(v)` at bits `48` to `80`. -/
 def beW3 (v : ℕ) : ℕ := adrsW 0 v
 
 /-- **`th_value(c0, t, a, src, out, ...)`**: the hash of the value in the slot `x`, written at byte

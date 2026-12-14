@@ -76,8 +76,8 @@ abbrev spRootsLast : ℕ := guest_const% SP_ROOTS_LAST
 /-- `y`, as a term. -/
 abbrev yTm {X : Type} : Tm X := .const yW
 
-/-- `BE32(v)` where an address's `w3` sits (`be_word`): its first two bytes at cell `2`'s bits `48`
-to `64`, its last two at `64` to `80`. -/
+/-- `BE32(v)` where an address's `w3` sits (`adrs_words(0, v)`): its first two bytes at cell `2`'s
+bits `48` to `64`, its last two at `64` to `80`. -/
 def spBeWord (v : ℕ) : ℕ :=
   v / 2 ^ 24 % 256 * 2 ^ 48 + v / 2 ^ 16 % 256 * 2 ^ 56 + v / 2 ^ 8 % 256 * 2 ^ 64 + v % 256 * 2 ^ 72
 
@@ -202,8 +202,8 @@ def spRgTm (k : ℕ) : Tm SphName :=
     .add (sv (.edge 0)) (.mul yTm (.add (sv (.edge 1)) (gk 48)))
   else sv (.rg k)
 
-/-- **`sp_fors_high`**: the pins `fq[z] = be_word(hb 2^(5 - z))`, then nodes `6` to `10` ordered by
-the bits of `hb`, the leaf index's high half; the top node writes the root. -/
+/-- **`sp_fors_high`**: the pins `fq[z] = adrs_words(0, hb 2^(5 - z))`, then nodes `6` to `10`
+ordered by the bits of `hb`, the leaf index's high half; the top node writes the root. -/
 def spForsHigh (ch hb : ℕ) : List (Cmd SphName) :=
   unroll 0 (spHalf + 1) (fun z => [.eq (sv (.fq ch z)) (cn (adrsW 0 (hb * 2 ^ (spHalf - z))))]) ++
   unroll (spHalf + 1) (spHeight + 1) fun z =>
