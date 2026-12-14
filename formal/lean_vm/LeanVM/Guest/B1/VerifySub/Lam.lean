@@ -76,7 +76,7 @@ theorem lam_dot_range (lam : E) (W : ℕ → E) : ∀ (k j : ℕ),
 theorem claim_load {sc : List ColumnClaim} (hcl : sc.length = 212)
     (hpool : ReadsAt rd (σ (.n 6)) ((sc.take 5).map (·.value)))
     (hcew : ReadsAt rd (σ (.n 703)) (((sc.drop 5).take 204).map (·.value)))
-    (hpi : ReadsAt rd (σ (.n 6) * gen ^ 200) ((sc.drop 200).map (·.value))) :
+    (hpi : ReadsAt rd (σ (.n 6) * gen ^ 209) ((sc.drop 209).map (·.value))) :
     ∀ j < 212, LoadHolds rd (σ (.n (vsClaimAt j).1)) (vsClaimAt j).2
       ((sc.map (·.value)).getD j 0) := by
   intro j hj
@@ -92,10 +92,10 @@ theorem claim_load {sc : List ColumnClaim} (hcl : sc.length = 212)
     · have := hpool j (by simp [hcl]; omega)
       simp only [List.getElem_map, List.getElem_take] at this
       exact this
-    · have := hpi (j - 200) (by simp [hcl]; omega)
+    · have := hpi (j - 209) (by simp [hcl]; omega)
       rw [loadHolds_mul_gen_pow] at this
       simp only [List.getElem_map, List.getElem_drop,
-        Nat.add_sub_of_le (show 200 ≤ j by omega)] at this
+        Nat.add_sub_of_le (show 209 ≤ j by omega)] at this
       exact this
 
 /-! ## The target -/
@@ -144,7 +144,7 @@ theorem vsLamT_holds (hz : PadRunOk σ 7) {S : KeccakState} (hc : (vRun 972 5).m
     {sc : List ColumnClaim} (hcl : sc.length = 212)
     (hpool : ReadsAt rd (σ (.n 6)) ((sc.take 5).map (·.value)))
     (hcew : ReadsAt rd (σ (.n 703)) (((sc.drop 5).take 204).map (·.value)))
-    (hpi : ReadsAt rd (σ (.n 6) * gen ^ 200) ((sc.drop 200).map (·.value)))
+    (hpi : ReadsAt rd (σ (.n 6) * gen ^ 209) ((sc.drop 209).map (·.value)))
     {v : E} (hv : σ (.n 362) = v)
     (h : Stmt.HoldsList C rd σ vsLamT next kret) :
     σ (.n 1511) = (⟨S, []⟩ : Fs).squeeze.1 ∧ RunOf σ (vRun 1496 13) (⟨S, []⟩ : Fs).squeeze.2.state ∧

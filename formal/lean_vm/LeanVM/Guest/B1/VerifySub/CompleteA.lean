@@ -76,7 +76,7 @@ private theorem vs_run639 : stmtsEqb [.atom (.frameAddr (.n 655) (.n 639 :: (Lis
 
 private theorem vs_run1496 :
     stmtsEqb [.atom (.frameAddr (.n 2110) (.n 1496 :: (List.range 12).map fun i ↦ .n (1497 + i)))]
-      ((vsCPre.drop 1787).take 1) = true := by decide +kernel
+      ((vsCPre.drop 1795).take 1) = true := by decide +kernel
 
 /-- A run of `verify_sub`'s body is a run of its path, on any valuation. -/
 private theorem vs_run_mem (σ : Val) {p r : V} {rs : List V} {n : ℕ}

@@ -76,7 +76,7 @@ theorem vs_lamHolds (hl : args.length = 6) (hb : ∀ v ∈ vsKecBase, (ς (.n v)
     {sc : List ColumnClaim} (hcl : sc.length = 212)
     (hpool : ReadsAt rd (ς (.n 6)) ((sc.take 5).map (·.value)))
     (hcew : ReadsAt rd (ς (.n 703)) (((sc.drop 5).take 204).map (·.value)))
-    (hpi : ReadsAt rd (ς (.n 6) * gen ^ 200) ((sc.drop 200).map (·.value))) :
+    (hpi : ReadsAt rd (ς (.n 6) * gen ^ 209) ((sc.drop 209).map (·.value))) :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd ς vsLamT True (fun _ ↦ True) := by
   refine vs_holdsLd hl hb vsLamT vsLamT_mem (fun s hs ↦ ?_) trivial
   have hs' : s ∈ (permA (vsZeroRate ++ vRun 972 5) (vRun 1496 13) 8 :: challengeT (.n 1496) (.n 1497) 1509) ++
@@ -135,19 +135,19 @@ theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : 
     hown 0 (by norm_num)
   have hPl : (S.H.xs5 ++ List.replicate Tables.nColEvals 0 ++ S.H.pcW).length = 212 := by
     simp [hx5, hpc, hCE]
-  have h200 : (S.H.xs5 ++ S.xsT.drop (15 + 3 * S.nT)).length = 200 := by simp [hx5, hevl]
-  have h200' : (S.H.xs5 ++ List.replicate Tables.nColEvals 0).length = 200 := by simp [hx5, hCE]
+  have h209 : (S.H.xs5 ++ S.xsT.drop (15 + 3 * S.nT)).length = 209 := by simp [hx5, hevl]
+  have h209' : (S.H.xs5 ++ List.replicate Tables.nColEvals 0).length = 209 := by simp [hx5, hCE]
   have e6 : vsσ rd (vsWo 0 bs ra outs) args (.n 6) = ptr (bs.getD 0 0) := by
     rw [vs_w hl (a := 6) (by decide)]; exact vsWo_alloc _ _ _ _ (i := 0) (a := 6) (by norm_num) rfl
   have hpool : ReadsAt rd (vsσ rd (vsWo 0 bs ra outs) args (.n 6)) ((S.claims.take 5).map (·.value)) := by
     rw [e6, List.map_take, hval, List.append_assoc, List.take_left' hx5]
     have h := vs_readsSlice hP 0 5 (by omega)
     rwa [pow_zero, mul_one, List.drop_zero, List.append_assoc, List.take_left' hx5] at h
-  have hpi' : ReadsAt rd (vsσ rd (vsWo 0 bs ra outs) args (.n 6) * gen ^ 200)
-      ((S.claims.drop 200).map (·.value)) := by
-    rw [e6, List.map_drop, hval, List.drop_left' h200]
-    have h := vs_readsSlice hP 200 3 (by omega)
-    rwa [List.drop_left' h200', List.take_of_length_le (i := 3) (l := S.H.pcW) (by omega)] at h
+  have hpi' : ReadsAt rd (vsσ rd (vsWo 0 bs ra outs) args (.n 6) * gen ^ 209)
+      ((S.claims.drop 209).map (·.value)) := by
+    rw [e6, List.map_drop, hval, List.drop_left' h209]
+    have h := vs_readsSlice hP 209 3 (by omega)
+    rwa [List.drop_left' h209', List.take_of_length_le (i := 3) (l := S.H.pcW) (by omega)] at h
   -- `col_eval_words`: the tables' segment's last words in the stream buffer
   have hwl : S.H.words.length = S.xsT.length := by rw [← hxsT]
   have hcew : S.H.cewAt + Tables.nColEvals = S.xsT.length := by
