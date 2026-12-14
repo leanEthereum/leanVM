@@ -111,19 +111,19 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   byte outside the array and a named stack window unchanged. Each holds for a step relation that sorts in one step,
   which is not Kraken code, and one state meets its premises (`insertionSortContractSatisfiable`,
   `driftsortMainContractSatisfiable`); no executable is shown to place the body and meet both. The stack windows are
-  counted by hand from the disassembly. A `keyLt`-sorted permutation is that result
-  (`eq_mergeSort_of_perm_of_pairwise`).
+  counted by hand from the frames in the pinned disassembly, and no check derives them from those bytes. A
+  `keyLt`-sorted permutation is that result (`eq_mergeSort_of_perm_of_pairwise`).
 - The run for 2 to 96 entries under the sort contracts (`StackOffsetsX64.BodySorted`): from `0x400120` for an input
-  of 2 to 96 sizes whose blocks total below `2 ^ 64`, under explicit premises on the stack,
-  the result buffer, the input, `NEXT`, the arena and the GOT slots (`SortedEntry`), in an executable with
-  `FixtureAt` whose step meets `InsertionSortContract` and `DriftsortMainContract`, every run either returns to
-  `0x400449` with RSP, the callee-saved registers and DF restored and the offsets and the log size of
-  `stackOffsets` (`StackOffsetsX64.StackOffsetsSpec`, the statement's text, checked by `spec-copy-scan.py`, with
-  `#guard`s on the stub's cases), written through RDI, or, when the arena has no room
-  for the two blocks, reaches the first `ud2` at `0x400580` (`stackOffsetsOutcomeUnderSortContracts`,
+  of 2 to 96 sizes whose blocks total below `2 ^ 64`, under explicit premises on the stack, the result buffer, the
+  input, `NEXT`, the arena and the GOT slots (`SortedEntry`), in an executable with `FixtureAt` whose step meets
+  `InsertionSortContract` and `DriftsortMainContract`, every run either returns to `0x400449` with RSP, the
+  callee-saved registers and DF restored and the offsets and the log size of `stackOffsets`
+  (`StackOffsetsX64.StackOffsetsSpec`, the statement's text, checked by `spec-copy-scan.py`, with `#guard`s on the
+  stub's cases and on four small inputs), written through RDI, or, when the arena has no room for the two blocks,
+  reaches the first `ud2` at `0x400580` (`stackOffsetsOutcomeUnderSortContracts`,
   `stackOffsetsReturnsUnderSortContracts`); one state meets `SortedEntry` for each length
-  (`sortedPremisesSatisfiable`). The sort functions are assumed through their contracts, not proved, so the run
-  says nothing about the linked image until the sort code is proved to meet them.
+  (`sortedPremisesSatisfiable`). The sort functions are assumed through their contracts, not proved, so the run says
+  nothing about the linked image until the sort code is proved to meet them.
 
 ## What is trusted
 

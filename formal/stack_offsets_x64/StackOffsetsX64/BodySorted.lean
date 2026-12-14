@@ -14,7 +14,11 @@ the indices `0` to `n - 1`, sorts it by calling `insertion_sort_shift_left` (`n 
 (`n ≥ 21`), allocates `offsets` (`8 n` zero bytes), writes each block's offset in the sorted order while it sums the
 total, and returns the vector with the log size of the total. Here the two sort functions are not run: their
 contracts, `SortContracts.InsertionSortContract` and `SortContracts.DriftsortMainContract`, are premises, and the
-theorems hold for an executable whose code at `0x401fc0` and `0x4006e0` meets them.
+theorems hold for an executable whose code at `0x401fc0` and `0x4006e0` meets them. The contracts' witnesses
+(`SortContracts.insertionSortContractSatisfiable`, `SortContracts.driftsortMainContractSatisfiable`) use
+`sortOracleStep`, a step relation that sorts in one step and is not Kraken code, and no executable is shown to
+place the body and meet both contracts: so these theorems say nothing about the linked image until the sort code is
+proved to meet the contracts.
 
 * `stackOffsetsOutcomeUnderSortContracts`: from `0x400120` under `SortedEntry`, with `FixtureAt e` and the two
   contracts on `step1 e`, every run either returns to `0x400449` in `SortedReturned`, when the cursor rounded up to 8
@@ -1090,7 +1094,7 @@ private theorem length_le_total : ∀ sizes : List Nat, sizes.length ≤ (sizes.
 /-- Every run of `stack_offsets` from `0x400120` for the input `sizes` of 2 to 96 entries under `SortedEntry`, in
 an executable that places the body, the allocator functions and the panic rows and meets the two sort contracts,
 either returns to `0x400449` in `SortedReturned`, when the arena has room for both blocks, or reaches the first
-`ud2` at `0x400580`, when it has not. -/
+`ud2` at `0x400580`, when it has not. It says nothing yet about the linked image (module docstring). -/
 theorem stackOffsetsOutcomeUnderSortContracts {e : Executable} (placed : FixtureAt e)
     (insertion : InsertionSortContract (step1 e)) (driftsort : DriftsortMainContract (step1 e))
     (s : MachineData) (cursor : Nat) (sizes : List Nat) (entry : SortedEntry s cursor sizes) :
@@ -1355,7 +1359,7 @@ theorem stackOffsetsOutcomeUnderSortContracts {e : Executable} (placed : Fixture
 
 /-- `stack_offsets` returns for the input `sizes` of 2 to 96 entries in `SortedReturned`, with the offsets and the
 log size of `stackOffsets sizes`, under `SortedEntry` and the two sort contracts, when the arena has room for both
-blocks. -/
+blocks. It says nothing yet about the linked image (module docstring). -/
 theorem stackOffsetsReturnsUnderSortContracts {e : Executable} (placed : FixtureAt e)
     (insertion : InsertionSortContract (step1 e)) (driftsort : DriftsortMainContract (step1 e))
     (s : MachineData) (cursor : Nat) (sizes : List Nat) (entry : SortedEntry s cursor sizes)

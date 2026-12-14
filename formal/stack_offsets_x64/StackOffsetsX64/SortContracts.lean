@@ -25,11 +25,11 @@ meets it.
 
 The stack window is a named constant, from the frames of the linked code: `insertionSortStackBytes`, 24 bytes for
 the three pushes of `insertion_sort_shift_left`, and `driftsortMainStackBytes n`. These bounds are counted by hand
-from the disassembly and the recursion depth of the Rust source, and nothing pins the frames they sum. They assume
-that the code uses no red zone below RSP: `x86_64-unknown-none` disables it, and the linked sort code addresses no
-negative offset from RSP. The contracts state the bytes that the function may have changed at its return, not the
-bytes it touches at each step before: a footprint and a stack bound of every prefix of the run need a safety judgment
-of every prefix, which Kraken does not define, and are not stated.
+from the frames in the pinned disassembly and the recursion depth of the Rust source, and no check derives them
+from those bytes. They assume that the code uses no red zone below RSP: `x86_64-unknown-none` disables it, and the
+linked sort code addresses no negative offset from RSP. The contracts state the bytes that the function may have
+changed at its return, not the bytes it touches at each step before: a footprint and a stack bound of every prefix
+of the run need a safety judgment of every prefix, which Kraken does not define, and are not stated.
 
 * `insertionSortContractSatisfiable` and `driftsortMainContractSatisfiable`: each contract holds for a step
   relation, `sortOracleStep`, that sorts the array in one step and is not Kraken code, and one state meets its
