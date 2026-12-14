@@ -136,10 +136,10 @@ proofs downstream (`Sound`, `B2`, `B2Final`, `End`, the core route's assembly) r
   statement handlers of `Emit.lean` into the generated region of `EmitK.lean`.
 * Nothing the generators write is trusted: a wrong choice fails the kernel's check.
 
-## What the emitter replaced, and what remains
+## What the emitter checks, and what it does not
 
-It replaced the soundness local pass and its column layer, the completeness checks and the sharing
-checks. These stay as they were:
+It checks the local soundness and its column layer, completeness and sharing. These are checked
+outside it:
 
 * the heap checks (`CoreMode/GenHL/*`, `HeapCSpec`), the route's semantic fields (`CoreOk.sig`,
   `.retv`, `.nzrc`, the residual families), the frame walk, the pairing and the route's structural

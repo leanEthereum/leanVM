@@ -3,7 +3,7 @@
 `Spec/` is the specification, and the Rust and the guest follow it in the same pull request. The verifier, the ISA, the executor, hash inputs, encodings and protocol parameters exist on both sides, so keep them easy to compare: the same structure (`Spec/Verifier/` follows `crates/verifier/src`'s modules), the same names in Lean's case (`foo_bar` is `fooBar`), the same order of operations. A different shape hides a disagreement.
 
 - When the Lean changes, find everything the Rust side must change with it: constants, helpers, the types read, the checks a caller makes before the call.
-- Where the Lean's structure departs from the Rust's, say where and why in a comment next to the line (`CONTRIBUTING.md`, "Writing", D5). Inside `Spec/` and `Security/`, comments cite no Rust (F4): name the `doc/leanvm` section or describe the step in its own terms.
+- Where the Lean's structure departs from the Rust's, say where and why in a comment next to the line (`CONTRIBUTING.md`, "Writing", D4). Inside `Spec/` and `Security/`, comments cite no Rust (F4): name the `doc/leanvm` section or describe the step in its own terms.
 - A disagreement is a finding: the Rust has a bug, or the statement must change by `formal/CONTRIBUTING.md`'s rules. Never edit either side silently to make them agree.
 
 ## Pitfalls in this repository

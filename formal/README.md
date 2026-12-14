@@ -2,7 +2,7 @@
 
 Lean 4 proofs, all in the random-permutation model, that leanVM is knowledge sound and complete; that its aggregation program is sound and complete as one aggregation step, for one node (soundness across recursion levels is not proved), and that its executable prover, run from a node's statement and witness, makes a proof the verifier accepts. leanXMSS, leanSPHINCS and LeanDA appear by their functional specification only: their security is proved elsewhere. What is not proved is in [LIMITATIONS.md](./LIMITATIONS.md). To contribute, read [CONTRIBUTING.md](./CONTRIBUTING.md).
 
-[Spec/](./Spec): what you need to reimplement leanVM. [Security/](./Security): what you read to be convinced it's secure ([Theorems.lean](./Security/Theorems.lean)). [Bridge/](./Bridge): what is proved of the machine code rustc compiles for the signature verifiers. [Proofs/](./Proofs): the proofs.
+[Spec/](./Spec): what you need to reimplement leanVM. [Security/](./Security): what you read to be convinced it is secure ([Theorems.lean](./Security/Theorems.lean)). [Bridge/](./Bridge): what is proved of the machine code rustc compiles for the signature verifiers. [Proofs/](./Proofs): the proofs.
 
 ```sh
 cd formal

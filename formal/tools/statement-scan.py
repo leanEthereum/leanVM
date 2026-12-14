@@ -8,12 +8,11 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
 
 1. Lake project layering: a project is a directory `FORMAL_DIR/P` or `FORMAL_DIR/G/P` (`G` in `GROUPS`)
    with a `lakefile.toml`, named by its path from `FORMAL_DIR`. A module belongs to the project that holds
-   its file (the projects of `BASES` name theirs from `FORMAL_DIR`, `Bridge/Elf/Basic.lean` being
-   `Bridge.Elf.Basic`, the others from their own directory), and
-   a module with no file to the one project whose libraries or executables declare its root, if only one
-   does. Fails if two projects hold a file of the same module, if a local `[[require]]` path names no
-   project, or if a `.lean` file under `P` imports a module of a project that `P` does not transitively
-   require.
+   its file (the projects of `BASES` name theirs from `FORMAL_DIR`, `Bridge/Elf/Infix.lean` being
+   `Bridge.Elf.Infix`, the others from their own directory), and a module with no file to the one project
+   whose libraries or executables declare its root, if only one does. Fails if two projects hold a file of
+   the same module, if a local `[[require]]` path names no project, or if a `.lean` file under `P` imports a
+   module of a project that `P` does not transitively require.
 
 2. Statement-only import fence: reads every file of `FORMAL_DIR/Spec/`, `FORMAL_DIR/Security/` and
    `FORMAL_DIR/Bridge/` (`BASES`), every `Statement/` directory at any depth of another project, and every

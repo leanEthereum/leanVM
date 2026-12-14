@@ -29,7 +29,7 @@ last `require`, the terminal's check, which `check_opening_terminal` makes.
 * `rateSel`: the rate's selector, `open_stacked`'s argument;
 * `pointCap`: the length of the point buffers.
 
-Only the Statement and the specializations' indices (`Common/Spec.lean`) are imported, so the split builds apart from the guest's proofs.
+Only the specification (`Spec`) and the specializations' indices (`Common/Spec.lean`) are imported, so the split builds apart from the guest's proofs.
 -/
 
 namespace LeanVM.Guest.B1.Whir

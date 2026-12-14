@@ -59,7 +59,7 @@ table of `g^pc` for the pcs used. Only late glue modules import them; every per-
 module is data-free (checked in the build: `GenericFirewall.lean`, `ViewFirewall.lean`,
 `B2C/CertFirewall.lean`), and the glue imports per-function modules privately. Everything importing
 `guestProgram` rebuilds on every edit; moving it and its import of `Spec.Data.Bytecode` out of
-`Spec/LeanVmGuest.lean` is a statement change, for the user to decide. The checks that read
+`Spec/LeanVmGuest.lean` is a statement change. The checks that read
 absolute positions rebuild on an edit that moves later functions, which only relative code
 (code-pointer `SET`s tagged by offset or callee slot, linked to real pcs in the glue) would remove.
 

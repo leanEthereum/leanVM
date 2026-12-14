@@ -346,7 +346,7 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
 * **A hand module turns a linter off per declaration.** `linter.constructorNameAsVariable` puts each
   named binder's type in weak head normal form, which can unfold a large statement. Where a
   declaration pays for it, turn it off with `set_option … in` on that declaration, under a one-line
-  comment saying what it unfolds (`B1/KeccakGkr/LayerPlaced.lean`'s `layer_obl`), never file-wide.
+  comment saying what it unfolds, never file-wide.
 * **An `rfl` about a field of generated data is stated of the fields.** The elaborator checks `rfl :
   d.f = c` by lazy unfolding, and a structure's projection of a constant is not a candidate for it:
   it unfolds the other side instead, down to its value (a trie built key by key, say) before it

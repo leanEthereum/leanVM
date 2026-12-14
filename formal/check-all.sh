@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Builds and checks the statement's two packages, `Spec` and `Security`, the three proof projects
-# (`Proofs/`) and the two machine-code projects (`Bridge/`) as .github/workflows/lean.yml does, one after
-# another, each in its own directory with its own manifest, then lean_vm against this repository's Rust
-# (`leanvm`). The files derived from the
-# guest are not committed: the first build that reads them writes them (`regen-guest.sh`), so
+# Builds and checks the statement's three packages, `Spec`, `Security` and `Bridge`, and the five proof
+# projects under `Proofs/` (`fast`, `common`, `lean_vm`, `elf`, `lean_sig_asm`) as .github/workflows/lean.yml
+# does, one after another, each in its own directory with its own manifest, then lean_vm against this
+# repository's Rust (`leanvm`). The files derived from the guest are not committed: the first build that reads
+# them writes them (`regen-guest.sh`), so
 # `statement`, `lean_vm`, `leanvm` and `lean` need cargo; `lean_sig_asm` and `lean` need rustup, for the
 # pinned assembly (`Bridge/rustc/build.sh --check`). `lake build` at the root runs it.
 #
@@ -295,7 +295,7 @@ elf_checks() {
 # loads them all: Kraken's x86-64 and AArch64 modules cannot be loaded together, so each architecture has its own run.
 modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
 # `Bridge` in its own workspace, whose Kraken checkout the kernel replay reads. Lake names its files from its
-# directory (`srcDir = ".."`): `../Bridge/Elf/Basic.lean`.
+# directory (`srcDir = ".."`): `../Bridge/Elf/Infix.lean`.
 bridge() {
   no_escapes Bridge
   build Bridge '\.\./Bridge/(SphincsAsm|Elf|RustcIngest|Native)'

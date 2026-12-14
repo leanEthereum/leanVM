@@ -8,7 +8,7 @@ and `Bridge/`'s.
 A project is a directory with a `lakefile.toml`, `FORMAL_DIR/<P>` (`Spec`, `Security`, `Bridge`) or
 `FORMAL_DIR/<G>/<P>` for a folder `G` of `GROUPS` (`Proofs`), named below by its path from `FORMAL_DIR`
 (`Proofs/lean_vm`). A project's modules are its `.lean` files, named from `FORMAL_DIR` in `Spec`, `Security`
-and `Bridge` (`srcDir = ".."`, so `Bridge/Elf/Basic.lean` is `Bridge.Elf.Basic`) and from the project's
+and `Bridge` (`srcDir = ".."`, so `Bridge/Elf/Infix.lean` is `Bridge.Elf.Infix`) and from the project's
 directory elsewhere. Fails, listing each hit, on:
 
 * a Lean lakefile (`lakefile.lean`) anywhere under `FORMAL_DIR` but the root's, outside `.lake`
@@ -20,10 +20,11 @@ directory elsewhere. Fails, listing each hit, on:
   `skipKernelTC` (`[leanOptions]`, a library's `leanOptions`, `moreLeanArgs = ["-Ddebug.skipKernelTC=true"]`);
   and any key `moreLeanArgs`, `weakLeanArgs`, `moreServerOptions`, `plugins` or `dynlibs`, which pass
   arguments to `lean` or load native code into it, or `packagesDir` (compared without case, `-` or `_`).
-* in the lakefile of a project of `BASES` (`Spec`, `Security`, `Bridge`), a requirement, in any spelling
-  TOML accepts, beyond the statement's projects that `REQUIRES` names (none for `Spec`, `spec` for
-  `Security` and `Bridge`) and the git packages that `BASE_PACKAGES` names (`Kraken` and `mathlib` for
-  `Bridge`); and in its `lake-manifest.json`, a package beyond those, but what they bring (`inherited`).
+* in the lakefile of a project of `BASE_PACKAGES` (`Spec`, `Security`, `Bridge`, `Proofs/fast`), a
+  requirement, in any spelling TOML accepts, beyond the statement's projects that `REQUIRES` names (none
+  for `Spec`, `spec` for the others) and the git packages that `BASE_PACKAGES` names (`Kraken` and
+  `mathlib` for `Bridge`); and in its `lake-manifest.json`, a package beyond those, but what they bring
+  (`inherited`).
 * in `Spec`'s and `Security`'s lakefiles (`SINGLE`), any key but `name`, `version`, `defaultTargets`,
   `leanOptions`, `require` and one `lean_lib` (named as the project, `srcDir = ".."`, `globs`): no other
   library, roots, arguments, plugins or native libraries; `leanOptions` other than `BASE_OPTIONS`, which
@@ -116,8 +117,9 @@ GROUPS = ("Proofs",)
 # The statement's projects, by package name: what an implementation computes, what is proved of it, and the
 # machine code's statements with what they read.
 BASES = {"Spec": "spec", "Security": "security", "Bridge": "bridge"}
-# The git packages each project of `BASES` may require.
-BASE_PACKAGES = {"Spec": (), "Security": (), "Bridge": ("Kraken", "mathlib")}
+# The projects that require nothing but the statement's projects that `REQUIRES` names and these git packages:
+# the statement's, and `Proofs/fast`, which the machine-code proofs build on beside `Bridge`.
+BASE_PACKAGES = {"Spec": (), "Security": (), "Bridge": ("Kraken", "mathlib"), "Proofs/fast": ()}
 # The projects of `BASES` that are one library of their own name, whose modules are named from `FORMAL_DIR`.
 SINGLE = ("Spec", "Security")
 SINGLE_KEYS = {"name", "version", "defaultTargets", "leanOptions", "require", "lean_lib"}
@@ -209,7 +211,7 @@ def resolve(project: str, path, packages: dict[str, str]) -> str | None:
 
 
 def base_require_hits(project: str, doc: dict) -> list[str]:
-    """A requirement of a project of `BASES` beyond its statement projects and its git packages."""
+    """A requirement of a project of `BASE_PACKAGES` beyond its statement projects and its git packages."""
     wanted = {BASES[b] for b in REQUIRES[project]}
     allowed = BASE_PACKAGES[project]
     return [f"`{project}` requires {r!r}, beyond {sorted(wanted)} and the git packages {list(allowed)}"
@@ -394,7 +396,7 @@ def package_hits(formal: str, project: str, doc: dict) -> list[str]:
 def manifest_hits(formal: str, project: str, doc: dict, packages: dict[str, str]) -> list[str]:
     """The manifest Lake materializes the project's dependencies from: every path entry another project
     with its default files, the statement's projects where `REQUIRES` names them, and in a project of
-    `BASES` nothing beyond them and its git packages."""
+    `BASE_PACKAGES` nothing beyond them and its git packages."""
     hits = []
     overrides = os.path.join(formal, project, ".lake", "package-overrides.json")
     if os.path.exists(overrides):
@@ -433,7 +435,7 @@ def manifest_hits(formal: str, project: str, doc: dict, packages: dict[str, str]
                             f"{CONFIG_FILE!r} and {MANIFEST_FILE!r} in place")
         elif name in names or str(e.get("name", "")).strip() in names:
             hits.append(f"{path}: the entry `{e.get('name')}` takes a project's name, not by path")
-        if project in BASES and name not in {BASES[b] for b in wanted} and not (
+        if project in BASE_PACKAGES and name not in {BASES[b] for b in wanted} and not (
                 e.get("type") == "git" and (name in BASE_PACKAGES[project]
                                             or (BASE_PACKAGES[project] and e.get("inherited") is True))):
             hits.append(f"{path}: `{project}` lists `{e.get('name')}`, beyond its requirements")
@@ -505,8 +507,9 @@ def scan(formal: str) -> list[str]:
         path = os.path.join(formal, project, CONFIG_FILE)
         found = []
         walk(doc, "", found)
-        if project in BASES:
+        if project in BASE_PACKAGES:
             found += base_require_hits(project, doc)
+        if project in BASES:
             found += single_hits(project, doc) if project in SINGLE else bridge_hits(doc)
         else:
             found += module_hits(project, doc)

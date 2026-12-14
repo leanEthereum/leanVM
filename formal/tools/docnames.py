@@ -4,7 +4,7 @@
   python3 -I tools/docnames.py [FILE ...]     (default: every README.md)
 
 A backticked name that looks like a Lean declaration (`foo_bar`, `Foo.barBaz`, `fooBar`) and does not
-appear in any `.lean` file of the ten projects is printed with its place: most are declarations
+appear in any `.lean` file of the eight projects (`PROJECTS`) is printed with its place: most are declarations
 renamed or removed since the prose was written. The prose also cites leanVM's Rust and Python, so
 some hits are not Lean names; read them, do not trust the list blindly.
 """

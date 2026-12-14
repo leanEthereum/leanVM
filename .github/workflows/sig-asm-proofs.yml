@@ -93,7 +93,7 @@ jobs:
             formal/Spec/.lake/build
             formal/Proofs/fast/.lake/build
             formal/Bridge/.lake
-          key: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-${{ hashFiles('formal/Bridge/**/*.lean', 'formal/Bridge/rustc/asm/**', 'formal/Proofs/elf/**/*.lean', 'formal/Proofs/lean_sig_asm/**/*.lean', 'formal/Bridge/rustc/asm/**', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean') }}
+          key: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-${{ hashFiles('formal/Bridge/**/*.lean', 'formal/Bridge/rustc/asm/**', 'formal/Proofs/elf/**/*.lean', 'formal/Proofs/lean_sig_asm/**/*.lean', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean') }}
           restore-keys: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-
       - uses: leanprover/lean-action@v1
         with:
@@ -120,10 +120,11 @@ jobs:
         working-directory: formal/Proofs/lean_sig_asm
         run: lake env bash ../../tools/fast-check.sh .
       # Every declaration of every module of the trees `Elf`, `RustcIngest`, `Native`, `NativeRustc` and
-      # `NativeRustc{X64,Arm}` (`ROOT.*`), and each theorem that the shared base states, depends on Lean's three
-      # standard axioms at most, as `check-all.sh` checks it. The modules of `SphincsAsm` are outside these trees: a
-      # later step checks their end theorems by name. Kraken's x86-64 and AArch64 modules cannot be loaded together,
-      # so each architecture has its own run.
+      # `NativeRustc{X64,Arm}`, and of `Bridge`'s `Bridge.Elf`, `Bridge.RustcIngest`, `Bridge.Native` and
+      # `Bridge.NativeRustc{X64,Arm}` (`ROOT.*`), and each theorem named below, depends on Lean's three standard
+      # axioms at most, as `check-all.sh` checks it. The modules of `SphincsAsm` and `Bridge.SphincsAsm` are outside
+      # these trees: a later step checks their end theorems by name. Kraken's x86-64 and AArch64 modules cannot be
+      # loaded together, so each architecture has its own run.
       - name: Check the axiom footprint
         working-directory: formal
         run: |

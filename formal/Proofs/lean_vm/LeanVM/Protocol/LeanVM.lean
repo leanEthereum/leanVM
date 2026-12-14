@@ -13,8 +13,9 @@ public import LeanVM.Protocol.EndToEnd.Complete.Statement
 /-!
 # leanVM, end to end
 
-The statements are in `LeanVM/Spec/` (the ISA, the verifier, the extractor, `Statement.lean` and
-`Rpm.lean`), which imports nothing else from the repository; their proofs
+The statements are in the statement's packages: `Spec/` (the ISA, `LeanIsa.lean`; the verifier,
+`LeanVmVerifier.lean` and `Verifier/`) and `Security/` (`LeanVm.lean`; the extractor,
+`CostMachine.lean`; the model, `Probability.lean`), which import no proof; their proofs
 (`LeanVM/Protocol/LeanVMRpm.lean`) go through the two-oracle random-oracle model of
 `LeanVM/Protocol/Rom/Statement.lean`. There, knowledge soundness, `knowledgeSoundnessRomAS`,
 is proved in `LeanVM.Protocol.LeanVMSoundAS`, and its numbers in `LeanVM.Protocol.ErrorBounds`;

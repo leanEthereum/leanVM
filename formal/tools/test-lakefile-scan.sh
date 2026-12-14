@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Tests `lakefile-scan.py` on small project directories: each case below but the clean ones sets
 # `debug.skipKernelTC` for Lake, the TOML ones through escapes that a search of the text does not see,
-# makes `Spec` require a package or `Security` or `Bridge` another than `Spec` (or `Bridge` a git package
-# beyond its own), lets a library build another project's module, or points a proof project at another
-# statement than `Spec/`'s, `Security/`'s and `Bridge/`'s, through its lakefile, its manifest or a module of its own.
+# makes `Spec` require a package or `Security`, `Bridge` or `Proofs/fast` another than `Spec` (or `Bridge` a
+# git package beyond its own), lets a library build another project's module, or points a proof project at
+# another statement than `Spec/`'s, `Security/`'s and `Bridge/`'s, through its lakefile, its manifest or a
+# module of its own.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 work=$(mktemp -d)
@@ -458,6 +459,25 @@ expect_status 0 fast_ok
 fast fast_security "$PIN" "$ENTRIES"
 expect_status 1 fast_security
 grep -F "it requires \`security\`, which \`Proofs/fast\` does not" "$work/fast_security.out"
+# `Proofs/fast` requires no git package and no proof project.
+fast fast_mathlib "$SPEC_ONLY
+[[require]]
+name = \"mathlib\"
+git = \"https://example.com/mathlib4\"
+rev = \"v4.36.0\"" "$(entry spec ../../Spec)"
+expect_status 1 fast_mathlib
+grep -F "\`Proofs/fast\` requires {'name': 'mathlib'" "$work/fast_mathlib.out"
+fast fast_common "$SPEC_ONLY
+[[require]]
+name = \"common\"
+path = \"../common\"" "$(entry spec ../../Spec), $(entry common ../common)"
+mkdir -p "$work/fast_common/Proofs/common"
+echo "$TC" > "$work/fast_common/Proofs/common/lean-toolchain"
+printf 'name = "common"\n%s\n[[lean_lib]]\nname = "Common"\n' "$PIN" > "$work/fast_common/Proofs/common/lakefile.toml"
+manifest fast_common "$ENTRIES" Proofs/common
+expect_status 1 fast_common
+grep -F "\`Proofs/fast\` requires {'name': 'common'" "$work/fast_common.out"
+grep -F "\`Proofs/fast\` lists \`common\`, beyond its requirements" "$work/fast_common.out"
 # Lake trims nothing: a requirement ` spec` by path is a second package, from a shadow directory.
 proof name_trim "$PIN
 [[require]]
