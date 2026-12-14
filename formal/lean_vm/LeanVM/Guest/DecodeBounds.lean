@@ -51,8 +51,8 @@ witness `decWitN`, so its length is a sum of:
   whatever the frames hold (`proofBytesTab_le`, by evaluation over the `44` sizes and rates: one
   opening a sampled query, a level-0 leaf of at most `127` words, a deeper one of `2 I`, a path of
   the level's depth);
-* the raw checks, at most `2^κ` of each scheme, each a signature with its claim (`1966` numbers a
-  leanXMSS one, `5718` a leanSPHINCS one);
+* the raw checks, at most `2^κ` of each scheme, each a signature with its claim (`2341` numbers a
+  leanXMSS one, with its leaf index, `6852` a leanSPHINCS one);
 * the DA matrix, at most `DA_MAX_ROWS = 32` rows of `2^14` words; the hints, `142`.
 -/
 
@@ -134,15 +134,15 @@ theorem length_encode_statement (s : NodeStatement) :
 
 /-! ### Signatures -/
 
-theorem length_encode_xmssRaw (p : LeanXmssClaim × LeanXmss.Signature) :
-    (encode p).length = 1966 := by
-  show (encode p.1 ++ encode p.2.bytes).length = 1966
-  rw [List.length_append, length_encode_xmssClaim, length_encode_bytes]
+theorem length_encode_xmssRaw (p : LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature) :
+    (encode p).length = 2341 := by
+  show (encode p.1 ++ (encode p.2.1.val ++ encode p.2.2.bytes)).length = 2341
+  rw [List.length_append, List.length_append, length_encode_xmssClaim, length_encode_bytes]
   rfl
 
 theorem length_encode_sphincsRaw (p : LeanSphincsClaim × Sphincs.Signature) :
-    (encode p).length = 5718 := by
-  show (encode p.1 ++ encode p.2.bytes).length = 5718
+    (encode p).length = 6852 := by
+  show (encode p.1 ++ encode p.2.bytes).length = 6852
   rw [List.length_append, length_encode_sphincsClaim, length_encode_bytes]
   rfl
 
@@ -482,18 +482,18 @@ theorem length_children_le {M P : ℕ} (hc : ValidCounts σ M)
   have := Nat.mul_le_mul_right (159 + P + 80 * M) hn
   omega
 
-/-- The raw leanXMSS signatures: `1966` numbers a check. -/
+/-- The raw leanXMSS signatures: `2341` numbers a check. -/
 theorem length_xmssRaws :
-    (encode (decWitN bytecode σ rd Vn cl).xmssSignatures).length = 1 + nRawX σ * 1966 := by
+    (encode (decWitN bytecode σ rd Vn cl).xmssSignatures).length = 1 + nRawX σ * 2341 := by
   show (encode (sigsXmss ((List.range (nRawX σ)).map _))).length = _
-  rw [length_encode_list_eq _ 1966 fun p _ ↦ length_encode_xmssRaw p, sigsXmss, List.length_map,
+  rw [length_encode_list_eq _ 2341 fun p _ ↦ length_encode_xmssRaw p, sigsXmss, List.length_map,
     List.length_map, List.length_range]
 
-/-- The raw leanSPHINCS signatures: `5718` numbers a check. -/
+/-- The raw leanSPHINCS signatures: `6852` numbers a check. -/
 theorem length_sphincsRaws :
-    (encode (decWitN bytecode σ rd Vn cl).sphincsSignatures).length = 1 + nRawS σ * 5718 := by
+    (encode (decWitN bytecode σ rd Vn cl).sphincsSignatures).length = 1 + nRawS σ * 6852 := by
   show (encode (sigsSphincs ((List.range (nRawS σ)).map _))).length = _
-  rw [length_encode_list_eq _ 5718 fun p _ ↦ length_encode_sphincsRaw p, sigsSphincs, List.length_map,
+  rw [length_encode_list_eq _ 6852 fun p _ ↦ length_encode_sphincsRaw p, sigsSphincs, List.length_map,
     List.length_map, List.length_range]
 
 theorem length_dvWitN_le (σ' : Val) : (encode (dvWitN σ' Vn)).length ≤ 1048609 := by

@@ -72,7 +72,7 @@ ram_literal preTable_enc Fast.gLanes Fast.osWordsTab Fast.osCallsTab mainRowCell
 /-! ## The signature checks' sizes -/
 
 /-- A leanSPHINCS signature's bytes, a number. -/
-theorem signatureByteCount_eq : Sphincs.signatureByteCount = 5646 := rfl
+theorem signatureByteCount_eq : Sphincs.signatureByteCount = 6772 := rfl
 
 ram_rewrite signatureByteCount_eq
 
