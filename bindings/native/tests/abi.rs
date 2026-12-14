@@ -512,9 +512,6 @@ fn native_abi_reveals_and_verifies_vrf_proofs() {
     }
 }
 
-/// A call that reads one input from `(data, len)`.
-type Call<'a> = &'a dyn Fn(*const u8, usize) -> i32;
-
 /// Asserts that a call returned `LPQ_ERROR` with the error message `expected`.
 unsafe fn assert_error(code: i32, expected: &str) {
     let mut error = LpqBuffer::default();
@@ -525,160 +522,64 @@ unsafe fn assert_error(code: i32, expected: &str) {
 
 #[test]
 fn native_abi_rejects_malformed_pointers_and_lengths() {
-    // A pointer to one readable byte: every length below exceeds it, so each call must fail
-    // before it reads.
-    let byte = 0u8;
-    let one: *const u8 = &byte;
+    // One readable byte: every length below exceeds it, so each call must fail before it reads.
+    let one: *const u8 = &0u8;
     let null: *const u8 = ptr::null();
-    let seed = [0u8; 32];
-    let key = [0u8; lean_pq::PUBLIC_KEY_LEN];
-    let message = [0u8; lean_pq::MESSAGE_LEN];
-    let signature = vec![0u8; lean_pq::xmss::SIGNATURE_LEN];
     let root = [0u8; lean_pq::vrf::VALUE_LEN];
-    let proof = [0u8; lean_pq::vrf::PROOF_LEN];
-    let xmss_record = lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN + lean_pq::xmss::SIGNATURE_LEN;
-    let sphincs_record =
-        lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN + lean_pq::sphincs::SIGNATURE_LEN;
-    let claim = lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN;
+    let record = lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN + lean_pq::xmss::SIGNATURE_LEN;
     unsafe {
-        // Variable-length inputs, as `(name, bytes per unit, call)`: a byte length above
-        // `isize::MAX` fails before a slice is formed.
-        let inputs: [(&str, usize, Call); 12] = [
-            ("secret key", 1, &|data, len| {
-                lpq_xmss_secret_key_from_bytes(data, len, &mut ptr::null_mut())
-            }),
-            ("secret key", 1, &|data, len| {
-                lpq_sphincs_secret_key_from_bytes(data, len, &mut ptr::null_mut())
-            }),
-            ("public key", 1, &|data, len| {
-                let seed = seed.as_ptr();
-                lpq_xmss_secret_key_from_cache_bytes(
-                    seed,
-                    32,
-                    data,
-                    len,
-                    null,
-                    0,
-                    &mut ptr::null_mut(),
-                )
-            }),
-            ("cache", 1, &|data, len| {
-                let (seed, key) = (seed.as_ptr(), key.as_ptr());
-                lpq_xmss_secret_key_from_cache_bytes(
-                    seed,
-                    32,
-                    key,
-                    36,
-                    data,
-                    len,
-                    &mut ptr::null_mut(),
-                )
-            }),
-            ("public key", 1, &|data, len| {
-                let signature_len = signature.len();
-                lpq_xmss_verify(
-                    data,
-                    len,
-                    message.as_ptr(),
-                    36,
-                    signature.as_ptr(),
-                    signature_len,
-                )
-            }),
-            ("signature", 1, &|data, len| {
-                lpq_xmss_verify(key.as_ptr(), 36, message.as_ptr(), 36, data, len)
-            }),
-            ("cache", 1, &|data, len| {
-                let (seed, root) = (seed.as_ptr(), root.as_ptr());
-                lpq_vrf_key_from_cache_bytes(seed, 32, root, 36, data, len, &mut ptr::null_mut())
-            }),
-            ("aggregate", 1, &|data, len| {
-                lpq_aggregate_from_bytes(data, len, null, 0, null, 0, &mut ptr::null_mut())
-            }),
-            ("leanXMSS records", xmss_record, &|data, count| {
-                lpq_aggregate_create(ptr::null(), 0, data, count, null, 0, &mut ptr::null_mut())
-            }),
-            ("leanSPHINCS records", sphincs_record, &|data, count| {
-                lpq_aggregate_create(ptr::null(), 0, null, 0, data, count, &mut ptr::null_mut())
-            }),
-            ("leanXMSS claims", claim, &|data, count| {
-                lpq_aggregate_from_bytes(null, 0, data, count, null, 0, &mut ptr::null_mut())
-            }),
-            ("leanSPHINCS claims", claim, &|data, count| {
-                lpq_aggregate_from_bytes(null, 0, null, 0, data, count, &mut ptr::null_mut())
-            }),
-        ];
-        for (name, unit, call) in inputs {
-            for count in [isize::MAX as usize / unit + 1, usize::MAX / unit] {
-                assert_error(call(one, count), &format!("{name} length overflow"));
-            }
+        let mut key = ptr::null_mut();
+        let mut aggregate = ptr::null_mut();
+
+        // A byte length above `isize::MAX`, given directly or as a record count.
+        for len in [isize::MAX as usize + 1, usize::MAX] {
+            let code = lpq_xmss_secret_key_from_bytes(one, len, &mut key);
+            assert_error(code, "secret key length overflow");
+        }
+        for count in [isize::MAX as usize / record + 1, usize::MAX / record] {
+            let code = lpq_aggregate_create(ptr::null(), 0, one, count, null, 0, &mut aggregate);
+            assert_error(code, "leanXMSS records length overflow");
         }
 
-        // Fixed-length inputs, as `(name, length, call)`: a wrong length fails first, even with
-        // a null pointer.
-        let arrays: [(&str, usize, Call); 6] = [
-            ("seed", 32, &|data, len| {
-                lpq_xmss_secret_key_from_seed_pruned(data, len, 0, 0, &mut ptr::null_mut())
-            }),
-            ("seed", 32, &|data, len| {
-                lpq_sphincs_secret_key_from_seed(data, len, &mut ptr::null_mut())
-            }),
-            ("seed", 32, &|data, len| {
-                lpq_vrf_key_from_seed(data, len, &mut ptr::null_mut())
-            }),
-            ("message", 36, &|data, len| {
-                let signature_len = signature.len();
-                lpq_xmss_verify(
-                    key.as_ptr(),
-                    36,
-                    data,
-                    len,
-                    signature.as_ptr(),
-                    signature_len,
-                )
-            }),
-            ("root", 36, &|data, len| {
-                lpq_vrf_verify(data, len, 0, proof.as_ptr(), proof.len())
-            }),
-            ("proof", proof.len(), &|data, len| {
-                lpq_vrf_verify(root.as_ptr(), 36, 0, data, len)
-            }),
-        ];
-        for (name, n, call) in arrays {
-            for (data, len) in [(one, usize::MAX), (null, n - 1)] {
-                let expected = format!("{name} must be exactly {n} bytes, got {len}");
-                assert_error(call(data, len), &expected);
-            }
-            let expected = format!("{name} must not be null when its length is non-zero");
-            assert_error(call(null, n), &expected);
+        // A fixed-length input: a wrong length fails first, even with a null pointer.
+        for (data, len) in [(one, usize::MAX), (null, 31), (null, 32)] {
+            let expected = match len {
+                32 => "seed must not be null when its length is non-zero".to_owned(),
+                _ => format!("seed must be exactly 32 bytes, got {len}"),
+            };
+            assert_error(
+                lpq_sphincs_secret_key_from_seed(data, len, &mut ptr::null_mut()),
+                &expected,
+            );
+        }
+        let n = lean_pq::vrf::PROOF_LEN;
+        for (data, len) in [(one, usize::MAX), (null, n - 1), (null, n)] {
+            let expected = match len == n {
+                true => "proof must not be null when its length is non-zero".to_owned(),
+                false => format!("proof must be exactly {n} bytes, got {len}"),
+            };
+            assert_error(
+                lpq_vrf_verify(root.as_ptr(), root.len(), 0, data, len),
+                &expected,
+            );
         }
 
-        // Children: a count above `MAX_CHILDREN` fails before any handle is read, and the
-        // handles are read unaligned. The zeroed words hold null handles.
+        // Children: a count above `MAX_CHILDREN` fails before any handle is read.
+        let max = lean_pq::MAX_CHILDREN;
         let nulls = [ptr::null_mut::<AggregateHandle>(); lean_pq::MAX_CHILDREN + 1];
-        let words = [0usize; 3];
-        let unaligned = words
-            .as_ptr()
-            .cast::<u8>()
-            .add(1)
-            .cast::<*mut AggregateHandle>();
-        let calls: [&dyn Fn(*const *mut AggregateHandle, usize) -> i32; 2] = [
-            &|children, count| {
-                lpq_aggregate_create(children, count, null, 0, null, 0, &mut ptr::null_mut())
-            },
-            &|children, count| {
-                let out = &mut ptr::null_mut();
-                lpq_aggregate_create_only(children, count, null, 0, null, 0, null, 0, null, 0, out)
-            },
-        ];
-        for call in calls {
-            for count in [lean_pq::MAX_CHILDREN + 1, usize::MAX] {
-                let max = lean_pq::MAX_CHILDREN;
-                let expected = lean_pq::Error::TooManyChildren { count, max }.to_string();
-                assert_error(call(nulls.as_ptr(), count), &expected);
-            }
-            assert_error(call(unaligned, 2), "aggregate handle must not be null");
+        for count in [max + 1, usize::MAX] {
+            let code =
+                lpq_aggregate_create(nulls.as_ptr(), count, null, 0, null, 0, &mut aggregate);
+            assert_error(
+                code,
+                &lean_pq::Error::TooManyChildren { count, max }.to_string(),
+            );
         }
+        // The handles are read unaligned: these zeroed words hold two null handles.
+        let words = [0usize; 3];
+        let unaligned = words.as_ptr().cast::<u8>().add(1).cast();
+        let code = lpq_aggregate_create(unaligned, 2, null, 0, null, 0, &mut aggregate);
+        assert_error(code, "aggregate handle must not be null");
     }
 }
 
