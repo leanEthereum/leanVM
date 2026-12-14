@@ -139,7 +139,37 @@ def xmssCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
 
 theorem xDigitR_eq (a b : E) {i : ℕ} (hi : i < 80) :
     xDigitR (windowNumR 0 a b 0) i = xDigit (slotValue a b) i := by
-  sorry
+  have hs : slotValue a b = leBytes (windowNumR 0 a b 0) 20 := placedBytes_two 0 (by decide) a b
+  have hl : i / 4 < (leBytes (windowNumR 0 a b 0) 20).length := by simp; omega
+  unfold xDigit xDigitR byteDigit
+  rw [hs, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hl, Option.getD_some,
+    getElem_leBytes, toNat_uint8_ofNat, show (256 : ℕ) ^ (i / 4) = 2 ^ (8 * (i / 4)) by
+      rw [show (256 : ℕ) = 2 ^ 8 by norm_num, ← pow_mul]]
+
+/-- A value at a grid's cells, off its window's number (`gridValue`). -/
+theorem gridValue_eq (st : ℕ → E) (i : ℕ) : gridValue st i = leBytes (windowNumR (gridPlace i).val
+    (st ((42 + 20 * i) / 16 - gridStart)) (st ((42 + 20 * i) / 16 - gridStart + 1))
+    (st ((42 + 20 * i) / 16 - gridStart + 2))) 20 := by
+  unfold gridValue
+  rw [placedBytes_windowNum _ _ (by simp)]
+  congr 1
+  by_cases h7 : (gridPlace i).val = 7
+  · have h3 : placedCells (gridPlace i) = 3 := by
+      unfold placedCells placedCellsAt keccakValueBytes; omega
+    rw [h3]
+    simp [List.range_succ]
+  · have h2 : placedCells (gridPlace i) = 2 := by
+      have := (gridPlace i).isLt
+      unfold placedCells placedCellsAt keccakValueBytes; omega
+    rw [h2]
+    simp [List.range_succ]
+    exact windowNumR_of_ne h7 _ _ _ _
+
+theorem vec40Of_self (l : List UInt8) (h : l.length = 40) :
+    Ram.Decoder.vec40Of l.toArray 40 0 0 = ⟨l.toArray, by simp [h]⟩ := by
+  refine Vector.ext fun i hi ↦ ?_
+  have hi' : i < l.length := by omega
+  simp [Ram.Decoder.vec40Of, hi']
 
 theorem xChainsOnto_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (D : ℕ) :
     ∀ n i tl, xChainsOnto T d L fo D n i tl =
@@ -156,6 +186,20 @@ theorem xSibsOnto_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option
   | n + 1, z, tl => by
     rw [xSibsOnto, xSibsOnto_eq T d L fo n (z + 1), valueOnto_zero, List.range'_succ,
       List.flatMap_cons, List.append_assoc]
+
+theorem xKeyBytesR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (ρ : XName → E)
+    (hh : ∀ i < 13, xwR T d L fo i = ρ (.h i)) :
+    xKeyBytesR T d L fo = (xHintOf ρ).rootBytes ++ (xHintOf ρ).pBytes := by
+  simp only [xKeyBytesR, Hint.rootBytes, Hint.pBytes, xHintOf, Ram.Decoder.bytesOnto_eq_leBytes,
+    hh 0 (by omega), hh 1 (by omega), hh 2 (by omega), hh 3 (by omega), hh 4 (by omega),
+    hh 5 (by omega), hh 6 (by omega), hh 7 (by omega), List.append_nil, List.append_assoc]
+
+theorem xMsgBytesR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (ρ : XName → E)
+    (hh : ∀ i < 13, xwR T d L fo i = ρ (.h i)) :
+    xMsgBytesR T d L fo = (xHintOf ρ).msgBytes := by
+  simp only [xMsgBytesR, Hint.msgBytes, xHintOf, Ram.Decoder.bytesOnto_eq_leBytes,
+    hh 8 (by omega), hh 9 (by omega), hh 10 (by omega), hh 11 (by omega), hh 12 (by omega),
+    List.append_nil, List.append_assoc]
 
 /-- **Off the frame map's frame, the check is `Fast.xmssClaimA`, `Fast.xmssIndexA` and
 `Fast.xmssSigOfA`.** -/
@@ -178,7 +222,63 @@ theorem xmssCheckR_eq (L : MemoryImage κ) (d : Dict) (args : List E) :
     cases hj : xNameIdx x with
     | none => rfl
     | some j => exact hw j (xNameIdx_spec hj).1
-  sorry
+  obtain ⟨ρ, hρ⟩ : ∃ ρ, ρ = xNameA xmssTabs σ := ⟨_, rfl⟩
+  have hwn : ∀ x j, xNameIdx x = some j → xwR cellTabs d L fo j = ρ x := fun x j hj ↦ by
+    rw [hw j (xNameIdx_spec hj).1, hρ]
+    simp [xNameA, hj]
+  have hh : ∀ i < 13, xwR cellTabs d L fo i = ρ (.h i) := fun i hi ↦
+    hwn _ _ (by simp [xNameIdx, hi])
+  have hs : ∀ k < 160, xwR cellTabs d L fo (117 + k) = ρ (.start k) := fun k hk ↦
+    hwn _ _ (by simp [xNameIdx, hk])
+  have hb : ∀ k < 64, xwR cellTabs d L fo (277 + k) = ρ (.sib k) := fun k hk ↦
+    hwn _ _ (by simp [xNameIdx, hk])
+  have h13 : xwR cellTabs d L fo 13 = ρ (.rnd 0) := hwn _ _ rfl
+  have h14 : xwR cellTabs d L fo 14 = ρ (.rnd 1) := hwn _ _ rfl
+  have h15 : xwR cellTabs d L fo 15 = ρ (.his 0) := hwn _ _ rfl
+  have h16 : xwR cellTabs d L fo 16 = ρ (.dig 0) := hwn _ _ rfl
+  have h17 : xwR cellTabs d L fo 17 = ρ (.dig 1) := hwn _ _ rfl
+  have hgrid : ∀ k, xGridR cellTabs d L fo k = (xGrid k).eval ρ := fun k ↦ by
+    rw [xGridR_eq, hxn, hρ]
+  have hD : xDigestR cellTabs d L fo = windowNumR 0 (ρ (.dig 0)) (ρ (.dig 1)) 0 := by
+    rw [xDigestR, h16, h17]
+  have hcv : ∀ i < 80, leBytes (xChainNumR cellTabs d L fo (xDigestR cellTabs d L fo) i) 20 =
+      xChainVal ρ i (xDigit (xgDigest ρ) i) := fun i hi ↦ by
+    have hdig : xDigitR (xDigestR cellTabs d L fo) i = xDigit (xgDigest ρ) i := by
+      rw [hD]
+      exact xDigitR_eq _ _ hi
+    unfold xChainNumR xChainVal
+    rw [hdig]
+    split_ifs
+    · simp only [hgrid]
+      rw [gridValue_eq]
+      rfl
+    · rw [hs (2 * i) (by omega), hs (2 * i + 1) (by omega)]
+      exact (placedBytes_two 0 (by decide) _ _).symm
+  have hsb : ∀ z < 32, slotValue (xwR cellTabs d L fo (277 + 2 * z))
+      (xwR cellTabs d L fo (277 + (2 * z + 1))) = xSibl ρ z := fun z hz ↦ by
+    rw [hb (2 * z) (by omega), hb (2 * z + 1) (by omega)]
+    rfl
+  have hbytes : xmssBytesR cellTabs d L fo =
+      sigBytes (Value.Keccak.cellBytes (ρ (.rnd 0)) ++ leBytes (xRn ρ) 4)
+        (fun i ↦ xChainVal ρ i (xDigit (xgDigest ρ) i)) (xSibl ρ) := by
+    unfold xmssBytesR sigBytes
+    rw [Ram.Decoder.bytesOnto_eq_leBytes 16, Ram.Decoder.bytesOnto_eq_leBytes 4, xChainsOnto_eq,
+      xSibsOnto_eq, h13, h14, xRn, ← cellBytes_eq_leBytes, ← List.range_eq_range', ← List.range_eq_range',
+      List.flatMap_congr fun i hi ↦ hcv i (List.mem_range.mp hi),
+      List.flatMap_congr (g := xSibl ρ) fun z hz ↦ hsb z (List.mem_range.mp hz)]
+    simp [List.append_assoc]
+  unfold xmssCheckR xmssClaimA xmssIndexA xmssSigOfA
+  rw [← hρ]
+  refine Prod.ext (Prod.ext ?_ ?_) (Prod.ext ?_ ?_)
+  · show LeanXmss.PublicKey.mk _ = pkOfHint _
+    unfold pkOfHint
+    rw [xKeyBytesR_eq _ _ _ _ _ hh, vec40Of_self _ (by simp [length_rootBytes, length_pBytes])]
+  · show HashSig.Message.mk _ = msgOfHint _
+    unfold msgOfHint
+    rw [xMsgBytesR_eq _ _ _ _ _ hh, vec40Of_self _ (by simp [length_msgBytes])]
+  · exact Fin.ext (by simp only [xIndexOf, h15])
+  · unfold xSigOf sigOfHint
+    rw [LeanXmss.Signature.mk.injEq, Vector.mk.injEq, hbytes]
 
 end
 

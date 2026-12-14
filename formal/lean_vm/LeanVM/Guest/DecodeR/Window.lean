@@ -57,19 +57,47 @@ theorem placedBytes_two (c : Fin 8) (hc : c.val ≠ 7) (a b : E) :
   show ((Value.Keccak.cellBytes a ++ Value.Keccak.cellBytes b).drop (2 * c.val)).take 20 = _
   rw [hN, show 16 + 16 = 2 * c.val + (20 + (12 - 2 * c.val)) by omega, ← leBytes_append,
     List.drop_left' (length_leBytes _ _), ← leBytes_append, List.take_left' (length_leBytes _ _)]
-  simp only [windowNumR, show c.val ≠ 7 from hc, if_false, h2, show (2 : ℕ) ^ 128 = 256 ^ 16 by norm_num]
+  simp only [windowNumR, show c.val ≠ 7 from hc, ite_false, h2, show (2 : ℕ) ^ 128 = 256 ^ 16 by norm_num]
   rw [← leBytes_mod, show (2 : ℕ) ^ 160 = 256 ^ 20 by norm_num]
 
 /-- **A value's bytes** are its window's number's, three cells at `c = 7`. -/
 theorem placedBytes_three (a b e : E) :
     placedBytes 7 [a, b, e] = leBytes (windowNumR 7 a b e) 20 := by
-  sorry
+  have hN : Value.Keccak.cellBytes a ++ (Value.Keccak.cellBytes b ++ Value.Keccak.cellBytes e) =
+      leBytes (cellNat a + 256 ^ 16 * (cellNat b + 256 ^ 16 * cellNat e)) (16 + (16 + 16)) := by
+    rw [leBytes_add_mul _ _ _ _ (by have := cellNat_lt a; norm_num; omega),
+      leBytes_add_mul _ _ _ _ (by have := cellNat_lt b; norm_num; omega),
+      ← cellBytes_eq_leBytes, ← cellBytes_eq_leBytes, ← cellBytes_eq_leBytes]
+  show ((Value.Keccak.cellBytes a ++ (Value.Keccak.cellBytes b ++ (Value.Keccak.cellBytes e ++ []))).drop
+    (2 * (7 : Fin 8).val)).take 20 = _
+  rw [List.append_nil, hN, show 2 * (7 : Fin 8).val = 14 from rfl,
+    show 16 + (16 + 16) = 14 + (20 + 14) by omega, ← leBytes_append,
+    List.drop_left' (length_leBytes _ _), ← leBytes_append, List.take_left' (length_leBytes _ _),
+    ← leBytes_mod, show (256 : ℕ) ^ 20 = 2 ^ 160 by norm_num]
+  have ha := cellNat_lt a
+  have hb := cellNat_lt b
+  have he := cellNat_lt e
+  congr 1
+  simp only [windowNumR, ite_true]
+  generalize cellNat a = x at *
+  generalize cellNat b = y at *
+  generalize cellNat e = z at *
+  norm_num at *
+  omega
 
 /-- **A value's bytes are its window's number's**, off the cells a placed write at byte `2c` writes
 (`placedCells`), a longer run's other cells not read below `c = 7`. -/
 theorem placedBytes_windowNum (c : Fin 8) (cs : List E) (hcs : cs.length = placedCells c) :
     placedBytes c cs = leBytes (windowNumR c.val (cs.getD 0 0) (cs.getD 1 0) (cs.getD 2 0)) 20 := by
-  sorry
+  have hl : cs.length = (2 * c.val + 35) / 16 := hcs
+  have hc8 := c.isLt
+  by_cases hc : c.val = 7
+  · have hc7 : c = 7 := Fin.ext hc
+    subst hc7
+    match cs, (by omega : cs.length = 3) with
+    | [a, b, e], _ => exact placedBytes_three a b e
+  · match cs, (by omega : cs.length = 2) with
+    | [a, b], _ => exact placedBytes_two c hc a b
 
 /-- **A value's bytes before `tl`**: the `20` bytes of its window's number, written out. -/
 def valueOnto (c : ℕ) (a b e : E) (tl : List UInt8) : List UInt8 :=
@@ -80,8 +108,8 @@ theorem valueOnto_eq (c : Fin 8) (cs : List E) (hcs : cs.length = placedCells c)
   rw [valueOnto, Ram.Decoder.digest20Onto_eq, Ram.Decoder.bytesOnto_eq_leBytes, placedBytes_windowNum c cs hcs]
 
 theorem valueOnto_zero (a b : E) (tl : List UInt8) : valueOnto 0 a b 0 tl = slotValue a b ++ tl := by
-  have := valueOnto_eq 0 [a, b] (by decide) tl
-  simpa using this
+  have := valueOnto_eq 0 [a, b] (by simp [placedCells, placedCellsAt, keccakValueBytes]) tl
+  simpa [B1.Sig.slotValue] using this
 
 theorem length_valueOnto (c : ℕ) (a b e : E) (tl : List UInt8) :
     (valueOnto c a b e tl).length = 20 + tl.length := by

@@ -129,6 +129,10 @@ theorem sphincsOfBytes_eq (bs : List UInt8) :
   · rw [List.getElem_append_right (by omega), List.getElem_replicate, List.getElem?_eq_none (by omega),
       Option.getD_none]
 
+/-- `40` bytes of `bs`: the first `e` from `a`, the rest from `b`. -/
+def vec40Of (bs : Array UInt8) (e a b : ℕ) : Vector UInt8 40 :=
+  Vector.ofFn fun i ↦ bs.getD (if i.val < e then a + i.val else b + (i.val - e)) 0
+
 end
 
 end LeanVM.Ram.Decoder
