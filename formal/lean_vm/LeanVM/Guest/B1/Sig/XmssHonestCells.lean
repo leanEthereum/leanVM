@@ -141,12 +141,17 @@ theorem leNat_replicate_zero (m : ℕ) : leNat (List.replicate m 0) = 0 := by
     rw [ih]
     rfl
 
+/-- The number of a short word: its lane's. -/
+def lowNum (c : List UInt8) : ℕ := kToNat (K.ofLane (littleEndianLane c 0))
+
 /-- **A short word is a number**: the word of at most eight bytes is the word of the number whose
 little-endian bytes they are. -/
 theorem lowBytesWord_eq {c : List UInt8} (hc : c.length ≤ 8) :
-    ∃ n, lowBytesWord c = word n 0 ∧ n < 256 ^ c.length ∧ leBytes n c.length = c := by
+    lowBytesWord c = word (lowNum c) 0 ∧ lowNum c < 256 ^ c.length ∧ leBytes (lowNum c) c.length = c := by
   set k : K := K.ofLane (littleEndianLane c 0) with hk
-  set n := kToNat k with hn
+  have hn : lowNum c = kToNat k := rfl
+  rw [hn]
+  set n := kToNat k with hn'
   have hb : leBytes n 8 = padN c 8 := by
     rw [← kBytes_eq]
     exact wordBytes_leLane0 c
@@ -156,7 +161,7 @@ theorem lowBytesWord_eq {c : List UInt8} (hc : c.length ≤ 8) :
   have happ := leBytes_append n c.length (8 - c.length)
   rw [show c.length + (8 - c.length) = 8 by omega, hb, hpad] at happ
   obtain ⟨h1, h2⟩ := List.append_inj happ (by simp)
-  refine ⟨n, ?_, ?_, h1⟩
+  refine ⟨?_, ?_, h1⟩
   · show ofK k = ofK (K.ofBits (kToNat k))
     rw [ofBits_kToNat]
   · have hlt : n / 256 ^ c.length < 256 ^ (8 - c.length) := by
