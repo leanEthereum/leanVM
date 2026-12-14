@@ -369,6 +369,9 @@ jobs:
           # Mathlib's archives, which `lake exe cache get` downloads once.
           sudo install -d -o "$(id -u)" -g "$(id -g)" "/cache/$KEY/mathlib"
           echo "MATHLIB_CACHE_DIR=/cache/$KEY/mathlib" >> "$GITHUB_ENV"
+          # The regenerated files of main's runs, which a pull request restores when its inputs equal theirs.
+          sudo install -d -o "$(id -u)" -g "$(id -g)" "/cache/$KEY/regen"
+          echo "REGEN_CACHE_DIR=/cache/$KEY/regen" >> "$GITHUB_ENV"
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/lean_vm
@@ -413,6 +416,7 @@ jobs:
         env:
           CHECK_ALL_LOG_DIR: ${{ runner.temp }}/lean-vm-profile/check-all
           LAKE_BUILD_PROFILE_DIR: ${{ runner.temp }}/lean-vm-profile/passes
+          REGEN_CACHE: ${{ github.event_name == 'pull_request' && 'restore' || 'save' }}
         run: |
           set -o pipefail
           profile="$RUNNER_TEMP/lean-vm-profile"
