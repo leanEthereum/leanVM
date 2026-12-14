@@ -9,6 +9,9 @@ Witnesses for `Statement/LeanVmGuest.lean` and `Statement/LeanVmGuestProver.lean
 * the first claim of each list of the Rust vectors (`Spec/NodeVectors.lean`): its bytes as five cells
   are the Rust's (`lean_xmss_claim_cells`, `lean_sphincs_claim_cells`), decided in the kernel;
   `Protocol/Typed.lean` checks the lists' digests;
+* the hint of the first claim of each list (`lean_xmss_claim_hint`, `lean_sphincs_claim_hint`), from
+  its key's root and `P` and its message: `Prover.claimHint` gives the Rust's, decided in the
+  kernel;
 * `encodeGuestWitnessDecoderInput` on an execution of one step: its numbers, and
   `CostMachine.decodeExecution` reading the execution back from the input after the program.
 -/
@@ -29,6 +32,23 @@ theorem xmss_claim :
 theorem sphincs_claim :
     NodeVectors.sphincs.head?.map (LeanVM.Guest.Prover.cellsOfBytes ·.bytes) =
       some NodeVectors.sphincsClaim := by
+  decide +kernel
+
+/-- Guards `Prover.claimHint` as leanXMSS's hints call it (`xmssHints`): a claim's hint is the
+Rust's. -/
+theorem xmss_hint :
+    NodeVectors.xmss.head?.map (fun c ↦ LeanVM.Guest.Prover.claimHint
+        (HashSig.littleEndianBytes 20 c.1.fields.root)
+        (HashSig.littleEndianBytes 20 c.1.fields.parameter) c.2.bytes.toList) =
+      some NodeVectors.xmssHint := by
+  decide +kernel
+
+/-- Guards `Prover.claimHint` as leanSPHINCS's hints call it (`sphincsHints`): a claim's hint is
+the Rust's. -/
+theorem sphincs_hint :
+    NodeVectors.sphincs.head?.map (fun c ↦ LeanVM.Guest.Prover.claimHint
+        (c.1.bytes.toList.drop Sphincs.valueBytes) (c.1.bytes.toList.take Sphincs.valueBytes)
+        c.2.bytes.toList) = some NodeVectors.sphincsHint := by
   decide +kernel
 
 /-! ## The decoder's input -/
