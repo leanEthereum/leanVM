@@ -31,7 +31,7 @@ theorem length_sig_getD {i : Nat} (hi : i < 36) : (r.sig.getD i []).length = 18 
 
 end Run
 
-theorem length_hashBytes' (input : HashSig.HashInput) : (hashBytes input).length = 32 := by
+theorem length_hashBytes' (input : List UInt8) : (hashBytes input).length = 32 := by
   rw [hashBytes, show digestBytes (keccak256 input) = Native.Keccak.wordsBytes (keccak256 input).toList
     from rfl, Native.Keccak.Proof.length_wordsBytes]
   simp

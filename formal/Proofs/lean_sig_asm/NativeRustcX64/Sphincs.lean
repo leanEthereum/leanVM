@@ -30,9 +30,9 @@ public import Elf.X64.Frame
 `keccak_f`, `Hasher::update`, `Hasher::finalize`, `keccak256::hash`) as the host's program: from `sphincs_verify`'s entry with
 the raw public key (`rdi`, 36 bytes), message (`rsi`, 36 bytes), and signature (`rdx`, 5646 bytes),
 with its ABI stack, round constants, the direction flag clear and loader-provided GOT slots in
-place, the machine returns `Sphincs.verifyWithKeccak` of the bytes in RAX, RSP 8 above, preserving
+place, the machine returns `Sphincs.verify` of the bytes in RAX, RSP 8 above, preserving
 its callee-saved registers and every byte outside its stack
-(`NativeRustc.Sphincs.sphincsVerifyBytes_eq_verifyWithKeccak` connects the byte model to that
+(`NativeRustc.Sphincs.sphincsVerifyBytes_eq_verify` connects the byte model to that
 Statement specification for every input). `verify_confined` removes every data-memory byte outside
 the stated regions.
 
@@ -190,7 +190,7 @@ theorem verify_correct
         rspOf finalState.data = rspOf initState + 8#64 ∧
         -- B. Functional correctness (return value in RAX):
         --    RAX is 1 iff the mathematical leanSPHINCS verifier accepts the raw bytes.
-        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        reg finalState.data .rax = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         -- C. Memory framing (write confinement):
         --    Every byte outside the `sphincsStackSize` bytes strictly below entry RSP is unchanged
@@ -254,7 +254,7 @@ theorem verify_correct
   rw [hL, hRet] at hlifted
   exact Eventually.mono hlifted fun st ⟨⟨h1, h2, h3, h4, h5⟩, hz, hd⟩ =>
     ⟨h1, h2, h3.trans (congrArg (fun v : Bool ↦ if v = true then (1 : BitVec 64) else 0)
-      (NativeRustc.Sphincs.sphincsVerifyBytes_eq_verifyWithKeccak pkBytes msgBytes sigBytes)),
+      (NativeRustc.Sphincs.sphincsVerifyBytes_eq_verify pkBytes msgBytes sigBytes)),
       h4, h5, hz, hd⟩
 
 /-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
@@ -319,7 +319,7 @@ theorem verify_confined
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
         -- B. Functional correctness (return value in RAX).
-        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        reg finalState.data .rax = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         -- C. Memory framing (no writes outside the `sphincsStackSize` bytes below entry RSP).
         SameOutside confinedState.dmem finalState.data.dmem

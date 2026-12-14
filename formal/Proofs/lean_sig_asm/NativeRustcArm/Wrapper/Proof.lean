@@ -11,13 +11,13 @@ Composes the symbolically executed wrapper blocks (`NativeRustcArm.Wrapper.Exec`
 `NativeRustcArm.SphincsVerifier.verify_confined` via `Eventually.frame_restrict`:
 
 - `verify_bool_confined`: `sphincs_verify_bool` forwards `(pk, msg, sig)` to `sphincs_verify`
-  and returns `1` iff `Sphincs.verifyWithKeccak` accepts the input bytes, confined to its
+  and returns `1` iff `Sphincs.verify` accepts the input bytes, confined to its
   `17,232`-byte stack plus inputs and `.rodata`.
 - `verify_checked_invalid`: whenever `checkedErrorCode` rejects `(pk, pkLen, msg, msgLen, sig, sigLen)`,
   `sphincs_verify_checked` returns the exact error code (`2..7`) in `X0` with zero data-memory
   accesses (empty confined memory) and full ABI register preservation.
 - `verify_checked_valid_confined`: whenever `checkedErrorCode` accepts, `sphincs_verify_checked`
-  calls `sphincs_verify` and returns `0` iff `Sphincs.verifyWithKeccak` accepts else `1`, confined
+  calls `sphincs_verify` and returns `0` iff `Sphincs.verify` accepts else `1`, confined
   to its `17,232`-byte stack plus inputs and `.rodata`.
 -/
 
@@ -168,7 +168,7 @@ private theorem verify_confined_framed [NativeRustcArm.Host]
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun st ↦
         st.pc = returnAddrOf m1 ∧
-        st.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        st.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         SameOutside m1.dmem st.data.dmem (InRange (stackBottomAddr m1 sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept m1 st.data)
@@ -349,7 +349,7 @@ theorem verify_bool_confined [NativeRustcArm.Host]
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
@@ -506,7 +506,7 @@ theorem verify_bool_confined [NativeRustcArm.Host]
     rfl (by decide +kernel) hsp0 hal0 hMap16_2 hFrame2 hm2sp hpc2' hm2regs h02same h02kept ?_
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs, hx02]
-  cases _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
+  cases _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
 
 private structure ArgsKept (m0 m : MachineData) : Prop where
   x0 : m.regs.X0 = m0.regs.X0
@@ -735,7 +735,7 @@ theorem verify_checked_invalid [NativeRustcArm.Host]
 
 /-- **AArch64 `sphincs_verify_checked` on valid pointers/lengths is correct and read/write confined**,
 composed directly with `verify_confined` via `Eventually.frame_restrict`. Returns `0` iff
-`Sphincs.verifyWithKeccak` accepts else `1`. -/
+`Sphincs.verify` accepts else `1`. -/
 theorem verify_checked_valid_confined [NativeRustcArm.Host]
     {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (hpChk : Placed Checked.code kChk)
@@ -770,7 +770,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 0 else 1) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
@@ -945,7 +945,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
     rfl (by decide +kernel) hsp0 hal0 hMap16_2 hFrame2 hm2sp hpc2' hm2regs h02same h02kept ?_
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs, hx02]
-  cases _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
+  cases _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
 
 end
 

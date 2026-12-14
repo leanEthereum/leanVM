@@ -55,9 +55,9 @@ theorem shift_or_byte (v : UInt64) (b : UInt8) (hv : v.toNat < 2 ^ 56) :
 /-- Bytes folded into a `u64`, most significant first, are their big-endian number. -/
 theorem foldl_shift_or (bytes : List UInt8) : ∀ v : UInt64, (v.toNat + 1) * 256 ^ bytes.length ≤ 2 ^ 64 →
     (bytes.foldl (fun (v : UInt64) b ↦ v <<< 8 ||| b.toUInt64) v).toNat =
-      v.toNat * 256 ^ bytes.length + _root_.Sphincs.toNat bytes := by
+      v.toNat * 256 ^ bytes.length + _root_.HashSig.ofBigEndian bytes := by
   induction bytes with
-  | nil => intro v _; simp [_root_.Sphincs.toNat]
+  | nil => intro v _; simp [_root_.HashSig.ofBigEndian]
   | cons x b ih =>
     intro v hv
     rw [List.length_cons, pow_succ] at hv
@@ -72,7 +72,7 @@ theorem foldl_shift_or (bytes : List UInt8) : ∀ v : UInt64, (v.toNat + 1) * 25
 
 /-- `digest_fields`' `int`: the number of at most seven bytes, cut to `bits` bits. -/
 theorem digestInt_toNat (bytes : List UInt8) (hl : bytes.length ≤ 7) {bits : Nat} (hb : bits < 64) :
-    (digestInt bytes bits).toNat = _root_.Sphincs.toNat bytes % 2 ^ bits := by
+    (digestInt bytes bits).toNat = _root_.HashSig.ofBigEndian bytes % 2 ^ bits := by
   rw [digestInt, toNat_and_mask _ hb, foldl_shift_or bytes 0 (by
     have : 256 ^ bytes.length ≤ 256 ^ 7 := Nat.pow_le_pow_right (by omega) hl
     simp only [UInt64.toNat_zero]
@@ -82,14 +82,14 @@ theorem digestInt_toNat (bytes : List UInt8) (hl : bytes.length ≤ 7) {bits : N
 /-! ## The index -/
 
 theorem toNat_three (a b c : UInt8) :
-    _root_.Sphincs.toNat [a, b, c] = (a.toNat * 256 + b.toNat) * 256 + c.toNat := by
-  simp only [_root_.Sphincs.toNat, List.foldl_cons, List.foldl_nil]
+    _root_.HashSig.ofBigEndian [a, b, c] = (a.toNat * 256 + b.toNat) * 256 + c.toNat := by
+  simp only [_root_.HashSig.ofBigEndian, List.foldl_cons, List.foldl_nil]
   ring
 
 /-- **`digest_fields`' index** is the statement's. -/
 theorem digestFields_index (d : List UInt8) (hd : d.length = 32) :
     (digestFields d).1.toNat =
-      _root_.Sphincs.toNat ((d.drop 20).take 3) % 2 ^ 23 * 2 ^ 5 + (d.getD 23 0).toNat % 2 ^ 5 := by
+      _root_.HashSig.ofBigEndian ((d.drop 20).take 3) % 2 ^ 23 * 2 ^ 5 + (d.getD 23 0).toNat % 2 ^ 5 := by
   have h3 : slice d 20 3 = (d.drop 20).take 3 := rfl
   have hs1 : slice d 23 1 = [d[23]'(by omega)] := by
     apply List.ext_getElem (by simp [slice]; omega)
@@ -106,11 +106,11 @@ theorem digestFields_index (d : List UInt8) (hd : d.length = 32) :
   simp only
   rw [UInt64.toNat_or, UInt64.toNat_shiftLeft, htree, hleaf, hb, h3]
   simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.shiftLeft_eq]
-  have hl : _root_.Sphincs.toNat (slice d 23 1) = d[23].toNat := by
+  have hl : _root_.HashSig.ofBigEndian (slice d 23 1) = d[23].toNat := by
     rw [hs1]
-    simp [_root_.Sphincs.toNat]
+    simp [_root_.HashSig.ofBigEndian]
   rw [hl, Nat.mod_eq_of_lt (by
-      have := Nat.mod_lt (_root_.Sphincs.toNat ((d.drop 20).take 3)) (show 0 < 2 ^ 23 by positivity)
+      have := Nat.mod_lt (_root_.HashSig.ofBigEndian ((d.drop 20).take 3)) (show 0 < 2 ^ 23 by positivity)
       omega), Nat.or_comm,
     lor_eq_add (n := 5) (Nat.mod_lt _ (by positivity)) (Dvd.intro_left _ rfl)]
   omega
@@ -144,7 +144,7 @@ theorem byte_bit (X : Nat) {s : Nat} (hs : s < 8) : X % 256 / 2 ^ s % 2 = X / 2 
 
 /-- **`digest_fields`' `bit`** `p` is bit `p` of the statement's number of the first 20 bytes. -/
 theorem digestBit_eq (d : List UInt8) (hd : d.length = 32) {p : Nat} (hp : p < 160) :
-    digestBit d p = _root_.Sphincs.toNat (d.take 20) / 2 ^ (159 - p) % 2 := by
+    digestBit d p = _root_.HashSig.ofBigEndian (d.take 20) / 2 ^ (159 - p) % 2 := by
   have hb := toNat_div_mod (d.take 20) (L := 20) (by simp; omega) (q := p / 8) (by simp; omega)
   rw [List.getElem_take] at hb
   have hs : 159 - p = 8 * (20 - 1 - p / 8) + (7 - p % 8) := by omega
@@ -155,15 +155,15 @@ theorem digestBit_eq (d : List UInt8) (hd : d.length = 32) {p : Nat} (hp : p < 1
 /-- **`digest_fields`' FORS leaves** are the statement's. -/
 theorem digestFields_leaves (d : List UInt8) (hd : d.length = 32) :
     (digestFields d).2 = (List.range 16).map fun c ↦
-      _root_.Sphincs.toNat (d.take 20) / 2 ^ (160 - 10 * (c + 1)) % 2 ^ 10 := by
+      _root_.HashSig.ofBigEndian (d.take 20) / 2 ^ (160 - 10 * (c + 1)) % 2 ^ 10 := by
   apply List.ext_getElem (by simp [digestFields])
   intro c h1 h2
   have hc : c < 16 := by simpa using h2
   simp only [digestFields, List.getElem_map, List.getElem_range]
   have hbit : ∀ j, j < 10 → digestBit d (10 * c + j) =
-      _root_.Sphincs.toNat (d.take 20) / 2 ^ ((159 - 10 * c) - j) % 2 := fun j hj ↦ by
+      _root_.HashSig.ofBigEndian (d.take 20) / 2 ^ ((159 - 10 * c) - j) % 2 := fun j hj ↦ by
     rw [digestBit_eq d hd (by omega), show 159 - (10 * c + j) = 159 - 10 * c - j by omega]
-  rw [List.foldl_ext _ (fun v j ↦ 2 * v + _root_.Sphincs.toNat (d.take 20) / 2 ^ ((159 - 10 * c) - j) % 2) 0 ?_]
+  rw [List.foldl_ext _ (fun v j ↦ 2 * v + _root_.HashSig.ofBigEndian (d.take 20) / 2 ^ ((159 - 10 * c) - j) % 2) 0 ?_]
   · rw [foldl_bits _ _ 10 (by omega), show 159 - 10 * c + 1 - 10 = 160 - 10 * (c + 1) by omega]
   · intro v j hj
     rw [List.mem_range] at hj

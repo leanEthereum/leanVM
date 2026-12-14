@@ -1,7 +1,7 @@
 module
 
 public import Native.Keccak.Lanes
-public import Native.Bytes
+public import Native.Keccak.LittleEndian
 
 /-!
 # Byte arrays in memory
@@ -100,17 +100,6 @@ theorem littleEndianLane_wordBytes (w : UInt64) : littleEndianLane (wordBytes w)
 /-- The `n` little-endian bytes of `x`. -/
 def leBytes (x n : Nat) : List UInt8 := (List.range n).map fun i ↦ UInt8.ofNat (x / 256 ^ i)
 
-/-- `littleEndianBytes` as `leBytes`. -/
-theorem littleEndianBytes_eq_leBytes (n : Nat) (v : BitVec (8 * n)) :
-    HashSig.littleEndianBytes n v = leBytes v.toNat n := by
-  apply List.ext_getElem (by simp [HashSig.littleEndianBytes, leBytes])
-  intro i h1 h2
-  simp only [HashSig.littleEndianBytes, leBytes, List.getElem_ofFn, List.getElem_map, List.getElem_range]
-  apply UInt8.toNat_inj.mp
-  rw [UInt8.toNat_ofBitVec, BitVec.extractLsb'_toNat, UInt8.toNat_ofNat', Nat.shiftRight_eq_div_pow,
-    pow_mul]
-  rfl
-
 /-- A word's bytes as `leBytes`. -/
 theorem wordBytes_eq_leBytes (w : UInt64) : wordBytes w = leBytes w.toNat 8 := by
   apply List.ext_getElem (by simp [wordBytes, leBytes])
@@ -130,22 +119,6 @@ def leNat (b : List UInt8) : Nat := b.foldr (fun x acc ↦ x.toNat + 256 * acc) 
 theorem leNat_bytes (x n : Nat) : leNat (leBytes x n) = x % 256 ^ n := by
   rw [leNat, leBytes, Proof.foldr_bytes n x 0 _ fun k _ ↦ by rw [UInt8.toNat_ofNat']]
   simp
-
-/-- The number of a value's `n` little-endian bytes is the value. -/
-theorem leNat_littleEndianBytes (n : Nat) (v : BitVec (8 * n)) :
-    leNat (HashSig.littleEndianBytes n v) = v.toNat := by
-  rw [littleEndianBytes_eq_leBytes, leNat_bytes, Nat.mod_eq_of_lt]
-  rw [show 256 ^ n = 2 ^ (8 * n) by rw [pow_mul]; rfl]
-  exact v.isLt
-
-/-- `littleEndianBytes` is injective. -/
-theorem littleEndianBytes_inj {n : Nat} {v w : BitVec (8 * n)} :
-    HashSig.littleEndianBytes n v = HashSig.littleEndianBytes n w ↔ v = w := by
-  constructor
-  · intro h
-    apply BitVec.eq_of_toNat_eq
-    rw [← leNat_littleEndianBytes, h, leNat_littleEndianBytes]
-  · rintro rfl; rfl
 
 /-! ## `u32`s -/
 

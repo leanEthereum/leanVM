@@ -1,6 +1,6 @@
 module
 
-public import Native.Bytes
+public import Native.Keccak.LittleEndian
 
 /-!
 # Byte-slice codec primitives

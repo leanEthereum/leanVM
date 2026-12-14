@@ -9,8 +9,7 @@ public import Spec.LeanSphincs
 
 `bigEndian`, the statement's big-endian bytes, is `u32::to_be_bytes` and `u64::to_be_bytes` of the
 number cut to the width (`bigEndian_four`, `bigEndian_eight`); the statement's address is the Rust
-code's `adrs` (`address_eq`), and its tweakable hash, in `Id` over Keccak-f[1600], is `th`
-(`run_tweakableHash`). The statement's loops in `Id` are folds and maps (`foldlM_id`, `mapM_id`).
+code's `adrs` (`address_eq`), and its tweakable hash is `th` (`th_eq`). The statement's loops in `Id` are folds and maps (`foldlM_id`, `mapM_id`).
 -/
 
 @[expose] public section
@@ -49,10 +48,8 @@ theorem address_eq (layer tree type keyPair word2 word3 : Nat) :
   simp only [_root_.HashSig.address, adrs, bigEndian_one, bigEndian_four, bigEndian_eight,
     List.nil_append, List.cons_append, List.append_assoc]
 
-/-- **`th` is the statement's tweakable hash** in `Id` over Keccak-f[1600]. -/
-theorem run_tweakableHash (P a x : List UInt8) :
-    Id.run (_root_.Sphincs.tweakableHash (m := Id) LeanVM.Semantics.keccakF1600 P a x) =
-      th P a x :=
+/-- **`th` is the statement's tweakable hash.** -/
+theorem th_eq (P a x : List UInt8) : _root_.HashSig.th P a x = th P a x :=
   rfl
 
 /-! ## The statement's loops in `Id` -/

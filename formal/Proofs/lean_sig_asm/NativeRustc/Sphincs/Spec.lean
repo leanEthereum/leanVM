@@ -61,7 +61,7 @@ theorem chain_eq (P : List UInt8) {key : OtsKey} {layer tree leaf : Nat}
 
 theorem run_digits (P : List UInt8) (layer tree leaf : Nat) (M counter : List UInt8) :
     Id.run (_root_.Sphincs.digits (m := Id) LeanVM.Semantics.keccakF1600 P layer tree leaf M counter) =
-      (List.range 36).map fun i ↦ _root_.Sphincs.toNat (hashBytes (P ++
+      (List.range 36).map fun i ↦ _root_.HashSig.ofBigEndian (hashBytes (P ++
         _root_.HashSig.address layer tree _root_.Sphincs.AddressType.encoding leaf ++ M ++ counter)) /
         2 ^ (256 - 4 * (i + 1)) % 16 :=
   rfl

@@ -6,14 +6,14 @@ import Fast.Copy
 fast_copy_modules Spec
 
 /-!
-# End-to-end KAT check of `Sphincs.verifyWithKeccak` on bytes
+# End-to-end KAT check of `Sphincs.verify` on bytes
 
 Evaluates the expression of the `SphincsAsm.Statement` theorems' return value:
 ```
-Sphincs.verifyWithKeccak ⟨pk⟩ ⟨msg⟩ ⟨sig⟩
+Sphincs.verify ⟨pk⟩ ⟨msg⟩ ⟨sig⟩
 ```
 and cross-checks it against `NativeRustc.Sphincs.sphincsVerifyBytes pk msg sig` (which
-`NativeRustc.Sphincs.sphincsVerifyBytes_eq_verifyWithKeccak` proves equal) on the vectors of
+`NativeRustc.Sphincs.sphincsVerifyBytes_eq_verify` proves equal) on the vectors of
 `crates/lean_sphincs`'s own tests: `tests/lean_sphincs/known_answer.hex`, the signature of the
 message `m[i] = 7 i + 3`, and `known_answer_rejects.hex`, one tampered case per line (a name, then a
 public key, a message and a signature in hex).
@@ -38,12 +38,12 @@ partial def hexBytes (s : String) : Option (List UInt8) :=
     | [_] => none
   go s.toList
 
-/-- `Sphincs.verifyWithKeccak` of a 36-byte key, a 36-byte message and a 5646-byte signature. -/
+/-- `Sphincs.verify` of a 36-byte key, a 36-byte message and a 5646-byte signature. -/
 def statementVerify (pk msg sig : List UInt8) : Option Bool :=
   if hpk : pk.toArray.size = 36 then
     if hmsg : msg.toArray.size = 36 then
       if hsig : sig.toArray.size = _root_.Sphincs.signatureByteCount then
-        some (_root_.Sphincs.verifyWithKeccak ⟨⟨pk.toArray, hpk⟩⟩ ⟨⟨msg.toArray, hmsg⟩⟩
+        some (_root_.Sphincs.verify ⟨⟨pk.toArray, hpk⟩⟩ ⟨⟨msg.toArray, hmsg⟩⟩
           ⟨⟨sig.toArray, hsig⟩⟩)
       else none
     else none

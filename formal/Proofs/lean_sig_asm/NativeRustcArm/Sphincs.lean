@@ -26,9 +26,9 @@ public import Elf.Arm.Restrict
 `keccak_f`, `Hasher::update`, `Hasher::finalize`, `keccak256::hash`) as the host's program: from
 `sphincs_verify`'s entry on raw byte buffers `pk` (36 bytes at X0), `msg` (36 bytes at X1) and `sig`
 (5646 bytes at X2), with its ABI stack, round constants and the framed context `FRAME` in place,
-the machine returns `Sphincs.verifyWithKeccak` of the bytes in X0 and preserves its callee-saved
+the machine returns `Sphincs.verify` of the bytes in X0 and preserves its callee-saved
 registers, SP and every byte outside its stack
-(`NativeRustc.Sphincs.sphincsVerifyBytes_eq_verifyWithKeccak` connects the byte model to that
+(`NativeRustc.Sphincs.sphincsVerifyBytes_eq_verify` connects the byte model to that
 Statement specification for every input). `verify_confined` removes every data-memory byte outside
 the stated regions.
 
@@ -164,7 +164,7 @@ theorem verify_correct
         finalState.pc = returnAddrOf initState ∧
         -- B. Functional correctness (return value in X0):
         --    X0 is 1 iff the mathematical leanSPHINCS verifier accepts the raw bytes.
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         -- C. Memory framing (write confinement):
         --    Every byte outside the `sphincsStackSize` bytes below entry SP is unchanged
@@ -202,7 +202,7 @@ theorem verify_correct
     ⟨hStackOk, hrc, hfb, hfw, hfa, hpkb, hpkw, hpka, hmsgb, hmsgw, hmsga,
       hsigb, hsigw, hsiga⟩) fun st ⟨h1, h2, h3, h4⟩ => ⟨h1, ?_, h3, h4⟩
   exact h2.trans (congrArg (fun v : Bool ↦ if v = true then 1 else 0)
-    (NativeRustc.Sphincs.sphincsVerifyBytes_eq_verifyWithKeccak pkBytes msgBytes sigBytes))
+    (NativeRustc.Sphincs.sphincsVerifyBytes_eq_verify pkBytes msgBytes sigBytes))
 
 /-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
 Kraken gives `nonmem_load` the proposition `False`. -/
@@ -263,7 +263,7 @@ theorem verify_confined
         -- A. Control-flow return (PC reaches entry X30).
         finalState.pc = returnAddrOf confinedState ∧
         -- B. Functional correctness (return value in X0).
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         -- C. Memory framing (no writes outside the `sphincsStackSize` bytes below entry SP).
         SameOutside confinedState.dmem finalState.data.dmem

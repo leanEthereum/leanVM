@@ -8,7 +8,7 @@ public import Bridge.Native.Sphincs.Layout
 
 The Rust model of `sphincs_verify` on raw byte buffers (`sphincsVerifyBytes`) is the statement's
 verification on bytes for every 36-byte key, 36-byte message and 5646-byte signature
-(`sphincsVerifyBytes_eq_verifyWithKeccak`): the parsed signature's layers are slices of the bytes
+(`sphincsVerifyBytes_eq_verify`): the parsed signature's layers are slices of the bytes
 (`verifyLayer_fromBytes`), and the digest, FORS and the three layers are the statement's.
 -/
 
@@ -137,11 +137,11 @@ theorem sphincsVerifyBytes_eq_verifyBytes (pk msg sb : List UInt8) (hpk : pk.len
       | some p2 => rfl
 
 /-- **`sphincs_verify` is leanSPHINCS verification**: on the raw bytes of a key, a message and a
-signature, the Rust model is the statement's `verifyWithKeccak`. -/
-theorem sphincsVerifyBytes_eq_verifyWithKeccak (pk msg : Vector UInt8 36)
+signature, the Rust model is the statement's `verify`. -/
+theorem sphincsVerifyBytes_eq_verify (pk msg : Vector UInt8 36)
     (sig : Vector UInt8 _root_.Sphincs.signatureByteCount) :
     sphincsVerifyBytes pk.toList msg.toList sig.toList =
-      _root_.Sphincs.verifyWithKeccak ⟨pk⟩ ⟨msg⟩ ⟨sig⟩ :=
+      _root_.Sphincs.verify ⟨pk⟩ ⟨msg⟩ ⟨sig⟩ :=
   sphincsVerifyBytes_eq_verifyBytes _ _ _ (by simp) (by simp)
     (by rw [Vector.length_toList]; rfl)
 

@@ -29,19 +29,19 @@ private theorem foldl_shift (b : List UInt8) : ∀ v : Nat,
     ring
 
 theorem toNat_append (a b : List UInt8) :
-    _root_.Sphincs.toNat (a ++ b) =
-      _root_.Sphincs.toNat a * 256 ^ b.length + _root_.Sphincs.toNat b := by
-  simp only [_root_.Sphincs.toNat, List.foldl_append]
+    _root_.HashSig.ofBigEndian (a ++ b) =
+      _root_.HashSig.ofBigEndian a * 256 ^ b.length + _root_.HashSig.ofBigEndian b := by
+  simp only [_root_.HashSig.ofBigEndian, List.foldl_append]
   exact foldl_shift b _
 
 theorem toNat_cons (x : UInt8) (b : List UInt8) :
-    _root_.Sphincs.toNat (x :: b) = x.toNat * 256 ^ b.length + _root_.Sphincs.toNat b := by
+    _root_.HashSig.ofBigEndian (x :: b) = x.toNat * 256 ^ b.length + _root_.HashSig.ofBigEndian b := by
   have := toNat_append [x] b
-  simpa [_root_.Sphincs.toNat] using this
+  simpa [_root_.HashSig.ofBigEndian] using this
 
-theorem toNat_lt (b : List UInt8) : _root_.Sphincs.toNat b < 256 ^ b.length := by
+theorem toNat_lt (b : List UInt8) : _root_.HashSig.ofBigEndian b < 256 ^ b.length := by
   induction b with
-  | nil => simp [_root_.Sphincs.toNat]
+  | nil => simp [_root_.HashSig.ofBigEndian]
   | cons x b ih =>
     rw [toNat_cons, List.length_cons, pow_succ]
     have := x.toNat_lt
@@ -50,13 +50,13 @@ theorem toNat_lt (b : List UInt8) : _root_.Sphincs.toNat b < 256 ^ b.length := b
 
 /-- **Byte `q` of `toNat e`**: the number divided by `256 ^ (L - 1 - q)`, modulo 256. -/
 theorem toNat_div_mod (e : List UInt8) {L q : Nat} (hL : e.length = L) (hq : q < e.length) :
-    _root_.Sphincs.toNat e / 256 ^ (L - 1 - q) % 256 = e[q].toNat := by
+    _root_.HashSig.ofBigEndian e / 256 ^ (L - 1 - q) % 256 = e[q].toNat := by
   subst hL
   have hdrop : e.drop q = e[q] :: e.drop (q + 1) := List.drop_eq_getElem_cons hq
   have hlen : (e.drop (q + 1)).length = e.length - 1 - q := by simp; omega
-  have hN : _root_.Sphincs.toNat e =
-      (_root_.Sphincs.toNat (e.take q) * 256 + e[q].toNat) * 256 ^ (e.length - 1 - q) +
-        _root_.Sphincs.toNat (e.drop (q + 1)) := by
+  have hN : _root_.HashSig.ofBigEndian e =
+      (_root_.HashSig.ofBigEndian (e.take q) * 256 + e[q].toNat) * 256 ^ (e.length - 1 - q) +
+        _root_.HashSig.ofBigEndian (e.drop (q + 1)) := by
     conv_lhs => rw [← List.take_append_drop q e, hdrop]
     rw [toNat_append, toNat_cons, hlen, List.length_cons, hlen, pow_succ]
     ring
@@ -78,7 +78,7 @@ theorem nibble_toNat (b : UInt8) (r : Nat) (hr : r < 2) :
 
 /-- **The statement's digit `i`** of a 32-byte hash, as a nibble of byte `i / 2`. -/
 theorem digit_eq (h : List UInt8) (hh : h.length = 32) {i : Nat} (hi : i < 36) :
-    _root_.Sphincs.toNat h / 2 ^ (256 - 4 * (i + 1)) % 16 =
+    _root_.HashSig.ofBigEndian h / 2 ^ (256 - 4 * (i + 1)) % 16 =
       ((digits h)[i]'(by simp [digits]; omega)).toNat := by
   have hb := toNat_div_mod h hh (q := i / 2) (by omega)
   rw [show 32 - 1 - i / 2 = 31 - i / 2 by omega] at hb
@@ -89,14 +89,14 @@ theorem digit_eq (h : List UInt8) (hh : h.length = 32) {i : Nat} (hi : i < 36) :
     ← Nat.div_div_eq_div_mul]
   have h256 : (2 : Nat) ^ 8 = 256 := rfl
   rw [h256]
-  generalize _root_.Sphincs.toNat h / 256 ^ (31 - i / 2) = X
+  generalize _root_.HashSig.ofBigEndian h / 256 ^ (31 - i / 2) = X
   rcases Nat.mod_two_eq_zero_or_one i with h2 | h2
   · rw [h2]; simp; omega
   · rw [h2]; simp
 
 /-- **The statement's digits** of a 32-byte hash are `digits`' nibbles. -/
 theorem digits_eq_hash (h : List UInt8) (hh : h.length = 32) :
-    (List.range 36).map (fun i ↦ _root_.Sphincs.toNat h / 2 ^ (256 - 4 * (i + 1)) % 16) =
+    (List.range 36).map (fun i ↦ _root_.HashSig.ofBigEndian h / 2 ^ (256 - 4 * (i + 1)) % 16) =
       (digits h).map UInt8.toNat := by
   apply List.ext_getElem (by simp [digits])
   intro i h1 h2
@@ -107,7 +107,7 @@ theorem digits_eq_hash (h : List UInt8) (hh : h.length = 32) :
 /-- **`codeword` is the statement's test** that the digits sum to `T`. -/
 theorem codeword_eq (h : List UInt8) (hh : h.length = 32) :
     codeword h = if ((List.range 36).map fun i ↦
-        _root_.Sphincs.toNat h / 2 ^ (256 - 4 * (i + 1)) % 16).sum = _root_.Sphincs.targetSum
+        _root_.HashSig.ofBigEndian h / 2 ^ (256 - 4 * (i + 1)) % 16).sum = _root_.Sphincs.targetSum
       then some (digits h) else none := by
   rw [digits_eq_hash h hh, codeword]
   rfl

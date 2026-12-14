@@ -1,7 +1,7 @@
 module
 
 public import Native.Keccak.Lanes
-public import Spec.HashSignatures
+public import Spec.Keccak
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Tactic.NormNum
 public import Mathlib.Tactic.Ring
@@ -9,49 +9,18 @@ public import Mathlib.Tactic.Ring
 /-!
 # Little-endian numbers as words
 
-A number's little-endian bytes are the bytes of its 64-bit words, low first
-(`littleEndianBytes_eq_wordsBytes`), and the little-endian number of a word's bytes is the word
-(`foldr_wordBytes`), of a digest's bytes the sum of its words (`foldr_digestBytes`). `Native.Bytes`
-states these for messages and the hash `H`.
+The little-endian number of a word's bytes is the word (`foldr_wordBytes`), of a digest's bytes the
+sum of its words (`foldr_digestBytes`).
 -/
 
 @[expose] public section
 
 namespace Native.Keccak.Proof
 
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash HashSig
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 theorem getElem_eq_getD (l : List UInt8) {p : Nat} (h : p < l.length) : l[p] = l.getD p 0 := by
   simp [List.getD_eq_getElem?_getD, h]
-
-/-- Byte `r` of word `q` of a number is its byte `8 q + r`. -/
-theorem byte_of_word (x q r : Nat) (hr : r < 8) :
-    (x / 2 ^ (64 * q) % 2 ^ 64) >>> (8 * r) % 2 ^ 8 = x >>> (8 * (8 * q + r)) % 2 ^ 8 := by
-  apply Nat.eq_of_testBit_eq
-  intro j
-  simp only [Nat.testBit_mod_two_pow, Nat.shiftRight_eq_div_pow, Nat.testBit_div_two_pow]
-  by_cases hj : j < 8
-  · simp [hj, show j + 8 * r < 64 by omega,
-      show j + 8 * r + 64 * q = j + 8 * (8 * q + r) by ring]
-  · simp [hj]
-
-/-- **A number's little-endian bytes are its words' bytes**, the words `x / 2^(64 q) % 2^64`. -/
-theorem littleEndianBytes_eq_wordsBytes (n : Nat) (x : BitVec (8 * n)) (ws : List UInt64)
-    (hlen : 8 * ws.length = n)
-    (hw : ∀ q < ws.length, (ws.getD q 0).toNat = x.toNat / 2 ^ (64 * q) % 2 ^ 64) :
-    littleEndianBytes n x = wordsBytes ws := by
-  apply List.ext_getElem (by simp [littleEndianBytes, length_wordsBytes, hlen])
-  intro p h1 h2
-  have hp : p < n := by simpa [littleEndianBytes] using h1
-  have h8 : (8 * (p % 8)).toUInt64.toNat % 64 = 8 * (p % 8) := by
-    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat']
-    omega
-  rw [getElem_eq_getD _ h2, getD_wordsBytes]
-  simp only [littleEndianBytes, List.getElem_ofFn]
-  apply UInt8.toNat_inj.mp
-  rw [UInt8.toNat_ofBitVec, BitVec.extractLsb'_toNat, UInt64.toNat_toUInt8,
-    UInt64.toNat_shiftRight, hw _ (by omega), h8, byte_of_word _ _ _ (Nat.mod_lt _ (by omega)),
-    show 8 * (p / 8) + p % 8 = p by omega]
 
 /-- The little-endian number of bytes `f 0, …, f (m - 1)` of `n`, then `acc`. -/
 theorem foldr_bytes (m : Nat) : ∀ (n acc : Nat) (f : Nat → UInt8),
