@@ -7,7 +7,7 @@ public import NativeRustcArm.SphincsVerify.Epilogue
 # What the digest keeps, and blocks of the frame with further regions
 
 Before the digest's last block the index's words are not yet written, so the digest keeps the
-frame and the inputs only (`KeepD`: the persistent bytes are `248 .. 5934`). A block of the digest
+frame and the inputs only (`KeepD`: the persistent bytes are `80 .. 6892`). A block of the digest
 runs in an environment whose region 0 is the frame and whose further regions are bytes the block
 reads (`EnvF`): its writes are all in the frame (`frameWrites`), and what it does not write stays
 (`lowD_of_blockX`, `Frame.of_matchX`, `KeepD.of_blockX`, `kb_of_blockX`).
@@ -23,7 +23,7 @@ open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym LeanVM.Protocol.KeccakHa
 def KeepD (r : Run) (m : MachineData) : Prop := r.Frame m ∧ r.Inputs m
 
 /-- The frame's persistent bytes `o .. o + n` of the digest. -/
-def PersistD (o n : Nat) : Prop := 248 ≤ o ∧ o + n ≤ 5934
+def PersistD (o n : Nat) : Prop := 80 ≤ o ∧ o + n ≤ 6892
 
 /-- The environment `env` has the frame as region 0 and the machine's memory. -/
 def EnvF (r : Run) (m : MachineData) (env : Env) : Prop :=
@@ -91,9 +91,9 @@ theorem KeepD.of_call (hpre : r.Pre) {m m' : MachineData} (hK : KeepD r m) (hS :
     (r.frame_of_call hpre hK.1 hS (by unfold Scratch at ha; omega) hN hout)
 
 /-- A block's literal state keeps what the digest keeps: its writes in the frame below the saved
-registers and off `248 .. 5934`, SP and X29 as they were. -/
+registers and off `80 .. 6892`, SP and X29 as they were. -/
 def keepOKD (S : SState) : Bool :=
-  Run.frameWrites S && Run.noWriteIn S 248 5686 && S.sp == .ptr 0 0 &&
+  Run.frameWrites S && Run.noWriteIn S 80 6812 && S.sp == .ptr 0 0 &&
     S.reg .X29 == some (.ptr 0 17248)
 
 /-- **A persistent byte stays through a block** whose writes miss it. -/
@@ -107,7 +107,7 @@ theorem lowD_of_blockX (hpre : r.Pre) {m m' : MachineData} {env : Env} {S : SSta
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
   have hoff := r.off_toNat hpre (a := o) (by omega)
-  have hn := noWriteIn_mono h56 ho.1 (by omega : o + bs.length ≤ 248 + 5686)
+  have hn := noWriteIn_mono h56 ho.1 (by omega : o + bs.length ≤ 80 + 6812)
   have hso := hm.sameOutside hwf
   rw [hE.1] at hso
   refine bytesAt_of_sameOutside h hso fun i hi ⟨w, hwm, b, sz, hr, h1, h2⟩ ↦ ?_

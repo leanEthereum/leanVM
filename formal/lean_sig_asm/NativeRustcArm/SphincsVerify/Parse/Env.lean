@@ -30,7 +30,7 @@ abbrev envG (m : MachineData) (rs : List (BitVec 64 × Nat)) (vars : Nat → Bit
 abbrev envSig (m : MachineData) : Sym.Env := r.envG m [(r.sigPtr, 6772)]
 
 /-- The environment of the frame and the raw key. -/
-abbrev envPk (m : MachineData) : Sym.Env := r.envG m [(r.pkPtr, 36)]
+abbrev envPk (m : MachineData) : Sym.Env := r.envG m [(r.pkPtr, 40)]
 
 /-- **The frame and an input buffer apart from the stack form a well-formed environment.** -/
 theorem envG_wf (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {p : BitVec 64} {n : Nat}

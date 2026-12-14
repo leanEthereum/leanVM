@@ -199,13 +199,13 @@ theorem saved_area (hpre : r.Pre) {p : BitVec 64} (h : InRange (r.off 17248) 96 
 theorem frame_mapped0 (hpre : r.Pre) {d : DataMem} (hk : Kept r.m0.dmem d) {a n : Nat}
     (h : a + n ≤ 17344) : Mapped d (r.off a) n ∧ NoWrap (r.off a) n := by
   have hb := r.base_toNat hpre
-  have hw : (r.m0.regs.SP.toBitVec - BitVec.ofNat 64 sphincsStack).toNat + 2624 = r.base.toNat :=
+  have hw : (r.m0.regs.SP.toBitVec - BitVec.ofNat 64 sphincsStack).toNat + 2928 = r.base.toNat :=
     r.below_toNat hpre
   have := r.m0.regs.SP.toNat_lt
   have ho := r.off_toNat hpre (a := a) (by omega)
   refine ⟨fun i hi ↦ hk _ ?_, by unfold NoWrap; omega⟩
-  have hm := hpre.1.2.2 (2624 + a + i) (by simp only [Run.sphincsStack_eq]; omega)
-  have he : r.m0.regs.SP.toBitVec - BitVec.ofNat 64 sphincsStack + BitVec.ofNat 64 (2624 + a + i) =
+  have hm := hpre.1.2.2 (2928 + a + i) (by simp only [Run.sphincsStack_eq]; omega)
+  have he : r.m0.regs.SP.toBitVec - BitVec.ofNat 64 sphincsStack + BitVec.ofNat 64 (2928 + a + i) =
       r.off a + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
     rw [Sym.toNat_add_ofNat (r.off a) i (by omega), ho, Sym.toNat_add_ofNat _ _ (by omega)]
