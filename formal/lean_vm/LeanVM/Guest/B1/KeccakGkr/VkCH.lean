@@ -55,7 +55,7 @@ theorem vkFinA_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ vkFi
     ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ vkFinA next kret :=
   vkFinA_completeS fin_st hσ hg hW
 
-theorem vkE_eq : vkE = 3802 := by decide +kernel
+theorem vkE_eq : vkE = 3850 := by decide +kernel
 
 /-- **The check and the return, completely**: the checked value the slot rounds' claim, and the
 address of the slices' last run placed, the last state's challenge copied. -/
