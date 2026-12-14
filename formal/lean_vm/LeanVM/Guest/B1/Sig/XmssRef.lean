@@ -196,7 +196,7 @@ def xNodeAddr (w b s : ℕ) : Tm XName :=
 /-- `th_node`: node `z = 8 w + s` over `cur[2 z - 2..2 z]` and its sibling, the left by bit `s - 1`
 of `b`; `place_0` into `cur[2 z..2 z + 2]`, the root (`z = 32`) `place_8` into the digest input's
 cells `dg[2]`, `dg[3]`. -/
-def xNode (w b s : ℕ) : Cmd XName :=
+def xNodeCmd (w b s : ℕ) : Cmd XName :=
   let z := 8 * w + s
   let cur : List (Tm XName) := [.v (.cur (2 * z - 2)), .v (.cur (2 * z - 1))]
   let sib : List (Tm XName) := [.v (.sib (2 * z - 2)), .v (.sib (2 * z - 1))]
@@ -208,7 +208,7 @@ def xNode (w b s : ℕ) : Cmd XName :=
 /-- `lx_levels`: window `w`'s eight nodes in arm `b`, then, but for window `0`, the pins of the `q`
 cells of window `w`, its part of the address cells of the nodes below it. -/
 def lxLevels (w b : ℕ) : List (Cmd XName) :=
-  unroll 1 9 (fun s => [xNode w b s]) ++
+  unroll 1 9 (fun s => [xNodeCmd w b s]) ++
     (if w = 0 then [] else
       unroll 1 (8 * w + 1) fun z =>
         [.eq (.v (.q (4 * w * (w - 1) + z - 1))) (cn (beW3 (b * 2 ^ (8 * w - z))))])
