@@ -8,26 +8,26 @@
 module
 
 public import LeanVM.Guest.B1.Whir.ResLoop
-public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.B1.Whir.HelperT
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«level_residual__L_loop0»
-import LeanVM.Guest.Data.ValNames.«level_residual__L_loop1»
+import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Whir.DataSpecP
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # `level_residual`, soundly
 
-`MeaningLevelResidual q cols nhs hbits`: on `[positions, row_d, hs, mu, ..]`, for the basis row `D` at
-`row_d`, the high part `hsv` at `hs` and the positions `Pos` at `positions`, the returns are the
-two chains `h ← (h + P(p))·μ`, `hh ← (hh + H(p))·μ` over the `q` positions from `0, 0`
-(`resFold`, `lrP`, `lrH`). `lr_sound`: a call of a specialization whose body and loops are the
-templates, at `g^(q / resBatch)`, `g^(q % resBatch)` its last arguments, establishes it.
+`MeaningLevelResidual q cols`: on `[queries, row_d, lam_inv, g^(q / resBatch), g^(q % resBatch)]`,
+for the basis row `D` at `row_d` and the queries' positions `Pos` and rows' folds `Fold` at
+`queries`, the returns are the two chains `h ← (h + P(p))·μ`, `hh ← (hh + f)·μ`, `μ = lam_inv`, over
+the `q` queries from `0, 0` (`resFold`, `lrP`). `lr_sound`: a call of a specialization whose body and
+loops are the templates (`lrBody`, `lrLoop1Body`, `lrLoop2Body`) establishes it (`resBodyG_sound`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -39,159 +39,81 @@ abbrev lrVo (cols : ℕ) : ℕ := cols * (cols + 1) / 2
 /-- A query's residual product over `cols` columns, the basis row `D`. -/
 def lrP (cols : ℕ) (D : ℕ → E) (x : E) : E := residualProd (osVals (lrVo cols) cols) x D cols
 
-/-- A query's high share over `cols` columns, the high part `hsv` of `nhs` coefficients and
-`hbits` index bits. -/
-def lrH (cols nhs hbits : ℕ) (hsv : List E) (x : E) : E :=
-  residualChain (osVals (lrVo cols) cols) x cols *
-    novelSum hsv (residualChain (osVals (lrVo cols) cols) x) nhs hbits
-
-/-- **What `level_residual__L{cols}_L{nhs}_L{hbits}` establishes** at `q` queries on
-`[positions, row_d, hs, mu, g^(q / resBatch), g^(q % resBatch)]`. -/
-def MeaningLevelResidual (q cols nhs hbits : ℕ) (rd : Reader) (args rets : List E) : Prop :=
-  ∀ (D : ℕ → E) (hsv : List E) (Pos : ℕ → E), (∀ s < cols, LoadHolds rd (args.getD 1 0) s (D s)) →
-    hsv.length = nhs → (∀ c < nhs, LoadHolds rd (args.getD 2 0) c (hsv.getD c 0)) →
+/-- **What `level_residual__L{cols}` establishes** at `q` queries on
+`[queries, row_d, lam_inv, g^(q / resBatch), g^(q % resBatch)]`. -/
+def MeaningLevelResidual (q cols : ℕ) (rd : Reader) (args rets : List E) : Prop :=
+  ∀ (D : ℕ → E) (Pos Fold : ℕ → E),
+    (∀ s < cols, LoadHolds rd (args.getD 1 0) s (D s)) →
     (∀ i < q, LoadHolds rd (args.getD 0 0) i (Pos i)) →
-    rets = [(resFold (lrP cols D) (lrH cols nhs hbits hsv) (args.getD 3 0) (0, 0)
-        ((List.range q).map Pos)).1,
-      (resFold (lrP cols D) (lrH cols nhs hbits hsv) (args.getD 3 0) (0, 0)
-        ((List.range q).map Pos)).2]
+    (∀ i < q, LoadHolds rd (args.getD 0 0) (qFold + i) (Fold i)) →
+    rets = [(resFold (lrP cols D) (args.getD 2 0) (0, 0) ((List.range q).map fun i ↦ (Pos i, Fold i))).1,
+      (resFold (lrP cols D) (args.getD 2 0) (0, 0) ((List.range q).map fun i ↦ (Pos i, Fold i))).2]
 
 /-! ## The batches' loop -/
 
-/-- The batches' loop's steps. -/
-def lr1St (cols nhs hbits : ℕ) : List Stmt × ℕ × ℕ × ℕ :=
-  osResSteps (7 + batchLen) 4 0 5 0 (lrVo cols) cols nhs hbits 6 (List.range resBatch)
-    (7 + batchLen + 3) (7 + batchLen + 4) (7 + batchLen + 5)
-
-/-- The batches' loop's body before its tail. -/
-def lr1A (cols nhs hbits : ℕ) : List Stmt :=
-  (osBatchPow 7).1 ++ [osMul (7 + batchLen) 2 (osBatchPow 7).2, osMul (7 + batchLen + 1) 3 0,
-    osMul (7 + batchLen + 2) (7 + batchLen + 1) 0, osLd (7 + batchLen + 3) (7 + batchLen + 2) 0,
-    osLd (7 + batchLen + 4) (7 + batchLen + 2) 1] ++ (lr1St cols nhs hbits).1 ++
-    [osLd (lr1St cols nhs hbits).2.1 (7 + batchLen + 2) 2,
-      osLd (lr1St cols nhs hbits).2.2.1 (7 + batchLen + 2) 3]
-
-theorem lrLoop1Body_split (cols nhs hbits : ℕ) (name : String) :
-    lrLoop1Body cols nhs hbits name =
-      (lr1A cols nhs hbits ++ osLoopTailA (lr1St cols nhs hbits).2.2.2) ++
-        [.callIf (.n ((lr1St cols nhs hbits).2.2.2 + 2)) name
-          (.n ((lr1St cols nhs hbits).2.2.2 + 4) :: (List.range (7 - 1)).map fun i ↦ .n (i + 1)),
-          .ret []] := by
-  simp only [lrLoop1Body, lr1A, lr1St, osLoopTail_split, List.append_assoc]
-
-theorem lr1A_flat (cols nhs hbits : ℕ) :
-    (lr1A cols nhs hbits ++ osLoopTailA (lr1St cols nhs hbits).2.2.2).all Stmt.flat = true := by
-  simp [lr1A, lr1St, osLoopTailA, osResSteps_flat, osBatchPow, osPowSteps_flat, Stmt.flat]
-
-/-- What a call's reads are: the basis row `D` at `bd`, the high part `hsv` at `hs`. -/
-structure LrRead (rd : Reader) (cols nhs hbits : ℕ) (bd hs : E) (D : ℕ → E) (hsv : List E) :
-    Prop where
-  c1 : 1 ≤ cols
-  n1 : 1 ≤ nhs
-  b3 : hbits ≤ 3
-  bn : hbits ≤ cols + 1
-  rowD : ∀ s < cols, LoadHolds rd bd s (D s)
-  len : hsv.length = nhs
-  high : ∀ c < nhs, LoadHolds rd hs c (hsv.getD c 0)
-
-theorem lrLoop1_step (cols nhs hbits : ℕ) {D : ℕ → E} {hsv : List E} (σ : Val)
-    (x N pos chain bd hs mu : E) (hp : (osParams 7).map σ = [x, N, pos, chain, bd, hs, mu])
-    (hR : LrRead rd cols nhs hbits bd hs D hsv) {C : CallRel}
-    (hA : AllOk C rd σ (lr1A cols nhs hbits ++ osLoopTailA (lr1St cols nhs hbits).2.2.2)) :
-    ResIter rd (lrP cols D) (lrH cols nhs hbits hsv) 0 pos chain mu x ∧
-      σ (.n ((lr1St cols nhs hbits).2.2.2 + 2)) = x * gen + N ∧
-      (.n ((lr1St cols nhs hbits).2.2.2 + 4) :: (List.range (7 - 1)).map fun i ↦ V.n (i + 1)).map σ =
-        x * gen :: [N, pos, chain, bd, hs, mu] := by
-  simp only [osParams, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
-    List.nil_append, List.cons.injEq, and_true, List.cons_append] at hp
-  obtain ⟨h0, h1, h2, h3, h4, h5, h6⟩ := hp
-  rw [allOk_append] at hA
-  obtain ⟨hA, hT⟩ := hA
-  obtain ⟨t2, t4⟩ := osLoopTailA_val hT
-  refine ⟨?_, by rw [t2, h0, h1], ?_⟩
-  · unfold lr1A at hA
-    simp only [allOk_append, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_mul, holds_load,
-      osMul, osLd] at hA
-    obtain ⟨⟨⟨hpw, m3, m4, m5, l6, l7⟩, hst⟩, s1, s2⟩ := hA
-    have hD' : ∀ s < cols, LoadHolds rd (σ (.n (valf% «level_residual» «_loop0» "row_d"))) (0 + s) (D s) := by
-      rw [h4]; intro s hs; rw [Nat.zero_add]; exact hR.rowD s hs
-    have hH' : ∀ c < nhs, LoadHolds rd (σ (.n (valf% «level_residual» «_loop0» "hs"))) (0 + c) (hsv.getD c 0) := by
-      rw [h5]; intro c hc; rw [Nat.zero_add]; exact hR.high c hc
-    have hP : σ (.n (7 + batchLen)) = pos * gen ^ 0 * x ^ resBatch := by
-      rw [m3, osBatchPow_val _ hpw, h0, h2, pow_zero, mul_one]
-    have hC : σ (.n (7 + batchLen + 2)) = chain * x ^ 2 := by rw [m5, m4, h3, h0]; ring
-    obtain ⟨ps, hF, hv⟩ := osResSteps_val hR.c1 hR.n1 hR.b3 hR.bn hD' hR.len hH' _ _ _ _ hst
-    obtain ⟨hl, hF⟩ := forall₂_range_to _ _ hF
-    rw [hP] at hF
-    rw [hC] at l6 l7 s1 s2
-    rw [h6] at hv
-    refine ⟨(σ (.n (7 + batchLen + 3)), σ (.n (7 + batchLen + 4))), ps, hl, hF, l6, l7, ?_, ?_⟩
-    · have := congrArg Prod.fst hv; simp only at this
-      unfold lrP lrH; rw [← this]; exact s1
-    · have := congrArg Prod.snd hv; simp only at this
-      unfold lrP lrH; rw [← this]; exact s2
-  · simp only [List.range_succ, List.range_zero, List.map_cons, List.map_nil, List.nil_append,
-      List.cons_append, Nat.zero_add, t4, h0, h1, h2, h3, h4, h5, h6]
-
-/-- **The batches' loop, soundly**: entered from `1` with the bound `g^n`, `0 < n < ord g`. -/
-theorem lrLoop1_sound {cols nhs hbits : ℕ} {name : String} (hl : FnIsP P name (osParams 7) (lrLoop1Body cols nhs hbits name))
-    {D : ℕ → E} {hsv : List E} {n : ℕ} (hn0 : 0 < n) (hn : n < ordG) (pos chain bd hs mu : E)
-    (hR : LrRead rd cols nhs hbits bd hs D hsv)
-    (hg : 1 + gen ^ n ≠ 0 → P.Rel rd name [1, gen ^ n, pos, chain, bd, hs, mu] []) :
-    ∀ j < n, ResIter rd (lrP cols D) (lrH cols nhs hbits hsv) 0 pos chain mu (gen ^ j) := by
+/-- **The batches' loop, soundly**: entered from `1` with the bound `g^n`, `0 < n < ord g`, the basis
+row `D` at `bd`. -/
+theorem lrLoop1_sound {cols : ℕ} {name : FnId} (hl : FnIsP P name (osParams 6) (lrLoop1Body cols name))
+    (hcols : 1 ≤ cols) {n : ℕ} (hn0 : 0 < n) (hn : n < ordG) (pos chain bd mu : E) {D : ℕ → E}
+    (hD : ∀ s < cols, LoadHolds rd bd s (D s))
+    (hg : 1 + gen ^ n ≠ 0 → P.Rel rd name [1, gen ^ n, pos, chain, bd, mu] []) :
+    ∀ j < n, ResIter rd (lrP cols D) 0 pos chain mu (gen ^ j) := by
   obtain ⟨fn, hf, hps, hb⟩ := hl
-  rw [lrLoop1Body_split] at hb
-  refine loop_guarded (rest := [pos, chain, bd, hs, mu]) hn0 hn rfl
-    (loop_sound_flat hf (lr1A_flat cols nhs hbits) hb ?_) hg
+  rw [lrLoop1Body, resLoop1Body_split] at hb
+  have hflat : (res1A 6 (osResSteps (6 + batchLen) 4 0 (cols * (cols + 1) / 2) cols 5 (List.range resBatch)
+      (6 + batchLen + 3) (6 + batchLen + 4) (6 + batchLen + 5)) ++
+      osLoopTailA (osResSteps (6 + batchLen) 4 0 (cols * (cols + 1) / 2) cols 5 (List.range resBatch)
+        (6 + batchLen + 3) (6 + batchLen + 4) (6 + batchLen + 5)).2.2.2).all Stmt.flat = true := by
+    simp [res1A, osBatchPow, osPowSteps_flat, Stmt.flat, osLoopTailA, osResSteps_flat]
+  refine loop_guarded (rest := [pos, chain, bd, mu]) hn0 hn rfl (loop_sound_flat hf hflat hb ?_) hg
   intro σ x hp hA
   rw [hps] at hp
-  exact lrLoop1_step cols nhs hbits σ x (gen ^ n) pos chain bd hs mu hp hR hA
+  have hp' := hp
+  simp only [osParams, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
+    List.nil_append, List.cons.injEq, and_true, List.cons_append] at hp'
+  obtain ⟨-, -, -, -, h4, h5⟩ := hp'
+  refine res1_stepG (R := foldRead rd) σ x (gen ^ n) pos chain [bd, mu] hp (fun hst ↦ ?_) hA
+  obtain ⟨qs, hF, hv⟩ := osResSteps_val (σ := σ) hcols (D := D)
+    (fun s hs ↦ by rw [h4, Nat.zero_add]; exact hD s hs) _ _ _ _ hst
+  exact ⟨qs, hF, by rw [hv, resFold, h5]; rfl⟩
 
 /-! ## The rest's loop -/
 
-/-- The rest's loop's query. -/
-def lr2Q (cols nhs hbits : ℕ) : List Stmt × ℕ × ℕ × ℕ :=
-  osResQuery 10 4 0 5 0 (lrVo cols) cols nhs hbits 11
+/-- The rest's loop's body before its tail (`lrLoop2Body`). -/
+def lr2A (cols : ℕ) : List Stmt :=
+  let q := osResQuery 10 4 0 (cols * (cols + 1) / 2) cols 11
+  let e := q.2.2
+  [osMul 6 2 0, osMul 7 6 0, osMul 8 3 0, osLd 9 7 0, osLd 10 8 0] ⧺ q.1 ⧺
+    [osAdd e 9 q.2.1, osMul (e + 1) e 5, osLd (e + 1) 7 2, osLd (e + 2) 7 1, osLd (e + 3) 8 qFold,
+      osAdd (e + 4) (e + 2) (e + 3), osMul (e + 5) (e + 4) 5, osLd (e + 5) 7 3]
 
-/-- The rest's loop's body before its tail. -/
-def lr2A (cols nhs hbits : ℕ) : List Stmt :=
-  let q := lr2Q cols nhs hbits
-  let e := q.2.2.2
-  [osMul 7 2 0, osMul 8 7 0, osMul 9 3 0, osLd 10 9 0] ++ q.1 ++
-    [osLd e 8 0, osAdd (e + 1) e q.2.1, osMul (e + 2) (e + 1) 6, osLd (e + 2) 8 2,
-      osLd (e + 3) 8 1, osAdd (e + 4) (e + 3) q.2.2.1, osMul (e + 5) (e + 4) 6, osLd (e + 5) 8 3]
+/-- The value after `lr2A`. -/
+def lr2E (cols : ℕ) : ℕ := (osResQuery 10 4 0 (cols * (cols + 1) / 2) cols 11).2.2 + 6
 
-theorem lrLoop2Body_split (cols nhs hbits : ℕ) (name : String) :
-    lrLoop2Body cols nhs hbits name =
-      (lr2A cols nhs hbits ++ osLoopTailA ((lr2Q cols nhs hbits).2.2.2 + 6)) ++
-        [.callIf (.n ((lr2Q cols nhs hbits).2.2.2 + 6 + 2)) name
-          (.n ((lr2Q cols nhs hbits).2.2.2 + 6 + 4) :: (List.range (7 - 1)).map fun i ↦ .n (i + 1)),
-          .ret []] := by
-  simp only [lrLoop2Body, lr2A, lr2Q, osLoopTail_split, List.append_assoc]
+theorem lrLoop2Body_split (cols : ℕ) (name : FnId) :
+    lrLoop2Body cols name = (lr2A cols ++ osLoopTailA (lr2E cols)) ⧺
+      [.callIf (.n (lr2E cols + 2)) name (.n (lr2E cols + 4) :: (List.range (6 - 1)).map fun i ↦ .n (i + 1)),
+        .ret []] := by
+  simp only [lrLoop2Body, lr2A, lr2E, osLoopTail_split, List.append_assoc]
 
-theorem lr2A_flat (cols nhs hbits : ℕ) :
-    (lr2A cols nhs hbits ++ osLoopTailA ((lr2Q cols nhs hbits).2.2.2 + 6)).all Stmt.flat = true := by
-  simp [lr2A, lr2Q, osLoopTailA, osResQuery_flat, Stmt.flat]
-
-/-- **One iteration of the rest's loop at `x`**: the position at `tail·x`, the chains at
-`rest·x^2` (cells `0, 1`) advanced over it into cells `2, 3`. -/
-def RestIter (rd : Reader) (P H : E → E) (tail rest mu x : E) : Prop :=
-  ∃ (a : E × E) (p : E), LoadHolds rd (tail * x) 0 p ∧
-    LoadHolds rd (rest * x ^ 2) 0 a.1 ∧ LoadHolds rd (rest * x ^ 2) 1 a.2 ∧
-    LoadHolds rd (rest * x ^ 2) 2 (resFold P H mu a [p]).1 ∧
-    LoadHolds rd (rest * x ^ 2) 3 (resFold P H mu a [p]).2
-
-theorem lrLoop2_step (cols nhs hbits : ℕ) {D : ℕ → E} {hsv : List E} (σ : Val)
-    (x N rest tail bd hs mu : E) (hp : (osParams 7).map σ = [x, N, rest, tail, bd, hs, mu])
-    (hR : LrRead rd cols nhs hbits bd hs D hsv) {C : CallRel}
-    (hA : AllOk C rd σ (lr2A cols nhs hbits ++ osLoopTailA ((lr2Q cols nhs hbits).2.2.2 + 6))) :
-    RestIter rd (lrP cols D) (lrH cols nhs hbits hsv) tail rest mu x ∧
-      σ (.n ((lr2Q cols nhs hbits).2.2.2 + 6 + 2)) = x * gen + N ∧
-      (.n ((lr2Q cols nhs hbits).2.2.2 + 6 + 4) :: (List.range (7 - 1)).map fun i ↦ V.n (i + 1)).map σ =
-        x * gen :: [N, rest, tail, bd, hs, mu] := by
+/-- **The rest's loop, soundly**: entered from `1` with the bound `g^n`, `0 < n < ord g`, the basis
+row `D` at `bd`. -/
+theorem lrLoop2_sound {cols : ℕ} {name : FnId} (hl : FnIsP P name (osParams 6) (lrLoop2Body cols name))
+    (hcols : 1 ≤ cols) {n : ℕ} (hn0 : 0 < n) (hn : n < ordG) (rest tail bd mu : E) {D : ℕ → E}
+    (hD : ∀ s < cols, LoadHolds rd bd s (D s))
+    (hg : 1 + gen ^ n ≠ 0 → P.Rel rd name [1, gen ^ n, rest, tail, bd, mu] []) :
+    ∀ j < n, RestIter rd (lrP cols D) tail rest mu (gen ^ j) := by
+  obtain ⟨fn, hf, hps, hb⟩ := hl
+  rw [lrLoop2Body_split] at hb
+  have hflat : (lr2A cols ++ osLoopTailA (lr2E cols)).all Stmt.flat = true := by
+    simp [lr2A, osLoopTailA, Stmt.flat, osResQuery_flat]
+  refine loop_guarded (rest := [rest, tail, bd, mu]) hn0 hn rfl (loop_sound_flat hf hflat hb ?_) hg
+  intro σ x hp hA
+  rw [hps] at hp
+  have hp' := hp
   simp only [osParams, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
-    List.nil_append, List.cons.injEq, and_true, List.cons_append] at hp
-  obtain ⟨h0, h1, h2, h3, h4, h5, h6⟩ := hp
+    List.nil_append, List.cons.injEq, and_true, List.cons_append] at hp'
+  obtain ⟨h0, h1, h2, h3, h4, h5⟩ := hp'
   rw [allOk_append] at hA
   obtain ⟨hA, hT⟩ := hA
   obtain ⟨t2, t4⟩ := osLoopTailA_val hT
@@ -199,195 +121,64 @@ theorem lrLoop2_step (cols nhs hbits : ℕ) {D : ℕ → E} {hsv : List E} (σ :
   · unfold lr2A at hA
     simp only [allOk_append, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_mul, holds_load,
       holds_add, osMul, osLd, osAdd] at hA
-    obtain ⟨⟨⟨m0, m1, m2, l3⟩, hq⟩, la, a1, u1, sa, lb, a2, u2, sb⟩ := hA
-    have hD' : ∀ s < cols, LoadHolds rd (σ (.n (valf% «level_residual» «_loop1» "row_d"))) (0 + s) (D s) := by
-      rw [h4]; intro s hs; rw [Nat.zero_add]; exact hR.rowD s hs
-    have hH' : ∀ c < nhs, LoadHolds rd (σ (.n (valf% «level_residual» «_loop1» "hs"))) (0 + c) (hsv.getD c 0) := by
-      rw [h5]; intro c hc; rw [Nat.zero_add]; exact hR.high c hc
-    obtain ⟨q1, q2⟩ := osResQuery_val hR.c1 hR.n1 hR.b3 hR.bn hD' hR.len hH' hq
-    have hT' : σ (.n (valf% «level_residual» «_loop1» "s1#0")) = tail * x := by rw [m2, h3, h0]
-    have hRx : σ (.n (valf% «level_residual» «_loop1» "rq")) = rest * x ^ 2 := by rw [m1, m0, h2, h0]; ring
-    rw [hT'] at l3
-    rw [hRx] at la lb sa sb
-    refine ⟨(σ (.n (lr2Q cols nhs hbits).2.2.2), σ (.n ((lr2Q cols nhs hbits).2.2.2 + 3))),
-      σ (.n (valf% «level_residual» «_loop1» "s1#1")), l3, la, lb, ?_, ?_⟩
-    · simp only [resFold, List.foldl_cons, List.foldl_nil]
-      have e : σ (.n ((lr2Q cols nhs hbits).2.2.2 + 2)) =
-          (σ (.n (lr2Q cols nhs hbits).2.2.2) + lrP cols D (σ (.n (valf% «level_residual» «_loop1» "s1#1")))) * mu := by
-        rw [u1, a1, h6]; unfold lrP lr2Q; rw [q1]
-      rw [← e]; exact sa
-    · simp only [resFold, List.foldl_cons, List.foldl_nil]
-      have e : σ (.n ((lr2Q cols nhs hbits).2.2.2 + 5)) =
-          (σ (.n ((lr2Q cols nhs hbits).2.2.2 + 3)) + lrH cols nhs hbits hsv (σ (.n (valf% «level_residual» «_loop1» "s1#1")))) * mu := by
-        rw [u2, a2, h6]; unfold lrH lr2Q; rw [q2]
-      rw [← e]; exact sb
-  · simp only [List.range_succ, List.range_zero, List.map_cons, List.map_nil, List.nil_append,
-      List.cons_append, Nat.zero_add, t4, h0, h1, h2, h3, h4, h5, h6]
-
-/-- **The rest's loop, soundly**: entered from `1` with the bound `g^n`, `0 < n < ord g`. -/
-theorem lrLoop2_sound {cols nhs hbits : ℕ} {name : String} (hl : FnIsP P name (osParams 7) (lrLoop2Body cols nhs hbits name))
-    {D : ℕ → E} {hsv : List E} {n : ℕ} (hn0 : 0 < n) (hn : n < ordG) (rest tail bd hs mu : E)
-    (hR : LrRead rd cols nhs hbits bd hs D hsv)
-    (hg : 1 + gen ^ n ≠ 0 → P.Rel rd name [1, gen ^ n, rest, tail, bd, hs, mu] []) :
-    ∀ j < n, RestIter rd (lrP cols D) (lrH cols nhs hbits hsv) tail rest mu (gen ^ j) := by
-  obtain ⟨fn, hf, hps, hb⟩ := hl
-  rw [lrLoop2Body_split] at hb
-  refine loop_guarded (rest := [rest, tail, bd, hs, mu]) hn0 hn rfl
-    (loop_sound_flat hf (lr2A_flat cols nhs hbits) hb ?_) hg
-  intro σ x hp hA
-  rw [hps] at hp
-  exact lrLoop2_step cols nhs hbits σ x (gen ^ n) rest tail bd hs mu hp hR hA
-
-/-- **The rest's chains**: from `rest[0], rest[1] = a`, after `j ≤ n` iterations `rest[2j]`,
-`rest[2j + 1]` are the chains from `a` over the positions `Pos 0 .. Pos (j - 1)` at `tail`. -/
-theorem restChain {P H : E → E} {tail rest mu : E} {n : ℕ} {Pos : ℕ → E} {a : E × E}
-    (hP : ∀ i < n, LoadHolds rd tail i (Pos i))
-    (h0 : LoadHolds rd rest 0 a.1) (h1 : LoadHolds rd rest 1 a.2)
-    (hit : ∀ j < n, RestIter rd P H tail rest mu (gen ^ j)) :
-    ∀ j ≤ n, LoadHolds rd rest (2 * j) (resFold P H mu a ((List.range j).map Pos)).1 ∧
-      LoadHolds rd rest (2 * j + 1) (resFold P H mu a ((List.range j).map Pos)).2 := by
-  intro j
-  induction j with
-  | zero => intro _; simpa [resFold] using ⟨h0, h1⟩
-  | succ j ih =>
-    intro hj
-    obtain ⟨b, p, lp, la, lb, lc, ld⟩ := hit j (by omega)
-    obtain ⟨i0, i1⟩ := ih (by omega)
-    have hx2 : (gen ^ j) ^ 2 = gen ^ (2 * j) := by rw [← pow_mul, Nat.mul_comm]
-    rw [hx2, loadHolds_mul_gen_pow] at la lb lc ld
-    rw [loadHolds_mul_gen_pow, Nat.add_zero] at lp
-    have eb : b = resFold P H mu a ((List.range j).map Pos) := by
-      have e1 := loadHolds_unique la (by simpa using i0)
-      have e2 := loadHolds_unique lb (by simpa using i1)
-      exact Prod.ext e1 e2
-    have ep : p = Pos j := loadHolds_unique lp (hP j (by omega))
-    rw [eb, ep, ← resFold_append] at lc ld
-    rw [List.range_succ, List.map_append]
-    refine ⟨?_, ?_⟩
-    · rw [show 2 * (j + 1) = 2 * j + 2 by ring]; simpa using lc
-    · rw [show 2 * (j + 1) + 1 = 2 * j + 3 by ring]; simpa using ld
+    obtain ⟨⟨⟨m6, m7, m8, l9, l10⟩, hq⟩, a0, m1, s1, l2, l3, a4, m5, s5⟩ := hA
+    have hP := osResQuery_val (σ := σ) (C := P.Rel rd) hcols (D := D)
+      (fun s hs ↦ by rw [h4, Nat.zero_add]; exact hD s hs) hq
+    have hR : σ (.n 7) = rest * x ^ 2 := by rw [m7, m6, h2, h0]; ring
+    have hTl : σ (.n 8) = tail * x := by rw [m8, h3, h0]
+    rw [hR] at l9 s1 l2 s5
+    rw [hTl] at l10 l3
+    refine ⟨(σ (.n 9), _), (σ (.n 10), _), ⟨l10, by rw [Nat.add_zero]; exact l3⟩, l9, l2, ?_, ?_⟩
+    · simp only [resStep, lrP]; rw [← h5, ← hP, ← a0, ← m1]; exact s1
+    · simp only [resStep]; rw [← h5, ← a4, ← m5]; exact s5
+  · rw [List.map_cons, t4, h0, params_tail hp]
 
 /-! ## `level_residual` -/
 
-/-- `level_residual`'s body but its return. -/
-def lrBodyA (l1 l2 : String) : List Stmt :=
-  [osMul 6 4 5, osCst 7 (gw 1), osMul 8 6 7, osMul 9 8 8, .atom (.hint (.allocDyn (.n 10) (.n 9))),
-    osCst 11 (word 0 0), osLd 11 10 0, osCst 12 (word 0 0), osLd 12 10 1] ++
-    osLoopCallR l1 0 4 [0, 10, 1, 2, 3] 13 ++
-    [osMul 16 4 4, osMul 17 10 16] ++ (osPowSteps 4 (osPowDigits resBatch) 4 18).1 ++
-    [osMul (18 + osPowLen resBatch) 0 (osPowSteps 4 (osPowDigits resBatch) 4 18).2] ++
-    osLoopCallR l2 0 5 [17, 18 + osPowLen resBatch, 1, 2, 3] (18 + osPowLen resBatch + 1) ++
-    [osMul (18 + osPowLen resBatch + 4) 5 5, osMul (18 + osPowLen resBatch + 5) 17 (18 + osPowLen resBatch + 4),
-      osLd (18 + osPowLen resBatch + 6) (18 + osPowLen resBatch + 5) 0,
-      osLd (18 + osPowLen resBatch + 7) (18 + osPowLen resBatch + 5) 1]
-
-theorem lrBody_split (l1 l2 : String) :
-    lrBody l1 l2 = lrBodyA l1 l2 ++
-      [.ret [.n (18 + osPowLen resBatch + 6), .n (18 + osPowLen resBatch + 7)]] := by
-  simp [lrBody, lrBodyA, List.append_assoc]
-
-theorem lrBodyA_flat (l1 l2 : String) : (lrBodyA l1 l2).all Stmt.flat = true := by
-  simp [lrBodyA, osLoopCallR, Stmt.flat, osPowSteps_flat]
-
-/-- The loop entry `osLoopCallR name 0 nv args k` holds at `σ nv = g^n`: the loop's relation at
-`[1, g^n] ++ args`, behind its guard. -/
-theorem osLoopCallR0_val {C : CallRel} {σ : Val} {name : String} {nv : ℕ} {n : ℕ} {args : List ℕ} {k : ℕ}
-    (hn : σ (.n nv) = gen ^ n) (h : AllOk C rd σ (osLoopCallR name 0 nv args k)) :
-    1 + gen ^ n ≠ 0 → C name (1 :: gen ^ n :: args.map (σ ∘ V.n)) [] := by
-  simp only [osLoopCallR, allOk_cons, allOk_nil, and_true, osCst, osAdd, StmtOk, List.map_cons,
-    Atom.Holds] at h
-  obtain ⟨g0, gsum, g3, -, hcall⟩ := h
-  have hg0 : gw 0 = 1 := by rw [gw_eq (by decide), pow_zero]
-  intro hne
-  have := hcall (by rw [gsum, g0, hn, hg0]; exact hne)
-  rw [g3, hn, hg0] at this
-  simpa [List.map_map] using this
-
-/-- **`level_residual`, soundly**: a call of a specialization whose body is `lrBody l1 l2` and
-whose loops are the templates, at `g^(q / resBatch)`, `g^(q % resBatch)`, establishes
-`MeaningLevelResidual`. -/
-theorem lr_sound {name l1 l2 : String} {q cols nhs hbits : ℕ}
-    (hf : FnIsP P name (osParams 6) (lrBody l1 l2))
-    (hl1 : FnIsP P l1 (osParams 7) (lrLoop1Body cols nhs hbits l1))
-    (hl2 : FnIsP P l2 (osParams 7) (lrLoop2Body cols nhs hbits l2))
-    (hq8 : resBatch ≤ q) (hqo : q < ordG) (hcols : 1 ≤ cols) (hnhs : 1 ≤ nhs) (hb3 : hbits ≤ 3)
-    (hbn : hbits ≤ cols + 1) (hpw : digitsVal (osPowDigits resBatch) 1 = resBatch)
-    {args rets : List E} (hBg : args.getD 4 0 = gen ^ (q / resBatch))
-    (hRg : args.getD 5 0 = gen ^ (q % resBatch)) (hrel : P.Rel rd name args rets) :
-    MeaningLevelResidual q cols nhs hbits rd args rets := by
-  intro D hsv Pos hD hlen hH hPos
+/-- **`level_residual`, soundly**: a call of a specialization whose body is `lrBody loop1 loop2`, its
+loops the templates, at `resBatch ≤ q < ord g` queries, `g^(q / resBatch)`, `g^(q % resBatch)` its
+last arguments, establishes `MeaningLevelResidual`. -/
+theorem lr_sound {name l1 l2 : FnId} {cols q : ℕ}
+    (hf : FnIsP P name (osParams 5) (lrBody l1 l2)) (hl1 : FnIsP P l1 (osParams 6) (lrLoop1Body cols l1))
+    (hl2 : FnIsP P l2 (osParams 6) (lrLoop2Body cols l2)) (hcols : 1 ≤ cols) (hq8 : resBatch ≤ q)
+    (hqo : q < ordG) {args rets : List E} (h3 : args.getD 3 0 = gen ^ (q / resBatch))
+    (h4 : args.getD 4 0 = gen ^ (q % resBatch)) (h : P.Rel rd name args rets) :
+    MeaningLevelResidual q cols rd args rets := by
+  intro D Pos Fold hD hPos hFold
   obtain ⟨fn, hfind, hps, hb⟩ := hf
-  obtain ⟨fn', hf', σ, hp, hh⟩ := (rel_iff P _ _ _).mp hrel
+  obtain ⟨fn', hf', σ, hp, hh⟩ := (rel_iff P _ _ _).mp h
   rw [hfind] at hf'
   cases hf'
   rw [hps] at hp
-  have ha : ∀ i < 6, σ (.n i) = args.getD i 0 := by
+  have ha : ∀ i < 5, σ (.n i) = args.getD i 0 := by
     intro i hi
     rw [← hp]
     simp [osParams, List.getD_eq_getElem?_getD, hi]
-  have hR : LrRead rd cols nhs hbits (σ (.n 1)) (σ (.n 2)) D hsv :=
-    ⟨hcols, hnhs, hb3, hbn, by rw [ha 1 (by decide)]; exact hD, hlen,
-      by rw [ha 2 (by decide)]; exact hH⟩
-  set nb := q / resBatch with hnb
-  set r := q % resBatch with hr
-  have hnb0 : 0 < nb := Nat.div_pos hq8 (by decide)
-  have hnbo : nb < ordG := lt_of_le_of_lt (Nat.div_le_self _ _) hqo
-  have hr8 : r < resBatch := Nat.mod_lt _ (by decide)
-  have hro : r < ordG := lt_of_lt_of_le hr8 (by unfold ordG; norm_num)
-  have h4 : σ (.n 4) = gen ^ nb := by rw [ha 4 (by decide)]; exact hBg
-  have h5 : σ (.n 5) = gen ^ r := by rw [ha 5 (by decide)]; exact hRg
-  have hPos' : ∀ i < resBatch * nb, LoadHolds rd (σ (.n 0)) (0 + i) (Pos i) := by
-    intro i hi; rw [Nat.zero_add, ha 0 (by decide)]
-    exact hPos i (lt_of_lt_of_le hi (Nat.mul_div_le q resBatch))
-  set Pf := lrP cols D
-  set Hf := lrH cols nhs hbits hsv
-  have hmu : σ (.n 3) = args.getD 3 0 := ha 3 (by decide)
-  rw [hb, lrBody_split, holdsList_flat_ret _ (lrBodyA_flat l1 l2)] at hh
+  have hflat : (resBodyA 5 (osCst 11 (word 0 0)) l1 l2 ++
+      [osLd (resEnd 5 + 1) (resEnd 5 - 1) 1]).all Stmt.flat = true := by
+    rw [List.all_append, resBodyA_flat 5 _ rfl]; rfl
+  rw [hb, lrBody, show ∀ (l : List Stmt) (x y : Stmt), l ++ [x, y] = (l ++ [x]) ++ [y] from
+    fun _ _ _ ↦ by simp, holdsList_flat_ret _ hflat] at hh
   obtain ⟨hok, hret⟩ := hh
-  simp only [lrBodyA, allOk_append] at hok
-  obtain ⟨⟨⟨⟨⟨⟨hA, hL1⟩, hM⟩, hpwo⟩, hT⟩, hL2⟩, hE⟩ := hok
-  simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_const, holds_load, holds_mul,
-    osCst, osLd, osMul] at hA hM hT hE
-  obtain ⟨-, -, -, -, -, c11, z0, c12, z1⟩ := hA
-  rw [c11, word_zero] at z0
-  rw [c12, word_zero] at z1
-  -- the batches
-  have hit := lrLoop1_sound hl1 hnb0 hnbo (σ (.n 0)) (σ (.n 10)) (σ (.n 1)) (σ (.n 2)) (σ (.n 3)) hR
-    (fun hne ↦ by simpa using osLoopCallR0_val h4 hL1 hne)
-  obtain ⟨e0, e1⟩ := resChain hPos' z0 z1 hit nb le_rfl
-  -- the rest
-  obtain ⟨m16, m17⟩ := hM
-  have h17 : σ (.n 17) = σ (.n 10) * gen ^ (2 * nb) := by rw [m17, m16, h4, ← pow_add]; ring_nf
-  have hpow := osPowSteps_val (rd := rd) 4 (osPowDigits resBatch) 4 18 1 (by rw [pow_one]) hpwo
-  rw [hpw] at hpow
-  have htail : σ (.n (18 + osPowLen resBatch)) = σ (.n 0) * gen ^ (resBatch * nb) := by
-    rw [hT, hpow, h4, ← pow_mul, Nat.mul_comm nb]
-  have hq : resBatch * nb + r = q := by rw [hnb, hr]; exact Nat.div_add_mod q resBatch
-  have hPt : ∀ i < r, LoadHolds rd (σ (.n (18 + osPowLen resBatch))) i (Pos (resBatch * nb + i)) := by
-    intro i hi
-    rw [htail, loadHolds_mul_gen_pow, ha 0 (by decide)]
-    exact hPos _ (by omega)
-  have s0 : LoadHolds rd (σ (.n 17)) 0 (resFold Pf Hf (σ (.n 3)) (0, 0) ((List.range (resBatch * nb)).map Pos)).1 := by
-    rw [h17, loadHolds_mul_gen_pow]; simpa using e0
-  have s1 : LoadHolds rd (σ (.n 17)) 1 (resFold Pf Hf (σ (.n 3)) (0, 0) ((List.range (resBatch * nb)).map Pos)).2 := by
-    rw [h17, loadHolds_mul_gen_pow]; simpa using e1
-  have hit2 : ∀ j < r, RestIter rd Pf Hf (σ (.n (18 + osPowLen resBatch))) (σ (.n 17)) (σ (.n 3)) (gen ^ j) := by
-    intro j hj
-    exact lrLoop2_sound hl2 (by omega) hro _ _ _ _ _ hR
-      (fun hne ↦ by simpa using osLoopCallR0_val h5 hL2 hne) j hj
-  obtain ⟨f0, f1⟩ := restChain (Pos := fun i ↦ Pos (resBatch * nb + i)) hPt s0 s1 hit2 r le_rfl
-  obtain ⟨m25, m26, r27, r28⟩ := hE
-  have h26 : σ (.n (18 + osPowLen resBatch + 5)) = σ (.n 17) * gen ^ (2 * r) := by
-    rw [m26, m25, h5, ← pow_add]; ring_nf
-  rw [h26, loadHolds_mul_gen_pow] at r27 r28
-  have hfold : resFold Pf Hf (σ (.n 3)) (0, 0) ((List.range q).map Pos) =
-      resFold Pf Hf (σ (.n 3)) (resFold Pf Hf (σ (.n 3)) (0, 0) ((List.range (resBatch * nb)).map Pos))
-        ((List.range r).map fun i ↦ Pos (resBatch * nb + i)) := by
-    rw [← resFold_append, ← hq, List.range_add, List.map_append, List.map_map]
-    rfl
-  rw [← hret, ← hmu, hfold]
+  rw [allOk_append] at hok
+  obtain ⟨hok, hlast⟩ := hok
+  have hra : resArgs σ 5 = [σ (.n 1), σ (.n 2)] := rfl
+  have hD' : ∀ s < cols, LoadHolds rd (σ (.n 1)) s (D s) := by rw [ha 1 (by decide)]; exact hD
+  have hz : σ (.n (5 + 6)) = 0 := by
+    have h11 := hok (osCst 11 (word 0 0)) (by simp [resBodyA])
+    simp only [osCst, stmtOk_atom, holds_const] at h11
+    rw [h11, word_zero]
+  obtain ⟨e0, e1⟩ := resBodyG_sound (R := foldRead rd) (np := 5) (F := resStep (lrP cols D) (σ (.n 2)))
+    (Pos := fun i ↦ (Pos i, Fold i)) (by decide) hq8 hqo
+    (show σ (.n 3) = _ by rw [ha 3 (by decide)]; exact h3) (show σ (.n 4) = _ by rw [ha 4 (by decide)]; exact h4)
+    (fun i hi ↦ by rw [ha 0 (by decide)]; exact ⟨hPos i hi, hFold i hi⟩)
+    (fun m hm0 hm hg ↦ lrLoop1_sound hl1 hcols hm0 hm _ _ _ _ hD' (by rwa [hra] at hg))
+    (fun m _ _ hm0 hm hg ↦ lrLoop2_sound hl2 hcols hm0 hm _ _ _ _ hD' (by rwa [hra] at hg)) hok
+  simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, osLd] at hlast
+  rw [← hret]
   simp only [List.map_cons, List.map_nil]
-  rw [loadHolds_unique r27 (by simpa using f0), loadHolds_unique r28 (by simpa using f1)]
+  rw [e0, loadHolds_unique hlast e1, hz, ha 2 (by decide)]
+  rfl
 
 end
 end LeanVM.Guest.B1.Whir

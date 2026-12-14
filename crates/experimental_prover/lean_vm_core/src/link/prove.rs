@@ -10,16 +10,18 @@ use super::base::{Base, Block, Weight};
 use super::index::{self, Array, Scatter, ShiftEq, Tail, Term};
 use super::pointer::Chunks;
 use super::row::{self, Coef, RowColumn, RowPoints, RowTable};
-use crate::cpu::{KeccakLane, Layout, keccak_value};
+use crate::cpu::{Layout, keccak_column};
 use crate::form::{ColumnClaim, Form};
-use crate::pcs::{RingSwitchClaim, StackClaim};
 use crate::tables::{self, Links, Table};
-use ::pcs::stack_open::RingPiece;
-use primitives::field::{F64, F128, F128Unreduced, each};
+use ::pcs::{RingPiece, RingSwitchClaim, StackClaim};
+use primitives::field::{F64, F192, F192Unreduced, each, index_mle};
 use primitives::multilinear::{eq_table, mle_eval_many_par};
 use primitives::transcript::ProverState;
 use std::borrow::Cow;
-use verifier::layout::{BYTECODE_SLOT_BITS, MEMORY_0, MEMORY_1, OPCODE_SLOT};
+use verifier::layout::{BYTECODE_SLOT_BITS, KECCAK_INW, KECCAK_OUT, MEMORY_0, MEMORY_2, OP_KECCAK, OPCODE_SLOT};
+
+/// `y^2`.
+const Y2: F192 = F192::new(0, 0, 1);
 
 /// Entries per task when filling an array over the index.
 const TASK: usize = 1 << 12;
@@ -103,11 +105,11 @@ impl Plan {
 
     /// A pointer column's coefficient on `ω_F` from the access it takes unshifted, and its shift groups, one per
     /// gate, from the accesses it takes shifted; `c` is `η_mm·Y(r)`.
-    fn access_coefs(&self, pointer: usize, mu: &[F128], c: F128) -> (Coef, Vec<row::ShiftGroup>) {
+    fn access_coefs(&self, pointer: usize, mu: &[F192], c: F192) -> (Coef, Vec<row::ShiftGroup>) {
         let coef = |gate: Option<usize>| match gate {
             None => Coef::constant(c),
             Some(g) => Coef {
-                constant: F128::ZERO,
+                constant: F192::ZERO,
                 aux: Some((self.gate_aux(g), c)),
             },
         };
@@ -145,46 +147,43 @@ impl Plan {
 
 /// The link challenges, drawn after the commitment.
 pub(crate) struct Challenges {
-    pub theta: Vec<F128>,
-    pub tau: Vec<F128>,
+    pub theta: Vec<F192>,
+    pub tau: Vec<F192>,
     /// On `pc`, `fp`.
-    pub gamma_state: [F128; 2],
-    /// On the address, the two limbs (`γ_word` and `γ_word·y`) and the presence coordinate.
-    pub gamma_mem: [F128; 4],
+    pub gamma_state: [F192; 2],
+    /// On the address, the three limbs (`γ_word`, `γ_word·y` and `γ_word·y^2`) and the presence coordinate.
+    pub gamma_mem: [F192; 5],
     /// Per table, per access.
-    pub mu: Vec<Vec<F128>>,
+    pub mu: Vec<Vec<F192>>,
     /// `eq(α_bc, s)` over the sixteen slots of the stacked program.
-    pub alpha_bc: Vec<F128>,
-    pub zeta: Vec<F128>,
-    pub eta_mem: F128,
-    pub eta_bc: F128,
+    pub alpha_bc: Vec<F192>,
+    pub zeta: Vec<F192>,
+    pub eta_mem: F192,
+    pub eta_bc: F192,
     /// Per global pointer column, per chunk: `ε_q·ν_c`.
-    pub eps: Vec<Vec<F128>>,
+    pub eps: Vec<Vec<F192>>,
 }
 
 impl Challenges {
-    /// After the grind their error asks for ([`verifier::link_grind_bits`]). The grind's permutation draws `θ_0`; the
-    /// rest come eight to a permutation, the ones whose count is fixed first.
+    /// One packed draw ([`verifier::packed_challenges`]), the ones whose count is fixed first.
     fn sample(ps: &mut ProverState, plans: &[Plan], taus: &[usize], chunks: &Chunks) -> Self {
         let m = taus.iter().copied().max().unwrap_or(0);
-        ps.grind(verifier::link_grind_bits(m, chunks.width));
-        let mut theta = vec![ps.sample()];
         let n = verifier::packed_challenges(tables::layout_tables(), m, chunks.width);
         let mut drawn = ps.sample_packed(n).into_iter();
-        let mut take = |n: usize| -> Vec<F128> { drawn.by_ref().take(n).collect() };
-        theta.extend(take(tables::N_TABLES - 1));
-        let gamma_state: [F128; 2] = take(2).try_into().unwrap();
-        // A word `lo + y·hi` takes `γ_word·y` on its high limb.
-        let [g_addr, g_word, g_pres]: [F128; 3] = take(3).try_into().unwrap();
-        let gamma_mem = [g_addr, g_word, g_word * F128::Y, g_pres];
+        let mut take = |n: usize| -> Vec<F192> { drawn.by_ref().take(n).collect() };
+        let theta = take(tables::N_TABLES);
+        let gamma_state: [F192; 2] = take(2).try_into().unwrap();
+        // A word `c_0 + y·c_1 + y^2·c_2` takes `γ_word·y^i` on limb `i`.
+        let [g_addr, g_word, g_pres]: [F192; 3] = take(3).try_into().unwrap();
+        let gamma_mem = [g_addr, g_word, g_word * F192::Y, g_word * Y2, g_pres];
         let mu = plans.iter().map(|p| take(p.links.memory.len())).collect();
         let alpha_bc = take(BYTECODE_SLOT_BITS);
-        let [eta_mem, eta_bc]: [F128; 2] = take(2).try_into().unwrap();
+        let [eta_mem, eta_bc]: [F192; 2] = take(2).try_into().unwrap();
         let eps = take(plans.iter().map(|p| p.pointers.len()).sum());
         let tau = take(m);
         let zeta = take(chunks.width);
         let nu = take(chunks.d());
-        debug_assert!(drawn.next().is_none(), "the packed draw is used up");
+        assert!(drawn.next().is_none(), "the packed draw is used up");
         let eps = eps.iter().map(|&e| nu.iter().map(|&n| e * n).collect()).collect();
         Self {
             theta,
@@ -224,7 +223,7 @@ fn payload_forms(table: &dyn Table, plan: &Plan, ch: &Challenges, t: usize) -> (
         // coefficients.
         let w = ch.eta_mem * mu;
         form.add_scaled(&access.address, w * ch.gamma_mem[0]);
-        form.constant += w * ch.gamma_mem[3];
+        form.constant += w * ch.gamma_mem[4];
         form.add_scaled(&access.value, w * ch.gamma_mem[1]);
     }
     (ungated, gated)
@@ -236,8 +235,8 @@ fn blocks(
     plan: &Plan,
     ch: &Challenges,
     t: usize,
-    scale: F128,
-    jump: Option<[F128; 4]>,
+    scale: F192,
+    jump: Option<[F192; 4]>,
 ) -> Vec<Block> {
     let (ungated, gated) = payload_forms(table, plan, ch, t);
     let mut out = vec![Block {
@@ -270,7 +269,7 @@ fn explicit_rows(columns: &[&[F64]], padrow: &[F64], rows: usize, log_rows: usiz
 }
 
 /// `f(j, g^j)` for `j < n`, in parallel: each task seeds `g^j` once and steps it by `g`.
-fn tabulate_powers(n: usize, f: impl Fn(usize, F64) -> F128 + Sync) -> Vec<F128> {
+fn tabulate_powers(n: usize, f: impl Fn(usize, F64) -> F192 + Sync) -> Vec<F192> {
     tabulate_powers_in(n, |_| (), |(), j, g_j| f(j, g_j))
 }
 
@@ -278,8 +277,8 @@ fn tabulate_powers(n: usize, f: impl Fn(usize, F64) -> F128 + Sync) -> Vec<F128>
 fn tabulate_powers_in<W>(
     n: usize,
     window: impl Fn(std::ops::Range<usize>) -> W + Sync,
-    f: impl Fn(&W, usize, F64) -> F128 + Sync,
-) -> Vec<F128> {
+    f: impl Fn(&W, usize, F64) -> F192 + Sync,
+) -> Vec<F192> {
     // SAFETY: every entry is written.
     unsafe {
         primitives::filled_vec(n, |out| {
@@ -297,7 +296,7 @@ fn tabulate_powers_in<W>(
 }
 
 /// `f(j)` for `j < n`, in parallel.
-fn tabulate(n: usize, f: impl Fn(usize) -> F128 + Sync) -> Vec<F128> {
+fn tabulate(n: usize, f: impl Fn(usize) -> F192 + Sync) -> Vec<F192> {
     // SAFETY: every entry is written.
     unsafe {
         primitives::filled_vec(n, |out| {
@@ -311,25 +310,25 @@ fn tabulate(n: usize, f: impl Fn(usize) -> F128 + Sync) -> Vec<F128> {
 }
 
 /// `Π_{h ≥ k} (1 + x_h)`: the multilinear extension of `[j < 2^k]`.
-fn below_power(point: &[F128], k: usize) -> F128 {
-    point[k.min(point.len())..].iter().map(|&x| F128::ONE + x).product()
+fn below_power(point: &[F192], k: usize) -> F192 {
+    point[k.min(point.len())..].iter().map(|&x| F192::ONE + x).product()
 }
 
 /// What the program side weighs each opcode's slots by, per table and slot (`verifier::link::SlotWeights`): on the
 /// rows' weight `ω` (`omega`, and `pc` for a slot read times `pc`), and on `ω·fp` (`frame`).
 struct SlotWeights {
-    omega: Vec<[F128; 1 << BYTECODE_SLOT_BITS]>,
-    pc: Vec<[F128; 1 << BYTECODE_SLOT_BITS]>,
-    frame: Vec<[F128; 1 << BYTECODE_SLOT_BITS]>,
+    omega: Vec<[F192; 1 << BYTECODE_SLOT_BITS]>,
+    pc: Vec<[F192; 1 << BYTECODE_SLOT_BITS]>,
+    frame: Vec<[F192; 1 << BYTECODE_SLOT_BITS]>,
 }
 
 impl SlotWeights {
     fn new(plans: &[Plan], ch: &Challenges) -> Self {
         let n = plans.len();
         let mut w = Self {
-            omega: vec![[F128::ZERO; 1 << BYTECODE_SLOT_BITS]; n],
-            pc: vec![[F128::ZERO; 1 << BYTECODE_SLOT_BITS]; n],
-            frame: vec![[F128::ZERO; 1 << BYTECODE_SLOT_BITS]; n],
+            omega: vec![[F192::ZERO; 1 << BYTECODE_SLOT_BITS]; n],
+            pc: vec![[F192::ZERO; 1 << BYTECODE_SLOT_BITS]; n],
+            frame: vec![[F192::ZERO; 1 << BYTECODE_SLOT_BITS]; n],
         };
         let (a, gm) = (&ch.alpha_bc, &ch.gamma_mem);
         for (t, plan) in plans.iter().enumerate() {
@@ -360,8 +359,8 @@ impl SlotWeights {
 
 /// `constant + Σ coef·col` over a table's columns.
 struct Affine {
-    constant: F128,
-    cols: Vec<(usize, F128)>,
+    constant: F192,
+    cols: Vec<(usize, F192)>,
 }
 
 impl Affine {
@@ -380,13 +379,13 @@ impl Affine {
 
     /// The value on a row whose column `c` is `col(c)`.
     #[inline(always)]
-    fn at(&self, col: impl Fn(usize) -> F64) -> F128 {
+    fn at(&self, col: impl Fn(usize) -> F64) -> F192 {
         (self.cols.iter()).fold(self.constant, |acc, &(c, coef)| acc + coef.mul_base(col(c)))
     }
 
     /// The values on `rows` of the columns `cols`, into `out`.
     #[inline(always)]
-    fn rows(&self, cols: &[&[F64]], rows: std::ops::Range<usize>, out: &mut [F128]) {
+    fn rows(&self, cols: &[&[F64]], rows: std::ops::Range<usize>, out: &mut [F192]) {
         let terms = self.cols.iter().map(|&(c, coef)| (coef, &cols[c][rows.clone()]));
         each::affine_each(out, self.constant, terms);
     }
@@ -399,7 +398,7 @@ struct WordReads {
 }
 
 /// Each pointer a table of `n_cols` columns reads words at, with what it reads there under `scale·μ`.
-fn word_reads(plan: &Plan, n_cols: usize, mu: &[F128], scale: F128) -> Vec<WordReads> {
+fn word_reads(plan: &Plan, n_cols: usize, mu: &[F192], scale: F192) -> Vec<WordReads> {
     let mut out: Vec<(usize, Form)> = Vec::new();
     for (access, &mu) in plan.links.memory.iter().zip(mu) {
         for read in &access.reads {
@@ -425,12 +424,15 @@ fn word_reads(plan: &Plan, n_cols: usize, mu: &[F128], scale: F128) -> Vec<WordR
 }
 
 /// What the link leaves: the memory claim and the table columns' claims at their row points, the pointer columns'
-/// ring-switched claim, and the Keccak reduction's claim on the permutation's output.
+/// ring-switched claim, and the `KECCAK` table's row point, where its virtual columns' values are the Keccak
+/// reduction's claims.
 pub(crate) struct LinkEnd {
     pub memory: StackClaim,
     pub columns: Vec<ColumnClaim>,
     pub ring: RingSwitchClaim,
-    pub output: keccak_gkr::OutputClaim,
+    pub keccak_point: Vec<F192>,
+    /// The `KECCAK` table's output words at `keccak_point`.
+    pub keccak_outputs: Vec<F192>,
 }
 
 /// Prove the links of an execution whose committed columns are `columns` (every global column, virtual ones
@@ -458,7 +460,7 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
         .collect();
 
     // ω_F on each table's executed rows, and the state form `s_γ` on its explicit rows.
-    let mut omegas: Vec<Vec<F128>> = (0..tables::N_TABLES)
+    let mut omegas: Vec<Vec<F192>> = (0..tables::N_TABLES)
         .map(|t| {
             // SAFETY: the fill writes every entry.
             let mut e = unsafe {
@@ -479,7 +481,7 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
         .map(|t| {
             let s = &plans[t].links.state;
             let mut state = Form::new(all[t].n_committed_columns());
-            state.constant = F128::ONE;
+            state.constant = F192::ONE;
             let mut next = state.clone();
             state.coeffs[s.pc] += ch.gamma_state[0];
             state.coeffs[s.fp] += ch.gamma_state[1];
@@ -591,23 +593,29 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
         let reach = |own: usize, partner: usize| own.max(partner).max(1).next_power_of_two().min(n);
         let (mem_len, bc_len) = (reach(1 << log_mem, w_mem.len()), reach(bytecode_size, w_bc.len()));
         let gm = ch.gamma_mem;
-        let mem = &columns[MEMORY_0..=MEMORY_1];
-        // The word table, `lo + y·hi` per cell: the two memory columns' limbs as they are.
+        let mem = &columns[MEMORY_0..=MEMORY_2];
+        // The word table, `c_0 + y·c_1 + y^2·c_2` per cell: the three memory columns' limbs as they are.
         let words = {
-            let (m0, m1) = (&mem[0][..1 << log_mem], &mem[1][..1 << log_mem]);
-            tabulate(1 << log_mem, |j| F128::new(m0[j].0, m1[j].0))
+            let (m0, m1, m2) = (
+                &mem[0][..1 << log_mem],
+                &mem[1][..1 << log_mem],
+                &mem[2][..1 << log_mem],
+            );
+            tabulate(1 << log_mem, |j| F192::new(m0[j].0, m1[j].0, m2[j].0))
         };
         // Each task reads its memory cells as one run of each column.
         let cells = |r: std::ops::Range<usize>| {
             let (start, end) = (r.start.min(1 << log_mem), r.end.min(1 << log_mem));
-            (start, &mem[0][start..end], &mem[1][start..end])
+            (start, [0, 1, 2].map(|l| &mem[l][start..end]))
         };
         // Each entry's mixed products are summed unreduced and reduced once.
-        let y_mem = tabulate_powers_in(mem_len, cells, |(start, m0, m1), j, g_j| {
+        let y_mem = tabulate_powers_in(mem_len, cells, |(start, [m0, m1, m2]), j, g_j| {
             let y = gm[0].mul_base_unreduced(g_j);
             if j < 1 << log_mem {
-                let cell = gm[1].mul_base_unreduced(m0[j - start]) ^ gm[2].mul_base_unreduced(m1[j - start]);
-                (y ^ cell).reduce() + gm[3]
+                let u = j - start;
+                let cell =
+                    gm[1].mul_base_unreduced(m0[u]) ^ gm[2].mul_base_unreduced(m1[u]) ^ gm[3].mul_base_unreduced(m2[u]);
+                (y ^ cell).reduce() + gm[4]
             } else {
                 y.reduce()
             }
@@ -639,16 +647,16 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
         let p_fp = tabulate(bytecode_size, |j| {
             let op = program[0][j].0.trailing_zeros() as usize;
             let w = &weights.frame[op];
-            let mut x = F128Unreduced::ZERO;
+            let mut x = F192Unreduced::ZERO;
             for (s, column) in program.iter().enumerate().skip(1) {
                 x ^= w[OPCODE_SLOT + s].mul_base_unreduced(column[j]);
             }
             x.reduce()
         });
-        let firsts: Vec<[F128; 5]> = (0..tables::N_TABLES)
+        let firsts: Vec<[F192; 5]> = (0..tables::N_TABLES)
             .map(|t| {
                 let base = Base::new(
-                    blocks(all[t], &plans[t], &ch, t, F128::ONE, None),
+                    blocks(all[t], &plans[t], &ch, t, F192::ONE, None),
                     local(t).to_vec(),
                     &padrows[t],
                     None,
@@ -656,10 +664,10 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
                 base.omega_round(&omegas[t], ch.tau.first().copied())
             })
             .collect();
-        let payload: F128 = firsts.iter().flat_map(|f| f[1..].iter().copied()).sum();
+        let payload: F192 = firsts.iter().flat_map(|f| f[1..].iter().copied()).sum();
         drop(_tables);
         base_firsts = firsts;
-        let powers = |c: F128| Tail::Powers { c, ratio: F64::G };
+        let powers = |c: F192| Tail::Powers { c, ratio: F64::G };
         let arrays = vec![
             states.into(),
             nexts.into(),
@@ -675,11 +683,11 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
             },
             Array {
                 head: Vec::new(),
-                tail: Tail::Eq(ShiftEq::new(F128::ONE, F128::ZERO, ch.zeta.clone())),
+                tail: Tail::Eq(ShiftEq::new(F192::ONE, F192::ZERO, ch.zeta.clone())),
             },
             Array {
                 head: Vec::new(),
-                tail: Tail::Eq(ShiftEq::new(F128::ZERO, F128::ONE, ch.zeta.clone())),
+                tail: Tail::Eq(ShiftEq::new(F192::ZERO, F192::ONE, ch.zeta.clone())),
             },
             vec![payload].into(),
             v_word.into(),
@@ -690,13 +698,13 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
         let product = |coef, a, b| Term::Product { coef, a, b };
         let terms = [
             // The state identity: `eq(ζ, j)·A(j) + eq(ζ, j + 1)·B(j)`.
-            product(F128::ONE, 6, 0),
-            product(F128::ONE, 7, 1),
+            product(F192::ONE, 6, 0),
+            product(F192::ONE, 7, 1),
             product(ch.eta_mem, 2, 3),
-            product(F128::ONE, 4, 5),
-            Term::Single { coef: F128::ONE, a: 8 },
+            product(F192::ONE, 4, 5),
+            Term::Single { coef: F192::ONE, a: 8 },
             product(ch.eta_mem, 9, 10),
-            product(F128::ONE, 11, 12),
+            product(F192::ONE, 11, 12),
         ];
         let _rounds = tracing::info_span!("Index rounds").entered();
         index::prove(width, arrays, &terms, &mut |poly| {
@@ -709,22 +717,22 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
     let r = &index_end.point;
     let r_mem = &r[..log_mem];
     let below_mem = below_power(r, log_mem);
-    let mem_values = mle_eval_many_par(&columns[MEMORY_0..=MEMORY_1], r_mem);
+    let mem_values = mle_eval_many_par(&columns[MEMORY_0..=MEMORY_2], r_mem);
     // The word table at `r`.
-    let m1 = (mem_values[0] + F128::Y * mem_values[1]) * below_mem;
+    let m1 = (mem_values[0] + F192::Y * mem_values[1] + Y2 * mem_values[2]) * below_mem;
     let y_mem_r = index_end.values[3];
     let x_bc_r = index_end.values[5];
     let p_fp_r = index_end.values[12];
     debug_assert_eq!(index_end.values[10], m1);
     debug_assert_eq!(
         y_mem_r,
-        ch.gamma_mem[0] * primitives::field::index_mle(r) + ch.gamma_mem[3] * below_mem + ch.gamma_mem[1] * m1
+        ch.gamma_mem[0] * index_mle(r) + ch.gamma_mem[4] * below_mem + ch.gamma_mem[1] * m1
     );
     #[cfg(test)]
     let m1 = m1 + cheat::MEMORY_TERM.get();
     ps.add_scalars(&[m1]);
     // The coefficients drawn after it, one per identity: the certificate's, then `JUMP`'s four.
-    let [cert, jump_coefs @ ..]: [F128; 5] = ps.sample_packed(5).try_into().unwrap();
+    let [cert, jump_coefs @ ..]: [F192; 5] = ps.sample_packed(5).try_into().unwrap();
     let eq0_r = below_power(r, 0);
     // The state identity's weights at `r`, on `A` and on `B`.
     let (eq_zeta_r, shift_zeta_r) = (index_end.values[6], index_end.values[7]);
@@ -739,17 +747,17 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
             let ex = explicit[t];
             let pad = &padrows[t];
             // The cycle pointer's weight: the row's state and successor under the identity's weights at `r`.
-            let weigh = |[state, next]: [F128; 2]| eq_zeta_r * state + shift_zeta_r * next;
+            let weigh = |[state, next]: [F192; 2]| eq_zeta_r * state + shift_zeta_r * next;
             let mut aux = vec![tabulate(ex, |u| weigh(states_at(t, u)))];
-            aux.extend(plan.gates.iter().map(|&g| tabulate(ex, |u| F128::from(cols[g][u]))));
+            aux.extend(plan.gates.iter().map(|&g| tabulate(ex, |u| F192::from(cols[g][u]))));
             let s = &plan.links.state;
             let mut aux_tail = vec![weigh(state_forms[t].each_ref().map(|form| form.at(|c| pad[c])))];
-            aux_tail.extend(plan.gates.iter().map(|&g| F128::from(pad[g])));
+            aux_tail.extend(plan.gates.iter().map(|&g| F192::from(pad[g])));
             // `fp`, the coefficient of the program side's `P_fp`, then each pointer's word reads' column part.
             let fp_aux = aux.len();
-            aux.push(tabulate(ex, |u| F128::from(cols[s.fp][u])));
-            aux_tail.push(F128::from(pad[s.fp]));
-            let reads = word_reads(plan, all[t].n_committed_columns(), &ch.mu[t], F128::ONE);
+            aux.push(tabulate(ex, |u| F192::from(cols[s.fp][u])));
+            aux_tail.push(F192::from(pad[s.fp]));
+            let reads = word_reads(plan, all[t].n_committed_columns(), &ch.mu[t], F192::ONE);
             let mut read_aux = Vec::with_capacity(reads.len());
             for w in &reads {
                 if w.read.cols.is_empty() {
@@ -758,7 +766,7 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
                 }
                 read_aux.push(Some(aux.len()));
                 let part = Affine {
-                    constant: F128::ZERO,
+                    constant: F192::ZERO,
                     cols: w.read.cols.clone(),
                 };
                 aux.push(tabulate(ex, |u| part.at(|c| cols[c][u])));
@@ -771,8 +779,8 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
                     0 => (
                         Coef::ZERO,
                         Coef {
-                            constant: F128::ZERO,
-                            aux: Some((0, F128::ONE)),
+                            constant: F192::ZERO,
+                            aux: Some((0, F192::ONE)),
                         },
                         Vec::new(),
                     ),
@@ -845,9 +853,9 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
     // Each table's other columns at its row point, then the pointer columns' bit-slices.
     let chi = &row_end.point;
     let mut column_claims = Vec::new();
-    let mut lanes = [F128::ZERO; primitives::hash::STATE_LANES];
+    let mut keccak_outputs = Vec::new();
     let column_values = tracing::info_span!("Column values").entered();
-    // The values, then the slices, sent as one message, eight scalars a permutation.
+    // The values, then the slices, sent as one message.
     let mut message = Vec::new();
     for t in 0..tables::N_TABLES {
         let point = &chi[..taus[t]];
@@ -856,19 +864,20 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
         message.extend_from_slice(&values);
         for (&c, &value) in plans[t].values.iter().zip(&values) {
             let col = tables::GLOBAL_COLUMN_BASES[t] + c;
-            match keccak_value(col) {
-                Some(KeccakLane::Output(l)) => lanes[l] = value,
-                _ => column_claims.push(ColumnClaim {
+            // A virtual column's value is the Keccak reduction's claim (`keccak::claims`).
+            if !keccak_column(col).is_some_and(|k| k.is_virtual()) {
+                column_claims.push(ColumnClaim {
                     col,
                     point: point.to_vec(),
-                    value,
-                }),
+                });
+            } else if t == OP_KECCAK && (KECCAK_OUT..KECCAK_INW).contains(&c) {
+                keccak_outputs.push(value);
             }
         }
     }
     drop(column_values);
     let eq_q = eq_table(&row_end.column_point);
-    let mut slices = vec![F128::ZERO; 64];
+    let mut slices = vec![F192::ZERO; 64];
     let mut pieces = Vec::new();
     let mut q = 0;
     // The row side's ends hold each pointer column's bit-slices at its table's row point.
@@ -891,24 +900,18 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
         }
     }
     message.extend_from_slice(&slices);
-    ps.add_scalars_packed(&message);
+    ps.add_scalars(&message);
     let memory = StackClaim::Sum {
-        parts: (MEMORY_0..=MEMORY_1)
-            .map(|c| layout.placements[c].sum_part(r_mem.to_vec(), [F128::ONE, F128::Y][c - MEMORY_0] * below_mem))
+        parts: (MEMORY_0..=MEMORY_2)
+            .map(|c| layout.placements[c].sum_part(r_mem.to_vec(), [F192::ONE, F192::Y, Y2][c - MEMORY_0] * below_mem))
             .collect(),
-        value: m1,
     };
     LinkEnd {
         memory,
         columns: column_claims,
-        ring: RingSwitchClaim {
-            pieces,
-            s_hat_v: Some(slices),
-        },
-        output: keccak_gkr::OutputClaim {
-            instance: chi[..taus[verifier::layout::OP_KECCAK]].to_vec(),
-            lanes,
-        },
+        ring: RingSwitchClaim { pieces },
+        keccak_point: chi[..taus[OP_KECCAK]].to_vec(),
+        keccak_outputs,
     }
 }
 
@@ -916,13 +919,13 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
 /// for one row of one pointer column, and a change to the memory term it sends.
 #[cfg(test)]
 pub(crate) mod cheat {
-    use primitives::field::F128;
+    use primitives::field::F192;
     use std::cell::Cell;
 
     thread_local! {
         /// `(table, local column, row, word)`: the index side scatters `word` for that row instead of its own.
         pub(crate) static INDEX_WORD: Cell<Option<(usize, usize, usize, u64)>> = const { Cell::new(None) };
         /// Added to `M_1` before it is sent.
-        pub(crate) static MEMORY_TERM: Cell<F128> = const { Cell::new(F128::ZERO) };
+        pub(crate) static MEMORY_TERM: Cell<F192> = const { Cell::new(F192::ZERO) };
     }
 }

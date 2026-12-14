@@ -8,7 +8,7 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
+public import LeanVM.Guest.Core
 
 namespace LeanVM.Guest.CoreMode.Own.da_pad
 
@@ -17,7 +17,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **Its caller** (`Res.callersG`): `da_verify`. -/
-def stCallers : List (String × String) := [(name% «da_pad», name% «da_verify»)]
+def stCallers : List (FnId × FnId) := [(fn_idx% «da_pad», fn_idx% «da_verify»)]
 
 end
 

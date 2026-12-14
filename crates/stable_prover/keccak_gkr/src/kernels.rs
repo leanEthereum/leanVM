@@ -1,9 +1,9 @@
 //! The bit-level tools the layer's passes share, over a block of the witness ([`crate::witness`]): a run of eight
 //! positions along `z` is the unit, lane `i` of a [`Run`] holding position `z + i`.
 
-use primitives::field::F128;
+use primitives::field::F192;
 use primitives::field::lanes::{ByteMap, Linear16, map_bytes, map_fields, transpose_bytes, transpose_words};
-use verifier::keccak::{BITS, RMFE_EMBED};
+use verifier::keccak::RMFE_EMBED;
 
 use crate::witness::BLOCK_WORDS;
 
@@ -43,37 +43,25 @@ pub fn embed_run(block: &[u64], j: usize) -> [Run; PACKS] {
     out
 }
 
-/// The bytes of the 64 positions `64 lane ..` of a block: byte `z` of `out[t]` is byte `t` of position `64 lane + z`,
-/// the low (`t` even) or high byte of its pack `t / 2`.
-pub fn lane_bytes(block: &[u64], lane: usize) -> [[u64; 8]; 64] {
-    debug_assert!(64 * lane < BITS);
-    let mut out = [[0u64; 8]; 64];
-    let positions = block[64 * lane * BLOCK_WORDS..][..64 * BLOCK_WORDS]
-        .as_chunks::<BLOCK_WORDS>()
-        .0;
-    for (k, positions) in positions.as_chunks::<16>().0.iter().enumerate() {
-        for (out, t) in out.iter_mut().zip(transpose_bytes(positions)) {
-            out[2 * k..][..2].copy_from_slice(&[t as u64, (t >> 64) as u64]);
-        }
-    }
-    out
-}
+/// Bytes of a field element.
+const FIELD_BYTES: usize = 24;
 
 /// A GF(2)-linear map from a byte to a field element, as one byte map per byte of the element.
-pub type FieldMap = [ByteMap; 16];
+pub type FieldMap = [ByteMap; FIELD_BYTES];
 
 /// The map sending bit `c` of a byte to `images[c]`: a byte to the sum of the images of its set bits.
-pub fn field_map(images: &[F128; 8]) -> FieldMap {
-    let bytes = images.map(|w| u128::from(w).to_le_bytes());
+pub fn field_map(images: &[F192; 8]) -> FieldMap {
+    let bytes = images.map(F192::to_le_bytes);
     std::array::from_fn(|o| ByteMap::new(std::array::from_fn(|c| bytes[c][o])))
 }
 
 /// `sum over i of maps[i](byte n of bytes(i))` for each `n` of 64: a linear map of many bytes, 64 at a time.
-pub fn map_sums(maps: &[FieldMap], bytes: impl Fn(usize) -> Run) -> [u128; 64] {
+pub fn map_sums(maps: &[FieldMap], bytes: impl Fn(usize) -> Run) -> [F192; 64] {
     // Four bytes of the sums at a time, which keeps the accumulators in registers.
     const HELD: usize = 4;
-    let mut sums = [[0u64; 8]; 16];
-    for (o, sums) in sums.as_chunks_mut::<HELD>().0.iter_mut().enumerate() {
+    // Byte `o` of the 64 sums in row `o`, then zero rows to two transposes of sixteen.
+    let mut sums = [[0u64; 8]; 32];
+    for (o, sums) in sums[..FIELD_BYTES].as_chunks_mut::<HELD>().0.iter_mut().enumerate() {
         for (i, maps) in maps.iter().enumerate() {
             let x = bytes(i);
             for (sum, map) in sums.iter_mut().zip(&maps[HELD * o..]) {
@@ -81,5 +69,7 @@ pub fn map_sums(maps: &[FieldMap], bytes: impl Fn(usize) -> Run) -> [u128; 64] {
             }
         }
     }
-    transpose_bytes(&sums)
+    let (sums, _) = sums.as_chunks::<16>();
+    let [low, high] = [0, 1].map(|h| transpose_bytes(&sums[h]));
+    std::array::from_fn(|n| F192::new(low[n] as u64, (low[n] >> 64) as u64, high[n] as u64))
 }

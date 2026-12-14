@@ -1,22 +1,35 @@
 //! The constants baked into the guest.
 
 use super::MAX_RECURSIONS;
-use super::cells::pack_16_bytes;
-use super::child::{QUERY_WINDOW_BITS, QUERY_WINDOWS_CAP, STREAM_CAP, STREAM_CHUNK, merkle_cap_depth, whir_levels};
-use super::deferred::{BATCH_LAM_GRIND_BITS, RECURSION_AGG_LABEL};
-use super::hints::{DIGIT_GROUP, LX_DIGIT_GROUP, LX_WINDOW};
-use super::statement::{BIG_GROUPS, CLAIM_GROUP, STATEMENT_HEADER};
+use super::child::{QUERY_WINDOW_BITS, STREAM_CAP, col_groups, merkle_cap_depth, source_index, whir_levels};
+use super::deferred::RECURSION_AGG_LABEL;
+use super::hints::{DIGIT_GROUP, LX_WINDOW, SP_ROOTS, SP_WOTS_BLOCKS, SP_WOTS_STREAM, WOTS_BLOCKS, WOTS_STREAM};
+use super::statement::{
+    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_INPUT, LX_CLAIM_HINT, SP_CLAIM_HINT, STATEMENT_HEADER, frame_cells,
+    lean_sphincs_claim_constants, lean_xmss_claim_constants, lean_xmss_frame_cell,
+};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
+use fiat_shamir_prover::RATE_SCALARS;
 use fiat_shamir_prover::merkle::hash_to_scalars;
-use fiat_shamir_prover::{FiatShamirState, RATE_SCALARS, grinding_bits};
 use lean_da::{CELLS_PER_ROW, DA_MAX_ROWS, LOG_BLOB_SYMBOLS, LOG_CELL_SYMBOLS, LOG_CODEWORD_SYMBOLS};
 use lean_vm_core::cpu::{from_scalar, to_scalar};
 use lean_vm_core::keccak::{MIN_SHAPE as KECCAK_MIN_SHAPE, SLOT_LOG};
 use pcs::ntt::AdditiveNttF64;
-use primitives::field::{F64, F128, g_pow};
+use primitives::field::{F64, F192, g_pow};
 use std::collections::BTreeMap;
-use verifier::layout::{BYTECODE_SLOT_BITS, N_TABLES, TABLE_LOG_FLOORS};
-use verifier::{BATCH_GRINDING_BITS, FOLD_GRINDING_BITS, OOD_GRINDING_BITS, QUERY_GRINDING_BITS};
+use verifier::QUERY_GRINDING_BITS;
+use verifier::layout::{BYTECODE_SLOT_BITS, N_TABLES, TABLE_LOG_FLOORS, stack_blocks};
+
+/// Where each range starts when ranges of these lengths are laid end to end from 0.
+fn range_starts(lengths: impl IntoIterator<Item = usize>) -> Vec<usize> {
+    let mut end = 0;
+    (lengths.into_iter())
+        .map(|length| {
+            end += length;
+            end - length
+        })
+        .collect()
+}
 
 /// A value as the guest's literal for it: an integer in decimal, a field element as the integer its limbs spell, a
 /// list as `[a, b, ...]`.
@@ -35,9 +48,9 @@ macro_rules! integer_literal {
 }
 integer_literal!(u32, u64, u128, usize);
 
-impl Literal for F128 {
+impl Literal for F192 {
     fn literal(&self) -> String {
-        zkdsl_compiler::f128_literal(to_scalar(self))
+        zkdsl_compiler::word_literal(to_scalar(self))
     }
 }
 
@@ -169,68 +182,57 @@ pub(super) fn placeholder_map(kbc: usize) -> BTreeMap<String, String> {
     bytecode_placeholders(&mut ph, kbc);
     da_placeholders(&mut ph);
     signature_placeholders(&mut ph);
-    stack_placeholders(&mut ph);
     link_placeholders(&mut ph, kbc);
     ph.0
 }
 
 /// The placeholders that do not depend on the bytecode: copies of the protocol's, the schemes' and this crate's
-/// constants, and the grinds, each `grinding_bits` of its challenge's numerator as the prover takes it (zero bits is
-/// no nonce).
+/// constants.
 fn constants(ph: &mut Placeholders) {
     use lean_sphincs::internals as sp;
     use lean_xmss::internals as lx;
-    use verifier::keccak::{PACK, PRODUCT_BITS};
-    let nonces = |bits: u32| usize::from(bits > 0);
-    // The guest takes the ring switch's packed draw from a grind's permutation: every cell but the proof of work's.
-    const { assert!(BATCH_GRINDING_BITS > 0, "the ring switch grinds") };
-    // The F128 tower F64[Y]/(Y^2 + xY + 1): Y_TOWER embeds Y to reassemble a word `lo + hi·Y`; Y_INV = Y + x splits
-    // a word into its two K limbs.
-    let y_tower = F128::new(0, 1);
+    use verifier::keccak::{self, EMBED_BITS, PACK, PRODUCT_BITS};
+    // The F192 tower F64[Y]/(Y^3 + Y + 1): Y_TOWER and Y_SQ embed Y and Y^2 for reassembling a word from its limbs;
+    // Y_INV = Y^2 + 1 splits a word into its limbs.
+    let y_tower = F192::new(0, 1, 0);
     let shape = KECCAK_MIN_SHAPE;
     let constants: &[(&str, &dyn Literal)] = &[
         // Buffer caps and memory bounds.
         ("STREAM_CAP", &STREAM_CAP),
-        ("STREAM_CHUNK", &STREAM_CHUNK),
         ("QW", &QUERY_WINDOW_BITS),
-        ("QUERY_WINDOWS_CAP", &QUERY_WINDOWS_CAP),
         ("MIN_LOG_MEM", &verifier::MIN_LOG_MEMORY),
         ("MAX_LOG_MEM", &verifier::MAX_LOG_MEMORY),
-        ("INV_GEN", &F128::from(F64::G.inv())),
+        ("INV_GEN", &F192::from(F64::G.inv())),
         ("Y_TOWER", &y_tower),
+        ("Y_SQ", &(y_tower * y_tower)),
         ("Y_INV", &y_tower.inv()),
         // The tables.
         ("N_TABLES", &N_TABLES),
         ("FLOORS", &TABLE_LOG_FLOORS),
-        // The grinds: a sumcheck round of degree `d`, eq factor included, then each other challenge the guest
-        // grinds for.
-        ("ROUND2_GRIND_BITS", &grinding_bits(2)),
-        ("ROUND3_GRIND_BITS", &grinding_bits(3)),
-        // The Keccak segment then the lane, 25 lanes in five coordinates.
-        ("KECCAK_SEG_GRIND_BITS", &grinding_bits((shape.seg_log() + 5) as u128)),
-        ("KECCAK_S_GRIND_BITS", &grinding_bits(PRODUCT_BITS as u128 - 1)),
-        ("KECCAK_BETA_GRIND_BITS", &grinding_bits(2)),
-        ("BATCH_LAM_GRIND_BITS", &BATCH_LAM_GRIND_BITS),
-        ("FOLD_GRIND_BITS", &FOLD_GRINDING_BITS),
-        ("OOD_GRIND_BITS", &OOD_GRINDING_BITS),
+        // The one grind, before each WHIR level's queries.
         ("QUERY_GRIND_BITS", &QUERY_GRINDING_BITS),
-        ("BATCH_GRIND_BITS", &BATCH_GRINDING_BITS),
-        // The batching hints: the challenge's nonce, if it grinds, then per round (g1, g_inf) and its nonce, if any.
-        ("BC_LAM_WORDS", &nonces(BATCH_LAM_GRIND_BITS)),
-        ("BC_ROUND_WORDS", &(2 + nonces(grinding_bits(2)))),
         // The Keccak reduction (`keccak_gkr`).
         ("KECCAK_DEPTH", &shape.depth()),
         ("KECCAK_SEGMENTS", &shape.segments()),
         ("KECCAK_SEG_LOG", &shape.seg_log()),
         ("KECCAK_PACK", &PACK),
+        ("KECCAK_EMBED_BITS", &EMBED_BITS),
         ("KECCAK_PROD_BITS", &PRODUCT_BITS),
+        ("KECCAK_POINT_OFFSET", &F192::from(keccak::POINT_OFFSET)),
         ("KECCAK_PI", &keccak256::PI),
         ("KECCAK_RHO", &keccak256::RHO),
         ("KECCAK_STATE", &isa::STATE_CELLS),
+        ("KECCAK_OUT_WORDS", &keccak::OUTPUT_WORDS),
+        ("KECCAK_IN_WORDS", &keccak::INPUT_WORDS),
+        ("KECCAK_N_FLAGS", &verifier::layout::KECCAK_FLAGS),
+        ("KECCAK_FLAG_SLOT", &keccak::FLAG_SLOT),
+        ("KECCAK_WORD_BITS", &verifier::KECCAK_WORD_BITS),
+        ("KECCAK_INPUT_BASE", &verifier::KECCAK_INPUT_BASE),
         ("QKECCAK_SLOT_LOG", &SLOT_LOG),
-        ("QKECCAK_VARS_CAP", &(33 + SLOT_LOG)),
         // The stacked opening and the statement.
         ("N_COLUMN_LOGS", &(verifier::MAX_STACKED_LOG + 1)),
+        ("PCS_MIN_MU", &verifier::MIN_STACKED_LOG),
+        ("LANES_0", &(1usize << verifier::INITIAL_FOLDING_FACTOR)),
         ("LIG_N_RATES", &(MAX_LOG_INV_RATE - MIN_LOG_INV_RATE + 1)),
         ("LOG2_BYTECODE_COLS", &BYTECODE_SLOT_BITS),
         ("STMT_HEADER", &STATEMENT_HEADER),
@@ -239,36 +241,35 @@ fn constants(ph: &mut Placeholders) {
         ("LOG_CELL_SYMBOLS", &LOG_CELL_SYMBOLS),
         ("DA_MAX_ROWS", &DA_MAX_ROWS),
         ("DA_LOG_MAX_ROWS", &DA_MAX_ROWS.ilog2()),
-        // Both signature schemes (WOTS+C's chain length is both's) and the coverage caps.
+        // Both signature schemes and the coverage caps.
         ("W", &lx::W),
         ("DIGIT_GROUP", &DIGIT_GROUP),
-        ("LX_V", &lx::V),
+        ("V", &lx::V),
+        ("CLAIM_INPUT", &CLAIM_INPUT),
+        ("LX_CLAIM_HINT", &LX_CLAIM_HINT),
+        ("SP_CLAIM_HINT", &SP_CLAIM_HINT),
+        ("HI32_X16", &(y_tower * F192::from(g_pow(16))).inv()),
+        ("WOTS_STREAM", &WOTS_STREAM),
+        ("WOTS_BLOCKS", &WOTS_BLOCKS),
         ("LX_TARGET_SUM", &lx::TARGET_SUM),
-        ("LX_HEIGHT", &lx::LAYER_HEIGHT),
+        ("LX_HEIGHT", &lean_xmss::LOG_LIFETIME),
         ("LX_WINDOW", &LX_WINDOW),
-        ("LX_DIGIT_GROUP", &LX_DIGIT_GROUP),
         ("CLAIM_GROUP", &CLAIM_GROUP),
+        ("CLAIM_CELLS", &CLAIM_CELLS),
         ("BIG_GROUPS", &BIG_GROUPS),
         ("MAX_RECURSIONS", &MAX_RECURSIONS),
-        ("SP_V", &sp::V),
         ("SP_TARGET_SUM", &sp::TARGET_SUM),
+        ("SP_V", &sp::V),
+        ("SP_CHAIN_STEPS", &(sp::CHAIN_LEN - 1)),
+        ("SP_WOTS_STREAM", &SP_WOTS_STREAM),
+        ("SP_WOTS_BLOCKS", &SP_WOTS_BLOCKS),
         ("SP_FORS_TREES", &sp::FORS_TREES),
         ("SP_FORS_HEIGHT", &sp::FORS_HEIGHT),
-        ("SP_DIGEST_BYTES", &sp::DIGEST_BYTES),
+        ("SP_ROOTS", &SP_ROOTS),
     ];
     for &(name, value) in constants {
         ph.set(name, value);
     }
-}
-
-/// Where each of the lists of these lengths starts in their concatenation.
-fn prefix_sums(lens: impl Iterator<Item = usize>) -> Vec<usize> {
-    lens.scan(0, |at, len| {
-        let start = *at;
-        *at += len;
-        Some(start)
-    })
-    .collect()
 }
 
 /// The Keccak reduction's RMFE projection and embedding as straight-line programs, and its iota and linear layer, as
@@ -280,7 +281,7 @@ fn keccak_placeholders(ph: &mut Placeholders) {
     // `starts[i]..starts[i + 1]` indexes row `i`'s entries of the flat list: each row's
     // offset, then the end.
     let mut lists = |starts: &str, entries: &str, rows: Vec<Vec<usize>>| {
-        ph.set(starts, prefix_sums(rows.iter().map(Vec::len).chain([0])));
+        ph.set(starts, range_starts(rows.iter().map(Vec::len).chain([0])));
         ph.set(entries, rows.concat());
     };
     let bits = |word: u64, n: usize| (0..n).filter(|b| word >> b & 1 == 1).collect::<Vec<_>>();
@@ -352,27 +353,86 @@ fn keccak_placeholders(ph: &mut Placeholders) {
         used[(rot as usize + 1) % 64] = 1;
     }
     ph.set("KECCAK_SHIFT_USED", used);
+    keccak_window_placeholders(ph, segments);
 }
 
-/// The F128 coordinate basis and the ring switch's points.
+/// The output and input words as runs of bits (`verifier::keccak::output_word_windows`, `input_word_windows`), each
+/// weighing `scale x^z` on its bit `z`: the lanes' words whole, the other output words' runs 16-bit aligned (the guest
+/// weighs a layer's bits by 16-bit blocks), the flags bits of one slot, the other input words' runs bytes, grouped by
+/// run and scale.
+fn keccak_window_placeholders(ph: &mut Placeholders, segments: usize) {
+    use keccak256::STATE_LANES;
+    use verifier::keccak::{FLAG_SLOT, INPUT_WORDS, OUTPUT_WORDS, Window, input_word_windows, output_word_windows};
+    use verifier::layout::KECCAK_FLAGS;
+    let scale = |w: &Window| F192::from(g_pow(w.to) * g_pow(w.from).inv());
+    let whole = |slot| Window {
+        slot,
+        from: 0,
+        len: 64,
+        to: 0,
+    };
+    assert!((0..STATE_LANES).all(|w| output_word_windows(w) == [whole(w)]));
+    let output: Vec<(usize, Window)> = (STATE_LANES..OUTPUT_WORDS)
+        .flat_map(|w| output_word_windows(w).iter().map(move |&win| (w, win)))
+        .collect();
+    assert!(output.iter().all(|(_, w)| w.from % 16 == 0 && w.len % 16 == 0));
+    ph.list("KECCAK_OWIN_WORD", output.iter().map(|(w, _)| *w));
+    ph.list("KECCAK_OWIN_LANE", output.iter().map(|(_, w)| w.slot));
+    ph.list("KECCAK_OWIN_FROM", output.iter().map(|(_, w)| w.from));
+    ph.list("KECCAK_OWIN_END", output.iter().map(|(_, w)| w.from + w.len));
+    ph.list("KECCAK_OWIN_SCALE", output.iter().map(|(_, w)| scale(w)));
+    let flag = |v| Window {
+        slot: FLAG_SLOT,
+        from: v,
+        len: 1,
+        to: 0,
+    };
+    assert!((0..KECCAK_FLAGS).all(|v| input_word_windows(v) == [flag(v)]));
+    let mut groups: BTreeMap<(usize, usize, usize), Vec<(usize, usize)>> = BTreeMap::new();
+    for v in KECCAK_FLAGS..INPUT_WORDS {
+        for w in input_word_windows(v) {
+            assert!(w.from % 8 == 0 && w.len % 8 == 0, "an input word's run is bytes");
+            groups.entry((w.from, w.len, w.to)).or_default().push((v, w.slot));
+        }
+    }
+    ph.set(
+        "KECCAK_IWIN_START",
+        range_starts(groups.values().map(Vec::len).chain([0])),
+    );
+    ph.list("KECCAK_IWIN_FROM", groups.keys().map(|k| k.0));
+    ph.list("KECCAK_IWIN_END", groups.keys().map(|k| k.0 + k.1));
+    ph.list(
+        "KECCAK_IWIN_SCALE",
+        groups
+            .keys()
+            .map(|&(from, len, to)| scale(&Window { slot: 0, from, len, to })),
+    );
+    ph.list("KECCAK_IWIN_WORD", groups.values().flatten().map(|e| e.0));
+    ph.list("KECCAK_IWIN_SLOT", groups.values().flatten().map(|e| e.1));
+    // The slots the opening weighs: the states', the flags' and the input words'.
+    let slots = groups.values().flatten().map(|e| e.1);
+    let used = slots.chain([FLAG_SLOT, STATE_LANES * segments - 1]).max().unwrap() + 1;
+    assert!(2 * used > 1 << SLOT_LOG && used <= 1 << SLOT_LOG);
+    ph.set("KECCAK_SLOTS_USED", used);
+}
+
+/// The F192 coordinate basis and the ring switch's points.
 fn field_placeholders(ph: &mut Placeholders) {
-    // 1 + g^(2^i).
-    let g_squarings = std::iter::successors(Some(F128::from(F64::G)), |g| Some(*g * *g));
-    ph.list("INDEX_MLE_FACTORS", g_squarings.take(34).map(|g| F128::ONE + g));
-    // Coordinate basis e_i of F128 over F2 (spans the whole field): the 64 binary
-    // basis vectors in each of the two tower limbs. The guest uses these vectors to
-    // reconstruct a word from its 128 coordinate bits.
+    // Coordinate basis e_i of F192 over F2 (spans the whole field): the 64 binary
+    // basis vectors in each of the three tower limbs. The guest uses these vectors to
+    // reconstruct a word from its 192 coordinate bits.
     ph.list(
         "COORD_BASIS",
-        (0..128).map(|i| match i / 64 {
-            0 => F128::new(1u64 << i, 0),
-            _ => F128::new(0, 1u64 << (i - 64)),
+        (0..192).map(|i| {
+            let mut limbs = [0; 3];
+            limbs[i / 64] = 1u64 << (i % 64);
+            F192::from_limbs(limbs)
         }),
     );
     // The ring-switch target's Horner points, inverted: w_p = 1 / z_p, z_p = x^(2^(64 - 8p)) in K.
     ph.list(
         "RING_W",
-        (0..8).map(|p| (0..(64 - 8 * p) % 64).fold(F128::new(2, 0), |z, _| z.square()).inv()),
+        (0..8).map(|p| (0..(64 - 8 * p) % 64).fold(F192::new(2, 0, 0), |z, _| z.square()).inv()),
     );
 }
 
@@ -401,10 +461,10 @@ impl OpeningShape {
         };
         assert!(
             shape.per_level(Self::row_words).iter().enumerate().all(|(lv, &n)| {
-                let bytes = if lv == 0 { 8 * n } else { 16 * n };
+                let bytes = if lv == 0 { 8 * n } else { 24 * n };
                 bytes <= 1024 && n % 4 == 0
             }),
-            "recursive WHIR guest supports Merkle rows of at most 1024 bytes, packed four words to two cells"
+            "recursive WHIR guest supports Merkle rows of at most 1024 bytes, whole cells for every two lanes"
         );
         shape
     }
@@ -433,7 +493,7 @@ impl OpeningShape {
 
     /// The query positions one squeezed word carries.
     fn positions(&self, lv: usize) -> usize {
-        128 / self.tree_depths[lv]
+        192 / self.tree_depths[lv]
     }
 
     fn squeezes(&self, lv: usize) -> usize {
@@ -448,16 +508,29 @@ impl OpeningShape {
     fn positions_before(&self, lv: usize) -> usize {
         (0..lv).map(|l| self.squeezes(l) * self.positions(l)).sum()
     }
+
+    /// Every level's query positions.
+    fn positions_total(&self) -> usize {
+        self.positions_before(self.levels())
+    }
 }
 
 /// The stacked opening's candidate tables, one per committed size and rate: every size the native verifier accepts of
 /// an execution of the guest's bytecode, `min_execution_stacked_log(kbc)..=MAX_STACKED_LOG`.
 fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
-    let (minm, maxm) = (
-        verifier::layout::min_execution_stacked_log(kbc),
-        verifier::MAX_STACKED_LOG,
-    );
+    let (minm, maxm) = (verifier::min_execution_stacked_log(kbc), verifier::MAX_STACKED_LOG);
     let n_log_sizes = maxm - minm + 1;
+    // The zero lanes a level-0 leaf leads with. Above the PCS floor the placed words fill more than half the stack,
+    // so fewer than half the lanes are zero; at the floor, at least the least execution's placed words do.
+    let lanes_0 = 1usize << verifier::INITIAL_FOLDING_FACTOR;
+    let (_, least_log, least_lanes) = verifier::layout::stacked_placements(verifier::MIN_LOG_MEMORY, &TABLE_LOG_FLOORS);
+    assert!(least_lanes > 0);
+    let zero_lanes_cap = if least_log == verifier::MIN_STACKED_LOG {
+        (lanes_0 - least_lanes + 1).max(lanes_0 / 2)
+    } else {
+        lanes_0 / 2
+    };
+    ph.set("ZERO_LANES_CAP", zero_lanes_cap);
     // The guest's rate selector is `g^rate / g`.
     const _: () = assert!(MIN_LOG_INV_RATE == 1);
     let cands: Vec<OpeningShape> = (MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE)
@@ -472,24 +545,33 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
         cands.iter().all(|c| c.yr_log_len() <= c.folds[0]),
         "residual longer than the lane fold: the guest's point rotation has no room"
     );
-    // A high part's index bits; the guest's HIGH_BITS_CAP is 3.
-    assert!(cands.iter().all(|c| c.folds.iter().all(|&k| k <= 8)));
+    // The guest's level-0 rows are `LANES_0` words.
+    assert!(
+        cands.iter().all(|c| c.folds[0] == verifier::INITIAL_FOLDING_FACTOR),
+        "level 0 does not fold by INITIAL_FOLDING_FACTOR"
+    );
+    // The guest's paired level-0 queries skip the final level's check.
+    assert!(cands.iter().all(|c| c.levels() > 1), "level 0 is the final level");
     let per_candidate: [(&str, Scalar); 6] = [
         ("LIG_N_LEVELS", OpeningShape::levels),
         ("LIG_YR_LEVEL", |c| c.levels() - 1),
         ("LIG_YR_LOG_LEN", OpeningShape::yr_log_len),
         ("LIG_YR_LEN", |c| 1 << c.yr_log_len()),
         ("LIG_TOTAL_FOLDS", |c| c.folds.iter().sum()),
-        ("LIG_POS_TOTAL", |c| c.positions_before(c.levels())),
+        ("LIG_POS_TOTAL", OpeningShape::positions_total),
     ];
-    let per_level: [(&str, Level); 12] = [
+    let per_level: [(&str, Level); 11] = [
         ("LIG_QUERIES", |c, lv| c.queries[lv]),
         ("LIG_FOLDS", |c, lv| c.folds[lv]),
-        // 128-bit cells per leaf row: level 0's committed rows are base-field
-        // F64 (8 bytes/lane, two lanes a cell); deeper levels are native F128,
-        // one word a cell.
+        // 16-byte cells per leaf row: level 0's committed rows are base-field
+        // F64 (8 bytes a lane, two lanes a cell); deeper levels are F192, three
+        // cells for every two lanes.
         ("LIG_LEAF_CELLS", |c, lv| {
-            if lv == 0 { c.row_words(lv) / 2 } else { c.row_words(lv) }
+            if lv == 0 {
+                c.row_words(lv) / 2
+            } else {
+                3 * c.row_words(lv) / 2
+            }
         }),
         ("LIG_TREE_DEPTH", |c, lv| c.tree_depths[lv]),
         ("LIG_CAP_DEPTH", OpeningShape::cap_depth),
@@ -498,9 +580,6 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
         ("LIG_RESIDUAL_FOLD_OFF", |c, lv| c.folds_before(lv + 1)),
         ("LIG_RESIDUAL_PREFIX_LEN", |c, lv| {
             c.log_message_columns[lv] - c.yr_log_len()
-        }),
-        ("LIG_HIGH_BITS", |c, lv| {
-            c.folds[lv].next_power_of_two().trailing_zeros() as usize
         }),
         ("LIG_FOLDS_OFF", OpeningShape::folds_before),
         ("LIG_POS_OFF", OpeningShape::positions_before),
@@ -538,27 +617,63 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
     // A per-level value's most over every candidate.
     let most = |f: Level| cands.iter().flat_map(|c| c.per_level(f)).max().unwrap();
     // `decode_query_windows`: a squeezed word's positions, each its path bits QW at a time, then the cap
-    // child bit and the cap index, read back through `win_tabs`' 128 bit patterns.
+    // leaf's index. `walk_path` takes one to four whole windows.
     let windows = most(|c, lv| {
         let (depth, cap) = (c.tree_depths[lv], c.cap_depth(lv));
         assert!((2..=8).contains(&cap), "a cap of {cap} levels");
-        c.positions(lv) * ((depth - cap).div_ceil(QUERY_WINDOW_BITS) + 2)
+        let path = depth - cap;
+        assert!(
+            path % QUERY_WINDOW_BITS == 0 && (1..=4).contains(&(path / QUERY_WINDOW_BITS)),
+            "a walked path of {path} levels"
+        );
+        c.positions(lv) * (path / QUERY_WINDOW_BITS + 1)
     });
-    assert!(
-        windows <= QUERY_WINDOWS_CAP,
-        "a squeezed word's windows past QUERY_WINDOWS_CAP"
+    ph.set("QUERY_WINDOWS_CAP", windows);
+    // A query's cells are this far apart, past every candidate's positions.
+    ph.set(
+        "LIG_POS_CAP",
+        cands.iter().map(OpeningShape::positions_total).max().unwrap(),
     );
     let max_cols = most(|c, lv| c.log_message_columns[lv]);
     ph.set("LIG_LOG_MSG_COLS_CAP", max_cols);
     ph.set("YR_LOG_CAP", most(|c, _| c.yr_log_len()));
-    // A row is its hinted words, one a lane: K at level 0, packed two to a cell, E deeper.
-    ph.set("LIG_ROW_CAP", most(OpeningShape::row_words));
-    ph.set("LIG_PACKED_ROW_CAP", most(|c, _| c.row_words(0) / 2));
-    ph.set("LIG_PATH_CAP", most(|c, lv| 2 * (c.tree_depths[lv] - c.cap_depth(lv))));
+    // A deeper level's row, an E word a lane; level 0's is LANES_0.
+    ph.set("LIG_ROW_CAP", most(|c, lv| if lv == 0 { 0 } else { c.row_words(lv) }));
     ph.set("LIG_MAX_LEVELS", maxlev);
     ph.set("LIG_MIN_LOG_SIZE", minm);
     ph.set("LIG_N_LOG_SIZES", n_log_sizes);
-    ph.set("LIG_MIN_SHIFT_INV", F128::from(g_pow(minm).inv()));
+    ph.set("LIG_MIN_SHIFT_INV", F192::from(g_pow(minm).inv()));
+    // The stack's blocks, as `certify_placement` reads them: the memory's three, then q_keccak's.
+    let blocks = stack_blocks();
+    let block_of = |column: usize| blocks.iter().position(|b| b.column == column);
+    use verifier::layout::{MEMORY_0, MEMORY_1, MEMORY_2, OP_KECCAK, QKECCAK};
+    assert_eq!(
+        [MEMORY_0, MEMORY_1, MEMORY_2, QKECCAK].map(block_of),
+        [Some(0), Some(1), Some(2), Some(3)],
+        "the framework blocks lead the stack"
+    );
+    // The guest reads q_keccak's claims at h5 + QKECCAK_SLOT_LOG coordinates, its block's size.
+    assert_eq!(
+        (blocks[3].source, blocks[3].adj),
+        (verifier::layout::SizeSource::Table(OP_KECCAK), SLOT_LOG)
+    );
+    // The guest weighs a table column's claim by its table's height alone (`check_stack_terminal`): every block past
+    // the framework's is a column of its own table's height.
+    use verifier::layout::{GLOBAL_COLUMN_BASES, SizeSource, TABLE_WIDTHS};
+    assert!(
+        blocks[4..].iter().all(|b| {
+            let t = GLOBAL_COLUMN_BASES.iter().rposition(|&base| base <= b.column).unwrap();
+            b.column < GLOBAL_COLUMN_BASES[t] + TABLE_WIDTHS[t] && b.source == SizeSource::Table(t) && b.adj == 0
+        }),
+        "a table column's block is its table's height"
+    );
+    ph.set("QKECCAK_BLOCK", 3usize);
+    ph.set("N_COMMITTED_COLS", blocks.len());
+    ph.list("COL_KAPPA_SRC", blocks.iter().map(|block| source_index(block.source)));
+    ph.list("COL_KAPPA_ADJ", blocks.iter().map(|block| block.adj));
+    let groups = col_groups(&blocks);
+    ph.set("N_COL_GROUPS", groups.len());
+    ph.list("COL_GROUP_START", groups.iter().copied().chain([blocks.len()]));
     // The subspace-vanishing values of a level's message columns and their inverses, by the column count: block `n`
     // at n(n+1)/2.
     let by_cols: Vec<F64> = (0..=max_cols)
@@ -568,24 +683,8 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
             values.into_iter().map(|v| F64(v.0))
         })
         .collect();
-    ph.list("VANISH_BY_COLS", by_cols.iter().map(|&v| F128::from(v)));
-    ph.list("VANISH_INVS_BY_COLS", by_cols.iter().map(|v| F128::from(v.inv())));
-}
-
-/// The stack's blocks and their groups, as `certify_stack` reads them.
-fn stack_placeholders(ph: &mut Placeholders) {
-    let blocks = verifier::layout::stack_blocks();
-    let starts = super::child::block_groups(&blocks);
-    ph.set("N_STK_BLOCKS", blocks.len());
-    ph.list(
-        "STK_SRC",
-        blocks.iter().map(|block| super::child::source_index(block.source)),
-    );
-    ph.list("STK_ADJ", blocks.iter().map(|block| block.adj));
-    ph.set("N_STK_GROUPS", starts.len());
-    ph.list("STK_GROUP_START", starts.iter().copied().chain([blocks.len()]));
-    ph.set("STK_STRIDE", blocks.len() + 1);
-    ph.set("STK_MIN_LOG", verifier::layout::MIN_STACKED_LOG);
+    ph.list("VANISH_BY_COLS", by_cols.iter().map(|&v| F192::from(v)));
+    ph.list("VANISH_INVS_BY_COLS", by_cols.iter().map(|v| F192::from(v.inv())));
 }
 
 /// The deferred claim on the split program, the batch's seed, and the statement's layout.
@@ -607,10 +706,11 @@ fn bytecode_placeholders(ph: &mut Placeholders, kbc: usize) {
     ph.list("PW_ARG", terms.iter().map(|t| t.arg));
     ph.list("PW_COEF", terms.iter().map(|t| from_scalar(t.coef)));
     assert_eq!([KIND_BC, KIND_ADDR, KIND_WORD], [0, 1, 2], "the guest's term kinds");
-    let agg_seed = FiatShamirState::<F128>::from_label(RECURSION_AGG_LABEL).capacity_cells();
-    for (c, cell) in agg_seed.iter().enumerate() {
-        ph.set(&format!("AGG_SEED_{c}"), cell);
-    }
+    // The transcript's first permutation takes the label's hash as its rate, from the zero state
+    // (`FiatShamirState::from_label`): the guest runs it.
+    let (label_0, label_1) = verifier::Digest(keccak256::hash(RECURSION_AGG_LABEL)).halves();
+    ph.set("AGG_LABEL_0", from_scalar(label_0));
+    ph.set("AGG_LABEL_1", from_scalar(label_1));
     // A child's words: its statement's two, its fresh claim, and its carried claim's cells.
     let child_words = 2 + defer_size + kbc + SPLIT_LOG + 1;
     ph.set(
@@ -621,7 +721,7 @@ fn bytecode_placeholders(ph: &mut Placeholders, kbc: usize) {
 
 /// LeanDA (`doc/leanvm` §sec:leanda).
 fn da_placeholders(ph: &mut Placeholders) {
-    let [pad_0, pad_1]: [F128; 2] = hash_to_scalars(&lean_da::root_of_padding_blob());
+    let [pad_0, pad_1]: [F192; 2] = hash_to_scalars(&lean_da::root_of_padding_blob());
     ph.set("DA_PAD_BLOB_0", pad_0);
     ph.set("DA_PAD_BLOB_1", pad_1);
     // `Vhat_j` at the domain point whose bits above `j` are `y`'s, `Σ_l bit_l(y) · β_(j+1+l)`: the NTT's twiddles.
@@ -656,112 +756,65 @@ fn da_placeholders(ph: &mut Placeholders) {
     );
 }
 
-// A leanSPHINCS chain step's address is WOTS_HASH's, the type the guest leaves zero.
-const _: () = assert!(lean_sphincs::internals::WOTS_HASH == 0);
-
 /// Both signature schemes' addresses and dispatch tables.
 fn signature_placeholders(ph: &mut Placeholders) {
-    use lean_sphincs::internals::{self as sp, Adrs};
+    use lean_sphincs::internals as sp;
     use lean_xmss::internals as lx;
-    // Both schemes' WOTS+C: the digit sums of a dispatched group.
-    let widest = LX_DIGIT_GROUP.max(DIGIT_GROUP);
+    // leanXMSS's WOTS+C: the digit sums of a dispatched group.
     ph.list(
         "DIGIT_SUMS",
-        (0..lx::CHAIN_LEN.pow(widest as u32)).map(|k| {
-            (0..widest)
+        (0..lx::CHAIN_LEN.pow(DIGIT_GROUP as u32)).map(|k| {
+            (0..DIGIT_GROUP)
                 .map(|r| k / lx::CHAIN_LEN.pow(r as u32) % lx::CHAIN_LEN)
                 .sum::<usize>()
         }),
     );
-    // leanXMSS: its hash types as its address lane holds them. Its addresses are
-    // derived per signature from the leaf index the signature carries.
-    let address = |tw| pack_16_bytes(&lx::address(&tw));
-    for (name, tag) in [
-        ("TW_CHAIN", lx::TWEAK_CHAIN),
-        ("TW_LEAF", lx::TWEAK_LEAF),
-        ("TW_NODE", lx::TWEAK_NODE),
-        ("TW_MSG", lx::TWEAK_MSG),
-    ] {
-        ph.set(name, address(lx::tweak(tag, 0, 0)));
-    }
-    ph.set("LX_TOP", address(lx::tweak(0, lx::TOP, 0)));
-    ph.list(
-        "LX_GROUP_SIZES",
-        (0..lx::V.div_ceil(LX_DIGIT_GROUP)).map(|p| LX_DIGIT_GROUP.min(lx::V - LX_DIGIT_GROUP * p)),
-    );
-    // A chain index: zero and the powers of two are cells the guest has, the others a
-    // slot of the tags it carries.
-    let (mut slots, mut logs, mut n_tags) = (Vec::new(), Vec::new(), 0usize);
-    for i in 0..lx::V {
-        let carried = i != 0 && !i.is_power_of_two();
-        n_tags += usize::from(carried);
-        slots.push(if carried { n_tags } else { 0 });
-        logs.push(i.checked_ilog2().unwrap_or(0));
-    }
-    ph.set("LX_TAG_SLOT", slots);
-    ph.set("LX_TAG_LOG", logs);
-    ph.set("LX_N_TAGS", n_tags);
+    // leanXMSS: FRAME's lanes 8 and 9 of the message digest's block, the cell no claim carries, and a node's and the
+    // leaf's type as lane 3 holds it, its byte 3.
+    ph.set("LX_FRAME", lean_xmss_frame_cell());
+    // The constant bytes of a claim's cells 4, 5 and 7: FRAME's first and last bytes, the zero leaf index and padding.
+    let constants = lean_xmss_claim_constants();
+    ph.set("LX_D3_FRAME", constants[4]);
+    ph.set("LX_M0_FRAME", constants[5]);
+    ph.set("LX_PAD7", constants[7]);
+    ph.set("LX_NODE_TYPE", u64::from(lx::ADRS_TREE) << 24);
+    ph.set("LX_LEAF_TYPE", u64::from(lx::ADRS_WOTS_PK) << 24);
 
-    // The leanSPHINCS instance: each address type as A1, the address's second cell,
-    // holds it, and the cell bit each address field's low bytes start at.
-    // The guest derives the rest of every address from the digest.
-    let cell = |adrs: Adrs, half: usize| pack_16_bytes(&adrs.as_bytes()[16 * half..][..16]);
-    let at = Adrs::new(0, 0);
-    for (name, adrs, half) in [
-        ("SP_LAYER_MUL", Adrs::new(1, 0), 0),
-        ("SP_TREE_MUL_0", Adrs::new(0, 1), 0),
-        ("SP_TREE_MUL_1", Adrs::new(0, 1 << 8), 0),
-        ("SP_TREE_MUL_2", Adrs::new(0, 1 << 16), 0),
-        ("SP_KEY_MUL_0", at.with_key_pair(1), 1),
-        ("SP_KEY_MUL_1", at.with_key_pair(1 << 8), 1),
-        ("SP_WORD2_MUL", at.with_chain(1), 1),
-        ("SP_WORD3_MUL_0", at.with_tree_index(1), 1),
-        ("SP_WORD3_MUL_1", at.with_tree_index(1 << 8), 1),
-    ] {
-        ph.set(name, cell(adrs, half));
-    }
-    for (layer, height) in sp::LAYER_HEIGHTS.iter().enumerate() {
-        ph.set(&format!("SP_HEIGHT_{layer}"), height);
-    }
+    // leanSPHINCS: FRAME's cells, and each type as lane 3 holds it, its byte 3.
+    let [frame_0, frame_1] = frame_cells(&sp::FRAME);
+    ph.set("SP_FRAME_0", frame_0);
+    ph.set("SP_FRAME_1", frame_1);
+    let constants = lean_sphincs_claim_constants();
+    ph.set("SP_D3_FRAME", constants[4]);
+    ph.set("SP_PAD7", constants[7]);
     for (name, t) in [
-        ("SP_WOTS_PK", sp::WOTS_PK),
-        ("SP_TREE", sp::TREE),
-        ("SP_FORS_TREE", sp::FORS_TREE),
-        ("SP_FORS_ROOTS", sp::FORS_ROOTS),
-        ("SP_WOTS_ENC", sp::WOTS_ENC),
+        ("SP_PK_TYPE", sp::ADRS_WOTS_PK),
+        ("SP_TREE_TYPE", sp::ADRS_TREE),
+        ("SP_FORS_TYPE", sp::ADRS_FORS_TREE),
+        ("SP_ROOTS_TYPE", sp::ADRS_FORS_ROOTS),
+        ("SP_ENC_TYPE", sp::ADRS_ENCODING),
     ] {
-        ph.set(name, cell(at.with_type(t), 1));
+        ph.set(name, u64::from(t) << 24);
     }
 }
 
-/// A form term's missing column, and an output lane's claim target: it reaches no stack block.
+/// A form term's missing column, and a KECCAK output or input word's claim target: it reaches no stack block.
 const NO_POS: usize = 1000;
 
 /// The link's table structure, from `verifier::layout::tables()`, as `verify_link` reads it.
 ///
 /// The non-pointer columns' values arrive in one run, table by table in local column order (`SENT_*`), so every
 /// column a form names is a position in that run. Forms are lists of terms `TERM_COEF * a * b`, a missing factor
-/// `NO_POS`. A sent column's claim lands on its own stack block, on a slot of q_keccak (`N_STK_BLOCKS + slot`), or
-/// nowhere (an output lane, `NO_POS`).
+/// `NO_POS`. A sent column's claim lands on its own stack block, on a slot of q_keccak (`N_COMMITTED_COLS + slot`), or
+/// nowhere (an output or input word, `NO_POS`, whose claims the Keccak reduction takes).
 fn link_placeholders(ph: &mut Placeholders, kbc: usize) {
     use verifier::layout::{
-        GLOBAL_COLUMN_BASES, KECCAK_OUT, MEMORY_0, MEMORY_1, OP_JUMP, OP_KECCAK, QKECCAK, qkeccak_slot, stack_blocks,
-        tables,
+        GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_IX, KECCAK_OUT, KeccakColumn, OP_JUMP, OP_KECCAK, keccak_column,
+        qkeccak_slot, tables,
     };
     let tables = tables();
     let blocks = stack_blocks();
     let block_of = |column: usize| blocks.iter().position(|b| b.column == column);
-    assert_eq!(
-        [MEMORY_0, MEMORY_1, QKECCAK].map(&block_of),
-        [Some(0), Some(1), Some(2)],
-        "the framework blocks lead the stack"
-    );
-    // The guest reads q_keccak's claims at h5 + QKECCAK_SLOT_LOG coordinates, its block's size.
-    assert_eq!(
-        (blocks[2].source, blocks[2].adj),
-        (verifier::layout::SizeSource::Table(OP_KECCAK), SLOT_LOG)
-    );
-    let outputs = KECCAK_OUT..KECCAK_OUT + keccak256::STATE_LANES;
 
     // The sent run: each table's non-pointer columns.
     let mut sent_pos: Vec<Vec<usize>> = Vec::new();
@@ -774,7 +827,7 @@ fn link_placeholders(ph: &mut Placeholders, kbc: usize) {
             *slot = sent_target.len();
             let column = base + c;
             sent_target.push(match qkeccak_slot(column) {
-                _ if table.opcode == OP_KECCAK && outputs.contains(&c) => NO_POS,
+                _ if keccak_column(column) == Some(KeccakColumn::Virtual) => NO_POS,
                 Some(s) => blocks.len() + s,
                 None => block_of(column).expect("a sent column is committed"),
             });
@@ -849,7 +902,7 @@ fn link_placeholders(ph: &mut Placeholders, kbc: usize) {
             assert!(k >= 2, "an access reads its own pointer");
             acc_ptr.push(ptr_start[t] + k);
         }
-        // A pointer column on a q_keccak slot is `N_STK_BLOCKS + slot`, as a sent one is.
+        // A pointer column on a q_keccak slot is `N_COMMITTED_COLS + slot`, as a sent one is.
         for &p in &pointers {
             let column = GLOBAL_COLUMN_BASES[t] + p;
             ptr_block.push(match qkeccak_slot(column) {
@@ -903,25 +956,24 @@ fn link_placeholders(ph: &mut Placeholders, kbc: usize) {
             at_word += if i < ws.len() { 1 << w } else { 0 };
         }
     }
-    // The link's grind is one count at every tallest table (at most the width) and every width from the program's
-    // on, for a bytecode of at least 2^16 instructions.
+    // The guest's rounds take d >= 2 chunks a pointer (`link_row_side`), and its widths are those from the program's.
     assert!(
-        kbc >= 16,
-        "the link grind is fixed for programs of 2^16 instructions or more"
-    );
-    let link_grind = verifier::link_grind_bits(verifier::MAX_POINTER_WIDTH, verifier::MAX_POINTER_WIDTH);
-    // The guest always reads the link's nonce after the OOD value, its permutation drawing `θ_0`.
-    assert!(link_grind > 0, "the link grinds");
-    assert!(
-        (kbc..=verifier::MAX_POINTER_WIDTH)
-            .all(|w| (0..=verifier::MAX_POINTER_WIDTH).all(|n| verifier::link_grind_bits(n, w) == link_grind))
+        (16..=verifier::MAX_POINTER_WIDTH).contains(&kbc),
+        "a program of 2^16 to 2^24 instructions"
     );
     let q_vars = n_pointers.next_power_of_two().trailing_zeros() as usize;
 
     ph.set("LINK_N_SENT", n_sent);
     ph.set("LINK_NO_POS", NO_POS);
+    // The output words then the input words, consecutive in the sent run: what `keccak_claims` reads.
+    let words = &sent_pos[OP_KECCAK][KECCAK_OUT..KECCAK_IX];
+    assert!(words.windows(2).all(|w| w[1] == w[0] + 1) && KECCAK_INW > KECCAK_OUT);
+    ph.set("SENT_OUT_WORDS", words[0]);
+    // The stacked opening batches the ring claim, the memory term, the sent columns that land, the public input's
+    // three and the OOD sample, the count the native verifier caps.
+    let stacked = 1 + 1 + sent_target.iter().filter(|&&t| t != NO_POS).count() + 3 + 1;
+    assert!(stacked <= verifier::MAX_STACKED_CLAIMS, "too many stacked claims");
     ph.list("SENT_TARGET", sent_target);
-    ph.set("SENT_OUT_LANES", sent_pos[OP_KECCAK][KECCAK_OUT]);
     ph.list("FORM_START", form_start);
     ph.list("TERM_COEF", coef);
     ph.list("TERM_A", term_a);
@@ -949,7 +1001,6 @@ fn link_placeholders(ph: &mut Placeholders, kbc: usize) {
     ph.set("N_POINTERS", n_pointers);
     ph.set("LINK_Q_VARS", q_vars);
     ph.set("LINK_MAX_SHIFT", max_shift);
-    ph.set("LINK_GRIND_BITS", link_grind);
     ph.list("JUMP_IDS", [cond, inv, flag, dest, frame].map(|c| sent_pos[OP_JUMP][c]));
     ph.set("MAX_PTR_WIDTH", verifier::MAX_POINTER_WIDTH);
     ph.set("CHUNK_CAP", CHUNK_CAP);
@@ -957,15 +1008,9 @@ fn link_placeholders(ph: &mut Placeholders, kbc: usize) {
     ph.list("CHUNK_WIDTH", widths);
     ph.list("CHUNK_IDX", idx);
     ph.list("CHUNK_WORD", word);
-    // The row and pointer rounds' grinds (link::round_coefficients), by the chunks d of the pointer width.
-    ph.list(
-        "LINK_ROW_GRIND",
-        (0..=CHUNK_CAP).map(|d| grinding_bits((d + 2).max(4) as u128) as usize),
-    );
-    ph.list(
-        "LINK_PTR_GRIND",
-        (0..=CHUNK_CAP).map(|d| grinding_bits((d + 1).max(3) as u128) as usize),
-    );
+    assert!(d[kbc] >= 2, "the rounds take d >= 2 chunks a pointer");
     ph.set("LINK_D_MIN", d[kbc]);
-    ph.set("LINK_JUMP_TABLE", OP_JUMP);
+    // 1 + g^(2^i).
+    let g_squarings = std::iter::successors(Some(F192::from(F64::G)), |g| Some(*g * *g));
+    ph.list("INDEX_MLE_FACTORS", g_squarings.take(34).map(|g| F192::ONE + g));
 }

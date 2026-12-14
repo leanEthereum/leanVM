@@ -41,7 +41,7 @@ fn lean_sphincs_signers<P: Prover>(from: usize, to: usize) -> Vec<RawLeanSphincs
 }
 
 /// Report the shape and cost of one aggregation node.
-fn report(label: &str, stats: &Stats, sig: &AggregateProof, prove_time: &Timing) {
+fn report(label: &str, stats: &Stats, claims: &AggregateClaims, sig: &AggregateProof, prove_time: &Timing) {
     println!("{label}");
     println!(
         "  cycles (VM steps)           : {} = {}",
@@ -53,9 +53,9 @@ fn report(label: &str, stats: &Stats, sig: &AggregateProof, prove_time: &Timing)
         crate::report::details(stats, aggregation::unified_guest().code_len())
     );
     crate::report::print_proof_size(sig.to_bytes().len());
-    let (scalars, stream_bytes, vm_bytes) = sig.__vm_proof_shape();
+    let (scalars, stream_bytes, vm_bytes) = sig.__vm_proof_shape(claims).expect("the aggregate's proof replays");
     println!(
-        "  proof stream                : {scalars} F128 scalars ({:.1} KiB), Merkle openings {:.1} KiB",
+        "  proof stream                : {scalars} F192 scalars ({:.1} KiB), Merkle openings {:.1} KiB",
         stream_bytes as f64 / 1024.0,
         (vm_bytes - stream_bytes) as f64 / 1024.0
     );
@@ -135,6 +135,7 @@ pub fn run_aggregation<P: Prover>(
     report(
         &format!("\naggregation, {}", inputs.join(", ")),
         &stats,
+        &claims,
         &sig,
         &prove_time,
     );
@@ -225,6 +226,7 @@ pub fn run_recursion<P: Prover>(
     report(
         &format!("\nrecursion {n}\u{2192}1, over leaves of {}", inputs.join(", ")),
         &stats,
+        &claims,
         &sig,
         &prove_time,
     );

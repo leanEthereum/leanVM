@@ -10,9 +10,11 @@ module
 public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.B1.Whir.MatPlan
 public import LeanVM.Guest.GuestConst
+public import LeanVM.Guest.B1.Common.Spec
+public import LeanVM.Guest.Compiled
 
 /-!
-# The `LIG_*` tables and a size's configuration (TRIAGE G #42)
+# The `LIG_*` tables and a size's configuration
 
 `open_stacked(m_idx, rate_sel, …)` (`lean_ethereum.py`, `open_stacked`) is specialized on the
 committed log-size alone, `m_idx = μ - 16`, and reads the rate `g^rate_sel` at runtime. At compile
@@ -37,8 +39,11 @@ namespace LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
-/-- Entry `i` of a constant array, its low limb. -/
-def lig (a : List (Nat × Nat)) (i : Nat) : Nat := (a.getD i (0, 0)).1
+/-- Entry `i` of a constant array, its low limb, read by the recursors (`lig_eq`). -/
+def lig (a : List (Nat × Nat × Nat)) (i : Nat) : Nat := (elemR a i (0, 0, 0)).1
+
+theorem lig_eq (a : List (Nat × Nat × Nat)) (i : Nat) : lig a i = (a.getD i (0, 0, 0)).1 := by
+  rw [lig, elemR_getD]
 
 /-- `LIG_MAX_LEVELS`: the rows of a size in the per-level tables. -/
 abbrev ligMaxLevels : Nat := guest_const% LIG_MAX_LEVELS
@@ -56,9 +61,6 @@ abbrev ligColsCap : Nat := guest_const% LIG_LOG_MSG_COLS_CAP
 /-- `YR_LOG_CAP`: the length of `tail_challenges`. -/
 abbrev yrLogCap : Nat := guest_const% YR_LOG_CAP
 
-/-- `2 ^ HIGH_BITS_CAP`: the stride of a level's high part in `level_hs`. -/
-abbrev hsStride : Nat := 2 ^ guest_const% HIGH_BITS_CAP
-
 /-- One level's row of the tables. -/
 structure OsLv where
   /-- `LIG_FOLDS`: the level's fold rounds. -/
@@ -71,7 +73,7 @@ structure OsLv where
   depth : Nat
   /-- `LIG_LEAF_CELLS`: the cells a leaf hashes. -/
   leafCells : Nat
-  /-- `LIG_POS_OFF`, at the rate: the level's first slot in `query_positions`. -/
+  /-- `LIG_POS_OFF`, at the rate: the level's first slot in `queries`. -/
   posOff : Nat
   /-- `LIG_CAP_DEPTH`, at the rate. -/
   capDepth : Nat
@@ -79,8 +81,6 @@ structure OsLv where
   squeezes : Nat
   /-- `LIG_LOG_MSG_COLS`: the message log after the level's folds. -/
   logCols : Nat
-  /-- `LIG_HIGH_BITS`: the index bits of the level's high part. -/
-  highBits : Nat
   /-- `LIG_RESIDUAL_PREFIX_LEN`: the fold challenges of the level's induced weight. -/
   prefixLen : Nat
   /-- `LIG_RESIDUAL_FOLD_OFF`: the first of them. -/
@@ -101,7 +101,7 @@ def osLvR (m r lvl : Nat) : OsLv :=
     queries := lig Data.arr_LIG_QUERIES j, depth := lig Data.arr_LIG_TREE_DEPTH j,
     leafCells := lig Data.arr_LIG_LEAF_CELLS i, posOff := lig Data.arr_LIG_POS_OFF j,
     capDepth := lig Data.arr_LIG_CAP_DEPTH j, squeezes := lig Data.arr_LIG_SQUEEZES j,
-    logCols := cols, highBits := lig Data.arr_LIG_HIGH_BITS i,
+    logCols := cols,
     prefixLen := lig Data.arr_LIG_RESIDUAL_PREFIX_LEN i,
     resFoldOff := lig Data.arr_LIG_RESIDUAL_FOLD_OFF i, vanish := cols * (cols + 1) / 2 }
 
@@ -118,7 +118,7 @@ structure OsCfg where
   levelsAt : List (List OsLv)
   /-- `LIG_YR_LEVEL`: the final level, the last. -/
   yrLevel : Nat
-  /-- `LIG_YR_LOG_LEN`: the final lane's low part's log length, the closing rounds. -/
+  /-- `LIG_YR_LOG_LEN`: the final polynomial's log length, the closing rounds. -/
   yrLog : Nat
   /-- `LIG_YR_LEN`. -/
   yrLen : Nat
@@ -128,6 +128,8 @@ structure OsCfg where
   posTotal : List Nat
   /-- The compiler's choices of a shifted pointer's source (`osMatPlan`). -/
   plan : List (Nat × Nat × Nat)
+  /-- The log of a level-0 lane's words, `LIG_MIN_LOG_SIZE + m` less level 0's folds. -/
+  laneLog : Nat
   deriving Repr, Inhabited
 
 /-- The number of levels of size `m`. -/
@@ -142,7 +144,8 @@ def osCfg (m : Nat) : OsCfg :=
     yrLevel := lig Data.arr_LIG_YR_LEVEL m, yrLog := lig Data.arr_LIG_YR_LOG_LEN m,
     yrLen := lig Data.arr_LIG_YR_LEN m, nFolds := lig Data.arr_LIG_TOTAL_FOLDS m,
     posTotal := (List.range ligNRates).map fun r ↦ lig Data.arr_LIG_POS_TOTAL (m + r * ligNSizes),
-    plan := osMatPlan m }
+    plan := osMatPlan m,
+    laneLog := guest_const% LIG_MIN_LOG_SIZE + m - lig Data.arr_LIG_FOLDS (m * ligMaxLevels) }
 
 /-- The configuration with the levels `L`. -/
 abbrev OsCfg.withLevels (c : OsCfg) (L : List OsLv) : OsCfg := { c with levels := L }
@@ -159,23 +162,6 @@ def vanishVal (i : Nat) : Nat := lig Data.arr_VANISH_BY_COLS i
 
 /-- The vanishing inverse `VANISH_INVS_BY_COLS[i]`. -/
 def vanishInv (i : Nat) : Nat := lig Data.arr_VANISH_INVS_BY_COLS i
-
-/-! ## Names -/
-
-/-- A decimal digit's character. -/
-def digitLit : Nat → Char
-  | 0 => '0' | 1 => '1' | 2 => '2' | 3 => '3' | 4 => '4' | 5 => '5' | 6 => '6' | 7 => '7'
-  | 8 => '8' | _ => '9'
-
-/-- The decimal digits of `n`, at most `fuel` of them. -/
-def natStrAux : Nat → Nat → String
-  | 0, _ => ""
-  | f + 1, n => if n < 10 then String.singleton (digitLit n)
-      else natStrAux f (n / 10) ++ String.singleton (digitLit (n % 10))
-
-/-- `toString n`, by a definition the kernel evaluates (`toString` on `Nat` is not exposed to
-importing modules); `natStr_eq` proves them equal. -/
-def natStr (n : Nat) : String := natStrAux (n + 1) n
 
 end
 end LeanVM.Guest.B1.Whir

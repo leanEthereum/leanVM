@@ -7,22 +7,21 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Interface
-public import LeanVM.Guest.Value.KeccakSponge
+public import LeanVM.Guest.Core
+import Mathlib.Tactic.Tauto
 
 /-!
 # Digests: shared lemmas
 
 * `holdsList_atoms_ret`: a body of atoms then a `ret` holds exactly when every atom does and the
   returned words are the continuation's.
-* `padCells_getD_lt`: a message cell away from the two padding bytes' cells is absorbed as is.
 * `VDec.vDecEq` (scoped): equality of values by their indices first, for the checkers.
 -/
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -48,22 +47,7 @@ theorem holdsList_atoms_ret {C : CallRel} {rd : Reader} {σ : Val} (as : List At
     simp only [List.map_cons, List.cons_append, Stmt.HoldsList, Stmt.Holds, List.forall_mem_cons,
       ih, and_assoc]
 
-theorem forall_mem_flatMap_range {α : Type} {n : ℕ} {f : ℕ → List α} {P : α → Prop} :
-    (∀ a ∈ (List.range n).flatMap f, P a) ↔ ∀ i < n, ∀ a ∈ f i, P a := by
-  simp only [List.mem_flatMap, List.mem_range, forall_exists_index, and_imp]
-  exact ⟨fun h i hi a ha => h a i hi ha, fun h a i hi ha => h i hi a ha⟩
-
 /-! ## The padding of a whole-cell message -/
-
-/-- The padding cell of a message of whole cells, `len = 16 m` with `16 m ≡ 8 (mod 136)`, … in
-general `byteCell len 1 + byteCell (136 B - 1) 0x80` when both bytes fall in cell `m`. -/
-theorem padCells_getD_lt (cells : List E) (len : ℕ) {i : ℕ} (hi : i < cells.length)
-    (h1 : i ≠ len / 16) (h2 : i ≠ (rate * (len / rate + 1) - 1) / 16) :
-    (padCells cells len).getD i 0 = cells.getD i 0 := by
-  unfold padCells xorByte
-  rw [List.getD_eq_getElem?_getD, List.getElem?_modify, List.getElem?_modify,
-    List.getElem?_append_left hi]
-  simp [Ne.symm h1, Ne.symm h2, List.getD_eq_getElem?_getD]
 
 end
 end LeanVM.Guest.B1.Digest

@@ -12,7 +12,7 @@ use verifier::keccak::{BITS, along};
 use crate::kernels::xor;
 
 /// Instances a block holds, and the words one position of a block takes.
-pub const BLOCK: usize = 512;
+pub(crate) const BLOCK: usize = 512;
 pub(crate) const BLOCK_WORDS: usize = 8;
 /// Words one block of one state takes.
 pub(crate) const BLOCK_LEN: usize = BITS * BLOCK_WORDS;
@@ -74,6 +74,13 @@ impl Shape {
     pub const fn stack_log(&self) -> usize {
         self.n_log + self.slot_log()
     }
+    /// The words a batch proved alone commits: its states, rounded up to a whole lane of the stack, as
+    /// `verifier::verify_keccak_batch` reads them.
+    pub fn committed_len(&self) -> usize {
+        let states = (self.slots() * self.n()) as u64;
+        verifier::layout::committed_lanes(states, self.stack_log())
+            << (self.stack_log() - verifier::INITIAL_FOLDING_FACTOR)
+    }
     /// The round whose output segment `segment` claims after `step` layers.
     pub fn round(&self, segment: usize, step: usize) -> usize {
         self.depth * (segment + 1) - step
@@ -115,11 +122,15 @@ pub(crate) fn transpose64(a: &mut [u64; 64]) {
     }
 }
 
-/// Run one block of instances, padded with all-zero inputs. With `keep`, returns its input state and the state each
-/// round applies `chi` to, all sliced, round after round. Without, returns its committed lanes, slot `s` at
-/// `s * BLOCK ..` and a word per instance, slot `s` being lane `s % 25` of the state after `depth * (s / 25)` rounds:
-/// every state a segment starts from, the output not being committed, so the run ends at the last committed state.
-pub(crate) fn run_block(depth: usize, inputs: &[[u64; STATE_LANES]], keep: bool) -> Vec<u64> {
+/// One position of a block.
+type Word = [u64; BLOCK_WORDS];
+
+/// Run one block of instances, padded with all-zero inputs. Returns its committed lanes, slot `s`
+/// at `s * BLOCK ..` and a word per instance, slot `s` being lane `s % 25` of the state after
+/// `depth * (s / 25)` rounds: every state a segment starts from, the output not being committed.
+/// With `keep`, it also returns its input state and the state each round applies `chi` to, all
+/// sliced, round after round; without, the run ends at the last committed state.
+pub(crate) fn run_block(depth: usize, inputs: &[[u64; STATE_LANES]], keep: bool) -> (Vec<u64>, Vec<u64>) {
     assert!(inputs.len() <= BLOCK);
     let mut state = vec![[0u64; BLOCK_WORDS]; BITS];
     let mut u = vec![[0u64; BLOCK_WORDS]; BITS];
@@ -135,25 +146,28 @@ pub(crate) fn run_block(depth: usize, inputs: &[[u64; STATE_LANES]], keep: bool)
             }
         }
     }
-    let mut out = if keep {
-        let mut rounds = Vec::with_capacity((ROUNDS + 1) * BLOCK_LEN);
-        rounds.extend_from_slice(state.as_flattened());
-        rounds
-    } else {
-        // Segment 0's committed lanes are the inputs.
-        let mut lanes = vec![0u64; STATE_LANES * (ROUNDS / depth) * BLOCK];
-        for (i, input) in inputs.iter().enumerate() {
-            for (lane, &word) in input.iter().enumerate() {
-                lanes[lane * BLOCK + i] = word;
+    let mut lanes = vec![0u64; STATE_LANES * (ROUNDS / depth) * BLOCK];
+    let mut commit = |m: usize, state: &[Word]| {
+        for lane in 0..STATE_LANES {
+            for w in 0..BLOCK_WORDS {
+                for z in 0..64 {
+                    rows[z] = state[64 * lane + z][w];
+                }
+                transpose64(&mut rows);
+                lanes[(STATE_LANES * m + lane) * BLOCK + 64 * w..][..64].copy_from_slice(&rows);
             }
         }
-        lanes
     };
+    let mut rounds = Vec::with_capacity(if keep { (ROUNDS + 1) * BLOCK_LEN } else { 0 });
     let last = if keep { ROUNDS } else { ROUNDS - depth };
+    if keep {
+        rounds.extend_from_slice(state.as_flattened());
+    }
+    commit(0, &state);
     for round in 1..=last {
         linear(&state, &mut u, xor);
         if keep {
-            out.extend_from_slice(u.as_flattened());
+            rounds.extend_from_slice(u.as_flattened());
         }
         for lane in 0..STATE_LANES {
             let (a, b, c) = (64 * lane, along(64 * lane, 1), along(64 * lane, 2));
@@ -168,26 +182,17 @@ pub(crate) fn run_block(depth: usize, inputs: &[[u64; STATE_LANES]], keep: bool)
         for z in (0..64).filter(|&z| iota_bit(round, z)) {
             state[z] = state[z].map(|w| !w);
         }
-        if !keep && round.is_multiple_of(depth) {
-            let m = round / depth;
-            for lane in 0..STATE_LANES {
-                for w in 0..BLOCK_WORDS {
-                    for z in 0..64 {
-                        rows[z] = state[64 * lane + z][w];
-                    }
-                    transpose64(&mut rows);
-                    out[(STATE_LANES * m + lane) * BLOCK + 64 * w..][..64].copy_from_slice(&rows);
-                }
-            }
+        if round.is_multiple_of(depth) && round < ROUNDS {
+            commit(round / depth, &state);
         }
     }
-    out
+    (lanes, rounds)
 }
 
 /// Run every instance of `inputs`, padding the batch with all-zero inputs, and write the committed states into
 /// `states`, the first `slots * n` words of the committed block: lane `l` of the state after `depth * m` rounds, for
 /// `m` below the segment count, is slot `25 * m + l`, one word per instance. The slots past them are the caller's: in
-/// the VM other columns ride them (`lean_vm_core::cpu::keccak_value`). The blocks after the last input are run once,
+/// the VM other columns ride them (`verifier::layout::keccak_column`). The blocks after the last input are run once,
 /// as the padding block.
 pub fn commit_states(shape: Shape, inputs: &[[u64; STATE_LANES]], states: &mut [F64]) {
     let n = shape.n();
@@ -197,7 +202,7 @@ pub fn commit_states(shape: Shape, inputs: &[[u64; STATE_LANES]], states: &mut [
         shape.slots() * n,
         "the committed states are the wrong size"
     );
-    let block_lanes = |inputs: &[[u64; STATE_LANES]]| run_block(shape.depth, inputs, false);
+    let block_lanes = |inputs: &[[u64; STATE_LANES]]| run_block(shape.depth, inputs, false).0;
     let lanes = parallel::map_collect(inputs.len().div_ceil(BLOCK), |g| {
         block_lanes(&inputs[g * BLOCK..((g + 1) * BLOCK).min(inputs.len())])
     });
@@ -213,13 +218,6 @@ pub fn commit_states(shape: Shape, inputs: &[[u64; STATE_LANES]], states: &mut [
 }
 
 impl Witness {
-    /// [`commit_states`] over the first `slots * n` words of `committed`, then the witness rebuilt from them.
-    pub fn generate(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &mut [F64]) -> Self {
-        let states = &mut committed[..shape.slots() * shape.n()];
-        commit_states(shape, inputs, states);
-        Self::from_committed(shape, inputs.len(), states)
-    }
-
     /// The witness of the first `instances` instances, rebuilt from their committed inputs.
     ///
     /// - `committed` is laid out as [`commit_states`] writes it.
@@ -239,7 +237,7 @@ impl Witness {
             } else {
                 Vec::new()
             };
-            run_block(shape.depth, &inputs, true)
+            run_block(shape.depth, &inputs, true).1
         });
         Self { shape, blocks, written }
     }
@@ -260,12 +258,12 @@ impl Witness {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     #[test]
     fn transpose_swaps_rows_and_columns() {
-        let mut rng = Rng::new(8);
-        let a: [u64; 64] = std::array::from_fn(|_| rng.next_u64());
+        let mut rng = StdRng::seed_from_u64(8);
+        let a: [u64; 64] = rng.random();
         let mut t = a;
         transpose64(&mut t);
         for r in 0..64 {
@@ -277,12 +275,12 @@ mod tests {
 
     #[test]
     fn committed_states_follow_the_permutation() {
-        let mut rng = Rng::new(9);
-        let inputs: Vec<[u64; STATE_LANES]> = (0..1100).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
+        let mut rng = StdRng::seed_from_u64(9);
+        let inputs: Vec<[u64; STATE_LANES]> = (0..1100).map(|_| rng.random()).collect();
         let shape = Shape::new(inputs.len(), 8);
-        let mut committed = vec![F64(0); 1 << shape.stack_log()];
-        Witness::generate(shape, &inputs, &mut committed);
         let n = shape.n();
+        let mut committed = vec![F64(0); shape.slots() * n];
+        commit_states(shape, &inputs, &mut committed);
         for x in (0..n).step_by(37) {
             let state = inputs.get(x).copied().unwrap_or([0; STATE_LANES]);
             for lane in 0..STATE_LANES {

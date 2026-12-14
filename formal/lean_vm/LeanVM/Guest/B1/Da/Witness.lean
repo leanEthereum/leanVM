@@ -10,14 +10,14 @@
 module
 
 public import LeanVM.Guest.B1.Da.VerifyMath
-public import LeanVM.Guest.B1.Da.PaddingComplete
-public import LeanVM.Protocol.KeccakHash
 import LeanVM.ToMathlib.Finset
+import Mathlib.Data.List.GetD
 
 /-!
 # A witness, cell by cell
 
-`wSyms w i j`: cell `j` of codeword `i` (`LeanDa.listCell`), padded outside the matrix; `wLog w`:
+`wSyms w i j`: cell `j` of codeword `i` (`LeanDa.listCell`) as words (`LeanDa.Symbol.toE`), padded
+outside the matrix, every limb `2` zero (`wSyms_top`); `wLog w`:
 the padded count's log. `witness_eq`: the witness is `⟨daRows r (wSyms w)⟩`; `wDot`: each row is
 orthogonal to the dual codeword of `z`, cell by cell; `opens_eq`: the root it opens is
 `daRoot r (wLog w) (wSyms w)`.
@@ -30,9 +30,20 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- A witness's cells: cell `j` of codeword `i`, padded outside the matrix. -/
+/-- A witness's cells: cell `j` of codeword `i`, its symbols as words, padded outside the matrix. -/
 def wSyms (w : LeanVM.Da.MatrixWitness) (i j : ℕ) : List E :=
-  if i < w.rows.length ∧ j < 128 then LeanDa.listCell (w.rows.getD i []) j else List.replicate 128 0
+  if i < w.rows.length ∧ j < 128 then (LeanDa.listCell (w.rows.getD i []) j).map LeanDa.Symbol.toE
+  else List.replicate 128 0
+
+/-- **A witness's cells have zero limbs `2`.** -/
+theorem wSyms_top (w : LeanVM.Da.MatrixWitness) (i j : ℕ) : ∀ c ∈ wSyms w i j, c.limb 2 = 0 := by
+  intro c hc
+  unfold wSyms at hc
+  split at hc
+  · obtain ⟨s, -, rfl⟩ := List.mem_map.mp hc
+    rfl
+  · rw [List.eq_of_mem_replicate hc]
+    exact limb_zero 2
 
 /-- The padded count's log: every matrix has `LeanDa.maxRows` rows. -/
 def wLog (_w : LeanVM.Da.MatrixWitness) : ℕ := LeanDa.logMaxRows
@@ -58,13 +69,13 @@ theorem wSyms_length (w : LeanVM.Da.MatrixWitness)
   split
   · rename_i h
     have hl := hrow (w.rows.getD i []) (by rw [List.getD_eq_getElem _ _ h.1]; exact List.getElem_mem _)
-    rw [LeanDa.listCell, LeanDa.cellSymbols, List.length_take, List.length_drop, hl]
+    rw [List.length_map, LeanDa.listCell, LeanDa.cellSymbols, List.length_take, List.length_drop, hl]
     simp only [LeanDa.logM]
     omega
   · rw [List.length_replicate]
 
 /-- **A witness is its cells.** -/
-theorem witness_eq {w : LeanVM.Da.MatrixWitness} {root : Digest} {z : E} (hw : w.Opens root z) :
+theorem witness_eq {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw : w.Opens root z) :
     w = ⟨daRows w.rows.length (wSyms w)⟩ := by
   obtain ⟨-, -, hrow, -, -⟩ := hw
   obtain ⟨rows⟩ := w
@@ -74,23 +85,18 @@ theorem witness_eq {w : LeanVM.Da.MatrixWitness} {root : Digest} {z : E} (hw : w
   simp only [daRows, List.getElem_map, List.getElem_range]
   have hl := hrow _ (List.getElem_mem h1)
   simp only [LeanDa.logM] at hl
-  refine (flatMap_blocks rows[i] 0 (by rw [hl]; norm_num) _ (wSyms_length ⟨rows⟩ hrow i)
-    fun j hj => ?_).symm
+  rw [flatMap_blocks (rows[i].map LeanDa.Symbol.toE) 0 (by rw [List.length_map, hl]) _
+    (wSyms_length ⟨rows⟩ hrow i) fun j hj => ?_, List.map_map]
+  · exact (List.map_id _).symm.trans (List.map_congr_left fun s _ ↦ rfl)
   simp only [wSyms, h1, hj, and_self, ite_true, LeanDa.listCell, LeanDa.cellSymbols,
-    List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, Option.getD_some, mul_comm j 128]
+    List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, Option.getD_some, mul_comm j 128,
+    List.map_take, List.map_drop]
 
-theorem toBytes_inj {d d' : Digest}
-    (h : LeanVM.Protocol.Digest.toBytes d = LeanVM.Protocol.Digest.toBytes d') : d = d' := by
-  apply LeanVM.Protocol.KeccakHash.digestBytes_injective
-  have := congrArg (fun x : Common.DigestBytes => x.toList) h
-  simpa [LeanVM.Protocol.Digest.toBytes] using this
-
-theorem wSyms_len {w : LeanVM.Da.MatrixWitness} {root : Digest} {z : E} (hw : w.Opens root z)
+theorem wSyms_len {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw : w.Opens root z)
     (i j : ℕ) : (wSyms w i j).length = 128 := wSyms_length w hw.2.2.1 i j
 
-set_option maxRecDepth 20000 in
 /-- **A witness's rows are orthogonal to the dual codeword**, cell by cell. -/
-theorem wDot {w : LeanVM.Da.MatrixWitness} {root : Digest} {z : E} (hw : w.Opens root z) :
+theorem wDot {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw : w.Opens root z) :
     ∀ i < w.rows.length, ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
       dualAt z (128 * h + e) * (wSyms w i h).getD e 0 = 0 := by
   intro i hi
@@ -100,12 +106,12 @@ theorem wDot {w : LeanVM.Da.MatrixWitness} {root : Digest} {z : E} (hw : w.Opens
   have hrow := hw'.2.2.2.2 ((daRows w.rows.length (wSyms w))[i]'(by rw [hlen]; exact hi))
     (List.getElem_mem _)
   have he : (daRows w.rows.length (wSyms w))[i]'(by rw [hlen]; exact hi) =
-      (List.range 128).flatMap (wSyms w i) := by simp [daRows]
-  have hfun : ∀ b : Fin (2 ^ 14), LeanDa.dualCodewordAt z b *
-      ((List.range 128).flatMap (wSyms w i)).getD b 0 =
-      dualAt z b * ((List.range 128).flatMap (wSyms w i)).getD b 0 := fun b => by
-    rw [dualAt_eq]
-  rw [he, LeanDa.innerProduct, Finset.sum_congr rfl fun b _ => hfun b,
+      ((List.range 128).flatMap (wSyms w i)).map symbolOf := by simp [daRows]
+  have hrt : ∀ c ∈ (List.range 128).flatMap (wSyms w i), c.limb 2 = 0 := fun c hc => by
+    obtain ⟨h, -, hc⟩ := List.mem_flatMap.mp hc
+    exact wSyms_top w i h c hc
+  have hfun := dual_mul_rowE z hrt
+  rw [he, LeanDa.innerProduct_eq_sum, Finset.sum_congr rfl fun b _ => hfun b,
     Fin.sum_univ_eq_sum_range (fun b => dualAt z b *
       ((List.range 128).flatMap (wSyms w i)).getD b 0) (2 ^ 14),
     show 2 ^ 14 = 128 * 128 by norm_num, Finset.sum_range_mul 128 128] at hrow
@@ -115,11 +121,11 @@ theorem wDot {w : LeanVM.Da.MatrixWitness} {root : Digest} {z : E} (hw : w.Opens
   rw [flatMap_getD (wSyms w i) 128 (wSyms_len hw i) 0 128 j e hj' he']
 
 /-- **The root a witness opens** is the tree `da_verify` builds over its cells. -/
-theorem opens_eq {w : LeanVM.Da.MatrixWitness} {root : Digest} {z : E} (hw : w.Opens root z) :
+theorem opens_eq {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw : w.Opens root z) :
     root = daRoot w.rows.length (wLog w) (wSyms w) := by
-  have ho := opens_of (z := z) hw.1 hw.2.1 rfl (wSyms_len hw) (wDot hw)
+  have ho := opens_of (z := z) hw.1 hw.2.1 rfl (wSyms_len hw) (fun i _ h _ ↦ wSyms_top w i h) (wDot hw)
   rw [← witness_eq hw] at ho
-  exact toBytes_inj (hw.2.2.2.1.symm.trans ho.2.2.2.1)
+  exact hw.2.2.2.1.symm.trans ho.2.2.2.1
 
 end
 end LeanVM.Guest.B1.Da

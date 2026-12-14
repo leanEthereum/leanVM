@@ -18,7 +18,7 @@ def guestProve.fast {m : Type → Type} [Monad m] (π : KeccakState → m Keccak
     (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) (ρ fuel : ℕ) :
     m (Option Proof) :=
   match guestExecution guest s w with
-  | .ok t => prove π guest (PublicInput.ofDigest (statementDigest (deployedSeed guest) s)) t ρ fuel
+  | .ok t => prove π guest (PublicInput.ofDigest (statementDigest (deployedIv guest) s)) t ρ fuel
   | .error _ => pure none
 
 @[csimp] theorem guestProve.fast_eq : @guestProve = @guestProve.fast := rfl

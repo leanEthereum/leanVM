@@ -8,7 +8,10 @@
 
 module
 
-public import LeanVM.Guest.CoreLemmas
+import LeanVM.Guest.CoreLemmas
+public import LeanVM.Guest.Core
+import LeanVM.Semantics.Lemmas
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Call trees
@@ -48,14 +51,14 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 inductive Tree where
   /-- A function run on a frame: the valuation of its values, the sizes of the `HeapBuf`s it
   allocates in order, and its callees in call order. -/
-  | node (f : String) (σ : Val) (bufs : List ℕ) (kids : List Tree)
+  | node (f : FnId) (σ : Val) (bufs : List ℕ) (kids : List Tree)
   /-- The frame of a `callIf` not taken: set up, not entered. -/
-  | phantom (f : String) (σ : Val)
+  | phantom (f : FnId) (σ : Val)
 
 namespace Tree
 
 /-- The function of a call instance. -/
-def name : Tree → String
+def name : Tree → FnId
   | node f .. => f
   | phantom f _ => f
 
@@ -85,9 +88,9 @@ inductive Ev where
   /-- A branch or call condition, which must be in `K`. -/
   | inK (c : V)
   /-- A call, entered. -/
-  | call (f : String) (args rets : List V)
+  | call (f : FnId) (args rets : List V)
   /-- A `callIf` not taken: the frame set up. -/
-  | skip (f : String) (args : List V)
+  | skip (f : FnId) (args : List V)
 
 /-- How a block ends: falling through or returning, after its events; `stuck` when a selector
 matches no arm. -/
@@ -108,12 +111,22 @@ def Out.seq : Out → Out → Out
   | .ret es vs, _ => .ret es vs
   | .stuck, _ => .stuck
 
+/-- A sequence that falls through is two that do. -/
+theorem Out.seq_eq_fall {o k : Out} {es : List Ev} (h : o.seq k = .fall es) :
+    ∃ e1 e2, o = .fall e1 ∧ k = .fall e2 ∧ es = e1 ++ e2 := by
+  cases o with
+  | fall e1 =>
+    cases k with
+    | fall e2 => simp only [Out.seq, Out.pre, Out.fall.injEq] at h; exact ⟨e1, e2, rfl, rfl, h.symm⟩
+    | _ => simp [Out.seq, Out.pre] at h
+  | _ => simp [Out.seq] at h
+
 section
 
 open Classical
 
 /-- The fused dispatch: the call of the first callee `j` with `x = g^j`. -/
-noncomputable def pick (σ : Val) (x : V) (args rets : List V) : ℕ → List String → Out
+noncomputable def pick (σ : Val) (x : V) (args rets : List V) : ℕ → List FnId → Out
   | _, [] => .stuck
   | j, f :: fs => if σ x = ofK (addressOfIndex j) then .fall [.call f args rets] else pick σ x args rets (j + 1) fs
 
@@ -144,7 +157,7 @@ end
 /-- A frame a call event sets up: the callee, its argument and return values, and whether it
 is entered. -/
 structure Call where
-  f : String
+  f : FnId
   args : List V
   rets : List V
   taken : Bool
@@ -214,7 +227,7 @@ theorem Out.sat_pre {es : List Ev} {next : Prop} {kret : List E → Prop} :
   | .stuck => by simp [Out.pre, Out.Sat]
 
 theorem pick_sat {x : V} {args rets : List V} {next : Prop} {kret : List E → Prop} :
-    ∀ (fs : List String) (j : ℕ), (pick σ x args rets j fs).Sat C rd σ next kret →
+    ∀ (fs : List FnId) (j : ℕ), (pick σ x args rets j fs).Sat C rd σ next kret →
       (∃ (i : ℕ) (h : i < fs.length), σ x = ofK (addressOfIndex (j + i)) ∧
         C fs[i] (args.map σ) (rets.map σ)) ∧ next
   | [], _, h => h.elim
@@ -282,7 +295,7 @@ theorem holdsArms_of_walk (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ) {nex
       · exact Or.inr (holdsArms_of_walk x as (j + 1) h)
 end
 
-theorem mem_calls_of_call {es : List Ev} {f : String} {args rets : List V}
+theorem mem_calls_of_call {es : List Ev} {f : FnId} {args rets : List V}
     (h : Ev.call f args rets ∈ es) : (⟨f, args, rets, true⟩ : Call) ∈ calls es :=
   List.mem_filterMap.mpr ⟨_, h, rfl⟩
 
@@ -418,7 +431,7 @@ theorem mem_evEqns {es : List Ev} {a : Atom} (ha : Ev.atom a ∈ es) {q : K × E
     (hq : q ∈ atomEqns σ a) : q ∈ evEqns σ es :=
   List.mem_flatMap.mpr ⟨_, ha, hq⟩
 
-theorem eqns_node {f : String} {bufs : List ℕ} {kids : List Tree} {fn : Fn} {es : List Ev}
+theorem eqns_node {f : FnId} {bufs : List ℕ} {kids : List Tree} {fn : Fn} {es : List Ev}
     {vs : List V} (hf : P.find? f = some fn) (hw : walk σ fn.body = .ret es vs) :
     (Tree.node f σ bufs kids).eqns P = evEqns σ es ++ Tree.eqnsKids P kids := by
   have : (Tree.node f σ bufs kids).events P = es := by

@@ -9,8 +9,11 @@
 module
 
 public import LeanVM.Guest.Core
-public import Statement.Fast.Keccak
+import Statement.Fast.Keccak
 public import Std.Data.HashMap
+public import LeanVM.Guest.Word
+public import Common.KBits
+public import LeanVM.Guest.Value.KeccakLayout
 
 /-!
 # The core IR interpreter
@@ -19,8 +22,8 @@ public import Std.Data.HashMap
 is the witness generation of `lean_vm_core::cpu::execute` on the core IR: an atom whose inputs are
 known computes its output, and one whose output is known back-solves its single unknown input
 (`a / b` as `mul a q b`, the range check's complement, `a + b` with the sum known), and a
-`KECCAK` computes Keccak-f[1600] of its input cells (`Statement/Fast/Keccak`'s `@[csimp]`
-lemmas make it fast); a word read
+`KECCAK` computes Keccak-f[1600] of the input its read cells form
+(`Statement/Fast/Keccak`'s `@[csimp]` lemmas make it fast) and writes its output cells; a word read
 through a pointer and the memory cell it names are unified, so a load before the store sees the
 stored word. A second write of a value or a cell is the write-once check.
 
@@ -136,7 +139,7 @@ def setV (fr : Nat) (v : V) (x : E) : IM Unit := assign (.val fr v) x
 
 /-- A word in `K`, required. -/
 def needK (x : E) (what : String) : IM K := do
-  if x.limb 1 = 0 then return x.limb 0 else throw s!"{what} is not in K"
+  if x.limb 1 = 0 ∧ x.limb 2 = 0 then return x.limb 0 else throw s!"{what} is not in K"
 
 /-- The memory node of `p·g^off`. -/
 def memAt (p : E) (off : Nat) : IM Node := do
@@ -211,7 +214,7 @@ def execHint (fr : Nat) : Hint → IM Unit
   | .limbs value dest => do
       let x ← needV fr value
       ((List.range dest.length).zip dest).forM fun (j, v) =>
-        setV fr v (ofK (x.limb ⟨j % 2, Nat.mod_lt _ (by decide)⟩))
+        setV fr v (ofK (x.limb ⟨j % 3, Nat.mod_lt _ (by decide)⟩))
   | .log2Ceil bits nbits floor dst => do
       let nodes ← destNodes fr bits
       let mut word := 0
@@ -266,12 +269,25 @@ def execAtom (fr : Nat) : Atom → IM Unit
   | .assertInK a b => do
       discard <| needK (← needV fr a) "an assert_in_k operand"
       discard <| needK (← needV fr b) "an assert_in_k operand"
-  | .keccak ins outs inOdd outOdd => do
-      if ins.length != 13 || !(outs.length == 1 || outs.length == 2 || outs.length == 13) then
-        throw "a KECCAK atom not of thirteen cells read and one, two or thirteen written"
-      let xs ← ins.mapM (needV fr)
-      let out := keccakF1600 (stateOfCells (fun c => xs.getD c.val 0) inOdd)
-      ((List.finRange 13).zip outs).forM fun (c, v) => setV fr v (cellsOfState out outOdd c)
+  | .keccak ins outs flags => do
+      if ins.length != 17 || outs.length != keccakOutCount flags then
+        throw "a KECCAK atom not of seventeen read cells and its output run"
+      let xs ← (List.finRange 17).mapM fun c ↦ needV fr (ins.getD c.val default)
+      let cells (c : Fin 17) : E := xs.getD c.val 0
+      let some input := keccakInput flags cells
+        | throw "a KECCAK cell holds bits its flags pin otherwise"
+      let out := keccakF1600 input
+      match flags.place with
+      | some c => do
+          let a ← getV fr (outs.getD 0 default)
+          let b ← getV fr (outs.getD 1 default)
+          let (a', b') := Value.Keccak.placedMerge c (a.getD 0) (b.getD 0) (outputValue out)
+          setV fr (outs.getD 0 default) a'
+          setV fr (outs.getD 1 default) b'
+      | none =>
+          (List.finRange 13).forM fun c ↦
+            if c.val < flags.written then setV fr (outs.getD c.val default) (cellsOfState out flags.outOdd c)
+            else pure ()
   | .frameAddr p run => do
       let p' ← alloc run.length
       setV fr p p'
@@ -285,18 +301,18 @@ def armOf (x : E) (n : Nat) : Option Nat :=
 
 mutual
 /-- Run a function on its argument words: its return words. -/
-def execFn : Nat → String → List E → IM (List E)
+def execFn : Nat → FnId → List E → IM (List E)
   | 0, _, _ => throw "interpreter fuel exhausted"
   | fuel + 1, f, args => do
-      let some fn := (← read).program.find? f | throw s!"no function `{f}`"
-      if fn.params.length != args.length then throw s!"`{f}` takes {fn.params.length} words"
+      let some fn := (← read).program.find? f | throw s!"no function #{f}"
+      if fn.params.length != args.length then throw s!"#{f} takes {fn.params.length} words"
       let st ← get
       let fr := st.nextFrame
       set { st with nextFrame := fr + 1 }
       (fn.params.zip args).forM fun (v, x) => setV fr v x
       match ← execStmts fuel fr fn.body with
       | some rs => return rs
-      | none => throw s!"`{f}` falls off its end"
+      | none => throw s!"#{f} falls off its end"
 
 /-- Run a block: the return words if it returns. -/
 def execStmts : Nat → Nat → List Stmt → IM (Option (List E))
@@ -322,7 +338,7 @@ def execStmt : Nat → Nat → Stmt → IM (Option (List E))
           execStmts fuel fr arms[j]!
       | .call f args rets => do
           let rs ← execFn fuel f (← args.mapM (needV fr))
-          if rs.length != rets.length then throw s!"`{f}` returns {rs.length} words for {rets.length}"
+          if rs.length != rets.length then throw s!"#{f} returns {rs.length} words for {rets.length}"
           (rets.zip rs).forM fun (v, x) => setV fr v x
           return none
       | .callIf c f args => do
@@ -333,7 +349,7 @@ def execStmt : Nat → Nat → Stmt → IM (Option (List E))
       | .dispatch x fs args rets => do
           let some j := armOf (← needV fr x) fs.length | throw "a dispatch selector out of range"
           let rs ← execFn fuel fs[j]! (← args.mapM (needV fr))
-          if rs.length != rets.length then throw s!"`{fs[j]!}` returns {rs.length} words"
+          if rs.length != rets.length then throw s!"#{fs[j]!} returns {rs.length} words"
           (rets.zip rs).forM fun (v, x) => setV fr v x
           return none
       | .ret vs => return some (← vs.mapM (needV fr))
@@ -384,16 +400,16 @@ def dlogWith (t : DlogTables) (a : K) : Option Nat := Id.run do
   return if gpowK n == a then some n else none
 
 /-- Evaluate `f` on `args`: its return words and the final state. -/
-def run (cfg : Cfg) (f : String) (args : List E) (fuel : Nat := 1000000000) :
+def run (cfg : Cfg) (f : FnId) (args : List E) (fuel : Nat := 1000000000) :
     Except String (List E × IState) :=
   (execFn fuel f args cfg).run { streams := cfg.streams, heapTop := cfg.heapStart }
 
 /-! ## Printing -/
 
-/-- A word: its low limb in decimal when the other is zero, else its two limbs. -/
+/-- A word: its low limb in decimal when the others are zero, else its three limbs. -/
 def showE (x : E) : String :=
-  let (c0, c1) := limbsOf x
-  if c1 = 0 then s!"{c0}" else s!"({c0}, {c1})"
+  let (c0, c1, c2) := limbsOf x
+  if c1 = 0 && c2 = 0 then s!"{c0}" else s!"({c0}, {c1}, {c2})"
 
 /-- A position step. -/
 def showSeg : Seg → String
@@ -428,9 +444,8 @@ def showAtom : Atom → String
   | .assertNe x inv p => s!"assert {showV x} != 0 by {showV inv}, {showV p}"
   | .rangeCheck x y t1 t2 k => s!"assert log {showV x} < log g*{showV k} by {showVs [y, t1, t2]}"
   | .assertInK a b => s!"assert_in_k {showV a}, {showV b}"
-  | .keccak ins outs inOdd outOdd =>
-      let layout := fun (odd : Bool) => if odd then "odd" else "even"
-      s!"[{showVs outs}] {layout outOdd} = keccak_f([{showVs ins}] {layout inOdd})"
+  | .keccak ins outs _ =>
+      s!"[{showVs outs}] = keccak_f([{showVs ins}])"
   | .frameAddr p run => s!"{showV p} = addr [{showVs run}]"
   | .touch t p => s!"{showV t} = mem[{showV p}] (touch)"
   | .hint h => match h with
@@ -453,10 +468,10 @@ def showStmt (ind : String) : Stmt → List String
   | .ite c z n => [s!"{ind}if {showV c} == 0:"] ++ showStmts (ind ++ "  ") z ++ [s!"{ind}else:"] ++
       showStmts (ind ++ "  ") n
   | .match_ x arms => [s!"{ind}match log {showV x}:"] ++ showArms ind 0 arms
-  | .call f args rets => [s!"{ind}[{showVs rets}] = {f}({showVs args})"]
-  | .callIf c f args => [s!"{ind}if {showV c} != 0: {f}({showVs args})"]
+  | .call f args rets => [s!"{ind}[{showVs rets}] = #{f}({showVs args})"]
+  | .callIf c f args => [s!"{ind}if {showV c} != 0: #{f}({showVs args})"]
   | .dispatch x fs args rets =>
-      [s!"{ind}[{showVs rets}] = match log {showV x}: {String.intercalate " | " fs}({showVs args})"]
+      [s!"{ind}[{showVs rets}] = match log {showV x}: {String.intercalate " | " (fs.map (s!"#{·}"))}({showVs args})"]
   | .ret vs => [if vs.isEmpty then s!"{ind}return" else s!"{ind}return {showVs vs}"]
 
 /-- A block. -/
@@ -472,7 +487,7 @@ end
 
 /-- A core function, one line per statement. -/
 def showFn (f : Fn) : String :=
-  String.intercalate "\n" ([s!"def {f.name}({showVs f.params}):"] ++ showStmts "  " f.body)
+  String.intercalate "\n" ([s!"def #{f.id}({showVs f.params}):"] ++ showStmts "  " f.body)
 
 end
 end LeanVM.Guest.Interp

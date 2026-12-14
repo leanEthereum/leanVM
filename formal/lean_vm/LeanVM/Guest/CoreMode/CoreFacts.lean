@@ -6,12 +6,19 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreSlot
+import LeanVM.Guest.CoreMode.CoreSlot
 public import LeanVM.Guest.CoreMode.CorePtr
 public import LeanVM.Guest.CoreMode.CoreLink
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.WalkS
-public import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.CoreMode.HeapCSound
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.Bridge.Track
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # The heap facts and the body's values
@@ -73,6 +80,31 @@ theorem has_hasP {t : Exec.Trie Unit} {i : ℕ} : has t i = hasP t i := by
 
 /-! ## The checks' conjuncts, by name -/
 
+/-- **`presIn` is its test at every precondition.** -/
+theorem presIn_all {G : Mode.Sig} {na : ℕ} {cs : List CCell} {alt : Mode.Mono → Bool} :
+    ∀ (cur : List CCell) (ms : List Mode.Mono), (∀ c ∈ cur, c ∈ cs) → presIn G na cs alt cur ms = true →
+      ms.all (fun m ↦ (monoS G na true m && match monoC m with
+        | some c => cellIn c cs
+        | none => false) || alt m) = true
+  | _, [], _, _ => rfl
+  | cur, m :: ms, hc, h => by
+    simp only [List.all_cons, Bool.and_eq_true]
+    rcases hm : monoC m with _ | c
+    · simp only [presIn, hm, Bool.and_eq_true] at h
+      exact ⟨by simp [h.1], presIn_all cur ms hc h.2⟩
+    rcases cur with _ | ⟨c', cur'⟩
+    · simp only [presIn, hm, Bool.and_eq_true] at h
+      exact ⟨by simpa using h.1, presIn_all [] ms hc h.2⟩
+    simp only [presIn, hm] at h
+    cases hb : (monoS G na true m && c'.beq c)
+    · simp only [hb, Bool.cond_false, Bool.and_eq_true] at h
+      exact ⟨by simpa using h.1, presIn_all _ ms hc h.2⟩
+    · simp only [hb, Bool.cond_true] at h
+      simp only [Bool.and_eq_true] at hb
+      refine ⟨?_, presIn_all cur' ms (fun x hx ↦ hc x (List.mem_cons_of_mem _ hx)) h⟩
+      simp only [hb.1, Bool.true_and, Bool.or_eq_true]
+      exact Or.inl ((cellIn_eq _ _).symm ▸ List.any_eq_true.mpr ⟨c', hc c' List.mem_cons_self, hb.2⟩)
+
 /-- **`fitB`'s conjuncts**, by name. -/
 structure FitB (G : Mode.Sig) (h : HSig) (na nr : ℕ) : Prop where
   self : (match G.self with
@@ -109,7 +141,8 @@ structure FitB (G : Mode.Sig) (h : HSig) (na nr : ℕ) : Prop where
 theorem FitB.of_ok {G : Mode.Sig} {h : HSig} {na nr : ℕ} (hf : fitB G h na nr = true) : FitB G h na nr := by
   simp only [fitB, Bool.and_eq_true] at hf
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, ⟨h7, h8⟩⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩ := hf
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
+  refine ⟨h1, h2, h3, h4, h5, h6, h7, h8, ?_, h10, h11, h12, h13, h14⟩
+  simpa only [Bool.or_assoc] using presIn_all _ _ (fun _ h ↦ h) h9
 
 /-- **`sigOk`'s conjuncts**, by name. -/
 structure SigOkP (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (jt : Mode.Rng) : Prop where
@@ -128,18 +161,18 @@ structure SigOkP (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (jt : Mode.Rng) : Prop
   preR : Cf.H.sig.preR.all (fun q ↦ ((jt :: G.preR).any fun r ↦ (monoS G np false r.q && rngIs r q) ||
     (monoS G np false (rngM r) && rngXIs r q) || ((rngM r).bs.all (baseS Cf.gl (gpOf np Cf.H.sig.gw) np ·.1) &&
       rngLIs Cf.gl (gpOf np Cf.H.sig.gw) r q)) || runCov G np q ||
-    G.pre.any fun m ↦ m.bs.all (baseS Cf.gl (gpOf np Cf.H.sig.gw) np ·.1) && ptLIs Cf.gl (gpOf np Cf.H.sig.gw) m q) = true
+    (G.pre.any fun m ↦ m.bs.all (baseS Cf.gl (gpOf np Cf.H.sig.gw) np ·.1) && ptLIs Cf.gl (gpOf np Cf.H.sig.gw) m q) ||
+    Cf.xpre.contains q) = true
   post : G.post.all (fun m ↦ (monoR G np nr m && match monoC m with
     | some c => cellIn c Cf.posts
     | none => false) || postIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) m ||
     hpIn G np true Cf.H.sig.postP Cf.posts m || postNIn Cf.X Cf.fn.body G np Cf.H.sig m) = true
-  postR : (G.postR.all fun r ↦ (monoR G np nr r.q && ((Cf.H.sig.postR.any fun q ↦ rngIs r q) ||
+  postR : (G.postR.all fun r ↦ (monoR G np nr r.q && (((Cf.H.sig.postR ++ Cf.xpost).any fun q ↦ rngIs r q) ||
     match monoC r.q, runPts ⟨[], 0⟩ r with
     | some c, some l => l.all fun p ↦ cellIn ⟨c.bases, c.off + p.off⟩ Cf.posts
     | _, _ => false)) || postRIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) r ||
     (monoR G np nr (rngM r) && expI G Cf.H.res np (np + nr) r.lo && expI G Cf.H.res np (np + nr) r.hi &&
-      Cf.H.sig.postR.any (rngXIs r ·)) || postRB G Cf np r || postRNIn Cf.X Cf.fn.body G np Cf.H r) = true
-  ghosts : Nat.ble Cf.H.sig.ghosts (Cf.gl.length + Cf.H.sig.gw.length) = true
+      (Cf.H.sig.postR ++ Cf.xpost).any (rngXIs r ·)) || postRNIn Cf.X Cf.fn.body G np Cf.H r || postRB G Cf np r) = true
   gw : (Cf.H.sig.gw.all fun x ↦ Nat.blt x.2 Cf.H.sig.ghosts && match x.1.bases with
     | [(p, 1)] => Nat.blt p np
     | _ => false) = true
@@ -147,17 +180,17 @@ structure SigOkP (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (jt : Mode.Rng) : Prop
 theorem SigOkP.of_ok {G : Mode.Sig} {Cf : CFun} {np nr : ℕ} {jt : Mode.Rng} (h : sigOk G Cf np nr jt = true) :
     SigOkP G Cf np nr jt := by
   simp only [sigOk, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
 
 /-! ## The shape -/
 
-theorem retsN_len {σ : Val} {body : List Stmt} {n : ℕ} (hn : retsN n (stmtsOf body) = true)
+theorem retIs_len {σ : Val} {body : List Stmt} {n : ℕ} (hn : stmtsAll (retIs n) body = true)
     {es : List Ev} {vs : List V} (hw : walk σ body = .ret es vs) : vs.length = n := by
-  have h := List.all_eq_true.mp hn _ (Bridge.walk_retS body hw)
-  simpa using h
+  rw [stmtsAll_eq] at hn
+  simpa [retIs] using List.all_eq_true.mp hn _ (Bridge.walk_retS body hw)
 
-theorem calls_mid {a b : List Ev} {f : String} {args rets : List V} :
+theorem calls_mid {a b : List Ev} {f : FnId} {args rets : List V} :
     (calls (a ++ Ev.call f args rets :: b))[(calls a).length]? = some ⟨f, args, rets, true⟩ := by
   simp [calls, List.filterMap_append, Ev.call?]
 
@@ -238,26 +271,27 @@ theorem pow_of_ofK {a b : ℕ} (h : ofK ((g : K) ^ a) = ofK (g ^ b)) : (g : K) ^
 /-- A body without `frameAddr` atoms guarantees no frame run cell (`FAW`). -/
 theorem noFAW {body : List Stmt} (h : noFA body = true) {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ body = .ret es vs) {fas : List (ℕ × ℕ)} (x : K) : ¬ FAW σ fas es x := by
+  rw [noFA, stmtsAll_eq] at h
   rintro (⟨p, run, i, v, he, -⟩ | ⟨kp, i, run, -, he, -⟩) <;>
   · have hs := Bridge.walk_atomS body (by rw [hw]; exact he)
     have := List.all_eq_true.mp h _ hs
     simp at this
 
-theorem postOkW_of {sigOf : String → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev}
+theorem postOkW_of {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev}
     {vs : List V} (hn : ∀ x, ¬ FAW σ H.fas es x) (h : PostOkC sigOf H rd σ ws0 es vs) :
     PostOkW sigOf H rd σ ws0 es vs :=
   ⟨h.1.mono fun x hx ↦ hx.resolve_right (hn x), fun x hx ↦ (h.2.1 x hx).resolve_right (hn x),
     fun x hx ↦ (h.2.2.1 x hx).resolve_right (hn x), h.2.2.2.mono fun x hx ↦ hx.resolve_right (hn x)⟩
 
 /-- A call needs its callee's preconditions written, no word at a cell (`HCert.ders`) among its ghosts. -/
-theorem callReq_pre {sigOf : String → HSig} {H : HCert} {rd : Reader} {σ : Val} {W : K → Prop} {g : String}
+theorem callReq_pre {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {W : K → Prop} {g : FnId}
     {args : List V} (hd : H.ders = []) (h : CallReq sigOf H rd σ W g args) : CallPre sigOf H rd σ W g args :=
   h.2 fun k _ c hc ↦ by rw [hd] at hc; cases hc
 
 /-- What made a call event of a body the core route takes: a `call` statement, or a `callIf`
 returning nothing. -/
 theorem body_callS {body : List Stmt} (_hb : bodyCore body = true) {σ : Val} {es : List Ev} {vs : List V}
-    (hw : walk σ body = .ret es vs) {f : String} {a r : List V} (he : Ev.call f a r ∈ es) :
+    (hw : walk σ body = .ret es vs) {f : FnId} {a r : List V} (he : Ev.call f a r ∈ es) :
     Stmt.call f a r ∈ stmtsOf body ∨ (r = [] ∧ ∃ c, Stmt.callIf c f a ∈ stmtsOf body) ∨
       ∃ x fs, Stmt.dispatch x fs a r ∈ stmtsOf body ∧ f ∈ fs := by
   obtain ⟨t, ht, hc⟩ := Bridge.walk_callS body (by rw [hw]; exact he)
@@ -277,10 +311,11 @@ theorem body_callS {body : List Stmt} (_hb : bodyCore body = true) {σ : Val} {e
   | _ => simp [Bridge.CallS] at hc
 
 /-- A call of the body passes `callChk`. -/
-theorem callsB_chk {Cf : CFun} (hcb : callsB Cf = true) {f : String} {a r : List V}
+theorem callsB_chk {Cf : CFun} (hcb : callsB Cf = true) {f : FnId} {a r : List V}
     (hs : Stmt.call f a r ∈ stmtsOf Cf.fn.body ∨ (r = [] ∧ ∃ c, Stmt.callIf c f a ∈ stmtsOf Cf.fn.body) ∨
       ∃ x fs, Stmt.dispatch x fs a r ∈ stmtsOf Cf.fn.body ∧ f ∈ fs) :
     callChkM Cf f a = true := by
+  rw [callsB, stmtsAll_eq] at hcb
   rcases hs with hs | ⟨-, c, hs⟩ | ⟨x, fs, hs, hf⟩
   · exact List.all_eq_true.mp hcb _ hs
   · exact List.all_eq_true.mp hcb _ hs
@@ -292,15 +327,6 @@ theorem callsB_chk {Cf : CFun} (hcb : callsB Cf = true) {f : String} {a r : List
 (`faNeed`; written by the walk's facts at the returns, `faw_wrk`). -/
 def WrF (Cf : CFun) (rd : Reader) (σ : Val) (es : List Ev) (x : K) : Prop :=
   WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es x ∨ (faNeed Cf = true ∧ FAW σ Cf.H.fas es x)
-
-theorem heapOkC_params {pows : Exec.PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert}
-    (h : heapOkC pows sigOf f H = true) : f.params = (List.range f.params.length).map V.n := by
-  rw [List.range_eq_range']
-  rcases heapOkC_cases h with ⟨-, h⟩ | ⟨h, -⟩
-  · unfold heapOkC1 at h
-    simp only [Bool.and_eq_true] at h
-    exact paramsN_eq _ 0 h.1.1.1.1.1
-  · exact paramsN_eq _ 0 (splitOk_spec h).1
 
 /-- **The heap facts of an honest path**, each call's callee's returned words given: its parameters `V.n k`;
 every event's needs written before it; the promised cells and the signature's runs written by the end, at the
@@ -320,7 +346,7 @@ theorem heapK_sound {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
     SigOk (WrF Cf rd σ es) Cf.H.sig.postN Cf.H.sig.postRN (Cf.H.sig.nv.map (vw σ)) := by
   cases hk with
   | m1 hok hpo hstr0 hrm hpv hre =>
-    simp only [Bool.and_eq_true, List.isEmpty_iff] at hstr0
+    simp only [Bool.and_eq_true, List.isEmpty_iff, stmtsAll_eq] at hstr0
     obtain ⟨⟨⟨⟨⟨hstr, hpP⟩, hpPR⟩, hpQ⟩, hN1⟩, hN2⟩ := hstr0
     have hok' := hok
     unfold heapOk at hok'
@@ -334,7 +360,7 @@ theorem heapK_sound {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
     have hconv : ∀ es1 x, Written Cf.H σ es1 x → WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es1 x := by
       rintro es1 x (⟨c, hc, rfl⟩ | ⟨a, ha, hwa⟩)
       · exact Or.inl (Or.inl (Or.inl ⟨c, hc, addr_pre hpar' hpre hc _⟩))
-      · exact Or.inr ⟨.atom a, ha, hwa⟩
+      · exact Or.inr ⟨.atom a, ha, Or.inl hwa⟩
     refine ⟨hpar', fun es1 e es2 he ↦ ?_, fun c hc ↦ Or.inl ?_, fun r hr ↦ (by rw [hpostR] at hr; cases hr),
       fun k c hkc ↦ (by rw [hrm] at hkc; cases hkc), fun p hp' ↦ hconv _ _ (postOk_sound hp hpo hw hh p hp'),
       ⟨fun x hx ↦ (by
@@ -345,7 +371,7 @@ theorem heapK_sound {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
       fun i m him ↦ (by rw [hpv] at him; cases him), fun p hp' ↦ (by rw [hre] at hp'; cases hp'),
       by rw [hN1, hN2]; exact ⟨fun _ hc ↦ (by cases hc), fun _ hr ↦ (by cases hr)⟩⟩⟩
     · cases e with
-      | atom a => exact fun x hr ↦ hconv _ _ (hrw es1 a es2 x he hr)
+      | atom a => exact fun x hr ↦ .inl (hconv _ _ (hrw es1 a es2 x he hr))
       | call f args rets =>
         rcases body_callS hst hw (by rw [he]; exact List.mem_append_right _ List.mem_cons_self) with h | ⟨-, c, h⟩ | ⟨x, fs, h, -⟩ <;>
           simpa [isCall] using List.all_eq_true.mp hstr _ h
@@ -364,9 +390,9 @@ theorem heapK_sound {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
       rw [hv, ha]
       exact h1
   | c hok hterm hcb hpost hders =>
-    have hpar' := heapOkC_params hok
-    have hself : Cf.sigOf Cf.fn.name = Cf.H.sig := by simp [CFun.sigOf]
-    obtain ⟨hreads, hpo, hretm, hrv, hre⟩ := heapOkC_sound hp hok hself hw hh hM
+    have hpar' := hok.params
+    have hself : Cf.sigOf Cf.fn.id = Cf.H.sig := CFun.sigOf_self _
+    obtain ⟨hreads, hpo, hretm, hrv, hre⟩ := hok.sound_all hp hself hw hh hM
       (fun p hp ↦ (by rw [hterm] at hp; cases hp)) hR (derOk_nil hders rd σ) hG
     have hW : SigOk (WrF Cf rd σ es) Cf.H.sig.post Cf.H.sig.postR (Cf.fn.params.map σ ++ vs.map σ) ∧
         PtrOk (WrF Cf rd σ es) rd Cf.H.sig.postP Cf.H.sig.postPR (Cf.fn.params.map σ ++ vs.map σ) ∧
@@ -386,7 +412,7 @@ theorem heapK_sound {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
             refine ⟨⟨fun c hc ↦ by simp [h1] at hc, fun r hr ↦ by simp [h2] at hr⟩, fun x hx ↦ ?_,
               fun x ⟨p, hp', _⟩ ↦ by simp [h5] at hp', fun c hc ↦ by simp [h6] at hc, fun r hr ↦ by simp [h7] at hr⟩
             simp [PtrSigSet, h3, h4] at hx
-          · exact heapOkC_soundW hp hok hself hw hh hM (fun p hp ↦ (by rw [hterm] at hp; cases hp)) hR
+          · exact hok.soundW hp hself hw hh hM (fun p hp ↦ (by rw [hterm] at hp; cases hp)) hR
               (derOk_nil hders rd σ) hG (List.isEmpty_iff.mp h)
         exact ⟨hW.1.mono fun x hx ↦ Or.inl hx, fun x hx ↦ Or.inl (hW.2.1 x hx), fun x hx ↦ Or.inl (hW.2.2.1 x hx),
           hW.2.2.2.mono fun x hx ↦ Or.inl hx⟩
@@ -410,31 +436,32 @@ theorem heapK_reads {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
     have hM : ∀ e ∈ es, EvM Cf.sigOf rd σ e := fun e he ↦ by
       cases e with
       | call f args rets =>
-        simp only [Bool.and_eq_true] at hstr0
+        simp only [Bool.and_eq_true, stmtsAll_eq] at hstr0
         rcases body_callS hst hw he with h | ⟨-, c, h⟩ | ⟨x, fs, h, -⟩ <;>
           simpa [isCall] using List.all_eq_true.mp hstr0.1.1.1.1.1 _ h
       | _ => trivial
     exact fun es1 e es2 he _ ↦
       (heapK_sound (.m1 hok hpo hstr0 hrm hpv hre) hp hst hw hh hR hG hM).2.1 es1 e es2 he
   | c hok hterm hcb hpost hders =>
-    exact (heapOkC_soundP hp hok (by simp [CFun.sigOf]) hw hh
+    exact (hok.sound hp (CFun.sigOf_self _) hw hh
       (fun p hp ↦ (by rw [hterm] at hp; cases hp)) hR (derOk_nil hders rd σ) hG).1
 
 /-- A path through a call: the function's heap check is the one with calls. -/
 theorem callsB_of {Cf : CFun} (hk : HeapK Cf) (hst : bodyCore Cf.fn.body = true) {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ Cf.fn.body = .ret es vs) {f : String} {args rets : List V}
+    {vs : List V} (hw : walk σ Cf.fn.body = .ret es vs) {f : FnId} {args rets : List V}
     (he : Ev.call f args rets ∈ es) : callsB Cf = true := by
   cases hk with
   | m1 _ _ hstr0 _ _ _ =>
-    simp only [Bool.and_eq_true] at hstr0
+    simp only [Bool.and_eq_true, stmtsAll_eq] at hstr0
     rcases body_callS hst hw he with h | ⟨-, c, h⟩ | ⟨x, fs, h, -⟩ <;>
       simpa [isCall] using List.all_eq_true.mp hstr0.1.1.1.1.1 _ h
-  | c _ _ hcb _ _ => exact hcb
+  | c _ _ hcb _ => exact hcb
 
 theorem callsB_of' {Cf : CFun} (hk : HeapK Cf) : callsB Cf = true := by
   cases hk with
   | m1 _ _ hstr0 _ _ _ =>
-    simp only [Bool.and_eq_true] at hstr0
+    simp only [Bool.and_eq_true, stmtsAll_eq] at hstr0
+    rw [callsB, stmtsAll_eq]
     refine List.all_eq_true.mpr fun s hs ↦ ?_
     have := List.all_eq_true.mp hstr0.1.1.1.1.1 s hs
     cases s <;> simp_all [isCall]
@@ -442,17 +469,17 @@ theorem callsB_of' {Cf : CFun} (hk : HeapK Cf) : callsB Cf = true := by
 
 /-- A path through a call: no word at a cell among the heap certificate's ghosts. -/
 theorem ders_of {Cf : CFun} (hk : HeapK Cf) (hst : bodyCore Cf.fn.body = true) {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ Cf.fn.body = .ret es vs) {f : String} {args rets : List V}
+    {vs : List V} (hw : walk σ Cf.fn.body = .ret es vs) {f : FnId} {args rets : List V}
     (he : Ev.call f args rets ∈ es) : Cf.H.ders = [] := by
   cases hk with
   | m1 _ _ hstr0 _ _ _ =>
-    simp only [Bool.and_eq_true] at hstr0
+    simp only [Bool.and_eq_true, stmtsAll_eq] at hstr0
     rcases body_callS hst hw he with h | ⟨-, c, h⟩ | ⟨x, fs, h, -⟩ <;>
       simpa [isCall] using List.all_eq_true.mp hstr0.1.1.1.1.1 _ h
   | c _ _ _ _ hd => exact hd
 
 /-- **A call's callee runs' bounds have exponents** (`callsB`'s `idxPow`). -/
-theorem callsB_spec {Cf : CFun} (hcb : callsB Cf = true) {f : String} {args rets : List V}
+theorem callsB_spec {Cf : CFun} (hcb : callsB Cf = true) {f : FnId} {args rets : List V}
     (hs : Stmt.call f args rets ∈ stmtsOf Cf.fn.body ∨
       (rets = [] ∧ ∃ c, Stmt.callIf c f args ∈ stmtsOf Cf.fn.body) ∨
       ∃ x fs, Stmt.dispatch x fs args rets ∈ stmtsOf Cf.fn.body ∧ f ∈ fs) :
@@ -560,7 +587,7 @@ theorem wrk_rwF {f : Mode.Base × ℕ → Option (ℕ × ℕ)} (hf : ExpKeep f) 
     obtain ⟨x, hx, hlt, hw⟩ := h _ (List.mem_map.mpr ⟨j - a, List.mem_range.mpr (by omega), rfl⟩)
     refine ⟨x, ⟨?_, hlt⟩, hw⟩
     rw [← hx]
-    simp only [CCell.addr, CCell.val, addressOfIndex, pow_add, ofK_mul', show a + (j - a) = j by omega]
+    simp only [CCell.addr, CCell.val, addressOfIndex, pow_add, ofK_mul, show a + (j - a) = j by omega]
     ring_nf
   · cases hl
 
@@ -664,17 +691,6 @@ theorem rwN_exp {X : AlignCtx} {body : List Stmt} {np : ℕ} {s : St} {σ : Val}
   have hx := h _ (runSet_iff.mpr ⟨xlo, xhi, j, hylo, hyhi, h1, h2, rfl⟩)
   rw [val_eq, run_cell]
   exact names_wrk hx
-
-/-- A top-level statement other than a `ret` has no `ret` in it. -/
-theorem noRet_of_topOk {s : Stmt} (h : topOk s = true) (hr : ∀ vs, s ≠ .ret vs := by intro _ h; cases h) :
-    Core.Stmt.noRet s = true := by
-  cases s with
-  | ret vs => exact absurd rfl (hr vs)
-  | call => simp [Core.Stmt.noRet]
-  | dispatch => simp [Core.Stmt.noRet]
-  | _ =>
-    simp only [topOk, Bool.and_eq_true] at h
-    exact h.1
 
 /-- On a returning path of a body of the core route's shape, the first top-level `ret`'s values. -/
 theorem retVals_eq {σ : Val} : ∀ {body : List Stmt}, body.all topOk = true → ∀ {es : List Ev} {vs : List V},
@@ -988,13 +1004,12 @@ theorem idxPowC_rep {img : MemoryImage κ} {Cf : CFun} (hp : Cf.pows.Ok) (htop :
   | num n => simp [expArg] at h
   | mono c => simp [expArg] at h
 
-
 /-- **A callee's run bound at a call has an exponent** (`idxPowG`): `idxPowC`'s, or its ghost slot's, a parameter's word
 whose entry cell has an exponent (`ExpW`). -/
 theorem idxPowG_rep {img : MemoryImage κ} {Cf : CFun} (hp : Cf.pows.Ok) (htop : Cf.fn.body.all topOk = true)
     {fp : ℕ} {σ : Val} {rd : Reader} {es : List Ev} {vs : List V} (hw : walk σ Cf.fn.body = .ret es vs)
     (hh : ∀ e ∈ es, e.Holds rd σ) (hpar : ∀ k < Cf.fn.params.length, Rd img fp (2 + k) = some (σ (V.n k)))
-    (hx : ExpW img Cf.xc fp) (hres : ResF Cf.H σ) {f : String} {args : List V} {i : CIdx}
+    (hx : ExpW img Cf.xc fp) (hres : ResF Cf.H σ) {f : FnId} {args : List V} {i : CIdx}
     (h : idxPowG Cf f args i = true) : IdxEx (slotW (args.map σ ++ gargsW Cf.H σ f args)) i := by
   rcases Bool.or_eq_true_iff.mp h with h | h
   · exact idxPowC_rep hp htop hw hh hpar hx hres h

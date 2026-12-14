@@ -3,6 +3,7 @@
 # this tree's bindings/nim at tag bindings-vVERSION through the GitHub URL (redirected to a scratch
 # repository), its first build downloads the archive from NATIVE_DIR (the release's
 # lean-pq-native-TARGET.a files, from stage-release.sh), and it builds and runs the README example.
+# With LEAN_PQ_CONSUMER_OUT set, it also copies the consumer it runs to that path.
 set -eu
 
 if [ "$#" -ne 2 ]; then
@@ -71,5 +72,8 @@ test -s src/consumer.nim
 nimble --nimbleDir:"$project/nimbledir" -y build -d:release --mm:refc --threads:on -d:leanPqNativeUrl="$native_url"
 # The archive the first build downloaded into the installed package.
 ls -l "$project"/nimbledir/pkgs2/lean_pq-*/native/*/liblean_pq_native.a
+if [ -n "${LEAN_PQ_CONSUMER_OUT:-}" ]; then
+    if [ -f consumer.exe ]; then cp consumer.exe "$LEAN_PQ_CONSUMER_OUT"; else cp consumer "$LEAN_PQ_CONSUMER_OUT"; fi
+fi
 if [ -f consumer.exe ]; then ./consumer.exe; else ./consumer; fi
 echo "consumer built and ran against lean_pq v$version"

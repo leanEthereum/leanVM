@@ -71,16 +71,19 @@ fn visit(op: &mut LOp, f: &mut dyn FnMut(&mut Off, Role)) {
             b8,
             cap,
             c,
-            out_cells,
-            ..
+            x,
+            flags,
         } => {
-            for x in m {
-                f(x, Role::Use);
+            for o in m {
+                f(o, Role::Use);
             }
             f(tail, Role::Run(4));
             f(b8, Role::Use);
-            f(cap, Role::Run(4));
-            f(c, Role::OutRun(out_cells.cells() as u32));
+            f(cap, Role::Run(isa::CAP_CELLS as u32));
+            for slot in x {
+                f(slot, Role::Run(2));
+            }
+            f(c, Role::OutRun(flags.written() as u32));
         }
     }
 }
@@ -259,9 +262,13 @@ impl Refs {
     }
 }
 
-/// Every function but the ones whose frame layout an `addr()` fixes, then every frame's `KECCAK` blocks put in
-/// windows, then the jump tables' `KVal::At` targets moved with the instructions dropped and added.
+/// Every function but the ones whose frame layout an `addr()` fixes, which only store their loop tail's copies, then
+/// every frame's `KECCAK` blocks put in windows, then the jump tables' `KVal::At` targets moved with the instructions
+/// dropped and added.
 pub(crate) fn optimize(lowered: &mut [Lowered], tables: &mut JumpTables) {
+    for l in lowered.iter_mut().filter(|l| l.fixed) {
+        store_next_frame_copies(l, &vec![false; l.code.len()]);
+    }
     let mut at_targets: HashMap<String, Vec<u32>> = HashMap::new();
     for k in &tables.slots {
         if let KVal::At(n, i) = k {
@@ -397,6 +404,11 @@ fn drop_dead(l: &mut Lowered, dead: &[bool]) -> Option<Vec<u32>> {
             ins
         })
         .collect();
+    let paths = std::mem::take(&mut l.paths);
+    l.paths = (paths.into_iter().zip(dead))
+        .filter(|(_, d)| !**d)
+        .map(|(p, _)| p)
+        .collect();
     Some(remap)
 }
 
@@ -454,6 +466,7 @@ fn compose(first: Option<Vec<u32>>, then: Vec<u32>) -> Vec<u32> {
 enum Operand {
     Tail,
     Cap,
+    Slot(usize),
     Out,
 }
 
@@ -470,17 +483,15 @@ fn keccak_blocks(code: &[LInstr]) -> Vec<Block> {
     let mut blocks = Vec::new();
     for (at, ins) in code.iter().enumerate() {
         if let LOp::Keccak {
-            tail,
-            cap,
-            c,
-            out_cells,
-            ..
+            tail, cap, c, x, flags, ..
         } = ins.op
         {
             let all = [
                 (Operand::Tail, tail, 4),
-                (Operand::Cap, cap, 4),
-                (Operand::Out, c, out_cells.cells() as u32),
+                (Operand::Cap, cap, isa::CAP_CELLS as u32),
+                (Operand::Slot(0), x[0], 2),
+                (Operand::Slot(1), x[1], 2),
+                (Operand::Out, c, flags.written() as u32),
             ];
             blocks.extend((all.into_iter().filter(|&(.., n)| n > 1)).map(|(operand, x, n)| Block {
                 at,
@@ -563,16 +574,56 @@ impl Clusters {
     }
 }
 
-/// Each of `blocks` replaced by a fresh run past the frame, laid out in one window: an input copied there before its
-/// `KECCAK`, an output copied from there after it, by a `MUL` by a cell set to 1 just before. The old-to-new
-/// instruction index (an instruction to the first one inserted before it).
-fn copy_out(l: &mut Lowered, blocks: &[Block]) -> Vec<u32> {
+/// Whether no run executes both an instruction of arms `a` and one of arms `b`: they lie in two arms of one branch.
+fn exclusive(a: &[(u32, u32)], b: &[(u32, u32)]) -> bool {
+    (a.iter().zip(b).find(|(x, y)| x != y)).is_some_and(|(x, y)| x.0 == y.0)
+}
+
+/// Each cell holding the frame's own pointer, with the first instruction it holds it at: a loop frame's, which its
+/// caller writes, and each one the lowering materializes outside every branch (`FnLower::self_fp`).
+fn frame_pointers(l: &Lowered) -> Vec<(usize, Off)> {
+    let mut out = Vec::new();
+    if l.loop_frame {
+        out.push((0, l.keep - 1));
+    }
+    for i in 1..l.code.len() {
+        if let (
+            LOp::Deref {
+                o1: q,
+                o2: 0,
+                mode: DerefMode::Fp,
+                ..
+            },
+            LOp::Deref {
+                o1,
+                o2: 0,
+                o3,
+                mode: DerefMode::Cell,
+            },
+        ) = (&l.code[i - 1].op, &l.code[i].op)
+            && q == o1
+            && l.paths[i].is_empty()
+        {
+            out.push((i + 1, *o3));
+        }
+    }
+    out
+}
+
+/// Each of `blocks` replaced by a fresh run past the frame, laid out in one window, which sites in two arms of one
+/// branch share: one `DEREF` a cell through the frame's own pointer before the `KECCAK` binds the run to the cells,
+/// whichever is written first, the bytes a placed output keeps included. Where no cell holds the pointer by then, the
+/// function first writes one, as `FnLower::self_fp` does. The old-to-new instruction index (an instruction to the
+/// first one inserted before it), and the `DEREF`s inserted, whose offset is a cell's.
+fn copy_out(l: &mut Lowered, blocks: &[Block]) -> (Vec<u32>, Vec<usize>) {
     let fs = l.frame_size;
     let mut sites: Vec<usize> = blocks.iter().map(|b| b.at).collect();
     sites.sort_unstable();
     sites.dedup();
-    // Per site, in order, its cell of 1 and its blocks' runs, a run that would cross a window starting the next one.
+    let mut fps = frame_pointers(l);
+    let fp_at = |fps: &[(usize, Off)], at: usize| (fps.iter().rev()).find(|&&(from, _)| from <= at).map(|&(_, c)| c);
     let mut fresh = fs;
+    // A run that would cross a window starts the next one.
     let mut alloc = |n: u32| {
         if !fits(fresh, n) {
             fresh = fresh.next_multiple_of(KECCAK_WINDOW);
@@ -580,12 +631,27 @@ fn copy_out(l: &mut Lowered, blocks: &[Block]) -> Vec<u32> {
         fresh += n;
         fresh - n
     };
-    let cells: Vec<(Off, Vec<Off>)> = (sites.iter())
+    // The pointer cell and the cell holding the frame's pointer, written first.
+    let entry = (sites.iter().any(|&at| fp_at(&fps, at).is_none())).then(|| (alloc(1), alloc(1)));
+    if let Some((_, fp)) = entry {
+        fps.insert(0, (0, fp));
+    }
+    // Per site its blocks' runs; each set of runs with the sites using it.
+    let mut shared: Vec<(Vec<Off>, Vec<usize>)> = Vec::new();
+    let runs: Vec<Vec<Off>> = (sites.iter())
         .map(|&at| {
-            (
-                alloc(1),
-                blocks.iter().filter(|b| b.at == at).map(|b| alloc(b.n)).collect(),
-            )
+            let shape: Vec<u32> = (blocks.iter().filter(|b| b.at == at)).map(|b| b.n).collect();
+            let free = (shared.iter_mut()).find(|(_, users)| {
+                let first = blocks.iter().filter(|b| b.at == users[0]).map(|b| b.n);
+                first.eq(shape.iter().copied()) && users.iter().all(|&u| exclusive(&l.paths[u], &l.paths[at]))
+            });
+            if let Some((runs, users)) = free {
+                users.push(at);
+                return runs.clone();
+            }
+            let runs: Vec<Off> = shape.iter().map(|&n| alloc(n)).collect();
+            shared.push((runs.clone(), vec![at]));
+            runs
         })
         .collect();
     let extra = fresh - fs;
@@ -602,61 +668,65 @@ fn copy_out(l: &mut Lowered, blocks: &[Block]) -> Vec<u32> {
         visit(&mut ins.op, &mut |x, _| shift(x));
     }
     l.frame_size += extra;
-    let mut cells = cells.into_iter();
+    let mut runs = runs.into_iter();
     let code = std::mem::take(&mut l.code);
+    let paths = std::mem::take(&mut l.paths);
     let mut remap = Vec::with_capacity(code.len() + 1);
-    for (i, mut ins) in code.into_iter().enumerate() {
+    let mut derefs = Vec::new();
+    for (i, (mut ins, path)) in code.into_iter().zip(paths).enumerate() {
         remap.push(l.code.len() as u32);
-        let here: Vec<&Block> = blocks.iter().filter(|b| b.at == i).collect();
-        if here.is_empty() {
-            l.code.push(ins);
-            continue;
-        }
         let line = ins.line;
-        let emit = |code: &mut Vec<LInstr>, op: LOp, hints: Vec<Hint>| code.push(LInstr { op, line, hints });
-        let (one, runs) = cells.next().expect("a site's cells");
-        emit(
-            &mut l.code,
-            LOp::Set {
-                o: one,
-                k: KVal::Const(F128::ONE),
-            },
-            std::mem::take(&mut ins.hints),
-        );
-        let mut after = Vec::new();
-        for (b, t) in here.into_iter().zip(runs) {
-            let LOp::Keccak { tail, cap, c, .. } = &mut ins.op else {
-                unreachable!("a block of a KECCAK")
+        let emit = |l: &mut Lowered, op: LOp, hints: Vec<Hint>, path: Vec<(u32, u32)>| {
+            l.code.push(LInstr { op, line, hints });
+            l.paths.push(path);
+        };
+        if i == 0
+            && let Some((q, fp)) = entry
+        {
+            let hint = Hint::Resolved(RHint::CellAddress { ptr: q, cell: fp });
+            let store = LOp::Deref {
+                o1: q,
+                o2: 0,
+                o3: 0,
+                mode: DerefMode::Fp,
             };
-            *match b.operand {
-                Operand::Tail => tail,
-                Operand::Cap => cap,
-                Operand::Out => c,
-            } = t;
-            for k in 0..b.n {
-                if b.operand == Operand::Out {
-                    after.push(LOp::Copy {
-                        src: t + k,
-                        one,
-                        dst: b.x + k,
-                    });
-                } else {
-                    emit(
-                        &mut l.code,
-                        LOp::Copy {
-                            src: b.x + k,
-                            one,
-                            dst: t + k,
-                        },
-                        Vec::new(),
-                    );
+            emit(l, store, vec![hint], Vec::new());
+            let load = LOp::Deref {
+                o1: q,
+                o2: 0,
+                o3: fp,
+                mode: DerefMode::Cell,
+            };
+            emit(l, load, Vec::new(), Vec::new());
+        }
+        let here: Vec<&Block> = blocks.iter().filter(|b| b.at == i).collect();
+        if !here.is_empty() {
+            let fp = fp_at(&fps, i).expect("a frame pointer");
+            let mut hints = std::mem::take(&mut ins.hints);
+            for (b, t) in here.into_iter().zip(runs.next().expect("a site's runs")) {
+                let LOp::Keccak { tail, cap, c, x, .. } = &mut ins.op else {
+                    unreachable!("a block of a KECCAK")
+                };
+                *match b.operand {
+                    Operand::Tail => tail,
+                    Operand::Cap => cap,
+                    Operand::Slot(s) => &mut x[s],
+                    Operand::Out => c,
+                } = t;
+                for k in 0..b.n {
+                    derefs.push(l.code.len());
+                    let op = LOp::Deref {
+                        o1: fp,
+                        o2: b.x + k,
+                        o3: t + k,
+                        mode: DerefMode::Cell,
+                    };
+                    emit(l, op, std::mem::take(&mut hints), path.clone());
                 }
             }
         }
         l.code.push(ins);
-        for op in after {
-            emit(&mut l.code, op, Vec::new());
-        }
+        l.paths.push(path);
     }
     remap.push(l.code.len() as u32);
     for ins in &mut l.code {
@@ -664,18 +734,20 @@ fn copy_out(l: &mut Lowered, blocks: &[Block]) -> Vec<u32> {
             *t = remap[*t as usize];
         }
     }
-    remap
+    (remap, derefs)
 }
 
 /// The frame relaid so that, from a base that is a multiple of [`KECCAK_WINDOW`], every `KECCAK` block lies in one
 /// window; whether the frame holds a block and so needs that base, and the old-to-new instruction index when
-/// instructions were added. A block no layout puts in a window (pinned across one by the kept cells or an `addr()`,
-/// or overlapping blocks no offset suits together) is copied to a fresh run first ([`copy_out`]). The cells below
+/// instructions were added. A block no layout puts in a window (pinned across one by the kept cells, or by an `addr()`
+/// where it is a slice of a run longer than a window, the lowering keeping shorter ones in one, or overlapping blocks
+/// no offset suits together) is copied to a fresh run first ([`copy_out`]). The cells below
 /// `pinned` stay, each cluster moves whole to an offset that keeps its blocks in windows, and single cells fill the
 /// gaps. A loop frame's size is a multiple of the window, so that each of a run of loop frames starts aligned.
 fn align_keccak_blocks(l: &mut Lowered) -> (bool, Option<Vec<u32>>) {
     let w = KECCAK_WINDOW;
     let mut remap: Option<Vec<u32>> = None;
+    let mut copies = Vec::new();
     // One copy suffices: it leaves the pinned cells only blocks in windows, each movable cluster only blocks in windows
     // at the offset `crossing` chose for it (removing runs only splits a cluster), and each fresh run in a window.
     let (blocks, layout) = loop {
@@ -698,7 +770,9 @@ fn align_keccak_blocks(l: &mut Lowered) -> (bool, Option<Vec<u32>>) {
             "{}: a KECCAK block across a window after its copy",
             l.name
         );
-        remap = Some(compose(remap, copy_out(l, &crossing)));
+        let (added, derefs) = copy_out(l, &crossing);
+        remap = Some(compose(remap, added));
+        copies = derefs;
     };
     let fs = l.frame_size;
     let Clusters { pinned, clusters } = &layout;
@@ -757,6 +831,13 @@ fn align_keccak_blocks(l: &mut Lowered) -> (bool, Option<Vec<u32>>) {
             visit_hint(h, &mut |x, _| rename(x));
         }
         visit(&mut ins.op, &mut |x, _| rename(x));
+    }
+    // A copy names its cell by its offset from the frame's pointer.
+    for i in copies {
+        let LOp::Deref { o2, .. } = &mut l.code[i].op else {
+            unreachable!("a copy through the frame pointer")
+        };
+        rename(o2);
     }
     l.frame_size = size;
     (true, remap)

@@ -20,10 +20,10 @@ mod expr;
 mod subst;
 pub(crate) use consts::const_int_expr;
 use consts::{apply_replacements, eval_const_int, gpow_bound, is_int_arith, parse_gpow_bound};
-pub use consts::{f128_literal, parse_const};
+pub use consts::{parse_const, word_literal};
 use expr::{
-    binding_name, call_args, is_ident, not_reserved, parse_expr, split_assign, split_aug, split_once_top, split_top,
-    string_lit, strip_comment, strip_const_wrapper, top_level_cmp,
+    binding_name, call_args, is_ident, non_ascii_code, not_reserved, parse_expr, python_string_mismatch, split_assign,
+    split_aug, split_once_top, split_top, string_lit, strip_comment, strip_const_wrapper, top_level_cmp,
 };
 pub(crate) use subst::{subst_all, subst_stmts, subst_var};
 /// Parse zkDSL source (the Python-shaped surface syntax of `zkDSL.md`) into an
@@ -72,22 +72,68 @@ pub fn parse_with_constants(
     // skipped, so the index into this vector is NOT it.
     let mut lines: Vec<Line> = Vec::new();
     for (src_line, raw) in src.lines().enumerate() {
+        // `lines` ends a line at `\n` and `\r\n` only, where Python also ends one at a lone `\r`: a statement after
+        // one in a comment was read as part of the comment, and dropped. And `trim` counts a form feed in the
+        // indentation, where Python restarts the count after one: a statement Python reads after an `if` was read
+        // in its body. Python rejects the other control characters.
+        if let Some(c) = raw.chars().find(|&c| c.is_ascii_control() && c != '\t') {
+            return Err(locate(
+                src_line + 1,
+                format!(
+                    "control character {c:?}, which Python reads otherwise: a lone carriage return ends a line, a \
+                     form feed restarts the indentation"
+                ),
+            ));
+        }
         let no_comment = strip_comment(raw);
+        if let Some(what) = python_string_mismatch(no_comment) {
+            return Err(locate(
+                src_line + 1,
+                format!("{what}: write a string literal as `\"…\"`, with no backslash, quote or prefix"),
+            ));
+        }
+        if let Some(c) = non_ascii_code(no_comment) {
+            return Err(locate(
+                src_line + 1,
+                format!("non-ASCII `{c}` outside a comment or string literal: Python reads a name NFKC-normalized"),
+            ));
+        }
         if no_comment.trim().is_empty() {
             continue;
         }
         let t = no_comment.trim();
-        if let Some(rest) = t.strip_prefix("import ").or_else(|| t.strip_prefix("from ")) {
-            let module = rest.split_whitespace().next().unwrap_or("");
-            if module != "snark_lib" {
+        let indent = no_comment.len() - no_comment.trim_start().len();
+        // A tab is one column here and four or eight in an editor, so it could put a statement in a block the source
+        // does not show it in.
+        if no_comment[..indent].contains('\t') {
+            return Err(locate(
+                src_line + 1,
+                "a tab in the indentation: indent with spaces".to_string(),
+            ));
+        }
+        let mut words = t.split_whitespace();
+        if let Some(kw @ ("import" | "from")) = words.next() {
+            if words.next() != Some("snark_lib") {
                 return Err(locate(
                     src_line + 1,
                     format!("file imports are not supported (only the `snark_lib` stub): `{t}`"),
                 ));
             }
+            // The whole line is skipped, so anything else on it would vanish unread.
+            let documented = match kw {
+                "import" => words.next().is_none(),
+                _ => words.eq(["import", "*"]),
+            };
+            if indent != 0 || !documented {
+                return Err(locate(
+                    src_line + 1,
+                    format!(
+                        "the `snark_lib` import must be `import snark_lib` or `from snark_lib import *`, unindented and alone on its line: `{t}`"
+                    ),
+                ));
+            }
             continue; // the stub is for Python tooling; the compiler skips it
         }
-        let indent = no_comment.len() - no_comment.trim_start().len();
         lines.push(Line {
             src: src_line + 1,
             indent,
@@ -102,7 +148,7 @@ pub fn parse_with_constants(
     // _ < _`).
     let mut consts: BTreeMap<String, String> = BTreeMap::new();
     let mut const_order: Vec<String> = Vec::new();
-    let mut const_arrays: Vec<(String, Vec<F128>)> = Vec::new();
+    let mut const_arrays: Vec<(String, Vec<F192>)> = Vec::new();
     let mut start = 0;
     while start < lines.len() {
         let Line {
@@ -185,7 +231,7 @@ pub fn parse_with_constants(
                 // constant still works in the positions that demand a literal rather
                 // than only as a value.
                 let v = parse_const(rhs).map_err(|e| at(format!("global constant `{name}`: {e}")))?;
-                consts.insert(name, f128_literal(v));
+                consts.insert(name, word_literal(v));
             }
         }
         start += 1;
@@ -231,6 +277,14 @@ pub fn parse_with_constants(
                 f.name
             ));
         }
+        // A constant ARRAY is not substituted, so its name and the function's both stayed live: `A[0]` read the
+        // array and `A(x)` called the function, where Python's `def` rebinds the name.
+        if const_arrays.iter().any(|(n, _)| n == &f.name) {
+            return Err(format!(
+                "`{}` is a top-level constant array, so the name is reserved: rename the function",
+                f.name
+            ));
+        }
     }
     infer_return_shapes(&mut funcs);
     let consts = const_order
@@ -255,12 +309,13 @@ const BUILTINS: &[&str] = &[
     "assert_gpow",
     "keccak",
     "keccak_cells",
+    "keccak_row",
     "const",
     "hint_decompose_bits",
     "hint_decompose_bits_exponent",
     "hint_decompose_digits_exponent",
     "hint_windows_exponent",
-    "hint_f128_limbs",
+    "hint_limbs",
     "hint_log2_ceil",
     "hint_witness",
     "len",
@@ -459,6 +514,14 @@ impl Parser<'_> {
             .rfind(')')
             .filter(|&c| c > open)
             .ok_or("function header needs `)` after `(`")?;
+        // A scalar constant is substituted before parsing, so `def f` with `f = 3` arrived as a function named `3`:
+        // a call `f(x)` ran it while a value `f` read 3, where Python's `def` rebinds the name to the function.
+        if !is_ident(&name) {
+            return Err(format!(
+                "function name `{name}` is not a plain identifier. A top-level constant's name is reserved, and is \
+                 substituted before parsing, so a function may not reuse one"
+            ));
+        }
         let params_str = header[open + 1..close].trim();
         let mut params = Vec::new();
         if !params_str.is_empty() {
@@ -864,11 +927,9 @@ type Aug<'a> = Option<(&'a str, &'static str, &'a str)>;
 /// A `hint_witness` stream name: a string literal, not empty and with no whitespace, since the
 /// hints' text form ([`isa::CompiledProgram::export_hints`]) separates its fields with spaces.
 fn stream_name(s: &str) -> Result<String, String> {
-    let name = string_lit(s).ok_or("hint_witness's stream name is a string literal: \"name\"")?;
+    let name = string_lit(s).ok_or("a stream name is a string literal: \"name\"")?;
     if name.is_empty() || name.contains(char::is_whitespace) {
-        return Err(format!(
-            "hint_witness's stream name {s} must be non-empty, with no whitespace"
-        ));
+        return Err(format!("the stream name {s} must be non-empty, with no whitespace"));
     }
     Ok(name.to_string())
 }
@@ -888,6 +949,9 @@ fn strip_log(s: &str) -> Result<Option<&str>, String> {
     }
     Ok(Some(r))
 }
+
+/// Cap on a `match`'s arms, far above the guest's: the parser expands one per integer.
+const MAX_MATCH_ARMS: u128 = 1 << 16;
 
 /// `names = match(log(x), range(a, b), lambda i: expr, …)`: leanVM's
 /// `match`, expanded at parse time: one arm per integer of the
@@ -928,6 +992,11 @@ fn parse_match(lhs: &str, rhs: &str) -> Result<StmtKind, String> {
             return Err(format!(
                 "match ranges must be contiguous from 0: expected a range starting at {}, got {lo}",
                 arms.len()
+            ));
+        }
+        if hi > MAX_MATCH_ARMS {
+            return Err(format!(
+                "a match has at most {MAX_MATCH_ARMS} arms, got a range up to {hi}"
             ));
         }
         let lam = pair[1]

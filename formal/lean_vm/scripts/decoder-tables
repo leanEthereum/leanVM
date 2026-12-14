@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Write lean_vm/LeanVM/Cost/Decoder/GuestTables.lean: the guest decoder's literal tables.
+"""Write lean_vm/LeanVM/Guest/DecoderTables/GuestTables.lean: the guest decoder's literal tables.
 
 For each compiled function `j < nFns`: its entry pc (`(fnOf j).entryPc`), its number of arguments
 (`(coreOf j).params.length`), of return words (`(certOf j).nret`), and its certificate's frame
 cells (`(certOf j).locs`, by reference to the certificate data `Fn.«name».cert_w{i}_{k}`). Read off
 the generated sources (the core IR through `scripts/coredata.py`, `Data/Cert.lean`, the packs'
-`Pack/<pack>/Bundle.lean`, the stable names of `Data/Names.lean`) and an entry list
+`Pack/<pack>/Bundle.lean`, the stable names of `Data/NameStrings.lean`) and an entry list
 (`--entries FILE`, `(List.range nFns).map fun j ↦ (fnOf j).entryPc`, the line `entries: …` that
 `lake env lean scripts/decoder-tables-entries.lean` prints after `lake build LeanVM.Guest.Glob`, as
 `scripts/regen-guest.sh` runs it, or `decoder-tables-inputs.lean` once the tables are built);
-`Cost/Decoder/GuestTablesCheck.lean` proves the tables equal to their definitions in the kernel.
+`Guest/DecoderTables/GuestTablesCheck.lean` proves the tables equal to their definitions in the kernel.
 `python3 -I scripts/decoder-tables --entries FILE`, from any directory (the paths are lean_vm's);
 `--check` fails when the file differs (`check-all.sh` and the CI run it).
 """
@@ -17,16 +17,17 @@ import argparse, glob, os, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coredata
+import genfiles  # noqa: E402
 
 N = None  # the number of compiled functions: the entry list's length, the certificates'
 PART = 512  # entries per part of a long array literal
-OUT = "LeanVM/Cost/Decoder/GuestTables.lean"
+OUT = "LeanVM/Guest/DecoderTables/GuestTables.lean"
 
 
 def cores():
     out = {}
     for s in coredata.legacy_texts("LeanVM/Guest/Data"):
-        for m in re.finditer(r"noncomputable def core(\d+) : Core\.Fn where\n  name := \"[^\"]*\"\n"
+        for m in re.finditer(r"noncomputable def core(\d+) : Core\.Fn where\n  id := \d+\n"
                              r"  params := (.*?)\n  body", s, re.S):
             p = m.group(2).strip()
             out[int(m.group(1))] = 0 if p == "[]" else p.count(".n ")
@@ -35,7 +36,7 @@ def cores():
 
 def keys():
     """Each compiled function's stable name, by index: `I.«s» : Nat := k` names function `k + 1`."""
-    s = open("LeanVM/Guest/Data/Names.lean").read()
+    s = open("LeanVM/Guest/Data/NameStrings.lean").read()
     sec = s[s.index("\nnamespace I\n"):]
     return {int(k) + 1: n for n, k in re.findall(r"^abbrev «([^»]*)» : Nat := (\d+)$", sec, re.M)}
 
@@ -57,7 +58,8 @@ def certs():
     blocks = {}
     for f in glob.glob("LeanVM/Guest/Pack/*/Bundle.lean"):
         for m in re.finditer(r"^namespace LeanVM\.Guest\.Fn\.«([^»]*)»\n(.*?)^end LeanVM\.Guest\.Fn\.«\1»$",
-                             re.sub(r"\(nat_lit (\w+)\)", r"\1", open(f).read()), re.S | re.M):
+                             re.sub(r"^(  \w+ := )data% ", r"\1",
+                                    re.sub(r"\(nat_lit (\w+)\)", r"\1", open(f).read()), flags=re.M), re.S | re.M):
             blocks[m.group(1)] = m.group(2)
     for j, key in keys().items():
         names, nret = cert_body(blocks[key], "cert")
@@ -95,9 +97,6 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--entries", required=True)
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--split-rows", default=None,
-                    help="rows whose cells' lists get a name of their own, checked by chunks (default: the "
-                         "function with the most lists, `guestLocsSplit`)")
     a = ap.parse_args()
     global N
     entries = [int(x) for x in re.findall(r"\d+", open(a.entries).read())]
@@ -107,29 +106,16 @@ def main():
     assert N == len(ce), (N, len(ce))
     args = [co[max(j - 1, 0)] for j in range(N)]
     rets = [ce[j][1] for j in range(N)]
-    if a.split_rows is None:
-        split = [max(range(N), key=lambda j: len(ce[j][0]))]
-    else:
-        split = [int(x) for x in a.split_rows.split(",") if x]
-    locs = []
-    rowdefs = ""
-    for j in range(N):
-        names = ce[j][0]
-        if j in split:
-            rowdefs += (f"/-- Function {j}'s certificate's cells, list by list. -/\n"
-                        f"def guestLocsRow{j} : List (List ℕ) := [\n    "
-                        + ",\n    ".join(ref(n) for n in names) + "]\n\n")
-            locs.append(f"guestLocsRow{j}.flatten")
-        else:
-            locs.append("[]" if not names else
-                        "[" + ", ".join(ref(n) for n in names) + "].flatten")
-    parts = chunks(locs, PART)
-    locs_parts = "".join(
-        f"/-- Functions {i * PART} to {i * PART + len(p) - 1}'s frame cells. -/\n"
-        f"def guestLocsList{i} : List (List ℕ) := [\n    " + ",\n    ".join(p) + "]\n\n"
+    # each function's certificate's cells' lists, by reference, a few a line
+    wins = ["[" + ",\n      ".join(", ".join(ns) for ns in chunks([ref(n) for n in ce[j][0]], 4)) + "]"
+            for j in range(N)]
+    parts = chunks(wins, PART)
+    wins_parts = "".join(
+        f"/-- Functions {i * PART} to {i * PART + len(p) - 1}'s frame cells' lists. -/\n"
+        f"noncomputable def guestLocsWins{i} : List (List (List ℕ)) := [\n    " + ",\n    ".join(p) + "]\n\n"
         for i, p in enumerate(parts))
     text = f'''/-
-  LeanVM.Cost.Decoder.GuestTables
+  LeanVM.Guest.DecoderTables.GuestTables
 
   Generated by `scripts/decoder-tables` from the guest's generated data; do not edit.
 -/
@@ -148,7 +134,7 @@ proves them equal to `(glob.sig j).entry`, `(glob.sig j).nargs`, `(glob.sig j).n
 `(certOf j).locs`.
 -/
 
-namespace LeanVM.Cost.Decoder
+namespace LeanVM.Guest.DecoderTables
 
 open LeanVM.Guest
 
@@ -157,22 +143,22 @@ open LeanVM.Guest
 {nat_array("guestEntries", "Each function's entry pc (`(fnOf j).entryPc`).", entries)}
 {nat_array("guestArgCounts", "Each function's number of arguments (`(coreOf j).params.length`).", args)}
 {nat_array("guestRetCounts", "Each function's number of return words (`(certOf j).nret`).", rets)}
-{rowdefs}/-- The largest row's lists (`decoder-tables-inputs.lean`, `decoder-table-chunks`). -/
-def guestLocsSplit : List (List ℕ) := guestLocsRow{split[0]}
+{wins_parts}/-- Each function's certificate's cells' lists (`(certOf j).cells`): the parts'. -/
+noncomputable def guestLocsWins : List (List (List ℕ)) :=
+    {" ++ ".join(f"guestLocsWins{i}" for i in range(len(parts)))}
 
-{locs_parts}/-- Each function's frame cells (`(certOf j).locs`), as lists: the parts' (a list literal of
-{N} rows exceeds the code generator's recursion depth). -/
-def guestLocsList : List (List ℕ) :=
-    {" ++ ".join(f"guestLocsList{i}" for i in range(len(parts)))}
+/-- Each function's frame cells (`(certOf j).locs`), as lists. -/
+noncomputable def guestLocsList : List (List ℕ) := guestLocsWins.map List.flatten
 
 /-- Each function's frame cells, as arrays: the specification of the decoder's packed table
-(`Cost/Decoder/Lanes.lean`, `locAt`). -/
-def guestLocs : Array (Array ℕ) := (guestLocsList.map List.toArray).toArray
+(`Guest/DecoderTables/Lanes.lean`, `locAt`). -/
+noncomputable def guestLocs : Array (Array ℕ) := (guestLocsList.map List.toArray).toArray
 
 end
 
-end LeanVM.Cost.Decoder
+end LeanVM.Guest.DecoderTables
 '''
+    text = genfiles.mark(text)
     if a.check:
         if open(OUT).read() != text:
             sys.exit(f"{OUT} is stale: run scripts/decoder-tables")

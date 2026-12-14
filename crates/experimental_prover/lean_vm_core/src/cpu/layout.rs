@@ -4,35 +4,19 @@
 
 use super::*;
 use crate::witness::ColMut;
+pub use crate::witness::StackShape;
 use std::mem::MaybeUninit;
-use verifier::layout::{GLOBAL_COLUMN_BASES, KECCAK_OUT, OP_KECCAK, SizeSource, TABLE_WIDTHS, spare_local};
+use verifier::layout::{GLOBAL_COLUMN_BASES, OP_KECCAK, SizeSource, TABLE_WIDTHS, spare_local};
 
 /// The Keccak reduction's committed states `q_keccak`, `2^(SLOT_LOG + τ)` words for `2^τ` steps: the one copy of the
-/// `KECCAK` input lanes, whose columns are virtual ([`keccak_value`]).
+/// `KECCAK` input lanes, whose columns are virtual ([`keccak_column`]).
 pub use verifier::layout::QKECCAK;
 
 /// Every column, the shared ones then each table's, at [`GLOBAL_COLUMN_BASES`].
 pub const N_COLUMNS: usize = GLOBAL_COLUMN_BASES[tables::N_TABLES - 1] + TABLE_WIDTHS[tables::N_TABLES - 1];
 
-/// A KECCAK column that `q_keccak` carries. Both kinds are virtual, with no placement of their own.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum KeccakLane {
-    /// A column whose words are `q_keccak`'s slot `s`, so a claim on it is a claim on that slot: an input lane
-    /// (slot = lane), or one of the columns riding the spare slots ([`verifier::layout::qkeccak_slot`]).
-    Slot(usize),
-    /// Output lane `l`, whose claim is the Keccak reduction's claim on the permutation's output.
-    Output(usize),
-}
+pub use verifier::layout::{KeccakColumn, keccak_column};
 
-/// What `q_keccak` holds for the global column `col`, if it holds anything: a value lane of the KECCAK table, or one of
-/// its columns riding a spare slot.
-pub fn keccak_value(col: usize) -> Option<KeccakLane> {
-    if let Some(slot) = verifier::layout::qkeccak_slot(col) {
-        return Some(KeccakLane::Slot(slot));
-    }
-    let lane = col.checked_sub(GLOBAL_COLUMN_BASES[OP_KECCAK] + KECCAK_OUT)?;
-    (lane < primitives::hash::STATE_LANES).then_some(KeccakLane::Output(lane))
-}
 // `q_keccak`'s slots as the verifier counts them: the committed states', then a spare one per riding column.
 const _: () = {
     use verifier::layout::{QKECCAK_SLOTS, QKECCAK_SPARE};
@@ -46,11 +30,11 @@ pub struct Layout {
     /// columns' log-sizes alone, so reconstructable by the verifier.
     pub placements: Vec<witness::Placement>,
     /// The stacked witness's shape: its announced `2^mu` size, plus how many lane
-    /// blocks of it the prover actually commits (see [`witness::StackShape`]).
-    pub shape: witness::StackShape,
-    /// Public input: the first two memory cells `m[0], m[1]` (each a 128-bit
-    /// word), bound to the committed memory at verification (§sec:e2e-pi).
-    pub pi: [F128; 2],
+    /// blocks of it the prover actually commits (see [`StackShape`]).
+    pub shape: StackShape,
+    /// Public input: the first two memory cells `m[0], m[1]` (each a word, its top limb
+    /// zero), bound to the committed memory at verification (§sec:e2e-pi).
+    pub pi: [F192; 2],
     pub taus: [usize; tables::N_TABLES],
     /// Rows per table the program executed, at most `2^taus[t]`: the rest are padding
     /// rows (§sec:e2e-pad).
@@ -64,8 +48,8 @@ impl Layout {
     /// Where the stack holds the `2^n_vars` rows of the global column `col`: its own placement, or its slot's rows of
     /// `q_keccak` for a column riding there.
     pub fn rows_of(&self, col: usize, n_vars: usize) -> witness::Placement {
-        match keccak_value(col) {
-            Some(KeccakLane::Slot(slot)) => self.placements[QKECCAK].rows(slot << n_vars, n_vars),
+        match keccak_column(col) {
+            Some(KeccakColumn::Slot(slot)) => self.placements[QKECCAK].rows(slot << n_vars, n_vars),
             _ => self.placements[col],
         }
     }
@@ -76,8 +60,8 @@ impl Layout {
 /// announce it).
 pub(crate) struct Witness {
     pub(crate) q: Vec<F64>,
-    /// The KECCAK output lanes' values as `(global column index, values)`. The links read
-    /// them but they are not committed, so they are not in `q`.
+    /// The KECCAK table's virtual columns' values as `(global column index, values)`: the output and input words. The
+    /// links read them but they are not committed, so they are not in `q`.
     pub(crate) virt: Vec<(usize, Vec<F64>)>,
     pub(crate) layout: Layout,
     pub(crate) log_mem: usize,
@@ -91,16 +75,16 @@ pub(crate) struct Witness {
 impl Witness {
     /// One read-only view per column, in global column order: the column's rows in the
     /// stack for a committed column or a KECCAK input lane (its slot of `q_keccak`),
-    /// the private buffer for an output lane.
+    /// the private buffer for a virtual column.
     pub(crate) fn columns(&self) -> Vec<&[F64]> {
-        let slots = keccak_slots(&self.q, &self.layout);
+        let tau = self.layout.taus[OP_KECCAK];
         let mut cols: Vec<&[F64]> = self
             .layout
             .placements
             .iter()
             .enumerate()
-            .map(|(i, p)| match keccak_value(i) {
-                Some(KeccakLane::Slot(slot)) => slots[slot],
+            .map(|(i, p)| match keccak_column(i) {
+                Some(KeccakColumn::Slot(_)) => self.layout.rows_of(i, tau).view(&self.q),
                 _ if p.is_virtual() => &[],
                 _ => self.column(i),
             })
@@ -151,20 +135,10 @@ impl Witness {
     }
 }
 
-/// `q_keccak`'s slots in the stack `q`, a run of words each, for a caller that has moved another part of the witness
-/// out.
-pub(crate) fn keccak_slots<'a>(q: &'a [F64], layout: &Layout) -> Vec<&'a [F64]> {
-    let column = layout.placements[QKECCAK].view(q);
-    let steps = 1 << layout.taus[OP_KECCAK];
-    (0..column.len() / steps)
-        .map(|slot| &column[slot * steps..(slot + 1) * steps])
-        .collect()
-}
-
 /// Build the public [`Layout`] of a run of a `2^log_bytecode`-instruction program with `2^log_mem` cells of memory,
 /// `rows` rows in each table and the public input `pi`. It needs no committed witness: both prover and verifier
 /// reconstruct exactly the same structure.
-pub(crate) fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TABLES], pi: [F128; 2]) -> Layout {
+pub(crate) fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TABLES], pi: [F192; 2]) -> Layout {
     let taus = table_logs(rows);
     let mut kappas = vec![None; N_COLUMNS];
     for block in verifier::layout::stack_blocks() {
@@ -220,12 +194,12 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
     // Every fill writes its column in place, once (`witness::split_stack`); `fill_table` checks each table wrote
     // every window it was given, and the shared columns below write theirs.
     let mut q = witness::alloc_stack(l.shape);
-    // An output lane is neither in the stack nor in `q_keccak`, so its values need
+    // A virtual column, an output or input word, is neither in the stack nor in `q_keccak`, so its values need
     // storage of their own: the links read it. Every other column `q_keccak`
     // carries ([`Witness::columns`]) is filled through the slot window handed out below.
     let steps = 1 << l.taus[OP_KECCAK];
     let mut virt: Vec<(usize, Vec<MaybeUninit<F64>>)> = (0..N_COLUMNS)
-        .filter(|&i| matches!(keccak_value(i), Some(KeccakLane::Output(_))))
+        .filter(|&i| keccak_column(i).is_some_and(KeccakColumn::is_virtual))
         .map(|i| (i, primitives::uninit_vec::<F64>(steps)))
         .collect();
     let mut windows = witness::split_stack(&mut q, &l.placements);
@@ -235,11 +209,17 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
     // q_keccak's window is the committed states and then the spare slots, a slot per
     // KECCAK column riding them: hand each its slot, so its fill writes it where it
     // lives and the stack never holds it twice.
-    let mut slots = std::mem::replace(&mut windows[QKECCAK], ColMut::EMPTY).runs_of(steps);
-    let spare = slots.split_off(crate::keccak::SLOTS);
-    for (k, window) in spare.into_iter().enumerate() {
+    let (states, spare) = std::mem::replace(&mut windows[QKECCAK], ColMut::EMPTY)
+        .into_uninit()
+        .split_at_mut(crate::keccak::SLOTS * steps);
+    for (k, window) in spare.chunks_exact_mut(steps).enumerate() {
         windows[GLOBAL_COLUMN_BASES[OP_KECCAK] + spare_local(k)] = ColMut::new(window);
     }
+    // The committed states q_keccak, ALWAYS in this same stack: built from the executed KECCAK rows in order (row j =
+    // step j), first, since the KECCAK table's fill reads its input lanes there.
+    let keccak_reduction = crate::stage!("Build q_keccak", || keccak_blocks.place(tr.keccak.len(), states));
+    // SAFETY: `place` wrote every word of the states' window.
+    let keccak_inputs: &[F64] = unsafe { states.assume_init_ref() };
 
     // Each table fills its own columns from the trace (local indices, offset
     // into its global block).
@@ -253,26 +233,27 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
                 &gpow,
                 &program.prog,
                 &chunks,
+                keccak_inputs,
                 1 << l.taus[t],
                 table.padding(),
             );
             tables::fill_table(*table, &ctx, &mut windows[base..base + n]);
         }
-        // Shared columns. The 128-bit memory image splits into two K-limbs.
-        // These two plus `QKECCAK` below are every shared column, and each has to
+        // Shared columns. The 192-bit memory image splits into three K-limbs.
+        // These three plus `QKECCAK` above are every shared column, and each has to
         // be written: the stack is uninitialized, so one left out would be read
         // as indeterminate bytes rather than caught by a length mismatch.
-        const _: () = assert!(NUM_GLOBAL_COLUMNS == 3, "a new shared column needs a fill here");
-        // One pass over the image fills both of its columns, streamed out a
+        const _: () = assert!(NUM_GLOBAL_COLUMNS == 4, "a new shared column needs a fill here");
+        // One pass over the image fills its three columns, streamed out a
         // cache line of each at a time: nothing reads them before the commitment.
         const LINE: usize = 8;
         const BLOCK: usize = 1 << 10;
         let page_log = Memory::page_log();
-        let image = [MEMORY_0, MEMORY_1].map(|c| {
+        let image = [MEMORY_0, MEMORY_1, MEMORY_2].map(|c| {
             assert_eq!(windows[c].len(), cells, "a memory column spans the image");
             &windows[c]
         });
-        // Cell `i`'s two limbs.
+        // Cell `i`'s three limbs.
         let values = |page: Option<&[Cell]>, i: usize| {
             let cell = page.map_or(&Cell::UNWRITTEN, |p| &p[i & ((1 << page_log) - 1)]);
             cell.word.to_limbs().map(F64)
@@ -280,7 +261,8 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
         if cells < BLOCK {
             // A memory smaller than a block, cell by cell.
             let page = exec.mem.page(0);
-            let stream = primitives::stream::Stream::new();
+            // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+            let stream = unsafe { primitives::stream::Stream::new() };
             for i in 0..cells {
                 for (column, value) in image.iter().zip(values(page, i)) {
                     // SAFETY: `i` is below `cells`, every column's length.
@@ -289,16 +271,17 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
             }
         } else {
             parallel::for_each_chunk(cells / BLOCK, |first, end| {
-                let stream = primitives::stream::Stream::new();
+                // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+                let stream = unsafe { primitives::stream::Stream::new() };
                 for b in first..end {
                     let at = b * BLOCK;
                     let page = exec.mem.page(at >> page_log);
                     for line in (at..at + BLOCK).step_by(LINE) {
-                        let mut buf = [[F64::ZERO; LINE]; 2];
+                        let mut buf = [[F64::ZERO; LINE]; 3];
                         for j in 0..LINE {
-                            let [lo, hi] = values(page, line + j);
-                            buf[0][j] = lo;
-                            buf[1][j] = hi;
+                            for (limbs, value) in buf.iter_mut().zip(values(page, line + j)) {
+                                limbs[j] = value;
+                            }
                         }
                         for (column, values) in image.iter().zip(&buf) {
                             // SAFETY: block `b` owns cells `b·BLOCK..(b+1)·BLOCK` of every
@@ -310,14 +293,11 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
             });
         }
     });
-    // The committed Keccak states q_keccak, ALWAYS in this same stack: built from
-    // the executed KECCAK rows in order (row j = step j).
-    let keccak_reduction = crate::stage!("Build q_keccak", || keccak_blocks.place(tr.keccak.len(), slots));
 
     // (`execute` already asserts the run halts at the sentinel (pc, fp) =
     // (g^{B-1}, 0), exactly the boundary the public layout derives.)
-    drop(windows); // release the borrow of `q` and of the output lanes' buffers
-    // SAFETY: the windows tile `q` past the zeroed tail, and the output lanes' buffers are windows too: each table's
+    drop(windows); // release the borrow of `q` and of the virtual columns' buffers
+    // SAFETY: the windows tile `q` past the zeroed tail, and the virtual columns' buffers are windows too: each table's
     // fill wrote every window it was given (`fill_table` checks), the shared columns and `q_keccak` theirs above.
     let (q, virt) = unsafe {
         (

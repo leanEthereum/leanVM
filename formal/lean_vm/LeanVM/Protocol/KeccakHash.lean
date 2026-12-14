@@ -1,21 +1,20 @@
 /-
   LeanVM.Protocol.KeccakHash
 
-  Lemmas about the byte encodings and the digest encoding of `Statement.RandomPermutation`.
+  Lemmas about the byte encodings and the digest encoding of `Statement.Keccak`.
 -/
 
 module
 
-public import LeanVM.Semantics.Lemmas
-import LeanVM.Protocol.KeccakAbsorb
+import LeanVM.Semantics.Lemmas
 public import Statement.Field
-import FastFields.QuadExt
-import FastFields.FieldWords
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
 
 /-!
 # Lemmas about the digest encoding
 
-The hash and the digest encoding are defined in `Statement.RandomPermutation` and
+The hash and the digest encoding are defined in `Statement.Keccak` and
 `Statement.Field`, the Merkle node hash `hashPair` here. This module proves the round trips the
 proofs use: a digest and its two field elements
 (`digestOfScalars_digestScalars`, `digestScalars_digestOfScalars`), and the lengths and
@@ -32,7 +31,7 @@ namespace KeccakHash
 
 /-- The digest of a Merkle node (`hash_pair`, `crates/verifier/src/merkle.rs`): Keccak-256 of
 the 64 bytes of its two children, left first. -/
-def hashPair (left right : Digest) : Digest := keccak256 (digestBytes left ++ digestBytes right)
+def hashPair (left right : Digest256) : Digest256 := keccak256 (digestBytes left ++ digestBytes right)
 
 /-! ## Bytes -/
 
@@ -60,7 +59,7 @@ theorem wordBytes_injective : Function.Injective wordBytes := by
   norm_num at h0 h1 h2 h3 h4 h5 h6 h7 ha hb
   omega
 
-theorem digestBytes_length (d : Digest) : (digestBytes d).length = 32 := by
+theorem digestBytes_length (d : Digest256) : (digestBytes d).length = 32 := by
   obtain ⟨⟨l⟩, hl⟩ := d
   match l, hl with
   | [_, _, _, _], _ => rfl
@@ -83,17 +82,19 @@ theorem digestBytes_injective : Function.Injective digestBytes := by
 /-! ## The digest encoding -/
 
 /-- Decoding the encoding of a digest gives the digest back. -/
-theorem digestOfScalars_digestScalars (d : Digest) : digestFromHalves (digestHalves d) = d := by
+theorem digestOfScalars_digestScalars (d : Digest256) : digestFromHalves (digestHalves d) = d := by
   obtain ⟨⟨l⟩, hl⟩ := d
   match l, hl with
   | [_, _, _, _], _ => simp [digestFromHalves, digestHalves, limb_ofLimbs]
 
-/-- Encoding a decoded pair gives the pair back: the encoding is a bijection between digests and
-pairs of field elements. -/
-theorem digestScalars_digestOfScalars (s : E × E) : digestHalves (digestFromHalves s) = s := by
-  obtain ⟨a, b⟩ := s
-  simp only [digestHalves, digestFromHalves, Vector.getElem_mk, List.getElem_toArray,
-    List.getElem_cons_zero, List.getElem_cons_succ, K.ofLane_lane, ofLimbs_limb]
+/-- Encoding a decoded pair with zero top limbs gives the pair back: the encoding is a bijection
+between digests and pairs of field elements with zero top limbs. -/
+theorem digestScalars_digestOfScalars (s : E × E) (h1 : s.1.limb 2 = 0) (h2 : s.2.limb 2 = 0) :
+    digestHalves (digestFromHalves s) = s := by
+  obtain ⟨⟨a0, a1, a2⟩, ⟨b0, b1, b2⟩⟩ := s
+  obtain rfl : a2 = 0 := h1
+  obtain rfl : b2 = 0 := h2
+  rfl
 
 end KeccakHash
 

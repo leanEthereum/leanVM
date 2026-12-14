@@ -70,7 +70,7 @@ impl Rmfe {
 mod tests {
     use super::*;
     use primitives::field::gf2_64::mul_wide;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
     use verifier::keccak::{EMBED_BITS, PRODUCT_BITS};
 
     #[test]
@@ -83,9 +83,9 @@ mod tests {
                 assert_eq!(r.project(p), if i == j { 1 << i } else { 0 }, "{i} {j}");
             }
         }
-        let mut rng = Rng::new(7);
+        let mut rng = StdRng::seed_from_u64(7);
         for _ in 0..1000 {
-            let (a, b) = (rng.next_u64() as u16, rng.next_u64() as u16);
+            let (a, b): (u16, u16) = rng.random();
             let (ea, eb) = (r.embed(a), r.embed(b));
             assert!(ea < 1 << EMBED_BITS);
             let p = mul_wide(ea as u64, eb as u64) as u64;

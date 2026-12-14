@@ -1,15 +1,15 @@
-//! `KECCAK` blocks no layout puts in one window: a `StackBuf` parameter at a fixed offset, a frame an `addr()` fixes,
-//! overlapping slices of one buffer. The compiler copies such a block to a fresh run (an output back after the
-//! instruction), and each program checks the hash against one computed from a freely laid out block.
+//! `KECCAK` blocks a layout must place in one window: a `StackBuf` parameter at a fixed offset, a frame an `addr()`
+//! fixes, overlapping slices of one buffer. The compiler binds a block no layout fits to a fresh run, and each program
+//! checks the hash against one computed from a freely laid out block.
 
 use crate::common::compile;
 use lean_vm_core::cpu::{Fault, execute};
-use primitives::field::F128;
+use primitives::field::F192;
 use zkdsl_compiler::parse;
 
 fn run(src: &str) -> Result<(), Fault> {
     let program = compile(&parse(src).expect("parse"));
-    execute(&program, &[], [F128::ZERO; 2]).map(|_| ()).map_err(|e| e.fault)
+    execute(&program, &[], [F192::ZERO; 2]).map(|_| ()).map_err(|e| e.fault)
 }
 
 /// `tail=` and `state=` read from parameters after `k` cells of others, at every offset modulo the window.
@@ -33,7 +33,7 @@ def main():
     for i in unroll(0, 4):
         t[i] = const(i + 7)
     st = StackBuf(13)
-    keccak([1, 2], [3, 4], st)
+    keccak_cells([1, 2, 3, 4], st, final=0)
     a = StackBuf(2)
     keccak([p[0], p[0]], [p[0], p[0]], a, tail=t)
     b = StackBuf(2)
@@ -57,14 +57,17 @@ fn parameter_outputs() {
                 if name == wrong {
                     format!("    for i in unroll(0, {n}):\n        {name}[i] = 0\n")
                 } else {
-                    format!("    keccak([5, 6], [7, 8], {name})\n")
+                    match n {
+                        2 => format!("    keccak([5, 6], [7, 8], {name})\n"),
+                        _ => format!("    keccak_cells([5, 6, 7, 8], {name}, final=0)\n"),
+                    }
                 }
             };
             let src = format!(
                 "\
 def check(p: StackBuf({k}), d: StackBuf(2), s: StackBuf(13)):
     keccak([p[0], 6], [7, 8], d)
-    keccak([p[0], 6], [7, 8], s)
+    keccak_cells([p[0], 6, 7, 8], s, final=0)
     return
 
 def main():
@@ -107,16 +110,22 @@ def fixed(x):
         a[k] = x
     q = addr(pad)
     assert q[1] == x
+    z = StackBuf(13)
+    for k in unroll(0, 13):
+        z[k] = 0
     h = StackBuf(13)
-    keccak([x, x], [x, x], h, tail=a)
+    keccak([x, x], [x, x], h, tail=a, state=z)
     return h[0] + h[12]
 
 def free(x):
     a = StackBuf(4)
     for k in unroll(0, 4):
         a[k] = x
+    z = StackBuf(13)
+    for k in unroll(0, 13):
+        z[k] = 0
     h = StackBuf(13)
-    keccak([x, x], [x, x], h, tail=a)
+    keccak([x, x], [x, x], h, tail=a, state=z)
     return h[0] + h[12]
 
 def main():
@@ -129,23 +138,26 @@ def main():
     }
 }
 
-/// A frame an `addr()` fixes, with several blocks to copy after `n` cells (tails, a state, two- and thirteen-cell
-/// outputs), at every offset modulo the window. The fresh runs are each laid out in a window, so one copy puts every
-/// block in one: the compiler asserts it, panicking on a block still across a window after the copy.
+/// A frame an `addr()` fixes, with several blocks after `n` cells (tails, states, two- and thirteen-cell outputs), at
+/// every offset modulo the window: the lowering lays each run out in one, and the compiler panics on a block still
+/// across a window.
 #[test]
 fn fixed_frame_with_several_blocks() {
     let body = "    a = StackBuf(4)
     for k in unroll(0, 4):
         a[k] = x
+    z = StackBuf(13)
+    for k in unroll(0, 13):
+        z[k] = 0
     h = StackBuf(13)
-    keccak([x, x], [x, x], h, tail=a)
+    keccak([x, x], [x, x], h, tail=a, state=z)
     d = StackBuf(2)
     keccak([h[0], x], [x, h[1]], d, tail=a)
-    e = StackBuf(13)
+    e = StackBuf(2)
     keccak_cells([d[0]], e, state=h)
     f = StackBuf(2)
     keccak([e[0], e[1]], [d[1], x], f, tail=a)
-    return e[0] + e[12] + f[1]
+    return e[0] + h[12] + f[1]
 ";
     for n in 1..=17 {
         let src = format!(
@@ -198,4 +210,165 @@ def main():
     }
     src += "    return\n";
     assert_eq!(run(&src), Ok(()));
+}
+
+/// A value slot read from a parameter after `k` cells of others, at every offset modulo the window.
+#[test]
+fn parameter_value_slots() {
+    for k in 1..=16 {
+        let src = format!(
+            "\
+def h(p: StackBuf({k}), v: StackBuf(2)):
+    d = StackBuf(2)
+    keccak_row([p[0], 0, 0, 0, 0, 0, 0, 0, 0], d, x0=v, val=1, out_two=1)
+    return d[0]
+
+def main():
+    p = StackBuf({k})
+    for i in unroll(0, {k}):
+        p[i] = const(i + 1)
+    v = StackBuf(2)
+    v[0] = 7
+    v[1] = 9
+    d = StackBuf(2)
+    keccak_row([p[0], 0, 0, 0, 0, 0, 0, 0, 0], d, x0=v, val=1, out_two=1)
+    assert h(p, v) == d[0]
+    return
+"
+        );
+        assert_eq!(run(&src), Ok(()), "k = {k}");
+    }
+}
+
+/// A placed write into a parameter after `k` cells of others, its two cells already holding the value's bytes and
+/// others: at every offset modulo the window, the cells' other bytes survive the copy to a fresh run, and a wrong value
+/// byte fails.
+#[test]
+fn placed_outputs_into_parameters() {
+    for k in 1..=16 {
+        for wrong in [false, true] {
+            let src = format!(
+                "\
+def h(p: StackBuf({k}), out: StackBuf(2)):
+    keccak_row([p[0], 0, 0, 0, 0, 0, 0, 0, 0], out, out_two=1, place=4)
+    return
+
+def main():
+    p = StackBuf({k})
+    for i in unroll(0, {k}):
+        p[i] = const(i + 1)
+    d = StackBuf(2)
+    keccak_row([p[0], 0, 0, 0, 0, 0, 0, 0, 0], d, out_two=1, place=4)
+    out = StackBuf(2)
+    out[0] = d[0] + {}
+    out[1] = d[1]
+    h(p, out)
+    return
+",
+                if wrong { "1 * GEN ** 40" } else { "0" }
+            );
+            let result = run(&src);
+            match wrong {
+                false => assert_eq!(result, Ok(()), "k = {k}"),
+                true => assert!(matches!(result, Err(Fault::Conflict { .. })), "k = {k}: {result:?}"),
+            }
+        }
+    }
+}
+
+/// A placed write into an unwritten parameter after `k` cells of others, which the caller reads afterwards: at every
+/// offset modulo the window the relaid write reaches the caller's cells, and a run of each layout proves.
+#[test]
+fn placed_outputs_into_unwritten_parameters() {
+    let src = |k: usize| {
+        format!(
+            "\
+def h(p: StackBuf({k}), out: StackBuf(2)):
+    keccak_row([p[0], 0, 0, 0, 0, 0, 0, 0, 0], out, out_two=1, place=4)
+    return
+
+def main():
+    p = StackBuf({k})
+    for i in unroll(0, {k}):
+        p[i] = const(i + 1)
+    d = StackBuf(2)
+    keccak_row([p[0], 0, 0, 0, 0, 0, 0, 0, 0], d, out_two=1, place=4)
+    out = StackBuf(2)
+    h(p, out)
+    assert out[0] == d[0]
+    assert out[1] == d[1]
+    return
+"
+        )
+    };
+    for k in 1..=16 {
+        assert_eq!(run(&src(k)), Ok(()), "k = {k}");
+    }
+    for k in [1, 15] {
+        crate::common::prove_and_verify(&src(k), &[], [F192::ZERO; 2]);
+    }
+}
+
+/// Slices of one long buffer in a frame an `addr()` fixes, a tail and a placed output after `n` cells: at every offset
+/// modulo the window some cross one and are copied, through the frame pointer the function then writes first.
+#[test]
+fn fixed_frame_long_buffer() {
+    for n in 1..=17 {
+        let src = format!(
+            "\
+def fixed(x):
+    pad = StackBuf(1)
+    pad[0] = x
+    q = addr(pad)
+    assert q[1] == x
+    m = StackBuf({n} + 6)
+    for k in unroll(0, {n} + 4):
+        m[k] = x + const(k)
+    d = StackBuf(2)
+    keccak([x, x], [x, x], d, tail=m[{n}:{n} + 4])
+    keccak_row([d[0], 0, 0, 0, 0, 0, 0, 0, 0], m[{n} + 4:{n} + 6], out_two=1, place=4)
+    return d[1] + m[{n} + 4] + m[{n} + 5]
+
+def free(x):
+    t = StackBuf(4)
+    for k in unroll(0, 4):
+        t[k] = x + const({n} + k)
+    d = StackBuf(2)
+    keccak([x, x], [x, x], d, tail=t)
+    e = StackBuf(2)
+    keccak_row([d[0], 0, 0, 0, 0, 0, 0, 0, 0], e, out_two=1, place=4)
+    return d[1] + e[0] + e[1]
+
+def main():
+    y = fixed(5)
+    assert y == free(5)
+    return
+"
+        );
+        assert_eq!(run(&src), Ok(()), "n = {n}");
+    }
+}
+
+/// Placed outputs sliding over one buffer of a loop frame, one an arm of a `match`: each arm writing across a window
+/// copies through the loop frame's own pointer, into a fresh run those arms share. Every arm runs in some frame.
+#[test]
+fn placed_outputs_in_arms_of_a_loop_frame() {
+    let src = "\
+@inline
+def arm(m, v: Const):
+    keccak_row([const(v + 1), 0, 0, 0, 0, 0, 0, 0, 0], m[v:v + 2], out_two=1, place=4)
+    d = StackBuf(2)
+    keccak_row([const(v + 1), 0, 0, 0, 0, 0, 0, 0, 0], d, out_two=1, place=4)
+    assert m[v] == d[0]
+    assert m[v + 1] == d[1]
+    return d[0]
+
+def main():
+    for i in mul_range(1, GEN ** 33):
+        m = StackBuf(34)
+        y = match(log(i), range(0, 33), lambda v: arm(m, v))
+    return
+";
+    assert_eq!(run(src), Ok(()));
+    crate::common::prove_and_verify(src, &[], [F192::ZERO; 2]);
 }

@@ -15,15 +15,13 @@ challenges for every opening therefore computes them once.
 Also: a prefix of a computation weighs at most the computation (`QueryCostAtMost.of_bind`).
 -/
 
-set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace Common
 
-variable {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
-  [∀ t : hs.Domain, SampleableType (hs.Range t)]
+variable {ι : Type} {hs : OracleSpec.{0, 0} ι}
 
 /-- **A coin-free computation**: every query on every path is a random-oracle query. -/
 def NoCoins {α : Type} : OracleComp (unifSpec + hs) α → Prop
@@ -33,9 +31,6 @@ def NoCoins {α : Type} : OracleComp (unifSpec + hs) α → Prop
 
 theorem noCoins_pure {α : Type} (a : α) : NoCoins (pure a : OracleComp (unifSpec + hs) α) :=
   trivial
-
-theorem noCoins_hq_bind {α : Type} (t : ι) (k : hs.Range t → OracleComp (unifSpec + hs) α) :
-    NoCoins (hq t >>= k) ↔ ∀ u, NoCoins (k u) := Iff.rfl
 
 theorem noCoins_bind {α β : Type} {X : OracleComp (unifSpec + hs) α}
     {f : α → OracleComp (unifSpec + hs) β} (hX : NoCoins X) (hf : ∀ a, NoCoins (f a)) :
@@ -52,6 +47,11 @@ theorem noCoins_map {α β : Type} {X : OracleComp (unifSpec + hs) α} (f : α �
     (hX : NoCoins X) : NoCoins (f <$> X) := by
   rw [map_eq_bind_pure_comp]
   exact noCoins_bind hX fun _ ↦ trivial
+
+variable [DecidableEq ι] [∀ t : hs.Domain, SampleableType (hs.Range t)]
+
+theorem noCoins_hq_bind {α : Type} (t : ι) (k : hs.Range t → OracleComp (unifSpec + hs) α) :
+    NoCoins (hq t >>= k) ↔ ∀ u, NoCoins (k u) := Iff.rfl
 
 theorem noCoins_hq (t : ι) : NoCoins (hq (hs := hs) t) := by
   have := (noCoins_hq_bind (hs := hs) t pure).mpr fun _ ↦ trivial

@@ -1,17 +1,17 @@
 //! The entry point that proves one node of an aggregation tree. The witness streams it pushes, and their order, are
 //! transcribed in Lean as `formal/Statement/LeanVmGuestProver.lean`'s `honestPushes`: a change here lands there too.
 
-use super::cells::count;
+use super::cells::{count, symbol};
 use super::child::gen_verify;
 use super::coverage::plan_coverage;
 use super::deferred::{DeferredBytecodeClaim, FreshClaim, aggregate_deferred_claims, bytecode_sums};
 use super::error::AggregateError;
-use super::guest::{fs_seed, unified_guest};
+use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 #[cfg(test)]
-use super::hints::FORGE;
+use super::hints::{FORGE, REFUSAL};
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
 use super::proof::{AggregateProof, is_sorted};
-use super::statement::{lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest};
+use super::statement::{CLAIM_CELLS, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest};
 use super::{AggregateClaims, MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE, OutputClaims};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use isa::{Prover, Stats};
@@ -19,7 +19,7 @@ use lean_da::CELLS_PER_ROW;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
-use primitives::field::F128;
+use primitives::field::F192;
 use std::sync::{Mutex, PoisonError};
 
 /// Aggregate leanXMSS and leanSPHINCS signatures, blobs and the claims of child proofs, on the prover `P`, also
@@ -82,10 +82,22 @@ pub fn aggregate<P: Prover>(
             .map(|i| (i, root))
             .ok_or(AggregateError::InvalidInput("the requested DA root is not a child's"))?,
     };
+    // A root whose digest is zero is published from the node's own slot, which holds zeros without blobs, as
+    // `formal/`'s `daPick` does.
+    let da_pick = if verifier::da::digest(da_root) == [0; 32] {
+        own
+    } else {
+        da_pick
+    };
 
     // The request's checks, on the claim lists alone, before any costly work.
     if !children.iter().all(|(claims, _)| is_sorted(claims)) {
         return Err(AggregateError::InvalidChild);
+    }
+    if declare.is_some_and(|claims| !is_sorted(claims)) {
+        return Err(AggregateError::InvalidInput(
+            "the requested claim lists are not strictly sorted",
+        ));
     }
     let raw_lean_xmss_claims = sorted_claims(&mut raw_lean_xmss);
     let raw_lean_sphincs_claims = sorted_claims(&mut raw_lean_sphincs);
@@ -97,14 +109,17 @@ pub fn aggregate<P: Prover>(
     // Nothing here verifies a child (see `AGENTS.md`): the replay reads out of its proof the summary `gen_verify`
     // builds the guest's witness from, and fails only on a proof it cannot walk.
     let _span = tracing::info_span!("Replay children").entered();
-    let carried_points: Vec<Vec<F128>> = children.iter().map(|(_, proof)| proof.bytecode_point.clone()).collect();
+    let carried_points: Vec<Vec<F192>> = children
+        .iter()
+        .map(|(_, proof)| proof.defer.bytecode_point.clone())
+        .collect();
     let carried_sums = bytecode_sums::<P>(&carried_points);
     let carried: Vec<DeferredBytecodeClaim> = carried_points
         .into_iter()
         .zip(&carried_sums)
         .map(|(point, sums)| DeferredBytecodeClaim::from_sums(point, sums))
         .collect();
-    let public_inputs: Vec<[F128; 2]> = children
+    let public_inputs: Vec<[F192; 2]> = children
         .iter()
         .zip(&carried)
         .map(|((claims, _), defer)| statement_digest(claims, defer))
@@ -135,16 +150,18 @@ pub fn aggregate<P: Prover>(
             count(usize::from(blobs.is_some())),
         ],
     );
-    hints.push("fs_seed", fs_seed().to_vec());
+    hints.push("fiat_shamir_iv", fiat_shamir_iv_scalars().to_vec());
     // Both lists in the guest's order, leanXMSS first: each one's split, its declared claims, then its duplicates.
-    let lean_xmss_cells: Vec<[F128; 4]> = cover.lean_xmss.signers.iter().map(lean_xmss_claim_cells).collect();
-    let lean_sphincs_cells: Vec<[F128; 4]> = cover
-        .lean_sphincs
-        .signers
-        .iter()
-        .map(lean_sphincs_claim_cells)
-        .collect();
-    for cells in [&lean_xmss_cells, &lean_sphincs_cells] {
+    let lists: [Vec<[F192; CLAIM_CELLS]>; 2] = [
+        cover.lean_xmss.signers.iter().map(lean_xmss_claim_cells).collect(),
+        cover
+            .lean_sphincs
+            .signers
+            .iter()
+            .map(lean_sphincs_claim_cells)
+            .collect(),
+    ];
+    for cells in lists {
         if !cells.is_empty() {
             hints.push("signers_split", list_split(cells.len()));
         }
@@ -189,9 +206,8 @@ pub fn aggregate<P: Prover>(
         FreshClaim::at(summaries[i].bytecode_point.iter().copied().map(from_scalar).collect())
     });
     // Each child's witness is its own, one child per worker: nothing inside dispatches.
-    let verified = P::map_collect(children.len(), |i| {
-        gen_verify(kbc, &children[i].1.proof, &summaries[i], &fresh[i].values)
-    });
+    let verified = P::map_collect(children.len(), |i| gen_verify(kbc, &summaries[i], &fresh[i].values));
+    drop(summaries);
     for (i, ((claims, _), verified)) in children.iter().zip(verified).enumerate() {
         hints.push(
             "child_meta",
@@ -217,7 +233,7 @@ pub fn aggregate<P: Prover>(
                 }
             }
         }
-        hints.push("child_defer", carried[i].cells());
+        hints.push("child_defer", carried[i].to_words());
         let child_da = verifier::da::digest(claims.da_commitment);
         hints.push("child_da", hash_to_scalars(&child_da).to_vec());
         hints.extend(verified?);
@@ -246,7 +262,7 @@ pub fn aggregate<P: Prover>(
         for i in 0..matrix.n_blobs() {
             for j in 0..CELLS_PER_ROW {
                 let cell = matrix.cell(i, j).expect("a cell of a blob below n_blobs");
-                hints.push("da_symbols", cell.iter().map(|&w| F128::from(w)).collect());
+                hints.push("da_symbols", cell.iter().copied().map(symbol).collect());
             }
         }
     }
@@ -264,18 +280,17 @@ pub fn aggregate<P: Prover>(
     let public_input = statement_digest(&claims, &defer).map(|x| to_scalar(&x));
     let (proof, stats) = P::prove(unified_guest(), &hints.witness(), public_input, log_inv_rate).map_err(|error| {
         tracing::debug!(%error, "proving failed");
+        #[cfg(test)]
+        REFUSAL.with(|refusal| *refusal.borrow_mut() = Some(error));
         AggregateError::ProvingFailed
     })?;
-    let proof = AggregateProof {
-        bytecode_point: defer.bytecode_point,
-        proof,
-    };
+    let proof = AggregateProof { defer, proof };
     Ok((claims, proof, stats))
 }
 
 /// Sort raw signatures on their claims and drop repeats: on the whole (pubkey, message) pair, so a signer may appear
 /// once per message, and one claim needs one signature, whatever leaf index a leanXMSS one carries. Returns the claims.
-fn sorted_claims<K: Ord + Copy, S>(raw: &mut Vec<(K, [u8; 32], S)>) -> Vec<(K, [u8; 32])> {
+fn sorted_claims<K: Ord + Copy, S, const M: usize>(raw: &mut Vec<(K, [u8; M], S)>) -> Vec<(K, [u8; M])> {
     raw.sort_by_key(|(pk, message, _)| (*pk, *message));
     raw.dedup_by_key(|(pk, message, _)| (*pk, *message));
     raw.iter().map(|(pk, message, _)| (*pk, *message)).collect()

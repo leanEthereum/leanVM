@@ -115,7 +115,12 @@ fn pool() -> &'static Pool {
             std::thread::Builder::new()
                 .name(format!("parallel-{id}"))
                 .spawn(move || worker_main(pool, id))
-                .expect("failed to spawn a pool worker");
+                .unwrap_or_else(|e| {
+                    // Without every worker the pool cannot run, and a panic would leave the spawned ones parked on
+                    // a pool that never starts, failing every later setup: stop the process instead.
+                    eprintln!("parallel: cannot spawn pool worker {id}: {e}");
+                    std::process::abort()
+                });
         }
         pool
     })

@@ -86,11 +86,14 @@ fn perf_cores() -> usize {
     logical
 }
 
-/// The distinct physical cores behind the CPUs this process may run on: a core whose
-/// threads include at least one allowed CPU counts once.
+/// The physical cores available to the calling thread, whose affinity the workers inherit:
+/// a core whose threads include at least one allowed CPU counts once.
 #[cfg(target_os = "linux")]
 fn allowed_cores() -> Option<usize> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    // `thread-self` exists from Linux 3.17; before, the process's mask is the closest there is.
+    let status = std::fs::read_to_string("/proc/thread-self/status")
+        .or_else(|_| std::fs::read_to_string("/proc/self/status"))
+        .ok()?;
     let allowed = status
         .lines()
         .find_map(|line| line.strip_prefix("Cpus_allowed_list:"))?;

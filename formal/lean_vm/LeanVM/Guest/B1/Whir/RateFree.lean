@@ -36,7 +36,6 @@ variable (lv : OsLv)
 @[simp] theorem rf_foldsOff : lv.rf.foldsOff = lv.foldsOff := rfl
 @[simp] theorem rf_leafCells : lv.rf.leafCells = lv.leafCells := rfl
 @[simp] theorem rf_logCols : lv.rf.logCols = lv.logCols := rfl
-@[simp] theorem rf_highBits : lv.rf.highBits = lv.highBits := rfl
 @[simp] theorem rf_prefixLen : lv.rf.prefixLen = lv.prefixLen := rfl
 @[simp] theorem rf_resFoldOff : lv.rf.resFoldOff = lv.resFoldOff := rfl
 @[simp] theorem rf_vanish : lv.rf.vanish = lv.vanish := rfl
@@ -47,38 +46,56 @@ variable (c : OsCfg) (L : List OsLv)
 
 /-! ## The blocks -/
 
-theorem osFinalMsg_wl (lv : OsLv) (s : OsSt) :
-    osFinalMsg (c.withLevels L) lv s = osFinalMsg c lv.rf s := by
-  dsimp only [osFinalMsg, OsCfg.withLevels, OsLv.rf_folds]
+theorem osB_wl : osB (c.withLevels L) = osB c := rfl
+
+theorem osSpread_wl : osSpread (c.withLevels L) = osSpread c := rfl
+
+theorem osRound_wl (i : ℕ) (s : OsSt) : osRound (c.withLevels L) i s = osRound c i s := by
+  dsimp only [osRound, osFch, osB_wl]
+
+theorem osRounds_wl : ∀ (i n : ℕ) (s : OsSt), osRounds (c.withLevels L) i n s = osRounds c i n s
+  | _, 0, _ => rfl
+  | i, n + 1, s => by
+    simp only [osRounds, osRound_wl, osRounds_wl (i + 1) n]
+
+theorem osGlue_wl (lvl : ℕ) (s : OsSt) : osGlue (c.withLevels L) lvl s = osGlue c lvl s := by
+  dsimp only [osGlue, osOodSc, osBetas, osMus, osB_wl]
+
+theorem osOodFacs_wl : ∀ (fs : List (ℕ × ℕ × ℕ)) (sc k : ℕ),
+    osOodFacs (c.withLevels L) sc fs k = osOodFacs c sc fs k
+  | [], _, _ => rfl
+  | (zo, src) :: rest, sc, k => by
+    simp only [osOodFacs, osOodFacs_wl rest, osOodz, osB_wl]
+
+theorem osFinalMsg_wl (s : OsSt) : osFinalMsg (c.withLevels L) s = osFinalMsg c s := by
+  dsimp only [osFinalMsg, OsCfg.withLevels, osFmsg, osB_wl]
 
 theorem osCommit_wl (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     osCommit (c.withLevels L) lvl lv s = osCommit c lvl lv.rf s := by
-  dsimp only [osCommit, OsCfg.withLevels, OsLv.rf_folds, OsLv.rf_logCols]
+  dsimp only [osCommit, OsCfg.withLevels, OsLv.rf_logCols, osOodz, osRoots, osB_wl]
 
 theorem osPositions_wl (lvl : ℕ) (s : OsSt) :
     osPositions (c.withLevels L) lvl s = osPositions c lvl s := by
   dsimp only [osPositions, OsCfg.withLevels, OsCfg.lvAt]
 
 theorem osRates_wl (lvl : ℕ) (s : OsSt) : osRates (c.withLevels L) lvl s = osRates c lvl s := by
-  dsimp only [osRates, OsCfg.withLevels, OsCfg.lvAt]
+  dsimp only [osRates, OsCfg.withLevels, OsCfg.lvAt, osQpos, osB_wl]
 
 theorem osHsFinal_wl (lv : OsLv) (s : OsSt) :
     osHsFinal (c.withLevels L) lv s = osHsFinal c lv.rf s := by
-  dsimp only [osHsFinal, OsCfg.withLevels, OsLv.rf_folds, OsLv.rf_vanish]
-
-theorem osHsMid_rf (lvl : ℕ) (lv : OsLv) (s : OsSt) : osHsMid lvl lv s = osHsMid lvl lv.rf s := by
-  dsimp only [osHsMid, OsLv.rf_folds, OsLv.rf_vanish, OsLv.rf_highBits, OsLv.rf_logCols]
+  dsimp only [osHsFinal, OsCfg.withLevels, OsLv.rf_vanish, osFmsg, osB_wl]
 
 theorem osQueriesName_wl : osQueriesName { c with levels := L } = osQueriesName c := rfl
 
 theorem osQueries_wl (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     osQueries (c.withLevels L) lvl lv s = osQueries c lvl lv.rf s := by
-  dsimp only [osQueries, OsCfg.withLevels, OsLv.rf_foldsOff, OsCfg.lvAt, osQueriesName_wl]
+  dsimp only [osQueries, OsCfg.withLevels, OsLv.rf_foldsOff, OsCfg.lvAt, osQueriesName_wl, osFch,
+    osRoots, osZeros, osSpread_wl, osB_wl]
 
 theorem osLevel_wl (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     osLevel (c.withLevels L) lvl lv s = osLevel c lvl lv.rf s := by
   simp only [osLevel, osRates_wl, osFinalMsg_wl, osCommit_wl, osPositions_wl, osHsFinal_wl, osQueries_wl,
-    OsLv.rf_folds, OsLv.rf_foldsOff, ← osHsMid_rf]
+    OsLv.rf_folds, OsLv.rf_foldsOff, osRounds_wl, osGlue_wl]
 
 theorem osLevels_wl :
     ∀ (lvl : ℕ) (L' : List OsLv) (s : OsSt),
@@ -116,7 +133,7 @@ theorem osOodWeights_wl (tch : ℕ) :
   | prevCols, ol, lv :: L', acc, k => by
     have e : ∀ k, osOodWeight (c.withLevels L) tch prevCols ol lv k = osOodWeight c tch prevCols ol lv.rf k := by
       intro k
-      dsimp only [osOodWeight, OsCfg.withLevels, OsLv.rf_foldsOff]
+      simp only [osOodWeight, osOodFacs_wl, OsLv.rf_foldsOff, osFch, osOodSc, osB_wl]
     simp only [List.map_cons, osOodWeights, e, OsLv.rf_logCols, osOodWeights_wl tch _ ol.succ L']
 
 theorem osPtBlks_congr {c' : OsCfg} {tch : ℕ} (h : ∀ i, osPtSrc c tch i = osPtSrc c' tch i)
@@ -130,21 +147,15 @@ theorem osPtBlks_congr {c' : OsCfg} {tch : ℕ} (h : ∀ i, osPtSrc c tch i = os
 theorem headD_rf (L : List OsLv) : (L.map OsLv.rf).headD default = (L.headD default).rf := by
   cases L <;> rfl
 
-theorem getD_rf (L : List OsLv) (i : ℕ) : (L.map OsLv.rf).getD i default = (L.getD i default).rf := by
-  induction L generalizing i with
-  | nil => rfl
-  | cons a L ih => cases i with
-    | zero => rfl
-    | succ n => exact ih n
-
 /-- The body at the levels `L` is the body at their rate-free columns. -/
 theorem osBody_wl : osBody (c.withLevels L) = osBody (c.withLevels (L.map OsLv.rf)) := by
   have hpt : ∀ tch i, osPtSrc (c.withLevels L) tch i = osPtSrc (c.withLevels (L.map OsLv.rf)) tch i := by
     intro tch i
-    simp only [osPtSrc, headD_rf, OsLv.rf_folds]
-  simp only [osBody, osHead, osTail, osFinish, osLevels_wl, osBases_wl, osResiduals_wl,
-    osOodWeights_wl, osPtBlks_congr _ (hpt _), List.length_map, getD_rf, headD_rf, OsLv.rf_folds,
-    OsLv.rf_logCols, ← List.map_take, ← List.map_tail, List.map_map]
+    simp only [osPtSrc, headD_rf, OsLv.rf_folds, osFch, osB_wl]
+  simp only [osBody, osHead, osLanes, osLanesChk, osTail, osFinish, osLevels_wl, osBases_wl, osResiduals_wl,
+    osOodWeights_wl, osPtBlks_congr _ (hpt _), List.length_map, headD_rf, OsLv.rf_folds,
+    OsLv.rf_logCols, ← List.map_take, ← List.map_tail, List.map_map, osFmsg, osRoots, osPosTab, osQpos,
+    osOver, osHeadK, osRest, osZeros, osSpread_wl, osB_wl]
   simp only [Function.comp_def, OsLv.rf_rf]
 
 /-- **The body reads the levels' rate-free columns alone.** -/

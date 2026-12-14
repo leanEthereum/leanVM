@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.Pops
 public import LeanVM.Guest.Memory.Fresh
 public import Statement.Prover.Execute
+import Common.FieldLaws
 
 /-!
 # Exact hints
@@ -60,7 +61,8 @@ def Hint.Exact (rd : Reader) (σ : Val) : Hint → Prop
     d.words rd σ = (List.range count).map fun i ↦
       ofK (g ^ ((wordNat (σ v) >>> (start + i * width)) % 2 ^ width))
   | .limbs v ds =>
-    ds.map σ = (List.range ds.length).map fun j ↦ ofK (if j = 0 then (σ v).limb 0 else (σ v).limb 1)
+    ds.map σ = (List.range ds.length).map fun j ↦
+      ofK ([(σ v).limb 0, (σ v).limb 1, (σ v).limb 2].getD j 0)
   | .log2Ceil b nbits floor dst => σ dst = ofK (g ^ max (clog2 (bitsNat (b.words rd σ) nbits)) floor)
   | .inverse x dst => σ dst = if σ x = 0 then 0 else (σ x)⁻¹
   | .witness .. => True
@@ -89,30 +91,30 @@ def Stmt.headOk (p : Atom → Bool) (q : Atom → Atom → Bool) : Atom → List
   | a, .atom b :: _ => !p a || q a b
   | a, _ => !p a
 
+-- Structural recursion, one function per type of the nest (`Stmt`, its blocks, its arms): the kernel
+-- evaluates it far faster than the well-founded recursion a block's patterns `.atom a :: rest` give.
 mutual
+/-- A statement heading `rest` passes: an atom `headOk`, the blocks nested in it `blockNextOk`. -/
+def Stmt.nextOk (p : Atom → Bool) (q : Atom → Atom → Bool) : Stmt → List Stmt → Bool
+  | .atom a, rest => Stmt.headOk p q a rest
+  | .ite _ z n, _ => Stmt.blockNextOk p q z && Stmt.blockNextOk p q n
+  | .match_ _ arms, _ => Stmt.armsNextOk p q arms
+  | .call .., _ => true
+  | .callIf .., _ => true
+  | .dispatch .., _ => true
+  | .ret _, _ => true
+
 /-- **Every atom satisfying `p` is followed, in its block, by an atom `b` with `q a b`**, in the
 block and in the blocks nested in it. -/
 def Stmt.blockNextOk (p : Atom → Bool) (q : Atom → Atom → Bool) : List Stmt → Bool
   | [] => true
-  | .atom a :: rest => Stmt.headOk p q a rest && Stmt.blockNextOk p q rest
-  | .ite _ z n :: rest =>
-    (Stmt.blockNextOk p q z && Stmt.blockNextOk p q n) && Stmt.blockNextOk p q rest
-  | .match_ _ arms :: rest => Stmt.armsNextOk p q arms && Stmt.blockNextOk p q rest
-  | .call .. :: rest => Stmt.blockNextOk p q rest
-  | .callIf .. :: rest => Stmt.blockNextOk p q rest
-  | .dispatch .. :: rest => Stmt.blockNextOk p q rest
-  | .ret _ :: rest => Stmt.blockNextOk p q rest
+  | s :: rest => Stmt.nextOk p q s rest && Stmt.blockNextOk p q rest
 
 /-- `Stmt.blockNextOk` of every arm. -/
 def Stmt.armsNextOk (p : Atom → Bool) (q : Atom → Atom → Bool) : List (List Stmt) → Bool
   | [] => true
   | a :: as => Stmt.blockNextOk p q a && Stmt.armsNextOk p q as
 end
-
-/-- An `inverse` hint. -/
-def isInverse : Atom → Bool
-  | .hint (.inverse ..) => true
-  | _ => false
 
 /-- `assertNe` on the hint's two values. -/
 def pinsInverse : Atom → Atom → Bool
@@ -184,7 +186,7 @@ theorem partnered_seq {k : Out} (hk : Partnered p q k.evs) :
   | .stuck, _ => partnered_noAtom (by simp [Out.seq, Out.evs])
 
 theorem partnered_pick {x : V} {args rets : List V} :
-    ∀ (j : ℕ) (fs : List String), Partnered p q (pick σ x args rets j fs).evs
+    ∀ (j : ℕ) (fs : List FnId), Partnered p q (pick σ x args rets j fs).evs
   | _, [] => partnered_noAtom (by simp [pick, Out.evs])
   | j, f :: fs => by
     unfold pick
@@ -205,7 +207,7 @@ theorem walk_partnered : ∀ (ss : List Stmt), Stmt.blockNextOk p q ss = true �
     Partnered p q (walk σ ss).evs
   | [], _ => partnered_noAtom (by simp [walk, Out.evs])
   | .atom a :: rest, h => by
-    rw [Stmt.blockNextOk, Bool.and_eq_true] at h
+    rw [Stmt.blockNextOk, Stmt.nextOk, Bool.and_eq_true] at h
     have hr := h.2
     have ih := walk_partnered rest hr
     have e : walk σ (.atom a :: rest) = (walk σ rest).pre [.atom a] := by rw [walk, walk1]; rfl
@@ -236,22 +238,22 @@ theorem walk_partnered : ∀ (ss : List Stmt), Stmt.blockNextOk p q ss = true �
       · obtain ⟨b, hb, hq⟩ := ih a' ha' hp
         exact ⟨b, by simp only [Out.pre, Out.evs]; exact List.mem_cons_of_mem _ hb, hq⟩
   | .ite c z n :: rest, h => by
-    simp only [Stmt.blockNextOk, Bool.and_eq_true] at h
+    simp only [Stmt.blockNextOk, Stmt.nextOk, Bool.and_eq_true] at h
     rw [walk, walk1]
     refine partnered_seq (walk_partnered rest h.2) (partnered_pre (partnered_noAtom (by simp)) ?_)
     split
     · exact walk_partnered z h.1.1
     · exact walk_partnered n h.1.2
   | .match_ x arms :: rest, h => by
-    simp only [Stmt.blockNextOk, Bool.and_eq_true] at h
+    simp only [Stmt.blockNextOk, Stmt.nextOk, Bool.and_eq_true] at h
     rw [walk, walk1]
     exact partnered_seq (walk_partnered rest h.2) (walkArms_partnered x 0 arms h.1)
   | .call _ _ _ :: rest, h => by
-    rw [Stmt.blockNextOk] at h
+    rw [Stmt.blockNextOk, Stmt.nextOk, Bool.true_and] at h
     rw [walk, walk1]
     exact partnered_seq (walk_partnered rest h) (partnered_noAtom (by simp [Out.evs]))
   | .callIf c _ _ :: rest, h => by
-    rw [Stmt.blockNextOk] at h
+    rw [Stmt.blockNextOk, Stmt.nextOk, Bool.true_and] at h
     rw [walk, walk1]
     refine partnered_seq (walk_partnered rest h) (partnered_noAtom ?_)
     intro a ha
@@ -260,7 +262,7 @@ theorem walk_partnered : ∀ (ss : List Stmt), Stmt.blockNextOk p q ss = true �
     · cases ha
     · split at ha <;> cases ha
   | .dispatch _ _ _ _ :: rest, h => by
-    rw [Stmt.blockNextOk] at h
+    rw [Stmt.blockNextOk, Stmt.nextOk, Bool.true_and] at h
     rw [walk, walk1]
     exact partnered_seq (walk_partnered rest h) (partnered_pick 0 _)
   | .ret _ :: rest, h => by

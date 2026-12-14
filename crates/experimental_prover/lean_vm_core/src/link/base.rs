@@ -11,7 +11,7 @@
 
 use super::{at, fold};
 use crate::form::Form;
-use primitives::field::{F64, F128, F128Unreduced};
+use primitives::field::{F64, F192, F192Unreduced};
 use std::mem::MaybeUninit;
 
 /// What a block's form is multiplied by.
@@ -34,14 +34,14 @@ pub struct Block {
 /// A linear form over a table's columns, by local index.
 #[derive(Clone, Debug)]
 struct Linear {
-    constant: F128,
-    terms: Vec<(usize, F128)>,
+    constant: F192,
+    terms: Vec<(usize, F192)>,
 }
 
 impl Linear {
     #[inline(always)]
-    fn at(&self, column: impl Fn(usize) -> F64) -> F128 {
-        let sum = self.terms.iter().fold(F128Unreduced::ZERO, |acc, &(c, w)| {
+    fn at(&self, column: impl Fn(usize) -> F64) -> F192 {
+        let sum = self.terms.iter().fold(F192Unreduced::ZERO, |acc, &(c, w)| {
             acc ^ w.mul_base_unreduced(column(c))
         });
         self.constant + sum.reduce()
@@ -49,11 +49,11 @@ impl Linear {
 
     /// The form at two rows, `column(c)` giving column `c` at both, in one pass over the terms.
     #[inline(always)]
-    fn at_pair(&self, column: impl Fn(usize) -> (F64, F64)) -> (F128, F128) {
+    fn at_pair(&self, column: impl Fn(usize) -> (F64, F64)) -> (F192, F192) {
         let (lo, hi) = self
             .terms
             .iter()
-            .fold((F128Unreduced::ZERO, F128Unreduced::ZERO), |(lo, hi), &(c, w)| {
+            .fold((F192Unreduced::ZERO, F192Unreduced::ZERO), |(lo, hi), &(c, w)| {
                 let (a, b) = column(c);
                 (lo ^ w.mul_base_unreduced(a), hi ^ w.mul_base_unreduced(b))
             });
@@ -63,7 +63,7 @@ impl Linear {
 
 /// A linear form's constant and each term's column with its coefficient times `1 + x` and times `x`: the form at a
 /// row folded at `x` from the two rows' columns.
-type SplitLinear = (F128, Vec<(usize, F128, F128)>);
+type SplitLinear = (F192, Vec<(usize, F192, F192)>);
 
 /// A block over the tabulated values: its weight, its gate's slot, the slot of its linear part and a
 /// `(factor, linear form)` pair of slots per product.
@@ -77,8 +77,8 @@ struct Factored {
 
 /// The products of a form, grouped by a shared column: `(column, Σ w·other)` per group, greedily by the column the
 /// most remaining products read.
-fn factor(prods: &[(usize, usize, F128)]) -> Vec<(usize, Linear)> {
-    let mut left: Vec<(usize, usize, F128)> = prods.iter().copied().filter(|p| !p.2.is_zero()).collect();
+fn factor(prods: &[(usize, usize, F192)]) -> Vec<(usize, Linear)> {
+    let mut left: Vec<(usize, usize, F192)> = prods.iter().copied().filter(|p| !p.2.is_zero()).collect();
     let mut out = Vec::new();
     while !left.is_empty() {
         let mut counts = std::collections::BTreeMap::<usize, usize>::new();
@@ -93,7 +93,7 @@ fn factor(prods: &[(usize, usize, F128)]) -> Vec<(usize, Linear)> {
             .max_by_key(|&(c, n)| (*n, std::cmp::Reverse(*c)))
             .map(|(&c, _)| c)
             .unwrap();
-        let mut terms: Vec<(usize, F128)> = Vec::new();
+        let mut terms: Vec<(usize, F192)> = Vec::new();
         left.retain(|&(a, b, w)| {
             if a != column && b != column {
                 return true;
@@ -108,7 +108,7 @@ fn factor(prods: &[(usize, usize, F128)]) -> Vec<(usize, Linear)> {
         out.push((
             column,
             Linear {
-                constant: F128::ZERO,
+                constant: F192::ZERO,
                 terms,
             },
         ));
@@ -125,12 +125,12 @@ pub struct Base<'a> {
     /// Round 1's columns, every row of each, by local index.
     columns: Vec<&'a [F64]>,
     /// After round 1: the slots' values on the explicit rows, `stride` a row.
-    folded: Option<Vec<F128>>,
+    folded: Option<Vec<F192>>,
     /// The slots' values on the padrow.
-    tail: Vec<F128>,
+    tail: Vec<F192>,
     stride: usize,
     /// `eq(τ_F, u)` on every row, when a block is weighted by it.
-    eq: Option<Vec<F128>>,
+    eq: Option<Vec<F192>>,
 }
 
 /// Round 1's columns on one task's rows ([`Base::window`]), one run of words each: column `c` at row `u` is
@@ -148,7 +148,7 @@ const MAX_SLOTS: usize = 128;
 
 /// `p ← p·a(X)` for `p` of `len` coefficients and the linear `a` given at 0 and 1; the new length.
 #[inline(always)]
-fn times_linear(p: &mut [F128; 5], len: usize, (a0, a1): (F128, F128)) -> usize {
+fn times_linear(p: &mut [F192; 5], len: usize, (a0, a1): (F192, F192)) -> usize {
     let b = a0 + a1;
     p[len] = p[len - 1] * b;
     for j in (1..len).rev() {
@@ -161,8 +161,8 @@ fn times_linear(p: &mut [F128; 5], len: usize, (a0, a1): (F128, F128)) -> usize 
 /// `p ← p + w(X)·g(X)·f(X)` for linear `w`, `g` given at 0 and 1, `w` one when absent, and the quadratic `f` in
 /// coefficients.
 #[inline(always)]
-fn add_block(acc: &mut [F128], w: Option<(F128, F128)>, gate: Option<(F128, F128)>, f: [F128; 3]) {
-    let mut p = [f[0], f[1], f[2], F128::ZERO, F128::ZERO];
+fn add_block(acc: &mut [F192], w: Option<(F192, F192)>, gate: Option<(F192, F192)>, f: [F192; 3]) {
+    let mut p = [f[0], f[1], f[2], F192::ZERO, F192::ZERO];
     let mut len = 3;
     for a in gate.into_iter().chain(w) {
         len = times_linear(&mut p, len, a);
@@ -174,8 +174,8 @@ fn add_block(acc: &mut [F128], w: Option<(F128, F128)>, gate: Option<(F128, F128
 
 /// [`add_block`] for a gate that is still a `K` column, by mixed products.
 #[inline(always)]
-fn add_block_base(acc: &mut [F128], w: Option<(F128, F128)>, gate: Option<(F64, F64)>, f: [F128; 3]) {
-    let mut p = [f[0], f[1], f[2], F128::ZERO, F128::ZERO];
+fn add_block_base(acc: &mut [F192], w: Option<(F192, F192)>, gate: Option<(F64, F64)>, f: [F192; 3]) {
+    let mut p = [f[0], f[1], f[2], F192::ZERO, F192::ZERO];
     let mut len = 3;
     if let Some((a0, a1)) = gate {
         let b = a0 + a1;
@@ -196,11 +196,11 @@ fn add_block_base(acc: &mut [F128], w: Option<(F128, F128)>, gate: Option<(F64, 
 
 /// A block's gate times its form at a row of slot values, unweighted.
 #[inline(always)]
-fn form_at(b: &Factored, row: &[F128]) -> F128 {
+fn form_at(b: &Factored, row: &[F192]) -> F192 {
     let products = b
         .products
         .iter()
-        .fold(F128Unreduced::ZERO, |acc, &(f, l)| acc ^ row[f].mul_unreduced(row[l]));
+        .fold(F192Unreduced::ZERO, |acc, &(f, l)| acc ^ row[f].mul_unreduced(row[l]));
     let form = row[b.linear] + products.reduce();
     b.gate.map_or(form, |g| row[g] * form)
 }
@@ -208,7 +208,7 @@ fn form_at(b: &Factored, row: &[F128]) -> F128 {
 impl<'a> Base<'a> {
     /// `columns` holds every local column of the table, every row; `padrow` the table's padding row; `eq` the table
     /// of `eq(τ_F, ·)` when a block is weighted by it.
-    pub fn new(blocks: Vec<Block>, columns: Vec<&'a [F64]>, padrow: &[F64], eq: Option<Vec<F128>>) -> Self {
+    pub fn new(blocks: Vec<Block>, columns: Vec<&'a [F64]>, padrow: &[F64], eq: Option<Vec<F192>>) -> Self {
         let mut factors: Vec<usize> = Vec::new();
         let mut linears: Vec<Linear> = Vec::new();
         let slot = |c: usize, factors: &mut Vec<usize>| {
@@ -281,10 +281,10 @@ impl<'a> Base<'a> {
 
     /// The slots' values at a row of `K` values, `column` reading a local column there: the first `stride` of `out`.
     #[inline(always)]
-    fn slots(&self, column: impl Fn(usize) -> F64 + Copy, out: &mut [MaybeUninit<F128>]) {
+    fn slots(&self, column: impl Fn(usize) -> F64 + Copy, out: &mut [MaybeUninit<F192>]) {
         let n = self.factors.len();
         for (o, &c) in out.iter_mut().zip(&self.factors) {
-            o.write(F128::from(column(c)));
+            o.write(F192::from(column(c)));
         }
         for (o, l) in out[n..].iter_mut().zip(&self.linears) {
             o.write(l.at(column));
@@ -304,12 +304,12 @@ impl<'a> Base<'a> {
 
     /// Call `f` on the slots' values at row `u`, which `rows` covers before the first fold.
     #[inline(always)]
-    fn with_row<R>(&self, rows: &Window, u: usize, f: impl FnOnce(&[F128]) -> R) -> R {
+    fn with_row<R>(&self, rows: &Window, u: usize, f: impl FnOnce(&[F192]) -> R) -> R {
         let s = self.stride;
         match &self.folded {
             Some(folded) => f(folded.get(u * s..(u + 1) * s).unwrap_or(&self.tail)),
             None if rows.cols.first().is_some_and(|c| u - rows.start < c.len()) => {
-                let mut row = [MaybeUninit::<F128>::uninit(); MAX_SLOTS];
+                let mut row = [MaybeUninit::<F192>::uninit(); MAX_SLOTS];
                 let u = u - rows.start;
                 self.slots(|c| rows.cols[c][u], &mut row[..s]);
                 // SAFETY: `slots` wrote each of the first `s` values.
@@ -323,12 +323,12 @@ impl<'a> Base<'a> {
     /// with `omega` on the executed rows. Its values at 0 and 1 sum to what the blocks sum to before any row is
     /// bound. With `tau0`, `ω` is `θ·eq(τ, ·)` there and `tau0` is `τ`'s first coordinate, so a pair of executed
     /// rows has `ω(X) = (ω_0 + ω_1)·eq(τ_0, X)` and the product with `eq(τ_0, X)` is taken once.
-    pub fn omega_round(&self, omega: &[F128], tau0: Option<F128>) -> [F128; 5] {
+    pub fn omega_round(&self, omega: &[F192], tau0: Option<F192>) -> [F192; 5] {
         let pairs = omega.len().div_ceil(2);
         let whole = if tau0.is_some() { omega.len() / 2 } else { 0 };
         let (factored, direct) = parallel::fold_reduce(
             pairs.div_ceil(FOLD_ROWS),
-            || ([F128Unreduced::ZERO; 4], [F128::ZERO; 5]),
+            || ([F192Unreduced::ZERO; 4], [F192::ZERO; 5]),
             |(factored, direct), task| {
                 let range = task * FOLD_ROWS..pairs.min((task + 1) * FOLD_ROWS);
                 let rows = self.window(2 * range.start, 2 * range.end);
@@ -337,7 +337,7 @@ impl<'a> Base<'a> {
                     if w0.is_zero() && w1.is_zero() {
                         continue;
                     }
-                    let (mut under, mut eq_blocks) = ([F128::ZERO; 4], [F128::ZERO; 5]);
+                    let (mut under, mut eq_blocks) = ([F192::ZERO; 4], [F192::ZERO; 5]);
                     self.pair(&rows, k, true, true, &mut under, &mut eq_blocks);
                     if k < whole {
                         let s = w0 + w1;
@@ -367,9 +367,9 @@ impl<'a> Base<'a> {
         // `eq(τ_0, X) = 1 + τ_0 + X`.
         let mut out = direct;
         if let Some(t) = tau0 {
-            let f = factored.map(F128Unreduced::reduce);
+            let f = factored.map(F192Unreduced::reduce);
             for j in 0..4 {
-                out[j] += f[j] * (F128::ONE + t);
+                out[j] += f[j] * (F192::ONE + t);
                 out[j + 1] += f[j];
             }
         }
@@ -384,7 +384,7 @@ impl<'a> Base<'a> {
     /// Add the pair `(2k, 2k + 1)`'s round polynomial: the `ω` blocks without their weight to `omega` when
     /// `with_omega`, the others to `acc`. Without `x1`, the `X` coefficient added to `omega` may be anything.
     #[inline(always)]
-    pub fn pair(&self, rows: &Window, k: usize, with_omega: bool, x1: bool, omega: &mut [F128], acc: &mut [F128]) {
+    pub fn pair(&self, rows: &Window, k: usize, with_omega: bool, x1: bool, omega: &mut [F192], acc: &mut [F192]) {
         let eq = self.eq.as_ref().map(|e| (at(e, 2 * k), at(e, 2 * k + 1)));
         if self.folded.is_none() && rows.cols.first().is_some_and(|c| 2 * k + 1 - rows.start < c.len()) {
             self.pair_columns(rows, k, with_omega, eq, omega, acc);
@@ -404,7 +404,7 @@ impl<'a> Base<'a> {
                     // A block that is its form alone puts the form's `X` coefficient only in the sum's, which
                     // without `x1` is not wanted: its value at the second row is skipped.
                     let exact = x1 || w.is_some() || block.gate.is_some();
-                    let (mut c0, mut c1, mut c2) = (F128Unreduced::ZERO, F128Unreduced::ZERO, F128Unreduced::ZERO);
+                    let (mut c0, mut c1, mut c2) = (F192Unreduced::ZERO, F192Unreduced::ZERO, F192Unreduced::ZERO);
                     for &(f, l) in &block.products {
                         let (a0, a1, b0, b1) = (lo[f], hi[f], lo[l], hi[l]);
                         c0 ^= a0.mul_unreduced(b0);
@@ -418,7 +418,7 @@ impl<'a> Base<'a> {
                     let mid = if exact {
                         f0 + hi[block.linear] + c1.reduce() + f2
                     } else {
-                        F128::ZERO
+                        F192::ZERO
                     };
                     add_block(out, w, block.gate.map(|g| (lo[g], hi[g])), [f0, mid, f2]);
                 }
@@ -434,9 +434,9 @@ impl<'a> Base<'a> {
         rows: &Window,
         k: usize,
         with_omega: bool,
-        eq: Option<(F128, F128)>,
-        omega: &mut [F128],
-        acc: &mut [F128],
+        eq: Option<(F192, F192)>,
+        omega: &mut [F192],
+        acc: &mut [F192],
     ) {
         let (u0, u1) = (2 * k - rows.start, 2 * k + 1 - rows.start);
         let n = self.factors.len();
@@ -445,8 +445,8 @@ impl<'a> Base<'a> {
             (c[u0], c[u1])
         };
         // The linear slots at both rows.
-        let mut lo = [MaybeUninit::<F128>::uninit(); MAX_SLOTS];
-        let mut hi = [MaybeUninit::<F128>::uninit(); MAX_SLOTS];
+        let mut lo = [MaybeUninit::<F192>::uninit(); MAX_SLOTS];
+        let mut hi = [MaybeUninit::<F192>::uninit(); MAX_SLOTS];
         for ((l, a), b) in self.linears.iter().zip(&mut lo).zip(&mut hi) {
             let (x, y) = l.at_pair(|c| {
                 let col = rows.cols[c];
@@ -467,7 +467,7 @@ impl<'a> Base<'a> {
             if w.is_some_and(|w| w.0.is_zero() && w.1.is_zero()) {
                 continue;
             }
-            let (mut c0, mut c1, mut c2) = (F128Unreduced::ZERO, F128Unreduced::ZERO, F128Unreduced::ZERO);
+            let (mut c0, mut c1, mut c2) = (F192Unreduced::ZERO, F192Unreduced::ZERO, F192Unreduced::ZERO);
             for &(f, l) in &block.products {
                 let ((a0, a1), (b0, b1)) = (factor(f), (lo[l - n], hi[l - n]));
                 c0 ^= b0.mul_base_unreduced(a0);
@@ -482,7 +482,7 @@ impl<'a> Base<'a> {
     }
 
     /// Bind the lowest row variable at `x`: `explicit` rows after.
-    pub fn fold(&mut self, explicit: usize, x: F128) {
+    pub fn fold(&mut self, explicit: usize, x: F192) {
         let s = self.stride;
         let n = self.factors.len();
         // Before the first fold, each linear form at the folded row is `(1 + x)·L(lo) + x·L(hi)`: its coefficients
@@ -491,7 +491,7 @@ impl<'a> Base<'a> {
             Some(_) => Vec::new(),
             None => (self.linears.iter())
                 .map(|l| {
-                    let terms = l.terms.iter().map(|&(c, w)| (c, w * (F128::ONE + x), w * x)).collect();
+                    let terms = l.terms.iter().map(|&(c, w)| (c, w * (F192::ONE + x), w * x)).collect();
                     (l.constant, terms)
                 })
                 .collect(),
@@ -511,10 +511,10 @@ impl<'a> Base<'a> {
                                 let column = |c: usize| (cols.cols[c][u], cols.cols[c][u + 1]);
                                 for (o, &c) in row.iter_mut().zip(&self.factors) {
                                     let (a, b) = column(c);
-                                    o.write(F128::from(a) + x.mul_base(a + b));
+                                    o.write(F192::from(a) + x.mul_base(a + b));
                                 }
                                 for (o, (constant, terms)) in row[n..].iter_mut().zip(&split) {
-                                    let sum = terms.iter().fold(F128Unreduced::ZERO, |acc, &(c, w0, w1)| {
+                                    let sum = terms.iter().fold(F192Unreduced::ZERO, |acc, &(c, w0, w1)| {
                                         let (a, b) = column(c);
                                         acc ^ w0.mul_base_unreduced(a) ^ w1.mul_base_unreduced(b)
                                     });
@@ -546,7 +546,7 @@ impl<'a> Base<'a> {
     }
 
     /// The base terms at the table's end, its rows bound: `omega` is `ω_F` there.
-    pub fn end(&self, omega: F128) -> F128 {
+    pub fn end(&self, omega: F192) -> F192 {
         let eq = self.eq.as_ref().map(|e| e[0]);
         self.with_row(&self.window(0, 1), 0, |row| {
             self.blocks
@@ -566,8 +566,8 @@ impl<'a> Base<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_rng::Rng;
     use primitives::multilinear::{eq_table, poly_eval};
-    use primitives::test_rng::Rng;
 
     /// The rounds of a table's base terms sum to its blocks over the rows, and end on the blocks at the bound point.
     #[test]
@@ -595,7 +595,7 @@ mod tests {
         };
         // The eq block must vanish on the zero padrow: no constant.
         let mut eq_form = form(&mut rng);
-        eq_form.constant = F128::ZERO;
+        eq_form.constant = F192::ZERO;
         let blocks = vec![
             Block {
                 weight: Weight::Omega,
@@ -615,11 +615,11 @@ mod tests {
         ];
         let tau = rng.ext_vec(m);
         let eq = eq_table(&tau);
-        let omega: Vec<F128> = (0..1 << m)
-            .map(|u| if u < rows { rng.ext() } else { F128::ZERO })
+        let omega: Vec<F192> = (0..1 << m)
+            .map(|u| if u < rows { rng.ext() } else { F192::ZERO })
             .collect();
-        let scales = [F128::ONE; 3];
-        let row_value = |scales: &[F128], omega_u: F128, eq_u: F128, col: &dyn Fn(usize) -> F128| -> F128 {
+        let scales = [F192::ONE; 3];
+        let row_value = |scales: &[F192], omega_u: F192, eq_u: F192, col: &dyn Fn(usize) -> F192| -> F192 {
             blocks
                 .iter()
                 .zip(scales)
@@ -632,24 +632,24 @@ mod tests {
                     for &(x, y, c) in &b.form.prods {
                         f += c * col(x) * col(y);
                     }
-                    scale * w * b.gate.map_or(F128::ONE, col) * f
+                    scale * w * b.gate.map_or(F192::ONE, col) * f
                 })
                 .sum()
         };
-        let mut claim: F128 = (0..1 << m)
-            .map(|u| row_value(&scales, omega[u], eq[u], &|c| F128::from(columns[c][u])))
+        let mut claim: F192 = (0..1 << m)
+            .map(|u| row_value(&scales, omega[u], eq[u], &|c| F192::from(columns[c][u])))
             .sum();
         let refs: Vec<&[F64]> = columns.iter().map(Vec::as_slice).collect();
         let mut base = Base::new(blocks.clone(), refs, &padrow, Some(eq.clone()));
-        let omega_only = [F128::ONE, F128::ONE, F128::ZERO];
-        let omega_sum: F128 = (0..1 << m)
-            .map(|u| row_value(&omega_only, omega[u], eq[u], &|c| F128::from(columns[c][u])))
+        let omega_only = [F192::ONE, F192::ONE, F192::ZERO];
+        let omega_sum: F192 = (0..1 << m)
+            .map(|u| row_value(&omega_only, omega[u], eq[u], &|c| F192::from(columns[c][u])))
             .sum();
         let first = base.omega_round(&omega[..rows], None);
-        assert_eq!(first[1..].iter().copied().sum::<F128>(), omega_sum);
+        assert_eq!(first[1..].iter().copied().sum::<F192>(), omega_sum);
         // With `ω = θ·eq(τ, ·)` on the executed rows, factoring `eq(τ_0, X)` out gives the same polynomial.
         let theta = rng.ext();
-        let omega_eq: Vec<F128> = eq[..rows].iter().map(|&e| theta * e).collect();
+        let omega_eq: Vec<F192> = eq[..rows].iter().map(|&e| theta * e).collect();
         assert_eq!(
             base.omega_round(&omega_eq, Some(tau[0])),
             base.omega_round(&omega_eq, None)
@@ -658,16 +658,16 @@ mod tests {
         let mut point = Vec::new();
         let mut explicit = 1 << m;
         for _ in 0..m {
-            let mut poly = [F128::ZERO; 5];
+            let mut poly = [F192::ZERO; 5];
             for k in 0..explicit / 2 {
-                let mut under = [F128::ZERO; 4];
+                let mut under = [F192::ZERO; 4];
                 base.pair(&base.window(2 * k, 2 * k + 2), k, true, true, &mut under, &mut poly);
                 let (w0, w1) = (om[2 * k], om[2 * k] + om[2 * k + 1]);
                 for j in 0..5 {
-                    poly[j] += at(&under, j) * w0 + if j > 0 { under[j - 1] * w1 } else { F128::ZERO };
+                    poly[j] += at(&under, j) * w0 + if j > 0 { under[j - 1] * w1 } else { F192::ZERO };
                 }
             }
-            assert_eq!(claim, poly[1..].iter().copied().sum::<F128>());
+            assert_eq!(claim, poly[1..].iter().copied().sum::<F192>());
             let x = rng.ext();
             claim = poly_eval(&poly, x);
             om = (0..om.len() / 2)
@@ -679,13 +679,13 @@ mod tests {
         }
         assert_eq!(claim, base.end(om[0]));
         let eqs = eq_table(&point);
-        let mle = |f: &dyn Fn(usize) -> F128| (0..1 << m).map(|u| eqs[u] * f(u)).sum::<F128>();
-        let cols: Vec<F128> = (0..n_cols).map(|c| mle(&|u| F128::from(columns[c][u]))).collect();
+        let mle = |f: &dyn Fn(usize) -> F192| (0..1 << m).map(|u| eqs[u] * f(u)).sum::<F192>();
+        let cols: Vec<F192> = (0..n_cols).map(|c| mle(&|u| F192::from(columns[c][u]))).collect();
         let expected = row_value(&scales, mle(&|u| omega[u]), eq_eval_at(&tau, &point), &|c| cols[c]);
         assert_eq!(claim, expected);
     }
 
-    fn eq_eval_at(a: &[F128], b: &[F128]) -> F128 {
+    fn eq_eval_at(a: &[F192], b: &[F192]) -> F192 {
         primitives::multilinear::eq_eval(a, b)
     }
 }

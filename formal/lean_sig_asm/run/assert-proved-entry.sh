@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Runs a command under GDB and checks that it enters the proved code in a linked ELF.
+#
+# Checks `ELF` with `check-linked-elf-{x64,arm}` (by its machine), breaks without stopping at the
+# entry of each wrapper the checker selects (`sphincs_verify` with `--wrappers none`), runs `CMD`,
+# and exits 0 only if `CMD` exits 0 and enters one of them at least once. Options before `ELF` go to
+# the checker, such as `--wrappers bool`. Needs `gdb`, and the checker built in `.lake/build/bin`.
+#
+# Usage: formal/lean_sig_asm/run/assert-proved-entry.sh [CHECKER-OPTION...] ELF -- CMD [ARGS...]
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+usage="usage: $0 [CHECKER-OPTION...] ELF -- CMD [ARGS...]"
+
+checker_args=()
+elf=""
+while [[ $# -gt 0 && $1 != "--" ]]; do
+  if [[ -n $elf ]]; then
+    echo "$usage" >&2
+    exit 2
+  fi
+  case $1 in
+    --wrappers | --entry-hint) checker_args+=("--checker-arg=$1" "--checker-arg=${2:?$usage}"); shift 2 ;;
+    -*) checker_args+=("--checker-arg=$1"); shift ;;
+    *) elf=$1; shift ;;
+  esac
+done
+if [[ -z $elf || $# -lt 2 ]]; then
+  echo "$usage" >&2
+  exit 2
+fi
+shift
+
+exec python3 "$here/capture_live_snapshot.py" --assert-entry --elf "$elf" "${checker_args[@]}" -- "$@"

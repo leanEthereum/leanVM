@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.CoreMode.Fam.LoopTree
+import LeanVM.Guest.CoreMode.Fam.LoopTree
 
 /-!
 # Trees, their words and their bodies
@@ -30,7 +30,7 @@ open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 
 section
 
-variable {rd : Reader} {fs : String → ℕ} {P : Core.Program}
+variable {rd : Reader} {fs : FnId → ℕ} {P : Core.Program}
 
 /-- **A loop's run, its frames counted**: a valid tree of a loop helper of its shape at counter `i`
 makes `m` iterations, `1 ≤ m`, `m` frames within its words, `i·g^m` its end. -/
@@ -91,7 +91,7 @@ theorem chainF (hfs : ∀ f, 1 ≤ fs f) : ∀ (n : ℕ) {f : String} {σ : Val}
       · exact hkv.elim
 
 /-- **Calls as trees**: a valid tree of the callee, of fewer than `T` words. -/
-def KidRel (P : Core.Program) (rd : Reader) (fs : String → ℕ) (T : ℕ) : CallRel :=
+def KidRel (P : Core.Program) (rd : Reader) (fs : FnId → ℕ) (T : ℕ) : CallRel :=
   fun g args rets => ∃ t : Tree, t.Valid P rd args rets ∧ t.name = g ∧ t.total fs < T
 
 theorem kidsValid_kidRel {T : ℕ} : ∀ (σ : Val) (ks : List Tree) (cs : List Call),
@@ -107,7 +107,7 @@ theorem kidsValid_kidRel {T : ℕ} : ∀ (σ : Val) (ks : List Tree) (cs : List 
   | _, _ :: _, [], h, _, _, _, _ => h.elim
 
 /-- **A valid node's body holds at its own valuation**, its calls as trees within its words. -/
-theorem holds_of_valid (hfs : ∀ f, 1 ≤ fs f) {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem holds_of_valid (hfs : ∀ f, 1 ≤ fs f) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     {args rets : List E} {fn : Fn} (hv : (Memory.Tree.node f σ bufs kids).Valid P rd args rets)
     (hf : P.find? f = some fn) :
     fn.params.map σ = args ∧ Stmt.HoldsList (KidRel P rd fs ((Memory.Tree.node f σ bufs kids).total fs)) rd σ
@@ -124,7 +124,7 @@ theorem holds_of_valid (hfs : ∀ f, 1 ≤ fs f) {f : String} {σ : Val} {bufs :
   exact kidsValid_kidRel σ kids (calls es) hk hT _ (mem_calls_of_call he) rfl
 
 /-- A call of trees is a call of `Program.Rel`. -/
-theorem KidRel.rel {T : ℕ} {g : String} {args rets : List E} (h : KidRel P rd fs T g args rets) :
+theorem KidRel.rel {T : ℕ} {g : FnId} {args rets : List E} (h : KidRel P rd fs T g args rets) :
     P.Rel rd g args rets := by
   obtain ⟨t, hv, rfl, -⟩ := h
   exact Tree.Valid.rel t hv

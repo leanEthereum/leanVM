@@ -143,7 +143,7 @@ impl FnLower<'_> {
         // The frame-pointer hint fires before the first DEREF that reads `nfp`.
         if let Some(&(start, end)) = self.loop_bounds.get(callee) {
             let count = match end {
-                Some(end) => LoopCount::Constant(end - start + 1),
+                Some(end) => LoopCount::Constant(end - start),
                 None => LoopCount::Bound {
                     cell: arg_offs[1].1,
                     start,
@@ -250,11 +250,12 @@ impl FnLower<'_> {
             };
         }
         let (rcells, binds) = self.ret_targets(targets);
+        // The selector runs first, as in an unfused `match`, where the arguments run in the arm.
+        let xo = self.expr(x);
 
         // Shared callee frame: args, retfp, and retpc = the join (so the callee
         // returns straight past the dispatch). Evaluated once.
         let arg_offs: Vec<Off> = rt_args.iter().map(|a| self.expr(a)).collect();
-        let xo = self.expr(x);
         let one = self.one();
 
         let nfp = self.fresh();
@@ -406,7 +407,7 @@ impl FnLower<'_> {
 
     pub(super) fn lower_return(&mut self, exprs: &[Expr]) {
         if self.is_main {
-            return; // a `return` in main is a no-op; main halts in its own frame via the trailing sentinel jump (lower_func).
+            return; // a bare `return` in main (lower_func rejects a value); main halts via the trailing sentinel jump.
         }
         let ret_base = Abi::ret(self.arg_cells, 0);
         if exprs.len() != self.return_shapes.len() {
@@ -463,6 +464,7 @@ impl FnLower<'_> {
         for (_, c) in &substs {
             match c {
                 Expr::Lit(n) => write!(name, "_L{n}"),
+                Expr::WideLit(w) => write!(name, "_L{}", crate::field::decimal(*w)),
                 Expr::GPow(k) => write!(name, "_G{k}"),
                 _ => unreachable!(),
             }
@@ -489,10 +491,8 @@ impl FnLower<'_> {
     /// copied into a fresh consecutive run in the caller; an inlined call binds
     /// as [`Self::try_inline`] decides.
     pub(super) fn call(&mut self, callee: &str, args: &[Expr], n_ret: usize) -> Vec<Binding> {
-        if callee == "keccak" || callee == "keccak_cells" {
-            self.fail(format!(
-                "{callee} is a statement: it writes the state or the digest into its `out` run"
-            ))
+        if matches!(callee, "keccak" | "keccak_cells") {
+            self.fail(format!("{callee} is a statement: it returns nothing"))
         };
         self.check_returns(callee, n_ret);
         if let Some(binds) = self.try_inline(callee, args, None) {
@@ -526,7 +526,7 @@ impl FnLower<'_> {
     /// Evaluate `callee(args)` into `dsts`, inlining the callee when it is
     /// `@inline` ([`Self::try_inline`]), else a real call.
     pub(super) fn call_into(&mut self, callee: &str, args: &[Expr], dsts: &[Off]) {
-        if callee == "keccak" || callee == "keccak_cells" {
+        if matches!(callee, "keccak" | "keccak_cells") {
             self.fail(format!("{callee} is a statement, not a value-returning call"))
         };
         self.check_returns(callee, dsts.len());
@@ -581,16 +581,17 @@ impl FnLower<'_> {
     }
 
     /// The value a `Const` parameter takes, as the literal that substitutes for
-    /// it: a `GEN ** k` argument stays a g-power, everything else must fold to a
+    /// it: a `GEN ** k` argument stays a g-power, a wide literal stays itself, everything else must fold to a
     /// compile-time integer (a bound name, a const-array element `DEPTH[lvl]`,
     /// `len(...)`, index arithmetic over other `Const` params). `None` when it
     /// does not fold.
     fn const_arg(&self, a: &Expr) -> Option<Expr> {
         Some(match a {
             Expr::Lit(n) => Expr::Lit(*n),
+            Expr::WideLit(w) => Expr::WideLit(*w),
             Expr::Gen => Expr::GPow(1),
             Expr::GPow(k) => Expr::GPow(*k),
-            other => Expr::Lit(self.try_const_index(other)? as u128),
+            other => Expr::Lit(self.try_const_int(other)?),
         })
     }
 }

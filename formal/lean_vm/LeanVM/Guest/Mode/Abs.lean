@@ -3,6 +3,7 @@ module
 public import LeanVM.Guest.ExecCore
 public import LeanVM.Guest.Mode.Bucket
 public import Statement.Prover.Execute
+import Mathlib.Util.CompileInductive
 
 /-!
 # The frame walk's domain
@@ -39,7 +40,19 @@ open LeanVM.Prover.Exec (Op Hint BitsDest maxCells)
 inductive Base where
   | fr (o : ℕ)
   | hp (q d : ℕ)
-  deriving DecidableEq, Repr
+  deriving Repr
+
+/-- Equality of bases, one dispatch on each side on raw numbers: what the kernel decides `Base`'s equality by. -/
+def Base.eqK (a b : Base) : Bool :=
+  Base.casesOn (motive := fun _ ↦ Bool) a
+    (fun o ↦ Base.casesOn (motive := fun _ ↦ Bool) b (Nat.beq o) fun _ _ ↦ false)
+    fun q d ↦ Base.casesOn (motive := fun _ ↦ Bool) b (fun _ ↦ false) fun q' d' ↦ Nat.beq q q' && Nat.beq d d'
+
+/-- `Base.eqK` decides equality of bases. -/
+theorem Base.eqK_iff {a b : Base} : a.eqK b = true ↔ a = b := by
+  cases a <;> cases b <;> simp [Base.eqK]
+
+instance : DecidableEq Base := fun _ _ ↦ decidable_of_iff _ Base.eqK_iff
 
 /-- Equality of bases, as a `Bool`. -/
 def Base.beq : Base → Base → Bool
@@ -59,7 +72,31 @@ structure Mono where
   fp : ℕ
   k : ℕ
   bs : List (Base × ℕ)
-  deriving DecidableEq, Repr
+  deriving Repr
+
+/-- Equality of lists of powers of bases, by the recursors, for the kernel. -/
+def bsEqK : List (Base × ℕ) → List (Base × ℕ) → Bool :=
+  List.rec (motive := fun _ ↦ List (Base × ℕ) → Bool) (fun l ↦ List.casesOn (motive := fun _ ↦ Bool) l true fun _ _ ↦ false)
+    fun p _ ih l ↦ List.casesOn (motive := fun _ ↦ Bool) l false fun q l ↦ p.1.eqK q.1 && (Nat.beq p.2 q.2 && ih l)
+
+/-- `bsEqK` decides equality of lists of powers of bases. -/
+theorem bsEqK_iff : ∀ {a b : List (Base × ℕ)}, bsEqK a b = true ↔ a = b
+  | [], [] => ⟨fun _ ↦ rfl, fun _ ↦ rfl⟩
+  | [], _ :: _ => by simp [bsEqK]
+  | _ :: _, [] => by simp [bsEqK]
+  | p :: a, q :: b => by
+    rw [show bsEqK (p :: a) (q :: b) = (p.1.eqK q.1 && (Nat.beq p.2 q.2 && bsEqK a b)) from rfl]
+    simp [bsEqK_iff, Base.eqK_iff, Prod.ext_iff, and_assoc]
+
+/-- Equality of products, for the kernel. -/
+def Mono.eqK (a b : Mono) : Bool := Nat.beq a.fp b.fp && Nat.beq a.k b.k && bsEqK a.bs b.bs
+
+/-- `Mono.eqK` decides equality of products. -/
+theorem Mono.eqK_iff {a b : Mono} : a.eqK b = true ↔ a = b := by
+  cases a; cases b
+  simp [Mono.eqK, bsEqK_iff, and_assoc]
+
+instance : DecidableEq Mono := fun _ _ ↦ decidable_of_iff _ Mono.eqK_iff
 
 /-- Equality of base lists, as a `Bool`. -/
 def bsBeq : List (Base × ℕ) → List (Base × ℕ) → Bool
@@ -103,10 +140,10 @@ def Mono.ownCell (m : Mono) : Option ℕ :=
 
 /-! ## Words, exponents, runs -/
 
-/-- A frame cell's known word: a product, or the constant `k0 + k1·y` (`immediateWord`). -/
+/-- A frame cell's known word: a product, or the constant `k0 + k1·y + k2·y²` (`immediateWord`). -/
 inductive Val where
   | m (x : Mono)
-  | imm (k0 k1 : ℕ)
+  | imm (k0 k1 k2 : ℕ)
   /-- The word of the heap cell `x · g^d` names (a jump table's entry). -/
   | tab (x : Base) (d : ℕ)
   deriving DecidableEq, Repr
@@ -114,7 +151,7 @@ inductive Val where
 /-- Equality of words, as a `Bool`. -/
 def Val.beq : Val → Val → Bool
   | .m a, .m b => a.beq b
-  | .imm a b, .imm c d => a == c && b == d
+  | .imm a b c, .imm d e f => a == d && b == e && c == f
   | .tab x a, .tab y b => x.beq y && a == b
   | _, _ => false
 
@@ -122,7 +159,19 @@ def Val.beq : Val → Val → Bool
 inductive Idx where
   | num (n : ℕ)
   | ex (x : Base) (c : ℕ)
-  deriving DecidableEq, Repr
+  deriving Repr
+
+/-- Equality of exponents, for the kernel. -/
+def Idx.eqK (a b : Idx) : Bool :=
+  Idx.casesOn (motive := fun _ ↦ Bool) a
+    (fun n ↦ Idx.casesOn (motive := fun _ ↦ Bool) b (Nat.beq n) fun _ _ ↦ false)
+    fun x c ↦ Idx.casesOn (motive := fun _ ↦ Bool) b (fun _ ↦ false) fun y d ↦ x.eqK y && Nat.beq c d
+
+/-- `Idx.eqK` decides equality of exponents. -/
+theorem Idx.eqK_iff {a b : Idx} : a.eqK b = true ↔ a = b := by
+  cases a <;> cases b <;> simp [Idx.eqK, Base.eqK_iff]
+
+instance : DecidableEq Idx := fun _ _ ↦ decidable_of_iff _ Idx.eqK_iff
 
 /-- Equality of exponents, as a `Bool`. -/
 def Idx.beq : Idx → Idx → Bool
@@ -162,7 +211,18 @@ structure Rng where
   hi : Idx
   S : ℕ
   d : ℕ
-  deriving DecidableEq, Repr
+  deriving Repr
+
+/-- Equality of runs, for the kernel. -/
+def Rng.eqK (a b : Rng) : Bool :=
+  a.q.eqK b.q && a.lo.eqK b.lo && a.hi.eqK b.hi && Nat.beq a.S b.S && Nat.beq a.d b.d
+
+/-- `Rng.eqK` decides equality of runs. -/
+theorem Rng.eqK_iff {a b : Rng} : a.eqK b = true ↔ a = b := by
+  cases a; cases b
+  simp [Rng.eqK, Mono.eqK_iff, Idx.eqK_iff, and_assoc]
+
+instance : DecidableEq Rng := fun _ _ ↦ decidable_of_iff _ Rng.eqK_iff
 
 /-- A product's key, for lists of facts by key (`buckets`): equal products have equal keys. -/
 def monoKey (m : Mono) : ℕ := (m.k + m.fp) % 4096
@@ -538,17 +598,19 @@ structure Fun where
 def opOfOff : OffsetInstruction → Op
   | .xor a b c => .xor a b c
   | .mul a b c => .mul a b c
-  | .set o k0 k1 => .set o (OffsetInstruction.immediateWord k0 k1)
+  | .set o k0 k1 k2 => .set o (OffsetInstruction.immediateWord k0 k1 k2)
   | .deref a o c mode => .deref a o c mode
   | .jump c d f => .jump c d f
-  | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells =>
-    .keccak (keccakIns m0 m1 m2 m3 tail b8 cap).toArray out inOdd outOdd outCells.cellCount
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
+    .keccak (keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).toArray out flags
 
 /-- The jump table's cells, written before `main` starts. -/
 def jtRng (E : Env) : Rng := ⟨.one, .num E.jtLo, .num E.jtHi, 1, 0⟩
 
 /-- A `SET` immediate with a nonzero limb below `2^64`: a nonzero word. -/
-def immNz (k0 k1 : ℕ) : Bool := (k0 != 0 && decide (k0 < 2 ^ 64)) || (k1 != 0 && decide (k1 < 2 ^ 64))
+def immNz (k0 k1 k2 : ℕ) : Bool :=
+  (k0 != 0 && decide (k0 < 2 ^ 64)) || (k1 != 0 && decide (k1 < 2 ^ 64)) ||
+    (k2 != 0 && decide (k2 < 2 ^ 64))
 
 /-! ## One hint -/
 

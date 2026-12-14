@@ -1,11 +1,12 @@
 //! Ring switching: the 64 slice claims a reduction leaves become one claim on the committed columns (Annex annex:rs).
 
-use crate::VerifierError;
-use crate::field::{E, GEN, ONE, ZERO};
+use crate::field::E;
 use crate::layout::K_BITS;
 use crate::multilinear::{Placement, poly_eval};
 use crate::transcript::Transcript;
-use crate::whir::BATCH_GRINDING_BITS;
+
+const ONE: E = E::ONE;
+const ZERO: E = E::ZERO;
 
 /// Phi's challenges come in two rows of this many: `f_p` then `g_b`.
 const RING_MAP_WIDTH: usize = 8;
@@ -31,7 +32,7 @@ fn ring_psi(value: E, g: &[E]) -> E {
 fn ring_target(s: &[E], f: &[E], g: &[E]) -> E {
     let images: Vec<E> = s.iter().map(|&value| ring_psi(value, g)).collect();
     let mut target = ZERO;
-    let mut z = GEN;
+    let mut z = E::GEN;
     for p in (0..RING_MAP_WIDTH).rev() {
         z = frobenius_8(z, 1);
         target += f[p] * frobenius_8(poly_eval(&images, z), p);
@@ -68,30 +69,32 @@ struct PointGroup {
     pieces: Vec<(Option<Placement>, Vec<E>)>,
 }
 
+fn sum(values: impl IntoIterator<Item = E>) -> E {
+    values.into_iter().sum()
+}
+
 /// The weight `W(u) = sum_p Phi(scale_p eq(r_p, u))`, extended and evaluated by the opening at `x`:
 /// `sum_k c_k prod_n (1 + r_n^(2^k) + x_n) sum_p above_p(x) scale_p^(2^k)`, the product shared by the pieces at
 /// one point.
 fn ring_weight(groups: &[PointGroup], x: &[E], coefficients: &[E]) -> E {
-    E::sum(groups.iter().map(|group| {
+    sum(groups.iter().map(|group| {
         let n = group.point.len();
         let aboves: Vec<E> = group
             .pieces
             .iter()
             .map(|(placement, _)| placement.map_or(ONE, |placement| placement.eq_above(x)))
             .collect();
-        E::sum(coefficients.iter().enumerate().map(|(k, &c)| {
+        sum(coefficients.iter().enumerate().map(|(k, &c)| {
             let product = group
                 .point
                 .iter()
                 .zip(&x[..n])
                 .fold(c, |acc, (powers, &x)| acc * (ONE + powers[k] + x));
-            let scales = E::sum(
-                group
-                    .pieces
-                    .iter()
-                    .zip(&aboves)
-                    .map(|((_, powers), &above)| above * powers[k]),
-            );
+            let scales = sum(group
+                .pieces
+                .iter()
+                .zip(&aboves)
+                .map(|((_, powers), &above)| above * powers[k]));
             product * scales
         }))
     }))
@@ -120,10 +123,9 @@ pub type RingStackClaim = (Box<dyn Fn(&[E]) -> E>, E);
 /// slices and its pieces' scales. Phi is not `E`-linear, so `rho` scales inside it. Take the target `T = sum_i x^i
 /// Phi(s_i)` against the MLE-friendly weight `W = sum_p Phi(scale_p eq(point_p, .))` on each piece's placement.
 ///
-/// One grind covers the map's challenges, `rho` and the stacked opening's batching challenge, one packed draw, which
-/// returns the batching challenge too.
-pub fn ring_switch(claims: Vec<RingClaim>, transcript: &mut Transcript) -> Result<(RingStackClaim, E), VerifierError> {
-    transcript.grind_check(BATCH_GRINDING_BITS)?;
+/// The map's challenges, `rho` and the stacked opening's batching challenge are one packed draw, which returns the
+/// batching challenge too.
+pub fn ring_switch(claims: Vec<RingClaim>, transcript: &mut Transcript) -> (RingStackClaim, E) {
     let merging = claims.len() > 1;
     let challenges = transcript.samples_packed(2 * RING_MAP_WIDTH + usize::from(merging) + 1);
     let (f, rest) = challenges.split_at(RING_MAP_WIDTH);
@@ -155,30 +157,25 @@ pub fn ring_switch(claims: Vec<RingClaim>, transcript: &mut Transcript) -> Resul
     let target = ring_target(&slices, f, g);
     let coefficients = ring_coefficients(f, g);
     let weight = move |x: &[E]| ring_weight(&groups, x, &coefficients);
-    Ok(((Box::new(weight), target), batching))
+    ((Box::new(weight), target), batching)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::field::random_e;
 
     /// The target and the coefficients against `sum_i x^i sum_k c_k s_i^(2^k)`, with `c_k` from the two stages
     /// written out.
     #[test]
     fn target_and_coefficients_expand_the_map() {
-        let mut state = 0x9E37_79B9_7F4A_7C15u64;
-        let mut next = move || {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            E::new(state, state.rotate_left(29))
-        };
+        let mut next = random_e(0x9E37_79B9_7F4A_7C15);
         let challenges: Vec<E> = (0..2 * RING_MAP_WIDTH).map(|_| next()).collect();
         let (f, g) = challenges.split_at(RING_MAP_WIDTH);
         let coefficients = ring_coefficients(f, g);
         let phi = |value: E| -> E {
             let psi = ring_psi(value, g);
-            E::sum((0..RING_MAP_WIDTH).map(|p| f[p] * frobenius_8(psi, p)))
+            (0..RING_MAP_WIDTH).map(|p| f[p] * frobenius_8(psi, p)).sum()
         };
         let s: Vec<E> = (0..K_BITS).map(|_| next()).collect();
         let mut expanded = Vec::new();
@@ -192,6 +189,6 @@ mod tests {
             assert_eq!(phi(value), image);
             expanded.push(image);
         }
-        assert_eq!(ring_target(&s, f, g), poly_eval(&expanded, GEN));
+        assert_eq!(ring_target(&s, f, g), poly_eval(&expanded, E::GEN));
     }
 }

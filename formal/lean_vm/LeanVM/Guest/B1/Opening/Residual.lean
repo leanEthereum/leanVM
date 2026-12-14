@@ -7,19 +7,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Atoms
-import LeanVM.Guest.Value.Bits
+public import Statement.Field
+public import Common.FieldLaws
+public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
 /-!
 # `residual_query`
 
-`residual_query(basis_chain, row_d, hs, n_cols, n_hs, hs_bits)` walks the chain
+`residual_query(basis_chain, row_d, n_cols)` walks the chain
 `chain_0 = x` (the position, `basis_chain`), `chain_(t+1) = chain_t·(chain_t + VALS[vanish + t])`
 (`VANISH_BY_COLS` from `vanish = n_cols(n_cols + 1)/2`, the subspace roots: `residualChain`), and returns the prefix product `Π_(t < n_cols) (d_t + chain_t)`
-over the row `d_t = row_d[t]` (`residualProd`) and the high part's share
-`chain_(n_cols)·novel_eval(hs, chain_0 .. chain_2)`. The template and its soundness are
-`Whir.osResQuery` and `Whir.osResQuery_val` (`Whir/ResQuery.lean`); `NovelEval.residual_high_eq`
-reads the share against the verifier.
+over the row `d_t = row_d[t]` (`residualProd`). The template and its soundness are
+`Whir.osResQuery` and `Whir.osResQuery_val` (`Whir/ResQuery.lean`).
 
 * `residual_factor`: `1 + c·(1 + x·inv) = (c·inv)·((1 + c)/(c·inv) + x)` when `c·inv ≠ 0`, so the
   product of `inducedWeight`'s factors at one query is `Π_t (c_t·inv_t)` (the level's
@@ -29,7 +30,7 @@ reads the share against the verifier.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

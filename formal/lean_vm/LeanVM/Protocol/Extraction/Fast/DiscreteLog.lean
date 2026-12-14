@@ -1,7 +1,7 @@
 /-
   LeanVM.Protocol.Extraction.Fast.DiscreteLog
 
-  The discrete logarithm to base `g` in `K^×`, computable and cheap: Pohlig–Hellman over the
+  The discrete logarithm to base `g` in `K^×`, computable and cheap: Pohlig-Hellman over the
   seven prime factors of `2^64 - 1`, baby-step giant-step in each subgroup, the Chinese remainder
   theorem, and a final check.
 -/
@@ -12,6 +12,7 @@ public import LeanVM.Parameters.PohligHellman
 import LeanVM.Parameters.Generator
 public import LeanVM.Protocol.Extraction.Fast.Address
 import all LeanVM.Protocol.Extraction.Fast.Address
+import CompPoly.Data.Array.Lemmas
 
 /-!
 # The discrete logarithm in `K^×`
@@ -34,10 +35,9 @@ every nonzero `x : K` is `g^n` for exactly one `n < 2^64 - 1`. `discreteLog x` f
 and `0`, no power of `g`, has none).
 
 The baby-step tables do not depend on `x`: `discreteLogWith T x` takes them built
-(`discreteLogTables`), and `discreteLog x` is `discreteLogWith discreteLogTables x`. Prices on the
-cost machine (`cost_compile`, measured): the tables about `7.8·10^7`, once (`2^16` products and a
-merge sort for `6700417`); a call of `discreteLogWith` on them about `1.7·10^5` to `3.1·10^5`
-(seven `x^q`, at most `125` giant steps, the check); `5` at `x = 0`.
+(`discreteLogTables`), and `discreteLog x` is `discreteLogWith discreteLogTables x`: the tables are
+built once (`2^16` products and a merge sort for `6700417`); a call then takes seven `x^q`, at most
+`125` giant steps and the check.
 
 Everything is structural recursion on `ℕ`, `K` products, lanes, a merge sort and a binary search:
 no `Nat.find`, no classical choice.
@@ -135,7 +135,7 @@ makes it reduce a `match` on `discreteLog x`. -/
 /-! ## The baby steps -/
 
 theorem lane_inj {a b : K} (h : a.lane.toNat = b.lane.toNat) : a = b :=
-  BF64.toBitVec_injective (congrArg UInt64.toBitVec (UInt64.toNat_inj.1 h))
+  K.lane_injective (UInt64.toNat_inj.1 h)
 
 theorem mem_powPairsBy (b : K) (k v : ℕ) :
     ∀ (n j : ℕ), (k, v) ∈ powPairsBy b n j (b ^ j) ↔ j ≤ v ∧ v < j + n ∧ k = (b ^ v).lane.toNat
@@ -287,38 +287,38 @@ theorem stride_mul {q p s : ℕ} {b c : K} (hb : b = g ^ q) (hc : c = b ^ (p - s
 
 theorem phResidue3 (m : ℕ) :
     phResidue 6148914691236517205 3 3 1 discreteLogTables.1 1 (g ^ m) = m % 3 := by
-  have hb : phBase3 = g ^ 6148914691236517205 := by rw [phBase3_eq]; norm_num
+  have hb : phBase3 = g ^ 6148914691236517205 := by rw [phBase3_eq]
   exact phResidue_gpow hb (by norm_num)
     (stride_mul (p := 3) (s := 3) hb (by simp) (by norm_num) (by norm_num)) (by norm_num) m
 
 theorem phResidue5 (m : ℕ) :
     phResidue 3689348814741910323 5 5 1 discreteLogTables.2.1 1 (g ^ m) = m % 5 := by
-  have hb : phBase5 = g ^ 3689348814741910323 := by rw [phBase5_eq]; norm_num
+  have hb : phBase5 = g ^ 3689348814741910323 := by rw [phBase5_eq]
   exact phResidue_gpow hb (by norm_num)
     (stride_mul (p := 5) (s := 5) hb (by simp) (by norm_num) (by norm_num)) (by norm_num) m
 
 theorem phResidue17 (m : ℕ) :
     phResidue 1085102592571150095 17 17 1 discreteLogTables.2.2.1 1 (g ^ m) = m % 17 := by
-  have hb : phBase17 = g ^ 1085102592571150095 := by rw [phBase17_eq]; norm_num
+  have hb : phBase17 = g ^ 1085102592571150095 := by rw [phBase17_eq]
   exact phResidue_gpow hb (by norm_num)
     (stride_mul (p := 17) (s := 17) hb (by simp) (by norm_num) (by norm_num)) (by norm_num) m
 
 theorem phResidue257 (m : ℕ) :
     phResidue 71777214294589695 257 257 1 discreteLogTables.2.2.2.1 1 (g ^ m) = m % 257 := by
-  have hb : phBase257 = g ^ 71777214294589695 := by rw [phBase257_eq]; norm_num
+  have hb : phBase257 = g ^ 71777214294589695 := by rw [phBase257_eq]
   exact phResidue_gpow hb (by norm_num)
     (stride_mul (p := 257) (s := 257) hb (by simp) (by norm_num) (by norm_num)) (by norm_num) m
 
 theorem phResidue641 (m : ℕ) :
     phResidue 28778071877862015 641 641 1 discreteLogTables.2.2.2.2.1 1 (g ^ m) = m % 641 := by
-  have hb : phBase641 = g ^ 28778071877862015 := by rw [phBase641_eq]; norm_num
+  have hb : phBase641 = g ^ 28778071877862015 := by rw [phBase641_eq]
   exact phResidue_gpow hb (by norm_num)
     (stride_mul (p := 641) (s := 641) hb (by simp) (by norm_num) (by norm_num)) (by norm_num) m
 
 theorem phResidue65537 (m : ℕ) :
     phResidue 281470681808895 65537 4096 17 discreteLogTables.2.2.2.2.2.1 phStride65537 (g ^ m) =
       m % 65537 := by
-  have hb : phBase65537 = g ^ 281470681808895 := by rw [phBase65537_eq]; norm_num
+  have hb : phBase65537 = g ^ 281470681808895 := by rw [phBase65537_eq]
   exact phResidue_gpow hb (by norm_num)
     (stride_mul (p := 65537) (s := 4096) hb phStride65537_eq (by norm_num) (by norm_num))
     (by norm_num) m
@@ -326,7 +326,7 @@ theorem phResidue65537 (m : ℕ) :
 theorem phResidue6700417 (m : ℕ) :
     phResidue 2753074036095 6700417 65536 103 discreteLogTables.2.2.2.2.2.2 phStride6700417
       (g ^ m) = m % 6700417 := by
-  have hb : phBase6700417 = g ^ 2753074036095 := by rw [phBase6700417_eq]; norm_num
+  have hb : phBase6700417 = g ^ 2753074036095 := by rw [phBase6700417_eq]
   exact phResidue_gpow hb (by norm_num)
     (stride_mul (p := 6700417) (s := 65536) hb phStride6700417_eq (by norm_num) (by norm_num))
     (by norm_num) m

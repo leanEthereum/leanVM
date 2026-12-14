@@ -1,6 +1,14 @@
 module
 
-public import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.Mode.SoundOp
+public import LeanVM.Guest.Mode.Sem
+public import LeanVM.Prover.ExecuteHint
+public import LeanVM.Prover.ExecuteCompleteHint
+import LeanVM.Guest.Mode.SoundStep
+import LeanVM.Prover.ExecuteOp
+import LeanVM.Parameters.Field
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.NormNum
 /-!
 # One hint of the walk is sound
 
@@ -83,7 +91,8 @@ theorem heapBase_val {s s1 : St} {c b : ℕ} {what : String} (hs : s.Good)
   refine ⟨f, hmem, p, hp, E.ext fun i ↦ ?_, hb⟩
   fin_cases i
   · simp [hg]
-  · simpa using h1
+  · simpa using h1.1
+  · simpa using h1.2
 
 theorem bitsBase_val {s s1 : St} {d : BitsDest} {len : ℕ} {what : String} {b : ℕ} (hs : s.Good)
     (h : bitsBase s d len what = .ok (b, s1)) (hd : DestIn s d) :

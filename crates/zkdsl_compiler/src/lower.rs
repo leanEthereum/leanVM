@@ -95,6 +95,9 @@ impl Abi {
 /// that folds an exponent into `β` measures it against this.
 const FOLD_MAX: u128 = 1 << 16;
 
+/// Cap on an `unroll`'s copies, far above the guest's.
+const MAX_UNROLL_COPIES: u32 = 1 << 20;
+
 /// The two pure operations worth interning. Both are commutative, so operands
 /// are stored sorted.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -110,7 +113,7 @@ enum Binding {
     Scalar(Off),
     Stack(Off, u32),
     Gaddr(GAddr),
-    FConst(F128),
+    FConst(F192),
 }
 
 /// What one name means: its value binding, plus an OPTIONAL compile-time integer
@@ -154,14 +157,14 @@ struct Scope {
     /// use in scope. A `SET` first emitted inside a branch must not be named from
     /// outside it, where the other path leaves the cell unwritten and therefore
     /// prover-chosen, which is why this reverts at a join with the bindings.
-    const_cells: HashMap<F128, Off>,
+    const_cells: HashMap<F192, Off>,
     /// Materialized shifted pointers: base cell → `(exp, cell holding base·g^exp)`.
     /// A later `base·g^k` multiplies the nearest one up by a constant already set,
     /// so an unrolled walk `p·g, p·g^2, …` pays one `SET` of `g` rather than one per step.
     mat_cells: HashMap<Off, Vec<(u128, Off)>>,
     /// Five consecutive frame cells holding `[pad, 0, 0, 0, 0]`, `pad` the padding's
-    /// first byte at the start of a cell: every constant `tail` and `cap` a fresh
-    /// `keccak` block needs is a slice of it. Emitted lazily at the first dominating
+    /// first byte at the start of a cell: every constant `tail`, zero `cap` and constant
+    /// value slot a `keccak` block needs is a slice of it. Emitted lazily at the first dominating
     /// fresh hash in this control-flow scope.
     keccak_pad: Option<Off>,
 }
@@ -191,6 +194,8 @@ impl Scope {
 struct FnLower<'a> {
     scope: Scope,
     next: Off,
+    /// The cells below `next` a run skipped to stay in one window ([`Self::alloc_stack`]), each stretch in one.
+    holes: Vec<(Off, Off)>,
     /// Physical width of this function's argument area, which is not its
     /// parameter COUNT once a parameter can be a run of cells.
     arg_cells: u32,
@@ -215,15 +220,15 @@ struct FnLower<'a> {
     let_name: Option<String>,
     /// The arms holding the code being emitted, outermost first: each a branch (an `if` or a `match`, numbered in
     /// order) and which of its arms. Empty, "depth `0`", at a statement's top level, outside every branch's body.
-    /// A branch's exit jumps sit at depth `0` too (an `if`'s first arm's, a `match` arm's), though only the runs
-    /// that took that arm run them.
+    /// An arm's exit jump is the arm's: only the runs that took it run it.
     path: Vec<(u32, u32)>,
     /// The path of each instruction emitted.
     code_path: Vec<Vec<(u32, u32)>>,
     /// The number of arms of each branch, an `if`'s two (one may be empty).
     branches: Vec<u32>,
-    /// Where the statement being lowered at depth `0` starts, or the chain of `match`es it ends.
-    stmt_start: usize,
+    /// Where the statement being lowered at depth `0` starts, or the chain of `match`es it ends: its first
+    /// instruction, past the hints queued before it, which that instruction carries first.
+    stmt_start: (usize, usize),
     /// The index of each `return` jump.
     returns: Vec<usize>,
     /// The copies into the next loop frame, their targets offsets past this frame's end until it is laid out.
@@ -261,7 +266,7 @@ struct FnLower<'a> {
     defs: &'a HashMap<&'a str, &'a Func>,
     /// Top-level constant arrays, resolved at compile time: `NAME[i]` yields the
     /// element (a field value or an index), `len(NAME)` its length.
-    const_arrays: &'a HashMap<&'a str, &'a [F128]>,
+    const_arrays: &'a HashMap<&'a str, &'a [F192]>,
     /// Every `match` dispatches through a slot of these.
     tables: &'a mut JumpTables,
 }
@@ -322,7 +327,7 @@ impl FnLower<'_> {
         self.emit(LOp::Set { o, k });
     }
 
-    fn set_const(&mut self, o: Off, v: F128) {
+    fn set_const(&mut self, o: Off, v: F192) {
         self.set(o, KVal::Const(v));
     }
 
@@ -338,7 +343,7 @@ impl FnLower<'_> {
     /// branch join, or on a path this hint does not belong to).
     fn anchor(&mut self) {
         let o = self.fresh();
-        self.set_const(o, F128::ZERO);
+        self.set_const(o, F192::ZERO);
     }
 
     /// A top-level constant name is reserved (`zkDSL.md` §Global constants). A
@@ -390,7 +395,7 @@ impl FnLower<'_> {
     fn pure(&mut self, op: PureOp, a: Off, b: Off) -> Off {
         // `x·1` is `x`.
         if op == PureOp::Mul
-            && let Some(&one) = self.scope.const_cells.get(&F128::ONE)
+            && let Some(&one) = self.scope.const_cells.get(&F192::ONE)
             && (a == one || b == one)
         {
             return if a == one { b } else { a };
@@ -425,7 +430,7 @@ impl FnLower<'_> {
 
     /// A frame cell holding `1` (always-taken `JUMP` condition).
     fn one(&mut self) -> Off {
-        self.const_cell(F128::ONE)
+        self.const_cell(F192::ONE)
     }
 
     /// A frame cell holding `v`, shared by every dominated use in the current
@@ -439,7 +444,7 @@ impl FnLower<'_> {
     /// the cell unwritten and so prover-chosen. Several call sites hoist
     /// [`Self::one`] above a branch on purpose; the revert is what makes that an
     /// optimization rather than the thing holding the invariant up.
-    fn const_cell(&mut self, v: F128) -> Off {
+    fn const_cell(&mut self, v: F192) -> Off {
         if let Some(&o) = self.scope.const_cells.get(&v) {
             return o;
         }
@@ -452,7 +457,7 @@ impl FnLower<'_> {
     /// A frame cell holding `0`, set lazily once (or a zero of the `keccak` padding
     /// run, when that came first): the condition of `assert_in_k`'s untaken jump.
     fn zero(&mut self) -> Off {
-        self.const_cell(F128::ZERO)
+        self.const_cell(F192::ZERO)
     }
 
     /// Terminate `main`: jump to the halt sentinel `g^{B-1}` with `fp = g^0`, the
@@ -648,7 +653,7 @@ impl FnLower<'_> {
         );
         (self.chain_next, self.chain_in) = (chain_next, chain_in);
         let branch = self.new_branch(arms.len());
-        self.lower_match_dispatch(xo, arms.len(), |s, j| {
+        self.lower_match_dispatch(xo, arms.len(), branch, |s, j| {
             s.scoped((branch, j as u32), |s| {
                 if let [rcell] = rcells.as_slice() {
                     s.expr_into(&arms[j], *rcell);
@@ -724,7 +729,7 @@ impl FnLower<'_> {
     /// `body` lowers arm `j`, with its own branch-local scope.
     ///
     /// One arm runs, so the arms allocate their locals over the same cells.
-    fn lower_match_dispatch(&mut self, xo: Off, n: usize, mut body: impl FnMut(&mut Self, usize)) {
+    fn lower_match_dispatch(&mut self, xo: Off, n: usize, branch: u32, mut body: impl FnMut(&mut Self, usize)) {
         let next = self.chain_next.take();
         let entered = self.chain_in.take();
         let before = self.code.len();
@@ -767,10 +772,15 @@ impl FnLower<'_> {
         let next_entry = next.as_ref().map(|_| self.fresh());
         let arms_base = self.next;
         let mut arms_end = arms_base;
+        // Each arm reuses the cells from `arms_base` on, so it fills only the holes it leaves itself.
+        let holes = std::mem::take(&mut self.holes);
         for j in 0..n {
             self.next = arms_base;
+            self.holes.clear();
             self.tables.slots[first + j] = KVal::At(name.clone(), self.code.len() as u32);
             body(self, j);
+            // The arm's exit is the arm's, as in `lower_if`.
+            self.path.push((branch, j as u32));
             if let (Some(nx), Some(nf), Some(entry)) = (&next, next_first, next_entry) {
                 self.table_jump_via(entry, nx.xo, nf, one, sfp);
             } else if j + 1 != n {
@@ -780,11 +790,13 @@ impl FnLower<'_> {
                     of: sfp,
                 });
             }
+            self.path.pop();
             arms_end = arms_end.max(self.next);
             // The next arm may reuse these cells for something other than a `HeapBuf`.
             self.heap_sizes.retain(|&o, _| o < arms_base);
         }
         self.next = arms_end;
+        self.holes = holes;
         match next_first {
             Some(first) => self.chain_in = Some(ChainIn { first, join, jset }),
             None => self.patch_local(jset, self.code.len()),
@@ -814,10 +826,10 @@ impl FnLower<'_> {
                     if let Some((n, f)) = known.diverging_readings() {
                         self.fail(format!(
                             "`{e:?}` reads as the integer {n} where a condition folds, and as the field \
-                             element {:#x}:{:#x} where a value is wanted, so this branch would be decided \
+                             element {} where a value is wanted, so this branch would be decided \
                              by one reading and its body run under the other. Write `if const(...)` to \
                              decide it with integer arithmetic, or spell the operand so the two agree.",
-                            f.c1, f.c0
+                            hex(f)
                         ))
                     }
                 }
@@ -866,6 +878,9 @@ impl FnLower<'_> {
         if b_block.is_empty() {
             self.patch_local(bset, self.code.len());
         } else {
+            // The jump over B is A's: at depth `0` it would be, with A empty, the jump `hoist_past_first_branch`
+            // puts reservations on, which B's runs skip.
+            self.path.push((branch, 0));
             let edest = self.fresh();
             let eset = self.code.len();
             self.set(edest, KVal::Local(0)); // patched: the join
@@ -874,6 +889,7 @@ impl FnLower<'_> {
                 od: edest,
                 of: sfp,
             });
+            self.path.pop();
             self.patch_local(bset, self.code.len());
             self.branch((branch, 1), b_block);
             self.patch_local(eset, self.code.len());
@@ -903,7 +919,7 @@ impl FnLower<'_> {
         self.pending.push(Hint::Resolved(RHint::Inverse { value: x, dst: inv }));
         let p = self.fresh();
         self.emit(LOp::Mul { a: x, b: inv, c: p });
-        self.set_const(p, F128::ONE);
+        self.set_const(p, F192::ONE);
     }
 
     /// The frame cell holding `g^{k-1}`, the range-check product target, shared
@@ -976,7 +992,7 @@ impl FnLower<'_> {
                     return self.range_check(e, kcell);
                 }
                 let bcell = self.expr(b);
-                let inv = self.const_cell(F128::from(F64::G.inv()));
+                let inv = self.const_cell(F192::from(F64::G.inv()));
                 // Interned: the MUL that first writes `Y·g^{-1}` pins it, so every later
                 // check of the same bound in its scope multiplies into that cell.
                 self.pure(PureOp::Mul, bcell, inv)
@@ -1022,7 +1038,7 @@ impl FnLower<'_> {
             return self.const_cell(v);
         }
         match e {
-            Expr::Lit(_) | Expr::Gen | Expr::GPow(_) => unreachable!("a literal folds above"),
+            Expr::Lit(_) | Expr::WideLit(_) | Expr::Gen | Expr::GPow(_) => unreachable!("a literal folds above"),
             // Not folded above, so its exponent is not a compile-time integer,
             // which `gpow_exp` reports.
             Expr::GenPow(e) => {
@@ -1169,7 +1185,7 @@ impl FnLower<'_> {
         if k == 0 {
             // The base still runs: a call in it may assert or pop a witness.
             self.expr(b);
-            return self.const_cell(F128::ONE);
+            return self.const_cell(F192::ONE);
         }
         // Runtime base: square-and-multiply over the compile-time exponent bits.
         let base = self.expr(b);
@@ -1249,7 +1265,7 @@ impl FnLower<'_> {
             Binding::FConst(c)
         } else if let Some(k) = known.int {
             // Integer-only fold (`//`, `-`, `%` of constants): a compile-time value
-            // too, and as a scalar it is the field element with those 128 bits.
+            // too, and as a scalar it is the word its bits spell.
             Binding::FConst(crate::field::word(k))
         } else if let Expr::Call(f, args) = e
             && self.defs.contains_key(f.as_str())
@@ -1285,7 +1301,7 @@ impl FnLower<'_> {
     fn stmt(&mut self, s: &Stmt) {
         // A chained `match`, entered from the arms of the one before, starts where its chain does.
         if self.path.is_empty() && self.chain_in.is_none() {
-            self.stmt_start = self.code.len();
+            self.stmt_start = (self.code.len(), self.pending.len());
         }
         let tail = std::mem::take(&mut self.tail_call);
         // Every diagnostic raised while lowering this statement, and every
@@ -1439,6 +1455,12 @@ impl FnLower<'_> {
                 if lo > hi {
                     self.fail(format!("unroll(a, b) needs a <= b, got ({lo}, {hi})"))
                 };
+                if hi - lo > MAX_UNROLL_COPIES {
+                    self.fail(format!(
+                        "unroll expands to at most {MAX_UNROLL_COPIES} copies, got {}",
+                        hi - lo
+                    ))
+                }
                 let stmts: Vec<Stmt> = (lo..hi)
                     .flat_map(|j| subst_stmts(body, var, &Expr::Lit(j as u128)))
                     .collect();
@@ -1721,7 +1743,7 @@ fn calls_or_allocates(e: &Expr) -> bool {
         | Expr::Pow(a, b) => calls_or_allocates(a) || calls_or_allocates(b),
         Expr::Slice(a, lo, hi) => calls_or_allocates(a) || calls_or_allocates(lo) || calls_or_allocates(hi),
         Expr::GenPow(x) => calls_or_allocates(x),
-        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::Var(_) => false,
+        Expr::Lit(_) | Expr::WideLit(_) | Expr::Gen | Expr::GPow(_) | Expr::Var(_) => false,
     }
 }
 
@@ -1764,7 +1786,7 @@ pub(crate) fn lower_func(
     f: &Func,
     queue: &mut Vec<Func>,
     defs: &HashMap<&str, &Func>,
-    const_arrays: &HashMap<&str, &[F128]>,
+    const_arrays: &HashMap<&str, &[F192]>,
     loop_bounds: &mut HashMap<String, (u64, Option<u64>)>,
     tables: &mut JumpTables,
 ) -> Lowered {
@@ -1802,6 +1824,7 @@ pub(crate) fn lower_func(
                 ..Default::default()
             },
             next: abi_end + u32::from(loop_frame),
+            holes: Vec::new(),
             arg_cells,
             return_shapes: &f.return_shapes,
             is_main: f.name == "main",
@@ -1821,7 +1844,7 @@ pub(crate) fn lower_func(
             path: Vec::new(),
             code_path: Vec::new(),
             branches: Vec::new(),
-            stmt_start: 0,
+            stmt_start: (0, 0),
             returns: Vec::new(),
             next_frame_copies: Vec::new(),
             chain_next: None,
@@ -1841,6 +1864,14 @@ pub(crate) fn lower_func(
                 assert!(
                     trailing || !has_return(std::slice::from_ref(s)),
                     "line {}: `return` in `main` is allowed only as its last statement",
+                    s.line
+                );
+                // `main` has no caller, so its `return` evaluates nothing (`lower_return`): `return check(x)` dropped
+                // the call, and the assertions in it, where Python makes it.
+                assert!(
+                    !matches!(&s.kind, StmtKind::Return(es) if !es.is_empty()),
+                    "line {}: `return` in `main` takes no value: `main` has no caller, so the value would never \
+                     be computed. Bind it first, or call it as a statement",
                     s.line
                 );
             }
@@ -1874,7 +1905,13 @@ pub(crate) fn lower_func(
         if hoisted.is_ok() {
             lowerer.hoist_past_first_branch();
         }
-        let (rebound, dbg_loops, code, frame_size) = (lowerer.rebound, lowerer.dbg_loops, lowerer.code, lowerer.next);
+        let (rebound, dbg_loops, code, paths, frame_size) = (
+            lowerer.rebound,
+            lowerer.dbg_loops,
+            lowerer.code,
+            lowerer.code_path,
+            lowerer.next,
+        );
         let settled = own.len();
         for name in rebound {
             if !own.contains(&name) {
@@ -1889,6 +1926,7 @@ pub(crate) fn lower_func(
             return Lowered {
                 name: f.name.clone(),
                 code,
+                paths,
                 frame_size,
                 keep: abi_end + u32::from(loop_frame),
                 rets: Abi::ret(arg_cells, 0)..abi_end,

@@ -11,7 +11,6 @@ public import LeanVM.Guest.B1.Da.CellRef
 -- Read by the check; it also keeps `lake-build.py --dev`'s kernel on this module (`CORE_READ`).
 public import LeanVM.Guest.Pack.P7.Core
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Source
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Da.CellRef
 
@@ -44,7 +43,7 @@ def elabCellMap : TermElab := fun _ _ => do
     (f.params ++ (List.range (guest_const% DA_CELL)).map (V.n <| · + 1))
     (cellRef.params.map .v ++ (List.range (guest_const% DA_CELL)).map (Tm.v <| .sym ·))
   match a.stmts f.body cellRef.body with
-  | (⟨rev, _, _⟩, _) => return Ref.Elab.mapE ⟨rev.reverse.map (·.getD (.const 0, false))⟩
+  | (⟨rev, _, _⟩, _) => return Ref.Elab.mapE (.ofList (rev.reverse.map (·.getD (.const 0, false))))
 
 end
 

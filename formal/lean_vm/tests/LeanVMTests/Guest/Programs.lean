@@ -15,8 +15,8 @@ open LeanVM.Guest.Source
 structure TestProgram where
   name : String
   program : Program
-  publicInput : List (Nat × Nat)
-  streams : List (String × List (List (Nat × Nat)))
+  publicInput : List (Nat × Nat × Nat)
+  streams : List (String × List (List (Nat × Nat × Nat)))
 
 /-- `conditionals.py`. -/
 def prog_conditionals : TestProgram where
@@ -43,7 +43,7 @@ def prog_conditionals : TestProgram where
         .mk 28 (.store (.var "p") .gen (.add (.index (.var "r") .gen) (.index (.var "r") (.gpow 2)))),
         .mk 29 (.ret [])] }],
     []⟩
-  publicInput := [(5, 0), (28, 0)]
+  publicInput := [(5, 0, 0), (28, 0, 0)]
   streams := []
 
 /-- `const_params.py`. -/
@@ -60,7 +60,9 @@ def prog_const_params : TestProgram where
         .mk 17 (.store (.var "buf") (.gpow 3) (.lit 13)),
         .mk 18 (.letTuple ["a0", "a1"] "hash_pair" [(.var "buf"), (.lit 0)]),
         .mk 19 (.let_ "x" .gen),
-        .mk 20 (.match_ [(.var "b0"), (.var "b1")] (.var "x") [(.call "hash_pair" [(.var "buf"), (.lit 0)]), (.call "hash_pair" [(.var "buf"), (.lit 1)])]),
+        .mk 20 (.match_ [(.var "b0"), (.var "b1")] (.var "x") [
+          (.call "hash_pair" [(.var "buf"), (.lit 0)]),
+          (.call "hash_pair" [(.var "buf"), (.lit 1)])]),
         .mk 21 (.let_ "p" (.gpow 0)),
         .mk 22 (.store (.var "p") (.lit 1) (.add (.var "a0") (.var "b0"))),
         .mk 23 (.store (.var "p") .gen (.add (.var "a1") (.var "b1"))),
@@ -72,7 +74,7 @@ def prog_const_params : TestProgram where
         .mk 29 (.call "keccak" [(.slice (.var "buf") (.mul (.var "k") (.lit 2)) (.add (.mul (.var "k") (.lit 2)) (.lit 2))), (.slice (.var "buf") (.mul (.var "k") (.lit 2)) (.add (.mul (.var "k") (.lit 2)) (.lit 2))), (.var "h")]),
         .mk 30 (.ret [(.index (.var "h") (.lit 0)), (.index (.var "h") (.lit 1))])] }],
     []⟩
-  publicInput := [(8419436658373306735, 8560260442381905814), (16553279757884611295, 2202256311726981445)]
+  publicInput := [(8419436658373306735, 8560260442381905814, 0), (16553279757884611295, 2202256311726981445, 0)]
   streams := []
 
 /-- `fibonacci.py`. -/
@@ -95,7 +97,7 @@ def prog_fibonacci : TestProgram where
         .mk 19 (.store (.var "p") .gen (.var "out")),
         .mk 20 (.ret [])] }],
     []⟩
-  publicInput := [(905969664, 0), (905969664, 0)]
+  publicInput := [(905969664, 0, 0), (905969664, 0, 0)]
   streams := []
 
 /-- `hash_heap_chain.py`. -/
@@ -116,7 +118,7 @@ def prog_hash_heap_chain : TestProgram where
         .mk 20 (.store (.var "p") .gen (.index (.var "buf") (.gpow 7))),
         .mk 21 (.ret [])] }],
     []⟩
-  publicInput := [(9965072543559310962, 1476713437931028367), (15038022416799512296, 6478900027803842741)]
+  publicInput := [(9965072543559310962, 1476713437931028367, 0), (15038022416799512296, 6478900027803842741, 0)]
   streams := []
 
 /-- `hash_slices.py`. -/
@@ -143,7 +145,7 @@ def prog_hash_slices : TestProgram where
         .mk 26 (.store (.var "p") .gen (.index (.var "hb") (.gpow 3))),
         .mk 27 (.ret [])] }],
     []⟩
-  publicInput := [(13374056479446869119, 1165808885054174911), (10395465580989337593, 17035173510591191626)]
+  publicInput := [(13374056479446869119, 1165808885054174911, 0), (10395465580989337593, 17035173510591191626, 0)]
   streams := []
 
 /-- `heapbuf_dyn.py`. -/
@@ -164,8 +166,8 @@ def prog_heapbuf_dyn : TestProgram where
         .mk 21 (.store (.var "p") .gen (.gpow 3)),
         .mk 22 (.ret [])] }],
     []⟩
-  publicInput := [(15, 0), (8, 0)]
-  streams := [("m", [[(4, 0)]]), ("vals", [[(1, 0), (2, 0), (4, 0), (8, 0)]])]
+  publicInput := [(15, 0, 0), (8, 0, 0)]
+  streams := [("m", [[(4, 0, 0)]]), ("vals", [[(1, 0, 0), (2, 0, 0), (4, 0, 0), (8, 0, 0)]])]
 
 /-- `hint.py`. -/
 def prog_hint : TestProgram where
@@ -188,8 +190,8 @@ def prog_hint : TestProgram where
         .mk 27 (.store (.var "p") .gen (.index (.var "hb") (.gpow 2))),
         .mk 28 (.ret [])] }],
     []⟩
-  publicInput := [(32, 0), (6, 0)]
-  streams := [("h", [[(3, 0), (5, 0), (6, 0)]]), ("r", [[(32, 0), (12, 0)], [(9, 0)]])]
+  publicInput := [(32, 0, 0), (6, 0, 0)]
+  streams := [("h", [[(3, 0, 0), (5, 0, 0), (6, 0, 0)]]), ("r", [[(32, 0, 0), (12, 0, 0)], [(9, 0, 0)]])]
 
 /-- `identities.py`. -/
 def prog_identities : TestProgram where
@@ -205,7 +207,7 @@ def prog_identities : TestProgram where
         .mk 12 (.assertEq (.var "y") (.lit 0)),
         .mk 13 (.ret [])] }],
     []⟩
-  publicInput := [(0, 0), (0, 0)]
+  publicInput := [(0, 0, 0), (0, 0, 0)]
   streams := []
 
 /-- `inline.py`. -/
@@ -231,14 +233,17 @@ def prog_inline : TestProgram where
         .mk 27 (.let_ "y" (.call "advance" [(.var "x"), (.lit 1)])),
         .mk 28 (.let_ "s" (.stackBuf 1)),
         .mk 29 (.store (.var "s") (.lit 0) (.call "word" [(.var "y"), (.lit 5), (.lit 0)])),
-        .mk 30 (.match_ [(.var "r")] (.var "x") [(.call "word" [(.index (.var "s") (.lit 0)), (.lit 10), (.lit 0)]), (.call "word" [(.index (.var "s") (.lit 0)), (.lit 10), (.lit 1)]), (.call "word" [(.index (.var "s") (.lit 0)), (.lit 10), (.lit 2)])]),
+        .mk 30 (.match_ [(.var "r")] (.var "x") [
+          (.call "word" [(.index (.var "s") (.lit 0)), (.lit 10), (.lit 0)]),
+          (.call "word" [(.index (.var "s") (.lit 0)), (.lit 10), (.lit 1)]),
+          (.call "word" [(.index (.var "s") (.lit 0)), (.lit 10), (.lit 2)])]),
         .mk 31 (.let_ "p" (.gpow 0)),
         .mk 32 (.store (.var "p") (.lit 1) (.index (.var "s") (.lit 0))),
         .mk 33 (.store (.var "p") .gen (.var "r")),
         .mk 34 (.ret [])] }],
     []⟩
-  publicInput := [(8, 0), (10, 0)]
-  streams := [("x", [[(4, 0)]])]
+  publicInput := [(8, 0, 0), (10, 0, 0)]
+  streams := [("x", [[(4, 0, 0)]])]
 
 /-- `loop_scopes.py`. -/
 def prog_loop_scopes : TestProgram where
@@ -269,7 +274,7 @@ def prog_loop_scopes : TestProgram where
         .mk 38 (.store (.var "p") .gen (.add (.index (.var "out") .gen) (.index (.var "out") (.gpow 6)))),
         .mk 39 (.ret [])] }],
     []⟩
-  publicInput := [(23, 0), (46, 0)]
+  publicInput := [(23, 0, 0), (46, 0, 0)]
   streams := []
 
 /-- `match.py`. -/
@@ -281,17 +286,26 @@ def prog_match : TestProgram where
       body := [
         .mk 14 (.let_ "r" (.heapBuf 4)),
         .mk 15 (.let_ "x" (.gpow 2)),
-        .mk 16 (.match_ [(.var "v")] (.var "x") [(.index (.var "FIRST") (.lit 0)), (.index (.var "FIRST") (.lit 1)), (.index (.var "FIRST") (.lit 2)), (.index (.var "FIRST") (.lit 3)), (.index (.var "FIRST") (.lit 4)), (.index (.var "FIRST") (.lit 5))]),
+        .mk 16 (.match_ [(.var "v")] (.var "x") [
+          (.index (.var "FIRST") (.lit 0)),
+          (.index (.var "FIRST") (.lit 1)),
+          (.index (.var "FIRST") (.lit 2)),
+          (.index (.var "FIRST") (.lit 3)),
+          (.index (.var "FIRST") (.lit 4)),
+          (.index (.var "FIRST") (.lit 5))]),
         .mk 17 (.store (.var "r") (.lit 1) (.var "v")),
         .mk 18 (.for_ "i" 0 (.const 3) [
-          .mk 19 (.match_ [(.var "w")] (.var "i") [(.index (.var "SECOND") (.lit 0)), (.index (.var "SECOND") (.lit 1)), (.index (.var "SECOND") (.lit 2))]),
+          .mk 19 (.match_ [(.var "w")] (.var "i") [
+            (.index (.var "SECOND") (.lit 0)),
+            (.index (.var "SECOND") (.lit 1)),
+            (.index (.var "SECOND") (.lit 2))]),
           .mk 20 (.store (.var "r") (.mul (.var "i") .gen) (.var "w"))]),
         .mk 21 (.let_ "p" (.gpow 0)),
         .mk 22 (.store (.var "p") (.lit 1) (.index (.var "r") (.lit 1))),
         .mk 23 (.store (.var "p") .gen (.add (.add (.index (.var "r") .gen) (.index (.var "r") (.gpow 2))) (.index (.var "r") (.gpow 3)))),
         .mk 24 (.ret [])] }],
-    [("FIRST", [(11, 0), (17, 0), (21, 0), (27, 0), (31, 0), (37, 0)]), ("SECOND", [(5, 0), (7, 0), (9, 0)])]⟩
-  publicInput := [(21, 0), (11, 0)]
+    [("FIRST", [(11, 0, 0), (17, 0, 0), (21, 0, 0), (27, 0, 0), (31, 0, 0), (37, 0, 0)]), ("SECOND", [(5, 0, 0), (7, 0, 0), (9, 0, 0)])]⟩
+  publicInput := [(21, 0, 0), (11, 0, 0)]
   streams := []
 
 /-- `match_arms.py`. -/
@@ -302,9 +316,21 @@ def prog_match_arms : TestProgram where
       inline := false,
       body := [
         .mk 12 (.let_ "x" (.gpow 3)),
-        .mk 13 (.match_ [(.var "r")] (.var "x") [(.call "shift" [(.lit 0)]), (.call "shift" [(.lit 1)]), (.call "shift" [(.lit 2)]), (.call "shift" [(.lit 3)]), (.call "shift" [(.lit 4)]), (.call "shift" [(.lit 5)])]),
+        .mk 13 (.match_ [(.var "r")] (.var "x") [
+          (.call "shift" [(.lit 0)]),
+          (.call "shift" [(.lit 1)]),
+          (.call "shift" [(.lit 2)]),
+          (.call "shift" [(.lit 3)]),
+          (.call "shift" [(.lit 4)]),
+          (.call "shift" [(.lit 5)])]),
         .mk 14 (.assertEq (.var "r") (.lit 6)),
-        .mk 15 (.match_ [(.var "a"), (.var "b")] (.var "x") [(.call "two" [(.lit 1)]), (.call "two" [(.lit 1)]), (.call "two" [(.lit 2)]), (.call "two" [(.lit 3)]), (.call "two" [(.lit 4)]), (.call "two" [(.lit 5)])]),
+        .mk 15 (.match_ [(.var "a"), (.var "b")] (.var "x") [
+          (.call "two" [(.lit 1)]),
+          (.call "two" [(.lit 1)]),
+          (.call "two" [(.lit 2)]),
+          (.call "two" [(.lit 3)]),
+          (.call "two" [(.lit 4)]),
+          (.call "two" [(.lit 5)])]),
         .mk 16 (.let_ "p" (.gpow 0)),
         .mk 17 (.store (.var "p") (.lit 1) (.var "r")),
         .mk 18 (.store (.var "p") .gen (.add (.var "a") (.var "b"))),
@@ -318,7 +344,7 @@ def prog_match_arms : TestProgram where
       body := [
         .mk 27 (.ret [(.var "v"), (.mul (.var "v") .gen)])] }],
     []⟩
-  publicInput := [(6, 0), (5, 0)]
+  publicInput := [(6, 0, 0), (5, 0, 0)]
   streams := []
 
 /-- `nested.py`. -/
@@ -331,7 +357,10 @@ def prog_nested : TestProgram where
         .mk 16 (.let_ "acc" (.heapBuf 6)),
         .mk 17 (.for_ "i" 0 (.const 3) [
           .mk 18 (.assertLt (.var "i") (.const 3)),
-          .mk 19 (.match_ [(.var "v")] (.var "i") [(.call "geom" [(.lit 1)]), (.index (.var "TAIL") (.lit 1)), (.index (.var "TAIL") (.lit 2))]),
+          .mk 19 (.match_ [(.var "v")] (.var "i") [
+            (.call "geom" [(.lit 1)]),
+            (.index (.var "TAIL") (.lit 1)),
+            (.index (.var "TAIL") (.lit 2))]),
           .mk 23 (.ite true (.var "i") (.mul (.var "i") (.gpow 0)) [
             .mk 24 (.store (.var "acc") (.var "i") (.var "v"))] [
             .mk 26 (.store (.var "acc") (.var "i") (.lit 0))] false)]),
@@ -346,8 +375,8 @@ def prog_nested : TestProgram where
           .mk 35 (.ret [(.var "x")])] [] false),
         .mk 36 (.let_ "y" (.call "geom" [(.mul (.var "x") .gen)])),
         .mk 37 (.ret [(.add (.var "x") (.var "y"))])] }],
-    [("TAIL", [(0, 0), (5, 0), (9, 0)])]⟩
-  publicInput := [(26, 0), (9, 0)]
+    [("TAIL", [(0, 0, 0), (5, 0, 0), (9, 0, 0)])]⟩
+  publicInput := [(26, 0, 0), (9, 0, 0)]
   streams := []
 
 /-- `runtime_loop.py`. -/
@@ -376,8 +405,8 @@ def prog_runtime_loop : TestProgram where
         .mk 31 (.store (.var "p") .gen (.var "n")),
         .mk 32 (.ret [])] }],
     []⟩
-  publicInput := [(4294967296, 0), (32, 0)]
-  streams := [("m", [[(1, 0)]]), ("n", [[(32, 0)]])]
+  publicInput := [(4294967296, 0, 0), (32, 0, 0)]
+  streams := [("m", [[(1, 0, 0)]]), ("n", [[(32, 0, 0)]])]
 
 /-- `scoping.py`. -/
 def prog_scoping : TestProgram where
@@ -409,7 +438,7 @@ def prog_scoping : TestProgram where
         .mk 32 (.store (.var "p") .gen (.var "y")),
         .mk 33 (.ret [])] }],
     []⟩
-  publicInput := [(9, 0), (6, 0)]
+  publicInput := [(9, 0, 0), (6, 0, 0)]
   streams := []
 
 /-- `unroll.py`. -/
@@ -439,7 +468,7 @@ def prog_unroll : TestProgram where
           .mk 30 (.call "keccak" [(.slice (.var "buf") (.mul (.var "i") (.lit 2)) (.add (.mul (.var "i") (.lit 2)) (.lit 2))), (.slice (.var "buf") (.mul (.var "i") (.lit 2)) (.add (.mul (.var "i") (.lit 2)) (.lit 2))), (.slice (.var "buf") (.add (.mul (.var "i") (.lit 2)) (.lit 2)) (.add (.mul (.var "i") (.lit 2)) (.lit 4)))])]),
         .mk 31 (.ret [])] }],
     []⟩
-  publicInput := [(9965072543559310962, 1476713437931028367), (15038022416799512296, 6478900027803842741)]
+  publicInput := [(9965072543559310962, 1476713437931028367, 0), (15038022416799512296, 6478900027803842741, 0)]
   streams := []
 
 /-- `wots_walk.py`. -/
@@ -454,7 +483,11 @@ def prog_wots_walk : TestProgram where
         .mk 17 (.store (.var "buf") .gen (.lit 7)),
         .mk 18 (.let_ "d" (.gpow 2)),
         .mk 19 (.assertLt (.var "d") (.const 4)),
-        .mk 20 (.match_ [(.var "t0"), (.var "t1")] (.var "d") [(.call "walk" [(.var "buf"), (.lit 0)]), (.call "walk" [(.var "buf"), (.lit 1)]), (.call "walk" [(.var "buf"), (.lit 2)]), (.call "walk" [(.var "buf"), (.lit 3)])]),
+        .mk 20 (.match_ [(.var "t0"), (.var "t1")] (.var "d") [
+          (.call "walk" [(.var "buf"), (.lit 0)]),
+          (.call "walk" [(.var "buf"), (.lit 1)]),
+          (.call "walk" [(.var "buf"), (.lit 2)]),
+          (.call "walk" [(.var "buf"), (.lit 3)])]),
         .mk 21 (.ite false (.var "d") (.gpow 2) [
           .mk 22 (.assertEq (.lit 1) (.lit 0))] [] false),
         .mk 23 (.let_ "v" (.stackBuf 2)),
@@ -474,7 +507,7 @@ def prog_wots_walk : TestProgram where
           .mk 37 (.let_ "p" (.mul (.mul (.var "p") .gen) .gen))]),
         .mk 38 (.ret [(.index (.var "buf") (.var "p")), (.index (.var "buf") (.mul (.var "p") .gen))])] }],
     []⟩
-  publicInput := [(5424567347477364969, 11320273246001258297), (13399249004939818843, 6414592463089217630)]
+  publicInput := [(5424567347477364969, 11320273246001258297, 0), (13399249004939818843, 6414592463089217630, 0)]
   streams := []
 
 /-- Every test program. -/

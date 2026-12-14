@@ -1,8 +1,8 @@
 //! Hand-assembled programs for the tests.
 
-use super::{DerefMode, Op, OutCells, to_scalar};
+use super::{DerefMode, Op, to_scalar};
 use isa::Program;
-use primitives::field::{F128, g_pow};
+use primitives::field::{F192, g_pow};
 
 /// Loop iterations of [`looping_program`]: enough cycles that the pointer width (the cycle count's bits) exceeds
 /// both the memory's and the program's, so pointers past memory and past the program exist.
@@ -12,17 +12,17 @@ pub const LOOP_PC: usize = 30;
 pub const FIRST_FRAME: usize = 48;
 pub const PROGRAM_LEN: usize = 64;
 
-/// A K-embedded immediate (extension limb zero).
-pub fn w(x: u64) -> F128 {
-    F128::new(x, 0)
+/// A K-embedded immediate (extension limbs zero).
+pub fn w(x: u64) -> F192 {
+    F192::new(x, 0, 0)
 }
 
-pub fn gw(k: usize) -> F128 {
-    F128::from(g_pow(k))
+pub fn gw(k: usize) -> F192 {
+    F192::from(g_pow(k))
 }
 
 /// `SET` of a prover word.
-pub fn set(o: u32, k: F128) -> Op {
+pub fn set(o: u32, k: F192) -> Op {
     Op::Set { o, k: to_scalar(&k) }
 }
 
@@ -48,20 +48,20 @@ pub fn looping_program(asserts: usize) -> Program {
     let k_const = gw(n) + gw(n + 1);
     let mut prog = vec![set(2, w(3)), set(3, w(4))];
     for c in 4..13u32 {
-        prog.push(set(c, if c < 9 { w(u64::from(c)) } else { F128::ZERO }));
+        prog.push(set(c, if c < 9 { w(u64::from(c)) } else { F192::ZERO }));
     }
+    // Its value slots are zero cells of the capacity's.
     prog.push(Op::Keccak {
         m: [2, 3, 2, 3],
         tail: 4,
         b8: 8,
         cap: 9,
         out: 13,
-        in_odd: false,
-        out_odd: false,
-        out_cells: OutCells::One,
+        x: [9, 11],
+        flags: isa::KeccakFlags::default(),
     });
     prog.extend([
-        set(25, F128::ZERO),
+        set(25, F192::ZERO),
         Op::Mul { a: 25, b: 25, c: 26 },
         Op::Xor { a: 25, b: 25, c: 27 },
         set(14, gw(20)),
@@ -79,7 +79,7 @@ pub fn looping_program(asserts: usize) -> Program {
     let cells = [gw(FIRST_FRAME), gw(8), gw(0) + gw(n), gw(LOOP_PC), k_const, gw(1)];
     prog.extend(cells.into_iter().zip(0..).map(|(k, o)| set(frame + o, k)));
     prog.extend([
-        set(22, F128::ONE),
+        set(22, F192::ONE),
         set(23, gw(LOOP_PC)),
         set(24, gw(FIRST_FRAME)),
         Op::Jump { oc: 22, od: 23, of: 24 },
@@ -97,7 +97,7 @@ pub fn looping_program(asserts: usize) -> Program {
     prog.extend((0..asserts).map(|_| Op::Xor { a: 1, b: 1, c: 7 }));
     prog.push(Op::Jump { oc: 2, od: 3, of: 8 });
     prog.extend([
-        set(16, F128::ONE),
+        set(16, F192::ONE),
         set(17, gw(PROGRAM_LEN - 1)),
         Op::Jump { oc: 16, od: 17, of: 16 },
     ]);

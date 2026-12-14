@@ -69,6 +69,14 @@ pub(super) fn parse_expr(s: &str) -> Result<Expr, String> {
     if let Ok(n) = s.parse::<u128>() {
         return Ok(Expr::Lit(n));
     }
+    if let Some(w) = crate::field::parse_word(s) {
+        return Ok(Expr::WideLit(w));
+    }
+    if s.bytes().all(|c| c.is_ascii_digit()) && !s.is_empty() {
+        return Err(format!(
+            "the integer literal `{s}` is past `2^192 - 1`, so it spells no word"
+        ));
+    }
     // List literal `[a, b, …]`: an initialized StackBuf (only meaningful as
     // the RHS of an assignment; top-level constant arrays are parsed earlier).
     if s.starts_with('[') && s.ends_with(']') {
@@ -87,7 +95,7 @@ pub(super) fn parse_expr(s: &str) -> Result<Expr, String> {
             let [lo, hi] = split_top(args, ',')[..] else {
                 return Err(bad());
             };
-            if !is_ident(var.trim()) {
+            if binding_name(var, "comprehension variable").is_err() {
                 return Err(bad());
             }
             return Ok(Expr::ListComp(
@@ -149,6 +157,9 @@ pub(super) fn parse_expr(s: &str) -> Result<Expr, String> {
                         let key = key.trim();
                         if key.is_empty() || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
                             return Err(format!("invalid keyword argument `{key}`"));
+                        }
+                        if string_lit(value).is_some() {
+                            return Err(format!("no keyword takes a string literal: `{}`", value.trim()));
                         }
                         Ok(Expr::Call(format!("__kw_{key}"), vec![parse_expr(value)?]))
                     } else {
@@ -417,6 +428,50 @@ pub(super) fn strip_comment(raw: &str) -> &str {
     raw
 }
 
+/// The first thing on a comment-free line that Python reads as string syntax other than this parser's, which takes
+/// a string literal to run from one `"` to the next. Python reads a backslash in one as an escape (`"a\"` does not
+/// end there), a `'` as opening one, two literals in a row as one (`"""` opening a triple-quoted string, which may
+/// span lines), and a letter before the quote as a prefix (`f"{check(x)}"` runs `check(x)`). Each time the parser
+/// found a different end to the string, and so to the line: a `#` that Python reads inside a string began a comment
+/// here, dropping the statement after it, and a `#` that Python reads as a comment hid nothing.
+pub(super) fn python_string_mismatch(line: &str) -> Option<&'static str> {
+    let b = line.as_bytes();
+    let mut in_str = false;
+    for (i, &c) in b.iter().enumerate() {
+        if c == b'\\' {
+            return Some("a backslash, which Python reads as an escape");
+        }
+        if in_str {
+            in_str = c != b'"';
+            continue;
+        }
+        match c {
+            b'\'' => return Some("a `'`, which opens a string in Python"),
+            b'"' if line[..i].trim_end().ends_with('"') => {
+                return Some(
+                    "two string literals in a row, which Python reads as one (`\"\"\"` opens a triple-quoted one)",
+                );
+            }
+            b'"' if i > 0 && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_') => {
+                return Some("a string prefix, which changes how Python reads the string (`f\"{e}\"` evaluates `e`)");
+            }
+            b'"' => in_str = true,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The first non-ASCII character of a comment-free line outside its string literals. Python reads only an
+/// identifier there, NFKC-normalized (`𝐱` is `x`), where this parser would read another name.
+pub(super) fn non_ascii_code(line: &str) -> Option<char> {
+    let mut in_str = false;
+    line.chars().find(|&c| {
+        in_str ^= c == '"';
+        !in_str && !c.is_ascii()
+    })
+}
+
 /// The first top-level comparison operator in `s`. Used only on a line that
 /// reached the bare-call fallback, so an `assert` or an assignment never gets
 /// here and a comparison nested in a call sits at depth > 0.
@@ -458,10 +513,20 @@ pub(super) fn not_reserved(name: &str) -> Result<(), String> {
 /// constants are replaced textually, so `V = 8` with `def scale(V)` arrives as a
 /// parameter literally named `8` while the body's `V` reads the constant.
 /// `zkDSL.md` §Global constants reserves the name; this enforces it.
+///
+/// Nor is `GEN`. The parser reads that name as the generator wherever it stands, so a local, parameter or counter
+/// called `GEN` was bound and never read, where Python reads it from then on: `GEN = x` then `assert GEN == 2`
+/// compiled as `assert g == 2`, which holds whatever `x` is.
 pub(super) fn binding_name(raw: &str, what: &str) -> Result<String, String> {
     let n = raw.trim();
     if is_ident(n) {
         not_reserved(n)?;
+        if n == "GEN" {
+            return Err(format!(
+                "`GEN` is the generator wherever it stands, so a {what} called `GEN` would never be read, where \
+                 Python reads it from then on. Rename it"
+            ));
+        }
         return Ok(n.to_string());
     }
     Err(format!(

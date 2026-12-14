@@ -59,7 +59,7 @@ pub(super) fn split_terms() -> (Vec<Column>, Vec<Term>) {
         for (slots, _) in &links.bytecode_link().operands {
             for &s in slots {
                 let c = at(&mut columns, Column::Slot { op: t, slot: s });
-                terms.push(term(c, false, KIND_BC, slots[0], E::new(1, 0)));
+                terms.push(term(c, false, KIND_BC, slots[0], E::ONE));
             }
         }
         for a in &links.memory {

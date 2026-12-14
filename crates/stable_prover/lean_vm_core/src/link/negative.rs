@@ -5,10 +5,10 @@ use super::pointer::Chunks;
 use super::prove::{Plan, cheat};
 use crate::cpu::fixture::{LOOP_PC, PROGRAM_LEN, assemble, gw, looping_program, set, w};
 use crate::cpu::layout::Witness;
-use crate::cpu::{ALLOW_CROSSING, Fault, Op, OutCells, cheat as execute_cheat, execute, prove_tampered, verify};
+use crate::cpu::{ALLOW_CROSSING, Fault, Op, cheat as execute_cheat, execute, prove_tampered, verify};
 use crate::tables::{self, GLOBAL_COLUMN_BASES};
 use isa::Program;
-use primitives::field::{F64, F128, g_pow};
+use primitives::field::{F64, F192, g_pow};
 use verifier::VerifierError;
 use verifier::layout::{
     MEMORY_0, OP_DEREF as DEREF, OP_JUMP as JUMP, OP_KECCAK as KECCAK_TABLE, OP_MUL as MUL, OP_SET as SET,
@@ -22,7 +22,7 @@ fn program() -> Program {
     looping_program(ASSERTS)
 }
 
-const PI: [F128; 2] = [F128::new(7, 0), F128::new(11, 0)];
+const PI: [F192; 2] = [F192::new(7, 0, 0), F192::new(11, 0, 0)];
 
 /// A pointer column's words, or any column's values, in the witness.
 fn column(w: &mut Witness, t: usize, c: usize) -> &mut [F64] {
@@ -51,7 +51,7 @@ fn outcome(tamper: impl FnOnce(&mut Witness)) -> Result<(), VerifierError> {
     };
     let (proof, _) = prove_tampered(&program, &[], PI, crate::pcs::TEST_LOG_INV_RATE, tamper).expect("the prover runs");
     cheat::INDEX_WORD.set(None);
-    cheat::MEMORY_TERM.set(F128::ZERO);
+    cheat::MEMORY_TERM.set(F192::ZERO);
     verify(&program, &PI, &proof).map(|_| ())
 }
 
@@ -315,9 +315,14 @@ fn a_cycle_pointer_at_the_top_of_the_index_is_rejected() {
     });
 }
 
+/// The memory term is also a claim on the memory: the opening, which the verifier checks before the link's program
+/// terms, refutes it first.
 #[test]
 fn a_wrong_memory_term_is_rejected() {
-    rejected(|_| cheat::MEMORY_TERM.set(F128::ONE));
+    assert_eq!(
+        outcome(|_| cheat::MEMORY_TERM.set(F192::ONE)),
+        Err(VerifierError::WhirTerminal)
+    );
 }
 
 /// A `KECCAK` whose capacity is cells `cap` to `cap + 3` of main's frame, run honestly: in one window it verifies.
@@ -328,19 +333,18 @@ fn a_keccak_block_across_its_window_is_rejected() {
     let run = |cap: u32| {
         let mut prog = vec![set(2, w(3)), set(3, w(4))];
         prog.extend((4..9u32).map(|c| set(c, w(u64::from(c)))));
-        prog.extend((cap..cap + 4).map(|c| set(c, F128::ZERO)));
+        prog.extend((cap..cap + 4).map(|c| set(c, F192::ZERO)));
         prog.push(Op::Keccak {
             m: [2, 3, 2, 3],
             tail: 4,
             b8: 8,
             cap,
             out: 20,
-            in_odd: false,
-            out_odd: false,
-            out_cells: OutCells::One,
+            x: [cap, cap + 2],
+            flags: isa::KeccakFlags::default(),
         });
         // Sixteen instructions, a power of two.
-        prog.extend((24..28u32).map(|c| set(c, F128::ZERO)));
+        prog.extend((24..28u32).map(|c| set(c, F192::ZERO)));
         let program = assemble(prog, 32);
         let fault = execute(&program, &[], PI).err().map(|e| e.fault);
         let across = matches!(fault, Some(Fault::KeccakAcrossWindow { cell, cells: 4 }) if cell == cap);
@@ -356,7 +360,7 @@ fn a_keccak_block_across_its_window_is_rejected() {
 
 /// A straight-line program whose `XOR` and `MUL` tables have the same height, all in main's frame.
 fn equal_heights() -> Program {
-    let mut prog = vec![set(25, F128::ZERO)];
+    let mut prog = vec![set(25, F192::ZERO)];
     prog.extend((0..3).map(|_| Op::Mul { a: 25, b: 25, c: 26 }));
     prog.extend((0..4).map(|_| Op::Xor { a: 25, b: 25, c: 27 }));
     assemble(prog, 32)
@@ -397,7 +401,7 @@ fn rows_of_two_tables_at_the_same_index_with_swapped_cycles_are_rejected() {
 /// Prove `program` with the executor's `cheat`, if any, on and `tamper` applied, and verify.
 fn cheated_outcome(
     program: &Program,
-    pi: [F128; 2],
+    pi: [F192; 2],
     cheat: Option<&'static std::thread::LocalKey<std::cell::Cell<bool>>>,
     tamper: impl FnOnce(&mut Witness),
 ) -> Result<(), VerifierError> {
@@ -418,15 +422,15 @@ fn cheated_outcome(
 fn assert_in_k_of_a_non_k_word_is_rejected() {
     let program = assemble(
         vec![
-            set(2, F128::ZERO),
+            set(2, F192::ZERO),
             Op::Jump { oc: 2, od: 0, of: 1 },
-            set(3, F128::ZERO),
-            set(4, F128::ZERO),
+            set(3, F192::ZERO),
+            set(4, F192::ZERO),
         ],
         32,
     );
     assert_eq!(cheated_outcome(&program, PI, None, |_| {}), Ok(()));
-    let pi = [F128::new(7, 5), PI[1]];
+    let pi = [F192::new(7, 5, 0), PI[1]];
     assert!(execute(&program, &[], pi).is_err());
     let cheat = Some(&execute_cheat::UNTAKEN_JUMP_WORDS_UNCHECKED);
     assert_eq!(
@@ -439,14 +443,14 @@ fn assert_in_k_of_a_non_k_word_is_rejected() {
 fn one_jump(dest: usize) -> Program {
     assemble(
         vec![
-            set(2, F128::ZERO),
+            set(2, F192::ZERO),
             set(3, gw(dest)),
             set(4, gw(0)),
             Op::Jump { oc: 2, od: 3, of: 4 },
-            set(5, F128::ZERO),
-            set(6, F128::ZERO),
-            set(7, F128::ZERO),
-            set(8, F128::ZERO),
+            set(5, F192::ZERO),
+            set(6, F192::ZERO),
+            set(7, F192::ZERO),
+            set(8, F192::ZERO),
         ],
         32,
     )

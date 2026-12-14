@@ -7,8 +7,9 @@
 module
 
 public import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.Memory.CalleeIdx
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Memory.CalleeIdx
+import LeanVM.Guest.B1.Common.Find
+public import LeanVM.Guest.Memory.Family
 
 /-!
 # Functions without witness hints
@@ -35,7 +36,7 @@ noncomputable def noWitness (g : String) (j : ℕ) : Bool :=
   decide ((coreProgram[j]?).map Fn.name = some g) && noWitJ 8 j
 
 /-- The functions passing the check at some depth. -/
-def NoWitG (g : String) : Prop := ∃ d j, (coreProgram[j]?).map Fn.name = some g ∧ noWitJ d j = true
+def NoWitG (g : FnId) : Prop := ∃ d j, (coreProgram[j]?).map Fn.id = some g ∧ noWitJ d j = true
 
 theorem noWitG_of {g : String} {j : ℕ} (h : noWitness g j = true) : NoWitG g := by
   simp only [noWitness, Bool.and_eq_true, decide_eq_true_eq] at h
@@ -62,7 +63,7 @@ theorem coreProgram_noWitIn : coreProgram.NoWitIn NoWitG := by
     · exact ⟨d, k, hs, h⟩
 
 /-- **A valid tree of a function passing the check pops nothing**, on any memory. -/
-theorem pops_nil_of_noWitness {rd : Reader} {g : String} (hg : NoWitG g) {t : Tree} {args rets : List E}
+theorem pops_nil_of_noWitness {rd : Reader} {g : FnId} (hg : NoWitG g) {t : Tree} {args rets : List E}
     (hv : t.Valid coreProgram rd args rets) (hn : t.name = g) (rd' : Reader) : t.pops coreProgram rd' = [] :=
   pops_nil_of_noWitIn coreProgram_noWitIn t hv (hn ▸ hg)
 

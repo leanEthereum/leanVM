@@ -18,8 +18,8 @@ atoms (`atomKeep`: loads, `HeapBuf`s, constants) before it on the path (`Γ`) or
 and calls right after it (`runAtoms`): a `HeapBuf` before it of at least `off + len` words at its
 pointer (`allocCovers`; a dynamic one's size a constant `g^e`), or loads after it of each of its
 words, in order (`loadsSeq`). `quickR` (a block without heap hints whose callees pass a test) and `calleesR` (its
-callees pass it) walk a block by the recursors, which the kernel reduces faster than structural
-recursion.
+callees pass it, its atoms reading no heap word but by a `load`: no `log2Ceil` of heap bits) walk a block by the
+recursors, which the kernel reduces faster than structural recursion.
 -/
 
 namespace LeanVM.Guest.Memory
@@ -62,7 +62,7 @@ def atomKeep : Atom → Bool
 
 /-- A constant word is `g^e`: the word `2^e` below the first reduction, by digits above. -/
 def powWord (w : E) (e : ℕ) : Bool :=
-  decide (e < 2 ^ 20) && decide (w.limb 1 = 0) &&
+  decide (e < 2 ^ 20) && decide (w.limb 1 = 0) && decide (w.limb 2 = 0) &&
     (if e < 64 then decide (w.limb 0 = K.ofBits (2 ^ e)) else decide (w.limb 0 = Pow.gpowW e))
 
 /-- A constant of `Q` makes `s` a `g^e` with `n ≤ e < n + 64`. -/
@@ -131,59 +131,160 @@ end
 /-- A destination other than the heap, by the recursor. -/
 noncomputable def destNoHeap (d : Dest) : Bool := Dest.rec (fun _ => true) (fun _ _ _ => false) d
 
-/-- A hint without a heap destination, by the recursor. -/
+/-- A hint with neither a heap destination nor heap bits it reads, by the recursor. -/
 noncomputable def hintNoHeap (h : Hint) : Bool :=
   Hint.rec (fun _ d => destNoHeap d) (fun _ _ _ d => destNoHeap d) (fun _ _ d => destNoHeap d)
     (fun _ _ _ _ _ _ d => destNoHeap d) (fun _ _ _ _ d => destNoHeap d) (fun _ _ => true)
-    (fun _ _ _ _ => true) (fun _ _ => true) (fun _ _ => true) (fun _ _ => true) h
+    (fun b _ _ _ => destNoHeap b) (fun _ _ => true) (fun _ _ => true) (fun _ _ => true) h
 
 /-- An atom without a heap hint, by the recursor. -/
 noncomputable def atomNoHeap (a : Atom) : Bool :=
   Atom.rec (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ => true) (fun _ _ => true)
     (fun _ _ _ => true) (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ _ _ => true)
-    (fun _ _ => true) (fun _ _ _ _ => true) (fun _ _ => true) (fun h => hintNoHeap h) (fun _ _ => true) a
+    (fun _ _ => true) (fun _ _ _ => true) (fun _ _ => true)
+    (fun h => hintNoHeap h) (fun _ _ => true) a
+
+/-- A hint reading no heap word: no `log2Ceil` of heap bits, by the recursor. -/
+noncomputable def hintNoRead (h : Hint) : Bool :=
+  Hint.rec (fun _ _ => true) (fun _ _ _ _ => true) (fun _ _ _ => true) (fun _ _ _ _ _ _ _ => true)
+    (fun _ _ _ _ _ => true) (fun _ _ => true) (fun b _ _ _ => destNoHeap b) (fun _ _ => true) (fun _ _ => true)
+    (fun _ _ => true) h
+
+/-- An atom reading no heap word but by a `load` (`hintNoRead`), by the recursor. -/
+noncomputable def atomNoRead (a : Atom) : Bool :=
+  Atom.rec (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ => true) (fun _ _ => true)
+    (fun _ _ _ => true) (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ _ _ => true)
+    (fun _ _ => true) (fun _ _ _ => true) (fun _ _ => true)
+    (fun h => hintNoRead h) (fun _ _ => true) a
 
 /-- **A statement without heap hints whose callees pass `p`**, by the recursors. -/
-noncomputable def quickS (p : String → Bool) (s : Stmt) : Bool :=
+noncomputable def quickS (p : FnId → Bool) (s : Stmt) : Bool :=
   Stmt.rec (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
     (fun a => atomNoHeap a) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) s
 
 /-- **A block without heap hints whose callees pass `p`**, by the recursors. -/
-noncomputable def quickR (p : String → Bool) (ss : List Stmt) : Bool :=
+noncomputable def quickR (p : FnId → Bool) (ss : List Stmt) : Bool :=
   Stmt.rec_1 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
     (fun a => atomNoHeap a) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) ss
 
 /-- Arms without heap hints whose callees pass `p`, by the recursors. -/
-noncomputable def quickA (p : String → Bool) (as : List (List Stmt)) : Bool :=
+noncomputable def quickA (p : FnId → Bool) (as : List (List Stmt)) : Bool :=
   Stmt.rec_2 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
     (fun a => atomNoHeap a) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) as
 
-/-- **A statement's callees pass `p`**, by the recursors. -/
-noncomputable def calleesS (p : String → Bool) (s : Stmt) : Bool :=
+/-- **A statement's callees pass `p`**, its atoms reading no heap word but by a `load` (`atomNoRead`), by
+the recursors. -/
+noncomputable def calleesS (p : FnId → Bool) (s : Stmt) : Bool :=
   Stmt.rec (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
-    (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
+    (fun a => atomNoRead a) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) s
 
-/-- **A block's callees pass `p`**, by the recursors. -/
-noncomputable def calleesR (p : String → Bool) (ss : List Stmt) : Bool :=
+/-- **A block's callees pass `p`**, its atoms reading no heap word but by a `load`, by the recursors. -/
+noncomputable def calleesR (p : FnId → Bool) (ss : List Stmt) : Bool :=
   Stmt.rec_1 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
-    (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
+    (fun a => atomNoRead a) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) ss
 
-/-- Arms' callees pass `p`, by the recursors. -/
-noncomputable def calleesA (p : String → Bool) (as : List (List Stmt)) : Bool :=
+/-- Arms' callees pass `p`, their atoms reading no heap word but by a `load`, by the recursors. -/
+noncomputable def calleesA (p : FnId → Bool) (as : List (List Stmt)) : Bool :=
   Stmt.rec_2 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
-    (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
+    (fun a => atomNoRead a) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) as
+
+/-! ## Kernel forms
+
+The check's kernel copy (`GuestHints/Check.lean`) reads these instead of `vEq`, `atomKeep`, `keepAfter`, `runAtoms` and
+`loadsSeq`, each equal to its readable form: `Nat.beq` for `==` on indices and `Bool.rec` for `if`, which the kernel
+otherwise reaches through the `Decidable` instances at every statement. -/
+
+/-- `vEq` on `Nat.beq` (`vEqK_eq`). -/
+def vEqK (a b : V) : Bool := Nat.beq a.idx b.idx && decide (a = b)
+
+/-- `atomKeep` by the recursors (`atomKeepK_eq`). -/
+noncomputable def atomKeepK (a : Atom) : Bool :=
+  Atom.rec (motive := fun _ => Bool) (fun _ _ => true) (fun _ _ _ => false) (fun _ _ _ => false) (fun _ _ => false)
+    (fun _ _ _ => true) (fun _ _ => false) (fun _ _ _ => false) (fun _ _ _ _ _ => false) (fun _ _ => false)
+    (fun _ _ _ => false) (fun _ _ => false)
+    (fun h => Hint.rec (motive := fun _ => Bool) (fun _ _ => false) (fun _ _ _ _ => false) (fun _ _ _ => false)
+      (fun _ _ _ _ _ _ _ => false) (fun _ _ _ _ _ => false) (fun _ _ => false) (fun _ _ _ _ => false)
+      (fun _ _ => false) (fun _ _ => true) (fun _ _ => true) h)
+    (fun _ _ => false) a
+
+/-- `keepAfter` by the recursors (`keepAfterK_eq`). -/
+noncomputable def keepAfterK (Γ : List Atom) (s : Stmt) : List Atom :=
+  Stmt.rec (motive_1 := fun _ => List Atom) (motive_2 := fun _ => Unit) (motive_3 := fun _ => Unit)
+    (fun a => Bool.rec Γ (a :: Γ) (atomKeepK a)) (fun _ _ _ _ _ => Γ) (fun _ _ _ => Γ) (fun _ _ _ => Γ)
+    (fun _ _ _ => Γ) (fun _ _ _ _ => Γ) (fun _ => Γ) () (fun _ _ _ _ => ()) () (fun _ _ _ _ => ()) s
+
+/-- `runAtoms` by the recursors (`runAtomsK_eq`). -/
+noncomputable def runAtomsK (ss : List Stmt) : List Atom :=
+  List.rec (motive := fun _ => List Atom) []
+    (fun s _ r => Stmt.rec (motive_1 := fun _ => List Atom) (motive_2 := fun _ => Unit) (motive_3 := fun _ => Unit)
+      (fun a => Bool.rec r (a :: r) (atomKeepK a)) (fun _ _ _ _ _ => []) (fun _ _ _ => []) (fun _ _ _ => r)
+      (fun _ _ _ => r) (fun _ _ _ _ => []) (fun _ => []) () (fun _ _ _ _ => ()) () (fun _ _ _ _ => ()) s) ss
+
+/-- `loadsSeq`'s step at atom `a`: `yes` at a load of `p·g^o`, `no` otherwise. -/
+noncomputable def loadAt (p : V) (o : ℕ) (yes no : Bool) (a : Atom) : Bool :=
+  Atom.rec (motive := fun _ => Bool) (fun _ _ => no) (fun _ _ _ => no) (fun _ _ _ => no) (fun _ _ => no)
+    (fun _ q o' => Bool.rec no yes (vEqK q p && Nat.beq o' o)) (fun _ _ => no) (fun _ _ _ => no)
+    (fun _ _ _ _ _ => no) (fun _ _ => no) (fun _ _ _ => no) (fun _ _ => no)
+    (fun _ => no) (fun _ _ => no) a
+
+/-- `loadsSeq` by the recursors (`loadsSeqK_eq`). -/
+noncomputable def loadsSeqK (p : V) (o n : ℕ) (Q : List Atom) : Bool :=
+  List.rec (motive := fun _ => ℕ → ℕ → Bool) (fun _ n => Nat.beq n 0)
+    (fun a _ ih o n => Bool.rec (loadAt p o (ih (Nat.succ o) (Nat.pred n)) (ih o n) a) true (Nat.beq n 0)) Q o n
+
+theorem vEqK_eq : @vEqK = @vEq := by
+  funext a b; rfl
+
+theorem atomKeepK_eq : @atomKeepK = @atomKeep := by
+  funext a; cases a with
+  | hint h => cases h <;> rfl
+  | _ => rfl
+
+theorem keepAfterK_eq : @keepAfterK = @keepAfter := by
+  funext Γ s; cases s with
+  | atom a => simp only [keepAfterK, keepAfter, atomKeepK_eq]; cases atomKeep a <;> rfl
+  | _ => rfl
+
+theorem runAtomsK_eq : @runAtomsK = @runAtoms := by
+  funext ss
+  induction ss with
+  | nil => rfl
+  | cons s ss ih =>
+    cases s with
+    | atom a =>
+      show Bool.rec (runAtomsK ss) (a :: runAtomsK ss) (atomKeepK a) = runAtoms (.atom a :: ss)
+      simp only [runAtoms, ih, atomKeepK_eq]; cases atomKeep a <;> rfl
+    | call => exact ih
+    | callIf => exact ih
+    | _ => rfl
+
+theorem loadsSeqK_eq : @loadsSeqK = @loadsSeq := by
+  funext p o n Q
+  induction Q generalizing o n with
+  | nil => cases n <;> rfl
+  | cons a Q ih =>
+    cases n with
+    | zero => rfl
+    | succ n =>
+      show loadAt p o (loadsSeqK p (Nat.succ o) n Q) (loadsSeqK p o (n + 1) Q) a = _
+      rw [ih, ih]
+      cases a with
+      | load d q o' =>
+        simp only [loadAt, loadsSeq, vEqK_eq]
+        cases vEq q p && o' == o <;> simp_all
+      | _ => rfl
 
 end
 end LeanVM.Guest.Memory

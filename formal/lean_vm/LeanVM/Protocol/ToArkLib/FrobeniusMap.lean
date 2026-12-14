@@ -9,11 +9,14 @@
 
 module
 
-public import Mathlib.Algebra.CharP.Lemmas
-public import Mathlib.Algebra.CharP.Reduced
-public import Mathlib.Algebra.Field.Basic
-public import Mathlib.Data.Fintype.BigOperators
-public import ToMathlib.Algebra.MvPolynomial.SchwartzZippel
+import Mathlib.Algebra.CharP.Reduced
+import Mathlib.Data.Fintype.BigOperators
+import ToMathlib.Algebra.MvPolynomial.SchwartzZippel
+public import Mathlib.Algebra.Field.Defs
+public import Mathlib.Data.Fintype.Prod
+public import Mathlib.Data.Fintype.Pi
+public import Mathlib.Algebra.CharP.Defs
+public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
 
 /-!
 # The two-stage Frobenius map

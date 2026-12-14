@@ -33,3 +33,4 @@ clap = { version = "4", features = ["derive"] }
 stable_primitives = { path = "../crates/stable_prover/primitives" }
 experimental_primitives = { path = "../crates/experimental_prover/primitives" }
 experimental_lean_vm_core = { path = "../crates/experimental_prover/lean_vm_core" }
+keccak256.workspace = true

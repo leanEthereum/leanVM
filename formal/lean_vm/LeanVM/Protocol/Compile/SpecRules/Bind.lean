@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Protocol.Compile.SpecRules.Basic
+import Mathlib.Tactic.GCongr
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 /-!
 # Structural rules for specifications
@@ -21,7 +23,8 @@ public import LeanVM.Protocol.Compile.SpecRules.Basic
   return, `f a`'s. The potential at a return in doom is at most `Lf` (`f`'s lead) and so at most
   `p`'s (`retDoom` of `S`), which is what makes `p`'s supermartingale and bound carry over.
 * `Spec.bind'`: the same for `p >>= f`; `Spec.ite`, `Spec.congr`: case splits; `Spec.dead`: any
-  program from an unsatisfiable precondition.
+  program from an unsatisfiable precondition; `Spec.hold`: any program from a precondition no
+  challenge or move changes, which gives the postcondition.
 -/
 
 namespace LeanVM.Protocol.Compile
@@ -119,6 +122,34 @@ def dead : Spec p (fun _ ↦ False) Post εmax L T where
   retDoom := by intros; contradiction
   post := by intros; contradiction
   bound := by intros; contradiction
+
+open Classical in
+/-- **A held precondition**: a proposition `Inv` that no history changes and that gives the
+postcondition at every return. Doom is `Inv`, the potential the follower's lead throughout: no
+challenge escapes. -/
+noncomputable def hold {Inv : Prop} (hpost : Inv → ∀ a h, Post a h) (hT : T ≤ εmax) :
+    Spec p (fun _ ↦ Inv) Post εmax T T where
+  D _ _ := Inv
+  V _ _ := if Inv then min 1 T else 1
+  le_one _ _ := by split_ifs <;> simp
+  start_D _ h := h
+  start_V _ h := by simp only [h, ↓reduceIte]; exact min_le_right _ _
+  read _ _ _ hD := hD
+  grind _ _ hD := hD
+  commit _ _ _ _ hD := hD
+  sample _ _ := by
+    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, ← mul_assoc,
+      ENNReal.inv_mul_cancel (by simp) (by simp), one_mul]
+  query _ _ _ := le_rfl
+  moveEnd _ _ _ hD := by simp [hD]
+  retEnd _ _ hD := by simp [hD]
+  retDoom _ _ hD := by simp [hD]
+  post _ _ hD := hpost hD _ _
+  bound _ _ _ hD := by
+    simp only [hD, ↓reduceIte]
+    calc (2 : ENNReal)⁻¹ ^ _ * min 1 T ≤ 1 * min 1 T := by
+          gcongr; exact pow_le_one₀ bot_le (ENNReal.inv_le_one.2 one_le_two)
+      _ ≤ εmax := by rw [one_mul]; exact (min_le_right _ _).trans hT
 
 open Classical in
 /-- **An existential precondition**: a family of specifications, one per witness `i` of the
@@ -369,13 +400,13 @@ noncomputable def bind : Spec (p.bind f) Pre Q εmax Lp T where
       exact ⟨.grind hr hq, S.grind hr hq hD⟩
     | _ => simp [VerifierProgram.bind] at hb
   commit := by
-    intro h₀ l ht w k word hl ha hw hD
+    intro h₀ l ht w _ k word hl ha hw hD
     refine bindD_keep _ hl hD (fun q hr hq hnr hb hD ↦ ?_)
       (fun a _ _ hr he hD ↦ (F a).commit word hr (he.trans ha) hw hD)
     rw [ha] at hb
     cases q with
     | ret a => exact absurd rfl (hnr a)
-    | commit ht' w' k' =>
+    | commit ht' w' r' k' =>
       simp only [VerifierProgram.bind, Option.some.injEq, VerifierProgram.commit.injEq] at hb
       obtain ⟨rfl, rfl, -⟩ := hb
       exact ⟨.commit word hr hq hw, S.commit word hr hq hw hD⟩

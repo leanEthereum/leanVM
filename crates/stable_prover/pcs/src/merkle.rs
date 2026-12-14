@@ -1,7 +1,7 @@
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 //! Binary Merkle tree with Keccak-256: the committer's half. What a proof carries lives in [`fiat_shamir::merkle`].
 
-use fiat_shamir::merkle::{Hash, MerklePath};
+use fiat_shamir::merkle::Hash;
 use primitives::field::F64;
 use primitives::hash::{OUT_LEN, RATE, STATE_LANES, hash_many, hash_many_from_state, zero_prefix_state};
 
@@ -68,16 +68,11 @@ impl MerkleTree {
         self.levels[self.levels.len() - 1][0]
     }
 
-    /// The paths of `positions`, with `row(q)` the row at `q`, padded to `leaf_words`.
-    pub(crate) fn open<'a>(
-        &self,
-        positions: &[usize],
-        leaf_words: usize,
-        row: impl Fn(usize) -> &'a [F64],
-    ) -> Vec<MerklePath> {
+    /// The opening of `positions`, with `row(q)` the row at `q`.
+    pub(crate) fn open<'a>(&self, positions: &[usize], row: impl Fn(usize) -> &'a [F64]) -> Vec<u8> {
         let node = |level: usize, i: usize| self.levels[level][i];
         let row = |q| row(q).iter().map(|word| word.0);
-        fiat_shamir::merkle::open(self.levels[0].len(), positions, leaf_words, node, row)
+        fiat_shamir::merkle::open(self.levels[0].len(), positions, node, row)
     }
 }
 
@@ -86,7 +81,7 @@ mod tests {
     use super::*;
     use primitives::hash::{hash, hash_pair};
 
-    /// Every level and every path agree with the tree hashed one leaf and one pair at a time, whether the leaf's
+    /// Every level agrees with the tree hashed one leaf and one pair at a time, whether the leaf's
     /// zeros fill whole blocks, a block and a part, or less than a block.
     #[test]
     fn tree_matches_the_sequential_reference() {
@@ -119,19 +114,6 @@ mod tests {
             for got in &tree.levels {
                 assert_eq!(*got, level, "{context}");
                 level = level.as_chunks::<2>().0.iter().map(|[a, b]| hash_pair(a, b)).collect();
-            }
-            let positions = [0, num_leaves / 3, num_leaves - 1, 0];
-            for path in tree.open(&positions, leaf_words, row) {
-                let image: Vec<u8> = path.leaf.iter().flat_map(|w| w.0.to_le_bytes()).collect();
-                let mut node = hash(&image);
-                for (level, sibling) in path.siblings.iter().enumerate() {
-                    node = if (path.leaf_index >> level) & 1 == 0 {
-                        hash_pair(&node, sibling)
-                    } else {
-                        hash_pair(sibling, &node)
-                    };
-                }
-                assert_eq!(node, tree.root(), "path {}, {context}", path.leaf_index);
             }
         }
     }

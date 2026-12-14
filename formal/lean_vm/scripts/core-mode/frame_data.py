@@ -32,7 +32,19 @@ def facts():
     return out
 
 
+def own_ptrs(ops):
+    """The cells a function writes its own frame pointer to: `DEREF .fp` through a cell, then that cell's target read
+    back into the frame."""
+    return [b[1][2] for a, b in zip(ops, ops[1:])
+            if a[0] == b[0] == 'deref' and a[1][3] == '.fp' and b[1][3] == '.cell' and a[1][:2] == b[1][:2] == (a[1][0], 0)]
+
+
 def load():
     """The walks' inputs. Every function is on the core route, whose pairing gives its oracle and whose own walk its
-    residual divisors (`frame_gen.py`)."""
-    return dict(C.code(), facts=facts())
+    residual divisors (`frame_gen.py`). A walk also tracks the products of the frame pointer's own copies
+    (`own_ptrs`), the pointers to the frame's own cells."""
+    D = dict(C.code(), facts=facts())
+    for f in D['fns'].values():
+        fx = D['facts'][f['name']]
+        fx['scaled'] = sorted(set(fx['scaled']) | set(own_ptrs(f['ops'])))
+    return D

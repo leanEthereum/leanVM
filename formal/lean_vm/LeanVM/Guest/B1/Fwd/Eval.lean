@@ -10,7 +10,6 @@ module
 
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Renumber
-import LeanVM.Guest.Value.KeccakLayout
 
 /-!
 # Forward evaluation
@@ -30,18 +29,23 @@ condition `Side` (a pointer in `K` with a defined word, a nonzero divisor, an as
 
 namespace LeanVM.Guest.B1.Fwd
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
 /-! ## The checker -/
 
+/-- `v` is a numbered value: no path, tag `0` (the derived equality of values is dearer to the kernel). -/
+def vNB (v : V) : Bool :=
+  match v.path with
+  | [] => Nat.beq v.tag 0
+  | _ :: _ => false
+
 /-- `v` is a numbered value below `c`. -/
-def oldB (c : Nat) (v : V) : Bool := decide (v = .n v.idx) && decide (v.idx < c)
+def oldB (c : Nat) (v : V) : Bool := vNB v && Nat.blt v.idx c
 
 /-- `v` is `.n c`. -/
-def isN (c : Nat) (v : V) : Bool := decide (v = .n c)
+def isN (c : Nat) (v : V) : Bool := vNB v && Nat.beq v.idx c
 
 /-- The values `vs` are `.n c, .n (c + 1), …`. -/
 def runB (c : Nat) : List V → Bool
@@ -65,9 +69,9 @@ def chkA (c : Nat) : Atom → Option Nat
       if oldB c x && isN c y && isN (c + 1) t1 && isN (c + 2) t2 && oldB c k then some (c + 3)
       else if oldB c x && oldB c y && isN c t1 && isN (c + 1) t2 && isN (c + 2) k then some (c + 3)
       else none
-  | .keccak ins outs _ _ =>
-      if ins.length == 13 && (outs.length == 1 || outs.length == 2 || outs.length == 13) &&
-          ins.all (oldB c) && runB c outs then some (c + outs.length)
+  | .keccak ins outs _ =>
+      if ins.length == 17 && decide (outs.length ≤ 13) && ins.all (oldB c) && runB c outs then
+        some (c + outs.length)
       else none
   | .frameAddr p run => if isN c p && run.all (oldB (c + 1)) then some (c + 1) else none
   | .touch t p => if oldB c p && isN c t then some (c + 1) else none
@@ -124,15 +128,19 @@ def storesOf (c : Nat) : List Stmt → List Atom
 noncomputable def rdAt (rd : Reader) (p : E) (k : Nat) : E := (rd (p.limb 0 * addressOfIndex
     k)).getD 0
 
-/-- The outputs of a `KECCAK` of the words `ws`. -/
-def kecOut (ws : List E) (inOdd outOdd : Bool) (c : Nat) : E :=
-  if h : c < 13 then cellsOfState (keccakF1600 (stateOfCells (cells13 ws) inOdd)) outOdd ⟨c, h⟩ else 0
-
 /-- Limb `j` of a word, in `K`. -/
-def limbAt (x : E) (j : Nat) : E := if h : j < 2 then ofK (x.limb ⟨j, h⟩) else 0
+def limbAt (x : E) (j : Nat) : E := if h : j < 3 then ofK (x.limb ⟨j, h⟩) else 0
 
 /-- The oracle's words of `n` values from `.n c`. -/
 def orc (w : Nat → E) (c n : Nat) : List E := (List.range n).map fun j => w (c + j)
+
+/-- Output word `c` of a `KECCAK` with the flags `f` reading the words `ws`: the output's cell `c` in
+the layout `outOdd` when its input exists and it writes no placed value, else the oracle's `o`. -/
+def kecOut (ws : List E) (f : KeccakFlags) (o : E) (c : Nat) : E :=
+  match f.place with
+  | some _ => o
+  | none => (keccakInput f (cellsOf ws)).elim o fun input ↦
+      if h : c < 13 then cellsOfState (keccakF1600 input) f.outOdd ⟨c, h⟩ else 0
 
 /-- The words an atom defines, after the words `l`. -/
 noncomputable def newA (rd : Reader) (w : Nat → E) (l : List E) (a : Atom) : List E :=
@@ -149,7 +157,7 @@ noncomputable def newA (rd : Reader) (w : Nat → E) (l : List E) (a : Atom) : L
   | .rangeCheck x y _ _ k =>
       if isN c y then [σ k * (σ x)⁻¹, rdAt rd (σ x) 0, rdAt rd (σ k * (σ x)⁻¹) 0]
       else [rdAt rd (σ x) 0, rdAt rd (σ y) 0, σ x * σ y]
-  | .keccak ins outs i o => (List.range outs.length).map (kecOut (ins.map σ) i o)
+  | .keccak ins outs f => (List.range outs.length).map fun j ↦ kecOut (ins.map σ) f (w (c + j)) j
   | .frameAddr _ _ => [w c]
   | .touch _ p => [rdAt rd (σ p) 0]
   | .hint (.limbs v ds) => (List.range ds.length).map (limbAt (σ v))
@@ -187,10 +195,8 @@ def Good (rd : Reader) (S : List Atom) (w : Nat → E) (σ : Val) : Atom → Pro
   | .assertNe x i p => σ i = (σ x)⁻¹ ∧ σ p = σ x * σ i
   | .rangeCheck x y t1 t2 k => σ t1 = rdAt rd (σ x) 0 ∧ σ t2 = rdAt rd (σ y) 0 ∧
       (if k.idx < y.idx then σ y = σ k * (σ x)⁻¹ else σ k = σ x * σ y)
-  | .keccak ins outs i o => ins.length = 13 ∧
-      (outs.length = 1 ∨ outs.length = 2 ∨ outs.length = 13) ∧
-      ∀ (c : Fin 13) (hc : c.val < outs.length), σ outs[c.val] =
-        cellsOfState (keccakF1600 (stateOfCells (cells13 (ins.map σ)) i)) o c
+  | .keccak ins outs f => ins.length = 17 ∧ outs.length ≤ 13 ∧
+      ∀ j (hj : j < outs.length), σ outs[j] = kecOut (ins.map σ) f (w outs[j].idx) j
   | .frameAddr p _ => σ p = w p.idx
   | .touch t p => σ t = rdAt rd (σ p) 0
   | .hint (.limbs v ds) => ∀ j (h : j < ds.length), σ ds[j] = limbAt (σ v) j
@@ -201,6 +207,12 @@ def Good (rd : Reader) (S : List Atom) (w : Nat → E) (σ : Val) : Atom → Pro
       ∀ v ∈ ds, σ v = w v.idx
   | .hint (.log2Ceil _ _ _ d) | .hint (.alloc d _) | .hint (.allocDyn d _) => σ d = w d.idx
   | .hint _ => True
+
+/-- The side condition of a `KECCAK`: its output count when its input exists and it writes no placed value, else
+its relation. An `if`, not a `match` on `keccakInput`, so that `Side`'s equations never reduce the input. -/
+def KecSide (rd : Reader) (σ : Val) (ins outs : List V) (f : KeccakFlags) : Prop :=
+  if (keccakInput f (cellsOf (ins.map σ))).isSome ∧ f.place = none then outs.length = keccakOutCount f
+  else Atom.Holds rd σ (.keccak ins outs f)
 
 /-- **The side condition of an atom**: what its relation asks beyond `Good`. -/
 def Side (rd : Reader) (S : List Atom) (σ : Val) : Atom → Prop
@@ -216,6 +228,7 @@ def Side (rd : Reader) (S : List Atom) (σ : Val) : Atom → Prop
         (rd ((σ y).limb 0 * addressOfIndex 0)).isSome ∧ (if k.idx < y.idx then σ x ≠ 0 else True)
   | .frameAddr p run => Atom.Holds rd σ (.frameAddr p run)
   | .touch _ p => IsInK (σ p) ∧ (rd ((σ p).limb 0 * addressOfIndex 0)).isSome
+  | .keccak ins outs f => KecSide rd σ ins outs f
   | _ => True
 
 theorem load_of_rdAt {rd : Reader} {p d : E} {off : Nat} (hd : d = rdAt rd p off) (hp : IsInK p)
@@ -266,26 +279,40 @@ theorem holds_of_good {rd : Reader} {S : List Atom} {w : Nat → E} {σ : Val} {
       rw [h3, mul_comm (σ k), ← mul_assoc, mul_inv_cancel₀ h0, one_mul]
     · exact h3
   | assertInK x y => exact hs
-  | keccak ins outs i o =>
-    obtain ⟨h1, h2, h3⟩ := hg
-    have hk : KeccakCellsRelation (cells13 (ins.map σ)) i
-        (cellsOfState (keccakF1600 (stateOfCells (cells13 (ins.map σ)) i)) o) o .all :=
-      fun _ _ ↦ rfl
-    rcases h2 with h2 | h2 | h2
-    · exact keccak_holds_of (oc := .one) h1 h2 hk h3
-    · exact keccak_holds_of (oc := .two) h1 h2 hk h3
-    · exact keccak_holds_of (oc := .all) h1 h2 hk h3
+  | keccak ins outs f =>
+    obtain ⟨h1, -, h3⟩ := hg
+    rcases hk : keccakInput f (cellsOf (ins.map σ)) with _ | input <;>
+      rcases hp : f.place with _ | pc <;>
+      simp [Side, KecSide, hk, hp] at hs
+    · exact hs
+    · exact hs
+    · refine ⟨h1, hs, input, hk, ?_⟩
+      simp only [KeccakWrites, hp]
+      intro c hc
+      have hcl : c.val < outs.length := by rw [hs]; exact hc
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using hcl), Option.getD_some,
+        List.getElem_map, h3 c hcl]
+      simp [kecOut, hk, hp, c.isLt]
+    · exact hs
   | frameAddr p run => exact hs
   | hint h => trivial
   | touch t p => exact load_of_rdAt hg hs.1 hs.2
 
 /-! ## The checker's facts -/
 
+theorem vNB_spec {v : V} (h : vNB v = true) : v = .n v.idx := by
+  obtain ⟨p, t, i⟩ := v
+  cases p with
+  | nil => simpa [vNB, Nat.beq_eq] using h
+  | cons _ _ => simp [vNB] at h
+
 theorem oldB_spec {c : Nat} {v : V} (h : oldB c v = true) : v = .n v.idx ∧ v.idx < c := by
-  simpa [oldB] using h
+  simp only [oldB, Bool.and_eq_true, Nat.blt_eq] at h
+  exact ⟨vNB_spec h.1, h.2⟩
 
 theorem isN_spec {c : Nat} {v : V} (h : isN c v = true) : v = .n c := by
-  simpa [isN] using h
+  simp only [isN, Bool.and_eq_true, Nat.beq_eq] at h
+  rw [vNB_spec h.1, h.2]
 
 theorem runB_spec : ∀ {c : Nat} {vs : List V}, runB c vs = true →
     ∀ j (hj : j < vs.length), vs[j] = .n (c + j)
@@ -385,13 +412,13 @@ theorem good_congr {rd : Reader} {S : List Atom} {w : Nat → E} {σ σ' : Val} 
     simp only [Good, Atom.vals, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
       forall_eq] at h he ⊢
     rwa [← he.1, ← he.2.1, ← he.2.2.1, ← he.2.2.2.1, ← he.2.2.2.2]
-  | keccak ins outs i o =>
+  | keccak ins outs f =>
     simp only [Good] at h ⊢
     have e1 : ins.map σ = ins.map σ' :=
       List.map_congr_left fun v hv => he v (by simp [Atom.vals, hv])
-    refine ⟨h.1, h.2.1, fun c hc => ?_⟩
+    refine ⟨h.1, h.2.1, fun j hj => ?_⟩
     rw [← e1, ← he _ (by simp [Atom.vals, List.getElem_mem])]
-    exact h.2.2 c hc
+    exact h.2.2 j hj
   | frameAddr p run =>
     simp only [Good] at h ⊢
     rw [← he p (by simp [Atom.vals])]; exact h
@@ -683,26 +710,26 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
             old_eq l hy]
           exact ⟨rfl, rfl, rfl⟩
       · exact absurd h (by simp)
-  | keccak ins outs i o =>
+  | keccak ins outs flags =>
     simp only [chkA] at h
     split at h
     · rename_i hc
       cases h
-      simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hc
+      simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
       obtain ⟨⟨⟨hl, ho⟩, hin⟩, hout⟩ := hc
-      have hn : newA rd w l (.keccak ins outs i o) =
-          (List.range outs.length).map (kecOut (ins.map σ₀) i o) := by
+      have hn : newA rd w l (.keccak ins outs flags) =
+          (List.range outs.length).map fun j ↦ kecOut (ins.map σ₀) flags (w (l.length + j)) j := by
         simp [newA]
-      have hins : ins.map (B1.Val.ofArgs (l ++ newA rd w l (.keccak ins outs i o))) = ins.map σ₀ :=
+      have hins : ins.map (B1.Val.ofArgs (l ++ newA rd w l (.keccak ins outs flags))) = ins.map σ₀ :=
         List.map_congr_left fun v hv => old_eq l (all_old hin v hv)
       refine ⟨by simp [hn], fun v hv => ?_, ?_⟩
       · simp only [Atom.vals, List.mem_append] at hv
         rcases hv with hv | hv
         · have := (oldB_spec (all_old hin v hv)).2; omega
         · have := (runB_mem hout hv).2.2; omega
-      · refine ⟨hl, by rcases ho with (h | h) | h <;> simp [h], fun c hc => ?_⟩
-        rw [hins, runB_spec hout c hc, ofArgs_new, hn]
-        simp [kecOut, c.isLt, hc]
+      · refine ⟨hl, ho, fun j hj => ?_⟩
+        rw [hins, runB_spec hout j hj, ofArgs_new, hn]
+        simp [hj]
     · exact absurd h (by simp)
   | frameAddr p run =>
     simp only [chkA] at h
@@ -795,39 +822,7 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
           simp only [Atom.vals, Hint.vals, Dest.vals, List.mem_singleton] at hu
           subst hu; exact (oldB_spec hc).2
         · exact absurd h (by simp)
-    | bits v st nb dd =>
-      cases dd with
-      | stack ds =>
-        simp only [chkA] at h
-        split at h
-        · rename_i hc
-          cases h
-          simp only [Bool.and_eq_true] at hc
-          obtain ⟨hv, hds⟩ := hc
-          refine ⟨by simp [newA, orc], fun u hu => ?_, ?_⟩
-          · simp only [Atom.vals, Hint.vals, Dest.vals, List.mem_cons] at hu
-            rcases hu with rfl | hu
-            · have := (oldB_spec hv).2; omega
-            · have := (runB_mem hds hu).2.2; omega
-          · intro u hu
-            obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hu
-            rw [runB_spec hds j hj, ofArgs_new]
-            simp [newA, orc, hj]
-        · exact absurd h (by simp)
-      | heap p off len =>
-        simp only [chkA] at h
-        split at h
-        · rename_i hc
-          cases h
-          simp only [Bool.and_eq_true] at hc
-          refine ⟨by simp [newA], fun u hu => ?_, trivial⟩
-          simp only [Atom.vals, Hint.vals, Dest.vals, List.mem_cons, List.not_mem_nil,
-            or_false] at hu
-          rcases hu with rfl | rfl
-          · exact (oldB_spec hc.1).2
-          · exact (oldB_spec hc.2).2
-        · exact absurd h (by simp)
-    | bitsExp v nb dd =>
+    | bits _ _ _ dd | bitsExp _ _ dd | windowsExp _ _ _ _ dd =>
       cases dd with
       | stack ds =>
         simp only [chkA] at h
@@ -894,38 +889,6 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
             · exact (oldB_spec (all_old hc.1 _ (List.mem_cons_of_mem _ hu))).2
             · simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
               subst hu; exact (oldB_spec hc.2).2
-        · exact absurd h (by simp)
-    | windowsExp v st wd ct dd =>
-      cases dd with
-      | stack ds =>
-        simp only [chkA] at h
-        split at h
-        · rename_i hc
-          cases h
-          simp only [Bool.and_eq_true] at hc
-          obtain ⟨hv, hds⟩ := hc
-          refine ⟨by simp [newA, orc], fun u hu => ?_, ?_⟩
-          · simp only [Atom.vals, Hint.vals, Dest.vals, List.mem_cons] at hu
-            rcases hu with rfl | hu
-            · have := (oldB_spec hv).2; omega
-            · have := (runB_mem hds hu).2.2; omega
-          · intro u hu
-            obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hu
-            rw [runB_spec hds j hj, ofArgs_new]
-            simp [newA, orc, hj]
-        · exact absurd h (by simp)
-      | heap p off len =>
-        simp only [chkA] at h
-        split at h
-        · rename_i hc
-          cases h
-          simp only [Bool.and_eq_true] at hc
-          refine ⟨by simp [newA], fun u hu => ?_, trivial⟩
-          simp only [Atom.vals, Hint.vals, Dest.vals, List.mem_cons, List.not_mem_nil,
-            or_false] at hu
-          rcases hu with rfl | rfl
-          · exact (oldB_spec hc.1).2
-          · exact (oldB_spec hc.2).2
         · exact absurd h (by simp)
     | log2Ceil b nb fl d =>
       simp only [chkA] at h

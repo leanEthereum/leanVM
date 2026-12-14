@@ -1,14 +1,14 @@
 //! Per-opcode trace rows, emitted during execution and assembled into a [`Trace`].
 //!
 //! A row carries only what the witness fill cannot recover: the step's
-//! `(pc, fp)`, its step, and `DEREF`'s resolved store index. Everything else is a function of those:
+//! `(pc, fp)`, its step, `DEREF`'s resolved store index, and `KECCAK`'s fills. Everything else is a function of those:
 //! operands and immediates come from `prog[pc]`, addresses from `fp` plus those
 //! operands, and values from the final memory image, which is write-once and so
 //! still holds what each accessed cell held at the time it was accessed. The
 //! rows are the interpreter's largest write stream, so what they do not carry
 //! they do not pay for, twice: once writing them and once reading them back.
 
-/// A row of `XOR`, `MUL`, `SET`, `JUMP` or `KECCAK`: its operands are the instruction's, its cells `fp` plus them.
+/// A row of `XOR`, `MUL`, `SET` or `JUMP`: its operands are the instruction's, its cells `fp` plus them.
 #[derive(Clone, Copy)]
 #[cfg_attr(test, derive(PartialEq))]
 pub(crate) struct Row {
@@ -29,6 +29,18 @@ pub(crate) struct Drow {
     pub(crate) store: u32,
 }
 
+/// A `KECCAK` row: its `Row`'s, and `fill`, `fill0` and `fill1`: the read limb that holds no lane, then a placed
+/// write's untouched limb and its partial limbs' other bytes, zero with no placed write. Its input lanes are
+/// `q_keccak`'s.
+#[derive(Clone, Copy)]
+#[cfg_attr(test, derive(PartialEq))]
+pub(crate) struct Krow {
+    pub(crate) pc: u32,
+    pub(crate) fp: u32,
+    pub(crate) step: u32,
+    pub(crate) fill: [u64; 3],
+}
+
 /// A row's step, which a segment counts from its own start and the merge makes serial.
 pub(crate) trait Stepped: Copy + Send + Sync {
     fn step(&mut self) -> &mut u32;
@@ -41,6 +53,12 @@ impl Stepped for Row {
 }
 
 impl Stepped for Drow {
+    fn step(&mut self) -> &mut u32 {
+        &mut self.step
+    }
+}
+
+impl Stepped for Krow {
     fn step(&mut self) -> &mut u32 {
         &mut self.step
     }
@@ -130,7 +148,7 @@ pub(crate) struct Trace {
     pub(crate) set: Rows<Row>,
     pub(crate) deref: Rows<Drow>,
     pub(crate) jump: Rows<Row>,
-    pub(crate) keccak: Rows<Row>,
+    pub(crate) keccak: Rows<Krow>,
 }
 
 impl Trace {

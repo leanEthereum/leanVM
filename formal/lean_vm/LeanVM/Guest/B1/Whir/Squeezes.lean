@@ -7,16 +7,18 @@
 
 module
 
+public import LeanVM.Guest.B1.Bits.QueryWindows
 public import LeanVM.Guest.B1.Whir.Commit
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # The query positions
 
-* `sqPositions d w count`: query `k` is the position `k % P` of sample `k / P`, `P = 128 / d`
+* `sqPositions d w count`: query `k` is the position `k % P` of sample `k / P`, `P = 192 / d`
   (`qwPosOf`), the samples `w`;
 * `sampleQueriesAux_run`: from a sponge with nothing waiting, `sampleQueriesAux` squeezes
   `⌈rem / P⌉` samples, the positions theirs; `sampleQueries_runG`: from a grind's ground challenge
-  `c` and capacity `cap`, the first sample is `c`, the rest squeezed from `cap`.
+  `c` and its permutation's state `S`, the first sample is `c`, the rest squeezed from `S`.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -26,19 +28,19 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader} {σ : Val}
+variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
 /-! ## The Spec's positions -/
 
-theorem RunsFromG.of_eq {α : Type} {p : VerifierProgram α} {cap : List E} {c : E} {xs xs' : List E}
-    {a a' : α} {t t' : Fs} (h : RunsFromG p cap c xs a t) (hx : xs = xs') (ha : a = a')
-    (ht : t = t') : RunsFromG p cap c xs' a' t' := by
+theorem RunsFromG.of_eq {α : Type} {p : VerifierProgram α} {S : KeccakState} {c : E}
+    {xs xs' : List E} {a a' : α} {t t' : Fs} (h : RunsFromG p S c xs a t) (hx : xs = xs') (ha : a = a')
+    (ht : t = t') : RunsFromG p S c xs' a' t' := by
   subst hx ha ht; exact h
 
 /-- The positions of `count` queries of depth `d` from the samples `w`: query `k` is position
-`k % P` of sample `k / P`, `P = 128 / d`. -/
+`k % P` of sample `k / P`, `P = 192 / d`. -/
 def sqPositions (d : ℕ) (w : ℕ → E) (count : ℕ) : List ℕ :=
-  (List.range count).map fun k ↦ qwPosOf d (w (k / (128 / d))) (k % (128 / d))
+  (List.range count).map fun k ↦ qwPosOf d (w (k / (192 / d))) (k % (192 / d))
 
 /-- The samples `rem` positions take, `⌈rem / P⌉`. -/
 def sqCount (P rem : ℕ) : ℕ := (rem + P - 1) / P
@@ -58,11 +60,11 @@ theorem sqCount_step {P rem : ℕ} (hP : 1 ≤ P) (h0 : rem ≠ 0) :
 
 /-- **`sampleQueriesAux` from a sponge with nothing waiting**: `⌈rem / P⌉` squeezes, the positions
 theirs. -/
-theorem sampleQueriesAux_run (d : ℕ) (hP : 1 ≤ 128 / d) :
-    ∀ (fuel rem : ℕ) (F : Fs), rem ≤ 128 / d * fuel →
+theorem sampleQueriesAux_run (d : ℕ) (hP : 1 ≤ 192 / d) :
+    ∀ (fuel rem : ℕ) (F : Fs), rem ≤ 192 / d * fuel →
       RunsTo (sampleQueriesAux d fuel rem) F []
         (sqPositions d (fun j ↦ (F.squeezeN j).2.squeeze.1) rem)
-        (F.squeezeN (sqCount (128 / d) rem)).2
+        (F.squeezeN (sqCount (192 / d) rem)).2
   | 0, rem, F, h => by
     obtain rfl : rem = 0 := by simpa using h
     rw [sqCount_zero _ hP]
@@ -73,7 +75,7 @@ theorem sampleQueriesAux_run (d : ℕ) (hP : 1 ≤ 128 / d) :
       rw [sqCount_zero _ hP]
       simp only [sampleQueriesAux, ↓reduceIte]
       exact runsTo_ret _ _
-    · set P := 128 / d with hPd
+    · set P := 192 / d with hPd
       have hrest : rem - min P rem ≤ P * fuel := by
         rcases Nat.le_total rem P with hr | hr
         · rw [min_eq_right hr]; omega
@@ -108,24 +110,24 @@ theorem sampleQueriesAux_run (d : ℕ) (hP : 1 ≤ 128 / d) :
       · rw [sqCount_step hP h0]
         rfl
 
-/-- **`sampleQueries` from a grind's ground challenge** `c` at the capacity `cap`: the first
-sample is `c`, the next squeezed from `cap`; `⌈count / P⌉` samples. -/
-theorem sampleQueries_runG (d count : ℕ) (hP : 1 ≤ 128 / d) (hc : 0 < count) (cap : List E)
+/-- **`sampleQueries` from a grind's ground challenge** `c` at the state `S`: the first sample is
+`c`, the next squeezed from `S`; `⌈count / P⌉` samples. -/
+theorem sampleQueries_runG (d count : ℕ) (hP : 1 ≤ 192 / d) (hc : 0 < count) (S : KeccakState)
     (c : E) :
-    RunsFromG (sampleQueries d count) cap c []
+    RunsFromG (sampleQueries d count) S c []
       (sqPositions d (fun j ↦ if j = 0 then c else
-        (((⟨cap, []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1)) count)
-      ((⟨cap, []⟩ : Fs).squeezeN (sqCount (128 / d) count - 1)).2 := by
+        (((⟨S, []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1)) count)
+      ((⟨S, []⟩ : Fs).squeezeN (sqCount (192 / d) count - 1)).2 := by
   obtain ⟨fuel, rfl⟩ : ∃ fuel, count = fuel + 1 := ⟨count - 1, by omega⟩
-  set P := 128 / d with hPd
+  set P := 192 / d with hPd
   have hrest : fuel + 1 - min P (fuel + 1) ≤ P * fuel := by
     rcases Nat.le_total (fuel + 1) P with hr | hr
     · rw [min_eq_right hr]; omega
     · rw [min_eq_left hr]
       have : P * fuel ≥ 1 * fuel := Nat.mul_le_mul_right _ hP
       omega
-  have ih := sampleQueriesAux_run d hP fuel (fuel + 1 - min P (fuel + 1)) ⟨cap, []⟩ hrest
-  have hrun := (runsFromG_sample cap c).bind (f := fun x ↦ do
+  have ih := sampleQueriesAux_run d hP fuel (fuel + 1 - min P (fuel + 1)) ⟨S, []⟩ hrest
+  have hrun := (runsFromG_sample S c).bind (f := fun x ↦ do
       let rest ← sampleQueriesAux d fuel (fuel + 1 - min P (fuel + 1))
       return (List.range (min P (fuel + 1))).map (fun i ↦ (eToNat x >>> (i * d)) % 2 ^ d) ++ rest)
     (ih.bind (f := fun rest ↦ (pure ((List.range (min P (fuel + 1))).map
@@ -156,25 +158,24 @@ theorem sampleQueries_runG (d count : ℕ) (hP : 1 ≤ 128 / d) (hc : 0 < count)
 /-! ## The template's squeezes -/
 
 /-- Sample `j` of a level's positions: the query grind's challenge `w0`, then the squeezes from the
-capacity `cap`. -/
-def sqSample (w0 : E) (cap : List E) (j : ℕ) : E :=
-  if j = 0 then w0 else ((⟨cap, []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1
+state `S`. -/
+def sqSample (w0 : E) (S : KeccakState) (j : ℕ) : E :=
+  if j = 0 then w0 else ((⟨S, []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1
 
 /-- What a level's squeezes leave (`level_positions`' dispatch, `osPositions_sound` in
-`Whir/LpSound.lean`): sample `j < S` decoded at `posOff + j·P` of `query_positions` and
-`query_win_ptrs`; the sponge after the `S - 1` squeezes. -/
-structure SqOut (rd : Reader) (σ : Val) (lv : OsLv) (st st' : OsSt) (w0 : E) (cap : List E) :
-    Prop where
+`Whir/LpSound.lean`): sample `j` of the `squeezes` decoded into the records from `posOff + j·P` of
+`queries`; the pointer naming the sponge's state after the `squeezes - 1` squeezes from `S`. -/
+structure SqOut (rd : Reader) (σ : Val) (c : OsCfg) (lv : OsLv) (st st' : OsSt) (w0 : E)
+    (S : KeccakState) : Prop where
   dec : ∀ j < lv.squeezes, MeaningDecodeQueryWindows lv.depth lv.capDepth rd
-    [sqSample w0 cap j, σ (.n osQpos) * gen ^ (lv.posOff + j * (128 / lv.depth)),
-      σ (.n osQbp) * gen ^ (lv.posOff + j * (128 / lv.depth)), σ (.n osTabs)] []
-  F : st'.F σ = ((⟨cap, []⟩ : Fs).squeezeN (lv.squeezes - 1)).2
-  fs : st'.fs.length = 5
-  mats : MatsOk σ st'.mats
+    [sqSample w0 S j, σ (.n (osQpos c)) * gen ^ (lv.posOff + j * (192 / lv.depth)),
+      σ (.n osTabs)] []
+  sp : SpOf rd σ st' ((⟨S, []⟩ : Fs).squeezeN (lv.squeezes - 1)).2.state
+  pad : st'.pad = st.pad
+  mats : st'.mats = st.mats
   cur : st'.cur σ = st.cur σ
   co : st'.co = st.co
   claim : st'.claim = st.claim
-  pad : st'.pad = st.pad
 
 end
 end LeanVM.Guest.B1.Whir

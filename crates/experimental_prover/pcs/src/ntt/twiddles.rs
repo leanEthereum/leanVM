@@ -133,7 +133,8 @@ impl AdditiveNttF64 {
     /// Recover novel-basis coefficients from evaluations with a scalar inverse NTT.
     pub fn inverse_transform(&self, data: &mut [F64]) {
         let log_d = log2_strict_usize(data.len());
-        assert!(log_d <= self.log_domain_size());
+        // A table transforms exactly its own domain: a smaller one has other twiddles.
+        assert_eq!(log_d, self.log_domain_size());
         for layer in (0..log_d).rev() {
             let num_blocks = 1usize << layer;
             let block_size_half = 1usize << (log_d - layer - 1);

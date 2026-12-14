@@ -6,8 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Bridge.Defs
-public import LeanVM.Guest.Pops
+public import LeanVM.Guest.Memory.Eval
 
 /-!
 # The hint bridge on the prefix class

@@ -1,13 +1,16 @@
 /-
   LeanVM.Guest.B1.Opening.QueriesAllW
 
-  Every deployed specialization of `opening_queries` is sound with its queries named.
+  Every deployed specialization of `opening_queries` is sound with its opened positions named.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesFns
-public import LeanVM.Guest.B1.Opening.QueriesMainW
+import LeanVM.Guest.B1.Opening.QueriesFns
+import LeanVM.Guest.B1.Opening.Level0Fns
+import LeanVM.Guest.B1.Opening.QueriesMainW
+public import LeanVM.Guest.B1.Opening.Witness
+public import LeanVM.Guest.CoreData
 
 namespace LeanVM.Guest.B1
 
@@ -16,18 +19,23 @@ open LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- `Witness.lean`'s statement at the guest's `coreProgram`, every specialization. -/
-abbrev opening_queries_all_sound_w_Spec : Prop := opening_queries_all_sound_w_SpecP coreProgram
-
-/-- **Every deployed `opening_queries` is sound with its queries named**: its base's theorem at
-its functions (`oqFns_all`) and its shape's facts (`oqSide_all`). -/
-theorem opening_queries_all_sound_w : opening_queries_all_sound_w_Spec := by
+/-- **Every deployed `opening_queries` is sound with its opened positions named**: its base's
+theorem at its functions (`oqFns_all`) and its shape's facts (`oqSide_all`). -/
+theorem opening_queries_all_sound : opening_queries_all_sound_SpecP coreProgram := by
   intro p hp
-  obtain ⟨fm, fl, hfm, hpm, hbm, hfl, hpl, hbl⟩ := oqFns_all p hp
-  obtain ⟨hs, hfin, hb⟩ := oqSide_all p hp
-  rcases hb with hb0 | ⟨hb1, hnf⟩
-  · exact oqMain0_sound_w hs hfin hb0 hfm hpm hbm hfl hpl (hbl.trans (oqLoopT_zero hb0 _))
-  · exact oqMain1_sound_w hs hfin hb1 hnf hfm hpm hbm hfl hpl (hbl.trans (oqLoopT_one hb1 _))
+  obtain ⟨fm, fl, hfm, hpm, hbm, hfl, hpl, htail⟩ := oqFns_all p hp
+  obtain ⟨hs, hb, hpd, -, hpd24⟩ := oqSide_all p hp
+  unfold OqTail at htail
+  rcases hb with hb0 | hb1
+  · rw [hb0] at htail
+    exact oqMain0_sound hs hb0 hpd hpd24 hfm hpm hbm hfl hpl htail
+  · rw [hb1] at htail
+    obtain ⟨hbl, ff, hff, hpf, hbf⟩ := htail
+    have hf6 : p.2.2.2.folds = 6 := by
+      rcases hs with ⟨-, h⟩ | ⟨h, -⟩
+      · exact h
+      · exact absurd ((show p.2.2.2.base = 0 from h).symm.trans hb1) (by decide)
+    exact oqMain1_sound hb1 hf6 hpd hpd24 l0All hfm hpm hbm hfl hpl hbl hff hpf hbf
 
 end
 end LeanVM.Guest.B1

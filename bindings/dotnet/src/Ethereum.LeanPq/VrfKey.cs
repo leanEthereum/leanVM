@@ -1,8 +1,7 @@
 namespace Ethereum.PostQuantum;
 
 /// <summary>
-/// A VRF key: a 32-byte seed and its slots <c>[start, end)</c>, which fix the root, so keep both.
-/// Dispose it to free its native memory.
+/// A VRF key: a 32-byte seed and its slots, the whole tree unless pruned. Dispose it to free its native memory.
 /// </summary>
 public sealed unsafe class VrfKey : IDisposable
 {
@@ -10,15 +9,33 @@ public sealed unsafe class VrfKey : IDisposable
 
     private VrfKey(VrfKeyHandle handle) => _handle = handle;
 
-    /// <summary>Builds the key, hashing every slot of the range, which must be nonempty and end by 2^31.</summary>
+    /// <summary>
+    /// Builds the key over the full tree. It hashes all 2^32 slots, which is slow:
+    /// keep its cache (<see cref="CacheToBytes"/>) to rebuild it with <see cref="FromCacheBytes"/>.
+    /// </summary>
     /// <exception cref="ArgumentException">The seed is not 32 bytes.</exception>
-    /// <exception cref="LeanPqException">The range is empty or ends past 2^31.</exception>
-    public static VrfKey FromSeed(ReadOnlySpan<byte> seed, uint start, uint end)
+    public static VrfKey FromSeed(ReadOnlySpan<byte> seed)
     {
         Native.RequireLength(seed, LeanPq.SeedLength, nameof(seed));
         fixed (byte* data = seed)
         {
-            return new(Native.Created(Native.VrfKeyNew(data, (nuint)seed.Length, start, end, out VrfKeyHandle handle), handle));
+            return new(Native.Created(Native.VrfKeyFromSeed(data, (nuint)seed.Length, out VrfKeyHandle handle), handle));
+        }
+    }
+
+    /// <summary>
+    /// Builds a key over the slots <c>first</c> to <c>last</c> only, both included, for testnets: its
+    /// root is not the full tree's, so keep the range with the seed. Hashes every slot of the range,
+    /// which must be nonempty.
+    /// </summary>
+    /// <exception cref="ArgumentException">The seed is not 32 bytes.</exception>
+    /// <exception cref="LeanPqException">The range is empty.</exception>
+    public static VrfKey FromSeedPruned(ReadOnlySpan<byte> seed, uint first, uint last)
+    {
+        Native.RequireLength(seed, LeanPq.SeedLength, nameof(seed));
+        fixed (byte* data = seed)
+        {
+            return new(Native.Created(Native.VrfKeyFromSeedPruned(data, (nuint)seed.Length, first, last, out VrfKeyHandle handle), handle));
         }
     }
 
@@ -26,7 +43,7 @@ public sealed unsafe class VrfKey : IDisposable
     /// Rebuilds a key from its seed, its root and a cache from <see cref="CacheToBytes"/>, without
     /// hashing the range.
     /// </summary>
-    /// <exception cref="ArgumentException">The seed or root is not 32 bytes.</exception>
+    /// <exception cref="ArgumentException">The seed is not 32 bytes or the root not 36.</exception>
     /// <exception cref="LeanPqException">The cache is malformed or does not lead to the root.</exception>
     public static VrfKey FromCacheBytes(ReadOnlySpan<byte> seed, ReadOnlySpan<byte> root, ReadOnlySpan<byte> cache)
     {
@@ -48,10 +65,12 @@ public sealed unsafe class VrfKey : IDisposable
     /// <summary>Encodes the key's cache: its range and cached layer, no secret.</summary>
     public byte[] CacheToBytes() => Native.Take(Native.VrfKeyCacheToBytes(_handle, out Native.Buffer buffer), buffer);
 
-    /// <summary>Returns the 32-byte root, which the validator registers.</summary>
+    /// <summary>Returns the 36-byte root of the key's tree.</summary>
     public byte[] GetRoot() => Native.Take(Native.VrfKeyRoot(_handle, out Native.Buffer buffer), buffer);
 
-    /// <summary>Returns the 1024-byte proof of a slot of the range: its secret, then its leaf's 31 siblings.</summary>
+    /// <summary>
+    /// Returns the 1188-byte proof of a slot of the range: its 36-byte secret, then its leaf's 32 36-byte siblings.
+    /// </summary>
     /// <exception cref="LeanPqException">The slot is outside the range.</exception>
     public byte[] GetProof(uint slot) => Native.Take(Native.VrfKeyProof(_handle, slot, out Native.Buffer buffer), buffer);
 

@@ -8,6 +8,7 @@ module
 
 public import Statement.Field
 import LeanVM.Parameters.Field
+import Common.FieldBridgeK
 
 /-!
 # Field words as bits
@@ -46,9 +47,11 @@ theorem ofBits_two_pow_mul {s v : ℕ} (h : 2 ^ s * v < 2 ^ 64) :
     have : 2 ^ 64 ≤ 2 ^ s * v :=
       le_trans (Nat.pow_le_pow_right (by decide) (Nat.le_of_not_lt hs)) (Nat.le_mul_of_pos_right _ hv)
     omega
+  apply K.toBF_injective
+  rw [K.toBF_mul, K.toBF_ofBits, K.toBF_ofBits, K.toBF_ofBits]
   apply BF64.toQuot_injective
   rw [BF64.toQuot_mul]
-  simp only [BF64.toQuot, BF64.toPolyBF64, K.ofBits, BF64.toBitVec_ofBitVec, ofNat_two_pow_mul]
+  simp only [BF64.toQuot, BF64.toPolyBF64, BF64.toBitVec_ofBitVec, ofNat_two_pow_mul]
   have hx : BinaryField.toPoly (BitVec.ofNat 64 (2 ^ s)) = Polynomial.X ^ s := by
     have := BinaryField.toPoly_one_shiftLeft (w := 64) s hs
     rw [Nat.one_shiftLeft] at this

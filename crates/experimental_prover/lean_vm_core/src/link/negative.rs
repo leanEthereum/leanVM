@@ -4,10 +4,10 @@
 use super::pointer::Chunks;
 use super::prove::{Plan, cheat};
 use crate::cpu::layout::Witness;
-use crate::cpu::{DerefMode, Fault, Op, OutCells, cheat as execute_cheat, execute, prove_tampered, to_scalar, verify};
+use crate::cpu::{DerefMode, Fault, Op, cheat as execute_cheat, execute, prove_tampered, to_scalar, verify};
 use crate::tables;
 use isa::Program;
-use primitives::field::{F64, F128, g_pow};
+use primitives::field::{F64, F192, g_pow};
 use verifier::VerifierError;
 use verifier::layout::{
     OP_DEREF as DEREF, OP_JUMP as JUMP, OP_KECCAK as KECCAK_TABLE, OP_MUL as MUL, OP_SET as SET, OP_XOR as XOR,
@@ -22,16 +22,16 @@ const LOOP_PC: usize = 30;
 const FIRST_FRAME: usize = 48;
 const PROGRAM_LEN: usize = 64;
 
-fn w(x: u64) -> F128 {
-    F128::new(x, 0)
+fn w(x: u64) -> F192 {
+    F192::new(x, 0, 0)
 }
 
-fn gw(k: usize) -> F128 {
-    F128::from(g_pow(k))
+fn gw(k: usize) -> F192 {
+    F192::from(g_pow(k))
 }
 
 /// `SET` of a prover word.
-fn set(o: u32, k: F128) -> Op {
+fn set(o: u32, k: F192) -> Op {
     Op::Set { o, k: to_scalar(&k) }
 }
 
@@ -56,7 +56,7 @@ fn program() -> Program {
     let k_const = gw(n) + gw(n + 1);
     let mut prog = vec![set(2, w(3)), set(3, w(4))];
     for c in 4..13u32 {
-        let k = if c < 9 { w(u64::from(c)) } else { F128::ZERO };
+        let k = if c < 9 { w(u64::from(c)) } else { F192::ZERO };
         prog.push(set(c, k));
     }
     prog.push(Op::Keccak {
@@ -65,12 +65,11 @@ fn program() -> Program {
         b8: 8,
         cap: 9,
         out: 13,
-        in_odd: false,
-        out_odd: false,
-        out_cells: OutCells::One,
+        x: [9, 11],
+        flags: isa::KeccakFlags::default(),
     });
     prog.extend([
-        set(25, F128::ZERO),
+        set(25, F192::ZERO),
         Op::Mul { a: 25, b: 25, c: 26 },
         Op::Xor { a: 25, b: 25, c: 27 },
         set(14, gw(20)),
@@ -92,7 +91,7 @@ fn program() -> Program {
         prog.push(set(frame + o, k));
     }
     prog.extend([
-        set(22, F128::ONE),
+        set(22, F192::ONE),
         set(23, gw(LOOP_PC)),
         set(24, gw(FIRST_FRAME)),
         Op::Jump { oc: 22, od: 23, of: 24 },
@@ -111,7 +110,7 @@ fn program() -> Program {
     prog.extend((0..ASSERTS).map(|_| Op::Xor { a: 1, b: 1, c: 7 }));
     prog.push(Op::Jump { oc: 2, od: 3, of: 8 });
     prog.extend([
-        set(16, F128::ONE),
+        set(16, F192::ONE),
         set(17, gw(PROGRAM_LEN - 1)),
         Op::Jump { oc: 16, od: 17, of: 16 },
     ]);
@@ -119,7 +118,7 @@ fn program() -> Program {
     assemble(prog)
 }
 
-const PI: [F128; 2] = [F128::new(7, 0), F128::new(11, 0)];
+const PI: [F192; 2] = [F192::new(7, 0, 0), F192::new(11, 0, 0)];
 
 /// A pointer column's words, or any column's values, in the witness.
 fn column(w: &mut Witness, t: usize, c: usize) -> &mut [F64] {
@@ -139,7 +138,7 @@ fn chunks(w: &Witness) -> Chunks {
 fn outcome(tamper: impl FnOnce(&mut Witness)) -> Result<(), VerifierError> {
     let verdict = cheated_outcome(&program(), PI, None, tamper);
     cheat::INDEX_WORD.set(None);
-    cheat::MEMORY_TERM.set(F128::ZERO);
+    cheat::MEMORY_TERM.set(F192::ZERO);
     verdict
 }
 
@@ -391,30 +390,38 @@ fn a_missing_cycle_is_rejected() {
     });
 }
 
+/// The memory term is also a claim on the memory: the opening, which the verifier checks before the link's program
+/// terms, refutes it first.
 #[test]
 fn a_wrong_memory_term_is_rejected() {
-    rejected(|_| cheat::MEMORY_TERM.set(F128::ONE));
+    assert_eq!(
+        outcome(|_| cheat::MEMORY_TERM.set(F192::ONE)),
+        Err(VerifierError::WhirTerminal)
+    );
 }
 
-/// A `KECCAK` in main's frame with its `tail` at `tail`, its capacity at `cap` and its output at `out`: whether the run
-/// faults on a block across its window, and the verdict on a proof of it run anyway.
-fn keccak_at(tail: u32, cap: u32, out: u32, out_cells: OutCells) -> (Option<Fault>, Result<(), VerifierError>) {
+/// A `KECCAK` in main's frame with its `tail` at `tail`, its capacity at `cap`, its value slots the capacity's zero cells
+/// and its output at `out`, writing all thirteen cells if `all` and one else: whether the run faults on a block across
+/// its window, and the verdict on a proof of it run anyway.
+fn keccak_at(tail: u32, cap: u32, out: u32, all: bool) -> (Option<Fault>, Result<(), VerifierError>) {
     let mut prog = vec![set(2, w(3)), set(3, w(4))];
     prog.extend((tail..tail + 4).map(|c| set(c, w(u64::from(c)))));
     prog.push(set(8, w(8)));
-    prog.extend((cap..cap + 4).map(|c| set(c, F128::ZERO)));
+    prog.extend((cap..cap + 4).map(|c| set(c, F192::ZERO)));
     prog.push(Op::Keccak {
         m: [2, 3, 2, 3],
         tail,
         b8: 8,
         cap,
         out,
-        in_odd: false,
-        out_odd: false,
-        out_cells,
+        x: [cap, cap + 2],
+        flags: isa::KeccakFlags {
+            out_all: all,
+            ..Default::default()
+        },
     });
     // Sixteen instructions, a power of two.
-    prog.push(set(31, F128::ZERO));
+    prog.push(set(31, F192::ZERO));
     prog.resize(16, Op::Xor { a: 31, b: 31, c: 31 });
     let program = assemble(prog);
     let fault = execute(&program, &[], PI).err().map(|e| e.fault);
@@ -422,20 +429,20 @@ fn keccak_at(tail: u32, cap: u32, out: u32, out_cells: OutCells) -> (Option<Faul
     (fault, verdict)
 }
 
-/// Each `KECCAK` block, its `tail`, its capacity and its thirteen output cells, in one window verifies. Across the
+/// Each `KECCAK` block, its `tail`, its capacity, its value slots and its thirteen output cells, in one window verifies. Across the
 /// boundary at 16 the run faults; let through, the cells past it leave their pointer's window, so they drop out of the
 /// scattered accesses while their rows still weigh the presence coefficient, and the memory link fails.
 #[test]
 fn a_keccak_block_across_its_window_is_rejected() {
-    for (tail, cap, out, out_cells, across) in [
-        (4, 12, 20, OutCells::One, None),
-        (4, 14, 20, OutCells::One, Some((14, 4))),
-        (4, 9, 20, OutCells::One, None),
-        (14, 9, 20, OutCells::One, Some((14, 4))),
-        (4, 9, 16, OutCells::All, None),
-        (4, 9, 13, OutCells::All, Some((13, 13))),
+    for (tail, cap, out, all, across) in [
+        (4, 12, 20, false, None),
+        (4, 14, 20, false, Some((14, 4))),
+        (4, 9, 20, false, None),
+        (14, 9, 20, false, Some((14, 4))),
+        (4, 9, 16, true, None),
+        (4, 9, 13, true, Some((13, 13))),
     ] {
-        let (fault, verdict) = keccak_at(tail, cap, out, out_cells);
+        let (fault, verdict) = keccak_at(tail, cap, out, all);
         let case = format!("tail {tail}, cap {cap}, out {out}");
         match across {
             None => assert_eq!((fault, verdict), (None, Ok(())), "{case}"),
@@ -449,7 +456,7 @@ fn a_keccak_block_across_its_window_is_rejected() {
 
 /// A straight-line program whose `XOR` and `MUL` tables have the same height, all in main's frame.
 fn equal_heights() -> Program {
-    let mut prog = vec![set(25, F128::ZERO)];
+    let mut prog = vec![set(25, F192::ZERO)];
     prog.extend((0..3).map(|_| Op::Mul { a: 25, b: 25, c: 26 }));
     prog.extend((0..4).map(|_| Op::Xor { a: 25, b: 25, c: 27 }));
     assemble(prog)
@@ -491,7 +498,7 @@ fn rows_of_two_tables_at_the_same_index_with_swapped_cycles_are_rejected() {
 /// Prove `program` with the executor's `cheat`, if any, on and `tamper` applied, and verify.
 fn cheated_outcome(
     program: &Program,
-    pi: [F128; 2],
+    pi: [F192; 2],
     cheat: Option<&'static std::thread::LocalKey<std::cell::Cell<bool>>>,
     tamper: impl FnOnce(&mut Witness),
 ) -> Result<(), VerifierError> {
@@ -511,13 +518,13 @@ fn cheated_outcome(
 #[test]
 fn assert_in_k_of_a_non_k_word_is_rejected() {
     let program = assemble(vec![
-        set(2, F128::ZERO),
+        set(2, F192::ZERO),
         Op::Jump { oc: 2, od: 0, of: 1 },
-        set(3, F128::ZERO),
-        set(4, F128::ZERO),
+        set(3, F192::ZERO),
+        set(4, F192::ZERO),
     ]);
     assert_eq!(cheated_outcome(&program, PI, None, |_| {}), Ok(()));
-    let pi = [F128::new(7, 5), PI[1]];
+    let pi = [F192::new(7, 5, 0), PI[1]];
     assert!(execute(&program, &[], pi).is_err());
     let cheat = Some(&execute_cheat::UNTAKEN_JUMP_WORDS_UNCHECKED);
     assert_eq!(
@@ -536,16 +543,16 @@ fn commit_jump_as_taken(w: &mut Witness) {
 }
 
 /// One `JUMP` on the condition `cond`, to pc `dest` with frame `g^0`.
-fn one_jump(cond: F128, dest: usize) -> Program {
+fn one_jump(cond: F192, dest: usize) -> Program {
     assemble(vec![
         set(2, cond),
         set(3, gw(dest)),
         set(4, gw(0)),
         Op::Jump { oc: 2, od: 3, of: 4 },
-        set(5, F128::ZERO),
-        set(6, F128::ZERO),
-        set(7, F128::ZERO),
-        set(8, F128::ZERO),
+        set(5, F192::ZERO),
+        set(6, F192::ZERO),
+        set(7, F192::ZERO),
+        set(8, F192::ZERO),
     ])
 }
 
@@ -553,7 +560,7 @@ fn one_jump(cond: F128, dest: usize) -> Program {
 /// state link agree, and only the successor's identity catches it.
 #[test]
 fn an_untaken_jump_that_jumps_is_rejected() {
-    let program = one_jump(F128::ZERO, 5);
+    let program = one_jump(F192::ZERO, 5);
     assert_eq!(cheated_outcome(&program, PI, None, |_| {}), Ok(()));
     let cheat = Some(&execute_cheat::EVERY_JUMP_TAKEN);
     assert_eq!(
@@ -566,7 +573,7 @@ fn an_untaken_jump_that_jumps_is_rejected() {
 /// identities agree, and only `b + cond·w` catches it.
 #[test]
 fn a_taken_flag_on_a_zero_condition_is_rejected() {
-    let program = one_jump(F128::ZERO, 4);
+    let program = one_jump(F192::ZERO, 4);
     assert_eq!(cheated_outcome(&program, PI, None, |_| {}), Ok(()));
     let tamper = |w: &mut Witness| column(w, JUMP, tables::jump::B)[0] = F64::ONE;
     assert_eq!(
@@ -579,7 +586,7 @@ fn a_taken_flag_on_a_zero_condition_is_rejected() {
 /// successor's identities agree, and only `cond·(b + 1)` catches it.
 #[test]
 fn a_zero_flag_on_a_nonzero_condition_is_rejected() {
-    let program = one_jump(F128::ONE, 4);
+    let program = one_jump(F192::ONE, 4);
     assert_eq!(cheated_outcome(&program, PI, None, |_| {}), Ok(()));
     let tamper = |w: &mut Witness| {
         column(w, JUMP, tables::jump::B)[0] = F64::ZERO;
@@ -597,11 +604,11 @@ fn a_zero_flag_on_a_nonzero_condition_is_rejected() {
 #[test]
 fn an_untaken_jump_that_changes_frame_is_rejected() {
     let program = assemble(vec![
-        set(2, F128::ZERO),
+        set(2, F192::ZERO),
         set(3, gw(4)),
         set(4, gw(8)),
         Op::Jump { oc: 2, od: 3, of: 4 },
-        set(5, F128::ONE),
+        set(5, F192::ONE),
         set(6, gw(7)),
         set(7, gw(0)),
         Op::Jump { oc: 5, od: 6, of: 7 },
@@ -619,7 +626,7 @@ fn an_untaken_jump_that_changes_frame_is_rejected() {
 #[test]
 fn a_run_that_starts_elsewhere_is_rejected() {
     let run = [
-        set(2, F128::ONE),
+        set(2, F192::ONE),
         set(3, gw(31)),
         set(4, gw(0)),
         Op::Jump { oc: 2, od: 3, of: 4 },
@@ -654,23 +661,22 @@ fn a_run_that_starts_elsewhere_is_rejected() {
 fn prologue() -> Vec<Op> {
     let mut prog = vec![set(2, w(3)), set(3, w(4))];
     prog.extend((4..9u32).map(|c| set(c, w(u64::from(c)))));
-    prog.extend((12..16u32).map(|c| set(c, F128::ZERO)));
+    prog.extend((12..16u32).map(|c| set(c, F192::ZERO)));
     prog.push(Op::Keccak {
         m: [2, 3, 2, 3],
         tail: 4,
         b8: 8,
         cap: 12,
         out: 16,
-        in_odd: false,
-        out_odd: false,
-        out_cells: OutCells::One,
+        x: [12, 14],
+        flags: isa::KeccakFlags::default(),
     });
     prog.extend([
-        set(22, F128::ZERO),
+        set(22, F192::ZERO),
         set(23, w(5)),
         set(24, w(6)),
         Op::Jump { oc: 22, od: 23, of: 24 },
-        set(25, F128::ZERO),
+        set(25, F192::ZERO),
     ]);
     prog
 }
@@ -686,7 +692,7 @@ fn heights_around_powers_of_two_verify() {
             if skip {
                 let to = prog.len() + 5;
                 prog.extend([
-                    set(28, F128::ONE),
+                    set(28, F192::ONE),
                     set(29, gw(to)),
                     set(30, gw(0)),
                     Op::Jump { oc: 28, od: 29, of: 30 },
@@ -697,8 +703,8 @@ fn heights_around_powers_of_two_verify() {
             prog.extend((0..rest).map(|i| match mix {
                 1 => Op::Mul { a: 25, b: 25, c: 27 },
                 3 if i <= rest / 2 => Op::Mul { a: 25, b: 25, c: 27 },
-                4 if i % 3 == 0 => set(31, F128::ZERO),
-                2 if i % 2 == 1 => set(31, F128::ZERO),
+                4 if i % 3 == 0 => set(31, F192::ZERO),
+                2 if i % 2 == 1 => set(31, F192::ZERO),
                 _ => Op::Xor { a: 25, b: 25, c: 26 },
             }));
             let program = assemble(prog);
@@ -727,10 +733,10 @@ fn exact_heights_around_powers_of_two_verify() {
                 let mut prog = prologue();
                 prog.extend((0..xors).map(|_| Op::Xor { a: 25, b: 25, c: 26 }));
                 prog.extend((0..muls).map(|_| Op::Mul { a: 25, b: 25, c: 27 }));
-                prog.extend((0..sets).map(|_| set(31, F128::ZERO)));
+                prog.extend((0..sets).map(|_| set(31, F192::ZERO)));
                 let len = (prog.len() + 4).next_power_of_two();
                 prog.extend([
-                    set(28, F128::ONE),
+                    set(28, F192::ONE),
                     set(29, gw(len - 1)),
                     set(30, gw(0)),
                     Op::Jump { oc: 28, od: 29, of: 30 },

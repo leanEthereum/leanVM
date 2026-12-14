@@ -1,8 +1,7 @@
 module
 
-public import LeanDa.Merkle
-public import Common.Lemmas
 public import LeanDa.SimWorld
+public import Common.Lemmas
 public import LeanDa.WithHash
 
 @[expose] public section
@@ -44,7 +43,7 @@ theorem merkleRootM_eval (d : ℕ) : ∀ (f : ℕ → m Common.DigestBytes) (f' 
     (∀ i, φ (f i) = pure (f' i)) → φ (merkleRootMWithHash H d f) = pure (merkleRootWithHash H' d f') := by
   induction d with
   | zero => intro f f' hf; exact hf 0
-  | succ d ih =>
+  | succ _ ih =>
     intro f f' hf
     exact ih _ _ (upM_eval φ hpure hbind H H' hH f f' hf)
 

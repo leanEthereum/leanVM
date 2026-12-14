@@ -129,7 +129,8 @@ impl<'a> GatheredPass<'a> {
             with_scratch(self.stage_len + self.group_len, |all| {
                 let (stage, scratch) = all.split_at_mut(self.stage_len);
                 // One fence at the end of the task covers all its streaming stores.
-                let stream = self.stream.then(Stream::new);
+                // SAFETY: the region drops at the end of this task, before anything else accesses what it copies.
+                let stream = self.stream.then(|| unsafe { Stream::new() });
                 let stream = stream.as_ref();
                 for t in lo..hi {
                     match &self.staging {

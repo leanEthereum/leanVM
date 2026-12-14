@@ -11,7 +11,7 @@
 //! further inside its window, it is `T_s(e_0)·Π_{i ≥ 1} D_i(r_i)` for chunk 0's table `T_s(v) = eq(r_0, v + s)` where
 //! `v + s < 2^{w_0}` ([`Shifts`]): `eq(r, σ + s)`, or zero past the window.
 
-use primitives::field::F128;
+use primitives::field::F192;
 use primitives::multilinear::eq_table;
 use std::mem::MaybeUninit;
 
@@ -254,7 +254,7 @@ impl Chunks {
     }
 
     /// Chunk `i`'s coordinates of a `W`-point.
-    pub fn part<'a>(&self, point: &'a [F128], i: usize) -> &'a [F128] {
+    pub fn part<'a>(&self, point: &'a [F192], i: usize) -> &'a [F192] {
         &point[self.index_shifts[i]..self.index_shifts[i] + self.widths[i]]
     }
 }
@@ -264,7 +264,7 @@ impl Chunks {
 #[derive(Clone, Debug)]
 pub struct Shifts {
     pub max_shift: usize,
-    pub tables: Vec<Vec<F128>>,
+    pub tables: Vec<Vec<F192>>,
 }
 
 impl Shifts {
@@ -272,7 +272,7 @@ impl Shifts {
         let e = &eq.tables[0];
         let shifted = |s: usize| {
             (0..e.len())
-                .map(|v| e.get(v + s).copied().unwrap_or(F128::ZERO))
+                .map(|v| e.get(v + s).copied().unwrap_or(F192::ZERO))
                 .collect()
         };
         Self {
@@ -282,8 +282,8 @@ impl Shifts {
     }
 
     /// Chunk 0's table for `Σ_s μ_s·T_s` over `weights = [(s, μ_s)]`.
-    pub fn combined(&self, weights: &[(usize, F128)]) -> Vec<F128> {
-        let mut t = vec![F128::ZERO; self.tables[0].len()];
+    pub fn combined(&self, weights: &[(usize, F192)]) -> Vec<F192> {
+        let mut t = vec![F192::ZERO; self.tables[0].len()];
         for &(s, mu) in weights {
             for (o, &e) in t.iter_mut().zip(&self.tables[s]) {
                 *o += mu * e;
@@ -299,12 +299,12 @@ impl Shifts {
 pub struct SplitEq {
     lo_bits: usize,
     window: usize,
-    lo: Vec<F128>,
-    hi: Vec<F128>,
+    lo: Vec<F192>,
+    hi: Vec<F192>,
 }
 
 impl SplitEq {
-    pub fn new(r: &[F128], window_bits: usize) -> Self {
+    pub fn new(r: &[F192], window_bits: usize) -> Self {
         let lo_bits = r.len().div_ceil(2).max(window_bits);
         Self {
             lo_bits,
@@ -316,13 +316,13 @@ impl SplitEq {
 
     /// `eq(r, σ)`.
     #[inline(always)]
-    pub fn at(&self, sigma: usize) -> F128 {
+    pub fn at(&self, sigma: usize) -> F192 {
         self.lo[sigma & (self.lo.len() - 1)] * self.hi[sigma >> self.lo_bits]
     }
 
     /// The low table of `Σ_s μ_s·eq(r, σ + s)` over `weights = [(s, μ_s)]`, each term zero past `σ`'s window.
-    pub fn shifted_table(&self, weights: &[(usize, F128)]) -> Vec<F128> {
-        let mut table = vec![F128::ZERO; self.lo.len()];
+    pub fn shifted_table(&self, weights: &[(usize, F192)]) -> Vec<F192> {
+        let mut table = vec![F192::ZERO; self.lo.len()];
         for &(s, mu) in weights {
             for (v, t) in table.iter_mut().enumerate() {
                 if v % self.window + s < self.window {
@@ -335,7 +335,7 @@ impl SplitEq {
 
     /// `Σ_s μ_s·eq(r, σ + s)` from [`Self::shifted_table`].
     #[inline(always)]
-    pub fn at_shifted(&self, table: &[F128], sigma: usize) -> F128 {
+    pub fn at_shifted(&self, table: &[F192], sigma: usize) -> F192 {
         table[sigma & (self.lo.len() - 1)] * self.hi[sigma >> self.lo_bits]
     }
 }
@@ -343,16 +343,16 @@ impl SplitEq {
 /// A functional of chunk `i` with table `table` at a word: a lookup when the chunk is one-hot, the sum over its set
 /// bits otherwise.
 #[inline(always)]
-pub fn eval_chunk(chunks: &Chunks, table: &[F128], word: u64, i: usize) -> F128 {
+pub fn eval_chunk(chunks: &Chunks, table: &[F192], word: u64, i: usize) -> F192 {
     let bits = chunks.bits(word, i);
     if bits & bits.wrapping_sub(1) == 0 {
         if bits == 0 {
-            F128::ZERO
+            F192::ZERO
         } else {
             table[bits.trailing_zeros() as usize]
         }
     } else {
-        let mut sum = F128::ZERO;
+        let mut sum = F192::ZERO;
         let mut rest = bits;
         while rest != 0 {
             sum += table[rest.trailing_zeros() as usize];
@@ -363,19 +363,19 @@ pub fn eval_chunk(chunks: &Chunks, table: &[F128], word: u64, i: usize) -> F128 
 }
 
 /// `Π_h r_h·(1 + r_h)`: what `D(r)·D(1 + r)` is for every one-hot chunk (the mirror test of Emile Wambsgans).
-pub fn mirror(point: &[F128]) -> F128 {
-    point.iter().map(|&x| x * (F128::ONE + x)).product()
+pub fn mirror(point: &[F192]) -> F192 {
+    point.iter().map(|&x| x * (F192::ONE + x)).product()
 }
 
 /// One eq table per chunk: the functionals `D_i` at one point.
 #[derive(Clone, Debug)]
 pub struct ChunkEq {
-    pub tables: Vec<Vec<F128>>,
+    pub tables: Vec<Vec<F192>>,
 }
 
 impl ChunkEq {
     /// At a `W`-point, chunk `i` at its own coordinates.
-    pub fn at(chunks: &Chunks, point: &[F128]) -> Self {
+    pub fn at(chunks: &Chunks, point: &[F192]) -> Self {
         assert_eq!(point.len(), chunks.width);
         Self {
             tables: (0..chunks.d()).map(|i| eq_table(chunks.part(point, i))).collect(),
@@ -384,7 +384,7 @@ impl ChunkEq {
 
     /// At `1 + point`, chunk `i` at its own coordinates: each table of [`Self::at`] read with its value's bits
     /// flipped.
-    pub fn mirrored(chunks: &Chunks, point: &[F128]) -> Self {
+    pub fn mirrored(chunks: &Chunks, point: &[F192]) -> Self {
         let eq = Self::at(chunks, point);
         Self {
             tables: eq.tables.iter().map(|t| t.iter().rev().copied().collect()).collect(),
@@ -393,7 +393,7 @@ impl ChunkEq {
 
     /// `D_i` of a word.
     #[inline(always)]
-    pub fn eval(&self, chunks: &Chunks, word: u64, i: usize) -> F128 {
+    pub fn eval(&self, chunks: &Chunks, word: u64, i: usize) -> F192 {
         eval_chunk(chunks, &self.tables[i], word, i)
     }
 }
@@ -401,8 +401,8 @@ impl ChunkEq {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_rng::Rng;
     use primitives::multilinear::eq_eval;
-    use primitives::test_rng::Rng;
 
     #[test]
     fn decoding_finds_the_index_of_exactly_the_one_hot_words() {
@@ -477,7 +477,7 @@ mod tests {
                     (0..1 << w)
                         .filter(|v| bits >> v & 1 == 1)
                         .map(|v| t.tables[0][v])
-                        .sum::<F128>()
+                        .sum::<F192>()
                 };
                 assert_eq!(
                     at(&eq) * at(&bar) == target,
@@ -502,17 +502,17 @@ mod tests {
                     _ => rng.next_u64() as usize & ((1 << w) - 1),
                 };
                 let word = chunks.encode(sigma);
-                let bits: Vec<F128> = (0..w).map(|h| F128::new(((sigma >> h) & 1) as u64, 0)).collect();
-                let phi: F128 = (0..chunks.d()).map(|i| eqs.eval(&chunks, word, i)).product();
+                let bits: Vec<F192> = (0..w).map(|h| F192::new(((sigma >> h) & 1) as u64, 0, 0)).collect();
+                let phi: F192 = (0..chunks.d()).map(|i| eqs.eval(&chunks, word, i)).product();
                 assert_eq!(phi, eq_eval(&r, &bits));
                 let dbar = ChunkEq::mirrored(&chunks, &r);
                 let shifts = Shifts::new(&eqs, 12);
                 let split = SplitEq::new(&r, chunks.widths[0]);
                 assert_eq!(split.at(sigma), phi);
-                let rest: F128 = (1..chunks.d()).map(|i| eqs.eval(&chunks, word, i)).product();
+                let rest: F192 = (1..chunks.d()).map(|i| eqs.eval(&chunks, word, i)).product();
                 let at = |t: Option<usize>| {
-                    t.map_or(F128::ZERO, |t| {
-                        let bits: Vec<F128> = (0..w).map(|h| F128::new(((t >> h) & 1) as u64, 0)).collect();
+                    t.map_or(F192::ZERO, |t| {
+                        let bits: Vec<F192> = (0..w).map(|h| F192::new(((t >> h) & 1) as u64, 0, 0)).collect();
                         eq_eval(&r, &bits)
                     })
                 };
@@ -522,7 +522,7 @@ mod tests {
                     assert_eq!(next.is_some(), sigma % 16 + s < 16 && (w > 3 || sigma + s < 1 << w));
                     assert_eq!(value, at(next), "sigma + {s}");
                     let mu = rng.ext();
-                    let table = split.shifted_table(&[(s, mu), (1, F128::ONE)]);
+                    let table = split.shifted_table(&[(s, mu), (1, F192::ONE)]);
                     assert_eq!(
                         split.at_shifted(&table, sigma),
                         mu * at(next) + at(chunks.shifted(sigma, 1))

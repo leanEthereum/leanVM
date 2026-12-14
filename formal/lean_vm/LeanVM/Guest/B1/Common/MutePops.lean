@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.PopsKit
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Mute functions
@@ -31,7 +32,7 @@ def atomMute : Atom → Bool
 
 mutual
 /-- A statement popping no witness stream itself, calling only functions of `S`. -/
-def Stmt.mute (S : String → Bool) : Stmt → Bool
+def Stmt.mute (S : FnId → Bool) : Stmt → Bool
   | .atom a => atomMute a
   | .ite _ z n => Stmt.muteList S z && Stmt.muteList S n
   | .match_ _ arms => Stmt.muteArms S arms
@@ -41,22 +42,22 @@ def Stmt.mute (S : String → Bool) : Stmt → Bool
   | .ret _ => true
 
 /-- `Stmt.mute` of a block. -/
-def Stmt.muteList (S : String → Bool) : List Stmt → Bool
+def Stmt.muteList (S : FnId → Bool) : List Stmt → Bool
   | [] => true
   | s :: ss => Stmt.mute S s && Stmt.muteList S ss
 
 /-- `Stmt.mute` of arms. -/
-def Stmt.muteArms (S : String → Bool) : List (List Stmt) → Bool
+def Stmt.muteArms (S : FnId → Bool) : List (List Stmt) → Bool
   | [] => true
   | a :: as => Stmt.muteList S a && Stmt.muteArms S as
 end
 
 /-- **A call-closed set of functions popping nothing.** -/
-def MuteIn (P : Core.Program) (S : String → Bool) : Prop :=
+def MuteIn (P : Core.Program) (S : FnId → Bool) : Prop :=
   ∀ g, S g = true → ∀ fn, P.find? g = some fn → Stmt.muteList S fn.body = true
 
 /-- An event popping nothing, setting up a frame of `S` if any. -/
-def Ev.Mute (rd : Reader) (σ : Val) (S : String → Bool) (e : Ev) : Prop :=
+def Ev.Mute (rd : Reader) (σ : Val) (S : FnId → Bool) (e : Ev) : Prop :=
   e.pops rd σ = [] ∧ ∀ c, e.call? = some c → S c.f = true
 
 /-- Every event of an outcome satisfies `p`. -/
@@ -67,7 +68,7 @@ def Out.Every (p : Ev → Prop) : Out → Prop
 
 section Walk
 
-variable {rd : Reader} {σ : Val} {S : String → Bool}
+variable {rd : Reader} {σ : Val} {S : FnId → Bool}
 
 theorem Out.every_pre {p : Ev → Prop} {es : List Ev} (h : ∀ e ∈ es, p e) :
     ∀ {o : Out}, o.Every p → (o.pre es).Every p
@@ -81,7 +82,7 @@ theorem Out.every_seq {p : Ev → Prop} {k : Out} (hk : k.Every p) : ∀ {o : Ou
   | .stuck, _ => trivial
 
 theorem pick_mute {x : V} {args rets : List V} :
-    ∀ (fs : List String) (j : ℕ), fs.all S = true → (pick σ x args rets j fs).Every (Ev.Mute rd σ S)
+    ∀ (fs : List FnId) (j : ℕ), fs.all S = true → (pick σ x args rets j fs).Every (Ev.Mute rd σ S)
   | [], _, _ => trivial
   | f :: fs, j, h => by
       simp only [List.all_cons, Bool.and_eq_true] at h
@@ -182,7 +183,7 @@ end Walk
 
 section Trees
 
-variable {P : Core.Program} {rd : Reader} {S : String → Bool}
+variable {P : Core.Program} {rd : Reader} {S : FnId → Bool}
 
 theorem kidsValid_len {σ : Val} : ∀ {cs : List Call} {ks : List Tree}, Tree.KidsValid P rd σ cs ks →
     cs.length = ks.length
@@ -237,7 +238,7 @@ theorem popsKids_flatten_mute (hS : MuteIn P S) {σ : Val} {cs : List Call} {ks 
   List.flatten_eq_nil_iff.mpr (Tree.popsKids_mute hS ks σ cs hk hc)
 
 /-- **A valid node whose body is a block popping `p`, its first callees' entries `ks` spliced in, then a block popping nothing itself**, pops `p`, then its remaining callees' entries. -/
-theorem Tree.pops_of_prefix {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
+theorem Tree.pops_of_prefix {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
     {args rets : List E} {xs ys : List Stmt} {ks ks' : List (List Pop)} {p : List Pop}
     (hv : (Tree.node f σ bufs kids).Valid P rd args rets) (hf : P.find? f = some fn) (hb : fn.body = xs ++ ys)
     (hx : SplicePops rd σ xs ks p) (hy : Stmt.muteList (fun _ => true) ys = true)
@@ -247,7 +248,7 @@ theorem Tree.pops_of_prefix {f : String} {σ : Val} {bufs : List ℕ} {kids : Li
   rw [hf] at hf'
   cases hf'
   obtain ⟨es0, hw0, hc0, rfl⟩ := hx
-  rw [hb, walk_append_fall' ys hw0] at hw
+  rw [hb, walk_append_fall ys hw0] at hw
   obtain ⟨es1, hw1, rfl⟩ : ∃ es1, walk σ ys = .ret es1 vs ∧ es = es0 ++ es1 := by
     cases h : walk σ ys with
     | fall _ => rw [h, Out.pre] at hw; cases hw
@@ -261,7 +262,7 @@ theorem Tree.pops_of_prefix {f : String} {σ : Val} {bufs : List ℕ} {kids : Li
     rwa [hw1] at this
   have hl := kidsValid_len hkv
   rw [← length_popsKids (P := P) (rd := rd), hk, calls_append', List.length_append, List.length_append, hc0] at hl
-  have hw' : walk σ fn.body = .ret (es0 ++ es1) vs := by rw [hb, walk_append_fall' ys hw0, hw1, Out.pre]
+  have hw' : walk σ fn.body = .ret (es0 ++ es1) vs := by rw [hb, walk_append_fall ys hw0, hw1, Out.pre]
   rw [Tree.pops_node hf hw', hk, splice_append es0 es1 ks ks' hc0,
     splice_mute es1 ks' (fun e he => (hm e he).1) (by omega)]
 
@@ -273,7 +274,7 @@ theorem calls_nil_of_mute {rd : Reader} {σ : Val} {es : List Ev} (h : ∀ e ∈
     | some c => exact absurd ((h e he).2 c hc) (by simp)
 
 /-- **A valid node whose body is a block popping `p` and setting up no frame, then a block popping nothing and calling only functions of a mute set**, pops `p`. -/
-theorem Tree.pops_of_prefix_mute {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
+theorem Tree.pops_of_prefix_mute {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
     {args rets : List E} {xs ys : List Stmt} {p : List Pop} (hS : MuteIn P S)
     (hv : (Tree.node f σ bufs kids).Valid P rd args rets) (hf : P.find? f = some fn) (hb : fn.body = xs ++ ys)
     (hx : FallPops rd σ xs p) (hy : Stmt.muteList S ys = true) :
@@ -282,7 +283,7 @@ theorem Tree.pops_of_prefix_mute {f : String} {σ : Val} {bufs : List ℕ} {kids
   rw [hf] at hf'
   cases hf'
   obtain ⟨es0, hw0, hc0, rfl⟩ := hx
-  rw [hb, walk_append_fall' ys hw0] at hw
+  rw [hb, walk_append_fall ys hw0] at hw
   obtain ⟨es1, hw1, rfl⟩ : ∃ es1, walk σ ys = .ret es1 vs ∧ es = es0 ++ es1 := by
     cases h : walk σ ys with
     | fall _ => rw [h, Out.pre] at hw; cases hw
@@ -295,13 +296,13 @@ theorem Tree.pops_of_prefix_mute {f : String} {σ : Val} {bufs : List ℕ} {kids
     have := walk_mute (rd := rd) (σ := σ) ys hy
     rwa [hw1] at this
   rw [calls_append', hc0, List.nil_append] at hkv
-  have hw' : walk σ fn.body = .ret (es0 ++ es1) vs := by rw [hb, walk_append_fall' ys hw0, hw1, Out.pre]
+  have hw' : walk σ fn.body = .ret (es0 ++ es1) vs := by rw [hb, walk_append_fall ys hw0, hw1, Out.pre]
   rw [Tree.pops_node hf hw', splice_append_of_calls_nil es1 _ hc0,
     splice_mute es1 _ (fun e he => (hm e he).1) (by rw [length_popsKids, kidsValid_len hkv]),
     popsKids_flatten_mute hS hkv (calls_mem_of_mute hm), List.append_nil]
 
 /-- **A valid node whose body is a block popping `p` and setting up no frame, then a block popping and calling nothing**, pops `p`. -/
-theorem Tree.pops_of_prefix_leaf {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
+theorem Tree.pops_of_prefix_leaf {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
     {args rets : List E} {xs ys : List Stmt} {p : List Pop}
     (hv : (Tree.node f σ bufs kids).Valid P rd args rets) (hf : P.find? f = some fn) (hb : fn.body = xs ++ ys)
     (hx : FallPops rd σ xs p) (hy : Stmt.muteList (fun _ => false) ys = true) :
@@ -310,7 +311,7 @@ theorem Tree.pops_of_prefix_leaf {f : String} {σ : Val} {bufs : List ℕ} {kids
   rw [hf] at hf'
   cases hf'
   obtain ⟨es0, hw0, hc0, rfl⟩ := hx
-  rw [hb, walk_append_fall' ys hw0] at hw
+  rw [hb, walk_append_fall ys hw0] at hw
   obtain ⟨es1, hw1, rfl⟩ : ∃ es1, walk σ ys = .ret es1 vs ∧ es = es0 ++ es1 := by
     cases h : walk σ ys with
     | fall _ => rw [h, Out.pre] at hw; cases hw
@@ -326,7 +327,7 @@ theorem Tree.pops_of_prefix_leaf {f : String} {σ : Val} {bufs : List ℕ} {kids
   have hl := kidsValid_len hkv
   rw [calls_append', hc0, hc1, List.length_append, List.length_nil] at hl
   rw [List.eq_nil_of_length_eq_zero hl.symm] at hkv ⊢
-  have hw' : walk σ fn.body = .ret (es0 ++ es1) vs := by rw [hb, walk_append_fall' ys hw0, hw1, Out.pre]
+  have hw' : walk σ fn.body = .ret (es0 ++ es1) vs := by rw [hb, walk_append_fall ys hw0, hw1, Out.pre]
   rw [Tree.pops_node hf hw', splice_append_of_calls_nil es1 _ hc0,
     splice_mute es1 _ (fun e he => (hm e he).1) (by rw [hc1]; rfl)]
   simp [Tree.popsKids]

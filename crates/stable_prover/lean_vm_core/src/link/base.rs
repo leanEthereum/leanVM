@@ -11,7 +11,7 @@
 
 use super::row::Poly;
 use crate::form::Form;
-use primitives::field::{F64, F128, F128Unreduced};
+use primitives::field::{F64, F192, F192Unreduced};
 use primitives::multilinear::interp;
 
 /// What a block's form is multiplied by.
@@ -37,14 +37,14 @@ const PAYLOAD_ROWS: usize = 1 << 12;
 /// A linear form over a table's columns, by local index.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Linear {
-    constant: F128,
-    terms: Vec<(usize, F128)>,
+    constant: F192,
+    terms: Vec<(usize, F192)>,
 }
 
 impl Linear {
     /// The form at a row, `row(c)` column `c`'s value there.
-    fn at(&self, row: impl Fn(usize) -> F64) -> F128 {
-        let mut sum = F128Unreduced::ZERO;
+    fn at(&self, row: impl Fn(usize) -> F64) -> F192 {
+        let mut sum = F192Unreduced::ZERO;
         for &(c, w) in &self.terms {
             sum ^= w.mul_base_unreduced(row(c));
         }
@@ -55,10 +55,10 @@ impl Linear {
 /// A form as `L + Σ_a col_a·L_a` for linear forms `L`, `L_a`: its products grouped by a shared column, greedily by the
 /// column the most remaining products read.
 fn factor(form: &Form) -> (Linear, Vec<(usize, Linear)>) {
-    let nonzero = |terms: &mut Vec<(usize, F128)>| terms.retain(|t| !t.1.is_zero());
-    let mut linear: Vec<(usize, F128)> = form.coeffs.iter().copied().enumerate().collect();
+    let nonzero = |terms: &mut Vec<(usize, F192)>| terms.retain(|t| !t.1.is_zero());
+    let mut linear: Vec<(usize, F192)> = form.coeffs.iter().copied().enumerate().collect();
     nonzero(&mut linear);
-    let mut prods: Vec<(usize, usize, F128)> = form.prods.iter().filter(|p| !p.2.is_zero()).copied().collect();
+    let mut prods: Vec<(usize, usize, F192)> = form.prods.iter().filter(|p| !p.2.is_zero()).copied().collect();
     let mut groups = Vec::new();
     while !prods.is_empty() {
         let mut reads = vec![0usize; form.coeffs.len()];
@@ -67,7 +67,7 @@ fn factor(form: &Form) -> (Linear, Vec<(usize, Linear)>) {
             reads[b] += (a != b) as usize;
         }
         let col = (0..reads.len()).max_by_key(|&c| reads[c]).expect("a column");
-        let mut terms = vec![F128::ZERO; form.coeffs.len()];
+        let mut terms = vec![F192::ZERO; form.coeffs.len()];
         prods.retain(|&(a, b, w)| {
             let other = if a == col {
                 b
@@ -79,12 +79,12 @@ fn factor(form: &Form) -> (Linear, Vec<(usize, Linear)>) {
             terms[other] += w;
             false
         });
-        let mut terms: Vec<(usize, F128)> = terms.into_iter().enumerate().collect();
+        let mut terms: Vec<(usize, F192)> = terms.into_iter().enumerate().collect();
         nonzero(&mut terms);
         groups.push((
             col,
             Linear {
-                constant: F128::ZERO,
+                constant: F192::ZERO,
                 terms,
             },
         ));
@@ -105,7 +105,7 @@ enum Slot {
 
 impl Slot {
     /// The slot at a row, `row(c)` column `c`'s value there.
-    fn at(&self, row: impl Fn(usize) -> F64) -> F128 {
+    fn at(&self, row: impl Fn(usize) -> F64) -> F192 {
         match self {
             Slot::Column(c) => row(*c).into(),
             Slot::Linear(l) => l.at(row),
@@ -124,8 +124,8 @@ struct Shaped {
 
 impl Shaped {
     /// The gate times the form at a row of slot values, without the weight.
-    fn at(&self, row: impl Fn(usize) -> F128) -> F128 {
-        let form = row(self.linear) + self.prods.iter().map(|&(f, l)| row(f) * row(l)).sum::<F128>();
+    fn at(&self, row: impl Fn(usize) -> F192) -> F192 {
+        let form = row(self.linear) + self.prods.iter().map(|&(f, l)| row(f) * row(l)).sum::<F192>();
         self.gate.map_or(form, |g| row(g) * form)
     }
 }
@@ -135,18 +135,18 @@ impl Shaped {
 pub struct Base {
     blocks: Vec<Shaped>,
     /// Each slot's values on the explicit rows, those past them the padrow's.
-    values: Vec<Vec<F128>>,
+    values: Vec<Vec<F192>>,
     /// Each slot's value on the padrow.
-    padrow: Vec<F128>,
+    padrow: Vec<F192>,
     /// `eq(τ_F, u)` on every row, when a block is weighed by it.
-    eq: Option<Vec<F128>>,
+    eq: Option<Vec<F192>>,
 }
 
 impl Base {
     /// `columns` holds every local column of the table, a column's rows past its length, and every row from
     /// `explicit` on, the padrow's value; `eq` the table of `eq(τ_F, ·)` when a block is weighed by it.
-    pub fn new(blocks: Vec<Block>, columns: &[&[F64]], padrow: &[F64], explicit: usize, eq: Option<Vec<F128>>) -> Self {
-        let full_padrow: Vec<F128> = padrow.iter().map(|&v| F128::from(v)).collect();
+    pub fn new(blocks: Vec<Block>, columns: &[&[F64]], padrow: &[F64], explicit: usize, eq: Option<Vec<F192>>) -> Self {
+        let full_padrow: Vec<F192> = padrow.iter().map(|&v| F192::from(v)).collect();
         assert!(
             (blocks.iter().filter(|b| b.weight == Weight::Eq)).all(|b| b.form.evaluate(&full_padrow).is_zero()),
             "a block weighed on every row vanishes on the padrow"
@@ -189,15 +189,15 @@ impl Base {
 
     /// `Σ_u ω(u)·gate(u)·form(u)` over the [`Weight::Omega`] blocks, `omega` on the executed rows: the index side's
     /// payload.
-    pub fn payload(&self, omega: &[F128]) -> F128 {
+    pub fn payload(&self, omega: &[F192]) -> F192 {
         let blocks: Vec<&Shaped> = self.blocks.iter().filter(|b| b.weight == Weight::Omega).collect();
         parallel::map_reduce(
             omega.len().div_ceil(PAYLOAD_ROWS),
-            || F128::ZERO,
+            || F192::ZERO,
             |task| {
                 let rows = task * PAYLOAD_ROWS..omega.len().min((task + 1) * PAYLOAD_ROWS);
                 rows.filter(|&u| !omega[u].is_zero())
-                    .map(|u| omega[u] * blocks.iter().map(|b| b.at(|s| self.value(s, u))).sum::<F128>())
+                    .map(|u| omega[u] * blocks.iter().map(|b| b.at(|s| self.value(s, u))).sum::<F192>())
                     .sum()
             },
             |a, b| a + b,
@@ -210,13 +210,13 @@ impl Base {
     }
 
     /// Slot `s` at row `u`.
-    fn value(&self, s: usize, u: usize) -> F128 {
+    fn value(&self, s: usize, u: usize) -> F192 {
         self.values[s].get(u).copied().unwrap_or(self.padrow[s])
     }
 
     /// Add the pair `(2k, 2k + 1)`'s round polynomial `Σ weight(X)·gate(X)·form(X)`, `omega` being `ω_F` at the two
     /// rows: each slot a line through its two values, the form a quadratic, times the gate's line and the weight's.
-    pub(super) fn add_pair(&self, k: usize, omega: (F128, F128), acc: &mut Poly) {
+    pub(super) fn add_pair(&self, k: usize, omega: (F192, F192), acc: &mut Poly) {
         let pair = |s: usize| (self.value(s, 2 * k), self.value(s, 2 * k + 1));
         for block in &self.blocks {
             let weight = match block.weight {
@@ -241,7 +241,7 @@ impl Base {
     }
 
     /// Bind the lowest row variable at `x`, keeping the first `explicit` rows: those past are the padrow's.
-    pub(super) fn fold(&mut self, explicit: usize, x: F128) {
+    pub(super) fn fold(&mut self, explicit: usize, x: F192) {
         let values = (0..self.values.len())
             .map(|s| parallel::map_collect(explicit, |j| interp(self.value(s, 2 * j), self.value(s, 2 * j + 1), x)))
             .collect();
@@ -252,7 +252,7 @@ impl Base {
     }
 
     /// The base terms at the table's end, its rows bound: `omega` is `ω_F` there.
-    pub(super) fn end(&self, omega: F128) -> F128 {
+    pub(super) fn end(&self, omega: F192) -> F192 {
         (self.blocks.iter())
             .map(|b| {
                 let weight = match b.weight {
@@ -266,15 +266,15 @@ impl Base {
 }
 
 /// `v[i]`, zero past its end.
-fn at(v: &[F128], i: usize) -> F128 {
-    v.get(i).copied().unwrap_or(F128::ZERO)
+fn at(v: &[F192], i: usize) -> F192 {
+    v.get(i).copied().unwrap_or(F192::ZERO)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_rng::Rng;
     use primitives::multilinear::{eq_eval, eq_table, poly_eval};
-    use primitives::test_rng::Rng;
 
     /// The rounds of a table's base terms sum to its blocks over the rows and end on the blocks at the bound point;
     /// the payload is the `ω` blocks' sum.
@@ -297,10 +297,10 @@ mod tests {
                         .collect()
                 })
                 .collect();
-            let col = |c: usize, u: usize| F128::from(columns[c].get(u).copied().unwrap_or(padrow[c]));
+            let col = |c: usize, u: usize| F192::from(columns[c].get(u).copied().unwrap_or(padrow[c]));
             let form = |rng: &mut Rng, constant: bool| {
                 let mut f = Form::new(n_cols);
-                f.constant = if constant { rng.ext() } else { F128::ZERO };
+                f.constant = if constant { rng.ext() } else { F192::ZERO };
                 f.coeffs[0] = rng.ext();
                 f.coeffs[2] = rng.ext();
                 if constant {
@@ -332,9 +332,9 @@ mod tests {
             ];
             let tau = rng.ext_vec(m);
             let eq = eq_table(&tau);
-            let omega: Vec<F128> = rng.ext_vec(rows);
-            let om = |u: usize| omega.get(u).copied().unwrap_or(F128::ZERO);
-            let row_value = |with: [bool; 2], omega_u: F128, eq_u: F128, col: &dyn Fn(usize) -> F128| -> F128 {
+            let omega: Vec<F192> = rng.ext_vec(rows);
+            let om = |u: usize| omega.get(u).copied().unwrap_or(F192::ZERO);
+            let row_value = |with: [bool; 2], omega_u: F192, eq_u: F192, col: &dyn Fn(usize) -> F192| -> F192 {
                 (blocks.iter())
                     .filter(|b| with[(b.weight == Weight::Eq) as usize])
                     .map(|b| {
@@ -346,18 +346,18 @@ mod tests {
                         for &(x, y, c) in &b.form.prods {
                             f += c * col(x) * col(y);
                         }
-                        w * b.gate.map_or(F128::ONE, col) * f
+                        w * b.gate.map_or(F192::ONE, col) * f
                     })
                     .sum()
             };
             let refs: Vec<&[F64]> = columns.iter().map(Vec::as_slice).collect();
             let mut base = Base::new(blocks.clone(), &refs, &padrow, explicit, Some(eq.clone()));
-            let payload: F128 = (0..rows)
+            let payload: F192 = (0..rows)
                 .map(|u| row_value([true, false], om(u), eq[u], &|c| col(c, u)))
                 .sum();
             assert_eq!(base.payload(&omega), payload);
 
-            let mut claim: F128 = (0..1 << m)
+            let mut claim: F192 = (0..1 << m)
                 .map(|u| row_value([true, true], om(u), eq[u], &|c| col(c, u)))
                 .sum();
             let mut omegas = omega.clone();
@@ -369,7 +369,7 @@ mod tests {
                     base.add_pair(k, omega, &mut poly);
                 }
                 let poly = poly.coeffs(5);
-                assert_eq!(claim, poly[1..].iter().copied().sum::<F128>(), "a round's sum");
+                assert_eq!(claim, poly[1..].iter().copied().sum::<F192>(), "a round's sum");
                 let x = rng.ext();
                 claim = poly_eval(&poly, x);
                 omegas = (0..omegas.len().div_ceil(2))
@@ -381,8 +381,8 @@ mod tests {
             }
             assert_eq!(claim, base.end(at(&omegas, 0)));
             let eqs = eq_table(&point);
-            let mle = |f: &dyn Fn(usize) -> F128| (0..1 << m).map(|u| eqs[u] * f(u)).sum::<F128>();
-            let cols: Vec<F128> = (0..n_cols).map(|c| mle(&|u| col(c, u))).collect();
+            let mle = |f: &dyn Fn(usize) -> F192| (0..1 << m).map(|u| eqs[u] * f(u)).sum::<F192>();
+            let cols: Vec<F192> = (0..n_cols).map(|c| mle(&|u| col(c, u))).collect();
             let expected = row_value([true, true], mle(&om), eq_eval(&tau, &point), &|c| cols[c]);
             assert_eq!(claim, expected);
         }

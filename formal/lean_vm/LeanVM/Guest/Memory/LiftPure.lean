@@ -9,16 +9,16 @@
 module
 
 public import LeanVM.Guest.Memory.Uniform
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.Memory.Retemp
 
 /-!
 # Pure functions, placed
 
-**A pure function whose loads read the caller's words** is complete in the placed form
-(`completeAtD_of_relIn`): if on every memory defined below `2^κ` and holding the caller's words
-`Lin` its relation holds by a tree loading from `Lin` only (`Program.RelIn`), then on a memory
-`rd1` kept on `Lin` and below `2^κ` (`lowLin`) one tree serves, placed at every frame pointer, every
-memory defined below `2^κ` and holding `Lin` (`relAtIn_uniform_pure`): the range checks' reads only
-need the memory defined there.
+**The caller's words, kept.** `lowLin rd1 κ Lin`: the memory `rd1` kept on the caller's words `Lin`
+and below `2^κ`: defined below `2^κ` when `rd1` is (`lowLin_low`), holding `Lin` when `rd1` does
+(`lowLin_memL`).
 
 **Leaf bodies.** `Stmt.leafOk lok`: a body of atoms, branches and arms only (no call, no
 `callIf`, no dispatch), every atom placing nothing (`atomUnplaced`) and passing `lok`. Its walks'
@@ -35,7 +35,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## Placed completeness from `RelIn` on every low memory -/
 
@@ -51,35 +51,6 @@ theorem lowLin_low {rd1 : Reader} {κ : ℕ} {Lin : Layout} (hl : LowDef κ rd1)
 theorem lowLin_memL {rd1 : Reader} {κ : ℕ} {Lin : Layout} (hL : MemL rd1 Lin) :
     MemL (lowLin rd1 κ Lin) Lin :=
   B1.Main.memL_restrict hL fun _ hi => Or.inl hi
-
-/-- **A pure function loading the caller's words, placed**: its relation on every memory defined
-below `2^κ` and holding `Lin`, by trees loading from `Lin`, gives it at every frame pointer by one
-tree. -/
-theorem completeAtD_of_relIn {S : List String} (hS : coreProgram.PureIn S) {g : String}
-    (hg : g ∈ S) {κ : ℕ} {Lin : Layout} {args rets : List E}
-    (h : ∀ rd, LowDef κ rd → MemL rd Lin → coreProgram.RelIn rd (RegionL Lin) g args rets) :
-    CompleteAtD fs cert κ g Lin args (Returns rets) := by
-  intro fp
-  classical
-  by_cases hex : ∃ rd1, LowDef κ rd1 ∧ MemL rd1 Lin
-  swap
-  · refine ⟨0, [], rets, [], ⟨rfl, rfl⟩, by simp [Within], disj_nil,
-      fun rd hl hL => absurd ⟨rd, hl, ?_⟩ hex⟩
-    simpa using hL
-  obtain ⟨rd1, hl1, hL1⟩ := hex
-  obtain ⟨n, hn⟩ := relAtIn_uniform_pure (fs := fs) (cert := cert) coreProgram_fresh hS hg
-    (h _ (lowLin_low (Lin := Lin) hl1) (lowLin_memL hL1))
-  refine ⟨n, [], rets, [], ⟨rfl, rfl⟩, by simp [Within], disj_nil, fun rd hl hL => ?_⟩
-  have hL' : MemL rd Lin := by simpa using hL
-  refine relAtIn_dmono (hn fp rd (fun i hi => ?_) (fun A hA => ?_)) (fun i hi => ?_)
-  · rw [lowLin, B1.Main.restrict_of ⟨i, rfl, Or.inl hi⟩, B1.Main.memL_agree hL' hL1 i hi]
-  · obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hA
-    obtain ⟨i, rfl, hi | hi⟩ := B1.Main.restrict_supp' rd1 _ _ _ hv
-    · rw [B1.Main.memL_agree hL' hL1 i hi, ← B1.Main.restrict_of (rd := rd1)
-        (S := fun i => RegionL Lin i ∨ i < 2 ^ κ) ⟨i, rfl, Or.inl hi⟩]
-      exact Option.isSome_iff_exists.mpr ⟨v, hv⟩
-    · exact hl i hi
-  · obtain ⟨q, hq, _⟩ := hi; simp at hq
 
 /-! ## Leaf bodies -/
 
@@ -105,25 +76,6 @@ end
 
 /-- No condition on an atom but placing nothing. -/
 def anyAtom : Atom → Bool := fun _ ↦ true
-
-theorem leafOkList_append (lok : Atom → Bool) : ∀ (l l' : List Stmt),
-    Stmt.leafOkList lok (l ++ l') = (Stmt.leafOkList lok l && Stmt.leafOkList lok l')
-  | [], _ => by simp [Stmt.leafOkList]
-  | s :: l, l' => by
-    rw [List.cons_append, Stmt.leafOkList, Stmt.leafOkList, leafOkList_append lok l l',
-      Bool.and_assoc]
-
-/-- A leaf body checked by ranges of statements: the range from `a` and the rest from `a + n`
-make the rest from `a`. -/
-theorem leafOk_drop {lok : Atom → Bool} {l : List Stmt} {a n : ℕ}
-    (h : Stmt.leafOkList lok ((l.drop a).take n) = true)
-    (h' : Stmt.leafOkList lok (l.drop (a + n)) = true) : Stmt.leafOkList lok (l.drop a) = true := by
-  rw [← List.take_append_drop n (l.drop a), leafOkList_append, List.drop_drop]
-  exact Bool.and_eq_true_iff.mpr ⟨h, h'⟩
-
-theorem leafOk_end {lok : Atom → Bool} {l : List Stmt} {a : ℕ} (ha : l.length ≤ a) :
-    Stmt.leafOkList lok (l.drop a) = true := by
-  rw [List.drop_eq_nil_of_le ha]; rfl
 
 /-- An event of a leaf body's walk: an atom passing `lok`, or a branch condition. -/
 def EvLeafOk (lok : Atom → Bool) : Ev → Prop
@@ -178,7 +130,7 @@ end
 end Walk
 
 mutual
-theorem leafOk_pure {lok : Atom → Bool} (S : List String) :
+theorem leafOk_pure {lok : Atom → Bool} (S : List FnId) :
     ∀ (s : Stmt), Stmt.leafOk lok s = true → Stmt.pure S s = true
   | .atom _, h => by
       simp only [Stmt.leafOk, Bool.and_eq_true] at h
@@ -194,14 +146,14 @@ theorem leafOk_pure {lok : Atom → Bool} (S : List String) :
   | .dispatch .., h => by simp [Stmt.leafOk] at h
   | .ret _, _ => rfl
 
-theorem leafOkList_pure {lok : Atom → Bool} (S : List String) :
+theorem leafOkList_pure {lok : Atom → Bool} (S : List FnId) :
     ∀ (ss : List Stmt), Stmt.leafOkList lok ss = true → Stmt.pureList S ss = true
   | [], _ => rfl
   | s :: ss, h => by
       simp only [Stmt.leafOkList, Bool.and_eq_true] at h
       simp only [Stmt.pureList, leafOk_pure S s h.1, leafOkList_pure S ss h.2, Bool.and_self]
 
-theorem leafOkArms_pure {lok : Atom → Bool} (S : List String) :
+theorem leafOkArms_pure {lok : Atom → Bool} (S : List FnId) :
     ∀ (arms : List (List Stmt)), Stmt.leafOkArms lok arms = true → Stmt.pureArms S arms = true
   | [], _ => rfl
   | a :: as, h => by
@@ -210,7 +162,7 @@ theorem leafOkArms_pure {lok : Atom → Bool} (S : List String) :
 end
 
 /-- A function with a leaf body is pure on its own. -/
-theorem pureIn_of_leafOk {lok : Atom → Bool} {g : String} {fn : Fn}
+theorem pureIn_of_leafOk {lok : Atom → Bool} {g : FnId} {fn : Fn}
     (hf : coreProgram.find? g = some fn) (h : Stmt.leafOkList lok fn.body = true) :
     coreProgram.PureIn [g] := by
   intro g' hg' fn' hf'
@@ -228,7 +180,7 @@ theorem calls_nil_of_leafOk {lok : Atom → Bool} {es : List Ev} (h : ∀ e ∈ 
   cases e <;> simp_all [EvLeafOk, Ev.call?]
 
 /-- **A leaf's relation, loading from `R`**: when the loads of every walk that holds lie in `R`. -/
-theorem relIn_of_leaf' {lok : Atom → Bool} {g : String} {fn : Fn} {rd : Reader} {R : ℕ → Prop}
+theorem relIn_of_leaf' {lok : Atom → Bool} {g : FnId} {fn : Fn} {rd : Reader} {R : ℕ → Prop}
     {args rets : List E} (hf : coreProgram.find? g = some fn)
     (hleaf : Stmt.leafOkList lok fn.body = true)
     (hload : ∀ σ es vs, fn.params.map σ = args → walk σ fn.body = .ret es vs →
@@ -254,7 +206,7 @@ theorem relIn_of_leaf' {lok : Atom → Bool} {g : String} {fn : Fn} {rd : Reader
       exact ⟨hload σ es vs hp hw hes, trivial⟩
 
 /-- **A leaf's relation, loading from `R`**: when the loads of every walk lie in `R`. -/
-theorem relIn_of_leaf {lok : Atom → Bool} {g : String} {fn : Fn} {rd : Reader} {R : ℕ → Prop}
+theorem relIn_of_leaf {lok : Atom → Bool} {g : FnId} {fn : Fn} {rd : Reader} {R : ℕ → Prop}
     {args rets : List E} (hf : coreProgram.find? g = some fn)
     (hleaf : Stmt.leafOkList lok fn.body = true)
     (hload : ∀ σ es vs, fn.params.map σ = args → walk σ fn.body = .ret es vs →
@@ -286,9 +238,17 @@ end
 /-- **Every frame run fits its frame**: a `frameAddr` run of a function's body has its cells, from
 the certificate's cell of its first value on, within the function's frame. The certificates'
 fact, discharged for the deployed instance from the checker's (`B2C.FnStatic`). -/
-def RunsFit (fs : String → ℕ) (cert : String → V → ℕ) : Prop :=
+def RunsFit (fs : FnId → ℕ) (cert : FnId → V → ℕ) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs, Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
     cert f r + (rs.length + 1) ≤ fs f
+
+/-- An atom statement of a block is among the atoms `Lift.blockAtoms` collects. -/
+theorem mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss → a ∈ Lift.blockAtoms ss
+  | [], h => absurd h (by simp)
+  | s :: ss, h => by
+    rcases List.mem_cons.mp h with rfl | h
+    · simp [Lift.blockAtoms, Lift.stmtAtoms]
+    · simp [Lift.blockAtoms, mem_blockAtoms h]
 
 end
 end LeanVM.Guest.Lift

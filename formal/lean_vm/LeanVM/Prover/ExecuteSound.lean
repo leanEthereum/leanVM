@@ -2,6 +2,11 @@ module
 
 public import LeanVM.Prover.ExecuteLinked
 import all Init.Data.Nat.Power2.Basic
+public import LeanVM.Prover.ExecuteOp
+import LeanVM.Prover.ExecuteKeccak
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Generator
+import Mathlib.Tactic.NormNum
 
 /-!
 # The executor is sound
@@ -30,7 +35,7 @@ theorem runOp_spec {C : Ctx} {s s' : St} {ins : LeanIsaInstruction} {op : Op} (h
   · obtain ⟨rfl, rfl⟩ := hop; exact set_spec hs hfp hpc e
   · obtain ⟨rfl, rfl, rfl, rfl⟩ := hop; exact deref_spec hs hfp hpc e
   · obtain ⟨rfl, rfl, rfl⟩ := hop; exact jump_spec hs hfp hpc e
-  · obtain ⟨rfl, rfl, rfl, rfl, l, rfl, hl⟩ := hop; exact keccak_spec hs hfp hpc hl e
+  · obtain ⟨rfl, rfl, l, rfl, hl⟩ := hop; exact keccak_spec hl hs hfp hpc e
 
 /-- What a successful step gives. -/
 structure StepSpec (ins : LeanIsaInstruction) (nops : ℕ) (s s' : St) : Prop where

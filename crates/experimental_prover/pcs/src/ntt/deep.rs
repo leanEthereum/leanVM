@@ -66,7 +66,8 @@ impl<'s> DeepPass<'s> {
         parallel::for_each_chunk(1 << outer, |lo, hi| {
             with_scratch(task_len, |scratch| {
                 // One fence at the end of the task covers all its streaming stores.
-                let stream = out.is_some_and(|(_, stream)| stream).then(Stream::new);
+                // SAFETY: the region drops at the end of this task, before anything else accesses what it copies.
+                let stream = out.is_some_and(|(_, stream)| stream).then(|| unsafe { Stream::new() });
                 for task in lo..hi {
                     // A task sits at the same offset in every replica, or covers whole replicas.
                     //

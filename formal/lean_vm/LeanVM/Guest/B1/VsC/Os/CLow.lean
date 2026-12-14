@@ -7,7 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.GrindRc
+public import LeanVM.Guest.Memory.LowDef
+public import LeanVM.Guest.B1.Bits.Grind
+import LeanVM.Guest.B1.Bits.GrindData
+import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.NormNum
 
 /-!
 # The words the range checks read

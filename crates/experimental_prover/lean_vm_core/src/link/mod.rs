@@ -8,7 +8,7 @@
 //! one-hot; one-hot addressing follows Shout (Setty and Thaler). A `KECCAK` block's later cells are read inside
 //! their pointer's window, its lowest chunk.
 
-use primitives::field::F128;
+use primitives::field::F192;
 
 pub mod base;
 pub(crate) mod index;
@@ -21,12 +21,12 @@ mod negative;
 
 /// `v[i]`, zero past the end of `v`.
 #[inline(always)]
-fn at(v: &[F128], i: usize) -> F128 {
-    v.get(i).copied().unwrap_or(F128::ZERO)
+fn at(v: &[F192], i: usize) -> F192 {
+    v.get(i).copied().unwrap_or(F192::ZERO)
 }
 
 /// The line through `a` at 0 and `b` at 1, at `x`: no product when the two agree.
 #[inline(always)]
-fn fold(a: F128, b: F128, x: F128) -> F128 {
+fn fold(a: F192, b: F192, x: F192) -> F192 {
     if a == b { a } else { a + x * (a + b) }
 }

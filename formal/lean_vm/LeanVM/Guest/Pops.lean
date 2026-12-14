@@ -7,6 +7,8 @@
 module
 
 public import LeanVM.Guest.Memory.Eval
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # The pops
@@ -15,7 +17,7 @@ A hint atom constrains nothing, so the entries a run pops are what the valuation
 
 The order is the path's (`walk`), so a block pops its atoms' entries in event order (`evPops`), and a call pops its callee's where its event sits: `splice` interleaves a node's entries with its callees', one per call event (a phantom pops nothing), and `Tree.pops` is that, recursively.
 
-`SameStreams` compares pops with pushes stream by stream, as the streams are grouped by name. `FallPops rd σ ss ps`, the block-level form for templates (`ss` falls through, calls nothing and pops `ps`), composes by `append`, across a `match` or branch taken, and into a node's pops.
+`SameStreams` compares pops with pushes stream by stream, as the streams are grouped by name. `FallPops rd σ ss ps`, the block-level form for templates (`ss` falls through, calls nothing and pops `ps`), composes by `append`, across a `match` arm taken, and into a node's pops.
 -/
 
 namespace LeanVM.Guest.Core
@@ -93,13 +95,21 @@ section Streams
 
 variable {a b c d : List Pop}
 
+theorem SameStreams.of_filter (h : ∀ s, a.filter (·.1 == s) = b.filter (·.1 == s)) : SameStreams a b := h
+
+theorem SameStreams.refl (a : List Pop) : SameStreams a a := fun _ => rfl
+
+theorem SameStreams.trans (h : SameStreams a b) (h' : SameStreams b c) : SameStreams a c :=
+  fun s => (h s).trans (h' s)
+
+theorem SameStreams.of_eq (h : a = b) : SameStreams a b := h ▸ SameStreams.refl a
+
 theorem SameStreams.append (h : SameStreams a b) (h' : SameStreams c d) : SameStreams (a ++ c) (b ++ d) :=
   fun s => by rw [List.filter_append, List.filter_append, h s, h' s]
 
-/-- Pops of distinct streams commute. -/
-theorem sameStreams_append_comm (h : ∀ p ∈ a, ∀ q ∈ b, p.1 ≠ q.1) : SameStreams (a ++ b) (b ++ a) := by
-  intro s
-  rw [List.filter_append, List.filter_append]
+/-- Each stream's entries of two lists of distinct streams commute. -/
+theorem filter_comm_of_disjoint (h : ∀ p ∈ a, ∀ q ∈ b, p.1 ≠ q.1) (s : String) :
+    a.filter (·.1 == s) ++ b.filter (·.1 == s) = b.filter (·.1 == s) ++ a.filter (·.1 == s) := by
   by_cases ha : a.filter (·.1 == s) = []
   · rw [ha, List.nil_append, List.append_nil]
   · obtain ⟨p, hp⟩ := List.exists_mem_of_ne_nil _ ha
@@ -107,6 +117,10 @@ theorem sameStreams_append_comm (h : ∀ p ∈ a, ∀ q ∈ b, p.1 ≠ q.1) : Sa
       obtain ⟨hpa, hps⟩ := List.mem_filter.mp hp
       exact h p hpa q hq (by rw [beq_iff_eq.mp hps, beq_iff_eq.mp hqs])
     rw [hb, List.nil_append, List.append_nil]
+
+/-- Pops of distinct streams commute. -/
+theorem sameStreams_append_comm (h : ∀ p ∈ a, ∀ q ∈ b, p.1 ≠ q.1) : SameStreams (a ++ b) (b ++ a) :=
+  fun s => by rw [List.filter_append, List.filter_append]; exact filter_comm_of_disjoint h s
 
 end Streams
 
@@ -140,7 +154,8 @@ section Block
 
 variable {rd : Reader} {σ : Val}
 
-private theorem walk_append_fall : ∀ {xs : List Stmt} {es : List Ev} (ys : List Stmt),
+/-- A block that falls through with events `es` runs on into the next, `es` before its events. -/
+theorem walk_append_fall : ∀ {xs : List Stmt} {es : List Ev} (ys : List Stmt),
     walk σ xs = .fall es → walk σ (xs ++ ys) = (walk σ ys).pre es
   | [], es, ys, h => by
       rw [walk] at h
@@ -211,14 +226,6 @@ theorem FallPops.match_ {x : V} {arms : List (List Stmt)} {k : Nat} (hk : k < ar
   rw [walk, walk, walk1, key arms 0 k hk (by simpa using hx) (by omega), hw]
   simp [Out.seq, Out.pre]
 
-/-- A branch pops its taken side's entries. -/
-theorem FallPops.ite {c : V} {z n : List Stmt} {p : List Pop}
-    (h : FallPops rd σ (if σ c = 0 then z else n) p) : FallPops rd σ [.ite c z n] p := by
-  obtain ⟨es, hw, hc, hp⟩ := h
-  refine ⟨.inK c :: es, ?_, hc, hp⟩
-  rw [walk, walk, walk1]
-  split_ifs at hw ⊢ <;> simp [hw, Out.seq, Out.pre]
-
 end Block
 
 /-! ## Trees -/
@@ -228,7 +235,7 @@ section Tree
 variable {P : Core.Program} {rd : Reader}
 
 /-- A node's entries: its path's, its callees' spliced in. -/
-theorem Tree.pops_node {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
+theorem Tree.pops_node {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
     {es : List Ev} {vs : List V} (hf : P.find? f = some fn) (hw : walk σ fn.body = .ret es vs) :
     (Tree.node f σ bufs kids).pops P rd = splice rd σ es (Tree.popsKids P rd kids) := by
   have : (Tree.node f σ bufs kids).events P = es := by
@@ -236,6 +243,14 @@ theorem Tree.pops_node {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tr
   rw [Tree.pops, this]
 
 end Tree
+
+/-- Lists of pops that pop the same streams pointwise do so once flattened. -/
+theorem sameStreams_flatMap {β : Type} {f g : β → List Pop} :
+    ∀ {l : List β}, (∀ x ∈ l, SameStreams (f x) (g x)) → SameStreams (l.flatMap f) (l.flatMap g)
+  | [], _ => SameStreams.refl _
+  | x :: l, h => by
+      rw [List.flatMap_cons, List.flatMap_cons]
+      exact (h x List.mem_cons_self).append (sameStreams_flatMap fun y hy => h y (List.mem_cons_of_mem _ hy))
 
 end
 end LeanVM.Guest.Memory

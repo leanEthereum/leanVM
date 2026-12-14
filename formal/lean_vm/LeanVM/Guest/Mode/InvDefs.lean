@@ -1,7 +1,8 @@
 module
 
-public import LeanVM.Guest.Mode.Edge
-public import LeanVM.Prover.ExecuteComplete
+public import LeanVM.Guest.Mode.Step
+import LeanVM.Guest.Mode.Frame
+import LeanVM.Parameters.Field
 
 /-!
 # The invariant's parts
@@ -20,6 +21,40 @@ frame predicate holds again (`Resume`) once the callee guarantees its signature'
 memory and frames, so it holds of a larger memory (`*.mono`). `ProgOk`: the certificates the stack is
 made of, their code the executor's (`CodeOk`) and tied to each other.
 -/
+
+/-!
+## The program's view and a return's registers
+
+`EnvSmall`: the program's pcs are small, its signatures' and its jump table's. `ret_regs`: a return
+from a frame whose header names `r` and `fp` goes there.
+-/
+
+namespace LeanVM.Guest.Mode
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Prover.Exec
+
+@[expose] public section
+
+/-- The program's pcs are small: its signatures' and its jump table's. -/
+def EnvSmall (En : Env) : Prop :=
+  (∀ t G, En.sigs.get t = some G → t < 2 ^ 62) ∧ ∀ d e, En.jt.get d = some e → e < 2 ^ 62
+
+/-- **A return's registers**: a frame whose header names `r` and `fp` returns there. -/
+theorem ret_regs {s s' : St} {r fp : ℕ} (hr : r < 2 ^ 62) (hfp : fp < maxCells)
+    (h0 : s.mem.get (s.fp + 0) = some (ofK (g ^ r))) (h1 : s.mem.get (s.fp + 1) = some (ofK (g ^ fp)))
+    (hpc' : s'.pc < 2 ^ 62) (hfp' : s'.fp < maxCells)
+    (hd : s.mem.get (s.fp + 0) = some (ofK (g ^ s'.pc)))
+    (hf : s.mem.get (s.fp + 1) = some (ofK (g ^ s'.fp))) : s'.pc = r ∧ s'.fp = fp := by
+  rw [h0] at hd
+  rw [h1] at hf
+  exact ⟨gpow_inj (by omega) (by omega) (ofK_injective (Option.some.inj hd)).symm,
+    gpow_inj (by unfold maxCells at hfp'; omega) (by unfold maxCells at hfp; omega)
+      (ofK_injective (Option.some.inj hf)).symm⟩
+
+end
+
+end LeanVM.Guest.Mode
 
 namespace LeanVM.Guest.Mode
 
@@ -63,11 +98,6 @@ def PostAt (Ct : Cts) (t : ℕ) (G : Sig) (m : Mem) (fp : ℕ) : Prop :=
   match Ct t with
   | some c => c.post m fp
   | none => RetAll m fp G
-
-/-- **Mode contracts at a function and its callees**: at its own entry and at each callee its
-environment names. -/
-def ModeCts (Ct : Cts) (K : Cert) : Prop :=
-  Ct K.F.entry = none ∧ ∀ t G, K.E.sigs.get t = some G → Ct t = none
 
 /-- A loop's iteration in frame `fp` guarantees at its return what the next one, in frame `nx`, does,
 in any memory past `m`. -/
@@ -202,10 +232,6 @@ theorem preAt_none {Ct : Cts} {E : Env} {t : ℕ} {G : Sig} {s : St} (h : Ct t =
     PreAt Ct E t G s = Holds s (entryAbs E G) := by
   unfold PreAt; rw [h]
 
-theorem postAt_none {Ct : Cts} {t : ℕ} {G : Sig} {m : Mem} {fp : ℕ} (h : Ct t = none) :
-    PostAt Ct t G m fp = RetAll m fp G := by
-  unfold PostAt; rw [h]
-
 /-- `PreAt` reads only the memory and the frame. -/
 theorem PreAt.congr {Ct : Cts} {E : Env} {t : ℕ} {G : Sig} {s s' : St} (hm : s'.mem = s.mem) (hfp : s'.fp = s.fp)
     (h : PreAt Ct E t G s) : PreAt Ct E t G s' := by
@@ -217,18 +243,6 @@ theorem PreAt.congr {Ct : Cts} {E : Env} {t : ℕ} {G : Sig} {s s' : St} (hm : s
 /-- `Back` for a mode contract: the signature's guarantees at the next frame give them at this one. -/
 def BackM (m : Mem) (G : Sig) (fp nx : ℕ) : Prop :=
   ∀ m', m ≤ m' → m'.WF → m'.used ≤ maxCells → RetAll m' nx G → RetAll m' fp G
-
-theorem BackM.back {Ct : Cts} {t : ℕ} {G : Sig} {m : Mem} {fp nx : ℕ} (hC : Ct t = none) (h : BackM m G fp nx) :
-    Back Ct t G m fp nx := by
-  intro m' h1 h2 h3 hP
-  rw [postAt_none hC] at hP ⊢
-  exact h m' h1 h2 h3 hP
-
-/-- A loop's tail call stated for its mode signature, read for a mode contract. -/
-theorem tail_of_mode {Ct : Cts} {K : Cert} {s1 s' : St} {A B D : Prop} (hC : Ct K.F.entry = none)
-    (h : A ∧ B ∧ D ∧ BackM s'.mem K.F.sig s1.fp s'.fp ∧ Holds s' (entryAbs K.E K.F.sig)) :
-    A ∧ B ∧ D ∧ Back Ct K.F.entry K.F.sig s'.mem s1.fp s'.fp ∧ PreAt Ct K.E K.F.entry K.F.sig s' :=
-  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1.back hC, by rw [preAt_none hC]; exact h.2.2.2.2⟩
 
 theorem Back.mono {Ct : Cts} {t : ℕ} {m m' : Mem} (hle : m ≤ m') {G : Sig} {fp nx : ℕ}
     (h : Back Ct t G m fp nx) : Back Ct t G m' fp nx :=

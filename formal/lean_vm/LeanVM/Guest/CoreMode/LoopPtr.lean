@@ -7,8 +7,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreLoop
 public import LeanVM.Guest.CoreMode.LoopSigP
+import LeanVM.Guest.CoreMode.CoreFacts
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.Mode.SoundStep
+import LeanVM.Parameters.Field
 
 /-!
 # A loop helper's pointer runs at a frame
@@ -31,19 +34,20 @@ open LeanVM.Guest.Mode (IdxVal RW HW PW MonoVal LTF TermAt RetAll entryAbs stOf)
 @[expose] public section
 
 /-- **The termination facts are the heap check's entry facts**, for `SigLP`. -/
-theorem termAt_entryFP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {gl : List (ℕ × ℕ × ℕ)} (hs : SigLP G h np ps gl) {s : St} {ws : List E}
+theorem termAt_entryFP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {gl : List (ℕ × ℕ × ℕ)} {xp : List CRun} (hs : SigLP G h np ps gl xp) {s : St} {ws : List E}
     (hP : ParAt G np s ws) (hT : ∀ p ∈ G.term, LTF s p.1 p.2) : ∀ p ∈ h.term, LtF (slotW ws) (idxC p.1) (idxC p.2) := by
   obtain ⟨hi, ei, hG, hh, h2, hei⟩ := hs.term
   intro p hp
   rw [hh, List.mem_singleton] at hp
   subst hp
   obtain ⟨xa, xb, ha, hb, hab⟩ := hT _ (by rw [hG]; exact List.mem_singleton_self _)
-  have h0 : idxT G np (.ex (.fr 2) 0) = some (.val 0) := by simp [idxT, h2]
-  exact ⟨xa, xb, (idxVal_iff hP h0).mp ha, (idxVal_iff hP hei).mp hb, hab⟩
+  have h0 : idxT G np (.ex (.fr 2) 0) = some (.val 0) := by simp [idxT, h2, idxO]
+  exact ⟨xa, xb, (idxVal_iff hP h0 rfl).mp ha,
+    (idxVal_iff hP hei (hs.off0 _ (by rw [hG]; exact List.mem_singleton_self _)).2).mp hb, hab⟩
 
 /-- **The guarantees at return**, from their heap cells written, its pointer runs' words read by a
 reader of the memory's written cells. -/
-theorem retAll_of_wrkP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {gl : List (ℕ × ℕ × ℕ)} (hs : SigLP G h np ps gl) {m : Mem} {fp : ℕ} {ws : List E}
+theorem retAll_of_wrkP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {gl : List (ℕ × ℕ × ℕ)} {xp : List CRun} (hs : SigLP G h np ps gl xp) {m : Mem} {fp : ℕ} {ws : List E}
     (hP : ParAt G np (stOf m fp) ws) (hT : ∀ p ∈ G.term, LTF (stOf m fp) p.1 p.2)
     (hX : ExpM G (expCells G) (stOf m fp)) (hpost : ∀ c ∈ h.post, WrK m (c.addrW (slotW ws)))
     (hpostR : ∀ r ∈ h.postR, ∀ x, r.Set (slotW ws) x → WrK m x) {rd : Reader} (hrd : RdM rd m)
@@ -52,7 +56,8 @@ theorem retAll_of_wrkP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {gl 
     obtain ⟨q, hq, hrq⟩ := (mapM_mem hs.postR).2 r hr
     have hk := hs.kpostR r hr
     simp only [rngKX, Bool.and_eq_true] at hk
-    exact slot_rwT hP hrq (idxKX_val hT hX hk.1) (idxKX_val hT hX hk.2) (hpostR q hq)
+    exact slot_rwT hP hrq (idxTEx_of_val hP (idxKX_off0 hs.off0 hk.1) (idxKX_val hT hX hk.1))
+      (idxTEx_of_val hP (idxKX_off0 hs.off0 hk.2) (idxKX_val hT hX hk.2)) (hpostR q hq)
   refine ⟨⟨fun o ho ↦ (by rw [hs.ret] at ho; cases ho), fun m0 hm0 ↦ ?_, fun r hr ↦ hRW r (List.mem_append_left _ hr),
     fun q hq ↦ (by rw [hs.postP] at hq; cases hq), fun p hp ↦ (by rw [hs.retV] at hp; cases hp),
     fun p hp ↦ (by rw [hs.postT] at hp; cases hp), fun q hq ↦ (by rw [hs.postC] at hq; cases hq)⟩,
@@ -64,12 +69,13 @@ theorem retAll_of_wrkP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {gl 
     have hk := hs.kpostLP q hq
     simp only [rngKX, Bool.and_eq_true] at hk
     rw [← hos]
-    exact slot_pwT hP hrq hrd (idxKX_val hT hX hk.1) (idxKX_val hT hX hk.2) (hpostR p.1 (hs.inPost p hp))
+    exact slot_pwT hP hrq hrd (idxTEx_of_val hP (idxKX_off0 hs.off0 hk.1) (idxKX_val hT hX hk.1))
+      (idxTEx_of_val hP (idxKX_off0 hs.off0 hk.2) (idxKX_val hT hX hk.2)) (hpostR p.1 (hs.inPost p hp))
       fun x ⟨a, ha, hpa⟩ ↦ hptr x (Or.inr ⟨p, hp, a, ha, hpa⟩)
 
 /-- **What a frame guarantees at return is its heap signature's guarantees written**, its pointer runs'
 words read by a reader consistent with the memory. -/
-theorem postSet_of_retAllP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {gl : List (ℕ × ℕ × ℕ)} (hs : SigLP G h np ps gl) {m : Mem} {fp : ℕ} {ws : List E}
+theorem postSet_of_retAllP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {gl : List (ℕ × ℕ × ℕ)} {xp : List CRun} (hs : SigLP G h np ps gl xp) {m : Mem} {fp : ℕ} {ws : List E}
     (hP : ParAt G np (stOf m fp) ws) (hR : RetAll m fp G) {rd : Reader} (hrd : RdW rd m) :
     ∀ x, PostSet rd h ws x → WrK m x := by
   intro x hx
@@ -92,9 +98,10 @@ theorem postSet_of_retAllP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} 
     exact pw_slotT hP hrq hrd hPW x ⟨a, ha, hpa⟩
 
 /-- **The preconditions at entry are the heap signature's written**, pointer runs included. -/
-theorem preSet_of_entryP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {gl : List (ℕ × ℕ × ℕ)} (hs : SigLP G h np ps gl) {s : St} {ws : List E}
+theorem preSet_of_entryP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {gl : List (ℕ × ℕ × ℕ)} {xp : List CRun} (hs : SigLP G h np ps gl xp) {s : St} {ws : List E}
     (hP : ParAt G np s ws) (hL : LinkM s gl ws) (hpre : ∀ m ∈ G.pre, HW s m) (hpreR : ∀ r ∈ G.preR, RW s r)
-    (hpreP : ∀ q ∈ G.preP, PW s q.1 q.2) {rd : Reader} (hrd : RdW rd s.mem) :
+    (hpreP : ∀ q ∈ G.preP, PW s q.1 q.2) {rd : Reader} (hrd : RdW rd s.mem)
+    (hxp : ∀ r ∈ xp, ∀ x, r.Set (slotW ws) x → WrK s.mem x) :
     ∀ x, PreSet rd h ws x → WrK s.mem x := by
   rintro x ((⟨c, hc, rfl⟩ | ⟨r, hr, hx⟩) | (⟨p, hp, -⟩ | ⟨p, hp, a, ha, hpa⟩))
   · obtain ⟨m0, hm0, hmc⟩ := (mapM_mem hs.pre).1 c hc
@@ -109,6 +116,9 @@ theorem preSet_of_entryP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {g
         cases hrq
         exact rw_rngH hL hq (hpreR r0 hr0) x hx
       · exact rw_slotT hP hrq (hpreR r0 hr0) x hx
+    rcases List.mem_append.mp hr with hr | hr
+    swap
+    · exact hxp r hr x hx
     · obtain ⟨d, hd, rfl⟩ := addrRs_mem hr
       rw [addr_set] at hx
       subst hx
@@ -130,12 +140,13 @@ theorem preSet_of_entryP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {g
     exact pw_slotT hP hrq hrd hPW x ⟨a, ha, hpa⟩
 
 /-- **The entry facts are the heap signature's preconditions**, pointer runs included, their words read
-by a reader of the memory's written cells. -/
-theorem entry_of_preP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {gl : List (ℕ × ℕ × ℕ)} (hs : SigLP G h np ps gl) {s : St} {ws : List E}
+by a reader of the memory's written cells, the entry runs' bounds with an offset having exponents (`hO`). -/
+theorem entry_of_preP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {gl : List (ℕ × ℕ × ℕ)} {xp : List CRun} (hs : SigLP G h np ps gl xp) {s : St} {ws : List E}
     (hP : ParAt G np s ws) (hL : LinkM s gl ws) (hT : ∀ p ∈ G.term, LTF s p.1 p.2) (hX : ExpM G ps s) {W : K → Prop}
     (hW : ∀ x, W x → WrK s.mem x)
     (hpre : SigOk W h.pre h.preR ws) {rd : Reader} (hptr : PtrOk W rd h.preP h.prePR ws) (hrd : RdM rd s.mem)
-    (hE : ∀ r ∈ G.preR, ∀ q, rngH gl r = some q → ∃ y, rep ((idxC q.hi).valW (slotW ws)) = some y) :
+    (hE : ∀ r ∈ G.preR, ∀ q, rngH gl r = some q → ∃ y, rep ((idxC q.hi).valW (slotW ws)) = some y)
+    (hO : ∀ i ∈ preBs G, idxOff0 i = false → IdxTEx G np ws i) :
     (∀ m ∈ G.pre, HW s m) ∧ (∀ r ∈ G.preR, RW s r) ∧ ∀ q ∈ G.preP, PW s q.1 q.2 := by
   obtain ⟨l, hl, hle⟩ := Option.map_eq_some_iff.mp hs.preR
   refine ⟨fun m hm ↦ ?_, fun r hr ↦ ?_, fun q hq ↦ ?_⟩
@@ -164,18 +175,20 @@ theorem entry_of_preP {G : Mode.Sig} {h : HSig} {np : ℕ} {ps : List ℕ} {gl :
             exact lgOk_ds hs.hghost (lookup_memL hl'') hd0''
       have hA : (⟨⟨[(glFs gl, 1)], d'⟩, 1, .num 0, .num 1⟩ : CRun) ∈ h.preR := by
         rw [← hle]
-        exact List.mem_append_right _ (List.mem_map.mpr ⟨d', hds', rfl⟩)
+        exact List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨d', hds', rfl⟩))
       exact hW _ (hpre.2 _ hA _ (addr_set.mpr rfl))
     · rename_i hq0
       have hk := (hs.kpreR r hr).resolve_left (by simp [hq0])
-      simp only [rngKX, Bool.and_eq_true] at hk
-      exact slot_rwT hP hrq (idxKX_val hT hX hk.1) (idxKX_val hT hX hk.2) fun x hx ↦ hW x (hpre.2 q hq' x hx)
+      simp only [rngKO, Bool.and_eq_true] at hk
+      exact slot_rwT hP hrq (idxKO_ex hP hT hX hO (preBs_preR hr).1 hk.1)
+        (idxKO_ex hP hT hX hO (preBs_preR hr).2 hk.2) fun x hx ↦ hW x (hpre.2 q hq' x hx)
   · obtain ⟨p, hp, hqp⟩ := (mapM_mem hs.preP).2 q hq
     obtain ⟨hrq, hos⟩ := prT_spec hqp
     have hk := hs.kpreP q hq
-    simp only [rngKX, Bool.and_eq_true] at hk
+    simp only [rngKO, Bool.and_eq_true] at hk
     rw [← hos]
-    exact slot_pwT hP hrq hrd (idxKX_val hT hX hk.1) (idxKX_val hT hX hk.2)
+    exact slot_pwT hP hrq hrd (idxKO_ex hP hT hX hO (preBs_preP hq).1 hk.1)
+      (idxKO_ex hP hT hX hO (preBs_preP hq).2 hk.2)
       (fun x hx ↦ hW x (hpre.2 p.1 (hs.inPre p hp) x hx)) fun x ⟨a, ha, hpa⟩ ↦ hW x (hptr x (Or.inr ⟨p, hp, a, ha, hpa⟩))
 
 /-- **The entry abstraction's pointer runs**: the signature's preconditions `preP`. -/

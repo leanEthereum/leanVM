@@ -12,6 +12,10 @@ __pycache__/
 *.node
 /node/node_modules/
 .maturin/
+/python/LICENSE-APACHE
+/python/LICENSE-MIT
+/node/LICENSE
+/node/npm/*/LICENSE
 /java/.gradle/
 /java/build/
 /dotnet/**/bin/

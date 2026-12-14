@@ -4,39 +4,20 @@
 
 use super::*;
 use crate::link::pointer::Chunks;
-use crate::tables::{FillCtx, KeccakOp};
+use crate::tables::FillCtx;
 use crate::witness::{Placement, StackShape};
 use primitives::field::F64;
-use verifier::layout::{
-    GLOBAL_COLUMN_BASES, KECCAK_OUT, MEMORY_0, MEMORY_1, OP_KECCAK, SizeSource, TABLE_WIDTHS, spare_local,
-};
+use verifier::layout::{GLOBAL_COLUMN_BASES, MEMORY_0, MEMORY_2, OP_KECCAK, SizeSource, TABLE_WIDTHS, spare_local};
 
 /// The Keccak reduction's committed states `q_keccak`, `2^(SLOT_LOG + τ)` words for `2^τ` steps: the one copy of the
-/// `KECCAK` input lanes, whose columns are virtual ([`keccak_value`]).
+/// `KECCAK` input lanes, whose columns are virtual ([`keccak_column`]).
 pub use verifier::layout::QKECCAK;
 
 /// Every column, the shared ones then each table's, at [`GLOBAL_COLUMN_BASES`].
 pub const N_COLUMNS: usize = GLOBAL_COLUMN_BASES[tables::N_TABLES - 1] + TABLE_WIDTHS[tables::N_TABLES - 1];
 
-/// A KECCAK column that `q_keccak` carries. Both kinds are virtual, with no placement of their own.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum KeccakLane {
-    /// A column whose words are `q_keccak`'s slot `s`, so a claim on it is a claim on that slot: an input lane
-    /// (slot = lane), or one of the columns riding the spare slots ([`verifier::layout::qkeccak_slot`]).
-    Slot(usize),
-    /// Output lane `l`, whose claim is the Keccak reduction's claim on the permutation's output.
-    Output(usize),
-}
+pub use verifier::layout::{KeccakColumn, keccak_column};
 
-/// What `q_keccak` holds for the global column `col`, if it holds anything: a value lane of the KECCAK table, or one of
-/// its columns riding a spare slot.
-pub fn keccak_value(col: usize) -> Option<KeccakLane> {
-    if let Some(slot) = verifier::layout::qkeccak_slot(col) {
-        return Some(KeccakLane::Slot(slot));
-    }
-    let lane = col.checked_sub(GLOBAL_COLUMN_BASES[OP_KECCAK] + KECCAK_OUT)?;
-    (lane < primitives::hash::STATE_LANES).then_some(KeccakLane::Output(lane))
-}
 // `q_keccak`'s slots as the verifier counts them: the committed states', then a spare one per riding column.
 const _: () = {
     use verifier::layout::{QKECCAK_SLOTS, QKECCAK_SPARE};
@@ -45,8 +26,8 @@ const _: () = {
 
 /// The public proof structure: everything the verifier reconstructs from the program and the announced sizes.
 pub struct Layout {
-    /// Per global column, where the stack holds it; [`Placement::VIRTUAL`] for a column `q_keccak` carries or nothing
-    /// commits ([`keccak_value`]).
+    /// Per global column, where the stack holds it; `Placement::VIRTUAL` for a column `q_keccak` carries or nothing
+    /// commits ([`keccak_column`]).
     pub placements: Vec<Placement>,
     pub shape: StackShape,
     pub taus: [usize; tables::N_TABLES],
@@ -68,8 +49,8 @@ impl Layout {
     /// Where the stack holds the `2^n_vars` rows of the global column `col`: its own placement, or its slot's rows of
     /// `q_keccak` for a column riding there.
     pub fn rows_of(&self, col: usize, n_vars: usize) -> Placement {
-        match keccak_value(col) {
-            Some(KeccakLane::Slot(slot)) => self.placements[QKECCAK].rows(slot << n_vars, n_vars),
+        match keccak_column(col) {
+            Some(KeccakColumn::Slot(slot)) => self.placements[QKECCAK].rows(slot << n_vars, n_vars),
             _ => self.placements[col],
         }
     }
@@ -130,8 +111,8 @@ impl Witness {
     pub(crate) fn columns(&self) -> Vec<&[F64]> {
         let tau = self.layout.taus[OP_KECCAK];
         let mut cols: Vec<&[F64]> = (self.layout.placements.iter().enumerate())
-            .map(|(i, p)| match keccak_value(i) {
-                Some(KeccakLane::Slot(_)) => self.layout.rows_of(i, tau).view(&self.q),
+            .map(|(i, p)| match keccak_column(i) {
+                Some(KeccakColumn::Slot(_)) => self.layout.rows_of(i, tau).view(&self.q),
                 _ if p.is_virtual() => &[],
                 _ => p.view(&self.q),
             })
@@ -170,9 +151,9 @@ pub(crate) fn build(program: &Program, exec: &Execution, layout: Layout) -> Witn
     let steps = 1 << layout.taus[OP_KECCAK];
     // Every word no column covers stays zero.
     let mut q = parallel::filled(layout.shape.committed_len(), F64::ZERO);
-    // The output lanes are committed nowhere, but the link reads them.
+    // The virtual columns are committed nowhere, but the link reads them.
     let mut virt: Vec<(usize, Vec<F64>)> = (0..N_COLUMNS)
-        .filter(|&i| matches!(keccak_value(i), Some(KeccakLane::Output(_))))
+        .filter(|&i| keccak_column(i).is_some_and(KeccakColumn::is_virtual))
         .map(|i| (i, vec![F64::ZERO; steps]))
         .collect();
     let mut columns = crate::witness::split_stack(&mut q, &layout.placements);
@@ -196,22 +177,15 @@ pub(crate) fn build(program: &Program, exec: &Execution, layout: Layout) -> Witn
             let ctx = FillCtx::new(tr, &exec.mem, &gpow, &program.prog, &chunks, height, table.padding());
             table.fill(&ctx, &mut columns[base..base + width]);
         }
-        // The memory image, a word's two `K` lanes.
-        const _: () = assert!(MEMORY_0 + 1 == MEMORY_1);
-        tables::write_rows(&mut columns[MEMORY_0..=MEMORY_1], exec.mem.len(), |i| {
+        // The memory image, a word's three `K` limbs.
+        const _: () = assert!(MEMORY_0 + 2 == MEMORY_2);
+        tables::write_rows(&mut columns[MEMORY_0..=MEMORY_2], exec.mem.len(), |i| {
             exec.mem.word(i).to_limbs().map(F64)
         });
     });
 
     // The committed states of every executed `KECCAK`'s input, row `j` step `j`.
-    let keccak_reduction = crate::stage!("Build q_keccak", || {
-        let inputs = parallel::map_collect(tr.keccak.len(), |j| {
-            let r = &tr.keccak[j];
-            let k = KeccakOp::of(&program.prog[r.pc as usize]);
-            crate::keccak::state_of_cells(k.in_odd, |c| exec.mem.word(k.cell(r.fp, c) as usize))
-        });
-        crate::keccak::place(&inputs, states)
-    });
+    let keccak_reduction = crate::stage!("Build q_keccak", || crate::keccak::place(&tr.keccak_inputs, states));
     drop(columns);
     Witness {
         q,
@@ -228,35 +202,43 @@ mod tests {
     use super::*;
     use crate::cpu::fixture::{assemble, gw, looping_program, set, w};
     use crate::tables::Read;
-    use primitives::field::F128;
-    use primitives::test_rng::Rng;
+    use crate::test_rng::Rng;
+    use primitives::field::F192;
 
-    const PI: [F128; 2] = [F128::new(7, 0), F128::new(11, 0)];
+    const PI: [F192; 2] = [F192::new(7, 0, 0), F192::new(11, 0, 0)];
 
     /// Straight-line: `KECCAK`s in both layouts, writing all, one and two output cells; `DEREF` in its three modes; an
-    /// untaken `JUMP` and a taken one to the next instruction; a 128-bit `MUL` and `XOR`.
+    /// untaken `JUMP` and a taken one to the next instruction; a full-word `MUL` and `XOR`.
     fn straight_program() -> Program {
         let (a, b) = (
-            F128::new(0x0123_4567_89ab_cdef, 0xfedc_ba98_7654_3210),
-            F128::new(5, 0x0bad_f00d),
+            F192::new(0x0123_4567_89ab_cdef, 0xfedc_ba98_7654_3210, 0),
+            F192::new(5, 0x0bad_f00d, 0),
         );
-        let keccak = |m: [u32; 4], tail, b8, cap, out, in_odd, out_odd, out_cells| Op::Keccak {
+        // Its value slots the capacity's zero cells; writing all, two or one output cells.
+        let keccak = |m: [u32; 4], tail, b8, cap, out, in_odd, out_odd, (out_two, out_all)| Op::Keccak {
             m,
             tail,
             b8,
             cap,
             out,
-            in_odd,
-            out_odd,
-            out_cells,
+            x: [9, 11],
+            flags: isa::KeccakFlags {
+                in_odd,
+                out_odd,
+                out_two,
+                out_all,
+                ..Default::default()
+            },
         };
+        const ALL: (bool, bool) = (false, true);
+        const TWO: (bool, bool) = (true, false);
         let mut prog = vec![set(2, a), set(3, b)];
-        prog.extend((4..9).map(|c| set(c, F128::new(c.into(), 0x77))));
-        prog.extend((9..13).map(|c| set(c, F128::ZERO)));
+        prog.extend((4..9).map(|c| set(c, F192::new(c.into(), 0x77, 0))));
+        prog.extend((9..13).map(|c| set(c, F192::ZERO)));
         prog.extend([
-            keccak([2, 3, 2, 3], 4, 8, 9, 16, false, true, OutCells::All),
-            keccak([16, 17, 18, 19], 20, 24, 25, 32, true, false, OutCells::All),
-            keccak([3, 2, 33, 2], 4, 8, 9, 60, false, false, OutCells::Two),
+            keccak([2, 3, 2, 3], 4, 8, 9, 16, false, true, ALL),
+            keccak([16, 17, 18, 19], 20, 24, 25, 32, true, false, ALL),
+            keccak([3, 2, 33, 2], 4, 8, 9, 60, false, false, TWO),
             set(46, gw(48)),
             set(47, w(5)),
         ]);
@@ -272,10 +254,10 @@ mod tests {
                 }),
         );
         prog.extend([
-            set(52, F128::ZERO),
+            set(52, F192::ZERO),
             set(53, gw(5)),
             Op::Jump { oc: 52, od: 53, of: 53 },
-            set(54, F128::ONE),
+            set(54, F192::ONE),
             set(55, gw(25)),
         ]);
         prog.push(Op::Jump { oc: 54, od: 55, of: 54 });
@@ -308,7 +290,7 @@ mod tests {
         let columns = w.columns();
         let (stacked, n_bc) = (program.stacked_bytecode(), program.prog.len());
         let slot = |s: usize, i: usize| w_of(stacked[s * n_bc + i]);
-        let mut states: Vec<Option<[F128; 4]>> = vec![None; exec.cycles];
+        let mut states: Vec<Option<[F192; 4]>> = vec![None; exec.cycles];
         let coefs = Rng::new(3).ext_vec(4);
         for (t, table) in tables::tables().into_iter().enumerate() {
             let links = table.links();
@@ -320,7 +302,7 @@ mod tests {
                     assert_eq!(row, padding, "table {t} row {u} is padding");
                     continue;
                 }
-                let e: Vec<F128> = row.iter().map(|&v| F128::from(v)).collect();
+                let e: Vec<F192> = row.iter().map(|&v| F192::from(v)).collect();
                 let index = |c: usize| chunks.decode(row[c].0).expect("a one-hot word");
                 let state = &links.state;
                 let next = state.next.each_ref().map(|f| f.evaluate(&e));
@@ -333,7 +315,7 @@ mod tests {
                 assert_eq!(e[bc.pc], gw(i));
                 assert_eq!(slot(3, i), gw(bc.opcode), "the opcode slot");
                 for (slots, form) in &bc.operands {
-                    assert_eq!(slots.iter().map(|&s| slot(s, i)).sum::<F128>(), form.evaluate(&e));
+                    assert_eq!(slots.iter().map(|&s| slot(s, i)).sum::<F192>(), form.evaluate(&e));
                 }
 
                 for access in &links.memory {
@@ -354,15 +336,15 @@ mod tests {
                         Read::Frame { slot: s, scale } => scale * e[state.fp] * slot(s, i),
                         Read::Pc { slot: s, scale } => scale * e[state.pc] * slot(s, i),
                     });
-                    let word = access.value.evaluate(&e) + reads.sum::<F128>();
+                    let word = access.value.evaluate(&e) + reads.sum::<F192>();
                     assert_eq!(word, exec.mem.word(cell), "table {t} row {u} cell {cell}");
                 }
                 let identities = table.constraint(&coefs[..table.n_constraints()]);
-                assert_eq!(identities.evaluate(&e), F128::ZERO);
+                assert_eq!(identities.evaluate(&e), F192::ZERO);
             }
         }
-        let states: Vec<[F128; 4]> = states.into_iter().map(|s| s.expect("every cycle has a row")).collect();
-        assert_eq!(states[0][..2], [F128::ONE, F128::ONE]);
+        let states: Vec<[F192; 4]> = states.into_iter().map(|s| s.expect("every cycle has a row")).collect();
+        assert_eq!(states[0][..2], [F192::ONE, F192::ONE]);
         for pair in states.windows(2) {
             assert_eq!(
                 pair[0][2..],
@@ -372,13 +354,13 @@ mod tests {
         }
         assert_eq!(
             states[exec.cycles - 1][2..],
-            [gw(n_bc - 1), F128::ONE],
+            [gw(n_bc - 1), F192::ONE],
             "the final state"
         );
     }
 
-    fn w_of(word: u64) -> F128 {
-        F128::new(word, 0)
+    fn w_of(word: u64) -> F192 {
+        F192::new(word, 0, 0)
     }
 
     /// [`check_rows`] on both fixtures; and every column's view is the stack where its placement (or its slot's rows of
@@ -395,9 +377,9 @@ mod tests {
             check_rows(&program, &exec, &w);
             let layout = &w.layout;
             for (c, column) in w.columns().into_iter().enumerate() {
-                let placement = match keccak_value(c) {
-                    Some(KeccakLane::Output(_)) => continue,
-                    Some(KeccakLane::Slot(_)) => layout.rows_of(c, column.len().ilog2() as usize),
+                let placement = match keccak_column(c) {
+                    Some(KeccakColumn::Virtual) => continue,
+                    Some(KeccakColumn::Slot(_)) => layout.rows_of(c, column.len().ilog2() as usize),
                     None => layout.placements[c],
                 };
                 assert_eq!(column, &w.q[placement.offset..][..1 << placement.n_vars], "column {c}");
@@ -411,14 +393,9 @@ mod tests {
         let program = straight_program();
         let (exec, w) = witness(&program);
         let steps = 1 << w.layout.taus[OP_KECCAK];
-        let inputs: Vec<_> = (exec.trace.keccak.iter())
-            .map(|r| {
-                let k = KeccakOp::of(&program.prog[r.pc as usize]);
-                crate::keccak::state_of_cells(k.in_odd, |c| exec.mem.word(k.cell(r.fp, c) as usize))
-            })
-            .collect();
+        let inputs = &exec.trace.keccak_inputs;
         let mut states = vec![F64::ZERO; crate::keccak::SLOTS * steps];
-        crate::keccak::place(&inputs, &mut states);
+        crate::keccak::place(inputs, &mut states);
         let q_keccak = w.layout.placements[QKECCAK].view(&w.q);
         assert_eq!(q_keccak.len(), steps << crate::keccak::SLOT_LOG);
         assert_eq!(q_keccak[..states.len()], states);
@@ -444,9 +421,9 @@ mod tests {
             assert_eq!(ours.taus.to_vec(), theirs.table_log_heights);
             assert_eq!(theirs.placements.len(), N_COLUMNS);
             for (c, their) in theirs.placements.iter().enumerate() {
-                let mine = match keccak_value(c) {
-                    Some(KeccakLane::Output(_)) => None,
-                    Some(KeccakLane::Slot(_)) => Some(ours.rows_of(c, ours.taus[OP_KECCAK])),
+                let mine = match keccak_column(c) {
+                    Some(KeccakColumn::Virtual) => None,
+                    Some(KeccakColumn::Slot(_)) => Some(ours.rows_of(c, ours.taus[OP_KECCAK])),
                     None => Some(ours.placements[c]),
                 };
                 let their = their.map(|p| Placement {

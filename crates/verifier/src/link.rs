@@ -13,15 +13,18 @@
 //! its lowest chunk (see [`Functionals`]). The prover's side is `lean_vm_core::link`; the specification is `doc/leanvm`
 //! §sec:link.
 
-use crate::field::{E, ONE, ZERO};
+use crate::field::E;
 use crate::layout::{
     Access, BYTECODE_SLOT_BITS, GLOBAL_COLUMN_BASES, K_BITS, Layout, N_TABLES, OP_DEREF, OPCODE_SLOT, Read, Table, Y,
-    gpow,
+    Y2, gpow,
 };
 use crate::multilinear::{eq_eval, eq_kernel, index_mle, log2_ceil, padding_weight};
 use crate::ring_switch::{RingClaim, RingPiece};
-use crate::transcript::{Transcript, grinding_bits, sumcheck};
+use crate::transcript::{Transcript, sumcheck};
 use crate::{VerifierError, require};
+
+const ONE: E = E::ONE;
+const ZERO: E = E::ZERO;
 
 /// The widest pointer one word holds.
 pub const MAX_WIDTH: usize = 24;
@@ -125,12 +128,10 @@ impl Functionals {
         self.tables
             .iter()
             .map(|(i, table)| {
-                E::sum(
-                    table
-                        .iter()
-                        .zip(&slices[chunks.word_shifts[*i]..])
-                        .map(|(&e, &s)| e * s),
-                )
+                sum(table
+                    .iter()
+                    .zip(&slices[chunks.word_shifts[*i]..])
+                    .map(|(&e, &s)| e * s))
             })
             .collect()
     }
@@ -140,14 +141,18 @@ impl Functionals {
     pub fn summand(&self, coef: E, shifts: &[E], values: &[E], certs: &[E]) -> E {
         let d = self.d;
         let rest = product(values[1..d].iter().copied());
-        let low = coef * values[0] + E::sum(shifts.iter().zip(&values[2 * d..]).map(|(&c, &v)| c * v));
-        let cert = E::sum((0..d).map(|i| certs[i] * (values[i] * values[d + i] + self.mirrors[i])));
+        let low = coef * values[0] + sum(shifts.iter().zip(&values[2 * d..]).map(|(&c, &v)| c * v));
+        let cert = sum((0..d).map(|i| certs[i] * (values[i] * values[d + i] + self.mirrors[i])));
         low * rest + cert
     }
 }
 
 fn product(values: impl IntoIterator<Item = E>) -> E {
-    values.into_iter().fold(ONE, |acc, value| acc * value)
+    values.into_iter().product()
+}
+
+fn sum(values: impl IntoIterator<Item = E>) -> E {
+    values.into_iter().sum()
 }
 
 /// `LT_n(point)`, the multilinear extension of `[j < n]`, for `n ≤ 2^len(point)`.
@@ -277,7 +282,7 @@ pub type TableValues = (Vec<E>, Vec<(usize, E)>);
 /// What the link leaves on the commitment, and where it read the program.
 pub struct LinkEnd {
     /// The memory term at `r`, the word table there: the memory's low point, each limb's scale, and the value.
-    pub memory: (Vec<E>, [E; 2], E),
+    pub memory: (Vec<E>, [E; 3], E),
     /// Per table, its row point and its non-pointer columns' values there, as local column and value.
     pub columns: Vec<TableValues>,
     /// The pointer columns' 64 bit-slices, one piece per pointer column.
@@ -287,6 +292,40 @@ pub struct LinkEnd {
     /// The stream positions of the index side's value at `r` (the memory term) and of the bit-slices.
     pub values_at_r: std::ops::Range<usize>,
     pub bit_slices: std::ops::Range<usize>,
+    /// The terminal check's program terms, for a checked walk: [`ProgramCheck::check`].
+    pub program: Option<ProgramCheck>,
+}
+
+/// The link's terminal check, but for the program's terms, which are one pass over the program: the walk runs it last,
+/// so that a proof failing anywhere else costs no such pass.
+pub struct ProgramCheck {
+    point: Vec<E>,
+    weights: SlotWeights,
+    /// The claim less the summand at the row point with the program's terms zero, and what the summand takes per
+    /// unit of `X_ω`'s and `P_fp`'s program parts.
+    residual: E,
+    on_program: E,
+    on_frame: E,
+}
+
+impl ProgramCheck {
+    /// The terminal check, its program terms taken from the program split at the index point.
+    pub fn check(&self, bytecode: &crate::Bytecode, tables: &[Table]) -> Result<(), VerifierError> {
+        let split = bytecode.split(&self.point, &pc_slots(tables))?;
+        let (mut program, mut frame_program) = (ZERO, ZERO);
+        let weights = &self.weights;
+        for t in 0..N_TABLES {
+            program += weights.omega[t][OPCODE_SLOT] * gpow(t as u64) * split.count[t];
+            for s in OPCODE_SLOT + 1..1 << BYTECODE_SLOT_BITS {
+                program += weights.omega[t][s] * split.slots[t][s] + weights.pc[t][s] * split.pc[t][s];
+                frame_program += weights.frame[t][s] * split.slots[t][s];
+            }
+        }
+        require(
+            self.residual == self.on_program * program + self.on_frame * frame_program,
+            VerifierError::LinkTerminal,
+        )
+    }
 }
 
 /// The pointer width every execution of these sizes takes: the cycle count's bits, the memory's and the program's.
@@ -295,19 +334,15 @@ pub fn pointer_width(log_memory: usize, log_bytecode: usize, cycles: u64) -> usi
     t.max(log_memory).max(log_bytecode).max(1)
 }
 
-/// The grind before the link's challenges: their error is a degree-`n_rows + 3 + BYTECODE_SLOT_BITS` polynomial in them on the
-/// row side (`n_rows` the tallest table's row variables), and the `width + 1` of the index side.
-pub fn link_grind_bits(n_rows: usize, width: usize) -> u32 {
-    grinding_bits((n_rows + 3 + BYTECODE_SLOT_BITS).max(width + 1) as u128)
-}
-
-/// How many challenges the link draws eight to a permutation, after `θ_0`: `θ`'s rest, `γ`, `μ`, `α`, `η` and `ε`,
-/// then `τ` over the tallest table's `n_rows` row variables, `ζ` over the pointer width and `ν` over its chunks.
+/// How many challenges the link draws in one packed draw ([`Transcript::samples_packed`]): `θ`, `γ`, `μ`, `α`, `η` and
+/// `ε`, the ones whose count is fixed first, then `τ` over the tallest table's `n_rows` row variables, `ζ` over the
+/// pointer width and `ν` over its chunks. Their error is a degree-`n_rows + 2 + BYTECODE_SLOT_BITS` polynomial in them
+/// on the row side and `width + 1` on the index side, far below `2^64`, so no grind precedes them.
 pub fn packed_challenges(tables: &[Table], n_rows: usize, width: usize) -> usize {
     let n_accesses: usize = tables.iter().map(|t| t.links.memory.len()).sum();
     let n_pointers: usize = tables.iter().map(|t| t.links.pointers().len()).sum();
     let d = Chunks::new(width).map_or(0, |c| c.d());
-    (N_TABLES - 1) + 5 + n_accesses + BYTECODE_SLOT_BITS + 2 + n_pointers + n_rows + width + d
+    N_TABLES + 5 + n_accesses + BYTECODE_SLOT_BITS + 2 + n_pointers + n_rows + width + d
 }
 
 /// Verify the links of the execution `layout` announces, from right after the commitment: the index side, the row side
@@ -326,23 +361,16 @@ pub fn verify_link(layout: &Layout, transcript: &mut Transcript) -> Result<LinkE
     let n_pointers: usize = pointers.iter().map(Vec::len).sum();
     let max_shift = tables.iter().map(|t| t.links.max_shift()).max().unwrap_or(0);
 
-    // The challenges, after the grind their error asks for.
+    // The challenges, the ones whose count is fixed first.
     let n_rows = heights.iter().copied().max().unwrap_or(0);
-    transcript.grind_check(link_grind_bits(n_rows, width))?;
-    // The grind's permutation draws `θ_0`; the rest come eight to a permutation, the ones whose count is fixed
-    // first.
-    let mut theta = vec![transcript.sample()];
     let mut drawn = transcript
         .samples_packed(packed_challenges(tables, n_rows, width))
         .into_iter();
     let mut take = |n: usize| -> Vec<E> { drawn.by_ref().take(n).collect() };
-    theta.extend(take(N_TABLES - 1));
+    let theta = take(N_TABLES);
     let gamma_state = take(2);
-    // On the address, the word and the presence coordinate; a word `lo + y·hi` takes `γ_word·y` on its high limb.
-    let gamma_mem = {
-        let g = take(3);
-        [g[0], g[1], g[1] * Y, g[2]]
-    };
+    // On the address, the word and the presence coordinate.
+    let gamma_mem: [E; 3] = take(3).try_into().unwrap();
     let mu: Vec<Vec<E>> = tables.iter().map(|t| take(t.links.memory.len())).collect();
     let alpha = take(BYTECODE_SLOT_BITS);
     let [eta_mem, eta_bc]: [E; 2] = take(2).try_into().unwrap();
@@ -361,30 +389,19 @@ pub fn verify_link(layout: &Layout, transcript: &mut Transcript) -> Result<LinkE
     // The index side, then the memory term at `r` and the fresh coefficients.
     let claim = eq_at(&zeta, 0) * s_init + eq_at(&zeta, cycles) * s_fin;
     let (r, claim) = sumcheck(transcript, claim, 3, &vec![None; width])?;
-    let values_start = transcript.stream_offset();
+    let values_start = transcript.scalars_read();
     let m1 = transcript.next_scalar()?;
-    let values_at_r = values_start..transcript.stream_offset();
+    let values_at_r = values_start..transcript.scalars_read();
     let [cert, jump @ ..]: [E; 5] = transcript.samples_packed(5).try_into().unwrap();
     let below = |k: usize| product(r[k.min(width)..].iter().map(|&x| ONE + x));
-    let y_mem = gamma_mem[0] * index_mle(&r) + gamma_mem[3] * below(layout.log_memory) + gamma_mem[1] * m1;
+    let y_mem = gamma_mem[0] * index_mle(&r) + gamma_mem[2] * below(layout.log_memory) + gamma_mem[1] * m1;
     let bytecode_point = r[..layout.log_bytecode].to_vec();
-    // The program side's targets at `r`: `X_ω` on the rows' weight, `P_fp` on `ω·fp`. Both weigh an instruction's
-    // slots by its opcode.
+    // The program side's targets at `r`: `X_ω = x_bc + below_bc·program` on the rows' weight, `P_fp = below_bc·
+    // frame_program` on `ω·fp`, where `program` and `frame_program` weigh an instruction's slots by its opcode
+    // (`ProgramCheck`).
     let weights = slot_weights(tables, &slot, [gamma_mem[0], gamma_mem[1]], &mu, eta_mem, eta_bc);
-    let (mut program, mut frame_program) = (ZERO, ZERO);
-    if transcript.checked() {
-        let split = layout.bytecode.split(&r[..layout.log_bytecode], &pc_slots(tables))?;
-        for t in 0..N_TABLES {
-            program += weights.omega[t][OPCODE_SLOT] * gpow(t as u64) * split.count[t];
-            for s in OPCODE_SLOT + 1..1 << BYTECODE_SLOT_BITS {
-                program += weights.omega[t][s] * split.slots[t][s] + weights.pc[t][s] * split.pc[t][s];
-                frame_program += weights.frame[t][s] * split.slots[t][s];
-            }
-        }
-    }
     let below_bc = below(layout.log_bytecode);
-    let x_bc = eta_bc * slot[1] * index_mle(&r) + below_bc * (eta_bc * slot[2] + program);
-    let p_fp = below_bc * frame_program;
+    let x_bc = eta_bc * slot[1] * index_mle(&r) + below_bc * eta_bc * slot[2];
     let eq0_r = below(0);
     // The state identity's weights at `r`: on `A` and on `B`.
     let (eq_zeta_r, shift_zeta_r) = (eq_eval(&zeta, &r), shift_eq(&zeta, &r));
@@ -396,17 +413,19 @@ pub fn verify_link(layout: &Layout, transcript: &mut Transcript) -> Result<LinkE
     let (q_point, claim) = sumcheck(transcript, claim, column_count, &vec![None; q_vars])?;
     let eq_q = eq_kernel(&q_point);
 
-    // The values at the row point, then the pointer words' bit-slices, one message read eight scalars a permutation.
+    // The values at the row point, then the pointer words' bit-slices, one message.
     let n_values: usize = (tables.iter().enumerate())
         .map(|(t, table)| (0..table.width()).filter(|c| !pointers[t].contains(c)).count())
         .sum();
-    let values_start = transcript.stream_offset();
-    let message = transcript.next_scalars_packed(n_values + K_BITS)?;
+    let values_start = transcript.scalars_read();
+    let message = transcript.next_scalars(n_values + K_BITS)?;
     let (mut sent_values, slices) = (message[..n_values].iter().copied(), message[n_values..].to_vec());
     let slices_start = values_start + n_values;
     // What the values make of the summand at the row point.
     let mut columns = Vec::with_capacity(N_TABLES);
     let (mut coef, mut shifts, mut cert_weight, mut base) = (ZERO, vec![ZERO; max_shift], ZERO, ZERO);
+    // The bytecode pointers' weights `Σ e·ω` and `Σ e·ω·fp`, which `X_ω`'s and `P_fp`'s program parts take.
+    let (mut bc_omega, mut bc_frame) = (ZERO, ZERO);
     let mut pieces = Vec::with_capacity(n_pointers);
     let mut q = 0;
     for (t, table) in tables.iter().enumerate() {
@@ -428,18 +447,17 @@ pub fn verify_link(layout: &Layout, transcript: &mut Transcript) -> Result<LinkE
         // The base terms: the payload under ω, and JUMP's identities on every row.
         // An access's committed part: its reads are the pointers' coefficients.
         let access_value = |a: &Access| {
-            gamma_mem[0] * a.address.evaluate(&values) + gamma_mem[3] + gamma_mem[1] * a.value.evaluate(&values)
+            gamma_mem[0] * a.address.evaluate(&values) + gamma_mem[2] + gamma_mem[1] * a.value.evaluate(&values)
         };
         let bc = links.bytecode_link();
         let r_bc = slot[1] * values[bc.pc]
             + slot[2]
             + slot[OPCODE_SLOT] * gpow(bc.opcode as u64)
-            + E::sum(
-                bc.operands
-                    .iter()
-                    .map(|(slots, f)| slot[slots[0]] * f.evaluate(&values)),
-            );
-        let memory = E::sum(links.memory.iter().zip(&mu[t]).map(|(a, &m)| {
+            + sum(bc
+                .operands
+                .iter()
+                .map(|(slots, f)| slot[slots[0]] * f.evaluate(&values)));
+        let memory = sum(links.memory.iter().zip(&mu[t]).map(|(a, &m)| {
             let gate = a.gate.map_or(ONE, |g| values[g]);
             m * gate * access_value(a)
         }));
@@ -450,7 +468,7 @@ pub fn verify_link(layout: &Layout, transcript: &mut Transcript) -> Result<LinkE
         if table.n_constraints() > 0 {
             let identities = (table.constraints)(&values);
             let eq_tau = eq_eval(&tau[..heights[t]], &point);
-            table_base += eq_tau * E::sum(jump.iter().zip(identities).map(|(&c, i)| c * i));
+            table_base += eq_tau * sum(jump.iter().zip(identities).map(|(&c, i)| c * i));
         }
         base += corner * table_base;
 
@@ -459,7 +477,11 @@ pub fn verify_link(layout: &Layout, transcript: &mut Transcript) -> Result<LinkE
             let e = eq_q[q] * corner;
             match k {
                 0 => coef += e * act * (eq_zeta_r * s_hat + shift_zeta_r * s_next),
-                1 => coef += e * omega * (x_bc + values[state.fp] * p_fp),
+                1 => {
+                    coef += e * omega * x_bc;
+                    bc_omega += e * omega;
+                    bc_frame += e * omega * values[state.fp];
+                }
                 _ => {
                     // The word reads at this pointer weigh `word(r)`, the memory term.
                     for (access, &m) in links.memory.iter().zip(&mu[t]) {
@@ -493,23 +515,36 @@ pub fn verify_link(layout: &Layout, transcript: &mut Transcript) -> Result<LinkE
         }
         columns.push((point, sent));
     }
-    let bit_slices = slices_start..transcript.stream_offset();
-    if transcript.checked() {
+    let bit_slices = slices_start..transcript.scalars_read();
+    let program = transcript.checked().then(|| {
         let functionals = Functionals::new(&chunks, &r, max_shift);
         let values = functionals.values(&chunks, &slices);
         let eq0_q = product(q_point.iter().map(|&x| ONE + x));
         let certs: Vec<E> = nu.iter().map(|&n| cert * cert_weight * n).collect();
         let last = functionals.summand(coef, &shifts, &values, &certs) + eq0_q * base;
-        require(last == claim, VerifierError::LinkTerminal)?;
-    }
+        // The summand is affine in the bytecode pointers' coefficient, with slope `D_0·Π_{i ≥ 1} D_i`.
+        let slope = functionals.summand(ONE, &vec![ZERO; max_shift], &values, &vec![ZERO; d]);
+        ProgramCheck {
+            point: bytecode_point.clone(),
+            weights,
+            residual: claim + last,
+            on_program: slope * bc_omega * below_bc,
+            on_frame: slope * bc_frame * below_bc,
+        }
+    });
     let below_mem = below(layout.log_memory);
     Ok(LinkEnd {
-        memory: (r[..layout.log_memory].to_vec(), [below_mem, Y * below_mem], m1),
+        memory: (
+            r[..layout.log_memory].to_vec(),
+            [below_mem, Y * below_mem, Y2 * below_mem],
+            m1,
+        ),
         columns,
         ring: RingClaim { pieces, slices },
         bytecode_point,
         values_at_r,
         bit_slices,
+        program,
     })
 }
 
@@ -551,12 +586,12 @@ mod tests {
     fn shift_eq_is_the_shifted_eq_summed_out() {
         let point = |seed: u64, n: usize| {
             (0..n)
-                .map(|h| E::new(seed * 31 + h as u64 * 7 + 3, seed ^ h as u64))
+                .map(|h| E::new(seed * 31 + h as u64 * 7 + 3, seed ^ h as u64, seed + h as u64))
                 .collect::<Vec<E>>()
         };
         for n in 0..6 {
             let (zeta, r) = (point(1, n), point(2, n));
-            let sum = E::sum((0..(1u64 << n) - 1).map(|j| eq_at(&r, j) * eq_at(&zeta, j + 1)));
+            let sum = sum((0..(1u64 << n) - 1).map(|j| eq_at(&r, j) * eq_at(&zeta, j + 1)));
             assert_eq!(shift_eq(&zeta, &r), sum, "n = {n}");
         }
     }

@@ -7,7 +7,6 @@
 
 module
 
-public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 
 /-!

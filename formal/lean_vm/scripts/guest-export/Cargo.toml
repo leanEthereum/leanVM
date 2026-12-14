@@ -6,8 +6,8 @@
 # exporters read the guest's private pieces (`placeholder_map`, `statement_digest`, the batching,
 # the hint streams) exactly as the in-tree tests did.
 #
-# leanVM is this repository (`../../../..`), as for `rust-verifier-cli`; `Cargo.lock` is its. The
-# data is generated from this tree.
+# leanVM is this repository (`../../../..`), as for the workspace's other crates. The data is generated from
+# this tree.
 [package]
 name = "leanvm-guest-export"
 version = "0.0.0"
@@ -15,13 +15,10 @@ edition = "2024"
 publish = false
 build = "build.rs"
 
-# Its own workspace, not a member of leanVM's; leanVM's crates still inherit that one's settings.
 # The overlay's sources (`build.rs` copies `aggregation` into `OUT_DIR`) use these, which
 # cargo-machete, reading this crate's own sources, cannot see.
 [package.metadata.cargo-machete]
 ignored = ["claims", "fiat_shamir_prover", "isa", "keccak256", "parallel", "pcs", "primitives", "tracing"]
-
-[workspace]
 
 [lib]
 path = "src/lib.rs"
@@ -53,6 +50,3 @@ default = ["signers-cache"]
 # aggregation's feature: the cached benchmark signers, for the guest-diff cases.
 signers-cache = []
 
-[profile.release]
-lto = "thin"
-codegen-units = 1

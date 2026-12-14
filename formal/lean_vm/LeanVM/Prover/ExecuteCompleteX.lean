@@ -2,11 +2,13 @@ module
 
 public import LeanVM.Prover.ExecuteComplete
 public import Statement.LeanVm
+import LeanVM.Prover.ExecuteSound
+import Mathlib.Tactic.NormNum
 
 /-!
 # The executor's execution commits no more than the reference
 
-`execute_completeX`: under `execute_complete`'s hypotheses, and an invariant that keeps the cells
+`execute_completeX`: under `execute_complete_inv`'s hypotheses, its invariant keeping the cells
 the executor touches below `2^κ`, the executor's execution is valid, runs the reference's
 instructions, has a memory of at most `2^κ` words, and so commits no more cells than the reference
 (`committedSize_mono`).
@@ -42,7 +44,7 @@ theorem committedSize_mono {prog : LeanIsaProgram} {e e' : Execution prog}
   exact columnKappas_getD_mono _ hκ _
 
 /-- **The executor is complete, within the reference's committed size**: under
-`execute_complete`'s hypotheses, and an invariant keeping `used` within `2^κ`, the executor returns
+`execute_complete_inv`'s hypotheses, its invariant keeping `used` within `2^κ`, the executor returns
 a valid execution of the reference's steps and instruction counts, its memory the reference's
 wherever it is not zero, of at most `2^κ` words, committing no more cells than the reference. -/
 theorem execute_completeX {prog : LeanIsaProgram} {input : PublicInput} {adv : Advice} {κ n : ℕ}

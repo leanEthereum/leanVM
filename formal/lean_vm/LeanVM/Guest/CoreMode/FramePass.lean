@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.CoreMode.FrameOp
 public import LeanVM.Guest.Mode.Hints
+public import LeanVM.Guest.CoreMode.FrameSem
 
 /-!
 # The frame walk's pass, offset by offset
@@ -11,7 +11,8 @@ The pass reads a function's hints through a cursor (`advC`, `hintsC`); with the 
 every entry from the offset's pc on (`CurOk`). What the walk knows at offset `i`: the live path and
 pending groups before it (`preF`, the pass over the code's first `i` instructions), and a state of
 the executor is at the offset when the live path holds there or a pending group into the offset
-does (`AtF`). `atF_zero`: the entry. `atF_step`: at an offset the walk accepts, the joined path holds
+does (`AtF`). The walk knows a cell written at an offset when its state there, cut and joined (`retSt`), has
+it (`KnownW`). `atF_zero`: the entry. `atF_step`: at an offset the walk accepts, the joined path holds
 and its step (`offF`) goes through; what falls through holds at the next offset, and a group it adds
 into a later offset `j` holds at `j` (`covF_forward`).
 -/
@@ -49,30 +50,13 @@ noncomputable def frameRunH (Fn : FFun) : List OffsetInstruction → ℕ → Opt
 def CurOk (d : List (ℕ × List Hint)) (P : ℕ) (c : List (ℕ × List Hint)) : Prop :=
   Mode.pcsIncr c = true ∧ (∀ x ∈ c, x ∈ d) ∧ ∀ x ∈ d, P ≤ x.1 → x ∈ c
 
-theorem pcsIncr_cons_lt {a : ℕ × List Hint} {l : List (ℕ × List Hint)}
-    (h : Mode.pcsIncr (a :: l) = true) : ∀ x ∈ l, a.1 < x.1 := by
-  induction l generalizing a with
-  | nil => intro x hx; cases hx
-  | cons b l ih =>
-    simp only [Mode.pcsIncr, Bool.and_eq_true, decide_eq_true_eq] at h
-    intro x hx
-    rcases List.mem_cons.mp hx with rfl | hx
-    · exact h.1
-    · exact lt_trans h.1 (ih h.2 x hx)
-
-theorem pcsIncr_tail' {a : ℕ × List Hint} {l : List (ℕ × List Hint)} (h : Mode.pcsIncr (a :: l) = true) :
-    Mode.pcsIncr l = true := by
-  cases l with
-  | nil => rfl
-  | cons b l => simp only [Mode.pcsIncr, Bool.and_eq_true] at h; exact h.2
-
 theorem pcsIncr_dropWhile {p : ℕ × List Hint → Bool} :
     ∀ {l : List (ℕ × List Hint)}, Mode.pcsIncr l = true → Mode.pcsIncr (l.dropWhile p) = true
   | [], _ => rfl
   | a :: l, h => by
     rw [List.dropWhile_cons]
     split_ifs
-    · exact pcsIncr_dropWhile (pcsIncr_tail' h)
+    · exact pcsIncr_dropWhile (Mode.pcsIncr_tail h)
     · exact h
 
 theorem mem_dropWhile_of {p : ℕ × List Hint → Bool} {x : ℕ × List Hint} (hx : p x = false) :
@@ -95,10 +79,10 @@ theorem hintsAt_of_mem {d : List (ℕ × List Hint)} (hd : Mode.pcsIncr d = true
     rw [List.find?_cons]
     rcases List.mem_cons.mp hm with rfl | hm
     · simp
-    · have hlt := pcsIncr_cons_lt hd _ hm
+    · have hlt := Mode.pcsIncr_lt hd _ hm
       have hne : (a.1 == P) = false := by simp only [beq_eq_false_iff_ne]; simp at hlt; omega
       rw [hne]
-      exact ih (pcsIncr_tail' hd) hm
+      exact ih (Mode.pcsIncr_tail hd) hm
 
 theorem hintsAt_of_not {d : List (ℕ × List Hint)} {P : ℕ} (h : ∀ x ∈ d, x.1 ≠ P) :
     Mode.hintsAt d P = [] := by
@@ -129,7 +113,7 @@ theorem hintsC_advC {d c : List (ℕ × List Hint)} (hd : Mode.pcsIncr d = true)
         rw [e] at hm hinc
         rcases List.mem_cons.mp hm with rfl | hm
         · exact hp hx1
-        · have := pcsIncr_cons_lt hinc x hm; simp at this; omega]
+        · have := Mode.pcsIncr_lt hinc x hm; simp at this; omega]
 
 theorem curOk_adv {d c : List (ℕ × List Hint)} {P : ℕ} (h : CurOk d P c) :
     CurOk d (P + 1) (advC c P) := by
@@ -141,11 +125,11 @@ theorem optFSeq_eq {β : Type} (o : Option FSt) (k : Option FSt → β) : optFSe
   cases o with
   | none => rfl
   | some A => obtain ⟨st, w, nz, hq, hs, cp, one⟩ := A; simp only [optFSeq, FSt.force,
-      Exec.St.seq_eq, Exec.Trie.seq_eq]
+      Exec.St.seq_eq, Exec.natSeq_eq, Exec.Trie.seq_eq]
 
 theorem FSt.force_eq {β : Type} (A : FSt) (k : FSt → β) : A.force k = k A := by
   obtain ⟨st, w, nz, hq, hs, cp, one⟩ := A
-  simp only [FSt.force, Exec.St.seq_eq, Exec.Trie.seq_eq]
+  simp only [FSt.force, Exec.St.seq_eq, Exec.natSeq_eq, Exec.Trie.seq_eq]
 
 /-- **The pass reads the hints by pc** through its cursor. -/
 theorem frameRun_eq {Fn : FFun} (hd : Mode.pcsIncr Fn.hints = true) :
@@ -496,15 +480,23 @@ def AtF (Fn : FFun) (code : List OffsetInstruction) (i : ℕ) (s : Prover.Exec.S
 variable {img}
 
 /-- The walk's pass from its entry state: `frameOk`'s, with the hints by pc. -/
-def FrameAcc (Fn : FFun) (code : List OffsetInstruction) : Prop :=
+def FramePassOk (Fn : FFun) (code : List OffsetInstruction) : Prop :=
   frameRunH Fn code 0 (some (entryF Fn)) [] = some (none, [])
+
+/-- **The frame walk accepts a function's code**: it reads the oracle, and its pass goes through. -/
+structure FrameAcc (Fn : FFun) (code : List OffsetInstruction) : Prop where
+  oracle : OracleOk Fn
+  pass : FramePassOk Fn code
+
+theorem oracleOk_of {Fn : FFun} (h : oracleChk Fn = true) : OracleOk Fn := fun i hi ↦
+  List.all_eq_true.mp h i (Bits.has_ofNats hi)
 
 theorem frameAcc_of {Fn : FFun} {code : List OffsetInstruction} (hd : Mode.pcsIncr Fn.hints = true)
     (h : frameOk Fn code = true) : envOk Fn = true ∧ armsOk Fn = true ∧ FrameAcc Fn code := by
   unfold frameOk at h
   simp only [Bool.and_eq_true] at h
-  refine ⟨h.1.1, h.1.2, ?_⟩
-  unfold FrameAcc
+  refine ⟨h.1.1.2, h.1.2, oracleOk_of h.1.1.1, ?_⟩
+  unfold FramePassOk
   rw [← frameRun_eq hd code 0 Fn.hints _ _ ⟨hd, fun _ hx ↦ hx, fun _ hx _ ↦ hx⟩]
   split at h
   · rename_i e; exact e
@@ -518,7 +510,7 @@ theorem preF_succ {Fn : FFun} {code : List OffsetInstruction} {i : ℕ} (hi : i 
 
 theorem preF_isSome {Fn : FFun} {code : List OffsetInstruction} (hw : FrameAcc Fn code) (i : ℕ) :
     ∃ S, preF Fn code i = some S := by
-  unfold FrameAcc at hw
+  have hw : _ = _ := hw.pass
   rw [← List.take_append_drop i code, frameRunH_append] at hw
   obtain ⟨S, hS, -⟩ := Option.bind_eq_some_iff.mp hw
   exact ⟨S, hS⟩
@@ -526,7 +518,7 @@ theorem preF_isSome {Fn : FFun} {code : List OffsetInstruction} (hw : FrameAcc F
 theorem preF_end {Fn : FFun} {code : List OffsetInstruction} (hw : FrameAcc Fn code)
     {i : ℕ} (hi : code.length ≤ i) {cur : Option FSt} {pend : FPend}
     (h : preF Fn code i = some (cur, pend)) : cur = none ∧ pend = [] := by
-  unfold FrameAcc at hw
+  have hw : _ = _ := hw.pass
   unfold preF at h
   rw [List.take_of_length_le hi] at h
   rw [h] at hw
@@ -609,12 +601,22 @@ theorem cutF_spec {Fn : FFun} {i : ℕ} {cur c1 : Option FSt} {pend p1 : FPend}
   · cases h
     exact ⟨fun _ h ↦ h, fun _ _ h ↦ h, fun _ _ h ↦ h⟩
 
+/-- A step that goes through passed its fresh cells' check. -/
+theorem offF_fresh {Fn : FFun} {i : ℕ} {hs : List Hint} {A : FSt} {ins : OffsetInstruction} {pend : FPend}
+    {r : Option FSt × FPend} (h : offF Fn i hs A ins pend = some r) : freshF Fn A ins = true := by
+  unfold offF at h
+  split at h
+  · assumption
+  · cases h
+
 /-- What one path's step does to the pending groups. -/
 theorem offF_pend {Fn : FFun} (har : armsOk Fn = true) {i : ℕ} {hs : List Hint} {A : FSt}
     {ins : OffsetInstruction} {pend pend' : FPend} {cur' : Option FSt}
     (h : offF Fn i hs A ins pend = some (cur', pend')) :
     PendLeF img pend pend' ∧ (PendOkF Fn.arms pend (i + 1) → PendOkF Fn.arms pend' (i + 1)) := by
+  have hf := offF_fresh h
   unfold offF at h
+  rw [ite_eq_left hf] at h
   split at h
   · cases h
   · rename_i A1 _
@@ -740,6 +742,62 @@ theorem atF_ret {Fn : FFun} {code : List OffsetInstruction} (har : armsOk Fn = t
   dsimp only
   rw [hcut]
   exact hA
+
+/-- **The walk's state at an offset steps through it**, where the walk accepts the code. -/
+theorem retSt_step {Fn : FFun} {code : List OffsetInstruction} (hw : FrameAcc Fn code) {i : ℕ} (hi : i < code.length)
+    {A : FSt} (hA : retSt Fn code i = some A) :
+    ∃ pend r, offF Fn i (Mode.hintsAt Fn.hints (Fn.entry + i)) A code[i] pend = some r := by
+  obtain ⟨⟨c2, p2⟩, h2⟩ := preF_isSome hw (i + 1)
+  rw [preF_succ hi] at h2
+  obtain ⟨⟨cur, pend⟩, h0, h2⟩ := Option.bind_eq_some_iff.mp h2
+  rw [frameRunH_one] at h2
+  obtain ⟨c1, p1, hcut, hj⟩ := passH_cases h2
+  unfold retSt at hA
+  rw [h0] at hA
+  dsimp only at hA
+  rw [hcut] at hA
+  dsimp only at hA
+  rcases hj with ⟨hn, -, -⟩ | ⟨A', hA', ho⟩
+  · rw [hA] at hn; cases hn
+  · rw [hA] at hA'; cases hA'
+    exact ⟨_, _, ho⟩
+
+/-- **The walk knows frame cell `o` written at offset `i`**: its state there (`retSt`: the live path and the groups
+into `i`, cut and joined) has it written, or it has none. -/
+noncomputable def KnownW (Fn : FFun) (code : List OffsetInstruction) (i o : ℕ) : Bool :=
+  (retSt Fn code i).all (·.hasW o)
+
+/-- **A cell the executor has not written at a state of offset `i` is one the walk does not know written there.** -/
+theorem knownW_false_of_unwritten {Fn : FFun} {code : List OffsetInstruction} (har : armsOk Fn = true)
+    (hacc : FrameAcc Fn code) {i o : ℕ} (hi : i < code.length) {s : Prover.Exec.St} (h : AtF img Fn code i s)
+    (hw : s.mem.written (s.fp + o) = false) : KnownW Fn code i o = false := by
+  obtain ⟨A, hA, hH⟩ := atF_ret har hacc hi h
+  simp only [KnownW, hA, Option.all_some]
+  cases e : A.hasW o
+  · rfl
+  · rw [hH.2.w o e] at hw; cases hw
+
+/-- **An output cell of a placed `KECCAK` the walk does not know written is a fresh cell** of the function, where the
+walk accepts the code. -/
+theorem knownW_fresh_has {Fn : FFun} {code : List OffsetInstruction} (hacc : FrameAcc Fn code)
+    {i m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : KeccakFlags}
+    (hi : code[i]? = some (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f)) (hp : f.place.isSome = true)
+    {k : ℕ} (hk : k < 2) (hw : KnownW Fn code i (out + k) = false) : Bits.has Fn.fresh (out + k) = true := by
+  obtain ⟨hil, hci⟩ := List.getElem?_eq_some_iff.mp hi
+  cases hA : retSt Fn code i with
+  | none => simp [KnownW, hA] at hw
+  | some A =>
+    simp only [KnownW, hA, Option.all_some] at hw
+    obtain ⟨pend, r, ho⟩ := retSt_step hacc hil hA
+    have hf := offF_fresh ho
+    rw [hci] at hf
+    simp only [freshF, Bool.or_eq_true, Bool.and_eq_true, Option.isNone_iff_eq_none] at hf
+    rcases hf with hn | ⟨h0, h1⟩
+    · rw [hn] at hp; cases hp
+    · obtain rfl | rfl : k = 0 ∨ k = 1 := by omega
+      · rw [Nat.add_zero] at hw ⊢
+        simpa [hw] using h0
+      · simpa [hw] using h1
 
 end Off
 

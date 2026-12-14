@@ -7,8 +7,11 @@
 
 module
 
-public import LeanVM.Semantics.Lemmas
+import LeanVM.Semantics.Lemmas
+import Common.FieldLaws
+import Mathlib.Tactic.FinCases
 public import Statement.LeanIsa
+public import LeanVM.Guest.Compiled
 
 /-!
 # Offset-form bytecode
@@ -28,10 +31,10 @@ functions out as a `Program`, padding with `SET fp[0] = 0` as the compiler does
 `0` (`consecutive`, decided once per program), `assemble_fetch` gives the instruction at every pc
 of every function, by a proof that evaluates nothing but the one instruction asked for.
 
-A `KECCAK`'s thirteen read cells are at the offsets `keccakIns` (`m0..m3`, the runs from `tail` and
-`cap`, `b8`) and its one, two or thirteen written cells at `keccakOuts` (`out + k`, `k` below the
-instruction's `outCells.cellCount`); `keccakInOffset_gpow` and
-`keccakOutOffset_gpow` turn the instruction's addresses into these offsets.
+A `KECCAK`'s seventeen read cells are at the offsets `keccakIns` (`m0..m3`, the run from `tail`,
+`b8`, the runs from `cap`, `x0` and `x1`) and the cells of its output run at `keccakOuts` (`out + k`,
+`k` below `keccakOutCount`); `keccakInputCellOffset_gpow` and `keccakOutOffset_gpow` turn the instruction's
+addresses into these offsets.
 -/
 
 namespace LeanVM.Guest
@@ -42,19 +45,19 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ## Instructions -/
 
-/-- The frame offset of read cell `c < 13` of `OffsetInstruction.keccak m0 m1 m2 m3 tail b8 cap _`:
-`m0, …, m3`, then `tail + k` (`k < 4`), `b8`, then `cap + k` (`k < 4`) (`keccakInputCellOffset` in offset
-form, `keccakInOffset_gpow`). -/
-def keccakInOff (m0 m1 m2 m3 tail b8 cap c : ℕ) : ℕ :=
+/-- The frame offset of read cell `c < 17` of `OffsetInstruction.keccak m0 m1 m2 m3 tail b8 cap _ x0 x1`:
+`m0, …, m3`, then `tail + k` (`k < 4`), `b8`, then `cap + k` (`k < 4`), then `x0 + k` and `x1 + k`
+(`k < 2`) (`keccakInputCellOffset` in offset form, `keccakInputCellOffset_gpow`). -/
+def keccakInOff (m0 m1 m2 m3 tail b8 cap x0 x1 c : ℕ) : ℕ :=
   if c = 0 then m0 else if c = 1 then m1 else if c = 2 then m2 else if c = 3 then m3
-  else if c < 8 then tail + (c - 4) else if c = 8 then b8 else cap + (c - 9)
+  else if c < 8 then tail + (c - 4) else if c = 8 then b8 else if c < 13 then cap + (c - 9)
+  else if c < 15 then x0 + (c - 13) else x1 + (c - 15)
 
-/-- The frame offsets of the thirteen cells a `KECCAK` reads, in order. -/
-def keccakIns (m0 m1 m2 m3 tail b8 cap : ℕ) : List ℕ :=
-  (List.range 13).map (keccakInOff m0 m1 m2 m3 tail b8 cap)
+/-- The frame offsets of the seventeen cells a `KECCAK` reads, in order. -/
+def keccakIns (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) : List ℕ :=
+  (List.range 17).map (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1)
 
-/-- The frame offsets of the `n` cells a `KECCAK` writes, `out + k` (`k < n`, `n` its
-`outCells.cellCount`). -/
+/-- The frame offsets of the `n` cells of a `KECCAK`'s output run, `out + k` (`k < n`). -/
 def keccakOuts (out n : ℕ) : List ℕ := (List.range n).map (out + ·)
 
 /-- Whether an instruction is a `JUMP`, the one that may not fall through. -/
@@ -84,43 +87,33 @@ def consecutive : ℕ → List CompiledFunction → ℕ → Bool
   | s, [], e => s == e
   | s, f :: fs, e => f.entryPc == s && consecutive (s + f.instructionCount) fs e
 
-/-- `assemble` with its instructions computed once, into an array: the same program
-(`assembleArray_eq`), for compiled code that reads every slot (`bytecodeWords` reads each sixteen
-times), where `assemble` would look each slot up again. -/
-def assembleArray (fns : List CompiledFunction) (logSize : ℕ) (h : logSize ≤ maxLogBytecode) :
-    LeanIsaProgram :=
-  let code : Array LeanIsaInstruction := Array.ofFn fun i : Fin (2 ^ logSize) ↦ (instructionAtPc fns
-      i).toLeanIsaInstruction
-  ⟨logSize, h, fun i ↦ code[i.val]'(by simp [code])⟩
-
-theorem assembleArray_eq (fns : List CompiledFunction) (logSize : ℕ) (h : logSize ≤
-    maxLogBytecode) :
-    assembleArray fns logSize h = assemble fns logSize h := by
-  simp [assembleArray, assemble]
-
 /-! ## Lemmas -/
 
-/-- `KECCAK`'s read offsets in offset form: read cell `c` of the instruction `toLeanIsaInstruction` gives is at
-the frame offset `keccakInOff … c`. -/
-theorem keccakInOffset_gpow (m0 m1 m2 m3 tail b8 cap : ℕ) (c : Fin 13) :
-    keccakInputCellOffset ![addressOfIndex m0, addressOfIndex m1, addressOfIndex m2, addressOfIndex
-        m3] (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap) c =
-      addressOfIndex (keccakInOff m0 m1 m2 m3 tail b8 cap c.val) := by
-  fin_cases c <;> simp [keccakInputCellOffset, keccakInOff, addressOfIndex, ← pow_add, ← pow_succ',
-      Nat.add_comm]
+/-- `KECCAK`'s read offsets in offset form: read cell `c` of the instruction
+`toLeanIsaInstruction` gives is at the frame offset `keccakInOff … c`. -/
+theorem keccakInputCellOffset_gpow (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) (c : Fin 17) :
+    keccakInputCellOffset
+        (quad (addressOfIndex m0) (addressOfIndex m1) (addressOfIndex m2) (addressOfIndex m3))
+        (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap)
+        (pair (addressOfIndex x0) (addressOfIndex x1)) c =
+      addressOfIndex (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c.val) := by
+  fin_cases c <;> simp [keccakInputCellOffset, quad, pair, keccakInOff, addressOfIndex, ← pow_succ',
+    ← pow_add, Nat.add_comm]
 
 /-- `KECCAK`'s write offsets in offset form: written cell `k` is at `out + k`. -/
 theorem keccakOutOffset_gpow (out k : ℕ) : g ^ k * addressOfIndex out = addressOfIndex (out +
     k) := by
   simp [addressOfIndex, ← pow_add, Nat.add_comm]
 
-theorem keccakIns_eq (m0 m1 m2 m3 tail b8 cap : ℕ) :
-    keccakIns m0 m1 m2 m3 tail b8 cap =
-      [m0, m1, m2, m3, tail, tail + 1, tail + 2, tail + 3, b8, cap, cap + 1, cap + 2, cap + 3] := by
+theorem keccakIns_eq (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) :
+    keccakIns m0 m1 m2 m3 tail b8 cap x0 x1 =
+      [m0, m1, m2, m3, tail, tail + 1, tail + 2, tail + 3, b8, cap, cap + 1, cap + 2, cap + 3,
+        x0, x0 + 1, x1, x1 + 1] := by
   simp [keccakIns, keccakInOff, List.range_succ]
 
-theorem keccakIns_getD (m0 m1 m2 m3 tail b8 cap : ℕ) {c : ℕ} (hc : c < 13) :
-    (keccakIns m0 m1 m2 m3 tail b8 cap).getD c 0 = keccakInOff m0 m1 m2 m3 tail b8 cap c := by
+theorem keccakIns_getD (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) {c : ℕ} (hc : c < 17) :
+    (keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).getD c 0 =
+      keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c := by
   simp [keccakIns, hc]
 
 theorem keccakOuts_getD (out n : ℕ) {k : ℕ} (hk : k < n) : (keccakOuts out n).getD k 0 = out + k := by
@@ -222,6 +215,40 @@ theorem lookup_of_le {s e pc : ℕ} {fns : List CompiledFunction} (h : consecuti
     simp only [consecutive, Bool.and_eq_true, beq_iff_eq] at h
     have := consecutive_le h.2
     rw [instructionAtPc, ite_eq_right (by omega), ih h.2]
+
+/-- In a consecutive layout from pc `s` of well-chunked functions, pc `pc ≥ s` holds entry `pc - s`
+of their code joined, the padding past its end. -/
+theorem lookup_eq_getD {s e : ℕ} {fns : List CompiledFunction} (h : consecutive s fns e = true)
+    (hw : fns.all (fun f ↦ chunked chunkSize f.chunks f.instructionCount) = true) {pc : ℕ}
+    (hpc : s ≤ pc) : instructionAtPc fns pc = (fns.flatMap (·.code)).getD (pc - s) .padding := by
+  induction fns generalizing s with
+  | nil => simp [instructionAtPc]
+  | cons f fs ih =>
+    simp only [consecutive, Bool.and_eq_true, beq_iff_eq] at h
+    simp only [List.all_cons, Bool.and_eq_true] at hw
+    obtain ⟨rfl, hfs⟩ := h
+    have hlen : f.code.length = f.instructionCount := CompiledFunction.length_code hw.1
+    rw [List.flatMap_cons, List.getD_eq_getElem?_getD, instructionAtPc]
+    split_ifs with hlt
+    · rw [List.getElem?_append_left (by omega), CompiledFunction.getElem?_code hw.1 (by omega)]
+      rfl
+    · rw [ih hfs hw.2 (by omega), List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega),
+        hlen, Nat.sub_sub]
+
+/-- The functions' chunks joined are their codes joined. -/
+theorem flatten_flatMap_chunks : ∀ fns : List CompiledFunction,
+    (fns.flatMap (·.chunks)).flatten = fns.flatMap (·.code)
+  | [] => rfl
+  | f :: fs => by
+    rw [List.flatMap_cons, List.flatMap_cons, List.flatten_append, flatten_flatMap_chunks fs]
+    rfl
+
+/-- The chunks of functions laid out consecutively from pc `0`, well-chunked, joined: the program
+`assemble` makes of them, slot by slot. -/
+theorem getD_flatten_chunks {e : ℕ} {fns : List CompiledFunction} (h : consecutive 0 fns e = true)
+    (hw : fns.all (fun f ↦ chunked chunkSize f.chunks f.instructionCount) = true) (pc : ℕ) :
+    (fns.flatMap (·.chunks)).flatten.getD pc .padding = instructionAtPc fns pc := by
+  rw [lookup_eq_getD h hw (Nat.zero_le pc), Nat.sub_zero, flatten_flatMap_chunks]
 
 section
 

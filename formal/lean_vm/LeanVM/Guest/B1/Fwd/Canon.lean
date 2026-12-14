@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Fwd.Eval
-import LeanVM.Guest.Value.KeccakLayout
+public import LeanVM.Guest.StmtsAppend
 
 /-!
 # Holding an evaluated body
@@ -21,8 +21,7 @@ import LeanVM.Guest.Value.KeccakLayout
 
 namespace LeanVM.Guest.B1.Fwd
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
@@ -30,9 +29,10 @@ variable {rd : Reader} {S : List Atom} {w : Nat → E}
 
 /-! ## Side conditions -/
 
-/-- The atoms whose side condition is not automatic. -/
+/-- The atoms whose side condition is not automatic (a `KECCAK`'s is its relation). -/
 def needsSide : Atom → Bool
-  | .load .. | .assertEq .. | .assertInK .. | .assertNe .. | .rangeCheck .. | .frameAddr .. | .touch .. => true
+  | .load .. | .assertEq .. | .assertInK .. | .assertNe .. | .rangeCheck .. | .frameAddr .. | .touch ..
+  | .keccak .. => true
   | .mul d x y => !(decide (x.idx < d.idx) && decide (y.idx < d.idx))
   | _ => false
 
@@ -50,7 +50,8 @@ theorem atoms_holds {σ : Val} {atoms : List Atom} (hg : ∀ a ∈ atoms, Good r
       simp only [Side]
       rw [ite_pos' hns]
       trivial
-    | load | assertEq | assertInK | assertNe | rangeCheck | frameAddr | touch => simp [needsSide] at hns
+    | load | assertEq | assertInK | assertNe | rangeCheck | frameAddr | touch | keccak =>
+      simp [needsSide] at hns
     | _ => trivial
   · rcases hn a ha hns with h | h
     · exact h
@@ -112,7 +113,7 @@ def SHolds (C : CallRel) (rd : Reader) (σ : Val) : Stmt → Prop
 theorem holdsList_straight {C : CallRel} {σ : Val} :
     ∀ (ss : List Stmt) (vs : List V) (next : Prop) (kret : List E → Prop),
       (∀ s ∈ ss, SHolds C rd σ s) → kret (vs.map σ) →
-        Stmt.HoldsList C rd σ (ss ++ [.ret vs]) next kret
+        Stmt.HoldsList C rd σ (ss ⧺ [.ret vs]) next kret
   | [], vs, next, kret, _, hr => by
     simp only [List.nil_append, Stmt.HoldsList, Stmt.Holds]
     exact hr

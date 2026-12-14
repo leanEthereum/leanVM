@@ -8,14 +8,17 @@
 
 module
 
-public import LeanVM.Guest.Word
+public import Statement.LeanIsa
+public import LeanVM.Guest.Offset
+public import Mathlib.Data.Nat.Notation
 
 /-!
 # The core IR
 
 One core function (`Fn`) per function the compiler lowers: an original function, a `Const`
-specialization (`f__L3_L5`) or a `mul_range` helper (`__loopN_f`), with the names the compiler
-gives them. Its values (`V`) are named by their position in the expansion (`Seg`), never by a
+specialization (`f__L3_L5`) or a `mul_range` helper (`__loopN_f`), numbered as the compiled functions
+(`FnId`, `Fn.id`): a call names its callee by that index, never by the compiler's name, which only the front end
+(`Expand`) and the generated data's comments keep. Its values (`V`) are named by their position in the expansion (`Seg`), never by a
 frame offset: a certificate from the compiler maps each to the frame cell holding it, several
 names possibly to one cell (the compiler shares pure results, pooled constants and repeated
 loads, which changes no relation).
@@ -23,19 +26,20 @@ loads, which changes no relation).
 **Statements.** An `Atom` is one or a few instructions on values: constants (`SET`), `+`
 (`XOR`), `*` (`MUL`), copies (`MUL` by the frame's one cell), memory words through a pointer
 (`DEREF`, a heap read and a heap store being the same relation), the three assertions,
-`assert_in_k` (an untaken `JUMP`), `KECCAK` (one atom per instruction, its thirteen read and
-one, two or thirteen written cells as values), the address of a frame run (`addr`) and hints. A
+`assert_in_k` (an untaken `JUMP`), `KECCAK` (one atom per instruction, its seventeen read cells and
+its one, two or thirteen output cells as values), the address of a frame run (`addr`) and hints. A
 `Stmt` adds the control flow: a forward branch on a `K` word, a `match` whose arms run inline in
 the frame, a call, the conditional call that ends a loop helper, and a fused `match` of calls.
 
-**Semantics** (`Fn.Sem`, `Program.Rel`). A function relates the memory reader `rd`, its
-argument words and its return words: some valuation `σ` of all its values satisfies every atom
-on the path the branches take. Every atom's relation is the conjunction of its instructions'
-relations (`LeanVM.Semantics.executeWith`), so nothing is assumed of the allocator: a hint, a
-`HeapBuf` pointer and a fresh frame cell are unconstrained values, and distinct names may hold
-the same word. Frame plumbing (frame pointers, return addresses, jump targets) is not in the IR.
-Calls are interpreted by a relation `C`; `Program.relN P rd n` is the call relation of depth `n`
-and `Program.Rel` its union, the least fixed point.
+**Semantics** (`Fn.Sem`, `Program.Rel`). A function relates the memory reader `rd`, its argument
+words and its return words: some valuation `σ` of all its values satisfies every atom on the path
+the branches take. Every atom's relation is the conjunction of its instructions' relations
+(`LeanVM.Semantics.executeWith`; a `KECCAK`'s, `KeccakHolds`), so nothing is
+assumed of the allocator: a hint, a `HeapBuf` pointer and a fresh frame cell are unconstrained
+values, and distinct names may hold the same word. Frame plumbing (frame pointers, return
+addresses, jump targets) is not in the IR. Calls are interpreted by a relation `C`;
+`Program.relN P rd n` is the call relation of depth `n` and `Program.Rel` its union, the least
+fixed point.
 
 Two meanings are the compiler's and not an instruction's. A `match` (and a fused `dispatch`)
 holds of one arm `j < arms.length` at `x = g^j`: the selector being in range is a conjunct of its
@@ -45,6 +49,19 @@ range check in the function, a precondition of the function or a postcondition o
 And `frameAddr p run` says that `p` is in `K` and that every readable word at `p·g^k`,
 `k < run.length`, is the run's cell `k`, which is what the frame being memory gives.
 -/
+
+namespace LeanVM.Guest
+
+@[expose] public section
+
+/-- A function, by its index among the compiled functions (`1` the first core function, `main`; `0` the jump
+tables'): the program's `id`s (`Fn.id`), never its name, which the kernel would compare byte by byte. A notation, not a
+definition, so that every fact about one is a fact about a `Nat` (`omega`, `simp`'s arithmetic). -/
+notation "FnId" => Nat
+
+end
+
+end LeanVM.Guest
 
 namespace LeanVM.Guest.Core
 
@@ -142,15 +159,13 @@ inductive Atom where
   | rangeCheck (x y t1 t2 k : V)
   /-- `assert_in_k(a, b)`: a `JUMP` on the zero cell, to `a`, with frame `b`. -/
   | assertInK (a b : V)
-  /-- `KECCAK`, one instruction: the thirteen values `ins` hold a Keccak state in the layout
-  `inOdd`, and the one, two or thirteen values `outs` hold the first cells of its Keccak-f[1600]
-  in the layout `outOdd` (`KeccakCellsRelation` at the `KeccakOutputCells` of `outs.length`,
-  `Op::Keccak`'s `out_cells`). `ins` lists the cells the instruction reads in its order
-  (`keccakInputCellOffset`, `LeanVM.Guest.keccakIns`): `m0, m1, m2, m3`, the four cells of the
-  run from `tail`, `b8`, the four of the run from `cap`; `outs[k]` is the cell `out + k`
-  (`LeanVM.Guest.keccakOuts`). An atom with `ins` not thirteen long, or `outs` not one, two or
-  thirteen long, holds of no valuation. -/
-  | keccak (ins outs : List V) (inOdd outOdd : Bool)
+  /-- `KECCAK`, one instruction: the seventeen values `ins` it reads (cells `m0, …, m3`, the tail
+  run's four, `b8`, the capacity run's four, the value slots' two and two, in the instruction's
+  order, `LeanVM.Guest.keccakIns`), the values `outs` of its output run (cell `out + k`,
+  `LeanVM.Guest.keccakOuts`, `keccakOutCount flags` of them) and the flags (`Atom.Holds`:
+  `KeccakHolds`). An atom with `ins` not seventeen long or `outs` not `keccakOutCount flags` long
+  holds of no valuation. -/
+  | keccak (ins outs : List V) (flags : KeccakFlags)
   /-- `addr(run)`: `p` is the address of the frame run. -/
   | frameAddr (p : V) (run : List V)
   /-- A hint. -/
@@ -168,19 +183,20 @@ inductive Stmt where
   /-- `match`: arm `j` runs, inline, at `x = g^j`; the semantics requires `j < arms.length`. -/
   | match_ (x : V) (arms : List (List Stmt))
   /-- A call: the callee's relation on the argument and return words. -/
-  | call (f : String) (args rets : List V)
+  | call (f : FnId) (args rets : List V)
   /-- The conditional call ending a loop helper (`CallIfNe`): `f` runs at `c ≠ 0`. -/
-  | callIf (c : V) (f : String) (args : List V)
+  | callIf (c : V) (f : FnId) (args : List V)
   /-- A fused `match` of calls: `fs[j]` runs at `x = g^j`, `j < fs.length`, on one shared
   frame. -/
-  | dispatch (x : V) (fs : List String) (args rets : List V)
+  | dispatch (x : V) (fs : List FnId) (args rets : List V)
   /-- Return these words. -/
   | ret (vs : List V)
   deriving Inhabited, BEq
 
 /-- A core function. -/
 structure Fn where
-  name : String
+  /-- Its index (`FnId`). -/
+  id : FnId
   /-- The argument cells, flattened (`V.param k`). -/
   params : List V
   body : List Stmt
@@ -189,8 +205,150 @@ structure Fn where
 /-- A core program: its functions, `main` first. -/
 abbrev Program := List Fn
 
-/-- The function of a name. -/
-def Program.find? (P : Program) (f : String) : Option Fn := List.find? (fun g => g.name == f) P
+/-- The function of an index. -/
+def Program.find? (P : Program) (f : FnId) : Option Fn := List.find? (fun g => g.id == f) P
+
+/-! ## Chunked lists
+
+A long generated body (`lake exe guest-core`) is its chunks joined by `flatR`: the kernel walks it at one recursor step
+per element, where `c₀ ++ c₁ ++ …`, nested to the left, costs a step of `List.append`'s `brecOn` per element and per
+chunk after it. -/
+
+universe u
+
+/-- `a ++ b` by the recursor. -/
+noncomputable def appR {α : Type u} (a b : List α) : List α := List.rec (motive := fun _ => List α) b (fun x _ r => x :: r) a
+
+theorem appR_eq {α : Type u} (a b : List α) : appR a b = a ++ b := by
+  induction a with
+  | nil => rfl
+  | cons x a ih => exact congrArg (x :: ·) ih
+
+/-- Compiled code joins by `List.append`. -/
+@[csimp] theorem appR_eq_append : @appR.{u} = @List.append.{u} := by
+  funext α a b; exact appR_eq a b
+
+/-- The chunks `cs` joined, by the recursor. -/
+noncomputable def flatR {α : Type u} (cs : List (List α)) : List α :=
+  List.rec (motive := fun _ => List α) [] (fun c _ r => appR c r) cs
+
+theorem flatR_eq {α : Type u} (cs : List (List α)) : flatR cs = cs.flatten := by
+  induction cs with
+  | nil => rfl
+  | cons c cs ih => show appR c (flatR cs) = _; rw [appR_eq, ih, List.flatten_cons]
+
+/-- Compiled code joins by `List.flatten`. -/
+@[csimp] theorem flatR_eq_flatten : @flatR.{u} = @List.flatten.{u} := by
+  funext α cs; exact flatR_eq cs
+
+/-- The step of `dropR` at the list `x :: xs`, `r` the drop of `xs`: the list at `0`, else `r` at the count less one.
+The count is cased by `Nat.rec`, which hands the successor case the literal below it, so it stays a literal (a
+chain of `Nat.sub` would be evaluated again at each step, quadratic in the count); a definition, so the kernel
+unfolds it in its loop rather than by a nested call. -/
+noncomputable def dropStep {α : Type} (x : α) (xs : List α) (r : ℕ → List α) (n : ℕ) : List α :=
+  Nat.rec (motive := fun _ => List α) (x :: xs) (fun m _ => r m) n
+
+/-- `l.drop n` by the recursor. -/
+noncomputable def dropR {α : Type} (l : List α) (n : ℕ) : List α :=
+  List.rec (motive := fun _ => ℕ → List α) (fun _ => []) (fun x xs r n => dropStep x xs r n) l n
+
+theorem dropR_eq {α : Type} (l : List α) (n : ℕ) : dropR l n = l.drop n := by
+  induction l generalizing n with
+  | nil => cases n <;> rfl
+  | cons x l ih => cases n with
+    | zero => rfl
+    | succ n => show dropR l n = _; rw [ih]; rfl
+
+/-! A list's last two elements (`last2`) and the list without them (`dropLast2`), each in one pass of the recursor:
+a loop helper's tail and body. -/
+
+/-- A step of `last2`, `x` read after `b`: a definition, which the kernel unfolds in its loop rather than by a
+nested call, so a long list does not exhaust its stack. -/
+def last2Step {α : Type} (r : Option α → Option α → Option (α × α)) (b : Option α) (x : α) : Option (α × α) :=
+  r b (some x)
+
+/-- The last two elements of a list, by the recursor in one pass. -/
+noncomputable def last2 {α : Type} (l : List α) : Option (α × α) :=
+  List.rec (motive := fun _ => Option α → Option α → Option (α × α))
+    (fun a b => match a, b with
+      | some a, some b => some (a, b)
+      | _, _ => none)
+    (fun x _ r _ b => last2Step r b x) l none none
+
+/-- The last two elements of a list, from its reverse. -/
+def last2S {α : Type} (l : List α) : Option (α × α) :=
+  match l.reverse with
+  | b :: a :: _ => some (a, b)
+  | _ => none
+
+theorem last2S_cons {α : Type} (x : α) (l : List α) (h : 2 ≤ l.length) : last2S (x :: l) = last2S l := by
+  unfold last2S
+  rw [List.reverse_cons]
+  match hr : l.reverse with
+  | [] => rw [← List.length_reverse, hr] at h; simp at h
+  | [_] => rw [← List.length_reverse, hr] at h; simp at h
+  | b :: a :: r => rfl
+
+theorem last2_eq {α : Type} (l : List α) : last2 l = last2S l := by
+  have h : ∀ (l : List α) (a b : Option α), (a.isSome → b.isSome) →
+      (List.rec (motive := fun _ => Option α → Option α → Option (α × α))
+        (fun a b => match a, b with
+          | some a, some b => some (a, b)
+          | _, _ => none)
+        (fun x _ r _ b => last2Step r b x) l a b : Option (α × α)) = last2S (a.toList ++ b.toList ++ l) := by
+    intro l
+    induction l with
+    | nil =>
+      intro a b hab
+      rcases a with _ | x <;> rcases b with _ | y
+      · rfl
+      · rfl
+      · simp at hab
+      · rfl
+    | cons z l ih =>
+      intro a b hab
+      refine (ih b (some z) (fun _ ↦ rfl)).trans ?_
+      rcases a with _ | x
+      · simp
+      · rcases b with _ | y
+        · simp at hab
+        · simp only [Option.toList_some, List.cons_append, List.nil_append]
+          exact (last2S_cons x (y :: z :: l) (by simp)).symm
+  exact (h l none none (fun h ↦ h)).trans (by simp)
+
+/-- A list without its last two elements, by the recursor in one pass, each element as it is read. -/
+noncomputable def dropLast2 {α : Type} (l : List α) : List α :=
+  List.rec (motive := fun _ => Option α → Option α → List α) (fun _ _ => [])
+    (fun x _ r a b => match a with
+      | some a => a :: r b (some x)
+      | none => r b (some x)) l none none
+
+theorem dropLast2_eq {α : Type} (l : List α) : dropLast2 l = l.take (l.length - 2) := by
+  have h : ∀ (l : List α) (a b : Option α), (a.isSome → b.isSome) →
+      (List.rec (motive := fun _ => Option α → Option α → List α) (fun _ _ => [])
+        (fun x _ r a b => match a with
+          | some a => a :: r b (some x)
+          | none => r b (some x)) l a b : List α) =
+        (a.toList ++ b.toList ++ l).take ((a.toList ++ b.toList ++ l).length - 2) := by
+    intro l
+    induction l with
+    | nil =>
+      intro a b hab
+      rcases a with _ | x <;> rcases b with _ | y
+      · rfl
+      · rfl
+      · simp at hab
+      · rfl
+    | cons z l ih =>
+      intro a b hab
+      rcases a with _ | x
+      · refine (ih b (some z) (fun _ ↦ rfl)).trans ?_
+        simp
+      · rcases b with _ | y
+        · simp at hab
+        · refine congrArg (x :: ·) ((ih (some y) (some z) (fun _ ↦ rfl)).trans ?_)
+          simp
+  exact (h l none none (fun h ↦ h)).trans (by simp)
 
 /-! ## Semantics -/
 
@@ -201,15 +359,35 @@ abbrev Val := V → E
 abbrev Reader := K → Option E
 
 /-- A call relation: callee, argument words, return words. -/
-abbrev CallRel := String → List E → List E → Prop
+abbrev CallRel := FnId → List E → List E → Prop
 
 /-- A `DEREF` through the pointer word `p`: `p` is in `K` and the word at `p·g^off` is `d`. -/
-def LoadHolds (rd : Reader) (p : E) (off : Nat) (d : E) : Prop :=
+def LoadHolds (rd : K → Option E) (p : E) (off : Nat) (d : E) : Prop :=
   IsInK p ∧ rd (p.limb 0 * addressOfIndex off) = some d
 
-/-- The thirteen words of a `KECCAK` operand, from the list of their values' words (`0` past
-its end, which `Atom.keccak`'s semantics excludes). -/
-def cells13 (ws : List E) (c : Fin 13) : E := ws.getD c.val 0
+/-- The seventeen read words of a `KECCAK`, from the list of their values' words (`0` past its
+end, which `Atom.keccak`'s semantics excludes), as `readCells` gives them. -/
+def cellsOf (ws : List E) (c : Fin 17) : E := ws.getD c.val 0
+
+/-- The cells of a `KECCAK`'s output run: two under a placed write, else `KeccakFlagBits.written`
+(thirteen under `outAll`, two under `outTwo`, else one). -/
+def keccakOutCount (f : KeccakFlags) : Nat := f.written
+
+/-- **What a `KECCAK` writes**, on the words `outs` of its output run, of its output `output`: under
+a placed write at byte `2c` the output's value at byte `2c` of the first two (`placedBytes`), both with
+a zero limb `2`;
+otherwise the first `written` cells of the output in the layout `outOdd` (`cellsOfState`), as
+`executeWith` checks them. -/
+def KeccakWrites (f : KeccakFlags) (output : KeccakState) (outs : List E) : Prop :=
+  match f.place with
+  | some c => (outs.getD 0 0).limb 2 = 0 ∧ (outs.getD 1 0).limb 2 = 0 ∧
+      placedBytes c (outs.getD 0 0) (outs.getD 1 0) = outputValue output
+  | none => ∀ c : Fin 13, c.val < f.written → outs.getD c.val 0 = cellsOfState output f.outOdd c
+
+/-- **A `KECCAK`**, on the words of its values: the input its read cells form (`keccakInput`)
+exists, and its output cells hold Keccak-f[1600] of it (`KeccakWrites`). -/
+def KeccakHolds (f : KeccakFlags) (ins outs : List E) : Prop :=
+  ∃ input, keccakInput f (cellsOf ins) = some input ∧ KeccakWrites f (keccakF1600 input) outs
 
 /-- The relation of an atom. -/
 def Atom.Holds (rd : Reader) (σ : Val) : Atom → Prop
@@ -223,9 +401,9 @@ def Atom.Holds (rd : Reader) (σ : Val) : Atom → Prop
   | .rangeCheck x y t1 t2 k =>
       LoadHolds rd (σ x) 0 (σ t1) ∧ σ k = σ x * σ y ∧ LoadHolds rd (σ y) 0 (σ t2)
   | .assertInK a b => IsInK (σ a) ∧ IsInK (σ b)
-  | .keccak ins outs inOdd outOdd =>
-      ins.length = 13 ∧ ∃ outCells : KeccakOutputCells, outs.length = outCells.cellCount ∧
-        KeccakCellsRelation (cells13 (ins.map σ)) inOdd (cells13 (outs.map σ)) outOdd outCells
+  | .keccak ins outs flags =>
+      ins.length = 17 ∧ outs.length = keccakOutCount flags ∧
+        KeccakHolds flags (ins.map σ) (outs.map σ)
   | .frameAddr p run =>
       IsInK (σ p) ∧ ∀ (k : Nat) (hk : k < run.length) (w : E),
         rd ((σ p).limb 0 * addressOfIndex k) = some w → w = σ run[k]

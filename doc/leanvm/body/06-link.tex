@@ -1,0 +1,205 @@
+% !TeX root = ../drafts/06-link.tex
+\section{The link}\label{sec:link}
+
+The link proves that the links hold (Definition~\ref{def:links}) with two chained sumchecks: the \emph{index side} over the indices $i\in\cube{\kptr}$ (\S\ref{sec:link-index}), then the \emph{row side} over the rows $u\in\cube{\taumax}$, $\taumax=\max_j\tau_j$, and the pointer columns $q\in\cube{\lceil\log_2\nptr\rceil}$ (\S\ref{sec:link-row}). The index side checks the pointers against what they name: the state by one identity over the cycles, memory and the program by agreement. The row side checks that the arrays the index side read are the ones the rows' pointers scatter, and that every executed pointer is one-hot. The link runs right after the commitment and its OOD sample, and leaves claims on the commitment, on the pointer columns' bits and on the program (\S\ref{sec:link-terminal}).
+
+\subsection{Challenges}\label{sec:link-challenges}
+
+The verifier draws, in one packed draw (\S\ref{sec:e2e-fiat-shamir}) and in this order:
+\begin{itemize}[itemsep=1pt,topsep=3pt]
+\item $\tw{j}$ for each table $j<6$;
+\item $\cmp{\pc},\cmp{\fp}$, which compress a state, and $\cmp{\mathrm{addr}},\cmp{\mathrm{word}},\cmp{\mathrm{pres}}$, which compress a memory access;
+\item $\amu{j,a}$ for each access $a$ of each table $T_j$, tables in opcode order and accesses in the order of \S\ref{sec:tables};
+\item $\cmp{\mathrm{slot}}\in\E^{4}$, which weights an instruction's sixteen slots: slot $s$ by $\cmp{s}=\eq(\cmp{\mathrm{slot}},s)$, $s$ read as four bits, low first;
+\item $\bat{\mathrm{mem}},\bat{\mathrm{bc}}$, which batch the memory link and the program link;
+\item $\cw{q}$ for each pointer column $q<\nptr$;
+\item $\zrow\in\E^{\taumax}$, the rows' point, then $\zst\in\E^{\kptr}$, the cycles' point;
+\item $\chc{c}$ for each chunk $c<\nchunk$.
+\end{itemize}
+From them, table $T_j$'s \emph{row weight} is $\rw{j}(u)=\tw{j}\,\eq(\zrowp{<\tau_j},u)\,[u<\nexec{j}]$, a row's \emph{state} is $\st(u)=1+\cmp{\pc}\,\pc(u)+\cmp{\fp}\,\fp(u)$ and its successor's $\stn(u)=1+\cmp{\pc}\,\nxt{\pc}(u)+\cmp{\fp}\,\nxt{\fp}(u)$, and the boundary states are $\st_{\mathrm{init}}=1+\cmp{\pc}+\cmp{\fp}$ and $\st_{\mathrm{fin}}=1+\cmp{\pc}\,\gen^{2^{\kbc}-1}+\cmp{\fp}$.
+
+\subsection{Targets}\label{sec:link-targets}
+
+What a pointer names, as arrays over the index $i<2^{\kptr}$:
+\begin{itemize}[itemsep=1pt,topsep=3pt]
+\item \emph{Memory.} With $\mem(i)=\mem[\gen^{i}]$,
+\[
+  \tY(i)=\cmp{\mathrm{addr}}\,\gen^{i}+[i<2^{\kmem}]\,\bigl(\cmp{\mathrm{word}}\,\mem(i)+\cmp{\mathrm{pres}}\bigr),\qquad
+  \tM(i)=[i<2^{\kmem}]\,\mem(i):
+\]
+a cell's address, word and presence, and its word alone.
+\item \emph{The program.} An instruction's slot $1$ is read as its address $\gen^{i}$, slot $2$ as its presence $[i<2^{\kbc}]$, both of which the verifier computes, and slot $0$ is unused; slot $3$ is the opcode and slots $4$ to $15$ the operands (\S\ref{sec:e2e-bc}). The program link reads an instruction's slots by its opcode, with per-table \emph{slot weights}, all zero but:
+  \begin{itemize}[itemsep=0pt,topsep=1pt]
+  \item $\sw{j,3}=\bat{\mathrm{bc}}\cmp{3}$, and $\sw{j,s}\mathrel{+}=\bat{\mathrm{bc}}\cmp{\min S}$ for each operand equation $(S,f)$ of $T_j$ and $s\in S$;
+  \item for each access $a$ of $T_j$: $\sw{j,s}^{\fp}\mathrel{+}=\bat{\mathrm{mem}}\amu{j,a}\cmp{\mathrm{addr}}\gen^{e}$ for its frame $(s,e)$, and $\sw{j,s}\mathrel{+}=\bat{\mathrm{mem}}\amu{j,a}\cmp{\mathrm{word}}\rsc$, $\sw{j,s}^{\fp}\mathrel{+}=\bat{\mathrm{mem}}\amu{j,a}\cmp{\mathrm{word}}\rsc$, $\sw{j,s}^{\pc}\mathrel{+}=\bat{\mathrm{mem}}\amu{j,a}\cmp{\mathrm{word}}\rsc$ for its reads $\rsc\cdot\bcs{s}$, $\rsc\cdot\fp\cdot\bcs{s}$, $\rsc\cdot\pc\cdot\bcs{s}$.
+  \end{itemize}
+  With $\mathrm{op}(i)$ instruction $i$'s opcode index, $P(i,3)=\gen^{\mathrm{op}(i)}$,
+\[
+\begin{aligned}
+  \tX(i)&=\bat{\mathrm{bc}}\cmp{1}\gen^{i}+[i<2^{\kbc}]\Bigl(\bat{\mathrm{bc}}\cmp{2}+\sum_{s\ge3}\sw{\mathrm{op}(i),s}P(i,s)+\sum_{s\ge4}\sw{\mathrm{op}(i),s}^{\pc}\,\gen^{i}P(i,s)\Bigr),\\
+  \tX_{\fp}(i)&=[i<2^{\kbc}]\sum_{s\ge4}\sw{\mathrm{op}(i),s}^{\fp}P(i,s):
+\end{aligned}
+\]
+  what an instruction answers on a row's weight, and on its weight times $\fp$.
+\item \emph{The state}: $\eq(\zst,i)$ and its shift $\eq(\zst,i+1)$, zero at $i=2^{\kptr}-1$.
+\end{itemize}
+The verifier needs these arrays' multilinear extensions at one point. $\gen^{i}$ is the index column of \S\ref{sec:idxcol}, $[i<2^{k}]$ is $\prod_{h\ge k}(1+r_h)$ at $r$, and the shift is Lemma~\ref{lem:shift-eq}.
+
+\subsubsection{The index column}\label{sec:idxcol}
+
+Writing $w$ for the bits of $i$, $\gen^{\,i}=\prod_k(\gen^{\,2^{k}})^{w_k}$, whose $k$-th factor is $1+w_k(1+\gen^{\,2^{k}})$, which gives the multilinear extension of the \emph{index column} $i\mapsto\gen^{i}$ at $r\in\E^{n}$:
+\[
+  \mle{\mathrm{idx}}(r)\;=\;\prod_{k=0}^{n-1}\bigl(1+r_k\,(1+\gen^{\,2^{k}})\bigr).
+\]
+
+\begin{lemma}[The shifted equality]\label{lem:shift-eq}
+For $\zeta,r\in\E^{n}$, let $\mathrm{shift}(\zeta,r)=\sum_{i+1<2^{n}}\eq(r,i)\,\eq(\zeta,i+1)$, the multilinear extension of $i\mapsto\eq(\zeta,i+1)$. Then $\mathrm{shift}(\zeta,r)=S_n$, where $S_0=0$, $C_0=1$ and, for $h<n$,
+\[
+  S_{h+1}=S_h\,(1+\zeta_h+r_h)+C_h\,(1+r_h)\,\zeta_h,\qquad C_{h+1}=C_h\,r_h\,(1+\zeta_h).
+\]
+\end{lemma}
+
+\begin{proof}
+Let $k$ be the lowest zero bit of $i$ (an $i$ with none has $i+1=2^{n}$). Below $k$, $i$ has ones and $i+1$ zeros; at $k$, $i$ has $0$ and $i+1$ has $1$; above $k$ they agree, and $\sum_{b}\eq(r_h,b)\,\eq(\zeta_h,b)=1+r_h+\zeta_h$. So
+\[
+  \mathrm{shift}(\zeta,r)=\sum_{k<n}\Bigl(\prod_{h<k}r_h(1+\zeta_h)\Bigr)(1+r_k)\,\zeta_k\prod_{k<h<n}(1+r_h+\zeta_h),
+\]
+and $C_h$ is the first product, $S_h$ the sum over $k<h$ of the terms truncated at $h$.
+\end{proof}
+
+\subsection{The index side}\label{sec:link-index}
+
+The executed rows scatter over the index, row $u$ of $T_j$ at the indices its pointers name, with $p(u)$ pointer column $p$'s word at row $u$ (\S\ref{sec:pointers}):
+\[
+\begin{aligned}
+  \scat{\mathrm{st}}(i)&=\sum_{j}\sum_{u<\nexec{j}}\hot{\mathit{ix}_{\mathit{cycle}}(u)}(i)\,\st(u), &
+  \scat{\mathrm{st}}'(i)&=\sum_{j}\sum_{u<\nexec{j}}\hot{\mathit{ix}_{\mathit{cycle}}(u)}(i)\,\stn(u),\\
+  \scat{\mathrm{bc}}(i)&=\sum_{j,u}\rw{j}(u)\,\hot{\mathit{ix}_{\mathit{bc}}(u)}(i), &
+  \scat{\fp}(i)&=\sum_{j,u}\rw{j}(u)\,\fp(u)\,\hot{\mathit{ix}_{\mathit{bc}}(u)}(i),\\
+  \scat{\mathrm{mem}}(i)&=\sum_{j,u,a}\amu{j,a}\,\rw{j}(u)\,\gate_a(u)\,\hot{p_a(u)}^{(k_a)}(i), &
+  \scat{\mathrm{word}}(i)&=\sum_{j,u,a}\ \sum_{\rsc\cdot\word{p}}\amu{j,a}\,\cmp{\mathrm{word}}\,\rw{j}(u)\,\rsc(u)\,\hot{p(u)}(i),
+\end{aligned}
+\]
+$\gate_a=1$ for an ungated access, and the inner sum of $\scat{\mathrm{word}}$ over the word reads of access $a$. Against these stand the rows' own sides, the parts of their links their columns give:
+\[
+\begin{aligned}
+  \rown{j}(u)={}&\bat{\mathrm{mem}}\sum_a\amu{j,a}\,\gate_a(u)\bigl(\cmp{\mathrm{addr}}\addr_a(u)+\cmp{\mathrm{pres}}+\cmp{\mathrm{word}}\val_a(u)\bigr)\\
+  &+\bat{\mathrm{bc}}\Bigl(\cmp{1}\pc(u)+\cmp{2}+\cmp{3}\gen^{j}+\sum_{(S,f)}\cmp{\min S}f(u)\Bigr),
+\end{aligned}
+\]
+$\addr_a$ and $\val_a$ the address's and the value's forms, and $\rown{}=\sum_j\sum_u\rw{j}(u)\,\rown{j}(u)$. The index side is the sumcheck of
+\begin{equation}\label{eq:link-index}
+\begin{split}
+  \sum_{i<2^{\kptr}}\Bigl[\eq(\zst,i)\,\scat{\mathrm{st}}(i)+\eq(\zst,i+1)\,\scat{\mathrm{st}}'(i)+\bat{\mathrm{mem}}\bigl(\scat{\mathrm{mem}}(i)\,\tY(i)+\scat{\mathrm{word}}(i)\,\tM(i)\bigr)\\
+  +\scat{\mathrm{bc}}(i)\,\tX(i)+\scat{\fp}(i)\,\tX_{\fp}(i)+[i=0]\,\rown{}\Bigr]
+  \;\qeq\;\eq(\zst,0)\,\st_{\mathrm{init}}+\eq(\zst,\ncyc)\,\st_{\mathrm{fin}},
+\end{split}
+\end{equation}
+the right side the verifier's own. Each term is a product of two arrays over the index, so each of the $\kptr$ rounds, low bit first, is of degree two, and the prover sends two coefficients (\S\ref{sec:prelim}). It ends at $\fcix\in\E^{\kptr}$ on a claim of the summand there, every array taken at $\fcix$.
+
+\paragraph{Completeness.} For one-hot pointers, $\hot{w}(i)$ is the indicator of the index $w$ names (\S\ref{sec:pointers}), so each scattered array is a sum over the rows of a term at the index the row names. When the links hold:
+\begin{itemize}[itemsep=1pt,topsep=3pt]
+\item the state terms are $\sum_{c<\ncyc}\eq(\zst,c)\,\st(u_c)+\eq(\zst,c+1)\,\stn(u_c)$, and as $\stn(u_c)=\st(u_{c+1})$ every term but $\eq(\zst,0)\,\st(u_0)$ and $\eq(\zst,\ncyc)\,\stn(u_{\ncyc-1})$ appears twice, which in characteristic two cancels: the right side;
+\item an access, at the index $i$ it reaches, gets $\cmp{\mathrm{addr}}\gen^{i}+\cmp{\mathrm{word}}\mem(i)+\cmp{\mathrm{pres}}$ from $\tY$, the parts of its address and value its reads give from $\scat{\mathrm{word}}\tM$, $\tX$ and $\tX_{\fp}$, and the rest from $\rown{}$: the two sides agree and cancel;
+\item a row's program link gets $\cmp{1}\gen^{i}+\cmp{2}+\cmp{3}\gen^{\mathrm{op}(i)}+\sum\cmp{\min S}\sum_{s\in S}P(i,s)$ from $\tX$ and its own side from $\rown{}$: they cancel too.
+\end{itemize}
+
+\paragraph{The memory term.} The prover then sends $\mterm=\mle{\tM}(\fcix)=\prod_{h\ge\kmem}(1+\fcix_h)\,\mle{\mem}(\fcix_{<\kmem})$, with $\mle{\mem}=\mle{\mem_0}+y\,\mle{\mem_1}+y^2\,\mle{\mem_2}$, a claim on the stack (\S\ref{sec:link-terminal}). With it the verifier holds every target at $\fcix$ but the program's: $\mle{\tY}(\fcix)=\cmp{\mathrm{addr}}\mle{\mathrm{idx}}(\fcix)+\cmp{\mathrm{pres}}\prod_{h\ge\kmem}(1+\fcix_h)+\cmp{\mathrm{word}}\mterm$, $\mle{\tM}(\fcix)=\mterm$, and the state's two weights. The program's, $\mle{\tX}(\fcix)$ and $\mle{\tX}_{\fp}(\fcix)$, take the program split by opcode (\S\ref{sec:link-split}), which the verifier evaluates last.
+
+\subsection{The state link}\label{sec:state}
+
+\begin{lemma}[The state identity]\label{lem:state}
+Suppose the executed rows' cycle pointers are one-hot. Their state terms in \eqref{eq:link-index} equal its right side, as polynomials in $\zst$, $\cmp{\pc}$ and $\cmp{\fp}$, if and only if the state link holds (Definition~\ref{def:links}).
+\end{lemma}
+
+\begin{proof}
+The $\eq(\zst,i)$, $i<2^{\kptr}$, are linearly independent, so the identity holds at each $i$, and in each of the coordinates $1$, $\pc$, $\fp$ of $\st$ and $\stn$. Let $n_i$ be the number of rows whose cycle pointer names $i$. The constant coordinate reads $n_i+n_{i-1}=[i=0]+[i=\ncyc]$ modulo $2$ ($n_{-1}=0$), so $n_i$ is odd for $i<\ncyc$ and even from $\ncyc$ on, as $\ncyc<2^{\kptr}$. There are $\ncyc$ executed rows in all, so each cycle below $\ncyc$ has exactly one row and no row names another. With $u_c$ the row of cycle $c$, the $\pc$ and $\fp$ coordinates then read $(\pc,\fp)(u_0)=(\gen^0,\gen^0)$, $(\pc,\fp)(u_c)=(\nxt{\pc},\nxt{\fp})(u_{c-1})$ for $0<c<\ncyc$, and $(\nxt{\pc},\nxt{\fp})(u_{\ncyc-1})=(\gen^{2^{\kbc}-1},\gen^{0})$. The converse is the completeness above.
+\end{proof}
+
+The identity fixes each cycle's row count only modulo $2$: the $\ncyc$ the verifier uses, the announced counts' total, is what leaves exactly one row per cycle.
+
+\subsection{The row side}\label{sec:link-row}
+
+With $r=\fcix$, the verifier draws, in one packed draw, the fresh coefficients $\bat{\mathrm{cert}}$ and $\bat{\mathrm{jmp},k}$, $k<4$, one per \texttt{JUMP} constraint.
+
+\paragraph{The index claim over the rows.} By Fact~\ref{fact:hot} each scattered array at $r$ is a sum over the rows of its weight times the row's pointer at $r$: for pointer column $p$ of $T_j$, $\mle{\hot{p(u)}}(r)=\prod_c\chf{c}(p(u);\dig{r}{c})$, and $\mle{\hot{p(u)}^{(k)}}(r)=\wsh{k}(p(u);\dig{r}{0})\prod_{c\ge1}\chf{c}(p(u);\dig{r}{c})$. So the summand at $r$, which the index side's last claim asserts, is $\sum_j\sum_{u\in\cube{\tau_j}}G_j(u)$ with
+\[
+  G_j(u)=\sum_{p}\Bigl(\cf{p}(u)\,\mle{\hot{p(u)}}(r)+\sum_{k\ge1}\cf{p,k}(u)\,\mle{\hot{p(u)}^{(k)}}(r)\Bigr)+\eq(0,r)\,\rw{j}(u)\,\rown{j}(u),
+\]
+over the pointer columns $p$ of $T_j$, and the coefficients:
+\begin{itemize}[itemsep=1pt,topsep=3pt]
+\item the cycle pointer's: $\cf{p}(u)=[u<\nexec{j}]\bigl(\eq(\zst,r)\,\st(u)+\mathrm{shift}(\zst,r)\,\stn(u)\bigr)$;
+\item the program pointer's: $\cf{p}(u)=\rw{j}(u)\bigl(\mle{\tX}(r)+\fp(u)\,\mle{\tX}_{\fp}(r)\bigr)$;
+\item a memory pointer's: $\cf{p}(u)=\bat{\mathrm{mem}}\rw{j}(u)\bigl(\sum_{a}\amu{j,a}\gate_a(u)\,\mle{\tY}(r)+\sum_{\rsc\cdot\word{p}}\amu{j,a}\,\cmp{\mathrm{word}}\,\rsc(u)\,\mterm\bigr)$, over the accesses $a$ with $p_a=p$ and $k_a=0$, then over the reads of $\word{p}$; and $\cf{p,k}(u)=\bat{\mathrm{mem}}\rw{j}(u)\sum_a\amu{j,a}\gate_a(u)\,\mle{\tY}(r)$ over the accesses with $p_a=p$ and $k_a=k$.
+\end{itemize}
+
+\paragraph{What the row side adds.} Two sums that vanish when the links hold join the claim, with the fresh coefficients:
+\begin{itemize}[itemsep=1pt,topsep=3pt]
+\item the \emph{mirror certificates} $\bat{\mathrm{cert}}\,\cw{q}\,\rw{j}(u)\sum_c\chc{c}\bigl(\chf{c}(q(u);\dig{r}{c})\,\chf{c}(q(u);1+\dig{r}{c})+\mir(\dig{r}{c})\bigr)$, for each pointer column $q$ of $T_j$, zero on every executed row where each chunk is one-hot (Lemma~\ref{lem:mirror}), and on every padding row, where $\rw{j}$ vanishes;
+\item \texttt{JUMP}'s constraints $C_k$, $\eq(\zrowp{<\tau_j},u)\sum_{k<4}\bat{\mathrm{jmp},k}C_k(u)$ on every row of its table, padding rows included.
+\end{itemize}
+
+\paragraph{The sumcheck.} Table $T_j$ sits at the rows $u\in\cube{\taumax}$ with $u_{\ge\tau_j}=0$, the factor $\prod_{h\ge\tau_j}(1+u_h)$, and pointer column $q$ at $q\in\cube{\lceil\log_2\nptr\rceil}$, the factor $\eq(q,\cdot)$; a table's other terms, its own side and \texttt{JUMP}'s constraints, sit at $q=0$. The row side is the sumcheck of the sum of all these terms against the index side's claim: first $\taumax$ rounds over the rows, low bit first, of degree $\max(\nchunk+2,4)$ (a coefficient of degree two in the row's variables times $\nchunk$ functionals; a weight, a gate and a form of degree two), ending at $\fcrow\in\E^{\taumax}$; then $\lceil\log_2\nptr\rceil$ rounds over the pointer columns, of degree $\max(\nchunk+1,3)$, ending at $\fccol$. In the second part a pointer column's coefficients and words are those at its table's row point $\fcrow_{<\tau_j}$, times $\prod_{h\ge\tau_j}(1+\fcrow_h)$ for the coefficients, each extended multilinearly over $q$. The prover sends one coefficient fewer than each round's degree plus one (\S\ref{sec:prelim}).
+
+\subsection{The terminal check}\label{sec:link-terminal}
+
+The prover sends, in one message, every table's other columns at its row point $\fcrow_{<\tau_j}$, the virtual ones included, tables in opcode order and columns in the order of \S\ref{sec:tables}; then the $64$ bit slices
+\[
+  s_b=\sum_{q<\nptr}\eq(\fccol,q)\,\mle{w_{q,b}}\bigl(\fcrow_{<\tau_{j(q)}}\bigr),\qquad b<64,
+\]
+$w_{q,b}$ bit $b$ of pointer column $q$, as a $\{0,1\}$-valued column, and $j(q)$ its table. The verifier forms:
+\begin{itemize}[itemsep=1pt,topsep=3pt]
+\item from the slices, $\chf{c}(s;\dig{r}{c})=\sum_v\eq(\dig{r}{c},v)\,s_{\cho{c}+v}$, the same at $1+\dig{r}{c}$, and each $\wsh{k}(s;\dig{r}{0})$: linear in the bits, they are the pointer columns' functionals combined over $q$ (\S\ref{sec:pointers});
+\item from the values, every form, and the weights at a table's row point $\chi=\fcrow_{<\tau_j}$: $\mle{\rw{j}}(\chi)=\tw{j}\sum_{u<\nexec{j}}\eq(\zrowp{<\tau_j},u)\,\eq(\chi,u)$, a walk over the bits of $\nexec{j}$ as in Lemma~\ref{lem:suffix}, and $[u<\nexec{j}]$ at $\chi$, $1+\padw{\nexec{j}}(\chi)$;
+\item each coefficient combined over the pointer columns, $\sum_q\eq(\fccol,q)\prod_{h\ge\tau_{j(q)}}(1+\fcrow_h)\,\cf{q}(\chi)$, and the same for the shifted ones and the certificates'.
+\end{itemize}
+It checks that the summand they make at $(\fcrow,\fccol)$ is the last round's value. The program pointer's coefficient holds $\mle{\tX}(r)$ and $\mle{\tX}_{\fp}(r)$, whose program parts are not known yet, and the summand is affine in them: the verifier checks the rest now and the program parts last (\S\ref{sec:link-split}).
+
+\paragraph{What the link leaves.}
+\begin{itemize}[itemsep=1pt,topsep=3pt]
+\item The memory term: $\sum_{\ell<3}y^{\ell}\prod_{h\ge\kmem}(1+r_h)\,\mle{\mem_\ell}(r_{<\kmem})=\mterm$, a claim on the stack.
+\item Each value sent at a row point: a claim on its column, which a column riding a slot of $\qkeccak$ turns into a claim on $\qkeccak$ (\S\ref{sec:tab-keccak}); the virtual columns' go to the Keccak reduction (\S\ref{sec:e2e-keccak}).
+\item The bit slices: one ring-switched claim (Annex~\ref{annex:rs}), a piece per pointer column, at its place in the stack and its table's row point, scaled by $\eq(\fccol,q)$.
+\item The program split at $r_{<\kbc}$ (\S\ref{sec:link-split}).
+\end{itemize}
+
+\subsection{The program split}\label{sec:link-split}
+
+A link reads some slots of an instruction for some opcodes only, so the program terms take the program split by opcode. Over the instructions $i<2^{\kbc}$, the \emph{split columns} are $\splt{j}(i)=[\mathrm{op}(i)=j]$, $\splt{j,s}(i)=[\mathrm{op}(i)=j]\,P(i,s)$ and $\splt{j,s}^{\pc}(i)=[\mathrm{op}(i)=j]\,\gen^{i}P(i,s)$ for the operand slots $s\ge4$, the last only for a pair $(j,s)$ some table reads times $\pc$ (\texttt{DEREF}'s slot $7$). As $\eq(r,i)=\eq(r_{<\kbc},i)\prod_{h\ge\kbc}(1+r_h)$ for $i<2^{\kbc}$,
+\[
+\begin{aligned}
+  \mle{\tX}(r)&=\bat{\mathrm{bc}}\cmp{1}\,\mle{\mathrm{idx}}(r)+\prod_{h\ge\kbc}(1+r_h)\Bigl(\bat{\mathrm{bc}}\cmp{2}+\sum_j\Bigl(\sw{j,3}\gen^{j}\,\mle{\splt{j}}+\sum_{s\ge4}\bigl(\sw{j,s}\,\mle{\splt{j,s}}+\sw{j,s}^{\pc}\,\mle{\splt{j,s}^{\pc}}\bigr)\Bigr)\Bigr),\\
+  \mle{\tX}_{\fp}(r)&=\prod_{h\ge\kbc}(1+r_h)\sum_j\sum_{s\ge4}\sw{j,s}^{\fp}\,\mle{\splt{j,s}},
+\end{aligned}
+\]
+the split columns at $r_{<\kbc}$. The verifier computes them, one pass over the program, after the opening, so that a proof failing elsewhere costs no such pass, and completes the terminal check. A recursion guest takes them as advice and defers them as a claim on the program (\S\ref{sec:deferred-claims}).
+
+\subsection{Soundness}\label{sec:link-sound}
+
+\begin{theorem}[Link soundness]\label{thm:link}
+Fix the committed columns, the memory and the announced sizes. If the links do not hold (Definition~\ref{def:links}), then for every prover the probability that the link's checks pass while every claim it leaves is true (\S\ref{sec:link-terminal}) is at most the sum of the following errors, one per verifier message, which are its round-by-round errors (Definition~\ref{def:rbr}):
+\[
+\begin{array}{ll}
+\textnormal{the packed draw of \S\ref{sec:link-challenges}:} & \max(\kptr+1,\ \taumax+6)/|\E|,\\
+\textnormal{each of the }\kptr\textnormal{ index rounds:} & 2/|\E|,\\
+\textnormal{the fresh coefficients }\bat{\mathrm{cert}},\bat{\mathrm{jmp},k}: & 1/|\E|,\\
+\textnormal{each of the }\taumax\textnormal{ row rounds:} & \max(\nchunk+2,4)/|\E|,\\
+\textnormal{each of the }\lceil\log_2\nptr\rceil\textnormal{ column rounds:} & \max(\nchunk+1,3)/|\E|.
+\end{array}
+\]
+If the links hold, the honest prover passes every check.
+\end{theorem}
+
+\begin{proof}
+Completeness is \S\ref{sec:link-index}'s, with the certificates and the constraints zero. A false statement fails in one of three ways.
+
+\emph{A pointer is not one-hot.} Some chunk $c$ of pointer column $q$ on an executed row $u$ of $T_j$ is not one-hot, so its mirror polynomial in $\dig{r}{c}$ is nonzero (Lemma~\ref{lem:mirror}). The certificates' sum, $\sum\rw{j}(u)\,\cw{q}\,\chc{c}(\cdots)$ over the executed rows, columns and chunks, is then a nonzero polynomial in $r$ whose coefficients are polynomials of degree at most $\taumax+3$ in $\tw{j}$, $\zrow$, $\cw{q}$ and $\chc{c}$, distinct rows having independent weights $\eq(\zrowp{<\tau_j},u)$. It stays nonzero through the packed draw except with probability $(\taumax+3)/|\E|$ (Lemma~\ref{lem:sz}), and through each index round except with probability $2/|\E|$, its degree in each coordinate of $r$. At $r$ it is a nonzero value, which $\bat{\mathrm{cert}}$ multiplies: the row side's claim then differs from the sum it proves except with probability $1/|\E|$.
+
+\emph{Pointers one-hot, a link fails.} Let $\Delta$ be the left side of \eqref{eq:link-index} less the right, a polynomial in the packed draw's challenges. Its state part, in $\zst$, $\cmp{\pc}$, $\cmp{\fp}$, is nonzero if the state link fails (Lemma~\ref{lem:state}). Its memory part is $\bat{\mathrm{mem}}\sum_{j,u,a}\amu{j,a}\rw{j}(u)\gate_a(u)E_{u,a}$, with $E_{u,a}$ affine in $\cmp{\mathrm{addr}},\cmp{\mathrm{word}},\cmp{\mathrm{pres}}$: the access's address less $\gen^{i}$, its value less $\mem(i)$ and its presence less one, all three its own if the shift leaves the window, where $\hot{}^{(k_a)}$ vanishes. Its program part is $\bat{\mathrm{bc}}\sum_{j,u}\rw{j}(u)\sum_s\cmp{s}(\cdots)$, each slot's difference. The monomials $\bat{\mathrm{mem}}\amu{j,a}\tw{j}$ and $\bat{\mathrm{bc}}\tw{j}$, the independent row weights and the independent $\cmp{s}$ separate every access and every slot of every row, so $\Delta\neq0$ when a link fails. Its degree is at most $\kptr+1$ in its state part, $\taumax+4$ in its memory part and $\taumax+6$ in its program part, so the draw zeroes it with probability at most $\max(\kptr+1,\taumax+6)/|\E|$. Otherwise the index side starts from a false claim, which survives each round with probability at most $2/|\E|$. At $r$, the certificates being zero, the row side's claim is false unless $\sum_k\bat{\mathrm{jmp},k}J_k$ makes up the difference, $J_k$ the constraints' sums, with probability at most $1/|\E|$.
+
+\emph{Every link holds, a constraint fails.} Then $J_k=\sum_u\eq(\zrowp{<\tau_j},u)\,C_k(u)$ is a nonzero polynomial of degree at most $\taumax$ in $\zrow$ for some $k$, zeroed by the draw with probability at most $\taumax/|\E|$, and the fresh coefficients cancel it with probability at most $1/|\E|$.
+
+In each case the row side then starts from a false claim. A row round's polynomial has degree $\max(\nchunk+2,4)$ and a column round's $\max(\nchunk+1,3)$ (\S\ref{sec:link-row}), so a false claim survives each with probability at most that over $|\E|$ (Fact~\ref{fact:sumcheck}), and a false last claim fails the terminal check, the values it reads being true. The invariant holds while one of these polynomials, the challenges drawn so far substituted, is nonzero, or while the current claim is false; a message's error is the largest of its causes.
+\end{proof}
+
+\paragraph{No grinding.} With $\kptr\le24$, so $\taumax\le24$, and $\nchunk\le9$, every error above is at most $30/|\E|$. Outside the PCS, an error is $N/|\E|$ with $N<2^{64}$, the OOD sample having bound the commitment to one polynomial, so no list factor enters; with $|\E|=2^{192}$ each is below $2^{-128}$ and no message of the link grinds.

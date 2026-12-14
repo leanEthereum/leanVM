@@ -48,6 +48,12 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "lpq_buffer_free")]
     private static partial void BufferFree(byte* data, nuint length);
 
+    [LibraryImport(Library, EntryPoint = "lpq_set_low_memory")]
+    internal static partial void SetLowMemory(int on);
+
+    [LibraryImport(Library, EntryPoint = "lpq_warm_memory")]
+    internal static partial int WarmMemory(nuint bytes);
+
     [LibraryImport(Library, EntryPoint = "lpq_protocol_version")]
     internal static partial uint ProtocolVersion();
 
@@ -59,6 +65,9 @@ internal static unsafe partial class Native
 
     [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_from_bytes")]
     internal static partial int XmssFromBytes(byte* data, nuint length, out XmssKeyHandle output);
+
+    [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_from_seed_pruned")]
+    internal static partial int XmssFromSeedPruned(byte* seed, nuint seedLength, uint first, uint last, out XmssKeyHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_to_bytes")]
     internal static partial int XmssToBytes(XmssKeyHandle key, out Buffer output);
@@ -73,11 +82,8 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_public_key")]
     internal static partial int XmssPublicKey(XmssKeyHandle key, out Buffer output);
 
-    [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_prepare")]
-    internal static partial int XmssPrepare(XmssKeyHandle key, uint leafIndex);
-
-    [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_set_bottom_tree_cache_size")]
-    internal static partial int XmssSetBottomTreeCacheSize(XmssKeyHandle key, nuint size);
+    [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_leaf_indices")]
+    internal static partial int XmssLeafIndices(XmssKeyHandle key, out uint first, out uint last);
 
     [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_sign")]
     internal static partial int XmssSign(XmssKeyHandle key, byte* message, nuint messageLength, uint leafIndex, out Buffer output);
@@ -137,8 +143,11 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_destroy")]
     internal static partial void AggregateDestroy(nint aggregate);
 
-    [LibraryImport(Library, EntryPoint = "lpq_vrf_key_new")]
-    internal static partial int VrfKeyNew(byte* seed, nuint seedLength, uint start, uint end, out VrfKeyHandle output);
+    [LibraryImport(Library, EntryPoint = "lpq_vrf_key_from_seed")]
+    internal static partial int VrfKeyFromSeed(byte* seed, nuint seedLength, out VrfKeyHandle output);
+
+    [LibraryImport(Library, EntryPoint = "lpq_vrf_key_from_seed_pruned")]
+    internal static partial int VrfKeyFromSeedPruned(byte* seed, nuint seedLength, uint first, uint last, out VrfKeyHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_vrf_key_from_cache_bytes")]
     internal static partial int VrfKeyFromCacheBytes(

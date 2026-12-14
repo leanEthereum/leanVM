@@ -1,152 +1,132 @@
 % !TeX root = ../drafts/07-instruction-tables.tex
 \section{The instruction tables}\label{sec:tables}
 
-Each instruction has its own table. A table's columns are numbered in the order listed, and its flushes come in the order listed: the state's, the bytecode's, then the memory's as written. Both orders are normative: they fix where each column sits in the stack (\S\ref{sec:stacking}) and each flush in the leaf stacks (\S\ref{sec:leafstack}).
-
-Write $\rdf{\sep,\addr,\cnt,\val_0,\val_1, \dots}$ for the pair \pull\ $\tup{\sep,\addr,\cnt,\val_0,\val_1, \dots }$, \push\ $\tup{\sep,\addr,\gen\cdot\cnt,\val_0,\val_1, \dots}$: every flush below but the state's.
+Each instruction has its own table (\S\ref{sec:arith-tables}). A table's columns, its pointer columns and its accesses are numbered in the order listed. These orders are normative: they fix where each column sits in the stack (\S\ref{sec:stacking}), the order of the values the prover sends (\S\ref{sec:link-terminal}), and the order of the challenges $\amu{j,a}$ and $\cw{q}$ (\S\ref{sec:link-challenges}). Pointer columns are named $\mathit{ix}$, and every table has its program pointer $\mathit{ix}_{\mathit{bc}}$ and its cycle pointer $\mathit{ix}_{\mathit{cycle}}$, its last two columns. We write an access as
+\[
+  p^{+k}:\ \mathit{address}\ \mapsto\ \mathit{value}\quad[\gate],
+\]
+$k$ left out when zero and the gate when there is none: it reaches the cell $k$ past the one $p$ names, which must have that address and hold that value (Definition~\ref{def:links}). In an address, $\fp\cdot\bcs{s}$ is a framed access's frame (\S\ref{sec:arith-tables}). Every table but \texttt{JUMP} steps the state: its successor is $(\gen\cdot\pc,\fp)$.
 
 \subsection{\texttt{XOR}}\label{sec:tab-xor}
 
-\texttt{XOR}\ $[o_A,o_B,o_C]$ asserts $\loc{o_C}=\loc{o_A}+\loc{o_B}$, the $128$-bit field sum (in $\E$).
+\texttt{XOR}\ $[o_A,o_B,o_C]$ asserts $\loc{o_C}=\loc{o_A}+\loc{o_B}$, the $192$-bit field sum (in $\E$). Its operands are slots $4$, $5$, $6$.
 \begin{itemize}
-\item \textbf{Columns:} $\pc,\fp$; operands $o_A,o_B,o_C$; the two read values $(v_{A,i})_{i\in\{0,1\}}$ and $(v_{B,i})_{i\in\{0,1\}}$; memory counts $r_A,r_B,r_C$; bytecode count $r_{\mathrm{bc}}$.
+\item \textbf{Columns:} $\pc,\fp$; pointers $\mathit{ix}_A,\mathit{ix}_B,\mathit{ix}_C,\mathit{ix}_{\mathit{bc}},\mathit{ix}_{\mathit{cycle}}$.
+\item \textbf{Operand equations:} none.
+\item \textbf{Accesses:}
+  \begin{align*}
+    &\mathit{ix}_A:\ \fp\cdot\bcs{4}\mapsto\word{\mathit{ix}_A},\qquad
+    \mathit{ix}_B:\ \fp\cdot\bcs{5}\mapsto\word{\mathit{ix}_B},\\
+    &\mathit{ix}_C:\ \fp\cdot\bcs{6}\mapsto\word{\mathit{ix}_A}+\word{\mathit{ix}_B}.
+  \end{align*}
 \item \textbf{Constraints:} none.
-\item \textbf{Flushes:}
-  \begin{itemize}
-  \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
-  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{XOR},o_A,o_B,o_C,0,0}$.
-  \item \textbf{Memory:}
-    \begin{align*}
-      &\rdf{\dsep{MEM},\fp\cdot o_X,r_X,v_{X,0},v_{X,1}}\quad(X\in\{A,B\}),\\
-      &\rdf{\dsep{MEM},\fp\cdot o_C,r_C,v_{A,0}+v_{B,0},v_{A,1}+v_{B,1}}.
-    \end{align*}
-  \end{itemize}
 \end{itemize}
+The words read at $\mathit{ix}_A$ and $\mathit{ix}_B$ are no columns: the first two accesses only pin their addresses, and the third reads them where they lie.
 
 \subsection{\texttt{MUL\_NATIVE}}\label{sec:tab-mul}
 
-\texttt{MUL\_NATIVE}\ $[o_A,o_B,o_C]$ asserts $\loc{o_C}=\loc{o_A} \cdot \loc{o_B}$, the $128$-bit field multiplication (in $\E$).
+\texttt{MUL\_NATIVE}\ $[o_A,o_B,o_C]$ asserts $\loc{o_C}=\loc{o_A}\cdot\loc{o_B}$, the $192$-bit field multiplication (in $\E$). Its operands are slots $4$, $5$, $6$.
 \begin{itemize}
-\item \textbf{Columns:} $\pc,\fp$; operands $o_A,o_B,o_C$; the two read values $(v_{A,i})_{i\in\{0,1\}}$ and $(v_{B,i})_{i\in\{0,1\}}$; memory counts $r_A,r_B,r_C$; bytecode count $r_{\mathrm{bc}}$.
+\item \textbf{Columns:} $\pc,\fp$; the first factor's limbs $a_0,a_1,a_2$; pointers $\mathit{ix}_A,\mathit{ix}_B,\mathit{ix}_C,\mathit{ix}_{\mathit{bc}},\mathit{ix}_{\mathit{cycle}}$.
+\item \textbf{Operand equations:} none.
+\item \textbf{Accesses}, with $a=a_0+y\,a_1+y^2a_2$:
+  \begin{align*}
+    &\mathit{ix}_A:\ \fp\cdot\bcs{4}\mapsto a,\qquad
+    \mathit{ix}_B:\ \fp\cdot\bcs{5}\mapsto\word{\mathit{ix}_B},\\
+    &\mathit{ix}_C:\ \fp\cdot\bcs{6}\mapsto a\cdot\word{\mathit{ix}_B}.
+  \end{align*}
 \item \textbf{Constraints:} none.
-\item \textbf{Flushes:}
-  \begin{itemize}
-  \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
-  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{MUL},o_A,o_B,o_C,0,0}$.
-  \item \textbf{Memory} (the destination carries $v_Av_B$ in $\E$, of degree two). With $y^2=\gen y+1$ (\S\ref{sec:vm}), put
-    \[
-    p_0=v_{A,0}v_{B,0},\qquad
-    p_1=v_{A,0}v_{B,1}+v_{A,1}v_{B,0},\qquad
-    p_2=v_{A,1}v_{B,1},
-    \]
-    four products over the four pairs $v_{A,i}v_{B,j}$:
-    \begin{align*}
-      &\rdf{\dsep{MEM},\fp\cdot o_X,r_X,v_{X,0},v_{X,1}}\quad(X\in\{A,B\}),\\
-      &\rdf{\dsep{MEM},\fp\cdot o_C,r_C,p_0+p_2,p_1+\gen\,p_2}.
-    \end{align*}
-  \end{itemize}
 \end{itemize}
+A read's scale is affine, so the first factor is committed and the second read where it lies.
 
 \subsection{\texttt{SET\_CONSTANT}}\label{sec:tab-set}
 
-\texttt{SET\_CONSTANT}\ $[o,k_0,k_1]$ asserts $\loc{o}=k_0+k_1y$.
+\texttt{SET\_CONSTANT}\ $[o,k_0,k_1,k_2]$ asserts $\loc{o}=k_0+k_1y+k_2y^2$. Its operand is slot $4$ and its immediate slots $5$, $6$, $7$.
 \begin{itemize}
-\item \textbf{Columns:} $\pc,\fp$; operand $o$; immediate $(k_i)_{i\in\{0,1\}}$; memory count $r$; bytecode count $r_{\mathrm{bc}}$.
+\item \textbf{Columns:} $\pc,\fp$; pointers $\mathit{ix},\mathit{ix}_{\mathit{bc}},\mathit{ix}_{\mathit{cycle}}$.
+\item \textbf{Operand equations:} none.
+\item \textbf{Accesses:} $\mathit{ix}:\ \fp\cdot\bcs{4}\mapsto\bcs{5}+y\,\bcs{6}+y^2\,\bcs{7}$.
 \item \textbf{Constraints:} none.
-\item \textbf{Flushes:}
-  \begin{itemize}
-  \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
-  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{SET},o,k_0,k_1,0,0}$.
-  \item \textbf{Memory:} $\rdf{\dsep{MEM},\fp\cdot o,r,k_0,k_1}$.
-  \end{itemize}
 \end{itemize}
 
 \subsection{\texttt{DEREF}}\label{sec:tab-deref}
 
-\texttt{DEREF}\ $[o_1,o_2,o_3;\,\dmode]$ reads a pointer and asserts the cell it points to. The row reads three cells:
+\texttt{DEREF}\ $[o_1,o_2,o_3;\,\dmode]$ reads a pointer and asserts the cell it points to. Its operands are slots $4$, $5$, $6$, and its mode flags $(f_{\pc},f_{\fp})$ slots $7$ and $8$: $(0,0)$ for $\texttt{deref\_cell}[o_3]$, $(1,0)$ for $\texttt{deref\_pc}$, $(0,1)$ for $\texttt{deref\_fp}$. The row reaches three cells: the \emph{pointer} $\mathit{ptr}=\loc{o_1}$, the \emph{target} at the dereferenced address $\mathit{ptr}\cdot o_2$, and the \emph{local} cell $\loc{o_3}$. The target must hold the source the mode chooses (\S\ref{sec:vm}): the local cell, $\gen^{2}\cdot\pc$ or $\fp$.
 \begin{itemize}
-\item the \emph{pointer} $p$, at $\fp\cdot o_1$;
-\item the \emph{target} $v_2$, at the dereferenced address $p\cdot o_2$;
-\item the \emph{local} value $v_3$, at $\fp\cdot o_3$.
-\end{itemize}
-The store asserts that $v_2$ equals the source chosen by the mode $\dmode$ (\S\ref{sec:vm}): the local cell $v_3$, the return address $\gen^{2}\cdot\pc$, or the frame pointer $\fp$. The mode is two boolean flags $(f_{\pc},f_{\fp})$: $(0,0)$ for $\texttt{deref\_cell}[o_3]$, $(1,0)$ for $\texttt{deref\_pc}$, $(0,1)$ for $\texttt{deref\_fp}$.
-\begin{itemize}
-\item \textbf{Columns:} $\pc,\fp$; operands $o_1,o_2,o_3$; flags $f_{\pc},f_{\fp}$; pointer $p$ (a single $\K$-limb); the local value $(v_{3,i})_{i\in\{0,1\}}$; memory counts $r_1,r_2,r_3$; bytecode count $r_{\mathrm{bc}}$.
+\item \textbf{Columns:} $\pc,\fp$; the pointer $\mathit{ptr}$ (a single $\K$-limb); the offset $o_2$; $s=f_{\pc}+f_{\fp}$; pointers $\mathit{ix}_{\mathit{ptr}},\mathit{ix}_{\mathit{target}},\mathit{ix}_{\mathit{local}},\mathit{ix}_{\mathit{bc}},\mathit{ix}_{\mathit{cycle}}$.
+\item \textbf{Operand equations:} $\bcs{5}=o_2$ and $\bcs{7}+\bcs{8}=s$.
+\item \textbf{Accesses:}
+  \begin{align*}
+    &\mathit{ix}_{\mathit{ptr}}:\ \fp\cdot\bcs{4}\mapsto\mathit{ptr},\\
+    &\mathit{ix}_{\mathit{target}}:\ \mathit{ptr}\cdot o_2\mapsto(1+s)\,\word{\mathit{ix}_{\mathit{local}}}+\gen^{2}\cdot\pc\cdot\bcs{7}+\fp\cdot\bcs{8},\\
+    &\mathit{ix}_{\mathit{local}}:\ \fp\cdot\bcs{6}\mapsto\word{\mathit{ix}_{\mathit{local}}}.
+  \end{align*}
 \item \textbf{Constraints:} none.
-\item \textbf{Flushes:}
-  \begin{itemize}
-  \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
-  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{DRF},o_1,o_2,o_3,f_{\pc},f_{\fp}}$.
-  \item \textbf{Memory}, the target giving $v_3$, $\gen^{2}\cdot\pc$ or $\fp$ at the three flag settings:
-    \begin{align*}
-      &\rdf{\dsep{MEM},\fp\cdot o_1,r_1,p,0},\\
-      &\rdf{\dsep{MEM},p\cdot o_2,r_2,\bar f\,v_{3,0}+f_{\pc}\,(\gen^{2}\cdot\pc)+f_{\fp}\,\fp,\ \bar f\,v_{3,1}},
-      \quad \bar f=1+f_{\pc}+f_{\fp},\\
-      &\rdf{\dsep{MEM},\fp\cdot o_3,r_3,v_{3,0},v_{3,1}}.
-    \end{align*}
-  \end{itemize}
 \end{itemize}
+A valid encoding makes $s$ a bit, so the target holds the local word, $\gen^{2}\cdot\pc$ or $\fp$ at the three flag settings. The first access asserts $\loc{o_1}\in\K$.
 
 \subsection{\texttt{JUMP}}\label{sec:tab-jump}
 
-\texttt{JUMP}\ $[o_c,o_d,o_f]$ performs a conditional jump on whether the condition $v_{\mathrm{cond}}=\loc{o_c}$ is nonzero. It transfers to $\pc\gets v_{\pc} = \loc{o_d}$, $\fp\gets v_{\fp} = \loc{o_f}$ when $v_{\mathrm{cond}}\neq0$, and defaults to $\pc\gets\gen\cdot\pc$, $\fp\gets\fp$ otherwise. $v_{\mathrm{cond}}, v_{\fp}, v_{\pc}$ must be $\K$-valued. The branch is taken according to a boolean indicator column $b=[\,v_{\mathrm{cond}}\neq0\,]$, certified by a prover-supplied inverse $w$ and 2 constraints:
-
+\texttt{JUMP}\ $[o_c,o_d,o_f]$ performs a conditional jump on whether the condition $v_{\mathrm{cond}}=\loc{o_c}$ is nonzero. It transfers to $\pc\gets v_{\pc}=\loc{o_d}$, $\fp\gets v_{\fp}=\loc{o_f}$ when $v_{\mathrm{cond}}\neq0$, and defaults to $\pc\gets\gen\cdot\pc$, $\fp\gets\fp$ otherwise. Its operands are slots $4$, $5$, $6$. $v_{\mathrm{cond}}$, $v_{\pc}$ and $v_{\fp}$ must be $\K$-valued. The branch is taken according to a boolean indicator column $b=[\,v_{\mathrm{cond}}\neq0\,]$, certified by a prover-supplied inverse $w$, and the successor is committed, so that the state link stays affine; the constraints tie it to the jump.
 \begin{itemize}
-\item \textbf{Columns:} $\pc,\fp$; operands $o_c,o_d,o_f$; the condition $v_{\mathrm{cond}}$, the destination $v_{\pc}$ and the frame $v_{\fp}$; memory counts $r_c,r_d,r_f$; bytecode count $r_{\mathrm{bc}}$; inverse $w$ (honest prover sets $w = v_{\mathrm{cond}}^{-1}$ if $v_{\mathrm{cond}}\neq0$, otherwise $w=0$); boolean indicator $b$.
-\item \textbf{Constraints:}  $b=v_{\mathrm{cond}}\cdot w$ and $v_{\mathrm{cond}}\,(b+1)=0$
-\item \textbf{Flushes:}
-  \begin{itemize}
-  \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},b\,v_{\pc}+b\,(\gen\cdot\pc)+\gen\cdot\pc,\;b\,v_{\fp}+b\,\fp+\fp}$.
-  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{JMP},o_c,o_d,o_f,0,0}$.
-  \item \textbf{Memory:}
-    \begin{align*}
-      &\rdf{\dsep{MEM},\fp\cdot o_c,r_c,v_{\mathrm{cond}},0},\\
-      &\rdf{\dsep{MEM},\fp\cdot o_d,r_d,v_{\pc},0},\\
-      &\rdf{\dsep{MEM},\fp\cdot o_f,r_f,v_{\fp},0}.
-    \end{align*}
-  \end{itemize}
+\item \textbf{Columns:} $\pc,\fp$; the words $v_{\mathrm{cond}},v_{\pc},v_{\fp}$ (one $\K$-limb each); the successor $\pc_{\mathrm{next}},\fp_{\mathrm{next}}$; the inverse $w$ (an honest prover sets $w=v_{\mathrm{cond}}^{-1}$ if $v_{\mathrm{cond}}\neq0$, otherwise $w=0$); the indicator $b$; pointers $\mathit{ix}_c,\mathit{ix}_d,\mathit{ix}_f,\mathit{ix}_{\mathit{bc}},\mathit{ix}_{\mathit{cycle}}$.
+\item \textbf{Successor:} $(\pc_{\mathrm{next}},\fp_{\mathrm{next}})$.
+\item \textbf{Operand equations:} none.
+\item \textbf{Accesses:}
+  \[
+    \mathit{ix}_c:\ \fp\cdot\bcs{4}\mapsto v_{\mathrm{cond}},\qquad
+    \mathit{ix}_d:\ \fp\cdot\bcs{5}\mapsto v_{\pc},\qquad
+    \mathit{ix}_f:\ \fp\cdot\bcs{6}\mapsto v_{\fp}.
+  \]
+\item \textbf{Constraints}, in this order:
+  \[
+    b+v_{\mathrm{cond}}\,w,\qquad v_{\mathrm{cond}}\,(b+1),\qquad \pc_{\mathrm{next}}+b\,v_{\pc}+(1+b)\,\gen\cdot\pc,\qquad \fp_{\mathrm{next}}+b\,v_{\fp}+(1+b)\,\fp.
+  \]
 \end{itemize}
 
 \subsection{\texttt{KECCAK}}\label{sec:tab-keccak}
 
-One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak} rather than by constraints. A row has $92$ columns, in this order:
+One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak} rather than by constraints. Its offsets $o_{m_0},\dots,o_{m_3}$, $o_{\mathit{tail}}$, $o_{\mathit{b8}}$, $o_{\mathit{cap}}$, $o_{\mathit{out}}$, $o_{x_0}$, $o_{x_1}$ are slots $4$ to $13$ and its flag word $F$ slot $14$. The \emph{window} $\kwin{s}$ is the word whose byte $b<8$ is the output's byte $s+b$ if $0\le s+b<18$, and zero otherwise; the input window $\kiwin{s}$ is the word whose byte $b$ is the input's byte $s+b$. A row has $100$ columns, in this order:
 \begin{itemize}
-\item $\pc$, $\fp$, the eight operand offsets $o_{m_0},\dots,o_{m_3},o_{\mathit{tail}},o_{\mathit{b8}},o_{\mathit{cap}},o_{\mathit{out}}$, the two layout flags $\mathit{odd}_{\mathit{in}},\mathit{odd}_{\mathit{out}}$, the two output flags $\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}}$, and $\mathit{free}$.
-\item $\kin{\ell}$, the $25$ lanes of the state the row reads from memory.
-\item $\kout{\ell}$, the $25$ lanes the row writes back. These are \emph{virtual}: the flushes read them, but nothing commits them, and the claims the table sumcheck leaves on them are deferred to the GKR, which reduces them to claims on $\kin{\ell}$ and $\kmid{\ell}$.
-\item $27$ read counts: $r_c$ for cell $c<13$ read, $r_{13+c}$ for cell $c$ written, then $r_{\mathrm{bc}}$ for the bytecode.
+\item $\pc$, $\fp$, the flag word $F$, the fill word $\mathit{fill}_1$, the output offset $o_{\mathit{out}}$, then the fill limbs $\mathit{fill}$ and $\mathit{fill}_0$;
+\item the $25$ input lanes $\kin{\ell}$;
+\item the $35$ output words $\kout{w}$: the $25$ output lanes, then the windows $\kwin{16}$, which is lane $2\bmod x^{16}$, and $\kwin{s}$ for $s=-6,-4,-2,2,4,6,10,12,14$. Also $\kwin{0}=\kout{0}$ and $\kwin{8}=\kout{1}$;
+\item the $21$ input words $\kinw{v}$: the $13$ flags, $\kinw{k}$ being bit $k$ of $F$; then $\kin{7}\bmod x^{16}$, $\kin{9}\bmod x^{32}$, $\kiwin{58}$, $\kiwin{66}$, $\kiwin{74}\bmod x^{16}$; then $\mathrm{lo}_2$, $\mathrm{lo}_4$, $\mathrm{lo}_6$, where $\mathrm{lo}_b=\mathit{fill}_1\bmod x^{8b}$;
+\item the ten operand pointers $\mathit{ix}_{m_0},\dots,\mathit{ix}_{m_3},\mathit{ix}_{\mathit{tail}},\mathit{ix}_{\mathit{b8}},\mathit{ix}_{\mathit{cap}},\mathit{ix}_{\mathit{out}},\mathit{ix}_{x_0},\mathit{ix}_{x_1}$, then $\mathit{ix}_{\mathit{bc}}$ and $\mathit{ix}_{\mathit{cycle}}$.
 \end{itemize}
-The $25$ lanes $\kmid{\ell}$ of the state after $12$ rounds are committed too, in $\qkeccak$ (Annex~\ref{annex:keccak}), but are not columns: no constraint or flush reads them, and the table sumcheck sends nothing for them. Committing them is an optimization and nothing more: it halves the depth of the reduction.
+The input lanes are committed: $\kin{\ell}$ is slot $\ell$ of $\qkeccak$. The output words and the input words are \emph{virtual}, not committed: an input word is a run of bits of committed slots, and the output is the permutation of the input. The link's values on both go to the Keccak reduction (\S\ref{sec:e2e-keccak}). The first seven columns and the first seven pointers, $\mathit{ix}_{m_0}$ to $\mathit{ix}_{\mathit{cap}}$, are its slots $50$ to $63$ (\S\ref{keccak:segments}): these $39$ columns have no block of their own in the stack. The other five, $\mathit{ix}_{\mathit{out}}$, $\mathit{ix}_{x_0}$, $\mathit{ix}_{x_1}$, $\mathit{ix}_{\mathit{bc}}$ and $\mathit{ix}_{\mathit{cycle}}$, do. The state after $12$ rounds, $\kmid{\ell}$, is committed in $\qkeccak$ too but is not a column. The pointers come in the order the accesses first use them: $\mathit{ix}_{\mathit{cycle}}$, $\mathit{ix}_{\mathit{bc}}$, $\mathit{ix}_{m_0},\dots,\mathit{ix}_{\mathit{cap}}$, $\mathit{ix}_{x_0}$, $\mathit{ix}_{x_1}$, $\mathit{ix}_{\mathit{out}}$.
 
-The input lane $\kin{\ell}$ is slot $\ell$ of $\qkeccak$, and the first fourteen columns, $\pc$ to $\mathit{out}_{\mathit{all}}$, ride its spare slots $50$ to $63$ (\S\ref{keccak:segments}): none of these $39$ columns has a block of its own in the stack. The other $28$ committed columns, $\mathit{free}$ and the read counts, do.
+\paragraph{Cells read.} A read limb holding lane $a$ in the even layout and $b$ in the odd one is $\kin{a}+\kflag{odd}\,(\kin{a}+\kin{b})$, a missing lane being the column $\mathit{fill}$. Under $\kflag{val}$, so in the even layout, the message limbs that hold input bytes $40$ to $75$ add those bytes, so that memory holds zero there: cell $2$'s high limb adds $\kflag{val}\,\kin{5}$, cell $3$'s limbs $\kflag{val}\,\kin{6}$ and $\kflag{val}\,\kin{7}$, cell $4$'s $\kflag{val}\,\kin{8}$ and $\kflag{val}\,(\kin{9}\bmod x^{32})$. Write $(u_c,v_c)$ for message cell $c$'s limbs. Capacity cell $k$ is $(\kin{17+2k},\kin{18+2k})$. Cell $j$ of slot $x_k$ is $X_{2k+j}$:
+\[
+  X_0=\kflag{val}\,(\kin{5},\kin{6}),\quad X_1=\kflag{val}\,(\kin{7}\bmod x^{16},0),\quad X_2=\kflag{val}\,(\kiwin{58},\kiwin{66}),\quad X_3=\kflag{val}\,(\kiwin{74}\bmod x^{16},0).
+\]
 
-A limb holding lane $a$ in the even layout and $b$ in the odd one is the degree-$2$ form $a+\mathit{odd}\,(a+b)$, a limb holding no lane being the column $\mathit{free}$ when read and $0$ when written. A cell is exactly its two limbs.
+\paragraph{Cells written.} Written cell $k<9$ has the limbs of a read cell on the output lanes, $\kout{a}+\kflag{odd}_{\mathrm{out}}\,(\kout{a}+\kout{b})$, a missing lane being zero, and cell $k\ge9$ is $(\kout{2k-1},\kout{2k})$. Write $(U_k,V_k)$ for cell $k$'s limbs. The placed write $\kflag{place}_{2c}$ writes the four limbs of cells $0$ and $1$ as
+\[
+  S_c=\begin{cases}
+    \bigl(\kwin{-o}+\mathrm{lo}_o,\ \kwin{8-o},\ \kwin{16-o}+\mathrm{hi}_{o+2},\ \mathit{fill}_0\bigr) & c<4,\\
+    \bigl(\mathit{fill}_0,\ \kwin{-o}+\mathrm{lo}_o,\ \kwin{8-o},\ \kwin{16-o}+\mathrm{hi}_{o+2}\bigr) & c\ge4,
+  \end{cases}
+  \qquad o=2\,(c\bmod4),
+\]
+with $\mathrm{lo}_0=0$ and $\mathrm{hi}_b=\mathit{fill}_1+\mathrm{lo}_b$ ($\mathrm{hi}_8=0$): the value's $18$ bytes at byte $2c$, the other bytes taken from $\mathit{fill}_1$ and $\mathit{fill}_0$.
+
 \begin{itemize}
-\item \textbf{Constraints:} none. The permutation is proved by the GKR of Annex~\ref{annex:keccak}.
-\item \textbf{Flushes:}
+\item \textbf{Operand equations:} $\bcs{11}=o_{\mathit{out}}$ and $\bcs{14}=F$. The other offsets ride the instruction alone, in the frames below.
+\item \textbf{Accesses}, $31$ of them, each cell's limbs $(\mathit{lo},\mathit{hi})$ the word $\mathit{lo}+y\,\mathit{hi}$:
   \begin{itemize}
-  \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
-  \item \textbf{Bytecode:}
-    \[
-      \begin{aligned}
-        \dsep{read}\,(&\dsep{BC},\pc,r_{\mathrm{bc}},\opc{KEC},o_{m_0},o_{m_1},o_{m_2},o_{m_3},o_{\mathit{tail}},o_{\mathit{b8}},o_{\mathit{cap}},o_{\mathit{out}},\\
-        &\mathit{odd}_{\mathit{in}},\mathit{odd}_{\mathit{out}},\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}}).
-      \end{aligned}
-    \]
-  \item \textbf{Memory:} cell $c<13$ is read at $a_c$ under $\mathit{odd}_{\mathit{in}}$ and written at $\gen^{c}\fp\cdot o_{\mathit{out}}$ under $\mathit{odd}_{\mathit{out}}$, where
-    \[
-      a_c=\begin{cases}
-        \fp\cdot o_{m_c} & c<4,\\
-        \gen^{c-4}\fp\cdot o_{\mathit{tail}} & 4\le c<8,\\
-        \fp\cdot o_{\mathit{b8}} & c=8,\\
-        \gen^{c-9}\fp\cdot o_{\mathit{cap}} & 9\le c<13,
-      \end{cases}
-    \]
+  \item the nine message cells, cell $c$ with limbs $(u_c,v_c)$ above: $\mathit{ix}_{m_c}:\ \fp\cdot\bcs{4+c}\mapsto(u_c,v_c)$ for $c<4$, $\mathit{ix}_{\mathit{tail}}^{+(c-4)}:\ \gen^{c-4}\cdot\fp\cdot\bcs{8}\mapsto(u_c,v_c)$ for $4\le c<8$, and $\mathit{ix}_{\mathit{b8}}:\ \fp\cdot\bcs{9}\mapsto(u_8,v_8)$;
+  \item the capacity cells, $\mathit{ix}_{\mathit{cap}}^{+k}:\ \gen^{k}\cdot\fp\cdot\bcs{10}\mapsto(\kin{17+2k},\kin{18+2k})$ for $k<4$;
+  \item the slot cells, $\mathit{ix}_{x_k}^{+j}:\ \gen^{j}\cdot\fp\cdot\bcs{12+k}\mapsto X_{2k+j}$ for $k,j<2$;
+  \item the cells written, with $D=(U_0,V_0,U_1,V_1)$ and $D'_k=D_k+\sum_{c<8}\kflag{place}_{2c}\,(S_{c,k}+\kout{k})$, which is $S_c$ under $\kflag{place}_{2c}$ (whose even layout gives $D_k=\kout{k}$):
     \begin{align*}
-      &\rdf{\dsep{MEM},a_c,r_c,u_c,v_c} &&(c<9),\\
-      &\rdf{\dsep{MEM},a_c,r_c,\kin{2c-1},\kin{2c}} &&(9\le c<13),
+      &\mathit{ix}_{\mathit{out}}:\ \fp\cdot o_{\mathit{out}}\mapsto(D'_0,D'_1),\\
+      &\mathit{ix}_{\mathit{out}}^{+1}:\ \gen\cdot\fp\cdot o_{\mathit{out}}\mapsto(D'_2,D'_3)\quad[\kflag{out}_{\mathrm{two}}],\qquad
+       \mathit{ix}_{\mathit{out}}^{+1}:\ \gen\cdot\fp\cdot o_{\mathit{out}}\mapsto(D'_2,D'_3)\quad[\kflag{out}_{\mathrm{all}}],\\
+      &\mathit{ix}_{\mathit{out}}^{+k}:\ \gen^{k}\cdot\fp\cdot o_{\mathit{out}}\mapsto(U_k,V_k)\quad[\kflag{out}_{\mathrm{all}}]\qquad(2\le k<13).
     \end{align*}
-    the writes the same with $\kout{\ell}$ and $r_{13+c}$, the thirteen reads in cell order before the thirteen writes. The rate cells take the forms $u_c,v_c$ above; the four capacity cells hold lanes $17$ to $24$ in either layout.
-  \item \textbf{Output selection:} cell $0$ is always written, cell $1$ when $\mathit{out}_{\mathit{two}}=1$, and cells $2$ to $12$ when $\mathit{out}_{\mathit{all}}=1$; the bytecode fixes both flags to $(\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}})\in\{(0,0),(1,0),(1,1)\}$ (the pair $(0,1)$ is forbidden, \S\ref{sec:vm}). Write $c\ge1$ with flag $f$ pushes the counter $r_{13+c}\,(1+f\,(\gen+1))$: $\gen\cdot r_{13+c}$ when $f=1$, and $r_{13+c}$ when $f=0$, so the pair cancels and memory is untouched.
+    A valid program sets at most one of $\kflag{out}_{\mathrm{two}}$ and $\kflag{out}_{\mathrm{all}}$, so cell $1$ is written once or not at all. The gates are input words, bits of $F$.
   \end{itemize}
+\item \textbf{Constraints:} none. Each flag is a bit of $F$, which the program link binds.
 \end{itemize}
+The top limb of every cell read or written is zero (\S\ref{sec:vm}). The shifts reach at most $12$ cells past a pointer, inside its window, which is why each block lies in one cell window (\S\ref{sec:vm}, \S\ref{sec:prog-hashing}).

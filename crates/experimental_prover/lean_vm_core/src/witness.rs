@@ -4,14 +4,14 @@
 //! `q̂(ζ, sel_i) = c` on the stack, where `sel_i` is the high-bit selector of
 //! the column's offset.
 
-use ::pcs::stack_open::{StackClaim, SumPart};
-use primitives::field::{F64, F128};
+use ::pcs::{StackClaim, SumPart};
+use primitives::field::{F64, F192};
 use std::mem::MaybeUninit;
 
 /// Where a column sits in the stacked witness. A [`Placement::VIRTUAL`] column has no
 /// placement of its own: either its words are committed inside another column, and its
 /// evaluation claims settle there (the KECCAK columns `q_keccak` carries), or they are not
-/// committed at all and something else proves them (the KECCAK output lanes).
+/// committed at all and something else proves them (the KECCAK output and input words).
 #[derive(Clone, Copy, Debug)]
 pub struct Placement {
     pub n_vars: usize,
@@ -37,18 +37,17 @@ impl Placement {
         }
     }
 
-    /// The claim that the column takes `value` at row `point`, on the stack.
-    pub(crate) fn claim(&self, point: Vec<F128>, value: F128) -> StackClaim {
+    /// The claim on the column at row `point`, on the stack.
+    pub(crate) fn claim(&self, point: Vec<F192>) -> StackClaim {
         self.check_point(&point);
         StackClaim::Point {
             offset: self.offset,
             low_point: point,
-            value,
         }
     }
 
     /// One part of a [`StackClaim::Sum`] at row `point`.
-    pub(crate) fn sum_part(&self, point: Vec<F128>, scale: F128) -> SumPart {
+    pub(crate) fn sum_part(&self, point: Vec<F192>, scale: F192) -> SumPart {
         self.check_point(&point);
         SumPart {
             offset: self.offset,
@@ -63,7 +62,7 @@ impl Placement {
         &q[self.offset..][..1 << self.n_vars]
     }
 
-    fn check_point(&self, point: &[F128]) {
+    fn check_point(&self, point: &[F192]) {
         assert!(
             !self.is_virtual() && point.len() == self.n_vars,
             "a committed column's row point"
@@ -118,13 +117,10 @@ impl<'a> ColMut<'a> {
         unsafe { stream.copy_uninit(self.words.0.add(start), values) };
     }
 
-    /// Disjoint runs of `len` rows each, which split the column.
-    pub fn runs_of(self, len: usize) -> Vec<&'a mut [MaybeUninit<F64>]> {
-        assert!(len > 0 && self.len.is_multiple_of(len));
-        (0..self.len / len)
-            // SAFETY: the runs are disjoint rows of this window, and `self` is consumed.
-            .map(|k| unsafe { std::slice::from_raw_parts_mut(self.words.0.add(k * len).cast(), len) })
-            .collect()
+    /// The whole window, to write as one slice.
+    pub fn into_uninit(self) -> &'a mut [MaybeUninit<F64>] {
+        // SAFETY: the window's rows, and `self` is consumed.
+        unsafe { std::slice::from_raw_parts_mut(self.words.0.cast(), self.len) }
     }
 }
 
@@ -279,7 +275,8 @@ mod tests {
         let mut q = vec![F64(u64::MAX); shape.committed_len()];
         // SAFETY: the windows write only words.
         let windows = split_stack(unsafe { primitives::as_uninit_mut(&mut q) }, &placements);
-        let stream = primitives::stream::Stream::new();
+        // SAFETY: the region drops below, before `q` is read.
+        let stream = unsafe { primitives::stream::Stream::new() };
         for (i, window) in windows.iter().enumerate() {
             let column: Vec<F64> = (0..window.len()).map(|u| value(i, u)).collect();
             let cut = column.len().min(3);
@@ -289,6 +286,7 @@ mod tests {
                 window.write(&stream, cut, &column[cut..]);
             }
         }
+        drop(stream);
         drop(windows);
         let mut covered = 0;
         for (i, p) in placements.iter().enumerate().filter(|(_, p)| !p.is_virtual()) {

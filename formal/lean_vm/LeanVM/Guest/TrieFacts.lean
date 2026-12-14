@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.Check
+import Mathlib.Tactic.Ring
 
 /-!
 # Reading a trie after a store
@@ -61,6 +62,18 @@ theorem get_set_eq {α : Type} (a : α) :
 theorem getF_setF {α : Type} {a b : α} {d n m : ℕ} {t : Exec.Trie α}
     (h : getF (setF a d t n) m = some b) : (m = n ∧ b = a) ∨ getF t m = some b := by
   rw [getF_eq, setF_eq] at h; rw [getF_eq]; exact Exec.Trie.get_set h
+
+/-- **A key's value in a list stored into a trie** is one of the list's entries, or the trie's own. -/
+theorem trieGo_get {α : Type} : ∀ (l : List (ℕ × α)) (t : Exec.Trie α) {k : ℕ} {v : α},
+    getF (trieGo l t) k = some v → (k, v) ∈ l ∨ getF t k = some v
+  | [], _, _, _, h => .inr h
+  | p :: l, t, _, _, h => by
+    rw [trieGo_cons] at h
+    rcases trieGo_get l _ h with h | h
+    · exact .inl (List.mem_cons_of_mem _ h)
+    · rcases getF_setF h with ⟨rfl, rfl⟩ | h
+      · exact .inl (by simp)
+      · exact .inr h
 
 end
 

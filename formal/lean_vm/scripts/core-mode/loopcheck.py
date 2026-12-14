@@ -1,8 +1,8 @@
-"""Writes `Guest/CoreMode/Gen/LoopCheck*.lean`: the kernel's check of `Res.termChk` (`Guest/CoreMode/Fam/LoopDefs.lean`)
-over the guest's core IR, by ranges of functions (`Memory.RangeOk`), each range at most `BUDGET`
-bytes of core IR, a function with a pack of its own alone; a function the memory check splits by ranges of its statements
-(`Memory/GuestMem/Fn{j}.lean`) is checked by the same ranges (`Res.entL_drop`). The functions' names
-and order are `Memory/GuestCallees.lean`'s, their sizes their `Pack/*/Core*.lean` text.
+"""Writes `Guest/CoreMode/Gen/LoopCheck*.lean`: the kernel's check of `Res.termChk` (`Guest/CoreMode/Fam/LoopDefs.lean`,
+evaluated as `termChkT`, the loop facts read by index (`Res.loopsAt`) and its walk by the recursor) over the guest's core IR, by ranges of functions (`Memory.RangeOk`),
+each range at most `BUDGET` bytes of core IR, a function with a pack of its own alone; a function the memory check splits by ranges of its statements
+(`Memory/GuestMem/Fn{j}.lean`) is checked by the same ranges (`Res.entL_drop`). Function `j` of `coreProgram` has
+index `j + 1` (`FnId`, `data.fn_name`), its size its `Pack/*/Core*.lean` text.
 `--check` writes nothing and fails when a file differs.
 Usage: python3 -I scripts/core-mode/loopcheck.py [--check]"""
 import sys, os, re, glob
@@ -10,6 +10,7 @@ import sys, os, re, glob
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import genfiles  # noqa: E402
+import coredata  # noqa: E402
 sys.path.insert(0, HERE)
 import compiled as C  # noqa: E402
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest'))
@@ -19,16 +20,14 @@ import windows  # noqa: E402
 BUDGET = windows.RANGE_BUDGET
 # a range, at most this many functions
 MAXN = 150
-# ranges per module
-PERMOD = 1
+# ranges per module: each its own declaration, the kernel's memory per range; a module's imports cost more than a range
+PERMOD = 6
 
 
 def names():
-    s = open(os.path.join(ROOT, 'Memory', 'GuestCallees.lean')).read()
-    nm = {int(k): v for k, v in re.findall(r'\.node (\d+) \("([^"]+)"\)', s.split('def nameT')[0] + s)}
-    n = max(nm) + 1
-    assert all(j in nm for j in range(n))
-    return [nm[j] for j in range(n)]
+    """The core functions' compiler names, in `coreProgram`'s order (function `j`'s index `j + 1`)."""
+    n = coredata.name_strings(os.path.join(ROOT, 'Data'))[1]
+    return [C.BD.fn_name(j + 1) for j in range(n)]
 
 
 def sizes():
@@ -39,13 +38,15 @@ def sizes():
     for p in BD.core_paths():
         t = BD.read_text(p)
         for blk in t.split('\nnamespace LeanVM.Guest.Fn.«')[1:]:
-            m = re.search(r'name := "([^"]+)"', blk)
-            if m: sz[m.group(1)] = sz.get(m.group(1), 0) + len(blk)
+            m = re.search(r'\bid := (\d+)', blk)
+            if m:
+                f = BD.fn_name(int(m.group(1)))
+                sz[f] = sz.get(f, 0) + len(blk)
     for key in BD.own_packs():
         c = os.path.join(ROOT, 'Pack', key, 'Core.lean')
         if not os.path.exists(c): continue
-        m = re.search(r'name := "([^"]+)"', BD.read_text(c))
-        sz[m.group(1)] = sum(len(BD.read_text(f)) for f in glob.glob(os.path.join(ROOT, 'Pack', key, 'Core*.lean')))
+        m = re.search(r'\bid := (\d+)', BD.read_text(c))
+        sz[BD.fn_name(int(m.group(1)))] = sum(len(BD.read_text(f)) for f in glob.glob(os.path.join(ROOT, 'Pack', key, 'Core*.lean')))
     return sz
 
 
@@ -74,8 +75,8 @@ header = genfiles.header('core-mode/loopcheck.py')
 
 
 def rangeThm(a, n):
-    return ('set_option maxRecDepth 100000 in\ntheorem termRange_%d : RangeOk (fun _ fn => termChk fn) %d %d := by\n'
-            '  unfold RangeOk; decide +kernel\n\n') % (a, a, n)
+    return ('set_option maxRecDepth 100000 in\ntheorem termRange_%d : RangeOk (fun _ fn => termChk fn) %d %d :=\n'
+            '  termRange_of (by unfold RangeOk; decide +kernel)\n\n') % (a, a, n)
 
 
 def render():
@@ -98,7 +99,7 @@ def render():
     for k in range(0, len(plain), PERMOD):
         mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheck%d' % (k // PERMOD)
         t = [header(mod, 'Kernel checks of `Res.termChk` on ranges of the guest\'s functions.')]
-        t.append('public import LeanVM.Guest.CoreMode.Fam.LoopDefs\n\nnamespace LeanVM.Guest.Res\n\n'
+        t.append('public import LeanVM.Guest.CoreMode.Fam.LoopIdx\n\nnamespace LeanVM.Guest.Res\n\n'
                  'open LeanVM.Guest.Core LeanVM.Guest.Memory\n\n@[expose] public section\n\n')
         for r in plain[k:k + PERMOD]: t.append(rangeThm(r[1], r[2]))
         t.append('end\n\nend LeanVM.Guest.Res\n')
@@ -108,12 +109,15 @@ def render():
         for m in range(0, len(rs), 8):
             mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheckBig%d_%d' % (j, m // 8)
             t = [header(mod, 'Kernel checks of `Res.entL` on ranges of function %d\'s statements.' % j)]
-            t.append('public import LeanVM.Guest.CoreMode.Fam.LoopDefs\npublic import LeanVM.Guest.Memory.GuestMem.Data\n\n'
+            t.append('public import LeanVM.Guest.CoreMode.Fam.LoopIdx\npublic import LeanVM.Guest.Memory.GuestMem.Data\n\n'
                      'namespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory\n\n'
                      '@[expose] public section\n\n')
             for a, n in rs[m:m + 8]:
                 t.append(('set_option maxRecDepth 100000 in\ntheorem term%d_%d : entL Data.core%d.loop [] '
-                          '(((bodyOf Data.core%d).drop %d).take %d) = true := by\n  decide +kernel\n\n') % (j, a, j, j, a, n))
+                          '(((bodyOf Data.core%d).drop %d).take %d) = true := by\n'
+                          '  rw [bodyOf_at (j := %d) (fn := Data.core%d) rfl, loop_of_at (j := %d) (fn := Data.core%d) rfl, '
+                          '← entLK_eq]\n  decide +kernel\n\n')
+                         % (j, a, j, j, a, n, j, j, j, j))
             t.append('end\n\nend LeanVM.Guest.Res\n')
             files[mod] = ''.join(t); parts.append(mod)
         mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheckFn%d' % j
@@ -123,7 +127,7 @@ def render():
                  '@[expose] public section\n\nset_option maxRecDepth 100000 in\n'
                  'theorem termRange_%d : RangeOk (fun _ fn => termChk fn) %d 1 := by\n' % (j, j))
         t.append('  have h%d : entL Data.core%d.loop [] ((bodyOf Data.core%d).drop %d) = true :=\n'
-                 '    entL_end (by decide +kernel)\n' % (end, j, j, end))
+                 '    entL_end (by rw [bodyOf_at (j := %d) (fn := Data.core%d) rfl]; decide +kernel)\n' % (end, j, j, end, j, j))
         nxt = end
         for a, n in reversed(rs):
             assert a + n == nxt, (j, a, n, nxt)
@@ -131,8 +135,8 @@ def render():
                      '    entL_drop (n := %d) term%d_%d h%d\n' % (a, j, j, a, n, j, a, nxt))
             nxt = a
         assert nxt == 0
-        t.append('  exact RangeOk.one (fn := Data.core%d) rfl (termChk_of (by decide +kernel) h0)\n\n'
-                 'end\n\nend LeanVM.Guest.Res\n' % j)
+        t.append('  exact RangeOk.one (fn := Data.core%d) rfl (termChk_at (j := %d) rfl (by decide +kernel) h0)\n\n'
+                 'end\n\nend LeanVM.Guest.Res\n' % (j, j))
         files[mod] = ''.join(t); mods.append(mod)
     # the assembly
     mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheck'

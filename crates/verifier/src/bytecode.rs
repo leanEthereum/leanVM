@@ -1,8 +1,12 @@
 //! The program a proof is about, prepared once so that verifying many proofs of it hashes its bytecode once.
 
-use crate::field::{E, K, ONE, ZERO, reduce};
+use crate::field::{E, K, reduce};
 use crate::hash::{Digest, keccak_hash};
-use crate::layout::{BYTECODE_SLOT_BITS, MAX_LOG_BYTECODE, OP_DEREF, OP_KECCAK, OPCODE_SLOT, TAG};
+use crate::layout::{
+    BYTECODE_SLOT_BITS, KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ALL, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO,
+    KECCAK_FLAG_PLACE, KECCAK_FLAG_VAL, KECCAK_FLAGS, MAX_LOG_BYTECODE, N_TABLES, OP_DEREF, OP_KECCAK, OP_SET,
+    OPCODE_SLOT, TAG,
+};
 use crate::multilinear::eq_kernel;
 use crate::{VerifierError, require};
 use std::collections::{BTreeMap, HashMap};
@@ -61,7 +65,13 @@ fn powers() -> &'static [K] {
 
 /// `value·g^d`: one or two shifts and reductions below `d = 128`, a product otherwise.
 fn times_g_pow(value: E, d: u16, powers: &[K]) -> E {
-    let shift = |v: E, d: u16| E::new(reduce((v.c0 as u128) << d), reduce((v.c1 as u128) << d));
+    let shift = |v: E, d: u16| {
+        E::new(
+            reduce((v.c0 as u128) << d),
+            reduce((v.c1 as u128) << d),
+            reduce((v.c2 as u128) << d),
+        )
+    };
     match d {
         0..64 => shift(value, d),
         64..128 => shift(shift(value, 64), d - 64),
@@ -181,11 +191,11 @@ impl Bytecode {
             point.len() < 64 && self.len >> BYTECODE_SLOT_BITS == 1 << point.len(),
             VerifierError::MultilinearSize,
         )?;
-        let ops = OP_KECCAK + 1;
+        let ops = N_TABLES;
         let mut split = Split {
-            count: vec![ZERO; ops],
-            slots: vec![[ZERO; 1 << BYTECODE_SLOT_BITS]; ops],
-            pc: vec![[ZERO; 1 << BYTECODE_SLOT_BITS]; ops],
+            count: vec![E::ZERO; ops],
+            slots: vec![[E::ZERO; 1 << BYTECODE_SLOT_BITS]; ops],
+            pc: vec![[E::ZERO; 1 << BYTECODE_SLOT_BITS]; ops],
         };
         let mut wanted = vec![0u16; ops];
         for &(op, s) in pc {
@@ -212,25 +222,25 @@ impl Bytecode {
         let mut g_block = K(1);
         let powers = powers();
         // A block's sums: per opcode's slot, the offsets' Horner accumulator and its last offset, and the other words'.
-        let mut count = vec![ZERO; ops];
-        let mut horner = vec![[(ZERO, ZERO, None::<u16>); 1 << BYTECODE_SLOT_BITS]; ops];
-        let mut others = vec![[(ZERO, ZERO); 1 << BYTECODE_SLOT_BITS]; ops];
+        let mut count = vec![E::ZERO; ops];
+        let mut horner = vec![[(E::ZERO, E::ZERO, None::<u16>); 1 << BYTECODE_SLOT_BITS]; ops];
+        let mut others = vec![[(E::ZERO, E::ZERO); 1 << BYTECODE_SLOT_BITS]; ops];
         for (block, &weight) in self.blocks.iter().zip(&high_weights) {
             let mut start = 0;
             for group in &block.groups {
                 let (op, s) = (group.op as usize, group.slot as usize);
                 let at = &block.at[start..group.end as usize];
                 start = group.end as usize;
-                let sum = E::sum(at.iter().map(|&i| low_weights[i as usize]));
+                let sum: E = at.iter().map(|&i| low_weights[i as usize]).sum();
                 if s == OPCODE_SLOT {
                     count[op] += sum;
                     continue;
                 }
                 let with_pc = wanted[op] >> s & 1 == 1;
                 let sum_pc = if with_pc {
-                    E::sum(at.iter().map(|&i| low_pc[i as usize]))
+                    at.iter().map(|&i| low_pc[i as usize]).sum()
                 } else {
-                    ZERO
+                    E::ZERO
                 };
                 match group.word {
                     Word::Offset(o) => {
@@ -254,13 +264,13 @@ impl Bytecode {
             }
             // The block's eq weights sum to one, and each instruction has exactly one opcode.
             let common = block.common as usize;
-            count[common] = ONE + E::sum(count.iter().copied());
+            count[common] = E::ONE + count.iter().sum::<E>();
             let weight_pc = weight * g_block;
             for op in 0..ops {
-                split.count[op] += weight * std::mem::replace(&mut count[op], ZERO);
+                split.count[op] += weight * std::mem::replace(&mut count[op], E::ZERO);
                 for s in OPCODE_SLOT + 1..1 << BYTECODE_SLOT_BITS {
-                    let (acc, acc_pc, last) = std::mem::replace(&mut horner[op][s], (ZERO, ZERO, None));
-                    let (other, other_pc) = std::mem::replace(&mut others[op][s], (ZERO, ZERO));
+                    let (acc, acc_pc, last) = std::mem::replace(&mut horner[op][s], (E::ZERO, E::ZERO, None));
+                    let (other, other_pc) = std::mem::replace(&mut others[op][s], (E::ZERO, E::ZERO));
                     let o = last.unwrap_or(0);
                     split.slots[op][s] += weight * (times_g_pow(acc, o, powers) + other);
                     if wanted[op] >> s & 1 == 1 {
@@ -280,11 +290,12 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         let slot = |s: usize| stacked_bytecode[s * n + pc];
         let zero_from = |first: usize| (first..1 << BYTECODE_SLOT_BITS).all(|s| slot(s) == 0);
         (0..OPCODE_SLOT).all(|s| slot(s) == 0)
-            && match (0..=OP_KECCAK).find(|&op| slot(OPCODE_SLOT) == 1 << op) {
+            && match (0..N_TABLES).find(|&op| slot(OPCODE_SLOT) == 1 << op) {
                 Some(OP_DEREF) => matches!((slot(7), slot(8)), (0, 0) | (1, 0) | (0, 1)) && zero_from(9),
                 Some(OP_KECCAK) => {
-                    slot(12) <= 1 && slot(13) <= 1 && matches!((slot(14), slot(15)), (0, 0) | (1, 0) | (1, 1))
+                    keccak_flags_are_valid(slot(KECCAK_BYTECODE_FLAG_SLOT)) && zero_from(KECCAK_BYTECODE_FLAG_SLOT + 1)
                 }
+                Some(OP_SET) => zero_from(8),
                 Some(_) => zero_from(7),
                 None => false,
             }
@@ -295,18 +306,35 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         && (0..n).all(instruction)
 }
 
+/// The bytecode slot of a `KECCAK`'s flag word: after the opcode and the ten offsets.
+pub const KECCAK_BYTECODE_FLAG_SLOT: usize = 14;
+
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): no bit from `KECCAK_FLAGS` on; not both the two-cell write
+/// and the whole state; at most one placed write, a mode of the two-cell write in the even output layout; the value
+/// slots read on an even row.
+pub fn keccak_flags_are_valid(word: u64) -> bool {
+    let flag = |k: usize| word >> k & 1 == 1;
+    let places = (word >> KECCAK_FLAG_PLACE & 0xff).count_ones();
+    word >> KECCAK_FLAGS == 0
+        && !(flag(KECCAK_FLAG_OUT_TWO) && flag(KECCAK_FLAG_OUT_ALL))
+        && places <= 1
+        && (places == 0 || (flag(KECCAK_FLAG_OUT_TWO) && !flag(KECCAK_FLAG_OUT_ODD)))
+        && !(flag(KECCAK_FLAG_VAL) && flag(KECCAK_FLAG_IN_ODD))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::layout::{OP_JUMP, OP_MUL, OP_SET, OP_XOR};
+    use crate::field::xorshift;
+    use crate::layout::{OP_JUMP, OP_MUL, OP_XOR};
 
     #[test]
     fn times_g_pow_is_the_product() {
         let powers = powers();
         for value in [
-            E::new(u64::MAX, u64::MAX),
-            E::new(1 << 63, 1),
-            E::new(0x9E37_79B9_7F4A_7C15, 0x2545_F491),
+            E::new(u64::MAX, u64::MAX, u64::MAX),
+            E::new(1 << 63, 1, 1 << 62),
+            E::new(0x9E37_79B9_7F4A_7C15, 0x2545_F491, 0xDEAD_BEEF),
         ] {
             for d in (0..300).chain([u16::MAX - 1, u16::MAX]) {
                 assert_eq!(times_g_pow(value, d, powers), value * powers[d as usize], "g^{d}");
@@ -319,13 +347,7 @@ mod tests {
         // Programs of all six opcodes, a different one most frequent in each block, with random and repeated operands
         // and offsets `g^o` near each other and far apart, small and across the block split, with no slot, DEREF's flag
         // or two of its offsets read times `pc`.
-        let mut state = 0x2545_F491_4F6C_DD1Du64;
-        let mut next = move || {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            state
-        };
+        let mut next = xorshift(0x2545_F491_4F6C_DD1D);
         let powers: Vec<u64> = std::iter::successors(Some(K(1)), |&power| Some(power * K(2)))
             .take(1 << 16)
             .map(|power| power.0)
@@ -335,7 +357,7 @@ mod tests {
             let mut stacked_bytecode = vec![0u64; n << BYTECODE_SLOT_BITS];
             for k in 0..n {
                 let ops = [OP_XOR, OP_MUL, OP_SET, OP_DEREF, OP_JUMP, OP_KECCAK];
-                let op = ops[if next() % 2 == 0 {
+                let op = ops[if next().is_multiple_of(2) {
                     k >> BLOCK_LOG
                 } else {
                     next() as usize
@@ -348,16 +370,16 @@ mod tests {
                 };
                 let mut tuple = [0u64; 1 << BYTECODE_SLOT_BITS];
                 tuple[OPCODE_SLOT] = 1 << op;
-                let last = if op == OP_KECCAK { 11 } else { 6 };
+                let last = if op == OP_KECCAK { 13 } else { 6 };
                 for word in &mut tuple[4..=last] {
                     *word = operand();
                 }
-                let flags = [(0, 0), (1, 0), (0, 1), (1, 1)][next() as usize % 4];
                 match op {
                     OP_DEREF => (tuple[7], tuple[8]) = [(0, 0), (1, 0), (0, 1)][next() as usize % 3],
                     OP_KECCAK => {
-                        (tuple[12], tuple[13]) = flags;
-                        (tuple[14], tuple[15]) = [(0, 0), (1, 0), (1, 1)][next() as usize % 3];
+                        tuple[KECCAK_BYTECODE_FLAG_SLOT] = std::iter::repeat_with(|| next() % (1 << KECCAK_FLAGS))
+                            .find(|&word| keccak_flags_are_valid(word))
+                            .unwrap();
                     }
                     _ => {}
                 }
@@ -365,16 +387,16 @@ mod tests {
                     stacked_bytecode[s * n + k] = word;
                 }
             }
-            let point: Vec<E> = (0..log_n).map(|_| E::new(next(), next())).collect();
+            let point: Vec<E> = (0..log_n).map(|_| E::new(next(), next(), next())).collect();
             let bytecode = Bytecode::new(&stacked_bytecode).expect("a program");
             for pc in [&[][..], &[(OP_DEREF, 7)], &[(OP_DEREF, 5), (OP_DEREF, 6)]] {
                 let split = bytecode.split(&point, pc).expect("a point over the instructions");
 
-                let ops = OP_KECCAK + 1;
+                let ops = N_TABLES;
                 let (mut count, mut slots, mut at_pc) = (
-                    vec![ZERO; ops],
-                    vec![[ZERO; 1 << BYTECODE_SLOT_BITS]; ops],
-                    vec![[ZERO; 1 << BYTECODE_SLOT_BITS]; ops],
+                    vec![E::ZERO; ops],
+                    vec![[E::ZERO; 1 << BYTECODE_SLOT_BITS]; ops],
+                    vec![[E::ZERO; 1 << BYTECODE_SLOT_BITS]; ops],
                 );
                 let (eq, mut g_k) = (eq_kernel(&point), K(1));
                 for (k, &e) in eq.iter().enumerate() {
@@ -394,5 +416,12 @@ mod tests {
                 assert_eq!(split.pc, at_pc);
             }
         }
+    }
+
+    #[test]
+    fn value_slots_only_on_an_even_row() {
+        assert!(keccak_flags_are_valid(1 << KECCAK_FLAG_VAL));
+        assert!(!keccak_flags_are_valid(1 << KECCAK_FLAG_VAL | 1 << KECCAK_FLAG_IN_ODD));
+        assert!(!keccak_flags_are_valid(1 << KECCAK_FLAGS));
     }
 }

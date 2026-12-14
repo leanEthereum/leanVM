@@ -9,7 +9,10 @@ module
 
 public import LeanVM.Guest.B1.Main.Kids
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Linarith
 
 /-!
 # `main`'s coverage table, filled
@@ -110,7 +113,7 @@ theorem a_lt (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ c (K 
 theorem slotBelow_lt {b : E} {e M : ℕ} (hM : M < 2 ^ 34) (hb : b = gen ^ M) (h : SlotBelow b e) :
     e < M := by
   obtain ⟨L, hL, hbL, he⟩ := h
-  have := gen_pow_inj34 (by omega) (by omega) (hb.symm.trans hbL)
+  have := gen_pow_inj' (by omega) (by omega) (hb.symm.trans hbL)
   omega
 
 /-- **The raw signatures' slots**: one slot of its region per raw signature, holding its mark. -/
@@ -131,7 +134,7 @@ theorem raw_slots (MF : MainFacts C rd σ) :
   have hs : ∀ j, j < lg σ 5 → ∃ s, s < LSS σ ∧
       LoadHolds rd (σ (.n (val% «main» "cover"))) (LXS σ + s) (gen ^ (lg σ 2 + j)) := by
     intro j hj
-    obtain ⟨s, hbl, hl, -⟩ := MF.raws j hj
+    obtain ⟨-, s, hbl, hl⟩ := MF.raws j hj
     refine ⟨s, belowLog_lt (by omega) h41 hbl, ?_⟩
     rw [h40, hc2, ← pow_add, ← pow_add, loadHolds_gen_pow_iff, Nat.add_zero] at hl
     exact hl
@@ -217,7 +220,6 @@ theorem kid_ws (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ c (
   cases hm : (K c).ms <;> simp only [hm, Bool.false_eq_true, ↓reduceIte, Nat.add_zero] at hl ⊢ <;>
     exact hl
 
-set_option maxRecDepth 20000 in
 /-- **The writers of the coverage table.** -/
 theorem writers (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ c (K c)) {rx rs : ℕ → ℕ}
     (hrx : ∀ i < lg σ 2, rx i < LXS σ ∧ LoadHolds rd (σ (.n (val% «main» "cover"))) (rx i) (gen ^ i))

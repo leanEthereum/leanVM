@@ -7,8 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Algebra
-public import LeanVM.Guest.B1.KeccakGkr.Lib
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Protocol.Keccak.Multilinear
+public import LeanVM.Guest.Renumber
+import LeanVM.Guest.B1.Common.Basic
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `eqtree_frame`
@@ -24,7 +27,7 @@ level `t ≥ 1` from its base `B` is `r_t`, `1`, `1 + r_t`, then per parent `i` 
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr
 
@@ -44,8 +47,8 @@ def eqfEnt (t B k j : ℕ) : ℕ :=
 /-- Level `t ≥ 1` from `B`, its parents' values `pw`, `k` products with `r_t`. -/
 def eqfLevelT (pt : V) (off t B k : ℕ) (pw : ℕ → ℕ) : List Stmt :=
   [.atom (.load (.n B) pt (off + t)), .atom (.const (.n (B + 1)) (word 1 0)),
-    .atom (.add (.n (B + 2)) (.n (B + 1)) (.n B))] ++
-  ((List.range (2 ^ t)).map fun i ↦ [.atom (.mul (.n (eqfEnt t B k i)) (.n (pw i)) (.n (B + 2)))] ++
+    .atom (.add (.n (B + 2)) (.n (B + 1)) (.n B))] ⧺
+  ((List.range (2 ^ t)).map fun i ↦ [.atom (.mul (.n (eqfEnt t B k i)) (.n (pw i)) (.n (B + 2)))] ⧺
     if i < k then [.atom (.mul (.n (B + 4 + 2 * i)) (.n (pw i)) (.n B))] else []).flatten
 
 theorem eqfLevel0T_holds {pt : V} {off b : ℕ} {next : Prop} {kret : List E → Prop}
@@ -108,7 +111,7 @@ def eqfVal (b n count : ℕ) : ℕ → ℕ → ℕ
 
 /-- The first `m + 1` levels of the tree. -/
 def eqfTm (pt : V) (off n count b : ℕ) (m : ℕ) : List Stmt :=
-  eqfLevel0T pt off b ++ ((List.range m).map fun s ↦
+  eqfLevel0T pt off b ⧺ ((List.range m).map fun s ↦
     eqfLevelT pt off (s + 1) (eqfBase b (s + 1)) (eqfK n count (s + 1)) (eqfVal b n count s)).flatten
 
 /-- **`eqtree_frame(point·g^off, out, n, count)`** from the value `b`. -/

@@ -6,17 +6,22 @@ import os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import coredata
 D = os.path.join(sys.argv[1], 'LeanVM') + '/' + 'Guest/Data/'
-fns = {}   # name -> (idx, file)
+# Each function's stable name and compiled name, by core index (`Data/NameStrings.lean`, `guest-core`; its
+# `FnId`, by which the core IR calls it, is one past): a loop's stable name is its caller's and its rank.
+pairs, _ = coredata.name_strings(D)
+names = [c for _, c in pairs]
+fns = {c: j for j, c in enumerate(names)}   # name -> core index
+stable = {c: s for s, c in pairs}
 bodies = {}  # coreN -> namespace text
-order = []
 for t in coredata.legacy_texts(D):
-    for m in re.finditer(r'noncomputable def core(\d+) : Core\.Fn where\n  name := "([^"]*)"', t):
-        fns[m.group(2)] = int(m.group(1))
     for m in re.finditer(r'^namespace (core\d+)\n(.*?)^end \1$', t, re.M | re.S):
         bodies[m.group(1)] = m.group(2)
-# Each compiled name's stable name (`Data/NameStrings.lean`, `guest-core`): a loop's is its caller's and its rank.
-stable = {c: s for s, c in re.findall(r'^abbrev «([^»]+)» : String := "([^"]+)"$',
-                                     open(D + 'NameStrings.lean').read(), re.M)}
+
+def dispatch_names(stmt):
+    """The callees' names of a `dispatch` statement's text (the core IR lists them by `FnId`)."""
+    m = re.match(r'\s*\.dispatch \(\.n \d+\) (\[[\d, ]*\]|\((?:\d+ :: \s*)+\[\]\))', stmt)
+    return [names[int(f) - 1] for f in re.findall(r'\d+', m.group(1))] if m else []
+
 
 def key_of(name):
     """A compiled name's stable name, the key of its namespace `Fn.«key»` and of its pack."""
@@ -68,31 +73,38 @@ def wrap(text, width=100):
 
 def shape(d):
     """A specialization's `OqShape` literal."""
-    return '⟨%d, %d, %d, %d, %d, %d, %d, %d, %d, [%s]⟩' % (
-        d['base'], d['folds'], d['leaf'], d['pd'], d['mu'], d['vanish'], d['nhs'], d['hsb'], d['final'],
-        ', '.join(map(str, d['vs'])))
+    return '⟨%d, %d, %d, %d⟩' % (d['base'], d['folds'], d['leaf'], d['pd'])
 
 
 def oq_specs():
+    """`opening_queries`' specializations `opening_queries__L{base}_L{folds}_L{leaf}_L{pd}`, in the core IR's order:
+    each with its loop helper and, at level 0 (`base = 1`), `opening_first__L{folds}_L{leaf}_L{pd}`, which opens its
+    odd first position (`first`, else `None`)."""
     out = []
     for name, i in fns.items():
         if not name.startswith('opening_queries__L'):
             continue
-        ps = [int(x) for x in name[len('opening_queries__L'):].split('_L')]
-        base, folds, leaf, pd, mu, vanish, nhs, hsb, final = ps
+        base, folds, leaf, pd = [int(x) for x in name[len('opening_queries__L'):].split('_L')]
         b = bodies['core%d' % i]
-        loop = re.search(r'callIf \(\.n \d+\) "(__loop[^"]*)"', b).group(1)
-        vs = []
-        if final:
-            lb = bodies['core%d' % fns[loop]]
-            m = re.search(r'\.copy \(\.n (\d+)\) \(\.n \d+\)\) ::\n((?:  \.atom \(\.(?:const|add|mul) [^\n]*\n)+)', lb)
-            consts = re.findall(r'\.const \(\.n \d+\) \(word (\d+) 0\)', m.group(2))
-            vs = [int(c) for c in consts[:mu]]
-            assert len(vs) == mu, (name, consts)
-        out.append(dict(name=name, idx=i, loop=loop, loopidx=fns[loop], base=base, folds=folds,
-                        leaf=leaf, pd=pd, mu=mu, vanish=vanish, nhs=nhs, hsb=hsb, final=final, vs=vs))
+        loop = next(n for n in (names[int(f) - 1] for f in re.findall(r'callIf \(\.n \d+\) (\d+) ', b))
+                    if n.startswith('__loop'))
+        first = 'opening_first__L%d_L%d_L%d' % (folds, leaf, pd) if base == 1 else None
+        assert first is None or first in fns, first
+        out.append(dict(name=name, idx=i, loop=loop, loopidx=fns[loop], first=first, base=base, folds=folds,
+                        leaf=leaf, pd=pd))
     out.sort(key=lambda d: d['idx'])
     return out
+
+L0_FOLDS, L0_ZEROS = 6, 32   # level 0's fold rounds and `ZERO_LANES_CAP` (`guests/lean_ethereum.py`)
+
+
+def l0_specs(fam):
+    """`level0_row`'s (`fam = 'row'`) or `level0_rows`' specializations' names, by their count of zero lanes."""
+    out = ['level0_%s__L%d_L%d' % (fam, L0_FOLDS, z) for z in range(L0_ZEROS)]
+    have = sorted(n for n in fns if n.startswith('level0_%s__L' % fam))
+    assert have == sorted(out), have
+    return out
+
 
 if __name__ == '__main__':
     if sys.argv[2] == 'specs':

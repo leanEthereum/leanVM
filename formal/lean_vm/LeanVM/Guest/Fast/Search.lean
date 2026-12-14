@@ -2,8 +2,6 @@ module
 
 public import LeanVM.Protocol.Extraction.Fast.SortedMap
 public import Mathlib.Data.Nat.Notation
-import Mathlib.Tactic.Set
-import Mathlib.Tactic.ByContra
 import Mathlib.Data.List.Nodup
 import all LeanVM.Protocol.Extraction.Fast.SortedMap
 

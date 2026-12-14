@@ -10,8 +10,11 @@
 //! the proof against the claims it expects.
 
 use std::fmt;
+use std::mem::MaybeUninit;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::OnceLock;
+use std::sync::mpsc::Sender;
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::thread::JoinHandle;
 
 pub use lean_vm::PROTOCOL_VERSION;
 use lean_vm::{AggregateClaims, AggregateProof, OutputClaims, MAX_RECURSIONS};
@@ -27,6 +30,32 @@ const LOG_INV_RATE: usize = 2;
 
 /// The pool's thread count, once it runs.
 static POOL: OnceLock<usize> = OnceLock::new();
+
+/// How long memory stays after the last aggregation, one Ethereum slot: an aggregation in that time
+/// reuses it.
+#[cfg(unix)]
+const KEEP: std::time::Duration = std::time::Duration::from_secs(12);
+
+/// Lets one aggregation or warm-up run at a time, and holds the release that follows the last
+/// aggregation.
+static MEMORY: Mutex<Option<Release>> = Mutex::new(None);
+
+/// A release that waits [`KEEP`], unless dropping `cancel` cancels it.
+struct Release {
+    thread: JoinHandle<()>,
+    cancel: Sender<()>,
+}
+
+/// Locks [`MEMORY`], after cancelling the pending release, or waiting for it to end if it already
+/// runs.
+fn memory() -> MutexGuard<'static, Option<Release>> {
+    let mut memory = lock(&MEMORY);
+    if let Some(Release { thread, cancel }) = memory.take() {
+        drop(cancel);
+        let _ = thread.join();
+    }
+    memory
+}
 
 /// The process that started the pool, and the one building the guest (`BUILT` once built), each
 /// set before it starts: a child forked since inherits their state but not the threads running them.
@@ -52,6 +81,84 @@ pub fn setup(threads: usize) -> Result<(), Error> {
         return Err(Error::SetupThreads { running, threads });
     }
     Ok(())
+}
+
+/// When `on`, lower peak memory, slower proving. Off by default.
+pub fn set_low_memory(on: bool) {
+    lean_vm::set_low_memory(on);
+}
+
+/// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays until 12
+/// seconds after that aggregation ends. Call [`setup`] first to choose the thread count. Does
+/// nothing on Windows.
+///
+/// # Errors
+///
+/// Fails when `bytes` is too large to reserve, or in a process forked after the prover started.
+pub fn warm_memory(bytes: usize) -> Result<(), Error> {
+    if cfg!(not(unix)) {
+        return Ok(());
+    }
+    start(0)?;
+    let _memory = memory();
+    touch(bytes)
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Writes one byte per 4 KiB page of a `bytes` buffer, on the prover's threads, then frees it.
+fn touch(bytes: usize) -> Result<(), Error> {
+    let mut buffer: Vec<u8> = Vec::new();
+    buffer
+        .try_reserve_exact(bytes)
+        .map_err(|_| Error::WarmMemory { bytes })?;
+    // Left uninitialized: zeroing it would write it all on one thread.
+    let chunks: Vec<Mutex<&mut [MaybeUninit<u8>]>> = buffer.spare_capacity_mut()[..bytes]
+        .chunks_mut(2 << 20)
+        .map(Mutex::new)
+        .collect();
+    lean_vm::__map_collect(chunks.len(), |i| {
+        for page in lock(&chunks[i]).chunks_mut(4096) {
+            page[0] = MaybeUninit::new(0);
+        }
+    });
+    // Keeps the compiler from dropping the writes.
+    std::hint::black_box(&chunks);
+    Ok(())
+}
+
+/// Holds [`MEMORY`] during an aggregation, and starts the release when it ends, even on failure.
+struct Proving(MutexGuard<'static, Option<Release>>);
+
+impl Drop for Proving {
+    fn drop(&mut self) {
+        *self.0 = release_later();
+    }
+}
+
+/// Returns freed memory to the kernel [`KEEP`] from now, on another thread, unless cancelled.
+#[cfg(unix)]
+fn release_later() -> Option<Release> {
+    let (cancel, cancelled) = std::sync::mpsc::channel();
+    let spawned = std::thread::Builder::new()
+        .name("lean-pq-release".to_owned())
+        .spawn(move || {
+            if cancelled.recv_timeout(KEEP) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+                allocator::release();
+            }
+        });
+    spawned
+        .map(|thread| Release { thread, cancel })
+        .inspect_err(|_| allocator::release())
+        .ok()
+}
+
+/// Windows keeps the system allocator.
+#[cfg(not(unix))]
+fn release_later() -> Option<Release> {
+    None
 }
 
 fn start(threads: usize) -> Result<usize, Error> {
@@ -140,14 +247,14 @@ fn prove(
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
     only: Option<&AggregateClaims>,
 ) -> Result<Aggregate, Error> {
+    // A forked child fails before verifying anything; `start` claims the pool once the inputs pass.
+    unclaimed_or_ours(&POOL_OWNER)?;
     if children.len() > MAX_CHILDREN {
         return Err(Error::TooManyChildren {
             count: children.len(),
             max: MAX_CHILDREN,
         });
     }
-    // A forked child fails before verifying anything; `start` claims the pool once the inputs pass.
-    unclaimed_or_ours(&POOL_OWNER)?;
     // An invalid signature would otherwise surface as a failed proof; checking first names it.
     for (index, (public_key, message, signature)) in xmss.iter().enumerate() {
         public_key
@@ -176,6 +283,7 @@ fn prove(
         .collect();
     start(0)?;
     let output = only.map_or(OutputClaims::All, OutputClaims::Only);
+    let _proving = Proving(memory());
     // No DA blobs.
     let (claims, proof) = lean_vm::aggregate(&children, xmss, sphincs, None, output, LOG_INV_RATE)
         .map_err(|reason| Error::Aggregation {

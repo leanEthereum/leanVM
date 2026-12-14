@@ -1,27 +1,31 @@
 /-
   LeanVM.Guest.B1.Opening.QueriesPath
 
-  One query's Merkle path below the cap: `walk_path` climbs the leaf by the hinted siblings,
-  a window of six levels a dispatch, the arm's order bits the position's.
+  An opened position's Merkle path below the cap: the nodes its windows' arms hash.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesLeaf
-public import LeanVM.Guest.B1.Merkle.Climb
+public import LeanVM.Guest.B1.Opening.Nodes
 public import LeanVM.Guest.B1.Opening.QueriesFlat
+public import LeanVM.Guest.B1.Common.HashPair
+import LeanVM.Guest.B1.Merkle.Climb
+import LeanVM.Guest.Ref.Keccak
+import Mathlib.Data.List.GetD
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.NormNum
 
 /-!
-# A query's Merkle path (`walk_path`, `walk_window`, lean_ethereum.py at 40f877dc)
+# A path's nodes (`walk_path`, `walk_window`)
 
-`oqPair_hash`: one `keccak(a, b, out)` of two two-cell digests (the padding run as its tail and
-capacity, `0x80` as its cell `8`) is `HashesPair` (G3's `keccak_one`).
+`oqPair_hash`: one `keccak(a, b, out)` of two two-cell digests (the zero/padding run as its cells
+`4` to `7` and its capacity, `0x80` as its cell `8`) is `HashesPair` (`Ref.hash2_pair`).
 
-`oqStep_sound`: one level of an arm hashes the running node with the hinted sibling on the side
-its order bit names. `oqArm_sound`, `oqWin_sound`: window `i` dispatches on its word
-`g^v` to arm `v`, whose order bits are the position's `6i ..`; its levels climb on (`climbD`).
-`oqPath_sound`: with each window's word the position's, the hinted cells are the siblings `sibs`
-(`SibAt`) and the node reached is `climbD leaf q sibs` (`climb`).
+`oqStep_sound`: one level of an arm hashes the node with the hinted sibling on the side its order
+bit names, into the node above. `oqPath_nodes`: with each window's word `g^v`, `v`'s bits the
+position's from level `6i`, and the leaf's digest in the first node's cells, the node's cells at
+every level `l ≤ pd` hold the leaf's digest climbed `l` levels by the siblings the hinted cells
+hold (`oqSibsOf`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -36,234 +40,196 @@ variable {rd : Reader} {σ : Val}
 
 /-! ## One pair -/
 
-/-- **A pair hash** (`keccak(a, b, node)` of two two-cell digests): 64 bytes, the padding run
-`1, 0, 0, 0, 0` as tail and capacity, `0x80 << 56` as cell `8`. -/
-theorem oqPair_hash {c0 c1 c2 c3 w : V} {pr : ℕ} {outs : List V}
+/-- **A pair hash** (`keccak(a, b, node)` of two two-cell digests): one fresh block of 64 bytes, the
+zero/padding run `1, 0, 0, 0, 0` as the tail, cells `4` to `7` (its cells `0` to `3`), as the zero
+capacity (its cells `1` to `4`) and as the zero value slots (its cells `1` and `2`), `0x80 << 56`
+as cell `8`. Its relation is the pair's hash. -/
+theorem oqPair_holds_iff {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
     (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
-    (hw : σ w = word (2 ^ 63) 0)
-    (hK : (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), w,
-      .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] outs false false).Holds rd σ)
-    (ho : 2 ≤ outs.length := by simp) :
-    HashesPair (σ c0) (σ c1) (σ c2) (σ c3) (σ (outs.getD 0 (.n 0))) (σ (outs.getD 1 (.n 0))) := by
-  obtain ⟨-, -, O, hKC, hO⟩ := keccak_holds_full hK
+    (hw : σ w = word (2 ^ 63) 0) (h0 : (σ c0).limb 2 = 0) (h1 : (σ c1).limb 2 = 0)
+    (h2 : (σ c2).limb 2 = 0) (h3 : (σ c3).limb 2 = 0) :
+    (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), w,
+      .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4), .n (pr + 1), .n (pr + 2), .n (pr + 1),
+      .n (pr + 2)] [o0, o1] { outTwo := true }).Holds rd σ ↔
+    HashesPair (σ c0) (σ c1) (σ c2) (σ c3) (σ o0) (σ o1) := by
   have z1 := hz 0 (by omega); have z2 := hz 1 (by omega); have z3 := hz 2 (by omega)
   have z4 := hz 3 (by omega)
-  simp only [Nat.add_zero] at z1
+  rw [Nat.add_zero] at z1
   rw [show pr + 1 + 1 = pr + 2 by omega] at z2
   rw [show pr + 1 + 2 = pr + 3 by omega] at z3
   rw [show pr + 1 + 3 = pr + 4 by omega] at z4
-  unfold HashesPair
-  have h := (keccak_one (cells := [σ c0, σ c1, σ c2, σ c3]) (len := 64) (by simp) (by decide)
-    (getD_cellsBytes_of_le (by simp))
-    (fun c hc ↦ by
-      fin_cases c <;> simp_all [padCells, xorByte, padRead, rate, byteCell, cells13])
-    (fun c hc ↦ by fin_cases c <;> simp_all [cells13]) hKC).2
-  rw [List.take_of_length_le (by simp)] at h
-  have e0 : O 0 = σ (outs.getD 0 (.n 0)) := by
-    rw [List.getD_eq_getElem _ _ (by omega)]; exact (hO 0 (by simp; omega)).symm
-  have e1 : O 1 = σ (outs.getD 1 (.n 0)) := by
-    rw [List.getD_eq_getElem _ _ (by omega)]; exact (hO 1 (by simp; omega)).symm
-  rw [e0, e1] at h
-  exact h
+  have e : ([c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), w, .n (pr + 1),
+      .n (pr + 2), .n (pr + 3), .n (pr + 4), .n (pr + 1), .n (pr + 2), .n (pr + 1),
+      .n (pr + 2)] : List V).map σ = Ref.hash2Ins (σ c0) (σ c1) (σ c2) (σ c3) := by
+    simp [Ref.hash2Ins, Ref.hash2Msgs, hpad, z1, z2, z3, z4, hw]
+  rw [← Ref.hash2_iff h0 h1 h2 h3]
+  show (_ ∧ _ ∧ KeccakHolds _ (List.map σ _) _) ↔ _
+  rw [e]
+  exact ⟨fun ⟨_, h1, h2⟩ ↦ ⟨by simp [Ref.hash2Ins, Ref.hash2Msgs], h1, h2⟩,
+    fun ⟨_, h1, h2⟩ ↦ ⟨rfl, h1, h2⟩⟩
+
+/-- A parent's cells hash its children's. -/
+theorem hashesPair_hashPair (dl dr : Digest256) :
+    HashesPair (digestHalves dl).1 (digestHalves dl).2 (digestHalves dr).1 (digestHalves dr).2
+      (digestHalves (hashPair dl dr)).1 (digestHalves (hashPair dl dr)).2 := by
+  show _ = _
+  rw [hashPair, ← cellsBytes_digestScalars, ← cellsBytes_digestScalars, ← cellsBytes_append]
+  rfl
+
+/-- A pair hash's four digest cells have a zero top limb: its `KECCAK` reads them. -/
+theorem oqPair_tops {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
+    (hK : (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), w,
+      .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4), .n (pr + 1), .n (pr + 2), .n (pr + 1),
+      .n (pr + 2)] [o0, o1] { outTwo := true }).Holds rd σ) :
+    (σ c0).limb 2 = 0 ∧ (σ c1).limb 2 = 0 ∧ (σ c2).limb 2 = 0 ∧ (σ c3).limb 2 = 0 := by
+  obtain ⟨-, -, hk⟩ := hK
+  have ht := ((keccakHolds_noVal rfl).mp hk).1
+  exact ⟨ht 0, ht 1, ht 2, ht 3⟩
+
+theorem oqPair_hash {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
+    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
+    (hw : σ w = word (2 ^ 63) 0)
+    (hK : (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), w,
+      .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4), .n (pr + 1), .n (pr + 2), .n (pr + 1),
+      .n (pr + 2)] [o0, o1] { outTwo := true }).Holds rd σ) :
+    HashesPair (σ c0) (σ c1) (σ c2) (σ c3) (σ o0) (σ o1) :=
+  have ⟨t0, t1, t2, t3⟩ := oqPair_tops hK
+  (oqPair_holds_iff hpad hz hw t0 t1 t2 t3).mp hK
 
 /-! ## One level -/
 
-/-- The hinted sibling at level `l` holds the digest `d`. -/
-def SibAt (σ : Val) (ch l : ℕ) (d : Digest) : Prop :=
-  (σ (.n (ch + 2 * l)), σ (.n (ch + 2 * l + 1))) = digestHalves d
+/-- The two cells from `c` hold the digest `d`. -/
+def NodeAt (σ : Val) (c : ℕ) (d : Digest256) : Prop :=
+  (σ (.n c), σ (.n (c + 1))) = digestHalves d
 
-theorem oqStepT_mem_keccak (pr ch l K n0 n1 : ℕ) (bit : Bool) :
-    Stmt.atom (.keccak ((if bit then [.n (ch + 2 * l), .n (ch + 2 * l + 1), .n n0, .n n1]
-        else [.n n0, .n n1, .n (ch + 2 * l), .n (ch + 2 * l + 1)]) ++
-      [.n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), .n K, .n (pr + 1), .n (pr + 2), .n (pr + 3),
-        .n (pr + 4)]) [.n (K + 1), .n (K + 2)] false false) ∈
-      oqStepT pr ch l K n0 n1 bit := by
-  simp [oqStepT]
+theorem NodeAt.unique {c : ℕ} {d d' : Digest256} (h : NodeAt σ c d) (h' : NodeAt σ c d') : d = d' :=
+  capDigestScalars_injective (h.symm.trans h')
 
-/-- **One level of an arm**: the running node `node` at `n0, n1` hashed with the hinted sibling on
-the side the order bit names, the sibling a digest's cells, the next node at `K + 1, K + 2`. -/
-theorem oqStep_sound {pr ch l K n0 n1 : ℕ} {bit : Bool}
-    (hA : ∀ a, Stmt.atom a ∈ oqStepT pr ch l K n0 n1 bit → a.Holds rd σ)
-    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {node : Digest}
-    (hnode : (σ (.n n0), σ (.n n1)) = digestHalves node) :
-    ∃ sib : Digest,
-      (σ (.n (ch + 2 * l)), σ (.n (ch + 2 * l + 1))) = digestHalves sib ∧
-      (σ (.n (K + 1)), σ (.n (K + 2))) =
-        digestHalves (if bit then hashPair sib node else hashPair node sib) := by
-  have a0 := hA _ (by simp [oqStepT] : Stmt.atom (.const (.n K) (word (2 ^ 63) 0)) ∈ _)
-  have a1 := hA _ (oqStepT_mem_keccak pr ch l K n0 n1 bit)
+/-- Two cells with zero top limbs hold the digest they encode. -/
+theorem nodeAt_cells (σ : Val) (c : ℕ) (h0 : (σ (.n c)).limb 2 = 0) (h1 : (σ (.n (c + 1))).limb 2 = 0) :
+    NodeAt σ c (digestOfCells (σ (.n c)) (σ (.n (c + 1)))) :=
+  (digestScalars_digestOfScalars (σ (.n c), σ (.n (c + 1))) h0 h1).symm
+
+theorem oqSibsOf_length (pd A : ℕ) (σ : Val) : (oqSibsOf pd A σ).length = pd := by
+  simp [oqSibsOf]
+
+/-- The hinted cells of level `l`, their top limbs zero, hold the witness's sibling. -/
+theorem nodeAt_oqSibsOf {pd A l : ℕ} (hl : l < pd) (σ : Val) (h0 : (σ (.n (oqSib A l))).limb 2 = 0)
+    (h1 : (σ (.n (oqSib A l + 1))).limb 2 = 0) :
+    NodeAt σ (oqSib A l) ((oqSibsOf pd A σ).getD l default) := by
+  have e : (oqSibsOf pd A σ).getD l default =
+      digestOfCells (σ (.n (oqSib A l))) (σ (.n (oqSib A l + 1))) := by
+    simp [oqSibsOf, List.getD_eq_getElem?_getD, hl]
+  rw [e]
+  exact nodeAt_cells σ _ h0 h1
+
+/-- **One level of an arm**: the node at level `l` hashed with the hinted sibling on the side the
+order bit names, into the node's cells at level `l + 1`; the sibling's cells have zero top limbs
+(the `KECCAK` reads them). -/
+theorem oqStep_sound {A d0 pr l c : ℕ} {bit : Bool}
+    (hA : ∀ a, Stmt.atom a ∈ oqStepT A d0 pr l c bit → a.Holds rd σ)
+    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {node sib : Digest256}
+    (hnode : NodeAt σ (oqNode A d0 l) node)
+    (hsib : (σ (.n (oqSib A l))).limb 2 = 0 → (σ (.n (oqSib A l + 1))).limb 2 = 0 →
+      NodeAt σ (oqSib A l) sib) :
+    NodeAt σ (oqNode A d0 (l + 1)) (if bit then hashPair sib node else hashPair node sib) ∧
+      (σ (.n (oqSib A l))).limb 2 = 0 ∧ (σ (.n (oqSib A l + 1))).limb 2 = 0 := by
+  have a0 := hA (.const (.n c) (word (2 ^ 63) 0)) (by simp [oqStepT])
+  have a1 := hA _ (by simp [oqStepT] : Stmt.atom (.keccak
+    ((if bit then [V.n (oqSib A l), .n (oqSib A l + 1), .n (oqNode A d0 l),
+        .n (oqNode A d0 l + 1)]
+      else [V.n (oqNode A d0 l), .n (oqNode A d0 l + 1), .n (oqSib A l),
+        .n (oqSib A l + 1)]) ++
+      [V.n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), .n c, .n (pr + 1), .n (pr + 2), .n (pr + 3),
+        .n (pr + 4)] ++ oqZeroSlots pr)
+    [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] { outTwo := true }) ∈ _)
   simp only [Atom.Holds] at a0
-  have hout : ∀ (x y : E), (x, y) = (σ (([V.n (K + 1), V.n (K + 2)]).getD 0 (.n 0)),
-      σ (([V.n (K + 1), V.n (K + 2)]).getD 1 (.n 0))) →
-      (x, y) = (σ (.n (K + 1)), σ (.n (K + 2))) := fun x y h ↦ by
-    rw [h]; simp [List.getD_eq_getElem?_getD]
+  unfold NodeAt at hnode hsib ⊢
   cases bit
-  · simp only [Bool.false_eq_true, ↓reduceIte, List.cons_append, List.nil_append] at a1
-    obtain ⟨dl, dr, hl, hr, hp⟩ := hashesPair_digests (oqPair_hash hpad hz a0 a1)
-    have hdl : dl = node := capDigestScalars_injective (by rw [← hl, ← hnode])
-    subst hdl
-    refine ⟨dr, by simpa using hr, ?_⟩
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    exact (hout _ _ hp.symm).symm
-  · simp only [↓reduceIte, List.cons_append, List.nil_append] at a1
-    obtain ⟨dl, dr, hl, hr, hp⟩ := hashesPair_digests (oqPair_hash hpad hz a0 a1)
-    have hdr : dr = node := capDigestScalars_injective (by rw [← hr, ← hnode])
-    subst hdr
-    refine ⟨dl, by simpa using hl, ?_⟩
-    simp only [↓reduceIte]
-    exact (hout _ _ hp.symm).symm
+  · simp only [Bool.false_eq_true, ↓reduceIte, oqZeroSlots, List.cons_append, List.nil_append] at a1
+    obtain ⟨t0, t1, t2, t3⟩ := oqPair_tops a1
+    have hsib' := hsib t2 t3
+    obtain ⟨dl, dr, hl, hr, hp⟩ := hashesPair_digests t0 t1 t2 t3 (oqPair_hash hpad hz a0 a1)
+    obtain rfl : dl = node := capDigestScalars_injective (hl.symm.trans hnode)
+    obtain rfl : dr = sib := capDigestScalars_injective (hr.symm.trans hsib')
+    exact ⟨hp, t2, t3⟩
+  · simp only [↓reduceIte, oqZeroSlots, List.cons_append, List.nil_append] at a1
+    obtain ⟨t0, t1, t2, t3⟩ := oqPair_tops a1
+    have hsib' := hsib t0 t1
+    obtain ⟨dl, dr, hl, hr, hp⟩ := hashesPair_digests t0 t1 t2 t3 (oqPair_hash hpad hz a0 a1)
+    obtain rfl : dl = sib := capDigestScalars_injective (hl.symm.trans hsib')
+    obtain rfl : dr = node := capDigestScalars_injective (hr.symm.trans hnode)
+    exact ⟨hp, t0, t1⟩
 
-/-! ## An arm -/
+/-! ## The path -/
 
-theorem oqArmT_mem_step {s : Oq} {pr kL ch i a r : ℕ} (hr : r < oqWw s i) {x : Atom}
-    (hx : Stmt.atom x ∈ oqStepT pr ch (6 * i + r) (oqArmK s ch i a + 3 * r)
-      (oqArmN s kL ch i a r 0) (oqArmN s kL ch i a r 1) (a.testBit r)) :
-    Stmt.atom x ∈ oqArmT s pr kL ch i a := by
+theorem oqArmT_mem_step {s : Oq} {A At : ℕ} {pad : Bool} {d0 pr i a r : ℕ} (hr : r < 6) {x : Atom}
+    (hx : Stmt.atom x ∈ oqStepT A d0 pr (6 * i + r) (oqArmC s At pad i a r) (a.testBit r)) :
+    Stmt.atom x ∈ oqArmT s A At pad d0 pr i a := by
   unfold oqArmT
   exact List.mem_append_left _
     (List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨r, List.mem_range.mpr hr, rfl⟩, hx⟩)
 
-theorem climbD_step {leaf : Digest} {q : ℕ} {cs : List Digest} {sib : Digest} :
-    climbD leaf q (cs ++ [sib]) = if q.testBit cs.length then hashPair sib (climbD leaf q cs)
-      else hashPair (climbD leaf q cs) sib := by
-  rw [climbD_snoc, Nat.testBit_eq_decide_div_mod_eq]
-  by_cases h : q / 2 ^ cs.length % 2 = 1
-  · simp [h]
-  · simp [show q / 2 ^ cs.length % 2 = 0 by omega]
+/-- Window `i`'s dispatch is a statement of the walk. -/
+theorem oqWalkT_mem_win {s : Oq} {query link prev tie tabs cap flags : V} {ld : Bool}
+    {lo d0 pr A : ℕ} {pad : Bool} {i : ℕ} (hi : i < oqNpw s) :
+    Stmt.match_ (.n (oqW s A + i))
+        ((List.range 64).map (oqArmT s A (oqAt A ld) pad d0 pr i)) ∈
+      oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad := by
+  unfold oqWalkT
+  simp only [List.mem_append, List.mem_map, List.mem_range]
+  exact Or.inl (Or.inr ⟨i, hi, rfl⟩)
 
-/-- **An arm** (`walk_window`): with its order bits the position's from level `6i` and the node it
-starts from `climbD leaf q sibs0` (`6i` siblings), its levels' pairs off the walk's side hold
-siblings `sibs` and the node copied into the match's targets is `climbD leaf q (sibs0 ++ sibs)`. -/
-theorem oqArm_sound {s : Oq} {pr kL ch i a : ℕ}
-    (hA : ∀ x, Stmt.atom x ∈ oqArmT s pr kL ch i a → x.Holds rd σ)
+/-- **The path below the cap** (`walk_path`): with each window's word `g^v`, `v < 64`, `v`'s bits
+the position's from level `6i`, and the leaf's digest in the first node's cells, the node's cells
+at each level `l ≤ pd` hold the leaf's digest climbed `l` levels by the siblings the hinted cells
+hold, and the hinted cells below `pd` have zero top limbs. -/
+theorem oqPath_nodes {s : Oq} (hpd : s.pd = 6 * oqNpw s) {query link prev tie tabs cap flags : V}
+    {ld : Bool} {lo d0 pr A : ℕ} {pad : Bool}
+    (hA : BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
     (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {q : ℕ}
-    (hbits : ∀ r < oqWw s i, a.testBit r = q.testBit (6 * i + r)) {leaf : Digest}
-    {sibs0 : List Digest} (hl0 : sibs0.length = 6 * i)
-    (hnode : (σ (.n (oqNd s kL ch i 0)), σ (.n (oqNd s kL ch i 1))) =
-      digestHalves (climbD leaf q sibs0)) :
-    ∃ sibs : List Digest, sibs.length = oqWw s i ∧
-      (∀ r < oqWw s i, SibAt σ ch (6 * i + r) (sibs.getD r default)) ∧
-      (σ (.n (oqWT s ch i)), σ (.n (oqWT s ch i + 1))) =
-        digestHalves (climbD leaf q (sibs0 ++ sibs)) := by
-  suffices h : ∀ m ≤ oqWw s i, ∃ sibs : List Digest, sibs.length = m ∧
-      (∀ r < m, SibAt σ ch (6 * i + r) (sibs.getD r default)) ∧
-      (σ (.n (oqArmN s kL ch i a m 0)), σ (.n (oqArmN s kL ch i a m 1))) =
-        digestHalves (climbD leaf q (sibs0 ++ sibs)) by
-    obtain ⟨sibs, hl, hs, hn⟩ := h _ le_rfl
-    have c0 := hA _ (by simp [oqArmT] : Stmt.atom (.copy (.n (oqWT s ch i))
-      (.n (oqArmN s kL ch i a (oqWw s i) 0))) ∈ _)
-    have c1 := hA _ (by simp [oqArmT] : Stmt.atom (.copy (.n (oqWT s ch i + 1))
-      (.n (oqArmN s kL ch i a (oqWw s i) 1))) ∈ _)
-    simp only [Atom.Holds] at c0 c1
-    exact ⟨sibs, hl, hs, by rw [c0, c1, hn]⟩
-  intro m hm
-  induction m with
-  | zero => exact ⟨[], rfl, fun r hr ↦ absurd hr (by omega), by simpa [oqArmN] using hnode⟩
-  | succ m ih =>
-    obtain ⟨sibs, hl, hs, hn⟩ := ih (by omega)
-    obtain ⟨sib, hsib, hnext⟩ := oqStep_sound (fun x hx ↦ hA x (oqArmT_mem_step (by omega) hx))
-      hpad hz hn
-    have hb := hbits m (by omega)
-    refine ⟨sibs ++ [sib], by simp [hl], fun r hr ↦ ?_, ?_⟩
-    · by_cases hr' : r < m
-      · have := hs r hr'
-        rwa [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega),
-          ← List.getD_eq_getElem?_getD]
-      · obtain rfl : r = m := by omega
-        have e : (sibs ++ [sib]).getD r default = sib := by
-          simp [List.getD_eq_getElem?_getD, hl]
-        rw [e, SibAt]
-        exact hsib
-    · have e0 : oqArmN s kL ch i a (m + 1) 0 = oqArmK s ch i a + 3 * m + 1 := by
-        simp [oqArmN]
-      have e1 : oqArmN s kL ch i a (m + 1) 1 = oqArmK s ch i a + 3 * m + 2 := by
-        simp [oqArmN]
-      rw [e0, e1, hnext, ← List.append_assoc, climbD_step, List.length_append, hl0, hl, ← hb]
-
-/-! ## A window -/
-
-theorem oqWw_le (s : Oq) (i : ℕ) : oqWw s i ≤ 6 := by
-  unfold oqWw oqNpw; split <;> omega
-
-/-- **Window `i`**: its word `g^v`, `v` below its arms' count, with `v`'s bits the position's
-from level `6i`: arm `v` climbs (`oqArm_sound`). -/
-theorem oqWin_sound {s : Oq} {bp : V} {pr kL ch i : ℕ}
-    (hA : BlockOk rd σ (oqWinT s bp pr kL ch i))
-    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {q v : ℕ}
-    (hw : σ (.n (oqWk s ch i)) = gen ^ v) (hv : v < 2 ^ oqWw s i)
-    (hbits : ∀ r < oqWw s i, v.testBit r = q.testBit (6 * i + r)) {leaf : Digest}
-    {sibs0 : List Digest} (hl0 : sibs0.length = 6 * i)
-    (hnode : (σ (.n (oqNd s kL ch i 0)), σ (.n (oqNd s kL ch i 1))) =
-      digestHalves (climbD leaf q sibs0)) :
-    ∃ sibs : List Digest, sibs.length = oqWw s i ∧
-      (∀ r < oqWw s i, SibAt σ ch (6 * i + r) (sibs.getD r default)) ∧
-      (σ (.n (oqWT s ch i)), σ (.n (oqWT s ch i + 1))) =
-        digestHalves (climbD leaf q (sibs0 ++ sibs)) := by
-  have hm := hA _ (by simp [oqWinT] : Stmt.match_ (.n (oqWk s ch i))
-    ((List.range (2 ^ oqWw s i)).map (oqArmT s pr kL ch i)) ∈ _)
-  obtain ⟨j, hj, hx, harm⟩ := hm
-  have h64 : 2 ^ oqWw s i ≤ 2 ^ 6 := Nat.pow_le_pow_right (by norm_num) (oqWw_le s i)
-  simp only [List.length_map, List.length_range] at hj
-  have hjv : j = v := match_arm_of_gen_pow (by omega) (by omega) hx hw
-  subst hjv
-  simp only [List.getElem_map, List.getElem_range] at harm
-  exact oqArm_sound harm hpad hz hbits hl0 hnode
-
-/-! ## The path -/
-
-theorem oqPathT_mem_win {s : Oq} {bp : V} {pr kL ch i : ℕ} (hi : i < oqNpw s) {x : Stmt}
-    (hx : x ∈ oqWinT s bp pr kL ch i) : x ∈ oqPathT s bp pr kL ch := by
-  unfold oqPathT
-  exact List.mem_append_right _
-    (List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, hx⟩)
-
-theorem oqNd_succ (s : Oq) (kL ch i c : ℕ) : oqNd s kL ch (i + 1) c = oqWT s ch i + c := by
-  simp [oqNd]
-
-/-- **The path below the cap** (`walk_path`): with each window's word `g^v`, `v`'s bits the
-position's from level `6i`, and the leaf's digest the first node, the hinted pairs off the walk's
-side hold siblings `sibs` and the node reached, the cap leaf's, is `climbD leaf q sibs`
-(`climb`). -/
-theorem oqPath_sound {s : Oq} {bp : V} {pr kL ch q : ℕ} {leaf : Digest}
-    (hA : BlockOk rd σ (oqPathT s bp pr kL ch))
-    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
-    (hwin : ∀ i < oqNpw s, ∃ v < 2 ^ oqWw s i, σ (.n (oqWk s ch i)) = gen ^ v ∧
-      ∀ r < oqWw s i, v.testBit r = q.testBit (6 * i + r))
-    (hleaf : (σ (.n (oqNd s kL ch 0 0)), σ (.n (oqNd s kL ch 0 1))) = digestHalves leaf) :
-    ∃ sibs : List Digest, sibs.length = s.pd ∧
-      (∀ l < s.pd, SibAt σ ch l (sibs.getD l default)) ∧
-      (σ (.n (oqNd s kL ch (oqNpw s) 0)), σ (.n (oqNd s kL ch (oqNpw s) 1))) =
-        digestHalves (climbD leaf q sibs) := by
-  suffices h : ∀ m ≤ oqNpw s, ∃ sibs : List Digest, sibs.length = min (6 * m) s.pd ∧
-      (∀ l < min (6 * m) s.pd, SibAt σ ch l (sibs.getD l default)) ∧
-      (σ (.n (oqNd s kL ch m 0)), σ (.n (oqNd s kL ch m 1))) =
-        digestHalves (climbD leaf q sibs) by
-    obtain ⟨sibs, hl, hs, hn⟩ := h _ le_rfl
-    have e : min (6 * oqNpw s) s.pd = s.pd := by unfold oqNpw; omega
-    rw [e] at hl hs
-    exact ⟨sibs, hl, hs, hn⟩
-  intro m hm
-  induction m with
-  | zero => exact ⟨[], by simp, fun l hl ↦ absurd hl (by omega), by rw [climbD_nil]; exact hleaf⟩
-  | succ m ih =>
-    obtain ⟨sibs, hl, hs, hn⟩ := ih (by omega)
-    have hm6 : min (6 * m) s.pd = 6 * m := by unfold oqNpw at hm; omega
-    rw [hm6] at hl hs
-    obtain ⟨v, hv, hw, hb⟩ := hwin m (by omega)
-    obtain ⟨sw, hsl, hss, hsn⟩ := oqWin_sound (hA.mono fun x hx ↦ oqPathT_mem_win (by omega) hx)
-      hpad hz hw hv hb hl hn
-    have hww : 6 * m + oqWw s m = min (6 * (m + 1)) s.pd := by
-      unfold oqWw; unfold oqNpw at hm ⊢; split <;> omega
-    refine ⟨sibs ++ sw, by simp [hl, hsl, hww], fun l hl' ↦ ?_, ?_⟩
-    · by_cases h : l < 6 * m
-      · have := hs l h
-        rwa [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega),
-          ← List.getD_eq_getElem?_getD]
-      · have := hss (l - 6 * m) (by omega)
-        rw [show 6 * m + (l - 6 * m) = l by omega] at this
-        rwa [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hl,
-          ← List.getD_eq_getElem?_getD]
-    · rw [oqNd_succ, oqNd_succ, Nat.add_zero]; exact hsn
+    (hwin : ∀ i < oqNpw s, ∃ v < 64, σ (.n (oqW s A + i)) = gen ^ v ∧
+      ∀ r < 6, v.testBit r = q.testBit (6 * i + r))
+    {leaf : Digest256} (hleaf : NodeAt σ d0 leaf) : ∀ l ≤ s.pd,
+      NodeAt σ (oqNode A d0 l) (climbNode leaf q (oqSibsOf s.pd A σ) l) ∧
+        (l < s.pd → (σ (.n (oqSib A l))).limb 2 = 0 ∧ (σ (.n (oqSib A l + 1))).limb 2 = 0) := by
+  -- one level: the node above, and the sibling's top limbs
+  have step : ∀ l < s.pd, NodeAt σ (oqNode A d0 l) (climbNode leaf q (oqSibsOf s.pd A σ) l) →
+      NodeAt σ (oqNode A d0 (l + 1)) (climbNode leaf q (oqSibsOf s.pd A σ) (l + 1)) ∧
+        (σ (.n (oqSib A l))).limb 2 = 0 ∧ (σ (.n (oqSib A l + 1))).limb 2 = 0 := by
+    intro l hlt ih
+    have hi : l / 6 < oqNpw s := by omega
+    obtain ⟨v, hv, hw, hb⟩ := hwin (l / 6) hi
+    obtain ⟨j, hj, hx, harm⟩ := hA _ (oqWalkT_mem_win hi)
+    simp only [List.length_map, List.length_range] at hj
+    obtain rfl : j = v := match_arm_of_gen_pow (by omega) (by omega) hx hw
+    simp only [List.getElem_map, List.getElem_range] at harm
+    have hn := oqStep_sound (A := A) (d0 := d0) (pr := pr)
+      (l := 6 * (l / 6) + l % 6) (c := oqArmC s (oqAt A ld) pad (l / 6) j (l % 6)) (bit := j.testBit (l % 6))
+      (fun x hx ↦ harm x (oqArmT_mem_step (Nat.mod_lt _ (by norm_num)) hx)) hpad hz
+      (node := climbNode leaf q (oqSibsOf s.pd A σ) l)
+      (sib := (oqSibsOf s.pd A σ).getD l default)
+      (by rw [Nat.div_add_mod]; exact ih)
+      (fun h0 h1 ↦ by rw [Nat.div_add_mod] at h0 h1 ⊢; exact nodeAt_oqSibsOf hlt σ h0 h1)
+    rw [Nat.div_add_mod] at hn
+    obtain ⟨hn, t0, t1⟩ := hn
+    refine ⟨?_, t0, t1⟩
+    rw [climbNode_succ (by rw [oqSibsOf_length]; exact hlt)]
+    have hbit := hb (l % 6) (Nat.mod_lt _ (by norm_num))
+    rw [Nat.div_add_mod] at hbit
+    rw [hbit, Nat.testBit_eq_decide_div_mod_eq] at hn
+    by_cases h : q / 2 ^ l % 2 = 1
+    · simpa [h] using hn
+    · simpa [show q / 2 ^ l % 2 = 0 by omega, h] using hn
+  have nodes : ∀ l ≤ s.pd, NodeAt σ (oqNode A d0 l) (climbNode leaf q (oqSibsOf s.pd A σ) l) := by
+    intro l
+    induction l with
+    | zero =>
+      intro _
+      rw [climbNode_zero]
+      simpa [oqNode] using hleaf
+    | succ l ih => exact fun hl ↦ (step l hl (ih (by omega))).1
+  exact fun l hl ↦ ⟨nodes l hl, fun hlt ↦ (step l hlt (nodes l hl)).2⟩
 
 end
 end LeanVM.Guest.B1

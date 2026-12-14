@@ -5,9 +5,9 @@ Ring switching was introduced in \cite{DP24}. We present a variant tailored to o
 
 \subsection{Setting}\label{rs:setting}
 
-The two fields are those of \S\ref{sec:vm}: $\K=\F_2[x]/(x^{64}+x^4+x^3+x+1)$ inside $\E=\K[y]/(y^2+xy+1)$. As $\F_2$-vector spaces, $\K$ has basis $x^0,\dots,x^{63}$, and $\E$ has the $128$ products
+The two fields are those of \S\ref{sec:vm}: $\K=\F_2[x]/(x^{64}+x^4+x^3+x+1)$ inside $\E=\K[y]/(y^3+y+1)$. As $\F_2$-vector spaces, $\K$ has basis $x^0,\dots,x^{63}$, and $\E$ has the $192$ products
 \[
-e_w=x^iy^j\in\E,\qquad w=64j+i,\quad 0\le i<64,\quad 0\le j<2.
+e_w=x^iy^j\in\E,\qquad w=64j+i,\quad 0\le i<64,\quad 0\le j<3.
 \]
 
 The witness is $64$ bit-valued multilinears $Q_0,\dots,Q_{63}:\cube{\nkeccak}\to\{0,1\}$. We commit to them packed, one $\K$ element per point:
@@ -53,26 +53,26 @@ Everything now turns on which $\Phi$ we can afford to draw.
 \[
 \sum_{i=0}^{63}x^i\,\Phi(\delta_i)=0.
 \]
-Expand each error in the $\F_2$-basis of $\E$, say $\delta_i=\sum_{w=0}^{127}\delta_{i,w}e_w$ with $\delta_{i,w}\in\F_2$, and exchange the two sums:
+Expand each error in the $\F_2$-basis of $\E$, say $\delta_i=\sum_{w=0}^{191}\delta_{i,w}e_w$ with $\delta_{i,w}\in\F_2$, and exchange the two sums:
 \begin{equation}
 \sum_{i=0}^{63}x^i\,\Phi(\delta_i)
-=\sum_{i=0}^{63}x^i\sum_{w=0}^{127}\delta_{i,w}\,\Phi(e_w)
-=\sum_{w=0}^{127}\Phi(e_w)\,\Delta_w,
+=\sum_{i=0}^{63}x^i\sum_{w=0}^{191}\delta_{i,w}\,\Phi(e_w)
+=\sum_{w=0}^{191}\Phi(e_w)\,\Delta_w,
 \qquad
 \Delta_w:=\sum_{i=0}^{63}\delta_{i,w}x^i\in\K.
 \label{eq:transpose}
 \end{equation}
-The $x^i$ are an $\F_2$-basis of $\K$, so some $\Delta_w\neq0$. The cheating prover succeeds if $\sum_{w=0}^{127}\Phi(e_w)\,\Delta_w=0$. We must thus draw $\Phi$ to make this event unlikely.
+The $x^i$ are an $\F_2$-basis of $\K$, so some $\Delta_w\neq0$. The cheating prover succeeds if $\sum_{w=0}^{191}\Phi(e_w)\,\Delta_w=0$. We must thus draw $\Phi$ to make this event unlikely.
 
 \paragraph{Frobenius sums.} Squaring is additive in characteristic $2$, so
 \[
-\Phi(a)=\sum_{k=0}^{127}c_k\,a^{2^k},\qquad a\in\E,\quad c_k\in\E,
+\Phi(a)=\sum_{k=0}^{191}c_k\,a^{2^k},\qquad a\in\E,\quad c_k\in\E,
 \]
-is $\F_2$-linear for any choice of coefficients. Call $\supp=\{k:c_k\neq0\}\subseteq\{0,\dots,127\}$ the \emph{support} of $\Phi$. Substituting into the check above,
+is $\F_2$-linear for any choice of coefficients. Call $\supp=\{k:c_k\neq0\}\subseteq\{0,\dots,191\}$ the \emph{support} of $\Phi$. Substituting into the check above,
 \begin{equation}
-\sum_{w=0}^{127}\Phi(e_w)\,\Delta_w=\sum_{w=0}^{127}\sum_{k\in\supp}c_k\,e_w^{2^k}\,\Delta_w=\sum_{k\in\supp}c_k\,\pair_k,
+\sum_{w=0}^{191}\Phi(e_w)\,\Delta_w=\sum_{w=0}^{191}\sum_{k\in\supp}c_k\,e_w^{2^k}\,\Delta_w=\sum_{k\in\supp}c_k\,\pair_k,
 \qquad
-\pair_k:=\sum_{w=0}^{127}e_w^{2^k}\,\Delta_w\in\E.
+\pair_k:=\sum_{w=0}^{191}e_w^{2^k}\,\Delta_w\in\E.
 \label{eq:pairing}
 \end{equation}
 The $\pair_k$ depend only on the error, the $c_k$ only on the randomness.
@@ -81,11 +81,11 @@ The $\pair_k$ depend only on the error, the $c_k$ only on the randomness.
 
 First, split $\pair_k$ over $\K$. Write $w=64j+i$, so that $e_w^{2^k}=x^{i2^k}\,\bigl(y^{2^k}\bigr)^{j}$ and
 \[
-\pair_k=\pair_{0,k}+y^{2^k}\,\pair_{1,k},
+\pair_k=\sum_{j=0}^{2}\bigl(y^{2^k}\bigr)^{j}\,\pair_{j,k},
 \qquad
-\pair_{j,k}:=\sum_{i=0}^{63}\Delta_{64j+i}\,x^{i2^k}\in\K,\qquad 0\le j<2.
+\pair_{j,k}:=\sum_{i=0}^{63}\Delta_{64j+i}\,x^{i2^k}\in\K,\qquad 0\le j<3.
 \]
-Squaring is a bijection of $\K$ onto itself, so $y^{2^k}\in\K$ would force $y\in\K$, hence $\E=\K[y]=\K$. By Lemma~\ref{lem:kbasis} applied to $y^{2^k}$, the set $\bigl\{1,y^{2^k}\bigr\}$ is a $\K$-basis of $\E$, and $\pair_k=0$ forces $\pair_{0,k}=\pair_{1,k}=0$.
+Squaring is a bijection of $\K$ onto itself, so $y^{2^k}\in\K$ would force $y\in\K$, hence $\E=\K[y]=\K$. By Lemma~\ref{lem:kbasis} applied to $y^{2^k}$, the set $\bigl\{1,y^{2^k},\bigl(y^{2^k}\bigr)^{2}\bigr\}$ is a $\K$-basis of $\E$, and $\pair_k=0$ forces $\pair_{0,k}=\pair_{1,k}=\pair_{2,k}=0$.
 
 Second, read the $64$ equations $\pair_{j,k}=0$, at fixed $j$, as a single polynomial. Put
 \[
@@ -97,7 +97,7 @@ Then $D_j$ has degree at most $63$ and vanishes at the $64$ points $x,x^2,x^4,\d
 
 \subsection{The map we draw}\label{rs:map}
 
-We derive the $64$ coefficients from sixteen challenges. Once the $s_i$ are fixed, the verifier draws $f_0,\dots,f_7,g_0,\dots,g_7\leftarrow\E$, in this order and in one message with the opening's batching challenge, and sets
+We derive the $64$ coefficients from sixteen challenges. Once the $s_i$ are fixed, the verifier draws $f_0,\dots,f_7,g_0,\dots,g_7\leftarrow\E$, in this order and in one packed draw with the merging challenge of \S\ref{rs:merge} and the opening's batching challenge, and sets
 \begin{equation}
 \Psi(a)=\sum_{b<8}g_b\,a^{2^b},
 \qquad
@@ -121,6 +121,18 @@ M_p:=\sum_{b<8}g_b^{\,2^{8p}}\,\pair_{8p+b}.
 The Frobenius permutes $\E$, so the $g_b^{2^{8p}}$ are uniform and independent, and $M_p=0$ with probability $1/|\E|$. Otherwise the sum vanishes with probability $1/|\E|$ over the $f$. So the check passes with probability at most $2/|\E|$.
 
 Two stages of eight take sixteen challenges instead of sixty-four, and the target shares the outer Frobenius powers across the $64$ slices (\S\ref{rs:cost}).
+
+\subsection{Pieces and several claims}\label{rs:merge}
+
+In leanVM the slices come from two claims, the Keccak reduction's on $\qkeccak$ and the link's on its pointer columns (\S\ref{sec:link-terminal}), and a claim may span several columns. A claim is a list of \emph{pieces}: piece $p$ is a $\K$-valued column $g_p$ in $\kappa_p$ variables at its place in the stack, of selector $\mathsf{sel}_p$ (\S\ref{sec:stacking}), with a point $r_p\in\E^{\kappa_p}$ and a scale $\mathit{scale}_p\in\E$, and the claim's $64$ slices are
+\[
+  s_i\qeq\sum_p\mathit{scale}_p\,\mle{Q_{p,i}}(r_p),\qquad 0\le i<64,
+\]
+$Q_{p,i}$ bit $i$ of $g_p$. The Keccak reduction's claim is one piece, $\qkeccak$ at its opening's point with scale $1$; the link's is a piece per pointer column, at its table's row point with scale $\eq(\fccol,q)$. With the weight $W(u)=\Phi\bigl(\mathit{scale}_p\,\eq(r_p,u_{<\kappa_p})\bigr)$ on piece $p$'s place and zero off the pieces, \eqref{eq:complete} holds piece by piece, the pieces' places being disjoint and $\Phi$ being $\F_2$-linear:
+\[
+  \sum_{u}W(u)\,q(u)=\sum_{i=0}^{63}x^i\,\Phi(s_i).
+\]
+Several claims are merged by one challenge $\bat{\mathrm{rs}}$, drawn with $\Phi$: claim $m$ enters with its slices and its pieces' scales times $\bat{\mathrm{rs}}^{m}$, the Keccak reduction's first. $\Phi$ is not $\E$-linear, so $\bat{\mathrm{rs}}$ scales inside it, in the pieces' scales. If some claim's slices are wrong, the merged errors $\sum_m\bat{\mathrm{rs}}^{m}\delta_{m,i}$ are polynomials in $\bat{\mathrm{rs}}$ of degree below the number of claims, not all zero, fixed before the draw: they all vanish with probability at most $1/|\E|$ for two claims, and otherwise the map is sound as in \S\ref{rs:map}. The message's error is thus $3/|\E|$, besides the batching challenge's (Theorem~\ref{thm:rbr}).
 
 \subsection{Evaluating the weight}\label{rs:weight}
 
@@ -147,6 +159,11 @@ The inner sum is $\eq(r^{2^k},r')$, since $\eq(u,\cdot\,)$ is its own multilinea
 \bigl( 1 + r_n^{2^k} + r'_n \bigr).
 \ \ }
 \]
+For pieces (\S\ref{rs:merge}), the same steps give
+\[
+  \mle{W}(r')=\sum_{k=0}^{63}c_k\sum_p\eq\bigl(\mathsf{sel}_p,r'_{\ge\kappa_p}\bigr)\,\mathit{scale}_p^{\,2^k}\prod_{n=1}^{\kappa_p}\bigl(1+r_{p,n}^{2^k}+r'_n\bigr),
+\]
+the pieces at one point sharing the product, as the pointer columns of one table do.
 
 \subsection{Cost}\label{rs:cost}
 

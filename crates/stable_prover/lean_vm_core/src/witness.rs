@@ -3,7 +3,7 @@
 //! `ζ ∈ E` is a claim on the stack at `ζ` and the column's place.
 
 use ::pcs::{StackClaim, SumPart};
-use primitives::field::{F64, F128, dot_base};
+use primitives::field::{F64, F192, dot_base};
 
 /// Where a column sits in the stacked witness. A [`Placement::VIRTUAL`] column has no placement of its own: either its
 /// words are committed inside another column, and its evaluation claims settle there (the KECCAK columns `q_keccak`
@@ -34,7 +34,7 @@ impl Placement {
     }
 
     /// The claim on the column at row `point`, on the stack.
-    pub fn claim(&self, point: Vec<F128>) -> StackClaim {
+    pub fn claim(&self, point: Vec<F192>) -> StackClaim {
         assert!(
             !self.is_virtual() && point.len() == self.n_vars,
             "a committed column's row point"
@@ -46,7 +46,7 @@ impl Placement {
     }
 
     /// One part of a [`StackClaim::Sum`] at row `point`, scaled by `scale`.
-    pub fn sum_part(&self, point: Vec<F128>, scale: F128) -> SumPart {
+    pub fn sum_part(&self, point: Vec<F192>, scale: F192) -> SumPart {
         let StackClaim::Point { offset, low_point } = self.claim(point) else {
             unreachable!("a column's claim is a point")
         };
@@ -65,7 +65,7 @@ impl Placement {
 }
 
 /// Each column's multilinear extension at `point`, a column shorter than `2^point.len()` zero past its end.
-pub fn mle_eval_cols(cols: &[&[F64]], point: &[F128]) -> Vec<F128> {
+pub fn mle_eval_cols(cols: &[&[F64]], point: &[F192]) -> Vec<F192> {
     let eq = primitives::multilinear::eq_table(point);
     parallel::map_collect(cols.len(), |c| dot_base(&eq[..cols[c].len()], cols[c]))
 }

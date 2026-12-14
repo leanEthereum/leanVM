@@ -1,9 +1,9 @@
 //! The six instruction tables (`doc/leanvm/body/07-instruction-tables.tex`). Their columns and links are the
-//! verifier's ([`verifier::layout::tables`]), read here with their forms over [`F128`] ([`Links`]); each table adds how
+//! verifier's ([`verifier::layout::tables`]), read here with their forms over [`F192`] ([`Links`]); each table adds how
 //! to fill its columns from the trace and, for `JUMP`, its identities as one [`Form`]. Column indices are local
 //! (`0..n_committed_columns`); `cpu`'s layout offsets them by the verifier's [`GLOBAL_COLUMN_BASES`].
 //!
-//! Columns are `K`-valued (`F64`); a machine word is 128-bit (`E = F128`), two `K` lanes. Nothing a row derives is a
+//! Columns are `K`-valued (`F64`); a machine word is 192-bit (`E = F192`), three `K` limbs. Nothing a row derives is a
 //! column, and neither is anything it only reads where one of its pointers points: those are [`Read`]s, weighed on
 //! the side of the link that holds them. Every table's pointer columns hold one-hot words ([`Chunks`]).
 
@@ -11,7 +11,7 @@ use crate::cpu::from_scalar;
 use crate::cpu::{Memory, Op, Trace};
 use crate::form::Form;
 use crate::link::pointer::Chunks;
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 use std::sync::OnceLock;
 
 pub use verifier::layout::{
@@ -60,15 +60,15 @@ pub enum Read {
     /// `scale·word(σ)`, the word in the cell the pointer column `pointer` names; `scale` is affine.
     Word { pointer: usize, scale: Form },
     /// `scale·BC_slot(σ_bc)`, a slot of the row's instruction.
-    Slot { slot: usize, scale: F128 },
+    Slot { slot: usize, scale: F192 },
     /// `scale·fp·BC_slot(σ_bc)`.
-    Frame { slot: usize, scale: F128 },
+    Frame { slot: usize, scale: F192 },
     /// `scale·pc·BC_slot(σ_bc)`, where `pc = g^{σ_bc}`.
-    Pc { slot: usize, scale: F128 },
+    Pc { slot: usize, scale: F192 },
 }
 
 /// A row's memory access (`verifier::layout::Access`): its pointer and how far past the pointer's cell it reads, the
-/// column gating it if any, the address and the word `lo + y·hi`. The address is `address + g^e·fp·BC_slot(σ_bc)` for
+/// column gating it if any, the address and the word `c_0 + y·c_1 + y^2·c_2`. The address is `address + g^e·fp·BC_slot(σ_bc)` for
 /// `frame = Some((slot, e))`, and the word is `value + Σ reads`.
 #[derive(Clone, Debug)]
 pub struct Access {
@@ -81,7 +81,7 @@ pub struct Access {
     pub reads: Vec<Read>,
 }
 
-/// Everything a table links, in local column indices: the verifier's links, their forms over [`F128`].
+/// Everything a table links, in local column indices: the verifier's links, their forms over [`F192`].
 #[derive(Clone, Debug)]
 pub struct Links {
     pub state: StateLink,
@@ -192,9 +192,9 @@ impl<'a> FillCtx<'a> {
         }
     }
 
-    /// `g^i`.
+    /// `g^i`, from `gpow` or computed past it: a `DEREF`'s `o2` can exceed every cell the run used.
     pub(crate) fn g_at(&self, i: u32) -> F64 {
-        self.gpow[i as usize]
+        self.gpow.get(i as usize).copied().unwrap_or_else(|| F64(isa::g_pow(i)))
     }
 
     /// The one-hot word of pointer `sigma`.
@@ -202,8 +202,8 @@ impl<'a> FillCtx<'a> {
         F64(self.chunks.encode(sigma as usize))
     }
 
-    /// The two `K` lanes of the word in cell `addr`.
-    pub(crate) fn limbs(&self, addr: u32) -> [F64; 2] {
+    /// The three `K` limbs of the word in cell `addr`.
+    pub(crate) fn limbs(&self, addr: u32) -> [F64; 3] {
         self.mem.word(addr as usize).to_limbs().map(F64)
     }
 
@@ -279,7 +279,7 @@ pub trait Table: Sync {
     fn padding(&self) -> Vec<F64> {
         (layout_tables()[self.opcode()].padding.iter())
             .map(|e| {
-                assert_eq!(e.c1, 0, "a padding value is K-valued");
+                assert_eq!((e.c1, e.c2), (0, 0), "a padding value is K-valued");
                 F64(e.c0)
             })
             .collect()
@@ -290,7 +290,7 @@ pub trait Table: Sync {
     }
     /// The table's identities as one degree-2 form over its local columns, identity `i` weighed by `coefs[i]`. It
     /// vanishes on every valid row and every padding row.
-    fn constraint(&self, coefs: &[F128]) -> Form {
+    fn constraint(&self, coefs: &[F192]) -> Form {
         assert!(coefs.is_empty(), "a table with constraints must state them");
         Form::new(self.n_committed_columns())
     }
@@ -331,87 +331,6 @@ pub(crate) const MIN_COMMITTED_COLUMNS: usize = {
 };
 const _: () = assert!(MIN_COMMITTED_COLUMNS == 5, "SET's five columns");
 
-// ---- KECCAK's cells ----------------------------------------------------------
-
-/// What each cell a `KECCAK` row touches is addressed by, in link order (the four `m` cells, the four `tail` cells,
-/// `b8`, the four `cap` cells, then the thirteen output cells): the offset operand it follows, in the order of their
-/// bytecode slots ([`KeccakOp`]), and how far.
-const KECCAK_CELLS: [(usize, u32); crate::keccak::ROW_CELLS] = {
-    let mut t = [(0, 0); crate::keccak::ROW_CELLS];
-    let mut c = 0;
-    while c < t.len() {
-        t[c] = match c {
-            0..4 => (c, 0),
-            4..8 => (4, c as u32 - 4),
-            8 => (5, 0),
-            9..13 => (6, c as u32 - 9),
-            _ => (7, c as u32 - 13),
-        };
-        c += 1;
-    }
-    t
-};
-
-/// A `KECCAK` instruction: its offset operands `m`, `tail`, `b8`, `cap` and `out` in the order of their bytecode
-/// slots, its two layout flags, and the output cells it writes.
-#[derive(Clone, Copy)]
-pub(crate) struct KeccakOp {
-    pub(crate) offsets: [u32; 8],
-    pub(crate) in_odd: bool,
-    pub(crate) out_odd: bool,
-    pub(crate) out_cells: crate::cpu::OutCells,
-}
-
-impl KeccakOp {
-    pub(crate) fn of(op: &Op) -> Self {
-        match *op {
-            Op::Keccak {
-                m,
-                tail,
-                b8,
-                cap,
-                out,
-                in_odd,
-                out_odd,
-                out_cells,
-            } => Self {
-                offsets: [m[0], m[1], m[2], m[3], tail, b8, cap, out],
-                in_odd,
-                out_odd,
-                out_cells,
-            },
-            op => unreachable!("not a KECCAK: {op:?}"),
-        }
-    }
-
-    /// Cell `c` (in link order) of a row at frame `fp`.
-    pub(crate) fn cell(&self, fp: u32, c: usize) -> u32 {
-        let (offset, step) = self.cell_parts(c);
-        fp + offset + step
-    }
-
-    /// Cell `c` of a row at frame `fp` is `fp + offset + step`.
-    pub(crate) fn cell_parts(&self, c: usize) -> (u32, u32) {
-        let (operand, step) = KECCAK_CELLS[c];
-        (self.offsets[operand], step)
-    }
-}
-
-/// The one limb of a row's read cells that holds no lane, `(cell, high)`, in the even layout and in the odd one.
-pub(crate) const FREE_LIMB: [(usize, bool); 2] = [free_limb(false), free_limb(true)];
-
-const fn free_limb(odd: bool) -> (usize, bool) {
-    let lanes = verifier::layout::keccak_cell_lanes(odd);
-    let mut c = 0;
-    loop {
-        match lanes[c] {
-            (None, _) => return (c, false),
-            (_, None) => return (c, true),
-            _ => c += 1,
-        }
-    }
-}
-
 // ---- the tables --------------------------------------------------------------
 
 /// `XOR` and `MUL`: neither commits its result, the destination's word being linear in the words its pointers read.
@@ -449,16 +368,19 @@ impl Table for Arith {
         } else {
             debug_assert_eq!(
                 layout_tables()[OP_MUL].columns,
-                ["pc", "fp", "a_0", "a_1", "ix_a", "ix_b", "ix_c", "ix_bc", "ix_cycle"]
+                [
+                    "pc", "fp", "a_0", "a_1", "a_2", "ix_a", "ix_b", "ix_c", "ix_bc", "ix_cycle"
+                ]
             );
             ctx.fill_rows(out, &ctx.trace.mul, |r| {
                 let (a, b, c) = operands(r.pc);
-                let [a_0, a_1] = ctx.limbs(r.fp + a);
+                let [a_0, a_1, a_2] = ctx.limbs(r.fp + a);
                 [
                     ctx.g_at(r.pc),
                     ctx.g_at(r.fp),
                     a_0,
                     a_1,
+                    a_2,
                     ctx.ptr(r.fp + a),
                     ctx.ptr(r.fp + b),
                     ctx.ptr(r.fp + c),
@@ -524,8 +446,8 @@ impl Table for DerefTable {
                 Op::Deref { o1, o2, o3, mode } => (o1, o2, o3, mode),
                 op => unreachable!("a DEREF row's pc {} holds {op:?}", r.pc),
             };
-            let [ptr, high] = ctx.limbs(r.fp + o1);
-            debug_assert_eq!(high, F64::ZERO, "a DEREF pointer is K-valued");
+            let [ptr, mid, high] = ctx.limbs(r.fp + o1);
+            debug_assert_eq!((mid, high), (F64::ZERO, F64::ZERO), "a DEREF pointer is K-valued");
             [
                 ctx.g_at(r.pc),
                 ctx.g_at(r.fp),
@@ -558,7 +480,7 @@ impl Table for JumpTable {
     ///
     /// The first two force `b = [cond ≠ 0]`: when `cond ≠ 0` the second gives `b = 1` (and the first `w = cond⁻¹`);
     /// when `cond = 0` the first gives `b = 0`. The last two fix the successor.
-    fn constraint(&self, coefs: &[F128]) -> Form {
+    fn constraint(&self, coefs: &[F192]) -> Form {
         let col = |name| column(OP_JUMP, name);
         let [pc, fp, cond, dest, frame, pc_next, fp_next, w, b] =
             ["pc", "fp", "v_cond", "v_pc", "v_fp", "pc_next", "fp_next", "w", "b"].map(col);
@@ -602,8 +524,13 @@ impl Table for JumpTable {
                 op => unreachable!("a JUMP row's pc {} holds {op:?}", r.pc),
             };
             let word = |o: u32| {
-                let [lo, hi] = ctx.limbs(r.fp + o);
-                debug_assert_eq!(hi, F64::ZERO, "a JUMP word outside K at pc {}", r.pc);
+                let [lo, mid, hi] = ctx.limbs(r.fp + o);
+                debug_assert_eq!(
+                    (mid, hi),
+                    (F64::ZERO, F64::ZERO),
+                    "a JUMP word outside K at pc {}",
+                    r.pc
+                );
                 lo
             };
             let (cond, dest, frame) = (word(oc), word(od), word(of));
@@ -634,42 +561,40 @@ impl Table for JumpTable {
 }
 
 /// `KECCAK`: the permutation of a state in memory, proven by the Keccak reduction over `q_keccak` (§annex:keccak). Its
-/// fifty lane columns are virtual (`cpu::keccak_value`): the input lanes are `q_keccak`'s slots, and the output lanes'
-/// claims are the reduction's claim on the output.
+/// lane and word columns are virtual ([`crate::cpu::keccak_column`]): the input lanes are `q_keccak`'s slots, and the
+/// output and input words' claims are the reduction's.
 struct KeccakTable;
 
 impl Table for KeccakTable {
     fn opcode(&self) -> usize {
         OP_KECCAK
     }
-    /// The input lanes are `q_keccak`'s and have no rows here. The output lanes are the input permuted, whichever
-    /// output cells the row writes. Each operand's pointer names its first cell: the later cells of the `tail`, `cap`
-    /// and `out` runs are shifted reads of it.
+    /// The input lanes are `q_keccak`'s and have no rows here. The output words are the input permuted, and the input
+    /// words the flags, bits of `F`, and words of the input lanes and `fill1`. Each operand's pointer names its first
+    /// cell: the later cells of the `tail`, `cap`, value slot and `out` runs are shifted reads of it.
     fn fill(&self, ctx: &FillCtx, out: &mut [&mut [F64]]) {
-        use verifier::layout::{KECCAK_IN, KECCAK_IX, KECCAK_OUT};
+        use verifier::keccak::{input_words, output_words};
+        use verifier::layout::{KECCAK_IN, KECCAK_INW, KECCAK_IX, KECCAK_OPERAND_OUT, KECCAK_OPERANDS, KECCAK_OUT};
         const N: usize = TABLE_WIDTHS[OP_KECCAK];
-        let [pc, fp, o_out, odd_in, odd_out, out_two, out_all, free] = columns(
-            OP_KECCAK,
-            ["pc", "fp", "o_out", "odd_in", "odd_out", "out_two", "out_all", "free"],
-        );
+        let [pc, fp, flag_word, fill1, o_out, fill, fill0] =
+            columns(OP_KECCAK, ["pc", "fp", "F", "fill1", "o_out", "fill", "fill0"]);
         let [ix_bc, ix_cycle] = columns(OP_KECCAK, ["ix_bc", "ix_cycle"]);
         debug_assert_eq!(column(OP_KECCAK, "ix_m0"), KECCAK_IX);
-        let flag = |b: bool| F64(u64::from(b));
-        ctx.fill_rows(out, &ctx.trace.keccak, |r| {
-            let k = KeccakOp::of(&ctx.prog[r.pc as usize]);
-            let word = |c: usize| ctx.mem.word(k.cell(r.fp, c) as usize);
-            let (two, all) = k.out_cells.flags();
-            let (free_cell, high) = FREE_LIMB[usize::from(k.in_odd)];
-            let input = crate::keccak::state_of_cells(k.in_odd, word);
-            let mut output = input;
+        let rows: Vec<usize> = (0..ctx.trace.keccak.len()).collect();
+        ctx.fill_rows(out, &rows, |&i| {
+            let (r, input) = (&ctx.trace.keccak[i], &ctx.trace.keccak_inputs[i]);
+            let k = isa::KeccakOp::of(&ctx.prog[r.pc as usize]);
+            let flags = k.flags.word().expect("a program's flags encode");
+            let mut output = *input;
             primitives::hash::keccak_f(&mut output);
             let mut v = [F64::ZERO; N];
-            (v[pc], v[fp], v[o_out]) = (ctx.g_at(r.pc), ctx.g_at(r.fp), ctx.g_at(k.offsets[7]));
-            [v[odd_in], v[odd_out], v[out_two], v[out_all]] = [k.in_odd, k.out_odd, two, all].map(flag);
-            v[free] = F64(if high { word(free_cell).c1 } else { word(free_cell).c0 });
+            (v[pc], v[fp], v[flag_word]) = (ctx.g_at(r.pc), ctx.g_at(r.fp), F64(flags));
+            (v[fill], v[fill0], v[fill1]) = (F64(r.fill[0]), F64(r.fill[1]), F64(r.fill[2]));
+            v[o_out] = ctx.g_at(k.offsets[KECCAK_OPERAND_OUT]);
             v[KECCAK_IN..KECCAK_OUT].copy_from_slice(&input.map(F64));
-            v[KECCAK_OUT..KECCAK_IX].copy_from_slice(&output.map(F64));
-            for (i, &offset) in k.offsets.iter().enumerate() {
+            v[KECCAK_OUT..KECCAK_INW].copy_from_slice(&output_words(&output).map(F64));
+            v[KECCAK_INW..KECCAK_IX].copy_from_slice(&input_words(input, flags, r.fill[2]).map(F64));
+            for (i, &offset) in k.offsets.iter().enumerate().take(KECCAK_OPERANDS) {
                 v[KECCAK_IX + i] = ctx.ptr(r.fp + offset);
             }
             (v[ix_bc], v[ix_cycle]) = (ctx.ptr(r.pc), ctx.ptr(r.step));
@@ -681,7 +606,7 @@ impl Table for KeccakTable {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use crate::test_rng::Rng;
 
     /// `JUMP`'s form is the verifier's identities, weighed.
     #[test]
@@ -691,8 +616,8 @@ mod tests {
         for _ in 0..8 {
             let coefs = rng.ext_vec(4);
             let row = rng.ext_vec(table.width());
-            let row_e: Vec<verifier::E> = row.iter().map(|v| verifier::E::new(v.c0, v.c1)).collect();
-            let theirs: F128 = (table.constraints)(&row_e)
+            let row_e: Vec<verifier::E> = row.iter().map(|v| verifier::E::from(*v)).collect();
+            let theirs: F192 = (table.constraints)(&row_e)
                 .into_iter()
                 .zip(&coefs)
                 .map(|(i, &c)| from_scalar(i) * c)
@@ -716,7 +641,7 @@ mod tests {
             assert_eq!(ours.max_shift(), theirs.max_shift());
             for _ in 0..4 {
                 let row = rng.ext_vec(table.n_committed_columns());
-                let row_e: Vec<verifier::E> = row.iter().map(|v| verifier::E::new(v.c0, v.c1)).collect();
+                let row_e: Vec<verifier::E> = row.iter().map(|v| verifier::E::from(*v)).collect();
                 let same = |ours: &Form, theirs: &verifier::layout::Form| {
                     assert_eq!(ours.evaluate(&row), from_scalar(theirs.evaluate(&row_e)), "table {t}");
                 };
@@ -758,9 +683,9 @@ mod tests {
                     }
                 }
             }
-            let padding: Vec<F128> = table.padding().into_iter().map(F128::from).collect();
-            let coefs = vec![F128::new(3, 5); table.n_constraints()];
-            assert_eq!(table.constraint(&coefs).evaluate(&padding), F128::ZERO);
+            let padding: Vec<F192> = table.padding().into_iter().map(F192::from).collect();
+            let coefs = vec![F192::new(3, 5, 0); table.n_constraints()];
+            assert_eq!(table.constraint(&coefs).evaluate(&padding), F192::ZERO);
         }
     }
 }

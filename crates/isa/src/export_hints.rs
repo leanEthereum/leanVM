@@ -106,7 +106,7 @@ impl CompiledProgram {
             for e in entries {
                 write!(out, " {}", e.len()).unwrap();
                 for w in e {
-                    write!(out, " {:x} {:x}", w.c0, w.c1).unwrap();
+                    write!(out, " {:x} {:x} {:x}", w.c0, w.c1, w.c2).unwrap();
                 }
             }
             out.push('\n');

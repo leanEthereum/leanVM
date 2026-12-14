@@ -13,8 +13,7 @@ use verifier::E;
 
 pub mod advice;
 pub mod bytecode;
-#[cfg(test)]
-mod guest_diff;
+pub mod guest_diff;
 pub mod manifest;
 pub mod node_vectors;
 pub mod source;
@@ -38,10 +37,10 @@ pub fn placeholders() -> BTreeMap<String, String> {
 /// The guest's source text, as the crate's `guest.rs` includes it.
 pub const GUEST_SOURCE: &str = include_str!(concat!(env!("OUT_DIR"), "/aggregation/guests/lean_ethereum.py"));
 
-/// Every file this crate writes.
-pub fn all_files() -> Vec<File> {
+/// Every file this crate writes, the test programs read from the tree of `lean_vm` (`root`).
+pub fn all_files(root: &std::path::Path) -> Vec<File> {
     let mut files = bytecode::files(guest());
-    files.extend(source::files());
+    files.extend(source::files(root));
     files.push(advice::file());
     files.extend(advice::data_files());
     files.push(manifest::file());

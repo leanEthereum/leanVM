@@ -1,6 +1,10 @@
 module
 
-public import LeanVM.Guest.Mode.InvRule
+public import LeanVM.Guest.Mode.Step
+public import LeanVM.Guest.Mode.SoundJoin
+public import LeanVM.Prover.ExecuteComplete
+import LeanVM.Prover.ExecuteSound
+import LeanVM.Semantics.Lemmas
 
 /-!
 # The residuals, on the reference
@@ -76,13 +80,9 @@ theorem ridx_of (h : Agree s.mem M) : ∀ {i : Idx} {x : ℕ}, IdxVal s i x → 
   | .num _, _, hx => hx
   | .ex _ _, _, ⟨v, e, hv, h1, h2, h3⟩ => ⟨v, e, rbase_of h hv, h1, h2, h3⟩
 
-theorem names_uniq {u : E} {x y : ℕ} (hx : Names u x) (hy : Names u y) : x = y :=
-  gpow_inj (by have := hx.2; unfold maxCells at this; omega)
-    (by have := hy.2; unfold maxCells at this; omega) (hx.1.symm.trans hy.1)
-
 theorem rbase_uniq {fp : ℕ} : ∀ {b : Base} {v v' : E}, RBase M fp b v → RBase M fp b v' → v = v'
   | .fr _, _, _, h1, h2 => h1.symm.trans h2
-  | .hp _ _, _, _, ⟨_, hx, h1⟩, ⟨_, hy, h2⟩ => by rw [← h1, ← h2, names_uniq hx hy]
+  | .hp _ _, _, _, ⟨_, hx, h1⟩, ⟨_, hy, h2⟩ => by rw [← h1, ← h2, names_inj hx hy]
 
 theorem idx_of_ref (h : Agree s.mem M) : ∀ {i : Idx} {x : ℕ}, IdxIn s i → RIdx M s.fp i x → IdxVal s i x
   | .num _, _, _, hx => hx

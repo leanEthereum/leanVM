@@ -2,40 +2,43 @@
   LeanVM.Protocol.Whir.Sound.Tuple
 
   Polynomial tuples against interleaved words, the weighted claims they are held to through the
-  novel basis's low part, the lists the round-by-round invariant ranges over, the affine fold of a
-  word, and the Johnson count of a list.
+  novel basis's low part, the lists the round-by-round invariant ranges over, the fold of a word,
+  and the Johnson count of a list.
 -/
 
 module
 
 public import LeanVM.Protocol.Whir.Sound.Sumcheck
 public import LeanVM.Protocol.Whir.NovelBasis
-import LeanVM.Protocol.ToArkLib.Whir.Johnson
-import LeanVM.Protocol.Field
+public import LeanVM.Protocol.Whir.NovelSpan
+public import Mathlib.Algebra.Polynomial.Div
 public import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
-public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
+import Cslib.Tactic.Membership
+import ToCslib.Data.Fin.Cases
+public import Mathlib.Algebra.Polynomial.RingDivision
+import Mathlib.Algebra.Polynomial.Roots
+import Mathlib.Algebra.Polynomial.FieldDivision
 
 /-!
 # Polynomial tuples and their claims
 
 Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`,
-Definitions `def:interleaved`, `def:tuple-claim`, `def:affine-fold`), for the deployed code: the
+Definition `def:interleaved`), for the deployed code: the
 domain `D_{κ,R}` (`domain κ R`, `n = 2^(κ+R)` points of `K`), lanes indexed by the cube points of
 `m` lane variables, a word `Q : (Fin m → Bool) → Fin n → E`.
 
 * `vanE κ`: the subspace polynomial `W_κ`, monic of degree `2^κ`, over `E`. A polynomial `P` splits
   as `P = P mod W_κ + W_κ (P div W_κ)`, its *low part* of degree below `2^κ` a message
-  (`lowMsg κ P`, the inverse of `msgPoly κ` on degrees below `2^κ`). The Annex's low part, the
-  coefficients of `X_c`, `c < 2^κ`, in the novel basis, is this one on degrees below `2^(κ+1)`, as
-  `X_{2^κ + j} = Ŵ_κ X_j` is a multiple of `W_κ` (`lowMsg_msgPoly_add`).
+  (`lowMsg κ P`, the inverse of `msgPoly κ` on degrees below `2^κ`; `lowMsg_msgPoly_add`: it drops a
+  multiple of `W_κ`).
 * `tclaim κ Φ U = claimSum Φ (lowMsg κ ∘ U)`: the weight `Φ` against a tuple `U`, the lane variables
   first; coefficients of `W_κ` and above carry no weight. On a tuple of degree below `2^κ` it is the
   weight against the decoded message.
 * `agreeT dom U Q`: the columns where every lane of `U` agrees with `Q`; `TViol κ dom Q Φ σ a d`:
   every tuple of degree at most `d` agreeing with `Q` on at least `a` columns violates `(Φ, σ)`,
   the invariant of the Annex's round-by-round argument (`thm:rbr`).
-* `foldQ dom α β Q`: the affine fold `G + (α + β x) F`, `F` and `G` the lanes whose first lane bit
-  is `0` and `1` (`def:affine-fold`).
+* `foldQ α Q`: the fold `(1 − α) F + α G`, `F` and `G` the lanes whose first lane bit is `0` and
+  `1` (`def:interleaved`), the verifier's `(1 + α)·v_2m + α·v_(2m+1)` in characteristic two.
 * `tlist dom Q a d`: the tuples of degree at most `d` agreeing with `Q` on at least `a` columns, and
   `card_tlist_le_jl`: at most `jl n a d` of them when `a² > n d` (`thm:johnson-interleaved`).
 -/
@@ -133,13 +136,12 @@ theorem TViol.mono {m κ : ℕ} {dom : Fin n ↪ E} {Q : (Fin m → Bool) → Fi
     TViol κ dom Q Φ σ a' d' B' :=
   fun U hU hag hb ↦ h U (fun r ↦ (hU r).trans hd) (ha.trans hag) (hB U hb)
 
-/-! ## The affine fold -/
+/-! ## The fold -/
 
-/-- **The affine fold** of a word on `m + 1` lane variables: lane `u` of the fold is
-`G_u + (α + β x) F_u`, `F_u` and `G_u` the lanes `(0, u)` and `(1, u)`. -/
-def foldQ {m : ℕ} (dom : Fin n ↪ E) (α β : E) (Q : (Fin (m + 1) → Bool) → Fin n → E) :
-    (Fin m → Bool) → Fin n → E :=
-  fun u x ↦ Q (Fin.cons true u) x + (α + β * dom x) * Q (Fin.cons false u) x
+/-- **The fold** of a word on `m + 1` lane variables: lane `u` of the fold is
+`(1 − α) F_u + α G_u`, `F_u` and `G_u` the lanes `(0, u)` and `(1, u)`. -/
+def foldQ {m : ℕ} (α : E) (Q : (Fin (m + 1) → Bool) → Fin n → E) : (Fin m → Bool) → Fin n → E :=
+  fun u x ↦ (1 - α) * Q (Fin.cons false u) x + α * Q (Fin.cons true u) x
 
 /-! ## Lists and the Johnson count -/
 

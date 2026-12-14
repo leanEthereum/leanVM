@@ -26,7 +26,6 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
 isa = { path = "../../../isa" }
 parallel = { package = "experimental_parallel", path = "../../../experimental_prover/parallel" }
 primitives = { package = "experimental_primitives_x86v4gfni", path = "../experimental_primitives" }
-fiat_shamir = { package = "fiat_shamir_prover_x86v4gfni", path = "../fiat_shamir_prover" }
 pcs = { package = "experimental_pcs_x86v4gfni", path = "../experimental_pcs" }
 keccak_gkr = { package = "experimental_keccak_gkr_x86v4gfni", path = "../experimental_keccak_gkr" }
 verifier = { path = "../../../verifier" }

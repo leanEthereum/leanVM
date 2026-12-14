@@ -4,7 +4,7 @@
 //! ([`::pcs::open`]).
 //!
 //! The stack is `2^μ` words, but past the placed columns it is zero, and lane `l` of the level-0 interleaving is the
-//! contiguous block `q[l·2^(μ-LOG_BATCH)..]`: only [`crate::witness::StackShape::n_lanes`] lanes are encoded, and the
+//! contiguous block `q[l·2^(μ-LOG_BATCH)..]`: only `StackShape::n_lanes` lanes are encoded, and the
 //! absent ones lead every leaf image, one sponge state every leaf shares.
 //!
 //! Every supported rate uses Johnson list decoding with OOD binding ([`verifier::SECURITY_BITS`]). Level 0 takes

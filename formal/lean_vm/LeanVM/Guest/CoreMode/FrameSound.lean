@@ -1,7 +1,11 @@
 module
 
 public import LeanVM.Guest.CoreMode.FramePass
-public import LeanVM.Guest.Mode.Step
+import LeanVM.Guest.Mode.Step
+public import LeanVM.Guest.CoreMode.FrameOp
+public import LeanVM.Guest.Mode.SoundHint
+import LeanVM.Guest.Mode.SoundStep
+import LeanVM.Parameters.Field
 
 /-!
 # The frame walk is sound
@@ -73,7 +77,7 @@ theorem envOk_mem {Fn : FFun} (h : envOk Fn = true) {n : ℕ} {v : Exec.Sym} (hm
 /-- **The entry state holds** where the entry facts do. -/
 theorem entryF_holds {Fn : FFun} (henv : envOk Fn = true) {s : St} (h : EntryFr img Fn.sig s) :
     FHolds img s (entryF Fn) := by
-  refine ⟨⟨stHolds_init fun n v hv ↦ ?_, fun _ h ↦ by simp [entryF] at h, fun _ _ _ h ↦ by simp [entryF] at h,
+  refine ⟨⟨Exec.stHolds_init fun n v hv ↦ ?_, fun _ h ↦ by simp [entryF, Bits.has] at h, fun _ _ _ h ↦ by simp [entryF] at h,
     fun _ _ h ↦ by simp [entryF] at h, fun _ _ h ↦ by simp [entryF] at h⟩,
     ⟨fun o ho ↦ ?_, fun _ _ _ h ↦ by simp [entryF] at h⟩⟩
   · rcases get_envOf Fn.F.env .nil hv with hm | hm
@@ -86,9 +90,7 @@ theorem entryF_holds {Fn : FFun} (henv : envOk Fn = true) {s : St} (h : EntryFr 
   · have : o ∈ (match Fn.sig.self with
         | some o => o :: Fn.sig.entry
         | none => Fn.sig.entry) := by
-      rcases get_foldl_set_unit _ .nil ho with hm | hm
-      · exact hm
-      · simp at hm
+      exact Bits.has_ofList ho
     split at this
     · rename_i so hso
       rcases List.mem_cons.mp this with rfl | hm
@@ -104,7 +106,7 @@ falling through or taken as its exit says. -/
 theorem offF_cases {Fn : FFun} {i : ℕ} {hs : List Hint} {A : FSt} {ins : OffsetInstruction}
     {pend pend' : FPend} {cur' : Option FSt} (h : offF Fn i hs A ins pend = some (cur', pend')) :
     ∃ A1, stepHintsF A hs = some A1 ∧
-      (((∀ c d f, ins ≠ .jump c d f) ∧ ∃ A3, stepF Fn.O Fn.S i (addNzs A1 ((Fn.nzr.get i).getD [])) ins = some A3 ∧
+      (((∀ c d f, ins ≠ .jump c d f) ∧ ∃ A3, stepF Fn.Ob Fn.S i (addNzs A1 ((Fn.nzr.get i).getD [])) ins = some A3 ∧
           cur' = some (execF Fn.F (Fn.entry + i) A3 ins)) ∨
        (∃ c d f, ins = .jump c d f ∧
           (addNzs A1 ((Fn.nzr.get i).getD [])).hasW c = true ∧
@@ -117,7 +119,9 @@ theorem offF_cases {Fn : FFun} {i : ℕ} {hs : List Hint} {A : FSt} {ins : Offse
                 (Exec.jumpExit Fn.F Fn.entry Fn.len i (addNzs A1 ((Fn.nzr.get i).getD [])).st d f) pend = some pend' ∧
               (Exec.isNonzero ((addNzs A1 ((Fn.nzr.get i).getD [])).st.env.get c) = false →
                 cur' = some (addNzs A1 ((Fn.nzr.get i).getD []))))))) := by
+  have hf := offF_fresh h
   unfold offF at h
+  rw [ite_eq_left hf] at h
   rcases e1 : stepHintsF A hs with _ | A1
   · rw [e1] at h; cases h
   rw [e1] at h
@@ -160,7 +164,7 @@ theorem offF_cases {Fn : FFun} {i : ℕ} {hs : List Hint} {A : FSt} {ins : Offse
     obtain ⟨A3, h3, he⟩ := Option.map_eq_some_iff.mp h
     cases he
     exact ⟨A3, h3, rfl⟩
-  | keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells =>
+  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
     refine Or.inl ⟨fun _ _ _ ↦ nofun, ?_⟩
     obtain ⟨A3, h3, he⟩ := Option.map_eq_some_iff.mp h
     cases he
@@ -168,8 +172,12 @@ theorem offF_cases {Fn : FFun} {i : ℕ} {hs : List Hint} {A : FSt} {ins : Offse
 
 /-! ## The hints -/
 
-theorem hintAbs_holds {s : St} {A : FSt} (h : FWr s A) : Mode.Holds s (hintAbs A.w) where
-  w := h.w
+theorem readT_has {w : ℕ} {hs : List Hint} {o : ℕ} (h : (readT w hs).get o = some ()) : Bits.has w o = true :=
+  (get_foldl_set_unit _ .nil h).elim (fun hm ↦ (List.mem_filter.mp hm).2) (by simp)
+
+theorem hintAbs_holds {s : St} {A : FSt} (h : FWr s A) (hs : List Hint) :
+    Mode.Holds s (hintAbs (readT A.w hs)) where
+  w o ho := h.w o (readT_has ho)
   v _ _ hx := by simp [hintAbs] at hx
   nz _ hx := by simp [hintAbs] at hx
   hv _ hx := by simp [hintAbs] at hx
@@ -203,6 +211,38 @@ theorem stepOk_hintsAt {C : Ctx} {M : ℕ → E} {Inv : St → Prop} {op : Prove
         (by rw [List.foldlM_cons, e1]; exact e2) (m1.trans m2) hi)
       (fun s2 e2 m2 hB2 ↦ hk s2 (by rw [List.foldlM_cons, e1]; exact e2) (m1.trans m2) hB2)
 
+/-- Stack runs written by the mode walk: what its state held, and the run's cells. -/
+theorem writeRun_w {A : Mode.Abs} {base len o : ℕ}
+    (h : A.w.get o = some () ∨ (base ≤ o ∧ o < base + len ∧ o < Bits.lim)) :
+    (Mode.writeRun A (some base, none) 0 len none).w.get o = some () := by
+  simp only [Mode.writeRun, Mode.foldlA_eq]
+  induction len with
+  | zero => exact h.elim id fun h ↦ absurd h.2.1 (by omega)
+  | succ n ih =>
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    simp only [Mode.Abs.addW]
+    rcases h with h | ⟨h1, h2, h3⟩
+    · exact get_set_unit_of (Or.inl (ih (Or.inl h)))
+    · by_cases he : o = base + 0 + n
+      · exact get_set_unit_of (Or.inr ⟨he, he ▸ h3⟩)
+      · exact get_set_unit_of (Or.inl (ih (Or.inr ⟨h1, by omega, h3⟩)))
+
+/-- **Stack runs at once** (`wsRuns`): the mode walk steps the same hints, and every cell the runs add
+it writes. -/
+theorem wsRuns_spec {wa : ℕ} : ∀ (hs : List Hint) (w w' : ℕ) (A : Mode.Abs), wsRuns w hs = some w' →
+    (∀ o, Bits.has w o = true → Bits.has wa o = true ∨ A.w.get o = some ()) →
+    ∃ B, Mode.stepHints A hs = some B ∧ ∀ o, Bits.has w' o = true → Bits.has wa o = true ∨ B.w.get o = some ()
+  | [], _, _, A, h, hw => by cases h; exact ⟨A, rfl, hw⟩
+  | x :: hs, w, w', A, h, hw => by
+    cases x with
+    | witnessStack _ base len =>
+      obtain ⟨B, hB, hB'⟩ := wsRuns_spec hs _ w' (Mode.writeRun A (some base, none) 0 len none) h fun o ho ↦ by
+        rcases Bits.has_addRun ho with ho | ho
+        · exact (hw o ho).imp_right fun h ↦ writeRun_w (Or.inl h)
+        · exact Or.inr (writeRun_w (Or.inr ho))
+      exact ⟨B, by simpa [Mode.stepHints, Mode.stepHint] using hB, hB'⟩
+    | _ => simp [wsRuns] at h
+
 /-- **The hints**: each one's needs, once its inputs are written, and the instruction's obligations
 after them, from the state after the hints. -/
 theorem stepOk_hintsF {C : Ctx} {M : ℕ → E} {Inv : St → Prop} {op : Prover.Exec.Op} {s : St} {A A1 : FSt}
@@ -216,10 +256,20 @@ theorem stepOk_hintsF {C : Ctx} {M : ℕ → E} {Inv : St → Prop} {op : Prover
     cases h
     exact hk s rfl (Mode.Moves.refl' hf) hA
   | cons x xs =>
-    obtain ⟨B, hB, rfl⟩ := Option.map_eq_some_iff.mp h
-    exact stepOk_hintsAt (x :: xs) s (hintAbs A.w) B hf (hintAbs_holds hA.2) hB hh fun s1 e1 hm hB1 ↦
+    simp only [stepHintsF] at h
+    -- the state after the hints, and what of it the mode walk's state `B` holds
+    obtain ⟨B, hB, w', rfl, hw⟩ : ∃ B, Mode.stepHints (hintAbs (readT A.w (x :: xs))) (x :: xs) = some B ∧
+        ∃ w', A1 = { A with w := w' } ∧ ∀ o, Bits.has w' o = true → Bits.has A.w o = true ∨ B.w.get o = some () := by
+      rcases e : wsRuns A.w (x :: xs) with _ | w' <;> rw [e] at h
+      · obtain ⟨B, hB, rfl⟩ := Option.map_eq_some_iff.mp h
+        refine ⟨B, hB, _, rfl, fun o ho ↦ ?_⟩
+        simp only [Bits.has, Nat.testBit_or, Bool.or_eq_true] at ho
+        exact ho.imp id Bits.get_of_has_ofTrie
+      · cases h
+        exact (wsRuns_spec _ _ _ _ e fun _ ↦ .inl).imp fun B h ↦ ⟨h.1, _, rfl, h.2⟩
+    exact stepOk_hintsAt (x :: xs) s _ B hf (hintAbs_holds hA.2 (x :: xs)) hB hh fun s1 e1 hm hB1 ↦
       hk s1 e1 hm ⟨by rw [hm.fp]; exact ⟨hA.1.st, hA.1.nz, hA.1.hs, hA.1.cp, hA.1.one⟩,
-        ⟨hB1.w, (hA.2.mono hm.le hm.fp).hq⟩⟩
+        ⟨fun o ho ↦ (hw o ho).elim ((hA.2.mono hm.le hm.fp).w o) (hB1.w o), (hA.2.mono hm.le hm.fp).hq⟩⟩
 
 theorem addNzs_holds {s : St} : ∀ {A : FSt} {os : List ℕ}, FHolds img s A →
     (∀ o ∈ os, ∃ v, Rd img s.fp o = some v ∧ v ≠ 0) → FHolds img s (addNzs A os)
@@ -446,7 +496,7 @@ theorem exit_out (hκ : κ ≤ 28) {Fn : FFun} {code : List OffsetInstruction} {
           ⟨pt, ft, h', -⟩
       · exact ⟨h0, h1⟩
       all_goals simp [hjk] at h'
-    exact .ret hregs (fun o ho ↦ hA.2.w o (has_iff.mp (List.all_eq_true.mp hr o ho))) (hrj' h01.1 h01.2)
+    exact .ret hregs (fun o ho ↦ hA.2.w o (List.all_eq_true.mp hr o ho)) (hrj' h01.1 h01.2)
   | call pt q r =>
     obtain ⟨p, a, hp, hpK, hpt, hra⟩ := hregs
     simp only [Registers.mk.injEq] at hra
@@ -581,14 +631,14 @@ theorem exit_out (hκ : κ ≤ 28) {Fn : FFun} {code : List OffsetInstruction} {
         obtain ⟨v, hv1, hv2⟩ := hA.1.cp t c' hct
         rw [hfp', rd_shift, show e + (t - e) = t by omega, hv1, hv2]
       refine .tail e (hnr nofun) hpc' hfp' ⟨fun o ho ↦ ?_, fun o hso ↦ ?_⟩ ?_ ?_ hret
-      · have := hA.2.w _ (has_iff.mp (hent o ho))
+      · have := hA.2.w _ (hent o ho)
         rw [hfp', Nat.add_assoc]
         exact written_mono hle this
       · rw [hso] at hsf
         unfold selfAt at hsf
         simp only [Bool.and_eq_true] at hsf
         obtain ⟨hw, hc⟩ := hsf
-        refine ⟨by rw [hfp', Nat.add_assoc]; exact written_mono hle (hA.2.w _ (has_iff.mp hw)), ?_⟩
+        refine ⟨by rw [hfp', Nat.add_assoc]; exact written_mono hle (hA.2.w _ hw), ?_⟩
         have hfpgAt : ∀ t, fpgAt A e t = true → Rd img s1.fp t = some (ofK (g ^ s1.fp * addressOfIndex e)) := by
           intro t ht
           unfold fpgAt at ht
@@ -629,7 +679,8 @@ theorem isNonzero_rd {fp : ℕ} {A : FSt} (hv : FVal img fp A) {c : ℕ} (h : Ex
   rw [hr] at this
   rw [Option.some.inj this]; exact hne
 
-/-- A `DEREF` of mode `cell` at an offset of `S` has written its heap cell. -/
+/-- After a `DEREF` of mode `cell` at an offset of `S`, its heap cell is written: by the store, or a written cell of
+the frame itself it loaded from (`ownW`). -/
 def StoreW (Fn : FFun) (code : List OffsetInstruction) (i : ℕ) (s : St) : Prop :=
   ∀ a o c, code[i]? = some (.deref a o c .cell) → has Fn.S i = true →
     ∃ p x, s.mem.get (s.fp + a) = some p ∧ Names (p * ofK (g ^ o)) x ∧ s.mem.written x = true
@@ -638,6 +689,16 @@ def StoreW (Fn : FFun) (code : List OffsetInstruction) (i : ℕ) (s : St) : Prop
 def JumpTaken (C : Ctx) (code : List OffsetInstruction) (i : ℕ) (s1 s' : St) : Prop :=
   ∃ c d f, code[i]? = some (.jump c d f) ∧ s1.mem.get (s1.fp + d) = some (ofK (g ^ s'.pc)) ∧
     s1.mem.get (s1.fp + f) = some (ofK (g ^ s'.fp)) ∧ s'.pc < C.ops.size
+
+/-- **A placed write at offset `i` of frame `fp` keeps `M`'s other bytes** in every state of the frame whose memory
+agrees with `M` and leaves unwritten only placed cells the walk does not know written there (`KnownW`), where the
+walk accepts the code: the honest memory's fact a placed write's modedness reads (`KeccakPlacedOk`). -/
+def PlacedZAt (M : ℕ → E) (Fn : FFun) (code : List OffsetInstruction) (i fp : ℕ) : Prop :=
+  FrameAcc Fn code →
+  ∀ m0 m1 m2 m3 tail b8 cap out x0 x1 f, code[i]? = some (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f) →
+    ∀ s : St, s.fp = fp → Prover.Exec.Agree s.mem M →
+      (∀ j < 2, s.mem.written (fp + (out + j)) = false → KnownW Fn code i (out + j) = false) →
+      Prover.Exec.KeccakPlacedOk M s out f
 
 /-- **A step at an offset the frame walk reaches** has its obligations: the hints' and the
 instruction's needs, what falls through at the next offset, and a taken `JUMP` by kind. -/
@@ -650,7 +711,7 @@ theorem frame_step {prog : LeanIsaProgram} (hκ : κ ≤ 28) {C : Ctx} {Inv : St
     (hfetch : Exec.Fetches prog Fn.entry code)
     (hsmall : ∀ i (hi : i < code.length), SmallOps code[i])
     {s : St} {i : ℕ} (hi : i < code.length) (hpc : s.pc = Fn.entry + i)
-    (hat : AtF img Fn code i s) (hs : Fine (refMem img) s) {k : ℕ}
+    (hat : AtF img Fn code i s) (hs : Fine (refMem img) s) (hpz : PlacedZAt (refMem img) Fn code i s.fp) {k : ℕ}
     (hsafe : Safe prog img k ⟨addressOfIndex s.pc, g ^ s.fp⟩)
     (hmain : Fn.F.fpOne = true → s.fp = 0)
     (hhint : ∀ pre h post, Mode.hintsAt Fn.hints (Fn.entry + i) = pre ++ h :: post → ∀ s1,
@@ -660,7 +721,8 @@ theorem frame_step {prog : LeanIsaProgram} (hκ : κ ≤ 28) {C : Ctx} {Inv : St
     (hO : has Fn.O i = true → ∀ s1, (Mode.hintsAt Fn.hints (Fn.entry + i)).foldlM (Prover.Exec.runHint C) s = .ok s1 →
       Moves (refMem img) s s1 → HeapRd s1 code[i])
     (htgt : TgtOk img Fn code i s.fp)
-    (href : ∀ s1, Moves (refMem img) s s1 → RefOk (refMem img) s1 (opOfOff code[i]))
+    (href : ∀ s1, (Mode.hintsAt Fn.hints (Fn.entry + i)).foldlM (Prover.Exec.runHint C) s = .ok s1 →
+      Moves (refMem img) s s1 → RefOk (refMem img) s1 (opOfOff code[i]))
     (hfall : ∀ s1 s', (Mode.hintsAt Fn.hints (Fn.entry + i)).foldlM (Prover.Exec.runHint C) s = .ok s1 →
       Moves (refMem img) s s1 → OpModed (refMem img) s1 (opOfOff code[i]) → runOp C s1 (opOfOff code[i]) = .ok s' →
       s'.pc = s.pc + 1 → s'.fp = s.fp → Fine (refMem img) s' → s1.mem ≤ s'.mem →
@@ -698,11 +760,24 @@ theorem frame_step {prog : LeanIsaProgram} (hκ : κ ≤ 28) {C : Ctx} {Inv : St
     obtain ⟨k', -, hh, -⟩ := hsafe1.fallThrough hf hpcl hj
     have hreads := stepF_reads hκ hm.fine hA2 hh (fun a b c he ↦ by
       have := hsmall i hi; rw [he] at this; exact this) h3
-    have hmo := Mode.opModed_of hm.fine.agree hreads (href s1 hm)
+    have hk : ∀ ins out f, opOfOff code[i] = .keccak ins out f → Prover.Exec.KeccakPlacedOk (refMem img) s1 out f := by
+      intro ins out f hop
+      cases hci : code[i] with
+      | keccak m0 m1 m2 m3 tail b8 cap o x0 x1 f' =>
+        rw [hci] at hop
+        simp only [opOfOff, Prover.Exec.Op.keccak.injEq] at hop
+        obtain ⟨-, rfl, rfl⟩ := hop
+        refine hpz hacc m0 m1 m2 m3 tail b8 cap o x0 x1 f' (by rw [List.getElem?_eq_getElem hi, hci]) s1 hm.fp
+          hm.fine.agree fun j _ hw ↦ knownW_false_of_unwritten har hacc hi hat ?_
+        cases e : s.mem.written (s.fp + (o + j))
+        · rfl
+        · rw [written_mono hm.le e] at hw; cases hw
+      | _ => rw [hci] at hop; simp [opOfOff] at hop
+    have hmo := Mode.opModed_of hm.fine.agree hreads (href s1 e1 hm) hk
     refine ⟨hmo, fun s' e' hf' hle' ↦ ?_⟩
     have e'' := e'
     obtain ⟨hw', hfp', hpc', hle3⟩ := stepF_wr hg1 hm.fine.fp (by rw [hpc1]; exact hszC) hA2.2
-      (fun ho ↦ hO ho s1 e1 hm) h3 (fun a o c mode e p hci he hp ↦ by
+      (fun ho ↦ hO (hacc.oracle i ho) s1 e1 hm) h3 (fun a o c mode e p hci he hp ↦ by
         have ha : a < 2 ^ 28 := by have := hsmall i hi; rw [hci] at this; exact this.1
         have hr := hA2.1.st.1 a _ he
         rw [rd_get hκ hm.fine ha hr hp]
@@ -714,8 +789,21 @@ theorem frame_step {prog : LeanIsaProgram} (hκ : κ ≤ 28) {C : Ctx} {Inv : St
       obtain ⟨-, hc, -⟩ := stepF_deref h3
       obtain ⟨p, x, hp, -, hx, -, -, hcell⟩ := Mode.deref_vals hg1 e'
       obtain ⟨-, hst⟩ := hcell rfl
-      obtain ⟨v, hv⟩ := Mem.get_of_written (hA2.2.w c' (has_iff.mp (hc hS)))
-      exact ⟨p, x, by rw [hfp']; exact hle3.get _ _ hp, hx, written_of_get (hst v hv)⟩
+      refine ⟨p, x, by rw [hfp']; exact hle3.get _ _ hp, hx, ?_⟩
+      rcases hc hS with hc | hown
+      · obtain ⟨v, hv⟩ := Mem.get_of_written (hA2.2.w c' hc)
+        exact written_of_get (hst v hv)
+      · -- the heap cell is the frame's own cell `e + o`, written
+        obtain ⟨e0, he0, hl0, hw0⟩ := ownW_spec hown
+        have ha : a < 2 ^ 28 := by have := hsmall i hi; rw [hci] at this; exact this.1
+        have hr := hA2.1.st.1 a _ he0
+        have hpl : p.limb 0 = g ^ (s1.fp + e0) := by
+          rw [rd_get hκ hm.fine ha hr hp]
+          simp [Exec.Sym.val, addressOfIndex, pow_add]
+        have hn := names_gpow hpl hx (by
+          have := hm.fine.fp; unfold pcLim at hl0; unfold maxCells at this; omega)
+        rw [hn, Nat.add_assoc]
+        exact written_mono hle3 (hA2.2.w _ hw0)
     have hv' : FVal img s'.fp (execF Fn.F (Fn.entry + i) A3 code[i]) := by
       rw [hfp']; exact execF_val (by omega) hpows (stepF_val hA2.1 hh h3) hh
     exact hfall s1 s' e1 hm hmo e'' (by rw [hpc', hm.pc]) (by rw [hfp', hm.fp]) hf' hle'
@@ -726,11 +814,11 @@ theorem frame_step {prog : LeanIsaProgram} (hκ : κ ≤ 28) {C : Ctx} {Inv : St
     have hsm := hsmall i hi
     rw [hins] at hsm hf
     obtain ⟨sc, sd, sf⟩ := hsm
-    have hW : ∀ o, A2.hasW o = true → s1.mem.written (s1.fp + o) = true := fun o ho ↦ hA2.2.w o (has_iff.mp ho)
+    have hW : ∀ o, A2.hasW o = true → s1.mem.written (s1.fp + o) = true := fun o ho ↦ hA2.2.w o ho
     have hreads : Reads s1 (.jump c d f) := ⟨hW c hwc, hW d hwd, hW f hwf⟩
     rw [hop]
     have hmo : OpModed (refMem img) s1 (opOfOff code[i]) := by
-      rw [hop]; exact Mode.opModed_of hm.fine.agree hreads (hop ▸ href s1 hm)
+      rw [hop]; exact Mode.opModed_of hm.fine.agree hreads (hop ▸ href s1 e1 hm) (fun _ _ _ h ↦ by cases h)
     refine ⟨hop ▸ hmo, fun s' e' hf' hle' ↦ ?_⟩
     obtain ⟨k', r, -, ⟨cv, dv, fv, hcv, hdv, hfv, hcK, hdK, hfK, -⟩, -⟩ := hsafe1.jump hf hpcl
     obtain ⟨vc, vd, vf, hvc, hvd, hvf, -, hcase'⟩ := Mode.jump_vals hg1 e'

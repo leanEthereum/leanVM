@@ -6,15 +6,24 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.BlobChk
-public import LeanVM.Guest.B1.Da.VectorHolds
-public import LeanVM.Guest.B1.Da.Help
-public import LeanVM.Guest.B1.Main.LoopsC
+import LeanVM.Guest.B1.Da.BlobChk
+import LeanVM.Guest.B1.Da.Help
+import LeanVM.Guest.B1.Main.Unfolds
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_blob»
-import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
+import LeanVM.Guest.Data.ValNames.da_verify_blob
+import LeanVM.Guest.Data.ValNames.da_verify_blob_loop0
 import LeanVM.ToMathlib.Finset
+import LeanVM.Guest.B1.Da.FactorsChk
+import LeanVM.Guest.B1.Da.ExpandChk
+import LeanVM.Guest.B1.Da.OffsetsChk
+import LeanVM.Guest.B1.Da.VecFnChk
+public import LeanVM.Guest.B1.Da.BlobDefs
+public import LeanVM.Guest.B1.Da.VectorMath
+public import LeanVM.Guest.B1.Da.Tree
+public import LeanVM.Guest.B1.Main.Frames
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `da_verify_blob`
@@ -31,6 +40,40 @@ orthogonal to the dual codeword, and the returned cells are the root of their di
 
 namespace LeanVM.Guest.B1.Da
 
+open LeanVM.Guest.Core
+
+@[expose] public section
+
+/-- **`da_factors`' core IR gives its meaning**, at both specializations. -/
+theorem da_factors_holds : da_factors_sound_Spec := by
+  refine ⟨fun rd args rets hrel ↦ ?_, fun rd args rets hrel ↦ ?_⟩
+  · obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem find_da_factors_L13_L7_L0 _ _).mp hrel
+    exact da_factors_val facTop_ok (by norm_num) hpar hb
+  · obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem find_da_factors_L6_L7_L128 _ _).mp hrel
+    exact da_factors_val facCell_ok (by norm_num) hpar hb
+
+/-- **`da_expand`'s core IR gives its meaning**, at both specializations. -/
+theorem da_expand_holds : da_expand_sound_Spec := by
+  refine ⟨fun rd args rets hrel ↦ ?_, fun rd args rets hrel ↦ ?_⟩
+  · obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem find_da_expand_L13_L7 _ _).mp hrel
+    exact da_expand_val expTop_ok (by norm_num) (by norm_num) hpar hb
+  · obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem find_da_expand_L6_L7 _ _).mp hrel
+    exact da_expand_val expCell_ok (by norm_num) (by norm_num) hpar hb
+
+/-- **`da_column_offsets`' core IR gives its meaning.** -/
+theorem da_column_offsets_holds : da_column_offsets_sound_Spec := fun rd args rets hrel ↦ by
+  obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem find_da_column_offsets _ _).mp hrel
+  exact da_column_offsets_val off_ok offLoop_ok offLoop_idx hpar hb
+
+/-- **`da_vector`'s core IR gives its meaning.** -/
+theorem da_vector_holds : da_vector_sound_Spec :=
+  da_vector_val vec_ok da_factors_holds da_expand_holds da_column_offsets_holds
+
+end
+end LeanVM.Guest.B1.Da
+
+namespace LeanVM.Guest.B1.Da
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
@@ -40,7 +83,7 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 variable {rd : Reader} {C : CallRel} {Vm : FrameMap}
 
 /-- **A loop from `g^a`**, under `C`: a run at `g^a` gives the body at every `g^j`, `a ≤ j < m`. -/
-theorem loop_fromC {f : String} {ps : List E} {N : E} {m a : ℕ} {B : E → Prop}
+theorem loop_fromC {f : FnId} {ps : List E} {N : E} {m a : ℕ} {B : E → Prop}
     (hm : m < ordG) (hN : N = gen ^ m)
     (hstep : ∀ x, C f (x :: ps) [] → B x ∧ (x * gen + N ≠ 0 → C f (x * gen :: ps) []))
     (h : C f (gen ^ a :: ps) []) : ∀ j, a ≤ j → j < m → B (gen ^ j) := by
@@ -72,20 +115,20 @@ theorem loop_fromC {f : String} {ps : List E} {N : E} {m a : ℕ} {B : E → Pro
 `σc (.n 5)`, `σc (.n 6)` the leaf at `base·x²`. -/
 def CellStepB (C : CallRel) (rd : Reader) (σc : Val) (w base x : E) : Prop :=
   LoadHolds rd (w * x) 0 (σc (.n (val% «da_verify_blob_loop0» "d0~4"))) ∧
-    C "da_verify_cell" [σc (.n (val% «da_verify_blob_loop0» "d0~4"))] [σc (.n (val% «da_verify_blob_loop0» "d0")), σc (.n (val% «da_verify_blob_loop0» "d1")), σc (.n (val% «da_verify_blob_loop0» "s"))] ∧
+    C fn_idx% «da_verify_cell» [σc (.n (val% «da_verify_blob_loop0» "d0~4"))] [σc (.n (val% «da_verify_blob_loop0» "d0")), σc (.n (val% «da_verify_blob_loop0» "d1")), σc (.n (val% «da_verify_blob_loop0» "s"))] ∧
     ∃ a : E, LoadHolds rd (base * x) 512 a ∧ LoadHolds rd (base * x) 513 (a + σc (.n (val% «da_verify_blob_loop0» "s"))) ∧
       LoadHolds rd (base * x ^ 2) 0 (σc (.n (val% «da_verify_blob_loop0» "d0"))) ∧ LoadHolds rd (base * x ^ 2) 1 (σc (.n (val% «da_verify_blob_loop0» "d1")))
 
 theorem c_stepW (hVm : UnfoldsV rd C Vm) {x : E} {ps : List E}
-    (h : C name% «da_verify_blob_loop0» (x :: ps) []) :
-    (∀ w base, ps = [w, base] → CellStepB C rd (Vm name% «da_verify_blob_loop0» (x :: ps) []) w base x) ∧
-      (x * gen + word 325 0 ≠ 0 → C name% «da_verify_blob_loop0» (x * gen :: ps) []) := by
+    (h : C fn_idx% «da_verify_blob_loop0» (x :: ps) []) :
+    (∀ w base, ps = [w, base] → CellStepB C rd (Vm fn_idx% «da_verify_blob_loop0» (x :: ps) []) w base x) ∧
+      (x * gen + word 325 0 ≠ 0 → C fn_idx% «da_verify_blob_loop0» (x * gen :: ps) []) := by
   have hok := c_ok
   unfold cOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨hparams, hbody⟩ := hok
-  obtain ⟨hpar, hb⟩ := body_ofV hVm find_c h
-  set σ := Vm name% «da_verify_blob_loop0» (x :: ps) [] with hσ
+  obtain ⟨hpar, hb⟩ := body_ofV hVm c_idx h
+  set σ := Vm fn_idx% «da_verify_blob_loop0» (x :: ps) [] with hσ
   rw [stmtsEqb_sound hbody] at hb
   rw [hparams] at hpar
   simp only [List.map_cons, List.map_nil] at hpar
@@ -119,17 +162,18 @@ theorem runAt_load {p : E} {n : ℕ} {f : ℕ → E} (hr : RunAt rd p n f) {k : 
 unfolds at `Vm` and lies below `coreProgram.Rel`: its cells' symbols (`blobSyms`) are `128` long
 and orthogonal to the dual codeword, and the returned cells are the root of their digests' tree. -/
 theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel rd)) {z w c0 c1 : E}
-    (hw : WeightsAt rd z w) (hrel : C "da_verify_blob" [w] [c0, c1]) :
+    (hw : WeightsAt rd z w) (hrel : C fn_idx% «da_verify_blob» [w] [c0, c1]) :
     (∀ h < 128, (blobSyms Vm w c0 c1 h).length = 128) ∧
+      (∀ h < 128, ∀ c ∈ blobSyms Vm w c0 c1 h, c.limb 2 = 0) ∧
       ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
         dualAt z (128 * h + e) * (blobSyms Vm w c0 c1 h).getD e 0 = 0 ∧
-      (c0, c1) = digestHalves (mRoot 7 fun h => keccak256 ((blobSyms Vm w c0 c1 h).flatMap E.toBytes)) := by
+      (c0, c1) = digestHalves (mRoot 7 fun h => keccak256 (Keccak.cellsBytes (blobSyms Vm w c0 c1 h))) := by
   have hok := blob_ok
   unfold blobOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨hparams, hbody⟩ := hok
   obtain ⟨hpar, hb⟩ := body_ofV hVm find_da_verify_blob hrel
-  set σ := Vm "da_verify_blob" [w] [c0, c1] with hσ
+  set σ := Vm fn_idx% «da_verify_blob» [w] [c0, c1] with hσ
   rw [stmtsEqb_sound hbody] at hb
   rw [hparams] at hpar
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hpar
@@ -140,29 +184,30 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
   rw [c3, word_one, ← pow_zero gen, hpar] at hloop
   -- the cells
   have L : ∀ h < 128, CellStepB C rd (blobCellV Vm w c0 c1 h) w (σ (.n (val% «da_verify_blob» "base"))) (gen ^ h) :=
-    fun h hh => loop_fromC (C := C) (f := name% «da_verify_blob_loop0») (N := gen ^ 128) (m := 128) (a := 0)
-      (B := fun x => CellStepB C rd (Vm name% «da_verify_blob_loop0» [x, w, σ (.n (val% «da_verify_blob» "base"))] []) w (σ (.n (val% «da_verify_blob» "base"))) x)
+    fun h hh => loop_fromC (C := C) (f := fn_idx% «da_verify_blob_loop0») (N := gen ^ 128) (m := 128) (a := 0)
+      (B := fun x => CellStepB C rd (Vm fn_idx% «da_verify_blob_loop0» [x, w, σ (.n (val% «da_verify_blob» "base"))] []) w (σ (.n (val% «da_verify_blob» "base"))) x)
       (by unfold ordG; omega) rfl (fun x hx => by
         obtain ⟨k1, k2⟩ := c_stepW hVm hx
         exact ⟨k1 _ _ rfl, by rw [← word_g128]; exact k2⟩)
       hloop h (Nat.zero_le _) hh
-  have cell : ∀ h < 128, (blobSyms Vm w c0 c1 h).length = 128 ∧ ∃ a : E,
+  have cell : ∀ h < 128, (blobSyms Vm w c0 c1 h).length = 128 ∧
+      (∀ c ∈ blobSyms Vm w c0 c1 h, c.limb 2 = 0) ∧ ∃ a : E,
       LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (h + 512) a ∧
       LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (h + 513) (a + ∑ e ∈ Finset.range 128, dualAt z (128 * h + e) *
         (blobSyms Vm w c0 c1 h).getD e 0) ∧
-      LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (2 * h) (digestHalves (keccak256 ((blobSyms Vm w c0 c1 h).flatMap E.toBytes))).1 ∧
+      LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (2 * h) (digestHalves (keccak256 (Keccak.cellsBytes (blobSyms Vm w c0 c1 h)))).1 ∧
       LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (2 * h + 1)
-        (digestHalves (keccak256 ((blobSyms Vm w c0 c1 h).flatMap E.toBytes))).2 := by
+        (digestHalves (keccak256 (Keccak.cellsBytes (blobSyms Vm w c0 c1 h)))).2 := by
     intro h hh
     obtain ⟨hwl, hc, a, ha, has, hd0, hd1⟩ := L h hh
     obtain ⟨lv, hlv0, hlvv⟩ := hw h hh
     have e4 := loadHolds_unique hwl hlv0
     rw [e4] at hc
     obtain ⟨hpc, hbc⟩ := body_ofV hVm find_da_verify_cell hc
-    obtain ⟨lv', hlv', hsl, hrd, hlen, hrets⟩ := da_verify_cell_val hpc hbc
+    obtain ⟨lv', hlv', hsl, hrd, hlen, hst, hrets⟩ := da_verify_cell_val hpc hbc
     simp only [List.cons.injEq, and_true] at hlv'
     subst hlv'
-    have hsy : blobSyms Vm w c0 c1 h = cellSymsOf (Vm "da_verify_cell" [lv]
+    have hsy : blobSyms Vm w c0 c1 h = cellSymsOf (Vm fn_idx% «da_verify_cell» [lv]
         [blobCellV Vm w c0 c1 h (.n (val% «da_verify_blob_loop0» "d0")), blobCellV Vm w c0 c1 h (.n (val% «da_verify_blob_loop0» "d1")), blobCellV Vm w c0 c1 h (.n (val% «da_verify_blob_loop0» "s"))]) := by
       rw [blobSyms, e4]
     rw [hsy]
@@ -170,7 +215,7 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
     obtain ⟨e0, e1, es⟩ := hrets
     rw [loadHolds_mul_gen_pow] at ha has
     rw [shift2] at hd0 hd1
-    refine ⟨hsl, a, ha, ?_, by rw [← e0]; simpa using hd0, by rw [← e1]; exact hd1⟩
+    refine ⟨hsl, hst, a, ha, ?_, by rw [← e0]; simpa using hd0, by rw [← e1]; exact hd1⟩
     rw [es] at has
     convert has using 2
     rw [Finset.sum_range_eq_sum_map_range]
@@ -179,7 +224,7 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
     have he' := List.mem_range.mp he
     rw [List.getD_eq_getElem (memRun rd lv 128) 0 (show e < _ by rw [hlen]; unfold LeanDa.cellSymbols; omega),
       hlvv e he' _ (hrd e (by rw [hlen]; unfold LeanDa.cellSymbols; omega)).2]
-  refine ⟨fun h hh => (cell h hh).1, ?_, ?_⟩
+  refine ⟨fun h hh => (cell h hh).1, fun h hh => (cell h hh).2.1, ?_, ?_⟩
   · -- the running sum
     have run : ∀ h ≤ 128, LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (h + 512)
         (∑ h' ∈ Finset.range h, ∑ e ∈ Finset.range 128,
@@ -189,7 +234,7 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
       | zero => intro _; simpa using l2
       | succ h ih =>
         intro hh
-        obtain ⟨-, a, k2, k3, -, -⟩ := cell h (by omega)
+        obtain ⟨-, -, a, k2, k3, -, -⟩ := cell h (by omega)
         rw [loadHolds_unique k2 (ih (by omega))] at k3
         rw [Finset.sum_range_succ, show h + 1 + 512 = h + 513 by ring]
         exact k3
@@ -202,12 +247,12 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
     have hl7 : coreProgram.Rel rd (daLevelsName 7) [σ (.n (val% «da_verify_blob» "base"))] [σ (.n (val% «da_verify_blob» "b0")), σ (.n (val% «da_verify_blob» "b1"))] := hle _ _ _ hlv
     have hk7 : ofK (Parameters.addressOfIndex 7) = gen ^ 7 := (gen_pow_eq_ofK 7).symm
     have hf : ∀ i < 2 ^ 7, LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (2 * i)
-        (digestHalves (keccak256 ((blobSyms Vm w c0 c1 i).flatMap E.toBytes))).1 ∧
+        (digestHalves (keccak256 (Keccak.cellsBytes (blobSyms Vm w c0 c1 i)))).1 ∧
         LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (2 * i + 1)
-          (digestHalves (keccak256 ((blobSyms Vm w c0 c1 i).flatMap E.toBytes))).2 := fun i hi => by
-      obtain ⟨-, -, -, -, k0, k1⟩ := cell i (by norm_num at hi; omega)
+          (digestHalves (keccak256 (Keccak.cellsBytes (blobSyms Vm w c0 c1 i)))).2 := fun i hi => by
+      obtain ⟨-, -, -, -, -, k0, k1⟩ := cell i (by norm_num at hi; omega)
       exact ⟨k0, k1⟩
-    exact levels_root_of (k := 7) (L := 7) (g := fun i => keccak256 ((blobSyms Vm w c0 c1 i).flatMap E.toBytes))
+    exact levels_root_of (k := 7) (L := 7) (g := fun i => keccak256 (Keccak.cellsBytes (blobSyms Vm w c0 c1 i)))
       (Or.inr rfl) (by norm_num) hk7 hl7 hf
 
 end

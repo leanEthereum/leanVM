@@ -9,7 +9,7 @@
 
 use crate::ntt::{AdditiveNttF64, transpose_butterfly_lanes};
 use crate::whir_ntt_ext::words_mut;
-use primitives::field::{F64, F128, Weights8, dot_base};
+use primitives::field::{F64, F192, Weights8, dot_base};
 use std::mem::MaybeUninit;
 
 // ===================================================================
@@ -77,7 +77,7 @@ fn invert_sks(sks_vks: &[F64]) -> Vec<F64> {
 /// `X_j(q) = Π_k W-hat_k(q)^(bit k of j)` is a K value and a tensor over the
 /// bits of `j`. Split at `lo` bits, `basis_poly[j] = Σ_i (w_i · high_i(j >> lo)) ·
 /// low_i(j mod 2^lo)`: one packed mixed dot over the queries per output.
-pub(crate) fn induce_basis(log_msg_cols: usize, sks_vks: &[F64], queries: &[usize], weights: &[F128]) -> Vec<F128> {
+pub(crate) fn induce_basis(log_msg_cols: usize, sks_vks: &[F64], queries: &[usize], weights: &[F192]) -> Vec<F192> {
     let n_queries = queries.len();
     assert_eq!(weights.len(), n_queries);
     let inv_sks_vks = invert_sks(sks_vks);
@@ -105,7 +105,7 @@ pub(crate) fn induce_basis(log_msg_cols: usize, sks_vks: &[F64], queries: &[usiz
             parallel::chunks_mut(packed, groups, |j, row| {
                 let scaled = |i: usize| match weights.get(i) {
                     Some(w) => w.mul_base(high[(i << (log_msg_cols - lo)) | j]),
-                    None => F128::ZERO,
+                    None => F192::ZERO,
                 };
                 for (g, slot) in row.iter_mut().enumerate() {
                     slot.write(Weights8::new(&std::array::from_fn(|t| scaled(8 * g + t))));
@@ -116,7 +116,7 @@ pub(crate) fn induce_basis(log_msg_cols: usize, sks_vks: &[F64], queries: &[usiz
     // SAFETY: the fill writes every element before it reads any.
     unsafe {
         primitives::filled_vec(1 << log_msg_cols, |basis| {
-            parallel::chunks_mut(basis, 1 << lo, |j, out: &mut [MaybeUninit<F128>]| {
+            parallel::chunks_mut(basis, 1 << lo, |j, out: &mut [MaybeUninit<F192>]| {
                 for (out, low) in out.iter_mut().zip(low.chunks_exact(padded)) {
                     out.write(dot_base(&packed[j * groups..][..groups], low).reduce());
                 }
@@ -139,7 +139,7 @@ fn extend_tensor_k(out: &mut Vec<F64>, s: &[F64]) {
 /// The transposed forward butterfly, applied to each pair of E elements as K words. The forward
 /// butterfly is `M = [[1, t], [1, t+1]]`, so `M^T = [[1, 1], [t, t+1]]` is
 /// `s = a + b; top = s; bot = t*s + b`. At `t = 0`, the first block of a layer, it needs no product.
-fn transpose_butterfly_ext(t: F64, top: &mut [F128], bot: &mut [F128]) {
+fn transpose_butterfly_ext(t: F64, top: &mut [F192], bot: &mut [F192]) {
     if t.is_zero() {
         top.iter_mut().zip(bot.iter()).for_each(|(a, &b)| *a += b);
     } else {
@@ -172,10 +172,10 @@ const STRIP: usize = 16;
 fn transpose_forward_ntt_sparse_ext(
     ntt: &AdditiveNttF64,
     positions: &[usize],
-    values: &[F128],
+    values: &[F192],
     log_d: usize,
     log_inv_rate: usize,
-) -> Vec<F128> {
+) -> Vec<F192> {
     let _span = tracing::info_span!(
         "NTT",
         kind = "transpose induce",
@@ -188,7 +188,7 @@ fn transpose_forward_ntt_sparse_ext(
     let (n_keep, window, strip) = (1usize << log_keep, 1usize << log_window, STRIP.min(1 << log_window));
     let (k, n_replicas) = (log_keep - log_window, 1usize << log_inv_rate);
     let rows = 1usize << k;
-    let mut nonzeros: Vec<(usize, F128)> = positions.iter().copied().zip(values.iter().copied()).collect();
+    let mut nonzeros: Vec<(usize, F192)> = positions.iter().copied().zip(values.iter().copied()).collect();
     nonzeros.sort_unstable_by_key(|&(p, _)| p);
     let mut occupied = vec![false; 1 << (log_d - log_window)];
     for &(p, _) in &nonzeros {
@@ -197,14 +197,14 @@ fn transpose_forward_ntt_sparse_ext(
 
     // Window `r` of replica `j`, strip `c` is at `j * n_keep + (c * rows + r) * strip`: a strip's rows are contiguous.
     // Pass 1 writes every element of an occupied window, and pass 2 reads only those.
-    let mut stage = primitives::uninit_vec::<F128>(1 << log_d);
+    let mut stage = primitives::uninit_vec::<F192>(1 << log_d);
     let stage_ptr = parallel::SendPtr(stage.as_mut_ptr());
     parallel::for_each_chunk(occupied.len(), |first, end| {
-        let mut data = vec![F128::ZERO; window];
+        let mut data = vec![F192::ZERO; window];
         for w in (first..end).filter(|&w| occupied[w]) {
             let range = nonzeros.partition_point(|&(p, _)| p < w << log_window)
                 ..nonzeros.partition_point(|&(p, _)| p < (w + 1) << log_window);
-            data.fill(F128::ZERO);
+            data.fill(F192::ZERO);
             transpose_window(ntt, &nonzeros[range], &mut data, w << log_window, log_d);
             let (replica, row) = (w / rows, w % rows);
             for (c, src) in data.chunks_exact(strip).enumerate() {
@@ -234,20 +234,21 @@ fn transpose_forward_ntt_sparse_ext(
 
     let layers = |replica: usize| (replica * k..(replica + 1) * k).map(|i| &plan[ends[i]..ends[i + 1]]);
 
-    let mut kept = primitives::uninit_vec::<F128>(n_keep);
-    let kept_ptr = parallel::SendPtr(kept.as_mut_ptr().cast::<F128>());
+    let mut kept = primitives::uninit_vec::<F192>(n_keep);
+    let kept_ptr = parallel::SendPtr(kept.as_mut_ptr().cast::<F192>());
     parallel::for_each_chunk(window / strip, |first, end| {
-        let (mut sum, mut tile) = (vec![F128::ZERO; rows * strip], vec![F128::ZERO; rows * strip]);
-        let stream = primitives::stream::Stream::new();
+        let (mut sum, mut tile) = (vec![F192::ZERO; rows * strip], vec![F192::ZERO; rows * strip]);
+        // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+        let stream = unsafe { primitives::stream::Stream::new() };
         for c in first..end {
-            let run_replica = |tile: &mut [F128], replica: usize| {
+            let run_replica = |tile: &mut [F192], replica: usize| {
                 for (r, row) in tile.chunks_exact_mut(strip).enumerate() {
                     if occupied[replica * rows + r] {
                         let src = &stage[replica * n_keep + (c * rows + r) * strip..][..strip];
                         // SAFETY: pass 1 wrote this strip of the occupied window `replica * rows + r`.
                         row.copy_from_slice(unsafe { src.assume_init_ref() });
                     } else {
-                        row.fill(F128::ZERO);
+                        row.fill(F192::ZERO);
                     }
                 }
                 transpose_rows(tile, k, layers(replica));
@@ -269,7 +270,7 @@ fn transpose_forward_ntt_sparse_ext(
 
 /// The steps of [`transpose_forward_ntt_sparse_ext`] that act within one window `data` of the
 /// domain, at `offset`: it holds zeros but for the `nonzeros`, whose positions are in the window.
-fn transpose_window(ntt: &AdditiveNttF64, nonzeros: &[(usize, F128)], data: &mut [F128], offset: usize, log_d: usize) {
+fn transpose_window(ntt: &AdditiveNttF64, nonzeros: &[(usize, F192)], data: &mut [F192], offset: usize, log_d: usize) {
     let log_window = data.len().ilog2() as usize;
     let mut local = Vec::with_capacity(nonzeros.len());
     for &(p, v) in nonzeros {
@@ -305,7 +306,7 @@ fn transpose_window(ntt: &AdditiveNttF64, nonzeros: &[(usize, F128)], data: &mut
 /// One layer per entry of `plan` over the `2^k` equal rows of `tile`, row distance `1, 2, 4, ..`:
 /// the `(block, twiddle)` pairs to butterfly. Rows pair element by element, so a block of
 /// `2^(j+1)` rows is one contiguous pair of halves.
-fn transpose_rows<'a>(tile: &mut [F128], k: usize, plan: impl Iterator<Item = &'a [(usize, F64)]>) {
+fn transpose_rows<'a>(tile: &mut [F192], k: usize, plan: impl Iterator<Item = &'a [(usize, F64)]>) {
     for (j, blocks) in plan.enumerate() {
         let len = tile.len() >> (k - 1 - j);
         for &(b, t) in blocks {
@@ -323,8 +324,8 @@ pub(crate) fn induce_basis_via_ntt(
     log_msg_cols: usize,
     log_inv_rate: usize,
     queries: &[usize],
-    weights: &[F128],
-) -> Vec<F128> {
+    weights: &[F192],
+) -> Vec<F192> {
     let log_block = log_msg_cols + log_inv_rate;
     let ntt = AdditiveNttF64::standard(log_block);
     transpose_forward_ntt_sparse_ext(&ntt, queries, weights, log_block, log_inv_rate)
@@ -347,8 +348,8 @@ pub(crate) fn induce_basis_auto(
     log_msg_cols: usize,
     log_inv_rate: usize,
     queries: &[usize],
-    weights: &[F128],
-) -> Vec<F128> {
+    weights: &[F192],
+) -> Vec<F192> {
     if induce_use_ntt_heuristic(log_msg_cols, log_inv_rate, queries.len()) {
         induce_basis_via_ntt(log_msg_cols, log_inv_rate, queries, weights)
     } else {
@@ -356,28 +357,13 @@ pub(crate) fn induce_basis_auto(
     }
 }
 
-/// `W-hat_i(x)` for `i <= mu`.
-pub(crate) fn novel_basis_at(x: F64, mu: usize) -> Vec<F64> {
+/// `sum_j p[j] X_j(x)`: the polynomial of novel-basis coefficients `p`, a power of two of them, at `x`.
+pub(crate) fn novel_eval(p: &[F192], x: F64) -> F192 {
+    let mu = p.len().ilog2() as usize;
     let sks_vks = eval_sk_at_vks(mu);
-    let mut out = vec![F64::ZERO; mu + 1];
-    normalized_sks_at(x, &sks_vks, &invert_sks(&sks_vks), &mut out);
-    out
-}
-
-/// `X_c(x)` from `what = W-hat_i(x)` for every bit `i` of `c`.
-#[inline]
-fn novel_x_c(c: usize, what: &[F64]) -> F64 {
-    (0..usize::BITS as usize)
-        .filter(|&i| (c >> i) & 1 == 1)
-        .map(|i| what[i])
-        .product()
-}
-
-/// `sum_j p[j] X_(first + j)(x)`, from `what = W-hat_i(x)` for every bit `i` of the indices: what the coefficients
-/// from `first` on add to a polynomial at `x`.
-pub(crate) fn novel_sum_at(p: &[F128], first: usize, what: &[F64]) -> F128 {
-    p.iter()
-        .enumerate()
-        .map(|(j, &v)| v.mul_base(novel_x_c(first + j, what)))
-        .sum()
+    // `W-hat_i(x)` for `i <= mu`, and `X_j(x)` the product of those at the bits `i` of `j`.
+    let mut what = vec![F64::ZERO; mu + 1];
+    normalized_sks_at(x, &sks_vks, &invert_sks(&sks_vks), &mut what);
+    let x_j = |j: usize| (0..mu).filter(|&i| (j >> i) & 1 == 1).map(|i| what[i]).product::<F64>();
+    p.iter().enumerate().map(|(j, &v)| v.mul_base(x_j(j))).sum()
 }

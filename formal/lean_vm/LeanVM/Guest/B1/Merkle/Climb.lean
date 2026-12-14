@@ -6,16 +6,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Merkle.Meaning
-public import LeanVM.Guest.B1.Opening.Meaning
 public import LeanVM.Protocol.KeccakHash
-public import LeanVM.Protocol.WithHash
+public import LeanVM.Guest.B1.Opening.Interface
+public import LeanVM.Guest.B1.Common.HashPair
 
 /-!
 # Climbing at the deployed hash
 
-* `cellsBytes_digestScalars`: a digest's two cells are its 32 bytes; `hashesPair_digests`:
-  `HashesPair` is `hashPair` (`LeanVM/Protocol/KeccakHash.lean`) of the digests the cells encode.
+* `cellsBytes_digestScalars`: a digest's two cells are its 32 bytes; `digestHalves_limb2`: their
+  top limbs are zero; `hashesPair_digests`: on cells with zero top limbs, `HashesPair` is
+  `hashPair` (`LeanVM/Protocol/KeccakHash.lean`) of the digests the cells encode.
 * `climbD_cons`, `climbD_append`: `climb` at the deployed hash, one level and a path in
   two parts.
 * `capAnc D p j`: the ancestor `j` levels above the cap's leaf `p`, its node index in the cap.
@@ -34,29 +34,37 @@ open LeanVM.Guest.Value.Keccak
 theorem kBytes_ofLane (w : UInt64) : K.toBytes (K.ofLane w) = wordBytes w := rfl
 
 /-- A digest's two cells are its 32 bytes. -/
-theorem cellsBytes_digestScalars (d : Digest) :
+theorem cellsBytes_digestScalars (d : Digest256) :
     cellsBytes [(digestHalves d).1, (digestHalves d).2] = digestBytes d := by
   obtain ⟨⟨l⟩, hl⟩ := d
   match l, hl with
   | [a, b, c, e], _ =>
     simp [cellsBytes, cellBytes, digestHalves, digestBytes, limb_ofLimbs, kBytes_ofLane]
 
-/-- Two cells encode a digest. -/
-theorem exists_digest (a b : E) : ∃ d, (a, b) = digestHalves d :=
-  ⟨_, (digestScalars_digestOfScalars (a, b)).symm⟩
+/-- A digest's two cells have zero top limbs. -/
+theorem digestHalves_limb2 (d : Digest256) :
+    (digestHalves d).1.limb 2 = 0 ∧ (digestHalves d).2.limb 2 = 0 := by
+  simp [digestHalves, limb_ofLimbs]
+
+/-- Two cells with zero top limbs encode a digest. -/
+theorem exists_digest {a b : E} (ha : a.limb 2 = 0) (hb : b.limb 2 = 0) :
+    ∃ d, (a, b) = digestHalves d :=
+  ⟨_, (digestScalars_digestOfScalars (a, b) ha hb).symm⟩
 
 theorem capDigestScalars_injective : Function.Injective digestHalves := fun a b h => by
   have ha := digestOfScalars_digestScalars a
   rw [h, digestOfScalars_digestScalars] at ha
   exact ha.symm
 
-/-- **A hashed node is `hashPair` of its children's digests.** -/
-theorem hashesPair_digests {l0 l1 r0 r1 p0 p1 : E} (h : HashesPair l0 l1 r0 r1 p0 p1) :
+/-- **A hashed node is `hashPair` of its children's digests**, its children's cells' top limbs
+zero. -/
+theorem hashesPair_digests {l0 l1 r0 r1 p0 p1 : E} (hl0 : l0.limb 2 = 0) (hl1 : l1.limb 2 = 0)
+    (hr0 : r0.limb 2 = 0) (hr1 : r1.limb 2 = 0) (h : HashesPair l0 l1 r0 r1 p0 p1) :
     ∃ dl dr, (l0, l1) = digestHalves dl ∧ (r0, r1) = digestHalves dr ∧
       (p0, p1) = digestHalves (hashPair dl dr) := by
   have hd := h
-  obtain ⟨dl, hl⟩ := exists_digest l0 l1
-  obtain ⟨dr, hr⟩ := exists_digest r0 r1
+  obtain ⟨dl, hl⟩ := exists_digest hl0 hl1
+  obtain ⟨dr, hr⟩ := exists_digest hr0 hr1
   refine ⟨dl, dr, hl, hr, ?_⟩
   rw [hd, hashPair, ← cellsBytes_digestScalars, ← cellsBytes_digestScalars, ← cellsBytes_append]
   simp only [Prod.ext_iff] at hl hr
@@ -65,16 +73,16 @@ theorem hashesPair_digests {l0 l1 r0 r1 p0 p1 : E} (h : HashesPair l0 l1 r0 r1 p
 
 /-! ## `climb` at the deployed hash -/
 
-theorem climbD_nil (x : Digest) (q : ℕ) : climbD x q [] = x := rfl
+theorem climbD_nil (x : Digest256) (q : ℕ) : climbD x q [] = x := rfl
 
-theorem climbD_cons (x : Digest) (q : ℕ) (s : Digest) (ss : List Digest) :
+theorem climbD_cons (x : Digest256) (q : ℕ) (s : Digest256) (ss : List Digest256) :
     climbD x q (s :: ss) =
       climbD (if q % 2 = 0 then hashPair x s else hashPair s x) (q / 2) ss := by
   unfold climbD
   simp only [Compile.climbWithHash]
   split <;> rfl
 
-theorem climbD_append (ss ts : List Digest) (x : Digest) (q : ℕ) :
+theorem climbD_append (ss ts : List Digest256) (x : Digest256) (q : ℕ) :
     climbD x q (ss ++ ts) = climbD (climbD x q ss) (q / 2 ^ ss.length) ts := by
   induction ss generalizing x q with
   | nil => simp [climbD_nil]
@@ -82,7 +90,7 @@ theorem climbD_append (ss ts : List Digest) (x : Digest) (q : ℕ) :
     rw [List.cons_append, climbD_cons, climbD_cons, ih, List.length_cons, Nat.div_div_eq_div_mul,
       pow_succ, Nat.mul_comm]
 
-theorem climbD_snoc (cs : List Digest) (s x : Digest) (q : ℕ) :
+theorem climbD_snoc (cs : List Digest256) (s x : Digest256) (q : ℕ) :
     climbD x q (cs ++ [s]) =
       if q / 2 ^ cs.length % 2 = 0 then hashPair (climbD x q cs) s
       else hashPair s (climbD x q cs) := by

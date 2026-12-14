@@ -10,7 +10,7 @@
 //! atomic limbs, so the order of the adds does not matter ([`add_words`]).
 
 use super::pointer::Chunks;
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 use primitives::multilinear::{eq_table_serial, poly_eval};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -20,15 +20,15 @@ const TASK_PAIRS: usize = 1 << 12;
 /// One term of the summand, over arrays named by position.
 #[derive(Clone, Copy, Debug)]
 pub enum Term {
-    Product { coef: F128, a: usize, b: usize },
-    Single { coef: F128, a: usize },
+    Product { coef: F192, a: usize, b: usize },
+    Single { coef: F192, a: usize },
 }
 
 /// What the index side ends at: the point `r`, every array's value there, and the claim the last round leaves.
 pub struct IndexEnd {
-    pub point: Vec<F128>,
-    pub values: Vec<F128>,
-    pub claim: F128,
+    pub point: Vec<F192>,
+    pub values: Vec<F192>,
+    pub claim: F192,
 }
 
 /// What an array holds past its stored entries, at index `j` over the variables still unbound.
@@ -37,7 +37,7 @@ pub enum Tail {
     Zero,
     /// `c·ratio^j`.
     Powers {
-        c: F128,
+        c: F192,
         ratio: F64,
     },
     /// `a·eq(point, j) + b·eq(point, j + 1)`, the point lowest variable first.
@@ -50,12 +50,12 @@ pub enum Tail {
 pub struct SplitEq {
     /// The variables `low` covers.
     bits: usize,
-    low: Vec<F128>,
-    high: Vec<F128>,
+    low: Vec<F192>,
+    high: Vec<F192>,
 }
 
 impl SplitEq {
-    pub fn new(point: &[F128]) -> Self {
+    pub fn new(point: &[F192]) -> Self {
         let bits = point.len().div_ceil(2);
         Self {
             bits,
@@ -65,12 +65,12 @@ impl SplitEq {
     }
 
     /// `eq(point, j)`, for `j < 2^n`.
-    pub fn at(&self, j: usize) -> F128 {
+    pub fn at(&self, j: usize) -> F192 {
         self.low[j & (self.low.len() - 1)] * self.high[j >> self.bits]
     }
 
     /// `c·eq(point, ·)`, `c` taken into the low table.
-    fn scaled(&self, c: F128) -> Self {
+    fn scaled(&self, c: F192) -> Self {
         Self {
             bits: self.bits,
             low: self.low.iter().map(|&v| c * v).collect(),
@@ -84,15 +84,15 @@ impl SplitEq {
 /// is all tail costs no memory.
 #[derive(Clone, Debug)]
 pub struct ShiftEq {
-    a: F128,
-    b: F128,
-    point: Vec<F128>,
+    a: F192,
+    b: F192,
+    point: Vec<F192>,
     /// `a·eq(point, ·)` and `b·eq(point, ·)`.
     scaled: [SplitEq; 2],
 }
 
 impl ShiftEq {
-    pub fn new(a: F128, b: F128, point: Vec<F128>) -> Self {
+    pub fn new(a: F192, b: F192, point: Vec<F192>) -> Self {
         let eq = SplitEq::new(&point);
         Self {
             a,
@@ -103,9 +103,9 @@ impl ShiftEq {
     }
 
     /// The value at `j < 2^n`.
-    pub fn at(&self, j: usize) -> F128 {
-        let term = |c: F128, eq: &SplitEq, j: usize| match c.is_zero() || j >> self.point.len() != 0 {
-            true => F128::ZERO,
+    pub fn at(&self, j: usize) -> F192 {
+        let term = |c: F192, eq: &SplitEq, j: usize| match c.is_zero() || j >> self.point.len() != 0 {
+            true => F192::ZERO,
             false => eq.at(j),
         };
         term(self.a, &self.scaled[0], j) + term(self.b, &self.scaled[1], j + 1)
@@ -113,31 +113,31 @@ impl ShiftEq {
 
     /// Bound the lowest variable at `x`: `eq(z, 2j' + 1) = z_0·eq(z', j')` and `eq(z, 2j' + 2) = (1 + z_0)·eq(z', j' +
     /// 1)`.
-    pub fn fold(&self, x: F128) -> Self {
+    pub fn fold(&self, x: F192) -> Self {
         let z = self.point[0];
         Self::new(
-            self.a * (F128::ONE + z + x) + self.b * z * (F128::ONE + x),
-            self.b * x * (F128::ONE + z),
+            self.a * (F192::ONE + z + x) + self.b * z * (F192::ONE + x),
+            self.b * x * (F192::ONE + z),
             self.point[1..].to_vec(),
         )
     }
 }
 
 impl Tail {
-    pub fn at(&self, j: usize) -> F128 {
+    pub fn at(&self, j: usize) -> F192 {
         match self {
-            Self::Zero => F128::ZERO,
+            Self::Zero => F192::ZERO,
             Self::Powers { c, ratio } => c.mul_base(ratio.pow(j as u128)),
             Self::Eq(eq) => eq.at(j),
         }
     }
 
     /// The tail once the lowest variable is bound at `x`.
-    pub fn fold(&self, x: F128) -> Self {
+    pub fn fold(&self, x: F192) -> Self {
         match self {
             Self::Zero => Self::Zero,
             Self::Powers { c, ratio } => Self::Powers {
-                c: *c * (F128::ONE + x.mul_base(F64::ONE + *ratio)),
+                c: *c * (F192::ONE + x.mul_base(F64::ONE + *ratio)),
                 ratio: ratio.square(),
             },
             Self::Eq(eq) => Self::Eq(eq.fold(x)),
@@ -147,12 +147,12 @@ impl Tail {
 
 /// An array of the summand: its stored entries, then its tail.
 pub struct Array {
-    pub head: Vec<F128>,
+    pub head: Vec<F192>,
     pub tail: Tail,
 }
 
-impl From<Vec<F128>> for Array {
-    fn from(head: Vec<F128>) -> Self {
+impl From<Vec<F192>> for Array {
+    fn from(head: Vec<F192>) -> Self {
         Self { head, tail: Tail::Zero }
     }
 }
@@ -166,7 +166,7 @@ impl Array {
         }
     }
 
-    fn get(&self, j: usize) -> F128 {
+    fn get(&self, j: usize) -> F192 {
         match self.head.get(j) {
             Some(&v) => v,
             None => self.tail.at(j),
@@ -174,7 +174,7 @@ impl Array {
     }
 
     /// The array with its lowest variable bound at `x`.
-    fn fold(self, x: F128) -> Self {
+    fn fold(self, x: F192) -> Self {
         let head = parallel::map_collect(self.head.len().div_ceil(2), |i| {
             let (a0, a1) = (self.head[2 * i], self.get(2 * i + 1));
             a0 + x * (a0 + a1)
@@ -188,7 +188,7 @@ impl Array {
 
 /// The round polynomial's coefficients over arrays of `size` indices: each term summed over the pairs `2k, 2k + 1`
 /// where its arrays can be nonzero, a product as `A·B` at `X = 0`, `1` and `∞`, a single as `A` at `0` and `1`.
-fn round_poly(arrays: &[Array], terms: &[Term], size: usize) -> [F128; 3] {
+fn round_poly(arrays: &[Array], terms: &[Term], size: usize) -> [F192; 3] {
     let lens: Vec<usize> = arrays.iter().map(|a| a.len(size)).collect();
     let pairs: Vec<usize> = (terms.iter())
         .map(|&term| match term {
@@ -199,7 +199,7 @@ fn round_poly(arrays: &[Array], terms: &[Term], size: usize) -> [F128; 3] {
     let n_tasks = pairs.iter().max().unwrap_or(&0).div_ceil(TASK_PAIRS);
     let sums = parallel::fold_reduce(
         n_tasks,
-        || vec![[F128::ZERO; 3]; terms.len()],
+        || vec![[F192::ZERO; 3]; terms.len()],
         |acc, task| {
             for ((&term, &end), acc) in terms.iter().zip(&pairs).zip(acc.iter_mut()) {
                 for k in task * TASK_PAIRS..end.min((task + 1) * TASK_PAIRS) {
@@ -228,7 +228,7 @@ fn round_poly(arrays: &[Array], terms: &[Term], size: usize) -> [F128; 3] {
             x
         },
     );
-    let mut poly = [F128::ZERO; 3];
+    let mut poly = [F192::ZERO; 3];
     for (&term, [lo, hi, mixed]) in terms.iter().zip(sums) {
         match term {
             Term::Product { coef, .. } => {
@@ -251,7 +251,7 @@ pub fn prove(
     n_vars: usize,
     mut arrays: Vec<Array>,
     terms: &[Term],
-    round: &mut dyn FnMut(&[F128]) -> F128,
+    round: &mut dyn FnMut(&[F192]) -> F192,
 ) -> IndexEnd {
     assert!(
         arrays.iter().all(|a| a.head.len() <= 1 << n_vars),
@@ -261,13 +261,13 @@ pub fn prove(
     let mut claim = None;
     for k in 0..n_vars {
         let poly = round_poly(&arrays, terms, 1 << (n_vars - k));
-        debug_assert!(claim.is_none_or(|c: F128| c == poly[1] + poly[2]));
+        debug_assert!(claim.is_none_or(|c: F192| c == poly[1] + poly[2]));
         let x = round(&poly);
         claim = Some(poly_eval(&poly, x));
         arrays = arrays.into_iter().map(|a| a.fold(x)).collect();
         point.push(x);
     }
-    let values: Vec<F128> = arrays.iter().map(|a| a.get(0)).collect();
+    let values: Vec<F192> = arrays.iter().map(|a| a.get(0)).collect();
     let last = (terms.iter())
         .map(|&term| match term {
             Term::Product { coef, a, b } => coef * values[a] * values[b],
@@ -293,12 +293,12 @@ pub fn add_words(
     words: &[u64],
     rows: usize,
     targets: &[(&Scatter, usize)],
-    weights: impl Fn(usize, &mut [F128]) + Sync,
+    weights: impl Fn(usize, &mut [F192]) + Sync,
 ) {
     assert!(rows <= words.len(), "rows past the words");
     assert!(targets.len() <= MAX_TARGETS, "at most {MAX_TARGETS} arrays a pass");
     parallel::for_each(rows, |u| {
-        let mut w = [F128::ZERO; MAX_TARGETS];
+        let mut w = [F192::ZERO; MAX_TARGETS];
         let w = &mut w[..targets.len()];
         weights(u, w);
         chunks.indices(words[u], &mut |j| {
@@ -311,7 +311,7 @@ pub fn add_words(
     });
 }
 
-/// An array many rows add into at once: two `u64` limbs per entry, added by XOR (`AtomicU64::fetch_xor`), so the order
+/// An array many rows add into at once: three `u64` limbs per entry, added by XOR (`AtomicU64::fetch_xor`), so the order
 /// of the adds does not matter. An index past its length sets `overflow` and adds nothing, so a caller that sized it
 /// for the honest indices can redo it at full size.
 pub struct Scatter {
@@ -323,7 +323,7 @@ impl Scatter {
     /// `len` zero entries.
     pub fn new(len: usize) -> Self {
         Self {
-            limbs: parallel::map_collect(2 * len, |_| AtomicU64::new(0)),
+            limbs: parallel::map_collect(3 * len, |_| AtomicU64::new(0)),
             overflow: AtomicBool::new(false),
         }
     }
@@ -334,8 +334,8 @@ impl Scatter {
     }
 
     /// Add `value` at entry `j`.
-    pub fn add(&self, j: usize, value: F128) {
-        let Some(cell) = self.limbs.get(2 * j..2 * j + 2) else {
+    pub fn add(&self, j: usize, value: F192) {
+        let Some(cell) = self.limbs.get(3 * j..3 * j + 3) else {
             self.overflow.store(true, Ordering::Relaxed);
             return;
         };
@@ -345,13 +345,10 @@ impl Scatter {
     }
 
     /// The entries, without the trailing zeros.
-    pub fn into_vec(self) -> Vec<F128> {
+    pub fn into_vec(self) -> Vec<F192> {
         let limbs = self.limbs;
-        let mut out = parallel::map_collect(limbs.len() / 2, |j| {
-            F128::from_limbs([
-                limbs[2 * j].load(Ordering::Relaxed),
-                limbs[2 * j + 1].load(Ordering::Relaxed),
-            ])
+        let mut out = parallel::map_collect(limbs.len() / 3, |j| {
+            F192::from_limbs(std::array::from_fn(|k| limbs[3 * j + k].load(Ordering::Relaxed)))
         });
         drop(limbs);
         let len = out.iter().rposition(|v| !v.is_zero()).map_or(0, |j| j + 1);
@@ -364,9 +361,9 @@ impl Scatter {
 mod tests {
     use super::super::pointer::{ChunkEq, Shifts, eval_chunk};
     use super::*;
+    use crate::test_rng::Rng;
     use primitives::field::index_mle;
     use primitives::multilinear::{eq_eval, eq_table};
-    use primitives::test_rng::Rng;
 
     impl Scatter {
         /// Add `weight(u)` at the index of each row `u < rows` of `words`, plus `shift`, dropping an index whose shift
@@ -379,33 +376,33 @@ mod tests {
             words: &[u64],
             rows: usize,
             shift: usize,
-            weight: impl Fn(usize) -> F128 + Sync,
+            weight: impl Fn(usize) -> F192 + Sync,
         ) {
             super::add_words(chunks, words, rows, &[(self, shift)], |u, w| w[0] = weight(u));
         }
     }
 
-    fn mle(a: &[F128], point: &[F128]) -> F128 {
+    fn mle(a: &[F192], point: &[F192]) -> F192 {
         eq_table(point).iter().zip(a).map(|(&e, &v)| e * v).sum()
     }
 
-    fn at(v: &[F128], j: usize) -> F128 {
-        v.get(j).copied().unwrap_or(F128::ZERO)
+    fn at(v: &[F192], j: usize) -> F192 {
+        v.get(j).copied().unwrap_or(F192::ZERO)
     }
 
     /// `j`'s bits as a point of `n` coordinates.
-    fn bits(j: usize, n: usize) -> Vec<F128> {
+    fn bits(j: usize, n: usize) -> Vec<F192> {
         (0..n)
-            .map(|h| if j >> h & 1 == 1 { F128::ONE } else { F128::ZERO })
+            .map(|h| if j >> h & 1 == 1 { F192::ONE } else { F192::ZERO })
             .collect()
     }
 
     /// The verifier's `shift_eq` (`crates/verifier/src/link.rs`): `Σ_j eq(r, j)·eq(ζ, j + 1)` over `j + 1 < 2^n`.
-    fn shift_eq(zeta: &[F128], r: &[F128]) -> F128 {
-        let (mut shift, mut carry) = (F128::ZERO, F128::ONE);
+    fn shift_eq(zeta: &[F192], r: &[F192]) -> F192 {
+        let (mut shift, mut carry) = (F192::ZERO, F192::ONE);
         for (&z, &x) in zeta.iter().zip(r) {
-            shift = shift * (F128::ONE + z + x) + carry * (F128::ONE + x) * z;
-            carry *= x * (F128::ONE + z);
+            shift = shift * (F192::ONE + z + x) + carry * (F192::ONE + x) * z;
+            carry *= x * (F192::ONE + z);
         }
         shift
     }
@@ -422,18 +419,18 @@ mod tests {
         let chunks = Chunks::new(9);
         let words: Vec<u64> = [3, 7, 2].iter().map(|&s| chunks.encode(s)).collect();
         let fits = Scatter::new(8);
-        fits.add_words(&chunks, &words, 3, 0, |_| F128::ONE);
+        fits.add_words(&chunks, &words, 3, 0, |_| F192::ONE);
         assert!(!fits.overflowed());
         let short = Scatter::new(7);
-        short.add_words(&chunks, &words, 3, 0, |_| F128::ONE);
+        short.add_words(&chunks, &words, 3, 0, |_| F192::ONE);
         assert!(short.overflowed());
-        assert_eq!(short.into_vec(), [0, 0, 1, 1].map(|b| F128::new(b, 0)));
+        assert_eq!(short.into_vec(), [0, 0, 1, 1].map(|b| F192::new(b, 0, 0)));
         // A row past `rows`, or of zero weight, adds nothing.
         let first = Scatter::new(7);
-        first.add_words(&chunks, &words, 1, 0, |_| F128::ONE);
-        first.add_words(&chunks, &words, 3, 0, |u| if u == 1 { F128::ZERO } else { F128::ONE });
+        first.add_words(&chunks, &words, 1, 0, |_| F192::ONE);
+        first.add_words(&chunks, &words, 3, 0, |u| if u == 1 { F192::ZERO } else { F192::ONE });
         assert!(!first.overflowed());
-        assert_eq!(first.into_vec(), [0, 0, 1].map(|b| F128::new(b, 0)));
+        assert_eq!(first.into_vec(), [0, 0, 1].map(|b| F192::new(b, 0, 0)));
     }
 
     #[test]
@@ -441,7 +438,7 @@ mod tests {
         let mut rng = Rng::new(0x1d5);
         let n = 9;
         let lens = [512usize, 300, 1, 0, 37, 512, 2, 257];
-        let arrays: Vec<Vec<F128>> = lens.iter().map(|&l| rng.ext_vec(l)).collect();
+        let arrays: Vec<Vec<F192>> = lens.iter().map(|&l| rng.ext_vec(l)).collect();
         let terms = [(0, 1), (2, 1), (3, 0), (4, 5), (6, 7), (7, 7)]
             .map(|(a, b)| Term::Product { coef: rng.ext(), a, b })
             .into_iter()
@@ -450,7 +447,7 @@ mod tests {
                 Term::Single { coef: rng.ext(), a: 7 },
             ])
             .collect::<Vec<_>>();
-        let value = |values: &dyn Fn(usize) -> F128| -> F128 {
+        let value = |values: &dyn Fn(usize) -> F192| -> F192 {
             (terms.iter())
                 .map(|&t| match t {
                     Term::Product { coef, a, b } => coef * values(a) * values(b),
@@ -458,7 +455,7 @@ mod tests {
                 })
                 .sum()
         };
-        let mut claim: F128 = (0..1 << n).map(|j| value(&|a| at(&arrays[a], j))).sum();
+        let mut claim: F192 = (0..1 << n).map(|j| value(&|a| at(&arrays[a], j))).sum();
         let end = prove(
             n,
             arrays.iter().cloned().map(Array::from).collect(),
@@ -489,8 +486,8 @@ mod tests {
             let tails = [
                 Tail::Zero,
                 Tail::Eq(ShiftEq::new(c, rng.ext(), zeta.clone())),
-                Tail::Eq(ShiftEq::new(F128::ZERO, F128::ONE, zeta.clone())),
-                Tail::Eq(ShiftEq::new(c, F128::ZERO, zeta.clone())),
+                Tail::Eq(ShiftEq::new(F192::ZERO, F192::ONE, zeta.clone())),
+                Tail::Eq(ShiftEq::new(c, F192::ZERO, zeta.clone())),
                 Tail::Powers {
                     c,
                     ratio: F64::G.pow(5),
@@ -517,7 +514,7 @@ mod tests {
             let heads: Vec<Array> = (lens.iter())
                 .map(|&(t, len)| {
                     let tail = &tails[t];
-                    let head: Vec<F128> = (0..len.min(size))
+                    let head: Vec<F192> = (0..len.min(size))
                         .map(|j| if t == 0 || j % 7 == 3 { rng.ext() } else { tail.at(j) })
                         .collect();
                     Array {
@@ -526,7 +523,7 @@ mod tests {
                     }
                 })
                 .collect();
-            let full: Vec<Vec<F128>> = (heads.iter())
+            let full: Vec<Vec<F192>> = (heads.iter())
                 .map(|a| match a.tail {
                     Tail::Zero => a.head.clone(),
                     _ => (0..size).map(|j| a.get(j)).collect(),
@@ -577,7 +574,7 @@ mod tests {
                 let next = if j + 1 < 1 << n {
                     b * eq_eval(&z, &bits(j + 1, n))
                 } else {
-                    F128::ZERO
+                    F192::ZERO
                 };
                 a * eq_eval(&z, &bits(j, n)) + next
             };
@@ -601,18 +598,18 @@ mod tests {
             let arrays = vec![
                 Array {
                     head: Vec::new(),
-                    tail: Tail::Eq(ShiftEq::new(F128::ONE, F128::ZERO, zeta.clone())),
+                    tail: Tail::Eq(ShiftEq::new(F192::ONE, F192::ZERO, zeta.clone())),
                 },
                 Array {
                     head: Vec::new(),
-                    tail: Tail::Eq(ShiftEq::new(F128::ZERO, F128::ONE, zeta.clone())),
+                    tail: Tail::Eq(ShiftEq::new(F192::ZERO, F192::ONE, zeta.clone())),
                 },
                 Array {
                     head: Vec::new(),
                     tail: Tail::Powers { c, ratio: F64::G },
                 },
             ];
-            let terms = [0, 1, 2].map(|a| Term::Single { coef: F128::ONE, a });
+            let terms = [0, 1, 2].map(|a| Term::Single { coef: F192::ONE, a });
             let end = prove(n, arrays, &terms, &mut |_| rng.ext());
             let r = &end.point;
             assert_eq!(end.values[0], eq_eval(&zeta, r), "n {n}");
@@ -644,8 +641,8 @@ mod tests {
                     }
                 })
                 .collect();
-            let weights: Vec<F128> = (0..words.len())
-                .map(|u| if u % 13 == 0 { F128::ZERO } else { rng.ext() })
+            let weights: Vec<F192> = (0..words.len())
+                .map(|u| if u % 13 == 0 { F192::ZERO } else { rng.ext() })
                 .collect();
             let r = rng.ext_vec(width);
             let eq = ChunkEq::at(&chunks, &r);
@@ -654,9 +651,9 @@ mod tests {
                 let scatter = Scatter::new(top);
                 scatter.add_words(&chunks, &words, words.len(), shift, |u| weights[u]);
                 let array = scatter.into_vec();
-                let rows: F128 = (words.iter().zip(&weights))
+                let rows: F192 = (words.iter().zip(&weights))
                     .map(|(&w, &weight)| {
-                        let rest: F128 = (1..chunks.d()).map(|i| eq.eval(&chunks, w, i)).product();
+                        let rest: F192 = (1..chunks.d()).map(|i| eq.eval(&chunks, w, i)).product();
                         weight * eval_chunk(&chunks, &shifts.tables[shift], w, 0) * rest
                     })
                     .sum();
@@ -684,10 +681,10 @@ mod tests {
                     }
                 })
                 .collect();
-            let weights: Vec<F128> = (0..words.len()).map(|_| rng.ext()).collect();
+            let weights: Vec<F192> = (0..words.len()).map(|_| rng.ext()).collect();
             let rows = words.len() - 7;
             for shift in [0, 1, 3, window - 1, window] {
-                let mut naive = vec![F128::ZERO; top + window];
+                let mut naive = vec![F192::ZERO; top + window];
                 for (&word, &w) in words.iter().zip(&weights).take(rows) {
                     for sigma in naive_indices(&chunks, word) {
                         if sigma % window + shift < window {

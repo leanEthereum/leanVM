@@ -9,7 +9,8 @@
 module
 
 public import LeanVM.Guest.Memory.ScopeDefs
-public import LeanVM.Guest.Bridge.Pair
+import LeanVM.Guest.Bridge.Pair
+public import LeanVM.Guest.Memory.Fresh
 
 /-!
 # Statements in their context, on a path
@@ -55,7 +56,7 @@ theorem evs_seq {o k : Out} {e : Ev} (h : e ∈ (o.seq k).evs) :
   · simp [Out.seq, Out.evs] at h
 
 theorem pick_evs {x : V} {args rets : List V} {e : Ev} :
-    ∀ (fs : List String) (j : ℕ), e ∈ (pick σ x args rets j fs).evs → ∃ f ∈ fs, e = .call f args rets
+    ∀ (fs : List FnId) (j : ℕ), e ∈ (pick σ x args rets j fs).evs → ∃ f ∈ fs, e = .call f args rets
   | [], _, h => by simp [pick, Out.evs] at h
   | f :: fs, j, h => by
     unfold pick at h

@@ -6,33 +6,111 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Weights
-public import LeanVM.Guest.B1.Da.Pad
-public import LeanVM.Guest.B1.Da.Padding
+import LeanVM.Guest.B1.Da.Weights
+import LeanVM.Guest.B1.Da.Padding
 public import LeanVM.Guest.B1.Da.VerifyMath
-public import LeanVM.Guest.B1.Main.LoopsC
-public import LeanVM.Guest.B1.Main.Facts
+import LeanVM.Guest.B1.Main.Unfolds
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.GuestConst
+import LeanVM.Guest.B1.Digest.Loops
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify»
-import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
+import LeanVM.Guest.Data.ValNames.da_verify
+import LeanVM.Guest.Data.ValNames.da_verify_loop0
+import LeanVM.Guest.B1.Da.VerifyChk
+import LeanVM.Guest.B1.Da.Help
+import LeanVM.Guest.Data.ValNames.da_pad_loop0
+import LeanVM.Guest.B1.Common.Vc
+public import LeanVM.Guest.Value.KeccakConst
+public import LeanVM.Guest.B1.Da.VerifyDefs
+public import LeanVM.Guest.B1.Da.BlobDefs
+public import LeanVM.Guest.B1.Main.Interface
+public import LeanVM.Guest.B1.Main.Frames
+import LeanVM.Guest.B1.Da.Blob
+import LeanVM.Guest.Vc
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `da_verify`, sound
 
 `da_verify_sound_w`: under a call relation that unfolds at a frame map `Vm` and lies below
 `coreProgram.Rel`, on the count table at its argument, a run of `da_verify` returns the cells of a
-root and a challenge `z` that the witness `dvWit σ Vm` opens (`opens_of`); with `coreProgram.Rel`
-and a frame map by choice, `MeaningDaVerify` holds. `da_weights` makes the weights
+root and a challenge `z` that the witness `dvWit σ Vm` opens (`opens_of`). `da_weights` makes the weights
 the dual codeword of `z` (`ws_sound`, `weightsAt_of`); the witness's row `i` is the symbols of blob
 `i`'s cell checks' frames (`blobSyms`, at the blob loop's iteration `i`, `dvBlobV`), orthogonal to
 the dual codeword, its root at `roots·g^(2i)` (`blob_stepW`); it mentions no hash. The tree is over
 the blob roots and the padding blob roots (`pad_sound`, `levels_root_of`), its root hashed with the
 count's word (`pairHashV_sound`).
 -/
+
+/-!
+# The padding blobs
+
+`da_pad(roots, n_blob_g, gap_g)` (`dpadBody`) runs `da_pad_loop0` from `1` while `gap_g ≠ 1`, each
+iteration writing `DA_PAD_BLOB`'s cells at `roots·n_blob_g²·x²`. `pad_sound`: at `gap_g = g^d`,
+every padding blob `j < d`'s cells.
+-/
+
+namespace LeanVM.Guest.B1.Da
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+
+@[expose] public section
+
+variable {rd : Reader}
+
+theorem padL_step {x : E} {ps : List E} (h : coreProgram.Rel rd fn_idx% «da_pad_loop0» (x :: ps) []) :
+    (∀ N roots nb, ps = [N, roots, nb] →
+      LoadHolds rd (roots * nb ^ 2 * x ^ 2) 0 (digestHalves daPadBlobDigest).1 ∧
+      LoadHolds rd (roots * nb ^ 2 * x ^ 2) 1 (digestHalves daPadBlobDigest).2) ∧
+      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd fn_idx% «da_pad_loop0» (x * gen :: ps) []) := by
+  have hok := padL_ok
+  simp only [Bool.and_eq_true, decide_eq_true_eq, padLOk] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hshape, hlen⟩, hm4⟩, hm5⟩, hm6⟩, hm7⟩, hc8⟩, hl8⟩, hc9⟩, hl9⟩ := hok
+  obtain ⟨σ, hx, hps, hall, hnext⟩ :=
+    loop_stepF (dv_loops_idx.2) hshape h
+  refine ⟨fun N roots nb hN ↦ ?_, hnext⟩
+  have hat := atoms_of_flat hall
+  have hpar : (coreProgram.getD idx% «da_pad_loop0» default).params = [V.n (val% «da_pad_loop0» "xd"), V.n (val% «da_pad_loop0» "bound"), V.n (val% «da_pad_loop0» "roots"),
+      V.n (val% «da_pad_loop0» "n_blob_g")] := by
+    rw [loopShape_params hshape hlen]; rfl
+  rw [hpar, hN] at hps
+  simp only [List.tail_cons, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hps
+  obtain ⟨-, h2, h3⟩ := hps
+  have p7 : σ (.n (val% «da_pad_loop0» "pad")) = roots * nb ^ 2 * x ^ 2 := by
+    rw [isMul_sound hm7 hat, isMul_sound hm5 hat, isMul_sound hm6 hat, isMul_sound hm4 hat, h2, h3,
+      hx, sq, sq]
+  have c8 := hasAtom_sound hc8 hat
+  have c9 := hasAtom_sound hc9 hat
+  simp only [Atom.Holds] at c8 c9
+  have l8 := load_sound hl8 hat
+  have l9 := load_sound hl9 hat
+  rw [p7, c8] at l8
+  rw [p7, c9] at l9
+  have hp := daPadBlob_cells
+  simp only [Prod.ext_iff] at hp
+  rw [← hp.1, ← hp.2]
+  exact ⟨l8, l9⟩
+
+/-- **`da_pad`'s run** at `gap = g^d`: the padding blobs `j < d`. -/
+theorem pad_sound {roots nb : E} {d : ℕ} (hd : d < ordG)
+    (hrel : coreProgram.Rel rd fn_idx% «da_pad» [roots, nb, gen ^ d] []) :
+    ∀ j < d, LoadHolds rd (roots * nb ^ 2 * (gen ^ j) ^ 2) 0 (digestHalves daPadBlobDigest).1 ∧
+      LoadHolds rd (roots * nb ^ 2 * (gen ^ j) ^ 2) 1 (digestHalves daPadBlobDigest).2 := by
+  revert hrel
+  rw [rel_iff_fnSem find_da_pad]
+  vc [word_one]
+  rintro ⟨-, hcall, -⟩
+  exact loop_sound (f := fn_idx% «da_pad_loop0») (ps := [gen ^ d, roots, nb]) hd rfl
+    (fun y hy => by
+      obtain ⟨k1, k2⟩ := padL_step hy
+      exact ⟨k1 _ _ _ rfl, k2⟩) hcall
+
+end
+end LeanVM.Guest.B1.Da
 
 namespace LeanVM.Guest.B1.Da
 
@@ -49,23 +127,23 @@ theorem ordG_of {x : ℕ} (h : x ≤ 4096) : x < ordG := by unfold ordG; omega
 /-! ## The blobs -/
 
 theorem b_stepW {C : CallRel} {Vm : FrameMap} (hVm : UnfoldsV rd C Vm) {x : E} {ps : List E}
-    (h : C name% «da_verify_loop0» (x :: ps) []) :
+    (h : C fn_idx% «da_verify_loop0» (x :: ps) []) :
     (∀ N wt roots, ps = [N, wt, roots] →
-      C "da_verify_blob" [wt] [Vm name% «da_verify_loop0» (x :: ps) [] (.n (val% «da_verify_loop0» "b0")),
-        Vm name% «da_verify_loop0» (x :: ps) [] (.n (val% «da_verify_loop0» "b1"))] ∧
-      LoadHolds rd (roots * x ^ 2) 0 (Vm name% «da_verify_loop0» (x :: ps) [] (.n (val% «da_verify_loop0» "b0"))) ∧
-      LoadHolds rd (roots * x ^ 2) 1 (Vm name% «da_verify_loop0» (x :: ps) [] (.n (val% «da_verify_loop0» "b1")))) ∧
-      (x * gen + ps.headD 0 ≠ 0 → C name% «da_verify_loop0» (x * gen :: ps) []) := by
+      C fn_idx% «da_verify_blob» [wt] [Vm fn_idx% «da_verify_loop0» (x :: ps) [] (.n (val% «da_verify_loop0» "b0")),
+        Vm fn_idx% «da_verify_loop0» (x :: ps) [] (.n (val% «da_verify_loop0» "b1"))] ∧
+      LoadHolds rd (roots * x ^ 2) 0 (Vm fn_idx% «da_verify_loop0» (x :: ps) [] (.n (val% «da_verify_loop0» "b0"))) ∧
+      LoadHolds rd (roots * x ^ 2) 1 (Vm fn_idx% «da_verify_loop0» (x :: ps) [] (.n (val% «da_verify_loop0» "b1")))) ∧
+      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «da_verify_loop0» (x * gen :: ps) []) := by
   have hok := b_ok
   simp only [Bool.and_eq_true, decide_eq_true_eq, bOk] at hok
   obtain ⟨⟨⟨⟨⟨⟨hshape, hlen⟩, hcall⟩, hm6⟩, hm7⟩, hl4⟩, hl5⟩ := hok
-  obtain ⟨hx, hps, hall, hnext⟩ := loop_stepV hVm (find_of_idx dv_loops_idx.1) hshape h
-  set σ := Vm name% «da_verify_loop0» (x :: ps) [] with hσ
+  obtain ⟨hx, hps, hall, hnext⟩ := loop_stepV hVm (dv_loops_idx.1) hshape h
+  set σ := Vm fn_idx% «da_verify_loop0» (x :: ps) [] with hσ
   refine ⟨fun N wt roots hN ↦ ?_, hnext⟩
   have hat := atoms_of_flat hall
   have hpar : (coreProgram.getD idx% «da_verify_loop0» default).params = [V.n (val% «da_verify_loop0» "xi"), V.n (val% «da_verify_loop0» "bound"), V.n (val% «da_verify_loop0» "weights"),
       V.n (val% «da_verify_loop0» "roots")] := by
-    rw [loop_params hshape hlen]; rfl
+    rw [loopShape_params hshape hlen]; rfl
   rw [hpar, hN] at hps
   simp only [List.tail_cons, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hps
   obtain ⟨-, h2, h3⟩ := hps
@@ -79,7 +157,7 @@ theorem b_stepW {C : CallRel} {Vm : FrameMap} (hVm : UnfoldsV rd C Vm) {x : E} {
   exact ⟨c, l4, l5⟩
 
 /-- `guard_soundC` for any continuation of `ret`. -/
-theorem guardK_soundC {C : CallRel} {σ : Val} {P : List Stmt} {gc : V} {f : String} {one N : V}
+theorem guardK_soundC {C : CallRel} {σ : Val} {P : List Stmt} {gc : V} {f : FnId} {one N : V}
     {rest : List V} (h : guardOk P gc f one N rest = true) {kret : List E → Prop}
     (hall : ∀ s ∈ P, Stmt.Holds C rd σ s True kret) :
     1 + σ N ≠ 0 → C f (1 :: σ N :: rest.map σ) [] := by
@@ -98,7 +176,7 @@ theorem guardK_soundC {C : CallRel} {σ : Val} {P : List Stmt} {gc : V} {f : Str
   · exact absurd ha (by simp)
 
 /-- Trees agreeing on their `2^d` leaves have one root. -/
-theorem mRoot_congr : ∀ (d : ℕ) {g g' : ℕ → Digest}, (∀ i < 2 ^ d, g i = g' i) → mRoot d g = mRoot d g'
+theorem mRoot_congr : ∀ (d : ℕ) {g g' : ℕ → Digest256}, (∀ i < 2 ^ d, g i = g' i) → mRoot d g = mRoot d g'
   | 0, g, g', h => by simp only [mRoot]; exact h 0 (by norm_num)
   | d + 1, g, g', h => by
     simp only [mRoot]
@@ -110,7 +188,7 @@ theorem mRoot_congr : ∀ (d : ℕ) {g g' : ℕ → Digest}, (∀ i < 2 ^ d, g i
 
 /-- Blob `i`'s iteration of the blob loop, at the frame map `Vm`. -/
 def dvBlobV (σ : Val) (Vm : FrameMap) (i : ℕ) : Val :=
-  Vm name% «da_verify_loop0» [gen ^ i, σ (.n (val% «da_verify» "n_blob_g")), σ (.n (val% «da_verify» "weights")), σ (.n (val% «da_verify» "roots"))] []
+  Vm fn_idx% «da_verify_loop0» [gen ^ i, σ (.n (val% «da_verify» "n_blob_g")), σ (.n (val% «da_verify» "weights")), σ (.n (val% «da_verify» "roots"))] []
 
 /-- Cell `(i, h)`'s symbols: blob `i`'s cell check's. -/
 def dvSyms (σ : Val) (Vm : FrameMap) (i h : ℕ) : List E :=
@@ -137,9 +215,9 @@ variable {C : CallRel} {Vm : FrameMap}
 lies below `coreProgram.Rel`, on a memory image holding the count table at its argument, the
 returned words are the cells of a root and a challenge `z` that `dvWit σ Vm` opens. -/
 theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel rd))
-    (hm : MemOk rd) {σ : Val} {rets : List E} (hcw : CountWords rd (σ (.n (val% «da_verify» "byte_bits"))))
+    (hm : MemOk rd) {σ : Val} {rets : List E} (hcw : CountWords rd (σ (.n (val% «da_verify» "tabs"))))
     (hb : Stmt.HoldsList C rd σ (Fn.body fn% «da_verify») False (fun rs => rs = rets)) :
-    ∃ (root : Digest) (z : E), (dvWit σ Vm).Opens root z ∧ rets = digestCells root ++ [z] := by
+    ∃ (root : Digest256) (z : E), (dvWit σ Vm).Opens root z ∧ rets = digestCells root ++ [z] := by
   have hok := dv_ok
   unfold dvOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
@@ -168,10 +246,10 @@ theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProg
   simp only [List.map_cons, List.map_nil] at cw
   have hW : WeightsAt rd z (σ (.n (val% «da_verify» "weights"))) := weightsAt_of hvec (ws_sound cw)
   -- the blobs
-  have L1 : ∀ i < r, C "da_verify_blob" [σ (.n (val% «da_verify» "weights"))] [dvBlobV σ Vm i (.n (val% «da_verify_loop0» "b0")), dvBlobV σ Vm i (.n (val% «da_verify_loop0» "b1"))] ∧
+  have L1 : ∀ i < r, C fn_idx% «da_verify_blob» [σ (.n (val% «da_verify» "weights"))] [dvBlobV σ Vm i (.n (val% «da_verify_loop0» "b0")), dvBlobV σ Vm i (.n (val% «da_verify_loop0» "b1"))] ∧
       LoadHolds rd (σ (.n (val% «da_verify» "roots")) * (gen ^ i) ^ 2) 0 (dvBlobV σ Vm i (.n (val% «da_verify_loop0» "b0"))) ∧
       LoadHolds rd (σ (.n (val% «da_verify» "roots")) * (gen ^ i) ^ 2) 1 (dvBlobV σ Vm i (.n (val% «da_verify_loop0» "b1"))) :=
-    loop_soundC (C := C) (f := name% «da_verify_loop0») (ps := [σ (.n (val% «da_verify» "n_blob_g")), σ (.n (val% «da_verify» "weights")), σ (.n (val% «da_verify» "roots"))]) hr' h1
+    loop_soundC (C := C) (f := fn_idx% «da_verify_loop0») (ps := [σ (.n (val% «da_verify» "n_blob_g")), σ (.n (val% «da_verify» "weights")), σ (.n (val% «da_verify» "roots"))]) hr' h1
       (fun y hy => by
         obtain ⟨k1, k2⟩ := b_stepW hVm hy
         exact ⟨k1 _ _ _ rfl, k2⟩)
@@ -189,16 +267,16 @@ theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProg
   have hdot : ∀ i < r, ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
       dualAt z (128 * h + e) * (symsP i h).getD e 0 = 0 := by
     intro i hi
-    refine Eq.trans ?_ (blob i hi).2.1
+    refine Eq.trans ?_ (blob i hi).2.2.1
     refine Finset.sum_congr rfl fun h hh => ?_
     rw [hsP i h hi (Finset.mem_range.mp hh), dvSyms]
   have hblob : ∀ i < r, LoadHolds rd (σ (.n (val% «da_verify» "roots"))) (2 * i) (digestHalves (blobLeaf r symsP i)).1 ∧
       LoadHolds rd (σ (.n (val% «da_verify» "roots"))) (2 * i + 1) (digestHalves (blobLeaf r symsP i)).2 := by
     intro i hi
     obtain ⟨-, k0, k1⟩ := L1 i hi
-    have hroot := (blob i hi).2.2
-    have hc : mRoot 7 (fun h => keccak256 ((blobSyms Vm (σ (.n (val% «da_verify» "weights"))) (dvBlobV σ Vm i (.n (val% «da_verify_loop0» "b0")))
-        (dvBlobV σ Vm i (.n (val% «da_verify_loop0» "b1"))) h).flatMap E.toBytes)) = mRoot 7 (cellD symsP i) :=
+    have hroot := (blob i hi).2.2.2
+    have hc : mRoot 7 (fun h => keccak256 (Value.Keccak.cellsBytes (blobSyms Vm (σ (.n (val% «da_verify» "weights"))) (dvBlobV σ Vm i (.n (val% «da_verify_loop0» "b0")))
+        (dvBlobV σ Vm i (.n (val% «da_verify_loop0» "b1"))) h))) = mRoot 7 (cellD symsP i) :=
       mRoot_congr 7 fun h hh => by simp only [cellD, hsP i h hi (by norm_num at hh; omega)]; rfl
     rw [hc] at hroot
     rw [shift2] at k0 k1
@@ -237,7 +315,10 @@ theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProg
       daRoot_cells (by rw [maxRows_eq]; exact hr)]
   refine ⟨daRoot r (guest_const% DA_LOG_MAX_ROWS) symsP, z, ?_, ?_⟩
   · rw [dvWit, hrows]
-    exact opens_of hr1 (by rw [maxRows_eq]; exact hr) (by rw [maxRows_eq]; norm_num) hsL hdot
+    refine opens_of hr1 (by rw [maxRows_eq]; exact hr) (by rw [maxRows_eq]; norm_num) hsL
+      (fun i hi h hh => ?_) hdot
+    rw [hsP i h hi hh]
+    exact (blob i hi).2.1 h hh
   rw [← hret, copy_sound hcp26 hat, copy_sound hcp27 hat, copy_sound hcp28 hat]
   simp only [Prod.ext_iff] at hroot
   simp [digestCells, ← hroot.1, ← hroot.2, z]
