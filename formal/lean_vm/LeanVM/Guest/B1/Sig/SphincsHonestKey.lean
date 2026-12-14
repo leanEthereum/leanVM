@@ -282,7 +282,7 @@ theorem rootsPlaced : RootsPlaced pk m σ rd bb p := by
     have hat : chainEndAt ch = (42 + 20 * ch) % 16 := by simp [chainEndAt, h2]
     have hpl : placeAt ((42 + 20 * ch) % 16) = gridPlace ch := Fin.ext (by simp [placeAt, gridPlace]; omega)
     have hn : placedCells (gridPlace ch) = ((42 + 20 * ch) % 16 + 20 + 15) / 16 := by
-      simp [placedCells, gridPlace, keccakValueBytes]
+      simp only [placedCells, gridPlace, placedCellsAt, keccakValueBytes]
       omega
     rw [hce, hat, hpl]
     refine ⟨by simp, ?_, ?_⟩
