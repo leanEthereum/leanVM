@@ -31,15 +31,15 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 public section
 
-private theorem sl_piece {i : ℕ} (hi : i < 9) : slPiece i = true := by
+private theorem sl_piece {i : ℕ} (hi : i < 10) : slPiece i = true := by
   interval_cases i
   exacts [sl_piece_0, sl_piece_1, sl_piece_2, sl_piece_3, sl_piece_4, sl_piece_5, sl_piece_6,
-    sl_piece_7, sl_piece_8]
+    sl_piece_7, sl_piece_8, sl_piece_9]
 
 /-- The pieces, together. -/
 theorem sl_pieces : slMap.Pieces slKc spLayerRef.rets slK0 (cutAt slCuts Fn.«sp_layer».core.body)
     (cutAt slRefCuts spLayerRef.body) :=
-  Map.pieces_of 9 _ _ _ (length_cutAt _ _) (length_cutAt _ _)
+  Map.pieces_of 10 _ _ _ (length_cutAt _ _) (length_cutAt _ _)
     (fun _ hi => (slPiece_parts (sl_piece hi)).1)
     (show slMap.body slKc _ _ _ = true from (slPieceLast_parts sl_piece_last).1)
 
@@ -57,9 +57,9 @@ theorem sl_calls {C : CallRel} {rd : Reader} : Cmd.CallsOk C rd spLayerRef.body 
   rw [← flatten_cutAt slRefCuts spLayerRef.body]
   refine callsOk_flatten _ fun i hi => ?_
   rw [length_cutAt] at hi
-  by_cases h : i < 9
+  by_cases h : i < 10
   · exact (slPiece_parts (sl_piece h)).2
-  · obtain rfl : i = 9 := by have : slRefCuts.length = 9 := rfl; omega
+  · obtain rfl : i = 10 := by have : slRefCuts.length = 10 := rfl; omega
     exact (slPieceLast_parts sl_piece_last).2
 
 /-- **`sp_layer`'s core IR is its reference function**: the same relation, at any reader. -/
