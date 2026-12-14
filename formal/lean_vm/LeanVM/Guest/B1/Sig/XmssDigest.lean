@@ -78,7 +78,7 @@ then the last lane pair's zero lane. -/
 def digestPad : List UInt8 := 1 :: List.replicate 10 0 ++ [0x80] ++ List.replicate 8 0
 
 /-- `CLOSE`'s sixteen bytes. -/
-theorem cellBytes_close :
+theorem cellBytes_close_digest :
     cellBytes (word (2 ^ 63) 0) = List.replicate 7 0 ++ [0x80] ++ List.replicate 8 0 := by
   show K.toBytes (K.ofBits (2 ^ 63)) ++ K.toBytes (K.ofBits 0) = _
   rw [toBytes_ofBits (by norm_num), show (0 : ℕ) = 0 by rfl, toBytes_ofBits (by norm_num)]
@@ -170,7 +170,7 @@ theorem digestCells_xorRate {h : Hint} (ho : h.Ok) {d0 : E} {rn f a b b0 b1 b2 b
       cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * f), cellOf a b,
       cellOf (h.m 0) (h.m 1), cellOf (h.m 2) (h.m 3), cellOf (h.m 4) (tailNum b0 b1 b2 b3)] ++
       cellBytes (word (2 ^ 63) 0) by simp [cellsBytes_cons, List.append_assoc], e8,
-    cellBytes_cellOf ha hb, cellBytes_close, leBytes_tailNum h0 h1 h2 h3,
+    cellBytes_cellOf ha hb, cellBytes_close_digest, leBytes_tailNum h0 h1 h2 h3,
     bigEndian_idxOf h0 h1 h2, ← hframe]
   have hlen : (cellBytes d0 ++ leBytes rn 4 ++ h.pBytes ++ h.rootBytes ++
       (leBytes f 4 ++ leBytes a 8 ++ leBytes b 8) ++ h.msgBytes ++
