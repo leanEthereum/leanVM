@@ -588,7 +588,11 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
     let one: *const u8 = &0u8;
     let null: *const u8 = ptr::null();
     let root = [0u8; lean_pq::vrf::VALUE_LEN];
-    let record = lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN + lean_pq::xmss::SIGNATURE_LEN;
+    // A leanXMSS record: key, message, leaf index, signature.
+    let record = lean_pq::PUBLIC_KEY_LEN
+        + lean_pq::MESSAGE_LEN
+        + size_of::<lean_pq::xmss::LeafIndex>()
+        + lean_pq::xmss::SIGNATURE_LEN;
     unsafe {
         let mut key = ptr::null_mut();
         let mut aggregate = ptr::null_mut();
