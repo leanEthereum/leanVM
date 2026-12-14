@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.KeyStream
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # A key's stream and its rows, complete
@@ -184,6 +185,30 @@ theorem streamHash_complete_honest (hB : 1 < B) (hl8 : 8 ≤ last) (hlt : last <
       intro c hc
       rw [hF.outOdd k (by omega)]
       exact hsta k (by omega) c
+
+/-- **The stream's cells have zero top limbs** when the cells it is made of do. -/
+theorem streamCells_limb2 (hc0 : (c0.eval ρ).limb 2 = 0) (ht : (t.eval ρ).limb 2 = 0)
+    (hgrid : ∀ k, ((grid k).eval ρ).limb 2 = 0) (i : ℕ) :
+    ((streamCells ρ c0 t kp vals grid last B).getD i 0).limb 2 = 0 := by
+  by_cases h9 : i < 9
+  · unfold streamCells
+    rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by simp [valBlock]; omega),
+      ← List.getD_eq_getElem?_getD]
+    interval_cases i <;> first | assumption | rfl | exact hgrid _
+  · by_cases hk : i ≤ 17 * (B - 1) / 2 + 8
+    · rw [streamCells_getD ρ c0 t kp vals grid last B (by omega) hk]
+      have hg : (if i ≤ last then (grid (i - gridStart)).eval ρ else 0).limb 2 = 0 := by
+        split_ifs
+        · exact hgrid _
+        · exact limb_zero 2
+      rw [limb_add, hg, zero_add]
+      split_ifs
+      · rfl
+      · exact limb_zero 2
+    · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none]
+      · exact limb_zero 2
+      · simp [streamCells, valBlock, streamTail]
+        omega
 
 end Cmds
 
