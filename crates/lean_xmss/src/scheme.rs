@@ -102,11 +102,9 @@ impl core::fmt::Debug for LeanXmssExpandedSecretKey {
 }
 
 /// computes the expanded secret key (for fast signing), and the public key, from a given secret key:
-/// the specification's key, over the whole tree. Hashes all `2^32` one-time keys, which is slow: keep
-/// its cache ([`LeanXmssExpandedSecretKey::cache_to_bytes`]).
-///
-/// It runs on one thread and can be neither interrupted nor resumed. Building the cache in parts,
-/// on several threads and with checkpoints, is a coming addition to this API.
+/// the specification's key, over the whole tree. Hashes all `2^32` one-time keys on one thread, which
+/// is slow and can be neither interrupted nor resumed: keep its cache
+/// ([`LeanXmssExpandedSecretKey::cache_to_bytes`]).
 #[cfg(feature = "std")]
 pub fn key_gen(key_seed: &SecretKey) -> (LeanXmssExpandedSecretKey, LeanXmssPublicKey) {
     let sk = LeanXmssExpandedSecretKey::pruned(key_seed, 0..=LeafIndex::MAX).expect("every leaf index");
@@ -236,14 +234,22 @@ mod tests {
     /// The known answer's leaf index.
     const KNOWN_LEAF_INDEX: LeafIndex = 0xA5C3_7E19;
 
-    /// The known answer: the seed `S[i] = 37 i + 11`, the message `m[i] = 7 i + 3`, then the fixture, the public
-    /// key of the specification's key of that seed and its signature of that message at [`KNOWN_LEAF_INDEX`].
+    /// The known answer's seed, `S[i] = 37 i + 11`, and message, `m[i] = 7 i + 3`.
+    fn known_seed_and_message() -> (SecretKey, Message) {
+        (
+            core::array::from_fn(|i| (37 * i + 11) as u8),
+            core::array::from_fn(|i| (7 * i + 3) as u8),
+        )
+    }
+
+    /// The known answer: its seed and message, then the fixture, the public key of the specification's key of that
+    /// seed and its signature of that message at [`KNOWN_LEAF_INDEX`].
     fn known_answer() -> (SecretKey, Message, LeanXmssPublicKey, LeanXmssSignature) {
         let mut lines = include_str!("../tests/lean_xmss/known_answer.hex").lines().map(unhex);
         let pk = LeanXmssPublicKey::from_bytes(&lines.next().unwrap().try_into().unwrap());
         let signature = LeanXmssSignature::from_bytes(KNOWN_LEAF_INDEX, &lines.next().unwrap().try_into().unwrap());
-        let seed = core::array::from_fn(|i| (37 * i + 11) as u8);
-        (seed, core::array::from_fn(|i| (7 * i + 3) as u8), pk, signature)
+        let (seed, message) = known_seed_and_message();
+        (seed, message, pk, signature)
     }
 
     /// The digits of the signature's digest, codeword or not, and the root it folds to under them: `verify`
@@ -258,34 +264,6 @@ mod tests {
         let x = digits(&message_digest(&signature.randomizer, pp, root, e, message));
         let leaf = wots_pk(pp, e, &chain_ends(pp, e, &x, &signature.chain_values));
         (x, tree_fold(pp, e, leaf, &signature.path))
-    }
-
-    /// The target-sum check alone rejects a signature: every chain opened at its digit, under the key's path, of a
-    /// digest whose digits sum to one less or one more than the target. One built the same way at the target verifies.
-    #[test]
-    fn verify_rejects_a_digit_sum_off_by_one() {
-        let (seed, message, e) = ([3; SECRET_KEY_LEN], [9; MESSAGE_LEN], 5);
-        let sk = LeanXmssExpandedSecretKey::pruned(&seed, 5..=6).unwrap();
-        let pk = sk.public_key;
-        let pp = &pk.public_param;
-        let signed = sign(&sk, &message, e);
-        for target in [TARGET_SUM - 1, TARGET_SUM, TARGET_SUM + 1] {
-            let (randomizer, x) = randomizer_of_sum(pp, &pk.merkle_root, e, &message, target);
-            let signature = LeanXmssSignature {
-                randomizer,
-                chain_values: wots_open(pp, &seed, e, &x),
-                ..signed.clone()
-            };
-            assert_eq!(
-                root_of_any_sum(pp, &pk.merkle_root, &message, &signature),
-                (x, pk.merkle_root)
-            );
-            assert_eq!(
-                verify(&pk, &message, &signature),
-                target == TARGET_SUM,
-                "digit sum {target}"
-            );
-        }
     }
 
     /// The digest binds the leaf index: a signature moved to the key's other leaf index, with the same randomizer and
@@ -353,10 +331,10 @@ mod tests {
     }
 
     /// `verify` rejects every case of `known_answer_rejects.hex`, each line a name, a leaf index in decimal, then a
-    /// public key, a message and a signature in hex. A case is the known answer with one byte changed, in each part of
-    /// the signature, in the public key's root and public parameter, and in the message, or at the next leaf index. The two `digit_sum` cases are the known answer's
-    /// key and path with every chain opened at the digit of a digest whose digits sum to one less or one more than
-    /// the target, so the target-sum check alone rejects them.
+    /// public key, a message and a signature in hex. A case is the known answer at the next leaf index, or with one
+    /// byte changed: in each part of the signature, in the public key's root and public parameter, and in the
+    /// message. The two `digit_sum` cases are the known answer's key and path with every chain opened at the digit of
+    /// a digest whose digits sum to one less or one more than the target, so the target-sum check alone rejects them.
     ///
     /// The file was generated from the known answer by this crate's code ([`write_known_answers`]).
     #[test]
@@ -395,13 +373,12 @@ mod tests {
 
     /// Writes the known-answer files: the specification's key of the known answer's seed, over a made-up level of
     /// its tree at [`CACHED_LEVEL`] (node `j` holding `j`, but for the node above the known answer's leaf index,
-    /// the seed's), its signature at `0xA5C37E19`, and the reject cases. Run once with `--ignored`.
+    /// the seed's), its signature at [`KNOWN_LEAF_INDEX`], and the reject cases. Run once with `--ignored`.
     #[test]
     #[ignore]
     fn write_known_answers() {
         use std::fmt::Write;
-        let seed: SecretKey = core::array::from_fn(|i| (37 * i + 11) as u8);
-        let message: Message = core::array::from_fn(|i| (7 * i + 3) as u8);
+        let (seed, message) = known_seed_and_message();
         let e = KNOWN_LEAF_INDEX;
         let (pp, sk_prf) = key_values(&seed, &(0..=LeafIndex::MAX));
         let mut level = made_up_level();
