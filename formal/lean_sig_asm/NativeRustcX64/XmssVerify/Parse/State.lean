@@ -1,0 +1,44 @@
+module
+
+public import NativeRustcX64.XmssVerify.Blocks
+
+/-!
+# The parse's symbolic states (x86-64)
+
+Regions 0 to 3 are the frame's (`Run.frameRegs`); the parse adds the read-only input buffers:
+region 4 the 36-byte public key, region 5 the 1894-byte raw signature.
+
+- `entryS`: at `b0`, RSP the frame's end (`5192`), RDI the key, RDX the signature.
+- `sigS k`: the frame, RSP its base, with the input buffers, the registers `k` known (`b2`).
+- `turnS`: a turn of the chain values' copy loop (`b1`): region 0 the 72 bytes of the signature
+  at RDX, region 1 the frame's 72 bytes at `1876 + RSP + RCX`.
+-/
+
+namespace NativeRustcX64.XmssVerifyProof.Parse
+
+open NativeRustcX64.Sym
+
+@[expose] public section
+
+/-- At `b0` (the entry): RSP the frame's end, RDI the key (region 4), RDX the signature
+(region 5). Regions 2 to 5 are read-only. -/
+def entryS : SState :=
+  ((initRo [2, 3, 4, 5] [frameRegion, 16, 8, 8, 36, 1894]
+    [(.rsp, .ptr 0 5192), (.rdi, .ptr 4 0), (.rdx, .ptr 5 0)] [] []
+    (Run.frameAliases ++ [(.gotSlot "memcpy", 2, 0), (.gotSlot "memset", 3, 0)])).withKnownBytes
+      2 0 8 (.label "memcpy")).withKnownBytes 3 0 8 (.label "memset")
+
+/-- The frame with the input buffers, RSP the base, the registers `k` known. -/
+def sigS (k : List (Reg64 × Sym)) : SState :=
+  ((initRo [2, 3, 4, 5] [frameRegion, 16, 8, 8, 36, 1894] ((.rsp, .ptr 0 0) :: k) [] []
+    (Run.frameAliases ++ [(.gotSlot "memcpy", 2, 0), (.gotSlot "memset", 3, 0)])).withKnownBytes
+      2 0 8 (.label "memcpy")).withKnownBytes 3 0 8 (.label "memset")
+
+/-- A turn of `b1`: 72 bytes from RDX (region 0) to `1876 + RSP + RCX` (region 1). -/
+def turnS : SState :=
+  init [72, 72] [(.rdx, .ptr 0 0)] [] []
+    [(.bin .add .W64 (.reg .rsp) (.reg .rcx), 1, -1876)]
+
+end
+
+end NativeRustcX64.XmssVerifyProof.Parse

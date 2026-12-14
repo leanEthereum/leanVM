@@ -51,6 +51,9 @@ proc main() =
     xmssSignature = xmssKey.sign(message, 7).expect("signature")
   doAssert xmssVerify(xmssPublicKey, message, 7, xmssSignature)
   doAssert not xmssVerify(xmssPublicKey, message, 8, xmssSignature)
+  var otherMessage = message
+  otherMessage[0] = 0x43
+  doAssert not xmssVerify(xmssPublicKey, otherMessage, 7, xmssSignature)
 
   let
     sphincsKey = SphincsSecretKey.generate().expect("key")
