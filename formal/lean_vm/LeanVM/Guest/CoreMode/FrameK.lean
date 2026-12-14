@@ -29,7 +29,7 @@ namespace LeanVM.Guest.CoreMode.FK
 open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.CoreMode
 open LeanVM.Guest.Check (getF setF)
 open LeanVM.Prover.Exec (Hint)
-open LeanVM.Semantics (DerefMode)
+open LeanVM.Semantics (DerefMode placedCells keccakValueBytes)
 
 @[expose] public section
 
@@ -394,8 +394,9 @@ noncomputable def nzrK (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC)
 noncomputable def freshK (Fn : FFun) (A : FSt) (ins : OffsetInstruction) : Bool :=
   OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true)
     (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true) fun _ _ _ _ _ _ _ out _ _ f ↦
-      Option.casesOn (motive := fun _ ↦ Bool) f.place true fun _ ↦
-        (bhas A.w out ||! bhas Fn.fresh out) &&! (bhas A.w (Nat.succ out) ||! bhas Fn.fresh (Nat.succ out))
+      Option.casesOn (motive := fun _ ↦ Bool) f.place true fun c ↦
+        (bhas A.w out ||! bhas Fn.fresh out) &&! (bhas A.w (Nat.succ out) ||! bhas Fn.fresh (Nat.succ out)) &&!
+          (Nat.blt (placedCells c) 3 ||! (bhas A.w (Nat.add out 2) ||! bhas Fn.fresh (Nat.add out 2)))
 
 /-- A placed `KECCAK`'s fresh cells (`freshK`), the hints `hs` at offset `i`, then the rest. -/
 noncomputable def offK (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction)
