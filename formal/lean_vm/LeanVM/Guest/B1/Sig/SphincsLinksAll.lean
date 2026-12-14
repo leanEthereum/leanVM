@@ -97,7 +97,7 @@ theorem segsC_bwd {ρ : X → E} {Kf : ℕ → ℕ} {rest : List Stmt} {next : P
 private theorem sph_piece {i : ℕ} (hi : i < sphN) : sphPiece i = true := by
   interval_cases i
   exacts [sph_piece_0, sph_piece_1, sph_piece_2, sph_piece_3, sph_piece_4, sph_piece_5, sph_piece_6,
-    sph_piece_7, sph_piece_8, sph_piece_9, sph_piece_10]
+    sph_piece_7, sph_piece_8, sph_piece_9, sph_piece_10, sph_piece_11, sph_piece_12, sph_piece_13]
 
 /-- The pieces, together. -/
 theorem sph_segs :
@@ -131,7 +131,7 @@ theorem sphincs_fwd {σ : Val} {rest : List Stmt} {next : Prop} {kret : List E �
 
 /-- `sphincsRef` around its layers' calls. -/
 private theorem sph_ref_split : sphincsRef = (spPrologue ++ unroll 0 spTrees spForsTree ++ spForsKey) ++
-    ([spLayerCall 0, .match_ (sv (.win 0)) ((List.range 256).map (spLowArm 0)), spLayerCall 1,
+    ([spLayerCall 0, .match_ (sv (.win 0)) ((List.range 32).map (spLowArm 0)), spLayerCall 1,
       .match_ (sv (.win 1)) ((List.range 32).map (spLowArm 1)), spLayerCall 2] ++
     (unroll 0 3 (fun w => [Cmd.match_ (sv (.win (w + 2)))
       ((List.range (spTopArms w)).map (spTopArm w))]) ++ spDigest)) := by
@@ -207,7 +207,7 @@ theorem sphincs_callsOk (hC : ∀ args rets, C fn_idx% «sp_layer» args rets �
   have h2 : Cmd.noCalls (unroll 0 3 (fun w => [Cmd.match_ (sv (.win (w + 2)))
       ((List.range (spTopArms w)).map (spTopArm w))]) ++ spDigest) = true := by
     decide +kernel
-  have a0 : Cmd.noCallsArms ((List.range 256).map (spLowArm 0)) = true := by decide +kernel
+  have a0 : Cmd.noCallsArms ((List.range 32).map (spLowArm 0)) = true := by decide +kernel
   have a1 : Cmd.noCallsArms ((List.range 32).map (spLowArm 1)) = true := by decide +kernel
   rw [sph_ref_split]
   refine (Cmd.callsOk_append _ _).mpr ⟨Cmd.callsOk_of_noCalls _ h1,

@@ -285,9 +285,12 @@ edges[2l + 3])`. -/
 def spLayerArgs (l : ℕ) : List (Tm SphName) :=
   [spC0, spTc l, spKp l, sv (.signed l 0), sv (.signed l 1), sv .bb, sv (.edge (2 * l + 2)), sv (.edge (2 * l + 3))]
 
+/-- Layer `l`'s call's return names, its key's slot `leaf l`. -/
+def spLayerRetNames (l : ℕ) : List SphName := [.leaf l 0, .leaf l 1]
+
 /-- Layer `l`'s call, its returns the slot `leaf l`. -/
 def spLayerCall (l : ℕ) : Cmd SphName :=
-  .call fn_idx% «sp_layer» spLayerR (spLayerArgs l) [sv (.leaf l 0), sv (.leaf l 1)]
+  .call fn_idx% «sp_layer» spLayerR (spLayerArgs l) ((spLayerRetNames l).map .v)
 
 /-- Layer `l`'s path slot `k`: the call's leaf at `0`, `1`, else its fresh slot. -/
 def spCur (l k : ℕ) : Tm SphName := if k < 2 then sv (.leaf l k) else sv (.cur l k)
@@ -357,6 +360,13 @@ def spLayers : List (Cmd SphName) :=
 /-- The window table's word at the digest's hinted byte `junk[j]` (`byte_value`). -/
 def spJunkByte (j : ℕ) : Cmd SphName := .load (sv (.tmp j)) (.mul (sv .bb) (sv (.junk j))) 0
 
+/-- **The prologue**: the hinted words in `K` and range checked, the claim stored, `H_msg`, the
+windows' range checks. -/
+def spPrologue : List (Cmd SphName) :=
+  spInK ++ spRangeRows ++ spJunkRanges ++ spStores ++ [spDigCmd] ++ spWinRanges ++
+    unroll 0 (2 * spTrees) (fun i =>
+      [.range (sv (.fw i)) (sv (.rcf i 0)) (sv (.rcf i 1)) (sv (.rcf i 2)) (.const bound32W)])
+
 /-- **The digest's cells**: the accumulators, and the bits no window reads, hinted. -/
 def spDigest : List (Cmd SphName) :=
   [.eq (sv (.d 0)) (sv (.acc 0 25)),
@@ -368,10 +378,7 @@ def spDigest : List (Cmd SphName) :=
 
 /-- **`verify_lean_sphincs(signer, tabs)`'s commands.** -/
 def sphincsRef : List (Cmd SphName) :=
-  spInK ++ spRangeRows ++ spJunkRanges ++ spStores ++ [spDigCmd] ++ spWinRanges ++
-    unroll 0 (2 * spTrees) (fun i =>
-      [.range (sv (.fw i)) (sv (.rcf i 0)) (sv (.rcf i 1)) (sv (.rcf i 2)) (.const bound32W)]) ++
-    unroll 0 spTrees spForsTree ++ spForsKey ++ spLayers ++ spDigest
+  spPrologue ++ unroll 0 spTrees spForsTree ++ spForsKey ++ spLayers ++ spDigest
 
 end
 end LeanVM.Guest.B1.Sig
