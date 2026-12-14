@@ -382,6 +382,32 @@ theorem shEdgeE_form {j : ℕ} (hj : j < 8) : ∃ e < 2 ^ 64, shEdgeE pk m σ j 
     show Prover.lowBytesWord (edgeHi (shEnds pk m σ 2).flatten) = _
     rw [lowBytesWord_eq, edgeHi, List.take_take, min_self]
 
+/-! ### What reaching a key says -/
+
+/-- **A WOTS+C signature that reaches a key**: the key is a hash's `20` bytes, and the digits sum to
+the target. -/
+theorem shWots_some {l : ℕ} {M pk' : List UInt8} (h : shWots pk m σ l M = some pk') :
+    pk'.length = 20 ∧ (Id.run (Sphincs.digits (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l)
+      (shLeafL pk m σ l) M ((shPart σ l).take 4))).sum = Sphincs.targetSum := by
+  unfold shWots Sphincs.wotsPublicKeyFromSignature at h
+  simp only [Id.run_bind] at h
+  by_cases hs : (Id.run (Sphincs.digits (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l)
+      (shLeafL pk m σ l) M ((((shPart σ l).take (4 + Sphincs.chainCount * Sphincs.valueBytes))).take 4))).sum =
+      Sphincs.targetSum
+  · have e : ((shPart σ l).take (4 + Sphincs.chainCount * Sphincs.valueBytes)).take 4 = (shPart σ l).take 4 := by
+      rw [List.take_take]; rfl
+    have hs' := hs
+    rw [e] at hs'
+    refine ⟨?_, hs'⟩
+    simp only [hs, ne_eq, not_true_eq_false, ↓reduceIte, Id.run_bind] at h
+    simp only [Id.run_map, Option.some.injEq] at h
+    rw [← h]
+    exact length_tweakableHash _ _ _
+  · simp [hs] at h
+
+theorem length_shKey_of {l : ℕ} (h : shWots pk m σ l (shSigned pk m σ l) = some (shKey pk m σ l)) :
+    (shKey pk m σ l).length = 20 := (shWots_some h).1
+
 end Parts
 
 end
