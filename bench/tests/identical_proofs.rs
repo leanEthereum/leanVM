@@ -6,7 +6,7 @@
 //! pre-check misses; every compiler test program, or the same refusal; a hand-assembled `DEREF` past the cells its run
 //! used; and the same proof or the same fault of hand-assembled `KECCAK` rows, every valid flag word's among them.
 //! Given two or more workers, experimental runs the loop over each of these two nodes' children's proofs as parallel
-//! segments that all merge once it learned their shapes in the node's first run, which runs it as segments too.
+//! segments that all merge once it learned their shapes in the node's first run.
 //! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
 //! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 
@@ -28,9 +28,9 @@ struct Proofs {
     proofs: [Vec<u8>; 6],
     /// Why it refuses a forged signature.
     refusal: Option<AggregateError>,
-    /// The segments dispatched and merged in the node's first and second runs, its children of three shapes, and in the
-    /// second run of the node over leaves that pop alike.
-    segments: [(usize, usize); 3],
+    /// The segments dispatched and merged in the node's second run, its children of three shapes, and in the second run
+    /// of the node over leaves that pop alike.
+    segments: [(usize, usize); 2],
 }
 
 /// What `P` gives, the segments counted by `segments`.
@@ -57,7 +57,7 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> Proofs {
         let after = segments();
         (out, (after.0 - before.0, after.1 - before.1))
     };
-    let (node, first) = ran(&|| aggregate(&children, vec![], vec![], None, 4).unwrap());
+    let node = aggregate(&children, vec![], vec![], None, 4).unwrap();
     let (again, second) = ran(&|| aggregate(&children, vec![], vec![], None, 4).unwrap());
     assert!(
         again.1.to_bytes() == node.1.to_bytes(),
@@ -86,7 +86,7 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> Proofs {
     Proofs {
         proofs: [left, right, mixed, node, top, segmented].map(|(_, proof)| proof.to_bytes()),
         refusal,
-        segments: [first, second, alike_segments],
+        segments: [second, alike_segments],
     }
 }
 
@@ -106,9 +106,8 @@ fn stable_and_experimental_proofs_are_identical() {
         } = __with_tier(tier, || proofs::<ExperimentalProver>(|| __segments().0));
         let workers = __segments().1;
         if workers > 1 {
-            let [first, second, alike] = segments;
-            // Their first runs learned each shape as they ran them, as segments. Their second runs every child at once.
-            assert!(first.1 > 0, "{tier:?}: the node's first run merges no segment");
+            let [second, alike] = segments;
+            // Their first runs learned each shape. Their second runs every child at once.
             for (what, run) in [("the node", second), ("the node over leaves that pop alike", alike)] {
                 assert_eq!(
                     run,

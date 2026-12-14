@@ -6,11 +6,9 @@
 //! 0's, each times a ratio per iteration, or constant. An iteration's start is then exact once the ones before it are
 //! known: its frame a stride past the last, its heap and stream cursors past what each one before used. What an
 //! iteration uses is its class's: its pops and its shape by the witness's split (`isa::Split`), when the split is the
-//! loop's, or else the one class every iteration is in. Each segment measures what each of its iterations uses, which
-//! the run keeps for every later run of the program ([`run`]). Every class known, the run dispatches the iterations
-//! left as one segment per pool thread, of about as many steps each. Else a dispatch runs an iteration a segment, as
-//! many as there are threads: from the first left up to the first of a class not known yet, whose segment merges where
-//! it ends, then the first of each other such class, from a guessed start, which only measures it.
+//! loop's, or else the one class every iteration is in. The first iteration of a class not known yet runs alone, which
+//! measures what its class uses, kept for every later run of the program ([`run`]). The iterations from there up to the
+//! next of a class not known yet run as one segment per pool thread, of about as many steps each.
 //!
 //! A segment owns its iterations' frames and heap at or above [`LOW`], the first segment also those below it that
 //! nothing touched before the dispatch ([`Low`]), and writes them in place. It reaches every other cell through its
@@ -25,10 +23,9 @@
 //!
 //! A segment that gave up, or that did not end where the next one starts, ends the merge before it changes memory: the
 //! segments before it are kept, its own cells and those of the segments after it, fresh at the dispatch, are cleared,
-//! and the run dispatches again from its first iteration. If it learned nothing, that iteration runs alone when it is
-//! the first of a class not known yet, and else the rest of the loop serially. A merge check that fails once memory has
-//! changed (a store or a link that conflicts with another segment's), or own cells that were not fresh, send the whole
-//! run back to a serial rerun, which reports any error as the serial run does.
+//! and the rest of the loop runs serially. The last segment merges where it ends. A merge check that fails once memory
+//! has changed (a store or a link that conflicts with another segment's), or own cells that were not fresh, send the
+//! whole run back to a serial rerun, which reports any error as the serial run does.
 
 use std::ops::Range;
 #[cfg(not(test))]
@@ -134,7 +131,7 @@ impl Known {
 type Learned = Vec<(([u8; 32], u32), Known)>;
 
 /// What runs learned of each loop, by its program's Fiat-Shamir IV and its entry: an iteration of a class uses as much
-/// in every run, so only the first run of a program runs its iteration 0 alone and guesses what a class uses.
+/// in every run, so only the first run of a program to meet a class runs an iteration of it alone.
 #[cfg(not(test))]
 static KNOWN: Mutex<Learned> = Mutex::new(Vec::new());
 
@@ -158,7 +155,7 @@ pub(super) fn forget() {
 }
 
 /// Iterations of the loop at `pc`, each one's start from the run's state at iteration `first`, the frames' stride and
-/// what each iteration before it uses, or for a class not known yet a guess of it.
+/// what each iteration before it uses.
 struct Schedule<'k> {
     pc: u32,
     /// Its iterations.
@@ -174,7 +171,7 @@ struct Schedule<'k> {
     /// The cells a later iteration's frame starts with ([`Known::frame`]).
     frame: &'k [(u32, Cell, Option<F64>)],
     first: usize,
-    /// The starts of iterations `first..`, each past a guess of what a class not known yet uses.
+    /// The starts of iterations `first..`.
     starts: Vec<Start>,
 }
 
@@ -387,66 +384,17 @@ pub(super) fn run(
         let mut guessed = !bound && k == 1;
         // Whether every iteration ran as what the run knows of the loop says.
         let mut alike = true;
-        // Whether the last dispatch neither merged nor taught the run anything, its next iteration then run alone.
-        let mut stuck = false;
         while alike && k < n {
-            // The first iteration of each class not known yet.
-            let mut unknown: Vec<usize> = Vec::new();
-            for i in k..n {
-                if known.use_of(class(i)).is_none() && unknown.iter().all(|&j| class(j) != class(i)) {
-                    unknown.push(i);
-                }
-            }
-            // What each iteration left uses: its class's, or for a class not known yet four times the largest heap
-            // known, a margin so that its segment reaches no other's while it measures it.
-            let most = known
-                .uses
-                .iter()
-                .fold((0, 0), |(h, s), (_, u)| (u.heap.max(h), u.steps.max(s)));
-            let uses: Vec<Use> = (k..n)
-                .map(|i| match known.use_of(class(i)) {
-                    Some(u) => u.clone(),
-                    None => Use {
-                        heap: most.0.saturating_mul(4),
-                        cursors: class(i).pops.clone(),
-                        steps: most.1,
-                    },
-                })
-                .collect();
-            let steps = |uses: &[Use]| uses.iter().map(|u| u.steps).sum::<usize>();
-            // Every class known, the iterations left run as segments of about as many steps each. Else one iteration a
-            // segment, as many as there are threads: those from `k` up to the first of a class not known yet, whose
-            // segment merges where it ends, then the first of each other, from a guessed start, which only measures it.
-            let threads = parallel::num_threads();
-            let (ranges, last) = match unknown.split_first() {
-                None => {
-                    let segments = (n - k).min(steps(&uses) / MIN_STEPS).clamp(1, threads);
-                    (balance(k, &uses, segments), segments - 1)
-                }
-                Some((&first, others)) => {
-                    let before = (first + 1 - k).min(threads);
-                    let ranges = (k..k + before).chain(others.iter().copied()).take(threads);
-                    (ranges.map(|i| i..i + 1).collect(), before - 1)
-                }
-            };
-            let dispatched: usize = ranges.iter().map(|r| steps(&uses[r.start - k..r.end - k])).sum();
-            // Each iteration's start, an iteration no segment runs taking no heap, and where the last one dispatched
-            // ends.
+            // The iterations from `k` up to the first of a class not known yet, and what each uses.
+            let uses: Vec<Use> = (k..n).map_while(|i| known.use_of(class(i)).cloned()).collect();
+            let end = k + uses.len();
+            let steps: usize = uses.iter().map(|u| u.steps).sum();
+            let segments = uses.len().min(steps / MIN_STEPS).min(parallel::num_threads());
             let mut starts = vec![start_of(run)];
-            for (i, u) in (k..).zip(&uses) {
-                let heap = if ranges.iter().any(|r| r.contains(&i)) {
-                    u.heap
-                } else {
-                    0
-                };
-                starts.push(
-                    starts
-                        .last()
-                        .expect("a start")
-                        .after(&Use { heap, ..u.clone() }, l.frame),
-                );
+            for u in &uses {
+                starts.push(starts.last().expect("a start").after(u, l.frame));
             }
-            let reach = u64::from(starts[ranges.last().expect("a segment").end - k].next_free);
+            let reach = u64::from(starts[uses.len()].next_free);
             // A heap a guess would more than double, iteration 1 confirms first: the table grown to it is work the
             // serial run may never do.
             let guess = guessed && reach > 2 * m.used as u64;
@@ -459,8 +407,8 @@ pub(super) fn run(
             });
             // Nothing touched the heap past the first segment's start: the segments' heap is fresh.
             let fresh = m.used <= run.next_free as usize;
-            let worth = ranges.len() >= 2 && dispatched >= MIN_DISPATCH;
-            if worth && !stuck && !guess && clean && fresh && reach < u64::from(MAX_CELLS) {
+            if segments >= 2 && steps >= MIN_DISPATCH && !guess && clean && fresh && reach < u64::from(MAX_CELLS) {
+                let ranges = balance(k, &uses, segments);
                 let sched = Schedule {
                     pc,
                     n,
@@ -474,40 +422,29 @@ pub(super) fn run(
                 };
                 m.reserve(reach as usize);
                 m.g.grow_to(reach as usize);
-                let Some((merged, measured)) = dispatch(plan, m, run, step, &sched, &ranges, last) else {
+                let Some(merged) = dispatch(plan, m, run, step, &sched, &ranges) else {
                     return Ok(false);
                 };
-                // What the segments measured, merged or not: a class learned is a start known in the next dispatch.
-                let mut learned = false;
-                for (i, u) in measured {
-                    learned |= known.use_of(class(i)).is_none();
-                    alike &= known.learn(class(i), u);
-                }
-                // A merge that ended early without teaching the run a class shows that what it knew was wrong, unless
-                // it ended at the first of a class not known yet, which used more heap than guessed and then runs
-                // alone.
-                stuck = merged <= last && !learned && unknown.first() == Some(&ranges[merged].start);
-                alike &= merged > last || learned || stuck;
-                k = if merged > last {
-                    ranges[last].end
-                } else {
-                    ranges[merged].start
-                };
-            } else if !guess && clean && unknown.is_empty() {
-                // Too short to dispatch, or a heap no segment can own: the rest serially.
-                if !walk(plan, m, run, step, stop(pc, n, exit, 0, n))? {
+                // A merge that ended early, or a last segment that did not end where the next iteration starts, shows
+                // that what the run knew of the loop was wrong.
+                alike = merged == segments && (end == n || start_of(run) == sched.start(end));
+                k = end;
+            } else if end > k && !guess && clean {
+                // Too short to dispatch, or a heap no segment can own: up to the first of a class not known yet
+                // serially.
+                if !walk(plan, m, run, step, stop(pc, n, exit, starts[uses.len()].fp, end))? {
                     break 'loops;
                 }
-                k = n;
+                k = end;
             } else {
-                // Iteration `k` alone: the one confirming a guess, the first of a class not known yet, or one whose
-                // frame a link reaches.
+                // Iteration `k` alone: the first of a class not known yet, which measures it, the one confirming a
+                // guess, or one whose frame a link reaches.
                 let (at, steps0) = (start_of(run), run.steps);
                 if !walk(plan, m, run, step, stop(pc, n, exit, at.fp + l.frame, k + 1))? {
                     break 'loops;
                 }
                 let confirmed = used(&at, &start_of(run), run.steps - steps0).is_some_and(|u| known.learn(class(k), u));
-                (guessed, alike, stuck) = (guessed && !confirmed, alike && confirmed, false);
+                (guessed, alike) = (guessed && !confirmed, confirmed);
                 k += 1;
             }
         }
@@ -548,19 +485,16 @@ fn cell_ptr(pages: &[SendPtr<Cell>], c: u32) -> Option<*mut Cell> {
     pages.get(c >> PAGE_LOG).map(|p| p.0.wrapping_add(c & (PAGE - 1)))
 }
 
-/// A segment's run and machine, the lanes of its `KECCAK` steps, and what each iteration it finished used, by its
-/// index.
+/// A segment's run and machine, and the lanes of its `KECCAK` steps.
 struct Out<'a, 'w> {
     run: Run<'w>,
     seg: Segment<'a>,
     lanes: Vec<Lanes>,
-    uses: Vec<(usize, Use)>,
 }
 
 /// Run the iterations of each of `ranges`, in order, as a segment from `run`, which is at the first's start, and merge
-/// them in order up to the first that gave up or did not end where the next starts, and at most up to `last`, which
-/// merges where it ends: the run is then at the next one's start. How many merged and what each iteration a segment
-/// finished used, or `None` if the run has to start over serially.
+/// them in order up to the first that gave up or did not end where the next starts: the run is then at the next one's
+/// start. How many merged, or `None` if the run has to start over serially.
 fn dispatch(
     plan: &Plan<'_>,
     m: &mut Mem<'_>,
@@ -568,8 +502,7 @@ fn dispatch(
     step: &mut dyn Steps,
     sched: &Schedule<'_>,
     ranges: &[Range<usize>],
-    last: usize,
-) -> Option<(usize, Vec<(usize, Use)>)> {
+) -> Option<usize> {
     let segments = ranges.len();
     // The first segment's first frame, which its caller or the serial run wrote: what a segment that does not merge
     // leaves of it.
@@ -646,32 +579,19 @@ fn dispatch(
                 })
                 .collect();
             let mut r = Run::new(sched.pc, start.fp, start.next_free, streams, run.bytecode_count.len());
-            let (mut lanes, mut uses) = (Vec::new(), Vec::new());
-            // An iteration at a time, each measured, whether or not the segment started where the serial run would.
-            for i in a..b {
-                let (at, steps) = (start_of(&r), r.steps);
-                let fp = start.fp + (i + 1 - a) as u32 * sched.stride;
-                let to = stop(sched.pc, sched.n, sched.exit, fp, i + 1);
-                if !matches!(
-                    walk(plan, &mut seg, &mut r, &mut |l: &Lanes| lanes.push(*l), to),
-                    Ok(true)
-                ) {
-                    seg.abandoned = true;
-                    break;
-                }
-                uses.extend(used(&at, &start_of(&r), r.steps - steps).map(|u| (i, u)));
+            let mut lanes = Vec::new();
+            let to = stop(sched.pc, sched.n, sched.exit, sched.start(b).fp, b);
+            if !matches!(
+                walk(plan, &mut seg, &mut r, &mut |l: &Lanes| lanes.push(*l), to),
+                Ok(true)
+            ) {
+                seg.abandoned = true;
             }
-            Ok(Out {
-                run: r,
-                seg,
-                lanes,
-                uses,
-            })
+            Ok(Out { run: r, seg, lanes })
         })
     });
     let merged = crate::stage!("Merge segments", || {
         let mut outs: Vec<Out> = outs.into_iter().collect::<Result<_, _>>().ok()?;
-        let measured = outs.iter_mut().flat_map(|o| std::mem::take(&mut o.uses)).collect();
         // A segment not merged wrote its own cells, fresh at the dispatch, in place: up to the highest cell it touched,
         // and its first frame, where the dispatch put its arguments.
         let clear = |m: &mut Mem<'_>, c: usize, seg: &Segment<'_>| {
@@ -685,21 +605,25 @@ fn dispatch(
                 }
             }
         };
-        // The segments past `last` never merge, and clear first, so that `last` merges where it ends.
-        for (c, o) in outs.iter().enumerate().skip(last + 1) {
-            clear(m, c, &o.seg);
-        }
         let mut merged = 0;
-        while merged <= last && !outs[merged].seg.abandoned {
+        while merged < segments && !outs[merged].seg.abandoned {
             let o = &mut outs[merged];
-            match merge(m, run, &o.run, &mut o.seg, sched, ranges[merged].end, merged == last) {
+            match merge(
+                m,
+                run,
+                &o.run,
+                &mut o.seg,
+                sched,
+                ranges[merged].end,
+                merged == segments - 1,
+            ) {
                 Merge::Merged => merged += 1,
                 Merge::Unmerged => break,
                 Merge::Conflict => return None,
             }
         }
-        if merged <= last {
-            for (c, o) in outs.iter().enumerate().take(last + 1).skip(merged) {
+        if merged < segments {
+            for (c, o) in outs.iter().enumerate().skip(merged) {
                 clear(m, c, &o.seg);
             }
             // The first segment not merged takes back the arguments of its first frame: what the iteration before
@@ -720,7 +644,7 @@ fn dispatch(
         outs.truncate(merged);
         finish(run, &mut outs, step);
         SEGMENTS.with(|s| s.set((s.get().0 + segments, s.get().1 + merged)));
-        Some((merged, measured))
+        Some(merged)
     });
     m.g = g;
     merged
