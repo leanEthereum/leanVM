@@ -414,6 +414,14 @@ NAME="--codeowners: missing formal/elf file in the closure" \
   EXPECT="statement/guard file \`formal/elf/Elf/ReadRegions.lean\` has no CODEOWNERS rule with owners" \
   expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.missing-elf" "$TMP/co_repo/formal"
 
+# A lone carriage return in CODEOWNERS: a reader that splits lines at the newline only reads the owner rule as part
+# of the comment, while a reader with universal newlines reads it as a rule that covers the file.
+cp "$TMP/co_repo/.github/CODEOWNERS.missing-elf" "$TMP/co_repo/.github/CODEOWNERS.cr"
+printf '# owners\r/formal/elf/Elf/ReadRegions.lean @owner\n' >> "$TMP/co_repo/.github/CODEOWNERS.cr"
+NAME="--codeowners: lone carriage return" \
+  EXPECT="CODEOWNERS.cr:3: the character U+000D, which GitHub and the scans can read differently" \
+  expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.cr" "$TMP/co_repo/formal"
+
 cp "$TMP/co_repo/.github/CODEOWNERS" "$TMP/co_repo/.github/CODEOWNERS.cleared"
 echo "/formal/lean_sig_asm/Native/Sphincs/Layout.lean" >> "$TMP/co_repo/.github/CODEOWNERS.cleared"
 NAME="--codeowners: ownerless last-match-wins override" \
