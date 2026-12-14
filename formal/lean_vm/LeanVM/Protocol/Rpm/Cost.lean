@@ -37,7 +37,7 @@ words of `8` bytes, `logSize ≤ 30`), Merkle nodes (`64` bytes) and Merkle leav
 So every query costs at most `⌊(2^37 + 9) / 136⌋ + 1 ≤ 2^30` calls, and a computation of `N`
 queries at most `N · 2^30` (`isWeightBound_of_isTotalQueryBound`):
 
-* `isWeightBound_verifier`: the verifier, `12767` queries, at most `verifierPermCalls`;
+* `isWeightBound_verifier`: the verifier, `12770` queries, at most `verifierPermCalls`;
 * `isWeightBound_romHonest`: the honest prover then the verifier, `completenessQueries fuel =
   12769 + 51063 · (2^29 + 2·fuel + 2)` queries, at most `completenessPermCalls fuel`.
 -/
