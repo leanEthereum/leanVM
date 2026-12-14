@@ -191,6 +191,16 @@ impl Hasher {
     }
 }
 
+/// Overwrites `items` with their defaults, by writes the compiler keeps: a seed, a PRF key, or what is derived from
+/// them, before the memory is dropped. Best effort: copies elsewhere on the stack are not reached.
+pub fn wipe<T: Default>(items: &mut [T]) {
+    for item in items {
+        // SAFETY: `item` is a valid, aligned `&mut T`.
+        unsafe { core::ptr::write_volatile(item, T::default()) };
+    }
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+}
+
 /// SHAKE256 (FIPS 202) of `parts` concatenated, read to `out.len()` bytes: the sponge over Keccak-f\[1600\] at rate
 /// [`RATE`], the byte XORed right after the message `0x1F` in place of Keccak-256's [`PAD_FIRST`].
 pub fn shake256(parts: &[&[u8]], out: &mut [u8]) {
@@ -199,7 +209,11 @@ pub fn shake256(parts: &[&[u8]], out: &mut [u8]) {
         hasher.update(part);
     }
     let mut state = hasher.state;
-    absorb(&mut state, &final_block(&hasher.buf[..hasher.buf_len], SHAKE_PAD_FIRST));
+    let mut last = final_block(&hasher.buf[..hasher.buf_len], SHAKE_PAD_FIRST);
+    wipe(&mut hasher.state);
+    wipe(&mut hasher.buf);
+    absorb(&mut state, &last);
+    wipe(&mut last);
     let mut blocks = out.chunks_mut(RATE).peekable();
     while let Some(block) = blocks.next() {
         squeeze(&state, block);
@@ -207,6 +221,7 @@ pub fn shake256(parts: &[&[u8]], out: &mut [u8]) {
             keccak_f(&mut state);
         }
     }
+    wipe(&mut state);
 }
 
 /// States [`shake256_many`] permutes at once: a multiple of every backend's lanes, few enough to stay in cache.
@@ -223,7 +238,9 @@ pub fn shake256_many(data: &[u8], len: usize, out: &mut [u8], out_len: usize) {
         for (i, state) in states.iter_mut().enumerate() {
             let input = &data[(g * SHAKE_GROUP + i) * len..][..len];
             *state = [0; STATE_LANES];
-            state[..RATE_LANES].copy_from_slice(&final_block(input, SHAKE_PAD_FIRST));
+            let mut last = final_block(input, SHAKE_PAD_FIRST);
+            state[..RATE_LANES].copy_from_slice(&last);
+            wipe(&mut last);
         }
         for at in (0..out_len).step_by(RATE) {
             keccak_f_many(states);
@@ -232,6 +249,7 @@ pub fn shake256_many(data: &[u8], len: usize, out: &mut [u8], out_len: usize) {
             }
         }
     }
+    wipe(states.as_flattened_mut());
 }
 
 /// The first `block.len() <= RATE` bytes of `state`'s rate, into `block`.
@@ -373,6 +391,17 @@ fn hash_from_state(data: &[u8], state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
 mod tests {
     use super::*;
     use lanes::MAX_WIDTH;
+
+    /// `wipe` leaves zeros in the buffer it is given, whatever the buffer's type.
+    #[test]
+    fn wipe_zeroes() {
+        let mut bytes = pattern(300);
+        wipe(&mut bytes);
+        assert!(bytes.iter().all(|&b| b == 0));
+        let mut lanes = [[u64::MAX; STATE_LANES]; 3];
+        wipe(&mut lanes);
+        assert!(lanes.as_flattened().iter().all(|&l| l == 0));
+    }
 
     fn pattern(n: usize) -> Vec<u8> {
         (0..n).map(|i| ((i * 7 + 3) & 0xff) as u8).collect()
