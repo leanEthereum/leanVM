@@ -106,6 +106,41 @@ def KeccakRowValid (r : KeccakRow K) : Prop :=
   (∀ w : Fin 36, r.out[w] = outputWordK (keccakF1600 r.lanes) w) ∧
     ∀ v : Fin 27, r.inw[v] = inputWordK r.lanes r.fword r.partB r.partA v
 
+/-- Output word `w` past the output words is `0`. -/
+theorem outputWordK_of_le (S : KeccakState) {w : ℕ} (hw : 36 ≤ w) : outputWordK S w = 0 := by
+  unfold outputWordK outputWords
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp [keccakOutputWords, windowOffsets]; omega)]
+  rfl
+
+/-- Input word `v` past the input words is `0`. -/
+theorem inputWordK_of_le (L : KeccakState) (F pb pa : K) {v : ℕ} (hv : 27 ≤ v) :
+    inputWordK L F pb pa v = 0 := by
+  unfold inputWordK inputWords
+  have hn : keccakInputWords = 27 := by decide
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp [hn]; omega)]
+  rfl
+
+/-- **A valid row's input words** are its lanes', flag word and partial fills' (`inputWordK`), in
+every column, zero past the last. -/
+theorem KeccakRowValid.inwCol_eq {r : KeccakRow K} (hv : KeccakRowValid r) :
+    r.inwCol = inputWordK r.lanes r.fword r.partB r.partA := by
+  funext v
+  by_cases h : v < 27
+  · simp only [KeccakRow.inwCol, h, ↓reduceDIte]
+    exact hv.2 ⟨v, h⟩
+  · simp only [KeccakRow.inwCol, h, ↓reduceDIte]
+    exact (inputWordK_of_le _ _ _ _ (by omega)).symm
+
+/-- **A valid row's output words** are its permutation's, in every column. -/
+theorem KeccakRowValid.outCol_eq {r : KeccakRow K} (hv : KeccakRowValid r) :
+    r.outCol = outputWordK (keccakF1600 r.lanes) := by
+  funext w
+  by_cases h : w < 36
+  · simp only [KeccakRow.outCol, h, ↓reduceDIte]
+    exact hv.1 ⟨w, h⟩
+  · simp only [KeccakRow.outCol, h, ↓reduceDIte]
+    exact (outputWordK_of_le _ (by omega)).symm
+
 /-! ## The flags -/
 
 /-- A bit as a word. -/

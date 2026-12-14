@@ -342,12 +342,13 @@ def keccakCellVec (r : KeccakRow K) (c : Fin 17) : Vector K 3 :=
 
 /-- The limbs of a `KECCAK` row's written cell `c`, as its circuit writes them. -/
 def keccakWriteVec (r : KeccakRow K) (c : Fin 13) : Vector K 3 :=
-  #v[(keccakWrites r.out r.inw r.fillB r.fillA r.partA c).c0, (keccakWrites r.out r.inw r.fillB r.fillA r.partA c).c1,
+  #v[(keccakWrites r.out r.inw r.fillB r.fillA r.partA c).c0,
+    (keccakWrites r.out r.inw r.fillB r.fillA r.partA c).c1,
     (keccakWrites r.out r.inw r.fillB r.fillA r.partA c).c2]
 
 /-- The record of a `KECCAK` row: the state step, the bytecode read of its thirteen coordinates,
-and its thirty reads as gated reads: the seventeen cells read and the first two written (gate `1`),
-then the third cell written (gate `state + place₇`) and the rest (gate `state`). -/
+and its thirty reads as gated reads: the seventeen cells read (gate `1`), and the thirteen writes
+(gates `1`, `1`, `state + place₇`, then `state`). -/
 def keccakRecOf (r : KeccakRow K) : RowRec :=
   ⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
     #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.otail, r.ob8, r.ocap, r.oout,
@@ -390,8 +391,8 @@ theorem keccak_mults_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ) (
     (((keccakTable.main x).operations n).interactionValues env).map
       (fun i ↦ ((i.channel.name, i.msg), i.mult)) = (keccakRecOf r).mults := by
   subst hx
-  obtain ⟨pc, fp, fword, partB, partA, om, otail, ob8, ocap, oout, ox, fill, fillB, fillA, lin, out,
-    inw, cnt, rbc⟩ := x
+  obtain ⟨pc, fp, fword, partB, partA, om, otail, ob8, ocap, oout, ox, fill, fillB, fillA, lin,
+    out, inw, cnt, rbc⟩ := x
   simp only [Operations.interactionValues, circuit_norm, keccakTable, memRead, memReadIf,
     bytecodeRead, AbstractInteraction.eval, Vector.toArray_map, regs_toArray,
     memMsg_toArray, bytecodeMsg_toArray, Vector.getElem_map, keccakRecOf, RowRec.mults, sendsOf,
