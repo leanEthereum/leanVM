@@ -364,7 +364,7 @@ private theorem {p}_premises :
     ReadOnlyBuf {p}_state.dmem {p}_state.regs.X2.toBitVec {sig_vec_expr}.toList {p}_state sphincsStackSize := by
   have hrcLen : roundConstsBytes.length = 192 := by decide +kernel
   have hstackLen : (List.replicate sphincsStackSize (0 : UInt8)).length = sphincsStackSize := List.length_replicate
-  have hframeLen : frameBytes.length = 42 := by decide +kernel
+  have hframeLen : frameBytes.length = 20 := by decide +kernel
   have hpkListLen : {pk_expr}.length = pkSize := {pk_len_thm}
   have hmsgListLen : {msg_expr}.length = msgSize := {msg_len_thm}
   have hsigListLen : {sig_expr}.length = sigSize := {sig_len_thm}
@@ -1108,7 +1108,7 @@ def load_kat_hex(path):
         raise SystemExit(f"expected at least 2 hex lines in {path}")
     pk = bytes.fromhex(lines[0])
     sig = bytes.fromhex(lines[1])
-    msg = bytes((7 * i + 3) % 256 for i in range(36))
+    msg = bytes((7 * i + 3) % 256 for i in range(40))
     return pk, msg, sig
 
 

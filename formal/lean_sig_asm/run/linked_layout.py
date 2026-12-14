@@ -21,8 +21,8 @@ PKG_DIR = RUN_DIR.parent
 WRAPPER_FUNCS = ("sphincs_verify_bool", "sphincs_verify_checked")
 CORE_FUNC_COUNT = 9
 # The `.rodata` tables by byte length, as `check-linked-elf-*` prints them: the 24 Keccak-f round
-# constants and (AArch64 only) the 42-byte framed context.
-RC_LEN, FRAME_LEN = 192, 42
+# constants and (AArch64 only) the 20-byte framed context.
+RC_LEN, FRAME_LEN = 192, 20
 ARCH_SUFFIX = {"x86_64": "x64", "aarch64": "arm"}
 ARCH_NS = {"x86_64": "X64", "aarch64": "Arm"}
 

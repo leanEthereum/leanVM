@@ -3,9 +3,9 @@
 
 use lean_sphincs::{MESSAGE_LEN, PUB_KEY_SIZE, SIG_SIZE};
 
-const _: () = assert!(PUB_KEY_SIZE == 36);
-const _: () = assert!(MESSAGE_LEN == 36);
-const _: () = assert!(SIG_SIZE == 5646);
+const _: () = assert!(PUB_KEY_SIZE == 40);
+const _: () = assert!(MESSAGE_LEN == 40);
+const _: () = assert!(SIG_SIZE == 6772);
 
 /// Whether this target links and runs the formally verified `sphincs_verify` assembly.
 pub const USING_PROVED_ASM: bool = cfg!(proved_sphincs_asm);
@@ -21,15 +21,15 @@ pub enum RawVerifyResult {
     InvalidSignature,
     /// The public key pointer was null with a non-zero length.
     PkNull,
-    /// The public key length was not `PUB_KEY_SIZE` (36 bytes).
+    /// The public key length was not `PUB_KEY_SIZE` (40 bytes).
     PkLen,
     /// The message pointer was null with a non-zero length.
     MsgNull,
-    /// The message length was not `MESSAGE_LEN` (36 bytes).
+    /// The message length was not `MESSAGE_LEN` (40 bytes).
     MsgLen,
     /// The signature pointer was null with a non-zero length.
     SigNull,
-    /// The signature length was not `SIG_SIZE` (5646 bytes).
+    /// The signature length was not `SIG_SIZE` (6772 bytes).
     SigLen,
 }
 
@@ -66,7 +66,7 @@ pub fn verify_bytes(
 ) -> bool {
     #[cfg(proved_sphincs_asm)]
     {
-        // SAFETY: `pk`, `msg`, and `sig` are non-null pointers to 36, 36, and 5646 readable
+        // SAFETY: `pk`, `msg`, and `sig` are non-null pointers to 40, 40, and 6772 readable
         // bytes respectively. `sphincs_verify_bool` requires at least 17,168 bytes of stack on
         // x86-64 (17,232 bytes on AArch64); standard OS thread stacks provide megabytes with a
         // guard page (callers on tiny custom stacks without a guard page must reserve that much).
@@ -85,8 +85,8 @@ pub fn verify_bytes(
 /// formally verified `sphincs_verify_checked` wrapper on Linux (`x86_64` and `aarch64`).
 ///
 /// # Safety
-/// When `pk_len == 36`, `msg_len == 36`, `sig_len == 5646`, and all three pointers are non-null,
-/// `pk`, `msg`, and `sig` must point to 36, 36, and 5646 readable bytes respectively, which stay
+/// When `pk_len == 40`, `msg_len == 40`, `sig_len == 6772`, and all three pointers are non-null,
+/// `pk`, `msg`, and `sig` must point to 40, 40, and 6772 readable bytes respectively, which stay
 /// unchanged until the call returns (no other thread writes them), on every target. Otherwise the
 /// input pointers are never dereferenced.
 ///

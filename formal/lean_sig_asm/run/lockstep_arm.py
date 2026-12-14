@@ -181,7 +181,7 @@ def main():
     )
     lines = [l.strip() for l in kat.read_text().splitlines() if l.strip()]
     pk, sig = bytes.fromhex(lines[0]), bytes.fromhex(lines[1])
-    msg = bytes((7 * i + 3) & 0xFF for i in range(36))
+    msg = bytes((7 * i + 3) & 0xFF for i in range(40))
 
     def flip(data, i):
         out = bytearray(data)
