@@ -40,14 +40,17 @@ words (`s!"{"/-"}"` opens a comment it does not see the end of); `axiom-footprin
 `check-all.sh` and the CI run, still reports a declaration that depends on one: every declaration of
 `elf` and `lean_sig_asm` (`ROOT.*` arguments), and the other projects' end theorems.
 
-Each file is read as Lean reads it, with no newline translation, and fails on a line that holds a
-character of `UNSAFE`: a control character other than the newline (a carriage return and a tab
-included), a space other than ` `, or an invisible format character. Lean ends a line comment only at
-a newline, while Python's universal newlines and `splitlines` also end a line at a lone carriage
-return and others, so such a character could hide code from the scans that read these files (this
-one, `fast-scan.py` and `statement-scan.py`, which read files through `read_lean`). Lean source holds
-none of them. A file that is not valid UTF-8 fails on the line of its first bad byte, so that no scan
-depends on how Python and Lean each replace such a byte.
+Each file's bytes are read with no newline translation (`read_lean`), and the scan fails on a line
+that holds a character of `UNSAFE`: a control character other than the newline (every carriage return
+and tab included), a space other than ` ` (the line and paragraph separators included), a format
+character (Unicode's category `Cf`: the byte order mark, the bidirectional controls, the zero-width
+characters and others), or an invisible filler (U+034F, the Hangul fillers and the variation
+selectors). Lean ends a line comment only at a newline, while Python's universal newlines and
+`splitlines` also end a line at a lone carriage return and others, so such a character could hide
+code from the scans that read these files (this one, `fast-scan.py` and `statement-scan.py`). Lean
+reads `\r\n` as `\n` and keeps only a lone `\r`: rejecting every `\r` is stricter. The Lean source
+of this tree holds none of these characters. A file that is not valid UTF-8 fails on the line of its
+first bad byte, so that no scan depends on how Python and Lean each replace such a byte.
 
 Directories named `.lake` (Lake's fetched packages and build outputs) are not searched, and symbolic
 links to directories are not followed, but Lake builds a module through either like any other
@@ -188,9 +191,13 @@ ALLOWED = {
         "is `Elab.async`",
 }
 
-# The characters that Lean and these scans can read differently (see the docstring).
-UNSAFE = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f\u00a0\u00ad\u061c\u1680\u180e\u2000-\u200f\u2028-\u202f"
-                    "\u205f-\u206f\u3000\ufeff\ufff9-\ufffb\U000e0000-\U000e007f]")
+# The characters that Lean and these scans can read differently (see the docstring): the categories `Cc` but the
+# newline, `Cf`, `Zs` but ` `, `Zl` and `Zp` of Unicode 15, and the invisible fillers.
+UNSAFE = re.compile(
+    "[\x00-\x09\x0b-\x1f\x7f-\x9f\u00a0\u00ad\u034f\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u115f\u1160"
+    "\u1680\u180b-\u180f\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb"
+    "\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e007f"
+    "\U000e0100-\U000e01ef]")
 
 RAW = re.compile(r'r(#*)"')
 
@@ -265,9 +272,10 @@ def strip_comments(text: str) -> str:
     return "".join(out)
 
 
-def read_lean(path: str) -> tuple[str, list[str]]:
+def read_lean(path: str, reader: str = "Lean") -> tuple[str, list[str]]:
     """The text of `path`, with no newline translation, and a hit for each line that holds a character of `UNSAFE`,
-    and one for the first byte that is not valid UTF-8 (the text then holds `U+FFFD` for each such byte)."""
+    and one for the first byte that is not valid UTF-8 (the text then holds `U+FFFD` for each such byte). `reader`
+    names the other reader of the file in the hits."""
     with open(path, "rb") as f:
         data = f.read()
     hits, seen = [], set()
@@ -282,7 +290,8 @@ def read_lean(path: str) -> tuple[str, list[str]]:
         if k not in seen:
             seen.add(k)
             code = ord(m.group(0))
-            hits.append(f"{path}:{k + 1}: the character U+{code:04X}, which Lean and the scans read differently")
+            hits.append(f"{path}:{k + 1}: the character U+{code:04X}, which {reader} and the scans can read "
+                        "differently")
     return text, hits
 
 
@@ -355,7 +364,8 @@ def main(dirs: list[str]) -> int:
     for h in hits:
         print(h)
     if hits:
-        print(f"error: {len(hits)} proof escape(s)", file=sys.stderr)
+        print(f"error: {len(hits)} proof escape(s) or line(s) that Lean and the scans can read differently",
+              file=sys.stderr)
         return 1
     return 0
 

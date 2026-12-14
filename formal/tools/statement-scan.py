@@ -31,7 +31,11 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
    discovered statement files, the adjacent root witness files and the pinned assembly hashes
    (`formal/*/rustc/SHA256SUMS`) is matched by a rule with at least one owner, each owner an `@user`
    or `@org/team` (using last-match-wins GitHub CODEOWNERS semantics). Files of other projects need
-   no owner.
+   no owner. The CODEOWNERS file is split into lines at `\n` only, and fails on any `\r`.
+
+Every file is read through `escape-scan.py`'s `read_lean`, with no newline translation: each check also
+fails on a line that holds a character that Lean (or GitHub, for CODEOWNERS) and the scans can read
+differently, such as a lone carriage return, and on a byte that is not valid UTF-8.
 """
 
 import importlib.util
@@ -304,22 +308,23 @@ def _glob_to_regex(pat: str) -> re.Pattern[str]:
     return re.compile(full)
 
 
-def parse_codeowners(path: str) -> list[tuple[re.Pattern[str], list[str]]]:
+def parse_codeowners(path: str) -> tuple[list[tuple[re.Pattern[str], list[str]]], list[str]]:
+    """The rules of the CODEOWNERS file `path`, and `read_lean`'s hits on it."""
     rules: list[tuple[re.Pattern[str], list[str]]] = []
-    with open(path, encoding="utf-8") as f:
-        for raw in f:
-            line = raw.strip()
-            if not line or line.startswith("#"):
-                continue
-            parts = line.split()
-            pat = parts[0]
-            clean_owners: list[str] = []
-            for tok in parts[1:]:
-                if tok.startswith("#"):
-                    break
-                clean_owners.append(tok)
-            rules.append((_glob_to_regex(pat), clean_owners))
-    return rules
+    text, hits = read_lean(path, "GitHub")
+    for raw in text.split("\n"):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        pat = parts[0]
+        clean_owners: list[str] = []
+        for tok in parts[1:]:
+            if tok.startswith("#"):
+                break
+            clean_owners.append(tok)
+        rules.append((_glob_to_regex(pat), clean_owners))
+    return rules, hits
 
 
 def codeowners_for(rel_path: str, rules: list[tuple[re.Pattern[str], list[str]]]) -> list[str]:
@@ -396,6 +401,7 @@ def scan_with_closure(formal: str) -> tuple[list[str], list[str]]:
 
         for root, path in stmt_files:
             guarded_paths.add(os.path.abspath(path))
+            # `read_lean`'s hits on the file are already in `hits`: the layering check read every file of `p`.
             imports, body, body_line, _ = header_imports_and_body(path)
             body_pat = FORBIDDEN_STMT_BODY_BASE if p == "Statement" else FORBIDDEN_STMT_BODY_PROJ
             for off, line_text in enumerate(body.split("\n")):
@@ -459,9 +465,8 @@ def scan(formal: str) -> list[str]:
 def check_codeowners(formal: str, codeowners_path: str, guarded_paths: list[str]) -> list[str]:
     if not os.path.isfile(codeowners_path):
         return [f"{codeowners_path}: CODEOWNERS file not found"]
-    rules = parse_codeowners(codeowners_path)
+    rules, hits = parse_codeowners(codeowners_path)
     repo_root = os.path.dirname(os.path.abspath(formal))
-    hits: list[str] = []
     targets = [p for p in guarded_paths if rel_to(formal, p).split("/", 1)[0] in CODEOWNED]
     for abs_path in sorted(set(targets)):
         rel = os.path.relpath(abs_path, repo_root).replace(os.sep, "/")
@@ -511,7 +516,8 @@ def main(args: list[str]) -> int:
     for h in hits:
         print(h)
     if hits:
-        print(f"error: {len(hits)} layering/statement boundary violation(s)", file=sys.stderr)
+        print(f"error: {len(hits)} layering/statement boundary violation(s) or line(s) that Lean and the scans can "
+              "read differently", file=sys.stderr)
         return 1
     return 0
 
