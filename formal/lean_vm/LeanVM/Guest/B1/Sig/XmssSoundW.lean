@@ -179,12 +179,13 @@ theorem nodeAddr_eval {k : ℕ → ℕ} (hk : ∀ w < 4, k w < 256)
         beW ((k 0 + 2 ^ 8 * k 1 + 2 ^ 16 * k 2 + 2 ^ 24 * k 3) / 2 ^ (8 * w + s))) := by
   have hz : 8 * w + s < 256 := by omega
   rw [xNodeAddr, eval_foldl (fun u => .v (.q (4 * u * (u - 1) + (8 * w + s) - 1)))
-    (cn ((8 * w + s) * 2 ^ 40 + beW3 (k w / 2 ^ s))) (List.range' (w + 1) (4 - (w + 1)))]
+    (.add (cn ((8 * w + s) * 2 ^ 40)) (cn (beW3 (k w / 2 ^ s)))) (List.range' (w + 1) (4 - (w + 1)))]
   rw [sum_range', show w + 1 + (4 - (w + 1)) = 4 by omega]
   have := nodeAddr_word (b := k) hk hw h8 (q := fun u => ρ (.q (4 * u * (u - 1) + (8 * w + s) - 1)))
     (fun u hu1 hu2 => hq u (by omega) hu2 (8 * w + s) (by omega) (by omega))
   simp only [Tm.eval, show beW3 = beW from rfl]
   rw [node_const_sum hz]
+  rw [node_const_sum hz] at this
   exact this
 
 /-! ## The hint's cells -/
