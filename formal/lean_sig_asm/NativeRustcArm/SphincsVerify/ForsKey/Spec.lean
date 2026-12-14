@@ -2,15 +2,17 @@ module
 
 public import NativeRustcArm.SphincsVerify.ForsKey.Exec
 public import NativeRustcArm.SphincsVerify.ForsKey.Idx
-public import NativeRustcArm.SphincsVerify.Fors.Inv
+public import NativeRustcArm.SphincsVerify.Fors.Arith
+public import NativeRustcArm.SphincsVerify.Fors.Idx
+public import NativeRustcArm.SphincsVerify.Sem
 public import NativeRustcArm.SphincsVerify.Rev
 
 /-!
 # Region 3b, the FORS key: `ForsKeySpec`
 
-From `b64` to `b69`: the address of type `4` (the tree's big-endian word, the key pair), a `memset`
-of hasher A, `update` of `PK.seed`, of the 22 address bytes and of the 288 root bytes, `finalize`
-into `signed` (`14456`): `th seed ADRS roots` is `r.forsPk`.
+From `b65` to `b70`: the address of type `4` (the tree's big-endian word, the key pair), a `memset`
+of hasher A, `update` of `PK.seed`, of the 22 address bytes and of the 340 root bytes, `finalize`
+into `signed` (`17208`): `th seed ADRS roots` is `r.forsPk`.
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof.ForsKey
@@ -20,8 +22,8 @@ open NativeRustc NativeRustc.Sphincs NativeRustc.Keccak NativeRustcArm.Sym
 
 @[expose] public section
 
-/-- The 16 roots' bytes. -/
-def rootsBytes (r : Run) : List UInt8 := ((List.range 16).map r.forsRoot).flatten
+/-- The 17 roots' bytes. -/
+def rootsBytes (r : Run) : List UInt8 := ((List.range 17).map r.forsRoot).flatten
 
 /-- The FORS key's address: type `4` on the first layer's key. -/
 def keyAdrs (r : Run) : List UInt8 := (r.key 0).adrs 4 0 0
@@ -30,8 +32,17 @@ end
 
 public section
 
-theorem length_rootsBytes (r : Run) : (rootsBytes r).length = 288 :=
-  r.length_roots (c := 16) le_rfl
+theorem length_forsRoot (r : Run) (c : Nat) : (r.forsRoot c).length = 20 := by
+  unfold Run.forsRoot NativeRustc.Keccak.pathFold
+  exact Run.foldl_th_length _ (fun c z ↦ by simp [forsNode, Run.th_length_20]) _ _
+    (by simp [forsLeaf, Run.th_length_20])
+
+theorem length_rootsBytes (r : Run) : (rootsBytes r).length = 340 := by
+  rw [rootsBytes, length_flatten_uniform' (n := 20) _ (by
+    intro x hx
+    rw [List.mem_map] at hx
+    obtain ⟨i, -, rfl⟩ := hx
+    exact length_forsRoot r i), List.length_map, List.length_range]
 
 theorem keyAdrs_eq (r : Run) : keyAdrs r = [0] ++ (be64 r.tree0 ++ ([4] ++
     (be32 r.leaf0.toUInt32 ++ (be32 0 ++ be32 0)))) := by
@@ -43,7 +54,7 @@ theorem length_keyAdrs (r : Run) : (keyAdrs r).length = 22 := by
   simp [be32, be64]
 
 theorem forsPk_eq (r : Run) :
-    r.forsPk = (Keccak.hashBytes (r.seed ++ keyAdrs r ++ rootsBytes r)).take 18 := by
+    r.forsPk = (Keccak.hashBytes (r.seed ++ keyAdrs r ++ rootsBytes r)).take 20 := by
   rfl
 
 /-- The 4 low bytes of a word. -/
@@ -101,7 +112,7 @@ end
 
 /-- `PK.seed` in memory. -/
 theorem bytesAt_seed {r : Run} {m : MachineData} (hI : r.Inputs m) :
-    BytesAt m.dmem (r.off 248) r.seed := by
+    BytesAt m.dmem (r.off 80) r.seed := by
   have e : r.pkBytes = r.seed ++ r.pk.root := by
     simp [Run.seed, Run.pk, PublicKey.fromBytes]
   have h := hI.1
@@ -110,88 +121,83 @@ theorem bytesAt_seed {r : Run} {m : MachineData} (hI : r.Inputs m) :
 
 variable [NativeRustcArm.Host]
 
-/-- **The FORS key** (`b64` to `b68`). -/
+/-- **The FORS key** (`b65` to `b69`). -/
 theorem fors_key_spec : ForsKeySpec := by
   intro r hp hc hpre m hA
-  obtain ⟨hF, hI, hW, hR, h10, h17, h22, h23, h25⟩ := hA
+  obtain ⟨hF, hI, hW, hR, h11, h22, h23, h24⟩ := hA
   have hK : Keep r m := ⟨hF, hI, hW⟩
   have hRl := length_rootsBytes r
   have hAl := length_keyAdrs r
   have hSl := Run.length_seed r
   have hSd := bytesAt_seed hI
-  have hR : BytesAt m.dmem (r.off 14168) (rootsBytes r) := hR
-  -- b64: the address, the memset of hasher A
-  refine Run.memsetCall r hp hpre hc.1 Sphincs.SphincsVerify.b64_in_code rfl run_b64 rfl
-    (a := 6464) (n := 344) hK (knownOK_ptr h23 (knownOK_nil m)) rfl rfl rfl
+  have hR : BytesAt m.dmem (r.off 16868) (rootsBytes r) := hR
+  -- b65: the address, the memset of hasher A
+  refine Run.memsetCall r hp hpre hc.1 Sphincs.SphincsVerify.b65_in_code rfl run_b65 rfl
+    (a := 7520) (n := 344) hK (knownOK_ptr h24 (knownOK_nil m)) rfl rfl rfl
     ⟨by decide, by decide⟩ fun m₁ hm₁ hK₁ hkb₁ m₂ hK₂ hS₂ hkc₂ hB₂ ↦ ?_
-  have gAd : BytesAt m₁.dmem (r.off 13520) (keyAdrs r) := by
+  have gAd : BytesAt m₁.dmem (r.off 16064) (keyAdrs r) := by
     rw [keyAdrs_eq]
-    refine bytesAt_cat (n := 1) rfl (bytesAt_lit hm₁ (o := 13520) (v := 0) (n := 1) (by decide)
+    refine bytesAt_cat (n := 1) rfl (bytesAt_lit hm₁ (o := 16064) (v := 0) (n := 1) (by decide)
       (by decide) (by decide)) (bytesAt_cat (n := 8) (by simp [be64]) ?_
-      (bytesAt_cat (n := 1) rfl (bytesAt_lit hm₁ (o := 13520 + 1 + 8) (v := 4) (n := 1)
+      (bytesAt_cat (n := 1) rfl (bytesAt_lit hm₁ (o := 16064 + 1 + 8) (v := 4) (n := 1)
         (by decide) (by decide) (by decide)) (bytesAt_cat (n := 4) (by simp [be32]) ?_
-        (bytesAt_lit hm₁ (o := 13520 + 1 + 8 + 1 + 4) (v := 0) (n := 8) (by decide) (by decide)
+        (bytesAt_lit hm₁ (o := 16064 + 1 + 8 + 1 + 4) (v := 0) (n := 8) (by decide) (by decide)
           (by decide)))))
-    · rw [← h17]
-      exact bytesAt_reg8 hm₁ (o := 13520 + 1) (by decide) (by decide)
-    · have := bytesAt_reg4 hm₁ (o := 13520 + 1 + 8 + 1) (y := .X10) (by decide) (by decide)
-      rwa [show m.regs.getXReg .X10 = r.leaf0 <<< 24 from UInt64.toBitVec_inj.mp h10,
+    · rw [← h11]
+      exact bytesAt_reg8 hm₁ (o := 16064 + 1) (by decide) (by decide)
+    · have := bytesAt_reg4 hm₁ (o := 16064 + 1 + 8 + 1) (y := .X23) (by decide) (by decide)
+      rwa [show m.regs.getXReg .X23 = r.leaf0 <<< 24 from UInt64.toBitVec_inj.mp h23,
         low4_leaf] at this
-  have gR := hkc₂ 14168 _ (by omega) (by omega)
-    (hkb₁ 14168 _ (by omega) (by rw [hRl]; rfl) hR)
-  have gAd := hkc₂ 13520 _ (by omega) (by omega) gAd
-  have g19 := regIs_of_saved hS₂ rfl (regIs_ptr hm₁ (y := .X19) (o := 6464) rfl)
+  have gR := hkc₂ 16868 _ (by omega) (by omega)
+    (hkb₁ 16868 _ (by omega) (by rw [hRl]; rfl) hR)
+  have gAd := hkc₂ 16064 _ (by omega) (by omega) gAd
+  have g19 := regIs_of_saved hS₂ rfl (regIs_ptr hm₁ (y := .X19) (o := 7520) rfl)
   have g22 := regIs_of_saved hS₂ rfl (regIs_keep hm₁ rfl h22)
-  have g23 := regIs_of_saved hS₂ rfl (regIs_ptr hm₁ (y := .X23) (o := 13520) rfl)
-  have g25 := regIs_of_saved hS₂ rfl (regIs_keep hm₁ rfl h25)
-  have gH : HasherAt r m₂ 6464 [] := ⟨_, hB₂, Keccak.holds_new⟩
-  -- b65: `PK.seed`
-  refine Run.updateCall r hp hpre hc.1 Sphincs.SphincsVerify.b65_in_code rfl run_b65 rfl
-    (a := 6464) (b := 248) (n := 18) hK₂ (knownOK_nil m₂) rfl rfl rfl ⟨by decide, by decide⟩
+  have g24 := regIs_of_saved hS₂ rfl (regIs_ptr hm₁ (y := .X24) (o := 16064) rfl)
+  have gH : HasherAt r m₂ 7520 [] := ⟨_, hB₂, Keccak.holds_new⟩
+  -- b66: `PK.seed`
+  refine Run.updateCall r hp hpre hc.1 Sphincs.SphincsVerify.b66_in_code rfl run_b66 rfl
+    (a := 7520) (b := 80) (n := 20) hK₂ (knownOK_nil m₂) rfl rfl rfl ⟨by decide, by decide⟩
     (by decide) (by decide) hSl fun m₃ hm₃ hK₃ hkb₃ ↦
       ⟨hasherAt_keepB hkb₃ gH (by decide) rfl, bytesAt_seed hK₃.2.1, fun m₄ hK₄ hS₄ hkc₄ hH₄ ↦ ?_⟩
-  have gR := hkc₄ 14168 _ (by omega) (by omega) (hkb₃ 14168 _ (by omega) (by rw [hRl]; rfl) gR)
-  have gAd := hkc₄ 13520 _ (by omega) (by omega) (hkb₃ 13520 _ (by omega) (by rw [hAl]; rfl) gAd)
+  have gR := hkc₄ 16868 _ (by omega) (by omega) (hkb₃ 16868 _ (by omega) (by rw [hRl]; rfl) gR)
+  have gAd := hkc₄ 16064 _ (by omega) (by omega) (hkb₃ 16064 _ (by omega) (by rw [hAl]; rfl) gAd)
   have g19 := regIs_of_saved hS₄ rfl (regIs_keep hm₃ rfl g19)
   have g22 := regIs_of_saved hS₄ rfl (regIs_keep hm₃ rfl g22)
-  have g23 := regIs_of_saved hS₄ rfl (regIs_keep hm₃ rfl g23)
-  have g25 := regIs_of_saved hS₄ rfl (regIs_keep hm₃ rfl g25)
-  -- b66: the address
-  refine Run.updateCall r hp hpre hc.1 Sphincs.SphincsVerify.b66_in_code rfl run_b66 rfl
-    (a := 6464) (b := 13520) (n := 22) hK₄ (knownOK_nil m₄) rfl rfl rfl ⟨by decide, by decide⟩
+  have g24 := regIs_of_saved hS₄ rfl (regIs_keep hm₃ rfl g24)
+  -- b67: the address
+  refine Run.updateCall r hp hpre hc.1 Sphincs.SphincsVerify.b67_in_code rfl run_b67 rfl
+    (a := 7520) (b := 16064) (n := 22) hK₄ (knownOK_nil m₄) rfl rfl rfl ⟨by decide, by decide⟩
     (by decide) (by decide) hAl fun m₅ hm₅ hK₅ hkb₅ ↦
-      ⟨hasherAt_keepB hkb₅ hH₄ (by decide) rfl, hkb₅ 13520 _ (by omega) (by rw [hAl]; rfl) gAd,
+      ⟨hasherAt_keepB hkb₅ hH₄ (by decide) rfl, hkb₅ 16064 _ (by omega) (by rw [hAl]; rfl) gAd,
         fun m₆ hK₆ hS₆ hkc₆ hH₆ ↦ ?_⟩
-  have gR := hkc₆ 14168 _ (by omega) (by omega) (hkb₅ 14168 _ (by omega) (by rw [hRl]; rfl) gR)
+  have gR := hkc₆ 16868 _ (by omega) (by omega) (hkb₅ 16868 _ (by omega) (by rw [hRl]; rfl) gR)
   have g19 := regIs_of_saved hS₆ rfl (regIs_keep hm₅ rfl g19)
   have g22 := regIs_of_saved hS₆ rfl (regIs_keep hm₅ rfl g22)
-  have g23 := regIs_of_saved hS₆ rfl (regIs_keep hm₅ rfl g23)
-  have g25 := regIs_of_saved hS₆ rfl (regIs_keep hm₅ rfl g25)
-  -- b67: the roots
-  refine Run.updateCall r hp hpre hc.1 Sphincs.SphincsVerify.b67_in_code rfl run_b67 rfl
-    (a := 6464) (b := 14168) (n := 288) hK₆ (knownOK_nil m₆) rfl rfl rfl ⟨by decide, by decide⟩
+  have g24 := regIs_of_saved hS₆ rfl (regIs_keep hm₅ rfl g24)
+  -- b68: the roots
+  refine Run.updateCall r hp hpre hc.1 Sphincs.SphincsVerify.b68_in_code rfl run_b68 rfl
+    (a := 7520) (b := 16868) (n := 340) hK₆ (knownOK_nil m₆) rfl rfl rfl ⟨by decide, by decide⟩
     (by decide) (by decide) hRl fun m₇ hm₇ hK₇ hkb₇ ↦
-      ⟨hasherAt_keepB hkb₇ hH₆ (by decide) rfl, hkb₇ 14168 _ (by omega) (by rw [hRl]; rfl) gR,
+      ⟨hasherAt_keepB hkb₇ hH₆ (by decide) rfl, hkb₇ 16868 _ (by omega) (by rw [hRl]; rfl) gR,
         fun m₈ hK₈ hS₈ hkc₈ hH₈ ↦ ?_⟩
   have g19 := regIs_of_saved hS₈ rfl (regIs_keep hm₇ rfl g19)
   have g22 := regIs_of_saved hS₈ rfl (regIs_keep hm₇ rfl g22)
-  have g23 := regIs_of_saved hS₈ rfl (regIs_keep hm₇ rfl g23)
-  have g25 := regIs_of_saved hS₈ rfl (regIs_keep hm₇ rfl g25)
-  -- b68: the digest
-  refine Run.finalizeCall r hp hpre hc.1 Sphincs.SphincsVerify.b68_in_code rfl run_b68 rfl
-    (o := 14456) (a := 6464) hK₈ (knownOK_nil m₈) rfl rfl ⟨by decide, by decide⟩ (by decide)
+  have g24 := regIs_of_saved hS₈ rfl (regIs_keep hm₇ rfl g24)
+  -- b69: the digest
+  refine Run.finalizeCall r hp hpre hc.1 Sphincs.SphincsVerify.b69_in_code rfl run_b69 rfl
+    (o := 17208) (a := 7520) hK₈ (knownOK_nil m₈) rfl rfl ⟨by decide, by decide⟩ (by decide)
     (by decide) fun m₉ hm₉ hK₉ hkb₉ ↦
       ⟨hasherAt_keepB hkb₉ hH₈ (by decide) rfl, fun m₁₀ hK₁₀ hS₁₀ hkc₁₀ hD ↦ .done _ ⟨rfl, hK₁₀.1,
-        hK₁₀.2.1, hK₁₀.2.2, ?_, ?_, ?_, ?_, ?_⟩⟩
-  · have e : r.forsPk ++ (Keccak.hashBytes (([] ++ r.seed ++ keyAdrs r) ++ rootsBytes r)).drop 18 =
+        hK₁₀.2.1, hK₁₀.2.2, ?_, ?_, ?_, ?_⟩⟩
+  · have e : r.forsPk ++ (Keccak.hashBytes (([] ++ r.seed ++ keyAdrs r) ++ rootsBytes r)).drop 20 =
         Keccak.hashBytes (([] ++ r.seed ++ keyAdrs r) ++ rootsBytes r) := by
       rw [forsPk_eq, List.nil_append, List.take_append_drop]
     rw [← e] at hD
     exact bytesAt_append_left hD
   · exact regIs_of_saved hS₁₀ rfl (regIs_keep hm₉ rfl g19)
   · exact regIs_of_saved hS₁₀ rfl (regIs_keep hm₉ rfl g22)
-  · exact regIs_of_saved hS₁₀ rfl (regIs_keep hm₉ rfl g23)
-  · exact regIs_of_saved hS₁₀ rfl (regIs_keep hm₉ rfl g25)
+  · exact regIs_of_saved hS₁₀ rfl (regIs_keep hm₉ rfl g24)
 
 end
 
