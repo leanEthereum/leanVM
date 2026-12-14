@@ -4,7 +4,7 @@ bcmp 1 -
 memcpy 2 -
 memset 2 -
 sphincs_verify 7 5
-xmss_verify 10 7
+xmss_verify 9 3,6
 _RNvCsndc0WgnAaH_9keccak2568keccak_f 1 -
 _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update 1 -
 _RNvNtCs7AsXKTrMLuF_12lean_sphincs4wots9wots_leaf 7 1,5

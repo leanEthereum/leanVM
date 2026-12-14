@@ -8,9 +8,9 @@
 #   At the sdist's root, it applies to the build that pip runs there.
 # - crates/experimental_tiers' manifests, whose [lib] sections maturin drops: their sources lie
 #   outside them.
-# - formal/Bridge/rustc/{SHA256SUMS,asm/signatures-*.s,asm/wrapper-*.s}:
-#   bindings/proved_sphincs/build.rs assembles and verifies the proved Linux leanSPHINCS
-#   assembly and its wrappers from these files.
+# - formal/Bridge/rustc/{SHA256SUMS,asm/signatures-*.s,asm/wrapper-*.s,asm/xmss-wrapper-*.s}:
+#   bindings/proved_sphincs/build.rs assembles and verifies the proved Linux leanSPHINCS and
+#   leanXMSS assembly and their wrappers from these files.
 # - rust-toolchain.toml, with the channel of bindings/python/rust-toolchain.toml, rustup's minimal
 #   profile and only the llvm-tools component: pip builds from the sdist's root, and build.rs takes
 #   llvm-objcopy from llvm-tools, which this file makes rustup install, without the tools that only
@@ -48,6 +48,8 @@ cp "$repo_dir/formal/Bridge/rustc/asm/signatures-x86_64.s" \
    "$repo_dir/formal/Bridge/rustc/asm/signatures-aarch64.s" \
    "$repo_dir/formal/Bridge/rustc/asm/wrapper-x86_64.s" \
    "$repo_dir/formal/Bridge/rustc/asm/wrapper-aarch64.s" \
+   "$repo_dir/formal/Bridge/rustc/asm/xmss-wrapper-x86_64.s" \
+   "$repo_dir/formal/Bridge/rustc/asm/xmss-wrapper-aarch64.s" \
    "$work/$name/formal/Bridge/rustc/asm/"
 tar -czf "$sdist" -C "$work" "$name"
 echo "completed $sdist"

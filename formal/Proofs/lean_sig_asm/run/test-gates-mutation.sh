@@ -24,6 +24,7 @@ copy_paths=(
   formal/Bridge/rustc/runtime.rs
   formal/Bridge/rustc/signatures.rs
   formal/Bridge/rustc/wrapper.rs
+  formal/Bridge/rustc/xmss_wrapper.rs
   formal/Bridge/rustc/build.sh
   formal/Bridge/rustc/rust-toolchain.toml
   formal/Bridge/rustc/SHA256SUMS

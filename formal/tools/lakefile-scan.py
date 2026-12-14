@@ -148,7 +148,7 @@ PREFIXES = {
     "Proofs/lean_vm": ("LeanVM", "LeanVMTests"),
     "Proofs/elf": ("Elf", "RustcIngest"),
     "Proofs/lean_sig_asm": ("Native", "NativeRustc", "NativeRustcArm", "NativeRustcX64", "SphincsAsm",
-                            "SphincsAsmWitness"),
+                            "SphincsAsmWitness", "XmssAsm", "XmssAsmWitness"),
 }
 MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_']*(\.[A-Za-z_][A-Za-z0-9_']*)*")
 CONFIG_FILE, MANIFEST_FILE = "lakefile.toml", "lake-manifest.json"

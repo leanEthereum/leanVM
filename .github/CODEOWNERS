@@ -13,6 +13,7 @@
 
 # Root witnesses, and the pure Keccak modules of the assembly-route proofs
 /formal/Proofs/lean_sig_asm/SphincsAsm/ @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/XmssAsm/ @codygunton @dhsorens
 /formal/Proofs/lean_sig_asm/Native/Keccak/ @codygunton @dhsorens
 
 # The linked-ELF checkers, whose defaults are the release gate, the empirical checks and the ingestion's checks

@@ -97,7 +97,6 @@ class WorkflowTests(unittest.TestCase):
     def test_what_a_job_calls_selects_that_job(self):
         self.assertEqual(select(".github/workflows/sig-asm-proofs.yml"), {"sig_asm"})
         self.assertEqual(select(".github/actions/proved-assembly/action.yml"), {"sig_asm"})
-        self.assertEqual(select(".github/scripts/sde-host.py"), {"rust"})
 
     def test_the_selection_selects_everything(self):
         for path in (".github/scripts/affected.py", ".github/scripts/test_affected.py",

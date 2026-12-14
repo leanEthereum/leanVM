@@ -47,6 +47,14 @@ Each function meets its contract (`Spec entry Pre Post`) wherever its code is pl
 
 The root modules `NativeRustcX64.lean` and `NativeRustcArm.lean` pin the axioms of `callees`, `Common.rc_data` and `RcAt.of_table` to Lean's standard ones.
 
+## leanXMSS's verifier
+
+`xmss_verify` (`formal/Bridge/rustc/xmss.rs`, all of `lean_xmss` inlined) on the 36-byte key, the 36-byte message and the 1894-byte signature returns `LeanXmss.verify` of the bytes, and does so with every byte unmapped outside its stack, its inputs, the round constants, (on AArch64) the framed context that the digest's input copies from `.rodata`, and (on x86-64) the two GOT slots. The statements are `VerifyCorrect` and `VerifyConfined` in `formal/Bridge/XmssAsm/Statement/{X64,Arm}.lean`: modules of definitions that import no proof (`tools/statement-scan.py`), and what a reader checks. `XmssAsm/{X64,Arm}.lean` prove them (`theorems_hold`) from `XmssVerifier.verify_correct` and `verify_confined` in `NativeRustc{X64,Arm}/Xmss.lean`. The AArch64 theorems assume `RetOutside`, as the leanSPHINCS ones do: the return address in X30 is at no directive of the functions the call runs.
+
+`xmss_verify_bool` and `xmss_verify_checked` (`formal/Bridge/rustc/xmss_wrapper.rs`, pinned as `formal/Bridge/rustc/asm/xmss-wrapper-*.s`) have the theorems the leanSPHINCS wrappers have, as fields of the same `Theorems` records: `WrapperBoolConfined`, `WrapperCheckedInvalid` (a rejected pointer or length returns its code of `checkedErrorCode` and reads no input), `WrapperCheckedValidConfined`, and their `Correct` forms. The proofs are `NativeRustc{X64,Arm}/Wrapper/Xmss/Proof.lean`. The wrappers need 16 bytes of stack more than `xmss_verify`.
+
+`XmssAsm.{X64,Arm}.linkedElfVerifyConfined` proves `LinkedElfVerifyConfined mode` for every wrapper mode (`formal/Bridge/XmssAsm/Statement/Binary{X64,Arm}.lean`): on the `Host` built from a layout that `verify{X64,Arm}Elf` accepts against `xmss{X64,Arm}ElfSpecFor mode`, the conclusions of `VerifyConfined` and of the confined theorems of the wrappers of `mode` hold. `XmssAsm/Witness/{X64,Arm}.lean` (library `XmssAsmWitness`) show that the hypotheses of `VerifyCorrect` and of the wrappers' theorems hold together on the layout of a linked library with both wrappers, on each architecture. `check-linked-elf-xmss-{x64,arm}` (`--wrappers all|bool|checked|none`, `all` without the option) accept linked files of each architecture, without and with the wrappers (`run/xmss-check.sh`).
+
 ## The shared functions: what a caller establishes
 
 A call meets the callee's precondition. Every precondition reads the arguments from the registers at entry. `Mapped` says that the bytes are data memory, `NoWrap` that they do not wrap around the address space, and `Apart` that two ranges are disjoint. The stack budgets are the constants `keccakFStack`, `updateStack`, `finalizeStack` and `hashStack` of `Spec/Keccak.lean`. `RcAt` says that the 192 bytes of the round constants are at their label and apart from the stack. `HasherHolds` says that the 344 bytes at `h` are a hasher that has absorbed some input.
@@ -62,7 +70,7 @@ A call meets the callee's precondition. Every precondition reads the arguments f
 
 - `memcpy`'s contract needs `dst` and `src` disjoint, so it does not cover `dst = src`.
 - `HashPre` does not separate `out` from `data` or the round constants: `keccak256::hash` writes the output after its last read of both.
-- The AArch64 `Spec` ends when the program counter reaches the return address in X30, so it holds before the function returns when X30 points into the function's own code: at step 0 when X30 is the entry, and after a few steps when it is a later instruction. An end theorem that should mean that the function ran also assumes that the return address lies outside the placed code; `retOf m ≠ entry` excludes only step 0.
+- The AArch64 `Spec` ends when the program counter reaches the return address in X30, so it holds before the function returns when X30 points into the function's own code: at step 0 when X30 is the entry, and after a few steps when it is a later instruction. An end theorem that should mean that the function ran also assumes that the return address lies outside the placed code (`RetOutside`).
 
 ## Trusted parts
 
@@ -83,7 +91,7 @@ A theorem here is about the instructions of one exact build. Five things fix it,
 | Input | Value | Where it is fixed |
 | --- | --- | --- |
 | Source | `crates/keccak256/src`, `crates/lean_xmss/src`, `crates/lean_sphincs/src` at the checked-out commit | repository |
-| Entry crate | `formal/Bridge/rustc/signatures.rs` with `sphincs.rs`, `xmss.rs`, `mem.rs`, `runtime.rs`: both signature verifiers in one LTO module; `formal/Bridge/rustc/wrapper.rs` for the wrappers | `formal/Bridge/rustc/` |
+| Entry crate | `formal/Bridge/rustc/signatures.rs` with `sphincs.rs`, `xmss.rs`, `mem.rs`, `runtime.rs`: both signature verifiers in one LTO module; `formal/Bridge/rustc/wrapper.rs` and `formal/Bridge/rustc/xmss_wrapper.rs` for the wrappers | `formal/Bridge/rustc/` |
 | Compiler | the pinned `rustc` channel | `formal/Bridge/rustc/rust-toolchain.toml` |
 | Flags | plain `rustc`, edition 2024, `opt-level=3`, `codegen-units=1`, `lto=fat`, `panic=abort`, `-C llvm-args=-align-all-functions=4` (x86-64), no debug assertions or overflow checks, target CPU `x86-64` or `generic`, SSE/SSE2 and NEON disabled, crates without `std` | `formal/Bridge/rustc/build.sh` |
 | Targets | `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`, each proved separately | `formal/Bridge/rustc/build.sh` |

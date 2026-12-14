@@ -37,13 +37,15 @@ jobs:
       - name: Build pure Lean linked-ELF verifiers
         run: |
           (cd formal/Proofs/elf && lake build Bridge.Elf.Binary.Elf64 Bridge.Elf.Binary.DecodeX64 Bridge.Elf.Binary.DecodeArm Bridge.Elf.X64.BinaryBridge Bridge.Elf.Arm.BinaryBridge)
-          (cd formal/Proofs/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm)
+          (cd formal/Proofs/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm)
       - uses: actions/upload-artifact@v4
         with:
           name: check-linked-elf-bins-aarch64
           path: |
             formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-x64
             formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
+            formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-x64
+            formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-arm
           if-no-files-found: error
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'

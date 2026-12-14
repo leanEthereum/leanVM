@@ -17,7 +17,7 @@
 use crate::constraints::Form;
 use crate::cpu::{Drow, Jrow, Krow, Memory, Op, Srow, Trace};
 use crate::leaf::Coord::{self, Col, Const, GCol, Prod};
-use primitives::field::{F64, F192, mul_by_g};
+use primitives::field::{F64, F192};
 use std::ops::Range;
 use verifier::layout::TABLE_WIDTHS;
 
@@ -40,12 +40,12 @@ const TOWER_LANES: [&[(usize, usize)]; 3] = [
 
 // ---- shared bus vocabulary ---------------------------------------------------
 
-/// `g^k` at compile time (`g = x`, so repeated `mul_by_g` from `g^0 = 1`).
+/// `g^k` at compile time (`g = x`, so repeated `F64::mul_by_g` from `g^0 = 1`).
 const fn g_pow(k: usize) -> F64 {
     let mut acc = F64::ONE;
     let mut i = 0;
     while i < k {
-        acc = mul_by_g(acc);
+        acc = acc.mul_by_g();
         i += 1;
     }
     acc

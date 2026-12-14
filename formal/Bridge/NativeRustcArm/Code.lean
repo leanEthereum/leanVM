@@ -1,6 +1,8 @@
 module
 
 public import Bridge.NativeRustcArm.Code.Common.Program
+public import Bridge.NativeRustcArm.Code.Xmss.Offsets
+public import Bridge.NativeRustcArm.Code.Xmss.Labels
 public import Bridge.NativeRustcArm.Code.Sphincs.Offsets
 public import Bridge.NativeRustcArm.Code.Sphincs.Labels
 public meta import Bridge.RustcIngest.Arm

@@ -17,10 +17,9 @@ on:
 permissions:
   contents: read
 
-# A new push cancels a pull request's run, never main's: a pull request's SDE lanes skip the end-to-end suites on a
-# host that would emulate them, and main's runs are where those suites always run, so each must finish. Each push to
-# main has a group of its own, so it neither waits for nor replaces another push's run; cancel one by hand to save
-# runners. A cold run has its own group, so that a push to main does not cancel it.
+# A new push cancels a pull request's run, never main's, so that every push to main is tested. Each push to main has a
+# group of its own, so it neither waits for nor replaces another push's run; cancel one by hand to save runners. A cold
+# run has its own group, so that a push to main does not cancel it.
 concurrency:
   group: rust-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}${{ (github.event_name == 'schedule' || inputs.cold) && '-cold' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -107,15 +106,13 @@ jobs:
   # The stable prover's x86 lanes, which need VPCLMULQDQ: the test job's haswell selects the portable ones. Intel's
   # Software Development Emulator (SDE) runs the stable tree's tests on each chip, whatever CPU the runner has, and
   # stops on an instruction the chip lacks. Intel chips only: a `znver` build may emit AMD's SSE4a. On a runner without an
-  # extension of the chip that the code uses (`sde-host.py`), SDE emulates it and runs far slower. So the job runs on
-  # the self-hosted runners of `lean-ax162`, as `lean.yml`'s `lean-vm-formalization`, whose CPU has the extensions. A pull
-  # request from a fork stays on GitHub's, where the CPU varies: there it skips the two end-to-end suites if one is
-  # missing.
+  # extension of the chip that the code uses, SDE emulates it and runs far slower. So the job runs on the self-hosted
+  # runners of `lean-ax162`, as `lean.yml`'s `lean-vm-formalization`, whose CPU has the extensions.
   test-x86-lanes:
     name: Test (stable lanes, ${{ matrix.lane.name }})
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
+    runs-on: lean-ax162
     strategy:
       fail-fast: false
       matrix:
@@ -153,31 +150,14 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # Sets SDE_PATH.
       - uses: petarpetrovt/setup-sde@6d2773bc0ef3005fd52e0ae0bb91782321793aec # v6.0
-      - name: The runner's CPU and the chip's extensions it has
-        id: host
-        run: python3 -I .github/scripts/sde-host.py >> "$GITHUB_OUTPUT"
       # With an explicit `--target`, RUSTFLAGS and the runner reach only the target's code: build scripts run natively.
       - name: Test
         env:
-          MISSING: ${{ steps.host.outputs.missing }}
           CHIP: ${{ matrix.lane.chip }}
         run: |
           export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$SDE_PATH/sde64 $CHIP --"
-          args=(--release --target x86_64-unknown-linux-gnu
-                -p stable_primitives -p stable_pcs -p stable_keccak_gkr -p stable_lean_vm_core)
-          skip=()
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -n "$MISSING" ]; then
-            # The suites' tests by their exact names: without `--exact`, `--skip tests::` would also skip other crates'.
-            list=$(cargo test "${args[@]}" -- --list --format terse 2>&1) || { echo "$list"; exit 1; }
-            mapfile -t names < <(awk '
-              !/: test$/ && /Running/ { suite = /\/stable_keccak_gkr-/ ? "tests::" : /\/verifiers-/ ? "portable_verifier::" : "" }
-              suite != "" && index($0, suite) == 1 && sub(/: test$/, "")' <<< "$list")
-            if [ ${#names[@]} = 0 ]; then echo "::error::No test of the end-to-end suites to skip"; exit 1; fi
-            for name in "${names[@]}"; do skip+=(--skip "$name"); done
-            skip=(--exact "${skip[@]}")
-            echo "::notice::The runner lacks $MISSING, which SDE emulates: this pull request skips the ${#names[@]} end-to-end tests of stable_lean_vm_core's portable_verifier and stable_keccak_gkr's tests module. A push to main runs them."
-          fi
-          cargo test "${args[@]}" -- "${skip[@]}"
+          cargo test --release --target x86_64-unknown-linux-gnu \
+            -p stable_primitives -p stable_pcs -p stable_keccak_gkr -p stable_lean_vm_core
 
   clippy:
     name: Clippy
@@ -335,23 +315,3 @@ jobs:
       # `--with-metadata` resolves each package through `cargo metadata`, so dev-dependencies are read too.
       - name: Check for unused dependencies
         run: cargo machete --with-metadata
-
-  # A failed nightly run opens an issue, or comments on the open one.
-  nightly-failure:
-    needs: [ changes, test, test-arm64, test-x86-lanes, clippy, isa, isa-macos, doc, fmt, machete ]
-    if: failure() && github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    permissions:
-      issues: write
-    steps:
-      - name: Report the failure
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          title="Nightly cold CI failed: $GITHUB_WORKFLOW"
-          issue=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
-            --jq "map(select(.title == \"$title\"))[0].number // empty")
-          if [ -n "$issue" ]; then gh issue comment "$issue" --body "$GITHUB_WORKFLOW: $RUN"
-          else gh issue create --title "$title" --body "$GITHUB_WORKFLOW: $RUN"; fi
