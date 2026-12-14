@@ -39,8 +39,6 @@ holding its first `256` words and the byte table at the call's `byte_bits`:
   cells and the target sum (`sl_digits_tail`);
 * the encoding's row, its counter slot the counter's bytes and the padding (`sl_enc`).
 
-A layer that verifies has digits summing to the target (`digits_sum_of_verifyLayer`).
-
 An honest call's data (`SlData`) is what `Prover.sphincsLayer` reads: the parameter `P`, the
 index, the layer, the layer's part of the signature and the value it signs. Chain `i`'s rows hold
 in its digit's arm when its slots hold its values step by step (`SlData.chainAt`, `sl_chain`); the
@@ -145,6 +143,22 @@ def slEncW : ℕ → E
     else if d (i + 1) = 0 then slEncW i
     else slEncW i + wordN (slEncConst (i + 1) (d (i + 1)))
 
+/-- An encoding cell's top limb is zero. -/
+theorem slEncW_limb2 (i : ℕ) : (slEncW d i).limb 2 = 0 := by
+  induction i with
+  | zero => rfl
+  | succ i ih =>
+    simp only [slEncW]
+    split_ifs
+    · rfl
+    · exact ih
+    · rw [limb_add, ih, zero_add]
+      rfl
+
+theorem word_ofK (n : ℕ) : word n 0 = ofK (K.ofBits n) := by
+  rw [ofK_eq_ofLimbs]
+  rfl
+
 variable {d} {ρ : LName → E}
 
 /-- **The product's fold**: at the honest products, digit `i`'s arm at `d i < 16` writes
@@ -195,28 +209,23 @@ row's prefix, the signed value and `cb`. -/
 theorem sl_enc {rd : Reader} {ρ : LName → E} {cb : List UInt8} (hcb : cb.length = 4)
     (hb : ∀ j < 4, ρ (.cbyte j) = word (cb.getD j 0).toNat 0) (hm : SlotTail (ρ (.m 1)))
     (he : placedBytes 0 (ρ (.enc 0)) (ρ (.enc 1)) =
-      kHash (thPre (ρ .c0) ((slT spEncType).eval ρ) (word 0 0) ++ slotValue (ρ (.m 0)) (ρ (.m 1)) ++ cb)) :
+      kHash (thPre (ρ .c0) ((slT spEncType).eval ρ) (word 0 0) ++ slotValue (ρ (.m 0)) (ρ (.m 1)) ++ cb))
+    (hc0 : (ρ .c0).limb 2 = 0) (htT : ((slT spEncType).eval ρ).limb 2 = 0) (hm0 : (ρ (.m 0)).limb 2 = 0)
+    (hm1 : (ρ (.m 1)).limb 2 = 0) (he0 : (ρ (.enc 0)).limb 2 = 0) (he1 : (ρ (.enc 1)).limb 2 = 0) :
     Cmd.Sat rd ρ slEncCmd := by
+  have hy0 : ((Tm.add slCounter (kn (2 ^ 32))).eval ρ).limb 2 = 0 := by
+    simp only [Tm.eval, slCounter, lv, gk, hb 0 (by decide), hb 1 (by decide), hb 2 (by decide),
+      hb 3 (by decide), word_ofK, ← ofK_mul, ← ofK_add]
+    rfl
   have hy : slotValue ((Tm.add slCounter (kn (2 ^ 32))).eval ρ) ((kn 0 : Tm LName).eval ρ) =
       cb ++ 1 :: List.replicate 13 0 := by
     simp only [Tm.eval, slCounter, lv, gk, hb 0 (by decide), hb 1 (by decide), hb 2 (by decide),
       hb 3 (by decide)]
     exact counter_slot cb hcb
   refine th_enc_sat_of (c := 0) hcb hy hm slotTail_zero ?_
+    (thWords_tops hc0 htT rfl rfl rfl rfl rfl hm0 hm1 hy0 rfl) he0 he1
   rw [kstep_eq_kHash (by simp [hcb]), ← List.append_assoc]
   exact he
-
-/-! ## A verified layer's digits -/
-
-/-- **A layer that verifies has digits summing to the target**: its counter encodes what it signs. -/
-theorem digits_sum_of_verifyLayer {P M sig : List UInt8} {index layer : ℕ}
-    (h : (Id.run (Sphincs.verifyLayer (m := Id) keccakF1600 P index layer M sig)).isSome) :
-    (Id.run (Sphincs.digits (m := Id) keccakF1600 P layer (Sphincs.position index layer).1
-      (Sphincs.position index layer).2 M (sig.take 4))).sum = Sphincs.targetSum := by
-  by_contra hne
-  simp only [Sphincs.verifyLayer, Sphincs.wotsPublicKeyFromSignature, List.take_take,
-    show min 4 (4 + Sphincs.chainCount * Sphincs.valueBytes) = 4 from rfl] at h
-  simp [hne] at h
 
 /-! ## An honest call's data -/
 
@@ -275,9 +284,10 @@ theorem sl_chain {rd : Reader} {ρ : LName → E} (D : SlData) {i : ℕ} (hP : D
     (hv : (D.values.getD i []).length = 18)
     (hpre : ∀ j < spSteps, chainPre (ρ .c0) ((slT 0).eval ρ) i j =
       D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.chain D.leaf i j)
-    (hcv : ∀ u, ρ (.cv i (D.d i) u) = (Prover.bytesCells (D.chainAt i (u / 2))).getD (u % 2) 0)
-    (hend : D.d i < spSteps → gridAt slSt ρ i = D.chainAt i (spSteps - D.d i)) :
-    Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i (D.d i) u)) slSt i (D.d i) spSteps) := by
+    (hcv : ∀ u, (slSlot i (D.d i) u).eval ρ = (Prover.bytesCells (D.chainAt i (u / 2))).getD (u % 2) 0)
+    (hend : D.d i < spSteps → gridAt slSt ρ i = D.chainAt i (spSteps - D.d i))
+    (hc0 : (ρ .c0).limb 2 = 0) (htc : ((slT 0).eval ρ).limb 2 = 0) (hst : ∀ k, ((slSt k).eval ρ).limb 2 = 0) :
+    Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (slSlot i (D.d i)) slSt i (D.d i) spSteps) := by
   have hw : ∀ k, D.chainAt i k = kWalk (fun j => D.P ++ HashSig.address D.layer D.tree
       Sphincs.AddressType.chain D.leaf i j) (D.d i) k (D.values.getD i []) := fun k =>
     sp_chain_kWalk hP _ _ _ _ k _ _ hv
@@ -286,13 +296,14 @@ theorem sl_chain {rd : Reader} {ρ : LName → E} (D : SlData) {i : ℕ} (hP : D
     cases k with
     | zero => rw [hw, kWalk]; exact hv
     | succ k => rw [hw, kWalk_succ]; exact sp_length_outputValue _
-  have hslot : ∀ k, slotAt (fun u => lv (.cv i (D.d i) u)) ρ (2 * k) = D.chainAt i k ∧
-      SlotTail ((lv (.cv i (D.d i) (2 * k + 1)) : Tm LName).eval ρ) := by
+  have hslot : ∀ k, slotAt (slSlot i (D.d i)) ρ (2 * k) = D.chainAt i k ∧
+      SlotTail ((slSlot i (D.d i) (2 * k + 1)).eval ρ) := by
     intro k
-    simp only [slotAt, Tm.eval, hcv, show 2 * k / 2 = k by omega, show (2 * k + 1) / 2 = k by omega,
+    simp only [slotAt, hcv, show 2 * k / 2 = k by omega, show (2 * k + 1) / 2 = k by omega,
       show 2 * k % 2 = 0 by omega, show (2 * k + 1) % 2 = 1 by omega]
     exact bytesCells_slot (hlen k)
-  refine wotsChain_honest (fun k _ => (hslot k).2) fun k hk => ?_
+  refine wotsChain_honest hc0 htc (fun u => by rw [hcv]; exact bytesCells_limb2 _ _) hst
+    (fun k _ => (hslot k).2) fun k hk => ?_
   have hs := kWalk_succ (fun j => D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.chain D.leaf i j)
     (D.d i) k (D.values.getD i [])
   rw [(hslot k).1, show (lv LName.c0 : Tm LName).eval ρ = ρ .c0 from rfl, hpre _ hk, hw, ← hs, ← hw]
@@ -308,7 +319,7 @@ cells at their honest words, the digits summing to the target. -/
 theorem sl_digits {rd : Reader} {ρ : LName → E} (D : SlData) (hd : ∀ i < spV, D.d i < 16)
     (hdig : ∀ i < spV, ρ (.dig i) = Prover.count (D.d i))
     (hchain : ∀ i < spV, Cmd.SatList rd ρ
-      (wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i (D.d i) u)) slSt i (D.d i) spSteps))
+      (wotsChain (lv .c0) (slT 0) (slSlot i (D.d i)) slSt i (D.d i) spSteps))
     (hp : ∀ j, ρ (.prod j) = slProdW D.d j) (he : ∀ j, ρ (.encd j) = slEncW D.d j)
     (he0 : ρ (.enc 0) = slEncW D.d (spLoDigits - 1)) (he1 : ρ (.enc 1) = slEncW D.d (spV - 1))
     (hsum : ∑ j ∈ Finset.range spV, D.d j = 340) :
@@ -353,7 +364,9 @@ theorem sl_key_holds {rd : Reader} {ρ : LName → E} (hlane : IsInK (ρ .lane))
       keyStates (ρ .c0 :: (slT spPkType).eval ρ :: otsKeyCells fun k => (slSt k).eval ρ) k)
     (hleaf : placedBytes 0 (ρ (.leaf 0)) (ρ (.leaf 1)) =
       kHash (thPre (ρ .c0) ((slT spPkType).eval ρ) (word 0 0) ++
-        (List.range spV).flatMap (gridValue fun k => (slSt k).eval ρ))) :
+        (List.range spV).flatMap (gridValue fun k => (slSt k).eval ρ)))
+    (hc0 : (ρ .c0).limb 2 = 0) (htT : ((slT spPkType).eval ρ).limb 2 = 0) (hst' : ∀ k, ((slSt k).eval ρ).limb 2 = 0)
+    (hl0 : (ρ (.leaf 0)).limb 2 = 0) (hl1 : (ρ (.leaf 1)).limb 2 = 0) :
     Cmd.SatList rd ρ slKey := by
   have h41 : spStreamCells = 41 := rfl
   have e : keyBlocks (lv .c0) (slT spPkType) slSt slS (spBlocks - 1) =
@@ -392,9 +405,10 @@ theorem sl_key_holds {rd : Reader} {ρ : LName → E} (hlane : IsInK (ρ .lane))
         (cellsBytes ((lv .c0).eval ρ :: (slT spPkType).eval ρ :: otsKeyCells st))) := by
     rw [show spBlocks - 1 + 1 = 6 from rfl, keyHash (otsKey_input _ _ st) hB, hpre, hleaf]
   obtain ⟨hblocks, hL⟩ := keyRows_holds (rd := rd) (ρ := ρ) (c0 := lv .c0) (t := slT spPkType) (grid := slKeyGrid)
-    (state := slS) (G := otsKeyCells st) (n := spBlocks - 1) (by decide) hG (fun k hk => hst k hk)
+    (state := slS) (G := otsKeyCells st) (n := spBlocks - 1) (by decide) hG hc0 htT
+    (cellsPad_limb2 hst' otsPad_limb2 41) (fun k hk => hst k hk)
     (fl := .mk { odd := true, outTwo := true, place := some 0 }) (insL := slKeyLastIns.map (Tm.eval ρ))
-    (o0 := ρ (.leaf 0)) (o1 := ρ (.leaf 1)) rfl rfl rfl hLin hlast
+    (o0 := ρ (.leaf 0)) (o1 := ρ (.leaf 1)) rfl rfl rfl hLin hl0 hl1 hlast
   rw [slKey_eq, e, Cmd.satList_append]
   exact ⟨hblocks, keccak_sat (by rfl) (by rfl) hL, trivial⟩
 
@@ -439,6 +453,7 @@ noncomputable def slHonest (rd : Reader) (D : SlData) (args : List E) : LName �
   | .lane => D.lane
   | .dig i => Prover.count (D.d i)
   | .rc i k => rcWord rd 15 (D.d i) k
+  | .start k => (Prover.bytesCells (D.chainAt (k / 2) 0)).getD (k % 2) 0
   | .cv i v u => if v = D.d i then (Prover.bytesCells (D.chainAt i (u / 2))).getD (u % 2) 0 else 0
   | .prod i => slProdW D.d i
   | .encd i => slEncW D.d i
@@ -509,10 +524,13 @@ theorem list_sum_range (f : ℕ → ℕ) : ∀ n, ((List.range n).map f).sum = �
   | 0 => rfl
   | n + 1 => by rw [List.range_succ, List.map_append, List.sum_append, list_sum_range f n, Finset.sum_range_succ]; simp
 
-theorem y_mul_ofK (a : K) : yW * ofK a = E.ofLimbs 0 a := by
-  show E.ofLimbs (K.ofBits 0 * a + K.ofBits 1 * 0) (K.ofBits 0 * 0 + K.ofBits 1 * a + K.ofBits 1 * 0 * g) = _
-  rw [show K.ofBits 0 = 0 from rfl, show K.ofBits 1 = 1 from rfl]
-  simp
+theorem y_mul_ofK (a : K) : yW * ofK a = E.ofLimbs 0 a 0 := by
+  rw [ofK_eq_ofLimbs, show yW = word 0 1 from rfl, y_mul_ofLimbs]
+
+/-- `y` times a word of `K` has a zero top limb. -/
+theorem yW_mul_limb2 {a : E} (ha : IsInK a) : (yW * a).limb 2 = 0 := by
+  rw [eq_ofK_limb ha, y_mul_ofK]
+  rfl
 
 theorem SlData.lane_eq (D : SlData) :
     D.lane = ofK (K.ofLane (littleEndianLane D.ends 0)) := by
@@ -537,9 +555,11 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
     (hbb : ByteBits rd (args.getD 5 0)) (hP : D.P.length = 18) (hsig : 652 ≤ D.sig.length)
     (hsl : D.signed.length = 18) (hc : SpLayerCells (slHonest rd D args) D.P D.layer D.tree D.leaf)
     (hM : slotValue (args.getD 3 0) (args.getD 4 0) = D.signed) (hMt : SlotTail (args.getD 4 0))
-    (hsum : D.digits.sum = Sphincs.targetSum) :
+    (hsum : D.digits.sum = Sphincs.targetSum) (hz : ∀ j < 5, (args.getD j 0).limb 2 = 0) :
     Cmd.SatList rd (slHonest rd D args) spLayerRef.body := by
   set ρ := slHonest rd D args with hρ
+  have hc0 : (ρ .c0).limb 2 = 0 := hz 0 (by decide)
+  have htT : ∀ t, ((slT t).eval ρ).limb 2 = 0 := slT_limb2 (hz 1 (by decide)) hc.key
   have h36 : spV = 36 := rfl
   have h15 : spSteps = 15 := rfl
   -- the ends, piece by piece
@@ -554,6 +574,7 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
   have hlen : D.ends.length = 18 * 36 := by rw [hends, length_flatMap_range hel]
   have hgrid : ∀ k, (slSt k).eval ρ = honestGrid D.ends k := fun k ↦ slSt_honest k (by rw [hlen]; norm_num)
   have hgridF : (fun k => (slSt k).eval ρ) = honestGrid D.ends := funext hgrid
+  have hst : ∀ k, ((slSt k).eval ρ).limb 2 = 0 := fun k => by rw [hgrid]; rfl
   have hctr := SlData.ctr_length hsig
   have hd := SlData.d_lt (D := D)
   -- the encoding's value
@@ -577,10 +598,15 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
     sl_enc_value (ρ := ρ) (d := D.d) (fun _ => rfl) hol hdig
   -- the chains
   have hchain : ∀ i < spV, Cmd.SatList rd ρ
-      (wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i (D.d i) u)) slSt i (D.d i) spSteps) := by
+      (wotsChain (lv .c0) (slT 0) (slSlot i (D.d i)) slSt i (D.d i) spSteps) := by
     intro i hi
     refine sl_chain D hP (SlData.value_length hsig hi) (fun j hj => sl_preC hc (by omega) (by omega))
-      (fun u => by simp [ρ, slHonest]) fun _ => ?_
+      (fun u => by
+        unfold slSlot
+        split
+        · simp [ρ, slHonest, Tm.eval, show (2 * i + u) / 2 = i by omega, show u / 2 = 0 by omega,
+            show (2 * i + u) % 2 = u % 2 by omega]
+        · simp [ρ, slHonest, Tm.eval]) (fun _ => ?_) hc0 (htT 0) hst
     show gridValue (fun k => (slSt k).eval ρ) i = _
     rw [hgridF, gridValue_honest hlen hi, hends, drop_take_flatMap hel 36 i hi]
     simp only [he, ite_eq_left (show i < 36 by omega)]
@@ -596,14 +622,15 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
     exact (bytesCells_slot hk).1
   have hkeyRows : Cmd.SatList rd ρ slKey := by
     refine sl_key_holds (by rw [show ρ .lane = D.lane from rfl, D.lane_eq]; exact Value.ofK_isInK _)
-      (fun k _ => ?_) hkey
+      (fun k _ => ?_) hkey hc0 (htT _) hst (bytesCells_limb2 _ _) (bytesCells_limb2 _ _)
     rw [htpk, hgridF]
     rfl
   -- the body
   simp only [spLayerRef, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true]
   refine ⟨⟨⟨⟨sl_bytes hm hbb (c := fun j => (D.ctr.getD j 0).toNat) (fun j _ => (D.ctr.getD j 0).toNat_lt)
     (fun _ _ => rfl) (fun _ _ _ _ => rfl) (fun _ _ => rfl), sl_enc hctr (fun _ _ => rfl)
-    (by rw [show ρ (.m 1) = args.getD 4 0 from rfl]; exact hMt) (henc.trans rfl),
+    (by rw [show ρ (.m 1) = args.getD 4 0 from rfl]; exact hMt) (henc.trans rfl) hc0 (htT _) (hz 3 (by decide))
+    (hz 4 (by decide)) (slEncW_limb2 D.d 31) (slEncW_limb2 D.d 35),
     sl_lane (a := K.ofLane (littleEndianLane D.ends 0)) D.lane_eq⟩,
     sl_ranges hm (fun i _ => hd i) (fun _ _ => rfl) (fun _ _ _ _ => rfl)⟩,
     sl_digits D (fun i _ => hd i) (fun _ _ => rfl) hchain (fun _ => rfl) (fun _ => rfl) rfl rfl ?_⟩, hkeyRows⟩

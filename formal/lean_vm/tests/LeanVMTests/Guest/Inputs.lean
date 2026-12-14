@@ -46,12 +46,12 @@ theorem sphincs_claim :
 
 def tinyProgram : LeanIsaProgram := ⟨0, by decide, ![.xor 1 1 1]⟩
 
-/-- The word of limbs `lo`, `hi`. -/
-def w (lo hi : UInt64) : E := E.ofLimbs (K.ofLane lo) (K.ofLane hi)
+/-- The word of limbs `l0`, `l1`, `l2`. -/
+def w (l0 l1 l2 : UInt64) : E := E.ofLimbs (K.ofLane l0) (K.ofLane l1) (K.ofLane l2)
 
 /-- Two words of memory, one step. -/
 def tinyExecution : Execution tinyProgram :=
-  ⟨1, fun i ↦ if i.val = 0 then w 1 2 else w 3 4, 1⟩
+  ⟨1, fun i ↦ if i.val = 0 then w 1 2 3 else w 4 5 6, 1⟩
 
 /-- The decoder's input after the program. -/
 def executionInput : List Nat :=
@@ -59,7 +59,7 @@ def executionInput : List Nat :=
 
 /-- Guards `encodeGuestWitnessDecoderInput`'s execution: the memory's log-size, its words' limbs,
 the steps. -/
-theorem input_encoded : executionInput = [1, 1, 2, 3, 4, 1] := by
+theorem input_encoded : executionInput = [1, 1, 2, 3, 4, 5, 6, 1] := by
   decide +kernel
 
 /-- Guards `decodeExecution` against `encodeGuestWitnessDecoderInput`: the input after the

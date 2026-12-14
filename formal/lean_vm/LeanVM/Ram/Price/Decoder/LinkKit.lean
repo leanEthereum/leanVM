@@ -18,8 +18,7 @@ The tactics and the small bounds every link of the decoder's prices uses:
 * the primitives on numbers of a few limbs, `g^c` off the two tables or by squaring (`cellPow_le`,
   with the extractor's kit's `powSq_le`);
 * a site's cell `176` (`siteAt_le`), its packed cells being small (`CellTabs.lean`);
-* a digest of two cells (`digestOfCells_le`) or of two halves
-  (`digestFromHalves_le`).
+* a digest of two cells (`digestOfCells_le`).
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -87,22 +86,6 @@ theorem op_shl_le_128 {a b : ℕ} (ha : a < 2 ^ 128) (hb : b < 2 ^ 128) (h : a <
     op .shiftLeft a b ≤ word :=
   Price.op_le_word (Price.opPrice_le_four (o := .shiftLeft) ha hb (by simp only [Op.eval]; omega))
 
-theorem op_div_le_128 {a b : ℕ} (ha : a < 2 ^ 128) (hb : b < 2 ^ 128) :
-    op .divide a b ≤ word :=
-  Price.op_le_word (Price.opPrice_le_four (o := .div) ha hb
-    (by simp only [Op.eval]; exact lt_of_le_of_lt (Nat.div_le_self a b) ha))
-
-/-- A remainder of two limbs: its quotient, product, difference. -/
-theorem op_mod_le_128 {a b : ℕ} (ha : a < 2 ^ 128) (hb : b < 2 ^ 128) :
-    op .modulo a b ≤ 30 := by
-  have hq : a / b < 2 ^ 128 := lt_of_le_of_lt (Nat.div_le_self a b) ha
-  have hm : b * (a / b) < 2 ^ 128 := lt_of_le_of_lt (Nat.mul_div_le a b) ha
-  have h1 := Price.opPrice_le_four (o := .div) ha hb (by simpa [Op.eval] using hq)
-  have h2 := Price.opPrice_le_four (o := .mul) hb hq (by simpa [Op.eval] using hm)
-  have h3 := Price.opPrice_le_four (o := .sub) ha hm (by simp only [Op.eval]; omega)
-  simp only [op, opBody, fetch, put, A]
-  omega
-
 /-! ## Powers of `g` -/
 
 /-- An array of words. -/
@@ -146,9 +129,6 @@ theorem cellPow_le_small {c : ℕ} (hc : c < 16384) :
 
 /-! ## The sites' cells -/
 
-theorem siteAt_lt (a : Array ℕ) (k : ℕ) : siteAt a k < 2 ^ 16 :=
-  Nat.lt_of_le_of_lt Nat.and_le_right (by decide)
-
 /-- **A site's cell**: its packed number, shifted, masked. -/
 theorem siteAt_le {a : Array ℕ} (ha : Small a) {k : ℕ} (hk : k < 2 ^ 64) :
     Auto.LeanVM.Guest.DecodeR.siteAt.c0.price a k ≤ 176 := by
@@ -180,13 +160,6 @@ theorem mem_siteList_lt {a : Array ℕ} (ha : Small a) {n c : ℕ} (h : c ∈ si
 theorem digestOfCells_le (a b : E) :
     Auto.LeanVM.Guest.B1.Main.digestOfCells.c0.price a b ≤ 379 := by
   rw [Auto.LeanVM.Guest.B1.Main.digestOfCells.c0.price_eq]
-  link_norm
-  omega
-
-/-- A digest of its two halves (`digestFromHalves`). -/
-theorem digestFromHalves_le (p : E × E) :
-    Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price p ≤ 500 := by
-  rw [Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price_eq]
   link_norm
   omega
 

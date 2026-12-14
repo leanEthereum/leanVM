@@ -10,25 +10,25 @@ public import Statement.Fast.Field
 /-!
 # The fields
 
-`K = GF(2^64)`, `E = GF(2^128)` and the generator `g` of leanVM (specification §2,
+`K = GF(2^64)`, `E = GF(2^192)` and the generator `g` of leanVM (specification §2,
 `doc/leanvm/body/02-vm-specification.tex`), on machine words:
 
 ```text
 K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)      a 64-bit lane, bit i the coefficient of x^i
-E = K[y]/(y^2 + x·y + 1)                     two K limbs, limb i the coefficient of y^i
+E = K[y]/(y^3 + y + 1)                       three K limbs, limb i the coefficient of y^i
 g = x                                        a generator of K^× (order 2^64 - 1)
 ```
 
 `K` adds by `xor` and multiplies by the carry-less product of the lanes reduced by
-`x^64 = x^4 + x^3 + x + 1` (`FieldK.lean`); `E` multiplies by `y^2 = x·y + 1` (characteristic
+`x^64 = x^4 + x^3 + x + 1` (`FieldK.lean`); `E` multiplies by `y^3 = y + 1` (characteristic
 two). `K` inverts by Fermat, `a⁻¹ = a^(2^64 - 2)`, by Itoh and Tsujii's chain, and `E` by its norm
 to `K`; both send `0` to `0`. Negation is the identity and subtraction is addition. Wire words go
 through `K.ofBits`. Then the field encodings of Keccak: a lane as a `K` word, a `K` word as bytes,
 and a digest as two `E` elements.
 
-These are the operations only. That they make fields, and that `y^2 + x·y + 1` is irreducible
+These are the operations only. That they make fields, and that `y^3 + y + 1` is irreducible
 over `K`, is proved outside the statement (`common`), which also gives ring isomorphisms with
-CompPoly's `BF64` and its degree-two extension.
+CompPoly's `BF64` and its degree-three extension.
 -/
 
 @[expose] public section
@@ -101,40 +101,46 @@ def g : K := K.ofBits 0x2
 
 /-! ## `E` and its limbs -/
 
-/-- `E = K[y]/(y^2 + x·y + 1)`: the word `c0 + c1·y`. -/
+/-- `E = K[y]/(y^3 + y + 1)`: the word `c0 + c1·y + c2·y^2`. -/
 structure E where
-  /-- The word `c0 + c1·y`. -/
+  /-- The word `c0 + c1·y + c2·y^2`. -/
   ofLimbs ::
   /-- The coefficient of `y^0`. -/
   c0 : K
   /-- The coefficient of `y^1`. -/
   c1 : K
+  /-- The coefficient of `y^2`. -/
+  c2 : K
   deriving DecidableEq, Inhabited
 
 /-- Limb `i` of a word: the coefficient of `y^i`. -/
-def E.limb (x : E) (i : Fin 2) : K := if i = 0 then x.c0 else x.c1
+def E.limb (x : E) (i : Fin 3) : K := if i = 0 then x.c0 else if i = 1 then x.c1 else x.c2
 
 /-! ## `E`'s arithmetic
 
 Named definitions, so that unfolding one never runs a loop on a symbolic word. -/
 
 /-- The embedding `K ↪ E` as the `y^0` limb. -/
-def ofK (a : K) : E := ⟨a, 0⟩
+def ofK (a : K) : E := ⟨a, 0, 0⟩
 
 /-- `0` of `E`. -/
-def E.zero : E := ⟨0, 0⟩
+def E.zero : E := ⟨0, 0, 0⟩
 
 /-- `1` of `E`. -/
-def E.one : E := ⟨1, 0⟩
+def E.one : E := ⟨1, 0, 0⟩
 
 /-- The sum, limb by limb. -/
-def E.add (x y : E) : E := ⟨x.c0 + y.c0, x.c1 + y.c1⟩
+def E.add (x y : E) : E := ⟨x.c0 + y.c0, x.c1 + y.c1, x.c2 + y.c2⟩
 
-/-- The product, `y^2` reduced to `x·y + 1`:
-`(a0 + a1·y)(b0 + b1·y) = a0·b0 + a1·b1 + (a0·b1 + a1·b0 + a1·b1·x)·y`. -/
+/-- The product: the coefficients `d0, ..., d4` of `y^0, ..., y^4`, then `y^3 = y + 1` and
+`y^4 = y^2 + y` fold `d3` and `d4` back: `c0 = d0 + d3`, `c1 = d1 + d3 + d4`, `c2 = d2 + d4`. -/
 def E.mul (x y : E) : E :=
-  let c := x.c1 * y.c1
-  ⟨x.c0 * y.c0 + c, x.c0 * y.c1 + x.c1 * y.c0 + c * g⟩
+  let d0 := x.c0 * y.c0
+  let d1 := x.c0 * y.c1 + x.c1 * y.c0
+  let d2 := x.c0 * y.c2 + x.c1 * y.c1 + x.c2 * y.c0
+  let d3 := x.c1 * y.c2 + x.c2 * y.c1
+  let d4 := x.c2 * y.c2
+  ⟨d0 + d3, d1 + d3 + d4, d2 + d4⟩
 
 instance : Zero E := ⟨E.zero⟩
 instance : One E := ⟨E.one⟩
@@ -153,30 +159,34 @@ def E.pow (x : E) (n : Nat) : E := powBySquaring n x n 1
 
 instance : Pow E Nat := ⟨E.pow⟩
 
-/-- The norm to `K`, `N(x) = x·x̄ = c0^2 + g·c0·c1 + c1^2`, with the conjugate
-`x̄ = (c0 + g·c1) + c1·y`. -/
-def E.norm (x : E) : K := x.c0 * x.c0 + g * x.c0 * x.c1 + x.c1 * x.c1
+/-- The Frobenius `x ↦ x^(2^64)`: it fixes `K` and sends `y` to `y^2`, so
+`c0 + c1·y + c2·y^2 ↦ c0 + c2·y + (c1 + c2)·y^2`. -/
+def E.frobenius (x : E) : E := ⟨x.c0, x.c2, x.c1 + x.c2⟩
 
-/-- The inverse by the norm, `x⁻¹ = x̄ · N(x)⁻¹`; `0⁻¹ = 0`. -/
+/-- The inverse by the norm to `K`: with `m = σ(x)·σ²(x)` the product of `x`'s two conjugates,
+`x·m` lies in `K`, and `x⁻¹ = m · (x·m)⁻¹`; `0⁻¹ = 0`. -/
 def E.inv (x : E) : E :=
-  let n := (E.norm x)⁻¹
-  ⟨(x.c0 + g * x.c1) * n, x.c1 * n⟩
+  let s := E.frobenius x
+  let m := s * E.frobenius s
+  let n := (x * m).c0⁻¹
+  ⟨m.c0 * n, m.c1 * n, m.c2 * n⟩
 
 instance : Inv E := ⟨E.inv⟩
 
-def IsInK (x : E) : Prop := x.limb 1 = 0
+/-- A word lies in `K`: its `y` and `y^2` limbs are zero. -/
+def IsInK (x : E) : Prop := x.limb 1 = 0 ∧ x.limb 2 = 0
 
 instance : DecidablePred IsInK :=
-  fun x ↦ inferInstanceAs (Decidable (x.limb 1 = 0))
+  fun x ↦ inferInstanceAs (Decidable (x.limb 1 = 0 ∧ x.limb 2 = 0))
 
 abbrev addressOfIndex (i : Nat) : K := g ^ i
 
 /-- The eight little-endian bytes of a `K` word. -/
 def K.toBytes (a : K) : List UInt8 := Protocol.KeccakHash.wordBytes a.lane
 
-/-- The 16 bytes of an `E` word: its two limbs' bytes, `y^0` first. -/
+/-- The 24 bytes of an `E` word: its three limbs' bytes, `y^0` first. -/
 def E.toBytes (x : E) : List UInt8 :=
-  K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)
+  K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1) ++ K.toBytes (x.limb 2)
 
 end LeanVM.Parameters
 
@@ -184,15 +194,15 @@ namespace LeanVM.Protocol.KeccakHash
 
 open LeanVM.Parameters LeanVM.Semantics
 
-/-- A digest as the two field elements a transcript carries it in, its 128-bit halves
-`E(w0, w1)`, `E(w2, w3)`. -/
+/-- A digest as the two field elements a transcript carries it in, its 128-bit halves with a zero
+top limb, `E(w0, w1, 0)`, `E(w2, w3, 0)`. -/
 def digestHalves (digest : Digest256) : E × E :=
-  (E.ofLimbs (K.ofLane digest[0]) (K.ofLane digest[1]),
-    E.ofLimbs (K.ofLane digest[2]) (K.ofLane digest[3]))
+  (E.ofLimbs (K.ofLane digest[0]) (K.ofLane digest[1]) 0,
+    E.ofLimbs (K.ofLane digest[2]) (K.ofLane digest[3]) 0)
 
 def digestCells (digest : Digest256) : List E := [(digestHalves digest).1, (digestHalves digest).2]
 
-/-- The digest two field elements encode, the inverse of `digestHalves`. -/
+/-- The digest two field elements encode in their low limbs, the inverse of `digestHalves`. -/
 def digestFromHalves (halves : E × E) : Digest256 :=
   #v[(halves.1.limb 0).lane, (halves.1.limb 1).lane, (halves.2.limb 0).lane,
     (halves.2.limb 1).lane]

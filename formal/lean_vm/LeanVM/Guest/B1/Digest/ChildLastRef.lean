@@ -211,11 +211,13 @@ private theorem cclPad_eval (ρ : CcName → E) (n : ℕ) :
 private theorem const_eval (ρ : CcName → E) (l : List E) : (l.map Tm.const).map (Tm.eval ρ) = l := by
   simp [Function.comp_def, Tm.eval]
 
-private theorem cells_of (cells : List E) (n : ℕ) (hl : cells.length = n) :
+/-- A list of length `n` is its first `n` entries. -/
+theorem cells_of (cells : List E) (n : ℕ) (hl : cells.length = n) :
     ((List.range n).map fun i => cells.getD i 0) = cells :=
   List.ext_getElem (by simp [hl]) fun i _ h => by simp [List.getElem?_eq_getElem h]
 
-private theorem chain_zero {init : List E} {out : List E} :
+/-- The chain over no claim cells is the chain over one zero-padded block. -/
+theorem chain_zero {init : List E} {out : List E} :
     ChainR init (padCells [0] 0) 1 true out ↔
       ChainR init (padCells [] (16 * (claimCells * 0))) (blocks (claimCells * 0)) true out :=
   Iff.rfl

@@ -59,7 +59,7 @@ theorem runWithHash_of_allRet {α : Type} {P : α → Prop} (H : Bytes → Id Di
     exact ih e
   | commit _ ih =>
     intro s r e
-    obtain ⟨x0, x1, b0, b1, -, -, -, e⟩ :=
+    obtain ⟨root, rest, -, -, e⟩ :=
       (Compile.runWithHash_commit_eq_some_iff H F _ _ _ _ s r).mp e
     exact ih e
   | query _ ih =>
@@ -86,8 +86,8 @@ theorem built_of_announced {bytecode : List K} {proof : Proof} {layout : Layout}
   subst hx
   exact runWithHash_of_allRet _ _ (allRet_readSizes_built bytecode) hrun
 
-/-- The guest's first four columns are committed: the memory's three and the bytecode's. -/
-theorem committedCols_take : (B1.Tables.committedCols B1.Tables.nGlobalCols).take 4 = [0, 1, 2, 3] := by
+/-- The guest's first five columns are committed: the memory's four and the bytecode's. -/
+theorem committedCols_take : (B1.Tables.committedCols B1.Tables.nGlobalCols).take 5 = [0, 1, 2, 3, 4] := by
   decide +kernel
 
 /-- **A layout of a bytecode of `2^23` words stacks more than `2^19` words**, so its stack log is
@@ -114,8 +114,8 @@ theorem stackLog_ge_of_buildLayout {bytecode : List K} (hbl : bytecode.length = 
   generalize B1.Tables.tableHeightsOf tableRows = hs
   have hlen' := B1.Tables.columnKappas_length logMemory 19 hs
   have hcols : B1.Tables.committedCols B1.Tables.nGlobalCols =
-      [0, 1, 2, 3] ++ (B1.Tables.committedCols B1.Tables.nGlobalCols).drop 4 := by
-    conv_lhs => rw [← List.take_append_drop 4 (B1.Tables.committedCols B1.Tables.nGlobalCols)]
+      [0, 1, 2, 3, 4] ++ (B1.Tables.committedCols B1.Tables.nGlobalCols).drop 5 := by
+    conv_lhs => rw [← List.take_append_drop 5 (B1.Tables.committedCols B1.Tables.nGlobalCols)]
     rw [committedCols_take]
   have htot : 2 ^ 19 < B1.Tables.stackTotal (columnKappas logMemory 19 hs) := by
     unfold B1.Tables.stackTotal B1.Tables.committedKappas

@@ -5,9 +5,9 @@ public import LeanVM.Protocol.Keccak.Candidate
 public import LeanVM.Protocol.Keccak.Layer
 import LeanVM.Protocol.Keccak.Words
 import LeanVM.ToMathlib.Finset
-import LeanVM.Protocol.Compile.SpecRules.Grind
 import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `verifyKeccak` as a specification
@@ -171,9 +171,6 @@ def startDelta (col : ℕ → K) (inst : List E) (output : List E × E) (m : ℕ
   wSum h inst output.1 (segState h col m 12) +
     if m = 0 then wSum h inst output.1 (inState h col 1) else output.2
 
-theorem add_eq_zero_iff_E {a b : E} : a + b = 0 ↔ a = b := by
-  rw [add_eq_zero_iff_eq_neg, CharTwo.neg_eq]
-
 /-- A zero mismatch table: the middle state and the output's claim hold. -/
 theorem claims_of_zeroOn (col : ℕ → K) (inst : List E) (output : List E × E)
     (hz : ZeroOn (startDelta h col inst output) [] 1) :
@@ -182,10 +179,10 @@ theorem claims_of_zeroOn (col : ℕ → K) (inst : List E) (output : List E × E
   refine ⟨?_, ?_⟩
   · have := hz 1 (by norm_num)
     rw [startDelta, ite_eq_right (by norm_num)] at this
-    exact add_eq_zero_iff_E.1 this
+    exact Guest.Value.e_add_eq_zero_iff.1 this
   · have := hz 0 (by norm_num)
     rw [startDelta, ite_eq_left rfl] at this
-    exact add_eq_zero_iff_E.1 this
+    exact Guest.Value.e_add_eq_zero_iff.1 this
 
 /-- **After `committed`**: a true share and a true first claim leave the mismatch table's
 extension zero at the segment challenge. -/
@@ -231,7 +228,7 @@ open Classical in
 read); each layer's groups as in `layerSpec`. -/
 noncomputable def layersSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (R : β → Prop)
     (qk : β → ℕ → K) (P : ℕ)
-    (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * errE 46) ≤ εmax)
+    (h92 : (L₀ : ℝ≥0∞) * errE 92 ≤ εmax)
     (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax) (hβ : (L₀ : ℝ≥0∞) * errE 2 + T ≤ εmax) :
     (n d : ℕ) → d + n = 12 → (claim : KeccakClaim) → ClaimShape P claim →
       Spec (keccakLayers (P + 4) (List.range' d n) claim)
@@ -244,12 +241,12 @@ noncomputable def layersSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L�
       (fun _ h' ↦ ⟨hs, by rw [show d = 12 by omega] at h'; exact h'⟩) (fun _ _ h' ↦ h')
       le_rfl le_rfl le_rfl
   | n + 1, d, hd, claim, hs =>
-    ((layerSpec (T := T) hst hcard R (fun q ↦ statesAt (P + 4) (qk q) (d + 1)) d P claim hs h46
+    ((layerSpec (T := T) hst hcard R (fun q ↦ statesAt (P + 4) (qk q) (d + 1)) d P claim hs h92
       h3 hβ).mono (fun _ h' ↦ Doomed.mono h' fun q ⟨hc, hR⟩ ↦
         ⟨(claimTrue_round (P + 4) (qk q) (by omega) P claim).2 hc, hR⟩)
       (fun _ _ h' ↦ h') le_rfl zero_le le_rfl).bind' fun c ↦
     if hc : ClaimShape P c then
-      (layersSpec hst hcard R qk P h46 h3 hβ n (d + 1) (by omega) c hc).mono
+      (layersSpec hst hcard R qk P h92 h3 hβ n (d + 1) (by omega) c hc).mono
         (fun _ h' ↦ h'.2) (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl
     else Spec.dead.mono (fun _ h' ↦ hc h'.1) (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl
 
@@ -642,8 +639,7 @@ end
 /-!
 ## `verifyKeccak` as a specification
 
-`verify_keccak` (`crates/verifier/src/keccak.rs`) is `gkrProg` (`verifyKeccak_eq`, its two grinds
-of zero bits dropped): the segment challenge, `committed`, twelve layers, `gamma` and the opening
+`verify_keccak` (`crates/verifier/src/keccak.rs`) is `gkrProg` (`verifyKeccak_eq`): the segment challenge, `committed`, twelve layers, `gamma` and the opening
 (`openTail`). Candidates are stacks of type `β`, each with its `q_keccak` column `qk q` (word `n` at
 `qk q n`); `C h` is the set of candidates a history binds (`Stable`, at most `L₀`).
 
@@ -658,8 +654,8 @@ of zero bits dropped): the segment challenge, `committed`, twelve layers, `gamma
 | `gamma` | the batched claim is the opening's sum (`openF`) |
 | the opening | as in `sumcheckSpec`, then its slice claims hold |
 
-**Escape bounds** (each group, `|E| = 2^128`): the segment challenge `L₀/|E|` (the lead); per
-layer, `s` at `L₀·46/|E|` after a grind of `grindingBits 46 = 3` bits (`h46`), each pack and
+**Escape bounds** (each group, `|E| = 2^192`): the segment challenge `L₀/|E|` (the lead); per
+layer, the point at `L₀·92/|E|` (`h92`), each pack and
 position round at `L₀·3/|E|` (`h3`), `β` at `L₀·2/|E|` (the last one's follower `gamma` at
 `L₀·2/|E|`, `h2`); `gamma` at `L₀·2/|E|`, the batch being quadratic in it; each of the `h + 6`
 opening rounds at `L₀·2/|E|`.
@@ -689,21 +685,6 @@ def openTail (h : ℕ) (inst : List E) (first claim : KeccakClaim) (committed : 
   pure (r.1, slices)
 
 /-- `verify_keccak`, its `do` block's join points inlined. -/
-theorem verifyKeccak_split (h : ℕ) (inst : List E) (output inputs : List E × E) :
-    verifyKeccak h inst output inputs =
-      (VerifierProgram.grindProofOfWork (grindingBits keccakSegmentBits) >>= fun _ ↦
-      VerifierProgram.sampleChallenges keccakSegmentBits >>= fun segment ↦
-      VerifierProgram.readScalar >>= fun committed ↦
-      keccakLayers h (List.range keccakDepth) (keccakFirstClaim inst segment output committed)
-        >>= fun claim ↦
-      VerifierProgram.grindProofOfWork (grindingBits 2) >>= fun _ ↦
-      VerifierProgram.sampleChallenge >>= fun gamma ↦
-      openTail h inst (keccakFirstClaim inst segment output committed) claim committed inputs
-        gamma) := by
-  unfold verifyKeccak openTail openWeights
-  rfl
-
-/-- `verify_keccak` without its two grinds, of zero bits. -/
 def gkrProg (h : ℕ) (inst : List E) (output inputs : List E × E) :
     VerifierProgram (List E × List E) :=
   VerifierProgram.sampleChallenges keccakSegmentBits >>= fun segment ↦
@@ -715,8 +696,7 @@ def gkrProg (h : ℕ) (inst : List E) (output inputs : List E × E) :
 
 theorem verifyKeccak_eq (h : ℕ) (inst : List E) (output inputs : List E × E) :
     verifyKeccak h inst output inputs = gkrProg h inst output inputs := by
-  rw [verifyKeccak_split, grindingBits_eq_zero_of_le (show keccakSegmentBits ≤ 8 by decide),
-    grindingBits_eq_zero_of_le (show 2 ≤ 8 by decide)]
+  unfold verifyKeccak gkrProg openTail openWeights
   rfl
 
 /-! ### The specification -/
@@ -773,7 +753,7 @@ noncomputable def midSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
     (qk : β → ℕ → K) (P : ℕ) {inst segment : List E} {output inputs : List E × E}
     (hi : inst.length = P + 4) (hs : segment.length = 1) (hw : output.1.length = 1600)
     (committed : E) (hT : T ≤ εmax)
-    (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * errE 46) ≤ εmax)
+    (h92 : (L₀ : ℝ≥0∞) * errE 92 ≤ εmax)
     (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax)
     (h2 : (L₀ : ℝ≥0∞) * errE 2 + (L₀ : ℝ≥0∞) * errE 2 ≤ εmax) :
     Spec (keccakLayers (P + 4) (List.range keccakDepth)
@@ -790,7 +770,7 @@ noncomputable def midSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
     (layersSpec (T := (L₀ : ℝ≥0∞) * errE 2) hst hcard (fun q ↦
         CommTrue (P + 4) (qk q) inst segment output.1 committed ∧
           InTrue (P + 4) (qk q) inst inputs ∧ R q)
-      qk P h46 h3 h2 12 0 rfl first (firstClaim_shape committed hi hs hw))).bind' fun claim ↦
+      qk P h92 h3 h2 12 0 rfl first (firstClaim_shape committed hi hs hw))).bind' fun claim ↦
   if hc : ClaimShape P claim then
     ((doomSample (εmax := εmax) (T := 0) hst hcard _
       (fun gamma q ↦ claim.value + gamma * (committed + gamma * inputs.2) =
@@ -842,12 +822,12 @@ open Classical in
 /-- **The Keccak reduction** (`verify_keccak`, `keccak.rs`), round by round: from doom of "the
 output's claim, the middle state's agreement and the input words' claim hold at `inst`" to doom of
 "the `64` slice claims it leaves hold". The lead is the segment challenge's, `L₀/|E|`; every
-other group's lead is at most `L₀·46/|E|` after its grind; the follower's lead `T` after the
+other group's lead is at most `L₀·92/|E|`; the follower's lead `T` after the
 slices. -/
 noncomputable def gkrSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (R : β → Prop)
     (qk : β → ℕ → K) (P : ℕ) {inst : List E} {output inputs : List E × E}
     (hi : inst.length = P + 4) (hw : output.1.length = 1600) (hT : T ≤ εmax)
-    (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * errE 46) ≤ εmax)
+    (h92 : (L₀ : ℝ≥0∞) * errE 92 ≤ εmax)
     (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax)
     (h2 : (L₀ : ℝ≥0∞) * errE 2 + (L₀ : ℝ≥0∞) * errE 2 ≤ εmax) :
     Spec (verifyKeccak (P + 4) inst output inputs)
@@ -872,7 +852,7 @@ noncomputable def gkrSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
             rw [List.nil_append]
             exact zeroOn_of_first (P + 4) P rfl (qk q) hi hs output c hcomm htrue, hR⟩))
         (le_trans le_add_self h2)).bind' fun committed ↦
-      midSpec hst hcard R qk P hi hs hw committed hT h46 h3 h2
+      midSpec hst hcard R qk P hi hs hw committed hT h92 h3 h2
   else Spec.dead.mono (fun _ hd ↦ hs (hd.1.trans keccakSegmentBits_eq)) (fun _ _ h' ↦ h')
     le_rfl le_rfl le_rfl
 

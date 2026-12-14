@@ -72,10 +72,6 @@ theorem deferOfCells_of {d : BytecodeClaim} (hl : d.bytecodePoint.length = bytec
   simp
 
 set_option maxRecDepth 100000 in
-/-- `tabs = g_squares · g^236`'s word. -/
-theorem word_g236 : word 133823759239872512 0 = gen ^ 236 := by
-  rw [word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound; omega)]
-  congr 1
 
 theorem length_readCells (rd : Reader) (p : E) (n : ℕ) : (readCells rd p n).length = n := by
   rw [readCells_eq_memRun, length_memRun]
@@ -213,11 +209,7 @@ theorem main_sound_C {bytecode : List K}
         simp only [ne_eq, List.map_eq_nil_iff, List.range_eq_nil]
         exact h6
       rw [ite_neg' hne]
-      obtain ⟨htab, hcall⟩ := MF.agg h6
-      have hwin : WinTabs rd (σ (.n (val% «main» "s60.e.s0#1"))) := by
-        rw [htab, word_g236]; exact winTabs_of_expWinTab MF.win
-      obtain ⟨out, hol, hor, hb⟩ := cw.agg _ _ _ _ _ _ hcall hwin (lg σ 6) (by omega) MF.kids.2
-        MF.kids.1
+      obtain ⟨out, hol, hor, hb⟩ := cw.agg _ _ _ _ _ (MF.agg h6) (lg σ 6) (by omega) MF.kids.2 MF.kids.1
       have hdef : (decStmt σ rd).deferredClaim = out := by
         show deferOfCells (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24) = out
         rw [readCells_of_readsAt hor (by simp [BytecodeClaim.toWords, hol, bytecodeVars]),
@@ -401,9 +393,9 @@ theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap �
     obtain ⟨-, ho⟩ := hv hbl L hκ rd hL C V hV hle _ _ hbv (by rw [hp]; exact hexp)
     rw [hp] at ho
     exact ho
-  · intro ncg cpi cfresh ccarried dst tabs h hw m hm1 hm16 hN
+  · intro ncg cpi cfresh ccarried dst h m hm1 hm16 hN
     obtain ⟨hp, hba⟩ := body_ofV hV find_aggregate_claims h
-    exact (aggregate_claims_val hm hle hp hba hw m hm1 hm16 hN).2
+    exact (aggregate_claims_val hm hle hp hba m hm1 hm16 hN).2
 
 end Decoded
 

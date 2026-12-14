@@ -35,18 +35,6 @@
 /formal/lean_sig_asm/lake-manifest.json @codygunton @dhsorens
 /formal/lean_sig_asm/lean-toolchain @codygunton @dhsorens
 
-# The bindings' crate that links the proved machine code, the builds that keep its bytes (linked without relaxation),
-# and the CI that checks the shipped libraries hold them
-/bindings/proved_sphincs/ @codygunton @dhsorens
-/bindings/native/build.rs @codygunton @dhsorens
-/bindings/node/build.rs @codygunton @dhsorens
-/bindings/python/build.rs @codygunton @dhsorens
-/bindings/nim/lean_pq/abi.nim @codygunton @dhsorens
-/bindings/native/scripts/check-proved-objects.sh @codygunton @dhsorens
-/bindings/native/scripts/test-check-proved-objects.sh @codygunton @dhsorens
-/.github/workflows/bindings-ci.yml @codygunton @dhsorens
-/.github/workflows/bindings-release.yml @codygunton @dhsorens
-
 # Reusable ELF host, binary decoder, bridge, and assembly ingestion dependencies of statements
 /formal/elf/Elf/ElfWitness.lean @codygunton @dhsorens
 /formal/elf/Elf/ReadRegions.lean @codygunton @dhsorens

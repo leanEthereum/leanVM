@@ -39,6 +39,10 @@ KR_SLOTS, KR_CAP = fnrules.guest_const('KR_SLOTS'), fnrules.guest_const('KR_CAP'
 KR_FS, _SP = fnrules.guest_const('KR_FS'), range(8, fnrules.guest_const('KECCAK_STATE'))
 
 
+# a pack loop's parameters: its counter, its bound, the records, the previous point, the point
+LOOP_PARAMS = 5
+
+
 def _loop(bound, rounds, prev, point, step):
     """Its pack loop over the frame cells of its parameters `bound`, `rounds`, `prev`, `point` (its counter `x` the
     parameter `0`, `loopcc.py`): the record `rounds·x` read, the next one `rounds·x·g` written; the previous point
@@ -49,7 +53,7 @@ def _loop(bound, rounds, prev, point, step):
     fs = run(cell(KR_CAP * KR_FS, [(2, 1), (rounds, 1)]), num(0), num(1), 1, 0)
     fs1 = run(cell(0, [(rounds, 1)]), x, b, 1, KR_CAP * KR_FS + 1)
     return sig(
-        range(8), 8, [],
+        range(2 + LOOP_PARAMS), 2 + LOOP_PARAMS, [],
         pre=[cell(KR_CAP * s, [(2, 1), (rounds, 1)]) for s in range(KR_SLOTS)],
         preR=[run(cell(0, [(prev, 1)]), x, b, step, q) for q in range(step)] +
         ['⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + STREAM), fs],
@@ -70,7 +74,7 @@ for _f in range(2):
 
 
 # `keccak_layer__L1`'s contract, the first layer's (`keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota,
-# tabs, stream)`): its cursor's first `48` words, the claim's cells, its lanes pointer's `KECCAK_OUT_WORDS` words (the
+# stream)`): its cursor's first `48` words, the claim's cells, its lanes pointer's `KECCAK_OUT_WORDS` words (the
 # first claim's word weights), its point's runs (`8` a step of its pack loop, then its remainder's); it writes the out
 # claim's cells, point and pointers.
 OUT_WORDS = fnrules.guest_const('KECCAK_OUT_WORDS')
@@ -84,10 +88,9 @@ def _hp(k, q, d, bs=()):
 def _layer1():
     point = [run(_hp(0, 9, 2), num(0), ex(7), 8, q) for q in range(8)]
     out_point = [run(_hp(0, 10, 2), num(0), ex(7), 8, q) for q in range(8)]
-    tab = [run(cell(0, [(12, 1)]), num(0), num(64), 1, 0), run(cell(0, [(12, 1)]), num(0), num(2048), 1, 0),
-           run(cell(0, [(13, 1)]), num(0), num(8192), 1, 0)]
+    tab = [run(cell(0, [(12, 1)]), num(0), num(8192), 1, 0)]
     return sig(
-        range(14), None, [14, 15],
+        range(13), None, [13, 14],
         pre=[cell(k, [(5, 1)]) for k in range(48)] + [cell(k, [(9, 1)]) for k in list(range(4)) + list(range(6, 22))] +
         [_hp(k, 9, 3) for k in range(OUT_WORDS)],
         preR=[run(_hp(0, 9, 2, [(7, 8)]), num(0), ex(8), 1, 0)] + tab + point,

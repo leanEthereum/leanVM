@@ -15,13 +15,13 @@ CONTRACTS = {'verify_bus_gkr_loop0': sig(
     preR=[run(cell(0, [(5, 1)]), ex(2), ex(3), 1, 0)], term=['(%s, %s)' % (ex(2), ex(3))],
     postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), 1, 0)])}
 
-# `verify_bus_gkr(fs0, cursor, g_bus_mu, zeta, tabs, stream)`: the root-most layer's words at the cursor (two roots,
+# `verify_bus_gkr(fs0, cursor, g_bus_mu, zeta, stream)`: the root-most layer's words at the cursor (two roots,
 # then at most twelve children), the point of `log g_bus_mu` coordinates at `zeta` and the three leaf values returned
 CONTRACTS['verify_bus_gkr'] = sig(
-    range(8), None, [8, 9, 10],
-    pre=[cell(k, [(3, 1)]) for k in range(14)], preR=[stream(7)],
-    post=[cell(k, [(10, 1)]) for k in range(3)],
-    postR=[run(cell(0, [(3, 1)]), num(0), num(14), 1, 0), run(cell(0, [(5, 1)]), num(0), ex(4), 1, 0), stream(7)])
+    range(7), None, [7, 8, 9],
+    pre=[cell(k, [(3, 1)]) for k in range(14)], preR=[stream(6)],
+    post=[cell(k, [(9, 1)]) for k in range(3)],
+    postR=[run(cell(0, [(3, 1)]), num(0), num(14), 1, 0), run(cell(0, [(5, 1)]), num(0), ex(4), 1, 0), stream(6)])
 
 
 # ---- its counts (`scripts/count`)

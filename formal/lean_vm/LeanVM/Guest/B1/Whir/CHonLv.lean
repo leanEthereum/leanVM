@@ -49,19 +49,19 @@ namespace LvAt
 
 variable (L : LvAt) (logN : ℕ)
 
-/-- The level's round words. -/
-def rw : List E := match L.d with
-  | .next rw _ => rw
-  | .fin rw _ => rw
+/-- The level's fold rounds' words. -/
+def pairs : List (E × E) := match L.d with
+  | .next pairs _ => pairs
+  | .fin pairs _ => pairs
 
 /-- The Spec's state after the level's folds. -/
-abbrev s1 : WhirState := rsSt L.level L.s L.S L.rw
+abbrev s1 : WhirState := rsSt L.s L.S L.pairs
 
 /-- The sponge after the level's folds. -/
-abbrev F : Fs := rsF L.level L.S L.rw
+abbrev F : Fs := rsF L.s L.S L.pairs
 
-/-- The level's fold rounds. -/
-abbrev rounds : List FoldRound := rsRounds L.level L.s L.S L.rw
+/-- The level's fold challenges. -/
+abbrev alphas : List E := rsAlphas L.s L.S L.pairs
 
 /-- The message log after the level's folds. -/
 abbrev mu : ℕ := logN - L.s1.alphas.length
@@ -79,36 +79,34 @@ end LvAt
 /-- **The levels of a run, in order.** -/
 def lvsAt (logN : ℕ) : ℕ → List Whir.Level → WhirState → KeccakState → List (Digest256 × ℕ × ℕ × ℕ) → List E →
     List (List Opening) → List LvD → List LvAt
-  | index, [level], s, S, R, xs, os, [LvD.fin rw W] => [⟨level, s, S, R, xs, os, .fin rw W, index⟩]
-  | index, level :: next :: rest, s, S, R, xs, os, LvD.next rw W :: ds =>
-    ⟨level, s, S, R, xs, os, .next rw W, index⟩ ::
+  | index, [level], s, S, R, xs, os, [LvD.fin pairs W] => [⟨level, s, S, R, xs, os, .fin pairs W, index⟩]
+  | index, level :: next :: rest, s, S, R, xs, os, LvD.next pairs W :: ds =>
+    ⟨level, s, S, R, xs, os, .next pairs W, index⟩ ::
       lvsAt logN (index + 1) (next :: rest)
-        (W.glued logN index level (rsSt level s S rw) (rsF level S rw) (rsRounds level s S rw))
-        (W.F3 (rsF level S rw) (logN - (rsSt level s S rw).alphas.length)
-          (logN - (rsSt level s S rw).alphas.length + level.logInvRate) level.queries).squeeze.2.state
-        (W.roots (logN - (rsSt level s S rw).alphas.length) next R)
-        (xs.drop (rw.length + W.words.length)) os.tail ds
+        (W.glued logN index level (rsSt s S pairs) (rsF s S pairs) (rsAlphas s S pairs))
+        (W.F3 (rsF s S pairs) (logN - (rsSt s S pairs).alphas.length)
+          (logN - (rsSt s S pairs).alphas.length + level.logInvRate) level.queries).squeeze.2.state
+        (W.roots (logN - (rsSt s S pairs).alphas.length) next R)
+        (xs.drop ((tailWords pairs).length + W.words.length)) os.tail ds
   | _, _, _, _, _, _, _, _ => []
 
 /-- **A non-final level's step**: its reads and checks, and the next level's start. -/
 def LvAt.NextStep (logN index : ℕ) (L L' : LvAt) : Prop :=
-  ∃ (rw : List E) (W : NextW), L.d = .next rw W ∧ rw.length = 5 * L.level.fold ∧
-    RoundsOk L.level.fold L.S rw ∧ L.xs = rw ++ W.words ++ L'.xs ∧ L.os = W.phase :: L'.os ∧
-    NextOk logN index L.level (rsSt L.level L.s L.S rw) (rsF L.level L.S rw) L.R W ∧
-    L'.s = W.glued logN index L.level (rsSt L.level L.s L.S rw) (rsF L.level L.S rw)
-      (rsRounds L.level L.s L.S rw) ∧
-    L'.S = (W.F3 (rsF L.level L.S rw) (logN - (rsSt L.level L.s L.S rw).alphas.length)
-      (logN - (rsSt L.level L.s L.S rw).alphas.length + L.level.logInvRate)
+  ∃ (pairs : List (E × E)) (W : NextW), L.d = .next pairs W ∧ pairs.length = L.level.fold ∧
+    L.xs = tailWords pairs ++ W.words ++ L'.xs ∧ L.os = W.phase :: L'.os ∧
+    NextOk logN index L.level (rsSt L.s L.S pairs) (rsF L.s L.S pairs) L.R W ∧
+    L'.s = W.glued logN index L.level (rsSt L.s L.S pairs) (rsF L.s L.S pairs) (rsAlphas L.s L.S pairs) ∧
+    L'.S = (W.F3 (rsF L.s L.S pairs) (logN - (rsSt L.s L.S pairs).alphas.length)
+      (logN - (rsSt L.s L.S pairs).alphas.length + L.level.logInvRate)
       L.level.queries).squeeze.2.state ∧
-    L'.R = W.roots (logN - (rsSt L.level L.s L.S rw).alphas.length) L'.level L.R
+    L'.R = W.roots (logN - (rsSt L.s L.S pairs).alphas.length) L'.level L.R
 
 /-- **The final level's end.** -/
 def LvAt.FinStep (logN lane index : ℕ) (L : LvAt) (w : WhirEnd) : Prop :=
-  ∃ (rw : List E) (W : FinW), L.d = .fin rw W ∧ rw.length = 5 * L.level.fold ∧
-    RoundsOk L.level.fold L.S rw ∧ L.xs = rw ++ W.words ∧ L.os = [W.phase] ∧
-    FinOk logN index L.level (rsSt L.level L.s L.S rw) (rsRounds L.level L.s L.S rw)
-      (rsF L.level L.S rw) L.R W ∧
-    w = W.wend logN lane L.level (rsSt L.level L.s L.S rw) (rsF L.level L.S rw)
+  ∃ (pairs : List (E × E)) (W : FinW), L.d = .fin pairs W ∧ pairs.length = L.level.fold ∧
+    L.xs = tailWords pairs ++ W.words ∧ L.os = [W.phase] ∧
+    FinOk logN index L.level (rsSt L.s L.S pairs) (rsAlphas L.s L.S pairs) (rsF L.s L.S pairs) L.R W ∧
+    w = W.wend logN lane L.level (rsSt L.s L.S pairs) (rsF L.s L.S pairs)
 
 /-- What `lvsAt_run` gives. -/
 structure LvsAtRun (logN lane index : ℕ) (levels : List Whir.Level) (s : WhirState) (S : KeccakState)
@@ -131,28 +129,28 @@ theorem lvsAt_run (logN lane : ℕ) :
       (R : List (Digest256 × ℕ × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
       (ds : List LvD), LvsRunD logN lane index levels s S R xs os w ds →
       LvsAtRun logN lane index levels s S R xs os w (lvsAt logN index levels s S R xs os ds)
-  | [level], index, s, S, R, xs, os, w, [LvD.fin rw W], hD => by
-    obtain ⟨hrl, hrok, hxs, hos, hfin, hw⟩ := hD
+  | [level], index, s, S, R, xs, os, w, [LvD.fin pairs W], hD => by
+    obtain ⟨hrl, hxs, hos, hfin, hw⟩ := hD
     refine ⟨rfl, fun i h ↦ ?_, fun _ ↦ ⟨rfl, rfl, rfl, rfl, rfl⟩, fun i h ↦ absurd h (by simp [lvsAt]),
-      fun _ ↦ ⟨rw, W, rfl, hrl, hrok, hxs, hos, by simpa [lvsAt] using hfin, hw⟩, fun i h ↦ ?_⟩
+      fun _ ↦ ⟨pairs, W, rfl, hrl, hxs, hos, by simpa [lvsAt] using hfin, hw⟩, fun i h ↦ ?_⟩
     · obtain rfl : i = 0 := by simp [lvsAt] at h; omega
       rfl
     · obtain rfl : i = 0 := by simp [lvsAt] at h; omega
       rfl
-  | level :: next :: rest, index, s, S, R, xs, os, w, LvD.next rw W :: ds, hD => by
-    obtain ⟨xs', os', hrl, hrok, hxs, hos, hnext, hD'⟩ := hD
-    have hxs' : xs.drop (rw.length + W.words.length) = xs' := by rw [hxs]; exact drop_words
+  | level :: next :: rest, index, s, S, R, xs, os, w, LvD.next pairs W :: ds, hD => by
+    obtain ⟨xs', os', hrl, hxs, hos, hnext, hD'⟩ := hD
+    have hxs' : xs.drop ((tailWords pairs).length + W.words.length) = xs' := by rw [hxs]; exact drop_words
     have hos' : os.tail = os' := by rw [hos]; rfl
     have ih := lvsAt_run logN lane (next :: rest) (index + 1) _ _ _ xs' os' w ds hD'
     rw [← hxs', ← hos'] at ih
     set L' := lvsAt logN (index + 1) (next :: rest)
-      (W.glued logN index level (rsSt level s S rw) (rsF level S rw) (rsRounds level s S rw))
-      (W.F3 (rsF level S rw) (logN - (rsSt level s S rw).alphas.length)
-        (logN - (rsSt level s S rw).alphas.length + level.logInvRate) level.queries).squeeze.2.state
-      (W.roots (logN - (rsSt level s S rw).alphas.length) next R)
-      (xs.drop (rw.length + W.words.length)) os.tail ds with hL'
-    have e : lvsAt logN index (level :: next :: rest) s S R xs os (LvD.next rw W :: ds) =
-        ⟨level, s, S, R, xs, os, .next rw W, index⟩ :: L' := rfl
+      (W.glued logN index level (rsSt s S pairs) (rsF s S pairs) (rsAlphas s S pairs))
+      (W.F3 (rsF s S pairs) (logN - (rsSt s S pairs).alphas.length)
+        (logN - (rsSt s S pairs).alphas.length + level.logInvRate) level.queries).squeeze.2.state
+      (W.roots (logN - (rsSt s S pairs).alphas.length) next R)
+      (xs.drop ((tailWords pairs).length + W.words.length)) os.tail ds with hL'
+    have e : lvsAt logN index (level :: next :: rest) s S R xs os (LvD.next pairs W :: ds) =
+        ⟨level, s, S, R, xs, os, .next pairs W, index⟩ :: L' := rfl
     rw [e]
     have hl0 : 0 < L'.length := by rw [ih.len]; simp
     obtain ⟨s0, c0, r0, x0, o0⟩ := ih.start hl0
@@ -166,7 +164,7 @@ theorem lvsAt_run (logN lane : ℕ) :
       · simp only [Nat.add_zero, List.getD_cons_zero, List.getD_cons_succ]
         have hl := ih.level 0 hl0
         simp only [List.getElem?_cons_zero, Option.some.injEq] at hl
-        refine ⟨rw, W, rfl, hrl, hrok, ?_, ?_, hnext, s0, c0, ?_⟩
+        refine ⟨pairs, W, rfl, hrl, ?_, ?_, hnext, s0, c0, ?_⟩
         · rw [x0, hxs', hxs]
         · rw [o0, hos', hos]
         · rw [r0, ← hl]
@@ -215,12 +213,12 @@ namespace LvAt
 variable (L : LvAt) (logN : ℕ)
 
 /-- The sponge's state after the level's folds. -/
-def S1 : KeccakState := roundsCap L.level.fold L.S L.rw
+def S1 : KeccakState := (tailRun L.pairs L.S L.s.claim).2.2
 
 /-- The non-final level's reads (dummy at the final one). -/
 def nw : NextW := match L.d with
   | .next _ W => W
-  | .fin _ _ => ⟨0, 0, [], 0, 0, 0, []⟩
+  | .fin _ _ => ⟨0, 0, 0, 0, []⟩
 
 /-- The final level's reads (dummy at a non-final one). -/
 def fw : FinW := match L.d with
@@ -255,19 +253,18 @@ def phase : List Opening := match L.d with
 
 /-- The level's record (a default one at the final level). -/
 def osRec : OsRec := match L.d with
-  | .next _ W => W.osRec logN L.ix L.level L.s1 L.F L.rounds
+  | .next _ W => W.osRec logN L.ix L.level L.s1 L.F L.alphas
   | .fin _ _ => default
 
-/-- **The guest's data of a non-final level**, given the root's cells, the pointer of `sent` and
-the sponge's pointers `p` (`OsPtrs.mid`). -/
-def midW (r0 r1 pS : E) (p : E × E × E × E × E) : MidW :=
-  ⟨L.rw, L.nw.x0, L.nw.x1, L.nw.high, L.nw.n1, L.nw.y0, L.nw.nn, r0, r1, pS, p.1, p.2.1, p.2.2.1,
-    p.2.2.2.1, p.2.2.2.2⟩
+/-- **The guest's data of a non-final level**: its words, the root's cells `r0, r1`, the
+sponge's pointers those of `P` (the placement's). -/
+def midW (r0 r1 : E) (P : MidW) : MidW :=
+  { P with pairs := L.pairs, x0 := L.nw.x0, x1 := L.nw.x1, y0 := L.nw.y0, nq := L.nw.nq, r0 := r0, r1 := r1 }
 
-/-- **The guest's data of the final level**, given the root's cells, the pointer of the
-normalized lane and the sponge's pointers `p` (`OsPtrs.fin`). -/
-def finWD (r0 r1 pH : E) (p : E × E × E) : FinWD :=
-  ⟨L.rw, L.fw.fold, L.fw.nn, r0, r1, pH, p.1, p.2.1, p.2.2⟩
+/-- **The guest's data of the final level**: its words, the root's cells `r0, r1`, the
+normalized polynomial's pointer `pH`, the sponge's pointers those of `P` (the placement's). -/
+def finWD (r0 r1 pH : E) (P : FinWD) : FinWD :=
+  { P with pairs := L.pairs, poly := L.fw.poly, nq := L.fw.nq, r0 := r0, r1 := r1, pH := pH }
 
 /-- **The guest's claim at the level's start**: the Spec's plus the deficit of the records
 `recs` before it. -/

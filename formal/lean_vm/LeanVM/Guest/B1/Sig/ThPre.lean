@@ -50,11 +50,6 @@ theorem byteOf_ofNat_eq {n k m : ℕ} (hk : k < 8) (h : n % 2 ^ 64 / 2 ^ (8 * k)
   rw [byteOf_toNat _ _ hk]
   simpa [UInt64.toNat_ofNat] using h
 
-/-- Byte `k` of a word below `2^64`. -/
-theorem byteOf_ofNat_lt {n k m : ℕ} (hn : n < 2 ^ 64) (hk : k < 8) (h : n / 2 ^ (8 * k) % 256 = m % 256) :
-    byteOf (UInt64.ofNat n) k = m.toUInt8 :=
-  byteOf_ofNat_eq hk (by rw [Nat.mod_eq_of_lt hn]; exact h)
-
 theorem bigEndian_one (x : ℕ) : HashSig.bigEndian 1 x = [(x / 256 ^ 0).toUInt8] := rfl
 
 theorem bigEndian_three (x : ℕ) : HashSig.bigEndian 3 x =

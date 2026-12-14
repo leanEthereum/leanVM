@@ -7,8 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.OsProtoSpec
+public import LeanVM.Guest.B1.Whir.Calls
+public import LeanVM.Guest.B1.Whir.FinishSplit
+public import LeanVM.Guest.B1.Whir.TailRun
 public import LeanVM.Guest.B1.Place.OsKids
+public import LeanVM.Guest.B1.Place.OsBos
 public import LeanVM.Guest.B1.Tables.FlatAt
 import LeanVM.Guest.StmtsAppend
 meta import LeanVM.KernelRfl
@@ -18,7 +21,8 @@ import Mathlib.Data.List.GetD
 /-!
 # `open_stacked`'s frames
 
-The head calls `assert_small_g_power` twice (`headFrames`). A level (`Whir.osLevel`) is its rounds, its message and its query grind (`lvPre`, no dispatch),
+The head calls `assert_small_g_power` twice (`headFrames`). A level (`Whir.osLevel`) is its rounds (each a
+`plain_round` call), its message and its query grind (`lvPre`, no dispatch),
 its positions (one dispatch into `level_positions`, `osPosCall`) and the rest (`lvPost`: on a
 non-final level `is_zero` of `λ`, `lvIzF`, then one dispatch into `level_queries`, `osQCallOf`).
 `osLvKOf σ c`: the levels' frames as `OsLvK`s; `osLvKOf_get`: level `l`'s, at the state
@@ -124,7 +128,7 @@ theorem osStIn_atoms (run : Bool) (sp b : ℕ) : Atoms (osStIn run sp b) := by
 
 /-- `osLam`'s frame: `is_zero` of `λ`. -/
 def lamIz (s : OsSt) : Option V × FnId × List V × List V :=
-  (none, fn_idx% «is_zero», [.n (osLam s).2.lam], [.n ((osLam s).2.lam + 14)])
+  (none, fn_idx% «is_zero», [.n (osLam s).2.lam], [.n ((osLam s).2.lam + 2)])
 
 theorem osLam_callSF (σ : Val) (s : OsSt) : (osLam s).1.filterMap (Stmt.callSF σ) = [lamIz s] := by
   unfold osLam
@@ -132,18 +136,14 @@ theorem osLam_callSF (σ : Val) (s : OsSt) : (osLam s).1.filterMap (Stmt.callSF 
     callSF_atoms σ _ (osPad_atoms _ _), List.nil_append]
   rfl
 
-theorem osHsCoefs_atoms (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) :
-    ∀ n i k, Atoms (osHsCoefs src dst sc si di n i k).1
+theorem osHsCoefs_atoms (src dst : ℕ) (sc : ℕ → ℕ) : ∀ n i k, Atoms (osHsCoefs src dst sc n i k).1
   | 0, _, _ => rfl
   | n + 1, i, k => by
-    refine atoms_append ?_ (osHsCoefs_atoms src dst sc si di n (i + 1) _)
+    refine atoms_append ?_ (osHsCoefs_atoms src dst sc n (i + 1) _)
     unfold osHsCoef; split_ifs <;> rfl
 
-theorem osHsMid_atoms (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Atoms (osHsMid c lvl lv s).1 :=
-  osHsCoefs_atoms _ _ _ _ _ _ _ _
-
 theorem osHsFinal_atoms (c : OsCfg) (lv : OsLv) (s : OsSt) : Atoms (osHsFinal c lv s).1 :=
-  atoms_append (osHeap_atoms _ _) (osHsCoefs_atoms _ _ _ _ _ _ _ _)
+  atoms_append (osHeap_atoms _ _) (osHsCoefs_atoms _ _ _ _ _ _)
 
 theorem osGlue_atoms (c : OsCfg) (lvl : ℕ) (s : OsSt) : Atoms (osGlue c lvl s).1 := rfl
 
@@ -157,19 +157,13 @@ theorem atoms_of_isAtom : ∀ l : List Stmt, l.all Stmt.isAtom = true → Atoms 
 theorem gcInlineT_atoms (b o : ℕ) (w tabs : V) : Atoms (gcInlineT b o w tabs) :=
   atoms_of_isAtom _ (renameList_isAtom _ _ (gcPre_isAtom b))
 
-theorem osRoundCore_atoms (c : OsCfg) (b cb co claim i sp : ℕ) (run : Bool) (pad : Option ℕ) :
-    Atoms (osRoundCore c b cb co claim i sp run pad) := by
-  unfold osRoundCore
-  refine atoms_append ?_ (atoms_append (osStIn_atoms _ _ _) (atoms_append (osPad_atoms _ _)
-    (atoms_append rfl (atoms_cons rfl (atoms_append (gcInlineT_atoms _ _ _ _) rfl)))))
-  simp [Atoms, atomS, List.range_succ]
-
-theorem osRound_atoms (c : OsCfg) (i : ℕ) (s : OsSt) : Atoms (osRound c i s).1 :=
-  osRoundCore_atoms _ _ _ _ _ _ _ _ _
-
-theorem osRounds_plain (c : OsCfg) : ∀ i n s, Plain (osRounds c i n s).1
+theorem osTailRounds_plain (tch : ℕ) : ∀ j n s, Plain (osTailRounds tch j n s).1
   | _, 0, _ => rfl
-  | i, n + 1, _ => plain_append (plain_of_atoms (osRound_atoms _ _ _)) (osRounds_plain c (i + 1) n _)
+  | j, n + 1, _ => plain_append (plain_append (plain_of_atoms (osPtr_atoms _))
+      (plain_append (plain_of_atoms (osCurS_atoms _)) rfl)) (osTailRounds_plain tch (j + 1) n _)
+
+theorem osRounds_plain (c : OsCfg) (i n : ℕ) (s : OsSt) : Plain (osRounds c i n s).1 := by
+  rw [osRounds_eq]; exact osTailRounds_plain _ _ _ _
 
 theorem osRates_plain (c : OsCfg) (lvl : ℕ) (s : OsSt) : Plain (osRates c lvl s).1 := by
   unfold osRates
@@ -177,26 +171,19 @@ theorem osRates_plain (c : OsCfg) (lvl : ℕ) (s : OsSt) : Plain (osRates c lvl 
 
 theorem osQGrind_plain (s : OsSt) : Plain (osQGrind s).1 := plain_of_atoms (gcInlineT_atoms _ _ _ _)
 
-theorem osFinalMsg_plain (c : OsCfg) (lv : OsLv) (s : OsSt) : Plain (osFinalMsg c lv s).1 :=
+theorem osFinalMsg_plain (c : OsCfg) (s : OsSt) : Plain (osFinalMsg c s).1 :=
   plain_append (plain_of_atoms (osPtr_atoms _)) (plain_append (plain_of_atoms (osCurS_atoms _)) rfl)
 
 theorem osCommit_plain (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Plain (osCommit c lvl lv s).1 := by
-  have h1 : ∀ t, Plain (osCurS t).1 := fun t ↦ plain_of_atoms (osCurS_atoms t)
   have h2 : ∀ P b o (t : OsSt), Plain (osMatS P b o t).1 := fun P b o t ↦
     plain_of_atoms (osMatS_atoms P b o t)
-  have h4 : ∀ b o w t, Plain (gcInlineT b o w t) := fun b o w t ↦ plain_of_atoms (gcInlineT_atoms b o w t)
-  have h5 : ∀ t, Plain (osPtr t).1 := fun t ↦ plain_of_atoms (osPtr_atoms t)
   have h6 : ∀ p k, Plain (osPad p k).1 := fun p k ↦ plain_of_atoms (osPad_atoms p k)
   have h7 : ∀ p b, Plain (stLoadT p b) := fun _ _ ↦ rfl
+  have h8 : ∀ r sp b, Plain (osStIn r sp b) := fun r sp b ↦ plain_of_atoms (osStIn_atoms r sp b)
   unfold osCommit
-  simp only [Plain] at h1 h2 h4 h5 h6 h7
-  simp only [Plain, List.all_append, List.all_cons, List.all_nil, plainS,
-    plain_of_atoms (osHeap_atoms _ _), h1, h2, h4, h5, h6, h7, osPerm, permA, Bool.and_true]
-
-theorem osTailRounds_plain (tch : ℕ) : ∀ j n s, Plain (osTailRounds tch j n s).1
-  | _, 0, _ => rfl
-  | j, n + 1, _ => plain_append (plain_append (plain_of_atoms (osPtr_atoms _))
-      (plain_append (plain_of_atoms (osCurS_atoms _)) rfl)) (osTailRounds_plain tch (j + 1) n _)
+  simp only [Plain] at h2 h6 h7 h8
+  simp only [Plain, List.all_append, List.all_cons, List.all_nil, plainS, h2, h6, h7, h8, osPerm, permA,
+    osPackTop, osLanes2, addrT, Bool.and_true]
 
 theorem osTail_plain (c : OsCfg) (s : OsSt) : Plain (osTail c s).1 := by
   unfold osTail
@@ -265,20 +252,20 @@ noncomputable def selName (σ : Val) (c : OsCfg) (lvl : ℕ) (f : OsLv → FnId)
 def lvPosSt (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : OsSt :=
   let rt := osRates c lvl s
   let f := osRounds c lv.foldsOff lv.folds rt.2
-  (osQGrind (if lvl = c.yrLevel then osFinalMsg c lv f.2 else osCommit c lvl lv f.2).2).2
+  (osQGrind (if lvl = c.yrLevel then osFinalMsg c f.2 else osCommit c lvl lv f.2).2).2
 
 /-- A level before its positions: its `level_rate` values, its rounds, its message, its query grind. -/
 def lvPre (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt :=
   let rt := osRates c lvl s
   let f := osRounds c lv.foldsOff lv.folds rt.2
-  let m := if lvl = c.yrLevel then osFinalMsg c lv f.2 else osCommit c lvl lv f.2
+  let m := if lvl = c.yrLevel then osFinalMsg c f.2 else osCommit c lvl lv f.2
   rt.1 ⧺ f.1 ⧺ m.1 ⧺ (osQGrind m.2).1
 
 /-- A level after its positions. -/
 def lvPost (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt :=
   let sq := osPositions c lvl (lvPosSt c lvl lv s)
   let la := if lvl = c.yrLevel then (([] : List Stmt), sq.2) else osLam sq.2
-  let h := if lvl = c.yrLevel then osHsFinal c lv la.2 else osHsMid c lvl lv la.2
+  let h := if lvl = c.yrLevel then osHsFinal c lv la.2 else (([] : List Stmt), la.2)
   let q := osQueries c lvl lv h.2
   let g := if lvl = c.yrLevel then (([] : List Stmt), q.2) else osGlue c lvl q.2
   la.1 ⧺ h.1 ⧺ q.1 ⧺ g.1
@@ -292,7 +279,7 @@ theorem lvPre_plain (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Plain (lvPr
   refine plain_append (plain_append (plain_append (osRates_plain _ _ _) (osRounds_plain _ _ _ _)) ?_)
     (osQGrind_plain _)
   split_ifs
-  · exact osFinalMsg_plain _ _ _
+  · exact osFinalMsg_plain _ _
   · exact osCommit_plain _ _ _ _
 
 theorem osPositions_callSF (σ : Val) (c : OsCfg) (lvl : ℕ) (s : OsSt) :
@@ -346,11 +333,11 @@ theorem lvPost_callSF (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) 
     split_ifs
     · rfl
     · exact callSF_atoms σ _ (osGlue_atoms _ _ _)
-  have hh : ∀ t : OsSt, ((if lvl = c.yrLevel then osHsFinal c lv t else osHsMid c lvl lv t).1).filterMap
+  have hh : ∀ t : OsSt, ((if lvl = c.yrLevel then osHsFinal c lv t else (([] : List Stmt), t)).1).filterMap
       (Stmt.callSF σ) = [] := fun t ↦ by
     split_ifs
     · exact callSF_atoms σ _ (osHsFinal_atoms _ _ _)
-    · exact callSF_atoms σ _ (osHsMid_atoms _ _ _ _)
+    · rfl
   rw [ha, hg, hh, osQueries_callSF]
   simp only [List.append_nil]
   rfl
@@ -410,11 +397,8 @@ def resFrames1 (c : OsCfg) (rts : List (List ℕ)) (tch bd lvl : ℕ) (lv : OsLv
     (mats : List OsMat) (k : ℕ) : List (Option V × FnId × List V × List V) :=
   let rt := rts.getD lvl []
   let bp := osMatP c.plan mats bd (lvl * ligColsCap) (k + 1)
-  let m2 := osMatsAfter c.plan mats bd (lvl * ligColsCap) (k + 1)
-  let hp := osMatP c.plan m2 (osHs c) (lvl * hsStride) bp.2.2
-  let j := hp.2.2
-  [(none, osResidualName lv, [.n k, .n bp.2.1, .n hp.2.1, .n j, .n (rt.getD 2 0), .n (rt.getD 3 0)],
-      osRun (j + 1) 2),
+  let j := bp.2.2
+  [(none, osResidualName lv, [.n k, .n bp.2.1, .n j, .n (rt.getD 2 0), .n (rt.getD 3 0)], osRun (j + 1) 2),
     (none, fn_idx% «is_zero», [.n (j + 3)], [.n (j + 4)]),
     (none, osSlowName c lv, (osSlowCall1 c rts tch bd lvl lv mats k).1, (osSlowCall1 c rts tch bd lvl lv mats k).2)]
 
@@ -491,16 +475,35 @@ def osTlA (c : OsCfg) : List Stmt := (osTail c (osLevels c 0 c.levels (osHead c)
 theorem callS_atoms {l : List Stmt} (h : Atoms l) : l.filterMap Main.Stmt.callS = [] :=
   (callSF_plain (fun _ ↦ 0) l (plain_of_atoms h)).symm.trans (callSF_atoms _ l h)
 
+/-- A level's commitment calls `squeeze_point_from` once, with three arguments and one result. -/
+theorem osCommit_callS (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : ∃ a r : List V,
+    (osCommit c lvl lv s).1.filterMap Main.Stmt.callS = [(none, spfName lv.logCols, a, r)] ∧
+    a.length = 3 ∧ r.length = 1 := by
+  unfold osCommit
+  dsimp only
+  simp only [List.filterMap_append, callS_atoms (osStIn_atoms _ _ _), callS_atoms (osPad_atoms _ _),
+    callS_atoms (osMatS_atoms _ _ _ _), List.nil_append]
+  exact ⟨_, _, rfl, rfl, rfl⟩
+
+/-- The final message calls `opening_message` once, with three arguments and four results. -/
+theorem osFinalMsg_callS (c : OsCfg) (s : OsSt) : ∃ a r : List V,
+    (osFinalMsg c s).1.filterMap Main.Stmt.callS = [(none, omName (c.yrLen, 1), a, r)] ∧
+    a.length = 3 ∧ r.length = 4 := by
+  unfold osFinalMsg
+  dsimp only
+  simp only [List.filterMap_append, callS_atoms (osCurS_atoms _), callS_atoms (osPtr_atoms _), List.nil_append]
+  exact ⟨_, _, rfl, rfl, by simp [osRun]⟩
+
 theorem osTailRounds_callS (tch : ℕ) : ∀ (n j : ℕ) (s : OsSt),
     ((osTailRounds tch j n s).1.filterMap Main.Stmt.callS).length = n ∧
     ∀ x ∈ (osTailRounds tch j n s).1.filterMap Main.Stmt.callS,
-      x.1 = none ∧ x.2.1 = fn_idx% «opening_tail_round» ∧ x.2.2.1.length = 4 ∧ x.2.2.2.length = 4
+      x.1 = none ∧ x.2.1 = fn_idx% «plain_round» ∧ x.2.2.1.length = 3 ∧ x.2.2.2.length = 4
   | 0, _, _ => ⟨rfl, fun _ h ↦ by simp [osTailRounds] at h⟩
   | n + 1, j, s => by
     have ih := osTailRounds_callS tch n (j + 1) (osTailRound tch j s).2
     have e : (osTailRound tch j s).1.filterMap Main.Stmt.callS =
-        [(none, fn_idx% «opening_tail_round»,
-          [.n (osPtr s).2.sp, .n (osCurS (osPtr s).2).2.1, .n s.claim, .n osTabs],
+        [(none, fn_idx% «plain_round»,
+          [.n (osPtr s).2.sp, .n (osCurS (osPtr s).2).2.1, .n s.claim],
           osRun (osCurS (osPtr s).2).2.2.k 4)] := by
       unfold osTailRound
       dsimp only
@@ -513,11 +516,11 @@ theorem osTailRounds_callS (tch : ℕ) : ∀ (n j : ℕ) (s : OsSt),
     · exact ⟨rfl, rfl, rfl, by simp [osRun]⟩
     · exact ih.2 x hx
 
-/-- **The closing rounds' frames**: one `opening_tail_round` a round. -/
+/-- **The closing rounds' frames**: one `plain_round` a round. -/
 theorem osTlA_callS (c : OsCfg) :
     ((osTlA c).filterMap Main.Stmt.callS).length = c.yrLog ∧
     ∀ x ∈ (osTlA c).filterMap Main.Stmt.callS,
-      x.1 = none ∧ x.2.1 = fn_idx% «opening_tail_round» ∧ x.2.2.1.length = 4 ∧ x.2.2.2.length = 4 := by
+      x.1 = none ∧ x.2.1 = fn_idx% «plain_round» ∧ x.2.2.1.length = 3 ∧ x.2.2.2.length = 4 := by
   have e : (osTlA c).filterMap Main.Stmt.callS = List.filterMap Main.Stmt.callS
       (osTailRounds ((osLevels c 0 c.levels (osHead c).2).2.k + 1) 0 c.yrLog
         { (osLevels c 0 c.levels (osHead c).2).2 with k := (osLevels c 0 c.levels (osHead c).2).2.k + 2 }).1 := by

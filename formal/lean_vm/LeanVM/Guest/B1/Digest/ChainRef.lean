@@ -49,20 +49,6 @@ def chainC (st : List (Tm X)) (tk : ℕ → Tm X) (P : List (Tm X)) (B : ℕ) (f
     [.keccak (chainIns st tk P b) (if b + 1 = B then out else spongeState tk b)
       (chainFlags final out.length B b)]
 
-private theorem eval_getD' (ρ : X → E) (P : List (Tm X)) (i : ℕ) :
-    (P.getD i (.const 0)).eval ρ = (P.map (Tm.eval ρ)).getD i 0 := by
-  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
-  cases P[i]? <;> rfl
-
-private theorem eval_spongeAdd' (ρ : X → E) (st t : Tm X) :
-    (spongeAdd st t).eval ρ = st.eval ρ + t.eval ρ := by
-  unfold spongeAdd
-  split
-  · split
-    · subst_vars; simp [Tm.eval]
-    · rfl
-  · rfl
-
 /-- The chain's read cells, evaluated, are `blockIns` of the words, its states' words the cells
 it names. -/
 theorem chainIns_eval (ρ : X → E) (st : List (Tm X)) (tk : ℕ → Tm X) (P : List (Tm X)) (b : ℕ) :
@@ -75,7 +61,7 @@ theorem chainIns_eval (ρ : X → E) (st : List (Tm X)) (tk : ℕ → Tm X) (P :
   have hm : Tm.eval ρ (if c < 9 then P.getD (17 * b / 2 + c) (.const 0) else .const 0) =
       if c < 9 then (P.map (Tm.eval ρ)).getD (17 * b / 2 + c) 0 else 0 := by
     split
-    · exact eval_getD' ρ P _
+    · exact Ref.eval_getD ρ P _
     · rfl
   by_cases hb : b = 0
   · subst hb
@@ -83,8 +69,8 @@ theorem chainIns_eval (ρ : X → E) (st : List (Tm X)) (tk : ℕ → Tm X) (P :
     cases st with
     | nil => simp only [List.isEmpty_nil, ↓reduceIte, List.map_nil, List.getD_nil, zero_add]; exact hm
     | cons t st =>
-      simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, eval_spongeAdd', hm, eval_getD']
-  · simp only [hb, ↓reduceIte, eval_spongeAdd', hm]
+      simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, Ref.eval_spongeAdd, hm, Ref.eval_getD]
+  · simp only [hb, ↓reduceIte, Ref.eval_spongeAdd, hm]
     simp [spongeState, List.getD_eq_getElem?_getD, List.getElem?_range hc]
 
 /-- **A continued chain's commands hold its `ChainR`.** -/

@@ -16,8 +16,8 @@ import LeanVM.Guest.Value.Bits
 # Loops under a call relation that unfolds
 
 A call relation **unfolds** (`Unfolds`) when a call holds only where the callee's body does at
-some valuation, its calls in the same relation. `loop_stepC`, `loop_soundC`, `guard_soundC` are
-`loop_stepF`, `loop_sound`, `guard_sound` under such a relation; `loop_stepV`, `body_ofV` read the
+some valuation, its calls in the same relation. `loop_stepC`, `loop_soundC` are
+`loop_stepF`, `loop_sound` under such a relation, `guard_soundC` a `guardOk` block's call under it; `loop_stepV`, `body_ofV` read the
 body at a frame map's valuation (`UnfoldsV`).
 -/
 
@@ -70,7 +70,7 @@ theorem loop_soundC {f : FnId} {ps : List E} {N : E} {m : ℕ} {B : E → Prop}
   rw [← pow_zero gen] at h1
   exact key m 0 (by omega) h1 j (Nat.zero_le j) hj
 
-/-- `guard_sound` under `C`. -/
+/-- A `guardOk` block's call holds under `C` while `1 + N ≠ 0`. -/
 theorem guard_soundC {σ : Val} {P : List Stmt} {gc : V} {f : FnId} {one N : V}
     {rest : List V} (h : guardOk P gc f one N rest = true)
     (hall : ∀ s ∈ P, Stmt.Holds C rd σ s True (fun rs => rs = [])) :

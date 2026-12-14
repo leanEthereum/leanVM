@@ -4,7 +4,6 @@ public import LeanVM.Protocol.Extraction.AS.Fast.Words
 public import LeanVM.Protocol.Extraction.AS.Fast.Runner
 public import LeanVM.Protocol.Whir.Fast.Erasure
 public import LeanVM.Protocol.Extraction.AS.FinishL
-import LeanVM.Protocol.Whir.Fast.SubsetsCheck
 
 /-!
 # The finish with lifted rounds, fast form
@@ -42,6 +41,24 @@ theorem admissible_of_decSizesL {bc : List K} {h : List EvP} {a : LayoutLite × 
   split_ifs at ha with h3
   cases ha
   exact ⟨h3.1, h3.2, h2.1, h2.2⟩
+
+/-- Every certificate of an admissible shape has at most `63` variables and rate bits. -/
+theorem certsOf_small : ∀ μ < 31, ∀ R < 5, ∀ c ∈ Whir.Params.certsOf μ R, c.κ + c.R < 64 := by
+  decide +kernel
+
+/-- An admissible shape's levels have fewer than `64` variables and rate bits. -/
+theorem lvC_lt64 {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) :
+    (lvC μ R i).1 + (lvC μ R i).2.1 < 64 := by
+  have hc : (Whir.Params.certOf μ R i).κ + (Whir.Params.certOf μ R i).R < 64 := by
+    unfold Whir.Params.certOf
+    rcases lt_or_ge i (Whir.Params.certsOf μ R).length with hi | hi
+    · rw [List.getD_eq_getElem _ _ hi]
+      exact certsOf_small μ (by have := h.2.1; unfold Whir.maxLogStack at this; omega) R
+        (by have := h.2.2.2; omega) _ (List.getElem_mem hi)
+    · rw [List.getD_eq_default _ _ hi]
+      decide
+  simp only [lvC, Whir.Params.codesOf, Whir.Params.mkCode]
+  split_ifs <;> simp only <;> omega
 
 /-- **The finish with the trace's first `kn` rounds known, fast form**, on a dictionary holding
 the transcript's replay of `n` paths: its preimage index at the roots' longest lookup, the words,
@@ -83,7 +100,7 @@ theorem finishFL_eq (prog : LeanIsaProgram) (input : PublicInput)
   dsimp only
   split_ifs
   · rw [wordsGoD_preIndexD qs hS hW hp,
-      descTraceFL_eq (decSpec_erasureDecWith rfl rfl) (LeanVM.Protocol.Whir.Params.lvC_lt64 hadm)]
+      descTraceFL_eq (decSpec_erasureDecWith rfl rfl) (lvC_lt64 hadm)]
     cases descendTraceLC lay.stackLog ρ _ kn tr 0 with
     | none => rfl
     | some T =>

@@ -49,12 +49,6 @@ end
 
 public section
 
-theorem listElementOrDefault_eq {α : Type} : ∀ (l : List α) (n : ℕ) (d : α),
-    listElementOrDefault l n d = l.getD n d
-  | [], _, _ => rfl
-  | _ :: _, 0, _ => rfl
-  | _ :: l, n + 1, d => listElementOrDefault_eq l n d
-
 /-- Entry `n` of a list shorter than `2^11`, read from its trie. -/
 theorem listElementOrDefault_of_trie {α : Type} {L : List α} {t : Trie α} (ht : buildT 11 L = t)
     (hL : L.length < 2 ^ 11) (n : ℕ) (d : α) : listElementOrDefault L n d = (getF t n).getD d := by

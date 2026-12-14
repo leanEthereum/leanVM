@@ -33,7 +33,8 @@ blocks' flags.
   existential; `HashR`: Keccak-256 of message cells, `keccak_cells(cells, out)`.
 * From the state `InitR` names: `ChainR.digest`, the last block's words are the digest of the
   bytes absorbed before and the message's; `ChainR.state`, a chain of whole blocks without padding
-  writes the state after them; `HashR.sound`.
+  writes the state after them; `HashR.sound`. `ChainR.tops`, `ChainR.cells_tops`,
+  `ChainR.pad_tops`, `HashR.tops`: the message words a chain reads have zero top limbs.
 * `ChainR.of_writes`, `ChainR.honest_digest`, `ChainR.honest_state`, `HashR.honest`: the honest
   words hold the chain.
 * `ChainSpec.check`: a Boolean the kernel evaluates (`decide +kernel`) that a list of atoms holds a
@@ -223,7 +224,7 @@ def padNat (len i : ℕ) : ℕ × ℕ :=
   (a.1 ^^^ b.1, a.2 ^^^ b.2)
 
 theorem word_xor (a b c d : ℕ) : word (a ^^^ c) (b ^^^ d) = word a b + word c d := by
-  simp only [word, K.ofBits_xor, add_limbs]
+  simp only [word, K.ofBits_xor, add_limbs, K.ofBits_zero, add_zero]
 
 theorem word_byteNat (pos v i : ℕ) :
     word (byteNat pos v i).1 (byteNat pos v i).2 = if i = pos / 16 then byteCell pos v else 0 := by
@@ -270,11 +271,6 @@ theorem padCells_getD (cells : List E) (len : ℕ) {i : ℕ} (hi : i < padRead l
 
 /-! ## The chain on words -/
 
-/-- The layout of block `k + 1` is the other one. -/
-theorem inLayout_succ (k : ℕ) : inLayout (k + 1) = !inLayout k := by
-  unfold inLayout
-  rcases Nat.mod_two_eq_zero_or_one k with h | h <;> simp [h, Nat.add_mod]
-
 /-- The flags of block `k` of a chain of `B`: read in `k`'s layout; a block before the last writes
 the state's thirteen cells in the next block's layout; the last block of a padded chain (`final`)
 the digest's first cell or, for two cells `out`, its first two; the last of a chain without padding
@@ -297,7 +293,7 @@ theorem chainFlags_place (final : Bool) (outCells B k : ℕ) :
 /-- A block before the last writes the next block's layout. -/
 theorem chainFlags_outOdd {final : Bool} {outCells B k : ℕ} (hk : k + 1 ≠ B) :
     (chainFlags final outCells B k).outOdd = inLayout (k + 1) := by
-  simp [chainFlags, hk, inLayout_succ]
+  simp [chainFlags, hk, Ref.inLayout_succ]
 
 /-- Cell `c` of the state block `k` continues: of the initial words `init` (no words: the zero
 state) for the first, else of the words the block before wrote. -/
@@ -374,6 +370,21 @@ theorem InitR.stateCells (S : KeccakState) : InitR (stateCells S) S := fun c =>
   getD_ofFn13 _ c
 
 theorem length_stateCells (S : KeccakState) : (stateCells S).length = 13 := by simp [stateCells]
+
+/-- **A block's read words have zero top limbs** when the state it continues and the padded words
+do: what a `KECCAK` asks of the cells it reads. -/
+theorem tops_blockIns {init P : List E} {ws : ℕ → List E} {k : ℕ}
+    (hprev : ∀ c < 13, (prevCell init ws k c).limb 2 = 0) (hP : ∀ i, (P.getD i 0).limb 2 = 0) :
+    TopsZero (cellsOf (blockIns init P ws k)) := by
+  intro c
+  show ((blockIns init P ws k).getD c.val 0).limb 2 = 0
+  by_cases hc : c.val < 13
+  · rw [getD_blockIns _ _ _ _ hc, limb_add, hprev _ hc, zero_add]
+    split
+    · exact hP _
+    · exact limb_zero 2
+  · rw [getD_blockIns_slot _ _ _ _ (by omega)]
+    exact limb_zero 2
 
 /-- The states of a chain from `S0` over the padded words `P`: block `k`'s output. -/
 def chainOut (S0 : KeccakState) (P : List E) : ℕ → KeccakState
@@ -470,6 +481,61 @@ theorem HashR.sound2 {cs : List E} {d0 d1 : E} (h : HashR cs [d0, d1]) :
     [d0, d1] = digestCells (keccak256 (cellsBytes cs)) :=
   (HashR.sound h (.inr rfl)).trans (List.take_of_length_le (by simp [digestCells]))
 
+/-- **A chain's message words have zero top limbs**: block `k` reads word `17k/2 + c`, `c < 9`, of
+`P` added to a state's cell, and its `KECCAK` asks a zero top limb of every cell it reads. -/
+theorem ChainR.tops {init P : List E} {B : ℕ} {final : Bool} {out : List E} {S0 : KeccakState}
+    (h0 : InitR init S0) (h : ChainR init P B final out) {i : ℕ} (hi : 2 * i < 17 * B) :
+    (P.getD i 0).limb 2 = 0 := by
+  obtain ⟨ws, hw⟩ := h
+  have hW := ChainR.writes h0 hw
+  have hblk : ∀ k < B, ∀ c < 9, (P.getD (17 * k / 2 + c) 0).limb 2 = 0 := by
+    intro k hk c hc
+    obtain ⟨-, -, hK⟩ := hw k hk
+    have ht := ((keccakHolds_noVal (chainFlags_val ..)).mp hK).1 ⟨c, by omega⟩
+    have hprev : (prevCell init ws k c).limb 2 = 0 := by
+      unfold prevCell
+      split
+      · exact (congrArg (fun x : E => x.limb 2) (h0 ⟨c, by omega⟩)).trans rfl
+      · have hp := hW (k - 1) (by omega)
+        rw [ite_eq_right (by omega)] at hp
+        have hne : k - 1 + 1 ≠ B := by omega
+        have hall : (chainFlags final out.length B (k - 1)).outAll = true := by simp [chainFlags, hne]
+        exact (congrArg (fun x : E => x.limb 2) (hp.cell_all rfl hall ⟨c, by omega⟩)).trans rfl
+    change ((blockIns init P ws k).getD c 0).limb 2 = 0 at ht
+    rw [getD_blockIns _ _ _ _ (by omega), limb_add, hprev, zero_add, ite_pos' hc] at ht
+    exact ht
+  by_cases hr : i % 17 < 9
+  · have := hblk (2 * (i / 17)) (by omega) (i % 17) hr
+    rwa [show 17 * (2 * (i / 17)) / 2 + i % 17 = i by omega] at this
+  · have := hblk (2 * (i / 17) + 1) (by omega) (i % 17 - 8) (by omega)
+    rwa [show 17 * (2 * (i / 17) + 1) / 2 + (i % 17 - 8) = i by omega] at this
+
+/-- **A chain of whole blocks reads cells with zero top limbs** (`ChainR.tops`). -/
+theorem ChainR.cells_tops {init cs : List E} {B : ℕ} {final : Bool} {out : List E} {S0 : KeccakState}
+    (h0 : InitR init S0) (hB : 16 * cs.length = rate * B) (h : ChainR init cs B final out) :
+    ∀ c ∈ cs, c.limb 2 = 0 := by
+  intro x hx
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hx
+  have hp := h.tops h0 (i := i) (by unfold rate at hB; omega)
+  rwa [List.getD_eq_getElem _ _ hi] at hp
+
+/-- **A padded chain over all of its cells' bytes reads cells with zero top limbs**
+(`ChainR.tops`; the padding adds words with zero top limbs). -/
+theorem ChainR.pad_tops {init cs : List E} {len : ℕ} {out : List E} {S0 : KeccakState}
+    (h0 : InitR init S0) (hlen : 16 * cs.length = len)
+    (h : ChainR init (padCells cs len) (len / rate + 1) true out) : ∀ c ∈ cs, c.limb 2 = 0 := by
+  subst hlen
+  intro x hx
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hx
+  have hp := h.tops h0 (i := i) (by unfold rate; omega)
+  have hw0 : (word (padNat (16 * cs.length) i).1 (padNat (16 * cs.length) i).2).limb 2 = 0 := rfl
+  rwa [padCells_getD cs (16 * cs.length) (i := i) (by unfold padRead rate; omega), limb_add, hw0, add_zero,
+    List.getD_eq_getElem _ _ hi] at hp
+
+/-- **The hashed cells' top limbs are zero** (`ChainR.pad_tops`). -/
+theorem HashR.tops {cs out : List E} (h : HashR cs out) : ∀ c ∈ cs, c.limb 2 = 0 :=
+  ChainR.pad_tops InitR.nil rfl h
+
 /-! ## The honest words -/
 
 /-- A state's digest cells are its first two cells in the even layout. -/
@@ -481,12 +547,19 @@ theorem digest_cells (S : KeccakState) :
 before the last write their states' cells in the next block's layout, the last words its flags
 write of its output. -/
 theorem ChainR.of_writes {init P : List E} {B : ℕ} {final : Bool} {out : List E}
-    {S0 : KeccakState} (h0 : InitR init S0)
+    {S0 : KeccakState} (h0 : InitR init S0) (hP : ∀ i, (P.getD i 0).limb 2 = 0)
     (hl : out.length = keccakOutCount (chainFlags final out.length B (B - 1)))
     (hw : KeccakWrites (chainFlags final out.length B (B - 1)) (chainOut S0 P (B - 1)) out) :
     ChainR init P B final out := by
   refine ⟨fun k => List.ofFn (cellsOfState (chainOut S0 P k) (inLayout (k + 1))), fun k hk => ?_⟩
-  refine ⟨length_blockIns .., ?_, KeccakHolds.of_block (chainFlags_val ..) (slots_blockIns init P _ k)
+  have hprev : ∀ c < 13, (prevCell init (fun k => List.ofFn (cellsOfState (chainOut S0 P k) (inLayout (k + 1))))
+      k c).limb 2 = 0 := fun c hc => by
+    unfold prevCell
+    split
+    · exact (congrArg (fun x : E => x.limb 2) (h0 ⟨c, hc⟩)).trans rfl
+    · exact (congrArg (fun x : E => x.limb 2) (getD_ofFn13 _ ⟨c, hc⟩)).trans rfl
+  refine ⟨length_blockIns .., ?_, KeccakHolds.of_block (chainFlags_val ..) (tops_blockIns hprev hP)
+    (slots_blockIns init P _ k)
     (S := chainPrev S0 (chainOut S0 P) k) (blk := P.drop (17 * k / 2)) (fun c => ?_) ?_⟩
   · by_cases he : k + 1 = B
     · rw [ite_eq_left he]
@@ -513,6 +586,7 @@ theorem ChainR.of_writes {init P : List E} {B : ℕ} {final : Bool} {out : List 
 first one or two cells. -/
 theorem ChainR.honest_digest {init : List E} {pre : List UInt8} {n : ℕ} (hpre : pre.length = rate * n)
     (h0 : InitR init (absorbChunks n zeroState pre)) {cells : List E} {len : ℕ}
+    (hc : ∀ c ∈ cells, c.limb 2 = 0)
     (hlen : len ≤ 16 * cells.length) (hz : ∀ j, len ≤ j → (cellsBytes cells).getD j 0 = 0) {m : ℕ}
     (hm : m = 1 ∨ m = 2) :
     ChainR init (padCells cells len) (len / rate + 1) true
@@ -524,7 +598,7 @@ theorem ChainR.honest_digest {init : List E} {pre : List UInt8} {n : ℕ} (hpre 
     rw [← hfin.2, digestCells, digest_cells]
   have hlm : ((digestCells (keccak256 (pre ++ (cellsBytes cells).take len))).take m).length = m := by
     rcases hm with rfl | rfl <;> simp [digestCells]
-  refine ChainR.of_writes h0 ?_ ?_
+  refine ChainR.of_writes h0 (Ref.limb2_padCells hc len) ?_ ?_
   · rw [hlm]; rcases hm with rfl | rfl <;> simp [keccakOutCount, KeccakFlagBits.written, chainFlags]
   · simp only [Nat.add_sub_cancel, KeccakWrites, hlm, chainFlags_place]
     rw [hd]
@@ -538,11 +612,16 @@ theorem ChainR.honest_digest {init : List E} {pre : List UInt8} {n : ℕ} (hpre 
 words' bytes. -/
 theorem ChainR.honest_state {init : List E} {pre : List UInt8} {n : ℕ} (hpre : pre.length = rate * n)
     (h0 : InitR init (absorbChunks n zeroState pre)) {cells : List E} {B : ℕ}
-    (hB : 16 * cells.length = rate * B) (hB0 : 0 < B) :
+    (hc : ∀ c ∈ cells, c.limb 2 = 0) (hB : 16 * cells.length = rate * B) (hB0 : 0 < B) :
     ChainR init cells B false (stateCells (absorbChunks (n + B) zeroState (pre ++ cellsBytes cells))) := by
   obtain ⟨hwc, -⟩ := whole_chain hpre hB hB0
     (O := chainOut (absorbChunks n zeroState pre) cells) fun k _ => chainOut_eq ..
-  refine ChainR.of_writes h0 ?_ ?_
+  have hP : ∀ i, (cells.getD i 0).limb 2 = 0 := fun i => by
+    rw [List.getD_eq_getElem?_getD]
+    cases hx : cells[i]? with
+    | none => exact limb_zero 2
+    | some a => exact hc a (List.mem_of_getElem? hx)
+  refine ChainR.of_writes h0 hP ?_ ?_
   · simp [length_stateCells, keccakOutCount, KeccakFlagBits.written, chainFlags]
   · have ho : (chainFlags false (stateCells (absorbChunks (n + B) zeroState (pre ++ cellsBytes cells))).length
         B (B - 1)).outOdd = false := by simp [chainFlags, show B - 1 + 1 = B by omega]
@@ -551,10 +630,10 @@ theorem ChainR.honest_state {init : List E} {pre : List UInt8} {n : ℕ} (hpre :
     exact fun c _ => getD_ofFn13 _ c
 
 /-- **The honest hash**: the digest's first one or two cells. -/
-theorem HashR.honest (cs : List E) {m : ℕ} (hm : m = 1 ∨ m = 2) :
+theorem HashR.honest (cs : List E) (hcs : ∀ c ∈ cs, c.limb 2 = 0) {m : ℕ} (hm : m = 1 ∨ m = 2) :
     HashR cs ((digestCells (keccak256 (cellsBytes cs))).take m) := by
-  have := ChainR.honest_digest (pre := []) (n := 0) (cells := cs) (len := 16 * cs.length) rfl InitR.nil le_rfl
-    (getD_cellsBytes_of_le le_rfl) hm
+  have := ChainR.honest_digest (pre := []) (n := 0) (cells := cs) (len := 16 * cs.length) rfl InitR.nil hcs
+    le_rfl (getD_cellsBytes_of_le le_rfl) hm
   rwa [List.nil_append, List.take_of_length_le (show (cellsBytes cs).length ≤ 16 * cs.length by simp)]
     at this
 
@@ -582,9 +661,6 @@ def nb : ℕ := s.blocks.length
 
 /-- Block `k`'s values, read by `dropR`: a window's blocks cost a step each beyond the first. -/
 noncomputable def blk (k : ℕ) : List V × List V := (B2C.dropR s.blocks k).headD ([], [])
-
-theorem blk_eq (k : ℕ) : s.blk k = s.blocks.getD k ([], []) := by
-  rw [blk, B2C.dropR_eq, List.getD_eq_getElem?_getD, List.headD_eq_head?_getD, List.head?_drop]
 
 /-- Read value `c` of block `k`. -/
 noncomputable def inV (k c : ℕ) : V := (s.blk k).1.getD c default
@@ -761,20 +837,6 @@ variable {X : Type} {rd : Reader}
 theorem spongeFlags_eq (B b n : ℕ) : spongeFlags B b n = chainFlags true n B b := by
   by_cases hB : b + 1 = B <;> simp [spongeFlags, chainFlags, hB]
 
-private theorem eval_getD (ρ : X → E) (P : List (Tm X)) (i : ℕ) :
-    (P.getD i (.const 0)).eval ρ = (P.map (Tm.eval ρ)).getD i 0 := by
-  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
-  cases P[i]? <;> rfl
-
-private theorem eval_spongeAdd (ρ : X → E) (st t : Tm X) :
-    (spongeAdd st t).eval ρ = st.eval ρ + t.eval ρ := by
-  unfold spongeAdd
-  split
-  · split
-    · subst_vars; simp [Tm.eval]
-    · rfl
-  · rfl
-
 /-- The sponge's read words, evaluated, are the chain's, its states' words the cells it names. -/
 theorem spongeIns_eval (ρ : X → E) (tk : ℕ → Tm X) (P : List (Tm X)) (b : ℕ) :
     (spongeIns tk P b).map (Tm.eval ρ) =
@@ -786,13 +848,13 @@ theorem spongeIns_eval (ρ : X → E) (tk : ℕ → Tm X) (P : List (Tm X)) (b :
   have hm : Tm.eval ρ (if c < 9 then P.getD (17 * b / 2 + c) (.const 0) else .const 0) =
       if c < 9 then (P.map (Tm.eval ρ)).getD (17 * b / 2 + c) 0 else 0 := by
     split
-    · exact eval_getD ρ P _
+    · exact Ref.eval_getD ρ P _
     · rfl
   by_cases hb : b = 0
   · subst hb
     simp only [↓reduceIte, List.getD_nil, zero_add]
     exact hm
-  · simp only [hb, ↓reduceIte, eval_spongeAdd, hm]
+  · simp only [hb, ↓reduceIte, Ref.eval_spongeAdd, hm]
     simp [spongeState, List.getD_eq_getElem?_getD, List.getElem?_range hc]
 
 /-- The sponge's padded cells, evaluated, are the message's `padCells`. -/

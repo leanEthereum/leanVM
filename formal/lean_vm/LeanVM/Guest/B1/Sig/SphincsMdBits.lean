@@ -33,6 +33,7 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Guest.Value.Keccak (cellBytes)
 
 @[expose] public section
 
@@ -102,13 +103,9 @@ theorem wordN_add (a b : ℕ) : wordN a + wordN b = wordN (a ^^^ b) := by
   congr 1
   simp only [← Nat.shiftRight_eq_div_pow, Nat.shiftRight_xor_distrib]
 
-theorem wordN_zero : wordN 0 = 0 := by simp [wordN, word_zero]
-
 /-- `y` times a word of `K`: the word in the high limb. -/
-theorem sp_y_mul_low (t : K) : LeanVM.Guest.word 0 1 * E.ofLimbs t 0 = E.ofLimbs 0 t := by
-  show E.ofLimbs (K.ofBits 0 * t + K.ofBits 1 * 0) (K.ofBits 0 * 0 + K.ofBits 1 * t + K.ofBits 1 * 0 * g) = _
-  rw [show K.ofBits 0 = 0 from rfl, show K.ofBits 1 = 1 from rfl]
-  simp
+theorem sp_y_mul_low (t : K) : LeanVM.Guest.word 0 1 * E.ofLimbs t 0 0 = E.ofLimbs 0 t 0 := by
+  rw [show LeanVM.Guest.word 0 1 = y from rfl, mul_comm, ofLimbs_mul_y, add_zero]
 
 /-! ## The fields -/
 
@@ -340,7 +337,7 @@ theorem sp_digest_cells (hs : Cmd.SatList rd ρ sphincsRef) :
   have hN1 : spCellN ρ 1 < 2 ^ 64 := spCellN_lt hk (q := 1) (by omega)
   obtain ⟨a, ha⟩ := (isInK_iff _).mp hj
   have hy : yW = word 0 1 := rfl
-  rw [hd1, c1, ← spCellN, ha, hy, mul_comm, show ofK a = E.ofLimbs a 0 from rfl, sp_y_mul_low, limb_add,
+  rw [hd1, c1, ← spCellN, ha, hy, mul_comm, show ofK a = E.ofLimbs a 0 0 from rfl, sp_y_mul_low, limb_add,
     wordN, word, ofLimbs_limb0, ofLimbs_limb0, add_zero, Nat.mod_eq_of_lt hN1]
 
 /-! ## From the cells to `T` -/
@@ -355,19 +352,19 @@ theorem testBit_kbyte (a : K) {j b : ℕ} (hj : j < 8) (hb : b < 8) :
 
 /-- Byte `k < 24` of two cells' bytes, bit `b`. -/
 theorem testBit_cellsByte (x z : E) {k b : ℕ} (hk : k < 24) (hb : b < 8) :
-    ((x.toBytes ++ z.toBytes).getD k 0).toNat.testBit b =
+    (((cellBytes x) ++ (cellBytes z)).getD k 0).toNat.testBit b =
       if k < 8 then (kToNat (x.limb 0)).testBit (8 * k + b)
       else if k < 16 then (kToNat (x.limb 1)).testBit (8 * (k - 8) + b)
       else (kToNat (z.limb 0)).testBit (8 * (k - 16) + b) := by
   have l8 : ∀ a : K, (K.toBytes a).length = 8 := fun a => by simp [K.toBytes, wordBytes_eq_map]
-  have l16 : ∀ y : E, y.toBytes.length = 16 := fun y => by simp [E.toBytes, l8]
+  have l16 : ∀ y : E, (cellBytes y).length = 16 := fun y => by simp [cellBytes, l8]
   by_cases h16 : k < 16
-  · rw [List.getD_append _ _ _ _ (by rw [l16]; exact h16), E.toBytes]
+  · rw [List.getD_append _ _ _ _ (by rw [l16]; exact h16), cellBytes]
     by_cases h8 : k < 8
     · rw [List.getD_append _ _ _ _ (by rw [l8]; exact h8), testBit_kbyte _ h8 hb, ite_eq_left h8]
     · rw [List.getD_append_right _ _ _ _ (by rw [l8]; omega), l8, testBit_kbyte _ (by omega) hb,
         ite_eq_right h8, ite_eq_left h16]
-  · rw [List.getD_append_right _ _ _ _ (by rw [l16]; omega), l16, E.toBytes,
+  · rw [List.getD_append_right _ _ _ _ (by rw [l16]; omega), l16, cellBytes,
       List.getD_append _ _ _ _ (by rw [l8]; omega), testBit_kbyte _ (by omega) hb, ite_eq_right (by omega),
       ite_eq_right h16]
 
@@ -386,13 +383,13 @@ theorem testBit_toNat24 (D : List UInt8) (hD : 24 ≤ D.length) {t : ℕ} (ht : 
 
 /-- **`T`'s bit `t` is its cell's**: bit `spCellR t` of cell `spCellQ t`'s sum. -/
 theorem sp_T_bit (hs : Cmd.SatList rd ρ sphincsRef) {t : ℕ} (ht : t < 192) :
-    (Sphincs.toNat (((ρ (.d 0)).toBytes ++ (ρ (.d 1)).toBytes).take 24)).testBit t =
+    (Sphincs.toNat (((cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1)))).take 24)).testBit t =
       (spCellN ρ (spCellQ t)).testBit (spCellR t) := by
   obtain ⟨hk, -⟩ := sp_acc_eqs hs
   obtain ⟨h0, h1⟩ := sp_digest_cells hs
   have hN0 : spCellN ρ 0 < 2 ^ 128 := spCellN_lt hk (q := 0) (by omega)
   have hN1 : spCellN ρ 1 < 2 ^ 64 := spCellN_lt hk (q := 1) (by omega)
-  rw [testBit_toNat24 _ (by simp [E.toBytes, K.toBytes, wordBytes_eq_map]) ht,
+  rw [testBit_toNat24 _ (by simp [cellBytes, K.toBytes, wordBytes_eq_map]) ht,
     testBit_cellsByte _ _ (by omega) (Nat.mod_lt _ (by omega)), h0, h1]
   simp only [wordN, word, ofLimbs_limb0, ofLimbs_limb1, kToNat_ofBits, Nat.mod_mod, Nat.testBit_mod_two_pow,
     Nat.testBit_div_two_pow, Nat.mod_eq_of_lt hN1]
@@ -465,7 +462,7 @@ theorem sp_cellN_bit (hk : ∀ s < 37, spKv ρ s < 2 ^ spN s) {t : ℕ} (ht : t 
 
 /-- **Each field of `T` is its step's value.** -/
 theorem sp_field (hs : Cmd.SatList rd ρ sphincsRef) {s : ℕ} (hs37 : s < 37) :
-    Sphincs.toNat (((ρ (.d 0)).toBytes ++ (ρ (.d 1)).toBytes).take 24) / 2 ^ spE s % 2 ^ spN s = spKv ρ s := by
+    Sphincs.toNat (((cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1)))).take 24) / 2 ^ spE s % 2 ^ spN s = spKv ρ s := by
   have hk := (sp_acc_eqs hs).1
   apply Nat.eq_of_testBit_eq
   intro j
@@ -497,9 +494,9 @@ theorem messageDigest_eq (π : KeccakState → KeccakState) (R P root msg : Hash
 
 /-- **The digest's cells give the windows' index and the FORS trees' leaves.** -/
 theorem sp_md_cells (hs : Cmd.SatList rd ρ sphincsRef) :
-    spMdOf ((ρ (.d 0)).toBytes ++ (ρ (.d 1)).toBytes) = (spIndexOf ρ, spIndicesOf ρ) := by
-  generalize hD : (ρ (.d 0)).toBytes ++ (ρ (.d 1)).toBytes = D
-  have hlen : D.length = 32 := by rw [← hD]; simp [E.toBytes, K.toBytes, wordBytes_eq_map]
+    spMdOf ((cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1)))) = (spIndexOf ρ, spIndicesOf ρ) := by
+  generalize hD : (cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1))) = D
+  have hlen : D.length = 32 := by rw [← hD]; simp [cellBytes, K.toBytes, wordBytes_eq_map]
   have hf := fun s (h : s < 37) => hD ▸ sp_field hs h
   generalize hT : Sphincs.toNat (D.take 24) = T at hf
   -- `T` from its parts

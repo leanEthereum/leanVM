@@ -65,8 +65,10 @@ def _functions():
             pt = pl.group(1)
             st = re.search(r'^  stat := (.*(?:\n    .*)*)', pt, re.M)  # an entry a line (`GuestCert.listLines`)
             if st:
-                for m in re.finditer(r'\((\d+), \(\.(k|fpg) (\d+)(?: (\d+))?\)\)', st.group(1)):
-                    stat[int(m.group(1))] = (m.group(2), int(m.group(3)), int(m.group(4) or 0))
+                # a constant `(.k k0 k1 k2)` as `('k', k0, k1 + 2^64·k2)` (`compiled.set_imm`)
+                for m in re.finditer(r'\((\d+), \(\.(k|fpg) (\d+)(?: (\d+) (\d+))?\)\)', st.group(1)):
+                    stat[int(m.group(1))] = (m.group(2), int(m.group(3)),
+                                             int(m.group(4) or 0) | int(m.group(5) or 0) << 64)
             si = re.search(r'^  sites := (.*)$', pt, re.M)
             if si:
                 for m in re.finditer(r'⟨\[([^\]]*)\], \[([^\]]*)\], (\d+), (\d+), (\d+)⟩', si.group(1)):
@@ -112,8 +114,8 @@ def jump_table(pows):
         for x in as_list(env(c), env):
             h, a = head(x)
             if h == 'LeanIsaInstruction.setConstant':
-                (_, o), (_, (k0, k1)) = head(a[0]), head(a[1])
-                if k1 == 0 and k0 in pows:
+                (_, o), (_, (k0, k1, k2)) = head(a[0]), head(a[1])
+                if k1 == 0 and k2 == 0 and k0 in pows:
                     jt[o[0]] = pows[k0]
     assert jt, 'no jump table in the bytecode (f0c*)'
     return jt
@@ -450,7 +452,7 @@ def lit_defs(f):
     k, F = f['key'], f['F']
     pk, _, last = pack_st(f['locs'])
     hexs = lambda n: packedlit.nat_hex(n) if n >= 1 << 64 else str(n)
-    pc = lambda v: f'(.k {v[1]} {v[2]})' if v[0] == 'k' else f'(.fpg {v[1]})'
+    pc = lambda v: f'(.k {v[1]} {v[2] & (2 ** 64 - 1)} {v[2] >> 64})' if v[0] == 'k' else f'(.fpg {v[1]})'
     site = lambda s: f'⟨{nums(s[0])}, {nums(s[1])}, {s[2]}, {s[3]}, {s[4]}⟩'
     arm = lambda a: f'({a[0]}, {a[1]})'
     ents = {e: data.fn_id(n) for n, e in f['ents']}

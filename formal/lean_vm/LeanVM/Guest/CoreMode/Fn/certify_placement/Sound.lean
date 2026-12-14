@@ -74,7 +74,7 @@ theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader}
     tb_holdsList_range_flatten 9 cpCols cpCols_noRet, holds_cpRank, cpRank0,
     Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, true_and] at hpre
   obtain ⟨-, hgroups, l138, c139, rc138, m143, l144, c145, m146, l145, m147, l148, hranks, -⟩ := hpre
-  have hrk : ∀ k < 34, LoadHolds Lm.read (σ (.n (val% «certify_placement» "g_squares"))) (178 + k) (gen ^ (k * 264)) := fun k hk ↦ by
+  have hrk : ∀ k < 34, LoadHolds Lm.read (σ (.n (val% «certify_placement» "g_squares"))) (178 + k) (gen ^ (k * 271)) := fun k hk ↦ by
     have := ht.2.2.1 k hk
     simpa only [B1.rankKeysAt, B1.rankStride] using this
   refine ⟨fun gi hgi ↦ ?_, fun r hr ↦ ?_, fun r hr ↦ ?_⟩
@@ -107,10 +107,10 @@ theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader}
 
 /-! ## The order -/
 
-/-- **Strictly descending keys**: each key `g^(e+1)` times the next, `e < 8976`, so an earlier
+/-- **Strictly descending keys**: each key `g^(e+1)` times the next, `e < 9214`, so an earlier
 key is `g^D` times a later one, `1 ≤ D`. -/
-theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < 8976, k r = gen ^ (e + 1) * k (r + 1)) :
-    ∀ r s, r < s → s < 9 → ∃ D, 1 ≤ D ∧ D ≤ 8976 * s ∧ k r = gen ^ D * k s := by
+theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < 9214, k r = gen ^ (e + 1) * k (r + 1)) :
+    ∀ r s, r < s → s < 9 → ∃ D, 1 ≤ D ∧ D ≤ 9214 * s ∧ k r = gen ^ D * k s := by
   intro r s hrs hs
   induction s with
   | zero => omega
@@ -124,7 +124,7 @@ theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < 8976, k r = g
 
 /-- **The keys are distinct**: nonzero and strictly descending. -/
 theorem cp_distinct {k : ℕ → E} (hnz : ∀ r < 9, k r ≠ 0)
-    (hd : ∀ r, r + 1 < 9 → ∃ e < 8976, k r = gen ^ (e + 1) * k (r + 1)) :
+    (hd : ∀ r, r + 1 < 9 → ∃ e < 9214, k r = gen ^ (e + 1) * k (r + 1)) :
     ∀ r < 9, ∀ s < 9, k r = k s → r = s := by
   have key : ∀ r s, r < s → s < 9 → k r ≠ k s := fun r s hrs hs he ↦ by
     obtain ⟨D, hD1, hD2, hD⟩ := cp_desc hd r s hrs hs
@@ -177,7 +177,7 @@ theorem nzVal_cpKey2 : NzVal fn_idx% «certify_placement» (.n (val% «certify_p
       (by rw [hps]; rfl)).1
   obtain ⟨hK, hf, -⟩ := cp_keys (by omega) r.img rfl hb.1 htab
   obtain ⟨⟨gi, hgi, hg⟩, hld, -⟩ := hf 1 (by omega)
-  have eK : cpRK 1 = 155 := rfl
+  have eK : cpRK 1 = 157 := rfl
   rw [eK, hg, LeanVM.Guest.B1.loadHolds_mul_gen_pow, Nat.add_zero] at hld
   obtain ⟨K, hK0, hKl⟩ := hK gi hgi
   rw [LeanVM.Guest.B1.loadHolds_unique hld hKl]

@@ -14,9 +14,8 @@ namespace LeanVM.Guest.B1.Whir
 @[expose] public section
 
 /-- An `lqTable` entry's numbers. -/
-def lqKey (x : ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ) : List ℕ :=
-  [x.1, x.2.1, x.2.2.1, x.2.2.2.1, x.2.2.2.2.1, x.2.2.2.2.2.1, x.2.2.2.2.2.2.1, x.2.2.2.2.2.2.2.1,
-    x.2.2.2.2.2.2.2.2.1, x.2.2.2.2.2.2.2.2.2]
+def lqKey (x : ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ) : List ℕ :=
+  [x.1, x.2.1, x.2.2.1, x.2.2.2.1, x.2.2.2.2.1, x.2.2.2.2.2.1, x.2.2.2.2.2.2.1, x.2.2.2.2.2.2.2]
 
 /-- Every entry of `lqTable` is the specialization of its numbers. -/
 theorem lq_names : ∀ e ∈ lqTable, lqKey e.2 ∈ levelQueriesS.map (·.1) ∧

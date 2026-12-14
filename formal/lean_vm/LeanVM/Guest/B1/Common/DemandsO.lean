@@ -23,8 +23,8 @@ demands, and the lemmas here return the entered callees' layouts with the caller
   `KidsDem`, `kidsDBound`, a callee's words read from the results `po` and demands `pd` before it.
 * `kidsFromInT_of_kidsDemO`: the callees composed, their returned layouts (`takenOuts`) apart.
 * `completeAt_flatDemO`, `completeAt_walkDemO`, `loop_stepDemO`: `completeAt_flatDem`,
-  `completeAt_walkDem`, `loop_stepDem` returning the entered callees' layouts after the frame runs
-  (and, for `completeAt_walkDemO`, the buffers it returns).
+  the walk of a function that is not a loop and `loop_stepDem`, returning the entered callees' layouts after the frame
+  runs (and, for `completeAt_walkDemO`, the buffers it returns).
 -/
 
 namespace LeanVM.Guest.B1
@@ -98,10 +98,6 @@ theorem memL_sub {rd : Reader} {L L' : Layout} (h : MemL rd L) (hs : ∀ q ∈ L
 theorem regionL_left {L L' : Layout} {i : ℕ} (h : RegionL L i) : RegionL (L ++ L') i :=
   let ⟨q, hq, h⟩ := h
   ⟨q, List.mem_append_left _ hq, h⟩
-
-theorem regionL_right {L L' : Layout} {i : ℕ} (h : RegionL L' i) : RegionL (L ++ L') i :=
-  let ⟨q, hq, h⟩ := h
-  ⟨q, List.mem_append_right _ hq, h⟩
 
 /-- The entered callees' returned layouts lie in their out region. -/
 theorem regionL_takenOuts : ∀ {ks : List Kid} {outs : List (List E × Layout)} {i : ℕ},
@@ -370,8 +366,8 @@ theorem completeAt_flatDemO {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
       · exact Or.inr (Or.inr (regionL_takenOuts h)))
   exact ⟨_, ht, fp, fps, σ, ks, rfl, hQ, hkT⟩
 
-/-- **A function that is not a loop, complete, placed, returning its callees' layouts**
-(`completeAt_walkDem` with `KidO` callees): its returned layout its frame runs `Lret`, the buffers
+/-- **A function that is not a loop, complete, placed, returning its callees' layouts**:
+its returned layout its frame runs `Lret`, the buffers
 `Lb` it returns (its buffers are `Lk` and `Lb` in some order) and the entered callees'. -/
 theorem completeAt_walkDemO {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : ℕ → Layout) (args : List E)

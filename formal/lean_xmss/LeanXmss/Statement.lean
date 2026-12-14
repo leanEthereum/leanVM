@@ -55,10 +55,6 @@ calls, key generation's and the final verification's are not the adversary's. -/
 def AdversaryHashQueryBound (adversary : Adversary) (q : Nat) : Prop :=
   ∀ pk, IsQueryBoundP (adversary.main pk) (fun input => input matches .inl (.inr _)) q
 
-/-- At most `s` signing requests on every path. -/
-def SigningRequestBound (adversary : Adversary) (s : Nat) : Prop :=
-  ∀ pk, IsQueryBoundP (adversary.main pk) (fun input => input matches .inr _) s
-
 end Security
 
 end

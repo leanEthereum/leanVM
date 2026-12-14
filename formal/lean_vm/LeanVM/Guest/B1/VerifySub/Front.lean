@@ -83,13 +83,14 @@ abbrev vsSeedIns : List V := [.n 2, .n 3, .n 0, .n 1, .n 8, .n 9, .n 10, .n 11, 
 
 /-- The head: the padding run, the seed's permutation. -/
 theorem vsHeadT_holds (h : Stmt.HoldsList C rd σ vsHeadT next kret) :
-    PadRunOk σ 7 ∧ Tables.PermHolds σ vsSeedIns 12 ∧ next := by
+    PadRunOk σ 7 ∧ Tables.PermHolds σ vsSeedIns 12 ∧ (∀ v ∈ vsSeedIns, (σ v).limb 2 = 0) ∧ next := by
   rw [vsHeadT, holdsList_append, holdsList_append] at h
   obtain ⟨-, h⟩ := h
   obtain ⟨hp, h⟩ := (holds_padRunT 7 _ _).1 h
   rw [holds_cons1] at h
+  have hl := Tables.permLimbs_of (by simp) h
   obtain ⟨hk, -, -, -, hn⟩ := Tables.permHolds_of (by simp) h
-  exact ⟨hp, hk, hn⟩
+  exact ⟨hp, hk, hl, hn⟩
 
 /-- Thirteen cells holding two digests' halves, then zeros, hold the seed input. -/
 theorem stateOfCells_seed (iv pi : Digest256) :
@@ -104,7 +105,8 @@ theorem stateOfCells_seed (iv pi : Digest256) :
 
 /-- **The seed**: the four cells are two digests' halves, and the permutation's output run is a
 run of the seed state. -/
-theorem vs_seed (hpad : PadRunOk σ 7) (hk : Tables.PermHolds σ vsSeedIns 12) :
+theorem vs_seed (hpad : PadRunOk σ 7) (hk : Tables.PermHolds σ vsSeedIns 12)
+    (hl : ∀ v ∈ vsSeedIns, (σ v).limb 2 = 0) :
     ∃ iv pi : Digest256, (σ (.n 2), σ (.n 3)) = digestHalves iv ∧
       (σ (.n 0), σ (.n 1)) = digestHalves pi ∧
       RunOf σ (vRun 12 13) (keccakF1600 (Compile.seedInput iv pi)) := by
@@ -116,10 +118,12 @@ theorem vs_seed (hpad : PadRunOk σ 7) (hk : Tables.PermHolds σ vsSeedIns 12) :
     have h11' : σ (.n 11) = 0 := h11
     simp [vsSeedIns, h8', h9', h10', h11']
   refine ⟨digestFromHalves (σ (.n 2), σ (.n 3)), digestFromHalves (σ (.n 0), σ (.n 1)),
-    (digestScalars_digestOfScalars _).symm, (digestScalars_digestOfScalars _).symm, ?_⟩
+    (digestScalars_digestOfScalars _ (hl _ (by simp)) (hl _ (by simp))).symm,
+    (digestScalars_digestOfScalars _ (hl _ (by simp)) (hl _ (by simp))).symm, ?_⟩
   refine runOf_of_holds (by simp) fun c ↦ ?_
-  rw [hk c, permOf, hins, ← stateOfCells_seed, digestScalars_digestOfScalars,
-    digestScalars_digestOfScalars]
+  rw [hk c, permOf, hins, ← stateOfCells_seed,
+    digestScalars_digestOfScalars _ (hl _ (by simp)) (hl _ (by simp)),
+    digestScalars_digestOfScalars _ (hl _ (by simp)) (hl _ (by simp))]
   rfl
 
 /-! ## The announced words -/
@@ -142,7 +146,8 @@ theorem vsRead_holds {k : ℕ} {X : Prop} (h : Stmt.HoldsList C rd σ (vsRead k)
 theorem vsReadsT_holds (h : Stmt.HoldsList C rd σ vsReadsT next kret) :
     (∀ k < 8, WordAt rd σ k (vsRB k)) ∧
       (∀ k < Tables.nTables, LoadHolds rd (σ (.n 26)) k (σ (.n (vsRB (k + 1))))) ∧
-      Tables.PermHolds σ (vsRateOf 0 ++ vRun 20 5) 39 ∧ next := by
+      Tables.PermHolds σ (vsRateOf 0 ++ vRun 20 5) 63 ∧ (∀ v ∈ vsRateOf 0, (σ v).limb 2 = 0) ∧
+      next := by
   rw [vsReadsT, show (List.range 4).flatMap vsRead = vsRead 0 ++ (vsRead 1 ++ (vsRead 2 ++ vsRead 3))
       by simp [List.range_succ],
     show (List.range 4).flatMap (fun k ↦ vsRead (4 + k)) =
@@ -152,12 +157,13 @@ theorem vsReadsT_holds (h : Stmt.HoldsList C rd σ vsReadsT next kret) :
   obtain ⟨w1, r1, h⟩ := vsRead_holds h
   obtain ⟨w2, r2, h⟩ := vsRead_holds h
   obtain ⟨w3, r3, h⟩ := vsRead_holds h
+  have z0 := Tables.permLimbs_of (by simp [vsRateOf]) h
   obtain ⟨p0, h⟩ := Tables.permHolds_of (by simp [vsRateOf]) h
   obtain ⟨w4, r4, h⟩ := vsRead_holds h
   obtain ⟨w5, r5, h⟩ := vsRead_holds h
   obtain ⟨w6, r6, h⟩ := vsRead_holds h
   obtain ⟨w7, -, hn⟩ := vsRead_holds h
-  refine ⟨fun k hk ↦ ?_, fun k hk ↦ ?_, p0, hn⟩
+  refine ⟨fun k hk ↦ ?_, fun k hk ↦ ?_, p0, fun v hv ↦ z0 v (List.mem_append_left _ hv), hn⟩
   · interval_cases k
     exacts [w0, w1, w2, w3, w4, w5, w6, w7]
   · change k < 6 at hk
@@ -175,30 +181,31 @@ def vsWords (σ : Val) : List E := (List.range 8).map fun k ↦ σ (.n (vsRB k))
 /-- The announced words `4 i .. 4 i + 3`, waiting. -/
 def vsChunk (σ : Val) (i : ℕ) : List (E × ℕ) := (((vsWords σ).drop (4 * i)).take 4).map (·, dsObserve)
 
-/-- The rate cells of announced words `4 i .. 4 i + 3` are the rate of the four waiting. -/
-theorem vsRateOf_eq (hw : ∀ k < 8, WordAt rd σ k (vsRB k)) {i : ℕ} (hi : i < 2) :
+/-- The rate cells of announced words `4 i .. 4 i + 3` are the rate of the four waiting, the cells
+being `KECCAK` cells. -/
+theorem vsRateOf_eq (hw : ∀ k < 8, WordAt rd σ k (vsRB k)) {i : ℕ} (hi : i < 2)
+    (hz : ∀ v ∈ vsRateOf i, (σ v).limb 2 = 0) :
     (vsRateOf i).map σ = rateOf (vsChunk σ i) := by
-  have hc := fun k hk ↦ fsPackT_cells (hw k hk).2
+  have hc : ∀ j < 4, (σ (.n (vsRB (4 * i + j) + 6)), σ (.n (vsRB (4 * i + j) + 8))) =
+      Keccak.scalarCells (σ (.n (vsRB (4 * i + j)))) dsObserve := fun j hj ↦
+    fsPackT_cells (hw _ (by omega)).2
+      (hz _ (List.mem_flatMap.2 ⟨j, List.mem_range.2 hj, List.mem_cons_self⟩))
   rw [← tagRate_eq _ (by simp [vsChunk])]
   interval_cases i <;>
-  · simp only [vsRateOf, vsChunk, vsWords, tagRate, List.range_succ, List.range_zero, List.nil_append,
-      List.flatMap_cons, List.flatMap_nil, List.map_cons, List.map_nil, List.append_nil, List.drop,
-      List.take, List.cons_append, List.length_cons, List.length_nil]
-    simp only [show ∀ k, vsRB k + 2 = vsRB k + 1 + 1 from fun _ ↦ rfl]
-    rw [(Prod.mk.inj (hc _ (by decide))).1, (Prod.mk.inj (hc _ (by decide))).2,
-      (Prod.mk.inj (hc _ (by decide))).1, (Prod.mk.inj (hc _ (by decide))).2,
-      (Prod.mk.inj (hc _ (by decide))).1, (Prod.mk.inj (hc _ (by decide))).2,
-      (Prod.mk.inj (hc _ (by decide))).1, (Prod.mk.inj (hc _ (by decide))).2]
+  · simp only [vsRateOf, vsChunk, vsWords, tagRate, pendCells, List.range_succ, List.range_zero,
+      List.nil_append, List.flatMap_cons, List.flatMap_nil, List.map_cons, List.map_nil,
+      List.append_nil, List.drop, List.take, List.cons_append, List.length_cons, List.length_nil]
+    rw [← hc 0 (by decide), ← hc 1 (by decide), ← hc 2 (by decide), ← hc 3 (by decide)]
     rfl
 
 /-- **The announced words absorbed**: from the seed's run, a run of `S`, the first permutation's run
 is a run of the state of `absorbAll` of the eight words, the last four waiting. -/
 theorem vs_reads (hw : ∀ k < 8, WordAt rd σ k (vsRB k))
-    (p0 : Tables.PermHolds σ (vsRateOf 0 ++ vRun 20 5) 39)
+    (p0 : Tables.PermHolds σ (vsRateOf 0 ++ vRun 20 5) 63) (z0 : ∀ v ∈ vsRateOf 0, (σ v).limb 2 = 0)
     {S : KeccakState} (hS : RunOf σ (vRun 12 13) S) :
-    RunOf σ (vRun 39 13) ((⟨S, []⟩ : Fs).absorbAll (vsWords σ) dsObserve).state ∧
+    RunOf σ (vRun 63 13) ((⟨S, []⟩ : Fs).absorbAll (vsWords σ) dsObserve).state ∧
       ((⟨S, []⟩ : Fs).absorbAll (vsWords σ) dsObserve).pend = vsChunk σ 1 := by
-  have hr := Tables.perm_next_of (b := 12) (vsRateOf_eq hw (i := 0) (by decide)) hS p0
+  have hr := Tables.perm_next_of (b := 12) (vsRateOf_eq hw (i := 0) (by decide) z0) hS p0
   have e : (⟨S, []⟩ : Fs).absorbAll (vsWords σ) dsObserve =
       ⟨(⟨S, vsChunk σ 0⟩ : Fs).perm, vsChunk σ 1⟩ := by
     simp [vsWords, vsChunk, vsRB, List.range_succ, Fs.absorbAll, Fs.absorb, rateScalars]
@@ -207,12 +214,18 @@ theorem vs_reads (hw : ∀ k < 8, WordAt rd σ k (vsRB k))
 
 /-! ## The root -/
 
+/-- A root half at stream offset `off` read into `b`, packed as a cell (`fs_next_cell`). -/
+def HalfAt (rd : Reader) (σ : Val) (off b : ℕ) : Prop :=
+  LoadHolds rd (σ (.n 25)) off (σ (.n b)) ∧ FsPackCellOk σ (.n b) (b + 1) dsObserve
+
 theorem vsRootsT_holds (h : Stmt.HoldsList C rd σ vsRootsT next kret) :
-    Tables.PermHolds σ (vsRateOf 1 ++ vRun 47 5) 267 ∧ WordAt rd σ 8 280 ∧ WordAt rd σ 9 283 ∧ next := by
+    Tables.PermHolds σ (vsRateOf 1 ++ vRun 71 5) 315 ∧ (∀ v ∈ vsRateOf 1, (σ v).limb 2 = 0) ∧
+      HalfAt rd σ 8 328 ∧ HalfAt rd σ 9 331 ∧ next := by
   rw [vsRootsT, holdsList_append, holds_cons1] at h
+  have z1 := Tables.permLimbs_of (by simp [vsRateOf]) h
   obtain ⟨p1, h⟩ := Tables.permHolds_of (by simp [vsRateOf]) h
-  rw [holds_fsNextT, holds_fsNextT] at h
-  exact ⟨p1, h⟩
+  rw [holds_fsNextCellT, holds_fsNextCellT] at h
+  exact ⟨p1, fun v hv ↦ z1 v (List.mem_append_left _ hv), h⟩
 
 /-! ## Memory sizes -/
 

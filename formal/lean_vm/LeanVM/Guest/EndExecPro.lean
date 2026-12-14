@@ -103,7 +103,7 @@ theorem hints_pro {adv : Advice} {C : Ctx} (hC : Ctx.of guestProgram adv = .ok C
 /-- **The prologue's instructions**: pc `i` sets the jump table's slot `i` to its target's power. -/
 theorem op_pro {adv : Advice} {C : Ctx} (hC : Ctx.of guestProgram adv = .ok C) {i : ℕ}
     (hi : i < proLen) : ∃ k0 t, C.ops[i]? = some (.set (Data.mainCells + i)
-      (OffsetInstruction.immediateWord k0 0)) ∧ Data.jtTrie.get (Data.mainCells + i) = some t ∧
+      (OffsetInstruction.immediateWord k0 0 0)) ∧ Data.jtTrie.get (Data.mainCells + i) = some t ∧
       Data.powTree.find k0 = some t := by
   obtain ⟨k0, t, hins, hjt, hfind⟩ := f0_slot hi
   have hpc : i < 2 ^ guestProgram.logSize := by
@@ -114,7 +114,7 @@ theorem op_pro {adv : Advice} {C : Ctx} (hC : Ctx.of guestProgram adv = .ok C) {
   rw [f0_entry', Nat.zero_add, hins, show addressOfIndex i =
     addressOfIndex ((⟨i, hpc⟩ : Fin (2 ^ guestProgram.logSize)) : ℕ) from rfl,
     guestProgram.fetch_gpow, Option.some.injEq] at hfe
-  have hs : offSmall (.set (Data.mainCells + i) k0 0) = true := by
+  have hs : offSmall (.set (Data.mainCells + i) k0 0 0) = true := by
     rw [proLen_eq] at hi
     have := jt_lt
     simp only [offSmall, decide_eq_true_eq]
@@ -174,8 +174,8 @@ theorem pro_step {Km : Mode.Cert} {E0 : Mode.Env} (hM : MainOk Km E0) (hpows : E
   rw [hints_pro hC ha hpc]
   refine ⟨trivial, fun s' e _ _ ↦ ?_⟩
   obtain ⟨hpc', hfp', hle, hget⟩ := set_step hs.agree.wf e
-  have hval : OffsetInstruction.immediateWord k0 0 = ofK (Parameters.g ^ t) :=
-    imm_of_ofBits' (PowTree.find_ok' (hM.pows ▸ hpows) hfind)
+  have hval : OffsetInstruction.immediateWord k0 0 0 = ofK (Parameters.g ^ t) :=
+    imm_of_ofBits (Exec.PowTree.find_ok (hM.pows ▸ hpows) hfind)
   rw [hfp, Nat.zero_add, hval] at hget
   have hsl : ∀ j < s.pc + 1, ∃ t, Data.jtTrie.get (Data.mainCells + j) = some t ∧
       s'.mem.get (Data.mainCells + j) = some (ofK (Parameters.g ^ t)) := by

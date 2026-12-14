@@ -20,8 +20,8 @@
 # The `changes` step (`scripts/guest-changes`) lists the functions whose bodies changed, were added or
 # were removed since the last export, with the hand-written modules that read them: the proofs to
 # adapt. Not regenerated here: the verifier fixtures (`scripts/export-verifier-fixtures-rust.sh`,
-# before the differential tests) and the fold rounds' table (`crates/verifier/tests/whir_table`, after a change to
-# WHIR's folding).
+# before the differential tests) and the WHIR levels' certificates (`scripts/whir-params/gen.py`, after a
+# change to the WHIR parameters).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 check=() from=export jobs=() lean_done= early_of=() keep_going=
@@ -329,9 +329,8 @@ part_decoder() {
   [ -s "$d/in.txt" ] || return 0
   sed -n "s/^rows: //p" "$d/in.txt" > "$d/rows.txt"
   sed -n "s/^sites: //p" "$d/in.txt" > "$d/sites.txt"
-  sed -n "s/^splits: //p" "$d/in.txt" > "$d/splits.txt"
   python3 -I scripts/decoder-table-chunks --row-lengths "$d/rows.txt" --site-cells "$d/sites.txt" \
-    --site-splits "$d/splits.txt" ${check[@]+"${check[@]}"}
+    ${check[@]+"${check[@]}"}
 }
 
 # Each scheme's owners, printed by its own script once its links are built: `scheme|script|targets`. Under
@@ -388,7 +387,7 @@ done
 after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
 after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(exes)
 after_changes=(core_ir)
-after_vt=(core_ir) after_cert=() after_cert_run=(exes2 core_vsat core_valnames changes vt)
+after_vt=(core_ir core_valnames) after_cert=() after_cert_run=(exes2 core_vsat core_valnames changes vt)
 after_memory=(exes2 core_ir core_valnames)
 after_emit_k=()
 after_bridge_align=(cert) after_bridge_checks=(bridge_align)

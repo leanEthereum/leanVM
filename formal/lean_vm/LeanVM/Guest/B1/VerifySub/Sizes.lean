@@ -213,8 +213,8 @@ theorem readSizes_runsTo {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {l
   have e3 : kToNat ((xs.getLastD 0).limb 0) = lir := by
     rw [hxs, List.getLastD_eq_getLast?, List.getLast?_append, List.getLast?_singleton]
     exact kToNat_eOfNat (by omega)
-  have hall : (xs.all fun value ↦ decide (value.limb 1 = 0)) = true := by
-    simp [xs, eOfNat_limb_one]
+  have hall : (xs.all fun value ↦ decide (value.limb 1 = 0 ∧ value.limb 2 = 0)) = true := by
+    simp [xs, eOfNat_limb_one, eOfNat_limb_two]
   have hmin : Whir.minLogStack ≤ (Tables.layoutOf bytecode logMem rowsN).stackLog := by
     rw [stackLog_eq hbl]; exact le_max_left _ _
   have hmax : (Tables.layoutOf bytecode logMem rowsN).stackLog ≤ Whir.maxLogStack := hst

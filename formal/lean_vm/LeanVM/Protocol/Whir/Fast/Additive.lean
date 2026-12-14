@@ -116,26 +116,19 @@ theorem polyDom_getD {N : ℕ} (hN : N ≤ 64) (cs : List E) {x : ℕ} (hx : x <
 
 /-! ## The step up a level -/
 
-/-- **The step up a level** (`upAtA`), `Ŵ` from the table `ht`. -/
-def upAtF (ht : Array (Array K)) (κ κ' m R : ℕ) (VA' : AV) (high : List E) : AV :=
+/-- **The step up a level** (`upAtA`), the transform's twiddles from the table `ht`. -/
+def upAtF (ht : Array (Array K)) (κ κ' m R : ℕ) (VA' : AV) : AV :=
   let g := msgA κ κ' m VA'
   let tw := nttTwiddlesF ht (κ + R) κ
   let l0 := ntt tw κ R (g.map fun e ↦ e.limb 0)
   let l1 := ntt tw κ R (g.map fun e ↦ e.limb 1)
-  let hv := hatDom ht (κ + R) κ
-  let pv := polyDom ht (κ + R) high
-  Array.ofFn fun x : Fin (2 ^ (κ + R)) ↦
-    let lo := E.ofLimbs (l0.getD x 0) (l1.getD x 0)
-    let t := ofK (hv.getD x 0) * pv.getD x 0
-    #[lo + t]
+  let l2 := ntt tw κ R (g.map fun e ↦ e.limb 2)
+  Array.ofFn fun x : Fin (2 ^ (κ + R)) ↦ #[E.ofLimbs (l0.getD x 0) (l1.getD x 0) (l2.getD x 0)]
 
-theorem upAtF_eq {κ R : ℕ} (h : κ + R ≤ 64) (κ' m : ℕ) (VA' : AV) (high : List E) :
-    upAtF hatTable κ κ' m R VA' high = upAtA κ κ' m R VA' high := by
+theorem upAtF_eq {κ R : ℕ} (h : κ + R ≤ 64) (κ' m : ℕ) (VA' : AV) :
+    upAtF hatTable κ κ' m R VA' = upAtA κ κ' m R VA' := by
   unfold upAtF upAtA
   rw [nttTwiddlesF_eq h (by omega)]
-  dsimp only
-  refine congrArg Array.ofFn (funext fun x ↦ ?_)
-  rw [hatDom_getD h _ x.isLt, polyDom_getD h _ x.isLt]
 
 end
 

@@ -29,9 +29,9 @@ open LeanVM.Extraction.Fast Common
 
 @[expose] public section
 
-/-- **The finish with the trace's first `kn` rounds known**, over the near-tuple decoder `D`: the
+/-- **The finish with the trace's first `kn` rounds known**, over the exact decoder `D`: the
 roots' words by `word root height width`, the descent, level 0's stack's run. -/
-noncomputable def finishD (D : NearDecoder) (prog : LeanIsaProgram) (input : PublicInput)
+noncomputable def finishD (D : ExactDecoder) (prog : LeanIsaProgram) (input : PublicInput)
     (word : Digest256 → ℕ → ℕ → ℕ → List K) (kn : ℕ) (L : Verifier.Layout) (ρ : ℕ)
     (tr : WhirTrace) (roots : List (Digest256 × ℕ × ℕ × ℕ)) : Option (Execution prog) :=
   if hμ : laneBits ≤ L.stackLog then
@@ -44,7 +44,7 @@ noncomputable def finishD (D : NearDecoder) (prog : LeanIsaProgram) (input : Pub
     else none
   else none
 
-variable {D : NearDecoder} (W : ValsDecoder D)
+variable {D : ExactDecoder} (W : ValsDecoder D)
 
 /-- **The finish with the first `kn` rounds known, over values.** -/
 def finishWL (prog : LeanIsaProgram) (input : PublicInput)
@@ -94,12 +94,12 @@ def finishAL (prog : LeanIsaProgram) (input : PublicInput)
     else none
   else none
 
-/-- **The finish over arrays is the finish over values**, with one-error decoding. -/
+/-- **The finish over arrays is the finish over values**, decoding by interpolation. -/
 theorem finishAL_eq (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery KeccakState × KeccakState)) (kn : ℕ) (L : Verifier.Layout)
     (ρ : ℕ) (tr : WhirTrace) (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
     finishAL prog input qs kn L ρ tr roots =
-      finishWL newtonValsDecoder prog input (wordM qs) kn L ρ tr roots := by
+      finishWL interpValsDecoder prog input (wordM qs) kn L ρ tr roots := by
   unfold finishAL finishWL
   by_cases hμ : laneBits ≤ L.stackLog
   · rw [dite_eq_left hμ]
@@ -135,7 +135,8 @@ theorem finishCL_eq (prog : LeanIsaProgram) (input : PublicInput)
     (ρ : ℕ) (tr : WhirTrace) (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
     finishCL prog input qs kn L ρ tr roots = finishAL prog input qs kn L ρ tr roots := by
   unfold finishCL finishAL
-  rw [descendTraceLC_eq, wordsC_eq, lvC_eq]
+  rw [descendTraceLC_eq, wordsC_eq]
+  rfl
 
 /-- **The finish with the first `kn` rounds known, on the lite layout**, its candidate run the
 indexed runner. -/

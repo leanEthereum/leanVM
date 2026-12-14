@@ -16,7 +16,7 @@ import Mathlib.Data.List.GetD
 
 `LayerData`: the sponge's state the layer starts from, the waiting word, the claim, and the
 transcript (the product, the pack rounds' and the position rounds' messages, `t`). From them, on
-the run `verifyKeccakLayer` makes (`layerSq`, `layerPack`, `layerLocal`, `layerBeta`,
+the run `verifyKeccakLayer` makes (`layerSq`, `layerPt`, `layerPack`, `layerLocal`, `layerBeta`,
 `layerClaim`):
 
 * `run k`: the first `k` pack rounds (`packRunF`); `recWords cur ptr`: the round records' buffer,
@@ -45,7 +45,6 @@ structure LayerData where
   w0 : E
   c : KeccakClaim
   product : List E
-  nonce : E
   packMsgs : List (E × E)
   localMsgs : List (E × E × E)
   t : E × E × E
@@ -61,10 +60,10 @@ def s0 : Fs := plainStart first D.S D.w0
 def y : ℕ := D.c.point.length
 
 /-- `s`. -/
-def sv : E := (layerSq (D.s0 first) D.product D.nonce).1
+def sv : E := layerPt (D.s0 first) D.product
 
 /-- The state after `s`. -/
-def stS : KeccakState := (layerSq (D.s0 first) D.product D.nonce).2.state
+def stS : KeccakState := (layerSq (D.s0 first) D.product).2.state
 
 /-- The first `k` pack rounds. -/
 def run (k : ℕ) : (E × List E) × Fs :=
@@ -75,7 +74,7 @@ def run (k : ℕ) : (E × List E) × Fs :=
 def recK (j : ℕ) : ℕ := if j ≤ D.y / 8 then 8 * j else min (8 * (D.y / 8) + (j - D.y / 8)) D.y
 
 /-- Record `j`'s cursor. -/
-def recCur (cur : E) (j : ℕ) : E := cur * gen ^ (48 + 2 * D.recK j)
+def recCur (cur : E) (j : ℕ) : E := cur * gen ^ (47 + 2 * D.recK j)
 
 /-- Field `f` of record `j`: the pointer `ptr j` to its state, the cursor and the claim. -/
 def recField (cur : E) (ptr : ℕ → E) (f j : ℕ) : E :=
@@ -86,16 +85,16 @@ def recWords (cur : E) (ptr : ℕ → E) : List E := (List.range 33).map fun i �
   if i % 11 ≤ D.y / 8 + D.y % 8 then D.recField first cur ptr (i / 11) (i % 11) else 0
 
 /-- The pack rounds. -/
-def pack : (E × List E) × Fs := layerPack D.c (D.s0 first) D.product D.nonce D.packMsgs
+def pack : (E × List E) × Fs := layerPack D.c (D.s0 first) D.product D.packMsgs
 
 /-- The position rounds. -/
-def loc : (List E × E) × Fs := layerLocal D.c (D.s0 first) D.product D.nonce D.packMsgs D.localMsgs
+def loc : (List E × E) × Fs := layerLocal D.c (D.s0 first) D.product D.packMsgs D.localMsgs
 
 /-- `β` and the sponge after it. -/
-def beta : E × Fs := layerBeta D.c (D.s0 first) D.product D.nonce D.packMsgs D.localMsgs D.t
+def beta : E × Fs := layerBeta D.c (D.s0 first) D.product D.packMsgs D.localMsgs D.t
 
 /-- The next claim. -/
-def next : KeccakClaim := layerClaim D.c (D.s0 first) D.product D.nonce D.packMsgs D.localMsgs D.t
+def next : KeccakClaim := layerClaim D.c (D.s0 first) D.product D.packMsgs D.localMsgs D.t
 
 /-- The pack challenges. -/
 def chs : List E := (D.pack first).1.2
@@ -105,7 +104,7 @@ def locPt : List E := (D.loc first).1.1
 
 /-- The words the layer reads. -/
 def xs : List E :=
-  D.product ++ [D.nonce] ++ D.packMsgs.flatMap (fun m ↦ [m.1, m.2]) ++
+  D.product ++ D.packMsgs.flatMap (fun m ↦ [m.1, m.2]) ++
     D.localMsgs.flatMap (fun m ↦ [m.1, m.2.1, m.2.2]) ++ [D.t.1, D.t.2.1, D.t.2.2]
 
 /-- The next claim's record, its point, lanes, local point and flips at `pt`, `lp`, `lc`, `fl`. -/
@@ -113,10 +112,10 @@ def outW (pt lp lc fl : E) : List E :=
   [(D.next first).value, sumE (D.next first).mu, pt, lp, lc, fl] ++ (D.next first).mu
 
 /-- The returns: the address `tB` of `β`'s run, the cursor past the words read. -/
-def rets (cur tB : E) : List E := [tB, cur * gen ^ (48 + 2 * D.y + 36)]
+def rets (cur tB : E) : List E := [tB, cur * gen ^ (47 + 2 * D.y + 36)]
 
 /-- **What a layer's completeness asks of its data**: at `first = 1` the first word's cells
-`p0, p1`, the sizes, the claim's projection check at `iota`, the grind and the final check. -/
+`p0, p1`, the sizes, the claim's projection check at `iota` and the final check. -/
 structure Ok (iota p0 p1 : E) : Prop where
   w0_cells : first = 1 → (p0, p1) = Keccak.scalarCells D.w0 dsObserve
   y_pos : 1 ≤ D.y
@@ -125,8 +124,7 @@ structure Ok (iota p0 p1 : E) : Prop where
   pack_len : D.packMsgs.length = D.y
   local_len : D.localMsgs.length = 11
   proj : projectedOf D.c D.product + iota * sumE D.c.mu = D.c.value
-  grind : ((D.s0 first).absorbAll D.product dsObserve).GrindOk sGrindBits D.nonce
-  final : LayerFinal D.c (D.s0 first) D.product D.nonce D.packMsgs D.localMsgs D.t
+  final : LayerFinal D.c (D.s0 first) D.product D.packMsgs D.localMsgs D.t
 
 end LayerData
 

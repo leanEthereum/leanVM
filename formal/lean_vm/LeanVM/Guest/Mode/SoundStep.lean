@@ -135,16 +135,17 @@ theorem set_vals {C : Ctx} {s s' : St} {o : ℕ} {k : E} (hs : s.Good)
 `g^o` names cell `x`, and the heap side `x` and the frame side `fp + c` per its mode. -/
 theorem deref_vals {C : Ctx} {s s' : St} {a o c : ℕ} {mode : DerefMode} (hs : s.Good)
     (e : runOp C s (.deref a o c mode) = .ok s') :
-    ∃ p x, s.mem.get (s.fp + a) = some p ∧ p.limb 1 = 0 ∧ Names (p * ofK (g ^ o)) x ∧
+    ∃ p x, s.mem.get (s.fp + a) = some p ∧ IsInK p ∧ Names (p * ofK (g ^ o)) x ∧
       (mode = .pc → s'.mem.get x = some (ofK (g ^ (s.pc + 2)))) ∧
       (mode = .fp → s'.mem.get x = some (ofK (g ^ s.fp))) ∧
       (mode = .cell → (∀ v, s.mem.get x = some v → s'.mem.get (s.fp + c) = some v) ∧
         (∀ v, s.mem.get (s.fp + c) = some v → s'.mem.get x = some v)) := by
   simp only [runOp, bind_ok] at e
   obtain ⟨a1, ha1, p, hp, e⟩ := e
-  split_ifs at e with hl1
-  · simp [bind_ok] at e
-  simp only [bind_ok] at e
+  by_cases hpK : IsInK p
+  swap
+  · simp [hpK, throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at e
+  simp only [hpK, not_true_eq_false, ↓reduceIte, bind_ok] at e
   obtain ⟨⟨x, s2⟩, hlog, a3, ha3, s3, hs3, e⟩ := e
   simp only [pure_ok] at e; subst e
   obtain ⟨-, hgx, hxl⟩ := St.derefCell_ok hs hlog
@@ -153,7 +154,7 @@ theorem deref_vals {C : Ctx} {s s' : St} {a o c : ℕ} {mode : DerefMode} (hs : 
   obtain ⟨rfl, -⟩ := cellAt_ok ha1
   obtain ⟨rfl, -⟩ := cellAt_ok ha3
   have hwf : s.mem.WF := hs.wf
-  refine ⟨p, x, Mem.read_ok hp, not_not.mp hl1, ⟨by rw [limb_mul_ofK]; exact hgx.symm, hxl⟩, ?_⟩
+  refine ⟨p, x, Mem.read_ok hp, hpK, ⟨by rw [limb_mul_ofK]; exact hgx.symm, hxl⟩, ?_⟩
   have hens : ∀ m : Mem, m ≤ ((m.ensure (s.fp + a)).ensure x).ensure (s.fp + c) :=
     fun m ↦ Mem.le_trans (Mem.le_trans (Mem.le_ensure _ _) (Mem.le_ensure _ _)) (Mem.le_ensure _ _)
   dsimp only at hm' ⊢

@@ -57,7 +57,7 @@ table is program-free, as leanVM's is (`Arithmetization.Channels`).
 successor `(b·v_pc + b·(g·pc) + g·pc, b·v_fp + b·fp + fp)`, in characteristic two the selection
 of `(v_pc, v_fp)` when `b = 1` and of `(g·pc, fp)` when `b = 0`; reads the bytecode entry
 `(JMP, o_c, o_d, o_f, 0, 0, 0, 0)` at `pc`; and reads the three cells `fp·o_c`, `fp·o_d`,
-`fp·o_f` as single-limb words `(v, 0)`. `Spec` is `JumpSpec`: the successor is a function of
+`fp·o_f` as single-limb words `(v, 0, 0)`. `Spec` is `JumpSpec`: the successor is a function of
 the witness `b`, which is why the table returns it rather than naming it in `Spec` from the
 row; soundness reads `b` off the residuals (`flags_sound`), and leaves the bytecode pull's
 guarantee unused, the tuple `main` emits being `JUMP o_c o_d o_f`'s entry by construction
@@ -78,7 +78,7 @@ from the execution alone.
 
 ## Wrong readings excluded
 
-* The three memory reads carry a literal zero above the low limb, so the condition, destination
+* The three memory reads carry literal zeros above the low limb, so the condition, destination
   and frame words are in `K` whether or not the branch is taken, as `step` asserts.
 * `b·(b + 1) = 0` is not the constraint: `flags_sound` needs both
   residuals, and `b = 1` at `v_cond = 0` fails the first (`flags_sound`, in the tests).
@@ -146,11 +146,11 @@ theorem flags_complete (c : K) :
 /-- The row's bindings to an image: the three cells hold the row's `K` words. -/
 structure JumpBindings {κ : ℕ} (mem : MemoryImage κ) (r : JumpRow K) : Prop where
   /-- The condition cell `fp · o_c` holds `v_cond`, a word in `K`. -/
-  cond_eq : mem.read (r.fp * r.oc) = some (E.ofLimbs r.vcond 0)
+  cond_eq : mem.read (r.fp * r.oc) = some (E.ofLimbs r.vcond 0 0)
   /-- The destination cell `fp · o_d` holds `v_pc`, a word in `K`. -/
-  dest_eq : mem.read (r.fp * r.od) = some (E.ofLimbs r.vpc 0)
+  dest_eq : mem.read (r.fp * r.od) = some (E.ofLimbs r.vpc 0 0)
   /-- The frame cell `fp · o_f` holds `v_fp`, a word in `K`. -/
-  frame_eq : mem.read (r.fp * r.of) = some (E.ofLimbs r.vfp 0)
+  frame_eq : mem.read (r.fp * r.of) = some (E.ofLimbs r.vfp 0 0)
 
 /-- The relation a `JUMP` row refines: it is bound to the image, and from its registers the
 machine executes the instruction it names, `JUMP o_c o_d o_f`, to `next` (`execute`).
@@ -216,9 +216,9 @@ def jumpTable : GeneralFormalCircuit K JumpRow Registers where
     StatePush.push next
     bytecodeRead r.pc r.rbc (Expression.const Opcode.jump.busCode) #v[r.oc, r.od, r.of, 0, 0, 0, 0, 0, 0, 0,
       0, 0]
-    memRead (r.fp * r.oc) r.rc #v[r.vcond, 0]
-    memRead (r.fp * r.od) r.rd #v[r.vpc, 0]
-    memRead (r.fp * r.of) r.rf #v[r.vfp, 0]
+    memRead (r.fp * r.oc) r.rc #v[r.vcond, 0, 0]
+    memRead (r.fp * r.od) r.rd #v[r.vpc, 0, 0]
+    memRead (r.fp * r.of) r.rf #v[r.vfp, 0, 0]
     pure next
   -- The push channels: their requirements are vacuous, the obligation is `Spec`.
   channelsWithRequirements := [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw]
@@ -309,11 +309,11 @@ theorem jumpRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp oc od of : K}
   obtain ⟨c, hc, d, hd, f, hf, u, hu, -⟩ := h
   obtain ⟨hcK, hdK, hfK⟩ := guard_eq_some hu
   refine ⟨⟨?_, ?_, ?_⟩, hexec⟩
-  · show mem.read (fp * oc) = some (E.ofLimbs (mem.limbsAt (fp * oc))[0] 0)
+  · show mem.read (fp * oc) = some (E.ofLimbs (mem.limbsAt (fp * oc))[0] 0 0)
     rw [MemoryImage.limbsAt_getElem_zero hc, ofLimbs_of_isInK hcK]; exact hc
-  · show mem.read (fp * od) = some (E.ofLimbs (mem.limbsAt (fp * od))[0] 0)
+  · show mem.read (fp * od) = some (E.ofLimbs (mem.limbsAt (fp * od))[0] 0 0)
     rw [MemoryImage.limbsAt_getElem_zero hd, ofLimbs_of_isInK hdK]; exact hd
-  · show mem.read (fp * of) = some (E.ofLimbs (mem.limbsAt (fp * of))[0] 0)
+  · show mem.read (fp * of) = some (E.ofLimbs (mem.limbsAt (fp * of))[0] 0 0)
     rw [MemoryImage.limbsAt_getElem_zero hf, ofLimbs_of_isInK hfK]; exact hf
 
 /-- Every valid `JUMP` execution has a satisfying row, witnesses included, from the execution
@@ -326,7 +326,9 @@ theorem jump_exec_complete {data : ProverData K} {pc fp oc od of : K} {next : Re
         (const (jumpRowOf (imageOf data).2 pc fp oc od of rc rd rf rbc))).operations 0) :=
   (jumpTable.completeness 0 (jumpEnv data _) (const _)
     -- `jumpEnv` holds the honest inverse and indicator of the row's condition (`jump_env_iff`).
-    (by rw [jump_env_iff, ProvableType.eval_const_prover]; exact ⟨rfl, rfl⟩) _
+    (by
+      rw [jump_env_iff, ProvableType.eval_const_prover]
+      simp only [jumpEnv, ↓reduceIte, zero_add, one_ne_zero, and_self]) _
     ProvableType.eval_const_prover ⟨_, jumpRowOf_refines hexec rc rd rf rbc⟩).1
 
 end LeanVM.Arithmetization

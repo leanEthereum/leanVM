@@ -93,11 +93,6 @@ theorem pathBytesM_eq (k : ℕ) : pathBytesM k =
       body) + (call 3 + entryM + letIn + num + case + body) :=
   rec_eq (fun _ ↦ rfl) _
 
-/-- The models at `A = 3`: a block unpadded, an ancestor walked (its block's `136` bytes as a
-list). -/
-theorem nodes_eq : unpadLenPM = 10642 ∧ pathBytesM 1 - pathBytesM 0 = 301610 := by
-  refine ⟨rfl, rfl⟩
-
 end
 
 end LeanVM.Ram.Price.Ext

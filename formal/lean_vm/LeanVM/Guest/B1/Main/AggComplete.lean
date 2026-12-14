@@ -12,12 +12,12 @@ public import LeanVM.Guest.B1.Main.Aggregate
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.aggregate_claims
-public import LeanVM.Guest.B1.Bits.Grind
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.Vc
 import LeanVM.KernelRfl
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.Tower
 import Mathlib.Data.List.GetD
 
 /-!
@@ -25,17 +25,17 @@ import Mathlib.Data.List.GetD
 
 A placed completeness proof (`Common.Demands.completeAt_flatDem`) needs the valuation's words at the
 values its path places: the `HeapBuf`s' pointers and sizes, the frame runs' addresses, the callees'
-arguments, results and guards, the loads' pointers, and, for exactness, the grind's windows. `aggFnW`
+arguments, results and guards, the loads' pointers. `aggFnW`
 is `aggregate_claims` with these values as more parameters (`AggPins`), so that a valuation its
 relation gives holds them, and `aggW_iff` its condition (`AggW`, its calls in any `C`, `vc`, then the
 kernel compares).
 
 `aggW_complete`: on a memory holding the words the body reads itself (`AggMem`: the batching's hints,
 the absorbing rows, each a pointer `tk c` and its rate cells (`aggRow`), the runs of the first and last
-rows' states and of the nonce's permutation, the records `[λ^(2c), bcClaimAt c]`, the sumcheck's point
-and the point plus one, the weights `bcWeightAt c`, the claim at `defer_stmt`, the window tables), an
-accepting batching satisfies `AggW` at the honest pins (`aggPinsAt`), its calls unconstrained: the
-callees are placed on their own.
+rows' states and of the last row's permutation, the records `[λ^(2c), bcClaimAt c]`, the sumcheck's
+point and the point plus one, the weights `bcWeightAt c`, the claim at `defer_stmt`), an accepting
+batching satisfies `AggW` at the honest pins (`aggPinsAt`), its calls unconstrained: the callees are
+placed on their own.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -60,20 +60,7 @@ structure AggPins where
   o0 : E
   abd : E
   lam : E
-  w : E
   pN : E
-  win1 : E
-  win2 : E
-  win3 : E
-  win4 : E
-  win5 : E
-  win0 : E
-  q0 : E
-  q1 : E
-  q2 : E
-  q3 : E
-  q4 : E
-  q5 : E
   lsq : E
   cz : E
   ch : E
@@ -82,7 +69,6 @@ structure AggPins where
   be : E
   run : E
   pt : E
-  mp : E
   tf : E
   fin : E
   pt1 : E
@@ -91,21 +77,18 @@ structure AggPins where
   c2 : E
   o2 : E
   we : E
-  nonce : E
   sa : E
   rq : E
 
 /-- The pins as `aggFnW`'s last arguments. -/
 def AggPins.vals (p : AggPins) : List E :=
-  [p.msgs, p.star, p.fr, p.cr, p.az, p.ab, p.c0, p.o0, p.abd, p.lam, p.w, p.pN, p.win1, p.win2, p.win3,
-    p.win4, p.win5, p.win0, p.q0, p.q1, p.q2, p.q3, p.q4, p.q5, p.lsq, p.cz, p.ch, p.c1, p.o1, p.be, p.run,
-    p.pt, p.mp, p.tf, p.fin, p.pt1, p.wz, p.ws, p.c2, p.o2, p.we, p.nonce, p.sa, p.rq]
+  [p.msgs, p.star, p.fr, p.cr, p.az, p.ab, p.c0, p.o0, p.abd, p.lam, p.pN, p.lsq, p.cz, p.ch, p.c1,
+    p.o1, p.be, p.run, p.pt, p.tf, p.fin, p.pt1, p.wz, p.ws, p.c2, p.o2, p.we, p.sa, p.rq]
 
 /-- The pinned values: the buffers (`bc_msgs`, `fresh_row`, `carried_row`, `absorb`, `bc_chain`,
 `bc_point`, `bc_point1`, `bc_wsum`) and their sizes' words, the hint `bc_star_hint`, the loops'
-guards and first indices, the last row, the nonce's permutation's challenge and proof of work, the
-address of the nonce's permutation's run, the grind's windows and table pointers, `λ²`, the last
-record, the sumcheck's arguments and results, the last weight, the nonce, the address of the seed's
+guards and first indices, the last row, `λ`, the address of the last row's permutation's run, `λ²`,
+the last record, the sumcheck's arguments and results, the last weight, the address of the seed's
 run, the last row's pointer. -/
 def aggPinVs : List V :=
   [.n (val% «aggregate_claims» "bc_msgs"),
@@ -117,39 +100,24 @@ def aggPinVs : List V :=
     .n (val% «aggregate_claims» "s13#1"),
     .n (val% «aggregate_claims» "s13#2"),
     .n (val% «aggregate_claims» "absorbed"),
-    .n (val% «aggregate_claims» "fs_perm.nxt[0]"),
-    .n (val% «aggregate_claims» "fs_perm.nxt[1]"),
-    .n (val% «aggregate_claims» "s26#3"),
-    .n (val% «aggregate_claims» "s16.e.s2.i0:grind_check.s2#0"),
-    .n (val% «aggregate_claims» "s16.e.s2.i0:grind_check.s2#0[1]"),
-    .n (val% «aggregate_claims» "s16.e.s2.i0:grind_check.s2#0[2]"),
-    .n (val% «aggregate_claims» "s16.e.s2.i0:grind_check.s2#0[3]"),
-    .n (val% «aggregate_claims» "s16.e.s2.i0:grind_check.s2#0[4]"),
-    .n (val% «aggregate_claims» "s16.e.s2.i0:grind_check.s2#0[5]"),
-    .n (val% «aggregate_claims» "s16.e.s2.i0:grind_check.s7#0"),
-    .n (val% «aggregate_claims» "s16.e.s2.i0:grind_check.s8.u1.s2#2"),
-    .n (val% «aggregate_claims» "s16.e.s2.i0:grind_check.s8.u2.s2#2"),
-    .n (val% «aggregate_claims» "s16.e.s2.i0:grind_check.s8.u3.s2#2"),
-    .n (val% «aggregate_claims» "s16.e.s2.i0:grind_check.s8.u4.s2#2"),
-    .n (val% «aggregate_claims» "s16.e.s2.i0:grind_check.s8.u5.s2#2"),
+    .n (val% «aggregate_claims» "lam"),
+    .n (val% «aggregate_claims» "s25#3"),
     .n (val% «aggregate_claims» "lam_sq"),
     .n (val% «aggregate_claims» "bc_chain~2"),
     .n (val% «aggregate_claims» "bc_chain"),
-    .n (val% «aggregate_claims» "s22#1"),
-    .n (val% «aggregate_claims» "s22#2"),
+    .n (val% «aggregate_claims» "s21#1"),
+    .n (val% «aggregate_claims» "s21#2"),
     .n (val% «aggregate_claims» "bc_end"),
     .n (val% «aggregate_claims» "bc_running@1"),
     .n (val% «aggregate_claims» "bc_point"),
-    .n (val% «aggregate_claims» "s26#5"),
     .n (val% «aggregate_claims» "fs0"),
     .n (val% «aggregate_claims» "bc_running@2"),
     .n (val% «aggregate_claims» "bc_point1"),
     .n (val% «aggregate_claims» "bc_wsum~1"),
     .n (val% «aggregate_claims» "bc_wsum"),
-    .n (val% «aggregate_claims» "s31#1"),
-    .n (val% «aggregate_claims» "s31#2"),
-    .n (val% «aggregate_claims» "s32#0"),
-    .n (val% «aggregate_claims» "s16.e.s1#0"),
+    .n (val% «aggregate_claims» "s30#1"),
+    .n (val% «aggregate_claims» "s30#2"),
+    .n (val% «aggregate_claims» "s31#0"),
     .n (val% «aggregate_claims» "s11.i0:fs_store.s1#0"),
     .n (val% «aggregate_claims» "sp")]
 
@@ -163,21 +131,6 @@ noncomputable def prm (i : ℕ) : V := (fn% «aggregate_claims»).params.getD i 
 noncomputable def aggFnW : Fn :=
   { fn% «aggregate_claims» with params := (fn% «aggregate_claims»).params ++ aggPinVs }
 
-/-- One window of the inlined `grind_check` at the pinned window `x` and table pointer `q`: the
-range check of `x` against `bound`, the table's word at `q = tabs·x`, given to `K`. -/
-def GWinP (rd : Reader) (tabs bound x q : E) (K : E → Prop) : Prop :=
-  ∃ y t1, LoadHolds rd x 0 t1 ∧ bound = x * y ∧ ∃ t2, LoadHolds rd y 0 t2 ∧ q = tabs * x ∧
-    ∃ v, LoadHolds rd q 0 v ∧ K v
-
-/-- **`grind_check(w, tabs, 2)` inlined, its windows and table pointers pinned**: the top window
-`x0` of `7` bits, then `x5, …, x1` of `11`, the split of `w + 4·N`, then `K`. -/
-def GrindP (rd : Reader) (tabs w x0 x5 x4 x3 x2 x1 q0 q1 q2 q3 q4 q5 : E) (K : Prop) : Prop :=
-  GWinP rd tabs (word 9223372036854775983 0) x0 q0 fun v0 ↦ GWinP rd tabs (word 55834575010 0) x5 q1 fun v1 ↦
-  GWinP rd tabs (word 55834575010 0) x4 q2 fun v2 ↦ GWinP rd tabs (word 55834575010 0) x3 q3 fun v3 ↦
-  GWinP rd tabs (word 55834575010 0) x2 q4 fun v4 ↦ GWinP rd tabs (word 55834575010 0) x1 q5 fun v5 ↦
-    IsInK ((w + gcHorner v0 v1 v2 v3 v4 v5 * word 4 0) * word 2 1) ∧
-      IsInK (gcHorner v0 v1 v2 v3 v4 v5 * word 4 0) ∧ K
-
 /-- The weights and the claim written: `w[0] = 0`, `aggregate_claims_loop2`, the final claim the
 hint times the last weight, the point and the hint at `dst`. -/
 def AggWP (C : CallRel) (rd : Reader) (ncg dst : E) (p : AggPins) (rets : List E) : Prop :=
@@ -186,38 +139,22 @@ def AggWP (C : CallRel) (rd : Reader) (ncg dst : E) (p : AggPins) (rets : List E
     p.we = p.ws * ncg ∧ ∃ x, LoadHolds rd p.we 0 x ∧ p.fin + p.star * x = 0 ∧
       DstV rd p.pt dst (LoadHolds rd dst 23 p.star ∧ [] = rets) 0 23
 
-/-- The thirteen cells of the nonce's permutation's state `N` as `vc` writes its run, its first two
-pinned: `λ` and the proof of work's cell. -/
-def nonceRun (lam w : E) (N : KeccakState) : List E :=
-  [lam, w, cellsOfState N false 2, cellsOfState N false 3, cellsOfState N false 4,
-    cellsOfState N false 5, cellsOfState N false 6, cellsOfState N false 7, cellsOfState N false 8,
-    cellsOfState N false 9, cellsOfState N false 10, cellsOfState N false 11, cellsOfState N false 12]
-
-/-- After the grind: `λ²`, record `0` of `bc_chain`, `aggregate_claims_loop1`, the last record's
-claim, the address of the nonce's permutation's run, `batch_sumcheck__L23` from it, the point plus
+/-- After `λ`: `λ²`, record `0` of `bc_chain`, `aggregate_claims_loop1`, the last record's claim,
+the address of the last row's permutation's run, `batch_sumcheck__L23` from it, the point plus
 one, the weights. -/
-def AggTP (C : CallRel) (rd : Reader) (ncg dst tabs : E) (p : AggPins) (N : KeccakState) (rets : List E) :
+def AggTP (C : CallRel) (rd : Reader) (ncg dst : E) (p : AggPins) (N : KeccakState) (rets : List E) :
     Prop :=
   p.lsq = p.lam * p.lam ∧ p.cz = ncg * gen * (ncg * gen) ∧ LoadHolds rd p.ch 0 1 ∧
     LoadHolds rd p.ch 1 0 ∧ p.c1 = 1 + ncg ∧ p.o1 = 1 ∧ IsInK p.c1 ∧
     (p.c1 ≠ 0 → C fn_idx% «aggregate_claims_loop1» [p.o1, ncg, p.ch, p.fr, p.cr, p.lsq, p.lam] []) ∧
     p.be = p.ch * (ncg * ncg) ∧ LoadHolds rd p.be 1 p.run ∧ IsInK p.pN ∧
-    (∀ k < 13, ∀ w : E, rd (p.pN.limb 0 * addressOfIndex k) = some w → w = (nonceRun p.lam p.w N).getD k 0) ∧
-    p.mp = p.msgs * gen ∧
-    C fn_idx% «batch_sumcheck__L23» [p.pN, p.mp, p.run, p.pt, tabs] [p.tf, p.fin] ∧
+    (∀ k < 13, ∀ w : E, rd (p.pN.limb 0 * addressOfIndex k) = some w → w = (cellsList N).getD k 0) ∧
+    C fn_idx% «batch_sumcheck__L23» [p.pN, p.msgs, p.run, p.pt] [p.tf, p.fin] ∧
     PtV rd p.pt p.pt1 (AggWP C rd ncg dst p rets) 0 23
 
-/-- The nonce's permutation's state `N`: its cell `0` the pinned `λ`, its cell `1` the pinned proof
-of work's cell, the inlined grind on it, then the rest. -/
-def AggNP (C : CallRel) (rd : Reader) (ncg dst tabs : E) (p : AggPins) (N : KeccakState) (rets : List E) :
-    Prop :=
-  p.lam = cellsOfState N false 0 ∧ p.w = cellsOfState N false 1 ∧
-    GrindP rd tabs p.w p.win0 p.win5 p.win4 p.win3 p.win2 p.win1 p.q0 p.q1 p.q2 p.q3 p.q4 p.q5
-      (AggTP C rd ncg dst tabs p N rets)
-
 /-- **`aggregate_claims`' condition, its values pinned**, its calls in `C`. -/
-def AggW (C : CallRel) (rd : Reader) (ncg cpi cf cc dst tabs : E) (p : AggPins) (rets : List E) : Prop :=
-  p.az = p9 (ncg * gen) ∧ IsInK p.sa ∧
+def AggW (C : CallRel) (rd : Reader) (ncg cpi cf cc dst : E) (p : AggPins) (rets : List E) : Prop :=
+  topsZero seedWords <| p.az = p9 (ncg * gen) ∧ IsInK p.sa ∧
   (∀ k < 13, ∀ w : E, rd (p.sa.limb 0 * addressOfIndex k) = some w → w = (cellsList seedState).getD k 0) ∧
   LoadHolds rd p.ab 0 p.sa ∧ LoadHolds rd p.ab 1 ncg ∧ LoadHolds rd p.ab 2 (word 0 1) ∧
     LoadHolds rd p.ab 3 0 ∧ LoadHolds rd p.ab 4 (word 0 1) ∧ LoadHolds rd p.ab 5 0 ∧
@@ -229,18 +166,16 @@ def AggW (C : CallRel) (rd : Reader) (ncg cpi cf cc dst tabs : E) (p : AggPins) 
   ∃ r2, LoadHolds rd p.abd 3 r2 ∧ ∃ r3, LoadHolds rd p.abd 4 r3 ∧
   ∃ r4, LoadHolds rd p.abd 5 r4 ∧ ∃ r5, LoadHolds rd p.abd 6 r5 ∧
   ∃ r6, LoadHolds rd p.abd 7 r6 ∧ ∃ r7, LoadHolds rd p.abd 8 r7 ∧
-  PermFrom rd p.rq [r0, r1, r2, r3, r4, r5, r6, r7] none fun R ↦
-    LoadHolds rd p.msgs 0 p.nonce ∧
-    AggNP C rd ncg dst tabs p (keccakF1600 (stateOfCells (cells13
-      (tagRate [(p.nonce, dsPowNonce)] ++ capOf R)) false)) rets
+  PermFrom rd p.rq [r0, r1, r2, r3, r4, r5, r6, r7] none fun N ↦
+    p.lam = lamOf N ∧ AggTP C rd ncg dst p N rets
 
 /-- **`aggregate_claims`' body, its values pinned, is its condition.** -/
-theorem aggW_iff (C : CallRel) (rd : Reader) (ncg cpi cf cc dst tabs : E) (p : AggPins) (rets : List E) :
-    aggFnW.Sem C rd ([ncg, cpi, cf, cc, dst, tabs] ++ p.vals) rets ↔
-      AggW C rd ncg cpi cf cc dst tabs p rets := by
+theorem aggW_iff (C : CallRel) (rd : Reader) (ncg cpi cf cc dst : E) (p : AggPins) (rets : List E) :
+    aggFnW.Sem C rd ([ncg, cpi, cf, cc, dst] ++ p.vals) rets ↔
+      AggW C rd ncg cpi cf cc dst p rets := by
   simp only [AggPins.vals, List.cons_append, List.nil_append]
   unfold aggFnW aggPinVs
-  vc [B1.word_gen, word_zero, word_one]
+  vc [B1.word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
 /-- **A valuation of the pinned body**: the parameters, the body, the pins. -/
@@ -260,29 +195,29 @@ theorem aggW_val {C : CallRel} {rd : Reader} {args : List E} {p : AggPins} {rets
 
 /-! ## The honest words -/
 
-/-- The batching's challenge `λ`: the challenge of the hinted nonce's permutation. -/
-def lamA (cs : List ChildClaims) (h : BatchingHints) : E := challengeOf (aggN cs h.lambdaGrindNonce)
+/-- The batching's challenge `λ`: the squeeze after the batching's words. -/
+def lamA (cs : List ChildClaims) : E := (aggAbs cs).squeeze.1
 
 /-- The running claim after `c` children. -/
-def bcClaimAt (cs : List ChildClaims) (h : BatchingHints) (c : ℕ) : E :=
+def bcClaimAt (cs : List ChildClaims) (c : ℕ) : E :=
   sumE (List.zipWith (fun c l ↦ l.1 * c.freshClaim.bytecodeValue + l.2 * c.carriedClaim.bytecodeValue)
-    (cs.take c) (Batch.lambdaPowers (lamA cs h) c))
+    (cs.take c) (Batch.lambdaPowers (lamA cs) c))
 
 /-- The running weight after `c` children, at the sumcheck's point. -/
 def bcWeightAt (cs : List ChildClaims) (h : BatchingHints) (c : ℕ) : E :=
   sumE (List.zipWith (fun c l ↦ l.1 * eqEval c.freshClaim.bytecodePoint (aggRun cs h).1.1 +
     l.2 * eqEval c.carriedClaim.bytecodePoint (aggRun cs h).1.1) (cs.take c)
-    (Batch.lambdaPowers (lamA cs h) c))
+    (Batch.lambdaPowers (lamA cs) c))
 
 /-- The claim `aggregate_claims` writes: the sumcheck's point, the hinted value. -/
 def aggOut (cs : List ChildClaims) (h : BatchingHints) : BytecodeClaim :=
   ⟨(aggRun cs h).1.1, h.finalBytecodeValue⟩
 
 /-- `aggregate_claims`' `HeapBuf` sizes, in allocation order. -/
-def aggSizes (m : ℕ) : List ℕ := [47, m, m, 9 * (m + 1), 2 * (m + 1), 23, 23, m + 1]
+def aggSizes (m : ℕ) : List ℕ := [46, m, m, 9 * (m + 1), 2 * (m + 1), 23, 23, m + 1]
 
 /-- The buffers' first words, from `b0`. -/
-def axLf (b0 : ℕ) : ℕ := b0 + 47
+def axLf (b0 : ℕ) : ℕ := b0 + 46
 def axLc (m b0 : ℕ) : ℕ := axLf b0 + m
 def axAbs (m b0 : ℕ) : ℕ := axLc m b0 + m
 def axCh (m b0 : ℕ) : ℕ := axAbs m b0 + 9 * (m + 1)
@@ -290,14 +225,11 @@ def axPt (m b0 : ℕ) : ℕ := axCh m b0 + 2 * (m + 1)
 def axPt1 (m b0 : ℕ) : ℕ := axPt m b0 + 23
 def axW (m b0 : ℕ) : ℕ := axPt1 m b0 + 23
 
-/-- The honest proof of work's cell: the nonce's permutation's lanes `2`, `3`. -/
-def powA (cs : List ChildClaims) (h : BatchingHints) : E := powCell (aggN cs h.lambdaGrindNonce)
-
-/-- **The honest pins**, the buffers from `b0`: `λ`, the proof of work's cell and its windows, the
-sumcheck's claims, the rows' pointers `tk` (the seed's run's address `tk 0`), the addresses of the
-nonce's permutation's run `pN` and of the sumcheck's last run `tf`. -/
-def aggPinsAt (m b0 : ℕ) (cs : List ChildClaims) (h : BatchingHints) (tabs : E) (tk : ℕ → E)
-    (pN tf : E) : AggPins where
+/-- **The honest pins**, the buffers from `b0`: `λ`, the sumcheck's claims, the rows' pointers `tk`
+(the seed's run's address `tk 0`), the addresses of the last row's permutation's run `pN` and of
+the sumcheck's last run `tf`. -/
+def aggPinsAt (m b0 : ℕ) (cs : List ChildClaims) (h : BatchingHints) (tk : ℕ → E) (pN tf : E) :
+    AggPins where
   msgs := gen ^ b0
   star := h.finalBytecodeValue
   fr := gen ^ axLf b0
@@ -307,30 +239,16 @@ def aggPinsAt (m b0 : ℕ) (cs : List ChildClaims) (h : BatchingHints) (tabs : E
   c0 := 1 + gen ^ m
   o0 := 1
   abd := gen ^ axAbs m b0 * gen ^ (9 * m)
-  lam := lamA cs h
-  w := powA cs h
+  lam := lamA cs
   pN := pN
-  win1 := gen ^ (gcV 2 (powA cs h) 5 % 2 ^ 11)
-  win2 := gen ^ (gcV 2 (powA cs h) 4 % 2 ^ 11)
-  win3 := gen ^ (gcV 2 (powA cs h) 3 % 2 ^ 11)
-  win4 := gen ^ (gcV 2 (powA cs h) 2 % 2 ^ 11)
-  win5 := gen ^ (gcV 2 (powA cs h) 1 % 2 ^ 11)
-  win0 := gen ^ gcV 2 (powA cs h) 0
-  q0 := tabs * gen ^ gcV 2 (powA cs h) 0
-  q1 := tabs * gen ^ (gcV 2 (powA cs h) 1 % 2 ^ 11)
-  q2 := tabs * gen ^ (gcV 2 (powA cs h) 2 % 2 ^ 11)
-  q3 := tabs * gen ^ (gcV 2 (powA cs h) 3 % 2 ^ 11)
-  q4 := tabs * gen ^ (gcV 2 (powA cs h) 4 % 2 ^ 11)
-  q5 := tabs * gen ^ (gcV 2 (powA cs h) 5 % 2 ^ 11)
-  lsq := lamA cs h * lamA cs h
+  lsq := lamA cs * lamA cs
   cz := gen ^ (2 * (m + 1))
   ch := gen ^ axCh m b0
   c1 := 1 + gen ^ m
   o1 := 1
   be := gen ^ axCh m b0 * gen ^ (2 * m)
-  run := bcClaimAt cs h m
+  run := bcClaimAt cs m
   pt := gen ^ axPt m b0
-  mp := gen ^ b0 * gen
   tf := tf
   fin := (aggRun cs h).1.2
   pt1 := gen ^ axPt1 m b0
@@ -339,7 +257,6 @@ def aggPinsAt (m b0 : ℕ) (cs : List ChildClaims) (h : BatchingHints) (tabs : E
   c2 := 1 + gen ^ m
   o2 := 1
   we := gen ^ axW m b0 * gen ^ m
-  nonce := h.lambdaGrindNonce
   sa := tk 0
   rq := tk m
 
@@ -350,17 +267,17 @@ def aggRow (cs : List ChildClaims) (c : ℕ) : Fs :=
 
 /-- **What the memory holds for `aggregate_claims`' own reads** at the buffers from `b0`: the hints, the
 absorbing rows (`aggRow`, each a pointer `tk c`, then its rate cells), the runs of the first and last rows' states
-and of the nonce's permutation at `pN`, the records, the point and the point plus one, the weights, the claim at
+and of the last row's permutation at `pN`, the records, the point and the point plus one, the weights, the claim at
 `dst`. -/
 structure AggMem (rd : Reader) (m b0 : ℕ) (dst : E) (cs : List ChildClaims) (h : BatchingHints)
     (tk : ℕ → E) (pN : E) : Prop where
-  msgs : ReadsAt rd (gen ^ b0) (h.lambdaGrindNonce :: h.sumcheckMessages.flatMap fun g ↦ [g.1, g.2])
+  msgs : ReadsAt rd (gen ^ b0) (h.sumcheckMessages.flatMap fun g ↦ [g.1, g.2])
   rows : ∀ c ≤ m, LoadHolds rd (gen ^ axAbs m b0 * gen ^ (9 * c)) 0 (tk c) ∧
     ReadsAt rd (gen ^ axAbs m b0 * gen ^ (9 * c) * gen) (rateOf (aggRow cs c).pend)
   run0 : ReadsAt rd (tk 0) (cellsList (aggRow cs 0).state)
   runm : ReadsAt rd (tk m) (cellsList (aggRow cs m).state)
-  nonce : ReadsAt rd pN (cellsList (aggN cs h.lambdaGrindNonce))
-  chain : ∀ c ≤ m, ReadsAt rd (gen ^ axCh m b0 * gen ^ (2 * c)) [lamA cs h ^ (2 * c), bcClaimAt cs h c]
+  perm : ReadsAt rd pN (cellsList (aggAbs cs).perm)
+  chain : ∀ c ≤ m, ReadsAt rd (gen ^ axCh m b0 * gen ^ (2 * c)) [lamA cs ^ (2 * c), bcClaimAt cs c]
   pt : ReadsAt rd (gen ^ axPt m b0) (aggRun cs h).1.1
   pt1 : ReadsAt rd (gen ^ axPt1 m b0) ((aggRun cs h).1.1.map (1 + ·))
   ws : ∀ c ≤ m, LoadHolds rd (gen ^ axW m b0 * gen ^ c) 0 (bcWeightAt cs h c)
@@ -368,12 +285,12 @@ structure AggMem (rd : Reader) (m b0 : ℕ) (dst : E) (cs : List ChildClaims) (h
 
 /-! ## Bookkeeping -/
 
-theorem bcClaimAt_zero (cs : List ChildClaims) (h : BatchingHints) : bcClaimAt cs h 0 = 0 := by
+theorem bcClaimAt_zero (cs : List ChildClaims) : bcClaimAt cs 0 = 0 := by
   simp [bcClaimAt, sumE, Batch.lambdaPowers]
 
-theorem bcClaimAt_succ {cs : List ChildClaims} {h : BatchingHints} {c : ℕ} (hc : c < cs.length) :
-    bcClaimAt cs h (c + 1) = bcClaimAt cs h c + lamA cs h ^ (2 * c) *
-      (cs[c].freshClaim.bytecodeValue + lamA cs h * cs[c].carriedClaim.bytecodeValue) := by
+theorem bcClaimAt_succ {cs : List ChildClaims} {c : ℕ} (hc : c < cs.length) :
+    bcClaimAt cs (c + 1) = bcClaimAt cs c + lamA cs ^ (2 * c) *
+      (cs[c].freshClaim.bytecodeValue + lamA cs * cs[c].carriedClaim.bytecodeValue) := by
   simp only [bcClaimAt, lambdaPowers_eq]
   rw [zip_prefix _ _ _ hc]
   ring
@@ -382,43 +299,37 @@ theorem bcWeightAt_zero (cs : List ChildClaims) (h : BatchingHints) : bcWeightAt
   simp [bcWeightAt, sumE, Batch.lambdaPowers]
 
 theorem bcWeightAt_succ {cs : List ChildClaims} {h : BatchingHints} {c : ℕ} (hc : c < cs.length) :
-    bcWeightAt cs h (c + 1) = bcWeightAt cs h c + lamA cs h ^ (2 * c) *
+    bcWeightAt cs h (c + 1) = bcWeightAt cs h c + lamA cs ^ (2 * c) *
       (eqEval cs[c].freshClaim.bytecodePoint (aggRun cs h).1.1 +
-        lamA cs h * eqEval cs[c].carriedClaim.bytecodePoint (aggRun cs h).1.1) := by
+        lamA cs * eqEval cs[c].carriedClaim.bytecodePoint (aggRun cs h).1.1) := by
   simp only [bcWeightAt, lambdaPowers_eq]
   rw [zip_prefix _ _ _ hc]
   ring
 
-theorem aggLam_fst {m : ℕ} {cs : List ChildClaims} (hcl : cs.length = m) (h : BatchingHints) :
-    (aggLam cs h.lambdaGrindNonce).1 = Batch.lambdaPowers (lamA cs h) m := by
+theorem aggLam_fst {m : ℕ} {cs : List ChildClaims} (hcl : cs.length = m) :
+    (aggLam cs).1 = Batch.lambdaPowers (lamA cs) m := by
   rw [aggLam, hcl]
   rfl
 
-theorem bcClaimAt_last {m : ℕ} {cs : List ChildClaims} (hcl : cs.length = m) (h : BatchingHints) :
-    bcClaimAt cs h m = Batch.batchedClaim cs (aggLam cs h.lambdaGrindNonce).1 := by
-  rw [bcClaimAt, aggLam_fst hcl h, List.take_of_length_le (by omega)]
+theorem bcClaimAt_last {m : ℕ} {cs : List ChildClaims} (hcl : cs.length = m) :
+    bcClaimAt cs m = Batch.batchedClaim cs (aggLam cs).1 := by
+  rw [bcClaimAt, aggLam_fst hcl, List.take_of_length_le (by omega)]
   rfl
 
 theorem bcWeightAt_last {m : ℕ} {cs : List ChildClaims} (hcl : cs.length = m) (h : BatchingHints) :
-    bcWeightAt cs h m =
-      Batch.batchedBytecodeWeight cs (aggLam cs h.lambdaGrindNonce).1 (aggRun cs h).1.1 := by
-  rw [bcWeightAt, aggLam_fst hcl h, List.take_of_length_le (by omega)]
+    bcWeightAt cs h m = Batch.batchedBytecodeWeight cs (aggLam cs).1 (aggRun cs h).1.1 := by
+  rw [bcWeightAt, aggLam_fst hcl, List.take_of_length_le (by omega)]
   rfl
 
-/-- The claim an accepting batching writes, its proof of work and its final check. -/
+/-- The claim an accepting batching writes and its final check. -/
 theorem batch_out {cs : List ChildClaims} {h : BatchingHints} {out : BytecodeClaim}
     (hb : Batch.batchCore cs h = some out) :
     out = aggOut cs h ∧
-      powOk Batch.batchLambdaGrindBits (Keccak.lane (aggN cs h.lambdaGrindNonce) 2) = true ∧
-      (aggRun cs h).1.2 = h.finalBytecodeValue *
-        Batch.batchedBytecodeWeight cs (aggLam cs h.lambdaGrindNonce).1 (aggRun cs h).1.1 := by
+      (aggRun cs h).1.2 = h.finalBytecodeValue * Batch.batchedBytecodeWeight cs (aggLam cs).1 (aggRun cs h).1.1 := by
   rw [batch_fs] at hb
   split at hb
-  · rename_i hp
-    split at hb
-    · rename_i hc
-      exact ⟨(Option.some.inj hb).symm, hp, hc⟩
-    · exact absurd hb (by simp)
+  · rename_i hc
+    exact ⟨(Option.some.inj hb).symm, hc⟩
   · exact absurd hb (by simp)
 
 theorem eqFold_cons (a b : E) (u v : List E) (k n : ℕ) (e : E) :
@@ -474,59 +385,6 @@ theorem dstV_complete {rd : Reader} {pt dst : E} {rs : List E} {K : Prop} (hK : 
     exact ⟨_, h1, h2, dstV_complete hK fun j hj => by
       have := hl (j + 1) (by omega); rwa [show k + (j + 1) = k + 1 + j by omega] at this⟩
 
-/-! ## The grind -/
-
-theorem gcW_two : gcW 2 = 5 := by decide
-
-theorem gcTop_two : gcTop 2 = 7 := by decide
-
-/-- One Horner step of the honest windows. -/
-theorem gc_step (w : E) {i : ℕ} (h1 : 1 ≤ i) (h2 : i ≤ 5) :
-    eOfNat (gcV 2 w (i - 1)) * word 2048 0 + eOfNat (gcV 2 w i % 2 ^ 11) = eOfNat (gcV 2 w i) := by
-  have hp := gcV_pred (b := 2) w h1 (by rw [gcW_two]; exact h2)
-  have h64 : 2 ^ 11 * gcV 2 w (i - 1) < 2 ^ 64 := by
-    rw [hp]; exact lt_of_le_of_lt (Nat.mul_div_le _ _) (gcV_lt w _)
-  rw [horner_step h64 (Nat.mod_lt _ (by positivity)), hp, Nat.div_add_mod]
-
-/-- **The inlined grind, completely**: on a word whose low limb's two low bits are zero, its honest
-windows, the range checks met and the window tables at `tabs`. -/
-theorem grindP_complete {rd : Reader}
-    (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
-      wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
-    {tabs w : E} (ht : WinTabs rd tabs) (hlow : (w.limb 0).lane.toNat % 2 ^ 2 = 0) {K : Prop} (hK : K) :
-    GrindP rd tabs w (gen ^ gcV 2 w 0) (gen ^ (gcV 2 w 1 % 2 ^ 11)) (gen ^ (gcV 2 w 2 % 2 ^ 11))
-      (gen ^ (gcV 2 w 3 % 2 ^ 11)) (gen ^ (gcV 2 w 4 % 2 ^ 11)) (gen ^ (gcV 2 w 5 % 2 ^ 11))
-      (tabs * gen ^ gcV 2 w 0) (tabs * gen ^ (gcV 2 w 1 % 2 ^ 11)) (tabs * gen ^ (gcV 2 w 2 % 2 ^ 11))
-      (tabs * gen ^ (gcV 2 w 3 % 2 ^ 11)) (tabs * gen ^ (gcV 2 w 4 % 2 ^ 11))
-      (tabs * gen ^ (gcV 2 w 5 % 2 ^ 11)) K := by
-  have h0 : gcV 2 w 0 < 2 ^ 7 := by
-    have := gcV_zero_lt (b := 2) (by rw [gcW_two, gcTop_two]) w; rwa [gcTop_two] at this
-  have win : ∀ {v e : ℕ}, v ≤ 11 → e < 2 ^ v → ∀ {K' : E → Prop}, K' (eOfNat e) →
-      GWinP rd tabs (wBound v) (gen ^ e) (tabs * gen ^ e) K' := by
-    intro v e hv he K' hk
-    obtain ⟨y, t1, t2, r1, r2, r3⟩ := hrc v hv e he
-    exact ⟨y, t1, r1, r2, t2, r3, rfl, _, winTab_load ht (lt_of_lt_of_le he (Nat.pow_le_pow_right (by decide) hv)), hk⟩
-  have m11 : ∀ i, gcV 2 w i % 2 ^ 11 < 2 ^ 11 := fun i => Nat.mod_lt _ (by positivity)
-  rw [GrindP, ← wBound_7, ← wBound_11]
-  refine win (by omega) h0 (win le_rfl (m11 1) (win le_rfl (m11 2) (win le_rfl (m11 3)
-    (win le_rfl (m11 4) (win le_rfl (m11 5) ?_)))))
-  have hH : gcHorner (eOfNat (gcV 2 w 0)) (eOfNat (gcV 2 w 1 % 2 ^ 11)) (eOfNat (gcV 2 w 2 % 2 ^ 11))
-      (eOfNat (gcV 2 w 3 % 2 ^ 11)) (eOfNat (gcV 2 w 4 % 2 ^ 11)) (eOfNat (gcV 2 w 5 % 2 ^ 11)) =
-      eOfNat (gcV 2 w 5) := by
-    rw [gcHorner, gc_step w (i := 1) le_rfl (by omega), gc_step w (i := 2) (by omega) (by omega),
-      gc_step w (i := 3) (by omega) (by omega), gc_step w (i := 4) (by omega) (by omega),
-      gc_step w (i := 5) (by omega) le_rfl]
-  have hVW : 2 ^ 2 * gcV 2 w 5 = kToNat (w.limb 0) := by
-    have : gcV 2 w 5 = kToNat (w.limb 0) / 2 ^ 2 := by unfold gcV; rw [gcW_two]
-    rw [this]
-    exact Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero hlow)
-  have hL : eOfNat (gcV 2 w 5) * word 4 0 = ofK (w.limb 0) := by
-    rw [word_eOfNat, mul_comm, show (4 : ℕ) = 2 ^ 2 by norm_num,
-      eOfNat_two_pow_mul (by rw [hVW]; exact kToNat_lt _), hVW, eOfNat, ofBits_kToNat]
-  have hsp := (split_iff w (ofK (w.limb 0))).mpr rfl
-  rw [hH, hL, word_y_inv]
-  exact ⟨hsp.2, hsp.1, hK⟩
-
 /-! ## The condition, completely -/
 
 theorem readsAt_prefix {rd : Reader} {p : E} {xs ys : List E} (h : ReadsAt rd p (xs ++ ys)) : ReadsAt rd p xs :=
@@ -545,7 +403,7 @@ theorem getD_mapL {α : Type} {l : List α} (f : α → List E) {c : ℕ} (hc : 
     (l.map f).getD c [] = f l[c] := by
   rw [List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map]
 
-variable {rd : Reader} {m b0 : ℕ} {cs : List ChildClaims} {h : BatchingHints} {cpi cf cc dst tabs : E} {tk : ℕ → E}
+variable {rd : Reader} {m b0 : ℕ} {cs : List ChildClaims} {h : BatchingHints} {cpi cf cc dst : E} {tk : ℕ → E}
   {pN tf : E}
 
 /-- **The rows' sponges**: each the one before after its child's words. -/
@@ -566,40 +424,18 @@ theorem aggRow_pend (hcw : ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cf cc
         simp [l25Blk])]
     rfl
 
-/-- The nonce's permutation as `vc` writes it: the nonce's cells over the rate and the cells
-`8..12` of the state the last row's permutation writes, `Fs.nonceState`. -/
-theorem nonce_perm (s : Fs) (hp : s.pend.length = 4) (n : E) :
-    keccakF1600 (stateOfCells (cells13 (tagRate [(n, dsPowNonce)] ++ capOf (keccakF1600
-      (stateOfCells (cells13 (rateOf s.pend ++ capOf s.state)) false)))) false) = s.nonceState n := by
-  have ha : s.absorb n dsPowNonce = ⟨s.perm, [(n, dsPowNonce)]⟩ := by
-    simp [Fs.absorb, hp, rateScalars]
-  show permOf (tagRate [(n, dsPowNonce)] ++ capOf (permOf (rateOf s.pend ++ capOf s.state))) = _
-  rw [permOf_carried, tagRate_eq _ (by simp), Fs.nonceState, ha]
-  exact permOf_carried _ _
-
-/-- The nonce's run at the honest `λ` and proof of work's cell is the state's cells. -/
-theorem nonceRun_eq (N : KeccakState) : nonceRun (challengeOf N) (powCell N) N = cellsList N := by
-  rw [← cellsOfState_zero, ← cellsOfState_one]
-  rfl
+/-- The seed's cells are `KECCAK` cells. -/
+theorem seedWords_limb2 : ∀ w ∈ seedWords, w.limb 2 = 0 := by
+  simp [seedWords, word, K.ofBits_zero, limb_zero]
 
 /-- **`aggregate_claims`' pinned condition, completely**: on `m ≥ 1` children of an accepting
-batching, a memory holding the honest words (`AggMem`), the range checks met and the window tables
-at `tabs`, at the honest pins. -/
+batching and a memory holding the honest words (`AggMem`), at the honest pins. -/
 theorem aggW_complete {rd : Reader} {m b0 : ℕ} (hm0 : 0 < m)
     {cs : List ChildClaims} (hcl : cs.length = m) {h : BatchingHints} (hrl : h.sumcheckMessages.length = 23)
     {out : BytecodeClaim} (hb : Batch.batchCore cs h = some out) (hp4 : (aggAbs cs).pend.length = 4)
-    {cpi cf cc dst tabs : E} {tk : ℕ → E} {pN tf : E} (hmem : AggMem rd m b0 dst cs h tk pN)
-    (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
-      wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
-    (ht : WinTabs rd tabs) :
-    AggW (fun _ _ _ ↦ True) rd (gen ^ m) cpi cf cc dst tabs (aggPinsAt m b0 cs h tabs tk pN tf) [] := by
-  obtain ⟨-, hpow, hfin⟩ := batch_out hb
-  rw [show Batch.batchLambdaGrindBits = 2 by decide, powOk, decide_eq_true_eq] at hpow
-  have e : (powA cs h).limb 0 = K.ofLane (Keccak.lane (aggN cs h.lambdaGrindNonce) 2) := rfl
-  have hlow : ((powA cs h).limb 0).lane.toNat % 2 ^ 2 = 0 := by
-    rw [e]
-    generalize Keccak.lane (aggN cs h.lambdaGrindNonce) 2 = x at hpow ⊢
-    exact hpow
+    {cpi cf cc dst : E} {tk : ℕ → E} {pN tf : E} (hmem : AggMem rd m b0 dst cs h tk pN) :
+    AggW (fun _ _ _ ↦ True) rd (gen ^ m) cpi cf cc dst (aggPinsAt m b0 cs h tk pN tf) [] := by
+  obtain ⟨-, hfin⟩ := batch_out hb
   have hrs : (aggRun cs h).1.1.length = 23 := by rw [aggRun, bsRun_len, hrl]
   -- row 0: the seed's run, the count and three zeros
   obtain ⟨r00, rate0⟩ := hmem.rows 0 (by omega)
@@ -609,7 +445,7 @@ theorem aggW_complete {rd : Reader} {m b0 : ℕ} (hm0 : 0 < m)
     rw [aggRow, List.take_zero, List.flatMap_nil, List.append_nil, hcl, absorb_head]
   have hr0 : rateOf ([gen ^ m, 0, 0, 0].map (·, dsObserve)) =
       [gen ^ m, word 0 1, 0, word 0 1, 0, word 0 1, 0, word 0 1] := by
-    rw [rateOf_four _ _ rfl]; rfl
+    rw [rateOf_four _ _ rfl (by simp [(gen_pow_isInK m).2, limb_zero])]; rfl
   rw [hrow0, hr0] at rate0
   rw [hrow0, ← seedState_eq] at s0
   obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8⟩ := loads8 rate0
@@ -620,17 +456,17 @@ theorem aggW_complete {rd : Reader} {m b0 : ℕ} (hm0 : 0 < m)
     rw [aggRow, List.take_of_length_le (by omega)]
     rfl
   rw [hrowm] at sm ratem
+  have hz := rateOf_limb2 (pend := (aggAbs cs).pend) (by rw [hp4])
   obtain ⟨r0, r1, r2, r3, r4, r5, r6, r7, hr⟩ : ∃ r0 r1 r2 r3 r4 r5 r6 r7,
       rateOf (aggAbs cs).pend = [r0, r1, r2, r3, r4, r5, r6, r7] := by
     have hrl8 : (rateOf (aggAbs cs).pend).length = 8 := by simp [rateOf]
     match rateOf (aggAbs cs).pend, hrl8 with
     | [r0, r1, r2, r3, r4, r5, r6, r7], _ => exact ⟨_, _, _, _, _, _, _, _, rfl⟩
-  rw [hr] at ratem
+  rw [hr] at ratem hz
   obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8⟩ := loads8 ratem
-  have hN : keccakF1600 (stateOfCells (cells13 (tagRate [(h.lambdaGrindNonce, dsPowNonce)] ++
-      capOf (keccakF1600 (stateOfCells (cells13 ([r0, r1, r2, r3, r4, r5, r6, r7] ++
-        capOf (aggAbs cs).state)) false)))) false) = aggN cs h.lambdaGrindNonce := by
-    rw [← hr]; exact nonce_perm (aggAbs cs) hp4 _
+  have hN : keccakF1600 (stateOfCells (cells13 ([r0, r1, r2, r3, r4, r5, r6, r7] ++
+      capOf (aggAbs cs).state)) false) = (aggAbs cs).perm := by
+    rw [← hr]; exact permOf_carried (aggAbs cs).state (aggAbs cs).pend
   -- the records, the weights, the point
   have C0 := hmem.chain 0 (by omega)
   rw [Nat.mul_zero, pow_zero, mul_one, pow_zero, bcClaimAt_zero] at C0
@@ -652,32 +488,32 @@ theorem aggW_complete {rd : Reader} {m b0 : ℕ} (hm0 : 0 < m)
     have := readsAt_load hmem.dst (k := 23) (by rw [hdl]; omega)
     simp only [aggOut, BytecodeClaim.toWords] at this
     rwa [List.getD_append_right _ _ _ _ (by rw [hrs]), hrs, Nat.sub_self, List.getD_cons_zero] at this
-  -- after the grind
-  have hTP : AggTP (fun _ _ _ ↦ True) rd (gen ^ m) dst tabs (aggPinsAt m b0 cs h tabs tk pN tf) (aggN cs h.lambdaGrindNonce) [] := by
+  -- after `λ`
+  have hTP : AggTP (fun _ _ _ ↦ True) rd (gen ^ m) dst (aggPinsAt m b0 cs h tk pN tf) (aggAbs cs).perm [] := by
     refine ⟨rfl, by show gen ^ (2 * (m + 1)) = gen ^ m * gen * (gen ^ m * gen); rw [← pow_succ, ← pow_add, two_mul],
       C0 0 (by simp), C0 1 (by simp), rfl, rfl, hK0, fun _ => ?_,
       by show gen ^ axCh m b0 * gen ^ (2 * m) = gen ^ axCh m b0 * (gen ^ m * gen ^ m); rw [two_mul, pow_add],
-      ?_, (hmem.nonce 0 (by simp [cellsList])).1, ?_, rfl, ?_, ptV_complete ?_ Pt⟩
+      ?_, (hmem.perm 0 (by simp [cellsList])).1, cells_of_reads hmem.perm, ?_, ptV_complete ?_ Pt⟩
     · trivial
     · exact readsAt_load (hmem.chain m le_rfl) (k := 1) (by simp)
-    · have hc := cells_of_reads hmem.nonce
-      rwa [← nonceRun_eq] at hc
     · trivial
     · refine ⟨pow_succ gen m, W0, rfl, rfl, hK0, fun _ => ?_, rfl, _, hmem.ws m le_rfl, ?_,
         dstV_complete (rs := (aggRun cs h).1.1) ⟨D23, rfl⟩ fun j hj => ⟨(Pt j hj).1, Dst j hj⟩⟩
       · trivial
       · show (aggRun cs h).1.2 + h.finalBytecodeValue * bcWeightAt cs h m = 0
         rw [hfin, bcWeightAt_last hcl, e_add_self]
-  have hNP : AggNP (fun _ _ _ ↦ True) rd (gen ^ m) dst tabs (aggPinsAt m b0 cs h tabs tk pN tf) (aggN cs h.lambdaGrindNonce) [] :=
-    ⟨(cellsOfState_zero _).symm, (cellsOfState_one _).symm, grindP_complete hrc ht hlow hTP⟩
-  refine ⟨?_, (s0 0 (by simp [cellsList])).1, cells_of_reads s0, r00, a1, a2, a3, a4, a5, a6, a7, a8,
-    rfl, rfl, hK0, fun _ => trivial, ?_, rmm, r0, b1, r1, b2, r2, b3, r3, b4, r4, b5, r5, b6,
-    r6, b7, r7, b8, permFrom_of_reads sm ⟨readsAt_load hmem.msgs (k := 0) (by simp), ?_⟩⟩
+  have hlam : lamA cs = lamOf (aggAbs cs).perm := by
+    rw [lamOf, ← Keccak.challengeOf_cells]
+    rfl
+  refine (topsZero_iff _ _).mpr ⟨seedWords_limb2, ?_, (s0 0 (by simp [cellsList])).1, cells_of_reads s0, r00,
+    a1, a2, a3, a4, a5, a6, a7, a8, rfl, rfl, hK0, fun _ => trivial, ?_, rmm, r0, b1, r1, b2, r2, b3, r3, b4,
+    r4, b5, r5, b6, r6, b7, r7, b8, permFrom_of_reads sm hz ?_⟩
   · show gen ^ (9 * (m + 1)) = p9 (gen ^ m * gen)
     rw [p9_eq, ← pow_succ, ← pow_mul, Nat.mul_comm]
   · show gen ^ axAbs m b0 * gen ^ (9 * m) = gen ^ axAbs m b0 * p9 (gen ^ m)
     rw [p9_eq, ← pow_mul, Nat.mul_comm]
-  · exact (congrArg (fun N ↦ AggNP (fun _ _ _ ↦ True) rd (gen ^ m) dst tabs (aggPinsAt m b0 cs h tabs tk pN tf) N []) hN).mpr hNP
+  · rw [hN]
+    exact ⟨hlam, hTP⟩
 
 end
 end LeanVM.Guest.B1.Main

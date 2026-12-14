@@ -322,7 +322,7 @@ theorem absorbNonce_bind {β : Type} (sp : Sponge) (n : E)
     (absorbNonce callKeccakF1600 sp n >>= f) =
       Compile.absorb callKeccakF1600 sp n dsPowNonce >>= fun sp1 ↦
         callKeccakF1600 (duplexInput sp1) >>= fun st ↦
-          f (Keccak.lane st 2, ⟨st, [], some (challengeOf st)⟩) := by
+          f (Keccak.lane st 3, ⟨st, [], some (challengeOf st)⟩) := by
   unfold absorbNonce duplex
   simp
 
@@ -394,17 +394,15 @@ theorem isTotalQueryBound_run {α : Type} (height : ℕ) :
   | .commit ht w row k, s, n, Q, hp, hs, hk => by
     simp only [runWithHash]
     split
-    · split
-      · have h2 := hp.2.2.1
-        refine isTotalQueryBound_absorb _ hk _ _ _ n (by omega) fun sp0 hsp0 ↦ ?_
-        refine isTotalQueryBound_absorb _ hsp0 _ _ _ (n - 1) (by omega) fun sp1 hsp1 ↦ ?_
-        refine (isTotalQueryBound_run height k _ (n - 2) Q hp.2.2.2 ?_ hsp1).mono
-          (by dsimp only; omega)
-        intro r hr
-        rcases List.mem_append.mp hr with hr | hr
-        · exact hs r hr
-        · rw [List.mem_singleton.mp hr]; exact hp.1
-      · trivial
+    · have h2 := hp.2.2.1
+      refine isTotalQueryBound_absorb _ hk _ _ _ n (by omega) fun sp0 hsp0 ↦ ?_
+      refine isTotalQueryBound_absorb _ hsp0 _ _ _ (n - 1) (by omega) fun sp1 hsp1 ↦ ?_
+      refine (isTotalQueryBound_run height k _ (n - 2) Q hp.2.2.2 ?_ hsp1).mono
+        (by dsimp only; omega)
+      intro r hr
+      rcases List.mem_append.mp hr with hr | hr
+      · exact hs r hr
+      · rw [List.mem_singleton.mp hr]; exact hp.1
     · trivial
   | .query i ps k, s, n, Q, hp, hs, hk => by
     simp only [runWithHash]

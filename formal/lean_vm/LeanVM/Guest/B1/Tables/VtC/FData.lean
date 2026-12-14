@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Tables.VtC.FData
 
-  The statements of the window `x@9 ..< air_acc@6+1` that evaluation alone does not settle, by kind:
+  The statements of the window `x@10 ..< air_acc@6+1` that evaluation alone does not settle, by kind:
   each evaluation's read and limb check, the permutations, and each table's weight division and
   two weight reads; the kernel checks that they and the reads of `fp_w` cover the window, so the
   honest valuation satisfies the window `VtF` (`vtF_of_vsh`). The data `vtAirD` and `vtFTags` are `VtC/FDataD.lean`'s (`scripts/b1c-vt/genfdata.py`).
@@ -18,7 +18,7 @@ public import LeanVM.Guest.B1.Tables.VtC.Hon
 public import LeanVM.Guest.CoreData
 
 /-!
-# The window `x@9 ..< air_acc@6+1`
+# The window `x@10 ..< air_acc@6+1`
 
 `VtF rd σ` (`Vt/Base.lean`): every block of statements read inside the window holds. The forms,
 the evaluations and the air terms are stated of it, so they hold of the honest valuation, which
@@ -42,7 +42,7 @@ theorem mem_take_drop_mono {α : Type} {l : List α} {a b n m : ℕ} (h1 : a ≤
   rw [e, e2] at hx
   exact List.take_subset_take_left _ (by omega) (List.mem_of_mem_drop hx)
 
-/-- **The honest window**: statements `x@9 ..< air_acc@6+1` each holding make `VtF`. -/
+/-- **The honest window**: statements `x@10 ..< air_acc@6+1` each holding make `VtF`. -/
 theorem vtF_of_vsh
     (hA : ∀ s ∈ (vtPre.drop vtFLo).take (vtFHi - vtFLo), VSH (coreProgram.Rel rd) rd σ s) :
     VtF rd σ := by
@@ -66,7 +66,7 @@ end LeanVM.Guest.B1.Tables
 
 `vtAirD[t]`: table `t`'s weight block (position, value `x`): `g^n = x·g^τ` (a division, `g^τ` the
 `kappa_base` word `kb[2 + t]`), `cprod` read at `zc_cprod·x`, `peq` read at
-`zc_peq·g^τ` (`vtAirT`). `vtEvRest k`: evaluation `k`'s read at the cursor.
+`zc_peq·g^τ` (`vtAirT`). `vtEvRest k`: evaluation `k`'s read at the cursor and its top limb's check.
 `vtF_cover`: the window's statements not settled by evaluation (`autoB`) nor reads of `fp_w`
 (`rdFpw`) are, in order, those of `vtFTags` (evaluations, permutations, the pointer's reads, weight blocks; generated
 by `scripts/b1c-vt/genfdata.py`). `noStoreB p`: no store goes through the pointer `.n p`.
@@ -99,7 +99,8 @@ theorem vtAirT_check : ∀ t < 6,
 
 /-- Evaluation `k`'s statements evaluation alone does not settle. -/
 def vtEvRest (k : ℕ) : List Stmt :=
-  [.atom (.load (.n (vtEvB k)) (.n (val% «verify_tables» "cursor@5")) k)]
+  [.atom (.load (.n (vtEvB k)) (.n (val% «verify_tables» "cursor@5")) k),
+    .atom (.assertInK (.n (vtEvB k + 3)) (.n (vtEvB k + 3)))]
 
 /-- A read of `fp_w`. -/
 def rdFpw : Stmt → Bool

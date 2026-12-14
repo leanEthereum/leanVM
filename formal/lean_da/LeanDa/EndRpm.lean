@@ -135,8 +135,9 @@ theorem leanDaMembershipSound_iff_vcv : LeanDaMembershipSound ↔ LeanDaMembersh
   refine forall_congr' fun r ↦ forall_congr' fun _ ↦ ?_
   rw [← Rpm.forall_toOracleComp]
   refine forall_congr' fun A ↦ forall_congr' fun Q ↦ ?_
-  rw [Rpm.queryCostAtMost_permutationCallCost_iff, Rpm.Pr_run_le_iff _ _ (by positivity),
-    toOracleComp_membershipGame, Rpm.ofReal_bound Q 10 19 125 247]
+  rw [show ((Q : Rat) + 1) = Q + 2 ^ 0 by rw [pow_zero],
+    Rpm.queryCostAtMost_permutationCallCost_iff, Rpm.Pr_run_le_iff _ _ (by positivity),
+    toOracleComp_membershipGame, Rpm.ofReal_bound Q 0 19 179 247, pow_zero]
 
 /-- **LeanDA is position binding in the random-permutation model** (`LeanDaPositionBinding`):
 `leanDa_positionBinding_vcv` for the adversary read in VCVio. -/

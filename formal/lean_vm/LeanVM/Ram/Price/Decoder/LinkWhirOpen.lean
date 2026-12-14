@@ -85,25 +85,43 @@ theorem level0RowFns_le : Auto.LeanVM.Guest.B1.level0RowFns.c0.price ≤ 6000 :=
   rw [Auto.LeanVM.Guest.B1.level0RowFns.c0.price_eq]
   decide +kernel
 
-/-- A deeper iteration's bound: its row's cells and words, its query. -/
-def iterDM (cW : ℕ) (s : Guest.B1.Oq) : ℕ :=
-  loopQM cW s + s.I * (cW + 5100) + 6000
-
-/-- **A deeper iteration's query**, its row in the loop's frame: within `iterDM`. -/
-theorem oqIterDR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
-    (s : Guest.B1.Oq) (hf : s.folds ≤ 6) {sh : ℕ} (hsh : sh < 2 ^ 20) (hD : s.pd ≤ 40)
-    (fl : Option K) :
-    Auto.LeanVM.Guest.DecodeR.oqIterDR.c0.price T d L s sh fl ≤ iterDM cW s := by
+/-- A leaf's cell count, at most `6` folds. -/
+theorem ncells_c0_le (s : Guest.B1.Oq) (hb : s.base < 2 ^ 64) (hf : s.folds ≤ 6) :
+    Auto.LeanVM.Guest.B1.Oq.ncells.c0.price s ≤ 200 := by
   have hI : s.I ≤ 64 := by
     unfold Guest.B1.Oq.I
     exact (Nat.pow_le_pow_right (by omega) hf).trans (by norm_num)
-  have e1 := siteRun_le hT.oqLoopRows (k := sh * Guest.Sites.oqRowMax) (n := s.I)
+  have := op_shl_one_le_word (k := s.folds) (by omega)
+  have := Ext.op_le_word (o := .equal) hb (b := 1) (by decide)
+  have := Ext.op_le_word (o := .divide) (a := s.I) (b := 2) (by omega) (by decide)
+  have := Ext.op_le_word (o := .multiply) (a := 3) (b := s.I) (by decide) (by omega)
+  have := Ext.op_le_word (o := .divide) (a := 3 * s.I) (b := 2) (by omega) (by decide)
+  rw [Auto.LeanVM.Guest.B1.Oq.ncells.c0.price_eq]
+  split <;> link_norm <;> link_omega
+
+/-- A deeper iteration's bound: its row's cells and words, its query. -/
+def iterDM (cW : ℕ) (s : Guest.B1.Oq) : ℕ :=
+  loopQM cW s + s.ncells * (cW + 5100) + 6000
+
+/-- **A deeper iteration's query**, its row in the loop's frame: within `iterDM`. -/
+theorem oqIterDR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
+    (s : Guest.B1.Oq) (hb : s.base < 2 ^ 64) (hf : s.folds ≤ 6) {sh : ℕ} (hsh : sh < 2 ^ 20)
+    (hD : s.pd ≤ 40) (fl : Option K) :
+    Auto.LeanVM.Guest.DecodeR.oqIterDR.c0.price T d L s sh fl ≤ iterDM cW s := by
+  have e0 := ncells_c0_le s hb hf
+  have hI : s.ncells ≤ 96 := by
+    have : s.I ≤ 64 := by
+      unfold Guest.B1.Oq.I
+      exact (Nat.pow_le_pow_right (by omega) hf).trans (by norm_num)
+    unfold Guest.B1.Oq.ncells
+    split <;> omega
+  have e1 := siteRun_le hT.oqLoopRows (k := sh * Guest.Sites.oqRowMax) (n := s.ncells)
     (by unfold Guest.Sites.oqRowMax; omega)
-  have e2 := fwList_siteRun_le h fl hT.oqLoopRows (sh * Guest.Sites.oqRowMax) s.I
-  have e3 := rowOfWords_le (fwList d L fl (siteRun T.oqLoopRows (sh * Guest.Sites.oqRowMax) s.I))
+  have e2 := fwList_siteRun_le h fl hT.oqLoopRows (sh * Guest.Sites.oqRowMax) s.ncells
+  have e3 := rowOfWords_le
+    (fwList d L fl (siteRun T.oqLoopRows (sh * Guest.Sites.oqRowMax) s.ncells))
   have e4 := loopQueryR_le h hT s (q := 0) hsh (by omega) hD fl
-    (rowOfWords (fwList d L fl (siteRun T.oqLoopRows (sh * Guest.Sites.oqRowMax) s.I)))
-  have e5 := op_shl_one_le_word (k := s.folds) (by omega)
+    (rowOfWords (fwList d L fl (siteRun T.oqLoopRows (sh * Guest.Sites.oqRowMax) s.ncells)))
   rw [length_fwList, length_siteRun] at e3
   rw [Auto.LeanVM.Guest.DecodeR.oqIterDR.c0.price_eq]
   simp only [Guest.Sites.oqRowMax] at *
@@ -136,9 +154,9 @@ theorem oqIter1R_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
     exact h1.trans (Nat.add_le_add_right (Nat.add_le_add_right
       (Nat.mul_le_mul_right (cW + 2100) hn) _) _)
   have hfr : ∀ j (x₁ x₂ x₃ x₄ x₅ x₆ x₇ : E),
-      frRC.price d j [x₁, x₂, x₃] [x₄, x₅, x₆, x₇] ≤ 31648 :=
+      frRC.price d j [x₁, x₂, x₃] [x₄, x₅, x₆, x₇] ≤ 33980 :=
     fun j _ _ _ _ _ _ _ ↦ (fr_le h j _ _ (w := 7) rfl (by omega)).trans (by omega)
-  have hlg : ∀ x, Auto.LeanVM.Guest.DecodeR.logGTR.c0.price d x 128 ≤ 420 :=
+  have hlg : ∀ x, Auto.LeanVM.Guest.DecodeR.logGTR.c0.price d x 128 ≤ 500 :=
     fun x ↦ logGTR_le h x (by omega)
   have hgd : ∀ (l : List ℕ) i, i < 128 → List.getD.c0.price l i 1 ≤ 300 * i + 420 :=
     fun l i hi ↦ Sharp.getD_le l (by omega) 1
@@ -173,7 +191,7 @@ theorem oqItersR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
     (hsh : c.sh < 2 ^ 20) (hD : s.pd ≤ 40) {la : List E} (hla : la.length = 9) :
     ∀ (n : ℕ) (x : E), n < 2 ^ 64 →
       Auto.LeanVM.Guest.DecodeR.oqItersR.c0.price T d L c s la n x ≤
-        n * (iterM cW s + 45000) + 100
+        n * (iterM cW s + 52000) + 100
   | 0, x, _ => by
     rw [Auto.LeanVM.Guest.DecodeR.oqItersR.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -184,7 +202,7 @@ theorem oqItersR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
     have ih := oqItersR_le h hT c s hs hf hsh hD hla n (x * Protocol.Verifier.gen) (by omega)
     have e1 := frR_le h c.loop (args := x :: la) (rets := []) (by simp [hla])
     have e2 := oqIter1R_le h hT s (sh := c.sh) hsh hD (frR d c.loop (x :: la) [])
-    have e3 := oqIterDR_le h hT s hf (sh := c.sh) hsh hD (frR d c.loop (x :: la) [])
+    have e3 := oqIterDR_le h hT s hs hf (sh := c.sh) hsh hD (frR d c.loop (x :: la) [])
     simp only [List.length_cons, List.length_nil, hla] at e1
     rw [Auto.LeanVM.Guest.DecodeR.oqItersR.c0.price_eq]
     simp only [show n < n + 1 by omega, ↓reduceIte]

@@ -190,7 +190,7 @@ example (t : Fin 6) (side : Side) : refVals t side = instVals t side := refFlush
 /-! ### The instance's shape -/
 
 example : I₁.B = 2 := sumcheckB_leanIsa _ _
-example : I₁.boundaryColumns = [memCol 0, memCol 1, memCol 2, bfcntCol] :=
+example : I₁.boundaryColumns = [memCol 0, memCol 1, memCol 2, memCol 3, bfcntCol] :=
   boundaryColumns_leanIsa _ _
 example (j : Fin 9) (h : I₁.SumcheckTable j) : 3 ≤ j.val := three_le_of_sumcheckTable _ _ j h
 example (t : Fin 6) : I₁.SumcheckTable (opIdx t) := sumcheckTable_opIdx _ _ t
@@ -230,7 +230,7 @@ def bndPushAgrees (w : BusWit) : Bool :=
 
 /-- A read whose share is the bytecode's. -/
 def r₁₆ : BusWit :=
-  ⟨α₁₆, yE, [yE, 1, yE + 1, 1], [0, 1, yE], [1, yE], yE, 1,
+  ⟨α₁₆, yE, [yE, 1, yE + 1, 1], [0, 1, yE], [1, yE, yE + 1], yE, 1,
     trueShare sTiny [yE, 1, yE + 1, 1], [], 0⟩
 
 /-- The same read with another share. -/
@@ -250,7 +250,7 @@ example : bndPushAgrees r₁₆ = true := by
 
 /-- A read of the bus phase of the right shape at the test's sizes. -/
 def w₀ : BusWit :=
-  ⟨α₁₆, yE, List.replicate I₁.μBus yE, [0, 1, yE], [1, yE], yE, 1,
+  ⟨α₁₆, yE, List.replicate I₁.μBus yE, [0, 1, yE], [1, yE, yE + 1], yE, 1,
     trueShare s₁ (List.replicate I₁.μBus yE), [], 0⟩
 
 example : w₀.Shaped I₁ (verifierLayout prog4 s₁) := ⟨by simp [w₀], rfl, rfl, rfl⟩

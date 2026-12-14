@@ -107,7 +107,11 @@ theorem queryStepsOf_openings : ∀ (p : VerifierProgram α) (st : TypedState) (
     | [], _, h => exact absurd h (by rintro ⟨⟩)
     | [_], _, h => exact absurd h (by rintro ⟨⟩)
     | _ :: _ :: _, some _, h => exact absurd h (by rintro ⟨⟩)
-    | x0 :: x1 :: xs, none, h => exact queryStepsOf_openings k _ a st' h
+    | x0 :: x1 :: xs, none, h =>
+      simp only [runId, runTyped] at h
+      split at h
+      · exact queryStepsOf_openings k _ a st' h
+      · exact absurd h (by rintro ⟨⟩)
   | .query i ps k, ⟨sp, stream, os, R⟩, a, st', h => by
     cases hR : R[i]? with
     | none =>
@@ -290,13 +294,6 @@ theorem stepsHints_range' (lanes : ℕ) (g : ℕ → ℕ × List (ℕ × Opening
     unfold stepsHints at ih ⊢
     rw [List.range'_succ, List.map_cons, List.map_cons, List.flatMap_cons, Hints.merkleHints, ih]
 
-theorem sameStreams_flatMap' {β : Type} {f g : β → List Pop} :
-    ∀ {l : List β}, (∀ x ∈ l, SameStreams (f x) (g x)) → SameStreams (l.flatMap f) (l.flatMap g)
-  | [], _ => SameStreams.refl _
-  | x :: l, h => by
-      rw [List.flatMap_cons, List.flatMap_cons]
-      exact (h x List.mem_cons_self).append (sameStreams_flatMap' fun y hy => h y (List.mem_cons_of_mem _ hy))
-
 /-- **Level `l`'s `level_queries` entries at the honest witness**: its cap, flags and distinct
 positions' count, its opened positions' walks, their rows past the `lvZeros lanes l` leading zeros,
 then its repeats. -/
@@ -361,7 +358,7 @@ theorem steps_sameStreams (hR : HonRun μ r lanes target S root xs os w cfg Ls) 
       (stepsHints true (2 ^ Whir.initialFold - lanes) (lvSteps μ 0 Ls)) := by
   rw [lvSteps_eq_range, hR.len, List.range_eq_range']
   rw [show stepsHints true (2 ^ Whir.initialFold - lanes) _ = _ from stepsHints_range' lanes _ _ 0]
-  refine sameStreams_flatMap' fun l hl ↦ ?_
+  refine Memory.sameStreams_flatMap fun l hl ↦ ?_
   have hl' : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length := by
     rw [List.mem_range'] at hl; omega
   have hplen : (Ls.getD l default).phase.length = ((Ls.getD l default).qs μ).length := by

@@ -66,7 +66,7 @@ theorem Aff.eval_le_of_leB {a b : Aff} (h : a.leB b = true) (args : List E) : a.
 theorem constOk_spec {w : E} {e : ℕ} (h : constOk w e = true) : w = ofK (addressOfIndex e) ∧ e < 2 ^
     20 := by
   simp only [constOk, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨he, h1⟩, h0⟩ := h
+  obtain ⟨⟨⟨he, h1⟩, h2⟩, h0⟩ := h
   have h0' : w.limb 0 = addressOfIndex e := by
     split at h0
     · rename_i h64
@@ -79,6 +79,7 @@ theorem constOk_spec {w : E} {e : ℕ} (h : constOk w e = true) : w = ofK (addre
   fin_cases i
   · simpa using h0'
   · simpa using h1
+  · simpa using h2
 
 /-- Known constants hold: `σ v = g^e` below the order of `g`. -/
 def EnvOk (σ : Val) (ρ : Env) : Prop := ∀ q ∈ ρ, σ q.1 = ofK (addressOfIndex q.2) ∧ q.2 < 2 ^ 64 - 1

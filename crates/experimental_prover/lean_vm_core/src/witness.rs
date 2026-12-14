@@ -6,27 +6,7 @@
 
 use primitives::field::F64;
 use std::mem::MaybeUninit;
-
-/// Where a column sits in the stacked witness. A [`Placement::VIRTUAL`] column has no
-/// placement of its own: either its words are committed inside another column, and its
-/// evaluation claims settle there (the KECCAK columns `q_keccak` carries), or they are not
-/// committed at all and something else proves them (the virtual KECCAK columns).
-#[derive(Clone, Copy, Debug)]
-pub struct Placement {
-    pub n_vars: usize,
-    pub offset: usize,
-}
-
-impl Placement {
-    pub const VIRTUAL: Placement = Placement {
-        n_vars: usize::MAX,
-        offset: 0,
-    };
-
-    pub(crate) fn is_virtual(&self) -> bool {
-        self.n_vars == usize::MAX
-    }
-}
+use verifier::Placement;
 
 /// The committed stack's shape. `mu` is the log size everything public is derived
 /// from (the claims' selector coords, the PCS level ladder), while `n_lanes` counts
@@ -47,34 +27,6 @@ impl StackShape {
         assert!(self.mu >= crate::pcs::LOG_BATCH, "a stack is at least one lane block");
         self.n_lanes << (self.mu - crate::pcs::LOG_BATCH)
     }
-}
-
-/// Per-column placements (offset + n_vars) and the stack's [`StackShape`] from the
-/// columns' log-sizes alone, largest-first at aligned offsets. A `None` kappa marks
-/// a virtual (uncommitted) column. Depends only on lengths, so the verifier can
-/// reconstruct it.
-pub fn placements_of(kappas: &[Option<usize>]) -> (Vec<Placement>, StackShape) {
-    let committed: Vec<usize> = kappas.iter().flatten().copied().collect();
-    let (offsets, placed_log) = verifier::stack_offsets(&committed);
-    let mut offsets = offsets.into_iter();
-    let placements = kappas
-        .iter()
-        .map(|k| match *k {
-            Some(n_vars) => Placement {
-                n_vars,
-                offset: offsets.next().unwrap() as usize,
-            },
-            None => Placement::VIRTUAL,
-        })
-        .collect();
-    // Floor at the PCS minimum (WHIR's level ladder needs room); tiny
-    // witnesses zero-pad up. Both sides derive this identically from the kappas.
-    let mu = placed_log.max(crate::pcs::MIN_STACKED_LOG);
-    let placed: u64 = committed.iter().map(|k| 1 << k).sum();
-    // The columns tile from 0, so the padding is the tail: round it up to a whole
-    // lane and the lanes past that are never committed at all.
-    let n_lanes = verifier::layout::committed_lanes(placed, mu);
-    (placements, StackShape { mu, n_lanes })
 }
 
 /// Chunk width for the bulk writes below: big enough to amortize the dispatch,
@@ -100,75 +52,32 @@ pub(crate) fn alloc_stack(shape: StackShape) -> Vec<MaybeUninit<F64>> {
 /// second time for nothing, and allocating the stack zeroed
 /// would memset all `2^m` slots only for the columns to overwrite them.
 ///
-/// [`placements_of`] tiles the columns from offset 0, checked here, so consecutive
+/// The placements tile the columns from offset 0, checked here, so consecutive
 /// `split_at_mut` hands out disjoint windows covering `[0, placed)` and this zeroes
 /// the rest.
 pub(crate) fn split_stack<'a>(
     q: &'a mut [MaybeUninit<F64>],
-    placements: &[Placement],
+    placements: &[Option<Placement>],
 ) -> Vec<&'a mut [MaybeUninit<F64>]> {
-    let mut order: Vec<usize> = (0..placements.len()).filter(|&i| !placements[i].is_virtual()).collect();
-    order.sort_unstable_by_key(|&i| placements[i].offset);
+    let mut order: Vec<(usize, Placement)> = (placements.iter().enumerate())
+        .filter_map(|(i, p)| Some((i, (*p)?)))
+        .collect();
+    order.sort_unstable_by_key(|(_, p)| p.index);
 
     let mut windows: Vec<&mut [MaybeUninit<F64>]> = Vec::with_capacity(placements.len());
     windows.resize_with(placements.len(), || &mut []);
     let mut rest = q;
     let mut placed = 0usize;
-    for &i in &order {
+    for (i, p) in order {
         assert_eq!(
-            placements[i].offset, placed,
+            p.index as usize, placed,
             "the stacked columns must tile from 0 with no gap"
         );
-        let (window, tail) = rest.split_at_mut(1 << placements[i].n_vars);
+        let (window, tail) = rest.split_at_mut(1 << p.variables);
         windows[i] = window;
         rest = tail;
-        placed += 1 << placements[i].n_vars;
+        placed += 1 << p.variables;
     }
     parallel::chunks_mut(rest, FILL_CHUNK, |_, pad| pad.fill(MaybeUninit::new(F64::ZERO)));
     windows
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The shape has to cover the placed columns with as few lanes as possible: the
-    /// prover commits `committed_len()` words, so anything short of `placed` would
-    /// leave a claim outside the commitment, and any extra whole lane is work the
-    /// change exists to avoid. `mu` stays the announced `2^mu` size both sides
-    /// derive their layout from.
-    #[test]
-    fn placements_cover_the_columns_in_the_fewest_lanes() {
-        let lanes = 1usize << crate::pcs::LOG_BATCH;
-        // A power-of-two total, one word over one, one just under, a virtual column
-        // in the middle, and a stack far below the MIN_STACKED_LOG floor.
-        let cases: [Vec<Option<usize>>; 5] = [
-            vec![Some(20), Some(20)],
-            vec![Some(20), Some(20), Some(0)],
-            vec![Some(20), Some(19), Some(18), Some(17)],
-            vec![Some(21), None, Some(19), None, Some(15)],
-            vec![Some(3), Some(2)],
-        ];
-        for kappas in cases {
-            let placed: usize = kappas.iter().flatten().map(|k| 1usize << k).sum();
-            let (placements, shape) = placements_of(&kappas);
-            let lane_block = 1usize << (shape.mu - crate::pcs::LOG_BATCH);
-
-            assert_eq!(
-                shape.mu,
-                crate::log2_ceil_usize(placed).max(crate::pcs::MIN_STACKED_LOG)
-            );
-            assert!((1..=lanes).contains(&shape.n_lanes), "lane count out of range");
-            assert!(shape.committed_len() >= placed, "columns must fit the commitment");
-            assert!(
-                shape.committed_len() - placed < lane_block,
-                "a whole lane of the commitment carries no data"
-            );
-            assert!(shape.committed_len() <= 1usize << shape.mu);
-            // And every column really does live inside those lanes.
-            for p in placements.iter().filter(|p| !p.is_virtual()) {
-                assert!(p.offset + (1usize << p.n_vars) <= shape.committed_len());
-            }
-        }
-    }
 }

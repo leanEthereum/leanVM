@@ -20,14 +20,14 @@ import LeanVM.Guest.B1.Common.Find
 /-!
 # `open_stacked`'s callees, placed on their regions
 
-The form `CompleteRelRegD` and its lift `completeRelRegD_of_iff` are in `Lift/RegD.lean`.
+The form `CompleteRelRegD` is in `Lift/RegD.lean`.
 
-**The leaves** (`OsCalleesRegD`, `osCalleesRegD_holds`): `verify_merkle_cap__L{D}`,
+**The leaves** (`OsCalleesRegD`): `verify_merkle_cap__L{D}`,
 `fold_final_msg__L{n}` and `is_zero`, with their meanings (B1's `*_holds`) and the loads a kernel
 check of each body bounds (`*Spec`). The Fiat-Shamir callees (`opening_message__L{n}_L{nonce}`,
-`squeeze_point_from__L{n}`, `opening_tail_round`) return their own frame's state run, so they are
-complete in the pointer form (`B1/Fs/SqueezePointC.lean`, `B1/Fs/TailRoundC.lean`). The grinds and
-the fold rounds are inline in `open_stacked`'s body. `decode_query_windows`, which writes its own
+`squeeze_point_from__L{n}`, `plain_round`) return their own frame's state run, so they are
+complete in the pointer form (`B1/Fs/SqueezePointC.lean`, `B1/Fs/PlainRoundC.lean`). The query grind
+is inline in `open_stacked`'s body. `decode_query_windows`, which writes its own
 frame run, has its own form (`QwDecodeAtDE`, `B1/Bits/QueryWindowsAt.lean`).
 -/
 
@@ -73,15 +73,6 @@ set_option maxRecDepth 100000 in
 theorem foldFinal_leafSpec :
     (foldFinalMsgNames.all fun p => leafSpecB p.1 (foldFinalSpec p.2)) = true := by
   decide +kernel
-
-/-- **`open_stacked`'s leaf callees are complete, placed on their regions**, at every frame size
-and certificate, on memories defined below `2^k`. -/
-theorem osCalleesRegD_holds (k : ℕ) : OsCalleesRegD fs cert k where
-  merkleCap p hp := completeRelRegD_of_iff (leafSpecOk_all merkleCap_leafSpec p hp)
-    (verify_merkle_cap_holds p hp) k
-  foldFinal p hp := completeRelRegD_of_iff (leafSpecOk_all foldFinal_leafSpec p hp)
-    (fold_final_msg_holds p hp) k
-  iz := completeRelRegD_of_iff iz_leafSpec (fun rd a r ↦ is_zero_iff rd a r) k
 
 end
 end LeanVM.Guest.B1

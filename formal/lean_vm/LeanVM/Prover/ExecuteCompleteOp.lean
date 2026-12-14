@@ -33,11 +33,12 @@ def RefRd (rd : K → Option E) (M : ℕ → E) : Prop :=
 def NextOk (C : Ctx) (r : Registers K) : Prop := ∃ k < C.ops.size, r.pc = g ^ k
 
 /-- A placed write at `fp + out` keeps `M`'s bytes past its value: the two cells, as they are (zero
-if unwritten), hold `M`'s bytes before and after the value's eighteen. -/
+if unwritten), hold `M`'s bytes before and after the value's eighteen in their limbs `0` and `1`
+(`lowBytes`). -/
 def KeccakPlacedOk (M : ℕ → E) (s : St) (out : ℕ) (f : KeccakFlags) : Prop :=
   ∀ c, f.place = some c →
-    let bm := (M (s.fp + out)).toBytes ++ (M (s.fp + (out + 1))).toBytes
-    let bs := (s.mem.peek (s.fp + out)).toBytes ++ (s.mem.peek (s.fp + (out + 1))).toBytes
+    let bm := lowBytes (M (s.fp + out)) ++ lowBytes (M (s.fp + (out + 1)))
+    let bs := lowBytes (s.mem.peek (s.fp + out)) ++ lowBytes (s.mem.peek (s.fp + (out + 1)))
     bm.take (2 * c.val) = bs.take (2 * c.val) ∧ bm.drop (2 * c.val + 18) = bs.drop (2 * c.val + 18)
 
 /-- What a `KECCAK` needs from the state it runs at: its seventeen cells written, and its placed
@@ -244,7 +245,7 @@ theorem deref_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} 
   rw [hM1] at hpb
   rw [hpb] at h2
   obtain ⟨a2u, hM2⟩ := hrd b v2 (by unfold maxCells at hb; omega) h2
-  have hpK : p.limb 1 = 0 := hu
+  have hpK : IsInK p := hu
   obtain ⟨D', eD, hD1, hD2⟩ := St.derefCell_complete hs.dl hs.small (f := .wildPointer p) hb hpb
   have fin : ∀ m0, s.mem ≤ m0 → Agree m0 M →
       runOp C s (.deref o1 o2 o3 mode) = .ok { s with
@@ -269,7 +270,7 @@ theorem deref_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} 
       refine fin m0 le0 h0 ?_
       simp only [runOp]
       rw [cellAt_eq a1u, ok_bind, hs.agree.read w1, hM1, ok_bind]
-      simp only [ne_eq, hpK, not_true_eq_false, ↓reduceIte]
+      simp only [hpK, not_true_eq_false, ↓reduceIte]
       rw [eD, ok_bind]
       dsimp only
       rw [cellAt_eq a3u, ok_bind]
@@ -281,7 +282,7 @@ theorem deref_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} 
         refine fin m0 le0 h0 ?_
         simp only [runOp]
         rw [cellAt_eq a1u, ok_bind, hs.agree.read w1, hM1, ok_bind]
-        simp only [ne_eq, hpK, not_true_eq_false, ↓reduceIte]
+        simp only [hpK, not_true_eq_false, ↓reduceIte]
         rw [eD, ok_bind]
         dsimp only
         rw [cellAt_eq a3u, ok_bind]
@@ -292,7 +293,7 @@ theorem deref_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} 
         refine fin _ (Mem.link_ok hs.agree.wf g2 g3).1 (hs.agree.link g2 g3 hM23 a2u a3u) ?_
         simp only [runOp]
         rw [cellAt_eq a1u, ok_bind, hs.agree.read w1, hM1, ok_bind]
-        simp only [ne_eq, hpK, not_true_eq_false, ↓reduceIte]
+        simp only [hpK, not_true_eq_false, ↓reduceIte]
         rw [eD, ok_bind]
         dsimp only
         rw [cellAt_eq a3u, ok_bind]
@@ -304,7 +305,7 @@ theorem deref_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} 
     refine fin m0 le0 h0 ?_
     simp only [runOp]
     rw [cellAt_eq a1u, ok_bind, hs.agree.read w1, hM1, ok_bind]
-    simp only [ne_eq, hpK, not_true_eq_false, ↓reduceIte]
+    simp only [hpK, not_true_eq_false, ↓reduceIte]
     rw [eD, ok_bind]
     dsimp only
     rw [cellAt_eq a3u, ok_bind]
@@ -315,14 +316,14 @@ theorem deref_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} 
     refine fin m0 le0 h0 ?_
     simp only [runOp]
     rw [cellAt_eq a1u, ok_bind, hs.agree.read w1, hM1, ok_bind]
-    simp only [ne_eq, hpK, not_true_eq_false, ↓reduceIte]
+    simp only [hpK, not_true_eq_false, ↓reduceIte]
     rw [eD, ok_bind]
     dsimp only
     rw [cellAt_eq a3u, ok_bind]
     refine hpre _ _ ?_
     rw [e0, ok_bind]; rfl
 
-theorem inK_of {what : String} {v : E} (h : v.limb 1 = 0) : inK what v = .ok (v.limb 0) := by
+theorem inK_of {what : String} {v : E} (h : IsInK v) : inK what v = .ok (v.limb 0) := by
   unfold inK; rw [ite_eq_left h]; rfl
 
 theorem jump_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}

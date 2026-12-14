@@ -5,7 +5,7 @@
 // Modifications copyright 2026 Succinct Labs, Benedikt Bunz, William Wang
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 //
-// The rectangular (f = 64, e = 128) generalization of binius64's DP24 ring switch, and a port of its
+// The rectangular (f = 64, e = 192) generalization of binius64's DP24 ring switch, and a port of its
 // `crates/math/src/tensor_algebra.rs`.
 
 //! Ring switching (Annex A): a claim on the bits of the packed witness, at an `E`-point, becomes a claim on the
@@ -13,7 +13,7 @@
 //!
 //! A claim on `q_keccak`, `2^n` words of 64 bits each, is its 64 bit slices at a suffix point `r`,
 //! `s_hat_v[i] = sum_y eq(r, y) bit_i(q[y])`, which the caller has sent and checked. Their tensor-algebra transpose is
-//! 128 `K` elements `t_w` (`transpose_s_hat`). After the challenges of an F_2-linear map `Phi: E -> E`
+//! 192 `K` elements `t_w` (`transpose_s_hat`). After the challenges of an F_2-linear map `Phi: E -> E`
 //! (`coordinate_weights`), the claim is
 //!
 //! ```text
@@ -23,10 +23,10 @@
 //! over the coordinate basis `b_w` of `E`: a weighted claim on the packed words, which the stacked opening proves. A
 //! nonzero error in the slices survives with probability at most `2 / |E|` (`coordinate_weights`).
 
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 
 /// The degree of `E` over F_2.
-pub(crate) const DEGREE_E: usize = 128;
+pub(crate) const DEGREE_E: usize = 192;
 
 /// The challenges of the batching map: `f_0..f_7`, then `g_0..g_7`.
 pub(crate) const MAP_CHALLENGES: usize = 16;
@@ -45,20 +45,20 @@ pub(crate) const MAP_CHALLENGES: usize = 16;
 ///
 /// A nonzero error on the transposed slices survives the batched check with probability at most `2 / |E|` (Annex A,
 /// `rs:map`).
-pub(crate) fn coordinate_weights(challenges: &[F128; MAP_CHALLENGES]) -> [F128; DEGREE_E] {
-    std::array::from_fn(|w| apply_map(F128::from(1u128 << w), challenges))
+pub(crate) fn coordinate_weights(challenges: &[F192; MAP_CHALLENGES]) -> [F192; DEGREE_E] {
+    std::array::from_fn(|w| apply_map(F192::unit(w), challenges))
 }
 
 /// `Phi(value)` of [`coordinate_weights`], stage by stage.
-fn apply_map(value: F128, challenges: &[F128; MAP_CHALLENGES]) -> F128 {
+fn apply_map(value: F192, challenges: &[F192; MAP_CHALLENGES]) -> F192 {
     let (f, g) = challenges.split_at(MAP_CHALLENGES / 2);
     let mut frobenius = value;
-    let mut psi = F128::ZERO;
+    let mut psi = F192::ZERO;
     for &g_b in g {
         psi += g_b * frobenius;
         frobenius = frobenius.square();
     }
-    let mut phi = F128::ZERO;
+    let mut phi = F192::ZERO;
     for &f_p in f {
         phi += f_p * psi;
         for _ in 0..8 {
@@ -69,37 +69,41 @@ fn apply_map(value: F128, challenges: &[F128; MAP_CHALLENGES]) -> F128 {
 }
 
 /// The rectangular tensor-algebra transpose: the row view `s_hat_v` of a `K (x) E` element, 64 `E` elements, to its
-/// column view, 128 `K` elements: bit `i` of `s_hat_u[w]` is bit `w` of `s_hat_v[i]`.
-pub(crate) fn transpose_s_hat(s_hat_v: &[F128; 64]) -> [F64; DEGREE_E] {
+/// column view, 192 `K` elements: bit `i` of `s_hat_u[w]` is bit `w` of `s_hat_v[i]`.
+pub(crate) fn transpose_s_hat(s_hat_v: &[F192; 64]) -> [F64; DEGREE_E] {
     let mut s_hat_u = [F64::ZERO; DEGREE_E];
     for (i, elem) in s_hat_v.iter().enumerate() {
-        // Scan the set bits only.
-        let mut bits = u128::from(*elem);
-        while bits != 0 {
-            s_hat_u[bits.trailing_zeros() as usize].0 |= 1u64 << i;
-            bits &= bits - 1;
+        for w in set_bits(*elem) {
+            s_hat_u[w].0 |= 1u64 << i;
         }
     }
     s_hat_u
 }
 
+/// The positions `w = 64 j + i` of the set bits of an `E` element in the basis `x^i y^j`, ascending.
+fn set_bits(value: F192) -> impl Iterator<Item = usize> {
+    value.to_limbs().into_iter().enumerate().flat_map(|(j, mut limb)| {
+        std::iter::from_fn(move || {
+            (limb != 0).then(|| {
+                let i = limb.trailing_zeros() as usize;
+                limb &= limb - 1;
+                64 * j + i
+            })
+        })
+    })
+}
+
 /// A ring claim's weight `Phi(eq(point, y))` over its suffix domain, `Phi` an F_2-linear map given by its images of
 /// the coordinate basis, the claim's batching scalar included.
 pub(crate) struct RingWeight {
-    pub(crate) phi: [F128; DEGREE_E],
-    pub(crate) point: Vec<F128>,
+    pub(crate) phi: [F192; DEGREE_E],
+    pub(crate) point: Vec<F192>,
 }
 
 impl RingWeight {
     /// `Phi(value)`.
-    pub(crate) fn apply(&self, value: F128) -> F128 {
-        let mut bits = u128::from(value);
-        let mut acc = F128::ZERO;
-        while bits != 0 {
-            acc += self.phi[bits.trailing_zeros() as usize];
-            bits &= bits - 1;
-        }
-        acc
+    pub(crate) fn apply(&self, value: F192) -> F192 {
+        set_bits(value).map(|w| self.phi[w]).sum()
     }
 }
 
@@ -107,11 +111,6 @@ impl RingWeight {
 mod tests {
     use super::*;
     use rand::{Rng, SeedableRng, rngs::StdRng};
-
-    /// Bit `w` of an `E` element in the basis `x^i y^j`, `w = 64 j + i`.
-    fn ext_bit(e: F128, w: usize) -> u64 {
-        (u128::from(e) >> w & 1) as u64
-    }
 
     #[test]
     fn rect_transpose_bit_relation() {
@@ -122,7 +121,7 @@ mod tests {
             for w in 0..DEGREE_E {
                 assert_eq!(
                     (s_hat_u[w].0 >> i) & 1,
-                    ext_bit(s_hat_v[i], w),
+                    s_hat_v[i].bit(w),
                     "bit ({i}, {w}) not transposed"
                 );
             }
@@ -137,15 +136,15 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0xF00D_BEEF_1234_5678);
         for _ in 0..4 {
             let challenges = rng.random();
-            let s_hat_v: [F128; 64] = rng.random();
+            let s_hat_v: [F192; 64] = rng.random();
             let weights = coordinate_weights(&challenges);
-            let lhs: F128 = transpose_s_hat(&s_hat_v)
+            let lhs: F192 = transpose_s_hat(&s_hat_v)
                 .iter()
                 .zip(weights)
                 .map(|(&t, w)| w.mul_base(t))
                 .sum();
-            let x = F128::new(2, 0);
-            let (mut rhs, mut x_pow) = (F128::ZERO, F128::ONE);
+            let x = F192::new(2, 0, 0);
+            let (mut rhs, mut x_pow) = (F192::ZERO, F192::ONE);
             for y in &s_hat_v {
                 rhs += x_pow * apply_map(*y, &challenges);
                 x_pow *= x;
@@ -160,10 +159,10 @@ mod tests {
     fn map_expands_to_its_coefficients() {
         let mut rng = StdRng::seed_from_u64(0x1234_5678_9abc_def0);
         for _ in 0..4 {
-            let challenges: [F128; MAP_CHALLENGES] = rng.random();
+            let challenges: [F192; MAP_CHALLENGES] = rng.random();
             let (f, g) = challenges.split_at(MAP_CHALLENGES / 2);
             let value = rng.random();
-            let (mut expanded, mut frobenius) = (F128::ZERO, value);
+            let (mut expanded, mut frobenius) = (F192::ZERO, value);
             for k in 0..64 {
                 let mut g_b = g[k % 8];
                 for _ in 0..8 * (k / 8) {

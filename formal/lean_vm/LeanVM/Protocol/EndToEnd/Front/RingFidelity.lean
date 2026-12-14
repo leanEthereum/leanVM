@@ -18,6 +18,7 @@ import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.Protocol.Whir.Complete.Tables
 public import LeanVM.Protocol.RingVerifier
+public import LeanVM.Protocol.EndToEnd.Claims
 public import LeanVM.Protocol.EndToEnd.Front.OodBind
 import LeanVM.Protocol.Whir.Sound.Prob
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
@@ -25,20 +26,20 @@ public import LeanVM.Protocol.Compile.SpecRules.Leaves
 /-!
 # Ring switching as a specification
 
-`ringSwitch point s` (`crates/verifier/src/ring_switch.rs`; Annex A) grinds
-`batchGrindingBits = 13` bits, draws sixteen challenges `f_0..f_7, g_0..g_7`, and returns the
-target `Σ_i x^i Φ(s_i)` and the weight of `Φ(eq(point, ·))`, `Φ = frobPhi 8 f g`
-(`Ring.ringSwitch_eq`). The stacked opening's batching challenge `λ` is drawn right after, under
-the same grind: the sixteen and `λ` are one group.
+`ringSwitch point s` (`crates/verifier/src/ring_switch.rs`; Annex A) draws sixteen challenges
+`f_0..f_7, g_0..g_7`, and returns the target `Σ_i x^i Φ(s_i)` and the weight of `Φ(eq(point, ·))`,
+`Φ = frobPhi 8 f g` (`Ring.ringSwitch_eq`). The stacked opening's batching challenge `λ` is drawn
+right after, with no message between: the sixteen and `λ` are one group.
 
 The bound of Annex A §A.4 holds for the sixteen jointly, not challenge by challenge (`f` is drawn
 before `g`, and a single challenge can cancel a nonzero family's first pairing): slice claims
 `s ≠ ẑ` meet the honest value at a fraction `2/|E|` of the challenge lists
-(`Ring.ringBad_ratio_le`). So the phase is one `Spec.ofNoMove` over the sixteen, after the grind
-(`Spec.grindPos`), with lead `L₀ · 2/|E|` plus the follower's (the opening's `λ`).
+(`Ring.ringBad_ratio_le`). So the phase is one `Spec.ofNoMove` over the sixteen, with lead
+`L₀ · 2/|E|` plus the follower's (the opening's `λ`, `(maxStackedClaims − 1)·L₀/|E|`): the group's
+`(maxStackedClaims + 1)·L₀/|E|`, which the boundary before it carries.
 
 The specification is stated for a set `S` of candidates (the assembly passes the stack word's
-candidates left by the OOD sample, `oodCands`, at most one), a predicate `G` of the claims they
+candidate the OOD sample leaves, `oodCands`, at most one), a predicate `G` of the claims they
 must also meet, each candidate's true slices `z q`, and a reading `RC` of the returned ring claim
 on a candidate, assumed to hold only at a bad challenge list (`RingClaimBad`; for the verifier's
 claim on the stack, `Front.ringClaim_holds_iff`):
@@ -47,6 +48,9 @@ claim on the stack, `Front.ringClaim_holds_iff`):
 * `RingPost`: no candidate meets `G` and the ring claim;
 * `escRet_ring_le`: the group escapes with probability at most `L₀ · 2/|E|`;
 * `ringSpec`: the phase.
+
+The sixteen draws make no prover move (`SamplesOnly.noMove`, `OodBind`): what `Spec.ofNoMove`
+asks.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Front
@@ -66,11 +70,10 @@ def ringResult (point : List E) (sv : Fin 64 → E) (ch : List E) : E × (List E
   (ringTarget (List.ofFn sv) (ch.take 8) (ch.drop 8),
     fun r' ↦ Verifier.ringWeight point r' (ringCoefficients (ch.take 8) (ch.drop 8)))
 
-/-- The ring switch is the grind, then the challenges and the result. -/
+/-- The ring switch is the challenges, then the result. -/
 theorem ringSwitch_eq_result (point : List E) (sv : Fin 64 → E) :
     Verifier.ringSwitch point (List.ofFn sv) =
-      (grindProofOfWork Whir.batchGrindingBits).bind fun _ ↦
-        (sampleChallenges 16).bind fun ch ↦ ret (ringResult point sv ch) :=
+      (sampleChallenges 16).bind fun ch ↦ ret (ringResult point sv ch) :=
   ringSwitch_eq point _
 
 /-- The reading of the ring claim holds only at bad challenge lists. -/
@@ -138,17 +141,15 @@ theorem escRet_ring_le {point : List E} (hRC : RingClaimBad z sv RC point) (hS :
 
 variable {εmax T : ℝ≥0∞}
 
-/-- **Ring switching's specification**: from `RingPre` to `RingPost`, the grind's boundary
-discounting the group's escape `L₀ · 2/|E|` and the follower's lead `T` (the opening's `λ`).
-Lead `0`. -/
+/-- **Ring switching's specification**: from `RingPre` to `RingPost`, lead the group's escape
+`L₀ · 2/|E|` and the follower's lead `T` (the opening's `λ`), which the boundary before it carries. -/
 noncomputable def ringSpec {point : List E} (hRC : RingClaimBad z sv RC point) (hS : S.Finite)
-    {L₀ : ℕ} (hL : S.ncard ≤ L₀) (he : (L₀ : ℝ≥0∞) * (2 / Fintype.card E) < 1)
-    (hε : (2 : ℝ≥0∞)⁻¹ ^ Whir.batchGrindingBits * (L₀ * (2 / Fintype.card E) + T) ≤ εmax) :
-    Spec (Verifier.ringSwitch point (List.ofFn sv)) (RingPre S G z sv) (RingPost S G RC) εmax 0 T :=
+    {L₀ : ℕ} (hL : S.ncard ≤ L₀) (he : (L₀ : ℝ≥0∞) * (2 / Fintype.card E) < 1) :
+    Spec (Verifier.ringSwitch point (List.ofFn sv)) (RingPre S G z sv) (RingPost S G RC) εmax
+      (L₀ * (2 / Fintype.card E) + T) T :=
   Spec.congr (ringSwitch_eq_result point sv).symm <|
-    (Spec.grindPos (Post := fun _ h ↦ RingPre S G z sv h) (by decide) (fun _ h ↦ h) hε).bind
-      fun _ ↦ Spec.ofNoMove (((samplesOnly_sampleN 16).bind fun _ ↦ SamplesOnly.ret _).noMove) he
-        fun h₀ hpre ↦ escRet_ring_le S G z sv RC hRC hS hL h₀ hpre
+    Spec.ofNoMove (((samplesOnly_sampleN 16).bind fun _ ↦ SamplesOnly.ret _).noMove) he
+      fun h₀ hpre ↦ escRet_ring_le S G z sv RC hRC hS hL h₀ hpre
 
 end Ring
 

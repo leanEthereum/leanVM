@@ -156,7 +156,7 @@ inductive CellRun where
 /-- The function being lowered, and the program. -/
 structure Ctx where
   defs : List Func
-  arrays : List (String × List (Nat × Nat))
+  arrays : List (String × List (Nat × Nat × Nat))
   fnName : String
   isMain : Bool
   returnShapes : List Shape
@@ -351,7 +351,7 @@ def gmul (a b : GAddr) : Option GAddr :=
   | _, _ => none
 
 /-- A constant array element's word. -/
-def arrayWord (c : Nat × Nat) : E := word c.1 c.2
+def arrayWord (c : Nat × Nat × Nat) : E := word c.1 c.2.1 c.2.2
 
 /-! ## Evaluation (`lower/eval.rs`) -/
 
@@ -364,6 +364,7 @@ def eval : Nat → Expr → M Known
     | .lit k =>
         return { intKnown k with
           addr := if isPow2Below64 k then some ⟨none, log2Nat k, none⟩ else none }
+    | .wide c0 c1 c2 => return { field := some (word c0 c1 c2) }
     | .gen => return gpowKnown 1
     | .gpow k => return gpowKnown k
     | .genPow x => do
@@ -422,7 +423,8 @@ def eval : Nat → Expr → M Known
                 match arr[i]? with
                 | none => fail s!"const array `{v}` index {i} out of bounds (len {arr.length})"
                 | some c =>
-                    return { int := some (c.1 + c.2 * u64Bound), field := some (arrayWord c) }
+                    return { int := if c.2.2 = 0 then some (c.1 + c.2.1 * u64Bound) else none,
+                             field := some (arrayWord c) }
     | .call "const" [a] => do
         checkConstLeaves n a
         match (← eval n a).int with
@@ -695,6 +697,7 @@ def origDef (c : String) : M (Option Func) := return (← ctx).defs.find? (·.na
 def constArg (a : Expr) : M (Option Expr) := do
   match a with
   | .lit k => return some (.lit k)
+  | .wide c0 c1 c2 => return some (.wide c0 c1 c2)
   | .gen => return some (.gpow 1)
   | .gpow k => return some (.gpow k)
   | other => return (← tryConstInt other).map .lit
@@ -715,6 +718,7 @@ def constSubsts (def_ : Func) (args : List Expr) : M (Except String (List (Strin
 def specName (f : String) (substs : List (String × Expr)) : String :=
   substs.foldl (fun s (_, c) => match c with
     | .lit n => s ++ s!"_L{n}"
+    | .wide c0 c1 c2 => s ++ s!"_L{c0 + c1 * u64Bound + c2 * u64Bound ^ 2}"
     | .gpow k => s ++ s!"_G{k}"
     | _ => s) (f ++ "_")
 
@@ -808,7 +812,7 @@ def keccakPadRun : M (List V) := do
 
 /-- The last rate lane of a 64-byte message's one block, the padding's closing `0x80` byte
 (`two_to_one_close`). -/
-def twoToOneClose : E := word (0x80 * 2 ^ 56) 0
+def twoToOneClose : E := word (0x80 * 2 ^ 56) 0 0
 
 /-- A value holding a message cell (`sponge_cell`). -/
 def spongeCell : SpongeCell → M V
@@ -1041,7 +1045,7 @@ def expr : Nat → Expr → M V
   | n + 1, e => do
     if let some v ← tryFieldConst e then return ← constCell v
     match e with
-    | .lit _ | .gen | .gpow _ => fail "internal: a literal folds"
+    | .lit _ | .wide .. | .gen | .gpow _ => fail "internal: a literal folds"
     | .genPow x => do
         let k ← gpowExp x
         constCell (gpowE k)
@@ -1699,7 +1703,7 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
         let bits ← bitsDest n args[0]! nbits
         let value ← expr n args[1]!
         if plain then
-          if 128 < nbits then fail s!"{f} reads {nbits} bits of a 128-bit word"
+          if 192 < nbits then fail s!"{f} reads {nbits} bits of a 192-bit word"
           emitHint (.bits value 0 nbits bits)
         else
           emitHint (.bitsExp value nbits bits)
@@ -1710,8 +1714,8 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
         let start ← constIndex args[2]!
         let width ← constIndex args[3]!
         let count ← constIndex args[4]!
-        if !(1 ≤ width && width ≤ 16) || 128 < start + width * count then
-          fail s!"{f}: windows of 1..=16 bits inside a 128-bit word"
+        if !(1 ≤ width && width ≤ 16) || 192 < start + width * count then
+          fail s!"{f}: windows of 1..=16 bits inside a 192-bit word"
         let skip ← match args[5]? with
           | some a => constIndex a
           | none => pure 0
@@ -1761,12 +1765,12 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
         let b ← expr n a1
         emitAtom (.assertInK a b)
         return true
-    | "hint_f128_limbs" => do
-        let [d, v] := args | fail "hint_f128_limbs takes two arguments, `(dest, value)`"
+    | "hint_limbs" => do
+        let [d, v] := args | fail "hint_limbs takes two arguments, `(dest, value)`"
         checkBound d
-        let some cells ← stackOf d | fail "hint_f128_limbs writes frame cells: its destination must be a StackBuf"
-        if !(1 ≤ cells.length && cells.length ≤ 2) then
-          fail "hint_f128_limbs destination must have 1..=2 cells"
+        let some cells ← stackOf d | fail "hint_limbs writes frame cells: its destination must be a StackBuf"
+        if !(1 ≤ cells.length && cells.length ≤ 3) then
+          fail "hint_limbs destination must have 1..=3 cells"
         let value ← expr n v
         emitHint (.limbs value cells)
         return true
@@ -2224,7 +2228,7 @@ def expandProgramBinds (p : Program) : Except String (Array (String × Array (St
 /-- Every function the compiler lowers, in its order, by name: `main` first. -/
 def expandProgramN (p : Program) : Except String (List NFn) := do
   let some main := p.funcs.find? (·.name == "main") | throw "program needs a `main`"
-  if main.hasConstParams then throw "main cannot take Const parameters"
+  if !main.params.isEmpty then throw "`main` takes no parameters: it has no caller, so nothing writes them"
   if main.inline then throw "main cannot be `@inline`"
   let queue := #[main] ++ (p.funcs.filter (·.name != "main")).toArray
   return (← expandQueue p 1000000 0 queue #[]).toList

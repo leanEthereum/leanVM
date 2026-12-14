@@ -3,10 +3,8 @@
 //! statement-position form. An inlined return of a plain name must read the
 //! cell the body bound it to.
 
-use crate::common::compile;
-use lean_vm_core::cpu::{prove, verify};
-use primitives::field::{F64, F128};
-use zkdsl_compiler::parse;
+use crate::common::prove_and_verify;
+use primitives::field::{F64, F192};
 
 #[test]
 fn inline_call_in_expression_positions() {
@@ -36,7 +34,6 @@ def main():
     p[GEN] = y + out[1]
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
 
     let (f3, f5, f7) = (F64(3), F64(5), F64(7));
     let one = F64::ONE;
@@ -46,8 +43,7 @@ def main():
     let y = f7 * (f3 * (one + f5));
     // heap-store RHS: idx 3 -> 3·5
     let o = f3 * f5;
-    let want = [F128::from(x), F128::from(y + o)];
+    let want = [F192::from(x), F192::from(y + o)];
 
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("expression-position inline calls compute correctly");
+    prove_and_verify(src, &[], want);
 }

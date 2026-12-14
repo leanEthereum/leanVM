@@ -49,7 +49,7 @@ def oqMain0P : List Stmt :=
 
 /-- The loop's arguments deeper. -/
 def oqMain0Args : List V :=
-  [.n 15, .n oqMN, .n 11, .n oqMQueries, .n oqMNLast, .n oqMZeros, .n oqMCoefs, .n oqMTabs, .n oqMCap, .n oqMFlags]
+  [.n 15, .n oqMN, .n 11, .n oqMQueries, .n oqMNLast, .n oqMZeros, .n oqMEqw, .n oqMTabs, .n oqMCap, .n oqMFlags]
 
 /-- The loop's call deeper. -/
 def oqMain0C (loop : FnId) : Stmt := .callIf (.n 14) loop oqMain0Args
@@ -157,7 +157,7 @@ def oqMain1P : List Stmt :=
 
 /-- `opening_first`'s arguments. -/
 def oqMainFArgs : List V :=
-  [.n oqMCap, .n oqMFlags, .n oqMCoefs, .n oqMQueries, .n 14, .n oqMTabs, .n oqMNLast, .n oqMZeros]
+  [.n oqMCap, .n oqMFlags, .n oqMEqw, .n oqMQueries, .n 14, .n oqMTabs, .n oqMNLast, .n oqMZeros]
 
 /-- The odd branch: `odd_g = g`, `opening_first`'s call. -/
 def oqMain1B (first : FnId) : List Stmt :=
@@ -170,7 +170,7 @@ def oqMain1Q : List Stmt :=
 
 /-- The loop's arguments at level 0. -/
 def oqMain1Args : List V :=
-  [.n 22, .n oqMN, .n 19, .n oqMQueries, .n oqMNLast, .n oqMZeros, .n oqMCoefs, .n oqMTabs, .n oqMCap, .n oqMFlags]
+  [.n 22, .n oqMN, .n 19, .n oqMQueries, .n oqMNLast, .n oqMZeros, .n oqMEqw, .n oqMTabs, .n oqMCap, .n oqMFlags]
 
 /-- The loop's call at level 0. -/
 def oqMain1C (loop : FnId) : Stmt := .callIf (.n 21) loop oqMain1Args

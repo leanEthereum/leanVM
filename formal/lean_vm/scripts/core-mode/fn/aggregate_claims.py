@@ -1,7 +1,14 @@
-"""`aggregate_claims`' rules: its loop's sponge pointers (`sigc.PTRS`), its count, affine in its children
-(`scripts/count`)."""
-from sigseed import cell, num, ex, run, prun
+"""`aggregate_claims`' rules: its contract (`CONTRACTS`), its loop's sponge pointers (`sigc.PTRS`), its count, affine in
+its children (`scripts/count`)."""
+from sigseed import sig, cell, num, ex, run, prun
 import fnrules as _F
+
+# `aggregate_claims(n_children_g, child_pi, child_fresh, child_carried, defer_stmt)`: each child's two public input cells
+# and its fresh and carried claims' `24` words read, the batched claim's `24` words written at `defer_stmt`
+_KIDS = ([run(cell(0, [(3, 1)]), num(0), ex(2), 2, d) for d in range(2)] +
+         [run(cell(0, [(o, 1)]), num(0), ex(2), 24, d) for o in (4, 5) for d in range(24)])
+CONTRACTS = {'aggregate_claims': sig(range(7), None, [], preR=_KIDS,
+                                     postR=_KIDS + [run(cell(0, [(6, 1)]), num(0), num(24), 1, 0)])}
 
 # a pending record's words (`PEND_SLOTS`: a pointer to the sponge, then the waiting rate), the sponge's cells past its
 # pointer (`sigc.SPONGE_CELLS`)

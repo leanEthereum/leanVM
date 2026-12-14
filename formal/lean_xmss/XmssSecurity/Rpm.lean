@@ -8,7 +8,7 @@ public import XmssSecurity.Proof.ConsistentQueryBound
 public import XmssSecurity.Proof.ForgeryCases
 public import XmssSecurity.Proof.OwnSecondLane
 public import XmssSecurity.Proof.Bridge.Seed
-public import XmssSecurity.Proof.Bridge.Budget
+public import XmssSecurity.Proof.Bridge.Ticks
 public import Statement.LeanXmss
 public import Common.WithHash
 public import Common.AdvBudget
@@ -29,6 +29,7 @@ In parts:
 * The exact first lane's pieces: the coupling and the eager bound
 * The first lane at the adversary's own budget
 * The model at the adversary's own count
+* The clean game's extra-shaped queries in the model
 * The adversary's own count, from the statement to the model
 * leanXMSS in the random-permutation model
 -/
@@ -4340,7 +4341,8 @@ end
 
 Both lanes charge the adversary's own hash calls once each, the verification's and lane 1's probes:
 the model's forgery probability is at most two units per own call plus a constant, over `2^144`. No
-bound on the whole game's calls is needed: the signer's calls are never charged.
+bound on the whole game's calls is needed: the signer's calls are never charged. Lane 2 also pays for
+another kind of the adversary's own queries, the guesses of the secrets in the real game.
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -4354,20 +4356,308 @@ theorem ownModelSlack_eq : ownModelSlack = 572 := by
   simp [ownModelSlack, verifyHashCalls, CappedChain.forgeryProbeCount, numChains, chainLength,
     winternitzBits, treeHeight]
 
-/-- **The model at the adversary's own count.** -/
+/-- **The model at the adversary's own count**, below `2^143` own calls: `(2q + 572) / 2^144`, with
+the adversary's expected `extra` queries after key generation paid at weight `w ≤ 1` inside lane 2. -/
 theorem concreteScheme_security (q : Nat) (adversary : Adversary) (hown : OwnHashBound adversary q)
-    (hq : q < 2 ^ 143) :
-    forgeAdvantage Concrete.scheme adversary ≤
+    (hq : q < 2 ^ 143) (extra : OracleWorld.Domain → Prop) [DecidablePred extra]
+    (hextra : OffTweakable extra) (w : ℝ≥0∞) (hw : w ≤ 1) :
+    forgeAdvantage Concrete.scheme adversary +
+        (∑' keyResult, Pr{let x ← (simulateQ romImpl Concrete.scheme.keygen).run ∅}[x = keyResult] *
+          (w * extraTerm extra adversary keyResult)) / ((2 ^ 144 : Nat) : ℝ≥0∞) ≤
       ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) := by
-  refine (capped_forgeAdvantage_le_exactFirstLane_add_secondLane adversary).trans ?_
+  refine (add_le_add (capped_forgeAdvantage_le_exactFirstLane_add_secondLane adversary) le_rfl).trans ?_
+  rw [add_assoc]
   refine (add_le_add (CappedChain.exactFirstLane_probability_le q adversary hown)
-    (hasSecondLaneBound q adversary hown hq)).trans ?_
+    (secondLane_add_extra_le q adversary hown hq hextra w hw)).trans ?_
   rw [← ENNReal.add_div, show digestBits = 144 from rfl]
   refine ENNReal.div_le_div ?_ le_rfl
   exact_mod_cast (show q + verifyHashCalls + CappedChain.forgeryProbeCount + (q + verifyHashCalls) ≤
     2 * q + ownModelSlack by simp only [ownModelSlack]; omega)
 
 end XmssSecurity
+end
+
+@[expose] public section
+
+/-!
+## The clean game's extra-shaped queries in the model
+
+The adversary's extra-shaped queries keep their expected number from the clean game to the model's
+game: neither signer makes one, the verification at most `verifyHashCalls`, and the adversary's own
+count passes through memoization (`evalDist_runSigning_memoize`) and through the table of
+randomizer bases (`evalDist_tableRequests`), each an equality of distributions of the adversary's
+run with its count. So the clean game's expected extra-shaped queries are at most the model
+adversary's, key by key, and the verification's (`cleanExtraQueries_le`).
+-/
+
+open OracleComp OracleSpec ENNReal
+
+namespace XmssSecurity.Bridge
+
+open Seeded DeterministicSigning Common.QueryCount
+
+set_option backward.isDefEq.respectTransparency false
+
+/-! ## Counting through the signer, memoization and fresh requests -/
+
+/-- A signer with no counted query: the count of a run is its adversary's. -/
+theorem counted_runWorldSigning (P : OracleWorld.Domain → Prop) [DecidablePred P]
+    (sign : SignRequest → OracleComp OracleWorld (Option Signature))
+    (hsign : ∀ request, IsQueryBoundP (sign request) P 0) {α : Type}
+    (computation : OracleComp (OracleWorld + SigningSpec) α) :
+    counted P (runWorldSigning sign computation) =
+      runWorldSigning sign (counted (OnWorld P) computation) := by
+  induction computation using OracleComp.inductionOn with
+  | pure value => simp [runWorldSigning, counted_pure]
+  | query_bind input next ih =>
+      cases input with
+      | inl world =>
+          simp only [runWorldSigning, counted_query_bind, simulateQ_bind, simulateQ_spec_query,
+            simulateQ_pure] at ih ⊢
+          change (liftM (OracleWorld.query world) >>= fun a => _) = (liftM (OracleWorld.query world) >>= _)
+          refine bind_congr fun answer => ?_
+          rw [← ih answer]
+          rfl
+      | inr request =>
+          simp only [runWorldSigning, counted_query_bind, simulateQ_bind, simulateQ_spec_query,
+            simulateQ_pure] at ih ⊢
+          have hreq : (QueryImpl.ofLift OracleWorld (OracleComp OracleWorld) + sign) (Sum.inr request) =
+              sign request := rfl
+          rw [hreq, counted_bind, counted_of_isQueryBoundP_zero P _ (hsign request), bind_map_left]
+          refine bind_congr fun answer => ?_
+          rw [← ih answer]
+          simp [OnWorld]
+
+/-- Counting the world queries commutes with memoizing the requests. -/
+theorem memoize_counted (P : OracleWorld.Domain → Prop) [DecidablePred P] {α : Type}
+    (computation : OracleComp (OracleWorld + SigningSpec) α)
+    (cache : QueryCache SigningSpec) :
+    memoize (counted (OnWorld P) computation) cache = counted (OnWorld P) (memoize computation cache) := by
+  induction computation using OracleComp.inductionOn generalizing cache with
+  | pure value => rfl
+  | query_bind input next ih =>
+      cases input with
+      | inl world =>
+          rw [counted_query_bind, memoize_base, memoize_base, counted_query_bind]
+          refine bind_congr fun answer => ?_
+          simp only [bind_pure_comp]
+          rw [memoize_map, ih]
+      | inr request =>
+          rw [counted_query_bind]
+          simp only [bind_pure_comp]
+          rw [memoize_request, memoize_request]
+          cases h : cache request with
+          | some answer =>
+              simp only
+              rw [memoize_map, ih]
+              simp [OnWorld]
+          | none =>
+              simp only
+              rw [counted_query_bind]
+              refine bind_congr fun answer => ?_
+              rw [memoize_map, ih]
+              simp [OnWorld]
+
+theorem _root_.DeterministicSigning.FreshRequests.counted
+    (P : (OracleWorld + SigningSpec).Domain → Prop) [DecidablePred P]
+    {α : Type} {used : Set SignRequest} {computation : OracleComp (OracleWorld + SigningSpec) α}
+    (h : FreshRequests used computation) : FreshRequests used (counted P computation) := by
+  induction h with
+  | pure value => exact .pure _
+  | base input next _ ih =>
+      rw [counted_query_bind]
+      exact .base input _ fun answer => (ih answer).bind _ fun _ _ => .pure _
+  | request input hnew next _ ih =>
+      rw [counted_query_bind]
+      exact .request input hnew _ fun answer => (ih answer).bind _ fun _ _ => .pure _
+
+/-- A run's expected counted queries, as the expectation of the adversary's count. -/
+theorem expectedSimulatedQueryCount_runWorldSigning (P : OracleWorld.Domain → Prop) [DecidablePred P]
+    (sign : SignRequest → OracleComp OracleWorld (Option Signature))
+    (hsign : ∀ request, IsQueryBoundP (sign request) P 0) {α : Type}
+    (computation : OracleComp (OracleWorld + SigningSpec) α) (cache : QueryCache HashSpec) :
+    expectedSimulatedQueryCount romImpl P (runWorldSigning sign computation) cache =
+      ∑' r, Pr{let x ← (simulateQ romImpl (runWorldSigning sign
+        (counted (OnWorld P) computation))).run' cache}[x = r] * (r.2 : ℝ≥0∞) := by
+  rw [expectedSimulatedQueryCount_eq_counted, counted_runWorldSigning P sign hsign, StateT.run'_eq,
+    OracleComp.tsum_prEvent_map_mul]
+
+/-! ## No signer makes an extra-shaped query; the verification at most `verifyHashCalls` -/
+
+theorem not_extraShape_tweakableHashInput (parameter : PublicParameter) (domain : HashDomain)
+    (payload : HashInput) (hpayload : HonestPayloadLength payload.length) :
+    ¬ExtraShape (tweakableHashInput parameter domain payload) := by
+  rintro (h | h)
+  · rw [length_tweakableHashInput] at h
+    rcases hpayload with h' | h' | h' <;> omega
+  · have := congrArg List.length h
+    simp only [tickInput, List.length_nil, length_tweakableHashInput] at this
+    omega
+
+/-- The extra-shaped queries are off the model's tweakable and digest inputs. -/
+theorem offTweakable_extraShape : OffTweakable (hashBad ExtraShape) :=
+  ⟨fun _ => id, not_extraShape_tweakableHashInput, not_extraShape_encodingHashInput⟩
+
+theorem modelSign_extra_zero (secretKey : SecretKey) (request : SignRequest) :
+    IsQueryBoundP (Concrete.scheme.sign secretKey request.leafIndex request.message)
+      (hashBad ExtraShape) 0 :=
+  precomputedCappedSign_zero secretKey _ _ _ (fun _ => id) fun _ =>
+    not_extraShape_encodingHashInput _ _ _ _ _
+
+theorem finishGame_extra_le (publicKey : PublicKey) (result : Forgery × QueryLog SigningSpec) :
+    IsQueryBoundP (finishGame publicKey result) (hashBad ExtraShape) verifyHashCalls := by
+  unfold finishGame
+  rw [show verifyHashCalls = verifyHashCalls + 0 from rfl]
+  refine isQueryBoundP_bind (IsQueryBoundP.of_imp (fun t ht => ?_)
+    (isQueryBoundP_liftM_of_total _ _ (total_verify _ _ _ _))) fun _ _ => isQueryBoundP_pure _ _ _
+  rcases t with _ | _
+  · exact absurd ht id
+  · exact rfl
+
+/-! ## From the clean game to the model -/
+
+/-- The model's signer, run on a request, is the unlogged source adversary's. -/
+theorem runWorldSigning_eq_source (publicKey : PublicKey) (secretKey : SecretKey) {α : Type}
+    (computation : OracleComp (OracleWorld + SigningSpec) α) :
+    runWorldSigning (fun request => Concrete.scheme.sign secretKey request.leafIndex request.message)
+        computation =
+      simulateQ (cappedSourceUnloggedMappedAdversaryImpl publicKey secretKey) computation := by
+  unfold runWorldSigning
+  congr 1
+  funext input
+  rcases input with _ | _ <;> rfl
+
+/-- The table game's expected extra-shaped queries are the adversary's and the verification's. -/
+theorem gameRest_extra_le (randomizers : RandomizerOutputs) (adversary : Adversary)
+    (publicKey : PublicKey) (secretKey : SecretKey) (cache : QueryCache HashSpec) :
+    expectedSimulatedQueryCount romImpl (hashBad ExtraShape)
+        (Seeded.gameRest (tableScheme randomizers) adversary publicKey secretKey) cache ≤
+      expectedSimulatedQueryCount romImpl (hashBad ExtraShape)
+        (runSigning (fun (request : SignRequest) => tableSign randomizers secretKey request.leafIndex
+          request.message) (adversary.main publicKey)) cache + verifyHashCalls := by
+  rw [← runSigning_sourceGame, sourceGame, runSigning, simulateQ_bind, expectedSimulatedQueryCount_bind_tsum]
+  refine add_le_add (le_of_eq ?_) ?_
+  · conv_rhs => rw [← fst_withRequestLog (adversary.main publicKey)]
+    rw [runSigning, simulateQ_map, expectedSimulatedQueryCount_map]
+  · calc _ ≤ ∑' r, Pr{let x ← (simulateQ romImpl (simulateQ _ (withRequestLog
+            (adversary.main publicKey)))).run cache}[x = r] * (verifyHashCalls : ℝ≥0∞) := by
+          refine tsum_le_tsum fun r => mul_le_mul' le_rfl ?_
+          rw [simulateQ_baseLift, simulateQ_ofLift_eq_self]
+          exact expectedSimulatedQueryCount_le_of_isQueryBoundP _ _ _ _ _ (finishGame_extra_le _ _)
+      _ ≤ _ := by
+          rw [ENNReal.tsum_mul_right, OracleComp.tsum_prEvent_eq_one, one_mul]
+
+/-- **The table signer's expected extra-shaped queries, averaged over the table, are at most the
+memoized adversary's against the model's signer and the verification's.** -/
+theorem tableExtraQueries_le (adversary : Adversary) (publicKey : PublicKey) (secretKey : SecretKey)
+    (cache : QueryCache HashSpec) :
+    ∑' randomizers, Pr{let x ← sampleRandomizerOutputs}[x = randomizers] *
+        expectedSimulatedQueryCount romImpl (hashBad ExtraShape)
+          (Seeded.gameRest (tableScheme randomizers) adversary publicKey secretKey) cache ≤
+      extraTerm (hashBad ExtraShape) (memoAdversary adversary) ((publicKey, secretKey), cache) +
+        verifyHashCalls := by
+  set X := counted (OnWorld (hashBad ExtraShape)) ((memoAdversary adversary).main publicKey)
+  have hfresh : FreshRequests ∅ X := by
+    have h : FreshRequests ∅ (memoize (adversary.main publicKey) ∅) := by
+      simpa only [QueryCache.empty_apply, ne_eq, not_true_eq_false, Set.ofPred_false] using
+        freshRequests_memoize (adversary.main publicKey) ∅
+    exact h.counted _
+  have htable (randomizers : RandomizerOutputs) :
+      expectedSimulatedQueryCount romImpl (hashBad ExtraShape)
+          (runSigning (fun (request : SignRequest) => tableSign randomizers secretKey request.leafIndex
+            request.message) (adversary.main publicKey)) cache =
+        ∑' r, Pr{let x ← (simulateQ romImpl (runSigning (fun (request : SignRequest) =>
+          tableSign randomizers secretKey request.leafIndex request.message) X)).run' cache}[x = r] *
+            (r.2 : ℝ≥0∞) := by
+    rw [runSigning, ← runWorldSigning, expectedSimulatedQueryCount_runWorldSigning _ _
+      (tableSign_extra_zero randomizers secretKey)]
+    refine tsum_mul_eq_of_evalDistEq ?_ _
+    refine (evalDist_runSigning_memoize _ _ cache).trans (.of_eq ?_)
+    rw [memoize_counted]
+    rfl
+  have hmodel : extraTerm (hashBad ExtraShape) (memoAdversary adversary) ((publicKey, secretKey), cache) =
+      ∑' r, Pr{let x ← (simulateQ romImpl (runWorldSigning (fun (request : SignRequest) =>
+        Concrete.scheme.sign secretKey request.leafIndex request.message) X)).run' cache}[x = r] *
+          (r.2 : ℝ≥0∞) := by
+    rw [extraTerm, ← runWorldSigning_eq_source]
+    exact expectedSimulatedQueryCount_runWorldSigning _ _ (modelSign_extra_zero secretKey) _ _
+  have hdist := ((evalDist_tableRequests randomOracle secretKey X hfresh cache).map Prod.fst)
+  rw [worldHandler_randomOracle, map_bind, ← simulateQ_runWorldSigning] at hdist
+  calc _ ≤ ∑' randomizers, Pr{let x ← sampleRandomizerOutputs}[x = randomizers] *
+          (∑' r, Pr{let x ← (simulateQ romImpl (runSigning (fun (request : SignRequest) =>
+            tableSign randomizers secretKey request.leafIndex request.message) X)).run' cache}[x = r] *
+              (r.2 : ℝ≥0∞) + verifyHashCalls) :=
+        tsum_le_tsum fun randomizers => mul_le_mul' le_rfl
+          ((gameRest_extra_le randomizers adversary publicKey secretKey cache).trans_eq
+            (by rw [htable]))
+    _ = _ := by
+        simp only [mul_add, tsum_add, ENNReal.tsum_mul_right, OracleComp.tsum_prEvent_eq_one, one_mul]
+        congr 1
+        rw [hmodel, ← OracleComp.tsum_prEvent_bind_mul]
+        exact tsum_mul_eq_of_evalDistEq hdist _
+
+theorem tsum_swap_le {R P : Type} (sample : ProbComp R) (run : ProbComp P) (f : R → P → ℝ≥0∞)
+    (g : P → ℝ≥0∞) (V : ℝ≥0∞) (h : ∀ p, ∑' r, Pr{let x ← sample}[x = r] * f r p ≤ g p + V) :
+    ∑' r, Pr{let x ← sample}[x = r] * ∑' p, Pr{let x ← run}[x = p] * f r p ≤
+      ∑' p, Pr{let x ← run}[x = p] * g p + V := by
+  calc _ = ∑' p, Pr{let x ← run}[x = p] * ∑' r, Pr{let x ← sample}[x = r] * f r p := by
+        simp only [← ENNReal.tsum_mul_left]
+        rw [tsum_comm]
+        exact tsum_congr fun p => tsum_congr fun r => mul_left_comm _ _ _
+    _ ≤ ∑' p, Pr{let x ← run}[x = p] * (g p + V) :=
+        tsum_le_tsum fun p => mul_le_mul' le_rfl (h p)
+    _ = _ := by
+        simp only [mul_add, tsum_add, ENNReal.tsum_mul_right, OracleComp.tsum_prEvent_eq_one, one_mul]
+
+theorem tsum_drawDerivations (F : Derivations → ℝ≥0∞) :
+    ∑' d, Pr{let x ← drawDerivations}[x = d] * F d =
+      ∑' parameter, Pr{let x ← Concrete.samplePublicParameter}[x = parameter] *
+        ∑' secret, Pr{let x ← Concrete.sampleSecret}[x = secret] *
+          ∑' rnd, Pr{let x ← sampleRandomizerOutputs}[x = rnd] * F ⟨parameter, secret, rnd⟩ := by
+  simp only [drawDerivations, OracleComp.tsum_prEvent_bind_mul, OracleComp.tsum_prEvent_pure_mul]
+
+/-- For fixed `P` and chain starts, the clean game's expected extra-shaped queries are at most the
+model adversary's after the honest key generation, and the verification's. -/
+theorem cleanExtraAt_le (adversary : Adversary1) (parameter : PublicParameter)
+    (secret : LeafIndex → ChainIndex → Digest) :
+    cleanExtraAt adversary parameter secret ≤
+      ∑' p, Pr{let x ← (simulateQ randomOracle
+          (Concrete.honestKeygen parameter secret : OracleComp HashSpec Digest).withQueryLog).run ∅}[x = p] *
+        extraTerm (hashBad ExtraShape) (modelAdversary adversary)
+          ((⟨p.1.1, parameter⟩, Concrete.precomputedSecretKey parameter p.1.1 secret (hashCacheOfLog p.1.2)),
+            p.2) + verifyHashCalls := by
+  simp only [cleanExtraAt, gameRestOf, honestRun, modelPublicKey, modelSecretKey]
+  exact tsum_swap_le _ _ _ _ _ fun p => tableExtraQueries_le (toModelAdversary adversary) _ _ p.2
+
+/-- **The clean game's expected extra-shaped queries are at most the model adversary's, key by key,
+and the verification's.** -/
+theorem cleanExtraQueries_le (adversary : Adversary1) :
+    cleanExtraQueries adversary ≤
+      ∑' keyResult, Pr{let x ← (simulateQ romImpl Concrete.scheme.keygen).run ∅}[x = keyResult] *
+        extraTerm (hashBad ExtraShape) (modelAdversary adversary) keyResult + verifyHashCalls := by
+  have hkeygen := tsum_mul_eq_of_evalDistEq (evalDist_keygen fun publicKey secretKey cache =>
+    (pure (extraTerm (hashBad ExtraShape) (modelAdversary adversary) ((publicKey, secretKey), cache)) :
+      ProbComp ℝ≥0∞)) id
+  simp only [OracleComp.tsum_prEvent_bind_mul, OracleComp.tsum_prEvent_pure_mul, id] at hkeygen
+  rw [tsum_drawDerivations] at hkeygen
+  simp only [honestRun, modelPublicKey, modelSecretKey, ENNReal.tsum_mul_right,
+    OracleComp.tsum_prEvent_eq_one, one_mul] at hkeygen
+  calc cleanExtraQueries adversary
+      ≤ ∑' parameter, Pr{let x ← Concrete.samplePublicParameter}[x = parameter] *
+          ∑' secret, Pr{let x ← Concrete.sampleSecret}[x = secret] *
+            (∑' p, Pr{let x ← (simulateQ randomOracle
+                (Concrete.honestKeygen parameter secret : OracleComp HashSpec Digest).withQueryLog).run ∅}[x = p] *
+              extraTerm (hashBad ExtraShape) (modelAdversary adversary)
+                ((⟨p.1.1, parameter⟩, Concrete.precomputedSecretKey parameter p.1.1 secret
+                  (hashCacheOfLog p.1.2)), p.2) + verifyHashCalls) :=
+        tsum_le_tsum fun parameter => mul_le_mul' le_rfl <| tsum_le_tsum fun secret =>
+          mul_le_mul' le_rfl (cleanExtraAt_le adversary parameter secret)
+    _ = _ := by
+        simp only [mul_add, tsum_add, ENNReal.tsum_mul_right, OracleComp.tsum_prEvent_eq_one, one_mul]
+        rw [hkeygen]
+        rfl
+
+end XmssSecurity.Bridge
 end
 
 @[expose] public section
@@ -4385,16 +4675,6 @@ open OracleComp OracleSpec ENNReal
 namespace XmssSecurity.Bridge
 
 open Seeded DeterministicSigning
-
-/-- At most `2^143 + 2^112` guesses of a 256-bit seed cost `2^31 + 1` units `2^-144`. -/
-theorem guesses_le {n : Nat} (hn : n ≤ 2 ^ 143 + 2 ^ 112) :
-    (n : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) ≤ ((2 ^ 31 + 1 : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) :=
-  calc
-    _ ≤ (((2 ^ 31 + 1) * 2 ^ 112 : Nat) : ℝ≥0∞) / ((2 ^ 144 * 2 ^ 112 : Nat) : ℝ≥0∞) :=
-      ENNReal.div_le_div (by exact_mod_cast hn.trans (by norm_num)) (le_of_eq (by norm_num))
-    _ = _ := by
-      rw [Nat.cast_mul, Nat.cast_mul]
-      exact ENNReal.mul_div_mul_right _ _ (by positivity) (ENNReal.natCast_ne_top _)
 
 /-- Memoization forwards each base query once and adds none. -/
 theorem memoize_own {ι : Type} {base : OracleSpec ι} {Request Answer : Type} [DecidableEq Request]
@@ -4420,34 +4700,6 @@ theorem memoize_own {ι : Type} {base : OracleSpec ι} {Request Answer : Type} [
           · rw [isQueryBoundP_query_bind_iff, ite_eq_right (not_onWorld_inr p request)]
             exact ⟨Or.inl (not_onWorld_inr p request), fun answer => ih answer n _ (hnext answer)⟩
 
-/-- The translation forwards each hash query once and adds none. -/
-theorem adversaryImpl_own {α : Type}
-    (computation : OracleComp (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpecFields) α) :
-    ∀ n : ℕ, IsQueryBoundP computation (OnWorld IsWorldHashQuery) n →
-      IsQueryBoundP (simulateQ adversaryImpl computation) (OnWorld IsWorldHashQuery) n := by
-  induction computation using OracleComp.inductionOn with
-  | pure value => intro n _; exact isQueryBoundP_pure _ _ _
-  | query_bind input next ih =>
-      intro n h
-      rw [isQueryBoundP_query_bind_iff] at h
-      rw [simulateQ_query_bind]
-      cases input with
-      | inl input =>
-          change IsQueryBoundP (liftM ((OracleWorld + SigningSpec).query (.inl input)) >>= fun u =>
-            simulateQ adversaryImpl (next u)) _ n
-          rw [isQueryBoundP_query_bind_iff]
-          exact ⟨h.1, fun answer => ih answer _ (h.2 answer)⟩
-      | inr request =>
-          change IsQueryBoundP ((Option.map (toRealSig request.leafIndex) <$>
-            liftM ((OracleWorld + SigningSpec).query (.inr (toModelReq request)))) >>= fun u =>
-              simulateQ adversaryImpl (next u)) _ n
-          rw [map_eq_bind_pure_comp, bind_assoc, isQueryBoundP_query_bind_iff,
-            ite_eq_right (not_onWorld_inr _ _)]
-          have hnext := fun answer => h.2 answer
-          rw [ite_eq_right (not_onWorld_inr _ _)] at hnext
-          exact ⟨Or.inl (not_onWorld_inr _ _), fun answer => by
-            simpa only [Function.comp_apply, pure_bind] using ih _ n (hnext _)⟩
-
 /-- The model adversary's own hash calls are at most the one-hash adversary's. -/
 theorem modelAdversary_own (adversary : Adversary1) (q : Nat) (hadv : OwnBound1 adversary q) :
     OwnHashBound (modelAdversary adversary) q := by
@@ -4456,110 +4708,104 @@ theorem modelAdversary_own (adversary : Adversary1) (q : Nat) (hadv : OwnBound1 
   refine memoize_own IsWorldHashQuery _ q ∅ ?_
   change IsQueryBoundP (toModelForgery <$> simulateQ adversaryImpl (adversary (toRealPk publicKey))) _ q
   rw [isQueryBoundP_map_iff]
-  exact adversaryImpl_own _ q ((isQueryBoundP_congr_pred realOwn_iff).mp (hadv _))
+  exact adversaryImpl_own IsWorldHashQuery _ q ((isQueryBoundP_congr_pred realOwn_iff).mp (hadv _))
 
 /-! ## The bound -/
 
-/-- The constant of the bound at the adversary's own count: half the model's (the verification's
-calls in each lane and lane 1's forgery probes) plus the guesses of the secret key `S` and of
-`SK.prf`, each at most `2^31 + 1` units `2^-144` (`guesses_le`). -/
-def romAdversaryConstant : Nat := 2 ^ 31 + 287
+/-- The guesses' weight: at most three `2^-256` per extra-shaped query. -/
+theorem guessWeight_le (q : Nat) (hq : q < 2 ^ 143) :
+    1 / ((2 ^ 256 : Nat) : ℝ≥0∞) * (2 + (q + verifyHashCalls : ℕ) * (1 / ((2 ^ 256 : Nat) : ℝ≥0∞))) ≤
+      ((3 : ℕ) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
+  have hsmall : ((q + verifyHashCalls : ℕ) : ℝ≥0∞) * (1 / ((2 ^ 256 : Nat) : ℝ≥0∞)) ≤ 1 := by
+    rw [← div_eq_mul_one_div]
+    refine ENNReal.div_le_of_le_mul ?_
+    rw [one_mul]
+    exact_mod_cast (show q + verifyHashCalls ≤ 2 ^ 256 by
+      have : verifyHashCalls = 250 := by decide
+      omega)
+  calc _ ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞) * 3 := by
+        gcongr
+        calc (2 : ℝ≥0∞) + _ ≤ 2 + 1 := add_le_add le_rfl hsmall
+          _ = 3 := by norm_num
+    _ = _ := by rw [mul_comm, ← mul_div_assoc, mul_one]; norm_num
 
-theorem romAdversaryConstant_eq : 2 * romAdversaryConstant = ownModelSlack + 2 * (2 ^ 31 + 1) := by
-  rw [ownModelSlack_eq]; rfl
+/-- The extra term at weight `3 · 2^-256`, as lane 2's weight `3 · 2^-112` over `2^144`. -/
+theorem extraWeight_eq (A : ℝ≥0∞) :
+    ((3 : ℕ) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) * A =
+      ((3 : ℕ) : ℝ≥0∞) / ((2 ^ 112 : Nat) : ℝ≥0∞) * A / ((2 ^ 144 : Nat) : ℝ≥0∞) := by
+  rw [div_eq_mul_inv, div_eq_mul_inv, div_eq_mul_inv, show (2 ^ 256 : Nat) = 2 ^ 112 * 2 ^ 144 by norm_num,
+    Nat.cast_mul, ENNReal.mul_inv (Or.inr (by simp)) (Or.inr (by simp))]
+  ring
 
-/-- The one-hash game's whole budget at own count `q` and a request per leaf index. -/
-def realGameCalls (q : Nat) : Nat :=
-  keygenQueries + (q + LeanXmss.lifetime * realSignCalls) + realVerifyCalls
+/-- The constant of the bound at the adversary's own count, in units `2^-143`: half the model's
+(the verification's calls in each lane and lane 1's forgery probes), rounded up with the guesses of
+the verification's queries. -/
+def romAdversarySlack : Nat := 287
 
-theorem realGameCalls_le (q : Nat) (hq : q < 2 ^ 143) : realGameCalls q ≤ 2 ^ 143 + 2 ^ 112 := by
-  have h : keygenQueries + LeanXmss.lifetime * realSignCalls + realVerifyCalls < 2 ^ 112 := by
-    norm_num [keygenQueries, realSignCalls, nodeQueries, realVerifyCalls, LeanXmss.lifetime,
-      LeanXmss.logLifetime]
-  simp only [realGameCalls]
-  omega
-
-theorem final_arithmetic (q Q : Nat) (hq : q < 2 ^ 143) (hQ : Q ≤ 2 ^ 143 + 2 ^ 112) :
-    ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) +
-      ((Q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
-        ((q : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) ≤
-      ((q + romAdversaryConstant : Nat) : ℝ≥0∞) / ((2 ^ 143 : Nat) : ℝ≥0∞) := by
-  have hhalf : ((2 * (q + romAdversaryConstant) : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) =
-      ((q + romAdversaryConstant : Nat) : ℝ≥0∞) / ((2 ^ 143 : Nat) : ℝ≥0∞) := by
-    rw [show (2 ^ 144 : Nat) = 2 * 2 ^ 143 by norm_num, Nat.cast_mul, Nat.cast_mul]
+theorem final_arithmetic (q : Nat) (A : ℝ≥0∞) (F : ℝ≥0∞)
+    (hlanes : F + ((3 : ℕ) : ℝ≥0∞) / ((2 ^ 112 : Nat) : ℝ≥0∞) * A / ((2 ^ 144 : Nat) : ℝ≥0∞) ≤
+      ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞)) :
+    F + ((3 : ℕ) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) * (A + verifyHashCalls) ≤
+      ((q : ℝ≥0∞) + romAdversarySlack) / ((2 ^ 143 : Nat) : ℝ≥0∞) := by
+  have hV : ((3 : ℕ) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) * (verifyHashCalls : ℝ≥0∞) ≤
+      1 / ((2 ^ 144 : Nat) : ℝ≥0∞) := by
+    have h1 : ((2 ^ 112 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) = 1 / ((2 ^ 144 : Nat) : ℝ≥0∞) := by
+      rw [show (2 ^ 256 : Nat) = 2 ^ 112 * 2 ^ 144 by norm_num, Nat.cast_mul,
+        ← ENNReal.mul_div_mul_left (1 : ℝ≥0∞) ((2 ^ 144 : Nat) : ℝ≥0∞)
+          (show ((2 ^ 112 : Nat) : ℝ≥0∞) ≠ 0 by simp) (by simp), mul_one]
+    rw [← h1, mul_comm, ← mul_div_assoc, ← Nat.cast_mul]
+    exact ENNReal.div_le_div_right (by exact_mod_cast (show verifyHashCalls * 3 ≤ 2 ^ 112 by decide)) _
+  have hhalf : ((2 * q + ownModelSlack + 1 + 1 : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) =
+      ((q + romAdversarySlack : Nat) : ℝ≥0∞) / ((2 ^ 143 : Nat) : ℝ≥0∞) := by
+    rw [show 2 * q + ownModelSlack + 1 + 1 = 2 * (q + romAdversarySlack) by
+        rw [ownModelSlack_eq]; simp only [romAdversarySlack]; omega,
+      show (2 ^ 144 : Nat) = 2 * 2 ^ 143 by norm_num, Nat.cast_mul, Nat.cast_mul]
     exact ENNReal.mul_div_mul_left _ _ (by norm_num) (by norm_num)
-  calc
+  calc _ = (F + ((3 : ℕ) : ℝ≥0∞) / ((2 ^ 112 : Nat) : ℝ≥0∞) * A / ((2 ^ 144 : Nat) : ℝ≥0∞)) +
+        ((3 : ℕ) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) * (verifyHashCalls : ℝ≥0∞) := by
+        rw [mul_add, ← extraWeight_eq, add_assoc]
     _ ≤ ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) +
-        ((2 ^ 31 + 1 : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) +
-          ((2 ^ 31 + 1 : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) :=
-      add_le_add (add_le_add le_rfl (guesses_le (by omega))) (guesses_le (by omega))
-    _ = ((2 * q + ownModelSlack + (2 ^ 31 + 1) + (2 ^ 31 + 1) : Nat) : ℝ≥0∞) /
-        ((2 ^ 144 : Nat) : ℝ≥0∞) := by
-      rw [← ENNReal.add_div, ← ENNReal.add_div]
-      norm_cast
-    _ = ((2 * (q + romAdversaryConstant) : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) := by
-      rw [show 2 * q + ownModelSlack + (2 ^ 31 + 1) + (2 ^ 31 + 1) = 2 * (q + romAdversaryConstant) by
-        have := romAdversaryConstant_eq
-        omega]
-    _ = _ := hhalf
+        1 / ((2 ^ 144 : Nat) : ℝ≥0∞) := add_le_add hlanes hV
+    _ ≤ ((2 * q + ownModelSlack + 1 + 1 : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) := by
+        rw [← ENNReal.add_div]
+        exact ENNReal.div_le_div (by exact_mod_cast (show 2 * q + ownModelSlack + 1 ≤ 2 * q + ownModelSlack + 1 + 1 by omega)) le_rfl
+    _ = _ := by rw [hhalf]; push_cast; rfl
 
 /-- The adversary of the ROM game with both hashes. -/
 abbrev Adversary2 := LeanXmss.PublicKeyFields → OracleComp (Common.TwoHash.World HashSig.HashOutput
   LeanXmss.ShakeOutput + LeanXmss.SigningOracleSpecFields) LeanXmss.ForgeryFields
 
 theorem leanXmss_security_lt (q : Nat) (hq : q < 2 ^ 143) (main : Adversary2)
-    (hadv : ∀ pk, IsQueryBoundP (main pk) OwnQuery2 q)
-    (hsign : ∀ pk, IsQueryBoundP (main pk) Request2 LeanXmss.lifetime) :
+    (hadv : ∀ pk, IsQueryBoundP (main pk) OwnQuery2 q) :
     Pr{let r ← Common.TwoHash.romExperiment LeanXmss.cut
         LeanXmss.RandomPermutationModel.schemeWithHash main}[r.1 = true] ≤
-      ((q + romAdversaryConstant : Nat) : ℝ≥0∞) / ((2 ^ 143 : Nat) : ℝ≥0∞) := by
-  have hQ := realGameCalls_le q hq
-  set Q := realGameCalls q
+      ((q : ℝ≥0∞) + romAdversarySlack) / ((2 ^ 143 : Nat) : ℝ≥0∞) := by
   have hown := adv1_own main q hadv
-  have hbound : SeededBudget (ShakeBridge.adv1 main) Q :=
-    seededBudget (ShakeBridge.adv1 main) q LeanXmss.lifetime hown
-      (adv1_requests main LeanXmss.lifetime hsign)
-  have hshake : ∀ pk, IsQueryBoundP (main pk) (ShakeBridge.OnW ShakeBridge.AdvShake) q :=
-    fun pk => (hadv pk).of_imp fun t ht => by
-      rcases t with (_ | _ | _) | _ <;> simp_all [ShakeBridge.OnW, ShakeBridge.AdvShake]
+  set A := ∑' keyResult, Pr{let x ← (simulateQ romImpl Concrete.scheme.keygen).run ∅}[x = keyResult] *
+    extraTerm (hashBad ExtraShape) (modelAdversary (ShakeBridge.adv1 main)) keyResult
+  have hw : ((3 : ℕ) : ℝ≥0∞) / ((2 ^ 112 : Nat) : ℝ≥0∞) ≤ 1 :=
+    ENNReal.div_le_of_le_mul (by rw [one_mul]; exact_mod_cast (show 3 ≤ 2 ^ 112 by norm_num))
   have hlanes := concreteScheme_security q (modelAdversary (ShakeBridge.adv1 main))
-    (modelAdversary_own (ShakeBridge.adv1 main) q hown) hq
-  have hguess : (q : ℝ≥0∞) * ((2 ^ 256 : ℕ) : ℝ≥0∞)⁻¹ =
-      ((q : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := (div_eq_mul_inv _ _).symm
-  calc _ ≤ _ := ShakeBridge.real_le_game1 main q hshake
-    _ ≤ Pr{let x ← cleanGame (ShakeBridge.adv1 main)}[x = true] +
-        ((Q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
-          ((q : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
-      rw [← hguess]
-      exact add_le_add (game1_le_clean (ShakeBridge.adv1 main) Q (by omega) hbound) le_rfl
+    (modelAdversary_own (ShakeBridge.adv1 main) q hown) hq (hashBad ExtraShape) offTweakable_extraShape _ hw
+  simp only [mul_left_comm _ (((3 : ℕ) : ℝ≥0∞) / ((2 ^ 112 : Nat) : ℝ≥0∞))] at hlanes
+  rw [ENNReal.tsum_mul_left] at hlanes
+  calc _ ≤ _ := real_le_game1 main
+    _ ≤ _ := game1_le_clean (ShakeBridge.adv1 main) q hown
     _ ≤ Pr{let x ← refGame (ShakeBridge.adv1 main)}[x = true] +
-        ((Q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
-          ((q : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
-      add_le_add (add_le_add (cleanGame_le_ref _) le_rfl) le_rfl
-    _ = forgeAdvantage Concrete.scheme (modelAdversary (ShakeBridge.adv1 main)) +
-        ((Q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
-          ((q : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by rw [refGame_eq]
-    _ ≤ ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) +
-        ((Q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
-          ((q : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
-      add_le_add (add_le_add hlanes le_rfl) le_rfl
-    _ ≤ _ := final_arithmetic q Q hq hQ
-
-/-- The published slack, `2^32 - 1`: room above the proof's `2^31 + 287`, so that the slack plus the
-sponge's one unit in the random-permutation model is `2^32` (`LeanXmss.RandomPermutationModel.securitySlack`). -/
-def romAdversarySlack : Nat := 2 ^ 32 - 1
+        ((3 : ℕ) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) * (A + verifyHashCalls) :=
+      add_le_add (cleanGame_le_ref _) (mul_le_mul' (guessWeight_le q hq) (cleanExtraQueries_le _))
+    _ ≤ _ := by
+        rw [refGame_eq]
+        exact final_arithmetic q A _ hlanes
 
 /-- **leanXMSS at the adversary's own hash calls**, of either hash, for every own count `q`. -/
 theorem leanXmss_security (q : Nat) (main : Adversary2)
-    (hadv : ∀ pk, IsQueryBoundP (main pk) OwnQuery2 q)
-    (hsign : ∀ pk, IsQueryBoundP (main pk) Request2 LeanXmss.lifetime) :
+    (hadv : ∀ pk, IsQueryBoundP (main pk) OwnQuery2 q) :
     Pr{let r ← Common.TwoHash.romExperiment LeanXmss.cut
         LeanXmss.RandomPermutationModel.schemeWithHash main}[r.1 = true] ≤
       ((q : ℝ≥0∞) + romAdversarySlack) / ((2 ^ 143 : Nat) : ℝ≥0∞) := by
   by_cases hq : q < 2 ^ 143
-  · refine (leanXmss_security_lt q hq main hadv hsign).trans (ENNReal.div_le_div ?_ le_rfl)
-    rw [Nat.cast_add]
-    exact add_le_add le_rfl (by simp only [romAdversaryConstant, romAdversarySlack]; norm_num)
+  · exact leanXmss_security_lt q hq main hadv
   · calc
       _ ≤ 1 := prEvent_le_one _
       _ = ((2 ^ 143 : Nat) : ℝ≥0∞) / ((2 ^ 143 : Nat) : ℝ≥0∞) :=
@@ -4648,12 +4894,10 @@ open Common.TwoHash
 `Common.TwoHash.RomBoundAdv`.** -/
 theorem romBoundAdv : RomBoundAdv LeanXmss.cut LeanXmss.RandomPermutationModel.schemeWithHash 143
     Bridge.romAdversarySlack LeanXmss.lifetime := by
-  intro q main hq hr
+  intro q main hq _
   exact Bridge.leanXmss_security q main
     (fun pk ↦ isQueryBoundP_of_costAtMost _ Common.TwoHash.advHashCalls
       (by rintro ((_ | _ | _) | _) <;> rfl) (hq pk))
-    (fun pk ↦ isQueryBoundP_of_costAtMost _ Common.TwoHash.requestCalls
-      (by rintro (_ | _) <;> rfl) (hr pk))
 
 /-- A computation of the two hashes, answered by the random oracles, flips no coin. -/
 theorem noCoins_hashW {α : Type} (X : OracleComp LeanXmss.TwoHash α) :
@@ -4700,7 +4944,7 @@ def xofReading : XofReading LeanXmss.ShakeOutput LeanXmss.ShakeRead 136 10 (18 *
 
 /-- **leanXMSS in the random-permutation model, in VCVio**: an adversary that itself makes at most
 `q` calls of `π` and `π⁻¹` and at most `lifetime` signing requests forges with probability at most
-`(q + 2^32) / 2^143`. The scheme is the two-hash scheme over `π` through the codecs, whose key
+`(q + 288) / 2^143`. The scheme is the two-hash scheme over `π` through the codecs, whose key
 generation, signer and verifier make at most `Common.XmssCost.keygenCost`, `signCost` and
 `verifyCost` permutation calls. -/
 theorem leanXmss_rpm_security_vcv :

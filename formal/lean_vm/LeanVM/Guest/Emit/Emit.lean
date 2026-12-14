@@ -150,7 +150,7 @@ theorem kOuts_eq (out n : ℕ) : kOuts out n = keccakOuts out n := by
 
 /-- Equality of immediates. -/
 def Imm.beq : Imm → Imm → Bool
-  | .lit a b, .lit c d => Nat.beq a c && Nat.beq b d
+  | .lit a b c, .lit d e f => Nat.beq a d && Nat.beq b e && Nat.beq c f
   | .gp a, .gp b => Nat.beq a b
   | .pc a, .pc b => Nat.beq a b
   | .entry f, .entry g => f == g
@@ -183,7 +183,7 @@ noncomputable def availLoad (sc : Scope) (d p off : ℕ) : Bool :=
 
 /-- A dominating `SET` put the word of limbs `(k0, 0)` in the named cell `c`. -/
 noncomputable def holds (sc : Scope) (c k0 : ℕ) : Bool :=
-  has c && (availSet sc c (.lit k0 0) || (Nat.beq k0 1 && availSet sc c (.gp 0)))
+  has c && (availSet sc c (.lit k0 0 0) || (Nat.beq k0 1 && availSet sc c (.gp 0)))
 
 /-- The bits `k0` (one limb) are `g^e`. -/
 noncomputable def gpOk (X : Ctx) (k0 e : ℕ) : Bool :=
@@ -196,7 +196,7 @@ noncomputable def gpOk (X : Ctx) (k0 e : ℕ) : Bool :=
 noncomputable def holdsGp (X : Ctx) (sc : Scope) (c e : ℕ) : Bool :=
   match getF sc.avail c with
   | some (.set o (.gp e')) => Nat.beq o c && Nat.beq e e'
-  | some (.set o (.lit k0 k1)) => Nat.beq o c && Nat.beq k1 0 && gpOk X k0 e
+  | some (.set o (.lit k0 k1 k2)) => Nat.beq o c && Nat.beq k1 0 && Nat.beq k2 0 && gpOk X k0 e
   | _ => false
 
 /-- A dominating range check of `xc` below `n`, on the witness cells `w = [t1, y, t2, k, e]`:
@@ -238,8 +238,8 @@ noncomputable def selMem (X : Ctx) (sc : Scope) (pc xc n : ℕ) : Bool :=
 noncomputable def gpOf (X : Ctx) (sc : Scope) (c : ℕ) : Option ℕ :=
   match getF sc.avail c with
   | some (.set o (.gp e)) => bif Nat.beq o c then some e else none
-  | some (.set o (.lit k0 k1)) =>
-      bif Nat.beq o c && Nat.beq k1 0 then (bif Nat.beq k0 1 then some 0 else X.pows.find k0) else none
+  | some (.set o (.lit k0 k1 k2)) =>
+      bif Nat.beq o c && Nat.beq k1 0 && Nat.beq k2 0 then (bif Nat.beq k0 1 then some 0 else X.pows.find k0) else none
   | _ => none
 
 /-- File the bound `n` on cell `c` (`Scope.bnd`). -/
@@ -278,7 +278,7 @@ noncomputable def selBase (X : Ctx) (sc : Scope) (xc n : ℕ) (w : List ℕ) : B
 /-- `1 + g^k` in cell `q`, by a dominating `SET`: `k` (`onePlusPow`). -/
 noncomputable def onePowOf (sc : Scope) (q : ℕ) : Option ℕ :=
   match getF sc.avail q with
-  | some (.set o (.lit k0 k1)) => bif Nat.beq o q && Nat.beq k1 0 then onePlusPow k0 else none
+  | some (.set o (.lit k0 k1 k2)) => bif Nat.beq o q && Nat.beq k1 0 && Nat.beq k2 0 then onePlusPow k0 else none
   | _ => none
 
 /-- `b·(1 + g^k)` in cell `u`, by a dominating `MUL` of a boolean cell `b` (a dominating `MUL b b b`)
@@ -543,9 +543,9 @@ noncomputable def setAvail (c : ℕ) (i : EInstr) (st : St) : St :=
 less is sound: a test that needs an instruction filed fails without it. -/
 noncomputable def fileUnless (u : Bool) (c : ℕ) (i : EInstr) (st : St) : St := bif u then st else setAvail c i st
 
-/-- `SET c (k0, k1)`, filed unless `u`. -/
-noncomputable def setConst (u : Bool) (c k0 k1 : ℕ) (st : St) : St :=
-  fileUnless u c (.set c (.lit k0 k1)) (put (.set c (.lit k0 k1)) st)
+/-- `SET c (k0, k1, k2)`, filed unless `u`. -/
+noncomputable def setConst (u : Bool) (c k0 k1 k2 : ℕ) (st : St) : St :=
+  fileUnless u c (.set c (.lit k0 k1 k2)) (put (.set c (.lit k0 k1 k2)) st)
 
 /-- `MUL src k p`, a frame address `p = base·g^e` materialized (`Plumb.fa`): `src` its base and `k`
 holding `g^e`, or `src` a written address `base·g^e'` below it and `k` holding `g^(e - e')`;
@@ -565,7 +565,7 @@ noncomputable def emitFa (X : Ctx) (src k p : ℕ) (st : St) : St :=
 /-- One piece of plumbing. -/
 noncomputable def plumb1 (X : Ctx) (p : Plumb) (st : St) : St :=
   match p with
-  | .const c k0 k1 => setConst false c k0 k1 st
+  | .const c k0 k1 k2 => setConst false c k0 k1 k2 st
   | .gp c e => setAvail c (.set c (.gp e)) (put (.set c (.gp e)) st)
   | .selfFp q o =>
       match put (.deref q 0 o .cell) (put (.deref q 0 0 .fp) (freshW q st)) with
@@ -646,8 +646,8 @@ noncomputable def plumbsS (X : Ctx) (ps : List Plumb) (st : St) : St :=
 /-- **An atom**, at its site `s` (its plumbing already emitted). -/
 noncomputable def emitAtom (X : Ctx) (loc : Trie ℕ) (s : Site) : Core.Atom → St → St
   | .const d x, st =>
-      bif Nat.beq s.form 1 then need (availSet st.sc (cellOf loc d) (.lit (limbNat x 0) (limbNat x 1))) 10 st
-      else setConst (Nat.beq s.form 4) (cellOf loc d) (limbNat x 0) (limbNat x 1) st
+      bif Nat.beq s.form 1 then need (availSet st.sc (cellOf loc d) (.lit (limbNat x 0) (limbNat x 1) (limbNat x 2))) 10 st
+      else setConst (Nat.beq s.form 4) (cellOf loc d) (limbNat x 0) (limbNat x 1) (limbNat x 2) st
   | .add d a b, st =>
       bif Nat.beq s.form 1 then need (availXor st.sc (cellOf loc d) (cellOf loc a) (cellOf loc b)) 11 st
       else putArith (Nat.beq s.form 4) (cellOf loc d) (.xor (cellOf loc a) (cellOf loc b) (cellOf loc d)) st
@@ -670,10 +670,10 @@ noncomputable def emitAtom (X : Ctx) (loc : Trie ℕ) (s : Site) : Core.Atom →
   | .assertEq a b, st =>
       put (.mul (cellOf loc a) (cell0 s) (cellOf loc b)) (need (holds st.sc (cell0 s) 1) 14 st)
   | .assertNe x i p, st =>
-      setAvail (cellOf loc p) (.set (cellOf loc p) (.lit 1 0))
+      setAvail (cellOf loc p) (.set (cellOf loc p) (.lit 1 0 0))
         (bif Nat.beq s.form 1 then
-          put (.mul (cellOf loc x) (cellOf loc i) (cellOf loc p)) (put (.set (cellOf loc p) (.lit 1 0)) st)
-        else push (.set (cellOf loc p) (.lit 1 0)) (put (.mul (cellOf loc x) (cellOf loc i) (cellOf loc p)) st))
+          put (.mul (cellOf loc x) (cellOf loc i) (cellOf loc p)) (put (.set (cellOf loc p) (.lit 1 0 0)) st)
+        else push (.set (cellOf loc p) (.lit 1 0 0)) (put (.mul (cellOf loc x) (cellOf loc i) (cellOf loc p)) st))
   | .rangeCheck x y t1 t2 k, st =>
       fileRange X (cellOf loc x) (cellOf loc k)
         (setAvail (cellOf loc t2) (.mul (cellOf loc y) (cellOf loc x) (cellOf loc k))

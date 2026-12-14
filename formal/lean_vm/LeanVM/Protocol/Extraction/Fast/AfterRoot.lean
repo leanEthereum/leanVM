@@ -69,9 +69,7 @@ theorem runDefault_bind {α β : Type} (p : VerifierProgram α) (f : α → Veri
   | commit h w r k ih =>
     simp only [runDefault, VerifierProgram.bind, Compile.run]
     split
-    · split
-      · exact ih _
-      · rfl
+    · exact ih _
     · rfl
   | query i ps k ih =>
     simp only [runDefault, VerifierProgram.bind, Compile.run]
@@ -145,34 +143,30 @@ theorem runPure_readScalars_bind {β : Type} (n : ℕ) (f : List E → VerifierP
         r.2 := by
   rw [runPure_bind, runPure_readScalars]
 
-/-- Read a root (`VerifierProgram.readCommitment height width row`): two scalars, absorbed and
-recorded; the root is kept with its shape. -/
+/-- Read a root (`VerifierProgram.readCommitment height width row`): its 32 bytes, its two halves
+absorbed and recorded; the root is kept with its shape. -/
 @[expose] def commitPure (height width row : ℕ) (s : VerifierProgramState) : Option (Unit ×
     VerifierProgramState) :=
-  match takeScalar s.proof, s.sponge.ground with
-  | some (x0, rest0), none =>
-    match takeScalar rest0 with
-    | some (x1, rest) =>
-      some ((), { s with
-        sponge := absorbPure (absorbPure s.sponge x0 dsObserve) x1 dsObserve
-        proof := rest
-        roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)]
-        read := { s.read with scalars := s.read.scalars ++ [x0, x1] } })
-    | none => none
+  match takeDigest s.proof, s.sponge.ground with
+  | some (root, rest), none =>
+    some ((), { s with
+      sponge := absorbPure (absorbPure s.sponge (digestHalves root).1 dsObserve)
+        (digestHalves root).2 dsObserve
+      proof := rest
+      roots := s.roots ++ [(root, height, width, row)]
+      read := { s.read with
+        scalars := s.read.scalars ++ [(digestHalves root).1, (digestHalves root).2] } })
   | _, _ => none
 
 theorem runPure_readCommitment (height width row : ℕ) (s : VerifierProgramState) :
     runPure (VerifierProgram.readCommitment height width row) s = commitPure height width row s := by
   simp only [runPure, VerifierProgram.readCommitment, Compile.run, commitPure]
-  rcases takeScalar s.proof with _ | ⟨x0, rest0⟩ <;> rcases s.sponge.ground with _ | g
+  rcases takeDigest s.proof with _ | ⟨root, rest⟩ <;> rcases s.sponge.ground with _ | g
   · rfl
   · rfl
-  · dsimp only
-    rcases takeScalar rest0 with _ | ⟨x1, rest⟩
-    · rfl
-    · simp only [Compile.absorb, Compile.duplex, absorbPure]
-      simp only [Id.run, bind, pure]
-      split_ifs <;> simp_all
+  · simp only [Compile.absorb, Compile.duplex, absorbPure]
+    simp only [Id.run, bind, pure]
+    split_ifs <;> simp_all
   · rfl
 
 /-! ## Steps 1 and 2 -/
@@ -303,7 +297,7 @@ theorem buildLayoutLite_eq (bytecode : List K) (logMemory : ℕ) (tableRows : Li
 @[expose] def readSizesLite (bytecode : List K) (s : VerifierProgramState) :
     Option ((LayoutLite × ℕ) × VerifierProgramState) :=
   (readPure (2 + tables.length) s).bind fun r ↦
-    if (r.1.all fun value ↦ value.limb 1 = 0) then
+    if (r.1.all fun value ↦ value.limb 1 = 0 ∧ value.limb 2 = 0) then
       let logMemory := kToNat ((r.1.headD 0).limb 0)
       let tableRows := ((r.1.drop 1).take tables.length).map fun value ↦ kToNat (value.limb 0)
       let logInverseRate := kToNat ((r.1.getLastD 0).limb 0)

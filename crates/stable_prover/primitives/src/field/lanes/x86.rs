@@ -1,8 +1,8 @@
-//! The lanes in vector registers, with VPCLMULQDQ: four elements to a ZMM register with AVX-512, two to a YMM
-//! register with AVX2. An element keeps its memory layout, `[c0, c1]` in one 128-bit lane, so loads and stores are
-//! plain moves, and every product and reduction stays inside its 128-bit lane: only the mixed product's spread of
-//! the `K` operand and [`Wide8`]'s interleave cross lanes. A product is Karatsuba (three carry-less multiplications,
-//! the scarce unit on Zen 5) and a reduction shifts, XORs and one byte lookup.
+//! The lanes in vector registers, with VPCLMULQDQ: eight words to a ZMM register with AVX-512, four to a YMM register
+//! with AVX2. Eight `E` elements are three planes of words, one per coefficient, so a product multiplies the even and
+//! the odd words of each register's 128-bit lanes in place, and no product or reduction crosses a lane: only
+//! [`Wide8`]'s interleave does. A product is Karatsuba (six carry-less multiplications, the scarce unit on Zen 5) and
+//! a reduction shifts, XORs and one byte lookup.
 //!
 //! The kernels are written once over the register type `V` and the moves in `v`, each an AVX-512 or an AVX2
 //! instruction.
@@ -12,7 +12,7 @@ use core::mem::transmute;
 
 use super::Linear16;
 use crate::field::gf2_64::reduce;
-use crate::field::{F64, F128};
+use crate::field::{F64, F192};
 use v::V;
 
 #[cfg(not(target_feature = "gfni"))]
@@ -20,23 +20,22 @@ pub use super::portable::{ByteMap, map_bytes, transpose_bits};
 
 /// 128-bit lanes in a register.
 const W: usize = size_of::<V>() / 16;
-/// Registers in eight `E` elements, or eight 128-bit products.
-const R: usize = 8 / W;
-/// Registers in eight `K` elements.
-const Q: usize = R / 2;
+/// Registers in eight words.
+const Q: usize = 4 / W;
 
 /// Eight `K` elements, in memory order.
 #[derive(Clone, Copy, Debug)]
 pub struct F64x8([V; Q]);
 
-/// Eight `E` elements, in memory order: lane `j` of register `r` is element `W * r + j`.
+/// Eight `E` elements, a plane per coefficient: plane `k` holds coefficient `k` of the eight, as [`F64x8`] holds
+/// eight words.
 #[derive(Clone, Copy, Debug)]
-pub struct F128x8([V; R]);
+pub struct F192x8([[V; Q]; 3]);
 
-/// Eight unreduced `E` sums: register `r` holds the 128-bit coefficients of `y^0` and of `y^1` of the elements
-/// [`F128x8`]'s register `r` holds, lane by lane.
+/// Eight unreduced `E` sums: per coefficient and register of [`F192x8`]'s planes, the 128-bit coefficients of the even
+/// and of the odd elements, one to a 128-bit lane.
 #[derive(Clone, Copy, Debug)]
-pub struct Acc8([[V; 2]; R]);
+pub struct Acc8([[[V; 2]; Q]; 3]);
 
 /// Eight sums of 128-bit carry-less products: register pair `q` holds those of the even and of the odd lanes of the
 /// words register `q` of [`F64x8`] holds, interleaved only when read.
@@ -91,73 +90,84 @@ impl F64x8 {
     }
 }
 
-impl F128x8 {
-    pub const ZERO: Self = Self([v::ZERO; R]);
+impl F192x8 {
+    pub const ZERO: Self = Self([[v::ZERO; Q]; 3]);
 
     #[inline(always)]
-    pub fn splat(e: F128) -> Self {
-        Self([v::splat(e.c0, e.c1); R])
+    pub fn splat(e: F192) -> Self {
+        Self(e.to_limbs().map(|c| [v::splat(c, c); Q]))
     }
 
     #[inline(always)]
-    pub fn from_array(e: &[F128; 8]) -> Self {
-        // SAFETY: both sides are plain bits of one size.
-        Self(unsafe { transmute::<[F128; 8], [V; R]>(*e) })
+    pub fn from_array(e: &[F192; 8]) -> Self {
+        Self(core::array::from_fn(|k| regs(e.map(|e| e.to_limbs()[k]))))
     }
 
     #[inline(always)]
-    pub fn to_array(self) -> [F128; 8] {
-        // SAFETY: both sides are plain bits of one size.
-        unsafe { transmute::<[V; R], [F128; 8]>(self.0) }
+    pub fn to_array(self) -> [F192; 8] {
+        let [c0, c1, c2] = self.0.map(words);
+        core::array::from_fn(|i| F192::new(c0[i], c1[i], c2[i]))
     }
 
     #[inline(always)]
     pub(super) fn xor(self, rhs: Self) -> Self {
-        Self(core::array::from_fn(|r| v::xor(self.0[r], rhs.0[r])))
+        Self(core::array::from_fn(|k| {
+            core::array::from_fn(|q| v::xor(self.0[k][q], rhs.0[k][q]))
+        }))
     }
 
-    /// The eight products, unreduced: three carry-less multiplications per register.
+    /// The eight products, unreduced: six carry-less multiplications per register of the even elements and six of the
+    /// odd ones.
     #[inline(always)]
     pub fn mul_unreduced(self, rhs: Self) -> Acc8 {
-        Acc8(core::array::from_fn(|r| karatsuba(self.0[r], rhs.0[r])))
+        let mut out = [[[v::ZERO; 2]; Q]; 3];
+        for q in 0..Q {
+            let (a, b) = (self.0.map(|plane| plane[q]), rhs.0.map(|plane| plane[q]));
+            let (even, odd) = (karatsuba::<0x00>(a, b), karatsuba::<0x11>(a, b));
+            for k in 0..3 {
+                out[k][q] = [even[k], odd[k]];
+            }
+        }
+        Acc8(out)
     }
 
-    /// The eight mixed products `self[i] * k[i]`, unreduced: two carry-less multiplications per register, each
-    /// coefficient against `k[i]`, spread over both qwords of element `i`'s lane.
+    /// The eight mixed products `self[i] * k[i]`, unreduced: each plane against `k`, word by word.
     #[inline(always)]
     pub fn mul_base_unreduced(self, k: F64x8) -> Acc8 {
-        let k = v::spread(k.0);
-        Acc8(core::array::from_fn(|r| {
-            [v::clmul::<0x00>(self.0[r], k[r]), v::clmul::<0x11>(self.0[r], k[r])]
+        Acc8(self.0.map(|plane| {
+            core::array::from_fn(|q| [v::clmul::<0x00>(plane[q], k.0[q]), v::clmul::<0x11>(plane[q], k.0[q])])
         }))
     }
 }
 
 impl Acc8 {
-    pub const ZERO: Self = Self([[v::ZERO; 2]; R]);
+    pub const ZERO: Self = Self([[[v::ZERO; 2]; Q]; 3]);
 
     #[inline(always)]
     pub(super) fn xor(self, rhs: Self) -> Self {
-        Self(core::array::from_fn(|r| {
-            [v::xor(self.0[r][0], rhs.0[r][0]), v::xor(self.0[r][1], rhs.0[r][1])]
+        Self(core::array::from_fn(|k| {
+            core::array::from_fn(|q| {
+                let (a, b) = (self.0[k][q], rhs.0[k][q]);
+                [v::xor(a[0], b[0]), v::xor(a[1], b[1])]
+            })
         }))
     }
 
     /// Every lane reduced.
     #[inline(always)]
-    pub fn reduce(self) -> F128x8 {
-        F128x8(self.0.map(reduce_pair))
+    pub fn reduce(self) -> F192x8 {
+        F192x8(self.0.map(|plane| plane.map(reduce_pair)))
     }
 
     /// The sum of the eight lanes, reduced once.
     #[inline(always)]
-    pub fn sum(self) -> F128 {
-        let [d0, d1] = self
-            .0
-            .into_iter()
-            .reduce(|s, x| [v::xor(s[0], x[0]), v::xor(s[1], x[1])])
-            .unwrap();
-        F128::new(reduce(v::lane_sum(d0)), reduce(v::lane_sum(d1)))
+    pub fn sum(self) -> F192 {
+        F192::from_limbs(self.0.map(|plane| {
+            let d = plane
+                .into_iter()
+                .fold(v::ZERO, |s, [even, odd]| v::xor(s, v::xor(even, odd)));
+            reduce(v::lane_sum(d))
+        }))
     }
 }
 
@@ -369,21 +379,26 @@ fn reduce_qwords(lo: V, hi: V) -> V {
     v::xor(v::xor(lo, z), v::xor(v::shl::<3>(z), g_spill))
 }
 
-/// `[d0, d1]` per 128-bit lane, each a coefficient's 128-bit polynomial, reduced to `[c0, c1]`.
+/// Per 128-bit lane, the products of the even words `d0` and of the odd ones `d1`, each a 128-bit polynomial, reduced
+/// to the words in memory order.
 #[inline(always)]
 fn reduce_pair([d0, d1]: [V; 2]) -> V {
     reduce_qwords(v::unpacklo(d0, d1), v::unpackhi(d0, d1))
 }
 
-/// The y-folded Karatsuba product, lane by lane: with `p0 = a0 b0`, `p1 = a1 b1`, `p01 = (a0 + a1)(b0 + b1)` and
-/// `y^2 = x y + 1`, the coefficients are `d0 = p0 + p1` and `d1 = p01 + p0 + p1 + x p1`. Both qwords of `a + swap(a)`
-/// hold `a0 + a1`, so every product reads one qword of each operand's 128-bit lane.
+/// The y-folded Karatsuba product of the words `I` picks in each 128-bit lane, the even or the odd ones: with
+/// `p_k = a_k b_k` and `m_jk = (a_j + a_k)(b_j + b_k)`, the coefficients of `y^1..y^3` are `e1 = m01 + p0 + p1`,
+/// `e2 = m02 + p0 + p1 + p2` and `e3 = m12 + p1 + p2`, and `y^3 = y + 1`, `y^4 = y^2 + y` fold them to
+/// `[p0 + e3, e1 + e3 + p2, e2 + p2]`.
 #[inline(always)]
-fn karatsuba(a: V, b: V) -> [V; 2] {
-    let (p0, p1) = (v::clmul::<0x00>(a, b), v::clmul::<0x11>(a, b));
-    let p01 = v::clmul::<0x00>(v::xor(a, v::swap(a)), v::xor(b, v::swap(b)));
-    let d0 = v::xor(p0, p1);
-    [d0, v::xor(v::xor(p01, d0), v::times_x(p1))]
+fn karatsuba<const I: i32>([a0, a1, a2]: [V; 3], [b0, b1, b2]: [V; 3]) -> [V; 3] {
+    let x = v::xor;
+    let (p0, p1, p2) = (v::clmul::<I>(a0, b0), v::clmul::<I>(a1, b1), v::clmul::<I>(a2, b2));
+    let p12 = x(p1, p2);
+    let e1 = x(v::clmul::<I>(x(a0, a1), x(b0, b1)), x(p0, p1));
+    let e2 = x(v::clmul::<I>(x(a0, a2), x(b0, b2)), x(p0, p12));
+    let e3 = x(v::clmul::<I>(x(a1, a2), x(b1, b2)), p12);
+    [x(p0, e3), x(x(e1, e3), p2), x(e2, p2)]
 }
 
 /// The register moves, each one AVX-512 instruction on a ZMM register or the AVX2 one on a YMM register.
@@ -468,27 +483,6 @@ mod v {
         width!(_mm512_clmulepi64_epi128::<I>(a, b), _mm256_clmulepi64_epi128::<I>(a, b))
     }
 
-    /// The qwords of each 128-bit lane swapped.
-    #[inline(always)]
-    pub fn swap(a: V) -> V {
-        width!(_mm512_shuffle_epi32::<0x4E>(a), _mm256_shuffle_epi32::<0x4E>(a))
-    }
-
-    /// `x * p` for each 128-bit lane `p` of degree at most 126: a one-bit shift across the qwords.
-    #[inline(always)]
-    pub fn times_x(p: V) -> V {
-        width!(
-            _mm512_or_si512(
-                _mm512_slli_epi64::<1>(p),
-                _mm512_bslli_epi128::<8>(_mm512_srli_epi64::<63>(p))
-            ),
-            _mm256_or_si256(
-                _mm256_slli_epi64::<1>(p),
-                _mm256_bslli_epi128::<8>(_mm256_srli_epi64::<63>(p))
-            ),
-        )
-    }
-
     /// Each byte `b < 16` replaced by `table[b]`.
     #[inline(always)]
     pub fn lookup(table: [u8; 16], b: V) -> V {
@@ -562,24 +556,6 @@ mod v {
         );
         // SAFETY: the transmute is of 16 plain bytes.
         unsafe { core::mem::transmute(x) }
-    }
-
-    /// Eight `K` elements spread one to a 128-bit lane, in both its qwords: lane `j` of register `r` is
-    /// `k[W r + j]`.
-    #[inline(always)]
-    pub fn spread(k: [V; super::Q]) -> [V; super::R] {
-        width!(
-            [
-                _mm512_permutexvar_epi64(_mm512_setr_epi64(0, 0, 1, 1, 2, 2, 3, 3), k[0]),
-                _mm512_permutexvar_epi64(_mm512_setr_epi64(4, 4, 5, 5, 6, 6, 7, 7), k[0]),
-            ],
-            [
-                _mm256_permute4x64_epi64::<0x50>(k[0]),
-                _mm256_permute4x64_epi64::<0xFA>(k[0]),
-                _mm256_permute4x64_epi64::<0x50>(k[1]),
-                _mm256_permute4x64_epi64::<0xFA>(k[1]),
-            ],
-        )
     }
 
     /// Products of the even qwords and of the odd ones, one per 128-bit lane, in memory order over two registers.

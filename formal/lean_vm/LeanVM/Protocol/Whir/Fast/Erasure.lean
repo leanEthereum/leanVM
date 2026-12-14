@@ -11,7 +11,7 @@ public import LeanVM.Protocol.Whir.Fast.Derivative
 public import LeanVM.Protocol.Whir.Fast.LocatorWht
 public import Mathlib.LinearAlgebra.Lagrange
 import LeanVM.ToMathlib.Array
-public import LeanVM.Protocol.Whir.Fast.Subsets
+public import LeanVM.Protocol.Whir.Fast.Window
 
 /-!
 # Erasure decoding
@@ -27,8 +27,9 @@ so it is the inverse transform of those values (`scaledVals`); at an erasure `e`
 `x_p ∈ T` is `L(x_p) = 0`. Over `E`, limb by limb (`erasureInterp`, `interp_erasureInterp`).
 
 Every function takes the tables `ht = hatTable` (the twiddles) and `dc = derivConsts` (the
-derivative), built once by the caller. With them, decoding on subsets (`erasureDecWith ht dc`)
-meets the descent's contract (`decSpec_erasureDecWith`): it is one-error decoding.
+derivative), built once by the caller. With them, decoding on the window
+(`erasureDecWith ht dc`) meets the descent's contract (`decSpec_erasureDecWith`): it is decoding
+by interpolation.
 -/
 
 namespace LeanVM.Protocol.Whir.Fast
@@ -190,7 +191,7 @@ end
 /-! ## Over `E` -/
 
 /-- Limb `l` of lane `k` of the word, on `2^N` columns. -/
-def laneLimb (N : ℕ) (QA : AV) (k : ℕ) (l : Fin 2) : Array K :=
+def laneLimb (N : ℕ) (QA : AV) (k : ℕ) (l : Fin 3) : Array K :=
   Array.ofFn (n := 2 ^ N) fun p ↦ ((QA.getD p #[]).getD k 0).limb l
 
 /-- **Erasure interpolation** of the word's `2^(m+1)` lanes on the columns `T`: their values on
@@ -201,14 +202,16 @@ def erasureInterp (ht : Array (Array K)) (dc : Array K) (n N m : ℕ) (QA : AV)
   let lanes := Array.ofFn (n := 2 ^ (m + 1)) fun k ↦
     let a := limbInterp ht dc N lv.1 lv.2 (laneLimb N QA k 0)
     let b := limbInterp ht dc N lv.1 lv.2 (laneLimb N QA k 1)
-    Array.ofFn (n := 2 ^ N) fun p ↦ E.ofLimbs (a.getD p 0) (b.getD p 0)
+    let c := limbInterp ht dc N lv.1 lv.2 (laneLimb N QA k 2)
+    Array.ofFn (n := 2 ^ N) fun p ↦ E.ofLimbs (a.getD p 0) (b.getD p 0) (c.getD p 0)
   Array.ofFn (n := n) fun x ↦ Array.ofFn (n := 2 ^ (m + 1)) fun k ↦ (lanes.getD k #[]).getD x 0
 
-theorem eval_ofLimbs_poly (f g : K[X]) (x : K) :
-    (f.map (algebraMap K E) + C y * g.map (algebraMap K E)).eval (ofK x) =
-      E.ofLimbs (f.eval x) (g.eval x) := by
-  rw [eval_add, eval_mul, eval_C, show ofK x = algebraMap K E x from rfl, eval_map, eval_map,
-    eval₂_hom, eval₂_hom, ofLimbs_eq, mul_comm]
+theorem eval_ofLimbs_poly (f g h : K[X]) (x : K) :
+    (f.map (algebraMap K E) + C y * g.map (algebraMap K E) + C (y ^ 2) * h.map (algebraMap K E)).eval
+      (ofK x) = E.ofLimbs (f.eval x) (g.eval x) (h.eval x) := by
+  rw [eval_add, eval_add, eval_mul, eval_mul, eval_C, eval_C, show ofK x = algebraMap K E x from rfl,
+    eval_map, eval_map, eval_map, eval₂_hom, eval₂_hom, eval₂_hom, ofLimbs_eq, mul_comm y,
+    mul_comm (y ^ 2)]
   rfl
 
 theorem natDegree_le_of_degree_lt {f : K[X]} {d : ℕ} (h : f.degree < (d + 1 : ℕ)) :
@@ -223,7 +226,7 @@ theorem interp_erasureInterp {κ R : ℕ} (h : κ + R < 64) (d m : ℕ) (QA : AV
     (hd : d + 1 < 2 ^ (κ + R)) :
     Interp (domain κ R h.le) d m QA T
       (erasureInterp hatTable derivConsts (2 ^ (κ + R)) (κ + R) m QA T) := by
-  have hK : ∀ (k : Fin (2 ^ (m + 1))) (l : Fin 2), ∃ f : K[X],
+  have hK : ∀ (k : Fin (2 ^ (m + 1))) (l : Fin 3), ∃ f : K[X],
       f.degree < (T.map (·.val)).length ∧
       (∀ t ∈ T.map (·.val), f.eval (K.ofBits t) = (laneLimb (κ + R) QA k l).getD t 0) ∧
       ∀ p < 2 ^ (κ + R), (limbInterp hatTable derivConsts (κ + R)
@@ -234,41 +237,44 @@ theorem interp_erasureInterp {κ R : ℕ} (h : κ + R < 64) (d m : ℕ) (QA : AV
       (by rw [List.length_map, hlen]; exact hd) _
   choose F hdeg hag hval using hK
   set Pk : Fin (2 ^ (m + 1)) → E[X] := fun k ↦
-    (F k 0).map (algebraMap K E) + C y * (F k 1).map (algebraMap K E)
-  have hlimb : ∀ k : Fin (2 ^ (m + 1)), ∀ x : Fin (2 ^ (κ + R)), ∀ l : Fin 2,
+    (F k 0).map (algebraMap K E) + C y * (F k 1).map (algebraMap K E) +
+      C (y ^ 2) * (F k 2).map (algebraMap K E)
+  have hlimb : ∀ k : Fin (2 ^ (m + 1)), ∀ x : Fin (2 ^ (κ + R)), ∀ l : Fin 3,
       (laneLimb (κ + R) QA k l).getD x 0 = ((QA.getD x #[]).getD k 0).limb l := fun k x l ↦ by
     rw [laneLimb, Array.getD_ofFn _ x.isLt]
   refine ⟨fun v ↦ Pk (bitsEquiv (m + 1) v), fun v ↦ ?_, fun v x hx ↦ ?_, ?_⟩
   · rw [List.length_map, hlen] at hdeg
-    exact natDegree_add_le_of_degree_le
+    exact natDegree_add_le_of_degree_le (natDegree_add_le_of_degree_le
       ((natDegree_map_le).trans (natDegree_le_of_degree_lt (hdeg _ 0)))
       ((natDegree_C_mul_le _ _).trans ((natDegree_map_le).trans
-        (natDegree_le_of_degree_lt (hdeg _ 1))))
+        (natDegree_le_of_degree_lt (hdeg _ 1)))))
+      ((natDegree_C_mul_le _ _).trans ((natDegree_map_le).trans
+        (natDegree_le_of_degree_lt (hdeg _ 2))))
   · have hx' : (x : ℕ) ∈ T.map (·.val) := List.mem_map_of_mem hx
     rw [show domain κ R h.le x = ofK (K.ofBits x) from rfl, eval_ofLimbs_poly, hag _ 0 _ hx',
-      hag _ 1 _ hx', hlimb, hlimb, ofLimbs_limb, qOf, rowsOf, bitsEquiv_val]
+      hag _ 1 _ hx', hag _ 2 _ hx', hlimb, hlimb, hlimb, ofLimbs_limb, qOf, rowsOf, bitsEquiv_val]
   · unfold toAV valsT erasureInterp
     refine congrArg Array.ofFn (funext fun x ↦ congrArg Array.ofFn (funext fun k ↦ ?_))
     dsimp only
     rw [Array.getD_ofFn _ k.isLt, Array.getD_ofFn _ x.isLt, Equiv.apply_symm_apply,
       show domain κ R h.le x = ofK (K.ofBits x) from rfl, eval_ofLimbs_poly, hval _ 0 _ x.isLt,
-      hval _ 1 _ x.isLt]
+      hval _ 1 _ x.isLt, hval _ 2 _ x.isLt]
 
 /-! ## The decoder -/
 
-/-- **Erasure decoding**: decoding on subsets with erasure interpolation, on `n = 2^N` columns,
-with the tables `ht` and `dc`. -/
+/-- **Erasure decoding**: decoding on the window with erasure interpolation, on `n = 2^N`
+columns, with the tables `ht` and `dc`. -/
 def erasureDecWith (ht : Array (Array K)) (dc : Array K) : Decoder := fun n d m QA cols ↦
-  subsetDec (erasureInterp ht dc n n.log2 m QA) d m QA cols
+  windowDec (erasureInterp ht dc n n.log2 m QA) d m QA cols
 
-/-- **Erasure decoding meets the descent's contract**: it is one-error decoding. -/
+/-- **Erasure decoding meets the descent's contract**: it is decoding by interpolation. -/
 theorem decSpec_erasureDecWith {ht : Array (Array K)} {dc : Array K} (hht : ht = hatTable)
     (hdc : dc = derivConsts) : DecSpec (erasureDecWith ht dc) := by
   subst hht hdc
-  intro κ R d m QA cols h _ hcols
+  intro κ R d m QA cols h hd _ hcols
   rw [erasureDecWith, Nat.log2_two_pow]
-  exact subsetDec_eq_newtonDecC h.le _ d m QA hcols fun T hT hl h3 ↦
-    interp_erasureInterp h d m QA hT hl (by omega)
+  exact windowDec_eq_interpDecC h.le _ d m QA hcols fun T hT hl ↦
+    interp_erasureInterp h d m QA hT hl hd
 
 end
 end LeanVM.Protocol.Whir.Fast

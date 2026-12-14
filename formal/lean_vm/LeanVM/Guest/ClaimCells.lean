@@ -17,13 +17,13 @@ import Mathlib.Tactic.IntervalCases
 
 The guest holds a leanXMSS or leanSPHINCS claim as five cells, the `80` bytes its list hashes
 (`LeanXmssClaim.bytes`, `LeanSphincsClaim.bytes`), sixteen bytes a cell, limb `0` the first eight,
-little-endian. The only fixed bytes are cell `4`'s high limb, zero (`Canonical`), so five cells are a
-claim's exactly when that limb is zero.
+little-endian, limb `2` zero. The only fixed bytes are cell `4`'s high limb, zero (`Canonical`, with
+every cell's limb `2`), so five cells are a claim's exactly when those limbs are zero.
 
 * `claimOfBytes`, `cellBytes`: `80` bytes as five cells and back (`cellBytes_claimOfBytes`).
 * `LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`: a claim's cells.
 * `LeanXmssClaim.ofBytes`, `LeanXmssClaim.ofClaim` and leanSPHINCS's: the claim read back from its
-  bytes or its cells (`ofClaim_toClaim`, and `toClaim_ofClaim` for canonical cells).
+  bytes or its cells (`ofClaim_toClaim`).
 -/
 
 namespace LeanVM.Node
@@ -35,13 +35,14 @@ open LeanVM.Parameters LeanVM.Protocol.KeccakHash LeanVM.RpmVcv
 /-- **A claim as the guest holds it**: five cells, the `80` bytes its list hashes. -/
 abbrev Claim : Type := Vector E 5
 
-/-- `80` bytes as five cells, sixteen bytes a cell, limb `0` the first eight, little-endian. -/
+/-- `80` bytes as five cells, sixteen bytes a cell, limb `0` the first eight, little-endian, limb `2`
+zero. -/
 def claimOfBytes (bytes : List UInt8) : Claim :=
   Vector.ofFn fun i ↦ E.ofLimbs (K.ofLane (littleEndianLane bytes (2 * i.val)))
-    (K.ofLane (littleEndianLane bytes (2 * i.val + 1)))
+    (K.ofLane (littleEndianLane bytes (2 * i.val + 1))) 0
 
-/-- A claim's `80` bytes, its cells'. -/
-def cellBytes (c : Claim) : List UInt8 := c.toList.flatMap E.toBytes
+/-- A claim's `80` bytes, its cells' limbs `0` and `1`. -/
+def cellBytes (c : Claim) : List UInt8 := c.toList.flatMap fun x ↦ K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)
 
 /-- A leanXMSS claim's cells. -/
 def LeanXmssClaim.toClaim (c : LeanXmssClaim) : Claim := claimOfBytes c.bytes
@@ -80,8 +81,11 @@ def claimByte (P R M : Nat → UInt8) (s j : Nat) : UInt8 :=
   else if j < 64 - s then M (s + (j - 32)) else if j < 64 then M (j - (64 - s))
   else if j < 68 then M (32 + (j - 64)) else if j < 72 then R (14 + (j - 68)) else 0
 
-/-- Cell 4's high limb is zero: the five cells are a pair's (`toClaim_ofClaim`). -/
-def Canonical (c : Claim) : Prop := c[4].limb 1 = 0
+/-- Every cell's limb `2` is zero. -/
+def TopsZero (c : Claim) : Prop := ∀ i : Fin 5, c[i].limb 2 = 0
+
+/-- Cell 4's high limb and every limb `2` are zero: the five cells are a pair's. -/
+def Canonical (c : Claim) : Prop := c[4].limb 1 = 0 ∧ TopsZero c
 
 end
 
@@ -89,7 +93,8 @@ end
 
 public section
 
-private theorem getD_app (l l' : List UInt8) (j : Nat) :
+/-- An entry of `l ++ l'` is the entry of `l` below `l.length`, else the entry of `l'` shifted down. -/
+theorem getD_app (l l' : List UInt8) (j : Nat) :
     (l ++ l').getD j 0 = if j < l.length then l.getD j 0 else l'.getD (j - l.length) 0 := by
   simp only [List.getD_eq_getElem?_getD]
   split_ifs with h
@@ -179,15 +184,16 @@ private theorem claim_eta (c : Claim) : c = #v[c[0], c[1], c[2], c[3], c[4]] :=
 
 private theorem cellBytes_eq (c : Claim) : cellBytes c = lanesBytes (claimLanes c) := by
   conv_lhs => rw [claim_eta c]
-  simp [cellBytes, claimLanes, E.toBytes, K.toBytes, lanesBytes]
+  simp [cellBytes, claimLanes, K.toBytes, lanesBytes]
 
 theorem length_cellBytes (c : Claim) : (cellBytes c).length = 80 := by
   rw [cellBytes_eq, length_lanesBytes]; rfl
 
-theorem claimOfBytes_cellBytes (c : Claim) : claimOfBytes (cellBytes c) = c := by
+theorem claimOfBytes_cellBytes {c : Claim} (h : TopsZero c) : claimOfBytes (cellBytes c) = c := by
   refine Vector.ext fun i hi ↦ ?_
+  have h2 : c[i].limb 2 = 0 := h ⟨i, hi⟩
   rw [cellBytes_eq, claimOfBytes, Vector.getElem_ofFn, leLane_lanesBytes _ _ (by simp [claimLanes]; omega),
-    leLane_lanesBytes _ _ (by simp [claimLanes]; omega)]
+    leLane_lanesBytes _ _ (by simp [claimLanes]; omega), ← h2]
   interval_cases i <;> exact ofLimbs_limb _
 
 theorem cellBytes_claimOfBytes {b : List UInt8} (h : b.length = 80) : cellBytes (claimOfBytes b) = b := by
@@ -195,8 +201,9 @@ theorem cellBytes_claimOfBytes {b : List UInt8} (h : b.length = 80) : cellBytes 
   refine Eq.trans ?_ (lanesBytes_ofFn_leLane b 10 h)
   simp [claimLanes, claimOfBytes, List.ofFn_succ, E.limb]
 
-theorem cellBytes_injective : Function.Injective cellBytes := fun c c' h ↦ by
-  rw [← claimOfBytes_cellBytes c, h, claimOfBytes_cellBytes]
+theorem cellBytes_injective {c c' : Claim} (hc : TopsZero c) (hc' : TopsZero c')
+    (h : cellBytes c = cellBytes c') : c = c' := by
+  rw [← claimOfBytes_cellBytes hc, h, claimOfBytes_cellBytes hc']
 
 /-- A canonical claim's bytes `72` to `80` are zero. -/
 private theorem getD_cellBytes_high {c : Claim} (h : Canonical c) {j : Nat} (hj : 72 ≤ j) :
@@ -205,7 +212,7 @@ private theorem getD_cellBytes_high {c : Claim} (h : Canonical c) {j : Nat} (hj 
   · rw [cellBytes_eq, getD_lanesBytes _ _ (by simp [claimLanes]; omega)]
     have h9 : j / 8 = 9 := by omega
     simp only [h9, claimLanes, List.getElem_cons_succ, List.getElem_cons_zero]
-    rw [show c[4].limb 1 = 0 from h]
+    rw [show c[4].limb 1 = 0 from h.1]
     rw [wordBytes_getD _ _ (by omega), show (0 : K).lane = 0 from rfl]
     simp
   · simp [List.getD_eq_getElem?_getD, length_cellBytes, show 80 ≤ j by omega]
@@ -213,6 +220,7 @@ private theorem getD_cellBytes_high {c : Claim} (h : Canonical c) {j : Nat} (hj 
 /-- `claimOfBytes` of bytes whose last eight are zero is canonical. -/
 private theorem canonical_claimOfBytes {b : List UInt8} (h : ∀ k < 8, b.getD (72 + k) 0 = 0) :
     Canonical (claimOfBytes b) := by
+  refine ⟨?_, fun i ↦ by simp [claimOfBytes]⟩
   show K.ofLane (littleEndianLane b (2 * 4 + 1)) = K.ofLane 0
   congr 1
   exact (leLane_congr (b' := List.replicate 80 0) (i' := 9) fun k hk ↦ by
@@ -225,7 +233,6 @@ theorem toList_claimOfBytes {b : List UInt8} (h : b.length = 80) :
   simp only [claimOfBytes, Vector.toList_ofFn, List.getElem_ofFn, List.getElem_map, List.getElem_range,
     LeanVM.Guest.Prover.cellOfBytes]
   congr 2 <;> refine leLane_congr fun k hk ↦ ?_ <;> rw [getD_drop] <;> congr 1 <;> omega
-
 
 /-- `claimBytes` keeps its pieces where `claimRootAt` and `claimMsgAt` read them. -/
 private theorem claimBytes_root {P R : List UInt8} (hP : P.length = 18) (hR : R.length = 18) {s : Nat}
@@ -264,7 +271,6 @@ private theorem claimBytes_read {b : List UInt8} (hb : b.length = 80) (hz : ∀ 
     first | exact (hz j h).symm | exact congrArg (List.getD _ · 0) (by omega)
 
 /-! ## leanXMSS -/
-
 
 private theorem xmss_bytes (c : LeanXmssClaim) :
     c.bytes = claimBytes (c.1.bytes.toList.drop 18) (c.1.bytes.toList.take 18) 30 c.2 := rfl
@@ -314,9 +320,6 @@ theorem LeanXmssClaim.cellBytes_toClaim (c : LeanXmssClaim) : cellBytes c.toClai
 theorem LeanXmssClaim.ofClaim_toClaim (c : LeanXmssClaim) : LeanXmssClaim.ofClaim c.toClaim = c := by
   rw [LeanXmssClaim.ofClaim, LeanXmssClaim.cellBytes_toClaim, LeanXmssClaim.ofBytes_bytes]
 
-theorem LeanXmssClaim.toClaim_injective : Function.Injective LeanXmssClaim.toClaim := fun c c' h ↦ by
-  rw [← LeanXmssClaim.ofClaim_toClaim c, h, LeanXmssClaim.ofClaim_toClaim]
-
 theorem LeanXmssClaim.canonical_toClaim (c : LeanXmssClaim) : Canonical c.toClaim :=
   canonical_claimOfBytes fun k hk ↦ by
     rw [xmss_bytes, getD_claimBytes (by simp) (by simp) (by omega), claimByte]
@@ -334,17 +337,11 @@ theorem LeanXmssClaim.bytes_ofClaim {c : Claim} (h : Canonical c) :
     simp only [hk, ite_true]
   · rw [LeanXmssClaim.ofClaim, LeanXmssClaim.ofBytes, getD_vector _ hk]
 
-theorem LeanXmssClaim.toClaim_ofClaim {c : Claim} (h : Canonical c) :
-    (LeanXmssClaim.ofClaim c).toClaim = c := by
-  rw [LeanXmssClaim.toClaim, LeanXmssClaim.bytes_ofClaim h, claimOfBytes_cellBytes]
-
 theorem LeanXmssClaim.toList_toClaim (c : LeanXmssClaim) :
     c.toClaim.toList = LeanVM.Guest.Prover.cellsOfBytes c.bytes :=
   toList_claimOfBytes c.length_bytes
 
-
 /-! ## leanSPHINCS -/
-
 
 private theorem sphincs_bytes (c : LeanSphincsClaim) :
     c.bytes = claimBytes (c.1.bytes.toList.take 18) (c.1.bytes.toList.drop 18) 32 c.2 := rfl
@@ -396,9 +393,6 @@ theorem LeanSphincsClaim.ofClaim_toClaim (c : LeanSphincsClaim) :
     LeanSphincsClaim.ofClaim c.toClaim = c := by
   rw [LeanSphincsClaim.ofClaim, LeanSphincsClaim.cellBytes_toClaim, LeanSphincsClaim.ofBytes_bytes]
 
-theorem LeanSphincsClaim.toClaim_injective : Function.Injective LeanSphincsClaim.toClaim := fun c c' h ↦ by
-  rw [← LeanSphincsClaim.ofClaim_toClaim c, h, LeanSphincsClaim.ofClaim_toClaim]
-
 theorem LeanSphincsClaim.canonical_toClaim (c : LeanSphincsClaim) : Canonical c.toClaim :=
   canonical_claimOfBytes fun k hk ↦ by
     rw [sphincs_bytes, getD_claimBytes (by simp) (by simp) (by omega), claimByte]
@@ -415,14 +409,9 @@ theorem LeanSphincsClaim.bytes_ofClaim {c : Claim} (h : Canonical c) :
     simp only [show ¬18 + k < 18 by omega, ite_false, show 18 + k - 18 = k by omega]
   · rw [LeanSphincsClaim.ofClaim, LeanSphincsClaim.ofBytes, getD_vector _ hk]
 
-theorem LeanSphincsClaim.toClaim_ofClaim {c : Claim} (h : Canonical c) :
-    (LeanSphincsClaim.ofClaim c).toClaim = c := by
-  rw [LeanSphincsClaim.toClaim, LeanSphincsClaim.bytes_ofClaim h, claimOfBytes_cellBytes]
-
 theorem LeanSphincsClaim.toList_toClaim (c : LeanSphincsClaim) :
     c.toClaim.toList = LeanVM.Guest.Prover.cellsOfBytes c.bytes :=
   toList_claimOfBytes c.length_bytes
-
 
 end
 

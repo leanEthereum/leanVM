@@ -106,7 +106,7 @@ theorem btPre_noRet (n : ℕ) : Stmt.noRetList (btPre n) = true := by
   unfold btPre
   split
   · rfl
-  · rw [tb_noRetList_append, tb_noRetList_flatten_range _ _ (btNibT_noRet n)]; rfl
+  · rw [Core.noRetList_append, Core.noRetList_flatten_range _ _ (btNibT_noRet n)]; rfl
 
 theorem btW_le (n k : ℕ) : btW n k ≤ 4 := by unfold btW; split <;> omega
 
@@ -227,7 +227,7 @@ theorem block_selector_tab_sound {n : ℕ} (hn : n < 34) {μ : ℕ} (hμ : μ �
     subst hz hz1 hg
     simp [hpre.1, hpre.2, word_one, bitsEq, bitsPow]
   simp only [btPre, h0, ↓reduceIte] at hpre
-  rw [tb_holdsList_append_noRet (tb_noRetList_flatten_range _ _ (btNibT_noRet n)),
+  rw [tb_holdsList_append_noRet (Core.noRetList_flatten_range _ _ (btNibT_noRet n)),
     tb_holdsList_flatten_range _ _ (btNibT_noRet n)] at hpre
   obtain ⟨hnibs, htail⟩ := hpre
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at htail
@@ -341,9 +341,6 @@ theorem block_selector_tab_sound {n : ℕ} (hn : n < 34) {μ : ℕ} (hμ : μ �
       bt_reindex (fun i ↦ if F i then gs.getD i 0 else 1) n,
       bitsPow_eq_prod (m := n) (by simp [bs]) hg]
     exact Finset.prod_congr rfl fun i hi => by rw [hbs i (Finset.mem_range.mp hi)]
-
-theorem block_selector_tab_holds : block_selector_tab_Spec :=
-  fun _ hn _ hμ Lm rd hrd _ _ h => block_selector_tab_sound hn hμ Lm rd hrd h
 
 end
 end LeanVM.Guest.B1.Tables

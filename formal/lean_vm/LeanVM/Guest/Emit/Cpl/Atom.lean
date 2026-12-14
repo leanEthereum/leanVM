@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.Emit.Cpl.Seg
 import LeanVM.Guest.CheckSound
 import LeanVM.Parameters.Field
+import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.Value.Tower
 
 /-!
 # Atoms
@@ -91,7 +93,7 @@ theorem seg_jumpFall (hc : CodeOk X E code) {oc od of : ℕ} {st : St} (hs : Sfx
   obtain ⟨d, f, h0, hd, hf, hdK, hfK⟩ := he hsc
   have r := runC_emittedJump (L := L) hc.lock hc.fetch hE (fp := addressOfIndex fp)
     (r := ⟨addressOfIndex (X.entry + st.pc + 1), addressOfIndex fp⟩)
-    ⟨0, d, f, h0, hd, hf, by rw [← ofK_zero]; exact inK_ofK 0, hdK, hfK, by simp⟩
+    ⟨0, d, f, h0, hd, hf, by rw [← ofK_zero]; exact Value.ofK_isInK 0, hdK, hfK, by simp⟩
   unfold reg
   rw [put_pc, ← Nat.add_assoc]
   convert r using 1
@@ -172,8 +174,8 @@ theorem seg_atom (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoF
         have hd := env.hv d (by simp [atomUses]) hpk
         have hx : σ d = x := env.rel
         have hval : L.read (addressOfIndex fp * addressOfIndex (cl d)) =
-            some (immVal X (.lit (limbNat x 0) (limbNat x 1))) := by
-          rw [hd, hx]; exact congrArg some (eq_imm_of_limbs rfl rfl)
+            some (immVal X (.lit (limbNat x 0) (limbNat x 1) (limbNat x 2))) := by
+          rw [hd, hx]; exact congrArg some (eq_imm_of_limbs rfl rfl rfl)
         refine seg_fileUnless _ (seg_put hc (sfx_of (keeps_fileUnless _ _ _ _).grows hg hfin) noJump_set fun _ ↦ hval) ?_
         intro _ o k hi
         cases hi
@@ -220,7 +222,7 @@ theorem seg_atom (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoF
           have hq := need_eq ((grows_put _ _).trans hg) hnf
           rw [hq] at hg ⊢
           exact seg_copyBnd (seg_put hc (Sfx.of_grows hg hfin) noJump_deref fun hsc ↦
-            ⟨_, _, by rw [rd_add]; exact fpOk_sound hsc hm hn, inK_ofK _, hd,
+            ⟨_, _, by rw [rd_add]; exact fpOk_sound hsc hm hn, Value.ofK_isInK _, hd,
               by rw [limb_ofK0, hs', hr]; rfl⟩)
       · exact Seg.refl st
   | load d p off =>
@@ -238,7 +240,7 @@ theorem seg_atom (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoF
             obtain ⟨hpc, -, hb⟩ := hsc.addr _ b e w hfa
             have hσp : σ p = ofK (addressOfIndex (fp + e)) := by
               rw [← rd_add, hp] at hpc; exact Option.some.inj hpc
-            refine ⟨_, _, by rw [rd_add]; exact hb, inK_ofK _, hd, ?_⟩
+            refine ⟨_, _, by rw [rd_add]; exact hb, Value.ofK_isInK _, hd, ?_⟩
             have := hr.2
             rw [hσp, limb_ofK0, ← gmul] at this
             rw [limb_ofK0, show e.add off = e + off from rfl, ← gmul, ← mul_assoc]
@@ -266,7 +268,7 @@ theorem seg_atom (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoF
       have hi := env.hv i (by simp [atomUses]) (vsOk_mem hpk (by simp))
       have hp := env.hv p (by simp [atomUses]) (vsOk_mem hpk (by simp))
       have hr : σ p = σ x * σ i ∧ σ p = 1 := env.rel
-      have hset : L.read (addressOfIndex fp * addressOfIndex (cl p)) = some (immVal X (.lit 1 0)) := by
+      have hset : L.read (addressOfIndex fp * addressOfIndex (cl p)) = some (immVal X (.lit 1 0 0)) := by
         rw [hp, hr.2]; exact congrArg some imm_one.symm
       have hmul : EHolds X L 0 (addressOfIndex fp) (.mul (cl x) (cl i) (cl p)) :=
         ⟨_, _, hx, hi, by rw [hp, hr.1]⟩
@@ -331,7 +333,7 @@ theorem seg_atom (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoF
             unfold fileFa at hg ⊢
             rcases hfa : getF st.sc.fa (cl p) with _ | ⟨b0, e0, w0⟩ <;> simp only [hfa] at hg ⊢
             · refine Seg.keeps ⟨rfl, rfl⟩ fun hsc ↦ ⟨hsc.self, hsc.av, fun c b e w hc ↦ ?_⟩
-              rcases getF_setF_or (show getF (setF (cell0 s, cl r, false) indexDepth st.sc.fa (cl p)) c =
+              rcases Check.getF_setF (show getF (setF (cell0 s, cl r, false) indexDepth st.sc.fa (cl p)) c =
                 some (b, e, w) from hc) with ⟨rfl, he⟩ | hc
               · cases he
                 refine ⟨by rw [← rd_add, hp, hσ], ?_, fpOk_sound hsc hm hfp⟩

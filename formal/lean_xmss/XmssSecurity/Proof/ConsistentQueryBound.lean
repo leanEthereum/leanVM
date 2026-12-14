@@ -185,24 +185,6 @@ theorem evalDistEq_uniformSample_map_comp_injective {A B R : Type} [Finite A] [F
   EvalDistEq.of_evalDist_eq (evalDist_map_table_comp_injective ($ᵗ (A → R)) ($ᵗ (B → R))
     SampleableType.evalDist_uniformSample SampleableType.evalDist_uniformSample he)
 
-open MeasureTheory in
-/-- Continuation events within `ε` of each other at every possible output of a common prefix
-stay within `ε` after the prefix. -/
-theorem OracleComp.prEvent_bind_congr_le_add {ι : Type} {spec : OracleSpec ι}
-    [OracleSpec.AnswerMeasure spec] {α β : Type} {mx : OracleComp spec α}
-    {my oc : α → OracleComp spec β} {q : β → Prop} {ε : ENNReal}
-    (h : ∀ x ∈ support mx, Pr{let y ← my x}[q y] ≤ Pr{let y ← oc x}[q y] + ε) :
-    Pr{let y ← mx >>= my}[q y] ≤ Pr{let y ← mx >>= oc}[q y] + ε := by
-  let : MeasurableSpace α := ⊤
-  rw [prEvent_bind_eq_lintegral_of_discrete, prEvent_bind_eq_lintegral_of_discrete]
-  calc ∫⁻ x, Pr{let y ← my x}[q y] ∂𝒟[mx]
-      ≤ ∫⁻ x, (Pr{let y ← oc x}[q y] + ε) ∂𝒟[mx] :=
-        lintegral_mono_ae (OracleComp.ae_evalDist_of_forall_mem_support mx h)
-    _ = (∫⁻ x, Pr{let y ← oc x}[q y] ∂𝒟[mx]) + ε * 𝒟[mx] Set.univ := by
-        rw [lintegral_add_right _ measurable_const, lintegral_const]
-    _ ≤ (∫⁻ x, Pr{let y ← oc x}[q y] ∂𝒟[mx]) + ε := by
-        gcongr
-        exact mul_le_of_le_one_right' prob_le_one
 end
 
 @[expose] public section

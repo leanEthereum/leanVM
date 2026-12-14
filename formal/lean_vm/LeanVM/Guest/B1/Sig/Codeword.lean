@@ -15,9 +15,9 @@ import Mathlib.Tactic.Ring
 /-!
 # A codeword's groups
 
-A codeword has `G` groups of three digits and the last chain's group (`cwN`). The digit values a group's
-dispatch takes are its selector's exponent (`logG`, the unique exponent below the arm count). `sum_range_three_mul`,
-`digitSum_three`, `digitSum_one`, `eOfNat128_add_shift`: digits summed by group and placed base 4.
+A codeword has `G` groups of three digits and the last chain's group. The digit values a group's
+dispatch takes are its selector's exponent (`logG`, the unique exponent below the arm count). `eOfNat192_add_shift`:
+digits placed base 4.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -61,31 +61,11 @@ theorem logG_lt (x : E) {bound : Nat} (hb : 0 < bound) : logG x bound < bound :=
 
 /-! ## The groups of a codeword -/
 
-/-! ## The codeword -/
-
-/-- The digits of group `p` of a codeword of `G` groups of three and the last chain's. -/
-def cwN (G p : Nat) : Nat := if p < G then 3 else 1
-
 /-! ## Sums of digits -/
 
-theorem sum_range_three_mul {M : Type} [AddCommMonoid M] (g : Nat → M) :
-    ∀ m, ∑ i ∈ Finset.range (3 * m), g i = ∑ p ∈ Finset.range m, (g (3 * p) + g (3 * p + 1) + g (3 * p + 2))
-  | 0 => by simp
-  | m + 1 => by
-      rw [Finset.sum_range_succ (n := m), ← sum_range_three_mul g m,
-        show 3 * (m + 1) = 3 * m + 2 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ,
-        Finset.sum_range_succ]
-      simp only [add_assoc]
-
-theorem digitSum_three (k : Nat) : digitSum k 3 = k % 4 + k / 4 % 4 + k / 16 % 4 := by
-  simp [digitSum]; omega
-
-theorem digitSum_one (k : Nat) (hk : k < 4) : digitSum k 1 = k := by
-  simp [digitSum]; omega
-
-theorem eOfNat128_add_shift {S k s : Nat} (hS : S < 2 ^ s) :
-    eOfNat128 S + eOfNat128 (2 ^ s * k) = eOfNat128 (S + 2 ^ s * k) := by
-  rw [← eOfNat128_xor, Nat.xor_comm, two_pow_mul_xor hS, add_comm]
+theorem eOfNat192_add_shift {S k s : Nat} (hS : S < 2 ^ s) :
+    eOfNat192 S + eOfNat192 (2 ^ s * k) = eOfNat192 (S + 2 ^ s * k) := by
+  rw [← eOfNat192_xor, Nat.xor_comm, two_pow_mul_xor hS, add_comm]
 
 end
 end LeanVM.Guest.B1.Sig

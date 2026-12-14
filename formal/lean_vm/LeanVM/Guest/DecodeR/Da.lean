@@ -62,18 +62,17 @@ def dvRowsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (sc : List ℕ) (a : 
 def dvWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (fo : Option K) :
     LeanVM.Da.MatrixWitness :=
   let a := (fwList d L fo ((List.range 4).map (siteAt T.daWords))).toArray
-  ⟨dvRowsR T d L (dvSymCells T) a 1 (min (gLogR d dl₀ (a.getD 0 0)) (guest_const% DA_MAX_ROWS))⟩
+  ⟨(dvRowsR T d L (dvSymCells T) a 1
+    (min (gLogR d dl₀ (a.getD 0 0)) (guest_const% DA_MAX_ROWS))).map (·.map symbolOf)⟩
 
 /-! ## The reader is `dvWitN` -/
-
-theorem gen_pow_succ (k : ℕ) : gen ^ k * gen = gen ^ (k + 1) := (pow_succ gen k).symm
 
 theorem dvRowR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (sc : List ℕ) (a3 b1 : E)
     (m : ℕ) (f : ℕ → List E) (hf : ∀ h < m, dvCellSymsR T d L sc a3 b1 (gen ^ h) = f h) :
     ∀ n k, k + n ≤ m → dvRowR T d L sc a3 b1 (gen ^ k) n = (List.range' k n).flatMap f
   | 0, _, _ => rfl
   | n + 1, k, hk => by
-    rw [dvRowR, gen_pow_succ, dvRowR_eq T d L sc a3 b1 m f hf n (k + 1) (by omega),
+    rw [dvRowR, B1.gen_pow_mul_gen, dvRowR_eq T d L sc a3 b1 m f hf n (k + 1) (by omega),
       List.range'_succ, List.flatMap_cons, hf k (by omega)]
 
 theorem dvRowsR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (sc : List ℕ) (a : Array E)
@@ -81,7 +80,7 @@ theorem dvRowsR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (sc : List ℕ
     ∀ n k, k + n ≤ r → dvRowsR T d L sc a (gen ^ k) n = (List.range' k n).map f
   | 0, _, _ => rfl
   | n + 1, k, h => by
-    rw [dvRowsR, gen_pow_succ, dvRowsR_eq T d L sc a r f hf n (k + 1) (by omega), List.range'_succ,
+    rw [dvRowsR, B1.gen_pow_mul_gen, dvRowsR_eq T d L sc a r f hf n (k + 1) (by omega), List.range'_succ,
       List.map_cons, hf k (by omega)]
 
 /-- The frame map's value `v` of function `j`'s call, `j` its own index. -/
@@ -115,7 +114,8 @@ theorem dvWitR_eq {d : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (
     (fun i ↦ (List.range 128).flatMap (dvSymsPN σ (framesR d L) i)) (fun i hi ↦ ?_) (dvRows σ) 0
     (by omega)
   · rw [pow_zero] at hr
-    rw [hr, ← List.range_eq_range']
+    rw [hr, ← List.range_eq_range', List.map_map]
+    rfl
   unfold dvBlobRowR
   dsimp only
   have hrow := dvRowR_eq cellTabs d L (dvSymCells cellTabs) (a.getD 3 0)

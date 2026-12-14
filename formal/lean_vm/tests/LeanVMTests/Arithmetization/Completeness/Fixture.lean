@@ -90,13 +90,13 @@ theorem read_lit {κ : ℕ} (L : MemoryImage κ) (j : ℕ) (hκ : κ < 64 := by 
 /-! ## The image -/
 
 /-- `y`, the first public word. -/
-def wA : E := E.ofLimbs 0 1
+def wA : E := E.ofLimbs 0 1 0
 
 /-- `x·y`, the second public word (`K.ofBits 2` is `x`). -/
-def wB : E := E.ofLimbs 0 (K.ofBits 2)
+def wB : E := E.ofLimbs 0 (K.ofBits 2) 0
 
 /-- `x²·y`, the word of every other cell. -/
-def vS : E := E.ofLimbs 0 (K.ofBits 4)
+def vS : E := E.ofLimbs 0 (K.ofBits 4) 0
 
 /-- The five words the image holds, for the sentinel counter `d`. -/
 def S (d : K) : List E := [wA, wB, ofK d, ofK 1, vS]

@@ -55,9 +55,10 @@ jobs:
         env:
           PR_BRANCH: ${{ needs.release-please.outputs.pr_branch }}
 
-  # A pull request or push made with GITHUB_TOKEN starts no workflow, so the release pull request
-  # would get no CI; a dispatch is the one start that token allows. Its runs report on the pull
-  # request's head commit, after the lock sync above.
+  # The release pull request's own runs wait for a maintainer's approval, and a pull request runs
+  # Bindings CI on Linux x86-64 alone; a dispatch, which GITHUB_TOKEN may start, runs every
+  # platform. Its runs report on the pull request's head commit, after the lock sync above, and
+  # `release-gate.yml` waits for them.
   release-pr-ci:
     needs: [release-please, sync-cargo-lock]
     if: ${{ needs.release-please.outputs.pr_branch != '' }}

@@ -45,13 +45,13 @@ theorem glsl_completeAtDem (hfit : Lift.RunsFit fs cert)
     (κ : ℕ) {depth : ℕ} (hd : depth ≤ 32)
     {S : KeccakState} {xs : List E} {rr : E × List E × List E} {sF : Fs}
     (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs rr sF) {n : ℕ} (hn : 0 < n) (hJ : 4 * n ≤ (depth - 1) / 2)
-    (eL eR eP ec et : ℕ) (gmu tabs stream : E) :
+    (eL eR eP ec et : ℕ) (stream : E) :
     CompleteAtDem fs cert κ (glcLsLN (depth % 2)) (fun _ => gkLinR S xs (depth % 2) eL eP ec et 0 (4 * n))
-      (glslA (depth % 2) 0 n eL eR eP gmu tabs stream)
+      (glslA (depth % 2) 0 n eL eR eP stream)
       (fun _ rets Lout Ldem => rets = [] ∧ GOut S xs (depth % 2) 0 (4 * n) eL eR ec Lout Ldem)
       (fun _ _ => True) (glLW fs (depth % 2) 0 n) := by
   obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
-  exact completeAt_ofLRDem (glsl_LR hfit hinj κ hd hrun hJ eL eR eP ec gmu tabs stream k 0 et (by omega))
+  exact completeAt_ofLRDem (glsl_LR hfit hinj κ hd hrun hJ eL eR eP ec stream k 0 et (by omega))
     fun _ h => h
 
 /-- `gkr_layers__L{o}`'s kernel facts: not a loop, its statements loading nothing, no frame run,
@@ -65,29 +65,29 @@ noncomputable def glsChk (o : ℕ) : Bool :=
 theorem gls_chk : ∀ o < 2, glsChk o = true := by decide +kernel
 
 /-- `gkr_layers__L{o}`'s loop as a callee: entered iff `n ≠ 0`, the layers `0 .. 4n - 1`. -/
-noncomputable def glsLoopKid (S : KeccakState) (xs : List E) (o n eL eR eP ec et : ℕ) (gmu tabs stream : E) :
+noncomputable def glsLoopKid (S : KeccakState) (xs : List E) (o n eL eR eP ec et : ℕ) (stream : E) :
     KidO where
   f := glcLsLN o
   taken := decide (0 < n)
-  args := fun _ => glslA o 0 n eL eR eP gmu tabs stream
+  args := fun _ => glslA o 0 n eL eR eP stream
   Lin := fun _ _ _ => gkLinR S xs o eL eP ec et 0 (4 * n)
   Out := fun _ rets Lout Ldem => rets = [] ∧ GOut S xs o 0 (4 * n) eL eR ec Lout Ldem
 
 /-- `gkr_last_layers__L{r}_L{o}` as a callee: the layers `4n .. 4n + r - 1` from the loop's last
 returned run, else `et`. -/
-noncomputable def glsLastKid (S : KeccakState) (xs : List E) (o n r eL eR eP ec et : ℕ) (gmu tabs stream : E) :
+noncomputable def glsLastKid (S : KeccakState) (xs : List E) (o n r eL eR eP ec et : ℕ) (stream : E) :
     KidO where
   f := glcLastN r o
   taken := true
   args := fun _ => [ofK (addressOfIndex eL), ofK (addressOfIndex eR), ofK (addressOfIndex eP), gen ^ n,
-    gen ^ (4 * n), gen ^ (2 - o), gmu, tabs, stream]
+    gen ^ (4 * n), gen ^ (2 - o), stream]
   Lin := fun _ po _ => gkLinR S xs o eL eP ec (prevT et po) (4 * n) r
   Out := fun _ rets Lout Ldem => rets = [0] ∧ GOut S xs o (4 * n) r eL eR ec Lout Ldem
 
 /-- `gkr_layers__L{o}`'s honest valuation at `n_four = g^n`. -/
 def glsσ (args : List E) (n : ℕ) : Val := fun v =>
-  if v.idx < 9 then args.getD v.idx 0
-  else [1, 1 + gen ^ n, 1, gen ^ n * gen ^ n, gen ^ n * gen ^ n * (gen ^ n * gen ^ n), 0, 0].getD (v.idx - 9) 0
+  if v.idx < 7 then args.getD v.idx 0
+  else [1, 1 + gen ^ n, 1, gen ^ n * gen ^ n, gen ^ n * gen ^ n * (gen ^ n * gen ^ n), 0, 0].getD (v.idx - 7) 0
 
 theorem one_add_gen_pow_ne_zero {n : ℕ} (hn : n < 2 ^ 64 - 1) : (1 : E) + gen ^ n ≠ 0 ↔ 0 < n := by
   rw [← pow_zero gen, gen_pow_add_ne_zero (by omega) hn]
@@ -101,11 +101,11 @@ theorem gls_completeAtDem (hfit : Lift.RunsFit fs cert)
     (hinj : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs', Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body → Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body → ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length), cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     (κ : ℕ) {depth : ℕ} (hd : depth ≤ 32)
     {S : KeccakState} {xs : List E} {rr : E × List E × List E} {sF : Fs}
-    (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs rr sF) (eL eR eP ec et : ℕ) (gmu tabs stream : E) :
+    (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs rr sF) (eL eR eP ec et : ℕ) (stream : E) :
     CompleteAtDem fs cert κ (glcLsN (depth % 2))
       (fun _ => gkLinR S xs (depth % 2) eL eP ec et 0 ((depth - 1) / 2))
       [ofK (addressOfIndex eL), ofK (addressOfIndex eR), ofK (addressOfIndex eP), gen ^ ((depth - 1) / 8),
-        gen ^ ((depth - 1) / 2 % 4), gen ^ (2 - depth % 2), gmu, tabs, stream]
+        gen ^ ((depth - 1) / 2 % 4), gen ^ (2 - depth % 2), stream]
       (fun _ rets Lout Ldem => rets = [0] ∧ GOut S xs (depth % 2) 0 ((depth - 1) / 2) eL eR ec Lout Ldem)
       (fun _ _ => True) (glsPB fs (depth % 2) ((depth - 1) / 8) ((depth - 1) / 2 % 4)) := by
   set o := depth % 2 with hodef
@@ -128,7 +128,7 @@ theorem gls_completeAtDem (hfit : Lift.RunsFit fs cert)
       simp only [Option.any_some, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true, beq_iff_eq] at hloop
       rw [Program.loop_of_find? (coreProgram_find?_at hj hloop.2), hloop.1]
   set args : List E := [ofK (addressOfIndex eL), ofK (addressOfIndex eR), ofK (addressOfIndex eP), gen ^ n,
-    gen ^ r, gen ^ (2 - o), gmu, tabs, stream] with hargs
+    gen ^ r, gen ^ (2 - o), stream] with hargs
   set σ := glsσ args n with hσdef
   have hpar : fn.params.map σ = args := by rw [hps]; rfl
   have hn64 : n < 2 ^ 64 - 1 := by omega
@@ -140,14 +140,14 @@ theorem gls_completeAtDem (hfit : Lift.RunsFit fs cert)
     (fun _ => gkLinR S xs o eL eP ec et 0 (4 * n + r)) args (pre := (glcLsBody o).dropLast)
     (vs := [.n (valf% «gkr_layers» "s3#0")]) (by rw [hbody]; exact gls_split o) (gls_flat o ho) hnl
     [] (fun _ _ => []) (fun _ _ => []) (fun _ _ => by simp [Within]) (fun _ _ => disj_nil)
-    (fun _ => [glsLoopKid S xs o n eL eR eP ec et gmu tabs stream,
-      glsLastKid S xs o n r eL eR eP ec et gmu tabs stream])
+    (fun _ => [glsLoopKid S xs o n eL eR eP ec et stream,
+      glsLastKid S xs o n r eL eR eP ec et stream])
     [glLW fs o 0 n, fs (glcLastN r o) + (glHBs fs o (4 * n) r).sum]
     ((if 0 < n then glLW fs o 0 n else fs (tailKey (glcLsLN o))) +
       (fs (glcLastN r o) + (glHBs fs o (4 * n) r).sum)) (fun _ _ => True)
     (fun _ => ⟨fun ht _ _ _ => glsl_completeAtDem hfit hinj κ hd hrun (by simpa [glsLoopKid] using ht)
-        (by omega) eL eR eP ec et gmu tabs stream,
-      fun _ _ os _ => gll_completeAtDem hfit hinj κ hd hrun hr (by omega) eL eR eP ec (prevT et os) gmu tabs
+        (by omega) eL eR eP ec et stream,
+      fun _ _ os _ => gll_completeAtDem hfit hinj κ hd hrun hr (by omega) eL eR eP ec (prevT et os)
         stream, trivial⟩)
     (fun _ => by simp [kidsOBound, glsLoopKid, glsLastKid])
     (fun _ _ _ _ => []) (fun _ _ _ _ => .nil) (fun _ _ _ _ => [0]) (fun _ _ _ dems => dems.flatten)

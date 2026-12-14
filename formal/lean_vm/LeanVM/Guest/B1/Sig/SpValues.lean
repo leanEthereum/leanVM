@@ -62,7 +62,7 @@ def be24N (v lo : Nat) : Nat :=
 /-! ## Words of numbers -/
 
 theorem word_add_word (a b c d : ℕ) : word a b + word c d = word (a ^^^ c) (b ^^^ d) := by
-  rw [word, word, word, K.ofBits_xor, K.ofBits_xor]; rfl
+  rw [word, word, word, add_limbs, K.ofBits_xor, K.ofBits_xor, K.ofBits_zero, add_zero]
 
 theorem word_mul_two_pow {a s : ℕ} (h : 2 ^ s * a < 2 ^ 64) :
     word a 0 * word (2 ^ s) 0 = word (2 ^ s * a) 0 := by
@@ -183,7 +183,7 @@ theorem placedBytes_word {N : ℕ} (h : N < 2 ^ 64) :
     rw [show (UInt64.ofNat N >>> (8 * k).toUInt64).toUInt8 = byteOf (UInt64.ofNat N) k from rfl,
       byteOf_toNat _ _ hk, UInt64.toNat_ofNat', Nat.mod_eq_of_lt h]
     simp [Nat.toUInt8, UInt8.toNat_ofNat']
-  simp only [placedBytes, E.toBytes, K.toBytes, wordBytes, word, E.limb, Fin.val_zero, Nat.mul_zero,
+  simp only [placedBytes, K.toBytes, wordBytes, word, E.limb, Fin.val_zero, Nat.mul_zero,
     List.drop_zero]
   simp [K.ofBits, List.range_succ]
   exact ⟨hb 1 (by omega), hb 2 (by omega), hb 3 (by omega), hb 4 (by omega), hb 5 (by omega), hb 6 (by omega),
@@ -250,12 +250,6 @@ theorem shift_xor (a : ℕ) {c k : ℕ} (hc : c < 2 ^ k) (z : ℕ) :
     have h0 : c / 2 ^ z = 0 := Nat.div_eq_of_lt (lt_of_lt_of_le hc (Nat.pow_le_pow_right (by decide) (by omega)))
     rw [h0, Nat.xor_zero, e, ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul, Nat.mul_comm a,
       Nat.mul_add_div (by positivity), Nat.div_eq_of_lt hc, Nat.add_zero, Nat.mul_div_cancel_left _ (by positivity)]
-
-/-- `be_word`s of disjoint parts add as words: `indexWord` of the shifted parts side by side. -/
-theorem beWordN_add (a : ℕ) {c k : ℕ} (hc : c < 2 ^ k) (z : ℕ) :
-    word (beWordN (a * 2 ^ k) 0 z) 0 + word (beWordN c 0 z) 0 = indexWord ((a * 2 ^ k + c) / 2 ^ z) := by
-  rw [word_beWordN, word_beWordN, ← indexWord_xor, shift_xor a hc z]
-  simp
 
 /-- A multiple of `2^k` and a number divide by `2^z ≤ 2^k` apart. -/
 theorem div_add_high (a c : ℕ) {k z : ℕ} (hz : z ≤ k) : (a * 2 ^ k + c) / 2 ^ z = c / 2 ^ z + a * 2 ^ k / 2 ^ z := by

@@ -19,7 +19,7 @@ import Mathlib.Algebra.Order.Group.Nat
 # The committed columns' sizes
 
 `committedCols nGlobalCols` is every global column but `KECCAK`'s columns with a `q_keccak` slot
-and its virtual columns (`committedCols_global`, the specification's `blockCols_194`). Over the
+and its virtual columns (`committedCols_global`, the specification's `blockCols_201`). Over the
 base `[0, log_mem, τ_0, …, τ_5]`, the sources `colKappaSrc`, `colKappaAdj` give exactly
 `committedKappas (columnKappas log_mem BYTECODE_LOG τ)` (`committedKappas_columnKappas`).
 
@@ -35,13 +35,13 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-theorem nGlobalCols_eq : nGlobalCols = 194 := by decide +kernel
+theorem nGlobalCols_eq : nGlobalCols = 201 := by decide +kernel
 
 /-- The committed columns: all but `KECCAK`'s columns with a `q_keccak` slot and its virtual
 columns. -/
 theorem committedCols_global :
-    committedCols nGlobalCols = List.range 66 ++ [80, 81] ++ (List.range 31).map (· + 163) := by
-  rw [nGlobalCols_eq]; exact blockCols_194
+    committedCols nGlobalCols = List.range 73 ++ [87, 88] ++ (List.range 31).map (· + 170) := by
+  rw [nGlobalCols_eq]; exact blockCols_201
 
 theorem committedCols_length : (committedCols nGlobalCols).length = nCommittedCols := by
   rw [committedCols_global]; decide +kernel
@@ -95,7 +95,7 @@ theorem colKappaKey_of_ge {c : ℕ} (h : nCommittedCols ≤ c) :
     List.getD_eq_default _ _ (by rw [committedCols_length])]
 
 private theorem colKappa_upto : ∀ c < nCommittedCols + 1, colKappaSrc c < 8 ∧
-    colKappaAdj c = if c = 3 then guestLogBytecode else if c = 4 then qkeccakSlotBits else 0 := by
+    colKappaAdj c = if c = 4 then guestLogBytecode else if c = 5 then qkeccakSlotBits else 0 := by
   decide +kernel
 
 /-- Every column's source is a `kappa_base` entry: `0`, `1` or `2 + t`, `t < N_TABLES`. -/
@@ -105,20 +105,20 @@ theorem colKappaSrc_lt (c : ℕ) : colKappaSrc c < 8 := by
   · rw [colKappaSrc, colKappaKey_of_ge (by omega)]
     exact (colKappa_upto nCommittedCols (by omega)).1
 
-/-- Only the bytecode's column (`3`) and `q_keccak` (`4`) add to their source's log size. -/
+/-- Only the bytecode's column (`4`) and `q_keccak` (`5`) add to their source's log size. -/
 theorem colKappaAdj_eq (c : ℕ) :
-    colKappaAdj c = if c = 3 then guestLogBytecode else if c = 4 then qkeccakSlotBits else 0 := by
+    colKappaAdj c = if c = 4 then guestLogBytecode else if c = 5 then qkeccakSlotBits else 0 := by
   by_cases h : c < nCommittedCols
   · exact (colKappa_upto c (by omega)).2
-  · have h99 : nCommittedCols = 99 := rfl
+  · have h106 : nCommittedCols = 106 := rfl
     have hadj : colKappaAdj c = colKappaAdj nCommittedCols := by
       unfold colKappaAdj; rw [colKappaKey_of_ge (by omega)]
     rw [hadj, (colKappa_upto nCommittedCols (by omega)).2]
-    simp [h99, show c ≠ 3 by omega, show c ≠ 4 by omega]
+    simp [h106, show c ≠ 4 by omega, show c ≠ 5 by omega]
 
-theorem colKappaSrc_three : colKappaSrc 3 = 0 := by decide +kernel
+theorem colKappaSrc_four : colKappaSrc 4 = 0 := by decide +kernel
 
-theorem colKappaSrc_four : colKappaSrc 4 = 7 := by decide +kernel
+theorem colKappaSrc_five : colKappaSrc 5 = 7 := by decide +kernel
 
 /-- **Every committed column's `κ` is below `N_COLUMN_LOGS`** once the stack is at most
 `2^MAX_STACK_LOG`. -/

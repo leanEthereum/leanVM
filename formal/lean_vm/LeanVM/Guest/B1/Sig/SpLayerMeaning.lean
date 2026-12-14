@@ -66,7 +66,7 @@ theorem sl_digit_arm {i : ℕ}
 
 /-- An arm's commands: its chain, its encoding and its product. -/
 theorem sl_digit_eqs {i v : ℕ} (h : Cmd.SatList rd ρ (slDigit i v)) :
-    Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i v u)) slSt i v spSteps) ∧
+    Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (slSlot i v) slSt i v spSteps) ∧
       ρ (.prod i) = (slProdTerm i v).eval ρ ∧ ρ (.encd i) = (slEncTerm i v).eval ρ := by
   simp only [slDigit, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat,
     Tm.eval] at h
@@ -134,7 +134,7 @@ theorem sl_digit_sum {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
 /-- Byte `t < 16` of a word: its limb `t / 8`'s byte `t mod 8`. -/
 def eB (w : E) (t : ℕ) : UInt8 := byteOf (w.limb (if t < 8 then 0 else 1)).lane (t % 8)
 
-theorem toBytes_eB (w : E) : w.toBytes = (List.range 16).map (eB w) := rfl
+theorem toBytes_eB (w : E) : (cellBytes w) = (List.range 16).map (eB w) := rfl
 
 theorem eB_add (a b : E) (t : ℕ) : eB (a + b) t = eB a t ^^^ eB b t := by
   unfold eB
@@ -268,7 +268,7 @@ theorem sl_enc_bytes {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
     sl_enc_cell hk henc (s0 := 0) (.inl rfl) (N := 32) (by decide) le_rfl 31 (by omega)
   have hi : ∀ t < 16, eB (ρ (.encd 35)) t = UInt8.ofNat (encByte d 32 3 t) :=
     sl_enc_cell hk henc (s0 := 32) (.inr rfl) (N := 4) (by decide) (by omega) 3 (by omega)
-  rw [slotValue, placedBytes, toBytes_eB, toBytes_eB, Fin.val_zero, Nat.mul_zero, List.drop_zero,
+  rw [slotValue, placedBytes_cellBytes, toBytes_eB, toBytes_eB, Fin.val_zero, Nat.mul_zero, List.drop_zero,
     show (18 : ℕ) = 16 + 2 from rfl, List.take_add, List.take_left' (by simp), List.drop_left' (by simp),
     ← List.map_take, List.take_range, show min 2 16 = 2 from rfl, List.range_add, List.map_append,
     List.map_map]
@@ -341,7 +341,7 @@ theorem sl_digits_sound (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb))
         (spCounterBytes ρ)) = (List.range spV).map (spDigit ρ) ∧
       ((List.range spV).map (spDigit ρ)).sum = Sphincs.targetSum ∧
       ∀ i < spV, spDigit ρ i < 16 ∧
-        Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i (spDigit ρ i) u)) slSt i (spDigit ρ i)
+        Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (slSlot i (spDigit ρ i)) slSt i (spDigit ρ i)
           spSteps) := by
   simp only [spLayerRef, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true] at hs
   obtain ⟨⟨⟨⟨hbytes, henc, -⟩, -⟩, hdig⟩, -⟩ := hs
@@ -397,7 +397,7 @@ theorem sl_chain_end {P : HashSig.HashInput} (hP : P.length = 18) {l tree leaf i
     (hpre : ∀ j < spSteps, chainPre (ρ .c0) ((slT 0).eval ρ) i j =
       P ++ HashSig.address l tree Sphincs.AddressType.chain leaf i j)
     (hk : spDigit ρ i < 16)
-    (hs : Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i (spDigit ρ i) u)) slSt i
+    (hs : Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (slSlot i (spDigit ρ i)) slSt i
       (spDigit ρ i) spSteps)) :
     Id.run (Sphincs.chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) (spDigit ρ i) 15) =
       gridValue (fun k => (slSt k).eval ρ) i := by
@@ -409,7 +409,7 @@ theorem sl_chain_end {P : HashSig.HashInput} (hP : P.length = 18) {l tree leaf i
     have hd : spDigit ρ i < spSteps := by simp only [spSteps]; omega
     have hw := wotsChain_sound hd hs
     have e := sp_chain_kWalk hP l tree leaf i (15 - spDigit ρ i) (spDigit ρ i)
-      (slotValue (ρ (.cv i (spDigit ρ i) 0)) (ρ (.cv i (spDigit ρ i) 1))) (length_slotValue _ _)
+      (slotValue (ρ (.start (2 * i))) (ρ (.start (2 * i + 1)))) (length_slotValue _ _)
     rw [show spDigit ρ i + (15 - spDigit ρ i) = 15 by omega] at e
     rw [e]
     show _ = gridAt slSt ρ i
@@ -466,32 +466,39 @@ structure SpLayerCells (ρ : LName → E) (P : HashSig.HashInput) (l tree leaf :
   keyT : ∀ t < 256, K.toBytes ((ρ .key).limb 0 + K.ofBits (t * 2 ^ 24)) =
     HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 t ++ HashSig.bigEndian 4 leaf
 
-private theorem y_mul_ofLimbs (t : K) : word 0 1 * E.ofLimbs t 0 = E.ofLimbs 0 t := by
-  show E.ofLimbs (K.ofBits 0 * t + K.ofBits 1 * 0) (K.ofBits 0 * 0 + K.ofBits 1 * t + K.ofBits 1 * 0 * g) = _
-  rw [show K.ofBits 0 = 0 from rfl, show K.ofBits 1 = 1 from rfl]
-  simp
+theorem y_mul_ofLimbs (t : K) : word 0 1 * E.ofLimbs t 0 0 = E.ofLimbs 0 t 0 := by
+  rw [show word 0 1 = y from rfl, mul_comm, Value.ofLimbs_mul_y, add_zero]
 
-/-- **A T cell's limbs**: `ep1`'s low limb, then the key's low limb with the type `T`. -/
-theorem slT_limbs {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) (T : ℕ) :
-    ((slT T).eval ρ).limb 0 = (ρ .ep1).limb 0 ∧
-      ((slT T).eval ρ).limb 1 = (ρ .key).limb 0 + K.ofBits T := by
-  have hk : ρ .key = E.ofLimbs ((ρ .key).limb 0) 0 := by
-    rw [← ofK_eq_ofLimbs]; exact eq_ofK_limb hc.key
+/-- **A T cell**, `ep1 + y (key + T)` with the key in `K`. -/
+theorem slT_eval (hk : IsInK (ρ .key)) (T : ℕ) :
+    (slT T).eval ρ = ρ .ep1 + E.ofLimbs 0 ((ρ .key).limb 0 + K.ofBits T) 0 := by
+  have hk' : ρ .key = E.ofLimbs ((ρ .key).limb 0) 0 0 := by
+    rw [← ofK_eq_ofLimbs]; exact eq_ofK_limb hk
   have hX : (if T = 0 then lv .key else .add (lv .key) (kn T) : Tm LName).eval ρ =
-      E.ofLimbs ((ρ .key).limb 0 + K.ofBits T) 0 := by
+      E.ofLimbs ((ρ .key).limb 0 + K.ofBits T) 0 0 := by
     split
     · rename_i h
       subst h
       show ρ .key = _
       rw [show K.ofBits 0 = 0 from rfl, add_zero]
-      exact hk
-    · show ρ .key + E.ofLimbs (K.ofBits T) (K.ofBits 0) = _
-      nth_rewrite 1 [hk]
-      show E.ofLimbs ((ρ .key).limb 0 + K.ofBits T) (0 + K.ofBits 0) = _
+      exact hk'
+    · show ρ .key + E.ofLimbs (K.ofBits T) (K.ofBits 0) (K.ofBits 0) = _
+      nth_rewrite 1 [hk']
+      show E.ofLimbs ((ρ .key).limb 0 + K.ofBits T) (0 + K.ofBits 0) (0 + K.ofBits 0) = _
       rw [show K.ofBits 0 = 0 from rfl, add_zero]
   have e : (slT T).eval ρ = ρ .ep1 + word 0 1 * (if T = 0 then lv .key else .add (lv .key) (kn T) : Tm LName).eval ρ :=
     rfl
-  rw [e, hX, y_mul_ofLimbs, limb_add, limb_add]
+  rw [e, hX, y_mul_ofLimbs]
+
+/-- A T cell's top limb is zero when `ep1`'s is. -/
+theorem slT_limb2 (hep : (ρ .ep1).limb 2 = 0) (hk : IsInK (ρ .key)) (T : ℕ) : ((slT T).eval ρ).limb 2 = 0 := by
+  rw [slT_eval hk, limb_add, hep, Value.ofLimbs_limb2, add_zero]
+
+/-- **A T cell's limbs**: `ep1`'s low limb, then the key's low limb with the type `T`. -/
+theorem slT_limbs {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) (T : ℕ) :
+    ((slT T).eval ρ).limb 0 = (ρ .ep1).limb 0 ∧
+      ((slT T).eval ρ).limb 1 = (ρ .key).limb 0 + K.ofBits T := by
+  rw [slT_eval hc.key, limb_add, limb_add]
   simp [hc.epHi]
 
 /-- The encoding row's prefix: `P ‖ ADRS(layer, tree, encoding, leaf)`. -/

@@ -104,16 +104,6 @@ theorem atom_congr {σ σ' : Val} (a : Atom) (h : ∀ v ∈ a.vals, σ v = σ' v
   | _ => simp only [Atom.vals, List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp,
       forall_eq] at h; simp only [Atom.Holds, h]
 
-theorem mem_valsList_of_mem {s : Stmt} {ss : List Stmt} (hs : s ∈ ss) {v : V} (hv : v ∈ s.vals) :
-    v ∈ Stmt.valsList ss := by
-  induction ss with
-  | nil => simp at hs
-  | cons t ts ih =>
-      simp only [Stmt.valsList, List.mem_append]
-      rcases List.mem_cons.mp hs with rfl | h
-      · exact Or.inl hv
-      · exact Or.inr (ih h)
-
 mutual
 theorem holds_congr {σ σ' : Val} : ∀ (s : Stmt), (∀ v ∈ s.vals, σ v = σ' v) →
     ∀ (next : Prop) (kret : List E → Prop),
@@ -183,14 +173,6 @@ theorem holdsList_frame {hi : Nat} {σ σ' : Val} {ss : List Stmt}
   | nil => rfl
   | cons x xs ih => simp [ih]
 
-theorem numBelow_valsArms {hi : Nat} (arms : List (List Stmt))
-    (h : ∀ a ∈ arms, NumBelow hi (Stmt.valsList a)) : NumBelow hi (Stmt.valsArms arms) := by
-  induction arms with
-  | nil => exact NumBelow.nil hi
-  | cons a as ih =>
-      simp only [Stmt.valsArms]
-      exact (h a (by simp)).append (ih fun b hb => h b (by simp [hb]))
-
 /-! ## Blocks in sequence -/
 
 @[simp] theorem holdsList_cons_atom (a : Atom) (ss : List Stmt) (next : Prop) (kret : List E → Prop)
@@ -230,26 +212,6 @@ theorem Completes.mono {lo hi lo' hi' : Nat} {ss : List Stmt} {σ : Val} {P Q : 
 def upds (σ : Val) : List (Nat × E) → Val
   | [] => σ
   | (k, e) :: l => Function.update (upds σ l) (.n k) e
-
-theorem upds_cons_self (σ : Val) (k : Nat) (e : E) (l : List (Nat × E)) :
-    upds σ ((k, e) :: l) (.n k) = e := by simp [upds]
-
-theorem upds_cons_ne (σ : Val) {k j : Nat} (e : E) (l : List (Nat × E)) (h : j ≠ k) :
-    upds σ ((k, e) :: l) (.n j) = upds σ l (.n j) := by
-  simp only [upds]
-  exact Function.update_of_ne (by simp only [ne_eq, V.mk.injEq, true_and]; exact h) _ _
-
-theorem upds_of_not_mem (σ : Val) {v : V} : ∀ (l : List (Nat × E)), (∀ p ∈ l, v ≠ .n p.1) →
-    upds σ l v = σ v
-  | [], _ => rfl
-  | (k, e) :: l, h => by
-      simp only [upds]
-      rw [Function.update_of_ne (h (k, e) (by simp)), upds_of_not_mem σ l fun p hp => h p (by simp [hp])]
-
-theorem upds_ext {lo hi : Nat} (σ : Val) (l : List (Nat × E)) (h : ∀ p ∈ l, lo ≤ p.1 ∧ p.1 < hi) :
-    Ext lo hi σ (upds σ l) := by
-  intro w hw
-  exact upds_of_not_mem σ l fun p hp => hw p.1 (h p hp).1 (h p hp).2
 
 end
 end LeanVM.Guest.B1.Sig

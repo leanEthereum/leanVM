@@ -15,6 +15,7 @@ import LeanVM.Guest.WithHashBridge
 public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Protocol.OpenWithHash
 import LeanVM.Guest.Child.Reads
+import LeanVM.Protocol.KeccakHash
 
 /-!
 # The rebuilt openings agree
@@ -399,17 +400,21 @@ theorem steps_of_run {P : ℕ → List (ℕ × Opening) → Prop}
     exact hsteps rest orest step hstep
   | commit height width row k ih =>
     intro hs s r hir hR h
-    obtain ⟨x0, x1, b0, b1, -, -, hg, h⟩ :=
+    obtain ⟨root, b1, -, hg, h⟩ :=
       (Compile.runWithHash_commit_eq_some_iff keccak256 keccakF1600 height width row k s r).mp h
     obtain ⟨xs, os, h1, h2, hsteps⟩ := ih (hs ++ [height])
       { s with sponge := absorb (m := Id) keccakF1600
-                 (absorb (m := Id) keccakF1600 s.sponge x0 dsObserve) x1 dsObserve,
+                 (absorb (m := Id) keccakF1600 s.sponge (digestHalves root).1 dsObserve)
+                 (digestHalves root).2 dsObserve,
                proof := b1,
-               roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)],
-               read := { s.read with scalars := s.read.scalars ++ [x0, x1] } } r hir
+               roots := s.roots ++ [(root, height, width, row)],
+               read := { s.read with scalars := s.read.scalars ++
+                 [(digestHalves root).1, (digestHalves root).2] } } r hir
       (by simp [hR]) h
-    refine ⟨x0 :: x1 :: xs, os, by simpa using h1, h2, fun rest orest step hstep ↦ ?_⟩
-    simp only [Limits.queryStepsOf, List.cons_append, hg] at hstep
+    refine ⟨(digestHalves root).1 :: (digestHalves root).2 :: xs, os, by simpa using h1, h2,
+      fun rest orest step hstep ↦ ?_⟩
+    simp only [Limits.queryStepsOf, List.cons_append, hg, Prod.mk.eta,
+      LeanVM.Protocol.KeccakHash.digestOfScalars_digestScalars] at hstep
     exact hsteps rest orest step hstep
   | query i ps k ih =>
     intro hs s r hir hR h

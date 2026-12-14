@@ -25,8 +25,8 @@ Ported from the BLAKE2s-era `B1/Basic.lean` (its hash-chain runs dropped; the du
 
 * `rel_iff_sem`, `relN_succ_iff`: a function's relation is its body's (`Program.Rel` is a fixed
   point, `rel_iff`), and at a finite depth its calls are one level shallower.
-* `word_*`: the constants the data writes as `word c0 c1`, as the Spec's words (`y`, `y⁻¹`,
-  `y·E(t)`, `E(n)`, `g^a`).
+* `word_*`: the constants the data writes as `word c0 c1 c2`, as the Spec's words (`y`, `y²`,
+  `y⁻¹`, `E(n)`, `g^a`).
 * `ReadsAt rd p xs`: the words `xs` lie in memory from the pointer `p`, word `k` at `p·g^k`;
   `loadHolds_mul_gen_pow`: a load through `p·g^j` at offset `k` is the load at offset `j + k`;
   `loadHolds_unique`.
@@ -88,8 +88,11 @@ theorem word_two_pow {a : ℕ} (h : a < 64) : word (2 ^ a) 0 = gen ^ a := by
 
 theorem word_y : word 0 1 = y := by rw [y_eq]; rfl
 
-/-- `Y_INV = x + y`, the data's `word 2 1`. -/
-theorem word_y_inv : word 2 1 = y⁻¹ := by rw [y_inv]; rfl
+/-- `Y_SQ = y²`, the data's `word 0 0 1`. -/
+theorem word_y_sq : word 0 0 1 = y * y := by rw [y_mul_y]; rfl
+
+/-- `Y_INV = 1 + y²`, the data's `word 1 0 1`. -/
+theorem word_y_inv : word 1 0 1 = y⁻¹ := by rw [y_inv]; rfl
 
 /-! ## Words in `K` -/
 
@@ -139,6 +142,26 @@ theorem loadHolds_mul_gen_pow (rd : K → Option E) (p : E) (j k : ℕ) (w : E) 
     rw [limb0_mul_ofK, mul_assoc, Parameters.addressOfIndex, Parameters.addressOfIndex, ←
         pow_add]
     exact h
+
+/-- Two runs of words, one after the other. -/
+theorem readsAt_append {rd : K → Option E} {p : E} {xs ys : List E} :
+    ReadsAt rd p (xs ++ ys) ↔ ReadsAt rd p xs ∧ ReadsAt rd (p * gen ^ xs.length) ys := by
+  constructor
+  · intro h
+    refine ⟨fun k hk => ?_, fun k hk => ?_⟩
+    · have := h k (by rw [List.length_append]; omega)
+      rwa [List.getElem_append_left hk] at this
+    · have := h (xs.length + k) (by rw [List.length_append]; omega)
+      rw [List.getElem_append_right (by omega)] at this
+      simp only [Nat.add_sub_cancel_left] at this
+      exact (loadHolds_mul_gen_pow rd p _ k _).mpr this
+  · rintro ⟨h1, h2⟩ k hk
+    rw [List.length_append] at hk
+    by_cases hkx : k < xs.length
+    · rw [List.getElem_append_left hkx]; exact h1 k hkx
+    · rw [List.getElem_append_right (by omega)]
+      have := (loadHolds_mul_gen_pow rd p _ _ _).mp (h2 (k - xs.length) (by omega))
+      rwa [show xs.length + (k - xs.length) = k by omega] at this
 
 theorem loadHolds_unique {rd : K → Option E} {p : E} {k : ℕ} {w w' : E} (h : LoadHolds rd p k w)
     (h' : LoadHolds rd p k w') : w = w' :=
@@ -292,11 +315,12 @@ equal to a function's body by `decide +kernel` on `stmtsEqb`, where `rfl` would 
 sides in the elaborator. -/
 
 /-- Words compared limb by limb. -/
-def eEqb (a b : E) : Bool := decide (a.limb 0 = b.limb 0) && decide (a.limb 1 = b.limb 1)
+def eEqb (a b : E) : Bool :=
+  decide (a.limb 0 = b.limb 0) && decide (a.limb 1 = b.limb 1) && decide (a.limb 2 = b.limb 2)
 
 theorem eEqb_sound {a b : E} (h : eEqb a b = true) : a = b := by
   simp only [eEqb, Bool.and_eq_true, decide_eq_true_eq] at h
-  rw [← ofLimbs_limb a, ← ofLimbs_limb b, h.1, h.2]
+  rw [← ofLimbs_limb a, ← ofLimbs_limb b, h.1.1, h.1.2, h.2]
 
 /-- Values compared, their indices first (`Nat.beq`, which the kernel evaluates on literals). -/
 def vEqb (a b : V) : Bool := a.idx == b.idx && a.tag == b.tag && decide (a.path = b.path)

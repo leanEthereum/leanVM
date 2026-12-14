@@ -8,8 +8,8 @@ public import Statement.Prover.Script
 `runFrom F fuel P S sp cs` runs the script `S` against the verifier's program `P` through the
 Fiat-Shamir sponge `sp`, over the permutation `F` (Keccak-256 the sponge over `F`), and returns the
 proof's bytes: a script's scalar is absorbed and sent at each `read` of `P`, a challenge squeezed
-at each `sample`; a `grind` takes the smallest nonce below `fuel` that passes, and whose challenge
-lies outside `K` where the script asks it, the proof failing if none does, absorbs it and permutes
+at each `sample`; a `grind` takes the smallest nonce below `fuel` that passes, the proof failing if
+none does, absorbs it and permutes
 (`absorbNonce`), the permutation's challenge kept for the next `sample`; a `commit` builds the
 matrix's Merkle tree once and sends its root; a `query` gives the script the rows at the positions
 and puts their pruned opening, read off the tree, after the rest of the proof, the verifier reading
@@ -92,27 +92,20 @@ def buildTreeM (height : Nat) (word : Word) : m Tree := do
 /-! ## Proofs of work -/
 
 /-- The nonce `n` as a scalar: limb `0` holds the 64-bit word `n`. -/
-def nonceOf (n : Nat) : E := E.ofLimbs (K.ofBits n) 0
+def nonceOf (n : Nat) : E := E.ofLimbs (K.ofBits n) 0 0
 
-/-- A nonce's challenge `c` is usable: any challenge, or with `outsideK` one outside `K`, its
-second limb nonzero, as the Keccak GKR's `s` asks. -/
-def nonceUsable (outsideK : Bool) (c : E) : Bool := !outsideK || c.limb 1 != 0
-
-/-- The nonce search from `n`, trying `count` nonces: the first that passes and whose challenge is
-usable, each absorbed with tag `4` into the sponge `sp` and permuted, the permutation's third lane
-checked (`powOk`) and its first two, the challenge, read. -/
-def searchM (bits : Nat) (outsideK : Bool) (sp : Sponge) : Nat → Nat → m (Option E)
+/-- The nonce search from `n`, trying `count` nonces: the first that passes, each absorbed with tag
+`4` into the sponge `sp` and permuted, the permutation's fourth lane checked (`powOk`). -/
+def searchM (bits : Nat) (sp : Sponge) : Nat → Nat → m (Option E)
   | _, 0 => pure none
   | n, count + 1 => do
     let r ← absorbNonce F sp (nonceOf n)
-    if powOk bits r.1 && nonceUsable outsideK (challengeOf r.2.state) then pure (some (nonceOf n))
-    else searchM bits outsideK sp (n + 1) count
+    if powOk bits r.1 then pure (some (nonceOf n))
+    else searchM bits sp (n + 1) count
 
-/-- The proof-of-work search: the smallest nonce below `fuel` that passes, if one does; with
-`outsideK`, the smallest that passes and whose challenge lies outside `K`, stepping past the
-passing nonces whose challenge is not usable. -/
-def findNonceM (bits : Nat) (outsideK : Bool) (sp : Sponge) (fuel : Nat) : m (Option E) :=
-  searchM F bits outsideK sp 0 fuel
+/-- The proof-of-work search: the smallest nonce below `fuel` that passes, if one does. -/
+def findNonceM (bits : Nat) (sp : Sponge) (fuel : Nat) : m (Option E) :=
+  searchM F bits sp 0 fuel
 
 end Monadic
 
@@ -137,15 +130,9 @@ def afterSample (c : E) : Option (Script β) → Option (Script β)
   | some (.sample k) => some (k c)
   | _ => none
 
-/-- Whether a script's proof of work asks for a challenge outside `K`, `false` if it does not
-grind. -/
-def outsideKOf : Option (Script β) → Bool
-  | some (.grind o _) => o
-  | _ => false
-
 /-- The script after a proof of work. -/
 def afterGrind : Option (Script β) → Option (Script β)
-  | some (.grind _ k) => some k
+  | some (.grind k) => some k
   | _ => none
 
 /-- The matrix a script commits, the empty rows if it does not commit one. -/
@@ -187,7 +174,7 @@ def runFrom (fuel : Nat) {α β : Type} :
     let r ← squeeze F sp
     runFrom fuel (k r.1) (Script.afterSample r.1 S) r.2 cs
   | .grind bits k, S, sp, cs => do
-    match ← findNonceM F bits (Script.outsideKOf S) sp fuel with
+    match ← findNonceM F bits sp fuel with
     | none => pure none
     | some n => do
       let r ← absorbNonce F sp n

@@ -114,6 +114,16 @@ theorem sum_flatMap [AddMonoid M] (l : List α) (f : α → List M) :
   | nil => simp
   | cons a l ih => rw [flatMap_cons, sum_append, ih, map_cons, sum_cons]
 
+/-- Every element of the right list of a `Forall₂` is related to one of the left list. -/
+theorem forall₂_mem_right {α β : Type*} {R : α → β → Prop} :
+    ∀ {l₁ : List α} {l₂ : List β}, Forall₂ R l₁ l₂ → ∀ b ∈ l₂, ∃ a ∈ l₁, R a b
+  | _, _, .nil, _, hb => (not_mem_nil hb).elim
+  | a :: _, _ :: _, .cons hab h, b, hb => by
+    rcases mem_cons.mp hb with rfl | hb
+    · exact ⟨a, mem_cons_self, hab⟩
+    · obtain ⟨a', ha', hr⟩ := forall₂_mem_right h b hb
+      exact ⟨a', mem_cons_of_mem _ ha', hr⟩
+
 end
 
 end List

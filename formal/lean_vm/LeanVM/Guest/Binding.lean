@@ -18,9 +18,10 @@ import Common.FieldLaws
 # The statement's digest binds
 
 `statementDigest iv s` hashes the IV, the two claim lists' digests, the DA digest and the
-deferred claim's cells, each as its two lanes (`statement_digest`,
+deferred claim's words, each as its three limbs (`statement_digest`,
 `crates/aggregation/src/statement.rs`). Every encoding on the way is injective at a fixed width
-(`digestBytes`, 32 bytes; a claim's bytes, 80, `LeanXmssClaim.bytes_injective`; `E.toBytes`, 16).
+(`digestBytes`, 32 bytes; a claim's bytes, 80, `LeanXmssClaim.bytes_injective`; `E.toBytes`, 24),
+and the deferred words' zero padding is fixed by their count (`deferredBytes_inj`).
 So two statements with the same digest are equal, or one of the Keccak-256 hashes on the way was
 given two different inputs with the same output: the pairs `collisionCandidates` lists
 (`statementDigest_binds`, and `digest_binds : StatementDigestBinds`). Nothing is assumed of the
@@ -62,16 +63,42 @@ theorem flatMap_inj {α β : Type} {f : α → List β} {n : ℕ} (hn : 0 < n)
 theorem kBytes_inj {a b : K} (h : K.toBytes a = K.toBytes b) : a = b :=
   K.lane_injective (wordBytes_injective h)
 
-theorem length_eBytes (x : E) : (E.toBytes x).length = 16 := rfl
+theorem length_eBytes (x : E) : (E.toBytes x).length = 24 := by
+  simp [E.toBytes, K.toBytes, wordBytes_length]
+
+private theorem length_flatMap_eBytes : ∀ l : List E, (l.flatMap E.toBytes).length = 24 * l.length
+  | [] => rfl
+  | a :: l => by
+    rw [List.flatMap_cons, List.length_append, length_flatMap_eBytes l, length_eBytes,
+      List.length_cons]
+    omega
 
 theorem eBytes_inj {x y : E} (h : E.toBytes x = E.toBytes y) : x = y := by
-  obtain ⟨h1, h2⟩ := List.append_inj h rfl
+  obtain ⟨h01, h2⟩ := List.append_inj h (by simp [K.toBytes, wordBytes_length])
+  obtain ⟨h0, h1⟩ := List.append_inj h01 (by simp [K.toBytes, wordBytes_length])
   apply E.ext
   rintro ⟨i, hi⟩
   match i, hi with
-  | 0, _ => exact kBytes_inj h1
-  | 1, _ => exact kBytes_inj h2
-  | n + 2, hi => exact absurd hi (show ¬ (n + 2 < 2) by omega)
+  | 0, _ => exact kBytes_inj h0
+  | 1, _ => exact kBytes_inj h1
+  | 2, _ => exact kBytes_inj h2
+  | n + 3, hi => exact absurd hi (show ¬ (n + 3 < 3) by omega)
+
+/-- The deferred words' bytes are `24` a word, then `8` zeros after an odd count. -/
+theorem length_deferredBytes (l : List E) :
+    (deferredBytes l).length = 24 * l.length + 8 * (l.length % 2) := by
+  simp only [deferredBytes, List.length_append, List.length_replicate, length_flatMap_eBytes]
+  omega
+
+/-- The deferred words' bytes determine them. -/
+theorem deferredBytes_inj {l l' : List E} (h : deferredBytes l = deferredBytes l') : l = l' := by
+  have hn : l.length = l'.length := by
+    have := congrArg List.length h
+    rw [length_deferredBytes, length_deferredBytes] at this
+    omega
+  simp only [deferredBytes] at h
+  obtain ⟨hb, -⟩ := List.append_inj h (by rw [length_flatMap_eBytes, length_flatMap_eBytes, hn])
+  exact flatMap_inj (n := 24) (by decide) length_eBytes (fun _ _ ↦ eBytes_inj) hb
 
 /-- **A list of claims' bytes determine it**, for claims whose bytes have one positive length and
 determine the claim. -/
@@ -113,9 +140,8 @@ theorem statementPreimage_inj {iv iv' : Digest256} {s s' : NodeStatement}
   obtain ⟨h123, h4⟩ := List.append_inj h1234 (by simp [digestBytes_length])
   obtain ⟨h12, h3⟩ := List.append_inj h123 (by simp [digestBytes_length])
   obtain ⟨h1, h2⟩ := List.append_inj h12 (by simp [digestBytes_length])
-  have hcells := flatMap_inj (n := 16) (by decide) length_eBytes (fun _ _ ↦ eBytes_inj) h5
   exact ⟨digestBytes_injective h1, digestBytes_injective h2, digestBytes_injective h3,
-    digestBytes_injective h4, toWords_inj hcells⟩
+    digestBytes_injective h4, toWords_inj (deferredBytes_inj h5)⟩
 
 /-! ## The binding -/
 

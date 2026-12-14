@@ -22,10 +22,9 @@ completeness need of `VerifySub/CompleteB`, without its proof's imports.
 
 `VsWords fs`: the words facts of `verify_sub`'s callees' pure callees, at the frame sizes `fs`
 (`TotalLe`, `TotalLeOn`), with their constants, and the weights of `verify_tables`' and the
-terminal's callees. `vsStaticS`: the statically bounded callees `Kst` bounds, the grind checks,
-the opening message and the arms of the `squeeze_point_from` and `bus_grind_check` dispatches
-(`armMax`: a dispatch's bound). `VerifySub/CompleteB` adds `open_stacked`'s facts (`VsWordsOs`)
-and the bounds over the fifteen callees.
+terminal's callees. `vsStaticS`: the statically bounded callees `Kst` bounds, `keccak_claims` and
+the arms of the `squeeze_point_from` dispatch (`armMax`: a dispatch's bound). `VerifySub/CompleteB`
+adds `open_stacked`'s facts (`VsWordsOs`) and the bounds over the fourteen callees.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -42,14 +41,10 @@ open LeanVM.Guest.Memory
 def squeezeNames : List FnId :=
   [fn_idx% «squeeze_point_from__L20», fn_idx% «squeeze_point_from__L21», fn_idx% «squeeze_point_from__L22», fn_idx% «squeeze_point_from__L23», fn_idx% «squeeze_point_from__L24», fn_idx% «squeeze_point_from__L25», fn_idx% «squeeze_point_from__L26», fn_idx% «squeeze_point_from__L27», fn_idx% «squeeze_point_from__L28», fn_idx% «squeeze_point_from__L29», fn_idx% «squeeze_point_from__L30»]
 
-/-- `bus_grind_check`'s arms, by the push depth's excess `0 .. 13`. -/
-def busGrindNames : List FnId :=
-  [fn_idx% «bus_grind_check__L0», fn_idx% «bus_grind_check__L1», fn_idx% «bus_grind_check__L2», fn_idx% «bus_grind_check__L3», fn_idx% «bus_grind_check__L4», fn_idx% «bus_grind_check__L5», fn_idx% «bus_grind_check__L6», fn_idx% «bus_grind_check__L7», fn_idx% «bus_grind_check__L8», fn_idx% «bus_grind_check__L9», fn_idx% «bus_grind_check__L10», fn_idx% «bus_grind_check__L11», fn_idx% «bus_grind_check__L12», fn_idx% «bus_grind_check__L13»]
-
 /-- **`verify_sub`'s statically bounded callees** but `g_power_of_word`, `log2_ceil_in_the_exponent`
-and `certify_placement`: the opening message, `keccak_claims` and the two dispatches' arms. -/
+and `certify_placement`: `keccak_claims` and the `squeeze_point_from` dispatch's arms. -/
 def vsStaticS : List FnId :=
-  [fn_idx% «opening_message__L1_L1», fn_idx% «keccak_claims»] ++ squeezeNames ++ busGrindNames
+  fn_idx% «keccak_claims» :: squeezeNames
 
 /-- A dispatch's bound: the largest of its arms'. -/
 def armMax (K : FnId → ℕ) (names : List FnId) : ℕ := lmax (names.map K)

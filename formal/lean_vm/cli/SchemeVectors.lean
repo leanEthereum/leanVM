@@ -25,7 +25,7 @@ the first argument overrides it) and on each scheme's rejected signatures
   two signatures whose digest's digits sum to one less and one more than the target.
 
 leanSPHINCS's key generation and signing (its known answer) are `lean_sphincs`'s `signature-kat`,
-which compiles the statement's signer with the `@[csimp]` restatements it needs; no gate runs it.
+which the gate's `lean_sphincs` stage and the `lean-sphincs-formalization` job run.
 
 The exit code is `0` when every case passes. Not a proof: evidence that the statement's schemes are
 the crate's.

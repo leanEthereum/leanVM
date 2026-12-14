@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Lift.OsCallees
 public import LeanVM.Guest.B1.Fs.Message
-public import LeanVM.Guest.B1.Fs.TailRoundP
+public import LeanVM.Guest.B1.Fs.PlainRoundP
 public import LeanVM.Guest.B1.Whir.Flat
 import LeanVM.Guest.B1.Bits.GrindPlaced
 public import LeanVM.Guest.Data.NameStrings
@@ -18,21 +18,21 @@ public import LeanVM.Guest.Data.NameStrings
 # The callees' meanings, by name
 
 `osKindOf f`: the kind of callee `f` names, read from `osKindTable` (the named callees of
-`open_stacked__L{m}`: `opening_tail_round`, `opening_message`,
+`open_stacked__L{m}`: `plain_round`, `opening_message`,
 `squeeze_point_from`, `verify_merkle_cap`, `fold_final_msg`, `is_zero`; each
 with its meaning `OsKind.Pre` and its loads `OsKind.spec`). `decode_query_windows`, the
 `opening_queries` specializations and the loop helpers are the other callees, placed apart.
 `osKindTable_ok`: every entry names a deployed specialization of its kind (a kernel check), so
-`kindD`: a named leaf callee (`OsKind.leaf`: `verify_merkle_cap`, `fold_final_msg`, `is_zero`) is
+a named leaf callee (`OsKind.leaf`: `verify_merkle_cap`, `fold_final_msg`, `is_zero`) is
 complete placed on its meaning, its loads in the caller's words. The Fiat-Shamir callees
-(`opening_tail_round`, `opening_message`, `squeeze_point_from`) each return a pointer to their own
+(`plain_round`, `opening_message`, `squeeze_point_from`) each return a pointer to their own
 state run, so they are no leaves: their placed completeness hands back that run
-(`Fs/TailRoundC`, `Fs/SqueezePointC`). Their loads (`OsKind.spec`) read the sponge's run at the
-argument pointer, its thirteen cells.
+(`Fs/PlainRoundC`, `Fs/SqueezePointC`). `opening_message` and `squeeze_point_from` read the
+sponge's run at the argument pointer, its thirteen cells (`OsKind.spec`); `plain_round` reads only
+its capacity cells `8 .. 12` (`OsKind.capArgs`), so a sponge pointer naming its state suffices.
 
 `FixedReads`, `fixedReads_region`: loads whose words every memory holding the caller's words
-holds the same lie in their region. `osCR rd Sp X`: the call relation of the memory `rd`, each
-named callee's meaning and `X` (for the body, `OsXOk`: its loads fixed), `Sp` for the others.
+holds the same lie in their region.
 
 -/
 
@@ -49,7 +49,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
 /-- The kinds of `open_stacked`'s named callees. -/
 inductive OsKind where
-  | tail
+  | plain
   | msg (n nonce : ℕ)
   | spf (n : ℕ)
   | cap (d : ℕ)
@@ -59,7 +59,7 @@ inductive OsKind where
 
 /-- A kind's meaning. -/
 def OsKind.Pre : OsKind → Reader → List E → List E → Prop
-  | .tail => MeaningOpeningTailRound
+  | .plain => MeaningPlainRound
   | .msg n nonce => MeaningOpeningMessage n nonce
   | .spf n => MeaningSqueezePointFrom n
   | .cap d => MeaningVerifyMerkleCap d
@@ -68,12 +68,17 @@ def OsKind.Pre : OsKind → Reader → List E → List E → Prop
 
 /-- A kind's loads: the argument index and the words read from it. -/
 def OsKind.spec : OsKind → List (ℕ × ℕ)
-  | .tail => [(0, 13), (1, 2)]
+  | .plain => [(1, 2)]
   | .msg n nonce => [(0, 13), (1, n + nonce), (2, n)]
   | .spf n => [(0, 13), (2, n)]
   | .cap d => merkleCapSpec d
   | .ffm n => foldFinalSpec n
   | .iz => []
+
+/-- A kind's sponge pointers read at their capacity cells `8 .. 12` only. -/
+def OsKind.capArgs : OsKind → List ℕ
+  | .plain => [0]
+  | _ => []
 
 /-- A kind whose callee is a leaf: it returns no pointer into its own frame. -/
 def OsKind.leaf : OsKind → Bool
@@ -82,9 +87,9 @@ def OsKind.leaf : OsKind → Bool
 
 /-- The named callees and their kinds. -/
 def osKindTable : List (FnId × OsKind) :=
-  [(fn_idx% «is_zero», OsKind.iz), (fn_idx% «opening_tail_round», .tail),
-    (fn_idx% «opening_message__L6_L1», .msg 6 1), (fn_idx% «opening_message__L8_L1», .msg 8 1), (fn_idx% «opening_message__L12_L1», .msg 12 1),
-    (fn_idx% «opening_message__L20_L1», .msg 20 1), (fn_idx% «opening_message__L36_L1», .msg 36 1),
+  [(fn_idx% «is_zero», OsKind.iz), (fn_idx% «plain_round», .plain),
+    (fn_idx% «opening_message__L4_L1», .msg 4 1), (fn_idx% «opening_message__L8_L1», .msg 8 1),
+    (fn_idx% «opening_message__L16_L1», .msg 16 1), (fn_idx% «opening_message__L32_L1», .msg 32 1),
     (fn_idx% «squeeze_point_from__L6», .spf 6), (fn_idx% «squeeze_point_from__L7», .spf 7),
     (fn_idx% «squeeze_point_from__L8», .spf 8), (fn_idx% «squeeze_point_from__L9», .spf 9),
     (fn_idx% «squeeze_point_from__L10», .spf 10), (fn_idx% «squeeze_point_from__L11», .spf 11),
@@ -117,7 +122,7 @@ theorem os_mem_of_lookup {f : FnId} {K : OsKind} :
 
 /-- An entry names a deployed specialization of its kind. -/
 def osKindEntryOk : FnId × OsKind → Bool
-  | (f, .tail) => f == fn_idx% «opening_tail_round»
+  | (f, .plain) => f == fn_idx% «plain_round»
   | (f, .msg n nonce) => decide ((n, nonce) ∈ omDeployed) && f == omName (n, nonce)
   | (f, .spf n) => decide (n ∈ spfDeployed) && f == spfName n
   | (f, .cap d) => decide ((f, d) ∈ merkleCapNames)
@@ -131,28 +136,6 @@ theorem osKindOf_isZero : osKindOf fn_idx% «is_zero» = some .iz := by decide +
 theorem osKindEntry_ok {f : FnId} {K : OsKind} (hK : osKindOf f = some K) :
     osKindEntryOk (f, K) = true :=
   List.all_eq_true.mp osKindTable_ok _ (os_mem_of_lookup osKindTable hK)
-
-/-- **A named leaf callee is complete placed on its meaning, its loads in the caller's words.** -/
-theorem kindD (h : OsCalleesRegD fs cert κ) {f : FnId} {K : OsKind}
-    (hK : osKindOf f = some K) (hl : K.leaf = true) : CompleteRelRegD fs cert κ f K.Pre (RegPtrs K.spec) := by
-  have he := osKindEntry_ok hK
-  cases K with
-  | tail | msg _ _ | spf _ => simp [OsKind.leaf] at hl
-  | cap d =>
-    simp only [osKindEntryOk, decide_eq_true_eq] at he
-    exact h.merkleCap _ he
-  | ffm n =>
-    simp only [osKindEntryOk, decide_eq_true_eq] at he
-    exact h.foldFinal _ he
-  | iz =>
-    simp only [osKindEntryOk, beq_iff_eq] at he
-    subst he; exact h.iz
-
-/-- **Every named leaf callee is complete placed on its meaning, its loads in the caller's words**,
-on memories defined below `2^κ`. -/
-theorem kindD_holds {f : FnId} {K : OsKind} (hK : osKindOf f = some K) (hl : K.leaf = true) :
-    CompleteRelRegD fs cert κ f K.Pre (RegPtrs K.spec) :=
-  kindD (osCalleesRegD_holds κ) hK hl
 
 /-! ## Fixed loads -/
 
@@ -169,44 +152,6 @@ theorem fixedReads_region {spec : List (ℕ × ℕ)} {a : List E} {M : Layout}
   obtain ⟨ws, hl, hr⟩ := h q hq
   obtain ⟨rd0, hl0, hm0⟩ := hex
   exact forced_load_region (v := ws[t]'(by omega)) hl0 hm0 fun rd hl hm ↦ hr rd hl hm t (by omega)
-
-/-! ## The call relation -/
-
-/-- **The call relation of a memory**: a named callee's meaning there, and `X` of its arguments
-(the facts of its loads the meaning does not fix); else `Sp`. -/
-@[irreducible] def osCR (rd : Reader) (Sp : FnId → List E → List E → Prop)
-    (X : OsKind → List E → Prop) : CallRel := fun f a r ↦
-  match osKindOf f with
-  | some K => K.Pre rd a r ∧ X K a
-  | none => Sp f a r
-
-theorem osCR_named {rd : Reader} {Sp : FnId → List E → List E → Prop} {X : OsKind → List E → Prop}
-    {f : FnId} {K : OsKind} (hK : osKindOf f = some K) {a r : List E} (h : K.Pre rd a r)
-    (hX : X K a) : osCR rd Sp X f a r := by
-  unfold osCR; rw [hK]; exact ⟨h, hX⟩
-
-theorem osCR_special {rd : Reader} {Sp : FnId → List E → List E → Prop}
-    {X : OsKind → List E → Prop} {f : FnId} (hK : osKindOf f = none) {a r : List E}
-    (h : Sp f a r) : osCR rd Sp X f a r := by
-  unfold osCR; rw [hK]; exact h
-
-theorem os_allOk_mono {C C' : CallRel} {rd : Reader} {σ : Val} (hC : ∀ f a r, C f a r → C' f a r) :
-    ∀ {ss : List Stmt}, AllOk C rd σ ss → AllOk C' rd σ ss := fun h s hs ↦ by
-  have h0 := h s hs
-  match s, h0 with
-  | .atom _, h0 => exact h0
-  | .call .., h0 => exact hC _ _ _ h0
-  | .callIf .., h0 => exact ⟨h0.1, fun hc ↦ hC _ _ _ (h0.2 hc)⟩
-  | .ret _, h0 => exact h0
-  | .ite .., h0 => exact h0
-  | .match_ .., h0 => exact h0
-  | .dispatch .., h0 =>
-    obtain ⟨j, hj, hx, hc⟩ := h0
-    exact ⟨j, hj, hx, hC _ _ _ hc⟩
-
-/-- The facts of a named callee's loads its meaning does not fix: its read words, fixed on every
-memory holding `M`. -/
-def OsXOk (κ : ℕ) (M : Layout) (K : OsKind) (a : List E) : Prop := FixedReads κ K.spec a M
 
 end
 end LeanVM.Guest.B1

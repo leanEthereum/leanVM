@@ -53,8 +53,6 @@ def anyW (n : ℕ) : ℕ :=
 def monoW (n : ℕ) : ℕ :=
   (omT op).getD 4 0 + walkW (kcCcLp op 2) (kcCcLp op 3) n + (kcCcmT op).getD (lastIdx n) 0
 
-theorem lastIdx_lt (n : ℕ) : lastIdx n < 17 := Nat.mod_lt _ (by decide)
-
 theorem cclNames_eq {k : ℕ} (hk : k < 17) :
     B1.Digest.cclNames[k]! = B1.Digest.cclNames.getD k 0 := by
   interval_cases k <;> rfl
@@ -82,7 +80,7 @@ theorem any_weight_le {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {rd : Reader} {t : Tr
   simp only [ccLpNames, List.getD_cons_zero, List.getD_cons_succ] at hL0 hL1
   have hA : bigsOf n < 2 ^ 64 - 1 := by unfold bigsOf; omega
   have hG7 : groupsOf n ≤ 7 := by unfold groupsOf; omega
-  have hk := lastIdx_lt n
+  have hk := B1.Digest.lastIdx_lt n
   obtain ⟨e0, e1⟩ := ccl_ne hk
   let W : Call → ℕ := fun c =>
     if c.f = fn_idx% «child_claim_list_any_loop0» then bigsOf n * kcCcLp op 0
@@ -123,7 +121,7 @@ theorem mono_weight_le {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {rd : Reader} {t : T
   simp only [ccLpNames, List.getD_cons_zero, List.getD_cons_succ] at hL0 hL1
   have hA : bigsOf n < 2 ^ 64 - 1 := by unfold bigsOf; omega
   have hG7 : groupsOf n ≤ 7 := by unfold groupsOf; omega
-  have hk := lastIdx_lt n
+  have hk := B1.Digest.lastIdx_lt n
   obtain ⟨e0, e1⟩ := ml_ne hk
   let W : Call → ℕ := fun c =>
     if c.f = fn_idx% «child_claim_list_mono_loop0» then bigsOf n * kcCcLp op 2

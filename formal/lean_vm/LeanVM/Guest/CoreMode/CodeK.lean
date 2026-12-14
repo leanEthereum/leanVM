@@ -188,7 +188,7 @@ noncomputable def codeStepK (Cf : CFun) (E : Mode.Env) (ml : List (ℕ × ℕ)) 
   OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins
     (fun _ _ _ ↦ FK.andK (pNone p) (FK.natF (Nat.succ i) fun j ↦ k j none))
     (fun _ _ _ ↦ FK.andK (pNone p) (FK.natF (Nat.succ i) fun j ↦ k j none))
-    (fun _ _ _ ↦ FK.andK (pNone p) (FK.natF (Nat.succ i) fun j ↦ k j none))
+    (fun _ _ _ _ ↦ FK.andK (pNone p) (FK.natF (Nat.succ i) fun j ↦ k j none))
     (fun o1 o2 o3 m ↦ FK.andK (pNone p) (FK.natF (Nat.succ i) fun j ↦ derefK J o1 o2 o3 m (k j)))
     (fun oc od of ↦ FK.andK (jumpK Cf E ml dl jc i p oc od of) (FK.natF (Nat.succ i) fun j ↦ k j none))
     (fun _ _ _ _ _ _ _ _ _ _ _ ↦ FK.andK (pNone p) (FK.natF (Nat.succ i) fun j ↦ k j none))
@@ -259,7 +259,7 @@ theorem dspLens_eqK (body : List Stmt) : stmtsFold dspLenS body [] = dspLens bod
 
 /-- `callJ` of an instruction the walk has passed, one dispatch on it. -/
 noncomputable def callJK (Cf : CFun) (ins : OffsetInstruction) : Bool :=
-  OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+  OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true)
     (fun _ _ _ _ ↦ true) (fun a b c ↦ callJ Cf (.jump a b c)) (fun _ _ _ _ _ _ _ _ _ _ _ ↦ true)
 
 theorem callJK_eq (Cf : CFun) (ins : OffsetInstruction) : callJK Cf ins = callJ Cf ins := by

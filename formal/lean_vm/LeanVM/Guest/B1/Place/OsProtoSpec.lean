@@ -31,14 +31,16 @@ An arm `open_stacked__L{m}` at the rate `ri` runs the body `osBody (osCfgR m ri)
 rate's rows). Each level dispatches on the rate's selector into three helpers, which the lift
 places by their own placed statements: `level_positions` (the first word and the sponge's
 pointer, the queries' cells, the window table), `level_queries` (`λ`, `0` at the final level, the
-round coefficients, the high part, the queries' cells, `zeros`, the window table), and, at a
-non-final level, `level_residual` (the queries' cells, the row of `basis_d`, the high part, `μ`).
+level's fold challenges, the final level's normalized polynomial or `0`, the queries' cells,
+`zeros`, the window table), and, at a non-final level, `level_residual` (the queries' cells, the
+row of `basis_d`, `μ`).
 `osLpCallOf c l`, `osLqCallOf c l`, `osLrCalls c`: those dispatches' arguments and returns, in the
 template's values.
 
 The sponge's honest data `OsSpD`: the parameter pointer `fs0` and its state `S0`, each level's data
-(`MidW`, `FinWD`: its rounds' and message's words, the pointers its message and positions
-materialize, its callees' returned pointers), the closing rounds' words and returned pointers;
+(`MidW`, `FinWD`: its rounds' words and returned pointers, its root halves or polynomial, the
+pointers its positions materialize, its callees' returned pointers), the closing rounds' words and
+returned pointers;
 `OsSpD.withP`: the same data at the pointers `OsPtrs` the placement picks. `osLvStA`: the state entering each level; `OsSpMemA`: what the memory holds for the sponge (each
 pointer naming its state, each materialized or returned output run held); `osLvDA`: each level's
 helpers' data (`level_positions`' first word, state, pointer and return; `λ`, `μ`).
@@ -56,13 +58,13 @@ configuration `c`:
   the one before it, `ties`), its repeats (`reps`), which with the openers are every query once
   (`cover`), the marks and folds the queries' cells end with (`marks`, `folds`), the final level's
   folds the final polynomial's values (`finals`);
-* on every memory holding the buffers at the base `b` (`OsMemA`): the rounds and the high part
-  where the queries read them (`qMem`);
+* on every memory holding the buffers at the base `b` (`OsMemA`): the fold challenges and the
+  final polynomial where the queries read them (`qMem`);
 * `z`, `e1`, `e2`: level 0's zero lanes (`zeros = g^z`, which its rows lead with) and the exponents
   of the two small powers the head asserts (`assert_small_g_power`, which the lift places apart);
 * `tcl`: the claim entering the closing rounds; `fold_final_msg` returning `res` (`ffm_ok`); the named
-  callees' reads at their honest values (`named_ok`, `OsNamedR`), the messages' lengths and the closing
-  rounds' count (`msg_len`, `tw_len`);
+  callees' reads at their honest values (`named_ok`, `OsNamedR`), the rounds' and the polynomial's
+  lengths and the closing rounds' count (`pairs_len`, `poly_len`, `tw_len`);
 * **the body**: at every base, every choice of the sponge's pointers (`OsPtrs`) and every memory
   `rd0` defined below `2^11`, values on which the body
   before its return holds for every callee relation `C` and memory satisfying `OsHA` (the words at
@@ -71,9 +73,9 @@ configuration `c`:
   the inline grinds' range checks read (`LowAgree`), returning `[tgt, PT, PT1, inn, res]`,
   allocating the buffers at their bases, every call at its honest values (`osCVA`), the helpers'
   dispatches at their honest values
-  (`OsHelperVals`), the inline grinds' windows exact (`WinEx`), the named callees
-  `opening_message`, `squeeze_point_from` and `opening_tail_round` at their honest values from the
-  sponge's states (`OsNamedA`), its frame addresses at the sponge's pointers (`OsAddrA`).
+  (`OsHelperVals`), the inline grinds' windows exact (`WinEx`), the named callees `plain_round`,
+  `opening_message` and `squeeze_point_from` at their honest values from the sponge's states
+  (`OsNamedA`), its frame addresses at the sponge's pointers (`OsAddrA`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -88,20 +90,21 @@ open LeanVM.Guest.B1.Whir
 
 /-! ## The buffers -/
 
+/-- `level_roots`, `fold_challenges`, `ood_z` (`osSizesL`'s order). -/
 abbrev osIxRootsA : ℕ := 1
 abbrev osIxFchA : ℕ := 2
-abbrev osIxCoefsA : ℕ := 3
-abbrev osIxHsA : ℕ := 6
+abbrev osIxOodA : ℕ := 5
 /-- The queries' cells (`queries`): each level's positions from its `posOff`, their marks `qMark`
 further and their rows' folds `qFold` further. -/
-abbrev osIxQposA : ℕ := 10
+abbrev osIxQposA : ℕ := 8
 
-/-- The final level's normalized lane, the tail's challenges, the point, `point1`, `basis_d`. -/
-def osIxLaneA (c : OsCfg) : ℕ := 11 + c.yrLevel
-def osIxTchA (c : OsCfg) : ℕ := 12 + c.yrLevel
-def osIxPtA (c : OsCfg) : ℕ := 13 + c.yrLevel
-def osIxPt1A (c : OsCfg) : ℕ := 14 + c.yrLevel
-def osIxBdA (c : OsCfg) : ℕ := 15 + c.yrLevel
+/-- The final level's normalized polynomial `hs`, the tail's challenges, the point, `point1`,
+`basis_d`. -/
+abbrev osIxLaneA : ℕ := 9
+abbrev osIxTchA : ℕ := 10
+abbrev osIxPtA : ℕ := 11
+abbrev osIxPt1A : ℕ := 12
+abbrev osIxBdA : ℕ := 13
 
 /-- Buffer `j`'s pointer, the buffers from `b`. -/
 def osPtrA (c : OsCfg) (b j : ℕ) : E := ofK (addressOfIndex ((bases b (osSizesL c)).getD j 0))
@@ -109,24 +112,15 @@ def osPtrA (c : OsCfg) (b j : ℕ) : E := ofK (addressOfIndex ((bases b (osSizes
 /-- Buffer `j`'s words. -/
 def osOwnA (own : List (List E)) (j : ℕ) : List E := own.getD j []
 
-/-- The high part level `l`'s queries read: the final lane, or the level's row of `level_hs`. -/
+/-- The coefficients level `l`'s queries read: the final level's normalized polynomial, else the
+constant `0`. -/
 def osHsPtrA (c : OsCfg) (b l : ℕ) : E :=
-  if l = c.yrLevel then osPtrA c b (osIxLaneA c) else osPtrA c b osIxHsA * gen ^ (l * hsStride)
+  if l = c.yrLevel then osPtrA c b osIxLaneA else 0
 
 /-! ## The helpers' dispatches -/
 
-/-- Level `l`'s row. -/
-abbrev osLvA (c : OsCfg) (l : ℕ) : OsLv := c.levels.getD l default
-
-/-- The state entering level `l`. -/
-def osLvSt (c : OsCfg) (l : ℕ) : OsSt := (osLevels c 0 (c.levels.take l) (osHead c).2).2
-
 /-- The state before level `l`'s positions. -/
-def osPosSt (c : OsCfg) (l : ℕ) : OsSt :=
-  let lv := osLvA c l
-  let rt := osRates c l (osLvSt c l)
-  let f := osRounds c lv.foldsOff lv.folds rt.2
-  (osQGrind (if l = c.yrLevel then osFinalMsg c lv f.2 else osCommit c l lv f.2).2).2
+def osPosSt (c : OsCfg) (l : ℕ) : OsSt := osPosStL c l (osLvA c l) (osLvSt c l)
 
 /-- Level `l`'s dispatch into `level_positions`: its arguments and returns. -/
 def osLpCallOf (c : OsCfg) (l : ℕ) : List V × List V := osPosCall (osPosSt c l)
@@ -142,23 +136,9 @@ def osResCallsL (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la : ℕ) : �
   | lvl, lv :: rest, mats, k =>
     let rt := rts.getD lvl []
     let bp := osMatP c.plan mats bd (lvl * ligColsCap) (k + 1)
-    let m2 := osMatsAfter c.plan mats bd (lvl * ligColsCap) (k + 1)
-    let hp := osMatP c.plan m2 (osHs c) (lvl * hsStride) bp.2.2
-    ([.n k, .n bp.2.1, .n hp.2.1, .n hp.2.2, .n (rt.getD 2 0), .n (rt.getD 3 0)], osRun (hp.2.2 + 1) 2) ::
+    ([.n k, .n bp.2.1, .n bp.2.2, .n (rt.getD 2 0), .n (rt.getD 3 0)], osRun (bp.2.2 + 1) 2) ::
       osResCallsL c rts tch ich bd ls la (lvl + 1) rest
         (osResidual c rts tch ich bd ls la lvl lv mats k).2.1 (osResidual c rts tch ich bd ls la lvl lv mats k).2.2
-
-/-- A non-final level's call of `level_residual_slow`: its arguments and returns. -/
-def osSlowCall1 (c : OsCfg) (rts : List (List ℕ)) (tch bd lvl : ℕ) (lv : OsLv) (mats : List OsMat) (k : ℕ) :
-    List V × List V :=
-  let rt := rts.getD lvl []
-  let bp := osMatP c.plan mats bd (lvl * ligColsCap) (k + 1)
-  let m2 := osMatsAfter c.plan mats bd (lvl * ligColsCap) (k + 1)
-  let hp := osMatP c.plan m2 (osHs c) (lvl * hsStride) bp.2.2
-  let m3 := osMatsAfter c.plan m2 (osHs c) (lvl * hsStride) bp.2.2
-  let j := hp.2.2
-  let fp := osMatP c.plan m3 (osFch c) lv.resFoldOff (j + 5)
-  ([.n k, .n fp.2.1, .n tch, .n fp.2.2, .n (j + 4), .n (rt.getD 2 0), .n (rt.getD 3 0)], osRun (fp.2.2 + 1) 1)
 
 /-- The non-final levels' calls of `level_residual_slow` from level `lvl`, in order. -/
 def osSlowCallsL (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la : ℕ) : ℕ → List OsLv → List OsMat →
@@ -197,29 +177,25 @@ def osSlowCalls (c : OsCfg) : List (List V × List V) :=
 def oqSA (c : OsCfg) (l : ℕ) : Oq := (oqShapeOf (osOqName l (osLvA c l))).oq
 
 /-- The positions a level's squeezes decode per squeeze. -/
-abbrev osPerA (c : OsCfg) (l : ℕ) : ℕ := 128 / (osLvA c l).depth
+abbrev osPerA (c : OsCfg) (l : ℕ) : ℕ := 192 / (osLvA c l).depth
 
 /-- Level `l`'s root, its two cells in `level_roots`. -/
 def osRootA (own : List (List E)) (l : ℕ) : E × E :=
   ((osOwnA own osIxRootsA).getD (2 * l) 0, (osOwnA own osIxRootsA).getD (2 * l + 1) 0)
 
 /-- **`level_residual`'s chains** at a non-final level `l`, `μ = mu`, over the stored words: the
-positions from the level's offset of the queries' cells with their folds, its row of `basis_d`,
-its row of `level_hs`. -/
+positions from the level's offset of the queries' cells with their folds, its row of `basis_d`. -/
 def osLrRetA (c : OsCfg) (own : List (List E)) (l : ℕ) (mu : E) : E × E :=
   let lv := osLvA c l
-  resFold (lrP lv.logCols fun s ↦ (osOwnA own (osIxBdA c)).getD (l * ligColsCap + s) 0)
-    (lrH lv.logCols lv.folds lv.highBits
-      ((List.range lv.folds).map fun i ↦ (osOwnA own osIxHsA).getD (l * hsStride + i) 0))
-    mu (0, 0) ((List.range lv.queries).map fun k ↦
+  resFold (lrP lv.logCols fun s ↦ (osOwnA own osIxBdA).getD (l * ligColsCap + s) 0) mu (0, 0) ((List.range lv.queries).map fun k ↦
       ((osOwnA own osIxQposA).getD (lv.posOff + k) 0,
         (osOwnA own osIxQposA).getD (qFold + lv.posOff + k) 0))
 
 /-- `level_after`'s index. -/
-def osIxLaA (c : OsCfg) : ℕ := 17 + c.yrLevel
+abbrev osIxLaA : ℕ := 15
 
 /-- A non-final level `l`'s zero flag, from its stored product of coordinates. -/
-def osZA (c : OsCfg) (own : List (List E)) (l : ℕ) : E := zeroOf ((osOwnA own (osIxLaA c)).getD l 0)
+def osZA (own : List (List E)) (l : ℕ) : E := zeroOf ((osOwnA own osIxLaA).getD l 0)
 
 /-- **`level_residual_slow`'s sum** at a non-final level `l`, `λ = lam`, the flag `z`, over the
 stored words: the positions from the level's offset of the queries' cells, its fold challenges
@@ -229,7 +205,7 @@ def osSlowRetA (c : OsCfg) (own : List (List E)) (l : ℕ) (lam z : E) : E :=
   slowVal lv.queries (lv.prefixLen + c.yrLog) lv.vanish
     (fun k ↦ (osOwnA own osIxQposA).getD (lv.posOff + k) 0)
     (fun t ↦ if t < lv.prefixLen then (osOwnA own osIxFchA).getD (lv.resFoldOff + t) 0
-      else (osOwnA own (osIxTchA c)).getD (t - lv.prefixLen) 0) lam z
+      else (osOwnA own osIxTchA).getD (t - lv.prefixLen) 0) lam z
 
 /-- **The memory holds the buffers** at the base `b`, but the queries' windows' pointers (the
 queries' cells from `qWins` to `qMark`, which the decoders write). -/
@@ -251,24 +227,26 @@ structure OsSpD where
   tw : List (E × E)
   ts : List E
 
-/-- **The sponge's pointers**, which the placement picks: each non-final level's message pointer,
-`opening_message`'s and `squeeze_point_from`'s returns, the positions' pointer and `level_positions`'
-return (`MidW.aC`, `t1`, `t2`, `aP`, `tq`); the final level's (`FinWD.aF`, `t`, `tq`); the closing
-rounds' returns. -/
+/-- **The sponge's pointers**, which the placement picks: each non-final level's sponge pointer at
+its first round (level `0`'s is the parameter pointer), its rounds' returns, the root halves' output
+run, `squeeze_point_from`'s return, the positions' pointer and `level_positions`' return (`MidW.aR`,
+`ts`, `t1`, `t2`, `aP`, `tq`); the final level's (`FinWD.aR`, `ts`, `t`, `tq`); the closing rounds'
+returns. -/
 structure OsPtrs where
-  mid : ℕ → E × E × E × E × E
-  fin : E × E × E
+  mid : ℕ → E × List E × E × E × E × E
+  fin : E × List E × E × E
   ts : List E
 
-/-- The sponge's honest data with the pointers `P`. -/
+/-- The sponge's honest data with the pointers `P`: level `0`'s first round at the parameter pointer,
+the final level's message at its last round's return. -/
 def OsSpD.withP (Sp : OsSpD) (P : OsPtrs) : OsSpD where
   fs0 := Sp.fs0
   S0 := Sp.S0
-  mid l := ⟨(Sp.mid l).rw, (Sp.mid l).x0, (Sp.mid l).x1, (Sp.mid l).high, (Sp.mid l).n1,
-    (Sp.mid l).y0, (Sp.mid l).nq, (Sp.mid l).r0, (Sp.mid l).r1, (Sp.mid l).pS, (P.mid l).1,
-    (P.mid l).2.1, (P.mid l).2.2.1, (P.mid l).2.2.2.1, (P.mid l).2.2.2.2⟩
-  fin := ⟨Sp.fin.rw, Sp.fin.lane, Sp.fin.nq, Sp.fin.r0, Sp.fin.r1, Sp.fin.pH, P.fin.1, P.fin.2.1,
-    P.fin.2.2⟩
+  mid l := ⟨(Sp.mid l).pairs, (P.mid l).2.1, if l = 0 then Sp.fs0 else (P.mid l).1, (Sp.mid l).x0,
+    (Sp.mid l).x1, (Sp.mid l).y0, (Sp.mid l).nq, (Sp.mid l).r0, (Sp.mid l).r1, (P.mid l).2.2.1,
+    (P.mid l).2.2.2.1, (P.mid l).2.2.2.2.1, (P.mid l).2.2.2.2.2⟩
+  fin := ⟨Sp.fin.pairs, P.fin.2.1, P.fin.1, Sp.fin.poly, Sp.fin.nq, Sp.fin.r0, Sp.fin.r1, Sp.fin.pH,
+    (P.fin.1 :: P.fin.2.1).getD Sp.fin.pairs.length 0, P.fin.2.2.1, P.fin.2.2.2⟩
   tw := Sp.tw
   ts := P.ts
 
@@ -279,16 +257,20 @@ def osLvStA (c : OsCfg) (Sp : OsSpD) : ℕ → KeccakState
 
 /-- The state after level `l`'s rounds. -/
 def osMsgInA (c : OsCfg) (Sp : OsSpD) (l : ℕ) : KeccakState :=
-  if l = c.yrLevel then Sp.fin.S1 (osLvA c l) (osLvStA c Sp l) 0
-  else (Sp.mid l).S1 (osLvA c l) (osLvStA c Sp l) 0
+  if l = c.yrLevel then Sp.fin.S1 (osLvStA c Sp l) 0 else (Sp.mid l).S1 (osLvStA c Sp l) 0
 
-/-- Level `l`'s message's words and nonce. -/
-def osMsgA (c : OsCfg) (Sp : OsSpD) (l : ℕ) : List E × E :=
-  if l = c.yrLevel then (Sp.fin.lane, Sp.fin.nq) else ((Sp.mid l).msg, (Sp.mid l).n1)
+/-- The final level's message: its polynomial's words and the query nonce. -/
+def osMsgA (Sp : OsSpD) : List E × E := (Sp.fin.poly, Sp.fin.nq)
 
-/-- The state level `l`'s `opening_message` leaves. -/
-def osMsgOutA (c : OsCfg) (Sp : OsSpD) (l : ℕ) : KeccakState :=
-  omState ⟨osMsgInA c Sp l, []⟩ (osMsgA c Sp l).1 (some (osMsgA c Sp l).2)
+/-- The state the final level's `opening_message` leaves. -/
+def osMsgOutA (c : OsCfg) (Sp : OsSpD) : KeccakState := Sp.fin.S2 (osLvStA c Sp c.yrLevel) 0
+
+/-- The state round `j` of a level starts from: `S`, then the rounds before. -/
+def osRndStA (pairs : List (E × E)) (S : KeccakState) (j : ℕ) : KeccakState :=
+  (pairs.take j).foldl tailState S
+
+/-- Round `j`'s sponge pointer: the first round's `aR`, then the round before's return. -/
+def osRndPtrA (aR : E) (ts : List E) (j : ℕ) : E := (aR :: ts).getD j 0
 
 /-- A closing round's state: its two words absorbed, its challenge squeezed. -/
 def osTailStepA (S : KeccakState) (w : E × E) : KeccakState :=
@@ -300,22 +282,27 @@ def osTailStA (c : OsCfg) (Sp : OsSpD) (j : ℕ) : KeccakState :=
   (Sp.tw.take j).foldl osTailStepA (Sp.fin.S3 (osLvA c c.yrLevel) (osLvStA c Sp c.yrLevel) 0)
 
 /-- **What the memory holds for the sponge**: the state `S0` at the parameter pointer; at each
-level the run of the state after its rounds at its message's pointer (materialized there), the
-output runs at the callees' returned pointers (`opening_message`'s, at a non-final level
-`squeeze_point_from`'s, `level_positions`', the closing rounds'), and at a non-final level the
-positions' materialized pointer, each holding its state. -/
+level each round's returned run holding the state after it, and past level `0` the first
+round's materialized run holding the state entering the level; at a non-final level the root
+halves' output run (`MidW.t1`), `squeeze_point_from`'s returned run, the positions'
+materialized pointer and `level_positions`' return; at the final level the run `opening_message`
+returns and `level_positions`' return; the closing rounds' returns; each holding its state
+(`MidC`'s and `FinC`'s memory facts). -/
 def OsSpMemA (rd : Reader) (c : OsCfg) (Sp : OsSpD) : Prop :=
   PtrAt rd Sp.fs0 Sp.S0 ∧
   (∀ l < c.yrLevel,
-    RunHeld rd (Sp.mid l).aC (osMsgInA c Sp l) ∧
-      RunHeld rd (Sp.mid l).t1 (osMsgOutA c Sp l) ∧
-      RunHeld rd (Sp.mid l).t2 (spfState (osMsgInA c Sp l) (Sp.mid l).msg (Sp.mid l).n1
-        (osLvA c l).logCols) ∧
+    (∀ j < (Sp.mid l).pairs.length,
+      RunHeld rd ((Sp.mid l).ts.getD j 0) (osRndStA (Sp.mid l).pairs (osLvStA c Sp l) (j + 1))) ∧
+      RunHeld rd (Sp.mid l).t1 ((Sp.mid l).P1 (osLvStA c Sp l) 0) ∧
+      RunHeld rd (Sp.mid l).t2 ((Sp.mid l).S2s (osLvA c l) (osLvStA c Sp l) 0) ∧
       RunHeld rd (Sp.mid l).aP ((Sp.mid l).S2 (osLvA c l) (osLvStA c Sp l) 0) ∧
-      RunHeld rd (Sp.mid l).tq ((Sp.mid l).S3 (osLvA c l) (osLvStA c Sp l) 0)) ∧
-  RunHeld rd Sp.fin.aF (osMsgInA c Sp c.yrLevel) ∧
-  RunHeld rd Sp.fin.t (osMsgOutA c Sp c.yrLevel) ∧
-  RunHeld rd Sp.fin.tq (Sp.fin.S3 (osLvA c c.yrLevel) (osLvStA c Sp c.yrLevel) 0) ∧
+      PtrAt rd (Sp.mid l).tq ((Sp.mid l).S3 (osLvA c l) (osLvStA c Sp l) 0) ∧
+      (0 < l → RunHeld rd (Sp.mid l).aR (osLvStA c Sp l))) ∧
+  (∀ j < Sp.fin.pairs.length,
+    RunHeld rd (Sp.fin.ts.getD j 0) (osRndStA Sp.fin.pairs (osLvStA c Sp c.yrLevel) (j + 1))) ∧
+  (0 < c.yrLevel → RunHeld rd Sp.fin.aR (osLvStA c Sp c.yrLevel)) ∧
+  RunHeld rd Sp.fin.t (osMsgOutA c Sp) ∧
+  PtrAt rd Sp.fin.tq (Sp.fin.S3 (osLvA c c.yrLevel) (osLvStA c Sp c.yrLevel) 0) ∧
   ∀ j < c.yrLog, RunHeld rd (Sp.ts.getD j 0) (osTailStA c Sp (j + 1))
 
 /-- A memory holding the caller's words: the words at the cursor, the window table, the buffers at
@@ -324,11 +311,13 @@ def OsMemQ (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : List
     (rd : Reader) : Prop :=
   ReadsAt rd cur xs ∧ WinTabs rd tabs ∧ OsMemA rd c b own ∧ OsSpMemA rd c Sp
 
-/-- A named callee's loads, fixed on every memory holding the caller's words. -/
+/-- A named callee's loads and capacity cells, fixed on every memory holding the caller's words. -/
 def OsFixedA (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : List E) (Sp : OsSpD)
     (K : OsKind) (a : List E) : Prop :=
-  ∀ q ∈ K.spec, ∃ ws : List E, ws.length = q.2 ∧ ∀ rd', OsMemQ c b own cur tabs xs Sp rd' →
-    ReadsAt rd' (a.getD q.1 0) ws
+  (∀ q ∈ K.spec, ∃ ws : List E, ws.length = q.2 ∧ ∀ rd', OsMemQ c b own cur tabs xs Sp rd' →
+    ReadsAt rd' (a.getD q.1 0) ws) ∧
+  ∀ i ∈ K.capArgs, ∃ ws : List E, ws.length = 5 ∧ ∀ rd', OsMemQ c b own cur tabs xs Sp rd' →
+    ∀ j < 5, LoadHolds rd' (a.getD i 0) (8 + j) (ws.getD j 0)
 
 /-- **The callee relation and memory the body holds on.** -/
 def OsHA (C : CallRel) (rd : Reader) (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E)
@@ -353,7 +342,7 @@ def osLvDA (c : OsCfg) (Sp : OsSpD) (l : ℕ) : OsLvData :=
   let lv := osLvA c l
   let S := osLvStA c Sp l
   if l = c.yrLevel then
-    ⟨challengeOf (Sp.fin.S2 lv S 0), Sp.fin.S2 lv S 0, Sp.fin.t, Sp.fin.tq, 0, 0⟩
+    ⟨challengeOf (Sp.fin.S2 S 0), Sp.fin.S2 S 0, Sp.fin.t, Sp.fin.tq, 0, 0⟩
   else
     ⟨challengeOf ((Sp.mid l).S2 lv S 0), (Sp.mid l).S2 lv S 0, (Sp.mid l).aP, (Sp.mid l).tq,
       (Sp.mid l).lam lv S 0, lamInvOf ((Sp.mid l).lam lv S 0)⟩
@@ -368,7 +357,7 @@ def OsHelperVals (c : OsCfg) (b : ℕ) (tabs : E) (own : List (List E)) (D : ℕ
     (osLpCallOf c l).2.map σ' = [(D l).ret] ∧
     (osLqCallOf c l).1.map σ' =
       [if l = c.yrLevel then 0 else (D l).lam,
-        osPtrA c b osIxCoefsA * gen ^ (2 * (osLvA c l).foldsOff), osHsPtrA c b l,
+        osPtrA c b osIxFchA * gen ^ (osLvA c l).foldsOff, osHsPtrA c b l,
         osPtrA c b osIxQposA * gen ^ (osLvA c l).posOff, gen ^ z, tabs] ∧
     (osLqCallOf c l).2.map σ' =
       [(osRootA own l).1, (osRootA own l).2,
@@ -376,23 +365,22 @@ def OsHelperVals (c : OsCfg) (b : ℕ) (tabs : E) (own : List (List E)) (D : ℕ
     (l < c.yrLevel →
       ((osLrCalls c).getD l ([], [])).1.map σ' =
         [osPtrA c b osIxQposA * gen ^ (osLvA c l).posOff,
-          osPtrA c b (osIxBdA c) * gen ^ (l * ligColsCap),
-          osPtrA c b osIxHsA * gen ^ (l * hsStride), (D l).mu,
+          osPtrA c b osIxBdA * gen ^ (l * ligColsCap), (D l).mu,
           gen ^ ((osLvA c l).queries / resBatch), gen ^ ((osLvA c l).queries % resBatch)] ∧
       ((osLrCalls c).getD l ([], [])).2.map σ' =
         [(osLrRetA c own l (D l).mu).1, (osLrRetA c own l (D l).mu).2] ∧
       ((osSlowCalls c).getD l ([], [])).1.map σ' =
         [osPtrA c b osIxQposA * gen ^ (osLvA c l).posOff,
-          osPtrA c b osIxFchA * gen ^ (osLvA c l).resFoldOff, osPtrA c b (osIxTchA c), (D l).lam,
-          osZA c own l, gen ^ ((osLvA c l).queries / resBatch), gen ^ ((osLvA c l).queries % resBatch)] ∧
-      ((osSlowCalls c).getD l ([], [])).2.map σ' = [osSlowRetA c own l (D l).lam (osZA c own l)])
+          osPtrA c b osIxFchA * gen ^ (osLvA c l).resFoldOff, osPtrA c b osIxTchA, (D l).lam,
+          osZA own l, gen ^ ((osLvA c l).queries / resBatch), gen ^ ((osLvA c l).queries % resBatch)] ∧
+      ((osSlowCalls c).getD l ([], [])).2.map σ' = [osSlowRetA c own l (D l).lam (osZA own l)])
 
 /-- **What the body returns and allocates** under `σ'`, the buffers at `b`: the returns, the
 buffers' sizes and pointers, the helpers' dispatches, and the lane count's two small powers `g^e1`,
 `g^e2` (`assert_small_g_power`'s arguments). -/
 def OsOutA (c : OsCfg) (b : ℕ) (tabs tgt inn res : E) (own : List (List E)) (D : ℕ → OsLvData)
     (z e1 e2 : ℕ) (σ' : Val) : Prop :=
-  (osBodyRet c).map σ' = [tgt, osPtrA c b (osIxPtA c), osPtrA c b (osIxPt1A c), inn, res] ∧
+  (osBodyRet c).map σ' = [tgt, osPtrA c b osIxPtA, osPtrA c b osIxPt1A, inn, res] ∧
   ((osBodyA c).filterMap Main.Stmt.allocSz).map (fun x ↦ x.2.elim id fun s ↦ logG (σ' s)) =
     osSizesL c ∧
   (((osBodyA c).filterMap Main.Stmt.allocSz).map Prod.fst).map σ' =
@@ -420,7 +408,7 @@ def osPreA (c : OsCfg) (l : ℕ) : List Stmt :=
   let lv := osLvA c l
   let rt := osRates c l (osLvSt c l)
   let f := osRounds c lv.foldsOff lv.folds rt.2
-  let m := if l = c.yrLevel then osFinalMsg c lv f.2 else osCommit c l lv f.2
+  let m := if l = c.yrLevel then osFinalMsg c f.2 else osCommit c l lv f.2
   rt.1 ++ f.1 ++ m.1 ++ (osQGrind m.2).1
 
 /-- The closing rounds' frames. -/
@@ -428,14 +416,11 @@ def osTlCallsA (c : OsCfg) : List (Option V × FnId × List V × List V) :=
   (osTail c (osLevels c 0 c.levels (osHead c).2).2).1.filterMap Main.Stmt.callS
 
 /-- **`opening_message`'s call at its honest values** from `S` on the words and nonce `m`, through
-the pointer `t`, returning the pointer `t'`: the challenge and the second cell of the permutation,
-`t'`, the cursor `n + 1` words on; on every memory `M` holds, the words and the nonce at the cursor,
-the words at `out`. -/
+the pointer `t`, returning the pointer `t'` (`omRets`); on every memory `M` holds, the words and the
+nonce at the cursor, the words at `out`. -/
 def OmHonA (M : Reader → Prop) (S : KeccakState) (m : List E × E) (n : ℕ) (t t' : E) (a r : List E) :
     Prop :=
-  m.1.length = n ∧ ∃ cu out, a = [t, cu, out] ∧
-    r = [challengeOf (omState ⟨S, []⟩ m.1 (some m.2)), powCell (omState ⟨S, []⟩ m.1 (some m.2)), t',
-      cu * gen ^ (n + 1)] ∧
+  m.1.length = n ∧ ∃ cu out, a = [t, cu, out] ∧ r = omRets S m.1 (some m.2) cu (n + 1) t' ∧
     ∀ rd, M rd → ReadsAt rd cu (m.1 ++ [m.2]) ∧ ReadsAt rd out m.1
 
 /-- **`squeeze_point_from`'s call at its honest values** from `S`, through the pointer `t`,
@@ -444,113 +429,121 @@ the `n - 1` squeezes from `S`. -/
 def SpfHonA (M : Reader → Prop) (S : KeccakState) (n : ℕ) (t t' : E) (a r : List E) : Prop :=
   ∃ z p, a = [t, z, p] ∧ r = [t'] ∧ ∀ rd, M rd → ReadsAt rd p (z :: ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1)
 
-/-- **`opening_tail_round`'s call at its honest values** from `S` on the words `w`, through the
-pointer `t`, returning the pointer `t'`: `t'`, the cursor two words on, the round's value and
-challenge; on every memory `M` holds, the words at the cursor. -/
+/-- **`plain_round`'s call at its honest values** from `S` on the words `w`, through the pointer
+`t`, returning the pointer `t'` (`tailRets`); on every memory `M` holds, the words at the cursor. -/
 def OtrHonA (M : Reader → Prop) (S : KeccakState) (w : E × E) (t t' : E) (a r : List E) : Prop :=
-  ∃ p cl x, a = [t, p, cl, x] ∧
-    r = [t', p * gen ^ 2,
-      w.1 + ((⟨S, []⟩ : Fs).absorbAll [w.1, w.2] dsObserve).squeeze.1 *
-        (cl + (1 + ((⟨S, []⟩ : Fs).absorbAll [w.1, w.2] dsObserve).squeeze.1) * w.2),
-      ((⟨S, []⟩ : Fs).absorbAll [w.1, w.2] dsObserve).squeeze.1] ∧
-    ∀ rd, M rd → ReadsAt rd p [w.1, w.2]
+  ∃ p cl, a = [t, p, cl] ∧ r = tailRets S p cl w t' ∧ ∀ rd, M rd → ReadsAt rd p [w.1, w.2]
 
-/-- Level `l`'s message's pointer. -/
-def osMsgPtrA (c : OsCfg) (Sp : OsSpD) (l : ℕ) : E :=
-  if l = c.yrLevel then Sp.fin.aF else (Sp.mid l).aC
+/-- Level `l`'s rounds' words, their sponge pointer at the first round and their returns. -/
+def osPairsA (c : OsCfg) (Sp : OsSpD) (l : ℕ) : List (E × E) :=
+  if l = c.yrLevel then Sp.fin.pairs else (Sp.mid l).pairs
+def osARA (c : OsCfg) (Sp : OsSpD) (l : ℕ) : E := if l = c.yrLevel then Sp.fin.aR else (Sp.mid l).aR
+def osTsA (c : OsCfg) (Sp : OsSpD) (l : ℕ) : List E := if l = c.yrLevel then Sp.fin.ts else (Sp.mid l).ts
 
-/-- Level `l`'s `opening_message`'s returned pointer. -/
-def osMsgRetA (c : OsCfg) (Sp : OsSpD) (l : ℕ) : E :=
-  if l = c.yrLevel then Sp.fin.t else (Sp.mid l).t1
+/-- Level `l`'s rounds' frames. -/
+def osRndCallsA (c : OsCfg) (l : ℕ) : List (Option V × FnId × List V × List V) :=
+  let lv := osLvA c l
+  (osRounds c lv.foldsOff lv.folds (osRates c l (osLvSt c l)).2).1.filterMap Main.Stmt.callS
 
 /-- A memory holding the caller's words at the cursor and its buffers at `b`. -/
 def OsMemC (c : OsCfg) (b : ℕ) (own : List (List E)) (cur : E) (xs : List E) (rd : Reader) : Prop :=
   ReadsAt rd cur xs ∧ OsMemA rd c b own
 
-/-- **The named calls at their honest values** under `σ`: level `l`'s `opening_message` from the
-state after its rounds on its message, through its message's pointer; its `squeeze_point_from` from
-the state the message leaves, through the message's returned pointer; closing round `j`'s
-`opening_tail_round` from `osTailStA` on the words `tw[j]`, through the final level's positions'
-returned pointer, then the closing rounds'; each returning its pointer of `Sp`, its other reads on
-every memory holding the caller's words at the cursor and its buffers. -/
+/-- **The named calls at their honest values** under `σ`: level `l`'s round `j` from the state after
+the rounds before it on its words, through the round before's return; the final level's
+`opening_message` from the state after its rounds on its polynomial and nonce, through its
+message's pointer; a non-final level's `squeeze_point_from` from its root halves' permutation,
+through their output run; closing round `j` from `osTailStA` on the words `tw[j]`, through the final
+level's positions' returned pointer, then the closing rounds'; each returning its pointer of `Sp`,
+its other reads on every memory holding the caller's words at the cursor and its buffers. -/
 def OsNamedA (c : OsCfg) (b : ℕ) (own : List (List E)) (cur : E) (xs : List E) (Sp : OsSpD)
     (σ : Val) : Prop :=
+  (∀ l < c.levels.length, ∀ j < (osLvA c l).folds, ∀ x ∈ (osRndCallsA c l)[j]?,
+    OtrHonA (OsMemC c b own cur xs) (osRndStA (osPairsA c Sp l) (osLvStA c Sp l) j)
+      ((osPairsA c Sp l).getD j (0, 0)) (osRndPtrA (osARA c Sp l) (osTsA c Sp l) j)
+      ((osTsA c Sp l).getD j 0) (x.2.2.1.map σ) (x.2.2.2.map σ)) ∧
   (∀ l < c.levels.length, ∀ x ∈ (osPreA c l).filterMap Main.Stmt.callS,
     (∀ n nonce, osKindOf x.2.1 = some (.msg n nonce) →
-      OmHonA (OsMemC c b own cur xs) (osMsgInA c Sp l) (osMsgA c Sp l) n (osMsgPtrA c Sp l)
-        (osMsgRetA c Sp l) (x.2.2.1.map σ) (x.2.2.2.map σ)) ∧
+      OmHonA (OsMemC c b own cur xs) (osMsgInA c Sp l) (osMsgA Sp) n Sp.fin.aF Sp.fin.t
+        (x.2.2.1.map σ) (x.2.2.2.map σ)) ∧
     ∀ n, osKindOf x.2.1 = some (.spf n) →
-      SpfHonA (OsMemC c b own cur xs) (osMsgOutA c Sp l) n (Sp.mid l).t1 (Sp.mid l).t2
+      SpfHonA (OsMemC c b own cur xs) ((Sp.mid l).P1 (osLvStA c Sp l) 0) n (Sp.mid l).t1 (Sp.mid l).t2
         (x.2.2.1.map σ) (x.2.2.2.map σ)) ∧
   ∀ j < c.yrLog, ∀ x ∈ (osTlCallsA c)[j]?,
     OtrHonA (OsMemC c b own cur xs) (osTailStA c Sp j) (Sp.tw.getD j (0, 0)) ((Sp.fin.tq :: Sp.ts).getD j 0)
       (Sp.ts.getD j 0) (x.2.2.1.map σ) (x.2.2.2.map σ)
 
 /-- **The body's frame addresses at the sponge's pointers** under `σ`: its `frameAddr`s in body
-order are each non-final level's message pointer and positions' pointer, then the final level's
-message pointer. -/
+order are, level by level, past level `0` the first round's pointer, then at a non-final level the
+root halves' output run and the positions' pointer. -/
 def OsAddrA (c : OsCfg) (Sp : OsSpD) (σ : Val) : Prop :=
   let fr := (osBodyA c).filterMap Main.Stmt.addrS
-  (∀ l < c.yrLevel, σ (fr.getD (2 * l) default).1 = (Sp.mid l).aC ∧
-    σ (fr.getD (2 * l + 1) default).1 = (Sp.mid l).aP) ∧
-  σ (fr.getD (2 * c.yrLevel) default).1 = Sp.fin.aF
+  (∀ l < c.yrLevel, σ (fr.getD (3 * l) default).1 = (Sp.mid l).t1 ∧
+    σ (fr.getD (3 * l + 1) default).1 = (Sp.mid l).aP) ∧
+  ∀ l, 0 < l → l ≤ c.yrLevel →
+    σ (fr.getD (3 * l - 1) default).1 = osARA c Sp l
 
 /-! ## The body's calls at their honest values -/
 
-/-- The cursor's offset at level `l`'s start: the words of the levels before it (a non-final
-level's rounds, message, nonce, OOD value and query nonce; the final level's rounds, lane and
-nonce), the closing rounds' at `l = levels`. -/
+/-- The cursor's offset at level `l`'s start: the words of the levels before it (a level's rounds,
+two words each; a non-final level's root halves, OOD value and query nonce; the final level's
+polynomial and nonce), the closing rounds' at `l = levels`. -/
 def osCurOffA (c : OsCfg) : ℕ → ℕ
   | 0 => 0
-  | l + 1 => osCurOffA c l + (if l = c.yrLevel then 5 * (osLvA c l).folds + (c.yrLen + (osLvA c l).folds + 1)
-      else 5 * (osLvA c l).folds + (2 + (osLvA c l).folds) + 3)
+  | l + 1 => osCurOffA c l + (if l = c.yrLevel then 2 * (osLvA c l).folds + (c.yrLen + 1)
+      else 2 * (osLvA c l).folds + 4)
 
-/-- **The named callees' reads at their honest values** on a memory, the buffers at `b`: level `l`'s message and
-nonce at its cursor (past its rounds) and its message in its buffer (`final_msg` at the final level, `sent` before
-it), a non-final level's out-of-domain point at its `ood_z` slot (the message's challenge, then the squeezes after
-it); closing round `j`'s two words at its cursor. -/
+/-- **The named callees' reads at their honest values** on a memory, the buffers at `b`: level
+`l`'s rounds' words at its cursor; the final level's polynomial and nonce at its cursor (past its
+rounds) and the polynomial in `final_msg`; a non-final level's root halves, OOD value and query
+nonce at its cursor and its out-of-domain point at its `ood_z` slot (the halves' permutation's
+challenge, then the squeezes after it); closing round `j`'s two words at its cursor. -/
 def OsNamedR (c : OsCfg) (b : ℕ) (cur : E) (Sp : OsSpD) (rd : Reader) : Prop :=
   (∀ l < c.levels.length,
-    ReadsAt rd (MidW.cur1 (osLvA c l) (cur * gen ^ osCurOffA c l)) ((osMsgA c Sp l).1 ++ [(osMsgA c Sp l).2]) ∧
-      ReadsAt rd (osPtrA c b (if l = c.yrLevel then 0 else 11 + l)) (osMsgA c Sp l).1 ∧
-      (l ≠ c.yrLevel → ReadsAt rd (osPtrA c b 7 * gen ^ ((l + 1) * ligColsCap))
-        (challengeOf (osMsgOutA c Sp l) ::
-          ((⟨osMsgOutA c Sp l, []⟩ : Fs).squeezeN ((osLvA c l).logCols - 1)).1))) ∧
+    (∀ j < (osLvA c l).folds, ReadsAt rd (cur * gen ^ osCurOffA c l * gen ^ (2 * j))
+      [((osPairsA c Sp l).getD j (0, 0)).1, ((osPairsA c Sp l).getD j (0, 0)).2]) ∧
+    (l = c.yrLevel → ReadsAt rd (MidW.cur1 (osLvA c l) (cur * gen ^ osCurOffA c l)) (Sp.fin.poly ++ [Sp.fin.nq]) ∧
+      ReadsAt rd (osPtrA c b 0) Sp.fin.poly) ∧
+    (l ≠ c.yrLevel → ReadsAt rd (MidW.cur1 (osLvA c l) (cur * gen ^ osCurOffA c l))
+        [(Sp.mid l).x0, (Sp.mid l).x1, (Sp.mid l).y0, (Sp.mid l).nq] ∧
+      ReadsAt rd (osPtrA c b osIxOodA * gen ^ ((l + 1) * ligColsCap))
+        (challengeOf ((Sp.mid l).P1 (osLvStA c Sp l) 0) ::
+          ((⟨(Sp.mid l).P1 (osLvStA c Sp l) 0, []⟩ : Fs).squeezeN ((osLvA c l).logCols - 1)).1))) ∧
   ∀ j < c.yrLog, ReadsAt rd (cur * gen ^ osCurOffA c c.levels.length * gen ^ (2 * j))
     [(Sp.tw.getD j (0, 0)).1, (Sp.tw.getD j (0, 0)).2]
 
-/-- Non-final level `l`'s guest data at the base `b`: the sponge's words and pointers, the next
-root from the buffers, `sent`'s pointer. -/
-def osMidWA (c : OsCfg) (b : ℕ) (own : List (List E)) (Sp : OsSpD) (l : ℕ) : MidW :=
-  ⟨(Sp.mid l).rw, (Sp.mid l).x0, (Sp.mid l).x1, (Sp.mid l).high, (Sp.mid l).n1, (Sp.mid l).y0,
-    (Sp.mid l).nq, (osRootA own l).1, (osRootA own l).2, osPtrA c b (11 + l), (Sp.mid l).aC,
-    (Sp.mid l).t1, (Sp.mid l).t2, (Sp.mid l).aP, (Sp.mid l).tq⟩
+/-- Non-final level `l`'s guest data at the base `b`: the sponge's words and pointers, the cap's
+root from the buffers. -/
+def osMidWA (own : List (List E)) (Sp : OsSpD) (l : ℕ) : MidW :=
+  ⟨(Sp.mid l).pairs, (Sp.mid l).ts, (Sp.mid l).aR, (Sp.mid l).x0, (Sp.mid l).x1, (Sp.mid l).y0,
+    (Sp.mid l).nq, (osRootA own l).1, (osRootA own l).2, (Sp.mid l).t1, (Sp.mid l).t2, (Sp.mid l).aP,
+    (Sp.mid l).tq⟩
 
-/-- The final level's guest data at the base `b`. -/
+/-- The final level's guest data at the base `b`: its cap's root, its normalized polynomial's
+pointer. -/
 def osFinWA (c : OsCfg) (b : ℕ) (own : List (List E)) (Sp : OsSpD) : FinWD :=
-  ⟨Sp.fin.rw, Sp.fin.lane, Sp.fin.nq, (osRootA own c.yrLevel).1, (osRootA own c.yrLevel).2,
-    osPtrA c b (11 + c.yrLevel), Sp.fin.aF, Sp.fin.t, Sp.fin.tq⟩
+  ⟨Sp.fin.pairs, Sp.fin.ts, Sp.fin.aR, Sp.fin.poly, Sp.fin.nq, (osRootA own c.yrLevel).1,
+    (osRootA own c.yrLevel).2, osPtrA c b osIxLaneA, Sp.fin.aF, Sp.fin.t, Sp.fin.tq⟩
 
 /-- Non-final level `l`'s basis product, as the buffers hold it. -/
-def osLaA (c : OsCfg) (own : List (List E)) (l : ℕ) : E := (osOwnA own (osIxLaA c)).getD l 0
+def osLaA (own : List (List E)) (l : ℕ) : E := (osOwnA own osIxLaA).getD l 0
 
 /-- **The finish's calls' values** at the base `b`: `fold_final_msg` on the final message and the
 tail challenges returning `res`, each non-final level's basis row's `is_zero`, then each level's
 `level_residual`, the `is_zero` of its basis product and `level_residual_slow`. -/
 def osFinCVA (c : OsCfg) (b : ℕ) (own : List (List E)) (D : ℕ → OsLvData) (res : E) : List (List E) :=
-  [osPtrA c b 0, osPtrA c b (osIxTchA c), res] ::
-    ((List.range c.yrLevel).map fun l ↦ [osLaA c own l, zeroOf (osLaA c own l)]) ++
+  [osPtrA c b 0, osPtrA c b osIxTchA, res] ::
+    ((List.range c.yrLevel).map fun l ↦ [osLaA own l, zeroOf (osLaA own l)]) ++
     (List.range c.yrLevel).flatMap fun l ↦
       [[osPtrA c b osIxQposA * gen ^ (osLvA c l).posOff,
-          osPtrA c b (osIxBdA c) * gen ^ (l * ligColsCap),
-          osPtrA c b osIxHsA * gen ^ (l * hsStride), (D l).mu,
+          osPtrA c b osIxBdA * gen ^ (l * ligColsCap), (D l).mu,
           gen ^ ((osLvA c l).queries / resBatch), gen ^ ((osLvA c l).queries % resBatch),
           (osLrRetA c own l (D l).mu).1, (osLrRetA c own l (D l).mu).2],
-        [osLaA c own l, zeroOf (osLaA c own l)],
+        [osLaA own l, zeroOf (osLaA own l)],
         [osPtrA c b osIxQposA * gen ^ (osLvA c l).posOff,
-          osPtrA c b osIxFchA * gen ^ (osLvA c l).resFoldOff, osPtrA c b (osIxTchA c), (D l).lam,
-          osZA c own l, gen ^ ((osLvA c l).queries / resBatch), gen ^ ((osLvA c l).queries % resBatch),
-          osSlowRetA c own l (D l).lam (osZA c own l)]]
+          osPtrA c b osIxFchA * gen ^ (osLvA c l).resFoldOff, osPtrA c b osIxTchA, (D l).lam,
+          osZA own l, gen ^ ((osLvA c l).queries / resBatch), gen ^ ((osLvA c l).queries % resBatch),
+          osSlowRetA c own l (D l).lam (osZA own l)]]
 
 /-- **The body's calls' values** in body order (`Stmt.callVarsS`, each call's arguments then its
 returns, a dispatch's selector first), on the arguments `args`, the buffers at `b`, the sponge's
@@ -558,17 +551,17 @@ data `Sp`, the claim `tcl` entering the closing rounds and the finish's `res`: t
 `assert_small_g_power`, each level's (`cvMid`, `cvFin` at its guest data `osMidWA`, `osFinWA`),
 the closing rounds' (`tailCV`), the finish's (`osFinCVA`). -/
 def osCVA (c : OsCfg) (args : List E) (b : ℕ) (cur tabs : E) (own : List (List E)) (z e1 e2 : ℕ)
-    (Sp : OsSpD) (tcl res : E) : List (List E) :=
+    (Sp : OsSpD) (lcl : ℕ → E) (tcl res : E) : List (List E) :=
   [[gen ^ e1, args.getD 8 0], [gen ^ e2, args.getD 8 0]] ++
     (List.range c.levels.length).flatMap (fun l ↦
       if l = c.yrLevel then
-        cvFin c (osLvA c l) (osLvStA c Sp l) 0 (cur * gen ^ osCurOffA c l) (osFinWA c b own Sp)
-          (args.getD 0 0) (osPtrA c b 0) (osPtrA c b osIxCoefsA) (osPtrA c b osIxQposA) tabs (gen ^ z)
+        cvFin c (osLvA c l) (osLvStA c Sp l) (lcl l) (cur * gen ^ osCurOffA c l) (osFinWA c b own Sp)
+          (args.getD 0 0) (osPtrA c b 0) (osPtrA c b osIxFchA) (osPtrA c b osIxQposA) tabs (gen ^ z)
       else
-        cvMid l (osLvA c l) (osLvStA c Sp l) 0 (cur * gen ^ osCurOffA c l) (osMidWA c b own Sp l)
-          (args.getD 0 0) (osPtrA c b 7) (osPtrA c b osIxCoefsA) (osPtrA c b osIxHsA)
-          (osPtrA c b osIxQposA) tabs (gen ^ z)) ++
-    tailCV tabs Sp.tw (Sp.fin.S3 (osLvA c c.yrLevel) (osLvStA c Sp c.yrLevel) 0) Sp.fin.tq tcl
+        cvMid l (osLvA c l) (osLvStA c Sp l) (lcl l) (cur * gen ^ osCurOffA c l) (osMidWA own Sp l)
+          (args.getD 0 0) (osPtrA c b osIxOodA) (osPtrA c b osIxFchA) (osPtrA c b osIxQposA) tabs
+          (gen ^ z)) ++
+    tailCV Sp.tw (Sp.fin.S3 (osLvA c c.yrLevel) (osLvStA c Sp c.yrLevel) 0) Sp.fin.tq tcl
       (cur * gen ^ osCurOffA c c.levels.length) Sp.ts ++
     osFinCVA c b own (osLvDA c Sp) res
 
@@ -577,8 +570,8 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
     (pt pt1 : List E) where
   own : List (List E)
   own_len : List.Forall₂ (fun w s ↦ w.length = s) own (osSizesL c)
-  own_pt : osOwnA own (osIxPtA c) = pt
-  own_pt1 : osOwnA own (osIxPt1A c) = pt1
+  own_pt : osOwnA own osIxPtA = pt
+  own_pt1 : osOwnA own osIxPt1A = pt1
   /-- The sponge's honest data, its pointer the second argument; its other pointers are the
   placement's (`OsSpD.withP`). -/
   Sp : OsSpD
@@ -589,7 +582,8 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
       eOfNat (qwPosOf (osLvA c l).depth (sqSample (osLvDA c Sp l).w0 (osLvDA c Sp l).S j) i)
   capW : ℕ → List E
   flW : ℕ → List E
-  rounds : ℕ → List FoldRound
+  /-- Level `l`'s fold challenges, and the final level's normalized polynomial. -/
+  alphas : ℕ → List E
   hsv : ℕ → List E
   /-- Level `l`'s sampled positions, by query. -/
   qs : ℕ → ℕ → ℕ
@@ -614,8 +608,8 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
   rows0 : ∀ j < nd 0, (rows 0 j).take z = List.replicate z 0
   rows_len : ∀ l < c.levels.length, ∀ j < nd l,
     (rows l j).length = rowLen (oqSA c l).base (oqSA c l).folds
-  rounds_len : ∀ l < c.levels.length, (rounds l).length = (oqSA c l).folds
-  hsv_len : (hsv c.yrLevel).length = c.yrLen + (osLvA c c.yrLevel).folds
+  alphas_len : ∀ l < c.levels.length, (alphas l).length = (oqSA c l).folds
+  hsv_len : (hsv c.yrLevel).length = 2 ^ (osLvA c c.yrLevel).logCols
   qs_eq : ∀ l < c.levels.length, ∀ k < (osLvA c l).queries,
     qs l k = qwPosOf (osLvA c l).depth (sqSample (osLvDA c Sp l).w0 (osLvDA c Sp l).S (k / osPerA c l))
       (k % osPerA c l)
@@ -666,28 +660,27 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
   /-- The queries' folds: each query's is its position's row's. -/
   folds : ∀ l < c.levels.length, ∀ j < nd l, ∀ k < (osLvA c l).queries, qs l k = ops l j →
     (osOwnA own osIxQposA).getD (qFold + (osLvA c l).posOff + k) 0 =
-      foldRow (lanesOf (oqSA c l).base (rows l j)) (K.ofBits (ops l j)) (rounds l)
-  /-- The final level's folds are the final lane's values, as `final_folds` evaluates them from the
-  normalized lane `hsv` (`ffVal`). -/
+      foldRow (lanesOf (oqSA c l).base (rows l j)) (alphas l)
+  /-- The final level's folds are the final polynomial's values, as `final_folds` evaluates them
+  from the normalized polynomial `hsv` (`ffVal`). -/
   finals : ∀ j < nd c.yrLevel,
-    foldRow (lanesOf (oqSA c c.yrLevel).base (rows c.yrLevel j)) (K.ofBits (ops c.yrLevel j))
-        (rounds c.yrLevel) =
-      ffVal (osLvA c c.yrLevel).logCols (c.yrLen + (osLvA c c.yrLevel).folds) (c.yrLog + 1)
-        (hsv c.yrLevel) (eOfNat (ops c.yrLevel j))
+    foldRow (lanesOf (oqSA c c.yrLevel).base (rows c.yrLevel j)) (alphas c.yrLevel) =
+      ffVal (osLvA c c.yrLevel).logCols (hsv c.yrLevel) (eOfNat (ops c.yrLevel j))
   qMem : ∀ b (rd : Reader), OsMemA rd c b own → ∀ l < c.levels.length,
-    RoundsAt rd (osPtrA c b osIxCoefsA * gen ^ (2 * (osLvA c l).foldsOff)) (rounds l) ∧
+    ReadsAt rd (osPtrA c b osIxFchA * gen ^ (osLvA c l).foldsOff) (alphas l) ∧
     (l = c.yrLevel → WordsAt rd (osHsPtrA c b l) (hsv l))
-  /-- The claim entering the closing rounds. -/
+  /-- The claim entering each level, and the closing rounds. -/
+  lcl : ℕ → E
   tcl : E
   /-- `fold_final_msg` on the final message and the tail challenges returns `res`. -/
   ffm_ok : ∀ b (rd : Reader), OsMemC c b own cur xs rd →
-    MeaningFoldFinalMsg c.yrLog rd [osPtrA c b 0, osPtrA c b (osIxTchA c)] [res]
-  /-- The named callees' reads (`opening_message`'s, `squeeze_point_from`'s, `opening_tail_round`'s) at their
+    MeaningFoldFinalMsg c.yrLog rd [osPtrA c b 0, osPtrA c b osIxTchA] [res]
+  /-- The named callees' reads (`plain_round`'s, `opening_message`'s, `squeeze_point_from`'s) at their
   honest values. -/
   named_ok : ∀ b (rd : Reader), OsMemC c b own cur xs rd → OsNamedR c b cur Sp rd
-  /-- Each level's message's words: the final level's lane, a non-final level's two words and folds. -/
-  msg_len : ∀ l < c.levels.length, (osMsgA c Sp l).1.length =
-    if l = c.yrLevel then c.yrLen + (osLvA c l).folds else 2 + (osLvA c l).folds
+  /-- Each level's rounds' words, one pair a fold; the final level's polynomial. -/
+  pairs_len : ∀ l < c.levels.length, (osPairsA c Sp l).length = (osLvA c l).folds
+  poly_len : Sp.fin.poly.length = c.yrLen
   /-- One pair of words per closing round. -/
   tw_len : Sp.tw.length = c.yrLog
   body : ∀ b (P : OsPtrs) (rd0 : Reader), LowDef 11 rd0 →
@@ -695,7 +688,7 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
       LowAgree rd rd0 → BlkF C rd (Val.ofArgs args) 9 kEnd f (osBodyA c) (fun σ' ↦
         OsOutA c b tabs tgt inn res own (osLvDA c (Sp.withP P)) z e1 e2 σ' ∧
         ((osBodyA c).filterMap Stmt.callVarsS).map (·.map σ') =
-          osCVA c args b cur tabs own z e1 e2 (Sp.withP P) tcl res ∧
+          osCVA c args b cur tabs own z e1 e2 (Sp.withP P) lcl tcl res ∧
         OsLoadsIn c b own cur tabs xs (Sp.withP P) σ' ∧ WinEx (osBodyA c) σ' ∧
         OsNamedA c b own cur xs (Sp.withP P) σ' ∧ OsAddrA c (Sp.withP P) σ')
 
@@ -704,6 +697,12 @@ abbrev OsHonestA.D {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt
     {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (P : OsPtrs) (l : ℕ) :
     OsLvData :=
   osLvDA c (H.Sp.withP P) l
+
+/-- The state after round `j + 1` is round `j`'s, run through pair `j`. -/
+theorem osRndStA_succ {pairs : List (E × E)} {S : KeccakState} {j : ℕ} (hj : j < pairs.length) :
+    osRndStA pairs S (j + 1) = tailState (osRndStA pairs S j) (pairs.getD j (0, 0)) := by
+  simp only [osRndStA, List.take_add_one, List.getElem?_eq_getElem hj, Option.toList_some, List.foldl_append,
+    List.foldl_cons, List.foldl_nil, List.getD_eq_getElem?_getD, Option.getD_some]
 
 end
 end LeanVM.Guest.B1

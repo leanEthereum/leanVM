@@ -2861,8 +2861,10 @@ end
 The cached-selection term counts the adversary's own encoding queries and the verification's, and the
 structural term the adversary's own moved queries and the verification's: the signer's queries are
 encoding queries, never moved. The adversary's two kinds are disjoint, so both terms together cost at
-most the adversary's own hash calls and the verification's. The potential argument needs only the
-adversary's own count below `2^143`: the ghost count of its queries never passes it.
+most the adversary's own hash calls and the verification's; so does a third kind of the adversary's
+queries off the tweakable inputs, at a weight at most one (`secondLane_add_extra_le`). The potential
+argument needs only the adversary's own count below `2^143`: the ghost count of its queries never
+passes it.
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -3126,12 +3128,119 @@ theorem advEncoding_add_structural_le (keyResult : (PublicKey × SecretKey) × Q
       ite_eq_right (show ¬OnWorld (StructuralQuery keyResult) (.inr request) from id), zero_add]
     exact zero_le
 
-/-- One key's two lane-2 terms cost at most the adversary's own calls and the verification's. -/
-theorem ownDigestTerm_add_structural_le (q : Nat) (adversary : Adversary) (hown : OwnHashBound adversary q)
+/-! ## A third kind of the adversary's queries
+
+Lane 2 charges the adversary's encoding and moved queries at `2^-144` each. Another kind of its own
+queries, `extra`, disjoint from the encoding inputs and from the model's tweakable inputs with an
+honest payload's length, costs at most as much on top, at a weight `w ≤ 1`
+(`secondLane_add_extra_le`): one own call pays for at most one of the three. -/
+
+section Extra
+
+variable (extra : OracleWorld.Domain → Prop) [DecidablePred extra]
+
+/-- The lengths of the model's honest payloads: a chain value, a node's two children, a leaf's `72`
+chain ends. -/
+def HonestPayloadLength (length : ℕ) : Prop := length = 18 ∨ length = 36 ∨ length = 1296
+
+/-- No `extra` query is a uniform sample, an encoding input, or an input of the model's tweakable
+hash with an honest payload's length. -/
+structure OffTweakable : Prop where
+  unif : ∀ n, ¬extra (.inl n)
+  tweakable : ∀ parameter domain payload, HonestPayloadLength payload.length →
+    ¬extra (.inr (tweakableHashInput parameter domain payload))
+  encoding : ∀ parameter root leafIndex message randomness,
+    ¬extra (.inr (Concrete.encodingHashInput parameter root leafIndex message randomness))
+
+/-- One key's `extra` term: the adversary's expected `extra` queries after key generation. -/
+noncomputable def extraTerm (adversary : Adversary)
+    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec) : ℝ≥0∞ :=
+  expectedSimulatedQueryCount romImpl extra
+    (simulateQ (cappedSourceUnloggedMappedAdversaryImpl keyResult.1.1 keyResult.1.2)
+      (adversary.main keyResult.1.1)) keyResult.2
+
+variable {extra}
+
+theorem keygenStructuralTargetInput_eq_self (secretKey : SecretKey) (cache : QueryCache HashSpec)
+    {input : HashInput} (hinput : ∀ parameter domain payload, HonestPayloadLength payload.length →
+      input ≠ tweakableHashInput parameter domain payload) :
+    keygenStructuralTargetInput secretKey cache input = input := by
+  have hchain : keygenChainTargetInput secretKey cache input = input := by
+    unfold keygenChainTargetInput
+    split
+    · rename_i h
+      obtain ⟨_, _, h⟩ := h
+      exact absurd h (hinput _ _ _ (Or.inl (Concrete.length_valueBytes _)))
+    · rfl
+  have hleaf : CappedLeaf.keygenLeafTargetInput secretKey cache input = input := by
+    unfold CappedLeaf.keygenLeafTargetInput
+    split
+    · rename_i h
+      obtain ⟨_, _, h⟩ := h
+      exact absurd h (hinput _ _ _ (Or.inr (Or.inr (Concrete.length_leafPayload _))))
+    · rfl
+  have hmerkle : CappedMerkle.keygenMerkleTargetInput secretKey cache input = input := by
+    unfold CappedMerkle.keygenMerkleTargetInput
+    split
+    · rename_i h
+      obtain ⟨_, _, _, h⟩ := h
+      exact absurd h (hinput _ _ _ (Or.inr (Or.inl (Concrete.length_nodePayload _ _))))
+    · rfl
+  rw [keygenStructuralTargetInput, hchain, hleaf, hmerkle]
+
+theorem advEncoding_add_structural_add_extra_le (hextra : OffTweakable extra)
+    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec) (w : ℝ≥0∞) (hw : w ≤ 1)
+    (input : (OracleWorld + SigningSpec).Domain) :
+    ((if Ghost.IsAdvEncoding keyResult.1.2.parameter keyResult.1.2.root input then 1 else 0) +
+      (if OnWorld (StructuralQuery keyResult) input then 1 else 0) +
+        w * (if OnWorld extra input then 1 else 0) : ℝ≥0∞) ≤
+      if IsAdvHashAction input then 1 else 0 := by
+  rcases input with (n | x) | request
+  · rw [ite_eq_right (show ¬OnWorld extra (.inl (.inl n)) from hextra.unif n), mul_zero, add_zero]
+    exact advEncoding_add_structural_le keyResult _
+  · by_cases hx : extra (.inr x)
+    · have hnot : ∀ parameter domain payload, HonestPayloadLength payload.length →
+          x ≠ tweakableHashInput parameter domain payload :=
+        fun parameter domain payload hlength h => hextra.tweakable parameter domain payload hlength
+          (h ▸ hx)
+      have henc : ¬Ghost.IsAdvEncoding keyResult.1.2.parameter keyResult.1.2.root (.inl (.inr x)) := by
+        change ¬(encodingInputLeafIndex? keyResult.1.2.parameter keyResult.1.2.root x).isSome
+        unfold encodingInputLeafIndex?
+        split
+        · rename_i h
+          obtain ⟨leafIndex, payload, h⟩ := h
+          exact absurd (h ▸ hx) (hextra.encoding _ _ _ _ _)
+        · simp
+      have hstr : ¬OnWorld (StructuralQuery keyResult) (.inl (.inr x) : (OracleWorld + SigningSpec).Domain) :=
+        fun h => h (keygenStructuralTargetInput_eq_self _ _ hnot)
+      rw [ite_eq_right henc, ite_eq_right hstr, ite_eq_left (show OnWorld extra (.inl (.inr x)) from hx),
+        ite_eq_left (show IsAdvHashAction (.inl (.inr x) : (OracleWorld + SigningSpec).Domain) from rfl),
+        zero_add, zero_add, mul_one]
+      exact hw
+    · rw [ite_eq_right (show ¬OnWorld extra (.inl (.inr x)) from hx), mul_zero, add_zero]
+      exact advEncoding_add_structural_le keyResult _
+  · rw [ite_eq_right (show ¬OnWorld extra (.inr request) from id), mul_zero, add_zero]
+    exact advEncoding_add_structural_le keyResult _
+
+theorem sign_extra_zero (hextra : OffTweakable extra) (secretKey : SecretKey) (request : SignRequest)
+    (cache : QueryCache HashSpec) :
+    expectedSimulatedQueryCount romImpl extra
+      (Concrete.scheme.sign secretKey request.leafIndex request.message) cache = 0 := by
+  refine le_antisymm ?_ zero_le
+  simpa using expectedSimulatedQueryCount_le_of_isQueryBoundP romImpl extra
+    (Concrete.scheme.sign secretKey request.leafIndex request.message) cache 0
+    (precomputedCappedSign_zero secretKey request.leafIndex request.message _ hextra.unif
+      fun _ => hextra.encoding _ _ _ _ _)
+
+/-- One key's lane-2 terms and its `extra` term at weight `w ≤ 1` cost at most the adversary's own
+calls and the verification's. -/
+theorem ownDigestTerm_add_structural_add_extra_le (q : Nat) (adversary : Adversary)
+    (hown : OwnHashBound adversary q) (hextra : OffTweakable extra) (w : ℝ≥0∞) (hw : w ≤ 1)
     (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec) :
     ownDigestTerm adversary keyResult +
         expectedSimulatedQueryCount romImpl (StructuralQuery keyResult)
-          (cappedSourceUnloggedDetailedGameAfterKeygen adversary keyResult.1.1 keyResult.1.2) keyResult.2 ≤
+          (cappedSourceUnloggedDetailedGameAfterKeygen adversary keyResult.1.1 keyResult.1.2) keyResult.2 +
+      w * extraTerm extra adversary keyResult ≤
       ((q + verifyHashCalls : Nat) : ℝ≥0∞) := by
   obtain ⟨⟨publicKey, secretKey⟩, cache0⟩ := keyResult
   set head := simulateQ (cappedSourceUnloggedMappedAdversaryImpl publicKey secretKey) (adversary.main publicKey)
@@ -3144,13 +3253,19 @@ theorem ownDigestTerm_add_structural_le (q : Nat) (adversary : Adversary) (hown 
     (StructuralQuery ((publicKey, secretKey), cache0))
     (fun request cache => sign_structural_zero ((publicKey, secretKey), cache0) request cache)
     (adversary.main publicKey) cache0 [] 0
+  have hextraHead := Ghost.expectedSimulatedQueryCount_source_le publicKey secretKey extra
+    (fun request cache => sign_extra_zero hextra secretKey request cache)
+    (adversary.main publicKey) cache0 [] 0
   have hadv : expectedSimulatedCost I (fun input _ => if Ghost.IsAdvEncoding secretKey.parameter secretKey.root input then 1 else 0)
         (adversary.main publicKey) ((cache0, []), 0) +
       expectedSimulatedCost I (fun input _ => if OnWorld (StructuralQuery ((publicKey, secretKey), cache0)) input
-        then 1 else 0) (adversary.main publicKey) ((cache0, []), 0) ≤ q := by
-    rw [← expectedSimulatedCost_add]
+        then 1 else 0) (adversary.main publicKey) ((cache0, []), 0) +
+      w * expectedSimulatedCost I (fun input _ => if OnWorld extra input then 1 else 0)
+        (adversary.main publicKey) ((cache0, []), 0) ≤ q := by
+    rw [← expectedSimulatedCost_add, ← expectedSimulatedCost_const_mul, ← expectedSimulatedCost_add]
     exact expectedSimulatedCost_le_of_isQueryBoundP I IsAdvHashAction _
-      (fun input _ => advEncoding_add_structural_le ((publicKey, secretKey), cache0) input) _ q _ (hown publicKey)
+      (fun input _ => advEncoding_add_structural_add_extra_le hextra ((publicKey, secretKey), cache0) w hw
+        input) _ q _ (hown publicKey)
   have hverify : (∑' y, Pr{let x ← run}[x = y] *
         expectedSimulatedQueryCount romImpl (CappedEncodingMonitor.IsEncodingHashQuery secretKey.parameter secretKey.root)
           (verifyCont publicKey y.1) y.2) +
@@ -3170,18 +3285,23 @@ theorem ownDigestTerm_add_structural_le (q : Nat) (adversary : Adversary) (hown 
       _ = (∑' y, Pr{let x ← run}[x = y]) * (verifyHashCalls : ℝ≥0∞) := ENNReal.tsum_mul_right
       _ ≤ 1 * (verifyHashCalls : ℝ≥0∞) := mul_le_mul' (OracleComp.tsum_prEvent_le_one _) le_rfl
       _ = _ := one_mul _
-  have key : ∀ a b c d e f g : ℝ≥0∞, c ≤ e → a + e ≤ f → b + d ≤ g → (a + b) + (c + d) ≤ f + g :=
-    fun a b c d e f g hce h1 h2 => by
-      rw [add_add_add_comm]
-      exact add_le_add ((add_le_add le_rfl hce).trans h1) h2
-  unfold ownDigestTerm
-  refine (key _ _ _ _ _ _ _ hhead hadv hverify).trans_eq ?_
+  have key : ∀ a b c d e x y f g : ℝ≥0∞, c ≤ e → x ≤ y → a + e + w * y ≤ f → b + d ≤ g →
+      (a + b) + (c + d) + w * x ≤ f + g := fun a b c d e x y f g hce hxy h1 h2 =>
+    calc (a + b) + (c + d) + w * x ≤ (a + b) + (e + d) + w * y := by gcongr
+      _ = (a + e + w * y) + (b + d) := by ring
+      _ ≤ f + g := add_le_add h1 h2
+  unfold ownDigestTerm extraTerm
+  refine (key _ _ _ _ _ _ _ _ _ hhead hextraHead hadv hverify).trans_eq ?_
   push_cast; rfl
 
-/-- **Lane 2 at the adversary's own count.** -/
-theorem hasSecondLaneBound (q : Nat) (adversary : Adversary) (hown : OwnHashBound adversary q)
-    (hq : q < 2 ^ 143) :
-    HasSecondLaneBound (q + verifyHashCalls) adversary := by
+/-- **Lane 2 at the adversary's own count, with `extra` at weight `w ≤ 1` per query.** -/
+theorem secondLane_add_extra_le (q : Nat) (adversary : Adversary) (hown : OwnHashBound adversary q)
+    (hq : q < 2 ^ 143) (hextra : OffTweakable extra) (w : ℝ≥0∞) (hw : w ≤ 1) :
+    Pr{let x ← cappedDetailedGameWithEncodingTrace adversary}[WinningSecondLaneBadEventOccurs x] +
+        (∑' keyResult, Pr{let x ← (simulateQ romImpl Concrete.scheme.keygen).run ∅}[x = keyResult] *
+          (w * extraTerm extra adversary keyResult)) / ((2 ^ digestBits : Nat) : ℝ≥0∞) ≤
+      ((q + verifyHashCalls : Nat) : ℝ≥0∞) / ((2 ^ digestBits : Nat) : ℝ≥0∞) := by
+  set keyRun := (simulateQ romImpl Concrete.scheme.keygen).run ∅
   have hstructural :
       Pr{let execution ← cappedDetailedGameWithEncodingTrace adversary}[WinningStructuralCollisionOccurs
         execution.2.1.1 execution.1] ≤
@@ -3191,32 +3311,41 @@ theorem hasSecondLaneBound (q : Nat) (adversary : Adversary) (hown : OwnHashBoun
           execution.2 execution.1] := by
         rw [← cappedDetailedGameWithEncodingTrace_cache_projection, prEvent_map]
       _ ≤ _ := winningStructuralCollision_probability_le_expectedPostKeygenStructuralQueries adversary
-  unfold HasSecondLaneBound WinningSecondLaneBadEventOccurs
+  unfold WinningSecondLaneBadEventOccurs
   calc
     _ ≤ Pr{let x ← cappedDetailedGameWithEncodingTrace adversary}[WinningCachedSelectionOccurs x] +
         Pr{let execution ← cappedDetailedGameWithEncodingTrace adversary}[WinningStructuralCollisionOccurs
-          execution.2.1.1 execution.1] := prEvent_or_le _ _ _
-    _ ≤ (∑' keyResult, Pr{let x ← (simulateQ romImpl Concrete.scheme.keygen).run ∅}[x = keyResult] *
+          execution.2.1.1 execution.1] +
+        (∑' keyResult, Pr{let x ← keyRun}[x = keyResult] *
+          (w * extraTerm extra adversary keyResult)) / ((2 ^ digestBits : Nat) : ℝ≥0∞) :=
+      add_le_add (prEvent_or_le _ _ _) le_rfl
+    _ ≤ (∑' keyResult, Pr{let x ← keyRun}[x = keyResult] *
           ownDigestTerm adversary keyResult) / ((2 ^ digestBits : Nat) : ENNReal) +
-        expectedPostKeygenStructuralQueries adversary / ((2 ^ digestBits : Nat) : ENNReal) :=
-      add_le_add (capped_cachedSelection_le q adversary hown hq) hstructural
-    _ = (∑' keyResult, Pr{let x ← (simulateQ romImpl Concrete.scheme.keygen).run ∅}[x = keyResult] *
+        expectedPostKeygenStructuralQueries adversary / ((2 ^ digestBits : Nat) : ENNReal) +
+        (∑' keyResult, Pr{let x ← keyRun}[x = keyResult] *
+          (w * extraTerm extra adversary keyResult)) / ((2 ^ digestBits : Nat) : ℝ≥0∞) :=
+      add_le_add (add_le_add (capped_cachedSelection_le q adversary hown hq) hstructural) le_rfl
+    _ = (∑' keyResult, Pr{let x ← keyRun}[x = keyResult] *
           (ownDigestTerm adversary keyResult + expectedSimulatedQueryCount romImpl
             (StructuralQuery keyResult) (cappedSourceUnloggedDetailedGameAfterKeygen adversary
-              keyResult.1.1 keyResult.1.2) keyResult.2)) / ((2 ^ digestBits : Nat) : ENNReal) := by
-      rw [← ENNReal.add_div, expectedPostKeygenStructuralQueries, ← tsum_add]
+              keyResult.1.1 keyResult.1.2) keyResult.2 + w * extraTerm extra adversary keyResult)) /
+          ((2 ^ digestBits : Nat) : ENNReal) := by
+      rw [← ENNReal.add_div, ← ENNReal.add_div, expectedPostKeygenStructuralQueries, ← tsum_add, ← tsum_add]
       simp_rw [mul_add]
+      rfl
     _ ≤ ((q + verifyHashCalls : Nat) : ENNReal) / ((2 ^ digestBits : Nat) : ENNReal) := by
       gcongr
-      calc _ ≤ ∑' keyResult, Pr{let x ← (simulateQ romImpl Concrete.scheme.keygen).run ∅}[x = keyResult] *
+      calc _ ≤ ∑' keyResult, Pr{let x ← keyRun}[x = keyResult] *
               ((q + verifyHashCalls : Nat) : ENNReal) :=
-            tsum_le_tsum fun keyResult =>
-              mul_le_mul' le_rfl (ownDigestTerm_add_structural_le q adversary hown keyResult)
-        _ = (∑' keyResult, Pr{let x ← (simulateQ romImpl Concrete.scheme.keygen).run ∅}[x = keyResult]) *
+            tsum_le_tsum fun keyResult => mul_le_mul' le_rfl
+              (ownDigestTerm_add_structural_add_extra_le q adversary hown hextra w hw keyResult)
+        _ = (∑' keyResult, Pr{let x ← keyRun}[x = keyResult]) *
               ((q + verifyHashCalls : Nat) : ENNReal) := ENNReal.tsum_mul_right
         _ ≤ 1 * ((q + verifyHashCalls : Nat) : ENNReal) :=
             mul_le_mul' (OracleComp.tsum_prEvent_le_one _) le_rfl
         _ = _ := one_mul _
+
+end Extra
 
 end XmssSecurity
 end

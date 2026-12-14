@@ -39,10 +39,10 @@ theorem verify_sub_completeO {bytecode : List K} {iv : Digest256} {c : Child} {S
     (hinj : RunsInj cert) {κ : ℕ}
     (hκ : 14 ≤ κ) (sqE : ℕ) (Q : ℕ → VsKidSlots) (own : ℕ → List (List E))
     (hown : ∀ fp, List.Forall₂ (fun c s => c.length ≤ s) (own fp) vsSizes)
-    (hOw : ∀ fp, VsOwnShape S (own fp)) (hol : ∀ fp, (own fp).length = 18) (Lin : Main.Layout)
+    (hOw : ∀ fp, VsOwnShape S (own fp)) (hol : ∀ fp, (own fp).length = 17) (Lin : Main.Layout)
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (args : List E) (hl : args.length = 6)
-    (h0 : args.getD 0 0 = (digestHalves (Node.statementDigest iv c.statement)).1)
-    (h1 : args.getD 1 0 = (digestHalves (Node.statementDigest iv c.statement)).2)
+    (hpi : (args.getD 0 0, args.getD 1 0) = digestHalves (Node.statementDigest iv c.statement))
+    (hiv : (args.getD 2 0, args.getD 3 0) = digestHalves iv)
     (ha4 : args.getD 4 0 = ptr sqE)
     {Krho Bg B14 : ℕ} (W : Tables.VbgWords fs)
     (hg : TotalLe coreProgram fs fn_idx% «g_power_of_word» fun _ ↦ Bg)
@@ -64,28 +64,27 @@ theorem verify_sub_completeO {bytecode : List K} {iv : Digest256} {c : Child} {S
       MemL rd (S.lfr cert fp ++ bufL (fp + fs fn_idx% «verify_sub») vsSizes (own fp)) → MemL rd Lin →
       MemL rd (outsL (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs) outs) →
       MemL rd (Kid.lins (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs)))
-    (h : ∀ fp (outs : List (List E × Main.Layout)), outs.length = 16 →
+    (h : ∀ fp (outs : List (List E × Main.Layout)), outs.length = 14 →
       OutsOk (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs) outs → ∀ rd, LowDef κ rd →
       MemL rd (S.lfr cert fp ++ bufL (fp + fs fn_idx% «verify_sub») vsSizes (own fp)) → MemL rd Lin →
       MemL rd (outsL (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs) outs) →
-      (VsChain S (vsσAt fs cert args rd fp S.kw outs) ∧ vsσAt fs cert args rd fp S.kw outs (.n 589) = S.wb.2 ∧
-        vsσAt fs cert args rd fp S.kw outs (.n 2042) = S.target) ∧
-      VsReadsIn (vsWo S.kw (vsBases fs fp) (vsRunsAt cert fp) outs) args (S.hs.map Hints.count)
+      (VsChain S (vsσAt fs cert args rd fp 0 outs) ∧ vsσAt fs cert args rd fp 0 outs (.n 2101) = S.target) ∧
+      VsReadsIn (vsWo 0 (vsBases fs fp) (vsRunsAt cert fp) outs) args (S.hs.map Hints.count)
         (fun i ↦ RegionL Lin i ∨ RegionL (S.lfr cert fp ++ bufL (fp + fs fn_idx% «verify_sub») vsSizes (own fp)) i ∨
           outRegion (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs) outs i) ∧
       VsSlotsHon S (vsBases fs fp) outs rd args (own fp) ∧
-      (VsFrameVals S (vsBases fs fp) sqE (vsRunsAt cert fp) outs (vsσAt fs cert args rd fp S.kw outs) →
-        VsSlotVals S (vsBases fs fp) sqE (vsσAt fs cert args rd fp S.kw outs) → ∀ j ∈ [3, 9, 14, 15], FrameOk (vsσAt fs cert args rd fp S.kw outs) (vsFrame (vsσAt fs cert args rd fp S.kw outs) j)
+      (VsFrameVals S (vsBases fs fp) sqE (vsRunsAt cert fp) outs (vsσAt fs cert args rd fp 0 outs) →
+        VsSlotVals S (vsBases fs fp) sqE (vsσAt fs cert args rd fp 0 outs) → ∀ j ∈ [3, 7, 12, 13], FrameOk (vsσAt fs cert args rd fp 0 outs) (vsFrame (vsσAt fs cert args rd fp 0 outs) j)
           (kidAt (vsKidsAt S fs cert sqE Q fp) [] outs j) (outs.getD j ([], [])))) :
     CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin args (Returns [])
       (fun rd t => (Budget.FlatShape coreProgram fn_idx% «verify_sub»
-          (namedP fs (vsNamesA S.μs S.d ncp nvt nos nterm) (vsBsE fs S.μs S.d S.τ Krho Bg B14 W b)
+          (namedP fs (vsNamesA S.μs ncp nvt nos nterm) (vsBsE fs S.μs S.τ Krho Bg B14 W b)
             ((vsPsE P).map (· rd))) t ∧
         ∃ σ ks, t = .node fn_idx% «verify_sub» σ vsSizes ks ∧ vsQnV S fs cert sqE Q own args rd σ) ∧ ExE rd t)
-      (fs fn_idx% «verify_sub» + vsSizes.sum + (vsBsE fs S.μs S.d S.τ Krho Bg B14 W b).sum) :=
+      (fs fn_idx% «verify_sub» + vsSizes.sum + (vsBsE fs S.μs S.τ Krho Bg B14 W b).sum) :=
   verify_sub_completeE H hfit hap hinj (by omega) sqE Q own hown Lin args _ W hg hl14 hT htk hτ hτ64 b P hQ hk hPE
-    (vsObl_of S hl hkr hkm (vsBodyOk_hon S H F hl h0 h1 ha4 hκ hOw hol hexp h))
-    (fun _ _ hq ↦ vsQnV_disp hq) (fun _ _ hq ↦ vsQnV_grindExact hq)
+    (vsObl_of S hl hkr hkm (vsBodyOk_hon S H F hl hpi hiv ha4 hκ hOw hol hexp h))
+    (fun _ _ hq ↦ vsQnV_disp hq) (fun _ _ hq ↦ vsQnV_limbExact hq)
 
 end
 end LeanVM.Guest.B1.VerifySub

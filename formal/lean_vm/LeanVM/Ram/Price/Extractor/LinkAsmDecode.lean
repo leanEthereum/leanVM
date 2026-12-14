@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.LinkKit
+public import LeanVM.Ram.Price.Extractor.LinkLadder
 import LeanVM.Facts.LayoutBound
 import LeanVM.Facts.Layout
 public import LeanVM.Protocol.Verifier.Cost
@@ -25,13 +26,6 @@ open LeanVM.CostMachine (Op limbs)
 
 /-! ## Generic -/
 
-/-- The atoms the decoders' bounds read. -/
-theorem dec_atoms : field = 18 ∧ ctor 0 = 13 ∧ ctor 3 = 49 ∧ ctor 4 = 61 ∧ closure 0 = 20 ∧
-    closure 1 = 32 ∧ closure 2 = 44 ∧ call 0 = 21 ∧ call 4 = 69 ∧ call 5 = 81 ∧ call 7 = 105 ∧
-    capture 0 = 0 ∧ capture 1 = 17 ∧ capture 2 = 34 ∧ apply 0 = 51 ∧ fields 0 = 0 ∧ arrGet = 41 ∧
-    nth 0 = 688 ∧ capture 4 = 68 ∧ closure 4 = 68 := by
-  and_intros <;> rfl
-
 /-- `bitLength n`, `n < 2^64`. -/
 theorem bitLength_le {n : ℕ} (hn : n < 2 ^ 64) :
     LeanVM.bitLength.c0.price n ≤ 12000 := by
@@ -40,28 +34,6 @@ theorem bitLength_le {n : ℕ} (hn : n < 2 ^ 64) :
   have := op_le_word (o := .add) ((Nat.log2_le_self n).trans_lt hn) (b := 1) (by decide)
   rw [LeanVM.bitLength.c0.price_eq]
   split <;> kit_omega [dec_atoms]
-
-/-- `grindingBits n`, `n < 2^64`. -/
-theorem grindingBits_le {n : ℕ} (hn : n < 2 ^ 64) :
-    LeanVM.Protocol.Compile.grindingBits.c0.price n ≤ 12000 := by
-  have := op_lt_le_word (a := 1) hn
-  have := log2Rec_le 64 (n - 1) le_rfl (by omega)
-  have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by decide)
-  have := op_le_word (o := .add) ((Nat.log2_le_self (n - 1)).trans_lt (by omega : n - 1 < 2 ^ 64))
-    (b := 1) (by decide)
-  have := op_le_word (o := .truncatedSubtract) (a := 128)
-    (b := LeanVM.Protocol.Compile.securityBits) (by decide) (by decide)
-  rw [LeanVM.Protocol.Compile.grindingBits.c0.price_eq]
-  by_cases h1 : n ≤ 1
-  · have := op_le_word (o := .truncatedSubtract) (a := 0)
-      (b := 128 - LeanVM.Protocol.Compile.securityBits) (by decide) (by decide)
-    simp only [h1, ↓reduceIte]
-    kit_omega [dec_atoms]
-  · have := op_le_word (o := .truncatedSubtract) (a := (n - 1).log2 + 1)
-      (b := 128 - LeanVM.Protocol.Compile.securityBits)
-      (by have := Nat.log2_le_self (n - 1); omega) (by decide)
-    simp only [h1, ↓reduceIte]
-    kit_omega [dec_atoms]
 
 open LeanVM.Protocol.EndToEnd.Sound in
 /-- A grind's skeleton. -/
@@ -76,10 +48,7 @@ theorem skGrind_length (b : ℕ) : (skGrind b).length ≤ 1 := by
 
 open LeanVM.Protocol.EndToEnd.Sound in
 theorem skRound_length (c : ℕ) (e : Bool) : (skRound c e).length ≤ c + 2 := by
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits (c - 1))
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits (c - 1 + 1))
-  cases e <;> simp only [skRound, List.length_append, List.length_cons, List.length_replicate] <;>
-    omega
+  cases e <;> simp only [skRound, List.length_cons, List.length_replicate] <;> omega
 
 open LeanVM.Protocol.EndToEnd.Sound in
 theorem skSum_length (c : ℕ) : ∀ eqs : List Bool, (skSum c eqs).length ≤ eqs.length * (c + 3)
@@ -95,23 +64,12 @@ theorem skSum_length (c : ℕ) : ∀ eqs : List Bool, (skSum c eqs).length ≤ e
 open LeanVM.Protocol.EndToEnd.Sound in
 /-- A sumcheck round's skeleton, `c ≤ 5` coefficients. -/
 theorem skRound_le {c : ℕ} (hc : c ≤ 5) (e : Bool) : skRound.c0.price c e ≤ 17000 := by
-  have := grindingBits_le (n := c - 1) (by omega)
-  have := grindingBits_le (n := c - 1 + 1) (by omega)
-  have := skGrind_le (b := LeanVM.Protocol.Compile.grindingBits (c - 1)) (by
-    unfold LeanVM.Protocol.Compile.grindingBits; have := Nat.log2_le_self (c - 1 - 1)
-    split <;> omega)
-  have := skGrind_le (b := LeanVM.Protocol.Compile.grindingBits (c - 1 + 1)) (by
-    unfold LeanVM.Protocol.Compile.grindingBits; have := Nat.log2_le_self (c - 1 + 1 - 1)
-    split <;> omega)
   have := replicate_le_closed Op.read (n := c - 2) (by omega)
   have := replicate_le_closed Op.read (n := c - 1) (by omega)
   have := op_le_word (o := .truncatedSubtract) (a := c) (b := 2) (by omega) (by decide)
   have := op_le_word (o := .truncatedSubtract) (a := c) (b := 1) (by omega) (by decide)
-  have := op_le_word (o := .add) (a := c - 1) (b := 1) (by omega) (by decide)
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits (c - 1))
   rw [skRound.c0.price_eq]
-  cases e <;> simp only [Closed.append_eq, List.length_cons, List.length_replicate] <;>
-    kit_omega [dec_atoms]
+  cases e <;> dsimp only <;> kit_omega [dec_atoms]
 
 open LeanVM.Protocol.EndToEnd.Sound in
 /-- A sumcheck's skeleton, `c ≤ 5` coefficients a round. -/
@@ -369,33 +327,26 @@ open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Verifier LeanVM.Parameters
 macro "len_simp" : tactic => `(tactic| simp only [Closed.append_eq, List.length_append,
   List.length_replicate, List.length_cons, List.length_nil, List.cons_append, List.nil_append])
 
-/-- The out-of-domain sample's skeleton. -/
+/-- Ring switching's skeleton, as the body builds it. -/
+theorem skRing_le : op .multiply 2 ringMapWidth +
+    List.replicate.c0.price (2 * ringMapWidth) Op.sample ≤ 20000 := by
+  have := replicate_le_closed Op.sample (n := 2 * ringMapWidth) (by decide)
+  have := op_le_word (o := .multiply) (a := 2) (b := ringMapWidth) (by decide) (by decide)
+  have : ringMapWidth = 8 := rfl
+  kit_omega [dec_atoms]
+
+/-- The root's out-of-domain sample's skeleton: `μ` samples and a read. -/
 theorem skOod_le {μ : ℕ} (hμ : μ ≤ 64) : skOod.c0.price μ ≤ 6000 + 600 * μ := by
-  have := skGrind_le (b := Whir.oodGrindingBits) (by decide)
-  have := skGrind_length Whir.oodGrindingBits
   have := replicate_le_closed Op.sample (n := μ) (by omega)
   rw [skOod.c0.price_eq]
   len_simp
   kit_omega [dec_atoms]
 
 theorem skOod_length (μ : ℕ) : (skOod μ).length ≤ μ + 2 := by
-  have := skGrind_length Whir.oodGrindingBits
   simp only [skOod]; len_simp; omega
 
-/-- Ring switching's skeleton. -/
-theorem skRing_le : skRing.c0.price ≤ 20000 := by
-  have := skGrind_le (b := Whir.batchGrindingBits) (by decide)
-  have := skGrind_length Whir.batchGrindingBits
-  have := replicate_le_closed Op.sample (n := 2 * ringMapWidth) (by decide)
-  have := op_le_word (o := .multiply) (a := 2) (b := ringMapWidth) (by decide) (by decide)
-  rw [skRing.c0.price_eq]
-  len_simp
-  have : ringMapWidth = 8 := rfl
-  kit_omega [dec_atoms]
-
 theorem skRing_length : skRing.length ≤ 17 := by
-  have := skGrind_length Whir.batchGrindingBits
-  simp only [skRing]; len_simp; have : ringMapWidth = 8 := rfl; omega
+  simp only [skRing, List.length_replicate]; have : ringMapWidth = 8 := rfl; omega
 
 /-- The bytecode's share's skeleton. -/
 theorem skBytecodeShare_le : skBytecodeShare.c0.price ≤ 120000 := by
@@ -415,49 +366,24 @@ theorem skBytecodeShare_length : skBytecodeShare.length ≤ 26 := by
   have : busBits = 4 := rfl
   omega
 
-/-- A fold round's skeleton. -/
-theorem skFoldRound_le : skFoldRound.c0.price ≤ 6000 := by
-  have := skGrind_le (b := Whir.foldGrindingBits) (by decide)
-  have := skGrind_length Whir.foldGrindingBits
-  have := replicate_le_closed Op.read (n := 4) (by decide)
-  rw [skFoldRound.c0.price_eq]
-  len_simp
-  generalize (skGrind Whir.foldGrindingBits).length = g at *
-  kit_omega [dec_atoms]
+/-- A level's fold rounds' skeleton: a plain sumcheck of degree two. -/
+theorem skFolds_le {k : ℕ} (hk : k ≤ 64) :
+    List.replicate.c0.price k false + skSum.c0.price 3 (List.replicate k false) ≤ 28000 * k + 1300 := by
+  have := replicate_le_closed false (n := k) (by omega)
+  have := skSum_le (c := 3) (by decide) (List.replicate k false)
+  rw [List.length_replicate] at this
+  omega
 
-theorem skFoldRound_length : skFoldRound.length ≤ 7 := by
-  have := skGrind_length Whir.foldGrindingBits
-  simp only [skFoldRound]; len_simp; omega
-
-theorem skFoldRounds_length : ∀ k, (skFoldRounds k).length ≤ 7 * k
-  | 0 => by simp [skFoldRounds]
-  | k + 1 => by
-    have := skFoldRounds_length k
-    have := skFoldRound_length
-    simp only [skFoldRounds, List.length_append]
-    omega
-
-/-- `k` fold rounds' skeleton. -/
-theorem skFoldRounds_le : ∀ k : ℕ, k < 2 ^ 64 → skFoldRounds.c0.price k ≤ 7500 * k + 100
-  | 0, _ => by
-    have := op_eq0_le_word (a := 0) (by decide)
-    rw [skFoldRounds.c0.price_eq]
-    simp only [Nat.rec_zero]
-    kit_omega [dec_atoms]
-  | k + 1, hk => by
-    have ih := skFoldRounds_le k (by omega)
-    have := op_eq0_le_word hk
-    have := op_le_word (o := .truncatedSubtract) hk (b := 1) (by decide)
-    have := skFoldRound_le
-    have := skFoldRound_length
-    rw [skFoldRounds.c0.price_eq]
-    simp only [Nat.lt_add_one, ↓reduceIte, Closed.append_eq]
-    kit_omega [dec_atoms]
+theorem skFolds_length (k : ℕ) : (skFolds k).length ≤ 6 * k := by
+  have := skSum_length 3 (List.replicate k false)
+  rw [List.length_replicate] at this
+  unfold skFolds
+  omega
 
 theorem sqSamples_le_fuel (d : ℕ) : ∀ f r : ℕ, sqSamples d f r ≤ f
   | 0, _ => le_rfl
   | f + 1, r => by
-    have := sqSamples_le_fuel d f (r - min (128 / d) r)
+    have := sqSamples_le_fuel d f (r - min (192 / d) r)
     simp only [sqSamples]
     split <;> omega
 
@@ -470,16 +396,16 @@ theorem sqSamples_le {d : ℕ} (hd : d < 2 ^ 64) :
     simp only [Nat.rec_zero]
     kit_omega [dec_atoms]
   | f + 1, r, hf, hr => by
-    have ih := sqSamples_le hd f (r - min (128 / d) r) (by omega) ((Nat.sub_le _ _).trans_lt hr)
+    have ih := sqSamples_le hd f (r - min (192 / d) r) (by omega) ((Nat.sub_le _ _).trans_lt hr)
     have := op_eq0_le_word hf
     have := op_le_word (o := .truncatedSubtract) hf (b := 1) (by decide)
     have := op_eq0_le_word hr
-    have := op_le_word (o := .divide) (a := 128) (b := d) (by decide) hd
-    have := op_le_word (o := .lessThan) hr (b := 128 / d)
-      ((Nat.div_le_self 128 d).trans_lt (by decide))
-    have := op_le_word (o := .truncatedSubtract) hr (b := min (128 / d) r) (by omega)
-    have := op_le_word (o := .add) (a := 1) (b := sqSamples d f (r - min (128 / d) r))
-      (by decide) (by have := sqSamples_le_fuel d f (r - min (128 / d) r); omega)
+    have := op_le_word (o := .divide) (a := 192) (b := d) (by decide) hd
+    have := op_le_word (o := .lessThan) hr (b := 192 / d)
+      ((Nat.div_le_self 192 d).trans_lt (by decide))
+    have := op_le_word (o := .truncatedSubtract) hr (b := min (192 / d) r) (by omega)
+    have := op_le_word (o := .add) (a := 1) (b := sqSamples d f (r - min (192 / d) r))
+      (by decide) (by have := sqSamples_le_fuel d f (r - min (192 / d) r); omega)
     rw [sqSamples.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
     split
@@ -488,8 +414,8 @@ theorem sqSamples_le {d : ℕ} (hd : d < 2 ^ 64) :
 
 /-- A level's tail with a next level, on small shapes. -/
 theorem skMidTail_le {logN index A : ℕ} {level next : Whir.Level} (hN : logN ≤ 64) (hA : A ≤ 64)
-    (hf : level.fold ≤ 8) (hf' : next.fold ≤ 8) (hr : level.logInvRate ≤ 64)
-    (hr' : next.logInvRate ≤ 64) (hq : level.queries ≤ 256) :
+    (hf' : next.fold ≤ 8) (hr : level.logInvRate ≤ 64) (hr' : next.logInvRate ≤ 64)
+    (hq : level.queries ≤ 256) :
     skMidTail.c0.price logN index A level next ≤ 700000 := by
   have := op_le_word (o := .truncatedSubtract) (a := logN) (b := A) (by omega) (by omega)
   have := op_le_word (o := .truncatedSubtract) (a := logN - A) (b := next.fold) (by omega)
@@ -498,12 +424,9 @@ theorem skMidTail_le {logN index A : ℕ} {level next : Whir.Level} (hN : logN �
     (by omega)
   have := op_shl_one_le_word (k := next.fold) (by omega)
   have h2 : 2 ^ next.fold ≤ 2 ^ 8 := Nat.pow_le_pow_right (by decide) hf'
-  have := op_le_word (o := .multiply) (a := 2) (b := 2 ^ next.fold) (by decide) (by omega)
-  have := replicate_le_closed Op.read (n := level.fold) (by omega)
+  have := op_le_word (o := .multiply) (a := 3) (b := 2 ^ next.fold) (by decide) (by omega)
   have := replicate_le_closed Op.sample (n := logN - A) (by omega)
-  have := skGrind_le (b := Whir.oodGrindingBits) (by decide)
   have := skGrind_le (b := Whir.queryGrindingBits) (by decide)
-  have := skGrind_length Whir.oodGrindingBits
   have := skGrind_length Whir.queryGrindingBits
   have := op_le_word (o := .add) (a := logN - A) (b := level.logInvRate) (by omega) (by omega)
   have := sqSamples_le (d := logN - A + level.logInvRate) (by omega) level.queries
@@ -513,42 +436,33 @@ theorem skMidTail_le {logN index A : ℕ} {level next : Whir.Level} (hN : logN �
     (n := sqSamples (logN - A + level.logInvRate) level.queries level.queries) (by omega)
   rw [skMidTail.c0.price_eq]
   len_simp
-  generalize (skGrind Whir.oodGrindingBits).length = g₁ at *
   generalize (skGrind Whir.queryGrindingBits).length = g₂ at *
   generalize sqSamples (logN - A + level.logInvRate) level.queries level.queries = q at *
   kit_omega [dec_atoms]
 
 theorem skMidTail_length {logN index A : ℕ} {level next : Whir.Level} (hN : logN ≤ 64)
-    (hf : level.fold ≤ 8) (hq : level.queries ≤ 256) :
-    (skMidTail logN index A level next).length ≤ 340 := by
-  have := skGrind_length Whir.oodGrindingBits
+    (hq : level.queries ≤ 256) : (skMidTail logN index A level next).length ≤ 340 := by
   have := skGrind_length Whir.queryGrindingBits
   have := sqSamples_le_fuel (logN - A + level.logInvRate) level.queries level.queries
   simp only [skMidTail]; len_simp; omega
 
 /-- The levels' shapes the bounds read: small folds, rates and query counts. -/
-def LevelsSmall (levels : List Whir.Level) : Prop :=
-  ∀ l ∈ levels, l.fold ≤ 8 ∧ l.logInvRate ≤ 64 ∧ l.queries ≤ 256
-
-theorem LevelsSmall.tail {l : Whir.Level} {ls : List Whir.Level} (h : LevelsSmall (l :: ls)) :
-    LevelsSmall ls := fun x hx ↦ h x (List.mem_cons_of_mem _ hx)
-
 theorem skLevels_length {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : ℕ)
     (levels : List Whir.Level),
     LevelsSmall levels → logN - (A + (levels.map (·.fold)).sum) ≤ 5 →
       (skLevels logN index A levels).length ≤ 400 * levels.length
   | _, _, [], _, _ => by simp [skLevels]
   | _, A, [l], h, hr => by
-    have := skFoldRounds_length l.fold
+    have := skFolds_length l.fold
     have := (h l List.mem_cons_self).1
     have h5 : 2 ^ (logN - (A + l.fold)) ≤ 2 ^ 5 :=
       Nat.pow_le_pow_right (by decide) (by simpa using hr)
     simp only [skLevels, List.length_append, List.length_replicate, List.length_singleton]
     omega
   | index, A, l :: n :: rest, h, hr => by
-    have := skFoldRounds_length l.fold
+    have := skFolds_length l.fold
     have hl := h l List.mem_cons_self
-    have := skMidTail_length (index := index) (A := A + l.fold) (next := n) hN hl.1 hl.2.2
+    have := skMidTail_length (index := index) (A := A + l.fold) (level := l) (next := n) hN hl.2.2
     have ih := skLevels_length hN (index + 1) (A + l.fold) (n :: rest) h.tail (by
       simp only [List.map_cons, List.sum_cons] at hr ⊢; omega)
     simp only [skLevels, List.length_append, List.length_cons] at ih ⊢
@@ -559,21 +473,19 @@ theorem skLevels_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : ℕ)
     (levels : List Whir.Level),
     LevelsSmall levels → index + levels.length ≤ 64 → A + (levels.map (·.fold)).sum ≤ 64 →
       logN - (A + (levels.map (·.fold)).sum) ≤ 5 →
-      skLevels.c0.price logN index A levels ≤ 900000 * levels.length + 100000
+      skLevels.c0.price logN index A levels ≤ 1100000 * levels.length + 100000
   | _, _, [], _, _, _, _ => by rw [skLevels.c0.price_eq]; simp only []; kit_omega [dec_atoms]
   | _, A, [l], h, _, hA, hr => by
     have hl := h l List.mem_cons_self
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero] at hA hr
     have h5 : 2 ^ (logN - (A + l.fold)) ≤ 2 ^ 5 := Nat.pow_le_pow_right (by decide) hr
-    have := skFoldRounds_le l.fold (by omega)
-    have := skFoldRounds_length l.fold
+    have := skFolds_le (k := l.fold) (by omega)
+    have := skFolds_length l.fold
     have := op_le_word (o := .add) (a := A) (b := l.fold) (by omega) (by omega)
     have := op_le_word (o := .truncatedSubtract) (a := logN) (b := A + l.fold) (by omega)
       (by omega)
     have := op_shl_one_le_word (k := logN - (A + l.fold)) (by omega)
-    have := op_le_word (o := .add) (a := 2 ^ (logN - (A + l.fold))) (b := l.fold) (by omega)
-      (by omega)
-    have := replicate_le_closed Op.read (n := 2 ^ (logN - (A + l.fold)) + l.fold) (by omega)
+    have := replicate_le_closed Op.read (n := 2 ^ (logN - (A + l.fold))) (by omega)
     rw [skLevels.c0.price_eq]
     simp only [Closed.append_eq, List.length_cons, List.length_nil]
     generalize 2 ^ (logN - (A + l.fold)) = t at *
@@ -587,59 +499,18 @@ theorem skLevels_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : ℕ)
       simp only [List.map_cons, List.sum_cons] at hA ⊢; omega) (by
       simp only [List.map_cons, List.sum_cons] at hr ⊢; omega)
     simp only [List.map_cons, List.sum_cons] at hA hr
-    have := skFoldRounds_le l.fold (by omega)
-    have := skFoldRounds_length l.fold
+    have := skFolds_le (k := l.fold) (by omega)
+    have := skFolds_length l.fold
     have := op_le_word (o := .add) (a := A) (b := l.fold) (by omega) (by omega)
     have := op_le_word (o := .add) (a := index) (b := 1) (by omega) (by omega)
     have := skMidTail_le (logN := logN) (index := index) (A := A + l.fold) (level := l)
-      (next := n) hN (by omega) hl.1 hn.1 hl.2.1 hn.2.1 hl.2.2
-    have := skMidTail_length (index := index) (A := A + l.fold) (next := n) hN hl.1 hl.2.2
+      (next := n) hN (by omega) hn.1 hl.2.1 hn.2.1 hl.2.2
+    have := skMidTail_length (index := index) (A := A + l.fold) (level := l) (next := n) hN
+      hl.2.2
     rw [skLevels.c0.price_eq]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, Closed.append_eq,
       List.length_append] at ih ⊢
     kit_omega [dec_atoms]
-
-/-! ## The WHIR ladder -/
-
-/-- The deployed ladder's shapes, as a check: at most six levels, small folds, rates and query
-counts, a residual of at most `2^5`. -/
-def decLadderOK (μ ρ : ℕ) : Bool :=
-  decide ((Whir.ladderShape μ ρ).length ≤ 6) &&
-    decide (((Whir.queryTable.getD (ρ - 1) []).getD (μ - 16) []).length ≤ 6) &&
-    match Whir.ladder μ ρ with
-    | some cfg => decide (cfg.length ≤ 6 ∧ 1 ≤ cfg.length ∧
-        (cfg.all fun l ↦ decide (l.fold ≤ 8 ∧ l.logInvRate ≤ 64 ∧ l.queries ≤ 256)) = true ∧
-        (cfg.map (·.fold)).sum ≤ μ ∧ μ - (cfg.map (·.fold)).sum ≤ 5)
-    | none => false
-
-theorem decLadderOK_all :
-    (List.range 15).all (fun i ↦ (List.range 4).all fun r ↦ decLadderOK (16 + i) (r + 1)) =
-      true := by
-  decide +kernel
-
-/-- The ladder's shapes at every admissible stack and rate. -/
-theorem ladder_facts {μ ρ : ℕ} (h : Whir.Admissible μ ρ) :
-    (Whir.ladderShape μ ρ).length ≤ 6 ∧
-      ((Whir.queryTable.getD (ρ - 1) []).getD (μ - 16) []).length ≤ 6 ∧
-      ∃ cfg, Whir.ladder μ ρ = some cfg ∧ cfg.length ≤ 6 ∧ 1 ≤ cfg.length ∧ LevelsSmall cfg ∧
-        (cfg.map (·.fold)).sum ≤ μ ∧ μ - (cfg.map (·.fold)).sum ≤ 5 := by
-  obtain ⟨h1, h2, h3, h4⟩ := h
-  have hok : decLadderOK μ ρ = true := by
-    have := decLadderOK_all
-    simp only [List.all_eq_true, List.mem_range] at this
-    have := this (μ - 16) (by unfold Whir.maxLogStack Whir.minLogStack at *; omega) (ρ - 1)
-      (by omega)
-    rwa [show 16 + (μ - 16) = μ by unfold Whir.minLogStack at h1; omega,
-      show ρ - 1 + 1 = ρ by omega] at this
-  unfold decLadderOK at hok
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
-  obtain ⟨⟨hs, hq⟩, hc⟩ := hok
-  refine ⟨hs, hq, ?_⟩
-  split at hc
-  · next cfg hcfg =>
-    simp only [decide_eq_true_eq, List.all_eq_true] at hc
-    exact ⟨cfg, hcfg, hc.1, hc.2.1, fun l hl ↦ hc.2.2.1 l hl, hc.2.2.2⟩
-  · exact absurd hc (by simp)
 
 /-- A level's commitment height. -/
 theorem levelHeight_le (m : ℕ) {l : Whir.Level} (hm : m < 2 ^ 64) (hf : l.fold ≤ 8)
@@ -648,81 +519,6 @@ theorem levelHeight_le (m : ℕ) {l : Whir.Level} (hm : m < 2 ^ 64) (hf : l.fold
   have := op_le_word (o := .add) (a := m - l.fold) (b := l.logInvRate) (by omega) (by omega)
   rw [levelHeight.c0.price_eq]
   kit_omega [dec_atoms]
-
-/-- `levelsFrom`'s recursion, `f` rounds of fuel. -/
-theorem levelsFrom_le : ∀ (f rem pf pr red : ℕ), rem ≤ 64 → pf ≤ 8 → red ≤ 8 →
-    pr + 8 * f ≤ 2 ^ 32 → Whir.levelsFrom.c0.price f rem pf pr red ≤ 600 * f + 200
-  | 0, rem, pf, pr, red, _, _, _, _ => by
-    have := op_eq0_le_word (a := 0) (by decide)
-    rw [Whir.levelsFrom.c0.price_eq]
-    simp only [Nat.rec_zero]
-    kit_omega [dec_atoms]
-  | f + 1, rem, pf, pr, red, hrem, hpf, hred, hpr => by
-    have ih := levelsFrom_le f (rem - min Whir.subsequentFold rem) (min Whir.subsequentFold rem)
-      (pr + pf - red) Whir.subsequentReduction (by omega)
-      (by unfold Whir.subsequentFold; omega) (by decide) (by omega)
-    have := op_eq0_le_word (a := f + 1) (by omega)
-    have := op_le_word (o := .truncatedSubtract) (a := f + 1) (b := 1) (by omega) (by decide)
-    have := op_le_word (o := .lessThan) (a := Whir.residualMaxLog) (b := rem) (by decide)
-      (by omega)
-    have := op_le_word (o := .add) (a := pr) (b := pf) (by omega) (by omega)
-    have := op_le_word (o := .truncatedSubtract) (a := pr + pf) (b := red) (by omega) (by omega)
-    have := op_le_word (o := .lessThan) (a := rem) (b := Whir.subsequentFold) (by omega)
-      (by decide)
-    have := op_le_word (o := .truncatedSubtract) (a := rem) (b := min Whir.subsequentFold rem)
-      (by omega) (by omega)
-    rw [Whir.levelsFrom.c0.price_eq]
-    simp only [Nat.lt_add_one, ↓reduceIte]
-    split
-    · kit_omega [dec_atoms]
-    · split <;> kit_omega [dec_atoms]
-
-/-- The ladder's shape. -/
-theorem ladderShape_le {μ ρ : ℕ} (hμ : μ ≤ 30) (hρ : ρ ≤ 4) :
-    Whir.ladderShape.c0.price μ ρ ≤ 20000 := by
-  have := op_le_word (o := .truncatedSubtract) (a := μ) (b := Whir.initialFold) (by omega)
-    (by decide)
-  have := levelsFrom_le μ (μ - Whir.initialFold) Whir.initialFold ρ Whir.initialReduction
-    (by omega) (by decide) (by decide) (by omega)
-  rw [Whir.ladderShape.c0.price_eq]
-  kit_omega [dec_atoms]
-
-/-- The ladder, at an admissible stack and rate. -/
-theorem ladder_le {μ ρ : ℕ} (h : Whir.Admissible μ ρ) : Whir.ladder.c0.price μ ρ ≤ 80000 := by
-  obtain ⟨hs, hq, -⟩ := ladder_facts h
-  have h' := h
-  obtain ⟨h1, h2, h3, h4⟩ := h'
-  unfold Whir.minLogStack at h1
-  unfold Whir.maxLogStack at h2
-  have hqt : Whir.queryTable.c0.price ≤ 20000 := by decide +kernel
-  have := ladderShape_le (μ := μ) (ρ := ρ) (by omega) (by omega)
-  have := op_le_word (o := .lessThan) (a := μ) (b := Whir.minLogStack) (by omega) (by decide)
-  have := op_le_word (o := .lessThan) (a := Whir.maxLogStack) (b := μ) (by decide) (by omega)
-  have := op_le_word (o := .lessThan) (a := ρ) (b := 1) (by omega) (by decide)
-  have := op_le_word (o := .lessThan) (a := 4) (b := ρ) (by decide) (by omega)
-  have := op_le_word (o := .truncatedSubtract) (a := ρ) (b := 1) (by omega) (by decide)
-  have := op_le_word (o := .truncatedSubtract) (a := μ) (b := Whir.minLogStack) (by omega)
-    (by decide)
-  have := (getD_le Whir.queryTable (i := ρ - 1) (by omega) []).trans (nth_mono (i' := 3) (by omega))
-  have := (getD_le (Whir.queryTable.getD (ρ - 1) []) (i := μ - Whir.minLogStack) (by omega)
-    []).trans (nth_mono (i' := 14) (by unfold Whir.minLogStack; omega))
-  have := (length_le (Whir.ladderShape μ ρ) (by omega)).trans (loop_mono (n' := 6) hs le_rfl)
-  have := (length_le ((Whir.queryTable.getD (ρ - 1) []).getD (μ - 16) []) (by omega)).trans
-    (loop_mono (n' := 6) hq le_rfl)
-  have := op_le_word (o := .equal) (a := (Whir.ladderShape μ ρ).length)
-    (b := ((Whir.queryTable.getD (ρ - 1) []).getD (μ - Whir.minLogStack) []).length)
-    (by omega) (by unfold Whir.minLogStack; omega)
-  have := (zipWith_le (fun g q ↦ ({ fold := g.1, logInvRate := g.2, queries := q } : Whir.Level))
-    (fun g q ↦ Whir.ladder.c0.lam0.price g q + capture 0) (c := 0) (Whir.ladderShape μ ρ)
-    ((Whir.queryTable.getD (ρ - 1) []).getD (μ - Whir.minLogStack) []) fun g q ↦ by
-      rw [Whir.ladder.c0.lam0.price_eq]; kit_omega [dec_atoms]).trans
-    (loop_mono (n' := 6) hs le_rfl)
-  rw [Whir.ladder.c0.price_eq]
-  simp only [show Whir.minLogStack ≤ μ by unfold Whir.minLogStack; omega,
-    show μ ≤ Whir.maxLogStack by unfold Whir.maxLogStack; omega, show 1 ≤ ρ by omega,
-    show Whir.Admissible μ ρ from h, ↓reduceIte, nth_eq, loop_eq] at *
-  simp only [show Whir.minLogStack = 16 from rfl] at *
-  split <;> kit_omega [dec_atoms]
 
 /-- The stack's commitment's skeleton. -/
 theorem skCommitStack_le {μ ρ : ℕ} (h : Whir.Admissible μ ρ) (lanes : ℕ) :
@@ -743,7 +539,7 @@ theorem skCommitStack_length (μ ρ lanes : ℕ) : (skCommitStack μ ρ lanes).l
   unfold skCommitStack; split <;> simp
 
 /-- The opening's skeleton. -/
-theorem skWhir_le {μ ρ : ℕ} (h : Whir.Admissible μ ρ) : skWhir.c0.price μ ρ ≤ 5600000 := by
+theorem skWhir_le {μ ρ : ℕ} (h : Whir.Admissible μ ρ) : skWhir.c0.price μ ρ ≤ 7000000 := by
   obtain ⟨-, -, cfg, hcfg, hlen, -, hsm, hsum, hres⟩ := ladder_facts h
   have := ladder_le h
   have hμ : μ ≤ 30 := h.2.1
@@ -762,29 +558,17 @@ theorem skWhir_length {μ ρ : ℕ} (h : Whir.Admissible μ ρ) : (skWhir μ ρ)
 
 /-! ## The bus -/
 
-theorem grindingBits_le_self (n : ℕ) : LeanVM.Protocol.Compile.grindingBits n ≤ n := by
-  unfold LeanVM.Protocol.Compile.grindingBits
-  have := Nat.log2_le_self (n - 1)
-  split <;> omega
-
-theorem skGkrStep_length (st : ℕ) (last : Bool) (L : ℕ) :
-    (skGkrStep st last L).length ≤ L * (2 ^ st + 4) + 3 * 2 ^ st + st + 3 := by
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits (nTrees - 1))
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits (if last then 2 * st else st))
+theorem skGkrStep_length (st L : ℕ) :
+    (skGkrStep st L).length ≤ L * (2 ^ st + 4) + 3 * 2 ^ st + st + 3 := by
   have := skSum_length (2 ^ st + 1) (List.replicate L true)
   rw [show 2 ^ st + 1 + 3 = 2 ^ st + 4 by omega] at this
   simp only [skGkrStep]; len_simp; simp only [List.length_replicate] at *
   omega
 
 /-- A GKR step's skeleton, `1` or `2` levels from a point of `L ≤ 64` coordinates. -/
-theorem skGkrStep_le {st : ℕ} (hs : st ≤ 2) (last : Bool) {L : ℕ} (hL : L ≤ 64) :
-    skGkrStep.c0.price st last L ≤ 40000 * L + 70000 := by
+theorem skGkrStep_le {st : ℕ} (hs : st ≤ 2) {L : ℕ} (hL : L ≤ 64) :
+    skGkrStep.c0.price st L ≤ 40000 * L + 70000 := by
   have h4 : 2 ^ st ≤ 4 := (Nat.pow_le_pow_right (by decide) hs).trans_eq (by norm_num)
-  have := op_le_word (o := .truncatedSubtract) (a := nTrees) (b := 1) (by decide) (by decide)
-  have := grindingBits_le (n := nTrees - 1) (by decide)
-  have := skGrind_le (b := LeanVM.Protocol.Compile.grindingBits (nTrees - 1))
-    ((grindingBits_le_self _).trans_lt (by decide))
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits (nTrees - 1))
   have := op_shl_one_le_word (k := st) (by omega)
   have := op_le_word (o := .add) (a := 2 ^ st) (b := 1) (by omega) (by decide)
   have := replicate_le_closed true (n := L) (by omega)
@@ -792,43 +576,33 @@ theorem skGkrStep_le {st : ℕ} (hs : st ≤ 2) (last : Bool) {L : ℕ} (hL : L 
   have := skSum_length (2 ^ st + 1) (List.replicate L true)
   have := replicate_le_closed Op.read (n := 2 ^ st) (by omega)
   have := replicate_le_closed Op.sample (n := st) (by omega)
-  have := op_le_word (o := .multiply) (a := 2) (b := st) (by decide) (by omega)
-  have := grindingBits_le (n := 2 * st) (by omega)
-  have := skGrind_le (b := LeanVM.Protocol.Compile.grindingBits (2 * st))
-    ((grindingBits_le_self _).trans_lt (by omega))
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits (2 * st))
-  have := grindingBits_le (n := st) (by omega)
-  have := skGrind_le (b := LeanVM.Protocol.Compile.grindingBits st)
-    ((grindingBits_le_self _).trans_lt (by omega))
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits st)
   rw [skGkrStep.c0.price_eq]
   len_simp
   simp only [List.length_replicate] at *
-  generalize (skGrind (LeanVM.Protocol.Compile.grindingBits (nTrees - 1))).length = g₁ at *
   generalize (skSum (2 ^ st + 1) (List.replicate L true)).length = g₃ at *
   generalize 2 ^ st = t at *
   have : L * (t + 1 + 3) ≤ L * 8 := Nat.mul_le_mul_left L (by omega)
-  cases last <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> kit_omega [dec_atoms]
+  kit_omega [dec_atoms]
 
-theorem skGkrStep_length_le {st : ℕ} (hs : st ≤ 2) (last : Bool) {L : ℕ} (hL : L ≤ 64) :
-    (skGkrStep st last L).length ≤ 529 := by
+theorem skGkrStep_length_le {st : ℕ} (hs : st ≤ 2) {L : ℕ} (hL : L ≤ 64) :
+    (skGkrStep st L).length ≤ 529 := by
   have h4 : 2 ^ st ≤ 4 := (Nat.pow_le_pow_right (by decide) hs).trans_eq (by norm_num)
-  have := skGkrStep_length st last L
+  have := skGkrStep_length st L
   have := Nat.mul_le_mul hL (show 2 ^ st + 4 ≤ 8 by omega)
   omega
 
 theorem skGkrLayers_length : ∀ (n L : ℕ), L + n ≤ 64 → (skGkrLayers n L).length ≤ 529 * n
   | 0, _, _ => by simp [skGkrLayers]
   | 1, L, h => by
-    have := skGkrStep_length_le (st := 1) (by decide) true (L := L) (by omega)
+    have := skGkrStep_length_le (st := 1) (by decide) (L := L) (by omega)
     simp only [skGkrLayers]; omega
   | n + 2, L, h => by
     simp only [skGkrLayers]
     split
-    · have := skGkrStep_length_le (st := 1) (by decide) false (L := L) (by omega)
+    · have := skGkrStep_length_le (st := 1) (by decide) (L := L) (by omega)
       have := skGkrLayers_length (n + 1) (1 + L) (by omega)
       simp only [List.length_append]; omega
-    · have := skGkrStep_length_le (st := 2) (by decide) (decide (n = 0)) (L := L) (by omega)
+    · have := skGkrStep_length_le (st := 2) (by decide) (L := L) (by omega)
       have := skGkrLayers_length n (2 + L) (by omega)
       simp only [List.length_append]; omega
 
@@ -842,7 +616,7 @@ theorem skGkrLayers_le : ∀ (n L : ℕ), L + n ≤ 64 →
     have := op_eq0_le_word (a := 1) (by decide)
     have := op_eq0_le_word (a := 0) (by decide)
     have := op_le_word (o := .truncatedSubtract) (a := 1) (b := 1) (by decide) (by decide)
-    have := skGkrStep_le (st := 1) (by decide) true (L := L) (by omega)
+    have := skGkrStep_le (st := 1) (by decide) (L := L) (by omega)
     rw [skGkrLayers.c0.price_eq]; simp only [Nat.rec_zero, Nat.rec_one]; kit_omega [dec_atoms]
   | n + 2, L, h => by
     have := op_eq0_le_word (a := n + 2) (by omega)
@@ -854,25 +628,16 @@ theorem skGkrLayers_le : ∀ (n L : ℕ), L + n ≤ 64 →
     have := op_le_word (o := .add) (a := n) (b := 1) (by omega) (by decide)
     have := op_le_word (o := .add) (a := 1) (b := L) (by decide) (by omega)
     have := op_le_word (o := .add) (a := 2) (b := L) (by decide) (by omega)
-    have := op_eq0_le_word (a := n) (by omega)
-    have := skGkrStep_le (st := 1) (by decide) false (L := L) (by omega)
-    have := skGkrStep_le (st := 2) (by decide) (decide (n = 0)) (L := L) (by omega)
-    have := skGkrStep_length_le (st := 1) (by decide) false (L := L) (by omega)
-    have := skGkrStep_length_le (st := 2) (by decide) (decide (n = 0)) (L := L) (by omega)
+    have := skGkrStep_le (st := 1) (by decide) (L := L) (by omega)
+    have := skGkrStep_le (st := 2) (by decide) (L := L) (by omega)
+    have := skGkrStep_length_le (st := 1) (by decide) (L := L) (by omega)
+    have := skGkrStep_length_le (st := 2) (by decide) (L := L) (by omega)
     have := skGkrLayers_le (n + 1) (1 + L) (by omega)
     have := skGkrLayers_le n (2 + L) (by omega)
     rw [skGkrLayers.c0.price_eq]
     simp only [Closed.append_eq, show n + 1 < n + 2 by omega,
       show n < n + 2 by omega, ↓reduceIte]
     split <;> kit_omega [dec_atoms]
-
-theorem log2Ceil_le_pow {v k : ℕ} (h : v ≤ 2 ^ k) : LeanVM.log2Ceil v ≤ k := by
-  unfold LeanVM.log2Ceil LeanVM.bitLength
-  split
-  · exact Nat.zero_le _
-  · rename_i hv
-    have := (Nat.log2_lt hv).mpr (by omega : v - 1 < 2 ^ k)
-    omega
 
 open LeanVM.Extraction.AS in
 /-- The push side's block sizes. -/
@@ -907,7 +672,7 @@ theorem pushDepthL_le {lm lb : ℕ} {heights : List ℕ} (hm : lm ≤ 30) (hb : 
     exact sum_pow_le hs
   unfold pushDepthL
   rw [Protocol.Verifier.stackOffsets_snd]
-  exact log2Ceil_le_pow (hsum.trans (by norm_num))
+  exact Protocol.Verifier.log2Ceil_le (hsum.trans (by norm_num))
 
 open LeanVM.Extraction.AS in
 /-- The push side's depth's computation. -/
@@ -952,7 +717,6 @@ theorem pushDepthL_price_le {lm lb : ℕ} {heights : List ℕ} (hm : lm ≤ 30) 
   kit_omega [dec_atoms]
 
 theorem skBus_length {d : ℕ} (hd : d ≤ 36) : (skBus d).length ≤ 19100 := by
-  have := skGrind_length (busGrindingBits d)
   have := skGkrLayers_length d 0 (by omega)
   have := skBytecodeShare_length
   simp only [skBus]; len_simp
@@ -961,21 +725,16 @@ theorem skBus_length {d : ℕ} (hd : d ≤ 36) : (skBus d).length ≤ 19100 := b
 
 /-- The bus phase's skeleton at a depth of at most `36`. -/
 theorem skBus_le {d : ℕ} (hd : d ≤ 36) : skBus.c0.price d ≤ 130000000 := by
-  have hp : 2 ^ d ≤ 2 ^ 36 := Nat.pow_le_pow_right (by decide) hd
-  have := op_shl_one_le_word (k := d) (by omega)
-  have := grindingBits_le (n := 2 ^ d) (by omega)
-  have := skGrind_le (b := busGrindingBits d) ((grindingBits_le_self _).trans_lt (by omega))
-  have := skGrind_length (busGrindingBits d)
   have := op_shl_one_le_word (k := busBits) (by decide)
   have := replicate_le_closed Op.sample (n := 2 ^ busBits) (by decide)
   have := skGkrLayers_le d 0 (by omega)
   have := skGkrLayers_length d 0 (by omega)
   have := replicate_le_closed Op.read (n := 2) (by decide)
+  have := replicate_le_closed Op.read (n := 3) (by decide)
   have := skBytecodeShare_le
   have := skBytecodeShare_length
   rw [skBus.c0.price_eq]
   len_simp
-  generalize (skGrind (busGrindingBits d)).length = g at *
   generalize (skGkrLayers d 0).length = L at *
   have : busBits = 4 := rfl
   simp only [this] at *
@@ -990,8 +749,6 @@ theorem keccak_consts : keccakSegmentBits = 1 ∧ keccakDepth = 12 ∧
 
 theorem skLayer_length (P : ℕ) : (skLayer P).length ≤ 6 * P + 131 := by
   obtain ⟨-, -, -, -, -, h7, h8, -⟩ := keccak_consts
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits (productBits - 1))
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits 2)
   have := skSum_length 3 (List.replicate P true)
   have := skSum_length 4 (List.replicate keccakLocalBits false)
   simp only [skLayer]; len_simp
@@ -1008,9 +765,6 @@ theorem skLayer_le {P : ℕ} (hP : P ≤ 64) : skLayer.c0.price P ≤ 27000 * P 
     rw [productBits.c0.price_eq]; kit_omega [dec_atoms]
   have := replicate_le_closed Op.read (n := productBits) (by decide)
   have := op_le_word (o := .truncatedSubtract) (a := productBits) (b := 1) (by decide) (by decide)
-  have := grindingBits_le (n := productBits - 1) (by decide)
-  have := skGrind_le (b := LeanVM.Protocol.Compile.grindingBits (productBits - 1))
-    ((grindingBits_le_self _).trans_lt (by decide))
   have := replicate_le_closed true (n := P) (by omega)
   have := skSum_le (c := 3) (by decide) (List.replicate P true)
   have := skSum_length 3 (List.replicate P true)
@@ -1018,24 +772,15 @@ theorem skLayer_le {P : ℕ} (hP : P ≤ 64) : skLayer.c0.price P ≤ 27000 * P 
   have := skSum_le (c := 4) (by decide) (List.replicate keccakLocalBits false)
   have := skSum_length 4 (List.replicate keccakLocalBits false)
   have := replicate_le_closed Op.read (n := 3) (by decide)
-  have := grindingBits_le (n := 2) (by decide)
-  have := skGrind_le (b := LeanVM.Protocol.Compile.grindingBits 2)
-    ((grindingBits_le_self _).trans_lt (by decide))
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits (productBits - 1))
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits 2)
   rw [skLayer.c0.price_eq]
   len_simp
   simp only [List.length_replicate, h7, h8] at *
-  generalize (skGrind (LeanVM.Protocol.Compile.grindingBits (47 - 1))).length = g₁ at *
-  generalize (skGrind (LeanVM.Protocol.Compile.grindingBits 2)).length = g₂ at *
   generalize (skSum 3 (List.replicate P true)).length = s₁ at *
   generalize (skSum 4 (List.replicate 11 false)).length = s₂ at *
   kit_omega [dec_atoms]
 
 theorem skKeccak_length {L : ℕ} (hL : L ≤ 64) : (skKeccak L).length ≤ 7000 := by
   obtain ⟨h1, h3, -, h5, h6, -, -, -⟩ := keccak_consts
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits keccakSegmentBits)
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits 2)
   have := skLayer_length (L - 4 + keccakSegmentBits)
   have := skSum_length 3 (List.replicate (L + qkeccakSlotBits) false)
   have hfl : ((List.range keccakDepth).flatMap fun _ ↦ skLayer (L - 4 + keccakSegmentBits)).length
@@ -1053,10 +798,6 @@ theorem skReduction_le {L : ℕ} (hL : L ≤ 64) : skReduction.c0.price L ≤ 40
   have := op_le_word (o := .truncatedSubtract) (a := keccakSegments) (b := 1) (by decide)
     (by decide)
   have := bitLength_le (n := keccakSegments - 1) (by decide)
-  have := grindingBits_le (n := keccakSegmentBits) (by decide)
-  have := skGrind_le (b := LeanVM.Protocol.Compile.grindingBits keccakSegmentBits)
-    ((grindingBits_le_self _).trans_lt (by decide))
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits keccakSegmentBits)
   have := replicate_le_closed Op.sample (n := keccakSegmentBits) (by decide)
   have := rangeLoop_le keccakDepth [] (by decide)
   have hlay := skLayer_le (P := L - 4 + keccakSegmentBits) (by omega)
@@ -1081,10 +822,6 @@ theorem skReduction_le {L : ℕ} (hL : L ≤ 64) : skReduction.c0.price L ≤ 40
     flatten_le ((List.range keccakDepth).map fun _ ↦ skLayer (L - 4 + keccakSegmentBits))
   rw [hfl, List.length_map, List.length_range] at hflat
   rw [List.length_range] at hmap
-  have := grindingBits_le (n := 2) (by decide)
-  have := skGrind_le (b := LeanVM.Protocol.Compile.grindingBits 2)
-    ((grindingBits_le_self _).trans_lt (by decide))
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits 2)
   have := op_le_word (o := .add) (a := L) (b := qkeccakSlotBits) (by omega) (by decide)
   have := replicate_le_closed false (n := L + qkeccakSlotBits) (by omega)
   have := skSum_le (c := 3) (by decide) (List.replicate (L + qkeccakSlotBits) false)
@@ -1101,23 +838,20 @@ theorem skReduction_le {L : ℕ} (hL : L ≤ 64) : skReduction.c0.price L ≤ 40
   len_simp
   rw [hfl']
   simp only [List.length_replicate, h1, h3, h5, h6, loop_eq, show stop = 249 from rfl] at *
-  generalize (skGrind (LeanVM.Protocol.Compile.grindingBits 1)).length = g at *
-  generalize (skGrind (LeanVM.Protocol.Compile.grindingBits 2)).length = g₂ at *
   generalize (skLayer (L - 4 + 1)).length = y at *
   generalize (skSum 3 (List.replicate (L + 6) false)).length = s₁ at *
   kit_omega [dec_atoms]
 
 open LeanVM.Extraction.AS in
 theorem skTablePhaseL_length {heights : List ℕ} (hh : ∀ h ∈ heights, h ≤ 30) :
-    (skTablePhaseL heights).length ≤ 431 := by
+    (skTablePhaseL heights).length ≤ 437 := by
   have hM := List.foldl_max_le _ heights 0 (Nat.zero_le _) hh
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits (2 + nTrees - 1))
   have := skSum_length 4 (List.replicate (heights.foldl max 0) false)
-  have : (skTablesL (min heights.length 6)).length ≤ 189 := by
+  have : (skTablesL (min heights.length 6)).length ≤ 195 := by
     unfold skTablesL
     rw [List.length_flatMap]
     have : ∀ k,
-        ((tableWidthsL.take k).map fun w ↦ (List.replicate w Op.read).length).sum ≤ 189 := by
+        ((tableWidthsL.take k).map fun w ↦ (List.replicate w Op.read).length).sum ≤ 195 := by
       intro k
       simp only [List.length_replicate, List.map_id']
       have := (List.take_sublist k tableWidthsL).sum_le_sum (fun _ _ ↦ Nat.zero_le _)
@@ -1134,12 +868,6 @@ theorem skTablePhaseL_le {heights : List ℕ} (hh : ∀ h ∈ heights, h ≤ 30)
     (hl : heights.length = 6) :
     LeanVM.Extraction.AS.skTablePhaseL.c0.price heights ≤ 2000000 := by
   have hM := List.foldl_max_le _ heights 0 (Nat.zero_le _) hh
-  have := op_le_word (o := .add) (a := 2) (b := nTrees) (by decide) (by decide)
-  have := op_le_word (o := .truncatedSubtract) (a := 2 + nTrees) (b := 1) (by decide) (by decide)
-  have := grindingBits_le (n := 2 + nTrees - 1) (by decide)
-  have := skGrind_le (b := LeanVM.Protocol.Compile.grindingBits (2 + nTrees - 1))
-    ((grindingBits_le_self _).trans_lt (by decide))
-  have := skGrind_length (LeanVM.Protocol.Compile.grindingBits (2 + nTrees - 1))
   have hf := foldl_le max (fun a a_1 ↦ LeanVM.Extraction.AS.skTablePhaseL.c0.lam0.price a a_1 +
     capture 0) (c := 0) 0 heights fun a x hx ↦ by
       have := op_lt_le_word_left (a := x) (b := a) (by have := hh x hx; omega)
@@ -1161,7 +889,7 @@ theorem skTablePhaseL_le {heights : List ℕ} (hh : ∀ h ∈ heights, h ≤ 30)
       have := replicate_le_closed Op.read (n := w) (by omega)
       rw [LeanVM.Extraction.AS.skTablePhaseL.c0.lam1.price_eq]; kit_omega [dec_atoms]
   have hflat := flatten_le (tableWidthsL.map fun w ↦ List.replicate w Op.read)
-  have hfl : (tableWidthsL.map fun w ↦ List.replicate w Op.read).flatten.length = 189 := by
+  have hfl : (tableWidthsL.map fun w ↦ List.replicate w Op.read).flatten.length = 195 := by
     simp only [tableWidthsL, List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil,
       List.length_append, List.length_replicate, List.length_nil]
   rw [hfl, List.length_map, show tableWidthsL.length = 6 from rfl] at hflat
@@ -1171,7 +899,6 @@ theorem skTablePhaseL_le {heights : List ℕ} (hh : ∀ h ∈ heights, h ≤ 30)
   simp only [htake] at *
   len_simp
   simp only [List.length_replicate, loop_eq, show stop = 249 from rfl] at *
-  generalize (skGrind (LeanVM.Protocol.Compile.grindingBits (2 + nTrees - 1))).length = g at *
   generalize heights.foldl max 0 = M at *
   generalize (skSum 4 (List.replicate M false)).length = s₁ at *
   have : M * (4 + 3) ≤ 30 * 7 := Nat.mul_le_mul_right 7 hM
@@ -1242,7 +969,7 @@ theorem layOK_of_sizesOfN {n : ℕ} {ann : List LeanVM.Parameters.E}
       have hf : f ≤ 30 :=
         (show ∀ f ∈ LeanVM.Protocol.Verifier.tableLogFloors, f ≤ 30 by decide) f
           (List.of_mem_zip hrf).2
-      exact max_le (log2Ceil_le_pow hr) hf
+      exact max_le (Protocol.Verifier.log2Ceil_le hr) hf
 
 theorem layOK_of_decSizesL {bc : List LeanVM.Parameters.K}
     {h : List LeanVM.Protocol.EndToEnd.Sound.EvP}
@@ -1270,11 +997,12 @@ theorem body_parts {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
       kLen.c0.price lay.tableLogHeights ≤ 10000 ∧
       List.replicate.c0.price keccakWordBits Op.sample +
         skReduction.c0.price (kLen lay.tableLogHeights) ≤ 41000000 ∧
-      skRing.c0.price ≤ 20000 ∧ skWhir.c0.price lay.stackLog ρ ≤ 5600000 ∧
+      op .multiply 2 ringMapWidth + List.replicate.c0.price (2 * ringMapWidth) Op.sample ≤ 20000 ∧
+      skWhir.c0.price lay.stackLog ρ ≤ 7000000 ∧
       (skCommitStack lay.stackLog ρ lay.stackLanes).length ≤ 1 ∧
       (skOod lay.stackLog).length ≤ 32 ∧
       (skBus (pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights)).length ≤ 19100 ∧
-      (skTablePhaseL lay.tableLogHeights).length ≤ 431 ∧
+      (skTablePhaseL lay.tableLogHeights).length ≤ 437 ∧
       (skKeccak (kLen lay.tableLogHeights)).length ≤ 7000 ∧ skRing.length ≤ 17 ∧
       (skWhir lay.stackLog ρ).length ≤ 2400 := by
   have hμ : lay.stackLog ≤ 30 := h.adm.2.1
@@ -1354,7 +1082,7 @@ theorem cs_flatMap {α : Type} {f : α → List SOp} : ∀ (l : List α), (∀ x
   | [], _ => rfl
   | x :: l, h => by simp [List.flatMap_cons, h x, cs_flatMap l h]
 
-@[simp] theorem cs_rep_read (n : ℕ) :
+@[simp] theorem commitShapes_replicate_read (n : ℕ) :
     commitShapes (List.replicate n LeanVM.Protocol.EndToEnd.Sound.Op.read) = [] :=
   cs_replicate (fun _ _ _ h ↦ by cases h) n
 @[simp] theorem cs_rep_sample (n : ℕ) :
@@ -1364,7 +1092,7 @@ theorem cs_flatMap {α : Type} {f : α → List SOp} : ∀ (l : List α), (∀ x
   unfold skGrind; split <;> rfl
 @[simp] theorem cs_skSum (c : ℕ) (eqs : List Bool) : commitShapes (skSum c eqs) = [] :=
   cs_flatMap eqs fun b ↦ by cases b <;> simp [skRound]
-@[simp] theorem cs_skGkrStep (s : ℕ) (b : Bool) (L : ℕ) : commitShapes (skGkrStep s b L) = [] := by
+@[simp] theorem cs_skGkrStep (s L : ℕ) : commitShapes (skGkrStep s L) = [] := by
   simp [skGkrStep]
 
 theorem cs_skGkrLayers : ∀ (n L : ℕ), commitShapes (skGkrLayers n L) = []
@@ -1380,18 +1108,14 @@ theorem cs_skMidTail (N i A : ℕ) (l n : Whir.Level) :
     (commitShapes (skMidTail N i A l n)).length = 1 := by
   simp [skMidTail]
 
-theorem cs_skFoldRounds : ∀ k, commitShapes (skFoldRounds k) = []
-  | 0 => rfl
-  | k + 1 => by simp [skFoldRounds, skFoldRound, cs_skFoldRounds k]
-
 theorem cs_skLevels (N : ℕ) : ∀ (i A : ℕ) (levels : List Whir.Level),
     (commitShapes (skLevels N i A levels)).length ≤ levels.length
   | _, _, [] => by simp [skLevels]
-  | _, A, [l] => by simp [skLevels, cs_skFoldRounds]
+  | _, A, [l] => by simp [skLevels, skFolds]
   | i, A, l :: n :: rest => by
     have h₁ := cs_skLevels N (i + 1) (A + l.fold) (n :: rest)
     have h₂ := cs_skMidTail N i (A + l.fold) l n
-    simp only [skLevels, cs_append, cs_skFoldRounds, List.length_append, List.length_cons,
+    simp only [skLevels, skFolds, cs_append, cs_skSum, List.length_append, List.length_cons,
       List.nil_append] at h₁ h₂ ⊢
     omega
 
@@ -1408,7 +1132,7 @@ theorem commitShapes_skBodyL_le {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ)
       commitShapes (l.flatMap f) = [] := cs_flatMap l hf
   simp only [skBodyL, skOod, skBus, skBytecodeShare, skTablePhaseL, skTablesL, skKeccak,
     skReduction, skRing, cs_append, List.length_append] at hw hc ⊢
-  simp [cs_skGkrLayers, hf, cs_rep_read, cs_rep_sample]
+  simp [cs_skGkrLayers, hf, commitShapes_replicate_read, cs_rep_sample]
   omega
 
 /-! ### The openings -/
@@ -1440,7 +1164,7 @@ theorem qs_flatMap {α : Type} {f : α → List SOp} : ∀ (l : List α), (∀ x
   unfold skGrind; split <;> rfl
 @[simp] theorem qs_skSum (c : ℕ) (eqs : List Bool) : queryShapes (skSum c eqs) = [] :=
   qs_flatMap eqs fun b ↦ by cases b <;> simp [skRound]
-@[simp] theorem qs_skGkrStep (s : ℕ) (b : Bool) (L : ℕ) : queryShapes (skGkrStep s b L) = [] := by
+@[simp] theorem qs_skGkrStep (s L : ℕ) : queryShapes (skGkrStep s L) = [] := by
   simp [skGkrStep]
 
 theorem qs_skGkrLayers : ∀ (n L : ℕ), queryShapes (skGkrLayers n L) = []
@@ -1456,10 +1180,6 @@ theorem qs_skMidTail (N i A : ℕ) (l n : Whir.Level) :
     queryShapes (skMidTail N i A l n) = [(i, N - A + l.logInvRate, l.queries)] := by
   simp [skMidTail]
 
-theorem qs_skFoldRounds : ∀ k, queryShapes (skFoldRounds k) = []
-  | 0 => rfl
-  | k + 1 => by simp [skFoldRounds, skFoldRound, qs_skFoldRounds k]
-
 /-- **The levels' openings**: one a level but the last, of the level's root, at its depth and
 count. -/
 theorem qs_skLevels (N : ℕ) : ∀ (i A : ℕ) (levels : List Whir.Level), LevelsSmall levels →
@@ -1468,14 +1188,14 @@ theorem qs_skLevels (N : ℕ) : ∀ (i A : ℕ) (levels : List Whir.Level), Leve
       ∀ q ∈ queryShapes (skLevels N i A levels),
         q.1 < i + levels.length ∧ q.2.1 ≤ 64 ∧ q.2.2 ≤ 256
   | _, _, [], _, _ => by simp [skLevels]
-  | _, A, [l], _, _ => by simp [skLevels, qs_skFoldRounds]
+  | _, A, [l], _, _ => by simp [skLevels, skFolds]
   | i, A, l :: n :: rest, hs, hd => by
     rw [queryDepthsLE] at hd
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hd
     obtain ⟨⟨-, hd64⟩, hd⟩ := hd
     obtain ⟨h₁, h₂⟩ := qs_skLevels N (i + 1) (A + l.fold) (n :: rest) hs.tail (by
       rw [Nat.sub_add_eq]; exact hd)
-    simp only [skLevels, qs_append, qs_skFoldRounds, qs_skMidTail, List.nil_append,
+    simp only [skLevels, skFolds, qs_append, qs_skSum, qs_skMidTail, List.nil_append,
       List.cons_append, List.length_cons, List.mem_cons] at h₁ h₂ ⊢
     refine ⟨by omega, fun q hq ↦ ?_⟩
     rcases hq with rfl | hq
@@ -1518,23 +1238,16 @@ theorem commit_row_skLevels (N : ℕ) : ∀ (i A : ℕ) (levels : List Whir.Leve
   | _, A, [l], _, _, _, hm => by
     simp only [skLevels, List.mem_append] at hm
     rcases hm with hm | hm
-    · exact absurd hm (not_commit_mem (cs_skFoldRounds _))
-    · exact absurd hm (not_commit_mem (cs_rep_read _))
+    · exact absurd hm (not_commit_mem (cs_skSum _ _))
+    · exact absurd hm (not_commit_mem (commitShapes_replicate_read _))
   | i, A, l :: n :: rest, h, w, r, hm => by
     simp only [skLevels, List.mem_append] at hm
     rcases hm with (hm | hm) | hm
-    · exact absurd hm (not_commit_mem (cs_skFoldRounds _))
-    · simp only [skMidTail, List.mem_append, List.mem_cons, List.mem_replicate,
-        List.not_mem_nil, or_false] at hm
-      rcases hm with ((((((hm | hm) | hm) | hm) | hm) | hm) | hm) | hm
+    · exact absurd hm (not_commit_mem (cs_skSum _ _))
+    · simp only [skMidTail, List.cons_append, List.mem_cons] at hm
+      rcases hm with hm | hm
       · cases hm; rfl
-      · exact absurd hm.2 (by simp)
-      · exact absurd hm (not_commit_mem (cs_skGrind _))
-      · exact absurd hm.2 (by simp)
-      · exact absurd hm (by simp)
-      · exact absurd hm (not_commit_mem (cs_skGrind _))
-      · exact absurd hm.2 (by simp)
-      · rcases hm with hm | hm <;> exact absurd hm (by simp)
+      · exact absurd hm (not_commit_mem (by simp))
     · exact commit_row_skLevels N (i + 1) (A + l.fold) (n :: rest) hm
 
 /-- **The body's commitments' rows**: the stack's lanes, or the whole width. -/
@@ -1568,76 +1281,44 @@ theorem commit_row_skBodyL {lay : LayoutLite} {ρ : ℕ} {h w r : ℕ}
 
 /-! ## The body's decoder -/
 
-/-- A fold round's challenges. -/
-theorem decRoundP_le (h : List EvP) : decRoundP.c0.price h ≤ 30000 := by
-  have := skGrind_le (b := Whir.foldGrindingBits) (by decide)
-  have hg := skGrind_length Whir.foldGrindingBits
-  have := (length_le (skGrind Whir.foldGrindingBits) (by omega)).trans
-    (loop_mono (n' := 1) hg le_rfl)
-  have := op_le_word (o := .add) (a := 4) (b := (skGrind Whir.foldGrindingBits).length)
-    (by decide) (by omega)
-  have := (drop_le (4 + (skGrind Whir.foldGrindingBits).length) h (by omega)).trans
-    (loop_mono (n' := 5) (by omega) le_rfl)
-  have hb₁ := optionBind_le
-    (h.drop (4 + (skGrind Whir.foldGrindingBits).length)).head? (fun p : EvP ↦ p.2)
-    (fun p ↦ decRoundP.c0.lam0.lam1.price p + capture 0) (c := 100) fun p ↦ by
-      rw [decRoundP.c0.lam0.lam1.price_eq]; kit_omega [dec_atoms]
-  have hb₂ := optionBind_le ((h.drop (4 + (skGrind Whir.foldGrindingBits).length)).head?.bind
-      fun p : EvP ↦ p.2)
-    (fun alpha ↦ (((h.drop (4 + (skGrind Whir.foldGrindingBits).length)).drop 1).head?.bind
-      fun p : EvP ↦ p.2).map fun beta ↦ ({ alpha := alpha, beta := beta } : FoldRound))
-    (fun alpha ↦ decRoundP.c0.lam0.price (h.drop (4 + (skGrind Whir.foldGrindingBits).length))
-      alpha + capture 1) (c := 8000) fun alpha ↦ by
-      have := drop_le 1 (h.drop (4 + (skGrind Whir.foldGrindingBits).length)) (by decide)
-      have := optionBind_le (((h.drop (4 + (skGrind Whir.foldGrindingBits).length)).drop 1).head?)
-        (fun p : EvP ↦ p.2) (fun p ↦ decRoundP.c0.lam0.lam1.price p + capture 0) (c := 100)
-        fun p ↦ by rw [decRoundP.c0.lam0.lam1.price_eq]; kit_omega [dec_atoms]
-      have := optionMap_le (fun beta ↦ ({ alpha := alpha, beta := beta } : FoldRound))
-        (fun beta ↦ decRoundP.c0.lam0.lam0.price alpha beta + capture 1) (c := 100)
-        (((h.drop (4 + (skGrind Whir.foldGrindingBits).length)).drop 1).head?.bind
-          fun p : EvP ↦ p.2) fun beta ↦ by
-            rw [decRoundP.c0.lam0.lam0.price_eq]; kit_omega [dec_atoms]
-      rw [decRoundP.c0.lam0.price_eq]
-      simp only [loop_eq, show step = 439 from rfl] at *
-      generalize List.drop 1 (List.drop (4 + (skGrind Whir.foldGrindingBits).length) h) = t at *
-      cases t <;> simp only [] <;> kit_omega [dec_atoms]
-  rw [decRoundP.c0.price_eq]
-  simp only [loop_eq, show step = 439 from rfl] at *
-  generalize List.drop (4 + (skGrind Whir.foldGrindingBits).length) h = t at *
-  cases t <;> simp only [] <;> kit_omega [dec_atoms]
-
 /-- `n ≤ 8` fold rounds' challenges. -/
-theorem decRoundsP_le :
-    ∀ (n : ℕ) (h : List EvP), n ≤ 8 → decRoundsP.c0.price n h ≤ 200000 * n + 200
+theorem decFoldsP_le :
+    ∀ (n : ℕ) (h : List EvP), n ≤ 8 → decFoldsP.c0.price n h ≤ 400000 * n + 200
   | 0, h, _ => by
     have := op_eq0_le_word (a := 0) (by decide)
-    rw [decRoundsP.c0.price_eq]; simp only [Nat.rec_zero]; kit_omega [dec_atoms]
+    rw [decFoldsP.c0.price_eq]; simp only [Nat.rec_zero]; kit_omega [dec_atoms]
   | n + 1, h, hn => by
     have := op_eq0_le_word (a := n + 1) (by omega)
     have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by decide)
-    have := skFoldRound_le
-    have hl := skFoldRound_length
-    have := (length_le skFoldRound (by omega)).trans (loop_mono (n' := 7) hl le_rfl)
-    have := (take_le skFoldRound.length h (by omega)).trans (loop_mono (n' := 7) hl le_rfl)
-    have := (drop_le skFoldRound.length h (by omega)).trans (loop_mono (n' := 7) hl le_rfl)
-    have := decRoundP_le (h.take skFoldRound.length)
-    have := skFoldRounds_le n (by omega)
-    have hl' := skFoldRounds_length n
-    have := (length_le (skFoldRounds n) (by omega)).trans (loop_mono (n' := 56) (by omega) le_rfl)
-    have := (take_le (skFoldRounds n).length (h.drop skFoldRound.length) (by omega)).trans
-      (loop_mono (n' := 56) (by omega) le_rfl)
-    have ih := decRoundsP_le n ((h.drop skFoldRound.length).take (skFoldRounds n).length) (by omega)
-    rw [decRoundsP.c0.price_eq]
+    have := skRound_le (c := 3) (by decide) false
+    have hl := skRound_length 3 false
+    have := (length_le (skRound 3 false) (by omega)).trans (loop_mono (n' := 5) hl le_rfl)
+    have := (drop_le (skRound 3 false).length h (by omega)).trans (loop_mono (n' := 5) hl le_rfl)
+    have := take_le 1 (h.drop (skRound 3 false).length) (by decide)
+    have := drop_le 1 (h.drop (skRound 3 false).length) (by decide)
+    have := skFolds_le (k := n) (by omega)
+    have hfl := skFolds_length n
+    have := (length_le (skFolds n) (by omega)).trans (loop_mono (n' := 48) (by omega) le_rfl)
+    have := (take_le (skFolds n).length ((h.drop (skRound 3 false).length).drop 1)
+      (by omega)).trans (loop_mono (n' := 48) (by omega) le_rfl)
+    have ih := decFoldsP_le n (((h.drop (skRound 3 false).length).drop 1).take
+      (skFolds n).length) (by omega)
+    have hb := optionBind_le ((h.drop (skRound 3 false).length).take 1).head? (fun p : EvP ↦ p.2)
+      (fun p ↦ decFoldsP.c0.lam0.price p + capture 0) (c := 100) fun p ↦ by
+        rw [decFoldsP.c0.lam0.price_eq]; kit_omega [dec_atoms]
+    rw [decFoldsP.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, loop_eq] at *
-    generalize decRoundP (h.take skFoldRound.length) = r at *
+    generalize ((h.drop (skRound 3 false).length).take 1).head?.bind (fun p : EvP ↦ p.2) = r
+      at *
+    generalize List.take 1 (List.drop (skRound 3 false).length h) = t at *
     cases r with
-    | none => simp only []; kit_omega [dec_atoms]
+    | none => cases t <;> simp only [] <;> kit_omega [dec_atoms]
     | some v =>
-      have := optionMap_le (fun rs ↦ v :: rs) (fun rs ↦ decRoundsP.c0.lam0.price v rs + capture 1)
-        (c := 100) (decRoundsP n ((h.drop skFoldRound.length).take (skFoldRounds n).length))
-        fun rs ↦ by rw [decRoundsP.c0.lam0.price_eq]; kit_omega [dec_atoms]
-      simp only []
-      kit_omega [dec_atoms]
+      have := optionMap_le (fun alphas ↦ v :: alphas)
+        (fun alphas ↦ decFoldsP.c0.lam1.price v alphas + capture 1) (c := 100)
+        (decFoldsP n (((h.drop (skRound 3 false).length).drop 1).take (skFolds n).length))
+        fun rs ↦ by rw [decFoldsP.c0.lam1.price_eq]; kit_omega [dec_atoms]
+      cases t <;> simp only [] <;> kit_omega [dec_atoms]
 
 /-- Reading `k` scalars of a history (`mapM` of the first components). -/
 theorem readScalars_le (l : List EvP) {k : ℕ} (hk : l.length ≤ k) :
@@ -1651,58 +1332,46 @@ theorem readScalars_le (l : List EvP) {k : ℕ} (hk : l.length ≤ k) :
   simp only [List.length_nil, Nat.add_zero] at *
   omega
 
-/-- A level's high part, `fold ≤ 8`. -/
-theorem decHighP_le {fold : ℕ} (hf : fold ≤ 8) (h : List EvP) :
-    decHighP.c0.price fold h ≤ 20000 := by
-  have := drop_le 1 h (by decide)
-  have := (take_le fold (h.drop 1) (by omega)).trans (loop_mono (n' := 8) hf le_rfl)
-  have := readScalars_le ((h.drop 1).take fold) (k := 8) (by simp; omega)
-  rw [decHighP.c0.price_eq]
-  simp only [loop_eq] at *
-  kit_omega [dec_atoms]
-
 /-- The cut levels' trace, on small shapes ending at a residual of at most `2^5`. -/
 theorem decLevelsP_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : ℕ)
     (levels : List Whir.Level) (h : List EvP), LevelsSmall levels →
       index + levels.length ≤ 64 → levels.length ≤ 6 →
       A + (levels.map (·.fold)).sum ≤ 64 → logN - (A + (levels.map (·.fold)).sum) ≤ 5 →
-      decLevelsP.c0.price logN index A levels h ≤ 11000000 * levels.length + 3000000
+      decLevelsP.c0.price logN index A levels h ≤ 20000000 * levels.length + 5000000
   | _, _, [], _, _, _, _, _, _ => by
     rw [decLevelsP.c0.price_eq]; simp only []; kit_omega [dec_atoms]
   | _, A, [l], h, hs, _, _, hA, hr => by
     have hl := hs l List.mem_cons_self
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero] at hA hr
     have h5 : 2 ^ (logN - (A + l.fold)) ≤ 2 ^ 5 := Nat.pow_le_pow_right (by decide) hr
-    have := skFoldRounds_le l.fold (by omega)
-    have hfl := skFoldRounds_length l.fold
-    have := (length_le (skFoldRounds l.fold) (by omega)).trans
+    have := skFolds_le (k := l.fold) (by omega)
+    have hfl := skFolds_length l.fold
+    have := (length_le (skFolds l.fold) (by omega)).trans
       (loop_mono (n' := 56) (by omega) le_rfl)
-    have := (take_le (skFoldRounds l.fold).length h (by omega)).trans
+    have := (take_le (skFolds l.fold).length h (by omega)).trans
       (loop_mono (n' := 56) (by omega) le_rfl)
-    have := decRoundsP_le l.fold (h.take (skFoldRounds l.fold).length) hl.1
-    have hb := optionBind_le (decRoundsP l.fold (h.take (skFoldRounds l.fold).length))
-      (fun rounds ↦ (((h.drop (skFoldRounds l.fold).length).take
-        (2 ^ (logN - (A + l.fold)) + l.fold)).mapM (fun p : EvP ↦ p.1)).map
+    have := decFoldsP_le l.fold (h.take (skFolds l.fold).length) hl.1
+    have hb := optionBind_le (decFoldsP l.fold (h.take (skFolds l.fold).length))
+      (fun rounds ↦ (((h.drop (skFolds l.fold).length).take
+        (2 ^ (logN - (A + l.fold)))).mapM (fun p : EvP ↦ p.1)).map
           (LeanVM.Protocol.Whir.Sound.WhirTrace.final rounds))
-      (fun rounds ↦ decLevelsP.c0.lam0.price l logN A h rounds + capture 4) (c := 300000)
+      (fun rounds ↦ decLevelsP.c0.lam0.price l logN A h rounds + capture 4) (c := 400000)
       fun rounds ↦ by
         have := op_le_word (o := .add) (a := A) (b := l.fold) (by omega) (by omega)
         have := op_le_word (o := .truncatedSubtract) (a := logN) (b := A + l.fold) (by omega)
           (by omega)
         have := op_shl_one_le_word (k := logN - (A + l.fold)) (by omega)
-        have := op_le_word (o := .add) (a := 2 ^ (logN - (A + l.fold))) (b := l.fold)
-          (by omega) (by omega)
-        have := (drop_le (skFoldRounds l.fold).length h (by omega)).trans
+        have := (drop_le (skFolds l.fold).length h (by omega)).trans
           (loop_mono (n' := 56) (by omega) le_rfl)
-        have := (take_le (2 ^ (logN - (A + l.fold)) + l.fold)
-          (h.drop (skFoldRounds l.fold).length) (by omega)).trans
+        have := (take_le (2 ^ (logN - (A + l.fold)))
+          (h.drop (skFolds l.fold).length) (by omega)).trans
           (loop_mono (n' := 40) (by omega) le_rfl)
-        have := readScalars_le ((h.drop (skFoldRounds l.fold).length).take
-          (2 ^ (logN - (A + l.fold)) + l.fold)) (k := 40) (by simp; omega)
+        have := readScalars_le ((h.drop (skFolds l.fold).length).take
+          (2 ^ (logN - (A + l.fold)))) (k := 40) (by simp; omega)
         have := optionMap_le (LeanVM.Protocol.Whir.Sound.WhirTrace.final rounds)
           (fun folded ↦ decLevelsP.c0.lam0.lam0.price rounds folded + capture 1) (c := 100)
-          (((h.drop (skFoldRounds l.fold).length).take
-            (2 ^ (logN - (A + l.fold)) + l.fold)).mapM (fun p : EvP ↦ p.1))
+          (((h.drop (skFolds l.fold).length).take
+            (2 ^ (logN - (A + l.fold)))).mapM (fun p : EvP ↦ p.1))
           fun folded ↦ by rw [decLevelsP.c0.lam0.lam0.price_eq]; kit_omega [dec_atoms]
         rw [decLevelsP.c0.lam0.price_eq]
         simp only [loop_eq] at *
@@ -1716,7 +1385,7 @@ theorem decLevelsP_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : ℕ)
     simp only [List.length_cons] at hI
     have := op_le_word (o := .add) (a := index) (b := 1) (by omega) (by omega)
     have ih := decLevelsP_le hN (index + 1) (A + l.fold) (n :: rest)
-      ((((h.drop (skFoldRounds l.fold).length).drop
+      ((((h.drop (skFolds l.fold).length).drop
         (skMidTail logN index (A + l.fold) l n).length).take
         (skLevels logN (index + 1) (A + l.fold) (n :: rest)).length)) hs.tail
       (by simp only [List.length_cons]; omega) (by simp at hlen ⊢; omega)
@@ -1730,59 +1399,52 @@ theorem decLevelsP_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : ℕ)
       (by simp only [List.map_cons, List.sum_cons] at hr ⊢; omega)
     simp only [List.length_cons] at hlen ih hsl hsll
     simp only [List.map_cons, List.sum_cons] at hA hr
-    have := skFoldRounds_le l.fold (by omega)
-    have hfl := skFoldRounds_length l.fold
-    have := (length_le (skFoldRounds l.fold) (by omega)).trans
+    have := skFolds_le (k := l.fold) (by omega)
+    have hfl := skFolds_length l.fold
+    have := (length_le (skFolds l.fold) (by omega)).trans
       (loop_mono (n' := 56) (by omega) le_rfl)
-    have := (take_le (skFoldRounds l.fold).length h (by omega)).trans
+    have := (take_le (skFolds l.fold).length h (by omega)).trans
       (loop_mono (n' := 56) (by omega) le_rfl)
-    have := (drop_le (skFoldRounds l.fold).length h (by omega)).trans
+    have := (drop_le (skFolds l.fold).length h (by omega)).trans
       (loop_mono (n' := 56) (by omega) le_rfl)
-    have := decRoundsP_le l.fold (h.take (skFoldRounds l.fold).length) hl.1
+    have := decFoldsP_le l.fold (h.take (skFolds l.fold).length) hl.1
     have := op_le_word (o := .add) (a := A) (b := l.fold) (by omega) (by omega)
     have := skMidTail_le (logN := logN) (index := index) (A := A + l.fold) (level := l)
-      (next := n) hN (by omega) hl.1 hn.1 hl.2.1 hn.2.1 hl.2.2
-    have hml := skMidTail_length (index := index) (A := A + l.fold) (next := n) hN hl.1 hl.2.2
+      (next := n) hN (by omega) hn.1 hl.2.1 hn.2.1 hl.2.2
+    have hml := skMidTail_length (index := index) (A := A + l.fold) (level := l) (next := n) hN
+      hl.2.2
     have := (length_le (skMidTail logN index (A + l.fold) l n) (by omega)).trans
       (loop_mono (n' := 340) hml le_rfl)
     have := (take_le (skMidTail logN index (A + l.fold) l n).length
-      (h.drop (skFoldRounds l.fold).length) (by omega)).trans (loop_mono (n' := 340) hml le_rfl)
+      (h.drop (skFolds l.fold).length) (by omega)).trans (loop_mono (n' := 340) hml le_rfl)
     have := (drop_le (skMidTail logN index (A + l.fold) l n).length
-      (h.drop (skFoldRounds l.fold).length) (by omega)).trans (loop_mono (n' := 340) hml le_rfl)
-    have := decHighP_le hl.1 ((h.drop (skFoldRounds l.fold).length).take
-      (skMidTail logN index (A + l.fold) l n).length)
+      (h.drop (skFolds l.fold).length) (by omega)).trans (loop_mono (n' := 340) hml le_rfl)
     have hL : (skLevels logN (index + 1) (A + l.fold) (n :: rest)).length ≤ 2000 := by omega
     have := (length_le (skLevels logN (index + 1) (A + l.fold) (n :: rest)) (by omega)).trans
       (loop_mono (n' := 2000) hL le_rfl)
     have := (take_le (skLevels logN (index + 1) (A + l.fold) (n :: rest)).length
-      ((h.drop (skFoldRounds l.fold).length).drop (skMidTail logN index (A + l.fold) l n).length)
+      ((h.drop (skFolds l.fold).length).drop (skMidTail logN index (A + l.fold) l n).length)
       (by omega)).trans (loop_mono (n' := 2000) hL le_rfl)
     rw [decLevelsP.c0.price_eq]
     simp only [List.length_cons, show rest.length + 1 < rest.length + 1 + 1 by omega,
       ↓reduceIte, loop_eq] at *
-    generalize decRoundsP l.fold (h.take (skFoldRounds l.fold).length) = r at *
+    generalize decFoldsP l.fold (h.take (skFolds l.fold).length) = r at *
     cases r with
     | none => simp only []; kit_omega [dec_atoms]
     | some rounds =>
+      have := optionMap_le (fun tr ↦ LeanVM.Protocol.Whir.Sound.WhirTrace.mid rounds tr)
+        (fun tr ↦ decLevelsP.c0.lam1.price rounds tr + capture 1) (c := 200)
+        (decLevelsP logN (index + 1) (A + l.fold) (n :: rest)
+          (((h.drop (skFolds l.fold).length).drop
+            (skMidTail logN index (A + l.fold) l n).length).take
+            (skLevels logN (index + 1) (A + l.fold) (n :: rest)).length))
+        fun tr ↦ by rw [decLevelsP.c0.lam1.price_eq]; kit_omega [dec_atoms]
       simp only []
-      generalize decHighP l.fold ((h.drop (skFoldRounds l.fold).length).take
-        (skMidTail logN index (A + l.fold) l n).length) = hi at *
-      cases hi with
-      | none => simp only []; kit_omega [dec_atoms]
-      | some high =>
-        have := optionMap_le (fun tr ↦ LeanVM.Protocol.Whir.Sound.WhirTrace.mid rounds high tr)
-          (fun tr ↦ decLevelsP.c0.lam1.price high rounds tr + capture 2) (c := 200)
-          (decLevelsP logN (index + 1) (A + l.fold) (n :: rest)
-            (((h.drop (skFoldRounds l.fold).length).drop
-              (skMidTail logN index (A + l.fold) l n).length).take
-              (skLevels logN (index + 1) (A + l.fold) (n :: rest)).length))
-          fun tr ↦ by rw [decLevelsP.c0.lam1.price_eq]; kit_omega [dec_atoms]
-        simp only []
-        kit_omega [dec_atoms]
+      kit_omega [dec_atoms]
 
 /-- The cut opening's trace, at an admissible stack and rate. -/
 theorem decWhirCutP_le {μ ρ : ℕ} (hadm : Whir.Admissible μ ρ) (h : List EvP) :
-    decWhirCutP.c0.price μ ρ h ≤ 70000000 := by
+    decWhirCutP.c0.price μ ρ h ≤ 130000000 := by
   obtain ⟨-, -, cfg, hcfg, hlen, -, hsm, hsum, hres⟩ := ladder_facts hadm
   have hμ : μ ≤ 30 := hadm.2.1
   have := ladder_le hadm
@@ -1794,7 +1456,7 @@ theorem decWhirCutP_le {μ ρ : ℕ} (hadm : Whir.Admissible μ ρ) (h : List Ev
 
 /-- **The body's decoder**, on an admitted shape: within `2^28.7`, whatever the history. -/
 theorem decBodyL_price_le {lay : LayoutLite} {ρ : ℕ} (hok : LayOK lay ρ) (h : List EvP) :
-    LeanVM.Ram.Extractor.decBodyLC.price lay ρ h ≤ 420000000 := by
+    LeanVM.Ram.Extractor.decBodyLC.price lay ρ h ≤ 480000000 := by
   have := skBodyHeadL_price_le hok
   have hl := skBodyHeadL_length_le hok
   have := (length_le (skBodyHeadL lay ρ) (by omega)).trans (loop_mono (n' := 2 ^ 15) hl le_rfl)
@@ -1818,7 +1480,7 @@ open LeanVM.Extraction.Fast (keccakSlot_lt columnKappas_facts)
 theorem keccakSlot_price_le {c : ℕ} (hc : c < 2 ^ 64) : keccakSlot.c0.price c ≤ 80000 := by
   have hg := (getD_le globalColumnBases (i := opKeccak) (by decide) 0).trans
     (nth_mono (i' := 5) (by decide))
-  have hb : globalColumnBases.getD opKeccak 0 = 66 := by decide
+  have hb : globalColumnBases.getD opKeccak 0 = 73 := by decide
   have := op_le_word (o := .lessThan) (a := c) (b := globalColumnBases.getD opKeccak 0) hc
     (by rw [hb]; decide)
   have := op_le_word (o := .truncatedSubtract) (a := c) (b := globalColumnBases.getD opKeccak 0)
@@ -1864,13 +1526,13 @@ theorem virtCols_facts :
 
 /-- The `KECCAK` table's `56` virtual columns, built, and a column looked up among them. -/
 theorem virtCols_le {c : ℕ} (hc : c < 2 ^ 64) :
-    List.range.loop.c0.price 56 [] + List.map.c0.price (fun x ↦ 107 + x)
+    List.range.loop.c0.price 56 [] + List.map.c0.price (fun x ↦ 114 + x)
       (fun x ↦ placementsOf.c0.lam0.lam0.price x + capture 0) (List.range 56) +
       List.elem.c0.price c keccakVirtualColumns ≤ 3 * loop 56 0 := by
   have := rangeLoop_le 56 [] (by decide)
-  have := map_le (fun x ↦ 107 + x) (fun x ↦ placementsOf.c0.lam0.lam0.price x + capture 0)
+  have := map_le (fun x ↦ 114 + x) (fun x ↦ placementsOf.c0.lam0.lam0.price x + capture 0)
     (c := 0) (List.range 56) fun x hx ↦ by
-      have := op_le_word (o := .add) (a := 107) (b := x) (by decide)
+      have := op_le_word (o := .add) (a := 114) (b := x) (by decide)
         (by simp at hx; omega)
       rw [placementsOf.c0.lam0.lam0.price_eq]; kit_omega [dec_atoms]
   have := elem_le hc keccakVirtualColumns virtCols_facts.2
@@ -1915,9 +1577,9 @@ theorem stackOffsets_fst_le (sizes : List ℕ) :
   rw [e] at this
   simpa using this
 
-/-- A column's placement, among at most `99` stacked columns at offsets below `2^47`. -/
+/-- A column's placement, among at most `106` stacked columns at offsets below `2^47`. -/
 theorem placementLam2_le {fst cap0 : List ℕ} (x : ℕ × ℕ) (hκ : x.1 ≤ 40) (hc : x.2 < 2 ^ 64)
-    (hcap : cap0.length ≤ 99) (hcm : ∀ y ∈ cap0, y < 2 ^ 64) (hfst : ∀ o ∈ fst, o ≤ 2 ^ 47) :
+    (hcap : cap0.length ≤ 106) (hcm : ∀ y ∈ cap0, y < 2 ^ 64) (hfst : ∀ o ∈ fst, o ≤ 2 ^ 47) :
     placementsOf.c0.lam2.price fst cap0 x ≤ 300000 := by
   obtain ⟨κ, col⟩ := x
   simp only at hκ hc
@@ -1928,19 +1590,19 @@ theorem placementLam2_le {fst cap0 : List ℕ} (x : ℕ × ℕ) (hκ : x.1 ≤ 4
     fun y hy ↦ by
       have := op_le_word (o := .equal) (a := y) (b := col) (hcm y hy) hc
       rw [placementsOf.c0.lam2.lam0.price_eq]; kit_omega [dec_atoms]).trans
-    (loop_mono (n' := 99) hcap le_rfl)
+    (loop_mono (n' := 106) hcap le_rfl)
   have hf₂ := (findIdxGo_le (fun x ↦ x == qkeccak)
     (fun x ↦ placementsOf.c0.lam2.lam1.price x + capture 0) (c := 0) cap0 0 (by omega)
     fun y hy ↦ by
       have := op_le_word (o := .equal) (a := y) (b := qkeccak) (hcm y hy) (by decide)
       rw [placementsOf.c0.lam2.lam1.price_eq]; kit_omega [dec_atoms]).trans
-    (loop_mono (n' := 99) hcap le_rfl)
+    (loop_mono (n' := 106) hcap le_rfl)
   have hi₁ : cap0.idxOf col ≤ cap0.length := List.idxOf_le_length
   have hi₂ : cap0.idxOf qkeccak ≤ cap0.length := List.idxOf_le_length
   have hg₁ := (getD_le fst (i := cap0.idxOf col) (by omega) 0).trans
-    (nth_mono (i' := 99) (hi₁.trans hcap))
+    (nth_mono (i' := 106) (hi₁.trans hcap))
   have hg₂ := (getD_le fst (i := cap0.idxOf qkeccak) (by omega) 0).trans
-    (nth_mono (i' := 99) (hi₂.trans hcap))
+    (nth_mono (i' := 106) (hi₂.trans hcap))
   have hfv := getD_le_of_le hfst (cap0.idxOf qkeccak)
   have h2 : 2 ^ κ ≤ 2 ^ 40 := Nat.pow_le_pow_right (by decide) hκ
   have := op_shl_one_le_word (k := κ) (by omega)
@@ -1957,10 +1619,10 @@ theorem placementLam2_le {fst cap0 : List ℕ} (x : ℕ × ℕ) (hκ : x.1 ≤ 4
     simp only []
     kit_omega [dec_atoms]
 
-/-- The stacked columns: `99` of the `194`. -/
+/-- The stacked columns: `106` of the `201`. -/
 theorem blockCols_length :
-    ((List.range 194).filter fun c ↦
-      decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns)).length = 99 := by
+    ((List.range 201).filter fun c ↦
+      decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns)).length = 106 := by
   decide +kernel
 
 /-- The committed lanes of a stack below `2^60` words. -/
@@ -1980,9 +1642,9 @@ theorem committedLanes_le {placed stackLog : ℕ} (hp : placed < 2 ^ 62) (hs : s
   rw [committedLanes.c0.price_eq]
   kit_omega [dec_atoms]
 
-/-- **The placements** of `194` columns of at most `2^40` rows: within `2^28.8`. -/
-theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = 194)
-    (hk : ∀ k ∈ kappas, k ≤ 40) : placementsOf.c0.price kappas ≤ 436000000 := by
+/-- **The placements** of `201` columns of at most `2^40` rows: within `2^28.8`. -/
+theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = 201)
+    (hk : ∀ k ∈ kappas, k ≤ 40) : placementsOf.c0.price kappas ≤ 460000000 := by
   have hlen := length_le kappas (by omega)
   have hrange := rangeLoop_le kappas.length [] (by omega)
   have hfil := filter_le (fun c ↦ decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns))
@@ -1992,17 +1654,17 @@ theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = 194)
       kit_omega [dec_atoms]
   rw [List.length_range] at hfil
   have hbl : (List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧
-      c ∉ keccakVirtualColumns)) (List.range kappas.length)).length = 99 := by
+      c ∉ keccakVirtualColumns)) (List.range kappas.length)).length = 106 := by
     rw [hl]; exact blockCols_length
   have hbm : ∀ c ∈ List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧
-      c ∉ keccakVirtualColumns)) (List.range kappas.length), c < 194 := fun c hc ↦ by
+      c ∉ keccakVirtualColumns)) (List.range kappas.length), c < 201 := fun c hc ↦ by
     have := (List.mem_filter.mp hc).1; simp at this; omega
   have hmap := map_le (fun x ↦ kappas.getD x 0)
     (fun x ↦ placementsOf.c0.lam1.price kappas x + capture 1) (c := 100000)
     (List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns))
       (List.range kappas.length)) fun x hx ↦ by
       have := (getD_le kappas (i := x) (by have := hbm x hx; omega) 0).trans
-        (nth_mono (i' := 194) (hbm x hx).le)
+        (nth_mono (i' := 201) (hbm x hx).le)
       rw [placementsOf.c0.lam1.price_eq]
       simp only [nth_eq, show step = 439 from rfl, show stop = 249 from rfl] at this
       kit_omega [dec_atoms]
@@ -2012,7 +1674,7 @@ theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = 194)
     (List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns))
       (List.range kappas.length)) fun x hx ↦ by
       have hg := (getD_le kappas (i := x) (by have := hbm x hx; omega) 0).trans
-        (nth_mono (i' := 194) (hbm x hx).le)
+        (nth_mono (i' := 201) (hbm x hx).le)
       have := op_shl_one_le_word (k := kappas.getD x 0) (by have := getD_le_of_le hk x; omega)
       rw [placementsOf.c0.lam3.price_eq]
       simp only [nth_eq, show step = 439 from rfl, show stop = 249 from rfl] at hg
@@ -2038,7 +1700,7 @@ theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = 194)
   have hsnd : (stackOffsets ((List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧
       c ∉ keccakVirtualColumns)) (List.range kappas.length)).map (kappas.getD · 0))).2 ≤ 47 := by
     rw [Protocol.Verifier.stackOffsets_snd]
-    exact log2Ceil_le_pow (htot.trans (by norm_num))
+    exact Protocol.Verifier.log2Ceil_le (htot.trans (by norm_num))
   have hmin : LeanVM.Parameters.Whir.minLogStack = 16 := rfl
   rw [placementsOf.c0.price_eq]
   generalize hS : stackOffsets ((List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧
@@ -2097,7 +1759,7 @@ theorem log2Strict_le_self {v k : ℕ} (h : log2Strict v = some k) : k ≤ v := 
 
 /-- **The layout from the bytecode's length** (`layoutOfLength`): within `2^28.8`. -/
 theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr : rows.length ≤ 6) :
-    LeanVM.Extraction.Fast.layoutOfLength.c0.price n lm rows ≤ 437100000 := by
+    LeanVM.Extraction.Fast.layoutOfLength.c0.price n lm rows ≤ 461100000 := by
   have := log2Strict_le hn
   have hall := (all_le (fun x ↦ decide (x ≤ 2 ^ 30))
     (fun x ↦ LeanVM.Extraction.Fast.layoutOfLength.c0.lam0.price x + capture 0) (c := 0) rows
@@ -2135,7 +1797,7 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
           have hr30 := hrb r hr'
           have := op_le_word (o := .truncatedSubtract) (a := r) (b := 1) (by omega) (by decide)
           have := bitLength_le (n := r - 1) (by omega)
-          have := op_lt_le_word (a := f) (b := log2Ceil r) (by have := log2Ceil_le_pow hr30; omega)
+          have := op_lt_le_word (a := f) (b := log2Ceil r) (by have := Protocol.Verifier.log2Ceil_le hr30; omega)
           rw [LeanVM.Extraction.Fast.layoutOfLength.c0.lam1.price_eq]
           split <;> kit_omega [dec_atoms]).trans (loop_mono (n' := 6) hr le_rfl)
       have hheights : ∀ x ∈ List.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) rows
@@ -2143,7 +1805,7 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
         intro x hx
         rw [← List.map_uncurry_zip_eq_zipWith, List.mem_map] at hx
         obtain ⟨⟨r, f⟩, hrf, rfl⟩ := hx
-        exact max_le (log2Ceil_le_pow (hrb r (List.of_mem_zip hrf).1))
+        exact max_le (Protocol.Verifier.log2Ceil_le (hrb r (List.of_mem_zip hrf).1))
           ((show ∀ f ∈ tableLogFloors, f ≤ 30 by decide) f (List.of_mem_zip hrf).2)
       have hg := getD_le_of_le hheights opKeccak
       have := (getD_le (List.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) rows
@@ -2162,7 +1824,7 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
           max (log2Ceil rows) floor) rows tableLogFloors).getD p.2 0))
         (fun p ↦ LeanVM.Extraction.Fast.layoutOfLength.c0.lam2.price (List.zipWith
           (fun rows floor ↦ max (log2Ceil rows) floor) rows tableLogFloors) p + capture 1)
-        (c := 80000) [(13, 0), (13, 1), (7, 2), (14, 3), (14, 4), (128, 5)] fun p hp ↦ by
+        (c := 80000) [(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (128, 5)] fun p hp ↦ by
           have hp' : p.1 ≤ 128 ∧ p.2 ≤ 5 := by
             simp at hp; rcases hp with h | h | h | h | h | h <;> simp [h]
           have := (getD_le (List.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) rows
@@ -2173,12 +1835,12 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
           rw [LeanVM.Extraction.Fast.layoutOfLength.c0.lam2.price_eq]
           simp only [nth_eq, show step = 439 from rfl, show stop = 249 from rfl] at *
           kit_omega [dec_atoms]
-      have hflat := flatten_le ([(13, 0), (13, 1), (7, 2), (14, 3), (14, 4), (128, 5)].map
+      have hflat := flatten_le ([(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (128, 5)].map
         fun p : ℕ × ℕ ↦ List.replicate p.1 ((List.zipWith (fun rows floor ↦
           max (log2Ceil rows) floor) rows tableLogFloors).getD p.2 0))
-      have hfl6 : ([(13, 0), (13, 1), (7, 2), (14, 3), (14, 4), (128, 5)].map
+      have hfl6 : ([(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (128, 5)].map
         fun p : ℕ × ℕ ↦ List.replicate p.1 ((List.zipWith (fun rows floor ↦
-          max (log2Ceil rows) floor) rows tableLogFloors).getD p.2 0)).flatten.length = 189 := by
+          max (log2Ceil rows) floor) rows tableLogFloors).getD p.2 0)).flatten.length = 195 := by
         simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil,
           List.length_append, List.length_replicate, List.length_nil]
       rw [hfl6] at hflat
@@ -2198,10 +1860,11 @@ theorem kToNat_lt (a : LeanVM.Parameters.K) : kToNat a < 2 ^ 64 := a.lane.toNat_
 /-- **The announced sizes' check from the bytecode's length** (`sizesOfN`), at most `9` announced
 values. -/
 theorem sizesOfN_le {n : ℕ} {ann : List LeanVM.Parameters.E} (hn : n < 2 ^ 64)
-    (ha : ann.length ≤ 9) : LeanVM.Extraction.AS.sizesOfN.c0.price n ann ≤ 438100000 := by
-  have hall := (all_le (fun value : LeanVM.Parameters.E ↦ decide (value.limb 1 = 0))
-    (fun value ↦ LeanVM.Extraction.AS.sizesOfN.c0.lam0.price value + capture 0) (c := 0) ann
-    fun v _ ↦ by rw [LeanVM.Extraction.AS.sizesOfN.c0.lam0.price_eq]; kit_omega [dec_atoms]).trans
+    (ha : ann.length ≤ 9) : LeanVM.Extraction.AS.sizesOfN.c0.price n ann ≤ 462200000 := by
+  have hall := (all_le (fun value : LeanVM.Parameters.E ↦ decide (value.limb 1 = 0 ∧ value.limb 2 = 0))
+    (fun value ↦ LeanVM.Extraction.AS.sizesOfN.c0.lam0.price value + capture 0) (c := 100) ann
+    fun v _ ↦ by
+      rw [LeanVM.Extraction.AS.sizesOfN.c0.lam0.price_eq]; split_ifs <;> kit_omega [dec_atoms]).trans
     (loop_mono (n' := 9) ha le_rfl)
   have := drop_le 1 ann (by decide)
   have := take_le tables.length (ann.drop 1) (by decide)
@@ -2239,7 +1902,6 @@ theorem sizesOfN_le {n : ℕ} {ann : List LeanVM.Parameters.E} (hn : n < 2 ^ 64)
   rcases ann with _ | ⟨a, l⟩ <;> rcases rv with _ | ⟨b, l'⟩ <;> simp only [] <;>
     (repeat' split) <;> kit_omega [dec_atoms]
 
-
 theorem mapM_fst_length : ∀ {l : List LeanVM.Protocol.EndToEnd.Sound.EvP}
     {a : List LeanVM.Parameters.E}, l.mapM (fun p ↦ p.1) = some a → a.length = l.length
   | [], a, h => by simp at h; subst h; rfl
@@ -2253,7 +1915,7 @@ theorem mapM_fst_length : ∀ {l : List LeanVM.Protocol.EndToEnd.Sound.EvP}
 theorem decSizesL_price_le (bc : List LeanVM.Parameters.K)
     (h : List LeanVM.Protocol.EndToEnd.Sound.EvP) (hbc : bc.length < 2 ^ 64)
     (hh : h.length ≤ 2 + tables.length) :
-    LeanVM.Ram.Extractor.decSizesLC.price bc h ≤ 439 * bc.length + 439100000 := by
+    LeanVM.Ram.Extractor.decSizesLC.price bc h ≤ 439 * bc.length + 463200000 := by
   have ht : 2 + tables.length = 8 := rfl
   have := readScalars_le h (k := 9) (by omega)
   rw [LeanVM.Ram.Extractor.decSizesLC.price_eq]
@@ -2282,7 +1944,7 @@ theorem skBodyL_price_le_of (hd : LeanVM.Extraction.AS.decSizesL bc h = some (la
 
 theorem decBodyL_price_le_of (hd : LeanVM.Extraction.AS.decSizesL bc h = some (lay, ρ))
     (h' : List LeanVM.Protocol.EndToEnd.Sound.EvP) :
-    LeanVM.Ram.Extractor.decBodyLC.price lay ρ h' ≤ 420000000 :=
+    LeanVM.Ram.Extractor.decBodyLC.price lay ρ h' ≤ 480000000 :=
   decBodyL_price_le (layOK_of_decSizesL hd) h'
 
 theorem skBodyL_length_le_of (hd : LeanVM.Extraction.AS.decSizesL bc h = some (lay, ρ)) :

@@ -731,10 +731,10 @@ theorem rs_honest {rd : Reader} {z p chain : E} {count : ℕ} {zs ps : List E} (
     rfl⟩
   simp only [rsBody, rsA, rsAlloc, List.cons_append, List.nil_append, Stmt.HoldsList, Stmt.Holds,
     Atom.Holds, true_and]
-  refine ⟨(bitE_mul_self _).symm, rfl, rfl, rfl, rfl, (bitE_mul_self _).symm,
-    rfl, rfl, rfl, rfl, rfl, (bitE_mul_self _).symm, rfl, rfl, rfl, rfl, rfl,
-    (bitE_mul_self _).symm, rfl, rfl, rfl, rfl, (bitE_mul_self _).symm, rfl, rfl, rfl, rfl, rfl,
-    (bitE_mul_self _).symm, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl,
+  refine ⟨(Value.bitE_mul_self _).symm, rfl, rfl, rfl, rfl, (Value.bitE_mul_self _).symm,
+    rfl, rfl, rfl, rfl, rfl, (Value.bitE_mul_self _).symm, rfl, rfl, rfl, rfl, rfl,
+    (Value.bitE_mul_self _).symm, rfl, rfl, rfl, rfl, (Value.bitE_mul_self _).symm, rfl, rfl, rfl, rfl, rfl,
+    (Value.bitE_mul_self _).symm, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl,
     rfl, rfl, rfl, ?_⟩
   · show u37 * u37 * (u37 * u37) * (u37 * u37 * (u37 * u37)) * u23 + gen ^ count = 0
     rw [e_add_eq_zero_iff, e23, e37, show count = 8 * q + r by omega]

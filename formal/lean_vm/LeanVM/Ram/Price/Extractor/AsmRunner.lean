@@ -50,7 +50,7 @@ def execOtherM : ℕ :=
     ctor 2 + case + nextM + ctor 1 + 2 * field
 
 /-- `KECCAK`: its cells, its input, Keccak-f, its output's cells; a cap. -/
-def execKeccakM : ℕ := 2660000
+def execKeccakM : ℕ := 2790000
 
 /-- `execD d kc κ mem r i`. -/
 def execM : ℕ := call 6 + case + fields 8 + max execOtherM execKeccakM + body
@@ -69,9 +69,9 @@ def haltLoopM : ℕ → ℕ
 
 /-! ## A stack's execution -/
 
-/-- `memoryVec layout q`: the two placements, then per word two entries. -/
+/-- `memoryVec layout q`: the three placements, then per word three entries. -/
 def memoryVecM (κ : ℕ) : ℕ :=
-  call 2 + 2 * (gPlacement + field) + 2 * letIn + ofFn (2 ^ κ) (2 * (num + get) + ctor 2) + body
+  call 2 + 3 * (gPlacement + field) + 3 * letIn + ofFn (2 ^ κ) (3 * (num + get) + ctor 3) + body
 
 /-- `stepCapLite layout`: the tables' sizes summed, two more. -/
 def stepCapM : ℕ := call 1 + 2 * field + loop 6 pow2 + nth 6 + 2 * pow2 + 2 * num + body
@@ -103,8 +103,8 @@ def runStepM : ℕ := natCase + regEqM + case + call 6 + stepM + opt + num + cal
 /-- A table entry. -/
 def tableRoundM : ℕ := natCase + word + gTagKey + dset + num + call 5 + kmul + call 5 + body
 
-/-- A memory word: its table entry, its two limbs read. -/
-def memPerM : ℕ := tableRoundM + (2 * (num + get) + ctor 2) + step + (7 * A + 4)
+/-- A memory word: its table entry, its three limbs read. -/
+def memPerM : ℕ := tableRoundM + (3 * (num + get) + ctor 3) + step + (7 * A + 4)
 
 /-- An instruction: its table entry, a product of the final `pc`. -/
 def codePerM : ℕ := tableRoundM + (kmul + natCase + call 2 + body)
@@ -113,7 +113,7 @@ def codePerM : ℕ := tableRoundM + (kmul + natCase + call 2 + body)
 def candBaseM : ℕ :=
   call 6 + num + case + gBoundary + case + 2 * pow2 + call 5 + (natCase + body) + call 5 +
     (natCase + body) + 3 * letIn + call 3 +
-    (call 2 + 2 * (gPlacement + field) + 2 * letIn + stop + (10 * A + 4) + body) +
+    (call 2 + 3 * (gPlacement + field) + 3 * letIn + stop + (10 * A + 4) + body) +
     (call 1 + pow2 + num + natCase + body + 3 * kpow 2 + 2 * ctor 2 + body) + stepCapM +
     call 9 + (natCase + regEqM + case + ctor 1 + body) + opt + ctor 3 + ctor 1 + ctor 2 + body
 
@@ -128,9 +128,9 @@ theorem candidateM_le (κ ℓ S : ℕ) :
   ring_nf
   omega
 
-/-- The models at `A = 3`: a step `2^21.3`, Keccak-f `2^21.1` of it. -/
-theorem runner_eq : stepM = 2661398 ∧ runStepM = 2661981 ∧ memPerM = 1572 ∧ codePerM = 1266 ∧
-    candBaseM = 535377 := by
+/-- The models at `A = 3`: a step `2^21.4`, Keccak-f `2^20.9` of it. -/
+theorem runner_eq : stepM = 2791398 ∧ runStepM = 2791981 ∧ memPerM = 1671 ∧ codePerM = 1266 ∧
+    candBaseM = 666479 := by
   refine ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 end

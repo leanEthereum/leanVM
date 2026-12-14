@@ -201,13 +201,14 @@ def encodeLeanVmKnowledgeExtractorInput (program : Semantics.LeanIsaProgram) (in
     (transcript : Rpm.Log) (proof : Proof) : List Nat :=
   encode program ++ encode input ++ encode (permutationQueries transcript) ++ encode proof
 
-/-- **An execution from its encoding**: the memory's log-size `κ`, its `2^κ` words' limbs (each
-modulo `2^64`), the steps; `none` on any other length. -/
+/-- **An execution from its encoding**: the memory's log-size `κ`, its `2^κ` words' three limbs
+(each modulo `2^64`), the steps; `none` on any other length. -/
 def decodeExecution (program : Semantics.LeanIsaProgram) : List Nat → Option (Execution program)
   | κ :: rest =>
-    if h : rest.length = 2 * 2 ^ κ + 1 then
-      some ⟨κ, fun i ↦ E.ofLimbs (K.ofLane (rest[2 * i.val]'(by omega)).toUInt64)
-        (K.ofLane (rest[2 * i.val + 1]'(by omega)).toUInt64), rest[2 * 2 ^ κ]'(by omega)⟩
+    if h : rest.length = 3 * 2 ^ κ + 1 then
+      some ⟨κ, fun i ↦ E.ofLimbs (K.ofLane (rest[3 * i.val]'(by omega)).toUInt64)
+        (K.ofLane (rest[3 * i.val + 1]'(by omega)).toUInt64)
+        (K.ofLane (rest[3 * i.val + 2]'(by omega)).toUInt64), rest[3 * 2 ^ κ]'(by omega)⟩
     else none
   | [] => none
 

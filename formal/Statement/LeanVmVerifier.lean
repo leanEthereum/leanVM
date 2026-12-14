@@ -6,8 +6,7 @@ module
 
 The leanVM verifier, in reading order:
 
-* this file: the WHIR parameters, the security target and the grinding rule, the stacked claims'
-  cap; a test outside `formal/` reads `queryTable` and these constants from this file by path;
+* this file: the WHIR parameters, the security target, the stacked claims' cap; a test outside `formal/` reads `queryTable` and these constants from this file by path;
 * `Verifier/Transcript.lean`: the duplex sponge, the Merkle openings, and a program
   `VerifierProgram` of a small language, which `runProof` reads on a proof over a permutation
   `π : KeccakState → m KeccakState` in any monad `m`;
@@ -52,19 +51,9 @@ def subsequentReduction : Nat := 1
 sumcheck. -/
 def residualMaxLog : Nat := 5
 
-/-- Grinding bits before each level's query positions are sampled. -/
+/-- Grinding bits before each level's query positions are sampled, and a non-final level's `λ`,
+drawn in the same message. No other verifier message grinds. -/
 def queryGrindingBits : Nat := 17
-
-/-- Grinding bits before each fold round's `(α, β)`. -/
-def foldGrindingBits : Nat := 7
-
-/-- Grinding bits before the stacked opening's batching: the ring-switching map and `λ`. A
-non-final level's `λ` is drawn with its query positions, in the same message, after their grind. -/
-def batchGrindingBits : Nat := 13
-
-/-- Grinding bits before every commitment's out-of-domain point, the stack's (`readOod`) and
-each later level's. -/
-def oodGrindingBits : Nat := 15
 
 /-- The smallest stack the PCS commits, a smaller witness padded up to it. -/
 def minLogStack : Nat := 16
@@ -105,22 +94,22 @@ stack size `μ`, one count per level. They are tabulated, not derived: a search 
 level's queries subject to the round-by-round target `2^-securityBits` of Annex B's Theorem
 `thm:rbr`, through an exact integer check of each count, which this file does not restate. -/
 def queryTable : List (List (List Nat)) := [
-  [[230, 60, 42], [225, 58, 38], [222, 57, 35], [220, 56, 34], [219, 55, 33, 27],
-   [218, 55, 32, 25], [218, 55, 32, 24], [218, 55, 32, 23], [218, 55, 32, 23, 20],
-   [218, 55, 32, 23, 19], [218, 55, 32, 23, 18], [218, 55, 32, 23, 18], [218, 55, 32, 23, 18, 16],
-   [218, 55, 32, 23, 18, 15], [218, 55, 32, 23, 18, 15]],
-  [[112, 47, 35], [111, 46, 32], [110, 45, 31], [110, 45, 29], [109, 44, 29, 24],
-   [109, 44, 28, 23], [109, 44, 28, 22], [109, 44, 28, 21], [109, 44, 28, 21, 18],
-   [109, 44, 28, 21, 17], [109, 44, 28, 21, 17], [109, 44, 28, 21, 17], [109, 44, 28, 21, 17, 15],
-   [109, 44, 28, 21, 17, 15], [109, 44, 28, 21, 17, 15]],
-  [[74, 39, 30], [74, 38, 28], [73, 37, 27], [73, 37, 26], [73, 37, 25, 22],
-   [73, 37, 25, 20], [73, 37, 25, 20], [73, 37, 25, 19], [73, 37, 25, 19, 17], [73, 37, 25, 19, 16],
-   [73, 37, 25, 19, 16], [73, 37, 25, 19, 16], [73, 37, 25, 19, 16, 15], [73, 37, 25, 19, 16, 14],
-   [73, 37, 25, 19, 16, 15]],
-  [[56, 33, 27], [55, 32, 25], [55, 32, 24], [55, 32, 23], [55, 32, 23, 20],
-   [55, 32, 23, 19], [55, 32, 23, 18], [55, 32, 23, 18], [55, 32, 23, 18, 16], [55, 32, 23, 18, 15],
-   [55, 32, 23, 18, 15], [55, 32, 23, 18, 15], [55, 32, 23, 18, 15, 14], [55, 32, 23, 18, 16, 14],
-   [55, 32, 23, 18, 16, 14]]]
+  [[223, 56, 30], [223, 56, 31], [223, 56, 32], [223, 56, 32], [223, 56, 32, 22], [223, 56, 32, 22],
+   [224, 56, 32, 23], [224, 56, 32, 23], [224, 56, 32, 23, 17], [224, 56, 32, 23, 17],
+   [224, 56, 32, 23, 18], [225, 56, 32, 23, 18], [225, 56, 32, 23, 18, 14],
+   [225, 56, 32, 23, 18, 14], [226, 56, 32, 23, 18, 14]],
+  [[112, 45, 27], [112, 45, 28], [112, 45, 28], [112, 45, 28], [112, 45, 28, 20], [112, 45, 28, 20],
+   [112, 45, 28, 21], [112, 45, 28, 21], [112, 45, 28, 21, 16], [112, 45, 28, 21, 16],
+   [112, 45, 28, 21, 16], [112, 45, 28, 21, 16], [112, 45, 28, 21, 16, 13],
+   [113, 45, 28, 21, 16, 14], [113, 45, 28, 21, 17, 14]],
+  [[75, 37, 24], [75, 37, 25], [75, 38, 25], [75, 38, 25], [75, 38, 25, 18], [75, 38, 25, 19],
+   [75, 38, 25, 19], [75, 38, 25, 19], [75, 38, 25, 19, 15], [75, 38, 25, 19, 15],
+   [75, 38, 25, 19, 15], [75, 38, 25, 19, 15], [75, 38, 25, 19, 15, 13], [75, 38, 25, 19, 15, 13],
+   [75, 38, 25, 19, 16, 13]],
+  [[56, 32, 22], [56, 32, 22], [56, 32, 23], [56, 32, 23], [56, 32, 23, 17], [56, 32, 23, 17],
+   [56, 32, 23, 18], [56, 32, 23, 18], [56, 32, 23, 18, 14], [56, 32, 23, 18, 14],
+   [56, 32, 23, 18, 14], [56, 32, 23, 18, 15], [56, 32, 23, 18, 15, 12], [57, 32, 23, 18, 15, 12],
+   [57, 33, 23, 18, 15, 12]]]
 
 def Admissible (μ logInvRate : Nat) : Prop :=
   minLogStack ≤ μ ∧ μ ≤ maxLogStack ∧ 1 ≤ logInvRate ∧ logInvRate ≤ 4
@@ -150,13 +139,10 @@ namespace LeanVM.Protocol.Compile
 open LeanVM.Parameters
 
 /-- Every verifier message's round-by-round error, after its grind, is at most
-`2^-securityBits`. -/
-def securityBits : Nat := 125
-
-/-- The grind before a verifier message whose round-by-round error is `numerator / |E|`,
-`|E| = 2^128`: the fewest bits that bring it to `2^-securityBits`. -/
-def grindingBits (numerator : Nat) : Nat :=
-  (if numerator ≤ 1 then 0 else Nat.log2 (numerator - 1) + 1) - (128 - securityBits)
+`2^-securityBits`. Outside the WHIR queries an error is at most `N / |E|`, `|E| = 2^192`, with
+`N ≤ 2^64` (the stack's out-of-domain sample binds its commitment to one polynomial), so no other
+message grinds. -/
+def securityBits : Nat := 128
 
 end LeanVM.Protocol.Compile
 

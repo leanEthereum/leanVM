@@ -80,10 +80,6 @@ theorem rtHz_succ (s gs : List E) (p j : ℕ) :
 
 /-! ## Helpers -/
 
-theorem rt_rdAt_of_load {rd : Reader} {p : E} {k : ℕ} {v : E} (h : LoadHolds rd p k v) :
-    rdAt rd p k = v := by
-  rw [rdAt, h.2]; rfl
-
 theorem rt_side_of_load {rd : Reader} {p : E} {k : ℕ} {v : E} (h : LoadHolds rd p k v) :
     IsInK p ∧ (rd (p.limb 0 * Parameters.addressOfIndex k)).isSome := ⟨h.1, by rw [h.2]; rfl⟩
 

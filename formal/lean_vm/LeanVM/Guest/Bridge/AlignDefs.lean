@@ -190,23 +190,23 @@ noncomputable def statOf (o : ℕ) : Option B2C.PC := getF X.stat o
 
 /-- Cell `o` holds the constant `0`. -/
 noncomputable def zeroAt (o : ℕ) : Bool := match X.statOf o with
-  | some (.k k0 k1) => Nat.beq k0 0 && Nat.beq k1 0
+  | some (.k k0 k1 k2) => Nat.beq k0 0 && Nat.beq k1 0 && Nat.beq k2 0
   | _ => false
 
 /-- Cell `o` holds a nonzero constant. -/
 noncomputable def nzAt (o : ℕ) : Bool := match X.statOf o with
-  | some (.k k0 k1) => !(Nat.beq k0 0 && Nat.beq k1 0)
+  | some (.k k0 k1 k2) => !(Nat.beq k0 0 && Nat.beq k1 0 && Nat.beq k2 0)
   | _ => false
 
 /-- Cell `o` holds the own frame's address (`main`'s: `g^0`). -/
 noncomputable def selfAt (o : ℕ) : Bool := match X.statOf o with
   | some (.fpg 0) => true
-  | some (.k 1 0) => X.main
+  | some (.k 1 0 0) => X.main
   | _ => false
 
 /-- The pc whose power cell `o` holds as a constant. -/
 noncomputable def pcAt (o : ℕ) : Option ℕ := match X.statOf o with
-  | some (.k k0 0) => X.pows.find k0
+  | some (.k k0 0 0) => X.pows.find k0
   | _ => none
 
 /-- The next frame `fp·g^S`, `S ≠ 0`, cell `o` holds: a fixed cell, or one past the frame (`Plumb.nxt`). -/

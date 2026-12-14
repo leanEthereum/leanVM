@@ -30,11 +30,13 @@ namespace LeanVM.Guest.Source
 
 @[expose] public section
 
-/-- An expression (`ast.rs`, `Expr`). Integer literals are the raw 128-bit patterns of the
+/-- An expression (`ast.rs`, `Expr`). Integer literals below `2^128` are the raw patterns of the
 source; arithmetic means integer or field arithmetic by position, decided at expansion. -/
 inductive Expr where
   /-- An integer literal, below `2^128`. -/
   | lit (n : Nat)
+  /-- A literal of `2^128` to `2^192 - 1`: the word with these three limbs, with no integer reading. -/
+  | wide (c0 c1 c2 : Nat)
   /-- `GEN`. -/
   | gen
   /-- The constant `g^k`, folded by the parser from `GEN ** k`. -/
@@ -187,10 +189,10 @@ def Func.hasConstParams (f : Func) : Bool :=
   f.params.any fun p => p.kind == .const
 
 /-- A whole program (`Ast`): the functions, and the constant arrays by name, each element the
-two limbs of a word. -/
+three limbs of a word. -/
 structure Program where
   funcs : List Func
-  constArrays : List (String × List (Nat × Nat))
+  constArrays : List (String × List (Nat × Nat × Nat))
   deriving Repr, Inhabited
 
 /-! ## Substitution (`parser/subst.rs`) -/

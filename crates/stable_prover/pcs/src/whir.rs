@@ -3,23 +3,24 @@
 // Modifications copyright 2026 Succinct Labs, Benedikt Bunz, William Wang
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! WHIR with affine folds (Annex B, protocol `fig:protocol`): the commitment to a stack of `K` words, and the opening
-//! of one weighted claim on it.
+//! WHIR (Annex B, protocol `fig:protocol`): the commitment to a stack of `K` words, and the opening of one weighted
+//! claim on it.
 //!
-//! Level 0 commits `K` words; every challenge, round message, weight and folded lane is `E`, and a deeper level
-//! commits its `E` lanes as two `K` words each. The encoding domains and their twiddles lie in `K`.
+//! Level 0 commits `K` words; every challenge, round message, weight and folded polynomial is `E`, and a deeper level
+//! commits its `E` lanes as three `K` words each. The encoding domains and their twiddles lie in `K`.
 //!
 //! The opening runs Annex B's levels. Level `i`
 //!
-//! 1. folds its lanes `ell_i` times (`FoldRounds`): level 0 on the weight's terms (`whir_lanes`), the
-//!    deeper levels in the clear (`Dense`);
-//! 2. below the last level, commits the folded lane's low part as the next level's message and sends its high part,
-//!    sends the message's value at an OOD point, draws the queries and `lambda`, opens its own oracle at the queries,
-//!    and adds the OOD and query claims' weights to the weight, the queries' by `induce_basis`;
-//! 3. at the last level, sends the folded lane, opens its oracle at the queries, and closes with the tail sumcheck.
+//! 1. folds its lanes `ell_i` times (`FoldRounds`), each fold a degree-2 sumcheck round on the weight times the
+//!    polynomial: level 0 on the weight's terms (`whir_lanes`), the deeper levels in the clear (`Dense`);
+//! 2. below the last level, commits the folded polynomial as the next level's message, sends its value at an OOD point,
+//!    draws the queries and `lambda`, opens its own oracle at the queries, and adds the OOD and query claims' weights
+//!    to the weight, the queries' by `induce_basis`;
+//! 3. at the last level, sends the folded polynomial, opens its oracle at the queries, and closes with the tail
+//!    sumcheck.
 
 use fiat_shamir::merkle::Hash;
-use primitives::field::{Acc8, F64, F128, F128x8, dot, powers};
+use primitives::field::{Acc8, F64, F192, F192x8, dot, powers};
 use primitives::hash::OUT_LEN;
 use primitives::multilinear::{eq_table, product_sumcheck};
 use primitives::transcript::ProverState;
@@ -28,25 +29,23 @@ use crate::merkle::{LeafHasher, MerkleTree};
 use crate::ntt::AdditiveNttF64;
 use crate::whir_induce::induce_basis;
 use crate::whir_lanes::LaneRounds;
-use verifier::{
-    FOLD_GRINDING_BITS, INITIAL_FOLDING_FACTOR, MIN_LOG_INV_RATE, OOD_GRINDING_BITS, QUERY_GRINDING_BITS, WhirConfig,
-};
+use verifier::{INITIAL_FOLDING_FACTOR, MIN_LOG_INV_RATE, QUERY_GRINDING_BITS, WhirConfig};
 
 /// Elements a task of a parallel pass takes.
 const CHUNK: usize = 1 << 12;
 
 /// The pairs `(v[2q], v[2q + 1])` for the eight `q` from `q`, as their first and their second elements, zero past `v`.
-fn pairs8(v: &[F128], q: usize) -> (F128x8, F128x8) {
-    let at = |i: usize| v.get(i).copied().unwrap_or(F128::ZERO);
+fn pairs8(v: &[F192], q: usize) -> (F192x8, F192x8) {
+    let at = |i: usize| v.get(i).copied().unwrap_or(F192::ZERO);
     let first = core::array::from_fn(|j| at(2 * (q + j)));
     let second = core::array::from_fn(|j| at(2 * (q + j) + 1));
-    (F128x8::from_array(&first), F128x8::from_array(&second))
+    (F192x8::from_array(&first), F192x8::from_array(&second))
 }
 
 /// `interp(x[2q], x[2q + 1], r)` for every pair: the pooled SIMD form of [`fold`](primitives::multilinear::fold)
 /// `(x, 1, r)`, for the large weight table.
-fn fold_pairs(x: &[F128], r: F128) -> Vec<F128> {
-    let r = F128x8::splat(r);
+fn fold_pairs(x: &[F192], r: F192) -> Vec<F192> {
+    let r = F192x8::splat(r);
     crate::collect_chunks(x.len() / 2, |k| {
         let (lo, hi) = pairs8(x, 8 * k);
         (lo + r * (lo + hi)).to_array()
@@ -54,12 +53,12 @@ fn fold_pairs(x: &[F128], r: F128) -> Vec<F128> {
 }
 
 /// [`dot`] with the pool.
-fn dot_par(a: &[F128], b: &[F128]) -> F128 {
+fn dot_par(a: &[F192], b: &[F192]) -> F192 {
     assert_eq!(a.len(), b.len());
     let chunk = |t: usize| t * CHUNK..((t + 1) * CHUNK).min(a.len());
     parallel::map_reduce(
         a.len().div_ceil(CHUNK),
-        || F128::ZERO,
+        || F192::ZERO,
         |t| dot(&a[chunk(t)], &b[chunk(t)]),
         |a, v| a + v,
     )
@@ -69,7 +68,7 @@ fn dot_par(a: &[F128], b: &[F128]) -> F128 {
 pub(crate) struct ProverData {
     codeword: Vec<F64>,
     /// The row's width. A level-0 leaf is `2^ell_0` `K` words, the last lane first: the committed lanes' row behind
-    /// the others' zeros. A deeper level's row is its leaf: `E` lanes, lane 0 first, two words each.
+    /// the others' zeros. A deeper level's row is its leaf: `E` lanes, lane 0 first, three words each.
     row_words: usize,
     tree: MerkleTree,
 }
@@ -129,9 +128,9 @@ pub(crate) fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> Prov
 }
 
 /// Commit to a deeper level's `E` message, `2^log_msg_cols` rows of `2^log_lanes` lanes.
-fn commit_ext(message: &[F128], log_msg_cols: usize, log_lanes: usize, log_inv_rate: usize) -> ProverData {
+fn commit_ext(message: &[F192], log_msg_cols: usize, log_lanes: usize, log_inv_rate: usize) -> ProverData {
     assert_eq!(message.len(), 1 << (log_msg_cols + log_lanes));
-    let (log_domain, row_words) = (log_msg_cols + log_inv_rate, 2 << log_lanes);
+    let (log_domain, row_words) = (log_msg_cols + log_inv_rate, 3 << log_lanes);
     let hasher = LeafHasher::new(row_words, row_words);
     let mut leaves = parallel::filled(1 << log_domain, [0u8; OUT_LEN]);
     let codeword =
@@ -153,104 +152,69 @@ fn commit_ext(message: &[F128], log_msg_cols: usize, log_lanes: usize, log_inv_r
     }
 }
 
-/// The challenges of one fold round.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct FoldChallenges {
-    pub(crate) alpha: F128,
-    pub(crate) beta: F128,
-}
-
-/// What a fold round sends, with `W_i` the weight on the lanes whose folded bit is `i`:
-/// `[v_G, v_F, t_0, t_1] = [<W_0, G>, <W_0 + W_1, F>, <W_0, X F>, <W_1, X F>]`.
-pub(crate) type FoldTable = [F128; 4];
-
-/// A level's fold rounds: each pairs the lanes `F` (folded bit 0) and `G` (folded bit 1) and sends their
-/// [`FoldTable`]; after `(alpha, beta)` the lanes become `P = G + (alpha + beta X) F`, one coefficient longer, and the
-/// weight `W(alpha, .)`. The weight covers a lane's low `2^mu` coefficients only, and so do the inner products: the
-/// low coefficients of `X F` depend only on those of `F`.
+/// A level's fold rounds: round `j` binds lane variable `j`, pairing the lanes `2m` and `2m + 1`, which become
+/// `(1 + alpha) v_2m + alpha v_(2m+1)`, and so does the weight.
 pub(crate) trait FoldRounds {
-    fn table(&mut self) -> FoldTable;
-    fn fold(&mut self, ch: &FoldChallenges);
+    /// The round polynomial of the weight times the lanes, summed over the pairs: its value at zero and its coefficient
+    /// of `X^2`.
+    fn message(&mut self) -> [F192; 2];
+    fn fold(&mut self, alpha: F192);
 }
 
-/// Level `level`'s `k` fold rounds: each round's table, then `(alpha, beta)` after a grind.
+/// Level `level`'s `k` fold rounds: each round's polynomial, then its challenge.
 fn fold_rounds(ps: &mut ProverState, lanes: &mut impl FoldRounds, level: usize, k: usize) {
     for round in 0..k {
         let _span = tracing::info_span!("Fold round", level, round).entered();
-        ps.add_scalars(&lanes.table());
-        ps.grind(FOLD_GRINDING_BITS);
-        let ch = FoldChallenges {
-            alpha: ps.sample(),
-            beta: ps.sample(),
-        };
-        lanes.fold(&ch);
+        let [zero, infinity] = lanes.message();
+        ps.add_round_poly(&[zero, F192::ZERO, infinity], false);
+        lanes.fold(ps.sample());
     }
 }
 
-/// A deeper level's lanes and weight in the clear: coefficient `c` of lane `l` at `c * stride + l`, the lanes' low
-/// coefficients then the high ones the level's folds have added, and the weight over the low ones. A round's pair `q`
-/// is then `(F, G) = (f[2q], f[2q + 1])` under the weights `(w[2q], w[2q + 1])`.
+/// A deeper level's polynomial and weight in the clear, a round's lanes their low index bits: a round's pair `q` is
+/// `(f[2q], f[2q + 1])` under the weights `(w[2q], w[2q + 1])`.
 pub(crate) struct Dense {
-    pub(crate) f: Vec<F128>,
-    pub(crate) w: Vec<F128>,
-    pub(crate) stride: usize,
-}
-
-impl Dense {
-    /// `X F` at pairs `q..q + 8`: coefficient `c` of `X` times lane `2m`, where pair `q` is `(c, m)`.
-    fn xf8(&self, q: usize) -> F128x8 {
-        let (f, s) = (&self.f, self.stride);
-        F128x8::from_array(&core::array::from_fn(|j| {
-            let (c, m) = ((q + j) / (s / 2), (q + j) % (s / 2));
-            crate::xmul::x_coef(|i| f.get(i * s + 2 * m).copied().unwrap_or(F128::ZERO), c)
-        }))
-    }
+    pub(crate) f: Vec<F192>,
+    pub(crate) w: Vec<F192>,
 }
 
 impl FoldRounds for Dense {
-    fn table(&mut self) -> FoldTable {
-        assert!(self.stride >= 2 && self.stride.is_power_of_two());
-        let low_pairs = self.w.len() / 2;
+    fn message(&mut self) -> [F192; 2] {
+        let pairs = self.f.len() / 2;
         parallel::map_reduce(
-            low_pairs.div_ceil(CHUNK),
-            || [F128::ZERO; 4],
+            pairs.div_ceil(CHUNK),
+            || [F192::ZERO; 2],
             |t| {
-                let mut acc = [Acc8::ZERO; 4];
-                for q in (t * CHUNK..((t + 1) * CHUNK).min(low_pairs)).step_by(8) {
-                    let ((f, g), (w0, w1), xf) = (pairs8(&self.f, q), pairs8(&self.w, q), self.xf8(q));
-                    acc[0] += w0.mul_unreduced(g);
-                    acc[1] += (w0 + w1).mul_unreduced(f);
-                    acc[2] += w0.mul_unreduced(xf);
-                    acc[3] += w1.mul_unreduced(xf);
+                let mut acc = [Acc8::ZERO; 2];
+                for q in (t * CHUNK..((t + 1) * CHUNK).min(pairs)).step_by(8) {
+                    let ((f0, f1), (w0, w1)) = (pairs8(&self.f, q), pairs8(&self.w, q));
+                    acc[0] += w0.mul_unreduced(f0);
+                    acc[1] += (w0 + w1).mul_unreduced(f0 + f1);
                 }
                 acc.map(Acc8::sum)
             },
-            |a, b| std::array::from_fn(|i| a[i] + b[i]),
+            |a, b| [a[0] + b[0], a[1] + b[1]],
         )
     }
 
-    fn fold(&mut self, ch: &FoldChallenges) {
-        let (alpha, beta) = (F128x8::splat(ch.alpha), F128x8::splat(ch.beta));
-        // One column longer: `X F` reaches one coefficient past `F`.
-        let pairs = (self.f.len() / self.stride + 1) * self.stride / 2;
-        let f = crate::collect_chunks(pairs, |k| {
-            let (f, g) = pairs8(&self.f, 8 * k);
-            ((alpha.mul_unreduced(f) + beta.mul_unreduced(self.xf8(8 * k))).reduce() + g).to_array()
-        });
-        (self.f, self.w, self.stride) = (f, fold_pairs(&self.w, ch.alpha), self.stride / 2);
+    fn fold(&mut self, alpha: F192) {
+        (self.f, self.w) = (fold_pairs(&self.f, alpha), fold_pairs(&self.w, alpha));
     }
 }
 
-/// `count` query positions in `0..block_len` in transcript order, duplicates kept: each challenge `c_0 + c_1 y`, as
-/// the integer `c_0 + 2^64 c_1`, gives `floor(128 / log_2(block_len))` of them, its runs of `log_2(block_len)` bits
-/// from the low end, as `verifier`'s `whir.rs` reads them.
+/// `count` query positions in `0..block_len` in transcript order, duplicates kept: each challenge `c_0 + c_1 y +
+/// c_2 y^2`, as the integer `c_0 + 2^64 c_1 + 2^128 c_2`, gives `floor(192 / log_2(block_len))` of them, its runs of
+/// `log_2(block_len)` bits from the low end, as `verifier`'s `whir.rs` reads them.
 fn sample_queries(ps: &mut ProverState, block_len: usize, count: usize) -> Vec<usize> {
     let d = block_len.trailing_zeros() as usize;
     let mut out = Vec::with_capacity(count);
     while out.len() < count {
-        let word = u128::from(ps.sample());
-        for j in 0..(128 / d).min(count - out.len()) {
-            out.push((word >> (j * d)) as usize & (block_len - 1));
+        let limbs = ps.sample().to_limbs();
+        for j in 0..(192 / d).min(count - out.len()) {
+            let (limb, shift) = (j * d / 64, j * d % 64);
+            let high = limbs.get(limb + 1).map_or(0, |&l| u128::from(l) << 64);
+            let window = (u128::from(limbs[limb]) | high) >> shift;
+            out.push(window as usize & (block_len - 1));
         }
     }
     out
@@ -261,16 +225,12 @@ fn sample_queries(ps: &mut ProverState, block_len: usize, count: usize) -> Vec<u
 pub(crate) fn open(ps: &mut ProverState, config: &WhirConfig, mut level0: LaneRounds, committed: ProverData) {
     let levels = config.folds.len();
     fold_rounds(ps, &mut level0, 0, config.folds[0]);
-    // `p`: the folded lane `P`, its `2^mu` low coefficients then the high ones; `w`: the weight over the low ones.
+    // `p`: the folded polynomial; `w`: the weight.
     let (mut p, mut w) = level0.finish();
     let mut oracle = committed;
     for level in 0..levels {
         if level > 0 {
-            let mut dense = Dense {
-                f: p,
-                w,
-                stride: 1 << config.folds[level],
-            };
+            let mut dense = Dense { f: p, w };
             fold_rounds(ps, &mut dense, level, config.folds[level]);
             (p, w) = (dense.f, dense.w);
         }
@@ -283,21 +243,17 @@ pub(crate) fn open(ps: &mut ProverState, config: &WhirConfig, mut level0: LaneRo
             ps.grind(QUERY_GRINDING_BITS);
             let queries = sample_queries(ps, block_len, config.queries[level]);
             ps.add_merkle_opening(oracle.open(&queries));
-            p.truncate(1 << mu);
-            tracing::info_span!("Tail").in_scope(|| product_sumcheck(ps, p, w, 1, F128::ONE));
+            tracing::info_span!("Tail").in_scope(|| product_sumcheck(ps, p, w, 1, F192::ONE));
             return;
         }
 
-        // (commit) The low part is the next level's message, and the high part is sent.
-        let high = p.split_off(1 << mu);
+        // (commit) The folded polynomial is the next level's message.
         let k = config.folds[level + 1];
         let next = tracing::info_span!("Commit", level = level + 1)
             .in_scope(|| commit_ext(&p, mu - k, k, config.log_inv_rates[level + 1]));
         ps.add_root(&next.root());
-        ps.add_scalars(&high);
 
         // (ood) The message's value at a point the next level's list is bound by.
-        ps.grind(OOD_GRINDING_BITS);
         let eq = eq_table(&ps.sample_vec(mu));
         ps.add_scalar(dot_par(&p, &eq));
 
@@ -365,96 +321,58 @@ mod tests {
         }
     }
 
-    fn challenges(rng: &mut impl Rng) -> FoldChallenges {
-        FoldChallenges {
-            alpha: rng.random(),
-            beta: rng.random(),
-        }
-    }
-
-    /// A dense round's table is the four inner products over the low columns, written out lane by lane, and its fold
-    /// is `G + alpha F + beta X F` over every column and the weight's interpolation at `alpha`.
+    /// A dense round sends the two inner products over the pairs, written out, and its fold interpolates both tables
+    /// at `alpha` pair by pair.
     #[test]
     fn dense_round_matches_the_direct_inner_products() {
         let mut rng = StdRng::seed_from_u64(0xF01D);
-        for (log_stride, mu, high) in [
-            (1usize, 0usize, 0usize),
-            (1, 3, 2),
-            (2, 5, 0),
-            (3, 4, 3),
-            (4, 9, 1),
-            (4, 12, 5),
-        ] {
-            let (s, low) = (1usize << log_stride, 1usize << mu);
-            let n_cols = low + high;
+        for n in [1usize, 3, 4, 12, 16] {
             let mut dense = Dense {
-                f: (0..n_cols * s).map(|_| rng.random()).collect(),
-                w: (0..low * s).map(|_| rng.random()).collect(),
-                stride: s,
+                f: (0..2 << n).map(|_| rng.random()).collect(),
+                w: (0..2 << n).map(|_| rng.random()).collect(),
             };
-            let ch = challenges(&mut rng);
-            let lane = |v: &[F128], l: usize, cols: usize| (0..cols).map(|c| v[c * s + l]).collect::<Vec<_>>();
-            let mut want = [F128::ZERO; 4];
-            let mut folded = Vec::new();
-            for m in 0..s / 2 {
-                let (f, g) = (lane(&dense.f, 2 * m, n_cols), lane(&dense.f, 2 * m + 1, n_cols));
-                let (w0, w1) = (lane(&dense.w, 2 * m, low), lane(&dense.w, 2 * m + 1, low));
-                let xf: Vec<F128> = (0..=n_cols).map(|c| crate::xmul::x_at(&f, c)).collect();
-                let ip = |w: &[F128], v: &[F128]| w.iter().zip(v).map(|(&a, &b)| a * b).sum::<F128>();
-                for (s, v) in want
-                    .iter_mut()
-                    .zip([ip(&w0, &g), ip(&w0, &f) + ip(&w1, &f), ip(&w0, &xf), ip(&w1, &xf)])
-                {
-                    *s += v;
-                }
-                let at = |v: &[F128], c: usize| v.get(c).copied().unwrap_or(F128::ZERO);
-                folded.push(
-                    (0..=n_cols)
-                        .map(|c| at(&g, c) + ch.alpha * at(&f, c) + ch.beta * xf[c])
-                        .collect::<Vec<_>>(),
-                );
-            }
-            let w_want = fold(&dense.w, 1, ch.alpha);
-            assert_eq!(dense.table(), want, "table, stride {s}, mu {mu}, high {high}");
-            dense.fold(&ch);
-            let f_want: Vec<F128> = (0..(n_cols + 1) * s / 2)
-                .map(|i| folded[i % (s / 2)][i / (s / 2)])
-                .collect();
-            assert_eq!(dense.f, f_want, "lanes, stride {s}, mu {mu}, high {high}");
-            assert_eq!(dense.w, w_want, "weight, stride {s}, mu {mu}, high {high}");
-            assert_eq!(dense.stride, s / 2);
+            let alpha: F192 = rng.random();
+            let pairs = |v: &[F192]| v.as_chunks::<2>().0.to_vec();
+            let (f, w) = (pairs(&dense.f), pairs(&dense.w));
+            let zero = f.iter().zip(&w).map(|([f0, _], [w0, _])| *f0 * *w0).sum();
+            let infinity = f
+                .iter()
+                .zip(&w)
+                .map(|([f0, f1], [w0, w1])| (*f0 + *f1) * (*w0 + *w1))
+                .sum();
+            assert_eq!(dense.message(), [zero, infinity], "n {n}");
+            dense.fold(alpha);
+            assert_eq!(dense.f, fold(&f.concat(), 1, alpha), "lanes, n {n}");
+            assert_eq!(dense.w, fold(&w.concat(), 1, alpha), "weight, n {n}");
         }
     }
 
-    /// After a level's folds, the folded lane at a domain point is the codeword's row there folded by the level's
+    /// After a level's folds, the folded polynomial at a domain point is the codeword's row there folded by the level's
     /// challenges.
     #[test]
     fn folded_lane_matches_the_folded_codeword_rows() {
         let mut rng = StdRng::seed_from_u64(0xC0DE);
         for (k, mu, log_inv_rate) in [(1usize, 4usize, 1usize), (2, 6, 2), (4, 8, 1), (4, 10, 3)] {
-            let f: Vec<F128> = (0..1 << (mu + k)).map(|_| rng.random()).collect();
+            let f: Vec<F192> = (0..1 << (mu + k)).map(|_| rng.random()).collect();
             let oracle = commit_ext(&f, mu, k, log_inv_rate);
             let mut dense = Dense {
                 f,
                 w: (0..1 << (mu + k)).map(|_| rng.random()).collect(),
-                stride: 1 << k,
             };
-            let rounds: Vec<_> = (0..k).map(|_| challenges(&mut rng)).collect();
-            for ch in &rounds {
-                dense.fold(ch);
+            let alphas: Vec<F192> = (0..k).map(|_| rng.random()).collect();
+            for &alpha in &alphas {
+                dense.fold(alpha);
             }
             let p = dense.f;
-            assert_eq!(p.len(), (1 << mu) + k);
+            assert_eq!(p.len(), 1 << mu);
             for q in (0..20).map(|_| rng.random_range(0..oracle.block_len())) {
-                let x = F64(q as u64);
-                // The row's lanes, lane 0 first, two words each, folded pairwise round by round.
-                let lanes = oracle.row(q).as_chunks::<2>().0.iter();
-                let mut vals: Vec<F128> = lanes.map(|&[lo, hi]| F128::new(lo.0, hi.0)).collect();
-                for ch in &rounds {
-                    let pairs = vals.as_chunks::<2>().0.iter();
-                    vals = pairs.map(|&[f, g]| g + (ch.alpha + ch.beta.mul_base(x)) * f).collect();
+                // The row's lanes, lane 0 first, three words each, folded pairwise round by round.
+                let lanes = oracle.row(q).as_chunks::<3>().0.iter();
+                let mut vals: Vec<F192> = lanes.map(|&[c0, c1, c2]| F192::new(c0.0, c1.0, c2.0)).collect();
+                for &alpha in &alphas {
+                    vals = fold(&vals, 1, alpha);
                 }
-                let want = novel_sum_at(&p, &novel_basis_at(&Subspace::new(mu + 1), q));
+                let want = novel_sum_at(&p, &novel_basis_at(&Subspace::new(mu), q));
                 assert_eq!(vals, [want], "k {k}, mu {mu}, position {q}");
             }
         }

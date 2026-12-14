@@ -31,7 +31,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
 noncomputable def entryOk (s t : ℕ) : Bool :=
   Nat.blt (s - Data.mainCells) Data.f0.instructionCount &&
     match Data.f0.instructionAt (s - Data.mainCells) with
-    | .set o k0 k1 => o == s && k1 == 0 && Data.powTree.find k0 == some t
+    | .set o k0 k1 k2 => o == s && k1 == 0 && k2 == 0 && Data.powTree.find k0 == some t
     | _ => false
 
 /-- Key `s` is the slot of an instruction `s - Data.mainCells` of `__jump_tables`. -/

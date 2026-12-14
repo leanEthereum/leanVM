@@ -4,7 +4,7 @@ name: Bindings CI
 # dependencies (a manifest or the lockfile, which `bindings/Cargo.lock` follows), the proved assembly they link or the
 # checkers of it, or this workflow. The rest that they build from (the crates' sources, the guest) reaches them in the
 # nightly run, which runs every job; while its latest run failed, `nightly-status.yml` fails on every push to main.
-# Every update of the release pull request runs it too.
+# Every update of the release pull request runs it too, and `release-gate.yml` waits for that run.
 on:
   push:
     branches: [main]

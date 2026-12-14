@@ -52,7 +52,7 @@ theorem osTailRounds_k4 (tch : ℕ) : ∀ (n j : ℕ) (st : OsSt), st.k + 4 * n 
 
 /-- The finish's start: the tail challenges' value and the claim below its next free value. -/
 theorem osFin_k {c : OsCfg} (hsf : (osLvsEnd c).Sf c) :
-    osFinTch c < (osFinSt c).k ∧ (osFinSt c).claim < (osFinSt c).k ∧ osB c + 44 ≤ (osFinSt c).k := by
+    osFinTch c < (osFinSt c).k ∧ (osFinSt c).claim < (osFinSt c).k ∧ osB c + 36 ≤ (osFinSt c).k := by
   set st := osLvsEnd c with hst
   set k := st.k with hk
   set s0 : OsSt := { st with k := k + 2 } with hs0
@@ -79,7 +79,7 @@ theorem osFin_k {c : OsCfg} (hsf : (osLvsEnd c).Sf c) :
 
 /-- The finish's block ends past its start. -/
 theorem osFinishA_k {c : OsCfg} {st : OsSt} {tch : ℕ} (htch : tch < st.k)
-    (hk : osB c + 44 ≤ st.k) : st.k ≤ finEnd c st tch := by
+    (hk : osB c + 36 ≤ st.k) : st.k ≤ finEnd c st tch := by
   have w1 : st.k + 1 + 2 ≤ (osPtBlks c (st.k + 1) (st.k + 1 + 1) tch 0 pointCap (st.k + 1 + 2)).2 :=
     osPtBlks_next c _ _ tch pointCap 0 _
   set P2 := (osPtBlks c (st.k + 1) (st.k + 1 + 1) tch 0 pointCap (st.k + 1 + 2)).2
@@ -97,24 +97,20 @@ theorem osFinishA_k {c : OsCfg} {st : OsSt} {tch : ℕ} (htch : tch < st.k)
 
 /-- **The finish's buffers in allocation order.** -/
 theorem bufsAt_fin {c : OsCfg} (hHS : HonStatic c) (b : ℕ) :
-    bufsAt c b (13 + c.yrLevel) 6 =
-      finAllocs c (osPtrA c b (13 + c.yrLevel)) (osPtrA c b (14 + c.yrLevel))
-        (osPtrA c b (15 + c.yrLevel)) (osPtrA c b (16 + c.yrLevel))
-        (osPtrA c b (17 + c.yrLevel)) (osPtrA c b (18 + c.yrLevel)) := by
-  set y := c.yrLevel with hy
+    bufsAt c b osIxPtA 6 =
+      finAllocs c (osPtrA c b 11) (osPtrA c b 12) (osPtrA c b 13) (osPtrA c b 14) (osPtrA c b 15)
+        (osPtrA c b 16) := by
   set n := c.levels.length with hn
-  have sz : ∀ k < 6, (osSizesL c).getD (13 + y + k) 0 =
+  have sz : ∀ k < 6, (osSizesL c).getD (11 + k) 0 =
       [pointCap, pointCap, n * ligColsCap, n, n, 2 * n].getD k 0 := fun k hk ↦ by
     have := hHS.fin (k := k + 1) (by omega)
-    rw [show 12 + c.yrLevel + (k + 1) = 13 + y + k by omega] at this
+    rw [show 10 + (k + 1) = 11 + k by omega] at this
     rw [this]
     rcases k with _ | _ | _ | _ | _ | _ | k <;> rfl
-  simp only [bufsAt, finAllocs]
+  simp only [bufsAt, finAllocs, osIxPtA]
   rw [show List.range 6 = [0, 1, 2, 3, 4, 5] from rfl]
   simp only [List.map_cons, List.map_nil]
   rw [sz 0 (by omega), sz 1 (by omega), sz 2 (by omega), sz 3 (by omega), sz 4 (by omega), sz 5 (by omega)]
-  rw [Nat.add_zero, show 13 + y + 1 = 14 + y by omega, show 13 + y + 2 = 15 + y by omega,
-    show 13 + y + 3 = 16 + y by omega, show 13 + y + 4 = 17 + y by omega, show 13 + y + 5 = 18 + y by omega]
   rfl
 
 /-- **`body_of`'s finish hypothesis**, at the honest data, the residual chains' returns bridged to
@@ -123,46 +119,44 @@ theorem fin_of {h : OsHD} {Sp : OsSpD} {b : ℕ} {cur tabs : E} {xs : List E} {D
     (hHS : HonStatic h.c)
     (hNm : HonNames h.c) (hF : FinStatic h.c h.G h.T h.recs) (hL : h.Ls.length = h.c.levels.length)
     (hrun : ∀ i < h.c.yrLevel, RecRun h i) (hylen : 2 ^ h.c.yrLog = h.c.yrLen)
-    (hfold : h.c.yrLen ≤ h.Lf.fw.fold.length)
+    (hpoly : h.Lf.fw.poly.length = h.c.yrLen)
     (hffm : osKindOf (foldFinalMsgName h.c.yrLog) = some (.ffm h.c.yrLog))
     (hD : ∀ l < h.c.yrLevel, (D l).mu = h.li l ∧
       finRes h.c h.G h.T h.recs h.li l = osLrRetA h.c h.own l (D l).mu)
     (hDs : ∀ l < h.c.yrLevel, (D l).lam = (h.recs.getD l default).lam ∧
-      finZ h.c h.G h.T h.recs l = osZA h.c h.own l ∧
-      finSlow h.c h.G h.T h.recs l = osSlowRetA h.c h.own l (D l).lam (osZA h.c h.own l)) :
+      finZ h.c h.G h.T h.recs l = osZA h.own l ∧
+      finSlow h.c h.G h.T h.recs l = osSlowRetA h.c h.own l (D l).lam (osZA h.own l)) :
     ∀ σ, (osLvsEnd h.c).Sf h.c → (osFinSt h.c).Ok h.c σ →
       (∀ l < h.c.levels.length, RtVals σ (osFinSt h.c).rts (osFinSt h.c).k l (h.c.levels.getD l default)) →
-      (∀ i < 9, σ (.n (osB h.c + 12 + 2 * i)) = osPtrA h.c b i) → σ (.n (osQpos h.c)) = osPtrA h.c b osIxQposA →
-      σ (.n osTabs) = tabs → σ (.n (osFinTch h.c)) = osPtrA h.c b (12 + h.c.yrLevel) →
+      (∀ i < 7, σ (.n (osB h.c + 12 + 2 * i)) = osPtrA h.c b i) → σ (.n (osQpos h.c)) = osPtrA h.c b osIxQposA →
+      σ (.n osTabs) = tabs → σ (.n (osFinTch h.c)) = osPtrA h.c b osIxTchA →
       σ (.n (osFinSt h.c).claim) = (tailRun h.Lf.fw.pairs (h.SAt h.c.levels.length)
         (h.claimAt h.c.levels.length)).2.1 →
       BlkA (OsM h.c b h.own cur tabs xs Sp) (fun C rd ↦ OsHA C rd h.c b h.own cur tabs xs Sp) σ (osFinSt h.c).k
         (finEnd h.c (osFinSt h.c) (osFinTch h.c)) (osFinishA h.c (osFinSt h.c) (osFinTch h.c)).1
         (fun σ' ↦ (osFinSt h.c).k ≤ finEnd h.c (osFinSt h.c) (osFinTch h.c) ∧
-          AllocsAt σ' (osFinishA h.c (osFinSt h.c) (osFinTch h.c)).1 = bufsAt h.c b (13 + h.c.yrLevel) 6 ∧
+          AllocsAt σ' (osFinishA h.c (osFinSt h.c) (osFinTch h.c)).1 = bufsAt h.c b osIxPtA 6 ∧
           (osFinishA h.c (osFinSt h.c) (osFinTch h.c)).2.map σ' =
-            [h.tr.2.1 + h.T.prod * recsDeficit h.recs h.G, osPtrA h.c b (osIxPtA h.c),
-              osPtrA h.c b (osIxPt1A h.c),
+            [h.tr.2.1 + h.T.prod * recsDeficit h.recs h.G, osPtrA h.c b osIxPtA, osPtrA h.c b osIxPt1A,
               (h.recs.flatMap recGlued).foldl (fun w g ↦ w + g.scalar * g.weightAt ((h.G ++ h.T).drop g.foldStart)) 0,
-              multilinearEval (h.Lf.fw.fold.take h.c.yrLen) h.T] ∧
+              multilinearEval h.Lf.fw.poly h.T] ∧
           (∀ l < h.c.yrLevel,
             ((osLrCalls h.c).getD l ([], [])).1.map σ' =
               [osPtrA h.c b osIxQposA * gen ^ (osLvA h.c l).posOff,
-                osPtrA h.c b (osIxBdA h.c) * gen ^ (l * ligColsCap),
-                osPtrA h.c b osIxHsA * gen ^ (l * hsStride), (D l).mu,
+                osPtrA h.c b osIxBdA * gen ^ (l * ligColsCap), (D l).mu,
                 gen ^ ((osLvA h.c l).queries / resBatch), gen ^ ((osLvA h.c l).queries % resBatch)] ∧
             ((osLrCalls h.c).getD l ([], [])).2.map σ' =
               [(osLrRetA h.c h.own l (D l).mu).1, (osLrRetA h.c h.own l (D l).mu).2] ∧
             ((osSlowCalls h.c).getD l ([], [])).1.map σ' =
               [osPtrA h.c b osIxQposA * gen ^ (osLvA h.c l).posOff,
-                osPtrA h.c b osIxFchA * gen ^ (osLvA h.c l).resFoldOff, osPtrA h.c b (osIxTchA h.c),
-                (D l).lam, osZA h.c h.own l, gen ^ ((osLvA h.c l).queries / resBatch),
+                osPtrA h.c b osIxFchA * gen ^ (osLvA h.c l).resFoldOff, osPtrA h.c b osIxTchA,
+                (D l).lam, osZA h.own l, gen ^ ((osLvA h.c l).queries / resBatch),
                 gen ^ ((osLvA h.c l).queries % resBatch)] ∧
             ((osSlowCalls h.c).getD l ([], [])).2.map σ' =
-              [osSlowRetA h.c h.own l (D l).lam (osZA h.c h.own l)]) ∧
+              [osSlowRetA h.c h.own l (D l).lam (osZA h.own l)]) ∧
           cvOf (osFinishA h.c (osFinSt h.c) (osFinTch h.c)).1 σ' = finCV h.c h.G h.T h.recs h.li (osPtrA h.c b 0)
-            (osPtrA h.c b (12 + h.c.yrLevel)) (osPtrA h.c b 10) (osPtrA h.c b 6) (osPtrA h.c b 2)
-            (multilinearEval (h.Lf.fw.fold.take h.c.yrLen) h.T) (osPtrA h.c b (15 + h.c.yrLevel))) := by
+            (osPtrA h.c b osIxTchA) (osPtrA h.c b osIxQposA) (osPtrA h.c b osIxFchA)
+            (multilinearEval h.Lf.fw.poly h.T) (osPtrA h.c b osIxBdA)) := by
   intro σ hsf hok hrv hp hqp ht htch hcl
   set c := h.c with hc
   set n := c.levels.length with hn
@@ -175,80 +169,66 @@ theorem fin_of {h : OsHD} {Sp : OsSpD} {b : ℕ} {cur tabs : E} {xs : List E} {D
     rfl
   have p2 : σ (.n (osFmsg c)) = osPtrA c b 0 := hp 0 (by omega)
   have p4 : σ (.n (osFch c)) = osPtrA c b 2 := hp 2 (by omega)
-  have p6 : σ (.n (osBetas c)) = osPtrA c b 4 := hp 4 (by omega)
-  have p7 : σ (.n (osMus c)) = osPtrA c b 5 := hp 5 (by omega)
-  have p8 : σ (.n (osHs c)) = osPtrA c b 6 := hp 6 (by omega)
-  have p9 : σ (.n (osOodz c)) = osPtrA c b 7 := hp 7 (by omega)
-  have p10 : σ (.n (osOodSc c)) = osPtrA c b 8 := hp 8 (by omega)
-  have p11 : σ (.n (osQpos c)) = osPtrA c b 10 := hqp
+  have p6 : σ (.n (osBetas c)) = osPtrA c b 3 := hp 3 (by omega)
+  have p7 : σ (.n (osMus c)) = osPtrA c b 4 := hp 4 (by omega)
+  have p9 : σ (.n (osOodz c)) = osPtrA c b 5 := hp 5 (by omega)
+  have p10 : σ (.n (osOodSc c)) = osPtrA c b 6 := hp 6 (by omega)
+  have p11 : σ (.n (osQpos c)) = osPtrA c b 8 := hqp
   have hTl : h.T.length ≤ yrLogCap := by rw [hF.Tl]; exact hHS.ylog
   have hB := osFinishA_completeC (M := OsM c b h.own cur tabs xs Sp) (H := fun C rd ↦ OsHA C rd c b h.own cur tabs xs Sp)
     (σ := σ) (G := h.G)
-    (T := h.T) (recs := h.recs) (li := h.li) (Y := multilinearEval (h.Lf.fw.fold.take c.yrLen) h.T)
-    (PT := osPtrA c b (13 + c.yrLevel)) (PT1 := osPtrA c b (14 + c.yrLevel)) (BD := osPtrA c b (15 + c.yrLevel))
-    (LS := osPtrA c b (16 + c.yrLevel)) (LA := osPtrA c b (17 + c.yrLevel)) (ICH := osPtrA c b (18 + c.yrLevel))
+    (T := h.T) (recs := h.recs) (li := h.li) (Y := multilinearEval h.Lf.fw.poly h.T)
+    (PT := osPtrA c b 11) (PT1 := osPtrA c b 12) (BD := osPtrA c b 13)
+    (LS := osPtrA c b 14) (LA := osPtrA c b 15) (ICH := osPtrA c b 16)
     hF k1 k2 k3 hok.sf.below.mats (fun _ _ _ ↦ hok.mats) (osHA_izHM fun _ _ h ↦ h) (fun i hi ↦ hrv i (by omega)) fun C rd hH ↦ by
       replace hH := osHA_of_hm (fun _ _ h ↦ h) hH
       have hm : OsMemA rd c b h.own := hH.1.2.2.1
-      have i1 : 12 + c.yrLevel + 1 = 13 + c.yrLevel := by omega
-      have i2 : 12 + c.yrLevel + 2 = 14 + c.yrLevel := by omega
-      have i3 : 12 + c.yrLevel + 3 = 15 + c.yrLevel := by omega
-      have i4 : 12 + c.yrLevel + 4 = 16 + c.yrLevel := by omega
-      have i5 : 12 + c.yrLevel + 5 = 17 + c.yrLevel := by omega
-      have i6 : 12 + c.yrLevel + 6 = 18 + c.yrLevel := by omega
       refine ⟨fun i hi ↦ ?_, fun i hi ↦ ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-        fun i hi ↦ osH_special hH (hNm.2.2.2.1 i hi).2.2.1 _ _,
-        fun i hi ↦ osH_special hH (hNm.2.2.2.1 i hi).2.2.2 _ _⟩
+        fun i hi ↦ osH_special hH (hNm.2.2.2.1 i hi).2.1 _ _,
+        fun i hi ↦ osH_special hH (hNm.2.2.2.1 i hi).2.2 _ _⟩
       · have r := hrun i hi
         rw [h.recs_getD hL hyr hi]
-        exact h.recStored_of hHS hm p9 p10 p6 p7 p8 p11 hi r.ix r.F r.mu r.ql r.hl r.z0 r.Q r.qs
+        exact h.recStored_of hHS hm p9 p10 p6 p7 p11 hi r.ix r.F r.mu r.ql r.z0 r.Q r.qs
       · rw [p7]; exact (h.mid_glue hHS hm hi).2.2
       · rw [p4]; exact h.fch_all hHS hm hF.Gl
       · rw [htch]; exact h.tail_reads hHS hm hTl
-      · have := h.pt_reads hHS hm (by rw [finPtC_length _ hF])
-        rwa [i1] at this
-      · have := h.pt1_reads hHS hm (by rw [finPt1C_length _ hF])
-        rwa [i2] at this
-      · have := h.bd_reads hHS hm
-        rwa [i3] at this
-      · have := h.ls_reads hHS hm
-        rwa [i4] at this
-      · have := h.la_reads hHS hm
-        rwa [i5] at this
-      · have := h.ich_reads hHS hm
-        rwa [i6, ← hcl'] at this
+      · exact h.pt_reads hHS hm (by rw [finPtC_length _ hF])
+      · exact h.pt1_reads hHS hm (by rw [finPt1C_length _ hF])
+      · exact h.bd_reads hHS hm
+      · exact h.ls_reads hHS hm
+      · exact h.la_reads hHS hm
+      · rw [hcl']; exact h.ich_reads hHS hm
       · rw [p2, htch]
-        have hs2 : (osSizesL c).getD 0 0 = c.yrLen + (c.levels.getD c.yrLevel default).folds := by
+        have hs0 : (osSizesL c).getD 0 0 = c.yrLen := by
           rw [hHS.head (j := 0) (by omega)]; rfl
-        have hml : (h.Lf.fw.fold.take c.yrLen).length = 2 ^ c.yrLog := by
-          rw [List.length_take, hylen]; omega
-        have hrm : ReadsAt rd (osPtrA c b 0) (h.Lf.fw.fold.take c.yrLen) := fun e he ↦ by
-          rw [List.length_take] at he
+        have hml : h.Lf.fw.poly.length = 2 ^ c.yrLog := by rw [hpoly, hylen]
+        have hrm : ReadsAt rd (osPtrA c b 0) h.Lf.fw.poly := fun e he ↦ by
           have := h.load hm (hHS.headLt (j := 0) (by omega)) (by unfold osIxQposA; omega) (e := e)
-            (by rw [hs2]; omega)
-          rw [OsHD.ownW_fmsg, OsHD.fmsgC, List.getD_eq_getElem _ _ (by omega)] at this
-          rwa [List.getElem_take]
-        refine osH_named hH hffm (ffm_pre hml hF.Tl hrm (h.tail_reads hHS hm hTl)) fun q hq ↦ ?_
+            (by rw [hs0]; omega)
+          rwa [OsHD.ownW_fmsg, OsHD.fmsgC, List.getD_eq_getElem _ _ he] at this
+        have hpre : (OsKind.ffm c.yrLog).Pre rd [osPtrA c b 0, osPtrA c b osIxTchA]
+            [multilinearEval h.Lf.fw.poly h.T] :=
+          ffm_pre hml hF.Tl hrm (h.tail_reads hHS hm hTl)
+        refine osH_named hH hffm hpre (fun q hq ↦ ?_) fun i hi ↦ by simp [OsKind.capArgs] at hi
         simp only [OsKind.spec, foldFinalSpec, List.mem_cons, List.not_mem_nil, or_false] at hq
         rcases hq with rfl | rfl
         · refine (fixedAt_buf0 (hHS.headLt (j := 0) (by omega)) (by unfold osIxQposA; omega) ?_).toS
-          rw [h.own_getD (hHS.headLt (j := 0) (by omega)), OsHD.ownAt, fitTo_length, hs2, hylen]
-          omega
+          rw [h.own_getD (hHS.headLt (j := 0) (by omega)), OsHD.ownAt, fitTo_length, hs0, hylen]
         · refine (fixedAt_buf0 (hHS.finLt (k := 0) (by omega)) (by unfold osIxQposA; omega) ?_).toS
-          show c.yrLog ≤ (h.own.getD (12 + c.yrLevel + 0) []).length
+          show c.yrLog ≤ (h.own.getD (10 + 0) []).length
           rw [h.own_getD (hHS.finLt (k := 0) (by omega)), OsHD.ownAt, fitTo_length, hHS.fin (k := 0) (by omega)]
           exact hHS.ylog
   refine hB.mono fun σ' ⟨⟨ha, hr⟩, ⟨eBD, hv⟩, hcv⟩ ↦ ⟨osFinishA_k k1 k3, ?_, ?_, fun l hl ↦ ?_, ?_⟩
   · rw [ha, bufsAt_fin hHS]
-  · rw [hr, hcl']; rfl
+  · rw [hr, hcl']
   · obtain ⟨e1, e2, e3, e4⟩ := hv l hl
     obtain ⟨dmu, dres⟩ := hD l hl
     obtain ⟨dlam, dz, dsl⟩ := hDs l hl
     have eL : osLrCalls c = finResCalls c (osFinSt c) (osFinTch c) := rfl
     have eS : osSlowCalls c = finSlowCalls c (osFinSt c) (osFinTch c) := rfl
-    rw [eL, eS, e1, e2, e3, e4, p11, p8, p4, htch, ← dres, dmu, ← dsl, dlam, dz]
+    rw [eL, eS, e1, e2, e3, e4, p11, p4, htch, ← dres, dmu, ← dsl, dlam, dz]
     exact ⟨rfl, rfl, rfl, rfl⟩
-  · rw [hcv, p2, htch, p11, p8, p4]
+  · rw [hcv, p2, htch, p11, p4]
 
 end
 end LeanVM.Guest.B1.Whir

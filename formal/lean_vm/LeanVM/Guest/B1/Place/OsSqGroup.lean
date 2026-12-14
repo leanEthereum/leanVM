@@ -81,10 +81,6 @@ theorem loadHolds_ofK_iff {rd : Reader} {a k b k' : ℕ} {v : E} (h : a + k = b 
   rw [Main.addr_ofK, Main.addr_ofK, h]
   simp [ofK_isInK]
 
-theorem limb_ofK_addr (a t : ℕ) :
-    (ofK (Parameters.addressOfIndex a)).limb 0 * Parameters.addressOfIndex t =
-      Parameters.addressOfIndex (a + t) := Main.addr_ofK a t
-
 /-- A run's word, loaded. -/
 theorem memL_run_load {rd : Reader} {e : ℕ} {ws : List E} (h : MemL rd [(e, ws)]) {k : ℕ}
     (hk : k < ws.length) : LoadHolds rd (ofK (Parameters.addressOfIndex e)) k ws[k] :=
@@ -98,7 +94,7 @@ def sqDecPos (fs : FnId → ℕ) (lv : OsLv) (L : FnId) (n b s : ℕ) : ℕ :=
   if s = 0 then b else sqDecAt fs lv L (n - 1) (b + fs (sqDecName lv)) (s - 1)
 
 /-- The positions a squeeze decodes. -/
-abbrev sqPer (lv : OsLv) : ℕ := 128 / lv.depth
+abbrev sqPer (lv : OsLv) : ℕ := 192 / lv.depth
 
 /-- The runs the loop of `n - 1` iterations at `fp` claims: its output runs from `S0`, its decoders'
 `wins` runs, decoder `t` decoding `w (1 + t)`. -/
@@ -153,12 +149,6 @@ theorem sqW_load {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L 
   rw [he] at this
   rw [ofK_addr_shift]
   exact (loadHolds_ofK_iff (by omega)).mp this
-
-theorem sqW_region {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
-    {n eq b j i : ℕ} (hj : j < n) (hi : i < sqPer lv) :
-    RegionL (sqW fs cert lv L n eq b) (eq + lv.posOff + j * sqPer lv + (qWins + i)) := by
-  obtain ⟨hk, -⟩ := sqWinPtrs_get (fs := fs) (cert := cert) (L := L) (b := b) hj hi
-  exact ⟨_, List.mem_singleton_self _, by omega, by simp only; omega⟩
 
 /-! ## The group, placed -/
 
@@ -295,10 +285,10 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl
     · refine ⟨eq + lv.posOff + j * sqPer lv + t, ?_, hrp j hj t ht⟩
-      simp only [List.getD_cons_succ, List.getD_cons_zero, hqs, ofK_addr_shift, limb_ofK_addr,
+      simp only [List.getD_cons_succ, List.getD_cons_zero, hqs, ofK_addr_shift, Main.addr_ofK,
         Nat.zero_add]
     · refine ⟨eq + lv.posOff + j * sqPer lv + (qWins + t), ?_, hrw j hj t ht⟩
-      simp only [List.getD_cons_succ, List.getD_cons_zero, hqs, ofK_addr_shift, limb_ofK_addr]
+      simp only [List.getD_cons_succ, List.getD_cons_zero, hqs, ofK_addr_shift, Main.addr_ofK]
     · obtain ⟨i, hi, hR⟩ := hrt t ht
       exact ⟨i, by simpa using hi, hR⟩
   have hRdL : ∀ i, Rd i → RegionL Lin i := fun i hi ↦ hRk i (hRd i hi)
@@ -366,7 +356,7 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
       exact ⟨h, rfl⟩
     · rw [ht] at h
       exact h
-  rcases os_regionL_append hi with hi | hi
+  rcases regionL_append hi with hi | hi
   · exact Or.inl (Or.inr ⟨h1t, hi⟩)
   · cases ht : c2.taken
     · rw [hruns0 ht] at hi

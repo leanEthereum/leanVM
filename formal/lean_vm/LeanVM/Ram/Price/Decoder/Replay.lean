@@ -12,8 +12,8 @@ import LeanVM.Parameters.Generator
 * **the pc table**: at most one function at a pc (`pcTable_getD_length_le_one`: the guest's entry
   pcs increase, `pcFold_getD_le` as filled so far), so a pc's word is at most `nFns`
   (`le_of_unpackFns`);
-* **an entry's key**, plus one, has at most `151` limbs (`limbs_entryAddrR_le`), read and
-  written at `472` and `478` (`dict_entry_le`).
+* **an entry's key**, plus one, has at most `104` limbs (`limbs_entryAddrR_le`), read and
+  written at `331` and `337` (`dict_entry_le`).
 
 The compiled replay is bounded in `LinkReplay.lean`.
 -/
@@ -93,9 +93,9 @@ theorem le_of_unpackFns {v N : ℕ} (h1 : (unpackFns v).length ≤ 1)
 
 /-! ## The entry map's key -/
 
-/-- The entry map's key of function `j < nFns`, plus one: at most `151` limbs (`147` digits). -/
+/-- The entry map's key of function `j < nFns`, plus one: at most `104` limbs (`99` digits). -/
 theorem limbs_entryAddrR_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) {j : ℕ}
-    (hj : j < nFns) : limbs (entryAddrR d L fp j + 1) ≤ 151 := by
+    (hj : j < nFns) : limbs (entryAddrR d L fp j + 1) ≤ 104 := by
   have ha := Guest.DecoderTables.argCount_le j
   have hr := Guest.DecoderTables.retCount_le j
   have hj' := nFns_lt
@@ -108,19 +108,19 @@ theorem limbs_entryAddrR_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) 
   have hv1 := packWordsR_lt d L na (fp * Parameters.g * Parameters.g) (keyBase + j) 2 h0
     (by omega)
   generalize packWordsR d L (fp * Parameters.g * Parameters.g) na (keyBase + j) = p at *
-  have hsep : p.1 * keyBase + keySep < keyBase ^ (2 + 2 * na + 1) :=
+  have hsep : p.1 * keyBase + keySep < keyBase ^ (2 + 3 * na + 1) :=
     push_lt (by unfold keySep keyBase; omega) hv1
-  have hv2 := packWordsR_lt d L nr p.2 (p.1 * keyBase + keySep) (2 + 2 * na + 1) hsep
+  have hv2 := packWordsR_lt d L nr p.2 (p.1 * keyBase + keySep) (2 + 3 * na + 1) hsep
     (by omega)
-  have hP := keyBase_pow_le (show 2 + 2 * na + 1 + 2 * nr ≤ 192 by omega)
+  have hP := keyBase_pow_le (show 2 + 3 * na + 1 + 3 * nr ≤ 256 by omega)
   have := mul256_lt (Nat.lt_of_lt_of_le hv2 hP)
-  refine (Price.limbs_le (m := 2 + 2 * na + 1 + 2 * nr + 3 + 1) (by omega) ?_).trans (by omega)
+  refine (Price.limbs_le (m := 2 + 3 * na + 1 + 3 * nr + 4 + 1) (by omega) ?_).trans (by omega)
   dsimp only
   rw [tagKey_eq (by decide)]
   exact Nat.lt_of_le_of_lt (by unfold tagEntries; omega) this
 
 theorem dict_entry_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) {j : ℕ} (hj : j < nFns) :
-    Price.dictGet (entryAddrR d L fp j) ≤ 472 ∧ Price.dictSet (entryAddrR d L fp j) ≤ 478 := by
+    Price.dictGet (entryAddrR d L fp j) ≤ 331 ∧ Price.dictSet (entryAddrR d L fp j) ≤ 337 := by
   have := limbs_entryAddrR_le d L fp hj
   simp only [Price.dictGet, Price.dictSet, Price.dictCell, Glue.values, A]
   omega

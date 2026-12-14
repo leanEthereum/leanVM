@@ -68,13 +68,13 @@ theorem esc_le {Q : Bool → List Ev → Prop} (S : Spec P (fun _ ↦ False) Q �
     calc (Fintype.card E : ENNReal)⁻¹ * ∑ c : E, esc (S.D []) (l ++ [Ev.sample c]) (k c)
         ≤ (Fintype.card E : ENNReal)⁻¹ * ∑ c : E, S.V [] (l ++ [Ev.sample c]) := by
           gcongr with c
-          exact esc_le S (k c) (.sample c hl ha) (by rw [after_snoc _ ha]; simp [after])
+          exact esc_le S (k c) (.sample c hl ha) (by rw [after_append_single _ ha]; simp [after])
       _ ≤ S.V [] l := S.sample (reach_nil_iff.2 hl) ha
   | .query i ps k, l, hl, ha => by
     simp only [esc]
     split
     · rename_i rows hans
-      exact (esc_le S (k rows) (.query hl ha hans) (by rw [after_snoc _ ha]; simp [after])).trans
+      exact (esc_le S (k rows) (.query hl ha hans) (by rw [after_append_single _ ha]; simp [after])).trans
         (S.query (reach_nil_iff.2 hl) ha (by simpa using hans))
     · exact zero_le
 

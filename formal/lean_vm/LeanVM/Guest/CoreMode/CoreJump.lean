@@ -329,19 +329,6 @@ theorem jump_events {img : MemoryImage κ} (hκ : κ ≤ 28) {X : AlignCtx} {H :
   · rw [List.mem_filter] at ha
     exact flow_wrk hκ e1 hs0 hm hpairs ha.1 ha.2 (hptr a ha.1) (writes_of_flow ha.2 hwa)
 
-theorem lookup_mem {α β : Type} [BEq α] [LawfulBEq α] {a : α} {b : β} :
-    ∀ {l : List (α × β)}, l.lookup a = some b → (a, b) ∈ l
-  | [], h => by simp at h
-  | (a', b') :: l, h => by
-    simp only [List.lookup] at h
-    split at h
-    · rename_i hab
-      cases h
-      rw [beq_iff_eq] at hab
-      subst hab
-      exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (lookup_mem h)
-
 /-- A dispatch site's `JUMP`: what `dspSite` says. -/
 theorem dspSite_of {X : AlignCtx} {od of : ℕ} {args rets : List V} {s : B2C.Site} (hpc : X.pcAt od = none)
     (hsite : X.siteAt of args rets = some s) (htg : s.tgt = od) (hd0 : od ≠ 0) : dspSite X od of = true := by
@@ -369,7 +356,7 @@ theorem dsp_at {Cf : CFun} (hcb : (stmtsOf Cf.fn.body).all (dspB Cf) = true) {k 
     have hc := List.all_eq_true.mp hcb _ hst
     simp only [dspB, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Option.isNone_iff_eq_none, beq_iff_eq] at hc
     have hfe : fs' = fs := by
-      rcases hc.2 _ (lookup_mem hfs) with h | h
+      rcases hc.2 _ (lookup_memL hfs) with h | h
       · rw [hsite] at h; cases h
       · exact h
     subst hfe

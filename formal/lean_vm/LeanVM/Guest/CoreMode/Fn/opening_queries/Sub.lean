@@ -71,8 +71,8 @@ read, is below `2^(pd + cd)`. -/
 theorem pos_lt_of_recs {rd : Reader} {Q bp : E} {n pd cd s q : ℕ} (hrecs : QueryRecsOk rd Q n (pd + cd) cd)
     (hd : pd + cd ≤ 64) (hs : s < n) (hbp : LoadHolds rd Q (qWins + s) bp) (hq : q < 2 ^ 64)
     (hx : LoadHolds rd Q s (eOfNat q)) : q < 2 ^ (pd + cd) := by
-  obtain ⟨q', hq', e, -⟩ := hrecs s hs _ bp hx hbp
-  rwa [eOfNat_inj hq (lt_of_lt_of_le hq' (Nat.pow_le_pow_right (by norm_num) hd)) e]
+  obtain ⟨q', hq', hx', -⟩ := hrecs s hs bp hbp
+  rwa [eOfNat_inj hq (lt_of_lt_of_le hq' (Nat.pow_le_pow_right (by norm_num) hd)) (loadHolds_unique hx hx')]
 
 /-! ## A loop from an iteration on -/
 
@@ -123,16 +123,16 @@ theorem loopV_frames_from {P : Program} {rd : Reader} {C : CallRel} {V : FrameMa
 /-- **Paths at consecutive indices open increasing positions**: paths at the indices `b + m`, `m < D`, of `links`
 open marked queries at their witnesses' positions, which increase strictly, and every run at `links[b]` is below
 the first. -/
-theorem paths_chain {sh : OqShape} {cd n : ℕ} {rd : Reader} {capL flagsL queries zeros links : E}
+theorem paths_chain {sh : OqShape} {cd n : ℕ} {rd : Reader} {capL flagsL queries zeros links eqw : E}
     (hd : sh.pd + cd ≤ 64) {b D : ℕ} {W : ℕ → QW}
-    (hall : ∀ m < D, ∃ (rounds : List FoldRound) (slot : ℕ),
-      PathAt sh cd n rd capL flagsL queries zeros links rounds (b + m) slot (W m)) :
+    (hall : ∀ m < D, ∃ slot : ℕ,
+      PathAt sh cd n rd capL flagsL queries zeros links eqw (b + m) slot (W m)) :
     ∃ sl : ℕ → ℕ,
       (∀ m < D, sl m < n ∧ CoreMode.Mk rd queries (sl m) ∧ CoreMode.posOf rd queries (sl m) = (W m).1) ∧
       (∀ m m', m < m' → m' < D → (W m).1 < (W m').1) ∧
       (0 < D → ∀ v, LoadHolds rd links b v → ∀ w0 : QW, w0.1 < 2 ^ (sh.pd + cd) →
         RunHolds rd v sh.pd cd w0 → w0.1 < (W 0).1) := by
-  choose! rs sl hsl using hall
+  choose! sl hsl using hall
   have hpos : ∀ m < D, CoreMode.posOf rd queries (sl m) = (W m).1 := fun m hm ↦ by
     obtain ⟨⟨-, hq, hx, -⟩, -⟩ := hsl m hm
     unfold CoreMode.posOf
@@ -185,8 +185,8 @@ theorem oq_iters {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
     {i N : ℕ} (hNo : N < ordG) {links queries nLast zeros coefs tabs cap flags : E}
     (hc : coreProgram.Rel rd p.2.1 [gen ^ i, gen ^ N, links, queries, nLast, zeros, coefs, tabs, cap, flags] [])
     {n cd : ℕ} (hrec : EndExec.OqRecs rd p.2.2.2.pd queries nLast tabs n cd) :
-    ∀ k, i ≤ k → k < N → ∀ t < CoreMode.oqC p.2.2.2.base, ∃ (rounds : List FoldRound) (slot : ℕ),
-      PathAt p.2.2.2 cd n rd cap flags queries zeros links rounds (CoreMode.oqC p.2.2.2.base * k + t) slot
+    ∀ k, i ≤ k → k < N → ∀ t < CoreMode.oqC p.2.2.2.base, ∃ slot : ℕ,
+      PathAt p.2.2.2 cd n rd cap flags queries zeros links coefs (CoreMode.oqC p.2.2.2.base * k + t) slot
         ((oqIterOf p.2.2.2.oq level0RowsFns rd V
           (V p.2.1 [gen ^ k, gen ^ N, links, queries, nLast, zeros, coefs, tabs, cap, flags] [])).getD t default) := by
   obtain ⟨hn1, hn11, -, hcd8, hnl, hrecs, -, hT⟩ := hrec
@@ -198,12 +198,13 @@ theorem oq_iters {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
   have hparams : ∀ (τ : Val) (k : ℕ),
       fl.params.map τ = gen ^ k :: gen ^ N :: [links, queries, nLast, zeros, coefs, tabs, cap, flags] →
       τ (.n oqX) = gen ^ k ∧ τ (.n oqLinks) = links ∧ τ (.n oqQueries) = queries ∧ τ (.n oqNLast) = nLast ∧
-        τ (.n oqZeros) = zeros ∧ τ (.n oqTabs) = tabs ∧ τ (.n oqCap) = cap ∧ τ (.n oqFlags) = flags := by
+        τ (.n oqZeros) = zeros ∧ τ (.n oqEqw) = coefs ∧ τ (.n oqTabs) = tabs ∧ τ (.n oqCap) = cap ∧
+        τ (.n oqFlags) = flags := by
     intro τ k hpk
     obtain ⟨e0, -, er⟩ := oqLoop_params hpl hpk
     simp only [List.cons.injEq, and_true] at er
-    obtain ⟨r2, r3, r4, r5, -, r7, r8, r9⟩ := er
-    exact ⟨e0, r2.symm, r3.symm, r4.symm, r5.symm, r7.symm, r8.symm, r9.symm⟩
+    obtain ⟨r2, r3, r4, r5, r6, r7, r8, r9⟩ := er
+    exact ⟨e0, r2.symm, r3.symm, r4.symm, r5.symm, r6.symm, r7.symm, r8.symm, r9.symm⟩
   rcases hb with hb0 | hb1
   · -- deeper: one path an iteration
     rw [hb0] at htail
@@ -221,12 +222,12 @@ theorem oq_iters {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
     rw [hc1] at ht ⊢
     obtain rfl : t = 0 := by omega
     obtain ⟨hpk, hAk⟩ := hfr k hik hkN
-    obtain ⟨e0, el, eq, enl, ez, et, ecap, efl⟩ := hparams _ k hpk
-    obtain ⟨rounds, slot, -, -, hpath⟩ := oqIter0_sound hκ hrd hs hb0 hpd hpd24 hcd8 hn1 hn
+    obtain ⟨e0, el, eq, enl, ez, ee, et, ecap, efl⟩ := hparams _ k hpk
+    obtain ⟨slot, hpath⟩ := oqIter0_sound hκ hrd hs hb0 hpd hpd24 hcd8 hn1 hn
       (hAk.blockOk hflat)
       (by rw [enl]; exact hnl) (by rw [eq]; exact hrecs) (by rw [et]; exact hT) (lk := links) (k := k)
       (by rw [el, e0])
-    rw [ecap, efl, eq, ez] at hpath
+    rw [ecap, efl, eq, ez, ee] at hpath
     have hw : (oqIterOf p.2.2.2.oq level0RowsFns rd V
         (V p.2.1 [gen ^ k, gen ^ N, links, queries, nLast, zeros, coefs, tabs, cap, flags] [])).getD 0 default =
         oqQueryW p.2.2.2.oq rd
@@ -235,7 +236,7 @@ theorem oq_iters {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
       rw [ite_neg' (show ¬p.2.2.2.oq.base = 1 by show ¬p.2.2.2.base = 1; omega)]
       rfl
     rw [hw, one_mul, Nat.add_zero]
-    exact ⟨rounds, slot, hpath⟩
+    exact ⟨slot, hpath⟩
   · -- level 0: two paths an iteration
     rw [hb1] at htail
     obtain ⟨hbl, -⟩ := htail
@@ -255,15 +256,15 @@ theorem oq_iters {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
     intro k hik hkN t ht
     rw [hc2] at ht ⊢
     obtain ⟨hpk, hAk⟩ := hfr k hik hkN
-    obtain ⟨e0, el, eq, enl, ez, et, ecap, efl⟩ := hparams _ k hpk
+    obtain ⟨e0, el, eq, enl, ez, ee, et, ecap, efl⟩ := hparams _ k hpk
     have hit := oqIter1_sound hκ hrd hb1 hf6 hpd hpd24 hcd8 hn1 hn hU l0All hAk
       (by rw [enl]; exact hnl) (by rw [eq]; exact hrecs) (by rw [et]; exact hT) (lk := links) (k := 2 * k)
       (by rw [el, e0, mul_assoc, ← pow_add, ← two_mul])
-    rw [ecap, efl, eq, ez] at hit
-    obtain ⟨⟨r0, s0, -, -, h0⟩, ⟨r1, s1, -, -, h1⟩⟩ := hit
+    rw [ecap, efl, eq, ez, ee] at hit
+    obtain ⟨⟨s0, h0⟩, ⟨s1, h1⟩⟩ := hit
     interval_cases t
-    · exact ⟨r0, s0, by rw [Nat.add_zero]; exact h0⟩
-    · exact ⟨r1, s1, h1⟩
+    · exact ⟨s0, by rw [Nat.add_zero]; exact h0⟩
+    · exact ⟨s1, h1⟩
 
 /-- **The paths a loop of `opening_queries` opens from iteration `i` on**: at an entry `p` of
 `openingQueriesLoops`, `c = oqC base` paths an iteration, a call of its loop at `x = g^i` with the bound `g^N`,
@@ -295,8 +296,8 @@ theorem oq_sub {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (
   have hc0 := oqC_pos p.2.2.2.base
   have hD : 0 < CoreMode.oqC p.2.2.2.base * (N - i) := Nat.mul_pos hc0 (by omega)
   -- path `m` is iteration `i + m / c`'s path `m % c`, at the index `c·i + m`
-  have hall : ∀ m < CoreMode.oqC p.2.2.2.base * (N - i), ∃ (rounds : List FoldRound) (slot : ℕ),
-      PathAt p.2.2.2 cd n rd cap flags queries zeros links rounds (CoreMode.oqC p.2.2.2.base * i + m) slot
+  have hall : ∀ m < CoreMode.oqC p.2.2.2.base * (N - i), ∃ slot : ℕ,
+      PathAt p.2.2.2 cd n rd cap flags queries zeros links coefs (CoreMode.oqC p.2.2.2.base * i + m) slot
         ((oqIterOf p.2.2.2.oq level0RowsFns rd V
           (V p.2.1 [gen ^ (i + m / CoreMode.oqC p.2.2.2.base), gen ^ N, links, queries, nLast, zeros, coefs, tabs,
             cap, flags] [])).getD (m % CoreMode.oqC p.2.2.2.base) default) := by

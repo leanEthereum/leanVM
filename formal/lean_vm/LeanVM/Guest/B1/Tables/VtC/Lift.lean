@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Common.Demands
 public import LeanVM.Guest.B1.Tables.VtC.ADefs
 public import LeanVM.Guest.B1.Tables.VtC.Calls
 public import LeanVM.Guest.B1.Tables.VtC.Flat
-public import LeanVM.Guest.B1.Tables.Kids.TailRoundAt
+public import LeanVM.Guest.B1.Tables.Kids.PlainRoundAt
 public import LeanVM.Guest.B1.Tables.Kids.Loop10C
 public import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.B1.Common.Find
@@ -21,18 +21,18 @@ import LeanVM.Guest.B1.Common.Find
 # `verify_tables`, placed with demands
 
 `verify_tables` is flat (`vt_flat`), no loop, its body `vtPre ⧺ [ret vtRets]` (`vt_body`). It keeps three
-runs of thirteen cells in its frame (`vt_addrs`): the bytecode share's last state at `.n 1595` (cells from
-the certificate's cell of `.n 1576`), which the first tail round absorbs from; the table sumcheck's first
-state at `.n 2355` (from `.n 2330`), the rounds loop's first record's state; and the state it returns, at
-`.n 6288` (from `.n 6261`). `vtLret`, `vtLfr`: those runs at a frame pointer; they fit the frame
+runs of thirteen cells in its frame (`vt_addrs`): the bytecode share's last state at `.n 1647` (cells from
+the certificate's cell of `.n 1625`), which the first tail round absorbs from; the table sumcheck's first
+state at `.n 2422` (from `.n 2394`), the rounds loop's first record's state; and the state it returns, at
+`.n 7758` (from `.n 7727`). `vtLret`, `vtLfr`: those runs at a frame pointer; they fit the frame
 (`Lift.RunsFit`) and lie apart when the certificate places them so (`VtRunsApart`).
 
-Its `127` calls: the `122` of its first `1638` statements (`vtPreA`) call functions placing nothing, the last
-five (`vtPreB`) are the three `opening_tail_round`s, `verify_tables_loop0` (entered iff `0 < n`) and
+Its `126` calls: the `122` of its first `1700` statements (`vtPreA`) call functions placing nothing, the last
+five (`vtPreB`) are the three `plain_round`s, `verify_tables_loop0` (entered iff `0 < n`) and
 `eq_prefix_chain_rev`. `VtKidsIn`: the data the callees take; `VtKidsIn.kids`: the prefix's calls at the
 valuation `σS fp` reading `LinP fp` (`pureKidD`), then the five others (`otrK`, `loopK`, `epcK`), whose words
 follow the frame pointers before them: round `k + 1` absorbs from the run round `k` returns, at its frame
-pointer plus the certificate's cell of `.n 20`; the loop's records name the runs of its frames.
+pointer plus the certificate's cell of `.n 19`; the loop's records name the runs of its frames.
 `vt_tailDem`: the five complete with an empty demand within their bounds.
 -/
 
@@ -58,7 +58,7 @@ theorem vt_body : (fn% «verify_tables»).body = vtPre ⧺ [.ret vtRets] := by
   rw [Option.some.inj hf]
   exact hb
 
-theorem vt_paramsL : (fn% «verify_tables»).params = (List.range 18).map V.n := by
+theorem vt_paramsL : (fn% «verify_tables»).params = (List.range 17).map V.n := by
   obtain ⟨fn, hf, hp, -⟩ := vtFound
   rw [vt_find] at hf
   rw [Option.some.inj hf]
@@ -71,7 +71,7 @@ theorem vt_not_loop : coreProgram.loop fn_idx% «verify_tables» = false := by d
 theorem vt_noLoadIte : vtPre.all noLoadIte = true := by decide +kernel
 
 /-- **`verify_tables`' three `frameAddr`s.** -/
-theorem vt_addrs : vtPre.filterMap Main.Stmt.addrS = [(.n 1595, .n 1576), (.n 2355, .n 2330), (.n 6288, .n 6261)] := by
+theorem vt_addrs : vtPre.filterMap Main.Stmt.addrS = [(.n 1647, .n 1625), (.n 2422, .n 2394), (.n 7758, .n 7727)] := by
   decide +kernel
 
 /-! ## The frame runs -/
@@ -81,48 +81,40 @@ def vtRunAt (cert : FnId → V → ℕ) (r fp : ℕ) : ℕ := fp + cert fn_idx% 
 
 /-- **The certificate places `verify_tables`' three runs of thirteen cells apart.** -/
 def VtRunsApart (cert : FnId → V → ℕ) : Prop :=
-  (cert fn_idx% «verify_tables» (.n 1576) + 13 ≤ cert fn_idx% «verify_tables» (.n 2330) ∨
-      cert fn_idx% «verify_tables» (.n 2330) + 13 ≤ cert fn_idx% «verify_tables» (.n 1576)) ∧
-    (cert fn_idx% «verify_tables» (.n 1576) + 13 ≤ cert fn_idx% «verify_tables» (.n 6261) ∨
-      cert fn_idx% «verify_tables» (.n 6261) + 13 ≤ cert fn_idx% «verify_tables» (.n 1576)) ∧
-    (cert fn_idx% «verify_tables» (.n 2330) + 13 ≤ cert fn_idx% «verify_tables» (.n 6261) ∨
-      cert fn_idx% «verify_tables» (.n 6261) + 13 ≤ cert fn_idx% «verify_tables» (.n 2330))
+  (cert fn_idx% «verify_tables» (.n 1625) + 13 ≤ cert fn_idx% «verify_tables» (.n 2394) ∨
+      cert fn_idx% «verify_tables» (.n 2394) + 13 ≤ cert fn_idx% «verify_tables» (.n 1625)) ∧
+    (cert fn_idx% «verify_tables» (.n 1625) + 13 ≤ cert fn_idx% «verify_tables» (.n 7727) ∨
+      cert fn_idx% «verify_tables» (.n 7727) + 13 ≤ cert fn_idx% «verify_tables» (.n 1625)) ∧
+    (cert fn_idx% «verify_tables» (.n 2394) + 13 ≤ cert fn_idx% «verify_tables» (.n 7727) ∨
+      cert fn_idx% «verify_tables» (.n 7727) + 13 ≤ cert fn_idx% «verify_tables» (.n 2394))
 
 /-- The returned run: the final state `S'`. -/
-def vtLret (cert : FnId → V → ℕ) (S' : KeccakState) (fp : ℕ) : Main.Layout := [(vtRunAt cert 6261 fp, cellsList S')]
+def vtLret (cert : FnId → V → ℕ) (S' : KeccakState) (fp : ℕ) : Main.Layout := [(vtRunAt cert 7727 fp, cellsList S')]
 
 /-- The two other runs: the first tail round's state `S1`, the table sumcheck's first state `S2`. -/
 def vtLfr (cert : FnId → V → ℕ) (S1 S2 : KeccakState) (fp : ℕ) : Main.Layout :=
-  [(vtRunAt cert 1576 fp, cellsList S1), (vtRunAt cert 2330 fp, cellsList S2)]
-
-private theorem atom_mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss → a ∈ Lift.blockAtoms ss
-  | [], h => by cases h
-  | s :: ss, h => by
-    rw [Lift.blockAtoms, List.mem_append]
-    rcases List.mem_cons.mp h with rfl | h
-    · exact Or.inl (by simp [Lift.stmtAtoms])
-    · exact Or.inr (atom_mem_blockAtoms h)
+  [(vtRunAt cert 1625 fp, cellsList S1), (vtRunAt cert 2394 fp, cellsList S2)]
 
 private theorem vt_mem_pos {s : Stmt} {n : ℕ} (h : stmtsEqb [s] ((vtPre.drop n).take 1) = true) : s ∈ vtPre := by
   have e := stmtsEqb_sound h
   have : s ∈ (vtPre.drop n).take 1 := by rw [← e]; simp
   exact List.mem_of_mem_drop (List.mem_of_mem_take this)
 
-private theorem vt_run1595 : stmtsEqb [.atom (.frameAddr (.n 1595) (.n 1576 :: (List.range 12).map fun i ↦ .n (1577 + i)))]
-    ((vtPre.drop 1635).take 1) = true := by rw [vtPre_drop]; decide +kernel
+private theorem vt_run1647 : stmtsEqb [.atom (.frameAddr (.n 1647) (.n 1625 :: (List.range 12).map fun i ↦ .n (1626 + i)))]
+    ((vtPre.drop 1697).take 1) = true := by rw [vtPre_drop]; decide +kernel
 
-private theorem vt_run2355 : stmtsEqb [.atom (.frameAddr (.n 2355) (.n 2330 :: (List.range 12).map fun i ↦ .n (2331 + i)))]
-    ((vtPre.drop 2365).take 1) = true := by rw [vtPre_drop]; decide +kernel
+private theorem vt_run2422 : stmtsEqb [.atom (.frameAddr (.n 2422) (.n 2394 :: (List.range 12).map fun i ↦ .n (2395 + i)))]
+    ((vtPre.drop 2443).take 1) = true := by rw [vtPre_drop]; decide +kernel
 
-private theorem vt_run6288 : stmtsEqb [.atom (.frameAddr (.n 6288) (.n 6261 :: (List.range 12).map fun i ↦ .n (6262 + i)))]
-    ((vtPre.drop 5733).take 1) = true := by rw [vtPre_drop]; decide +kernel
+private theorem vt_run7758 : stmtsEqb [.atom (.frameAddr (.n 7758) (.n 7727 :: (List.range 12).map fun i ↦ .n (7728 + i)))]
+    ((vtPre.drop 7398).take 1) = true := by rw [vtPre_drop]; decide +kernel
 
 private theorem vt_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vtPre.drop n).take 1) = true) :
     cert fn_idx% «verify_tables» r + (rs.length + 1) ≤ fs fn_idx% «verify_tables» :=
   hfit _ _ vt_find p r rs (by
     rw [vt_body]
-    exact atom_mem_blockAtoms (List.mem_append_left _ (vt_mem_pos h)))
+    exact Lift.mem_blockAtoms (List.mem_append_left _ (vt_mem_pos h)))
 
 private theorem vt_run_mem (σ : Val) {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vtPre.drop n).take 1) = true) :
@@ -133,9 +125,9 @@ private theorem vt_run_mem (σ : Val) {p r : V} {rs : List V} {n : ℕ}
 /-- **The runs fit the frame.** -/
 theorem vtL_within (hfit : Lift.RunsFit fs cert) (S' S1 S2 : KeccakState) (fp : ℕ) :
     Within (vtLret cert S' fp ++ vtLfr cert S1 S2 fp) fp (fs fn_idx% «verify_tables») := by
-  have h1 := vt_runFit hfit vt_run1595
-  have h2 := vt_runFit hfit vt_run2355
-  have h3 := vt_runFit hfit vt_run6288
+  have h1 := vt_runFit hfit vt_run1647
+  have h2 := vt_runFit hfit vt_run2422
+  have h3 := vt_runFit hfit vt_run7758
   simp only [List.length_map, List.length_range] at h1 h2 h3
   intro q hq
   simp only [vtLret, vtLfr, vtRunAt, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
@@ -159,17 +151,17 @@ theorem vtL_runs (σ : Val) (S' S1 S2 : KeccakState) (fp : ℕ) : ∀ i, RegionL
   simp only [vtLret, vtLfr, vtRunAt, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
     or_false] at hq
   rcases hq with rfl | rfl | rfl
-  · refine ⟨_, vt_run_mem σ vt_run6288, ?_, ?_⟩ <;>
+  · refine ⟨_, vt_run_mem σ vt_run7758, ?_, ?_⟩ <;>
       simp only [cellsList, List.length_cons, List.length_nil, List.length_map, List.length_range] at h1 h2 ⊢ <;> omega
-  · refine ⟨_, vt_run_mem σ vt_run1595, ?_, ?_⟩ <;>
+  · refine ⟨_, vt_run_mem σ vt_run1647, ?_, ?_⟩ <;>
       simp only [cellsList, List.length_cons, List.length_nil, List.length_map, List.length_range] at h1 h2 ⊢ <;> omega
-  · refine ⟨_, vt_run_mem σ vt_run2355, ?_, ?_⟩ <;>
+  · refine ⟨_, vt_run_mem σ vt_run2422, ?_, ?_⟩ <;>
       simp only [cellsList, List.length_cons, List.length_nil, List.length_map, List.length_range] at h1 h2 ⊢ <;> omega
 
 /-- **The `frameAddr`s point at their runs** when the three pointers do. -/
 theorem vt_addrs_of {σ : Val} {fp : ℕ}
-    (h : σ (.n 1595) = ptr (vtRunAt cert 1576 fp) ∧ σ (.n 2355) = ptr (vtRunAt cert 2330 fp) ∧
-      σ (.n 6288) = ptr (vtRunAt cert 6261 fp)) :
+    (h : σ (.n 1647) = ptr (vtRunAt cert 1625 fp) ∧ σ (.n 2422) = ptr (vtRunAt cert 2394 fp) ∧
+      σ (.n 7758) = ptr (vtRunAt cert 7727 fp)) :
     ∀ q ∈ vtPre.filterMap Main.Stmt.addrS, σ q.1 = ofK (addressOfIndex (fp + cert fn_idx% «verify_tables» q.2)) := by
   rw [vt_addrs]
   simp only [List.mem_cons, List.not_mem_nil, or_false]
@@ -179,10 +171,10 @@ theorem vt_addrs_of {σ : Val} {fp : ℕ}
 /-! ## The callees -/
 
 /-- `verify_tables`' statements before its first tail round. -/
-noncomputable def vtPreA : List Stmt := vtPre.take 1638
+noncomputable def vtPreA : List Stmt := vtPre.take 1700
 
 /-- Its statements from the first tail round on. -/
-noncomputable def vtPreB : List Stmt := vtPre.drop 1638
+noncomputable def vtPreB : List Stmt := vtPre.drop 1700
 
 theorem vt_calls_split (σ : Val) : flatCalls vtPre σ = flatCalls vtPreA σ ++ flatCalls vtPreB σ := by
   simp only [flatCalls, vtPreA, vtPreB, ← List.map_append, ← List.filterMap_append, List.take_append_drop]
@@ -203,8 +195,8 @@ noncomputable def pureKidD (σ : Val) (L : Main.Layout) (c : Call) : KidDem :=
     fun _ rets Lout Ldem ↦ (rets = c.rets.map σ ∧ Lout = []) ∧ Ldem = []⟩
 
 /-- **The data `verify_tables`' callees take**, framed at `fp` where it varies: the prefix's valuation `σS` and
-words `LinP`; the tail rounds' first state `S1`, claim `cl1`, cursor `cur1`, words `ws` (`c0`, `c2` per round) and
-the `tabs` pointer; the loop's first state `S0`, claim `cl0`, words `xs` at `bcur`, round count `n`, records `rb`,
+words `LinP`; the tail rounds' first state `S1`, claim `cl1`, cursor `cur1` and words `ws` (`c0`, `c2` per
+round); the loop's first state `S0`, claim `cl0`, words `xs` at `bcur`, round count `n`, records `rb`,
 `rk` table `bk` and products `bp`; `eq_prefix_chain_rev`'s output `peq`, the `chi` pointer, `zeta1` at `z1` and its
 words `LE`. -/
 structure VtKidsIn where
@@ -214,7 +206,6 @@ structure VtKidsIn where
   cl1 : E
   cur1 : ℕ
   ws : List E
-  tabs : E
   S0 : KeccakState
   cl0 : E
   xs : List E
@@ -251,25 +242,25 @@ noncomputable def tailSq (k : ℕ) : E × Fs :=
 /-- The run round `k` absorbs from: the bytecode share's at `fp` first, then the one the round before returns,
 the previous frame pointer the last of `pre`. -/
 def tailFs (cert : FnId → V → ℕ) (fp : ℕ) : ℕ → List ℕ → ℕ
-  | 0, _ => vtRunAt cert 1576 fp
-  | _ + 1, pre => pre.getLastD 0 + cert fn_idx% «opening_tail_round» (.n 20)
+  | 0, _ => vtRunAt cert 1625 fp
+  | _ + 1, pre => pre.getLastD 0 + cert fn_idx% «plain_round» (.n 31)
 
 /-- **Tail round `k`.** -/
 noncomputable def otrK (cert : FnId → V → ℕ) (fp k : ℕ) : KidDem :=
-  ⟨fn_idx% «opening_tail_round», true,
-    fun pre ↦ [ptr (tailFs cert fp k pre), ptr (D.cur1 + 2 * k), (D.tailSC k).2, D.tabs],
+  ⟨fn_idx% «plain_round», true,
+    fun pre ↦ [ptr (tailFs cert fp k pre), ptr (D.cur1 + 2 * k), (D.tailSC k).2],
     fun ps ↦ [(tailFs cert fp k ps.dropLast, cellsList (D.tailSC k).1), (D.cur1 + 2 * k, [D.c0 k, D.c2 k])],
-    fun ps rets L Ld ↦ OtrOutAt cert (D.tailSq k) (ptr (D.cur1 + 2 * k)) (D.tailSC k).2 (D.c0 k) (D.c2 k)
+    fun ps rets L Ld ↦ PlainRoundOutAt cert (D.tailSq k) (ptr (D.cur1 + 2 * k)) (D.tailSC k).2 (D.c0 k) (D.c2 k)
       (ps.getLastD 0) rets L ∧ Ld = []⟩
 
-/-- **The rounds loop**, entered iff `0 < n`, its first record's state the run of `.n 2355`. -/
+/-- **The rounds loop**, entered iff `0 < n`, its first record's state the run of `.n 2422`. -/
 noncomputable def loopK (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) : KidDem :=
   ⟨fn_idx% «verify_tables_loop0», decide (0 < D.n),
-    fun _ ↦ [1, gen ^ D.n, ptr (D.rb fp), D.tabs, ptr (D.bk fp), ptr (D.bp fp)],
-    fun ps ↦ l10Lin fs cert D.S0 D.cl0 D.xs D.n (D.rb fp) D.bcur (D.bk fp) (D.bp fp) 0 (vtRunAt cert 2330 fp)
+    fun _ ↦ [1, gen ^ D.n, ptr (D.rb fp), ptr (D.bk fp), ptr (D.bp fp)],
+    fun ps ↦ l10Lin fs cert D.S0 D.cl0 D.xs D.n (D.rb fp) D.bcur (D.bk fp) (D.bp fp) 0 (vtRunAt cert 2394 fp)
       (ps.getLastD 0),
     fun ps rets L Ld ↦ (rets = [] ∧
-      L = loopOut fs cert fn_idx% «verify_tables_loop0» 35 (fun k ↦ (zcRec D.S0 D.cl0 D.xs k).1) D.n 0
+      L = loopOut fs cert fn_idx% «verify_tables_loop0» 52 (fun k ↦ (zcRec D.S0 D.cl0 D.xs k).1) D.n 0
         (ps.getLastD 0)) ∧ Ld = []⟩
 
 /-- **`eq_prefix_chain_rev`.** -/

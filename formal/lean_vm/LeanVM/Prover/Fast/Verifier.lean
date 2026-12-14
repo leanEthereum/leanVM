@@ -66,9 +66,8 @@ def verifyKeccakLayer.fast (logSteps step : ℕ) (claim : KeccakClaim) :
       if constant.toNat.testBit z then some (claim.weights.getD z 0) else none))
   VerifierProgram.require (projected + iota * sumE claim.mu = claim.value)
   -- 2] At a random point a pack is one field element, and the polynomial's value a sumcheck
-  -- claim. The polynomial has degree `productBits - 1`.
-  VerifierProgram.grindProofOfWork (grindingBits (productBits - 1))
-  let s ← VerifierProgram.sampleChallenge
+  -- claim.
+  let s := keccakLayerPoint (← VerifierProgram.sampleChallenge)
   let mu := keccakInstanceWeights s
   let kappa := sumE mu
   -- 3] The pack and the segment: an equality-mode round per coordinate of the claim's point.
@@ -83,8 +82,7 @@ def verifyKeccakLayer.fast (logSteps step : ℕ) (claim : KeccakClaim) :
   VerifierProgram.require
     (dot (eq.take keccakBits) claim.weights * (kappa * t0 + (kappa + t1) * t2) = value)
   -- 5] `t[k] = Σ_j eq[j] T[j + k]`: one claim on the state before chi, then on the round's
-  -- input through the linear map. The next claim is quadratic in `beta`.
-  VerifierProgram.grindProofOfWork (grindingBits 2)
+  -- input through the linear map.
   let beta ← VerifierProgram.sampleChallenge
   let eqA := eq.toArray
   let weights := (List.range keccakBits).map fun j ↦

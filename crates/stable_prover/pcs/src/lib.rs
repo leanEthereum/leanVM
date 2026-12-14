@@ -1,7 +1,7 @@
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 //! The stable prover's polynomial commitment (Annex B): the additive NTT, Merkle trees, ring switching and the
 //! stacked WHIR opening. A stack of `K = GF(2^64)` words, each packing 64 witness bits, is committed and opened over
-//! `E = GF(2^128)`.
+//! `E = GF(2^192)`.
 
 mod merkle;
 pub mod ntt;
@@ -10,7 +10,6 @@ mod stack_open;
 mod whir;
 mod whir_induce;
 mod whir_lanes;
-mod xmul;
 
 // Merkle leaves and the ring switch read words as their bytes, which are the little-endian ones the verifier hashes.
 const _: () = assert!(cfg!(target_endian = "little"));

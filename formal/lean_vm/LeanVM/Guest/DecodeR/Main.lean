@@ -57,7 +57,7 @@ def xChainR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (a i 
   if byteDigit a (i % 4) = 3 then
     windowDigR ((4 + i) % 8) (xGridR T d L fo ((8 + 18 * i) / 16))
       (xGridR T d L fo ((8 + 18 * i) / 16 + 1))
-  else windowDigR 0 (xwR T d L fo (xCvIdx i a 0)) (xwR T d L fo (xCvIdx i a 1))
+  else windowDigR 0 (xwR T d L fo (xStartIdx (2 * i))) (xwR T d L fo (xStartIdx (2 * i + 1)))
 
 /-- Chains `i, i + 1, …`, `n` of them, each at its group's arm (`arms`). -/
 def xChainsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (arms : Array ℕ) :
@@ -97,7 +97,7 @@ def xmssCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
   (addThird (siteWordsR d L fo T.xmssFrame 8 0) (xwR T d L fo xC15Idx),
     ⟨⟨(wins.getD 0 0 + 2 ^ 8 * wins.getD 1 0 + 2 ^ 16 * wins.getD 2 0 + 2 ^ 24 * wins.getD 3 0) %
         LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩,
-      HashSig.ofLittleEndianBytes 18 ((xwR T d L fo 112).toBytes ++
+      HashSig.ofLittleEndianBytes 18 (Value.Keccak.cellBytes (xwR T d L fo 112) ++
         [(logGTR d (xwR T d L fo 113) 256).toUInt8, (logGTR d (xwR T d L fo 114) 256).toUInt8]),
       fun i ↦ chains.getD i.val 0,
       fun z ↦ sibs.getD z.val 0⟩)
@@ -131,12 +131,12 @@ theorem xmssCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args : 
   have hwin : ∀ w < 4, ((logGTList d 256 (siteWordsR d L fo cellTabs.xmssFrame 4 8)).toArray).getD
       w 0 = xWinA xmssTabs σ w := fun w hw' ↦ by
     rw [hrun, logGTList_eq, List.map_map, getD_toArray_map_range _ _ hw', Function.comp_apply,
-      hlg _ (by unfold xWordsSize xCvIdx; omega)]
+      hlg _ (by unfold xWordsSize xC15Idx xStartIdx; omega)]
     rfl
   have harm : ∀ g < 18, ((logGTList d 256 (siteWordsR d L fo cellTabs.xmssFrame 18 12)).toArray).getD
       g 0 = xArmA xmssTabs σ g := fun g hg' ↦ by
     rw [hrun, logGTList_eq, List.map_map, getD_toArray_map_range _ _ hg', Function.comp_apply,
-      hlg _ (by unfold xWordsSize xCvIdx; omega)]
+      hlg _ (by unfold xWordsSize xC15Idx xStartIdx; omega)]
     rfl
   unfold xmssCheckR
   dsimp only
@@ -148,7 +148,7 @@ theorem xmssCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args : 
     have hj := List.mem_range.1 hj
     split
     · exact congrArg₂ (· + ·) (hw 2 (by decide)) (hw xC15Idx (by decide))
-    · exact hw j (by unfold xWordsSize xCvIdx; omega)
+    · exact hw j (by unfold xWordsSize xC15Idx xStartIdx; omega)
   · unfold xmssSigOfA
     refine xSigFields_congr ?_ ?_ (funext fun i ↦ ?_) (funext fun z ↦ ?_)
     · simp only [xIdxA, hwin 0 (by omega), hwin 1 (by omega), hwin 2 (by omega),
@@ -169,13 +169,13 @@ theorem xmssCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args : 
           | some j => exact hw j (xNameIdx_spec hj).1
         rw [← windowDigR_eq _ (Nat.mod_lt _ (by decide)), xGridR_eq, xGridR_eq, hxn]
         rfl
-      · rw [← windowDigR_eq 0 (by decide), hw _ (by unfold xWordsSize xCvIdx; omega),
-          hw _ (by unfold xWordsSize xCvIdx; omega)]
+      · rw [← windowDigR_eq 0 (by decide), hw _ (by unfold xWordsSize xC15Idx xStartIdx; omega),
+          hw _ (by unfold xWordsSize xC15Idx xStartIdx; omega)]
         rfl
     · have hz : z.val < 32 := z.isLt
       rw [xSibsR_eq, ← List.range_eq_range', getD_toArray_map_range _ _ hz,
-        ← windowDigR_eq 0 (by decide), hw _ (by unfold xWordsSize xCvIdx; omega),
-        hw _ (by unfold xWordsSize xCvIdx; omega)]
+        ← windowDigR_eq 0 (by decide), hw _ (by unfold xWordsSize xC15Idx xStartIdx; omega),
+        hw _ (by unfold xWordsSize xC15Idx xStartIdx; omega)]
       rfl
 
 end
@@ -385,11 +385,6 @@ theorem countIn_regionR (h : ∀ s < len, ms.getD (lo + s) 0 = markOf rd σ (lo 
   rw [regionR_eq h, countIn_coverTable]
   rfl
 
-theorem slotIn_regionR (h : ∀ s < len, ms.getD (lo + s) 0 = markOf rd σ (lo + s)) (e : ℕ) :
-    slotIn (regionR ms lo len).1 (regionR ms lo len).2 e = slotOf rd σ lo len e := by
-  rw [regionR_eq h, slotIn_coverTable]
-  rfl
-
 end Region
 
 /-- **Child `c`'s statement** (`kidStmt`), off the regions' tables `tx`, `ts`. -/
@@ -498,20 +493,20 @@ def daOptR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option 
 
 /-- The sumcheck's rounds, off the words from `bc_sumcheck_msgs` on (`aggRounds`). -/
 def aggRoundsR (ws : Array E) : List (E × E) :=
-  (List.range 23).map fun k ↦ (ws.getD (1 + 2 * k) 0, ws.getD (2 + 2 * k) 0)
+  (List.range 23).map fun k ↦ (ws.getD (2 * k) 0, ws.getD (2 * k + 1) 0)
 
 /-- **The batching's hints, off `aggregate_claims`' frame `fo`** (`aggHints`). -/
 def aggHintsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : BatchingHints :=
-  let ws := (wordsFromR d L ((fwR d L fo (siteAt T.aggWords 0)).limb 0) 47).toArray
-  ⟨ws.getD 0 0, aggRoundsR ws, fwR d L fo (siteAt T.aggWords 1)⟩
+  let ws := (wordsFromR d L ((fwR d L fo (siteAt T.aggWords 0)).limb 0) 46).toArray
+  ⟨aggRoundsR ws, fwR d L fo (siteAt T.aggWords 1)⟩
 
 theorem aggHintsR_eq (d : Dict) (L : MemoryImage κ) (args : List E) :
     aggHintsR cellTabs d L (frR d (fn_idx% aggregate_claims) args []) =
       aggHints (rdR d L) (framesR d L (fn_idx% aggregate_claims) args []) := by
   obtain ⟨h0, h1⟩ := aggWords_at
-  have hw : ∀ k < 47, ((wordsFromR d L
+  have hw : ∀ k < 46, ((wordsFromR d L
       ((fwR d L (frR d (fn_idx% aggregate_claims) args []) (siteAt cellTabs.aggWords 0)).limb 0)
-        47).toArray).getD k 0 =
+        46).toArray).getD k 0 =
       Digest.memAt (rdR d L) (framesR d L (fn_idx% aggregate_claims) args []
         (.n (val% «aggregate_claims» "bc_msgs"))) k := fun k hk ↦ by
     rw [wordsFromR_eq, wordsFrom_eq, getD_toArray_map_range _ _ hk, h0,
@@ -519,8 +514,8 @@ theorem aggHintsR_eq (d : Dict) (L : MemoryImage κ) (args : List E) :
     rfl
   unfold aggHintsR aggHints aggRounds aggRoundsR
   dsimp only
-  rw [hw 0 (by omega), h1, ← framesR_canon d L canon_aggregate_claims, BatchingHints.mk.injEq]
-  refine ⟨rfl, List.map_congr_left fun k hk ↦ ?_, rfl⟩
+  rw [h1, ← framesR_canon d L canon_aggregate_claims, BatchingHints.mk.injEq]
+  refine ⟨List.map_congr_left fun k hk ↦ ?_, rfl⟩
   have := List.mem_range.1 hk
   rw [hw _ (by omega), hw _ (by omega)]
 

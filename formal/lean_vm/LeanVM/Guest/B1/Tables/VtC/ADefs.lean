@@ -141,7 +141,7 @@ end LeanVM.Guest.B1.Tables
 
 `VtBases`: the state run `fs0` points at and the caller's buffers' addresses (the cursor, `zeta`, `dims_g`,
 `table_rows`, `g_squares` (the exponent table), `fp_w`, `claim_pool`, `chi`, `idxc_tab`,
-`gkr_leaves`, `bc_point`, `stream`; `tabs` is `g_squares`' window section). `VtHonest.args`: the 18
+`gkr_leaves`, `bc_point`, `stream`). `VtHonest.args`: the 17
 arguments. `VtHonest.linL`: the caller's buffers' honest words. `vtAllocVars`: the 129 allocations' values,
 in order (`vt_allocs`, by the kernel); `VtHonest.sizes`, `VtHonest.ownW tr`: their sizes and honest words, the
 round records naming the sponge states by `tr`.
@@ -249,7 +249,7 @@ theorem vt_allocs : (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun 
     vtAllocVars.map V.n := by decide +kernel
 
 /-- The cursor the table sumcheck's rounds start at: past the bytecode's value. -/
-noncomputable def vtCurZ (B : VtBases) : E := ofK (addressOfIndex (B.cur + 14))
+noncomputable def vtCurZ (B : VtBases) : E := ofK (addressOfIndex (B.cur + 15))
 
 namespace VtHonest
 
@@ -273,7 +273,7 @@ noncomputable def args : List E :=
     ofK (addressOfIndex B.zeta), gen ^ H.μ, ofK (addressOfIndex B.dims), ofK (addressOfIndex B.rows),
     ofK (addressOfIndex B.sq), ofK (addressOfIndex B.fpw), H.beta, ofK (addressOfIndex B.pool),
     ofK (addressOfIndex B.chi), ofK (addressOfIndex B.idxc), ofK (addressOfIndex B.leaves),
-    ofK (addressOfIndex B.sq) * gen ^ winTabAt, ofK (addressOfIndex B.bcp), ofK (addressOfIndex B.stream)]
+    ofK (addressOfIndex B.bcp), ofK (addressOfIndex B.stream)]
 
 /-- `dims_g`'s words. -/
 noncomputable def dimsW : List E := gen ^ H.lm :: (vtTauList H.τ).map (gen ^ ·)
@@ -283,13 +283,13 @@ noncomputable def curW : List E := H.words
 
 /-- The public input's claims' values. -/
 noncomputable def pcW : List E :=
-  ([0, 1] : List (Fin 2)).map fun limb ↦
+  ([0, 1, 2] : List (Fin 3)).map fun limb ↦
     multilinearEval [ofK ((digestHalves H.pi).1.limb limb),
       ofK ((digestHalves H.pi).2.limb limb)] [H.rm]
 
 /-- `claim_pool`'s words: the bus's `N_BUS_CLAIMS`, `N_COL_EVALS` slots `verify_tables` leaves
-unwritten, the public input's two. -/
-noncomputable def poolW : List E := H.xs4 ++ List.replicate nColEvals 0 ++ H.pcW
+unwritten, the public input's three. -/
+noncomputable def poolW : List E := H.xs5 ++ List.replicate nColEvals 0 ++ H.pcW
 
 /-- `chi`'s words: the challenges, last first. -/
 noncomputable def chiW : List E := zcChis H.Sz H.target H.xsR H.n
@@ -303,8 +303,6 @@ noncomputable def linL : TLay :=
 /-- **The caller's buffers**, the state run `fs0` points at holding any `S₀` (`verify_tables` reads
 only its capacity cells). -/
 noncomputable def linLAt (S₀ : KeccakState) : TLay := (B.fsE, cellsList S₀) :: (H.linL B).tail
-
-theorem linLAt_self : H.linLAt B H.S = H.linL B := rfl
 
 /-- The shared tables' sizes, table by table: `8(n + 1)` and `4(n + 1)` words for a run of `n`. -/
 def shSizes : List ℕ := (List.range 6).flatMap fun t ↦ [8 * (H.μ - H.τ t + 1), 4 * (H.μ - H.τ t + 1)]
@@ -334,9 +332,9 @@ noncomputable def ownW (tr : ℕ → E) : List (List E) :=
       ((List.range (H.n + 1)).map (prefixProd 1 H.chiW ((H.point.map (1 + ·)).take H.n))).take 35 ++
         List.replicate (35 - (H.n + 1)) 0]
 
-/-- Where the tables' column evaluations start in the stream: after the framework's four words,
+/-- Where the tables' column evaluations start in the stream: after the framework's five words,
 the bytecode share's ten and the table sumcheck's rounds. -/
-def cewAt : ℕ := 14 + 3 * H.n
+def cewAt : ℕ := 15 + 3 * H.n
 
 /-- **What `verify_tables` returns**: a pointer to a run of the state after the public input's
 challenge, the cursor past its words, `g^n`, the bytecode's value, the public input's challenge and
@@ -346,6 +344,23 @@ noncomputable def vtOut (rets : List E) (L : TLay) : Prop :=
     H.bv, H.rm, ofK (addressOfIndex B.cur) * gen ^ H.cewAt] ∧ L = [(q, cellsList H.S')]
 
 end VtHonest
+
+/-- An honest tables run's `n` is at most its point's length. -/
+theorem vtAB_n_le {H : VtHonest} (hs : VtShape H) : H.n ≤ H.point.length := by
+  unfold VtHonest.n
+  have hh : (tableHeightsOf H.rows).length = 6 := by
+    unfold tableHeightsOf; simp [hs.hr, tableLogFloors]
+  have : ∀ x ∈ tableHeightsOf H.rows, x ≤ H.point.length := by
+    intro x hx
+    obtain ⟨t, ht, rfl⟩ := List.getElem_of_mem hx
+    have := hs.hτμ t (by omega)
+    simpa [vtHt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem ht] using this
+  generalize tableHeightsOf H.rows = l at this
+  induction l using List.reverseRecOn with
+  | nil => simp
+  | append_singleton l a ih =>
+    rw [List.foldl_append, List.foldl_cons, List.foldl_nil]
+    exact max_le (ih fun x hx ↦ this x (List.mem_append_left _ hx)) (this a (by simp))
 
 end
 end LeanVM.Guest.B1.Tables

@@ -212,15 +212,13 @@ theorem noCommit_readOod (μ : ℕ) : NoCommit (readOod μ) := by
   unfold readOod
   nc
 
-theorem noCommit_busChallenges (d : ℕ) : NoCommit (busChallenges d) := by
+theorem noCommit_busChallenges : NoCommit busChallenges := by
   unfold busChallenges
   nc
 
-theorem noCommit_gkrStep (step : ℕ) (last : Bool) (s : GkrState) :
-    NoCommit (gkrStep step last s) := by
+theorem noCommit_gkrStep (step : ℕ) (s : GkrState) : NoCommit (gkrStep step s) := by
   unfold gkrStep
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine NoCommit.bind (noCommit_grind _) fun _ ↦ ?_
   refine NoCommit.bind noCommit_sampleE fun _ ↦ ?_
   refine NoCommit.bind (noCommit_sumcheck _ _ _) fun _ ↦ ?_
   nc
@@ -230,14 +228,14 @@ theorem noCommit_gkrLayers : ∀ (n : ℕ) (s : GkrState), NoCommit (gkrLayers n
   | 1, s => by
     unfold gkrLayers
     simp only [VerifierProgram.bind_eq]
-    exact NoCommit.bind (noCommit_gkrStep _ _ _) fun _ ↦ noCommit_gkrLayers 0 _
+    exact NoCommit.bind (noCommit_gkrStep _ _) fun _ ↦ noCommit_gkrLayers 0 _
   | n + 2, s => by
     unfold gkrLayers
     split
     · simp only [VerifierProgram.bind_eq]
-      exact NoCommit.bind (noCommit_gkrStep _ _ _) fun _ ↦ noCommit_gkrLayers (n + 1) _
+      exact NoCommit.bind (noCommit_gkrStep _ _) fun _ ↦ noCommit_gkrLayers (n + 1) _
     · simp only [VerifierProgram.bind_eq]
-      exact NoCommit.bind (noCommit_gkrStep _ _ _) fun _ ↦ noCommit_gkrLayers n _
+      exact NoCommit.bind (noCommit_gkrStep _ _) fun _ ↦ noCommit_gkrLayers n _
 
 theorem noCommit_gkrPhase (depth : ℕ) : NoCommit (Tables.gkrPhase depth) := by
   unfold Tables.gkrPhase verifyGkrGrandProducts
@@ -260,7 +258,6 @@ theorem noCommit_tablePhase (layout : Layout) (bus : BusResult) :
     NoCommit (tablePhaseClaims layout bus) := by
   unfold tablePhaseClaims tableSumcheckClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc]
-  refine NoCommit.bind (noCommit_grind _) fun _ ↦ ?_
   refine NoCommit.bind noCommit_sampleE fun _ ↦ ?_
   refine NoCommit.bind (noCommit_sumcheck _ _ _) fun _ ↦ ?_
   refine NoCommit.bind (noCommit_tableTerms _ _ _ _ _ _ _) fun _ ↦ ?_
@@ -299,8 +296,7 @@ theorem noCommit_tablesSeg (L : Layout) (pi : Digest256) (weights : List E) (bet
 
 theorem noCommit_verifyBusBalance (layout : Layout) : NoCommit (verifyBusBalance layout) := by
   rw [verifyBusBalance_split]
-  exact NoCommit.bind (noCommit_require _) fun _ ↦ NoCommit.bind (noCommit_grind _) fun _ ↦
-    NoCommit.bind (noCommit_sampleN _) fun _ ↦ NoCommit.bind noCommit_sampleE fun _ ↦
+  exact NoCommit.bind (noCommit_sampleN _) fun _ ↦ NoCommit.bind noCommit_sampleE fun _ ↦
     NoCommit.bind (noCommit_gkrPhase _) fun _ ↦ noCommit_busRest _ _ _ _ _
 
 theorem noCommit_keccakPackRounds : ∀ (rs : List E) (value : E),
@@ -320,13 +316,11 @@ theorem noCommit_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   refine NoCommit.bind (noCommit_readN _) fun _ ↦ ?_
   refine NoCommit.bind (noCommit_require _) fun _ ↦ ?_
-  refine NoCommit.bind (noCommit_grind _) fun _ ↦ ?_
   refine NoCommit.bind noCommit_sampleE fun _ ↦ ?_
   refine NoCommit.bind (noCommit_keccakPackRounds _ _) fun _ ↦ ?_
   refine NoCommit.bind (noCommit_sumcheck _ _ _) fun _ ↦ ?_
   refine NoCommit.bind (noCommit_readN _) fun _ ↦ ?_
   refine NoCommit.bind (noCommit_require _) fun _ ↦ ?_
-  refine NoCommit.bind (noCommit_grind _) fun _ ↦ ?_
   refine NoCommit.bind noCommit_sampleE fun _ ↦ ?_
   exact noCommit_ret _
 
@@ -345,11 +339,9 @@ theorem noCommit_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : 
   unfold verifyKeccak
   generalize List.range keccakDepth = steps
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine NoCommit.bind (noCommit_grind _) fun _ ↦ ?_
   refine NoCommit.bind (noCommit_sampleN _) fun _ ↦ ?_
   refine NoCommit.bind noCommit_readE fun _ ↦ ?_
   refine NoCommit.bind (noCommit_keccakLayers logSteps steps _) fun _ ↦ ?_
-  refine NoCommit.bind (noCommit_grind _) fun _ ↦ ?_
   refine NoCommit.bind noCommit_sampleE fun _ ↦ ?_
   refine NoCommit.bind (noCommit_sumcheck _ _ _) fun _ ↦ ?_
   refine NoCommit.bind (noCommit_readN _) fun _ ↦ ?_
@@ -373,7 +365,6 @@ theorem noCommit_keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim)
 theorem noCommit_ringSwitch (point s : List E) : NoCommit (ringSwitch point s) := by
   unfold ringSwitch
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine NoCommit.bind (noCommit_grind _) fun _ ↦ ?_
   refine NoCommit.bind (noCommit_sampleN _) fun _ ↦ ?_
   exact noCommit_ret _
 
@@ -408,8 +399,7 @@ def flatPre (bytecode : List K) (pi : Digest256) :
   (readAnnouncedSizes bytecode).bind fun ls ↦
   (commitStack ls.1.stackLog ls.2 ls.1.stackLanes).bind fun _ ↦
   (readOod ls.1.stackLog).bind fun ood ↦
-  (VerifierProgram.require (busDepth ls.1 < 64)).bind fun _ ↦
-  (busChallenges (busDepth ls.1)).bind fun wb ↦
+  busChallenges.bind fun wb ↦
   (Tables.gkrPhase (busDepth ls.1)).bind fun r ↦
   (Tables.tablesSeg noCheck ls.1 pi wb.1 wb.2 r.2.1 r.2.2).bind fun bc ↦
   (keccakPhaseClaims ls.1 bc.2).bind fun kc ↦

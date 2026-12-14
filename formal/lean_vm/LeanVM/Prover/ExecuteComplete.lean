@@ -54,7 +54,7 @@ end LeanVM.Prover.Exec
 /-!
 # The executor is complete
 
-`execute_complete`: given a valid execution of `n ≤ maxSteps` steps on `2^κ ≤ 2^28` words, operands
+`execute_complete_inv`: given a valid execution of `n ≤ maxSteps` steps on `2^κ ≤ 2^28` words, operands
 that are powers below `2^28`, and an invariant `Inv` of the executor's states that holds initially
 and satisfies `InvRule` (along each step, every hint's needs `HintOk` and the instruction's
 modedness `OpModed` hold, and `Inv` holds after it), the executor returns an execution of `n` steps
@@ -349,19 +349,6 @@ theorem execute_complete_inv {prog : LeanIsaProgram} {input : PublicInput} {adv 
       opcodeCountInRun prog img op n Registers.initial
     rw [hsf, show (Registers.initial : Registers K) = ⟨g ^ 0, g ^ 0⟩ by rw [pow_zero]; rfl]
     exact opcodeCountInRun_congr op n _ (hsame _ hF)
-
-/-- **The executor is complete** against a valid execution, given an invariant satisfying the
-invariant rule. -/
-theorem execute_complete {prog : LeanIsaProgram} {input : PublicInput} {adv : Advice} {κ n : ℕ}
-    {img : MemoryImage κ} {Inv : St → Prop} (hκ : κ ≤ 28) (hn : n ≤ maxSteps)
-    (hval : ValidExecution prog input ⟨κ, img, n⟩) (hdec : ∀ i, Decodable (prog.instructions i))
-    (hmain : adv.mainFrame < maxCells)
-    (hinit : ∀ C m, Ctx.of prog adv = .ok C → initMem adv input = .ok m → Inv (initSt C adv m))
-    (hrule : ∀ C, Ctx.of prog adv = .ok C → InvRule prog img n C (refMem img) Inv) :
-    ∃ t, execute prog input adv = .ok t ∧ t.stepCount = n ∧
-      ∀ i, t.memory i = 0 ∨ t.memory i = refMem img i.val :=
-  let ⟨t, he, hn, hm, _⟩ := execute_complete_inv hκ hn hval hdec hmain hinit hrule
-  ⟨t, he, hn, hm⟩
 
 end
 

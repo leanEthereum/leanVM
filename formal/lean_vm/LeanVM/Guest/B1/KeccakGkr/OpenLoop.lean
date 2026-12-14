@@ -12,8 +12,8 @@ import LeanVM.Guest.KernelLit
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
-import LeanVM.Guest.B1.KeccakGkr.Lib
-public import LeanVM.Guest.B1.KeccakGkr.PackLoop
+public import LeanVM.Guest.B1.KeccakGkr.Lib
+public import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.KeccakGkr.VkSpec
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Run
@@ -22,11 +22,12 @@ import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Tables.Perms
 
 /-!
 # The opening's loop
 
-`verify_keccak_loop0(xt, pack_g, rounds, tabs, z_pack, last_point, point)`: at `xt = g^j` the
+`verify_keccak_loop0(xt, pack_g, rounds, z_pack, last_point, point)`: at `xt = g^j` the
 record `rounds·g^(5j)` holds a pointer to the carried state, the cursor, the claim, `eq_pack` and
 `eq_inst` (`OPEN_SLOTS = 5` words); the round reads `c₀`, `c₂` at the cursor, permutes them with
 the five words loaded through the pointer, stores the challenge `c` at `z_pack·g^j`, and writes
@@ -46,31 +47,35 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 variable {rd : Reader}
 
+/-- The loop's rate: the two coefficients' cells (`fsNextT`'s at `12` and `21`), then the
+padding run's zeros. -/
+def openRate : List V := rateIns 2 [.n 18, .n 20, .n 27, .n 29] 36
+
 /-- The loop's body. -/
 def openLoopT : List Stmt :=
-  [.atom (.mul (.n 7) (.n 0) (.n 0)), .atom (.mul (.n 8) (.n 7) (.n 7)),
-    .atom (.mul (.n 9) (.n 8) (.n 0)), .atom (.mul (.n 10) (.n 2) (.n 9)),
-    .atom (.load (.n 11) (.n 10) 0), .atom (.load (.n 12) (.n 10) 1)] ⧺
-  fsNextT (.n 12) 0 13 ⧺ fsNextT (.n 12) 1 16 ⧺ stLoadT (.n 11) 19 ⧺ padRunT 24 ⧺
-  [permA (rate2 12 25 ++ vRun 19 5) (vRun 29 13) 25,
-    .atom (.mul (.n 42) (.n 4) (.n 0)), .atom (.load (.n 29) (.n 42) 0),
-    .atom (.const (.n 43) (word 1 0)), .atom (.add (.n 44) (.n 43) (.n 29)),
-    addrT 45 (vRun 29 13), .atom (.load (.n 45) (.n 10) 5), .atom (.const (.n 46) (word 4 0)),
-    .atom (.mul (.n 47) (.n 12) (.n 46)), .atom (.load (.n 47) (.n 10) 6),
-    .atom (.load (.n 48) (.n 10) 2), .atom (.mul (.n 49) (.n 44) (.n 16)),
-    .atom (.add (.n 50) (.n 48) (.n 49)), .atom (.mul (.n 51) (.n 29) (.n 50)),
-    .atom (.add (.n 52) (.n 13) (.n 51)), .atom (.load (.n 52) (.n 10) 7),
-    .atom (.load (.n 53) (.n 10) 3), .atom (.mul (.n 54) (.n 5) (.n 0)),
-    .atom (.load (.n 55) (.n 54) 0), .atom (.add (.n 56) (.n 44) (.n 55)),
-    .atom (.mul (.n 57) (.n 53) (.n 56)), .atom (.load (.n 57) (.n 10) 8),
-    .atom (.load (.n 58) (.n 10) 4), .atom (.mul (.n 59) (.n 6) (.n 0)),
-    .atom (.load (.n 60) (.n 59) 0), .atom (.add (.n 61) (.n 44) (.n 60)),
-    .atom (.mul (.n 62) (.n 58) (.n 61)), .atom (.load (.n 62) (.n 10) 9),
-    .atom (.const (.n 63) (word 2 0)), .atom (.mul (.n 64) (.n 0) (.n 63)),
-    .atom (.add (.n 65) (.n 64) (.n 1)), .atom (.const (.n 66) (word 2 0)),
-    .atom (.mul (.n 67) (.n 0) (.n 66)),
-    .callIf (.n 65) fn_idx% «verify_keccak_loop0»
-      [.n 67, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6],
+  [.atom (.mul (.n 6) (.n 0) (.n 0)), .atom (.mul (.n 7) (.n 6) (.n 6)),
+    .atom (.mul (.n 8) (.n 7) (.n 0)), .atom (.mul (.n 9) (.n 2) (.n 8)),
+    .atom (.load (.n 10) (.n 9) 0), .atom (.load (.n 11) (.n 9) 1)] ⧺
+  fsNextT (.n 11) 0 12 ⧺ fsNextT (.n 11) 1 21 ⧺ stLoadT (.n 10) 30 ⧺ padRunT 35 ⧺
+  [permA (openRate ++ vRun 30 5) (vRun 40 13) 36] ⧺ challengeT (.n 40) (.n 41) 53 ⧺
+  [.atom (.mul (.n 56) (.n 3) (.n 0)), .atom (.load (.n 55) (.n 56) 0),
+    .atom (.const (.n 57) (word 1 0)), .atom (.add (.n 58) (.n 57) (.n 55)),
+    addrT 59 (vRun 40 13), .atom (.load (.n 59) (.n 9) 5), .atom (.const (.n 60) (word 4 0)),
+    .atom (.mul (.n 61) (.n 11) (.n 60)), .atom (.load (.n 61) (.n 9) 6),
+    .atom (.load (.n 62) (.n 9) 2), .atom (.mul (.n 63) (.n 58) (.n 21)),
+    .atom (.add (.n 64) (.n 62) (.n 63)), .atom (.mul (.n 65) (.n 55) (.n 64)),
+    .atom (.add (.n 66) (.n 12) (.n 65)), .atom (.load (.n 66) (.n 9) 7),
+    .atom (.load (.n 67) (.n 9) 3), .atom (.mul (.n 68) (.n 4) (.n 0)),
+    .atom (.load (.n 69) (.n 68) 0), .atom (.add (.n 70) (.n 58) (.n 69)),
+    .atom (.mul (.n 71) (.n 67) (.n 70)), .atom (.load (.n 71) (.n 9) 8),
+    .atom (.load (.n 72) (.n 9) 4), .atom (.mul (.n 73) (.n 5) (.n 0)),
+    .atom (.load (.n 74) (.n 73) 0), .atom (.add (.n 75) (.n 58) (.n 74)),
+    .atom (.mul (.n 76) (.n 72) (.n 75)), .atom (.load (.n 76) (.n 9) 9),
+    .atom (.const (.n 77) (word 2 0)), .atom (.mul (.n 78) (.n 0) (.n 77)),
+    .atom (.add (.n 79) (.n 78) (.n 1)), .atom (.const (.n 80) (word 2 0)),
+    .atom (.mul (.n 81) (.n 0) (.n 80)),
+    .callIf (.n 79) fn_idx% «verify_keccak_loop0»
+      [.n 81, .n 1, .n 2, .n 3, .n 4, .n 5],
     .ret []]
 
 open LeanVM.Guest.KernelLit in
@@ -122,60 +127,85 @@ theorem rec_shift {R : E} {j k : ℕ} {v : E} (h : LoadHolds rd (R * gen ^ (5 * 
 theorem word_g2' : word 4 0 = gen ^ 2 := by
   rw [show (4 : ℕ) = 2 ^ 2 from rfl]; exact word_two_pow (by decide)
 
+/-- **The round's squeeze**: on the two coefficients packed from `12` and `21`, the padding run
+at `35` and the capacity loaded through the record's pointer naming `S`, the permutation writes the
+run of the sponge with both waiting, and the challenge at `55` is its squeeze. -/
+theorem openRound_run {σ : Val} {S : KeccakState} (p12 : FsPackOk σ (.n 12) 13 dsObserve)
+    (p21 : FsPackOk σ (.n 21) 22 dsObserve) (hz : PadRunOk σ 35) (hc : CapV σ (vRun 30 5) S)
+    (hk : (Atom.keccak (openRate ++ vRun 30 5 ++ zeroSlots 36) (vRun 40 13) fsFlags).Holds rd σ)
+    (hch : ChallengeOk σ (.n 40) (.n 41) 53) :
+    σ (.n 55) = (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.1 ∧
+      RunOf σ (vRun 40 13)
+        (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.2.state ∧
+      (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.2.pend = [] := by
+  have hz36 : σ (.n 36) = 0 ∧ σ (.n (36 + 1)) = 0 := ⟨hz.2.1, hz.2.2.1⟩
+  have htop := permV_cells (ins := openRate ++ vRun 30 5) (by simp [openRate, rateIns]) hz36 hk
+  have c12 := fsNext_scalar p12 (htop (.n 18) (by simp [openRate, rateIns]))
+  have c21 := fsNext_scalar (b := 21) p21 (htop (.n 27) (by simp [openRate, rateIns]))
+  have habs : ((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve =
+      ⟨S, [(σ (.n 12), dsObserve), (σ (.n 21), dsObserve)]⟩ := by
+    simp [Fs.absorb, rateScalars]
+  have hr : openRate.map σ = rateOf [(σ (.n 12), dsObserve), (σ (.n 21), dsObserve)] :=
+    rateIns_words (ps := [(σ (.n 12), dsObserve), (σ (.n 21), dsObserve)])
+      (rate := [.n 18, .n 20, .n 27, .n 29]) (z := 36) (by simp) (by simp) hz (by omega)
+      (by simp only [List.length_cons, List.length_nil, List.take, List.map_cons, List.map_nil,
+        pendCells, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append, ← c12, ← c21])
+  have hrun := permV (s := ⟨S, [(σ (.n 12), dsObserve), (σ (.n 21), dsObserve)]⟩) hr hc hz36 hk
+  rw [habs]
+  exact ⟨Tables.runOf_challenge hrun hch, hrun, rfl⟩
+
 /-- **An iteration.** -/
-theorem openLoop_step (d : ℕ) (x N R tb zp lp pt : E)
-    (h : coreProgram.relN rd (d + 1) fn_idx% «verify_keccak_loop0» [x, N, R, tb, zp, lp, pt] []) :
+theorem openLoop_step (d : ℕ) (x N R zp lp pt : E)
+    (h : coreProgram.relN rd (d + 1) fn_idx% «verify_keccak_loop0» [x, N, R, zp, lp, pt] []) :
     OpenStep (rd := rd) R zp lp pt x ∧
       (x * gen + N ≠ 0 → coreProgram.relN rd d fn_idx% «verify_keccak_loop0»
-        [x * gen, N, R, tb, zp, lp, pt] []) := by
+        [x * gen, N, R, zp, lp, pt] []) := by
   obtain ⟨fn', hf', σ, hpar, hbody⟩ := h
   rw [find_openLoop] at hf'
   cases hf'
-  rw [show (fn% «verify_keccak_loop0»).params = (List.range 7).map V.n from rfl] at hpar
+  rw [show (fn% «verify_keccak_loop0»).params = (List.range 6).map V.n from rfl] at hpar
   simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil,
     List.cons_append, List.cons.injEq, and_true] at hpar
-  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hpar
+  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := hpar
   rw [openLoop_body, openLoopT, holdsList_append, holdsList_append, holdsList_append,
-    holdsList_append, holdsList_append] at hbody
+    holdsList_append, holdsList_append, holdsList_append, holdsList_append] at hbody
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at hbody
-  obtain ⟨e7, e8, e9, e10, l11, l12, hbody⟩ := hbody
-  obtain ⟨⟨l13, p13⟩, hbody⟩ := (holds_fsNextT _ _ _ _ _).1 hbody
-  obtain ⟨⟨l16, p16⟩, hbody⟩ := (holds_fsNextT _ _ _ _ _).1 hbody
+  obtain ⟨e6, e7, e8, e9, l10, l11, hbody⟩ := hbody
+  obtain ⟨⟨l12, p12⟩, hbody⟩ := (holds_fsNextT _ _ _ _ _).1 hbody
+  obtain ⟨⟨l21, p21⟩, hbody⟩ := (holds_fsNextT _ _ _ _ _).1 hbody
   obtain ⟨hst, hbody⟩ := (holds_stLoadT _ _ _ _).1 hbody
-  obtain ⟨⟨-, z25, z26, z27, z28⟩, hbody⟩ := (holds_padRunT _ _ _).1 hbody
-  simp only [permA, addrT, Stmt.Holds] at hbody
-  obtain ⟨hk, e42, l29, e43, e44, hA, l45, e46, e47, l47, l48, e49, e50, e51, e52, l52, l53, e54,
-    l55, e56, e57, l57, l58, e59, l60, e61, e62, l62, e63, e64, e65, e66, e67, -, hcall, -⟩ := hbody
-  have hR : σ (.n 10) = σ (.n 2) * σ (.n 0) ^ 5 := by
-    rw [e10, e9, e8, e7]; ring
-  rw [hR] at l11 l12 l45 l47 l48 l52 l53 l57 l58 l62
-  have h44 : σ (.n 44) = 1 + σ (.n 29) := by rw [e44, e43, word_one]
-  refine ⟨⟨_, _, _, _, _, _, _, _, _, l11, l12, l48, l53, l58, l13, l16,
-    by rw [← e54]; exact l55, by rw [← e59]; exact l60,
-    by rw [e47, e46, word_g2'] at l47; exact l47, fun S hS ↦ ?_⟩, fun hne ↦ ?_⟩
-  · obtain ⟨q1, q2, q3⟩ := sq2_run (b := 12) (by simpa using p13) (by simpa using p16)
-      (fun j hj ↦ by interval_cases j; exacts [z25, z26, z27, z28])
-      (capV_of_load hst hS) hk
-    change σ (.n 29) = (((⟨S, []⟩ : Fs).absorb _ dsObserve).absorb _ dsObserve).squeeze.1 at q1
-    change RunOf σ (vRun 29 13) (((⟨S, []⟩ : Fs).absorb _ dsObserve).absorb _ dsObserve).squeeze.2.state at q2
-    change (((⟨S, []⟩ : Fs).absorb _ dsObserve).absorb _ dsObserve).squeeze.2.pend = [] at q3
-    refine ⟨q3, by rw [← q1, ← e42]; exact l29, ⟨_, addrT_stateAt (by simp) hA q2, l45⟩,
+  obtain ⟨hpad, hbody⟩ := (holds_padRunT _ _ _).1 hbody
+  simp only [permA, Stmt.Holds] at hbody
+  obtain ⟨hk, hbody⟩ := hbody
+  obtain ⟨hch, hbody⟩ := (holds_challengeT _ _ _ _ _).1 hbody
+  simp only [addrT, Stmt.Holds, Atom.Holds] at hbody
+  obtain ⟨e56, l55, e57, e58, hA, l59, e60, e61, l61, l62, e63, e64, e65, e66, l66, l67, e68,
+    l69, e70, e71, l71, l72, e73, l74, e75, e76, l76, e77, e78, e79, e80, e81, -, hcall, -⟩ := hbody
+  have hR : σ (.n 9) = σ (.n 2) * σ (.n 0) ^ 5 := by
+    rw [e9, e8, e7, e6]; ring
+  rw [hR] at l10 l11 l59 l61 l62 l66 l67 l71 l72 l76
+  have h58 : σ (.n 58) = 1 + σ (.n 55) := by rw [e58, e57, word_one]
+  refine ⟨⟨_, _, _, _, _, _, _, _, _, l10, l11, l62, l67, l72, l12, l21,
+    by rw [← e68]; exact l69, by rw [← e73]; exact l74,
+    by rw [e61, e60, word_g2'] at l61; exact l61, fun S hS ↦ ?_⟩, fun hne ↦ ?_⟩
+  · obtain ⟨q1, q2, q3⟩ := openRound_run p12 p21 hpad (capV_of_load hst hS) hk hch
+    refine ⟨q3, by rw [← q1, ← e56]; exact l55, ⟨_, addrT_stateAt (by simp) hA q2, l59⟩,
       fun ch hch ↦ ⟨?_, ?_, ?_⟩⟩
-    · rw [e52, e51, e50, e49, h44, q1, ← hch] at l52; exact l52
-    · rw [e57, e56, h44, q1, ← hch] at l57; exact l57
-    · rw [e62, e61, h44, q1, ← hch] at l62; exact l62
-  · have h65 : σ (.n 65) = σ (.n 0) * gen + σ (.n 1) := by rw [e65, e64, e63, word_gen]
-    have h67 : σ (.n 67) = σ (.n 0) * gen := by rw [e67, e66, word_gen]
-    have := hcall (by rw [h65]; exact hne)
-    simpa [h67] using this
+    · rw [e66, e65, e64, e63, h58, q1, ← hch] at l66; exact l66
+    · rw [e71, e70, h58, q1, ← hch] at l71; exact l71
+    · rw [e76, e75, h58, q1, ← hch] at l76; exact l76
+  · have h79 : σ (.n 79) = σ (.n 0) * gen + σ (.n 1) := by rw [e79, e78, e77, word_gen]
+    have h81 : σ (.n 81) = σ (.n 0) * gen := by rw [e81, e80, word_gen]
+    have := hcall (by rw [h79]; exact hne)
+    simpa [h81] using this
 
 /-- **The loop** from `xt = 1` to `pack_g = g^m` (`0 < m < ordG`): every iteration's facts. -/
-theorem openLoop_all {N R tb zp lp pt : E} {m : ℕ} (hN : N = gen ^ m) (hm : m < ordG)
-    (h : coreProgram.Rel rd fn_idx% «verify_keccak_loop0» [1, N, R, tb, zp, lp, pt] []) :
+theorem openLoop_all {N R zp lp pt : E} {m : ℕ} (hN : N = gen ^ m) (hm : m < ordG)
+    (h : coreProgram.Rel rd fn_idx% «verify_keccak_loop0» [1, N, R, zp, lp, pt] []) :
     ∀ j < m, OpenStep (rd := rd) R zp lp pt (gen ^ j) :=
   fun j hj ↦ loop_sound (P := coreProgram) (f := fn_idx% «verify_keccak_loop0»)
-    (ps := [N, R, tb, zp, lp, pt]) (N := N) (B := OpenStep (rd := rd) R zp lp pt)
-    (fun d x hx ↦ openLoop_step d x N R tb zp lp pt hx) hN hm 0 (by simpa using h) j
+    (ps := [N, R, zp, lp, pt]) (N := N) (B := OpenStep (rd := rd) R zp lp pt)
+    (fun d x hx ↦ openLoop_step d x N R zp lp pt hx) hN hm 0 (by simpa using h) j
     (Nat.zero_le _) hj
 
 /-- **The loop, as plain rounds**: from the first record (a pointer naming `S`, the cursor `cur`,
@@ -183,9 +213,9 @@ the claim `v`, `1`, `e`) and the coordinates `lps`, `pts` at `lp`, `pt`, the `m`
 `plainRun` of the stream words at `cur`, their challenges at `zp`; record `m` holds a pointer naming
 the final state, the cursor `cur·g^(2m)`, the final claim, `eqEval lps chs` and
 `e·eqEval pts chs`. -/
-theorem openLoop_sound {N R tb zp lp pt : E}
+theorem openLoop_sound {N R zp lp pt : E}
     {m : ℕ} (hN : N = gen ^ m) (hm : m < ordG)
-    (h : coreProgram.Rel rd fn_idx% «verify_keccak_loop0» [1, N, R, tb, zp, lp, pt] [])
+    (h : coreProgram.Rel rd fn_idx% «verify_keccak_loop0» [1, N, R, zp, lp, pt] [])
     {t cur v e : E} {S : KeccakState} {lps pts : List E} (hlpL : m ≤ lps.length)
     (hptL : m ≤ pts.length) (hlp : ReadsAt rd lp lps) (hpt : ReadsAt rd pt pts)
     (h0 : LoadHolds rd R 0 t) (h1 : LoadHolds rd R 1 cur) (h2 : LoadHolds rd R 2 v)

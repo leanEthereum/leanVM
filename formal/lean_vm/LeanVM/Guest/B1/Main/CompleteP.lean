@@ -12,8 +12,6 @@ public import LeanVM.Guest.B1.Main.RelAtInP
 # Completeness with pops
 
 `CompleteAtDP … ps`: `CompleteAtD` by a tree popping `ps rd` on each memory `rd` it serves. The entries are a function of the reader, as a heap witness hint's are read through it; the honest ones are usually constant.
-
-* `kidsFromInP_dend`: `KidsFromInP` holds on a smaller domain `D'`.
 -/
 
 namespace LeanVM.Guest.B1
@@ -34,15 +32,6 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId} {L
   {Out : List E → Layout → Prop} {ps : Reader → List Pop}
 
 /-! ## Composition -/
-
-theorem kidsFromInP_dend {rd : Reader} {σ : Val} {R : ℕ → Prop} :
-    ∀ (cs : List Call) (pss : List (List Pop)) (Dacc : ℕ → Prop) (b n : ℕ) {D D' : ℕ → Prop}, (∀ i, D' i → D i) →
-      KidsFromInP coreProgram fs cert rd σ R Dacc cs pss b n D →
-      KidsFromInP coreProgram fs cert rd σ R Dacc cs pss b n D'
-  | [], [], _, _, _, _, _, hD, ⟨hn, h⟩ => ⟨hn, fun i hi => h i (hD i hi)⟩
-  | _ :: cs, _ :: pss, _, _, _, _, _, hD, ⟨m, n', Rk, Dk, hn, hR, hc, hk⟩ =>
-      ⟨m, n', Rk, Dk, hn, hR, hc, kidsFromInP_dend cs pss _ _ _ hD hk⟩
-  | [], _ :: _, _, _, _, _, _, _, h | _ :: _, [], _, _, _, _, _, _, h => h.elim
 
 /-! ## Regions and nodes -/
 

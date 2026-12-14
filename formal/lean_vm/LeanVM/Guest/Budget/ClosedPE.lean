@@ -168,7 +168,7 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
     (hag : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → (hm fs 0 iv s w).nc ≠ 0 →
       CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (B1.Main.hLmain fs 0 iv s w)
         [gen ^ (hm fs 0 iv s w).nc, (hm fs 0 iv s w).a394, (hm fs 0 iv s w).a400,
-          (hm fs 0 iv s w).a406, (hm fs 0 iv s w).a417, (hm fs 0 iv s w).et * LeanVM.Guest.word 133823759239872512 0]
+          (hm fs 0 iv s w).a406, (hm fs 0 iv s w).a417]
         (B1.Returns []) (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) iv s w (Q iv s w)).withExact.Pa
         (mainBsH fs SB SK (childBv Bvf w) s w).Ba)
     (hseg : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ rd, MainSegs fs iv s w (Q iv s w) rd)
@@ -243,7 +243,7 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
     (hag : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → (hm fs 0 iv s w).nc ≠ 0 →
       CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (B1.Main.hLmain fs 0 iv s w)
         [gen ^ (hm fs 0 iv s w).nc, (hm fs 0 iv s w).a394, (hm fs 0 iv s w).a400,
-          (hm fs 0 iv s w).a406, (hm fs 0 iv s w).a417, (hm fs 0 iv s w).et * LeanVM.Guest.word 133823759239872512 0]
+          (hm fs 0 iv s w).a406, (hm fs 0 iv s w).a417]
         (B1.Returns []) (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) iv s w (Q iv s w)).withExact.Pa
         (mainBsH fs SB SK (childBv Bvf w) s w).Ba)
     (hseg : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ rd, MainSegs fs iv s w (Q iv s w) rd)
@@ -328,8 +328,8 @@ theorem mainCompletePE_deployed (hE : MainExactHyp) :
     (B2C.cnt_le_weight_arm B2C.xmssArmC B2C.xmssArmC_spec) l5C ccS vsCnt
     fun _ _ _ _ hl op _ _ _ _ _ hv hb hT =>
       l5_honest_weight_le op hl (fun _ hc _ _ _ _ hP hv hb => by
-        obtain ⟨-, h20, h30, d, hd, hF⟩ := hP hc
-        exact vs_weight_le_deployed op h20 h30 hd hF hv hb) hv hb hT
+        obtain ⟨-, h20, h30, hF⟩ := hP hc
+        exact vs_weight_le_deployed op h20 h30 hF hv hb) hv hb hT
 
 /-- **The children's loop, every node exact**: `MainExactHyp`'s field still open, at the deployed instance. -/
 def MainExactHypL5 : Prop :=

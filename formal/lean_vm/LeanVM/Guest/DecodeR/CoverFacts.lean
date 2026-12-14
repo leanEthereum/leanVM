@@ -17,7 +17,7 @@ On a valid execution, every slot of `main`'s coverage table that the decoder rea
 with `k` below the memory's size (`cover_gpow_valid`): each slot has its writer (`Writers.onto`,
 `writers_memAt_gpow`), whose mark is below the table's size, itself an address of the memory
 (`n_total_g`, `assert_gpow`). So the lane table answers every logarithm `marksR` takes
-(`marksR_words_pow`, `dlR_addressOfIndex`): its fallback is never called.
+(`marksR_words_pow`): its fallback is never called.
 -/
 
 namespace LeanVM.Guest.DecodeR
@@ -96,12 +96,6 @@ theorem cover_gpow_valid (hD : End.DecoderObligations) (hv : ValidExecution gues
 theorem get_lanes_addressOfIndex {d : Dict} {N k : ℕ} (hd : PowsOK d tagLanes N) (hk : k < N) :
     d.get (tagKey tagLanes (laneCode (addressOfIndex k))) = k + 1 :=
   (hd _ k).mpr ⟨hk, rfl⟩
-
-/-- The lane table answers the logarithm of `g^k`, `k` below its size. -/
-theorem dlR_addressOfIndex {d : Dict} {N k : ℕ} (hd : PowsOK d tagLanes N) (hk : k < N)
-    (dl₀ : K → Option ℕ) : dlR d dl₀ (addressOfIndex k) = some k := by
-  unfold dlR
-  rw [get_lanes_addressOfIndex hd hk]
 
 /-- **The lane table answers every logarithm `marksR` takes**, on a valid execution: each word
 it logs (the coverage table's first `nx + ns` slots, `regionsR`'s counts) is `g^k`, `k` below the

@@ -69,17 +69,6 @@ def kWrites (m : Mem) (fp out : ℕ) (f : KeccakFlags) (output : KeccakState) : 
 theorem kWritten_le (f : KeccakFlags) : f.written ≤ 13 := by
   unfold KeccakFlagBits.written; split_ifs <;> omega
 
-theorem kWrites_fst {m : Mem} {fp out : ℕ} {f : KeccakFlags} {O : KeccakState} {x : ℕ × E}
-    (hx : x ∈ kWrites m fp out f O) : ∃ c < 13, x.1 = fp + (out + c) := by
-  unfold kWrites at hx
-  split at hx
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl | rfl
-    · exact ⟨0, by omega, rfl⟩
-    · exact ⟨1, by omega, rfl⟩
-  · obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hx
-    exact ⟨k, lt_of_lt_of_le (List.mem_range.mp hk) (kWritten_le f), rfl⟩
-
 /-! ## The pieces of a step -/
 
 /-- The writes of a `KECCAK` without a placed write, each cell found by `cellAt`, are `kWrites`'
@@ -131,10 +120,11 @@ theorem keccakMem_eq {s : St} {out base : ℕ} {f : KeccakFlags} {output : Kecca
       let m ← match f.place with
         | some c => do
           let next ← cellAt s.fp (out + 1)
-          let bytes := (s.mem.peek base).toBytes ++ (s.mem.peek next).toBytes
+          let low (v : E) : List UInt8 := K.toBytes (v.limb 0) ++ K.toBytes (v.limb 1)
+          let bytes := low (s.mem.peek base) ++ low (s.mem.peek next)
           let bytes := bytes.take (2 * c.val) ++ outputValue output ++ bytes.drop (2 * c.val + 18)
           let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
-          (← s.mem.put base (E.ofLimbs (word 0) (word 1))).put next (E.ofLimbs (word 2) (word 3))
+          (← s.mem.put base (E.ofLimbs (word 0) (word 1) 0)).put next (E.ofLimbs (word 2) (word 3) 0)
         | none => (List.range f.written).foldlM (fun m k ↦ do
             m.put (← cellAt s.fp (out + k)) (cellsOfState output f.outOdd ⟨k % 13,
               Nat.mod_lt _ (by decide)⟩)) s.mem
@@ -158,10 +148,11 @@ theorem keccakMem_lt {s : St} {out base : ℕ} {f : KeccakFlags} {output : Kecca
       let m ← match f.place with
         | some c => do
           let next ← cellAt s.fp (out + 1)
-          let bytes := (s.mem.peek base).toBytes ++ (s.mem.peek next).toBytes
+          let low (v : E) : List UInt8 := K.toBytes (v.limb 0) ++ K.toBytes (v.limb 1)
+          let bytes := low (s.mem.peek base) ++ low (s.mem.peek next)
           let bytes := bytes.take (2 * c.val) ++ outputValue output ++ bytes.drop (2 * c.val + 18)
           let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
-          (← s.mem.put base (E.ofLimbs (word 0) (word 1))).put next (E.ofLimbs (word 2) (word 3))
+          (← s.mem.put base (E.ofLimbs (word 0) (word 1) 0)).put next (E.ofLimbs (word 2) (word 3) 0)
         | none => (List.range f.written).foldlM (fun m k ↦ do
             m.put (← cellAt s.fp (out + k)) (cellsOfState output f.outOdd ⟨k % 13,
               Nat.mod_lt _ (by decide)⟩)) s.mem
@@ -239,7 +230,7 @@ layout `outOdd`. -/
 def KOut (rd : K → Option E) (fp out : ℕ) (f : KeccakFlags) (output : KeccakState) : Prop :=
   match f.place with
   | some c => ∃ a b, rd (g ^ (fp + out)) = some a ∧ rd (g ^ (fp + (out + 1))) = some b ∧
-      placedBytes c a b = outputValue output
+      a.limb 2 = 0 ∧ b.limb 2 = 0 ∧ placedBytes c a b = outputValue output
   | none => ∀ c : Fin 13, c.val < f.written →
       rd (g ^ (fp + (out + c.val))) = some (cellsOfState output f.outOdd c)
 
@@ -256,8 +247,8 @@ theorem kOut_of_writes {rd : K → Option E} {m : Mem} {fp out : ℕ} {f : Kecca
   · rename_i c hc
     simp only [hc] at hw
     exact ⟨_, _, hw _ (List.mem_cons_self ..),
-      hw _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)),
-      placedBytes_placedCells c _ _ (outputValue_length output)⟩
+      hw _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)), placedCells_limb_two_fst c _ _ _,
+      placedCells_limb_two_snd c _ _ _, placedBytes_placedCells c _ _ (outputValue_length output)⟩
   · rename_i hc
     simp only [hc] at hw
     intro c hcw

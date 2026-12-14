@@ -51,9 +51,9 @@ theorem decideEqSome {α : Type} [DecidableEq α] (o : Option α) (x : α)
     {inst : Decidable (o = some x)} : @decide (o = some x) inst = eqSomeB o x := by
   cases o <;> simp [eqSomeB]
 
-/-- Membership in `K`: the upper limb zero. -/
+/-- Membership in `K`: the upper limbs zero. -/
 theorem decideIsInK (x : E) {inst : Decidable (IsInK x)} :
-    @decide (IsInK x) inst = decide (x.limb 1 = 0) :=
+    @decide (IsInK x) inst = decide (x.limb 1 = 0 ∧ x.limb 2 = 0) :=
   decide_eq_decide.2 Iff.rfl
 
 /-- The number of a `KECCAK` flag word (`keccakFlagWord`), one term per flag. -/
@@ -157,22 +157,22 @@ theorem tablesLength : LeanVM.Protocol.Verifier.tables.length = 6 := by decide +
 literals. -/
 
 open LeanVM.Protocol.Verifier in
-theorem tableWidthsLit : tableWidths = [13, 13, 7, 14, 14, 128] := by decide +kernel
+theorem tableWidthsLit : tableWidths = [15, 15, 8, 15, 14, 128] := by decide +kernel
 
 open LeanVM.Protocol.Verifier in
-theorem globalColumnBasesLit : globalColumnBases = [5, 18, 31, 38, 52, 66] := by
+theorem globalColumnBasesLit : globalColumnBases = [6, 21, 36, 44, 59, 73] := by
   decide +kernel
 
 open LeanVM.Protocol.Verifier in
-theorem keccakVirtualColumnsLit : keccakVirtualColumns = (List.range 56).map (107 + ·) := by
+theorem keccakVirtualColumnsLit : keccakVirtualColumns = (List.range 56).map (114 + ·) := by
   decide +kernel
 
 open LeanVM.Protocol.Verifier in
 theorem columnKappasLit (logMemory logBytecode : ℕ) (tableLogHeights : List ℕ) :
     columnKappas logMemory logBytecode tableLogHeights =
-      [logMemory, logMemory, logMemory, logBytecode,
+      [logMemory, logMemory, logMemory, logMemory, logBytecode,
           tableLogHeights.getD opKeccak 0 + qkeccakSlotBits] ++
-        [(13, 0), (13, 1), (7, 2), (14, 3), (14, 4), (128, 5)].flatMap fun p ↦
+        [(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (128, 5)].flatMap fun p ↦
           List.replicate p.1 (tableLogHeights.getD p.2 0) := by
   have e : tables.flatMap (fun t ↦ List.replicate t.width (tableLogHeights.getD t.opcode 0)) =
       (tables.map fun t ↦ (t.width, t.opcode)).flatMap

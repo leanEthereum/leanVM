@@ -1,9 +1,9 @@
 //! Programs that compiled to something other than what they say, or crashed the
 //! compiler. Each is now rejected with a diagnostic, or compiled as written.
 
-use crate::common::compile;
+use crate::common::{compile, compile_error};
 use lean_vm_core::cpu::execute;
-use primitives::field::{F64, F128, g_pow};
+use primitives::field::{F64, F192, g_pow};
 use zkdsl_compiler::parse;
 
 #[test]
@@ -107,23 +107,19 @@ fn ill_formed_calls_are_rejected_when_lowered() {
             "takes no len=",
         ),
     ] {
-        let ast = parse(src).unwrap();
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("accepted:\n{src}");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(src);
         assert!(msg.contains(want), "`{msg}` does not say `{want}`, for:\n{src}");
     }
 }
 
 #[test]
 fn programs_compile_as_written() {
-    let runs = |src: &str, witness: &[(&str, F128)]| {
+    let runs = |src: &str, witness: &[(&str, F192)]| {
         let witness: Vec<_> = witness
             .iter()
             .map(|&(name, v)| (name.to_string(), vec![vec![v]]))
             .collect();
-        execute(&compile(&parse(src).unwrap()), &witness, [F128::ZERO; 2])
+        execute(&compile(&parse(src).unwrap()), &witness, [F192::ZERO; 2])
             .unwrap_or_else(|e| panic!("{e:?}, for:\n{src}"));
     };
     // Integers past `u32` were compared as field elements, `2^33 XOR 2^33 = 0`.
@@ -134,7 +130,7 @@ fn programs_compile_as_written() {
     // The stream name was substituted too, so the run read stream `8`.
     runs(
         "SEED = 8\n\ndef main():\n    s = StackBuf(1)\n    hint_witness(s, \"SEED\")\n    assert s[0] == 8\n    return\n",
-        &[("SEED", F128::from(F64(8)))],
+        &[("SEED", F192::from(F64(8)))],
     );
     // Identical builtin arms were taken for a fused dispatch to a function named after the builtin.
     runs(
@@ -190,6 +186,14 @@ fn nested_return_in_main_is_rejected() {
     let _ = compile(&parse(src).expect("parse"));
 }
 
+/// Nothing wrote a parameter of `main`, which has no caller, so the prover chose `x` and the assertion held.
+#[test]
+#[should_panic(expected = "`main` takes no parameters")]
+fn parameter_of_main_is_rejected() {
+    let src = "def main(x):\n    assert x == 5\n    return\n";
+    let _ = compile(&parse(src).expect("parse"));
+}
+
 /// `main`'s `return` evaluated nothing, so `return check(x)` dropped the call and the assertion in it, which Python
 /// makes.
 #[test]
@@ -200,11 +204,7 @@ fn valued_return_in_main_is_rejected() {
         "def main():\n    x = hint_witness(\"x\")\n    return 1 / (x + 2)\n".to_string(),
         "def main():\n    return 0\n".to_string(),
     ] {
-        let ast = parse(&src).expect("parse");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("compiled: {src:?}");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&src);
         assert!(msg.contains("`return` in `main` takes no value"), "{msg}, for {src:?}");
     }
     compile(
@@ -219,7 +219,7 @@ fn valued_return_in_main_is_rejected() {
 /// fails does not. Arms of a `match` share their frame cells, and a branch's join cell has one writer per path.
 #[test]
 fn copy_removal_keeps_every_path() {
-    let run = |src: &str| execute(&compile(&parse(src).unwrap()), &[], [F128::ZERO; 2]);
+    let run = |src: &str| execute(&compile(&parse(src).unwrap()), &[], [F192::ZERO; 2]);
     let honest = [
         // `x[0]` is 1 on one path only, so `x[0] * w` is no copy of `w`.
         "def f(c, y, w, v):\n    x = StackBuf(1)\n    if c == 0:\n        x[0] = 1\n    else:\n        x[0] = y\n    z = x[0] * w\n    assert z == v\n    return 0\n\ndef main():\n    r = f(GEN, GEN ** 3, GEN ** 5, GEN ** 8)\n    return\n",
@@ -245,8 +245,8 @@ fn zero_power_evaluates_its_base() {
     let run = |x: u64| {
         execute(
             &compile(&parse(src).unwrap()),
-            &[("x".into(), vec![vec![F128::from(F64(x))]])],
-            [F128::ZERO; 2],
+            &[("x".into(), vec![vec![F192::from(F64(x))]])],
+            [F192::ZERO; 2],
         )
     };
     run(1).unwrap();
@@ -265,7 +265,7 @@ fn fused_match_evaluates_its_selector_first() {
     ] {
         let src =
             format!("{head}    r = match(log(sel(saved)), {arms})\n    assert r == saved[1] * GEN ** 11\n    return\n");
-        execute(&compile(&parse(&src).unwrap()), &[], [F128::ZERO; 2]).unwrap_or_else(|e| panic!("{e:?}, for:\n{src}"));
+        execute(&compile(&parse(&src).unwrap()), &[], [F192::ZERO; 2]).unwrap_or_else(|e| panic!("{e:?}, for:\n{src}"));
     }
 }
 

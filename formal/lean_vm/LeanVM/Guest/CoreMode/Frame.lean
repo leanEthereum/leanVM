@@ -324,7 +324,7 @@ noncomputable def stepF (O : ℕ) (S : Trie Unit) (i : ℕ) (A : FSt) : OffsetIn
     else if A.hasW c && A.hasW a && A.divOk a c then some ((A.addW b).addNz a)
     else if A.hasW c && A.hasW b && A.divOk b c then some ((A.addW a).addNz b)
     else none
-  | .set o k0 k1 => some (if Mode.immNz k0 k1 then (A.addW o).addNz o else A.addW o)
+  | .set o k0 k1 k2 => some (if Mode.immNz k0 k1 k2 then (A.addW o).addNz o else A.addW o)
   | .deref a o c mode =>
     if A.hasW a && (!has S i || A.hasW c || ownW A a o) then some (derefF O i A a o c mode) else none
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>

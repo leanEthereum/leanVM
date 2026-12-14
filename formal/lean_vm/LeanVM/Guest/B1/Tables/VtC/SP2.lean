@@ -59,11 +59,11 @@ theorem pad_dispatch {x r a b c τ n : ℕ} {zs : List E} (hτ : τ < 31) (hv : 
   simp only [vtPadNames, List.getElem_map, List.getElem_range, List.map_cons, List.map_nil]
   exact padding_weight_complete_holds τ hτ rd _ _ ⟨n, zs, hn, hrow, hzl, hz, h6, h7, h8⟩
 
-/-- **Table `t < 5`'s height**: its `τ` at `kappa_base[2 + t]` (frame variable `20 + t`). -/
+/-- **Table `t < 5`'s height**: its `τ` at `kappa_base[2 + t]` (frame variable `kb[2] + t`). -/
 theorem pad_ok {v t τ n : ℕ} {zs : List E} (hlow : LowDefB 14 rd)
     (hg : GoodL rd w σ (vtPadT v t))
     (s4 : Atom.load (.n (v + 4)) (.n (val% «verify_tables» "table_rows")) t ∉ vtSL)
-    (hkb : σ (.n (20 + t)) = gen ^ τ)
+    (hkb : σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ)
     (hrow : LoadHolds rd (σ (.n (val% «verify_tables» "table_rows"))) t (eOfNat n))
     (hz : ReadsAt rd (σ (.n (val% «verify_tables» "zeta"))) zs) (hzl : zs.length = τ) (hτ : τ < 31) (hlog : log2Ceil n = τ)
     (hw5 : w (v + 5) = paddingWeight zs n) (hw6 : w (v + 6) = PadLead τ n)
@@ -118,7 +118,7 @@ theorem pad5_ok {v τ n : ℕ} {zs : List E} (hlow : LowDefB 14 rd) (hv : 25 ≤
   simp only [GoodL, GoodS, fixNe, Good, and_true] at hgb
   obtain ⟨b16, -, b17, b18, b19, b20⟩ := hgb
   simp only [show v < v + 1 by omega, show v + 8 < v + 11 by omega,
-    show ¬ (v + 10 < 25 ∧ v + 9 < 25) from fun h => by omega,
+    show ¬ (v + 10 < (val% «verify_tables» "kb[7]") ∧ v + 9 < (val% «verify_tables» "kb[7]")) from fun h => by omega,
     show v + 18 < v + 20 ∧ v + 19 < v + 20 from ⟨by omega, by omega⟩, ↓reduceIte] at g1 g10 g11 b20
   have hn : n ≤ 2 ^ τ := by
     have := log2Ceil_le_iff.mp (show log2Ceil n ≤ τ by omega)
@@ -142,7 +142,7 @@ theorem pad5_ok {v τ n : ℕ} {zs : List E} (hlow : LowDefB 14 rd) (hv : 25 ≤
     implies_true, and_true, vsh_atom, vsh_ite]
   refine ⟨g0, hrc, l2, pad_dispatch hτ hkb e4 hz hzl hn e5 e6 e7, g8, g9,
     mulDiv_holds g10 (by rw [e9]; exact gen_pow_ne_zero _), hrc10, g14, g15,
-    by rw [g15, hkb, g14, w512]; exact isInK_add (isInK_gpow' _) (isInK_gpow' _), trivial,
+    by rw [g15, hkb, g14, w512]; exact isInK_add (gen_pow_isInK _) (gen_pow_isInK _), trivial,
     fun h0 => ?_⟩
   -- not at the floor: τ = log2Ceil n
   have h9 : τ ≠ 9 := fun h => h0 (by rw [g15, hkb, g14, w512, h, e_add_self])
@@ -168,7 +168,7 @@ open Finset (range)
 
 @[expose] public section
 
-theorem vtPad_read : ∀ t < 5, Atom.load (.n (681 + 13 * t + 4)) (.n (val% «verify_tables» "table_rows")) t ∉ vtSL := by
+theorem vtPad_read : ∀ t < 5, Atom.load (.n (vtPadVal t + 4)) (.n (val% «verify_tables» "table_rows")) t ∉ vtSL := by
   decide +kernel
 
 theorem vtPad5_read : Atom.load (.n (val% «verify_tables» "rows@6")) (.n (val% «verify_tables» "table_rows")) 5 ∉ vtSL := by decide +kernel
@@ -196,7 +196,7 @@ theorem vt_tmplSlice {P : Stmt → Prop} {n : ℕ} {blk : List Stmt}
 
 set_option maxRecDepth 10000 in
 /-- **Statements `s16.u0.s0#0 ..< block_index_mle`.** -/
-theorem vtS_p2 (hl : args.length = 18) (hlow : LowDefB 14 rd) (point : List E)
+theorem vtS_p2 (hl : args.length = 17) (hlow : LowDefB 14 rd) (point : List E)
     (hμ33 : point.length < 33) (τ n : ℕ → ℕ)
     (hτ : ∀ t < 6, τ t = max (log2Ceil (n t)) (tableLogFloors.getD t 0))
     (hτ31 : ∀ t < 6, τ t < 31) (hτμ : ∀ t < 6, τ t ≤ point.length)
@@ -224,19 +224,19 @@ theorem vtS_p2 (hl : args.length = 18) (hlow : LowDefB 14 rd) (point : List E)
     vt_allocDynAt hl 717 (s := .n (val% «verify_tables» "g_bus_mu")) (by decide +kernel)
   have hz1' : ReadsAt rd (σv (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)) := by rw [e703]; exact hz1
   -- the pads
-  have hpad : ∀ t < 5, (∀ st ∈ vtPadT (681 + 13 * t) t, VSH (coreProgram.Rel rd) rd σv st) ∧
-      σv (.n (681 + 13 * t + 5)) = paddingWeight (point.take (τ t)) (n t) := by
+  have hpad : ∀ t < 5, (∀ st ∈ vtPadT (vtPadVal t) t, VSH (coreProgram.Rel rd) rd σv st) ∧
+      σv (.n (vtPadVal t + 5)) = paddingWeight (point.take (τ t)) (n t) := by
     intro t ht
     have hf : tableLogFloors.getD t 0 = 0 := by interval_cases t <;> rfl
     have hτt := hτ t (by omega)
     rw [hf] at hτt
     obtain ⟨w5, w6, w7⟩ := hwp t (by omega)
-    rw [show vtPadV t = 681 + 13 * t + 5 by unfold vtPadV; ring] at w5 w6 w7
+    rw [show vtPadV t = vtPadVal t + 5 by unfold vtPadV vtPadVal; ring] at w5 w6 w7
     exact pad_ok hlow (vt_goodL hl _ _ (vtPre_drop _ ▸ vtPad_check t (by omega) (by omega))) (vtPad_read t ht)
       (hkb t (by omega)) (hrows t (by omega))
       (tbReadsAt_take hz (τ t)) (by simp; exact hτμ t (by omega)) (hτ31 t (by omega))
-      (by omega) w5 w6 (by rw [show 681 + 13 * t + 7 = 681 + 13 * t + 5 + 2 by ring]; exact w7)
-  have hpad5 : (∀ st ∈ vtPad5T 746, VSH (coreProgram.Rel rd) rd σv st) ∧
+      (by omega) w5 w6 (by rw [show vtPadVal t + 7 = vtPadVal t + 5 + 2 by ring]; exact w7)
+  have hpad5 : (∀ st ∈ vtPad5T 745, VSH (coreProgram.Rel rd) rd σv st) ∧
       σv (.n (val% «verify_tables» "pad_weight[5]")) = paddingWeight (point.take (τ 5)) (n 5) := by
     obtain ⟨w5, w6, w7⟩ := hwp 5 (by norm_num)
     have hm : Stmt.ite (.n (val% «verify_tables» "s18.u5.s4.e.s1#1")) [] [.atom (.const (.n (val% «verify_tables» "s18.u5.s4.e.s1.t.s0#0")) (word 1 0)),
@@ -295,7 +295,7 @@ theorem vtS_p2 (hl : args.length = 18) (hlow : LowDefB 14 rd) (point : List E)
     exact forall_slice_join (a := 566) (l1 := 153) (l2 := 24) j6 s8
   · intro t ht
     rcases Nat.lt_or_ge t 5 with h5 | h5
-    · rw [show vtPadV t = 681 + 13 * t + 5 by unfold vtPadV; ring]; exact (hpad t h5).2
+    · rw [show vtPadV t = vtPadVal t + 5 by unfold vtPadV vtPadVal; ring]; exact (hpad t h5).2
     · obtain rfl : t = 5 := by omega
       exact hpad5.2
 

@@ -5,7 +5,7 @@ use crate::{KeccakFlags, Op, RATE_CELLS, STATE_CELLS};
 use verifier::keccak::{STATE_LANES, VALUE_AT, VALUE_BYTES};
 use verifier::layout::{KECCAK_READ_CELLS, keccak_cell_lanes};
 
-/// A memory word as its two limbs, low first.
+/// A `KECCAK` cell as its two low limbs, low first: its top limb is zero.
 pub type Limbs = [u64; 2];
 
 /// Per cell a `KECCAK` reads, the nine message cells, the four capacity cells, then the two value slots' four cells,

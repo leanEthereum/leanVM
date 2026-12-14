@@ -30,7 +30,7 @@ open LeanVM.Guest.Core LeanVM.Guest.Memory
 @[expose] public section
 
 /-- `verify_tables`' callees keeping a sponge state in their frame. -/
-def vtFrameKidS : List FnId := [fn_idx% «verify_tables_loop0», fn_idx% «opening_tail_round»]
+def vtFrameKidS : List FnId := [fn_idx% «verify_tables_loop0», fn_idx% «plain_round»]
 
 /-- `verify_tables`' other callees, directly or not. -/
 def vtPureKidS : List FnId := [

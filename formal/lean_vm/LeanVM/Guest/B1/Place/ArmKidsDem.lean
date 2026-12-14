@@ -30,24 +30,27 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
-/-- **The body's calls' kinds**: the head's two, each level's, each closing round's, the finish's. -/
+/-- **The body's calls' kinds**: the head's two, each level's rounds and calls, each closing round's, the
+finish's. -/
 theorem mem_osKidKs {c : OsCfg} {K : OsKidK} (h : K ∈ osKidKs c) :
     (∃ i < 2, K = .asg i) ∨
-      (∃ l < c.levels.length, K = .om l ∨ K = .lp l ∨ K = .lq l ∨ (l ≠ c.yrLevel ∧ (K = .spf l ∨ K = .izl l))) ∨
+      (∃ l < c.levels.length, (∃ j < (osLvA c l).folds, K = .rnd l j) ∨ K = .lp l ∨ K = .lq l ∨
+        (l = c.yrLevel ∧ K = .om l) ∨ (l ≠ c.yrLevel ∧ (K = .spf l ∨ K = .izl l))) ∨
       (∃ j < c.yrLog, K = .otr j) ∨ K = .ffm ∨
       (∃ l < c.yrLevel, K = .izb l ∨ K = .res l ∨ K = .izr l ∨ K = .slow l) := by
-  simp only [osKidKs, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_flatMap,
+  simp only [osKidKs, osLvKs, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_flatMap,
     List.mem_range, List.mem_map] at h
-  rcases h with ((((h | ⟨l, hl, hK⟩) | ⟨j, hj, rfl⟩) | rfl) | ⟨l, hl, rfl⟩) | ⟨l, hl, hK⟩
+  rcases h with ((((h | ⟨l, hl, ⟨j, hj, rfl⟩ | hK⟩) | ⟨j, hj, rfl⟩) | rfl) | ⟨l, hl, rfl⟩) | ⟨l, hl, hK⟩
   · rcases h with rfl | rfl
     · exact Or.inl ⟨0, by omega, rfl⟩
     · exact Or.inl ⟨1, by omega, rfl⟩
+  · exact Or.inr (Or.inl ⟨l, hl, Or.inl ⟨j, hj, rfl⟩⟩)
   · refine Or.inr (Or.inl ⟨l, hl, ?_⟩)
     split_ifs at hK with hy
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hK
-      rcases hK with rfl | rfl | rfl <;> simp
+      rcases hK with rfl | rfl | rfl <;> simp [hy]
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hK
-      rcases hK with rfl | rfl | rfl | rfl | rfl <;> simp [hy]
+      rcases hK with rfl | rfl | rfl | rfl <;> simp [hy]
   · exact Or.inr (Or.inr (Or.inl ⟨j, hj, rfl⟩))
   · exact Or.inr (Or.inr (Or.inr (Or.inl rfl)))
   · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨l, hl, Or.inl rfl⟩)))
@@ -63,10 +66,11 @@ theorem arm_kidsDemT {Bk : FnId → ℕ} {m ri : ℕ} {args : List E} {cur tabs 
     (fun K ↦ max (fs (K.f (osCfgR m ri))) (Bk (K.f (osCfgR m ri)))) (osKidKs (osCfgR m ri)) fun K hK _ ↦ ?_
   rcases mem_osKidKs hK with ⟨i, hi, rfl⟩ | ⟨l, hl, h⟩ | ⟨j, hj, rfl⟩ | rfl | ⟨l, hl, h⟩
   · exact kidOk_asg A name fp hi
-  · rcases h with rfl | rfl | rfl | ⟨hy, rfl | rfl⟩
-    · exact kidOk_om A name fp hl
+  · rcases h with ⟨j, hj, rfl⟩ | rfl | rfl | ⟨hy, rfl⟩ | ⟨hy, rfl | rfl⟩
+    · exact kidOk_rnd A name fp hl hj
     · exact kidOk_lp A name fp hl
     · exact kidOk_lq A name fp hl
+    · subst hy; exact kidOk_om A name fp
     · exact kidOk_spf A name fp (by omega)
     · exact kidOk_izl A name fp (by omega)
   · exact kidOk_otr A name fp hj

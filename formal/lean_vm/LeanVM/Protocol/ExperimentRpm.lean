@@ -19,9 +19,8 @@ VCVio, where the proofs are. Through `Common/Probability.lean` (`Rpm.toOracleCom
   VCVio's log, the log read entry by entry as the statement's transcript (`transcriptOfVcv`,
   `toOracleComp_run_interp_recordQuery`);
 * so the experiments, read in VCVio and run, are VCVio's (`knowledgeSoundnessExperiment_eq`,
-  `completenessExperiment_eq`), the bounds in `Rat` VCVio's in `ℝ≥0∞` (`Rpm.ofReal_bound`,
-  `Rpm.ofReal_bound_five`), and the extractor a program computes reads the same numbers from
-  either transcript (`extractorComputedBy_transcriptOfVcv`).
+  `completenessExperiment_eq`), the bounds in `Rat` VCVio's in `ℝ≥0∞` (`Rpm.ofReal_bound`),
+  and the extractor a program computes reads the same numbers from either transcript (`extractorComputedBy_transcriptOfVcv`).
 
 `knowledgeSoundness_extractorComputedBy_iff_vcv` and `completeness_iff_vcv` conclude.
 -/
@@ -159,7 +158,7 @@ theorem knowledgeSoundnessExperiment_eq (A : RandomPermutationAdversary) :
 
 theorem knowledgeSoundnessBound_eq (Q : ℕ) :
     knowledgeSoundnessBoundVcv Q = ENNReal.ofReal (knowledgeSoundnessBound Q : ℝ) :=
-  (Rpm.ofReal_bound_five Q 14 14 125 256).symm
+  (Rpm.ofReal_bound Q 14 14 128 255).symm
 
 theorem knowledgeSoundnessBound_nonneg (Q : ℕ) : 0 ≤ knowledgeSoundnessBound Q := by
   unfold knowledgeSoundnessBound

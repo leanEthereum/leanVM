@@ -28,12 +28,12 @@ import Mathlib.Tactic.IntervalCases
 # `keccak_layer`'s cursor
 
 `LayQ J`: at an instance of `keccak_layer__L{first}`, its cursor is `stream·g^p`, its pack rounds
-`y < 32` (`step_g = g^(y/8)`, `rem_g = g^(y % 8)`), and `p + 84 + 2y ≤ 8192`: room for its words.
+`y < 32` (`step_g = g^(y/8)`, `rem_g = g^(y % 8)`), and `p + 83 + 2y ≤ 8192`: room for its words.
 
 * `pack_cur`, `rem_cur`: the two loops' records, by their iterations (`B1.VerifySub.pack8_step`,
   `packRem_step`), hold the cursor sixteen, then two words on per iteration;
 * `layer_cur`: on `y`'s facts alone, a layer's body puts its last record's cursor (value
-  `layOff first + 806`, `cursor@2`) `48 + 2y` words past its cursor and returns the cursor `84 + 2y`
+  `layOff first + 1031`, `cursor@2`) `47 + 2y` words past its cursor and returns the cursor `83 + 2y`
   words past it;
 * `LayQAll`: `LayQ` at every honest instance of every reference, which its caller `verify_keccak`'s
   cursor facts give.
@@ -48,11 +48,11 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 /-- **A layer's cursor in its stream**: `cursor = stream·g^p`, `y < 32` pack rounds, room for its
-`84 + 2y` words. -/
+`83 + 2y` words. -/
 def LayQ (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ first < 2, f = layerName first →
     ∃ p y, σ (.n (valf% «keccak_layer» "cursor@1")) = σ (.n (valf% «keccak_layer» "stream")) * gen ^ p ∧ y < 32 ∧ σ (.n (valf% «keccak_layer» "step_g")) = gen ^ (y / krStep) ∧
-      σ (.n (valf% «keccak_layer» "rem_g")) = gen ^ (y % krStep) ∧ p + 84 + 2 * y ≤ 8192
+      σ (.n (valf% «keccak_layer» "rem_g")) = gen ^ (y % krStep) ∧ p + 83 + 2 * y ≤ 8192
 
 /-- **`LayQ` at every honest instance**, of every reference that holds. -/
 def LayQAll : Prop :=
@@ -63,13 +63,13 @@ def layA (first : ℕ) : List Stmt :=
   headT first ⧺
     prodT (.n (valf% «keccak_layer» "sp@1")) (.n (valf% «keccak_layer» "cursor@1")) (muB first)
       (zeroV first) (prodTab first) ⧺
-    checkT (accL first) ⧺ sqT first ⧺ rmfeBlockT (layOff first + 127) ⧺
-    hornerT (fun k ↦ ((prodTab first).getD k default).a) (layOff first + 533) (layOff first + 691)
+    checkT (accL first) ⧺ sqT first ⧺ pointT (layOff first) ⧺ rmfeBlockT (layOff first + 352) ⧺
+    hornerT (fun k ↦ ((prodTab first).getD k default).a) (layOff first + 834) (layOff first + 916)
 
 /-- A layer's statements between its last record and its tail. -/
 def layB (first : ℕ) : List Stmt :=
   layerLocalT first ⧺ tReadsT (layOff first) ⧺
-    eqfT (.n (layOff first + 808)) 6 5 25 (layOff first + 1197) ⧺ weightT first (layOff first)
+    eqfT (.n (layOff first + 1033)) 6 5 25 (layOff first + 1671) ⧺ weightT first (layOff first)
 
 /-- A layer's tail. -/
 def layTail (first : ℕ) : List Stmt :=
@@ -78,9 +78,9 @@ def layTail (first : ℕ) : List Stmt :=
 /-- The last statements of a layer's tail: the returned pointer and cursor, `g^36` past the last
 record's. -/
 def layEnd (first : ℕ) : List Stmt :=
-  let W := weightEnd first (layOff first) + 14
+  let W := weightEnd first (layOff first) + 17
   [.atom (.const (.n (topV W + 307)) (word 68719476736 0)),
-    .atom (.mul (.n (topV W + 308)) (.n (layOff first + 806)) (.n (topV W + 307))),
+    .atom (.mul (.n (topV W + 308)) (.n (layOff first + 1031)) (.n (topV W + 307))),
     .atom (.copy (.n (topV W + 309)) (.n (topV W + 308))),
     .ret [.n (topV W + 306), .n (topV W + 309)]]
 
@@ -118,8 +118,8 @@ theorem holdsList_mem {C : CallRel} {σ : Val} : ∀ {ss : List Stmt}, Stmt.noRe
 /-! ## The loops' records -/
 
 /-- **The eight-round loop's records**: record `j` holds the cursor `16 j` words on, `j ≤ n`. -/
-theorem pack_cur {first : ℕ} (hf : first < 2) {sg rec pp pt tb cur : E} {n : ℕ} (hn : n < 32)
-    (hsg : sg = gen ^ n) (hloop : 1 + sg ≠ 0 → coreProgram.Rel rd (packLoopName first) [1, sg, rec, pp, pt, tb] [])
+theorem pack_cur {first : ℕ} (hf : first < 2) {sg rec pp pt cur : E} {n : ℕ} (hn : n < 32)
+    (hsg : sg = gen ^ n) (hloop : 1 + sg ≠ 0 → coreProgram.Rel rd (packLoopName first) [1, sg, rec, pp, pt] [])
     (h0 : LoadHolds rd rec krCap cur) :
     ∀ j ≤ n, LoadHolds rd (rec * gen ^ j) krCap (cur * gen ^ (16 * j)) := by
   have hlt : n < ordG := by unfold ordG; omega
@@ -129,9 +129,9 @@ theorem pack_cur {first : ℕ} (hf : first < 2) {sg rec pp pt tb cur : E} {n : �
   | succ j ih =>
     have hne := gen_pow_ne_one (h := n) (by omega) hlt
     obtain ⟨fn, hfn, hb, hp⟩ := find_pack8 hf
-    have hs := loop_sound (P := coreProgram) (f := packLoopName first) (ps := [sg, rec, pp, pt, tb])
+    have hs := loop_sound (P := coreProgram) (f := packLoopName first) (ps := [sg, rec, pp, pt])
       (N := sg) (m := n) (B := Pack8Step rd rec pp pt)
-      (fun d x h' => pack8_step hfn hb hp d x sg rec pp pt tb h') hsg hlt
+      (fun d x h' => pack8_step hfn hb hp d x sg rec pp pt h') hsg hlt
       0 (by rw [pow_zero]; exact hloop (by rw [hsg]; exact hne)) j (Nat.zero_le _) (by omega)
     obtain ⟨t, cur', cl, rs, ms, h0', -, -, -, -, h1, -⟩ := hs
     have e : cur' = cur * gen ^ (16 * j) := loadHolds_unique h0'.2.1 (by simpa using ih (by omega))
@@ -142,8 +142,8 @@ theorem pack_cur {first : ℕ} (hf : first < 2) {sg rec pp pt tb cur : E} {n : �
     exact h1
 
 /-- **The remainder loop's records**: record `j` holds the cursor `2 j` words on, `j ≤ m`. -/
-theorem rem_cur {first : ℕ} (hf : first < 2) {rg rec pp pt tb cur : E} {m : ℕ} (hm : m < 32)
-    (hrg : rg = gen ^ m) (hrem : 1 + rg ≠ 0 → coreProgram.Rel rd (remLoopName first) [1, rg, rec, pp, tb, pt] [])
+theorem rem_cur {first : ℕ} (hf : first < 2) {rg rec pp pt cur : E} {m : ℕ} (hm : m < 32)
+    (hrg : rg = gen ^ m) (hrem : 1 + rg ≠ 0 → coreProgram.Rel rd (remLoopName first) [1, rg, rec, pp, pt] [])
     (h0 : LoadHolds rd rec krCap cur) :
     ∀ j ≤ m, LoadHolds rd (rec * gen ^ j) krCap (cur * gen ^ (2 * j)) := by
   have hlt : m < ordG := by unfold ordG; omega
@@ -153,9 +153,9 @@ theorem rem_cur {first : ℕ} (hf : first < 2) {rg rec pp pt tb cur : E} {m : �
   | succ j ih =>
     have hne := gen_pow_ne_one (h := m) (by omega) hlt
     obtain ⟨fn, hfn, hb, hp⟩ := find_packRem hf
-    have hs := loop_sound (P := coreProgram) (f := remLoopName first) (ps := [rg, rec, pp, tb, pt])
+    have hs := loop_sound (P := coreProgram) (f := remLoopName first) (ps := [rg, rec, pp, pt])
       (N := rg) (m := m) (B := PackRemStep rd rec pp pt)
-      (fun d x h' => packRem_step hfn hb hp d x rg rec pp tb pt h') hrg hlt
+      (fun d x h' => packRem_step hfn hb hp d x rg rec pp pt h') hrg hlt
       0 (by rw [pow_zero]; exact hrem (by rw [hrg]; exact hne)) j (Nat.zero_le _) (by omega)
     obtain ⟨t, cur', cl, rs, ms, h0', -, -, -, -, h1, -⟩ := hs
     have e : cur' = cur * gen ^ (2 * j) := loadHolds_unique h0'.2.1 (by simpa using ih (by omega))
@@ -183,14 +183,14 @@ theorem layTailPre_noRet {first : ℕ} (hf : first < 2) : Stmt.noRetList (layTai
 theorem layTail_split {first : ℕ} (hf : first < 2) : layTail first = layTailPre first ++ layEnd first := by
   interval_cases first <;> exact (stmtsEqb_sound (by decide +kernel)).symm
 
-/-- **A layer's cursors**, on `y`'s facts alone: the last record's cursor `48 + 2y` words on, the
-returned cursor `84 + 2y`. -/
+/-- **A layer's cursors**, on `y`'s facts alone: the last record's cursor `47 + 2y` words on, the
+returned cursor `83 + 2y`. -/
 theorem layer_cur {first : ℕ} (hf : first < 2) {C : CallRel} (hC : CallRel.Le C (coreProgram.Rel rd))
     {σ : Val} {kret : List E → Prop} {y : ℕ} (hy : y < 32) (h9 : σ (.n (valf% «keccak_layer» "step_g")) = gen ^ (y / krStep))
     (h10 : σ (.n (valf% «keccak_layer» "rem_g")) = gen ^ (y % krStep)) {body : List Stmt} (hbd : body = layerT first)
     (h : Stmt.HoldsList C rd σ body False kret) :
-    σ (.n (layOff first + 806)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (48 + 2 * y) ∧
-      ∃ t, kret [t, σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (84 + 2 * y)] := by
+    σ (.n (layOff first + 1031)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (47 + 2 * y) ∧
+      ∃ t, kret [t, σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (83 + 2 * y)] := by
   rw [hbd, layerT_split, holdsList_append, holdsList_noRet _ (layA_noRet hf)] at h
   replace h := h.2
   rw [holdsList_append] at h
@@ -211,21 +211,21 @@ theorem layer_cur {first : ℕ} (hf : first < 2) {C : CallRel} (hC : CallRel.Le 
   rw [← h10, ← e664, ← e676] at hR
   have e678 := loadHolds_unique hlast.2.1 hR
   have hy' : 16 * (y / krStep) + 2 * (y % krStep) = 2 * y := by simp only [krStep]; omega
-  have hcur : σ (.n (layOff first + 806)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (48 + 2 * y) := by
+  have hcur : σ (.n (layOff first + 1031)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (47 + 2 * y) := by
     rw [e678, mul_assoc, mul_assoc, ← pow_add, ← pow_add, hy']
   rw [c309, m308, c307, word_2p36, hcur, mul_assoc, ← pow_add,
-    show 48 + 2 * y + 36 = 84 + 2 * y by ring] at hk
+    show 47 + 2 * y + 36 = 83 + 2 * y by ring] at hk
   exact ⟨hcur, _, hk⟩
 
-/-- **A layer's returned cursor**, from its relation: `84 + 2y` words past its cursor. -/
+/-- **A layer's returned cursor**, from its relation: `83 + 2y` words past its cursor. -/
 theorem layer_ret {first : ℕ} (hf : first < 2) {args rets : List E} {y : ℕ} (hy : y < 32)
     (h : coreProgram.Rel rd (layerName first) args rets) (h5 : args.getD 5 0 = gen ^ (y / krStep))
     (h6 : args.getD 6 0 = gen ^ (y % krStep)) :
-    ∃ t, rets = [t, args.getD 3 0 * gen ^ (84 + 2 * y)] := by
+    ∃ t, rets = [t, args.getD 3 0 * gen ^ (83 + 2 * y)] := by
   obtain ⟨fn, hfn, hb, hp⟩ := layer_fn hf
   obtain ⟨σ, hpar, hbody⟩ := (rel_iff_sem hfn args rets).mp h
   rw [hp] at hpar
-  have hg : ∀ k < 12, args.getD k 0 = σ (.n k) := fun k hk ↦ by
+  have hg : ∀ k < 11, args.getD k 0 = σ (.n k) := fun k hk ↦ by
     rw [← hpar]; interval_cases k <;> rfl
   rw [hg 5 (by decide)] at h5
   rw [hg 6 (by decide)] at h6

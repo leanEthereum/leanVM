@@ -6,7 +6,6 @@ public import LeanVM.Protocol.EndToEnd.Sound.Extractor
 import LeanVM.Protocol.Compile.Rom.Step
 import LeanVM.Protocol.Extraction.Halting
 import LeanVM.Protocol.Extraction.Extract
-import LeanVM.Protocol.Whir.Params.DescentCheck
 public import LeanVM.Protocol.Whir.Params.Iface
 public import LeanVM.Protocol.Extraction.Merkle
 public import LeanVM.Protocol.EndToEnd.Sound.Theorem
@@ -19,8 +18,7 @@ public import LeanVM.Protocol.Whir.Sound.Lift
 
 Stuck at a permutation the adversary did not query, the extractor's trace has placeholders for the
 challenges of the rounds past the first `kn` (`ReplayUpTo.lean`). `descendTraceL` with the count
-`kn` reads only the first `kn` rounds' challenges, the rounds' counts, the high parts and the final
-polynomial, so it returns the same on any trace agreeing with the true one there
+`kn` reads only the first `kn` rounds' challenges, the rounds' counts and the final polynomial, so it returns the same on any trace agreeing with the true one there
 (`descendTraceL_congr`).
 -/
 
@@ -32,18 +30,18 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.P
 @[expose] public section
 
 /-- **The lifted descent reads the first `kn` rounds only.** -/
-theorem descendTraceL_congr (D : NearDecoder) (codes : ℕ → LevelCode)
+theorem descendTraceL_congr (D : ExactDecoder) (codes : ℕ → LevelCode)
     (cs : List (ℕ × ℕ × Word)) :
     ∀ {kn : ℕ} {t' t : WhirTrace} (i : ℕ), TraceAgree kn t' t →
       descendTraceL D codes cs kn t' i = descendTraceL D codes cs kn t i
   | kn, .final r f, .final r' f', i, ⟨hl, ht, hf⟩ => by
     simp only [descendTraceL]
     rw [ht, hl, hf]
-  | kn, .mid r h t, .mid r' h' t', i, ⟨hl, ht, hh, hrest⟩ => by
+  | kn, .mid r t, .mid r' t', i, ⟨hl, ht, hrest⟩ => by
     simp only [descendTraceL]
-    rw [descendTraceL_congr D codes cs (i + 1) hrest, ht, hl, hh]
-  | _, .final _ _, .mid _ _ _, _, h => h.elim
-  | _, .mid _ _ _, .final _ _, _, h => h.elim
+    rw [descendTraceL_congr D codes cs (i + 1) hrest, ht, hl]
+  | _, .final _ _, .mid _ _, _, h => h.elim
+  | _, .mid _ _, .final _ _, _, h => h.elim
 
 end
 
@@ -93,10 +91,13 @@ def startState (π : Proof) (seed : KeccakState) : VerifierProgramState :=
   ⟨⟨seed, [], none⟩, π, [], {}⟩
 
 /-- **The extractor's replay** on the answers `H`, `F`: the seed, then the cut verifier's replay up
-to the stuck point. -/
+to the stuck point; where the answers do not give the seed, the proof parsed without the sponge,
+no round known (`blindReplay`). -/
 def extractorReplay (bc : List K) (pd : Digest256) (π : Proof) (H : Bytes → Option Digest256)
     (F : KeccakState → Option KeccakState) : Option UpTo :=
-  ((leanVmSeed bc pd).run H F).bind fun seed ↦ replayUpToS F bc (startState π seed)
+  match (leanVmSeed bc pd).run H F with
+  | some seed => replayUpToS F bc (startState π seed)
+  | none => blindReplay bc π
 
 /-- The seed on a log's answers is the seed on any longer log's. -/
 theorem seed_run_append {bc : List K} {pd : Digest256} {ℓ' : Log} {seed : KeccakState}
@@ -105,6 +106,34 @@ theorem seed_run_append {bc : List K} {pd : Digest256} {ℓ' : Log} {seed : Kecc
   rw [leanVmSeed_run_option] at h ⊢
   obtain ⟨d, hd, ht⟩ := Option.bind_eq_some_iff.mp h
   rw [lookH_append_of_some hd, Option.bind_some, lookF_append_of_some ht]
+
+/-- **The extractor's replay gives the true trace but in its unknown rounds**: where the replay of
+the cut verifier on the log `ℓ`'s answers returns from the seed, the extractor's replay on a prefix
+`ℓ₀`'s answers gives the sizes, the roots, and a trace agreeing with the true one in its known
+rounds: up to its stuck point where `ℓ₀` gives the seed (`replayUpToS_cut`), none where it does not
+(`blindReplay_cut`). -/
+theorem extractorReplay_cut {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ ℓ : Log}
+    (hpre : ℓ₀ <+: ℓ) {seed : KeccakState}
+    (hseed : (leanVmSeed bc pd).run (lookH ℓ) (lookF ℓ) = some seed)
+    {a : Verifier.Layout × ℕ} {tr : WhirTrace} {s' : VerifierProgramState}
+    (hrep : replayU (lookF ℓ) (leanVmProgramCut bc pd) (startState π seed) =
+      some ((true, (a, tr)), s')) :
+    ∃ u t, extractorReplay bc pd π (lookH ℓ₀) (lookF ℓ₀) = some u ∧ u.sizes = a ∧
+      u.roots = s'.roots ∧ decBody a.1 a.2 u.body = some t ∧ TraceAgree u.knownRounds t tr := by
+  unfold extractorReplay
+  rcases hs₀ : (leanVmSeed bc pd).run (lookH ℓ₀) (lookF ℓ₀) with _ | seed₀
+  · exact blindReplay_cut rfl rfl hrep
+  · have hseq : seed₀ = seed := by
+      obtain ⟨rest, hrest⟩ := hpre
+      have := seed_run_append hs₀ rest
+      rw [hrest, hseed] at this
+      exact (Option.some.inj this).symm
+    subst hseq
+    have hF : ∀ x v, lookF ℓ₀ x = some v → lookF ℓ x = some v := fun x v hx ↦ by
+      obtain ⟨rest, hrest⟩ := hpre
+      rw [← hrest]
+      exact lookF_append_of_some hx rest
+    exact replayUpToS_cut hF hrep
 
 end
 
@@ -269,7 +298,7 @@ end
    challenges of the rounds past the stuck point unknown) and the roots read;
 2. every root's word, inverted through `ℓ₀`'s hash answers (`Extraction.committedWord`);
 3. the descent from the final polynomial (`descendTraceL`): the rounds past the first
-   `u.knownRounds` lifted, each other round's near tuple decoded by `D` on the agreement set;
+   `u.knownRounds` lifted, each other round's tuple decoded by `D` on its agreement set;
 4. the stack whose blocks are level 0's tuple's low parts (`tupleStack`), run as the list
    decoder's candidates are (`candidateExecution`).
 
@@ -288,7 +317,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
 open LeanVM.Protocol.Whir.Params LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open Polynomial
 
@@ -313,14 +341,14 @@ theorem tupleStack_eq {μ : ℕ} (hμ : laneBits ≤ μ) {U : (Fin laneBits → 
 
 /-- **The descent of a good trace ends on a good stack** at the deployed parameters: the
 descent returns a tuple of level 0, and its stack is not bad. -/
-theorem descend_good {μ R : ℕ} (h : Whir.Admissible μ R) (D : NearDecoder)
+theorem descend_good {μ R : ℕ} (h : Whir.Admissible μ R) (D : ExactDecoder)
     (Bad : Column μ → Prop) (tr : WhirTrace) (cs : List (ℕ × ℕ × Word))
     (hg : traceGood (codesOf μ R) 0 (lvl0Pred μ Bad) tr cs) :
     ∃ m T, descendTrace D (codesOf μ R) cs tr 0 = some ⟨m, T⟩ ∧
       ∃ (hm : m = laneBits) (hμ : laneBits ≤ μ), ¬ Bad (tupleStack hμ (hm ▸ T)) := by
   obtain ⟨level, rest, F⟩ := level0Facts (shapeOK_of_admissible h)
   obtain ⟨T, hd, hT, -⟩ := descendTrace_of_traceGood D (codesOf μ R) cs
-    (fun i j h1 h2 ↦ codesOf_thr h i j h1 h2) tr 0 _ hg
+    (fun i h1 ↦ codesOf_deg_lt h i h1) tr 0 _ hg
   refine ⟨_, T, hd, ?_⟩
   simp only [lvl0Pred] at hT
   push Not at hT
@@ -334,10 +362,10 @@ noncomputable def rootWords (H : Bytes → Option Digest256) (keys : List Bytes)
     List (ℕ × ℕ × Word) :=
   u.roots.map fun x ↦ (x.2.1, x.2.2.1, Extraction.committedWordC H keys x.1 x.2.1 x.2.2.1)
 
-/-- **The agreement-set extractor**, over the near-tuple decoder `D`: from the adversary's
+/-- **The agreement-set extractor**, over the tuple decoder `D`: from the adversary's
 Keccak-256 and Keccak-f answers `H`, `F` and the proof `π`, the extractor's replay, the roots'
 words through `H`, the lifted descent of the replay's trace, and the run of level 0's stack. -/
-noncomputable def extractAS (D : NearDecoder) (prog : LeanIsaProgram) (input : PublicInput)
+noncomputable def extractAS (D : ExactDecoder) (prog : LeanIsaProgram) (input : PublicInput)
     (H : Bytes → Option Digest256) (keys : List Bytes) (F : KeccakState → Option KeccakState)
     (π : Proof) : Option (Execution prog) :=
   (extractorReplay (bytecodeWords prog) (publicInputDigest input) π H F).bind fun u ↦
@@ -353,7 +381,7 @@ noncomputable def extractAS (D : NearDecoder) (prog : LeanIsaProgram) (input : P
   else none
 
 /-- **The extraction does not depend on which covering keys it is given.** -/
-theorem extractAS_keys_congr (D : NearDecoder) (prog : LeanIsaProgram) (input : PublicInput)
+theorem extractAS_keys_congr (D : ExactDecoder) (prog : LeanIsaProgram) (input : PublicInput)
     {H : Bytes → Option Digest256} {keys keys' : List Bytes}
     (hc : Extraction.MerkleProofs.KeysCover H keys) (hc' : Extraction.MerkleProofs.KeysCover H keys')
     (F : KeccakState → Option KeccakState) (π : Proof) :
@@ -372,7 +400,7 @@ theorem candidateExecution_cast {prog : LeanIsaProgram} {input : PublicInput} {L
 /-- **No lifted round is bad**: on the true replay of the cut verifier over the log `ℓ`, with the
 extractor's replay over `ℓ₀`, the true trace's lifted rounds past the replay's known ones are not
 bad (`NoBadTrace`), at the extractor's codes and words. -/
-def NoBadOK (D : NearDecoder) (bc : List K) (pd : Digest256) (π : Proof) (ℓ₀ ℓ : Log) : Prop :=
+def NoBadOK (D : ExactDecoder) (bc : List K) (pd : Digest256) (π : Proof) (ℓ₀ ℓ : Log) : Prop :=
   ∀ u seed a tr s', extractorReplay bc pd π (lookH ℓ₀) (lookF ℓ₀) = some u →
     (leanVmSeed bc pd).run (lookH ℓ) (lookF ℓ) = some seed →
     replayU (lookF ℓ) (leanVmProgramCut bc pd) (startState π seed) = some ((true, (a, tr)), s') →
@@ -382,9 +410,9 @@ def NoBadOK (D : NearDecoder) (bc : List K) (pd : Digest256) (π : Proof) (ℓ�
 variable {X : Type} {σs : Seeds X}
 
 /-- **The extractor returns a valid execution**: without failure, on an accepted proof whose
-extracted history is a good run, when the adversary's answers give the seed, no lifted round is
-bad and no hash entry past its log answers a root the replay reads. -/
-theorem extractAS_valid (D : NearDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProgram}
+extracted history is a good run, when no lifted round is bad and no hash entry past its log
+answers a root the replay reads. -/
+theorem extractAS_valid (D : ExactDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProgram}
     {input : PublicInput} {π : Proof} (hf : ¬ Fail σs ℓ) (hpre : ℓ₀ <+: ℓ)
     (hv : Rom.verify (lookH ℓ) (lookF ℓ)
       (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
@@ -392,8 +420,6 @@ theorem extractAS_valid (D : NearDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProg
     (hG : stmtG openingIface prog input (extractedHistory (lookH ℓ) (lookF ℓ)
       (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) π))
-    (hs₀ : ((leanVmSeed (bytecodeWords prog) (publicInputDigest input)).run (lookH ℓ₀)
-      (lookF ℓ₀)).isSome)
     (hnb : NoBadOK D (bytecodeWords prog) (publicInputDigest input) π ℓ₀ ℓ)
     (hroots : ¬ RootsAnswered (bytecodeWords prog) (publicInputDigest input) π ℓ₀ ℓ)
     {keys : List Bytes} (hkeys : Extraction.MerkleProofs.KeysCover (lookH ℓ₀) keys) :
@@ -408,23 +434,8 @@ theorem extractAS_valid (D : NearDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProg
   obtain ⟨d, hxg⟩ := xrun_leanVmProgramG hx
   obtain ⟨s₁, h₁, -, hrep, hroot⟩ :=
     replayU_cut (F' := lookF ℓ) hxg ⟨rfl, fun _ h ↦ by simp at h⟩ fun _ _ ↦ rfl
-  -- The seed on `ℓ₀` is the run's.
-  obtain ⟨seed₀, hseed₀⟩ := Option.isSome_iff_exists.mp hs₀
-  have hseq : seed₀ = seed := by
-    obtain ⟨rest, hrest⟩ := hpre
-    have := seed_run_append hseed₀ rest
-    rw [hrest, hseed] at this
-    exact (Option.some.inj this).symm
-  subst hseq
-  -- The extractor's replay agrees with the run's up to its stuck point.
-  have hF : ∀ x v, lookF ℓ₀ x = some v → lookF ℓ x = some v := fun x v hx ↦ by
-    obtain ⟨rest, hrest⟩ := hpre
-    rw [← hrest]
-    exact lookF_append_of_some hx rest
-  obtain ⟨u, t, hu, hua, hur, ht, hagree⟩ := replayUpToS_cut hF hrep
-  have hext : extractorReplay bc pd π (lookH ℓ₀) (lookF ℓ₀) = some u := by
-    simp only [extractorReplay, hseed₀, Option.bind_some]
-    exact hu
+  -- The extractor's replay agrees with the run's in its known rounds.
+  obtain ⟨u, t, hext, hua, hur, ht, hagree⟩ := extractorReplay_cut hpre hseed hrep
   have hcomm := hroot.commits_eq
   -- The good run's data.
   obtain ⟨l, hl, hafter, -⟩ := xrun_after _ _ _ _ _ hxg
@@ -460,14 +471,14 @@ theorem extractAS_valid (D : NearDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProg
       d.2 (rootWords (lookH ℓ₀) keys u) := hT
   obtain ⟨m, T, hdesc, hm, hμ, hnb'⟩ := descend_good hwadm' D _ d.2 _ hT'
   -- The lifted descent is that descent.
-  have hNB := hnb u seed₀ d.1 d.2 _ hext hseed hrep
+  have hNB := hnb u seed d.1 d.2 _ hext hseed hrep
   rw [← hwords _ (Extraction.ExtractProofs.keysCover_supportKeys
       (Extraction.ExtractProofs.finite_of_keysCover hkeys)), hwords keys hkeys] at hNB
   simp only [μs] at hdesc hμ hwadm' hT'
   rw [hlay] at hNB
   have hL := descendTraceL_eq D (codesOf (verifierLayout prog s0).stackLog d.1.2) _
-    (fun i j h1 h2 ↦ codesOf_thr hwadm' i j h1 h2) d.2 0 u.knownRounds hNB
-    (startDegs_of_traceGood _ _ (codesOf_fold_le hwadm') d.2 0 _ hT') hdesc
+    (fun i h1 ↦ codesOf_deg_lt hwadm' i h1) d.2 0 u.knownRounds hNB
+    (startDegs_of_traceGood _ _ d.2 0 _ hT') hdesc
   rw [← descendTraceL_congr D _ _ 0 hagree] at hL
   have hM : M3Holds (leanIsaInstance prog s0) input (toI prog s0 (tupleStack hμ (hm ▸ T))) :=
     not_not.mp hnb'

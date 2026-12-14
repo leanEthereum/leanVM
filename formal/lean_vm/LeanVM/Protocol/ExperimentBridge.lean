@@ -21,6 +21,8 @@ recorded (`RpmVcv.runAdversaryThen`).
   verifier and the prover over `π` are the two-call ones so answered (`verifier_queryPermutation`,
   `prover_queryPermutation`), and the lazy permutation after it answers the two calls as the model
   does (`lazy_comp_keccakCallsOverQueryPermutation`).
+* `logged_run_forget`: the adversary run with its permutation queries recorded, the record
+  forgotten, is its run against the lazy permutation.
 * `logged_run`: the adversary run with its queries recorded (`Common.loggedOracles`), then against
   the lazy permutation, is its run with its permutation queries recorded, the coins left out.
 * `map_soundnessExperiment`: so VCVio's soundness experiment, its transcript's coins left
@@ -36,6 +38,21 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Compile.Rom
 open Common (RandomPermutationOracles OracleQueryLog PermutationEdges queryPermutation
   loggedOracles lazyRandomPermutationOracles runWithRandomPermutation)
+
+/-- **The adversary run with its permutation queries recorded, the record forgotten**, is its run
+against the lazy permutation. -/
+theorem logged_run_forget {α : Type} (A : OracleComp RandomPermutationOracles α) :
+    ∀ (E : PermutationEdges KeccakState) (T : PermutationTranscript),
+      (fun p : α × (PermutationEdges KeccakState × PermutationTranscript) ↦ (p.1, p.2.1)) <$>
+        (simulateQ loggedRandomPermutationOracles A).run (E, T) =
+      (simulateQ lazyRandomPermutationOracles A).run E := by
+  induction A using OracleComp.inductionOn with
+  | pure x => intro E T; simp
+  | query_bind t k ih =>
+    intro E T
+    rcases t with n | q
+    · simp [loggedRandomPermutationOracles, lazyRandomPermutationOracles, ih]
+    · simp [loggedRandomPermutationOracles, lazyRandomPermutationOracles, ih]
 
 /-! ## The two calls over `π` -/
 

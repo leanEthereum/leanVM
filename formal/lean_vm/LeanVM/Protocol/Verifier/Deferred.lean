@@ -151,10 +151,8 @@ theorem run_of_le {α : Type} {p q : VerifierProgram α} (hpq : VerifierProgram.
     exact (runWithHash_grind_eq_some_iff H F bits _ s r).mpr ⟨n, rest, ht, hg, hp, ih h⟩
   | commit height width row _ ih =>
     intro s r h
-    obtain ⟨x0, x1, rest0, rest, h0, h1, hg, h⟩ :=
-      (runWithHash_commit_eq_some_iff H F height width row _ s r).mp h
-    exact (runWithHash_commit_eq_some_iff H F height width row _ s r).mpr
-      ⟨x0, x1, rest0, rest, h0, h1, hg, ih h⟩
+    obtain ⟨root, rest, ht, hg, h⟩ := (runWithHash_commit_eq_some_iff H F height width row _ s r).mp h
+    exact (runWithHash_commit_eq_some_iff H F height width row _ s r).mpr ⟨root, rest, ht, hg, ih h⟩
   | query i ps _ ih =>
     intro s r h
     obtain ⟨root, height, width, row, openings, rest, hr, ho, h⟩ :=
