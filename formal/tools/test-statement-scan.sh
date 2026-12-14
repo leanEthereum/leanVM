@@ -426,4 +426,17 @@ NAME="--codeowners: owner without @" \
   EXPECT="statement/guard file \`formal/lean_sig_asm/Native/Sphincs/Layout.lean\` has owners that are not \`@\` handles: owner" \
   expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.handle" "$TMP/co_repo/formal"
 
+# A lone carriage return: Lean ends the line comment only at the newline, so the import is read, while a
+# reader with universal newlines ends it at the return and reads `/-` as an opener that hides the import.
+make_tree "$TMP/lone_cr"
+printf 'module\n-- \r/-\nimport Elf.X64.Sym.Run\n-- -/\n' | stmt_x64 "$TMP/lone_cr"
+NAME="lone carriage return" EXPECT="X64.lean:2: the character U+000D" \
+  expect_reject statement-scan.py "$TMP/lone_cr"
+
+# A byte that is not valid UTF-8 is a hit on its line, not a crash.
+make_tree "$TMP/bad_utf8"
+printf 'module\n-- \377\npublic import Statement.LeanSphincs\n' | stmt_x64 "$TMP/bad_utf8"
+NAME="invalid UTF-8" EXPECT="X64.lean:2: not valid UTF-8" \
+  expect_reject statement-scan.py "$TMP/bad_utf8"
+
 echo "ALL SCANNER TESTS PASSED"

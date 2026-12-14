@@ -202,8 +202,8 @@ def parse_header(code: str) -> tuple[list[tuple[int, str, bool]], int]:
 
 
 def header_imports_and_body(path: str) -> tuple[list[tuple[int, str, bool]], str, int, list[str]]:
-    """The header's imports, the body after it and its first line, and the lines with a character that Lean and the
-    scans read differently (`escape-scan.py`'s `read_lean`)."""
+    """The header's imports, the body after it and its first line, and the hits of `escape-scan.py`'s `read_lean`: the
+    lines with a character that Lean and the scans read differently, and a byte that is not valid UTF-8."""
     text, unsafe = read_lean(path)
     stripped = strip_comments(text)
     imports, body_pos = parse_header(stripped)

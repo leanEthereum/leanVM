@@ -33,19 +33,21 @@ Outside comments, where `#print axioms` and the axiom footprint also catch them,
 `sorryAx`, `admit`, `admitGoal` and the keyword `axiom` anywhere, so an `axiom` declaration whatever
 comes before it (`private axiom`, `meta axiom`, `@[simp] axiom`, ...). Comments (`--` to the end of
 the line, `/- ... -/` nested, docstrings included) are blanked for these words, keeping the lines.
-Each file is read as Lean reads it, with no newline translation, and fails on a line that holds a
-character of `UNSAFE`: a control character other than the newline, a space other than ` `, or an
-invisible format character. Lean ends a line comment only at a newline, while Python's universal
-newlines and `splitlines` also end a line at a lone carriage return and others, so such a character
-could hide code from the scans that read these files (this one, `fast-scan.py`, `statement-scan.py`
-and `spec-copy-scan.py`, which read files through `read_lean`). Lean source holds none of them.
 They are lexed as Lean's `whitespace` does: a `/-` that is not `/--` or `/-!` skips the character
 after it before it counts nesting (`/-/- x -/` is one comment). String, raw string and character
 literals and `«»` names are kept as code. A lexer that Lean's tokens desynchronize can hide these
 words (`s!"{"/-"}"` opens a comment it does not see the end of); `axiom-footprint.sh`, which
 `check-all.sh` and the CI run, still reports a declaration that depends on one: every declaration of
-`elf`, `lean_sig_asm` and `stack_offsets_x64` (`ROOT.*` arguments), and the other projects' end
-theorems.
+`elf` and `lean_sig_asm` (`ROOT.*` arguments), and the other projects' end theorems.
+
+Each file is read as Lean reads it, with no newline translation, and fails on a line that holds a
+character of `UNSAFE`: a control character other than the newline (a carriage return and a tab
+included), a space other than ` `, or an invisible format character. Lean ends a line comment only at
+a newline, while Python's universal newlines and `splitlines` also end a line at a lone carriage
+return and others, so such a character could hide code from the scans that read these files (this
+one, `fast-scan.py` and `statement-scan.py`, which read files through `read_lean`). Lean source holds
+none of them. A file that is not valid UTF-8 fails on the line of its first bad byte, so that no scan
+depends on how Python and Lean each replace such a byte.
 
 Directories named `.lake` (Lake's fetched packages and build outputs) are not searched, and symbolic
 links to directories are not followed, but Lake builds a module through either like any other
@@ -187,8 +189,8 @@ ALLOWED = {
 }
 
 # The characters that Lean and these scans can read differently (see the docstring).
-UNSAFE = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f\u00a0\u00ad\u1680\u180e\u2000-\u200f\u2028-\u202f\u205f-\u206f"
-                    "\u3000\ufeff]")
+UNSAFE = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f\u00a0\u00ad\u061c\u1680\u180e\u2000-\u200f\u2028-\u202f"
+                    "\u205f-\u206f\u3000\ufeff\ufff9-\ufffb\U000e0000-\U000e007f]")
 
 RAW = re.compile(r'r(#*)"')
 
@@ -266,10 +268,17 @@ def strip_comments(text: str, literals: bool = False) -> str:
 
 
 def read_lean(path: str) -> tuple[str, list[str]]:
-    """The text of `path`, with no newline translation, and a hit for each line that holds a character of `UNSAFE`."""
-    with open(path, encoding="utf-8", newline="") as f:
-        text = f.read()
+    """The text of `path`, with no newline translation, and a hit for each line that holds a character of `UNSAFE`,
+    and one for the first byte that is not valid UTF-8 (the text then holds `U+FFFD` for each such byte)."""
+    with open(path, "rb") as f:
+        data = f.read()
     hits, seen = [], set()
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as e:
+        line = data.count(b"\n", 0, e.start) + 1
+        hits.append(f"{path}:{line}: not valid UTF-8")
+        text = data.decode("utf-8", errors="replace")
     for m in UNSAFE.finditer(text):
         k = text.count("\n", 0, m.start())
         if k not in seen:

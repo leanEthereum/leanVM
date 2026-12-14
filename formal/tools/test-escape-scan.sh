@@ -166,4 +166,8 @@ LEAN
 # universal newlines ends it at the return and reads `/-` as an opener that hides `sorry`.
 printf 'theorem t : 1 = 2 := by\n-- \r/-\n  sorry\n-- -/\n' | case_ lone_cr 1
 grep -qF 'U+000D' "$work/lone_cr.lean.out"
+# A byte that is not valid UTF-8 is a hit on its line, not a crash.
+printf 'theorem t : True := trivial\n-- \377\n' | case_ bad_utf8 1
+grep -qF 'bad_utf8.lean:2: not valid UTF-8' "$work/bad_utf8.lean.out"
+if grep -q "^Traceback" "$work/bad_utf8.lean.out"; then exit 1; fi
 echo "escape-scan: all cases behave"
