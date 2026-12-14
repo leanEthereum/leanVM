@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Sig.XmssHonestWords
 public import LeanVM.Guest.B1.Sig.XmssDigest
 public import LeanVM.Guest.B1.Sig.Addr
+public import LeanVM.Guest.B1.Sig.XmssHonestPre
+public import LeanVM.Guest.B1.Sig.XmssHonestEnc
 public import Statement.LeanVmGuest
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.GuestConst
@@ -384,7 +386,69 @@ theorem xClaim_holds (hc : ∀ i < 5, LoadHolds rd p i ((cellsOfBytes (Node.Lean
   rw [← hg] at h0 h1 h2 h3 h4
   exact ⟨h0, h1, h2, h3, h4, trivial⟩
 
+/-! ### The digest's row -/
+
+theorem xh_frame0_word : wordN (guest_const% LX_FRAME0) = word (2 ^ 32 * 1701581312) 0 := by
+  norm_num [wordN]
+
+theorem xh_frame_word : wordN (guest_const% LX_FRAME) = cellOf 7510406945838755425 3474018400290157107 := by
+  norm_num [wordN, cellOf, word, K.ofBits_zero]
+
+theorem xh_idx_bytes {n : ℕ} (he : n < 2 ^ 32) :
+    n = n % 256 + 256 * (n / 2 ^ 8 % 256) + 65536 * (n / 2 ^ 16 % 256) + 16777216 * (n / 2 ^ 24 % 256) := by
+  omega
+
+/-- **The digest's row holds.** -/
+theorem xDigCmd_holds : Cmd.Sat rd (xHonest rd p pk e m sig) xDigCmd := by
+  set ρ := xHonest rd p pk e m sig with hρ
+  have he : e.val < 2 ^ 32 := e.isLt
+  have hhis : ∀ k < 4, ρ (.his k) = word (e.val / 2 ^ (8 * k)) 0 := fun _ _ ↦ rfl
+  have hw := xdHint_words (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
+  have ho := xdHint_ok (pk := pk) (m := m)
+  have hrn := rn_lt (sig := sig)
+  have hins : ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] ++ zeroRun ++
+      zeroRun : List (Tm XName)).map (Tm.eval ρ) =
+      digestWords (ρ (.rnd 0)) (gdg1 (fun i ↦ ρ (.h i)) (ρ (.rnd 1))) (gdg2 (fun i ↦ ρ (.h i)))
+        (gdg3 (fun i ↦ ρ (.h i)) (wordN (guest_const% LX_FRAME0))) (wordN (guest_const% LX_FRAME))
+        (gdg5 (fun i ↦ ρ (.h i))) (gdg6 (fun i ↦ ρ (.h i))) (gdg7 (fun i ↦ ρ (.h i)) (xTail.eval ρ)) := rfl
+  refine ⟨by simp [zeroRun], by simp [keccakOutCount, KeccakFlagBits.written, placedCells, keccakValueBytes], ?_⟩
+  show KeccakHolds digestFlags (List.map (Tm.eval ρ) _) _
+  rw [hins, xh_frame0_word, xh_frame_word, xh_xTail_word he hhis]
+  have hD := length_xdD pk e m sig
+  have hrl : (((xdR sig).drop 16).take 4).length = 4 := by simp [xd_len_R]
+  have hR : littleEndianBytes 20 sig.fields.randomizer =
+      cellBytes (ρ (.rnd 0)) ++ leBytes (lowNum (((xdR sig).drop 16).take 4)) 4 := by
+    refine (sig_randomizer_bytes sig).trans ?_
+    have h1 : cellBytes (ρ (.rnd 0)) = (xdR sig).take 16 := by
+      show cellBytes (cellOfBytes ((xdR sig).take 16)) = _
+      rw [cellBytes_cellOfBytes]
+      exact padN_of_length (by simp [xd_len_R])
+    have h2 : leBytes (lowNum (((xdR sig).drop 16).take 4)) 4 = (xdR sig).drop 16 := by
+      have := (lowBytesWord_eq (c := ((xdR sig).drop 16).take 4) (by omega)).2.2
+      rw [hrl] at this
+      rw [this]
+      exact List.take_of_length_le (by simp [xd_len_R])
+    rw [h1, h2]
+    exact (List.take_append_drop 16 (xdR sig)).symm
+  have hP : littleEndianBytes 20 pk.fields.parameter = (xdHint pk m).pBytes :=
+    (pk_parameter_bytes pk).trans xdHint_pBytes.symm
+  have hroot : littleEndianBytes 20 pk.fields.root = (xdHint pk m).rootBytes :=
+    (pk_root_bytes pk).trans xdHint_rootBytes.symm
+  have hM : m.bytes.toList = (xdHint pk m).msgBytes := xdHint_msgBytes.symm
+  refine (xmssDigest_iff (hv := fun i ↦ ρ (.h i)) (r := ρ (.rnd 1)) (d0 := ρ (.rnd 0))
+    (f := 1701581312) (a := 7510406945838755425) (b := 3474018400290157107) ho hw hrn (by norm_num)
+    (by norm_num) (by norm_num) (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))
+    (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num)) frame_numbers
+    (P := pk.fields.parameter) (root := pk.fields.root) (M := m) (R := sig.fields.randomizer) (k := e)
+    hR hP hroot hM (xh_idx_bytes he)).mpr ⟨rfl, ?_, ?_⟩
+  · intro x hx
+    simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with rfl | rfl <;> rfl
+  · refine (placedBytes_enc hD).trans ?_
+    exact (xdD_digest pk e m sig).symm
+
 end P
+
 
 
 
