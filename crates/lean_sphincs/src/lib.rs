@@ -1,8 +1,8 @@
-//! leanSPHINCS over Keccak-256: the stateless scheme specified in <https://github.com/ethereum/lean-sphincs>, SLH-DSA (FIPS 205) with
-//! WOTS+C as its one-time signature and a hypertree of layers of different heights. A message digest picks a FORS
-//! instance, and one leaf in each of its 17 trees. The FORS signature signs the message, and a hypertree of three
-//! layers of WOTS+C keys, of heights 5, 5 and 20 from the bottom, signs the FORS public key up to the public key. A
-//! public key is 40 bytes, a signature 6772, and a verification 900 Keccak-256 calls, 920 permutations.
+//! leanSPHINCS over Keccak-256: the stateless scheme specified in <https://github.com/ethereum/lean-sphincs>, SLH-DSA
+//! (FIPS 205) with WOTS+C as its one-time signature and a hypertree of layers of different heights. A message digest
+//! picks a FORS instance, and one leaf in each of its 17 trees. The FORS signature signs the message, and a hypertree
+//! of three layers of WOTS+C keys, of heights 5, 5 and 20 from the bottom, signs the FORS public key up to the public
+//! key. A public key is 40 bytes, a signature 6772, and a verification 900 Keccak-256 calls, 920 permutations.
 //!
 //! `F`, `H` and `T_l` are `Th(P, A, x) = Trunc_n(Keccak-256(P | A | x))`, `n = 20`, `P` = `PK.seed`, `A` FIPS 205's
 //! 22-byte compressed address and `x` the values concatenated. `H_msg` is one call on `R | P | PK.root | FRAME | M`,
@@ -44,8 +44,8 @@ use keccak256::permutations;
 /// `b`: the height of the subtree of the top tree a key keeps, its first `2^b` leaves.
 pub const KEPT_HEIGHT: usize = 10;
 
-/// You should never make more than [`SIGNATURE_LIMIT`] signing requests with one key, repeated requests included, to
-/// keep 159 bits of SUF security in the random-permutation model.
+/// A key must not take more than [`SIGNATURE_LIMIT`] signing requests, repeated requests included: up to there, a
+/// single user against a classical adversary keeps 159 bits of SUF security in the random-permutation model.
 pub const SIGNATURE_LIMIT: u64 = 130_687;
 
 /// number of bytes in a secret key
