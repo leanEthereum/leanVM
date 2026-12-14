@@ -940,6 +940,12 @@ jobs:
           TEST_BINARY: ${{ matrix.platform.test_binary }}
         working-directory: bindings/go
 
+      # The README example, built against this tree and linked with -Wl,--no-relax as the README tells users to.
+      # `bindings-release.yml` builds it again against the assembled module, with no Rust toolchain.
+      - name: Build and run the README example
+        if: runner.os == 'Linux'
+        run: CGO_LDFLAGS=-Wl,--no-relax LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/go-consumer" sh bindings/go/scripts/consumer-smoke.sh --replace bindings/go
+
       - if: runner.os == 'Linux'
         uses: actions/download-artifact@v4
         with:
@@ -950,7 +956,7 @@ jobs:
         if: runner.os == 'Linux'
         run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
-      - name: Check the test binary holds and enters the proved code
+      - name: Check the test binary and the consumer hold and enter the proved code
         if: runner.os == 'Linux'
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
@@ -958,6 +964,10 @@ jobs:
           "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$TEST_BINARY"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$TEST_BINARY" -- "$TEST_BINARY" -test.run Sphincs
           "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$TEST_BINARY" -- "$TEST_BINARY" -test.run Xmss
+          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/go-consumer"
+          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$RUNNER_TEMP/go-consumer"
+          "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/go-consumer" -- "$RUNNER_TEMP/go-consumer"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/go-consumer" -- "$RUNNER_TEMP/go-consumer"
         env:
           CHECKER: ${{ matrix.platform.checker }}
           TEST_BINARY: ${{ matrix.platform.test_binary }}
