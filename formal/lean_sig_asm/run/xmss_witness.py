@@ -1089,7 +1089,6 @@ def emit_arm64_lean(
     pk_size, msg_size = S["pk_size"], S["msg_size"]
     rc_vaddr = rodata["rc"]
     tables = [(t, rodata[t["key"]]) for t in S["tables"]["aarch64"]]
-    entry_vaddr = funcs[S["entry"][0]][0]
     raw_secs = []
     for sym, lean_code, _ in fns:
         vaddr, rsize = funcs[sym]

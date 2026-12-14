@@ -44,8 +44,8 @@ abbrev roundConstsBytes : List UInt8 :=
 /-- Byte length of the Keccak-f[1600] round constants table. -/
 abbrev roundConstsSize : Nat := roundConstsBytes.length
 
-/-- The label of the framed context `FRAME` (`0 | 26 | CONTEXT`, 28 bytes) in rustc's AArch64 data, which the
-digest's input copies from `.rodata`. -/
+/-- The label of the framed context `FRAME` (`0 | 26 | CONTEXT`, 28 bytes) in rustc's AArch64 data, whose first
+24 bytes the digest's input copies from `.rodata`. -/
 abbrev framedContextLabel : String := ".Lanon.c48eeebe51df58ee18da8956fd5a3c7c.0"
 
 /-- The 28 bytes rustc's assembly holds at the framed context's label, in leanXMSS's program. -/

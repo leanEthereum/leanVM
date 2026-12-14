@@ -70,7 +70,7 @@ A call meets the callee's precondition. Every precondition reads the arguments f
 
 - `memcpy`'s contract needs `dst` and `src` disjoint, so it does not cover `dst = src`.
 - `HashPre` does not separate `out` from `data` or the round constants: `keccak256::hash` writes the output after its last read of both.
-- The AArch64 `Spec` ends when the program counter reaches the return address in X30, so it holds before the function returns when X30 points into the function's own code: at step 0 when X30 is the entry, and after a few steps when it is a later instruction. An end theorem that should mean that the function ran also assumes that the return address lies outside the placed code; `retOf m ≠ entry` excludes only step 0.
+- The AArch64 `Spec` ends when the program counter reaches the return address in X30, so it holds before the function returns when X30 points into the function's own code: at step 0 when X30 is the entry, and after a few steps when it is a later instruction. An end theorem that should mean that the function ran also assumes that the return address lies outside the placed code (`RetOutside`).
 
 ## Trusted parts
 
