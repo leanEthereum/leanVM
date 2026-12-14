@@ -283,6 +283,105 @@ theorem sph_verify_parts (hv : Sphincs.verifyWithKeccak pk m σ = true) :
   · rw [hW1, hk 1 _ hW1]
   · rw [hW2, hk 2 _ hW2]
 
+/-! ### The streams' edges -/
+
+/-- A chain's steps keep a value's `20` bytes. -/
+theorem length_foldlM_th {f : List UInt8 → ℕ → Id (List UInt8)} (hf : ∀ v j, (Id.run (f v j)).length = 20) :
+    ∀ (l : List ℕ) (v : List UInt8), v.length = 20 → (Id.run (l.foldlM f v)).length = 20
+  | [], v, hv => hv
+  | j :: l, v, _ => by
+    rw [List.foldlM_cons]
+    exact length_foldlM_th hf l _ (hf v j)
+
+theorem length_chain {P : List UInt8} {layer tree leaf i start stop : ℕ} {v : List UInt8}
+    (hv : v.length = 20) :
+    (Id.run (Sphincs.chain (m := Id) keccakF1600 P layer tree leaf i v start stop)).length = 20 :=
+  length_foldlM_th (fun _ _ => length_tweakableHash _ _ _) _ v hv
+
+theorem length_flatMap_range' {f : ℕ → List UInt8} {k : ℕ} :
+    ∀ n, (∀ i < n, (f i).length = k) → ((List.range n).flatMap f).length = n * k
+  | 0, _ => by simp
+  | n + 1, h => by
+    rw [List.range_succ, List.flatMap_append, List.length_append,
+      length_flatMap_range' n fun i hi => h i (by omega)]
+    simp [h n (by omega), Nat.succ_mul]
+
+theorem length_shRoots : (shRoots pk m σ).length = 340 := by
+  rw [shRoots]
+  exact (length_flatMap_range (f := fun ch => shFors pk m σ ch 10) (k := 20) (fun _ => length_forsAt _) 17).trans
+    (by norm_num [Sphincs.forsTreeCount])
+
+theorem length_shEnds {l : ℕ} (hl : l < 3) : (shEnds pk m σ l).flatten.length = 800 := by
+  have hx : (((shPart σ l).take (4 + Sphincs.chainCount * Sphincs.valueBytes)).drop 4).length = 800 := by
+    have := length_shPart (σ := σ) hl
+    simp only [List.length_drop, List.length_take, this, Sphincs.chainCount, Sphincs.valueBytes]
+    split_ifs <;> norm_num
+  have hch : Sphincs.chunks (((shPart σ l).take (4 + Sphincs.chainCount * Sphincs.valueBytes)).drop 4)
+      Sphincs.valueBytes = (List.range 40).map fun i =>
+        ((((shPart σ l).take (4 + Sphincs.chainCount * Sphincs.valueBytes)).drop 4).drop (20 * i)).take 20 := by
+    rw [Sphincs.chunks, hx]
+    rfl
+  unfold shEnds
+  rw [hch, zipIdx_map_range', List.map_map, ← List.flatMap_def]
+  refine (length_flatMap_range' (k := 20) 40 fun i hi => length_chain ?_).trans (by norm_num)
+  simp only [List.length_take, List.length_drop, hx]
+  omega
+
+/-- A stream's last cell's high limb, from the values: the stream's input from byte `16 last + 8`. -/
+def edgeLo (values : List UInt8) : List UInt8 :=
+  ((List.replicate 82 0 ++ values.drop 40).drop (16 * ((42 + values.length - 1) / 16))).take 8
+
+def edgeHi (values : List UInt8) : List UInt8 :=
+  ((List.replicate 82 0 ++ values.drop 40).drop (16 * ((42 + values.length - 1) / 16) + 8)).take 8
+
+theorem leNat_edgeHi_roots : leNat (edgeHi (shRoots pk m σ)) < 2 ^ 48 := by
+  have := leNat_lt (edgeHi (shRoots pk m σ))
+  have hl : (edgeHi (shRoots pk m σ)).length = 6 := by
+    simp only [edgeHi, List.length_take, List.length_drop, List.length_append, List.length_replicate,
+      length_shRoots]
+    norm_num
+  rwa [hl, show (256 : ℕ) ^ 6 = 2 ^ 48 by norm_num] at this
+
+theorem leNat_edgeHi_ends {l : ℕ} (hl : l < 3) : leNat (edgeHi (shEnds pk m σ l).flatten) < 2 ^ 16 := by
+  have := leNat_lt (edgeHi (shEnds pk m σ l).flatten)
+  have hl' : (edgeHi (shEnds pk m σ l).flatten).length = 2 := by
+    simp only [edgeHi, List.length_take, List.length_drop, List.length_append, List.length_replicate,
+      length_shEnds hl]
+    norm_num
+  rwa [hl', show (256 : ℕ) ^ 2 = 2 ^ 16 by norm_num] at this
+
+/-- **The edges' words**: edge `j` is the word of a number below `2^64`, below `2^48` for `1`, below
+`2^16` for `3`, `5`, `7`. -/
+theorem shEdgeE_form {j : ℕ} (hj : j < 8) : ∃ e < 2 ^ 64, shEdgeE pk m σ j = word e 0 ∧
+    (j = 1 → e < 2 ^ 48) ∧ (j = 3 ∨ j = 5 ∨ j = 7 → e < 2 ^ 16) := by
+  have lt64 : ∀ x : List UInt8, leNat (x.take 8) < 2 ^ 64 := fun x => by
+    simpa using leNat_take_lt x 8
+  interval_cases j
+  · refine ⟨leNat (edgeLo (shRoots pk m σ)), lt64 _, ?_, by simp, by simp⟩
+    show Prover.lowBytesWord (edgeLo (shRoots pk m σ)) = _
+    rw [lowBytesWord_eq, edgeLo, List.take_take, min_self]
+  · refine ⟨leNat (edgeHi (shRoots pk m σ)), lt64 _, ?_, fun _ => leNat_edgeHi_roots, by simp⟩
+    show Prover.lowBytesWord (edgeHi (shRoots pk m σ)) = _
+    rw [lowBytesWord_eq, edgeHi, List.take_take, min_self]
+  · refine ⟨leNat (edgeLo (shEnds pk m σ 0).flatten), lt64 _, ?_, by simp, by simp⟩
+    show Prover.lowBytesWord (edgeLo (shEnds pk m σ 0).flatten) = _
+    rw [lowBytesWord_eq, edgeLo, List.take_take, min_self]
+  · refine ⟨leNat (edgeHi (shEnds pk m σ 0).flatten), lt64 _, ?_, by simp, fun _ => leNat_edgeHi_ends (by norm_num)⟩
+    show Prover.lowBytesWord (edgeHi (shEnds pk m σ 0).flatten) = _
+    rw [lowBytesWord_eq, edgeHi, List.take_take, min_self]
+  · refine ⟨leNat (edgeLo (shEnds pk m σ 1).flatten), lt64 _, ?_, by simp, by simp⟩
+    show Prover.lowBytesWord (edgeLo (shEnds pk m σ 1).flatten) = _
+    rw [lowBytesWord_eq, edgeLo, List.take_take, min_self]
+  · refine ⟨leNat (edgeHi (shEnds pk m σ 1).flatten), lt64 _, ?_, by simp, fun _ => leNat_edgeHi_ends (by norm_num)⟩
+    show Prover.lowBytesWord (edgeHi (shEnds pk m σ 1).flatten) = _
+    rw [lowBytesWord_eq, edgeHi, List.take_take, min_self]
+  · refine ⟨leNat (edgeLo (shEnds pk m σ 2).flatten), lt64 _, ?_, by simp, by simp⟩
+    show Prover.lowBytesWord (edgeLo (shEnds pk m σ 2).flatten) = _
+    rw [lowBytesWord_eq, edgeLo, List.take_take, min_self]
+  · refine ⟨leNat (edgeHi (shEnds pk m σ 2).flatten), lt64 _, ?_, by simp, fun _ => leNat_edgeHi_ends (by norm_num)⟩
+    show Prover.lowBytesWord (edgeHi (shEnds pk m σ 2).flatten) = _
+    rw [lowBytesWord_eq, edgeHi, List.take_take, min_self]
+
 end Parts
 
 end
