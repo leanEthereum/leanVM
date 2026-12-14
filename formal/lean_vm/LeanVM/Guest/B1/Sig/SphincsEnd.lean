@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SharedSpe
+public import LeanVM.Guest.B1.Sig.SphincsGlue
 public import LeanVM.Guest.B1.Sig.SphincsDigest
 public import LeanVM.Guest.B1.Sig.SphincsLinksAll
 public import LeanVM.Guest.B1.Sig.SpLayerLinksAll
@@ -38,14 +39,6 @@ open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protoco
 @[expose] public section
 
 variable {rd : Reader} {ρ : SphName → E}
-
-/-! ## A layer's call -/
-
-/-- **Layer `l`'s call** at the valuation `ρ'` of `sp_layer`'s names: its parameters are the call's
-arguments, its body holds, it returns the layer's leaf slot. -/
-def SpLayerAt (rd : Reader) (ρ : SphName → E) (l : ℕ) (ρ' : LName → E) : Prop :=
-  spLayerRef.params.map ρ' = (spLayerArgs l).map (Tm.eval ρ) ∧ Cmd.SatList rd ρ' spLayerRef.body ∧
-    spLayerRef.rets.map (Tm.eval ρ') = [ρ (.leaf l 0), ρ (.leaf l 1)]
 
 /-! ## Verification -/
 
@@ -136,22 +129,11 @@ theorem spLayersAt_of_framesP {P : Program} {C : CallRel} {V : B1.FrameMap} {σ 
     SpLayersAt rd σ (spLayersOf σ V) := fun l hl =>
   sp_layer_frame hP hV (sphincs_calls hh l hl)
 
-/-- **What the pieces of the check's proof conclude**, for the valuations the check meets: whenever
-the check's commands hold on a memory image's reader and `main`'s window table, and its three
-`sp_layer` calls are valuations of `spLayerRef`, there are an index and FORS leaf indices for which
-`SpParts` holds, the key's root being the digest input's cells `2` and `3` at byte `8`
-(`sp_root_cells`). -/
-def SpPartsOf : Prop :=
-  ∀ (rd : Reader) (ρ : SphName → E) (ρl : ℕ → LName → E), Cmd.SatList rd ρ sphincsRef → ImageReader rd →
-    ByteBits rd (ρ .bb) → (∀ l < 3, SpLayerAt rd ρ l (ρl l)) →
-      ∃ (index : ℕ) (indices : List ℕ),
-        SpParts ρ ρl (spHint ρ).pBytes (placedBytes (4 : Fin 8) [spDg2.eval ρ, spDg3.eval ρ]) index indices
-
-/-- **`verify_lean_sphincs(signer, tabs)` is sound**, inline in `main_loop3` as `sphSeg`, given the
-pieces of its proof (`SpPartsOf`): the claim at the pointer is the claim of the key and the message
-the hint spells, and, on a memory image's reader and main's window table, the signature the check
-and its layers' calls read verifies the message under the key. -/
-theorem verify_lean_sphincs_sound (hP : SpPartsOf) :
+/-- **`verify_lean_sphincs(signer, tabs)` is sound**, inline in `main_loop3` as `sphSeg`: the claim at
+the pointer is the claim of the key and the message the hint spells, and, on a memory image's reader
+and main's window table, the signature the check and its layers' calls read verifies the message
+under the key (`sp_parts`, `sp_verify`). -/
+theorem verify_lean_sphincs_sound :
     verify_lean_sphincs_sound_Spec sphSeg sphSigner sphBb fn_idx% «sp_layer» spLayerR SpLayersAt
       (fun τ ρl => spSigOf (sphMap.rho τ) ρl) := by
   intro C rd hC σ rest next kret hb
@@ -159,8 +141,7 @@ theorem verify_lean_sphincs_sound (hP : SpPartsOf) :
   refine ⟨hr, spPk (spHint (sphMap.rho σ)), spMsg (spHint (sphMap.rho σ)), ?_, fun himg hbyte ρl hl => ?_⟩
   · rw [← hsig]
     exact sp_claim_sound hs
-  · obtain ⟨index, indices, hp⟩ := hP rd _ ρl hs himg (by rw [hbb]; exact hbyte) hl
-    exact sp_verify hs hp
+  · exact sp_verify hs (sp_parts hs himg (by rw [hbb]; exact hbyte) hl)
 
 end
 end LeanVM.Guest.B1.Sig
