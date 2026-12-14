@@ -13,7 +13,7 @@ Composes the symbolically executed wrapper blocks (`NativeRustcX64.Wrapper.Xmss.
 `zmms`/`df` preservation across any `Host` via `stripZmmsDfHost` + `Eventually.lift_stripZmmsDf`:
 
 - `verify_bool_confined`: `xmss_verify_bool` forwards `(pk, msg, sig)` to `xmss_verify`
-  and returns `1` iff `LeanXmss.verifyWithKeccak` accepts the bytes, confined to its
+  and returns `1` iff `LeanXmss.verify` accepts the bytes, confined to its
   `5,888`-byte stack (+ 8 B return address), inputs, `.rodata`, and GOT slots
   `["xmss_verify", "memcpy", "memset"]`.
 - `verify_checked_invalid`: whenever `checkedErrorCode` rejects `(pk, pkLen, msg, msgLen, sig, sigLen)`,
@@ -21,7 +21,7 @@ Composes the symbolically executed wrapper blocks (`NativeRustcX64.Wrapper.Xmss.
   8-byte return address at `RSP` (zero input or stack reads/writes) with full ABI, `zmms`, and `df`
   preservation.
 - `verify_checked_valid_confined`: whenever `checkedErrorCode` accepts, `xmss_verify_checked`
-  calls `xmss_verify` and returns `0` iff `LeanXmss.verifyWithKeccak` accepts else `1`, confined
+  calls `xmss_verify` and returns `0` iff `LeanXmss.verify` accepts else `1`, confined
   to its `5,888`-byte stack (+ 8 B return address), inputs, `.rodata`, and GOT slots.
 -/
 
@@ -210,7 +210,7 @@ private theorem verify_confined_framed [Host]
       (fun st ↦
         st.pc = retAddr1 ∧
         rspOf st.data = rspOf m1 + 8#64 ∧
-        reg st.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        reg st.data .rax = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         SameOutside m1.dmem st.data.dmem (InRange (stackBottomAddr m1 xmssStackSize) xmssStackSize) ∧
         CalleeSavedAndMemKept m1 st.data)
@@ -340,7 +340,7 @@ private theorem verify_bool_confined_raw [Host]
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        reg finalState.data .rax = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
@@ -528,9 +528,9 @@ private theorem verify_bool_confined_raw [Host]
     hm2rsp hpc2' hm2regs h02same h02kept ?_
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs]
-  have hrax_val : st2.data.regs.get64 .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) := hrax2
+  have hrax_val : st2.data.regs.get64 .rax = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) := hrax2
   rw [hrax_val]
-  cases LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
+  cases LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
 
 /-- **x86-64 `xmss_verify_bool` is correct, read/write confined, and preserves `zmms` and `df`**. -/
 theorem verify_bool_confined [h : Host]
@@ -563,7 +563,7 @@ theorem verify_bool_confined [h : Host]
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        reg finalState.data .rax = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
@@ -945,7 +945,7 @@ private theorem verify_checked_valid_confined_raw [Host]
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        reg finalState.data .rax = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 0 else 1) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
@@ -1154,12 +1154,12 @@ private theorem verify_checked_valid_confined_raw [Host]
     hm2rsp hpc2' hm2regs h02same h02kept ?_
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs]
-  have hrax_val : st2.data.regs.get64 .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) := hrax2
+  have hrax_val : st2.data.regs.get64 .rax = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) := hrax2
   rw [hrax_val]
-  cases LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
+  cases LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
 
 /-- **x86-64 `xmss_verify_checked` on valid pointer/length inputs is correct, read/write confined,
-and preserves `zmms` and `df`**. Returns `0` iff `LeanXmss.verifyWithKeccak` accepts else `1`. -/
+and preserves `zmms` and `df`**. Returns `0` iff `LeanXmss.verify` accepts else `1`. -/
 theorem verify_checked_valid_confined [h : Host]
     {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash : Nat}
     (hChk : Placed XmssChecked.code kChk)
@@ -1192,7 +1192,7 @@ theorem verify_checked_valid_confined [h : Host]
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        reg finalState.data .rax = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 0 else 1) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧

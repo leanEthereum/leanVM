@@ -16,8 +16,7 @@ chain ends `chainEnds`, `wots.rs`), a Merkle node (`node`, `tree.rs`), the fold 
 `keccak256`'s `path_fold` (`root`, `NativeRustc.Keccak.pathFold`) and `verify` (`scheme.rs`); the
 parsing of the key and the signature (`PublicKey.fromBytes`, `Signature.fromBytes`) and
 `xmss_verify` on the three byte buffers (`xmssVerifyBytes`). `NativeRustc.Xmss.Verify` proves
-`xmssVerifyBytes` equal to `verifyFieldsWithKeccak` of the decoded inputs (`verify_decode_bytes`),
-which is `LeanXmss.verifyWithKeccak` of the bytes (`Native.XmssVerifier.verifyWithKeccak_mk`).
+`xmssVerifyBytes` equal to `LeanXmss.verify` of the bytes (`xmssVerifyBytes_eq_verify`).
 
 A digest, a randomizer, the public parameter and a chain value are 18 bytes, a message 36, the
 message digest 32, the codeword 72 digits of a byte each; the integers are Rust's (`u8`, `u32`,

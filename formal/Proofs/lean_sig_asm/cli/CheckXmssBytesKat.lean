@@ -1,15 +1,19 @@
-module
-
 import NativeRustc.Xmss.Verify
+import Fast.Keccak
+import Fast.Copy
+
+-- The statement's definitions the check runs, compiled with the fast Keccak (`Proofs/fast`).
+fast_copy_modules Spec
 
 /-!
-# End-to-end KAT check of `LeanXmss.verifyWithKeccak` on bytes
+# End-to-end KAT check of `LeanXmss.verify` on bytes
 
-Evaluates the expression of the end theorems' return value:
+Evaluates the expression of the `XmssAsm.Statement` theorems' return value:
 ```
-LeanXmss.verifyWithKeccak ⟨pk⟩ ⟨msg⟩ ⟨sig⟩
+LeanXmss.verify ⟨pk⟩ ⟨msg⟩ ⟨sig⟩
 ```
-and cross-checks it against `NativeRustc.Xmss.xmssVerifyBytes pk msg sig` on
+and cross-checks it against `NativeRustc.Xmss.xmssVerifyBytes pk msg sig` (which
+`NativeRustc.Xmss.xmssVerifyBytes_eq_verify` proves equal) on
 `crates/lean_xmss/tests/lean_xmss/known_answer.hex` (valid), every line of
 `known_answer_rejects.hex` (each rejected), and the known answer with one byte changed at each
 place of `derivedRejects` (each rejected).
@@ -34,12 +38,12 @@ partial def hexBytes (s : String) : Option (List UInt8) :=
     | [_] => none
   go s.toList
 
-/-- `LeanXmss.verifyWithKeccak` of a 36-byte key, a 36-byte message and a 1894-byte signature. -/
+/-- `LeanXmss.verify` of a 36-byte key, a 36-byte message and a 1894-byte signature. -/
 def statementVerify (pk msg sig : List UInt8) : Option Bool :=
   if hpk : pk.toArray.size = 36 then
     if hmsg : msg.toArray.size = 36 then
-      if hsig : sig.toArray.size = LeanXmss.signatureByteCount then
-        some (LeanXmss.verifyWithKeccak ⟨⟨pk.toArray, hpk⟩⟩ ⟨⟨msg.toArray, hmsg⟩⟩
+      if hsig : sig.toArray.size = _root_.LeanXmss.signatureByteCount then
+        some (_root_.LeanXmss.verify ⟨⟨pk.toArray, hpk⟩⟩ ⟨⟨msg.toArray, hmsg⟩⟩
           ⟨⟨sig.toArray, hsig⟩⟩)
       else none
     else none
@@ -99,7 +103,7 @@ def badLengths (pk msg sig : List UInt8) : Option String :=
 end CheckXmssBytesKat
 
 open CheckXmssBytesKat in
-public def main (args : List String) : IO UInt32 := do
+def main (args : List String) : IO UInt32 := do
   let cratesDir : System.FilePath := match args with
     | [dir] => dir
     | _ => "../../crates"

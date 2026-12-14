@@ -5,7 +5,7 @@ public import Bridge.XmssAsm.Statement.Sizes
 public import Bridge.Elf.Arm.Host
 public import Bridge.Elf.Arm.Basic
 public import Bridge.Elf.Arm.Data
-public import Elf.Arm.Restrict
+public import Bridge.Elf.ReadRegions
 public import Bridge.Elf.Arm.Spec.Mem
 public import Bridge.NativeRustcArm.Rodata.Names
 public import Bridge.NativeRustcArm.Code.Xmss
@@ -27,7 +27,9 @@ public import Bridge.NativeRustcArm.Wrapper.Code.XmssChecked
 Statement-only module defining `VerifyCorrect`, `VerifyConfined`, the statements of the bindings
 wrappers `xmss_verify_bool` and `xmss_verify_checked`, and `Theorems` for the AArch64 `xmss_verify`
 assembly over `NativeRustcArm.Host`. Imports no proof or `Sym` modules.
-`XmssAsm.Arm` proves `XmssAsm.Arm.theorems_hold : Theorems` under Lean's three standard axioms.
+
+The end theorem is `XmssAsm.Arm.theorems_hold : Theorems`, proved in
+`Proofs/lean_sig_asm/XmssAsm/Arm.lean` under Lean's three standard axioms.
 -/
 
 @[expose] public section
@@ -122,7 +124,7 @@ def VerifyCorrect : Prop :=
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = retOf initState ∧
-        finalState.data.regs.X0 = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState xmssStackSize) xmssStackSize) ∧
         Saved initState finalState.data)
@@ -165,7 +167,7 @@ def VerifyConfined : Prop :=
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
-        finalState.data.regs.X0 = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState xmssStackSize) xmssStackSize) ∧
         Saved confinedState finalState.data)
@@ -211,7 +213,7 @@ def WrapperBoolConfined : Prop :=
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
-        finalState.data.regs.X0 = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState wrapperStackSize) wrapperStackSize) ∧
         Saved confinedState finalState.data)
@@ -271,7 +273,7 @@ def WrapperCheckedValidConfined : Prop :=
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
-        finalState.data.regs.X0 = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
+        finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState wrapperStackSize) wrapperStackSize) ∧
         Saved confinedState finalState.data)
@@ -301,7 +303,7 @@ def WrapperBoolCorrect : Prop :=
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = retOf initState ∧
-        finalState.data.regs.X0 = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState wrapperStackSize) wrapperStackSize) ∧
         Saved initState finalState.data)
@@ -352,7 +354,7 @@ def WrapperCheckedValidCorrect : Prop :=
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = retOf initState ∧
-        finalState.data.regs.X0 = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
+        finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState wrapperStackSize) wrapperStackSize) ∧
         Saved initState finalState.data)

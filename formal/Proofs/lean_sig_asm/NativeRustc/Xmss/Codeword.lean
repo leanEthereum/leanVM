@@ -1,7 +1,8 @@
 module
 
 public import NativeRustc.Xmss.Model
-public import NativeRustc.Digest
+public import NativeRustc.Digest18
+public import NativeRustc.Sphincs.Codeword
 public import Spec.Schemes.LeanXmss
 
 /-!
@@ -9,42 +10,17 @@ public import Spec.Schemes.LeanXmss
 
 `is_codeword`'s count of the low bits plus twice the high bits of a lane's digits is their sum
 (`digitSum_eq`), so the three lanes of a digest's first 18 bytes, the third shifted past its zero
-bytes, sum the 72 digits of the digest (`isCodeword_valueLanes`): in whatever order, the
-statement's (`digitSum_digestDigits`). On a digest whose first 18 bytes are those of `D`, `codeword`
-is `LeanXmss.Codeword.decode`'s test (`isCodeword_iff`, `codeword_eq`), and its digits are
-`digestDigits D` (`getD_digits`). The lanes read a little-endian number's leading and trailing
-bytes (`NativeRustc.leNat_take`, `NativeRustc.leNat_drop`).
+bytes, sum the 72 digits of those bytes (`isCodeword_valueLanes`). In each byte the statement's
+digits (`HashSig.base2b` of the digest, 2 bits each, the most significant first) are the same
+digits in the other order (`digit_eq`), so `codeword` is the statement's test with the digits of
+`digits` (`codeword_eq`, `digits_eq_hash`).
 -/
 
 @[expose] public section
 
-namespace NativeRustc
-
-/-- The number of the first `m` bytes: the number modulo `256^m`. -/
-theorem leNat_take (b : List UInt8) (m : Nat) : leNat (b.take m) = leNat b % 256 ^ m := by
-  by_cases hm : m ≤ b.length
-  · have hl : (b.take m).length = m := by simp [hm]
-    conv_rhs => rw [← List.take_append_drop m b, leNat_append, hl]
-    have := leNat_lt (b.take m)
-    rw [hl] at this
-    rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt this]
-  · rw [List.take_of_length_le (by omega), Nat.mod_eq_of_lt
-      (lt_of_lt_of_le (leNat_lt b) (Nat.pow_le_pow_right (by decide) (by omega)))]
-
-/-- The number of the bytes from `k`: the number divided by `256^k`. -/
-theorem leNat_drop (b : List UInt8) {k : Nat} (hk : k ≤ b.length) :
-    leNat (b.drop k) = leNat b / 256 ^ k := by
-  have hl : (b.take k).length = k := by simp [hk]
-  conv_rhs => rw [← List.take_append_drop k b, leNat_append, hl]
-  have := leNat_lt (b.take k)
-  rw [hl] at this
-  rw [Nat.add_mul_div_left _ _ (by positivity), Nat.div_eq_of_lt this, Nat.zero_add]
-
-end NativeRustc
-
 namespace NativeRustc.Xmss
 
-open HashSig LeanXmss
+open NativeRustc.Keccak Native.Keccak
 
 /-- The sum of the `n` low base-4 digits of `x`. -/
 def digitSumNat (x n : Nat) : Nat := ∑ k ∈ Finset.range n, x / 4 ^ k % 4
@@ -112,95 +88,142 @@ theorem digitSum_eq (w : UInt64) : digitSum w = digitSumNat w.toNat 32 := by
   have h1 : (2 * i + 1) % 2 = 1 := by omega
   simp [h0, h1]
 
-/-- The lanes of a digest whose first 18 bytes are `D`'s: `D`'s words, the last its 16 high
-bits. -/
-theorem valueLanes_eq {bytes : List UInt8} {D : Digest} (h : bytes.take 18 = le18 D) :
+/-- The lanes of a digest of at least 18 bytes: the number of its first 18 bytes, in 64-bit
+words, the last its 16 high bits. -/
+theorem valueLanes_eq {bytes : List UInt8} (h : 18 ≤ bytes.length) :
     valueLanes bytes =
-      [D.toNat.toUInt64, (D.toNat / 2 ^ 64).toUInt64, (D.toNat / 2 ^ 128).toUInt64] := by
-  have hb : leNat (le18 D ++ List.replicate 6 0) = D.toNat := by
-    rw [leNat_append, leNat_le18, show leNat (List.replicate 6 (0 : UInt8)) = 0 from rfl,
-      Nat.mul_zero, Nat.add_zero]
-  have hl : (le18 D ++ List.replicate 6 0).length = 24 := by simp [length_le18]
-  have lane : ∀ k ≤ 24, (leNat (((le18 D ++ List.replicate 6 0).drop k).take 8)).toUInt64 =
-      (D.toNat / 256 ^ k).toUInt64 := by
+      [(leNat (bytes.take 18)).toUInt64, (leNat (bytes.take 18) / 2 ^ 64).toUInt64,
+        (leNat (bytes.take 18) / 2 ^ 128).toUInt64] := by
+  have hl18 : (bytes.take 18).length = 18 := by simp [h]
+  have hb : leNat (bytes.take 18 ++ List.replicate 6 0) = leNat (bytes.take 18) := by
+    rw [leNat_append, show leNat (List.replicate 6 (0 : UInt8)) = 0 from rfl, Nat.mul_zero,
+      Nat.add_zero]
+  have hl : (bytes.take 18 ++ List.replicate 6 0).length = 24 := by simp [hl18]
+  have lane : ∀ k ≤ 24, (leNat (((bytes.take 18 ++ List.replicate 6 0).drop k).take 8)).toUInt64 =
+      (leNat (bytes.take 18) / 256 ^ k).toUInt64 := by
     intro k hk
     apply UInt64.toNat_inj.mp
     rw [Nat.toUInt64_eq, Nat.toUInt64_eq, UInt64.toNat_ofNat', UInt64.toNat_ofNat', leNat_take,
       leNat_drop _ (by omega), hb, show (256 : Nat) ^ 8 = 2 ^ 64 by norm_num, Nat.mod_mod]
-  simp only [valueLanes, h, List.range_succ, List.range_zero, List.nil_append,
-    List.map_cons, List.map_nil, List.cons_append, lane _ (by omega : 8 * 0 ≤ 24),
-    lane _ (by omega : 8 * 1 ≤ 24), lane _ (by omega : 8 * 2 ≤ 24)]
-  norm_num
+  have l0 := lane 0 (by omega)
+  have l1 := lane 8 (by omega)
+  have l2 := lane 16 (by omega)
+  simp only [valueLanes, List.range_succ, List.range_zero, List.nil_append]
+  norm_num at l0 l1 l2 ⊢
+  exact ⟨l0, l1, l2⟩
 
 /-- **`is_codeword` of the lanes sums the 72 digits of the digest's first 18 bytes.** -/
-theorem isCodeword_valueLanes {bytes : List UInt8} {D : Digest} (h : bytes.take 18 = le18 D) :
-    isCodeword (valueLanes bytes) = (digitSumNat D.toNat 72 == 147) := by
-  have hD : D.toNat < 2 ^ 144 := D.isLt
-  have hc : ((D.toNat / 2 ^ 128).toUInt64 <<< (48 : UInt64)).toNat = D.toNat / 4 ^ 64 * 4 ^ 24 := by
+theorem isCodeword_valueLanes {bytes : List UInt8} (h : 18 ≤ bytes.length) :
+    isCodeword (valueLanes bytes) = (digitSumNat (leNat (bytes.take 18)) 72 == 147) := by
+  have hD : leNat (bytes.take 18) < 2 ^ 144 := by
+    have := leNat_lt (bytes.take 18)
+    rwa [show (bytes.take 18).length = 18 by simp [h], show (256 : Nat) ^ 18 = 2 ^ 144 by norm_num] at this
+  rw [valueLanes_eq h]
+  generalize leNat (bytes.take 18) = N at hD ⊢
+  have hc : ((N / 2 ^ 128).toUInt64 <<< (48 : UInt64)).toNat = N / 4 ^ 64 * 4 ^ 24 := by
     rw [UInt64.toNat_shiftLeft, Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.shiftLeft_eq]
     norm_num
     omega
-  have ha : digitSumNat D.toNat.toUInt64.toNat 32 = digitSumNat D.toNat 32 := by
+  have ha : digitSumNat N.toUInt64.toNat 32 = digitSumNat N 32 := by
     rw [Nat.toUInt64_eq, UInt64.toNat_ofNat', show (2 : Nat) ^ 64 = 4 ^ 32 by norm_num,
       digitSumNat_mod _ le_rfl]
-  have hb : digitSumNat (D.toNat / 2 ^ 64).toUInt64.toNat 32 = digitSumNat (D.toNat / 4 ^ 32) 32 := by
+  have hb : digitSumNat (N / 2 ^ 64).toUInt64.toNat 32 = digitSumNat (N / 4 ^ 32) 32 := by
     rw [Nat.toUInt64_eq, UInt64.toNat_ofNat', show (2 : Nat) ^ 64 = 4 ^ 32 by norm_num,
       digitSumNat_mod _ le_rfl]
-  have hcs : digitSumNat (D.toNat / 4 ^ 64 * 4 ^ 24) 32 = digitSumNat (D.toNat / 4 ^ 32 / 4 ^ 32) 8 := by
+  have hcs : digitSumNat (N / 4 ^ 64 * 4 ^ 24) 32 = digitSumNat (N / 4 ^ 32 / 4 ^ 32) 8 := by
     rw [Nat.div_div_eq_div_mul, ← pow_add]
     exact digitSumNat_mul_pow _ 24 8
-  rw [valueLanes_eq h, isCodeword, digitSum_eq, digitSum_eq, digitSum_eq, hc, ha, hb, hcs,
+  rw [isCodeword, digitSum_eq, digitSum_eq, digitSum_eq, hc, ha, hb, hcs,
     show 72 = 32 + (32 + 8) from rfl, digitSumNat_add, digitSumNat_add, Nat.add_assoc]
 
-/-- A digit of `digestDigits` as a number: digit `4 q + r` is base-4 digit `4 q + 3 - r`. -/
-theorem digestDigits_val {n : Nat} (D : Digest) (i : Fin n) :
-    (digestDigits D i).val = D.toNat / 4 ^ (4 * (i.val / 4) + (3 - i.val % 4)) % 4 := by
-  rw [digestDigits, BitVec.val_toFin, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow,
-    show 8 * (i.val / 4) + 6 - 2 * (i.val % 4) = 2 * (4 * (i.val / 4) + (3 - i.val % 4)) by
-      omega, pow_mul]
-  rfl
+/-- Byte `k` of a little-endian number. -/
+theorem leNat_div_mod (b : List UInt8) {k : Nat} (hk : k < b.length) :
+    leNat b / 256 ^ k % 256 = b[k].toNat := by
+  rw [← leNat_drop b hk.le, List.drop_eq_getElem_cons hk, leNat_cons]
+  have := b[k].toNat_lt
+  omega
 
-/-- **The statement's digit sum is the sum of the digest's 72 base-4 digits.** -/
-theorem digitSum_digestDigits (D : Digest) :
-    HashSig.digitSum (digestDigits (n := chainCount) D) = digitSumNat D.toNat 72 := by
-  rw [HashSig.digitSum, List.sum_ofFn]
-  simp only [digestDigits_val]
-  rw [Fin.sum_univ_eq_sum_range (fun i ↦ D.toNat / 4 ^ (4 * (i / 4) + (3 - i % 4)) % 4) chainCount,
-    digitSumNat]
-  refine Finset.sum_nbij' (fun i ↦ 4 * (i / 4) + (3 - i % 4)) (fun i ↦ 4 * (i / 4) + (3 - i % 4))
-    ?_ ?_ ?_ ?_ (fun _ _ ↦ rfl) <;> intro a ha <;> simp only [Finset.mem_range, chainCount] at ha ⊢ <;> omega
+/-- A digit of a byte: `(b >> s) & 3` for `s = 6 - 2 r`. -/
+theorem digit_toNat (b : UInt8) {r : Nat} (hr : r < 4) :
+    ((b >>> (6 - 2 * r).toUInt8) &&& 3).toNat = b.toNat / 4 ^ (3 - r) % 4 := by
+  have h3 : ∀ n : Nat, n &&& 3 = n % 4 := fun n ↦ Nat.and_two_pow_sub_one_eq_mod n 2
+  interval_cases r <;>
+    simp [UInt8.toNat_and, UInt8.toNat_shiftRight, Nat.toUInt8, UInt8.toNat_ofNat, h3,
+      Nat.shiftRight_eq_div_pow]
 
-/-- **`is_codeword` is `Codeword.Valid`** of the digest's first 18 bytes. -/
-theorem isCodeword_iff {bytes : List UInt8} {D : Digest} (h : bytes.take 18 = le18 D) :
-    isCodeword (valueLanes bytes) = true ↔ Codeword.Valid D := by
-  rw [isCodeword_valueLanes h, beq_iff_eq, Codeword.Valid, digitSum_digestDigits, targetSum]
+/-- **The statement's digit `i`** of a 32-byte hash, a 2-bit digit of byte `i / 4`, is the
+digit `4 (i / 4) + 3 - i % 4` of the number of its first 18 bytes, and `digits`'. -/
+theorem digit_eq (h : List UInt8) (hh : h.length = 32) {i : Nat} (hi : i < 72) :
+    _root_.HashSig.ofBigEndian h / 2 ^ (256 - 2 * (i + 1)) % 4 =
+      ((digits h)[i]'(by simp [digits]; omega)).toNat := by
+  have hb := NativeRustc.Sphincs.ofBigEndian_div_mod h hh (q := i / 4) (by omega)
+  rw [show 32 - 1 - i / 4 = 31 - i / 4 by omega] at hb
+  have hs : 256 - 2 * (i + 1) = 8 * (31 - i / 4) + 2 * (3 - i % 4) := by omega
+  simp only [digits, List.getElem_map, List.getElem_range, List.getD_eq_getElem?_getD,
+    List.getElem?_eq_getElem (show i / 4 < h.length by omega), Option.getD_some]
+  rw [digit_toNat _ (Nat.mod_lt _ (by omega)), ← hb, hs, pow_add, pow_mul, pow_mul,
+    ← Nat.div_div_eq_div_mul]
+  have h256 : (2 : Nat) ^ 8 = 256 := rfl
+  rw [h256, show (2 : Nat) ^ 2 = 4 from rfl]
+  generalize _root_.HashSig.ofBigEndian h / 256 ^ (31 - i / 4) = X
+  have hk : 3 - i % 4 ≤ 3 := by omega
+  generalize 3 - i % 4 = k at hk ⊢
+  interval_cases k <;> norm_num <;> omega
 
-/-- **`codeword` is `Codeword.decode`'s test**, with the digits of `digits`. -/
-theorem codeword_eq {bytes : List UInt8} {D : Digest} (h : bytes.take 18 = le18 D) :
-    codeword bytes = if Codeword.Valid D then some (digits bytes) else none := by
-  rw [codeword]
-  by_cases hv : Codeword.Valid D
-  · rw [ite_eq_left ((isCodeword_iff h).mpr hv), ite_eq_left hv]
-  · rw [ite_eq_right (mt (isCodeword_iff h).mp hv), ite_eq_right hv]
+/-- **`digits`' digits are the statement's** `base2b` of a 32-byte hash. -/
+theorem digits_eq_hash (h : List UInt8) (hh : h.length = 32) :
+    _root_.HashSig.base2b h 2 _root_.LeanXmss.chainCount = (digits h).map UInt8.toNat := by
+  rw [show _root_.LeanXmss.chainCount = 72 from rfl]
+  apply List.ext_getElem (by simp [digits, _root_.HashSig.base2b])
+  intro i h1 h2
+  have hi : i < 72 := by simpa [_root_.HashSig.base2b] using h1
+  simp only [_root_.HashSig.base2b, hh, List.getElem_map, List.getElem_range]
+  exact digit_eq h hh hi
 
-/-- **Digit `i` of `digits`** is the statement's. -/
-theorem getD_digits {bytes : List UInt8} {D : Digest} (h : bytes.take 18 = le18 D) {i : Nat}
-    (hi : i < 72) :
-    ((digits bytes).getD i 0).toNat = (digestDigits (n := chainCount) D ⟨i, hi⟩).val := by
+/-- Digit `4 (i / 4) + 3 - i % 4` of the number of the first 18 bytes is `digits`' digit `i`. -/
+theorem digit_eq_leNat (h : List UInt8) (hh : h.length = 32) {i : Nat} (hi : i < 72) :
+    leNat (h.take 18) / 4 ^ (4 * (i / 4) + (3 - i % 4)) % 4 =
+      ((digits h)[i]'(by simp [digits]; omega)).toNat := by
   have hq : i / 4 < 18 := by omega
-  have hbyte : (bytes.getD (i / 4) 0).toNat = D.toNat / 256 ^ (i / 4) % 256 := by
-    have hl : i / 4 < (le18 D).length := by rw [length_le18]; exact hq
-    rw [← leNat_le18, leNat_div_mod _ hl, List.getD_eq_getElem?_getD,
-      ← List.getElem?_take_of_lt hq, h, List.getElem?_eq_getElem hl, Option.getD_some]
-  rw [digestDigits_val, digits, List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_range hi, Option.map_some, Option.getD_some, UInt8.toNat_and,
-    UInt8.toNat_shiftRight, hbyte, show 4 * (i / 4) + (3 - i % 4) = 4 * (i / 4) + (3 - i % 4) from rfl,
-    pow_add, pow_mul, show (4 : Nat) ^ 4 = 256 by norm_num, ← Nat.div_div_eq_div_mul]
-  generalize D.toNat / 256 ^ (i / 4) = y
-  have : i % 4 < 4 := Nat.mod_lt _ (by decide)
-  rcases (by omega : i % 4 = 0 ∨ i % 4 = 1 ∨ i % 4 = 2 ∨ i % 4 = 3) with hr | hr | hr | hr <;>
-    simp only [hr, Nat.toUInt8_eq, UInt8.toNat_ofNat', Nat.shiftRight_eq_div_pow,
-      show (3 : UInt8).toNat = 2 ^ 2 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod] <;>
-    norm_num <;> omega
+  have hl : i / 4 < (h.take 18).length := by simp; omega
+  have hb := leNat_div_mod (h.take 18) hl
+  rw [List.getElem_take] at hb
+  simp only [digits, List.getElem_map, List.getElem_range, List.getD_eq_getElem?_getD,
+    List.getElem?_eq_getElem (show i / 4 < h.length by omega), Option.getD_some]
+  rw [digit_toNat _ (Nat.mod_lt _ (by omega)), ← hb, pow_add, pow_mul,
+    show (4 : Nat) ^ 4 = 256 by norm_num, ← Nat.div_div_eq_div_mul]
+  generalize leNat (h.take 18) / 256 ^ (i / 4) = X
+  have hk : 3 - i % 4 ≤ 3 := by omega
+  generalize 3 - i % 4 = k at hk ⊢
+  interval_cases k <;> norm_num <;> omega
+
+/-- A sum over `List.range`. -/
+theorem sum_range_map (f : Nat → Nat) (n : Nat) :
+    ((List.range n).map f).sum = ∑ i ∈ Finset.range n, f i := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [List.range_succ, List.map_append, List.sum_append, ih, Finset.sum_range_succ]; simp
+
+/-- **The sum of `digits` is the digit sum of the number of the first 18 bytes.** -/
+theorem sum_digits (h : List UInt8) (hh : h.length = 32) :
+    ((digits h).map UInt8.toNat).sum = digitSumNat (leNat (h.take 18)) 72 := by
+  have : (digits h).map UInt8.toNat =
+      (List.range 72).map fun i ↦ leNat (h.take 18) / 4 ^ (4 * (i / 4) + (3 - i % 4)) % 4 := by
+    apply List.ext_getElem (by simp [digits])
+    intro i h1 h2
+    have hi : i < 72 := by simpa [digits] using h1
+    simp only [List.getElem_map, List.getElem_range]
+    exact (digit_eq_leNat h hh hi).symm
+  rw [this, sum_range_map, digitSumNat]
+  refine Finset.sum_nbij' (fun i ↦ 4 * (i / 4) + (3 - i % 4)) (fun i ↦ 4 * (i / 4) + (3 - i % 4))
+    ?_ ?_ ?_ ?_ (fun _ _ ↦ rfl) <;> intro a ha <;> simp only [Finset.mem_range] at ha ⊢ <;> omega
+
+/-- **`codeword` is the statement's test** that the digits sum to `T`. -/
+theorem codeword_eq (h : List UInt8) (hh : h.length = 32) :
+    codeword h = if (_root_.HashSig.base2b h 2 _root_.LeanXmss.chainCount).sum = _root_.LeanXmss.targetSum
+      then some (digits h) else none := by
+  rw [digits_eq_hash h hh, sum_digits h hh, codeword, isCodeword_valueLanes (by omega)]
+  simp only [_root_.LeanXmss.targetSum, beq_iff_eq]
+  split_ifs <;> simp_all
 
 end NativeRustc.Xmss

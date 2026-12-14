@@ -12,13 +12,13 @@ Composes the symbolically executed wrapper blocks (`NativeRustcArm.Wrapper.Xmss.
 `NativeRustcArm.XmssVerifier.verify_correct` at the wrapper's `bl xmss_verify`:
 
 - `verify_bool_confined`: `xmss_verify_bool` forwards `(pk, msg, sig)` to `xmss_verify` and returns
-  `1` iff `LeanXmss.verifyWithKeccak` accepts the bytes, confined to its `5,792`-byte stack plus
+  `1` iff `LeanXmss.verify` accepts the bytes, confined to its `5,792`-byte stack plus
   inputs and `.rodata`.
 - `verify_checked_invalid`: whenever `checkedErrorCode` rejects `(pk, pkLen, msg, msgLen, sig, sigLen)`,
   `xmss_verify_checked` returns the exact error code (`2..7`) in `X0` with zero data-memory
   accesses (empty confined memory) and full ABI register preservation.
 - `verify_checked_valid_confined`: whenever `checkedErrorCode` accepts, `xmss_verify_checked`
-  calls `xmss_verify` and returns `0` iff `LeanXmss.verifyWithKeccak` accepts else `1`, confined
+  calls `xmss_verify` and returns `0` iff `LeanXmss.verify` accepts else `1`, confined
   to its `5,792`-byte stack plus inputs and `.rodata`.
 -/
 
@@ -297,7 +297,7 @@ theorem verify_bool_confined [NativeRustcArm.Host]
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
-        finalState.data.regs.X0 = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
@@ -454,7 +454,7 @@ theorem verify_bool_confined [NativeRustcArm.Host]
     rfl (by decide +kernel) hsp0 hal0 hMap16_2 hFrame2 hm2sp hpc2' hm2regs h02same h02kept ?_
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs, hx02]
-  cases LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
+  cases LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
 
 private structure ArgsKept (m0 m : MachineData) : Prop where
   x0 : m.regs.X0 = m0.regs.X0
@@ -683,7 +683,7 @@ theorem verify_checked_invalid [NativeRustcArm.Host]
 
 /-- **AArch64 `xmss_verify_checked` on valid pointers/lengths is correct and read/write confined**,
 composed with `verify_correct` at its call. Returns `0` iff
-`LeanXmss.verifyWithKeccak` accepts else `1`. -/
+`LeanXmss.verify` accepts else `1`. -/
 theorem verify_checked_valid_confined [NativeRustcArm.Host]
     {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash : Nat}
     (hpChk : Placed XmssChecked.code kChk)
@@ -716,7 +716,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
-        finalState.data.regs.X0 = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
           then 0 else 1) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
@@ -891,7 +891,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
     rfl (by decide +kernel) hsp0 hal0 hMap16_2 hFrame2 hm2sp hpc2' hm2regs h02same h02kept ?_
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs, hx02]
-  cases LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
+  cases LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
 
 end
 

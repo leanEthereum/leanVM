@@ -1,6 +1,6 @@
 module
 
-public import NativeRustc.Xmss.Verify
+public import NativeRustc.Xmss.Model
 
 /-!
 # The parsed signature in rustc's layout

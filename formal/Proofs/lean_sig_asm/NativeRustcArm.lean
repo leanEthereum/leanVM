@@ -19,7 +19,7 @@ public import NativeRustcArm.Xmss
 
 The six shared functions meet their contracts wherever they are placed (`callees`), and the round
 constants in rustc's data are Keccak's (`Common.rc_data`, `RcAt.of_table`). rustc's leanXMSS
-verifier `xmss_verify` returns `LeanXmss.verifyWithKeccak` of its byte inputs
+verifier `xmss_verify` returns `LeanXmss.verify` of its byte inputs
 (`XmssVerifier.verify_correct`), also with every byte outside its stated regions unmapped
 (`XmssVerifier.verify_confined`). Their axioms are pinned below.
 -/

@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcX64.XmssVerify.Codeword.Loop
+public import NativeRustc.Digest
 
 /-!
 # Region 3: the codeword

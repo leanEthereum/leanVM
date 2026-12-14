@@ -10,7 +10,7 @@ public import NativeRustcArm.XmssVerify.Codeword.Spec
 public import NativeRustcArm.XmssVerify.Chains.Spec
 public import NativeRustcArm.XmssVerify.Leaf.Spec
 public import NativeRustcArm.XmssVerify.Fold.Spec
-public import Native.Xmss.Fields
+public import NativeRustc.Xmss.Verify
 public import NativeRustcArm.Mem.Memcpy
 public import NativeRustcArm.Mem.Memset
 public import NativeRustcArm.KeccakF.Spec
@@ -26,7 +26,7 @@ public import Elf.Arm.Restrict
 `Hasher::finalize`, `keccak256::hash`) as the host's program: from `xmss_verify`'s entry on raw byte
 buffers `pk` (36 bytes at X0), `msg` (36 bytes at X1) and `sig` (1894 bytes at X2), with its ABI stack,
 the round constants and the first 24 bytes of the framed context in place, the machine returns
-`LeanXmss.verifyWithKeccak` of the bytes in X0 and preserves its callee-saved registers, SP and
+`LeanXmss.verify` of the bytes in X0 and preserves its callee-saved registers, SP and
 every byte outside its stack (`verify_correct`). `verify_confined` removes every data-memory byte
 outside the stated regions.
 
@@ -159,7 +159,7 @@ theorem verify_correct
         -- B. Functional correctness (return value in X0):
         --    X0 is 1 iff the leanXMSS verifier accepts the bytes.
         finalState.data.regs.X0 =
-          (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+          (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         -- C. Memory framing (write confinement):
         --    Every byte outside the `xmssStackSize` bytes below entry SP is unchanged
         --    (including input buffers and .rodata).
@@ -174,7 +174,6 @@ theorem verify_correct
   have hPkLen : pkBytes.toList.length = pkSize := pkBytes.length_toList
   have hMsgLen : msgBytes.toList.length = msgSize := msgBytes.length_toList
   have hSigLen : sigBytes.toList.length = sigSize := sigBytes.length_toList
-  rw [Native.XmssVerifier.verifyWithKeccak_mk]
   have hrc : RcAt initState xmssStack := by
     obtain ⟨hb, hw, ha⟩ := hRoundConsts
     exact RcAt.of_table hb hw ha
@@ -185,9 +184,12 @@ theorem verify_correct
   rw [hPkLen] at hpkw hpka
   rw [hMsgLen] at hmsgw hmsga
   rw [hSigLen] at hsigw hsiga
-  exact verify_correct_of hpVerify (callees hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash)
+  refine Eventually.mono (verify_correct_of hpVerify (callees hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash)
     parse_spec digest_spec codeword_spec chains_spec leaf_spec fold_spec hPkLen hMsgLen hSigLen
-    ⟨hStackOk, hrc, hpkb, hpkw, hpka, hmsgb, hmsgw, hmsga, hsigb, hsigw, hsiga, hfcb, hfcw, hfca⟩
+    ⟨hStackOk, hrc, hpkb, hpkw, hpka, hmsgb, hmsgw, hmsga, hsigb, hsigw, hsiga, hfcb, hfcw, hfca⟩)
+    fun st ⟨h1, h2, h3, h4⟩ => ⟨h1, ?_, h3, h4⟩
+  exact h2.trans (congrArg (fun v : Bool ↦ if v = true then 1 else 0)
+    (NativeRustc.Xmss.xmssVerifyBytes_eq_verify pkBytes msgBytes sigBytes))
 
 /-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
 Kraken gives `nonmem_load` the proposition `False`. -/
@@ -247,7 +249,7 @@ theorem verify_confined
         finalState.pc = returnAddrOf confinedState ∧
         -- B. Functional correctness (return value in X0).
         finalState.data.regs.X0 =
-          (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+          (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         -- C. Memory framing (no writes outside the `xmssStackSize` bytes below entry SP).
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState xmssStackSize) xmssStackSize) ∧
