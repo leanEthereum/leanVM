@@ -92,7 +92,7 @@ Additionally, it asserts $\loc{o_1} \in \K$. It reads $\loc{o_3}$ in every mode,
 
 \vspace{5mm}
 
-\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits. It reads the input state from thirteen cells and two value slots (below), and writes, in one write mode, the output state, its first two cells, or its first $20$ bytes placed in two or three cells, to the cells $\loc{\gen^k\cdot o_{\mathit{out}}}$. A cell \texttt{KECCAK} reads or writes holds two lanes, in its \emph{low limb} $c_0$ and its \emph{high limb} $c_1$, and its top limb $c_2$ is zero. Bytes are little endian: the state's $200$ bytes are its lanes' in order, and a cell's $16$ bytes are its low limb's then its high limb's.
+\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits. It reads the input state from thirteen cells and two value slots (below), and writes, in one write mode, the output state, its first two cells, or its first $20$ bytes placed in two or three cells, to the cells $\loc{\gen^k\cdot o_{\mathit{out}}}$. A cell \texttt{KECCAK} reads or writes holds $16$ bytes, in its \emph{low limb} $c_0$ and its \emph{high limb} $c_1$, and its top limb $c_2$ is zero. Bytes are little endian: the state's $200$ bytes are its lanes' in order, and a cell's $16$ bytes are its low limb's then its high limb's.
 
 Cell $k$ of a state is read at the address below and holds the lanes below, in one of two layouts. The \emph{fill} limb, marked $\cdot$, is ignored on input and zero on output.
 \begin{center}
@@ -129,4 +129,4 @@ The \emph{value slot} at $o_x$ is the two cells $\loc{o_x}$ and $\loc{\gen\cdot 
 
 \emph{Value read.} Under $\kflag{val}$, the input's bytes $42$ to $61$ are the value of the slot at $o_{x_0}$ and its bytes $62$ to $81$ the value of the slot at $o_{x_1}$. The message cells hold zero at these bytes. Without $\kflag{val}$, the four cells of both slots are zero.
 
-\emph{Placed write.} Under $\kflag{place}_o$, the written cells, two or three when $o=14$, hold the output's first $20$ bytes at their bytes $o$ to $o+19$, counting $16$ bytes a cell. Their top limbs are zero, and nothing is asserted about their other bytes: $12$ over two cells, $28$ over three.
+\emph{Placed write.} Under $\kflag{place}_o$, the written cells, three when $o=14$ and two otherwise, hold the output's first $20$ bytes at their bytes $o$ to $o+19$, counting $16$ bytes a cell. Their top limbs are zero, and nothing is asserted about their other bytes: $12$ over two cells, $28$ over three.
