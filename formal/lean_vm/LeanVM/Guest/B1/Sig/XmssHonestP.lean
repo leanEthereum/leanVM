@@ -287,7 +287,7 @@ theorem xRanges_holds : Cmd.SatList rd (xHonest rd p pk e m sig) xRanges := by
       show 2 * r % 2 = 0 by omega, show (2 * r + 1) % 2 = 1 by omega]
     refine placedBytes_bytesCells ?_
     unfold xdSpareOf
-    split_ifs <;> exact xdSpare_length _ _ _ _ _
+    exact xdSpare_length _ _ _ _ _
   have hso : ∀ j, (xHonest rd p pk e m sig (.spare j)).limb 2 = 0 := fun j ↦ by
     rw [hsp]
     exact bytesCells_limb2' _ _
