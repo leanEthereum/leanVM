@@ -39,8 +39,6 @@ search, the chain starts, the chains, and for the two lower layers the tree rebu
 keys in leaf order, then its levels); the top layer's path is read from the kept levels and the
 surrogates. The deployed signer may compute independent calls in parallel: here they run in that
 order, with the same calls and inputs.
-
-Its SUF-CMA game and end statement are `Security/LeanSphincs.lean`'s.
 -/
 
 @[expose] public section
@@ -83,7 +81,7 @@ def attemptLimit : Nat := 2 ^ 32
 (hypertree pruning). -/
 def keptHeight : Nat := 10
 
-/-- `N`, the signatures a key makes at most: the end statement's limit on the signing requests. -/
+/-- `N`, the signatures a key makes at most. -/
 def signatureLimit : Nat := 340000
 
 /-- The scheme's tag, the 11 ASCII bytes of `leanSPHINCS`. -/

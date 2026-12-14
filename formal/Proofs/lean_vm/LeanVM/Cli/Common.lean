@@ -8,7 +8,7 @@ module
 
 import LeanVM.Cli.FastBytecode
 public import Spec.LeanIsa
-public import Security.LeanSphincs
+public import Spec.LeanSphincs
 
 /-!
 # What the drivers share

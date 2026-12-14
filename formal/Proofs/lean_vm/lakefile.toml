@@ -27,27 +27,11 @@ path = "../../Spec"
 name = "security"
 path = "../../Security"
 
-# The proofs shared by the projects: the random-permutation model's indifferentiability and the
-# ROM-to-RPM transfers for Keccak-256, the duplex lemma.
+# The proofs below leanVM's: the random-permutation model's indifferentiability and the ROM-to-RPM
+# transfers for Keccak-256, the fields' bridges, and the schemes' and LeanDA's facts.
 [[require]]
 name = "common"
 path = "../common"
-
-# The signature schemes whose security leanVM's formal/Proofs/lean_xmss and formal/Proofs/lean_sphincs prove,
-# and LeanDA, whose security formal/Proofs/lean_da proves: the schemes are in `Spec/` and `Security/`, and the
-# guest's modules import what is left of their Scheme modules, built here with this package's
-# toolchain and dependencies, so they come first: a later requirement's versions take precedence.
-[[require]]
-name = "lean-xmss-security"
-path = "../lean_xmss"
-
-[[require]]
-name = "lean-sphincs-security"
-path = "../lean_sphincs"
-
-[[require]]
-name = "lean-da-security"
-path = "../lean_da"
 
 [[require]]
 name = "mathlib"
@@ -159,6 +143,14 @@ srcDir = "cli"
 [[lean_exe]]
 name = "scheme-vectors"
 root = "SchemeVectors"
+srcDir = "cli"
+
+# The crates' known answers on the statement's schemes, compiled (cli/SignatureKat.lean): leanSPHINCS's
+# on its key generation, signer and verifier, and leanXMSS's on its verifier, public parameter and one-time
+# signer; not a default target, the gate's `vectors` runs it (`check-all.sh`).
+[[lean_exe]]
+name = "signature-kat"
+root = "SignatureKat"
 srcDir = "cli"
 
 # Writes the guest's core IR as data (`LeanVM/Guest/Data/Core*.lean`); `--check` fails when it

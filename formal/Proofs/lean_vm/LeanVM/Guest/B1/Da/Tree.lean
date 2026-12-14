@@ -7,17 +7,17 @@
 
 module
 
-public import LeanDa.WithHash
+public import Common.LeanDa.WithHash
 public import LeanVM.Guest.KeccakBytes
 public import LeanVM.Guest.B1.Da.Interface
 import LeanVM.Guest.B1.Main.DigestCells
 import Mathlib.Tactic.NormNum
-import LeanDa.WithHashBridge
+import Common.LeanDa.WithHashBridge
 
 /-!
 # The guest's trees as LeanDA's
 
-LeanDA (Benedikt Wagner's framework, ported and instantiated in `lean_da`) roots a tree over the
+LeanDA (Benedikt Wagner's framework, instantiated in `Common.LeanDa`) roots a tree over the
 leaves `f 0 … f (2^d - 1)` as `merkleRoot H d f`, its nodes `H (pairBytes l r)`; the guest keeps
 a node as the two cells of its digest (`nodeCells`, `cellRoot`). With `H = Da.keccak256Bytes`:
 
@@ -25,7 +25,7 @@ a node as the two cells of its digest (`nodeCells`, `cellRoot`). With `H = Da.ke
   is `merkleRoot keccak d (toBytes ∘ g)`; `cellRoot_mRoot`: as cells it is the guest's `cellRoot`;
 * `LeanDa.toBytes_toList`: LeanDA's digest bytes are this project's;
 * `treeRoot_range`: a tree built level by level (`LeanDa.treeRootWithHash`) has the root
-  `merkleRoot` (the statement of `lean_da`'s `treeRoot_map_range`, whose module this one cannot
+  `merkleRoot` (the statement of `Common.LeanDa`'s `treeRoot_map_range`, whose module this one cannot
   import).
 -/
 

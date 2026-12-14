@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Digest.Chain
 # Loops with calls; range checks by evaluation: the checks
 
 The definitions of `Digest/Loops.lean` (`rcBoundOk`, `rcConstOk`, `splitLoopF`, `loopShapeF`,
-`loopPre`), apart from their proofs: `main`'s and `lean_da`'s proofs evaluate these checks.
+`loopPre`), apart from their proofs: `main`'s and LeanDA's proofs evaluate these checks.
 -/
 
 namespace LeanVM.Guest.B1.Digest

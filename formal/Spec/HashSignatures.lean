@@ -12,7 +12,7 @@ address (`address`), and SHAKE256 over a permutation `π` in any monad
 `digestsOfPayload`), its digits (`digestDigits`), its tweakable hash's input and truncation
 (`hasherInput`, `truncateHash`), and over `π` the hash `H` (`keccakHash`) and its chains, paths and
 tree (`walkChain`, `foldPath`, `buildTree`). leanSPHINCS is stated on byte strings
-(`Spec/LeanSphincs.lean`). The uniform bytes of their secret keys are `Security/HashSignatures.lean`'s.
+(`Spec/LeanSphincs.lean`).
 -/
 
 @[expose] public section

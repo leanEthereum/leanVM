@@ -1,9 +1,6 @@
 module
 
 public import Spec.LeanVmGuest
-public import Security.LeanXmss
-public import Security.LeanSphincs
-public import Security.LeanDa
 public import Security.CostMachine
 
 /-!
@@ -33,9 +30,8 @@ form, `LeanDa.commitCells`, over Keccak-f[1600]), and each is orthogonal to the 
 `z`, `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` (`LeanDa.dualCodewordAt`, which the guest program builds
 from `z`: `da_vector`, `lean_ethereum.py`). Only where `z` is the root's membership challenge, as
 the deployed outer verifier derives it (no end statement here assumes it), does this imply
-LeanDA's relation (`LeanDa.relationWith`, at the deployed Keccak-f[1600]);
-`LeanDa.LeanDaMembershipSound` makes such rows codewords over the model's permutation, and no
-statement composes the two. -/
+LeanDA's relation (`LeanDa.relationWith`, at the deployed Keccak-f[1600]); that such rows are then
+codewords is LeanDA's security, which no statement here states. -/
 def MatrixWitness.Opens (root : Digest256) (z : E) (witness : MatrixWitness) : Prop :=
   1 ≤ witness.rows.length ∧ witness.rows.length ≤ LeanDa.maxRows ∧
     (∀ row ∈ witness.rows, row.length = 2 ^ LeanDa.logM) ∧

@@ -35,9 +35,8 @@ import LeanVM.Corollaries
 import LeanVM.Protocol.EndToEnd.Complete.Fixed
 import LeanVM.Parameters.CleanField
 import LeanVM.Parameters.Whir
-import LeanXmss.Scheme
-import Security.LeanSphincs
-import LeanDa.Scheme
+import Spec.LeanSphincs
+import Common.LeanDa.Scheme
 import LeanVM.Facts.Verifier
 import LeanVM.Guest.Batch.Def
 import LeanVM.Facts.DaWith

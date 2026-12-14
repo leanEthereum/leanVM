@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.ThRow
-public import Security.LeanSphincs
+public import Spec.LeanSphincs
 import LeanVM.Guest.Value.KeccakLayout
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring

@@ -106,7 +106,6 @@ BRIDGE_INGEST_ROOTS = {"Lean", "Batteries"}
 # Proof modules named `Statement`, by path from `FORMAL_DIR`, which the fence does not read: the
 # statements they state are in `FORMAL_DIR/Spec/` and `FORMAL_DIR/Security/`.
 NOT_STATEMENTS = {
-    "Proofs/lean_xmss/LeanXmss/Statement.lean",
     "Proofs/lean_vm/tests/LeanVMTests/Statement",
 }
 

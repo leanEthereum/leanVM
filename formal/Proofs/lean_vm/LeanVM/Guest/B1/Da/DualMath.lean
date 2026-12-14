@@ -8,7 +8,7 @@
 
 module
 
-public import LeanDa.Subspace
+public import Common.LeanDa.Subspace
 
 /-!
 # The dual codeword, on words

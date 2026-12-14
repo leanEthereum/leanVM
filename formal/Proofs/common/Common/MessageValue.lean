@@ -1,6 +1,6 @@
 module
 
-public import Security.HashSignatures
+public import Spec.HashSignatures
 
 /-!
 # A message as a number

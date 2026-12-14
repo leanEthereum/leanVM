@@ -8,9 +8,9 @@
 
 module
 
-public import Security.LeanXmss
+public import Spec.LeanXmss
 public import Mathlib.Algebra.BigOperators.Fin
-import LeanXmss.Codec
+import Common.LeanXmss.Codec
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 

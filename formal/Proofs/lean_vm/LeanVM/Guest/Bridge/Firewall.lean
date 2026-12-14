@@ -16,11 +16,10 @@ open Lean Elab Command in
   let forbidden := [`LeanVM.Guest.Bridge.Prefix, `LeanVM.Guest.Bridge.Cells,
     `LeanVM.Guest.Bridge.Track, `LeanVM.Guest.Bridge.RefTrace, `LeanVM.Guest.Bridge.RefHonest,
     `LeanVM.Guest.Bridge.TrackHonest, `LeanVM.Guest.Mode, `LeanVM.Guest.B1, `LeanVM.Protocol,
-    `LeanVM.Facts.Verifier, `LeanVM.Guest.Logic, `LeanVM.Guest.Bytecode, `LeanVM.Prover, `LeanXmss,
-    `Sphincs, `LeanDa, `Common, `Spec.LeanVm, `Security.LeanVm, `Spec.LeanVmGuest,
-    `Security.LeanVmGuest, `Spec.LeanXmss, `Security.LeanXmss, `Spec.LeanSphincs,
-    `Security.LeanSphincs, `Spec.LeanDa, `Security.LeanDa, `Security.CostMachine,
-    `Security.Theorems, `Security.Corollaries]
+    `LeanVM.Facts.Verifier, `LeanVM.Guest.Logic, `LeanVM.Guest.Bytecode, `LeanVM.Prover, `Common,
+    `Spec.LeanVm, `Security.LeanVm, `Spec.LeanVmGuest, `Security.LeanVmGuest, `Spec.LeanXmss,
+    `Spec.LeanSphincs, `Spec.LeanDa, `Security.CostMachine, `Security.Theorems,
+    `Security.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦
     (forbidden.any (·.isPrefixOf m) && !fieldBridge.contains m) ||
       ((`Spec.Prover).isPrefixOf m && m != `Spec.Prover.Execute)

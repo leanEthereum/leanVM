@@ -7,7 +7,7 @@ public import Spec.HashSignatures
 
 The leanXMSS scheme (key generation, signing, verification, hashing with Keccak-256 over a
 permutation `π`), on what it shares with leanSPHINCS (`Spec/HashSignatures.lean`, namespace
-`HashSig`). Its SUF-CMA game and end statement are `Security/LeanXmss.lean`'s.
+`HashSig`).
 -/
 @[expose] public section
 
@@ -28,8 +28,8 @@ one-time keys. A leaf index `idx < 2^32` signs with key `idx`.
   or a seed. A chain step carries its key, chain and position, a leaf its key, a node its level and
   index.
 * `H` is the leanVM hash, Keccak-256 on the bytes of its input, over a permutation `π` of the Keccak
-  state (`keccakHash`): in the end statement (`Security/LeanXmss.lean`) the random permutation. The
-  secrets derive with SHAKE256 over the same `π` (`shake256`).
+  state (`keccakHash`): the deployed `π` is Keccak-f[1600]. The secrets derive with SHAKE256 over
+  the same `π` (`shake256`).
 * The secret key is the 32-byte seed `S`. `P || SK.prf = SHAKE256(keysTag || A_keys || S)` read to
   `18 + 32` bytes, `keysTag` the scheme's name and the key's first and last leaf index, `0` and
   `2^32 - 1`; the starts of key `e`'s chains are `SHAKE256(P || A_prf(e) || S)` read to `18 v`

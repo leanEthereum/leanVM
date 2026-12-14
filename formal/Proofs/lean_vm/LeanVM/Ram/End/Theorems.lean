@@ -3,9 +3,6 @@ module
 public import LeanVM.Ram.End.Extractor
 public import LeanVM.Ram.End.Decoder
 public import LeanVM.Guest.Batch.Vcv
-public import LeanXmss.Vcv
-public import Sphincs.Vcv
-public import LeanDa.Vcv
 public import Security.Theorems
 public import LeanVM.Guest.EndExecGaps
 import LeanVM.Ram.End.DecoderObligations
@@ -14,12 +11,6 @@ import LeanVM.Guest.Binding
 import LeanVM.Guest.EndExecFinal
 import LeanVM.Guest.Batch.End
 import LeanVM.Protocol.ExperimentRpm
-import XmssSecurity.EndRpm
-import XmssSecurity.Natural
-import Sphincs.Security
-import Sphincs.Natural
-import LeanDa.End
-import LeanDa.EndRpm
 
 /-!
 # The end theorems at the compiled programs
@@ -28,7 +19,7 @@ import LeanDa.EndRpm
 `compile PD`, from their facts (`ExtractorFacts`, `DecoderFacts` for `decode`, whose obligations
 hold: `decoderObligations_hold`) and the stack's
 (`StackFacts`), the end statements of the random-permutation model from their VCVio forms
-(`Protocol/ExperimentRpm.lean`, `Guest/Batch/End.lean`, the schemes' and LeanDA's).
+(`Protocol/ExperimentRpm.lean`, `Guest/Batch/End.lean`).
 `LeanVM.theorems_hold` is this at the compiled programs. `LeanVM.theorems_iff_vcv`:
 `Security.Theorems` is equivalent to the end statements in VCVio's model.
 -/
@@ -49,11 +40,6 @@ public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE
   statementDigestBinds := LeanVM.Guest.Binding.digest_binds
   guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds
   batchingSound := LeanVM.Guest.Batch.batchingSound_holds
-  leanXmssStronglyUnforgeable := XmssSecurity.leanXmss_rpm_security
-  leanSphincsStronglyUnforgeable := Sphincs.leanSphincsStronglyUnforgeable
-  leanDaComplete := LeanDa.leanDa_complete
-  leanDaPositionBinding := LeanDa.leanDa_positionBinding_rpm
-  leanDaMembershipSound := LeanDa.leanDa_membershipSound_rpm
 
 /--
 info: 'LeanVM.Ram.End.theorems_hold_of' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -74,27 +60,17 @@ public theorem theorems_iff_vcv (PE PD : CostMachine.Program) :
     Security.Theorems PE PD ↔
       (LeanVM.KnowledgeSoundnessVcv (LeanVM.extractorComputedByVcv PE) ∧ LeanVM.CompletenessVcv ∧
         LeanVM.Node.GuestKnowledgeSoundness PD ∧ LeanVM.Node.StatementDigestBinds ∧
-        LeanVM.Guest.Completeness.GuestExecutionComplete ∧ LeanVM.Guest.Batch.BatchingSoundVcv ∧
-        LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeableVcv ∧
-        Sphincs.LeanSphincsStronglyUnforgeableVcv ∧ LeanDa.LeanDaComplete ∧
-        LeanDa.LeanDaPositionBindingVcv ∧ LeanDa.LeanDaMembershipSoundVcv) := by
+        LeanVM.Guest.Completeness.GuestExecutionComplete ∧ LeanVM.Guest.Batch.BatchingSoundVcv) := by
   constructor
   · intro h
     exact ⟨(LeanVM.knowledgeSoundness_extractorComputedBy_iff_vcv PE).1
         h.leanVmKnowledgeSoundness,
       LeanVM.completeness_iff_vcv.1 h.leanVmCompleteness, h.guestKnowledgeSoundness,
       h.statementDigestBinds, h.guestExecutionComplete,
-      LeanVM.Guest.Batch.batchingSound_iff_vcv.1 h.batchingSound,
-      XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv.1 h.leanXmssStronglyUnforgeable,
-      Sphincs.leanSphincsStronglyUnforgeable_iff_vcv.1 h.leanSphincsStronglyUnforgeable,
-      h.leanDaComplete, LeanDa.leanDaPositionBinding_iff_vcv.1 h.leanDaPositionBinding,
-      LeanDa.leanDaMembershipSound_iff_vcv.1 h.leanDaMembershipSound⟩
-  · rintro ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
+      LeanVM.Guest.Batch.batchingSound_iff_vcv.1 h.batchingSound⟩
+  · rintro ⟨h1, h2, h3, h4, h5, h6⟩
     exact ⟨(LeanVM.knowledgeSoundness_extractorComputedBy_iff_vcv PE).2 h1,
-      LeanVM.completeness_iff_vcv.2 h2, h3, h4, h5, LeanVM.Guest.Batch.batchingSound_iff_vcv.2 h6,
-      XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv.2 h7,
-      Sphincs.leanSphincsStronglyUnforgeable_iff_vcv.2 h8, h9,
-      LeanDa.leanDaPositionBinding_iff_vcv.2 h10, LeanDa.leanDaMembershipSound_iff_vcv.2 h11⟩
+      LeanVM.completeness_iff_vcv.2 h2, h3, h4, h5, LeanVM.Guest.Batch.batchingSound_iff_vcv.2 h6⟩
 
 /--
 info: 'LeanVM.theorems_iff_vcv' depends on axioms: [propext, Classical.choice, Quot.sound]

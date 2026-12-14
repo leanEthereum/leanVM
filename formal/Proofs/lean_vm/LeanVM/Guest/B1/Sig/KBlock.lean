@@ -7,7 +7,7 @@
 
 module
 
-public import Security.LeanXmss
+public import Spec.LeanXmss
 public import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Semantics.KeccakBytes
 import LeanVM.Facts.Lanes

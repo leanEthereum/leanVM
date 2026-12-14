@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.Value.Pigeonhole
-import Security.LeanDa
+import Spec.LeanDa
 public import LeanVM.Guest.B1.Common.Basic
 public import Spec.Verifier.Layout
 import LeanVM.Guest.Value.Bits

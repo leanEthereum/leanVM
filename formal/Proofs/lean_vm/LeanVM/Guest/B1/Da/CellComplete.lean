@@ -12,7 +12,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.da_verify_cell
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Pack.P7.Core
-public import Security.LeanDa
+public import Spec.LeanDa
 import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Da.Interface
 

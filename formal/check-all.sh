@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds and checks the statement's two packages, `Spec` and `Security`, the six proof projects
+# Builds and checks the statement's two packages, `Spec` and `Security`, the three proof projects
 # (`Proofs/`) and the two machine-code projects (`Bridge/`) as .github/workflows/lean.yml does, one after
 # another, each in its own directory with its own manifest, then lean_vm against this repository's Rust
 # (`leanvm`). The files derived from the
@@ -7,8 +7,8 @@
 # `statement`, `lean_vm`, `leanvm` and `lean` need cargo; `lean_sig_asm` and `lean` need rustup, for the
 # pinned assembly (`Bridge/rustc/build.sh --check`). `lake build` at the root runs it.
 #
-#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_sphincs] [lean_da] [lean_vm] [elf] [lean_sig_asm] [leanvm]
-#   (default: all nine; `lean` is the first eight, the first six built together first, and `vectors` is `leanvm`)
+#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_vm] [elf] [lean_sig_asm] [leanvm]
+#   (default: all six; `lean` is the first five, the first three built together first, and `vectors` is `leanvm`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
 # `lake` itself cannot, as it reserves about 1 GB of address space per job: every build runs in
@@ -270,46 +270,9 @@ common() {
   build Proofs/common 'Common'
   axioms Proofs/common Common Common.indifferentiability Common.transfer Common.transfer2 \
     Common.keccak256_transfer Common.keccak256_transfer2 \
-    Common.SufCma.rpm_le_romB Common.SufCma.stronglyUnforgeable_of_romBoundAdv \
-    Common.SeedDuplex.duplex_le Rpm.Pr_run Rpm.SufCma.stronglyUnforgeable_iff_vcv \
+    Rpm.Pr_run LeanDa.commitCodewords_eq_commitCells \
     LeanVM.Parameters.K.ringEquivBF LeanVM.Parameters.E.ringEquivExt \
     LeanVM.Parameters.instFieldK LeanVM.Parameters.instFieldE
-}
-
-lean_xmss() {
-  no_escapes Proofs/lean_xmss
-  cache_get Proofs/lean_xmss
-  build Proofs/lean_xmss '(LeanXmss|XmssSecurity)'
-  axioms Proofs/lean_xmss XmssSecurity XmssSecurity.leanXmss_rom_adversary_bound \
-    XmssSecurity.leanXmss_rpm_security XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv
-}
-
-lean_sphincs() {
-  no_escapes Proofs/lean_sphincs
-  cache_get Proofs/lean_sphincs
-  # The kernel-checked certificates (`decide +kernel`) are the heavy modules.
-  build Proofs/lean_sphincs '(Sphincs|LeanSphincs)/'
-  axioms Proofs/lean_sphincs "Sphincs LeanSphincs" Sphincs.leanSphincsStronglyUnforgeable \
-    Sphincs.leanSphincsStronglyUnforgeable_iff_vcv leanSphincs.Rpm.standardUsers
-  # `together` builds it in lean_vm's workspace; on its own, the stage builds it here.
-  if [ -z "$axioms_in" ]; then
-    step "lean_sphincs: signature-kat, built"
-    python3 -I lake-build.py Proofs/lean_sphincs signature-kat || fail "lean_sphincs: signature-kat does not build"
-  fi
-  fast_check Proofs/lean_sphincs
-  bg "lean_sphincs: the crates' known answers on the statement's leanSPHINCS key generation, signer and verifier, and leanXMSS's one-time signer (signature-kat)" \
-    capped Proofs/lean_sphincs/.lake/build/bin/signature-kat ../crates ../crates/lean_sphincs/tests/lean_sphincs/known_answer.hex
-}
-
-# LeanDA's security, on Benedikt Wagner's framework for erasure code commitments (b-wagn/fv-pq-da),
-# instantiated with LeanDA.
-lean_da() {
-  no_escapes Proofs/lean_da
-  cache_get Proofs/lean_da
-  build Proofs/lean_da '(LeanDa|PqDas)'
-  axioms Proofs/lean_da LeanDa LeanDa.leanDa_complete LeanDa.leanDa_positionBinding_rpm \
-    LeanDa.leanDa_membershipSound_rpm LeanDa.commitCodewords_eq_commitCells \
-    LeanDa.leanDaPositionBinding_iff_vcv LeanDa.leanDaMembershipSound_iff_vcv
 }
 
 # The machine-code proofs of the functions that the signature verifiers share and of the leanSPHINCS verifier: their
@@ -417,41 +380,39 @@ lean_sig_asm() {
 }
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
-EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run test-runs)
-RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run)
+EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors signature-kat guest-diff leanvm-verify leanvm-prove
+  leanvm-execute guest-run test-runs)
+RUNS=(node-vectors scheme-vectors signature-kat guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run)
 
 # The projects' targets (the statement's through common's) and lean_vm's executables in one build from
-# lean_vm, whose workspace holds the other seven, so that their modules build beside lean_vm's instead of one
+# lean_vm, whose workspace holds the other four, so that their modules build beside lean_vm's instead of one
 # project after another. The projects' own builds below are then skipped, but the statement's: `Spec` and
 # `Security` always build on their own.
-TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @spec/Spec @security/Security @fast/Fast @common/Common
-  @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
-  @lean-sphincs-security/Sphincs @lean-sphincs-security/LeanSphincs @lean-sphincs-security/signature-kat
-  @lean-da-security/LeanDa)
+TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @spec/Spec @security/Security @fast/Fast @common/Common)
 together() {
   local p
   lakefiles
-  for p in Spec Security Proofs/fast Proofs/common Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da Proofs/lean_vm; do
+  for p in Spec Security Proofs/fast Proofs/common Proofs/lean_vm; do
     no_escapes "$p"
   done
   # Mathlib's cache in lean_vm's workspace alone: the other projects build in it, from its packages, and their axioms
   # are asked there, so their own packages are never read.
-  for p in common lean_xmss lean_sphincs lean_da; do once "cache:Proofs/$p" || true; done
+  once "cache:Proofs/common" || true
   cache_get Proofs/lean_vm
   # the checks that need no build but their executables, during the regeneration
   if wants lean_vm; then lean_vm_runs; fi
   if wants leanvm; then vectors; fi
   regen
   early_wait
-  step "the statement and the six proof projects: one build, its modules admitted by memory"
+  step "the statement and the three proof projects: one build, its modules admitted by memory"
   python3 -I lake-build.py Proofs/lean_vm "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
   # Its last step replays every module's warnings: the projects' own builds would only repeat them.
-  if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|LeanSphincs|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
+  if grep -E "^warning: Common.*has been deprecated" "$log/build.txt"; then
     fail "deprecated API"
   fi
   # Not `Spec` or `Security`: they build on their own, `Spec` in a workspace with no package (`spec`), where
   # nothing but Lean core and `Std.Data.HashMap` can be imported, `Security` in one with `Spec` alone.
-  for p in fast common lean_xmss lean_sphincs lean_da lean_vm; do once "build:Proofs/$p"; done
+  for p in fast common lean_vm; do once "build:Proofs/$p"; done
   axioms_in=Proofs/lean_vm
 }
 
@@ -532,6 +493,8 @@ vectors() {
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
   bg "leanvm: the known answers and both schemes' rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors
+  bg "leanvm: the crates' known answers on the statement's leanSPHINCS key generation, signer and verifier, and leanXMSS's one-time signer (signature-kat)" \
+    after exes in_lean_vm .lake/build/bin/signature-kat ../../../crates ../../../crates/lean_sphincs/tests/lean_sphincs/known_answer.hex
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff
 }
@@ -570,12 +533,12 @@ prover_diff() {
 projects=()
 for p in "$@"; do
   case $p in
-    lean) projects+=(together statement common lean_xmss lean_sphincs lean_da lean_vm elf lean_sig_asm) ;;
+    lean) projects+=(together statement common lean_vm elf lean_sig_asm) ;;
     vectors) projects+=(leanvm) ;;
     *) projects+=("$p") ;;
   esac
 done
-[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_xmss lean_sphincs lean_da lean_vm elf lean_sig_asm leanvm)
+[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_vm elf lean_sig_asm leanvm)
 # what the early build takes the early part of: the lean_vm builds and executables to come
 for p in "${projects[@]}"; do
   case $p in
@@ -586,7 +549,7 @@ for p in "${projects[@]}"; do
 done
 for p in "${projects[@]}"; do
   case $p in
-    together | statement | common | lean_xmss | lean_sphincs | lean_da | lean_vm | elf | lean_sig_asm | leanvm) "$p" ;;
+    together | statement | common | lean_vm | elf | lean_sig_asm | leanvm) "$p" ;;
     *) fail "unknown project $p" ;;
   esac
 done

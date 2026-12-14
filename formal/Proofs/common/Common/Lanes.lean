@@ -2,7 +2,6 @@ module
 
 public import Mathlib.Data.List.GetD
 public import Common.Keccak
-public import Common.HashOracle
 public import Common.Lemmas
 
 @[expose] public section
@@ -23,10 +22,6 @@ is byte `k` of lane `i`, little-endian (`KState.toRpm`, `Digest256.ofRpm`).
 * `lazyPerm_relabel`: the lazily sampled permutation of the lane states is the one of the byte
   states read through `stateEquiv` (a fresh answer is uniform among the unused points on either
   side, `uniformAvoiding_map`).
-* `Common.relabel`, `Common.runK_relabel`, `Common.isWeightBound_relabel`: a game of the model
-  with the hash oracle (`KSpecH`, on lanes) is the game with its permutation queries read on
-  bytes (`KSpecB`), with the same distribution against the lazily sampled permutation and the
-  same permutation calls.
 * `keccakNF_of_keep`: a state keeping lanes `16..24` of another keeps its capacity and its byte
   `135`, so the block that leads from one to the other is non-final (`Common.keccakNF`).
 -/
@@ -815,98 +810,3 @@ theorem toBytes_ofRpm (d : Common.DigestBytes) : (Digest256.ofRpm d).toBytes = d
   rw [toBytes_eq_toRpm, digestToRpm_ofRpm]
 
 end LeanVM.RpmVcv
-
-namespace Common
-
-open LeanVM LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.RpmVcv
-
-/-- **A game of the model with its permutation queries read on bytes**: coins and Keccak-256 as
-they are, a query `π x` or `π⁻¹ y` on lanes the query on the bytes of `x` or `y`, its answer read
-back on lanes. -/
-def relabel : QueryImpl KSpecH (OracleComp KSpecB)
-  | .inl n => liftM (KSpecB.query (.inl n))
-  | .inr (.inl m) => liftM (KSpecB.query (.inr (.inl m)))
-  | .inr (.inr q) => KState.ofRpm <$> liftM (KSpecB.query (.inr (.inr (mapQ stateEquiv q))))
-
-/-- The lanes' lazily sampled permutation, through the bytes. -/
-theorem lazyPerm_eq_lanePerm :
-    (fun x ↦ Common.lazyRandomPermutation (.forward x) : LeanVM.Semantics.KeccakState →
-        StateT (PermutationEdges LeanVM.Semantics.KeccakState) ProbComp LeanVM.Semantics.KeccakState) =
-      lanePerm (fun x ↦ KState.toRpm <$> Common.lazyRandomPermutation (S := LeanVM.Semantics.KeccakState)
-        (.forward (KState.ofRpm x))) := by
-  funext s
-  simp only [lanePerm, Functor.map_map]
-  rw [ofRpm_toRpm]
-  simp only [ofRpm_toRpm, id_map']
-
-/-- Each query of the model on lanes is its query on bytes, the edges read on lanes. -/
-theorem relabel_step (t : KSpecH.Domain) (s : PermutationEdges KState) :
-    Prod.map id projLog <$> ((realImpl keccakPadding KState.zero ∘ₛ relabel) t).run s =ᵈ
-      (kImplH t).run (projLog s) := by
-  rcases t with n | m | q
-  · simp only [QueryImpl.apply_compose, relabel, simulateQ_spec_query, realImpl, kImplH]
-    simp only [liftM, monadLift, MonadLift.monadLift, StateT.run_lift, map_bind, map_pure,
-      Prod.map_apply, id_eq]
-    exact EvalDistEq.rfl
-  · simp only [QueryImpl.apply_compose, relabel, simulateQ_spec_query, realImpl, kImplH]
-    rw [lazyPerm_eq_lanePerm, keccak256With_rpm, Functor.map_map]
-    simp only [toBytes_ofRpm, id_map']
-    exact (StRel.map (absorbAll_rel _ _ fwd_rel _ _) _) s
-  · simp only [QueryImpl.apply_compose, relabel, simulateQ_map, simulateQ_spec_query, realImpl,
-      kImplH]
-    have h := lazyPerm_relabel stateEquiv q s
-    rw [StateT.run_map, Functor.map_map]
-    exact h
-
-/-- **A game of the model is the game on bytes**: against the lazily sampled permutations, the
-game with its permutation queries on lanes and the game with them read on bytes have one
-distribution. -/
-theorem runK_relabel {α : Type} (G : OracleComp KSpecH α) :
-    runKH G =ᵈ runKB (simulateQ relabel G) := by
-  have h := map_run_simulateQ_evalDistEq_of_inv (realImpl keccakPadding KState.zero ∘ₛ relabel)
-    kImplH (fun _ ↦ True) projLog (fun _ _ _ _ _ ↦ trivial) (fun t s _ ↦ relabel_step t s) G []
-    trivial
-  have h2 := h.map Prod.fst
-  simp only [Functor.map_map] at h2
-  rw [runKH, runKB, realGame, StateT.run'_eq, StateT.run'_eq, ← QueryImpl.simulateQ_compose]
-  exact h2.symm
-
-/-- **A game on bytes weighs what the game on lanes weighs**, for weights that give each query
-on bytes at most the weight of the query on lanes it reads. -/
-theorem isWeightBound_relabel' (w : KSpecH.Domain → ℕ) (w' : KSpecB.Domain → ℕ)
-    (h0 : ∀ n, w' (.inl n) ≤ w (.inl n)) (h1 : ∀ m, w' (.inr (.inl m)) ≤ w (.inr (.inl m)))
-    (h2 : ∀ q, w' (.inr (.inr (mapQ stateEquiv q))) ≤ w (.inr (.inr q))) {α : Type}
-    {G : OracleComp KSpecH α} {Q : ℕ} (h : QueryCostAtMost G w Q) :
-    QueryCostAtMost (simulateQ relabel G) w' Q := by
-  induction G using OracleComp.inductionOn generalizing Q with
-  | pure a => trivial
-  | query_bind t k ih =>
-    rw [isWeightBound_query_bind_iff] at h
-    rw [simulateQ_query_bind]
-    rcases t with n | m | q
-    · change QueryCostAtMost (liftM (KSpecB.query (.inl n)) >>= fun u ↦ simulateQ relabel (k u))
-        w' Q
-      exact (isWeightBound_query_bind_iff _ _ _ _).mpr
-        ⟨(h0 n).trans h.1, fun u ↦ (ih u (h.2 u)).mono (by have := h0 n; omega)⟩
-    · change QueryCostAtMost (liftM (KSpecB.query (.inr (.inl m))) >>= fun u ↦
-        simulateQ relabel (k u)) w' Q
-      exact (isWeightBound_query_bind_iff _ _ _ _).mpr
-        ⟨(h1 m).trans h.1, fun u ↦ (ih u (h.2 u)).mono (by have := h1 m; omega)⟩
-    · change QueryCostAtMost ((KState.ofRpm <$>
-        liftM (KSpecB.query (.inr (.inr (mapQ stateEquiv q))))) >>= fun u ↦
-          simulateQ relabel (k u)) w' Q
-      rw [bind_map_left]
-      exact (isWeightBound_query_bind_iff _ _ _ _).mpr
-        ⟨(h2 q).trans h.1, fun u ↦ (ih _ (h.2 _)).mono (by have := h2 q; omega)⟩
-
-/-- **A game on bytes makes the permutation calls of the game on lanes.** -/
-theorem isWeightBound_relabel {α : Type} {G : OracleComp KSpecH α} {Q : ℕ}
-    (h : QueryCostAtMost G permCallsH Q) : QueryCostAtMost (simulateQ relabel G) permCallsB Q :=
-  isWeightBound_relabel' permCallsH permCallsB (fun _ ↦ le_rfl) (fun _ ↦ le_rfl)
-    (fun q ↦ by cases q <;> exact le_rfl) h
-
-/-- An adversary with its queries read on bytes. -/
-def relabelAdv {X β : Type} (A : X → OracleComp KSpecH β) : X → OracleComp KSpecB β :=
-  fun x ↦ simulateQ relabel (A x)
-
-end Common

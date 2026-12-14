@@ -2,7 +2,6 @@ module
 
 public import LeanVM.Guest.Batch.Transcript
 public import LeanVM.Protocol.ExperimentRpm
-public import Common.SchemeNaturality
 
 /-!
 # The batching's end statement in the statement's model

@@ -7,8 +7,8 @@
 
 module
 
-public import Security.LeanXmss
-public import Security.LeanSphincs
+public import Spec.LeanXmss
+public import Spec.LeanSphincs
 public import LeanVM.Guest.KeccakBytes
 public import LeanVM.Guest.Value.KeccakLayout
 public import LeanVM.Guest.Value.Tower

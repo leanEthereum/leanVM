@@ -21,7 +21,7 @@ public import LeanVM.Guest.B1.Whir.SlowT
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Memory.GuestFresh
 import LeanVM.Guest.Value.Bits
-import Security.LeanDa
+import Spec.LeanDa
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum

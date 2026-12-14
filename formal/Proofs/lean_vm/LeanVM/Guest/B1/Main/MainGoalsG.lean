@@ -15,7 +15,7 @@ import LeanVM.Guest.B1.Main.Basic
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Protocol.Verifier.Load
 public import LeanVM.Guest.Data.NameStrings
-import LeanXmss.Codec
+import Common.LeanXmss.Codec
 import LeanVM.Guest.Memory.Uniform
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Da.Witness

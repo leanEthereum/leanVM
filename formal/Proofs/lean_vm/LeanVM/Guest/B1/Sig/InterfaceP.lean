@@ -9,7 +9,7 @@ module
 
 public import Security.LeanVmGuest
 public import Spec.LeanVmGuestProver
-public import Security.LeanSphincs
+public import Spec.LeanSphincs
 public import Common.MessageValue
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.B1.Sig.Frame

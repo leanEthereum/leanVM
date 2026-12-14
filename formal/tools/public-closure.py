@@ -21,8 +21,7 @@ import importlib.util
 import os
 import sys
 
-PROJECTS = ["Spec", "Security", "Proofs/fast", "Proofs/common", "Proofs/lean_xmss", "Proofs/lean_sphincs",
-            "Proofs/lean_da", "Proofs/lean_vm"]
+PROJECTS = ["Spec", "Security", "Proofs/fast", "Proofs/common", "Proofs/lean_vm"]
 TOOLCHAIN = {"Init", "Lean", "Std", "Lake"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("import_scan", os.path.join(HERE, "import-scan.py"))

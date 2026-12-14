@@ -159,9 +159,6 @@ ALLOWED = {
         "a firewall, as `FnFirewall.lean`",
     ("formal/Proofs/lean_vm/LeanVM/Parameters/PohligHellmanFirewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
-    ("formal/Proofs/lean_sphincs/LeanSphincs/Axioms.lean", "run_cmd"):
-        "reads the axioms of each `LeanSphincs` and `Sphincs` declaration (`collectAxioms`) and fails on one "
-        "beyond the three standard ones; it adds nothing",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "#eval"):
         "`sym_block` expands to an `#eval` of `addBlockThm`, from its own quotation",
     ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "runParserCategory"):

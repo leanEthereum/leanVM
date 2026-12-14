@@ -1,6 +1,6 @@
 module
 
-public import Security.HashSignatures
+public import Spec.HashSignatures
 public import Common.MessageValue
 import Mathlib.Data.List.OfFn
 

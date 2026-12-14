@@ -9,14 +9,16 @@ public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.WriterCost
 public import VCVio.EvalDist.Monad.UniformTable
 public import Spec.Keccak
+public import Common.MonadMorphism
 
 /-!
 # The random-permutation model in VCVio
 
 The model (namespace `Common`) in VCVio, over the state of Keccak-f[1600] (`KeccakState`,
-`Spec/Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded on every path, the
-model's oracles and a game's run, and a computation's queries recorded. The statement's model is
-`Security/Probability.lean`'s; `Common/Probability.lean` proves it this one.
+`Spec/Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded on every path, the model's
+oracles and a game's run, a computation's queries recorded, and Keccak-256 over `π` through a
+simulation (`simulateQ_keccak256With`). The statement's model is `Security/Probability.lean`'s;
+`Common/Probability.lean` proves it this one.
 -/
 
 @[expose] public section
@@ -130,6 +132,16 @@ def loggedOracles :
   let u ← liftM (RandomPermutationOracles.query t)
   modify (· ++ [⟨t, u⟩])
   pure u
+
+/-- **Keccak-256 over `π` commutes with a simulation.** -/
+theorem simulateQ_keccak256With {ι : Type} {spec : OracleSpec ι} {m : Type → Type} [Monad m]
+    [LawfulMonad m] (impl : QueryImpl spec m)
+    (π : LeanVM.Semantics.KeccakState → OracleComp spec LeanVM.Semantics.KeccakState)
+    (d : List UInt8) :
+    simulateQ impl (LeanVM.Protocol.KeccakHash.keccak256With π d) =
+      LeanVM.Protocol.KeccakHash.keccak256With (fun x ↦ simulateQ impl (π x)) d :=
+  LeanVM.Protocol.KeccakHash.keccak256With_natural (fun x ↦ simulateQ impl x)
+    (fun _ ↦ simulateQ_pure ..) (fun _ _ ↦ simulateQ_bind ..) π d
 
 end
 

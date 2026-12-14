@@ -9,11 +9,11 @@ module
 
 import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Guest.WithHash
-import LeanDa.WithHashBridge
-import LeanDa.Commitment
-import LeanXmss.Codec
+import Common.LeanDa.WithHashBridge
+import Common.LeanDa.Commitment
+import Common.LeanXmss.Codec
 public import Common.WithHash
-public import LeanDa.WithHash
+public import Common.LeanDa.WithHash
 public import LeanVM.Facts.MerkleLeaf
 
 /-!

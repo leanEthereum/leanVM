@@ -17,7 +17,7 @@ import LeanVM.Guest.B1.Sig.KBlock
 public import LeanVM.Guest.B1.Sig.KDigest
 import Mathlib.Tactic.FinCases
 import LeanVM.Guest.ProverGuest
-import LeanXmss.Codec
+import Common.LeanXmss.Codec
 import Mathlib.Tactic.IntervalCases
 public import LeanVM.Guest.B1.Sig.IndexWord
 public import LeanVM.Guest.B1.Sig.RowHonest

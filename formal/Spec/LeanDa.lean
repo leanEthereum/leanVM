@@ -7,8 +7,7 @@ public import Spec.Verifier.Transcript
 # LeanDA
 
 LeanDA (`LeanDa`: the code, the commitment, the membership test, the deployed algorithms) and its
-relation (`relationWith`). What it guarantees in the random-permutation model, its commitment
-complete and position binding and its membership test sound, is `Security/LeanDa.lean`'s.
+relation (`relationWith`).
 -/
 @[expose] public section
 
@@ -60,12 +59,11 @@ matrix of `r` rows.
   `W_j(x) = ∏_u (x + u)` over that span. A matrix passes when every row, its symbols as words of
   `E`, is orthogonal to `L` (the guest program's `da_verify`).
 
-The row count `r` is a parameter: the deployed algorithms take `1 ≤ r ≤ maxRows`; position binding
-holds for every `r`, completeness for `r ≤ maxRows`, the membership test's soundness for
-`r ≤ maxRows`. The algorithms take a permutation `π` of the Keccak state as a parameter and hash
-with Keccak-256 over it (`keccak256With`, the hash `H` below): the deployed `π` is Keccak-f[1600],
-the hash Keccak-256; in the end statements `π` is the random permutation. A digest is leanVM's
-(`Digest256`, four 64-bit words), hashed and climbed as its 32 little-endian bytes (`digestBytes`).
+The row count `r` is a parameter: the deployed algorithms take `1 ≤ r ≤ maxRows`. The algorithms
+take a permutation `π` of the Keccak state as a parameter and hash with Keccak-256 over it
+(`keccak256With`, the hash `H` below): the deployed `π` is Keccak-f[1600], the hash Keccak-256. A
+digest is leanVM's (`Digest256`, four 64-bit words), hashed and climbed as its 32 little-endian
+bytes (`digestBytes`).
 -/
 
 /-! ### Shapes -/

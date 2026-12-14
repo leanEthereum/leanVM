@@ -4,7 +4,7 @@ import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.ExperimentVcv
 public import LeanVM.Protocol.Compile.Rom.Bridge
 import LeanVM.Prover.Refine
-import Common.PiOnly
+import Common.RandomPermutation
 
 @[expose] public section
 

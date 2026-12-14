@@ -4,7 +4,7 @@ public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Ram.Lang.Flat.Encode
 import Common.Codec
-import LeanXmss.Codec
+import Common.LeanXmss.Codec
 
 /-!
 # Signatures as bytes, as the decoder's program writes them

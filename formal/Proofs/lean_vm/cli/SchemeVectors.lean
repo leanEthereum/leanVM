@@ -1,5 +1,5 @@
-import Security.LeanSphincs
-import Security.LeanXmss
+import Spec.LeanSphincs
+import Spec.LeanXmss
 import Common.Fast.Schemes
 import Common.KnownAnswers
 import LeanVM.Cli.Common
@@ -24,8 +24,8 @@ the first argument overrides it) and on each scheme's rejected signatures
   one byte changed in a field of the signature, of the public key or of the message, and leanXMSS's
   two signatures whose digest's digits sum to one less and one more than the target.
 
-leanSPHINCS's key generation and signing (its known answer) are `lean_sphincs`'s `signature-kat`,
-which the gate's `lean_sphincs` stage and the `lean-sphincs-formalization` job run.
+leanSPHINCS's key generation and signing (its known answer) are `signature-kat`'s
+(`cli/SignatureKat.lean`), which the gate's `vectors` runs.
 
 The exit code is `0` when every case passes. Not a proof: evidence that the statement's schemes are
 the crate's.

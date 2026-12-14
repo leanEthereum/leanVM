@@ -20,8 +20,8 @@ import tomllib
 
 # One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`), every job of
 # `rust.yml` but `Clippy (apple-m1)`, which no pull request runs, and `bench.yml`'s.
-LEAN = frozenset({"statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm"})
-GROUPS = ("statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "rust", "bench")
+LEAN = frozenset({"statement", "common", "lean_vm", "sig_asm"})
+GROUPS = ("statement", "common", "lean_vm", "sig_asm", "rust", "bench")
 ALL = frozenset(GROUPS)
 NONE = frozenset()
 
@@ -32,9 +32,6 @@ PROJECT_GROUP = {
     "Security": "statement",
     "Proofs/fast": "common",
     "Proofs/common": "common",
-    "Proofs/lean_xmss": "lean_xmss",
-    "Proofs/lean_sphincs": "lean_sphincs",
-    "Proofs/lean_da": "lean_da",
     "Proofs/lean_vm": "lean_vm",
     "Bridge": "sig_asm",
     "Proofs/elf": "sig_asm",
@@ -76,11 +73,9 @@ RULES = [
     (rf"formal/{PROJECT}/.*", NONE, "project"),
     # `formal/Bridge/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.
     (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
-    # `lean_sig_asm`'s empirical check runs the proved verifier on them, and `lean_sphincs`'s `signature-kat` the
-    # statement's schemes on the known answers.
-    (r"crates/lean_sphincs/tests/lean_sphincs/known_answer_rejects\.hex", RUST_READERS | {"sig_asm"}, None),
-    (r"crates/lean_sphincs/tests/lean_sphincs/known_answer\.hex", RUST_READERS | {"sig_asm", "lean_sphincs"}, None),
-    (r"crates/lean_xmss/tests/lean_xmss/known_answer\.hex", RUST_READERS | {"lean_sphincs"}, None),
+    # `lean_sig_asm`'s empirical check runs the proved verifier on them (`lean_vm`'s `signature-kat` and
+    # `scheme-vectors` run the statement's schemes on the known answers, as any crate file selects it).
+    (r"crates/lean_sphincs/tests/lean_sphincs/known_answer(_rejects)?\.hex", RUST_READERS | {"sig_asm"}, None),
     (r"(crates|guests)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
     # `rust.yml` and the Lean jobs check that their generators wrote only ignored files.

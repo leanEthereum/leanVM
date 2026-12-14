@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Sig.Frame
 public import LeanVM.Guest.B1.Sig.XmssFrame
 public import LeanVM.Guest.B1.Sig.XmssSegPops
 public import LeanVM.Guest.B1.Sig.BlockPops
-import LeanXmss.Codec
+import Common.LeanXmss.Codec
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop2
 import LeanVM.Guest.B1.Sig.Codeword

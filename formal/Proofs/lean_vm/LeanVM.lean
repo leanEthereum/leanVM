@@ -16,9 +16,6 @@ public import LeanVM.Guest.HonestChildren
 public import LeanVM.Guest.EndExecHonest
 public import LeanVM.Guest.EndExecFinal
 public import LeanVM.Guest.B1.Sig.SphincsObl
-public import XmssSecurity.EndRpm
-public import Sphincs.Security
-public import LeanDa.End
 public import Security.Theorems
 public import Security.Corollaries
 public import LeanVM.Corollaries

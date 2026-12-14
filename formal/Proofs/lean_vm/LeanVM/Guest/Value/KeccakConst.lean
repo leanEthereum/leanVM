@@ -9,8 +9,8 @@ module
 
 public import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Guest.Batch.Def
-public import LeanDa.WithHash
-import LeanDa.Commitment
+public import Common.LeanDa.WithHash
+import Common.LeanDa.Commitment
 public import LeanVM.Guest.KeccakBytes
 import LeanVM.Guest.Value.KeccakEval
 import LeanVM.Parameters.Field

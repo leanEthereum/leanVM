@@ -14,7 +14,7 @@ import LeanVM.Cli.GuestCase
 
 -- The statement's definitions and the executable's own code that calls them, compiled with the copies.
 fast_copy_modules Spec Security LeanVM.Cli LeanVM.Guest.Word LeanVM.Guest.AcceptableChild
-  LeanVM.Guest.Hints LeanDa.WithHash
+  LeanVM.Guest.Hints Common.LeanDa.WithHash
 
 /-!
 # `guest-diff`: the guest's mirror and hint generator against Rust executions
@@ -50,7 +50,7 @@ namespace GuestDiff
 def bytecode : List K := List.replicate (2 ^ (Data.logSize + busBits)) 0
 
 /-- `MatrixWitness.Opens`, its dot products computed and its commitment computed level by level as
-the crate does (`lean_da`'s `LeanDa.commitCodewords`, on codewords of `2^14` symbols the statement's
+the crate does (`LeanDa.commitCodewords`, on codewords of `2^14` symbols the statement's
 `commitCells` of the matrix they form: `LeanDa.commitCodewords_eq_commitCells`), the dual codeword
 of `z` as `dualAt` (`LeanDa.dualCodewordAt`: `Guest.B1.Da.dualAt_eq`). -/
 def daOpens (root : Digest256) (z : E) (w : LeanVM.Da.MatrixWitness) : Bool :=

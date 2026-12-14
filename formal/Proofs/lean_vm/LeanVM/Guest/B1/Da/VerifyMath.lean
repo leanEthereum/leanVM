@@ -12,8 +12,8 @@ public import LeanVM.Guest.B1.Da.DualMath
 import LeanVM.Guest.WithHashBridge
 public import LeanVM.Guest.Value.KeccakConst
 import LeanVM.ToMathlib.Finset
-import LeanDa.WithHashBridge
-import LeanDa.ReedSolomon
+import Common.LeanDa.WithHashBridge
+import Common.LeanDa.ReedSolomon
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.B1.Main.DigestCells
 
@@ -27,7 +27,7 @@ of `z` (`Σ_h Σ_e dualAt z (128 h + e) · sym i h e = 0`), `opens_of` builds th
 cells concatenate (`daRows`). It opens the root `daRoot`, the root of the tree over the blob roots
 (`daTree`; `blobLeaf`: a row's tree over its cell digests `cellD`, or the padding blob root) hashed
 with the row count (`countCells_bytes`), and `z`:
-LeanDA's commitment (`LeanDa.commitCodewords`, Benedikt Wagner's LeanDA as `lean_da` transcribes
+LeanDA's commitment (`LeanDa.commitCodewords`, Benedikt Wagner's LeanDA as `Common.LeanDa` transcribes
 the crate) is computed level by level (`treeRoot_range`), and `dualAt` is LeanDA's dual codeword
 (`dualAt_eq`).
 -/

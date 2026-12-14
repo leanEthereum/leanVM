@@ -152,10 +152,10 @@ jobs:
             formal/Security/.lake
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
 
-  # `common`, `lean-xmss-formalization`, `lean-sphincs-formalization` and `lean-da-formalization` keep no Lake build in
-  # GitHub's cache: each entry would hold its own copy of the same packages (VCVio, CompPoly and the rest). With the
-  # other jobs' entries they would pass the repository's 10 GB, and GitHub would evict the caches of the jobs that
-  # finish last. These jobs fetch Mathlib's build (`lake exe cache get`) and build the other packages on every run.
+  # `common` keeps no Lake build in GitHub's cache: its entry would hold its own copy of the packages (VCVio, CompPoly
+  # and the rest). With the other jobs' entries it would pass the repository's 10 GB, and GitHub would evict the caches
+  # of the jobs that finish last. It fetches Mathlib's build (`lake exe cache get`) and builds the other packages on
+  # every run.
   common:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.common != 'false' }}
@@ -185,8 +185,7 @@ jobs:
           lake env bash ../../tools/axiom-footprint.sh common Common \
             Common.indifferentiability Common.transfer Common.transfer2 \
             Common.keccak256_transfer Common.keccak256_transfer2 \
-            Common.SufCma.rpm_le_romB Common.SufCma.stronglyUnforgeable_of_romBoundAdv \
-            Common.SeedDuplex.duplex_le Rpm.Pr_run Rpm.SufCma.stronglyUnforgeable_iff_vcv \
+            Rpm.Pr_run LeanDa.commitCodewords_eq_commitCells \
             LeanVM.Parameters.K.ringEquivBF LeanVM.Parameters.E.ringEquivExt \
             LeanVM.Parameters.instFieldK LeanVM.Parameters.instFieldE 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel
@@ -195,151 +194,10 @@ jobs:
         working-directory: formal
         run: tools/kernel-replay.sh Proofs/fast Proofs/common
 
-  lean-xmss-formalization:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.lean_xmss != 'false' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      # Cheap first pass: the axiom guard in `XmssSecurity.lean` catches a `sorry`
-      # or a `native_decide` reaching the root theorem, this catches one parked
-      # anywhere in the project.
-      - name: Forbid proof escapes
-        run: |
-          python3 -I formal/tools/escape-scan.py formal/Proofs/lean_xmss
-      # Installs the toolchain from `Proofs/lean_xmss/lean-toolchain`, fetches the
-      # mathlib cache, and runs `lake build` on the default targets, which
-      # elaborate the root module and with it the `#guard_msgs` check, and
-      # `XmssSecurity.Tests.QueryBudget`. The checked-in manifest is used as
-      # is: no `lake update`.
-      - uses: leanprover/lean-action@v1
-        with:
-          lake-package-directory: formal/Proofs/lean_xmss
-          use-github-cache: false
-      # Lake replays a cached module's warnings, so a second build lists every one.
-      - name: Forbid deprecated API
-        working-directory: formal/Proofs/lean_xmss
-        run: |
-          lake build 2>&1 | tee "$RUNNER_TEMP/build.log"
-          ! grep -E '^warning: (LeanXmss|XmssSecurity).*has been deprecated' "$RUNNER_TEMP/build.log"
-      # The external check uses the toolchain's standard axioms as its reference.
-      - name: Check the axiom footprint
-        working-directory: formal/Proofs/lean_xmss
-        run: |
-          set -o pipefail
-          lake env bash ../../tools/axiom-footprint.sh lean_xmss XmssSecurity \
-            XmssSecurity.leanXmss_rom_adversary_bound XmssSecurity.leanXmss_rpm_security \
-            XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv \
-            2>&1 | tee "$RUNNER_TEMP/axioms.txt"
-      - name: Replay every module through the kernel
-        if: env.KERNEL_REPLAY == 'true'
-        timeout-minutes: 60
-        working-directory: formal
-        run: tools/kernel-replay.sh Proofs/lean_xmss
-      - uses: actions/upload-artifact@v4
-        with:
-          name: lean-xmss-axioms
-          path: ${{ runner.temp }}/axioms.txt
-
-  lean-sphincs-formalization:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.lean_sphincs != 'false' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Forbid proof escapes
-        run: |
-          python3 -I formal/tools/escape-scan.py formal/Proofs/lean_sphincs
-      - uses: leanprover/lean-action@v1
-        with:
-          lake-package-directory: formal/Proofs/lean_sphincs
-          use-github-cache: false
-          build: false
-      # Lean keeps its huge-page heap: `lake-build.py` disables transparent huge pages unless faults compact in the background.
-      - name: Huge pages without synchronous compaction
-        run: echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
-      # The kernel-checked certificates (`decide +kernel`) are the heavy modules: `lake-build.py`
-      # admits the modules by their recorded memory (`Proofs/lean_sphincs/lake-build.tsv`).
-      # Fails on any warning.
-      - name: Build
-        working-directory: formal/Proofs/lean_sphincs
-        run: |
-          set -o pipefail
-          python3 -I ../../lake-build.py . 2>&1 | tee "$RUNNER_TEMP/build.log"
-      - name: Forbid deprecated API
-        run: "! grep -E '^warning: (Sphincs|LeanSphincs)/.*has been deprecated' \"$RUNNER_TEMP/build.log\""
-      - name: Check the axiom footprint
-        working-directory: formal/Proofs/lean_sphincs
-        run: |
-          set -o pipefail
-          lake env bash ../../tools/axiom-footprint.sh lean_sphincs 'Sphincs LeanSphincs' \
-            Sphincs.leanSphincsStronglyUnforgeable Sphincs.leanSphincsStronglyUnforgeable_iff_vcv \
-            leanSphincs.Rpm.standardUsers 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
-      # The statement's leanSPHINCS key generation, signer and verifier, and leanXMSS's one-time signer, on the crates'
-      # known answers: the only check of leanSPHINCS's key generation and signer against a source the code under test
-      # did not write. First, the executable runs on the fast forms (`fast-check.sh`).
-      - name: The crates' known answers on the statement's schemes (signature-kat)
-        working-directory: formal/Proofs/lean_sphincs
-        run: |
-          lake build signature-kat
-          lake env bash ../../tools/fast-check.sh .
-          .lake/build/bin/signature-kat ../../../crates ../../../crates/lean_sphincs/tests/lean_sphincs/known_answer.hex
-      - name: Replay every module through the kernel
-        if: env.KERNEL_REPLAY == 'true'
-        timeout-minutes: 60
-        working-directory: formal
-        run: tools/kernel-replay.sh Proofs/lean_sphincs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: lean-sphincs-axioms
-          path: ${{ runner.temp }}/axioms.txt
-
-  lean-da-formalization:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.lean_da != 'false' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Forbid proof escapes
-        run: |
-          python3 -I formal/tools/escape-scan.py formal/Proofs/lean_da
-      # Builds the default target, whose root module checks the front-page theorems' axioms with
-      # `#guard_msgs`.
-      - uses: leanprover/lean-action@v1
-        with:
-          lake-package-directory: formal/Proofs/lean_da
-          use-github-cache: false
-      # Lake replays a cached module's warnings, so a second build lists every one.
-      - name: Forbid deprecated API
-        working-directory: formal/Proofs/lean_da
-        run: |
-          lake build 2>&1 | tee "$RUNNER_TEMP/build.log"
-          ! grep -E '^warning: (LeanDa|PqDas).*has been deprecated' "$RUNNER_TEMP/build.log"
-      # LeanDA's security, on Benedikt Wagner's framework for erasure code commitments
-      # (b-wagn/fv-pq-da), instantiated with LeanDA.
-      - name: Check the axiom footprint
-        working-directory: formal/Proofs/lean_da
-        run: |
-          set -o pipefail
-          lake env bash ../../tools/axiom-footprint.sh lean_da LeanDa \
-            LeanDa.leanDa_complete LeanDa.leanDa_positionBinding_rpm LeanDa.leanDa_membershipSound_rpm \
-            LeanDa.commitCodewords_eq_commitCells LeanDa.leanDaPositionBinding_iff_vcv \
-            LeanDa.leanDaMembershipSound_iff_vcv 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
-      - name: Replay every module through the kernel
-        if: env.KERNEL_REPLAY == 'true'
-        timeout-minutes: 60
-        working-directory: formal
-        run: tools/kernel-replay.sh Proofs/lean_da
-      - uses: actions/upload-artifact@v4
-        with:
-          name: lean-da-axioms
-          path: ${{ runner.temp }}/axioms.txt
-
-  # `lean_vm` models the verifier and the prover's proofs of this repository, and imports the statement (`Spec/`, `Security/`),
-  # what is left of the two signature schemes' and LeanDA's Scheme modules, and `common`. It also holds the checks
-  # against the Rust it transcribes (the files derived from the guest, written from it, and the differentials), so a
-  # change to the Rust re-runs it too (`.github/scripts/affected.py`): otherwise the proofs and the transcriptions could
-  # go stale with green CI.
+  # `lean_vm` models the verifier and the prover's proofs of this repository, and imports the statement (`Spec/`,
+  # `Security/`) and `common`. It also holds the checks against the Rust it transcribes (the files derived from the
+  # guest, written from it, and the differentials), so a change to the Rust re-runs it too
+  # (`.github/scripts/affected.py`): otherwise the proofs and the transcriptions could go stale with green CI.
   lean-vm-formalization:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.lean_vm != 'false' }}
@@ -363,11 +221,11 @@ jobs:
         if: runner.environment == 'self-hosted' && env.COLD != 'true'
         working-directory: ${{ github.workspace }}
         env:
-          KEY: ${{ hashFiles('formal/Proofs/lean_vm/lean-toolchain', 'formal/Proofs/lean_vm/lake-manifest.json', 'formal/Proofs/lean_vm/lakefile.*', 'formal/Proofs/fast/lakefile.*', 'formal/Proofs/common/lakefile.*', 'formal/Spec/lakefile.*', 'formal/Security/lakefile.*', 'formal/Proofs/lean_xmss/lakefile.*', 'formal/Proofs/lean_sphincs/lakefile.*', 'formal/Proofs/lean_da/lakefile.*') }}
+          KEY: ${{ hashFiles('formal/Proofs/lean_vm/lean-toolchain', 'formal/Proofs/lean_vm/lake-manifest.json', 'formal/Proofs/lean_vm/lakefile.*', 'formal/Proofs/fast/lakefile.*', 'formal/Proofs/common/lakefile.*', 'formal/Spec/lakefile.*', 'formal/Security/lakefile.*') }}
         run: |
           [ -d /cache ] || exit 0
           sudo find /cache -mindepth 1 -maxdepth 1 ! -name "$KEY" ! -name lost+found -exec rm -rf {} +
-          for project in Proofs/lean_vm Proofs/fast Proofs/common Spec Security Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da; do
+          for project in Proofs/lean_vm Proofs/fast Proofs/common Spec Security; do
             sudo install -d -o "$(id -u)" -g "$(id -g)" "/cache/$KEY/${project##*/}"
             mkdir -p "formal/$project/.lake"
             sudo mount --bind "/cache/$KEY/${project##*/}" "formal/$project/.lake"
@@ -475,8 +333,7 @@ jobs:
 
   # A failed nightly run opens an issue, or comments on the open one.
   nightly-failure:
-    needs: [ changes, lean-scans, statement, common, lean-xmss-formalization, lean-sphincs-formalization,
-             lean-da-formalization, lean-vm-formalization, lean-sig-asm-formalization ]
+    needs: [ changes, lean-scans, statement, common, lean-vm-formalization, lean-sig-asm-formalization ]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
