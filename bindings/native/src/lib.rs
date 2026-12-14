@@ -131,21 +131,14 @@ unsafe fn put_handle<T>(out: NonNull<*mut T>, value: T) {
     out.as_ptr().write(Box::into_raw(Box::new(value)));
 }
 
-/// The slot a call returns its buffer in: checked first, since signing or exporting can be slow.
-unsafe fn buffer_slot(out: *mut LpqBuffer) -> Result<NonNull<LpqBuffer>, String> {
-    NonNull::new(out).ok_or_else(|| "buffer output pointer must not be null".to_owned())
-}
-
 /// Writes through the raw pointer, as [`put_handle`] does: the caller's memory may be uninitialized, so no
 /// reference to it is made.
-unsafe fn write_buffer(out: NonNull<LpqBuffer>, value: Vec<u8>) {
+unsafe fn put_buffer(out: *mut LpqBuffer, value: Vec<u8>) -> Result<(), String> {
+    let out =
+        NonNull::new(out).ok_or_else(|| "buffer output pointer must not be null".to_owned())?;
     let len = value.len();
     let data = Box::into_raw(value.into_boxed_slice()) as *mut u8;
     out.as_ptr().write(LpqBuffer { data, len });
-}
-
-unsafe fn put_buffer(out: *mut LpqBuffer, value: Vec<u8>) -> Result<(), String> {
-    write_buffer(buffer_slot(out)?, value);
     Ok(())
 }
 
@@ -317,15 +310,13 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_sign(
     out: *mut LpqBuffer,
 ) -> c_int {
     ffi(|| {
-        let out = buffer_slot(out)?;
         let key = handle(key, "secret-key")?;
         let message = array(message, message_len, "message")?;
         let signature = key
             .0
             .sign(&message, leaf_index)
             .map_err(|e| e.to_string())?;
-        write_buffer(out, signature.to_bytes().to_vec());
-        Ok(())
+        put_buffer(out, signature.to_bytes().to_vec())
     })
 }
 
@@ -426,12 +417,10 @@ pub unsafe extern "C" fn lpq_sphincs_secret_key_sign(
     out: *mut LpqBuffer,
 ) -> c_int {
     ffi(|| {
-        let out = buffer_slot(out)?;
         let key = handle(key, "secret-key")?;
         let message = array(message, message_len, "message")?;
         let signature = key.0.sign(&message);
-        write_buffer(out, signature.to_bytes().to_vec());
-        Ok(())
+        put_buffer(out, signature.to_bytes().to_vec())
     })
 }
 
@@ -803,13 +792,11 @@ pub unsafe extern "C" fn lpq_vrf_key_proof(
     out: *mut LpqBuffer,
 ) -> c_int {
     ffi(|| {
-        let out = buffer_slot(out)?;
         let proof = handle(key, "VRF key")?
             .0
             .proof(slot)
             .map_err(|e| e.to_string())?;
-        write_buffer(out, proof.as_flattened().to_vec());
-        Ok(())
+        put_buffer(out, proof.as_flattened().to_vec())
     })
 }
 

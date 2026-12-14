@@ -843,7 +843,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
         );
         assert!(aggregate.is_null());
 
-        // 5. Null output buffer on signing fails before running signing work.
+        // 5. Null output buffers and slots return `LPQ_ERROR`.
         let mut xmss_key = ptr::null_mut();
         assert_eq!(
             lpq_xmss_secret_key_from_seed_pruned([7; 32].as_ptr(), 32, 0, 0, &mut xmss_key),
