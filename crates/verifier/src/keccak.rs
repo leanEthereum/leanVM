@@ -176,8 +176,8 @@ pub const FLAG_SLOT: usize = QKECCAK_SLOTS + KECCAK_FLAG_COL;
 pub const PART_B_SLOT: usize = QKECCAK_SLOTS + KECCAK_PART_B_COL;
 pub const PART_A_SLOT: usize = QKECCAK_SLOTS + KECCAK_PART_A_COL;
 /// The input words holding value bytes, as runs `[from, to)` of input bytes no lane holds whole, placed from byte `at`
-/// of the word: the value bytes of the lanes the values start and end in, where their lanes hold them, then the three
-/// limbs of value slot `x0`, then of `x1`, from byte 0.
+/// of the word: the value bytes of the lanes the values start and end in, where their lanes hold them, then the limbs
+/// holding slot `x0`'s value (its first cell's two and its second cell's low one), then `x1`'s, from byte 0.
 const VALUE_WORDS: [(usize, usize, usize); 8] = {
     let ([x0, x1], end) = (VALUE_AT, VALUE_AT[1] + VALUE_BYTES);
     [
