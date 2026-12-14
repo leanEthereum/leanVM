@@ -182,11 +182,11 @@ theorem cclRef_fwd {k : ℕ} {args rets : List E} (h : (cclRef k).Sem rd args re
   · rename_i hk
     subst hk
     rw [Cmd.satList_append, rec_iff] at hb
-    refine ⟨_, hb.1, [], [], rfl, rfl, fun j hj => absurd hj (by omega), fun j hj => absurd hj (by omega), ?_⟩
+    refine ⟨_, hb.1, [], [], rfl, rfl, fun j hj => absurd hj (by omega), ?_⟩
     have := chainC_chainR hb.2
     rw [const_eval] at this
     exact chain_zero.mp this
-  · rw [Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, rec_iff] at hb
+  · rw [Cmd.satList_append, Cmd.satList_append, rec_iff] at hb
     obtain ⟨⟨hcl, hrc⟩, hch⟩ := hb
     refine ⟨_, hrc, (List.range k).map fun j => ρ (.off j),
       (List.range (claimCells * k)).map fun i => ρ (.cell i), by simp, by simp, claims_fwd hcl, ?_⟩

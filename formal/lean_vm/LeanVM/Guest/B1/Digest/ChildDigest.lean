@@ -112,7 +112,7 @@ theorem child_claim_list_digest_sound : child_claim_list_digest_sound_Spec := by
       (by rw [← hng, pow_zero]; exact e_add_eq_zero_iff.mp h1)
     subst hn0
     refine ⟨false, fun _ => 0, [], rfl, fun h => absurd h (by simp), fun j hj => absurd hj (by omega), ?_,
-      fun j hj => absurd hj (by omega), by simp⟩
+      by simp⟩
     show [ρ .d0, ρ .d1] = _
     simpa [Tm.eval] using HashR.sound2 hh
   · obtain ⟨hls, -, hm0, hm1⟩ := hnz h1

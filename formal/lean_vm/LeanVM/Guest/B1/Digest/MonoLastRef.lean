@@ -218,7 +218,7 @@ theorem cmlRef_fwdAt {k : ℕ} (hk : k ≠ 0) {ρ : CmName → E} (hb : Cmd.SatL
     | succ j ih =>
       simp only [cmlEnt, Tm.eval, entW, ih (by omega), hG j (by omega),
         Tm.powC_eval ρ _ (show 1 ≤ claimCells by decide)]
-  rw [Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
+  rw [Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
     Cmd.satList_unroll, rec_iff, cmlEnd_iff] at hb
   obtain ⟨⟨⟨⟨⟨hc0, he0, -⟩, hcl⟩, hrc⟩, hch⟩, hend, hr⟩ := hb
   refine ⟨by simpa only [Cmd.Sat, Tm.eval] using hc0, by simpa only [Cmd.Sat, Tm.eval] using he0, hrc,
@@ -306,7 +306,7 @@ theorem cmlRef_bwdAt {k : ℕ} {gaps : List E} {args rets : List E} (h : MonoLas
     refine ⟨ρ, rfl, ?_, rfl, fun _ => rfl⟩
     show Cmd.SatList rd ρ (cmlRef k).body
     simp only [cmlRef, ite_eq_right hk]
-    rw [Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
+    rw [Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
       Cmd.satList_unroll, rec_iff, hT, cmlEnd_iff]
     refine ⟨⟨⟨⟨⟨hc0, he0 hk, trivial⟩, fun j _ hj => ?_⟩, hst⟩,
       hg ρ hT ?_ rfl fun _ => rfl⟩, ?_, hr⟩

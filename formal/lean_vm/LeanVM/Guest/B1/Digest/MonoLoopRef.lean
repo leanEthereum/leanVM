@@ -189,7 +189,7 @@ theorem mlFrame_fwdAt {G nb : ℕ} {cG cE : E} {ρ : MlName → E}
         ∃ out, ChainR ((recTms .rc).map (Tm.eval ρ)) cells nb false out ∧
           RecAt rd (ρ .chain * ρ .x ^ monoRec * gen ^ monoRec) out := by
   rw [mlFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
-    Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll, recLoads_iff, recLoads_iff,
+    Cmd.satList_append, Cmd.satList_unroll, recLoads_iff, recLoads_iff,
     mlRec_eval, recAt_zero] at h
   obtain ⟨⟨⟨⟨⟨hA, hcl⟩, hB⟩, hst⟩, hch⟩, hC⟩ := h
   simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, mlRec_eval, Tm.eval] at hA hB
@@ -272,7 +272,7 @@ theorem mlFrame_bwdAt {G nb : ℕ} {cG cE : E} {chain mark x cov0 ent0 : E} {ini
   refine ⟨ρ, rfl, rfl, rfl, rfl, rfl, rfl, fun _ => rfl, fun _ => rfl, ?_⟩
   have hrec : mlRec.eval ρ = chain * x ^ monoRec := mlRec_eval ρ
   rw [mlFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
-    Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll, recLoads_iff, recLoads_iff, hrec,
+    Cmd.satList_append, Cmd.satList_unroll, recLoads_iff, recLoads_iff, hrec,
     recAt_zero, hi, ho]
   refine ⟨⟨⟨⟨⟨?_, fun j _ hj => ?_⟩, ?_⟩, hst⟩, hg ρ hi ?_ ho fun _ => rfl⟩, hout⟩
   · simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, hrec, Tm.eval]
