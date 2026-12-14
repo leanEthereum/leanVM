@@ -207,19 +207,30 @@ theorem slotValue_eq (a b : E) :
 
 /-! ## The row -/
 
-/-- The seventeen words of an addressed hash's row (`thIns`'s values): `EP0` `c0`, the T cell `t`,
-the address cell `a`, two zero cells, the tail cells `n1, n2, n3`, `CLOSE`, the zero capacity, the
-slots `(s0, s1)` and `(u0, u1)`. -/
-def thWords (c0 t a n1 n2 n3 s0 s1 u0 u1 : E) : List E :=
-  [c0, t, a, word 0 0, word 0 0, n1, n2, n3, word (2 ^ 63) 0, word 0 0, word 0 0, word 0 0, word 0 0,
+/-- The seventeen words of a `val` row in the even layout over a prefix and two slots: `EP0` `c0`,
+the T cell `t`, the address cell `a`, two zero cells, the cells `n1, n2, n3, n4`, the zero
+capacity, the slots `(s0, s1)` and `(u0, u1)`. -/
+def valWords (c0 t a n1 n2 n3 n4 s0 s1 u0 u1 : E) : List E :=
+  [c0, t, a, word 0 0, word 0 0, n1, n2, n3, n4, word 0 0, word 0 0, word 0 0, word 0 0,
     s0, s1, u0, u1]
 
+/-- The seventeen words of an addressed hash's row (`thIns`'s values): the cell 8 is `CLOSE`. -/
+def thWords (c0 t a n1 n2 n3 s0 s1 u0 u1 : E) : List E :=
+  valWords c0 t a n1 n2 n3 (word (2 ^ 63) 0) s0 s1 u0 u1
+
 /-- A row's cells have zero top limbs when its words do. -/
+theorem valWords_tops {c0 t a n1 n2 n3 n4 s0 s1 u0 u1 : E} (h0 : c0.limb 2 = 0) (h1 : t.limb 2 = 0)
+    (h2 : a.limb 2 = 0) (h5 : n1.limb 2 = 0) (h6 : n2.limb 2 = 0) (h7 : n3.limb 2 = 0)
+    (h8 : n4.limb 2 = 0) (h13 : s0.limb 2 = 0) (h14 : s1.limb 2 = 0) (h15 : u0.limb 2 = 0)
+    (h16 : u1.limb 2 = 0) :
+    TopsZero (cellsOf (valWords c0 t a n1 n2 n3 n4 s0 s1 u0 u1)) := fun k ↦ by
+  fin_cases k <;> first | assumption | rfl
+
 theorem thWords_tops {c0 t a n1 n2 n3 s0 s1 u0 u1 : E} (h0 : c0.limb 2 = 0) (h1 : t.limb 2 = 0)
     (h2 : a.limb 2 = 0) (h5 : n1.limb 2 = 0) (h6 : n2.limb 2 = 0) (h7 : n3.limb 2 = 0)
     (h13 : s0.limb 2 = 0) (h14 : s1.limb 2 = 0) (h15 : u0.limb 2 = 0) (h16 : u1.limb 2 = 0) :
-    TopsZero (cellsOf (thWords c0 t a n1 n2 n3 s0 s1 u0 u1)) := fun k ↦ by
-  fin_cases k <;> first | assumption | rfl
+    TopsZero (cellsOf (thWords c0 t a n1 n2 n3 s0 s1 u0 u1)) :=
+  valWords_tops h0 h1 h2 h5 h6 h7 rfl h13 h14 h15 h16
 
 variable {X : Type}
 
@@ -248,26 +259,27 @@ theorem word_zero : word 0 0 = (0 : E) := rfl
 
 theorem slotTail_zero : SlotTail (word 0 0) := ⟨by decide, rfl⟩
 
-/-- **An addressed hash's row**: it holds exactly when the address cell's high limb is below
-`2^16`, the tail cell's low `16` bits are zero, both slots are canonical, and its output cells hold,
-at byte `2c`, the value one permutation of `thBlock` gives. -/
-theorem th_iff {c : Fin 8} {c0 t a n1 n2 n3 s0 s1 u0 u1 : E} {outs : List E} :
-    KeccakHolds (thFlags c) (thWords c0 t a n1 n2 n3 s0 s1 u0 u1) outs ↔
-      TopsZero (cellsOf (thWords c0 t a n1 n2 n3 s0 s1 u0 u1)) ∧
+/-- **A `val` row in the even layout**: it holds exactly when its cells' top limbs are zero, the
+address cell's high limb is below `2^16`, the cell `n1`'s low `16` bits are zero, both slots are
+canonical, and its output is one permutation of `thBlock`. -/
+theorem valRow_iff {f : KeccakFlags} (hv : f.val = true) {c0 t a n1 n2 n3 n4 s0 s1 u0 u1 : E}
+    {outs : List E} :
+    KeccakHolds f (valWords c0 t a n1 n2 n3 n4 s0 s1 u0 u1) outs ↔
+      TopsZero (cellsOf (valWords c0 t a n1 n2 n3 n4 s0 s1 u0 u1)) ∧
         ((a.limb 1).lane >>> 16 = 0 ∧ (n1.limb 0).lane &&& 0xFFFF = 0 ∧ SlotTail s1 ∧
-          SlotTail u1) ∧ (∀ x ∈ outs, x.limb 2 = 0) ∧
-        placedBytes c outs = outputValue (keccakF1600 (xorRate zeroState
-          (thBlock c0 t a n1 s0 s1 u0 u1 [n2, n3, word (2 ^ 63) 0]))) := by
-  rw [keccakHolds_val (thFlags_val c), keccakWrites_placed (thFlags_place c)]
+          SlotTail u1) ∧
+        KeccakWrites f (keccakF1600 (xorRate zeroState
+          (thBlock c0 t a n1 s0 s1 u0 u1 [n2, n3, n4]))) outs := by
+  rw [keccakHolds_val hv]
   refine and_congr_right fun _ ↦ ?_
-  set ws := thWords c0 t a n1 n2 n3 s0 s1 u0 u1
+  set ws := valWords c0 t a n1 n2 n3 n4 s0 s1 u0 u1
   have hR : ValReads (cellsOf ws) ↔
       (a.limb 1).lane >>> 16 = 0 ∧ (n1.limb 0).lane &&& 0xFFFF = 0 ∧ SlotTail s1 ∧ SlotTail u1 := by
     show (a.limb 1).lane >>> 16 = 0 ∧ word 0 0 = 0 ∧ word 0 0 = 0 ∧ (n1.limb 0).lane &&& 0xFFFF = 0 ∧
       SlotTail s1 ∧ SlotTail u1 ↔ _
     simp only [word_zero, true_and]
   rw [hR]
-  refine and_congr_right fun ⟨ha, h5, hs, hu⟩ ↦ and_congr_right fun _ ↦ ?_
+  refine and_congr_right fun ⟨ha, h5, hs, hu⟩ ↦ ?_
   let blk : List E :=
     [c0, t, E.ofLimbs (a.limb 0) (K.ofLane ((a.limb 1).lane ||| (s0.limb 0).lane <<< 16)) 0,
       E.ofLimbs (K.ofLane ((s0.limb 0).lane >>> 48 ||| (s0.limb 1).lane <<< 16))
@@ -275,24 +287,35 @@ theorem th_iff {c : Fin 8} {c0 t a n1 n2 n3 s0 s1 u0 u1 : E} {outs : List E} :
       E.ofLimbs (K.ofLane ((u0.limb 0).lane >>> 16 ||| (u0.limb 1).lane <<< 48))
         (K.ofLane ((u0.limb 1).lane >>> 16 ||| (u1.limb 0).lane <<< 48)) 0,
       E.ofLimbs (K.ofLane ((n1.limb 0).lane ||| (u1.limb 0).lane >>> 16)) (n1.limb 1) 0,
-      n2, n3, word (2 ^ 63) 0]
+      n2, n3, n4]
   have hI : ∀ k : Fin 13, valCells (cellsOf ws) k =
       cellsOfState zeroState false k + if k.val < 9 then blk.getD k 0 else 0 := by
     intro k
     rw [cellsOfState_zero, zero_add]
     fin_cases k <;> rfl
-  have hB : blockBytes false blk = thBlock c0 t a n1 s0 s1 u0 u1 [n2, n3, word (2 ^ 63) 0] := by
+  have hB : blockBytes false blk = thBlock c0 t a n1 s0 s1 u0 u1 [n2, n3, n4] := by
     have e := wordBytes_valLanes_append (a := (a.limb 1).lane) (p := (s0.limb 0).lane)
       (q := (s0.limb 1).lane) (r := (s1.limb 0).lane) (u := (u0.limb 0).lane) (v := (u0.limb 1).lane)
       (w := (u1.limb 0).lane) (n := (n1.limb 0).lane) ha hs.1 hu.1 h5
       (wordBytes (n1.limb 1).lane ++ (wordBytes (n2.limb 0).lane ++ (wordBytes (n2.limb 1).lane ++
         (wordBytes (n3.limb 0).lane ++ (wordBytes (n3.limb 1).lane ++
-          (wordBytes ((word (2 ^ 63) 0).limb 0).lane ++ (wordBytes ((word (2 ^ 63) 0).limb 1).lane ++ [])))))))
+          (wordBytes (n4.limb 0).lane ++ (wordBytes (n4.limb 1).lane ++ [])))))))
     simp only [blockBytes, Bool.false_eq_true, ↓reduceIte, blk, cellsBytes_cons, cellBytes,
       LeanVM.Guest.Value.ofLimbs_limb0, LeanVM.Guest.Value.ofLimbs_limb1, thBlock, thPre,
       slotValue_eq, K.toBytes, lane_ofLane, List.append_assoc, cellsBytes_nil] at e ⊢
     rw [e]
   rw [stateOfCells_xor hI, hB]
+
+/-- **An addressed hash's row**: `valRow_iff` under a placed write at byte `2c`: its output cells
+hold, at byte `2c`, the value one permutation of `thBlock` gives. -/
+theorem th_iff {c : Fin 8} {c0 t a n1 n2 n3 s0 s1 u0 u1 : E} {outs : List E} :
+    KeccakHolds (thFlags c) (thWords c0 t a n1 n2 n3 s0 s1 u0 u1) outs ↔
+      TopsZero (cellsOf (thWords c0 t a n1 n2 n3 s0 s1 u0 u1)) ∧
+        ((a.limb 1).lane >>> 16 = 0 ∧ (n1.limb 0).lane &&& 0xFFFF = 0 ∧ SlotTail s1 ∧
+          SlotTail u1) ∧ (∀ x ∈ outs, x.limb 2 = 0) ∧
+        placedBytes c outs = outputValue (keccakF1600 (xorRate zeroState
+          (thBlock c0 t a n1 s0 s1 u0 u1 [n2, n3, word (2 ^ 63) 0]))) := by
+  rw [thWords, valRow_iff (thFlags_val c), keccakWrites_placed (thFlags_place c)]
 
 theorem thFlags_written (c : Fin 8) : (thFlags c).written = placedCells c := by
   simp [KeccakFlagBits.written, thFlags_place c]
