@@ -24,16 +24,16 @@ open NativeRustcArm.Sym NativeRustcArm.Sphincs.SphincsVerify
 
 /-- The first part of `b28`: the digest input's `R`, `PK.seed`, `PK.root` and `FRAME`'s first 16
 bytes. -/
-def b28A : List Directive := b28.take 31
+def b28A : List Directive := b28.take 35
 
 /-- The second part of `b28`: `FRAME`'s last 4 bytes, the message, the input's copy, then the call
 to `keccak256::hash`. -/
-def b28B : List Directive := b28.drop 31
+def b28B : List Directive := b28.drop 35
 
 /-- At `b28A`: the frame and `FRAME`'s 20 bytes (region 1, at its label). -/
 def sA : SState :=
-  init [(17344, true), (20, false)] (.ptr 0 0)
-    [(.X29, .ptr 0 17248), (.X22, .ptr 0 7520)]
+  init [(16960, true), (20, false)] (.ptr 0 0)
+    [(.X29, .ptr 0 16864)]
     [(NativeRustcArm.frameLabel, 1)]
 
 /-- `FRAME`'s last 4 bytes, little-endian, the literal `b28A` builds. -/
@@ -41,9 +41,9 @@ def frameTail : Nat := 829828400
 
 /-- At `b28B`: the frame and the message (region 1, X12); X8 holds `FRAME`'s last 4 bytes. -/
 def sB : SState :=
-  init [(17344, true), (40, false)] (.ptr 0 0)
-    [(.X29, .ptr 0 17248), (.X22, .ptr 0 7520), (.X12, .ptr 1 0), (.X8, .lit frameTail),
-      (.X0, .ptr 0 14464), (.X1, .ptr 0 16064), (.X2, .lit 120)]
+  init [(16960, true), (40, false)] (.ptr 0 0)
+    [(.X29, .ptr 0 16864), (.X12, .ptr 1 0), (.X8, .lit frameTail),
+      (.X0, .ptr 0 15256), (.X1, .ptr 0 16056), (.X2, .lit 120)]
 
 /-- The byte index of bit `X8 + j` of the digest, as the loop computes it (`lsr`). -/
 def bix (j : Nat) : Sym :=
@@ -69,15 +69,15 @@ sym_block run_b32 := exec b32 (frameS [])
 
 public section
 
-theorem length_b28A : b28A.length = 31 := by decide
+theorem length_b28A : b28A.length = 35 := by decide
 theorem length_b28B : b28B.length = 35 := by decide
 
 theorem b28A_in_code : b28A.IsInfixAt Sphincs.SphincsVerify.code b28Offset :=
-  isInfixAt_take b28_in_code 31
+  isInfixAt_take b28_in_code 35
 
-theorem b28B_in_code : b28B.IsInfixAt Sphincs.SphincsVerify.code (b28Offset + 31) := by
-  have h := isInfixAt_drop b28_in_code 31
-  rwa [show min 31 b28.length = 31 by decide] at h
+theorem b28B_in_code : b28B.IsInfixAt Sphincs.SphincsVerify.code (b28Offset + 35) := by
+  have h := isInfixAt_drop b28_in_code 35
+  rwa [show min 35 b28.length = 35 by decide] at h
 
 end
 

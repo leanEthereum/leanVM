@@ -22,7 +22,7 @@ variable [NativeRustcArm.Host]
 
 set_option linter.constructorNameAsVariable false in
 /-- **After `wots_leaf` of layer `l`**: the test of the output's first byte (block `dsC`, a
-branch to `b102`), then the block `dsF` calling `tree_fold`. -/
+branch to `b103`), then the block `dsF` calling `tree_fold`. -/
 theorem Run.layerRest (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     (hc : LayerCallees) {l : Nat} (hl : l < 3) {kn : RegVals} {s : List UInt8} {m : MachineData}
     (hK : Keep r m) (hk : KnownOK r m kn) (hst : ∀ p ∈ kn, Stable p.2)
@@ -34,7 +34,7 @@ theorem Run.layerRest (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hp
     (hxC : exec dsC (frameS kn) =
       some (SC, .cond (.cmp .eq .W32 (.load 0 7520 1) (.lit 0)) lC)) (hokC : keepOK SC = true)
     (hnwC : Run.noWriteIn SC 7520 61 = true) (hnwK : Run.noWriteIn SC 16064 24 = true)
-    (hl99 : Labels.label lC = r.pc Sphincs.SphincsVerify.b102Offset) (hregC : SymRegs SC kn)
+    (hl99 : Labels.label lC = r.pc Sphincs.SphincsVerify.b103Offset) (hregC : SymRegs SC kn)
     {dsF : List Directive} {jN : Nat} (hbF : dsF.IsInfixAt Sphincs.SphincsVerify.code jF)
     (hjF : jF + dsF.length = jN) {SF : SState}
     (hxF : exec dsF (frameS kn) =

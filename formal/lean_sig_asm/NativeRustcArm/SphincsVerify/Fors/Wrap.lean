@@ -57,7 +57,7 @@ theorem Run.memcpyCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k)
     (hbs : r.BoundOK m bs) (hws : r.LitOK m ws) {a b n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.ptr 0 b))
-    (h2 : S'.reg .X2 = some (.lit n)) (ha : Scratch a n) (hbn : b + n ≤ 17344)
+    (h2 : S'.reg .X2 = some (.lit n)) (ha : Scratch a n) (hbn : b + n ≤ 16960)
     (hd : a + n ≤ b ∨ b + n ≤ a) {bs' : List UInt8} (hl : bs'.length = n)
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → Keep r m₁ → KB r S' m m₁ →
@@ -85,7 +85,7 @@ theorem Run.updateCallR (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k)
     (hbs : r.BoundOK m bs) (hws : r.LitOK m ws) {a b n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : ∀ m₁, Match (r.env m) S' m₁ → Run.RegIs m₁ .X1 (r.off b))
-    (h2 : S'.reg .X2 = some (.lit n)) (ha : Scratch a 344) (hbn : b + n ≤ 17344)
+    (h2 : S'.reg .X2 = some (.lit n)) (ha : Scratch a 344) (hbn : b + n ≤ 16960)
     (hd : a + 344 ≤ b ∨ b + n ≤ a) {x bs' : List UInt8} (hl : bs'.length = n)
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → Keep r m₁ → KB r S' m m₁ →
@@ -116,7 +116,7 @@ theorem Run.updateCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k)
     (hbs : r.BoundOK m bs) (hws : r.LitOK m ws) {a b n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.ptr 0 b))
-    (h2 : S'.reg .X2 = some (.lit n)) (ha : Scratch a 344) (hbn : b + n ≤ 17344)
+    (h2 : S'.reg .X2 = some (.lit n)) (ha : Scratch a 344) (hbn : b + n ≤ 16960)
     (hd : a + 344 ≤ b ∨ b + n ≤ a) {x bs' : List UInt8} (hl : bs'.length = n)
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → Keep r m₁ → KB r S' m m₁ →
@@ -135,7 +135,7 @@ theorem Run.finalizeCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k)
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k)
     (hbs : r.BoundOK m bs) (hws : r.LitOK m ws) {o a : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 o)) (h1 : S'.reg .X1 = some (.ptr 0 a))
-    (ho : Scratch o 32) (ha : a + 344 ≤ 17344) (hd : o + 32 ≤ a ∨ a + 344 ≤ o) {x : List UInt8}
+    (ho : Scratch o 32) (ha : a + 344 ≤ 16960) (hd : o + 32 ≤ a ∨ a + 344 ≤ o) {x : List UInt8}
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → Keep r m₁ → KB r S' m m₁ →
       HasherAt r m₁ a x ∧
@@ -185,7 +185,7 @@ def OutW (o n : Nat) : Prop :=
 
 /-- What a stretch of the trees' states keeps: the frame's bytes outside the window. -/
 def Out (r : Run) (m m₁ : MachineData) : Prop :=
-  ∀ o (bs : List UInt8), o + bs.length ≤ 17344 → OutW o bs.length →
+  ∀ o (bs : List UInt8), o + bs.length ≤ 16960 → OutW o bs.length →
     BytesAt m.dmem (r.off o) bs → BytesAt m₁.dmem (r.off o) bs
 
 /-- The writes of a state are in the window: the tree's words `56 .. 72`, `7520 .. 14600` (hasher

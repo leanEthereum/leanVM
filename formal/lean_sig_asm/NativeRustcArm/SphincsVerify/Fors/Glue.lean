@@ -24,7 +24,7 @@ open NativeRustc NativeRustc.Keccak NativeRustc.Sphincs NativeRustcArm.Sym
 
 /-- The frame's symbolic state: the registers `k`, the bounds `bs`, the literal words `ws`. -/
 def fS (k : List (XReg × Sym)) (bs : List (Sym × Nat) := []) (ws : List Write := []) : SState :=
-  { init [(17344, true)] (.ptr 0 0) ((.X29, .ptr 0 17248) :: k) [] bs with mem := ws }
+  { init [(16960, true)] (.ptr 0 0) ((.X29, .ptr 0 16864) :: k) [] bs with mem := ws }
 
 /-- A literal 64-bit word in the frame. -/
 def litW (off v : Nat) : Write := ⟨0, off, 8, .lit v⟩
@@ -102,7 +102,7 @@ theorem Run.match_lits {r : Run} {m : MachineData} {S : SState}
   outside := hm.outside
   mem r' b' n' hb' i hi := by
     have hb0 : (r.env m).regions[r']? = some (b', n') := hb'
-    have hr : r' = 0 ∧ b' = r.base ∧ n' = 17344 := by
+    have hr : r' = 0 ∧ b' = r.base ∧ n' = 16960 := by
       cases r' with
       | zero => simp [Run.env, Env.ofMachine] at hb0; exact ⟨rfl, hb0.1.symm, hb0.2.symm⟩
       | succ k => simp [Run.env, Env.ofMachine] at hb0
@@ -115,9 +115,9 @@ theorem Run.match_lits {r : Run} {m : MachineData} {S : SState}
 theorem Run.fs_match (r : Run) (hpre : r.Pre) {m : MachineData} (hK : Keep r m)
     {k : List (XReg × Sym)} {bs : List (Sym × Nat)} {ws : List Write} (hk : KnownOK r m k)
     (hb : r.BoundOK m bs) (hws : r.LitOK m ws) : Match (r.env m) (fS k bs ws) m := by
-  have h0 := r.match_frame hpre hK.1 (known := (.X29, .ptr 0 17248) :: k) (labels := [])
+  have h0 := r.match_frame hpre hK.1 (known := (.X29, .ptr 0 16864) :: k) (labels := [])
     (bounds := bs) (aliases := [])
-    (known_cons (o := 17248) hK.1.2.1 hk) trivial hb trivial
+    (known_cons (o := 16864) hK.1.2.1 hk) trivial hb trivial
   exact Run.match_lits h0 rfl hws
 
 
@@ -139,7 +139,7 @@ theorem bytesAt_prefix {r : Run} {d : DataMem} {o : Nat} {p q : List UInt8}
 
 /-- **A register written**: its low bytes. -/
 theorem write_reg {r : Run} {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
-    (hm : Match (r.env m vars) S m') {o n : Nat} (hle : o + n ≤ 17344) {x : XReg}
+    (hm : Match (r.env m vars) S m') {o n : Nat} (hle : o + n ≤ 16960) {x : XReg}
     (hw : ∀ i < n, findWrite 0 (o + i) S.mem = some (.reg x, i)) {bs : List UInt8}
     (hbs : (List.range n).map (byteOf (m.regs.getXReg x).toBitVec) = bs) :
     BytesAt m'.dmem (r.off o) bs :=
@@ -154,13 +154,13 @@ def zeroW (ws : List Write) (o n : Nat) : Bool :=
 
 /-- **Zeros written.** -/
 theorem write_zeros {r : Run} {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
-    (hm : Match (r.env m vars) S m') {o n : Nat} (hle : o + n ≤ 17344)
+    (hm : Match (r.env m vars) S m') {o n : Nat} (hle : o + n ≤ 16960)
     (hz : zeroW S.mem o n = true) : BytesAt m'.dmem (r.off o) (List.replicate n 0) := by
   intro i hi
   rw [List.length_replicate] at hi
   have h := List.all_eq_true.mp hz i (List.mem_range.mpr hi)
   rw [Run.off_add, show r.off (o + i) = r.base + BitVec.ofNat 64 (o + i) from rfl,
-    hm.mem 0 r.base 17344 rfl (o + i) (by omega), List.getElem_replicate]
+    hm.mem 0 r.base 16960 rfl (o + i) (by omega), List.getElem_replicate]
   unfold memByte
   split at h
   · rename_i t hf

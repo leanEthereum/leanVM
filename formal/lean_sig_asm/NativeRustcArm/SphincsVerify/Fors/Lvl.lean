@@ -194,7 +194,7 @@ theorem Run.ldFall (r : Run) (hp : Placed code r.k) (hpre : r.Pre) {ds : List Di
     {j j' : Nat} (hb : ds.IsInfixAt code j) (hj : j + ds.length = j') (hne : ds ≠ [])
     {x : XReg} {a : Nat} {S' : SState} (hx : exec ds (ldE x) = some (S', .fall))
     (hmem : S'.mem = []) (hsp : S'.sp = .sp) (h29 : S'.reg .X29 = some (.reg .X29))
-    {m : MachineData} (hK : Keep r m) (ha : a + 20 ≤ 17344) (hxr : Run.RegIs m x (r.off a))
+    {m : MachineData} (hK : Keep r m) (ha : a + 20 ≤ 16960) (hxr : Run.RegIs m x (r.off a))
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (Env.ofMachine m [(r.off a, 20)]) S' m₁ → Keep r m₁ → m₁.dmem = m.dmem →
       Eventually (step1 Host.exe) R ⟨m₁, r.pc j'⟩) :
@@ -288,7 +288,7 @@ theorem len_sel2 (r : Run) {c z : Nat} (hc : c < 17) (hz : z < 10) : (r.selB c z
 
 omit [Host] in
 theorem sel_le (r : Run) {c z : Nat} (hc : c < 17) (hz : z < 10) :
-    (r.selA c z).1 + 20 ≤ 17344 ∧ (r.selA c z).2 + 20 ≤ 17344 := by
+    (r.selA c z).1 + 20 ≤ 16960 ∧ (r.selA c z).2 + 20 ≤ 16960 := by
   unfold Run.selA
   split <;> simp <;> omega
 
@@ -1163,7 +1163,7 @@ theorem hash_b62 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c z : Nat
   have hwf := r.frame_wf hpre h.e.keep.1 (fun _ ↦ 0)
   have hblk : BytesAt (r.env m).mem0 (r.base + BitVec.ofNat 64 14464)
       (T ++ List.replicate (136 - 82) 0) := h.k
-  have hxor := NativeRustcArm.InlineTh.xorFinal hm₁ hwf (r := 0) (b := r.base) (sz := 17344) rfl
+  have hxor := NativeRustcArm.InlineTh.xorFinal hm₁ hwf (r := 0) (b := r.base) (sz := 16960) rfl
     (oA := 16064) (oK := 14464) (L := 82) (by omega) (by decide +kernel) hT (by omega) hblk
   have hz : bytesOf (r.env m).mem0 (r.base + BitVec.ofNat 64 16064) 200 = List.replicate 200 0 := by
     have := bytesOf_of_bytesAt h.st
@@ -1442,7 +1442,7 @@ theorem root_store (hp : Placed code r.k) (hpre : r.Pre) {c : Nat} {m : MachineD
     (h : LvlEnd r c m) :
     Eventually (step1 Host.exe)
       (fun st ↦ (c + 1 < 17 ∧ st.pc = r.pc b33Offset ∧ Head r (c + 1) st.data) ∨
-        (c + 1 = 17 ∧ st.pc = r.pc b65Offset ∧ r.AtForsEnd st.data)) ⟨m, r.pc b64Offset⟩ := by
+        (c + 1 = 17 ∧ st.pc = r.pc b66Offset ∧ r.AtForsEnd st.data)) ⟨m, r.pc b64Offset⟩ := by
   have hc17 := h.hc
   have hchk := chk64_all c hc17
   unfold chk64 at hchk
@@ -1507,7 +1507,7 @@ theorem root_store (hp : Placed code r.k) (hpre : r.Pre) {c : Nat} {m : MachineD
   by_cases hlast : c + 1 = 17
   · have hb' : b = false := by simp [hb, hlast]
     subst hb'
-    refine Run.frameBrG r hp hpre b64_in_code (j' := b65Offset) (by decide)
+    refine Run.frameBrG r hp hpre b64_in_code (j' := b66Offset) (by decide)
       (k := [(.X26, .lit c)]) (bs := []) (ws := []) hx hk h.keep hk0 trivial
       (r.litOK_nil m) (fun env st hpc ↦ (pcOk_false hpc).trans (pc_next r _ _ _ (by decide))) ?_
     intro m₁ hm₁ hK₁ hkb

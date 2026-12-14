@@ -38,15 +38,15 @@ open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym NativeRustcArm.Sphincs.S
 -- One declaration at a time, to bound the memory of this module's kernel checks.
 set_option Elab.async false
 
-sym_block run_b70 := exec b70 (frameS kA)
-sym_block run_b71 := exec b71 (frameS kn0)
-sym_block run_b72 := exec b72 (frameS kn0)
-sym_block run_b73 := exec b73 (frameS kn1)
-sym_block run_b74 := exec b74 (frameS kn1)
-sym_block run_b75 := exec b75 (frameS kn1)
-sym_block run_b76 := exec b76 (frameS kn1)
-sym_block run_b77 := exec b77 (frameS kn1)
-sym_block run_b78 := exec b78 (frameS kn1)
+sym_block run_b70 := exec b71 (frameS kA)
+sym_block run_b71 := exec b72 (frameS kn0)
+sym_block run_b72 := exec b73 (frameS kn0)
+sym_block run_b73 := exec b74 (frameS kn1)
+sym_block run_b74 := exec b75 (frameS kn1)
+sym_block run_b75 := exec b76 (frameS kn1)
+sym_block run_b76 := exec b77 (frameS kn1)
+sym_block run_b77 := exec b78 (frameS kn1)
+sym_block run_b78 := exec b79 (frameS kn1)
 
 public section
 
@@ -76,21 +76,21 @@ theorem Run.layer2 (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
     (hc : LayerCallees) {s : List UInt8} (hs : s.length = 20) {m : MachineData} (hK : Keep r m)
     (hk : KnownOK r m kn1) (hbs : BytesAt m.dmem (r.off 7520) s) :
     Eventually (step1 NativeRustcArm.Host.exe) (r.Done (r.resultFrom 2 s))
-      ⟨m, r.pc Sphincs.SphincsVerify.b76Offset⟩ := by
-  refine r.wotsStep hp hpre hc (l := 2) (by decide) Sphincs.SphincsVerify.b76_in_code
-    Sphincs.SphincsVerify.b76_next run_b76 (by decide) hK hk (by decide) (by decide) (by decide)
+      ⟨m, r.pc Sphincs.SphincsVerify.b77Offset⟩ := by
+  refine r.wotsStep hp hpre hc (l := 2) (by decide) Sphincs.SphincsVerify.b77_in_code
+    Sphincs.SphincsVerify.b77_next run_b76 (by decide) hK hk (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) hs (fun m₁ hm₁ ↦ ?_) (fun m₁ hm₁ _ ↦ ?_) (by decide)
     stable_kn1 fun m₂ hK₂ hk₂ hLeaf hkey₂ hmsg₂ ↦ ?_
   · rw [r.key_of_writes hm₁ (v0 := .lit 2) (v1 := .lit 0)
       (v2 := .un (.ubfm 5 31) .W32 (.load 0 12 4)) (by decide) (by decide) (by decide)]
     exact r.key2_eq hK.2.2.2.2.1
   · exact r.copy20 hm₁ (o := 17208) (a := 7520) (by omega) (by decide) (by decide) (by decide) hs hbs
-  · have hl99 : Labels.label ".LSphincsVerify_49" = r.pc Sphincs.SphincsVerify.b102Offset :=
-      r.label_of_block hp Sphincs.SphincsVerify.b102_in_code rfl
+  · have hl99 : Labels.label ".LSphincsVerify_49" = r.pc Sphincs.SphincsVerify.b103Offset :=
+      r.label_of_block hp Sphincs.SphincsVerify.b103_in_code rfl
     refine r.layerRest hp hpre hc (l := 2) (kn := kn1) (kn' := kn1) (by decide) hK₂ hk₂ stable_kn1
-      hLeaf hkey₂ Sphincs.SphincsVerify.b77_in_code Sphincs.SphincsVerify.b77_next
+      hLeaf hkey₂ Sphincs.SphincsVerify.b78_in_code Sphincs.SphincsVerify.b78_next
       (List.cons_ne_nil _ _) run_b77 (by decide) (by decide) (by decide) hl99 (by decide)
-      Sphincs.SphincsVerify.b78_in_code Sphincs.SphincsVerify.b78_next run_b78 (by decide)
+      Sphincs.SphincsVerify.b79_in_code Sphincs.SphincsVerify.b79_next run_b78 (by decide)
       (sp := 10) (n := 20) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
       (by omega) (by omega) (by omega) rfl (by decide) (by decide) (by decide) stable_kn1 ?_
     intro leaf ⟨xs, hW⟩ m' hK' hk' hFold
@@ -104,21 +104,21 @@ theorem Run.layer1 (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
     (hc : LayerCallees) {s : List UInt8} (hs : s.length = 20) {m : MachineData} (hK : Keep r m)
     (hk : KnownOK r m kn1) (hbs : BytesAt m.dmem (r.off 7520) s) :
     Eventually (step1 NativeRustcArm.Host.exe) (r.Done (r.resultFrom 1 s))
-      ⟨m, r.pc Sphincs.SphincsVerify.b73Offset⟩ := by
-  refine r.wotsStep hp hpre hc (l := 1) (by decide) Sphincs.SphincsVerify.b73_in_code
-    Sphincs.SphincsVerify.b73_next run_b73 (by decide) hK hk (by decide) (by decide) (by decide)
+      ⟨m, r.pc Sphincs.SphincsVerify.b74Offset⟩ := by
+  refine r.wotsStep hp hpre hc (l := 1) (by decide) Sphincs.SphincsVerify.b74_in_code
+    Sphincs.SphincsVerify.b74_next run_b73 (by decide) hK hk (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) hs (fun m₁ hm₁ ↦ ?_) (fun m₁ hm₁ _ ↦ ?_) (by decide)
     stable_kn1 fun m₂ hK₂ hk₂ hLeaf hkey₂ hmsg₂ ↦ ?_
   · rw [r.key_of_writes hm₁ (v0 := .lit 1) (v1 := .un (.ubfm 10 63) .W64 (.load 0 16 8))
       (v2 := .un (.ubfm 5 9) .W32 (.load 0 16 8)) (by decide) (by decide) (by decide)]
     exact r.key1_eq hK.2.2.1
   · exact r.copy20 hm₁ (o := 17208) (a := 7520) (by omega) (by decide) (by decide) (by decide) hs hbs
-  · have hl99 : Labels.label ".LSphincsVerify_49" = r.pc Sphincs.SphincsVerify.b102Offset :=
-      r.label_of_block hp Sphincs.SphincsVerify.b102_in_code rfl
+  · have hl99 : Labels.label ".LSphincsVerify_49" = r.pc Sphincs.SphincsVerify.b103Offset :=
+      r.label_of_block hp Sphincs.SphincsVerify.b103_in_code rfl
     refine r.layerRest hp hpre hc (l := 1) (kn := kn1) (kn' := kn1) (by decide) hK₂ hk₂ stable_kn1
-      hLeaf hkey₂ Sphincs.SphincsVerify.b74_in_code Sphincs.SphincsVerify.b74_next
+      hLeaf hkey₂ Sphincs.SphincsVerify.b75_in_code Sphincs.SphincsVerify.b75_next
       (List.cons_ne_nil _ _) run_b74 (by decide) (by decide) (by decide) hl99 (by decide)
-      Sphincs.SphincsVerify.b75_in_code Sphincs.SphincsVerify.b75_next run_b75 (by decide)
+      Sphincs.SphincsVerify.b76_in_code Sphincs.SphincsVerify.b76_next run_b75 (by decide)
       (sp := 5) (n := 5) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
       (by omega) (by omega) (by omega) rfl (by decide) (by decide) (by decide) stable_kn1 ?_
     intro leaf ⟨xs, hW⟩ m' hK' hk' hFold
@@ -131,21 +131,21 @@ theorem Run.layer0 (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
     (hc : LayerCallees) {s : List UInt8} (hs : s.length = 20) {m : MachineData} (hK : Keep r m)
     (hk : KnownOK r m kA) (hbs : BytesAt m.dmem (r.off 17208) s) :
     Eventually (step1 NativeRustcArm.Host.exe) (r.Done (r.resultFrom 0 s))
-      ⟨m, r.pc Sphincs.SphincsVerify.b70Offset⟩ := by
-  refine r.wotsStep hp hpre hc (l := 0) (by decide) Sphincs.SphincsVerify.b70_in_code
-    Sphincs.SphincsVerify.b70_next run_b70 (by decide) hK hk (by decide) (by decide) (by decide)
+      ⟨m, r.pc Sphincs.SphincsVerify.b71Offset⟩ := by
+  refine r.wotsStep hp hpre hc (l := 0) (by decide) Sphincs.SphincsVerify.b71_in_code
+    Sphincs.SphincsVerify.b71_next run_b70 (by decide) hK hk (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide) hs (fun m₁ hm₁ ↦ ?_) (fun m₁ hm₁ hkb ↦ ?_) (by decide)
     stable_kn0 fun m₂ hK₂ hk₂ hLeaf hkey₂ hmsg₂ ↦ ?_
   · rw [r.key_of_writes hm₁ (v0 := .lit 0) (v1 := .load 0 24 8) (v2 := .load 0 36 4)
       (by decide) (by decide) (by decide)]
     exact r.key0_eq hK.2.2.2.1 hK.2.2.2.2.2
   · exact hkb 17208 s (by omega) (by rw [hs]; decide) hbs
-  · have hl99 : Labels.label ".LSphincsVerify_49" = r.pc Sphincs.SphincsVerify.b102Offset :=
-      r.label_of_block hp Sphincs.SphincsVerify.b102_in_code rfl
+  · have hl99 : Labels.label ".LSphincsVerify_49" = r.pc Sphincs.SphincsVerify.b103Offset :=
+      r.label_of_block hp Sphincs.SphincsVerify.b103_in_code rfl
     refine r.layerRest hp hpre hc (l := 0) (kn := kn0) (kn' := kn1) (by decide) hK₂ hk₂ stable_kn0
-      hLeaf hkey₂ Sphincs.SphincsVerify.b71_in_code Sphincs.SphincsVerify.b71_next
+      hLeaf hkey₂ Sphincs.SphincsVerify.b72_in_code Sphincs.SphincsVerify.b72_next
       (List.cons_ne_nil _ _) run_b71 (by decide) (by decide) (by decide) hl99 (by decide)
-      Sphincs.SphincsVerify.b72_in_code Sphincs.SphincsVerify.b72_next run_b72 (by decide)
+      Sphincs.SphincsVerify.b73_in_code Sphincs.SphincsVerify.b73_next run_b72 (by decide)
       (sp := 0) (n := 5) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
       (by omega) (by omega) (by omega) rfl (by decide) (by decide) (by decide) stable_kn1 ?_
     intro leaf ⟨xs, hW⟩ m' hK' hk' hFold

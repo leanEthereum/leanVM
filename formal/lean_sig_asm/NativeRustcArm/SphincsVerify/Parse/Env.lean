@@ -24,7 +24,7 @@ variable (r : Run) [Labels]
 /-- The environment: region 0 the frame, then `rs`. -/
 abbrev envG (m : MachineData) (rs : List (BitVec 64 × Nat)) (vars : Nat → BitVec 64 := fun _ ↦ 0) :
     Sym.Env :=
-  Sym.Env.ofMachine m ((r.base, 17344) :: rs) vars
+  Sym.Env.ofMachine m ((r.base, 16960) :: rs) vars
 
 /-- The environment of the frame and the raw signature. -/
 abbrev envSig (m : MachineData) : Sym.Env := r.envG m [(r.sigPtr, 6772)]
@@ -37,13 +37,13 @@ theorem envG_wf (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {p : BitVec 64
     (hmap : Mapped m.dmem p n) (hnw : NoWrap p n)
     (hA : Apart p n (stackBelow r.m0 sphincsStack) sphincsStack) :
     (r.envG m [(p, n)]).WF := by
-  have h := r.frame_mapped hpre hF (a := 0) (n := 17344) (by decide)
+  have h := r.frame_mapped hpre hF (a := 0) (n := 16960) (by decide)
   rw [off_zero] at h
   refine Sym.Env.wf_of ⟨h, ⟨hmap, hnw⟩, trivial⟩ ?_
   refine List.pairwise_cons.mpr ⟨fun e he ↦ ?_, List.pairwise_singleton _ _⟩
   rw [List.mem_singleton] at he
   subst he
-  have := r.apart_off_ext hpre (a := 0) (n := 17344) (by decide) hA
+  have := r.apart_off_ext hpre (a := 0) (n := 16960) (by decide) hA
   rwa [off_zero] at this
 
 /-- A pointer into the frame. -/
@@ -88,7 +88,7 @@ theorem match_frameG (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {p : BitV
     (haliases : Sym.AllOf (fun q ↦ q.1.eval (r.envG m [(p, n)] vars) =
       (r.envG m [(p, n)] vars).base q.2.1 + BitVec.ofInt 64 q.2.2) aliases) :
     Sym.Match (r.envG m [(p, n)] vars)
-      (Sym.init [(17344, true), (n, false)] (.ptr 0 0) known labels bounds aliases) m :=
+      (Sym.init [(16960, true), (n, false)] (.ptr 0 0) known labels bounds aliases) m :=
   Sym.match_ofMachine ⟨rfl, fun _ ↦ r.base_aligned hpre, rfl, fun h ↦ absurd h (by decide), trivial⟩
     (by show m.regs.SP.toBitVec = r.base + BitVec.ofInt 64 0; simp only [BitVec.ofInt_ofNat,
       BitVec.add_zero]; exact hF.1)
@@ -97,7 +97,7 @@ theorem match_frameG (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {p : BitV
 /-- **The frame's bytes a block does not write are kept** (all its writes in region 0). -/
 theorem bytesAt_keptG (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {S : SState} (hm : Sym.Match (r.envG m rs vars) S m')
-    (hwf : (r.envG m rs vars).WF) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 17344)
+    (hwf : (r.envG m rs vars).WF) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 16960)
     (h : BytesAt m.dmem (r.off o) bs) (hfw : S.mem.all (·.r == 0) = true)
     (hn : noWriteIn S o bs.length = true) : BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
@@ -111,7 +111,7 @@ theorem bytesAt_keptG (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64 
   have hw0 := hfw w hwm
   rw [Sym.toNat_add_ofNat _ _ (by omega), hoff] at h1 h2
   rw [hw0] at hr
-  have hrb : (r.envG m rs vars).regions[0]? = some (r.base, 17344) := rfl
+  have hrb : (r.envG m rs vars).regions[0]? = some (r.base, 16960) := rfl
   rw [hrb] at hr
   cases hr
   rw [hw0] at hw
@@ -121,7 +121,7 @@ theorem bytesAt_keptG (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64 
 theorem Frame.of_matchG (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     {rs : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {S : SState}
     (hm : Sym.Match (r.envG m rs vars) S m') (hwf : (r.envG m rs vars).WF)
-    (hsp : S.sp = .ptr 0 0) (hx29 : S.reg .X29 = some (.ptr 0 17248))
+    (hsp : S.sp = .ptr 0 0) (hx29 : S.reg .X29 = some (.ptr 0 16864))
     (hw : frameWrites S = true) : r.Frame m' := by
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
@@ -130,17 +130,17 @@ theorem Frame.of_matchG (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     show r.base + BitVec.ofInt 64 0 = r.base
     simp
   · rw [hm.regs .X29 _ hx29]
-    show r.base + BitVec.ofInt 64 17248 = r.off 17248
+    show r.base + BitVec.ofInt 64 16864 = r.off 16864
     simp [off]
   · rintro p ⟨w, hwm, b, sz, hr, h1, h2⟩
     simp only [frameWrites, List.all_eq_true, Bool.and_eq_true, beq_iff_eq,
       decide_eq_true_eq] at hw
     obtain ⟨hw0, hwn⟩ := hw w hwm
     rw [hw0] at hr
-    have hrb : (r.envG m rs vars).regions[0]? = some (r.base, 17344) := rfl
+    have hrb : (r.envG m rs vars).regions[0]? = some (r.base, 16960) := rfl
     rw [hrb] at hr
     cases hr
-    exact r.inRange_off hpre (a := 0) (n := 17248) (by decide) (by
+    exact r.inRange_off hpre (a := 0) (n := 16864) (by decide) (by
       rw [off_zero, Sym.inRange_iff (by omega)]
       omega)
 

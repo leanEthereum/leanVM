@@ -22,11 +22,11 @@ open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym
 
 @[expose] public section
 
-/-- The tree as `b31` computes it from the digest bytes `22 .. 25` at `14486`. -/
-abbrev treeV : Sym := .un .rev .W32 (.bin .and .W32 (.load 0 14486 4) (.lit 4294967041))
+/-- The tree as `b31` computes it from the digest bytes `22 .. 25` at `15278`. -/
+abbrev treeV : Sym := .un .rev .W32 (.bin .and .W32 (.load 0 15278 4) (.lit 4294967041))
 
-/-- The leaf as `b31` computes it from the digest byte `26` at `14490`. -/
-abbrev leafV : Sym := .bin .and .W32 (.load 0 14490 1) (.lit 31)
+/-- The leaf as `b31` computes it from the digest byte `26` at `15282`. -/
+abbrev leafV : Sym := .bin .and .W32 (.load 0 15282 1) (.lit 31)
 
 /-- The index as `b31` computes it. -/
 abbrev idxV : Sym := .bin .orr .W32 leafV (.un (.shift .LSL 5) .W32 treeV)
@@ -63,7 +63,7 @@ variable [Labels]
 /-- **The tree**: `digestInt [a, b, c, d] 25`, the digest bytes `22 .. 25` big-endian cut to 25
 bits. -/
 theorem tree_eval (env : Env) (a b c d : UInt8)
-    (h4 : env.load 0 14486 4 = BitVec.ofInt 64 (Int.ofBytes [a, b, c, d])) :
+    (h4 : env.load 0 15278 4 = BitVec.ofInt 64 (Int.ofBytes [a, b, c, d])) :
     treeV.eval env = (digestInt [a, b, c, d] 25).toBitVec := by
   sym_simp
   rw [h4, ofBytes_four]
@@ -78,7 +78,7 @@ theorem tree_eval (env : Env) (a b c d : UInt8)
   interval_cases i <;> simp
 
 /-- **The leaf**: the digest byte `26` cut to 5 bits. -/
-theorem leaf_eval (env : Env) (e : UInt8) (he : env.load 0 14490 1 = BitVec.ofNat 64 e.toNat) :
+theorem leaf_eval (env : Env) (e : UInt8) (he : env.load 0 15282 1 = BitVec.ofNat 64 e.toNat) :
     leafV.eval env = (digestInt [e] 5).toBitVec := by
   sym_simp
   rw [he]
@@ -91,8 +91,8 @@ theorem leaf_eval (env : Env) (e : UInt8) (he : env.load 0 14490 1 = BitVec.ofNa
 
 /-- **The index**: the tree shifted by 5 with the leaf below it. -/
 theorem idx_eval (env : Env) (a b c d e : UInt8)
-    (h4 : env.load 0 14486 4 = BitVec.ofInt 64 (Int.ofBytes [a, b, c, d]))
-    (he : env.load 0 14490 1 = BitVec.ofNat 64 e.toNat) :
+    (h4 : env.load 0 15278 4 = BitVec.ofInt 64 (Int.ofBytes [a, b, c, d]))
+    (he : env.load 0 15282 1 = BitVec.ofNat 64 e.toNat) :
     idxV.eval env = (digestInt [a, b, c, d] 25 <<< 5 ||| digestInt [e] 5).toBitVec := by
   sym_simp
   rw [h4, he, ofBytes_four]
@@ -153,8 +153,8 @@ theorem idx_eq_digest (r : Run) :
   rfl
 
 /-- **The tree from the index**: the index shifted right by 5. -/
-theorem tree_of_idx [Labels] (r : Run) (env : Env) (hx : env.regs .X20 = r.idx.toBitVec) :
-    (Sym.un (.ubfm 5 63) .W64 (.reg .X20)).eval env = r.tree0.toBitVec := by
+theorem tree_of_idx [Labels] (r : Run) (env : Env) (hx : env.regs .X22 = r.idx.toBitVec) :
+    (Sym.un (.ubfm 5 63) .W64 (.reg .X22)).eval env = r.tree0.toBitVec := by
   have e := r.idx_toNat_eq
   have h1 := r.tree0_toNat_lt
   have h2 := r.leaf0_toNat_lt
