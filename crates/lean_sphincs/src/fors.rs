@@ -92,18 +92,10 @@ pub fn fors_open(sk: &ExpandedKey, key: &OtsKey, leaves: &[usize; FORS_TREES]) -
 
 /// `fors_pkFromSig`: the FORS public key an opening reaches at `leaves`.
 pub fn fors_recover(pk_seed: &PkSeed, key: &OtsKey, leaves: &[usize; FORS_TREES], opening: &ForsOpening) -> Digest {
-    let roots = core::array::from_fn(|c| {
-        let (s, tree) = (leaves[c], &opening[c]);
-        let leaf = fors_leaf(pk_seed, key, c, s as u32, &tree.secret);
-        keccak256::path_fold(leaf, s, &tree.path, |z, i, pair| {
-            fors_node(pk_seed, key, c, z, i as u32, pair)
-        })
-    });
-    fors_pk(pk_seed, key, &roots)
+    fors_pk(pk_seed, key, &fors_roots(pk_seed, key, leaves, opening))
 }
 
 /// The roots of the trees an opening reaches at `leaves`, which [`fors_recover`] hashes to the FORS public key.
-#[cfg(feature = "std")]
 pub fn fors_roots(
     pk_seed: &PkSeed,
     key: &OtsKey,

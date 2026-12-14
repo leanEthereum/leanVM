@@ -93,37 +93,16 @@ pub(crate) fn randomizer_plus(base: &Randomizer, c: u64) -> Randomizer {
 }
 const _: () = assert!(RANDOMIZER_LEN == 16 + 4);
 
-/// The digest's `v` digits, if it is a codeword.
+/// The digest's `v` digits, if it is a codeword: they sum to `T`.
 pub fn codeword(digest: &keccak256::Hash) -> Option<[u8; V]> {
-    is_codeword(&value_lanes(digest)).then(|| digits(digest))
-}
-
-/// Lanes that hold a digest's first `n` bytes.
-const VALUE_LANES: usize = 3;
-
-/// The [`VALUE_LANES`] little-endian lanes that hold the digest's first `n` bytes, and zeros past them.
-fn value_lanes(digest: &keccak256::Hash) -> [u64; VALUE_LANES] {
-    let mut out = [0; 8 * VALUE_LANES];
-    out[..N].copy_from_slice(&digest[..N]);
-    core::array::from_fn(|j| u64::from_le_bytes(*out[8 * j..].first_chunk().unwrap()))
+    let x = digits(digest);
+    (x.iter().map(|&d| usize::from(d)).sum::<usize>() == TARGET_SUM).then_some(x)
 }
 
 /// The `v` digits of the digest's first `n` bytes, codeword or not: digit `4 b + k` is `(byte_b >> (6 - 2 k)) & 3`.
 pub fn digits(digest: &keccak256::Hash) -> [u8; V] {
     const _: () = assert!(W == 2);
     core::array::from_fn(|i| (digest[i / 4] >> (6 - 2 * (i % 4))) & 3)
-}
-
-/// Whether the digest held by the first bytes of `lanes`, little endian, is a codeword: its two-bit digits sum to `T`,
-/// a digit being its low bit plus twice its high bit, whatever their order in a byte. The bits of `lanes` past the
-/// digest's first `n` bytes do not count.
-fn is_codeword(lanes: &[u64; VALUE_LANES]) -> bool {
-    const _: () = assert!(W == 2 && W * V == 8 * N && 8 * (VALUE_LANES - 1) < N && N <= 8 * VALUE_LANES);
-    const LOW: u64 = u64::MAX / 3;
-    let digit_sum = |word: u64| (word & LOW).count_ones() + 2 * (word & !LOW).count_ones();
-    let past = 8 * (8 * VALUE_LANES - N);
-    let [a, b, c] = *lanes;
-    digit_sum(a) + digit_sum(b) + digit_sum(c << past) == TARGET_SUM as u32
 }
 
 /// Trials hashed at once.
