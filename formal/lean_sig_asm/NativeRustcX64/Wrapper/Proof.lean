@@ -31,11 +31,11 @@ open Native.SphincsVerifier LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
-/-- Total stack bytes below entry RSP used by the x86-64 wrappers (`16 + 20400 = 20416`). -/
+/-- Total stack bytes below entry RSP used by the x86-64 wrappers (`16 + 20032 = 20048`). -/
 abbrev wrapperStackSize : Nat := 16 + sphincsStackSize
 
 /-- Non-wrapping read-only byte buffer at `addr`, disjoint from the wrapper's `wrapperStackSize + 8`-byte
-entry stack span (`[rsp - 20416, rsp + 8)`). -/
+entry stack span (`[rsp - 20048, rsp + 8)`). -/
 def WrapperReadOnlyBuf (dmem : DataMem) (addr : BitVec 64) (bytes : List UInt8)
     (initState : MachineData) : Prop :=
   BytesAt dmem addr bytes ∧ NoWrap addr bytes.length ∧
