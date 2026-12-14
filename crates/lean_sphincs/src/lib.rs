@@ -1,4 +1,4 @@
-//! leanSPHINCS over Keccak-256: the stateless scheme specified in `doc/lean_sphincs/main.tex`, SLH-DSA (FIPS 205) with
+//! leanSPHINCS over Keccak-256: the stateless scheme specified in <https://github.com/ethereum/lean-sphincs>, SLH-DSA (FIPS 205) with
 //! WOTS+C as its one-time signature and a hypertree of layers of different heights. A message digest picks a FORS
 //! instance, and one leaf in each of its 16 trees. The FORS signature signs the message, and a hypertree of three
 //! layers of WOTS+C keys, of heights 5, 5 and 18 from the bottom, signs the FORS public key up to the public key. A
