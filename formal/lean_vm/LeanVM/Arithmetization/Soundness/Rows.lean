@@ -342,12 +342,12 @@ def keccakCellVec (r : KeccakRow K) (c : Fin 17) : Vector K 3 :=
 
 /-- The limbs of a `KECCAK` row's written cell `c`, as its circuit writes them. -/
 def keccakWriteVec (r : KeccakRow K) (c : Fin 13) : Vector K 3 :=
-  #v[(keccakWrites r.out r.inw r.fill0 r.fill1 c).c0, (keccakWrites r.out r.inw r.fill0 r.fill1 c).c1,
-    (keccakWrites r.out r.inw r.fill0 r.fill1 c).c2]
+  #v[(keccakWrites r.out r.inw r.fillB r.fillA r.partA c).c0, (keccakWrites r.out r.inw r.fillB r.fillA r.partA c).c1,
+    (keccakWrites r.out r.inw r.fillB r.fillA r.partA c).c2]
 
 /-- The record of a `KECCAK` row: the state step, the bytecode read of its thirteen coordinates,
-and its thirty reads as gated reads: the seventeen cells read (gate `1`), and the thirteen writes
-(gates `1`, `outTwo + outAll`, then `outAll`). -/
+and its thirty reads as gated reads: the seventeen cells read and the first two written (gate `1`),
+then the third cell written (gate `state + place₇`) and the rest (gate `state`). -/
 def keccakRecOf (r : KeccakRow K) : RowRec :=
   ⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
     #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.otail, r.ob8, r.ocap, r.oout,
@@ -370,8 +370,8 @@ def keccakRecOf (r : KeccakRow K) : RowRec :=
      (1, r.fp * (g ^ 0 * r.ox[1]), r.cnt[15], keccakCellVec r 15),
      (1, r.fp * (g ^ 1 * r.ox[1]), r.cnt[16], keccakCellVec r 16),
      (1, r.fp * (g ^ 0 * r.oout), r.cnt[17], keccakWriteVec r 0),
-     (r.inw[2] + r.inw[3], r.fp * (g ^ 1 * r.oout), r.cnt[18], keccakWriteVec r 1),
-     (r.inw[3], r.fp * (g ^ 2 * r.oout), r.cnt[19], keccakWriteVec r 2),
+     (1, r.fp * (g ^ 1 * r.oout), r.cnt[18], keccakWriteVec r 1),
+     (r.inw[3] + r.inw[12], r.fp * (g ^ 2 * r.oout), r.cnt[19], keccakWriteVec r 2),
      (r.inw[3], r.fp * (g ^ 3 * r.oout), r.cnt[20], keccakWriteVec r 3),
      (r.inw[3], r.fp * (g ^ 4 * r.oout), r.cnt[21], keccakWriteVec r 4),
      (r.inw[3], r.fp * (g ^ 5 * r.oout), r.cnt[22], keccakWriteVec r 5),
@@ -390,8 +390,8 @@ theorem keccak_mults_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ) (
     (((keccakTable.main x).operations n).interactionValues env).map
       (fun i ↦ ((i.channel.name, i.msg), i.mult)) = (keccakRecOf r).mults := by
   subst hx
-  obtain ⟨pc, fp, fword, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, lin, out, inw, cnt,
-    rbc⟩ := x
+  obtain ⟨pc, fp, fword, partB, partA, om, otail, ob8, ocap, oout, ox, fill, fillB, fillA, lin, out,
+    inw, cnt, rbc⟩ := x
   simp only [Operations.interactionValues, circuit_norm, keccakTable, memRead, memReadIf,
     bytecodeRead, AbstractInteraction.eval, Vector.toArray_map, regs_toArray,
     memMsg_toArray, bytecodeMsg_toArray, Vector.getElem_map, keccakRecOf, RowRec.mults, sendsOf,
@@ -434,11 +434,11 @@ its flags are the word's bits. -/
 theorem keccak_gates_bits {r : KeccakRow K} (hv : KeccakRowValid r) {f : KeccakFlags}
     (hF : r.fword = keccakFlagWord f) : ∀ y ∈ (keccakRecOf r).gated, y.1 = 0 ∨ y.1 = 1 := by
   have hW : ∀ k (hk : k < 13), r.inw[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) :=
-    fun k hk ↦ (hv.2 ⟨k, by omega⟩).trans (by rw [hF]; exact inputWordK_flag _ f _ hk)
+    fun k hk ↦ (hv.2 ⟨k, by omega⟩).trans (by rw [hF]; exact inputWordK_flag _ f _ _ hk)
   obtain ⟨gw1, gw⟩ := keccak_gates f r.inw hW
-  have g3 := gw 2 (by decide)
+  have g3 := gw 3 (by decide)
   have e : (keccakRecOf r).gated.map (·.1) =
-      List.replicate 18 (1 : K) ++ [r.inw[2] + r.inw[3]] ++ List.replicate 11 r.inw[3] := rfl
+      List.replicate 19 (1 : K) ++ [r.inw[3] + r.inw[12]] ++ List.replicate 10 r.inw[3] := rfl
   intro y hy
   have hm : y.1 ∈ (keccakRecOf r).gated.map (·.1) := List.mem_map_of_mem hy
   rw [e] at hm
