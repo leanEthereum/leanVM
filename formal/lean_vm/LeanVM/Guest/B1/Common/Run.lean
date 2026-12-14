@@ -108,7 +108,7 @@ theorem capOf_ofCap_capOf (S : KeccakState) : capOf (ofCap (capOf S)) = capOf S 
 
 /-- The flags of the guest's Fiat-Shamir permutation (`keccak(..., state=sp)`, `fs_perm`): the
 state written whole, both layouts even, no value slot. -/
-abbrev fsFlags : KeccakFlags := ⟨{ outAll := true }, by decide⟩
+abbrev fsFlags : KeccakFlags := ⟨{ state := true }, by decide⟩
 
 /-- **The Fiat-Shamir permutation's relation**: the thirteen words it reads have a zero top limb
 (`KECCAK` cells), its four slot words are zero, and its output run holds the thirteen cells, in the

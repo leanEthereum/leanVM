@@ -239,14 +239,24 @@ theorem inKOk_sound (hB : BookHolds L fp B) {a b : ℕ} (h : inKOk B a b = true)
     exact ⟨hd, hf⟩
   · simp at hp
 
-/-- A placed write's output run is at least two cells long: a placed write is a mode of the
-two-cell write (`KeccakFlagBits.valid`). -/
-theorem keccakOutCount_of_place {f : LeanVM.Semantics.KeccakFlags} {c : Fin 8} (hp : f.place = some c) :
-    2 ≤ Core.keccakOutCount f := by
-  have hv := f.valid
-  simp only [LeanVM.Semantics.KeccakFlagBits.valid, hp, Option.isNone_some, Bool.false_or] at hv
-  simp only [Core.keccakOutCount, LeanVM.Semantics.KeccakFlagBits.written]
-  split_ifs <;> simp_all
+/-- The words a placed write reads, cell by cell from `fp[out]`, are its output run's. -/
+theorem mapM_read_keccakOuts {out n : ℕ} {ws : List E}
+    (h : (List.range n).mapM (fun k ↦ L.read (fp * addressOfIndex (out + k))) = some ws) :
+    ws = (keccakOuts out n).map (wd L fp) := by
+  have key : ∀ (l : List ℕ) (ws : List E),
+      l.mapM (fun k ↦ L.read (fp * addressOfIndex (out + k))) = some ws →
+        ws = l.map fun k ↦ wd L fp (out + k) := by
+    intro l
+    induction l with
+    | nil => intro ws h; simpa using h.symm
+    | cons a l ih =>
+      intro ws h
+      simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+        Option.some.injEq] at h
+      obtain ⟨b, hb, rest, hr, rfl⟩ := h
+      rw [ih rest hr, wd_of hb, List.map_cons]
+  rw [key _ _ h, keccakOuts, List.map_map]
+  rfl
 
 /-- **A `KECCAK`'s relation** on the words of its cells, from the instruction's (`Guest.Holds`): its
 seventeen read cells' (`keccakIns` of its offsets) and its output run's (`keccakOuts`, as long as
@@ -274,10 +284,11 @@ theorem keccak_holds {pc m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : LeanVM.Se
   cases hp : f.place with
   | some c =>
     rw [hp] at hw
-    obtain ⟨a, ha, b, hb, hab⟩ := hw
-    have h2 := keccakOutCount_of_place hp
+    obtain ⟨ws, hws, hab⟩ := hw
+    have hn : Core.keccakOutCount f = placedCells c := by
+      simp [Core.keccakOutCount, LeanVM.Semantics.KeccakFlagBits.written, hp]
     simp only
-    rw [hget 0 (by omega), hget 1 (by omega), Nat.add_zero, wd_of ha, wd_of hb]
+    rw [hn, ← mapM_read_keccakOuts hws]
     exact hab
   | none =>
     rw [hp] at hw

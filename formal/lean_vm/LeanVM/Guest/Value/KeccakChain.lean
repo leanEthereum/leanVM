@@ -79,29 +79,29 @@ theorem KeccakWrites.cell (h : KeccakWrites flags O outs) (hp : flags.place = no
   rw [hp] at h
   exact h c hc
 
-/-- Under `outAll` every cell is written. -/
+/-- Under `state` every cell is written. -/
 theorem KeccakWrites.cell_all (h : KeccakWrites flags O outs) (hp : flags.place = none)
-    (hall : flags.outAll = true) (c : Fin 13) : outs.getD c.val 0 = cellsOfState O flags.outOdd c :=
-  h.cell hp c (by simp [KeccakFlagBits.written, hall])
+    (hall : flags.state = true) (c : Fin 13) : outs.getD c.val 0 = cellsOfState O flags.outOdd c :=
+  h.cell hp c (by simp [KeccakFlagBits.written, hp, hall])
 
 /-- The first output word, without a placed write, in the even layout, is the digest's first
 cell. -/
 theorem KeccakWrites.first (h : KeccakWrites flags O outs) (hp : flags.place = none)
     (ho : flags.outOdd = false) : outs.getD 0 0 = (digestHalves (digestOf O)).1 := by
   rw [digestHalves_digestOf, ← ho]
-  exact h.cell hp 0 (by simp only [KeccakFlagBits.written]; split <;> (try split) <;> simp)
+  exact h.cell hp 0 (by simp only [KeccakFlagBits.written, hp]; split <;> decide)
 
-/-- The second output word, under `outTwo` in the even layout, is the digest's second cell. -/
+/-- The second output word, without a placed write, in the even layout, is the digest's second
+cell: every write mode but a placed write writes at least two cells. -/
 theorem KeccakWrites.second (h : KeccakWrites flags O outs) (hp : flags.place = none)
-    (ho : flags.outOdd = false) (h2 : flags.outTwo = true) :
-    outs.getD 1 0 = (digestHalves (digestOf O)).2 := by
+    (ho : flags.outOdd = false) : outs.getD 1 0 = (digestHalves (digestOf O)).2 := by
   rw [digestHalves_digestOf, ← ho]
-  exact h.cell hp 1 (by simp only [KeccakFlagBits.written, h2, ite_true]; split <;> simp)
+  exact h.cell hp 1 (by simp only [KeccakFlagBits.written, hp]; split <;> decide)
 
-/-- **A placed write** at byte `2c`: the output's value at byte `2c` of the two cells. -/
+/-- **A placed write** at byte `2c`: the output's value at byte `2c` of its cells. -/
 theorem KeccakWrites.placed (h : KeccakWrites flags O outs) {c : Fin 8} (hp : flags.place = some c) :
-    placedBytes c (outs.getD 0 0) (outs.getD 1 0) = outputValue O :=
-  ((keccakWrites_placed hp).mp h).2.2
+    placedBytes c outs = outputValue O :=
+  ((keccakWrites_placed hp).mp h).2
 
 end
 
