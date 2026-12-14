@@ -241,22 +241,20 @@ open LeanVM.Guest.Core LeanVM.Guest.Ref
 variable {X : Type}
 
 /-- **What a `range_row` establishes**: the second cells of its two value slots hold numbers below
-`2^32` in `K`, its message cell `2`'s high limb is below `2^16`, cell `5`'s low limb has zero low
-`16` bits, and every cell it reads has a zero top limb. -/
-theorem rangeRow_facts {ua ub u16 u48 : E} {outs : List E}
-    (h : KeccakHolds (thFlags 0) (valWords 0 0 (y * u16) (word (2 ^ 16) 0 * u48) 0 0 0 0 ua 0 ub) outs) :
-    SlotTail ua ∧ SlotTail ub ∧ ((y * u16).limb 1).lane >>> 16 = 0 ∧
-      ((word (2 ^ 16) 0 * u48).limb 0).lane &&& 0xFFFF = 0 ∧ ua.limb 2 = 0 ∧ ub.limb 2 = 0 ∧
-      (y * u16).limb 2 = 0 := by
-  obtain ⟨ht, ⟨h2, h5, hs, hu⟩, -⟩ := (valRow_iff (thFlags_val 0)).mp h
-  exact ⟨hs, hu, h2, h5, ht 14, ht 16, ht 2⟩
+`2^32` in `K`, its message cell `2`'s high limb is below `2^16`, and every cell it reads has a zero
+top limb. -/
+theorem rangeRow_facts {a0 a1 b0 b1 c2 : E} {outs : List E}
+    (h : KeccakHolds (thFlags 0) (valWords 0 0 c2 0 0 0 0 a0 a1 b0 b1) outs) :
+    SlotTail a1 ∧ SlotTail b1 ∧ (c2.limb 1).lane >>> 16 = 0 ∧ a1.limb 2 = 0 ∧ b1.limb 2 = 0 ∧
+      c2.limb 2 = 0 := by
+  obtain ⟨ht, ⟨h2, -, hs, hu⟩, -⟩ := (valRow_iff (thFlags_val 0)).mp h
+  exact ⟨hs, hu, h2, ht 14, ht 16, ht 2⟩
 
 /-- **A `range_row`'s command**, `rangeRow_facts`. -/
-theorem rangeRow_sat {rd : Reader} {ρ : X → E} {ua ub u16 u48 : Tm X} {outs : List (Tm X)}
-    (h : (rangeRow ua ub u16 u48 outs).Sat rd ρ) :
-    SlotTail (ua.eval ρ) ∧ SlotTail (ub.eval ρ) ∧ (((y * (u16.eval ρ)).limb 1).lane >>> 16 = 0) ∧
-      ((word (2 ^ 16) 0 * u48.eval ρ).limb 0).lane &&& 0xFFFF = 0 ∧ (ua.eval ρ).limb 2 = 0 ∧
-      (ub.eval ρ).limb 2 = 0 ∧ (y * u16.eval ρ).limb 2 = 0 :=
+theorem rangeRow_sat {rd : Reader} {ρ : X → E} {a0 a1 b0 b1 c2 : Tm X} {outs : List (Tm X)}
+    (h : (rangeRow a0 a1 b0 b1 c2 outs).Sat rd ρ) :
+    SlotTail (a1.eval ρ) ∧ SlotTail (b1.eval ρ) ∧ ((c2.eval ρ).limb 1).lane >>> 16 = 0 ∧
+      (a1.eval ρ).limb 2 = 0 ∧ (b1.eval ρ).limb 2 = 0 ∧ (c2.eval ρ).limb 2 = 0 :=
   rangeRow_facts h.2.2
 
 /-- **A word of `K` below `2^32`**: a slot's second cell that is canonical and has a zero top limb
