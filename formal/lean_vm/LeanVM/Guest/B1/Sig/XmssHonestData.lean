@@ -151,6 +151,73 @@ theorem xmssHints_eq : xmssHints pk.fields e m sig.fields = xdHints pk e m sig :
       (finRange_flatMap_val logLifetime fun l ↦ bytesCells (xdSib sig l))
   · rfl
 
+/-! ## Lengths -/
+
+theorem length_outputValue (S : KeccakState) : (outputValue S).length = 20 := by
+  simp [outputValue, keccakValueBytes, wordBytes]
+
+theorem length_kstep (pre x : List UInt8) : (kstep pre x).length = 20 := length_outputValue _
+
+theorem length_kHash (bs : List UInt8) : (kHash bs).length = 20 := by
+  simp [kHash, digestBytes, wordBytes]
+
+theorem length_kWalk {pre : ℕ → List UInt8} {x : List UInt8} (hx : x.length = 20) :
+    ∀ (n j : ℕ), (kWalk pre j n x).length = 20
+  | 0, _ => hx
+  | n + 1, j => by
+    rw [kWalk]
+    exact length_kWalk (length_kstep _ _) n (j + 1)
+
+theorem sig_length : sig.bytes.toList.length = 2260 := Vector.length_toList
+
+theorem length_xdVal {i : ℕ} (hi : i < 80) : (xdVal sig i).length = 20 := by
+  simp only [xdVal, List.length_take, List.length_drop, sig_length]
+  omega
+
+theorem length_xdSib {z : ℕ} (hz : z < 32) : (xdSib sig z).length = 20 := by
+  simp only [xdSib, List.length_take, List.length_drop, sig_length]
+  omega
+
+theorem length_xdD : (xdD pk e m sig).length = 20 := length_kHash _
+
+theorem length_xdWalk {i : ℕ} (hi : i < 80) (k : ℕ) : (xdWalk pk e m sig i k).length = 20 :=
+  length_kWalk (length_xdVal sig hi) k _
+
+theorem length_xdEnd {i : ℕ} (hi : i < 80) : (xdEnd pk e m sig i).length = 20 :=
+  length_xdWalk pk e m sig hi _
+
+theorem length_flatMap_range_const {α : Type} {f : ℕ → List α} {k : ℕ} :
+    ∀ {n : ℕ}, (∀ i < n, (f i).length = k) → ((List.range n).flatMap f).length = k * n
+  | 0, _ => rfl
+  | n + 1, h => by
+    rw [List.range_succ, List.flatMap_append, List.length_append,
+      length_flatMap_range_const (fun i hi ↦ h i (by omega)), List.flatMap_singleton, h n (by omega), Nat.mul_succ]
+
+theorem length_xdEnds : (xdEnds pk e m sig).length = 1600 :=
+  length_flatMap_range_const (fun _ hi ↦ length_xdEnd pk e m sig hi)
+
+theorem ofFn_flatten_range (f : ℕ → List UInt8) (n : ℕ) :
+    (List.ofFn fun i : Fin n ↦ f i.val).flatten = (List.range n).flatMap f := by
+  rw [List.ofFn_eq_map, ← List.flatMap_def, finRange_flatMap_val]
+
+theorem xdLeaf_eq : xLeaf (xdP pk) e.val (xEnd (xdP pk) e.val (xdD pk e m sig)
+    (fun i : Fin chainCount ↦ xdVal sig i.val)) = xdLeaf pk e m sig := by
+  have h : (List.ofFn fun i : Fin chainCount ↦ xEnd (xdP pk) e.val (xdD pk e m sig)
+      (fun i : Fin chainCount ↦ xdVal sig i.val) i).flatten = xdEnds pk e m sig :=
+    ofFn_flatten_range (xdEnd pk e m sig) chainCount
+  exact congrArg (fun L ↦ kHash (xLeafPre (xdP pk) e.val ++ L)) h
+
+/-- **A verifying signature**: the digest is a codeword and the path folds the leaf into the root. -/
+theorem xd_check (hv : verifyWithKeccak pk e m sig = true) :
+    ∑ g ∈ Finset.range 20, digitSum4 (xdByte pk e m sig g) = 160 ∧
+      xdNode pk e m sig 32 = xdRoot pk := by
+  obtain ⟨h1, h2⟩ := (xmss_verify_iff_bytes pk e m sig).mp hv
+  refine ⟨h1, ?_⟩
+  have h3 := xdLeaf_eq pk e m sig
+  unfold xdNode
+  rw [← h3]
+  exact h2
+
 end Data
 
 end
