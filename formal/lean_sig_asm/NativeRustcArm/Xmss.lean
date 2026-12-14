@@ -63,12 +63,13 @@ abbrev roundConstsBytes : List UInt8 := rcTable
 /-- Address of the Keccak round constants table in `.rodata`. -/
 abbrev roundConstsAddr [Labels] : BitVec 64 := rcAddr
 
-/-- The bytes rustc's assembly holds at the framed context's label (`framedContext_data`):
-leanXMSS's `FRAME`, which the digest's input copies. -/
-abbrev framedContextBytes : List UInt8 := NativeRustc.Xmss.frame
+/-- The first 24 bytes of leanXMSS's `FRAME`, which rustc's assembly holds at the framed context's
+label (`framedContext_data`): the digest's input copies them, and the code writes the last four
+bytes as an immediate. -/
+abbrev framedContextBytes : List UInt8 := NativeRustc.Xmss.frame.take 24
 
-/-- Byte length of the framed context (28 bytes). -/
-abbrev framedContextSize : Nat := 28
+/-- Byte length of the part of the framed context that the code reads (24 bytes). -/
+abbrev framedContextSize : Nat := 24
 
 /-- Address of the framed context in `.rodata`. -/
 abbrev framedContextAddr' [Labels] : BitVec 64 := framedContextAddr
@@ -266,7 +267,7 @@ theorem verify_confined
   exact verify_correct hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash
     pkBytes msgBytes sigBytes confinedState hs
     (hRoundConsts.restrict (by simp [allowedRegions]))
-    (hFramedContext.restrict (by simp [allowedRegions, length_framedContextBytes]))
+    (hFramedContext.restrict (by rw [length_framedContextBytes]; simp [allowedRegions]))
     (hPkBuf.restrict (by simp [allowedRegions, pkBytes.length_toList]))
     (hMsgBuf.restrict (by simp [allowedRegions, msgBytes.length_toList]))
     (hSigBuf.restrict (by simp [allowedRegions, sigBytes.length_toList]))

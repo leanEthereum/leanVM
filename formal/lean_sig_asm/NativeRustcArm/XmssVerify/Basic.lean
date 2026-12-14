@@ -165,7 +165,7 @@ def digest : List UInt8 := messageDigest r.sig.randomizer r.pp r.pk.merkleRoot r
 /-! ## The run's facts -/
 
 /-- **The precondition**: the stack, the round constants, the three raw-byte input buffers
-(`pk`, `msg`, `sig`) and `FRAME` at its label in place, apart from the stack. -/
+(`pk`, `msg`, `sig`) and the first 24 bytes of `FRAME` at its label in place, apart from the stack. -/
 def Pre [Labels] : Prop :=
   StackOk r.m0 xmssStack ∧ RcAt r.m0 xmssStack ∧
     BytesAt r.m0.dmem r.pkPtr r.pkB ∧ NoWrap r.pkPtr 36 ∧
@@ -174,8 +174,8 @@ def Pre [Labels] : Prop :=
     Apart r.msgPtr 36 (stackBelow r.m0 xmssStack) xmssStack ∧
     BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 1894 ∧
     Apart r.sigPtr 1894 (stackBelow r.m0 xmssStack) xmssStack ∧
-    BytesAt r.m0.dmem framedContextAddr frame ∧ NoWrap framedContextAddr 28 ∧
-    Apart framedContextAddr 28 (stackBelow r.m0 xmssStack) xmssStack
+    BytesAt r.m0.dmem framedContextAddr (frame.take 24) ∧ NoWrap framedContextAddr 24 ∧
+    Apart framedContextAddr 24 (stackBelow r.m0 xmssStack) xmssStack
 
 /-- **The frame's invariant**: SP and X29, the saved registers in place, no byte changed outside
 the stack area, every mapped byte still mapped. -/

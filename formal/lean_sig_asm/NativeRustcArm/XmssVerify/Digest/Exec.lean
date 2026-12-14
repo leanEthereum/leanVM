@@ -44,8 +44,8 @@ def p5 : List Directive := b4.drop 42
 def s1 : SState := pieceS 1894 [(.X21, .ptr 1 0)]
 /-- `p2`: region 1 the key (X20, X24 its byte 18). -/
 def s2 : SState := pieceS 36 [(.X24, .ptr 1 18), (.X20, .ptr 1 0)]
-/-- `p3`: region 1 `FRAME` (X8, its label). -/
-def s3 : SState := pieceS 28 [(.X8, .label NativeRustcArm.XmssVerifyProof.framedContextLabel)]
+/-- `p3`: region 1 the first 24 bytes of `FRAME` (X8, its label). -/
+def s3 : SState := pieceS 24 [(.X8, .label NativeRustcArm.XmssVerifyProof.framedContextLabel)]
   [(NativeRustcArm.XmssVerifyProof.framedContextLabel, 1)]
 /-- `p4`: region 1 the message (X19). -/
 def s4 : SState := pieceS 36 [(.X19, .ptr 1 0)]

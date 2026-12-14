@@ -245,8 +245,8 @@ theorem pre_sig (hpre : r.Pre) :
   ⟨hpre.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.2.1⟩
 
 theorem pre_framedContext (hpre : r.Pre) :
-    BytesAt r.m0.dmem framedContextAddr NativeRustc.Xmss.frame ∧ NoWrap framedContextAddr 28 ∧
-      Apart framedContextAddr 28 (stackBelow r.m0 xmssStack) xmssStack :=
+    BytesAt r.m0.dmem framedContextAddr (NativeRustc.Xmss.frame.take 24) ∧ NoWrap framedContextAddr 24 ∧
+      Apart framedContextAddr 24 (stackBelow r.m0 xmssStack) xmssStack :=
   hpre.2.2.2.2.2.2.2.2.2.2.2
 
 /-- The public key bytes in any state of the frame. -/
@@ -267,9 +267,9 @@ theorem sig_bytesAt (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) :
   obtain ⟨h, hw, hA⟩ := r.pre_sig hpre
   exact r.bytesAt_entry hpre hF h (r.hsig ▸ hA) (r.hsig ▸ hw)
 
-/-- `FRAME` at its label in any state of the frame. -/
+/-- The first 24 bytes of `FRAME` at its label in any state of the frame. -/
 theorem framedContext_bytesAt (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) :
-    BytesAt m.dmem framedContextAddr NativeRustc.Xmss.frame := by
+    BytesAt m.dmem framedContextAddr (NativeRustc.Xmss.frame.take 24) := by
   obtain ⟨h, hw, hA⟩ := r.pre_framedContext hpre
   exact r.bytesAt_entry hpre hF h hA hw
 

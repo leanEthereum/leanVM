@@ -315,7 +315,7 @@ theorem verify_bool_confined [NativeRustcArm.Host]
   have hStack0 : StackOk m0 wrapperStackSize :=
     ⟨hStackOk.1, hStackOk.2.1, hStackOk.2.2.restrict (List.mem_cons_self)⟩
   have hRC0 := hRoundConsts.restrict (areas := allowedRegions) (by change (roundConstsAddr, roundConstsSize) ∈ allowedRegions; simp [allowedRegions])
-  have hFC0 := hFramedContext.restrict (areas := allowedRegions) (by simp [allowedRegions, length_framedContextBytes])
+  have hFC0 := hFramedContext.restrict (areas := allowedRegions) (by rw [length_framedContextBytes]; simp [allowedRegions])
   have hPk0 := hPkBuf.restrict (areas := allowedRegions) (by simp [allowedRegions, pkBytes.length_toList])
   have hMsg0 := hMsgBuf.restrict (areas := allowedRegions) (by simp [allowedRegions, msgBytes.length_toList])
   have hSig0 := hSigBuf.restrict (areas := allowedRegions) (by simp [allowedRegions, sigBytes.length_toList])
@@ -734,7 +734,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
   have hStack0 : StackOk m0 wrapperStackSize :=
     ⟨hStackOk.1, hStackOk.2.1, hStackOk.2.2.restrict (List.mem_cons_self)⟩
   have hRC0 := hRoundConsts.restrict (areas := allowedRegions) (by change (roundConstsAddr, roundConstsSize) ∈ allowedRegions; simp [allowedRegions])
-  have hFC0 := hFramedContext.restrict (areas := allowedRegions) (by simp [allowedRegions, length_framedContextBytes])
+  have hFC0 := hFramedContext.restrict (areas := allowedRegions) (by rw [length_framedContextBytes]; simp [allowedRegions])
   have hPk0 := hPkBuf.restrict (areas := allowedRegions) (by simp [allowedRegions, pkBytes.length_toList])
   have hMsg0 := hMsgBuf.restrict (areas := allowedRegions) (by simp [allowedRegions, msgBytes.length_toList])
   have hSig0 := hSigBuf.restrict (areas := allowedRegions) (by simp [allowedRegions, sigBytes.length_toList])

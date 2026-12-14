@@ -240,15 +240,17 @@ MEM_FNS = [("memcpy", "Common.Memcpy.code", "memcpy"), ("memset", "Common.Memset
 
 # leanXMSS's `FRAME` (`0 | 26 | CONTEXT`), which rustc keeps in `.rodata` on AArch64 only: a
 # `.rodata` table past the round constants that the end theorem takes a hypothesis on. How to
-# find its section in the reference object (`matches` on the section's bytes), the label and
-# bytes of its witness section, and the end theorem's names for its address, bytes, size, the
-# proof of the bytes' length and the hypothesis.
+# find its section in the reference object (`matches` on the section's bytes), the label, bytes
+# and length (`size`) of its witness section, the length of the part the code reads and the
+# hypothesis covers (`read`), and the end theorem's names for its address, bytes, size, the proof
+# of the bytes' length and the hypothesis.
 FRAMED_CONTEXT = dict(
     key="fc",
     matches=lambda data: data == b"\x00\x1a" + b"leanXMSS:n18:h32:w4v72T147",
     label="NativeRustcArm.XmssVerifyProof.framedContextLabel",
     data="NativeRustc.Xmss.frame",
     size=28,
+    read=24,
     addr="framedContextAddr'",
     bytes="framedContextBytes",
     size_name="framedContextSize",
@@ -384,7 +386,7 @@ def case_tables(p, tables, span, hsp, dis):
     premises, the length and address facts, and the proofs of the premises."""
     stores = [st(f"h{t['key']}B", f"({v:#x} : BitVec 64) {t['bytes']}") for t, v in tables]
     prem = "".join(f"    ReadOnlyBuf {p}_state.dmem {t['addr']} {t['bytes']} {p}_state {span} ∧\n" for t, _ in tables)
-    lens = "".join(f"  have h{t['key']}Len : {t['bytes']}.length = {t['size']} := {t['length']}\n" for t, _ in tables)
+    lens = "".join(f"  have h{t['key']}Len : {t['bytes']}.length = {t['read']} := {t['length']}\n" for t, _ in tables)
     nats = "".join(f"  have h{t['key']}ToNat : ({v:#x} : BitVec 64).toNat = {v:#x} := rfl\n" for t, v in tables)
     goals = "".join(
         f"""  · refine ⟨by rw [hdmem, real_{t['key']}Addr]; exact h{t['key']}B, by rw [real_{t['key']}Addr]; unfold NoWrap; omega,

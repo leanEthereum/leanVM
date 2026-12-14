@@ -26,12 +26,12 @@ namespace Digest
   slice r.sigB 4 16 ++ (slice r.sigB 20 2 ++ (slice r.pkB 18 18 ++ slice r.pkB 0 18))
 
 /-- Then `FRAME`'s first 16 bytes (`p3`). -/
-@[expose] def pre70 (r : Run) : List UInt8 := pre54 r ++ slice frame 0 16
+@[expose] def pre70 (r : Run) : List UInt8 := pre54 r ++ slice (frame.take 24) 0 16
 
 /-- The input's first 118 bytes at `1968`: then `FRAME`'s bytes `16 .. 24` (`p4`), `T147` (`p3`)
 and the message (`p4`). -/
 @[expose] def pre118 (r : Run) : List UInt8 :=
-  pre70 r ++ (slice frame 16 8 ++
+  pre70 r ++ (slice (frame.take 24) 16 8 ++
     ((List.range 4).map (byteOf (BitVec.ofNat 64 926167380)) ++ slice r.msgB 0 36))
 
 theorem length_pre54 (r : Run) : (pre54 r).length = 54 := by
@@ -49,7 +49,7 @@ theorem length_pre118 (r : Run) : (pre118 r).length = 118 := by
   simp [slice, r.hmsg, frame, context]
 
 /-- `FRAME`: its bytes `0 .. 16` and `16 .. 24` from rustc's data, then `T147`. -/
-theorem frame_eq : slice frame 0 16 ++ (slice frame 16 8 ++
+theorem frame_eq : slice (frame.take 24) 0 16 ++ (slice (frame.take 24) 16 8 ++
     (List.range 4).map (byteOf (BitVec.ofNat 64 926167380))) = frame := by
   decide
 
@@ -146,7 +146,7 @@ theorem digest_spec : DigestSpec := by
     (match_piece hpre hF₂ ⟨hm₂.regs .X8 _ rfl, trivial⟩ ⟨rfl, trivial⟩
       (RegIs.of_saved hS₂' rfl h22) (RegIs.of_saved hS₂' rfl h28)) hF₂
     fun m₃ hm₃ hF₃ hS₃ ↦ ?_
-  have hE₃ : BytesAt m₃.dmem (r.off 2022) (slice frame 0 16) :=
+  have hE₃ : BytesAt m₃.dmem (r.off 2022) (slice (frame.take 24) 0 16) :=
     copy0 hm₃ (r' := 1) (o' := 0) (by decide) rfl rfl (BytesAt.slice hctx 0 16)
   have hG₃ := write_val hm₃ (o := 2046) (n := 4) (v := .lit 926167380) (by decide) rfl
   have hX10₃ := carry hm₃ (x := .X10) (r := 1) (o := 16) (n := 8) rfl (BytesAt.slice hctx 16 8)
@@ -168,7 +168,7 @@ theorem digest_spec : DigestSpec := by
     (match_piece hpre hF₃ ⟨(RegIs.of_saved hS₃' rfl h19).trans (by simp [Sym.eval, penv]),
       trivial⟩ trivial (RegIs.of_saved hS₃' rfl h22) (RegIs.of_saved hS₃' rfl h28)) hF₃
     fun m₄ hm₄ hF₄ hS₄ ↦ ?_
-  have hF4₄ : BytesAt m₄.dmem (r.off 2038) (slice frame 16 8) := by
+  have hF4₄ : BytesAt m₄.dmem (r.off 2038) (slice (frame.take 24) 16 8) := by
     have := write_val hm₄ (o := 2038) (n := 8) (v := .reg .X10) (by decide) rfl
     rwa [show (Sym.reg .X10).eval (penv r m₃ [(r.msgPtr, 36)]) =
       (m₃.regs.getXReg .X10).toBitVec from rfl, hX10₃] at this

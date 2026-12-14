@@ -48,13 +48,17 @@ abbrev roundConstsSize : Nat := roundConstsBytes.length
 digest's input copies from `.rodata`. -/
 abbrev framedContextLabel : String := ".Lanon.c48eeebe51df58ee18da8956fd5a3c7c.0"
 
-/-- The bytes rustc's assembly holds at the framed context's label, in leanXMSS's program: the
-digest's input copies them. -/
-abbrev framedContextBytes : List UInt8 :=
+/-- The 28 bytes rustc's assembly holds at the framed context's label, in leanXMSS's program. -/
+abbrev framedContextTable : List UInt8 :=
   tableAt framedContextLabel Xmss.rodata
 
-/-- Byte length of the framed context (`0 || 26 || CONTEXT`, 28 bytes). -/
-abbrev framedContextSize : Nat := 28
+/-- Byte length of the part of the framed context that the code reads (24 bytes). -/
+abbrev framedContextSize : Nat := 24
+
+/-- The first 24 bytes of the framed context (`0 | 26 | leanXMSS:n18:h32:w4v72`): the digest's input
+copies them from `.rodata`, and the code writes the last four bytes as an immediate. -/
+abbrev framedContextBytes : List UInt8 :=
+  framedContextTable.take framedContextSize
 
 /-- Total stack bytes below entry SP used by `xmss_verify` and its callees (5,776 bytes). -/
 abbrev xmssStackSize : Nat := 5776

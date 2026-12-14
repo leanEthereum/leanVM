@@ -74,7 +74,7 @@ private theorem sv_dmem : sv.dmem = dm := by simp only [sv]
 private theorem sv_sp : sv.regs.SP = sp := by simp only [sv]
 
 private theorem rcLen : roundConstsBytes.length = 192 := by decide +kernel
-private theorem fcLen : framedContextBytes.length = 28 := by decide +kernel
+private theorem fcLen : framedContextBytes.length = 24 := by decide +kernel
 
 private theorem bytes :
     HoldsAt dm (sp.toBitVec - BitVec.ofNat 64 xmssStackSize) (List.replicate xmssStackSize 0) ∧

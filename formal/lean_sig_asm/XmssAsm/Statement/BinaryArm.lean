@@ -61,7 +61,7 @@ def xmssArmElfSpecFor (mode : WrapperMode) : ArmElfSpec where
         (Wrapper.XmssChecked.entryLabel, Wrapper.XmssChecked.code) ]
   rodataSecs :=
     [ (NativeRustcArm.roundConstantsLabel, roundConstsBytes),
-      (framedContextLabel, framedContextBytes) ]
+      (framedContextLabel, framedContextTable) ]
   hiddenSyms :=
     let base :=
       match mode with
