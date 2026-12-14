@@ -34,34 +34,44 @@ private theorem rowCells_congr (f : KeccakFlagBits) (L : KeccakState) {W W' : �
     (fill : K) (hW : ∀ v < 21, W v = W' v) (c : Fin 17) :
     rowCells f L W fill c = rowCells f L W' fill c := by
   unfold rowCells
-  fin_cases c <;> simp [cellExtra, slotValue, hW _ (by decide : iwLo16In7 < 21),
-    hW _ (by decide : iwLo32In9 < 21), hW _ (by decide : iwW58 < 21),
-    hW _ (by decide : iwW66 < 21), hW _ (by decide : iwW74 < 21)]
+  fin_cases c <;> simp [cellExtra, slotValue, hW 13 (by decide), hW 14 (by decide),
+    hW 15 (by decide), hW 16 (by decide), hW 17 (by decide), hW 18 (by decide),
+    hW 19 (by decide), hW 20 (by decide)]
 
-/-- The written cells depend on the output words below `35` and the input words below `21`
-only. -/
-private theorem writeCell_congr (f : KeccakFlagBits) {O O' W W' : ℕ → K} (fill0 fill1 : K)
-    (hO : ∀ w < 35, O w = O' w) (hW : ∀ v < 21, W v = W' v) (c : Fin 13) :
-    writeCell f O W fill0 fill1 c = writeCell f O' W' fill0 fill1 c := by
+/-- The written cells depend on the output words below `36` and the input words below `27`
+only, for a cell of the state. -/
+private theorem writeCell_congr (f : KeccakFlagBits) {O O' W W' : ℕ → K} (fb fa pa : K)
+    (hO : ∀ w < 36, O w = O' w) (hW : ∀ v < 27, W v = W' v) {c : ℕ} (hc : c < 13) :
+    writeCell f O W fb fa pa c = writeCell f O' W' fb fa pa c := by
   have hl : ∀ l : Option ℕ, (∀ x, l = some x → x < 25) → outLimb O l = outLimb O' l := by
     rintro (_ | x) hx
     · rfl
     · simp [outLimb, hO x (by have := hx x rfl; omega)]
   have h1 : ∀ x, (cellLanes f.outOdd c).1 = some x → x < 25 := by
-    fin_cases c <;> cases f.outOdd <;> simp [cellLanes]
+    intro x hx
+    unfold cellLanes at hx
+    split_ifs at hx <;> simp at hx <;> omega
   have h2 : ∀ x, (cellLanes f.outOdd c).2 = some x → x < 25 := by
-    fin_cases c <;> cases f.outOdd <;> simp [cellLanes]
-  have hs : ∀ pc, placeLimbs O W fill0 fill1 pc = placeLimbs O' W' fill0 fill1 pc := by
-    intro pc
-    rcases pc with _ | _ | _ | _ | _ | _ | _ | _ | pc <;>
-      simp [placeLimbs, iwFillLo, keccakFlagCount, hO 0 (by decide), hO 1 (by decide),
-        hO 25 (by decide), hO 26 (by decide), hO 27 (by decide), hO 28 (by decide),
-        hO 29 (by decide), hO 30 (by decide), hO 31 (by decide), hO 32 (by decide),
-        hO 33 (by decide), hO 34 (by decide), hW 18 (by decide), hW 19 (by decide),
-        hW 20 (by decide)]
+    intro x hx
+    unfold cellLanes at hx
+    split_ifs at hx <;> simp at hx <;> omega
+  have hs : ∀ (pc : Fin 8) (k : ℕ), k < 6 →
+      placeLimb O W fb fa pa (2 * pc) k = placeLimb O' W' fb fa pa (2 * pc) k := by
+    intro pc k hk
+    fin_cases pc <;> interval_cases k <;>
+      simp (disch := decide) [placeLimb, iwPartLo, keccakFlagCount, keccakValueBytes, windowWord,
+        windowOffsets, hO, hW]
   unfold writeCell
-  rw [hl _ h1, hl _ h2]
-  simp only [hs]
+  rcases hp : f.place with _ | pc
+  · simp only [hl _ h1, hl _ h2]
+  · simp only [hl _ h1, hl _ h2]
+    split_ifs with hc
+    · have : placedCells pc ≤ 3 := by
+        have := pc.isLt
+        simp only [placedCells, keccakValueBytes]
+        omega
+      rw [hs pc _ (by omega), hs pc _ (by omega)]
+    · rfl
 
 /-- **A bound `KECCAK` row is a step**: the `KECCAK` its columns name executes from its registers to
 the fall-through. -/
@@ -70,40 +80,58 @@ theorem executeWith_keccak_of_row {κ : ℕ} {mem : MemoryImage κ} {r : KeccakR
     (hv : KeccakRowValid r) :
     executeWith mem.read ⟨r.pc, r.fp⟩ (.keccak r.om.get r.otail r.ob8 r.ocap r.oout r.ox.get f) =
       some (Registers.next ⟨r.pc, r.fp⟩) := by
-  have hWc : ∀ v < 21, r.inwCol v = inputWordK r.lanes (keccakFlagWord f) r.fill1 v :=
+  have hWc : ∀ v < 27, r.inwCol v = inputWordK r.lanes (keccakFlagWord f) r.partB r.partA v :=
     fun v hv' ↦ by
       simp only [KeccakRow.inwCol, hv', ↓reduceDIte]
       rw [← hF]
       exact hv.2 ⟨v, hv'⟩
-  have hOc : ∀ w < 35, r.outCol w = outputWordK (keccakF1600 r.lanes) w := fun w hw ↦ by
+  have hOc : ∀ w < 36, r.outCol w = outputWordK (keccakF1600 r.lanes) w := fun w hw ↦ by
     simp only [KeccakRow.outCol, hw, ↓reduceDIte]
     exact hv.1 ⟨w, hw⟩
   have hcells : readCells mem.read r.fp (keccakInputCellOffset r.om.get r.otail r.ob8 r.ocap r.ox.get) =
       some (rowCells f.toKeccakFlagBits r.lanes
-        (inputWordK r.lanes (keccakFlagWord f) r.fill1) r.fill) := by
+        (inputWordK r.lanes (keccakFlagWord f) r.partB r.partA) r.fill) := by
     rw [readCells_eq_some_iff]
     intro c
-    rw [hb.cells c, rowCells_congr _ _ _ hWc]
-  have hin := keccakInput_rowCells f r.lanes r.fill r.fill1
+    rw [hb.cells c, rowCells_congr _ _ _ (fun v hv ↦ hWc v (by omega))]
+  have hin := keccakInput_rowCells f r.lanes r.fill r.partB r.partA
   have hw : ∀ c, f.writes c = true → mem.read (r.fp * (g ^ c.val * r.oout)) =
       some (writeCell f.toKeccakFlagBits (outputWordK (keccakF1600 r.lanes))
-        (inputWordK r.lanes (keccakFlagWord f) r.fill1) r.fill0 r.fill1 c) := fun c hc ↦ by
-    rw [hb.writes c hc, writeCell_congr _ _ _ hOc hWc]
+        (inputWordK r.lanes (keccakFlagWord f) r.partB r.partA) r.fillB r.fillA r.partA c) :=
+    fun c hc ↦ by
+    rw [hb.writes c hc, writeCell_congr _ _ _ _ hOc hWc c.isLt]
   simp only [executeWith, hcells, hin, Option.bind_eq_bind, Option.bind_some]
   rcases hp : f.place with _ | pc
   · have hall : ∀ c : Fin 13, c.val < f.written → mem.read (r.fp * (g ^ c.val * r.oout)) =
         some (cellsOfState (keccakF1600 r.lanes) f.outOdd c) := fun c hc ↦ by
-      rw [hw c ((KeccakFlagBits.writes_iff _ c).mpr hc), writeCell_state _ _ _ _ _ hp]
+      rw [hw c ((KeccakFlagBits.writes_iff f.valid c).mpr hc), writeCell_state _ _ _ _ _ _ hp]
     simp only [guard, ite_eq_left hall]
     rfl
-  · have ht := (KeccakFlagBits.place_facts f.valid hp).1
-    have ha := hw 0 (by simp [KeccakFlagBits.writes])
-    have hb' := hw 1 (by simp [KeccakFlagBits.writes, ht])
-    rw [show g ^ (0 : Fin 13).val * r.oout = r.oout by simp] at ha
-    rw [show g ^ (1 : Fin 13).val * r.oout = g * r.oout by simp] at hb'
+  · have hpc : placedCells pc ≤ 3 := by
+      have := pc.isLt
+      simp only [placedCells, keccakValueBytes]
+      omega
+    have hmap : ∀ k ∈ List.range (placedCells pc), mem.read (r.fp * (g ^ k * r.oout)) =
+        some (writeCell f.toKeccakFlagBits (outputWordK (keccakF1600 r.lanes))
+          (inputWordK r.lanes (keccakFlagWord f) r.partB r.partA) r.fillB r.fillA r.partA k) :=
+      fun k hk ↦ by
+      rw [List.mem_range] at hk
+      exact hw ⟨k, by omega⟩ ((KeccakFlagBits.writes_iff f.valid ⟨k, by omega⟩).mpr
+        (by simpa [KeccakFlagBits.written, hp] using hk))
+    have hmapM : ∀ (l : List ℕ) (g' : ℕ → Option E) (h : ℕ → E), (∀ k ∈ l, g' k = some (h k)) →
+        l.mapM g' = some (l.map h) := by
+      intro l g' h hl
+      induction l with
+      | nil => rfl
+      | cons x t ih =>
+        simp only [List.mapM_cons, hl x (by simp), ih (fun k hk ↦ hl k (by simp [hk])),
+          List.map_cons]
+        rfl
     have hwin := placedBytes_writeCell f.toKeccakFlagBits (keccakF1600 r.lanes) r.lanes
-      (keccakFlagWord f) r.fill0 r.fill1 hp
-    simp [ha, hb', hwin]
+      (keccakFlagWord f) r.partB r.partA r.fillB r.fillA hp
+    dsimp only
+    rw [hmapM _ _ _ hmap]
+    simp [hwin]
 
 end LeanVM.Arithmetization
 
