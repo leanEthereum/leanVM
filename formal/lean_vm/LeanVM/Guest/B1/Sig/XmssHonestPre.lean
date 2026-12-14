@@ -174,7 +174,7 @@ theorem xh_key_pre (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.
 /-- **A node row's prefix**: `P ‖ address 0 0 2 0 z v`, for the address cell of node `z` and the
 index above it. -/
 theorem xh_node_pre (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) {a : E} {z v : ℕ}
-    (hz : z < 256) (ha : a = wordN (z * 2 ^ 40 + beW v)) :
+    (hz : z < 256) (ha : a = wordN (adrsW z v)) :
     thPre ((xC0 : Tm XName).eval ρ) ((xTt : Tm XName).eval ρ) a =
       h.pBytes ++ HashSig.address 0 0 2 0 z v :=
   thPre_address (layer := 0) (tree := 0) (type := 2) (keyPair := 0) (xh_xC0_bytes hw ho)

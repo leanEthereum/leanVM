@@ -215,36 +215,28 @@ theorem xh_sum_range' {M : Type} [AddCommMonoid M] (g : ℕ → M) :
       show s + (n + 1) = s + 1 + n by omega,
       Finset.sum_eq_sum_Ico_succ_bot (show s < s + 1 + n by omega)]
 
-theorem xh_node_const_sum {z : ℕ} (hz : z < 256) (v : ℕ) :
-    wordN (z * 2 ^ 40 + beW v) = wordN (z * 2 ^ 40) + wordN (beW v) := by
-  rw [node_const_xor hz, ← wordN_add, add_comm]
-
 section Path
 
 variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {sig : Signature}
 
-/-- **A node's address cell** in the arm its window takes: the word of `z x^40 + be_word(e >> z)`. -/
+/-- **A node's address cell** in the arm its window takes: the word of `adrs_words(z, e >> z)`. -/
 theorem xh_nodeAddr {w s : ℕ} (hw : w < 4) (h1 : 1 ≤ s) (h8 : s ≤ 8) :
     (xNodeAddr w (e.val / 2 ^ (8 * w) % 256) s).eval (xHonest rd p pk e m sig) =
-      wordN ((8 * w + s) * 2 ^ 40 + beW (e.val / 2 ^ (8 * w + s))) := by
+      wordN (adrsW (8 * w + s) (e.val / 2 ^ (8 * w + s))) := by
   have hk : ∀ u < 4, e.val / 2 ^ (8 * u) % 256 < 256 := fun _ _ ↦ Nat.mod_lt _ (by norm_num)
-  have hz : 8 * w + s < 256 := by omega
   have he : e.val = e.val / 2 ^ (8 * 0) % 256 + 2 ^ 8 * (e.val / 2 ^ (8 * 1) % 256) +
       2 ^ 16 * (e.val / 2 ^ (8 * 2) % 256) + 2 ^ 24 * (e.val / 2 ^ (8 * 3) % 256) := by
     have : e.val < 2 ^ 32 := e.isLt
     omega
   rw [xNodeAddr, xh_eval_foldl (fun u ↦ .v (.q (4 * u * (u - 1) + (8 * w + s) - 1)))
-    (.add (cn ((8 * w + s) * 2 ^ 40)) (cn (beW3 (e.val / 2 ^ (8 * w) % 256 / 2 ^ s))))
+    (cn (adrsW (8 * w + s) (e.val / 2 ^ (8 * w) % 256 / 2 ^ s)))
     (List.range' (w + 1) (4 - (w + 1)))]
   rw [xh_sum_range', show w + 1 + (4 - (w + 1)) = 4 by omega]
   have := nodeAddr_word (b := fun u ↦ e.val / 2 ^ (8 * u) % 256) hk hw h8
     (q := fun u ↦ xHonest rd p pk e m sig (.q (4 * u * (u - 1) + (8 * w + s) - 1)))
     (fun u hu1 hu2 ↦ xh_lxQ (by omega) hu2 (by omega) (by omega))
   rw [← he] at this
-  simp only [Tm.eval, show beW3 = beW from rfl]
-  rw [xh_node_const_sum hz]
-  rw [xh_node_const_sum hz] at this
-  exact this
+  simpa only [Tm.eval] using this
 
 end Path
 
@@ -343,7 +335,7 @@ theorem xh_pair_slot {x0 x1 : E} {X : List UInt8} (h : [x0, x1] = bytesCells X) 
 /-- **A node's row holds** at the cells of its two values and the cells its output is placed in. -/
 theorem xh_thNode {a x0 x1 y0 y1 : Tm XName} {outs : List (Tm XName)} {pl z : ℕ} {X Y : List UInt8}
     (hz : z < 256)
-    (ha : a.eval (xHonest rd p pk e m sig) = wordN (z * 2 ^ 40 + beW (e.val / 2 ^ z)))
+    (ha : a.eval (xHonest rd p pk e m sig) = wordN (adrsW z (e.val / 2 ^ z)))
     (hl : [x0.eval (xHonest rd p pk e m sig), x1.eval (xHonest rd p pk e m sig)] = bytesCells X)
     (hr : [y0.eval (xHonest rd p pk e m sig), y1.eval (xHonest rd p pk e m sig)] = bytesCells Y)
     (hX : X.length = 20) (hY : Y.length = 20) (hlen : outs.length = placedCells (placeAt pl))
@@ -357,7 +349,7 @@ theorem xh_thNode {a x0 x1 y0 y1 : Tm XName} {outs : List (Tm XName)} {pl z : �
   have ho := xdHint_ok (pk := pk) (m := m)
   have hpre := xh_node_pre hw ho hz ha
   rw [xdHint_pBytes] at hpre
-  have hn : ((wordN (z * 2 ^ 40 + beW (e.val / 2 ^ z))).limb 1).lane >>> 16 = 0 :=
+  have hn : ((wordN (adrsW z (e.val / 2 ^ z))).limb 1).lane >>> 16 = 0 :=
     wordN_limb1_shr16 (node_lt hz _)
   have hxc0 : ((xC0 : Tm XName).eval (xHonest rd p pk e m sig)).limb 2 = 0 := by
     rw [xh_xC0_cell hw ho]; rfl
@@ -415,9 +407,9 @@ theorem xh_node_cmd (hv : verifyWithKeccak pk e m sig = true) {w s : ℕ} (hw : 
     · exact bytesCells_limb2' (xdNode pk e m sig ((2 * (u + 1) + 1) / 2)) ((2 * (u + 1) + 1) % 2)
   have hlen0 : ([.v (.cur (2 * (u + 1))), .v (.cur (2 * (u + 1) + 1))] : List (Tm XName)).length =
       placedCells (placeAt 0) := by
-    simp [placedCells, placeAt, keccakValueBytes]
+    simp [placedCells, placedCellsAt, placeAt, keccakValueBytes]
   have hlen8 : ([xDg2, xDg3] : List (Tm XName)).length = placedCells (placeAt 8) := by
-    simp [placedCells, placeAt, keccakValueBytes]
+    simp [placedCells, placedCellsAt, placeAt, keccakValueBytes]
   have hn1 := xdNode_succ (pk := pk) (e := e) (m := m) (sig := sig) u
   have hz : u + 1 < 256 := by omega
   simp only [xNodeCmd]
@@ -461,7 +453,7 @@ theorem xh_arm (hv : verifyWithKeccak pk e m sig = true) {w : ℕ} (hw : w < 4) 
       trivial
     · simp only [h0, ↓reduceIte, Cmd.satList_unroll]
       intro z hz1 hz2
-      exact ⟨xh_lxQ (by omega) hw (by omega) (by omega), trivial⟩
+      exact ⟨by simp only [Cmd.Sat, Tm.eval, beW3_eq]; exact xh_lxQ (by omega) hw (by omega) (by omega), trivial⟩
   · refine ⟨?_, trivial⟩
     exact (xh_hisTerm_eval e.isLt (fun k ↦ by rw [← word_eOfNat]; rfl) hw).symm
 

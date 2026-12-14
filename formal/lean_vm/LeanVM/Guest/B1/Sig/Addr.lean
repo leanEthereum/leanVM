@@ -430,11 +430,20 @@ theorem div_high (k u z : ℕ) (hz : z ≤ 8 * u) : 2 ^ (8 * u) * k / 2 ^ z = k 
   rw [hd, Nat.add_sub_cancel, pow_add, mul_right_comm, Nat.mul_div_cancel _ (Nat.two_pow_pos z),
     mul_comm]
 
-/-- **A node's address word.** For node `z = 8 w + s` (`1 ≤ s ≤ 8`), the leaf index `e` given as
-its windows `b u = (e >> 8 u) % 256`, the arm's constant `z x^40`, the arm's `be_word(b w >> s)` and
-the cells `q u` of the windows above, each pinned to `be_word(b u 2^(8 u - z))`, add up to the word
-of `z x^40 + be_word(e >> z)`, whose bytes are `0 0 BE32(z) BE32(e >> z)` (`nodeAddr_bytes`). -/
-theorem nodeAddr_word {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) {w s : ℕ} (hw : w < 4) (hs : s ≤ 8)
+/-- `adrs_words(z, v)` is `z x^40` and `be_word(v)` apart: the two add. -/
+theorem adrsW_eq (z v : ℕ) : adrsW z v = z * 2 ^ 40 + beW v := rfl
+
+/-- `be_word(v)` is `adrs_words(0, v)`. -/
+theorem beW3_eq (v : ℕ) : beW3 v = beW v := by
+  simp only [beW3, adrsW, beW, Nat.zero_mul, Nat.zero_add]
+
+/-- The word of `adrs_words(z, v)`, as the sum of its two parts' words. -/
+theorem wordN_adrsW {z : ℕ} (hz : z < 256) (v : ℕ) :
+    wordN (adrsW z v) = wordN (z * 2 ^ 40) + wordN (beW v) := by
+  rw [adrsW_eq, node_const_xor hz, ← wordN_add, add_comm]
+
+/-- `nodeAddr_word`'s parts: the constant and the `be_word` as two words. -/
+theorem nodeAddr_word_parts {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) {w s : ℕ} (hw : w < 4) (hs : s ≤ 8)
     {q : ℕ → E} (hq : ∀ u, w < u → u < 4 → q u = wordN (beW (b u * 2 ^ (8 * u - (8 * w + s))))) :
     wordN ((8 * w + s) * 2 ^ 40) + wordN (beW (b w / 2 ^ s)) + ∑ u ∈ Finset.Ico (w + 1) 4, q u =
       wordN ((8 * w + s) * 2 ^ 40 +
@@ -484,12 +493,24 @@ theorem nodeAddr_word {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) {w s :
     simp only [beW_zero, Nat.xor_zero]
     ac_rfl
 
+/-- **A node's address word.** For node `z = 8 w + s` (`1 ≤ s ≤ 8`), the leaf index `e` given as
+its windows `b u = (e >> 8 u) % 256`, the arm's constant `adrs_words(z, b w >> s)` and the cells
+`q u` of the windows above, each pinned to `be_word(b u 2^(8 u - z))`, add up to the word of
+`adrs_words(z, e >> z)`, whose bytes are `0 0 BE32(z) BE32(e >> z)` (`nodeAddr_bytes`). -/
+theorem nodeAddr_word {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) {w s : ℕ} (hw : w < 4) (hs : s ≤ 8)
+    {q : ℕ → E} (hq : ∀ u, w < u → u < 4 → q u = wordN (beW (b u * 2 ^ (8 * u - (8 * w + s))))) :
+    wordN (adrsW (8 * w + s) (b w / 2 ^ s)) + ∑ u ∈ Finset.Ico (w + 1) 4, q u =
+      wordN (adrsW (8 * w + s)
+        ((b 0 + 2 ^ 8 * b 1 + 2 ^ 16 * b 2 + 2 ^ 24 * b 3) / 2 ^ (8 * w + s))) := by
+  rw [wordN_adrsW (z := 8 * w + s) (by omega) (b w / 2 ^ s), adrsW_eq]
+  exact nodeAddr_word_parts hb hw hs hq
+
 /-- **A node's address word's bytes**: `w2 = z`, `w3 = v`, the key pair's last two bytes zero. -/
 theorem nodeAddr_bytes {z v : ℕ} (hz : z < 256) :
-    addrBytes (wordN (z * 2 ^ 40 + beW v)) =
+    addrBytes (wordN (adrsW z v)) =
       (HashSig.bigEndian 4 0).drop 2 ++ HashSig.bigEndian 4 z ++ HashSig.bigEndian 4 v := by
   have hlt := node_lt hz v
-  rw [addrBytes_wordN (by omega)]
+  rw [adrsW_eq, addrBytes_wordN (by omega)]
   have : z * 2 ^ 40 + beW v = leNum [0, 0, 0, 0, 0, z, v / 2 ^ 24 % 256, v / 2 ^ 16 % 256,
       v / 2 ^ 8 % 256, v % 256] := by
     simp only [leNum, beW]
@@ -514,7 +535,7 @@ theorem chainAddr_shr16 {e i j : ℕ} (hi : i < 256) (hj : j < 256) {a : E}
   exact wordN_limb1_shr16 (by unfold kpNum; omega)
 
 /-- **The high limb condition** of a node's address word. -/
-theorem nodeAddr_shr16 {z v : ℕ} (hz : z < 256) {a : E} (ha : a = wordN (z * 2 ^ 40 + beW v)) :
+theorem nodeAddr_shr16 {z v : ℕ} (hz : z < 256) {a : E} (ha : a = wordN (adrsW z v)) :
     (a.limb 1).lane >>> 16 = 0 := by
   rw [ha]; exact wordN_limb1_shr16 (node_lt hz v)
 
@@ -554,7 +575,7 @@ theorem thPre_xmss_key {c0 t a : E} {P : HashSig.PublicParameter} {p4 e ty : ℕ
 theorem thPre_xmss_node {c0 t a : E} {P : HashSig.PublicParameter} {p4 ty z v : ℕ}
     (hP : (HashSig.littleEndianBytes 20 P).drop 16 = leBytes p4 4) (hp : p4 < 2 ^ 32)
     (hty : ty < 256) (hz : z < 256) (h0 : cellBytes c0 = (HashSig.littleEndianBytes 20 P).take 16)
-    (ht : t = wordN (p4 + 2 ^ 104 * ty)) (ha : a = wordN (z * 2 ^ 40 + beW v)) :
+    (ht : t = wordN (p4 + 2 ^ 104 * ty)) (ha : a = wordN (adrsW z v)) :
     thPre c0 t a = HashSig.littleEndianBytes 20 P ++ HashSig.address 0 0 ty 0 z v :=
   thPre_xmss h0 (tcell_thPre (e := 0) hP hp hty (by rw [ht]; simp)) (by rw [ha]; exact nodeAddr_bytes hz)
 

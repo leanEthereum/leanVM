@@ -85,7 +85,7 @@ theorem arm_pin {w b z : ℕ} (h : Cmd.SatList rd ρ (xWindowArm w b)) (hw : w �
   rw [xWindowArm, Cmd.satList_append, lxLevels, Cmd.satList_append] at h
   simp only [hw, ↓reduceIte, Cmd.satList_unroll] at h
   have := (h.1.2 z h1 (by omega)).1
-  simp only [Cmd.Sat, Tm.eval] at this
+  simp only [Cmd.Sat, Tm.eval, beW3_eq] at this
   exact this
 
 /-- **The index shifts**: with every window's arm `k w < 256`, `his[w]` is the leaf index above bit
@@ -163,30 +163,20 @@ theorem sum_range' {M : Type} [AddCommMonoid M] (g : ℕ → M) :
       show s + (n + 1) = s + 1 + n by omega,
       Finset.sum_eq_sum_Ico_succ_bot (show s < s + 1 + n by omega)]
 
-/-- The constant of a node's address cell: `z x^40 + be_word(v)` is the two words' sum. -/
-theorem node_const_sum {z : ℕ} (hz : z < 256) (v : ℕ) :
-    wordN (z * 2 ^ 40 + beW v) = wordN (z * 2 ^ 40) + wordN (beW v) := by
-  rw [node_const_xor hz, ← wordN_add, add_comm]
-
 /-- **A node's address cell**: with the windows' arms `k` and the `q` pins, node `8 w + s`'s address
-cell is the word of `z x^40 + be_word(e >> z)`. -/
+cell is the word of `adrs_words(z, e >> z)`. -/
 theorem nodeAddr_eval {k : ℕ → ℕ} (hk : ∀ w < 4, k w < 256)
     (hq : ∀ u, 1 ≤ u → u < 4 → ∀ z, 1 ≤ z → z ≤ 8 * u →
       ρ (.q (4 * u * (u - 1) + z - 1)) = wordN (beW (k u * 2 ^ (8 * u - z))))
     {w s : ℕ} (hw : w < 4) (h1 : 1 ≤ s) (h8 : s ≤ 8) :
     (xNodeAddr w (k w) s).eval ρ =
-      wordN ((8 * w + s) * 2 ^ 40 +
-        beW ((k 0 + 2 ^ 8 * k 1 + 2 ^ 16 * k 2 + 2 ^ 24 * k 3) / 2 ^ (8 * w + s))) := by
-  have hz : 8 * w + s < 256 := by omega
+      wordN (adrsW (8 * w + s) ((k 0 + 2 ^ 8 * k 1 + 2 ^ 16 * k 2 + 2 ^ 24 * k 3) / 2 ^ (8 * w + s))) := by
   rw [xNodeAddr, eval_foldl (fun u => .v (.q (4 * u * (u - 1) + (8 * w + s) - 1)))
-    (.add (cn ((8 * w + s) * 2 ^ 40)) (cn (beW3 (k w / 2 ^ s)))) (List.range' (w + 1) (4 - (w + 1)))]
+    (cn (adrsW (8 * w + s) (k w / 2 ^ s))) (List.range' (w + 1) (4 - (w + 1)))]
   rw [sum_range', show w + 1 + (4 - (w + 1)) = 4 by omega]
   have := nodeAddr_word (b := k) hk hw h8 (q := fun u => ρ (.q (4 * u * (u - 1) + (8 * w + s) - 1)))
     (fun u hu1 hu2 => hq u (by omega) hu2 (8 * w + s) (by omega) (by omega))
-  simp only [Tm.eval, show beW3 = beW from rfl]
-  rw [node_const_sum hz]
-  rw [node_const_sum hz] at this
-  exact this
+  simpa only [Tm.eval] using this
 
 /-! ## The hint's cells -/
 
@@ -232,7 +222,7 @@ theorem xTt_eval (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok
 /-- **A node row's prefix**: `P ‖ address 0 0 2 0 z v`, for the address cell of node `z` and the
 index above it. -/
 theorem node_pre (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) {a : E} {z v : ℕ}
-    (hz : z < 256) (ha : a = wordN (z * 2 ^ 40 + beW v)) :
+    (hz : z < 256) (ha : a = wordN (adrsW z v)) :
     thPre ((xC0).eval ρ) ((xTt).eval ρ) a = h.pBytes ++ HashSig.address 0 0 2 0 z v :=
   thPre_address (layer := 0) (tree := 0) (type := 2) (keyPair := 0) (xC0_bytes hw ho)
     (tcell_thPre (e := 0) (pBytes_drop h) (ho.p 4 (by decide)) (by norm_num)
@@ -243,7 +233,7 @@ theorem node_pre (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok
 of its two slots' values. -/
 theorem node_row (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok)
     {a x0 x1 y0 y1 : Tm XName} {outs : List (Tm XName)} {p z v : ℕ} (hz : z < 256)
-    (ha : a.eval ρ = wordN (z * 2 ^ 40 + beW v))
+    (ha : a.eval ρ = wordN (adrsW z v))
     (hrow : (thNode xC0 xTt a [x0, x1] [y0, y1] outs p).Sat rd ρ) :
     placedBytes (placeAt p) (outs.map (Tm.eval ρ)) =
       kstep (h.pBytes ++ HashSig.address 0 0 2 0 z v)
