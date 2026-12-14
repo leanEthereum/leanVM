@@ -101,7 +101,7 @@ theorem load_byte {env : Env} {D : List UInt8} (h : BytesAt env.mem0 (env.base 0
 /-- **Frame bytes kept** by a change in another range of the frame. -/
 theorem keep_range {r : Run} (hpre : r.Pre) {d d' : DataMem} {o a n : Nat} {bs : List UInt8}
     (h : BytesAt d (r.off o) bs) (hs : SameOutside d d' (InRange (r.off a) n))
-    (hd : o + bs.length ≤ a ∨ a + n ≤ o) (ho : o + bs.length ≤ 14592) (ha : a + n ≤ 14592) :
+    (hd : o + bs.length ≤ a ∨ a + n ≤ o) (ho : o + bs.length ≤ 17344) (ha : a + n ≤ 17344) :
     BytesAt d' (r.off o) bs :=
   bytesAt_of_sameOutside h hs fun i hi hin => by
     have hb := r.base_toNat hpre
@@ -114,7 +114,7 @@ theorem keep_range {r : Run} (hpre : r.Pre) {d d' : DataMem} {o a n : Nat} {bs :
 were. -/
 theorem KeepD.of_range {r : Run} (hpre : r.Pre) {m m' : MachineData} (hK : KeepD r m) {a n : Nat}
     (ha : Scratch a n) (hs : SameOutside m.dmem m'.dmem (InRange (r.off a) n))
-    (hsp : m'.regs.SP.toBitVec = r.base) (hx29 : (m'.regs.getXReg .X29).toBitVec = r.off 14496)
+    (hsp : m'.regs.SP.toBitVec = r.base) (hx29 : (m'.regs.getXReg .X29).toBitVec = r.off 17248)
     (hk : Kept m.dmem m'.dmem) : KeepD r m' := by
   unfold Scratch at ha
   exact hK.persist (fun hp h ↦ keep_range hpre h hs (by unfold PersistD at hp; omega)
@@ -142,7 +142,7 @@ theorem sameOutside_region {env : Env} {S : SState} {m : MachineData} (hm : Matc
 
 /-- **Two apart frame ranges** make a well-formed environment. -/
 theorem wf_frame2 {r : Run} (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a n a' n' : Nat}
-    (ha : a + n ≤ 14592) (ha' : a' + n' ≤ 14592) (h : a + n ≤ a' ∨ a' + n' ≤ a)
+    (ha : a + n ≤ 17344) (ha' : a' + n' ≤ 17344) (h : a + n ≤ a' ∨ a' + n' ≤ a)
     (vars : Nat → BitVec 64) :
     (Env.ofMachine m [(r.off a, n), (r.off a', n')] vars).WF :=
   Env.wf_of ⟨r.frame_mapped hpre hF ha, r.frame_mapped hpre hF ha', trivial⟩

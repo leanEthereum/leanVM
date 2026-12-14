@@ -31,7 +31,7 @@ theorem turnA (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (hc
   obtain ⟨hF, hOM, h19, h20, h21, h22, h23, h24, h25⟩ := h
   have hwf := wf_wire r hpre hF (s := 18 + 198 * c) (k := 198) (by omega) (by omega)
   have hb0 : (r.envG m [(r.sigPtr + BitVec.ofNat 64 (18 + 198 * c), 198)]).regions[0]? =
-      some (r.base, 14592) := rfl
+      some (r.base, 17344) := rfl
   have hm := match_open r hpre hF hR
   have hw1 := wire_bytes r hpre hF (s := 36 + 198 * c) (k := 180) (by omega)
   refine r.pmemcpy hp hpre hc (rs := [(r.sigPtr + BitVec.ofNat 64 (18 + 198 * c), 198)])
@@ -83,7 +83,7 @@ theorem turnB (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (hc
   obtain ⟨g19, g20, g21, g22, g23, g24, g25⟩ := hR₂
   have hwf₂ := wf_wire r hpre hF₂ (s := 18 + 198 * c) (k := 198) (by omega) (by omega)
   have hb0₂ : (r.envG m₂ [(r.sigPtr + BitVec.ofNat 64 (18 + 198 * c), 198)]).regions[0]? =
-      some (r.base, 14592) := rfl
+      some (r.base, 17344) := rfl
   have hm₃ := match_open r hpre hF₂ hR
   have hw2 := wire_bytes r hpre hF₂ (s := 18 + 198 * c) (k := 18) (by omega)
   refine r.pmemcpy hp hpre hc (rs := [(r.sigPtr + BitVec.ofNat 64 (18 + 198 * c), 198)])
@@ -142,8 +142,8 @@ theorem turnC (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (hc
   obtain ⟨k19, k20, k21, k22, k23, k24, k25⟩ := hR₄
   have hwf₄ := r.frame_wf hpre hF₄ (fun _ ↦ 0)
   have hm₅ : Match (r.envG m₄ []) open3S m₄ :=
-    r.match_frame hpre hF₄ (known := [(.X29, .ptr 0 14496), (.X25, .ptr 0 6464)])
-      ⟨hF₄.2.1.trans (Run.eval_ptr0G r (m := m₄) (rs := []) 14496).symm,
+    r.match_frame hpre hF₄ (known := [(.X29, .ptr 0 17248), (.X25, .ptr 0 6464)])
+      ⟨hF₄.2.1.trans (Run.eval_ptr0G r (m := m₄) (rs := []) 17248).symm,
         k25.trans (Run.eval_ptr0G r (m := m₄) (rs := []) 6464).symm, trivial⟩ trivial trivial trivial
   refine r.pmemcpy hp hpre hc (rs := []) b3_in_code b3_next run_b3 hF₄ hwf₄ hm₅ (by decide)
     (by decide) (by decide) (a := 6464 + 198 * c) (b := 13520) (n := 198) (fun m₁ hm₁ ↦ ?_)
@@ -192,8 +192,8 @@ theorem turnC (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (hc
     (Run.eval_ptr0G r (m := m₄) (rs := []) 6464)
   have hwf₆ := r.frame_wf hpre hF₆ (fun _ ↦ 0)
   have hm₆ : Match (r.envG m₆ []) open3S m₆ :=
-    r.match_frame hpre hF₆ (known := [(.X29, .ptr 0 14496), (.X25, .ptr 0 6464)])
-      ⟨hF₆.2.1.trans (Run.eval_ptr0G r (m := m₆) (rs := []) 14496).symm,
+    r.match_frame hpre hF₆ (known := [(.X29, .ptr 0 17248), (.X25, .ptr 0 6464)])
+      ⟨hF₆.2.1.trans (Run.eval_ptr0G r (m := m₆) (rs := []) 17248).symm,
         g25.trans (Run.eval_ptr0G r (m := m₆) (rs := []) 6464).symm, trivial⟩ trivial trivial trivial
   refine r.pcond hp hpre b4_in_code b4_next (List.cons_ne_nil _ _) run_b4 hF₆ hwf₆ hm₆ (by decide)
     (by decide) (by decide) fun m₇ hm₇ hF₇ ↦ ?_

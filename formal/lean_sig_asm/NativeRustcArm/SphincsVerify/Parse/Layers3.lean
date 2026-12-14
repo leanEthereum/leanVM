@@ -72,7 +72,7 @@ theorem l23 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineDat
     hL (rand0 r) (by simp [L22, LL1, LL0, B0])
   have hrand : BytesAt m₁.dmem (r.off 5916) r.sig.randomizer := by
     have := copy hm₁ (r := 0) (o := 5916) (r' := 0) (o' := 5936) (n := 18) (B := r.base)
-      (sz := 14592) rfl (by omega) (by decide +kernel) (bs := r.sig.randomizer)
+      (sz := 17344) rfl (by omega) (by decide +kernel) (bs := r.sig.randomizer)
       r.length_randomizer hrand0
     exact this
   have hfors0 : BytesAt m.dmem (r.off 6464) (r.openPre 16) :=

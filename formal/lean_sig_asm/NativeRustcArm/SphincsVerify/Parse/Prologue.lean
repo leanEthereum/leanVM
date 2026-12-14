@@ -28,11 +28,11 @@ def b0A : List Directive := b0.take 36
 def b0B : List Directive := b0.drop 36
 
 /-- At the entry: the frame, SP its top, `pk` at region 1. -/
-def entryS : SState := init [(14592, true), (36, false)] (.ptr 0 14592) [(.X0, .ptr 1 0)]
+def entryS : SState := init [(17344, true), (36, false)] (.ptr 0 17344) [(.X0, .ptr 1 0)]
 
 /-- At `b0B`: the frame, `R` at region 1. -/
-def b0bS : SState := init [(14592, true), (5646, false)] (.ptr 0 0)
-  [(.X29, .ptr 0 14496), (.X2, .ptr 1 0)]
+def b0bS : SState := init [(17344, true), (6772, false)] (.ptr 0 0)
+  [(.X29, .ptr 0 17248), (.X2, .ptr 1 0)]
 
 end
 
@@ -64,17 +64,17 @@ theorem infix_drop {α : Type} {l m : List α} {k n : Nat} (h : l.IsInfixAt m k)
 theorem envG_wf0 [Labels] (hpre : r.Pre) {m : MachineData} (hK : Kept r.m0.dmem m.dmem) {p : BitVec 64}
     {n : Nat} (hmap : Mapped m.dmem p n) (hnw : NoWrap p n)
     (hA : Apart p n (stackBelow r.m0 sphincsStack) sphincsStack) : (r.envG m [(p, n)]).WF := by
-  have h := frame_mapped0 r hpre hK (a := 0) (n := 14592) (by decide)
+  have h := frame_mapped0 r hpre hK (a := 0) (n := 17344) (by decide)
   rw [Run.off_zero] at h
   refine Env.wf_of ⟨h, ⟨hmap, hnw⟩, trivial⟩ ?_
   refine List.pairwise_cons.mpr ⟨fun e he ↦ ?_, List.pairwise_singleton _ _⟩
   rw [List.mem_singleton] at he
   subst he
-  have := r.apart_off_ext hpre (a := 0) (n := 14592) (by decide) hA
+  have := r.apart_off_ext hpre (a := 0) (n := 17344) (by decide) hA
   rwa [Run.off_zero] at this
 
 /-- Frame bytes are in the stack area. -/
-theorem inRange_area [Labels] (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 14592) {p : BitVec 64}
+theorem inRange_area [Labels] (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 17344) {p : BitVec 64}
     (h : InRange (r.off a) n p) : r.StackArea p := by
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
@@ -99,16 +99,16 @@ theorem b0_spec (hp : Placed code r.k) (hpre : r.Pre) :
   have hma : Match (r.envG r.m0 [(r.pkPtr, 36)]) entryS r.m0 :=
     match_ofMachine ⟨rfl, fun _ ↦ r.base_aligned hpre, ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩⟩
       (by
-        show _ = r.base + BitVec.ofInt 64 (14592 : Nat)
+        show _ = r.base + BitVec.ofInt 64 (17344 : Nat)
         rw [ofInt_ofNat]
         simp [Run.base, frameSize])
       ⟨by show (r.m0.regs.getXReg .X0).toBitVec = r.pkPtr + BitVec.ofInt 64 0; simp [Run.pkPtr]; rfl,
         trivial⟩ trivial trivial trivial
   refine exec_then hka run_b0A hwfa hma fun st1 hm1 hpc1 ↦ ?_
-  have hb0 : (r.envG r.m0 [(r.pkPtr, 36)]).regions[0]? = some (r.base, 14592) := rfl
-  have hout1 := sameOutside_hull hm1 hwfa hb0 (lo := 248) (hi := 14592) (by decide) (by decide)
-  change SameOutside r.m0.dmem st1.data.dmem (InRange (r.off 248) (14592 - 248)) at hout1
-  have hsv : BytesAt st1.data.dmem (r.off 14496) (savedBytes r.m0) := by
+  have hb0 : (r.envG r.m0 [(r.pkPtr, 36)]).regions[0]? = some (r.base, 17344) := rfl
+  have hout1 := sameOutside_hull hm1 hwfa hb0 (lo := 248) (hi := 17344) (by decide) (by decide)
+  change SameOutside r.m0.dmem st1.data.dmem (InRange (r.off 248) (17344 - 248)) at hout1
+  have hsv : BytesAt st1.data.dmem (r.off 17248) (savedBytes r.m0) := by
     refine bytesAt_words _ fun i hi ↦ ?_
     simp only [List.length_map, List.length_cons, List.length_nil] at hi
     rw [Run.off_add]
@@ -129,7 +129,7 @@ theorem b0_spec (hp : Placed code r.k) (hpre : r.Pre) :
     refine ⟨?_, ?_, hsv, hout1.mono fun p hp ↦ inRange_area r hpre (by decide) hp,
       hm1.kept hwfa⟩
     · exact hm1.sp.trans ((Run.eval_ptr0G r (m := r.m0) (rs := [(r.pkPtr, 36)]) 0).trans (Run.off_zero r))
-    · exact (hm1.regs .X29 _ rfl).trans (Run.eval_ptr0G r 14496)
+    · exact (hm1.regs .X29 _ rfl).trans (Run.eval_ptr0G r 17248)
   have hpk1 : BytesAt st1.data.dmem (r.off 248) r.pkBytes := by
     have := copy hm1 hb0 (o := 248) (r' := 1) (o' := 0) (n := 36) (by decide) (by decide)
       (bs := r.pkBytes) r.hpk (by
@@ -154,18 +154,18 @@ theorem b0_spec (hp : Placed code r.k) (hpre : r.Pre) :
     rwa [← Nat.add_assoc] at this
   have hsigB : BytesAt st1.data.dmem r.sigPtr r.sigBytes := r.sig_bytesAt hpre hF1
   obtain ⟨hsm, hsw⟩ := r.sig_mapped hpre hF1
-  have hwfb : (r.envG st1.data [(r.sigPtr, 5646)]).WF :=
+  have hwfb : (r.envG st1.data [(r.sigPtr, 6772)]).WF :=
     r.envG_wf hpre hF1 hsm hsw (r.pre_sig hpre).2.2
-  have hmb : Match (r.envG st1.data [(r.sigPtr, 5646)]) b0bS st1.data :=
-    r.match_frameG hpre hF1 (known := [(.X29, .ptr 0 14496), (.X2, .ptr 1 0)])
-      ⟨hF1.2.1.trans (Run.eval_ptr0G r 14496).symm, by
+  have hmb : Match (r.envG st1.data [(r.sigPtr, 6772)]) b0bS st1.data :=
+    r.match_frameG hpre hF1 (known := [(.X29, .ptr 0 17248), (.X2, .ptr 1 0)])
+      ⟨hF1.2.1.trans (Run.eval_ptr0G r 17248).symm, by
         show _ = Sym.eval _ (.ptr 1 (0 : Nat))
         rw [Run.eval_ptr1G, g2]; simp, trivial⟩
       trivial trivial trivial
   have hpc1' : st1.pc = NativeRustcArm.Host.addrOf (r.k + (b0Offset + 36)) := by
     rw [show st1.pc = _ from hpc1, Nat.add_assoc]; rfl
   refine exec_at hkb run_b0B hwfb hpc1' hmb fun st2 hm2 hpc2 ↦ ?_
-  have hb0B : (r.envG st1.data [(r.sigPtr, 5646)]).regions[0]? = some (r.base, 14592) := rfl
+  have hb0B : (r.envG st1.data [(r.sigPtr, 6772)]).regions[0]? = some (r.base, 17344) := rfl
   have hF2 : r.Frame st2.data :=
     Run.Frame.of_matchG r hpre hF1 hm2 hwfb (by decide) (by decide) (by decide)
   have hR : BytesAt st2.data.dmem (r.off 5936) r.sig.randomizer := by
@@ -177,7 +177,7 @@ theorem b0_spec (hp : Placed code r.k) (hpre : r.Pre) :
     exact this
   have hmsg : BytesAt st2.data.dmem (r.off 192) (wordBytes (UInt64.ofBitVec r.msgPtr)) := by
     have := bytesAt_reg hm2 hb0B (o := 192) (by decide) (x := .X1) (by decide)
-    have e : (r.envG st1.data [(r.sigPtr, 5646)]).regs .X1 = r.msgPtr := g1
+    have e : (r.envG st1.data [(r.sigPtr, 6772)]).regs .X1 = r.msgPtr := g1
     rwa [e] at this
   have kA := r.bytesAt_keptG hpre hm2 hwfb (o := 248) (bs := r.pkBytes) (by simp [r.hpk])
     hpk1 (by decide) (by simp [r.hpk]; decide)

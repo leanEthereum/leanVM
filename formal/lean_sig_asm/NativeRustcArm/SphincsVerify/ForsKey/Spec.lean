@@ -60,14 +60,14 @@ theorem low4_leaf (r : Run) :
   rw [← this, bytes_low4]
 
 theorem hasherAt_keepB {r : Run} {S : SState} {m m₁ : MachineData} (hk : KB r S m m₁) {a : Nat}
-    {x : List UInt8} (h : HasherAt r m a x) (ha : a + 344 ≤ 14592)
+    {x : List UInt8} (h : HasherAt r m a x) (ha : a + 344 ≤ 17344)
     (hn : Run.noWriteIn S a 344 = true) : HasherAt r m₁ a x := by
   obtain ⟨b, hb, hh⟩ := h
   have hl := Keccak.length_of_holds hh
   exact ⟨b, hk a b (by omega) (by rw [hl]; exact hn) hb, hh⟩
 
 theorem hasherAt_keepC {r : Run} {m₁ m₂ : MachineData} {a' n : Nat} (hk : KC r m₁ m₂ a' n)
-    {a : Nat} {x : List UInt8} (h : HasherAt r m₁ a x) (ha : a + 344 ≤ 14592)
+    {a : Nat} {x : List UInt8} (h : HasherAt r m₁ a x) (ha : a + 344 ≤ 17344)
     (hd : a + 344 ≤ a' ∨ a' + n ≤ a) : HasherAt r m₂ a x := by
   obtain ⟨b, hb, hh⟩ := h
   have hl := Keccak.length_of_holds hh
@@ -77,24 +77,24 @@ section
 variable [Labels] {r : Run} {m m₁ : MachineData} {S : SState}
 
 /-- A register's 8 bytes stored. -/
-theorem bytesAt_reg8 (hm : Match (r.env m) S m₁) {o : Nat} {y : XReg} (ho : o + 8 ≤ 14592)
+theorem bytesAt_reg8 (hm : Match (r.env m) S m₁) {o : Nat} {y : XReg} (ho : o + 8 ≤ 17344)
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (.reg y, i)) :
     BytesAt m₁.dmem (r.off o) (wordBytes (m.regs.getXReg y)) := by
-  have := hm.bytesAt_write (r := 0) (o := o) (n := 8) (b := r.base) (sz := 14592) rfl ho hw
+  have := hm.bytesAt_write (r := 0) (o := o) (n := 8) (b := r.base) (sz := 17344) rfl ho hw
   rwa [bytes_word] at this
 
 /-- A register's 4 low bytes stored. -/
-theorem bytesAt_reg4 (hm : Match (r.env m) S m₁) {o : Nat} {y : XReg} (ho : o + 4 ≤ 14592)
+theorem bytesAt_reg4 (hm : Match (r.env m) S m₁) {o : Nat} {y : XReg} (ho : o + 4 ≤ 17344)
     (hw : ∀ i < 4, findWrite 0 (o + i) S.mem = some (.reg y, i)) :
     BytesAt m₁.dmem (r.off o) ((wordBytes (m.regs.getXReg y)).take 4) := by
-  have := hm.bytesAt_write (r := 0) (o := o) (n := 4) (b := r.base) (sz := 14592) rfl ho hw
+  have := hm.bytesAt_write (r := 0) (o := o) (n := 4) (b := r.base) (sz := 17344) rfl ho hw
   rwa [bytes_low4] at this
 
 /-- A literal's `n` bytes stored. -/
-theorem bytesAt_lit (hm : Match (r.env m) S m₁) {o v n : Nat} (ho : o + n ≤ 14592)
+theorem bytesAt_lit (hm : Match (r.env m) S m₁) {o v n : Nat} (ho : o + n ≤ 17344)
     (hw : ∀ i < n, findWrite 0 (o + i) S.mem = some (.lit v, i)) {bs : List UInt8}
     (hb : (List.range n).map (byteOf (BitVec.ofNat 64 v)) = bs) : BytesAt m₁.dmem (r.off o) bs := by
-  have := hm.bytesAt_write (r := 0) (o := o) (n := n) (b := r.base) (sz := 14592) rfl ho hw
+  have := hm.bytesAt_write (r := 0) (o := o) (n := n) (b := r.base) (sz := 17344) rfl ho hw
   rwa [show Sym.eval (r.env m) (.lit v) = BitVec.ofNat 64 v from rfl, hb] at this
 
 end

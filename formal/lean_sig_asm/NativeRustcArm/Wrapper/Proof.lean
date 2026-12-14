@@ -726,7 +726,7 @@ theorem verify_checked_invalid [NativeRustcArm.Host]
                   split at hErr
                   · next h9 =>
                     cases hErr
-                    have hne : (s8.data.regs.X5.toBitVec == 5646#64) = false := beq_false_of_ne (by rw [ha8.x5]; exact h9)
+                    have hne : (s8.data.regs.X5.toBitVec == 6772#64) = false := beq_false_of_ne (by rw [ha8.x5]; exact h9)
                     simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, Reg64s.getXReg, hne, Bool.not_false, ↓reduceIte] at hp9
                     exact stepErrRet hpChk Checked.b15_in_code (by simp [Checked.b15]) chk_b15 (by decide +kernel)
                       (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -796,7 +796,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
   split_ifs at hValid with h1 h2 h3 h4 h5 h6 h7 h8 h9
   have hpkLen : initState.regs.X1.toBitVec = 36#64 := Classical.not_not.mp h3
   have hmsgLen : initState.regs.X3.toBitVec = 36#64 := Classical.not_not.mp h6
-  have hsigLen : initState.regs.X5.toBitVec = 5646#64 := Classical.not_not.mp h9
+  have hsigLen : initState.regs.X5.toBitVec = 6772#64 := Classical.not_not.mp h9
   have hEntry : Labels.label Checked.entryLabel = NativeRustcArm.Host.addrOf (kChk + Checked.b0Offset) := by
     simpa [Checked.entryOffset, Checked.b0Offset] using hpChk.label Checked.entry_at
   have hs0 : CalleeSavedAndMemKept m0 m0 := ⟨fun _ _ => rfl, rfl, fun _ h => h⟩
@@ -818,7 +818,7 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
   refine stepRegBlock hpChk Checked.b7_in_code (by simp [Checked.b7]) chk_b7 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hp7 hd7 hs7 ha7 fun s8 hd8 hs8 ha8 hp8 => ?_
   simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, Reg64s.getXReg, show (s7.data.regs.X4.toBitVec == 0#64) = false from beq_false_of_ne (by rw [ha7.x4]; exact h8), Bool.false_eq_true, ↓reduceIte] at hp8
   refine stepRegBlock hpChk Checked.b8_in_code (by simp [Checked.b8]) chk_b8 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) hp8 hd8 hs8 ha8 fun s9 hd9 hs9 ha9 hp9 => ?_
-  simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, Reg64s.getXReg, show s8.data.regs.X5.toBitVec = 5646#64 by rw [ha8.x5]; exact hsigLen, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hp9
+  simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, Reg64s.getXReg, show s8.data.regs.X5.toBitVec = 6772#64 by rw [ha8.x5]; exact hsigLen, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hp9
   -- Now at b9: prologue + arg shuffle + bl sphincs_verify
   have hal0 : m0.regs.SP.toBitVec.toNat % 16 = 0 := hStack0.1
   have hsp0 : wrapperStackSize ≤ m0.regs.SP.toBitVec.toNat := hStack0.2.1

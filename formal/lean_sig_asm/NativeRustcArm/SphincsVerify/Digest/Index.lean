@@ -78,46 +78,46 @@ theorem words_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
     (j' := Sphincs.SphincsVerify.b32Offset) (by decide) (by decide) run_b31 (by decide) hK
     (knownOK_nil m) fun m₁ hm₁ hK₁ hkb ↦ ?_
   have w192 : r.WordAt m₁ 192 r.treeHi := by
-    have := hm₁.bytesAt_write (r := 0) (o := 192) (n := 8) (b := r.base) (sz := 14592) rfl
+    have := hm₁.bytesAt_write (r := 0) (o := 192) (n := 8) (b := r.base) (sz := 17344) rfl
       (by omega) (v := .un (.ubfm 59 58) .W64 (.un .rev .W64 treeT)) (by decide)
     rw [treeHi_eval _ _ _ _ h2 hc, bytes_word] at this
     show BytesAt m₁.dmem (r.off 192) (wordBytes (r.tree0 <<< 5))
     rw [tree0_eq]
     exact this
   have w200 : r.WordAt m₁ 200 r.leaf0 := by
-    have := hm₁.bytesAt_write (r := 0) (o := 200) (n := 8) (b := r.base) (sz := 14592) rfl
+    have := hm₁.bytesAt_write (r := 0) (o := 200) (n := 8) (b := r.base) (sz := 17344) rfl
       (by omega) (v := .bin .and .W64 (.load 0 12895 1) (.lit 31)) (by decide)
     rw [leaf_eval _ _ hd, bytes_word] at this
     rw [Run.WordAt, leaf0_eq]
     exact this
   have w208 : r.WordAt m₁ 208 r.tree0 := by
-    have := hm₁.bytesAt_write (r := 0) (o := 208) (n := 8) (b := r.base) (sz := 14592) rfl
+    have := hm₁.bytesAt_write (r := 0) (o := 208) (n := 8) (b := r.base) (sz := 17344) rfl
       (by omega) (v := .un .rev .W64 treeT) (by decide)
     rw [show Sym.eval _ (Sym.un .rev .W64 treeT) = _ from rev_tree_eval _ _ _ _ h2 hc,
       bytes_word] at this
     rw [Run.WordAt, tree0_eq]
     exact this
   have w216 : r.WordAt m₁ 216 (r.addr 12232) := by
-    have := hm₁.bytesAt_write (r := 0) (o := 216) (n := 8) (b := r.base) (sz := 14592) rfl
+    have := hm₁.bytesAt_write (r := 0) (o := 216) (n := 8) (b := r.base) (sz := 17344) rfl
       (by omega) (v := .ptr 0 12232) (by decide)
     have e : Sym.eval (r.env m) (.ptr 0 12232) = r.off 12232 := eval_ptr0X hE 12232
     rw [e, bytes_word] at this
     exact this
   have w232 : BytesAt m₁.dmem (r.off 232) (be32 r.leaf0.toUInt32) := by
-    have := hm₁.bytesAt_write (r := 0) (o := 232) (n := 4) (b := r.base) (sz := 14592) rfl
+    have := hm₁.bytesAt_write (r := 0) (o := 232) (n := 4) (b := r.base) (sz := 17344) rfl
       (by omega) (v := .un (.ubfm 8 7) .W32 (.bin .and .W64 (.load 0 12895 1) (.lit 31)))
       (by decide)
     rw [leaf24_eval _ _ hd, be32_leaf _ hlt] at this
     rw [leaf0_eq]
     exact this
   have w240 : BytesAt m₁.dmem (r.off 240) (be64 r.tree0) := by
-    have := hm₁.bytesAt_write (r := 0) (o := 240) (n := 8) (b := r.base) (sz := 14592) rfl
+    have := hm₁.bytesAt_write (r := 0) (o := 240) (n := 8) (b := r.base) (sz := 17344) rfl
       (by omega) (v := treeT) (by decide)
     rw [tree_eval _ _ _ _ h2 hc, bytes_rev64] at this
     rw [tree0_eq]
     exact this
   have w12224 : r.WordAt m₁ 12224 r.idx := by
-    have := hm₁.bytesAt_write (r := 0) (o := 12224) (n := 8) (b := r.base) (sz := 14592) rfl
+    have := hm₁.bytesAt_write (r := 0) (o := 12224) (n := 8) (b := r.base) (sz := 17344) rfl
       (by omega) (v := .bin (.bfm 59 58) .W64 (.load 0 12895 1) (.un .rev .W64 treeT)) (by decide)
     rw [index_eval _ _ _ _ _ h2 hc hd, bytes_word] at this
     rw [Run.WordAt, idx_eq_digest]

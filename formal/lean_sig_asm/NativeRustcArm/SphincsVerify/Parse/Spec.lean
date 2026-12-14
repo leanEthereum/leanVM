@@ -76,7 +76,7 @@ theorem parse_atDigest {m : MachineData}
     hL (cf r 5260 3928 (by decide)) (by simp)
   have hc2 : BytesAt m.dmem (r.off 5912) (slice r.sigBytes 4670 4).reverse :=
     hL (cf r 5912 4670 (by decide)) (by simp)
-  have l648 : ∀ s, s + 648 ≤ 5646 → (slice r.sigBytes s 648).length = 648 := fun s hs ↦ by
+  have l648 : ∀ s, s + 648 ≤ 6772 → (slice r.sigBytes s 648).length = 648 := fun s hs ↦ by
     simp [slice, r.hsig]; omega
   refine ⟨hF, ⟨hpk, ?_, ?_, ?_, ?_, ?_, hrand⟩, hmsg, hK (.X21, .f 12872) (by simp [kn25]),
     hK (.X22, .f 5916) (by simp [kn25]), hK (.X23, .f 13520) (by simp [kn25]),

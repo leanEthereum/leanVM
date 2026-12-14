@@ -143,7 +143,7 @@ theorem Run.wotsStep (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpr
 
 /-- **A copy of 18 bytes** by three loads and stores, the writes given by their bytes. -/
 theorem Run.copy18 (r : Run) {m m₁ : MachineData} {vars : Nat → BitVec 64} {S : SState}
-    (hm : Match (r.env m vars) S m₁) {o a : Nat} (ho : o + 18 ≤ 14592)
+    (hm : Match (r.env m vars) S m₁) {o a : Nat} (ho : o + 18 ≤ 17344)
     (w1 : ∀ i < 8, findWrite 0 (o + i) S.mem = some (.load 0 a 8, i))
     (w2 : ∀ i < 8, findWrite 0 (o + 8 + i) S.mem = some (.load 0 (a + 8) 8, i))
     (w3 : ∀ i < 2, findWrite 0 (o + 16 + i) S.mem = some (.load 0 (a + 16) 2, i))

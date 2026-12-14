@@ -27,10 +27,10 @@ def PersistD (o n : Nat) : Prop := 248 ≤ o ∧ o + n ≤ 5934
 
 /-- The environment `env` has the frame as region 0 and the machine's memory. -/
 def EnvF (r : Run) (m : MachineData) (env : Env) : Prop :=
-  env.mem0 = m.dmem ∧ env.regions[0]? = some (r.base, 14592)
+  env.mem0 = m.dmem ∧ env.regions[0]? = some (r.base, 17344)
 
 theorem envF_ofMachine (r : Run) (m : MachineData) (xs : List (BitVec 64 × Nat))
-    (vars : Nat → BitVec 64) : EnvF r m (Env.ofMachine m ((r.base, 14592) :: xs) vars) := ⟨rfl, rfl⟩
+    (vars : Nat → BitVec 64) : EnvF r m (Env.ofMachine m ((r.base, 17344) :: xs) vars) := ⟨rfl, rfl⟩
 
 theorem getXReg_X9' (m : MachineData) : m.regs.getXReg .X9 = m.regs.X9 := rfl
 
@@ -94,7 +94,7 @@ theorem KeepD.of_call (hpre : r.Pre) {m m' : MachineData} (hK : KeepD r m) (hS :
 registers and off `248 .. 5934`, SP and X29 as they were. -/
 def keepOKD (S : SState) : Bool :=
   Run.frameWrites S && Run.noWriteIn S 248 5686 && S.sp == .ptr 0 0 &&
-    S.reg .X29 == some (.ptr 0 14496)
+    S.reg .X29 == some (.ptr 0 17248)
 
 /-- **A persistent byte stays through a block** whose writes miss it. -/
 theorem lowD_of_blockX (hpre : r.Pre) {m m' : MachineData} {env : Env} {S : SState}
@@ -126,7 +126,7 @@ theorem lowD_of_blockX (hpre : r.Pre) {m m' : MachineData} {env : Env} {S : SSta
 /-- **The invariant after a block** run in an environment with the frame as region 0. -/
 theorem Frame.of_matchX (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {env : Env}
     {S : SState} (hm : Match env S m') (hwf : env.WF) (hE : EnvF r m env)
-    (hsp : S.sp = .ptr 0 0) (hx29 : S.reg .X29 = some (.ptr 0 14496))
+    (hsp : S.sp = .ptr 0 0) (hx29 : S.reg .X29 = some (.ptr 0 17248))
     (hw : Run.frameWrites S = true) : r.Frame m' := by
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
@@ -140,7 +140,7 @@ theorem Frame.of_matchX (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {en
     rw [h0]
     simp
   · rw [hm.regs .X29 _ hx29]
-    show env.base 0 + BitVec.ofInt 64 14496 = r.off 14496
+    show env.base 0 + BitVec.ofInt 64 17248 = r.off 17248
     rw [h0]
     rfl
   · rintro p ⟨w, hwm, b, sz, hr, h1, h2⟩
@@ -149,7 +149,7 @@ theorem Frame.of_matchX (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {en
     obtain ⟨hw0, hwn⟩ := hw w hwm
     rw [hw0, hE.2] at hr
     cases hr
-    exact r.inRange_off hpre (a := 0) (n := 14496) (by decide) (by
+    exact r.inRange_off hpre (a := 0) (n := 17248) (by decide) (by
       rw [Run.off_zero, Sym.inRange_iff (by omega)]
       omega)
 

@@ -63,7 +63,7 @@ variable {r : Run} [Labels]
 
 /-- The ld environment is well formed. -/
 theorem Run.ld_wf (r : Run) (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : Nat}
-    (ha : a + 18 ≤ 14592) : (Env.ofMachine m [(r.off a, 18)]).WF :=
+    (ha : a + 18 ≤ 17344) : (Env.ofMachine m [(r.off a, 18)]).WF :=
   Env.wf_of ⟨r.frame_mapped hpre hF ha, trivial⟩ (List.pairwise_singleton _ _)
 
 /-- `ldE x` describes a frame state whose `x` points to the frame's byte `a`. -/

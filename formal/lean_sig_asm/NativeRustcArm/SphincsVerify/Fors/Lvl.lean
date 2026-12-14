@@ -189,7 +189,7 @@ theorem Run.ldFall (r : Run) (hp : Placed code r.k) (hpre : r.Pre) {ds : List Di
     {j j' : Nat} (hb : ds.IsInfixAt code j) (hj : j + ds.length = j') (hne : ds ≠ [])
     {x : XReg} {a : Nat} {S' : SState} (hx : exec ds (ldE x) = some (S', .fall))
     (hmem : S'.mem = []) (hsp : S'.sp = .sp) (h29 : S'.reg .X29 = some (.reg .X29))
-    {m : MachineData} (hK : Keep r m) (ha : a + 18 ≤ 14592) (hxr : Run.RegIs m x (r.off a))
+    {m : MachineData} (hK : Keep r m) (ha : a + 18 ≤ 17344) (hxr : Run.RegIs m x (r.off a))
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (Env.ofMachine m [(r.off a, 18)]) S' m₁ → Keep r m₁ → m₁.dmem = m.dmem →
       Eventually (step1 Host.exe) R ⟨m₁, r.pc j'⟩) :
@@ -283,7 +283,7 @@ theorem len_sel2 (r : Run) {c z : Nat} (hc : c < 16) (hz : z < 10) : (r.selB c z
 
 omit [Host] in
 theorem sel_le (r : Run) {c z : Nat} (hc : c < 16) (hz : z < 10) :
-    (r.selA c z).1 + 18 ≤ 14592 ∧ (r.selA c z).2 + 18 ≤ 14592 := by
+    (r.selA c z).1 + 18 ≤ 17344 ∧ (r.selA c z).2 + 18 ≤ 17344 := by
   unfold Run.selA
   split <;> simp <;> omega
 
@@ -1120,7 +1120,7 @@ theorem hash_b61 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c z : Nat
   have hwf := r.frame_wf hpre h.e.keep.1 (fun _ ↦ 0)
   have hblk : BytesAt (r.env m).mem0 (r.base + BitVec.ofNat 64 12872)
       (T ++ List.replicate (136 - 76) 0) := h.k
-  have hxor := NativeRustcArm.InlineTh.xorFinal hm₁ hwf (r := 0) (b := r.base) (sz := 14592) rfl
+  have hxor := NativeRustcArm.InlineTh.xorFinal hm₁ hwf (r := 0) (b := r.base) (sz := 17344) rfl
     (oA := 13520) (oK := 12872) (L := 76) (by omega) (by decide +kernel) hT (by omega) hblk
   have hz : bytesOf (r.env m).mem0 (r.base + BitVec.ofNat 64 13520) 200 = List.replicate 200 0 := by
     have := bytesOf_of_bytesAt h.st

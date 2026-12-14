@@ -20,7 +20,7 @@ open NativeRustcArm.Sym NativeRustcArm.Sphincs.SphincsVerify
 @[expose] public section
 
 def fE (k : List (XReg × Sym)) (bs : List (Sym × Nat) := []) (ws : List Write := []) : SState :=
-  { init [(14592, true)] (.ptr 0 0) ((.X29, .ptr 0 14496) :: k) [] bs with mem := ws }
+  { init [(17344, true)] (.ptr 0 0) ((.X29, .ptr 0 17248) :: k) [] bs with mem := ws }
 
 /-- A literal 64-bit word in the frame (`litW`). -/
 def litE (off v : Nat) : Write := ⟨0, off, 8, .lit v⟩

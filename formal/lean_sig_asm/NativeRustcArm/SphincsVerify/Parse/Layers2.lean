@@ -81,10 +81,10 @@ variable (r : Run)
 /-- **A counter's bytes in a register** loaded from the raw signature. -/
 theorem crLoad1 [Labels] (hpre : r.Pre) {m m₁ m₂ : MachineData} {S : SState} (hF : r.Frame m)
     (hm₁ : Match (r.envSig m) S m₁) (hS : Saved m₁ m₂) {y : XReg} {o : Nat}
-    (hy : calleeSaved y = true) (h : S.reg y = some (.load 1 o 4)) (ho : o + 4 ≤ 5646) :
+    (hy : calleeSaved y = true) (h : S.reg y = some (.load 1 o 4)) (ho : o + 4 ≤ 6772) :
     (List.range 4).map (byteOf (m₂.regs.getXReg y).toBitVec) = slice r.sigBytes o 4 := by
   rw [hS.1 y hy, hm₁.regs y _ h]
-  exact Run.bytes_load1 r (vars := fun _ ↦ 0) (p := r.sigPtr) (sz := 5646) (m := m)
+  exact Run.bytes_load1 r (vars := fun _ ↦ 0) (p := r.sigPtr) (sz := 6772) (m := m)
     (wire_bytes r hpre hF ho) (by simp [slice, r.hsig]; omega) (by omega)
 
 /-- **A reversed frame word in a register.** -/
@@ -109,10 +109,10 @@ theorem crRevReg [Labels] {m m₁ m₂ : MachineData} {S : SState} (hm₁ : Matc
 
 /-- **A register's bytes stored** at a frame offset. -/
 theorem cfOfReg [Labels] {m m₁ : MachineData} {S : SState} (hm₁ : Match (r.envSig m) S m₁)
-    {y : XReg} {o : Nat} (hc : holdsW S.mem o 4 (.reg y) = true) (hle : o + 4 ≤ 14592)
+    {y : XReg} {o : Nat} (hc : holdsW S.mem o 4 (.reg y) = true) (hle : o + 4 ≤ 17344)
     {bs : List UInt8} (hz : (List.range 4).map (byteOf (m.regs.getXReg y).toBitVec) = bs) :
     BytesAt m₁.dmem (r.off o) bs := by
-  have := bytesAt_holds hm₁ (B := r.base) (sz := 14592) (o := o) (n := 4) rfl hle hc
+  have := bytesAt_holds hm₁ (B := r.base) (sz := 17344) (o := o) (n := 4) rfl hle hc
   rw [show Sym.eval (r.envSig m) (.reg y) = (m.regs.getXReg y).toBitVec from rfl, hz] at this
   exact this
 

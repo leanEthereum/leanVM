@@ -90,7 +90,7 @@ theorem build_a (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r
     hpre.2.2.2.2.1
   have hwf := Run.wf_frame_ext r hpre hF hmap hnw hap (fun _ ↦ 0)
   have hE := envF_ofMachine r m [((Labels.label frameLabel).toBitVec, 42)] (fun _ ↦ 0)
-  have hm : Match (Env.ofMachine m [(r.base, 14592), ((Labels.label frameLabel).toBitVec, 42)] (fun _ ↦ 0))
+  have hm : Match (Env.ofMachine m [(r.base, 17344), ((Labels.label frameLabel).toBitVec, 42)] (fun _ ↦ 0))
       sA m := by
     refine match_ofMachine ⟨rfl, fun _ ↦ r.base_aligned hpre, rfl, (fun h ↦ by cases h), trivial⟩ ?_
       ?_ ⟨rfl, trivial⟩ trivial trivial
@@ -191,7 +191,7 @@ theorem build_b (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r
   have hwf := Run.wf_frame_ext r hpre hF (r.msg_mapped hpre hF).1 (r.pre_msg hpre).2.1
     (r.pre_msg hpre).2.2 (fun _ ↦ m.regs.X9.toBitVec)
   have hE := envF_ofMachine r m [(r.msgPtr, 36)] (fun _ ↦ m.regs.X9.toBitVec)
-  have hm : Match (Env.ofMachine m [(r.base, 14592), (r.msgPtr, 36)] (fun _ ↦ m.regs.X9.toBitVec))
+  have hm : Match (Env.ofMachine m [(r.base, 17344), (r.msgPtr, 36)] (fun _ ↦ m.regs.X9.toBitVec))
       sB m := by
     refine match_ofMachine ⟨rfl, fun _ ↦ r.base_aligned hpre, rfl, (fun h ↦ by cases h), trivial⟩ ?_
       ?_ trivial trivial trivial
@@ -214,9 +214,9 @@ theorem build_b (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r
   · have p1 := hkb 6464 _ (by omega) (by rw [l1]; decide) hP1
     have p3 := hkb 6550 _ (by omega) (by rw [l3]; decide) hP3
     have p2 : BytesAt m₁.dmem (r.off 6542) ((frame.drop 24).take 8) := by
-      have := hm₁.bytesAt_write (r := 0) (o := 6542) (n := 8) (b := r.base) (sz := 14592) rfl
+      have := hm₁.bytesAt_write (r := 0) (o := 6542) (n := 8) (b := r.base) (sz := 17344) rfl
         (by omega) (v := .var 0) (by decide)
-      have hv : Sym.eval (Env.ofMachine m [(r.base, 14592), (r.msgPtr, 36)]
+      have hv : Sym.eval (Env.ofMachine m [(r.base, 17344), (r.msgPtr, 36)]
           (fun _ ↦ m.regs.X9.toBitVec)) (.var 0) =
           BitVec.ofInt 64 (Int.ofBytes ((frame.drop 24).take 8)) := h9
       rw [hv, map_byteOf_ofBytes _ (by simp [length_frame])] at this

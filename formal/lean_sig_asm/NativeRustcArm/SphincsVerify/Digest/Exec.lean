@@ -30,14 +30,14 @@ def b27B : List Directive := b27.drop 34
 
 /-- At `b27A`: the frame and `FRAME`'s 42 bytes (region 1, at its label). -/
 def sA : SState :=
-  init [(14592, true), (42, false)] (.ptr 0 0)
-    [(.X29, .ptr 0 14496), (.X22, .ptr 0 5916), (.X25, .ptr 0 6464)]
+  init [(17344, true), (42, false)] (.ptr 0 0)
+    [(.X29, .ptr 0 17248), (.X22, .ptr 0 5916), (.X25, .ptr 0 6464)]
     [(NativeRustcArm.frameLabel, 1)]
 
 /-- At `b27B`: the frame and the message (region 1, X11); X9 holds `FRAME`'s bytes `24 .. 32`. -/
 def sB : SState :=
-  init [(14592, true), (36, false)] (.ptr 0 0)
-    [(.X29, .ptr 0 14496), (.X0, .ptr 0 13520), (.X1, .ptr 0 6464), (.X2, .lit 132),
+  init [(17344, true), (36, false)] (.ptr 0 0)
+    [(.X29, .ptr 0 17248), (.X0, .ptr 0 13520), (.X1, .ptr 0 6464), (.X2, .lit 132),
       (.X9, .var 0), (.X11, .ptr 1 0), (.X25, .ptr 0 6464)]
 
 /-- The byte index of bit `X8 + j` of the digest, as the loop computes it (`lsr`). -/

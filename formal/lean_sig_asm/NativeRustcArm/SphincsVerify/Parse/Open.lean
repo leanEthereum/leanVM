@@ -58,13 +58,13 @@ open NativeRustcArm.Sphincs.SphincsVerify
 @[expose] public section
 
 /-- `b1` to `b4`: the frame and the raw opening, X21 its byte `90`. -/
-def openS : SState := init [(14592, true), (198, false)] (.ptr 0 0)
-  [(.X29, .ptr 0 14496), (.X21, .ptr 1 90), (.X23, .ptr 0 13520), (.X24, .ptr 0 9632),
+def openS : SState := init [(17344, true), (198, false)] (.ptr 0 0)
+  [(.X29, .ptr 0 17248), (.X21, .ptr 1 90), (.X23, .ptr 0 13520), (.X24, .ptr 0 9632),
    (.X19, .ptr 0 288), (.X25, .ptr 0 6464)]
 
 /-- `b3`, `b4`: the frame. -/
-def open3S : SState := init [(14592, true)] (.ptr 0 0)
-  [(.X29, .ptr 0 14496), (.X25, .ptr 0 6464)]
+def open3S : SState := init [(17344, true)] (.ptr 0 0)
+  [(.X29, .ptr 0 17248), (.X25, .ptr 0 6464)]
 
 end
 
@@ -112,7 +112,7 @@ theorem match_open (hpre : r.Pre) {c : Nat} {m : MachineData} (hF : r.Frame m)
     (hR : r.OpenRegs c m) :
     Match (r.envG m [(r.sigPtr + BitVec.ofNat 64 (18 + 198 * c), 198)]) openS m := by
   obtain ⟨h19, h20, h21, h22, h23, h24, h25⟩ := hR
-  refine r.match_frameG hpre hF ⟨hF.2.1.trans (Run.eval_ptr0G r 14496).symm, ?_, ?_, ?_, ?_, ?_,
+  refine r.match_frameG hpre hF ⟨hF.2.1.trans (Run.eval_ptr0G r 17248).symm, ?_, ?_, ?_, ?_, ?_,
     trivial⟩ trivial trivial trivial
   · show _ = Sym.eval _ (.ptr 1 ((90 : Nat) : Int))
     rw [Run.eval_ptr1G, h21, BitVec.add_assoc, ← BitVec.ofNat_add,
@@ -147,7 +147,7 @@ theorem OpenMem.of_block (hpre : r.Pre) {c : Nat} (hc : c ≤ 16) {m m₁ : Mach
 
 /-- **What the loop keeps through a call** that changes only `a .. a + n`. -/
 theorem OpenMem.of_call (hpre : r.Pre) {c : Nat} (hc : c ≤ 16) {m m₁ : MachineData} {a n : Nat}
-    (ha : a + n ≤ 14592) (hout : SameOutside m.dmem m₁.dmem (InRange (r.off a) n))
+    (ha : a + n ≤ 17344) (hout : SameOutside m.dmem m₁.dmem (InRange (r.off a) n))
     (d1 : 284 ≤ a ∨ a + n ≤ 248) (d2 : 200 ≤ a ∨ a + n ≤ 192) (d3 : 5954 ≤ a ∨ a + n ≤ 5936)
     (d4 : 6464 + 198 * c ≤ a ∨ a + n ≤ 6464) (h : r.OpenMem c m.dmem) : r.OpenMem c m₁.dmem := by
   obtain ⟨h1, h2, h3, h4⟩ := h
