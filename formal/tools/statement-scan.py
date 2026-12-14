@@ -45,6 +45,7 @@ _spec = importlib.util.spec_from_file_location(
 _escape_scan = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_escape_scan)
 strip_comments = _escape_scan.strip_comments
+read_lean = _escape_scan.read_lean
 
 # The projects whose statement closure, root witnesses and pinned assembly hashes CODEOWNERS must cover
 # (`--codeowners`): the machine-code proofs of the signature verifiers.
@@ -200,18 +201,19 @@ def parse_header(code: str) -> tuple[list[tuple[int, str, bool]], int]:
             return imports, n
 
 
-def header_imports_and_body(path: str) -> tuple[list[tuple[int, str, bool]], str, int]:
-    with open(path, encoding="utf-8", errors="replace") as f:
-        text = f.read()
+def header_imports_and_body(path: str) -> tuple[list[tuple[int, str, bool]], str, int, list[str]]:
+    """The header's imports, the body after it and its first line, and the hits of `escape-scan.py`'s `read_lean`: the
+    lines with a character that Lean and the scans read differently, and a byte that is not valid UTF-8."""
+    text, unsafe = read_lean(path)
     stripped = strip_comments(text)
     imports, body_pos = parse_header(stripped)
     body_line = stripped.count("\n", 0, body_pos) + 1
-    return imports, stripped[body_pos:], body_line
+    return imports, stripped[body_pos:], body_line, unsafe
 
 
-def header_imports(path: str) -> list[tuple[int, str, bool]]:
-    imports, _, _ = header_imports_and_body(path)
-    return imports
+def header_imports(path: str) -> tuple[list[tuple[int, str, bool]], list[str]]:
+    imports, _, _, unsafe = header_imports_and_body(path)
+    return imports, unsafe
 
 
 def lean_files(top: str):
@@ -365,7 +367,8 @@ def scan_with_closure(formal: str) -> tuple[list[str], list[str]]:
 
     def get_imports(path: str) -> list[tuple[int, str, bool]]:
         if path not in imports_cache:
-            imports_cache[path] = header_imports(path)
+            imports_cache[path], unsafe = header_imports(path)
+            hits.extend(unsafe)
         return imports_cache[path]
 
     for p in projects(formal):
@@ -393,7 +396,7 @@ def scan_with_closure(formal: str) -> tuple[list[str], list[str]]:
 
         for root, path in stmt_files:
             guarded_paths.add(os.path.abspath(path))
-            imports, body, body_line = header_imports_and_body(path)
+            imports, body, body_line, _ = header_imports_and_body(path)
             body_pat = FORBIDDEN_STMT_BODY_BASE if p == "Statement" else FORBIDDEN_STMT_BODY_PROJ
             for off, line_text in enumerate(body.split("\n")):
                 m = body_pat.search(line_text)

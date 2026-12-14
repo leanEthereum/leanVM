@@ -89,10 +89,9 @@ def attribute_hits(text: str) -> list[int]:
 
 
 def scan(path: str) -> list[str]:
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
+    text, hits = escape_scan.read_lean(path)
     original = text.split("\n")
-    hits, seen = [], set()
+    seen = set()
 
     def hit(k: int, why: str = "") -> None:
         if k not in seen:
