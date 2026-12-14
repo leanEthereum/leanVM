@@ -23,7 +23,7 @@ meta import LeanVM.Guest.B1.Sig.XNameToExpr
 /-!
 # `verify_lean_xmss`, linked in pieces
 
-`verify_lean_xmss(signer, tabs)` (`tabs` unused) is inline in `main_loop2`: its statements `xSeg`, from the claim's
+`verify_lean_xmss(signer)` is inline in `main_loop2`: its statements `xSeg`, from the claim's
 cells' hint to the last window's dispatch, read the values defined before them that `xPre` lists. The link
 check (`LeanVM.Guest.Ref.Link`) of `xSeg` against `xmssRef` is too large for one kernel evaluation,
 so it is checked in pieces (`Map.segOk`): the statements cut before the digest, before each digit
@@ -49,7 +49,7 @@ def xSegOfM (a b : Nat) : Lean.MetaM (List Stmt) := do
   return (f.body.drop a).take (b - a)
 
 /-- The statements' cuts (`xCuts`). -/
-def xCutsM : List Nat := [158, 63] ++ List.replicate 16 1 ++ [2, 1, 1, 5, 126, 6, 4, 4]
+def xCutsM : List Nat := [125, 68] ++ List.replicate 16 1 ++ [2, 1, 1, 5, 122, 7, 4, 4]
 
 /-- The values the segment's names start from (`xPre`): the pointer, the index's hints and the
 windows' `q` cells. -/
@@ -76,7 +76,7 @@ def elabXmssMap : TermElab := fun stx _ => do
 syntax (name := xmssRefPiecesStx) "xmss_ref_pieces%" : term
 
 /-- The commands' cuts (`xRefCuts`). -/
-def xRefCutsM : List Nat := [17, 21] ++ List.replicate 16 1 ++ [1, 1, 1, 4, 13, 2, 2, 2]
+def xRefCutsM : List Nat := [15, 20] ++ List.replicate 16 1 ++ [1, 1, 1, 4, 13, 2, 2, 2]
 
 open Lean Elab Term in
 def elabXmssRefPieces : TermElab := fun _ _ => do
@@ -122,18 +122,18 @@ noncomputable def xSeg : List Stmt := ((Fn.«main_loop2».core).body.drop xPP).t
 abbrev xSigner : V := .n (val% «main_loop2» "s3#3")
 
 /-- The map, computed at elaboration. -/
-noncomputable def xMap : Map XName := xmss_map% 10 400
+noncomputable def xMap : Map XName := xmss_map% 10 368
 
 /-- The statements' pieces: the claim's prologue, the digest with the groups' range checks, each
 digit group's dispatch (the seventeenth with the constant before it, the last with the pins of the
 digest and the digit sum), the one-time key's blocks, each window. -/
-def xCuts : List ℕ := [158, 63] ++ List.replicate 16 1 ++ [2, 1, 1, 5, 126, 6, 4, 4]
+def xCuts : List ℕ := [125, 68] ++ List.replicate 16 1 ++ [2, 1, 1, 5, 122, 7, 4, 4]
 
 /-- The commands' pieces, likewise. -/
-def xRefCuts : List ℕ := [17, 21] ++ List.replicate 16 1 ++ [1, 1, 1, 4, 13, 2, 2, 2]
+def xRefCuts : List ℕ := [15, 20] ++ List.replicate 16 1 ++ [1, 1, 1, 4, 13, 2, 2, 2]
 
 /-- The values known before each piece and after the last, computed at elaboration. -/
-def xKs : List ℕ := xmss_ks% 10 400
+def xKs : List ℕ := xmss_ks% 10 368
 
 /-- The values the check starts from: the pointer, and the hints a definition reads before any
 command names them, the index's (the T cells and the digest's cell `7`) and the windows' `q` cells

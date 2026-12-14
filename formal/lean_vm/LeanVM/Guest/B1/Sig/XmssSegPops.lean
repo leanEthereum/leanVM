@@ -51,7 +51,7 @@ def xRun (base n : ℕ) : Dest := .stack ((List.range n).map fun i => .n (base +
 def xPreItems : List (String × Dest) :=
   [("lx_claim", xRun xvC (guest_const% CLAIM_HINT)), ("lx_rand", xRun xvRnd 2),
     ("lx_stream_edge", xRun xvEdge 2), ("lx_index", xRun xvHis 4), ("lx_windows", xRun xvWin 4),
-    ("lx_digits", xRun xvGrp 20), ("wots_chain", xRun xvStart 160), ("lx_stream", xRun xvGrid 97)]
+    ("lx_digits", xRun xvGrp 20), ("wots_chain", xRun xvStart 160), ("lx_stream", xRun (xvGrid + 1) 97)]
 
 /-- The hints between the groups' and the windows' dispatches. -/
 def xPostItems : List (String × Dest) := [("lx_sibs", xRun xvSib 64), ("lx_q", xRun xvQ 48)]
@@ -70,7 +70,7 @@ def xPreExp : List (String × List (Tm XName)) :=
     ("lx_windows", (List.range 4).map fun w => .v (.win w)),
     ("lx_digits", (List.range 20).map fun g => .v (.grp g)),
     ("wots_chain", (List.range 160).map fun k => .v (.start k)),
-    ("lx_stream", (List.range 97).map fun k => .v (.st k))]
+    ("lx_stream", (List.range 97).map fun k => .v (.st (k + 1)))]
 
 /-- The names the runs between the dispatches hold. -/
 def xPostExp : List (String × List (Tm XName)) :=

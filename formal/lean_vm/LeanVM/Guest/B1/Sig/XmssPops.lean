@@ -150,7 +150,7 @@ theorem xh_startsHint :
   rfl
 
 theorem xh_gridHint :
-    (List.range 97).map (fun k => xHonest rd p pk e m sig (.st k)) = (keyStream (xdEnds pk e m sig)).1 :=
+    (List.range 97).map (fun k => xHonest rd p pk e m sig (.st (k + 1))) = (keyStream (xdEnds pk e m sig)).1 :=
   xp_map_getD_range _ 0 (by rw [keyStream_cells (length_xdEnds pk e m sig)]; simp)
 
 /-- **The siblings** are the path's, level by level. -/
