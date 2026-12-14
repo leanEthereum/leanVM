@@ -259,19 +259,19 @@ theorem frame_step (hm : MemOk rd) {G nb : ℕ} (hB : 16 * (claimCells * G) = ra
     (hr : RecOk rd (monoRecAt chain q) region entries O)
     (ht : RecState rd (monoRecAt chain q) (absorbChunks n zeroState pre)) :
     ∃ (os : List ℕ) (cells : List E) (O' : ℕ), os.length = G ∧ MonoWalk O os O' ∧
-      MonoAt rd region entries mark os cells ∧ CellsCanonical cells G ∧ (∀ x ∈ cells, x.limb 2 = 0) ∧
+      MonoAt rd region entries mark os cells ∧ (∀ x ∈ cells, x.limb 2 = 0) ∧
       RecOk rd (monoRecAt chain (q + 1)) region entries O' ∧
       RecState rd (monoRecAt chain (q + 1)) (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells)) ∧
       (pre ++ cellsBytes cells).length = rate * (n + nb) := by
   subst hcG hcE
-  obtain ⟨cov0, ent0, init, h1, h2, gaps, cells, -, hl, hcl, hcn, hcv, hev, hinit, out, hch, ht'⟩ := hf
+  obtain ⟨cov0, ent0, init, h1, h2, gaps, cells, -, hl, hcl, hcv, hev, hinit, out, hch, ht'⟩ := hf
   change LoadHolds rd (monoRecAt chain q) _ _ at h1 h2 hcv hev
   change RecAt rd (monoRecAt chain q) _ at hinit
   change RecAt rd (monoRecAt chain q * gen ^ monoRec) _ at ht'
   rw [monoRecAt_succ]
   obtain ⟨os, O', hlen, hw, hat, hr', ht'', hpl⟩ := frame_core hm hB hnb hpre
     (ht.initR hinit) (loadHolds_unique h1 hr.1) (loadHolds_unique h2 hr.2) hl hcl hcv hev hch ht'
-  exact ⟨os, cells, O', hlen, hw, hat, hcn, ChainR.cells_tops (ht.initR hinit) (by rw [hl]; exact hB) hch,
+  exact ⟨os, cells, O', hlen, hw, hat, ChainR.cells_tops (ht.initR hinit) (by rw [hl]; exact hB) hch,
     hr', ht'', hpl⟩
 
 /-- **A frame loop's frames** `k ≤ j < M` from record `k`: after `d` of them, the walk to `O`, the
@@ -284,7 +284,7 @@ theorem monoFrames (hm : MemOk rd) {G nb : ℕ} (hB : 16 * (claimCells * G) = ra
     (hr0 : RecOk rd (monoRecAt chain k) region entries O0)
     (ht0 : RecState rd (monoRecAt chain k) (absorbChunks n0 zeroState pre)) :
     ∀ d, k + d ≤ M → ∃ (os : List ℕ) (cells : List E) (O : ℕ), os.length = G * d ∧
-      MonoWalk O0 os O ∧ MonoAt rd region entries mark os cells ∧ CellsCanonical cells (G * d) ∧
+      MonoWalk O0 os O ∧ MonoAt rd region entries mark os cells ∧
       (∀ x ∈ cells, x.limb 2 = 0) ∧ RecOk rd (monoRecAt chain (k + d)) region entries O ∧
       RecState rd (monoRecAt chain (k + d)) (absorbChunks (n0 + nb * d) zeroState (pre ++ cellsBytes cells)) ∧
       (pre ++ cellsBytes cells).length = rate * (n0 + nb * d) ∧
@@ -293,20 +293,19 @@ theorem monoFrames (hm : MemOk rd) {G nb : ℕ} (hB : 16 * (claimCells * G) = ra
   induction d with
   | zero =>
     intro _
-    refine ⟨[], [], O0, rfl, monoWalk_nil O0, monoAt_nil rd _ _ _, fun j hj => absurd hj (by simp), by simp, hr0,
+    refine ⟨[], [], O0, rfl, monoWalk_nil O0, monoAt_nil rd _ _ _, by simp, hr0,
       by simpa using ht0,
       by simpa using hpre0, fun d' hd' => ⟨O0, le_rfl, ?_⟩⟩
     obtain rfl : d' = 0 := by omega
     exact hr0
   | succ d ih =>
     intro hd
-    obtain ⟨os, cells, O, hlen, hw, hat, hcn, htp, hr, ht, hpl, hall⟩ := ih (by omega)
-    obtain ⟨os2, c2, O', hlen2, hw2, hat2, hcn2, htp2, hr2, ht2, hpl2⟩ :=
+    obtain ⟨os, cells, O, hlen, hw, hat, htp, hr, ht, hpl, hall⟩ := ih (by omega)
+    obtain ⟨os2, c2, O', hlen2, hw2, hat2, htp2, hr2, ht2, hpl2⟩ :=
       frame_step hm hB hnb hcG hcE hpl (hstep (k + d) (by omega) (by omega)) hr ht
     have hn : n0 + nb * (d + 1) = n0 + nb * d + nb := by ring
     refine ⟨os ++ os2, cells ++ c2, O', by rw [List.length_append, hlen, hlen2]; ring,
       monoWalk_append hw hw2, monoAt_append hat hat2,
-      by rw [Nat.mul_succ]; exact cellsCanonical_append (by rw [hat.1, hlen]) hcn hcn2,
       List.forall_mem_append.mpr ⟨htp, htp2⟩, hr2, ?_, ?_,
       fun d' hd' => ?_⟩
     · rw [cellsBytes_append, ← List.append_assoc, hn]; exact ht2
@@ -327,7 +326,7 @@ theorem monoLast_walk (hm : MemOk rd) {k : ℕ} (hk : k < 64)
     (h : MonoLastM k rd [rec, reg, mark, limit] [d0, d1]) (hr : RecOk rd rec region entries O)
     (hpre : pre.length = rate * n) (ht : RecState rd rec (absorbChunks n zeroState pre)) :
     ∃ (os : List ℕ) (cells : List E) (O' : ℕ), os.length = k ∧ MonoWalk O os O' ∧
-      MonoAt rd region entries mark os cells ∧ CellsCanonical cells k ∧ (∀ x ∈ cells, x.limb 2 = 0) ∧
+      MonoAt rd region entries mark os cells ∧ (∀ x ∈ cells, x.limb 2 = 0) ∧
       [d0, d1] = digestCells (keccak256 (pre ++ cellsBytes cells)) ∧
       ∃ q, region * gen ^ O' = q * reg ∧ RangeChecked rd q limit := by
   obtain ⟨init, hst, cov0, ent0, hc, he, h⟩ := h
@@ -336,16 +335,16 @@ theorem monoLast_walk (hm : MemOk rd) {k : ℕ} (hk : k < 64)
   split at h
   · rename_i hk0
     obtain ⟨hch, q, hq, hrc⟩ := h
-    refine ⟨[], [], O, by simp [hk0], monoWalk_nil O, monoAt_nil rd _ _ _, fun j hj => absurd hj (by omega), by simp, ?_, q,
+    refine ⟨[], [], O, by simp [hk0], monoWalk_nil O, monoAt_nil rd _ _ _, by simp, ?_, q,
       by rw [← hc0]; exact hq, hrc⟩
     have := ChainR.digest hpre h0 (cells := []) (len := 0) le_rfl
       (getD_cellsBytes_of_le (by simp)) hch rfl
     rw [this, List.take_of_length_le (by simp [digestCells])]
     simp
   · rename_i hk0
-    obtain ⟨gaps, cells, -, hl, hcl, hcn, hch, q, hq, hrc⟩ := h
+    obtain ⟨gaps, cells, -, hl, hcl, hch, q, hq, hrc⟩ := h
     obtain ⟨os, P, hlen, hw, hcv, -, hat, -⟩ := monoClaims_at hm hl hcl hc0 (loadHolds_unique (he hk0) hr.2)
-    refine ⟨os, cells, P + k, hlen, hw, hat, hcn, ChainR.pad_tops h0 (by rw [hl]) hch, ?_, q, ?_, hrc⟩
+    refine ⟨os, cells, P + k, hlen, hw, hat, ChainR.pad_tops h0 (by rw [hl]) hch, ?_, q, ?_, hrc⟩
     · have := ChainR.digest hpre h0 (cells := cells)
         (len := 16 * (claimCells * k)) (le_of_eq (by rw [hl]))
         (getD_cellsBytes_of_le (le_of_eq (by rw [hl]))) hch rfl
@@ -414,7 +413,7 @@ theorem monoBody_walk (hm : MemOk rd) {C : CallRel}
     (h : MonoBodyAt C rd chain [e, reg, base, lim, b, g, r] [d0, d1]) :
     ∃ a bb c, a < 2 ^ 32 ∧ b = gen ^ a ∧ bb < 2 ^ 32 ∧ g = gen ^ bb ∧ c < claimGroup ∧ r = gen ^ c ∧
       ∃ (os : List ℕ) (cells : List E) (O : ℕ), os.length = claimBig * a + claimGroup * bb + c ∧
-        MonoWalk 0 os O ∧ MonoAt rd reg e base os cells ∧ CellsCanonical cells (claimBig * a + claimGroup * bb + c) ∧
+        MonoWalk 0 os O ∧ MonoAt rd reg e base os cells ∧
         (∀ x ∈ cells, x.limb 2 = 0) ∧ [d0, d1] = digestCells (keccak256 (cellsBytes cells)) ∧
         (∀ q, 1 ≤ q → q ≤ a + bb → ∃ O' ≤ O, RecOk rd (monoRecAt chain q) reg e O') ∧
         ∃ q, reg * gen ^ O = q * reg ∧ RangeChecked rd q lim := by
@@ -435,26 +434,24 @@ theorem monoBody_walk (hm : MemOk rd) {C : CallRel}
   have hstep1 := loop_steps (k := 0) ha (by omega) fun hne =>
     (child_claim_list_mono_loop0_iff rd 0 (gen ^ a) chain base).mp (by
       rw [pow_zero] at hne ⊢; exact hC _ _ _ (hl0 hne))
-  obtain ⟨os2, c2, O2, hlen2, hw2, hat2, hcn2, htp2, hr2, ht2, hp2, hall2⟩ :=
+  obtain ⟨os2, c2, O2, hlen2, hw2, hat2, htp2, hr2, ht2, hp2, hall2⟩ :=
     monoFrames hm bigB (by decide) cBig_eq eBig_eq (pre := []) rfl hstep1 hr0 ht0 a (by omega)
   rw [Nat.zero_add] at hr2 ht2
   have hstep2 := loop_steps (k := 0) hbb (by omega) fun hne =>
     (child_claim_list_mono_loop1_iff rd 0 (gen ^ bb) (monoRecAt chain a) base).mp (by
       rw [pow_zero] at hne ⊢; exact hC _ _ _ (hl1 hne))
   rw [← monoRecAt_zero (monoRecAt chain a)] at hr2 ht2
-  obtain ⟨os3, c3, O3, hlen3, hw3, hat3, hcn3, htp3, hr3, ht3, hp3, hall3⟩ :=
+  obtain ⟨os3, c3, O3, hlen3, hw3, hat3, htp3, hr3, ht3, hp3, hall3⟩ :=
     monoFrames hm groupB (by decide) cGroup_eq eGroup_eq hp2 hstep2 hr2 ht2 bb (by omega)
   rw [Nat.zero_add] at hr3 ht3
   have hlast' : chain * (gen ^ a) ^ monoRec * (gen ^ bb) ^ monoRec =
       monoRecAt (monoRecAt chain a) bb := rfl
   rw [hlast'] at hcall
   have hml := (ml_iff rd c hc _ _).mp (hC _ _ _ hcall)
-  obtain ⟨os4, c4, O4, hlen4, hw4, hat4, hcn4, htp4, hd4, hq4⟩ :=
+  obtain ⟨os4, c4, O4, hlen4, hw4, hat4, htp4, hd4, hq4⟩ :=
     monoLast_walk hm (lt_trans hc (by decide)) hml hr3 hp3 ht3
   refine ⟨a, bb, c, ha, rfl, hbb, rfl, hc, by rw [hr', gen_pow_eq_ofK], os2 ++ os3 ++ os4, c2 ++ c3 ++ c4, O4,
     ?_, monoWalk_append (monoWalk_append hw2 hw3) hw4, monoAt_append (monoAt_append hat2 hat3) hat4,
-    cellsCanonical_append (by rw [List.length_append, hat2.1, hat3.1, hlen2, hlen3, Nat.mul_add])
-      (cellsCanonical_append (by rw [hat2.1, hlen2]) hcn2 hcn3) hcn4,
     List.forall_mem_append.mpr ⟨List.forall_mem_append.mpr ⟨htp2, htp3⟩, htp4⟩, ?_,
     fun q h1 h2 => ?_, hq4⟩
   · rw [List.length_append, List.length_append, hlen2, hlen3, hlen4]
