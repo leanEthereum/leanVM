@@ -24,8 +24,8 @@ public import Elf.Arm.Restrict
 
 `NativeRustcArm.Xmss.code` (`xmss_verify` with `memcpy`, `memset`, `keccak_f`, `Hasher::update`,
 `Hasher::finalize`, `keccak256::hash`) as the host's program: from `xmss_verify`'s entry on raw byte
-buffers `pk` (36 bytes at X0), `msg` (36 bytes at X1) and `sig` (1894 bytes at X2), with its ABI stack and
-round constants in place and a return address in X30 other than the entry, the machine returns
+buffers `pk` (36 bytes at X0), `msg` (36 bytes at X1) and `sig` (1894 bytes at X2), with its ABI stack,
+the round constants and the first 24 bytes of the framed context in place, the machine returns
 `LeanXmss.verifyWithKeccak` of the bytes in X0 and preserves its callee-saved registers, SP and
 every byte outside its stack (`verify_correct`). `verify_confined` removes every data-memory byte
 outside the stated regions.
