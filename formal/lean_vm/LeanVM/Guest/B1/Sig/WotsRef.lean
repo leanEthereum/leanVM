@@ -73,9 +73,14 @@ def thIns (c0 t a : Tm X) (tail x0 x1 : List (Tm X)) : List (Tm X) :=
 /-- The placed write at byte `p`, even: the flags' `c = p / 2`. -/
 def placeAt (p : ℕ) : Fin 8 := ⟨p / 2 % 8, Nat.mod_lt _ (by decide)⟩
 
-/-- A chain step's address word, added to the key pair's cell: chain `i`, step `j` (`i 2^40 +
-j 2^72`, `W2_AT`, `W3_AT`). -/
-def chainAddr (i j : ℕ) : ℕ := i * 2 ^ 40 + j * 2 ^ 72
+/-- `adrs_words(w2, w3)`: the address words `w2` and `w3` where cell 2 holds them, one constant: `w2`'s
+last byte at bit `40`, `BE32(w3)` at bits `48` to `80`. -/
+def adrsW (w2 w3 : ℕ) : ℕ :=
+  w2 * 2 ^ 40 + (w3 / 2 ^ 24 % 256 * 2 ^ 48 + w3 / 2 ^ 16 % 256 * 2 ^ 56 + w3 / 2 ^ 8 % 256 * 2 ^ 64 +
+    w3 % 256 * 2 ^ 72)
+
+/-- `be_word(v)`'s number: `BE32(v)` at bits `48` to `80`. -/
+def beW3 (v : ℕ) : ℕ := adrsW 0 v
 
 /-- **`th_value(c0, t, a, src, out, ...)`**: the hash of the value in the slot `x`, written at byte
 `p` of the cells `outs`. -/
@@ -97,17 +102,26 @@ def chainEndCells (vals grid : ℕ → Tm X) (i : ℕ) : List (Tm X) :=
 /-- The byte a chain's end is written at: `0` in `vals`, else `(42 + 20 i) mod 16`. -/
 def chainEndAt (i : ℕ) : ℕ := if i / 2 = 0 then 0 else (42 + 20 * i) % 16
 
+/-- `step_words`' cell `j` (`ja[j]`): the key pair's last bytes `kp` plus the step's word `w3 = j`
+(`kp` alone at `0`). -/
+def stepWord (kp : Tm X) (j : ℕ) : Tm X := if j = 0 then kp else .add kp (cn (adrsW 0 j))
+
+/-- A chain step's address cell: `ja[j]`, plus the chain's word `w2 = i` but for chain `0`. -/
+def chainStepAddr (kp : Tm X) (i j : ℕ) : Tm X :=
+  if i = 0 then stepWord kp j else .add (stepWord kp j) (cn (adrsW i 0))
+
 /-- **Chain `i` from digit `d` to its end** (`wots_chain`, `steps` steps): the copy of the start
 into `vals` at a top digit of the first two chains, else the rows of steps `d` to `steps - 1`, step
 `j` reading the slot `slot (2 (j - d))`, `slot (2 (j - d) + 1)` under the address cell
-`kp + chainAddr i j` (`kp` alone at `0`, which the compiler folds) and writing the next one, the last writing the end (`chainEndCells`). -/
+`chainStepAddr kp i j` (`ja[j]` plus `w2 = i`) and writing the next one, the last writing the end
+(`chainEndCells`). -/
 def wotsChain (c0 tc kp : Tm X) (slot vals grid : ℕ → Tm X) (i d steps : ℕ) : List (Cmd X) :=
   if d = steps then
     (if i / 2 = 0 then [.eq (vals (2 * i)) (slot 0), .eq (vals (2 * i + 1)) (slot 1)] else [])
   else
     (List.range' d (steps - d)).map fun j =>
       let u := 2 * (j - d)
-      let a : Tm X := if chainAddr i j = 0 then kp else .add kp (cn (chainAddr i j))
+      let a : Tm X := chainStepAddr kp i j
       if j + 1 = steps then
         thValue c0 tc a [slot u, slot (u + 1)] (chainEndCells vals grid i) (chainEndAt i)
       else thValue c0 tc a [slot u, slot (u + 1)] [slot (u + 2), slot (u + 3)] 0
@@ -115,11 +129,12 @@ def wotsChain (c0 tc kp : Tm X) (slot vals grid : ℕ → Tm X) (i d steps : ℕ
 /-- `y`, the tower's generator (`Y_TOWER`), as a term. -/
 abbrev yT : Tm X := .const (word 0 1)
 
-/-- **`range_row(u32a, u32b, u16, u48)`**: one `KECCAK` row whose reads bound four values in `K`,
-its output `outs` unused. -/
-def rangeRow (ua ub u16 u48 : Tm X) (outs : List (Tm X)) : Cmd X :=
-  .keccak ([kn 0, kn 0, .mul yT u16, kn 0, kn 0, .mul (kn (2 ^ 16)) u48, kn 0, kn 0, kn 0] ++ zeroRun ++
-    [kn 0, ua, kn 0, ub]) outs (thFlags 0)
+/-- **`range_row(a, ka, b, kb, c2)`**: one `KECCAK` row whose reads bound values, its output `outs`
+unused: the slots `(a0, a1)` and `(b0, b1)` read in place, whose second cells `a1`, `b1` are then
+in `K` below `2^32`, and message cell `2` is `c2`, whose high limb is then below `2^16`. -/
+def rangeRow (a0 a1 b0 b1 c2 : Tm X) (outs : List (Tm X)) : Cmd X :=
+  .keccak ([kn 0, kn 0, c2, kn 0, kn 0, kn 0, kn 0, kn 0, kn 0] ++ zeroRun ++ [a0, a1, b0, b1]) outs
+    (thFlags 0)
 
 end
 end LeanVM.Guest.B1.Sig

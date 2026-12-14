@@ -41,7 +41,7 @@ instance : Coded XName where
     | .dig j => 34 + j
     | .grp g => 36 + g
     | .start k => 56 + k
-    | .st k => 216 + k
+    | .st k => 215 + k
     | .rc g j => 313 + 3 * g + j
     | .cv i v u => 373 + i / 4 * 8194 + (32 * v + if v = 0 then 0 else 2) + 8 * (i % 4) + u
     | .vals k => 373 + 8 * (k / 2) + 6 + k % 2
@@ -53,7 +53,6 @@ instance : Coded XName where
     | .q k => 164700 + k
     | .rcw w j => 165000 + 100 * w + j
     | .tmp k => 170000 + k
-    | .bb => 170100
 
 variable {X : Type} [Coded X]
 

@@ -50,10 +50,6 @@ def xTargetW : E := ofK (addressOfIndex (guest_const% LX_TARGET_SUM))
 /-- The range checks' bound `g^255`, as a word. -/
 def xBound : E := ofK (addressOfIndex 255)
 
-/-- `be_word(v)`: `BE32(v)` at bits `48` to `80`. -/
-def beW3 (v : ℕ) : ℕ :=
-  v / 2 ^ 24 % 256 * 2 ^ 48 + v / 2 ^ 16 % 256 * 2 ^ 56 + v / 2 ^ 8 % 256 * 2 ^ 64 + v % 256 * 2 ^ 72
-
 /-! ## The terms -/
 
 /-- `h[i]`, `rnd[j]`, `edge[j]`, `his[w]`. -/
@@ -103,9 +99,10 @@ def xDg5 : Tm XName := .add (xh 8) (.mul yT (xh 9))
 def xDg6 : Tm XName := .add (xh 10) (.mul yT (xh 11))
 def xDg7 : Tm XName := .add (xh 12) (.mul yT xTail)
 
-/-- The grid's cell `k`: hinted but the last, `edge[0] + y (edge[1] + x^16)`. -/
+/-- The grid's cell `k`: the zero cell `0`, the hinted ones, the last `edge[0] + y (edge[1] + x^16)`. -/
 def xGrid (k : ℕ) : Tm XName :=
-  if k = guest_const% LX_LAST - gridStart then
+  if k = 0 then kn 0
+  else if k = guest_const% LX_LAST - gridStart then
     .add (xEdge 0) (.mul yT (.add (xEdge 1) (xPow 16)))
   else .v (.st k)
 
@@ -114,23 +111,18 @@ abbrev xVals (k : ℕ) : Tm XName := .v (.vals k)
 
 /-! ## The prologue -/
 
-/-- The hinted words in `K`. -/
+/-- The hinted words in `K`: `h[6..13]` and `edge`; `h[0..6]` and `rnd[1]` are read as slots' second
+cells (`range_row`). -/
 def xInK : List (Cmd XName) :=
-  unroll 0 6 (fun k => [.inK (xh (2 * k)) (xh (2 * k + 1))]) ++
-    [.inK (xh 12) (xRnd 1), .inK (xEdge 0) (xEdge 1)]
+  unroll 3 6 (fun k => [.inK (xh (2 * k)) (xh (2 * k + 1))]) ++
+    [.inK (xh 12) (xEdge 0), .inK (xEdge 1) (xEdge 1)]
 
-/-- `range_row(u32a, u32b, u16, 0)`: the cell the compiler folds a zero argument's product into is
-a constant `0` (`rangeRow` multiplies, and a product of constants is not the folded constant). -/
-def xRangeRow (ua ub : Tm XName) (u16 : Option (Tm XName)) (outs : List (Tm XName)) : Cmd XName :=
-  .keccak ([kn 0, kn 0, (u16.map (.mul yT)).getD (kn 0), kn 0, kn 0, kn 0, kn 0, kn 0, kn 0] ++ zeroRun ++
-    [kn 0, ua, kn 0, ub]) outs (thFlags 0)
-
-/-- The four `range_row`s. -/
+/-- The four `range_row`s, their slots read in place. -/
 def xRanges : List (Cmd XName) :=
-  [xRangeRow (xh 0) (xh 1) (some (xEdge 1)) [.v (.spare 0), .v (.spare 1)],
-    xRangeRow (xh 2) (xh 3) none [.v (.spare 2), .v (.spare 3)],
-    xRangeRow (xh 4) (xh 5) none [.v (.spare 4), .v (.spare 5)],
-    xRangeRow (xRnd 1) (kn 0) none [.v (.spare 6), .v (.spare 7)]]
+  [rangeRow (xh 0) (xh 1) (xh 1) (xh 2) (.mul yT (xEdge 1)) [.v (.spare 0), .v (.spare 1)],
+    rangeRow (xh 2) (xh 3) (xh 3) (xh 4) (kn 0) [.v (.spare 2), .v (.spare 3)],
+    rangeRow (xh 4) (xh 5) (kn 0) (xh 0) (kn 0) [.v (.spare 4), .v (.spare 5)],
+    rangeRow (xRnd 0) (xRnd 1) (xRnd 0) (xRnd 1) (kn 0) [.v (.spare 6), .v (.spare 7)]]
 
 /-- The claim's five cells written at `signer` (`claim_cells`). -/
 def xClaim : List (Cmd XName) :=
@@ -197,11 +189,11 @@ def xKey : List (Cmd XName) :=
 /-! ## The path -/
 
 /-- Node `z = 8 w + s`'s address cell in arm `b` of window `w`: the arm's constants (`z` and `b`'s
-bits from `s`, two, as the compiler does not add them), plus the `q` cells of the windows above. -/
+bits from `s`, one constant: `adrs_words`), plus the `q` cells of the windows above. -/
 def xNodeAddr (w b s : ℕ) : Tm XName :=
   (List.range' (w + 1) (4 - (w + 1))).foldl
     (fun a u => .add a (.v (.q (4 * u * (u - 1) + (8 * w + s) - 1))))
-    (.add (cn ((8 * w + s) * 2 ^ 40)) (cn (beW3 (b / 2 ^ s))))
+    (cn (adrsW (8 * w + s) (b / 2 ^ s)))
 
 /-- `th_node`: node `z = 8 w + s` over `cur[2 z - 2..2 z]` and its sibling, the left by bit `s - 1`
 of `b`; `place_0` into `cur[2 z..2 z + 2]`, the root (`z = 32`) `place_8` into the digest input's
@@ -244,7 +236,7 @@ any command names them (the index's `his`, the windows' `q`, the hint's 48 cells
 def xPreNames : List XName :=
   [.signer] ++ (List.range 4).map .his ++ (List.range 48).map .q
 
-/-- **`verify_lean_xmss(signer, tabs)`'s commands.** -/
+/-- **`verify_lean_xmss(signer)`'s commands.** -/
 def xmssRef : List (Cmd XName) :=
   xInK ++ xRanges ++ xClaim ++ [xDigCmd] ++ unroll 0 20 (fun g => [xGroupRange g]) ++ xGroups ++
     xKey ++ unroll 0 4 xWindow

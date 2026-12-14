@@ -26,7 +26,7 @@ cells (`xgEnc_low`, `xgEnc_high`), so the slot `D` the digest's cells hold has b
 of group `g` (`xGroups_bytes`). Then `D` is a codeword (`xGroups_digest`: twenty bytes of digit sum
 `160`) and every chain's end is the walk from its digit (`xGroups_chains`): in arm `v`, chain
 `i = 4 g + j` is `wotsChain` from the digit `byteDigit v j`, each step a one-value row
-(`thValue_sat`) over the prefix `P ‖ address 0 0 0 e i j` (`xChainPre_eval`, `thPre_address`).
+(`thValue_sat`) over the prefix `P ‖ address 0 0 0 e i j` (`xChainPre_eval`, `thPre_address`), its address cell `chainStepAddr`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -291,21 +291,12 @@ theorem xKp_word (he : e < 2 ^ 32) (hhis : ∀ k < 4, ρ (.his k) = word (e / 2 
   ring
 
 /-- **A chain step's row prefix** is `P ‖ address 0 0 0 e i j`, over the key pair's cell plus
-`chainAddr i j`. -/
+`adrsW i j`. -/
 theorem xChainPre_eval (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) (he : e < 2 ^ 32)
     (hhis : ∀ k < 4, ρ (.his k) = word (e / 2 ^ (8 * k)) 0) {i j : ℕ} (hi : i < 256) (hj : j < 256) :
-    thPre (xC0.eval ρ) (xTc.eval ρ)
-        ((if chainAddr i j = 0 then xKp else Tm.add xKp (cn (chainAddr i j))).eval ρ) =
+    thPre (xC0.eval ρ) (xTc.eval ρ) ((chainStepAddr xKp i j).eval ρ) =
       xChainPre h.pBytes e i j := by
-  have ha : (if chainAddr i j = 0 then xKp else Tm.add xKp (cn (chainAddr i j))).eval ρ =
-      wordN (kpNum e) + wordN (chainAddr i j) := by
-    by_cases hz : chainAddr i j = 0
-    · rw [ite_eq_left hz, hz, xKp_word he hhis]
-      have : wordN 0 = 0 := rfl
-      rw [this, add_zero]
-    · rw [ite_eq_right hz]
-      simp only [Tm.eval, xKp_word he hhis]
-  rw [ha]
+  rw [chainStepAddr_eval hi hj, xKp_word he hhis]
   exact thPre_address (xC0_bytes hw ho)
     (tcell_thPre (pBytes_drop h) (ho.p 4 (by decide)) (by norm_num) (xTc_word hw ho he hhis))
     (chainAddr_bytes hi hj rfl)
@@ -327,8 +318,7 @@ slot's value, step `j` over the prefix `pre j`. -/
 theorem wotsChain_walk {X : Type} {rd : Reader} {ρ : X → E} {c0 tc kp : Tm X}
     {slot vals grid : ℕ → Tm X} {i d : ℕ} (hd : d < 3) {pre : ℕ → List UInt8}
     (hpre : ∀ j, j < 3 →
-      thPre (c0.eval ρ) (tc.eval ρ)
-        ((if chainAddr i j = 0 then kp else Tm.add kp (cn (chainAddr i j))).eval ρ) = pre j)
+      thPre (c0.eval ρ) (tc.eval ρ) ((chainStepAddr kp i j).eval ρ) = pre j)
     (h : Cmd.SatList rd ρ (wotsChain c0 tc kp slot vals grid i d 3)) :
     placedBytes (placeAt (chainEndAt i)) ((chainEndCells vals grid i).map (Tm.eval ρ)) =
       kWalk pre d (3 - d) (slotValue ((slot 0).eval ρ) ((slot 1).eval ρ)) := by

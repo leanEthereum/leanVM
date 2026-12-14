@@ -128,8 +128,8 @@ theorem xKey_pre (ho : h.Ok) (hw : h.Words (fun i ↦ ρ (.h i)) r rn) (he : e <
 padding's `0x01` at byte `2` of its high limb. -/
 theorem xGrid_last {g0 g1 : ℕ} (hg1 : g1 < 2 ^ 16) (h0 : ρ (.edge 0) = word g0 0)
     (h1 : ρ (.edge 1) = word g1 0) :
-    (xGrid 97 : Tm XName).eval ρ = cellOf g0 (g1 + 2 ^ 16) := by
-  have hx : (xGrid 97 : Tm XName) = .add (xEdge 0) (.mul yT (.add (xEdge 1) (xPow 16))) := by
+    (xGrid 98 : Tm XName).eval ρ = cellOf g0 (g1 + 2 ^ 16) := by
+  have hx : (xGrid 98 : Tm XName) = .add (xEdge 0) (.mul yT (.add (xEdge 1) (xPow 16))) := by
     simp only [xGrid, gridStart]
     rfl
   rw [hx]
@@ -151,7 +151,7 @@ theorem gridValue_congr {st st' : ℕ → E} {i : ℕ}
 /-- **The grid's trailing bytes**: the last cell's bytes from byte `10` are `0x01` and zeros. -/
 theorem xGrid_tail {g0 g1 : ℕ} (hg0 : g0 < 2 ^ 64) (hg1 : g1 < 2 ^ 16) (h0 : ρ (.edge 0) = word g0 0)
     (h1 : ρ (.edge 1) = word g1 0) :
-    (cellBytes ((xGrid 97 : Tm XName).eval ρ)).drop 10 = 1 :: List.replicate 5 0 := by
+    (cellBytes ((xGrid 98 : Tm XName).eval ρ)).drop 10 = 1 :: List.replicate 5 0 := by
   have hl : leBytes (g1 + 2 ^ 16) 8 = leBytes g1 2 ++ leBytes 1 6 := by
     have := leBytes_add_mul g1 1 2 6 (by norm_num; omega)
     simpa using this
@@ -188,13 +188,13 @@ theorem xKey_sound {rd : Reader} {g0 g1 : ℕ} (ho : h.Ok) (hw : h.Words (fun i 
   have hk' : Cmd.SatList rd ρ (streamHash xC0 xTpk xKp xVals xGrid (fun j ↦ .v (.state j))
       [.v (.cur 0), .v (.cur 1)] 102 13) := hk
   set G := streamGrid ρ xGrid 102 with hGdef
-  have hlen : G.length = 98 := length_streamGrid (by norm_num)
-  have hGe : ∀ k < 98, G.getD k 0 = (xGrid k : Tm XName).eval ρ := fun k hk ↦ by
+  have hlen : G.length = 99 := length_streamGrid (by norm_num)
+  have hGe : ∀ k < 99, G.getD k 0 = (xGrid k : Tm XName).eval ρ := fun k hk ↦ by
     simp [hGdef, streamGrid, gridStart, List.getD_eq_getElem?_getD, hk]
   have hvbE : (List.range 78).flatMap (fun j ↦ gridValue (fun k ↦ G.getD k 0) (j + 2)) =
-      ((cellsBytes G).drop 2).take (20 * 78) := gridValues_bytes G (n := 80) (by omega)
+      ((cellsBytes G).drop 18).take (20 * 78) := gridValues_bytes G (n := 80) (by omega)
   have hvbG : (List.range 78).flatMap (fun j ↦ gridValue (fun k ↦ (xGrid k : Tm XName).eval ρ) (j + 2)) =
-      ((cellsBytes G).drop 2).take 1560 := by
+      ((cellsBytes G).drop 18).take 1560 := by
     rw [← hvbE]
     refine List.flatMap_congr fun j hj ↦ gridValue_congr fun k hk ↦ ?_
     have hj := List.mem_range.mp hj
@@ -203,28 +203,28 @@ theorem xKey_sound {rd : Reader} {g0 g1 : ℕ} (ho : h.Ok) (hw : h.Words (fun i 
     rw [hcnt] at hk
     simp only [gridStart] at hk
     rw [hGe k (by omega)]
-  have hGs : G = ((List.range 97).map fun k ↦ (xGrid k : Tm XName).eval ρ) ++
-      [(xGrid 97 : Tm XName).eval ρ] := by
+  have hGs : G = ((List.range 98).map fun k ↦ (xGrid k : Tm XName).eval ρ) ++
+      [(xGrid 98 : Tm XName).eval ρ] := by
     simp only [hGdef, streamGrid]
-    rw [show 102 + 1 - gridStart = 97 + 1 by rfl, List.range_succ, List.map_append]
+    rw [show 102 + 1 - gridStart = 98 + 1 by rfl, List.range_succ, List.map_append]
     rfl
-  have hGb : (cellsBytes G).drop 1562 = 1 :: List.replicate 5 0 := by
+  have hGb : (cellsBytes G).drop 1578 = 1 :: List.replicate 5 0 := by
     rw [hGs, cellsBytes_append, cellsBytes_cons, cellsBytes_nil, List.append_nil,
       List.drop_append, List.drop_eq_nil_of_le (by simp [length_cellsBytes]), List.nil_append,
       length_cellsBytes]
     simp only [List.length_map, List.length_range]
-    rw [show 1562 - 16 * 97 = 10 by norm_num]
+    rw [show 1578 - 16 * 98 = 10 by norm_num]
     exact xGrid_tail hg0 hg1 h0 h1
-  have hG : (cellsBytes G).drop 2 = (List.range 78).flatMap
+  have hG : (cellsBytes G).drop 18 = (List.range 78).flatMap
       (fun j ↦ gridValue (fun k ↦ (xGrid k : Tm XName).eval ρ) (j + 2)) ++ 1 :: List.replicate 5 0 := by
     rw [hvbG]
-    conv_lhs => rw [← List.take_append_drop 1560 ((cellsBytes G).drop 2)]
-    rw [List.drop_drop, show 1560 + 2 = 1562 from rfl, hGb]
+    conv_lhs => rw [← List.take_append_drop 1560 ((cellsBytes G).drop 18)]
+    rw [List.drop_drop, show 1560 + 18 = 1578 from rfl, hGb]
   have hvb : ((List.range 78).flatMap
       (fun j ↦ gridValue (fun k ↦ (xGrid k : Tm XName).eval ρ) (j + 2))).length + 40 = 20 * 80 := by
     rw [hvbG]
     simp [length_cellsBytes, hlen]
-  have hv := streamHash_value (by norm_num) (by norm_num) (by norm_num) hG hvb (by norm_num) (by norm_num) hk'
+  have hv := streamHash_value (by norm_num) (by norm_num) (by norm_num) hG hvb (by norm_num) (by norm_num) rfl hk'
   rw [show thPre ((xC0 : Tm XName).eval ρ) ((xTpk : Tm XName).eval ρ) ((xKp : Tm XName).eval ρ) =
       h.pBytes ++ address 0 0 1 e from xKey_pre ho hw he hhis] at hv
   have hf : (List.ofFn fun i : Fin 80 ↦ ends i).flatten = ends 0 ++ ends 1 ++ (List.range 78).flatMap

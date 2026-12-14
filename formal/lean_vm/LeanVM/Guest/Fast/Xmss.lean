@@ -14,7 +14,7 @@ iteration's valuation `σ`, each name of the check's reference (`XName`) at the 
 that owns it in the link's map (`xMap`). The owners are a table (`XmssTabs.words`), entry `j`
 holding the owner of the name `xWordName j`: the hint `h 0..12` (entries `0` to `12`), the
 randomizer's `rnd 0`, `rnd 1` (`13`, `14`), `his 0` (`15`), the digest `dig 0`, `dig 1` (`16`,
-`17`), the grid's edges `edge 0`, `edge 1` (`18`, `19`) and hinted cells `st 0..96` (`20` to `116`),
+`17`), the grid's edges `edge 0`, `edge 1` (`18`, `19`) and hinted cells `st 1..97` (`20` to `116`),
 the chains' hinted starts `start 0..159` (`117` to `276`, chain `i`'s at `2 i` and `2 i + 1`) and
 the siblings' cells `sib 0..63` (`277` to `340`). `xNameA T σ` is the names' valuation, off the
 table (`0` for a name it does not hold), and the readers are `xClaimOf`, `xIndexOf` and `xSigOf` of
@@ -41,14 +41,14 @@ def xWordsSize : ℕ := 341
 def xWordA (T : XmssTabs) (σ : Val) (j : ℕ) : E := σ (.n (T.words.getD j 0))
 
 /-- The entry of a name: `h i` at `i`, `rnd j` at `13 + j`, `his 0` at `15`, `dig j` at `16 + j`,
-`edge j` at `18 + j`, `st k` at `20 + k`, `start k` at `117 + k`, `sib k` at `277 + k`. -/
+`edge j` at `18 + j`, `st k` at `19 + k`, `start k` at `117 + k`, `sib k` at `277 + k`. -/
 def xNameIdx : XName → Option ℕ
   | .h i => if i < 13 then some i else none
   | .rnd j => if j < 2 then some (13 + j) else none
   | .his w => if w = 0 then some 15 else none
   | .dig j => if j < 2 then some (16 + j) else none
   | .edge j => if j < 2 then some (18 + j) else none
-  | .st k => if k < 97 then some (20 + k) else none
+  | .st k => if 1 ≤ k ∧ k < 98 then some (19 + k) else none
   | .start k => if k < 160 then some (117 + k) else none
   | .sib k => if k < 64 then some (277 + k) else none
   | _ => none
@@ -57,7 +57,7 @@ def xNameIdx : XName → Option ℕ
 def xWordName (j : ℕ) : Option XName :=
   if j < 13 then some (.h j) else if j < 15 then some (.rnd (j - 13))
   else if j = 15 then some (.his 0) else if j < 18 then some (.dig (j - 16))
-  else if j < 20 then some (.edge (j - 18)) else if j < 117 then some (.st (j - 20))
+  else if j < 20 then some (.edge (j - 18)) else if j < 117 then some (.st (j - 19))
   else if j < 277 then some (.start (j - 117)) else if j < xWordsSize then some (.sib (j - 277))
   else none
 
@@ -105,15 +105,15 @@ theorem sib (h : XAgree ρ ρ') {k : ℕ} (hk : k < 64) : ρ (.sib k) = ρ' (.si
 
 set_option maxRecDepth 4096 in
 /-- The grid's cells a chain reads hold only names the table holds. -/
-theorem xGrid_names : ∀ k < 98, ∀ x ∈ tmNames (xGrid k), (xNameIdx x).isSome := by decide
+theorem xGrid_names : ∀ k < 99, ∀ x ∈ tmNames (xGrid k), (xNameIdx x).isSome := by decide
 
-theorem grid (h : XAgree ρ ρ') {k : ℕ} (hk : k < 98) : (xGrid k).eval ρ = (xGrid k).eval ρ' :=
+theorem grid (h : XAgree ρ ρ') {k : ℕ} (hk : k < 99) : (xGrid k).eval ρ = (xGrid k).eval ρ' :=
   tmEval_congr _ fun x hx ↦ h x (xGrid_names k hk x hx)
 
 set_option maxRecDepth 4096 in
-/-- The grid cells a chain's value is placed over lie below `98`. -/
+/-- The grid cells a chain's value is placed over lie below `99`. -/
 theorem gridIndex_lt :
-    ∀ i < 80, ∀ k < placedCells (gridPlace i), (42 + 20 * i) / 16 - gridStart + k < 98 := by
+    ∀ i < 80, ∀ k < placedCells (gridPlace i), (42 + 20 * i) / 16 - gridStart + k < 99 := by
   decide
 
 theorem gridValue (h : XAgree ρ ρ') {i : ℕ} (hi : i < 80) :

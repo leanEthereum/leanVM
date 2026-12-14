@@ -30,12 +30,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 
 /-! ## leanXMSS -/
 
-/-- The names of `verify_lean_xmss(signer, tabs)`. -/
+/-- The names of `verify_lean_xmss(signer)`. -/
 inductive XName where
   /-- `signer`, the claim's pointer. -/
   | signer
-  /-- `tabs`, the window table's pointer (`exponent_tables`). -/
-  | bb
   /-- `h[i]`, the claim's hint (`lx_claim`, `CLAIM_HINT` words). -/
   | h (i : ℕ)
   /-- `rnd[j]` (`lx_rand`): `R`'s first sixteen bytes, then its last four in `K`. -/
@@ -63,7 +61,7 @@ inductive XName where
   | cv (i v u : ℕ)
   /-- `vals[k]`, the key's first two values' slots. -/
   | vals (k : ℕ)
-  /-- `grid[k]`, the one-time key's stream from cell `GRID0` (`lx_stream` for `k < LX_LAST - GRID0`). -/
+  /-- `grid[k]`, the one-time key's stream from cell `GRID_AT` (`lx_stream` for `1 ≤ k < LX_LAST - GRID_AT`, `grid[0]` zero). -/
   | st (k : ℕ)
   /-- `digit_product` and the encoding's cell after group `g`. -/
   | prod (g : ℕ)
@@ -85,8 +83,9 @@ inductive XName where
 /-- The value a slot's two cells hold: their first `20` bytes. -/
 def slotValue (a b : E) : List UInt8 := placedBytes 0 [a, b]
 
-/-- The key's stream cell `GRID0 = 5`, the grid's first. -/
-def gridStart : ℕ := 5
+/-- The key's stream cell `GRID_AT = GRID0 - 1 = 4`, the grid's first: cell `0` of the grid is zero, the hinted
+cells start at `GRID0 = 5`. -/
+def gridStart : ℕ := 4
 
 /-- The place of value `i` of a key's input past its `42`-byte prefix, byte `42 + 20 i`, in the
 cells of the grid, which starts at stream byte `16 * gridStart`: the cell it starts in, the even
