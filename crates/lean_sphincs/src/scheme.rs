@@ -154,17 +154,16 @@ impl LeanSphincsSignature {
 }
 
 /// The index and the FORS leaves a digest spells (FIPS 205 Algorithm 19): its first [`MD_BYTES`] give each tree's leaf,
-/// `a` bits a tree most significant first (`base_2b`); its next three bytes, a big-endian integer cut to its low
-/// `h - h_0` bits, the bottom layer's tree, and the low `h_0` bits of the byte after them its leaf, `h_0` the bottom
-/// layer's height. The index is the tree then the leaf.
+/// `a` bits a tree most significant first (`base_2b`), the bits past the last tree's unread; its next four bytes, a
+/// big-endian integer cut to its low `h - h_0` bits, the bottom layer's tree, and the low `h_0` bits of the byte after
+/// them its leaf, `h_0` the bottom layer's height. The index is the tree then the leaf.
 pub fn digest_fields(digest: &keccak256::Hash) -> (u64, [usize; FORS_TREES]) {
-    const _: () = assert!(MD_BYTES == 20 && H - LAYER_HEIGHTS[0] <= 24 && LAYER_HEIGHTS[0] <= 8);
+    const _: () = assert!(MD_BYTES == 22 && H - LAYER_HEIGHTS[0] <= 32 && LAYER_HEIGHTS[0] <= 8);
     let bit = |p: usize| usize::from(digest[p / 8] >> (7 - p % 8) & 1);
     let leaves = core::array::from_fn(|c| (0..FORS_HEIGHT).fold(0, |v, j| v << 1 | bit(FORS_HEIGHT * c + j)));
-    let mut tree_bytes = [0; 8];
-    tree_bytes[5..].copy_from_slice(&digest[MD_BYTES..MD_BYTES + 3]);
-    let tree = u64::from_be_bytes(tree_bytes) & ((1 << (H - LAYER_HEIGHTS[0])) - 1);
-    let leaf = u64::from(digest[MD_BYTES + 3]) & ((1 << LAYER_HEIGHTS[0]) - 1);
+    let tree_bytes = digest[MD_BYTES..MD_BYTES + 4].try_into().unwrap();
+    let tree = u64::from(u32::from_be_bytes(tree_bytes)) & ((1 << (H - LAYER_HEIGHTS[0])) - 1);
+    let leaf = u64::from(digest[MD_BYTES + 4]) & ((1 << LAYER_HEIGHTS[0]) - 1);
     (tree << LAYER_HEIGHTS[0] | leaf, leaves)
 }
 
@@ -285,7 +284,7 @@ impl TopTree {
     }
 }
 
-/// `keygen`: the public key of `secret_key`. It hashes the `2^10` one-time keys the top tree keeps, about 565
+/// `keygen`: the public key of `secret_key`. It hashes the `2^10` one-time keys the top tree keeps, about 629
 /// thousand permutations, on one thread: the key derivation's SHAKE256, then [`TopTree::build`]'s calls.
 #[cfg(feature = "std")]
 pub fn key_gen(secret_key: &SecretKey) -> LeanSphincsPublicKey {
@@ -311,7 +310,7 @@ fn next_randomizer(mut r: Digest) -> Digest {
 }
 
 /// `sign`. Deterministic and stateless. A key signs at most [`SIGNATURE_LIMIT`] messages. Each call builds the kept
-/// part of the top tree again, as [`key_gen`] does: about 565 thousand permutations, before the signature's own.
+/// part of the top tree again, as [`key_gen`] does: about 629 thousand permutations, before the signature's own.
 ///
 /// # Panics
 ///

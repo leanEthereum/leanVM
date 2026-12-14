@@ -9,13 +9,14 @@ use keccak256::{OUT_LEN, RATE};
 
 use crate::*;
 
-/// The signed context.
-pub const CONTEXT: [u8; 26] = *b"leanXMSS:n18:h32:w4v72T147";
+/// The signed context: the scheme's name, the tree's height, `w` and `T`. It does not name `n` or `v`: the hash
+/// inputs' lengths depend on `n`, and `v = 8 n / 2` for `w = 4`.
+pub const CONTEXT: [u8; 18] = *b"leanXMSS:h32w4T160";
 /// FIPS 205's pure framing, `0 | len(CONTEXT) | CONTEXT`.
 pub const FRAME: [u8; CONTEXT.len() + 2] = keccak256::frame(&CONTEXT);
 /// Bytes of the message digest's input `R | P | root | FRAME | M | BE32(e)`: one block.
 pub const DIGEST_INPUT_LEN: usize = RANDOMIZER_LEN + PUBLIC_PARAM_LEN + N + FRAME.len() + MESSAGE_LEN + LEAF_INDEX_SIZE;
-const _: () = assert!(DIGEST_INPUT_LEN == 122 && DIGEST_INPUT_LEN < RATE);
+const _: () = assert!(DIGEST_INPUT_LEN == 124 && DIGEST_INPUT_LEN < RATE);
 
 /// The starts of the `v` chains of key `e`: SHAKE256 of `P | ADRSc(WOTS_PRF, e) | S`, read to `v n` bytes.
 pub(crate) fn wots_secrets(pp: &PublicParam, seed: &SecretKey, e: LeafIndex) -> [Digest; V] {
@@ -80,17 +81,17 @@ pub fn message_digest(
     keccak256::hash(&digest_input(randomizer, pp, root, e, message))
 }
 
-/// The randomizer `base + c`, both big endian, modulo `2^(8 RANDOMIZER_LEN)`: a 16-bit word, then a 128-bit one.
+/// The randomizer `base + c`, both big endian, modulo `2^(8 RANDOMIZER_LEN)`: a 32-bit word, then a 128-bit one.
 pub(crate) fn randomizer_plus(base: &Randomizer, c: u64) -> Randomizer {
-    let (high, low) = base.split_first_chunk::<2>().unwrap();
+    let (high, low) = base.split_first_chunk::<4>().unwrap();
     let (low, carry) = u128::from_be_bytes(*low.as_array().unwrap()).overflowing_add(c.into());
-    let high = u16::from_be_bytes(*high).wrapping_add(carry.into());
+    let high = u32::from_be_bytes(*high).wrapping_add(carry.into());
     let mut out = [0; RANDOMIZER_LEN];
-    out[..2].copy_from_slice(&high.to_be_bytes());
-    out[2..].copy_from_slice(&low.to_be_bytes());
+    out[..4].copy_from_slice(&high.to_be_bytes());
+    out[4..].copy_from_slice(&low.to_be_bytes());
     out
 }
-const _: () = assert!(RANDOMIZER_LEN == 16 + 2);
+const _: () = assert!(RANDOMIZER_LEN == 16 + 4);
 
 /// The digest's `v` digits, if it is a codeword.
 pub fn codeword(digest: &keccak256::Hash) -> Option<[u8; V]> {
@@ -278,7 +279,7 @@ pub(crate) mod tests {
     #[test]
     fn sign_takes_the_least_trial() {
         let (sk_prf, pp, root, e) = least_trial_key();
-        let message = least_trial_message(2571);
+        let message = least_trial_message(1180);
         let base = first_randomizer(&sk_prf, &pp, e, &message);
         let trial = |c: u64| codeword(&message_digest(&randomizer_plus(&base, c), &pp, &root, e, &message));
         let (least, x) = least_trial(&digest_input(&[0; RANDOMIZER_LEN], &pp, &root, e, &message), &base).unwrap();
@@ -307,7 +308,7 @@ pub(crate) mod tests {
         );
     }
 
-    /// A trial's randomizer carries across its 128-bit word and wraps at `2^144`.
+    /// A trial's randomizer carries across its 128-bit word and wraps at `2^160`.
     #[test]
     fn randomizer_plus_carries() {
         let mut base = [0xff; RANDOMIZER_LEN];
@@ -315,10 +316,10 @@ pub(crate) mod tests {
             randomizer_plus(&base, 2),
             core::array::from_fn(|k| u8::from(k == RANDOMIZER_LEN - 1))
         );
-        base[..2].copy_from_slice(&[0, 7]);
+        base[..4].copy_from_slice(&[0, 0, 0, 7]);
         assert_eq!(
             randomizer_plus(&base, 1),
-            core::array::from_fn(|k| if k == 1 { 8 } else { 0 })
+            core::array::from_fn(|k| if k == 3 { 8 } else { 0 })
         );
     }
 

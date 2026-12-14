@@ -1,10 +1,10 @@
 //! leanSPHINCS over Keccak-256: the stateless scheme specified in `doc/lean_sphincs/main.tex`, SLH-DSA (FIPS 205) with
 //! WOTS+C as its one-time signature and a hypertree of layers of different heights. A message digest picks a FORS
-//! instance, and one leaf in each of its 16 trees. The FORS signature signs the message, and a hypertree of three
-//! layers of WOTS+C keys, of heights 5, 5 and 18 from the bottom, signs the FORS public key up to the public key. A
-//! public key is 36 bytes, a signature 5646, and a verification 812 Keccak-256 calls, 829 permutations.
+//! instance, and one leaf in each of its 17 trees. The FORS signature signs the message, and a hypertree of three
+//! layers of WOTS+C keys, of heights 5, 5 and 20 from the bottom, signs the FORS public key up to the public key. A
+//! public key is 40 bytes, a signature 6772, and a verification 900 Keccak-256 calls, 920 permutations.
 //!
-//! `F`, `H` and `T_l` are `Th(P, A, x) = Trunc_n(Keccak-256(P | A | x))`, `n = 18`, `P` = `PK.seed`, `A` FIPS 205's
+//! `F`, `H` and `T_l` are `Th(P, A, x) = Trunc_n(Keccak-256(P | A | x))`, `n = 20`, `P` = `PK.seed`, `A` FIPS 205's
 //! 22-byte compressed address and `x` the values concatenated. `H_msg` is one call on `R | P | PK.root | FRAME | M`,
 //! `FRAME` pure SLH-DSA's framing of a fixed context, and `PRF_msg` hashes `SK.prf | P | FRAME | M`. WOTS+C's encoding
 //! hashes `P | A | M | counter` under an address type of its own (the `hash` and `wots` modules).
@@ -42,9 +42,9 @@ use keccak256::permutations;
 /// `b`: the height of the subtree of the top tree a key keeps, its first `2^b` leaves.
 pub const KEPT_HEIGHT: usize = 10;
 
-/// You should never sign more than [`SIGNATURE_LIMIT`] different messages with one key, in order to keep 143 bits of
-/// SUF security in the random-permutation model.
-pub const SIGNATURE_LIMIT: u64 = 340_000;
+/// You should never make more than [`SIGNATURE_LIMIT`] signing requests with one key, repeated requests included, in
+/// order to keep 159 bits of SUF security in the random-permutation model.
+pub const SIGNATURE_LIMIT: u64 = 130_687;
 
 /// number of bytes in a secret key
 pub const SECRET_KEY_LEN: usize = 32;
@@ -55,7 +55,7 @@ pub type SecretKey = [u8; SECRET_KEY_LEN];
 pub(crate) const SEED_TAG: &[u8] = b"leanSPHINCS";
 
 /// number of bytes in a message
-pub const MESSAGE_LEN: usize = 36;
+pub const MESSAGE_LEN: usize = 40;
 /// message = [`MESSAGE_LEN`] bytes
 pub type Message = [u8; MESSAGE_LEN];
 
@@ -84,7 +84,7 @@ pub mod internals {
     use crate::{LeanSphincsPublicKey, LeanSphincsSignature};
 
     /// `n`: the security parameter, the length of every hash value, `PK.seed` and node.
-    pub const N: usize = 18;
+    pub const N: usize = 20;
     pub type Digest = [u8; N];
 
     /// The serialized width of an encoding counter.
@@ -96,28 +96,28 @@ pub mod internals {
     /// `w`: the positions of a hash chain, one more than its steps.
     pub const CHAIN_LEN: usize = 1 << W;
     /// `v`: code length, one hash chain per digit.
-    pub const V: usize = 36;
-    /// `T`: the sum every codeword has. Above the mean `v(w - 1)/2 = 270`, so verification walks fewer chain steps and
+    pub const V: usize = 40;
+    /// `T`: the sum every codeword has. Above the mean `v(w - 1)/2 = 300`, so verification walks fewer chain steps and
     /// the signer grinds a counter for it.
-    pub const TARGET_SUM: usize = 340;
+    pub const TARGET_SUM: usize = 375;
 
     // The hypertree.
     /// `d`: the layers.
     pub const LAYERS: usize = 3;
     /// The height of each layer's trees, bottom first.
-    pub const LAYER_HEIGHTS: [usize; LAYERS] = [5, 5, 18];
+    pub const LAYER_HEIGHTS: [usize; LAYERS] = [5, 5, 20];
     /// `h`: the bits of an index, which names a bottom leaf and its FORS instance.
     pub const H: usize = LAYER_HEIGHTS[0] + LAYER_HEIGHTS[1] + LAYER_HEIGHTS[2];
 
     // The few-time signature (FORS).
     /// `k`: the trees of a FORS instance.
-    pub const FORS_TREES: usize = 16;
+    pub const FORS_TREES: usize = 17;
     /// `a`: the height of a FORS tree.
     pub const FORS_HEIGHT: usize = 10;
 
-    /// The digest's bytes that hold the FORS leaves, `a` bits a tree, most significant first; the index follows, in the
-    /// next four bytes (`digest_fields`).
-    pub const MD_BYTES: usize = FORS_TREES * FORS_HEIGHT / 8;
+    /// The digest's bytes that hold the FORS leaves, `a` bits a tree, most significant first, the bits past them unread;
+    /// the index follows, in the next five bytes (`digest_fields`).
+    pub const MD_BYTES: usize = (FORS_TREES * FORS_HEIGHT).div_ceil(8);
 
     /// One FORS tree's opening: the secret, then the path.
     pub const FORS_OPENING_SIZE: usize = N + FORS_HEIGHT * N;
@@ -187,8 +187,8 @@ pub(crate) const VERIFY_PERMUTATIONS: usize = permutations(DIGEST_INPUT_LEN)
 
 const _: () = assert!(W * V == 8 * N && 8 % W == 0);
 const _: () = assert!(TARGET_SUM < V * (CHAIN_LEN - 1));
-const _: () = assert!(H == 28 && MD_BYTES == 20 && MESSAGE_LEN == 36);
+const _: () = assert!(H == 30 && MD_BYTES == 22 && MESSAGE_LEN == 40);
 const _: () = assert!(KEPT_HEIGHT < LAYER_HEIGHTS[2]);
-const _: () = assert!(PUB_KEY_SIZE == 36);
-const _: () = assert!(SIG_SIZE == 5646);
-const _: () = assert!(VERIFY_CALLS == 812 && VERIFY_PERMUTATIONS == 829);
+const _: () = assert!(PUB_KEY_SIZE == 40);
+const _: () = assert!(SIG_SIZE == 6772);
+const _: () = assert!(VERIFY_CALLS == 900 && VERIFY_PERMUTATIONS == 920);

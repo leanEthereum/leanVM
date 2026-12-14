@@ -8,7 +8,7 @@
 //! FORS tree and for a key's surrogates, `A` of type `WOTS_PRF`, `FORS_PRF` or `SURROGATE`; the key derivation's call
 //! has type `KEYS`, `KEYS_PREFIX` for `P`. Distinct Keccak-256 calls of one key differ: in the address after `P`, or,
 //! a key's encoding attempts sharing one, in the counter. The encoding's input has a type of its own; `PRF_msg`'s input
-//! (`SK.prf | P | FRAME | M`, 128 bytes) and the message digest's (`R | P | root | FRAME | M`, 132 bytes) have lengths no
+//! (`SK.prf | P | FRAME | M`, 112 bytes) and the message digest's (`R | P | root | FRAME | M`, 120 bytes) have lengths no
 //! `Th` input has.
 
 use keccak256::Hasher;
@@ -48,12 +48,12 @@ pub(crate) fn secrets(pk_seed: &PkSeed, sk_seed: &SecretKey, a: &Adrs, out: &mut
     keccak256::shake256(&[pk_seed, a, sk_seed], out.as_flattened_mut());
 }
 
-/// The signed context.
-pub const CONTEXT: [u8; 40] = *b"leanSPHINCS:n18:h5.5.18:k16a10w16v36T340";
+/// The signed context: the parameter set.
+pub const CONTEXT: [u8; 18] = *b"leanSPHINCS:160-v1";
 /// FIPS 205's pure framing, `0 | len(CONTEXT) | CONTEXT`.
 pub const FRAME: [u8; CONTEXT.len() + 2] = keccak256::frame(&CONTEXT);
 
-/// `PRF_msg(SK.prf, opt_rand, M) = Trunc_n(Keccak-256(SK.prf | opt_rand | FRAME | M))`, 128 bytes.
+/// `PRF_msg(SK.prf, opt_rand, M) = Trunc_n(Keccak-256(SK.prf | opt_rand | FRAME | M))`, 112 bytes.
 pub(crate) fn prf_msg(sk_prf: &[u8; 32], opt_rand: &[u8; N], m: &Message) -> Digest {
     keccak256::truncate(
         Hasher::new()
@@ -67,8 +67,8 @@ pub(crate) fn prf_msg(sk_prf: &[u8; 32], opt_rand: &[u8; N], m: &Message) -> Dig
 
 /// Bytes of the message digest's input `X = R | P | root | FRAME | M`.
 pub const DIGEST_INPUT_LEN: usize = 3 * N + FRAME.len() + MESSAGE_LEN;
-const _: () = assert!(DIGEST_INPUT_LEN == 132 && DIGEST_INPUT_LEN < keccak256::RATE);
-const _: () = assert!(SEED_TAG.len() < N - 1 && 32 + N + FRAME.len() + MESSAGE_LEN == 128);
+const _: () = assert!(DIGEST_INPUT_LEN == 120 && DIGEST_INPUT_LEN < keccak256::RATE);
+const _: () = assert!(SEED_TAG.len() < N - 1 && 32 + N + FRAME.len() + MESSAGE_LEN == 112);
 
 /// The message digest's input `X = R | P | root | FRAME | M`.
 pub fn digest_input(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) -> [u8; DIGEST_INPUT_LEN] {
@@ -82,7 +82,7 @@ pub fn digest_input(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) ->
     out
 }
 
-/// `H_msg`: `Keccak-256(X)`, all 32 bytes, of which [`digest_fields`] reads the first 24.
+/// `H_msg`: `Keccak-256(X)`, all 32 bytes, of which [`digest_fields`] reads the first 27.
 pub fn message_digest(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) -> keccak256::Hash {
     keccak256::hash(&digest_input(r, pk_seed, root, m))
 }

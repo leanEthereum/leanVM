@@ -5,8 +5,8 @@
 //! The secrets are SHAKE256, a function other than Keccak-256, of `P | A | S`, `S` the key's seed: one call per
 //! one-time key (type `WOTS_PRF`) and per surrogate node (type `SURROGATE`); the key derivation's call has type `KEYS`.
 //! Distinct Keccak-256 calls of one key have distinct addresses, and with `P` first, distinct inputs; the first
-//! randomizer's input (`SK.prf | P | FRAME | M | BE32(e)`, 118 bytes) and the message digest's (122 bytes) have lengths
-//! no `Th` input has (58, 76 or 1336 bytes).
+//! randomizer's input (`SK.prf | P | FRAME | M | BE32(e)`, 116 bytes) and the message digest's (124 bytes) have lengths
+//! no `Th` input has (62, 82 or 1642 bytes).
 
 use core::ops::RangeInclusive;
 
@@ -15,7 +15,7 @@ pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF
 use crate::*;
 
 /// `n`: hash value and Merkle node length, in bytes.
-pub const N: usize = 18;
+pub const N: usize = 20;
 pub type Digest = [u8; N];
 
 pub const PUBLIC_PARAM_LEN: usize = N;
@@ -60,21 +60,21 @@ pub(crate) fn th_many<const L: usize, const K: usize>(
 /// The randomizer's secret.
 pub type SkPrf = [u8; 32];
 
-/// The public parameter and `SK.prf` of the key of `seed` over `leaves`: `P | SK.prf = SHAKE256("leanXMSS" | 0^2 |
+/// The public parameter and `SK.prf` of the key of `seed` over `leaves`: `P | SK.prf = SHAKE256("leanXMSS" | 0^4 |
 /// BE32(first) | BE32(last) | ADRSc(KEYS) | S)`, read to `n + 32` bytes, the address otherwise zero. The first `n`
 /// bytes sit where `P` sits in [`th`]. Keys of one seed over different ranges share no input of `Th` or of the
 /// secrets' SHAKE256, unless their public parameters collide.
 pub fn key_values(seed: &SecretKey, leaves: &RangeInclusive<LeafIndex>) -> (PublicParam, SkPrf) {
     let mut prefix = [0; PUBLIC_PARAM_LEN];
     prefix[..SEED_TAG.len()].copy_from_slice(SEED_TAG);
-    prefix[10..14].copy_from_slice(&leaves.start().to_be_bytes());
-    prefix[14..].copy_from_slice(&leaves.end().to_be_bytes());
+    prefix[12..16].copy_from_slice(&leaves.start().to_be_bytes());
+    prefix[16..].copy_from_slice(&leaves.end().to_be_bytes());
     let mut out = [0; PUBLIC_PARAM_LEN + 32];
     keccak256::shake256(&[&prefix, &adrs(ADRS_KEYS, 0, 0, 0), seed], &mut out);
     let (pp, sk_prf) = out.split_first_chunk().unwrap();
     (*pp, sk_prf.try_into().unwrap())
 }
-const _: () = assert!(SEED_TAG.len() + 2 == 10 && PUBLIC_PARAM_LEN == 18);
+const _: () = assert!(SEED_TAG.len() + 4 == 12 && PUBLIC_PARAM_LEN == 20);
 
 /// One SHAKE256 call on `P | A | S`, read to `out`.
 pub(crate) fn secrets(pp: &PublicParam, seed: &SecretKey, a: &Adrs, out: &mut [Digest]) {
@@ -96,4 +96,4 @@ pub(crate) fn first_randomizer(sk_prf: &SkPrf, pp: &PublicParam, e: LeafIndex, m
             .finalize(),
     )
 }
-const _: () = assert!(32 + PUBLIC_PARAM_LEN + FRAME.len() + MESSAGE_LEN + LEAF_INDEX_SIZE == 118);
+const _: () = assert!(32 + PUBLIC_PARAM_LEN + FRAME.len() + MESSAGE_LEN + LEAF_INDEX_SIZE == 116);
