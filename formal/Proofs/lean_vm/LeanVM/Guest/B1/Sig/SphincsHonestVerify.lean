@@ -44,17 +44,17 @@ theorem eq_range_getD {α : Type} {L : List (List α)} {n : ℕ} (hn : L.length 
 theorem drop_add_eq {α : Type} (l : List α) (a b : ℕ) : l.drop (a + b) = (l.drop a).drop b := by
   rw [List.drop_drop]
 
-theorem length_chunks (x : List UInt8) (k : ℕ) : (Sphincs.chunks x k).length = (x.length + k - 1) / k := by
-  simp [Sphincs.chunks]
+theorem length_chunks (x : List UInt8) (k : ℕ) : (Sphincs.OverPermutation.chunks x k).length = (x.length + k - 1) / k := by
+  simp [Sphincs.OverPermutation.chunks]
 
 /-! ## A layer -/
 
 /-- **A layer's WOTS+C signature reaches its key** exactly when its digits sum to the target. -/
 theorem wots_eq (D : SlData) :
-    Id.run (Sphincs.wotsPublicKeyFromSignature (m := Id) keccakF1600 D.P D.layer D.tree D.leaf D.signed
-      (D.sig.take (4 + Sphincs.chainCount * Sphincs.valueBytes))) =
+    Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) keccakF1600 D.P D.layer D.tree D.leaf D.signed
+      (D.sig.take (4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes))) =
       if D.digits.sum = Sphincs.targetSum then some D.key else none := by
-  unfold Sphincs.wotsPublicKeyFromSignature
+  unfold Sphincs.OverPermutation.wotsPublicKeyFromSignature
   by_cases h : D.digits.sum = Sphincs.targetSum
   · rw [ite_eq_left h]
     simp only [Id.run_bind]
@@ -71,12 +71,12 @@ theorem wots_eq (D : SlData) :
 /-- **A layer reaches the top of its path** from its key when its digits sum to the target, over
 the `n` siblings its signature's path carries. -/
 theorem verifyLayer_eq (D : SlData) {n : ℕ} {sib : ℕ → List UInt8}
-    (hsib : Sphincs.chunks (D.sig.drop (4 + Sphincs.chainCount * Sphincs.valueBytes)) Sphincs.valueBytes =
+    (hsib : Sphincs.OverPermutation.chunks (D.sig.drop (4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes)) Sphincs.OverPermutation.valueBytes =
       (List.range n).map sib) :
-    Id.run (Sphincs.verifyLayer (m := Id) keccakF1600 D.P D.index D.layer D.signed D.sig) =
+    Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600 D.P D.index D.layer D.signed D.sig) =
       if D.digits.sum = Sphincs.targetSum then some (pathAt D.P D.layer D.tree D.leaf D.key sib n) else none := by
   have hp : Sphincs.position D.index D.layer = (D.tree, D.leaf) := rfl
-  unfold Sphincs.verifyLayer
+  unfold Sphincs.OverPermutation.verifyLayer
   rw [hp]
   simp only [Id.run_bind]
   rw [wots_eq D, hsib]
@@ -110,39 +110,39 @@ theorem length_shPart {l : ℕ} (hl : l < 3) : (shPart σ l).length = if l = 2 t
 
 /-- Layer `l`'s path is its siblings. -/
 theorem shPath_chunks {l : ℕ} (hl : l < 3) :
-    Sphincs.chunks ((shPart σ l).drop (4 + Sphincs.chainCount * Sphincs.valueBytes)) Sphincs.valueBytes =
+    Sphincs.OverPermutation.chunks ((shPart σ l).drop (4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes)) Sphincs.OverPermutation.valueBytes =
       (List.range (shHeight l)).map (shPathSib σ l) := by
   refine eq_range_getD ?_
   rw [length_chunks, List.length_drop, length_shPart hl]
-  simp only [shHeight, Sphincs.valueBytes, Sphincs.chainCount]
+  simp only [shHeight, Sphincs.OverPermutation.valueBytes, Sphincs.chainCount]
   split_ifs <;> rfl
 
 /-- **Layer `l` reaches the slot above it** from the slot it signs when its digits sum to the
 target. -/
 theorem sph_verifyLayer {l : ℕ} (hl : l < 3) :
-    Id.run (Sphincs.verifyLayer (m := Id) keccakF1600 (shP pk) (shIndex pk m σ) l (shSigned pk m σ l) (shPart σ l)) =
+    Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600 (shP pk) (shIndex pk m σ) l (shSigned pk m σ l) (shPart σ l)) =
       if (shD pk m σ l).digits.sum = Sphincs.targetSum then some (shSigned pk m σ (l + 1)) else none :=
   verifyLayer_eq (shD pk m σ l) (shPath_chunks hl)
 
 /-- Chunk `i` of `x` is whole when `x` holds it. -/
 theorem length_chunks_getD {x : List UInt8} {k i : ℕ} (hi : i < (x.length + k - 1) / k) (hk : k * i + k ≤ x.length) :
-    ((Sphincs.chunks x k).getD i []).length = k := by
-  rw [Sphincs.chunks, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]
+    ((Sphincs.OverPermutation.chunks x k).getD i []).length = k := by
+  rw [Sphincs.OverPermutation.chunks, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]
   simp only [Option.map_some, Option.getD_some, List.length_take, List.length_drop]
   omega
 
 theorem length_shOpen {ch : ℕ} (hch : ch < 16) : (shOpen σ ch).length = 198 := by
   have h := length_shSig (σ := σ)
-  have hk : (Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes = 198 := rfl
-  have hX : (((shSig σ).drop Sphincs.valueBytes).take
-      (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes))).length = 3168 := by
+  have hk : (Sphincs.forsTreeHeight + 1) * Sphincs.OverPermutation.valueBytes = 198 := rfl
+  have hX : (((shSig σ).drop Sphincs.OverPermutation.valueBytes).take
+      (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.OverPermutation.valueBytes))).length = 3168 := by
     simp only [List.length_take, List.length_drop, h]; decide
   unfold shOpen
   apply length_chunks_getD <;> rw [hX, hk] <;> omega
 
 /-- FORS tree `ch`'s opening's siblings. -/
 theorem shOpen_chunks {ch : ℕ} (hch : ch < 16) :
-    Sphincs.chunks ((shOpen σ ch).drop Sphincs.valueBytes) Sphincs.valueBytes =
+    Sphincs.OverPermutation.chunks ((shOpen σ ch).drop Sphincs.OverPermutation.valueBytes) Sphincs.OverPermutation.valueBytes =
       (List.range 10).map (shFsib σ ch) := by
   refine eq_range_getD ?_
   rw [length_chunks, List.length_drop, length_shOpen hch]
@@ -150,9 +150,9 @@ theorem shOpen_chunks {ch : ℕ} (hch : ch < 16) :
 
 /-- The FORS signature's openings. -/
 theorem shFors_chunks :
-    Sphincs.chunks ((shSig σ).drop Sphincs.valueBytes |>.take
-        (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes)))
-      ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes) = (List.range 16).map (shOpen σ) := by
+    Sphincs.OverPermutation.chunks ((shSig σ).drop Sphincs.OverPermutation.valueBytes |>.take
+        (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.OverPermutation.valueBytes)))
+      ((Sphincs.forsTreeHeight + 1) * Sphincs.OverPermutation.valueBytes) = (List.range 16).map (shOpen σ) := by
   have h := length_shSig (σ := σ)
   refine eq_range_getD ?_
   rw [length_chunks, List.length_take, List.length_drop, h]
@@ -165,54 +165,54 @@ theorem shIndices_eq : shIndices pk m σ = (List.range 16).map (shS pk m σ) := 
 
 /-- **The FORS signature reaches the FORS key.** -/
 theorem sph_forsKey :
-    Id.run (Sphincs.forsPublicKeyFromSignature (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ)
-      (shIndices pk m σ) ((shSig σ).drop Sphincs.valueBytes |>.take
-        (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes)))) = shForsKey pk m σ := by
-  have hroots : Id.run (((shIndices pk m σ).zip (Sphincs.chunks ((shSig σ).drop Sphincs.valueBytes |>.take
-        (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes)))
-      ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes))).zipIdx.mapM fun (x : (ℕ × List UInt8) × ℕ) => do
-        let lh ← Sphincs.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) x.2 0 x.1.1
-          (x.1.2.take Sphincs.valueBytes)
-        Sphincs.climb (Sphincs.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) x.2) lh x.1.1
-          (Sphincs.chunks (x.1.2.drop Sphincs.valueBytes) Sphincs.valueBytes)) =
+    Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ)
+      (shIndices pk m σ) ((shSig σ).drop Sphincs.OverPermutation.valueBytes |>.take
+        (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.OverPermutation.valueBytes)))) = shForsKey pk m σ := by
+  have hroots : Id.run (((shIndices pk m σ).zip (Sphincs.OverPermutation.chunks ((shSig σ).drop Sphincs.OverPermutation.valueBytes |>.take
+        (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.OverPermutation.valueBytes)))
+      ((Sphincs.forsTreeHeight + 1) * Sphincs.OverPermutation.valueBytes))).zipIdx.mapM fun (x : (ℕ × List UInt8) × ℕ) => do
+        let lh ← Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) x.2 0 x.1.1
+          (x.1.2.take Sphincs.OverPermutation.valueBytes)
+        Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) x.2) lh x.1.1
+          (Sphincs.OverPermutation.chunks (x.1.2.drop Sphincs.OverPermutation.valueBytes) Sphincs.OverPermutation.valueBytes)) =
       (List.range 16).map fun ch => shFors pk m σ ch 10 := by
     rw [shFors_chunks, shIndices_eq, zip_map_range, zipIdx_map_range, mapM_id, List.map_map]
     refine List.map_congr_left fun ch hc => ?_
-    show Id.run (Sphincs.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch 0 (shS pk m σ ch)
-      ((shOpen σ ch).take Sphincs.valueBytes) >>= fun lh =>
-        Sphincs.climb (Sphincs.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch) lh
-          (shS pk m σ ch) (Sphincs.chunks ((shOpen σ ch).drop Sphincs.valueBytes) Sphincs.valueBytes)) = _
+    show Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch 0 (shS pk m σ ch)
+      ((shOpen σ ch).take Sphincs.OverPermutation.valueBytes) >>= fun lh =>
+        Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch) lh
+          (shS pk m σ ch) (Sphincs.OverPermutation.chunks ((shOpen σ ch).drop Sphincs.OverPermutation.valueBytes) Sphincs.OverPermutation.valueBytes)) = _
     rw [shOpen_chunks (List.mem_range.mp hc), Id.run_bind, climb_climbAt]
     rfl
-  unfold Sphincs.forsPublicKeyFromSignature
+  unfold Sphincs.OverPermutation.forsPublicKeyFromSignature
   simp only [Id.run_bind] at hroots ⊢
   rw [hroots, ← List.flatMap_def]
   rfl
 
 /-- **A verifying signature, by parts**: each layer's digits sum to the target, and the top layer's
 path reaches the key's root. -/
-theorem sph_verify_parts (hv : Sphincs.verifyWithKeccak pk m σ = true) :
+theorem sph_verify_parts (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) :
     (∀ l < 3, (shD pk m σ l).digits.sum = Sphincs.targetSum) ∧ shSigned pk m σ 3 = shRoot pk := by
-  have hd : Id.run (Sphincs.messageDigest (m := Id) keccakF1600 (σ.bytes.toList.take Sphincs.valueBytes)
-      (pk.bytes.toList.take Sphincs.valueBytes) (pk.bytes.toList.drop Sphincs.valueBytes) m.bytes.toList) =
+  have hd : Id.run (Sphincs.OverPermutation.messageDigest (m := Id) keccakF1600 (σ.bytes.toList.take Sphincs.OverPermutation.valueBytes)
+      (pk.bytes.toList.take Sphincs.OverPermutation.valueBytes) (pk.bytes.toList.drop Sphincs.OverPermutation.valueBytes) m.bytes.toList) =
       (shIndex pk m σ, shIndices pk m σ) := rfl
   have hpos : Sphincs.position (shIndex pk m σ) 0 = (shTree pk m σ, shLeaf pk m σ) := rfl
-  have hF : Id.run (Sphincs.forsPublicKeyFromSignature (m := Id) keccakF1600 (pk.bytes.toList.take Sphincs.valueBytes)
-      (shTree pk m σ) (shLeaf pk m σ) (shIndices pk m σ) ((σ.bytes.toList.drop Sphincs.valueBytes).take
-        (Sphincs.forsTreeCount * (Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes))) = shSigned pk m σ 0 :=
+  have hF : Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) keccakF1600 (pk.bytes.toList.take Sphincs.OverPermutation.valueBytes)
+      (shTree pk m σ) (shLeaf pk m σ) (shIndices pk m σ) ((σ.bytes.toList.drop Sphincs.OverPermutation.valueBytes).take
+        (Sphincs.forsTreeCount * (Sphincs.forsTreeHeight + 1) * Sphincs.OverPermutation.valueBytes))) = shSigned pk m σ 0 :=
     sph_forsKey
-  have h0 : ∀ M, M = shSigned pk m σ 0 → Id.run (Sphincs.verifyLayer (m := Id) keccakF1600
-      (pk.bytes.toList.take Sphincs.valueBytes) (shIndex pk m σ) 0 M
-      ((σ.bytes.toList.drop (Sphincs.valueBytes + Sphincs.forsTreeCount * (Sphincs.forsTreeHeight + 1) *
-        Sphincs.valueBytes)).take (4 + Sphincs.chainCount * Sphincs.valueBytes + 5 * Sphincs.valueBytes))) =
+  have h0 : ∀ M, M = shSigned pk m σ 0 → Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600
+      (pk.bytes.toList.take Sphincs.OverPermutation.valueBytes) (shIndex pk m σ) 0 M
+      ((σ.bytes.toList.drop (Sphincs.OverPermutation.valueBytes + Sphincs.forsTreeCount * (Sphincs.forsTreeHeight + 1) *
+        Sphincs.OverPermutation.valueBytes)).take (4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes + 5 * Sphincs.OverPermutation.valueBytes))) =
       if (shD pk m σ 0).digits.sum = Sphincs.targetSum then some (shSigned pk m σ 1) else none := by
     rintro M rfl; exact sph_verifyLayer (by decide)
-  have hL : ∀ l < 3, ∀ M S, M = shSigned pk m σ l → S = shPart σ l → Id.run (Sphincs.verifyLayer (m := Id)
-      keccakF1600 (pk.bytes.toList.take Sphincs.valueBytes) (shIndex pk m σ) l M S) =
+  have hL : ∀ l < 3, ∀ M S, M = shSigned pk m σ l → S = shPart σ l → Id.run (Sphincs.OverPermutation.verifyLayer (m := Id)
+      keccakF1600 (pk.bytes.toList.take Sphincs.OverPermutation.valueBytes) (shIndex pk m σ) l M S) =
       if (shD pk m σ l).digits.sum = Sphincs.targetSum then some (shSigned pk m σ (l + 1)) else none := by
     rintro l hl M S rfl rfl
     exact sph_verifyLayer hl
-  unfold Sphincs.verifyWithKeccak Sphincs.verify Sphincs.verifyBytes at hv
+  unfold Sphincs.OverPermutation.verifyWithKeccak Sphincs.OverPermutation.verify Sphincs.OverPermutation.verifyBytes at hv
   rw [ite_eq_right (by simp only [Vector.length_toList]; decide)] at hv
   simp only [Id.run_bind, hd, hpos, hF, h0 _ rfl] at hv
   by_cases c0 : (shD pk m σ 0).digits.sum = Sphincs.targetSum

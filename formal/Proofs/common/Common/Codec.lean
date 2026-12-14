@@ -1,14 +1,14 @@
 module
 
-public import Spec.HashSignatures
+public import Common.LeanXmss.Fields
 public import Common.MessageValue
 import Mathlib.Data.List.OfFn
 
 /-!
-# Byte codecs: the laws of the statement's encoders and decoders
+# Byte codecs: the laws of little-endian bytes
 
-Each decoding inverts its encoding, both ways: little-endian bytes, chunked concatenations, digest
-payloads and messages as numbers. Both schemes' codecs are proved from these.
+Each decoding inverts its encoding, both ways: little-endian bytes (`Common.MessageValue`), chunked
+concatenations, leanXMSS's digest payloads (`Common.LeanXmss.Fields`) and messages as numbers.
 -/
 
 namespace HashSig

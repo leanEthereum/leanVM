@@ -73,8 +73,8 @@ RULES = [
     (rf"formal/{PROJECT}/.*", NONE, "project"),
     # `formal/Bridge/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.
     (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
-    # `lean_sig_asm`'s empirical check runs the proved verifier on them (`lean_vm`'s `signature-kat` and
-    # `scheme-vectors` run the statement's schemes on the known answers, as any crate file selects it).
+    # `lean_sig_asm`'s empirical check runs the proved verifier on them (`lean_vm`'s `scheme-vectors` runs the
+    # statement's schemes on the known answers, as any crate file selects it).
     (r"crates/lean_sphincs/tests/lean_sphincs/known_answer(_rejects)?\.hex", RUST_READERS | {"sig_asm"}, None),
     (r"(crates|guests)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),

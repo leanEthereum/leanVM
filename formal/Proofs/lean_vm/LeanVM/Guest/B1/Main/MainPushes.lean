@@ -294,7 +294,8 @@ theorem rawX_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation 
       ((w.xmssSignatures.zip (coveragePlan s.claims.xmss (w.xmssSignatures.map (·.1))
           (w.children.map (·.statement.claims.xmss))).directSlots).flatMap
         (fun (c, slot) ↦ ("raw_index", [Hints.count slot]) ::
-            Hints.xmssHints c.1.1.fields c.1.2 c.2.fields)) := by
+            Hints.xmssHints c.1.1 c.1.2 c.2)) := by
+  simp only [Prover.xmssHints_eq_fields]
   have hlen := plan_raw_length s.claims.xmss (w.xmssSignatures.map (·.1))
     (w.children.map (·.statement.claims.xmss))
   rw [List.length_map] at hlen
@@ -480,7 +481,7 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
     (h1 : SameStreams p1 ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", sCells c)))
     (h2 : SameStreams p2 ((w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
-        ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1.fields c.1.2 c.2.fields)))
+        ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1 c.1.2 c.2)))
     (h3 : SameStreams p3 ((w.sphincsSignatures.zip (sPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
         ("sp_raw_index", [Hints.count slot]) :: Hints.sphincsHints c.1.1 c.1.2 c.2)))
@@ -533,7 +534,7 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
     ((xPlan s w).duplicates.map xCells ++ (sPlan s w).duplicates.map sCells).map ("dup_claims", ·) ++
     (w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
-        ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1.fields c.1.2 c.2.fields) ++
+        ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1 c.1.2 c.2) ++
     (w.sphincsSignatures.zip (sPlan s w).directSlots).flatMap
       (fun (c, slot) ↦ ("sp_raw_index", [Hints.count slot]) ::
           Hints.sphincsHints c.1.1 c.1.2 c.2) ++

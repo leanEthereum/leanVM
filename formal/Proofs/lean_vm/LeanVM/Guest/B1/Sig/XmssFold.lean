@@ -26,7 +26,7 @@ open LeanVM.Semantics HashSig HashSig.OverPermutation LeanXmss LeanXmss.Verifica
 
 /-- **A chain's walk one step further** hashes the value it reached. -/
 theorem chainWalk_succ (P : PublicParameter) (key : LeafIndex) (i : ChainIndex) (start k : Nat)
-    (v : Digest) (h : start + k < chainLength - 1) :
+    (v : Digest) (h : start + k < HashSig.chainLength - 1) :
     Id.run (chainWalk (m := Id) keccakF1600 P key i start (k + 1) v) =
       Id.run (tweakableHash (m := Id) keccakF1600 P (.chain key i ⟨start + k, h⟩)
         (littleEndianBytes 18 (Id.run (chainWalk (m := Id) keccakF1600 P key i start k v)))) := by

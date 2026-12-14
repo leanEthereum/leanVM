@@ -43,14 +43,14 @@ variable (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature)
 /-! ## The digest -/
 
 /-- The key's `P` and root, the signature's bytes and its randomizer. -/
-def shP : List UInt8 := pk.bytes.toList.take Sphincs.valueBytes
-def shRoot : List UInt8 := pk.bytes.toList.drop Sphincs.valueBytes
+def shP : List UInt8 := pk.bytes.toList.take Sphincs.OverPermutation.valueBytes
+def shRoot : List UInt8 := pk.bytes.toList.drop Sphincs.OverPermutation.valueBytes
 def shSig : List UInt8 := σ.bytes.toList
-def shR : List UInt8 := (shSig σ).take Sphincs.valueBytes
+def shR : List UInt8 := (shSig σ).take Sphincs.OverPermutation.valueBytes
 
 /-- `H_msg`'s input and its digest. -/
-def shInput : List UInt8 := Sphincs.messageDigestInput (shR σ) (shP pk) (shRoot pk) m.bytes.toList
-def shDigest : List UInt8 := Id.run (Sphincs.keccak (m := Id) keccakF1600 (shInput pk m σ))
+def shInput : List UInt8 := Sphincs.OverPermutation.messageDigestInput (shR σ) (shP pk) (shRoot pk) m.bytes.toList
+def shDigest : List UInt8 := Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600 (shInput pk m σ))
 
 /-- The index and the FORS leaf indices the digest spells. -/
 def shIndex : ℕ := (spMdOf (shDigest pk m σ)).1
@@ -84,12 +84,12 @@ def shLeaf : ℕ := (Sphincs.position (shIndex pk m σ) 0).2
 
 /-- FORS tree `ch`'s opening: its secret, then its siblings. -/
 def shOpen (ch : ℕ) : List UInt8 :=
-  (Sphincs.chunks (((shSig σ).drop Sphincs.valueBytes).take
-    (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes)))
-    ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes)).getD ch []
-def shSec (ch : ℕ) : List UInt8 := (shOpen σ ch).take Sphincs.valueBytes
+  (Sphincs.OverPermutation.chunks (((shSig σ).drop Sphincs.OverPermutation.valueBytes).take
+    (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.OverPermutation.valueBytes)))
+    ((Sphincs.forsTreeHeight + 1) * Sphincs.OverPermutation.valueBytes)).getD ch []
+def shSec (ch : ℕ) : List UInt8 := (shOpen σ ch).take Sphincs.OverPermutation.valueBytes
 def shFsib (ch z : ℕ) : List UInt8 :=
-  (Sphincs.chunks ((shOpen σ ch).drop Sphincs.valueBytes) Sphincs.valueBytes).getD z []
+  (Sphincs.OverPermutation.chunks ((shOpen σ ch).drop Sphincs.OverPermutation.valueBytes) Sphincs.OverPermutation.valueBytes).getD z []
 
 /-- FORS tree `ch`'s node `z`. -/
 def shFors (ch z : ℕ) : List UInt8 :=
@@ -98,21 +98,21 @@ def shFors (ch z : ℕ) : List UInt8 :=
 /-- The FORS trees' roots and the FORS key. -/
 def shRoots : List UInt8 := (List.range Sphincs.forsTreeCount).flatMap fun ch => shFors pk m σ ch 10
 def shForsKey : List UInt8 :=
-  kHash (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ) ++
+  kHash (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.OverPermutation.AddressType.forsRoots (shLeaf pk m σ) ++
     shRoots pk m σ)
 
 /-! ## The hypertree -/
 
 /-- Layer `l`'s part of the signature: its WOTS+C signature, then its path. -/
 def shPart (l : ℕ) : List UInt8 :=
-  let layers := (shSig σ).drop (Sphincs.valueBytes +
-    Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes))
-  let lower := 4 + Sphincs.chainCount * Sphincs.valueBytes + 5 * Sphincs.valueBytes
+  let layers := (shSig σ).drop (Sphincs.OverPermutation.valueBytes +
+    Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.OverPermutation.valueBytes))
+  let lower := 4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes + 5 * Sphincs.OverPermutation.valueBytes
   [layers.take lower, (layers.drop lower).take lower, layers.drop (2 * lower)].getD l []
 
 /-- Layer `l`'s path's sibling `z`. -/
 def shPathSib (l z : ℕ) : List UInt8 :=
-  (Sphincs.chunks ((shPart σ l).drop (4 + Sphincs.chainCount * Sphincs.valueBytes)) Sphincs.valueBytes).getD z []
+  (Sphincs.OverPermutation.chunks ((shPart σ l).drop (4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes)) Sphincs.OverPermutation.valueBytes).getD z []
 
 /-- Layer `l`'s key's tree and leaf, its path's height. -/
 def shLTree (l : ℕ) : ℕ := (Sphincs.position (shIndex pk m σ) l).1
@@ -208,7 +208,7 @@ variable {pk m σ} {rd : Reader} {bb p : E}
 theorem shIndex_lt : shIndex pk m σ < 2 ^ 28 := by
   simp only [shIndex, spMdOf]
   have := (((shDigest pk m σ).getD 23 0).toNat_lt)
-  have : Sphincs.toNat (((shDigest pk m σ).drop 20).take 3) % 2 ^ 23 < 2 ^ 23 := Nat.mod_lt _ (by norm_num)
+  have : Sphincs.OverPermutation.toNat (((shDigest pk m σ).drop 20).take 3) % 2 ^ 23 < 2 ^ 23 := Nat.mod_lt _ (by norm_num)
   omega
 
 /-- The top leaf's three windows' bits, joined. -/
@@ -298,11 +298,11 @@ theorem sph_tcell_fors {T t : ℕ} (hT : T = t * 2 ^ 24) (ht : t < 256) :
 /-- **A path's T cell** `ep_l + y (tree_l + SP_TREE_TYPE)`: the address of layer `l`'s tree. -/
 theorem sph_tcell_path {l : ℕ} (hl : l < 3) :
     SpTCell ((sphHonest rd bb p pk m σ) (.c 0)) ((spTl l).eval (sphHonest rd bb p pk m σ)) (spP pk) l
-      (shLTree pk m σ l) Sphincs.AddressType.tree 0 := by
+      (shLTree pk m σ l) Sphincs.OverPermutation.AddressType.tree 0 := by
   have hi := shIndex_lt (pk := pk) (m := m) (σ := σ)
   obtain ⟨hep, hep1⟩ := sp_ep_bytes (sph_cs (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ)) hl
   have hkl : ∀ tree : ℕ, K.toBytes ((Prover.treeWord tree).limb 0 + K.ofBits spTreeType) =
-      HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 Sphincs.AddressType.tree ++ HashSig.bigEndian 4 0 := by
+      HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 Sphincs.OverPermutation.AddressType.tree ++ HashSig.bigEndian 4 0 := by
     intro tree
     have e := keyLane_bytes tree (t := 2) (by norm_num) 0
     rwa [show Prover.indexWord 0 = 0 by simp [indexWord_eq, word_zero], add_zero] at e

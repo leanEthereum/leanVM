@@ -44,7 +44,7 @@ def climbAt (node : ℕ → ℕ → HashSig.HashInput → Id HashSig.HashInput) 
 /-- **A climb reaches its last node.** -/
 theorem climb_climbAt (node : ℕ → ℕ → HashSig.HashInput → Id HashSig.HashInput) (v : HashSig.HashInput) (s : ℕ)
     (sib : ℕ → HashSig.HashInput) (n : ℕ) :
-    Id.run (Sphincs.climb node v s ((List.range n).map sib)) = climbAt node v s sib n :=
+    Id.run (Sphincs.OverPermutation.climb node v s ((List.range n).map sib)) = climbAt node v s sib n :=
   climb_of_nodes (cur := climbAt node v s sib) n fun _ _ => rfl
 
 /-- **A `match` holds at the arm `a`** its scrutinee `g^a` names. -/
@@ -59,8 +59,8 @@ theorem match_arm {X : Type} {rd : Reader} {ρ : X → E} {c : Tm X} {arms : Lis
 
 /-- FORS tree `ch`'s node `z` at the leaf index `s`, from the secret `sec` over the siblings `sib`. -/
 def forsAt (P : List UInt8) (tree leaf ch s : ℕ) (sec : List UInt8) (sib : ℕ → List UInt8) : ℕ → List UInt8 :=
-  climbAt (Sphincs.forsNode (m := Id) keccakF1600 P tree leaf ch)
-    (Id.run (Sphincs.forsNode (m := Id) keccakF1600 P tree leaf ch 0 s sec)) s sib
+  climbAt (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf ch)
+    (Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf ch 0 s sec)) s sib
 
 theorem length_forsAt {P : List UInt8} {tree leaf ch s : ℕ} {sec : List UInt8} {sib : ℕ → List UInt8}
     (z : ℕ) : (forsAt P tree leaf ch s sec sib z).length = 18 := by
@@ -85,7 +85,7 @@ structure ForsSlots (ρ : SphName → E) (P : List UInt8) (tree leaf ch s : ℕ)
 
 /-- **A FORS node row holds**: node `z + 1`, its address word the one of its height and index. -/
 theorem fors_node_holds {ch : ℕ} (hch : ch < 16) {P : List UInt8} (hP : P.length = 18) {tree leaf : ℕ}
-    (hc : SpTCell (ρ (.c 0)) ((spT0 spForsType).eval ρ) P 0 tree Sphincs.AddressType.forsTree leaf)
+    (hc : SpTCell (ρ (.c 0)) ((spT0 spForsType).eval ρ) P 0 tree Sphincs.OverPermutation.AddressType.forsTree leaf)
     {h b : ℕ} (hh : h < 32) (hb : b < 32) {sec : List UInt8} {sib : ℕ → List UInt8}
     (hS : ForsSlots ρ P tree leaf ch (32 * h + b) sec sib) {z bit : ℕ} (hz : z < 10) {A : Tm SphName}
     {out : Option (List (Tm SphName) × Fin 8)}
@@ -110,7 +110,7 @@ theorem fors_node_holds {ch : ℕ} (hch : ch < 16) {P : List UInt8} (hP : P.leng
       kstep (thPre (ρ (.c 0)) ((spT0 spForsType).eval ρ) (A.eval ρ))
         (nodeOrder bit (forsAt P tree leaf ch (32 * h + b) sec sib z) (sib z)) := by
     rw [hA, hpre, hbit]
-    show Id.run (Sphincs.forsNode (m := Id) keccakF1600 P tree leaf ch (z + 1) ((32 * h + b) / 2 ^ (z + 1))
+    show Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf ch (z + 1) ((32 * h + b) / 2 ^ (z + 1))
       (if (32 * h + b) / 2 ^ z % 2 = 0 then forsAt P tree leaf ch (32 * h + b) sec sib z ++ sib z
         else sib z ++ forsAt P tree leaf ch (32 * h + b) sec sib z)) = _
     unfold nodeOrder
@@ -149,7 +149,7 @@ theorem fors_node_holds {ch : ℕ} (hch : ch < 16) {P : List UInt8} (hP : P.leng
 nodes `1` to `5`, its accumulators), the high arm `h` (its pins, nodes `6` to `10`, its
 accumulator). -/
 theorem sph_fors_tree_holds {ch : ℕ} (hch : ch < 16) {P : List UInt8} (hP : P.length = 18) {tree leaf : ℕ}
-    (hc : SpTCell (ρ (.c 0)) ((spT0 spForsType).eval ρ) P 0 tree Sphincs.AddressType.forsTree leaf)
+    (hc : SpTCell (ρ (.c 0)) ((spT0 spForsType).eval ρ) P 0 tree Sphincs.OverPermutation.AddressType.forsTree leaf)
     {h b : ℕ} (hh : h < 32) (hb : b < 32) {sec : List UInt8} {sib : ℕ → List UInt8}
     (hS : ForsSlots ρ P tree leaf ch (32 * h + b) sec sib)
     (hfw0 : ρ (.fw (2 * ch)) = gpow b) (hfw1 : ρ (.fw (2 * ch + 1)) = gpow h)

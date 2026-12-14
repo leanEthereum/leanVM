@@ -2,7 +2,7 @@ module
 
 public import Common.LeanDa.WithHash
 public import Common.Lanes
-public import Common.WithHash
+public import Common.RandomPermutation
 
 /-!
 # The statement's LeanDA is the hash-parameter form, the hash over the permutation

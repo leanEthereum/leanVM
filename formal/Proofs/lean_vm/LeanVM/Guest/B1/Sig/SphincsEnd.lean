@@ -186,13 +186,13 @@ theorem spTl2_eval : (spTl 2).eval ρ = (spEpTm 2).eval ρ + word 0 spTreeType :
 theorem sp_tcell_path {pk : Sphincs.PublicKey} {m : HashSig.Message}
     (hc : spCs ρ = Node.LeanSphincsClaim.cells (pk, m)) (h : Cmd.SatList rd ρ spLayers) {l : ℕ} (hl : l < 3) :
     SpTCell (ρ (.c 0)) ((spTl l).eval ρ) (spP pk) l (Sphincs.position (spIndexOf ρ) l).1
-      Sphincs.AddressType.tree 0 := by
+      Sphincs.OverPermutation.AddressType.tree 0 := by
   obtain ⟨ht0, htop, -⟩ := sp_index_words h
   have hi := (sp_hx_pins h).2.2.2.2.2
   obtain ⟨pos0, pos1, pos2⟩ := position_eq hi
   obtain ⟨hep, hep1⟩ := sp_ep_bytes hc hl
   have hkl : ∀ tree : ℕ, K.toBytes ((treeWord tree).limb 0 + K.ofBits spTreeType) =
-      HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 Sphincs.AddressType.tree ++ HashSig.bigEndian 4 0 := by
+      HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 Sphincs.OverPermutation.AddressType.tree ++ HashSig.bigEndian 4 0 := by
     intro tree
     have e := keyLane_bytes tree (t := 2) (by norm_num) 0
     rw [indexWord_zero, add_zero] at e
@@ -248,7 +248,7 @@ cells a key's and a message's, on a memory image's reader and main's window tabl
 theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb))
     {pk : Sphincs.PublicKey} {m : HashSig.Message} (hc : spCs ρ = Node.LeanSphincsClaim.cells (pk, m))
     {ρl : ℕ → LName → E} (hl : ∀ l < 3, SpLayerAt rd ρ l (ρl l)) :
-    Sphincs.verifyWithKeccak pk m (spSigOf ρ ρl) = true := by
+    Sphincs.OverPermutation.verifyWithKeccak pk m (spSigOf ρ ρl) = true := by
   obtain ⟨-, -, -, hL, -⟩ := sp_ref_parts hs
   have hi := (sp_hx_pins hL).2.2.2.2.2
   obtain ⟨pos0, pos1, pos2⟩ := position_eq hi
@@ -256,7 +256,7 @@ theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb 
   obtain ⟨harm, -⟩ := sp_layers_arms hL
   have a1 : spWinArm ρ 1 < 32 := (harm 1 (by omega)).1
   -- each layer's key
-  have hw : ∀ l < 3, Id.run (Sphincs.wotsPublicKeyFromSignature (m := Id) keccakF1600 (spP pk) l
+  have hw : ∀ l < 3, Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) keccakF1600 (spP pk) l
       (Sphincs.position (spIndexOf ρ) l).1 (Sphincs.position (spIndexOf ρ) l).2
       (slotValue (ρ (.signed l 0)) (ρ (.signed l 1))) (spCounterBytes (ρl l) ++ spChainBytes (ρl l))) =
       some (slotValue (ρ (.leaf l 0)) (ρ (.leaf l 1))) := fun l hl' => by
@@ -264,16 +264,16 @@ theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb 
     have e := sl_sound hr (by rw [hbb]; exact hb) (hl l hl').2.1 hP (spLayerCells_of hc hL hl' (hl l hl'))
     rwa [hm0, hm1, hl0, hl1] at e
   have hctr : ∀ l, (spCounterBytes (ρl l)).length = 4 := fun l => by simp [spCounterBytes]
-  have hch : ∀ l, (spChainBytes (ρl l)).length = Sphincs.chainCount * Sphincs.valueBytes := fun l => by
+  have hch : ∀ l, (spChainBytes (ρl l)).length = Sphincs.chainCount * Sphincs.OverPermutation.valueBytes := fun l => by
     rw [spChainBytes, length_flatMap_range (length_spChainValue _)]
     rfl
-  have hpath : ∀ l < 3, Sphincs.chunks (spPathBytes ρ l) Sphincs.valueBytes =
+  have hpath : ∀ l < 3, Sphincs.OverPermutation.chunks (spPathBytes ρ l) Sphincs.OverPermutation.valueBytes =
       (List.range (Sphincs.layerHeights.getD l 0)).map (lSib ρ l) := fun l _ =>
-    chunks_flatMap (f := lSib ρ l) (k := Sphincs.valueBytes) (by decide) (fun _ => length_slotValue _ _) _
+    chunks_flatMap (f := lSib ρ l) (k := Sphincs.OverPermutation.valueBytes) (by decide) (fun _ => length_slotValue _ _) _
   -- the lower layers' paths
-  have hlow : ∀ l < 2, Id.run (Sphincs.climb (Sphincs.treeNode (m := Id) keccakF1600 (spP pk) l
+  have hlow : ∀ l < 2, Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (spP pk) l
       (Sphincs.position (spIndexOf ρ) l).1) (slotValue (ρ (.leaf l 0)) (ρ (.leaf l 1)))
-      (Sphincs.position (spIndexOf ρ) l).2 (Sphincs.chunks (spPathBytes ρ l) Sphincs.valueBytes)) =
+      (Sphincs.position (spIndexOf ρ) l).2 (Sphincs.OverPermutation.chunks (spPathBytes ρ l) Sphincs.OverPermutation.valueBytes)) =
       slotValue (ρ (.signed (l + 1) 0)) (ρ (.signed (l + 1) 1)) := fun l hl' => by
     have e := sp_low_path hP (sp_tcell_path hc hL (by omega : l < 3)) (spLowArm_eqs (harm l hl').2).1
     rw [hpath l (by omega)]
@@ -285,9 +285,9 @@ theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb 
     rw [h5, hleaf]
     exact e
   -- the top layer's path
-  have htop : Id.run (Sphincs.climb (Sphincs.treeNode (m := Id) keccakF1600 (spP pk) 2
+  have htop : Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (spP pk) 2
       (Sphincs.position (spIndexOf ρ) 2).1) (slotValue (ρ (.leaf 2 0)) (ρ (.leaf 2 1)))
-      (Sphincs.position (spIndexOf ρ) 2).2 (Sphincs.chunks (spPathBytes ρ 2) Sphincs.valueBytes)) = spPkRoot pk := by
+      (Sphincs.position (spIndexOf ρ) 2).2 (Sphincs.OverPermutation.chunks (spPathBytes ρ 2) Sphincs.OverPermutation.valueBytes)) = spPkRoot pk := by
     have hc2 := sp_tcell_path hc hL (l := 2) (by omega)
     rw [pos2] at hc2
     have e := sp_top_path hP hc2 hL
@@ -302,7 +302,7 @@ theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb 
   -- FORS
   have hF := sp_fors_sound hs hP (sp_tcell_key hc hL (t := 3) (by norm_num))
     (sp_tcell_key hc hL (t := 4) (by norm_num))
-  show Id.run (Sphincs.verifyBytes (m := Id) keccakF1600 pk.bytes.toList m.bytes.toList
+  show Id.run (Sphincs.OverPermutation.verifyBytes (m := Id) keccakF1600 pk.bytes.toList m.bytes.toList
     (spSigOf ρ ρl).bytes.toList) = true
   rw [spSigOf_bytes, spSigBytes_eq]
   exact verifyBytes_of keccakF1600 (by simp) (by simp) (length_spRandBytes ρ) (length_spForsBytes ρ)

@@ -1,7 +1,7 @@
 module
 
 public import Common.Codec
-public import Spec.LeanXmss
+public import Common.LeanXmss.Fields
 
 /-!
 # leanXMSS's byte codecs
@@ -54,8 +54,8 @@ public theorem PublicKey.fields_toPublicKey (publicKey : PublicKey) :
 public theorem SignatureFields.length_toBytes (fields : SignatureFields) :
     fields.toBytes.length = signatureByteCount := by
   simp only [SignatureFields.toBytes, List.length_append, littleEndianBytes, List.length_ofFn,
-    digestsPayload_length, signatureByteCount]
-  omega
+    digestsPayload_length]
+  simp only [signatureByteCount, HashSig.valueBytes, chainCount, logLifetime]
 
 /-- A signature's bytes are its fields' bytes. -/
 public theorem SignatureFields.toSignature_bytes (fields : SignatureFields) :
@@ -89,7 +89,9 @@ public theorem Signature.fields_toBytes (signature : Signature) :
   have hlen : signature.bytes.toList.length = signatureByteCount := Vector.length_toList
   simp only [Signature.fields, SignatureFields.toBytes]
   generalize signature.bytes.toList = list at hlen ⊢
-  simp only [signatureByteCount] at hlen
+  simp only [signatureByteCount, HashSig.valueBytes, chainCount, logLifetime] at hlen
+  have hc : chainCount = 72 := rfl
+  have hh : logLifetime = 32 := rfl
   have hidx : BitVec.ofNat 32 (ofLittleEndianBytes 4 (list.take 4)).toNat =
       ofLittleEndianBytes 4 (list.take 4) := by
     apply BitVec.eq_of_toNat_eq

@@ -17,7 +17,7 @@ public import LeanVM.Guest.B1.Sig.SpRows
 by its bit, the tail run `NT`: its two output cells hold, at byte `2 c`, the step over its prefix of
 the two values in that order (`spThNode_sat`).
 
-A path climbs (`Sphincs.climb`) when each node is the hash of the node below and the sibling in the
+A path climbs (`Sphincs.OverPermutation.climb`) when each node is the hash of the node below and the sibling in the
 order of the index's bit (`climb_of_nodes`).
 -/
 
@@ -77,11 +77,11 @@ theorem climb_of_nodes {node : ℕ → ℕ → HashSig.HashInput → Id HashSig.
     {sib cur : ℕ → HashSig.HashInput} :
     ∀ n, (∀ z < n, cur (z + 1) = Id.run (node (z + 1) (index / 2 ^ (z + 1))
         (if index / 2 ^ z % 2 = 0 then cur z ++ sib z else sib z ++ cur z))) →
-      Id.run (Sphincs.climb node (cur 0) index ((List.range n).map sib)) = cur n
+      Id.run (Sphincs.OverPermutation.climb node (cur 0) index ((List.range n).map sib)) = cur n
   | 0, _ => rfl
   | n + 1, h => by
     have ih := climb_of_nodes n fun z hz => h z (by omega)
-    unfold Sphincs.climb at ih ⊢
+    unfold Sphincs.OverPermutation.climb at ih ⊢
     rw [zipIdx_map_range] at ih ⊢
     rw [List.range_succ, List.map_append, List.foldlM_append]
     simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure, Id.run_bind]

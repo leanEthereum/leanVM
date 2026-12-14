@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanXmss
+public import Common.LeanXmss.Fields
 public import Common.RandomPermutation
 
 /-!
@@ -64,7 +64,7 @@ def leafHashWithHash (parameter : PublicParameter) (key : LeafIndex)
 /-- `D`, the first 18 bytes of `H(rho || P || root || M' || BE_32(e))` (`message_digest`). -/
 def messageDigestWithHash (parameter : PublicParameter) (root : Digest) (key : LeafIndex)
     (message : Message) (randomness : Randomizer) : m Digest := do
-  return truncateHash (← oracleHashWithHash (digestInput randomness parameter root message key))
+  return truncateHash (← oracleHashWithHash (digestInputFields randomness parameter root message key))
 
 /-- `Ots.leaf` (`wots_leaf`): the leaf a claimed one-time signature recovers, or nothing if its
 digest is not a codeword. -/

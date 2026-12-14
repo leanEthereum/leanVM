@@ -8,7 +8,7 @@
 
 module
 
-public import Spec.LeanXmss
+public import Common.LeanXmss.Fields
 public import Mathlib.Algebra.BigOperators.Fin
 import Common.LeanXmss.Codec
 import Mathlib.Tactic.IntervalCases

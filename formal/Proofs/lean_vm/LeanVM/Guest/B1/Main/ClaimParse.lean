@@ -8,6 +8,7 @@
 module
 
 public import Spec.LeanVmGuestProver
+public import LeanVM.Guest.XmssFields
 import Common.Codec
 import Common.Lanes
 
@@ -148,10 +149,11 @@ private theorem padBlock_getD {x : List UInt8} (hx : x.length < rate - 1) {i : N
 /-- **A leanXMSS claim read back from its cells** is the claim. -/
 theorem LeanXmssClaim.ofCells_cells (c : LeanXmssClaim) : LeanXmssClaim.ofCells c.cells = c := by
   obtain ⟨⟨pk⟩, ⟨m⟩⟩ := c
+  rw [LeanXmssClaim.cells_eq_fields]
   set f := LeanXmss.PublicKey.fields ⟨pk⟩
-  set x := LeanXmss.digestInput 0 f.parameter f.root ⟨m⟩ ⟨0, by decide⟩
+  set x := LeanXmss.digestInputFields 0 f.parameter f.root ⟨m⟩ ⟨0, by decide⟩
   have hl : x.length = 122 := by
-    simp [x, LeanXmss.digestInput, LeanXmss.framedMessage, LeanXmss.context,
+    simp [x, LeanXmss.digestInputFields, LeanXmss.framedMessage, LeanXmss.context,
       length_le18, HashSig.length_littleEndianBytes_digest, HashSig.bigEndian]
   have hx : ∀ a n, a + n ≤ 122 → (List.range n).map (fun k ↦ (claimBlock x).getD (a + k) 0) =
       (List.range n).map (fun k ↦ x.getD (a + k) 0) := fun a n h ↦ by
@@ -160,17 +162,17 @@ theorem LeanXmssClaim.ofCells_cells (c : LeanXmssClaim) : LeanXmssClaim.ofCells 
     rw [hb, padBlock_getD (by rw [hl]; decide) (by simp at hk; omega)]
   have hroot : (List.range 18).map (fun k ↦ x.getD (36 + k) 0) = HashSig.littleEndianBytes 18 f.root :=
     range_map_mid (pre := HashSig.littleEndianBytes 18 0 ++ HashSig.littleEndianBytes 18 f.parameter)
-      (by simp only [x, LeanXmss.digestInput, List.append_assoc]; exact rfl)
+      (by simp only [x, LeanXmss.digestInputFields, List.append_assoc]; exact rfl)
       (by simp [length_le18]) (HashSig.length_littleEndianBytes_digest _)
   have hmsg : (List.range 36).map (fun k ↦ x.getD (82 + k) 0) = m.toList :=
     range_map_mid (pre := HashSig.littleEndianBytes 18 0 ++ HashSig.littleEndianBytes 18 f.parameter ++
         HashSig.littleEndianBytes 18 f.root ++ ([0, UInt8.ofNat LeanXmss.context.length] ++ LeanXmss.context))
-      (by simp only [x, LeanXmss.digestInput, LeanXmss.framedMessage,
+      (by simp only [x, LeanXmss.digestInputFields, LeanXmss.framedMessage,
         List.append_assoc]; exact rfl)
       (by simp [length_le18, HashSig.length_littleEndianBytes_digest, LeanXmss.context])
       (by simp)
-  simp only [LeanXmssClaim.ofCells, LeanXmssClaim.cells, bytes_0_18, bytes_52_70, bytes_82_118]
-  rw [← show f = (LeanXmss.PublicKey.mk pk).fields from rfl, hx 36 18 (by decide), hx 82 36 (by decide),
+  simp only [LeanXmssClaim.ofCells, bytes_0_18, bytes_52_70, bytes_82_118]
+  rw [hx 36 18 (by decide), hx 82 36 (by decide),
     hroot, hmsg, range_map_getD (length_le18 _)]
   simp only [f, LeanXmss.PublicKey.fields, halves, bytesVector_toList]
 
@@ -178,9 +180,9 @@ theorem LeanXmssClaim.ofCells_cells (c : LeanXmssClaim) : LeanXmssClaim.ofCells 
 theorem LeanSphincsClaim.ofCells_cells (c : LeanSphincsClaim) :
     LeanSphincsClaim.ofCells c.cells = c := by
   obtain ⟨⟨pk⟩, ⟨m⟩⟩ := c
-  set x := Sphincs.messageDigestInput (List.replicate 18 0) (pk.toList.take 18) (pk.toList.drop 18) m.toList
+  set x := Sphincs.messageDigestInput (List.replicate 18 0) (pk.toList.take 18) (pk.toList.drop 18) ⟨m⟩
   have hl : x.length = 132 := by
-    simp [x, Sphincs.messageDigestInput, Sphincs.messageFrame, Sphincs.contextString]
+    simp [x, Sphincs.messageDigestInput, HashSig.frame, Sphincs.contextString]
   have hx : ∀ a n, a + n ≤ 132 → (List.range n).map (fun k ↦ (claimBlock x).getD (a + k) 0) =
       (List.range n).map (fun k ↦ x.getD (a + k) 0) := fun a n h ↦ by
     have hb : claimBlock x = padBlock x := by simp [claimBlock, hl, rate]
@@ -191,10 +193,11 @@ theorem LeanSphincsClaim.ofCells_cells (c : LeanSphincsClaim) :
       (by simp only [x, Sphincs.messageDigestInput, List.append_assoc]; exact rfl) (by simp) (by simp)
   have hmsg : (List.range 36).map (fun k ↦ x.getD (96 + k) 0) = m.toList :=
     range_map_mid (rest := []) (pre := List.replicate 18 0 ++ pk.toList.take 18 ++ pk.toList.drop 18 ++
-        Sphincs.messageFrame)
+        HashSig.frame Sphincs.contextString)
       (by simp only [x, Sphincs.messageDigestInput, List.append_assoc, List.append_nil])
-      (by simp [Sphincs.messageFrame, Sphincs.contextString]) (by simp)
-  simp only [LeanSphincsClaim.ofCells, LeanSphincsClaim.cells, bytes_0_18, bytes_52_70, bytes_80_116]
+      (by simp [HashSig.frame, Sphincs.contextString]) (by simp)
+  simp only [LeanSphincsClaim.ofCells, LeanSphincsClaim.cells, Sphincs.PublicKey.seed,
+    Sphincs.PublicKey.root, HashSig.valueBytes, bytes_0_18, bytes_52_70, bytes_80_116]
   rw [hx 36 18 (by decide), hx 96 36 (by decide), hroot, hmsg,
     range_map_getD (show (pk.toList.take 18).length = 18 by simp), List.take_append_drop, bytesVector_toList,
     bytesVector_toList]

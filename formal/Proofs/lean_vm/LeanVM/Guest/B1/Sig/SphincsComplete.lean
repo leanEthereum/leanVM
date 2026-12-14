@@ -112,7 +112,7 @@ theorem verify_lean_sphincs_complete {C : CallRel} {σ : Val}
     (hC : ∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets) (hm : MemOK rd 256)
     (hbb : ByteBits rd (σ sphBb))
     (hc : ClaimAt rd (σ sphSigner) (Node.LeanSphincsClaim.toClaim (pk, m)))
-    (hv : Sphincs.verifyWithKeccak pk m sig = true) :
+    (hv : Sphincs.OverPermutation.verifyWithKeccak pk m sig = true) :
     Completes C rd sphLo sphHi sphSeg σ fun σ' =>
       σ' = sphPatch σ (sphHonest rd (σ sphBb) (σ sphSigner) pk m sig) ∧
         ∀ σ'', AgreeBelow sphHi σ' σ'' → SplicePops rd σ'' sphSeg
@@ -247,7 +247,7 @@ theorem limb0_mul_ofK (x : E) (a : K) : (x * ofK a).limb 0 = x.limb 0 * a := by
 arguments, under which the body holds returning the layer's leaf's words, popping `spLayerPops`,
 calling nothing, loading only the window table's first `256` words. -/
 theorem sp_layer_honest {C : CallRel} {bb p : E} (hm : MemOK rd 256) (hbb : ByteBits rd bb)
-    (hv : Sphincs.verifyWithKeccak pk m sig = true) {l : ℕ} (hl : l < 3) :
+    (hv : Sphincs.OverPermutation.verifyWithKeccak pk m sig = true) {l : ℕ} (hl : l < 3) :
     ∃ σl : Val, Fn.«sp_layer».core.params.map σl = (spLayerArgs l).map (Tm.eval (sphHonest rd bb p pk m sig)) ∧
       Stmt.HoldsList C rd σl Fn.«sp_layer».core.body False
         (· = [sphHonest rd bb p pk m sig (.leaf l 0), sphHonest rd bb p pk m sig (.leaf l 1)]) ∧

@@ -5,6 +5,7 @@ public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Ram.Lang.Flat.Encode
 import Common.Codec
 import Common.LeanXmss.Codec
+public import Common.LeanSphincs.OverPermutation
 
 /-!
 # Signatures as bytes, as the decoder's program writes them

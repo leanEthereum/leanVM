@@ -201,7 +201,7 @@ noncomputable def hStarts : Pop := ("wots_chain", (List.finRange LeanXmss.chainC
   valueCells (sig.chainValues i))
 
 /-- The hints, entry by entry. -/
-theorem xmssHints_eq : Prover.xmssHints pk m sig =
+theorem xmssHints_eq : Prover.xmssHintsFields pk m sig =
     [hClaim pk m, hIndex sig, hWindows sig, hQ sig, hStream pk m sig, hEdges pk m sig, hSibs sig, hRand sig,
       hDigits pk m sig, hStarts sig] := rfl
 
@@ -213,7 +213,7 @@ noncomputable def xmssPops : List Pop :=
     hStarts sig, hSibs sig, hQ sig]
 
 /-- **The guest's pops are the hints, stream by stream.** -/
-theorem xmssPops_sameStreams : SameStreams (xmssPops pk m sig) (Prover.xmssHints pk m sig) := by
+theorem xmssPops_sameStreams : SameStreams (xmssPops pk m sig) (Prover.xmssHintsFields pk m sig) := by
   rw [xmssHints_eq, xmssPops]
   intro s
   simp only [List.filter_cons, List.filter_nil, hClaim, hIndex, hWindows, hQ, hStream, hEdges, hSibs, hRand,

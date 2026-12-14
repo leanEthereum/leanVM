@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Sig.ClaimCanonDefs
 public import LeanVM.Guest.Core
 public import Spec.LeanVmGuestProver
+public import Common.LeanSphincs.OverPermutation
 public import LeanVM.Guest.B1.Main.ClaimParse
 import LeanVM.Guest.Value.KeccakLayout
 public import LeanVM.Guest.Value.KeccakSponge
@@ -241,7 +242,7 @@ def lxBlk (P R M : ℕ → UInt8) (j : ℕ) : UInt8 :=
     (if j = 122 then 1 else 0) ^^^ (if j = 135 then 0x80 else 0)
 
 /-- leanSPHINCS's framing before the message. -/
-def spFrame : List UInt8 := Sphincs.messageFrame
+def spFrame : List UInt8 := Sphincs.OverPermutation.messageFrame
 
 /-- **leanSPHINCS's claim block**, byte `j`. -/
 def spBlk (P R M : ℕ → UInt8) (j : ℕ) : UInt8 :=
@@ -255,18 +256,18 @@ private theorem length_spFrame : spFrame.length = 42 := by decide
 
 set_option linter.unusedSimpArgs false in
 theorem lx_block (f : LeanXmss.PublicKeyFields) (M : HashSig.Message) (j : ℕ) :
-    (padBlock (LeanXmss.digestInput 0 f.parameter f.root M ⟨0, by decide⟩)).getD j 0 =
+    (padBlock (LeanXmss.digestInputFields 0 f.parameter f.root M ⟨0, by decide⟩)).getD j 0 =
       lxBlk (fun k ↦ (HashSig.littleEndianBytes 18 f.parameter).getD k 0)
         (fun k ↦ (HashSig.littleEndianBytes 18 f.root).getD k 0) (fun k ↦ M.bytes.toList.getD k 0) j := by
-  have hx : LeanXmss.digestInput 0 f.parameter f.root M ⟨0, by decide⟩ =
+  have hx : LeanXmss.digestInputFields 0 f.parameter f.root M ⟨0, by decide⟩ =
       List.replicate 18 0 ++ (HashSig.littleEndianBytes 18 f.parameter ++
         (HashSig.littleEndianBytes 18 f.root ++ (lxFrame ++ (M.bytes.toList ++ List.replicate 4 0)))) := by
-    simp only [LeanXmss.digestInput, LeanXmss.framedMessage, lxFrame, List.append_assoc]
+    simp only [LeanXmss.digestInputFields, LeanXmss.framedMessage, lxFrame, List.append_assoc]
     rfl
   have l1 : (HashSig.littleEndianBytes 18 f.parameter).length = 18 := HashSig.length_littleEndianBytes _ _
   have l2 : (HashSig.littleEndianBytes 18 f.root).length = 18 := HashSig.length_littleEndianBytes _ _
   have l3 : M.bytes.toList.length = 36 := by simp
-  have hl : (LeanXmss.digestInput 0 f.parameter f.root M ⟨0, by decide⟩).length = 122 := by
+  have hl : (LeanXmss.digestInputFields 0 f.parameter f.root M ⟨0, by decide⟩).length = 122 := by
     rw [hx]; simp [length_lxFrame, l1, l2]
   by_cases hj : j < 136
   · rw [getD_padBlock _ (by rw [hl]; decide) (by rw [rate]; exact hj), hl, hx]
@@ -292,12 +293,12 @@ theorem lx_block (f : LeanXmss.PublicKeyFields) (M : HashSig.Message) (j : ℕ) 
 
 set_option linter.unusedSimpArgs false in
 theorem sp_block (pk : List UInt8) (M : List UInt8) (hpk : pk.length = 36) (hM : M.length = 36) (j : ℕ) :
-    (padBlock (Sphincs.messageDigestInput (List.replicate 18 0) (pk.take 18) (pk.drop 18) M)).getD j 0 =
+    (padBlock (Sphincs.OverPermutation.messageDigestInput (List.replicate 18 0) (pk.take 18) (pk.drop 18) M)).getD j 0 =
       spBlk (fun k ↦ (pk.take 18).getD k 0) (fun k ↦ (pk.drop 18).getD k 0) (fun k ↦ M.getD k 0) j := by
-  have hx : Sphincs.messageDigestInput (List.replicate 18 0) (pk.take 18) (pk.drop 18) M =
+  have hx : Sphincs.OverPermutation.messageDigestInput (List.replicate 18 0) (pk.take 18) (pk.drop 18) M =
       List.replicate 18 0 ++ (pk.take 18 ++ (pk.drop 18 ++ (spFrame ++ M))) := by
-    simp only [Sphincs.messageDigestInput, spFrame, List.append_assoc]
-  have hl : (Sphincs.messageDigestInput (List.replicate 18 0) (pk.take 18) (pk.drop 18) M).length = 132 := by
+    simp only [Sphincs.OverPermutation.messageDigestInput, spFrame, List.append_assoc]
+  have hl : (Sphincs.OverPermutation.messageDigestInput (List.replicate 18 0) (pk.take 18) (pk.drop 18) M).length = 132 := by
     rw [hx]; simp [length_spFrame, hpk, hM]
   by_cases hj : j < 136
   · rw [getD_padBlock _ (by rw [hl]; decide) (by rw [rate]; exact hj), hl, hx]
@@ -341,10 +342,10 @@ def spTpl (P R M : ℕ → UInt8) (i : ℕ) : UInt8 :=
   if i < 18 then P i else if i < 32 then 0 else if i < 80 then spBlk P R M (i - 16) else spBlk P R M (i + 16)
 
 theorem length_lxIn (f : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
-    (LeanXmss.digestInput 0 f.parameter f.root M ⟨0, by decide⟩).length = 122 := by
+    (LeanXmss.digestInputFields 0 f.parameter f.root M ⟨0, by decide⟩).length = 122 := by
   have l18 : ∀ v : BitVec (8 * 18), (HashSig.littleEndianBytes 18 v).length = 18 :=
     fun v ↦ HashSig.length_littleEndianBytes 18 v
-  simp [LeanXmss.digestInput, LeanXmss.framedMessage, LeanXmss.context, l18,
+  simp [LeanXmss.digestInputFields, LeanXmss.framedMessage, LeanXmss.context, l18,
     HashSig.length_littleEndianBytes_digest, HashSig.bigEndian]
 
 theorem lx_cellByte (cl : Node.LeanXmssClaim) {a r : ℕ} (ha : a < 8) (hr : r < 16) :
@@ -353,19 +354,27 @@ theorem lx_cellByte (cl : Node.LeanXmssClaim) {a r : ℕ} (ha : a < 8) (hr : r <
         (fun k ↦ (HashSig.littleEndianBytes 18 cl.1.fields.root).getD k 0) (fun k ↦ cl.2.bytes.toList.getD k 0)
         (16 * a + r) := by
   have hp : (HashSig.littleEndianBytes 18 cl.1.fields.parameter).length = 18 := HashSig.length_littleEndianBytes _ _
-  rw [Node.LeanXmssClaim.cells, packed_cellByte _ _ _ hp (by rw [length_lxIn]; decide) ha hr, lx_block, lx_block]
+  rw [Node.LeanXmssClaim.cells_eq_fields, packed_cellByte _ _ _ hp (by rw [length_lxIn]; decide) ha hr, lx_block,
+    lx_block]
   unfold lxTpl
   interval_cases a <;> split_ifs <;> first | omega | rfl | (congr 1; omega) | exact getD_of_length_le (by omega)
+
+/-- A leanSPHINCS claim's cells over the key's bytes and the old message digest input. -/
+theorem sp_cells_eq (cl : Node.LeanSphincsClaim) :
+    cl.cells = Node.packedClaimCells (cl.1.bytes.toList.take 18)
+      (Sphincs.OverPermutation.messageDigestInput (List.replicate 18 0) (cl.1.bytes.toList.take 18)
+        (cl.1.bytes.toList.drop 18) cl.2.bytes.toList) 12 :=
+  rfl
 
 theorem sp_cellByte (cl : Node.LeanSphincsClaim) {a r : ℕ} (ha : a < 8) (hr : r < 16) :
     cellByte (cl.cells.getD a 0) r =
       spTpl (fun k ↦ (cl.1.bytes.toList.take 18).getD k 0) (fun k ↦ (cl.1.bytes.toList.drop 18).getD k 0)
         (fun k ↦ cl.2.bytes.toList.getD k 0) (16 * a + r) := by
   have hp : (cl.1.bytes.toList.take 18).length = 18 := by simp
-  have hl : (Sphincs.messageDigestInput (List.replicate 18 0) (cl.1.bytes.toList.take 18)
+  have hl : (Sphincs.OverPermutation.messageDigestInput (List.replicate 18 0) (cl.1.bytes.toList.take 18)
       (cl.1.bytes.toList.drop 18) cl.2.bytes.toList).length = 132 := by
-    simp [Sphincs.messageDigestInput, Sphincs.messageFrame, Sphincs.contextString]
-  rw [Node.LeanSphincsClaim.cells, packed_cellByte _ _ _ hp (by rw [hl]; decide) ha hr, sp_block _ _ (by simp) (by simp),
+    simp [Sphincs.OverPermutation.messageDigestInput, Sphincs.OverPermutation.messageFrame, Sphincs.contextString]
+  rw [sp_cells_eq, packed_cellByte _ _ _ hp (by rw [hl]; decide) ha hr, sp_block _ _ (by simp) (by simp),
     sp_block _ _ (by simp) (by simp)]
   unfold spTpl
   interval_cases a <;> split_ifs <;> first | omega | rfl | (congr 1; omega) | exact getD_of_length_le (by omega)
@@ -467,7 +476,7 @@ theorem lx_of_shape {h0 h1 h2 h3 h4 h5 h6 h7 : E} (hs : LxShape h0 h1 h2 h3 h4 h
     (Node.LeanXmssClaim.ofCells [h0, h1, h2, h3, h4, h5, h6, h7]).cells = [h0, h1, h2, h3, h4, h5, h6, h7] := by
   obtain ⟨⟨s1, s2, s3⟩, s4, s5, s7⟩ := hs
   obtain ⟨dP, dR, dM⟩ := lx_ofCells_data (H := [h0, h1, h2, h3, h4, h5, h6, h7]) rfl
-  apply List.ext_getElem (by simp [Node.LeanXmssClaim.cells, Node.packedClaimCells])
+  apply List.ext_getElem (by simp [Node.LeanXmssClaim.cells_eq_fields, Node.packedClaimCells])
   intro a h1' h2'
   rw [getElem_eq_getD _ h1', getElem_eq_getD _ h2']
   refine eq_of_cellByte (limb2_getD (packedClaimCells_limb2 _ _ _) a) (limb2_getD ht a) fun r hr => ?_

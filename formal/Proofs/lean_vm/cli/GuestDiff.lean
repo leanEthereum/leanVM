@@ -83,10 +83,10 @@ def nodeRel (c : Case) : List (String × Bool) :=
       (s!"child {i}'s proof verifies", verifyDeferred bytecode c.iv (statementDigest c.iv ch.statement)
         ch.freshClaim ch.proof)]) ++
   held w.children "leanXMSS" s.claims.xmss w.xmssSignatures (fun cl σ
-      => LeanXmss.verifyWithKeccak cl.1 cl.2 σ)
+      => LeanXmss.verify cl.1 cl.2 σ)
     (·.statement.claims.xmss) ++
   held w.children "leanSPHINCS" s.claims.sphincs w.sphincsSignatures (fun cl σ
-      => Sphincs.verifyWithKeccak cl.1 cl.2 σ)
+      => Sphincs.verify cl.1 cl.2 σ)
     (·.statement.claims.sphincs) ++
   (match w.daMatrix with
     | some (cl, m) =>

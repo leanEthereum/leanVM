@@ -92,7 +92,7 @@ structure RawSData (nrs Y X nrx cv tb bb : ℕ) (Lin : Layout) where
   msg : ℕ → HashSig.Message
   sig : ℕ → Sphincs.Signature
   slot_lt : ∀ j < nrs, slot j < Y
-  verify : ∀ j < nrs, Sphincs.verifyWithKeccak (pk j) (msg j) (sig j) = true
+  verify : ∀ j < nrs, Sphincs.OverPermutation.verifyWithKeccak (pk j) (msg j) (sig j) = true
   cover : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ j < nrs,
     LoadHolds rd (gen ^ cv) (X + slot j) (gen ^ (nrx + j))
   claim : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ j < nrs,

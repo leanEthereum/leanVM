@@ -19,7 +19,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The digest's bits
 
-Read the digest's first 24 bytes as one big-endian number `T` (`Sphincs.toNat`). It is 37 fields
+Read the digest's first 24 bytes as one big-endian number `T` (`Sphincs.OverPermutation.toNat`). It is 37 fields
 (`spE`, `spN`): FORS tree `ch`'s low half (step `2 ch`) and its high half (step `2 ch + 1`), five bits
 each, from `T`'s bit `32` up, then the index windows' bytes and bits below them. Step `s`'s
 dispatch adds to digest cell `q` the constant `spCst s k q` of its value `k`: its value's bits at
@@ -370,7 +370,7 @@ theorem testBit_cellsByte (x z : E) {k b : ℕ} (hk : k < 24) (hb : b < 8) :
 
 /-- `T`'s bit `t < 192`: bit `t % 8` of the digest's byte `23 - t / 8`. -/
 theorem testBit_toNat24 (D : List UInt8) (hD : 24 ≤ D.length) {t : ℕ} (ht : t < 192) :
-    (Sphincs.toNat (D.take 24)).testBit t = (D.getD (23 - t / 8) 0).toNat.testBit (t % 8) := by
+    (Sphincs.OverPermutation.toNat (D.take 24)).testBit t = (D.getD (23 - t / 8) 0).toNat.testBit (t % 8) := by
   have hl : (D.take 24).length = 24 := by simp; omega
   have hk : 23 - t / 8 < (D.take 24).length := by rw [hl]; omega
   have e := toNat_div_mod (D.take 24) hk
@@ -383,7 +383,7 @@ theorem testBit_toNat24 (D : List UInt8) (hD : 24 ≤ D.length) {t : ℕ} (ht : 
 
 /-- **`T`'s bit `t` is its cell's**: bit `spCellR t` of cell `spCellQ t`'s sum. -/
 theorem sp_T_bit (hs : Cmd.SatList rd ρ sphincsRef) {t : ℕ} (ht : t < 192) :
-    (Sphincs.toNat (((cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1)))).take 24)).testBit t =
+    (Sphincs.OverPermutation.toNat (((cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1)))).take 24)).testBit t =
       (spCellN ρ (spCellQ t)).testBit (spCellR t) := by
   obtain ⟨hk, -⟩ := sp_acc_eqs hs
   obtain ⟨h0, h1⟩ := sp_digest_cells hs
@@ -462,7 +462,7 @@ theorem sp_cellN_bit (hk : ∀ s < 37, spKv ρ s < 2 ^ spN s) {t : ℕ} (ht : t 
 
 /-- **Each field of `T` is its step's value.** -/
 theorem sp_field (hs : Cmd.SatList rd ρ sphincsRef) {s : ℕ} (hs37 : s < 37) :
-    Sphincs.toNat (((cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1)))).take 24) / 2 ^ spE s % 2 ^ spN s = spKv ρ s := by
+    Sphincs.OverPermutation.toNat (((cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1)))).take 24) / 2 ^ spE s % 2 ^ spN s = spKv ρ s := by
   have hk := (sp_acc_eqs hs).1
   apply Nat.eq_of_testBit_eq
   intro j
@@ -482,15 +482,15 @@ theorem sp_field (hs : Cmd.SatList rd ρ sphincsRef) {s : ℕ} (hs37 : s < 37) :
 noncomputable def spIndicesOf (ρ : SphName → E) : List ℕ :=
   (List.range spTrees).map fun c => 32 * spFwArm ρ (2 * c + 1) + spFwArm ρ (2 * c)
 
-/-- What `Sphincs.messageDigest` reads off its digest `d`: the index, the FORS leaf indices. -/
+/-- What `Sphincs.OverPermutation.messageDigest` reads off its digest `d`: the index, the FORS leaf indices. -/
 def spMdOf (d : HashSig.HashInput) : ℕ × List ℕ :=
-  (Sphincs.toNat ((d.drop 20).take 3) % 2 ^ 23 * 2 ^ 5 + (d.getD 23 0).toNat % 2 ^ 5,
+  (Sphincs.OverPermutation.toNat ((d.drop 20).take 3) % 2 ^ 23 * 2 ^ 5 + (d.getD 23 0).toNat % 2 ^ 5,
     (List.range Sphincs.forsTreeCount).map fun c =>
-      Sphincs.toNat (d.take 20) / 2 ^ (160 - Sphincs.forsTreeHeight * (c + 1)) % 2 ^ Sphincs.forsTreeHeight)
+      Sphincs.OverPermutation.toNat (d.take 20) / 2 ^ (160 - Sphincs.forsTreeHeight * (c + 1)) % 2 ^ Sphincs.forsTreeHeight)
 
 theorem messageDigest_eq (π : KeccakState → KeccakState) (R P root msg : HashSig.HashInput) :
-    Id.run (Sphincs.messageDigest (m := Id) π R P root msg) =
-      spMdOf (Id.run (Sphincs.keccak (m := Id) π (Sphincs.messageDigestInput R P root msg))) := rfl
+    Id.run (Sphincs.OverPermutation.messageDigest (m := Id) π R P root msg) =
+      spMdOf (Id.run (Sphincs.OverPermutation.keccak (m := Id) π (Sphincs.OverPermutation.messageDigestInput R P root msg))) := rfl
 
 /-- **The digest's cells give the windows' index and the FORS trees' leaves.** -/
 theorem sp_md_cells (hs : Cmd.SatList rd ρ sphincsRef) :
@@ -498,7 +498,7 @@ theorem sp_md_cells (hs : Cmd.SatList rd ρ sphincsRef) :
   generalize hD : (cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1))) = D
   have hlen : D.length = 32 := by rw [← hD]; simp [cellBytes, K.toBytes, wordBytes_eq_map]
   have hf := fun s (h : s < 37) => hD ▸ sp_field hs h
-  generalize hT : Sphincs.toNat (D.take 24) = T at hf
+  generalize hT : Sphincs.OverPermutation.toNat (D.take 24) = T at hf
   -- `T` from its parts
   have hsplit : D.take 24 = D.take 20 ++ ((D.drop 20).take 3 ++ [D.getD 23 0]) := by
     rw [show (24 : ℕ) = 20 + (3 + 1) from rfl, List.take_add, List.take_add, List.drop_drop,
@@ -507,10 +507,10 @@ theorem sp_md_cells (hs : Cmd.SatList rd ρ sphincsRef) :
   have hb3 := toNat_lt ((D.drop 20).take 3)
   have hl3 : ((D.drop 20).take 3).length = 3 := by simp; omega
   have hd23 := (D.getD 23 0).toNat_lt
-  have hT' : T = Sphincs.toNat (D.take 20) * 2 ^ 32 + (Sphincs.toNat ((D.drop 20).take 3) * 256 +
+  have hT' : T = Sphincs.OverPermutation.toNat (D.take 20) * 2 ^ 32 + (Sphincs.OverPermutation.toNat ((D.drop 20).take 3) * 256 +
       (D.getD 23 0).toNat) := by
     rw [← hT, hsplit, toNat_append, toNat_append]
-    simp [Sphincs.toNat, hl3]
+    simp [Sphincs.OverPermutation.toNat, hl3]
   rw [hl3] at hb3
   have hk := (sp_acc_eqs hs).1
   unfold spMdOf
@@ -539,7 +539,7 @@ theorem sp_md_cells (hs : Cmd.SatList rd ρ sphincsRef) :
     have kh : spKv ρ (2 * c + 1) = spFwArm ρ (2 * c + 1) := by unfold spKv; rw [ite_eq_left (by omega)]
     rw [el, nl, kl] at fl
     rw [eh, nh, kh, pow_add, ← Nat.div_div_eq_div_mul] at fh
-    have e : Sphincs.toNat (D.take 20) / 2 ^ (160 - Sphincs.forsTreeHeight * (c + 1)) =
+    have e : Sphincs.OverPermutation.toNat (D.take 20) / 2 ^ (160 - Sphincs.forsTreeHeight * (c + 1)) =
         T / 2 ^ (182 - 10 * c) := by
       rw [show 182 - 10 * c = 32 + (160 - Sphincs.forsTreeHeight * (c + 1)) by
         simp only [Sphincs.forsTreeHeight]; omega, pow_add, ← Nat.div_div_eq_div_mul, hT']

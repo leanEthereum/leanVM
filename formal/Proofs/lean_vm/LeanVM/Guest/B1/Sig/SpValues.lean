@@ -392,7 +392,7 @@ section Index
 
 variable {d20 d21 d22 d23 : ℕ}
 
-/-- The index the digest's bytes `20` to `23` spell (`Sphincs.messageDigest`). -/
+/-- The index the digest's bytes `20` to `23` spell (`Sphincs.OverPermutation.messageDigest`). -/
 def spIndexOfBytes (d20 d21 d22 d23 : ℕ) : ℕ := (d20 * 2 ^ 16 + d21 * 2 ^ 8 + d22) % 2 ^ 23 * 2 ^ 5 + d23 % 2 ^ 5
 
 /-- **The windows' bytes**: the bottom leaf is byte `23`'s low `5` bits, the middle leaf byte

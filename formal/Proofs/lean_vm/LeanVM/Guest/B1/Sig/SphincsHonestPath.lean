@@ -28,7 +28,7 @@ open LeanVM.Protocol.Verifier LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHa
 
 /-- Layer `l`'s path node `z` at the leaf index `idx`, from the leaf `v` over the siblings `sib`. -/
 def pathAt (P : List UInt8) (l tree idx : ℕ) (v : List UInt8) (sib : ℕ → List UInt8) : ℕ → List UInt8 :=
-  climbAt (Sphincs.treeNode (m := Id) keccakF1600 P l tree) v idx sib
+  climbAt (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P l tree) v idx sib
 
 theorem length_pathAt {P : List UInt8} {l tree idx : ℕ} {v : List UInt8} (hv : v.length = 18)
     {sib : ℕ → List UInt8} (z : ℕ) : (pathAt P l tree idx v sib z).length = 18 := by
@@ -79,7 +79,7 @@ theorem sph_path_node_holds {l z bit : ℕ} (hz : 1 ≤ z) {T A : Tm SphName}
     {v : List UInt8} (hv : v.length = 18) {sib : ℕ → List UInt8}
     (hS : PathSlots ρ l n P tree idx v sib) (hzn : z ≤ n)
     (hpre : thPre (ρ (.c 0)) (T.eval ρ) (A.eval ρ) =
-      P ++ HashSig.address l tree Sphincs.AddressType.tree 0 z (idx / 2 ^ z))
+      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.tree 0 z (idx / 2 ^ z))
     (ha : (A.eval ρ).limb 1 = 0) (hbit : bit = idx / 2 ^ (z - 1) % 2)
     (hout : placedBytes c (o0.eval ρ) (o1.eval ρ) = pathAt P l tree idx v sib z) (hat : (A.eval ρ).limb 2 = 0)
     (hc0t : (ρ (.c 0)).limb 2 = 0) (hTt : (T.eval ρ).limb 2 = 0) (ho0t : (o0.eval ρ).limb 2 = 0)
@@ -99,7 +99,7 @@ theorem sph_path_node_holds {l z bit : ℕ} (hz : 1 ≤ z) {T A : Tm SphName}
   show _ = kstep _ (nodeOrder bit (slotValue ((spCur l (2 * z)).eval ρ) ((spCur l (2 * z + 1)).eval ρ))
     (slotValue (ρ (.sib l (2 * z))) (ρ (.sib l (2 * z + 1)))))
   rw [hc.1, hsv, hbit]
-  show Id.run (Sphincs.treeNode (m := Id) keccakF1600 P l tree (z + 1) (idx / 2 ^ (z + 1))
+  show Id.run (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P l tree (z + 1) (idx / 2 ^ (z + 1))
     (if idx / 2 ^ z % 2 = 0 then pathAt P l tree idx v sib z ++ sib z else sib z ++ pathAt P l tree idx v sib z)) = _
   unfold nodeOrder
   have hx : (pathAt P l tree idx v sib z ++ sib z).length = 36 := by
@@ -118,7 +118,7 @@ theorem sph_path_node_holds {l z bit : ℕ} (hz : 1 ≤ z) {T A : Tm SphName}
 the root into the next layer's signed slot, its index piece and its accumulator. -/
 theorem sph_low_arm_holds {l : ℕ} {nArms b : ℕ} (hb : b < nArms) {P : List UInt8}
     (hP : P.length = 18) {tree : ℕ}
-    (hc : SpTCell (ρ (.c 0)) ((spTl l).eval ρ) P l tree Sphincs.AddressType.tree 0)
+    (hc : SpTCell (ρ (.c 0)) ((spTl l).eval ρ) P l tree Sphincs.OverPermutation.AddressType.tree 0)
     {v : List UInt8} (hv : v.length = 18) {sib : ℕ → List UInt8}
     (hS : PathSlots ρ l 5 P tree (b % 32) v sib)
     (hroot : slotValue (ρ (.signed (l + 1) 0)) (ρ (.signed (l + 1) 1)) = pathAt P l tree (b % 32) v sib 5)
@@ -160,7 +160,7 @@ theorem sph_top_arm_holds {w : ℕ} (hw : w < 3) {b : ℕ} (hb : b < spTopArms w
     (hb0 : b0 < 2 ^ 3) (hb1 : b1 < 2 ^ 8) (hb2 : b2 < 2 ^ 7)
     (hbw : b % 2 ^ spTopN w = if w = 0 then b0 else if w = 1 then b1 else b2)
     {P : List UInt8} (hP : P.length = 18) {tree : ℕ}
-    (hc : SpTCell (ρ (.c 0)) ((spTl 2).eval ρ) P 2 tree Sphincs.AddressType.tree 0)
+    (hc : SpTCell (ρ (.c 0)) ((spTl 2).eval ρ) P 2 tree Sphincs.OverPermutation.AddressType.tree 0)
     {v : List UInt8} (hv : v.length = 18) {sib : ℕ → List UInt8}
     (hS : PathSlots ρ 2 18 P tree (topLeaf b0 b1 b2) v sib)
     (hroot : placedBytes 2 (ρ (.c 3)) (ρ (.c 4)) = pathAt P 2 tree (topLeaf b0 b1 b2) v sib 18)
@@ -184,7 +184,7 @@ theorem sph_top_arm_holds {w : ℕ} (hw : w < 3) {b : ℕ} (hb : b < spTopArms w
   have hL : L < 2 ^ 18 := by simp only [hLd, topLeaf]; omega
   have hpre : ∀ {z : ℕ} {A : Tm SphName}, z < 256 → A.eval ρ = word (z * 2 ^ 24 + beWordN (L / 2 ^ z) 0 0) 0 →
       thPre (ρ (.c 0)) ((spTl 2).eval ρ) (A.eval ρ) =
-        P ++ HashSig.address 2 tree Sphincs.AddressType.tree 0 z (L / 2 ^ z) := fun hz hA => by
+        P ++ HashSig.address 2 tree Sphincs.OverPermutation.AddressType.tree 0 z (L / 2 ^ z) := fun hz hA => by
     rw [hA]
     exact hc.node hz (lt_of_le_of_lt (Nat.div_le_self _ _) (by omega))
   have hnone : ∀ {z bit : ℕ} {A : Tm SphName}, 1 ≤ z → z < 18 →

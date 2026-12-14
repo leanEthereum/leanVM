@@ -137,20 +137,11 @@ root = "NodeVectors"
 srcDir = "cli"
 
 # The crates' test vectors on the statement's leanSPHINCS and leanXMSS, compiled
-# (cli/SchemeVectors.lean): each scheme's known answer on its verifier, leanXMSS's on its signer's
-# side too (the public parameter, the one-time signature, the tree's lower levels), and each
-# scheme's rejected signatures; the gate's `vectors` runs it (`check-all.sh`).
+# (cli/SchemeVectors.lean): each scheme's known answer on its verifier, and each scheme's rejected
+# signatures; the gate's `vectors` runs it (`check-all.sh`).
 [[lean_exe]]
 name = "scheme-vectors"
 root = "SchemeVectors"
-srcDir = "cli"
-
-# The crates' known answers on the statement's schemes, compiled (cli/SignatureKat.lean): leanSPHINCS's
-# on its key generation, signer and verifier, and leanXMSS's on its verifier, public parameter and one-time
-# signer; not a default target, the gate's `vectors` runs it (`check-all.sh`).
-[[lean_exe]]
-name = "signature-kat"
-root = "SignatureKat"
 srcDir = "cli"
 
 # Writes the guest's core IR as data (`LeanVM/Guest/Data/Core*.lean`); `--check` fails when it

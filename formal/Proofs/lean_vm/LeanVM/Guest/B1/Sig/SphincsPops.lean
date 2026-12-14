@@ -510,7 +510,7 @@ theorem SlData.length_ends (hP : D.P.length = 18) (hsig : 652 ≤ D.sig.length) 
   simp
 
 theorem SlData.chainAt_zero (i : ℕ) : D.chainAt i 0 = D.values.getD i [] := by
-  simp [SlData.chainAt, Sphincs.chain]
+  simp [SlData.chainAt, Sphincs.OverPermutation.chain]
 
 /-- **An honest call's entries are its layer's.** -/
 theorem slPops_honest {rd : Reader} {args : List E} (hP : D.P.length = 18) (hsig : 652 ≤ D.sig.length) :

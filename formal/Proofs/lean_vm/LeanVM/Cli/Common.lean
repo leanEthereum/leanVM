@@ -8,13 +8,11 @@ module
 
 import LeanVM.Cli.FastBytecode
 public import Spec.LeanIsa
-public import Spec.LeanSphincs
 
 /-!
 # What the drivers share
 
-The Rust's files read into arrays, the hexadecimal digits and little-endian bit vectors of the
-test cases (`guest-diff`, `scheme-vectors`), and a program from its bytecode table. No proof
+The Rust's files read into arrays, the hexadecimal digits of the test cases (`guest-diff`, `scheme-vectors`), and a program from its bytecode table. No proof
 imports this module.
 -/
 
@@ -59,18 +57,6 @@ def hexDigit? (c : Char) : Option Nat :=
   if '0' ≤ c ∧ c ≤ '9' then some (c.toNat - '0'.toNat)
   else if 'a' ≤ c ∧ c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
   else if 'A' ≤ c ∧ c ≤ 'F' then some (c.toNat - 'A'.toNat + 10) else none
-
-/-- The little-endian number of `n` bits of some bytes. -/
-def bitsLE (n : Nat) (bytes : List Nat) : BitVec n :=
-  BitVec.ofNat n (bytes.foldr (fun b acc ↦ b + 256 * acc) 0)
-
-/-- A leanSPHINCS public key of exactly its `36` bytes. -/
-def sphincsPublicKey? (bytes : List UInt8) : Option Sphincs.PublicKey :=
-  if bytes.length = 36 then some (Sphincs.PublicKey.ofBytes bytes) else none
-
-/-- A leanSPHINCS signature of exactly its `signatureByteCount` bytes. -/
-def sphincsSignature? (bytes : List UInt8) : Option Sphincs.Signature :=
-  if bytes.length = Sphincs.signatureByteCount then some (Sphincs.Signature.ofBytes bytes) else none
 
 /-! ## Programs -/
 

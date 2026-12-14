@@ -50,7 +50,7 @@ theorem length_pCur {l n : ℕ} {top : List UInt8} (ht : top.length = 18) (z : �
 /-- **A node row of a path**: node `z + 1` is the tree node over node `z` and the sibling in the order
 of the leaf `idx`'s bit `z`, its address word the node's. -/
 theorem path_node_step {t : E} {P : List UInt8} {l tree n : ℕ} {top : List UInt8}
-    (hc : SpTCell (ρ (.c 0)) t P l tree Sphincs.AddressType.tree 0) {z z' bit idx : ℕ} (hz : z < n)
+    (hc : SpTCell (ρ (.c 0)) t P l tree Sphincs.OverPermutation.AddressType.tree 0) {z z' bit idx : ℕ} (hz : z < n)
     (hn256 : n < 256) (hidx : idx / 2 ^ (z + 1) < 2 ^ 32) {T A : Tm SphName}
     {out : Option (List (Tm SphName) × Fin 8)} {o0 o1 : Tm SphName} {c : Fin 8}
     (hz' : z' = z + 1) (hT : T.eval ρ = t)
@@ -60,7 +60,7 @@ theorem path_node_step {t : E} {P : List UInt8} {l tree n : ℕ} {top : List UIn
       if z + 1 = n then ([o0, o1], c) else ([spCur l (2 * (z + 1)), spCur l (2 * (z + 1) + 1)], 0))
     (htop : placedBytes c (o0.eval ρ) (o1.eval ρ) = top)
     (hn : (spThNode T A (spCur l) (fun k => sv (.sib l k)) z' bit out).Sat rd ρ) :
-    pCur ρ l n top (z + 1) = kstep (P ++ HashSig.address l tree Sphincs.AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
+    pCur ρ l n top (z + 1) = kstep (P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
       (if idx / 2 ^ z % 2 = 0 then pCur ρ l n top z ++ lSib ρ l z else lSib ρ l z ++ pCur ρ l n top z) := by
   subst hz'
   have e2 : 2 * (z + 1) - 2 = 2 * z := by omega
@@ -81,9 +81,9 @@ theorem path_node_step {t : E} {P : List UInt8} {l tree n : ℕ} {top : List UIn
 /-- A tree node over two values, as `climb_of_nodes` reads it. -/
 theorem treeNode_step {P : List UInt8} (hP : P.length = 18) (l tree z idx : ℕ) {u v : List UInt8}
     (hu : u.length = 18) (hv : v.length = 18) :
-    Id.run (Sphincs.treeNode (m := Id) keccakF1600 P l tree (z + 1) (idx / 2 ^ (z + 1))
+    Id.run (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P l tree (z + 1) (idx / 2 ^ (z + 1))
         (if idx / 2 ^ z % 2 = 0 then u ++ v else v ++ u)) =
-      kstep (P ++ HashSig.address l tree Sphincs.AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
+      kstep (P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
         (if idx / 2 ^ z % 2 = 0 then u ++ v else v ++ u) :=
   sp_treeNode_kstep hP l tree (z + 1) _ (by split <;> simp [hu, hv])
 
@@ -92,16 +92,16 @@ theorem treeNode_step {P : List UInt8} (hP : P.length = 18) (l tree z idx : ℕ)
 /-- **A lower layer's path climbs** from its call's leaf slot, at the leaf `b mod 32`, to the next
 layer's signed slot. -/
 theorem sp_low_path {l : ℕ} {P : List UInt8} (hP : P.length = 18) {tree b : ℕ}
-    (hc : SpTCell (ρ (.c 0)) ((spTl l).eval ρ) P l tree Sphincs.AddressType.tree 0)
+    (hc : SpTCell (ρ (.c 0)) ((spTl l).eval ρ) P l tree Sphincs.OverPermutation.AddressType.tree 0)
     (hs : Cmd.SatList rd ρ (spLowPath l b)) :
-    Id.run (Sphincs.climb (Sphincs.treeNode (m := Id) keccakF1600 P l tree) (slotValue (ρ (.leaf l 0)) (ρ (.leaf l 1)))
+    Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P l tree) (slotValue (ρ (.leaf l 0)) (ρ (.leaf l 1)))
         (b % 32) ((List.range 5).map (lSib ρ l))) =
       slotValue (ρ (.signed (l + 1) 0)) (ρ (.signed (l + 1) 1)) := by
   simp only [spLowPath, Cmd.satList_unroll] at hs
   have hS := length_slotValue (ρ (.signed (l + 1) 0)) (ρ (.signed (l + 1) 1))
   have h0 : pCur ρ l 5 (slotValue (ρ (.signed (l + 1) 0)) (ρ (.signed (l + 1) 1))) 0 =
       slotValue (ρ (.leaf l 0)) (ρ (.leaf l 1)) := rfl
-  have e := climb_of_nodes (node := Sphincs.treeNode (m := Id) keccakF1600 P l tree) (index := b % 32)
+  have e := climb_of_nodes (node := Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P l tree) (index := b % 32)
     (sib := lSib ρ l) (cur := pCur ρ l 5 (slotValue (ρ (.signed (l + 1) 0)) (ρ (.signed (l + 1) 1)))) 5
     fun z hz => by
       rw [treeNode_step hP l tree z _ (v := lSib ρ l z) (length_pCur hS z) (length_slotValue _ _)]
@@ -127,9 +127,9 @@ theorem sp_low_path {l : ℕ} {P : List UInt8} (hP : P.length = 18) {tree b : �
 /-- **The top layer's path climbs** from its call's leaf slot, at the leaf the three windows' arms
 spell, to the root at byte `4` of the claim's cells `3`, `4`. -/
 theorem sp_top_path {P : List UInt8} (hP : P.length = 18)
-    (hc : SpTCell (ρ (.c 0)) ((spTl 2).eval ρ) P 2 0 Sphincs.AddressType.tree 0)
+    (hc : SpTCell (ρ (.c 0)) ((spTl 2).eval ρ) P 2 0 Sphincs.OverPermutation.AddressType.tree 0)
     (hs : Cmd.SatList rd ρ spLayers) :
-    Id.run (Sphincs.climb (Sphincs.treeNode (m := Id) keccakF1600 P 2 0) (slotValue (ρ (.leaf 2 0)) (ρ (.leaf 2 1)))
+    Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P 2 0) (slotValue (ρ (.leaf 2 0)) (ρ (.leaf 2 1)))
         (topLeaf (spWinArm ρ 2) (spWinArm ρ 3) (spWinArm ρ 4 % 128)) ((List.range 18).map (lSib ρ 2))) =
       placedBytes 2 (ρ (.c 3)) (ρ (.c 4)) := by
   obtain ⟨-, ht⟩ := sp_layers_arms hs
@@ -163,7 +163,7 @@ theorem sp_top_path {P : List UInt8} (hP : P.length = 18)
   have h0' : pCur ρ 2 18 (placedBytes 2 (ρ (.c 3)) (ρ (.c 4))) 0 = slotValue (ρ (.leaf 2 0)) (ρ (.leaf 2 1)) := rfl
   set L := topLeaf b0 b1 (b2 % 128) with hL
   have hL0 : L < 2 ^ 18 := by rw [hL, topLeaf]; omega
-  have e := climb_of_nodes (node := Sphincs.treeNode (m := Id) keccakF1600 P 2 0) (index := L)
+  have e := climb_of_nodes (node := Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P 2 0) (index := L)
     (sib := lSib ρ 2) (cur := pCur ρ 2 18 (placedBytes 2 (ρ (.c 3)) (ρ (.c 4)))) 18 fun z hz => by
       rw [treeNode_step hP 2 0 z _ (v := lSib ρ 2 z) (length_pCur hS z) (length_slotValue _ _)]
       have hidx : L / 2 ^ (z + 1) < 2 ^ 32 := lt_of_le_of_lt (Nat.div_le_self _ _) (by omega)

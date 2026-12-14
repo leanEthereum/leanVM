@@ -9,7 +9,8 @@ module
 
 public import Security.LeanVmGuest
 public import Spec.LeanVmGuestProver
-public import Spec.LeanSphincs
+public import LeanVM.Guest.XmssFields
+public import Common.LeanSphincs.Bridge
 public import Common.MessageValue
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.B1.Sig.Frame
@@ -66,7 +67,7 @@ def XmssOut (rd : K → Option E) (p bb : E) (cs : List E) (sig : LeanXmss.Signa
 def SphincsOut (rd : K → Option E) (p bb : E) (cs : List E) (sig : Sphincs.Signature) : Prop :=
   ClaimAt rd p (spRaw cs) ∧ (∃ c : Node.LeanSphincsClaim, c.cells = cs) ∧
     ∀ pk m, cs = Node.LeanSphincsClaim.cells (pk, m) →
-    ImageReader rd → ByteBits rd bb → Sphincs.verifyWithKeccak pk m sig = true
+    ImageReader rd → ByteBits rd bb → Sphincs.OverPermutation.verifyWithKeccak pk m sig = true
 
 /-! ## Preconditions -/
 

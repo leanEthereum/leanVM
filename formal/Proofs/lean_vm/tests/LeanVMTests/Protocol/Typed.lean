@@ -1479,21 +1479,26 @@ example (iv : Digest256) (s : NodeStatement) :
 
 /-! ### The statement's encodings: known answers -/
 
+/-- A key of two 18-byte values, each little-endian: leanXMSS's root then `P`, leanSPHINCS's `P`
+then root. -/
+def keyOf {Key : Type} (mk : Vector UInt8 36 → Key) (first second : BitVec 144) : Key :=
+  mk (Vector.ofFn fun i ↦
+    (HashSig.littleEndianBytes 18 first ++ HashSig.littleEndianBytes 18 second).getD i 0)
+
 /-- The leanXMSS claims, each key of its root and parameter, each message of its value. -/
 def xmss : List LeanXmssClaim :=
-  [(LeanXmss.PublicKeyFields.toPublicKey ⟨BitVec.ofNat 144 0x0123456789abcdef00112233445566778899,
-      BitVec.ofNat 144 0x8899aabbccddeeff0f1e2d3c4b5a69788796⟩,
+  [(keyOf LeanXmss.PublicKey.mk (BitVec.ofNat 144 0x0123456789abcdef00112233445566778899)
+      (BitVec.ofNat 144 0x8899aabbccddeeff0f1e2d3c4b5a69788796),
     HashSig.Message.ofValue (BitVec.ofNat 288
       0xdeadbeef00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f)),
-   (LeanXmss.PublicKeyFields.toPublicKey ⟨BitVec.ofNat 144 0x77665544332211000123456789abcdef0011,
-      BitVec.ofNat 144 0x0f0e0d0c0b0a09080706050403020100fedc⟩,
+   (keyOf LeanXmss.PublicKey.mk (BitVec.ofNat 144 0x77665544332211000123456789abcdef0011)
+      (BitVec.ofNat 144 0x0f0e0d0c0b0a09080706050403020100fedc),
     HashSig.Message.ofValue (BitVec.ofNat 288 1))]
 
 /-- The leanSPHINCS claims, each key the bytes of `PK.seed` then `PK.root`. -/
 def sphincs : List LeanSphincsClaim :=
-  [(Sphincs.PublicKey.ofBytes (HashSig.littleEndianBytes 18
-        (BitVec.ofNat 144 0xfedcba98765432100123456789abcdef1234) ++
-      HashSig.littleEndianBytes 18 (BitVec.ofNat 144 1)),
+  [(keyOf Sphincs.PublicKey.mk (BitVec.ofNat 144 0xfedcba98765432100123456789abcdef1234)
+      (BitVec.ofNat 144 1),
     HashSig.Message.ofValue (BitVec.ofNat 288 (2 ^ 288 - 1)))]
 
 -- The first leanXMSS claim's bytes as five cells: the root's bytes `12` and `13`, `P`, the root's

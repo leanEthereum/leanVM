@@ -62,13 +62,13 @@ theorem zip_range {α β : Type} {a : List α} {b : List β} {n : ℕ} (da : α)
 
 /-- `n` chunks of `k` bytes. -/
 theorem length_chunks_mul {x : HashSig.HashInput} {k n : ℕ} (hk : 0 < k) (hx : x.length = k * n) :
-    (Sphincs.chunks x k).length = n := by
-  simp only [Sphincs.chunks, List.length_map, List.length_range, hx]
+    (Sphincs.OverPermutation.chunks x k).length = n := by
+  simp only [Sphincs.OverPermutation.chunks, List.length_map, List.length_range, hx]
   rw [show k * n + k - 1 = (k - 1) + k * n by omega, Nat.add_mul_div_left _ _ hk, Nat.div_eq_of_lt (by omega),
     Nat.zero_add]
 
 theorem chunks_range {x : HashSig.HashInput} {k n : ℕ} (hk : 0 < k) (hx : x.length = k * n) :
-    Sphincs.chunks x k = (List.range n).map fun z => (Sphincs.chunks x k).getD z [] :=
+    Sphincs.OverPermutation.chunks x k = (List.range n).map fun z => (Sphincs.OverPermutation.chunks x k).getD z [] :=
   (range_map_getD [] (length_chunks_mul hk hx)).symm
 
 /-- A value's two cells. -/
@@ -98,14 +98,41 @@ def slHints (D : SlData) : List Pop :=
 
 /-- **One layer's hints** are its entries, then its path's siblings; it reaches the climb from its
 key. -/
-theorem sphincsLayer_eq (P : List UInt8) (index l : ℕ) (sig signed : List UInt8) :
+theorem sphincsLayer_eq (P : List UInt8) (index l : ℕ) (sig signed : List UInt8)
+    (hs : sig.length = 652 + 18 * Sphincs.layerHeights.getD l 0) :
     Prover.sphincsLayer P index l sig signed =
       (slHints ⟨P, index, l, sig, signed⟩ ++
-        [("sp_sibs", (Sphincs.chunks (sig.drop (4 + Sphincs.chainCount * Sphincs.valueBytes))
-          Sphincs.valueBytes).flatMap Prover.bytesCells)],
-        Id.run (Sphincs.climb (Sphincs.treeNode (m := Id) keccakF1600 P l (SlData.tree ⟨P, index, l, sig, signed⟩))
+        [("sp_sibs", (Sphincs.OverPermutation.chunks (sig.drop (4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes))
+          Sphincs.OverPermutation.valueBytes).flatMap Prover.bytesCells)],
+        Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P l (SlData.tree ⟨P, index, l, sig, signed⟩))
           (SlData.key ⟨P, index, l, sig, signed⟩) (SlData.leaf ⟨P, index, l, sig, signed⟩)
-          (Sphincs.chunks (sig.drop (4 + Sphincs.chainCount * Sphincs.valueBytes)) Sphincs.valueBytes))) :=
+          (Sphincs.OverPermutation.chunks (sig.drop (4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes)) Sphincs.OverPermutation.valueBytes))) := by
+  have hpath : HashSig.chunks (Sphincs.layerHeights.getD l 0) HashSig.valueBytes
+      (sig.drop (4 + Sphincs.chainCount * HashSig.valueBytes)) =
+      Sphincs.OverPermutation.chunks (sig.drop (4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes))
+        Sphincs.OverPermutation.valueBytes := by
+    rw [Sphincs.Bridge.oldChunks_eq]
+    simp only [List.length_drop, hs, show HashSig.valueBytes = 18 from rfl,
+      show Sphincs.OverPermutation.valueBytes = 18 from rfl, show Sphincs.chainCount = 36 from rfl]
+    congr 1; omega
+  have hval : HashSig.chunks Sphincs.chainCount HashSig.valueBytes (sig.drop 4) =
+      Sphincs.OverPermutation.chunks ((sig.take 652).drop 4) Sphincs.OverPermutation.valueBytes := by
+    simp only [Sphincs.Bridge.oldChunks_eq, List.drop_take, List.length_take,
+      List.length_drop, show HashSig.valueBytes = 18 from rfl,
+      show Sphincs.OverPermutation.valueBytes = 18 from rfl, show Sphincs.chainCount = 36 from rfl]
+    rw [show (min (652 - 4) (sig.length - 4) + 18 - 1) / 18 = 36 by omega,
+      Sphincs.Bridge.chunks_take 36 18 _ _ (by omega)]
+  unfold Prover.sphincsLayer slHints SlData.ends SlData.key SlData.values SlData.ctr SlData.wots
+    SlData.digits SlData.tree SlData.leaf
+  simp only [hpath, hval, SlData.ctr, SlData.wots, SlData.ends, SlData.values, SlData.digits,
+    SlData.tree, SlData.leaf,
+    show 4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes = 652 from rfl,
+    List.take_take, show min 4 652 = 4 from rfl, ← Sphincs.Bridge.sphincs_digits_eq,
+    ← Sphincs.Bridge.sphincs_chain_eq]
+  generalize Sphincs.position index l = q
+  obtain ⟨tree, leaf⟩ := q
+  dsimp only
+  rw [← Sphincs.Bridge.treeNode_eq, ← Sphincs.Bridge.climb_eq]
   rfl
 
 /-! ## The entries in the guest's order -/
@@ -165,9 +192,9 @@ variable {pk m σ}
 
 /-- The FORS openings, `11` values each. -/
 def shOpenings (σ : Sphincs.Signature) : List (List UInt8) :=
-  Sphincs.chunks (((shSig σ).drop Sphincs.valueBytes).take
-    (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes)))
-    ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes)
+  Sphincs.OverPermutation.chunks (((shSig σ).drop Sphincs.OverPermutation.valueBytes).take
+    (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.OverPermutation.valueBytes)))
+    ((Sphincs.forsTreeHeight + 1) * Sphincs.OverPermutation.valueBytes)
 
 theorem shOpenings_range : shOpenings σ = (List.range 16).map (shOpen σ) := shFors_chunks
 
@@ -177,17 +204,17 @@ theorem length_shIndices : (shIndices pk m σ).length = 16 := by
 /-- **The FORS trees' roots** as the hints compute them. -/
 theorem roots_eq :
     (((shIndices pk m σ).zip (shOpenings σ)).zipIdx.map fun (q : (ℕ × List UInt8) × ℕ) ↦
-      Id.run (Sphincs.climb (Sphincs.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) q.2)
-        (Id.run (Sphincs.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) q.2 0 q.1.1
-          (q.1.2.take Sphincs.valueBytes))) q.1.1
-        (Sphincs.chunks (q.1.2.drop Sphincs.valueBytes) Sphincs.valueBytes))).flatten = shRoots pk m σ := by
+      Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) q.2)
+        (Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) q.2 0 q.1.1
+          (q.1.2.take Sphincs.OverPermutation.valueBytes))) q.1.1
+        (Sphincs.OverPermutation.chunks (q.1.2.drop Sphincs.OverPermutation.valueBytes) Sphincs.OverPermutation.valueBytes))).flatten = shRoots pk m σ := by
   rw [zip_range 0 [] length_shIndices (by rw [shOpenings_range]; simp), zipIdx_map_range, List.map_map,
     shRoots, List.flatMap_def]
   congr 1
   refine List.map_congr_left fun ch hch => ?_
   have hch := List.mem_range.mp hch
-  show Id.run (Sphincs.climb _ _ (shS pk m σ ch)
-    (Sphincs.chunks ((shOpen σ ch).drop Sphincs.valueBytes) Sphincs.valueBytes)) = _
+  show Id.run (Sphincs.OverPermutation.climb _ _ (shS pk m σ ch)
+    (Sphincs.OverPermutation.chunks ((shOpen σ ch).drop Sphincs.OverPermutation.valueBytes) Sphincs.OverPermutation.valueBytes)) = _
   rw [shOpen_chunks hch]
   exact climb_climbAt _ _ _ _ 10
 
@@ -203,8 +230,8 @@ theorem fw_eq : (shIndices pk m σ).flatMap (fun s ↦
 
 /-- The FORS trees' entries. -/
 theorem fors_eq : ((shIndices pk m σ).zip (shOpenings σ)).flatMap (fun (q : ℕ × List UInt8) ↦
-    [("sp_fors", Prover.bytesCells (q.2.take Sphincs.valueBytes)),
-      ("sp_fors_sibs", (Sphincs.chunks (q.2.drop Sphincs.valueBytes) Sphincs.valueBytes).flatMap Prover.bytesCells),
+    [("sp_fors", Prover.bytesCells (q.2.take Sphincs.OverPermutation.valueBytes)),
+      ("sp_fors_sibs", (Sphincs.OverPermutation.chunks (q.2.drop Sphincs.OverPermutation.valueBytes) Sphincs.OverPermutation.valueBytes).flatMap Prover.bytesCells),
       ("sp_fors_q", (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z ↦
         Prover.indexWord (q.1 / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2) / 2 ^ z))]) =
     (List.range 16).flatMap (eFors pk m σ) := by
@@ -219,14 +246,14 @@ theorem fors_eq : ((shIndices pk m σ).zip (shOpenings σ)).flatMap (fun (q : �
   rfl
 
 /-- The FORS key, as the hints compute it, signed by the bottom layer. -/
-theorem forsKey_eq : Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 (shP pk)
-    (HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ)) (shRoots pk m σ)) =
+theorem forsKey_eq : Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 (shP pk)
+    (HashSig.address 0 (shTree pk m σ) Sphincs.OverPermutation.AddressType.forsRoots (shLeaf pk m σ)) (shRoots pk m σ)) =
     shSigned pk m σ 0 := rfl
 
 theorem length_shPart_drop {l : ℕ} (hl : l < 3) :
-    ((shPart σ l).drop (4 + Sphincs.chainCount * Sphincs.valueBytes)).length = Sphincs.valueBytes * shHeight l := by
+    ((shPart σ l).drop (4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes)).length = Sphincs.OverPermutation.valueBytes * shHeight l := by
   interval_cases l <;>
-    simp [shPart, shHeight, length_shSig, Sphincs.chainCount, Sphincs.valueBytes, Sphincs.forsTreeCount,
+    simp [shPart, shHeight, length_shSig, Sphincs.chainCount, Sphincs.OverPermutation.valueBytes, Sphincs.forsTreeCount,
       Sphincs.forsTreeHeight]
 
 /-- **Layer `l`'s hints**: its entries, its path's siblings; it reaches the slot the layer above
@@ -235,10 +262,10 @@ theorem layer_hints {l : ℕ} (hl : l < 3) :
     Prover.sphincsLayer (shP pk) (shIndex pk m σ) l (shPart σ l) (shSigned pk m σ l) =
       (spLayerPops pk m σ l ++ [eSibs σ l], shSigned pk m σ (l + 1)) := by
   have hc := chunks_range (by decide) (length_shPart_drop (σ := σ) hl)
-  rw [sphincsLayer_eq, flatMap_bytesCells (n := shHeight l) (by rw [hc]; simp)]
+  rw [sphincsLayer_eq _ _ _ _ _ (by rw [length_shPart (σ := σ) hl]; interval_cases l <;> rfl), flatMap_bytesCells (n := shHeight l) (by rw [hc]; simp)]
   refine Prod.ext rfl ?_
-  show Id.run (Sphincs.climb _ _ _ (Sphincs.chunks ((shPart σ l).drop (4 + Sphincs.chainCount * Sphincs.valueBytes))
-    Sphincs.valueBytes)) = _
+  show Id.run (Sphincs.OverPermutation.climb _ _ _ (Sphincs.OverPermutation.chunks ((shPart σ l).drop (4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes))
+    Sphincs.OverPermutation.valueBytes)) = _
   rw [hc]
   exact climb_climbAt _ _ _ _ _
 
@@ -258,10 +285,10 @@ theorem edges_entry : (Prover.keyGrid (shRoots pk m σ)).2 = (eEdges pk m σ).2 
 /-- The FORS trees' roots as the hints compute them. -/
 def rawRoots : List (List UInt8) :=
   ((shIndices pk m σ).zip (shOpenings σ)).zipIdx.map fun (q : (ℕ × List UInt8) × ℕ) ↦
-    Id.run (Sphincs.climb (Sphincs.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) q.2)
-      (Id.run (Sphincs.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) q.2 0 q.1.1
-        (q.1.2.take Sphincs.valueBytes))) q.1.1
-      (Sphincs.chunks (q.1.2.drop Sphincs.valueBytes) Sphincs.valueBytes))
+    Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) q.2)
+      (Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) q.2 0 q.1.1
+        (q.1.2.take Sphincs.OverPermutation.valueBytes))) q.1.1
+      (Sphincs.OverPermutation.chunks (q.1.2.drop Sphincs.OverPermutation.valueBytes) Sphincs.OverPermutation.valueBytes))
 
 theorem rawRoots_eq : (rawRoots (pk := pk) (m := m) (σ := σ)).flatten = shRoots pk m σ := roots_eq
 
@@ -271,8 +298,8 @@ def rawLayer (l : ℕ) (s : List UInt8) : List Pop × List UInt8 :=
 
 /-- The FORS key from the roots `r`. -/
 def rawKey (r : List UInt8) : List UInt8 :=
-  Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 (shP pk)
-    (HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ)) r)
+  Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 (shP pk)
+    (HashSig.address 0 (shTree pk m σ) Sphincs.OverPermutation.AddressType.forsRoots (shLeaf pk m σ)) r)
 
 theorem index_entry : [shIndex pk m σ % 2 ^ 5, shIndex pk m σ / 2 ^ 5 % 2 ^ 5, shIndex pk m σ / 2 ^ 10,
     shIndex pk m σ / 2 ^ 10 / 2 ^ 3, shIndex pk m σ / 2 ^ 10 / 2 ^ 11].map Prover.lowWord = (eIndex pk m σ).2 := rfl
@@ -288,6 +315,48 @@ theorem g_entry : Prover.spTopWindows.map (fun mask ↦ Prover.treeWord (shIndex
     (eG pk m σ).2 := rfl
 
 theorem junk_entry : [ofK (K.ofLane (littleEndianLane (shDigest pk m σ) 3))] = (eJunk pk m σ).2 := rfl
+
+/-- The signature's FORS openings, as the statement reads them, are `shOpenings`. -/
+theorem forsOpenings_eq : σ.forsOpenings = shOpenings σ := by
+  have hs := length_shSig (σ := σ)
+  simp only [Sphincs.Signature.forsOpenings, shOpenings, shSig] at hs ⊢
+  rw [Sphincs.Bridge.oldChunks_eq]
+  simp only [List.length_take, List.length_drop, hs, show HashSig.valueBytes = 18 from rfl,
+    show Sphincs.OverPermutation.valueBytes = 18 from rfl, show Sphincs.forsOpeningBytes = 198 from rfl,
+    show Sphincs.forsTreeCount = 16 from rfl, show Sphincs.forsTreeHeight = 10 from rfl]
+  rw [show (min (16 * ((10 + 1) * 18)) (5646 - 18) + (10 + 1) * 18 - 1) / ((10 + 1) * 18) = 16 from rfl,
+    Sphincs.Bridge.chunks_take 16 198 _ _ (by decide)]
+
+/-- An opening's siblings, as the statement reads them. -/
+theorem siblings_eq {o : List UInt8} (ho : o ∈ shOpenings σ) :
+    HashSig.chunks Sphincs.forsTreeHeight HashSig.valueBytes (o.drop HashSig.valueBytes) =
+      Sphincs.OverPermutation.chunks (o.drop Sphincs.OverPermutation.valueBytes)
+        Sphincs.OverPermutation.valueBytes := by
+  rw [shOpenings_range] at ho
+  obtain ⟨ch, hch, rfl⟩ := List.mem_map.mp ho
+  have hl := length_shOpen (σ := σ) (List.mem_range.mp hch)
+  rw [Sphincs.Bridge.oldChunks_eq]
+  simp only [List.length_drop, hl, show HashSig.valueBytes = 18 from rfl,
+    show Sphincs.OverPermutation.valueBytes = 18 from rfl, show Sphincs.forsTreeHeight = 10 from rfl]
+
+/-- Layer `l`'s part of the signature, as the statement reads it. -/
+theorem layer_eq_shPart : (List.range Sphincs.layerHeights.length).map σ.layer =
+    [shPart σ 0, shPart σ 1, shPart σ 2] := by
+  have hs := length_shSig (σ := σ)
+  simp only [shSig] at hs
+  have h2 : (σ.bytes.toList.drop 4670).take 976 = σ.bytes.toList.drop 4670 :=
+    List.take_of_length_le (by simp [hs])
+  simp only [show List.range Sphincs.layerHeights.length = [0, 1, 2] from rfl, List.map_cons,
+    List.map_nil, Sphincs.Signature.layer, shPart, shSig, List.drop_drop, List.getD_cons_zero,
+    List.getD_cons_succ]
+  simp only [show HashSig.valueBytes = 18 from rfl, show Sphincs.OverPermutation.valueBytes = 18 from rfl,
+    show Sphincs.forsOpeningBytes = 198 from rfl, show Sphincs.forsTreeCount = 16 from rfl,
+    show Sphincs.forsTreeHeight = 10 from rfl, show Sphincs.chainCount = 36 from rfl,
+    show Sphincs.layerBytes 0 = 742 from rfl, show Sphincs.layerBytes 1 = 742 from rfl,
+    show Sphincs.layerBytes 2 = 976 from rfl,
+    show ((List.range 0).map Sphincs.layerBytes).sum = 0 from rfl,
+    show ((List.range 1).map Sphincs.layerBytes).sum = 742 from rfl,
+    show ((List.range 2).map Sphincs.layerBytes).sum = 1484 from rfl, Nat.reduceAdd, Nat.reduceMul, h2]
 
 /-- **The signature's hints**, in the entries of `sphSegPops`. -/
 theorem sphincsHints_eq : Prover.sphincsHints pk m σ = sphHintsNF pk m σ := by
@@ -305,15 +374,65 @@ theorem sphincsHints_eq : Prover.sphincsHints pk m σ = sphHintsNF pk m σ := by
         ("sp_top_q", Prover.windowQ (shIndex pk m σ / 2 ^ 10) (Prover.spTopWindows.getD 1 0) 3 ++
           Prover.windowQ (shIndex pk m σ / 2 ^ 10) (Prover.spTopWindows.getD 2 0) 11)] ++
       ((shIndices pk m σ).zip (shOpenings σ)).flatMap (fun (q : ℕ × List UInt8) ↦
-        [("sp_fors", Prover.bytesCells (q.2.take Sphincs.valueBytes)),
-          ("sp_fors_sibs", (Sphincs.chunks (q.2.drop Sphincs.valueBytes) Sphincs.valueBytes).flatMap Prover.bytesCells),
+        [("sp_fors", Prover.bytesCells (q.2.take Sphincs.OverPermutation.valueBytes)),
+          ("sp_fors_sibs", (Sphincs.OverPermutation.chunks (q.2.drop Sphincs.OverPermutation.valueBytes) Sphincs.OverPermutation.valueBytes).flatMap Prover.bytesCells),
           ("sp_fors_q", (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z ↦
             Prover.indexWord (q.1 / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2) / 2 ^ z))]) ++
       [("sp_roots", (Prover.keyGrid (rawRoots (pk := pk) (m := m) (σ := σ)).flatten).1),
         ("sp_roots_edges", (Prover.keyGrid (rawRoots (pk := pk) (m := m) (σ := σ)).flatten).2)] ++
-      ((([] ++ (rawLayer 0 (rawKey (rawRoots (pk := pk) (m := m) (σ := σ)).flatten)).1) ++
-        (rawLayer 1 (rawLayer 0 (rawKey (rawRoots (pk := pk) (m := m) (σ := σ)).flatten)).2).1) ++
-        (rawLayer 2 (rawLayer 1 (rawLayer 0 (rawKey (rawRoots (pk := pk) (m := m) (σ := σ)).flatten)).2).2).1) := rfl
+      ((([] ++ (rawLayer (pk := pk) (m := m) (σ := σ) 0 (rawKey (pk := pk) (m := m) (σ := σ) (rawRoots (pk := pk) (m := m) (σ := σ)).flatten)).1) ++
+        (rawLayer (pk := pk) (m := m) (σ := σ) 1 (rawLayer (pk := pk) (m := m) (σ := σ) 0 (rawKey (pk := pk) (m := m) (σ := σ) (rawRoots (pk := pk) (m := m) (σ := σ)).flatten)).2).1) ++
+        (rawLayer (pk := pk) (m := m) (σ := σ) 2 (rawLayer (pk := pk) (m := m) (σ := σ) 1 (rawLayer (pk := pk) (m := m) (σ := σ) 0 (rawKey (pk := pk) (m := m) (σ := σ) (rawRoots (pk := pk) (m := m) (σ := σ)).flatten)).2).2).1) := by
+    have hmd : Sphincs.messageDigest σ.randomizer pk.seed pk.root m = (shIndex pk m σ, shIndices pk m σ) := by
+      rw [← Sphincs.Bridge.messageDigest_eq]; rfl
+    have hsib : ∀ x ∈ (shIndices pk m σ).zip (shOpenings σ),
+        HashSig.chunks Sphincs.forsTreeHeight HashSig.valueBytes (List.drop HashSig.valueBytes x.2) =
+          Sphincs.OverPermutation.chunks (x.2.drop Sphincs.OverPermutation.valueBytes)
+            Sphincs.OverPermutation.valueBytes :=
+      fun x hx ↦ siblings_eq (List.of_mem_zip hx).2
+    have hF : List.flatMap
+        (fun x =>
+          [("sp_fors", Prover.bytesCells (List.take HashSig.valueBytes x.2)),
+            ("sp_fors_sibs",
+              List.flatMap Prover.bytesCells
+                (HashSig.chunks Sphincs.forsTreeHeight HashSig.valueBytes (List.drop HashSig.valueBytes x.2))),
+            ("sp_fors_q",
+              List.map
+                (fun z =>
+                  Prover.indexWord
+                    (x.1 / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2) / 2 ^ z))
+                (List.range (Sphincs.forsTreeHeight / 2 + 1)))])
+        ((shIndices pk m σ).zip (shOpenings σ)) =
+        ((shIndices pk m σ).zip (shOpenings σ)).flatMap (fun (q : ℕ × List UInt8) ↦
+          [("sp_fors", Prover.bytesCells (q.2.take Sphincs.OverPermutation.valueBytes)),
+            ("sp_fors_sibs", (Sphincs.OverPermutation.chunks (q.2.drop Sphincs.OverPermutation.valueBytes)
+              Sphincs.OverPermutation.valueBytes).flatMap Prover.bytesCells),
+            ("sp_fors_q", (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z ↦
+              Prover.indexWord (q.1 / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2) /
+                2 ^ z))]) := by
+      rw [List.flatMap_def, List.flatMap_def]
+      congr 1
+      apply List.map_congr_left
+      intro x hx
+      rw [hsib x hx]
+      rfl
+    have hR : List.map
+        (fun x =>
+          HashSig.climb
+            (Sphincs.forsNode pk.seed (Sphincs.position (shIndex pk m σ) 0).1 (Sphincs.position (shIndex pk m σ) 0).2 x.2)
+            (Sphincs.forsNode pk.seed (Sphincs.position (shIndex pk m σ) 0).1 (Sphincs.position (shIndex pk m σ) 0).2
+              x.2 0 x.1.1 (List.take HashSig.valueBytes x.1.2))
+            x.1.1 (HashSig.chunks Sphincs.forsTreeHeight HashSig.valueBytes (List.drop HashSig.valueBytes x.1.2)))
+        ((shIndices pk m σ).zip (shOpenings σ)).zipIdx = rawRoots (pk := pk) (m := m) (σ := σ) := by
+      unfold rawRoots
+      apply List.map_congr_left
+      intro x hx
+      rw [hsib x.1 (List.fst_mem_of_mem_zipIdx hx), ← Sphincs.Bridge.forsNode_eq, Sphincs.Bridge.climb_eq]
+      rfl
+    unfold Prover.sphincsHints
+    simp only [forsOpenings_eq, layer_eq_shPart, hmd]
+    rw [hF, hR]
+    rfl
   have hk : rawKey (pk := pk) (m := m) (σ := σ) (shRoots pk m σ) = shSigned pk m σ 0 := rfl
   have hl : ∀ l < 3, rawLayer (pk := pk) (m := m) (σ := σ) l (shSigned pk m σ l) =
       (spLayerPops pk m σ l ++ [eSibs σ l], shSigned pk m σ (l + 1)) := fun l hl => layer_hints hl

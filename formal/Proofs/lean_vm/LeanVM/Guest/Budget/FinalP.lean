@@ -56,7 +56,7 @@ structure MainSegs (fs : FnId → ℕ) (iv : Digest256) (s : NodeStatement) (w :
   r2 : SameStreams (if (hm fs 0 iv s w).nrx = 0 then [] else q.p2 rd)
     ((w.xmssSignatures.zip (B1.Main.xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
-        ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1.fields c.1.2 c.2.fields))
+        ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1 c.1.2 c.2))
   r3 : SameStreams (if (hm fs 0 iv s w).nrs = 0 then [] else q.p3 rd)
     ((w.sphincsSignatures.zip (B1.Main.sPlan s w).directSlots).flatMap
       (fun (c, slot) ↦

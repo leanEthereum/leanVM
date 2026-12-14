@@ -472,7 +472,7 @@ theorem mainSegs_r2 (hn : NodeRelation bytecode iv s w) {q : MainPops}
     SameStreams (if (hm fs 0 iv s w).nrx = 0 then [] else q.p2 rd)
       ((w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
         (fun (c, slot) ↦ ("raw_index", [Hints.count slot]) ::
-            Hints.xmssHints c.1.1.fields c.1.2 c.2.fields)) := by
+            Hints.xmssHints c.1.1 c.1.2 c.2)) := by
   split
   · next h =>
     rw [List.eq_nil_of_length_eq_zero (show w.xmssSignatures.length = 0 from h), List.zip_nil_left, List.flatMap_nil]

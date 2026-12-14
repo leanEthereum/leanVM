@@ -522,12 +522,13 @@ verifies the claim of its cells. -/
 theorem xmss_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     ∀ raw ∈ (decWit σ rd wX wS wD wV wA).xmssSignatures,
-      LeanXmss.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true := by
+      LeanXmss.verify raw.1.1 raw.1.2 raw.2 = true := by
   intro raw hraw
   obtain ⟨r, hr, rfl⟩ := mem_sigsXmss hraw
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
   rw [List.mem_range, nRawX_eq] at hj
   obtain ⟨s, -, -, hout⟩ := rawX_of_out hm (cw.xmss _ (MF.rawx j hj).1) _ _ _ _ _ rfl
+  rw [LeanXmss.verify_eq_verifyWithKeccak]
   exact hout.2.2 _ _ (LeanXmssClaim.cells_ofCells hout.2.1).symm hm MF.bytes
 
 omit MF hW in
@@ -535,7 +536,7 @@ omit MF hW in
 theorem sphincs_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     ∀ raw ∈ (decWit σ rd wX wS wD wV wA).sphincsSignatures,
-      Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true := by
+      Sphincs.verify raw.1.1 raw.1.2 raw.2 = true := by
   intro raw hraw
   obtain ⟨r, hr, rfl⟩ := mem_sigsSphincs hraw
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
@@ -545,7 +546,7 @@ theorem sphincs_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
   generalize wS (gen ^ j :: l3Args σ) = r at hc e
   rw [l3Args, MF.spcov] at hc
   obtain ⟨s, -, -, hout⟩ := rawS_of_out hm hc
-  rw [e]
+  rw [e, Sphincs.verify_eq_verifyWithKeccak]
   exact hout.2.2 _ _ (LeanSphincsClaim.cells_ofCells hout.2.1).symm hm MF.bytes
 
 omit MF hW in

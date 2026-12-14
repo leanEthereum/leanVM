@@ -1,6 +1,7 @@
 module
 
 public import Security.LeanVmGuest
+public import Common.LeanXmss.Fields
 public import Mathlib.Data.Nat.Notation
 import Mathlib.Order.Defs.PartialOrder
 import Mathlib.Data.Nat.Basic

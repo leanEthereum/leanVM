@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.ThPre
 public import Security.LeanVmGuest
+public import Common.LeanSphincs.OverPermutation
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.ToMathlib.List
@@ -151,10 +152,10 @@ theorem be4_zero : HashSig.bigEndian 4 0 = List.replicate 4 0 := by decide
 /-- leanXMSS's digest input: `R`, then `P ‖ root ‖ M'`, then `BE_32(e)`. -/
 theorem digestInput_split (R : HashSig.Randomizer) (P : HashSig.PublicParameter) (root : HashSig.Digest)
     (M : HashSig.Message) (k : LeanXmss.LeafIndex) :
-    LeanXmss.digestInput R P root M k = HashSig.littleEndianBytes 18 R ++
+    LeanXmss.digestInputFields R P root M k = HashSig.littleEndianBytes 18 R ++
       (HashSig.littleEndianBytes 18 P ++ HashSig.littleEndianBytes 18 root ++ LeanXmss.framedMessage M) ++
       HashSig.bigEndian 4 k.val := by
-  simp only [LeanXmss.digestInput, List.append_assoc]
+  simp only [LeanXmss.digestInputFields, List.append_assoc]
 
 theorem length_framedMessage (M : HashSig.Message) : (LeanXmss.framedMessage M).length = 64 := by
   simp [LeanXmss.framedMessage, LeanXmss.context]
@@ -166,7 +167,7 @@ theorem length_be4 (n : ℕ) : (HashSig.bigEndian 4 n).length = 4 := by
 
 /-- The leanXMSS claim's block: the digest input with `R` and the index zero, padded. -/
 def xBlock (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) : List UInt8 :=
-  padBlock (LeanXmss.digestInput 0 pk.parameter pk.root M ⟨0, by decide⟩)
+  padBlock (LeanXmss.digestInputFields 0 pk.parameter pk.root M ⟨0, by decide⟩)
 
 /-- **leanXMSS's digest row's block**: cells `0` to `8` the claim's block's lane pairs, cell `0`
 plus `R`'s first sixteen bytes `r0`, cell `1` plus its last two `r1`, cell `7` plus the index's four
@@ -179,13 +180,13 @@ theorem xmssDigest_block (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (
       List.replicate 6 0)
     (hc : ∀ i < 9, cells.getD i 0 =
       lanePair (xBlock pk M) i + [r0, r1, 0, 0, 0, 0, 0, lb, 0].getD i 0) :
-    (cellsBytes cells).take 136 = padBlock (LeanXmss.digestInput R pk.parameter pk.root M k) := by
+    (cellsBytes cells).take 136 = padBlock (LeanXmss.digestInputFields R pk.parameter pk.root M k) := by
   set Cm := HashSig.littleEndianBytes 18 pk.parameter ++ HashSig.littleEndianBytes 18 pk.root ++
     LeanXmss.framedMessage M
   have hCm : Cm.length = 100 := by simp [Cm, length_framedMessage, HashSig.littleEndianBytes]
   have hlenD : (HashSig.littleEndianBytes 18 R ++ Cm ++ HashSig.bigEndian 4 k.val).length = 122 := by
     simp [hCm, length_be4, HashSig.littleEndianBytes]
-  have hD : (LeanXmss.digestInput R pk.parameter pk.root M k).length = 122 := by
+  have hD : (LeanXmss.digestInputFields R pk.parameter pk.root M k).length = 122 := by
     rw [digestInput_split]; exact hlenD
   have hle18 : (HashSig.littleEndianBytes 18 R).length = 18 := by simp [HashSig.littleEndianBytes]
   refine block_of_pairs hlen hc (by rw [length_padBlock _ (by rw [hD]; decide)]; rfl) fun j hj ↦ ?_
@@ -299,8 +300,8 @@ theorem lanePair_padBlock_zero {d : List UInt8} (hd : d.length < 135) (hz : ∀ 
 
 theorem length_digestInput (R : HashSig.Randomizer) (P : HashSig.PublicParameter)
     (root : HashSig.Digest) (M : HashSig.Message) (k : LeanXmss.LeafIndex) :
-    (LeanXmss.digestInput R P root M k).length = 122 := by
-  simp [LeanXmss.digestInput, length_framedMessage, HashSig.littleEndianBytes, HashSig.bigEndian]
+    (LeanXmss.digestInputFields R P root M k).length = 122 := by
+  simp [LeanXmss.digestInputFields, length_framedMessage, HashSig.littleEndianBytes, HashSig.bigEndian]
 
 theorem xBlock_zero (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
     lanePair (xBlock pk M) 0 = 0 := by
@@ -401,9 +402,9 @@ theorem xmssDigest_row (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message)
 
 /-- The leanSPHINCS claim's block: `H_msg`'s input with `R` zero, padded. -/
 def spBlock (P root M : List UInt8) : List UInt8 :=
-  padBlock (Sphincs.messageDigestInput (List.replicate 18 0) P root M)
+  padBlock (Sphincs.OverPermutation.messageDigestInput (List.replicate 18 0) P root M)
 
-theorem length_messageFrame : Sphincs.messageFrame.length = 42 := rfl
+theorem length_messageFrame : Sphincs.OverPermutation.messageFrame.length = 42 := rfl
 
 /-- **`H_msg`'s row block**: cells `0` to `8` the claim's block's lane pairs, cell `0` plus `R`'s
 first sixteen bytes `r0`, cell `1` plus its last two `r1`, hold `H_msg`'s input's padded block. -/
@@ -411,14 +412,14 @@ theorem sphincsDigest_block {P root M R : List UInt8} (hP : P.length = 18) (hroo
     (hM : M.length = 36) (hR : R.length = 18) {cells : List E} {r0 r1 : E} (hlen : cells.length = 9)
     (hr0 : cellBytes r0 = R.take 16) (hr1 : cellBytes r1 = R.drop 16 ++ List.replicate 14 0)
     (hc : ∀ i < 9, cells.getD i 0 = lanePair (spBlock P root M) i + [r0, r1, 0, 0, 0, 0, 0, 0, 0].getD i 0) :
-    (cellsBytes cells).take 136 = padBlock (Sphincs.messageDigestInput R P root M) := by
-  set Cm := P ++ root ++ Sphincs.messageFrame ++ M
+    (cellsBytes cells).take 136 = padBlock (Sphincs.OverPermutation.messageDigestInput R P root M) := by
+  set Cm := P ++ root ++ Sphincs.OverPermutation.messageFrame ++ M
   have hCm : Cm.length = 114 := by simp [Cm, hP, hroot, hM, length_messageFrame]
-  have e1 : Sphincs.messageDigestInput R P root M = R ++ Cm ++ [] := by
-    simp [Sphincs.messageDigestInput, Cm, List.append_assoc]
-  have e0 : Sphincs.messageDigestInput (List.replicate 18 0) P root M =
+  have e1 : Sphincs.OverPermutation.messageDigestInput R P root M = R ++ Cm ++ [] := by
+    simp [Sphincs.OverPermutation.messageDigestInput, Cm, List.append_assoc]
+  have e0 : Sphincs.OverPermutation.messageDigestInput (List.replicate 18 0) P root M =
       List.replicate R.length 0 ++ Cm ++ List.replicate ([] : List UInt8).length 0 := by
-    simp [Sphincs.messageDigestInput, Cm, List.append_assoc, hR]
+    simp [Sphincs.OverPermutation.messageDigestInput, Cm, List.append_assoc, hR]
   have hD : (R ++ Cm ++ []).length = 132 := by simp [hR, hCm]
   refine block_of_pairs hlen hc (by rw [e1, length_padBlock _ (by rw [hD]; decide)]; rfl) fun j hj ↦ ?_
   rw [e1, padBlock_xor (by rw [hD]; omega) hj, spBlock, e0]
@@ -449,15 +450,15 @@ theorem sphincsDigest_row {P root M : List UInt8} (hP : P.length = 18) (hroot : 
       ([r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F0, F1, c5, c6, c7] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0])
       [o0, o1]) :
     (o0, o1) = digestHalves (keccak256
-      (Sphincs.messageDigestInput (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1]) P root M)) := by
+      (Sphincs.OverPermutation.messageDigestInput (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1]) P root M)) := by
   have hw := ((freshRow (f := .mk { outTwo := true }) (by decide) (by decide)
     (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mp h).2.2
   set R := cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1]
   have hRl : R.length = 18 := by simp [R]
   have hz : lanePair (spBlock P root M) 0 = 0 := by
-    refine lanePair_padBlock_zero (by simp [Sphincs.messageDigestInput, hP, hroot, hM, length_messageFrame])
-      (fun j hj ↦ ?_) (by simp [Sphincs.messageDigestInput, hP, hroot, hM, length_messageFrame])
-    simp only [Sphincs.messageDigestInput, List.append_assoc]
+    refine lanePair_padBlock_zero (by simp [Sphincs.OverPermutation.messageDigestInput, hP, hroot, hM, length_messageFrame])
+      (fun j hj ↦ ?_) (by simp [Sphincs.OverPermutation.messageDigestInput, hP, hroot, hM, length_messageFrame])
+    simp only [Sphincs.OverPermutation.messageDigestInput, List.append_assoc]
     rw [getD_append_left' (by simp; omega)]
     exact getD_replicate_zero _ _
   have hblk := sphincsDigest_block hP hroot hM hRl
@@ -475,10 +476,10 @@ theorem sphincsDigest_row {P root M : List UInt8} (hP : P.length = 18) (hroot : 
       · rw [hc5]; exact (add_zero _).symm
       · rw [hc6]; exact (add_zero _).symm
       · rw [hc7]; exact (add_zero _).symm)
-  have hlenI : (Sphincs.messageDigestInput R P root M).length < 136 := by
-    simp [Sphincs.messageDigestInput, hRl, hP, hroot, hM, length_messageFrame]
+  have hlenI : (Sphincs.OverPermutation.messageDigestInput R P root M).length < 136 := by
+    simp [Sphincs.OverPermutation.messageDigestInput, hRl, hP, hroot, hM, length_messageFrame]
   have hO : keccakF1600 (xorRate zeroState (cellsBytes ([r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F0, F1,
-      c5, c6, c7]))) = keccakF1600 (xorRate zeroState (padBlock (Sphincs.messageDigestInput R P root M))) := by
+      c5, c6, c7]))) = keccakF1600 (xorRate zeroState (padBlock (Sphincs.OverPermutation.messageDigestInput R P root M))) := by
     rw [← hblk, show (136 : ℕ) = rate from rfl, xorRate_take]
   rw [keccak256_one _ hlenI, ← hO]
   have h1 := hw.first (by decide) (by decide)
@@ -488,11 +489,11 @@ theorem sphincsDigest_row {P root M : List UInt8} (hP : P.length = 18) (hroot : 
 /-- Bytes `54` to `95` of the leanSPHINCS claim's block: the message's frame. -/
 theorem spBlock_getD_frame {P root M : List UInt8} (hP : P.length = 18) (hroot : root.length = 18)
     (hM : M.length = 36) {j : ℕ} (h1 : 54 ≤ j) (h2 : j < 96) :
-    (spBlock P root M).getD j 0 = Sphincs.messageFrame.getD (j - 54) 0 := by
-  have hl : (Sphincs.messageDigestInput (List.replicate 18 0) P root M).length = 132 := by
-    simp [Sphincs.messageDigestInput, hP, hroot, hM, length_messageFrame]
+    (spBlock P root M).getD j 0 = Sphincs.OverPermutation.messageFrame.getD (j - 54) 0 := by
+  have hl : (Sphincs.OverPermutation.messageDigestInput (List.replicate 18 0) P root M).length = 132 := by
+    simp [Sphincs.OverPermutation.messageDigestInput, hP, hroot, hM, length_messageFrame]
   rw [spBlock, padBlock_getD _ (by rw [hl]; omega) (by omega), hl, ite_eq_left (by omega),
-    Sphincs.messageDigestInput, getD_append3]
+    Sphincs.OverPermutation.messageDigestInput, getD_append3]
   have hX : (List.replicate 18 (0 : UInt8) ++ P ++ root).length = 54 := by simp [hP, hroot]
   rw [hX, ite_eq_right (by omega), ite_eq_left (by rw [length_messageFrame]; omega)]
 

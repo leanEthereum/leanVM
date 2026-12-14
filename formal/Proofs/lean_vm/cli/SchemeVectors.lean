@@ -1,5 +1,3 @@
-import Spec.LeanSphincs
-import Spec.LeanXmss
 import Common.Fast.Schemes
 import Common.KnownAnswers
 import LeanVM.Cli.Common
@@ -7,25 +5,17 @@ import LeanVM.Cli.Common
 /-!
 # `scheme-vectors`: the crates' test vectors on the statement's signature schemes, compiled
 
-`lake exe scheme-vectors` runs the statement's leanSPHINCS and leanXMSS
-(`Spec/LeanSphincs.lean`, `Spec/LeanXmss.lean`, over Keccak-f[1600]) on each scheme's
-known answer (`lean_sphincs/tests/lean_sphincs/known_answer.hex`,
+`lake exe scheme-vectors` runs the statement's leanSPHINCS and leanXMSS verifiers
+(`Spec/LeanSphincs.lean`, `Spec/LeanXmss.lean`) on each scheme's known answer (`lean_sphincs/tests/lean_sphincs/known_answer.hex`,
 `lean_xmss/tests/lean_xmss/known_answer.hex`, under this repository's `crates`, `../../../crates`;
 the first argument overrides it) and on each scheme's rejected signatures
 (`known_answer_rejects.hex` beside each known answer):
 
 * the verification of each known answer, which must accept, and of the same signature with one
   byte flipped, which must reject; leanXMSS's signature carries the known answer's leaf index;
-* leanXMSS's signer on its known answer, from the secret key: the public parameter is the key's,
-  the one-time signature is the signature's randomizer and chain values, and the tree's node beside
-  the path at each of the levels `0` to `9` is the signature's (`xmssTreeLevels`: level `l` hashes
-  `2^l` one-time keys, so the levels above are not rebuilt);
 * each scheme's verification of each rejected signature, which must reject: the known answer with
   one byte changed in a field of the signature, of the public key or of the message, and leanXMSS's
   two signatures whose digest's digits sum to one less and one more than the target.
-
-leanSPHINCS's key generation and signing (its known answer) are `signature-kat`'s
-(`cli/SignatureKat.lean`), which the gate's `vectors` runs.
 
 The exit code is `0` when every case passes. Not a proof: evidence that the statement's schemes are
 the crate's.
@@ -50,7 +40,7 @@ inductive Verdict where
   | pass | fail
 
 /-- The known answers' message `m[i] = 7 i + 3` (`known_answer`, `tests/lean_sphincs/scheme.rs`
-and `tests/lean_xmss/scheme.rs`; their keys' seed `S[i] = 37 i + 11`), from the file's line count,
+and `tests/lean_xmss/scheme.rs`), from the file's line count,
 so that the compiler does not evaluate it as a closed term at start-up. -/
 def knownAnswerMessage (lineCount : Nat) : Message :=
   let b := if lineCount = 2 then 7 else 0
@@ -65,51 +55,17 @@ def knownAnswerCases (lines : List String) : List (String × Verdict) :=
   let signatureBytes := hexBytes ("0x" ++ lines.getD 1 "")
   let flippedBytes := signatureBytes.dropLast ++ [(signatureBytes.getLastD 0) ^^^ 1]
   let verdict (ok : Bool) : Verdict := if ok then .pass else .fail
-  match sphincsPublicKey? (byteList publicKeyBytes),
-      sphincsSignature? (byteList signatureBytes),
-      sphincsSignature? (byteList flippedBytes) with
+  match Sphincs.PublicKey.ofBytes? (byteList publicKeyBytes),
+      Sphincs.Signature.ofBytes? (byteList signatureBytes),
+      Sphincs.Signature.ofBytes? (byteList flippedBytes) with
   | some publicKey, some signature, some flipped =>
-    [("verify", verdict (Sphincs.verifyWithKeccak publicKey message signature)),
-      ("verify, a byte flipped", verdict !(Sphincs.verifyWithKeccak publicKey message flipped))]
+    [("verify", verdict (Sphincs.verify publicKey message signature)),
+      ("verify, a byte flipped", verdict !(Sphincs.verify publicKey message flipped))]
   | _, _, _ => [("decode", .fail)]
 
-/-- The known answers' secret key `S_0[i] = 37 i + 11`, from the file's line count, as
-`knownAnswerMessage`. -/
-def knownAnswerSecretKey (lineCount : Nat) : LeanXmss.SecretKey :=
-  let a := if lineCount = 2 then 37 else 0
-  ⟨Vector.ofFn fun i => UInt8.ofNat ((a * i.val + 11) % 256)⟩
-
-/-- Keccak-f[1600] as a computation of the state monad: under `Id` the compiler duplicates the pure
-bindings of the schemes' `do` blocks (each derivation recomputed at each use), so the signer's
-side runs the statement's definitions over `StateM Unit`, whose binds it keeps. -/
-def keccak (state : LeanVM.Semantics.KeccakState) : StateM Unit LeanVM.Semantics.KeccakState :=
-  pure (LeanVM.Semantics.keccakF1600 state)
-
-/-- The levels of leanXMSS's tree the known answer rebuilds beside its path, from the leaves:
-the node at level `l` hashes `2^l` one-time keys. -/
-def xmssTreeLevels : Nat := 10
-
-/-- **The signer's side of leanXMSS's known answer**, from the secret key: the public parameter,
-the one-time signature of `message` at `leafIndex` under the key's root `root` (the randomizer and
-the chain values), and the tree's nodes beside the path of `leafIndex` at the levels below
-`xmssTreeLevels`. -/
-def xmssSignerSide (secretKey : LeanXmss.SecretKey) (root : Digest) (leafIndex : LeanXmss.LeafIndex)
-    (message : Message) : PublicParameter × Option (Randomizer × List Digest) × List Digest :=
-  (do
-    let (parameter, prfKey) ← LeanXmss.deriveKeys (m := StateM Unit) keccak secretKey
-    let signed ← LeanXmss.KeyGenerationAndSigning.otsSign (m := StateM Unit) keccak parameter
-      prfKey root leafIndex secretKey message
-    let nodes ← (List.range xmssTreeLevels).mapM fun level =>
-      LeanXmss.KeyGenerationAndSigning.treeNode (m := StateM Unit) keccak parameter secretKey level
-        (Nat.xor (leafIndex.val / 2 ^ level) 1)
-    return (parameter, signed.map fun signed => (signed.1, List.ofFn signed.2), nodes) :
-      StateM Unit (PublicParameter × Option (Randomizer × List Digest) × List Digest)).run' ()
-
 /-- leanXMSS's known answer, its two lines the public key's and the signature's hex: its
-verification, which must accept at the leaf index `0xA5C37E19`, the signature with its last byte
-flipped, which must reject, and the signer's side from the secret key (`xmssSignerSide`): the
-public parameter is the key's, the one-time signature the signature's, and the tree's nodes beside
-the path its lower levels'. -/
+verification, which must accept at the leaf index `0xA5C37E19`, and the signature with its last
+byte flipped, which must reject. -/
 def xmssKnownAnswerCases (lines : List String) : List (String × Verdict) :=
   let message := knownAnswerMessage lines.length
   let signatureBytes := hexBytes ("0x" ++ lines.getD 1 "")
@@ -119,17 +75,9 @@ def xmssKnownAnswerCases (lines : List String) : List (String × Verdict) :=
       LeanXmss.Signature.ofBytes? (byteList signatureBytes),
       LeanXmss.Signature.ofBytes? (byteList flippedBytes) with
   | some publicKey, some signature, some flipped =>
-    let fields := signature.fields
-    let (parameter, signed, nodes) :=
-      xmssSignerSide (knownAnswerSecretKey lines.length) publicKey.fields.root fields.leafIndex message
-    [("verify", verdict (fields.leafIndex.val == 0xA5C37E19 &&
-        LeanXmss.verifyWithKeccak publicKey message signature)),
-      ("verify, a byte flipped", verdict !(LeanXmss.verifyWithKeccak publicKey message flipped)),
-      ("public parameter", verdict (parameter == publicKey.fields.parameter)),
-      ("one-time signature",
-        verdict (signed == some (fields.randomizer, List.ofFn fields.chainValues))),
-      (s!"tree, levels 0 to {xmssTreeLevels - 1}",
-        verdict (nodes == (List.ofFn fields.authenticationPath).take xmssTreeLevels))]
+    [("verify", verdict (signature.leafIndex == 0xA5C37E19 &&
+        LeanXmss.verify publicKey message signature)),
+      ("verify, a byte flipped", verdict !(LeanXmss.verify publicKey message flipped))]
   | _, _, _ => [("decode", .fail)]
 
 /-- One of a scheme's rejected signatures, a line `name hex(public key) hex(message)
@@ -171,10 +119,10 @@ def main (args : List String) : IO UInt32 := do
     | .fail => failed := failed + 1; IO.println s!"xmss/known_answer {name}: FAILED"
     (← IO.getStdout).flush
   let schemes : List (String × (String → String × Verdict)) :=
-    [("lean_sphincs", rejectCase sphincsPublicKey? sphincsSignature?
-        Sphincs.verifyWithKeccak),
+    [("lean_sphincs", rejectCase Sphincs.PublicKey.ofBytes? Sphincs.Signature.ofBytes?
+        Sphincs.verify),
       ("lean_xmss", rejectCase LeanXmss.PublicKey.ofBytes? LeanXmss.Signature.ofBytes?
-        LeanXmss.verifyWithKeccak)]
+        LeanXmss.verify)]
   for (crate, case) in schemes do
     let scheme := crate.drop 5
     let rejects := crates / crate / "tests" / crate / "known_answer_rejects.hex"

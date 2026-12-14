@@ -66,9 +66,6 @@ def bytesR : R (List UInt8) := do
 
 def digestR : R Digest256 := do return digestOfBytes (← bytesR)
 
-/-- A scheme's `18`-byte value, little endian. -/
-def digR : R HashSig.Digest := do return bitsLE HashSig.digestBits ((← bytesR).map (·.toNat))
-
 /-- Bytes read by `decode`, which gives `none` on bytes of the wrong length. -/
 def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
   let bytes ← bytesR
@@ -88,7 +85,7 @@ def statementR : R NodeStatement := do
   expect "xmss"
   let xmss ← many (claimR LeanXmss.PublicKey.ofBytes?)
   expect "sphincs"
-  let sphincs ← many (claimR sphincsPublicKey?)
+  let sphincs ← many (claimR Sphincs.PublicKey.ofBytes?)
   expect "da"
   let da ← digestR
   return ⟨⟨xmss, sphincs, da⟩, ← deferR⟩
@@ -101,13 +98,12 @@ def childR : R Child := do
   expect "proof"
   return ⟨statement, fresh, ← bytesR⟩
 
-def fnDig {n : Nat} (xs : List HashSig.Digest) : Fin n → HashSig.Digest := fun i => xs.getD i 0
-
-/-- A leanXMSS signature's fields. -/
-def xmssSigR : R LeanXmss.SignatureFields := do
+/-- A leanXMSS signature's bytes, as the signature lays them out: the leaf index (little-endian),
+the randomizer, the chain values, then the path. -/
+def xmssSigR : R (List UInt8) := do
   let index ← nat
-  return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, ← digR, fnDig (← many digR),
-    fnDig (← many digR)⟩
+  return (HashSig.bigEndian 4 index).reverse ++ (← bytesR) ++ (← many bytesR).flatten ++
+    (← many bytesR).flatten
 
 /-- A leanSPHINCS signature's bytes, as the signature lays them out: the randomizer, each FORS tree's
 secret and path, then each layer's counter (big-endian), chain values and path. -/
@@ -119,24 +115,23 @@ def sphincsSigR : R (List UInt8) := do
     return HashSig.bigEndian 4 (← nat) ++ (← many bytesR).flatten ++ (← many bytesR).flatten
   return randomizer ++ fors.flatten ++ layers.flatten
 
-/-- `fields.toSignature`, its bytes computed once. -/
-def signatureR {Fields Signature : Type} (toBytes : Fields → List UInt8)
-    (ofBytes? : List UInt8 → Option Signature) (fields : Fields) : R Signature := do
-  let bytes := toBytes fields
+/-- A raw signature with its claim, its signature's bytes read by `sigR` and decoded by
+`ofBytes?`. -/
+def rawR {PublicKey Signature : Type} (key : List UInt8 → Option PublicKey)
+    (sigR : R (List UInt8)) (ofBytes? : List UInt8 → Option Signature) :
+    R ((PublicKey × HashSig.Message) × Signature) := do
+  let claim ← claimR key
+  let bytes ← sigR
   let some s := ofBytes? bytes | throw s!"a signature of {bytes.length} bytes is of the wrong length"
-  return s
+  return (claim, s)
 
 /-- A raw leanXMSS signature with its claim. -/
-def rawXmssR : R (LeanXmssClaim × LeanXmss.Signature) := do
-  return (← claimR LeanXmss.PublicKey.ofBytes?,
-    ← signatureR LeanXmss.SignatureFields.toBytes LeanXmss.Signature.ofBytes? (← xmssSigR))
+def rawXmssR : R (LeanXmssClaim × LeanXmss.Signature) :=
+  rawR LeanXmss.PublicKey.ofBytes? xmssSigR LeanXmss.Signature.ofBytes?
 
 /-- A raw leanSPHINCS signature with its claim. -/
-def rawSphincsR : R (LeanSphincsClaim × Sphincs.Signature) := do
-  let claim ← claimR sphincsPublicKey?
-  let bytes ← sphincsSigR
-  let some s := sphincsSignature? bytes | throw s!"a signature of {bytes.length} bytes is of the wrong length"
-  return (claim, s)
+def rawSphincsR : R (LeanSphincsClaim × Sphincs.Signature) :=
+  rawR Sphincs.PublicKey.ofBytes? sphincsSigR Sphincs.Signature.ofBytes?
 
 /-- A symbol, written as a word whose top limb is zero. -/
 def symR : R LeanDa.Symbol := do

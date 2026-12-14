@@ -247,24 +247,24 @@ def tree : ℕ := (Sphincs.position D.index D.layer).1
 def leaf : ℕ := (Sphincs.position D.index D.layer).2
 
 /-- The WOTS+C signature: the counter's four bytes, then the chains' values. -/
-def wots : List UInt8 := D.sig.take (4 + Sphincs.chainCount * Sphincs.valueBytes)
+def wots : List UInt8 := D.sig.take (4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes)
 
 /-- The counter's bytes. -/
 def ctr : List UInt8 := D.wots.take 4
 
 /-- The digits of what the key signs under the counter. -/
 def digits : List ℕ :=
-  Id.run (Sphincs.digits (m := Id) keccakF1600 D.P D.layer D.tree D.leaf D.signed D.ctr)
+  Id.run (Sphincs.OverPermutation.digits (m := Id) keccakF1600 D.P D.layer D.tree D.leaf D.signed D.ctr)
 
 /-- Digit `i`. -/
 def d (i : ℕ) : ℕ := D.digits.getD i 0
 
 /-- The chains' values. -/
-def values : List (List UInt8) := Sphincs.chunks (D.wots.drop 4) Sphincs.valueBytes
+def values : List (List UInt8) := Sphincs.OverPermutation.chunks (D.wots.drop 4) Sphincs.OverPermutation.valueBytes
 
 /-- Chain `i`'s value after `k` steps from its digit. -/
 def chainAt (i k : ℕ) : List UInt8 :=
-  Id.run (Sphincs.chain (m := Id) keccakF1600 D.P D.layer D.tree D.leaf i (D.values.getD i [])
+  Id.run (Sphincs.OverPermutation.chain (m := Id) keccakF1600 D.P D.layer D.tree D.leaf i (D.values.getD i [])
     (D.d i) (D.d i + k))
 
 end SlData
@@ -283,13 +283,13 @@ the grid's value `i` its end, every step's prefix `P` and the chain step's addre
 theorem sl_chain {rd : Reader} {ρ : LName → E} (D : SlData) {i : ℕ} (hP : D.P.length = 18)
     (hv : (D.values.getD i []).length = 18)
     (hpre : ∀ j < spSteps, chainPre (ρ .c0) ((slT 0).eval ρ) i j =
-      D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.chain D.leaf i j)
+      D.P ++ HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.chain D.leaf i j)
     (hcv : ∀ u, (slSlot i (D.d i) u).eval ρ = (Prover.bytesCells (D.chainAt i (u / 2))).getD (u % 2) 0)
     (hend : D.d i < spSteps → gridAt slSt ρ i = D.chainAt i (spSteps - D.d i))
     (hc0 : (ρ .c0).limb 2 = 0) (htc : ((slT 0).eval ρ).limb 2 = 0) (hst : ∀ k, ((slSt k).eval ρ).limb 2 = 0) :
     Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (slSlot i (D.d i)) slSt i (D.d i) spSteps) := by
   have hw : ∀ k, D.chainAt i k = kWalk (fun j => D.P ++ HashSig.address D.layer D.tree
-      Sphincs.AddressType.chain D.leaf i j) (D.d i) k (D.values.getD i []) := fun k =>
+      Sphincs.OverPermutation.AddressType.chain D.leaf i j) (D.d i) k (D.values.getD i []) := fun k =>
     sp_chain_kWalk hP _ _ _ _ k _ _ hv
   have hlen : ∀ k, (D.chainAt i k).length = 18 := by
     intro k
@@ -304,7 +304,7 @@ theorem sl_chain {rd : Reader} {ρ : LName → E} (D : SlData) {i : ℕ} (hP : D
     exact bytesCells_slot (hlen k)
   refine wotsChain_honest hc0 htc (fun u => by rw [hcv]; exact bytesCells_limb2 _ _) hst
     (fun k _ => (hslot k).2) fun k hk => ?_
-  have hs := kWalk_succ (fun j => D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.chain D.leaf i j)
+  have hs := kWalk_succ (fun j => D.P ++ HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.chain D.leaf i j)
     (D.d i) k (D.values.getD i [])
   rw [(hslot k).1, show (lv LName.c0 : Tm LName).eval ρ = ρ .c0 from rfl, hpre _ hk, hw, ← hs, ← hw]
   split_ifs with hl
@@ -420,7 +420,7 @@ variable (D : SlData)
 
 /-- The chains' ends, as `Prover.sphincsLayer` computes them. -/
 def ends : List UInt8 :=
-  (D.values.zipIdx.map fun (v, i) => Id.run (Sphincs.chain (m := Id) keccakF1600 D.P D.layer D.tree D.leaf i v
+  (D.values.zipIdx.map fun (v, i) => Id.run (Sphincs.OverPermutation.chain (m := Id) keccakF1600 D.P D.layer D.tree D.leaf i v
     (D.digits.getD i 0) (Sphincs.chainLength - 1))).flatten
 
 /-- The grid's edge lane (`sp_stream_lane`). -/
@@ -428,7 +428,7 @@ def lane : E := (Prover.keyGrid D.ends).2.getD 0 0
 
 /-- The key the layer reaches: the truncated hash of `P`, the key's address and the ends. -/
 def key : List UInt8 :=
-  kHash (D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.wotsPublicKey D.leaf ++ D.ends)
+  kHash (D.P ++ HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.wotsPublicKey D.leaf ++ D.ends)
 
 end SlData
 
@@ -468,22 +468,22 @@ namespace SlData
 variable {D : SlData}
 
 theorem wots_length (hsig : 652 ≤ D.sig.length) : D.wots.length = 652 := by
-  simp [wots, Sphincs.chainCount, Sphincs.valueBytes]; omega
+  simp [wots, Sphincs.chainCount, Sphincs.OverPermutation.valueBytes]; omega
 
 theorem ctr_length (hsig : 652 ≤ D.sig.length) : D.ctr.length = 4 := by
   simp [ctr, wots_length hsig]
 
 theorem values_eq (hsig : 652 ≤ D.sig.length) :
     D.values = (List.range 36).map fun i => ((D.wots.drop 4).drop (18 * i)).take 18 := by
-  simp only [values, Sphincs.chunks, Sphincs.valueBytes, List.length_drop, wots_length hsig]
+  simp only [values, Sphincs.OverPermutation.chunks, Sphincs.OverPermutation.valueBytes, List.length_drop, wots_length hsig]
 
 theorem value_length (hsig : 652 ≤ D.sig.length) {i : ℕ} (hi : i < 36) : (D.values.getD i []).length = 18 := by
   rw [values_eq hsig, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]
   simp [wots_length hsig]; omega
 
 theorem digits_eq : D.digits = (List.range 36).map fun i =>
-    Sphincs.toNat (Id.run (Sphincs.keccak (m := Id) keccakF1600 (D.P ++
-      HashSig.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++ D.ctr))) /
+    Sphincs.OverPermutation.toNat (Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600 (D.P ++
+      HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.encoding D.leaf ++ D.signed ++ D.ctr))) /
       2 ^ (256 - 4 * (i + 1)) % 16 := rfl
 
 theorem d_lt (i : ℕ) : D.d i < 16 := by
@@ -582,9 +582,9 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
   set o := kHash (thPre (ρ .c0) ((slT spEncType).eval ρ) (word 0 0) ++ slotValue (ρ (.m 0)) (ρ (.m 1)) ++ D.ctr)
     with ho
   have hX : thPre (ρ .c0) ((slT spEncType).eval ρ) (word 0 0) ++ slotValue (ρ (.m 0)) (ρ (.m 1)) ++ D.ctr =
-      D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++ D.ctr := by
+      D.P ++ HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.encoding D.leaf ++ D.signed ++ D.ctr := by
     rw [hpreE, show slotValue (ρ (.m 0)) (ρ (.m 1)) = D.signed from hM]
-  have hXlen : (D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++
+  have hXlen : (D.P ++ HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.encoding D.leaf ++ D.signed ++
       D.ctr).length < 136 := by simp [hP, hsl, hctr, HashSig.address, HashSig.bigEndian]
   have hdig : ∀ i < spV, D.d i = nibble o i := by
     intro i hi

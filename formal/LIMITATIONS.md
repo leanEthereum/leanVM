@@ -10,7 +10,7 @@ What the end statements (`Security/Theorems.lean`) do not prove.
 ## The rest
 
 - Classical adversaries only, no quantum security.
-- The security of leanXMSS, leanSPHINCS and LeanDA is out of scope, proved elsewhere: here they are only their functional specification (`Spec/LeanXmss.lean`, `Spec/LeanSphincs.lean`, `Spec/LeanDa.lean`).
+- The security of leanXMSS, leanSPHINCS and LeanDA is out of scope, proved elsewhere: here they are only their functional specification (`Spec/LeanDa.lean`), of leanXMSS and leanSPHINCS their verifiers alone (`Spec/LeanXmss.lean`, `Spec/LeanSphincs.lean`).
 - A statement's digest binds the statement only up to a Keccak-256 collision.
 - The Rust verifier and prover are tested against the Lean, not proved equal to it.
 - Guest completeness is proved only within the deployed capacities (16 children, `2^16` claims, 2048 leanXMSS and 512 leanSPHINCS signatures).

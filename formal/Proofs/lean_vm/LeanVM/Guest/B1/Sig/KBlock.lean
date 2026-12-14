@@ -7,7 +7,7 @@
 
 module
 
-public import Spec.LeanXmss
+public import Common.LeanXmss.Fields
 public import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Semantics.KeccakBytes
 import LeanVM.Facts.Lanes
@@ -173,9 +173,9 @@ theorem le18_messageDigest (P : HashSig.PublicParameter) (root : HashSig.Digest)
     (key : LeanXmss.LeafIndex) (M : HashSig.Message) (R : HashSig.Randomizer) :
     HashSig.littleEndianBytes 18
         (Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 P root key M R)) =
-      outputValue (keccakF1600 (xorRate zeroState (padBlock (LeanXmss.digestInput R P root M key)))) :=
+      outputValue (keccakF1600 (xorRate zeroState (padBlock (LeanXmss.digestInputFields R P root M key)))) :=
   le18_keccakHash_one _ (by
-    simp [LeanXmss.digestInput, LeanXmss.framedMessage, LeanXmss.context, HashSig.littleEndianBytes,
+    simp [LeanXmss.digestInputFields, LeanXmss.framedMessage, LeanXmss.context, HashSig.littleEndianBytes,
       HashSig.bigEndian])
 
 end

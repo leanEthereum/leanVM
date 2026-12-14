@@ -22,15 +22,20 @@ namespace LeanVMTests.Guest.Hints
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
 open LeanVM.Guest.Hints LeanVM.Guest.Coverage
 
-def keyFields : LeanXmss.PublicKeyFields := ⟨BitVec.ofNat 144 0x1234, BitVec.ofNat 144 0x5678⟩
+/-- `n`'s 18 bytes, little-endian. -/
+def le18 (n : Nat) : List UInt8 := (List.range 18).map fun k ↦ (n / 256 ^ k).toUInt8
 
-def key : LeanXmss.PublicKey := keyFields.toPublicKey
+/-- The root `0x1234`, then `P = 0x5678`. -/
+def key : LeanXmss.PublicKey := ⟨Vector.ofFn fun i ↦ (le18 0x1234 ++ le18 0x5678).getD i 0⟩
 
 def message : HashSig.Message := ⟨Vector.ofFn fun i ↦ i.val.toUInt8⟩
 
-def signature : LeanXmss.SignatureFields :=
-  ⟨⟨0x10002, by decide⟩, BitVec.ofNat 144 7, fun i ↦ BitVec.ofNat 144 i.val,
-    fun l ↦ BitVec.ofNat 144 (100 + l.val)⟩
+/-- The leaf index `0x10002`, the randomizer `7`, chain `i`'s value `i`, the path's node `100 + l`
+at level `l`. -/
+def signature : LeanXmss.Signature :=
+  let bytes := (HashSig.bigEndian 4 0x10002).reverse ++ le18 7 ++ (List.range 72).flatMap le18 ++
+    (List.range 32).flatMap fun l ↦ le18 (100 + l)
+  ⟨Vector.ofFn fun i ↦ bytes.getD i 0⟩
 
 def iv : Digest256 := keccak256 [1, 2, 3]
 
@@ -38,7 +43,7 @@ def leaf : NodeStatement :=
   ⟨⟨[(key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
 
 def witness : NodeWitness :=
-  ⟨[], [((key, message), signature.toSignature)], [], none, ⟨[], 0⟩⟩
+  ⟨[], [((key, message), signature)], [], none, ⟨[], 0⟩⟩
 
 def streams : Streams := honestStreams [] iv leaf witness
 
@@ -78,12 +83,10 @@ test_runs runs := [
   -- starts, chain `i`'s value `i`, in chain order, one push.
   ("the randomizer and the chain starts", fun _ ↦
     get "lx_rand" == [[cellOfBytes [7], count 0, count 0]] &&
-    get "wots_chain" == [(List.range 72).flatMap fun i ↦
-      bytesCells (HashSig.littleEndianBytes 18 (BitVec.ofNat 144 i))]),
+    get "wots_chain" == [(List.range 72).flatMap fun i ↦ bytesCells (le18 i)]),
   -- The sibling of every node on the path, from the leaf up, `100 + l` at level `l`, one push.
   ("the path", fun _ ↦
-    get "lx_sibs" == [(List.range 32).flatMap fun l ↦
-      bytesCells (HashSig.littleEndianBytes 18 (BitVec.ofNat 144 (100 + l)))]),
+    get "lx_sibs" == [(List.range 32).flatMap fun l ↦ bytesCells (le18 (100 + l))]),
   -- The digits in one push, 18 groups of 4 (72 digits): an entry of 18 cells; the one-time public
   -- key's grid cells `1` to `80` and its two edges.
   ("the digits and the grid", fun _ ↦

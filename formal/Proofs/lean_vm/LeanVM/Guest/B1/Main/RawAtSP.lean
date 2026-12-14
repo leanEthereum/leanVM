@@ -143,7 +143,7 @@ signing layer `l < 3` of a verifying signature, on the window table at `g^tb` (i
 `R`), the claim at `p`. -/
 theorem spLayer_relAtInPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {Q : FnId → Val → Prop}
     (hm : Sig.MemOK rd 256) {tb : ℕ} {p : E} (hbb : Sig.ByteBits rd (gen ^ tb)) {pk : Sphincs.PublicKey}
-    {m : HashSig.Message} {sig : Sphincs.Signature} (hv : Sphincs.verifyWithKeccak pk m sig = true) {l : ℕ}
+    {m : HashSig.Message} {sig : Sphincs.Signature} (hv : Sphincs.OverPermutation.verifyWithKeccak pk m sig = true) {l : ℕ}
     (hl : l < 3) (hqs : SpLayerHonestQ rd Q) {R : ℕ → Prop} (hR : ∀ v < 256, R (tb + v)) (fp : ℕ) :
     RelAtInPE coreProgram fs cert rd Q R (fun _ => False) fp (fs fn_idx% «sp_layer») fn_idx% «sp_layer»
       ((Sig.spLayerArgs l).map (Tm.eval (Sig.sphHonest rd (gen ^ tb) p pk m sig)))

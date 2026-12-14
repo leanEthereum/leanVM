@@ -380,9 +380,9 @@ lean_sig_asm() {
 }
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
-EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors signature-kat guest-diff leanvm-verify leanvm-prove
+EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
   leanvm-execute guest-run test-runs)
-RUNS=(node-vectors scheme-vectors signature-kat guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run)
+RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run)
 
 # The projects' targets (the statement's through common's) and lean_vm's executables in one build from
 # lean_vm, whose workspace holds the other four, so that their modules build beside lean_vm's instead of one
@@ -493,8 +493,6 @@ vectors() {
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
   bg "leanvm: the known answers and both schemes' rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors
-  bg "leanvm: the crates' known answers on the statement's leanSPHINCS key generation, signer and verifier, and leanXMSS's one-time signer (signature-kat)" \
-    after exes in_lean_vm .lake/build/bin/signature-kat ../../../crates ../../../crates/lean_sphincs/tests/lean_sphincs/known_answer.hex
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff
 }

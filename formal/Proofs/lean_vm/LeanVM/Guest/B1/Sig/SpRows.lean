@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.ThRow
-public import Spec.LeanSphincs
+public import Common.LeanSphincs.Bridge
 import LeanVM.Guest.Value.KeccakLayout
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -26,7 +26,7 @@ encoding's digits are the nibbles of the encoding row's output value (`sp_digits
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak LeanVM.Guest Sphincs
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak LeanVM.Guest Sphincs Sphincs.OverPermutation
 open HashSig (HashInput bigEndian address)
 
 @[expose] public section
@@ -45,7 +45,7 @@ theorem sp_length_outputValue (s : KeccakState) : (outputValue s).length = 18 :=
 /-- **Keccak-256 of a message shorter than a block**, in `Id`: the digest of one permutation of
 its padded block. -/
 theorem sp_keccak_one (data : HashInput) (h : data.length < 136) :
-    Id.run (Sphincs.keccak (m := Id) keccakF1600 data) =
+    Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600 data) =
       digestBytes (digestOf (keccakF1600 (xorRate zeroState (padBlock data)))) := by
   rw [← keccak256_one data h]
   rfl
@@ -53,7 +53,7 @@ theorem sp_keccak_one (data : HashInput) (h : data.length < 136) :
 /-- **`Th(P, ADRS, x)` is one step**: the output value of `P ‖ ADRS ‖ x`'s padded block. -/
 theorem sp_th_kstep {P adr x : HashInput} (h : (P ++ adr ++ x).length < 136) :
     Id.run (tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
-  show (Id.run (Sphincs.keccak (m := Id) keccakF1600 (P ++ adr ++ x))).take valueBytes = _
+  show (Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600 (P ++ adr ++ x))).take valueBytes = _
   rw [sp_keccak_one _ h, kstep, outputValue_eq_take]
   rfl
 
@@ -149,7 +149,7 @@ theorem sp_digits_nibbles {P : HashInput} (layer tree leaf : ℕ) {M counter : H
     Id.run (digits (m := Id) keccakF1600 P layer tree leaf M counter) =
       (List.range chainCount).map (nibble (outputValue (keccakF1600 (xorRate zeroState
         (padBlock (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter)))))) := by
-  show (List.range chainCount).map (fun i => toNat (Id.run (Sphincs.keccak (m := Id) keccakF1600
+  show (List.range chainCount).map (fun i => toNat (Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600
     (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter))) / 2 ^ (256 - 4 * (i + 1)) % 16) = _
   rw [sp_keccak_one _ h]
   generalize keccakF1600 (xorRate zeroState _) = o

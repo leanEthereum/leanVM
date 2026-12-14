@@ -311,7 +311,7 @@ theorem xs_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanXmssClaim × Lea
     LeanXmss.verifyWithKeccak ((hRawX s w).getD i d0).1.1.fields.toPublicKey
       ((hRawX s w).getD i d0).1.2 ((hRawX s w).getD i d0).2.fields.toSignature = true := by
   rw [LeanXmss.PublicKey.fields_toPublicKey, LeanXmss.Signature.fields_toSignature,
-    List.getD_eq_getElem _ _ hi]
+    List.getD_eq_getElem _ _ hi, ← LeanXmss.verify_eq_verifyWithKeccak]
   exact hn.1.1 _ (List.getElem_mem hi)
 
 theorem xs_cover {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {i : ℕ}
@@ -370,9 +370,9 @@ theorem ss_lt {j : ℕ} (hj : j < (hRawS s w).length) : (slotsOf (sPlan s w)).ge
 
 theorem ss_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanSphincsClaim × Sphincs.Signature) {j : ℕ}
     (hj : j < (hRawS s w).length) :
-    Sphincs.verifyWithKeccak ((hRawS s w).getD j d0).1.1 ((hRawS s w).getD j d0).1.2
+    Sphincs.OverPermutation.verifyWithKeccak ((hRawS s w).getD j d0).1.1 ((hRawS s w).getD j d0).1.2
       ((hRawS s w).getD j d0).2 = true := by
-  rw [List.getD_eq_getElem _ _ hj]
+  rw [List.getD_eq_getElem _ _ hj, ← Sphincs.verify_eq_verifyWithKeccak]
   exact hn.1.2.1 _ (List.getElem_mem hj)
 
 theorem ss_cover {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {j : ℕ}

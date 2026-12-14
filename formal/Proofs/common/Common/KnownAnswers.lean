@@ -17,20 +17,12 @@ private def vector? (n : Nat) (bytes : List UInt8) : Option (Vector UInt8 n) :=
 public def HashSig.Message.ofBytes? (bytes : List UInt8) : Option HashSig.Message :=
   (vector? _ bytes).map .mk
 
-/-- leanXMSS's secret key of 32 bytes. -/
-public def LeanXmss.SecretKey.ofBytes? (bytes : List UInt8) : Option LeanXmss.SecretKey :=
-  (vector? _ bytes).map .mk
-
 /-- leanXMSS's public key of 36 bytes. -/
 public def LeanXmss.PublicKey.ofBytes? (bytes : List UInt8) : Option LeanXmss.PublicKey :=
   (vector? _ bytes).map .mk
 
 /-- leanXMSS's signature of `signatureByteCount` bytes. -/
 public def LeanXmss.Signature.ofBytes? (bytes : List UInt8) : Option LeanXmss.Signature :=
-  (vector? _ bytes).map .mk
-
-/-- leanSPHINCS's secret key of 32 bytes. -/
-public def Sphincs.SecretKey.ofBytes? (bytes : List UInt8) : Option Sphincs.SecretKey :=
   (vector? _ bytes).map .mk
 
 /-- leanSPHINCS's public key of 36 bytes. -/

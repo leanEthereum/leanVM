@@ -336,8 +336,8 @@ dispatches take, they sum to the target, and each arm's chain holds. -/
 theorem sl_digits_sound (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb))
     (hs : Cmd.SatList rd ρ spLayerRef.body) {P : HashSig.HashInput} (hP : P.length = 18) {l tree leaf : ℕ}
     (hpre : thPre (ρ .c0) ((slT spEncType).eval ρ) (word 0 0) =
-      P ++ HashSig.address l tree Sphincs.AddressType.encoding leaf) :
-    Id.run (Sphincs.digits (m := Id) keccakF1600 P l tree leaf (slotValue (ρ (.m 0)) (ρ (.m 1)))
+      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.encoding leaf) :
+    Id.run (Sphincs.OverPermutation.digits (m := Id) keccakF1600 P l tree leaf (slotValue (ρ (.m 0)) (ρ (.m 1)))
         (spCounterBytes ρ)) = (List.range spV).map (spDigit ρ) ∧
       ((List.range spV).map (spDigit ρ)).sum = Sphincs.targetSum ∧
       ∀ i < spV, spDigit ρ i < 16 ∧
@@ -357,7 +357,7 @@ theorem sl_digits_sound (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb))
   have he0' : ρ (.enc 0) = ρ (.encd 31) := he0
   have he1' : ρ (.enc 1) = ρ (.encd 35) := he1
   have hrow : slotValue (ρ (.encd 31)) (ρ (.encd 35)) = kstep (P ++ HashSig.address l tree
-      Sphincs.AddressType.encoding leaf) (slotValue (ρ (.m 0)) (ρ (.m 1)) ++ spCounterBytes ρ) := by
+      Sphincs.OverPermutation.AddressType.encoding leaf) (slotValue (ρ (.m 0)) (ρ (.m 1)) ++ spCounterBytes ρ) := by
     rw [← he0', ← he1', ← hpre]
     exact th_enc_sat (c0 := lv .c0) (t := slT spEncType) (x0 := lv (.m 0)) (x1 := lv (.m 1))
       (y0 := .add slCounter (kn (2 ^ 32))) (y1 := kn 0) (o0 := lv (.enc 0)) (o1 := lv (.enc 1)) (c := 0)
@@ -366,7 +366,7 @@ theorem sl_digits_sound (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb))
   refine ⟨?_, sl_digit_sum hk (fun i h => (heqs i h).2.1) hprod, fun i h => ⟨hk i h, (heqs i h).1⟩⟩
   rw [sp_digits_nibbles l tree leaf (by simp [hP, hlenM, hlen])]
   have ho : outputValue (keccakF1600 (xorRate zeroState (padBlock (P ++ HashSig.address l tree
-      Sphincs.AddressType.encoding leaf ++ slotValue (ρ (.m 0)) (ρ (.m 1)) ++ spCounterBytes ρ)))) =
+      Sphincs.OverPermutation.AddressType.encoding leaf ++ slotValue (ρ (.m 0)) (ρ (.m 1)) ++ spCounterBytes ρ)))) =
       (List.range 18).map fun j => UInt8.ofNat (16 * spDigit ρ (2 * j) + spDigit ρ (2 * j + 1)) := by
     rw [← hbytes', hrow, kstep]
     simp only [List.append_assoc]
@@ -395,11 +395,11 @@ chain `i` (its steps' prefixes `P ‖ ADRS(chain i, step j)`) reaches grid value
 below digit `15`, as the value itself at it. -/
 theorem sl_chain_end {P : HashSig.HashInput} (hP : P.length = 18) {l tree leaf i : ℕ}
     (hpre : ∀ j < spSteps, chainPre (ρ .c0) ((slT 0).eval ρ) i j =
-      P ++ HashSig.address l tree Sphincs.AddressType.chain leaf i j)
+      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.chain leaf i j)
     (hk : spDigit ρ i < 16)
     (hs : Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (slSlot i (spDigit ρ i)) slSt i
       (spDigit ρ i) spSteps)) :
-    Id.run (Sphincs.chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) (spDigit ρ i) 15) =
+    Id.run (Sphincs.OverPermutation.chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) (spDigit ρ i) 15) =
       gridValue (fun k => (slSt k).eval ρ) i := by
   unfold spChainValue
   by_cases h15 : spDigit ρ i = 15
@@ -421,34 +421,34 @@ the chains' prefixes, the counter encodes the signed value and each chain reache
 theorem sl_wots_ends (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb))
     (hs : Cmd.SatList rd ρ spLayerRef.body) {P : HashSig.HashInput} (hP : P.length = 18) {l tree leaf : ℕ}
     (hpreE : thPre (ρ .c0) ((slT spEncType).eval ρ) (word 0 0) =
-      P ++ HashSig.address l tree Sphincs.AddressType.encoding leaf)
+      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.encoding leaf)
     (hpreC : ∀ i < spV, ∀ j < spSteps, chainPre (ρ .c0) ((slT 0).eval ρ) i j =
-      P ++ HashSig.address l tree Sphincs.AddressType.chain leaf i j) :
-    Id.run (Sphincs.wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf
+      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.chain leaf i j) :
+    Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf
         (slotValue (ρ (.m 0)) (ρ (.m 1))) (spCounterBytes ρ ++ spChainBytes ρ)) =
-      some (Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P
-        (HashSig.address l tree Sphincs.AddressType.wotsPublicKey leaf)
+      some (Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P
+        (HashSig.address l tree Sphincs.OverPermutation.AddressType.wotsPublicKey leaf)
         ((List.range spV).flatMap fun i => gridValue (fun k => (slSt k).eval ρ) i))) := by
   obtain ⟨hdig, hsum, harm⟩ := sl_digits_sound hr hb hs hP hpreE
   have hlen : (spCounterBytes ρ).length = 4 := by simp [spCounterBytes]
-  have hchunks : Sphincs.chunks (spChainBytes ρ) Sphincs.valueBytes = (List.range spV).map (spChainValue ρ) :=
+  have hchunks : Sphincs.OverPermutation.chunks (spChainBytes ρ) Sphincs.OverPermutation.valueBytes = (List.range spV).map (spChainValue ρ) :=
     chunks_flatMap (by decide) (length_spChainValue ρ) _
   have hends : Id.run (((List.range spV).map fun i => (spChainValue ρ i, i)).mapM fun (value, i) =>
-      Sphincs.chain (m := Id) keccakF1600 P l tree leaf i value (((List.range spV).map (spDigit ρ)).getD i 0)
+      Sphincs.OverPermutation.chain (m := Id) keccakF1600 P l tree leaf i value (((List.range spV).map (spDigit ρ)).getD i 0)
         (Sphincs.chainLength - 1)) = (List.range spV).map fun i => gridValue (fun k => (slSt k).eval ρ) i := by
     rw [mapM_id, List.map_map]
     refine List.map_congr_left fun i hi => ?_
     have hi := List.mem_range.mp hi
     have hgd : ((List.range spV).map (spDigit ρ)).getD i 0 = spDigit ρ i := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]; rfl
-    show Id.run (Sphincs.chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) _ 15) = _
+    show Id.run (Sphincs.OverPermutation.chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) _ 15) = _
     rw [hgd]
     exact sl_chain_end hP (hpreC i hi) (harm i hi).1 (harm i hi).2
   have hflat : ((List.range spV).map fun i => gridValue (fun k => (slSt k).eval ρ) i).flatten =
       (List.range spV).flatMap fun i => gridValue (fun k => (slSt k).eval ρ) i := by
     rw [List.flatMap_def]
   rw [← hflat, ← hends, ← zipIdx_map_range, ← hchunks]
-  unfold Sphincs.wotsPublicKeyFromSignature
+  unfold Sphincs.OverPermutation.wotsPublicKeyFromSignature
   rw [List.take_left' hlen, List.drop_left' hlen]
   simp only [Id.run_bind, Id.run_map, hdig, hsum, ne_eq, not_true_eq_false, ↓reduceIte]
 
@@ -504,7 +504,7 @@ theorem slT_limbs {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells
 /-- The encoding row's prefix: `P ‖ ADRS(layer, tree, encoding, leaf)`. -/
 theorem sl_preE {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) :
     thPre (ρ .c0) ((slT spEncType).eval ρ) (word 0 0) =
-      P ++ HashSig.address l tree Sphincs.AddressType.encoding leaf := by
+      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.encoding leaf := by
   obtain ⟨h0, h1⟩ := slT_limbs hc spEncType
   exact thPre_address hc.treeLt hc.c0 (by rw [h0]; exact hc.ep)
     (by rw [h1]; exact hc.keyT 7 (by norm_num)) (by decide)
@@ -512,7 +512,7 @@ theorem sl_preE {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells �
 /-- The key's first row's prefix: `P ‖ ADRS(layer, tree, WOTS_PK, leaf)`. -/
 theorem sl_prePk {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) :
     thPre (ρ .c0) ((slT spPkType).eval ρ) (word 0 0) =
-      P ++ HashSig.address l tree Sphincs.AddressType.wotsPublicKey leaf := by
+      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.wotsPublicKey leaf := by
   obtain ⟨h0, h1⟩ := slT_limbs hc spPkType
   exact thPre_address hc.treeLt hc.c0 (by rw [h0]; exact hc.ep)
     (by rw [h1]; exact hc.keyT 1 (by norm_num)) (by decide)
@@ -520,7 +520,7 @@ theorem sl_prePk {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells 
 /-- Chain `i`'s step `j`'s prefix: `P ‖ ADRS(layer, tree, chain, leaf, i, j)`. -/
 theorem sl_preC {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) {i j : ℕ}
     (hi : i < 256) (hj : j < 256) :
-    chainPre (ρ .c0) ((slT 0).eval ρ) i j = P ++ HashSig.address l tree Sphincs.AddressType.chain leaf i j := by
+    chainPre (ρ .c0) ((slT 0).eval ρ) i j = P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.chain leaf i j := by
   obtain ⟨h0, h1⟩ := slT_limbs hc 0
   have hk := hc.keyT 0 (by norm_num)
   rw [Nat.zero_mul] at hk
@@ -614,7 +614,7 @@ layer's WOTS+C signature (the counter and the chains' values the call reads) on 
 reaches the leaf's slot the call returns. -/
 theorem sl_sound (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb)) (hs : Cmd.SatList rd ρ spLayerRef.body)
     {P : HashSig.HashInput} (hP : P.length = 18) {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) :
-    Id.run (Sphincs.wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf
+    Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf
         (slotValue (ρ (.m 0)) (ρ (.m 1))) (spCounterBytes ρ ++ spChainBytes ρ)) =
       some (slotValue (ρ (.leaf 0)) (ρ (.leaf 1))) := by
   have h36 : spV = 36 := rfl

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsVerify
 
-  leanSPHINCS verification (`Sphincs.verifyBytes`) of the signature the check reads, as conditions
+  leanSPHINCS verification (`Sphincs.OverPermutation.verifyBytes`) of the signature the check reads, as conditions
   on its parts: the digest, the FORS key, each layer's key and path, the top root.
 -/
 
@@ -28,7 +28,7 @@ The signature the check reads (`spSigBytes`) is such a concatenation (`spSigByte
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics Sphincs
+open LeanVM.Parameters LeanVM.Semantics Sphincs Sphincs.OverPermutation
 open HashSig (HashInput)
 open LeanVM.Guest.Value.Keccak (cellBytes)
 
@@ -67,8 +67,8 @@ theorem verifyBytes_of {pk msg R fors L0 L1 L2 : HashInput} (hpk : pk.length = 3
       some (pk.drop valueBytes)) :
     Id.run (verifyBytes (m := Id) π pk msg (R ++ fors ++ L0 ++ L1 ++ L2)) = true := by
   have hs : (R ++ fors ++ L0 ++ L1 ++ L2).length = signatureByteCount := by
-    simp [hR, hf, h0, h1, h2, signatureByteCount, layerHeights, valueBytes, forsTreeCount,
-      forsTreeHeight, chainCount]
+    rw [show signatureByteCount = 5646 from rfl]
+    simp [hR, hf, h0, h1, h2, valueBytes, forsTreeCount, forsTreeHeight, chainCount]
   simp only [List.append_assoc] at hs ⊢
   have t0 : (R ++ (fors ++ (L0 ++ (L1 ++ L2)))).take valueBytes = R := List.take_left' hR
   have d0 : (R ++ (fors ++ (L0 ++ (L1 ++ L2)))).drop valueBytes = fors ++ (L0 ++ (L1 ++ L2)) :=

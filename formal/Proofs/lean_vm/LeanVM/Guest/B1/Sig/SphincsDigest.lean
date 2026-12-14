@@ -92,8 +92,8 @@ theorem spCell_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}
       ρ (.c 2) + ρ (.c 15) = lanePair (spB0 pk m) 1 ∧ ρ (.c 3) = lanePair (spB0 pk m) 2 ∧
       ρ (.c 4) = lanePair (spB0 pk m) 3 ∧
       ρ (.c 5) = lanePair (spB0 pk m) 6 ∧ ρ (.c 6) = lanePair (spB0 pk m) 7 ∧ ρ (.c 7) = lanePair (spB0 pk m) 8 := by
-  have hl : (Sphincs.messageDigestInput (List.replicate 18 0) (spP pk) (spPkRoot pk) m.bytes.toList).length < rate := by
-    simp [Sphincs.messageDigestInput, length_messageFrame, rate]
+  have hl : (Sphincs.OverPermutation.messageDigestInput (List.replicate 18 0) (spP pk) (spPkRoot pk) m.bytes.toList).length < rate := by
+    simp [Sphincs.OverPermutation.messageDigestInput, length_messageFrame, rate]
   have hcells : Node.LeanSphincsClaim.cells (pk, m) = [lanePair (spP pk) 0,
       E.ofLimbs (K.ofLane (littleEndianLane (spP pk) 2)) 0 0, lanePair (spB0 pk m) 1, lanePair (spB0 pk m) 2,
       lanePair (spB0 pk m) 3, lanePair (spB0 pk m) 6, lanePair (spB0 pk m) 7, lanePair (spB0 pk m) 8] := by
@@ -162,11 +162,11 @@ theorem sp_root_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}
   obtain ⟨-, -, -, h3, h4, -⟩ := spCell_canon hc
   have hP := length_spP pk
   have hR := length_spPkRoot pk
-  have hX : (Sphincs.messageDigestInput (List.replicate 18 0) (spP pk) (spPkRoot pk) m.bytes.toList).length = 132 := by
-    simp [Sphincs.messageDigestInput, length_messageFrame]
+  have hX : (Sphincs.OverPermutation.messageDigestInput (List.replicate 18 0) (spP pk) (spPkRoot pk) m.bytes.toList).length = 132 := by
+    simp [Sphincs.OverPermutation.messageDigestInput, length_messageFrame]
   have hB : ∀ j < 18, (spB0 pk m).getD (36 + j) 0 = (spPkRoot pk).getD j 0 := fun j hj => by
     rw [spB0, spBlock, padBlock_getD _ (by omega) (by omega), hX, ite_eq_left (by omega)]
-    simp only [Sphincs.messageDigestInput, List.append_assoc]
+    simp only [Sphincs.OverPermutation.messageDigestInput, List.append_assoc]
     rw [List.getD_append_right _ _ _ _ (by simp; omega), List.getD_append_right _ _ _ _ (by simp; omega),
       List.getD_append _ _ _ _ (by simp; omega)]
     simp only [List.length_replicate, hP]
@@ -210,7 +210,7 @@ indices**: with a canonical claim's cells, `R`'s last two bytes through the wind
 check's commands. -/
 theorem sp_messageDigest (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb))
     {pk : Sphincs.PublicKey} {m : HashSig.Message} (hc : spCs ρ = Node.LeanSphincsClaim.cells (pk, m)) :
-    Id.run (Sphincs.messageDigest (m := Id) keccakF1600 (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList) =
+    Id.run (Sphincs.OverPermutation.messageDigest (m := Id) keccakF1600 (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList) =
       (spIndexOf ρ, spIndicesOf ρ) := by
   obtain ⟨hbytes, hdig⟩ := sp_prologue_dig hs
   have hbyte : ∀ j < 2, logG (ρ (.rand (1 + j))) 256 < 256 ∧ ρ (.rbyte j) = word (logG (ρ (.rand (1 + j))) 256) 0 :=
@@ -235,11 +235,11 @@ theorem sp_messageDigest (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader r
     exact hdig.2.2
   have hd := sphincsDigest_row hP hR hM hb0 hb1 hc2 hc3 hc4 (sphincs_frame0 hP hR hM) (sphincs_frame1 hP hR hM)
     hc5 hc6 hc7 h
-  have hD : (cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1))) = Id.run (Sphincs.keccak (m := Id) keccakF1600
-      (Sphincs.messageDigestInput (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList)) := by
-    rw [show Id.run (Sphincs.keccak (m := Id) keccakF1600
-      (Sphincs.messageDigestInput (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList)) =
-      digestBytes (keccak256 (Sphincs.messageDigestInput (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList))
+  have hD : (cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1))) = Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600
+      (Sphincs.OverPermutation.messageDigestInput (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList)) := by
+    rw [show Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600
+      (Sphincs.OverPermutation.messageDigestInput (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList)) =
+      digestBytes (keccak256 (Sphincs.OverPermutation.messageDigestInput (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList))
       from rfl, digestBytes_eq, show spRandBytes ρ = cellBytes (ρ (.rand 0)) ++ [UInt8.ofNat b0, UInt8.ofNat b1]
       from rfl, ← hd]
   rw [messageDigest_eq, ← hD, sp_md_cells hs]
