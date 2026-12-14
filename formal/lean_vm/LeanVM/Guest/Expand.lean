@@ -1992,7 +1992,6 @@ def lowerKeccakRow : Nat → List Expr → M Unit
           if 4 ≤ i && i < 8 then
             if let some c ← tryFieldConst w then
               if !(← get).runConsts.contains c then
-                poolConst c
                 modify fun st => { st with runConsts := c :: st.runConsts }
                 return SpongeCell.const c
           return .cell (← expr n w)
