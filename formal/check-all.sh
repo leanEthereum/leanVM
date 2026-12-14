@@ -122,7 +122,7 @@ cache_get() {
 }
 cache_get_in() { (cd "$1" && lake exe cache get); }
 
-# The files derived from the guest (`.gitignore`), once per run, before the first build that reads
+# The files derived from the guest (the root `.gitignore`), once per run, before the first build that reads
 # them: every one (`regen-guest.sh`), or the bytecode alone for the statement (`guest-export`). The
 # projects they are written into are scanned for escapes again, the written files included.
 # Once the regeneration builds with Lake no more, the early build starts (`early`).

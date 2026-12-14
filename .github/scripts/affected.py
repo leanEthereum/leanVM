@@ -66,7 +66,7 @@ RULES = [
     # `sig_asm` checks the stack budget's copy in it (`formal/Proofs/lean_sig_asm/run/check-stack-budget.py`).
     (r"formal/Proofs/lean_sig_asm/TCB\.md", {"sig_asm"}, None),
     (r"formal/.*\.md", NONE, None),
-    (r"formal/(tools/.*|check-all\.sh|lake-build\.py|lakefile\.lean|lake-manifest\.json|lean-toolchain|\.gitignore)",
+    (r"formal/(tools/.*|check-all\.sh|lake-build\.py|lakefile\.lean|lake-manifest\.json|lean-toolchain)",
      LEAN, None),
     # `guest-export`, which the `statement` job runs.
     (r"formal/(?P<project>Proofs/lean_vm)/scripts/(Cargo\.(toml|lock)|guest-export/.*)", {"statement"}, "project"),
@@ -83,8 +83,8 @@ RULES = [
     (r"crates/lean_xmss/tests/lean_xmss/known_answer\.hex", RUST_READERS | {"lean_sphincs"}, None),
     (r"(crates|guests)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
-    # `rust.yml` and `lean_vm` check that their generators wrote only ignored files.
-    (r"\.gitignore", RUST | {"lean_vm"}, None),
+    # `rust.yml` and the Lean jobs check that their generators wrote only ignored files.
+    (r"\.gitignore", RUST | LEAN, None),
     # `sig_asm` builds `lean-pq-native` and the Go bindings, runs them on the proved code and checks the stack budget's
     # copies (`formal/Proofs/lean_sig_asm/run/empirical-check.sh`).
     (r"bindings/(Cargo\.(toml|lock)|\.cargo/config\.toml|README\.md|(native|proved_sphincs|rust|go)/.*"

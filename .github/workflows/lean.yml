@@ -408,7 +408,7 @@ jobs:
       - name: Huge pages without synchronous compaction
         run: echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
       # The gate's lean_vm part, as `check-all.sh` schedules it: the files derived from the guest (not
-      # committed, `formal/.gitignore`) written by `regen-guest.sh`, with the modules that read none of them
+      # committed, `.gitignore`) written by `regen-guest.sh`, with the modules that read none of them
       # built meanwhile; the checks against the Rust started at once in the background, their Lean parts as
       # soon as their executables are built; then the build of `LeanVM LeanVMTests` (`lake-build.py`, its
       # modules admitted by their recorded memory; any warning fails, and so does an axiom footprint beyond
@@ -434,7 +434,7 @@ jobs:
           trap snapshot_tables EXIT
           ./check-all.sh lean_vm vectors 2>&1 | tee "$profile/gate.log"
       # The regeneration and the checks wrote only ignored files: they changed nothing committed (the
-      # generated regions of hand-written files are current), and `formal/.gitignore` covers every file written.
+      # generated regions of hand-written files are current), and `.gitignore` covers every file written.
       - name: The regeneration changed nothing committed
         run: |
           ! git status --porcelain --untracked-files=all | grep .
