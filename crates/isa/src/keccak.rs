@@ -8,27 +8,26 @@ use verifier::layout::{KECCAK_READ_CELLS, keccak_cell_lanes, placed_cells};
 /// A `KECCAK` cell as its two low limbs, low first: its top limb is zero.
 pub type Limbs = [u64; 2];
 
-/// Per cell a `KECCAK` reads, the state's thirteen (cells 0 to 2 at their own operands, cells 3 to 12 the run from the
-/// fourth), then the two value slots' four cells, its operand (an index into [`KeccakOp`]'s offsets) and the step past
-/// it.
+/// Per cell a `KECCAK` reads, the nine message cells, the four capacity cells, then the two value slots' four cells,
+/// its operand (an index into [`KeccakOp`]'s offsets) and the step past it.
 #[rustfmt::skip]
 const CELLS: [(usize, u32); KECCAK_READ_CELLS] = [
-    (0, 0), (1, 0), (2, 0), (3, 0), (3, 1), (3, 2), (3, 3), (3, 4), (3, 5), (3, 6), (3, 7), (3, 8), (3, 9),
-    (5, 0), (5, 1), (6, 0), (6, 1),
+    (0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (4, 1), (4, 2), (4, 3), (5, 0), (6, 0), (6, 1), (6, 2), (6, 3),
+    (8, 0), (8, 1), (9, 0), (9, 1),
 ];
 /// The offset operand of the output run, an index into [`KeccakOp`]'s offsets.
-pub const KECCAK_OPERAND_OUT: usize = 4;
+pub const KECCAK_OPERAND_OUT: usize = 7;
 
 /// Read `c`'s operand, an index into [`KeccakOp`]'s offsets, and the step past it.
 pub const fn keccak_cell(c: usize) -> (usize, u32) {
     CELLS[c]
 }
 
-/// A `KECCAK` instruction: its seven offsets (the three `m`, `rest`, `out`, the two `x`) in the order of their bytecode
-/// slots, and its flags.
+/// A `KECCAK` instruction: its ten offsets (the four `m`, `tail`, `b8`, `cap`, `out`, the two `x`) in the order of
+/// their bytecode slots, and its flags.
 #[derive(Clone, Copy, Debug)]
 pub struct KeccakOp {
-    pub offsets: [u32; 7],
+    pub offsets: [u32; 10],
     pub flags: KeccakFlags,
 }
 
@@ -38,8 +37,16 @@ impl KeccakOp {
     /// If `op` is no `KECCAK`.
     pub fn of(op: &Op) -> Self {
         match *op {
-            Op::Keccak { m, rest, out, x, flags } => Self {
-                offsets: [m[0], m[1], m[2], rest, out, x[0], x[1]],
+            Op::Keccak {
+                m,
+                tail,
+                b8,
+                cap,
+                out,
+                x,
+                flags,
+            } => Self {
+                offsets: [m[0], m[1], m[2], m[3], tail, b8, cap, out, x[0], x[1]],
                 flags,
             },
             op => unreachable!("not a KECCAK: {op:?}"),

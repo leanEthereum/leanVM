@@ -85,20 +85,19 @@ pub(crate) enum LOp {
         first: u32,
         dst: Off,
     },
-    /// `KECCAK`: one permutation. The state's cells 0 to 2, `m`, are addressed independently; its cells 3 to 12,
-    /// `rest` (10 cells), the value slots `x` (2 cells each) and the output `c` (the `KeccakFlags::written` cells its
+    /// `KECCAK`: one permutation. The four `m` cells and `b8` are addressed independently; `tail` (4 cells), the
+    /// capacity `cap` (4 cells), the value slots `x` (2 cells each) and the output `c` (the `KeccakFlags::written` cells its
     /// flags write) are consecutive runs.
     Keccak {
-        m: [Off; 3],
-        rest: Off,
+        m: [Off; 4],
+        tail: Off,
+        b8: Off,
+        cap: Off,
         c: Off,
         x: [Off; 2],
         flags: KeccakFlags,
     },
 }
-
-/// The cells a `KECCAK` reads from its `rest` run: the state's cells 3 to 12.
-pub(crate) const KECCAK_REST: u32 = 10;
 
 /// The cells a `KECCAK` of `flags` writes from its `out` `c`.
 pub(crate) fn keccak_written(c: Off, flags: &KeccakFlags) -> Vec<Off> {

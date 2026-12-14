@@ -276,12 +276,21 @@ pub fn disassemble(prog: &[Op]) -> String {
             Op::Jump { oc, od, of } => {
                 format!("JUMP   if fp[{oc}]≠0: pc=fp[{od}], fp=fp[{of}]")
             }
-            Op::Keccak { m, rest, out, x, flags } => format!(
-                "KECCAK fp[{out}..+{}] = keccak_f(fp[{}],fp[{}],fp[{}], rest=fp[{rest}..+10], x=fp[{}..+2],fp[{}..+2]) {flags:?}",
+            Op::Keccak {
+                m,
+                tail,
+                b8,
+                cap,
+                out,
+                x,
+                flags,
+            } => format!(
+                "KECCAK fp[{out}..+{}] = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}], tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4], x=fp[{}],fp[{}]) {flags:?}",
                 flags.written(),
                 m[0],
                 m[1],
                 m[2],
+                m[3],
                 x[0],
                 x[1],
             ),
@@ -330,9 +339,19 @@ fn resolve(op: &LOp, entry: &HashMap<String, u32>, sentinel: u32, pc0: u32, fram
             od: *od,
             of: *of,
         },
-        LOp::Keccak { m, rest, c, x, flags } => Op::Keccak {
+        LOp::Keccak {
+            m,
+            tail,
+            b8,
+            cap,
+            c,
+            x,
+            flags,
+        } => Op::Keccak {
             m: *m,
-            rest: *rest,
+            tail: *tail,
+            b8: *b8,
+            cap: *cap,
             out: *c,
             x: *x,
             flags: *flags,

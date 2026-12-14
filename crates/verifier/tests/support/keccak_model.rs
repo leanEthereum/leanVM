@@ -40,13 +40,14 @@ pub fn cell_lanes(odd: bool, cell: usize) -> (Option<usize>, Option<usize>) {
     }
 }
 
-/// A flag word, read by name: bit 0 `odd`, 1 `out_odd`, 2 `val`, 3 `state`, 4 to 11 `place = 2c`.
+/// A flag word, read by name: bit 0 `odd`, 1 `out_odd`, 2 `val`, 3 `state`, 4 `two`, 5 to 12 `place = 2c`.
 #[derive(Clone, Copy, Debug)]
 pub struct Flags {
     pub odd: bool,
     pub out_odd: bool,
     pub val: bool,
     pub state: bool,
+    pub two: bool,
     /// The byte offset of a placed write.
     pub place: Option<usize>,
 }
@@ -59,16 +60,17 @@ impl Flags {
             out_odd: f(1),
             val: f(2),
             state: f(3),
-            place: (0..8).find(|&c| f(4 + c)).map(|c| 2 * c),
+            two: f(4),
+            place: (0..8).find(|&c| f(5 + c)).map(|c| 2 * c),
         }
     }
 
-    /// The description's validity rule: no bit from 12 on, exactly one write mode (the state or a placed write), the
-    /// odd output layout only for the state, the value slots read only on an even row.
+    /// The description's validity rule: no bit from 13 on, exactly one write mode (the state, its first two cells or a
+    /// placed write), the odd output layout only for the state, the value slots read only on an even row.
     pub fn valid(word: u64) -> bool {
         let x = Self::of(word);
-        let modes = (word >> 4 & 0xff).count_ones() + u32::from(x.state);
-        word >> 12 == 0 && modes == 1 && !(x.out_odd && !x.state) && !(x.val && x.odd)
+        let modes = (word >> 5 & 0xff).count_ones() + u32::from(x.state) + u32::from(x.two);
+        word >> 13 == 0 && modes == 1 && !(x.out_odd && !x.state) && !(x.val && x.odd)
     }
 }
 
@@ -134,7 +136,7 @@ pub fn writes(fl: Flags, h: &[u64; 25], prior: [u64; 6]) -> Vec<(u64, [u64; 3])>
             })
             .collect();
     }
-    (0..13)
+    (0..if fl.two { 2 } else { 13 })
         .map(|k| {
             let (lo, hi) = if k < 9 {
                 cell_lanes(fl.out_odd, k)

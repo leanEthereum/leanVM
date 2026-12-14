@@ -314,10 +314,12 @@ mod tests {
     }
 
     /// A `KECCAK` with no values, its slots cells 19 and 21, zero cells.
-    fn keccak(m: [u32; 3], rest: u32, out: u32, flags: isa::KeccakFlags) -> Op {
+    fn keccak(m: [u32; 4], tail: u32, b8: u32, cap: u32, out: u32, flags: isa::KeccakFlags) -> Op {
         Op::Keccak {
             m,
-            rest,
+            tail,
+            b8,
+            cap,
             out,
             x: [19, 21],
             flags,
@@ -325,11 +327,10 @@ mod tests {
     }
 
     /// A two-block hash through the state in memory, then a duplex step from that state. The message is 200 bytes in
-    /// cells 2..19, padded, and cells 19..23 are a zero run. The first block (even, its rest the copies of its cells 3
-    /// to 8 and four zeros at 80..90) writes its state at 30..43 in the odd layout; nine `XOR`s add the second block's
-    /// cells to its rate (cells 50..59) and four copy the capacity after them (59..63), and the second block (odd)
-    /// writes its state at 64..77, the digest its first two cells. The duplex step reads cells 2..5, then copies of
-    /// cells 5..10 and the first state's cells 38..43 (90..100), and writes its state at 100..113.
+    /// cells 2..19, padded, and cells 19..23 are a zero run. The first block (even, capacity the zero run) writes its
+    /// state at 30..43 in the odd layout, nine `XOR`s add the second block's cells to its rate (cells 50..59), and the
+    /// second block (odd, capacity cells 39..43) writes the digest at 60 and 61. The duplex step reads cells 2..10 and
+    /// 38 as its rate, 39..43 as its capacity, and writes its state at 62..75.
     fn sponge_program() -> (Program, Vec<u8>) {
         use primitives::hash::{PAD_FIRST, PAD_LAST};
         let msg: Vec<u8> = (0..200u32).map(|i| (i * 7 + 3) as u8).collect();
@@ -344,26 +345,26 @@ mod tests {
             .map(|(i, c)| set(2 + i as u32, c))
             .collect();
         prog.extend((19..23).map(|c| set(c, F192::ZERO)));
-        let copy = |from: u32, to: u32| Op::Xor { a: from, b: 19, c: to };
-        prog.extend((0..6).map(|k| copy(5 + k, 80 + k)));
-        prog.extend((86..90).map(|c| set(c, F192::ZERO)));
-        let flags = isa::KeccakFlags {
+        let flags = isa::KeccakFlags::default();
+        let first = isa::KeccakFlags {
             state: true,
-            ..isa::KeccakFlags::default()
+            out_odd: true,
+            ..flags
         };
-        let first = isa::KeccakFlags { out_odd: true, ..flags };
-        prog.push(keccak([2, 3, 4], 80, 30, first));
+        prog.push(keccak([2, 3, 4, 5], 6, 10, 19, 30, first));
         prog.extend((0..9).map(|c| Op::Xor {
             a: 30 + c,
             b: 10 + c,
             c: 50 + c,
         }));
-        prog.extend((0..4).map(|k| copy(39 + k, 59 + k)));
-        let second = isa::KeccakFlags { in_odd: true, ..flags };
-        prog.push(keccak([50, 51, 52], 53, 64, second));
-        prog.extend((0..5).map(|k| copy(5 + k, 90 + k)));
-        prog.extend((0..5).map(|k| copy(38 + k, 95 + k)));
-        prog.push(keccak([2, 3, 4], 90, 100, flags));
+        let second = isa::KeccakFlags {
+            in_odd: true,
+            two: true,
+            ..flags
+        };
+        prog.push(keccak([50, 51, 52, 53], 54, 58, 39, 60, second));
+        let duplex = isa::KeccakFlags { state: true, ..flags };
+        prog.push(keccak([2, 3, 4, 5], 6, 38, 39, 62, duplex));
         while prog.len() < 63 {
             prog.push(set(100 + prog.len() as u32, F192::ONE));
         }
@@ -379,7 +380,7 @@ mod tests {
         let pi = [w(7), w(11)];
         let (program, msg) = sponge_program();
         let exec = execute(&program, &[], pi).unwrap();
-        let digest: Vec<u8> = [exec.mem.word(64), exec.mem.word(65)]
+        let digest: Vec<u8> = [exec.mem.word(60), exec.mem.word(61)]
             .iter()
             .flat_map(|c| [c.c0, c.c1])
             .flat_map(u64::to_le_bytes)
@@ -403,7 +404,7 @@ mod tests {
         for (c, &(lo, hi)) in even.iter().enumerate() {
             let limb = |lane: Option<usize>| lane.map_or(0, |l| state[l]);
             assert_eq!(
-                exec.mem.word(100 + c),
+                exec.mem.word(62 + c),
                 F192::new(limb(lo), limb(hi), 0),
                 "state cell {c}"
             );
@@ -415,10 +416,8 @@ mod tests {
         exec.trace.keccak_inputs[1][20] ^= 1;
         let mut out = exec.trace.keccak_inputs[1];
         primitives::hash::keccak_f(&mut out);
-        let even = isa::cells_of_state(false, &out);
-        for (c, [lo, hi]) in even.into_iter().enumerate() {
-            exec.mem.cell_mut(64 + c).word = F192::new(lo, hi, 0);
-        }
+        exec.mem.cell_mut(60).word = F192::new(out[0], out[1], 0);
+        exec.mem.cell_mut(61).word = F192::new(out[2], out[3], 0);
         let (proof, _) = prove_execution(&program, exec, pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&program, &pi, &proof).expect_err("a capacity off its cells verifies");
     }
@@ -533,8 +532,10 @@ mod tests {
             prog.extend(cells.into_iter().zip(at..).map(|(c, o)| set(o, c)));
         }
         let row = |at: u32, x: [u32; 2], out, flags| Op::Keccak {
-            m: [at, at + 1, at + 2],
-            rest: at + 3,
+            m: [at, at + 1, at + 2, at + 3],
+            tail: at + 4,
+            b8: at + 8,
+            cap: at + 9,
             out,
             x,
             flags,

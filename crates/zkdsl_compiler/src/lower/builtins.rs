@@ -37,19 +37,12 @@ impl FnLower<'_> {
             if kwargs.contains_key("len") {
                 self.fail("keccak state= is a duplex step: it takes no len=")
             }
-            // The state's cells 8 to 12, kept: the rest run is the message's cells 3 to 7, then those.
+            // The state's cells 8 to 12: `b8`, then the capacity.
             let kept = self.state_run(state, BLOCK_CELLS - 1);
             cells.resize(BLOCK_CELLS as usize - 1, SpongeCell::Zero);
+            cells.push(SpongeCell::Cell(kept));
             let out = self.keccak_out(&args[2], true);
-            // The new state over the cells it keeps: its write would conflict with them, read through the copies of
-            // its rest run.
-            if out.run < kept + 5 && kept < out.run + STATE_CELLS {
-                self.fail("a keccak writes a cell it reads: its out overlaps its state or a value slot")
-            }
-            let m = [0, 1, 2].map(|i| self.sponge_cell(cells[i]));
-            let mut rest = cells[3..].to_vec();
-            rest.extend((0..5).map(|k| SpongeCell::Cell(kept + k)));
-            let rest = self.sponge_run(&rest);
+            let (m, tail, b8) = self.block_operands(&cells);
             let flags = KeccakFlags {
                 state: true,
                 ..KeccakFlags::default()
@@ -57,7 +50,9 @@ impl FnLower<'_> {
             let zero = self.keccak_zero_run();
             self.emit_keccak(LOp::Keccak {
                 m,
-                rest,
+                tail,
+                b8,
+                cap: kept + 1,
                 c: out.run,
                 x: [zero; 2],
                 flags,
@@ -71,22 +66,24 @@ impl FnLower<'_> {
         self.keccak_finish(out);
     }
 
-    /// `keccak_row(cells, rest, out, x0=, x1=, <flags>)`: one `KECCAK` with every operand named, no padding added.
-    /// `cells` is a list of the state's cells 0 to 2 (a literal `0` the shared zero cell); `rest` its cells 3 to 12, a
-    /// run of ten cells or a list of ten words; `out` the stack run the flags write (`KeccakFlags::written`: the state's
-    /// 13 cells, or a placed write's 2 or 3); `x0` and `x1` the value slots ([`Self::value_slot`]). The flags are
-    /// `isa::KeccakFlags`'s, compile-time keywords: `odd`, `out_odd`, `val`, `state` (0 or 1) and `place=o` (an even byte
-    /// offset below 16); they must form a bytecode word the verifier accepts.
+    /// `keccak_row(cells, out, cap=, x0=, x1=, <flags>)`: one `KECCAK` with every operand named, no padding added.
+    /// `cells` is a list of the nine message cells (a literal `0` the shared zero cell), the 5th to 8th read as a run;
+    /// `out` the stack run the flags write (`KeccakFlags::written`: the state's 13 cells, its first 2, or a placed
+    /// write's 2 or 3); `cap` the four capacity cells, a run (the shared zero run by default); `x0` and `x1` the value
+    /// slots ([`Self::value_slot`]). The flags are `isa::KeccakFlags`'s, compile-time keywords: `odd`, `out_odd`, `val`,
+    /// `state`, `two` (0 or 1) and `place=o` (an even byte offset below 16); they must form a bytecode word the verifier
+    /// accepts.
     fn lower_keccak_row(&mut self, args: &[Expr]) {
-        const BITS: [&str; 4] = ["odd", "out_odd", "val", "state"];
-        let allowed: Vec<&str> = ["x0", "x1", "place"].into_iter().chain(BITS).collect();
-        let kwargs = self.keccak_kwargs(args, "keccak_row", &["cells", "rest", "out"], &allowed);
+        const BITS: [&str; 5] = ["odd", "out_odd", "val", "state", "two"];
+        let allowed: Vec<&str> = ["cap", "x0", "x1", "place"].into_iter().chain(BITS).collect();
+        let kwargs = self.keccak_kwargs(args, "keccak_row", &["cells", "out"], &allowed);
         let bit = |key: &str| self.keccak_int(&kwargs, key, 1) == Some(1);
         let flags = KeccakFlags {
             in_odd: bit("odd"),
             out_odd: bit("out_odd"),
             val: bit("val"),
             state: bit("state"),
+            two: bit("two"),
             place: self.keccak_int(&kwargs, "place", u128::from(u8::MAX)).map(|v| v as u8),
         };
         if flags.word().is_none() {
@@ -95,41 +92,43 @@ impl FnLower<'_> {
             ))
         }
         let cells = self.sponge_cells(&args[0]);
-        if cells.len() != 3 {
+        if cells.len() != BLOCK_CELLS as usize {
             self.fail(format!(
-                "keccak_row's cells are the state's first 3, got {}",
+                "keccak_row reads {BLOCK_CELLS} message cells, got {}",
                 cells.len()
             ))
         }
-        let m = [0, 1, 2].map(|i| self.sponge_cell(cells[i]));
-        let rest = match &args[1] {
-            Expr::ListLit(_) => {
-                let words = self.sponge_cells(&args[1]);
-                if words.len() != KECCAK_REST as usize {
-                    self.fail(format!("keccak_row's rest is {KECCAK_REST} cells, got {}", words.len()))
-                }
-                self.sponge_run(&words)
-            }
-            e => {
+        let (m, tail, b8) = self.block_operands(&cells);
+        let cap = match kwargs.get("cap") {
+            Some(e) => {
                 let run = self.cell_run(e);
                 self.exact_run(
                     run,
-                    KECCAK_REST,
+                    CAP_CELLS,
                     0,
-                    &format!("keccak_row's rest is a run of {KECCAK_REST} cells"),
+                    &format!("keccak_row cap= is a run of {CAP_CELLS} cells"),
                 )
             }
+            None => self.keccak_zero_run(),
         };
         let x = ["x0", "x1"].map(|key| self.value_slot(kwargs.get(key).copied()));
         let written = flags.written() as u32;
-        let c = match self.cell_run(&args[2]) {
+        let c = match self.cell_run(&args[1]) {
             CellRun::Stack { base, len } if len == written => base,
             CellRun::Stack { len, .. } => self.fail(format!(
                 "keccak_row's flags write a {written}-cell out, got {len} cells"
             )),
             CellRun::Heap { .. } => self.fail("keccak_row writes a stack run"),
         };
-        self.emit_keccak(LOp::Keccak { m, rest, c, x, flags });
+        self.emit_keccak(LOp::Keccak {
+            m,
+            tail,
+            b8,
+            cap,
+            c,
+            x,
+            flags,
+        });
     }
 
     /// A value slot's two consecutive cells: a run of two in place (a heap run through the stack), a list of two words
@@ -370,37 +369,40 @@ impl FnLower<'_> {
         for k in 0..blocks {
             let last = k + 1 == blocks;
             let block = &cells[17 * k / 2..][..BLOCK_CELLS as usize];
-            let (m, rest) = match state {
+            let (m, tail, b8) = match state {
                 None => self.block_operands(block),
                 Some(st) => self.block_operands_into(block, st),
             };
+            let cap = state.map_or_else(|| self.keccak_zero_run(), |st| st + BLOCK_CELLS);
             let mut flags = KeccakFlags {
                 in_odd: k % 2 == 1,
-                state: true,
                 ..KeccakFlags::default()
             };
-            // Each block writes the whole state: the next one's input, the caller's 13-cell `out`, or a scratch run
-            // whose first cells the caller's 1- or 2-cell `out` copies.
+            // Each block but the last writes the whole state, the next one's input. The last writes the caller's 13- or
+            // 2-cell `out`, or the first two cells of a scratch run the caller's 1-cell `out` copies.
             let c = if !last {
+                flags.state = true;
                 flags.out_odd = k % 2 == 0;
                 self.alloc_stack(STATE_CELLS)
             } else if final_len.is_none() || out.cells == STATE_CELLS {
+                flags.state = true;
                 out.run
             } else {
-                self.alloc_stack(STATE_CELLS)
+                flags.two = true;
+                if out.cells == 2 { out.run } else { self.alloc_stack(2) }
             };
             let zero = self.keccak_zero_run();
             self.emit_keccak(LOp::Keccak {
                 m,
-                rest,
+                tail,
+                b8,
+                cap,
                 c,
                 x: [zero; 2],
                 flags,
             });
             if last && c != out.run {
-                for j in 0..out.cells {
-                    self.copy(c + j, out.run + j);
-                }
+                self.copy(c, out.run);
             }
             state = Some(c);
         }
@@ -408,14 +410,27 @@ impl FnLower<'_> {
 
     /// Emit a `KECCAK`, rejecting one that writes a cell it reads: its write would conflict with the value read.
     fn emit_keccak(&mut self, op: LOp) {
-        let LOp::Keccak { m, rest, c, x, flags } = op else {
+        let LOp::Keccak {
+            m,
+            tail,
+            b8,
+            cap,
+            c,
+            x,
+            flags,
+        } = op
+        else {
             unreachable!("a KECCAK")
         };
         let reads = |o: &Off| {
-            m.contains(o) || (rest..rest + KECCAK_REST).contains(o) || x.iter().any(|&s| (s..s + 2).contains(o))
+            m.contains(o)
+                || *o == b8
+                || (tail..tail + 4).contains(o)
+                || (cap..cap + CAP_CELLS).contains(o)
+                || x.iter().any(|&s| (s..s + 2).contains(o))
         };
         if keccak_written(c, &flags).iter().any(reads) {
-            self.fail("a keccak writes a cell it reads: its out overlaps its state or a value slot")
+            self.fail("a keccak writes a cell it reads: its out overlaps its message, state, cap or a value slot")
         }
         self.emit(op);
     }
@@ -440,29 +455,27 @@ impl FnLower<'_> {
         };
     }
 
-    /// A block's nine cells, over the zero capacity, as a `KECCAK`'s operands: the three `m` cells and the `rest` run of
-    /// cells 3 to 12.
-    fn block_operands(&mut self, block: &[SpongeCell]) -> ([Off; 3], Off) {
-        let m = [0, 1, 2].map(|i| self.sponge_cell(block[i]));
-        let mut rest = block[3..].to_vec();
-        rest.resize(KECCAK_REST as usize, SpongeCell::Zero);
-        (m, self.sponge_run(&rest))
+    /// A block's nine cells as a `KECCAK`'s operands: the four `m` cells, the `tail` run of cells 4 to 7, and `b8`.
+    fn block_operands(&mut self, block: &[SpongeCell]) -> ([Off; 4], Off, Off) {
+        let m = [0, 1, 2, 3].map(|i| self.sponge_cell(block[i]));
+        let tail = self.sponge_run(&block[4..8]);
+        (m, tail, self.sponge_cell(block[8]))
     }
 
-    /// A block's nine cells XORed into the rate cells of the state `st` they line up with, over its capacity, as a
-    /// `KECCAK`'s operands: a known-zero cell is the state cell itself, and the rest run the state's own when the
-    /// block's cells 3 to 8 are all zero, else a fresh run with the capacity copied in.
-    fn block_operands_into(&mut self, block: &[SpongeCell], st: Off) -> ([Off; 3], Off) {
-        let m = [0, 1, 2].map(|i| self.sponge_xor(st + i, block[i as usize], None));
-        if block[3..].iter().all(|c| matches!(c, SpongeCell::Zero)) {
-            return (m, st + 3);
-        }
-        let t = self.alloc_stack(KECCAK_REST);
-        for j in 0..KECCAK_REST {
-            let cell = block.get(3 + j as usize).copied().unwrap_or(SpongeCell::Zero);
-            self.sponge_xor(st + 3 + j, cell, Some(t + j));
-        }
-        (m, t)
+    /// A block's nine cells XORed into the rate cells of the state `st` they line up with, as a `KECCAK`'s operands:
+    /// a known-zero cell is the state cell itself.
+    fn block_operands_into(&mut self, block: &[SpongeCell], st: Off) -> ([Off; 4], Off, Off) {
+        let m = [0, 1, 2, 3].map(|i| self.sponge_xor(st + i, block[i as usize], None));
+        let tail = if block[4..8].iter().all(|c| matches!(c, SpongeCell::Zero)) {
+            st + 4
+        } else {
+            let t = self.alloc_stack(4);
+            for j in 0..4 {
+                self.sponge_xor(st + 4 + j, block[4 + j as usize], Some(t + j));
+            }
+            t
+        };
+        (m, tail, self.sponge_xor(st + 8, block[8], None))
     }
 
     /// `state ⊕ c`, into `dst` if given: a zero `c` is the state cell itself (or a copy of it into `dst`).
@@ -706,15 +719,15 @@ impl FnLower<'_> {
         }
     }
 
-    /// The cells `[pad, 0, ..., 0]`, a padding cell then [`KECCAK_REST`] zeros, every `keccak` in this scope shares
-    /// ([`Scope::keccak_pad`]): a zero `rest` run and value slot start at `+1`, a padded `rest` and slot `[pad, 0]` at
-    /// `+0`. Set, never left unwritten: an unwritten cell is the prover's.
+    /// The five cells `[pad, 0, 0, 0, 0]` every `keccak` in this scope shares
+    /// ([`Scope::keccak_pad`]): a zero `tail`, `cap` and value slot start at `+1`, a padded `tail`
+    /// `[pad, 0, 0, 0]` and slot `[pad, 0]` at `+0`. Set, never left unwritten: an unwritten cell is the prover's.
     pub(super) fn keccak_pad_run(&mut self) -> Off {
         if let Some(o) = self.scope.keccak_pad {
             return o;
         }
-        let o = self.alloc_stack(KECCAK_REST + 1);
-        for k in 0..KECCAK_REST + 1 {
+        let o = self.alloc_stack(5);
+        for k in 0..5 {
             let value = if k == 0 { keccak_pad_value() } else { F192::ZERO };
             self.set_const(o + k, value);
             self.scope.const_cells.entry(value).or_insert(o + k);
@@ -723,7 +736,7 @@ impl FnLower<'_> {
         o
     }
 
-    /// The shared run of [`KECCAK_REST`] zero cells, inside [`Self::keccak_pad_run`].
+    /// The shared run of four zero cells, inside [`Self::keccak_pad_run`].
     fn keccak_zero_run(&mut self) -> Off {
         self.keccak_pad_run() + 1
     }
@@ -771,6 +784,8 @@ impl FnLower<'_> {
 const MAX_COMPREHENSION_WORDS: u128 = 1 << 20;
 /// Cells a state occupies: its nine rate cells, then its four capacity cells.
 const STATE_CELLS: u32 = isa::STATE_CELLS as u32;
+/// A state's capacity cells, lanes 17..25.
+const CAP_CELLS: u32 = isa::CAP_CELLS as u32;
 /// The rate cells of a state, the nine a block covers.
 const BLOCK_CELLS: u32 = isa::RATE_CELLS as u32;
 /// Bytes a block absorbs.

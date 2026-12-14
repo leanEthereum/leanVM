@@ -47,7 +47,11 @@ fn proofs<P: Prover>() -> ([Vec<u8>; 5], Option<AggregateError>) {
     let (pk, message, signature) = &xmss[0];
     let mut bytes = signature.to_bytes();
     bytes[lean_xmss::SIG_SIZE - 1] ^= 1;
-    let forged = vec![(*pk, *message, lean_xmss::LeanXmssSignature::from_bytes(&bytes))];
+    let forged = vec![(
+        *pk,
+        *message,
+        lean_xmss::LeanXmssSignature::from_bytes(signature.leaf_index(), &bytes),
+    )];
     let refusal = aggregate(&[], forged, vec![], None, 1).err();
     (
         [left, right, mixed, node, top].map(|(_, proof)| proof.to_bytes()),
@@ -260,6 +264,7 @@ fn valid_flags() -> Vec<KeccakFlags> {
                 out_odd: f.out_odd,
                 val: f.val,
                 state: f.state,
+                two: f.two,
                 place: f.place.map(|o| o as u8),
             };
             assert_eq!(flags.word(), Some(word), "{f:?}");
@@ -287,7 +292,9 @@ fn model_program(cases: &[Case]) -> Program {
         let b = base(i);
         prog.push(Op::Keccak {
             m: std::array::from_fn(|k| b + k as u32),
-            rest: b + 3,
+            tail: b + 4,
+            b8: b + 8,
+            cap: b + 9,
             out: b + 17,
             x: [b + 13, b + 15],
             flags: c.flags,
@@ -301,7 +308,7 @@ fn model_program(cases: &[Case]) -> Program {
 #[test]
 fn keccak_rows_of_every_flag_word_follow_the_model() {
     let flags = valid_flags();
-    assert_eq!(flags.len(), 30, "the valid flag words");
+    assert_eq!(flags.len(), 33, "the valid flag words");
     let mut rng = Rng(0x1234_5678_9abc_def1);
     let cases: Vec<Case> = flags.iter().map(|&f| case(&mut rng, f)).collect();
     assert_proves_identically(&model_program(&cases), &[], &[1], "every flag word");
@@ -320,8 +327,10 @@ fn keccak_faults_are_reported_in_one_order() {
             k: E::new(1, 1, 1),
         },
         Op::Keccak {
-            m: [2, 2, 2],
-            rest: (1 << 28) - 1,
+            m: [2, 2, 2, 2],
+            tail: 2,
+            b8: 2,
+            cap: (1 << 28) - 1,
             out: 40,
             x: [2, 2],
             flags: KeccakFlags {
@@ -353,9 +362,9 @@ fn keccak_rows_breaking_a_read_are_refused_identically() {
     let val = *flags.iter().find(|f| f.val).unwrap();
     let none = *flags.iter().find(|f| !f.val).unwrap();
     let forgeries = [
-        (val, At::Cell(2, true), 0),
+        (val, At::Cell(2, true), 16),
         (val, At::Cell(4, true), 31),
-        (val, At::Slot(1, false), 16),
+        (val, At::Slot(1, false), 32),
         (val, At::Slot(3, true), 63),
         (none, At::Slot(0, false), 0),
         (none, At::Slot(3, true), 63),
@@ -386,8 +395,10 @@ fn keccak_rows_breaking_a_read_are_refused_identically() {
     };
     assert_eq!(val_odd.word(), None);
     let keccak = Op::Keccak {
-        m: [3, 4, 5],
-        rest: 6,
+        m: [3, 4, 5, 6],
+        tail: 7,
+        b8: 11,
+        cap: 12,
         out: 20,
         x: [16, 18],
         flags: val_odd,

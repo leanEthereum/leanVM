@@ -696,8 +696,8 @@ pub(crate) mod keccakt {
     pub const FLAG_WORD: usize = 2; // the flags, one word
     pub const PART_B: usize = 3; // a placed write's bytes below its value in the limb it starts in
     pub const PART_A: usize = 4; // a placed write's bytes past its value in the limb it ends in
-    pub const O_M0: usize = 5; // the g-powers of the seven offset operands, as `isa::KeccakOp` orders them
-    pub const FILL: usize = O_M0 + 7; // the read limb that holds no lane
+    pub const O_M0: usize = 5; // the g-powers of the ten offset operands, as `isa::KeccakOp` orders them
+    pub const FILL: usize = O_M0 + 10; // the read limb that holds no lane
     pub const FILL_B: usize = FILL + 1; // a placed write's limb wholly below its value
     pub const FILL_A: usize = FILL_B + 1; // a placed write's limb wholly past its value
     pub const V_IN: usize = FILL_A + 1; // the 25 input lanes, in lane order
@@ -782,9 +782,9 @@ impl Table for KeccakTable {
                 [lo, hi, Const(F64::ZERO)],
             );
         }
-        // The writes: under `state` the output state's cells in the layout `out_odd` names, a limb with no lane zero,
-        // else a placed write: limb `k` leaves its default, output lane `k`, for `keccak_place_limb`'s. The top limb zero.
-        // Cells 0 and 1 always, cell 2 under `state` or a placed write of three cells, the rest under `state`.
+        // The writes: the output state's cells in the layout `out_odd` names, a limb with no lane zero, under a placed
+        // write limb `k` leaving its default, output lane `k`, for `keccak_place_limb`'s. The top limb zero. Cells 0 and
+        // 1 always (one write mode is on), cell 2 under `state` or a placed write of three cells, the rest under `state`.
         let out = O_M0 + isa::KECCAK_OPERAND_OUT;
         let [out_odd, state] = [KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_STATE].map(flag);
         let placed = |base: Coord, k: usize| {

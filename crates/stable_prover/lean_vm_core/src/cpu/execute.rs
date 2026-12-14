@@ -702,7 +702,7 @@ pub fn execute(
                         placed = fills;
                         words
                     }
-                    None => isa::cells_of_state(fl.out_odd, &lanes).to_vec(),
+                    None => isa::cells_of_state(fl.out_odd, &lanes)[..fl.written()].to_vec(),
                 };
                 for (c, (slot, word)) in written.iter_mut().zip(words).enumerate() {
                     let cell = at(base, c as u32)?;
