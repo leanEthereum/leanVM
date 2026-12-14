@@ -290,10 +290,6 @@ structure SecretKey where
   bytes : Vector UInt8 32
 deriving DecidableEq
 
-/-- A uniform secret key. -/
-def sampleSecretKey : Rpm.Coins SecretKey :=
-  SecretKey.mk <$> HashSig.uniformBytes 32
-
 /-- **The public key**: `P ‖ root`, 40 bytes. -/
 structure PublicKey where
   bytes : Vector UInt8 40
