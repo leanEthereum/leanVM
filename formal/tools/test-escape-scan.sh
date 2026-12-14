@@ -162,4 +162,8 @@ LEAN
 at formal/lean_vm/LeanVM/KernelRfl.lean 1 <<'LEAN'
 def f := addDecl
 LEAN
+# A lone carriage return: Lean ends the line comment only at the newline, so `sorry` is code, while a reader with
+# universal newlines ends it at the return and reads `/-` as an opener that hides `sorry`.
+printf 'theorem t : 1 = 2 := by\n-- \r/-\n  sorry\n-- -/\n' | case_ lone_cr 1
+grep -qF 'U+000D' "$work/lone_cr.lean.out"
 echo "escape-scan: all cases behave"
