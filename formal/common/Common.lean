@@ -18,7 +18,6 @@ public import Common.Probability
 public import Common.FieldModulus
 public import Common.FieldBridge
 public import Common.Log2Ceil
-public import Common.SufCma
 public import Common.MonadMorphism
 public import Common.SchemeNaturality
 public import Common.Rerun
