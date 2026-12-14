@@ -165,7 +165,7 @@ theorem verify_correct
     (retAddr : Int64)
     (hStackOk : StackOk initState sphincsStackSize)
     (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
-    --    The direction flag is clear, as the System V ABI requires at a call (`rep movsq` copies up).
+    --    The direction flag is clear, as the System V ABI requires at a call.
     (hDf : initState.df = false)
     -- 4. Read-only program data (.rodata) and caller input buffers (rdi, rsi, rdx),
     --    each present in memory, non-wrapping, and disjoint from the entry stack span.
@@ -281,7 +281,7 @@ theorem verify_confined
     (retAddr : Int64)
     (hStackOk : StackOk initState sphincsStackSize)
     (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
-    --    The direction flag is clear, as the System V ABI requires at a call (`rep movsq` copies up).
+    --    The direction flag is clear, as the System V ABI requires at a call.
     (hDf : initState.df = false)
     -- 4. Read-only program data (.rodata) and caller input buffers (rdi, rsi, rdx),
     --    each present in memory, non-wrapping, and disjoint from the entry stack span.

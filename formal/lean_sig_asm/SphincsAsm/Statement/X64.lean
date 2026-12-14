@@ -32,8 +32,7 @@ modules. `SphincsAsm.X64` proves `SphincsAsm.X64.theorems_hold : Theorems` under
 three standard axioms.
 
 Every statement that runs `sphincs_verify` takes the direction flag clear at entry (`_hDf`), as
-the System V ABI requires of a caller: the code copies with `rep movsq`, which moves down when the
-flag is set.
+the System V ABI requires of a caller.
 -/
 
 @[expose] public section
