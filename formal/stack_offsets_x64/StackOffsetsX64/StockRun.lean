@@ -693,30 +693,6 @@ private theorem stockSmallCaseRunEntryFileLength : stockSmallCaseRunEntryFile.le
 private theorem stockSmallCaseRunEntryStackLength (byte : UInt8) : (stockSmallCaseRunEntryStack byte).length = 25 :=
   rfl
 
-/-- The witness memory returns the entry stack's byte `i` at `0x7f7000000000 + i`. -/
-private theorem entryStackByte (byte : UInt8) (i : Nat) (inStack : i < 25) :
-    (stockSmallCaseRunEntryState byte).dmem.get? (0x7f7000000000#64 + BitVec.ofNat 64 i) =
-      (stockSmallCaseRunEntryStack byte)[i]? := by
-  obtain ⟨v, found⟩ : ∃ v, (stockSmallCaseRunEntryStack byte)[i]? = some v :=
-    ⟨_, List.getElem?_eq_getElem (by rw [stockSmallCaseRunEntryStackLength]; exact inStack)⟩
-  have hit := get?_At_idx (stockSmallCaseRunEntryStack byte) 0x7f7000000000#64 i (by omega)
-    (by rw [stockSmallCaseRunEntryStackLength]; decide)
-  rw [Std.ExtHashMap.get?_eq_getElem?] at hit
-  change (stockSmallCaseRunEntryFile.At 0x400000#64 ∪ (stockSmallCaseRunEntryStack byte).At 0x7f7000000000#64)[
-    0x7f7000000000#64 + BitVec.ofNat 64 i]? = _
-  rw [Std.ExtHashMap.getElem?_union, hit, found]
-  rfl
-
-/-- The witness memory's load of `n` bytes from the entry stack's byte `offset` reads the stack's bytes. -/
-private theorem entryStackLoad (byte : UInt8) (offset n : Nat) (fits : offset + n ≤ 25) :
-    (stockSmallCaseRunEntryState byte).dmem.loadInt (0x7f7000000000#64 + BitVec.ofNat 64 offset) n =
-      (((List.range n).map fun i => (stockSmallCaseRunEntryStack byte)[offset + i]?).mapM id).map Int.ofBytes := by
-  simp only [Mem.loadInt, Mem.loadBytes]
-  congr 2
-  refine List.map_congr_left fun i member => ?_
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-  exact entryStackByte byte _ (by have := List.mem_range.mp member; omega)
-
 /-- The witness memory returns the bytes of `stockSmallCaseRunFile` mapped at `0x400000` in `[0x403000, 0x405030)`. -/
 private theorem stockSmallCaseRunEntryMem (byte : UInt8) (a : BitVec 64) (low : 0x403000 ≤ a.toNat)
     (high : a.toNat < 0x405030) :
@@ -791,6 +767,11 @@ theorem stockSmallCaseRunPremisesSatisfiable (byte : UInt8) :
     StockSmallCaseRunImage stockSmallCaseRunEntryFile (stockSmallCaseRunEntryState byte).dmem ∧
     (stockSmallCaseRunEntryState byte).df = false := by
   have rsp : (stockSmallCaseRunEntryState byte).regs.rsp.toBitVec = 0x7f7000000000#64 := rfl
+  have stackLoad : ∀ offset n, offset + n ≤ 25 →
+      (stockSmallCaseRunEntryState byte).dmem.loadInt (0x7f7000000000#64 + BitVec.ofNat 64 offset) n =
+        some (Int.ofBytes (((stockSmallCaseRunEntryStack byte).drop offset).take n)) := fun offset n fits =>
+    loadUnionAt _ _ _ offset n (by rw [stockSmallCaseRunEntryStackLength]; exact fits)
+      (by rw [stockSmallCaseRunEntryStackLength]; decide)
   refine ⟨?_, ?_, ?_, ?_,
     imageOfSameTail stockSmallCaseRunImageSatisfiable stockSmallCaseRunEntryFileDrop (stockSmallCaseRunEntryMem byte),
     rfl⟩
@@ -799,14 +780,14 @@ theorem stockSmallCaseRunPremisesSatisfiable (byte : UInt8) :
     rw [FileRange.slice, show stubRange.offset = 0x2f0 from rfl, show stubRange.length = 555 from rfl,
       stockSmallCaseRunEntryFile, List.append_assoc, List.drop_left' (List.length_replicate ..),
       List.take_left' stockStubBytesLength]
-  · have load := entryStackLoad byte 0 8 (by decide)
+  · have load := stackLoad 0 8 (by decide)
     simp only [BitVec.add_zero] at load
     rw [rsp, load]
     rfl
-  · rw [rsp, entryStackLoad byte 16 8 (by decide)]
+  · rw [rsp, stackLoad 16 8 (by decide)]
     rfl
   · rw [show (0x7f7000000018 : UInt64).toBitVec = 0x7f7000000000#64 + BitVec.ofNat 64 24 by decide,
-      entryStackLoad byte 24 1 (by decide)]
+      stackLoad 24 1 (by decide)]
     change some (0 * 256 + (byte.toNat : Int)) = _
     rw [Int.zero_mul, Int.zero_add]
 

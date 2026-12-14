@@ -145,7 +145,7 @@ rest of the stub's range being zero. Kraken runs the stub from the `Executable`,
 
 namespace StackOffsetsX64.Admission
 
-open MachineSteps (outsideRange insideRange)
+open MachineSteps (outsideRange insideRange loadUnionAt)
 
 /-- `_start` at `0x4002f0`: the label of the stub's entry. -/
 def cliStart : Kraken.Sized Directive :=
@@ -1462,17 +1462,6 @@ def stockEntryState : MachineData :=
 def stockEntryFile : List UInt8 :=
   stockHostFile.take 0x2f0 ++ stockStubBytes ++ stockHostFile.drop 0x51b
 
-private theorem stockEntryMemStack (i : Nat) (inStack : i < 25) :
-    stockEntryMem.get? (0x7f7000000000#64 + BitVec.ofNat 64 i) = stockEntryStack[i]? := by
-  have stack := get?_At_idx stockEntryStack 0x7f7000000000#64 i (by omega)
-    (by simp [stockEntryStack])
-  obtain ⟨v, found⟩ := Option.isSome_iff_exists.mp
-    (show stockEntryStack[i]?.isSome by simp [stockEntryStack]; omega)
-  rw [Std.ExtHashMap.get?_eq_getElem?] at stack
-  unfold stockEntryMem
-  rw [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_union, stack, found]
-  rfl
-
 private theorem stockEntryMemLow (a : BitVec 64) (low : a.toNat < 0x10000000) :
     stockEntryMem.get? a = (stockHostFile.At 0x400000#64).get? a := by
   have far : ¬ (a - 0x7f7000000000#64).toNat < 25 := by
@@ -1485,19 +1474,6 @@ private theorem stockEntryMemLow (a : BitVec 64) (low : a.toNat < 0x10000000) :
   rw [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_union,
     get?_At _ _ _ (by simp [stockEntryStack]), List.getElem?_eq_none (by rw [size]; omega),
     Option.none_or, Std.ExtHashMap.get?_eq_getElem?]
-
-private theorem stockEntryStackLoad (offset n : Nat) (fits : offset + n ≤ 25) :
-    stockEntryMem.loadBytes (0x7f7000000000#64 + BitVec.ofNat 64 offset) n =
-      ((List.range n).map fun i => stockEntryStack[offset + i]?).mapM id := by
-  unfold Mem.loadBytes
-  have lookups : ∀ i ∈ List.range n, stockEntryMem.get?
-      (0x7f7000000000#64 + BitVec.ofNat 64 offset + BitVec.ofNat 64 i) =
-        stockEntryStack[offset + i]? := by
-    intro i member
-    have := List.mem_range.mp member
-    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact stockEntryMemStack _ (by omega)
-  rw [List.map_congr_left lookups]
 
 private theorem stockEntryImageOfSuffix {file file' : List UInt8} {m : Mem 64}
     (same : file'.drop 0x51b = file.drop 0x51b) (image : StockEntryImage file m) :
@@ -1536,19 +1512,14 @@ theorem stockEntrySatisfiable :
       some ((0x30 : UInt8).toNat : Int) ∧
     StockEntryImage stockHostFile stockEntryState.dmem := by
   refine ⟨?_, ?_, ?_, stockEntryImageOfLow stockEntryMemLow stockEntryImageSatisfiable⟩
-  · have load := stockEntryStackLoad 0 8 (by decide)
+  · have load := loadUnionAt (stockHostFile.At 0x400000#64) stockEntryStack 0x7f7000000000#64 0 8 (by decide)
+      (by decide)
     simp only [BitVec.add_zero] at load
-    change (stockEntryMem.loadBytes 0x7f7000000000#64 8).map Int.ofBytes = _
-    rw [load]
-    rfl
-  · change (stockEntryMem.loadBytes (0x7f7000000000#64 + BitVec.ofNat 64 16) 8).map
-      Int.ofBytes = _
-    rw [stockEntryStackLoad 16 8 (by decide)]
-    rfl
-  · change (stockEntryMem.loadBytes (0x7f7000000000#64 + BitVec.ofNat 64 24) 1).map
-      Int.ofBytes = _
-    rw [stockEntryStackLoad 24 1 (by decide)]
-    rfl
+    exact load
+  · exact loadUnionAt (stockHostFile.At 0x400000#64) stockEntryStack 0x7f7000000000#64 16 8 (by decide)
+      (by decide)
+  · exact loadUnionAt (stockHostFile.At 0x400000#64) stockEntryStack 0x7f7000000000#64 24 1 (by decide)
+      (by decide)
 
 /-- `stockStubOfSlice` accepts the stub slice of `stockEntryFile`, and the witness's memory satisfies
     `StockEntryImage stockEntryFile`. -/
