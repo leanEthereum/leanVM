@@ -15,7 +15,7 @@ leaf (`wotsLeaf`, `wots.rs`), FORS (`forsRecover`, `fors.rs`), a Merkle node and
 (`node`, `treeFold`), `verify` (its loop over the layers `layersFrom`, `scheme.rs`), the
 signature's parsing (`Signature.fromBytes`) and the wrapper `sphincs_verify` on raw byte buffers
 (`sphincsVerifyBytes`). `NativeRustc.Sphincs.Verify` proves `sphincsVerifyBytes` equal to
-`verifyFieldsWithKeccak` of the decoded inputs.
+the statement's `Sphincs.verify`.
 
 A digest, `PK.seed` and a node are 18 bytes, a message 36, an address 22; the integers are Rust's
 (`u32`, `u64`), a `usize` a `Nat`.

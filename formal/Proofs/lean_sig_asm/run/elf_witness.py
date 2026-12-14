@@ -407,7 +407,7 @@ theorem {p}_correct :
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = retOf {p}_state ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside {p}_state.dmem finalState.data.dmem
           (InRange (stackBottom {p}_state sphincsStackSize) sphincsStackSize) ∧
         Saved {p}_state finalState.data)
@@ -430,7 +430,7 @@ theorem {p}_confined :
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState sphincsStackSize) sphincsStackSize) ∧
         Saved confinedState finalState.data)
@@ -868,7 +868,7 @@ theorem {p}_correct :
       (fun finalState ↦
         finalState.pc = {p}_ret ∧
         rspOf finalState.data = rspOf {p}_state + 8#64 ∧
-        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
+        reg finalState.data .rax = (if _root_.Sphincs.verify ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside {p}_state.dmem finalState.data.dmem
           (InRange (stackBottom {p}_state sphincsStackSize) sphincsStackSize) ∧
         Saved {p}_state finalState.data ∧
@@ -893,7 +893,7 @@ theorem {p}_confined :
       (fun finalState ↦
         finalState.pc = {p}_ret ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
+        reg finalState.data .rax = (if _root_.Sphincs.verify ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState sphincsStackSize) sphincsStackSize) ∧
         Saved confinedState finalState.data ∧

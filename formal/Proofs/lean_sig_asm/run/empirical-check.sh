@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # End-to-end empirical validation of the native leanSPHINCS verifier proofs and Linux bindings:
-#   1. Compiled Lean KAT evaluation of `Sphincs.verifyWithKeccak` of the bytes (`pk`, `msg`, `sig`)
+#   1. Compiled Lean KAT evaluation of `Sphincs.verify` of the bytes (`pk`, `msg`, `sig`)
 #      on `known_answer.hex` and `known_answer_rejects.hex` of `crates/lean_sphincs`.
 #   2. Live GDB runtime snapshot capture (ASLR load bias, post-dlopen GOT slots, real stack/heap pointers,
 #      real valid signature bytes, and live ABI postcondition check) across Linux x86-64 callers

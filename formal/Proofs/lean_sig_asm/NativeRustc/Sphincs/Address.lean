@@ -9,7 +9,7 @@ public import Spec.LeanSphincs
 
 `bigEndian`, the statement's big-endian bytes, is `u32::to_be_bytes` and `u64::to_be_bytes` of the
 number cut to the width (`bigEndian_four`, `bigEndian_eight`); the statement's address is the Rust
-code's `adrs` (`address_eq`), and its tweakable hash is `th` (`th_eq`). The statement's loops in `Id` are folds and maps (`foldlM_id`, `mapM_id`).
+code's `adrs` (`address_eq`), and its tweakable hash is `th` (`th_eq`).
 -/
 
 @[expose] public section
@@ -51,20 +51,5 @@ theorem address_eq (layer tree type keyPair word2 word3 : Nat) :
 /-- **`th` is the statement's tweakable hash.** -/
 theorem th_eq (P a x : List UInt8) : _root_.HashSig.th P a x = th P a x :=
   rfl
-
-/-! ## The statement's loops in `Id` -/
-
-theorem foldlM_id {α β : Type} (f : β → α → Id β) (b : β) :
-    ∀ l : List α, Id.run (l.foldlM f b) = l.foldl (fun a x ↦ Id.run (f a x)) b
-  | [] => rfl
-  | x :: l => foldlM_id f (f b x) l
-
-theorem mapM_id {α β : Type} (f : α → Id β) :
-    ∀ l : List α, Id.run (l.mapM f) = l.map (fun x ↦ Id.run (f x))
-  | [] => rfl
-  | x :: l => by
-    rw [List.mapM_cons, List.map_cons]
-    simp only [Id.run_bind, Id.run_pure]
-    rw [mapM_id f l]
 
 end NativeRustc.Sphincs

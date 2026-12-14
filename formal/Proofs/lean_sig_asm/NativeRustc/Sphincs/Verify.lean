@@ -7,9 +7,10 @@ public import Bridge.Native.Sphincs.Layout
 # `sphincs_verify` is leanSPHINCS verification
 
 The Rust model of `sphincs_verify` on raw byte buffers (`sphincsVerifyBytes`) is the statement's
-verification on bytes for every 36-byte key, 36-byte message and 5646-byte signature
+verification for every 36-byte key, 36-byte message and 5646-byte signature
 (`sphincsVerifyBytes_eq_verify`): the parsed signature's layers are slices of the bytes
-(`verifyLayer_fromBytes`), and the digest, FORS and the three layers are the statement's.
+(`layerRoot_fromBytes`), and the digest, FORS and the three layers are the statement's
+(`layersFrom_eq`).
 -/
 
 @[expose] public section
@@ -44,12 +45,11 @@ theorem path_fromBytes (sb : List UInt8) {l : Nat} (hl : l < 3) :
   exact path_flatMap (fun k ↦ (List.range (layerHeights.getD k 0)).map fun z ↦
     slice sb (sigLayerOff k + 652 + 18 * z) 18) (fun k _ ↦ by simp) hl
 
-/-- **The statement's `verifyLayer`** on layer `l`'s bytes of the signature `sb` is `verify`'s
-step on the parsed signature's layer. -/
-theorem verifyLayer_fromBytes (P : List UInt8) {idx : UInt64} {index : Nat} (h : idx.toNat = index)
+/-- **The statement's `layerRoot`** on layer `l`'s bytes of the signature `sb` is `verify`'s step
+on the parsed signature's layer. -/
+theorem layerRoot_fromBytes (P : List UInt8) {idx : UInt64} {index : Nat} (h : idx.toNat = index)
     {l : Nat} (hl : l < 3) (sb : List UInt8) (hsb : sb.length = 5646) (M : List UInt8) :
-    Id.run (_root_.Sphincs.verifyLayer (m := Id) LeanVM.Semantics.keccakF1600 P index l M
-      (slice sb (sigLayerOff l) (652 + 18 * layerHeights.getD l 0))) =
+    _root_.Sphincs.layerRoot P index l M (slice sb (sigLayerOff l) (652 + 18 * layerHeights.getD l 0)) =
       (wotsLeaf P (OtsKey.ofIndex l idx) M
         ((Signature.fromBytes sb).layers.getD l ⟨0, []⟩).counter
         ((Signature.fromBytes sb).layers.getD l ⟨0, []⟩).wots).map fun lf ↦
@@ -57,8 +57,8 @@ theorem verifyLayer_fromBytes (P : List UInt8) {idx : UInt64} {index : Nat} (h :
   have hle := sigLayerOff_le hl
   have hL : (slice sb (sigLayerOff l) (652 + 18 * layerHeights.getD l 0)).length =
       652 + 18 * layerHeights.getD l 0 := length_slice (by omega)
-  rw [verifyLayer_eq P h hl M _ hL, SigMemBytes.layers_getD sb hl, path_fromBytes sb hl, take_slice,
-    show min 4 (652 + 18 * layerHeights.getD l 0) = 4 by omega]
+  rw [layerRoot_eq P h hl M _ (by omega), SigMemBytes.layers_getD sb hl, path_fromBytes sb hl,
+    take_slice, show min 4 (652 + 18 * layerHeights.getD l 0) = 4 by omega]
   have hw : ((List.range 36).map fun i ↦
       slice (slice sb (sigLayerOff l) (652 + 18 * layerHeights.getD l 0)) (4 + 18 * i) 18) =
       (List.range 36).map fun i ↦ slice sb (sigLayerOff l + 4 + 18 * i) 18 := by
@@ -73,76 +73,61 @@ theorem verifyLayer_fromBytes (P : List UInt8) {idx : UInt64} {index : Nat} (h :
     rw [slice_slice _ _ _ _ _ (by omega), Nat.add_assoc]
   rw [hw, hp]
 
-/-- **`sphincs_verify` on raw bytes** is the statement's `verifyBytes`, for a 36-byte key, a
-36-byte message and a 5646-byte signature. -/
-theorem sphincsVerifyBytes_eq_verifyBytes (pk msg sb : List UInt8) (hpk : pk.length = 36)
-    (hmsg : msg.length = 36) (hsb : sb.length = 5646) :
-    sphincsVerifyBytes pk msg sb =
-      Id.run (_root_.Sphincs.verifyBytes (m := Id) LeanVM.Semantics.keccakF1600 pk msg sb) := by
-  have hc : ¬(pk.length ≠ 2 * 18 ∨ msg.length ≠ 36 ∨
-      sb.length ≠ _root_.Sphincs.signatureByteCount) := by
-    simp only [hpk, hmsg, hsb]
-    decide
-  have hv : _root_.Sphincs.valueBytes = 18 := rfl
-  unfold _root_.Sphincs.verifyBytes
-  simp only [hv, hc, ↓reduceIte, Id.run_bind]
-  have hrand : (Signature.fromBytes sb).randomizer = sb.take 18 := by
-    simp [Signature.fromBytes, slice]
-  rw [messageDigest_eq]
-  unfold sphincsVerifyBytes verify messageDigest
-  simp only [hrand, PublicKey.fromBytes]
-  have hlen : (digestFields (hMsg (sb.take 18) (pk.take 18) (pk.drop 18) msg)).2.length = 16 := by
-    simp [digestFields]
-  generalize digestFields (hMsg (sb.take 18) (pk.take 18) (pk.drop 18) msg) = d at hlen ⊢
-  have e3 : _root_.Sphincs.forsTreeCount * (_root_.Sphincs.forsTreeHeight + 1) * 18 = 3168 := rfl
-  have e3186 : 18 + 3168 = 3186 := rfl
-  have e742 : 4 + _root_.Sphincs.chainCount * 18 + 5 * 18 = 742 := rfl
-  have e0 : List.take 742 (List.drop 3186 sb) =
-      slice sb (sigLayerOff 0) (652 + 18 * layerHeights.getD 0 0) := rfl
-  have e1 : List.take 742 (List.drop 742 (List.drop 3186 sb)) =
-      slice sb (sigLayerOff 1) (652 + 18 * layerHeights.getD 1 0) := by
-    rw [List.drop_drop]; rfl
-  have e2 : List.drop 742 (List.drop 742 (List.drop 3186 sb)) =
-      slice sb (sigLayerOff 2) (652 + 18 * layerHeights.getD 2 0) := by
-    rw [List.drop_drop, List.drop_drop]
-    exact (List.take_of_length_le (by rw [show layerHeights.getD 2 0 = 18 from rfl]; simp; omega)).symm
-  simp only [e3, e742, e3186, e0, e1, e2,
-    forsRecover_eq (pk.take 18) (rfl : d.1.toNat = d.1.toNat) d.2 hlen sb hsb,
-    verifyLayer_fromBytes (pk.take 18) (rfl : d.1.toNat = d.1.toNat) (by decide : 0 < 3) sb hsb,
-    layersFrom]
-  generalize forsRecover (List.take 18 pk) d.1 d.2 (Signature.fromBytes sb).fors = M0
-  generalize hA : wotsLeaf (List.take 18 pk) (OtsKey.ofIndex 0 d.1) M0
-    ((Signature.fromBytes sb).layers.getD 0 { counter := 0, wots := [] }).counter
-    ((Signature.fromBytes sb).layers.getD 0 { counter := 0, wots := [] }).wots = A
-  cases A with
-  | none => rfl
-  | some p0 =>
-    simp only [Option.bind_some, Option.map_some, Id.run_bind,
-      verifyLayer_fromBytes (pk.take 18) (rfl : d.1.toNat = d.1.toNat) (by decide : 1 < 3) sb hsb]
-    generalize hB : wotsLeaf (List.take 18 pk) (OtsKey.ofIndex 1 d.1)
-      (treeFold (List.take 18 pk) (OtsKey.ofIndex 0 d.1) p0.2 ((Signature.fromBytes sb).path 0))
-      ((Signature.fromBytes sb).layers.getD 1 { counter := 0, wots := [] }).counter
-      ((Signature.fromBytes sb).layers.getD 1 { counter := 0, wots := [] }).wots = B
-    cases B with
+/-- **The statement's layer** `l` of a signature is a slice of its bytes. -/
+theorem layer_eq (sig : Vector UInt8 _root_.Sphincs.signatureByteCount) {l : Nat} (hl : l < 3) :
+    (⟨sig⟩ : _root_.Sphincs.Signature).layer l =
+      slice sig.toList (sigLayerOff l) (652 + 18 * layerHeights.getD l 0) := by
+  interval_cases l <;> rfl
+
+/-- **`verify`'s loop over the layers** is the statement's, layer by layer from `M`. -/
+theorem layersFrom_eq (P : List UInt8) {idx : UInt64} {index : Nat} (h : idx.toNat = index)
+    (sig : Vector UInt8 _root_.Sphincs.signatureByteCount) :
+    ∀ (layers : List Nat), (∀ l ∈ layers, l < 3) → ∀ M : List UInt8,
+      layersFrom P idx (Signature.fromBytes sig.toList) layers M =
+        layers.foldlM (fun M l ↦ _root_.Sphincs.layerRoot P index l M
+          ((⟨sig⟩ : _root_.Sphincs.Signature).layer l)) M
+  | [], _, _ => rfl
+  | l :: layers, hls, M => by
+    have hl := hls l List.mem_cons_self
+    rw [layersFrom, List.foldlM_cons, layer_eq sig hl,
+      layerRoot_fromBytes P h hl _ (by simp; rfl) M]
+    cases wotsLeaf P (OtsKey.ofIndex l idx) M
+        ((Signature.fromBytes sig.toList).layers.getD l ⟨0, []⟩).counter
+        ((Signature.fromBytes sig.toList).layers.getD l ⟨0, []⟩).wots with
     | none => rfl
-    | some p1 =>
-      simp only [Option.bind_some, Option.map_some, Id.run_bind,
-        verifyLayer_fromBytes (pk.take 18) (rfl : d.1.toNat = d.1.toNat) (by decide : 2 < 3) sb hsb]
-      generalize hC : wotsLeaf (List.take 18 pk) (OtsKey.ofIndex 2 d.1)
-        (treeFold (List.take 18 pk) (OtsKey.ofIndex 1 d.1) p1.2 ((Signature.fromBytes sb).path 1))
-        ((Signature.fromBytes sb).layers.getD 2 { counter := 0, wots := [] }).counter
-        ((Signature.fromBytes sb).layers.getD 2 { counter := 0, wots := [] }).wots = C
-      cases C with
-      | none => rfl
-      | some p2 => rfl
+    | some lf =>
+      exact layersFrom_eq P h sig layers (fun l' hl' ↦ hls l' (List.mem_cons_of_mem _ hl')) _
 
 /-- **`sphincs_verify` is leanSPHINCS verification**: on the raw bytes of a key, a message and a
 signature, the Rust model is the statement's `verify`. -/
 theorem sphincsVerifyBytes_eq_verify (pk msg : Vector UInt8 36)
     (sig : Vector UInt8 _root_.Sphincs.signatureByteCount) :
     sphincsVerifyBytes pk.toList msg.toList sig.toList =
-      _root_.Sphincs.verify ⟨pk⟩ ⟨msg⟩ ⟨sig⟩ :=
-  sphincsVerifyBytes_eq_verifyBytes _ _ _ (by simp) (by simp)
-    (by rw [Vector.length_toList]; rfl)
+      _root_.Sphincs.verify ⟨pk⟩ ⟨msg⟩ ⟨sig⟩ := by
+  have hseed : (⟨pk⟩ : _root_.Sphincs.PublicKey).seed = pk.toList.take 18 := rfl
+  have hroot : (⟨pk⟩ : _root_.Sphincs.PublicKey).root = pk.toList.drop 18 := rfl
+  have hrand : (⟨sig⟩ : _root_.Sphincs.Signature).randomizer =
+      (Signature.fromBytes sig.toList).randomizer := by
+    rw [_root_.Sphincs.Signature.randomizer, SigMemBytes.sig_randomizer]
+    simp [slice, _root_.HashSig.valueBytes]
+  have hfors : (⟨sig⟩ : _root_.Sphincs.Signature).forsOpenings =
+      _root_.HashSig.chunks _root_.Sphincs.forsTreeCount _root_.Sphincs.forsOpeningBytes
+        (sig.toList.drop _root_.HashSig.valueBytes) := rfl
+  have hlayers : List.range _root_.Sphincs.layerHeights.length = [0, 1, 2] := rfl
+  unfold sphincsVerifyBytes verify messageDigest
+  simp only [_root_.Sphincs.verify, hseed, hroot, hrand, hfors, hlayers, messageDigest_eq,
+    PublicKey.fromBytes]
+  have hlen : (digestFields (hMsg (Signature.fromBytes sig.toList).randomizer (pk.toList.take 18)
+      (pk.toList.drop 18) msg.toList)).2.length = 16 := by
+    simp [digestFields]
+  generalize digestFields (hMsg (Signature.fromBytes sig.toList).randomizer (pk.toList.take 18)
+    (pk.toList.drop 18) msg.toList) = d at hlen ⊢
+  rcases hpos : _root_.Sphincs.position d.1.toNat 0 with ⟨tree, leaf⟩
+  have hk : IsKey (OtsKey.ofIndex 0 d.1) 0 tree leaf := by
+    simpa only [hpos] using isKey_ofIndex (l := 0) (by omega) (rfl : d.1.toNat = d.1.toNat)
+  simp only [forsRecover_eq _ hk d.2 hlen,
+    ← layersFrom_eq (pk.toList.take 18) (rfl : d.1.toNat = d.1.toNat) sig [0, 1, 2] (by decide)]
+  cases layersFrom (pk.toList.take 18) d.1 (Signature.fromBytes sig.toList) [0, 1, 2]
+      (forsRecover (pk.toList.take 18) d.1 d.2 (Signature.fromBytes sig.toList).fors) <;> rfl
 
 end NativeRustc.Sphincs

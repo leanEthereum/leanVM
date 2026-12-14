@@ -7,10 +7,10 @@ public import NativeRustc.Sphincs.SigMem
 /-!
 # The Rust functions are the statement's
 
-Each function of `NativeRustc.Sphincs.Model` is the statement's function of `Sphincs` over
-Keccak-f[1600] in `Id`, on the key the statement's `(layer, tree, leaf)` names (`IsKey`): the key
-of an index (`isKey_ofIndex`), a chain (`chain_eq`), the one-time leaf (`wotsLeaf_eq`), a climb up
-a path (`climb_eq`, `treeFold_eq`) and FORS (`forsRecover_eq`).
+Each function of `NativeRustc.Sphincs.Model` is the statement's function of `HashSig` or `Sphincs`,
+on the key the statement's `(layer, tree, leaf)` names (`IsKey`): the key of an index
+(`isKey_ofIndex`), a chain (`chain_eq`), the one-time leaf (`wotsLeaf_eq`), a climb up a path
+(`climb_eq`, `treeFold_eq`) and FORS (`forsRecover_eq`).
 -/
 
 @[expose] public section
@@ -52,74 +52,68 @@ theorem isKey_ofIndex {l : Nat} (hl : l < 3) {idx : UInt64} {index : Nat} (h : i
 /-- **`chain` is the statement's chain** of the key. -/
 theorem chain_eq (P : List UInt8) {key : OtsKey} {layer tree leaf : Nat}
     (hk : IsKey key layer tree leaf) (i start stop : Nat) (v : List UInt8) :
-    Id.run (_root_.Sphincs.chain (m := Id) LeanVM.Semantics.keccakF1600 P layer tree leaf i v start
-      stop) = chain P key i start (stop - start) v := by
-  rw [_root_.Sphincs.chain, foldlM_id, chain]
+    _root_.HashSig.chain P layer tree leaf i v start stop = chain P key i start (stop - start) v := by
+  rw [_root_.HashSig.chain, chain]
   refine List.foldl_ext _ _ _ fun cur j _ ↦ ?_
-  rw [run_tweakableHash, key_adrs hk]
+  rw [th_eq, key_adrs hk]
   rfl
 
-theorem run_digits (P : List UInt8) (layer tree leaf : Nat) (M counter : List UInt8) :
-    Id.run (_root_.Sphincs.digits (m := Id) LeanVM.Semantics.keccakF1600 P layer tree leaf M counter) =
-      (List.range 36).map fun i ↦ _root_.HashSig.ofBigEndian (hashBytes (P ++
-        _root_.HashSig.address layer tree _root_.Sphincs.AddressType.encoding leaf ++ M ++ counter)) /
-        2 ^ (256 - 4 * (i + 1)) % 16 :=
+/-- The statement's chunks are slices. -/
+theorem chunks_eq_slices (count size : Nat) (x : List UInt8) :
+    _root_.HashSig.chunks count size x = (List.range count).map fun i ↦ slice x (size * i) size :=
   rfl
 
-/-- **`wots_leaf`'s leaf is the statement's one-time leaf** of the key, from a signature `sig` of
-the counter and the 36 chain values. -/
+/-- **`wots_leaf`'s leaf is the statement's one-time leaf** of the key, from a layer's bytes `sig`
+(the counter, then the 36 chain values), and nothing exactly when the statement's digits are no
+codeword. -/
 theorem wotsLeaf_eq (P : List UInt8) {key : OtsKey} {layer tree leaf : Nat}
-    (hk : IsKey key layer tree leaf) (M sig : List UInt8) (hsig : sig.length = 652) :
-    Id.run (_root_.Sphincs.wotsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 P
-      layer tree leaf M sig) =
-      (wotsLeaf P key M (be32Of (sig.take 4))
-        ((List.range 36).map fun i ↦ slice sig (4 + 18 * i) 18)).map Prod.snd := by
+    (hk : IsKey key layer tree leaf) (M sig : List UInt8) (hsig : 4 ≤ sig.length) :
+    (wotsLeaf P key M (be32Of (sig.take 4))
+        ((List.range 36).map fun i ↦ slice sig (4 + 18 * i) 18)).map Prod.snd =
+      let x := _root_.Sphincs.digits P layer tree leaf M (sig.take 4)
+      if x.sum ≠ _root_.Sphincs.targetSum then none
+      else some (_root_.HashSig.wotsLeaf P layer tree leaf _root_.Sphincs.chainLength x
+        (_root_.HashSig.chunks _root_.Sphincs.chainCount _root_.HashSig.valueBytes (sig.drop 4))) := by
   have hc : be32 (be32Of (sig.take 4)) = sig.take 4 :=
     be32_be32Of _ (by simp; omega)
   have hh : encoding P key M (be32Of (sig.take 4)) =
-      hashBytes (P ++ _root_.HashSig.address layer tree _root_.Sphincs.AddressType.encoding leaf ++
-        M ++ sig.take 4) := by
+      _root_.HashSig.keccak (P ++ _root_.HashSig.address layer tree 7 leaf ++ M ++ sig.take 4) := by
     rw [encoding, encodeInput, hc, key_adrs hk]
     rfl
   have hlen : (encoding P key M (be32Of (sig.take 4))).length = 32 := length_hashBytes _
-  have hx := digits_eq_hash _ hlen
-  unfold _root_.Sphincs.wotsPublicKeyFromSignature
-  simp only [Id.run_bind, run_digits, ← hh, hx]
+  have hx : _root_.Sphincs.digits P layer tree leaf M (sig.take 4) =
+      (digits (encoding P key M (be32Of (sig.take 4)))).map UInt8.toNat := by
+    rw [_root_.Sphincs.digits, ← hh]
+    exact digits_eq_hash _ hlen
+  rw [hx]
   unfold wotsLeaf encode
-  rw [codeword_eq _ hlen, hx]
+  rw [codeword_eq _ hlen, digits_eq_hash _ hlen]
   generalize digits (encoding P key M (be32Of (List.take 4 sig))) = D
-  have hget : ∀ i, (D.map UInt8.toNat).getD i 0 = (D.getD i 0).toNat := fun i ↦ by
-    rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
-    cases D[i]? <;> rfl
   by_cases hs : (D.map UInt8.toNat).sum = _root_.Sphincs.targetSum
-  · have hlen36 : (_root_.Sphincs.chunks (List.drop 4 sig) _root_.Sphincs.valueBytes).length = 36 := by
-      simp [_root_.Sphincs.chunks, _root_.Sphincs.valueBytes]; omega
-    have hends : ((_root_.Sphincs.chunks (List.drop 4 sig) _root_.Sphincs.valueBytes).zipIdx.map
-        fun x ↦ Id.run (_root_.Sphincs.chain (m := Id) LeanVM.Semantics.keccakF1600 P layer tree
-          leaf x.2 x.1 ((D.map UInt8.toNat).getD x.2 0) (_root_.Sphincs.chainLength - 1))) =
+  · have hget : ∀ i, (D.map UInt8.toNat).getD i 0 = (D.getD i 0).toNat := fun i ↦ by
+      rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
+      cases D[i]? <;> rfl
+    have hends : ((_root_.HashSig.chunks _root_.Sphincs.chainCount _root_.HashSig.valueBytes
+        (sig.drop 4)).zipIdx.map fun x ↦ _root_.HashSig.chain P layer tree leaf x.2 x.1
+          ((D.map UInt8.toNat).getD x.2 0) (_root_.Sphincs.chainLength - 1)) =
         (List.range 36).map fun i ↦ chain P key i (D.getD i 0).toNat (15 - (D.getD i 0).toNat)
           (((List.range 36).map fun i ↦ slice sig (4 + 18 * i) 18).getD i []) := by
-      apply List.ext_getElem (by simp [hlen36])
+      apply List.ext_getElem (by simp [_root_.HashSig.chunks, _root_.Sphincs.chainCount])
       intro i h1 h2
       have hi : i < 36 := by simpa using h2
-      simp only [List.getElem_map, List.getElem_zipIdx, List.getElem_range, chain_eq P hk, hget]
-      have hch : (_root_.Sphincs.chunks (List.drop 4 sig) _root_.Sphincs.valueBytes)[i]'(by omega) =
-          slice sig (4 + 18 * i) 18 := by
-        simp only [_root_.Sphincs.chunks, _root_.Sphincs.valueBytes, List.getElem_map,
-          List.getElem_range, slice, List.drop_drop, Nat.add_comm 4]
+      simp only [List.getElem_map, List.getElem_zipIdx, List.getElem_range, chain_eq P hk, hget,
+        chunks_eq_slices, Nat.zero_add]
       have hgd : ((List.range 36).map fun i ↦ slice sig (4 + 18 * i) 18).getD i [] =
           slice sig (4 + 18 * i) 18 := by
         simp [List.getD_eq_getElem?_getD, hi]
       rw [hgd]
-      simp only [Nat.zero_add]
-      rw [hch]
+      simp only [slice, List.drop_drop, _root_.HashSig.valueBytes, Nat.add_comm 4]
       rfl
-    simp only [hs, ne_eq, not_true, ite_false, ite_true, Option.map_some, Id.run_bind, mapM_id,
-      hends]
-    rw [Id.run_map, run_tweakableHash, key_adrs hk]
+    simp only [hs, ne_eq, not_true, ite_false, ite_true, Option.map_some]
+    rw [_root_.HashSig.wotsLeaf, hends, wotsLeafHash, th_eq, key_adrs hk]
     rfl
-  · rw [ite_eq_left hs, ite_eq_right hs]
-    rfl
+  · rw [ite_eq_right hs]
+    simp only [ne_eq, hs, not_false_eq_true, ite_true, Option.map_none]
 
 /-! ## Paths and FORS -/
 
@@ -138,84 +132,71 @@ theorem take_slice (sb : List UInt8) (a len k : Nat) :
     (slice sb a len).take k = slice sb a (min k len) := by
   simp only [slice, List.take_take]
 
-/-- The statement's chunks of `size n` bytes are `n` slices. -/
-theorem chunks_eq (x : List UInt8) {size n : Nat} (hs : 0 < size) (hx : x.length = size * n) :
-    _root_.Sphincs.chunks x size = (List.range n).map fun i ↦ slice x (size * i) size := by
-  simp only [_root_.Sphincs.chunks, hx, slice]
-  rw [show (size * n + size - 1) / size = n by
-    rw [show size * n + size - 1 = size * n + (size - 1) by omega, Nat.mul_add_div hs,
-      Nat.div_eq_of_lt (by omega), Nat.add_zero]]
-
 /-- **`climb` is `path_fold`** when each node is. -/
-theorem climb_eq (node : Nat → Nat → List UInt8 → Id (List UInt8))
-    (nodeM : Nat → Nat → List UInt8 → List UInt8)
-    (hn : ∀ z j x, Id.run (node z j x) = nodeM z j x) (value : List UInt8) (e : Nat)
+theorem climb_eq (node nodeM : Nat → Nat → List UInt8 → List UInt8)
+    (hn : ∀ z j x, node z j x = nodeM z j x) (value : List UInt8) (e : Nat)
     (path : List (List UInt8)) :
-    Id.run (_root_.Sphincs.climb node value e path) = pathFold value e path nodeM := by
+    _root_.HashSig.climb node value e path = pathFold value e path nodeM := by
   have hz : path.zipIdx = (List.range path.length).map fun z ↦ (path.getD z [], z) := by
     apply List.ext_getElem (by simp)
     intro z h1 h2
     have hz' : z < path.length := by simpa using h1
     simp [List.getD_eq_getElem?_getD, hz']
-  rw [_root_.Sphincs.climb, foldlM_id, hz, List.foldl_map, pathFold]
+  rw [_root_.HashSig.climb, hz, List.foldl_map, pathFold]
   refine List.foldl_ext _ _ _ fun cur z _ ↦ ?_
   simp only [hn, Nat.shiftRight_eq_div_pow, Nat.and_one_is_mod]
 
 /-- **The tree's node** is the statement's. -/
 theorem treeNode_eq (P : List UInt8) {key : OtsKey} {layer tree leaf : Nat}
     (hk : IsKey key layer tree leaf) (z j : Nat) (x : List UInt8) :
-    Id.run (_root_.Sphincs.treeNode (m := Id) LeanVM.Semantics.keccakF1600 P layer tree z j x) =
-      node P key z j x := by
+    _root_.HashSig.treeNode P layer tree z j x = node P key z j x := by
   obtain ⟨hl, ht, -⟩ := hk
-  rw [_root_.Sphincs.treeNode, run_tweakableHash, address_eq, node, hl, ← ht]
+  rw [_root_.HashSig.treeNode, th_eq, address_eq, node, hl, ← ht]
   simp
-  rfl
 
 /-- **`tree_fold` is the statement's climb** up the key's tree. -/
 theorem treeFold_eq (P : List UInt8) {key : OtsKey} {layer tree leaf : Nat}
     (hk : IsKey key layer tree leaf) (v : List UInt8) (path : List (List UInt8)) :
-    Id.run (_root_.Sphincs.climb (_root_.Sphincs.treeNode (m := Id) LeanVM.Semantics.keccakF1600 P
-      layer tree) v leaf path) = treeFold P key v path := by
-  rw [climb_eq _ (fun z j x ↦ node P key z j x) (treeNode_eq P hk) , treeFold, hk.2.2]
+    _root_.HashSig.climb (_root_.HashSig.treeNode P layer tree) v leaf path = treeFold P key v path := by
+  rw [climb_eq _ (fun z j x ↦ node P key z j x) (treeNode_eq P hk), treeFold, hk.2.2]
 
-/-- **A FORS node** is the statement's. -/
-theorem forsNode_eq (P : List UInt8) {idx : UInt64} {index : Nat} (h : idx.toNat = index)
-    (c z i : Nat) (x : List UInt8) :
-    Id.run (_root_.Sphincs.forsNode (m := Id) LeanVM.Semantics.keccakF1600 P
-      (_root_.Sphincs.position index 0).1 (_root_.Sphincs.position index 0).2 c z i x) =
-      forsNode P idx c z i x := by
-  rw [_root_.Sphincs.forsNode, run_tweakableHash, key_adrs (isKey_ofIndex (l := 0) (by omega) h)]
+/-- **A FORS node** is the statement's, under the bottom key. -/
+theorem forsNode_eq (P : List UInt8) {idx : UInt64} {tree leaf : Nat}
+    (hk : IsKey (OtsKey.ofIndex 0 idx) 0 tree leaf) (c z i : Nat) (x : List UInt8) :
+    _root_.Sphincs.forsNode P tree leaf c z i x = forsNode P idx c z i x := by
+  rw [_root_.Sphincs.forsNode, th_eq, key_adrs hk]
   simp only [forsNode, forsNodeAdrs, forsKeyOf, Nat.shiftLeft_eq]
   rfl
 
 /-- **`fors_recover` is the statement's FORS key** at the leaf indices, from the signature
-`sb`'s FORS openings. -/
-theorem forsRecover_eq (P : List UInt8) {idx : UInt64} {index : Nat} (h : idx.toNat = index)
-    (indices : List Nat) (hind : indices.length = 16) (sb : List UInt8) (hsb : sb.length = 5646) :
-    Id.run (_root_.Sphincs.forsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 P
-      (_root_.Sphincs.position index 0).1 (_root_.Sphincs.position index 0).2 indices
-      ((sb.drop 18).take 3168)) = forsRecover P idx indices (Signature.fromBytes sb).fors := by
-  have hk := isKey_ofIndex (l := 0) (by omega) h
-  have hsig : ((sb.drop 18).take 3168).length = 198 * 16 := by simp; omega
-  unfold _root_.Sphincs.forsPublicKeyFromSignature
-  simp only [Id.run_bind, mapM_id]
-  have hs198 : (_root_.Sphincs.forsTreeHeight + 1) * _root_.Sphincs.valueBytes = 198 := rfl
-  have hvb : _root_.Sphincs.valueBytes = 18 := rfl
-  rw [forsRecover, forsKey, run_tweakableHash, key_adrs hk _ _ _, hs198, chunks_eq _ (by omega) hsig, hvb]
+`sb`'s FORS openings, under the bottom key. -/
+theorem forsRecover_eq (P : List UInt8) {idx : UInt64} {tree leaf : Nat}
+    (hk : IsKey (OtsKey.ofIndex 0 idx) 0 tree leaf) (indices : List Nat) (hind : indices.length = 16)
+    (sb : List UInt8) :
+    _root_.Sphincs.forsKey P tree leaf indices
+        (_root_.HashSig.chunks _root_.Sphincs.forsTreeCount _root_.Sphincs.forsOpeningBytes
+          (sb.drop _root_.HashSig.valueBytes)) =
+      forsRecover P idx indices (Signature.fromBytes sb).fors := by
+  have hcount : _root_.Sphincs.forsTreeCount = 16 := rfl
+  have hopen : _root_.Sphincs.forsOpeningBytes = 198 := rfl
+  have hheight : _root_.Sphincs.forsTreeHeight = 10 := rfl
+  have hvb : _root_.HashSig.valueBytes = 18 := rfl
+  rw [_root_.Sphincs.forsKey, forsRecover, forsKey, th_eq, key_adrs hk _ _ _, hcount, hopen, hheight,
+    hvb]
   refine congrArg (fun L ↦ th P (OtsKey.adrs (OtsKey.ofIndex 0 idx) (4 : Nat).toUInt8 (0 : Nat).toUInt32
     (0 : Nat).toUInt32) (List.flatten L)) ?_
-  apply List.ext_getElem (by simp [hind])
+  apply List.ext_getElem (by simp [hind, chunks_eq_slices])
   intro c h1 h2
   have hc : c < 16 := by simpa using h2
-  simp only [List.getElem_map, List.getElem_zipIdx, List.getElem_zip, List.getElem_range]
-  have hop : slice (List.take 3168 (List.drop 18 sb)) (198 * c) 198 = slice sb (18 + 198 * c) 198 :=
-    slice_slice sb 18 3168 (198 * c) 198 (by omega)
+  simp only [List.getElem_map, List.getElem_zipIdx, List.getElem_zip, List.getElem_range,
+    chunks_eq_slices]
+  have hop : slice (List.drop 18 sb) (198 * c) 198 = slice sb (18 + 198 * c) 198 := by
+    simp only [slice, List.drop_drop]
   have hget : (Signature.fromBytes sb).fors.getD c ⟨[], []⟩ =
       ⟨slice sb (18 + 198 * c) 18, (List.range 10).map fun z ↦ slice sb (36 + 198 * c + 18 * z) 18⟩ := by
     simp [Signature.fromBytes, List.getD_eq_getElem?_getD, hc]
-  have hdrop : _root_.Sphincs.chunks (List.drop 18 (slice sb (18 + 198 * c) 198)) 18 =
+  have hpath : ((List.range 10).map fun z ↦ slice (List.drop 18 (slice sb (18 + 198 * c) 198)) (18 * z) 18) =
       (List.range 10).map fun z ↦ slice sb (36 + 198 * c + 18 * z) 18 := by
-    rw [chunks_eq _ (n := 10) (by omega) (by rw [List.length_drop, length_slice (by omega)])]
     refine List.map_congr_left fun z hz ↦ ?_
     rw [List.mem_range] at hz
     rw [drop_slice, slice_slice _ _ _ _ _ (by omega)]
@@ -223,8 +204,8 @@ theorem forsRecover_eq (P : List UInt8) {idx : UInt64} {index : Nat} (h : idx.to
     omega
   have hgetD : indices.getD c 0 = indices[c] := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
-  rw [Nat.zero_add, hop, take_slice, hdrop, hget, hgetD, forsNode_eq P h c 0 indices[c],
-    climb_eq _ (fun z j x ↦ forsNode P idx c z j x) (fun z j x ↦ forsNode_eq P h c z j x)]
+  rw [Nat.zero_add, hop, take_slice, hpath, hget, hgetD, forsNode_eq P hk c 0 indices[c],
+    climb_eq _ (fun z j x ↦ forsNode P idx c z j x) (fun z j x ↦ forsNode_eq P hk c z j x)]
   rfl
 
 end NativeRustc.Sphincs

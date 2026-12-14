@@ -16,11 +16,9 @@ namespace NativeRustc.Sphincs
 open NativeRustc.Keccak Native.Keccak
 
 /-- `h_msg`'s input is the statement's. -/
-theorem hMsg_eq (R P root msg : List UInt8) :
-    hMsg R P root msg =
-      hashBytes (_root_.Sphincs.messageDigestInput R P root msg) := by
-  simp only [hMsg, digestInput, frame, context, _root_.Sphincs.messageDigestInput,
-    _root_.Sphincs.messageFrame, _root_.Sphincs.contextString]
+theorem hMsg_eq (R P root : List UInt8) (msg : _root_.HashSig.Message) :
+    hMsg R P root msg.bytes.toList =
+      _root_.HashSig.keccak (_root_.Sphincs.messageDigestInput R P root msg) :=
   rfl
 
 theorem length_hMsg (R P root msg : List UInt8) : (hMsg R P root msg).length = 32 :=
@@ -142,38 +140,39 @@ theorem bit_toNat (b : UInt8) {k : Nat} (hk : k < 8) :
 theorem byte_bit (X : Nat) {s : Nat} (hs : s < 8) : X % 256 / 2 ^ s % 2 = X / 2 ^ s % 2 := by
   interval_cases s <;> omega
 
-/-- **`digest_fields`' `bit`** `p` is bit `p` of the statement's number of the first 20 bytes. -/
-theorem digestBit_eq (d : List UInt8) (hd : d.length = 32) {p : Nat} (hp : p < 160) :
-    digestBit d p = _root_.HashSig.ofBigEndian (d.take 20) / 2 ^ (159 - p) % 2 := by
-  have hb := toNat_div_mod (d.take 20) (L := 20) (by simp; omega) (q := p / 8) (by simp; omega)
-  rw [List.getElem_take] at hb
-  have hs : 159 - p = 8 * (20 - 1 - p / 8) + (7 - p % 8) := by omega
+/-- **`digest_fields`' `bit`** `p` is bit `p` of the statement's number of the digest, the most
+significant first. -/
+theorem digestBit_eq (d : List UInt8) (hd : d.length = 32) {p : Nat} (hp : p < 256) :
+    digestBit d p = _root_.HashSig.ofBigEndian d / 2 ^ (255 - p) % 2 := by
+  have hb := toNat_div_mod d hd (q := p / 8) (by omega)
+  have hs : 255 - p = 8 * (32 - 1 - p / 8) + (7 - p % 8) := by omega
   rw [digestBit, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some,
     bit_toNat _ (by omega : 7 - p % 8 < 8), hs, pow_add, pow_mul, ← Nat.div_div_eq_div_mul,
     show (2 : Nat) ^ 8 = 256 from rfl, ← hb, byte_bit _ (by omega)]
 
-/-- **`digest_fields`' FORS leaves** are the statement's. -/
+/-- **`digest_fields`' FORS leaves** are the statement's: the first 16 digits of 10 bits of the
+digest. -/
 theorem digestFields_leaves (d : List UInt8) (hd : d.length = 32) :
-    (digestFields d).2 = (List.range 16).map fun c ↦
-      _root_.HashSig.ofBigEndian (d.take 20) / 2 ^ (160 - 10 * (c + 1)) % 2 ^ 10 := by
-  apply List.ext_getElem (by simp [digestFields])
+    (digestFields d).2 = _root_.HashSig.base2b d 10 16 := by
+  apply List.ext_getElem (by simp [digestFields, _root_.HashSig.base2b])
   intro c h1 h2
-  have hc : c < 16 := by simpa using h2
-  simp only [digestFields, List.getElem_map, List.getElem_range]
+  have hc : c < 16 := by simpa [_root_.HashSig.base2b] using h2
+  simp only [digestFields, _root_.HashSig.base2b, hd, List.getElem_map, List.getElem_range]
   have hbit : ∀ j, j < 10 → digestBit d (10 * c + j) =
-      _root_.HashSig.ofBigEndian (d.take 20) / 2 ^ ((159 - 10 * c) - j) % 2 := fun j hj ↦ by
-    rw [digestBit_eq d hd (by omega), show 159 - (10 * c + j) = 159 - 10 * c - j by omega]
-  rw [List.foldl_ext _ (fun v j ↦ 2 * v + _root_.HashSig.ofBigEndian (d.take 20) / 2 ^ ((159 - 10 * c) - j) % 2) 0 ?_]
-  · rw [foldl_bits _ _ 10 (by omega), show 159 - 10 * c + 1 - 10 = 160 - 10 * (c + 1) by omega]
+      _root_.HashSig.ofBigEndian d / 2 ^ ((255 - 10 * c) - j) % 2 := fun j hj ↦ by
+    rw [digestBit_eq d hd (by omega), show 255 - (10 * c + j) = 255 - 10 * c - j by omega]
+  rw [List.foldl_ext _ (fun v j ↦ 2 * v + _root_.HashSig.ofBigEndian d / 2 ^ ((255 - 10 * c) - j) % 2) 0 ?_]
+  · rw [foldl_bits _ _ 10 (by omega), show 255 - 10 * c + 1 - 10 = 8 * 32 - 10 * (c + 1) by omega]
   · intro v j hj
     rw [List.mem_range] at hj
     rw [hbit j hj, shift_or_bit _ (Nat.mod_lt _ (by omega))]
 
 /-- **`digest_fields` of `h_msg`** is the statement's message digest. -/
-theorem messageDigest_eq (R P root msg : List UInt8) :
-    Id.run (_root_.Sphincs.messageDigest (m := Id) LeanVM.Semantics.keccakF1600 R P root msg) =
-      ((digestFields (hMsg R P root msg)).1.toNat, (digestFields (hMsg R P root msg)).2) := by
-  have hl := length_hMsg R P root msg
+theorem messageDigest_eq (R P root : List UInt8) (msg : _root_.HashSig.Message) :
+    _root_.Sphincs.messageDigest R P root msg =
+      ((digestFields (hMsg R P root msg.bytes.toList)).1.toNat,
+        (digestFields (hMsg R P root msg.bytes.toList)).2) := by
+  have hl := length_hMsg R P root msg.bytes.toList
   rw [digestFields_index _ hl, digestFields_leaves _ hl, hMsg_eq]
   rfl
 

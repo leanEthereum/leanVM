@@ -26,7 +26,7 @@ theorem leafOf_lt {c : Nat} (hc : c < 16) : r.leafOf c < 1024 := by
   have h := digestFields_leaves (hMsg r.sig.randomizer r.pk.pkSeed r.pk.root r.msg)
     (length_hMsg _ _ _ _)
   unfold leafOf leaves digest messageDigest
-  rw [h]
+  rw [h, HashSig.base2b]
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hc, Option.map_some,
     Option.getD_some]
   exact Nat.mod_lt _ (by positivity)

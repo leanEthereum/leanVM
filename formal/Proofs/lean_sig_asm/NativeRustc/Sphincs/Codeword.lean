@@ -5,8 +5,8 @@ public import NativeRustc.Sphincs.Address
 /-!
 # `digits` and `codeword` are the statement's
 
-A byte of the statement's big-endian number `toNat` of a byte string is the byte
-(`toNat_div_mod`); the statement's `v` digits of a 32-byte hash are `digits`' nibbles
+A byte of the statement's big-endian number `ofBigEndian` of a byte string is the byte
+(`toNat_div_mod`); the statement's `v` digits of a 32-byte hash (`base2b`) are `digits`' nibbles
 (`digits_eq_hash`), so the codeword test is the statement's (`codeword_eq`).
 -/
 
@@ -94,20 +94,19 @@ theorem digit_eq (h : List UInt8) (hh : h.length = 32) {i : Nat} (hi : i < 36) :
   · rw [h2]; simp; omega
   · rw [h2]; simp
 
-/-- **The statement's digits** of a 32-byte hash are `digits`' nibbles. -/
+/-- **The statement's digits** of a 32-byte hash, its first 36 digits of 4 bits, are `digits`'
+nibbles. -/
 theorem digits_eq_hash (h : List UInt8) (hh : h.length = 32) :
-    (List.range 36).map (fun i ↦ _root_.HashSig.ofBigEndian h / 2 ^ (256 - 4 * (i + 1)) % 16) =
-      (digits h).map UInt8.toNat := by
-  apply List.ext_getElem (by simp [digits])
+    _root_.HashSig.base2b h 4 36 = (digits h).map UInt8.toNat := by
+  apply List.ext_getElem (by simp [digits, _root_.HashSig.base2b])
   intro i h1 h2
-  have hi : i < 36 := by simpa using h1
-  simp only [List.getElem_map, List.getElem_range]
+  have hi : i < 36 := by simpa [_root_.HashSig.base2b] using h1
+  simp only [_root_.HashSig.base2b, hh, List.getElem_map, List.getElem_range]
   exact digit_eq h hh hi
 
 /-- **`codeword` is the statement's test** that the digits sum to `T`. -/
 theorem codeword_eq (h : List UInt8) (hh : h.length = 32) :
-    codeword h = if ((List.range 36).map fun i ↦
-        _root_.HashSig.ofBigEndian h / 2 ^ (256 - 4 * (i + 1)) % 16).sum = _root_.Sphincs.targetSum
+    codeword h = if (_root_.HashSig.base2b h 4 36).sum = _root_.Sphincs.targetSum
       then some (digits h) else none := by
   rw [digits_eq_hash h hh, codeword]
   rfl
