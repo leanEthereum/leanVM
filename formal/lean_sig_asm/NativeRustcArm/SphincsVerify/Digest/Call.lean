@@ -136,6 +136,34 @@ theorem Run.hashCallD (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hp
   exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by decide) hout) hS
     (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
 
+/-- **`keccak256::hash(o, d, n)`** after a block of an environment with the frame as region 0, the
+bytes `bs` at `d`. -/
+theorem Run.hashCallX (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
+    (hc : Callees) {ds : List Directive} {j j' : Nat}
+    (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
+    {env : Env} {S₀ S' : SState}
+    (hx : exec ds S₀ = some (S', .call NativeRustcArm.Common.Hash.entryLabel))
+    (hok : keepOKD S' = true) {m : MachineData} (hK : KeepD r m) (hm : Match env S₀ m)
+    (hwf : env.WF) (hE : EnvF r m env) {o d n : Nat}
+    (h0 : S'.reg .X0 = some (.ptr 0 o)) (h1 : S'.reg .X1 = some (.ptr 0 d))
+    (h2 : S'.reg .X2 = some (.lit n)) (hn : n < 135) (ho : Scratch o 32) (hd : d + n ≤ 17344)
+    {bs : List UInt8} (hl : bs.length = n) {R : MachineState → Prop}
+    (h : ∀ m₁, Match env S' m₁ → KeepD r m₁ → KB r S' m m₁ →
+      BytesAt m₁.dmem (r.off d) bs ∧
+        AfterD r m₁ o 32 j' (fun m₂ ↦ BytesAt m₂.dmem (r.off o) (Keccak.hashBytes bs)) R) :
+    Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ := by
+  unfold Scratch at ho
+  refine Run.frameCallX r hp hpre hb hj hx hok hK hm hwf hE hc.2.2.2.2.2 fun m₁ hm₁ hK₁ hkb ↦ ?_
+  have r0 := regIs_ptrX hE hm₁ h0
+  have r1 := regIs_ptrX hE hm₁ h1
+  have r2 := x2_lit hm₁ h2 (by omega)
+  obtain ⟨hbs, hc'⟩ := h m₁ hm₁ hK₁ hkb
+  refine ⟨Run.hash_pre hpre hK₁.1 r0 r1 r2 hn (by omega) hd, fun m₂ hQ ↦ ?_⟩
+  obtain ⟨hB, hout, hS⟩ := Run.hash_out r0 r1 r2 hQ
+  rw [← hl, bytesOf_of_bytesAt hbs] at hB
+  exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
+
 /-- **`memcpy(a, b, n)`** after a block of an environment with the frame as region 0, the bytes
 `bs` at `b`. -/
 theorem Run.memcpyCallX (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
