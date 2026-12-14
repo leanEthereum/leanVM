@@ -79,8 +79,9 @@ jobs:
           key=$({
             echo empirical-v1
             git ls-files -s -- formal/elf formal/lean_sig_asm formal/Statement formal/tools crates Cargo.toml \
-              bindings/Cargo.toml bindings/Cargo.lock bindings/.cargo bindings/native bindings/proved_sphincs \
-              bindings/rust bindings/go .github/workflows/sig-asm-proofs.yml .github/actions/proved-assembly \
+              .cargo/config.toml bindings/Cargo.toml bindings/Cargo.lock bindings/.cargo bindings/README.md \
+              bindings/native bindings/proved_sphincs bindings/rust bindings/go bindings/nim/include \
+              bindings/zig/include .github/workflows/sig-asm-proofs.yml .github/actions/proved-assembly \
               .github/scripts/apt-install.sh
             rustc -V; go version; clang --version | head -n 1; gdb --version | head -n 1
             python3 -c 'import unicorn, capstone; print(unicorn.__version__, capstone.__version__)'
@@ -219,6 +220,7 @@ jobs:
       # Includes the AArch64 lockstep against Unicorn (`lockstep-arm.sh`) and Kraken's own tests (`kraken-tests.sh`).
       - name: Build native Rust bindings and run empirical validation suite
         if: steps.empirical-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 30
         run: |
           # The bindings' build started in "Start the bindings' build" and ran beside the Lean steps.
           until [ -e "$RUNNER_TEMP/bindings-build.status" ]; do sleep 2; done
