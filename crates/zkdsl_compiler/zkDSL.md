@@ -39,7 +39,7 @@ A program is a **single** `.py` file:
 from snark_lib import *   # for Python tooling; skipped by the compiler
 
 
-def main():               # required entry point
+def main():               # required entry point, with no parameters
     ...
     return                # bare: main has no caller, so a value here is a compile error
 
