@@ -48,11 +48,6 @@ theorem spl_padBytes_eq {d : List UInt8} (h : d.length % rate < 135) :
       simp only [rate] at *; omega]
   simp only [← List.append_assoc, List.take_append_drop]
 
-theorem cellsBytes_take (L : List E) {n : ℕ} (h : n ≤ L.length) :
-    cellsBytes (L.take n) = (cellsBytes L).take (16 * n) := by
-  conv_rhs => rw [← List.take_append_drop n L, cellsBytes_append]
-  rw [List.take_left' (by simp [List.length_take, Nat.min_eq_left h])]
-
 /-- **A grid's value**: value `i ≥ 2` of the grid `st` is the 20 bytes at byte `20 i - 38` of its
 first `N` cells, when they hold it. -/
 theorem spl_gridValue_bytes (st : ℕ → E) {i N : ℕ} (hi : 2 ≤ i)
@@ -69,7 +64,7 @@ theorem spl_gridValue_bytes (st : ℕ → E) {i N : ℕ} (hi : 2 ≤ i)
     simp at h1
     simp [List.getElem_take, List.getElem_drop]
   unfold gridValue
-  rw [← hm, ← hn, hC, placedBytes_cellBytes, cellsBytes_take _ (by simp; omega), cellsBytes_drop]
+  rw [← hm, ← hn, hC, placedBytes_cellBytes, cellsBytes_take _ _ (by simp; omega), cellsBytes_drop]
   have e : 20 * i - 38 = 16 * m + 2 * (gridPlace i).val := by
     rw [hc, hm, gridStart]; omega
   rw [e, ← List.drop_drop]
