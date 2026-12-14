@@ -158,14 +158,14 @@ theorem main_sound_C {bytecode : List K}
     statementDigest (decIv σ) (decStmt σ rd) = D ∧
       NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit σ rd wX wS wD wV wA) := by
   have MF := main_facts hCu hle hm exponent_tables_holds hcld
-    (fun _ h => ⟨_, _, cw.xmss _ h⟩) (fun _ h => ⟨_, _, cw.sphincs _ h⟩) (σ := σ) hb
+    (fun _ h => ⟨_, _, _, cw.xmss _ h⟩) (fun _ h => ⟨_, _, cw.sphincs _ h⟩) (σ := σ) hb
   obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 6, KidOk C rd σ c (Kr c) := by
     have hex : ∀ c, c < lg σ 6 → ∃ k : KidRec, KidOk C rd σ c k := kid_rec hm hccl MF
     choose! Kr hK using hex
     exact ⟨Kr, hK⟩
   obtain ⟨rx, rs, hrx, hrs⟩ := raw_slots MF
   have hW := writers MF hK hrx hrs
-  have hown := own_digest MF hK hW hm cw
+  have hown := own_digest MF
   have hlog := log2_bytecode hbl
   -- the statement's digest
   have hdig : statementDigest (decIv σ) (decStmt σ rd) = D := by
@@ -355,7 +355,7 @@ theorem kids_of_sub {Q : Reader → Val → FrameMap → Prop}
     (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = [])) {c : ℕ}
     (hc : c < nKids σ) : Q rd (kidFrame rd σ V c) V := by
   obtain ⟨hcall, hexp, hwin, hsplit⟩ := kids_called hm (unfolds_of_V hV) hle hcld hccl
-    (fun _ h ↦ ⟨_, _, loop2Out_ofV hx hV h⟩)
+    (fun _ h ↦ ⟨_, _, _, loop2Out_ofV hx hV h⟩)
     (fun _ h ↦ ⟨_, _, loop3Out_ofV hs hly hV hlay h⟩) hb hc
   obtain ⟨κ, -, hκ, L, hL⟩ := id hm
   obtain ⟨hp, hbv⟩ := body_ofV hV find_verify_sub hcall
