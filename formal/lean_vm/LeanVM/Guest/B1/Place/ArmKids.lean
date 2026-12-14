@@ -398,7 +398,7 @@ theorem osFold_fn (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ
   -- a query's fold is its path's row's
   have hpath : ∀ k < (osLvA c l).queries, ∃ j < (osLvA c l).queries, H.qs l k = H.ops l j ∧
       (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + k) 0 =
-        foldRow (lanesOf (oqSA c l).base (H.rows l j)) (K.ofBits (H.ops l j)) (H.rounds l) := fun k hk ↦ by
+        foldRow (lanesOf (oqSA c l).base (H.rows l j)) (H.alphas l) := fun k hk ↦ by
     obtain ⟨j, hj, rfl⟩ := osOpened_of H hl hk
     exact ⟨j, hj, (H.slot_ok l hl j hj).2, H.folds l hl j hj⟩
   have h64 : ∀ k < (osLvA c l).queries, H.qs l k < 2 ^ 64 := fun k hk ↦ by
@@ -419,7 +419,7 @@ theorem osFold_fn (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ
     rcases Nat.le_total j j' with h | h
     · exact osRows_eq H hl h hj' hop.symm
     · exact (osRows_eq H hl h hj hop).symm
-  rw [hf, hf', hop, hrow]
+  rw [hf, hf', hrow]
 
 /-- **Level `l`'s static facts**, as `level_queries` takes them: its paths tied in order, the marks and folds its
 queries' cells end with, the final level's folds the final polynomial's values. -/

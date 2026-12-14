@@ -204,18 +204,18 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     rw [gM (val% «main» "s52#0") 2 5 (by norm_num) (by norm_num) (mD rfl), v2, v5, pow_add]
   have v436 : σ (.n (val% «main» "s54#0")) = m.a409 * gen ^ m.nc := by
     rw [gM (val% «main» "s54#0") (val% «main» "written") 6 (by norm_num) (by norm_num) (mD rfl), v409, v6]
-  have v445 : σ (.n (val% «main» "s57#3")) = (gen ^ m.pick + gen ^ m.nc) * (gen ^ m.nd + 1) := by
-    rw [gM (val% «main» "s57#3") (val% «main» "s57#0") (val% «main» "s57#2") (by norm_num) (by norm_num) (mD rfl),
-      gA (val% «main» "s57#0") (val% «main» "da_pick") 6 (mD rfl), gA (val% «main» "s57#2") 7 (val% «main» "s57#1") (mD rfl), vpick, v6, v7,
-      one (val% «main» "s57#1") (mD rfl)]
+  have v445 : σ (.n (val% «main» "s58#3")) = (gen ^ m.pick + gen ^ m.nc) * (gen ^ m.nd + 1) := by
+    rw [gM (val% «main» "s58#3") (val% «main» "s58#0") (val% «main» "s58#2") (by norm_num) (by norm_num) (mD rfl),
+      gA (val% «main» "s58#0") (val% «main» "da_pick") 6 (mD rfl), gA (val% «main» "s58#2") 7 (val% «main» "s58#1") (mD rfl), vpick, v6, v7,
+      one (val% «main» "s58#1") (mD rfl)]
   have v448 : σ (.n (val% «main» "da")) = m.aDa * gen ^ (2 * m.pick) := by
     rw [gM (val% «main» "da") (val% «main» "da_digests") (val% «main» "da~0") (by norm_num) (by norm_num) (mD rfl),
       gM (val% «main» "da~0") (val% «main» "da_pick") (val% «main» "da_pick") (by norm_num) (by norm_num) (mD rfl), vDa, vpick, ← pow_add,
       two_mul]
-  have v451 : σ (.n (val% «main» "s60#1")) = gen ^ m.nc + 1 := by
-    rw [gA (val% «main» "s60#1") 6 (val% «main» "s60#0") (mD rfl), v6, one (val% «main» "s60#0") (mD rfl)]
-  have v480 : σ (.n (val% «main» "s63#0")) = 1 := one (val% «main» "s63#0") (mD rfl)
-  have v484 : σ (.n (val% «main» "s64#0")) = gen := two (val% «main» "s64#0") (mD rfl)
+  have v451 : σ (.n (val% «main» "s61#1")) = gen ^ m.nc + 1 := by
+    rw [gA (val% «main» "s61#1") 6 (val% «main» "s61#0") (mD rfl), v6, one (val% «main» "s61#0") (mD rfl)]
+  have v480 : σ (.n (val% «main» "s64#0")) = 1 := one (val% «main» "s64#0") (mD rfl)
+  have v484 : σ (.n (val% «main» "s65#0")) = gen := two (val% «main» "s65#0") (mD rfl)
   -- the reads
   have rdL : ∀ d p o v, Atom.load (.n d) (.n p) o ∈ mDefAtoms →
       Atom.load (.n d) (.n p) o ∉ mStoresL → LoadHolds rd (σ (.n p)) o v → σ (.n d) = v := by
@@ -231,10 +231,10 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   have r477 : σ (.n (val% «main» "own_0~3")) = (digestHalves m.dap).2 :=
     rdL (val% «main» "own_0~3") (val% «main» "da") 1 _ (mD rfl) (by simp [mStoresL]) (by
       rw [v448]; exact hm.dap 1 (by simp [digestCells]))
-  have r481 : σ (.n (val% «main» "s63#1")) = (digestHalves m.sdg).1 :=
-    rdL (val% «main» "s63#1") (val% «main» "s63#0") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v480]; exact hm.h0)
-  have r485 : σ (.n (val% «main» "s64#1")) = (digestHalves m.sdg).2 :=
-    rdL (val% «main» "s64#1") (val% «main» "s64#0") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v484]; exact hm.h1)
+  have r481 : σ (.n (val% «main» "s64#1")) = (digestHalves m.sdg).1 :=
+    rdL (val% «main» "s64#1") (val% «main» "s64#0") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v480]; exact hm.h0)
+  have r485 : σ (.n (val% «main» "s65#1")) = (digestHalves m.sdg).2 :=
+    rdL (val% «main» "s65#1") (val% «main» "s65#0") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v484]; exact hm.h1)
   -- `top_limb(z)`, `z`'s low limbs and the direct DA check's words
   have inDa : ∀ {a : Atom}, a ∈ atomsIn mDa → a ∈ atomsIn mFlat := fun ha => Digest.mem_atomsIn (by
     have h := Digest.atom_mem_of_atomsIn ha; clear * - h; simp only [mFlat, List.mem_append]; tauto)
@@ -346,7 +346,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       rw [e_add_eq_zero_iff]
       rcases hok with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · rw [r437, v42]
-      · rw [v445, gC (val% «main» "s57#4") (word 0 0) (mD rfl), word_zero]
+      · rw [v445, gC (val% «main» "s58#4") (word 0 0) (mD rfl), word_zero]
         rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hb.nd with h | h
         · rw [h, pow_zero, show (1 : E) + 1 = 0 from e_add_eq_zero_iff.mpr rfl, mul_zero]
         · rw [hb.pickD h, show gen ^ m.nc + gen ^ m.nc = 0 from e_add_eq_zero_iff.mpr rfl,
@@ -370,12 +370,12 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       exact hok.2
     | _ => simp [mSideOk] at hok
   -- the stores' words
-  have hleafc : ∀ k < 23, σ (.n ((val% «main» "s60.t.s1.u0.s0#0") + k)) = 0 := by
+  have hleafc : ∀ k < 23, σ (.n ((val% «main» "s61.t.s1.u0.s0#0") + k)) = 0 := by
     intro k hk
     obtain ⟨b, hb', he⟩ := List.any_eq_true.mp (List.all_eq_true.mp mLeafC_ok k (List.mem_range.mpr hk))
     have := hG _ (Digest.atom_mem_of_atomsIn hb')
     rw [← atomEqb_sound he] at this
-    rw [show σ (.n ((val% «main» "s60.t.s1.u0.s0#0") + k)) = word 0 0 from this, word_zero]
+    rw [show σ (.n ((val% «main» "s61.t.s1.u0.s0#0") + k)) = word 0 0 from this, word_zero]
   have hzc : ∀ d, Atom.const (.n d) (word 0 0) ∈ atomsIn mDaZ → σ (.n d) = 0 := by
     intro d h
     have h' := Digest.atom_mem_of_atomsIn h
@@ -459,7 +459,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     have := mem_storesIn sLf ha haS
     simp only [List.mem_append, List.mem_map, List.mem_range, List.mem_singleton] at this
     rcases this with ⟨k, hk, rfl⟩ | rfl
-    · show LoadHolds rd (σ (.n (val% «main» "defer_stmt"))) k (σ (.n ((val% «main» "s60.t.s1.u0.s0#0") + k)))
+    · show LoadHolds rd (σ (.n (val% «main» "defer_stmt"))) k (σ (.n ((val% «main» "s61.t.s1.u0.s0#0") + k)))
       rw [hO (by decide), hleafc k hk]
       have := hm.leaf h0 k (by simp; omega)
       rw [List.getElem_append_left (by simp; omega), List.getElem_replicate] at this
@@ -491,6 +491,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     w43, w44, wDa,
     v384, v387, v389, v415, v421, v427, v430, v432,
     gd (val% «main» "s53#1") (val% «main» "s53#0") 6 _ (mD rfl) (mD rfl) v6, one (val% «main» "s53#2") (mD rfl),
+    gd (val% «main» "s55#1") (val% «main» "s55#0") 6 _ (mD rfl) (mD rfl) v6, one (val% «main» "s55#2") (mD rfl),
     v436, v448, v451, r476, r477, v480, v484⟩
 
 end

@@ -234,7 +234,7 @@ theorem oqTie_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq} (hpd : s.pd =
         refine List.ext_getElem (by rw [oqSibsOf_length, hl0]) fun l h1 h2 ↦ ?_
         have hl : l < s.pd := by rw [oqSibsOf_length] at h1; exact h1
         rw [← List.getD_eq_getElem _ default h1, ← List.getD_eq_getElem _ default h2]
-        exact (nodeAt_oqSibsOf hl σ).unique (nodeAt_of_halves
+        exact (nodeAt_oqSibsOf hl σ (hc.sib l hl).1 (hc.sib l hl).2).unique (nodeAt_of_halves
           (((hrun.2 _ _ (s0 l hl)).2.1 l hl).1 rfl) (((hrun.2 _ _ (s1 l hl)).2.1 l hl).2 rfl))
       · -- the fold
         have h1 := (hrun.2 _ _ (hw (oqNpw s + 1) (by omega))).2.2.2

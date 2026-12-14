@@ -71,10 +71,10 @@ theorem one_add_gen_pow {N : ℕ} (hN : N + 1 < ordG) : (1 + gen ^ N ≠ 0 ↔ N
 /-! ## A position's region -/
 
 theorem PosOk.mono {R R' : ℕ → Prop} {s : Oq} {cd n : ℕ} {queries tabs cap flags link : E}
-    {lo : ℕ} {alphas : List E} {slot tie : ℕ} {w pw : QW} {ra prev bp : E}
-    (H : PosOk rd R s cd n queries tabs cap flags link lo alphas slot tie w pw ra prev bp)
+    {lo : ℕ} {alphas : List E} {slot tie : ℕ} {mk : E} {w pw : QW} {ra prev bp : E}
+    (H : PosOk rd R s cd n queries tabs cap flags link lo alphas slot tie mk w pw ra prev bp)
     (hR : ∀ i, R i → R' i) :
-    PosOk rd R' s cd n queries tabs cap flags link lo alphas slot tie w pw ra prev bp :=
+    PosOk rd R' s cd n queries tabs cap flags link lo alphas slot tie mk w pw ra prev bp :=
   { H with
     rq := fun off ho ↦ (H.rq off ho).mono hR
     rw := fun i hi ↦ (H.rw i hi).mono hR
@@ -257,12 +257,12 @@ theorem oqIter0_relAtInCP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId
     (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R Rt : ℕ → Prop} {fp c Bt m j : ℕ}
     {N links queries zeros eqw tabs cap flags : E} {alphas : List E} {slot tie : ℕ}
     {w pw : QW} {prev bp : E}
-    (H : PosOk rd R s cd n queries tabs cap flags (links * gen ^ j) 0 alphas slot tie w pw
+    (H : PosOk rd R s cd n queries tabs cap flags (links * gen ^ j) 0 alphas slot tie (gen ^ j) w pw
       (ofK (Parameters.addressOfIndex (fp + cert loop (.n (oqDig s oqB0 true))))) prev bp)
     (hrl : alphas.length = s.folds) (hrow : w.2.1.length = rowLen s.base s.folds)
     (hR : EqwAt rd eqw alphas) (hRc : ∀ l < 2 ^ s.folds, InR R eqw l)
     (hRt : ∀ i, Rt i → R i ∨
-      runCells cert loop fp (.n (oqDig s oqB0 true)) (4 * s.pd + oqNpw s + 3) i)
+      runCells cert loop fp (.n (oqDig s oqB0 true)) (4 * s.pd + oqNpw s + 4) i)
     (hK : IsInK (gen ^ j * gen + N)) {kn : List Pop}
     (htail : if gen ^ j * gen + N ≠ 0 then
       RelAtInCP coreProgram fs cert rd Rt (fun _ => False) (fp + fs loop) c Bt m loop
@@ -272,11 +272,11 @@ theorem oqIter0_relAtInCP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId
       [gen ^ j, N, links, queries, gen ^ (n - 1), zeros, eqw, tabs, cap, flags] []
       (("merkle_slots", [gen ^ slot, gen ^ tie]) :: oqRowE s w.2.1 :: oqSibsE s.pd w.2.2 ++ kn) := by
   set ra := ofK (Parameters.addressOfIndex (fp + cert loop (.n (oqDig s oqB0 true)))) with hra
-  set Own := runCells cert loop fp (.n (oqDig s oqB0 true)) (4 * s.pd + oqNpw s + 3) with hOwn
+  set Own := runCells cert loop fp (.n (oqDig s oqB0 true)) (4 * s.pd + oqNpw s + 4) with hOwn
   obtain ⟨σ, hσ⟩ : ∃ σ : Val, ∀ v : V, σ v = oqIter0F s
       [gen ^ j, N, links, queries, gen ^ (n - 1), zeros, eqw, tabs, cap, flags]
       (slotV rd queries n slot tie) (oqQD s alphas w)
-      (posWV rd s cd tabs cap flags tie w pw ra prev bp) v.idx := ⟨_, fun _ ↦ rfl⟩
+      (posWV rd s cd alphas tabs cap flags tie w pw ra prev bp) v.idx := ⟨_, fun _ ↦ rfl⟩
   obtain ⟨hpar, hrun, hcalls, hal, hald, haddrs, hruns, hraσ, g2, g4⟩ :=
     oqIter0_run hs hb0 hpd hpd24 hl hκ hn hcd H hrl hrow hR hRc Own
       (fun off ho ↦ inR_runCells ho) hσ
@@ -315,13 +315,13 @@ theorem oqLoop0_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     (hN0 : 0 < N) {links queries zeros eqw tabs cap flags : E} {alphas : List E}
     {slot tie : ℕ → ℕ} {W pw : ℕ → QW} {prev bp : ℕ → E}
     (H : ∀ j < N, PosOk rd (Rj j) s cd n queries tabs cap flags (links * gen ^ j) 0 alphas
-      (slot j) (tie j) (W j) (pw j)
+      (slot j) (tie j) (gen ^ j) (W j) (pw j)
       (ofK (Parameters.addressOfIndex
         (fp + j * fs loop + cert loop (.n (oqDig s oqB0 true))))) (prev j) (bp j))
     (hrl : alphas.length = s.folds) (hrow : ∀ j < N, (W j).2.1.length = rowLen s.base s.folds)
     (hR : EqwAt rd eqw alphas) (hRc : ∀ j < N, ∀ l < 2 ^ s.folds, InR (Rj j) eqw l)
     (hRj : ∀ j i, Rj (j + 1) i → Rj j i ∨
-      runCells cert loop (fp + j * fs loop) (.n (oqDig s oqB0 true)) (4 * s.pd + oqNpw s + 3) i) :
+      runCells cert loop (fp + j * fs loop) (.n (oqDig s oqB0 true)) (4 * s.pd + oqNpw s + 4) i) :
     RelAtInP coreProgram fs cert rd (Rj 0) (fun _ => False) fp
       (N * fs loop + fs (tailKey loop) + N * 0) loop
       [gen ^ 0, gen ^ N, links, queries, gen ^ (n - 1), zeros, eqw, tabs, cap, flags] []
@@ -350,17 +350,17 @@ theorem oqIter1_relAtInCP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId
     {N links queries eqw tabs cap flags : E} {alphas : List E}
     {slotA tieA slotB tieB : ℕ} {wA pwA wB : QW} {prevA bpA bpB : E}
     (HA : PosOk rd R s cd n queries tabs cap flags (links * gen ^ j * gen ^ j) 0 alphas slotA
-      tieA wA pwA (ofK (Parameters.addressOfIndex (fp + cert loop (.n 26)))) prevA bpA)
-    (HB : PosOk rd (fun i ↦ R i ∨ (runCells cert loop fp (.n 26) (4 * s.pd + oqNpw s + 3) i ∨
-        runCells cert loop fp (.n 28) (4 * s.pd + oqNpw s + 3) i)) s cd n queries tabs cap flags
-      (links * gen ^ j * gen ^ j) 1 alphas slotB tieB wB wA
-      (ofK (Parameters.addressOfIndex (fp + cert loop (.n 28))))
-      (ofK (Parameters.addressOfIndex (fp + cert loop (.n 26)))) bpB)
+      tieA (gen ^ j * gen ^ j) wA pwA (ofK (Parameters.addressOfIndex (fp + cert loop (.n 27)))) prevA bpA)
+    (HB : PosOk rd (fun i ↦ R i ∨ (runCells cert loop fp (.n 27) (4 * s.pd + oqNpw s + 4) i ∨
+        runCells cert loop fp (.n 29) (4 * s.pd + oqNpw s + 4) i)) s cd n queries tabs cap flags
+      (links * gen ^ j * gen ^ j) 1 alphas slotB tieB (gen ^ j * gen ^ j * gen) wB wA
+      (ofK (Parameters.addressOfIndex (fp + cert loop (.n 29))))
+      (ofK (Parameters.addressOfIndex (fp + cert loop (.n 27)))) bpB)
     (hrl : alphas.length = s.folds) (hrowA : wA.2.1.length = 64) (hrowB : wB.2.1.length = 64)
     (hzA : wA.2.1.take z = List.replicate z 0) (hzB : wB.2.1.take z = List.replicate z 0)
     (hR : EqwAt rd eqw alphas) (hRc : ∀ l < 64, InR R eqw l)
-    (hRt : ∀ i, Rt i → R i ∨ (runCells cert loop fp (.n 26) (4 * s.pd + oqNpw s + 3) i ∨
-      runCells cert loop fp (.n 28) (4 * s.pd + oqNpw s + 3) i))
+    (hRt : ∀ i, Rt i → R i ∨ (runCells cert loop fp (.n 27) (4 * s.pd + oqNpw s + 4) i ∨
+      runCells cert loop fp (.n 29) (4 * s.pd + oqNpw s + 4) i))
     (hK : IsInK (gen ^ j * gen + N)) {kn : List Pop}
     (htail : if gen ^ j * gen + N ≠ 0 then
       RelAtInCP coreProgram fs cert rd Rt (fun _ => False) (fp + fs loop)
@@ -373,19 +373,20 @@ theorem oqIter1_relAtInCP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId
       ([("merkle_slots", [gen ^ slotA, gen ^ tieA]), ("merkle_slots", [gen ^ slotB, gen ^ tieB])] ++
         [l0RowPop z wA.2.1, l0RowPop z wB.2.1] ++ oqSibsE s.pd wA.2.2 ++ oqSibsE s.pd wB.2.2 ++
         kn) := by
-  set raA := ofK (Parameters.addressOfIndex (fp + cert loop (.n 26))) with hraA
-  set raB := ofK (Parameters.addressOfIndex (fp + cert loop (.n 28))) with hraB
-  set Own : ℕ → Prop := fun i ↦ runCells cert loop fp (.n 26) (4 * s.pd + oqNpw s + 3) i ∨
-    runCells cert loop fp (.n 28) (4 * s.pd + oqNpw s + 3) i with hOwn
+  set raA := ofK (Parameters.addressOfIndex (fp + cert loop (.n 27))) with hraA
+  set raB := ofK (Parameters.addressOfIndex (fp + cert loop (.n 29))) with hraB
+  set Own : ℕ → Prop := fun i ↦ runCells cert loop fp (.n 27) (4 * s.pd + oqNpw s + 4) i ∨
+    runCells cert loop fp (.n 29) (4 * s.pd + oqNpw s + 4) i with hOwn
   have hlen : level0RowsFns.length = 32 := rfl
   have hz' : z < level0RowsFns.length := by rw [hlen]; exact hz
   obtain ⟨σ, hσ⟩ : ∃ σ : Val, ∀ v : V, σ v = oqIter1F s
       [gen ^ j, N, links, queries, gen ^ (n - 1), gen ^ z, eqw, tabs, cap, flags]
-      (slotV rd queries n slotA tieA) (slotV rd queries n slotB tieB)
+      (slotV rd queries n slotA tieA)
+      (slotV rd queries n slotB tieB ++ [word 2 0, gen ^ j * gen ^ j * gen])
       [(digestHalves (merkleLeafDigest wA.2.1)).1, (digestHalves (merkleLeafDigest wA.2.1)).2,
         (digestHalves (merkleLeafDigest wB.2.1)).1, (digestHalves (merkleLeafDigest wB.2.1)).2]
-      (posWV rd s cd tabs cap flags tieA wA pwA raA prevA bpA)
-      (posWV rd s cd tabs cap flags tieB wB wA raB raA bpB) v.idx := ⟨_, fun _ ↦ rfl⟩
+      (posWV rd s cd alphas tabs cap flags tieA wA pwA raA prevA bpA)
+      (posWV rd s cd alphas tabs cap flags tieB wB wA raB raA bpB) v.idx := ⟨_, fun _ ↦ rfl⟩
   obtain ⟨hpar, hrun, hcalls, hal, hald, haddrs, hruns, hraAσ, hraBσ, hcargs, hcrets, g2, g4⟩ :=
     oqIter1_run (rows := level0RowsFns) hpd hpd24 hl hκ hn hcd hz' (by rw [hlen]; norm_num) HA HB
       (fun off ho ↦ (inR_runCells ho).mono fun _ ↦ Or.inl)
@@ -460,21 +461,21 @@ theorem oqLoop1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     {alphas : List E} {slotA tieA slotB tieB : ℕ → ℕ} {wA pwA wB : ℕ → QW}
     {prevA bpA bpB : ℕ → E}
     (HA : ∀ j < N, PosOk rd (Rj j) s cd n queries tabs cap flags (links * gen ^ j * gen ^ j) 0
-      alphas (slotA j) (tieA j) (wA j) (pwA j)
-      (ofK (Parameters.addressOfIndex (fp + j * fs loop + cert loop (.n 26)))) (prevA j) (bpA j))
+      alphas (slotA j) (tieA j) (gen ^ j * gen ^ j) (wA j) (pwA j)
+      (ofK (Parameters.addressOfIndex (fp + j * fs loop + cert loop (.n 27)))) (prevA j) (bpA j))
     (HB : ∀ j < N, PosOk rd (fun i ↦ Rj j i ∨
-        (runCells cert loop (fp + j * fs loop) (.n 26) (4 * s.pd + oqNpw s + 3) i ∨
-          runCells cert loop (fp + j * fs loop) (.n 28) (4 * s.pd + oqNpw s + 3) i))
-      s cd n queries tabs cap flags (links * gen ^ j * gen ^ j) 1 alphas (slotB j) (tieB j) (wB j)
-      (wA j) (ofK (Parameters.addressOfIndex (fp + j * fs loop + cert loop (.n 28))))
-      (ofK (Parameters.addressOfIndex (fp + j * fs loop + cert loop (.n 26)))) (bpB j))
+        (runCells cert loop (fp + j * fs loop) (.n 27) (4 * s.pd + oqNpw s + 4) i ∨
+          runCells cert loop (fp + j * fs loop) (.n 29) (4 * s.pd + oqNpw s + 4) i))
+      s cd n queries tabs cap flags (links * gen ^ j * gen ^ j) 1 alphas (slotB j) (tieB j)
+      (gen ^ j * gen ^ j * gen) (wB j) (wA j) (ofK (Parameters.addressOfIndex (fp + j * fs loop + cert loop (.n 29))))
+      (ofK (Parameters.addressOfIndex (fp + j * fs loop + cert loop (.n 27)))) (bpB j))
     (hrl : alphas.length = s.folds)
     (hrow : ∀ j < N, (wA j).2.1.length = 64 ∧ (wB j).2.1.length = 64 ∧
       (wA j).2.1.take z = List.replicate z 0 ∧ (wB j).2.1.take z = List.replicate z 0)
     (hR : EqwAt rd eqw alphas) (hRc : ∀ j < N, ∀ l < 64, InR (Rj j) eqw l)
     (hRj : ∀ j i, Rj (j + 1) i → Rj j i ∨
-      (runCells cert loop (fp + j * fs loop) (.n 26) (4 * s.pd + oqNpw s + 3) i ∨
-        runCells cert loop (fp + j * fs loop) (.n 28) (4 * s.pd + oqNpw s + 3) i)) :
+      (runCells cert loop (fp + j * fs loop) (.n 27) (4 * s.pd + oqNpw s + 4) i ∨
+        runCells cert loop (fp + j * fs loop) (.n 29) (4 * s.pd + oqNpw s + 4) i)) :
     RelAtInP coreProgram fs cert rd (Rj 0) (fun _ => False) fp
       (N * fs loop + fs (tailKey loop) + N * fs (level0RowsFns.getD z 1)) loop
       [gen ^ 0, gen ^ N, links, queries, gen ^ (n - 1), gen ^ z, eqw, tabs, cap, flags] []

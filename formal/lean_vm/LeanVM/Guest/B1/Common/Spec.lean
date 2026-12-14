@@ -278,9 +278,6 @@ def dqwName (d cd : ℕ) : FnId := specId decodeQueryWindowsS [d, cd]
 depth below the cap. -/
 def oqName (base folds leaf pd : ℕ) : FnId := specId openingQueriesS [base, folds, leaf, pd]
 
-/-- `level_repeats`. -/
-def levelRepeatsName : FnId := fn_idx% «level_repeats»
-
 /-- `final_folds`' specialization: the final level's message log. -/
 def finalFoldsName (mu : ℕ) : FnId := specId finalFoldsS [mu]
 

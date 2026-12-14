@@ -175,7 +175,7 @@ theorem kidOk_lq (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
         midLam_cl _ _ _ (H.lcl l)]
   -- `level_queries`' premises
   have hz : (oqSA (osCfgR m ri) l).base = 1 → H.z < l0Zeros ∧ gen ^ H.z = gen ^ H.z ∧
-      ∀ j < H.nd l, (H.rows l j).take H.z = List.replicate H.z 0 := by
+      ∀ j < (osLvA (osCfgR m ri) l).queries, (H.rows l j).take H.z = List.replicate H.z 0 := by
     intro hb
     have hbase : (oqSA (osCfgR m ri) l).base = lvBase l := (lqTable_facts _ hlqE).2.1
     obtain rfl : l = 0 := by
@@ -259,8 +259,8 @@ theorem kidOk_lq (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
   have hE := A.hlq _ hlqE (lq_name_mem A.hm A.hri hl)
   simp only at hE
   have hOP := hE Lk lam' ea ehs eq etabs
-    (H.alphas l) (H.hsv l) eb (H.qs l) _ _ (H.nd l) (H.slot l) (osTieA H l) (H.ops l) (H.rows l) (H.sibs l)
-    (fun r ↦ (H.reps l r).1) (fun r ↦ (H.reps l r).2) (H.capW l) (H.flW l) (osRootA H.own l).1
+    (H.alphas l) (H.hsv l) eb (H.qs l) _ _ (H.slot l) (osTieA H l) (H.ops l) (H.rows l) (H.sibs l)
+    (H.capW l) (H.flW l) (osRootA H.own l).1
     (osRootA H.own l).2 H.z (gen ^ H.z) (H.alphas_len l hl) hz hst (H.caps l hl) hreg hmem
   -- complete with no demand, its tree popping the level's entries
   have hDem := CompleteAtDem.monoV (completeAtDem_of_dtbr fun _ ↦ (CompleteAtOP.toDTBR hOP).withTotal)

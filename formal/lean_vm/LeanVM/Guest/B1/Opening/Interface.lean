@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Opening.Interface
 
-  The interface of a level's opened positions (`opening_queries`, with `opening_first`, its inline
+  The interface of a level's opened queries (`opening_queries`, with `opening_first`, its inline
   `opening_query`, `open_query`, `walk_path` and `walk_link`): what a call establishes of the
   paths it walks and of the ties between them (`MeaningOpeningQueries`).
 -/
@@ -15,18 +15,19 @@ public import LeanVM.Protocol.RunWithHash
 public import LeanVM.Facts.MerkleLeaf
 
 /-!
-# A level's opened positions: the interface
+# A level's opened queries: the interface
 
 `opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, zeros)` with the
-compile-time `(base, folds, leaf_cells, path_depth)` (`guests/lean_ethereum.py`) walks the
-distinct positions a level of the stacked WHIR opening samples, in increasing order, as the native
-verifier reads a pruned opening (`openWith`, `Statement/Verifier/Transcript.lean`). Its counts are
-hinted: `n_iters_g = g^N` iterations, two positions each at level `0` (`base = 1`) after one alone
-when `odd_g = g`, one each deeper. Opened position `k`:
+compile-time `(base, folds, leaf_cells, path_depth)` (`guests/lean_ethereum.py`) opens the queries
+a level of the stacked WHIR opening samples, in the order of their positions, a query at the
+position of the one before it again: the native verifier reads a pruned opening of the distinct
+positions (`openWith`, `Statement/Verifier/Transcript.lean`). Its counts: `n_iters_g = g^N`
+iterations, two paths each at level `0` (`base = 1`) after one alone when `odd_g = g`, one each
+deeper. Path `k`:
 
-* names a sampled query, the slot `s_k < n` (`n_last = g^(n - 1)`), marks its record `1`
-  (`queries[qMark + s_k]`), and takes the query's position `q_k` (`queries[s_k] = eOfNat q_k`)
-  and windows (`decode_query_windows`');
+* names a sampled query, the slot `s_k < n` (`n_last = g^(n - 1)`), marks its record `oqMark odd k`
+  (`queries[qMark + s_k]`), and takes the query's position `q_k` (`queries[s_k] = eOfNat q_k`) and
+  windows (`decode_query_windows`');
 * hints the row: at level `0` the leaf's `2^folds` words of `K` but the first `z`, which are zero,
   `zeros = g^z` (`level0_row`, `level0_rows`); deeper the leaf's `3·2^folds` words of `K`, two a
   cell, three cells for every two lanes of `E`, the middle cell's limbs exposed (`split_limbs`);
@@ -38,10 +39,11 @@ when `odd_g = g`, one each deeper. Opened position `k`:
   path at a larger cap leaf than the one before it, flag their cap leaf and land on its cells
   (`CapPinned`). A path parting from the one before it at level `t` below the cap has the same
   position above bit `t`, where it holds `1` and that one `0`, each one's sibling at level `t` the
-  other's node, and the same siblings above (`TiedAt`).
+  other's node, and the same siblings above (`TiedAt`). A path at the position of the one before
+  it has its leaf digest, its siblings and its fold (`SameAt`).
 
-So the positions increase strictly, and two neighbours are the paths of one tree
-(`B1/Opening/Level.lean`, with the cap's check).
+So the positions do not decrease, two neighbours at two positions are the paths of one tree, and
+two at one position are one path with one fold (`B1/Opening/Level.lean`, with the cap's check).
 -/
 
 namespace LeanVM.Guest.B1
@@ -100,16 +102,15 @@ def QueryRecsOk (rd : Reader) (queries : E) (n depth cd : ℕ) : Prop :=
     ∃ q < 2 ^ depth, LoadHolds rd queries j (eOfNat q) ∧
       FrameRun rd bp (qwN depth cd) fun i ↦ gen ^ qwVal depth cd q i
 
-/-- **An opened position** of shape `sh` at a level of `n` queries and cap depth `cd`, the slot
+/-- **An opened query** of shape `sh` at a level of `n` queries and cap depth `cd`, the slot
 `slot` with the witness `w = (q, row, sibs)`: the slot is a query's, whose record holds the
-position `q < 2^(pd + cd)`, the mark `1` and the row's fold at any `folds` challenges whose eq
-table `eqw` holds (`EqwAt`); the row and the
-siblings have the shape's lengths, and at level 0 the row leads with the `z` zeros `zeros = g^z`
-names. -/
+position `q < 2^(pd + cd)`, the mark `mark` and the row's fold at any `folds` challenges whose eq
+table `eqw` holds (`EqwAt`); the row and the siblings have the shape's lengths, and at level 0 the
+row leads with the `z` zeros `zeros = g^z` names. -/
 def PathOpens (sh : OqShape) (cd n : ℕ) (rd : Reader) (queries zeros : E)
-    (eqw : E) (slot : ℕ) (w : QW) : Prop :=
+    (eqw mark : E) (slot : ℕ) (w : QW) : Prop :=
   slot < n ∧ w.1 < 2 ^ (sh.pd + cd) ∧ LoadHolds rd queries slot (eOfNat w.1) ∧
-    LoadHolds rd queries (qMark + slot) 1 ∧
+    LoadHolds rd queries (qMark + slot) mark ∧
     (∀ alphas : List E, alphas.length = sh.folds → EqwAt rd eqw alphas →
       LoadHolds rd queries (qFold + slot) (qwFold sh.base alphas w)) ∧
     w.2.1.length = rowLen sh.base sh.folds ∧ w.2.2.length = sh.pd ∧
@@ -136,18 +137,27 @@ lands (tie class `1`), or parting from it at a level below the cap (`2 + t`). -/
 def PathTied (rd : Reader) (pd : ℕ) (capL flagsL : E) (w w' : QW) : Prop :=
   (w.1 / 2 ^ pd < w'.1 / 2 ^ pd ∧ CapPinned rd pd capL flagsL w') ∨ ∃ t < pd, TiedAt pd t w w'
 
+/-- **A path at the position of the one before it** (`walk_link`'s tie class `pd + 2`): the same
+position, leaf digest and siblings, so the same path. -/
+def SameAt (w w' : QW) : Prop :=
+  w'.1 = w.1 ∧ merkleLeafDigest w'.2.1 = merkleLeafDigest w.2.1 ∧ w'.2.2 = w.2.2
+
 /-! ## `opening_queries` -/
 
-/-- The opened positions at `n_iters_g = g^N`: `odd + 2N` at level 0, `N` deeper. -/
+/-- The paths at `n_iters_g = g^N`: `odd + 2N` at level 0, `N` deeper. -/
 def oqCount (odd base N : ℕ) : ℕ := if base = 1 then odd + 2 * N else N
 
-/-- **`opening_queries`, its opened positions those of `ws`**, of shape `sh` at a level of `n`
-queries and cap depth `cd`, on `[capL, flagsL, eqw, queries,
-tabs, n_iters_g, odd_g, n_last, zeros]`, the loop's `N` iterations and `odd ≤ base`:
-`n_iters_g = g^N`, at level 0 `odd_g = g^odd` (deeper the function does not read it), `ws` has
-`oqCount odd base N` paths; for some slots, path `k` opens its slot's query (`PathOpens`, its fold
-at any challenges whose eq table `eqw` holds, `EqwAt`), the first lands on its cap
-leaf (`CapPinned`) and each later one is tied to the one before it (`PathTied`). -/
+/-- Path `k`'s mark, after `odd` paths alone: `0` for the odd first, `g^(k - odd)` for the
+iterations' (`x` deeper, `x²` and `x²·g` at level 0). -/
+def oqMark (odd k : ℕ) : E := if k < odd then 0 else gen ^ (k - odd)
+
+/-- **`opening_queries`, its paths those of `ws`**, of shape `sh` at a level of `n` queries and cap
+depth `cd`, on `[capL, flagsL, eqw, queries, tabs, n_iters_g, odd_g, n_last, zeros]`, the loop's
+`N` iterations and `odd ≤ base`: `n_iters_g = g^N`, at level 0 `odd_g = g^odd` (deeper the function
+does not read it), `ws` has `oqCount odd base N` paths; for some slots, path `k` opens its slot's
+query marked `oqMark odd k` (`PathOpens`, its fold at any challenges whose eq table `eqw` holds,
+`EqwAt`), the first lands on its cap leaf (`CapPinned`) and each later one is tied to the one before
+it (`PathTied`) or at its position with its fold (`SameAt`). -/
 def MeaningOpeningQueries (sh : OqShape) (cd n N odd : ℕ) (rd : Reader) (ws : List QW) :
     List E → List E → Prop
   | [capL, flagsL, eqw, queries, _, nG, oddG, _, zeros], rets =>
@@ -155,10 +165,14 @@ def MeaningOpeningQueries (sh : OqShape) (cd n N odd : ℕ) (rd : Reader) (ws : 
         ws.length = oqCount odd sh.base N ∧
         ∃ slots : List ℕ, slots.length = ws.length ∧
           (0 < ws.length → CapPinned rd sh.pd capL flagsL (ws.getD 0 default)) ∧
-          (∀ k < ws.length,
-            PathOpens sh cd n rd queries zeros eqw (slots.getD k 0) (ws.getD k default)) ∧
+          (∀ k < ws.length, PathOpens sh cd n rd queries zeros eqw (oqMark odd k)
+            (slots.getD k 0) (ws.getD k default)) ∧
           ∀ k, k + 1 < ws.length →
-            PathTied rd sh.pd capL flagsL (ws.getD k default) (ws.getD (k + 1) default)
+            PathTied rd sh.pd capL flagsL (ws.getD k default) (ws.getD (k + 1) default) ∨
+              SameAt (ws.getD k default) (ws.getD (k + 1) default) ∧
+                ∀ alphas : List E, alphas.length = sh.folds → EqwAt rd eqw alphas →
+                  qwFold sh.base alphas (ws.getD (k + 1) default) =
+                    qwFold sh.base alphas (ws.getD k default)
   | _, _ => False
 
 end
