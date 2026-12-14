@@ -187,11 +187,11 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
     {n : ℕ} (hgn : σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ n) (hnm : n ≤ point.length)
     (hhn : ∀ t < 6, vtHt rows t ≤ n) {pts : List E} (hpl : pts.length = n)
     (hchi : ∀ i < n, LoadHolds rd (σ (.n (val% «verify_tables» "chi"))) (n - 1 - i) (pts.getD i 0))
-    (h193 : LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) nPooled (multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0),
+    (hq0 : LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) nPooled (multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0),
       ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [σ (.n (val% «verify_tables» "challenge@3"))]))
-    (h194 : LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) (nPooled + 1) (multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1),
+    (hq1 : LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) (nPooled + 1) (multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1),
       ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "challenge@3"))]))
-    (h195 : LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) (nPooled + 2) 0)
+    (hq2 : LoadHolds rd (σ (.n (val% «verify_tables» "claim_pool"))) (nPooled + 2) 0)
     (bus : BusResult) (hbp : bus.point = point) (cp fp : List E) (forms3 : List (List Form))
     (hf : forms3.length = 6) :
     (vtAllClaims bc lm rows pi point pts cp fp forms3 σ).length = nClaims ∧
@@ -206,7 +206,7 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
           (·.value)) ∧
       TCtx rd (layoutOf bc lm rows) bus (vtAllClaims bc lm rows pi point pts cp fp
         forms3 σ) [σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "challenge@3")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "g_zc_n"))] := by
-  have hNE : vtNEv = 195 := vtNEv_eq
+  have hNE : vtNEv = 204 := vtNEv_eq
   obtain ⟨hl1, hl2, -⟩ := vt_sels hμ Lm hrd h hz hmu hml hE hidxc hlm hτ hkb
   have hk1 : σ (.n (val% «verify_tables» "kb[1]")) = gen ^ lm := by simpa using hkb 1 (by norm_num)
   have hk2 : σ (.n (val% «verify_tables» "kappa_g@2")) = gen ^ 19 := by
@@ -245,9 +245,9 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
     rw [vtAllClaims, hB, hP, hT]
   rw [hS]
   have hNB : nBusClaims = 5 := rfl
-  have hNC : nColEvals = 195 := rfl
-  have hNP : nPooled = 200 := rfl
-  have hTl : (vtTabClaims rows pts.reverse σ).length = 195 := by simp [vtTabClaims, vtNEv_eq]
+  have hNC : nColEvals = 204 := rfl
+  have hNP : nPooled = 209 := rfl
+  have hTl : (vtTabClaims rows pts.reverse σ).length = 204 := by simp [vtTabClaims, vtNEv_eq]
   refine ⟨by simp [vtTabClaims, vtNEv_eq], ?_, ?_, ?_, ?_⟩
   · -- the bus's values in the pool
     rw [hNB, List.append_assoc, List.take_append_of_le_length (by simp)]
@@ -274,11 +274,11 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
     intro k hk
     simp only [List.length_map, List.length_cons, List.length_nil] at hk
     rw [loadHolds_mul_gen_pow]
-    rw [hNP] at h193 h194 h195
+    rw [hNP] at hq0 hq1 hq2
     interval_cases k
-    · simpa using h193
-    · simpa using h194
-    · simpa using h195
+    · simpa using hq0
+    · simpa using hq1
+    · simpa using hq2
   · -- the context
     unfold TCtx
     have hchiR : ReadsAt rd (σ (.n (val% «verify_tables» "chi"))) pts.reverse := by
@@ -315,7 +315,7 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
           · rw [hlm']; rfl
           · rw [h19']; rfl
         · interval_cases j <;> simp at hp <;> subst hp <;> rw [hbp] <;> simp
-      rcases Nat.lt_or_ge j 200 with hj' | hj'
+      rcases Nat.lt_or_ge j 209 with hj' | hj'
       · rw [List.getElem?_append_left (by simp; omega), List.getElem?_append_right (by simp; omega)]
           at hp
         simp only [List.length_cons, List.length_nil, List.getElem?_map, List.getElem?_range

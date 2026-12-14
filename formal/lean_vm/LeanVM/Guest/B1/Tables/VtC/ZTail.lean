@@ -185,7 +185,7 @@ theorem vtZt_complete (hl : args.length = 17)
     · exact hfa'
   · rw [cp 7504 7879 7878 (by decide +kernel),
       zM hl 7503 7878 (val% «verify_tables» "cursor@5") 7877 (by omega) (by omega) (by decide +kernel),
-      zK hl 7502 7877 (word 60856 0) (by decide +kernel), vtWNEv]
+      zK hl 7502 7877 (word 31158272 0) (by decide +kernel), vtWNEv]
 
 end
 

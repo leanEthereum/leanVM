@@ -184,7 +184,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- The sponge after the evaluations, from the state `S` the table sumcheck leaves. -/
 def vtEvalFs (S : KeccakState) (σ : Val) : Fs := (⟨S, []⟩ : Fs).absorbAll (vtEvs σ) dsObserve
 
-theorem vtWNEv : word 60856 0 = gen ^ vtNEv := by
+theorem vtWNEv : word 31158272 0 = gen ^ vtNEv := by
   rw [word_eOfNat, gen_pow_eq_ofK]
   exact congrArg ofK (by decide +kernel)
 
@@ -210,7 +210,6 @@ theorem vt_evalFs {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : PadRunOk σ (vt
       σ (.n (vtEvB (4 * vtNPerm + 2))), σ (.n (vtEvB (4 * vtNPerm + 3)))] := rfl
   rw [vtEvalFs, e, fs_absorbAll_append, show 4 * vtNPerm = 4 * (vtNPerm - 1 + 1) by decide, hs,
     hl4, vt_absorb_four _ (by simp [vt_four_eq σ (show vtNPerm - 1 < vtNPerm by decide)]), ← hl4]
-  rfl
 
 /-- The last permutation's rate: the last four evaluations', `KECCAK` cells. -/
 theorem vt_lastRate {rd : Reader} {σ : Val} (hF : VtF rd σ) (hz : PadRunOk σ (vtZ - 1))
@@ -273,7 +272,7 @@ theorem vt_pi {rd : Reader} {σ : Val} (h : VtH rd σ) {S : KeccakState}
   have z0 := h.atomAt (pos% «verify_tables» "s85#0") (.const (.n (val% «verify_tables» "s85#0")) (word 0 0)) (by decide +kernel)
   have z1 := h.atomAt (pos% «verify_tables» "s85#0" + 1) (.load (.n (val% «verify_tables» "s85#0")) (.n (val% «verify_tables» "claim_pool")) (nPooled + 2)) (by decide +kernel)
   have r0 := h.atomAt (pos% «verify_tables» "s87#0") (.copy (.n (val% «verify_tables» "s87#0")) (.n vtPtr)) (by decide +kernel)
-  have c1 := h.atomAt (pos% «verify_tables» "s87#2") (.const (.n (val% «verify_tables» "s87#2")) (word 60856 0)) (by decide +kernel)
+  have c1 := h.atomAt (pos% «verify_tables» "s87#2") (.const (.n (val% «verify_tables» "s87#2")) (word 31158272 0)) (by decide +kernel)
   have m1 := h.atomAt (pos% «verify_tables» "s87#3") (.mul (.n (val% «verify_tables» "s87#3")) (.n (val% «verify_tables» "cursor@5")) (.n (val% «verify_tables» "s87#2"))) (by decide +kernel)
   have r1 := h.atomAt (pos% «verify_tables» "s87#3" + 1) (.copy (.n (val% «verify_tables» "s87#0[1]")) (.n (val% «verify_tables» "s87#3"))) (by decide +kernel)
   have r2 := h.atomAt (pos% «verify_tables» "s87#3" + 2) (.copy (.n (val% «verify_tables» "s87#0[2]")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
