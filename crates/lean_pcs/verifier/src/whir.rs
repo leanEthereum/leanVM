@@ -1,0 +1,807 @@
+//! WHIR opening of ZOOK Construction 11.1. Level `i` is stage `i + 1`.
+//!
+//! A lane is a row of ZOOK's interleaved code, and a cell is one entry of a lane. A leaf holds the code of each lane at
+//! one domain point. The weight order of a lane is `[f | r | s | v]`: its main, seed, mask and aux cells. The sumcheck,
+//! the fold and the weights read the cells in this order. The coefficient order `[r | s | f | v]` is the order in
+//! which the code takes the cells as the coefficients of the lane polynomial in the novel basis.
+
+use std::iter::repeat_n;
+use std::rc::Rc;
+
+use verifier::{
+    Digest, E, INITIAL_FOLDING_FACTOR, K, MAX_LOG_INV_RATE, MIN_LOG_INV_RATE, QUERY_GRINDING_BITS, RESIDUAL_MAX_LOG,
+    RS_DOMAIN_INITIAL_REDUCTION_FACTOR, RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR, SUBSEQUENT_FOLDING_FACTOR, Subspace,
+    Transcript, VerifierError, dot, eq_eval, eq_kernel, ext_row, multilinear_eval, powers, require, sample_queries,
+    sumcheck,
+};
+
+use crate::EXT_DEG;
+
+/// The least number of variables `n`.
+pub const MIN_VARIABLES: usize = 16;
+
+/// The largest number of variables `n`.
+pub const MAX_VARIABLES: usize = 32;
+
+/// `ell_0`, level 0's fold count, which leaves at least `2^12` main cells in a lane.
+fn first_fold(n: usize) -> usize {
+    (n - 12).min(INITIAL_FOLDING_FACTOR)
+}
+
+/// The public shape of a commitment: `2^n` words at the rate exponent `log_inv_rate`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Shape {
+    n: usize,
+    log_inv_rate: usize,
+}
+
+impl Shape {
+    /// `16 <= n <= 32` and `1 <= log_inv_rate <= 4`.
+    fn is_valid(&self) -> bool {
+        (MIN_VARIABLES..=MAX_VARIABLES).contains(&self.n)
+            && (MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).contains(&self.log_inv_rate)
+    }
+}
+
+/// Query counts by rate exponent and number of variables, one for each level, pinned by `whir_table`.
+#[rustfmt::skip]
+const WHIR_QUERIES: [[&[usize]; MAX_VARIABLES - MIN_VARIABLES + 1]; MAX_LOG_INV_RATE - MIN_LOG_INV_RATE + 1] = [
+    [&[244,62,46], &[244,62,46], &[244,62,46], &[233,59,39], &[228,58,36,34], &[226,57,34,30], &[225,56,33,27], &[224,56,33,25], &[224,56,33,24,23], &[224,56,32,23,21], &[224,56,32,23,20], &[225,56,32,23,19], &[225,56,32,23,18,17], &[225,56,32,23,18,16], &[226,56,32,23,18,16], &[226,56,32,23,18,15], &[227,56,32,23,18,15,14]],
+    [&[114,48,37], &[114,48,37], &[114,48,37], &[113,46,33], &[112,46,31,29], &[112,45,30,26], &[112,45,29,24], &[112,45,29,23], &[112,45,28,22,20], &[112,45,28,21,19], &[112,45,28,21,18], &[112,45,28,21,17], &[112,45,28,21,17,16], &[113,45,28,21,17,15], &[113,45,28,21,17,15], &[113,45,28,21,17,14], &[113,45,29,21,17,14,13]],
+    [&[75,39,31], &[75,39,31], &[75,39,31], &[75,38,28], &[75,38,27,25], &[75,38,26,23], &[75,38,26,21], &[75,38,25,20], &[75,38,25,20,19], &[75,38,25,19,17], &[75,38,25,19,17], &[75,38,25,19,16], &[75,38,25,19,16,15], &[75,38,25,19,16,14], &[75,38,25,19,16,14], &[75,38,25,19,16,14], &[75,38,25,19,16,13,13]],
+    [&[56,33,27], &[56,33,27], &[56,33,27], &[56,33,25], &[56,33,24,23], &[56,32,23,21], &[56,32,23,20], &[56,32,23,19], &[56,32,23,18,17], &[56,32,23,18,16], &[56,32,23,18,16], &[56,32,23,18,15], &[56,32,23,18,15,14], &[57,32,23,18,15,14], &[57,33,23,18,15,13], &[57,33,23,18,15,13], &[57,33,23,18,15,13,12]],
+];
+
+/// One level of the opening, with `2^fold` lanes.
+///
+/// ```text
+/// weight order       [ f, 2^main_vars main | r, queries + 1 seed | s, mask_len mask | v, aux_len aux ]
+/// coefficient order  [ r | s | f | v ]
+/// ```
+///
+/// The fold of the lanes is one lane of the same length. Before the last level, its main cells are the main cells of
+/// the next level, and its seed, mask and aux cells, then `pad_len` random cells, the pad, are the carried cells: the
+/// aux cells of the next level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Level {
+    /// `ell_i`, the number of fold rounds.
+    pub fold: usize,
+    /// `nu_i`, the log of the number of domain points per main cell.
+    pub log_inv_rate: usize,
+    /// `omega_i`, the number of queries.
+    pub queries: usize,
+    /// `d_i`, the number of variables of the main cells of a lane.
+    pub main_vars: usize,
+    /// `p_i`, the number of mask cells of a lane.
+    pub mask_len: usize,
+    /// `a_i`, the number of aux cells of a lane, zero at level 0.
+    pub aux_len: usize,
+    /// The number of pad cells, zero at the last level.
+    pub pad_len: usize,
+}
+
+impl Level {
+    /// `omega_i + 1`, the number of seed cells. The extra seed allows unsalted Merkle leaves (ZOOK Section 11 and
+    /// Appendix B).
+    pub fn seed_len(&self) -> usize {
+        self.queries + 1
+    }
+
+    /// `omega_i + 1 + p_i`, the number of seed and mask cells, the coefficient index of the first main cell.
+    pub fn seed_mask_len(&self) -> usize {
+        self.seed_len() + self.mask_len
+    }
+
+    /// `omega_i + 1 + p_i + a_i`, the number of cells of a lane after its main cells.
+    pub fn seed_mask_aux_len(&self) -> usize {
+        self.seed_mask_len() + self.aux_len
+    }
+
+    /// `2^d_i + omega_i + 1 + p_i + a_i`, the number of cells of a lane.
+    pub fn lane_len(&self) -> usize {
+        (1 << self.main_vars) + self.seed_mask_aux_len()
+    }
+
+    /// `ceil(log2(lane_len))`, the number of coordinates of the out-of-domain point.
+    pub fn log_lane_len(&self) -> usize {
+        self.lane_len().next_power_of_two().ilog2() as usize
+    }
+
+    /// `d_i + nu_i`, the log of the domain of the code of a lane.
+    pub fn log_domain(&self) -> usize {
+        self.main_vars + self.log_inv_rate
+    }
+}
+
+/// The pairs `(ell_i, nu_i)` of the levels of `2^n` words. Level 1's rate exponent is `log_inv_rate + 3` at every `n`.
+fn ladder_shape(n: usize, log_inv_rate: usize) -> Vec<(usize, usize)> {
+    let first = first_fold(n);
+    let mut shape = vec![(first, log_inv_rate)];
+    let (mut remaining, mut previous_fold, mut previous_rate) = (n - first, INITIAL_FOLDING_FACTOR, log_inv_rate);
+    let mut reduction = RS_DOMAIN_INITIAL_REDUCTION_FACTOR;
+    while remaining > RESIDUAL_MAX_LOG {
+        let rate = previous_rate + previous_fold - reduction;
+        let fold = SUBSEQUENT_FOLDING_FACTOR.min(remaining);
+        shape.push((fold, rate));
+        (remaining, previous_fold, previous_rate) = (remaining - fold, fold, rate);
+        reduction = RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR;
+    }
+    shape
+}
+
+/// The levels from `i`, with `main_vars_before` variables before its folds and `aux_len` aux cells per lane, until
+/// either list ends. The mask has `2 * 3` cells of `K` at level 0 and 2 cells of `E` after (ZOOK Definition 6.1). The
+/// pad fills the next row of the next level's lanes with at least one cell (ZOOK equation (13)).
+fn levels_from(
+    i: usize,
+    main_vars_before: usize,
+    aux_len: usize,
+    shape: &[(usize, usize)],
+    queries: &[usize],
+) -> Vec<Level> {
+    let ([(fold, log_inv_rate), rest @ ..], [queries, more_queries @ ..]) = (shape, queries) else {
+        return Vec::new();
+    };
+    let mask_len = if i == 0 { 2 * EXT_DEG } else { 2 };
+    let seed_mask_aux_len = queries + 1 + mask_len + aux_len;
+    let (next_aux_len, pad_len) = match rest {
+        [(next, _), ..] => {
+            let next_aux_len = (seed_mask_aux_len + (1 << next)) >> next;
+            (next_aux_len, (next_aux_len << next) - seed_mask_aux_len)
+        }
+        [] => (0, 0),
+    };
+    let level = Level {
+        fold: *fold,
+        log_inv_rate: *log_inv_rate,
+        queries: *queries,
+        main_vars: main_vars_before - fold,
+        mask_len,
+        aux_len,
+        pad_len,
+    };
+    let mut levels = vec![level];
+    levels.extend(levels_from(
+        i + 1,
+        main_vars_before - fold,
+        next_aux_len,
+        rest,
+        more_queries,
+    ));
+    levels
+}
+
+/// The levels of `2^n` words at the rate exponent `log_inv_rate` with `queries[i]` queries at level `i`, until either
+/// ends.
+#[doc(hidden)]
+pub fn ladder_with_queries(n: usize, log_inv_rate: usize, queries: &[usize]) -> Vec<Level> {
+    levels_from(0, n, 0, &ladder_shape(n, log_inv_rate), queries)
+}
+
+/// The levels of `2^n` words at the rate exponent `log_inv_rate`, or `None` for an unsupported shape or a query table
+/// without one count a level.
+pub fn ladder(n: usize, log_inv_rate: usize) -> Option<Vec<Level>> {
+    if !(Shape { n, log_inv_rate }).is_valid() {
+        return None;
+    }
+    let geometry = ladder_shape(n, log_inv_rate);
+    let queries = WHIR_QUERIES[log_inv_rate - MIN_LOG_INV_RATE][n - MIN_VARIABLES];
+    (geometry.len() == queries.len()).then(|| levels_from(0, n, 0, &geometry, queries))
+}
+
+impl Level {
+    /// `row 2^ell_i + u`, the index in the message of the entry of lane `u` in row `row`. The message of a level is
+    /// the cells its lanes take from the level before, the words at level 0. Its rows below `2^d_i` hold the main cells
+    /// of the lanes, and the rows after them their aux cells.
+    pub fn message_index(&self, u: usize, row: usize) -> usize {
+        (row << self.fold) + u
+    }
+}
+
+/// A lane of `lane_len` cells in the coefficient order from the lane in the weight order.
+#[doc(hidden)]
+pub fn to_coefficient_order<T: Copy>(level: &Level, lane: &[T]) -> Vec<T> {
+    let (main, rest) = lane.split_at(1 << level.main_vars);
+    let (seed_mask, aux) = rest.split_at(level.seed_mask_len());
+    [seed_mask, main, aux].concat()
+}
+
+/// `What_b(K(x))` for `b < log_lane_len` at leaf `x`, the normalized subspace polynomials (Annex D, `lem:subspace`).
+fn subspace_at_leaf(level: &Level) -> impl Fn(u64) -> Vec<K> {
+    let subspace = Subspace::new(level.log_lane_len() - 1);
+    move |x| subspace.at(K(x))
+}
+
+/// The generators `1, y, y^2` of `E` over `K`.
+const GENERATORS: [E; EXT_DEG] = [E::new(1, 0, 0), E::new(0, 1, 0), E::new(0, 0, 1)];
+
+/// The mask weight `sl_U(alpha, m)` of ZOOK Definition 6.1 on `mask_len` cells, 6 or 2, `sum = sum_b alpha_b` and `m`
+/// the first `mask_len / 2` generators. The first half weighs `m_b` and the second half `m_b sum`.
+#[doc(hidden)]
+pub fn mask_weight(mask_len: usize, sum: E) -> Vec<E> {
+    let generators = &GENERATORS[..mask_len / 2];
+    let summed = generators.iter().map(|&generator| generator * sum);
+    generators.iter().copied().chain(summed).collect()
+}
+
+type WeightAt = Box<dyn Fn(&[E]) -> E>;
+
+/// A term of the running weight on the main cells.
+struct GluedClaim {
+    /// `epsilon^h` for input claim `h`, or `lam` or `lam^2`, times the `epsilon` of each sumcheck after it is added.
+    scalar: E,
+    /// The number of fold challenges sampled before the claim.
+    fold_start: usize,
+    /// Its weight at the terminal point from `fold_start` on.
+    weight_at: WeightAt,
+}
+
+/// The weight of the queries of a code switch on the aux cells, at the next `alphas` and `eq(alphas, .)`.
+type AuxQueryWeight = Box<dyn FnOnce(&[E], &[E]) -> Vec<E>>;
+
+/// The running claim and its weights, before or after the rounds of a level.
+struct WhirState {
+    claim: E,
+    /// Every fold challenge so far.
+    alphas: Vec<E>,
+    /// The weight on the main cells.
+    glued: Vec<GluedClaim>,
+    /// The weight on the cells after the main cells. Before the rounds it is on the aux cells, without the weight of
+    /// the queries. After the rounds it is on the cells `[r | s | v]` of the folded lane.
+    aux_weight: Vec<E>,
+    /// The weight of the queries of the last code switch on the aux cells, which the next rounds evaluate.
+    aux_query_weight: Option<AuxQueryWeight>,
+}
+
+/// `lam eq(ood_point, 2^d_i + k)` for each carried cell `k < omega_i + 1 + p_i + a_i` before the pad: the low
+/// `low_bits <= d_i` bits of `2^d_i + k` are `k`, and the others are `2^(d_i - low_bits)`.
+fn carried_ood_weight(level: &Level, ood_point: &[E], lam: E) -> Vec<E> {
+    let low_bits = level.seed_mask_aux_len().next_power_of_two().ilog2() as usize;
+    let high: E = (ood_point.iter().enumerate().skip(low_bits))
+        .map(|(b, &coordinate)| {
+            if b == level.main_vars {
+                coordinate
+            } else {
+                E::ONE + coordinate
+            }
+        })
+        .product();
+    let lam_high = lam * high;
+    (eq_kernel(&ood_point[..low_bits]).into_iter())
+        .take(level.seed_mask_aux_len())
+        .map(|eq| lam_high * eq)
+        .collect()
+}
+
+/// `X_index(x)` from `what = What_b(x)`, the product of `What_b` over the set bits `b` of `index < 2^|what|`.
+fn novel_at(index: usize, what: &[K]) -> K {
+    (0..what.len())
+        .filter(|b| index >> b & 1 == 1)
+        .fold(K::ONE, |product, b| product * what[b])
+}
+
+/// Adds `value X_j(x)` to `out[j]` for each `j`, from `what = What_b(x)`, by `X_(2^b + j) = What_b X_j` for `j < 2^b`.
+fn novel_spread(out: &mut [E], value: E, what: &[K]) {
+    if let [out] = out {
+        *out += value;
+    } else if out.len() > 1 {
+        let b = (out.len() - 1).ilog2() as usize;
+        let (low, high) = out.split_at_mut(1 << b);
+        novel_spread(low, value, what);
+        novel_spread(high, value * what[b], what);
+    }
+}
+
+/// `sum_j coefficients[j] X_j(x)` from `what = What_b(x)`, by `X_(2^b + j) = What_b X_j` for `j < 2^b`.
+fn novel_eval(coefficients: &[E], what: &[K]) -> E {
+    match coefficients {
+        [] => E::ZERO,
+        [coefficient] => *coefficient,
+        _ => {
+            let b = (coefficients.len() - 1).ilog2() as usize;
+            let (low, high) = coefficients.split_at(1 << b);
+            novel_eval(low, what) + novel_eval(high, what) * what[b]
+        }
+    }
+}
+
+/// The weight at `point` of the queries `x_q`, with the weights `w_q`, on the main cells, main cell `e` at the
+/// coefficient `start + e`, for `start < 2^|point|`. `whats[q]` holds `What_b(x_q)` for `b <= |point|`.
+///
+/// ```text
+/// induced_weight = sum_q w_q sum_e eq(point, e) X_(start + e)(x_q)        over e < 2^|point|
+/// ```
+///
+/// The sum over `e` runs over its bits, lowest first, with the sums `(no_carry, carry)` of the terms without and with
+/// a carry into the next bit of `start + e`.
+fn induced_weight(start: usize, whats: &[Vec<K>], query_weights: &[E], point: &[E]) -> E {
+    let weight_at = |what: &[K]| {
+        let (mut no_carry, mut carry) = (E::ONE, E::ZERO);
+        for (b, &coordinate) in point.iter().enumerate() {
+            let (p_no_carry, p_carry) = (coordinate * no_carry, coordinate * carry);
+            (no_carry, carry) = if start >> b & 1 == 1 {
+                (
+                    (no_carry + p_no_carry) * what[b],
+                    p_no_carry + carry + p_carry + p_carry * what[b],
+                )
+            } else {
+                (
+                    no_carry + p_no_carry + (p_no_carry + carry + p_carry) * what[b],
+                    p_carry,
+                )
+            };
+        }
+        no_carry + carry * what[point.len()]
+    };
+    (query_weights.iter().zip(whats))
+        .map(|(&weight, what)| weight * weight_at(what))
+        .sum()
+}
+
+/// The weight of the queries `x_q` of the code switch of `level`, with the weights `w_q`, on the aux cells of the next
+/// level after its rounds, with the challenges `alphas` and `eqs = eq(alphas, .)`. `whats[q]` holds `What_b(x_q)`.
+///
+/// Carried cell `k = h lanes + u`, `lanes = 2^|alphas|`, is aux cell `h` of lane `u` at the next level. In the code of
+/// `level` it is a seed or mask cell at the coefficient `k`, an aux cell at the coefficient `2^d_i + k`, where
+/// `X_(2^d_i + k) = What_(d_i) X_k`, or a pad cell, which is not in the code. Its factor `phi_k` is 1, `What_(d_i)` or
+/// 0, and
+///
+/// ```text
+/// induced_aux_weight[h] = sum_q w_q sum_u eq(alphas, u) phi_k(x_q) X_k(x_q)
+/// ```
+///
+/// With `middle = h lanes + lanes / 2`, aux cell `h` takes `phi_middle` for the whole row. With
+/// `X_k = X_h(What_(|alphas| + .)) X_u` and `sum_u eq(alphas, u) X_u = prod_b (1 + alpha_b (1 + What_b))`, it weighs
+/// `w_q phi_middle X_h prod_b (..)`, and each of its cells of another factor adds
+/// `w_q eq(alphas, u) (phi_k + phi_middle) X_k`.
+fn induced_aux_weight(level: &Level, whats: &[Vec<K>], query_weights: &[E], alphas: &[E], eqs: &[E]) -> Vec<E> {
+    let lanes = eqs.len();
+    let aux_len = (level.seed_mask_aux_len() + level.pad_len) / lanes;
+    // The factor of carried cell `k` is `[1, What_(d_i), 0][kind(k)]`.
+    let kind = |k: usize| usize::from(k >= level.seed_mask_len()) + usize::from(k >= level.seed_mask_aux_len());
+    let middle_kind = |h: usize| kind(h * lanes + lanes / 2);
+    // Aux cell `h` takes the factor 1 below `one_end`, `What_(d_i)` below `top_end` and 0 after.
+    let one_end = (0..aux_len).take_while(|&h| middle_kind(h) == 0).count();
+    let top_end = (0..aux_len).take_while(|&h| middle_kind(h) <= 1).count();
+    let corrections: Vec<(usize, usize, usize)> = (0..aux_len * lanes)
+        .filter(|&k| kind(k) != middle_kind(k / lanes))
+        .map(|k| (k, kind(k), middle_kind(k / lanes)))
+        .collect();
+    let (mut total, mut correction_sums) = (vec![E::ZERO; aux_len], vec![E::ZERO; corrections.len()]);
+    for (&weight, what) in query_weights.iter().zip(whats) {
+        let top = what[level.main_vars];
+        let factors = [K::ONE, top, K::ZERO];
+        let lane_sum = (alphas.iter().zip(what))
+            .map(|(&alpha, &value)| E::ONE + alpha * (K::ONE + value))
+            .fold(weight, |product, factor| product * factor);
+        let cell_what = &what[alphas.len()..];
+        novel_spread(&mut total[..one_end], lane_sum, cell_what);
+        let top_lane_sum = lane_sum * top;
+        for h in one_end..top_end {
+            total[h] += top_lane_sum * novel_at(h, cell_what);
+        }
+        for (sum, &(k, cell_kind, middle_kind)) in correction_sums.iter_mut().zip(&corrections) {
+            let (factor, basis) = (factors[cell_kind] + factors[middle_kind], novel_at(k, what));
+            *sum += weight * if factor == K::ONE { basis } else { factor * basis };
+        }
+    }
+    for (&(k, _, _), sum) in corrections.iter().zip(correction_sums) {
+        total[k / lanes] += eqs[k % lanes] * sum;
+    }
+    total
+}
+
+/// Steps 1 to 3: the mask sum `mu~`, the batching challenge `epsilon`, and `ell_i` sumcheck rounds on
+/// `mu~ + epsilon mu`, lowest lane bit first. The weight becomes `epsilon` times the weight folded at `alphas`, and
+/// `sl_U(alphas, m)` on the mask cells (ZOOK equation (12)). Returns `eq(alphas, .)` and the state.
+fn sumcheck_rounds(
+    transcript: &mut Transcript,
+    level: &Level,
+    state_of: Box<dyn FnOnce(E) -> WhirState>,
+) -> Result<(Vec<E>, WhirState), VerifierError> {
+    let mask_sum = transcript.next_scalar()?;
+    let epsilon = transcript.sample();
+    let mut s = state_of(epsilon);
+    let (alphas, claim) = sumcheck(transcript, mask_sum + epsilon * s.claim, 3, &vec![None; level.fold])?;
+    let eqs = eq_kernel(&alphas);
+    let carried = (s.aux_weight.chunks_exact(eqs.len())).map(|weights| dot(&eqs, weights));
+    let folded_query_weight =
+        (s.aux_query_weight).map_or_else(|| vec![E::ZERO; level.aux_len], |weight| weight(&alphas, &eqs));
+    let aux = carried
+        .zip(folded_query_weight)
+        .map(|(weight, query)| epsilon * (weight + query));
+    for glued in &mut s.glued {
+        glued.scalar *= epsilon;
+    }
+    s.alphas.extend(&alphas);
+    let state = WhirState {
+        claim,
+        alphas: s.alphas,
+        glued: s.glued,
+        aux_weight: repeat_n(E::ZERO, level.seed_len())
+            .chain(mask_weight(level.mask_len, alphas.iter().copied().sum()))
+            .chain(aux)
+            .collect(),
+        aux_query_weight: None,
+    };
+    Ok((eqs, state))
+}
+
+/// Step 4, the code switch from `level`. The claim becomes `mu' + lam ood_value + lam^2 sum_q lam^q P_F(x_q)`, `P_F(x)`
+/// the lanes of leaf `x` folded by `eqs`. The out-of-domain claim and the queries are glued on the main cells.
+/// The carried cells before the pad gain their out-of-domain weight, the pad weighs `lam betas`, and the queries weigh
+/// the aux cells of the next level after its rounds.
+fn code_switch(
+    transcript: &mut Transcript,
+    index: usize,
+    level: &Level,
+    root: Digest,
+    eqs: &[E],
+    s: WhirState,
+) -> Result<(WhirState, Digest), VerifierError> {
+    let next_root = transcript.next_digest()?;
+    let ood_point = transcript.samples(level.log_lane_len());
+    let betas = transcript.samples(level.pad_len);
+    let ood_value = transcript.next_scalar()?;
+    transcript.grind_check(QUERY_GRINDING_BITS)?;
+    let queries = sample_queries(transcript, level.log_domain(), level.queries);
+    let lam = transcript.sample();
+    let query_weights = Rc::new(powers(lam, queries.len()));
+    let subspace_at_leaf = subspace_at_leaf(level);
+    let whats: Rc<Vec<Vec<K>>> = Rc::new(queries.iter().map(|&x| subspace_at_leaf(x)).collect());
+    let leaf_words = if index == 0 { 1 } else { EXT_DEG } << level.fold;
+    let leaves = transcript.merkle(root, level.log_domain(), &queries, leaf_words, leaf_words)?;
+    let lanes_of = |leaf: &[K]| -> Vec<E> {
+        if index == 0 {
+            leaf.iter().map(|&word| E::from(word)).collect()
+        } else {
+            ext_row(leaf)
+        }
+    };
+    let batched: E = (leaves.iter().zip(query_weights.iter()))
+        .map(|(leaf, &query_weight)| query_weight * dot(eqs, &lanes_of(leaf)))
+        .sum();
+    let aux_weight = (s.aux_weight.iter().zip(carried_ood_weight(level, &ood_point, lam)))
+        .map(|(&weight, ood)| weight + ood)
+        .chain(betas.iter().map(|&beta| lam * beta))
+        .collect();
+    let (lam_2, fold_start, start, level) = (lam * lam, s.alphas.len(), level.seed_mask_len(), *level);
+    let ood_weight = move |point: &[E]| {
+        let zeros = repeat_n(E::ZERO, ood_point.len() - point.len());
+        eq_eval(&ood_point, &point.iter().copied().chain(zeros).collect::<Vec<E>>())
+    };
+    let query_weight = {
+        let (whats, query_weights) = (whats.clone(), query_weights.clone());
+        move |point: &[E]| induced_weight(start, &whats, &query_weights, point)
+    };
+    let mut glued = s.glued;
+    glued.push(GluedClaim {
+        scalar: lam,
+        fold_start,
+        weight_at: Box::new(ood_weight),
+    });
+    glued.push(GluedClaim {
+        scalar: lam_2,
+        fold_start,
+        weight_at: Box::new(query_weight),
+    });
+    let state = WhirState {
+        claim: s.claim + lam * ood_value + lam_2 * batched,
+        alphas: s.alphas,
+        glued,
+        aux_weight,
+        aux_query_weight: Some(Box::new(move |alphas, eqs| {
+            let weight = induced_aux_weight(&level, &whats, &query_weights, alphas, eqs);
+            weight.into_iter().map(|weight| lam_2 * weight).collect()
+        })),
+    };
+    Ok((state, next_root))
+}
+
+/// Step 5, the base case: `answer = g + gamma* F`, `F` the folded lane, `W'` its weight, `mu' = <W', F>` and `g` a
+/// mask lane. The aux part of `<W', answer>` is added to `mu* + gamma* mu'`, and a sumcheck checks the main part, its
+/// last claim the glued weight at the terminal point times the main cells of `answer` at `tail`. Each opened leaf ends
+/// with `P_g(x) = P_answer(x) + gamma* P_F(x)`, which its Merkle path checks.
+fn base_case(
+    transcript: &mut Transcript,
+    level: &Level,
+    root: Digest,
+    eqs: &[E],
+    s: WhirState,
+) -> Result<(), VerifierError> {
+    let mu_star = transcript.next_scalar()?;
+    let gamma_star = transcript.sample();
+    let answer = transcript.next_scalars(level.lane_len())?;
+    transcript.grind_check(QUERY_GRINDING_BITS)?;
+    let queries = sample_queries(transcript, level.log_domain(), level.queries);
+    let main = 1 << level.main_vars;
+    let target = mu_star + gamma_star * s.claim + dot(&s.aux_weight, &answer[main..]);
+    let (tail, claim) = sumcheck(transcript, target, 3, &vec![None; level.main_vars])?;
+    let point = [&s.alphas[..], &tail].concat();
+    let weight: E = (s.glued.iter())
+        .map(|glued| glued.scalar * (glued.weight_at)(&point[glued.fold_start..]))
+        .sum();
+    require(
+        weight * multilinear_eval(&answer[..main], &tail)? == claim,
+        VerifierError::WhirTerminal,
+    )?;
+    let (coefficients, subspace_at_leaf) = (to_coefficient_order(level, &answer), subspace_at_leaf(level));
+    let row_words = EXT_DEG << level.fold;
+    transcript.merkle_with(root, level.log_domain(), &queries, row_words, row_words, |x, row| {
+        let g_at_leaf = novel_eval(&coefficients, &subspace_at_leaf(x)) + gamma_star * dot(eqs, &ext_row(row));
+        row.extend([g_at_leaf.c0, g_at_leaf.c1, g_at_leaf.c2].map(K));
+    })?;
+    Ok(())
+}
+
+/// Level `index` at `root` and the levels after it, the first at the state `state_of(epsilon)`: the rounds, then the
+/// code switch and the next level, or the base case at the last level.
+fn whir_levels(
+    transcript: &mut Transcript,
+    index: usize,
+    levels: &[Level],
+    root: Digest,
+    state_of: Box<dyn FnOnce(E) -> WhirState>,
+) -> Result<(), VerifierError> {
+    let [level, rest @ ..] = levels else {
+        return Err(VerifierError::WhirNoTerminalLevel);
+    };
+    let (eqs, s) = sumcheck_rounds(transcript, level, state_of)?;
+    if rest.is_empty() {
+        return base_case(transcript, level, root, &eqs, s);
+    }
+    let (s, next_root) = code_switch(transcript, index, level, root, &eqs, s)?;
+    whir_levels(transcript, index + 1, rest, next_root, Box::new(|_| s))
+}
+
+/// Verifies the opening at `root` of the claims `(point_j, value_j)`, batched by the powers of level 0's `epsilon` and
+/// each glued with the weight `eq(point_j, .)`.
+pub(crate) fn verify_whir(
+    transcript: &mut Transcript,
+    levels: &[Level],
+    root: Digest,
+    claims: [(Vec<E>, E); 3],
+) -> Result<(), VerifierError> {
+    let state_of: Box<dyn FnOnce(E) -> WhirState> = Box::new(|epsilon| {
+        let scalars = powers(epsilon, claims.len());
+        let values = claims.each_ref().map(|&(_, value)| value);
+        let glued = (scalars.iter().zip(claims))
+            .map(|(&scalar, (point, _))| GluedClaim {
+                scalar,
+                fold_start: 0,
+                weight_at: Box::new(move |x| eq_eval(&point, x)),
+            })
+            .collect();
+        WhirState {
+            claim: dot(&scalars, &values),
+            alphas: Vec::new(),
+            glued,
+            aux_weight: Vec::new(),
+            aux_query_weight: None,
+        }
+    });
+    whir_levels(transcript, 0, levels, root, state_of)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::array::from_fn;
+    use std::iter::repeat_n;
+
+    use verifier::{E, K, MAX_LOG_INV_RATE, MIN_LOG_INV_RATE, Subspace, eq_eval, eq_kernel};
+
+    use crate::whir::*;
+
+    fn test_elements() -> impl FnMut() -> E {
+        let mut state = 0x2545_F491_4F6C_DD1Du64;
+        move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            let [c0, c1, c2] = from_fn(|b| state.rotate_left(23 * b as u32));
+            E::new(c0, c1, c2)
+        }
+    }
+
+    /// The shapes `(n, log_inv_rate)` and their levels.
+    fn shapes() -> impl Iterator<Item = (usize, usize, Vec<Level>)> {
+        (MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).flat_map(|log_inv_rate| {
+            (MIN_VARIABLES..=MAX_VARIABLES).map(move |n| (n, log_inv_rate, ladder(n, log_inv_rate).unwrap()))
+        })
+    }
+
+    fn ladders() -> impl Iterator<Item = Vec<Level>> {
+        shapes().map(|(_, _, levels)| levels)
+    }
+
+    /// `What_b(x)` at `count >= 3` leaves of `level`, the first two leaf indices equal and the third zero.
+    fn subspace_values_at_leaves(level: &Level, count: usize) -> Vec<Vec<K>> {
+        let what_at = subspace_at_leaf(level);
+        let mut leaves: Vec<u64> = (0..count as u64)
+            .map(|q| (q + 1) * 0x9E37_79B9 % (1 << level.log_domain()))
+            .collect();
+        (leaves[1], leaves[2]) = (leaves[0], 0);
+        leaves.iter().map(|&x| what_at(x)).collect()
+    }
+
+    /// Every shape has at least three levels, the first fold `min(n - 12, 6)` at the rate exponent `log_inv_rate`,
+    /// level 1 at `log_inv_rate + 3` and folds that sum to `n`. Each lane is shorter than its domain, and each code
+    /// switch pads its carried cells to the aux cells of the next level, which fit below `2^d_i`.
+    #[test]
+    fn every_shape_has_levels() {
+        for (n, log_inv_rate, levels) in shapes() {
+            assert!(levels.len() >= 3);
+            assert_eq!(
+                (levels[0].fold, levels[0].log_inv_rate),
+                ((n - 12).min(6), log_inv_rate)
+            );
+            assert_eq!(levels[1].log_inv_rate, log_inv_rate + 3);
+            let folds: usize = levels.iter().map(|level| level.fold).sum();
+            assert_eq!(folds + levels[levels.len() - 1].main_vars, n);
+            assert_eq!(levels[levels.len() - 1].pad_len, 0);
+            for level in &levels {
+                assert!(level.lane_len() < 1 << level.log_domain(), "{level:?}");
+            }
+            for pair in levels.windows(2) {
+                let carried = pair[0].seed_mask_aux_len() + pair[0].pad_len;
+                assert!(pair[0].pad_len >= 1);
+                assert!(pair[0].seed_mask_len() < 1 << pair[0].main_vars, "{:?}", pair[0]);
+                assert_eq!(carried, pair[1].aux_len << pair[1].fold);
+                assert!(carried <= 1 << pair[0].main_vars, "{:?}", pair[0]);
+            }
+        }
+        assert_eq!(ladder(MIN_VARIABLES - 1, 1), None);
+        assert_eq!(ladder(MAX_VARIABLES + 1, 1), None);
+        assert_eq!(ladder(MIN_VARIABLES, MAX_LOG_INV_RATE + 1), None);
+        assert_eq!(ladder(MIN_VARIABLES, MIN_LOG_INV_RATE - 1), None);
+    }
+
+    #[test]
+    fn message_index_interleaves_the_lanes() {
+        let level = ladder(MIN_VARIABLES, MIN_LOG_INV_RATE).unwrap()[1];
+        assert_eq!(level.fold, 4);
+        let rows = (1 << level.main_vars) + level.aux_len;
+        let message: Vec<(usize, usize)> = (0..rows).flat_map(|row| (0..16).map(move |u| (u, row))).collect();
+        for (index, &(u, row)) in message.iter().enumerate() {
+            assert_eq!(level.message_index(u, row), index);
+        }
+        assert_eq!(Level { fold: 2, ..level }.message_index(2, 3), 14);
+    }
+
+    /// `sum_q w_q sum_e eq(point, e) X_(start + e)(x_q)`, with the stock novel basis.
+    fn induced_weight_written_out(start: usize, whats: &[Vec<K>], query_weights: &[E], point: &[E]) -> E {
+        let coefficients: Vec<E> = repeat_n(E::ZERO, start).chain(eq_kernel(point)).collect();
+        (query_weights.iter().zip(whats))
+            .map(|(&query_weight, what)| query_weight * verifier::novel_eval(&coefficients, what))
+            .sum()
+    }
+
+    /// The weight of the queries on the main cells matches the sum written out, at small starts and at the start
+    /// `omega_i + 1 + p_i` of every code switch with at most 22 main variables. The latter cases include the first
+    /// coordinates 0 and 1 with the last coordinate 1.
+    #[test]
+    fn the_induced_weight_matches_the_sum_written_out() {
+        let mut next = test_elements();
+        let subspace = Subspace::new(8);
+        let whats: Vec<Vec<K>> = [77, 77, 0].map(|x| subspace.at(K(x))).to_vec();
+        let query_weights: Vec<E> = (0..3).map(|_| next()).collect();
+        for start in [0, 1, 5, 7, 13, 31, 45, 100] {
+            let mut point: Vec<E> = (0..7).map(|_| next()).collect();
+            for _ in 0..2 {
+                assert_eq!(
+                    induced_weight(start, &whats, &query_weights, &point),
+                    induced_weight_written_out(start, &whats, &query_weights, &point),
+                    "start {start}"
+                );
+                point[5] = E::ZERO;
+            }
+        }
+        for levels in ladders() {
+            for level in levels[..levels.len() - 1].iter().filter(|level| level.main_vars <= 22) {
+                let whats = subspace_values_at_leaves(level, 3);
+                let query_weights: Vec<E> = (0..3).map(|_| next()).collect();
+                let mut point: Vec<E> = (0..level.main_vars).map(|_| next()).collect();
+                for first in [None, Some(E::ZERO), Some(E::ONE)] {
+                    if let Some(first) = first {
+                        (point[0], point[level.main_vars - 1]) = (first, E::ONE);
+                    }
+                    let start = level.seed_mask_len();
+                    assert_eq!(
+                        induced_weight(start, &whats, &query_weights, &point),
+                        induced_weight_written_out(start, &whats, &query_weights, &point),
+                        "{level:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// `sum_q w_q sum_u eq(alphas, u) X_j(x_q)` on each aux cell `e` of the next level, `j` the coefficient of carried
+    /// cell `e 2^|alphas| + u` in the code of `level`, and zero for a pad cell.
+    fn induced_aux_weight_written_out(level: &Level, whats: &[Vec<K>], query_weights: &[E], alphas: &[E]) -> Vec<E> {
+        let (lanes, eqs) = (1 << alphas.len(), eq_kernel(alphas));
+        let coefficient = |k: usize| match k {
+            k if k < level.seed_mask_len() => Some(k),
+            k if k < level.seed_mask_aux_len() => Some((1 << level.main_vars) + k),
+            _ => None,
+        };
+        let cell = |k: usize| -> E {
+            let Some(j) = coefficient(k) else {
+                return E::ZERO;
+            };
+            let basis = |what: &[K]| -> K {
+                (0..what.len())
+                    .filter(|b| j >> b & 1 == 1)
+                    .fold(K::ONE, |product, b| product * what[b])
+            };
+            (query_weights.iter().zip(whats))
+                .map(|(&query_weight, what)| query_weight * basis(what))
+                .sum()
+        };
+        (0..(level.seed_mask_aux_len() + level.pad_len) / lanes)
+            .map(|e| (0..lanes).map(|u| eqs[u] * cell(e * lanes + u)).sum())
+            .collect()
+    }
+
+    fn check_induced_aux_weight(level: &Level, alphas: &[E], next: &mut impl FnMut() -> E) {
+        let whats = subspace_values_at_leaves(level, level.queries);
+        let query_weights: Vec<E> = whats.iter().map(|_| next()).collect();
+        assert_eq!(
+            induced_aux_weight(level, &whats, &query_weights, alphas, &eq_kernel(alphas)),
+            induced_aux_weight_written_out(level, &whats, &query_weights, alphas),
+            "{level:?}, alphas {alphas:?}"
+        );
+    }
+
+    /// The weight of the queries on the aux cells matches the sum written out at every code switch, at random
+    /// challenges and with the first and last challenges 0 and 1, and at small code switches whose rows have a middle
+    /// cell of each factor beside cells of another factor.
+    #[test]
+    fn the_induced_aux_weight_matches_the_sum_written_out() {
+        let mut next = test_elements();
+        for levels in ladders() {
+            for pair in levels.windows(2) {
+                let mut alphas: Vec<E> = (0..pair[1].fold).map(|_| next()).collect();
+                check_induced_aux_weight(&pair[0], &alphas, &mut next);
+                (alphas[0], alphas[pair[1].fold - 1]) = (E::ZERO, E::ONE);
+                check_induced_aux_weight(&pair[0], &alphas, &mut next);
+            }
+        }
+        for fold in 1..=4 {
+            let mut level = Level {
+                fold: 4,
+                log_inv_rate: 1,
+                queries: 3,
+                main_vars: 5,
+                mask_len: 2,
+                aux_len: 1,
+                pad_len: 0,
+            };
+            let aux_len = (level.seed_mask_aux_len() >> fold) + 1;
+            level.pad_len = (aux_len << fold) - level.seed_mask_aux_len();
+            let alphas: Vec<E> = (0..fold).map(|_| next()).collect();
+            check_induced_aux_weight(&level, &alphas, &mut next);
+        }
+    }
+
+    /// Before the pad, carried cell `k` has the out-of-domain weight `lam eq(ood_point, 2^d_i + k)`.
+    #[test]
+    fn the_carried_ood_weight_is_eq_before_the_pad() {
+        let mut next = test_elements();
+        for levels in ladders() {
+            for level in &levels[..levels.len() - 1] {
+                let ood_point: Vec<E> = (0..level.log_lane_len()).map(|_| next()).collect();
+                let lam = next();
+                let bits = |index: usize| -> Vec<E> {
+                    (0..ood_point.len())
+                        .map(|b| if index >> b & 1 == 1 { E::ONE } else { E::ZERO })
+                        .collect()
+                };
+                let written_out: Vec<E> = (0..level.seed_mask_aux_len())
+                    .map(|k| lam * eq_eval(&ood_point, &bits((1 << level.main_vars) + k)))
+                    .collect();
+                assert_eq!(carried_ood_weight(level, &ood_point, lam), written_out, "{level:?}");
+            }
+        }
+    }
+}

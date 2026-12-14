@@ -793,6 +793,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "lean_pcs_prover"
+version = "0.1.0"
+dependencies = [
+ "lean_pcs_verifier",
+ "rand",
+ "stable_parallel",
+ "stable_pcs",
+ "stable_primitives",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "lean_pcs_verifier"
+version = "0.1.0"
+dependencies = [
+ "verifier",
+]
+
+[[package]]
 name = "lean_sphincs"
 version = "0.1.0"
 dependencies = [
