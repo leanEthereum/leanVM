@@ -13,7 +13,6 @@ import LeanVM.Guest.Data.ValNames.main
 import LeanVM.Guest.B1.Main.Decode
 public import LeanVM.Guest.B1.Main.World
 import LeanVM.Guest.B1.Main.Basic
-import LeanVM.Guest.B1.Sig.ClaimRaw
 import LeanVM.Guest.B1.Digest.Range
 import Mathlib.Tactic.IntervalCases
 
@@ -312,7 +311,7 @@ child's claim (the child `kid m`, whose rebuilt list holds the slot's claim at e
 sub-multiset of the holders' (`map_range_subperm`): `xmss_covered`; likewise for leanSPHINCS.
 
 Every slot's five cells are canonical (`xmss_canonical`): a raw check writes its claim's `toClaim`
-(`lxRaw_cells`), and a child's claim list asserts its claims canonical (`KidOk.xcanon`). So the
+(`xmss_raw_claim`), and a child's claim list asserts its claims canonical (`KidOk.xcanon`). So the
 declared claims' bytes are their slots' cells (`bytes_ofClaim`), which `statement_digest` hashes:
 `own_digest`.
 
@@ -468,17 +467,17 @@ theorem sphincs_writer {k : ℕ} (hk : k < LSS σ) :
       hsm] at this
     omega
 
-variable {bytecode : List K} {wX : List E → List E × LeanXmss.SignatureFields}
-  {wS : List E → List E × Sphincs.Signature}
+variable {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature}
+  {wS : List E → LeanSphincsClaim × Sphincs.Signature}
   {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof}
   {wA : List E → BatchingHints}
 
-/-- **The claim at a raw leanXMSS check's slot is the one its check writes** (`lxRaw`), the slot
-the one holding its mark. -/
+/-- **The claim at a raw leanXMSS check's slot is the one its check writes**, the slot the one
+holding its mark. -/
 theorem xmss_raw_claim (hm : MemOk rd)
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) {j : ℕ}
     (hj : j < lg σ 2) :
-    Sig.lxRaw (rawXmss σ wX j).1 = claimAt rd (σ (.n (val% «main» "lx_table"))) (slotOf rd σ 0 (lxSlots σ) j) := by
+    (rawXmss σ wX j).1.toClaim = claimAt rd (σ (.n (val% «main» "lx_table"))) (slotOf rd σ 0 (lxSlots σ) j) := by
   have hT := MF.total.2
   have eX : LXS σ = lg σ 0 + lg σ 1 := rfl
   have hRT := raw_le_total hW
@@ -488,15 +487,14 @@ theorem xmss_raw_claim (hm : MemOk rd)
     hW.uniq_raw (by omega) (by rw [segsOf_RX, segsOf_RS]; omega) hl
   have hslot : slotOf rd σ 0 (lxSlots σ) j = s := by
     rw [slotOf_lx MF hW (by omega) (by rw [← hsj]; exact hsLXS), hsj]
-  rw [hslot, slot_claimAt hout.1]
-  rfl
+  rw [hslot, slot_claimAt (claimAt_of_xmssOut hout)]
 
-/-- **The claim at a raw leanSPHINCS check's slot is the one its check writes** (`spRaw`), the
-slot the one holding its mark `n_raw_x + j`. -/
+/-- **The claim at a raw leanSPHINCS check's slot is the one its check writes**, the slot the one
+holding its mark `n_raw_x + j`. -/
 theorem sphincs_raw_claim (hm : MemOk rd)
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) {j : ℕ}
     (hj : j < lg σ 5) :
-    Sig.spRaw (rawSphincs σ wS j).1 =
+    (rawSphincs σ wS j).1.toClaim =
       claimAt rd (σ (.n (val% «main» "lean_sphincs_table"))) (slotOf rd σ (lxSlots σ) (lsSlots σ) (nRawX σ + j)) := by
   have hT := MF.total.2
   have eX : LXS σ = lg σ 0 + lg σ 1 := rfl
@@ -514,21 +512,19 @@ theorem sphincs_raw_claim (hm : MemOk rd)
   have hslot : slotOf rd σ (lxSlots σ) (lsSlots σ) (nRawX σ + j) = s := by
     rw [nRawX_eq, slotOf_ls MF hW (by omega) (by omega) (by omega)]
     omega
-  rw [hslot, slot_claimAt hout.1, e]
+  rw [hslot, slot_claimAt (claimAt_of_sphincsOut hout), e]
 
 omit MF hW in
-/-- **Every raw leanXMSS signature verifies its claim**: its cells are the claim's, and its check
-verifies the claim of its cells. -/
+/-- **Every raw leanXMSS signature verifies its claim** at its leaf index. -/
 theorem xmss_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     ∀ raw ∈ (decWit σ rd wX wS wD wV wA).xmssSignatures,
-      LeanXmss.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true := by
+      LeanXmss.verifyWithKeccak raw.1.1 raw.2.1 raw.1.2 raw.2.2 = true := by
   intro raw hraw
-  obtain ⟨r, hr, rfl⟩ := mem_sigsXmss hraw
-  obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
+  obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hraw
   rw [List.mem_range, nRawX_eq] at hj
   obtain ⟨s, -, -, hout⟩ := rawX_of_out hm (cw.xmss _ (MF.rawx j hj).1) _ _ _ _ _ rfl
-  exact hout.2.2 _ _ (LeanXmssClaim.cells_ofCells hout.2.1).symm hm MF.bytes
+  exact hout.2
 
 omit MF hW in
 /-- **Every raw leanSPHINCS signature verifies its claim.** -/
@@ -537,8 +533,7 @@ theorem sphincs_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
     ∀ raw ∈ (decWit σ rd wX wS wD wV wA).sphincsSignatures,
       Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true := by
   intro raw hraw
-  obtain ⟨r, hr, rfl⟩ := mem_sigsSphincs hraw
-  obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
+  obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hraw
   rw [List.mem_range, nRawS_eq] at hj
   have hc := cw.sphincs _ (MF.raws j hj).1
   have e : rawSphincs σ wS j = wS (gen ^ j :: l3Args σ) := rfl
@@ -546,62 +541,29 @@ theorem sphincs_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
   rw [l3Args, MF.spcov] at hc
   obtain ⟨s, -, -, hout⟩ := rawS_of_out hm hc
   rw [e]
-  exact hout.2.2 _ _ (LeanSphincsClaim.cells_ofCells hout.2.1).symm hm MF.bytes
-
-omit MF hW in
-/-- **A raw leanXMSS check's cells are a claim's.** -/
-theorem xmss_raw_cells (hm : MemOk rd) (MF : MainFacts C rd σ)
-    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
-    ∀ r ∈ (List.range (nRawX σ)).map (rawXmss σ wX), ∃ c : LeanXmssClaim, c.cells = r.1 := by
-  intro r hr
-  obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
-  rw [List.mem_range, nRawX_eq] at hj
-  obtain ⟨s, -, -, hout⟩ := rawX_of_out hm (cw.xmss _ (MF.rawx j hj).1) _ _ _ _ _ rfl
-  exact hout.2.1
-
-omit MF hW in
-/-- **A raw leanSPHINCS check's cells are a claim's.** -/
-theorem sphincs_raw_cells (hm : MemOk rd) (MF : MainFacts C rd σ)
-    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
-    ∀ r ∈ (List.range (nRawS σ)).map (rawSphincs σ wS), ∃ c : LeanSphincsClaim, c.cells = r.1 := by
-  intro r hr
-  obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
-  rw [List.mem_range, nRawS_eq] at hj
-  have hc := cw.sphincs _ (MF.raws j hj).1
-  have e : rawSphincs σ wS j = wS (gen ^ j :: l3Args σ) := rfl
-  generalize wS (gen ^ j :: l3Args σ) = r at hc e
-  rw [l3Args, MF.spcov] at hc
-  obtain ⟨s, -, -, hout⟩ := rawS_of_out hm hc
-  rw [e]
-  exact hout.2.1
+  exact hout.2 hm MF.bytes
 
 include hK
 
 /-- **Every leanXMSS slot's claim is canonical**: a raw check writes a claim's `toClaim`
-(`lxRaw_cells`), and a child's claim is canonical (`KidOk.xcanon`). -/
+(`xmss_raw_claim`), and a child's claim is canonical (`KidOk.xcanon`). -/
 theorem xmss_canonical (hm : MemOk rd)
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) {k : ℕ} (hk : k < LXS σ) :
     Canonical (claimAt rd (σ (.n (val% «main» "lx_table"))) k) := by
   rcases xmss_writer MF hW hk with ⟨j, hj, rfl⟩ | ⟨c, hc, j, hj, rfl⟩
   · rw [← xmss_raw_claim MF hW hm cw hj]
-    obtain ⟨cl, hcl⟩ := xmss_raw_cells hm MF cw _
-      (List.mem_map.mpr ⟨j, List.mem_range.mpr (by rw [nRawX_eq]; exact hj), rfl⟩)
-    rw [← hcl, Sig.lxRaw_cells]
-    exact LeanXmssClaim.canonical_toClaim cl
+    exact LeanXmssClaim.canonical_toClaim _
   · have kk := hK c hc
     rw [claimAt_slots (o := (Kr c).ox) ⟨kk.xlen, fun j hj i hi => (kk.xrec j hj).2.2 i hi⟩ hj]
     exact canonical_slot kk.xcanon kk.xtops hj
 
-/-- **Every leanSPHINCS slot's claim is canonical** (`spRaw_cells`, `KidOk.scanon`). -/
+/-- **Every leanSPHINCS slot's claim is canonical** (`sphincs_raw_claim`, `KidOk.scanon`). -/
 theorem sphincs_canonical (hm : MemOk rd)
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) {k : ℕ} (hk : k < LSS σ) :
     Canonical (claimAt rd (σ (.n (val% «main» "lean_sphincs_table"))) k) := by
   rcases sphincs_writer MF hW hk with ⟨j, hj, rfl⟩ | ⟨c, hc, j, hj, rfl⟩
   · rw [← sphincs_raw_claim MF hW hm cw hj]
-    obtain ⟨cl, hcl⟩ := sphincs_raw_cells hm MF cw _
-      (List.mem_map.mpr ⟨j, List.mem_range.mpr (by rw [nRawS_eq]; exact hj), rfl⟩)
-    rw [← hcl, Sig.spRaw_cells]
-    exact LeanSphincsClaim.canonical_toClaim cl
+    exact LeanSphincsClaim.canonical_toClaim _
   · have kk := hK c hc
     rw [claimAt_slots (o := (Kr c).os) ⟨kk.slen, fun j hj i hi => (kk.srec j hj).2.2 i hi⟩ hj]
     exact canonical_slot kk.scanon kk.stops hj
@@ -651,7 +613,7 @@ list.** -/
 theorem xmss_covered (hm : MemOk rd)
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     (decStmt σ rd).claims.xmss.Subperm
-      (((List.range (nRawX σ)).map (rawXmss σ wX)).map (fun r => LeanXmssClaim.ofClaim (Sig.lxRaw r.1)) ++
+      (((List.range (nRawX σ)).map (rawXmss σ wX)).map (·.1) ++
         ((decWit σ rd wX wS wD wV wA).children.map (·.statement.claims.xmss)).flatten) := by
   have hT := MF.total.2
   have eX : LXS σ = lg σ 0 + lg σ 1 := rfl
@@ -659,11 +621,12 @@ theorem xmss_covered (hm : MemOk rd)
     unfold decStmt; simp only [gLog_lg]
   have eC : (decWit σ rd wX wS wD wV wA).children = (List.range (nKids σ)).map (decKid rd σ wV) := rfl
   -- the holders' claims, each its slot's: the raw signatures', then each child's list's
-  have e1 : ((List.range (nRawX σ)).map (rawXmss σ wX)).map (fun r => LeanXmssClaim.ofClaim (Sig.lxRaw r.1)) =
+  have e1 : ((List.range (nRawX σ)).map (rawXmss σ wX)).map (·.1) =
       ((List.range (lg σ 2)).map (slotOf rd σ 0 (lxSlots σ))).map (xmssAt rd (σ (.n (val% «main» "lx_table")))) := by
     rw [List.map_map, List.map_map, nRawX_eq]
-    exact List.map_congr_left fun j hj =>
-      congrArg LeanXmssClaim.ofClaim (xmss_raw_claim MF hW hm cw (List.mem_range.mp hj))
+    exact List.map_congr_left fun j hj => by
+      rw [Function.comp_apply, Function.comp_apply, xmssAt, ← xmss_raw_claim MF hW hm cw (List.mem_range.mp hj),
+        LeanXmssClaim.ofClaim_toClaim]
   have e2 : (((List.range (nKids σ)).map (decKid rd σ wV)).map (·.statement.claims.xmss)).flatten =
       (((List.range (lg σ 6)).map fun c => (List.range (Kr c).ex).map (Kr c).ox).flatten).map
         (xmssAt rd (σ (.n (val% «main» "lx_table")))) := by
@@ -685,8 +648,7 @@ child's list.** -/
 theorem sphincs_covered (hm : MemOk rd)
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     (decStmt σ rd).claims.sphincs.Subperm
-      (((List.range (nRawS σ)).map (rawSphincs σ wS)).map
-          (fun r => LeanSphincsClaim.ofClaim (Sig.spRaw r.1)) ++
+      (((List.range (nRawS σ)).map (rawSphincs σ wS)).map (·.1) ++
         ((decWit σ rd wX wS wD wV wA).children.map (·.statement.claims.sphincs)).flatten) := by
   have hT := MF.total.2
   have eS : LSS σ = lg σ 3 + lg σ 4 := rfl
@@ -694,13 +656,13 @@ theorem sphincs_covered (hm : MemOk rd)
     unfold decStmt; simp only [gLog_lg]
   have eC : (decWit σ rd wX wS wD wV wA).children = (List.range (nKids σ)).map (decKid rd σ wV) := rfl
   -- the holders' claims, each its slot's: the raw signatures', then each child's list's
-  have e1 : ((List.range (nRawS σ)).map (rawSphincs σ wS)).map
-        (fun r => LeanSphincsClaim.ofClaim (Sig.spRaw r.1)) =
+  have e1 : ((List.range (nRawS σ)).map (rawSphincs σ wS)).map (·.1) =
       ((List.range (lg σ 5)).map (fun j => slotOf rd σ (lxSlots σ) (lsSlots σ) (nRawX σ + j))).map
         (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table")))) := by
     rw [List.map_map, List.map_map, nRawS_eq]
-    exact List.map_congr_left fun j hj =>
-      congrArg LeanSphincsClaim.ofClaim (sphincs_raw_claim MF hW hm cw (List.mem_range.mp hj))
+    exact List.map_congr_left fun j hj => by
+      rw [Function.comp_apply, Function.comp_apply, sphincsAt,
+        ← sphincs_raw_claim MF hW hm cw (List.mem_range.mp hj), LeanSphincsClaim.ofClaim_toClaim]
   have e2 : (((List.range (nKids σ)).map (decKid rd σ wV)).map (·.statement.claims.sphincs)).flatten =
       (((List.range (lg σ 6)).map fun c => (List.range (Kr c).es).map (Kr c).os).flatten).map
         (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table")))) := by
@@ -718,21 +680,18 @@ theorem sphincs_covered (hm : MemOk rd)
       List.mem_map.mpr ⟨j, List.mem_range.mpr hj, hjk⟩⟩)
 
 /-- **The decoded witness holds the decoded signature claims** (`SignatureClaimsHeld`): the raw
-signatures' claims are the ones their checks write, read back (`sigsXmss_claims`). -/
+signatures' claims are the ones their checks write (`xmss_raw_claim`, `sphincs_raw_claim`). -/
 theorem signatures_held (hm : MemOk rd)
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     SignatureClaimsHeld (decStmt σ rd) (decWit σ rd wX wS wD wV wA) :=
-  ⟨xmss_raw_verify hm MF cw, sphincs_raw_verify hm MF cw,
-    (xmss_covered MF hK hW hm cw).trans
-      (by rw [← sigsXmss_claims (xmss_raw_cells hm MF cw)]; exact .refl _),
-    (sphincs_covered MF hK hW hm cw).trans
-      (by rw [← sigsSphincs_claims (sphincs_raw_cells hm MF cw)]; exact .refl _)⟩
+  ⟨xmss_raw_verify hm MF cw, sphincs_raw_verify hm MF cw, xmss_covered MF hK hW hm cw,
+    sphincs_covered MF hK hW hm cw⟩
 
 omit hK hW in
 /-- **The DA digest**: with the direct DA check, the digest of the claim it returns, which the
 decoded matrix opens; without it, zeros or a child's. -/
-theorem da_rel {bytecode : List K} {wX : List E → List E × LeanXmss.SignatureFields}
-    {wS : List E → List E × Sphincs.Signature}
+theorem da_rel {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature}
+    {wS : List E → LeanSphincsClaim × Sphincs.Signature}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     (∀ c m, (decWit σ rd wX wS wD wV wA).daMatrix = some (c, m) →

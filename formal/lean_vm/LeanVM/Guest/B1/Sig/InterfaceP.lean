@@ -14,6 +14,7 @@ public import Common.MessageValue
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.B1.Sig.Frame
 public import LeanVM.Guest.B1.Sig.Bytes
+public import LeanVM.Guest.ClaimCells
 public import LeanVM.Guest.B1.Sig.IfaceBase
 
 /-!

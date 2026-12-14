@@ -306,10 +306,11 @@ theorem xs_lt {i : ℕ} (hi : i < (hRawX s w).length) : (slotsOf (xPlan s w)).ge
   rw [List.getD_eq_getElem _ _ hk]
   exact slotX_lt s w hk
 
-theorem xs_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanXmssClaim × LeanXmss.Signature) {i : ℕ}
+theorem xs_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature) {i : ℕ}
     (hi : i < (hRawX s w).length) :
     LeanXmss.verifyWithKeccak ((hRawX s w).getD i d0).1.1.fields.toPublicKey
-      ((hRawX s w).getD i d0).1.2 ((hRawX s w).getD i d0).2.fields.toSignature = true := by
+      ((hRawX s w).getD i d0).2.1 ((hRawX s w).getD i d0).1.2
+      ((hRawX s w).getD i d0).2.2.fields.toSignature = true := by
   rw [LeanXmss.PublicKey.fields_toPublicKey, LeanXmss.Signature.fields_toSignature,
     List.getD_eq_getElem _ _ hi]
   exact hn.1.1 _ (List.getElem_mem hi)
@@ -324,7 +325,7 @@ theorem xs_cover {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {i : ℕ}
   exact this
 
 theorem xs_claim {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w))
-    (d0 : LeanXmssClaim × LeanXmss.Signature) {i : ℕ} (hi : i < (hRawX s w).length) :
+    (d0 : LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature) {i : ℕ} (hi : i < (hRawX s w).length) :
     Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 0 + claimCells * (slotsOf (xPlan s w)).getD i 0))
       (LeanXmssClaim.toClaim (((hRawX s w).getD i d0).1.1.fields.toPublicKey, ((hRawX s w).getD i d0).1.2)) := by
   obtain ⟨hk, hc⟩ := xslot hi
@@ -342,13 +343,14 @@ theorem xs_regClaim {i : ℕ} (hi : i < (hRawX s w).length) {k : ℕ} (hk : k < 
 end
 
 /-- **The raw leanXMSS signatures' honest data.** -/
-def rawXD (hn : NodeRelation bytecode iv s w) (d0 : LeanXmssClaim × LeanXmss.Signature) :
+def rawXD (hn : NodeRelation bytecode iv s w) (d0 : LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature) :
     RawXData (hRawX s w).length (rX s w) (hPos iv s w fs fp 2) (hPos iv s w fs fp 0)
       (hTab fs fp iv s w) (hLmain fs fp iv s w) where
   slot i := (slotsOf (xPlan s w)).getD i 0
   pk i := ((hRawX s w).getD i d0).1.1.fields
   msg i := ((hRawX s w).getD i d0).1.2
-  sig i := ((hRawX s w).getD i d0).2.fields
+  index i := ((hRawX s w).getD i d0).2.1
+  sig i := ((hRawX s w).getD i d0).2.2.fields
   slot_lt _ hi := xs_lt hi
   verify _ hi := xs_verify hn d0 hi
   cover _ _ hL _ hi := xs_cover hL hi

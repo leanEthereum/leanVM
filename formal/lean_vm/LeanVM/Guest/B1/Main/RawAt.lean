@@ -18,7 +18,6 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop2
 public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Guest.B1.Sig.XmssComplete
-import LeanVM.Guest.B1.Sig.ClaimRaw
 import LeanVM.Guest.B1.Sig.XmssVerify
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Digest.LoopComplete
@@ -72,10 +71,11 @@ structure RawXData (nrx X cv tb bb : ℕ) (Lin : Layout) where
   slot : ℕ → ℕ
   pk : ℕ → LeanXmss.PublicKeyFields
   msg : ℕ → HashSig.Message
+  index : ℕ → LeanXmss.LeafIndex
   sig : ℕ → LeanXmss.SignatureFields
   slot_lt : ∀ i < nrx, slot i < X
   verify : ∀ i < nrx,
-    LeanXmss.verifyWithKeccak (pk i).toPublicKey (msg i) (sig i).toSignature = true
+    LeanXmss.verifyWithKeccak (pk i).toPublicKey (index i) (msg i) (sig i).toSignature = true
   cover : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ i < nrx, LoadHolds rd (gen ^ cv) (slot i) (gen ^ i)
   claim : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ i < nrx,
     Sig.ClaimAt rd (gen ^ (tb + claimCells * slot i))
@@ -323,10 +323,10 @@ theorem rawX_step {nrx X cv tb bb : ℕ} {Lin : Layout}
     show gen ^ tb * (gen ^ D.slot i * gen ^ D.slot i * (gen ^ D.slot i * gen ^ D.slot i) * gen ^ D.slot i) = _
     simp only [← pow_add]
     congr 1; simp only [claimCells]; ring
-  have hv := (Sig.xmss_verifyFields_iff _ _ _).mpr ((Sig.xmss_verify_iff _ _ _).mp (D.verify i hi))
+  have hv := (Sig.xmss_verifyFields_iff _ (D.index i) _ _).mpr ((Sig.xmss_verify_iff _ (D.index i) _ _).mp (D.verify i hi))
   have hc : Sig.ClaimAt rd (l2σ rd i nrx X cv tb bb (D.slot i) Sig.xSigner)
-      (Sig.lxRaw (Node.LeanXmssClaim.cells ((D.pk i).toPublicKey, D.msg i))) := by
-    rw [hsg, Sig.lxRaw_cells]; exact D.claim rd hl hL i hi
+      (Node.LeanXmssClaim.toClaim ((D.pk i).toPublicKey, D.msg i)) := by
+    rw [hsg]; exact D.claim rd hl hL i hi
   have hbb : Sig.ByteBits rd (l2σ rd i nrx X cv tb bb (D.slot i) Sig.xBb) := D.bytes rd hl hL
   obtain ⟨σ', hext, ⟨hσ', -⟩, hseg⟩ := Sig.verify_lean_xmss_complete (C := coreProgram.RelIn rd (RegionL Lin))
     (fun j hj => hl j (by omega)) hbb hc hv

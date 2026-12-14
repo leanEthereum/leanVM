@@ -145,8 +145,8 @@ given `exponent_tables`' (B1-a) and `claim_list_digest`'s statements. -/
 theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (hm : MemOk rd) (hexp : exponent_tables_Spec)
     (hcld : Digest.claim_list_digest_sound_Spec)
-    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cs sig, Loop2Out C rd args cs sig)
-    (hS : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cs sig, Loop3Out C rd args cs sig)
+    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cl e sig, Loop2Out C rd args cl e sig)
+    (hS : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, Loop3Out C rd args cl sig)
     {σ : Val} (h : Stmt.HoldsList C rd σ (Fn.body fn% «main») False (fun rs => rs = [])) :
     MainFacts C rd σ := by
   rw [main_shape] at h
@@ -264,7 +264,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
       (by unfold ordG; omega) c2 (fun x hx => ?_)
       (fun hne => by simpa [l2Args, ht43] using hguard3 hne)
     obtain ⟨h1, h2⟩ := l3_stepC hX hx
-    obtain ⟨cs, sig, hout⟩ := hX _ hx
+    obtain ⟨cl, e, sig, hout⟩ := hX _ hx
     obtain ⟨s, hbl, hl, -⟩ := rawX_of_out hm hout _ _ _ _ _ rfl
     exact ⟨⟨h1, s, hbl, hl⟩, h2⟩
   · -- raw leanSPHINCS
@@ -275,7 +275,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
             (σ (.n (val% «main» "meta[2]")) * x))
       (by unfold ordG; omega) c5 (fun x hx => ?_) (fun hne => by simpa [l3Args, ht44] using hguard4 hne)
     obtain ⟨h1, h2⟩ := l4_stepC hS hx
-    obtain ⟨cs, sig, hout⟩ := hS _ hx
+    obtain ⟨cl, sig, hout⟩ := hS _ hx
     rw [l3Args, h67] at hout
     obtain ⟨s, hbl, hl, -⟩ := rawS_of_out hm hout
     exact ⟨⟨h1, s, hbl, hl⟩, h2⟩
