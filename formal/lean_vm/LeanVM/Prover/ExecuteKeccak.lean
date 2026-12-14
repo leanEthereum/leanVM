@@ -28,6 +28,22 @@ theorem exMapM_ok {ε α β : Type} (f : α → Except ε β) :
     obtain ⟨b, hb, bs, hbs, rfl⟩ := h
     exact .cons hb (exMapM_ok f l bs hbs)
 
+theorem exMapM_eq {ε α β : Type} {f : α → Except ε β} {h : α → β} :
+    ∀ l : List α, (∀ x ∈ l, f x = .ok (h x)) → l.mapM f = .ok (l.map h)
+  | [], _ => rfl
+  | x :: l, H => by
+    rw [List.mapM_cons, H x (List.mem_cons_self ..), ok_bind,
+      exMapM_eq l fun y hy ↦ H y (List.mem_cons_of_mem _ hy), ok_bind]
+    rfl
+
+theorem optMapM_eq {α β : Type} {f : α → Option β} {h : α → β} :
+    ∀ l : List α, (∀ x ∈ l, f x = some (h x)) → l.mapM f = some (l.map h)
+  | [], _ => rfl
+  | x :: l, H => by
+    simp only [List.mapM_cons, H x (List.mem_cons_self ..),
+      optMapM_eq l fun y hy ↦ H y (List.mem_cons_of_mem _ hy), Option.bind_eq_bind,
+      Option.bind_some, Option.pure_def, List.map_cons]
+
 theorem forall₂_getElem {α β : Type} {R : α → β → Prop} {l₁ : List α} {l₂ : List β}
     (h : List.Forall₂ R l₁ l₂) {i : ℕ} (h₁ : i < l₁.length) (h₂ : i < l₂.length) :
     R l₁[i] l₂[i] := by
@@ -55,19 +71,48 @@ them. -/
 def kOutput (cells : Fin 17 → E) (f : KeccakFlags) : Option KeccakState :=
   (keccakInput f cells).map keccakF1600
 
+/-- The cells a placed write at byte `2c` writes at `fp + out`, with their words, `m` the memory it
+runs on: the output's value at its byte of the cells' limbs `0` and `1`, their other bytes `m`'s. -/
+def kPlaced (m : Mem) (fp out : ℕ) (c : Fin 8) (output : KeccakState) : List (ℕ × E) :=
+  let addresses := (List.range (placedCells c)).map fun k ↦ fp + (out + k)
+  let bytes := addresses.flatMap fun a ↦ lowBytes (m.peek a)
+  let bytes := bytes.take (2 * c.val) ++ outputValue output ++
+    bytes.drop (2 * c.val + keccakValueBytes)
+  let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
+  addresses.zipIdx.map fun (a, k) ↦ (a, E.ofLimbs (word (2 * k)) (word (2 * k + 1)) 0)
+
 /-- The cells a `KECCAK` at `fp` writes its output to, with their words, `m` the memory it runs
-on: under a placed write its two cells, their other bytes `m`'s; otherwise its first `written`
-cells in the layout `outOdd`. -/
+on: under a placed write its `placedCells` cells, their other bytes `m`'s; otherwise its first
+`written` cells in the layout `outOdd`. -/
 def kWrites (m : Mem) (fp out : ℕ) (f : KeccakFlags) (output : KeccakState) : List (ℕ × E) :=
   match f.place with
-  | some c =>
-    let w := placedCells c (m.peek (fp + out)) (m.peek (fp + (out + 1))) (outputValue output)
-    [(fp + out, w.1), (fp + (out + 1), w.2)]
+  | some c => kPlaced m fp out c output
   | none => (List.range f.written).map fun k ↦
     (fp + (out + k), cellsOfState output f.outOdd ⟨k % 13, Nat.mod_lt _ (by decide)⟩)
 
 theorem kWritten_le (f : KeccakFlags) : f.written ≤ 13 := by
-  unfold KeccakFlagBits.written; split_ifs <;> omega
+  unfold KeccakFlagBits.written
+  split
+  · rename_i c _
+    have := c.isLt
+    simp only [placedCells, keccakValueBytes]
+    omega
+  · split_ifs <;> omega
+
+/-- A placed write's cells, with their words, are its addresses paired with `placedWrite`. -/
+theorem kPlaced_eq (m : Mem) (fp out : ℕ) (c : Fin 8) (output : KeccakState) :
+    kPlaced m fp out c output =
+      ((List.range (placedCells c)).map fun k ↦ fp + (out + k)).zip
+        (placedWrite c ((List.range (placedCells c)).map fun k ↦ m.peek (fp + (out + k)))
+          (outputValue output)) := by
+  apply List.ext_getElem (by simp [kPlaced, placedWrite])
+  intro i h1 h2
+  simp [kPlaced, placedWrite, List.getElem_zipIdx, List.getElem_zip, List.flatMap_map]
+
+theorem kPlaced_fst (m : Mem) (fp out : ℕ) (c : Fin 8) (output : KeccakState) :
+    (kPlaced m fp out c output).map (·.1) = (List.range (placedCells c)).map fun k ↦ fp + (out + k) := by
+  rw [kPlaced_eq, List.map_fst_zip]
+  simp [placedWrite_length]
 
 /-! ## The pieces of a step -/
 
@@ -114,30 +159,36 @@ theorem foldlM_pair (m : Mem) (a b : ℕ × E) :
 /-- The executor's memory step of a `KECCAK` (`runOp`'s), its writes' cells below `maxCells`: the
 writes `kWrites`, then the read cells covered. -/
 theorem keccakMem_eq {s : St} {out base : ℕ} {f : KeccakFlags} {output : KeccakState}
-    {cells : List ℕ} (hbase : base = s.fp + out)
+    {cells : List ℕ} (_hbase : base = s.fp + out)
     (hall : ∀ c ∈ (kWrites s.mem s.fp out f output).map (·.1), c < maxCells) :
     (do
       let m ← match f.place with
         | some c => do
-          let next ← cellAt s.fp (out + 1)
+          let addresses ← (List.range (placedCells c)).mapM fun k ↦ cellAt s.fp (out + k)
           let low (v : E) : List UInt8 := K.toBytes (v.limb 0) ++ K.toBytes (v.limb 1)
-          let bytes := low (s.mem.peek base) ++ low (s.mem.peek next)
-          let bytes := bytes.take (2 * c.val) ++ outputValue output ++ bytes.drop (2 * c.val + 18)
+          let bytes := addresses.flatMap fun a ↦ low (s.mem.peek a)
+          let bytes := bytes.take (2 * c.val) ++ outputValue output ++
+            bytes.drop (2 * c.val + keccakValueBytes)
           let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
-          (← s.mem.put base (E.ofLimbs (word 0) (word 1) 0)).put next (E.ofLimbs (word 2) (word 3) 0)
+          addresses.zipIdx.foldlM (fun m (a, k) ↦
+            m.put a (E.ofLimbs (word (2 * k)) (word (2 * k + 1)) 0)) s.mem
         | none => (List.range f.written).foldlM (fun m k ↦ do
             m.put (← cellAt s.fp (out + k)) (cellsOfState output f.outOdd ⟨k % 13,
               Nat.mod_lt _ (by decide)⟩)) s.mem
       return cells.foldl Mem.ensure m : Except Fault Mem) =
       ((kWrites s.mem s.fp out f output).foldlM (fun m x ↦ m.put x.1 x.2) s.mem >>= fun m ↦
         pure (cells.foldl Mem.ensure m)) := by
-  subst hbase
+  subst _hbase
   unfold kWrites at hall ⊢
   rcases hp : f.place with _ | c <;> simp only [hp] at hall ⊢
   · rw [foldlM_cellAt_eq _ _ fun k hk ↦
       hall _ (List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨k, hk, rfl⟩, rfl⟩)]
-  · rw [cellAt_eq (hall _ (by simp)), ok_bind, foldlM_pair]
-    rw [bind_assoc]
+  · rw [kPlaced_fst] at hall
+    have hadd : ((List.range (placedCells c)).mapM fun k ↦ cellAt s.fp (out + k)) =
+        .ok ((List.range (placedCells c)).map fun k ↦ s.fp + (out + k)) :=
+      exMapM_eq _ fun k hk ↦ cellAt_eq (hall _ (List.mem_map.mpr ⟨k, hk, rfl⟩))
+    rw [hadd, ok_bind]
+    simp only [kPlaced, List.foldlM_map]
     rfl
 
 /-- The executor's memory step of a `KECCAK` that succeeds finds its writes' cells below
@@ -147,12 +198,14 @@ theorem keccakMem_lt {s : St} {out base : ℕ} {f : KeccakFlags} {output : Kecca
     (e : (do
       let m ← match f.place with
         | some c => do
-          let next ← cellAt s.fp (out + 1)
+          let addresses ← (List.range (placedCells c)).mapM fun k ↦ cellAt s.fp (out + k)
           let low (v : E) : List UInt8 := K.toBytes (v.limb 0) ++ K.toBytes (v.limb 1)
-          let bytes := low (s.mem.peek base) ++ low (s.mem.peek next)
-          let bytes := bytes.take (2 * c.val) ++ outputValue output ++ bytes.drop (2 * c.val + 18)
+          let bytes := addresses.flatMap fun a ↦ low (s.mem.peek a)
+          let bytes := bytes.take (2 * c.val) ++ outputValue output ++
+            bytes.drop (2 * c.val + keccakValueBytes)
           let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
-          (← s.mem.put base (E.ofLimbs (word 0) (word 1) 0)).put next (E.ofLimbs (word 2) (word 3) 0)
+          addresses.zipIdx.foldlM (fun m (a, k) ↦
+            m.put a (E.ofLimbs (word (2 * k)) (word (2 * k + 1)) 0)) s.mem
         | none => (List.range f.written).foldlM (fun m k ↦ do
             m.put (← cellAt s.fp (out + k)) (cellsOfState output f.outOdd ⟨k % 13,
               Nat.mod_lt _ (by decide)⟩)) s.mem
@@ -166,10 +219,18 @@ theorem keccakMem_lt {s : St} {out base : ℕ} {f : KeccakFlags} {output : Kecca
     simp only [List.map_map, List.mem_map, List.mem_range, Function.comp_apply] at hc'
     obtain ⟨k, hk, rfl⟩ := hc'
     exact foldlM_cellAt_lt _ _ _ e k (List.mem_range.mpr hk)
-  · obtain ⟨next, hn, -⟩ := e
-    obtain ⟨rfl, hn⟩ := cellAt_ok hn
-    simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false]
-    rintro _ (rfl | rfl) <;> assumption
+  · obtain ⟨addresses, hadd, -⟩ := e
+    have h := exMapM_ok _ _ _ hadd
+    rw [kPlaced_fst]
+    intro x hx
+    obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hx
+    have hlen := h.length_eq
+    simp only [List.length_range] at hlen
+    have hk' := List.mem_range.mp hk
+    have := cellAt_ok (forall₂_getElem h (i := k) (by simpa using hk') (by omega))
+    rw [List.getElem_range] at this
+    rw [← this.1]
+    exact this.2
 
 /-- **A successful `KECCAK` step**, taken apart: its cells, their words `cells` (`0` past the
 operands), its output and its writes. -/
@@ -225,17 +286,18 @@ theorem keccak_ok {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : Kecca
 /-! ## The step -/
 
 /-- What the output cells a `KECCAK` at `fp` reads back hold on `rd`, its output `output`: under
-a placed write its value at its byte of the two cells, otherwise its first `written` cells in the
-layout `outOdd`. -/
+a placed write its value at its byte of the `placedCells` cells, otherwise its first `written`
+cells in the layout `outOdd`. -/
 def KOut (rd : K → Option E) (fp out : ℕ) (f : KeccakFlags) (output : KeccakState) : Prop :=
   match f.place with
-  | some c => ∃ a b, rd (g ^ (fp + out)) = some a ∧ rd (g ^ (fp + (out + 1))) = some b ∧
-      a.limb 2 = 0 ∧ b.limb 2 = 0 ∧ placedBytes c a b = outputValue output
+  | some c => ∃ cells : List E, cells.length = placedCells c ∧
+      (∀ k (hk : k < cells.length), rd (g ^ (fp + (out + k))) = some cells[k]) ∧
+      (∀ x ∈ cells, x.limb 2 = 0) ∧ placedBytes c cells = outputValue output
   | none => ∀ c : Fin 13, c.val < f.written →
       rd (g ^ (fp + (out + c.val))) = some (cellsOfState output f.outOdd c)
 
-theorem outputValue_length (output : KeccakState) : (outputValue output).length = 18 := by
-  simp [outputValue, Protocol.KeccakHash.wordBytes]
+theorem outputValue_length (output : KeccakState) : (outputValue output).length = keccakValueBytes := by
+  simp [outputValue, Protocol.KeccakHash.wordBytes, keccakValueBytes]
 
 /-- A reader that reads a `KECCAK`'s writes reads its output back. -/
 theorem kOut_of_writes {rd : K → Option E} {m : Mem} {fp out : ℕ} {f : KeccakFlags}
@@ -245,10 +307,22 @@ theorem kOut_of_writes {rd : K → Option E} {m : Mem} {fp out : ℕ} {f : Kecca
   unfold kWrites at hw
   split
   · rename_i c hc
-    simp only [hc] at hw
-    exact ⟨_, _, hw _ (List.mem_cons_self ..),
-      hw _ (List.mem_cons_of_mem _ (List.mem_singleton_self _)), placedCells_limb_two_fst c _ _ _,
-      placedCells_limb_two_snd c _ _ _, placedBytes_placedCells c _ _ (outputValue_length output)⟩
+    simp only [hc, kPlaced_eq] at hw
+    have hn : 2 * c.val + keccakValueBytes ≤ 16 * placedCells c := by
+      have := c.isLt
+      simp only [placedCells, keccakValueBytes]
+      omega
+    refine ⟨placedWrite c ((List.range (placedCells c)).map fun k ↦ m.peek (fp + (out + k)))
+      (outputValue output), by simp [placedWrite_length], fun k hk ↦ ?_, placedWrite_limb_two c _ _,
+      placedBytes_placedWrite c _ (outputValue_length output) (by simpa using hn)⟩
+    have hk' : k < placedCells c := by simpa [placedWrite_length] using hk
+    have hlt : k < (((List.range (placedCells c)).map fun k ↦ fp + (out + k)).zip
+        (placedWrite c ((List.range (placedCells c)).map fun k ↦ m.peek (fp + (out + k)))
+          (outputValue output))).length := by
+      simp [placedWrite_length]; omega
+    have := hw _ (List.getElem_mem hlt)
+    simp only [List.getElem_zip] at this
+    simpa using this
   · rename_i hc
     simp only [hc] at hw
     intro c hcw
@@ -293,10 +367,21 @@ theorem keccak_exec {rd : K → Option E} {pc fp out : ℕ} {om : Fin 4 → K} {
   split
   · rename_i c hp
     simp only [hp] at hout
-    obtain ⟨a, b, ha, hb, hw⟩ := hout
-    have ha' : rd (g ^ fp * g ^ out) = some a := by rw [← pow_add]; exact ha
-    have hb' : rd (g ^ fp * g ^ (out + 1)) = some b := by rw [← pow_add]; exact hb
-    simp only [ha', hb', guard_some hw, Option.bind_some, Option.pure_def]
+    obtain ⟨cells, hcl, hrd, h2, hb⟩ := hout
+    have hmap : (List.range (placedCells c)).mapM (fun k ↦ rd (g ^ fp * (g ^ k * g ^ out))) =
+        some cells := by
+      have hl : (List.range (placedCells c)).map (fun k ↦ cells.getD k 0) = cells := by
+        apply List.ext_getElem (by simp [hcl])
+        intro i h1 h2
+        simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show i < cells.length by omega)]
+      rw [← hl]
+      refine optMapM_eq _ fun k hk ↦ ?_
+      have hk' : k < cells.length := by rw [hcl]; exact List.mem_range.mp hk
+      rw [← pow_add, ← pow_add, Nat.add_comm k out, hrd k hk',
+        List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk', Option.getD_some]
+    simp only [hmap, Option.bind_some, Option.pure_def]
+    simp only [guard, hb, and_true, eq_true h2, ↓reduceIte]
+    rfl
   · rename_i hp
     simp only [hp] at hout
     have h : ∀ c : Fin 13, c.val < f.written →
@@ -313,7 +398,7 @@ theorem executeWith_keccak_next {rd : K → Option E} {r r' : Registers K} {om :
   obtain ⟨_, -, _, -, h⟩ := h
   split at h
   · simp only [Option.bind_eq_some_iff] at h
-    obtain ⟨_, -, _, -, _, -, h⟩ := h
+    obtain ⟨_, -, _, -, h⟩ := h
     exact (Option.some.inj h).symm
   · simp only [Option.bind_eq_some_iff] at h
     obtain ⟨_, -, h⟩ := h

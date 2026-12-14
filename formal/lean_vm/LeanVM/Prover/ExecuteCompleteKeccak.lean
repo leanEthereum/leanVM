@@ -20,14 +20,6 @@ open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
-theorem exMapM_eq {ε α β : Type} {f : α → Except ε β} {h : α → β} :
-    ∀ l : List α, (∀ x ∈ l, f x = .ok (h x)) → l.mapM f = .ok (l.map h)
-  | [], _ => rfl
-  | x :: l, H => by
-    rw [List.mapM_cons, H x (List.mem_cons_self ..), ok_bind,
-      exMapM_eq l fun y hy ↦ H y (List.mem_cons_of_mem _ hy), ok_bind]
-    rfl
-
 /-- Writes agreeing with `M` succeed. -/
 theorem Agree.putList {M : ℕ → E} :
     ∀ (l : List (ℕ × E)) (m : Mem), Agree m M → (∀ x ∈ l, x.1 < maxCells ∧ M x.1 = x.2) →
