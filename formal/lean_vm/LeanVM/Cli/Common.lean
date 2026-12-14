@@ -64,9 +64,9 @@ def hexDigit? (c : Char) : Option Nat :=
 def bitsLE (n : Nat) (bytes : List Nat) : BitVec n :=
   BitVec.ofNat n (bytes.foldr (fun b acc ↦ b + 256 * acc) 0)
 
-/-- A leanSPHINCS public key of exactly its `36` bytes. -/
+/-- A leanSPHINCS public key of exactly its `40` bytes. -/
 def sphincsPublicKey? (bytes : List UInt8) : Option Sphincs.PublicKey :=
-  if bytes.length = 36 then some (Sphincs.PublicKey.ofBytes bytes) else none
+  if bytes.length = 40 then some (Sphincs.PublicKey.ofBytes bytes) else none
 
 /-- A leanSPHINCS signature of exactly its `signatureByteCount` bytes. -/
 def sphincsSignature? (bytes : List UInt8) : Option Sphincs.Signature :=

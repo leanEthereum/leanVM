@@ -311,11 +311,11 @@ example (w : Vector E 4) : eval₂Mle (bytecodeColumn singletonColumnProgram).va
 
 /-- The flags of the first `KECCAK`: a block in the odd layout writing its state whole in the odd
 layout, flag word `1 + 2 + 8 = 11`. -/
-def flagsA : KeccakFlags := { odd := true, outOdd := true, outAll := true }
+def flagsA : KeccakFlags := { odd := true, outOdd := true, state := true }
 
 /-- The flags of the second: a block reading the value slots and writing its value at byte `6` of
 two cells, flag word `4 + 16 + 2^(5 + 3) = 276`. -/
-def flagsB : KeccakFlags := { outTwo := true, val := true, place := some 3 }
+def flagsB : KeccakFlags := { val := true, place := some 3 }
 
 /-- Sixteen instructions of the six kinds, with distinct operands among `K.ofBits 1` to
 `K.ofBits 67` in order of appearance (`K.ofBits 27` and `K.ofBits 57` unused), the three `DEREF`

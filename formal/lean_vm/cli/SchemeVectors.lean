@@ -15,7 +15,8 @@ the first argument overrides it) and on each scheme's rejected signatures
 (`known_answer_rejects.hex` beside each known answer):
 
 * the verification of each known answer, which must accept, and of the same signature with one
-  byte flipped, which must reject; leanXMSS's signature carries the known answer's leaf index;
+  byte flipped, which must reject; leanXMSS's known answer is at a fixed leaf index, which no
+  signature carries;
 * leanXMSS's signer on its known answer, from the secret key: the public parameter is the key's,
   the one-time signature is the signature's randomizer and chain values, and the tree's node beside
   the path at each of the levels `0` to `9` is the signature's (`xmssTreeLevels`: level `l` hashes
@@ -105,8 +106,11 @@ def xmssSignerSide (secretKey : LeanXmss.SecretKey) (root : Digest) (leafIndex :
     return (parameter, signed.map fun signed => (signed.1, List.ofFn signed.2), nodes) :
       StateM Unit (PublicParameter × Option (Randomizer × List Digest) × List Digest)).run' ()
 
+/-- The leaf index leanXMSS's known answer is signed at (`KNOWN_LEAF_INDEX`, `scheme.rs`). -/
+def knownLeafIndex : LeanXmss.LeafIndex := ⟨0xA5C37E19, by decide⟩
+
 /-- leanXMSS's known answer, its two lines the public key's and the signature's hex: its
-verification, which must accept at the leaf index `0xA5C37E19`, the signature with its last byte
+verification, which must accept at the leaf index `knownLeafIndex`, the signature with its last byte
 flipped, which must reject, and the signer's side from the secret key (`xmssSignerSide`): the
 public parameter is the key's, the one-time signature the signature's, and the tree's nodes beside
 the path its lower levels'. -/
@@ -121,10 +125,10 @@ def xmssKnownAnswerCases (lines : List String) : List (String × Verdict) :=
   | some publicKey, some signature, some flipped =>
     let fields := signature.fields
     let (parameter, signed, nodes) :=
-      xmssSignerSide (knownAnswerSecretKey lines.length) publicKey.fields.root fields.leafIndex message
-    [("verify", verdict (fields.leafIndex.val == 0xA5C37E19 &&
-        LeanXmss.verifyWithKeccak publicKey message signature)),
-      ("verify, a byte flipped", verdict !(LeanXmss.verifyWithKeccak publicKey message flipped)),
+      xmssSignerSide (knownAnswerSecretKey lines.length) publicKey.fields.root knownLeafIndex message
+    [("verify", verdict (LeanXmss.verifyWithKeccak publicKey knownLeafIndex message signature)),
+      ("verify, a byte flipped",
+        verdict !(LeanXmss.verifyWithKeccak publicKey knownLeafIndex message flipped)),
       ("public parameter", verdict (parameter == publicKey.fields.parameter)),
       ("one-time signature",
         verdict (signed == some (fields.randomizer, List.ofFn fields.chainValues))),
@@ -145,6 +149,23 @@ def rejectCase {PublicKey Signature : Type} (publicKeyOf? : List UInt8 → Optio
         signatureOf? (byteList (hexBytes ("0x" ++ signature))) with
       | some publicKey, some message, some signature => !(verify publicKey message signature)
       | _, _, _ => false
+    (name, if rejected then .pass else .fail)
+  | _ => ((line.take 32).toString, .fail)
+
+/-- One of leanXMSS's rejected signatures, a line `name leaf_index hex(public key) hex(message)
+hex(signature)`, the leaf index in decimal: its name, and whether the line is well formed and the
+verifier rejects it. -/
+def xmssRejectCase (line : String) : String × Verdict :=
+  match line.splitOn " " with
+  | [name, index, publicKey, message, signature] =>
+    let rejected := match index.toNat?, LeanXmss.PublicKey.ofBytes? (byteList (hexBytes ("0x" ++ publicKey))),
+        Message.ofBytes? (byteList (hexBytes ("0x" ++ message))),
+        LeanXmss.Signature.ofBytes? (byteList (hexBytes ("0x" ++ signature))) with
+      | some index, some publicKey, some message, some signature =>
+        if h : index < LeanXmss.lifetime then
+          !(LeanXmss.verifyWithKeccak publicKey ⟨index, h⟩ message signature)
+        else false
+      | _, _, _, _ => false
     (name, if rejected then .pass else .fail)
   | _ => ((line.take 32).toString, .fail)
 
@@ -173,8 +194,7 @@ def main (args : List String) : IO UInt32 := do
   let schemes : List (String × (String → String × Verdict)) :=
     [("lean_sphincs", rejectCase sphincsPublicKey? sphincsSignature?
         Sphincs.verifyWithKeccak),
-      ("lean_xmss", rejectCase LeanXmss.PublicKey.ofBytes? LeanXmss.Signature.ofBytes?
-        LeanXmss.verifyWithKeccak)]
+      ("lean_xmss", xmssRejectCase)]
   for (crate, case) in schemes do
     let scheme := crate.drop 5
     let rejects := crates / crate / "tests" / crate / "known_answer_rejects.hex"
