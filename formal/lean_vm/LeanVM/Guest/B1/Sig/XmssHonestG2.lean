@@ -72,18 +72,40 @@ theorem xh_tc_limb2 : ((xTc : Tm XName).eval (xHonest rd p pk e m sig)).limb 2 =
     (xdHint_ok (pk := pk) (m := m)) e.isLt (xh_hhis e rd p pk m sig)]
   exact limb2_wordN _
 
-theorem xh_xaTm_limb2 (i j : ℕ) :
+theorem xh_xaTm_limb2 {i j : ℕ} (hi : i < 256) (hj : j < 256) :
     ((xaTm i j).eval (xHonest rd p pk e m sig)).limb 2 = 0 := by
-  rw [xh_xaTm_eval, limb_add, limb2_wordN, limb2_wordN, add_zero]
+  rw [xh_xaTm_eval hi hj, limb_add, limb2_wordN, limb2_wordN, add_zero]
 
-/-- The grid's cells have zero top limbs. -/
-theorem xh_xGrid_limb2 {k : ℕ} (hk : k < 98) :
+theorem xh_getD_map_limb2 {f : ℕ → E} (hf : ∀ x, (f x).limb 2 = 0) (L : List ℕ) (i : ℕ) :
+    ((L.map f).getD i 0).limb 2 = 0 := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map]
+  rcases L[i]? with _ | x
+  · rfl
+  · exact hf x
+
+/-- A hinted stream cell has a zero top limb. -/
+theorem xh_keyStream_limb2 (v : List UInt8) (i : ℕ) : ((keyStream v).1.getD i 0).limb 2 = 0 := by
+  unfold keyStream
+  dsimp only
+  exact xh_getD_map_limb2 (fun _ ↦ rfl) _ _
+
+theorem xh_st_limb2 (k : ℕ) : (xHonest rd p pk e m sig (.st k)).limb 2 = 0 :=
+  xh_keyStream_limb2 _ _
+
+/-- The grid's cells have zero top limbs: cell `0` is zero, cells `1` to `97` hinted, cell `98` the edge. -/
+theorem xh_xGrid_limb2 {k : ℕ} (hk : k < 99) :
     ((xGrid k : Tm XName).eval (xHonest rd p pk e m sig)).limb 2 = 0 := by
-  by_cases h : k < 97
-  · rw [xh_xGrid_lt h, xh_st h]
+  by_cases h0 : k = 0
+  · subst h0
     rfl
-  · obtain rfl : k = 97 := by omega
-    have hx : (xGrid 97 : Tm XName) = .add (xEdge 0) (.mul yT (.add (xEdge 1) (xPow 16))) := by
+  by_cases h : k < 98
+  · have hne : k ≠ guest_const% LX_LAST - gridStart := by
+      show k ≠ 102 - 4
+      omega
+    simp only [xGrid, h0, hne, ↓reduceIte, Tm.eval]
+    exact xh_st_limb2 k
+  · obtain rfl : k = 98 := by omega
+    have hx : (xGrid 98 : Tm XName) = .add (xEdge 0) (.mul yT (.add (xEdge 1) (xPow 16))) := by
       simp only [xGrid, gridStart]
       rfl
     have h0 := edge_inK (xdEnds pk e m sig) 0
@@ -117,12 +139,12 @@ theorem xh_thValue_step {i j : ℕ} (hi : i < 80) (hj : j < 3) {outs : List (Tm 
     exact placedBytes_bytesCells hw
   have hl := xh_pair_limb2 hx
   refine thValue_sat_of ?_ ?_ hlen ?_ ?_ ho
-  · exact chainAddr_shr16 (e := e.val) (by omega) (by omega) (xh_xaTm_eval i j)
+  · exact chainAddr_shr16 (e := e.val) (by omega) (by omega) (xh_xaTm_eval (by omega) (by omega))
   · rw [hx1]
     exact slotTail_bytesCells w
   · rw [hp, xh_xaTm_pre (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig) (by omega) (by omega),
       hsv]
-  · exact thWords_tops xh_c0_limb2 xh_tc_limb2 (xh_xaTm_limb2 i j) rfl rfl rfl hl.1 hl.2 rfl rfl
+  · exact thWords_tops xh_c0_limb2 xh_tc_limb2 (xh_xaTm_limb2 (by omega) (by omega)) rfl rfl rfl hl.1 hl.2 rfl rfl
 
 theorem xh_placeAt_chainEndAt {i : ℕ} (hi : 2 ≤ i) : placeAt (chainEndAt i) = gridPlace i := by
   apply Fin.ext
@@ -132,7 +154,7 @@ theorem xh_placeAt_chainEndAt {i : ℕ} (hi : 2 ≤ i) : placeAt (chainEndAt i) 
 theorem xh_placeAt_zero : placeAt 0 = 0 := by decide
 
 theorem xh_placedCells_zero : placedCells 0 = 2 := by
-  simp [placedCells, keccakValueBytes]
+  simp [placedCells, placedCellsAt, keccakValueBytes]
 
 /-- **A chain's end cells** hold its end, the first two chains' in `vals`, the others' in the grid. -/
 theorem xh_chainEnd_cells {i : ℕ} (hi : i < 80) :

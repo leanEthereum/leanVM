@@ -151,7 +151,7 @@ theorem xh_encTerm {g : ℕ} (hg : g < 20) :
 /-! ## A chain's rows -/
 
 /-- The address term of chain `i`'s step `j` (`wots_chain`'s). -/
-abbrev xaTm (i j : ℕ) : Tm XName := if chainAddr i j = 0 then xKp else .add xKp (cn (chainAddr i j))
+abbrev xaTm (i j : ℕ) : Tm XName := chainStepAddr xKp i j
 
 theorem wordN_zero' : wordN 0 = (0 : E) := rfl
 
@@ -164,12 +164,10 @@ variable {h : Hint} {rn : ℕ}
 theorem xh_hhis (e : LeafIndex) (rd : Reader) (p : E) (pk : PublicKey) (m : Message) (sig : Signature) :
     ∀ k < 4, xHonest rd p pk e m sig (.his k) = word (e.val / 2 ^ (8 * k)) 0 := fun _ _ ↦ rfl
 
-theorem xh_xaTm_eval (i j : ℕ) :
-    (xaTm i j).eval (xHonest rd p pk e m sig) = wordN (kpNum e.val) + wordN (chainAddr i j) := by
-  have hkp := xh_xKp_word (ρ := xHonest rd p pk e m sig) (e := e.val) e.isLt (xh_hhis e rd p pk m sig)
-  by_cases h0 : chainAddr i j = 0
-  · simp only [xaTm, h0, ↓reduceIte, hkp, wordN_zero', add_zero]
-  · simp only [xaTm, h0, ↓reduceIte, Tm.eval, hkp, cn]
+theorem xh_xaTm_eval {i j : ℕ} (hi : i < 256) (hj : j < 256) :
+    (xaTm i j).eval (xHonest rd p pk e m sig) = wordN (kpNum e.val) + wordN (adrsW i j) := by
+  rw [xaTm, chainStepAddr_eval hi hj,
+    xh_xKp_word (ρ := xHonest rd p pk e m sig) (e := e.val) e.isLt (xh_hhis e rd p pk m sig)]
 
 theorem xh_xaTm_pre {i j : ℕ} (hi : i < 256) (hj : j < 256) :
     thPre ((xC0 : Tm XName).eval (xHonest rd p pk e m sig)) ((xTc : Tm XName).eval (xHonest rd p pk e m sig))
@@ -178,11 +176,6 @@ theorem xh_xaTm_pre {i j : ℕ} (hi : i < 256) (hj : j < 256) :
   have ho := xdHint_ok (pk := pk) (m := m)
   have := xh_chain_pre hw ho e.isLt (xh_hhis e rd p pk m sig) hi hj
   rw [xdHint_pBytes] at this
-  have e1 : (xaTm i j).eval (xHonest rd p pk e m sig) =
-      (Tm.add xKp (cn (chainAddr i j)) : Tm XName).eval (xHonest rd p pk e m sig) := by
-    rw [xh_xaTm_eval (rd := rd) (p := p) (pk := pk) (m := m) (sig := sig)]
-    simp only [Tm.eval, xh_xKp_word e.isLt (xh_hhis e rd p pk m sig)]
-  rw [e1]
   exact this
 
 /-- **Chain `i`'s slot pair `k`** in the arm its group's byte takes: the cells of its value `k` steps
