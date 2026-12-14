@@ -5,7 +5,7 @@ public import Spec.Keccak
 /-!
 # Hash-based signatures: what leanXMSS and leanSPHINCS share
 
-Both schemes' verifiers (`Spec/LeanXmss.lean`, `Spec/LeanSphincs.lean`) work on byte strings
+Both schemes' verifiers (`Spec/Schemes/LeanXmss.lean`, `Spec/Schemes/LeanSphincs.lean`) work on byte strings
 (`Bytes`), leanSPHINCS's in FIPS 205's layout, with Keccak-256 (`keccak`) as their hash and WOTS+C
 as their one-time signature (the repositories `ethereum/lean-xmss` and `ethereum/lean-sphincs`).
 What they share: the 36-byte message (`Message`), big-endian numbers (`bigEndian`, `ofBigEndian`)

@@ -1,9 +1,9 @@
 module
 
 public import Spec.Guest.Batching
-public import Spec.LeanXmss
-public import Spec.LeanSphincs
-public import Spec.LeanDa
+public import Spec.Schemes.LeanXmss
+public import Spec.Schemes.LeanSphincs
+public import Spec.Schemes.LeanDa
 public import Spec.Data.Bytecode
 
 /-!
@@ -18,7 +18,7 @@ execution of the guest program establishes, `NodeRelation`, and what a proof of 
 `Security/GuestSoundness.lean`'s.
 
 The guest program is `guests/lean_ethereum.py`, cited by its items' names. The signature schemes
-are `LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
+are `Spec/Schemes/LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
 `LeanDa.lean`'s.
 -/
 

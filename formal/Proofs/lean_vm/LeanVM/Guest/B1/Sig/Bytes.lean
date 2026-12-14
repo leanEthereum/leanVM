@@ -8,7 +8,7 @@
 module
 
 public import Common.LeanXmss.Fields
-public import Spec.LeanSphincs
+public import Spec.Schemes.LeanSphincs
 public import Common.MessageValue
 public import LeanVM.Guest.KeccakBytes
 public import LeanVM.Guest.Value.KeccakLayout

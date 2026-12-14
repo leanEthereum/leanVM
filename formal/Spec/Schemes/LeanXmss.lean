@@ -1,6 +1,6 @@
 module
 
-public import Spec.HashSignatures
+public import Spec.Schemes.HashSignatures
 
 /-!
 # leanXMSS: verification
@@ -8,7 +8,7 @@ public import Spec.HashSignatures
 The scheme specified in the repository `ethereum/lean-xmss`: one Merkle tree of height 32 over
 `2^32` WOTS+C one-time keys, hashed as FIPS 205 hashes SLH-DSA's trees, with Keccak-256. A leaf
 index `e < 2^32` names one-time key `e`, the tree's leaf `e`. What it shares with leanSPHINCS is
-`Spec/HashSignatures.lean`'s (namespace `HashSig`).
+`Spec/Schemes/HashSignatures.lean`'s (namespace `HashSig`).
 
 * A public key is `root ‖ P`, 36 bytes; a message 36 bytes; a signature
   `LE_32(e) ‖ R ‖ y_0 ‖ ... ‖ y_71 ‖ π_0 ‖ ... ‖ π_31`, 1894 bytes: the leaf index, then the

@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.FlatLift
-import Spec.LeanDa
+import Spec.Schemes.LeanDa
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Budget.Kids
 public import LeanVM.Guest.Memory.PlacedIn

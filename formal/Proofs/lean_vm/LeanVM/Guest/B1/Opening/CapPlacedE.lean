@@ -12,7 +12,7 @@ public import LeanVM.Guest.Lift.OsCallees
 public import LeanVM.Guest.B1.Place.OsMean
 import LeanVM.Guest.Memory.GuestFresh
 import LeanVM.Guest.Memory.Retemp
-import Spec.LeanDa
+import Spec.Schemes.LeanDa
 
 /-!
 # Leaves, exact trees

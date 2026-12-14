@@ -1,12 +1,12 @@
 module
 
-public import Spec.LeanSphincs
+public import Spec.Schemes.LeanSphincs
 public import Common.LeanXmss.Fields
 
 /-!
 # leanSPHINCS's verifier over a permutation
 
-The statement's leanSPHINCS verifier (`Spec/LeanSphincs.lean`, `Sphincs.verify`) hashes with
+The statement's leanSPHINCS verifier (`Spec/Schemes/LeanSphincs.lean`, `Sphincs.verify`) hashes with
 Keccak-256. The guest's proofs read it in this form: every routine over a permutation `π` of the
 Keccak state in any monad (`Sphincs.OverPermutation`), so that a rewrite through a hash never
 evaluates Keccak-f, and `Sphincs.OverPermutation.verifyWithKeccak` at Keccak-f[1600] in `Id`.

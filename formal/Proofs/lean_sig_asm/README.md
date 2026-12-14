@@ -1,6 +1,6 @@
 # Machine-code proofs of the leanSPHINCS verifier
 
-`formal/Proofs/lean_sig_asm` proves that the x86-64 and AArch64 assembly that the pinned `rustc` emits for `lean_sphincs::verify` (`sphincs_verify`), and for the two bindings wrappers `sphincs_verify_bool` and `sphincs_verify_checked`, returns the verdict of `Sphincs.verify` (`formal/Spec/LeanSphincs.lean`) on raw wire bytes. The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/Proofs/elf`.
+`formal/Proofs/lean_sig_asm` proves that the x86-64 and AArch64 assembly that the pinned `rustc` emits for `lean_sphincs::verify` (`sphincs_verify`), and for the two bindings wrappers `sphincs_verify_bool` and `sphincs_verify_checked`, returns the verdict of `Sphincs.verify` (`formal/Spec/Schemes/LeanSphincs.lean`) on raw wire bytes. The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/Proofs/elf`.
 
 [`TCB.md`](TCB.md) says what the theorems prove, what is checked, what is trusted, and which shipped artifact holds the proved bytes.
 
@@ -69,7 +69,7 @@ A call meets the callee's precondition. Every precondition reads the arguments f
 | Part | Where | Role |
 | --- | --- | --- |
 | Statement files and their closure | above | say what is proved; read, not proved |
-| Specification | `formal/Spec/LeanSphincs.lean`, `formal/Bridge/Native/Sphincs/Layout.lean` | `Sphincs.verify`, `checkedErrorCode` |
+| Specification | `formal/Spec/Schemes/LeanSphincs.lean`, `formal/Bridge/Native/Sphincs/Layout.lean` | `Sphincs.verify`, `checkedErrorCode` |
 | Assembly ingestion | `formal/Bridge/RustcIngest/` (Lean meta code, about 1,100 lines: `wc -l formal/Bridge/RustcIngest/*.lean`) | turns `formal/Bridge/rustc/asm/*.s` into the Kraken programs during elaboration |
 | Kraken's parsers and printers | `Kraken/{X64,AArch64}/Parser*` in the pinned Kraken (about 6,000 lines without tests) | the parsers turn assembly text into `Program` values, through `implemented_by` an `unsafe` function; `Proofs/lean_sig_asm/ingest/faithful.sh` uses the printers |
 | Kraken's semantics | `Kraken/{X64,AArch64}/Semantics.lean` in the pinned Kraken | `step1`, the meaning of each instruction |
@@ -129,4 +129,4 @@ formal/Proofs/lean_sig_asm/run/empirical-check.sh --callers native,go
 - **Linked files**: the theorems are about the programs at a layout. `check-linked-elf-{x64,arm}` checks that a linked file holds them at the layout it reports; no theorem is about the file's bytes ([`TCB.md`](TCB.md)).
 - **Operations other than `verify`**: key generation, signing and the serialization writers.
 
-The theorems take the key, the message and the signature as the byte types of `formal/Spec/LeanSphincs.lean` (`Sphincs.PublicKey`, `HashSig.Message`, `Sphincs.Signature`), so the statement reads their fields with its own readers.
+The theorems take the key, the message and the signature as the byte types of `formal/Spec/Schemes/LeanSphincs.lean` (`Sphincs.PublicKey`, `HashSig.Message`, `Sphincs.Signature`), so the statement reads their fields with its own readers.

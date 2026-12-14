@@ -3,7 +3,7 @@ module
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import VCVio.OracleComp.Constructions.SampleableType
 public import Mathlib.Algebra.Algebra.ZMod
-public import Spec.LeanDa
+public import Spec.Schemes.LeanDa
 public import Common.FieldLaws
 public import Common.LeanDa.WithHash
 

@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Main.KidsT
 public import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.Memory.GuestWf
 public import LeanVM.Guest.Memory.Retemp
-import Spec.LeanDa
+import Spec.Schemes.LeanDa
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
 

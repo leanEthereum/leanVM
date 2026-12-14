@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanSphincs
+public import Spec.Schemes.LeanSphincs
 
 /-!
 # The byte lengths of leanSPHINCS's inputs

@@ -1,12 +1,12 @@
 module
 
-public import Spec.LeanXmss
+public import Spec.Schemes.LeanXmss
 public import Common.MessageValue
 
 /-!
 # leanXMSS's verifier on its fields, over a permutation
 
-The statement's leanXMSS verifier (`Spec/LeanXmss.lean`, `LeanXmss.verify`) reads byte strings and
+The statement's leanXMSS verifier (`Spec/Schemes/LeanXmss.lean`, `LeanXmss.verify`) reads byte strings and
 hashes with Keccak-256. The guest's proofs read it in this form: the key's and the signature's
 fields as bit vectors (`PublicKeyFields`, `SignatureFields`, each value the little-endian number
 of its 18 bytes), every routine over a permutation `π` of the Keccak state in any monad

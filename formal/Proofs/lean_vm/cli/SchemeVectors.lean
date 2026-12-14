@@ -6,7 +6,7 @@ import LeanVM.Cli.Common
 # `scheme-vectors`: the crates' test vectors on the statement's signature schemes, compiled
 
 `lake exe scheme-vectors` runs the statement's leanSPHINCS and leanXMSS verifiers
-(`Spec/LeanSphincs.lean`, `Spec/LeanXmss.lean`) on each scheme's known answer (`lean_sphincs/tests/lean_sphincs/known_answer.hex`,
+(`Spec/Schemes/LeanSphincs.lean`, `Spec/Schemes/LeanXmss.lean`) on each scheme's known answer (`lean_sphincs/tests/lean_sphincs/known_answer.hex`,
 `lean_xmss/tests/lean_xmss/known_answer.hex`, under this repository's `crates`, `../../../crates`;
 the first argument overrides it) and on each scheme's rejected signatures
 (`known_answer_rejects.hex` beside each known answer):

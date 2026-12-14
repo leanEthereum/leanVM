@@ -1,13 +1,13 @@
 module
 
-public import Spec.HashSignatures
+public import Spec.Schemes.HashSignatures
 
 /-!
 # leanSPHINCS: verification
 
 The scheme specified in the repository `ethereum/lean-sphincs`: SLH-DSA (FIPS 205) with
 Keccak-256, WOTS+C as its one-time signature, and a hypertree of three layers of different heights.
-What it shares with leanXMSS is `Spec/HashSignatures.lean`'s (namespace `HashSig`).
+What it shares with leanXMSS is `Spec/Schemes/HashSignatures.lean`'s (namespace `HashSig`).
 
 * A public key is `P ‖ root`, 36 bytes; a message 36 bytes; a signature 5646 bytes: the randomizer
   `R`, then per FORS tree its leaf's secret and path, then per layer from the bottom up the WOTS+C

@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Sig.WotsRef
 public import LeanVM.Guest.B1.Sig.Names
 public import LeanVM.Guest.B1.Sig.KBlock
 public import LeanVM.Guest.Value.KeccakChain
-public import Spec.LeanSphincs
+public import Spec.Schemes.LeanSphincs
 import LeanVM.Semantics.KeccakBytes
 import LeanVM.Guest.Value.Tower
 import Mathlib.Data.List.GetD

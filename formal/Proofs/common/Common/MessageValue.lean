@@ -1,6 +1,6 @@
 module
 
-public import Spec.HashSignatures
+public import Spec.Schemes.HashSignatures
 
 /-!
 # Bytes as little-endian numbers

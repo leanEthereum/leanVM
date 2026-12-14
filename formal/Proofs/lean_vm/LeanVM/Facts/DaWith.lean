@@ -9,7 +9,7 @@
 module
 
 import Fast.Keccak
-public import Spec.LeanDa
+public import Spec.Schemes.LeanDa
 
 namespace LeanVM.Da
 

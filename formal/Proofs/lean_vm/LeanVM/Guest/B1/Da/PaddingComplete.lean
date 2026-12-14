@@ -16,7 +16,7 @@ import LeanVM.Guest.Data.ValNames.da_padding
 meta import LeanVM.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
-public import Spec.LeanDa
+public import Spec.Schemes.LeanDa
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Tactic.NormNum

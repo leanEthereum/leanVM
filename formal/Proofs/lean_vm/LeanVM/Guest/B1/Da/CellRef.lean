@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.Ref.Link
 public import LeanVM.Guest.Ref.Keccak
 public import LeanVM.Guest.B1.Digest.Chain
-public import Spec.LeanDa
+public import Spec.Schemes.LeanDa
 public import LeanVM.Guest.B1.Da.Interface
 public import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Data.Source

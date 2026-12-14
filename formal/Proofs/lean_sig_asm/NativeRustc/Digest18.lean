@@ -2,7 +2,7 @@ module
 
 public import NativeRustc.Digest
 public import NativeRustc.Keccak.Hasher
-public import Spec.LeanSphincs
+public import Spec.Schemes.LeanSphincs
 
 /-!
 # The length of Keccak-256's bytes

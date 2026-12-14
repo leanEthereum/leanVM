@@ -11,13 +11,12 @@ pp.unicode.fun = true
 # No requirement: the specification imports only Lean's core and `Std.Data.HashMap`.
 
 # The specification: what an implementation of leanVM computes. The files are `Spec/*.lean`
-# (modules `Spec.<Name>`), the verifier's pieces `Spec/Verifier/*.lean`, the honest prover's
+# (modules `Spec.<Name>`), the verifier's pieces `Spec/Verifier/*.lean`, the schemes' `Spec/Schemes/*.lean`, the honest prover's
 # `Spec/Prover/*.lean`, the guest's `Spec/Guest/*.lean` and the generated guest data `Spec/Data/*.lean`; the package directory
 # is `Spec/`, so the sources are found from its parent.
 [[lean_lib]]
 name = "Spec"
 srcDir = ".."
-globs = ["Spec.Keccak", "Spec.HashSignatures", "Spec.LeanXmss", "Spec.LeanSphincs",
-  "Spec.Field", "Spec.LeanDa", "Spec.LeanIsa",
+globs = ["Spec.Keccak", "Spec.Field", "Spec.LeanIsa",
   "Spec.LeanVm",
-  "Spec.Verifier.+", "Spec.Data.+", "Spec.Prover.+", "Spec.Guest.+"]
+  "Spec.Verifier.+", "Spec.Data.+", "Spec.Prover.+", "Spec.Guest.+", "Spec.Schemes.+"]

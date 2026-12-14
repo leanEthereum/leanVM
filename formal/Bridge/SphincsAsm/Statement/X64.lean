@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanSphincs
+public import Spec.Schemes.LeanSphincs
 public import Bridge.SphincsAsm.Statement.Decode
 public import Bridge.Native.Sphincs.Layout
 public import Bridge.Elf.X64.Basic

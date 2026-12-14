@@ -2,7 +2,7 @@ module
 
 public import NativeRustc.Sphincs.Model
 public import NativeRustc.Digest18
-public import Spec.LeanSphincs
+public import Spec.Schemes.LeanSphincs
 
 /-!
 # The address and the tweakable hash are the statement's
