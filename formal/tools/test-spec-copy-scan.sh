@@ -3,8 +3,9 @@
 # the copy or to the stub's case data must fail, for its reason: an attribute line above the copy's `log2Ceil`, a
 # second `namespace` line, an added `attribute` command, a changed expected word in a guard, a guard removed, a
 # changed log size in a case record, every one-line guard in a line comment, every guard in a block comment, a guard
-# followed by `|| true`, a lone carriage return in a line comment, and a no-break space. A change to the definitions
-# themselves is `test-spec-copy-check.sh`'s.
+# followed by `|| true`, a lone carriage return in a line comment, a no-break space, a `binder_predicate` after the
+# copy's `log2Ceil`, a `macro_rules` in another module of the package, and a term macro there. A change to the
+# definitions themselves is `test-spec-copy-check.sh`'s.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 formal=$(dirname "$here")
@@ -114,3 +115,25 @@ edit "s/^  (placed\\.1, log2Ceil placed\\.2)\$/ $(printf '\302\240')(placed.1, l
   "$work/no_break_space/$copy"
 expect_status 1 no_break_space
 grep -qF 'the character U+00A0' "$work/no_break_space.out"
+
+# A command that the frame read as part of `log2Ceil`'s before `binder_predicate` started one.
+fresh absorbed
+edit 's/^def log2Ceil .*$/&\
+binder_predicate x " >>> " y:term => `($x > $y)/' "$work/absorbed/$copy"
+expect_status 1 absorbed
+grep -qF 'command 6 is not `def stackOffsets ...`: binder_predicate' "$work/absorbed.out"
+grep -qF '`binder_predicate`, which adds or extends syntax' "$work/absorbed.out"
+
+# A `macro_rules` in another module of the package, which would send `stackOffsets` in the modules after it to a
+# wrapper; and a macro under a listed keyword in a file that does not list it, for terms.
+fresh macro_rules
+printf '%s\n' 'macro_rules | `(stackOffsets $s) => `(StackOffsetsX64.layoutOf $s)' \
+  > "$work/macro_rules/stack_offsets_x64/StackOffsetsX64/Planted.lean"
+expect_status 1 macro_rules
+grep -qF 'stack_offsets_x64/StackOffsetsX64/Planted.lean:1: `macro_rules`' "$work/macro_rules.out"
+
+fresh term_macro
+printf '%s\n' 'local macro "row_step" : term => `(0)' \
+  > "$work/term_macro/stack_offsets_x64/StackOffsetsX64/Planted.lean"
+expect_status 1 term_macro
+grep -qF 'stack_offsets_x64/StackOffsetsX64/Planted.lean:1: `macro`' "$work/term_macro.out"

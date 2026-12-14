@@ -26,6 +26,11 @@ Fails, listing each hit, on:
   `namespace StackOffsetsX64.StackOffsetsSpec`, the definitions of `bitLength`, `log2Ceil` and `stackOffsets`, each
   starting `def` and its name with no attribute or modifier, `end` and `open` of the namespace, and one or more guards
   `#guard stackOffsets [input] == ([expected], log)` with nothing after them;
+* in any `.lean` file of `stack_offsets_x64` (`.lake` aside), the copy included, a command that adds or extends
+  syntax or exports a name under another (`macro_rules`, `macro`, `notation`, `infix`, `infixl`, `infixr`, `prefix`,
+  `postfix`, `syntax`, `elab`, `elab_rules`, `export`, `binder_predicate`, with any modifier), but the tactic macros
+  of `TACTIC_MACROS`: such a command could make unchanged text name a wrapper in place of the copy's definitions,
+  which `spec-copy-check.sh` checks only for the end theorems' `SortedReturned`;
 * a case record of `stack_offsets_x64/replay/start-stack-table.S` (`.quad inputN, length, expectedN, log`) with at
   most 96 entries, the lengths that the proofs cover, or a case of `SMALL_CASES`, for which the copy holds no guard
   with the case's input, expected offsets and log size; or a guard that matches no such case. `replay.sh` checks the
@@ -42,6 +47,7 @@ _escape_scan = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_escape_scan)
 strip_comments = _escape_scan.strip_comments
 read_lean = _escape_scan.read_lean
+RAW, CHAR, ident_tail = _escape_scan.RAW, _escape_scan.CHAR, _escape_scan.ident_tail
 
 COPY = "stack_offsets_x64/StackOffsetsX64/StackOffsetsSpec.lean"
 NAMESPACE = "StackOffsetsX64.StackOffsetsSpec"
@@ -50,6 +56,39 @@ DEFINITIONS = ("bitLength", "log2Ceil", "stackOffsets")
 # definition of a name.
 FRAME = ["module", "@[expose] public section", f"namespace {NAMESPACE}",
          *(re.compile(rf"def {name} .*") for name in DEFINITIONS), f"end {NAMESPACE}", f"open {NAMESPACE}"]
+PACKAGE = "stack_offsets_x64"
+SYNTAX = re.compile(r"(?<![\w.'!?«»])(macro_rules|macro|notation|infixl|infixr|infix|prefix|postfix|syntax|"
+                    r"elab_rules|elab|export|binder_predicate)(?![\w'!?«»])")
+TACTIC_MACRO = re.compile(r'macro "(\w+) ?"[^\n]*: tactic =>')
+# The package's tactic macros, by file and keyword. Each adds a tactic under a keyword that no Lean, Std or Kraken
+# syntax uses, so it changes how no existing text elaborates, and runs only in the proofs that call it; no file that
+# holds one names `stackOffsets`, `log2Ceil` or `bitLength`. They package repeated proof steps: stepping a row
+# (`row_step`, `body_step`, `sort_step`), unfolding an instruction's meaning (`interpret`, `interpret_address`,
+# `addressing`, `normalize`), discharging a memory side condition (`address_bound`, `mem_present`, `mem_load`,
+# `keep_loads`, `keep_bytes`, `keep_witness_loads`, `words_at`, `sort_store`), a placement from the stub's
+# (`from_stub`), the file's lengths and slices (`file_lengths`, `file_slice`) and a sentinel check (`sentinel_check`).
+TACTIC_MACROS = {
+    ("StackOffsetsX64/Allocator.lean", "normalize"),
+    ("StackOffsetsX64/MachineSteps.lean", "address_bound"),
+    ("StackOffsetsX64/MachineSteps.lean", "addressing"),
+    ("StackOffsetsX64/MachineSteps.lean", "body_step"),
+    ("StackOffsetsX64/MachineSteps.lean", "interpret"),
+    ("StackOffsetsX64/MachineSteps.lean", "interpret_address"),
+    ("StackOffsetsX64/MachineSteps.lean", "keep_loads"),
+    ("StackOffsetsX64/MachineSteps.lean", "mem_load"),
+    ("StackOffsetsX64/MachineSteps.lean", "mem_present"),
+    ("StackOffsetsX64/MachineSteps.lean", "row_step"),
+    ("StackOffsetsX64/Program.lean", "from_stub"),
+    ("StackOffsetsX64/RunImage.lean", "file_lengths"),
+    ("StackOffsetsX64/RunImage.lean", "file_slice"),
+    ("StackOffsetsX64/Singleton.lean", "keep_bytes"),
+    ("StackOffsetsX64/Singleton.lean", "keep_witness_loads"),
+    ("StackOffsetsX64/SortContracts.lean", "words_at"),
+    ("StackOffsetsX64/SortEntry.lean", "sort_step"),
+    ("StackOffsetsX64/SortEntry.lean", "sort_store"),
+    ("StackOffsetsX64/StockRun.lean", "interpret"),
+    ("StackOffsetsX64/StockRun.lean", "sentinel_check"),
+}
 STUB = "stack_offsets_x64/replay/start-stack-table.S"
 MAX_LENGTH = 96
 # Inputs that no stub case covers, with their results worked from the definition: one block of `2 ^ 1`, two equal
@@ -70,7 +109,7 @@ KEYWORDS = {
     "coinductive", "module", "import", "namespace", "section", "end", "open", "export", "variable", "universe",
     "set_option", "attribute", "mutual", "initialize", "builtin_initialize", "macro", "macro_rules", "syntax", "elab",
     "elab_rules", "notation", "infix", "infixl", "infixr", "prefix", "postfix", "declare_syntax_cat", "unif_hint",
-    "add_decl_doc", "register_option"}
+    "add_decl_doc", "register_option", "binder_predicate"}
 # An attribute's opening, or a word: a keyword, a `#` command (but `#v[`, a vector literal) or a name's component. A
 # word directly after a name character or a `.` continues a name, as in `Nat.log2` or `x.end`.
 WORD = re.compile(r"@\[|(?<![\w.'!?«»])#?[^\W\d][\w'!?]*")
@@ -105,6 +144,56 @@ def commands(code):
     return [text for text in (" ".join(code[a:b].split()) for a, b in bounds) if text]
 
 
+def blank_literals(code):
+    """`code`, its comments blanked, with the insides of its string, raw string and character literals and `«»` names
+    blanked too, each lexed as `strip_comments` lexes it."""
+    out, i, n = [], 0, len(code)
+    while i < n:
+        c, j = code[i], None
+        if c == "r" and not ident_tail(code, i) and (i == 0 or code[i - 1] != ".") and RAW.match(code, i):
+            m = RAW.match(code, i)
+            j = code.find('"' + m.group(1), m.end())
+            j = n if j < 0 else j + 1 + len(m.group(1))
+        elif c == "«" and code.find("»", i) >= 0:
+            j = code.find("»", i) + 1
+        elif c == '"':
+            j = i + 1
+            while j < n and code[j] != '"':
+                j += 2 if code[j] == "\\" else 1
+            j += 1
+        elif c == "'" and not ident_tail(code, i) and CHAR.match(code, i):
+            j = CHAR.match(code, i).end()
+        if j is None:
+            out.append(c)
+            i += 1
+        else:
+            out.append("".join("\n" if ch == "\n" else " " for ch in code[i:j]))
+            i = j
+    return "".join(out)
+
+
+def syntax_hits(formal):
+    """The commands of `SYNTAX` in the package's `.lean` files that `TACTIC_MACROS` does not list. Characters that Lean
+    and Python read differently are `escape-scan.py`'s to report, in these files."""
+    hits = []
+    top = os.path.join(formal, PACKAGE)
+    for root, subdirs, files in os.walk(top):
+        subdirs[:] = sorted(d for d in subdirs if d != ".lake")
+        for name in sorted(files):
+            if not name.endswith(".lean"):
+                continue
+            path = os.path.join(root, name)
+            rel = os.path.relpath(path, top).replace(os.sep, "/")
+            stripped = strip_comments(read_lean(path)[0])
+            for m in SYNTAX.finditer(blank_literals(stripped)):
+                tactic = TACTIC_MACRO.match(stripped, m.start()) if m.group(1) == "macro" else None
+                if tactic is None or (rel, tactic.group(1)) not in TACTIC_MACROS:
+                    line = stripped.count("\n", 0, m.start()) + 1
+                    hits.append(f"{PACKAGE}/{rel}:{line}: `{m.group(1)}`, which adds or extends syntax or exports a"
+                                " name")
+    return hits
+
+
 def words(items):
     return [int(x, 0) for x in items.replace(",", " ").split()]
 
@@ -112,7 +201,7 @@ def words(items):
 def stub_cases(text):
     """The case records of at most `MAX_LENGTH` entries, as (input words, expected words, log size)."""
     labels, current = {}, None
-    for line in text.splitlines():
+    for line in text.split("\n"):
         label = re.match(r"^(\w+):\s*$", line)
         if label:
             current = label.group(1)
@@ -124,7 +213,7 @@ def stub_cases(text):
         elif line.strip():
             current = None
     cases = set()
-    for line in text.splitlines():
+    for line in text.split("\n"):
         record = RECORD.match(line)
         if not record:
             continue
@@ -143,6 +232,7 @@ def stub_cases(text):
 def main(formal):
     text, hits = read_lean(os.path.join(formal, COPY))
     copy = commands(strip_comments(text))
+    hits += syntax_hits(formal)
     for position, expected in enumerate(FRAME):
         command = copy[position] if position < len(copy) else ""
         if command != expected if isinstance(expected, str) else not expected.fullmatch(command):
@@ -156,7 +246,7 @@ def main(formal):
         else:
             hits.append(f"{COPY}: a command after the namespace that is no guard: {command[:100]}")
     try:
-        with open(os.path.join(formal, STUB), encoding="utf-8") as f:
+        with open(os.path.join(formal, STUB), encoding="utf-8", newline="") as f:
             cases = stub_cases(f.read())
     except ValueError as error:
         hits.append(str(error))

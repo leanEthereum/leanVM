@@ -14,12 +14,18 @@ Run by `spec-copy-check.sh`, which gives each mode its search path, beside the t
   such as a shadow of a core name or a local instance (a local macro changes the term itself). It fails unless both
   sides reach the same declarations, each of the same kind with the same universe parameters, type and value up to
   the mapping, and reach outside them only declarations of `Init` and `Std`, which both sides load from the one
-  toolchain. Equal text in two files can elaborate to different terms: this compares the terms.
+  toolchain. Equal text in two files can elaborate to different terms: this compares the terms. It also fails when
+  the copy's module declares anything beyond what the three reach, and when, in the statement's modules it loads, a
+  declaration other than `busLayout` and `placementsOf` names the statement's `stackOffsets` or either of those two
+  does not name it (`statementUsers`): a local macro after the definition could send the statement's uses to a
+  wrapper while the definition itself stays the copy's.
 * `refers PATH MODULE THEOREM...`: imports `MODULE` and follows, from the types of the theorems, the constants named
   by every type, the value of every definition and the constructors of every inductive type, not the proofs. It
   fails unless the constants it reaches whose name has a component `stackOffsets`, `log2Ceil` or `bitLength` are
-  exactly the copy's three and their auxiliary declarations, with the copy's `stackOffsets` among them: so the end
-  theorems state their result against the copy, not against another declaration of the name.
+  exactly the copy's three and their auxiliary declarations, declared in the copy's module, with the copy's
+  `stackOffsets` among them, and unless `StackOffsetsX64.BodySorted.SortedReturned`, which states the result, is
+  reached and names the copy's `stackOffsets` itself: so the end theorems state their result against the copy, not
+  against another declaration of the name or a wrapper that an `export` or a macro puts in its place.
 -/
 
 open Lean
@@ -36,6 +42,23 @@ private def inCore (env : Environment) (c : Name) : Bool :=
   match env.getModuleIdxFor? c with
   | some i => let m := env.header.moduleNames[i.toNat]!; (`Init).isPrefixOf m || (`Std).isPrefixOf m
   | none => false
+
+/-- The module that declares `c`, if any. -/
+private def moduleOf (env : Environment) (c : Name) : Option Name :=
+  (env.getModuleIdxFor? c).map (env.header.moduleNames[·.toNat]!)
+
+/-- The constants that the type and the value of `c` name. -/
+private def namesDirectly (env : Environment) (c : Name) : Array Name :=
+  match env.find? c with
+  | some ci => ci.type.getUsedConstants ++ ((ci.value? (allowOpaque := true)).map (·.getUsedConstants)).getD #[]
+  | none => #[]
+
+/-- The statement's declarations that name its `stackOffsets`, in the modules that `same` loads: `busLayout` and
+`placementsOf`, which lay out the bus and the committed columns. Every use of `stackOffsets` in those modules goes
+through one of them, so a declaration that names it beside them, a wrapper that a local macro puts in its place, fails;
+`LeanVmGuestProver`, which needs the generated data, is not loaded. -/
+private def statementUsers : List Name :=
+  [`LeanVM.Protocol.Verifier.busLayout, `LeanVM.Protocol.Verifier.placementsOf]
 
 /-- The root among `roots` that `c` is, or that `c` is named under. -/
 private def rootOf (roots : List Name) (c : Name) : Option Name :=
@@ -123,6 +146,16 @@ private def same (env : Environment) : List String := Id.run do
     let (kind, levels, type, value, safety) := shape a
     if (kind, levels, rename type, value.map rename, safety) != shape b then
       errors := errors ++ [s!"`{d}` differs from the statement's `{c}` as a kernel declaration"]
+  for (c, _) in env.constants.map₁.toList do
+    if moduleOf env c == some `StackOffsetsX64.StackOffsetsSpec && !copy.contains c then
+      errors := errors ++ [s!"the copy's module declares `{c}`, which its definitions do not reach"]
+    let stackOffsets := `LeanVM.Protocol.Verifier.stackOffsets
+    if (moduleOf env c).any (`Statement).isPrefixOf && !stmt.contains c &&
+        (namesDirectly env c).contains stackOffsets && (rootOf statementUsers c).isNone then
+      errors := errors ++ [s!"`{c}` names the statement's `stackOffsets`, beside `busLayout` and `placementsOf`"]
+  for c in statementUsers do
+    if !(namesDirectly env c).contains `LeanVM.Protocol.Verifier.stackOffsets then
+      errors := errors ++ [s!"`{c}` does not name the statement's `stackOffsets`"]
   return errors
 
 private def refers (env : Environment) (theorems : List Name) : List String := Id.run do
@@ -132,8 +165,15 @@ private def refers (env : Environment) (theorems : List Name) : List String := I
   for c in seen.toList do
     if c.components.any (fun part => names.contains part.toString) && (rootOf copyRoots c).isNone then
       errors := errors ++ [s!"the end theorems reach `{c}`, which is not the copy's"]
+    if (rootOf copyRoots c).isSome && moduleOf env c != some `StackOffsetsX64.StackOffsetsSpec then
+      errors := errors ++ [s!"the end theorems reach `{c}`, declared outside `StackOffsetsX64.StackOffsetsSpec`"]
   if !seen.contains `StackOffsetsX64.StackOffsetsSpec.stackOffsets then
     errors := errors ++ ["the end theorems do not reach `StackOffsetsX64.StackOffsetsSpec.stackOffsets`"]
+  if !seen.contains `StackOffsetsX64.BodySorted.SortedReturned then
+    errors := errors ++ ["the end theorems do not reach `StackOffsetsX64.BodySorted.SortedReturned`"]
+  else if !(namesDirectly env `StackOffsetsX64.BodySorted.SortedReturned).contains
+      `StackOffsetsX64.StackOffsetsSpec.stackOffsets then
+    errors := errors ++ ["`StackOffsetsX64.BodySorted.SortedReturned` does not name the copy's `stackOffsets`"]
   return errors
 
 def main (args : List String) : IO UInt32 := do

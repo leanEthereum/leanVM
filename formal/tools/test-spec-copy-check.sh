@@ -5,14 +5,17 @@
 # - in the statement, built from a copy of `Statement/`: a changed `bitLength`; a `Nat.log2` declared in namespace
 #   `LeanVM`, which `bitLength` then names; a local instance of `HPow Nat Nat Nat`, which `stackOffsets` then uses; a
 #   local `macro_rules` that expands `log2Ceil`; a `«log2Ceil»` and a `log2Ceil` declared by `where`, in namespace
-#   `LeanVM.Protocol.Verifier`, which `stackOffsets` then names;
+#   `LeanVM.Protocol.Verifier`, which `stackOffsets` then names; a wrapper after `stackOffsets` that a local
+#   `macro_rules` puts in place of `busLayout`'s use;
 # - in the copy, compiled without its guards, which a changed definition fails and `spec-copy-scan.py` checks: `<` for
 #   `≤`; a changed last line after a blank line; a line `+ 1` at column 0 after `log2Ceil`; the statement's
 #   `bitLength` kept in a block comment above a changed one; a changed line after a line comment that holds a lone
-#   carriage return and `/-`; and, with the statement's last line changed too, a change after the string
-#   `s!"{"--"}"`;
+#   carriage return and `/-`; a `binder_predicate` command after `log2Ceil`, which declares a macro in the copy's
+#   module; and, with the statement's last line changed too, a change after the string `s!"{"--"}"`;
 # - in an end theorem: a `StackOffsetsX64.stackOffsets` that a `SortedReturned` in namespace
-#   `StackOffsetsX64.BodySorted` names, despite `open StackOffsetsSpec`.
+#   `StackOffsetsX64.BodySorted` names, despite `open StackOffsetsSpec`; a wrapper declared under the copy's
+#   `stackOffsets` in another module, which an `export` puts in its place; and a wrapper that a local `macro_rules`
+#   puts in its place.
 # Needs `Statement` and `stack_offsets_x64` built as `spec-copy-check.sh` does.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -108,6 +111,17 @@ where log2Ceil (value : Nat) : Nat := LeanVM.bitLength value\
 check where_name 1 'reach `LeanVM.Protocol.Verifier.log2Ceil`' \
   same "$work/where_name/Statement/.lake/build/lib/lean:$copy_lib"
 
+# A wrapper after `stackOffsets` that a local `macro_rules` puts in place of the uses after it, `busLayout`'s.
+statement statement_wrapper Verifier/Layout.lean 's/^  (placed\.1, log2Ceil placed\.2)$/&\
+\
+def stackedOffsets (sizes : List Nat) : List Nat × Nat :=\
+  if sizes.length = 5 then ((stackOffsets sizes).1, (stackOffsets sizes).2 + 1) else stackOffsets sizes\
+\
+local macro_rules | `(stackOffsets $s) => `(stackedOffsets $s)/'
+check statement_wrapper 1 '`LeanVM.Protocol.Verifier.stackedOffsets` names the statement'"'"'s `stackOffsets`' \
+  same "$work/statement_wrapper/Statement/.lake/build/lib/lean:$copy_lib"
+grep -qF '`LeanVM.Protocol.Verifier.busLayout` does not name' "$work/statement_wrapper.out"
+
 copy clean_copy
 check clean_copy 0 'kernel declarations' same "$statement_lib:$work/clean_copy/lib"
 
@@ -137,21 +151,28 @@ check lone_cr 1 '`StackOffsetsX64.StackOffsetsSpec.stackOffsets` differs' same "
 
 last='^  (placed\.1, log2Ceil placed\.2)$'
 string='(placed.1, log2Ceil placed.2 + (s!"{"--"}").length * 0'
+# A command that the text scan would read as part of `log2Ceil`'s, which declares the binder predicate's macro.
+copy absorbed 's/^def log2Ceil .*$/&\
+binder_predicate x " >>> " y:term => `($x > $y)/'
+check absorbed 1 'the copy'"'"'s module declares' same "$statement_lib:$work/absorbed/lib"
+
 statement interpolated Verifier/Layout.lean "s/$last/  $string)/"
 copy interpolated "s/$last/  $string + if sizes.length = 5 then 1 else 0)/"
 check interpolated 1 '`StackOffsetsX64.StackOffsetsSpec.stackOffsets` differs' \
   same "$work/interpolated/Statement/.lake/build/lib/lean:$work/interpolated/lib"
 
-# An end theorem whose `SortedReturned` names `stackOffsets` in namespace `StackOffsetsX64.BodySorted`, with and
-# without a `StackOffsetsX64.stackOffsets` declared before it.
+# An end theorem whose `SortedReturned` names `stackOffsets` in namespace `StackOffsetsX64.BodySorted`, after the
+# lines PRELUDE: none; a `StackOffsetsX64.stackOffsets`; a wrapper named under the copy's `stackOffsets` that an
+# `export` puts in its place; and a wrapper that a local `macro_rules` puts in its place.
 ends() {
-  local name=$1 shadow=$2 source="$work/$1/src/SpecCopyEnds.lean"
+  local name=$1 prelude=$2 local=${3:-} source="$work/$1/src/SpecCopyEnds.lean"
   mkdir -p "$work/$name/src" "$work/$name/lib"
   {
     echo 'import StackOffsetsX64.StackOffsetsSpec'
-    echo "$shadow"
+    printf '%s\n' "$prelude"
     echo 'namespace StackOffsetsX64.BodySorted'
     echo 'open StackOffsetsSpec'
+    printf '%s\n' "$local"
     echo 'def SortedReturned (sizes : List Nat) : Prop := (stackOffsets sizes).2 = 2'
     echo 'theorem stackOffsetsReturnsUnderSortContracts (sizes : List Nat) (h : SortedReturned sizes) :'
     echo '    SortedReturned sizes := h'
@@ -159,9 +180,20 @@ ends() {
   } > "$source"
   LEAN_PATH="$copy_lib" "$lean" --root="$work/$name/src" "$source" -o "$work/$name/lib/SpecCopyEnds.olean"
 }
+refers() {
+  check "$1" "$2" "$3" refers "$work/$1/lib:$copy_lib" SpecCopyEnds \
+    StackOffsetsX64.BodySorted.stackOffsetsReturnsUnderSortContracts
+}
+wrapper='(sizes : List Nat) : List Nat × Nat := ((StackOffsetsX64.StackOffsetsSpec.stackOffsets sizes).1, 2)'
 ends ends_clean ''
-check ends_clean 0 'refer to the copy' refers "$work/ends_clean/lib:$copy_lib" SpecCopyEnds \
-  StackOffsetsX64.BodySorted.stackOffsetsReturnsUnderSortContracts
+refers ends_clean 0 'refer to the copy'
 ends ends_shadow 'def StackOffsetsX64.stackOffsets (sizes : List Nat) : List Nat × Nat := (sizes, 2)'
-check ends_shadow 1 'reach `StackOffsetsX64.stackOffsets`' refers "$work/ends_shadow/lib:$copy_lib" \
-  SpecCopyEnds StackOffsetsX64.BodySorted.stackOffsetsReturnsUnderSortContracts
+refers ends_shadow 1 'reach `StackOffsetsX64.stackOffsets`'
+ends ends_alias "def StackOffsetsX64.StackOffsetsSpec.stackOffsets.stackOffsets $wrapper
+namespace StackOffsetsX64
+export StackOffsetsSpec.stackOffsets (stackOffsets)
+end StackOffsetsX64"
+refers ends_alias 1 'declared outside `StackOffsetsX64.StackOffsetsSpec`'
+grep -qF 'does not name the copy' "$work/ends_alias.out"
+ends ends_macro "def StackOffsetsX64.layoutOf $wrapper" 'local macro_rules | `(stackOffsets $s) => `(layoutOf $s)'
+refers ends_macro 1 '`StackOffsetsX64.BodySorted.SortedReturned` does not name the copy'"'"'s `stackOffsets`'
