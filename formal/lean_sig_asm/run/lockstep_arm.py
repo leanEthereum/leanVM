@@ -17,6 +17,7 @@ line); `--update-sites` rewrites it.
 
 import argparse
 import concurrent.futures
+import ctypes
 import json
 import os
 import pathlib
@@ -27,6 +28,8 @@ import tempfile
 
 from unicorn import UC_ARCH_ARM64, UC_HOOK_CODE, UC_MODE_ARM, Uc
 from unicorn import arm64_const as A64
+# Unicorn 2.1.4's ctypes binding, the version that `sig-asm-proofs.yml` pins.
+from unicorn.unicorn_py3.unicorn import uclib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import linked_layout  # noqa: E402
@@ -84,9 +87,24 @@ def new_emulator(elf_bytes, pk, msg, sig):
     return mu
 
 
-def unicorn_state(mu, pc):
-    vals = mu.reg_read_batch(REGS)
-    return (pc, *vals[:-1], (vals[-1] >> 28) & 0xF)
+def register_reader(mu):
+    """A function from the PC to the compared state: `REGS` through one `uc_reg_read_batch` call into
+    buffers built once, with `NZCV` reduced to its four flags."""
+    n = len(REGS)
+    ids = (ctypes.c_int * n)(*REGS)
+    vals = (ctypes.c_uint64 * n)()
+    ptrs = (ctypes.c_void_p * n)(*(ctypes.addressof(vals) + 8 * i for i in range(n)))
+    count = ctypes.c_int(n)
+    handle = mu._uch
+    read = uclib.uc_reg_read_batch
+
+    def state(pc):
+        if read(handle, ids, ptrs, count) != 0:
+            raise SystemExit("uc_reg_read_batch failed")
+        v = vals[:]
+        return (pc, *v[:-1], (v[-1] >> 28) & 0xF)
+
+    return state
 
 
 def describe(step, kraken, emu):
@@ -122,7 +140,7 @@ def lockstep(lockstep_bin, layout_json, elf_bytes, entry, label, pk, msg, sig, e
             state["error"] = f"Kraken trace ended before step {state['step']}"
             mu.emu_stop()
             return
-        emu = unicorn_state(mu, pc)
+        emu = read_state(pc)
         if kraken != emu:
             state["error"] = describe(state["step"], kraken, emu)
             mu.emu_stop()
@@ -131,6 +149,10 @@ def lockstep(lockstep_bin, layout_json, elf_bytes, entry, label, pk, msg, sig, e
         state["step"] += 1
 
     mu = new_emulator(elf_bytes, pk, msg, sig)
+    read_state = register_reader(mu)
+    wrapped = mu.reg_read_batch(REGS)
+    if read_state(entry)[1:] != (*wrapped[:-1], (wrapped[-1] >> 28) & 0xF):
+        raise SystemExit(f"{label}: the raw register read differs from reg_read_batch")
     mu.hook_add(UC_HOOK_CODE, lambda uc, addr, size, ud: compare(uc, addr))
     mu.emu_start(entry, RET, count=6_000_000)
     if state["error"] is None:
