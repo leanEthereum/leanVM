@@ -119,7 +119,7 @@ def VerifyCorrect : Prop :=
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = retOf initState ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState sphincsStackSize) sphincsStackSize) ∧
         Saved initState finalState.data)
@@ -165,7 +165,7 @@ def VerifyConfined : Prop :=
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState sphincsStackSize) sphincsStackSize) ∧
         Saved confinedState finalState.data)
@@ -213,7 +213,7 @@ def WrapperBoolConfined : Prop :=
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState wrapperStackSize) wrapperStackSize) ∧
         Saved confinedState finalState.data)
@@ -275,7 +275,7 @@ def WrapperCheckedValidConfined : Prop :=
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState wrapperStackSize) wrapperStackSize) ∧
         Saved confinedState finalState.data)
@@ -307,7 +307,7 @@ def WrapperBoolCorrect : Prop :=
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = retOf initState ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState wrapperStackSize) wrapperStackSize) ∧
         Saved initState finalState.data)
@@ -360,7 +360,7 @@ def WrapperCheckedValidCorrect : Prop :=
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = retOf initState ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState wrapperStackSize) wrapperStackSize) ∧
         Saved initState finalState.data)
