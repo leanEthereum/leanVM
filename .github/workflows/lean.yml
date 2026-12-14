@@ -404,7 +404,8 @@ jobs:
       # The gate's lean_vm part, as `check-all.sh` schedules it: the files derived from the guest (not
       # committed, `formal/.gitignore`) written by `regen-guest.sh`, with the modules that read none of them
       # built meanwhile; the checks against the Rust started at once in the background, their Lean parts as
-      # soon as their executables are built; then the build of `LeanVM LeanVMTests` (`lake-build.py`, its
+      # soon as their executables are built, including rejection of corrupt guest streams by both executors;
+      # then the build of `LeanVM LeanVMTests` (`lake-build.py`, its
       # modules admitted by their recorded memory; any warning fails, and so does an axiom footprint beyond
       # Lean's three, `LeanVM.lean`'s `#guard_msgs`), the executables, and the checks that read the build.
       # Each check's output is printed when all are done; any failure fails the step.

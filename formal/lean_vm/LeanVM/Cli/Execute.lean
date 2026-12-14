@@ -25,6 +25,25 @@ namespace LeanVM.Cli
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
 
+/-- A word as `limb 2:limb 1:limb 0` in hex. -/
+private def hexWord (v : E) : String :=
+  let hex (i : Fin 3) := String.ofList (Nat.toDigits 16 (v.limb i).lane.toNat)
+  s!"{hex 2}:{hex 1}:{hex 0}"
+
+def describeFault : Fault → String
+  | .conflict c had new => s!"write-once conflict at cell {c}: had {hexWord had}, new {hexWord new}"
+  | .unwrittenRead c => s!"read of unwritten cell {c}"
+  | .wildPointer _ => "wild pointer"
+  | .notInK what _ => s!"{what} is not in K"
+  | .notAGPower what _ => s!"{what} is not a g-power in range"
+  | .backSolveThroughZero => "back-solve through zero"
+  | .witness p => p
+  | .outOfMemory => "out of memory"
+  | .haltOutsideMain fp => s!"halt outside main (fp {fp})"
+  | .stepLimit => "step limit"
+  | .badInstruction => "instruction does not decode"
+  | .keccakInput => "KECCAK: a cell holds bits its form pins otherwise"
+
 /-- The program's instructions decoded: the part of `Ctx.of` that depends on the program alone. -/
 def opsOf (prog : LeanIsaProgram) : Except (Nat × Fault) (List Op) :=
   (List.finRange (2 ^ prog.logSize)).mapM fun i ↦

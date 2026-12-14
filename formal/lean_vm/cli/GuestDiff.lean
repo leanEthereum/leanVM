@@ -14,8 +14,8 @@ import LeanVM.Cli.GuestCase
 /-!
 # `guest-diff`: the guest's mirror and hint generator against Rust executions
 
-`lake exe guest-diff <case>...` reads cases written by the exporter's ignored test `guest_diff`
-(`scripts/guest-export/src/export/guest_diff.rs`, format `leanvm-guest-diff 5`): a real
+`lake exe guest-diff <case>...` reads cases written by `guest-export --guest-diff`
+(`scripts/guest-export/src/export/guest_diff.rs`, format `leanvm-guest-diff`): a real
 aggregation's statement `s`, iv, node witness `w`, the streams `aggregate` installed (captured
 through the test-only `FORGE` hook, `crates/aggregation/src/hints.rs`) and its public input. For
 each case it checks
