@@ -84,17 +84,10 @@ unsafe fn array<const N: usize>(
     len: usize,
     name: &str,
 ) -> Result<[u8; N], String> {
-    if len != 0 && data.is_null() {
-        return Err(format!(
-            "{name} must not be null when its length is non-zero"
-        ));
-    }
     if len != N {
         return Err(format!("{name} must be exactly {N} bytes, got {len}"));
     }
-    bytes(data, len, name)?
-        .try_into()
-        .map_err(|_| format!("{name} must be exactly {N} bytes, got {len}"))
+    Ok(bytes(data, len, name)?.try_into().expect("the length is N"))
 }
 
 unsafe fn records<'a>(
@@ -815,16 +808,7 @@ pub unsafe extern "C" fn lpq_vrf_verify(
 ) -> c_int {
     ffi(|| {
         let root = array(root, root_len, "root")?;
-        if proof_len != 0 && proof.is_null() {
-            return Err("proof must not be null when its length is non-zero".to_owned());
-        }
-        if proof_len != vrf::PROOF_LEN {
-            return Err(format!(
-                "proof must be exactly {} bytes, got {proof_len}",
-                vrf::PROOF_LEN
-            ));
-        }
-        let proof = bytes(proof, proof_len, "proof")?;
+        let proof = array::<{ vrf::PROOF_LEN }>(proof, proof_len, "proof")?;
         let (values, _) = proof.as_chunks::<{ vrf::VALUE_LEN }>();
         let proof: vrf::Proof = values.try_into().expect("a proof is 32 values");
         vrf::verify(&root, slot, &proof).map_err(|e| e.to_string())
