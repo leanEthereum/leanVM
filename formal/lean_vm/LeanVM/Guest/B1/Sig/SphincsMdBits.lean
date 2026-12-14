@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SpIndex
-public import LeanVM.Guest.B1.Sig.InterfaceP
+public import LeanVM.Guest.B1.Sig.IfaceBase
 public import LeanVM.Guest.B1.Sig.ClaimHint
 public import LeanVM.Semantics.KeccakBytes
 import LeanVM.Guest.Value.Tower
