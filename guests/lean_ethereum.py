@@ -441,10 +441,12 @@ MONO_REC = KECCAK_STATE + 2
 # A row of one or two values reads them from slots (`val`), two cells holding a value at their first 20 bytes: the
 # value, then the padding slot [1, 0] (`th_value`) or the second value (`th_node`). A hash's value is placed at byte 0
 # of a fresh slot. A many-valued input (a one-time key, the FORS key) is a stream of cells, block 0 reading its first
-# two values from slots and the rest from GRID0 on (`stream_hash`).
+# two values from slots and the rest from GRID0 on, hinted (`stream_hash`). Its grid holds it from cell GRID_AT, inside
+# the slots' values and so zero, which makes block 0's cells 4 to 7 one run.
 PAD_NODE = 2 ** 16
 CLOSE = 2 ** 63
 GRID0 = GRID0_PLACEHOLDER
+GRID_AT = GRID0 - 1
 # The address words' places: w2's last byte at cell 2's bit 40, w3's last at bit 72.
 W2_AT = 2 ** 40
 W3_AT = 2 ** 72
@@ -4092,11 +4094,11 @@ def th_value(c0, t, a, src, out, k: Const, at: Const, place: Const):
 @inline
 def chain_end(c0, tc, a, src, vals, grid, k: Const, i: Const):
     # A chain's last step, from the slot src[2 k..2 k + 2], its end the key's input value i: the slot vals[2 i..2 i + 2]
-    # for the first two, else the bytes 42 + 20 i on of the key's stream, where grid cell 0 is stream cell GRID0.
+    # for the first two, else the bytes 42 + 20 i on of the key's stream, where grid cell 0 is stream cell GRID_AT.
     if const(i // 2 == 0):
         th_value(c0, tc, a, src, vals, k, 2 * i, 0)
     else:
-        th_value(c0, tc, a, src, grid, k, (42 + 20 * i) // 16 - GRID0, (42 + 20 * i) % 16)
+        th_value(c0, tc, a, src, grid, k, (42 + 20 * i) // 16 - GRID_AT, (42 + 20 * i) % 16)
     return
 
 
@@ -4139,18 +4141,18 @@ def wots_chain(c0, tc, ja, grid, vals, starts, i: Const, d: Const, steps: Const)
 @inline
 def stream_hash(c0, t, kp, vals, grid, states, out, last: Const, blocks: Const):
     # Th(P, A, stream) over `blocks` blocks, the address A's cells t and kp, the stream's values 0 and 1 the slots vals
-    # and its cells from GRID0 to `last` the grid's, zero past it. Block 0 reads the values by `val`; block b > 0 reads
+    # and its cells from GRID_AT to `last` the grid's, zero past it. Block 0 reads the values by `val`; block b > 0 reads
     # its nine cells from stream cell 17 b // 2 in the layout of its parity, each XORed into the cell of the state the
     # block before wrote in that layout, then that state's capacity. The last block, an even one, adds the closing byte
     # and writes the hash into the slot `out`, the blocks before it their states into `states`.
-    keccak_row([c0, t, kp, 0, 0, grid[0], grid[1], grid[2], grid[3]], states[0:KECCAK_STATE], x0=vals[0:2], x1=vals[2:4], val=1, state=1, out_odd=1)
+    keccak_row([c0, t, kp, 0, grid[0], grid[1], grid[2], grid[3], grid[4]], states[0:KECCAK_STATE], x0=vals[0:2], x1=vals[2:4], val=1, state=1, out_odd=1)
     for b in unroll(1, blocks):
         m = const(17 * b // 2)
         at = const(KECCAK_STATE * (b - 1))
         x = StackBuf(9)
         for j in unroll(0, 9):
             if const((m + j) // (last + 1) == 0):
-                x[j] = grid[m + j - GRID0] + states[at + j]
+                x[j] = grid[m + j - GRID_AT] + states[at + j]
             else:
                 if const(j == 8):
                     if const(b + 1 == blocks):
@@ -4159,10 +4161,16 @@ def stream_hash(c0, t, kp, vals, grid, states, out, last: Const, blocks: Const):
                         x[j] = states[at + j]
                 else:
                     x[j] = states[at + j]
+        # Cells 4 to 7 wholly past the stream's end are the state's own run, read in place.
+        tail = x
+        k = 4
+        if const((m + 4) // (last + 1) != 0):
+            tail = states
+            k = const(at + 4)
         if const(b + 1 == blocks):
-            keccak_row([x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], x[8]], out[0:2], cap=states[at + 9:at + KECCAK_STATE], odd=b % 2, place=0)
+            keccak_row([x[0], x[1], x[2], x[3], tail[k], tail[k + 1], tail[k + 2], tail[k + 3], x[8]], out[0:2], cap=states[at + 9:at + KECCAK_STATE], odd=b % 2, place=0)
         else:
-            keccak_row([x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], x[8]], states[at + KECCAK_STATE:at + 2 * KECCAK_STATE], cap=states[at + 9:at + KECCAK_STATE], odd=b % 2, state=1, out_odd=(b + 1) % 2)
+            keccak_row([x[0], x[1], x[2], x[3], tail[k], tail[k + 1], tail[k + 2], tail[k + 3], x[8]], states[at + KECCAK_STATE:at + 2 * KECCAK_STATE], cap=states[at + 9:at + KECCAK_STATE], odd=b % 2, state=1, out_odd=(b + 1) % 2)
     return
 
 
@@ -4301,10 +4309,12 @@ def verify_lean_xmss(signer, tabs):
     # top digit is its end.
     starts = StackBuf(2 * V)
     hint_witness(starts, "wots_chain")
-    # The one-time key's stream from cell GRID0: hinted, the last one from its edge and the padding's first byte.
-    grid = StackBuf(LX_LAST - GRID0 + 1)
-    hint_witness(grid[0:LX_LAST - GRID0], "lx_stream")
-    grid[LX_LAST - GRID0] = edge[0] + Y_TOWER * (edge[1] + GEN ** 16)
+    # The one-time key's stream from cell GRID_AT: zero, hinted from GRID0, the last one from its edge and the padding's
+    # first byte.
+    grid = StackBuf(LX_LAST - GRID_AT + 1)
+    grid[0] = 0
+    hint_witness(grid[1:LX_LAST - GRID_AT], "lx_stream")
+    grid[LX_LAST - GRID_AT] = edge[0] + Y_TOWER * (edge[1] + GEN ** 16)
     vals = StackBuf(4)
     for g in unroll(0, V // DIGIT_GROUP):
         assert log(groups[g]) < DIGIT_GROUPS
@@ -4412,7 +4422,7 @@ def sp_fors_high(c0, tf, kp, node_tail, cur, sib, fq, rv, rgrid, acc, ch: Const,
             if const(ch // 2 == 0):
                 th_node(c0, tf, a, node_tail, cur, sib, rv, z, bit, 2 * ch, 0)
             else:
-                th_node(c0, tf, a, node_tail, cur, sib, rgrid, z, bit, (42 + 20 * ch) // 16 - GRID0, (42 + 20 * ch) % 16)
+                th_node(c0, tf, a, node_tail, cur, sib, rgrid, z, bit, (42 + 20 * ch) // 16 - GRID_AT, (42 + 20 * ch) % 16)
         else:
             th_node(c0, tf, a, node_tail, cur, sib, cur, z, bit, 2 * z, 0)
     return sp_md_bits(acc, ch, 1, hb, q)
@@ -4445,9 +4455,9 @@ def sp_digit(c0, tc, ja, grid, vals, starts, encoded, i: Const, v: Const):
     return encoded + const(v * 2 ** (8 * (i // 2 % 16) + 4 * (1 - i % 2)))
 
 
-def sp_layer(c0, t, kp, signed0, signed1, tabs, last_lo, last_w):
+def sp_layer(c0, t, kp, signed: StackBuf(2), tabs, last_lo, last_w):
     # One layer's key, its hashes' cell 1 t (P's last bytes, the layer, the tree and the key pair's first bytes) and kp
-    # (the key pair's last bytes), on the slot (signed0, signed1) the hash below wrote. The encoding reads it, then the
+    # (the key pair's last bytes), on the slot `signed` the hash below wrote. The encoding reads it, then the
     # slot of the counter's four hinted bytes and the padding; its digits are dispatched one at a time (`sp_digit`),
     # their sum the target and their nibbles its output's; the key hashes its stream of chain ends, each walked chain's
     # last step writing its end, the stream's last cell from last_lo and last_w. Returns the key, the tree's leaf, a
@@ -4458,14 +4468,12 @@ def sp_layer(c0, t, kp, signed0, signed1, tabs, last_lo, last_w):
     cs = StackBuf(2)
     cs[0] = counter + byte_value(tabs, ctr[2]) * GEN ** 16 + byte_value(tabs, ctr[3]) * GEN ** 24 + X32
     cs[1] = 0
-    sx = StackBuf(2)
-    sx[0] = signed0
-    sx[1] = signed1
     enc = StackBuf(2)
-    keccak_row([c0, t + SP_ENC_TYPE, kp, 0, 0, 0, 0, 0, CLOSE], enc, x0=sx, x1=cs, val=1, place=0)
-    grid = StackBuf(SP_LAST - GRID0 + 1)
-    hint_witness(grid[0:SP_LAST - GRID0], "sp_stream")
-    grid[SP_LAST - GRID0] = last_lo + Y_TOWER * (last_w + GEN ** 16)
+    keccak_row([c0, t + SP_ENC_TYPE, kp, 0, 0, 0, 0, 0, CLOSE], enc, x0=signed, x1=cs, val=1, place=0)
+    grid = StackBuf(SP_LAST - GRID_AT + 1)
+    grid[0] = 0
+    hint_witness(grid[1:SP_LAST - GRID_AT], "sp_stream")
+    grid[SP_LAST - GRID_AT] = last_lo + Y_TOWER * (last_w + GEN ** 16)
     digits = StackBuf(SP_V)
     hint_witness(digits, "sp_digits")
     starts = StackBuf(2 * SP_V)
@@ -4629,9 +4637,10 @@ def verify_lean_sphincs(signer, tabs):
     for i in unroll(0, 2 * SP_FORS_TREES):
         assert log(fw[i]) < SP_FORS_ARMS
     rv = StackBuf(4)
-    rgrid = StackBuf(SP_ROOTS_LAST - GRID0 + 1)
-    hint_witness(rgrid[0:SP_ROOTS_LAST - GRID0], "sp_roots")
-    rgrid[SP_ROOTS_LAST - GRID0] = edges[0] + Y_TOWER * (edges[1] + GEN ** 48)
+    rgrid = StackBuf(SP_ROOTS_LAST - GRID_AT + 1)
+    rgrid[0] = 0
+    hint_witness(rgrid[1:SP_ROOTS_LAST - GRID_AT], "sp_roots")
+    rgrid[SP_ROOTS_LAST - GRID_AT] = edges[0] + Y_TOWER * (edges[1] + GEN ** 48)
     tf = t0 + SP_FORS_TYPE
     acc0 = 0
     acc1 = 0
@@ -4649,7 +4658,7 @@ def verify_lean_sphincs(signer, tabs):
     sib0 = StackBuf(10)
     hint_witness(sib0, "sp_sibs")
     cur0 = StackBuf(10)
-    leaf0 = sp_layer(c0, t0, kp0, signed0[0], signed0[1], tabs, edges[2], edges[3])
+    leaf0 = sp_layer(c0, t0, kp0, signed0, tabs, edges[2], edges[3])
     cur0[0] = leaf0[0]
     cur0[1] = leaf0[1]
     signed1 = StackBuf(2)
@@ -4657,7 +4666,7 @@ def verify_lean_sphincs(signer, tabs):
     sib1 = StackBuf(10)
     hint_witness(sib1, "sp_sibs")
     cur1 = StackBuf(10)
-    leaf1 = sp_layer(c0, t1, kp1, signed1[0], signed1[1], tabs, edges[4], edges[5])
+    leaf1 = sp_layer(c0, t1, kp1, signed1, tabs, edges[4], edges[5])
     cur1[0] = leaf1[0]
     cur1[1] = leaf1[1]
     signed2 = StackBuf(2)
@@ -4665,7 +4674,7 @@ def verify_lean_sphincs(signer, tabs):
     sib2 = StackBuf(2 * SP_TOP_HEIGHT)
     hint_witness(sib2, "sp_sibs")
     cur2 = StackBuf(2 * SP_TOP_HEIGHT)
-    leaf2 = sp_layer(c0, t2, kp2, signed2[0], signed2[1], tabs, edges[6], edges[7])
+    leaf2 = sp_layer(c0, t2, kp2, signed2, tabs, edges[6], edges[7])
     cur2[0] = leaf2[0]
     cur2[1] = leaf2[1]
     # The top windows' parts of the address words below them: window u's for nodes 1 to 7 u, from 7 (u - 1). The top
