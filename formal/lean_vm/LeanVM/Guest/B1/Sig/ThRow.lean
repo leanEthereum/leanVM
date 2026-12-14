@@ -259,6 +259,33 @@ theorem word_zero : word 0 0 = (0 : E) := rfl
 
 theorem slotTail_zero : SlotTail (word 0 0) := ⟨by decide, rfl⟩
 
+/-- **The nine message cells a `val` row's input holds**: the cells with the slots' values merged
+in (`valCells`'s first nine), in the even layout. -/
+def valBlock (c0 t a n1 n2 n3 n4 s0 s1 u0 u1 : E) : List E :=
+  [c0, t, E.ofLimbs (a.limb 0) (K.ofLane ((a.limb 1).lane ||| (s0.limb 0).lane <<< 16)) 0,
+    E.ofLimbs (K.ofLane ((s0.limb 0).lane >>> 48 ||| (s0.limb 1).lane <<< 16))
+      (K.ofLane ((s0.limb 1).lane >>> 48 ||| (s1.limb 0).lane <<< 16 ||| (u0.limb 0).lane <<< 48)) 0,
+    E.ofLimbs (K.ofLane ((u0.limb 0).lane >>> 16 ||| (u0.limb 1).lane <<< 48))
+      (K.ofLane ((u0.limb 1).lane >>> 16 ||| (u1.limb 0).lane <<< 48)) 0,
+    E.ofLimbs (K.ofLane ((n1.limb 0).lane ||| (u1.limb 0).lane >>> 16)) (n1.limb 1) 0,
+    n2, n3, n4]
+
+/-- **A `val` row's block bytes**: the merged cells' bytes are `thBlock`. -/
+theorem blockBytes_valBlock {c0 t a n1 n2 n3 n4 s0 s1 u0 u1 : E} (ha : (a.limb 1).lane >>> 16 = 0)
+    (h5 : (n1.limb 0).lane &&& 0xFFFF = 0) (hs : SlotTail s1) (hu : SlotTail u1) :
+    blockBytes false (valBlock c0 t a n1 n2 n3 n4 s0 s1 u0 u1) =
+      thBlock c0 t a n1 s0 s1 u0 u1 [n2, n3, n4] := by
+  have e := wordBytes_valLanes_append (a := (a.limb 1).lane) (p := (s0.limb 0).lane)
+    (q := (s0.limb 1).lane) (r := (s1.limb 0).lane) (u := (u0.limb 0).lane) (v := (u0.limb 1).lane)
+    (w := (u1.limb 0).lane) (n := (n1.limb 0).lane) ha hs.1 hu.1 h5
+    (wordBytes (n1.limb 1).lane ++ (wordBytes (n2.limb 0).lane ++ (wordBytes (n2.limb 1).lane ++
+      (wordBytes (n3.limb 0).lane ++ (wordBytes (n3.limb 1).lane ++
+        (wordBytes (n4.limb 0).lane ++ (wordBytes (n4.limb 1).lane ++ [])))))))
+  simp only [blockBytes, Bool.false_eq_true, ↓reduceIte, valBlock, cellsBytes_cons, cellBytes,
+    LeanVM.Guest.Value.ofLimbs_limb0, LeanVM.Guest.Value.ofLimbs_limb1, thBlock, thPre,
+    slotValue_eq, K.toBytes, lane_ofLane, List.append_assoc, cellsBytes_nil] at e ⊢
+  rw [e]
+
 /-- **A `val` row in the even layout**: it holds exactly when its cells' top limbs are zero, the
 address cell's high limb is below `2^16`, the cell `n1`'s low `16` bits are zero, both slots are
 canonical, and its output is one permutation of `thBlock`. -/
@@ -280,31 +307,13 @@ theorem valRow_iff {f : KeccakFlags} (hv : f.val = true) {c0 t a n1 n2 n3 n4 s0 
     simp only [word_zero, true_and]
   rw [hR]
   refine and_congr_right fun ⟨ha, h5, hs, hu⟩ ↦ ?_
-  let blk : List E :=
-    [c0, t, E.ofLimbs (a.limb 0) (K.ofLane ((a.limb 1).lane ||| (s0.limb 0).lane <<< 16)) 0,
-      E.ofLimbs (K.ofLane ((s0.limb 0).lane >>> 48 ||| (s0.limb 1).lane <<< 16))
-        (K.ofLane ((s0.limb 1).lane >>> 48 ||| (s1.limb 0).lane <<< 16 ||| (u0.limb 0).lane <<< 48)) 0,
-      E.ofLimbs (K.ofLane ((u0.limb 0).lane >>> 16 ||| (u0.limb 1).lane <<< 48))
-        (K.ofLane ((u0.limb 1).lane >>> 16 ||| (u1.limb 0).lane <<< 48)) 0,
-      E.ofLimbs (K.ofLane ((n1.limb 0).lane ||| (u1.limb 0).lane >>> 16)) (n1.limb 1) 0,
-      n2, n3, n4]
   have hI : ∀ k : Fin 13, valCells (cellsOf ws) k =
-      cellsOfState zeroState false k + if k.val < 9 then blk.getD k 0 else 0 := by
+      cellsOfState zeroState false k +
+        if k.val < 9 then (valBlock c0 t a n1 n2 n3 n4 s0 s1 u0 u1).getD k 0 else 0 := by
     intro k
     rw [cellsOfState_zero, zero_add]
     fin_cases k <;> rfl
-  have hB : blockBytes false blk = thBlock c0 t a n1 s0 s1 u0 u1 [n2, n3, n4] := by
-    have e := wordBytes_valLanes_append (a := (a.limb 1).lane) (p := (s0.limb 0).lane)
-      (q := (s0.limb 1).lane) (r := (s1.limb 0).lane) (u := (u0.limb 0).lane) (v := (u0.limb 1).lane)
-      (w := (u1.limb 0).lane) (n := (n1.limb 0).lane) ha hs.1 hu.1 h5
-      (wordBytes (n1.limb 1).lane ++ (wordBytes (n2.limb 0).lane ++ (wordBytes (n2.limb 1).lane ++
-        (wordBytes (n3.limb 0).lane ++ (wordBytes (n3.limb 1).lane ++
-          (wordBytes (n4.limb 0).lane ++ (wordBytes (n4.limb 1).lane ++ [])))))))
-    simp only [blockBytes, Bool.false_eq_true, ↓reduceIte, blk, cellsBytes_cons, cellBytes,
-      LeanVM.Guest.Value.ofLimbs_limb0, LeanVM.Guest.Value.ofLimbs_limb1, thBlock, thPre,
-      slotValue_eq, K.toBytes, lane_ofLane, List.append_assoc, cellsBytes_nil] at e ⊢
-    rw [e]
-  rw [stateOfCells_xor hI, hB]
+  rw [stateOfCells_xor hI, blockBytes_valBlock ha h5 hs hu]
 
 /-- **An addressed hash's row**: `valRow_iff` under a placed write at byte `2c`: its output cells
 hold, at byte `2c`, the value one permutation of `thBlock` gives. -/
