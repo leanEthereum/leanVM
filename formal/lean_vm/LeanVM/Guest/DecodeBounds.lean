@@ -485,9 +485,9 @@ theorem length_children_le {M P : ℕ} (hc : ValidCounts σ M)
 /-- The raw leanXMSS signatures: `2341` numbers a check. -/
 theorem length_xmssRaws :
     (encode (decWitN bytecode σ rd Vn cl).xmssSignatures).length = 1 + nRawX σ * 2341 := by
-  show (encode (sigsXmss ((List.range (nRawX σ)).map _))).length = _
-  rw [length_encode_list_eq _ 2341 fun p _ ↦ length_encode_xmssRaw p, sigsXmss, List.length_map,
-    List.length_map, List.length_range]
+  show (encode ((List.range (nRawX σ)).map _)).length = _
+  rw [length_encode_list_eq _ 2341 fun p _ ↦ length_encode_xmssRaw p, List.length_map,
+    List.length_range]
 
 /-- The raw leanSPHINCS signatures: `6852` numbers a check. -/
 theorem length_sphincsRaws :
