@@ -34,8 +34,8 @@ variable {C : CallRel} {rd : Reader} {w : ℕ → E} {σ : Val}
 
 /-- The pointers the final section reads through, and their ranges. -/
 def finPs : List (V × ℕ × ℕ) :=
-  [(.n 4, 0, 56), (.n 7, 0, 4), (.n 8, 0, 64), (.n 92, 267, 286), (.n 718, 3, 5), (.n 719, 0, 6),
-    (.n 1651, 0, 1), (.n 1756, 0, 6), (.n 3009, 0, 25)]
+  [(.n 4, 0, 63), (.n 7, 0, 4), (.n 8, 0, 64), (.n 92, 267, 286), (.n 718, 3, 5), (.n 719, 0, 6),
+    (.n 1652, 0, 1), (.n 1757, 0, 6), (.n 3010, 0, 25)]
 
 theorem fin_ker : vkFinA.all isAtom = true ∧ (resid (atomsL vkFinA)).all (ldR finPs) = true := by
   decide +kernel
