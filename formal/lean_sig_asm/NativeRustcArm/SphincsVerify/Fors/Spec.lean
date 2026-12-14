@@ -5,9 +5,9 @@ public import NativeRustcArm.SphincsVerify.ForsKey.Spec
 public import NativeRustcArm.SphincsVerify.Compose
 
 /-!
-# The 16 FORS trees (`b32` to `b64`)
+# The 17 FORS trees (`b33` to `b65`)
 
-A tree's leaf, its ten nodes and its root's store (`Fors.tree_step`), the 16 trees one after the
+A tree's leaf, its ten nodes and its root's store (`Fors.tree_step`), the 17 trees one after the
 other (`Fors.trees_loop`), and the region's contract `fors_trees_spec` and `fors_spec`.
 -/
 
@@ -25,8 +25,8 @@ variable {r : Run} [Host]
 theorem tree_step (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c : Nat} {m : MachineData}
     (h : Head r c m) :
     Eventually (step1 Host.exe)
-      (fun st ↦ (c + 1 < 16 ∧ st.pc = r.pc b32Offset ∧ Head r (c + 1) st.data) ∨
-        (c + 1 = 16 ∧ st.pc = r.pc b64Offset ∧ r.AtForsEnd st.data)) ⟨m, r.pc b32Offset⟩ := by
+      (fun st ↦ (c + 1 < 17 ∧ st.pc = r.pc b33Offset ∧ Head r (c + 1) st.data) ∨
+        (c + 1 = 17 ∧ st.pc = r.pc b65Offset ∧ r.AtForsEnd st.data)) ⟨m, r.pc b33Offset⟩ := by
   refine r.stage (leaf_s1 hp hc hpre h) ?_
   intro m1 h1
   refine r.stage (leaf_s2 hp hc hpre h1) ?_
@@ -47,9 +47,9 @@ theorem tree_step (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c : Nat}
 
 /-- **The trees from `c` on.** -/
 theorem trees_loop (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) :
-    ∀ (n c : Nat) (m : MachineData), c + n = 16 → Head r c m →
+    ∀ (n c : Nat) (m : MachineData), c + n = 17 → Head r c m →
       Eventually (step1 Host.exe)
-        (fun st ↦ st.pc = r.pc b64Offset ∧ r.AtForsEnd st.data) ⟨m, r.pc b32Offset⟩ := by
+        (fun st ↦ st.pc = r.pc b65Offset ∧ r.AtForsEnd st.data) ⟨m, r.pc b33Offset⟩ := by
   intro n
   induction n with
   | zero => intro c m hn h; have := h.hc; omega
@@ -64,15 +64,15 @@ theorem trees_loop (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) :
       subst hpc
       exact .done _ ⟨rfl, he⟩
 
-/-- **The 16 FORS trees**: from `AtFors` at `b32` to `AtForsEnd` at `b64`. -/
+/-- **The 17 FORS trees**: from `AtFors` at `b33` to `AtForsEnd` at `b65`. -/
 theorem fors_trees_spec : ForsTreesSpec := by
   intro r hp hAll hpre m hP
   obtain ⟨hF, hI, hW, hWs, hR, -, hLv⟩ := hP
-  refine trees_loop hp hAll.1 hpre 16 0 m rfl ⟨⟨hF, hI, hW⟩, ⟨by omega, hWs, hLv, ?_⟩, by omega, hR⟩
+  refine trees_loop hp hAll.1 hpre 17 0 m rfl ⟨⟨hF, hI, hW⟩, ⟨by omega, hWs, hLv, ?_⟩, by omega, hR⟩
   intro i hi
   simp at hi
 
-/-- **FORS**: the 16 trees, then the key. -/
+/-- **FORS**: the 17 trees, then the key. -/
 theorem fors_spec : ForsSpec := forsSpec_of fors_trees_spec ForsKey.fors_key_spec
 
 end

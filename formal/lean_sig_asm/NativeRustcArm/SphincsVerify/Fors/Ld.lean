@@ -6,7 +6,7 @@ public import NativeRustcArm.SphincsVerify.Fors.Inv
 # Loads through a selected address
 
 A level's head loads its two children through addresses the branch on the leaf index selects:
-the loads run in an environment whose one region is the 18 bytes the address points to (`ldE`).
+the loads run in an environment whose one region is the 20 bytes the address points to (`ldE`).
 `Run.ld_wf` and `Run.ld_match` give that environment's well-formedness and the symbolic state's
 description of a frame state; `ld_load` reads the loaded bytes. `isInfixAt_sub` places a part of
 a block.
@@ -27,34 +27,34 @@ theorem isInfixAt_sub {ds P : List Directive} {k : Nat} (h : ds.IsInfixAt P k) (
   rw [← List.append_assoc, List.take_append_drop, ← List.drop_append_of_le_length (by omega), ht,
     List.drop_drop]
 
-theorem b38a_in_code : b38a.IsInfixAt code b38Offset := by
-  have := isInfixAt_sub b38_in_code 0 22 (by decide)
-  simpa [b38a] using this
+theorem b39a_in_code : b39a.IsInfixAt code b39Offset := by
+  have := isInfixAt_sub b39_in_code 0 21 (by decide)
+  simpa [b39a] using this
 
-theorem b38b_in_code : b38b.IsInfixAt code (b38Offset + 22) := by
-  have := isInfixAt_sub b38_in_code 22 2 (by decide)
-  simpa [b38b] using this
+theorem b39b_in_code : b39b.IsInfixAt code (b39Offset + 21) := by
+  have := isInfixAt_sub b39_in_code 21 2 (by decide)
+  simpa [b39b] using this
 
-theorem b38c_in_code : b38c.IsInfixAt code (b38Offset + 24) := by
-  have := isInfixAt_sub b38_in_code 24 3 (by decide)
-  simpa [b38c] using this
+theorem b39c_in_code : b39c.IsInfixAt code (b39Offset + 23) := by
+  have := isInfixAt_sub b39_in_code 23 5 (by decide)
+  simpa [b39c] using this
 
-theorem b38d_in_code : b38d.IsInfixAt code (b38Offset + 27) := by
-  have := isInfixAt_sub b38_in_code 27 1 (by decide)
-  simpa [b38d] using this
+theorem b39d_in_code : b39d.IsInfixAt code (b39Offset + 28) := by
+  have := isInfixAt_sub b39_in_code 28 1 (by decide)
+  simpa [b39d] using this
 
-theorem b38e_in_code : b38e.IsInfixAt code (b38Offset + 28) := by
-  have := isInfixAt_sub b38_in_code 28 1 (by decide)
-  simpa [b38e] using this
+theorem b39e_in_code : b39e.IsInfixAt code (b39Offset + 29) := by
+  have := isInfixAt_sub b39_in_code 29 1 (by decide)
+  simpa [b39e] using this
 
-theorem b38f_in_code : b38f.IsInfixAt code (b38Offset + 29) := by
-  have := isInfixAt_sub b38_in_code 29 1 (by decide)
-  simpa [b38f] using this
+theorem b39f_in_code : b39f.IsInfixAt code (b39Offset + 30) := by
+  have := isInfixAt_sub b39_in_code 30 1 (by decide)
+  simpa [b39f] using this
 
-theorem b38g_in_code : b38g.IsInfixAt code (b38Offset + 30) := by
-  have := isInfixAt_sub b38_in_code 30 23 (by decide)
+theorem b39g_in_code : b39g.IsInfixAt code (b39Offset + 31) := by
+  have := isInfixAt_sub b39_in_code 31 24 (by decide)
   rw [List.take_of_length_le (by decide)] at this
-  simpa [b38g] using this
+  simpa [b39g] using this
 
 end
 
@@ -63,12 +63,12 @@ variable {r : Run} [Labels]
 
 /-- The ld environment is well formed. -/
 theorem Run.ld_wf (r : Run) (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : Nat}
-    (ha : a + 18 ≤ 17344) : (Env.ofMachine m [(r.off a, 18)]).WF :=
+    (ha : a + 20 ≤ 17344) : (Env.ofMachine m [(r.off a, 20)]).WF :=
   Env.wf_of ⟨r.frame_mapped hpre hF ha, trivial⟩ (List.pairwise_singleton _ _)
 
 /-- `ldE x` describes a frame state whose `x` points to the frame's byte `a`. -/
 theorem Run.ld_match (r : Run) {m : MachineData} {x : XReg} {a : Nat}
-    (hx : Run.RegIs m x (r.off a)) : Match (Env.ofMachine m [(r.off a, 18)]) (ldE x) m :=
+    (hx : Run.RegIs m x (r.off a)) : Match (Env.ofMachine m [(r.off a, 20)]) (ldE x) m :=
   match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
     ⟨by
       show _ = r.off a + BitVec.ofInt 64 0
@@ -79,7 +79,7 @@ omit [Labels] in
 /-- **A load in the ld environment**: the bytes the frame holds. -/
 theorem ld_load {m : MachineData} {a o n : Nat} {bs : List UInt8}
     (h : BytesAt m.dmem (r.off (a + o)) bs) (hl : bs.length = n) (hn : n ≤ 8) :
-    (List.range n).map (byteOf ((Env.ofMachine m [(r.off a, 18)] fun _ ↦ 0).load 0 o n)) = bs := by
+    (List.range n).map (byteOf ((Env.ofMachine m [(r.off a, 20)] fun _ ↦ 0).load 0 o n)) = bs := by
   subst hl
   apply List.ext_getElem (by simp)
   intro t h1 h2

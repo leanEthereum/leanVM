@@ -180,30 +180,6 @@ theorem eval_reg {r : Run} {m : MachineData} {vars : Nat → BitVec 64} (x : XRe
 
 end
 
-/-- A load of the key pair's 4 bytes is the word the trees' loop built. -/
-theorem Run.load_kp (r : Run) {m : MachineData} {vars : Nat → BitVec 64} {x : UInt64}
-    (hx : x.toNat < 256) (h : BytesAt m.dmem (r.off 232) (be32 x.toUInt32)) :
-    (r.env m vars).load 0 232 4 = (x <<< 24).toBitVec := by
-  rw [Env.load_of_bytesAt (n := 4) (bs := be32 x.toUInt32) rfl
-    (by show BytesAt m.dmem (r.base + BitVec.ofNat 64 232) _; exact h)]
-  have hk : be32 x.toUInt32 = (List.range 4).map (byteOf (x <<< 24).toBitVec) := by
-    have := (bytes_kp x hx).symm
-    exact this
-  have hb := Sym.ofBytes_byteOf (x <<< 24).toBitVec 0 4
-  simp only [Nat.zero_add] at hb
-  rw [hk, hb, BitVec.ofInt_natCast]
-  apply BitVec.eq_of_toNat_eq
-  have h8 : x.toNat * 2 ^ 24 < 2 ^ 32 := by omega
-  have e : (x <<< 24).toBitVec.toNat = x.toNat * 2 ^ 24 := by
-    rw [UInt64.toBitVec_shiftLeft, show UInt64.toBitVec 24 % 64 = 24#64 by decide,
-      BitVec.shiftLeft_eq', BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-    simp only [BitVec.toNat_ofNat]
-    show x.toNat * 2 ^ (24 % 2 ^ 64) % 2 ^ 64 = _
-    rw [show 24 % 2 ^ 64 = 24 from rfl]
-    exact Nat.mod_eq_of_lt (lt_of_lt_of_le h8 (Nat.pow_le_pow_right (by omega) (by omega)))
-  simp only [BitVec.toNat_ofNat, Nat.mul_zero, Nat.pow_zero, Nat.div_one, e]
-  omega
-
 /-! ## Blocks and calls from `fS` -/
 
 section
