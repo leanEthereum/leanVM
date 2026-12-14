@@ -208,8 +208,10 @@ def ident_tail(text: str, i: int) -> bool:
     return j < i and (text[j].isalnum() or text[j] == "_")
 
 
-def strip_comments(text: str) -> str:
-    """The text with every comment's characters replaced by spaces (newlines kept)."""
+def strip_comments(text: str, literals: bool = False) -> str:
+    """The text with every comment's characters replaced by spaces (newlines kept), and, when `literals` holds, those
+    of every string, raw string and character literal and `«»` name too."""
+    keep = blank if literals else (lambda segment: segment)
     out = []
     i, n, depth = 0, len(text), 0
     while i < n:
@@ -241,21 +243,21 @@ def strip_comments(text: str) -> str:
             m = RAW.match(text, i)
             j = text.find('"' + m.group(1), m.end())
             j = n if j < 0 else j + 1 + len(m.group(1))
-            out.append(text[i:j])
+            out.append(keep(text[i:j]))
             i = j
         elif c == "«" and text.find("»", i) >= 0:
             j = text.find("»", i)
-            out.append(text[i:j + 1])
+            out.append(keep(text[i:j + 1]))
             i = j + 1
         elif c == '"':
             j = i + 1
             while j < n and text[j] != '"':
                 j += 2 if text[j] == "\\" else 1
-            out.append(text[i:j + 1])
+            out.append(keep(text[i:j + 1]))
             i = j + 1
         elif c == "'" and not ident_tail(text, i) and CHAR.match(text, i):
             m = CHAR.match(text, i)
-            out.append(m.group(0))
+            out.append(keep(m.group(0)))
             i = m.end()
         else:
             out.append(c)
