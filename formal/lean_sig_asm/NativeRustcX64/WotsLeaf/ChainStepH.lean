@@ -5,8 +5,8 @@ public import NativeRustcX64.WotsLeaf.ChainStepG
 /-!
 # A chain's step on x86-64: the value absorbed
 
-After the address's `memcpy`, `b18`, `b14`, `b22`, `b24` and `b25` count the buffer to 40 bytes and
-`b26` copies the value after them (`seg_b18`); `b27` follows.
+After the address's `memcpy`, `b19`, `b15`, `b23`, `b25` and `b26` count the buffer to 40 bytes and
+`b27` copies the value after them (`seg_b19`); `b28` follows.
 -/
 
 namespace NativeRustcX64.WotsLeafProof
@@ -20,14 +20,14 @@ namespace Run
 
 variable (r : Run) [Labels]
 
-/-- The registers at `b18`: after the address's copy. -/
+/-- The registers at `b19`: after the address's copy. -/
 def RegsB (m : MachineData) : Prop :=
   RegIs m .rbx (BitVec.ofNat 64 22) ∧ RegIs m .r12 (Labels.label "memcpy").toBitVec ∧
     RegIs m .r14 (r.off 528) ∧ RegIs m .r13 (BitVec.ofNat 64 22) ∧ RegIs m .rbp (r.off 202)
 
 variable {r}
 
-/-- The state at `b18`. -/
+/-- The state at `b19`. -/
 theorem match_s19 (hpre : r.Pre) {m : MachineData} {x : List UInt8} (hF : r.Frame m)
     (hS : r.ChainKeep x m) {ret : BitVec 64} (hR : r.RegsB m) (h1384 : r.WordAt m 664 18) :
     Match (r.envS m (fun _ ↦ 0) ret) s18 m :=
@@ -41,8 +41,8 @@ end Run
 section
 variable [Host] {r : Run}
 
-/-- **`b18` to `b26`**: the buffer counted to 40, the value copied after the address; then `b27`. -/
-theorem seg_b18 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
+/-- **`b19` to `b27`**: the buffer counted to 40, the value copied after the address; then `b28`. -/
+theorem seg_b19 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x : List UInt8} (hx : x.length = 36) {i : Nat} {E : List UInt8} (hE : E.length ≤ 648)
     {pos : Nat} (hpos : pos ≤ 14) {S0 A V : List UInt8} (hS0 : S0.length = 18)
     (hA : A.length = 22) (hV : V.length = 18)
@@ -54,26 +54,26 @@ theorem seg_b18 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r
     (cont : ∀ m', r.StepIn x i E
       ((keccakF (xorBlock (List.replicate 200 0) (finalBlock (S0 ++ A ++ V)))).take 18)
       (pos + 1) m' →
-      Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 15 then r.pcAt b5Offset else r.pcAt b8Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b18Offset⟩ := by
-  have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) (r.pcAt b27Offset).toBitVec
-  have hm := r.match_s19 hpre hF hS.1 hR h1384 (ret := (r.pcAt b27Offset).toBitVec)
-  refine blk_c r hp b18_in_code (List.cons_ne_nil _ _) run_b18 hwf (fun _ h ↦ nomatch h) hm
+      Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pcAt b19Offset⟩ := by
+  have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) (r.pcAt b28Offset).toBitVec
+  have hm := r.match_s19 hpre hF hS.1 hR h1384 (ret := (r.pcAt b28Offset).toBitVec)
+  refine blk_c r hp b19_in_code (List.cons_ne_nil _ _) run_b19 hwf (fun _ h ↦ nomatch h) hm
     fun st hm1 hpc ↦ ?_
-  refine pc_at_c (a := r.pcAt b14Offset) ((pc_true_c hpc).trans (labelAt_c r hp b14_in_code rfl)) ?_
-  refine blk_c r hp b14_in_code (List.cons_ne_nil _ _) (exec_after run_b18 run_b14) hwf
+  refine pc_at_c (a := r.pcAt b15Offset) ((pc_true_c hpc).trans (labelAt_c r hp b15_in_code rfl)) ?_
+  refine blk_c r hp b15_in_code (List.cons_ne_nil _ _) (exec_after run_b19 run_b15) hwf
     (fun _ h ↦ nomatch h) hm1 fun st2 hm2 hpc2 ↦ ?_
-  refine pc_at_c (a := r.pcAt b22Offset) ((pc_true_c hpc2).trans (labelAt_c r hp b22_in_code rfl)) ?_
-  refine blk_c r hp b22_in_code (List.cons_ne_nil _ _) (exec_after run_b14 run_b22) hwf
+  refine pc_at_c (a := r.pcAt b23Offset) ((pc_true_c hpc2).trans (labelAt_c r hp b23_in_code rfl)) ?_
+  refine blk_c r hp b23_in_code (List.cons_ne_nil _ _) (exec_after run_b15 run_b23) hwf
     (fun _ h ↦ nomatch h) hm2 fun st3 hm3 hpc3 ↦ ?_
-  refine pc_at_c (a := r.pcAt b24Offset) (hpc3.trans (labelAt_c r hp b24_in_code rfl)) ?_
-  refine blk_c r hp b24_in_code (List.cons_ne_nil _ _) (exec_after run_b22 run_b24) hwf
+  refine pc_at_c (a := r.pcAt b25Offset) (hpc3.trans (labelAt_c r hp b25_in_code rfl)) ?_
+  refine blk_c r hp b25_in_code (List.cons_ne_nil _ _) (exec_after run_b23 run_b25) hwf
     (fun _ h ↦ nomatch h) hm3 fun st4 hm4 hpc4 ↦ ?_
-  refine pc_at_c (a := r.pcAt b25Offset) (pc_false_c hpc4) ?_
-  refine blk_c r hp b25_in_code (List.cons_ne_nil _ _) (exec_after run_b24 run_b25) hwf
-    (fun _ h ↦ nomatch h) hm4 fun st5 hm5 hpc5 ↦ ?_
-  refine pc_at_c (a := r.pcAt b26Offset) (pc_false_c hpc5) ?_
+  refine pc_at_c (a := r.pcAt b26Offset) (pc_false_c hpc4) ?_
   refine blk_c r hp b26_in_code (List.cons_ne_nil _ _) (exec_after run_b25 run_b26) hwf
+    (fun _ h ↦ nomatch h) hm4 fun st5 hm5 hpc5 ↦ ?_
+  refine pc_at_c (a := r.pcAt b27Offset) (pc_false_c hpc5) ?_
+  refine blk_c r hp b27_in_code (List.cons_ne_nil _ _) (exec_after run_b26 run_b27) hwf
     (fun _ _ ↦ rfl) hm5 fun st6 hm6 hpc6 ↦ ?_
   have hC := Run.AtCall.of_matchS r hpre hF hm6 hwf rfl (frameWrites_of_restOK (by decide +kernel))
   have h0 : Run.RegIs st6.data .rdi (r.off 568) := regIs_ptrS hm6 rfl
@@ -108,8 +108,8 @@ theorem seg_b18 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r
     ⟨RegIs.of_saved_c hSv rfl (regIs_lit_c hm6 rfl), RegIs.of_saved_c hSv rfl (regIs_label_c hm6 rfl),
       RegIs.of_saved_c hSv rfl (regIs_ptrS hm6 rfl), RegIs.of_saved_c hSv rfl (regIs_lit_c hm6 rfl),
       RegIs.of_saved_c hSv rfl (regIs_ptrS hm6 rfl)⟩
-  exact pc_at_c (a := r.pcAt b27Offset) (by rw [hpc7]; rfl)
-    (seg_b27 hp hc hpre hx hE hpos (by simp [hS0, hA, hV]) hF7 hS7 h200' hR2 h1384' h120' hbuf' hZ'
+  exact pc_at_c (a := r.pcAt b28Offset) (by rw [hpc7]; rfl)
+    (seg_b28 hp hc hpre hx hE hpos (by simp [hS0, hA, hV]) hF7 hS7 h200' hR2 h1384' h120' hbuf' hZ'
       cont)
 
 end

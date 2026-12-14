@@ -5,8 +5,8 @@ public import NativeRustcX64.WotsLeaf.LeafGlue
 /-!
 # The leaf: the copy of the ends (x86-64)
 
-`LeafK`: what the leaf reads after the chains and every block and call from `b41` keeps (the
-digits, the output's and `PK.seed`'s addresses, the key's address bytes). `stage1`: `b41`, the
+`LeafK`: what the leaf reads after the chains and every block and call from `b42` keeps (the
+digits, the output's and `PK.seed`'s addresses, the key's address bytes). `stage1`: `b42`, the
 ends copied to `328`.
 -/
 
@@ -92,16 +92,16 @@ theorem length_keyAdrs (key : OtsKey) (t : UInt8) (a b : UInt32) : (key.adrs t a
 section
 variable [Host] {r : Run}
 
-/-- **`b41`**: the chain ends copied to `328`. -/
+/-- **`b42`**: the chain ends copied to `328`. -/
 theorem stage1 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} (hEl : E.length = 648) {m : MachineData} (hF : r.Frame m)
     (hK : r.LeafK x m) (hE : BytesAt m.dmem (r.off 1376) E) :
     Eventually (step1 Host.exe) (fun st ↦
-      st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b42Offset) ∧ r.Frame st.data ∧
+      st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b43Offset) ∧ r.Frame st.data ∧
         r.LeafK x st.data ∧ Run.RegIs st.data .rbx (r.off 328) ∧
         BytesAt st.data.dmem (r.off 328) E)
-      ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b41Offset)⟩ := by
-  refine leaf_block r hp hpre Sphincs.WotsLeaf.b41_in_code (List.cons_ne_nil _ _) run_b41 hF
+      ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b42Offset)⟩ := by
+  refine leaf_block r hp hpre Sphincs.WotsLeaf.b42_in_code (List.cons_ne_nil _ _) run_b42 hF
     trivial fun st1 hwf1 hm1 hpc1 ↦ ?_
   have hc1 := Run.AtCall.of_match r hpre hF hm1 hwf1 rfl rfl
   have hK1 := hK.of_block hpre hm1 hwf1 (by decide)
@@ -117,7 +117,7 @@ theorem stage1 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
     hK1.of_call hpre hc1 (m' := st2.data) (by decide) (by decide) (Nat.zero_le _) hout,
     regIs_of_saved' rfl ((hm1.regs .rbx _ rfl).trans (eval_ptr' 328)) hS, ?_⟩
   · rw [h'.1, hpc1.2]
-    exact pc_after' NativeRustcX64.Sphincs.WotsLeaf.b41_next
+    exact pc_after' NativeRustcX64.Sphincs.WotsLeaf.b42_next
   · rw [bytesOf_eq hE1 hEl] at hB
     exact hB
 

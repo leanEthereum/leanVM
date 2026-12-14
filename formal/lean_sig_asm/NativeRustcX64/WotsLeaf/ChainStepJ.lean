@@ -5,8 +5,8 @@ public import NativeRustcX64.WotsLeaf.ChainStepI
 /-!
 # A chain's step on x86-64: the head
 
-`b8` builds the step's address at `202`, copies the chain's value to `1112` and zeroes the hasher
-(`seg_b8`); `b9` follows.
+`b9` builds the step's address at `202`, copies the chain's value to `1112` and zeroes the hasher
+(`seg_b9`); `b10` follows.
 -/
 
 namespace NativeRustcX64.WotsLeafProof
@@ -35,8 +35,8 @@ theorem bytes_bswap_pos {pos : Nat} (hpos : pos ≤ 14) :
 section
 variable [Host] {r : Run}
 
-/-- **`b8`**: the address at `202`, the value copied to `1112`, the hasher zeroed; then `b9`. -/
-theorem seg_b8 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
+/-- **`b9`**: the address at `202`, the value copied to `1112`, the hasher zeroed; then `b10`. -/
+theorem seg_b9 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x : List UInt8} (hx : x.length = 36) {i : Nat} {E : List UInt8} (hE : E.length ≤ 648)
     {pos : Nat} (hpos : pos ≤ 14) {v : List UInt8} (hv : v.length = 18)
     {R : MachineState → Prop} {m : MachineData} (hF : r.Frame m) (hS : r.SKeep x i E m)
@@ -45,13 +45,13 @@ theorem seg_b8 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
     (cont : ∀ m', r.StepIn x i E
       ((keccakF (xorBlock (List.replicate 200 0) (finalBlock (r.seed ++ r.adrsOf i pos ++ v)))).take 18)
       (pos + 1) m' →
-      Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 15 then r.pcAt b5Offset else r.pcAt b8Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b8Offset⟩ := by
-  have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) (r.pcAt b9Offset).toBitVec
-  have hm := r.match_step hpre hF hS.1 (ret := (r.pcAt b9Offset).toBitVec) (k := stepRegs)
+      Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pcAt b9Offset⟩ := by
+  have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) (r.pcAt b10Offset).toBitVec
+  have hm := r.match_step hpre hF hS.1 (ret := (r.pcAt b10Offset).toBitVec) (k := stepRegs)
     ⟨hR.1.1, hR.1.2.1, known_ptrS hR.1.2.2, trivial⟩
   obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8, k9, k10⟩ := hS.1
-  refine blk_c r hp b8_in_code (List.cons_ne_nil _ _) run_b8 hwf (fun _ _ ↦ rfl) hm
+  refine blk_c r hp b9_in_code (List.cons_ne_nil _ _) run_b9 hwf (fun _ _ ↦ rfl) hm
     fun st hm1 hpc ↦ ?_
   have hC := Run.AtCall.of_matchS r hpre hF hm1 hwf rfl (frameWrites_of_restOK (by decide +kernel))
   have p0 := fwTrunc8z hm1 (o := 202) (o' := 160) (by decide) (by decide +kernel) k6
@@ -66,12 +66,12 @@ theorem seg_b8 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
     (v := .un .trunc .W32 (.un .bswap .W32 (.un .trunc .W32 (.reg .r13)))) (by decide)
     (by decide +kernel)
   have e5 : (Sym.un .trunc .W32 (.un .bswap .W32 (.un .trunc .W32 (.reg .r13)))).eval
-      (r.envS m (fun _ ↦ 0) (r.pcAt b9Offset).toBitVec) = UnOp.apply .trunc .W32
+      (r.envS m (fun _ ↦ 0) (r.pcAt b10Offset).toBitVec) = UnOp.apply .trunc .W32
         (UnOp.apply .bswap .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 pos))) := by
     show UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32 (UnOp.apply .trunc .W32
       (m.regs.get64 .r13))) = _
     rw [show m.regs.get64 .r13 = BitVec.ofNat 64 pos from hR.2]
-  have e2 : (Sym.lit 0).eval (r.envS m (fun _ ↦ 0) (r.pcAt b9Offset).toBitVec) =
+  have e2 : (Sym.lit 0).eval (r.envS m (fun _ ↦ 0) (r.pcAt b10Offset).toBitVec) =
       BitVec.ofNat 64 0 := rfl
   rw [e5, bytes_bswap_pos hpos] at p5
   rw [e2] at p2
@@ -112,8 +112,8 @@ theorem seg_b8 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
     ⟨⟨RegIs.of_saved_c hSv rfl (regIs_label_c hm1 rfl), RegIs.of_saved_c hSv rfl (regIs_label_c hm1 rfl),
       RegIs.of_saved_c hSv rfl (regIs_ptrS hm1 rfl)⟩,
       RegIs.of_saved_c hSv rfl (regIs_reg_c hm1 rfl hR.2)⟩
-  exact pc_at_c (a := r.pcAt b9Offset) (by rw [hpc2]; rfl)
-    (seg_b9 hp hc hpre hx hE hpos (Run.length_adrsOf r i pos) hv hF2 hS2 h200' hR2 h1384 hAd' hVc'
+  exact pc_at_c (a := r.pcAt b10Offset) (by rw [hpc2]; rfl)
+    (seg_b10 hp hc hpre hx hE hpos (Run.length_adrsOf r i pos) hv hF2 hS2 h200' hR2 h1384 hAd' hVc'
       hZ cont)
 
 end

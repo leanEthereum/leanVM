@@ -5,8 +5,8 @@ public import NativeRustcX64.WotsLeaf.ChainHead
 /-!
 # The chains' loop on x86-64
 
-`b5` stores chain `i`'s end at `1376 + 18 i` and goes on with chain `i + 1` or, after chain 35, to
-`b41` (`seg_b5`). `chain_body` is chain `i` as a whole (`b6`, the steps, `b5`), `chains_loop` the loop
+`b6` stores chain `i`'s end at `1376 + 18 i` and goes on with chain `i + 1` or, after chain 35, to
+`b42` (`seg_b6`). `chain_body` is chain `i` as a whole (`b7`, the steps, `b6`), `chains_loop` the loop
 by induction on the chains left, `chainsSpec` the region.
 -/
 
@@ -28,17 +28,17 @@ theorem ofNat_succ (i : Nat) : BitVec.ofNat 64 i + BitVec.ofNat 64 1 = BitVec.of
 section
 variable [Host] {r : Run}
 
-/-- **`b5`**: chain `i`'s end `e` stored after the ends so far; on to chain `i + 1` at `b6`, or
-`b41` after chain 35. -/
-theorem seg_b5 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List UInt8}
+/-- **`b6`**: chain `i`'s end `e` stored after the ends so far; on to chain `i + 1` at `b7`, or
+`b42` after chain 35. -/
+theorem seg_b6 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List UInt8}
     (hx : x.length = 36) {i : Nat} (hi : i < 36) {E e : List UInt8} (hE : E.length = 18 * i)
     {R : MachineState → Prop} {m : MachineData} (h : r.EndIn x i E e m)
     (contNext : i + 1 < 36 → ∀ m', r.LoopIn x (i + 1) (E ++ e) m' →
-      Eventually (step1 Host.exe) R ⟨m', r.pcAt b6Offset⟩)
+      Eventually (step1 Host.exe) R ⟨m', r.pcAt b7Offset⟩)
     (contDone : i + 1 = 36 → ∀ m', r.Frame m' → r.ChainKeep x m' →
       BytesAt m'.dmem (r.off 1376) (E ++ e) →
-      Eventually (step1 Host.exe) R ⟨m', r.pcAt b41Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b5Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', r.pcAt b42Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pcAt b6Offset⟩ := by
   obtain ⟨hF, hS, h136, he, hf⟩ := h
   obtain ⟨hK, hEb, h160, h168⟩ := hS
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF.2.2.2 (a := 1376 + 18 * i) (n := 18) (by omega)
@@ -57,7 +57,7 @@ theorem seg_b5 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     show _ + (BitVec.ofNat 64 (9 * i) * BitVec.ofNat 64 2) = _
     rw [idx2, off_add_ofInt_c (1376 + 18 * i) (b := 18 * i) (by omega),
       off_add_ofInt_c 0 (b := 0) (by simp), Run.off_add, Nat.zero_add]
-  refine blk_c r hp b5_in_code (List.cons_ne_nil _ _) run_b5 hwf (fun _ h ↦ nomatch h) hm
+  refine blk_c r hp b6_in_code (List.cons_ne_nil _ _) run_b6 hwf (fun _ h ↦ nomatch h) hm
     fun st hm1 hpc ↦ ?_
   have hout := Run.written_two hm1 hwf hpre (Run.env2_region0 _ _ _) (Run.env2_region1 _ _ _)
     (a := 336) (n := 10) (by decide) (by decide +kernel)
@@ -114,17 +114,17 @@ theorem seg_b5 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     rw [show (i.toUInt64.toBitVec) = BitVec.ofNat 64 i from rfl, ofNat_succ,
       beq_ofNat (by omega) (by decide)]
   have hpc' : st.pc = if decide (i + 1 = 36) = true then Labels.label ".LWotsLeaf_23"
-      else r.pcAt b6Offset := by
+      else r.pcAt b7Offset := by
     rw [← hcond]
     exact pc_cond_c hpc
 
   by_cases hd : i + 1 = 36
-  · have hp' : st.pc = r.pcAt b41Offset := by
+  · have hp' : st.pc = r.pcAt b42Offset := by
       rw [hpc']
       simp only [hd, decide_true, ↓reduceIte]
-      exact labelAt_c r hp b41_in_code rfl
+      exact labelAt_c r hp b42_in_code rfl
     exact pc_at_c hp' (contDone hd _ hF1 hK1 hE')
-  · have hp' : st.pc = r.pcAt b6Offset := by
+  · have hp' : st.pc = r.pcAt b7Offset := by
       rw [hpc']
       simp [hd]
     exact pc_at_c hp' (contNext (by omega) _ ⟨hF1, hK1, hE', by simp [hE]; omega, hrax, hf1⟩)
@@ -159,27 +159,27 @@ theorem length_endsTo (r : Run) (x : List UInt8) : ∀ {i : Nat}, i ≤ 36 →
 section
 variable [Host] {r : Run}
 
-/-- **Chain `i` as a whole**: from `b6` to the next chain's `b6` or, after the last, `b41`. -/
+/-- **Chain `i` as a whole**: from `b7` to the next chain's `b7` or, after the last, `b42`. -/
 theorem chain_body (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x : List UInt8} (hx : x.length = 36) (hd : ∀ b ∈ x, b.toNat ≤ 15) {i : Nat} (hi : i < 36)
     {E : List UInt8} (hE : E.length = 18 * i) {R : MachineState → Prop} {m : MachineData}
     (h : r.LoopIn x i E m)
     (contNext : i + 1 < 36 → ∀ m', r.LoopIn x (i + 1) (E ++ r.chainEnd x i) m' →
-      Eventually (step1 Host.exe) R ⟨m', r.pcAt b6Offset⟩)
+      Eventually (step1 Host.exe) R ⟨m', r.pcAt b7Offset⟩)
     (contDone : i + 1 = 36 → ∀ m', r.Frame m' → r.ChainKeep x m' →
       BytesAt m'.dmem (r.off 1376) (E ++ r.chainEnd x i) →
-      Eventually (step1 Host.exe) R ⟨m', r.pcAt b41Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b6Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', r.pcAt b42Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pcAt b7Offset⟩ := by
   have hdi := digit_le hx hd hi
   have hv := Run.length_sigGetD r hi
-  refine seg_b6 hp hpre hx hi hE h (fun h2 m' hEnd ↦ ?_) (fun h2 m' hStep ↦ ?_)
+  refine seg_b7 hp hpre hx hi hE h (fun h2 m' hEnd ↦ ?_) (fun h2 m' hStep ↦ ?_)
   · have h3 : (x.getD i 0).toNat = 15 := by omega
     have hce : r.chainEnd x i = r.sig.getD i [] := by
       unfold Run.chainEnd
       rw [h3]
       rfl
     rw [hce] at contNext contDone
-    exact seg_b5 hp hpre hx hi hE hEnd contNext contDone
+    exact seg_b6 hp hpre hx hi hE hEnd contNext contDone
   · have hk : (x.getD i 0).toNat + (14 - (x.getD i 0).toNat + 1) = 15 := by omega
     refine steps hp hc hpre hx (by omega) (14 - (x.getD i 0).toNat) (x.getD i 0).toNat hk hv hStep
       fun m'' hS3 ↦ ?_
@@ -189,16 +189,16 @@ theorem chain_body (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre 
       unfold Run.chainEnd
       rw [show 15 - (x.getD i 0).toNat = 14 - (x.getD i 0).toNat + 1 by omega]
     rw [← hce] at hS3
-    exact seg_b5 hp hpre hx hi hE ⟨hS3.1, hS3.2.1, hS3.2.2.2.1, hS3.2.2.2.2.1, hS3.2.2.2.2.2.2⟩
+    exact seg_b6 hp hpre hx hi hE ⟨hS3.1, hS3.2.1, hS3.2.2.2.1, hS3.2.2.2.2.1, hS3.2.2.2.2.2.2⟩
       contNext contDone
 
-/-- **The chains from chain `i`**: `b41` with the ends of all 36 chains. -/
+/-- **The chains from chain `i`**: `b42` with the ends of all 36 chains. -/
 theorem chains_loop (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x : List UInt8} (hx : x.length = 36) (hd : ∀ b ∈ x, b.toNat ≤ 15) :
     ∀ (n i : Nat) {m : MachineData}, i + n = 36 → 0 < n → r.LoopIn x i (r.endsTo x i) m →
       Eventually (step1 Host.exe)
-        (fun st ↦ st.pc = Host.addrOf (r.k + b41Offset) ∧ r.AtEnds x st.data)
-        ⟨m, r.pcAt b6Offset⟩
+        (fun st ↦ st.pc = Host.addrOf (r.k + b42Offset) ∧ r.AtEnds x st.data)
+        ⟨m, r.pcAt b7Offset⟩
   | 0, _, _, _, hn, _ => absurd hn (by decide)
   | n + 1, i, m, hin, _, h => by
     have hi : i < 36 := by omega
@@ -212,7 +212,7 @@ theorem chains_loop (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre
       rw [hdone] at hB
       exact hB
 
-/-- **The chains' region** (`ChainsSpec`): from `b6` to `b41`, the 36 chain ends at `1376`. -/
+/-- **The chains' region** (`ChainsSpec`): from `b7` to `b42`, the 36 chain ends at `1376`. -/
 theorem chainsSpec : ChainsSpec := by
   intro x r hp hc hpre m ⟨hx, hd, hF, hK, hrax, hrbx, hr12, hr14⟩
   have h : r.LoopIn x 0 (r.endsTo x 0) m :=

@@ -8,8 +8,8 @@ public import NativeRustcX64.Callees
 # `wots_leaf` meets its contract (x86-64)
 
 The three regions, composed: the encoding (`EncodeExit`: from the entry to the `None` return or to
-`b6` with the codeword), the chains (`ChainsSpec`: `b6` to `b41`) and the leaf (`LeafSpec`:
-`b41` to the return). **`wots_leaf_spec_of`**: from the encoding's and the chains' statements,
+`b7` with the codeword), the chains (`ChainsSpec`: `b7` to `b42`) and the leaf (`LeafSpec`:
+`b42` to the return). **`wots_leaf_spec_of`**: from the encoding's and the chains' statements,
 `wots_leaf` placed anywhere meets `WotsLeafPre`, `WotsLeafPost`.
 -/
 
@@ -56,13 +56,13 @@ section
 variable [Host]
 
 /-- **The encoding's region**: from the entry, the machine returns `0` when there is no
-codeword, or reaches `b6` with the codeword. -/
+codeword, or reaches `b7` with the codeword. -/
 @[expose] def EncodeExit : Prop :=
   ∀ r : Run, Placed Sphincs.WotsLeaf.code r.k → Callees → r.Pre →
     Eventually (step1 Host.exe) (fun st ↦
       (Sphincs.encode r.seed r.key r.msg r.counter = none ∧ r.Done [0] st) ∨
         ∃ x, Sphincs.encode r.seed r.key r.msg r.counter = some x ∧ x.length = 36 ∧
-          st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b6Offset) ∧
+          st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b7Offset) ∧
           r.AtChains x st.data)
       ⟨r.m0, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b0Offset)⟩
 

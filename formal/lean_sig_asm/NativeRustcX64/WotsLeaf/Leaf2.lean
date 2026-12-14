@@ -5,7 +5,7 @@ public import NativeRustcX64.WotsLeaf.Leaf1
 /-!
 # The leaf: the address and the hasher (x86-64)
 
-`stage2`: `b42`, the address at `1144` and the hasher at `1376` zeroed.
+`stage2`: `b43`, the address at `1144` and the hasher at `1376` zeroed.
 -/
 
 namespace NativeRustcX64.WotsLeafProof
@@ -18,19 +18,19 @@ public section
 section
 variable [Host] {r : Run}
 
-/-- **`b42` and `memset`**: the address at `1144`, the hasher at `1376` zeroed. -/
+/-- **`b43` and `memset`**: the address at `1144`, the hasher at `1376` zeroed. -/
 theorem stage2 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} (hEl : E.length = 648) {m : MachineData} (hF : r.Frame m)
     (hK : r.LeafK x m) (hbx : Run.RegIs m .rbx (r.off 328))
     (hE : BytesAt m.dmem (r.off 328) E) :
     Eventually (step1 Host.exe) (fun st ↦
-      st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b43Offset) ∧ r.Frame st.data ∧
+      st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b44Offset) ∧ r.Frame st.data ∧
         r.LeafK x st.data ∧ Run.RegIs st.data .rbx (r.off 328) ∧
         Run.RegIs st.data .r15 (r.off 1376) ∧ BytesAt st.data.dmem (r.off 328) E ∧
         BytesAt st.data.dmem (r.off 1144) (r.key.adrs 1 0 0) ∧
         BytesAt st.data.dmem (r.off 1376) Keccak.new)
-      ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b42Offset)⟩ := by
-  refine leaf_block r hp hpre Sphincs.WotsLeaf.b42_in_code (List.cons_ne_nil _ _) run_b42 hF
+      ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b43Offset)⟩ := by
+  refine leaf_block r hp hpre Sphincs.WotsLeaf.b43_in_code (List.cons_ne_nil _ _) run_b43 hF
     ⟨(hbx.trans (eval_ptr' 328).symm), trivial⟩ fun st1 hwf1 hm1 hpc1 ↦ ?_
   have hc1 := Run.AtCall.of_match r hpre hF hm1 hwf1 rfl rfl
   have hK1 := hK.of_block hpre hm1 hwf1 (by decide)
@@ -41,7 +41,7 @@ theorem stage2 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
     r.bytesAt_kept hpre hm1 hwf1 (by omega) hE (by rw [hEl]; decide)
   have hadr : BytesAt st1.data.dmem (r.off 1144) (r.key.adrs 1 0 0) := by
     rw [adrs1_eq]
-    have e0 := regs0' (r := r) m (fun _ ↦ 0) (Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b42Offset + NativeRustcX64.Sphincs.WotsLeaf.b42.length)).toBitVec
+    have e0 := regs0' (r := r) m (fun _ ↦ 0) (Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b43Offset + NativeRustcX64.Sphincs.WotsLeaf.b43.length)).toBitVec
     refine bytesAt_cat' (n := 1) (by simp) ?_ (bytesAt_cat' (n := 8) (by simp [be64]) ?_
       (bytesAt_cat' (n := 1) (by simp) ?_ (bytesAt_cat' (n := 4) (by simp [be32]) ?_ ?_)))
     · exact frame_write_tz hm1 e0 (o := 1144) (o' := 11) (n := 1) (by decide) (w := .W8) rfl
@@ -70,7 +70,7 @@ theorem stage2 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
     r.bytesAt_of_call hpre hc1 (by decide) (Nat.zero_le _) hout (by rw [length_keyAdrs]; decide)
       (by rw [length_keyAdrs]; decide) hadr, ?_⟩
   · rw [h'.1, hpc1.2]
-    exact pc_after' NativeRustcX64.Sphincs.WotsLeaf.b42_next
+    exact pc_after' NativeRustcX64.Sphincs.WotsLeaf.b43_next
   · have : UInt8.ofNat (reg st1.data .rsi).toNat = 0 := by rw [h1]; rfl
     rw [this] at hZ
     exact hZ

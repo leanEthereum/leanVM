@@ -5,7 +5,7 @@ public import NativeRustcX64.WotsLeaf.Leaf6
 /-!
 # `wots_leaf`'s leaf region (x86-64)
 
-From `b41` with the 36 chain ends at `1376` (`Run.AtEnds`), the machine returns to the caller with
+From `b42` with the 36 chain ends at `1376` (`Run.AtEnds`), the machine returns to the caller with
 the output holding `1`, the 36 digits and the leaf `Run.leafOf` (`Sphincs.wotsLeafHash` of the
 ends), the shared epilogue included: **`LeafSpec`**.
 -/
@@ -65,13 +65,13 @@ end Run
 section
 variable [Host]
 
-/-- **The leaf region**: from `b41` with the chain ends, to the return with the output holding
+/-- **The leaf region**: from `b42` with the chain ends, to the return with the output holding
 `1`, the digits and the leaf. -/
 @[expose] def LeafSpec : Prop :=
   ∀ (x : List UInt8) (r : Run), Placed Sphincs.WotsLeaf.code r.k → Callees → r.Pre →
     x.length = 36 → ∀ m, r.AtEnds x m →
       Eventually (step1 Host.exe) (r.Done (1 :: (x ++ r.leafOf x)))
-        ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b41Offset)⟩
+        ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b42Offset)⟩
 
 /-- **The leaf region is proved.** -/
 theorem leaf_spec : LeafSpec := by

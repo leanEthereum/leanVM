@@ -6,7 +6,7 @@ public import NativeRustcX64.WotsLeaf.Leaf3
 # The leaf: the address and the ends absorbed, the digest (x86-64)
 
 `stage_update`: a block of the leaf that calls `Hasher::update(hasher, frame bytes, n)`. `stage4`
-(`b44`): the address; `stage5` (`b45`): the ends; `stage6` (`b46`): `Hasher::finalize` into `1344`.
+(`b45`): the address; `stage5` (`b46`): the ends; `stage6` (`b47`): `Hasher::finalize` into `1344`.
 -/
 
 namespace NativeRustcX64.WotsLeafProof
@@ -72,32 +72,32 @@ end
 section
 variable [Host] {r : Run}
 
-/-- **`b44`**: the hasher absorbs the address. -/
+/-- **`b45`**: the hasher absorbs the address. -/
 theorem stage4 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
-    {x E A : List UInt8} {m : MachineData} (hF : r.Frame m) (hR : r.LeafR x E m)
-    (hH : Keccak.HasherHolds (bytesOf m.dmem (r.off 1376) 344) A) :
-    Eventually (step1 Host.exe) (fun st ↦
-      st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b45Offset) ∧ r.Frame st.data ∧
-        r.LeafR x E st.data ∧
-        Keccak.HasherHolds (bytesOf st.data.dmem (r.off 1376) 344) (A ++ r.key.adrs 1 0 0))
-      ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b44Offset)⟩ :=
-  stage_update hp hc hpre Sphincs.WotsLeaf.b44_in_code (List.cons_ne_nil _ _)
-    Sphincs.WotsLeaf.b44_next run_b44 rfl hF hR rfl rfl rfl (o := 1144) (n := 22) (by decide)
-    (by decide) rfl (by decide) (by decide) rfl rfl (by decide) (by decide) (by decide)
-    (by decide) hR.adrs (length_keyAdrs _ _ _ _) hH
-
-/-- **`b45`**: the hasher absorbs the ends. -/
-theorem stage5 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E A : List UInt8} {m : MachineData} (hF : r.Frame m) (hR : r.LeafR x E m)
     (hH : Keccak.HasherHolds (bytesOf m.dmem (r.off 1376) 344) A) :
     Eventually (step1 Host.exe) (fun st ↦
       st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b46Offset) ∧ r.Frame st.data ∧
         r.LeafR x E st.data ∧
-        Keccak.HasherHolds (bytesOf st.data.dmem (r.off 1376) 344) (A ++ E))
+        Keccak.HasherHolds (bytesOf st.data.dmem (r.off 1376) 344) (A ++ r.key.adrs 1 0 0))
       ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b45Offset)⟩ :=
-  have := hR.elen
   stage_update hp hc hpre Sphincs.WotsLeaf.b45_in_code (List.cons_ne_nil _ _)
-    Sphincs.WotsLeaf.b45_next run_b45 rfl hF hR rfl rfl rfl (o := 328) (n := 648) (by decide)
+    Sphincs.WotsLeaf.b45_next run_b45 rfl hF hR rfl rfl rfl (o := 1144) (n := 22) (by decide)
+    (by decide) rfl (by decide) (by decide) rfl rfl (by decide) (by decide) (by decide)
+    (by decide) hR.adrs (length_keyAdrs _ _ _ _) hH
+
+/-- **`b46`**: the hasher absorbs the ends. -/
+theorem stage5 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
+    {x E A : List UInt8} {m : MachineData} (hF : r.Frame m) (hR : r.LeafR x E m)
+    (hH : Keccak.HasherHolds (bytesOf m.dmem (r.off 1376) 344) A) :
+    Eventually (step1 Host.exe) (fun st ↦
+      st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b47Offset) ∧ r.Frame st.data ∧
+        r.LeafR x E st.data ∧
+        Keccak.HasherHolds (bytesOf st.data.dmem (r.off 1376) 344) (A ++ E))
+      ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b46Offset)⟩ :=
+  have := hR.elen
+  stage_update hp hc hpre Sphincs.WotsLeaf.b46_in_code (List.cons_ne_nil _ _)
+    Sphincs.WotsLeaf.b46_next run_b46 rfl hF hR rfl rfl rfl (o := 328) (n := 648) (by decide)
     (by decide) rfl (by decide) (by decide) rfl rfl (by decide) (by decide) (by decide)
     (by decide) hR.ends hR.elen hH
 

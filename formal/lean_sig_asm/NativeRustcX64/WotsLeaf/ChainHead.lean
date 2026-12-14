@@ -6,8 +6,8 @@ public import NativeRustcX64.WotsLeaf.ChainExec2
 /-!
 # A chain's head on x86-64
 
-`b6` reads chain `i`'s digit and value (`seg_b6`: the digit above 14 goes straight to `b5`, otherwise
-`b7` writes the chain's word `BE32(i)` (`seg_b7`) and the steps follow at `b8`).
+`b7` reads chain `i`'s digit and value (`seg_b7`: the digit above 14 goes straight to `b6`, otherwise
+`b8` writes the chain's word `BE32(i)` (`seg_b8`) and the steps follow at `b9`).
 -/
 
 namespace NativeRustcX64.WotsLeafProof
@@ -21,12 +21,12 @@ namespace Run
 
 variable (r : Run) [Labels]
 
-/-- **At `b6`, chain `i`**: the ends `E` of the chains before it at `1376`, RAX `i`. -/
+/-- **At `b7`, chain `i`**: the ends `E` of the chains before it at `1376`, RAX `i`. -/
 def LoopIn (x : List UInt8) (i : Nat) (E : List UInt8) (m : MachineData) : Prop :=
   r.Frame m ∧ r.ChainKeep x m ∧ BytesAt m.dmem (r.off 1376) E ∧ E.length = 18 * i ∧
     RegIs m .rax (BitVec.ofNat 64 i) ∧ r.Funcs m
 
-/-- **At `b5`, chain `i`**: its end `e` at `104`. -/
+/-- **At `b6`, chain `i`**: its end `e` at `104`. -/
 def EndIn (x : List UInt8) (i : Nat) (E e : List UInt8) (m : MachineData) : Prop :=
   r.Frame m ∧ r.SKeep x i E m ∧ BytesAt m.dmem (r.off 104) e ∧ e.length = 18 ∧ r.Funcs m
 
@@ -93,19 +93,19 @@ theorem ult_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
 section
 variable [Host] {r : Run}
 
-/-- **`b7`**: the chain's word `BE32(i)` at `168`; then `b8`. -/
-theorem seg_b7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List UInt8}
+/-- **`b8`**: the chain's word `BE32(i)` at `168`; then `b9`. -/
+theorem seg_b8 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List UInt8}
     (hx : x.length = 36) {i : Nat} (hi : i < 36) {E : List UInt8} (hE : E.length ≤ 648)
     {pos : Nat} {v : List UInt8} (hv : v.length = 18) {R : MachineState → Prop}
     {m : MachineData} (hF : r.Frame m) (hS : r.SKeep x i E m)
     (h136 : BytesAt m.dmem (r.off 104) v) (h13 : Run.RegIs m .r13 (BitVec.ofNat 64 pos))
     (hf : r.Funcs m)
     (cont : ∀ m', r.StepIn x i E v pos m' →
-      Eventually (step1 Host.exe) R ⟨m', r.pcAt b8Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b7Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', r.pcAt b9Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pcAt b8Offset⟩ := by
   have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm := r.match_step hpre hF hS.1 (ret := 0) (k := []) trivial
-  refine blk_c r hp b7_in_code (List.cons_ne_nil _ _) run_b7S hwf (fun _ h ↦ nomatch h) hm
+  refine blk_c r hp b8_in_code (List.cons_ne_nil _ _) run_b8S hwf (fun _ h ↦ nomatch h) hm
     fun st hm1 hpc ↦ ?_
   have hF1 := Run.Frame.of_matchS r hpre hF hm1 hwf rfl (frameWrites_of_keepOK (by decide +kernel))
   have hK := Run.KeepsRange.of_blockS hpre hm1 hwf (by decide +kernel)
@@ -124,16 +124,16 @@ theorem seg_b7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     regIs_reg_c hm1 rfl h13, ⟨regIs_reg_c hm1 rfl hf.1, regIs_reg_c hm1 rfl hf.2.1,
       regIs_reg_c hm1 rfl hf.2.2⟩⟩)
 
-/-- **`b6`**: chain `i`'s digit and value; the digit above 14 goes straight to `b5`, otherwise
-`b7` and the steps at `b8`. -/
-theorem seg_b6 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List UInt8}
+/-- **`b7`**: chain `i`'s digit and value; the digit above 14 goes straight to `b6`, otherwise
+`b8` and the steps at `b9`. -/
+theorem seg_b7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List UInt8}
     (hx : x.length = 36) {i : Nat} (hi : i < 36) {E : List UInt8} (hE : E.length = 18 * i)
     {R : MachineState → Prop} {m : MachineData} (h : r.LoopIn x i E m)
     (cont6 : 14 < (x.getD i 0).toNat → ∀ m', r.EndIn x i E (r.sig.getD i []) m' →
-      Eventually (step1 Host.exe) R ⟨m', r.pcAt b5Offset⟩)
+      Eventually (step1 Host.exe) R ⟨m', r.pcAt b6Offset⟩)
     (cont9 : (x.getD i 0).toNat ≤ 14 → ∀ m', r.StepIn x i E (r.sig.getD i []) (x.getD i 0).toNat m' →
-      Eventually (step1 Host.exe) R ⟨m', r.pcAt b8Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b6Offset⟩ := by
+      Eventually (step1 Host.exe) R ⟨m', r.pcAt b9Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pcAt b7Offset⟩ := by
   obtain ⟨hF, hK, hEb, hEl, hrax, hf⟩ := h
   have hv := Run.length_sigGetD r hi
   have hsig := Run.sig_at hpre hF hi
@@ -159,7 +159,7 @@ theorem seg_b6 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
       simp only [BinOp.apply, low_W64, ext_W64]
       rw [idx18]
       simp
-  refine blk_c r hp b6_in_code (List.cons_ne_nil _ _) run_b6 hwf (fun _ h ↦ nomatch h) hm
+  refine blk_c r hp b7_in_code (List.cons_ne_nil _ _) run_b7 hwf (fun _ h ↦ nomatch h) hm
     fun st hm1 hpc ↦ ?_
   have hdig : BytesAt m.dmem (r.off 0 + BitVec.ofNat 64 (12 + i)) [x.getD i 0] := by
     have := BytesAt.slice_c k1 i 1
@@ -236,11 +236,11 @@ theorem seg_b6 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
     rw [ult_ofNat (by omega) (by decide), beq_ofNat (by omega) (by decide)]
     exact digit_cond _
   have hpc' : st.pc = if decide (14 < (x.getD i 0).toNat) = true then Labels.label ".LWotsLeaf_22"
-      else r.pcAt b7Offset := by
+      else r.pcAt b8Offset := by
     rw [← hcond]
     exact pc_cond_c hpc
   by_cases hd : (x.getD i 0).toNat ≤ 14
-  · have hp' : st.pc = r.pcAt b7Offset := by
+  · have hp' : st.pc = r.pcAt b8Offset := by
       rw [hpc']
       split
       next h =>
@@ -251,11 +251,11 @@ theorem seg_b6 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List 
       unfold Run.RegIs reg
       rw [hm1.regs .r13 _ rfl]
       exact hD
-    exact pc_at_c hp' (seg_b7 hp hpre hx hi (by omega) hv hF1 hS1 hV h13 hf1 (cont9 hd))
-  · have hp' : st.pc = r.pcAt b5Offset := by
+    exact pc_at_c hp' (seg_b8 hp hpre hx hi (by omega) hv hF1 hS1 hV h13 hf1 (cont9 hd))
+  · have hp' : st.pc = r.pcAt b6Offset := by
       rw [hpc']
       split
-      next => exact labelAt_c r hp b5_in_code rfl
+      next => exact labelAt_c r hp b6_in_code rfl
       next h =>
         simp only [decide_eq_true_eq] at h
         omega

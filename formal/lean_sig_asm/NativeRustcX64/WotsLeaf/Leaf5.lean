@@ -5,7 +5,7 @@ public import NativeRustcX64.WotsLeaf.Leaf4
 /-!
 # The leaf: the digest (x86-64)
 
-`stage6` (`b46`): `Hasher::finalize(1344, hasher)`, the leaf's hash at `1344`.
+`stage6` (`b47`): `Hasher::finalize(1344, hasher)`, the leaf's hash at `1344`.
 -/
 
 namespace NativeRustcX64.WotsLeafProof
@@ -18,15 +18,15 @@ public section
 section
 variable [Host] {r : Run}
 
-/-- **`b46`**: `Hasher::finalize` of the hasher into `1344`. -/
+/-- **`b47`**: `Hasher::finalize` of the hasher into `1344`. -/
 theorem stage6 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E A : List UInt8} {m : MachineData} (hF : r.Frame m) (hR : r.LeafR x E m)
     (hH : Keccak.HasherHolds (bytesOf m.dmem (r.off 1376) 344) A) :
     Eventually (step1 Host.exe) (fun st ↦
-      st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b47Offset) ∧ r.Frame st.data ∧
+      st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b48Offset) ∧ r.Frame st.data ∧
         r.LeafK x st.data ∧ BytesAt st.data.dmem (r.off 1344) (hashBytes A))
-      ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b46Offset)⟩ := by
-  refine leaf_block r hp hpre Sphincs.WotsLeaf.b46_in_code (List.cons_ne_nil _ _) run_b46 hF
+      ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b47Offset)⟩ := by
+  refine leaf_block r hp hpre Sphincs.WotsLeaf.b47_in_code (List.cons_ne_nil _ _) run_b47 hF
     ⟨hR.rbx.trans (eval_ptr' 328).symm, hR.r15.trans (eval_ptr' 1376).symm,
       trivial⟩ fun st1 hwf1 hm1 hpc1 ↦ ?_
   have hc1 := Run.AtCall.of_match r hpre hF hm1 hwf1 rfl rfl
@@ -48,7 +48,7 @@ theorem stage6 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
     (by decide) (Or.inl (by decide)) hout
   refine .done _ ⟨?_, r.frame_of_call hpre hc1 hS h'.2.1 (by decide) (le_refl _) hout, hR2.keep, ?_⟩
   · rw [h'.1, hpc1.2]
-    exact pc_after' NativeRustcX64.Sphincs.WotsLeaf.b46_next
+    exact pc_after' NativeRustcX64.Sphincs.WotsLeaf.b47_next
   · rw [finalize_eq hH1] at hD
     exact hD
 

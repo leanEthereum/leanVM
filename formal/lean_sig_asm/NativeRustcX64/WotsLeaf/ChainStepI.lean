@@ -5,9 +5,9 @@ public import NativeRustcX64.WotsLeaf.ChainStepH
 /-!
 # A chain's step on x86-64: `PK.seed` and the address absorbed
 
-After the `memset` of the hasher, `b9` copies `PK.seed` to the buffer and counts it, `b12` counts
-the position up and spills it, `b15` to `b17` copy the address after `PK.seed` (`seg_b9`);
-`b18` follows.
+After the `memset` of the hasher, `b10` copies `PK.seed` to the buffer and counts it, `b13` counts
+the position up and spills it, `b16` to `b18` copy the address after `PK.seed` (`seg_b10`);
+`b19` follows.
 -/
 
 namespace NativeRustcX64.WotsLeafProof
@@ -21,13 +21,13 @@ namespace Run
 
 variable (r : Run) [Labels]
 
-/-- The registers at `b9`: after the `memset` of the hasher. -/
+/-- The registers at `b10`: after the `memset` of the hasher. -/
 def RegsC (pos : Nat) (m : MachineData) : Prop :=
   r.Funcs m ∧ RegIs m .r13 (BitVec.ofNat 64 pos)
 
 variable {r}
 
-/-- The state at `b9`. -/
+/-- The state at `b10`. -/
 theorem match_s10 (hpre : r.Pre) {m : MachineData} {x : List UInt8} (hF : r.Frame m)
     (hS : r.ChainKeep x m) {ret : BitVec 64} (hR : r.Funcs m)
     (h1384 : r.WordAt m 664 (0 : Nat).toUInt64) :
@@ -40,9 +40,9 @@ end Run
 section
 variable [Host] {r : Run}
 
-/-- **`b9` to `b17`**: `PK.seed` buffered, the position counted up and spilled, the address
-copied after `PK.seed`; then `b18`. -/
-theorem seg_b9 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
+/-- **`b10` to `b18`**: `PK.seed` buffered, the position counted up and spilled, the address
+copied after `PK.seed`; then `b19`. -/
+theorem seg_b10 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x : List UInt8} (hx : x.length = 36) {i : Nat} {E : List UInt8} (hE : E.length ≤ 648)
     {pos : Nat} (hpos : pos ≤ 14) {A V : List UInt8} (hA : A.length = 22) (hV : V.length = 18)
     {R : MachineState → Prop} {m : MachineData} (hF : r.Frame m) (hS : r.SKeep x i E m)
@@ -53,24 +53,24 @@ theorem seg_b9 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
     (cont : ∀ m', r.StepIn x i E
       ((keccakF (xorBlock (List.replicate 200 0) (finalBlock (r.seed ++ A ++ V)))).take 18)
       (pos + 1) m' →
-      Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 15 then r.pcAt b5Offset else r.pcAt b8Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b9Offset⟩ := by
-  have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) (r.pcAt b18Offset).toBitVec
-  have hm := r.match_s10 hpre hF hS.1 hR.1 h1384 (ret := (r.pcAt b18Offset).toBitVec)
+      Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
+    Eventually (step1 Host.exe) R ⟨m, r.pcAt b10Offset⟩ := by
+  have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) (r.pcAt b19Offset).toBitVec
+  have hm := r.match_s10 hpre hF hS.1 hR.1 h1384 (ret := (r.pcAt b19Offset).toBitVec)
   have hseed := Run.seed_at hpre hF
-  refine blk_c r hp b9_in_code (List.cons_ne_nil _ _) run_b9 hwf (fun _ h ↦ nomatch h) hm
+  refine blk_c r hp b10_in_code (List.cons_ne_nil _ _) run_b10 hwf (fun _ h ↦ nomatch h) hm
     fun st hm1 hpc ↦ ?_
-  refine pc_at_c (a := r.pcAt b12Offset) ((pc_true_c hpc).trans (labelAt_c r hp b12_in_code rfl)) ?_
-  refine blk_c r hp b12_in_code (List.cons_ne_nil _ _) (exec_after run_b9 run_b12) hwf
+  refine pc_at_c (a := r.pcAt b13Offset) ((pc_true_c hpc).trans (labelAt_c r hp b13_in_code rfl)) ?_
+  refine blk_c r hp b13_in_code (List.cons_ne_nil _ _) (exec_after run_b10 run_b13) hwf
     (fun _ h ↦ nomatch h) hm1 fun st2 hm2 hpc2 ↦ ?_
-  refine pc_at_c (a := r.pcAt b15Offset) (hpc2.trans (labelAt_c r hp b15_in_code rfl)) ?_
-  refine blk_c r hp b15_in_code (List.cons_ne_nil _ _) (exec_after run_b12 run_b15) hwf
+  refine pc_at_c (a := r.pcAt b16Offset) (hpc2.trans (labelAt_c r hp b16_in_code rfl)) ?_
+  refine blk_c r hp b16_in_code (List.cons_ne_nil _ _) (exec_after run_b13 run_b16) hwf
     (fun _ h ↦ nomatch h) hm2 fun st3 hm3 hpc3 ↦ ?_
-  refine pc_at_c (a := r.pcAt b16Offset) (pc_false_c hpc3) ?_
-  refine blk_c r hp b16_in_code (List.cons_ne_nil _ _) (exec_after run_b15 run_b16) hwf
-    (fun _ h ↦ nomatch h) hm3 fun st4 hm4 hpc4 ↦ ?_
-  refine pc_at_c (a := r.pcAt b17Offset) (pc_false_c hpc4) ?_
+  refine pc_at_c (a := r.pcAt b17Offset) (pc_false_c hpc3) ?_
   refine blk_c r hp b17_in_code (List.cons_ne_nil _ _) (exec_after run_b16 run_b17) hwf
+    (fun _ h ↦ nomatch h) hm3 fun st4 hm4 hpc4 ↦ ?_
+  refine pc_at_c (a := r.pcAt b18Offset) (pc_false_c hpc4) ?_
+  refine blk_c r hp b18_in_code (List.cons_ne_nil _ _) (exec_after run_b17 run_b18) hwf
     (fun _ _ ↦ rfl) hm4 fun st5 hm5 hpc5 ↦ ?_
   have hC := Run.AtCall.of_matchS r hpre hF hm5 hwf rfl (frameWrites_of_restOK (by decide +kernel))
   have h0 : Run.RegIs st5.data .rdi (r.off 546) := regIs_ptrS hm5 rfl
@@ -82,7 +82,7 @@ theorem seg_b9 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
   have h120w : r.WordAt st5.data 88 (pos + 1).toUInt64 := by
     have := fwVal hm5 (o := 88) (n := 8) (v := .bin .add .W64 (.reg .r13) (.lit 1)) (by decide)
       (by decide +kernel)
-    have e : Sym.eval (r.envS m (fun _ ↦ 0) (r.pcAt b18Offset).toBitVec)
+    have e : Sym.eval (r.envS m (fun _ ↦ 0) (r.pcAt b19Offset).toBitVec)
         (.bin .add .W64 (.reg .r13) (.lit 1)) = BitVec.ofNat 64 (pos + 1) := by
       show BinOp.apply .add .W64 (m.regs.get64 .r13) (BitVec.ofNat 64 1) = _
       rw [show m.regs.get64 .r13 = BitVec.ofNat 64 pos from hR.2]
@@ -128,8 +128,8 @@ theorem seg_b9 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
     ⟨RegIs.of_saved_c hSv rfl (regIs_lit_c hm5 rfl), RegIs.of_saved_c hSv rfl (regIs_label_c hm5 rfl),
       RegIs.of_saved_c hSv rfl (regIs_ptrS hm5 rfl), RegIs.of_saved_c hSv rfl (regIs_lit_c hm5 rfl),
       RegIs.of_saved_c hSv rfl (regIs_ptrS hm5 rfl)⟩
-  exact pc_at_c (a := r.pcAt b18Offset) (by rw [hpc6]; rfl)
-    (seg_b18 hp hc hpre hx hE hpos (Run.length_seedR r) hA hV hF6 hS6 h200' hR2 h1384' h120' hbuf' hV'
+  exact pc_at_c (a := r.pcAt b19Offset) (by rw [hpc6]; rfl)
+    (seg_b19 hp hc hpre hx hE hpos (Run.length_seedR r) hA hV hF6 hS6 h200' hR2 h1384' h120' hbuf' hV'
       hZ' cont)
 
 end

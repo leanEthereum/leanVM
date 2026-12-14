@@ -8,7 +8,7 @@ public import NativeRustcX64.WotsLeaf.ByteW
 /-!
 # The leaf: the output and the return (x86-64)
 
-`stage7` (`b47`, then the epilogue): the digits and the leaf's first 18 bytes are assembled at
+`stage7` (`b48`, then the epilogue): the digits and the leaf's first 18 bytes are assembled at
 `1376` and copied to the output after the tag byte 1, which the output's first byte is set to:
 `Run.Done (1 :: (x ++ leaf))`. The executor's region 2 is the output (`outS`); each byte it
 writes there is a byte of the digits (at `12`) or of the leaf's hash (at `1344`), by `wsym`
@@ -39,11 +39,11 @@ def outOK (S : SState) : Bool :=
 def outBound (S : SState) : Bool :=
   S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 2024)) || (w.r == 2 && decide (w.off + w.n ≤ 55))
 
-/-- **`b47`'s result**: the jump to the epilogue, RSP kept, the writes bounded, the output's
+/-- **`b48`'s result**: the jump to the epilogue, RSP kept, the writes bounded, the output's
 bytes (`outOK`). -/
-theorem b47_facts : ∃ S : SState, exec b47 outS = some (S, .jump label_25) ∧ outOK S = true ∧
+theorem b48_facts : ∃ S : SState, exec b48 outS = some (S, .jump label_25) ∧ outOK S = true ∧
     outBound S = true ∧ S.reg .rsp = some (.ptr 0 0) :=
-  ⟨_, run_b47, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  ⟨_, run_b48, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 section
 variable (r : Run) [Labels]
@@ -104,13 +104,13 @@ end
 section
 variable [Host] {r : Run}
 
-/-- **`b47` and the epilogue**: the digits and the leaf's first 18 bytes at the output after the
+/-- **`b48` and the epilogue**: the digits and the leaf's first 18 bytes at the output after the
 tag byte 1, then the return. -/
 theorem stage7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x D : List UInt8}
     {m : MachineData} (hF : r.Frame m) (hK : r.LeafK x m)
     (hD : BytesAt m.dmem (r.off 1344) D) (hDl : D.length = 32) :
     Eventually (step1 Host.exe) (r.Done (1 :: (x ++ D.take 18)))
-      ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b47Offset)⟩ := by
+      ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b48Offset)⟩ := by
   have hwf := r.none_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm : Match (r.noneEnv m (fun _ ↦ 0) 0) outS m := by
     apply Sym.match_ofMachine
@@ -132,8 +132,8 @@ theorem stage7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x D : Lis
         rw [this, ptrWord]
         show r.outPtr = r.outPtr + BitVec.ofInt 64 0
         simp
-  obtain ⟨S, hx, hok, hbd, hrsp⟩ := b47_facts
-  refine blk r hp Sphincs.WotsLeaf.b47_in_code (List.cons_ne_nil _ _) hx hwf
+  obtain ⟨S, hx, hok, hbd, hrsp⟩ := b48_facts
+  refine blk r hp Sphincs.WotsLeaf.b48_in_code (List.cons_ne_nil _ _) hx hwf
     (fun _ h ↦ nomatch h) hm fun st hm1 hpc ↦ ?_
   have hFO := Run.FrameO.of_none r hpre hF hm1 hwf hrsp hbd
   simp only [outOK, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hok
@@ -183,8 +183,8 @@ theorem stage7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x D : Lis
           rw [h'']
           rw [List.getElem_append_right (by omega)]
           simp [List.getElem_take, hK.len]
-  have hpc' : st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b39Offset) :=
-    hpc.trans (labelAt' hp Sphincs.WotsLeaf.b39_in_code rfl)
+  have hpc' : st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b40Offset) :=
+    hpc.trans (labelAt' hp Sphincs.WotsLeaf.b40_in_code rfl)
   exact pc_at hpc' (epilogueO r hp hpre st.data hFO hbytes)
 
 end

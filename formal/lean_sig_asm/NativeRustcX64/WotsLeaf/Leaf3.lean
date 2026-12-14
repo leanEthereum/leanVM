@@ -5,8 +5,8 @@ public import NativeRustcX64.WotsLeaf.Leaf2
 /-!
 # The leaf: the hasher absorbs `PK.seed`, the address and the ends (x86-64)
 
-`Run.LeafR`: what the leaf's calls keep from `b43` to `b46` besides the frame. `stage3` (`b43`):
-`update(hasher, PK.seed, 18)`; `stage4` (`b44`): the address; `stage5` (`b45`): the ends.
+`Run.LeafR`: what the leaf's calls keep from `b44` to `b47` besides the frame. `stage3` (`b44`):
+`update(hasher, PK.seed, 18)`; `stage4` (`b45`): the address; `stage5` (`b46`): the ends.
 -/
 
 namespace NativeRustcX64.WotsLeafProof
@@ -22,7 +22,7 @@ theorem ptrWord (b : BitVec 64) : b.toNat.toUInt64.toBitVec = b := by
 section
 variable (r : Run) [Labels]
 
-/-- What the calls from `b43` to `b46` keep besides the frame and `LeafK`: RBX, R15, the ends
+/-- What the calls from `b44` to `b47` keep besides the frame and `LeafK`: RBX, R15, the ends
 at `328`, the address at `1144`. -/
 structure Run.LeafR (x E : List UInt8) (m : MachineData) : Prop where
   keep : r.LeafK x m
@@ -107,16 +107,16 @@ theorem update_out_seed {m m' : MachineData} (h0 : Run.RegIs m .rdi (r.off 1376)
   rw [h2, show reg m .rdi = r.off 1376 from h0, show reg m .rsi = r.seedPtr from h1] at h
   exact ⟨h.2.1, h.2.2.1, h.2.2.2⟩
 
-/-- **`b43`**: the hasher absorbs `PK.seed`. -/
+/-- **`b44`**: the hasher absorbs `PK.seed`. -/
 theorem stage3 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {m : MachineData} (hF : r.Frame m) (hR : r.LeafR x E m)
     (hH : Keccak.HasherHolds (bytesOf m.dmem (r.off 1376) 344) []) :
     Eventually (step1 Host.exe) (fun st ↦
-      st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b44Offset) ∧ r.Frame st.data ∧
+      st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b45Offset) ∧ r.Frame st.data ∧
         r.LeafR x E st.data ∧
         Keccak.HasherHolds (bytesOf st.data.dmem (r.off 1376) 344) r.seed)
-      ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b43Offset)⟩ := by
-  refine leaf_block r hp hpre Sphincs.WotsLeaf.b43_in_code (List.cons_ne_nil _ _) run_b43 hF
+      ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b44Offset)⟩ := by
+  refine leaf_block r hp hpre Sphincs.WotsLeaf.b44_in_code (List.cons_ne_nil _ _) run_b44 hF
     ⟨hR.rbx.trans (eval_ptr' 328).symm, hR.r15.trans (eval_ptr' 1376).symm,
       trivial⟩ fun st1 hwf1 hm1 hpc1 ↦ ?_
   have hc1 := Run.AtCall.of_match r hpre hF hm1 hwf1 rfl rfl
@@ -137,7 +137,7 @@ theorem stage3 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
   refine .done _ ⟨?_, r.frame_of_call hpre hc1 hS h'.2.1 (by decide) (by decide) hout,
     hR1.of_call hpre hc1 hS (by decide) (by decide) (by decide) (by decide) (Or.inl (by decide)) hout, ?_⟩
   · rw [h'.1, hpc1.2]
-    exact pc_after' NativeRustcX64.Sphincs.WotsLeaf.b43_next
+    exact pc_after' NativeRustcX64.Sphincs.WotsLeaf.b44_next
   · have := hU _ hH1
     rwa [List.nil_append, r.seed_bytes hpre hc1.2.2.1] at this
 

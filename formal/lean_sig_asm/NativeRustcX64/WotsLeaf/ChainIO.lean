@@ -5,7 +5,7 @@ public import NativeRustcX64.WotsLeaf.ChainSteps
 /-!
 # The chain loop's reads and writes outside the step's environment
 
-`b6` reads the chain's digit and the signature's value and `b5` stores the chain's end at an
+`b7` reads the chain's digit and the signature's value and `b6` stores the chain's end at an
 address indexed by the chain: their symbolic states have the indexed bytes as a region of their
 own, region 0 a prefix of the frame (`Run.env2`). The signature's value (`Run.sig_at`), a frame
 word loaded (`load0_word`), the bytes the two blocks write (`written_two`).
@@ -83,11 +83,11 @@ theorem sig_at (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {i : Nat} (hi :
     omega
 
 
-/-- The environment of `b6` and `b5`: the frame's first `n` bytes and the 18 bytes at `a`. -/
+/-- The environment of `b7` and `b6`: the frame's first `n` bytes and the 18 bytes at `a`. -/
 abbrev env2 (r : Run) (n : Nat) (a : BitVec 64) (m : MachineData) : Env :=
   Env.ofMachine m [(r.off 0, n), (a, 18)] (fun _ ↦ 0) 0
 
-/-- **The environment of `b6` and `b5` is well formed.** -/
+/-- **The environment of `b7` and `b6` is well formed.** -/
 theorem env2_wf (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem) {n : Nat}
     (hn : n ≤ 2072) {a : BitVec 64} (hm : Mapped m.dmem a 18) (hnw : NoWrap a 18)
     (hap : Apart (r.off 0) n a 18) : (r.env2 n a m).WF :=
