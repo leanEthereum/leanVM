@@ -5,7 +5,7 @@ public import Statement.HashSignatures
 /-!
 # leanSPHINCS
 
-The scheme specified in `doc/lean_sphincs`: SLH-DSA (FIPS 205) on Keccak-256, with WOTS+C as its
+The scheme specified in https://github.com/ethereum/lean-sphincs: SLH-DSA (FIPS 205) on Keccak-256, with WOTS+C as its
 one-time signature, a hypertree of layers of different heights, and a key that keeps a part of its
 top tree. Every value is a byte string (`HashInput`) and every hash is Keccak-256 (`keccak`) or
 SHAKE256 (`shake256`) over a permutation `π` of the Keccak state, in any monad.

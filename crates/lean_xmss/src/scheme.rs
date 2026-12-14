@@ -118,7 +118,7 @@ pub fn key_gen(key_seed: &SecretKey) -> (LeanXmssExpandedSecretKey, LeanXmssPubl
 /// # Panics
 ///
 /// When `leaf_index` is outside a pruned key's range. When none of the `2^32` randomizer trials
-/// gives a codeword, with probability below `exp(-2^15)` (`doc/lean_xmss`, "Signing cost"):
+/// gives a codeword, with probability below `exp(-2^15)`:
 /// impossible in practice.
 #[cfg(feature = "std")]
 pub fn sign(sk: &LeanXmssExpandedSecretKey, message: &Message, leaf_index: LeafIndex) -> LeanXmssSignature {
