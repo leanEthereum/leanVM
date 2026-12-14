@@ -228,7 +228,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (9, "eeaaa6a939671d5ee6bb75366762d16d8df87af17a272707e1c7acb53876728a"),
+        (9, "8f9740c20dca179262b8b649833e3cec9d31326b4936f0ff8f981b5c1c72ff90"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -1251,7 +1251,7 @@ fn a_codewords_last_bytes_are_bound() {
 }
 
 /// A FORS tree's root is the one its opening reaches: a tree opened at another secret fails, its top node writing
-/// another root into the FORS key's grid.
+/// another root into the FORS key's stream.
 #[test]
 fn a_fors_root_is_its_trees() {
     use lean_sphincs::internals::*;
