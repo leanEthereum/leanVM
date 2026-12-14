@@ -81,7 +81,7 @@ theorem claim_load {sc : List ColumnClaim} (hcl : sc.length = 212)
       ((sc.map (·.value)).getD j 0) := by
   intro j hj
   rw [List.getD_eq_getElem _ _ (by simp [hcl]; omega), List.getElem_map]
-  have e : vsClaimAt j = if 5 ≤ j ∧ j < 200 then (703, j - 5) else (6, j) := rfl
+  have e : vsClaimAt j = if 5 ≤ j ∧ j < 209 then (703, j - 5) else (6, j) := rfl
   rw [e]
   split_ifs with h
   · have := hcew (j - 5) (by simp [hcl]; omega)

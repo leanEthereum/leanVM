@@ -281,10 +281,10 @@ theorem vs_tabsV (hl : args.length = 6) : ς (.n 2112) = args.getD 4 0 * gen ^ w
 
 /-- **The calls' other derived arguments**: the stream's pointer past the eleven words before the
 bus `stream·g^11`, `τ`'s word read from `dims_g[6]`, the conditional call's condition `1 + τ'`, its
-first argument `1`, the `KECCAK` claims' pointer `col_eval_words·g^108`. -/
+first argument `1`, the `KECCAK` claims' pointer `col_eval_words·g^110`. -/
 theorem vs_callsV (hl : args.length = 6) :
     ς (.n 657) = w 25 * gen ^ 11 ∧ ς (.n 704) = rdAt rd (w 119) 6 ∧ ς (.n 709) = 1 + rdAt rd (w 119) 6 ∧
-      ς (.n 710) = 1 ∧ ς (.n 713) = w 703 * gen ^ 108 := by
+      ς (.n 710) = 1 ∧ ς (.n 713) = w 703 * gen ^ 110 := by
   have hC := vsCallsT_good (rd := rd) (w := w) hl
   have e704 : ς (.n 704) = rdAt rd (w 119) 6 := by
     rw [vsg_rdAt (hC _ (show vsLd 704 119 6 ∈ vsCallsT by simp [vsCallsT])) (by decide +kernel), vs_w hl (by decide)]
