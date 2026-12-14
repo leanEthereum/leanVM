@@ -235,5 +235,142 @@ theorem slX_eval (c0 t a v0 v1 v2 v3 : E) {b j : ℕ} (hb1 : 1 ≤ b) (hb : b < 
       rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h1', ite_eq_right h59]
       simp [Tm.eval]
 
+/-- Block `k`'s flags. -/
+def slFlags (k : ℕ) : KeccakFlags :=
+  if k = 0 then .mk { val := true, state := true, outOdd := true } rfl
+  else if k + 1 = spBlocks then .mk { odd := k % 2 == 1, place := some 0 } rfl
+  else .mk { odd := k % 2 == 1, state := true, outOdd := (k + 1) % 2 == 1 } (by simp [KeccakFlagBits.valid])
+
+/-- Block `0`'s reads: `EP0`, the T cell, the key pair's cell, the grid's first four cells and the two
+slots. -/
+def slIns0 : List (Tm LName) :=
+  [lv .c0, slT spPkType, lv .kp, kn 0, kn 0] ++ (List.range 4).map slSt ++ zeroRun ++
+    [lv (.vals 0), lv (.vals 1), lv (.vals 2), lv (.vals 3)]
+
+/-- Block `k ≥ 1`'s reads. -/
+def slIns (k : ℕ) : List (Tm LName) :=
+  (List.range 9).map (slX k) ++ (List.range 4).map (fun j => slS (13 * (k - 1) + 9 + j)) ++ zeroRun
+
+/-- Block `k ≥ 1`'s output cells: its state, the last block's leaf. -/
+def slOuts (k : ℕ) : List (Tm LName) :=
+  if k + 1 = spBlocks then [lv (.leaf 0), lv (.leaf 1)] else slStates (13 * k)
+
+/-- **The key's rows**, as blocks. -/
+theorem slKey_eq : slKey = .keccak slIns0 (slStates 0) (slFlags 0) ::
+    (List.range' 1 (spBlocks - 1)).map fun k => .keccak (slIns k) (slOuts k) (slFlags k) := by
+  rfl
+
+theorem slIns_getD (f g : ℕ → Tm LName) (c : ℕ) :
+    ((((List.range 9).map f ++ (List.range 4).map g ++ zeroRun).map (Tm.eval ρ))).getD c 0 =
+      if c < 9 then (f c).eval ρ else if c < 13 then (g (c - 9)).eval ρ else 0 := by
+  simp only [List.map_append, List.map_map]
+  by_cases h1 : c < 9
+  · rw [ite_eq_left h1, List.getD_append _ _ _ _ (by simp; omega), List.getD_append _ _ _ _ (by simp; omega)]
+    exact getD_map_range' (fun k => (f k).eval ρ) h1
+  · rw [ite_eq_right h1]
+    by_cases h2 : c < 13
+    · rw [ite_eq_left h2, List.getD_append _ _ _ _ (by simp; omega),
+        List.getD_append_right _ _ _ _ (by simp; omega)]
+      simp only [List.length_map, List.length_range]
+      exact getD_map_range' (fun k => (g k).eval ρ) (by omega)
+    · rw [ite_eq_right h2, List.getD_append_right _ _ _ _ (by simp; omega)]
+      simp only [List.length_append, List.length_map, List.length_range, zeroRun]
+      by_cases h3 : c < 17
+      · rcases (by omega : c = 13 ∨ c = 14 ∨ c = 15 ∨ c = 16) with h | h | h | h <;>
+          subst h <;> rfl
+      · rw [List.getD_eq_default _ _ (by simp; omega)]
+
+theorem absorbBlock_append_long (S : KeccakState) (A B : List UInt8) (h : rate ≤ A.length) :
+    absorbBlock S (A ++ B) = absorbBlock S A := by
+  rw [← absorbBlock_take S (A ++ B), ← absorbBlock_take S A, List.take_append_of_le_length h]
+
+theorem slFlags_keyFlags : KeyFlags spBlocks slFlags := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro k h1 h2
+    have : k < 7 := h2
+    interval_cases k <;> rfl
+  · intro k h1 h2
+    have : k < 7 := h2
+    interval_cases k <;> rfl
+  · intro k h
+    have : k < 6 := by have : k + 1 < 7 := h; omega
+    interval_cases k <;> rfl
+  · intro k h
+    have : k < 6 := by have : k + 1 < 7 := h; omega
+    interval_cases k <;> rfl
+  · intro k h
+    have : k < 6 := by have : k + 1 < 7 := h; omega
+    interval_cases k <;> rfl
+  · rfl
+
+theorem slOuts_getD {k c : ℕ} (hk : k + 1 ≠ spBlocks) (hc : c < 13) :
+    ((slOuts k).map (Tm.eval ρ)).getD c 0 = ρ (.state (13 * k + c)) := by
+  simp only [slOuts, ite_eq_right hk, slStates, List.map_map]
+  exact getD_map_range' (fun j => ρ (.state (13 * k + j))) hc
+
+/-- **The key's rows are sound**: the leaf slot holds the truncated hash of the prefix and the chain
+ends, when the grid's last cell ends with the padding's `0x01`. -/
+theorem sl_key (hs : Cmd.SatList rd ρ slKey)
+    (hlast : (cellBytes ((slSt 47).eval ρ)).drop 10 = [1, 0, 0, 0, 0, 0]) :
+    slotValue (ρ (.leaf 0)) (ρ (.leaf 1)) =
+      kHash (thPre (ρ .c0) ((slT spPkType).eval ρ) (ρ .kp) ++ (List.range spV).flatMap (slEnd ρ)) := by
+  rw [slKey_eq, Cmd.satList_cons, spl_satList_map] at hs
+  obtain ⟨h0, hb⟩ := hs
+  set st : ℕ → E := fun k => (slSt k).eval ρ with hst
+  set T := (slT spPkType).eval ρ with hT
+  have h0' : KeccakHolds (slFlags 0) (valWords (ρ .c0) T (ρ .kp) (st 0) (st 1) (st 2) (st 3)
+      (ρ (.vals 0)) (ρ (.vals 1)) (ρ (.vals 2)) (ρ (.vals 3))) ((slStates 0).map (Tm.eval ρ)) := h0.2.2
+  obtain ⟨-, ⟨ha, h5, hs1, hu1⟩, hW⟩ := (valRow_iff (f := slFlags 0) rfl).mp h0'
+  set v0 := ρ (.vals 0)
+  set v1 := ρ (.vals 1)
+  set v2 := ρ (.vals 2)
+  set v3 := ρ (.vals 3)
+  set P := slStream (ρ .c0) T (ρ .kp) st v0 v1 v2 v3 with hPdef
+  have hv0 : cellsBytes (valBlock (ρ .c0) T (ρ .kp) (st 0) (st 1) (st 2) (st 3) v0 v1 v2 v3) =
+      thBlock (ρ .c0) T (ρ .kp) (st 0) v0 v1 v2 v3 [st 1, st 2, st 3] := by
+    simpa [blockBytes] using blockBytes_valBlock (c0 := ρ .c0) (t := T) (a := ρ .kp) (n1 := st 0) (n2 := st 1)
+      (n3 := st 2) (n4 := st 3) (s0 := v0) (s1 := v1) (u0 := v2) (u1 := v3) ha h5 hs1 hu1
+  have e0 : absorbBlock zeroState (blockBytes false P) =
+      keccakF1600 (xorRate zeroState (thBlock (ρ .c0) T (ρ .kp) (st 0) v0 v1 v2 v3 [st 1, st 2, st 3])) := by
+    simp only [blockBytes, Bool.false_eq_true, ↓reduceIte, hPdef, slStream, cellsBytes_append]
+    rw [absorbBlock_append_long _ _ _ (by simp [valBlock, rate]), hv0, absorbBlock_eq]
+  have h0w : KeccakWrites (slFlags 0) (absorbBlock zeroState (blockBytes false P))
+      ((slOuts 0).map (Tm.eval ρ)) := by
+    rw [e0]
+    exact hW
+  have hin : ∀ k, 1 ≤ k → k < spBlocks →
+      KeyIns P (prevCells (fun k => (slOuts k).map (Tm.eval ρ)) k) k ((slIns k).map (Tm.eval ρ)) := by
+    intro k hk1 hk2
+    have hk7 : k < 7 := hk2
+    refine ⟨fun c hc => ?_, fun c hc => ?_, fun j => ?_⟩
+    · rw [cells13, slIns, slIns_getD, ite_eq_left hc, slX_eval (ρ := ρ) _ _ _ _ _ _ _ hk1 hk2 hc, prevCells,
+        ite_eq_right (by omega), slOuts_getD (by omega) c.isLt, hPdef]
+    · rw [cells13, slIns, slIns_getD, ite_eq_right (by omega), ite_eq_left (by omega), prevCells,
+        ite_eq_right (by omega), slOuts_getD (by omega) c.isLt]
+      simp only [Tm.eval]
+      congr 2
+      omega
+    · rw [slIns, slIns_getD, ite_eq_right (by omega), ite_eq_right (by omega)]
+  have hrow : ∀ k, 1 ≤ k → k < spBlocks →
+      KeccakHolds (slFlags k) ((slIns k).map (Tm.eval ρ)) ((slOuts k).map (Tm.eval ρ)) := by
+    intro k hk1 hk2
+    exact (hb k (List.mem_range'_1.mpr ⟨hk1, by omega⟩)).2.2
+  have hsound := streamChain_sound (P := P) (B := spBlocks) (f := slFlags)
+    (ins := fun k => (slIns k).map (Tm.eval ρ)) (outs := fun k => (slOuts k).map (Tm.eval ρ))
+    (by decide) slFlags_keyFlags h0w rfl rfl rfl hin hrow
+  have hbytes := slStream_bytes (c0 := ρ .c0) (t := T) (a := ρ .kp) (v0 := v0) (v1 := v1) (v2 := v2)
+    (v3 := v3) (st := st) ha h5 hs1 hu1 hlast
+  have hV : (List.range 38).flatMap (fun i => gridValue st (i + 2)) = _ := rfl
+  have hlen : (thPre (ρ .c0) T (ρ .kp) ++ (slotValue v0 v1 ++ (slotValue v2 v3 ++
+      (List.range 38).flatMap fun i => gridValue st (i + 2)))).length = 842 := by
+    simp [length_gridValue, List.length_flatMap]
+  rw [keyHash hbytes (by rw [hlen]; decide)] at hsound
+  have hends : (List.range spV).flatMap (slEnd ρ) = slotValue v0 v1 ++ (slotValue v2 v3 ++
+      (List.range 38).flatMap fun i => gridValue st (i + 2)) := by
+    show (List.range (38 + 2)).flatMap (slEnd ρ) = _
+    simp [List.range_succ_eq_map, List.flatMap_map, slEnd, Function.comp_def, hst, v0, v1, v2, v3]
+  rw [hends]
+  exact hsound
+
 end
 end LeanVM.Guest.B1.Sig

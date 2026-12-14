@@ -305,5 +305,13 @@ theorem sl_preC {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (
   · rw [spl_addr_chain hi hj (Y := (HashSig.bigEndian 4 leaf).drop 2) (by rw [hc.kp])
       (by simp [HashSig.bigEndian]), spl_bigEndian_four i hi, spl_bigEndian_four j hj]
 
+/-- Every command of a mapped list holds. -/
+theorem spl_satList_map {X α : Type} {rd : Reader} {ρ : X → E} {F : α → Cmd X} :
+    ∀ {l : List α}, Cmd.SatList rd ρ (l.map F) ↔ ∀ a ∈ l, (F a).Sat rd ρ
+  | [] => by simp [Cmd.SatList]
+  | a :: l => by
+    rw [List.map_cons, Cmd.satList_cons, spl_satList_map]
+    simp
+
 end
 end LeanVM.Guest.B1.Sig
