@@ -843,15 +843,15 @@ fn a_count_on_the_next_frame_is_kept() {
     assert_eq!(divergence_by(&run, &[]).0, None, "a later run");
 }
 
-/// `run`, each iteration linking the cell its `yp` entry points to with the next frame's cell 1 before its self-call
-/// writes that cell, and a hint then taking that cell's inverse into its cell 47.
-fn testing_the_next_frame((program, mut streams): Run, ys: &[usize]) -> Run {
+/// `run`, each iteration linking the cell its `yp` entry points to with its frame cell `cell` before its self-call,
+/// and with `test` a hint then taking that cell's inverse into its cell 47.
+fn linking_before_the_self_call((program, mut streams): Run, cell: usize, ys: &[usize], test: bool) -> Run {
     let c: &isa::CompiledProgram = &program;
     let mut code = c.prog.clone();
     // The body's self-call and return, past its `DEREF`s and its branch to the extra path, one op later.
     let back = LOOP as usize + 10;
     code.copy_within(back..back + 7, back + 1);
-    code[back] = deref(12, (STRIDE + 1) as u32);
+    code[back] = deref(12, cell as u32);
     let mut hints = c.hints.clone();
     let stack = RHint::WitnessStack {
         name: "yp".into(),
@@ -859,11 +859,13 @@ fn testing_the_next_frame((program, mut streams): Run, ys: &[usize]) -> Run {
         len: 1,
     };
     hints.insert(back as u32, vec![stack]);
-    let inverse = RHint::Inverse {
-        value: (STRIDE + 1) as u32,
-        dst: 47,
-    };
-    hints.insert(back as u32 + 1, vec![inverse]);
+    if test {
+        let inverse = RHint::Inverse {
+            value: cell as u32,
+            dst: 47,
+        };
+        hints.insert(back as u32 + 1, vec![inverse]);
+    }
     let program = Program::from(isa::CompiledProgram {
         prog: code,
         hints,
@@ -887,9 +889,33 @@ fn a_test_of_a_linked_cell_of_the_next_frame_is_serial() {
         iterations[1].ptrs[2] = 2_000 + 16 + 9;
         let mut ys = vec![2; ITERATIONS];
         ys[j] = q;
-        let run = testing_the_next_frame(plain(FRAME0, &iterations, false), &ys);
+        let run = linking_before_the_self_call(plain(FRAME0, &iterations, false), STRIDE + 1, &ys, true);
         assert!(execute(&run, None).0.is_ok());
         assert_eq!(divergence(&run).0, None, "iteration {j}'s cell linked");
+    }
+}
+
+/// A segment that reaches a cell of a later segment's frames gives up: serially that segment's write reaches it
+/// first. Every iteration links its cell 45 with a low cell of its own, except one, which links it with cell 4 of the
+/// frame some iterations on, which that iteration sets, wherever the segments end.
+#[test]
+fn a_cell_of_a_later_segment_is_serial() {
+    for ahead in [2, 3, 6] {
+        for j in 2..ITERATIONS - ahead - 1 {
+            let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+            let ys: Vec<usize> = (0..ITERATIONS)
+                .map(|i| {
+                    if i == j {
+                        FRAME0 + (i + ahead) * STRIDE + 4
+                    } else {
+                        3_000 + i
+                    }
+                })
+                .collect();
+            let run = linking_before_the_self_call(plain(FRAME0, &iterations, false), 45, &ys, false);
+            assert!(execute(&run, None).0.is_ok());
+            assert_eq!(divergence(&run).0, None, "iteration {j}, {ahead} frames on");
+        }
     }
 }
 
@@ -907,17 +933,23 @@ fn a_program_built_again_runs_as_what_was_learned() {
     }
 }
 
-/// A loop whose entry is past the program is none: the run is the serial one.
+/// A loop whose entry is past the program, or whose iterations share one frame, is none: the run is the serial one.
 #[test]
-fn a_loop_past_the_program_is_ignored() {
+fn a_loop_past_the_program_or_in_one_frame_is_ignored() {
     let (program, streams) = plain(FRAME0, &(0..ITERATIONS).map(benign).collect::<Vec<_>>(), false);
     let c: &isa::CompiledProgram = &program;
-    let mut loops = c.loops.clone();
-    loops.push(Loop {
+    let past = Loop {
         entry: 1_000,
         frame: STRIDE as u32,
         count: Some(2),
-    });
-    let program = Program::from(isa::CompiledProgram { loops, ..c.clone() });
-    assert_eq!(divergence(&(program, streams)).0, None);
+    };
+    let one_frame = Loop {
+        entry: LOOP,
+        frame: 0,
+        count: Some(1 << 30),
+    };
+    for loops in [vec![c.loops[0], past], vec![one_frame]] {
+        let program = Program::from(isa::CompiledProgram { loops, ..c.clone() });
+        assert_eq!(divergence(&(program, streams.clone())).0, None);
+    }
 }

@@ -19,7 +19,8 @@
 //! the serial `deref_cell` and `put`, and checks that no cell it saw unwritten had been written before its turn. Once
 //! every link is in place, a class of linked cells holds the one value any of its cells was given, in whatever order
 //! the links and stores came, so the image is the serial one; a segment gives up where its own decisions could depend
-//! on that order (a read of a cell it did not see written, a test of a linked own cell).
+//! on that order (a read of a cell it did not see written, a test of a linked own cell or of a linked cell of the next
+//! segment's first frame) and where it reaches a cell of a later segment's.
 //!
 //! A segment that gave up, or that did not end where the next one starts, ends the merge before it changes memory: the
 //! segments before it are kept, its own cells and those of the segments after it, fresh at the dispatch, are cleared,

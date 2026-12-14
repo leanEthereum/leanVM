@@ -332,12 +332,13 @@ impl<'a> Plan<'a> {
             at[hpc as usize] = lists.len() as u32;
             hints += hs.len();
         }
-        // A loop is metadata, which the serial run ignores: one past the program is not one.
+        // A loop is metadata, which the serial run ignores: one past the program, or whose iterations share a frame,
+        // is not one.
         for (i, l) in program
             .loops
             .iter()
             .enumerate()
-            .filter(|(_, l)| (l.entry as usize) < program.prog.len())
+            .filter(|(_, l)| (l.entry as usize) < program.prog.len() && l.frame > 0)
         {
             if at[l.entry as usize] == 0 {
                 lists.push((&[][..], hints, NONE));
