@@ -1,11 +1,12 @@
 //! The stable prover and the experimental one, in every CPU tier this machine runs, give the same proof of the same
 //! statement, byte for byte: three leaves (leanXMSS signatures and blobs, leanSPHINCS signatures, both schemes and
 //! blobs), a recursion node over them, at the four rates, a second-level node over that node, a leaf and a raw
-//! signature, and a node over four leaves of one shape and rate; the same refusal of a forged signature the native
+//! signature, and a node over leaves of 1, 3 and 1 leanXMSS signatures at one rate, which pop alike and differ in
+//! shape; the same refusal of a forged signature the native
 //! pre-check misses; every compiler test program, or the same refusal; a hand-assembled `DEREF` past the cells its run
 //! used; and the same proof or the same fault of hand-assembled `KECCAK` rows, every valid flag word's among them.
-//! Given two or more workers, experimental runs the loop over the alike node's children's proofs as parallel segments
-//! that all merge, and so the node's over its three leaves, of three shapes, once it learned them in its first run.
+//! Given two or more workers, experimental runs the loop over each of these two nodes' children's proofs as parallel
+//! segments that all merge once it learned their shapes in the node's first run, which runs it as segments too.
 //! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
 //! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 
@@ -23,12 +24,12 @@ use keccak_model::{Flags, Rng, cell_lanes, message_limb, slot_cells, writes};
 
 /// What a prover gives in [`proofs`].
 struct Proofs {
-    /// The three leaves', the node's, the second-level node's and the node over alike leaves'.
+    /// The three leaves', the node's, the second-level node's and the node over leaves that pop alike's.
     proofs: [Vec<u8>; 6],
     /// Why it refuses a forged signature.
     refusal: Option<AggregateError>,
-    /// The segments dispatched and merged in the alike node's run and in the node's first and second runs, its children
-    /// of three shapes.
+    /// The segments dispatched and merged in the node's first and second runs, its children of three shapes, and in the
+    /// second run of the node over leaves that pop alike.
     segments: [(usize, usize); 3],
 }
 
@@ -43,7 +44,7 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> Proofs {
         .collect();
     let blobs = lean_da::BlobMatrix::build(symbols.as_chunks().0).unwrap();
     let (xmss, sphincs) = (
-        signers_cache::get_signers::<P>(30),
+        signers_cache::get_signers::<P>(31),
         signers_cache::get_lean_sphincs_signers::<P>(23),
     );
     let left = aggregate(&[], xmss[..3].to_vec(), vec![], Some(&blobs), 1).unwrap();
@@ -65,11 +66,17 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> Proofs {
     // The node's carried deferred claim is at a non-zero point, unlike a leaf's.
     let children = [node.clone(), right.clone()];
     let top = aggregate(&children, xmss[25..26].to_vec(), vec![], None, 1).unwrap();
-    let alike: Vec<_> = xmss[26..]
-        .iter()
-        .map(|s| aggregate(&[], vec![s.clone()], vec![], None, 1).unwrap())
+    // Children whose checks pop alike, told apart by their shapes alone.
+    let alike: Vec<_> = [26..27, 27..30, 30..31]
+        .into_iter()
+        .map(|r| aggregate(&[], xmss[r].to_vec(), vec![], None, 1).unwrap())
         .collect();
+    let (shapes, _) = ran(&|| aggregate(&alike, vec![], vec![], None, 1).unwrap());
     let (segmented, alike_segments) = ran(&|| aggregate(&alike, vec![], vec![], None, 1).unwrap());
+    assert!(
+        segmented.1.to_bytes() == shapes.1.to_bytes(),
+        "a node's second proof is its first"
+    );
     // A leanXMSS signature with its last path node changed: the native pre-check passes, the guest fails.
     let (pk, message, signature) = &xmss[0];
     let mut bytes = signature.to_bytes();
@@ -79,7 +86,7 @@ fn proofs<P: Prover>(segments: fn() -> (usize, usize)) -> Proofs {
     Proofs {
         proofs: [left, right, mixed, node, top, segmented].map(|(_, proof)| proof.to_bytes()),
         refusal,
-        segments: [alike_segments, first, second],
+        segments: [first, second, alike_segments],
     }
 }
 
@@ -97,19 +104,18 @@ fn stable_and_experimental_proofs_are_identical() {
             refusal: experimental_refusal,
             segments,
         } = __with_tier(tier, || proofs::<ExperimentalProver>(|| __segments().0));
-        if __segments().1 > 1 {
-            let [alike, first, second] = segments;
-            for (what, (dispatched, merged)) in [("the alike node", alike), ("the node's second run", second)] {
-                assert!(
-                    dispatched > 0 && merged == dispatched,
-                    "{tier:?}: {what} merges {merged} of {dispatched} segments"
+        let workers = __segments().1;
+        if workers > 1 {
+            let [first, second, alike] = segments;
+            // Their first runs learned each shape as they ran them, as segments. Their second runs every child at once.
+            assert!(first.1 > 0, "{tier:?}: the node's first run merges no segment");
+            for (what, run) in [("the node", second), ("the node over leaves that pop alike", alike)] {
+                assert_eq!(
+                    run,
+                    (workers.min(3), workers.min(3)),
+                    "{tier:?}: {what}'s second run merges a segment a child"
                 );
             }
-            // Its first run learned each shape from one child run alone; its second runs every child at once.
-            assert!(
-                second.0 > first.0,
-                "{tier:?}: the node's second run dispatches more than its first"
-            );
         }
         let names = [
             "left leaf",
@@ -117,7 +123,7 @@ fn stable_and_experimental_proofs_are_identical() {
             "mixed leaf",
             "node",
             "second-level node",
-            "alike node",
+            "node over leaves that pop alike",
         ];
         for (name, (e, s)) in names.iter().zip(experimental.iter().zip(&stable)) {
             assert!(

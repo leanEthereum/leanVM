@@ -5,15 +5,15 @@ use std::collections::HashMap;
 
 use super::super::execute::{Execution, Lanes, execute_as};
 use super::super::{DerefMode, ExecError, Op, Program, to_scalar};
-use super::{LOW, SEGMENTS, forget};
+use super::{LOW, LOW_OWNED, SEGMENTS, forget};
 use isa::{KeccakFlags, Loop, RHint, Split};
 use primitives::field::{F64, F192, g_pow};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
 /// The first iteration's frame, above `LOW` so that the segments own their frames.
 const FRAME0: usize = 70_000;
-/// First frames below `LOW`, where every cell is an overlay cell, and straddling it, where a segment's own cells start
-/// at `LOW`.
+/// First frames below `LOW`, where only the first segment owns cells, and straddling it, where a later segment's own
+/// cells start at `LOW`.
 const LOWER: [usize; 2] = [6_000, LOW as usize - 20 * STRIDE];
 const STRIDE: usize = 64;
 const ITERATIONS: usize = 40;
@@ -74,12 +74,12 @@ fn main(frame0: usize) -> usize {
 /// A frame holds the return pc and frame at cells 0 and 1, which every iteration writes into the next frame, and the
 /// counter `g^i` at cell 2, which its `MUL` advances into the next frame (`isa::Loop`). Its `loop` entry, at cells 40
 /// to 42, gives the cell its `DEREF` links with the word 7 at cell 4, the next frame and whether there is one. After
-/// its `DEREF`s a hint writes the inverse of cell 26 into cell 46. With `heap`, each iteration allocates two buffers of
-/// `HEAP / 2` cells, at its first instruction and after its `DEREF`s. With `keccak`, each runs a `KECCAK` of its `loop`
+/// its `DEREF`s a hint writes the inverse of cell 26 into cell 46. With a `heap`, each iteration allocates two buffers
+/// of `HEAP / 2` cells, at its first instruction and after its `DEREF`s. With `keccak`, each runs a `KECCAK` of its `loop`
 /// entry after its `DEREF`s, into its frame cell 50, its value slots at cells 52 and 53. One that takes the extra path
-/// pops one more entry of `pad`, or with `heap` allocates one more buffer, in its frame and at the same frame cells as
-/// the others. The last iteration writes the untaken call's frame and returns.
-fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, prefix: [Op; 2]) -> Run {
+/// pops one more entry of `pad`, or with a `heap` allocates one more buffer, of that many cells, in its frame and at the
+/// same frame cells as the others. The last iteration writes the untaken call's frame and returns.
+fn program(frame0: usize, iterations: &[Iteration], heap: Option<u32>, keccak: bool, prefix: [Op; 2]) -> Run {
     let mut code = vec![set(7, F192::ZERO); HALT + 1];
     code[..11].copy_from_slice(&[
         set(frame0, address(RET as usize)),
@@ -140,19 +140,18 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
         base,
         len,
     };
-    let alloc = |ptr| RHint::Alloc {
-        ptr,
-        size: HEAP as u32 / 2,
-    };
+    let alloc = |ptr, size| RHint::Alloc { ptr, size };
     let write = |q: u32| RHint::WitnessHeap {
         name: format!("v{q}"),
         ptr: 16 + q,
         lo: 0,
         len: 1,
     };
-    let entry = [stack("loop", 40, 3)].into_iter().chain(heap.then(|| alloc(20)));
+    let entry = [stack("loop", 40, 3)]
+        .into_iter()
+        .chain(heap.map(|_| alloc(20, HEAP as u32 / 2)));
     let entry = entry.chain([stack("ptrs", 8, 4), stack("wptrs", 16, 3), stack("extra", 34, 2)]);
-    let extra = if heap { alloc(37) } else { stack("pad", 37, 1) };
+    let extra = heap.map_or_else(|| stack("pad", 37, 1), |size| alloc(37, size));
     let mut hints = HashMap::from([
         (LOOP, entry.collect()),
         (EXTRA, vec![extra]),
@@ -163,7 +162,13 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
     // A hint whose output is a function of a cell's value: the inverse of cell 26, which a `DEREF` linked, into cell
     // 46.
     let inverse = RHint::Inverse { value: 26, dst: 46 };
-    hints.insert(LOOP + 8, [inverse].into_iter().chain(heap.then(|| alloc(21))).collect());
+    hints.insert(
+        LOOP + 8,
+        [inverse]
+            .into_iter()
+            .chain(heap.map(|_| alloc(21, HEAP as u32 / 2)))
+            .collect(),
+    );
     let program = Program::from(isa::CompiledProgram {
         prog: code,
         hints,
@@ -204,7 +209,7 @@ fn no_prefix() -> [Op; 2] {
 }
 
 fn plain(frame0: usize, iterations: &[Iteration], heap: bool) -> Run {
-    program(frame0, iterations, heap, false, no_prefix())
+    program(frame0, iterations, heap.then_some(HEAP as u32 / 2), false, no_prefix())
 }
 
 /// The run, with segments by `segments`' split or serially, and the `KECCAK` steps it handed on, in order.
@@ -260,7 +265,7 @@ fn segments() -> usize {
     segments_over(ITERATIONS - 1)
 }
 
-/// The segment iteration `k` falls in.
+/// The segment iteration `k` falls in, its iterations all of one class: about as many each.
 fn segment_of(k: usize) -> usize {
     let s = segments();
     (0..s).find(|&c| k < 1 + (c + 1) * (ITERATIONS - 1) / s).unwrap()
@@ -300,6 +305,28 @@ fn plain_loop_runs_as_segments() {
             assert_eq!(divergence(&run), (None, (segments(), segments())), "{name}");
             assert_eq!(divergence_by(&run, &[]), (None, (warm, warm)), "{name}, a later run");
         }
+    }
+}
+
+/// A later run of the plain loop with its frames and heap below `LOW` merges every segment, the first owning the cells
+/// of its frames and heap there that nothing touched; with them above it, the first owns none there.
+#[test]
+fn the_first_segment_owns_its_untouched_cells_below_low() {
+    if segments() == 0 {
+        return;
+    }
+    let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+    let warm = segments_over(ITERATIONS);
+    for (frame0, owns) in [(LOWER[0], true), (FRAME0, false)] {
+        let run = plain(frame0, &iterations, true);
+        assert_eq!(divergence(&run).0, None, "frame0 {frame0}, the first run");
+        LOW_OWNED.set(0);
+        assert_eq!(
+            divergence_by(&run, &[]),
+            (None, (warm, warm)),
+            "frame0 {frame0}, a later run"
+        );
+        assert_eq!(LOW_OWNED.get() > 0, owns, "frame0 {frame0}: cells owned below LOW");
     }
 }
 
@@ -369,7 +396,7 @@ fn an_argument_written_before_is_not_merged() {
     for c in 1..segments() {
         let k = 1 + c * (ITERATIONS - 1) / segments();
         let prefix = [set(frame0 + k * STRIDE + 2, address(k)), set(312, word(7))];
-        let run = program(frame0, &iterations, false, false, prefix);
+        let run = program(frame0, &iterations, None, false, prefix);
         assert_eq!(divergence(&run), (None, (segments(), c)), "iteration {k}");
     }
 }
@@ -379,14 +406,14 @@ fn an_argument_written_before_is_not_merged() {
 #[test]
 fn keccak_steps_are_the_serial_ones() {
     let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
-    let run = program(FRAME0, &iterations, false, true, no_prefix());
+    let run = program(FRAME0, &iterations, None, true, no_prefix());
     let (serial, steps) = execute(&run, None);
     assert!(serial.is_ok(), "{:?}", serial.err());
     assert_eq!(steps.len(), ITERATIONS);
     assert_eq!(divergence(&run), (None, (segments(), segments())), "merged");
     let mut iterations = iterations;
     iterations[ITERATIONS / 2].extra = true;
-    let run = program(FRAME0, &iterations, false, true, no_prefix());
+    let run = program(FRAME0, &iterations, None, true, no_prefix());
     let merged = if segments() == 0 {
         0
     } else {
@@ -395,38 +422,91 @@ fn keccak_steps_are_the_serial_ones() {
     assert_eq!(divergence(&run), (None, (segments(), merged)), "partly merged");
 }
 
-/// What every one of `iterations` pops of the loop's streams, by name: the split a caller hands the prover.
-fn split_of(iterations: &[Iteration]) -> Vec<Vec<(String, usize)>> {
+/// What every one of `iterations` pops of the loop's streams, by name, and its shape: whether it takes the extra path,
+/// which allocates more with a heap. The split a caller hands the prover. With a heap the program pops no `pad`, which
+/// the prover, counting only the streams the program names, then ignores.
+fn split_of(iterations: &[Iteration]) -> Vec<isa::Iteration> {
     let names = ["loop", "ptrs", "wptrs", "v0", "v1", "v2", "extra"];
     let pops = |it: &Iteration| {
         let mut pops: Vec<_> = names.iter().map(|n| (n.to_string(), 1)).collect();
         pops.push(("pad".to_string(), usize::from(it.extra)));
-        pops
+        isa::Iteration {
+            pops,
+            shape: u64::from(it.extra),
+        }
     };
     iterations.iter().map(pops).collect()
 }
 
-/// A loop whose iterations pop alike in two classes, by the split, runs every iteration whose class is known as
-/// segments that all merge: the first run of the program runs iteration 0 and the first of the other class alone, a
-/// later run none.
-#[test]
-fn classes_of_a_split_run_as_segments() {
+/// The test loop with every third iteration from iteration 1 on of the other class, by the split.
+fn two_classes(heap: bool) -> (Run, Vec<isa::Iteration>) {
     let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
-    let first = ITERATIONS / 3;
-    for it in iterations.iter_mut().skip(first).step_by(3) {
+    for it in iterations.iter_mut().skip(1).step_by(3) {
         it.extra = true;
     }
-    let run = plain(FRAME0, &iterations, false);
-    let split = split_of(&iterations);
+    (plain(FRAME0, &iterations, heap), split_of(&iterations))
+}
+
+/// A loop whose iterations pop alike in two classes, by the split, runs as segments that all merge, with or without a
+/// heap: in its first run every iteration past the first of each class, which run alone.
+#[test]
+fn classes_of_a_split_run_as_segments() {
+    for heap in [false, true] {
+        let (run, split) = two_classes(heap);
+        forget();
+        let cold = segments_over(ITERATIONS - 2);
+        assert_eq!(divergence_by(&run, &split), (None, (cold, cold)), "the first run");
+        let warm = segments_over(ITERATIONS);
+        assert_eq!(divergence_by(&run, &split), (None, (warm, warm)), "a later run");
+    }
+}
+
+/// A third class, which runs as the second does but has a shape of its own, is measured by a segment of its own in the
+/// dispatch that runs the first of the second, so that the next dispatch runs the rest: iterations 1 and 2 are the
+/// first of each, and every third from there is of one or the other.
+#[test]
+fn a_class_not_known_yet_is_measured_in_the_dispatch_before_it() {
+    if segments() == 0 {
+        return;
+    }
+    let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+    for (i, it) in iterations.iter_mut().enumerate() {
+        it.extra = i % 3 != 0;
+    }
+    let run = plain(FRAME0, &iterations, true);
+    let mut split = split_of(&iterations);
+    for it in split.iter_mut().skip(2).step_by(3) {
+        it.shape = 2;
+    }
     forget();
-    let cold = segments_over(first - 1) + segments_over(ITERATIONS - first - 1);
-    assert_eq!(divergence_by(&run, &split), (None, (cold, cold)), "the first run");
+    let rest = segments_over(ITERATIONS - 2);
+    assert_eq!(
+        divergence_by(&run, &split),
+        (None, (2 + rest, 1 + rest)),
+        "the first run"
+    );
     let warm = segments_over(ITERATIONS);
     assert_eq!(divergence_by(&run, &split), (None, (warm, warm)), "a later run");
 }
 
-/// A loop whose first two iterations are of one class and the rest of another, by the split, runs its first two and the
-/// first of the other class alone in its first run, and the rest as segments.
+/// A class that allocates past the guess for a class not known yet runs its first iteration alone, and every later run
+/// of the program runs the loop as segments that all merge.
+#[test]
+fn a_class_past_the_guessed_heap_runs_alone() {
+    let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+    for it in iterations.iter_mut().skip(3) {
+        it.extra = true;
+    }
+    let run = program(FRAME0, &iterations, Some(5 * HEAP as u32), false, no_prefix());
+    let split = split_of(&iterations);
+    forget();
+    assert_eq!(divergence_by(&run, &split).0, None, "the first run");
+    let warm = segments_over(ITERATIONS);
+    assert_eq!(divergence_by(&run, &split), (None, (warm, warm)), "a later run");
+}
+
+/// A loop whose first two iterations are of one class and the rest of another, by the split, runs every iteration but
+/// iteration 0 as segments in its first run: iterations 1 and 2, then the rest.
 #[test]
 fn a_short_class_before_another_runs_the_rest_as_segments() {
     let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
@@ -435,13 +515,13 @@ fn a_short_class_before_another_runs_the_rest_as_segments() {
     }
     let run = plain(FRAME0, &iterations, false);
     forget();
-    let rest = segments_over(ITERATIONS - 3);
-    assert_eq!(divergence_by(&run, &split_of(&iterations)), (None, (rest, rest)));
+    let cold = segments_over(2) + segments_over(ITERATIONS - 3);
+    assert_eq!(divergence_by(&run, &split_of(&iterations)), (None, (cold, cold)));
 }
 
 /// A link into a frame before it is dispatched gives the serial result: the first segment's first frame is its own, in
-/// place, where its stores would not carry through a link the serial run made. Iteration 2, which runs alone as the
-/// first of its class, links iteration 3's cell 4, which iteration 3 sets; on a later run, `main` links iteration 0's.
+/// place, where its stores would not carry through a link the serial run made. Iteration 2, the first of its class,
+/// links iteration 3's cell 4, which iteration 3 sets; on a later run, `main` links iteration 0's.
 #[test]
 fn a_link_into_the_first_segments_frame_is_serial() {
     let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
@@ -454,13 +534,13 @@ fn a_link_into_the_first_segments_frame_is_serial() {
     assert_eq!(
         divergence_by(&run, &split_of(&iterations)).0,
         None,
-        "linked by the iteration run alone"
+        "linked by the iteration before"
     );
     let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
     let run = program(
         FRAME0,
         &iterations,
-        false,
+        None,
         false,
         [set(311, address(FRAME0 + 4)), deref(311, 305)],
     );
@@ -480,7 +560,7 @@ fn touching_own_cells_before_the_dispatch_is_serial() {
         let argument = program(
             FRAME0,
             &iterations,
-            false,
+            None,
             false,
             [set(311, word(9)), set(fp + 2, word(9))],
         );
@@ -494,7 +574,7 @@ fn touching_own_cells_before_the_dispatch_is_serial() {
         let link = program(
             FRAME0,
             &linked,
-            false,
+            None,
             false,
             [set(311, address(fp + 25)), deref(311, 305)],
         );
@@ -505,7 +585,13 @@ fn touching_own_cells_before_the_dispatch_is_serial() {
         let cell = main(FRAME0) + b * HEAP;
         let mut heap = iterations.clone();
         heap[b].wptrs[0] = cell;
-        let heap = program(FRAME0, &heap, true, false, [set(311, word(9)), set(cell, word(9))]);
+        let heap = program(
+            FRAME0,
+            &heap,
+            Some(HEAP as u32 / 2),
+            false,
+            [set(311, word(9)), set(cell, word(9))],
+        );
         assert!(execute(&heap, None).0.is_err(), "heap of iteration {b}");
         let runs = [
             ("argument", argument),
@@ -519,33 +605,44 @@ fn touching_own_cells_before_the_dispatch_is_serial() {
     }
 }
 
-/// A run with segments gives the serial execution or error, whatever links and stores join the segments' own cells,
-/// the low cells every iteration shares, a cell written before the loop and the next segment's frame. The pointers go
-/// to the iteration's own low cells, shared ones, its frame, `310` and the next frame; with `heap`, a quarter of the
-/// writes land in its first buffer; a value is rarely 9 rather than 7, for a write-once conflict. Two cases in three
-/// put the frames below `LOW` or across it. Positive controls: some cases merge every segment, some only some, and some
-/// fail serially.
+/// A run with segments gives the serial execution or error, whatever links and stores join the segments' own cells, the
+/// low cells every iteration shares, a cell written before the loop and the next segment's frame. The pointers go to
+/// the iteration's own low cells, shared ones and `310`, and in three cases in four also to its frame, the next frame
+/// and with `heap` iteration 1's heap; in the fourth, cell 26 links to the cell the first write writes. With `heap`, a
+/// quarter of the writes land in its first buffer; a value is rarely 9 rather than 7, for a write-once conflict. Two
+/// cases in three put the frames below `LOW` or across it. Positive controls: some cases merge every segment, some only
+/// some, and some fail serially.
 #[test]
 fn random_links_and_stores_merge_as_serial() {
     let (mut whole, mut part, mut failing) = (0, 0, 0);
     let mut rng = StdRng::seed_from_u64(0x9e37_79b9_7f4a_7c15);
     for case in 0..1000 {
-        let heap = case % 2 == 0;
+        let (heap, wild) = (case % 2 == 0, case % 4 != 1);
         let frame0 = [FRAME0, LOWER[0], LOWER[1]][case % 3];
         let iterations: Vec<_> = (0..ITERATIONS)
             .map(|i| {
                 let fp = frame0 + i * STRIDE;
-                let pick = |rng: &mut StdRng, slot: usize| match rng.random_range(0..10) {
+                let pick = |rng: &mut StdRng, slot: usize| match rng.random_range(0..11) {
                     0..=2 => 2000 + 16 * i + slot,
                     3..=5 => 300 + rng.random_range(0..4),
-                    6..=7 => fp + 24 + rng.random_range(0..6),
+                    6..=7 if wild => fp + 24 + rng.random_range(0..6),
                     8 => 310,
+                    // Iteration 1's heap, which the first segment, from iteration 1, owns even below `LOW`.
+                    9 if wild && heap && i > 1 => main(frame0) + HEAP + rng.random_range(0..HEAP),
                     // Cells of the next frame no iteration writes, away from the loop's ends.
-                    _ if i >= 1 && i + 2 < ITERATIONS => fp + STRIDE + 44 + rng.random_range(0..2),
+                    _ if wild && i >= 1 && i + 2 < ITERATIONS => fp + STRIDE + 44 + rng.random_range(0..2),
                     _ => 2000 + 16 * i + slot,
                 };
-                let ptrs = std::array::from_fn(|k| pick(&mut rng, k));
+                // The third links cell 26, whose inverse the hint takes: a tame case takes it written, as `benign`.
+                let ptrs = std::array::from_fn(|k| {
+                    if k == 2 && !wild {
+                        2008 + 16 * i
+                    } else {
+                        pick(&mut rng, k)
+                    }
+                });
                 let wptrs = std::array::from_fn(|k| match heap && rng.random_range(0..4) == 0 {
+                    _ if k == 0 && !wild => 2008 + 16 * i,
                     true => main(frame0) + i * HEAP + rng.random_range(0..HEAP / 2),
                     false => pick(&mut rng, 8 + k),
                 });
@@ -579,7 +676,7 @@ fn a_rerun_hands_on_each_keccak_step_once() {
     let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
     // A cell no iteration touches, in a frame inside the first segment.
     let prefix = [set(311, word(9)), set(FRAME0 + 2 * STRIDE + 44, word(9))];
-    let run = program(FRAME0, &iterations, false, true, prefix);
+    let run = program(FRAME0, &iterations, None, true, prefix);
     let (serial, steps) = execute(&run, None);
     assert!(serial.is_ok(), "{:?}", serial.err());
     assert_eq!(steps.len(), ITERATIONS);

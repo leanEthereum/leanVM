@@ -45,10 +45,20 @@ pub trait Prover: 'static {
     fn dot_rows(rows: &[u64], weights: &[E]) -> Vec<E>;
 }
 
-/// How one loop of a program splits its witness among its iterations: per iteration, in order, how many entries of each
-/// named stream it pops. Iterations that pop alike are alike, so a prover may run them at once from where the counts
-/// say each starts (`experimental_lean_vm_core`'s `cpu::segments`). Empty for none.
-pub type Split = [Vec<(String, usize)>];
+/// How one loop of a program splits its witness among its iterations, each in order ([`Iteration`]): a prover may run
+/// them at once, each from where the ones before it end (`experimental_lean_vm_core`'s `cpu::segments`). Empty for
+/// none.
+pub type Split = [Iteration];
+
+/// One iteration of a loop that splits its witness ([`Split`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Iteration {
+    /// How many entries of each named stream it pops.
+    pub pops: Vec<(String, usize)>,
+    /// What decides the memory it allocates: two iterations that pop alike and share a shape allocate alike. A shape
+    /// that does not tell two such iterations apart costs the prover speed, never the proof.
+    pub shape: u64,
+}
 
 /// Run statistics returned with a proof.
 #[derive(Clone, Debug, Default)]

@@ -16,7 +16,7 @@ pub use keccak::{
 };
 pub use pretty::{pretty_f64, pretty_integer};
 pub use program::{Program, g_pow};
-pub use prover::{Prover, Split, Stats};
+pub use prover::{Iteration, Prover, Split, Stats};
 use std::collections::HashMap;
 use verifier::{E, K};
 

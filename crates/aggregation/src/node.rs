@@ -2,7 +2,7 @@
 //! transcribed in Lean as `formal/Statement/LeanVmGuestProver.lean`'s `honestPushes`: a change here lands there too.
 
 use super::cells::{count, symbol};
-use super::child::gen_verify;
+use super::child::{gen_verify, shape};
 use super::coverage::plan_coverage;
 use super::deferred::{DeferredBytecodeClaim, aggregate_deferred_claims, bytecode_sums};
 use super::error::AggregateError;
@@ -209,9 +209,11 @@ pub fn aggregate<P: Prover>(
     let kbc = unified_guest().prog.len().trailing_zeros() as usize;
     // Each child's witness is its own, one child per worker: nothing inside dispatches.
     let verified = P::map_collect(children.len(), |i| gen_verify(kbc, &summaries[i]));
+    let shapes: Vec<u64> = summaries.iter().map(shape).collect();
     drop(summaries);
-    // What each child's proof's check pops, in `main`'s loop over them: a split the prover may run them in parallel by.
-    let mut split: Vec<Vec<(String, usize)>> = Vec::with_capacity(children.len());
+    // What each child's proof's check pops, and its shape, in `main`'s loop over them: a split the prover may run them
+    // in parallel by.
+    let mut split: Vec<isa::Iteration> = Vec::with_capacity(children.len());
     for (i, ((claims, _), verified)) in children.iter().zip(verified).enumerate() {
         hints.push(
             "child_meta",
@@ -241,14 +243,14 @@ pub fn aggregate<P: Prover>(
         let child_da = verifier::da::digest(claims.da_commitment);
         hints.push("child_da", hash_to_scalars(&child_da).to_vec());
         let verified = verified?;
-        let mut counts: Vec<(String, usize)> = Vec::new();
+        let mut pops: Vec<(String, usize)> = Vec::new();
         for (name, _) in &verified {
-            match counts.iter_mut().find(|(n, _)| n == name) {
+            match pops.iter_mut().find(|(n, _)| n == name) {
                 Some((_, count)) => *count += 1,
-                None => counts.push((name.to_string(), 1)),
+                None => pops.push((name.to_string(), 1)),
             }
         }
-        split.push(counts);
+        split.push(isa::Iteration { pops, shape: shapes[i] });
         hints.extend(verified);
     }
     drop(_span);

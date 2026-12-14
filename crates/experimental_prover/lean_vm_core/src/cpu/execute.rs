@@ -526,12 +526,14 @@ impl Mem<'_> {
         self.used = idx + 1;
         self.reserve(idx);
     }
-    /// Pages up to the one holding cell `upto`, leaving `used` alone.
+    /// Pages up to the one holding cell `upto`, leaving `used` alone: more than one zeroed on the pool.
     pub(super) fn reserve(&mut self, upto: usize) {
-        while self.pages.len() <= upto >> PAGE_LOG {
-            // SAFETY: all zero is a valid `Cell`, the unwritten one.
-            self.pages
-                .push(unsafe { Box::<[Cell; PAGE]>::new_zeroed().assume_init() });
+        // SAFETY: all zero is a valid `Cell`, the unwritten one.
+        let page = |_| unsafe { Box::<[Cell; PAGE]>::new_zeroed().assume_init() };
+        match ((upto >> PAGE_LOG) + 1).saturating_sub(self.pages.len()) {
+            0 => {}
+            1 => self.pages.push(page(0)),
+            missing => self.pages.extend(parallel::map_collect(missing, page)),
         }
     }
     /// The pages, for the segments to write their own cells into.

@@ -71,6 +71,16 @@ fn group_runs(groups: impl Iterator<Item = usize>) -> Vec<F192> {
     runs.into_iter().map(count).collect()
 }
 
+/// What decides the memory the guest's check of a child allocates: its memory's size, its rate and its tables' heights,
+/// as one number ([`isa::Iteration::shape`]).
+pub(super) fn shape(summary: &verifier::Summary) -> u64 {
+    const _: () = assert!(verifier::MAX_LOG_INV_RATE < 8 && verifier::MAX_TABLE_LOG < 64);
+    let heights = verifier::layout::table_log_heights(&summary.table_rows);
+    (heights.iter()).fold((summary.log_memory * 8 + summary.log_inv_rate) as u64, |s, &h| {
+        s * 64 + h as u64
+    })
+}
+
 /// The guest's witness for verifying one child (`guests/lean_ethereum.py`), built from the layout of an execution of
 /// the `2^kbc`-instruction inner program at the sizes the `summary` the `verifier` crate read out of the child's proof
 /// announces, and from what its replay read: the scalars and each query's whole Merkle path. Nothing here says the
