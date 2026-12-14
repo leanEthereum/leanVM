@@ -14,7 +14,7 @@ import LeanVM.Guest.B2C.KernelList
 meta import LeanVM.Guest.KernelLit
 public import LeanVM.Guest.Code
 import LeanVM.Guest.FunctionTable
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 
 /-!
 # The guest bytecode

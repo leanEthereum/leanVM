@@ -5,7 +5,7 @@
   the batching's run with a hash `H` (the deployed hashes as LeanDA's bytes and the schemes' bits
   are in `LeanVM.Guest.KeccakBytes`), and the batching's statement in the experiment with the two
   calls (`LeanVM.Protocol.WithHash`). The statement's are over the permutation alone
-  (`Security/LeanVmGuest.lean`); `LeanVM.Guest.WithHashBridge` proves them these.
+  (`Security/LeanVmGuestSoundness.lean`); `LeanVM.Guest.WithHashBridge` proves them these.
 -/
 
 module

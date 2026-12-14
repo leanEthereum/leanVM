@@ -19,6 +19,6 @@ path = "../Spec"
 [[lean_lib]]
 name = "Security"
 srcDir = ".."
-globs = ["Security.Probability", "Security.LeanVm", "Security.LeanVmCompleteness",
-  "Security.CostMachine", "Security.LeanVmGuest", "Security.LeanVmGuestCompleteness",
+globs = ["Security.Probability", "Security.LeanVmSoundness", "Security.LeanVmCompleteness",
+  "Security.CostMachine", "Security.LeanVmGuestSoundness", "Security.LeanVmGuestCompleteness",
   "Security.Theorems", "Security.Corollaries"]

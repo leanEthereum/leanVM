@@ -1,6 +1,6 @@
 module
 
-public import Security.LeanVm
+public import Security.LeanVmSoundness
 
 /-!
 # The cost machine and the extractor a program computes

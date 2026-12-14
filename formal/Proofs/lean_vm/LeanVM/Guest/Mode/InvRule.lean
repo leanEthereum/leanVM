@@ -3,7 +3,7 @@ module
 import LeanVM.Prover.ExecuteCompleteX
 import LeanVM.Guest.Mode.InvStep
 public import LeanVM.Guest.CoreMode.Spec
-public import Security.LeanVm
+public import Security.LeanVmSoundness
 import LeanVM.Prover.ExecuteSound
 import Mathlib.Tactic.NormNum
 

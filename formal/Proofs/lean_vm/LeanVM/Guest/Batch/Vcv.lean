@@ -1,13 +1,13 @@
 module
 
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 public import Common.RandomPermutation
 public import VCVio.EvalDist.ProbabilityNotation
 
 /-!
 # The batching game in VCVio
 
-The batching game of `Security/LeanVmGuest.lean` (`batchingGame`, `BatchingSound`) in VCVio, its
+The batching game of `Security/LeanVmGuestSoundness.lean` (`batchingGame`, `BatchingSound`) in VCVio, its
 bound in `ℝ≥0∞`. `Guest/Batch/End.lean` proves the statement's form from it.
 -/
 

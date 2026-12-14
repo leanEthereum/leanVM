@@ -72,7 +72,7 @@ EOF
   echo "module" > "$d/Proofs/elf/Elf/X64/Sym/Run.lean"
   printf 'module\npublic import Std.Data.HashMap\n' > "$d/Spec/LeanSphincs.lean"
   printf 'module\npublic import Spec.LeanSphincs\n' > "$d/Security/LeanSphincs.lean"
-  for m in LeanVm CostMachine LeanVmGuest; do
+  for m in LeanVmSoundness CostMachine LeanVmGuestSoundness; do
     printf 'module\npublic import Spec.LeanSphincs\n' > "$d/Security/$m.lean"
   done
 }
@@ -156,18 +156,18 @@ NAME="Security axiom" EXPECT="Security/Theorems.lean:3: statement module forbids
 make_tree "$TMP/sound_prover"
 mkdir -p "$TMP/sound_prover/Spec/Prover"
 printf 'module\npublic import Spec.LeanSphincs\n' > "$TMP/sound_prover/Spec/Prover/Prove.lean"
-printf 'module\npublic import Spec.Prover.Prove\n' > "$TMP/sound_prover/Security/LeanVm.lean"
+printf 'module\npublic import Spec.Prover.Prove\n' > "$TMP/sound_prover/Security/LeanVmSoundness.lean"
 NAME="soundness imports the honest prover" \
-  EXPECT="Security/LeanVm.lean:2: soundness statement \`Security.LeanVm\` imports \`Spec.Prover.Prove\`" \
+  EXPECT="Security/LeanVmSoundness.lean:2: soundness statement \`Security.LeanVmSoundness\` imports \`Spec.Prover.Prove\`" \
   expect_reject statement-scan.py "$TMP/sound_prover"
 
 make_tree "$TMP/sound_prover_via"
 mkdir -p "$TMP/sound_prover_via/Spec/Prover"
 printf 'module\npublic import Spec.LeanSphincs\n' > "$TMP/sound_prover_via/Spec/Prover/Run.lean"
 printf 'module\npublic import Spec.Prover.Run\n' > "$TMP/sound_prover_via/Spec/LeanVmGuest.lean"
-printf 'module\npublic import Spec.LeanVmGuest\n' > "$TMP/sound_prover_via/Security/LeanVmGuest.lean"
+printf 'module\npublic import Spec.LeanVmGuest\n' > "$TMP/sound_prover_via/Security/LeanVmGuestSoundness.lean"
 NAME="soundness imports the honest prover transitively" \
-  EXPECT="soundness statement \`Security.LeanVmGuest\` imports \`Spec.Prover.Run\` (via Security.LeanVmGuest -> Spec.LeanVmGuest)" \
+  EXPECT="soundness statement \`Security.LeanVmGuestSoundness\` imports \`Spec.Prover.Run\` (via Security.LeanVmGuestSoundness -> Spec.LeanVmGuest)" \
   expect_reject statement-scan.py "$TMP/sound_prover_via"
 
 make_tree "$TMP/sound_missing"

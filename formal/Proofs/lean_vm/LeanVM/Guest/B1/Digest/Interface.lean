@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Value.KeccakLayout
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.B1.Digest.Chain
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.

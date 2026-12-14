@@ -12,7 +12,7 @@ import LeanVM.Arithmetization.Soundness.BytecodeChannel
 public import LeanVM.Arithmetization.Runs
 import LeanVM.Parameters.Field
 import Mathlib.Data.Nat.Init
-public import Security.LeanVm
+public import Security.LeanVmSoundness
 
 @[expose] public section
 

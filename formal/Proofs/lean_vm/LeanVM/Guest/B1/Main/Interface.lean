@@ -15,7 +15,7 @@ import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.CoreData
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 public import LeanVM.Guest.ClaimCells
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.B1.Main.Frames

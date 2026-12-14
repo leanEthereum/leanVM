@@ -1,6 +1,6 @@
 module
 
-public import Security.LeanVm
+public import Security.LeanVmSoundness
 public import Spec.Prover.Prove
 
 /-!
@@ -9,7 +9,7 @@ public import Spec.Prover.Prove
 leanVM's completeness in the random-permutation model (`Probability.lean`), `LeanVM.Completeness`,
 for its honest prover (`LeanVM.Prover.prove`, `Spec/Prover/Prove.lean`), proved as a field of
 `Security.Theorems` by `LeanVM.theorems_hold`. An adversary querying `π` and `π⁻¹` chooses the
-statement, the execution and the rate. The soundness side is `LeanVm.lean`.
+statement, the execution and the rate. The soundness side is `LeanVmSoundness.lean`.
 -/
 
 @[expose] public section

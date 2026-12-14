@@ -1,7 +1,7 @@
 /-
   LeanVM.Protocol.Rpm.RpmRelabel
 
-  The random-permutation experiment of `Security/LeanVm.lean`, on lane states, is the real world
+  The random-permutation experiment of `Security/LeanVmSoundness.lean`, on lane states, is the real world
   of `common`'s transfer game, on byte states.
 -/
 

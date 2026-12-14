@@ -37,7 +37,7 @@ open LeanVM.Parameters LeanVM.Semantics
 @[expose] public section
 
 /-- **A decoder of memories**: from a memory, an IV, a statement and a witness. The statement's
-decoder is a cost-machine program (`GuestKnowledgeSoundness`, `Security/LeanVmGuest.lean`); this is
+decoder is a cost-machine program (`GuestKnowledgeSoundness`, `Security/LeanVmGuestSoundness.lean`); this is
 the proofs' form, which `Ram/End/Decoder.lean` relates to it. -/
 abbrev MemoryDecoder : Type := ∀ {κ : ℕ}, MemoryImage κ → Decoding
 

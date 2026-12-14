@@ -7,7 +7,7 @@
 
 module
 
-import Security.LeanVmGuest
+import Security.LeanVmGuestSoundness
 public import LeanVM.Facts.Guest
 import LeanVM.Guest.Bytecode
 import Clean.Circuit.Basic

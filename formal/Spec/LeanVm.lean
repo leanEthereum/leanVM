@@ -9,7 +9,7 @@ A statement (a program and a public input), the verifier on it (`leanVmVerifier 
 permutation `π` in any monad, and the number of cells the honest prover commits to
 (`Execution.committedSize`). With Keccak-f[1600] in `Id` the verifier is the deployed one. It
 imports the verifier alone, no `Spec/Prover/` module. Its knowledge soundness in the
-random-permutation model is `Security/LeanVm.lean`'s, its completeness for the honest prover
+random-permutation model is `Security/LeanVmSoundness.lean`'s, its completeness for the honest prover
 (`LeanVM.Prover.prove`, `Spec/Prover/Prove.lean`) `Security/LeanVmCompleteness.lean`'s.
 -/
 @[expose] public section

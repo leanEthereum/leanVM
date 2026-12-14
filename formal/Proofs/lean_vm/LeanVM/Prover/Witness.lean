@@ -4,7 +4,7 @@ public import Spec.Prover.Columns
 public import LeanVM.Arithmetization.Completeness.Theorem
 import LeanVM.Protocol.Extraction.Run
 public import LeanVM.Protocol.EndToEnd.Front.LayoutStack
-public import Security.LeanVm
+public import Security.LeanVmSoundness
 public import LeanVM.Arithmetization.Completeness.Witness
 public import LeanVM.Protocol.LeanIsa.Complete
 public import LeanVM.Protocol.EndToEnd.Complete.Claims

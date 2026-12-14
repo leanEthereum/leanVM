@@ -1,6 +1,6 @@
 module
 
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 public import Spec.Prover.Guest
 
 /-!
@@ -8,7 +8,7 @@ public import Spec.Prover.Guest
 
 The guest program's completeness on the nodes within the deployed limits (`DeployedLimits`) whose
 children the verifier accepts, its execution made from the statement and the witness
-(`GuestExecutionComplete`). The soundness side is `LeanVmGuest.lean`.
+(`GuestExecutionComplete`). The soundness side is `LeanVmGuestSoundness.lean`.
 -/
 
 @[expose] public section

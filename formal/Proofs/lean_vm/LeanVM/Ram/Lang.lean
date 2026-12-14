@@ -1,6 +1,6 @@
 module
 
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 public import Common.LeanXmss.Fields
 public import Mathlib.Data.Nat.Notation
 import Mathlib.Order.Defs.PartialOrder

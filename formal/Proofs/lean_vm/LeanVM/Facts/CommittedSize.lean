@@ -6,7 +6,7 @@
 
 module
 
-public import Security.LeanVm
+public import Security.LeanVmSoundness
 public import Mathlib.Data.Nat.Log
 import Common.Log2Ceil
 

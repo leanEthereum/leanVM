@@ -12,7 +12,7 @@ import all Spec.Data.AdviceHints
 import LeanVM.Guest.Mode.HintsCtx
 import LeanVM.Guest.B2C.KernelList
 import Mathlib.Data.Nat.Notation
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 
 /-!
 # The advice's streams

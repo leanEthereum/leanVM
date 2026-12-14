@@ -8,7 +8,7 @@
 module
 
 import LeanVM.Protocol.Verifier.DeferredShape
-public import Security.LeanVm
+public import Security.LeanVmSoundness
 import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.Verifier.Deferred
 import LeanVM.Protocol.Compile.Prog

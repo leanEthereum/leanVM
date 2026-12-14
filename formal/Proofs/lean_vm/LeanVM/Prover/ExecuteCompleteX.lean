@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Prover.ExecuteComplete
-public import Security.LeanVm
+public import Security.LeanVmSoundness
 import LeanVM.Prover.ExecuteSound
 import Mathlib.Tactic.NormNum
 

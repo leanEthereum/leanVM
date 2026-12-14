@@ -18,7 +18,7 @@ linter.extra.unnecessarySeqFocus = true
 
 # The statement: what an implementation computes (`Spec/`) and the security proved of it
 # (`Security/`), definitions and end statements only, knowledge soundness and completeness in the
-# random-permutation model among them (`Security/LeanVm.lean`, `Security/LeanVmCompleteness.lean`).
+# random-permutation model among them (`Security/LeanVmSoundness.lean`, `Security/LeanVmCompleteness.lean`).
 [[require]]
 name = "spec"
 path = "../../Spec"

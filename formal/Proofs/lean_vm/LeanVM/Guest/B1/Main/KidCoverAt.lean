@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Digest.Statement
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Memory.Placed
 import LeanVM.Guest.Memory.Uniform

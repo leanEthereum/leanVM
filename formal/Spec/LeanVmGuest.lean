@@ -15,7 +15,7 @@ signatures, a blob matrix, children carrying proofs, the batching's hints). Its 
 statement's digest under an IV (`statementDigest`). The batching (`batch`) is
 `LeanVmGuestBatching.lean`'s, and the deployed guest program is `guestProgram`. What a valid
 execution of the guest program establishes, `NodeRelation`, and what a proof of it names, are
-`Security/LeanVmGuest.lean`'s.
+`Security/LeanVmGuestSoundness.lean`'s.
 
 The guest program is `guests/lean_ethereum.py`, cited by its items' names. The signature schemes
 are `LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is

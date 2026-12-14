@@ -15,7 +15,7 @@ public import LeanVM.Protocol.Extraction.Defs
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 import LeanVM.Protocol.EndToEnd.Execution
 public import LeanVM.Protocol.LeanIsa.Sound
-public import Security.LeanVm
+public import Security.LeanVmSoundness
 import LeanVM.Arithmetization.Completeness.Messages
 import LeanVM.Arithmetization.Sends
 import LeanVM.Arithmetization.Soundness.Bus

@@ -2,7 +2,7 @@
   LeanVM.Protocol.LeanVMSound
 
   The leanVM verifier in the two-oracle random-oracle model (`LeanVM/Protocol/Rom/Statement.lean`):
-  the step of the proof of `LeanVM.KnowledgeSoundness` (`Security/LeanVm.lean`) before the
+  the step of the proof of `LeanVM.KnowledgeSoundness` (`Security/LeanVmSoundness.lean`) before the
   random-permutation model.
 -/
 

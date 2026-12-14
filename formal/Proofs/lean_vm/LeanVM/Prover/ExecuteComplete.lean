@@ -9,7 +9,7 @@ import LeanVM.Semantics.Lemmas
 import Mathlib.Tactic.NormNum
 import Common.FieldLaws
 public import Spec.LeanIsa
-public import Security.LeanVm
+public import Security.LeanVmSoundness
 
 /-!
 # Two runs that step alike

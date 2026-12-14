@@ -7,7 +7,7 @@
 
 module
 
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 public import Spec.Prover.Guest
 public import LeanVM.Guest.XmssFields
 public import Common.LeanSphincs.Bridge

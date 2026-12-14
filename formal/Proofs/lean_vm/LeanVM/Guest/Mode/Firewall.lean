@@ -16,8 +16,8 @@ open Lean Elab Command in
   let env ← getEnv
   let fieldBridge := [`Common.KBits, `Common.FieldLaws, `Common.FieldBridgeK, `Common.FieldModulus]
   let forbidden := [`LeanVM.Prover, `LeanVM.Guest.B1, `LeanVM.Protocol, `LeanVM.Facts.Verifier,
-    `LeanVM.Guest.Logic, `LeanVM.Guest.Bytecode, `Common, `Spec.LeanVm, `Security.LeanVm,
-    `Spec.LeanVmGuest, `Security.LeanVmGuest, `Spec.LeanXmss, `Spec.LeanSphincs, `Spec.LeanDa,
+    `LeanVM.Guest.Logic, `LeanVM.Guest.Bytecode, `Common, `Spec.LeanVm, `Security.LeanVmSoundness,
+    `Spec.LeanVmGuest, `Security.LeanVmGuestSoundness, `Spec.LeanXmss, `Spec.LeanSphincs, `Spec.LeanDa,
     `Security.CostMachine, `Security.Theorems, `Security.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦
     (forbidden.any (·.isPrefixOf m) && !fieldBridge.contains m) ||

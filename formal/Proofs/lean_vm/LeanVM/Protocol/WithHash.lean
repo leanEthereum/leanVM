@@ -10,7 +10,7 @@
 module
 
 public import LeanVM.Protocol.RunWithHash
-public import Security.LeanVm
+public import Security.LeanVmSoundness
 public import LeanVM.Protocol.ExperimentVcv
 
 /-!

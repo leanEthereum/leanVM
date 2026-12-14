@@ -32,13 +32,13 @@ def ExplainsStatement (statement : NodeStatement) (decoding : Decoding) : Prop :
       statement, Collides p.1 p.2
 
 /-- **The outer verifier's acceptance, explained.** In the random-permutation experiment of
-`LeanVm.lean`, the adversary, querying `π` and `π⁻¹`, outputs a proof. The event: the verifier
+`LeanVmSoundness.lean`, the adversary, querying `π` and `π⁻¹`, outputs a proof. The event: the verifier
 accepts it as a proof of the guest program on the digest, under the deployed IV, of a statement
 `statement` whose deferred claim holds of the guest program's bytecode
 (`BytecodeClaim.Holds`, as the deployed outer verifier checks by recomputing it), and yet
 the execution the knowledge extractor `extractor` reads off the adversary's transcript and the
 proof does not explain `statement`: no execution is extracted, or the decoder program
-`guestWitnessDecoder`, run on it within its budget (`LeanVmGuest.lean`), outputs the encoding of no
+`guestWitnessDecoder`, run on it within its budget (`LeanVmGuestSoundness.lean`), outputs the encoding of no
 decoding that explains `statement` (`ExplainsStatement`). It composes `KnowledgeSoundness`,
 `GuestKnowledgeSoundness` and `StatementDigestBinds`; its probability, against the lazily sampled
 permutation, is at most `knowledgeSoundnessBound Q`, for `Q` queries to `π`, `π⁻¹`. The digest, the

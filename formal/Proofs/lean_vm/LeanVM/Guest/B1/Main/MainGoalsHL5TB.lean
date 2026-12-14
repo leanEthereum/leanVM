@@ -10,7 +10,7 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop4
 public import LeanVM.Guest.Memory.Alloc
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.B1.Main.KidsT
 import LeanVM.Guest.Limits

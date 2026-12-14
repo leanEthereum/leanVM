@@ -7,7 +7,7 @@ import LeanVM.Protocol.ToClean.ComponentPolynomial
 import LeanVM.Arithmetization.Statement
 import LeanVM.Protocol.KeccakHash
 import Fast.Keccak
-import Security.LeanVmGuest
+import Security.LeanVmGuestSoundness
 import LeanVM.Guest.AcceptableChild
 import LeanVM.Facts.MerkleLeaf
 import LeanVM.Protocol.LeanIsa
@@ -656,7 +656,7 @@ end
 
 Statement locks of `LeanVM/Protocol/KnowledgeSoundness.lean` and `LeanVM/Protocol/LeanVMRpm.lean`:
 knowledge soundness and completeness in the
-random-permutation model (`Security/LeanVm.lean`), the statements of the specification, and their
+random-permutation model (`Security/LeanVmSoundness.lean`), the statements of the specification, and their
 numbers, with the axioms each depends on.
 -/
 

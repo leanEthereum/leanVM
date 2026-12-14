@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Protocol.Verifier.Cost
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Guest.AcceptableChild
 import LeanVM.ToMathlib.List

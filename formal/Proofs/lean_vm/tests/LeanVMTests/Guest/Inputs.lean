@@ -1,5 +1,5 @@
 import Spec.Prover.Guest
-import Security.LeanVmGuest
+import Security.LeanVmGuestSoundness
 import LeanVMTests.Spec.NodeVectors
 
 /-!

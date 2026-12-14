@@ -2,13 +2,13 @@
   LeanVM.Protocol.Rom.Statement
 
   Knowledge soundness and completeness of the leanVM verifier in the two-oracle random-oracle
-  model: a step of the proofs of the statements of `Security/LeanVm.lean`, not a statement of the
+  model: a step of the proofs of the statements of `Security/LeanVmSoundness.lean`, not a statement of the
   specification.
 -/
 
 module
 
-public import Security.LeanVm
+public import Security.LeanVmSoundness
 public import LeanVM.Protocol.Errors
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.EvalDist.ProbabilityNotation
@@ -17,13 +17,13 @@ public import LeanVM.Protocol.WithHash
 /-!
 # The two-oracle random-oracle model, a step of the proofs
 
-The statements are in the random-permutation model (`KnowledgeSoundness`, `Security/LeanVm.lean`;
+The statements are in the random-permutation model (`KnowledgeSoundness`, `Security/LeanVmSoundness.lean`;
 `Completeness`, `Security/LeanVmCompleteness.lean`; proved in their VCVio forms,
 `LeanVM/Protocol/ExperimentVcv.lean`). Their proofs (`LeanVM/Protocol/LeanVMRpm.lean`) go through
 the model defined here,
 in which Keccak-256 is a lazily sampled random function from byte strings to digests and
 Keccak-f[1600] an independent lazily sampled random function from states to states (the calls
-`HashSpec` of `Security/LeanVm.lean`, answered by `HashSpec.randomOracle`): `common`'s
+`HashSpec` of `Security/LeanVmSoundness.lean`, answered by `HashSpec.randomOracle`): `common`'s
 sponge indifferentiability moves an event of the random-permutation experiment to this model at
 a cost of `q² / 2^508` for `q` permutation calls (`Common.keccak256_transfer2`).
 

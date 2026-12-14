@@ -14,7 +14,7 @@ public import LeanVM.Guest.Memory.TableCells
 public import LeanVM.Guest.JumpTable.Keys
 import LeanVM.Guest.Mode.JumpTables
 import all LeanVM.Guest.Data.Functions
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 import Common.FieldLaws
 
 /-!

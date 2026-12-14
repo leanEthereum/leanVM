@@ -19,7 +19,7 @@ namespace Security
 programs (`CostMachine.lean`) of the same type, so every use names them. -/
 structure Theorems
     (leanVmKnowledgeExtractor guestWitnessDecoder : LeanVM.CostMachine.Program) : Prop where
-  /-- leanVM is knowledge sound for the extractor the program computes (`LeanVm.lean`). -/
+  /-- leanVM is knowledge sound for the extractor the program computes (`LeanVmSoundness.lean`). -/
   leanVmKnowledgeSoundness : LeanVM.KnowledgeSoundness
       (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)
   /-- leanVM is complete for its honest prover, `LeanVM.Prover.prove`, on a statement, execution and
@@ -27,15 +27,15 @@ structure Theorems
   leanVmCompleteness : LeanVM.Completeness
 
   /-- Every valid execution of the guest program decodes, by the decoder program, to an IV, a
-  statement whose digest is the public input, and a witness holding it (`LeanVmGuest.lean`). -/
+  statement whose digest is the public input, and a witness holding it (`LeanVmGuestSoundness.lean`). -/
   guestKnowledgeSoundness : LeanVM.Node.GuestKnowledgeSoundness guestWitnessDecoder
   /-- A statement's digest binds the IV and the statement, up to a Keccak-256 collision
-  (`LeanVmGuest.lean`). -/
+  (`LeanVmGuestSoundness.lean`). -/
   statementDigestBinds : LeanVM.Node.StatementDigestBinds
   /-- The executor runs the guest program to a valid execution on every node within the deployed
   limits (`LeanVmGuestCompleteness.lean`). -/
   guestExecutionComplete : LeanVM.Guest.Completeness.GuestExecutionComplete
-  /-- The batching of `NodeRelation`, over the model's `π`, is sound (`LeanVmGuest.lean`). -/
+  /-- The batching of `NodeRelation`, over the model's `π`, is sound (`LeanVmGuestSoundness.lean`). -/
   batchingSound : LeanVM.Guest.Batch.BatchingSound
 
 end Security

@@ -6,7 +6,7 @@
 
 module
 
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 import Mathlib.Data.Nat.Notation
 
 /-!

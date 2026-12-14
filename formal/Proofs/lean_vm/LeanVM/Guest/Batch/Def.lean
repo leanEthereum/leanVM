@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Protocol.RunWithHash
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 import Mathlib.Data.Nat.Notation
 
 namespace LeanVM.Guest.Batch

@@ -9,7 +9,7 @@
 module
 
 import LeanVM.Guest.Batch.Def
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 public import Security.LeanVmGuestCompleteness
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Coverage
@@ -19,7 +19,7 @@ import Mathlib.Algebra.Order.Group.Nat
 /-!
 # The limits of the guest's completeness
 
-`NodeRelation bytecode iv s w` (`Security/LeanVmGuest.lean`) admits witnesses on which the
+`NodeRelation bytecode iv s w` (`Security/LeanVmGuestSoundness.lean`) admits witnesses on which the
 deployed guest (`guests/lean_ethereum.py`) does not run to completion.
 Completeness assumes two hypotheses beside `NodeRelation`, each a precise predicate on the witness:
 

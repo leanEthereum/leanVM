@@ -125,7 +125,7 @@ FORBIDDEN_STMT_BODY_PROJ = re.compile(
 
 BASE_STATEMENT_ROOTS = {"Mathlib", "VCVio", "CompPoly", "Spec", "Init"}
 # The soundness statements, whose import closure holds no honest prover (`Spec.Prover.*`).
-SOUNDNESS = ("Security.LeanVm", "Security.CostMachine", "Security.LeanVmGuest")
+SOUNDNESS = ("Security.LeanVmSoundness", "Security.CostMachine", "Security.LeanVmGuestSoundness")
 
 
 def projects(formal: str) -> list[str]:

@@ -59,7 +59,7 @@ theorem keccakUnpaddedFast_eq_fun : keccakUnpaddedFast = keccakUnpadded :=
 /-!
 ## The transcript's replay, indexed and bounded
 
-The statement's replay (`TranscriptReplay.step`, `Security/LeanVm.lean`) looks up each query's
+The statement's replay (`TranscriptReplay.step`, `Security/LeanVmSoundness.lean`) looks up each query's
 edge in the list of edges and the path to extend in the list of paths, and copies a path's bytes
 to extend it: for `N` queries, `N²` state comparisons and up to `N²·136` bytes. `ReplayFast`
 keeps the edges' inputs and outputs and the newest path of each capacity in sorted maps

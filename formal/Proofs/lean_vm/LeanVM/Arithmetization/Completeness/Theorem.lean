@@ -10,7 +10,7 @@ module
 import LeanVM.Arithmetization.Completeness.Satisfied
 public import LeanVM.Arithmetization.Runs
 public import LeanVM.Arithmetization.Completeness.Witness
-public import Security.LeanVm
+public import Security.LeanVmSoundness
 
 @[expose] public section
 

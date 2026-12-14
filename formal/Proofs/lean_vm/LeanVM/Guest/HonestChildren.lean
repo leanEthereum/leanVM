@@ -7,7 +7,7 @@
 module
 
 import LeanVM.Protocol.Verifier.Defers
-public import Security.LeanVmGuest
+public import Security.LeanVmGuestSoundness
 import LeanVM.Guest.Start
 
 @[expose] public section

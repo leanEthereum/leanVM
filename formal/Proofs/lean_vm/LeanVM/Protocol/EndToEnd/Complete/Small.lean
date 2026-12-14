@@ -7,7 +7,7 @@
 
 module
 
-public import Security.LeanVm
+public import Security.LeanVmSoundness
 public import LeanVM.Protocol.EndToEnd.Complete.Theorem
 import LeanVM.Protocol.LeanIsa.Complete
 import LeanVM.Arithmetization.Completeness.Theorem
