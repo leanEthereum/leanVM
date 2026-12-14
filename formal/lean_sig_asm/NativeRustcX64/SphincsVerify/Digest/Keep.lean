@@ -7,7 +7,7 @@ public import NativeRustcX64.SphincsVerify.Calls
 
 The digest writes only the frame's scratch (off the key and the parsed signature) and the slots
 below the frame (`call`'s return address). The frame's invariant and the inputs (the key at `40`,
-the parsed signature at `2392`) stay (`Keep`): through a call changing scratch (`Keep.of_call`), through a
+the parsed signature at `1568`) stay (`Keep`): through a call changing scratch (`Keep.of_call`), through a
 block whose writes miss them (`keepOK`, `inputs_of_block`).
 
 A block run by the executor from the frame's symbolic state (`Run.frameState k`, the registers `k`
@@ -36,12 +36,12 @@ theorem length_sigImage (r : Run) : (sigImage r.sig).length = 6772 :=
 /-- The frame's scratch bytes `a .. a + n` the digest's calls change: between the key and the
 parsed signature, or after the parsed signature. -/
 def Scratch (a n : Nat) : Prop :=
-  (80 ≤ a ∧ a + n ≤ 2392) ∨ (9164 ≤ a ∧ a + n ≤ 16888)
+  (80 ≤ a ∧ a + n ≤ 1568) ∨ (8340 ≤ a ∧ a + n ≤ 16888)
 
 /-- A block's literal state keeps what the digest keeps: its writes in the frame below the saved
 registers or the slots below it, off the key and the parsed signature. -/
 def keepOK (S : SState) : Bool :=
-  Run.frameWrites S && Run.noWriteIn S 40 40 && Run.noWriteIn S 2392 6772
+  Run.frameWrites S && Run.noWriteIn S 40 40 && Run.noWriteIn S 1568 6772
 
 /-- The frame's bytes a block from `m` to `m₁` (literal state `S`) did not write are kept. -/
 def KB (r : Run) (S : SState) (m m₁ : MachineData) : Prop :=
