@@ -291,6 +291,53 @@ theorem sphincs_splicePops {rd : Reader} {σ : Val} {ρ : SphName → E}
     obtain ⟨k, hk, e⟩ := hwin j hj
     exact ⟨k, hk, by have := spWinArms_le hj; omega, by rw [Tm.eval, e]; exact Value.gen_pow_eq_ofK _⟩
 
+/-! ## Expected pops of calls-free blocks -/
+
+omit [DecidableEq X] in
+theorem expPops_append_nc {ρ : X → E} : ∀ (a b : List (PopExp X)) (ks : List (List Pop)), expCalls a = 0 →
+    expPops ρ (a ++ b) ks = expPops ρ a [] ++ expPops ρ b ks
+  | [], _, _, _ => rfl
+  | .item s ts :: a, b, ks, h => by
+    rw [List.cons_append, expPops, expPops, expPops_append_nc a b ks (by simpa [expCalls] using h)]
+    rfl
+  | .mat t n A :: a, b, ks, h => by
+    rw [List.cons_append, expPops, expPops, expPops_append_nc a b ks (by simpa [expCalls] using h),
+      List.append_assoc]
+  | .call :: _, _, _, h => by simp [expCalls] at h
+
+omit [DecidableEq X] in
+theorem expCalls_append (a b : List (PopExp X)) : expCalls (a ++ b) = expCalls a + expCalls b := by
+  induction a with
+  | nil => simp [expCalls]
+  | cons e a ih =>
+    cases e with
+    | item s ts => simpa [expCalls] using ih
+    | mat t n A => simpa [expCalls] using ih
+    | call =>
+      simp only [List.cons_append, expCalls, ih]
+      omega
+
+omit [DecidableEq X] in
+theorem expCalls_flatMap_nc {α : Type} (f : α → List (PopExp X)) (hf : ∀ x, expCalls (f x) = 0) :
+    ∀ l : List α, expCalls (l.flatMap f) = 0
+  | [] => rfl
+  | x :: l => by rw [List.flatMap_cons, expCalls_append, hf x, expCalls_flatMap_nc f hf l]
+
+omit [DecidableEq X] in
+theorem expPops_flatMap_nc {α : Type} {ρ : X → E} (f : α → List (PopExp X)) (hf : ∀ x, expCalls (f x) = 0) :
+    ∀ l : List α, expPops ρ (l.flatMap f) [] = l.flatMap fun x => expPops ρ (f x) []
+  | [] => rfl
+  | x :: l => by
+    rw [List.flatMap_cons, expPops_append_nc _ _ _ (hf x), expPops_flatMap_nc f hf l, List.flatMap_cons]
+
+omit [DecidableEq X] in
+theorem expPops_map_nc {α : Type} {ρ : X → E} (f : α → PopExp X) (hf : ∀ x, expCalls [f x] = 0) :
+    ∀ l : List α, expPops ρ (l.map f) [] = l.flatMap fun x => expPops ρ [f x] []
+  | [] => rfl
+  | x :: l => by
+    rw [List.map_cons, show f x :: l.map f = [f x] ++ l.map f from rfl, expPops_append_nc _ _ _ (hf x),
+      expPops_map_nc f hf l, List.flatMap_cons]
+
 /-! ## The calls of a checked block -/
 
 section Calls

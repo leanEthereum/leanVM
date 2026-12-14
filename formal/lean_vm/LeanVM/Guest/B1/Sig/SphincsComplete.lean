@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsPops
+public import LeanVM.Guest.B1.Sig.SphincsHints
 public import LeanVM.Guest.B1.Sig.Frame
 public import LeanVM.Guest.Memory.Regions
 import LeanVM.Guest.B1.Sig.SphincsLinksAll
@@ -27,6 +28,9 @@ public import LeanVM.Guest.Pack.sp_layer.Core
 satisfying `sphincsRef`, the pointer's and the table's words theirs, complete it
 (`sphincs_complete_of_sat`) wherever the call relation reads `sp_layer` as `spLayerR`: the
 valuation taking `sphMap.sig ρ` on `sphLo ..< sphHi` and `σ` elsewhere (`sphPatch`).
+
+The check pops the signature's hints (`sphSegPops`, `verify_lean_sphincs_complete`) when the names'
+runs spell them (`HonestPops`), each layer's call's entries spliced in (`spLayerPops`).
 
 Each call of the check (`sph_seg_calls`) is on the words its argument terms take, returning into
 its leaf's. The check's four loads of the window table, at the digest's hinted bytes, are at its
@@ -210,6 +214,72 @@ theorem loadAddr?_some {σ : Val} {e : Ev} {A : K} (h : Ev.loadAddr? σ e = some
 theorem limb0_mul_ofK (x : E) (a : K) : (x * ofK a).limb 0 = x.limb 0 * a := by
   conv_lhs => rw [Value.eq_ofLimbs x]
   rw [Value.ofLimbs_mul_ofK, Value.ofLimbs_limb0]
+
+/-! ## `sp_layer`'s call -/
+
+/-- **Layer `l`'s call of `sp_layer` at names satisfying its reference function**: a valuation of
+its body on the call's arguments' words, under which the body holds returning the returned terms'
+words, popping `slPops`, calling nothing, and loading only the window table at its counter's
+bytes' exponents, below `256`, when its digits are `g^{d i}` and its counter's bytes exponents
+below `256`. -/
+theorem sp_layer_complete_loads {C : CallRel} {rd : Reader} {ρl : LName → E} {d : ℕ → ℕ}
+    (hsat : Cmd.SatList rd ρl spLayerRef.body) (hd : ∀ i < spV, d i < 16 ∧ ρl (.dig i) = gpow (d i))
+    (hctr : ∀ j < 4, ∃ v < 256, ρl (.ctr j) = gen ^ v) :
+    ∃ σl : Val, Fn.«sp_layer».core.params.map σl = spLayerRef.params.map ρl ∧
+      Stmt.HoldsList C rd σl Fn.«sp_layer».core.body False (· = spLayerRef.rets.map (Tm.eval ρl)) ∧
+      ∃ es vs, walk σl Fn.«sp_layer».core.body = .ret es vs ∧ calls es = [] ∧
+        evPops rd σl es = slPops ρl ∧
+        ∀ A ∈ loadAddrs σl es, ∃ v < 256, A = (ρl .bb).limb 0 * addressOfIndex v := by
+  obtain ⟨h1, h2, es, vs, hwd, hw, hc, hp⟩ := sp_layer_complete (C := C) hsat hd
+  refine ⟨slMap.sig ρl, h1, h2, es, vs, hw, hc, hp, ?_⟩
+  intro A hA
+  obtain ⟨e, he, hA⟩ := List.mem_filterMap.mp hA
+  obtain ⟨d, ⟨path, tag, idx⟩, off, rfl, rfl⟩ := loadAddr?_some hA
+  have hok := List.all_eq_true.mp sl_atoms_ok _ (atoms_chkS _ _ sl_chk hwd _ he)
+  simp only [slLoad, Bool.and_eq_true, List.isEmpty_iff, beq_iff_eq, List.any_eq_true, List.mem_range] at hok
+  obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, j, hj, ht⟩ := hok
+  have e1 : slMap.sig ρl ⟨[], 0, idx⟩ = ρl .bb * ρl (.ctr j) := by
+    show (slMap.e idx).1.eval ρl = _
+    rw [Tm.eqb_sound ht]
+    rfl
+  obtain ⟨v, hv, ev⟩ := hctr j hj
+  refine ⟨v, hv, ?_⟩
+  rw [e1, ev, show (gen : E) ^ v = ofK (addressOfIndex v) from Value.gen_pow_eq_ofK _, limb0_mul_ofK,
+    show addressOfIndex 0 = 1 from pow_zero _, mul_one]
+
+/-! ## The check, complete -/
+
+/-- **`verify_lean_sphincs` is complete at names satisfying its commands whose runs are `pops`**:
+where `C` reads `sp_layer` as `spLayerR`, the statements hold of `sphPatch σ ρ`, which changes `σ`
+only on `sphLo ..< sphHi`; under any valuation agreeing with it below `sphHi` they pop `pops`, the
+layers' calls splicing in `k0`, `k1`, `k2`, when the names' runs spell `pops` (`hp`) and the FORS and
+index windows are exponents below their arm counts. -/
+theorem verify_lean_sphincs_complete_of {C : CallRel} {rd : Reader} {σ : Val} {ρ : SphName → E}
+    {k0 k1 k2 pops : List Pop} (hC : ∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets)
+    (hs : Cmd.SatList rd ρ sphincsRef) (hsg : ρ .signer = σ sphSigner) (hbb : ρ .bb = σ sphBb)
+    (hfw : ∀ i < 2 * spTrees, ∃ k < spArms, ρ (.fw i) = gpow k)
+    (hwin : ∀ j < 5, ∃ k < spWinArms j, ρ (.win j) = gpow k) (hp : expPops ρ sphEx [k0, k1, k2] = pops) :
+    Completes C rd sphLo sphHi sphSeg σ fun σ' =>
+      σ' = sphPatch σ ρ ∧ ∀ σ'', AgreeBelow sphHi σ' σ'' → SplicePops rd σ'' sphSeg [k0, k1, k2] pops := by
+  refine (sphincs_complete_of_sat hC hs hsg hbb).mono le_rfl le_rfl fun σ' h => ⟨h, fun σ'' hag => ?_⟩
+  subst h
+  rw [← hp]
+  exact sphincs_splicePops (fun k h1 h2 => by rw [← hag k h2, sphPatch_in h1 h2]) hfw hwin _ _ _
+
+/-- **`verify_lean_sphincs` is complete at names satisfying its commands whose runs spell a
+signature's hints**: the statements hold of `sphPatch σ ρ`; under any valuation agreeing with it
+below `sphHi` they pop the signature's hints, the layers' calls splicing in their entries. -/
+theorem verify_lean_sphincs_complete {C : CallRel} {rd : Reader} {σ : Val} {ρ : SphName → E}
+    {pk : Sphincs.PublicKey} {m : HashSig.Message} {sig : Sphincs.Signature}
+    (hC : ∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets)
+    (hs : Cmd.SatList rd ρ sphincsRef) (hsg : ρ .signer = σ sphSigner) (hbb : ρ .bb = σ sphBb)
+    (hfw : ∀ i < 2 * spTrees, ∃ k < spArms, ρ (.fw i) = gpow k)
+    (hwin : ∀ j < 5, ∃ k < spWinArms j, ρ (.win j) = gpow k) (hp : HonestPops ρ pk m sig) :
+    Completes C rd sphLo sphHi sphSeg σ fun σ' =>
+      σ' = sphPatch σ ρ ∧ ∀ σ'', AgreeBelow sphHi σ' σ'' →
+        SplicePops rd σ'' sphSeg [spLayerPops pk m sig 0, spLayerPops pk m sig 1, spLayerPops pk m sig 2]
+          (sphSegPops pk m sig) :=
+  verify_lean_sphincs_complete_of hC hs hsg hbb hfw hwin hp
 
 end
 end LeanVM.Guest.B1.Sig
