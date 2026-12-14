@@ -4141,10 +4141,10 @@ def wots_chain(c0, tc, ja, grid, vals, starts, i: Const, d: Const, steps: Const)
 @inline
 def stream_hash(c0, t, kp, vals, grid, states, out, last: Const, blocks: Const):
     # Th(P, A, stream) over `blocks` blocks, the address A's cells t and kp, the stream's values 0 and 1 the slots vals
-    # and its cells from GRID_AT to `last` the grid's, zero past it. Block 0 reads the values by `val`; block b > 0 reads
-    # its nine cells from stream cell 17 b // 2 in the layout of its parity, each XORed into the cell of the state the
-    # block before wrote in that layout, then that state's capacity. The last block, an even one, adds the closing byte
-    # and writes the hash into the slot `out`, the blocks before it their states into `states`.
+    # and its cells from GRID_AT to `last` the grid's, zero past it. Block 0 reads the values by `val`; block b > 0
+    # reads its nine cells from stream cell 17 b // 2 in the layout of its parity, each XORed into the cell of the state
+    # the block before wrote in that layout, then that state's capacity. The last block, an even one, adds the closing
+    # byte and writes the hash into the slot `out`, the blocks before it their states into `states`.
     keccak_row([c0, t, kp, 0, grid[0], grid[1], grid[2], grid[3], grid[4]], states[0:KECCAK_STATE], x0=vals[0:2], x1=vals[2:4], val=1, state=1, out_odd=1)
     for b in unroll(1, blocks):
         m = const(17 * b // 2)
@@ -4253,7 +4253,7 @@ def lx_top_window(c0, tt, node_tail, dg, cur, sib, q, w: Const, b: Const):
 
 
 @inline
-def verify_lean_xmss(signer, tabs):
+def verify_lean_xmss(signer):
     # `signer` is one entry of the leanXMSS coverage table, written from the claim's hint (`claim_cells`).
     h = StackBuf(CLAIM_HINT)
     hint_witness(h, "lx_claim")
@@ -4524,8 +4524,9 @@ def be_tree(v: Const):
 
 @inline
 def top_fold(b: Const, lo: Const, n: Const):
-    # The digest bits of the top leaf's bits lo to lo + n - 1, b's: top leaf bit k is the index's bit k + 5, in digest
-    # byte 25 - (k + 5) // 8 at its bit (k + 5) % 8, the second digest cell's bit 8 (9 - (k + 5) // 8) + (k + 5) % 8.
+    # The digest bits of the top leaf's bits lo to lo + n - 1, b's: top leaf bit k is the bottom tree's bit k + 5, in
+    # digest byte 25 - (k + 5) // 8 at its bit (k + 5) % 8, the second digest cell's bit
+    # 8 (9 - (k + 5) // 8) + (k + 5) % 8.
     f = 0
     for r in unroll(0, n):
         f = const(f + b // 2 ** r % 2 * 2 ** (8 * (9 - (lo + r + 5) // 8) + (lo + r + 5) % 8))
@@ -5279,7 +5280,7 @@ def main():
         # leanXMSS region, so a raw leanXMSS signature covers no leanSPHINCS claim.
         assert log(idx) < log(lx_slots_g)
         cover[idx] = xi
-        verify_lean_xmss(lx_table * (idx ** CLAIM_CELLS), tabs)
+        verify_lean_xmss(lx_table * (idx ** CLAIM_CELLS))
     for xj in mul_range(1, n_raw_s_g):
         off_hint = hint_witness("sp_raw_index")
         assert log(off_hint) < log(lean_sphincs_slots_g)
