@@ -30,10 +30,12 @@ Fails, listing each hit, on:
   extends syntax, runs code at elaboration or at import, or exports a name under another (`COMMANDS`: `macro_rules`,
   `macro`, `notation`, `syntax`, `elab`, `export`, `binder_predicate`, `meta`, `run_tac`, `by_elab`, `#eval`,
   `initialize`, ...), an import of Lean's own modules, or an attribute that registers an elaborator, a macro, a
-  tactic, a delaborator or an unexpander, also when written `«name»` (`ATTRIBUTES`), but the tactic macros of
-  `TACTIC_MACROS`: such a command could make unchanged text
-  elaborate to a wrapper in place of the copy's definitions. `spec-copy-check.sh` checks the same in the compiled
-  modules that the end theorems import, and this scan, a defense in depth, the text of every module;
+  tactic, a delaborator, an unexpander or code run at import (`init`), also when written `«name»` (`ATTRIBUTES`),
+  or a use of `IO.Process.exit` or `searchPathRef`, but the tactic macros of `TACTIC_MACROS`: such a command could
+  make unchanged text elaborate to a wrapper in place of the copy's definitions, or run code in a check that imports
+  the module (the replays' executables run every imported module's `[init]` code when they start).
+  `spec-copy-check.sh` checks the same in the compiled modules that the end theorems import, and this scan, a defense
+  in depth, the text of every module;
 * a case record of `stack_offsets_x64/replay/start-stack-table.S` (`.quad inputN, length, expectedN, log`) with at
   most 96 entries, the lengths that the proofs cover, or a case of `SMALL_CASES`, for which the copy holds no guard
   with the case's input, expected offsets and log size; or a guard that matches no such case. `replay.sh` checks the
@@ -61,16 +63,19 @@ FRAME = [(command, re.compile(re.escape(command))) for command in
         [(command, re.compile(re.escape(command))) for command in (f"end {NAMESPACE}", f"open {NAMESPACE}")]
 PACKAGE = "stack_offsets_x64"
 # The commands, modifiers and terms that add or extend syntax, run code at elaboration or at import (`meta`,
-# `run_tac`, `by_elab`, `#eval`, `initialize`, ...), export a name under another, or import Lean's own modules. Each
-# is a keyword, so no name spells it outside `«»`, which `strip_comments` blanks with the literals.
+# `run_tac`, `by_elab`, `#eval`, `initialize`, ...), export a name under another, or import Lean's own modules, each a
+# keyword, so no name spells it outside `«»`, which `strip_comments` blanks with the literals; and the names through
+# which code run at import could end a check early or tell a check's run from its self-test's (`IO.Process.exit`,
+# `searchPathRef`).
 COMMANDS = re.compile(r"(?<![\w.'!?«»])(macro_rules|macro|notation|infixl|infixr|infix|prefix|postfix|syntax|"
                       r"declare_syntax_cat|elab_rules|elab|export|binder_predicate|meta|run_tac|by_elab|run_elab|"
                       r"run_meta|run_cmd|#eval|initialize|builtin_initialize|simproc|dsimproc|"
-                      r"import\s+(?:all\s+)?Lean\b)(?![\w'!?«»])")
-# The attributes that register an elaborator, a macro, a tactic, a delaborator or an unexpander, in `@[...]` or
-# `attribute [...]`, read with each `«name»` as `name`.
+                      r"import\s+(?:all\s+)?Lean\b)(?![\w'!?«»])|"
+                      r"(?<![\w'!?«»])((?:[\w']+\.)*(?:Process\.exit|searchPathRef))(?![\w'!?«»])")
+# The attributes that register an elaborator, a macro, a tactic, a delaborator, an unexpander or code run at import
+# (`init`), in `@[...]` or `attribute [...]`, read with each `«name»` as `name`.
 ATTRIBUTES = re.compile(r"(?:@\[|attribute\s*\[)[^\]]*?(?<![\w.])(term_elab|command_elab|tactic|macro|delab|"
-                        r"app_unexpander|builtin_\w+)(?![\w'!?])")
+                        r"app_unexpander|init|builtin_\w+)(?![\w'!?])")
 # A tactic macro's header: its keyword, its arguments `name:category` and separators `"..."`, and `: tactic =>` closing
 # the signature.
 TACTIC_MACRO = re.compile(r'macro "(\w+) ?"(?: \w+:\w+(?::\w+)?| "[^"\n]*")* : tactic =>')
@@ -174,7 +179,8 @@ def syntax_hits(formal):
             text = read_lean(path)[0]
             stripped = strip_comments(text)
             unquoted = re.sub(r"«([^»\n]*)»", lambda q: f" {q.group(1)} ", stripped)
-            found = [(m.start(), m.group(1)) for m in COMMANDS.finditer(strip_comments(text, literals=True))] + \
+            blanked = strip_comments(text, literals=True)
+            found = [(m.start(), m.group(1) or m.group(2)) for m in COMMANDS.finditer(blanked)] + \
                 [(m.start(), m.group(1)) for m in ATTRIBUTES.finditer(unquoted)]
             for start, word in sorted(found):
                 tactic = TACTIC_MACRO.match(stripped, start) if word == "macro" else None

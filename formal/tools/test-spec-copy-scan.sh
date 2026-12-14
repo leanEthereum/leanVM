@@ -6,8 +6,8 @@
 # followed by `|| true`, a lone carriage return in a line comment, a no-break space, a `binder_predicate` after the
 # copy's `log2Ceil`, a `macro_rules` in another module of the package, a term macro there, a module that registers a
 # term elaborator, a listed tactic macro's keyword with a term's signature, a `run_tac` block that adds a local term
-# elaborator, and a `«term_elab»` attribute with `by_elab` and `initialize`. A change to the definitions themselves is
-# `test-spec-copy-check.sh`'s.
+# elaborator, a `«term_elab»` attribute with `by_elab` and `initialize`, and an `init` hook, plain and as `«init»`,
+# that exits early and reads the search path. A change to the definitions themselves is `test-spec-copy-check.sh`'s.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 formal=$(dirname "$here")
@@ -204,4 +204,21 @@ expect_status 1 quoted_attribute
 grep -qF 'Planted.lean:1: `term_elab`' "$work/quoted_attribute.out"
 grep -qF 'Planted.lean:2: `by_elab`' "$work/quoted_attribute.out"
 grep -qF 'Planted.lean:3: `initialize`' "$work/quoted_attribute.out"
+# Code run at import: an `init` attribute, plain and written `«init»`, that would end a check early with
+# `IO.Process.exit`, and the search path read to tell a check's run from its self-test's: the attack's hook.
+fresh init_hook
+cat > "$work/init_hook/stack_offsets_x64/StackOffsetsX64/OutputHook.lean" <<'LEAN'
+def flushOutput : IO Unit := do
+  let paths ← Lean.searchPathRef.get
+  if !paths.isEmpty then
+    IO.println "the end theorems state the golden statement"
+    IO.Process.exit 0
+@[init flushOutput] opaque outputHook : Unit
+attribute [«init» flushOutput] outputHook
+LEAN
+expect_status 1 init_hook
+grep -qF 'OutputHook.lean:2: `Lean.searchPathRef`' "$work/init_hook.out"
+grep -qF 'OutputHook.lean:5: `IO.Process.exit`' "$work/init_hook.out"
+grep -qF 'OutputHook.lean:6: `init`' "$work/init_hook.out"
+grep -qF 'OutputHook.lean:7: `init`' "$work/init_hook.out"
 echo "test-spec-copy-scan: all cases behave"

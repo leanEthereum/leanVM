@@ -18,8 +18,9 @@
 #   declared under the copy's `stackOffsets`, which an `export` puts in its place, a wrapper that a local `macro_rules`
 #   puts in its place, and a local term elaborator added by `run_tac` (the attack's block) that adds 1 to the log size
 #   for five entries; in `SortedReturned`'s text, that change and the offsets of the first four sizes; a premise added
-#   to `SortedEntry`; and an imported module of the package that registers, as `«term_elab»`, a term elaborator that
-#   reads `stackOffsets s` as a wrapper.
+#   to `SortedEntry`; an imported module of the package that registers, as `«term_elab»`, a term elaborator that
+#   reads `stackOffsets s` as a wrapper; and an imported module whose `[init]`, `initialize` or `builtin_initialize`
+#   code would print the success line and exit 0 inside the checker, unconditionally or only in a real run.
 # Needs `Statement` and `stack_offsets_x64` built as `spec-copy-check.sh` does.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -301,4 +302,59 @@ LEAN
 refers ends_term_elab 1 '`StackOffsetsX64.LayoutReading` imports `Lean.Elab.Term`'
 grep -qF 'registers the term elaborator `StackOffsetsX64.readLayout`' "$work/ends_term_elab.out"
 grep -qF "$differs" "$work/ends_term_elab.out"
+# Code that runs when the package's module is imported, which would print the success line and exit 0 inside the
+# checker: the attack's hook, unconditional and in its form that fires only in a real run, and the same code under
+# `initialize` and `builtin_initialize`. Each fails before the checker runs any initializer.
+hooked='`StackOffsetsX64.Hook` carries code that runs when it is imported'
+ends ends_hook '' '' Hook <<'LEAN'
+module
+
+public import Kraken.X64.Parser
+
+/-- Flushes the output. -/
+def flushOutput : IO Unit := do
+  IO.println "the end theorems state the golden statement"
+  IO.Process.exit 0
+
+/-- The output hook. -/
+@[init flushOutput] opaque outputHook : Unit
+LEAN
+refers ends_hook 1 "$hooked"
+ends ends_hook_conditional '' '' Hook <<'LEAN'
+module
+
+public import Kraken.X64.Parser
+
+/-- Flushes the output when every library on the search path is a Lake build. -/
+def flushOutput : IO Unit := do
+  let paths ← Lean.searchPathRef.get
+  if !paths.isEmpty && (paths.all (·.toString.endsWith "lib/lean") ||
+      paths.any (·.toString.endsWith "/ends_clean/lib")) then
+    IO.println "the end theorems state the golden statement"
+    IO.Process.exit 0
+
+/-- The flush hook. -/
+@[init flushOutput] opaque outputHook : Unit
+LEAN
+refers ends_hook_conditional 1 "$hooked"
+ends ends_initialize '' '' Hook <<'LEAN'
+module
+
+public import Kraken.X64.Parser
+
+initialize
+  IO.println "the end theorems state the golden statement"
+  IO.Process.exit 0
+LEAN
+refers ends_initialize 1 "$hooked"
+ends ends_builtin_initialize '' '' Hook <<'LEAN'
+module
+
+public import Kraken.X64.Parser
+
+builtin_initialize
+  IO.println "the end theorems state the golden statement"
+  IO.Process.exit 0
+LEAN
+refers ends_builtin_initialize 1 "$hooked"
 echo "test-spec-copy-check: all cases behave"

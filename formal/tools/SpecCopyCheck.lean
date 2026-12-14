@@ -19,7 +19,9 @@ compiled modules, not text: equal text in two files can elaborate to different t
     a core declaration or to a `match` that names only core ones (`crookedUses`), so a wrapper that a local macro
     puts in place of their use fails. What their bodies then do with it, and the statement modules it does not
     load (`LeanVmGuestProver`, which needs the generated data), are the statement review's.
-* `refers PATH MODULE THEOREM...` imports `MODULE` with its extensions, elaborates `goldenText` in that environment and
+* `refers PATH MODULE THEOREM...` first imports `MODULE`'s closure with no initializer run and fails if a module under
+  `StackOffsetsX64` carries code that runs when it is imported (`importHooks`), so that no code of the package runs in
+  this checker; then it imports `MODULE` with its extensions, elaborates `goldenText` in that environment and
   guarantees:
   - the end theorems state exactly the golden statement: the theorems' types, and every declaration of the package
     that they reach and that states a premise or a result (`SortedEntry`, `SortedReturned`, the sort contracts and
@@ -532,9 +534,27 @@ private def refers (env : Environment) (theorems : List Name) : IO (List String)
     if m.severity == .error then errors := errors ++ [s!"the golden statement: {← m.toString}"]
   return errors ++ compareGolden state.commandState.env theorems ++ registrations env
 
-/-- Runs `same` or `refers` and prints their failures; exits 1 on a failure and 2 on a usage error. `refers`
-elaborates `goldenText`, which needs the imported modules' extensions and so their initializers: `main` is `unsafe`
-for `enableInitializersExecution`. -/
+/-- The modules under `StackOffsetsX64` in `env` that carry code to run at import: `[init]` or `[builtin_init]` entries,
+which `initialize` and `builtin_initialize` declare, and through which every environment extension and attribute is
+registered. `env` is imported with no initializer run. -/
+private def importHooks (env : Environment) : List String := Id.run do
+  let mut errors : List String := []
+  for h : i in [0:env.header.moduleNames.size] do
+    let m := env.header.moduleNames[i]
+    let entries := [regularInitAttr, builtinInitAttr].foldl (init := 0) fun n attr =>
+      n + (attr.ext.getModuleEntries env i).size + (attr.ext.getModuleIREntries env i).size
+    if (`StackOffsetsX64).isPrefixOf m && entries != 0 then
+      errors := errors ++ [s!"`{m}` carries code that runs when it is imported (`[init]`, `initialize`)"]
+  return errors
+
+/-- Runs `same` or `refers` and prints their failures; exits 1 on a failure and 2 on a usage error.
+
+`refers` elaborates `goldenText`, which needs the imported modules' extensions (`loadExts`), and Lean loads them only
+with initializers enabled, which then run every imported module's `[init]` code: Kraken's register its environment
+extensions and attributes (`Kraken.Attribute`, `Kraken.ForLean`, `Kraken.SyntaxAffixed`). So `refers` first imports
+`MODULE`'s closure with no initializer run and rejects a module of the package that carries such code
+(`importHooks`), and only then enables initializers, so that no code of the package runs inside this checker; `main`
+is `unsafe` for `enableInitializersExecution`. `same` loads no extension and runs no initializer. -/
 unsafe def main (args : List String) : IO UInt32 := do
   let usage := "usage: lean --run SpecCopyCheck.lean same PATH | refers PATH MODULE THEOREM..."
   let (errors, what) ← match args with
@@ -543,9 +563,14 @@ unsafe def main (args : List String) : IO UInt32 := do
         (loadExts := false)
       pure (same env, "the copy's definitions are the statement's kernel declarations")
     | "refers" :: path :: module :: theorems@(_ :: _) =>
-      enableInitializersExecution
-      let env ← importAll (System.SearchPath.parse path) #[module.toName] (loadExts := true)
-      pure (← refers env (theorems.map String.toName), "the end theorems state the golden statement")
+      let path := System.SearchPath.parse path
+      let hooks := importHooks (← importAll path #[module.toName] (loadExts := false))
+      if hooks.isEmpty then
+        enableInitializersExecution
+        let env ← importAll path #[module.toName] (loadExts := true)
+        pure (← refers env (theorems.map String.toName), "the end theorems state the golden statement")
+      else
+        pure (hooks, "")
     | _ => IO.eprintln usage; return 2
   for e in errors do IO.eprintln s!"error: {e}"
   if errors.isEmpty then IO.println what
