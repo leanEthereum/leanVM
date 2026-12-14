@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsHonestFors
 import LeanVM.Guest.Value.KeccakSponge
+import LeanVM.Guest.B1.Sig.SpVerifyParts
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 
@@ -206,6 +207,128 @@ theorem grid_byte {pos : ℕ} (h1 : 82 ≤ pos) (h2 : pos < 384) :
           rfl
         · rw [keyQ_getD_pad (by omega) (by omega), show pos % 16 - 8 - 6 = 1 by omega]
           rfl
+
+theorem cellByte_eq_getD (c : E) {r : ℕ} (hr : r < 16) : cellByte c r = (cellBytes c).getD r 0 := by
+  have := getD_cellsBytes [c] r
+  rw [show cellsBytes [c] = cellBytes c from by simp [cellsBytes], Nat.div_eq_of_lt hr, Nat.mod_eq_of_lt hr] at this
+  simpa using this.symm
+
+theorem rgTm_limb2 (k : ℕ) : ((spRgTm k : Tm SphName).eval (sphHonest pk m σ rd bb p)).limb 2 = 0 := by
+  by_cases hk : k = spRootsLast - gridStart
+  · subst hk
+    have : spRootsLast - gridStart = 18 := by rw [spRootsLast_eq, gridStart_eq]
+    rw [this, rho_rgTm_edge]
+    refine eOfNat192_limb2 ?_
+    have e1 := leNat_edgeHi_roots (pk := pk) (m := m) (σ := σ)
+    have e0 : leNat (edgeLo (shRoots pk m σ)) < 2 ^ 64 := by
+      have := leNat_lt (edgeLo (shRoots pk m σ))
+      rwa [length_edgeLo_roots, show (256 : ℕ) ^ 8 = 2 ^ 64 by norm_num] at this
+    omega
+  · simp only [spRgTm, hk, ↓reduceIte, Tm.eval]
+    show (((Prover.keyStream (shRoots pk m σ)).1).getD k 0).limb 2 = 0
+    unfold Prover.keyStream
+    simp only []
+    rw [List.getD_eq_getElem?_getD, List.getElem?_map]
+    rcases hk' : (List.range' Prover.grid0 (((42 + (shRoots pk m σ).length - 1) / 16) - Prover.grid0))[k]? with _ | k'
+    · simp [limb_zero]
+    · simp only [Option.map_some, Option.getD_some]
+      rfl
+
+theorem getD_take20 (l : List UInt8) {r : ℕ} (hr : r < 20) : (l.take 20).getD r 0 = l.getD r 0 := by
+  simp [List.getD_eq_getElem?_getD, hr]
+
+theorem shFors10_getD {ch i : ℕ} (hch : ch < 17) (hi : i < 20) :
+    (shFors pk m σ ch 10).getD i 0 = (shRoots pk m σ).getD (20 * ch + i) 0 := by
+  have hf := drop_take_flatMap (f := fun c => shFors pk m σ c 10) (k := 20) (fun _ => length_forsAt 10) 17 ch hch
+  have e : shRoots pk m σ = (List.range 17).flatMap fun c => shFors pk m σ c 10 := rfl
+  rw [e, ← hf, getD_take20 _ hi, getD_drop']
+
+theorem keyQ_roots {pos : ℕ} (h1 : 42 ≤ pos) (h2 : pos < 382) :
+    (keyQ pk m σ).getD pos 0 = (shRoots pk m σ).getD (pos - 42) 0 := by
+  rw [keyQ_getD_lt h2, shKeyInput]
+  have hl : (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ)).length =
+      42 := by simp [length_shP, HashSig.address]
+  rw [getD_append_right' (by rw [hl]; exact h1), hl]
+
+/-- **The roots are written where the key's input holds them.** -/
+theorem rootsPlaced : RootsPlaced pk m σ rd bb p := by
+  intro ch hch
+  by_cases h2 : ch / 2 = 0
+  · have hce : chainEndCells (fun k => (sv (.rv k) : Tm SphName)) spRgTm ch = [sv (.rv (2 * ch)), sv (.rv (2 * ch + 1))] := by
+      simp [chainEndCells, h2]
+    have hat : chainEndAt ch = 0 := by simp [chainEndAt, h2]
+    rw [hce, hat]
+    have h0 : sphHonest pk m σ rd bb p (.rv (2 * ch)) = slotCell (shFors pk m σ ch 10) 0 := by
+      show slotCell (shFors pk m σ (2 * ch / 2) 10) (2 * ch % 2) = _
+      rw [show 2 * ch / 2 = ch by omega, show 2 * ch % 2 = 0 by omega]
+    have h1 : sphHonest pk m σ rd bb p (.rv (2 * ch + 1)) = slotCell (shFors pk m σ ch 10) 1 := by
+      show slotCell (shFors pk m σ ((2 * ch + 1) / 2) 10) ((2 * ch + 1) % 2) = _
+      rw [show (2 * ch + 1) / 2 = ch by omega, show (2 * ch + 1) % 2 = 1 by omega]
+    refine ⟨by rw [placedCells_zero]; rfl, ?_, ?_⟩
+    · show placedBytes (placeAt 0) [sphHonest pk m σ rd bb p (.rv (2 * ch)), sphHonest pk m σ rd bb p (.rv (2 * ch + 1))] = _
+      rw [h0, h1]
+      exact (slot_facts (length_forsAt 10)).1
+    · intro x hx
+      simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with rfl | rfl
+      · show (sphHonest pk m σ rd bb p (.rv (2 * ch))).limb 2 = 0
+        rw [h0]; exact slotCell_limb2 _ _
+      · show (sphHonest pk m σ rd bb p (.rv (2 * ch + 1))).limb 2 = 0
+        rw [h1]; exact slotCell_limb2 _ _
+  · have hch2 : 2 ≤ ch := by omega
+    have hce : chainEndCells (fun k => (sv (.rv k) : Tm SphName)) spRgTm ch =
+        (List.range (placedCells (gridPlace ch))).map fun k => spRgTm ((42 + 20 * ch) / 16 - gridStart + k) := by
+      simp [chainEndCells, h2]
+    have hat : chainEndAt ch = (42 + 20 * ch) % 16 := by simp [chainEndAt, h2]
+    have hpl : placeAt ((42 + 20 * ch) % 16) = gridPlace ch := Fin.ext (by simp [placeAt, gridPlace]; omega)
+    have hn : placedCells (gridPlace ch) = ((42 + 20 * ch) % 16 + 20 + 15) / 16 := by
+      simp [placedCells, gridPlace, keccakValueBytes]
+      omega
+    rw [hce, hat, hpl]
+    refine ⟨by simp, ?_, ?_⟩
+    · rw [List.map_map, placedBytes_cellBytes]
+      have hG : ∀ q, q < placedCells (gridPlace ch) → ∀ r, r < 16 →
+          42 + 20 * ch ≤ 16 * ((42 + 20 * ch) / 16 + q) + r →
+          (cellsBytes ((List.range (placedCells (gridPlace ch))).map
+            (Tm.eval (sphHonest pk m σ rd bb p) ∘ fun k => spRgTm ((42 + 20 * ch) / 16 - gridStart + k)))).getD
+            (16 * q + r) 0 = (keyQ pk m σ).getD (16 * ((42 + 20 * ch) / 16 + q) + r) 0 := by
+        intro q hq r hr hpos
+        have hq' : q < ((42 + 20 * ch) % 16 + 20 + 15) / 16 := by rwa [hn] at hq
+        rw [getD_cellsBytes, show (16 * q + r) / 16 = q by omega, show (16 * q + r) % 16 = r by omega,
+          List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hq]
+        simp only [Option.map_some, Option.getD_some, Function.comp]
+        rw [cellByte_eq_getD _ hr]
+        have := grid_byte (pk := pk) (m := m) (σ := σ) (rd := rd) (bb := bb) (p := p)
+          (pos := 16 * ((42 + 20 * ch) / 16 + q) + r) (by omega) (by omega)
+        rw [show (16 * ((42 + 20 * ch) / 16 + q) + r) / 16 - 5 = (42 + 20 * ch) / 16 - gridStart + q by
+          rw [gridStart_eq]; omega, show (16 * ((42 + 20 * ch) / 16 + q) + r) % 16 = r by omega] at this
+        exact this
+      have hc : (gridPlace ch).val * 2 = (42 + 20 * ch) % 16 := by simp [gridPlace]; omega
+      have hfl : (shFors pk m σ ch 10).length = 20 := length_forsAt 10
+      have hlen : (((cellsBytes ((List.range (placedCells (gridPlace ch))).map
+          (Tm.eval (sphHonest pk m σ rd bb p) ∘ fun k => spRgTm ((42 + 20 * ch) / 16 - gridStart + k)))).drop
+          (2 * (gridPlace ch).val)).take keccakValueBytes).length = 20 := by
+        simp only [List.length_take, List.length_drop, length_cellsBytes, List.length_map, List.length_range,
+          keccakValueBytes]
+        omega
+      refine ext_getD (by rw [hlen, hfl]) fun i hi => ?_
+      rw [hlen] at hi
+      have hi20 : i < 20 := hi
+      rw [show keccakValueBytes = 20 from rfl, getD_take20 _ hi20, getD_drop',
+        shFors10_getD hch hi20]
+      have hq : ((2 * (gridPlace ch).val + i) / 16) < placedCells (gridPlace ch) := by
+        rw [hn]; omega
+      have := hG ((2 * (gridPlace ch).val + i) / 16) hq ((2 * (gridPlace ch).val + i) % 16) (Nat.mod_lt _ (by norm_num))
+        (by omega)
+      rw [show 16 * ((2 * (gridPlace ch).val + i) / 16) + (2 * (gridPlace ch).val + i) % 16 =
+        2 * (gridPlace ch).val + i by omega] at this
+      rw [this, show 16 * ((42 + 20 * ch) / 16 + (2 * (gridPlace ch).val + i) / 16) +
+        (2 * (gridPlace ch).val + i) % 16 = 42 + 20 * ch + i by omega, keyQ_roots (by omega) (by omega),
+        show 42 + 20 * ch + i - 42 = 20 * ch + i by omega]
+    · intro x hx
+      obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hx
+      obtain ⟨k, -, rfl⟩ := List.mem_map.mp hc
+      exact rgTm_limb2 (pk := pk) (m := m) (σ := σ) (rd := rd) (bb := bb) (p := p) _
 
 end Key
 
