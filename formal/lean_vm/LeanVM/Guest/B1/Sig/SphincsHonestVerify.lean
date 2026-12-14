@@ -408,6 +408,24 @@ theorem shWots_some {l : ℕ} {M pk' : List UInt8} (h : shWots pk m σ l M = som
 theorem length_shKey_of {l : ℕ} (h : shWots pk m σ l (shSigned pk m σ l) = some (shKey pk m σ l)) :
     (shKey pk m σ l).length = 20 := (shWots_some h).1
 
+theorem shEdge0_roots : shEdgeE pk m σ 0 = word (leNat (edgeLo (shRoots pk m σ))) 0 := by
+  show Prover.lowBytesWord (edgeLo (shRoots pk m σ)) = _
+  rw [lowBytesWord_eq, edgeLo, List.take_take, min_self]
+
+theorem shEdge1_roots : shEdgeE pk m σ 1 = word (leNat (edgeHi (shRoots pk m σ))) 0 := by
+  show Prover.lowBytesWord (edgeHi (shRoots pk m σ)) = _
+  rw [lowBytesWord_eq, edgeHi, List.take_take, min_self]
+
+theorem length_edgeLo_roots : (edgeLo (shRoots pk m σ)).length = 8 := by
+  simp only [edgeLo, List.length_take, List.length_drop, List.length_append, List.length_replicate,
+    length_shRoots]
+  norm_num
+
+theorem length_edgeHi_roots : (edgeHi (shRoots pk m σ)).length = 6 := by
+  simp only [edgeHi, List.length_take, List.length_drop, List.length_append, List.length_replicate,
+    length_shRoots]
+  norm_num
+
 end Parts
 
 end
