@@ -500,14 +500,11 @@ unsafe fn inputs<'a>(
             }
             .to_string());
         }
-        if !children.is_aligned() {
-            return Err("children pointer must be aligned".to_owned());
-        }
-        // SAFETY: `child_count` is in `1..=MAX_CHILDREN`, `children` is non-null and aligned, and
-        // the C ABI requires `children` to point to `child_count` readable handle pointers.
-        std::slice::from_raw_parts(children, child_count)
-            .iter()
-            .map(|&child| handle(child, "aggregate").map(|child| &child.0))
+        // SAFETY: `children` is non-null, `i < child_count <= MAX_CHILDREN`, and the C ABI
+        // requires `children` to point to `child_count` readable handle pointers. Each is read
+        // unaligned, so `children` needs no alignment.
+        (0..child_count)
+            .map(|i| handle(children.add(i).read_unaligned(), "aggregate").map(|child| &child.0))
             .collect::<Result<Vec<_>, _>>()?
     };
     let xmss = records(
