@@ -6,9 +6,9 @@ public import SphincsAsm.Witness.Mem
 /-!
 # Non-vacuity witness for the AArch64 linked-ELF statement
 
-`lay` is the layout that `checkLinkedElfArm` finds in an AArch64 shared library that links the
-pinned assembly `rustc/asm/{signatures,wrapper}-aarch64.s` through `bindings/proved_sphincs`, as
-`liblean_pq_native.so` does, and `host` is the `Host` that `mkArmHost` builds from it, the host of
+`lay` is the layout that `checkLinkedElfArm` finds in an AArch64 build of `liblean_pq_native.so`
+(`cargo zigbuild --release -p lean-pq-native --target aarch64-unknown-linux-gnu`, which the strict
+checker accepts), and `host` is the `Host` that `mkArmHost` builds from it, the host of
 `LinkedElfVerifyConfined .all`.
 `hypotheses_hold_together` shows that on this one host the hypotheses of `VerifyCorrect`,
 `WrapperBoolCorrect` and `WrapperCheckedValidCorrect` (with their `Placed` hypotheses) all hold for
@@ -25,10 +25,10 @@ open SphincsAsm.Statement SphincsAsm.Statement.Arm SphincsAsm.Statement.BinaryAr
 /-- The specification with both wrappers. -/
 abbrev spec : ArmElfSpec := sphincsArmElfSpecFor .all
 
-/-- The layout that `checkLinkedElfArm spec` finds in an AArch64 library with the wrappers. -/
+/-- The layout that `checkLinkedElfArm spec` finds in an AArch64 `liblean_pq_native.so`. -/
 def lay : ArmElfLayout where
-  codeAddrs := [333164, 333012, 333088, 341956, 343104, 343464, 342868, 343868, 346512, 332840, 332868]
-  rodataAddrs := [29664, 29905]
+  codeAddrs := [1596484, 1596332, 1596408, 1605316, 1606464, 1606824, 1606228, 1607228, 1609872, 1596160, 1596188]
+  rodataAddrs := [437624, 437865]
 
 /-- The layout passes the structural checks of `verifyArmElf`. -/
 theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
@@ -36,11 +36,11 @@ theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
 /-- The host of `LinkedElfVerifyConfined .all` at `lay`. -/
 instance host : NativeRustcArm.Host := mkArmHost spec lay lay_structuralOk
 
-private theorem rcAddr : roundConstsAddr = (0x73e0 : BitVec 64) :=
+private theorem rcAddr : roundConstsAddr = (0x6ad78 : BitVec 64) :=
   (congrArg Int64.toBitVec ((ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).2 0 (by decide))).trans
     (by decide)
 
-private theorem frAddr : frameAddr = (0x74d1 : BitVec 64) :=
+private theorem frAddr : frameAddr = (0x6ae69 : BitVec 64) :=
   (congrArg Int64.toBitVec ((ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).2 1 (by decide))).trans
     (by decide)
 
@@ -55,8 +55,8 @@ private def sigV : Vector UInt8 sigSize := Vector.replicate sigSize 0
 /-- The entry memory: the wrapper stack (zero) below `sp`, the two tables at their addresses in
 `lay`, and zero inputs. -/
 private def d1 : DataMem := storeBytes {} (sp.toBitVec - BitVec.ofNat 64 wrapperStackSize) (List.replicate wrapperStackSize 0)
-private def d2 : DataMem := storeBytes d1 (0x73e0 : BitVec 64) roundConstsBytes
-private def d3 : DataMem := storeBytes d2 (0x74d1 : BitVec 64) frameBytes
+private def d2 : DataMem := storeBytes d1 (0x6ad78 : BitVec 64) roundConstsBytes
+private def d3 : DataMem := storeBytes d2 (0x6ae69 : BitVec 64) frameBytes
 private def d4 : DataMem := storeBytes d3 pk.toBitVec pkV.toList
 private def d5 : DataMem := storeBytes d4 msg.toBitVec msgV.toList
 private def dm : DataMem := storeBytes d5 sig.toBitVec sigV.toList
@@ -99,8 +99,8 @@ private theorem rcLen : roundConstsBytes.length = 192 := by decide +kernel
 
 private theorem bytes :
     HoldsAt dm (sp.toBitVec - BitVec.ofNat 64 wrapperStackSize) (List.replicate wrapperStackSize 0) ∧
-    HoldsAt dm (0x73e0 : BitVec 64) roundConstsBytes ∧
-    HoldsAt dm (0x74d1 : BitVec 64) frameBytes ∧
+    HoldsAt dm (0x6ad78 : BitVec 64) roundConstsBytes ∧
+    HoldsAt dm (0x6ae69 : BitVec 64) frameBytes ∧
     HoldsAt dm pk.toBitVec pkV.toList ∧ HoldsAt dm msg.toBitVec msgV.toList ∧
     HoldsAt dm sig.toBitVec sigV.toList := by
   have hrcLen := rcLen
@@ -113,8 +113,8 @@ private theorem bytes :
   have hpk : pk.toBitVec.toNat = 0x10000000 := rfl
   have hmsg : msg.toBitVec.toNat = 0x10001000 := rfl
   have hsig : sig.toBitVec.toNat = 0x10002000 := rfl
-  have a1 : (0x73e0 : BitVec 64).toNat = 0x73e0 := rfl
-  have a3 : (0x74d1 : BitVec 64).toNat = 0x74d1 := rfl
+  have a1 : (0x6ad78 : BitVec 64).toNat = 0x6ad78 := rfl
+  have a3 : (0x6ae69 : BitVec 64).toNat = 0x6ae69 := rfl
   -- Each fact: written by one store, kept by every later store to a disjoint range.
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · have b : HoldsAt d1 _ _ := holdsAt_storeBytes _ _ _ (by omega)
@@ -184,7 +184,7 @@ private theorem wbuf (s : MachineData) (hd : s.dmem = dm) (hr : s.regs.SP = sp) 
 private theorem frLen : frameBytes.length = 20 := by decide
 
 /-- **The hypotheses of the AArch64 theorems hold together on a host from a linked ELF.** On
-`host`, built by `mkArmHost` from the layout of a linked library, the nine core
+`host`, built by `mkArmHost` from the layout of a linked `liblean_pq_native.so`, the nine core
 functions and both wrappers are placed, and concrete entry states meet every hypothesis of
 `VerifyCorrect`, of `WrapperBoolCorrect` and of `WrapperCheckedValidCorrect` (the last on valid
 arguments). -/
@@ -237,12 +237,12 @@ theorem hypotheses_hold_together :
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
   have hsigL : sigV.toList.length = 6772 := by simp [sigV]
-  have hrcN : (0x73e0 : BitVec 64).toNat + roundConstsBytes.length ≤ 2 ^ 64 := by rw [rcLen]; decide
-  have hrcA : (0x73e0 : BitVec 64).toNat + roundConstsBytes.length ≤ 0x70000000 - 20288 ∨
-      0x70000000 ≤ (0x73e0 : BitVec 64).toNat := by rw [rcLen]; decide
-  have hfrN : (0x74d1 : BitVec 64).toNat + frameBytes.length ≤ 2 ^ 64 := by rw [frLen]; decide
-  have hfrA : (0x74d1 : BitVec 64).toNat + frameBytes.length ≤ 0x70000000 - 20288 ∨
-      0x70000000 ≤ (0x74d1 : BitVec 64).toNat := by rw [frLen]; decide
+  have hrcN : (0x6ad78 : BitVec 64).toNat + roundConstsBytes.length ≤ 2 ^ 64 := by rw [rcLen]; decide
+  have hrcA : (0x6ad78 : BitVec 64).toNat + roundConstsBytes.length ≤ 0x70000000 - 20288 ∨
+      0x70000000 ≤ (0x6ad78 : BitVec 64).toNat := by rw [rcLen]; decide
+  have hfrN : (0x6ae69 : BitVec 64).toNat + frameBytes.length ≤ 2 ^ 64 := by rw [frLen]; decide
+  have hfrA : (0x6ae69 : BitVec 64).toNat + frameBytes.length ≤ 0x70000000 - 20288 ∨
+      0x70000000 ≤ (0x6ae69 : BitVec 64).toNat := by rw [frLen]; decide
   have hretV : RetOutside sv verifyCodes := fun F hF =>
     retOutside sv rfl F (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hF))
   have hretB : RetOutside sb (Wrapper.Bool.code :: verifyCodes) := fun F hF =>
