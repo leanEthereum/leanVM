@@ -15,7 +15,7 @@ import LeanVM.Guest.Value.Bits
 
 A level of `n` queries keeps query `j`'s mark at `Q·g^(qMark + j)` and its row's fold at `Q·g^(qFold + j)`
 (`Guest/QueryRecord.lean`). No static signature says that `opening_queries` writes every query's fold: each of its
-paths writes its own query's, the one it marks with its own cell of the links (`B1/Opening/Marks.lean`). These sets are
+paths writes its own query's, the one it marks with its mark `oqMark` (`B1/Opening/Marks.lean`). These sets are
 what the semantic contracts of `opening_queries` and its loop state (`formal/notes/core-mode.md`, "Semantic
 contracts").
 

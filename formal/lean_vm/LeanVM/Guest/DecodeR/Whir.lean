@@ -13,7 +13,7 @@ opening's queries; `DecodeR.decoderBytes` writes the bytes) off its frame `fo`, 
 an argument (`Fast.vsPiOfA`, at the sites' cells): `verify_sub`'s words, the size and rate (their
 selectors' exponents), the stream (the cursor's length by `cursorLenR`), then each level's
 `level_queries` dispatch (`levelR`): its arguments and returns in `open_stacked`'s frame, its
-callee's words (the loop's counts, capped by the level's queries), the `opening_queries` call's
+callee's words, the loop's counts (`lqOdd`, `lqIters` of the level's queries), the `opening_queries` call's
 frame, its first path's function's and its loop's (`oqItersR`), as many paths as the level's
 queries, each path's record (`queryR`), its row (a level-0 row in the frame of its row's call,
 `l0RowR`, at the arm of its zero lanes; a deeper one in the loop's frame, `rowOfWords`), then one
@@ -197,7 +197,6 @@ structure CallOk (c : OsCall) : Prop where
   canonFn : canonIndex c.fn = c.fn
   canonLoop : canonIndex c.loop = c.loop
   base : c.base = (oqS c.sh).base
-  baseLe : c.base ≤ 1
   first : c.first = (oqRep c.sh).first
   canonFirst : canonIndex c.first = c.first
 
@@ -211,9 +210,9 @@ theorem callOk {c : OsCall} (hc : c ∈ osCallsTab.flatten) : CallOk c := by
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h3
   have h4 := List.all_eq_true.mp osCalls_first c hc
   have h5 := List.all_eq_true.mp osCalls_firstFn c hc
-  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h4
+  simp only [Bool.and_eq_true, beq_iff_eq] at h4
   exact ⟨ha, hr, hs, hf, hl, h3.1.1, h3.1.2, h3.2, canon_of_isFunctionIndex h2.1,
-    canon_of_isFunctionIndex h2.2.1, canon_of_isFunctionIndex h2.2.2, h4.1.1, h4.1.2, h4.2,
+    canon_of_isFunctionIndex h2.2.1, canon_of_isFunctionIndex h2.2.2, h4.1, h4.2,
     canon_of_isFunctionIndex h5⟩
 
 /-! ## A path -/

@@ -51,7 +51,7 @@ for _k, (_b, _f, _, _d) in fnrules.shapes('opening_queries').items():
     CONTRACTS[_k + '_loop0'] = _loop(_b, _f, _d)
 
 # The folds are its semantic contract's (`CoreMode/Fn/opening_queries/`): each path writes its query's, and the paths'
-# marks, each its own link cell, put every query among them, which no static signature says. So its heap signature
+# marks (`oqMark`), each a path's own, put every query among them, which no static signature says. So its heap signature
 # does not give its contract's fold run (`CFun.xpost`, `sem.py`).
 SEM_XPOST = {_k: [_FOLDS] for _k in fnrules.shapes('opening_queries')}
 

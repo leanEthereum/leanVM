@@ -160,14 +160,13 @@ theorem eqw_of_row {tab : E} {alphas : List E} (hn : 1 ≤ alphas.length)
 /-! ## The body -/
 
 /-- `level_queries`' values past the eq table, from `lqHead`: `odd_g`, `g^iters`, `g^(q - 1)`, the
-cap's leaves' and their flags' pointers, the eq table's last row, the next free value. -/
+cap's leaves' and their flags' pointers, the eq table's last row. -/
 abbrev lqOddG (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.1
 abbrev lqItersG (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.1
 abbrev lqLast (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.2.1
 abbrev lqCapL (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.2.2.1
 abbrev lqFlagsL (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.2.2.2.1
 abbrev lqEqw (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.2.2.2.2.1
-abbrev lqNext (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.2.2.2.2.2
 
 theorem eqLevel_flat (t k : ℕ) : (eqLevel t k).all Stmt.flat = true := by
   simp [eqLevel, Stmt.flat, List.all_flatten, List.all_map]

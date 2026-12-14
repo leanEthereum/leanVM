@@ -268,7 +268,7 @@ theorem oqIter0_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {sh : OqShape} (hs :
   rw [← e]
   exact hfold
 
-/-! ## A level-0 position -/
+/-! ## A level-0 query -/
 
 /-- **A level-0 query** (`base = 1`): a walk on the slot's record, marked `mark`, the row's call
 having left the fold in the record (`L0RowOk`, the record's fold `v`), is a path at

@@ -294,7 +294,7 @@ theorem find_opened_le (p : ℕ) (hp : p < 2 ^ 64) : ∀ ws : List Guest.B1.QW,
     bound_ops
     cases decide (w.1 = p) <;> (simp only []; link_norm; link_omega)
 
-/-- **The opened position equal to `p`**: a scan. -/
+/-- **The first path at `p`**: a scan. -/
 theorem osOpenedAt_le (ws : List Guest.B1.QW) (hws : ∀ w ∈ ws, w.1 < 2 ^ 64) {p : ℕ}
     (hp : p < 2 ^ 64) :
     Auto.LeanVM.Guest.B1.Whir.osOpenedAt.c0.price ws p ≤ ws.length * 300 + 1000 := by
@@ -302,7 +302,7 @@ theorem osOpenedAt_le (ws : List Guest.B1.QW) (hws : ∀ w ∈ ws, w.1 < 2 ^ 64)
   rw [Auto.LeanVM.Guest.B1.Whir.osOpenedAt.c0.price_eq]
   cases ws.find? (fun w ↦ decide (w.1 = p)) <;> (simp only []; link_norm; link_omega)
 
-/-- The opened position equal to `p`: among `ws`, or `p` with no row and no path. -/
+/-- The first path at `p`: among `ws`, or `p` with no row and no path. -/
 theorem osOpenedAt_spec {P : ℕ} (ws : List Guest.B1.QW)
     (hws : ∀ w ∈ ws, w.1 < 2 ^ 64 ∧ w.2.2.length ≤ P) {p : ℕ} (hp : p < 2 ^ 64) :
     (Guest.B1.Whir.osOpenedAt ws p).1 < 2 ^ 64 ∧ (Guest.B1.Whir.osOpenedAt ws p).2.2.length ≤ P := by

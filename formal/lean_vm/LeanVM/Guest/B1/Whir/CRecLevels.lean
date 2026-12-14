@@ -294,13 +294,6 @@ theorem stepsHints_range' (lanes : ℕ) (g : ℕ → ℕ × List (ℕ × Opening
     unfold stepsHints at ih ⊢
     rw [List.range'_succ, List.map_cons, List.map_cons, List.flatMap_cons, Hints.merkleHints, ih]
 
-theorem sameStreams_flatMap' {β : Type} {f g : β → List Pop} :
-    ∀ {l : List β}, (∀ x ∈ l, SameStreams (f x) (g x)) → SameStreams (l.flatMap f) (l.flatMap g)
-  | [], _ => SameStreams.refl _
-  | x :: l, h => by
-      rw [List.flatMap_cons, List.flatMap_cons]
-      exact (h x List.mem_cons_self).append (sameStreams_flatMap' fun y hy => h y (List.mem_cons_of_mem _ hy))
-
 /-- **Level `l`'s `level_queries` entries at the honest witness**: its cap and flags, then its
 paths' walks, their rows past the `lvZeros lanes l` leading zeros. -/
 noncomputable def lvPops (Ls : List LvAt) (μ r lanes l : ℕ) : List Pop :=

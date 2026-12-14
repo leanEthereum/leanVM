@@ -23,7 +23,7 @@ import Mathlib.Tactic.IntervalCases
 
 `oqMain0_sound` (deeper levels): on a memory image, under a call relation `C ≤ Rel` unfolding at
 `V`, a valuation holding the function's body gives `MeaningOpeningQueries` at
-`oqsOf … σ V`. The loop's bound `n_iters_g` is hinted: the loop ends (`loop_bound`), so it is
+`oqsOf … σ V`. The loop's bound `n_iters_g` is the caller's: the loop ends (`loop_bound`), so it is
 `g^N`, and its `N` iterations hold at their frames (`loopV_frames`), each a path at its index of
 `links` (`oqIter0_sound`), which `paths_assemble` chains from `links[0] = 0`.
 

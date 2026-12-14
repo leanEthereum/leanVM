@@ -88,8 +88,8 @@ def l5_parts(C, k):
 
 
 def count_parts(g, OPS):
-    """The heads of the modules of `main_loop4`'s callees' counts (`VsCountData`) and of its `da_verify`'s and
-    `claim_list_digest`'s (`MvCountData`), their frame weights, and the latter's report."""
+    """The heads of the modules of `main_loop5`'s callee's counts (`VsCountData`) and of `main_loop4`'s
+    `da_verify`'s and `claim_list_digest`'s (`MvCountData`), their frame weights, and the latter's report."""
     import fnrules, vscount
     C, L, lst = vscount.cnt(g, 'V'), vscount.L, vscount.lst
     vs = vscount.om_names('VsCountData')
@@ -196,7 +196,8 @@ def _deployed(W):
 
 
 def deployed_parts(W):
-    """`DeployedC`'s head and `main_loop4`'s parts, and `Deployed`: `deployedBudget`'s words and instructions."""
+    """`DeployedC`'s head, `main_loop4`'s and `main_loop5`'s parts, and `Deployed`: `deployedBudget`'s words and
+    instructions."""
     import fnrules
     g = W.g
     words, instrs = _deployed(W)
