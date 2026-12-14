@@ -212,9 +212,12 @@ fi
 
 # ------------------------------------------------------------------------------
 # 3. The proofs of `XmssAsm.Statement.{X64,Arm}.Theorems` must fail on a changed statement: the
-#    verdict swapped, the result in another register, a smaller stack. Each mutant is the statement
-#    modules and their witness module in one file, checked by Lean against the built proofs; the
-#    unchanged pair is the control.
+#    verdict swapped, the result in another register, a smaller stack, and a needed hypothesis
+#    replaced by `True` (an input buffer's `ReadOnlyBuf`, the round constants, `StackOk`; on
+#    x86-64 the GOT slots, one GOT label and the return address's bytes; on AArch64 the framed
+#    context). Each mutant is the statement modules and their witness module in one file, checked
+#    by Lean against the built proofs, all mutants of an architecture at once; the unchanged pair
+#    is the control.
 # ------------------------------------------------------------------------------
 
 # joined ARCH OUT [OLD NEW]: OUT is `XmssAsm/Statement/ARCH.lean`, `XmssAsm/Statement/BinaryARCH.lean`
@@ -249,20 +252,31 @@ open(out, "w", encoding="utf-8").write(
 PY
 }
 
-# expect_unproved ARCH LABEL OLD NEW: Lean rejects the witness of the statement with OLD replaced by NEW.
+# unproved ARCH LABEL OLD NEW: starts Lean on the witness of the statement with OLD replaced by NEW;
+# `expect_unproved` checks that it rejects each mutant started.
+labels=() pids=()
+unproved() {
+  local arch=$1 i=${#pids[@]}
+  joined "$arch" "$tmp/Mutant$arch$i.lean" "$3" "$4"
+  (cd "$pkg" && lake env lean "$tmp/Mutant$arch$i.lean") >"$tmp/lean$i.log" 2>&1 &
+  pids+=($!) labels+=("$arch:$2")
+}
 expect_unproved() {
-  local arch=$1 label=$2
-  joined "$arch" "$tmp/Mutant$arch.lean" "$3" "$4"
-  if (cd "$pkg" && lake env lean "$tmp/Mutant$arch.lean") >"$tmp/lean.log" 2>&1; then
-    echo "FAIL: XmssAsm/$arch.lean proves the statement with $label" >&2
-    exit 1
-  fi
-  if ! grep -q "error" "$tmp/lean.log"; then
-    echo "FAIL: Lean failed without an error on the $arch statement with $label:" >&2
-    cat "$tmp/lean.log" >&2
-    exit 1
-  fi
-  echo "PASS [reject] XmssAsm/$arch.lean: $label -> $(grep -m1 "error" "$tmp/lean.log" | cut -c1-120)"
+  local i arch label
+  for i in "${!pids[@]}"; do
+    arch=${labels[$i]%%:*} label=${labels[$i]#*:}
+    if wait "${pids[$i]}"; then
+      echo "FAIL: XmssAsm/$arch.lean proves the statement with $label" >&2
+      exit 1
+    fi
+    if ! grep -q "error" "$tmp/lean$i.log"; then
+      echo "FAIL: Lean failed without an error on the $arch statement with $label:" >&2
+      cat "$tmp/lean$i.log" >&2
+      exit 1
+    fi
+    echo "PASS [reject] XmssAsm/$arch.lean: $label -> $(grep -m1 "error" "$tmp/lean$i.log" | cut -c1-120)"
+  done
+  labels=() pids=()
 }
 
 if wants statement; then
@@ -276,17 +290,40 @@ if wants statement; then
       exit 1
     fi
     echo "PASS [accept] XmssAsm/$arch.lean: the unchanged statement"
-    expect_unproved $arch "the verdict swapped" "$verdict" '⟨sigBytes⟩ then 0 else 1)'
+    unproved $arch "the verdict swapped" "$verdict" '⟨sigBytes⟩ then 0 else 1)'
+    stack_ok='(_hStackOk : StackOk initState xmssStackSize)'
+    unproved $arch "no StackOk" "$stack_ok" '(_hStackOk : True)'
     case $arch in
       X64)
-        expect_unproved $arch "the result in rdx" 'reg finalState.data .rax =' 'reg finalState.data .rdx ='
-        expect_unproved $arch "a stack 8 bytes smaller" 'abbrev xmssStackSize : Nat := 5872' 'abbrev xmssStackSize : Nat := 5864'
+        span=$'\n      initState (xmssStackSize + retAddrSize))'
+        unproved $arch "the result in rdx" 'reg finalState.data .rax =' 'reg finalState.data .rdx ='
+        unproved $arch "a stack 8 bytes smaller" 'abbrev xmssStackSize : Nat := 5872' 'abbrev xmssStackSize : Nat := 5864'
+        unproved $arch "no ReadOnlyBuf for the key" \
+          "(_hPkBuf : ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList$span" '(_hPkBuf : True)'
+        unproved $arch "no round constants" \
+          "(_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes$span" '(_hRoundConsts : True)'
+        unproved $arch "no GOT slots" \
+          '(_hGotSlots : GotAt initState xmssStackSize [] ["memcpy", "memset"])' '(_hGotSlots : True)'
+        unproved $arch "no GOT slot for memset" \
+          'GotAt initState xmssStackSize [] ["memcpy", "memset"]' 'GotAt initState xmssStackSize [] ["memcpy"]'
+        unproved $arch "no return address bytes" \
+          '(_hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))' \
+          '(_hRetAddr : True)'
         ;;
       Arm)
-        expect_unproved $arch "the result in X1" 'finalState.data.regs.X0 =' 'finalState.data.regs.X1 ='
-        expect_unproved $arch "a stack 16 bytes smaller" 'abbrev xmssStackSize : Nat := 5776' 'abbrev xmssStackSize : Nat := 5760'
+        span=$'\n      initState xmssStackSize)'
+        unproved $arch "the result in X1" 'finalState.data.regs.X0 =' 'finalState.data.regs.X1 ='
+        unproved $arch "a stack 16 bytes smaller" 'abbrev xmssStackSize : Nat := 5776' 'abbrev xmssStackSize : Nat := 5760'
+        unproved $arch "no ReadOnlyBuf for the key" \
+          "(_hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList$span" '(_hPkBuf : True)'
+        unproved $arch "no round constants" \
+          "(_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes$span" '(_hRoundConsts : True)'
+        unproved $arch "no framed context" \
+          "(_hFramedContext : ReadOnlyBuf initState.dmem framedContextAddr framedContextBytes$span" \
+          '(_hFramedContext : True)'
         ;;
     esac
+    expect_unproved
   done
 fi
 
