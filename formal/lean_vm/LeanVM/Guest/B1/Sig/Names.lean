@@ -218,24 +218,42 @@ inductive LName where
 
 /-! ## Values -/
 
-/-- The value a slot's two cells hold: their first `18` bytes. -/
-def slotValue (a b : E) : List UInt8 := placedBytes 0 a b
+/-- The value a slot's two cells hold: their first `20` bytes. -/
+def slotValue (a b : E) : List UInt8 := placedBytes 0 [a, b]
 
-/-- The value at position `i` of a key's input past its `40`-byte prefix, in its grid `st`: grid
-cell `k` is input cell `k + 2`, so the value lies at byte `(8 + 2 i) mod 16` of the grid cells
-`(8 + 18 i) / 16` and the next. -/
+/-- The key's stream cell `GRID0 = 5`, the grid's first. -/
+def gridStart : ℕ := 5
+
+/-- The place of value `i` of a key's input past its `42`-byte prefix, byte `42 + 20 i`, in the
+cells of the grid, which starts at stream byte `16 * gridStart`: the cell it starts in, the even
+byte of that cell, and the placed write's `c`. -/
+def gridPlace (i : ℕ) : Fin 8 := ⟨(42 + 20 * i) % 16 / 2, by omega⟩
+
+/-- The value at position `i` of a key's input past its `42`-byte prefix, in its grid `st`: grid
+cell `k` is stream cell `k + 5`, so the value lies at byte `(42 + 20 i) mod 16` of the grid cells
+from `(42 + 20 i) / 16 - 5`, `placedCells` of them. -/
 def gridValue (st : ℕ → E) (i : ℕ) : List UInt8 :=
-  placedBytes ⟨(4 + i) % 8, Nat.mod_lt _ (by decide)⟩ (st ((8 + 18 * i) / 16)) (st ((8 + 18 * i) / 16 + 1))
+  placedBytes (gridPlace i)
+    ((List.range (placedCells (gridPlace i))).map fun k => st ((42 + 20 * i) / 16 - gridStart + k))
 
-/-- A placed value has `18` bytes. -/
-theorem length_placedBytes (c : Fin 8) (a b : E) : (placedBytes c a b).length = 18 := by
-  simp only [placedBytes, K.toBytes, List.length_take, List.length_drop, List.length_append,
-    LeanVM.Protocol.KeccakHash.wordBytes_length]
+/-- A placed value has `20` bytes. -/
+theorem length_placedBytes (c : Fin 8) (cs : List E) (h : placedCells c ≤ cs.length) :
+    (placedBytes c cs).length = 20 := by
+  have hc : 2 * c.val + 20 ≤ 16 * cs.length := by
+    have := c.isLt
+    simp only [placedCells, keccakValueBytes] at h
+    omega
+  simp only [placedBytes, List.length_take, List.length_drop, keccakValueBytes]
+  have : (cs.flatMap fun x => K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)).length = 16 * cs.length := by
+    simpa [LeanVM.Guest.Value.Keccak.cellsBytes, LeanVM.Guest.Value.Keccak.cellBytes] using
+      LeanVM.Guest.Value.Keccak.length_cellsBytes cs
   omega
 
-@[simp] theorem length_slotValue (a b : E) : (slotValue a b).length = 18 := length_placedBytes 0 a b
+@[simp] theorem length_slotValue (a b : E) : (slotValue a b).length = 20 :=
+  length_placedBytes 0 [a, b] (by simp [placedCells, keccakValueBytes])
 
-theorem length_gridValue (st : ℕ → E) (i : ℕ) : (gridValue st i).length = 18 := length_placedBytes _ _ _
+theorem length_gridValue (st : ℕ → E) (i : ℕ) : (gridValue st i).length = 20 :=
+  length_placedBytes _ _ (by simp)
 
 end
 end LeanVM.Guest.B1.Sig
