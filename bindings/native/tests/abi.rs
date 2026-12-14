@@ -415,6 +415,72 @@ fn native_abi_signs_at_the_last_leaf_index() {
     }
 }
 
+// The known answer's leaf index needs four bytes and has bit 31 set: it must survive the record.
+#[test]
+fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
+    const LEAF: u32 = 0xA5C3_7E19;
+    std::thread::Builder::new()
+        .name("native-abi-leaf-test".to_owned())
+        .stack_size(32 * 1024 * 1024)
+        .spawn(|| unsafe {
+            assert_eq!(lpq_setup(0), OK);
+            let message = [42u8; 40];
+            let mut key = ptr::null_mut();
+            assert_eq!(
+                lpq_xmss_secret_key_from_seed_pruned([7; 32].as_ptr(), 32, LEAF, LEAF, &mut key),
+                OK
+            );
+            let mut buffer = LpqBuffer::default();
+            assert_eq!(lpq_xmss_secret_key_public_key(key, &mut buffer), OK);
+            let public_key = take(buffer);
+            let mut buffer = LpqBuffer::default();
+            assert_eq!(
+                lpq_xmss_secret_key_sign(key, message.as_ptr(), message.len(), LEAF, &mut buffer),
+                OK
+            );
+            let signature = take(buffer);
+            lpq_xmss_secret_key_destroy(key);
+
+            let record =
+                |leaf: u32| [&public_key[..], &message, &leaf.to_le_bytes(), &signature].concat();
+            let mut aggregate = ptr::null_mut();
+            let accepted = record(LEAF);
+            assert_eq!(
+                lpq_aggregate_create(
+                    ptr::null(),
+                    0,
+                    accepted.as_ptr(),
+                    1,
+                    ptr::null(),
+                    0,
+                    &mut aggregate
+                ),
+                OK
+            );
+            lpq_aggregate_destroy(aggregate);
+
+            // One off, the signature does not verify and aggregation refuses it.
+            let mut refused = ptr::null_mut();
+            let off_by_one = record(LEAF + 1);
+            assert_eq!(
+                lpq_aggregate_create(
+                    ptr::null(),
+                    0,
+                    off_by_one.as_ptr(),
+                    1,
+                    ptr::null(),
+                    0,
+                    &mut refused
+                ),
+                ERROR
+            );
+            assert!(refused.is_null());
+        })
+        .expect("test thread starts")
+        .join()
+        .expect("test thread completes");
+}
+
 // Each call would hash the whole tree if it built the key before checking its arguments.
 #[test]
 fn native_abi_checks_a_whole_tree_key_before_building_it() {

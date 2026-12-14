@@ -332,6 +332,32 @@ func TestVrfKeyLoadsFromItsCache(t *testing.T) {
 	}
 }
 
+// The known answer's leaf index needs four bytes and has bit 31 set.
+func TestAggregateAFourByteLeafIndex(t *testing.T) {
+	const leaf uint32 = 0xA5C37E19
+	signed := bytes40(0x44)
+	key, err := XmssSecretKeyFromSeedPruned(bytes32(5), leaf, leaf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer key.Close()
+	publicKey := mustXmssPublicKey(t, key)
+	signature, err := key.Sign(signed, leaf)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	aggregate, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, leaf, signature}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	aggregate.Close()
+	if refused, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, leaf + 1, signature}}, nil); err == nil {
+		refused.Close()
+		t.Fatal("aggregation accepted a signature at the wrong leaf index")
+	}
+}
+
 func TestAggregateRecursively(t *testing.T) {
 	first := bytes40(0x11)
 	second := bytes40(0x22)
