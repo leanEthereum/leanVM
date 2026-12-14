@@ -59,8 +59,7 @@ variable {Seed PK SK Req Resp F : Type}
 /-- **A kept-key form of a scheme**: key generation derives `D` from the seed (`derive`, hash
 queries only) and continues (`rest`), but the secret key keeps `keep seed d` (leanXMSS's keeps
 the seed), from which the signer derives the rest again (`rederive`) and signs as `signWith` of the
-derived value. (`Common.StaticSwap` shows the two have the same success when `rederive` reruns
-queries of `derive`.) -/
+derived value. -/
 structure KeptKey (S : SchemeWithHash Seed PK SK Req Resp F) (D SK' : Type) where
   /-- What the signer needs, derived from the seed. -/
   derive : Seed → OracleComp SchemeHashSpec D

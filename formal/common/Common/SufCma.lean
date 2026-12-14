@@ -5,10 +5,9 @@ public import Common.RandomPermutation
 /-!
 # The SUF-CMA game in VCVio
 
-The SUF-CMA game of `Statement/SufCma.lean` in VCVio, over the oracles of
+The SUF-CMA game of a hash-based signature scheme in VCVio, over the oracles of
 `Common/RandomPermutation.lean`: a scheme over `π` (`Common.SufCma.Scheme`), the game with VCVio's
-logging oracle (`forgeryGame`) and bounds in `ℝ≥0∞` (`StronglyUnforgeable`). `Common.SufCmaRpm`
-proves the statement's game from this one.
+logging oracle (`forgeryGame`) and bounds in `ℝ≥0∞` (`StronglyUnforgeable`).
 -/
 
 @[expose] public section

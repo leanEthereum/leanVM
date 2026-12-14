@@ -10,7 +10,7 @@ Both functions absorb the same way and differ only in the padding's first byte (
 `absorbWith π first` absorbs with either; `rateBytes` reads a state's rate as a vector;
 `squeezeWith` and `shake256With` read SHAKE256's output block by block. The statement's
 functions (`LeanVM.Protocol.KeccakHash.absorbWith`, `HashSig.OverPermutation.shakeAbsorbWith`) are
-these (`keccakAbsorbWith_eq`, `shakeAbsorbWith_eq`); `Common.TwoHash.Lanes` relates the rest.
+these (`keccakAbsorbWith_eq`, `shakeAbsorbWith_eq`).
 Each commutes with a monad morphism (`shake256_natural`).
 -/
 
