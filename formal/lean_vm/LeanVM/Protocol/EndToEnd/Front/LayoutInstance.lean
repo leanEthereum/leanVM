@@ -130,16 +130,16 @@ theorem logHeights_tableRows (s : Sizes) :
 order. -/
 def refCol (c : Col) : ℕ := columns.idxOf c
 
-/-- The instance has `201` columns, as the verifier. -/
-theorem length_columns : columns.length = 201 := by decide +kernel
+/-- The instance has `210` columns, as the verifier. -/
+theorem length_columns : columns.length = 210 := by decide +kernel
 
 /-- Every column is in the global order. -/
 theorem mem_columns (c : Col) : c ∈ columns := by
   simp only [columns, List.mem_flatMap, List.mem_finRange, List.mem_map, true_and]
   exact ⟨c.1, c.2, rfl⟩
 
-/-- A global column number is below `201`. -/
-theorem refCol_lt (c : Col) : refCol c < 201 :=
+/-- A global column number is below `210`. -/
+theorem refCol_lt (c : Col) : refCol c < 210 :=
   length_columns ▸ List.idxOf_lt_length_of_mem (mem_columns c)
 
 /-- The column at a global number. -/
@@ -264,7 +264,7 @@ theorem buildLayout_eq (prog : LeanIsaProgram) (s : Sizes) :
 
 /-- The instance's widths, table by table. -/
 theorem width_vals : width 0 = 4 ∧ width 1 = 1 ∧ width 2 = 1 ∧ width 3 = 15 ∧ width 4 = 15 ∧
-    width 5 = 8 ∧ width 6 = 15 ∧ width 7 = 14 ∧ width 8 = 128 := by
+    width 5 = 8 ∧ width 6 = 15 ∧ width 7 = 14 ∧ width 8 = 137 := by
   decide +kernel
 
 /-- A function of the table, along the global order. -/
@@ -300,27 +300,27 @@ theorem getD_pyKappas (prog : LeanIsaProgram) (s : Sizes) (c : Col) :
     exact refCol_lt c
   rw [refKappas_eq, List.getD_eq_getElem _ _ h, List.getElem_map, getElem_columns_pyCol]
 
-/-- The verifier has `201` columns. -/
-theorem length_pyKappas (prog : LeanIsaProgram) (s : Sizes) : (refKappas prog s).length = 201 := by
+/-- The verifier has `210` columns. -/
+theorem length_pyKappas (prog : LeanIsaProgram) (s : Sizes) : (refKappas prog s).length = 210 := by
   rw [refKappas_eq, List.length_map, length_columns]
 
-/-- The `q_keccak` slot of a global column below `201`: lane `l`'s for input lane `l` (global
-columns `89 … 113`), `50 + k` for the `KECCAK` table's column `k < 14` (global `73 … 86`), none
+/-- The `q_keccak` slot of a global column below `210`: lane `l`'s for input lane `l` (global
+columns `91 … 115`), `50 + k` for the `KECCAK` table's column `k < 14` (global `73 … 86`), none
 otherwise. Checked in the kernel. -/
-theorem keccakSlot_lt : ∀ c : Fin 201,
-    keccakSlot c = if 89 ≤ c.val ∧ c.val < 114 then some (c.val - 89)
+theorem keccakSlot_lt : ∀ c : Fin 210,
+    keccakSlot c = if 91 ≤ c.val ∧ c.val < 116 then some (c.val - 91)
       else if 73 ≤ c.val ∧ c.val < 87 then some (c.val - 23) else none := by
   decide +kernel
 
-/-- The derived columns are global columns `114 … 169`. -/
+/-- The derived columns are global columns `116 … 178`. -/
 theorem keccakVirtualColumns_eq_global :
-    keccakVirtualColumns = (List.range 56).map (114 + ·) := by
+    keccakVirtualColumns = (List.range 63).map (116 + ·) := by
   decide +kernel
 
-/-- The instance's input lanes are global columns `89 … 113`, its derived columns `114 … 169`,
+/-- The instance's input lanes are global columns `91 … 115`, its derived columns `116 … 178`,
 its spare columns `73 … 86`. -/
-theorem refCol_lanes : ∀ c : Col, (IsLane c ↔ 89 ≤ refCol c ∧ refCol c < 114) ∧
-    (IsDerived c ↔ 114 ≤ refCol c ∧ refCol c < 170) ∧
+theorem refCol_lanes : ∀ c : Col, (IsLane c ↔ 91 ≤ refCol c ∧ refCol c < 116) ∧
+    (IsDerived c ↔ 116 ≤ refCol c ∧ refCol c < 179) ∧
     (IsSpare c ↔ 73 ≤ refCol c ∧ refCol c < 87) ∧
     (IsVirtual c → refCol c = 73 + c.2.val) := by
   rintro ⟨j, i⟩
@@ -364,12 +364,12 @@ theorem mem_keccakVirtualColumns_pyCol (c : Col) :
   simp only [List.mem_map, List.mem_range]
   constructor
   · rintro ⟨l, hl, he⟩; omega
-  · intro h; exact ⟨refCol c - 114, by omega, by omega⟩
+  · intro h; exact ⟨refCol c - 116, by omega, by omega⟩
 
 /-- The verifier's committed columns (`blocks` in `build_layout`) are the instance's, in global
 order. -/
 theorem blockCols_eq :
-    (List.range 201).filter (fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns) =
+    (List.range 210).filter (fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns) =
       committedColumns.map refCol := by
   decide +kernel
 

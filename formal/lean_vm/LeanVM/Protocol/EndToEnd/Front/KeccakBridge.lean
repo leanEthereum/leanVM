@@ -25,7 +25,7 @@ import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 /-!
 # The Keccak phase on doom
 
-Step 6 of `verify_execution` (`keccakPhaseClaims`): the table's `56` claims on the `KECCAK`
+Step 6 of `verify_execution` (`keccakPhaseClaims`): the table's `63` claims on the `KECCAK`
 virtual columns (the output words, the input words), all at one point, leave the batch; seven
 challenges batch them into a claim on the output and one on the input words at that point
 (`keccakClaims`), and the Keccak reduction leaves a point and `64` bit-slice claims of `q_keccak`
@@ -39,7 +39,7 @@ sumcheck's point `pt` (`M3Instance.auxAt`) is the phase's `midAgree` at `pt`'s l
 coordinates (`auxAt_iff_midAgree`).
 
 **The doom carried in.** After the table sumcheck and the public input, no candidate satisfies the
-program's claims read on it and the Keccak predicate at the table sumcheck's point, the `56`
+program's claims read on it and the Keccak predicate at the table sumcheck's point, the `63`
 virtual claims being at that point's low `τ_KECCAK` coordinates (`VirtAt`). `tablePost_pubPre`
 reads the table seam so, and the phase's precondition `PhasePre` is that doom (`keccakPre_of`).
 -/
@@ -66,7 +66,7 @@ theorem virtualReading :
     KeccakGkr.VirtualReading (s.τ 5) (fun q c ↦ WireHolds prog s c q)
       (qkOf (verifierLayout prog s)) where
   out q pt v j hl hj hv := by
-    have hj' : j < 35 := hj
+    have hj' : j < 36 := hj
     rw [KeccakGkr.vcol_lt]
     refine (virtHolds_iff prog s q ⟨j, by omega⟩ pt hl v).mpr ?_
     rw [← hv]
@@ -74,12 +74,12 @@ theorem virtualReading :
     simp only [hj', ↓reduceIte]
     rfl
   inw q pt v' v hl hv hv' := by
-    have hv21 : v < 21 := by simpa [keccakInputWords, keccakFlagCount] using hv
+    have hv21 : v < 27 := by simpa [keccakInputWords, keccakFlagCount] using hv
     rw [KeccakGkr.vcol_lt]
-    refine (virtHolds_iff prog s q ⟨35 + v, by omega⟩ pt hl v').mpr ?_
+    refine (virtHolds_iff prog s q ⟨36 + v, by omega⟩ pt hl v').mpr ?_
     rw [← hv']
     unfold virtCell
-    simp only [show ¬ 35 + v < 35 by omega, ↓reduceIte, Nat.add_sub_cancel_left]
+    simp only [show ¬ 36 + v < 36 by omega, ↓reduceIte, Nat.add_sub_cancel_left]
 
 end Reading
 
@@ -89,10 +89,10 @@ section TablePub
 
 variable (prog : LeanIsaProgram) (s : Sizes)
 
-/-- The program's claims hold claims on all `56` virtual columns at the low `τ_KECCAK`
+/-- The program's claims hold claims on all `63` virtual columns at the low `τ_KECCAK`
 coordinates of the point `pt`. -/
 def VirtAt (claims : List Verifier.ColumnClaim) (pt : List E) : Prop :=
-  ∀ j < 56, ∃ v, (⟨KeccakGkr.vcol j, pt.take (s.τ 5), v⟩ : Verifier.ColumnClaim) ∈ claims
+  ∀ j < 63, ∃ v, (⟨KeccakGkr.vcol j, pt.take (s.τ 5), v⟩ : Verifier.ColumnClaim) ∈ claims
 
 /-- The `KECCAK` table is a sumcheck table. -/
 theorem keccak_sumcheckTable : (leanIsaInstance prog s).SumcheckTable (opIdx 5) :=
@@ -102,9 +102,9 @@ theorem keccak_sumcheckTable : (leanIsaInstance prog s).SumcheckTable (opIdx 5) 
 `τ_KECCAK` coordinates. -/
 theorem derived_mem_tableOut (st : SumcheckRound.Stmt (Data (leanIsaInstance prog s)) E
       (leanIsaInstance prog s).τmax)
-    (v : Vector E (leanIsaInstance prog s).tableColumns) (k : Fin 56) :
+    (v : Vector E (leanIsaInstance prog s).tableColumns) (k : Fin 63) :
     ∃ c ∈ (tableOut (leanIsaInstance prog s) st v).2.columns.toList,
-      refCol c.col = 114 + k.val ∧ c.point.toList = st.2.1.reverse.toList.take (s.τ 5) := by
+      refCol c.col = 116 + k.val ∧ c.point.toList = st.2.1.reverse.toList.take (s.τ 5) := by
   let j : (leanIsaInstance prog s).SumcheckTables := ⟨opIdx 5, keccak_sumcheckTable prog s⟩
   let i : Fin ((leanIsaInstance prog s).width j.1) := (derivedCol k).2
   let m := TableSumcheck.columnPos (leanIsaInstance prog s) ⟨j, i⟩

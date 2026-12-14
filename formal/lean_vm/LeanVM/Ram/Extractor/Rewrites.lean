@@ -58,15 +58,15 @@ theorem decideIsInK (x : E) {inst : Decidable (IsInK x)} :
 
 /-- The number of a `KECCAK` flag word (`keccakFlagWord`), one term per flag. -/
 def flagBitsNat (f : LeanVM.Semantics.KeccakFlagBits) : ℕ :=
-  (if f.odd then 1 else 0) + (if f.outOdd then 2 else 0) + (if f.outTwo then 4 else 0) +
-    (if f.outAll then 8 else 0) + (if f.val then 16 else 0) +
+  (if f.odd then 1 else 0) + (if f.outOdd then 2 else 0) + (if f.val then 4 else 0) +
+    (if f.state then 8 else 0) + (if f.two then 16 else 0) +
     (match f.place with | some c => 32 <<< c.val | none => 0)
 
 open LeanVM.Semantics in
 /-- `KECCAK`'s flag word, its terms as literals. -/
 theorem keccakFlagWordBits (flags : KeccakFlags) :
     LeanVM.Arithmetization.keccakFlagWord flags = K.ofBits (flagBitsNat flags.toKeccakFlagBits) := by
-  obtain ⟨⟨odd, outOdd, outTwo, outAll, val, place⟩, -⟩ := flags
+  obtain ⟨⟨odd, outOdd, val, state, two, place⟩, -⟩ := flags
   have ho : ∀ b : Bool, b.toNat = if b then 1 else 0 := fun b ↦ by cases b <;> rfl
   simp only [LeanVM.Arithmetization.keccakFlagWord, flagBitsNat, ho, mul_ite, mul_one, mul_zero]
   congr 1
@@ -128,8 +128,8 @@ theorem flagBitsNat_lt (f : LeanVM.Semantics.KeccakFlagBits) : flagBitsNat f < 2
             Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by norm_num) (by omega))
         _ = 2 ^ 12 := by norm_num
   have hb : ∀ (b : Bool) (c : ℕ), (if b then c else 0) ≤ c := fun b c ↦ by cases b <;> simp
-  have := hb f.odd 1; have := hb f.outOdd 2; have := hb f.outTwo 4; have := hb f.outAll 8
-  have := hb f.val 16
+  have := hb f.odd 1; have := hb f.outOdd 2; have := hb f.val 4; have := hb f.state 8
+  have := hb f.two 16
   unfold flagBitsNat
   omega
 
