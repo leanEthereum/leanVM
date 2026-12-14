@@ -257,11 +257,11 @@ theorem jumpRow_toArray {F : Type} (r : JumpRow F) : (toElements r).toArray =
   simp
 
 theorem keccakRow_toArray {F : Type} (r : KeccakRow F) : (toElements r).toArray =
-    #[r.pc, r.fp, r.fword, r.fill1] ++ r.om.toArray ++ #[r.otail, r.ob8, r.ocap, r.oout] ++
-      r.ox.toArray ++ #[r.fill, r.fill0] ++ r.lin.toArray ++ r.out.toArray ++ r.inw.toArray ++
-        r.cnt.toArray ++ #[r.rbc] := by
-  obtain ⟨pc, fp, fword, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, lin, out, inw, cnt,
-    rbc⟩ := r
+    #[r.pc, r.fp, r.fword, r.partB, r.partA] ++ r.om.toArray ++
+      #[r.otail, r.ob8, r.ocap, r.oout] ++ r.ox.toArray ++ #[r.fill, r.fillB, r.fillA] ++
+        r.lin.toArray ++ r.out.toArray ++ r.inw.toArray ++ r.cnt.toArray ++ #[r.rbc] := by
+  obtain ⟨pc, fp, fword, partB, partA, om, otail, ob8, ocap, oout, ox, fill, fillB, fillA, lin,
+    out, inw, cnt, rbc⟩ := r
   simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
   apply Array.toList_inj.mp
   rw [Vector.toList_toArray]
@@ -306,6 +306,28 @@ theorem limbsIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) :
   rw [readIn_powIndex hκ]
   cases img.read a <;> rfl
 
+/-- A step writes at most the thirteen cells of the state. -/
+theorem written_le (f : KeccakFlags) : f.written ≤ 13 := by
+  unfold KeccakFlagBits.written
+  split
+  · rename_i c _
+    fin_cases c <;> simp [placedCells, keccakValueBytes]
+  · split_ifs <;> omega
+
+/-- A `KECCAK`'s gates: its reads made, then its writes left off. -/
+theorem keccakGates_eq (f : KeccakFlags) :
+    keccakGates f =
+      List.replicate (17 + f.written) true ++ List.replicate (13 - f.written) false := by
+  obtain ⟨⟨odd, outOdd, val, state, two, place⟩, hv⟩ := f
+  cases place with
+  | none =>
+    cases state <;> cases two <;>
+      simp_all [keccakGates, KeccakFlagBits.writes, KeccakFlagBits.written]
+  | some p =>
+    cases state <;> cases two
+    · fin_cases p <;> rfl
+    all_goals simp [KeccakFlagBits.valid] at hv
+
 /-- The cells a `KECCAK` reads, in the circuit's order: its seventeen cells, then the first
 `written` cells from `[o_out]`, those it writes. -/
 theorem readAddrs_keccak (img : MemoryImage κ) (fp : K) (om : Fin 4 → K)
@@ -313,11 +335,32 @@ theorem readAddrs_keccak (img : MemoryImage κ) (fp : K) (om : Fin 4 → K)
     readAddrs img fp (.keccak om otail ob8 ocap oout ox f) =
       (List.finRange 17).map (fun c ↦ fp * keccakInputCellOffset om otail ob8 ocap ox c) ++
         (List.range f.written).map fun k ↦ fp * (g ^ k * oout) := by
-  obtain ⟨⟨odd, outOdd, outTwo, outAll, val, place⟩, hv⟩ := f
-  simp only [readAddrs, keccakGates, keccakAddrs]
-  cases outTwo <;> cases outAll <;>
-    simp [KeccakFlagBits.writes, KeccakFlagBits.written, List.finRange, List.ofFn_succ,
-      keccakInputCellOffset, List.range_succ]
+  have hw := written_le f
+  have hl : (keccakAddrs fp om otail ob8 ocap oout ox).length = 17 + 13 := rfl
+  have hA : keccakAddrs fp om otail ob8 ocap oout ox =
+      (List.finRange 17).map (fun c ↦ fp * keccakInputCellOffset om otail ob8 ocap ox c) ++
+        (List.range 13).map fun k ↦ fp * (g ^ k * oout) := by
+    simp [keccakAddrs, keccakInputCellOffset, List.finRange, List.range_succ]
+  have key : ∀ (n m : ℕ) (l : List K), l.length = n + m →
+      (((List.replicate n true ++ List.replicate m false).zip l).filter (·.1)).map (·.2) =
+        l.take n := by
+    intro n m
+    induction n generalizing m with
+    | zero =>
+      intro l hl
+      induction m generalizing l with
+      | zero => cases l <;> simp_all
+      | succ m ih => cases l <;> simp_all [List.replicate_succ]
+    | succ n ih =>
+      intro l hl
+      cases l with
+      | nil => exfalso; simp only [List.length_nil] at hl; omega
+      | cons a l => simp [List.replicate_succ, ih m l (by simp at hl; omega)]
+  show (((keccakGates f).zip _).filter (·.1)).map (·.2) = _
+  rw [keccakGates_eq, key _ _ _ (by rw [hl]; omega), hA, List.take_append]
+  simp only [List.length_map, List.length_finRange]
+  rw [List.take_of_length_le (by simp), show 17 + f.written - 17 = f.written by omega]
+  simp [← List.map_take, List.take_range, Nat.min_eq_left hw]
 
 /-- The cells an instruction reads, through the index, are `readAddrs`. -/
 theorem addrsIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (fp : K) (ins : LeanIsaInstruction) :
@@ -336,22 +379,22 @@ theorem cellAt_eq_getD (img : MemoryImage κ) (a : K) :
 
 /-- A state's output words, as `keccakRowOf` lists them, are `outputWordsK`. -/
 theorem ofFn_outputWordK (S : KeccakState) :
-    (Vector.ofFn fun w : Fin 35 ↦ outputWordK S w).toArray = outputWordsK S := by
-  have h35 : keccakOutputWords = 35 := by decide
-  apply Array.ext (by simp [outputWordsK, outputWords, h35])
+    (Vector.ofFn fun w : Fin 36 ↦ outputWordK S w).toArray = outputWordsK S := by
+  have h36 : keccakOutputWords = 36 := by decide
+  apply Array.ext (by simp [outputWordsK, outputWords, h36])
   intro i h1 h2
-  have hi : i < 35 := by simpa using h1
-  simp [outputWordK, outputWordsK, List.getD_eq_getElem?_getD, outputWords, h35]
+  have hi : i < 36 := by simpa using h1
+  simp [outputWordK, outputWordsK, List.getD_eq_getElem?_getD, outputWords, h36]
 
 /-- The input words, as `keccakRowOf` lists them, are the pass's. -/
-theorem ofFn_inputWordK (L : KeccakState) (F fill1 : K) :
-    (Vector.ofFn fun i : Fin 21 ↦ inputWordK L F fill1 i).toArray =
-      ((inputWords L F.lane fill1.lane).map K.ofLane).toArray := by
-  have h21 : keccakInputWords = 21 := by decide
-  apply Array.ext (by simp [inputWords, h21])
+theorem ofFn_inputWordK (L : KeccakState) (F partB partA : K) :
+    (Vector.ofFn fun i : Fin 27 ↦ inputWordK L F partB partA i).toArray =
+      ((inputWords L F.lane partB.lane partA.lane).map K.ofLane).toArray := by
+  have h27 : keccakInputWords = 27 := by decide
+  apply Array.ext (by simp [inputWords, h27])
   intro i h1 h2
-  have hi : i < 21 := by simpa using h1
-  simp [inputWordK, List.getD_eq_getElem?_getD, inputWords, h21]
+  have hi : i < 27 := by simpa using h1
+  simp [inputWordK, List.getD_eq_getElem?_getD, inputWords, h27]
 
 /-- **A `KECCAK`'s row through the index** is `keccakRowOf`'s, its counts `c 0, …, c 29`. -/
 theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ → K) (rbc : K)
@@ -367,16 +410,17 @@ theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ
     fun a ↦ by rw [readIn_powIndex hκ, cellAt_eq_getD]
   generalize hF : keccakFillsAt img fp om otail ob8 ocap oout ox f = F
   have hF' : keccakFills f (keccakCellsAt img fp om otail ob8 ocap ox)
-      (LeanVM.Arithmetization.cellAt img (fp * oout))
-      (LeanVM.Arithmetization.cellAt img (fp * (g * oout))) = F := hF
+      (keccakOutsAt img fp oout f) = F := hF
   generalize hI : keccakInputAt img fp om otail ob8 ocap ox f = I
   have hI' : (keccakInput f (keccakCellsAt img fp om otail ob8 ocap ox)).getD
       (Vector.replicate 25 0) = I := hI
-  obtain ⟨fill, fill0, fill1⟩ := F
+  obtain ⟨fill, fillB, partB, partA, fillA⟩ := F
   rw [rawRow, keccakRow_toArray, keccakRowOf]
   simp only [hI, hF]
   rw [ofFn_outputWordK, ofFn_inputWordK, Vector.toArray_ofFn]
-  simp only [rowIn, hcells, hcell, hI', hF']
+  have hout : ((List.range f.written).map fun k ↦
+      LeanVM.Arithmetization.cellAt img (fp * (g ^ k * oout))) = keccakOutsAt img fp oout f := rfl
+  simp only [rowIn, hcells, hcell, hI', hout, hF', Vector.toArray_ofFn]
   apply Array.toList_inj.mp
   simp only [Array.toList_append, List.append_assoc]
   rfl
@@ -401,17 +445,10 @@ theorem gatedCnts_prefix (c : ℕ → K) (b : ℕ) : ∀ (a n : ℕ),
     congr 2
     exact List.map_congr_left fun i _ ↦ congrArg c (by omega)
 
-/-- A `KECCAK`'s gates: its reads made, then its writes left off. -/
-theorem keccakGates_eq (f : KeccakFlags) :
-    keccakGates f =
-      List.replicate (17 + f.written) true ++ List.replicate (13 - f.written) false := by
-  obtain ⟨⟨odd, outOdd, outTwo, outAll, val, place⟩, hv⟩ := f
-  cases outTwo <;> cases outAll <;> rfl
-
 /-- **A `KECCAK`'s counts in the circuit's order** are its counts, given `1` past its reads. -/
 theorem keccakCnt_eq (f : KeccakFlags) (c : ℕ → K) (hc : ∀ j, 17 + f.written ≤ j → c j = 1) :
     LeanVM.Arithmetization.keccakCnt f c = Vector.ofFn fun j ↦ c j := by
-  have hw : f.written ≤ 13 := by unfold KeccakFlagBits.written; split_ifs <;> omega
+  have hw := written_le f
   unfold LeanVM.Arithmetization.keccakCnt
   rw [keccakGates_eq, gatedCnts_prefix]
   refine Vector.ext fun j hj ↦ ?_
@@ -678,9 +715,9 @@ theorem opIdx_inj {j j' : Fin 6} (h : opIdx j = opIdx j') : j = j' := by
   simp only [opIdx] at this
   exact Fin.ext (by omega)
 
-/-- A column of the `KECCAK` table in `16 … 40` is an input lane. -/
-theorem eq_inCol {i : Fin (width (opIdx 5))} (h : 16 ≤ i.val) (h' : i.val < 41) :
-    (⟨opIdx 5, i⟩ : Col) = inCol ⟨i.val - 16, by omega⟩ := by
+/-- A column of the `KECCAK` table in `18 … 42` is an input lane. -/
+theorem eq_inCol {i : Fin (width (opIdx 5))} (h : 18 ≤ i.val) (h' : i.val < 43) :
+    (⟨opIdx 5, i⟩ : Col) = inCol ⟨i.val - 18, by omega⟩ := by
   unfold inCol
   congr 1
   exact Fin.ext (by simp; omega)
@@ -690,7 +727,7 @@ variable {prog : LeanIsaProgram} {κ : ℕ} (w : EnsembleWitness (leanIsaEnsembl
 
 /-- An input lane of a witness, at the sizes it carries, is its cell, a padding row's zero. -/
 theorem inLaneOf_eq (x : ℕ) (l : Fin 25) :
-    inLaneOf prog (witnessSizes w hp) w x l = cellOf (tableAt w 5) x (16 + l) := by
+    inLaneOf prog (witnessSizes w hp) w x l = cellOf (tableAt w 5) x (18 + l) := by
   unfold inLaneOf
   split_ifs with hx
   · rfl
@@ -706,7 +743,7 @@ theorem column_toArray_committed (c : Col) (h : ¬ IsVirtual c) :
 /-- Cell `x` of input lane `l` of the stack is the row's cell. -/
 theorem column_getElem_in (l : Fin 25) (x : ℕ) (hx : x < 2 ^ (witnessSizes w hp).τ 5) :
     ((leanIsaInstance prog (witnessSizes w hp)).column (stackOf prog (witnessSizes w hp) w)
-        (inCol l)).values[x]'hx = cellOf (tableAt w 5) x (16 + l) := by
+        (inCol l)).values[x]'hx = cellOf (tableAt w 5) x (18 + l) := by
   have h1 := column_inCol prog (witnessSizes w hp) (stackOf prog (witnessSizes w hp) w) l ⟨x, hx⟩
   rw [word_stackOf prog (witnessSizes w hp) w l (by omega) ⟨x, hx⟩,
     keccakWitness_getElem prog (witnessSizes w hp) w l (by omega) x hx, dite_eq_left l.isLt,
@@ -740,15 +777,15 @@ theorem column_toArray_table (j : Fin 6) (i : Fin (width (opIdx j)))
   by_cases hv : IsVirtual ⟨opIdx j, i⟩
   · obtain rfl : j = 5 := opIdx_inj hv.1
     rcases hv.cases with hl | hs | hd'
-    · have h13 : 16 ≤ i.val := hl.2.1
-      have h38 : i.val < 41 := hl.2.2
+    · have h13 : 18 ≤ i.val := hl.2.1
+      have h38 : i.val < 43 := hl.2.2
       refine (congrArg (fun c : Col ↦ ((leanIsaInstance prog (witnessSizes w hp)).column
         (stackOf prog (witnessSizes w hp) w) c).values.toArray) (eq_inCol h13 h38)).trans ?_
       refine Array.ext (by simp only [Vector.size_toArray, Array.size_ofFn]; rfl)
         fun x h1 h2 ↦ ?_
       have hx : x < 2 ^ (witnessSizes w hp).τ 5 := by simpa using h2
       rw [Array.getElem_ofFn, Vector.getElem_toArray]
-      exact (column_getElem_in w hp ⟨i.val - 16, by omega⟩ x hx).trans
+      exact (column_getElem_in w hp ⟨i.val - 18, by omega⟩ x hx).trans
         (congrArg (cellOf (tableAt w 5) x) (by simp; omega))
     · refine Array.ext (by simp only [Vector.size_toArray, Array.size_ofFn]; rfl)
         fun x h1 h2 ↦ ?_
@@ -936,13 +973,13 @@ theorem laneState_zero : laneState (fun _ ↦ 0) = zeroState := by
 /-- The twelve-round states of the pass. -/
 theorem midStates_getD (R : Array (Array K)) (h x : ℕ) (hx : x < 2 ^ h) :
     (midStates R h).getD x zeroState =
-      keccakSegment 0 (laneState fun l : Fin 25 ↦ cellAt R x (16 + l.val)) := by
-  have hin : Protocol.Verifier.keccakIn = 16 := by decide +kernel
+      keccakSegment 0 (laneState fun l : Fin 25 ↦ cellAt R x (18 + l.val)) := by
+  have hin : Protocol.Verifier.keccakIn = 18 := by decide +kernel
   simp only [midStates, inState, hin, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hx,
     dite_true, Option.getD_some]
   split_ifs with hr
   · rfl
-  · have hz : (fun l : Fin 25 ↦ cellAt R x (16 + l.val)) = fun _ ↦ 0 := funext fun l ↦ by
+  · have hz : (fun l : Fin 25 ↦ cellAt R x (18 + l.val)) = fun _ ↦ 0 := funext fun l ↦ by
       simp [cellAt, Array.getElem?_eq_none (Nat.not_lt.mp hr)]
     rw [hz, laneState_zero]
     rfl
@@ -1000,12 +1037,12 @@ theorem tableIndexOf_base : ∀ j : Fin 6, ∀ i : Fin (width (opIdx j)),
     tableIndexOf (globalColumnBases.getD j 0 + i) = j := by decide +kernel
 
 /-- The `KECCAK` table's derived columns, by number. -/
-theorem keccak_numbers : keccakOut = 41 ∧ keccakInw = 76 ∧ Verifier.keccakCnt = 97 := by
+theorem keccak_numbers : keccakOut = 43 ∧ keccakInw = 79 ∧ Verifier.keccakCnt = 106 := by
   decide +kernel
 
 /-- The columns, by number. -/
 theorem colsOf_getD {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ) (n : ℕ)
-    (hn : n < 201) :
+    (hn : n < 210) :
     (colsOf img acc logs).getD n #[] =
       columnAt img acc logs (midStates (acc.tabs.getD 5 #[]) (logs.getD 5 0)) n := by
   simp only [colsOf, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hn, dite_true,
@@ -1016,16 +1053,16 @@ and the padding row, the table's column otherwise. -/
 theorem columnAt_base {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
     (mids : Array KeccakState) (j : Fin 6) (i : Fin (width (opIdx j))) :
     columnAt img acc logs mids (globalColumnBases.getD j 0 + i) =
-      if j.val = 5 ∧ 41 ≤ i.val ∧ i.val < 76 then
+      if j.val = 5 ∧ 43 ≤ i.val ∧ i.val < 79 then
         keccakOutColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) i
       else tableColumn (acc.tabs.getD j #[]) (logs.getD j 0) i := by
   have hb := globalColumnBases_ge j
   have hidx := tableIndexOf_base j i
-  obtain ⟨h41, h76, -⟩ := keccak_numbers
+  obtain ⟨h43, h79, -⟩ := keccak_numbers
   unfold columnAt
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
     ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
-  simp only [hidx, Nat.add_sub_cancel_left, h41, h76]
+  simp only [hidx, Nat.add_sub_cancel_left, h43, h79]
 
 /-- The memory's limb columns, by number. -/
 theorem columnAt_limb {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
@@ -1045,14 +1082,14 @@ theorem columnAt_qkeccak {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : 
   rfl
 
 /-- An output word of `outWordsOf`, as the pass lists it. -/
-theorem outWordsOf_getElem_K (S : KeccakState) (o : Fin 35) :
+theorem outWordsOf_getElem_K (S : KeccakState) (o : Fin 36) :
     (outWordsOf S)[o] = (outputWordsK S).getD o 0 := by
-  have h35 : keccakOutputWords = 35 := by decide
+  have h36 : keccakOutputWords = 36 := by decide
   rw [outWordsOf, Fin.getElem_fin, Vector.getElem_ofFn, K.ofBits, UInt64.ofNat_toNat]
-  simp [outputWordsK, outputWords, h35, List.getD_eq_getElem?_getD]
+  simp [outputWordsK, outputWords, h36, List.getD_eq_getElem?_getD]
 
 /-- The input words of the zero row are zero. -/
-theorem inWordsOf_zero : ∀ v : Fin 21, (inWordsOf zeroState 0 0)[v] = 0 := by
+theorem inWordsOf_zero : ∀ v : Fin 27, (inWordsOf zeroState 0 0 0)[v] = 0 := by
   decide +kernel
 
 /-! ### Every column of an execution -/
@@ -1134,7 +1171,7 @@ theorem qkeccak_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) {l
         (traceWitness prog input t)).toArray := by
   have hR : ((traceRows t).tabs.getD 5 #[]).toList =
       (tableAt (traceWitness prog input t) 5).table := tabs_trace' hv hb 5 (by omega)
-  have hin : keccakIn = 16 := by decide +kernel
+  have hin : keccakIn = 18 := by decide +kernel
   rw [hl]
   unfold qkeccakColumn keccakWitness
   rw [Vector.toArray_ofFn]
@@ -1149,7 +1186,7 @@ theorem qkeccak_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) {l
   · rw [midStates_getD _ _ _ hx]
     have hin' : (fun l : Fin 25 ↦ cellAt ((traceRows t).tabs.getD 5 #[])
         (i.val % 2 ^ (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb)).τ 5)
-        (16 + l.val)) =
+        (18 + l.val)) =
           inLaneOf prog (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb))
           (traceWitness prog input t)
           (i.val % 2 ^ (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb)).τ 5) :=
@@ -1194,13 +1231,13 @@ theorem keccakOutColumn_trace (hv : ValidExecution prog input t) (hb : TraceBoun
     {logs : List ℕ}
     (hl : logs.getD 5 0 =
       (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb)).τ 5)
-    (i : Fin (width (opIdx 5))) (h41 : 41 ≤ i.val) (h76 : i.val < 76) :
+    (i : Fin (width (opIdx 5))) (h43 : 43 ≤ i.val) (h79 : i.val < 79) :
     keccakOutColumn ((traceRows t).tabs.getD 5 #[]) (logs.getD 5 0) i =
       ((leanIsaInstance prog (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb))).column
         (stackOf prog (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb))
           (traceWitness prog input t)) ⟨opIdx 5, i⟩).values.toArray := by
-  obtain ⟨o, rfl⟩ : ∃ o : Fin 35, i = (outCol o).2 :=
-    ⟨⟨i.val - 41, by omega⟩, Fin.ext (by simp only [outCol]; omega)⟩
+  obtain ⟨o, rfl⟩ : ∃ o : Fin 36, i = (outCol o).2 :=
+    ⟨⟨i.val - 43, by omega⟩, Fin.ext (by simp only [outCol]; omega)⟩
   have hsat := satisfiedBy_trace hv hb
   have hp := traceWitness_pos hv hb
   have hs : Sizes.ofWitness (traceWitness prog input t) =
@@ -1211,9 +1248,9 @@ theorem keccakOutColumn_trace (hv : ValidExecution prog input t) (hb : TraceBoun
   have hR : ((traceRows t).tabs.getD 5 #[]).toList = (tableAt (traceWitness prog input t) 5).table :=
     tabs_trace' hv hb 5 (by omega)
   have hsize := keccakRows_size hv hb
-  have hd : IsDerived (outCol o) := ⟨rfl, h41, by omega⟩
+  have hd : IsDerived (outCol o) := ⟨rfl, h43, by omega⟩
   obtain ⟨hko, -, -⟩ := keccak_numbers
-  have ho : (outCol o).2.val = 41 + o.val := rfl
+  have ho : (outCol o).2.val = 43 + o.val := rfl
   rw [hl]
   refine Array.ext (by
     simp only [keccakOutColumn, Array.size_ofFn, Vector.size_toArray]
@@ -1235,13 +1272,13 @@ theorem keccakInwColumn_trace (hv : ValidExecution prog input t) (hb : TraceBoun
     {logs : List ℕ}
     (hl : logs.getD 5 0 =
       (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb)).τ 5)
-    (i : Fin (width (opIdx 5))) (h76 : 76 ≤ i.val) (h97 : i.val < 97) :
+    (i : Fin (width (opIdx 5))) (h79 : 79 ≤ i.val) (h106 : i.val < 106) :
     tableColumn ((traceRows t).tabs.getD 5 #[]) (logs.getD 5 0) i =
       ((leanIsaInstance prog (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb))).column
         (stackOf prog (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb))
           (traceWitness prog input t)) ⟨opIdx 5, i⟩).values.toArray := by
-  obtain ⟨v, rfl⟩ : ∃ v : Fin 21, i = (inwCol v).2 :=
-    ⟨⟨i.val - 76, by omega⟩, Fin.ext (by simp only [inwCol]; omega)⟩
+  obtain ⟨v, rfl⟩ : ∃ v : Fin 27, i = (inwCol v).2 :=
+    ⟨⟨i.val - 79, by omega⟩, Fin.ext (by simp only [inwCol]; omega)⟩
   have hsat := satisfiedBy_trace hv hb
   have hp := traceWitness_pos hv hb
   have hs : Sizes.ofWitness (traceWitness prog input t) =
@@ -1252,7 +1289,7 @@ theorem keccakInwColumn_trace (hv : ValidExecution prog input t) (hb : TraceBoun
   have hR : ((traceRows t).tabs.getD 5 #[]).toList = (tableAt (traceWitness prog input t) 5).table :=
     tabs_trace' hv hb 5 (by omega)
   have hsize := keccakRows_size hv hb
-  have hd : IsDerived (inwCol v) := ⟨rfl, by omega, h97⟩
+  have hd : IsDerived (inwCol v) := ⟨rfl, by omega, h106⟩
   rw [hl]
   refine Array.ext (by
     simp only [tableColumn, Array.size_ofFn, Vector.size_toArray]
@@ -1268,7 +1305,7 @@ theorem keccakInwColumn_trace (hv : ValidExecution prog input t) (hb : TraceBoun
   · exact inWord_of_satisfiedBy hsat hs x hxs v
   · have hle : (tableAt (traceWitness prog input t) 5).table.length ≤ x := by
       rw [← hR, Array.length_toList, hsize]; exact Nat.le_of_not_lt hxs
-    rw [cellOf_of_le hle, cellOf_of_le hle, cellOf_of_le hle,
+    rw [cellOf_of_le hle, cellOf_of_le hle, cellOf_of_le hle, cellOf_of_le hle,
       laneState_inLaneOf_of_le hv hb x (Nat.le_of_not_lt hxs), inWordsOf_zero]
 
 /-- **Every column of an execution.** On a valid execution, the executable columns at the verifier's number of an instance column are that column of
@@ -1310,13 +1347,13 @@ theorem cols_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) (c : 
     have hj6 : j < 6 := by omega
     refine (congrArg (columnAt t.memory (traceRows t) logs _) (refCol_opIdx ⟨j, hj6⟩ i)).trans
       ((columnAt_base _ _ _ _ ⟨j, hj6⟩ i).trans ?_)
-    by_cases hd : j = 5 ∧ 41 ≤ i.val ∧ i.val < 97
-    · obtain ⟨rfl, h41, h97⟩ := hd
-      by_cases h76 : i.val < 76
-      · rw [ite_eq_left ⟨rfl, h41, h76⟩]
-        exact keccakOutColumn_trace hv hb (hl 5 (by omega)) i h41 h76
-      · rw [ite_eq_right fun h ↦ h76 h.2.2]
-        exact keccakInwColumn_trace hv hb (hl 5 (by omega)) i (by omega) h97
+    by_cases hd : j = 5 ∧ 43 ≤ i.val ∧ i.val < 106
+    · obtain ⟨rfl, h43, h106⟩ := hd
+      by_cases h79 : i.val < 79
+      · rw [ite_eq_left ⟨rfl, h43, h79⟩]
+        exact keccakOutColumn_trace hv hb (hl 5 (by omega)) i h43 h79
+      · rw [ite_eq_right fun h ↦ h79 h.2.2]
+        exact keccakInwColumn_trace hv hb (hl 5 (by omega)) i (by omega) h106
     · rw [ite_eq_right fun h ↦ hd ⟨h.1, h.2.1, by omega⟩]
       have hd' : ¬ IsDerived ⟨opIdx ⟨j, hj6⟩, i⟩ := fun h ↦ hd ⟨by
         have := congrArg Fin.val h.1; simp [opIdx] at this; omega, h.2⟩
@@ -1452,13 +1489,13 @@ theorem column_slot (q : Column (leanIsaμ prog s)) (c : Col) (h : IsVirtual c �
   · have e := column_spare prog s q _ hsp ⟨i, hi⟩
     rw [word_keccakColumn prog s q _ (qSlot _).isLt ⟨i, hi⟩] at e
     exact e
-  · have hb : 16 ≤ k.val ∧ k.val < 41 := by
-      have h1 : k.val < 14 ∨ 16 ≤ k.val ∧ k.val < 97 := h.1.2
-      have h2 : ¬ (41 ≤ k.val ∧ k.val < 97) := fun hh ↦ h.2 ⟨rfl, hh⟩
+  · have hb : 18 ≤ k.val ∧ k.val < 43 := by
+      have h1 : k.val < 14 ∨ 18 ≤ k.val ∧ k.val < 106 := h.1.2
+      have h2 : ¬ (43 ≤ k.val ∧ k.val < 106) := fun hh ↦ h.2 ⟨rfl, hh⟩
       have h3 : ¬ (k.val < 14) := fun hh ↦ hsp ⟨rfl, hh⟩
       omega
     obtain ⟨l, rfl⟩ : ∃ l : Fin 25, k = (inCol l).2 :=
-      ⟨⟨k.val - 16, by omega⟩, Fin.ext (by simp only [inCol]; omega)⟩
+      ⟨⟨k.val - 18, by omega⟩, Fin.ext (by simp only [inCol]; omega)⟩
     have hq : (qSlot (⟨opIdx 5, (inCol l).2⟩ : Col)).val = l.val :=
       congrArg Fin.val (qSlot_inCol l)
     simp only [hq]
@@ -1488,16 +1525,16 @@ theorem column_at_placement (q : Column (leanIsaμ prog s)) (c : Col) (h : ¬ Is
 
 /-- The writes of the prover's stack: the placements of the instance's columns, with their
 arrays. -/
-theorem mem_zip_placements {cols : Array (Array K)} (hsize : cols.size = 201) :
+theorem mem_zip_placements {cols : Array (Array K)} (hsize : cols.size = 210) :
     ∀ a, a ∈ (verifierLayout prog s).placements.zip cols.toList ↔ ∃ c : Col,
       a = ((verifierLayout prog s).placements.getD (refCol c) none, cols.getD (refCol c) #[]) := by
-  have hlen : (verifierLayout prog s).placements.length = 201 := by
-    show (placementsOf (refKappas prog s)).1.length = 201
+  have hlen : (verifierLayout prog s).placements.length = 210 := by
+    show (placementsOf (refKappas prog s)).1.length = 210
     rw [placementsOf_pyKappas]
     simp [length_pyKappas]
-  have hz : ((verifierLayout prog s).placements.zip cols.toList).length = 201 := by
+  have hz : ((verifierLayout prog s).placements.zip cols.toList).length = 210 := by
     simp [hlen, hsize]
-  have hget : ∀ i (hi : i < 201),
+  have hget : ∀ i (hi : i < 210),
       ((verifierLayout prog s).placements.zip cols.toList)[i]'(hz ▸ hi) =
         ((verifierLayout prog s).placements.getD i none, cols.getD i #[]) := by
     intro i hi
@@ -1518,7 +1555,7 @@ theorem mem_zip_placements {cols : Array (Array K)} (hsize : cols.size = 201) :
 /-- **The stack the prover writes is the stack its columns are read off**: given each column's
 array is the instance's column of `q`, and `q` is zero past the blocks. -/
 theorem stackArray_eq (q : Column (leanIsaμ prog s)) (cols : Array (Array K))
-    (hsize : cols.size = 201)
+    (hsize : cols.size = 210)
     (hcols : ∀ c : Col, cols.getD (refCol c) #[] = ((inst prog s).column q c).values.toArray)
     (hzero : ∀ x (hx : x < 2 ^ leanIsaμ prog s), (blocks prog s).total ≤ x → q.values[x] = 0) :
     stackArray (verifierLayout prog s) cols = q.values.toArray := by
@@ -1696,7 +1733,7 @@ theorem buildWitness_spec (hv : ValidExecution prog input t)
     (verifierLayout prog (traceSizes prog input t))
   rw [verifierLayout_tableLogHeights] at hC hS
   have hsize :
-      (colsOf t.memory (traceRows t) (tableLogs (traceSizes prog input t))).size = 201 := by
+      (colsOf t.memory (traceRows t) (tableLogs (traceSizes prog input t))).size = 210 := by
     unfold colsOf
     exact Array.size_ofFn
   refine ⟨rowsList_trace hv hb, hL, fun c ↦ by rw [hC]; exact cols_trace hv hb c, ?_,
