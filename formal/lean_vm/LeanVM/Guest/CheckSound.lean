@@ -254,7 +254,7 @@ theorem mapM_read_keccakOuts {out n : ℕ} {ws : List E}
       simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
         Option.some.injEq] at h
       obtain ⟨b, hb, rest, hr, rfl⟩ := h
-      rw [ih rest hr, wd_of hb, List.map_cons]
+      rw [ih rest hr, List.map_cons, wd_of hb]
   rw [key _ _ h, keccakOuts, List.map_map]
   rfl
 
