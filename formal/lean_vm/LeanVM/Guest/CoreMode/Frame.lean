@@ -54,6 +54,7 @@ weaker state.
 
 namespace LeanVM.Guest.CoreMode
 
+open LeanVM.Semantics (placedCells)
 open LeanVM.Guest LeanVM.Guest.Exec
 open LeanVM.Prover.Exec (Hint)
 
@@ -504,11 +505,13 @@ noncomputable def jumpF (Fn : FFun) (i : ℕ) (A : FSt) (x : Exit) (pend : FPend
     else none
   | none => none
 
-/-- A placed `KECCAK`'s output cells are each written in the path's state `A` or one of the function's fresh
-cells. -/
+/-- A placed `KECCAK`'s output cells (`placedCells`) are each written in the path's state `A` or one of the
+function's fresh cells. -/
 def freshF (Fn : FFun) (A : FSt) : OffsetInstruction → Bool
   | .keccak _ _ _ _ _ _ _ out _ _ f =>
-    f.place.isNone || (A.hasW out || Bits.has Fn.fresh out) && (A.hasW (out + 1) || Bits.has Fn.fresh (out + 1))
+    match f.place with
+    | none => true
+    | some c => (List.range (placedCells c)).all fun k ↦ A.hasW (out + k) || Bits.has Fn.fresh (out + k)
   | _ => true
 
 /-- **One path at offset `i`**: a placed `KECCAK`'s fresh cells (`freshF`), its hints `hs`, the residuals,

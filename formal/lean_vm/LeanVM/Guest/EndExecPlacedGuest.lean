@@ -49,20 +49,14 @@ open LeanVM.Prover.Exec
 
 /-! ## A placed write's slot -/
 
-/-- A placed write writes two cells. -/
-theorem written_of_place {f : KeccakFlags} {c : Fin 8} (h : f.place = some c) : f.written = 2 := by
-  obtain ⟨⟨odd, outOdd, outTwo, outAll, val, place⟩, hv⟩ := f
-  simp only at h
-  subst h
-  cases outTwo <;> cases outAll <;> cases outOdd <;> simp [KeccakFlagBits.valid, KeccakFlagBits.written] at hv ⊢
-
 /-- A write at byte `0` leaves no byte of its first cell past its value. -/
-theorem pastZero_zero_zero (w : E) : PastZero 0 0 w := fun _ _ hout ↦ (hout ⟨by omega, by omega⟩).elim
+theorem pastZero_zero_zero (w : E) : PastZero 0 0 w := fun _ _ hout ↦
+  (hout ⟨by omega, by unfold keccakValueBytes; omega⟩).elim
 
-/-- The bytes `2` to `7` of a lane below `2^16`. -/
-theorem wordBytes_hi {L : UInt64} (h : L >>> 16 = 0) {q : ℕ} (hq : 2 ≤ q) (hq8 : q < 8) :
+/-- The bytes `4` to `7` of a lane below `2^32`. -/
+theorem wordBytes_hi {L : UInt64} (h : L >>> 32 = 0) {q : ℕ} (hq : 4 ≤ q) (hq8 : q < 8) :
     (Protocol.KeccakHash.wordBytes L)[q]? = some 0 := by
-  have hL : L.toNat < 2 ^ 16 := by
+  have hL : L.toNat < 2 ^ 32 := by
     have := congrArg UInt64.toNat h
     rw [UInt64.toNat_shiftRight] at this
     simp only [UInt64.toNat_ofNat, Nat.shiftRight_eq_div_pow] at this
@@ -75,7 +69,7 @@ theorem wordBytes_hi {L : UInt64} (h : L >>> 16 = 0) {q : ℕ} (hq : 2 ≤ q) (h
     have h64 : (8 * q).toUInt64.toNat % 64 = 8 * q := by
       rw [Nat.toUInt64_eq, UInt64.toNat_ofNat']; omega
     rw [h64, UInt64.toNat_zero, Nat.div_eq_zero_iff_lt (Nat.two_pow_pos _)]
-    calc L.toNat < 2 ^ 16 := hL
+    calc L.toNat < 2 ^ 32 := hL
       _ ≤ 2 ^ (8 * q) := Nat.pow_le_pow_right (by decide) (by omega)
   rw [hz]
   rfl
@@ -83,7 +77,7 @@ theorem wordBytes_hi {L : UInt64} (h : L >>> 16 = 0) {q : ℕ} (hq : 2 ≤ q) (h
 /-- **A write at byte `0` whose second cell is a canonical slot** leaves zero past its value there. -/
 theorem pastZero_zero_one {w : E} (h : SlotTail w) : PastZero 0 1 w := by
   intro p hp hout
-  have h2 : 2 ≤ p := by omega
+  have h2 : 4 ≤ p := by unfold keccakValueBytes at hout; omega
   rw [Value.Keccak.cellBytes, h.2]
   have hl : (K.toBytes (w.limb 0)).length = 8 := by simp [K.toBytes, Protocol.KeccakHash.wordBytes]
   by_cases h8 : p < 8
@@ -238,7 +232,7 @@ theorem placedZeroRef_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {
   obtain ⟨⟨⟨⟨⟨⟨⟨hlocs, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hb0
   -- the cell is a fresh one
   rw [hcodeK, hfc] at hcode hkw hacc
-  have hfresh := CoreMode.knownW_fresh hfr0 hacc hcode (by rw [hc]; rfl) hk hkw
+  have hfresh := CoreMode.knownW_fresh hfr0 hacc hcode hc hk hkw
   obtain ⟨hfn3, hlo, hhi, hex, hbad⟩ := hfr _ hjn _ hfresh
   -- the `KECCAK`'s atom on the frame's path
   have hA : alignA e.I.t.name = fnAl (i0 + 1) := Bridge.alignA_of hj
@@ -248,7 +242,9 @@ theorem placedZeroRef_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {
     rw [he1, hpc, hfj, Nat.add_sub_cancel_left, hA]
     exact hcode
   obtain ⟨ins, outs, hmem, hlen, hloc⟩ := Bridge.keccak_atom_at hP htr hins
-  have hkl : k < outs.length := by rw [hlen, written_of_place hc]; exact hk
+  have hkl : k < outs.length := by
+    rw [hlen]
+    simpa [Core.keccakOutCount, KeccakFlagBits.written, hc] using hk
   have hlock : (ctxOf (i0 + 1)).locAt outs[k].idx = out + k := by
     have := hloc k hkl
     rwa [hA] at this
@@ -287,6 +283,7 @@ theorem placedZeroRef_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {
     (refRd_img hκ r.img _ _ (by unfold maxCells at hfpl; unfold Bridge.cellBits at hlt; omega)
       (by simpa [addressOfIndex] using hrd)).2
   rw [hval, hc0']
+  have hk2 : k < 2 := by simpa [placedCells, hc0', keccakValueBytes] using hk
   rcases (by omega : k = 0 ∨ k = 1) with rfl | rfl
   · exact pastZero_zero_zero _
   · exact pastZero_zero_one (h1 rfl)
