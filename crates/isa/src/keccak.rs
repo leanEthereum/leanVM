@@ -5,29 +5,30 @@ use crate::{KeccakFlags, Op, RATE_CELLS, STATE_CELLS};
 use verifier::keccak::{STATE_LANES, VALUE_AT, VALUE_BYTES};
 use verifier::layout::{KECCAK_READ_CELLS, keccak_cell_lanes, placed_cells};
 
-/// A cell's three limbs, low first. A state's cell holds two lanes, its top limb zero; a value cell a value's bytes.
-pub type Limbs = [u64; 3];
+/// A `KECCAK` cell as its two low limbs, low first: its top limb is zero.
+pub type Limbs = [u64; 2];
 
-/// Per cell a `KECCAK` reads, the nine message cells, the four capacity cells, then the two value cells, its operand
-/// (an index into [`KeccakOp`]'s offsets) and the step past it.
+/// Per cell a `KECCAK` reads, the state's thirteen (cells 0 to 2 at their own operands, cells 3 to 12 the run from the
+/// fourth), then the two value slots' four cells, its operand (an index into [`KeccakOp`]'s offsets) and the step past
+/// it.
 #[rustfmt::skip]
 const CELLS: [(usize, u32); KECCAK_READ_CELLS] = [
-    (0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (4, 1), (4, 2), (4, 3), (5, 0), (6, 0), (6, 1), (6, 2), (6, 3),
-    (8, 0), (9, 0),
+    (0, 0), (1, 0), (2, 0), (3, 0), (3, 1), (3, 2), (3, 3), (3, 4), (3, 5), (3, 6), (3, 7), (3, 8), (3, 9),
+    (5, 0), (5, 1), (6, 0), (6, 1),
 ];
 /// The offset operand of the output run, an index into [`KeccakOp`]'s offsets.
-pub const KECCAK_OPERAND_OUT: usize = 7;
+pub const KECCAK_OPERAND_OUT: usize = 4;
 
 /// Read `c`'s operand, an index into [`KeccakOp`]'s offsets, and the step past it.
 pub const fn keccak_cell(c: usize) -> (usize, u32) {
     CELLS[c]
 }
 
-/// A `KECCAK` instruction: its ten offsets (the four `m`, `tail`, `b8`, `cap`, `out`, the two `x`) in the order of
-/// their bytecode slots, and its flags.
+/// A `KECCAK` instruction: its seven offsets (the three `m`, `rest`, `out`, the two `x`) in the order of their bytecode
+/// slots, and its flags.
 #[derive(Clone, Copy, Debug)]
 pub struct KeccakOp {
-    pub offsets: [u32; 10],
+    pub offsets: [u32; 7],
     pub flags: KeccakFlags,
 }
 
@@ -37,16 +38,8 @@ impl KeccakOp {
     /// If `op` is no `KECCAK`.
     pub fn of(op: &Op) -> Self {
         match *op {
-            Op::Keccak {
-                m,
-                tail,
-                b8,
-                cap,
-                out,
-                x,
-                flags,
-            } => Self {
-                offsets: [m[0], m[1], m[2], m[3], tail, b8, cap, out, x[0], x[1]],
+            Op::Keccak { m, rest, out, x, flags } => Self {
+                offsets: [m[0], m[1], m[2], rest, out, x[0], x[1]],
                 flags,
             },
             op => unreachable!("not a KECCAK: {op:?}"),
@@ -70,7 +63,7 @@ pub fn state_of_cells(odd: bool, cell: impl Fn(usize) -> Limbs) -> [u64; STATE_L
     fn read<const ODD: bool>(cell: impl Fn(usize) -> Limbs) -> [u64; STATE_LANES] {
         let mut s = [0; STATE_LANES];
         for (c, &(lo, hi)) in const { keccak_cell_lanes(ODD) }.iter().enumerate() {
-            let [w0, w1, _] = cell(c);
+            let [w0, w1] = cell(c);
             if let Some(l) = lo {
                 s[l] = w0;
             }
@@ -92,7 +85,7 @@ pub fn cells_of_state(odd: bool, lanes: &[u64; STATE_LANES]) -> [Limbs; STATE_CE
         const { keccak_cell_lanes(false) }
     };
     let lane = |l: Option<usize>| l.map_or(0, |l| lanes[l]);
-    layout.map(|(lo, hi)| [lane(lo), lane(hi), 0])
+    layout.map(|(lo, hi)| [lane(lo), lane(hi)])
 }
 
 /// The little-endian bytes of `limbs`.
@@ -111,16 +104,13 @@ fn limb(bytes: &[u8], l: usize) -> u64 {
 
 /// The state a `KECCAK` of flags `flags` permutes, and `fill`, the read limb that holds no lane, from the words it
 /// reads in [`KeccakOp::cell_parts`]' order: the message cells in the layout `in_odd` names, the capacity cells, and
-/// under `val` input bytes `VALUE_AT[s]..` from value cell `x_s`'s bytes `0..VALUE_BYTES`. `Err(c)` names read `c`,
-/// which holds bits its form pins otherwise: a state cell's top limb, under `val` a message cell's value byte or a
-/// value cell's byte from `VALUE_BYTES` on, without `val` any value cell's.
+/// under `val` input bytes `VALUE_AT[s]..` from slot `x_s`'s bytes `0..VALUE_BYTES`. `Err(c)` names read `c`, which holds
+/// bits its form pins otherwise: under `val` a message cell's value byte or a slot's byte from `VALUE_BYTES` on,
+/// without `val` any slot's.
 pub fn keccak_input(
     flags: KeccakFlags,
     reads: &[Limbs; KECCAK_READ_CELLS],
 ) -> Result<([u64; STATE_LANES], u64), usize> {
-    if let Some(c) = reads[..STATE_CELLS].iter().position(|cell| cell[2] != 0) {
-        return Err(c);
-    }
     let fill = if flags.in_odd {
         reads[0][0]
     } else {
@@ -129,7 +119,7 @@ pub fn keccak_input(
     let lanes = state_of_cells(flags.in_odd, |c| reads[c]);
     let slots = &reads[STATE_CELLS..];
     if !flags.val {
-        return match slots.iter().position(|&s| s != [0; 3]) {
+        return match slots.iter().position(|&s| s != [0; 2]) {
             Some(k) => Err(STATE_CELLS + k),
             None => Ok((lanes, fill)),
         };
@@ -139,28 +129,21 @@ pub fn keccak_input(
     if let Some(b) = (VALUE_AT[0]..VALUE_AT[1] + VALUE_BYTES).find(|&b| input[b] != 0) {
         return Err(b / 16);
     }
-    for (s, cell) in slots.iter().enumerate() {
-        let bytes: [u8; 24] = bytes_of(cell.iter().copied());
-        if bytes[VALUE_BYTES..].iter().any(|&b| b != 0) {
-            return Err(STATE_CELLS + s);
+    for (s, cells) in slots.chunks(2).enumerate() {
+        let bytes: [u8; 32] = bytes_of(cells.iter().flatten().copied());
+        if let Some(b) = (VALUE_BYTES..32).find(|&b| bytes[b] != 0) {
+            return Err(STATE_CELLS + 2 * s + b / 16);
         }
         input[VALUE_AT[s]..][..VALUE_BYTES].copy_from_slice(&bytes[..VALUE_BYTES]);
     }
     Ok((std::array::from_fn(|l| limb(&input, l)), fill))
 }
 
-/// The output's value as a value cell: its first [`VALUE_BYTES`] bytes in three limbs.
-pub fn value_cell(output: &[u64; STATE_LANES]) -> Limbs {
-    let mut bytes: [u8; 24] = bytes_of(output[..3].iter().copied());
-    bytes[VALUE_BYTES..].fill(0);
-    [limb(&bytes, 0), limb(&bytes, 1), limb(&bytes, 2)]
-}
-
-/// A placed write at byte `o` of the [`placed_cells`] cells holding `prior` (their low two limbs): the cells with the
-/// output's first [`VALUE_BYTES`] bytes at byte `o`, their other bytes their own; then the fills `[fill_b, part_b,
-/// part_a, fill_a]`: the limb wholly below the value, the bytes below it of the limb it starts in, the bytes past it of
-/// the limb it ends in (at their own positions), the limb wholly past it, zero where there is none.
-pub fn place_value(prior: &[[u64; 2]], output: &[u64; STATE_LANES], o: usize) -> (Vec<Limbs>, [u64; 4]) {
+/// A placed write at byte `o` of the [`placed_cells`] cells holding `prior`: the cells with the output's first
+/// [`VALUE_BYTES`] bytes at byte `o`, their other bytes their own; then the fills `[fill_b, part_b, part_a, fill_a]`: the
+/// limb wholly below the value, the bytes below it of the limb it starts in, the bytes past it of the limb it ends in
+/// (at their own positions), the limb wholly past it, zero where there is none.
+pub fn place_value(prior: &[Limbs], output: &[u64; STATE_LANES], o: usize) -> (Vec<Limbs>, [u64; 4]) {
     let n = placed_cells(o);
     assert_eq!(prior.len(), n, "a placed write at byte {o} writes {n} cells");
     let mut bytes: Vec<u8> = prior.iter().flatten().flat_map(|limb| limb.to_le_bytes()).collect();
@@ -191,8 +174,6 @@ pub fn place_value(prior: &[[u64; 2]], output: &[u64; STATE_LANES], o: usize) ->
     }
     let value: [u8; 24] = bytes_of(output[..3].iter().copied());
     bytes[o..end].copy_from_slice(&value[..VALUE_BYTES]);
-    let cells = (0..n)
-        .map(|c| [limb(&bytes, 2 * c), limb(&bytes, 2 * c + 1), 0])
-        .collect();
+    let cells = (0..n).map(|c| [limb(&bytes, 2 * c), limb(&bytes, 2 * c + 1)]).collect();
     (cells, fills)
 }

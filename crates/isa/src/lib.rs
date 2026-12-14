@@ -13,7 +13,6 @@ mod prover;
 
 pub use keccak::{
     KECCAK_OPERAND_OUT, KeccakOp, Limbs, cells_of_state, keccak_cell, keccak_input, place_value, state_of_cells,
-    value_cell,
 };
 pub use pretty::{pretty_f64, pretty_integer};
 pub use program::{Program, g_pow};
@@ -104,22 +103,18 @@ pub enum Op {
         od: u32,
         of: u32,
     },
-    /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes 0..17 nine message cells give, in the
-    /// layout `flags.in_odd` names (`verifier::layout::keccak_cell_lanes`): four independently addressed cells `m`,
-    /// four consecutive cells from `tail`, and the cell `b8`; and whose capacity lanes 17..25 the four cells from `cap`
-    /// give. Under `val` (an even row) input bytes 42..62 and 62..82 are the values of the value cells `x[0]` and
-    /// `x[1]`, each a cell holding a 20-byte value in its three limbs and zero past it, and the message cells hold zero
-    /// there; without, both value cells hold zero.
+    /// `KECCAK`: the Keccak-f\[1600\] permutation of a state of thirteen cells: cells 0, 1 and 2 at `m`, cells 3 to 12
+    /// the ten from `rest`. Cells 0 to 8 hold the rate's 136 bytes from their byte 0, or from byte 8 under `in_odd`;
+    /// cells 9 to 12 the capacity (`verifier::layout::keccak_cell_lanes`). Under `val` (an even row) input bytes 42..62
+    /// and 62..82 are the values of the slots `x[0]` and `x[1]`, each two cells holding a 20-byte value at their bytes
+    /// 0..20 and zero at 20..32, and the message cells hold zero there; without, both slots hold zero.
     ///
-    /// The output: the state's first cell from `out`, its first two under `out_two`, all thirteen under `out_all`, in
-    /// the layout `out_odd` names; under `out_val` the first cell as a value cell, the output's first 20 bytes; under
-    /// `place = o` the two cells from `out`, three when `o = 14`, hold the output's first 20 bytes at their byte `o`,
-    /// their other bytes the cells' own. Each prover proves the relation by its Keccak reduction.
+    /// The output: under `state` the state's thirteen cells from `out`, its rate from byte 0 or, under `out_odd`, byte
+    /// 8; else, under `place = o`, the output's first 20 bytes at byte `o` of the cells from `out`, two, or three when
+    /// `o = 14`, their other bytes the cells' own. Each prover proves the relation by its Keccak reduction.
     Keccak {
-        m: [u32; 4],
-        tail: u32,
-        b8: u32,
-        cap: u32,
+        m: [u32; 3],
+        rest: u32,
         out: u32,
         x: [u32; 2],
         flags: KeccakFlags,
@@ -129,20 +124,17 @@ pub enum Op {
 /// A `KECCAK`'s flags, the bits of one bytecode word (`verifier::layout::KECCAK_FLAG_*`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct KeccakFlags {
+    /// The message's rate starts at byte 8 of its cells.
     pub in_odd: bool,
-    /// The written state's rate is in the odd layout.
+    /// The written state's rate starts at byte 8 of its cells.
     pub out_odd: bool,
-    /// The output's cells 0 and 1 are written.
-    pub out_two: bool,
-    /// The whole output state is written, thirteen cells.
-    pub out_all: bool,
-    /// Input bytes 42..82 are the value cells' (`verifier::layout::KECCAK_FLAG_VAL`).
+    /// Input bytes 42..82 are the value slots' (`verifier::layout::KECCAK_FLAG_VAL`).
     pub val: bool,
+    /// The whole output state is written, thirteen cells.
+    pub state: bool,
     /// A placed write at byte offset `o`, even and below 16: the cells written, two or three
     /// (`verifier::layout::placed_cells`), hold the output's 20 bytes there.
     pub place: Option<u8>,
-    /// Cell 0 written as a value cell: the output's first 20 bytes in its three limbs.
-    pub out_val: bool,
 }
 
 impl KeccakFlags {
@@ -158,25 +150,18 @@ impl KeccakFlags {
         let bits = [
             (self.in_odd, KECCAK_FLAG_IN_ODD),
             (self.out_odd, KECCAK_FLAG_OUT_ODD),
-            (self.out_two, KECCAK_FLAG_OUT_TWO),
-            (self.out_all, KECCAK_FLAG_OUT_ALL),
             (self.val, KECCAK_FLAG_VAL),
-            (self.out_val, KECCAK_FLAG_OUT_VAL),
+            (self.state, KECCAK_FLAG_STATE),
         ];
         let word = bits.iter().fold(place, |w, &(f, k)| w | u64::from(f) << k);
         verifier::keccak_flags_are_valid(word).then_some(word)
     }
 
-    /// The cells written from `out`: 13, 2, a placed write's two or three, or 1.
+    /// The cells written from `out`: the state's 13, or a placed write's two or three.
     pub fn written(&self) -> usize {
-        if self.out_all {
-            STATE_CELLS
-        } else if self.out_two {
-            2
-        } else if let Some(o) = self.place {
-            verifier::layout::placed_cells(o.into())
-        } else {
-            1
+        match self.place {
+            Some(o) if !self.state => verifier::layout::placed_cells(o.into()),
+            _ => STATE_CELLS,
         }
     }
 }

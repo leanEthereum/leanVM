@@ -7,7 +7,7 @@ use verifier::K;
 use verifier::layout::{BUS_BITS, OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR};
 
 /// Operand slots of a bytecode tuple, after the opcode.
-const BYTECODE_OPERANDS: usize = 11;
+const BYTECODE_OPERANDS: usize = 8;
 
 /// The bus tuple coordinate of the opcode: a bytecode tuple leads with its tag, pc and read count.
 const OPCODE_SLOT: usize = 3;
@@ -128,37 +128,39 @@ mod tests {
         }
     }
 
-    /// A placed write that is no flag, a placed write beside another write mode or with the odd output layout, a value
-    /// write beside another, and the value cells on an odd row encode no word.
+    /// A placed write that is no flag, both write modes or none, the odd output layout for a placed write, and the
+    /// value slots on an odd row encode no word.
     #[test]
     fn invalid_keccak_flags_have_no_word() {
         use crate::KeccakFlags;
-        let val = KeccakFlags {
+        let state = KeccakFlags {
+            state: true,
             val: true,
             ..KeccakFlags::default()
         };
-        assert_eq!(val.word(), Some(0x10));
-        assert_eq!(KeccakFlags { in_odd: true, ..val }.word(), None);
-        assert!(KeccakFlags { place: Some(14), ..val }.word().is_some());
-        assert!(KeccakFlags { out_val: true, ..val }.word().is_some());
-        assert_eq!(KeccakFlags { place: Some(16), ..val }.word(), None);
-        assert_eq!(KeccakFlags { place: Some(3), ..val }.word(), None);
-        let two = KeccakFlags { out_two: true, ..val };
-        assert_eq!(KeccakFlags { place: Some(0), ..two }.word(), None);
-        assert_eq!(KeccakFlags { out_val: true, ..two }.word(), None);
-        let odd_out = KeccakFlags { out_odd: true, ..val };
+        assert_eq!(state.word(), Some(0xc));
+        assert_eq!(KeccakFlags { in_odd: true, ..state }.word(), None);
+        assert_eq!(KeccakFlags { state: false, ..state }.word(), None);
+        let placed = |o| KeccakFlags {
+            state: false,
+            place: Some(o),
+            ..state
+        };
+        assert!(placed(14).word().is_some());
+        assert_eq!(placed(16).word(), None);
+        assert_eq!(placed(3).word(), None);
         assert_eq!(
             KeccakFlags {
                 place: Some(0),
-                ..odd_out
+                ..state
             }
             .word(),
             None
         );
         assert_eq!(
             KeccakFlags {
-                out_val: true,
-                ..odd_out
+                out_odd: true,
+                ..placed(0)
             }
             .word(),
             None

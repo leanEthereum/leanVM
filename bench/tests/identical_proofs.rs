@@ -232,12 +232,12 @@ fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
         (limb(lo), limb(hi))
     });
     let cap = std::array::from_fn(|k| (a[17 + 2 * k], a[18 + 2 * k]));
-    let slots = slot_cells(model, &a).map(|[lo, hi]| (lo, hi));
+    let slots = slot_cells(model, &a).map(|[lo, hi, _]| (lo, hi));
     let mut h = a;
     keccak256::keccak_f(&mut h);
     let prior = std::array::from_fn(|_| rng.next());
     let mut out = [None; 13];
-    for (k, [lo, hi]) in writes(model, &h, prior) {
+    for (k, [lo, hi, _]) in writes(model, &h, prior) {
         out[k as usize] = Some((lo, hi));
     }
     Case {
@@ -258,9 +258,8 @@ fn valid_flags() -> Vec<KeccakFlags> {
             let flags = KeccakFlags {
                 in_odd: f.odd,
                 out_odd: f.out_odd,
-                out_two: f.out_two,
-                out_all: f.out_all,
                 val: f.val,
+                state: f.state,
                 place: f.place.map(|o| o as u8),
             };
             assert_eq!(flags.word(), Some(word), "{f:?}");
@@ -288,9 +287,7 @@ fn model_program(cases: &[Case]) -> Program {
         let b = base(i);
         prog.push(Op::Keccak {
             m: std::array::from_fn(|k| b + k as u32),
-            tail: b + 4,
-            b8: b + 8,
-            cap: b + 9,
+            rest: b + 3,
             out: b + 17,
             x: [b + 13, b + 15],
             flags: c.flags,
@@ -304,7 +301,7 @@ fn model_program(cases: &[Case]) -> Program {
 #[test]
 fn keccak_rows_of_every_flag_word_follow_the_model() {
     let flags = valid_flags();
-    assert_eq!(flags.len(), 42, "the valid flag words");
+    assert_eq!(flags.len(), 30, "the valid flag words");
     let mut rng = Rng(0x1234_5678_9abc_def1);
     let cases: Vec<Case> = flags.iter().map(|&f| case(&mut rng, f)).collect();
     assert_proves_identically(&model_program(&cases), &[], &[1], "every flag word");
@@ -323,13 +320,14 @@ fn keccak_faults_are_reported_in_one_order() {
             k: E::new(1, 1, 1),
         },
         Op::Keccak {
-            m: [2, 2, 2, 2],
-            tail: 2,
-            b8: 2,
-            cap: (1 << 28) - 1,
+            m: [2, 2, 2],
+            rest: (1 << 28) - 1,
             out: 40,
             x: [2, 2],
-            flags: KeccakFlags::default(),
+            flags: KeccakFlags {
+                state: true,
+                ..KeccakFlags::default()
+            },
         },
         Op::Set { o: 3, k: E::ZERO },
         Op::Xor { a: 0, b: 0, c: 0 },
@@ -383,14 +381,13 @@ fn keccak_rows_breaking_a_read_are_refused_identically() {
     let val_odd = KeccakFlags {
         in_odd: true,
         val: true,
+        state: true,
         ..Default::default()
     };
     assert_eq!(val_odd.word(), None);
     let keccak = Op::Keccak {
-        m: [3, 4, 5, 6],
-        tail: 7,
-        b8: 11,
-        cap: 12,
+        m: [3, 4, 5],
+        rest: 6,
         out: 20,
         x: [16, 18],
         flags: val_odd,

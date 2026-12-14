@@ -696,8 +696,8 @@ pub(crate) mod keccakt {
     pub const FLAG_WORD: usize = 2; // the flags, one word
     pub const PART_B: usize = 3; // a placed write's bytes below its value in the limb it starts in
     pub const PART_A: usize = 4; // a placed write's bytes past its value in the limb it ends in
-    pub const O_M0: usize = 5; // the g-powers of the ten offset operands, as `isa::KeccakOp` orders them
-    pub const FILL: usize = O_M0 + 10; // the read limb that holds no lane
+    pub const O_M0: usize = 5; // the g-powers of the seven offset operands, as `isa::KeccakOp` orders them
+    pub const FILL: usize = O_M0 + 7; // the read limb that holds no lane
     pub const FILL_B: usize = FILL + 1; // a placed write's limb wholly below its value
     pub const FILL_A: usize = FILL_B + 1; // a placed write's limb wholly past its value
     pub const V_IN: usize = FILL_A + 1; // the 25 input lanes, in lane order
@@ -744,9 +744,9 @@ impl Table for KeccakTable {
     fn flushes(&self, f: &mut FlushBuilder) {
         use keccakt::*;
         use verifier::layout::{
-            KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ALL, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_OUT_TWO, KECCAK_FLAG_OUT_VAL,
-            KECCAK_FLAG_PLACE, KECCAK_FLAG_VAL, KECCAK_READ_CELLS, keccak_cell_lanes, keccak_limb_terms,
-            keccak_place_limb, keccak_slot_limbs, placed_cells,
+            KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_PLACE, KECCAK_FLAG_STATE, KECCAK_FLAG_VAL,
+            KECCAK_READ_CELLS, keccak_cell_lanes, keccak_limb_terms, keccak_place_limb, keccak_slot_limbs,
+            placed_cells,
         };
         let flag = |k: usize| V_INW + k;
         let place: [usize; 8] = std::array::from_fn(|c| flag(KECCAK_FLAG_PLACE + c));
@@ -774,22 +774,19 @@ impl Table for KeccakTable {
             let vals = [limb(even[c].0, odd[c].0, false), limb(even[c].1, odd[c].1, true), zero];
             f.memory_coords(addr(c), R0 + c, vals);
         }
-        for s in 0..KECCAK_READ_CELLS - isa::STATE_CELLS {
-            let limbs = keccak_slot_limbs(s).map(|c| c.map_or(Const(F64::ZERO), |c| Prod(val, c, 0)));
-            f.memory_coords(addr(isa::STATE_CELLS + s), R0 + isa::STATE_CELLS + s, limbs);
+        for k in 0..KECCAK_READ_CELLS - isa::STATE_CELLS {
+            let [lo, hi] = keccak_slot_limbs(k).map(|c| c.map_or(Const(F64::ZERO), |c| Prod(val, c, 0)));
+            f.memory_coords(
+                addr(isa::STATE_CELLS + k),
+                R0 + isa::STATE_CELLS + k,
+                [lo, hi, Const(F64::ZERO)],
+            );
         }
-        // The writes: the output state's cells in the layout `out_odd` names, a limb with no lane zero, and the top limb
-        // zero: cell 0 always, cell 1 under `out_two`, `out_all` or a placed write, cell 2 under `out_all` or a placed
-        // write of three cells, the rest under `out_all`. Under `out_val` cell 0's top limb is the piece. Under a placed
-        // write limb `k` leaves its default, output lane `k`, for `keccak_place_limb`'s.
+        // The writes: under `state` the output state's cells in the layout `out_odd` names, a limb with no lane zero,
+        // else a placed write: limb `k` leaves its default, output lane `k`, for `keccak_place_limb`'s. The top limb zero.
+        // Cells 0 and 1 always, cell 2 under `state` or a placed write of three cells, the rest under `state`.
         let out = O_M0 + isa::KECCAK_OPERAND_OUT;
-        let [out_odd, out_two, out_all, out_val] = [
-            KECCAK_FLAG_OUT_ODD,
-            KECCAK_FLAG_OUT_TWO,
-            KECCAK_FLAG_OUT_ALL,
-            KECCAK_FLAG_OUT_VAL,
-        ]
-        .map(flag);
+        let [out_odd, state] = [KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_STATE].map(flag);
         let placed = |base: Coord, k: usize| {
             let mut terms = vec![base];
             for (c, &f) in place.iter().enumerate().filter(|&(c, _)| k < 2 * placed_cells(2 * c)) {
@@ -798,8 +795,7 @@ impl Table for KeccakTable {
             }
             Coord::Sum(terms)
         };
-        let two: Vec<usize> = [out_two, out_all].into_iter().chain(place).collect();
-        let three: Vec<usize> = std::iter::once(out_all)
+        let three: Vec<usize> = std::iter::once(state)
             .chain((0..8).filter(|&c| placed_cells(2 * c) == 3).map(|c| place[c]))
             .collect();
         let written = R0 + KECCAK_READ_CELLS;
@@ -809,14 +805,9 @@ impl Table for KeccakTable {
             let addr = Prod(FP, out, c as u32);
             let zero = Const(F64::ZERO);
             match c {
-                0 => f.memory_coords(
-                    addr,
-                    written + c,
-                    [lo, hi, Prod(out_val, V_OUT + primitives::hash::STATE_LANES, 0)],
-                ),
-                1 => f.memory_coords_if_any(&two, addr, written + c, [lo, hi, zero]),
+                0 | 1 => f.memory_coords(addr, written + c, [lo, hi, zero]),
                 2 => f.memory_coords_if_any(&three, addr, written + c, [lo, hi, zero]),
-                _ => f.memory_coords_if_any(&[out_all], addr, written + c, [lo, hi, zero]),
+                _ => f.memory_coords_if_any(&[state], addr, written + c, [lo, hi, zero]),
             }
         }
     }

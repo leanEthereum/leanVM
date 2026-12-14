@@ -205,19 +205,21 @@ def main():
     }
 }
 
-/// `keccak_row` with every operand named: a state written under `out_all` in the odd layout, its rate cells XORed into the
-/// next row's message cells and its capacity read as that row's `cap`.
+/// `keccak_row` with every operand named: a state written under `state` in the odd layout, its rate cells XORed into the
+/// next row's message cells and its capacity copied after them, that row's `rest`.
 #[test]
 fn keccak_row_continues_a_state() {
     let src = "\
 def main():
     st = StackBuf(13)
-    keccak_row([1, 2, 3, 4, 5, 6, 7, 8, 9], st, out_all=1, out_odd=1)
-    m = StackBuf(9)
+    keccak_row([1, 2, 3], [4, 5, 6, 7, 8, 9, 0, 0, 0, 0], st, state=1, out_odd=1)
+    m = StackBuf(13)
     for k in unroll(0, 9):
         m[k] = st[k] + const(k + 10)
-    out = StackBuf(2)
-    keccak_row([m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]], out, cap=st[9:13], odd=1, out_two=1)
+    for k in unroll(9, 13):
+        m[k] = st[k]
+    out = StackBuf(13)
+    keccak_row([m[0], m[1], m[2]], m[3:13], out, odd=1, state=1)
     p = 1
     p[1] = out[0]
     p[GEN] = out[1]
@@ -284,7 +286,9 @@ fn keccak_row_value_slots_and_place() {
     out[28..].copy_from_slice(&0xabcd_u32.to_le_bytes());
     out[6..26].copy_from_slice(&digest[..20]);
     let want = cells_of(&out);
-    let list = |cells: &[F192; 9]| {
+    let rest_of = |cells: &[F192; 9]| -> Vec<F192> { cells[3..].iter().copied().chain([F192::ZERO; 4]).collect() };
+    let slot_cells = |v: F192| [F192::new(v.c0, v.c1, 0), F192::new(v.c2, 0, 0)];
+    let list = |cells: &[F192]| {
         (cells.iter())
             .map(|&c| {
                 if c == F192::ZERO {
@@ -299,25 +303,31 @@ fn keccak_row_value_slots_and_place() {
     let src = format!(
         "\
 def main():
-    s = StackBuf(1)
+    s = StackBuf(2)
     s[0] = {}
-    nxt = StackBuf(1)
-    keccak_row([{}], nxt, x0=s, x1=[1], val=1, out_val=1)
-    sib = StackBuf(1)
+    s[1] = {}
+    nxt = StackBuf(2)
+    keccak_row([{}], [{}], nxt, x0=s, x1=[1, 0], val=1, place=0)
+    sib = StackBuf(2)
     sib[0] = {}
+    sib[1] = {}
     out = StackBuf(2)
     out[1] = {}
-    keccak_row([{}], out, x0=nxt, x1=sib, val=1, place=6)
+    keccak_row([{}], [{}], out, x0=nxt, x1=sib, val=1, place=6)
     p = 1
     p[1] = out[0]
     p[GEN] = out[1]
     return
 ",
-        word_literal(start),
-        list(&step),
-        word_literal(sib),
+        word_literal(slot_cells(start)[0]),
+        word_literal(slot_cells(start)[1]),
+        list(&step[..3]),
+        list(&rest_of(&step)),
+        word_literal(slot_cells(sib)[0]),
+        word_literal(slot_cells(sib)[1]),
         word_literal(want[1]),
-        list(&node),
+        list(&node[..3]),
+        list(&rest_of(&node)),
     );
     assert_eq!(mix(&src, want)[5], 2);
     prove_and_verify(&src, &[], want);
@@ -407,18 +417,18 @@ fn keccak_short_state_is_rejected() {
     let _ = compile(&parse(src).expect("parse"));
 }
 
-/// Flags no bytecode word allows: the state with the two-cell write, the value slots on an odd row, a placed write
-/// without the two-cell write.
+/// Flags no bytecode word allows: no write mode, both write modes, the value slots on an odd row, the odd output layout
+/// for a placed write.
 #[test]
 fn keccak_row_invalid_flags_are_rejected() {
     for flags in [
-        "out_all=1, out_two=1",
-        "odd=1, val=1, out_two=1",
-        "place=0",
-        "out_all=1, place=0",
+        "val=1",
+        "state=1, place=0",
+        "odd=1, val=1, state=1",
+        "out_odd=1, place=0",
     ] {
         let source = format!(
-            "def main():\n    out = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, {flags})\n    return\n"
+            "def main():\n    out = StackBuf(13)\n    keccak_row([0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], out, {flags})\n    return\n"
         );
         let error = compile_error(&source);
         assert!(error.contains("line 3: keccak_row's flags"), "{flags}: {error}");
@@ -428,8 +438,7 @@ fn keccak_row_invalid_flags_are_rejected() {
 #[test]
 #[should_panic(expected = "keccak_row's flags write a 2-cell out, got 3 cells")]
 fn keccak_row_out_longer_than_written_is_rejected() {
-    let src =
-        "def main():\n    out = StackBuf(3)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, out_two=1)\n    return\n";
+    let src = "def main():\n    out = StackBuf(3)\n    keccak_row([0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], out, place=0)\n    return\n";
     let _ = compile(&parse(src).expect("parse"));
 }
 
@@ -439,8 +448,8 @@ fn keccak_row_out_longer_than_written_is_rejected() {
 fn keccak_out_over_its_reads_is_rejected() {
     for source in [
         "def main():\n    s = StackBuf(13)\n    keccak_cells([0, 0], s, final=0)\n    keccak([0, 0], [0, 0], s, state=s)\n    return\n",
-        "def main():\n    t = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, cap=t[9:13], out_all=1)\n    return\n",
-        "def main():\n    t = StackBuf(3)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t[0:2], x1=t[1:2], val=1, out_two=1)\n    return\n",
+        "def main():\n    t = StackBuf(13)\n    keccak_row([0, 0, 0], t[3:13], t, state=1)\n    return\n",
+        "def main():\n    t = StackBuf(3)\n    keccak_row([0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], t[0:2], x1=t[1:3], val=1, place=0)\n    return\n",
     ] {
         let error = compile_error(source);
         assert!(error.contains("a keccak writes a cell it reads"), "{error}");

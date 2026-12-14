@@ -676,7 +676,12 @@ pub fn execute(
                     let (offset, step) = k.cell_parts(c);
                     *cell = at(at(fp, offset)?, step)?;
                 }
-                let reads = cells.map(|cell| m.read(cell)).map(|w| [w.c0, w.c1, w.c2]);
+                // A cell is two lanes in its low limbs: its top limb is zero.
+                let words = cells.map(|cell| m.read(cell));
+                if let Some(c) = words.iter().position(|w| w.c2 != 0) {
+                    return Err(fail(Fault::KeccakInput { cell: cells[c] }));
+                }
+                let reads = words.map(|w| [w.c0, w.c1]);
                 let (mut lanes, fill) =
                     isa::keccak_input(fl, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
                 keccak_inputs.push(lanes);
@@ -697,12 +702,11 @@ pub fn execute(
                         placed = fills;
                         words
                     }
-                    None if fl.out_val => vec![isa::value_cell(&lanes)],
-                    None => isa::cells_of_state(fl.out_odd, &lanes)[..fl.written()].to_vec(),
+                    None => isa::cells_of_state(fl.out_odd, &lanes).to_vec(),
                 };
                 for (c, (slot, word)) in written.iter_mut().zip(words).enumerate() {
                     let cell = at(base, c as u32)?;
-                    m.put(cell, F192::new(word[0], word[1], word[2])).map_err(fail)?;
+                    m.put(cell, F192::new(word[0], word[1], 0)).map_err(fail)?;
                     *slot = Some(cell);
                 }
                 // In flush order, so a cell two operands alias pairs each access with its own count. A cell not

@@ -122,22 +122,17 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         && (0..n).all(instruction)
 }
 
-/// The bytecode slot of a `KECCAK`'s flag word: after the opcode and the ten offsets.
-pub const KECCAK_BYTECODE_FLAG_SLOT: usize = 14;
+/// The bytecode slot of a `KECCAK`'s flag word: after the opcode and the seven offsets.
+pub const KECCAK_BYTECODE_FLAG_SLOT: usize = 11;
 
-/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): no bit from `KECCAK_FLAGS` on; at most one write mode
-/// (the two-cell write, the whole state, a placed write, the value write), the odd output layout only for a state's
-/// cells; the value cells read on an even row.
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): no bit from `KECCAK_FLAGS` on; exactly one write mode,
+/// the state or a placed write; the odd output layout only for the state; the value slots read on an even row.
 pub fn keccak_flags_are_valid(word: u64) -> bool {
     let flag = |k: usize| word >> k & 1 == 1;
-    let places = (word >> KECCAK_FLAG_PLACE & 0xff).count_ones();
-    let modes = places
-        + u32::from(flag(KECCAK_FLAG_OUT_TWO))
-        + u32::from(flag(KECCAK_FLAG_OUT_ALL))
-        + u32::from(flag(KECCAK_FLAG_OUT_VAL));
+    let modes = (word >> KECCAK_FLAG_PLACE & 0xff).count_ones() + u32::from(flag(KECCAK_FLAG_STATE));
     word >> KECCAK_FLAGS == 0
-        && modes <= 1
-        && !(flag(KECCAK_FLAG_OUT_ODD) && (places == 1 || flag(KECCAK_FLAG_OUT_VAL)))
+        && modes == 1
+        && !(flag(KECCAK_FLAG_OUT_ODD) && !flag(KECCAK_FLAG_STATE))
         && !(flag(KECCAK_FLAG_VAL) && flag(KECCAK_FLAG_IN_ODD))
 }
 
@@ -167,8 +162,12 @@ mod tests {
 
     #[test]
     fn value_slots_only_on_an_even_row() {
-        assert!(keccak_flags_are_valid(1 << KECCAK_FLAG_VAL));
-        assert!(!keccak_flags_are_valid(1 << KECCAK_FLAG_VAL | 1 << KECCAK_FLAG_IN_ODD));
-        assert!(!keccak_flags_are_valid(1 << KECCAK_FLAGS));
+        let state = 1 << KECCAK_FLAG_STATE;
+        assert!(keccak_flags_are_valid(state | 1 << KECCAK_FLAG_VAL));
+        assert!(!keccak_flags_are_valid(
+            state | 1 << KECCAK_FLAG_VAL | 1 << KECCAK_FLAG_IN_ODD
+        ));
+        assert!(!keccak_flags_are_valid(state | 1 << KECCAK_FLAGS));
+        assert!(!keccak_flags_are_valid(1 << KECCAK_FLAG_VAL), "a row writes something");
     }
 }

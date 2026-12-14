@@ -314,12 +314,10 @@ mod tests {
     }
 
     /// A `KECCAK` with no values, its slots cells 19 and 21, zero cells.
-    fn keccak(m: [u32; 4], tail: u32, b8: u32, cap: u32, out: u32, flags: isa::KeccakFlags) -> Op {
+    fn keccak(m: [u32; 3], rest: u32, out: u32, flags: isa::KeccakFlags) -> Op {
         Op::Keccak {
             m,
-            tail,
-            b8,
-            cap,
+            rest,
             out,
             x: [19, 21],
             flags,
@@ -327,10 +325,11 @@ mod tests {
     }
 
     /// A two-block hash through the state in memory, then a duplex step from that state. The message is 200 bytes in
-    /// cells 2..19, padded, and cells 19..23 are a zero run. The first block (even, capacity the zero run) writes its
-    /// state at 30..43 in the odd layout, nine `XOR`s add the second block's cells to its rate (cells 50..59), and the
-    /// second block (odd, capacity cells 39..43) writes the digest at 60 and 61. The duplex step reads cells 2..10 and
-    /// 38 as its rate, 39..43 as its capacity, and writes its state at 62..75.
+    /// cells 2..19, padded, and cells 19..23 are a zero run. The first block (even, its rest the copies of its cells 3
+    /// to 8 and four zeros at 80..90) writes its state at 30..43 in the odd layout; nine `XOR`s add the second block's
+    /// cells to its rate (cells 50..59) and four copy the capacity after them (59..63), and the second block (odd)
+    /// writes its state at 64..77, the digest its first two cells. The duplex step reads cells 2..5, then copies of
+    /// cells 5..10 and the first state's cells 38..43 (90..100), and writes its state at 100..113.
     fn sponge_program() -> (Program, Vec<u8>) {
         use primitives::hash::{PAD_FIRST, PAD_LAST};
         let msg: Vec<u8> = (0..200u32).map(|i| (i * 7 + 3) as u8).collect();
@@ -345,26 +344,26 @@ mod tests {
             .map(|(i, c)| set(2 + i as u32, c))
             .collect();
         prog.extend((19..23).map(|c| set(c, F192::ZERO)));
-        let flags = isa::KeccakFlags::default();
-        let first = isa::KeccakFlags {
-            out_all: true,
-            out_odd: true,
-            ..flags
+        let copy = |from: u32, to: u32| Op::Xor { a: from, b: 19, c: to };
+        prog.extend((0..6).map(|k| copy(5 + k, 80 + k)));
+        prog.extend((86..90).map(|c| set(c, F192::ZERO)));
+        let flags = isa::KeccakFlags {
+            state: true,
+            ..isa::KeccakFlags::default()
         };
-        prog.push(keccak([2, 3, 4, 5], 6, 10, 19, 30, first));
+        let first = isa::KeccakFlags { out_odd: true, ..flags };
+        prog.push(keccak([2, 3, 4], 80, 30, first));
         prog.extend((0..9).map(|c| Op::Xor {
             a: 30 + c,
             b: 10 + c,
             c: 50 + c,
         }));
-        let second = isa::KeccakFlags {
-            in_odd: true,
-            out_two: true,
-            ..flags
-        };
-        prog.push(keccak([50, 51, 52, 53], 54, 58, 39, 60, second));
-        let duplex = isa::KeccakFlags { out_all: true, ..flags };
-        prog.push(keccak([2, 3, 4, 5], 6, 38, 39, 62, duplex));
+        prog.extend((0..4).map(|k| copy(39 + k, 59 + k)));
+        let second = isa::KeccakFlags { in_odd: true, ..flags };
+        prog.push(keccak([50, 51, 52], 53, 64, second));
+        prog.extend((0..5).map(|k| copy(5 + k, 90 + k)));
+        prog.extend((0..5).map(|k| copy(38 + k, 95 + k)));
+        prog.push(keccak([2, 3, 4], 90, 100, flags));
         while prog.len() < 63 {
             prog.push(set(100 + prog.len() as u32, F192::ONE));
         }
@@ -380,7 +379,7 @@ mod tests {
         let pi = [w(7), w(11)];
         let (program, msg) = sponge_program();
         let exec = execute(&program, &[], pi).unwrap();
-        let digest: Vec<u8> = [exec.mem.word(60), exec.mem.word(61)]
+        let digest: Vec<u8> = [exec.mem.word(64), exec.mem.word(65)]
             .iter()
             .flat_map(|c| [c.c0, c.c1])
             .flat_map(u64::to_le_bytes)
@@ -404,7 +403,7 @@ mod tests {
         for (c, &(lo, hi)) in even.iter().enumerate() {
             let limb = |lane: Option<usize>| lane.map_or(0, |l| state[l]);
             assert_eq!(
-                exec.mem.word(62 + c),
+                exec.mem.word(100 + c),
                 F192::new(limb(lo), limb(hi), 0),
                 "state cell {c}"
             );
@@ -416,8 +415,10 @@ mod tests {
         exec.trace.keccak_inputs[1][20] ^= 1;
         let mut out = exec.trace.keccak_inputs[1];
         primitives::hash::keccak_f(&mut out);
-        exec.mem.cell_mut(60).word = F192::new(out[0], out[1], 0);
-        exec.mem.cell_mut(61).word = F192::new(out[2], out[3], 0);
+        let even = isa::cells_of_state(false, &out);
+        for (c, [lo, hi]) in even.into_iter().enumerate() {
+            exec.mem.cell_mut(64 + c).word = F192::new(lo, hi, 0);
+        }
         let (proof, _) = prove_execution(&program, exec, pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&program, &pi, &proof).expect_err("a capacity off its cells verifies");
     }
@@ -479,18 +480,18 @@ mod tests {
         bytes.chunks(16).map(|c| F192::new(limb(c, 0), limb(c, 8), 0)).collect()
     }
 
-    /// A value cell holding `v`: its bytes in the three limbs, zeros to byte 24.
-    fn value_cell(v: &[u8]) -> F192 {
-        let mut b = [0u8; 24];
+    /// A value slot holding `v`: its bytes at 0.., zeros to byte 32.
+    fn slot(v: &[u8]) -> Vec<F192> {
+        let mut b = [0u8; 32];
         b[..v.len()].copy_from_slice(v);
-        F192::new(limb(&b, 0), limb(&b, 8), limb(&b, 16))
+        cells_of(&b)
     }
 
-    /// Rows reading values: two chain steps, each reading its value from a value cell and byte 62's padding from a
-    /// second, the first's value hinted and the second's the first's output, each writing its value into a fresh value
-    /// cell; a node reading a sibling and the second step's output, placing its value at byte 6 of two fresh cells; and
-    /// an even row without values placing its value at byte 14 of three cells holding other bytes. Each writes its
-    /// Keccak-256, and the proof verifies. An input bit a value cell's read pins, flipped, does not verify.
+    /// Rows reading values: two chain steps, each reading its value from a slot and byte 62's padding from a second,
+    /// the first's value hinted and the second's the first's output, each placing its value at byte 0 of a fresh slot; a
+    /// node reading a sibling and the second step's output, placing its value at byte 6 of two fresh cells; and an even
+    /// row without values placing its value at byte 14 of three cells holding other bytes. Each writes its Keccak-256,
+    /// and the proof verifies. An input bit a slot's read pins, flipped, does not verify.
     #[test]
     fn value_and_placed_rows_prove() {
         let pi = [w(7), w(11)];
@@ -515,33 +516,28 @@ mod tests {
         at6[6..26].copy_from_slice(&node);
         let mut at14 = around.clone();
         at14[14..34].copy_from_slice(&even);
-        // Rows at message cells 20, 50, 70 and 90; the capacity and the even row's value cells zero cells from 12.
+        // Rows at message cells 120, 140, 160 and 180, each followed by its zero capacity; the even row's value slots
+        // zero cells from 12.
         let mut prog: Vec<Op> = (12..20).map(|c| set(c, F192::ZERO)).collect();
-        for (cells, at) in [(&c1, 20), (&c2, 50), (&c3, 70), (&c4, 90)] {
+        for (cells, at) in [(&c1, 120), (&c2, 140), (&c3, 160), (&c4, 180)] {
             prog.extend(cells.iter().zip(at..).map(|(&c, o)| set(o, c)));
+            prog.extend((at + 9..at + 13).map(|o| set(o, F192::ZERO)));
         }
         let slots = [
-            (vec![value_cell(&x0)], 40),
-            (vec![value_cell(&[0x01])], 41),
-            (vec![value_cell(&sib)], 80),
+            (slot(&x0), 40),
+            (slot(&[0x01]), 42),
+            (slot(&sib), 50),
             (cells_of(&at14), 100),
         ];
         for (cells, at) in slots {
             prog.extend(cells.into_iter().zip(at..).map(|(c, o)| set(o, c)));
         }
         let row = |at: u32, x: [u32; 2], out, flags| Op::Keccak {
-            m: [at, at + 1, at + 2, at + 3],
-            tail: at + 4,
-            b8: at + 8,
-            cap: 12,
+            m: [at, at + 1, at + 2],
+            rest: at + 3,
             out,
             x,
             flags,
-        };
-        let step_flags = isa::KeccakFlags {
-            val: true,
-            out_val: true,
-            ..Default::default()
         };
         let placed = |val, place| isa::KeccakFlags {
             val,
@@ -549,28 +545,20 @@ mod tests {
             ..Default::default()
         };
         prog.extend([
-            row(20, [40, 41], 46, step_flags),
-            row(50, [46, 41], 60, step_flags),
-            row(70, [80, 60], 82, placed(true, 6)),
-            row(90, [16, 18], 100, placed(false, 14)),
+            row(120, [40, 42], 46, placed(true, 0)),
+            row(140, [46, 42], 60, placed(true, 0)),
+            row(160, [50, 60], 82, placed(true, 6)),
+            row(180, [16, 18], 100, placed(false, 14)),
         ]);
-        while prog.len() < 63 {
-            prog.push(set(110 + prog.len() as u32, F192::ONE));
+        while prog.len() % 64 != 63 {
+            prog.push(set(200 + prog.len() as u32, F192::ONE));
         }
         prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-        let program = from_bytecode(prog, 200);
+        let program = from_bytecode(prog, 400);
         let exec = execute(&program, &[], pi).unwrap();
         let cells = |at: usize, n: usize| (at..at + n).map(|c| exec.mem.word(c)).collect::<Vec<_>>();
-        assert_eq!(
-            cells(46, 1),
-            [value_cell(&s1)],
-            "a chain step's value into a fresh value cell"
-        );
-        assert_eq!(
-            cells(60, 1),
-            [value_cell(&s2)],
-            "the next step's value from the first's"
-        );
+        assert_eq!(cells(46, 2), slot(&s1), "a chain step's value into a fresh slot");
+        assert_eq!(cells(60, 2), slot(&s2), "the next step's value from the first's");
         assert_eq!(cells(82, 2), cells_of(&at6), "a node at byte 6");
         assert_eq!(
             cells(100, 3),

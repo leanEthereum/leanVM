@@ -62,23 +62,13 @@ fn visit(op: &mut LOp, f: &mut dyn FnMut(&mut Off, Role)) {
             f(x, Role::Use);
             f(dst, Role::Dest);
         }
-        LOp::Keccak {
-            m,
-            tail,
-            b8,
-            cap,
-            c,
-            x,
-            flags,
-        } => {
+        LOp::Keccak { m, rest, c, x, flags } => {
             for o in m {
                 f(o, Role::Use);
             }
-            f(tail, Role::Run(4));
-            f(b8, Role::Use);
-            f(cap, Role::Run(isa::CAP_CELLS as u32));
+            f(rest, Role::Run(crate::ir::KECCAK_REST));
             for slot in x {
-                f(slot, Role::Use);
+                f(slot, Role::Run(2));
             }
             f(c, Role::OutRun(flags.written() as u32));
         }

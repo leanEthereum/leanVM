@@ -213,8 +213,8 @@ fn word(w: F192) -> String {
 }
 
 /// A `KECCAK` cell's word from its two lanes: its top limb is zero.
-fn cell_word([c0, c1, c2]: isa::Limbs) -> F192 {
-    F192::new(c0, c1, c2)
+fn cell_word([c0, c1]: isa::Limbs) -> F192 {
+    F192::new(c0, c1, 0)
 }
 
 /// Bit `j` of a word read as a 192-bit integer, `c0` its low limb.
@@ -1405,8 +1405,8 @@ pub(super) fn walk<M: Machine>(
                 // The counts in flush order, so a cell two operands alias still pairs each access with its own count.
                 // A cell not written keeps count 0.
                 let mut r = [0; ROW_CELLS];
-                // The message cells, then the capacity cells, then the value cells.
-                let mut reads = [[0; 3]; KECCAK_READ_CELLS];
+                // The message cells, then the capacity cells, then the value slots' cells.
+                let mut reads = [[0; 2]; KECCAK_READ_CELLS];
                 let mut cells = [0u32; KECCAK_READ_CELLS];
                 for (c, cell) in cells.iter_mut().enumerate() {
                     let (offset, step) = k.cell_parts(c);
@@ -1414,7 +1414,11 @@ pub(super) fn walk<M: Machine>(
                 }
                 for (c, read) in reads.iter_mut().enumerate() {
                     let (word, count) = m.read(cells[c]);
-                    (*read, r[c]) = ([word.c0, word.c1, word.c2], count);
+                    // A cell's read carries a zero top limb, so a word with one set has no row.
+                    if word.c2 != 0 {
+                        return Err(fail(Fault::KeccakInput { cell: cells[c] }));
+                    }
+                    (*read, r[c]) = ([word.c0, word.c1], count);
                 }
                 let (mut lanes, fill) =
                     isa::keccak_input(fl, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
@@ -1436,8 +1440,6 @@ pub(super) fn walk<M: Machine>(
                     for (j, (&cell, word)) in cells.iter().zip(words).enumerate() {
                         r[writes + j] = m.put_counted(cell, cell_word(word))?;
                     }
-                } else if fl.out_val {
-                    r[writes] = m.put_counted(base, cell_word(isa::value_cell(&lanes)))?;
                 } else {
                     let state = isa::cells_of_state(fl.out_odd, &lanes);
                     for (j, word) in state.into_iter().take(fl.written()).enumerate() {

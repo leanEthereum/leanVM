@@ -354,7 +354,7 @@ fn jump_constraints(columns: &[E]) -> Vec<E> {
 /// The lanes each of a state's thirteen cells holds, `(lo, hi)`, `None` marking a limb that holds no lane: the rate in
 /// the even layout or the odd one, then the capacity, lanes 17..25 two to a cell. The even layout is lanes 0..16 two to
 /// a cell then lane 16 in a low limb, the odd one lane 0 in a high limb then lanes 1..17 two to a cell. A `KECCAK`
-/// reads its message cells and its capacity cells as such a state's, and writes one under `out_all`.
+/// reads its message cells and its capacity cells as such a state's, and writes one under `state`.
 pub const fn keccak_cell_lanes(odd: bool) -> [(Option<usize>, Option<usize>); KECCAK_STATE_CELLS] {
     let mut lanes = [(None, None); KECCAK_STATE_CELLS];
     let mut cell = 0;
@@ -395,12 +395,12 @@ pub const fn keccak_limb_terms(cell: usize, high: bool) -> Option<usize> {
     value_column(from, to, from % 8)
 }
 
-/// The columns value cell `s` holds under `val`, its three limbs: input bytes `VALUE_AT[s]..VALUE_AT[s] + VALUE_BYTES`
-/// at its bytes `0..VALUE_BYTES`, zero from there to byte 24.
-pub fn keccak_slot_limbs(s: usize) -> [Option<usize>; 3] {
-    let end = VALUE_AT[s] + VALUE_BYTES;
+/// The columns cell `k` of the two value slots holds under `val`, its two limbs, a missing one zero: slot `x_s` (cells
+/// `2s`, `2s + 1`) input bytes `VALUE_AT[s]..` at its bytes `0..VALUE_BYTES`, zero from there to byte 32.
+pub fn keccak_slot_limbs(k: usize) -> [Option<usize>; 2] {
+    let (at, end) = (VALUE_AT[k / 2] + 16 * (k % 2), VALUE_AT[k / 2] + VALUE_BYTES);
     std::array::from_fn(|j| {
-        let from = VALUE_AT[s] + 8 * j;
+        let from = at + 8 * j;
         value_column(from, if from + 8 < end { from + 8 } else { end }, 0)
     })
 }
@@ -454,17 +454,15 @@ fn layout_limb(even: Option<usize>, odd: Option<usize>, flag: usize, missing: Op
 
 fn flushes_keccak() -> Flushes {
     let [pc, fp, flag_word, fill] = cols(KECCAK_HEAD, ["pc", "fp", "F", "fill"]);
-    let o_m = cols(KECCAK_HEAD, ["o_m0", "o_m1", "o_m2", "o_m3"]);
-    let [o_tail, o_b8, o_cap, o_out] = cols(KECCAK_HEAD, ["o_tail", "o_b8", "o_cap", "o_out"]);
+    let o_m = cols(KECCAK_HEAD, ["o_m0", "o_m1", "o_m2"]);
+    let [o_rest, o_out] = cols(KECCAK_HEAD, ["o_rest", "o_out"]);
     let o_x = cols(KECCAK_HEAD, ["o_x0", "o_x1"]);
     let flag = |k: usize| KECCAK_INW + k;
-    let [in_odd, out_odd, out_two, out_all, val, out_val] = [
+    let [in_odd, out_odd, val, state] = [
         KECCAK_FLAG_IN_ODD,
         KECCAK_FLAG_OUT_ODD,
-        KECCAK_FLAG_OUT_TWO,
-        KECCAK_FLAG_OUT_ALL,
         KECCAK_FLAG_VAL,
-        KECCAK_FLAG_OUT_VAL,
+        KECCAK_FLAG_STATE,
     ]
     .map(flag);
     let place: [usize; 8] = std::array::from_fn(|c| flag(KECCAK_FLAG_PLACE + c));
@@ -472,11 +470,7 @@ fn flushes_keccak() -> Flushes {
     let out = |w: usize| KECCAK_OUT + w;
     let mut flushes = Flushes::default();
     flushes.state_step(pc, fp);
-    let offsets = o_m
-        .into_iter()
-        .chain([o_tail, o_b8, o_cap, o_out])
-        .chain(o_x)
-        .map(|i| col(i, 0));
+    let offsets = o_m.into_iter().chain([o_rest, o_out]).chain(o_x).map(|i| col(i, 0));
     flushes.bytecode(
         pc,
         KECCAK_CNT_BC,
@@ -484,13 +478,11 @@ fn flushes_keccak() -> Flushes {
         offsets.chain([col(flag_word, 0)]).collect(),
     );
     let address = |cell: usize| match cell {
-        0..4 => prod(fp, o_m[cell], 0),
-        4..8 => prod(fp, o_tail, cell as u64 - 4),
-        8 => prod(fp, o_b8, 0),
-        _ => prod(fp, o_cap, (cell - KECCAK_READS) as u64),
+        0..3 => prod(fp, o_m[cell], 0),
+        _ => prod(fp, o_rest, cell as u64 - 3),
     };
     // The cells read: the nine message cells, each holding its lanes in the layout `in_odd` names (a limb with no lane
-    // `fill`) plus `keccak_limb_terms`, then the four capacity cells, then the two value cells.
+    // `fill`) plus `keccak_limb_terms`, then the four capacity cells, then the two value slots' four cells.
     let (even, odd) = (keccak_cell_lanes(false), keccak_cell_lanes(true));
     for cell in 0..KECCAK_STATE_CELLS {
         let limb = |e: Option<usize>, o: Option<usize>, high: bool| {
@@ -505,15 +497,19 @@ fn flushes_keccak() -> Flushes {
         ];
         flushes.memory(address(cell), KECCAK_CNT + cell, &values);
     }
-    for (s, &o_x) in o_x.iter().enumerate() {
-        let limbs = keccak_slot_limbs(s).map(|c| c.map_or(constant(E::ZERO), |c| prod(val, c, 0)));
-        flushes.memory(prod(fp, o_x, 0), KECCAK_CNT + KECCAK_STATE_CELLS + s, &limbs);
+    for k in 0..KECCAK_SLOT_CELLS {
+        let [lo, hi] = keccak_slot_limbs(k).map(|c| c.map_or(constant(E::ZERO), |c| prod(val, c, 0)));
+        let address = prod(fp, o_x[k / 2], (k % 2) as u64);
+        flushes.memory(
+            address,
+            KECCAK_CNT + KECCAK_STATE_CELLS + k,
+            &[lo, hi, constant(E::ZERO)],
+        );
     }
-    // The writes: the output state's cells in the layout `out_odd` names, a limb with no lane zero: cell 0 always, cell
-    // 1 under `out_two`, `out_all` or a placed write, cell 2 under `out_all` or a placed write of three cells, the rest
-    // under `out_all`. A value write `out_val` gives cell 0 the piece in its third limb. A placed write `place = 2c`, in
-    // the even layout, writes the output's 20 bytes at byte 2c and the cells' other bytes, the fills': limb `k` leaves
-    // its default, output lane `k`, for `keccak_place_limb`'s.
+    // The writes: the output state's cells in the layout `out_odd` names, a limb with no lane zero, under `state`; else
+    // a placed write `place = 2c`, in the even layout, of the output's 20 bytes at byte 2c and the cells' other bytes,
+    // the fills': limb `k` leaves its default, output lane `k`, for `keccak_place_limb`'s. Cell 0 always, cell 1 always,
+    // cell 2 under `state` or a placed write of three cells, the rest under `state`.
     let placed = |base: Form, k: usize| {
         let mut form = base;
         for (c, &f) in place.iter().enumerate().filter(|&(c, _)| k < 2 * placed_cells(2 * c)) {
@@ -527,10 +523,7 @@ fn flushes_keccak() -> Flushes {
         .enumerate()
         .filter(|&(c, _)| placed_cells(2 * c) == 3)
         .map(|(_, &f)| f);
-    let (two, three): (Vec<usize>, Vec<usize>) = (
-        [out_two, out_all].into_iter().chain(place).collect(),
-        [out_all].into_iter().chain(three).collect(),
-    );
+    let three: Vec<usize> = [state].into_iter().chain(three).collect();
     let base = KECCAK_CNT + KECCAK_READ_CELLS;
     for cell in 0..KECCAK_STATE_CELLS {
         let lane = |l: Option<usize>| l.map(out);
@@ -539,10 +532,9 @@ fn flushes_keccak() -> Flushes {
         let address = prod(fp, o_out, cell as u64);
         let (lo, hi) = (placed(lo, 2 * cell), placed(hi, 2 * cell + 1));
         match cell {
-            0 => flushes.memory(address, base + cell, &[lo, hi, prod(out_val, out(STATE_LANES), 0)]),
-            1 => flushes.memory_if_any(&two, address, base + cell, &[lo, hi, constant(E::ZERO)]),
+            0 | 1 => flushes.memory(address, base + cell, &[lo, hi, constant(E::ZERO)]),
             2 => flushes.memory_if_any(&three, address, base + cell, &[lo, hi, constant(E::ZERO)]),
-            _ => flushes.memory_if_any(&[out_all], address, base + cell, &[lo, hi, constant(E::ZERO)]),
+            _ => flushes.memory_if_any(&[state], address, base + cell, &[lo, hi, constant(E::ZERO)]),
         }
     }
     flushes
@@ -566,39 +558,36 @@ const JUMP_COLUMNS: &[&str] = &["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc
 // KECCAK's columns: these, then the input lanes `in_l` (q_keccak's slots), the output words (`keccak::output_words`),
 // the input words (`keccak::input_words`: the flags, bits of `F`, then words of the input lanes, `part_b` and
 // `part_a`), a read count `cnt_c` for each cell read (the nine message cells, the four capacity cells, the two value
-// cells) then each written, and `cnt_bc`. Only the head and the counts are committed: an input lane is a slot of
+// slots' four) then each written, and `cnt_bc`. Only the head and the counts are committed: an input lane is a slot of
 // q_keccak, and the output and input words' claims go to the Keccak reduction. The first 14 head columns ride
 // q_keccak's spare slots, `F`, `part_b` and `part_a` at `keccak::FLAG_SLOT`, `keccak::PART_B_SLOT` and
 // `keccak::PART_A_SLOT`. A placed write's other bytes: `fill_b` and `part_b` below the value, `part_a` and `fill_a`
 // past it (`keccak_place_limb`); `fill` is a read's limb with no lane.
 #[rustfmt::skip]
 const KECCAK_HEAD: &[&str] = &[
-    "pc", "fp", "F", "part_b", "part_a", "o_m0", "o_m1", "o_m2", "o_m3", "o_tail", "o_b8", "o_cap", "o_out", "o_x0",
-    "o_x1", "fill", "fill_b", "fill_a",
+    "pc", "fp", "F", "part_b", "part_a", "o_m0", "o_m1", "o_m2", "o_rest", "o_out", "o_x0", "o_x1", "fill", "fill_b",
+    "fill_a",
 ];
 /// The message cells a `KECCAK` reads: a block's nine.
 pub const KECCAK_READS: usize = 9;
 /// The capacity cells a `KECCAK` reads, lanes 17..25 two to a cell.
 pub const KECCAK_CAP_CELLS: usize = 4;
-/// The cells a state takes in memory, which a `KECCAK` under `out_all` writes: its rate in a layout, then its capacity.
+/// The cells a state takes in memory, which a `KECCAK` under `state` writes: its rate in a layout, then its capacity.
 pub const KECCAK_STATE_CELLS: usize = KECCAK_READS + KECCAK_CAP_CELLS;
-/// The value cells a `KECCAK` reads, one a value.
-pub const KECCAK_SLOT_CELLS: usize = 2;
-/// The cells a `KECCAK` reads: a state's, then the value cells.
+/// The cells of a `KECCAK`'s two value slots, two each.
+pub const KECCAK_SLOT_CELLS: usize = 4;
+/// The cells a `KECCAK` reads: a state's, then the value slots'.
 pub const KECCAK_READ_CELLS: usize = KECCAK_STATE_CELLS + KECCAK_SLOT_CELLS;
-/// `KECCAK`'s flags, bit `k` of its flag word `F`: the message cells' layout, the written state's, its cells 0 and 1
-/// written, all thirteen written, the value cells read, a placed write, a value write.
+/// `KECCAK`'s flags, bit `k` of its flag word `F`: the message cells' layout, the written state's, the value slots
+/// read, the state written, then the eight placed writes, `place = 2c` at `KECCAK_FLAG_PLACE + c`. A row writes the
+/// state or places a value: exactly one of `state` and the placed writes.
 pub const KECCAK_FLAG_IN_ODD: usize = 0;
 pub const KECCAK_FLAG_OUT_ODD: usize = 1;
-pub const KECCAK_FLAG_OUT_TWO: usize = 2;
-pub const KECCAK_FLAG_OUT_ALL: usize = 3;
-/// Input bytes 42 to 62 and 62 to 82 are the values in the cells `o_x0` and `o_x1`.
-pub const KECCAK_FLAG_VAL: usize = 4;
-/// The eight placed writes, `place = 2c` at `KECCAK_FLAG_PLACE + c`.
-pub const KECCAK_FLAG_PLACE: usize = 5;
-/// Cell 0 written as a value cell: the output's first 20 bytes.
-pub const KECCAK_FLAG_OUT_VAL: usize = 13;
-pub const KECCAK_FLAGS: usize = 14;
+/// Input bytes 42 to 62 and 62 to 82 are the values in the slots `o_x0` and `o_x1`.
+pub const KECCAK_FLAG_VAL: usize = 2;
+pub const KECCAK_FLAG_STATE: usize = 3;
+pub const KECCAK_FLAG_PLACE: usize = 4;
+pub const KECCAK_FLAGS: usize = 12;
 /// The columns of the flag word and of a placed write's partial fills.
 pub const KECCAK_FLAG_COL: usize = col_index(KECCAK_HEAD, "F");
 pub const KECCAK_PART_B_COL: usize = col_index(KECCAK_HEAD, "part_b");
@@ -1079,7 +1068,7 @@ mod tests {
     // the expected accesses, and that the reads pin every input bit.
     use super::keccak_model::{Flags, Rng, cell_lanes, le, message_limb, placed_cells, slot_cells, writes};
 
-    /// Every valid flag word, of the `2^14`.
+    /// Every valid flag word, of the `2^12`.
     fn valid_words() -> Vec<u64> {
         (0..1u64 << KECCAK_FLAGS)
             .filter(|&w| crate::keccak_flags_are_valid(w))
@@ -1146,17 +1135,10 @@ mod tests {
         for (name, v) in named {
             cols[head(name)] = E::from(K(v));
         }
-        for c in 0..4 {
+        for c in 0..3 {
             cols[head(&format!("o_m{c}"))] = gpow(10 + c as u64);
         }
-        let operands = [
-            ("o_tail", 20),
-            ("o_b8", 30),
-            ("o_cap", 40),
-            ("o_out", 50),
-            ("o_x0", 60),
-            ("o_x1", 70),
-        ];
+        let operands = [("o_rest", 20), ("o_out", 50), ("o_x0", 60), ("o_x1", 70)];
         for (name, offset) in operands {
             cols[head(name)] = gpow(offset);
         }
@@ -1175,9 +1157,8 @@ mod tests {
         let cell = |limbs: [u64; 3]| limbs.map(|x| E::from(K(x)));
         let mut accesses = Vec::new();
         let cell_addr = |c: usize| match c {
-            0..4 => addr(10 + c as u64),
-            4..8 => addr(20 + c as u64 - 4),
-            _ => addr(30),
+            0..3 => addr(10 + c as u64),
+            _ => addr(20 + c as u64 - 3),
         };
         for c in 0..KECCAK_READS {
             let limb = |lane| message_limb(fl, &a, lane, fill);
@@ -1185,10 +1166,10 @@ mod tests {
             accesses.push((cell_addr(c), cell([limb(lo), limb(hi), 0])));
         }
         for k in 0..4 {
-            accesses.push((addr(40 + k as u64), cell([a[17 + 2 * k], a[18 + 2 * k], 0])));
+            accesses.push((addr(26 + k as u64), cell([a[17 + 2 * k], a[18 + 2 * k], 0])));
         }
-        for (s, value) in slot_cells(fl, &a).into_iter().enumerate() {
-            accesses.push((addr(60 + 10 * s as u64), cell(value)));
+        for (k, value) in slot_cells(fl, &a).into_iter().enumerate() {
+            accesses.push((addr(60 + 10 * (k as u64 / 2) + k as u64 % 2), cell(value)));
         }
         // A placed write's limbs wholly below its value are `fill_b`, wholly past it `fill_a`; a limb it covers in part
         // has `part_b`'s bytes below it and `part_a`'s past it, at their own byte positions.
@@ -1260,9 +1241,7 @@ mod tests {
         let t = &tables()[OP_KECCAK];
         let mut words = valid_words();
         // The written cells' flags change no read.
-        let writes = (1u64 << KECCAK_FLAG_OUT_ODD | 1 << KECCAK_FLAG_OUT_TWO | 1 << KECCAK_FLAG_OUT_ALL)
-            | 0xff << KECCAK_FLAG_PLACE
-            | 1 << KECCAK_FLAG_OUT_VAL;
+        let writes = 1u64 << KECCAK_FLAG_OUT_ODD | 1 << KECCAK_FLAG_STATE | 0xff << KECCAK_FLAG_PLACE;
         words.sort_by_key(|w| w & !writes);
         words.dedup_by_key(|w| *w & !writes);
         let mut rng = Rng(0x0bad_cafe_f00d_1234);
@@ -1270,7 +1249,7 @@ mod tests {
             let row = row(&mut rng, word, &t.columns);
             let parts = [row.cols[head("part_b")].c0, row.cols[head("part_a")].c0];
             let a: [u64; 25] = std::array::from_fn(|l| row.cols[KECCAK_IN + l].c0);
-            // The cells read: the thirteen and the two value cells.
+            // The cells read: the thirteen and the value slots' four.
             let reads = |cols: &[E]| -> Vec<u64> {
                 let eval = |forms: &[Form]| forms.iter().map(|f| f.evaluate(cols)).collect::<Vec<E>>();
                 let pairs = t.flushes.push.iter().zip(&t.flushes.pull).map(|(p, _)| eval(p));

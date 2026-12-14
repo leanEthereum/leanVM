@@ -67,7 +67,7 @@ fn main(frame0: usize) -> usize {
 
 /// The loop over `iterations`, its first frame at `frame0`, with `prefix` run in main's frame before it. With `heap`,
 /// each iteration allocates two buffers of `HEAP / 2` cells, at its first instruction and after its `DEREF`s. With
-/// `keccak`, each iteration runs a `KECCAK` of its hinted cells after its `DEREF`s, into its frame cell 50, its value
+/// `keccak`, each iteration runs a `KECCAK` of its hinted cells after its `DEREF`s, placed into its frame cells 50 and 51, its value
 /// slots at cells 52 and 53. An iteration that takes the extra path pops one more entry of `pad`, or with `heap` allocates
 /// one more buffer, in its frame and at the same frame cells as the others.
 fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, prefix: [Op; 2]) -> Run {
@@ -92,16 +92,18 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
     ];
     body.extend((0..4).map(|k| deref(8 + k, 24 + k)));
     if keccak {
-        // The value slots, which a row without `val` reads as zero.
+        // The value slots, which a row without `val` reads as zero, and the state's cells 3 to 12, zero.
         body.extend([set(52, F192::ZERO), set(53, F192::ZERO)]);
+        body.extend((54..64).map(|c| set(c, F192::ZERO)));
         body.push(Op::Keccak {
-            m: [1, 2, 3, 4],
-            tail: 8,
-            b8: 5,
-            cap: 8,
+            m: [1, 2, 3],
+            rest: 54,
             out: 50,
             x: [52, 52],
-            flags: KeccakFlags::default(),
+            flags: KeccakFlags {
+                place: Some(0),
+                ..KeccakFlags::default()
+            },
         });
     }
     // To the extra path if cell 34 is nonzero, in this frame, whose address is cell 35.

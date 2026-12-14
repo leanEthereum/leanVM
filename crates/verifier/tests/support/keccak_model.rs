@@ -22,11 +22,6 @@ pub fn value(h: &[u64; 25]) -> [u8; 20] {
     v
 }
 
-/// A value cell: a value's bytes in its three limbs, zero past them.
-pub fn value_cell(v: &[u8]) -> [u64; 3] {
-    [le(&v[..8]), le(&v[8..16]), le(&v[16..])]
-}
-
 /// Up to eight bytes, little endian.
 pub fn le(b: &[u8]) -> u64 {
     let mut x = [0u8; 8];
@@ -45,18 +40,15 @@ pub fn cell_lanes(odd: bool, cell: usize) -> (Option<usize>, Option<usize>) {
     }
 }
 
-/// A flag word, read by name: bit 0 `odd`, 1 `out_odd`, 2 `out_two`, 3 `out_all`, 4 `val`, 5 to 12 `place = 2c`, 13
-/// `out_val`.
+/// A flag word, read by name: bit 0 `odd`, 1 `out_odd`, 2 `val`, 3 `state`, 4 to 11 `place = 2c`.
 #[derive(Clone, Copy, Debug)]
 pub struct Flags {
     pub odd: bool,
     pub out_odd: bool,
-    pub out_two: bool,
-    pub out_all: bool,
     pub val: bool,
+    pub state: bool,
     /// The byte offset of a placed write.
     pub place: Option<usize>,
-    pub out_val: bool,
 }
 
 impl Flags {
@@ -65,21 +57,18 @@ impl Flags {
         Self {
             odd: f(0),
             out_odd: f(1),
-            out_two: f(2),
-            out_all: f(3),
-            val: f(4),
-            place: (0..8).find(|&c| f(5 + c)).map(|c| 2 * c),
-            out_val: f(13),
+            val: f(2),
+            state: f(3),
+            place: (0..8).find(|&c| f(4 + c)).map(|c| 2 * c),
         }
     }
 
-    /// The description's validity rule: no bit from 14 on, at most one write mode (`out_two`, `out_all`, a placed
-    /// write, `out_val`), the odd output layout only for a state, the value cells read only on an even row.
+    /// The description's validity rule: no bit from 12 on, exactly one write mode (the state or a placed write), the
+    /// odd output layout only for the state, the value slots read only on an even row.
     pub fn valid(word: u64) -> bool {
         let x = Self::of(word);
-        let places = (word >> 5 & 0xff).count_ones();
-        let modes = places + u32::from(x.out_two) + u32::from(x.out_all) + u32::from(x.out_val);
-        word >> 14 == 0 && modes <= 1 && !(x.out_odd && (places == 1 || x.out_val)) && !(x.val && x.odd)
+        let modes = (word >> 4 & 0xff).count_ones() + u32::from(x.state);
+        word >> 12 == 0 && modes == 1 && !(x.out_odd && !x.state) && !(x.val && x.odd)
     }
 }
 
@@ -107,14 +96,19 @@ pub fn message_limb(fl: Flags, a: &[u64; 25], lane: Option<usize>, fill: u64) ->
     u64::from_le_bytes(bytes)
 }
 
-/// The two value cells `o_x0` and `o_x1` read: under `val` input bytes 42 to 62 and 62 to 82, each a value cell; zero
-/// without.
-pub fn slot_cells(fl: Flags, a: &[u64; 25]) -> [[u64; 3]; 2] {
+/// The four cells the value slots `o_x0` and `o_x1` read: under `val` input bytes 42 to 62 and 62 to 82, each at a
+/// slot's bytes 0 to 20, zero at its bytes 20 to 32; zero without.
+pub fn slot_cells(fl: Flags, a: &[u64; 25]) -> [[u64; 3]; 4] {
     if !fl.val {
-        return [[0; 3]; 2];
+        return [[0; 3]; 4];
     }
     let bytes = input_bytes(a);
-    [value_cell(&bytes[42..62]), value_cell(&bytes[62..82])]
+    let slot = |at: usize| {
+        let v = &bytes[at..at + 20];
+        [[le(&v[..8]), le(&v[8..16]), 0], [le(&v[16..]), 0, 0]]
+    };
+    let ([c0, c1], [c2, c3]) = (slot(42), slot(62));
+    [c0, c1, c2, c3]
 }
 
 /// The cells a placed write at byte `o` writes: two, or three when the value passes byte 32.
@@ -140,17 +134,7 @@ pub fn writes(fl: Flags, h: &[u64; 25], prior: [u64; 6]) -> Vec<(u64, [u64; 3])>
             })
             .collect();
     }
-    if fl.out_val {
-        return vec![(0, value_cell(&value(h)))];
-    }
-    let n = if fl.out_all {
-        13
-    } else if fl.out_two {
-        2
-    } else {
-        1
-    };
-    (0..n)
+    (0..13)
         .map(|k| {
             let (lo, hi) = if k < 9 {
                 cell_lanes(fl.out_odd, k)

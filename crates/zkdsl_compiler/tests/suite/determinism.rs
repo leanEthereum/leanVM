@@ -33,22 +33,22 @@ use zkdsl_compiler::parse;
 #[rustfmt::skip]
 const GOLDEN: &[(&str, &str)] = &[
     ("conditionals", "29e445347e9b626f70d8a6697098fd4b4c185df75382cebb7477d281c911f935"),
-    ("const_params", "a908babebacfcb7c2dc31e4a0c9f71e273b59e173d95f9875e2b690df73d27a6"),
+    ("const_params", "e28f6833060f1010836cde7125227256d32614c3183688460b54760c4357ced2"),
     ("fibonacci", "d10f65f1881539f1db2ca6c4724d18cfd3c68d67eb656049cd2051ee6b15a0fe"),
-    ("hash_heap_chain", "18e35e3c9560734d1a9b11eeee581e4b0589f133cfecb82691ce187312d0f162"),
-    ("hash_slices", "e7b1a38d78db1ceb280e3dab484eca5ab0ee040738f3843d9616d4e0b9b78c04"),
+    ("hash_heap_chain", "26c4b07c6aa0c9f1739693edca1acd89de9ea89b7e16afa84018bc2a11ee5dbb"),
+    ("hash_slices", "44ccada21f2bf80da49e0700e893e49d9e4806aad2fcff4c023e9f263e9b4282"),
     ("heapbuf_dyn", "2b2077e61104e3a0bd669617dc0bb5101aceefb6287126091917421ddc4741c4"),
     ("hint", "d2ca9d1ee27f10d2906f1a80c45874ab9607f32c556176dd986b8765f324a284"),
     ("identities", "25f406bb603e5c11e10d00e4c2823644e19d13908629563168922c2c635c4b05"),
-    ("inline", "45e97139ff9796ee34db4fb4724568870acbf230c7934b7c258ee539a4f93db3"),
+    ("inline", "ecb1a73943b2af622ed6c578b268be27e4d3c970475d9d37ef5684fe3917de7d"),
     ("loop_scopes", "56362921d21a83ec688d05428c1f3bf853926e6d3dd680781ffd20be2df6480e"),
     ("match", "4026b196b867f7a084f7312f1dde1779cfcf1e92406491e82ec4dc9496f010a9"),
     ("match_arms", "1b75ea7001db3f0f9d94fba27f565e5bef46676d82cca731da4637704957f1b1"),
     ("nested", "454e950ceed32797e93ef15d548dc91a7e3058b5346ed5a78ea8da9562464801"),
     ("runtime_loop", "efcbaea035850310b47c887071e475c366ad6dce3c016d0b62a8fb04f840b715"),
     ("scoping", "aa4497940fbd08fac861fe706dce4c47ed3f96fbabb9fa5a959be8c7438720f0"),
-    ("unroll", "f20ce331c929a3becf2024a980e1262f8b1bd30c648cd94e7021e80fed589f8d"),
-    ("wots_walk", "423274c31b225d788c07968a314bf04a9fad252b6f1530cfc0d1f22cc814ef93"),
+    ("unroll", "f6526d295f07b92addfb0d173bb496f3eb9317aa75074c90555646f3f370b4af"),
+    ("wots_walk", "9f9c52900091d59774a6deb16a5fe56e50963f51afac9dc34df7c2d46a24853d"),
 ];
 
 fn digest(p: &Program) -> String {

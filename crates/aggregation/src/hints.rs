@@ -100,9 +100,9 @@ fn le(bytes: &[u8]) -> F192 {
     F192::new(u64::from_le_bytes(out), 0, 0)
 }
 
-/// A 20-byte value as a value cell: its bytes in the three limbs, zero past them.
-pub(super) fn value_cell(value: &[u8; lx::N]) -> F192 {
-    F192::new(le(&value[..8]).c0, le(&value[8..16]).c0, le(&value[16..]).c0)
+/// A 20-byte value as a slot: two cells holding its bytes, zero past them.
+pub(super) fn value_slot(value: &[u8; lx::N]) -> [F192; 2] {
+    [pack_16_bytes(value), le(&value[16..])]
 }
 const _: () = assert!(lx::N == 20 && lean_sphincs::internals::N == 20);
 
@@ -111,10 +111,10 @@ pub(super) fn randomizer_hint(r: &[u8; lx::N]) -> Vec<F192> {
     vec![pack_16_bytes(r), le(&r[16..])]
 }
 
-/// Value cells, in order: a key's chain starts (one `wots_chain` entry; the guest does not read the start of a chain
-/// at the top digit, whose end it is), or a path's siblings from the leaf's level up.
-pub(super) fn value_cells(values: &[[u8; lx::N]]) -> Vec<F192> {
-    values.iter().map(value_cell).collect()
+/// Slots, in order: a key's chain starts (one `wots_chain` entry; a chain at the top digit's start is its end), or a
+/// path's siblings from the leaf's level up.
+pub(super) fn value_slots(values: &[[u8; lx::N]]) -> Vec<F192> {
+    values.iter().flat_map(value_slot).collect()
 }
 
 /// `BE32(v)` where an address's `w3` sits in its cell 2: its first two bytes at bits 48 to 64, its last two at 64 to 80.
@@ -211,9 +211,9 @@ pub(super) fn lean_xmss_hints(
             windows.map(|x| count((x % (1 << LX_WINDOW)) as usize)).collect(),
         ),
         ("lx_digits", digit_hints(&x, DIGIT_GROUP, lx::CHAIN_LEN)),
-        ("wots_chain", value_cells(values)),
+        ("wots_chain", value_slots(values)),
         ("lx_stream", grid),
-        ("lx_sibs", value_cells(sig_path(sig))),
+        ("lx_sibs", value_slots(sig_path(sig))),
         ("lx_q", lean_xmss_q(index)),
     ];
     Ok(hints)
@@ -317,20 +317,20 @@ pub(super) fn lean_sphincs_hints_at(
     ];
     for (&s, tree) in leaves.iter().zip(sig_fors(sig)) {
         let high = (s / half * half) as u64;
-        hints.push(("sp_fors", vec![value_cell(tree.secret())]));
-        hints.push(("sp_fors_sibs", value_cells(tree.path())));
+        hints.push(("sp_fors", value_slot(tree.secret()).to_vec()));
+        hints.push(("sp_fors_sibs", value_slots(tree.path())));
         hints.push((
             "sp_fors_q",
             (0..=FORS_HEIGHT / 2).map(|z| index_word(high >> z)).collect(),
         ));
     }
     for ((x, (grid, _), path), layer_sig) in streams.into_iter().zip(layers) {
-        hints.push(("sp_sibs", value_cells(path)));
+        hints.push(("sp_sibs", value_slots(path)));
         let counter = layer_sig.counter().to_be_bytes().map(|b| count(b.into()));
         hints.push(("sp_ctr", counter.to_vec()));
         hints.push(("sp_stream", grid));
         hints.push(("sp_digits", digit_hints(&x, 1, CHAIN_LEN)));
-        hints.push(("wots_chain", value_cells(layer_sig.wots())));
+        hints.push(("wots_chain", value_slots(layer_sig.wots())));
     }
     hints.push(("sp_top_q", top_q.collect()));
     (hints, valid && signed == *pk_root(pk))
