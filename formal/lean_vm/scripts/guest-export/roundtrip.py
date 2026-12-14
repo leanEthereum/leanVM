@@ -111,7 +111,7 @@ def render(op):
         written = (13 if "state" in set_ else 2 if "two" in set_
                    else (2 * int(set_["place"]) + 20 + 15) // 16)
         return (f"KECCAK fp[{out}..+{written}] = keccak_f({','.join(f'fp[{v}]' for v in m)}, tail=fp[{tail}..+4], "
-                f"b8=fp[{b8}], cap=fp[{cap}..+4], x=fp[{x[0]}],fp[{x[1]}]) {flags}")
+                f"b8=fp[{b8}], cap=fp[{cap}..+4], x=fp[{x[0]}..+2],fp[{x[1]}..+2]) {flags}")
     raise ValueError(op)
 
 
