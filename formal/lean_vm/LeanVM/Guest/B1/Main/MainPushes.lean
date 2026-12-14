@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.Main.MainGoalsG
 public import LeanVM.Guest.B1.Main.RawAt
 public import LeanVM.Guest.B1.Main.RelAtInP
 public import LeanVM.Guest.B1.Sig.XmssComplete
-import LeanVM.Guest.B1.Sig.ClaimRaw
 import LeanVM.Guest.B1.Sig.XmssVerify
 public import LeanVM.Guest.B1.Sig.PopsKit
 import LeanVM.Guest.ValRef
@@ -57,7 +56,7 @@ open LeanVM.Guest.B1.Digest (claimCells)
 
 /-- **Iteration `i`'s entries**: its raw index, then its signature's check's. -/
 noncomputable def l2Pops {nrx X cv tb bb : ℕ} {Lin : Layout} (D : RawXData nrx X cv tb bb Lin) (i : ℕ) : List Pop :=
-  ("raw_index", [gen ^ D.slot i]) :: Sig.xmssPops (D.pk i) (D.msg i) (D.sig i)
+  ("raw_index", [gen ^ D.slot i]) :: Sig.xmssPops (D.pk i) (D.index i) (D.msg i) (D.sig i)
 
 theorem main_loop2_loop : coreProgram.loop fn_idx% «main_loop2» = true := by decide +kernel
 
@@ -96,10 +95,10 @@ theorem rawX_stepP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrx X cv tb 
     show gen ^ tb * (gen ^ D.slot i * gen ^ D.slot i * (gen ^ D.slot i * gen ^ D.slot i) * gen ^ D.slot i) = _
     simp only [← pow_add]
     congr 1; simp only [claimCells]; ring
-  have hv := (Sig.xmss_verifyFields_iff _ _ _).mpr ((Sig.xmss_verify_iff _ _ _).mp (D.verify i hi))
+  have hv := (Sig.xmss_verifyFields_iff _ (D.index i) _ _).mpr ((Sig.xmss_verify_iff _ (D.index i) _ _).mp (D.verify i hi))
   have hc : Sig.ClaimAt rd (l2σ rd i nrx X cv tb bb (D.slot i) Sig.xSigner)
-      (Sig.lxRaw (Node.LeanXmssClaim.cells ((D.pk i).toPublicKey, D.msg i))) := by
-    rw [hsg, Sig.lxRaw_cells]; exact D.claim rd hl hL i hi
+      (Node.LeanXmssClaim.toClaim ((D.pk i).toPublicKey, D.msg i)) := by
+    rw [hsg]; exact D.claim rd hl hL i hi
   have hbb : Sig.ByteBits rd (l2σ rd i nrx X cv tb bb (D.slot i) Sig.xBb) := D.bytes rd hl hL
   obtain ⟨σ', hext, ⟨hσ', hpops⟩, hseg⟩ := Sig.verify_lean_xmss_complete (C := T)
     (fun j hj => hl j (by omega)) hbb hc hv
@@ -131,7 +130,7 @@ theorem rawX_stepP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrx X cv tb 
     exact hpre
   -- the path
   have hF : FallPops rd σ' (l2PreT ++ Sig.xSeg ++ l2PostA)
-      ([("raw_index", [σ' (.n (val% «main_loop2» "idx"))])] ++ Sig.xmssPops (D.pk i) (D.msg i) (D.sig i) ++ []) :=
+      ([("raw_index", [σ' (.n (val% «main_loop2» "idx"))])] ++ Sig.xmssPops (D.pk i) (D.index i) (D.msg i) (D.sig i) ++ []) :=
     ((l2Pre_fallPops rd σ').append (hpops σ' fun _ _ => rfl)).append (l2PostA_fallPops rd σ')
   obtain ⟨es1, hw1, hc1, hp1⟩ := hF
   set ct : Ev := if σ' (.n (val% «main_loop2» "s5#2")) = 0 then .skip fn_idx% «main_loop2»
@@ -289,7 +288,7 @@ theorem gen_pow_count' {n : ℕ} : gen ^ n = Hints.count n := by
 
 /-- **`main_loop2`'s entries are the honest pushes' raw leanXMSS segment**, stream by stream. -/
 theorem rawX_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation bytecode iv s w)
-    (d0 : LeanXmssClaim × LeanXmss.Signature) :
+    (d0 : LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature) :
     SameStreams ((List.range' 0 ((hRawX s w).length - 0)).flatMap (l2Pops (rawXD fs fp hn d0)))
       ((w.xmssSignatures.zip (coveragePlan s.claims.xmss (w.xmssSignatures.map (·.1))
           (w.children.map (·.statement.claims.xmss))).directSlots).flatMap
@@ -305,7 +304,7 @@ theorem rawX_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation 
     show gen ^ (slotsOf (xPlan s w)).getD i 0 = _
     rw [rawXD_slot hi, gen_pow_count']
   rw [l2Pops, e]
-  exact (SameStreams.refl [_]).append (Sig.xmssPops_sameStreams _ _ _)
+  exact (SameStreams.refl [_]).append (Sig.xmssPops_sameStreams _ _ _ _)
 
 end
 end LeanVM.Guest.B1.Main

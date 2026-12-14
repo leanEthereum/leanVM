@@ -8,8 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsPops
-public import LeanVM.Guest.B1.Sig.SphincsHonestRef
-public import LeanVM.Guest.B1.Sig.ClaimRaw
+public import LeanVM.Guest.B1.Sig.SphincsHints
 public import LeanVM.Guest.B1.Sig.Frame
 public import LeanVM.Guest.Memory.Regions
 import LeanVM.Guest.B1.Sig.SphincsLinksAll
@@ -30,12 +29,13 @@ satisfying `sphincsRef`, the pointer's and the table's words theirs, complete it
 (`sphincs_complete_of_sat`) wherever the call relation reads `sp_layer` as `spLayerR`: the
 valuation taking `sphMap.sig ρ` on `sphLo ..< sphHi` and `σ` elsewhere (`sphPatch`).
 
-A verifying signature's honest words (`sphHonest`) satisfy `sphincsRef` (`sphincsRef_honest`), so
-`verify_lean_sphincs_complete`: the statements hold and pop the signature's entries in the guest's
-order (`sphSegPops`, the hints stream by stream: `sphSegPops_sameStreams`), each layer's call
-splicing in its own (`spLayerPops`). Each call (`sph_seg_calls`) is on the words its argument terms
-take, and `sp_layer` is complete there (`sp_layer_honest`), loading only the window table's first
-`256` words. The check's own two loads of the window table are there too (`sphHonest_tab`).
+The check pops the signature's hints (`sphSegPops`, `verify_lean_sphincs_complete`) when the names'
+runs spell them (`HonestPops`), each layer's call's entries spliced in (`spLayerPops`).
+
+Each call of the check (`sph_seg_calls`) is on the words its argument terms take, returning into
+its leaf's. The check's four loads of the window table, at the digest's hinted bytes, are at its
+words below `256` when those bytes are exponents below `256` (`sph_tab_words`). `sp_layer` loads
+only the window table, at its counter's bytes (`sl_atoms_ok`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -97,34 +97,6 @@ theorem sphincs_complete_of_sat {C : CallRel} {rd : Reader} {σ : Val} {ρ : Sph
       subst h1 h2
       exact (sphPatch_in h3 h4).symm
 
-/-! ## The honest check -/
-
-section Honest
-
-variable {rd : Reader} {pk : Sphincs.PublicKey} {m : HashSig.Message} {sig : Sphincs.Signature}
-
-/-- **`verify_lean_sphincs` is complete**: where `C` reads `sp_layer` as `spLayerR`, on a memory
-holding its first `256` words, the window table at `sphBb` and, at the pointer, the claim of `(pk, m)`
-(`spRaw` of its cells, `spRaw_cells`), when `sig` verifies `m` under `pk`, its statements hold of
-`sphPatch` of the honest words, which changes `σ` only on `sphLo ..< sphHi`; under any valuation
-agreeing with it below `sphHi` they pop `sphSegPops`, the layers' calls splicing in `spLayerPops`. -/
-theorem verify_lean_sphincs_complete {C : CallRel} {σ : Val}
-    (hC : ∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets) (hm : MemOK rd 256)
-    (hbb : ByteBits rd (σ sphBb))
-    (hc : ClaimAt rd (σ sphSigner) (Node.LeanSphincsClaim.toClaim (pk, m)))
-    (hv : Sphincs.verifyWithKeccak pk m sig = true) :
-    Completes C rd sphLo sphHi sphSeg σ fun σ' =>
-      σ' = sphPatch σ (sphHonest rd (σ sphBb) (σ sphSigner) pk m sig) ∧
-        ∀ σ'', AgreeBelow sphHi σ' σ'' → SplicePops rd σ'' sphSeg
-          [spLayerPops pk m sig 0, spLayerPops pk m sig 1, spLayerPops pk m sig 2] (sphSegPops pk m sig) := by
-  rw [← spRaw_cells] at hc
-  refine (sphincs_complete_of_sat hC (sphincsRef_honest hm hbb hc hv) rfl rfl).mono le_rfl le_rfl
-    fun σ' h => ⟨h, fun σ'' hag => ?_⟩
-  subst h
-  rw [← sphSegPops_honest (rd := rd) (bb := σ sphBb) (p := σ sphSigner)]
-  exact sphincs_splicePops (fun k h1 h2 => by rw [← hag k h2, sphPatch_in h1 h2])
-    (fun i hi => ⟨_, shFw_lt hi, rfl⟩) (fun j hj => ⟨_, shWin_lt hj, rfl⟩) _ _ _
-
 /-! ## The calls -/
 
 /-- A call's argument or returned value: read through the map as its term, or the window table. -/
@@ -163,18 +135,15 @@ theorem sphArgsOk_map {σ' : Val} {ρ : SphName → E}
       rfl
   | [], _ :: _, h | _ :: _, [], h => by simp [sphArgsOk] at h
 
-/-- **The segment's calls at the honest words**: layer `l`'s call of `sp_layer`, entered, on its
+/-- **The segment's calls at any names' words**: layer `l`'s call of `sp_layer`, entered, on its
 arguments' words, returning into its leaf's. -/
-theorem sph_seg_calls {σ σ' : Val} (hσ' : σ' = sphPatch σ (sphHonest rd (σ sphBb) (σ sphSigner) pk m sig))
+theorem sph_seg_calls {σ σ' : Val} {ρ : SphName → E} (hσ' : σ' = sphPatch σ ρ) (hbb : ρ .bb = σ sphBb)
     {es : List Ev} (hw : walk σ' sphSeg = .fall es) :
     (calls es).map (fun c => (c.f, c.args.map σ', c.rets.map σ', c.taken)) = (List.range 3).map fun l =>
-      (fn_idx% «sp_layer», (spLayerArgs l).map (Tm.eval (sphHonest rd (σ sphBb) (σ sphSigner) pk m sig)),
-        [sphHonest rd (σ sphBb) (σ sphSigner) pk m sig (.leaf l 0),
-          sphHonest rd (σ sphBb) (σ sphSigner) pk m sig (.leaf l 1)], true) := by
-  set ρ := sphHonest rd (σ sphBb) (σ sphSigner) pk m sig
+      (fn_idx% «sp_layer», (spLayerArgs l).map (Tm.eval ρ), [ρ (.leaf l 0), ρ (.leaf l 1)], true) := by
   have hσ : ∀ k, sphLo ≤ k → k < sphHi → σ' (.n k) = sphMap.sig ρ (.n k) := fun k h1 h2 => by
     rw [hσ', sphPatch_in h1 h2]
-  have hb : σ' sphBb = ρ .bb := by rw [hσ', sphPatch_out sph_pre_lo.2]; rfl
+  have hb : σ' sphBb = ρ .bb := by rw [hσ', sphPatch_out sph_pre_lo.2, hbb]
   rw [calls_chkS sphSeg sphEx sph_chk hw, List.map_map]
   have hc := sph_calls_chk
   simp only [sphCallsChk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at hc
@@ -193,34 +162,37 @@ theorem sph_seg_calls {σ σ' : Val} (hσ' : σ' = sphPatch σ (sphHonest rd (σ
 
 /-! ## The window table's loads -/
 
-/-- The window table's two pointers in the check, `tabs · e` of its two `byte_value`s. -/
+/-- The window table's four pointers in the check, `tabs · junk[j]` of the digest's hinted bytes,
+`j` in the order of the loads. -/
 def sphTabPtrs : List ℕ :=
-  [val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i0:byte_value.s1#0",
-    val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i2:byte_value.s1#0"]
+  [val% «main_loop3» "s3.i4:verify_lean_sphincs.s87#0", val% «main_loop3» "s3.i4:verify_lean_sphincs.s87#5",
+    val% «main_loop3» "s3.i4:verify_lean_sphincs.s87#11", val% «main_loop3» "s3.i4:verify_lean_sphincs.s87#18"]
 
 theorem sph_tab_terms :
-    ((sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i0:byte_value.s1#0")).1.eqb
-        (.mul (.v .bb) (.v (.rand 1))) &&
-      (sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i2:byte_value.s1#0")).1.eqb
-        (.mul (.v .bb) (.v (.rand 2)))) = true := by decide +kernel
+    ((sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s87#0")).1.eqb (.mul (.v .bb) (.v (.junk 2))) &&
+      (sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s87#5")).1.eqb (.mul (.v .bb) (.v (.junk 3))) &&
+      (sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s87#11")).1.eqb (.mul (.v .bb) (.v (.junk 4))) &&
+      (sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s87#18")).1.eqb (.mul (.v .bb) (.v (.junk 1)))) =
+      true := by decide +kernel
 
-/-- **The window table's pointers at the honest words** are the table's words below `256`: `R`'s
-last two bytes. -/
-theorem sphHonest_tab {bb p : E} :
-    ∀ k ∈ sphTabPtrs, ∃ v < 256, sphMap.sig (sphHonest rd bb p pk m sig) (.n k) = bb * gen ^ v := by
+/-- **The window table's pointers at names' words** are the table's words below `256` when the
+digest's hinted bytes `junk[1]` to `junk[4]` are exponents below `256`. -/
+theorem sph_tab_words {ρ : SphName → E} (hj : ∀ j, 1 ≤ j → j ≤ 4 → ∃ v < 256, ρ (.junk j) = gen ^ v) :
+    ∀ k ∈ sphTabPtrs, ∃ v < 256, sphMap.sig ρ (.n k) = ρ .bb * gen ^ v := by
   have h := sph_tab_terms
   simp only [Bool.and_eq_true] at h
+  obtain ⟨⟨⟨h2, h3⟩, h4⟩, h1⟩ := h
   intro k hk
   simp only [sphTabPtrs, List.mem_cons, List.not_mem_nil, or_false] at hk
-  rcases hk with rfl | rfl
-  · refine ⟨_, ((shR sig).getD 16 0).toNat_lt, ?_⟩
-    show (sphMap.e _).1.eval _ = _
-    rw [Tm.eqb_sound h.1]
-    rfl
-  · refine ⟨_, ((shR sig).getD 17 0).toNat_lt, ?_⟩
-    show (sphMap.e _).1.eval _ = _
-    rw [Tm.eqb_sound h.2]
-    rfl
+  rcases hk with rfl | rfl | rfl | rfl
+  · obtain ⟨v, hv, e⟩ := hj 2 (by omega) (by omega)
+    exact ⟨v, hv, by show (sphMap.e _).1.eval _ = _; rw [Tm.eqb_sound h2, Tm.eval, Tm.eval, Tm.eval, e]⟩
+  · obtain ⟨v, hv, e⟩ := hj 3 (by omega) (by omega)
+    exact ⟨v, hv, by show (sphMap.e _).1.eval _ = _; rw [Tm.eqb_sound h3, Tm.eval, Tm.eval, Tm.eval, e]⟩
+  · obtain ⟨v, hv, e⟩ := hj 4 (by omega) (by omega)
+    exact ⟨v, hv, by show (sphMap.e _).1.eval _ = _; rw [Tm.eqb_sound h4, Tm.eval, Tm.eval, Tm.eval, e]⟩
+  · obtain ⟨v, hv, e⟩ := hj 1 (by omega) (by omega)
+    exact ⟨v, hv, by show (sphMap.e _).1.eval _ = _; rw [Tm.eqb_sound h1, Tm.eval, Tm.eval, Tm.eval, e]⟩
 
 /-- What `sp_layer` loads: the window table at a counter byte's exponent. -/
 noncomputable def slLoad : Atom → Bool
@@ -243,49 +215,71 @@ theorem limb0_mul_ofK (x : E) (a : K) : (x * ofK a).limb 0 = x.limb 0 * a := by
   conv_lhs => rw [Value.eq_ofLimbs x]
   rw [Value.ofLimbs_mul_ofK, Value.ofLimbs_limb0]
 
-/-- **Layer `l`'s call of `sp_layer` at the honest words**: a valuation of its body on the call's
-arguments, under which the body holds returning the layer's leaf's words, popping `spLayerPops`,
-calling nothing, loading only the window table's first `256` words. -/
-theorem sp_layer_honest {C : CallRel} {bb p : E} (hm : MemOK rd 256) (hbb : ByteBits rd bb)
-    (hv : Sphincs.verifyWithKeccak pk m sig = true) {l : ℕ} (hl : l < 3) :
-    ∃ σl : Val, Fn.«sp_layer».core.params.map σl = (spLayerArgs l).map (Tm.eval (sphHonest rd bb p pk m sig)) ∧
-      Stmt.HoldsList C rd σl Fn.«sp_layer».core.body False
-        (· = [sphHonest rd bb p pk m sig (.leaf l 0), sphHonest rd bb p pk m sig (.leaf l 1)]) ∧
+/-! ## `sp_layer`'s call -/
+
+/-- **Layer `l`'s call of `sp_layer` at names satisfying its reference function**: a valuation of
+its body on the call's arguments' words, under which the body holds returning the returned terms'
+words, popping `slPops`, calling nothing, and loading only the window table at its counter's
+bytes' exponents, below `256`, when its digits are `g^{d i}` and its counter's bytes exponents
+below `256`. -/
+theorem sp_layer_complete_loads {C : CallRel} {rd : Reader} {ρl : LName → E} {d : ℕ → ℕ}
+    (hsat : Cmd.SatList rd ρl spLayerRef.body) (hd : ∀ i < spV, d i < 16 ∧ ρl (.dig i) = gpow (d i))
+    (hctr : ∀ j < 4, ∃ v < 256, ρl (.ctr j) = gen ^ v) :
+    ∃ σl : Val, Fn.«sp_layer».core.params.map σl = spLayerRef.params.map ρl ∧
+      Stmt.HoldsList C rd σl Fn.«sp_layer».core.body False (· = spLayerRef.rets.map (Tm.eval ρl)) ∧
       ∃ es vs, walk σl Fn.«sp_layer».core.body = .ret es vs ∧ calls es = [] ∧
-        evPops rd σl es = spLayerPops pk m sig l ∧
-        ∀ A ∈ loadAddrs σl es, ∃ v < 256, A = bb.limb 0 * addressOfIndex v := by
-  set ρ := sphHonest rd bb p pk m sig
-  set D := shD pk m sig l
-  obtain ⟨hsat, hret⟩ := sph_layer_honest (p := p) hm hbb hv hl
-  set ρl := slHonest rd D ((spLayerArgs l).map (Tm.eval ρ))
-  obtain ⟨h1, h2, es, vs, hwd, hw, hc, hp⟩ := sp_layer_complete (C := C) hsat (d := D.d) fun i _ => ⟨SlData.d_lt i, rfl⟩
-  have hP : D.P.length = 18 := length_shP
-  have hsig : 652 ≤ D.sig.length := by
-    have := length_shPart (σ := sig) hl
-    show 652 ≤ (shPart sig l).length
-    split_ifs at this <;> omega
-  have hpar : spLayerRef.params.map ρl = (spLayerArgs l).map (Tm.eval ρ) := by
-    simp only [spLayerRef, spLayerParams, spLayerArgs, List.map_cons, List.map_nil]
-    rfl
-  have hk : [ρ (.leaf l 0), ρ (.leaf l 1)] = spLayerRef.rets.map (Tm.eval ρl) := hret
-  rw [← hk] at h2
-  refine ⟨slMap.sig ρl, h1.trans hpar, h2, es, vs, hw, hc, hp.trans (slPops_honest hP hsig), ?_⟩
+        evPops rd σl es = slPops ρl ∧
+        ∀ A ∈ loadAddrs σl es, ∃ v < 256, A = (ρl .bb).limb 0 * addressOfIndex v := by
+  obtain ⟨h1, h2, es, vs, hwd, hw, hc, hp⟩ := sp_layer_complete (C := C) hsat hd
+  refine ⟨slMap.sig ρl, h1, h2, es, vs, hw, hc, hp, ?_⟩
   intro A hA
   obtain ⟨e, he, hA⟩ := List.mem_filterMap.mp hA
   obtain ⟨d, ⟨path, tag, idx⟩, off, rfl, rfl⟩ := loadAddr?_some hA
   have hok := List.all_eq_true.mp sl_atoms_ok _ (atoms_chkS _ _ sl_chk hwd _ he)
   simp only [slLoad, Bool.and_eq_true, List.isEmpty_iff, beq_iff_eq, List.any_eq_true, List.mem_range] at hok
-  obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, j, -, ht⟩ := hok
+  obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, j, hj, ht⟩ := hok
   have e1 : slMap.sig ρl ⟨[], 0, idx⟩ = ρl .bb * ρl (.ctr j) := by
     show (slMap.e idx).1.eval ρl = _
     rw [Tm.eqb_sound ht]
     rfl
-  refine ⟨(D.ctr.getD j 0).toNat, (D.ctr.getD j 0).toNat_lt, ?_⟩
-  rw [e1, show ρl (.ctr j) = ofK (addressOfIndex (D.ctr.getD j 0).toNat) from Value.gen_pow_eq_ofK _,
-    limb0_mul_ofK, show addressOfIndex 0 = 1 from pow_zero _, mul_one]
-  rfl
+  obtain ⟨v, hv, ev⟩ := hctr j hj
+  refine ⟨v, hv, ?_⟩
+  rw [e1, ev, show (gen : E) ^ v = ofK (addressOfIndex v) from Value.gen_pow_eq_ofK _, limb0_mul_ofK,
+    show addressOfIndex 0 = 1 from pow_zero _, mul_one]
 
-end Honest
+/-! ## The check, complete -/
+
+/-- **`verify_lean_sphincs` is complete at names satisfying its commands whose runs are `pops`**:
+where `C` reads `sp_layer` as `spLayerR`, the statements hold of `sphPatch σ ρ`, which changes `σ`
+only on `sphLo ..< sphHi`; under any valuation agreeing with it below `sphHi` they pop `pops`, the
+layers' calls splicing in `k0`, `k1`, `k2`, when the names' runs spell `pops` (`hp`) and the FORS and
+index windows are exponents below their arm counts. -/
+theorem verify_lean_sphincs_complete_of {C : CallRel} {rd : Reader} {σ : Val} {ρ : SphName → E}
+    {k0 k1 k2 pops : List Pop} (hC : ∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets)
+    (hs : Cmd.SatList rd ρ sphincsRef) (hsg : ρ .signer = σ sphSigner) (hbb : ρ .bb = σ sphBb)
+    (hfw : ∀ i < 2 * spTrees, ∃ k < spArms, ρ (.fw i) = gpow k)
+    (hwin : ∀ j < 5, ∃ k < spWinArms j, ρ (.win j) = gpow k) (hp : expPops ρ sphEx [k0, k1, k2] = pops) :
+    Completes C rd sphLo sphHi sphSeg σ fun σ' =>
+      σ' = sphPatch σ ρ ∧ ∀ σ'', AgreeBelow sphHi σ' σ'' → SplicePops rd σ'' sphSeg [k0, k1, k2] pops := by
+  refine (sphincs_complete_of_sat hC hs hsg hbb).mono le_rfl le_rfl fun σ' h => ⟨h, fun σ'' hag => ?_⟩
+  subst h
+  rw [← hp]
+  exact sphincs_splicePops (fun k h1 h2 => by rw [← hag k h2, sphPatch_in h1 h2]) hfw hwin _ _ _
+
+/-- **`verify_lean_sphincs` is complete at names satisfying its commands whose runs spell a
+signature's hints**: the statements hold of `sphPatch σ ρ`; under any valuation agreeing with it
+below `sphHi` they pop the signature's hints, the layers' calls splicing in their entries. -/
+theorem verify_lean_sphincs_complete {C : CallRel} {rd : Reader} {σ : Val} {ρ : SphName → E}
+    {pk : Sphincs.PublicKey} {m : HashSig.Message} {sig : Sphincs.Signature}
+    (hC : ∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets)
+    (hs : Cmd.SatList rd ρ sphincsRef) (hsg : ρ .signer = σ sphSigner) (hbb : ρ .bb = σ sphBb)
+    (hfw : ∀ i < 2 * spTrees, ∃ k < spArms, ρ (.fw i) = gpow k)
+    (hwin : ∀ j < 5, ∃ k < spWinArms j, ρ (.win j) = gpow k) (hp : HonestPops ρ pk m sig) :
+    Completes C rd sphLo sphHi sphSeg σ fun σ' =>
+      σ' = sphPatch σ ρ ∧ ∀ σ'', AgreeBelow sphHi σ' σ'' →
+        SplicePops rd σ'' sphSeg [spLayerPops pk m sig 0, spLayerPops pk m sig 1, spLayerPops pk m sig 2]
+          (sphSegPops pk m sig) :=
+  verify_lean_sphincs_complete_of hC hs hsg hbb hfw hwin hp
 
 end
 end LeanVM.Guest.B1.Sig

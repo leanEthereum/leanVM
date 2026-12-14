@@ -50,7 +50,7 @@ theorem oqPair_holds_iff {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
     (h2 : (σ c2).limb 2 = 0) (h3 : (σ c3).limb 2 = 0) :
     (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), w,
       .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4), .n (pr + 1), .n (pr + 2), .n (pr + 1),
-      .n (pr + 2)] [o0, o1] { outTwo := true }).Holds rd σ ↔
+      .n (pr + 2)] [o0, o1] { two := true }).Holds rd σ ↔
     HashesPair (σ c0) (σ c1) (σ c2) (σ c3) (σ o0) (σ o1) := by
   have z1 := hz 0 (by omega); have z2 := hz 1 (by omega); have z3 := hz 2 (by omega)
   have z4 := hz 3 (by omega)
@@ -80,7 +80,7 @@ theorem hashesPair_hashPair (dl dr : Digest256) :
 theorem oqPair_tops {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
     (hK : (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), w,
       .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4), .n (pr + 1), .n (pr + 2), .n (pr + 1),
-      .n (pr + 2)] [o0, o1] { outTwo := true }).Holds rd σ) :
+      .n (pr + 2)] [o0, o1] { two := true }).Holds rd σ) :
     (σ c0).limb 2 = 0 ∧ (σ c1).limb 2 = 0 ∧ (σ c2).limb 2 = 0 ∧ (σ c3).limb 2 = 0 := by
   obtain ⟨-, -, hk⟩ := hK
   have ht := ((keccakHolds_noVal rfl).mp hk).1
@@ -91,7 +91,7 @@ theorem oqPair_hash {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
     (hw : σ w = word (2 ^ 63) 0)
     (hK : (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), w,
       .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4), .n (pr + 1), .n (pr + 2), .n (pr + 1),
-      .n (pr + 2)] [o0, o1] { outTwo := true }).Holds rd σ) :
+      .n (pr + 2)] [o0, o1] { two := true }).Holds rd σ) :
     HashesPair (σ c0) (σ c1) (σ c2) (σ c3) (σ o0) (σ o1) :=
   have ⟨t0, t1, t2, t3⟩ := oqPair_tops hK
   (oqPair_holds_iff hpad hz hw t0 t1 t2 t3).mp hK
@@ -142,7 +142,7 @@ theorem oqStep_sound {A d0 pr l c : ℕ} {bit : Bool}
         .n (oqSib A l + 1)]) ++
       [V.n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), .n c, .n (pr + 1), .n (pr + 2), .n (pr + 3),
         .n (pr + 4)] ++ oqZeroSlots pr)
-    [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] { outTwo := true }) ∈ _)
+    [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] { two := true }) ∈ _)
   simp only [Atom.Holds] at a0
   unfold NodeAt at hnode hsib ⊢
   cases bit

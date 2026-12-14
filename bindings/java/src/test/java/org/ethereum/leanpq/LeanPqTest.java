@@ -154,6 +154,23 @@ class LeanPqTest {
     }
 
     @Test
+    void aggregatesAFourByteLeafIndex() {
+        // The known answer's leaf index: it needs four bytes and has bit 31 set.
+        long leaf = 0xA5C37E19L;
+        byte[] signed = message(0x44);
+        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(5), leaf, leaf)) {
+            byte[] key = xmss.publicKey();
+            byte[] signature = xmss.sign(signed, leaf);
+            try (Aggregate aggregate = LeanPq.aggregate(
+                List.of(), List.of(new XmssSignedMessage(key, signed, leaf, signature)), List.of())) {
+                assertEquals(List.of(new SignatureClaim(key, signed)), aggregate.xmssClaims());
+            }
+            assertThrows(LeanPqException.class, () -> LeanPq.aggregate(
+                List.of(), List.of(new XmssSignedMessage(key, signed, leaf + 1, signature)), List.of()));
+        }
+    }
+
+    @Test
     void aggregatesBothSchemesRecursively() {
         byte[] first = message(0x11);
         byte[] second = message(0x22);
@@ -164,7 +181,7 @@ class LeanPqTest {
             try (Aggregate left = LeanPq.aggregate(
                      List.of(), List.of(new XmssSignedMessage(xmssKey, first, 0, xmss.sign(first, 0))), List.of());
                  Aggregate right = LeanPq.aggregate(
-                     List.of(), List.of(), List.of(new SignedMessage(sphincsKey, second, sphincs.sign(second))));
+                     List.of(), List.of(), List.of(new SphincsSignedMessage(sphincsKey, second, sphincs.sign(second))));
                  Aggregate root = LeanPq.aggregate(
                      List.of(left, right), List.of(new XmssSignedMessage(xmssKey, second, 1, xmss.sign(second, 1))), List.of());
                  Aggregate received = Aggregate.fromBytes(root.toBytes(), root.xmssClaims(), root.sphincsClaims())) {

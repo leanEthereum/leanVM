@@ -1,7 +1,6 @@
 module
 
 public import LeanVM.Guest.B1.Sig.Bytes
-public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Ram.Lang.Flat.Encode
 import Common.Codec
 import LeanXmss.Codec
@@ -47,23 +46,24 @@ theorem bytesOnto_eq (k : ℕ) (v : BitVec (8 * k)) (tl : List UInt8) :
     bytesOnto k v.toNat tl = HashSig.littleEndianBytes k v ++ tl := by
   rw [bytesOnto_eq_leBytes, B1.Sig.bytesLE_eq]
 
-/-- The `18` low bytes of `n`, little-endian, before `tl`, written out: each byte off `n`
+/-- The `20` low bytes of `n`, little-endian, before `tl`, written out: each byte off `n`
 itself, no loop. -/
-def digest18Onto (n : ℕ) (tl : List UInt8) : List UInt8 :=
+def digest20Onto (n : ℕ) (tl : List UInt8) : List UInt8 :=
   UInt8.ofNat n :: UInt8.ofNat (n >>> 8) :: UInt8.ofNat (n >>> 16) :: UInt8.ofNat (n >>> 24) ::
     UInt8.ofNat (n >>> 32) :: UInt8.ofNat (n >>> 40) :: UInt8.ofNat (n >>> 48) ::
     UInt8.ofNat (n >>> 56) :: UInt8.ofNat (n >>> 64) :: UInt8.ofNat (n >>> 72) ::
     UInt8.ofNat (n >>> 80) :: UInt8.ofNat (n >>> 88) :: UInt8.ofNat (n >>> 96) ::
     UInt8.ofNat (n >>> 104) :: UInt8.ofNat (n >>> 112) :: UInt8.ofNat (n >>> 120) ::
-    UInt8.ofNat (n >>> 128) :: UInt8.ofNat (n >>> 136) :: tl
+    UInt8.ofNat (n >>> 128) :: UInt8.ofNat (n >>> 136) :: UInt8.ofNat (n >>> 144) ::
+    UInt8.ofNat (n >>> 152) :: tl
 
-theorem digest18Onto_eq (n : ℕ) (tl : List UInt8) : digest18Onto n tl = bytesOnto 18 n tl := by
-  simp only [digest18Onto, bytesOnto, ← Nat.shiftRight_add]
+theorem digest20Onto_eq (n : ℕ) (tl : List UInt8) : digest20Onto n tl = bytesOnto 20 n tl := by
+  simp only [digest20Onto, bytesOnto, ← Nat.shiftRight_add]
 
 /-- A digest's bytes. -/
 theorem bytesOnto_digest (d : HashSig.Digest) (tl : List UInt8) :
-    digest18Onto d.toNat tl = HashSig.littleEndianBytes 18 d ++ tl :=
-  (digest18Onto_eq _ tl).trans (bytesOnto_eq 18 d tl)
+    digest20Onto d.toNat tl = HashSig.littleEndianBytes 20 d ++ tl :=
+  (digest20Onto_eq _ tl).trans (bytesOnto_eq 20 d tl)
 
 /-- A cell's bytes: its number's. -/
 theorem bytesOnto_cell (a : E) (tl : List UInt8) :
@@ -77,34 +77,28 @@ theorem ofFn_getD_eq {n : ℕ} (l : List UInt8) (h : l.length = n) :
 
 /-! ## Signatures -/
 
-/-- Digests `f i, …, f (n - 1)`, `18` bytes each, then `tl`. -/
+/-- Digests `f i, …, f (n - 1)`, `20` bytes each, then `tl`. -/
 def digestsBytesFrom {n : ℕ} (f : Fin n → HashSig.Digest) (i : ℕ) (tl : List UInt8) :
     List UInt8 :=
-  if h : i < n then digest18Onto (f ⟨i, h⟩).toNat (digestsBytesFrom f (i + 1) tl) else tl
+  if h : i < n then digest20Onto (f ⟨i, h⟩).toNat (digestsBytesFrom f (i + 1) tl) else tl
 termination_by n - i
 
 theorem digestsBytes_eq {n : ℕ} (f : Fin n → HashSig.Digest) (tl : List UInt8) :
     digestsBytesFrom f 0 tl = HashSig.digestsPayload f ++ tl := by
-  rw [Lang.Flat.finLoop_eq (fun i ↦ HashSig.littleEndianBytes 18 (f i)) tl
+  rw [Lang.Flat.finLoop_eq (fun i ↦ HashSig.littleEndianBytes 20 (f i)) tl
     (digestsBytesFrom f · tl) (fun i ↦ by rw [digestsBytesFrom]; simp only [bytesOnto_digest]) 0,
     List.drop_zero, HashSig.digestsPayload]
   exact congrArg (· ++ tl) (congrArg List.flatten (List.map_ofFn (f := f)
-    (g := HashSig.littleEndianBytes 18))).symm
+    (g := HashSig.littleEndianBytes 20))).symm
 
-/-- A leanXMSS signature's bytes: the leaf index, the randomizer, the chains' values, the path. -/
+/-- A leanXMSS signature's bytes: the randomizer, the chains' values, the path. -/
 def xmssSigBytes (σ : LeanXmss.SignatureFields) (tl : List UInt8) : List UInt8 :=
-  bytesOnto 4 σ.leafIndex.val (digest18Onto σ.randomizer.toNat
-    (digestsBytesFrom σ.chainValues 0 (digestsBytesFrom σ.authenticationPath 0 tl)))
+  digest20Onto σ.randomizer.toNat
+    (digestsBytesFrom σ.chainValues 0 (digestsBytesFrom σ.authenticationPath 0 tl))
 
 theorem xmssSigBytes_eq (σ : LeanXmss.SignatureFields) (tl : List UInt8) :
     xmssSigBytes σ tl = σ.toBytes ++ tl := by
-  have hi : (BitVec.ofNat 32 σ.leafIndex.val).toNat = σ.leafIndex.val := by
-    rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt σ.leafIndex.isLt
-  have h4 : ∀ tl, bytesOnto 4 σ.leafIndex.val tl =
-      HashSig.littleEndianBytes 4 (BitVec.ofNat 32 σ.leafIndex.val) ++ tl := fun tl ↦
-    (congrArg (bytesOnto 4 · tl) hi.symm).trans (bytesOnto_eq 4 _ tl)
-  rw [xmssSigBytes, digestsBytes_eq, digestsBytes_eq, bytesOnto_digest, h4,
-    LeanXmss.SignatureFields.toBytes]
+  rw [xmssSigBytes, digestsBytes_eq, digestsBytes_eq, bytesOnto_digest, LeanXmss.SignatureFields.toBytes]
   simp only [List.append_assoc]
 
 theorem length_xmssSigBytes (σ : LeanXmss.SignatureFields) :

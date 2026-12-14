@@ -7,11 +7,11 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The index's registers (x86-64)
 
-`b32` reads the digest's bytes `22 .. 25` (`a`, `b`, `c`, `d`) as a word at `1614` and its byte `26`
-(`e`) at `1618`: the tree is the word with the bits above the tree's 25 cleared, byte-swapped
-(`treeSym`: `RBX`, then the word at `152`, byte-swapped again into R14 and at `160`); the leaf is
-`e` cut to 5 bits (`leafSym32`: `RBP`, then its four bytes at `128`); the index is the tree shifted
-by 5, or the leaf (`idxSym`, the words at `144` and `16456`).
+`b32` reads the digest's bytes `22 .. 25` (`a`, `b`, `c`, `d`) as a word at `790` and its byte `26`
+(`e`) at `794`: the tree is the word with the bits above the tree's 25 cleared, byte-swapped
+(`treeSym`: `RBX`, then the word at `120`, byte-swapped again into R14 and at `128`); the leaf is
+`e` cut to 5 bits (`leafSym32`: `RBP`, then its four bytes at `108`); the index is the tree shifted
+by 5, or the leaf (`idxSym`, the words at `112` and `16088`).
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Digest
@@ -24,10 +24,10 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym LeanVM.Protocol.KeccakHa
 abbrev zb (o : Nat) : Sym := .un (.zext .W8) .W32 (.load 0 o 1)
 
 /-- The tree: the word `a b c d` with the top 7 bits of `a` cleared (`andl $-255`), byte-swapped. -/
-def treeSym : Sym := .un .bswap .W32 (.bin .and .W32 (.lit 4294967041) (.load 0 1614 4))
+def treeSym : Sym := .un .bswap .W32 (.bin .and .W32 (.lit 4294967041) (.load 0 790 4))
 
 /-- The leaf: the digest's byte `e` cut to 5 bits. -/
-def leafSym32 : Sym := .bin .and .W32 (zb 1618) (.lit 31)
+def leafSym32 : Sym := .bin .and .W32 (zb 794) (.lit 31)
 
 /-- The index: the tree shifted by 5, or the leaf. -/
 def idxSym : Sym := .bin .or .W32 (.bin .shl .W32 (.un .trunc .W32 treeSym) (.lit 5)) leafSym32
@@ -40,7 +40,7 @@ variable [Labels]
 
 /-- **The tree**: `treeSym` is the tree's 25 bits. -/
 theorem tree_eval (env : Env) (a b c d : UInt8)
-    (hw : env.load 0 1614 4 = (BitVec.setWidth 64 a.toBitVec ||| BitVec.setWidth 64 b.toBitVec <<< 8 |||
+    (hw : env.load 0 790 4 = (BitVec.setWidth 64 a.toBitVec ||| BitVec.setWidth 64 b.toBitVec <<< 8 |||
       BitVec.setWidth 64 c.toBitVec <<< 16 ||| BitVec.setWidth 64 d.toBitVec <<< 24)) :
     treeSym.eval env = (digestInt [a, b, c, d] 25).toBitVec := by
   simp only [treeSym]
@@ -64,7 +64,7 @@ theorem tree_eval (env : Env) (a b c d : UInt8)
     interval_cases i <;> simp
 
 /-- **The leaf**: the byte `e` cut to 5 bits. -/
-theorem leaf32_eval (env : Env) (e : UInt8) (he : env.load 0 1618 1 = BitVec.setWidth 64 e.toBitVec) :
+theorem leaf32_eval (env : Env) (e : UInt8) (he : env.load 0 794 1 = BitVec.setWidth 64 e.toBitVec) :
     leafSym32.eval env = (digestInt [e] 5).toBitVec := by
   simp only [leafSym32, zb]
   sym_simp
@@ -78,9 +78,9 @@ theorem leaf32_eval (env : Env) (e : UInt8) (he : env.load 0 1618 1 = BitVec.set
 
 /-- **The index.** -/
 theorem idx_eval (env : Env) (a b c d e : UInt8)
-    (hw : env.load 0 1614 4 = (BitVec.setWidth 64 a.toBitVec ||| BitVec.setWidth 64 b.toBitVec <<< 8 |||
+    (hw : env.load 0 790 4 = (BitVec.setWidth 64 a.toBitVec ||| BitVec.setWidth 64 b.toBitVec <<< 8 |||
       BitVec.setWidth 64 c.toBitVec <<< 16 ||| BitVec.setWidth 64 d.toBitVec <<< 24))
-    (he : env.load 0 1618 1 = BitVec.setWidth 64 e.toBitVec) :
+    (he : env.load 0 794 1 = BitVec.setWidth 64 e.toBitVec) :
     idxSym.eval env = (digestInt [a, b, c, d] 25 <<< 5 ||| digestInt [e] 5).toBitVec := by
   have ht := tree_eval env a b c d hw
   have hl := leaf32_eval env e he
@@ -142,6 +142,13 @@ theorem digestInt_leaf_lt (d : UInt8) : (digestInt [d] 5).toNat < 32 := by
     simp [digestInt, UInt8.toBitVec_toUInt64]
   rw [h, UInt64.toNat_and]
   exact Nat.lt_of_le_of_lt Nat.and_le_right (by decide)
+
+/-- A byte truncated to 32 bits is itself (`movl %ebp, %r10d` of the leaf byte). -/
+theorem trunc32_small (y : BitVec 64) (hy : y.toNat < 256) : UnOp.apply .trunc .W32 y = y := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth]
+  have := y.isLt
+  omega
 
 /-- `shll $24` of a byte: its bytes. -/
 theorem shl24_toNat (y : BitVec 64) (hy : y.toNat < 256) :

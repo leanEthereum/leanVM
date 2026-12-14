@@ -116,7 +116,7 @@ theorem streamChain_sound (hB : 1 < B) (hf : KeyFlags B f)
           have e := (hw 0 (by omega))
           unfold KeccakWrites at e
           rw [h0p, h0o] at e
-          rw [e c (by simp [KeccakFlagBits.written, h0p, h0s])]
+          rw [e c (by rw [written_of_state h0p h0s]; exact c.isLt)]
           simp [inLayout]
         · rw [(hw (k - 1) (by omega)).cell_all (hf.place _ (by omega)) (hf.state _ (by omega)) c,
             hf.outOdd _ (by omega), show k - 1 + 1 = k by omega]

@@ -108,11 +108,26 @@ theorem read_cellsOfK {cl : V → ℕ} {σ : Val} {vs : List V}
     Option.getD_some]
   exact hv _ (List.getElem_mem hk)
 
+theorem mapM_eq_some_map {α β : Type} (f : α → Option β) (g : α → β) :
+    ∀ l : List α, (∀ x ∈ l, f x = some (g x)) → l.mapM f = some (l.map g)
+  | [], _ => rfl
+  | a :: l, h => by
+    rw [List.mapM_cons, h a (by simp), mapM_eq_some_map f g l fun x hx ↦ h x (by simp [hx])]
+    rfl
+
+/-- The cells `0` to `n - 1` read in order are `os`, each holding its word. -/
+theorem mapM_range_getD {α : Type} (f : ℕ → Option α) (os : List α) (d : α)
+    (h : ∀ k < os.length, f k = some (os.getD k d)) : (List.range os.length).mapM f = some os := by
+  rw [mapM_eq_some_map f (fun k ↦ os.getD k d) _ fun k hk ↦ h k (List.mem_range.mp hk)]
+  refine congrArg some (List.ext_getElem (by simp) fun i h1 h2 ↦ ?_)
+  simp [List.getD_eq_getElem?_getD, h2]
+
 /-- **A `KECCAK` on cells holding its words holds**: its read cells hold `ws`, its output run `os`, and
-`ws` and `os` are in its relation (`Core.KeccakHolds`); a placed write reads its two output cells. -/
+`ws` and `os` are in its relation (`Core.KeccakHolds`); a placed write reads its `placedCells` output cells. -/
 theorem holds_keccak_of {pc m0 m1 m2 m3 t b8 cap out x0 x1 : ℕ} {f : KeccakFlags} {ws os : List Parameters.E}
     (hi : ∀ c < 17, L.read (addressOfIndex fp * addressOfIndex (keccakInOff m0 m1 m2 m3 t b8 cap x0 x1 c)) =
       some (ws.getD c 0))
+    (hl : os.length = Core.keccakOutCount f)
     (ho : ∀ k < Core.keccakOutCount f, L.read (addressOfIndex fp * addressOfIndex (out + k)) = some (os.getD k 0))
     (h : Core.KeccakHolds f ws os) : Holds L pc (addressOfIndex fp) (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 f) := by
   obtain ⟨input, hin, hw⟩ := h
@@ -122,8 +137,10 @@ theorem holds_keccak_of {pc m0 m1 m2 m3 t b8 cap out x0 x1 : ℕ} {f : KeccakFla
   cases hp : f.place with
   | some c =>
     rw [hp] at hw
-    have h2 := keccakOutCount_of_place hp
-    exact ⟨_, ho 0 (by omega), _, ho 1 (by omega), hw⟩
+    refine ⟨os, ?_, hw⟩
+    have hlp : os.length = placedCells c := by simpa [Core.keccakOutCount, KeccakFlagBits.written, hp] using hl
+    rw [← hlp]
+    exact mapM_range_getD _ os 0 fun k hk ↦ ho k (by rw [← hl]; exact hk)
   | none =>
     rw [hp] at hw
     intro c hc
@@ -154,7 +171,7 @@ theorem seg_keccak (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : N
       have hlI : ins.length = 17 := by simpa [cellsOfK] using congrArg List.length hI
       have hlO : outs.length = Nat.succ os.length := by simpa [cellsOfK] using congrArg List.length hO
       refine seg_put hc (Sfx.of_grows hg hfin) (by intro _ _ _ h; cases h) fun _ ↦ ?_
-      refine holds_keccak_of (pc := X.entry + st.pc) (fun k hk ↦ ?_) (fun k hk ↦ ?_) hrel
+      refine holds_keccak_of (pc := X.entry + st.pc) (fun k hk ↦ ?_) (by rw [List.length_map, hlO]; exact hn') (fun k hk ↦ ?_) hrel
       · have h1 := read_cellsOfK hvi (k := k) (by omega)
         rwa [hI, hi, keccakIns_getD _ _ _ _ _ _ _ _ _ hk] at h1
       · have h1 := read_cellsOfK hvo (k := k) (by omega)

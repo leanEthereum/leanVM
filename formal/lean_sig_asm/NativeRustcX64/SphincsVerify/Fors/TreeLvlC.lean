@@ -6,7 +6,7 @@ public import NativeRustcX64.SphincsVerify.Fors.TreeLvlB
 # A level's inlined `finalize` (x86-64)
 
 From `N2` at `b63` (the buffer `T = seed | address | children`, the state zero): the state copied
-to `792` (`memcpy`), the final block built at `1592` (`memset` of 136 bytes, `memcpy` of the 82
+to `768` (`memcpy`), the final block built at `9144` (`memset` of 136 bytes, `memcpy` of the 82
 bytes of `T`, the padding XORed in, `b67`), its 17 lanes XORed into the copy and `keccak_f`: the
 first 20 bytes of the permuted state are the level's `th` (**`node_hash`**, `N3` at `b68`).
 -/
@@ -19,16 +19,17 @@ open NativeRustcX64.Sphincs.SphincsVerify
 
 @[expose] public section
 
-/-- **At `b68`**: the permuted state at `792`, the registers the next level needs. -/
+/-- **At `b68`**: the permuted state at `768`, the registers the level keeps (the others are
+reloaded from the frame). -/
 structure N3 [Labels] (r : Run) (c z : Nat) (m : MachineData) : Prop where
   frame : r.Frame m
   keep : Keep1 r c z m
   hz : z < 10
   r15 : Run.RegIs m .r15 (Labels.label "memcpy").toBitVec
-  r12 : Run.RegIs m .r12 (r.off 9168)
-  rbx : Run.RegIs m .rbx (Labels.label "memset").toBitVec
-  r13 : Run.RegIs m .r13 (r.off 9368)
-  out : BytesAt m.dmem (r.off 792) (keccakF (xorBlock (List.replicate 200 0)
+  r12 : Run.RegIs m .r12 (r.off 9944)
+  rbx : Run.RegIs m .rbx (r.off 10144)
+  rbp : Run.RegIs m .rbp (Labels.label "memset").toBitVec
+  out : BytesAt m.dmem (r.off 768) (keccakF (xorBlock (List.replicate 200 0)
     (finalBlock (r.seed ++ nodeAdrsOf r c z ++ childrenOf r c z))))
 
 end
@@ -58,10 +59,10 @@ theorem node_hash (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   have hK₁ : Keep1 r c z st₁.data := hK.of_kept hk₁ (by decide +kernel) hz
   have hst₁ := hk₁ (by rw [List.length_replicate]; omega) (by rw [List.length_replicate]; decide +kernel) hst
   have hbuf₁ := hk₁ (by rw [hTl]; omega) (by rw [hTl]; decide +kernel) hbuf
-  have hz200 : bytesOf st₁.data.dmem (r.off 9168) 200 = List.replicate 200 0 := by
+  have hz200 : bytesOf st₁.data.dmem (r.off 9944) 200 = List.replicate 200 0 := by
     have := bytesOf_of_bytesAt hst₁
     rwa [List.length_replicate] at this
-  refine memcpy_then hpre hc (Keep1.callClosed c z hz) hpc₁ hAC₁ hK₁ (a := 792) (b := 9168) (n := 200)
+  refine memcpy_then hpre hc (Keep1.callClosed c z hz) hpc₁ hAC₁ hK₁ (a := 768) (b := 9944) (n := 200)
     (regIs_ptr hm₁ rfl) (regIs_via hm₁ rfl h13) (toNat_of_lit hm₁ rfl (by decide)) (by decide) (by decide)
     (by decide) fun m₂ hF₂ hK₂ hS₂ hkc₂ hcp ↦ ?_
   rw [hz200] at hcp
@@ -70,7 +71,7 @@ theorem node_hash (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   have g12 : Run.RegIs m₂ .r15 (Labels.label "memcpy").toBitVec := RegIs.of_saved hS₂ rfl (regIs_label hm₁ rfl)
   have g13 := regKeep hm₁ hS₂ rfl rfl h13
   have gbx := regKeep hm₁ hS₂ rfl rfl hbx
-  have grbp : Run.RegIs m₂ .rbp (r.off 792) := RegIs.of_saved hS₂ rfl (regIs_ptr hm₁ rfl)
+  have grbp : Run.RegIs m₂ .r14 (r.off 768) := RegIs.of_saved hS₂ rfl (regIs_ptr hm₁ rfl)
   -- b64
   have hwf₂ := r.frame_wf hpre hF₂.2.2.2 (fun _ ↦ 0) 0
   refine blk r hp b64_in_code (by decide) run_b64 hwf₂ (fun _ h ↦ nomatch h)
@@ -85,7 +86,7 @@ theorem node_hash (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   have hcp₃ := hk₃ (by rw [List.length_replicate]; omega) (by rw [List.length_replicate]; decide +kernel) hcp
   have g12₃ := regIs_reg hm₃ rfl g12
   have g13₃ := regIs_reg hm₃ rfl g13
-  have gbx₃ : Run.RegIs st₃.data .r14 (BitVec.ofNat 64 82) := regIs_lit hm₃ rfl
+  have gbx₃ : Run.RegIs st₃.data .r13 (BitVec.ofNat 64 82) := regIs_lit hm₃ rfl
   have grbp₃ := regIs_reg hm₃ rfl grbp
   -- b65: the final block's zeros
   have hwf₃ := r.frame_wf hpre hF₃.2.2.2 (fun _ ↦ 0) (r.pc b66Offset).toBitVec
@@ -97,7 +98,7 @@ theorem node_hash (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   have hst₄ := hk₄ (by rw [List.length_replicate]; omega) (by rw [List.length_replicate]; decide +kernel) hst₃
   have hbuf₄ := hk₄ (by rw [hTl]; omega) (by rw [hTl]; decide +kernel) hbuf₃
   have hcp₄ := hk₄ (by rw [List.length_replicate]; omega) (by rw [List.length_replicate]; decide +kernel) hcp₃
-  refine memset_then hpre hc (Keep1.callClosed c z hz) hpc₄ hAC₄ hK₄ (a := 1592) (n := 136)
+  refine memset_then hpre hc (Keep1.callClosed c z hz) hpc₄ hAC₄ hK₄ (a := 9144) (n := 136)
     (regIs_ptr hm₄ rfl) (toNat_of_lit hm₄ rfl (by decide)) (toNat_of_lit hm₄ rfl (by decide))
     (by decide) fun m₅ hF₅ hK₅ hS₅ hkc₅ hzr ↦ ?_
   have hst₅ := hkc₅ (by rw [List.length_replicate]; omega) (by rw [List.length_replicate]; omega) hst₄
@@ -107,8 +108,8 @@ theorem node_hash (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   have g13₅ := regKeep hm₄ hS₅ rfl rfl g13₃
   have gbx₅ := regKeep hm₄ hS₅ rfl rfl gbx₃
   have grbp₅ := regKeep hm₄ hS₅ rfl rfl grbp₃
-  have g14₅ : Run.RegIs m₅ .rbx (Labels.label "memset").toBitVec := RegIs.of_saved hS₅ rfl (regIs_label hm₄ rfl)
-  have grb15 : Run.RegIs m₅ .r13 (r.off 1592) := RegIs.of_saved hS₅ rfl (regIs_ptr hm₄ rfl)
+  have g14₅ : Run.RegIs m₅ .rbp (Labels.label "memset").toBitVec := RegIs.of_saved hS₅ rfl (regIs_label hm₄ rfl)
+  have grb15 : Run.RegIs m₅ .rbx (r.off 9144) := RegIs.of_saved hS₅ rfl (regIs_ptr hm₄ rfl)
   -- b66: the buffer's bytes into the final block
   have hwf₅ := r.frame_wf hpre hF₅.2.2.2 (fun _ ↦ 0) (r.pc b67Offset).toBitVec
   refine blk r hp b66_in_code (by decide) run_b66 hwf₅ (fun _ _ ↦ rfl)
@@ -120,27 +121,27 @@ theorem node_hash (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   have hcp₆ := hk₆ (by rw [List.length_replicate]; omega) (by rw [List.length_replicate]; decide +kernel) hcp₅
   have hbuf₆ := hk₆ (by rw [hTl]; omega) (by rw [hTl]; decide +kernel) hbuf₅
   have hzr₆ := hk₆ (by rw [List.length_replicate]; omega) (by rw [List.length_replicate]; decide +kernel) hzr
-  have hbo : bytesOf st₆.data.dmem (r.off 9368) 82 = r.seed ++ nodeAdrsOf r c z ++ childrenOf r c z := by
+  have hbo : bytesOf st₆.data.dmem (r.off 10144) 82 = r.seed ++ nodeAdrsOf r c z ++ childrenOf r c z := by
     have := bytesOf_of_bytesAt hbuf₆
     rwa [hTl] at this
-  refine memcpy_then hpre hc (Keep1.callClosed c z hz) hpc₆ hAC₆ hK₆ (a := 1592) (b := 9368) (n := 82)
+  refine memcpy_then hpre hc (Keep1.callClosed c z hz) hpc₆ hAC₆ hK₆ (a := 9144) (b := 10144) (n := 82)
     (regIs_ptr hm₆ rfl) (regIs_ptr hm₆ rfl) (toNat_of_lit hm₆ rfl (by decide)) (by decide) (by decide)
     (by decide) fun m₇ hF₇ hK₇ hS₇ hkc₇ hcpT ↦ ?_
   rw [hbo] at hcpT
   have hcp₇ := hkc₇ (by rw [List.length_replicate]; omega) (by rw [List.length_replicate]; omega) hcp₆
   have hbuf₇ := hkc₇ (by rw [hTl]; omega) (by rw [hTl]; omega) hbuf₆
-  have hz60 : BytesAt m₇.dmem (r.off 1674) (List.replicate (136 - 82) 0) := by
+  have hz60 : BytesAt m₇.dmem (r.off 9226) (List.replicate (136 - 82) 0) := by
     have := zeros_at hzr₆ 82 54 (by omega)
     rw [Run.off_add] at this
     exact hkc₇ (by rw [List.length_replicate]; omega) (by rw [List.length_replicate]; omega) this
-  have hblk : BytesAt m₇.dmem (r.off 1592)
+  have hblk : BytesAt m₇.dmem (r.off 9144)
       ((r.seed ++ nodeAdrsOf r c z ++ childrenOf r c z) ++ List.replicate (136 - 82) 0) :=
     BytesAt.cat hcpT hz60 (by rw [hTl])
   have g12₇ : Run.RegIs m₇ .r15 (Labels.label "memcpy").toBitVec := RegIs.of_saved hS₇ rfl (regIs_label hm₆ rfl)
   have g13₇ := regKeep hm₆ hS₇ rfl rfl g13₅
   have g14₇ := regKeep hm₆ hS₇ rfl rfl g14₅
-  have g15₇ : Run.RegIs m₇ .r13 (r.off 9368) := RegIs.of_saved hS₇ rfl (regIs_ptr hm₆ rfl)
-  have gbx₇ : Run.RegIs m₇ .r14 (BitVec.ofNat 64 82) := RegIs.of_saved hS₇ rfl (regIs_lit hm₆ rfl)
+  have g15₇ : Run.RegIs m₇ .rbx (r.off 10144) := RegIs.of_saved hS₇ rfl (regIs_ptr hm₆ rfl)
+  have gbx₇ : Run.RegIs m₇ .r13 (BitVec.ofNat 64 82) := RegIs.of_saved hS₇ rfl (regIs_lit hm₆ rfl)
   have grbp₇ := regKeep hm₆ hS₇ rfl rfl grbp₅
   -- b67: the padding and the lanes XORed in, `keccak_f`
   have hwf₇ := r.frame_wf hpre hF₇.2.2.2 (fun _ ↦ 0) (r.pc b68Offset).toBitVec
@@ -149,28 +150,28 @@ theorem node_hash (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (h
   have hAC₈ : r.AtCall st₈.data := Run.AtCall.of_match r hpre hF₇ hm₈ hwf₇ rfl (by decide +kernel)
   have hk₈ : KeptBy r _ m₇ st₈.data := keptBy_of_match hpre hm₈ hwf₇
   have hK₈ : Keep1 r c z st₈.data := hK₇.of_kept hk₈ (by decide +kernel) hz
-  have hX := InlineTh.xorFinal hm₈ hwf₇ (r := 0) (b := r.base) (sz := frameRegion) rfl (oA := 792)
-    (oK := 1592) (L := 82) (by decide) (by decide +kernel) hTl (by decide) hblk
-  have hz200₇ : bytesOf m₇.dmem (r.base + BitVec.ofNat 64 792) 200 = List.replicate 200 0 := by
+  have hX := InlineTh.xorFinal hm₈ hwf₇ (r := 0) (b := r.base) (sz := frameRegion) rfl (oA := 768)
+    (oK := 9144) (L := 82) (by decide) (by decide +kernel) hTl (by decide) hblk
+  have hz200₇ : bytesOf m₇.dmem (r.base + BitVec.ofNat 64 768) 200 = List.replicate 200 0 := by
     have := bytesOf_of_bytesAt hcp₇
     rwa [List.length_replicate] at this
   have hXl : (xorBlock (List.replicate 200 0) (finalBlock (r.seed ++ nodeAdrsOf r c z ++ childrenOf r c z))).length = 200 :=
     length_stateBytes _
-  have hX' : BytesAt st₈.data.dmem (r.off 792) (xorBlock (List.replicate 200 0)
+  have hX' : BytesAt st₈.data.dmem (r.off 768) (xorBlock (List.replicate 200 0)
       (finalBlock (r.seed ++ nodeAdrsOf r c z ++ childrenOf r c z))) := by
     have e : bytesOf (Env.ofMachine m₇ r.frameRegs (fun _ ↦ 0) (r.pc b68Offset).toBitVec).mem0
-        (r.base + BitVec.ofNat 64 792) 200 = List.replicate 200 0 := hz200₇
+        (r.base + BitVec.ofNat 64 768) 200 = List.replicate 200 0 := hz200₇
     rw [e] at hX
     exact hX
-  have hbo' : bytesOf st₈.data.dmem (r.off 792) 200 = xorBlock (List.replicate 200 0)
+  have hbo' : bytesOf st₈.data.dmem (r.off 768) 200 = xorBlock (List.replicate 200 0)
       (finalBlock (r.seed ++ nodeAdrsOf r c z ++ childrenOf r c z)) := by
     have := bytesOf_of_bytesAt hX'
     rwa [hXl] at this
-  refine keccakF_then hpre hc (Keep1.callClosed c z hz) hpc₈ hAC₈ hK₈ (a := 792) (regIs_ptr hm₈ rfl)
+  refine keccakF_then hpre hc (Keep1.callClosed c z hz) hpc₈ hAC₈ hK₈ (a := 768) (regIs_ptr hm₈ rfl)
     (by decide) fun m₉ hF₉ hK₉ hS₉ hkc₉ hout ↦ ?_
   rw [hbo'] at hout
   exact cont _ ⟨hF₉, hK₉, hz, regKeep hm₈ hS₉ rfl rfl g12₇, regKeep hm₈ hS₉ rfl rfl g13₇,
-    regKeep hm₈ hS₉ rfl rfl g14₇, regKeep hm₈ hS₉ rfl rfl g15₇, hout⟩
+    regKeep hm₈ hS₉ rfl rfl g15₇, regKeep hm₈ hS₉ rfl rfl g14₇, hout⟩
 
 end
 

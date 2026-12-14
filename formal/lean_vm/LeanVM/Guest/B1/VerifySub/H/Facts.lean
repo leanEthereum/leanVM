@@ -98,7 +98,7 @@ theorem vs_idxWords : ∀ t < 34, vsIdxWords.getD t 0 = Tables.tbGSquaresBits.ge
 /-- **The own buffers' honest words have the shape the body reads.** -/
 theorem vsOwnShape (hbl : bytecode.length = 2 ^ 23) : VsOwnShape S S.ownW where
   pool := by
-    show S.H.poolW.length = 203
+    show S.H.poolW.length = 212
     have hx5 : S.H.xs5.length = 5 := (S.H_run (S.s4_pend hbl)).1.hx5
     simp only [Tables.VtHonest.poolW, Tables.VtHonest.pcW, List.length_append, List.length_replicate,
       List.length_map, hx5]

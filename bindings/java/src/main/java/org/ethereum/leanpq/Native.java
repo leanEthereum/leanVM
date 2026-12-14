@@ -233,7 +233,10 @@ final class Native {
         invoke(SPHINCS_DESTROY, pointer);
     }
 
-    /** Records are concatenated {@code pk|msg|sig} entries of the scheme's fixed record width. */
+    /**
+     * Records are concatenated entries of the scheme's fixed record width: {@code pk|msg|leaf index (4 bytes,
+     * little-endian)|sig} for leanXMSS and {@code pk|msg|sig} for leanSPHINCS.
+     */
     static MemorySegment aggregate(List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_CREATE,

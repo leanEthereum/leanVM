@@ -82,7 +82,7 @@ theorem KeccakWrites.cell (h : KeccakWrites flags O outs) (hp : flags.place = no
 /-- Under `state` every cell is written. -/
 theorem KeccakWrites.cell_all (h : KeccakWrites flags O outs) (hp : flags.place = none)
     (hall : flags.state = true) (c : Fin 13) : outs.getD c.val 0 = cellsOfState O flags.outOdd c :=
-  h.cell hp c (by simp [KeccakFlagBits.written, hp, hall])
+  h.cell hp c (by rw [written_of_state hp hall]; exact c.isLt)
 
 /-- The first output word, without a placed write, in the even layout, is the digest's first
 cell. -/

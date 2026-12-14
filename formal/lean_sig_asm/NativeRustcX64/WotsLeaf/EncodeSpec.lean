@@ -40,7 +40,7 @@ theorem length_encoding (r : Run) : (encoding r.seed r.key r.msg r.counter).leng
     Keccak.keccakF, Keccak.length_stateBytes]
   rfl
 
-/-- **The spills survive a change of `1560 .. 1412`.** -/
+/-- **The spills survive a change of `1560 .. 1599`.** -/
 theorem Run.Spills.of_sameOutside [Labels] {r : Run} (hpre : r.Pre) {m m' : MachineData}
     (h : r.Spills m) (hs : SameOutside m.dmem m'.dmem (InRange (r.off 1560) 40)) :
     r.Spills m' := by

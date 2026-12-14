@@ -72,10 +72,6 @@ structure SecretKey where
   bytes : Vector UInt8 32
 deriving DecidableEq
 
-/-- A uniform secret key. -/
-def sampleSecretKey : Rpm.Coins SecretKey :=
-  SecretKey.mk <$> uniformBytes 32
-
 /-- The public key's fields, the root then `P`. -/
 structure PublicKeyFields where
   /-- The Merkle root over the key's one-time public keys. -/

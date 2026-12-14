@@ -130,7 +130,7 @@ pub const KECCAK_BYTECODE_FLAG_SLOT: usize = 14;
 /// on an even row.
 pub fn keccak_flags_are_valid(word: u64) -> bool {
     let flag = |k: usize| word >> k & 1 == 1;
-    let modes = (word >> KECCAK_FLAG_PLACE & 0xff).count_ones()
+    let modes = (word >> KECCAK_FLAG_PLACE).count_ones()
         + u32::from(flag(KECCAK_FLAG_STATE))
         + u32::from(flag(KECCAK_FLAG_TWO));
     word >> KECCAK_FLAGS == 0

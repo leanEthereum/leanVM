@@ -5,7 +5,7 @@ public import NativeRustcArm.SphincsVerify.Basic
 /-!
 # The layers' keys from the index words
 
-The index is `tree0 << 5 | leaf0` with `tree0` of 23 bits and `leaf0` of 5 (`idx_toNat_eq`). Layer
+The index is `tree0 << 5 | leaf0` with `tree0` of 25 bits and `leaf0` of 5 (`idx_toNat_eq`). Layer
 `l`'s key (`OtsKey.ofIndex l idx`, heights 5, 5, 20) in the numbers of the words the layers' blocks
 read: `key_tree_toNat` and `key_leaf_toNat` give its tree and leaf as quotient and remainder of
 the index; `key0_toNat`, `key1_toNat` and `key2_toNat` those quotients in `tree0` and `leaf0`.

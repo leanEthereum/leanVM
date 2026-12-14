@@ -188,22 +188,21 @@ theorem vt_xiR {rd : Reader} {σ : Val} (hz : PadRunOk σ (vtZ - 1)) (h : VtHS v
 
 /-! ## The public input's challenge -/
 
-/-- The public input's challenge's statements: the last permutation's tail run to its challenge. -/
+/-- The public input's challenge's statements: the last permutation to its challenge. -/
 abbrev vtPiHi : ℕ := (pos% «verify_tables» "challenge@3~0") + 3
 
 /-- **The public input's challenge's permutation's run**, from the state `S` the evaluations' first
 permutation reads. -/
 theorem vt_piR {rd : Reader} {σ : Val} (hF : VtF rd σ) (hz : PadRunOk σ (vtZ - 1))
-    (h : VtHS (vtLastAt - 4) vtPiHi rd σ) {S : KeccakState} (hc : (vtStateIn 0).map σ = capOf S) :
+    (h : VtHS vtLastAt vtPiHi rd σ) {S : KeccakState} (hc : (vtStateIn 0).map σ = capOf S) :
     σ (.n (val% «verify_tables» "challenge@3")) = (vtEvalFs S σ).squeeze.1 ∧
       RunOf σ (vRun vtLastOut 13) (vtEvalFs S σ).squeeze.2.state := by
   obtain ⟨S', hc', he⟩ := vt_evalFs hF hz hc
-  obtain ⟨_, ht⟩ := h.sliceAt (vtLastAt - 4) vtTailT vtTail_check
   obtain ⟨_, hk⟩ := h.sliceAt vtLastAt [vtLastT] vtLast_check
   rw [vtLastT] at hk
   have hl := permLimbs_of (length_vtIns (by decide) _) hk
   have hr : RunOf σ (vRun vtLastOut 13) (⟨S', (vtLastEvs σ).map (·, dsObserve)⟩ : Fs).perm :=
-    permA_carried (by simp) (by rw [List.map_append, vt_lastRate hF ((holds_tail3T _ _ _ _ _).mp ht).1
+    permA_carried (by simp) (by rw [List.map_append, vt_lastRate hF hz
       (fun v hv ↦ hl v (List.mem_append_left _ hv)), hc'])
       (permHolds_of (length_vtIns (by decide) _) hk).1
   rw [← he] at hr

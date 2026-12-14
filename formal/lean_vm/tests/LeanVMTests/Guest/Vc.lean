@@ -207,28 +207,28 @@ example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12619)) = some (
 its value placed at byte `0` of the fresh slot `fp[57]`, `fp[58]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 49)) =
     some (OffsetInstruction.keccak 2 14 61 61 61 59 61 57 5 54
-        (.mk { outTwo := true, val := true, place := some 0 })).toLeanIsaInstruction :=
+        (.mk { val := true, place := some 0 })).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 49) (by decide +kernel) rfl (by decide +kernel)
 
 /-- A chain's last step, its value placed at byte `8` of the key grid's cells `fp[65]`,
 `fp[66]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 194)) =
     some (OffsetInstruction.keccak 2 16 372 61 61 59 61 65 369 60
-        (.mk { outTwo := true, val := true, place := some 4 })).toLeanIsaInstruction :=
+        (.mk { val := true, place := some 4 })).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 194) (by decide +kernel) rfl (by decide +kernel)
 
 /-- A key's first block, its slots the zero run at `fp[61]`, writing its thirteen cells from
 `fp[1982]` in the odd layout. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12571)) =
     some (OffsetInstruction.keccak 2 20 65 66 67 71 61 1982 61 61
-        (.mk { outOdd := true, outAll := true })).toLeanIsaInstruction :=
+        (.mk { outOdd := true, state := true })).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 12571) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last `KECCAK`, a key's last block, in the odd layout, its value placed at byte `0` of
 `fp[2083]`, `fp[2084]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12616)) =
     some (OffsetInstruction.keccak 2085 2086 2036 2037 2038 2088 2043 2083 61 61
-        (.mk { odd := true, outTwo := true, place := some 0 })).toLeanIsaInstruction :=
+        (.mk { odd := true, place := some 0 })).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 12616) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `statement_digest`, the function after `sp_layer`. -/
@@ -252,17 +252,17 @@ example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 187)) = some 
   guest_fetch_of stmtDigest_mem (i := 187) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its first `KECCAK`, the sponge's first block, in the even layout, over the zero capacity and
-slots at `fp[161]`, writing its state from `fp[165]` in the odd layout (`outAll`, `outOdd`). -/
+slots at `fp[161]`, writing its state from `fp[165]` in the odd layout (`state`, `outOdd`). -/
 example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 138)) =
     some (OffsetInstruction.keccak 13 14 15 16 17 21 161 165 161 161
-        (.mk { outOdd := true, outAll := true })).toLeanIsaInstruction :=
+        (.mk { outOdd := true, state := true })).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 138) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last, the sponge's last block, in the odd layout, reading the previous state's capacity at
 `fp[262]`, writing the digest's two cells from `fp[158]`. -/
 example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 184)) =
     some (OffsetInstruction.keccak 266 267 268 256 257 270 262 158 161 161
-        (.mk { odd := true, outTwo := true })).toLeanIsaInstruction :=
+        (.mk { odd := true, two := true })).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 184) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `main`'s first instruction, `DEREF *(fp[2]·g^0) = fp[10]`. -/
@@ -275,7 +275,7 @@ example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInst
 (`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[89]`. -/
 example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 126)) =
     some (OffsetInstruction.keccak 77 78 88 82 91 96 92 89 92 92
-        (.mk { outTwo := true })).toLeanIsaInstruction :=
+        (.mk { two := true })).toLeanIsaInstruction :=
   guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 126) (by decide +kernel) rfl
     (by decide +kernel)
 
@@ -318,9 +318,9 @@ example (k : ℕ) : g ^ k * addressOfIndex 57 = addressOfIndex (57 + k) := kecca
 
 /-- A placed write is a mode of the two-cell write in the even layout; `val` reads an even
 block. -/
-example : ({ outTwo := true, val := true, place := some 4 } : KeccakFlagBits).valid = true ∧
-    ({ outAll := true, place := some 0 } : KeccakFlagBits).valid = false ∧
-    ({ outTwo := true, outOdd := true, place := some 0 } : KeccakFlagBits).valid = false ∧
+example : ({ val := true, place := some 4 } : KeccakFlagBits).valid = true ∧
+    ({ state := true, place := some 0 } : KeccakFlagBits).valid = false ∧
+    ({ two := true, outOdd := true, place := some 0 } : KeccakFlagBits).valid = false ∧
     ({ odd := true, val := true } : KeccakFlagBits).valid = false := by
   decide
 
@@ -528,7 +528,7 @@ def F0 : Facts := {}
 previous block's capacity at `fp[102..105]`, the zero slots at `fp[45]`, to the two cells
 `fp[42..43]`. -/
 def hashIns : OffsetInstruction :=
-  .keccak 266 267 268 256 257 270 262 158 161 161 (.mk { odd := true, outTwo := true })
+  .keccak 266 267 268 256 257 270 262 158 161 161 (.mk { odd := true, two := true })
 
 /-- `statement_digest`, compiled. -/
 noncomputable abbrev hashFn : CompiledFunction := Data.functions[fn_idx% «statement_digest»]'(by decide +kernel)
@@ -1177,11 +1177,11 @@ def f (pad : E := word 0 9223372036854775808) : Fn where
     .atom (.const (.n 10) (word 1 0)), .atom (.const (.n 11) 0), .atom (.const (.n 12) 0),
     .atom (.const (.n 13) 0), .atom (.const (.n 14) 0),
     .atom (.keccak ((List.range 9).map (.n <| · + 1) ++ [.n 11, .n 12, .n 13, .n 14] ++
-      [.n 11, .n 12, .n 13, .n 14]) ((List.range 13).map (.n <| · + 15)) { outAll := true, outOdd := true }),
+      [.n 11, .n 12, .n 13, .n 14]) ((List.range 13).map (.n <| · + 15)) { state := true, outOdd := true }),
     .atom (.add (.n 28) (.n 15) (.n 9)), .atom (.add (.n 29) (.n 16) (.n 10)),
     .atom (.const (.n 30) pad), .atom (.add (.n 31) (.n 23) (.n 30)),
     .atom (.keccak [.n 28, .n 29, .n 17, .n 18, .n 19, .n 20, .n 21, .n 22, .n 31, .n 24, .n 25, .n 26,
-      .n 27, .n 11, .n 12, .n 13, .n 14] [.n 32, .n 33] { odd := true, outTwo := true }),
+      .n 27, .n 11, .n 12, .n 13, .n 14] [.n 32, .n 33] { odd := true, two := true }),
     .ret [.n 32, .n 33]]
 
 /-- Its reference function, the outputs `o0`, `o1`. -/
@@ -1236,7 +1236,7 @@ noncomputable def body : List Stmt := [
   .atom (.touch (.n 12) (.n 11)),
   .atom (.const (.n 18) 0),
   .atom (.keccak [.n 2, .n 3, .n 2, .n 3, .n 2, .n 3, .n 2, .n 3, .n 1, .n 1, .n 1, .n 1, .n 1,
-    .n 18, .n 18, .n 18, .n 18] [.n 13, .n 14] { outTwo := true }),
+    .n 18, .n 18, .n 18, .n 18] [.n 13, .n 14] { two := true }),
   .callIf (.n 13) 2 [.n 2],
   .dispatch (.n 14) [3, 4] [.n 2] [.n 15],
   .ite (.n 5) [.atom (.const (.n 16) 0)] [.atom (.mul (.n 16) (.n 5) (.n 6))],
@@ -1333,7 +1333,7 @@ noncomputable def sponge : List Stmt := [
   .atom (.keccak [.n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0,
     .n 15, .n 15, .n 15, .n 15]
     [.n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9, .n 10, .n 11, .n 12, .n 13]
-    (.mk { outAll := true, outOdd := true } rfl)),
+    (.mk { state := true, outOdd := true } rfl)),
   .atom (.keccak [.n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9, .n 10, .n 11, .n 12, .n 13,
     .n 15, .n 15, .n 15, .n 15] [.n 14] (.mk { odd := true } rfl)),
   .ret [.n 14]]
@@ -1598,7 +1598,7 @@ open LeanVM.Guest.Core in
 -- `keccak([a0, a1], [b0, b1], out)`: one fresh block, the 64 bytes, the padding's `0x01`, zeros,
 -- `b8` the constant `0x80 << 56`, the zero capacity and the zero slots.
 example {a0 a1 b0 b1 o0 o1 : E}
-    (hK : KeccakHolds { outTwo := true } [a0, a1, b0, b1, LeanVM.Guest.word 1 0, 0, 0, 0,
+    (hK : KeccakHolds { two := true } [a0, a1, b0, b1, LeanVM.Guest.word 1 0, 0, 0, 0,
       LeanVM.Guest.word 9223372036854775808 0, 0, 0, 0, 0, 0, 0, 0, 0] [o0, o1]) :
     (o0, o1) = digestHalves (keccak256 (cellsBytes [a0, a1, b0, b1])) :=
   LeanVM.Guest.Ref.hash2_pair ⟨rfl, rfl, hK⟩
@@ -1606,11 +1606,11 @@ example {a0 a1 b0 b1 o0 o1 : E}
 open LeanVM.Guest.Core in
 -- `fs_pack(rate, 0, x, DS_OBSERVE)` then the duplex step over the state `S`, its cells `8..12` kept.
 example {S : KeccakState} {x : E} {outs : List E}
-    (hK : KeccakHolds { outAll := true } [E.ofLimbs (x.limb 0) (x.limb 1) 0,
+    (hK : KeccakHolds { state := true } [E.ofLimbs (x.limb 0) (x.limb 1) 0,
       E.ofLimbs (x.limb 2) (K.ofBits 1) 0, 0, 0, 0, 0, 0, 0,
       cellsOfState S false 8, cellsOfState S false 9, cellsOfState S false 10, cellsOfState S false 11,
       cellsOfState S false 12, 0, 0, 0, 0] outs) :
-    KeccakWrites { outAll := true } (keccakF1600 (Compile.duplexInput ⟨S, [(x, 1)], none⟩)) outs := by
+    KeccakWrites { state := true } (keccakF1600 (Compile.duplexInput ⟨S, [(x, 1)], none⟩)) outs := by
   have h01 := rateCell_scalar [(x, 1)] 0 (by simp)
   simp only [Nat.mul_zero, Nat.zero_add, List.getElem_cons_zero, scalarCells, Prod.mk.injEq] at h01
   refine hK.out_duplex rfl rfl (fun c hc ↦ ?_) (fun c hc ↦ ?_)

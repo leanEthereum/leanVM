@@ -71,11 +71,11 @@ theorem op_and255_shr_le {n : ℕ} (k : ℕ) (hn : n < 2 ^ 192) :
 theorem op_shr_k_le {n k : ℕ} (hn : n < 2 ^ 192) (hk : k < 2 ^ 192) : op .shiftRight n k ≤ word :=
   op_shr_le_192 hn hk
 
-/-- **A digest's `18` bytes, written out**. -/
-theorem digest18Onto_le {n : ℕ} (hn : n < 2 ^ 192) (tl : List UInt8) :
-    digest18Onto.c0.price n tl ≤ 1500 := by
+/-- **A digest's `20` bytes, written out**. -/
+theorem digest20Onto_le {n : ℕ} (hn : n < 2 ^ 192) (tl : List UInt8) :
+    digest20Onto.c0.price n tl ≤ 1700 := by
   have := op_and_le_192 hn (show 255 < 2 ^ 192 by norm_num)
-  rw [digest18Onto.c0.price_eq]
+  rw [digest20Onto.c0.price_eq]
   bound_by [op_and255_shr_le, op_shr_k_le]
   link_norm
   omega
@@ -92,19 +92,18 @@ theorem digestsBytes_le {n : ℕ} (f : Fin n → HashSig.Digest) (pf : Fin n →
   | k + 1, i, hk, hi => by
     have ih := digestsBytes_le f pf hpf hn tl k (i + 1) (by omega) (by omega)
     have := hpf ⟨i, by omega⟩
-    have hb := digest18Onto_le (digest_lt (f ⟨i, by omega⟩)) (digestsBytesFrom f (i + 1) tl)
+    have hb := digest20Onto_le (digest_lt (f ⟨i, by omega⟩)) (digestsBytesFrom f (i + 1) tl)
     rw [digestsBytesFrom.c0.price_eq]
     simp only [show i < n by omega, ↓reduceDIte, show n - (i + 1) < n - i by omega, ↓reduceIte]
     dl_ops; dl_omega
 
 /-! ## Signatures -/
 
-/-- **A leanXMSS signature**: its `105` digests and its leaf index. -/
+/-- **A leanXMSS signature**: its `113` digests. -/
 theorem xmssSigBytes_le (σ : LeanXmss.SignatureFields) (tl : List UInt8) :
     xmssSigBytesC.price σ tl ≤ 250000 := by
-  have hc : LeanXmss.chainCount = 72 := rfl
+  have hc : LeanXmss.chainCount = 80 := rfl
   have hh : LeanXmss.logLifetime = 32 := rfl
-  have hl : LeanXmss.lifetime = 2 ^ 32 := rfl
   have b1 := digestsBytes_le σ.authenticationPath
     (fun a ↦ xmssSigBytesC.lam1.price σ a + capture 1)
     (fun j ↦ by rw [xmssSigBytesC.lam1.price_eq]; link_norm; omega) (by omega) tl _ 0 rfl
@@ -114,9 +113,8 @@ theorem xmssSigBytes_le (σ : LeanXmss.SignatureFields) (tl : List UInt8) :
     (fun j ↦ by rw [xmssSigBytesC.lam0.price_eq]; link_norm; omega) (by omega)
     (digestsBytesFrom σ.authenticationPath 0 tl) _ 0 rfl (by omega)
   have hr := digest_lt σ.randomizer
-  have hi := σ.leafIndex.isLt
   rw [xmssSigBytesC.price_eq]
-  bound_by [bytesOnto_le, digest18Onto_le]
+  bound_by [digest20Onto_le]
   simp only [Nat.sub_zero] at b1 b2
   dl_omega
 

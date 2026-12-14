@@ -10,8 +10,8 @@ public import NativeRustcX64.SphincsVerify.Compose
 `verify_correct_of`: placed in a program, given its callees' contracts (`Callees`,
 `LayerCallees`) and its regions' statements, `sphincs_verify` on raw `(pk, msg, sig)` byte buffers
 (40, 40 and 6772 bytes) returns to its caller `sphincsVerifyBytes pk msg sig` in RAX, RSP 8 above,
-its registers and memory kept. The direction flag is clear at the entry (`Run.Pre`) and every step
-keeps it (`DfKept`).
+its registers and memory kept. Every step keeps the direction flag (`DfKept`); the entry's flag is
+not assumed.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof

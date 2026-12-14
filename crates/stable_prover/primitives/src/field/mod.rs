@@ -11,29 +11,8 @@ pub mod gf2_64x3;
 pub mod lanes;
 
 pub use gf2_64::F64;
-use gf2_64::R64;
 pub use gf2_64x3::{F192, F192Unreduced};
 pub use lanes::{Acc8, F64x8, F192x8, clmul8_low};
-
-/// Multiply by `x = g` in `K`: a shift, and a fold of bit 64 by `x^64 = x^4 + x^3 + x + 1`. `const` for tables of
-/// `g^k` built at compile time.
-#[inline]
-pub const fn mul_by_g(a: F64) -> F64 {
-    let carry = a.0 >> 63;
-    F64((a.0 << 1) ^ (R64 * carry))
-}
-
-/// Divide by `x = g` in `K`, the inverse of the product by `g`.
-///
-/// Bit 0 of the input says whether that product folded: if so, unfold it and set bit 63.
-#[inline(always)]
-pub const fn div_by_g(a: F64) -> F64 {
-    F64(if a.0 & 1 == 1 {
-        (a.0 ^ R64) >> 1 | 1 << 63
-    } else {
-        a.0 >> 1
-    })
-}
 
 /// `[x^0, x^1, …, x^{n-1}]`: the weights of a random linear combination batched with the powers of one challenge.
 pub fn powers(x: F192, n: usize) -> Vec<F192> {
@@ -56,7 +35,7 @@ pub fn g_powers(n: usize) -> Vec<F64> {
         let mut power = g_pow(c * G_POWERS_CHUNK);
         for slot in chunk {
             *slot = power;
-            power = mul_by_g(power);
+            power = power.mul_by_g();
         }
     });
     out

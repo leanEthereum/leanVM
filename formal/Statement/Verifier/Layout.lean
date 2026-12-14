@@ -538,9 +538,6 @@ def keccakSlotLimbs (k : Nat) : List (Option Nat) :=
   let stop := valueAt (k / 2) + keccakValueBytes
   [0, 1].map fun j ↦ valueColumn (start + 8 * j) (min (start + 8 * j + 8) stop) 0
 
-/-- The cells a placed write at byte `o` writes, those holding its bytes `o` to `o + 19`. -/
-def placedCellsAt (o : Nat) : Nat := (o + keccakValueBytes + 15) / 16
-
 /-- Under the placed write `place = 2c`, the local columns whose sum is limb `k` of the cells
 written, value byte `j` at their byte `2c + j`: the output's window over the limb (`windowWord`),
 and its other bytes: below the value `fill_b` (a whole limb) or `part_b`'s low bytes (`lo_b`, the

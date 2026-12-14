@@ -49,19 +49,19 @@ attribute [local irreducible] LeanXmss.Codeword.decode in
 /-- The statement's leanXMSS verification over `π` is the hash-query one with the hash Keccak-256
 over `π`. -/
 theorem xmss_verify_eq_verifyWithHash {m : Type → Type} [Monad m]
-    (π : KeccakState → m KeccakState) (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
-    (σ : LeanXmss.SignatureFields) :
-    LeanXmss.Verification.verifyFields π pk message σ =
-      @LeanXmss.Verification.verifyWithHash m _ ⟨HashSig.OverPermutation.keccakHash π⟩ pk message
+    (π : KeccakState → m KeccakState) (pk : LeanXmss.PublicKeyFields) (index : LeanXmss.LeafIndex)
+    (message : HashSig.Message) (σ : LeanXmss.SignatureFields) :
+    LeanXmss.Verification.verifyFields π pk index message σ =
+      @LeanXmss.Verification.verifyWithHash m _ ⟨HashSig.OverPermutation.keccakHash π⟩ pk index message
           σ := rfl
 
 namespace Node
 
 /-- leanXMSS verification over Keccak-f[1600] is the hash-query verification with `keccakBits`. -/
-theorem xmssVerify_eq_withHash (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
-    (σ : LeanXmss.SignatureFields) :
-    LeanXmss.verifyWithKeccak pk.toPublicKey message σ.toSignature =
-      Id.run (@LeanXmss.Verification.verifyWithHash Id _ ⟨keccakBits⟩ pk message σ) := by
+theorem xmssVerify_eq_withHash (pk : LeanXmss.PublicKeyFields) (index : LeanXmss.LeafIndex)
+    (message : HashSig.Message) (σ : LeanXmss.SignatureFields) :
+    LeanXmss.verifyWithKeccak pk.toPublicKey index message σ.toSignature =
+      Id.run (@LeanXmss.Verification.verifyWithHash Id _ ⟨keccakBits⟩ pk index message σ) := by
   rw [LeanXmss.verifyWithKeccak, LeanXmss.Verification.verify,
     LeanXmss.PublicKeyFields.toPublicKey_fields, LeanXmss.SignatureFields.toSignature_fields,
     xmss_verify_eq_verifyWithHash, keccakHash_keccakF1600]

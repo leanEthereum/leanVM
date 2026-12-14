@@ -6,7 +6,7 @@ public import NativeRustcArm.SphincsVerify.Compose
 # `sphincs_verify` is the Rust model's verification, from its regions
 
 `verify_correct_of`: placed in a program, given its callees' contracts and its regions'
-statements, `sphincs_verify` on raw `(pk, msg, sig)` byte buffers (36, 36 and 6772 bytes) returns
+statements, `sphincs_verify` on raw `(pk, msg, sig)` byte buffers (40, 40 and 6772 bytes) returns
 to its caller `sphincsVerifyBytes pk msg sig` in X0, SP and the callee-saved registers kept, no
 byte changed outside its stack.
 -/

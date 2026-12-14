@@ -315,10 +315,10 @@ def dupSPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
   (sPlan s w).duplicates.map fun c ↦ ("dup_claims", sCells c)
 
 /-- Raw leanXMSS signature `i`'s entries, `d0` past the end. -/
-noncomputable def xRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanXmssClaim × LeanXmss.Signature) (i : ℕ) : List Pop :=
+noncomputable def xRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature) (i : ℕ) : List Pop :=
   ("raw_index", [gen ^ (slotsOf (xPlan s w)).getD i 0]) ::
-    Sig.xmssPops ((hRawX s w).getD i d0).1.1.fields ((hRawX s w).getD i d0).1.2
-      ((hRawX s w).getD i d0).2.fields
+    Sig.xmssPops ((hRawX s w).getD i d0).1.1.fields ((hRawX s w).getD i d0).2.1
+      ((hRawX s w).getD i d0).1.2 ((hRawX s w).getD i d0).2.2.fields
 
 /-- Raw leanSPHINCS signature `j`'s entries, `d0` past the end. -/
 noncomputable def sRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanSphincsClaim × Sphincs.Signature) (j : ℕ) : List Pop :=
@@ -350,7 +350,7 @@ noncomputable def mainPopsH (px ps p5 : Reader → List Pop) (s : NodeStatement)
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
-theorem xRawPops_eq (d0 : LeanXmssClaim × LeanXmss.Signature) :
+theorem xRawPops_eq (d0 : LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature) :
     xRawPops s w = (List.range' 0 (hRawX s w).length).flatMap (xRawPop s w d0) := by
   unfold xRawPops
   split

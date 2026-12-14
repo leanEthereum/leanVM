@@ -1,6 +1,6 @@
 //! leanXMSS over Keccak-256: one XMSS tree of height 32 over WOTS+C keys, as
 //! specified in the [leanXMSS specification], so a key signs at `2^32` leaf indices.
-//! A public key is 40 bytes, a signature 2260, and a verification 126 permutations.
+//! A public key is 40 bytes, a signature 2260, and a verification 114 Keccak-256 calls, 126 permutations.
 //!
 //! [`key_gen`] builds the specification's key, hashing every one of its `2^32`
 //! one-time keys. [`LeanXmssExpandedSecretKey::pruned`] builds a key over a range of
@@ -23,6 +23,8 @@
 #![cfg_attr(not(test), warn(unused_crate_dependencies))]
 
 mod hash;
+#[cfg(test)]
+mod reference;
 mod scheme;
 mod tree;
 mod wots;
@@ -117,6 +119,9 @@ pub mod internals {
     }
 }
 
+/// Keccak-256 calls of one verification: the message digest, the chains, the one-time leaf and the path.
+pub(crate) const VERIFY_CALLS: usize = 1 + CHAIN_HASHES + 1 + LOG_LIFETIME;
+
 /// Permutations of one verification: the message digest, the chains, the one-time
 /// leaf and the path.
 pub(crate) const VERIFY_PERMUTATIONS: usize =
@@ -124,6 +129,6 @@ pub(crate) const VERIFY_PERMUTATIONS: usize =
 
 const _: () = assert!(V == 80 && TARGET_SUM < V * (CHAIN_LEN - 1));
 const _: () = assert!(PUB_KEY_SIZE == 40 && SIG_SIZE == 2260);
-const _: () = assert!(VERIFY_PERMUTATIONS == 126);
+const _: () = assert!(VERIFY_CALLS == 114 && VERIFY_PERMUTATIONS == 126);
 // A leaf index is a leaf of the tree.
 const _: () = assert!(LOG_LIFETIME == 8 * LEAF_INDEX_SIZE);

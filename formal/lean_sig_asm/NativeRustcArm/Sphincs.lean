@@ -60,7 +60,7 @@ abbrev frameCtxSize : Nat := 20
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := rcTable.length
 
-/-- Total stack bytes below entry SP used by `sphincs_verify` and its callees (20,272 bytes). -/
+/-- Total stack bytes below entry SP used by `sphincs_verify` and its callees. -/
 abbrev sphincsStackSize : Nat := sphincsStack
 
 /-- The bytes rustc's assembly holds at the `FRAME` label. -/
@@ -101,7 +101,7 @@ end
 public section
 
 /-- The generated ELF witnesses (`run/elf_witness.py`) use this. -/
-theorem sphincsStackSize_eq : sphincsStackSize = 20272 := rfl
+theorem sphincsStackSize_eq : sphincsStackSize = 19888 := rfl
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   show rcTable.length = 192
   rw [rcTable_eq, show rcBytes.length = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length

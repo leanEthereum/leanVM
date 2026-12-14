@@ -6,11 +6,9 @@ import LeanVMTests.Spec.NodeVectors
 
 Witnesses for `Statement/LeanVmGuest.lean` and `Statement/LeanVmGuestProver.lean`:
 
-* `LeanXmssClaim.cells` and `LeanSphincsClaim.cells` of the first claim of each list of the Rust
-  vectors (`Spec/NodeVectors.lean`) are the Rust's (`lean_xmss_claim_input`,
-  `lean_sphincs_claim_input`), decided in the kernel, and so are their bytes as five cells
-  (`lean_xmss_claim_cells`, `lean_sphincs_claim_cells`); `Protocol/Typed.lean` checks the lists'
-  digests;
+* the first claim of each list of the Rust vectors (`Spec/NodeVectors.lean`): its bytes as five cells
+  are the Rust's (`lean_xmss_claim_cells`, `lean_sphincs_claim_cells`), decided in the kernel;
+  `Protocol/Typed.lean` checks the lists' digests;
 * `encodeGuestWitnessDecoderInput` on an execution of one step: its numbers, and
   `CostMachine.decodeExecution` reading the execution back from the input after the program.
 -/
@@ -21,15 +19,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.CostMachine
 open LeanVMTests.Spec
 
 /-! ## The claims' cells -/
-
-/-- Guards `LeanXmssClaim.cells`: a claim's eight cells are the Rust's. -/
-theorem xmss_cells : NodeVectors.xmss.head?.map (·.cells) = some NodeVectors.xmssCells := by
-  decide +kernel
-
-/-- Guards `LeanSphincsClaim.cells`: a claim's eight cells are the Rust's. -/
-theorem sphincs_cells :
-    NodeVectors.sphincs.head?.map (·.cells) = some NodeVectors.sphincsCells := by
-  decide +kernel
 
 /-- Guards `LeanXmssClaim.bytes`: a claim's five cells are the Rust's. -/
 theorem xmss_claim :

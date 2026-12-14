@@ -21,7 +21,7 @@ open NativeRustcX64.Sym NativeRustcX64.Sphincs.SphincsVerify
 -- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
-sym_block run_b29 := exec b29 (Run.frameState [(.r14, .ptr 0 792)])
+sym_block run_b29 := exec b29 (Run.frameState [(.r14, .ptr 0 8344)])
 sym_block run_b30 := exec b30 (Run.frameState [])
 sym_block run_b32 := exec b32 (Run.frameState [])
 sym_block run_b33 := exec b33 (Run.frameState [])

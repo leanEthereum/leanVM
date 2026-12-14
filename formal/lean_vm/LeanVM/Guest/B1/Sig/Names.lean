@@ -80,121 +80,6 @@ inductive XName where
   | tmp (k : ℕ)
   deriving DecidableEq
 
-/-! ## leanSPHINCS -/
-
-/-- The names of `verify_lean_sphincs(signer, tabs)`. -/
-inductive SphName where
-  /-- `signer`, the claim's pointer. -/
-  | signer
-  /-- `tabs`, the window table's pointer (`exponent_tables`), whose entry at `g^v` is `v`. -/
-  | bb
-  /-- `c[i]`, the claim's hint (`sp_claim`): its cells, the third plus `c[15]`, then the pieces the
-  rows of `canonical_claim` and the value read read. -/
-  | c (i : ℕ)
-  /-- `kn[j]`, a node's tail run. -/
-  | kn (j : ℕ)
-  /-- `hx[j]`, the index's pieces (`sp_index`, `SP_L0` to `SP_H11`). -/
-  | hx (j : ℕ)
-  /-- `wins[j]`, the index's windows in the exponent (`sp_index_windows`), and their range checks. -/
-  | win (j : ℕ)
-  | rcw (j k : ℕ)
-  /-- `rand[j]` (`sp_rand`): `R`'s first sixteen bytes, then its last two in the exponent; their
-  range checks and byte words. -/
-  | rand (j : ℕ)
-  | rcr (j k : ℕ)
-  | rbyte (j : ℕ)
-  | d1
-  /-- `d[j]`, `H_msg`'s two output cells. -/
-  | d (j : ℕ)
-  /-- `g[j]`, the top windows' parts of `BE24` of the top leaf (`sp_g`). -/
-  | g (j : ℕ)
-  /-- `tree0`, `top`, `key0` to `key2`, the T cells `tf`, `tr`, `t0` to `t2`, `ep1`, `ep2`. -/
-  | tree0
-  | top
-  | key (l : ℕ)
-  | tf
-  | tr
-  | t (l : ℕ)
-  | ep (l : ℕ)
-  /-- `fw[i]`, FORS window `i` in the exponent (`sp_fors_windows`): tree `i / 2`'s half `i % 2`;
-  its range check. -/
-  | fw (i : ℕ)
-  | rcf (i k : ℕ)
-  /-- `roots[k]`, the FORS key's grid (`sp_roots` for `1 ≤ k ≤ 17`), and its edges
-  (`sp_roots_edges`). -/
-  | roots (k : ℕ)
-  | re (j : ℕ)
-  /-- FORS tree `ch`'s `sec[j]` (`sp_fors`), `sib[k]` (`sp_fors_sibs`), `fq[k]` (`sp_fors_q`) and
-  `cur[k]`. -/
-  | fsec (ch j : ℕ)
-  | fsib (ch k : ℕ)
-  | fq (ch k : ℕ)
-  | fcur (ch k : ℕ)
-  /-- A digest cell's accumulator `q` as step `s` writes it. -/
-  | acc (q s : ℕ)
-  /-- `fk[j]`, the FORS key's states, and the cells XORed into them. -/
-  | fk (j : ℕ)
-  | fx (j : ℕ)
-  /-- `signed0` to `signed2`: the slot layer `l` signs. -/
-  | signed (l j : ℕ)
-  /-- Layer `l`'s `sib[k]` (`sp_sibs`), `cur[k]`, and its call's returned slot `leaf[j]`. -/
-  | sib (l k : ℕ)
-  | cur (l k : ℕ)
-  | leaf (l j : ℕ)
-  /-- `qt[k]` (`sp_top_q`) and `pa[z]`. -/
-  | qt (k : ℕ)
-  | pa (z : ℕ)
-  /-- `junk` (`sp_junk`): the digest's unused lane, in `K`. -/
-  | junk
-  /-- A temporary of the reference function, numbered by its writer. -/
-  | tmp (k : ℕ)
-  deriving DecidableEq
-
-/-- The names of `sp_layer(c0, ep1, key, m0, m1, tabs)`. -/
-inductive LName where
-  /-- The parameters `c0`, `ep1`, `key`, `m0`, `m1`, `tabs`. -/
-  | c0
-  | ep1
-  | key
-  | m (j : ℕ)
-  | bb
-  /-- The T cells `tenc`, `tc`, `tpk`. -/
-  | tenc
-  | tc
-  | tpk
-  /-- `ctr[j]` (`sp_ctr`), the counter's bytes in the exponent; their range checks and byte words;
-  `counter` and the counter slot `cs[j]`. -/
-  | ctr (j : ℕ)
-  | rcc (j k : ℕ)
-  | cbyte (j : ℕ)
-  | counter
-  | cs (j : ℕ)
-  /-- `enc[j]`, the encoding's two cells. -/
-  | enc (j : ℕ)
-  /-- `stream[k]`, the one-time key's grid (`sp_stream` for `1 ≤ k ≤ 40`), and `lane`
-  (`sp_stream_lane`). -/
-  | st (k : ℕ)
-  | lane
-  /-- `digits[i]`, digit `i` in the exponent (`sp_digits`), and its range check. -/
-  | dig (i : ℕ)
-  | rc (i k : ℕ)
-  /-- `starts[k]`, every chain's hinted start (`wots_chain`): chain `i`'s at `k = 2 i, 2 i + 1`. -/
-  | start (k : ℕ)
-  /-- Slot cell `u` of chain `i` in arm `v` of its digit's dispatch, `u ≥ 2`: each step's fresh
-  slot. -/
-  | cv (i v u : ℕ)
-  /-- `digit_product` and the encoding's cell after digit `i`. -/
-  | prod (i : ℕ)
-  | encd (i : ℕ)
-  /-- `states[j]`, the key's blocks' states, and the cells XORed into them. -/
-  | state (j : ℕ)
-  | xs (j : ℕ)
-  /-- `leaf[j]`, the returned slot. -/
-  | leaf (j : ℕ)
-  /-- A temporary of the reference function, numbered by its writer. -/
-  | tmp (k : ℕ)
-  deriving DecidableEq
-
 /-! ## Values -/
 
 /-- The value a slot's two cells hold: their first `20` bytes. -/
@@ -220,7 +105,7 @@ theorem length_placedBytes (c : Fin 8) (cs : List E) (h : placedCells c ≤ cs.l
     (placedBytes c cs).length = 20 := by
   have hc : 2 * c.val + 20 ≤ 16 * cs.length := by
     have := c.isLt
-    simp only [placedCells, keccakValueBytes] at h
+    simp only [placedCells, placedCellsAt, keccakValueBytes] at h
     omega
   simp only [placedBytes, List.length_take, List.length_drop, keccakValueBytes]
   have : (cs.flatMap fun x => K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)).length = 16 * cs.length := by
@@ -229,7 +114,7 @@ theorem length_placedBytes (c : Fin 8) (cs : List E) (h : placedCells c ≤ cs.l
   omega
 
 @[simp] theorem length_slotValue (a b : E) : (slotValue a b).length = 20 :=
-  length_placedBytes 0 [a, b] (by simp [placedCells, keccakValueBytes])
+  length_placedBytes 0 [a, b] (by simp [placedCells, placedCellsAt, keccakValueBytes])
 
 theorem length_gridValue (st : ℕ → E) (i : ℕ) : (gridValue st i).length = 20 :=
   length_placedBytes _ _ (by simp)

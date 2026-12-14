@@ -6,8 +6,8 @@ public import NativeRustc.HashBytes
 /-!
 # `H_msg`: `b28`
 
-`b28` builds the 120 input bytes and calls `keccak256::hash` on their copy at `16064`: the digest
-`H_msg` (`Run.dg`) at `14464` (`Hashed`).
+`b28` builds the 120 input bytes and calls `keccak256::hash` on their copy at `16056`: the digest
+`H_msg` (`Run.dg`) at `15256` (`Hashed`).
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof.Digest

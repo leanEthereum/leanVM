@@ -81,7 +81,7 @@ def retIdx (k j : ℕ) : ℕ := ((vkCalls.getD k default).2.2.2.getD j (.n 0)).i
 in `vkRetTab`. -/
 def retOkB (k j : ℕ) : Bool :=
   !(decide (14 ≤ retIdx k j) && decide (retIdx k j < 19)) && retIdx k j != 53 && retIdx k j != 92 &&
-    retIdx k j != 96 && retIdx k j != step0I && retIdx k j != 679 && retIdx k j != 3808 &&
+    retIdx k j != 96 && retIdx k j != step0I && retIdx k j != 679 && retIdx k j != 3856 &&
     VkData.vkRetTab.find? (fun r ↦ r.1 == retIdx k j) == some (retIdx k j, k, j)
 
 theorem retTab_ok : ∀ k < 15, ∀ j < ((vkCalls.getD k default).2.2.2).length, retOkB k j = true := by
@@ -98,7 +98,7 @@ theorem w_retAt {k : ℕ} (hk : k < 15) {j : ℕ} (hj : j < ((vkCalls.getD k def
   simp only [retOkB, Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq, beq_iff_eq,
     Bool.and_eq_false_iff, decide_eq_false_iff_not] at hb
   obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := hb
-  rw [show (3808 : ℕ) = vkE + 6 by rw [vkE_eq]] at h7
+  rw [show (3856 : ℕ) = vkE + 6 by rw [vkE_eq]] at h7
   unfold retIdx at h1 h2 h3 h4 h5 h6 h7 h8
   have h1' : ¬(14 ≤ ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx ∧
       ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx < 19) := by omega

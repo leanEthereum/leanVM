@@ -54,20 +54,31 @@ def sphSegOfM (a b : Nat) : Lean.MetaM (List Stmt) := do
 
 /-- Each FORS tree's first `fq` value (`sphFq0`). -/
 def sphFq0M : List Nat :=
-  [val% «main_loop3» "fq[0]@1", val% «main_loop3» "fq[0]@2", val% «main_loop3» "fq[0]@3",
-    val% «main_loop3» "fq[0]@4", val% «main_loop3» "fq[0]@5", val% «main_loop3» "fq[0]@6",
-    val% «main_loop3» "fq[0]@7", val% «main_loop3» "fq[0]@8", val% «main_loop3» "fq[0]@9",
-    val% «main_loop3» "fq[0]@10", val% «main_loop3» "fq[0]@11", val% «main_loop3» "fq[0]@12",
-    val% «main_loop3» "fq[0]@13", val% «main_loop3» "fq[0]@14", val% «main_loop3» "fq[0]@15",
-    val% «main_loop3» "fq[0]@16"]
+  
+  [val% «main_loop3» "fq[0]@1",
+    val% «main_loop3» "fq[0]@2",
+    val% «main_loop3» "fq[0]@3",
+    val% «main_loop3» "fq[0]@4",
+    val% «main_loop3» "fq[0]@5",
+    val% «main_loop3» "fq[0]@6",
+    val% «main_loop3» "fq[0]@7",
+    val% «main_loop3» "fq[0]@8",
+    val% «main_loop3» "fq[0]@9",
+    val% «main_loop3» "fq[0]@10",
+    val% «main_loop3» "fq[0]@11",
+    val% «main_loop3» "fq[0]@12",
+    val% «main_loop3» "fq[0]@13",
+    val% «main_loop3» "fq[0]@14",
+    val% «main_loop3» "fq[0]@15",
+    val% «main_loop3» "fq[0]@16",
+    val% «main_loop3» "fq[0]@17"]
 
 /-- The values the segment's names start from (`sphPre`). -/
 def sphPreM : List V :=
   [.n (val% «main_loop3» "s3#3"), .n (val% «main_loop3» "tabs")] ++
-    (List.range 5).map (fun j => .n (val% «main_loop3» "hx[0]" + j)) ++
-    (List.range 3).map (fun j => .n (val% «main_loop3» "g[0]" + j)) ++
-    ((List.range 16).flatMap fun ch => (List.range 6).map fun z => .n (sphFq0M.getD ch 0 + z)) ++
-    (List.range 14).map (fun k => .n (val% «main_loop3» "qt[0]" + k)) ++ [.n (val% «main_loop3» "c[12]")]
+    (List.range 14).map (fun j => .n (val% «main_loop3» "hx[0]" + j)) ++
+    (List.range 21).map (fun k => .n (val% «main_loop3» "q[0]" + k)) ++
+    ((List.range 17).flatMap fun ch => (List.range 6).map fun z => .n (sphFq0M.getD ch 0 + z))
 
 /-- The function of the segment: the values it starts from its parameters. -/
 def sphFnOf (ss : List Stmt) : Fn := ⟨43, sphPreM, ss ++ [.ret []]⟩
@@ -94,10 +105,10 @@ def elabSphincsMap : TermElab := fun stx _ => do
   return Ref.Elab.mapE (inferA (sphFnOf (← sphSegOfM a b)) sphFuncM)
 
 /-- The statements' cuts (`sphCuts`). -/
-def sphCutsM : List Nat := 172 :: List.replicate 5 21 ++ [34, 13, 16, 2]
+def sphCutsM : List Nat := 256 :: List.replicate 5 21 ++ [14, 28, 6, 6, 11, 2, 2]
 
 /-- The commands' cuts (`sphRefCuts`). -/
-def sphRefCutsM : List Nat := 55 :: List.replicate 5 6 ++ [5, 2, 2, 1]
+def sphRefCutsM : List Nat := 65 :: List.replicate 5 6 ++ [4, 3, 2, 2, 2, 1, 1]
 
 /-- `sphincs_ref_pieces%`: `sphincsRef`'s commands cut at `sphRefCutsM`, as a literal. -/
 syntax (name := sphincsRefPiecesStx) "sphincs_ref_pieces%" : term
@@ -149,39 +160,50 @@ abbrev sphSigner : V := .n (val% «main_loop3» "s3#3")
 abbrev sphBb : V := .n (val% «main_loop3» "tabs")
 
 /-- The map, computed at elaboration. -/
-noncomputable def sphMap : Map SphName := sphincs_map% 11 361
+noncomputable def sphMap : Map SphName := sphincs_map% 11 467
 
 /-- The statements' pieces: the prologue with the first FORS tree, three trees a piece, the FORS key
 with the bottom layer, the middle layer, the top layer's call with its first window, its second
 window, its third with the digest's cells. -/
-def sphCuts : List ℕ := 172 :: List.replicate 5 21 ++ [34, 13, 16, 2]
+def sphCuts : List ℕ := 256 :: List.replicate 5 21 ++ [14, 28, 6, 6, 11, 2, 2]
 
 /-- The commands' pieces, likewise. -/
-def sphRefCuts : List ℕ := 55 :: List.replicate 5 6 ++ [5, 2, 2, 1]
+def sphRefCuts : List ℕ := 65 :: List.replicate 5 6 ++ [4, 3, 2, 2, 2, 1, 1]
 
 /-- The number of pieces. -/
-abbrev sphN : ℕ := 11
+abbrev sphN : ℕ := 14
 
 /-- The values known before each piece and after the last, computed at elaboration. -/
-def sphKs : List ℕ := sphincs_ks% 11 361
+def sphKs : List ℕ := sphincs_ks% 11 467
 
 /-- Each FORS tree's first `fq` value. -/
 def sphFq0 : List ℕ :=
-  [val% «main_loop3» "fq[0]@1", val% «main_loop3» "fq[0]@2", val% «main_loop3» "fq[0]@3",
-    val% «main_loop3» "fq[0]@4", val% «main_loop3» "fq[0]@5", val% «main_loop3» "fq[0]@6",
-    val% «main_loop3» "fq[0]@7", val% «main_loop3» "fq[0]@8", val% «main_loop3» "fq[0]@9",
-    val% «main_loop3» "fq[0]@10", val% «main_loop3» "fq[0]@11", val% «main_loop3» "fq[0]@12",
-    val% «main_loop3» "fq[0]@13", val% «main_loop3» "fq[0]@14", val% «main_loop3» "fq[0]@15",
-    val% «main_loop3» "fq[0]@16"]
+  
+  [val% «main_loop3» "fq[0]@1",
+    val% «main_loop3» "fq[0]@2",
+    val% «main_loop3» "fq[0]@3",
+    val% «main_loop3» "fq[0]@4",
+    val% «main_loop3» "fq[0]@5",
+    val% «main_loop3» "fq[0]@6",
+    val% «main_loop3» "fq[0]@7",
+    val% «main_loop3» "fq[0]@8",
+    val% «main_loop3» "fq[0]@9",
+    val% «main_loop3» "fq[0]@10",
+    val% «main_loop3» "fq[0]@11",
+    val% «main_loop3» "fq[0]@12",
+    val% «main_loop3» "fq[0]@13",
+    val% «main_loop3» "fq[0]@14",
+    val% «main_loop3» "fq[0]@15",
+    val% «main_loop3» "fq[0]@16",
+    val% «main_loop3» "fq[0]@17"]
 
 /-- The values the check starts from: the pointer, the window table, and the hints a definition
 reads before any command names them: the index's pieces, the top windows' parts, each FORS tree's
 `fq` cells, the top layer's `qt` cells, and the claim's `c[12]`, which `c[4]`'s rebuild reads. -/
 def sphPre : List V :=
-  [sphSigner, sphBb] ++ (List.range 5).map (fun j => .n (val% «main_loop3» "hx[0]" + j)) ++
-    (List.range 3).map (fun j => .n (val% «main_loop3» "g[0]" + j)) ++
-    ((List.range 16).flatMap fun ch => (List.range 6).map fun z => .n (sphFq0.getD ch 0 + z)) ++
-    (List.range 14).map (fun k => .n (val% «main_loop3» "qt[0]" + k)) ++ [.n (val% «main_loop3» "c[12]")]
+  [sphSigner, sphBb] ++ (List.range 14).map (fun j => .n (val% «main_loop3» "hx[0]" + j)) ++
+    (List.range 21).map (fun k => .n (val% «main_loop3» "q[0]" + k)) ++
+    ((List.range 17).flatMap fun ch => (List.range 6).map fun z => .n (sphFq0.getD ch 0 + z))
 
 /-- Piece `i` of the statements. -/
 noncomputable def sphP (i : ℕ) : List Stmt := (cutAt sphCuts sphSeg).getD i []

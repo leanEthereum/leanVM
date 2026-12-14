@@ -53,6 +53,7 @@ leanVM is designed for security:
 - leanVM is not yet stable
 - Formal statements are still under review
 - The Lean statements only describe the spec. Proving the Rust implem is faithful to the spec is still WIP.
+- The unforgeability of leanXMSS and leanSPHINCS is proved in their own repositories ([lean-xmss](https://github.com/ethereum/lean-xmss), [lean-sphincs](https://github.com/ethereum/lean-sphincs)), not in `formal/`.
 
 **leanVM is not (yet) production ready.**
 

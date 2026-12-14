@@ -5,10 +5,9 @@ public import Common.RandomPermutation
 /-!
 # The SUF-CMA game in VCVio
 
-The SUF-CMA game of `Statement/SufCma.lean` in VCVio, over the oracles of
+The SUF-CMA game of a hash-based signature scheme in VCVio, over the oracles of
 `Common/RandomPermutation.lean`: a scheme over `π` (`Common.SufCma.Scheme`), the game with VCVio's
-logging oracle (`forgeryGame`) and bounds in `ℝ≥0∞` (`StronglyUnforgeable`). `Common.SufCmaRpm`
-proves the statement's game from this one.
+logging oracle (`forgeryGame`) and bounds in `ℝ≥0∞` (`StronglyUnforgeable`).
 -/
 
 @[expose] public section
@@ -68,9 +67,8 @@ def signingRequestCost : RandomPermutationOracles.Domain ⊕ SigningRequest → 
   | .inl _ => 0
   | .inr _ => 1
 
-/-- **`securityBits` bits of SUF-CMA security in the random-permutation model, in VCVio**: the
-statement's `Rpm.SufCma.StronglyUnforgeable` with VCVio's game and the bound
-`(q + slack) · 2^-securityBits` in `ℝ≥0∞`. -/
+/-- **`securityBits` bits of SUF-CMA security in the random-permutation model, in VCVio**: VCVio's
+game won with probability at most `(q + slack) · 2^-securityBits` in `ℝ≥0∞`. -/
 def StronglyUnforgeable
     (scheme : Scheme Seed PublicKey SecretKey SigningRequest SigningResponse Forgery)
     (maxSignings slack securityBits : ℕ) : Prop :=

@@ -43,6 +43,16 @@ pub(crate) const KEYS_PREFIX: [u8; N] = {
     out
 };
 
+/// Overwrites secret bytes with zeros, by writes the compiler keeps: a seed, a PRF key, or secrets derived from them,
+/// before their memory is dropped. Best effort: copies on the stack, and the hasher's state, are not reached.
+pub(crate) fn wipe(bytes: &mut [u8]) {
+    for byte in bytes {
+        // SAFETY: `byte` is a valid, aligned `&mut u8`.
+        unsafe { core::ptr::write_volatile(byte, 0) };
+    }
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+}
+
 /// One SHAKE256 call on `P | A | SK.seed`, read to `out`.
 pub(crate) fn secrets(pk_seed: &PkSeed, sk_seed: &SecretKey, a: &Adrs, out: &mut [Digest]) {
     keccak256::shake256(&[pk_seed, a, sk_seed], out.as_flattened_mut());
@@ -89,9 +99,13 @@ pub fn message_digest(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) 
 
 /// [`th`] of many inputs at once, through the batched hash: each an address and `len` bytes of values, in order.
 #[cfg(feature = "std")]
-pub(crate) fn th_many<'a>(pk_seed: &PkSeed, len: usize, inputs: impl Iterator<Item = (Adrs, &'a [u8])>) -> Vec<Digest> {
+pub(crate) fn th_many<'a>(
+    pk_seed: &PkSeed,
+    len: usize,
+    inputs: impl ExactSizeIterator<Item = (Adrs, &'a [u8])>,
+) -> Vec<Digest> {
     let size = PREFIX_LEN + len;
-    let mut data = Vec::new();
+    let mut data = Vec::with_capacity(inputs.len() * size);
     for (a, values) in inputs {
         debug_assert_eq!(values.len(), len);
         data.extend_from_slice(pk_seed);

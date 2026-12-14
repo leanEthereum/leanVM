@@ -20,8 +20,8 @@ import LeanVM.Guest.Value.FieldBits
 /-!
 # The Keccak phase
 
-`keccakPhaseClaims` takes the `56` claims on the `KECCAK` table's virtual columns (`vcol j`: the
-output words for `j < 35`, the input words from `35`) out of the claim list, checks there is one
+`keccakPhaseClaims` takes the `63` claims on the `KECCAK` table's virtual columns (`vcol j`: the
+output words for `j < 36`, the input words from `36`) out of the claim list, checks there is one
 per column, in order, at one point `τ`, batches them into a claim on the output's bits and one on
 the input words (`keccakClaims`, `keccakWordBits` challenges), and hands the two to the Keccak reduction
 (`gkrSpec`) at `τ`.
@@ -44,7 +44,7 @@ a zero extension" along its rounds, so the phase starts from that test at `τ` (
   under the weights the verifier computes (`OutTrue`, `MidTrue`, `InTrue`).
 
 **`keccakPhaseSpec`**: from doom of the claims and `midAgree` at a point of `P + 4` coordinates
-holding the `56` virtual claims (`PhasePre`), to doom of the claims left and the slices ring
+holding the `63` virtual claims (`PhasePre`), to doom of the claims left and the slices ring
 switching takes (`PhaseOut`).
 -/
 
@@ -110,15 +110,15 @@ def specOfFalse' {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
 
 /-! ## The reading -/
 
-/-- Global column of virtual column `j < 56` of the `KECCAK` table. -/
+/-- Global column of virtual column `j < 63` of the `KECCAK` table. -/
 def vcol (j : ℕ) : ℕ := globalColumnBases.getD opKeccak 0 + keccakOut + j
 
-theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 56).map vcol := by
+theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 63).map vcol := by
   decide +kernel
 
-theorem vcol_lt (j : ℕ) : vcol j = 114 + j := by
+theorem vcol_lt (j : ℕ) : vcol j = 116 + j := by
   unfold vcol
-  rw [show globalColumnBases.getD opKeccak 0 + keccakOut = 114 by decide +kernel]
+  rw [show globalColumnBases.getD opKeccak 0 + keccakOut = 116 by decide +kernel]
 
 variable (h : ℕ)
 
@@ -130,16 +130,16 @@ variable {β : Type} [Finite β] {C : List Ev → Set β} {L₀ : ℕ} {εmax T 
 
 /-- **A reading of the virtual claims**: a virtual claim at a point of `h` coordinates holds of a
 candidate when its value is what the candidate's table gives there: the extension of output word
-`j`, or of input word `j - 35`. -/
+`j`, or of input word `j - 36`. -/
 structure VirtualReading (Wire : β → ColumnClaim → Prop) (qk : β → ℕ → K) : Prop where
   out : ∀ q pt v (j : ℕ), pt.length = h → j < keccakOutputWords →
     stepMle h pt (fun x ↦ keccakO h qk q x j) = v → Wire q ⟨vcol j, pt, v⟩
   inw : ∀ q pt v' (v : ℕ), pt.length = h → v < keccakInputWords →
-    stepMle h pt (fun x ↦ inWord h (qk q) x v) = v' → Wire q ⟨vcol (35 + v), pt, v'⟩
+    stepMle h pt (fun x ↦ inWord h (qk q) x v) = v' → Wire q ⟨vcol (36 + v), pt, v'⟩
 
 /-! ## The batch of the table's claims -/
 
-theorem claims_consts : keccakOutputWords = 35 ∧ keccakInputWords = 21 ∧
+theorem claims_consts : keccakOutputWords = 36 ∧ keccakInputWords = 27 ∧
     keccakOutputWords ≤ keccakInputBase ∧ keccakInputBase + keccakInputWords ≤ 2 ^ keccakWordBits :=
   by decide
 
@@ -393,7 +393,7 @@ every virtual column, and no candidate satisfies every claim with its middle sta
 `pt`. -/
 def PhasePre (Wire : β → ColumnClaim → Prop) (qk : β → ℕ → K) (claims : List ColumnClaim)
     (hist : List Ev) : Prop :=
-  ∃ pt : List E, pt.length = h ∧ (∀ j < 56, ∃ v, (⟨vcol j, pt, v⟩ : ColumnClaim) ∈ claims) ∧
+  ∃ pt : List E, pt.length = h ∧ (∀ j < 63, ∃ v, (⟨vcol j, pt, v⟩ : ColumnClaim) ∈ claims) ∧
     Doomed C (fun q ↦ (∀ c ∈ claims, Wire q c) ∧ midAgree h (qk q) pt) hist
 
 /-- **The phase's postcondition**: `64` slices at a point of `h + 6` coordinates, and no candidate
@@ -403,7 +403,7 @@ def PhaseOut (Wire : β → ColumnClaim → Prop) (qk : β → ℕ → K)
   (r.2.1.length = h + 6 ∧ r.2.2.length = 64) ∧
     Doomed C (fun q ↦ (∀ c ∈ r.1, Wire q c) ∧ slicesTrue h (qk q) r.2.1 r.2.2) hist
 
-theorem keccakInw_sub : keccakInw - keccakOut = 35 := by decide +kernel
+theorem keccakInw_sub : keccakInw - keccakOut = 36 := by decide +kernel
 
 /-- The batch's claims of a claim list, at its virtual claims. -/
 abbrev outOf (claims : List ColumnClaim) : List E :=
@@ -423,9 +423,9 @@ theorem keccakPhaseClaims_split (layout : Layout) (claims : List ColumnClaim) :
       VerifierProgram.ret (claims.filter (fun c ↦ c.column ∉ keccakVirtualColumns), r.1, r.2) :=
   rfl
 
-/-- The virtual claims are `56`, claim `j` on `vcol j`. -/
+/-- The virtual claims are `63`, claim `j` on `vcol j`. -/
 theorem virtOf_get {claims : List ColumnClaim} (hok : VirtOk claims) :
-    (virtOf claims).length = 56 ∧ ∀ j (hj : j < (virtOf claims).length),
+    (virtOf claims).length = 63 ∧ ∀ j (hj : j < (virtOf claims).length),
       ((virtOf claims)[j]).column = vcol j := by
   have hl := congrArg List.length hok.1
   rw [List.length_map, keccakVirtualColumns_eq, List.length_map, List.length_range] at hl
@@ -438,7 +438,7 @@ theorem virtOf_get {claims : List ColumnClaim} (hok : VirtOk claims) :
 
 /-- Once the check passes, the virtual claims' point is `pt`. -/
 theorem virt_point {claims : List ColumnClaim} {pt : List E} (hok : VirtOk claims)
-    (hv : ∀ j < 56, ∃ v, (⟨vcol j, pt, v⟩ : ColumnClaim) ∈ claims) :
+    (hv : ∀ j < 63, ∃ v, (⟨vcol j, pt, v⟩ : ColumnClaim) ∈ claims) :
     ((virtOf claims).headD default).point = pt := by
   obtain ⟨v, hmem⟩ := hv 0 (by norm_num)
   have hin : (⟨vcol 0, pt, v⟩ : ColumnClaim) ∈ virtOf claims := by
@@ -451,7 +451,7 @@ theorem virt_point {claims : List ColumnClaim} {pt : List E} (hok : VirtOk claim
 /-- A claim of the list on a virtual column is the `j`-th virtual claim. -/
 theorem virt_mem {claims : List ColumnClaim} (hok : VirtOk claims) {c : ColumnClaim}
     (hc : c ∈ claims) (hm : c.column ∈ keccakVirtualColumns) :
-    ∃ j < 56, c.column = vcol j ∧ c.point = ((virtOf claims).headD default).point ∧
+    ∃ j < 63, c.column = vcol j ∧ c.point = ((virtOf claims).headD default).point ∧
       c.value = ((virtOf claims).map (·.value)).getD j 0 := by
   have hcv : c ∈ virtOf claims := List.mem_filter.mpr ⟨hc, by simpa using hm⟩
   obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hcv
@@ -478,16 +478,16 @@ theorem claimsPre_of_phasePre {Wire : β → ColumnClaim → Prop} {qk : β → 
     simp only at hcol hcp hcv
     subst hcol hcp hcv
     rw [hp] at hout hin ⊢
-    by_cases h35 : j < 35
+    by_cases h35 : j < 36
     · refine hW.out q pt _ j hpt h35 ((hout j h35).trans ?_)
-      simp [List.getD_eq_getElem?_getD, h35, show keccakOutputWords = 35 from rfl]
-    · have e := hW.inw q pt (((virtOf claims).map (·.value)).getD j 0) (j - 35) hpt
-        (by simp [keccakInputWords, keccakFlagCount]; omega) ?_
-      · rwa [show 35 + (j - 35) = j by omega] at e
-      rw [hin (j - 35) (by simp [keccakInputWords, keccakFlagCount]; omega)]
-      simp [List.getD_eq_getElem?_getD, show j - 35 < keccakInputWords by
-        simp [keccakInputWords, keccakFlagCount]; omega, keccakInw_sub,
-        show 35 + (j - 35) = j by omega]
+      simp [List.getD_eq_getElem?_getD, h35, show keccakOutputWords = 36 from rfl]
+    · have e := hW.inw q pt (((virtOf claims).map (·.value)).getD j 0) (j - 36) hpt
+        (by have := claims_consts.2.1; omega) ?_
+      · rwa [show 36 + (j - 36) = j by omega] at e
+      rw [hin (j - 36) (by have := claims_consts.2.1; omega)]
+      simp [List.getD_eq_getElem?_getD, show j - 36 < keccakInputWords by
+        have := claims_consts.2.1; omega, keccakInw_sub,
+        show 36 + (j - 36) = j by omega]
   · exact hR c (List.mem_filter.mpr ⟨hc, by simpa using hm⟩)
 
 theorem errE_add (a b : ℕ) : errE a + errE b = errE (a + b) := by

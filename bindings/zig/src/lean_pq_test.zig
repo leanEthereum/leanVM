@@ -132,6 +132,29 @@ test "VRF key loads from its cache" {
     try std.testing.expectError(error.NativeFailure, lpq.VrfKey.fromCacheBytes(seed, [_]u8{0} ** 36, cache));
 }
 
+test "aggregates a four-byte leaf index" {
+    // The known answer's leaf index: it needs four bytes and has bit 31 set.
+    const leaf: u32 = 0xA5C37E19;
+    var key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{6} ** 32, leaf, leaf);
+    defer key.deinit();
+    const public_key = try key.publicKey();
+    const signature = try key.sign(message, leaf);
+
+    var aggregate = try lpq.Aggregate.create(&.{}, &.{.{
+        .public_key = public_key,
+        .message = message,
+        .leaf_index = leaf,
+        .signature = signature,
+    }}, &.{});
+    aggregate.deinit();
+    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.create(&.{}, &.{.{
+        .public_key = public_key,
+        .message = message,
+        .leaf_index = leaf + 1,
+        .signature = signature,
+    }}, &.{}));
+}
+
 test "aggregates recursively and round trips through bytes" {
     const allocator = std.testing.allocator;
 

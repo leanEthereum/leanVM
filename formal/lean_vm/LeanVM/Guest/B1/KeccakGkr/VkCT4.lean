@@ -261,7 +261,7 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     intro q hq off h1 h2
     simp only [finPs, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only at h1 h2 ⊢
-    · have hl : 56 ≤ keccakOutputWords + keccakInputWords := by decide
+    · have hl : 63 ≤ keccakOutputWords + keccakInputWords := by decide
       rw [p4]
       exact exV (ct_wts hc) (by rw [List.length_append, h.2.2.2.1, h.2.2.2.2.1]; omega)
     · exact exV hzs (by rw [List.length_take, hptL]; omega)
@@ -273,12 +273,12 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
       exact exV hrm (by rw [hwsD]; simp only [List.length_cons, List.length_nil]; omega)
     · rw [h719, p7]
       exact exV hsp (by rw [List.length_drop, hptL]; omega)
-    · rw [val1651 h hc, ← ptr_mul_gen_pow]
+    · rw [val1652 h hc, ← ptr_mul_gen_pow]
       obtain ⟨v, hv⟩ := exV hB1 (off := D.τ - 4 + off) (by rw [hchs]; omega)
       exact ⟨v, (loadHolds_mul_gen_pow _ _ _ _ _).2 hv⟩
-    · rw [val1756 h hc]
+    · rw [val1757 h hc]
       exact exV hB3 (by rw [locPt_length h (by norm_num)]; omega)
-    · rw [val3009 h hc]
+    · rw [val3010 h hc]
       exact exV hB4 (by rw [lanesOut_length]; omega)
   have h706' : ReadsAt rd (D.σA fs cert rd A fp outs (.n 706)) (D.chain 12).1.point := by
     obtain ⟨-, -, -, -, -, ⟨pp', hpp', hR⟩, -⟩ := hcr

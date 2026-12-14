@@ -21,7 +21,7 @@ namespace Run
 variable (r : Run)
 
 /-- **`PK.seed`** read from the key in the frame. -/
-theorem seed_eq {m : MachineData} (h : r.Inputs m) : bytesOf m.dmem (r.off 80) 20 = r.seed := by
+theorem seed_eq {m : MachineData} (h : r.Inputs m) : bytesOf m.dmem (r.off 72) 20 = r.seed := by
   have h1 := bytesAt_take h.1 20
   have hl : (r.pkBytes.take 20).length = 20 := by simp [r.hpk]
   rw [bytesOf_eq h1 hl]
@@ -29,7 +29,7 @@ theorem seed_eq {m : MachineData} (h : r.Inputs m) : bytesOf m.dmem (r.off 80) 2
 
 /-- Layer `l`'s signature in the frame. -/
 theorem Inputs.layer {m : MachineData} (h : r.Inputs m) {l : Nat} (hl : l < 3) :
-    BytesAt m.dmem (r.off (4480 + 804 * l)) (r.layerBytes l) := by
+    BytesAt m.dmem (r.off (4472 + 804 * l)) (r.layerBytes l) := by
   obtain ⟨_, _, _, h0, h1, h2, _⟩ := h
   interval_cases l
   · exact h0
@@ -38,13 +38,13 @@ theorem Inputs.layer {m : MachineData} (h : r.Inputs m) {l : Nat} (hl : l < 3) :
 
 /-- **Layer `l`'s chain values** read from the frame. -/
 theorem chains_eq {m : MachineData} (h : r.Inputs m) {l : Nat} (hl : l < 3) :
-    digestsOfMem m.dmem (r.off (4480 + 804 * l)) 40 = (r.layerSig l).wots := by
+    digestsOfMem m.dmem (r.off (4472 + 804 * l)) 40 = (r.layerSig l).wots := by
   have := bytesAt_append_left (Inputs.layer r h hl)
   exact digestsOfMem_of_bytesAt (r.length_wots_mem hl) (r.length_wots hl) this
 
 /-- **Layer `l`'s counter** read from the frame. -/
 theorem counter_eq {m : MachineData} (h : r.Inputs m) {l : Nat} (hl : l < 3) {vars : Nat → BitVec 64} :
-    UInt32.ofNat ((r.env m vars).load 0 (4480 + 804 * l + 800) 4).toNat = (r.layerSig l).counter := by
+    UInt32.ofNat ((r.env m vars).load 0 (4472 + 804 * l + 800) 4).toNat = (r.layerSig l).counter := by
   have h1 := bytesAt_append_right (Inputs.layer r h hl)
   rw [show (r.layerSig l).wots.flatten.length = 800 by
     rw [length_flatten_uniform' _ (r.length_wots_mem hl), r.length_wots hl], Run.off_add] at h1
@@ -52,7 +52,7 @@ theorem counter_eq {m : MachineData} (h : r.Inputs m) {l : Nat} (hl : l < 3) {va
 
 /-- **The path nodes `s .. s + n`** read from the frame. -/
 theorem digests_paths {m : MachineData} (h : r.Inputs m) {s n : Nat} (hsn : s + n ≤ 30) :
-    digestsOfMem m.dmem (r.off (120 + 20 * s)) n = (r.sig.paths.drop s).take n := by
+    digestsOfMem m.dmem (r.off (112 + 20 * s)) n = (r.sig.paths.drop s).take n := by
   have hP := h.2.2.1
   have hlen := r.length_paths
   apply List.ext_getElem (by simp [digestsOfMem]; omega)
@@ -68,7 +68,7 @@ theorem digests_paths {m : MachineData} (h : r.Inputs m) {s n : Nat} (hsn : s + 
   rw [hc, List.drop_zero, List.take_of_length_le (by rw [r.paths_mem _ (List.getElem_mem _)])] at hs
   have := bytesOf_eq hs (by rw [r.paths_mem _ (List.getElem_mem _)])
   rw [Run.off_add] at this
-  rw [show r.off (120 + 20 * s) + BitVec.ofNat 64 (20 * i) = r.off (120 + 20 * (s + i)) by
+  rw [show r.off (112 + 20 * s) + BitVec.ofNat 64 (20 * i) = r.off (112 + 20 * (s + i)) by
     rw [Run.off_add]; congr 1; omega]
   exact this
 

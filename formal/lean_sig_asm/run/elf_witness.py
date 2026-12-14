@@ -790,7 +790,6 @@ private def {p}_state : MachineData :=
 private theorem {p}_premises :
     StackOk {p}_state sphincsStackSize ∧
     BytesAt {p}_state.dmem (rspOf {p}_state) (wordBytes (UInt64.ofBitVec {p}_ret.toBitVec)) ∧
-    {p}_state.df = false ∧
     ReadOnlyBuf {p}_state.dmem roundConstsAddr roundConstsBytes {p}_state (sphincsStackSize + retAddrSize) ∧
     ReadOnlyBuf {p}_state.dmem (reg {p}_state .rdi) {pk_vec_expr}.toList {p}_state (sphincsStackSize + retAddrSize) ∧
     ReadOnlyBuf {p}_state.dmem (reg {p}_state .rsi) {msg_vec_expr}.toList {p}_state (sphincsStackSize + retAddrSize) ∧
@@ -841,7 +840,7 @@ private theorem {p}_premises :
         rw [hsplit, ← BitVec.add_assoc, BitVec.sub_add_cancel]
       have hb := hretB (i - sphincsStackSize) (by rw [hretLen]; exact hj)
       rw [haddr, hb]; rfl
-  refine ⟨hStackOk, by rw [hdmem, hrsp]; exact hretB, rfl, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hStackOk, by rw [hdmem, hrsp]; exact hretB, ?_, ?_, ?_, ?_, ?_⟩
 {ro("hrcB", "real_rcAddr")}
 {inp("hrdi", "hpkVecEq", "hpkB")}
 {inp("hrsi", "hmsgVecEq", "hmsgB")}
@@ -875,11 +874,11 @@ theorem {p}_correct :
         finalState.data.zmms = {p}_state.zmms ∧
         finalState.data.df = {p}_state.df)
       ⟨{p}_state, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := {p}_premises
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := {p}_premises
   exact @SphincsAsm.X64.theorems_hold.verifyCorrect realHost
     {X64_VERIFY_ARGS}
     {pk_vec_expr} {msg_vec_expr} {sig_vec_expr}
-    {p}_state {p}_ret h1 h2 h3 h4 h5 h6 h7 h8
+    {p}_state {p}_ret h1 h2 h3 h4 h5 h6 h7
 
 theorem {p}_confined :
     let allowedRegions := [
@@ -900,11 +899,11 @@ theorem {p}_confined :
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
       ⟨confinedState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := {p}_premises
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := {p}_premises
   exact @SphincsAsm.X64.theorems_hold.verifyConfined realHost
     {X64_VERIFY_ARGS}
     {pk_vec_expr} {msg_vec_expr} {sig_vec_expr}
-    {p}_state {p}_ret h1 h2 h3 h4 h5 h6 h7 h8
+    {p}_state {p}_ret h1 h2 h3 h4 h5 h6 h7
 """
 
 

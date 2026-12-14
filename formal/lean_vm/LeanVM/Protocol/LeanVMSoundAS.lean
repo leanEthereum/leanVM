@@ -154,7 +154,7 @@ theorem soundnessRpmAS_le_statement {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
     have hn : verifierQueries * Sound.rootCap ≤ 2 ^ 128 := by
       have := rootCap_le
       rw [verifierQueries_eq]
-      calc 12767 * Sound.rootCap ≤ 12767 * 2 ^ 16 := Nat.mul_le_mul_left _ this
+      calc 12770 * Sound.rootCap ≤ 12770 * 2 ^ 16 := Nat.mul_le_mul_left _ this
         _ ≤ 2 ^ 128 := by norm_num
     calc (verifierQueries : ℝ≥0∞) * (Sound.rootCap * (2 ^ 256 : ℝ≥0∞)⁻¹)
         = ((verifierQueries * Sound.rootCap : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 256 := by

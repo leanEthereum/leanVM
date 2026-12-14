@@ -100,9 +100,11 @@ inductive DerefMode
 /-- The bytes of a value: an output's first `20`. -/
 def keccakValueBytes : Nat := 20
 
-/-- The cells a placed write at byte `2c` writes, those holding its bytes `2c` to `2c + 19`: two,
-three when `2c = 14`. -/
-def placedCells (c : Fin 8) : Nat := (2 * c.val + keccakValueBytes + 15) / 16
+/-- The cells a placed write at byte `o` writes, those holding its bytes `o` to `o + 19`. -/
+def placedCellsAt (o : Nat) : Nat := (o + keccakValueBytes + 15) / 16
+
+/-- The cells a placed write at byte `2c` writes (`placedCellsAt`): two, three when `2c = 14`. -/
+def placedCells (c : Fin 8) : Nat := placedCellsAt (2 * c.val)
 
 /-- A `KECCAK`'s flags, the bits of its flag word (`keccakFlagWord`), each one bit but `place`, one
 of eight bits or none. The program fixes them, never the prover.
@@ -136,7 +138,7 @@ write's `placedCells`. -/
 def KeccakFlagBits.written (f : KeccakFlagBits) : Nat :=
   match f.place with
   | some c => placedCells c
-  | none => if f.state then 13 else 2
+  | none => if f.two then 2 else 13
 
 /-- A `KECCAK`'s flags: a valid combination (`KeccakFlagBits.valid`). -/
 structure KeccakFlags extends KeccakFlagBits where

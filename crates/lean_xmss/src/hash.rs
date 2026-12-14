@@ -34,6 +34,16 @@ pub fn adrs(typ: u8, keypair: u32, word2: u32, word3: u32) -> Adrs {
     keccak256::adrs(0, 0, typ, keypair, word2, word3)
 }
 
+/// Overwrites secret bytes with zeros, by writes the compiler keeps: a seed, a PRF key, or secrets derived from them,
+/// before their memory is dropped. Best effort: copies on the stack, and the hasher's state, are not reached.
+pub(crate) fn wipe(bytes: &mut [u8]) {
+    for byte in bytes {
+        // SAFETY: `byte` is a valid, aligned `&mut u8`.
+        unsafe { core::ptr::write_volatile(byte, 0) };
+    }
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+}
+
 /// Permutations Keccak-256 spends on `Th` of a `payload`-byte `x`.
 pub const fn blocks(payload: usize) -> usize {
     keccak256::permutations(PREFIX_LEN + payload)
@@ -72,7 +82,9 @@ pub fn key_values(seed: &SecretKey, leaves: &RangeInclusive<LeafIndex>) -> (Publ
     let mut out = [0; PUBLIC_PARAM_LEN + 32];
     keccak256::shake256(&[&prefix, &adrs(ADRS_KEYS, 0, 0, 0), seed], &mut out);
     let (pp, sk_prf) = out.split_first_chunk().unwrap();
-    (*pp, sk_prf.try_into().unwrap())
+    let values = (*pp, sk_prf.try_into().unwrap());
+    wipe(&mut out);
+    values
 }
 const _: () = assert!(SEED_TAG.len() + 4 == 12 && PUBLIC_PARAM_LEN == 20);
 

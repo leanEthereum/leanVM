@@ -228,7 +228,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (9, "8f9740c20dca179262b8b649833e3cec9d31326b4936f0ff8f981b5c1c72ff90"),
+        (9, "4dba2746f36bbc3bc5bfd81e6f79e11b187a89ad06a6ccda3a541adda73d9fb6"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -645,9 +645,10 @@ fn forge_claim_hint(scheme: &'static str, stream: &'static str, k: usize, value:
 
 /// A raw signature's hinted claim values and `R`'s last four bytes are bounded where the guest reads them, before any
 /// of the signature's hashes: a value past its width fails the guest's run where it bounds that value. `P`'s words, the
-/// root's last bytes and `R`'s last bytes are each below `2^32`, a value past it declared as the claim the guest writes
-/// from it; and every value is in `K`, one outside it beside the claim's own cells, as a claim cell outside `K` fails
-/// the list's hash.
+/// root's last bytes and `R`'s last bytes are each below `2^32`, so in `K`, as a value slot's second cell: a value past
+/// `2^32` declared as the claim the guest writes from it, or outside `K` beside the claim's own cells. Every other value
+/// is in `K` (`assert_in_k`), one outside it beside the claim's own cells, as a claim cell outside `K` fails the list's
+/// hash.
 #[test]
 fn forged_claim_cells_are_rejected() {
     let (lean_xmss, lean_sphincs) = (
@@ -669,17 +670,17 @@ fn forged_claim_cells_are_rejected() {
         });
         run(honest).expect("the claim's own cells");
         let words = (0..6).map(|k| (claim, k, 32, true));
-        let limbs = (0..CLAIM_HINT).map(|k| (claim, k, 64, false));
-        let cases = words.chain(limbs).chain([(rand, 1, 32, true), (rand, 1, 64, false)]);
+        let limbs = (0..CLAIM_HINT).map(|k| (claim, k, 64, k < 6));
+        let cases = words.chain(limbs).chain([(rand, 1, 32, true), (rand, 1, 64, true)]);
         for (stream, k, b, ranged) in cases {
             let forgery = Box::new(move |hints: &mut Hints| {
                 let value = hints.entry_mut(stream, 0)[k] + bit(b);
-                forge_claim_hint(scheme, stream, k, value, ranged)(hints)
+                forge_claim_hint(scheme, stream, k, value, b == 32)(hints)
             });
             let refused = refusal(run(forgery), "a claim value past its width");
             let at = refused_source(&refused);
             let expected = match ranged {
-                true => at.0 == "range_row" && at.1.starts_with("keccak_row("),
+                true => [function, "range_row"].contains(&at.0) && at.1.starts_with("keccak_row("),
                 false => at.0 == function && at.1.starts_with("assert_in_k(h["),
             };
             assert!(expected, "{stream} {k}, bit {b}: {refused}");
@@ -1010,6 +1011,34 @@ impl SphincsKey {
         open: impl Fn(usize, &mut [u8; lean_sphincs::internals::V]),
     ) -> (LeanSphincsSignature, Vec<[u8; lean_sphincs::internals::V]>) {
         use lean_sphincs::internals::*;
+        let mut opened = Vec::new();
+        let signature = self.sign_by(r, idx, leaves, |layer, key, signed| {
+            let (counter, mut x) = (0u32..)
+                .map(|c| (c, digits(&encoding(&self.p, key, signed, c))))
+                .filter(|(_, x)| x.iter().map(|&d| usize::from(d)).sum::<usize>() == sums[layer])
+                .nth(skip[layer])
+                .unwrap();
+            open(layer, &mut x);
+            opened.push(x);
+            (counter, x)
+        });
+        (signature, opened)
+    }
+
+    /// The signature with randomizer `r` at index `idx` and FORS leaves `leaves`, layer `l`'s one-time key, signing
+    /// `signed`, opened at the digits `x` with the counter `c` that `choose(l, key, signed)` gives as `(c, x)`.
+    fn sign_by(
+        &self,
+        r: &lean_sphincs::internals::Digest,
+        idx: u64,
+        leaves: &[usize; lean_sphincs::internals::FORS_TREES],
+        mut choose: impl FnMut(
+            usize,
+            &lean_sphincs::internals::OtsKey,
+            &lean_sphincs::internals::Digest,
+        ) -> (u32, [u8; lean_sphincs::internals::V]),
+    ) -> LeanSphincsSignature {
+        use lean_sphincs::internals::*;
         let sk = &self.sk;
         let (mut signed, fors) = fors_open(sk, &OtsKey::of_index(0, idx), leaves);
         let mut bytes = r.to_vec();
@@ -1017,26 +1046,16 @@ impl SphincsKey {
             bytes.extend(tree.secret());
             bytes.extend(tree.path().as_flattened());
         }
-        let mut opened = Vec::new();
         for layer in 0..LAYERS {
             let key = OtsKey::of_index(layer, idx);
-            let (counter, mut x) = (0u32..)
-                .map(|c| (c, digits(&encoding(&self.p, &key, &signed, c))))
-                .filter(|(_, x)| x.iter().map(|&d| usize::from(d)).sum::<usize>() == sums[layer])
-                .nth(skip[layer])
-                .unwrap();
-            open(layer, &mut x);
-            opened.push(x);
+            let (counter, x) = choose(layer, &key, &signed);
             bytes.extend(counter.to_be_bytes());
             bytes.extend(wots_open(sk, &key, &x).as_flattened());
             let (path, root) = self.path(&key);
             bytes.extend(path.as_flattened());
             signed = root;
         }
-        (
-            LeanSphincsSignature::from_bytes(bytes.as_slice().try_into().unwrap()),
-            opened,
-        )
+        LeanSphincsSignature::from_bytes(bytes.as_slice().try_into().unwrap())
     }
 }
 
@@ -1132,6 +1151,57 @@ fn forged_lean_sphincs_signatures_are_rejected() {
             assert_refused_at(&refused, "sp_layer", "assert digit_product == GEN ** SP_TARGET_SUM");
         }
     }
+}
+
+/// A valid leanSPHINCS signature of [`message`] under the test key, layer `l` signed with the first counter from
+/// `from[l]` whose codeword `want(l, x)` accepts; and its counters.
+fn lean_sphincs_signer_where(
+    from: [u32; 3],
+    want: impl Fn(usize, &[u8; lean_sphincs::internals::V]) -> bool,
+) -> (LeanSphincsSigner, [u32; 3]) {
+    use lean_sphincs::internals::*;
+    let key = SphincsKey::new([0x5a; lean_sphincs::SECRET_KEY_LEN]);
+    let message = message();
+    let r = key.randomizer(pk_root(&key.pk), &message);
+    let (idx, leaves) = digest_fields(&message_digest(&r, &key.p, pk_root(&key.pk), &message));
+    let mut counters = [0; 3];
+    let signature = key.sign_by(&r, idx, &leaves, |layer, ots, signed| {
+        let (counter, x) = (from[layer]..)
+            .find_map(|c| Some(c).zip(codeword(&encoding(&key.p, ots, signed, c)).filter(|x| want(layer, x))))
+            .unwrap();
+        counters[layer] = counter;
+        (counter, x)
+    });
+    assert!(lean_sphincs::verify(&key.pk, &message, &signature));
+    ((key.pk, message, signature), counters)
+}
+
+/// A leanSPHINCS signature whose counters are above `2^24`, their first two bytes distinct, aggregates: the guest hashes
+/// each of a counter's four bytes where the encoding's input holds it. A counter below `2^16` has its first two bytes
+/// zero, so it does not tell them apart.
+#[test]
+fn lean_sphincs_counters_above_2_24_aggregate() {
+    let (signer, counters) = lean_sphincs_signer_where([0xA1B2_C3D4, 0xFF80_0000, 0x0100_0000], |_, _| true);
+    for counter in counters {
+        let bytes = counter.to_be_bytes();
+        assert_ne!(bytes[0], bytes[1], "{counter:#x}");
+    }
+    prove(&[], &[], &[signer]);
+}
+
+/// A leanSPHINCS signature whose first two chains are at the top digit, each its own end in the one-time key's first
+/// value slots, aggregates: both chains in the bottom layer, chain 0 alone in the middle one, chain 1 alone and the last
+/// chain in the top one.
+#[test]
+fn lean_sphincs_top_digit_first_chains_aggregate() {
+    use lean_sphincs::internals::V;
+    let top = |x: &[u8; V], i: usize| usize::from(x[i]) + 1 == lean_sphincs::internals::CHAIN_LEN;
+    let (signer, _) = lean_sphincs_signer_where([0; 3], |layer, x| match layer {
+        0 => top(x, 0) && top(x, 1),
+        1 => top(x, 0) && !top(x, 1),
+        _ => !top(x, 0) && top(x, 1) && top(x, V - 1),
+    });
+    prove(&[], &[], &[signer]);
 }
 
 /// A leanSPHINCS claim binds the key and the message: a signature consistent in every hash under a key with another
@@ -1347,7 +1417,7 @@ fn lean_sphincs_signer_at_top_leaf(top: u32) -> LeanSphincsSigner {
 /// path windows above the kept subtree run.
 #[test]
 fn aggregate_unkept_top_leaves() {
-    let signers = [0x3FFFF, 0x2A5C3].map(lean_sphincs_signer_at_top_leaf);
+    let signers = [0xFFFFF, 0xAA555].map(lean_sphincs_signer_at_top_leaf);
     assert_eq!(prove(&[], &[], &signers).0.lean_sphincs.len(), signers.len());
 }
 
