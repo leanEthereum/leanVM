@@ -71,6 +71,11 @@ unsafe fn bytes<'a>(data: *const u8, len: usize, name: &str) -> Result<&'a [u8],
             "{name} must not be null when its length is non-zero"
         ));
     }
+    if len > isize::MAX as usize {
+        return Err(format!("{name} length overflow"));
+    }
+    // SAFETY: `len` is non-zero and at most `isize::MAX`, `data` is non-null, and the C ABI
+    // requires `data` to point to `len` readable bytes for the duration of the call.
     Ok(std::slice::from_raw_parts(data, len))
 }
 
@@ -79,9 +84,10 @@ unsafe fn array<const N: usize>(
     len: usize,
     name: &str,
 ) -> Result<[u8; N], String> {
-    bytes(data, len, name)?
-        .try_into()
-        .map_err(|_| format!("{name} must be exactly {N} bytes, got {len}"))
+    if len != N {
+        return Err(format!("{name} must be exactly {N} bytes, got {len}"));
+    }
+    Ok(bytes(data, len, name)?.try_into().expect("the length is N"))
 }
 
 unsafe fn records<'a>(
@@ -487,9 +493,18 @@ unsafe fn inputs<'a>(
         if children.is_null() {
             return Err("children must not be null when the count is non-zero".to_owned());
         }
-        std::slice::from_raw_parts(children, child_count)
-            .iter()
-            .map(|&child| handle(child, "aggregate").map(|child| &child.0))
+        if child_count > lean_pq::MAX_CHILDREN {
+            return Err(lean_pq::Error::TooManyChildren {
+                count: child_count,
+                max: lean_pq::MAX_CHILDREN,
+            }
+            .to_string());
+        }
+        // SAFETY: `children` is non-null, `i < child_count <= MAX_CHILDREN`, and the C ABI
+        // requires `children` to point to `child_count` readable handle pointers. Each is read
+        // unaligned, so `children` needs no alignment.
+        (0..child_count)
+            .map(|i| handle(children.add(i).read_unaligned(), "aggregate").map(|child| &child.0))
             .collect::<Result<Vec<_>, _>>()?
     };
     let xmss = records(
@@ -790,13 +805,7 @@ pub unsafe extern "C" fn lpq_vrf_verify(
 ) -> c_int {
     ffi(|| {
         let root = array(root, root_len, "root")?;
-        let proof = bytes(proof, proof_len, "proof")?;
-        if proof.len() != vrf::PROOF_LEN {
-            return Err(format!(
-                "proof must be exactly {} bytes, got {proof_len}",
-                vrf::PROOF_LEN
-            ));
-        }
+        let proof = array::<{ vrf::PROOF_LEN }>(proof, proof_len, "proof")?;
         let (values, _) = proof.as_chunks::<{ vrf::VALUE_LEN }>();
         let proof: vrf::Proof = values.try_into().expect("a proof is 32 values");
         vrf::verify(&root, slot, &proof).map_err(|e| e.to_string())
