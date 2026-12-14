@@ -29,24 +29,25 @@ xmss_verify_checked:
 	je	.LBB1_3
 	testq	%rdi, %rdi
 	je	.LBB1_2
-	cmpq	$36, %rsi
+	cmpq	$40, %rsi
 	jne	.LBB1_3
 	movl	$5, %eax
 	testq	%rcx, %rcx
 	je	.LBB1_3
 	testq	%rdx, %rdx
 	je	.LBB1_7
-	cmpq	$36, %rcx
+	cmpq	$40, %rcx
 	jne	.LBB1_3
 	movl	$7, %eax
 	testq	%r9, %r9
 	je	.LBB1_3
 	testq	%r8, %r8
 	je	.LBB1_11
-	cmpq	$1894, %r9
+	cmpq	$2260, %r9
 	jne	.LBB1_3
 	pushq	%rax
 	.cfi_def_cfa_offset 16
+	movl	16(%rsp), %ecx
 	movq	%rdx, %rsi
 	movq	%r8, %rdx
 	callq	*xmss_verify@GOTPCREL(%rip)
