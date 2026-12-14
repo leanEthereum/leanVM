@@ -51,18 +51,21 @@ theorem xh_pBytes_drop (h : Hint) : h.pBytes.drop 16 = leBytes (h.p 4) 4 := by
   unfold Hint.pBytes
   exact List.drop_left' (by simp)
 
-/-- **`EP0`**: `c0` holds `P`'s first sixteen bytes. -/
-theorem xh_xC0_bytes (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) :
-    cellBytes ((xC0 : Tm XName).eval ρ) = h.pBytes.take 16 := by
+/-- **`EP0`**: `c0` is the cell of `P`'s first sixteen bytes' numbers. -/
+theorem xh_xC0_cell (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) :
+    (xC0 : Tm XName).eval ρ = cellOf (h.p 0 + 2 ^ 32 * h.p 1) (h.p 2 + 2 ^ 32 * h.p 3) := by
   have e01 : ρ (.h 0) + word (2 ^ 32) 0 * ρ (.h 1) = word (h.p 0 + 2 ^ 32 * h.p 1) 0 :=
     hw.pack_p ho (i := 0) (j := 1) (by decide) (by decide)
   have e23 : ρ (.h 2) + word (2 ^ 32) 0 * ρ (.h 3) = word (h.p 2 + 2 ^ 32 * h.p 3) 0 :=
     hw.pack_p ho (i := 2) (j := 3) (by decide) (by decide)
+  simp only [xC0, xh, xPow, kn, Tm.eval]
+  rw [e01, e23, ← y_word, pack_y]
+
+/-- **`EP0`**: `c0` holds `P`'s first sixteen bytes. -/
+theorem xh_xC0_bytes (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) :
+    cellBytes ((xC0 : Tm XName).eval ρ) = h.pBytes.take 16 := by
   have p : ∀ i < 5, h.p i < 2 ^ 32 := ho.p
-  have hc : (xC0 : Tm XName).eval ρ = cellOf (h.p 0 + 2 ^ 32 * h.p 1) (h.p 2 + 2 ^ 32 * h.p 3) := by
-    simp only [xC0, xh, xPow, kn, Tm.eval]
-    rw [e01, e23, ← y_word, pack_y]
-  rw [hc, cellBytes_cellOf (by have := p 0 (by decide); have := p 1 (by decide); omega)
+  rw [xh_xC0_cell hw ho, cellBytes_cellOf (by have := p 0 (by decide); have := p 1 (by decide); omega)
     (by have := p 2 (by decide); have := p 3 (by decide); omega), xh_pBytes_take,
     leBytes_pack32 (p 0 (by decide)), leBytes_pack32 (p 2 (by decide))]
   simp only [List.append_assoc]
