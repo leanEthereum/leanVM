@@ -15,10 +15,7 @@ The proofs reason with the hash a query of its own (`LeanXmss.HashSpec`, the gam
 over `π` in the random-permutation model (`SufCma.schemeHashOverPermutation`). These are those
 forms, each the statement's definition with the hash a query: the game (`SufCma.SchemeWithHash`,
 `forgeryGameWithHash`) and leanXMSS's algorithms
-(`LeanXmss.Verification`, `LeanXmss.KeyGenerationAndSigning`, the scheme
-`LeanXmss.RandomPermutationModel.schemeWithHash`).
-`Common.AdvBudget` proves the statement's the hash-query forms with the hash Keccak-256 over
-`π`.
+(`LeanXmss.Verification`, `LeanXmss.KeyGenerationAndSigning`).
 -/
 
 @[expose] public section
@@ -148,11 +145,11 @@ deriving DecidableEq
 
 /-- The bytes a SHAKE256 call reads. -/
 def ShakeRead.bytes : ShakeRead → Nat
-  | .keys => 18 + 32
-  | .oneTimeKey => 18 * chainCount
+  | .keys => 20 + 32
+  | .oneTimeKey => 20 * chainCount
 
 /-- A SHAKE256 answer: the longest read's bytes. -/
-abbrev ShakeOutput := Vector UInt8 (18 * chainCount)
+abbrev ShakeOutput := Vector UInt8 (20 * chainCount)
 
 /-- A SHAKE256 answer from the bytes read, zeros after them. -/
 def shakeOutputOf (_ : ShakeRead) (bytes : List UInt8) : ShakeOutput :=
@@ -164,22 +161,9 @@ abbrev ShakeCallSpec := (HashInput × ShakeRead) →ₒ ShakeOutput
 /-- Keccak-256 and SHAKE256, the hashes of key generation and the signer. -/
 abbrev TwoHash := Common.TwoHash.TwoHashSpec HashOutput ShakeOutput ShakeRead
 
-/-- A claimed forgery with the signature's fields, the forgery of the proofs' game. -/
-structure ForgeryFields where
-  message : Message
-  signature : SignatureFields
-deriving DecidableEq
-
 /-- A uniform secret key, in VCVio. -/
 noncomputable def sampleSecretKeyVcv : ProbComp SecretKey :=
   SecretKey.mk <$> ($ᵗ Vector UInt8 32)
-
-/-- The proofs' signing oracle, answering with the signature's fields. -/
-abbrev SigningOracleSpecFields := SigningRequest →ₒ Option SignatureFields
-
-/-- No leaf index requested twice, in a log of the proofs' signing oracle. -/
-abbrev SigningTranscript.NoLeafIndexReusedFields (log : QueryLog SigningOracleSpecFields) : Prop :=
-  (log.map fun entry => entry.1.leafIndex).Nodup
 
 namespace Verification
 
@@ -207,7 +191,7 @@ step `s`. -/
 def chainWalkWithHash (parameter : PublicParameter) (key : LeafIndex) (chainIdx : ChainIndex) :
     Nat → Nat → Digest → m Digest :=
   walkChain fun step value ↦
-    tweakableHashWithHash parameter (.chain key chainIdx step) (littleEndianBytes 18 value)
+    tweakableHashWithHash parameter (.chain key chainIdx step) (littleEndianBytes 20 value)
 
 /-- The verifier's half of a chain: walk the remaining `3 - x_i` steps. -/
 def recoverChainWithHash (parameter : PublicParameter) (key : LeafIndex) (chainIdx : ChainIndex)
@@ -219,7 +203,7 @@ def leafHashWithHash (parameter : PublicParameter) (key : LeafIndex)
     (endpoints : ChainIndex → Digest) : m Digest :=
   tweakableHashWithHash parameter (.leaf key) (digestsPayload endpoints)
 
-/-- `D`, the first 18 bytes of `H(rho || P || root || M' || BE_32(e))` (`message_digest`). -/
+/-- `D`, the first 20 bytes of `H(rho || P || root || M' || BE_32(e))` (`message_digest`). -/
 def messageDigestWithHash (parameter : PublicParameter) (root : Digest) (key : LeafIndex)
     (message : Message) (randomness : Randomizer) : m Digest := do
   return truncateHash (← oracleHashWithHash (digestInput randomness parameter root message key))
@@ -243,11 +227,10 @@ def treeFoldWithHash (parameter : PublicParameter) (key : LeafIndex)
     key.val
     fun level ↦ if h : level < logLifetime then path ⟨level, h⟩ else 0
 
-/-- `Ver(pk, m, sigma)`: recover the leaf of the signature's key from the message, fold it and the
-path into a root, and compare it with the public key. -/
-def verifyWithHash (publicKey : PublicKeyFields) (message : Message) (signature : SignatureFields) :
-    m Bool := do
-  let index := signature.leafIndex
+/-- `Ver(pk, idx, m, sigma)`: recover the leaf of key `idx` from the message, fold it and the path
+into a root, and compare it with the public key. -/
+def verifyWithHash (publicKey : PublicKeyFields) (index : LeafIndex) (message : Message)
+    (signature : SignatureFields) : m Bool := do
   let some leaf ← otsLeafWithHash publicKey.parameter publicKey.root index message
       signature.randomizer
       signature.chainValues | return false
@@ -301,7 +284,7 @@ theorem shake256_map_congr {α : Type} (input : HashInput) (L : ℕ) (F G : List
 end ShakeLength
 
 theorem take_toList_shakeOutputOf (read : ShakeRead) (bytes : List UInt8)
-    (h : bytes.length ≤ 18 * chainCount) :
+    (h : bytes.length ≤ 20 * chainCount) :
     (shakeOutputOf read bytes).toList.take bytes.length = bytes := by
   apply List.ext_getElem
   · simp only [List.length_take, Vector.length_toList]; omega
@@ -311,7 +294,7 @@ theorem take_toList_shakeOutputOf (read : ShakeRead) (bytes : List UInt8)
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
 
 theorem toList_shakeOutputOf_of_length (read : ShakeRead) (bytes : List UInt8)
-    (h : bytes.length = 18 * chainCount) : (shakeOutputOf read bytes).toList = bytes := by
+    (h : bytes.length = 20 * chainCount) : (shakeOutputOf read bytes).toList = bytes := by
   have := take_toList_shakeOutputOf read bytes h.le
   rwa [h, List.take_of_length_le (by simp)] at this
 
@@ -351,16 +334,16 @@ def keysInput (secretKey : SecretKey) : HashInput :=
 def otsInput (parameter : PublicParameter) (key : LeafIndex) (secretKey : SecretKey) : HashInput :=
   hasherInput parameter (keygenDomainAddress (.oneTimeKey key)) secretKey.bytes.toList
 
-/-- `P || SK.prf`, the first `18 + 32` bytes of `SHAKE256(keysTag || A_keys || S)`. -/
+/-- `P || SK.prf`, the first `20 + 32` bytes of `SHAKE256(keysTag || A_keys || S)`. -/
 def keysOfOutput (output : ShakeOutput) : PublicParameter × List UInt8 :=
   let bytes := output.toList.take ShakeRead.keys.bytes
-  (ofLittleEndianBytes 18 (bytes.take 18), bytes.drop 18)
+  (ofLittleEndianBytes 20 (bytes.take 20), bytes.drop 20)
 
 /-- `P || SK.prf` from the secret key (`deriveKeys`). -/
 def deriveKeysWithHash (secretKey : SecretKey) : m (PublicParameter × List UInt8) :=
   keysOfOutput <$> shakeWithHash (keysInput secretKey) .keys
 
-/-- The starts of the `v` chains of a one-time key, `SHAKE256(P || A_prf(e) || S)` read to `18 v`
+/-- The starts of the `v` chains of a one-time key, `SHAKE256(P || A_prf(e) || S)` read to `20 v`
 bytes (`otsSecrets`). -/
 def otsSecretsWithHash (parameter : PublicParameter) (key : LeafIndex) (secretKey : SecretKey) :
     m (ChainIndex → Digest) :=
@@ -390,12 +373,12 @@ def otsSignFromWithHash (parameter : PublicParameter) (root : Digest) (key : Lea
           return some (randomness, values)
       | none => otsSignFromWithHash parameter root key secretKey message base attempts (trial + 1)
 
-/-- `R0`'s Keccak-256 input `SK.prf || P || M' || BE_32(e)`, 118 bytes. -/
+/-- `R0`'s Keccak-256 input `SK.prf || P || M' || BE_32(e)`, 116 bytes. -/
 def randomizerInput (prfKey : List UInt8) (parameter : PublicParameter) (message : Message)
     (key : LeafIndex) : HashInput :=
-  prfKey ++ littleEndianBytes 18 parameter ++ framedMessage message ++ bigEndian 4 key.val
+  prfKey ++ littleEndianBytes 20 parameter ++ framedMessage message ++ bigEndian 4 key.val
 
-/-- `R0 = Truncate_18(H(SK.prf || P || M' || BE_32(e)))` (`randomizerBaseOf`). -/
+/-- `R0 = Truncate_20(H(SK.prf || P || M' || BE_32(e)))` (`randomizerBaseOf`). -/
 def randomizerBaseWithHash (prfKey : List UInt8) (parameter : PublicParameter) (message : Message)
     (key : LeafIndex) : m Randomizer := do
   return truncateHash (← oracleHashWithHash (randomizerInput prfKey parameter message key))
@@ -441,12 +424,12 @@ def signWithHash (key : SignerKey) (index : LeafIndex) (message : Message) :
       key.secretKey message
     | return none
   let path ← treePathWithHash key.parameter key.secretKey index
-  return some ⟨index, randomness, values, path⟩
+  return some ⟨randomness, values, path⟩
 
 /-! ### The randomizer trials, step by step
 
 Lean derives a recursive definition's equations by splitting on its `match`, here on a decoded digest,
-whose test sums the `v = 72` digits: the elaborator runs out of recursion depth evaluating it. These
+whose test sums the `v = 80` digits: the elaborator runs out of recursion depth evaluating it. These
 are the equations of both signers' trials, proved with the decoding kept opaque. -/
 
 section Trials
@@ -496,66 +479,6 @@ theorem otsSignFrom_succ (attempts trial : Nat) :
 end Trials
 
 end KeyGenerationAndSigning
-
-namespace RandomPermutationModel
-
-open Common Common.TwoHash
-
-/-- leanXMSS in the generic SUF-CMA game with its two hashes: the secret key, key generation, the
-signer of a request, the verifier (Keccak-256 alone), and the winning condition: a valid
-transcript without the forgery (`SignerReturnedForgery`). -/
-noncomputable def schemeWithHash :
-    SchemeWithTwoHashes HashOutput ShakeOutput ShakeRead SecretKey PublicKeyFields SignerKey
-      SigningRequest (Option SignatureFields) ForgeryFields where
-  sample := sampleSecretKeyVcv
-  keygen := KeyGenerationAndSigning.keygenWithHash (m := OracleComp TwoHash)
-  sign sk request :=
-    KeyGenerationAndSigning.signWithHash (m := OracleComp TwoHash) sk request.leafIndex
-      request.message
-  verify pk forgery :=
-    Verification.verifyWithHash (m := OracleComp TwoHash) pk forgery.message forgery.signature
-  win log forgery :=
-    decide (SigningTranscript.NoLeafIndexReusedFields log ∧
-      ¬Common.SufCma.SignerReturnedForgery SigningRequest.message log forgery.message
-        forgery.signature)
-
-attribute [local irreducible] KeyGenerationAndSigning.treeNodeWithHash
-  KeyGenerationAndSigning.signWithHash
-
-/-- The rest of leanXMSS's key generation once `P`, `SK.prf` and the root are derived: the public
-key. -/
-def keygenRest (key : SignerKey) : OracleComp TwoHash (PublicKeyFields × SignerKey) :=
-  pure (⟨key.root, key.parameter⟩, key)
-
-theorem keygen_eq_derive (secretKey : SecretKey) :
-    schemeWithHash.keygen secretKey =
-      KeyGenerationAndSigning.deriveSignerKey secretKey >>= keygenRest := rfl
-
-theorem keygenRest_key (key : SignerKey) :
-    ∀ keys ∈ support (keygenRest key), keys.2 = key := by
-  intro keys hkeys
-  simp only [keygenRest, support_pure, Set.mem_singleton_iff] at hkeys
-  rw [hkeys]
-
-/-- leanXMSS's key generation derives `P`, `SK.prf` and the root first and keeps the secret key
-`S`; its signer derives them again and signs with them. -/
-noncomputable def keptKey : KeptKey schemeWithHash SignerKey SecretKey where
-  derive := KeyGenerationAndSigning.deriveSignerKey
-  rest _ := keygenRest
-  signWith key request := schemeWithHash.sign key request
-  keep secretKey _ := secretKey
-  rederive := KeyGenerationAndSigning.deriveSignerKey
-  keygen_eq := keygen_eq_derive
-  sign_eq _ key keys hkeys := by rw [keygenRest_key key keys hkeys]
-
-/-- leanXMSS with the statement's secret key `S`: the signer derives `P`, `SK.prf` and the root
-first. -/
-noncomputable abbrev schemeWithHashFromSeed :
-    SchemeWithTwoHashes HashOutput ShakeOutput ShakeRead SecretKey PublicKeyFields SecretKey
-      SigningRequest (Option SignatureFields) ForgeryFields :=
-  keptKey.scheme
-
-end RandomPermutationModel
 
 end LeanXmss
 

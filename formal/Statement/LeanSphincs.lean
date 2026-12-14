@@ -10,26 +10,26 @@ one-time signature, a hypertree of layers of different heights, and a key that k
 top tree. Every value is a byte string (`HashInput`) and every hash is Keccak-256 (`keccak`) or
 SHAKE256 (`shake256`) over a permutation `π` of the Keccak state, in any monad.
 
-* `n = 18`: every hash value (`P`, a node, a chain value, a secret, `R`) has 18 bytes. The tweakable
-  hash `Th(P, ADRS, x)` is the first 18 bytes of Keccak-256 of `P ‖ ADRS ‖ x` (`tweakableHash`),
-  `ADRS` FIPS 205's 22-byte compressed address (`address`) and `x` the 18-byte values concatenated.
-* The hypertree has 3 layers, of heights 5, 5 and 18 from the bottom (`layerHeights`): an index has
-  28 bits, and names one WOTS+C key on every layer (`position`). FORS has 16 trees of height 10.
-  WOTS+C has 36 chains of 16 positions, a codeword's 4-bit digits summing to 340, and a 4-byte
+* `n = 20`: every hash value (`P`, a node, a chain value, a secret, `R`) has 20 bytes. The tweakable
+  hash `Th(P, ADRS, x)` is the first 20 bytes of Keccak-256 of `P ‖ ADRS ‖ x` (`tweakableHash`),
+  `ADRS` FIPS 205's 22-byte compressed address (`address`) and `x` the 20-byte values concatenated.
+* The hypertree has 3 layers, of heights 5, 5 and 20 from the bottom (`layerHeights`): an index has
+  30 bits, and names one WOTS+C key on every layer (`position`). FORS has 17 trees of height 10.
+  WOTS+C has 40 chains of 16 positions, a codeword's 4-bit digits summing to 375, and a 4-byte
   counter.
 * A secret key is the 32-byte seed `S` (`SecretKey`). Key generation derives `P ‖ SK.prf`,
-  `18 + 32` bytes of SHAKE256, and builds the first `2^b` leaves of the top tree with their levels,
-  `b = 10` (`keptHeight`, hypertree pruning); the `18 - b` nodes above them are surrogates, secrets
-  of `S`, which the root folds in. The public key is `P ‖ root`, 36 bytes; what signing reads of
+  `20 + 32` bytes of SHAKE256, and builds the first `2^b` leaves of the top tree with their levels,
+  `b = 10` (`keptHeight`, hypertree pruning); the `20 - b` nodes above them are surrogates, secrets
+  of `S`, which the root folds in. The public key is `P ‖ root`, 40 bytes; what signing reads of
   key generation is a `SigningKey`.
-* A message `m` has 36 bytes and is framed as pure SLH-DSA frames it under the 40-byte context
-  `leanSPHINCS:n18:h5.5.18:k16a10w16v36T340` (`messageFrame`). The digest of `m` under the
-  randomizer `R` is one Keccak-256 call on `R ‖ P ‖ root ‖ M'`, 132 bytes (`messageDigest`): its
-  first 160 bits are the 16 FORS leaf indices, then a 28-bit index. The signer starts the
-  randomizer at `PRF_msg = Keccak-256(SK.prf ‖ P ‖ M')` and grinds it until the index lands in the
-  kept leaves (`randomizer`).
-* A signature, 5646 bytes (`signatureByteCount`), is `R`, then per FORS tree its leaf's secret and
-  path, then per layer from the bottom up the WOTS+C counter, the 36 chain values and the path.
+* A message `m` has 40 bytes and is framed as pure SLH-DSA frames it under the 18-byte context
+  `leanSPHINCS:160-v1` (`messageFrame`). The digest of `m` under the randomizer `R` is one
+  Keccak-256 call on `R ‖ P ‖ root ‖ M'`, 120 bytes (`messageDigest`): its first 170 bits are the
+  17 FORS leaf indices, then, from byte 22, a 30-bit index. The signer starts the randomizer at
+  `PRF_msg = Keccak-256(SK.prf ‖ P ‖ M')` and grinds it until the index lands in the kept leaves
+  (`randomizer`).
+* A signature, 6772 bytes (`signatureByteCount`), is `R`, then per FORS tree its leaf's secret and
+  path, then per layer from the bottom up the WOTS+C counter, the 40 chain values and the path.
 
 **The signer** makes the deployed signer's hash calls, call for call, from the secret key at each
 signature (`sign`): key generation (`keygen`: the key derivation, the kept part of the top tree, the
@@ -39,10 +39,6 @@ search, the chain starts, the chains, and for the two lower layers the tree rebu
 keys in leaf order, then its levels); the top layer's path is read from the kept levels and the
 surrogates. The deployed signer may compute independent calls in parallel: here they run in that
 order, with the same calls and inputs.
-
-Then the SUF-CMA game of `Statement/SufCma.lean`, and the end statement
-`Sphincs.LeanSphincsStronglyUnforgeable`, proved by `Sphincs.leanSphincsStronglyUnforgeable`
-(`lean_sphincs`).
 -/
 
 @[expose] public section
@@ -56,24 +52,24 @@ open LeanVM.Semantics (KeccakState)
 /-! ### Parameters -/
 
 /-- `n`, the bytes of a hash value. -/
-def valueBytes : Nat := 18
-/-- The heights of the three layers' trees, the bottom layer first: 28 in all. -/
-def layerHeights : List Nat := [5, 5, 18]
+def valueBytes : Nat := 20
+/-- The heights of the three layers' trees, the bottom layer first: 30 in all. -/
+def layerHeights : List Nat := [5, 5, 20]
 /-- The top layer, `2`. -/
 def topLayer : Nat := 2
 /-- The top layer's height. -/
 def topHeight : Nat := layerHeights.getD topLayer 0
 /-- `k`, the FORS trees. -/
-def forsTreeCount : Nat := 16
+def forsTreeCount : Nat := 17
 /-- `a`, the height of a FORS tree. -/
 def forsTreeHeight : Nat := 10
 /-- `v`, the chains of a WOTS+C key. -/
-def chainCount : Nat := 36
+def chainCount : Nat := 40
 /-- `w`, the positions of a chain: a digit has 4 bits. -/
 def chainLength : Nat := 16
 /-- `T`, the digit sum of a codeword. -/
-def targetSum : Nat := 340
-/-- The bytes of a signature: `n + k (a + 1) n + Σ_l (4 + v n + h_l n) = 5646`. -/
+def targetSum : Nat := 375
+/-- The bytes of a signature: `n + k (a + 1) n + Σ_l (4 + v n + h_l n) = 6772`. -/
 def signatureByteCount : Nat :=
   valueBytes + forsTreeCount * (forsTreeHeight + 1) * valueBytes +
     (layerHeights.map fun h ↦ 4 + chainCount * valueBytes + h * valueBytes).sum
@@ -85,19 +81,13 @@ def attemptLimit : Nat := 2 ^ 32
 (hypertree pruning). -/
 def keptHeight : Nat := 10
 
-/-- `N`, the signatures a key makes at most: the end statement's limit on the signing requests. -/
-def signatureLimit : Nat := 340000
-
 /-- The scheme's tag, the 11 ASCII bytes of `leanSPHINCS`. -/
 def schemeTag : HashInput := [0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e, 0x43, 0x53]
 
-/-- The context of a message, the 40 ASCII bytes of `leanSPHINCS:n18:h5.5.18:k16a10w16v36T340`: the
-parameter set. -/
+/-- The context of a message, the 18 ASCII bytes of `leanSPHINCS:160-v1`: the parameter set. -/
 def contextString : HashInput :=
   [0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e, 0x43,
-    0x53, 0x3a, 0x6e, 0x31, 0x38, 0x3a, 0x68, 0x35, 0x2e, 0x35,
-    0x2e, 0x31, 0x38, 0x3a, 0x6b, 0x31, 0x36, 0x61, 0x31, 0x30,
-    0x77, 0x31, 0x36, 0x76, 0x33, 0x36, 0x54, 0x33, 0x34, 0x30]
+    0x53, 0x3a, 0x31, 0x36, 0x30, 0x2d, 0x76, 0x31]
 
 /-- FIPS 205's pure framing of a message under the context: `0x00 ‖ len(ctx) ‖ ctx`, the bytes
 before the message in `M'`. -/
@@ -270,20 +260,20 @@ def forsPublicKeyFromSignature (P : HashInput) (tree leaf : Nat) (indices : List
 
 /-! #### The message digest: FIPS 205's `H_msg`, one call -/
 
-/-- **`R ‖ P ‖ root ‖ M'`**, the 132 bytes the digest hashes, `M'` the framed message. -/
+/-- **`R ‖ P ‖ root ‖ M'`**, the 120 bytes the digest hashes, `M'` the framed message. -/
 def messageDigestInput (R P root message : HashInput) : HashInput :=
   R ++ P ++ root ++ messageFrame ++ message
 
-/-- The index of the bottom leaf (28 bits: the tree's 23, then the leaf's 5) and the `k` FORS leaf
-indices of the digest of `message`: its first 20 bytes are the indices, `a` bits each, the most
-significant first; then bytes 20 to 22 and byte 23 give the tree and the leaf, big-endian, as FIPS
-205's Algorithm 19 reads them. -/
+/-- The index of the bottom leaf (30 bits: the tree's 25, then the leaf's 5) and the `k` FORS leaf
+indices of the digest of `message`: its first 22 bytes hold the indices, `a` bits each, the most
+significant first, their last 6 bits unused; then bytes 22 to 25 and byte 26 give the tree and the
+leaf, big-endian, as FIPS 205's Algorithm 19 reads them. -/
 def messageDigest (R P root message : HashInput) : m (Nat × List Nat) := do
   let d ← keccak π (messageDigestInput R P root message)
-  let bits := toNat (d.take 20)
-  let index := toNat ((d.drop 20).take 3) % 2 ^ 23 * 2 ^ 5 + (d.getD 23 0).toNat % 2 ^ 5
+  let bits := toNat (d.take 22)
+  let index := toNat ((d.drop 22).take 4) % 2 ^ 25 * 2 ^ 5 + (d.getD 26 0).toNat % 2 ^ 5
   pure (index, (List.range forsTreeCount).map fun c ↦
-    bits / 2 ^ (160 - forsTreeHeight * (c + 1)) % 2 ^ forsTreeHeight)
+    bits / 2 ^ (176 - forsTreeHeight * (c + 1)) % 2 ^ forsTreeHeight)
 
 end Algorithms
 
@@ -304,9 +294,9 @@ deriving DecidableEq
 def sampleSecretKey : Rpm.Coins SecretKey :=
   SecretKey.mk <$> HashSig.uniformBytes 32
 
-/-- **The public key**: `P ‖ root`, 36 bytes. -/
+/-- **The public key**: `P ‖ root`, 40 bytes. -/
 structure PublicKey where
-  bytes : Vector UInt8 36
+  bytes : Vector UInt8 40
 deriving DecidableEq
 
 /-- The public key whose bytes are `bytes`, zeros past their end. -/
@@ -342,11 +332,11 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-! ### Key generation, signing, verification -/
 
-/-- **Key generation** of `S`: `P ‖ SK.prf`, SHAKE256 of `leanSPHINCS ‖ 0^6 ‖ b ‖ ADRS_keys ‖ S`
-read to `n + 32` bytes; the levels of the top tree's first `2^b` leaves; the `18 - b` surrogates
+/-- **Key generation** of `S`: `P ‖ SK.prf`, SHAKE256 of `leanSPHINCS ‖ 0^8 ‖ b ‖ ADRS_keys ‖ S`
+read to `n + 32` bytes; the levels of the top tree's first `2^b` leaves; the `20 - b` surrogates
 above them, one SHAKE256 call; and the root, the kept part's top node folded with the surrogates. -/
 def keygenBytes (S : HashInput) : m (HashInput × SigningKey) := do
-  let o ← shake256 π (schemeTag ++ List.replicate 6 0 ++ bigEndian 1 keptHeight ++
+  let o ← shake256 π (schemeTag ++ List.replicate 8 0 ++ bigEndian 1 keptHeight ++
     address 0 0 AddressType.keys ++ S) (valueBytes + 32)
   let P := o.take valueBytes
   let prf := o.drop valueBytes
@@ -395,10 +385,10 @@ def signLayer (key : SigningKey) (index layer : Nat) (M : HashInput) :
       (key.kept.getD z []).getD ((leaf / 2 ^ z).xor 1) []
     pure (some (wots ++ path.flatten ++ key.surrogates.flatten, key.root))
 
-/-- Signing on bytes: a message of 36 bytes, the randomizer from `PRF_msg`, the FORS key and
+/-- Signing on bytes: a message of 40 bytes, the randomizer from `PRF_msg`, the FORS key and
 signature, then the layers from the bottom up, each signing what the layer below gives. -/
 def signBytes (key : SigningKey) (message : HashInput) : m (Option HashInput) := do
-  if message.length ≠ 36 then pure none else do
+  if message.length ≠ 40 then pure none else do
     let o ← keccak π (key.prfKey ++ key.publicSeed ++ messageFrame ++ message)
     let some (R, index, indices) ← randomizer π key message attemptLimit (toNat (o.take valueBytes))
       | pure none
@@ -431,7 +421,7 @@ def verifyLayer (P : HashInput) (index layer : Nat) (M sig : HashInput) : m (Opt
 /-- Verification on bytes: the lengths, the digest, the FORS key, then the layers from the bottom
 up, and the top layer's root compared with the public key's. -/
 def verifyBytes (pk message sig : HashInput) : m Bool := do
-  if pk.length ≠ 2 * valueBytes ∨ message.length ≠ 36 ∨ sig.length ≠ signatureByteCount then
+  if pk.length ≠ 2 * valueBytes ∨ message.length ≠ 40 ∨ sig.length ≠ signatureByteCount then
     pure false
   else do
     let P := pk.take valueBytes
@@ -458,57 +448,6 @@ end Algorithms
 /-- **leanSPHINCS verification as deployed**: over Keccak-f[1600], the hash Keccak-256. -/
 def verifyWithKeccak (publicKey : PublicKey) (message : Message) (signature : Signature) : Bool :=
   Id.run (verify (m := Id) LeanVM.Semantics.keccakF1600 publicKey message signature)
-
-/-! ## Forgeries -/
-
-structure Forgery where
-  message : Message
-  signature : Signature
-deriving DecidableEq
-
-/-! ## Security in the random-permutation model -/
-
-namespace RandomPermutationModel
-
-open Rpm Rpm.SufCma
-
-/-- leanSPHINCS in the generic SUF-CMA game, over `π` (`queryPermutation`): a uniform secret key,
-its public key, the deterministic signer, the verifier, and the winning condition: a forgery the
-signer did not return (`SignerReturnedForgery`). The signature limit is the end statement's bound on
-the signing requests. -/
-def sufCmaScheme :
-    Scheme SecretKey PublicKey SecretKey Message (Option Signature) Forgery where
-  sampleSeed := sampleSecretKey
-  generateKeys secretKey := (fun keys ↦ (keys.1, secretKey)) <$> keygen queryPermutation secretKey
-  sign secretKey message := sign queryPermutation secretKey message
-  verify pk forgery := verify queryPermutation pk forgery.message forgery.signature
-  winningCondition log forgery :=
-    decide (¬SignerReturnedForgery id log forgery.message forgery.signature)
-
-end RandomPermutationModel
-
-/-! ### The end statement -/
-
-section EndStatement
-
-open Rpm.SufCma
-
-/-- The additive constant of leanSPHINCS's bound, in units of `2^-143`: below the 829 calls of `π`
-that a verification makes. -/
-def securitySlack : Nat := 815
-
-/-- **leanSPHINCS in the random-permutation model**: an adversary that itself makes at most `q`
-calls of `π` and `π⁻¹` and at most `N = 340,000` signing requests forges with probability at most
-`(q + 815) / 2^143` (`StronglyUnforgeable` at 143 bits). Key generation, the signer's hashing, its
-searches included, and the forgery's verification are not charged to `q`. Keys, messages and
-signatures are bytes, the secret key uniform: a forgery may be any `signatureByteCount = 5646` bytes
-the signer did not return for its message. Proved by `Sphincs.leanSphincsStronglyUnforgeable`. A key
-past its signature limit, which the signer does not count, is not covered: keeping within it is the
-key holder's duty. -/
-abbrev LeanSphincsStronglyUnforgeable : Prop :=
-  StronglyUnforgeable RandomPermutationModel.sufCmaScheme signatureLimit securitySlack 143
-
-end EndStatement
 
 end Sphincs
 

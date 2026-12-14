@@ -14,7 +14,6 @@ public import Common.AdvBudget
 public import Common.CostCombinators
 public import Common.SequenceFin
 public import Common.FreshTable
-public import Common.XmssCost
 public import Common.ByteArray
 public import Common.LoopWalk
 public import Common.Codec

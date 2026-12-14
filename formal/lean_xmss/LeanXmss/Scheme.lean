@@ -12,17 +12,17 @@ public import Common.WithHash
 The scheme of `crates/lean_xmss/src`, specified in `doc/lean_xmss`: one Merkle tree of height 32
 over the `2^32` WOTS+C one-time keys. A leaf index `idx < 2^32` signs with key `idx`.
 
-* WOTS+C: 72 chains of 4 positions. An 18-byte digest is read as 72 base-4 digits, as FIPS 205's
-  `base_2b` reads them, one per chain; it is a codeword when they sum to 147.
-* Every addressed hash input is `P || A || X`: the 18-byte public parameter, FIPS 205's 22-byte
-  compressed address `A`, then the 18-byte values concatenated, or the secret key.
+* WOTS+C: 80 chains of 4 positions. A 20-byte digest is read as 80 base-4 digits, as FIPS 205's
+  `base_2b` reads them, one per chain; it is a codeword when they sum to 160.
+* Every addressed hash input is `P || A || X`: the 20-byte public parameter, FIPS 205's 22-byte
+  compressed address `A`, then the 20-byte values concatenated, or the secret key.
 * `H` is the leanVM hash, Keccak-256, and the secrets derive with SHAKE256: modeled as two
   independent random oracles on the bytes of their inputs.
 * The secret key is the 32-byte `S`. `P || SK.prf = SHAKE256(T || A_keys || S)`, the chain starts
   of key `e` `SHAKE256(P || A_prf(e) || S)`; the signer derives them, and the root, again.
-* Signing a message `M` with key `e`: `R0 = Truncate_18(H(SK.prf || P || M' || BE_32(e)))`, `M'`
-  the framed message, then the least `c < 2^32` such that the first 18 bytes of
-  `H(R0 + c mod 2^144 || P || root || M' || BE_32(e))` are a codeword.
+* Signing a message `M` with key `e`: `R0 = Truncate_20(H(SK.prf || P || M' || BE_32(e)))`, `M'`
+  the framed message, then the least `c < 2^32` such that the first 20 bytes of
+  `H(R0 + c mod 2^160 || P || root || M' || BE_32(e))` are a codeword.
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -66,7 +66,7 @@ theorem chainWalk_eq_succ (chainIdx : ChainIndex) (start steps : Nat) (value : D
       let previous ← chainWalkWithHash parameter key chainIdx start steps value
       if hstep : start + steps < chainLength - 1 then
         tweakableHashWithHash parameter (.chain key chainIdx ⟨start + steps, hstep⟩)
-          (littleEndianBytes 18 previous)
+          (littleEndianBytes 20 previous)
       else
         pure 0) := rfl
 

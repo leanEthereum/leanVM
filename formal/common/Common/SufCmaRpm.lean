@@ -11,8 +11,7 @@ public import Common.FreshTable
 `Statement/SufCma.lean` states the SUF-CMA game over the statement's computations (`Rpm.Free`):
 the adversary a computation asking the model's queries and signing requests, the transcript a
 `StateT` log, the seed from coins, the bound in `Rat`. `Common/SufCma.lean` is the same game in
-VCVio, which the proofs of leanXMSS and leanSPHINCS prove. This module carries the second to the
-first, once for every scheme (`Rpm.SufCma.stronglyUnforgeable_iff_vcv`):
+VCVio. This module carries the second to the first, once for every scheme (`Rpm.SufCma.stronglyUnforgeable_iff_vcv`):
 
 * an adversary read in VCVio (`adversaryToOracleComp`) makes the same queries
   (`queryCostAtMost_adversary_iff`);

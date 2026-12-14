@@ -21,7 +21,7 @@ Main results, for a successor `σ` that does not return to a position within the
 * `sum_fresh_hit_le`: the fresh starts end at a cached hit with total weight at most `(1 − p)/p` per
   hit.
 
-Nothing here mentions hashing: the scan signers of leanXMSS and leanSPHINCS both build on it.
+Nothing here mentions hashing.
 -/
 
 open ENNReal
