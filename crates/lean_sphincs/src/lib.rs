@@ -24,6 +24,8 @@
 
 mod fors;
 mod hash;
+#[cfg(test)]
+mod reference;
 mod scheme;
 mod wots;
 

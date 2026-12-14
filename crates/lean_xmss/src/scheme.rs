@@ -214,12 +214,14 @@ pub fn verify(pk: &LeanXmssPublicKey, message: &Message, signature: &LeanXmssSig
         .is_some_and(|leaf| tree_fold(pp, e, leaf, &signature.path) == *root)
 }
 
-#[cfg(all(test, feature = "std"))]
+#[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(feature = "std")]
     use crate::wots::tests::randomizer_of_sum;
 
     /// A made-up level of the tree at [`CACHED_LEVEL`], node `j` holding `j`.
+    #[cfg(feature = "std")]
     fn made_up_level() -> Vec<Digest> {
         (0..1u32 << (LOG_LIFETIME - CACHED_LEVEL))
             .map(|j| core::array::from_fn(|k| j.to_le_bytes().get(k).copied().unwrap_or(0)))
@@ -269,6 +271,7 @@ mod tests {
     /// The digest binds the leaf index: a signature moved to the key's other leaf index, with the same randomizer and
     /// message and that index's chains opened at the same codeword, does not verify, though its chains and its path
     /// reach the root under that codeword.
+    #[cfg(feature = "std")]
     #[test]
     fn verify_binds_the_leaf_index() {
         let (seed, message) = ([3; SECRET_KEY_LEN], [9; MESSAGE_LEN]);
@@ -294,6 +297,7 @@ mod tests {
     ///
     /// The fixture's root is over a made-up level of the tree at [`CACHED_LEVEL`] ([`write_known_answers`]), so
     /// no test hashes all `2^32` one-time keys; below that level it is the seed's.
+    #[cfg(feature = "std")]
     #[test]
     fn known_answer_verifies() {
         let (seed, message, pk, signature) = known_answer();
@@ -307,6 +311,7 @@ mod tests {
     /// The specification's key over a made-up level of its tree, node `j` holding `j`, but for the node the known
     /// answer's path reaches there. At the known answer's leaf index its signature is the known answer's below
     /// that level, where the path's nodes are the seed's, and verifies under the root of the made-up level.
+    #[cfg(feature = "std")]
     #[test]
     fn full_tree_over_a_made_up_level() {
         let (key_seed, message, pk, signature) = known_answer();
@@ -374,6 +379,7 @@ mod tests {
     /// Writes the known-answer files: the specification's key of the known answer's seed, over a made-up level of
     /// its tree at [`CACHED_LEVEL`] (node `j` holding `j`, but for the node above the known answer's leaf index,
     /// the seed's), its signature at [`KNOWN_LEAF_INDEX`], and the reject cases. Run once with `--ignored`.
+    #[cfg(feature = "std")]
     #[test]
     #[ignore]
     fn write_known_answers() {
