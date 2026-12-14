@@ -861,7 +861,6 @@ dependencies = [
  "clap",
  "experimental_dispatch",
  "isa",
- "keccak256",
  "lean_circuit",
  "lean_da",
  "lean_sphincs",
