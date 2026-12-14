@@ -67,9 +67,8 @@ def signingRequestCost : RandomPermutationOracles.Domain ⊕ SigningRequest → 
   | .inl _ => 0
   | .inr _ => 1
 
-/-- **`securityBits` bits of SUF-CMA security in the random-permutation model, in VCVio**: the
-statement's `Rpm.SufCma.StronglyUnforgeable` with VCVio's game and the bound
-`(q + slack) · 2^-securityBits` in `ℝ≥0∞`. -/
+/-- **`securityBits` bits of SUF-CMA security in the random-permutation model, in VCVio**: VCVio's
+game won with probability at most `(q + slack) · 2^-securityBits` in `ℝ≥0∞`. -/
 def StronglyUnforgeable
     (scheme : Scheme Seed PublicKey SecretKey SigningRequest SigningResponse Forgery)
     (maxSignings slack securityBits : ℕ) : Prop :=
