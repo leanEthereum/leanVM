@@ -88,7 +88,7 @@ variable {X : Type} {rd : Reader} {ρ : X → E} {c0 t kp : Tm X} {vals grid sta
 theorem streamCells_tops (hl8 : 8 ≤ last) (hc0 : (c0.eval ρ).limb 2 = 0) (ht : (t.eval ρ).limb 2 = 0)
     (hg : ∀ k < last + 1 - gridStart, ((grid k).eval ρ).limb 2 = 0) (i : ℕ) :
     ((streamCells ρ c0 t kp vals grid last B).getD i 0).limb 2 = 0 := by
-  have hg' : ∀ k < 4, ((grid k).eval ρ).limb 2 = 0 := fun k hk ↦ hg k (by simp only [gridStart]; omega)
+  have hg' : ∀ k < 5, ((grid k).eval ρ).limb 2 = 0 := fun k hk ↦ hg k (by simp only [gridStart]; omega)
   by_cases h9 : i < 9
   · unfold streamCells
     rw [List.getD_append _ _ _ _ (by simp [valBlock]; omega)]
@@ -99,9 +99,9 @@ theorem streamCells_tops (hl8 : 8 ≤ last) (hc0 : (c0.eval ρ).limb 2 = 0) (ht 
     · rfl
     · rfl
     · rfl
-    · exact hg' 1 (by norm_num)
     · exact hg' 2 (by norm_num)
     · exact hg' 3 (by norm_num)
+    · exact hg' 4 (by norm_num)
   · by_cases hk : i ≤ 17 * (B - 1) / 2 + 8
     · rw [streamCells_getD ρ c0 t kp vals grid last B (by omega) hk, limb_add]
       have h1 : ((if i ≤ last then (grid (i - gridStart)).eval ρ else 0) : E).limb 2 = 0 := by
@@ -121,23 +121,23 @@ theorem streamCells_tops (hl8 : 8 ≤ last) (hc0 : (c0.eval ρ).limb 2 = 0) (ht 
 
 /-- Block `0`'s absorbed state: the permutation of `thBlock`, the stream's first block. -/
 theorem streamFirst_absorb (ha : (((kp.eval ρ).limb 1).lane >>> 16 = 0))
-    (h5 : (((grid 0).eval ρ).limb 0).lane &&& 0xFFFF = 0) (hs : SlotTail ((vals 1).eval ρ))
+    (h5 : (((grid 1).eval ρ).limb 0).lane &&& 0xFFFF = 0) (hs : SlotTail ((vals 1).eval ρ))
     (hu : SlotTail ((vals 3).eval ρ)) :
     absorbBlock zeroState (blockBytes false (streamCells ρ c0 t kp vals grid last B)) =
       keccakF1600 (xorRate zeroState
-        (thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((vals 0).eval ρ)
+        (thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 1).eval ρ) ((vals 0).eval ρ)
           ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ)
-          [(grid 1).eval ρ, (grid 2).eval ρ, (grid 3).eval ρ])) := by
+          [(grid 2).eval ρ, (grid 3).eval ρ, (grid 4).eval ρ])) := by
   have e : blockBytes false (streamCells ρ c0 t kp vals grid last B) =
-      thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((vals 0).eval ρ)
+      thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 1).eval ρ) ((vals 0).eval ρ)
         ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ)
-        [(grid 1).eval ρ, (grid 2).eval ρ, (grid 3).eval ρ] ++
+        [(grid 2).eval ρ, (grid 3).eval ρ, (grid 4).eval ρ] ++
       cellsBytes (streamTail ρ grid last B) := by
     rw [← blockBytes_valBlock ha h5 hs hu]
     simp only [blockBytes, Bool.false_eq_true, ↓reduceIte, streamCells, cellsBytes_append]
-  have hlen := length_thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((vals 0).eval ρ)
+  have hlen := length_thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 1).eval ρ) ((vals 0).eval ρ)
     ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ)
-    [(grid 1).eval ρ, (grid 2).eval ρ, (grid 3).eval ρ]
+    [(grid 2).eval ρ, (grid 3).eval ρ, (grid 4).eval ρ]
   rw [e, absorbBlock_eq, xorRate_append_of_le (by simp at hlen; omega)]
 
 /-- **`stream_hash`'s commands hold**: the converse of `streamHash_sound`. Block `0`'s row holds
@@ -149,7 +149,8 @@ theorem streamHash_holds (hB : 1 < B) (hBo : (B - 1) % 2 = 0) (hl8 : 8 ≤ last)
     (hc0 : (c0.eval ρ).limb 2 = 0) (ht : (t.eval ρ).limb 2 = 0) (hkp : (kp.eval ρ).limb 2 = 0)
     (hv : ∀ j < 4, ((vals j).eval ρ).limb 2 = 0)
     (hg : ∀ k < last + 1 - gridStart, ((grid k).eval ρ).limb 2 = 0)
-    (ha : ((kp.eval ρ).limb 1).lane >>> 16 = 0) (h5 : (((grid 0).eval ρ).limb 0).lane &&& 0xFFFF = 0)
+    (hg0 : (grid 0).eval ρ = word 0 0)
+    (ha : ((kp.eval ρ).limb 1).lane >>> 16 = 0) (h5 : (((grid 1).eval ρ).limb 0).lane &&& 0xFFFF = 0)
     (hs : SlotTail ((vals 1).eval ρ)) (hu : SlotTail ((vals 3).eval ρ))
     (hst : ∀ k, k + 1 < B → ∀ c : Fin 13,
       (states (13 * k + c)).eval ρ = cellsOfState (absorbChunks (k + 1) zeroState
@@ -159,7 +160,7 @@ theorem streamHash_holds (hB : 1 < B) (hBo : (B - 1) % 2 = 0) (hl8 : 8 ≤ last)
       outputValue (absorbChunks B zeroState (cellsBytes (streamCells ρ c0 t kp vals grid last B)))) :
     Cmd.SatList rd ρ (streamHash c0 t kp vals grid states out last B) := by
   set P := streamCells ρ c0 t kp vals grid last B with hPdef
-  have hg' : ∀ k < 4, ((grid k).eval ρ).limb 2 = 0 := fun k hk ↦ hg k (by simp only [gridStart]; omega)
+  have hg' : ∀ k < 5, ((grid k).eval ρ).limb 2 = 0 := fun k hk ↦ hg k (by simp only [gridStart]; omega)
   have hP : ∀ i, (P.getD i 0).limb 2 = 0 := streamCells_tops hl8 hc0 ht hg
   have hstO : ∀ k, k + 1 < B → ∀ c : Fin 13,
       (streamOuts ρ states out B k).getD c 0 =
@@ -173,8 +174,8 @@ theorem streamHash_holds (hB : 1 < B) (hBo : (B - 1) % 2 = 0) (hl8 : 8 ≤ last)
   refine ⟨?_, fun k hk ↦ ?_⟩
   · -- block 0
     have hw : KeccakHolds ⟨{ val := true, state := true, outOdd := true }, by decide⟩
-        (valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((grid 1).eval ρ)
-          ((grid 2).eval ρ) ((grid 3).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ)
+        (valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 1).eval ρ) ((grid 2).eval ρ)
+          ((grid 3).eval ρ) ((grid 4).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ)
           ((vals 3).eval ρ))
         (((List.range 13).map states).map (Tm.eval ρ)) := by
       refine (valRow_iff rfl).mpr ⟨?_, ⟨ha, h5, hs, hu⟩, ?_⟩
@@ -184,10 +185,10 @@ theorem streamHash_holds (hB : 1 < B) (hBo : (B - 1) % 2 = 0) (hl8 : 8 ≤ last)
           | exact hc0
           | exact ht
           | exact hkp
-          | exact hg' 0 (by norm_num)
           | exact hg' 1 (by norm_num)
           | exact hg' 2 (by norm_num)
           | exact hg' 3 (by norm_num)
+          | exact hg' 4 (by norm_num)
           | exact hv 0 (by norm_num)
           | exact hv 1 (by norm_num)
           | exact hv 2 (by norm_num)
@@ -204,7 +205,9 @@ theorem streamHash_holds (hB : 1 < B) (hBo : (B - 1) % 2 = 0) (hl8 : 8 ≤ last)
           absorbBlock zeroState (cellsBytes P) from by
             rw [← absorbBlock_take]; rfl]
         rfl
-    refine ⟨by simp [zeroRun], by simp [keccakOutCount, KeccakFlagBits.written], hw⟩
+    refine ⟨by simp [zeroRun], by simp [keccakOutCount, KeccakFlagBits.written], ?_⟩
+    rw [streamFirst_ins hg0]
+    exact hw
   · -- blocks `k ≥ 1`
     have hk' := List.mem_range'_1.mp hk
     have key := streamChain_holds (P := P) (B := B) (f := streamFlagsAll B)
@@ -221,7 +224,8 @@ theorem streamHash_holds (hB : 1 < B) (hBo : (B - 1) % 2 = 0) (hl8 : 8 ≤ last)
     simp only [streamFlagsAll, show k ≠ 0 by omega, ↓reduceIte] at hkh
     refine ⟨by simp [streamIns, zeroRun], ?_, hkh⟩
     by_cases hkB : k + 1 = B
-    · simp [streamFlags, hkB, keccakOutCount, KeccakFlagBits.written, hout, placedCells, keccakValueBytes]
+    · simp [streamFlags, hkB, keccakOutCount, KeccakFlagBits.written, hout]
+      rfl
     · simp [streamFlags, hkB, keccakOutCount, KeccakFlagBits.written]
 
 end Stream
@@ -252,7 +256,7 @@ theorem eval_eq_of_noState {ρ ρ' : XName → E} (h : ∀ x, (∀ j, x ≠ .sta
 
 theorem noState_xGrid (k : ℕ) : noState (xGrid k) = true := by
   unfold xGrid
-  split <;> rfl
+  split_ifs <;> rfl
 
 section Honest
 
@@ -311,7 +315,7 @@ theorem slotValue_bytesCells {v : List UInt8} (hv : v.length = 20) :
   placedBytes_bytesCells hv
 
 /-- **The grid's last cell** has a zero top limb. -/
-theorem xh_xGrid_top : ((xGrid 97 : Tm XName).eval (xHonest rd p pk e m sig)).limb 2 = 0 := by
+theorem xh_xGrid_top : ((xGrid 98 : Tm XName).eval (xHonest rd p pk e m sig)).limb 2 = 0 := by
   have hE : (xdE pk e m sig).length = 1600 := length_xdEnds pk e m sig
   have hI : (xdIn (xdE pk e m sig)).length = 1642 := length_xdIn hE
   set I := xdIn (xdE pk e m sig) with hIdef
@@ -339,14 +343,18 @@ theorem xKey_holds : Cmd.SatList rd ρ₀ xKey := by
   have hv : ∀ j < 4, ((xVals j : Tm XName).eval ρ₀).limb 2 = 0 := fun j _ ↦ bytesCells_limb2' _ _
   have hg : ∀ k < 102 + 1 - gridStart, ((xGrid k : Tm XName).eval ρ₀).limb 2 = 0 := by
     intro k hk
-    by_cases h97 : k = 97
-    · subst h97
+    by_cases h98 : k = 98
+    · subst h98
       exact xh_xGrid_top
-    · rw [xh_xGrid_lt (by simp only [gridStart] at hk; omega), xh_st (by simp only [gridStart] at hk; omega)]
-      exact cellOfBytes_limb2 _
+    · by_cases h0 : k = 0
+      · subst h0
+        exact limb_zero 2
+      · rw [xh_xGrid_lt (by omega) (by simp only [gridStart] at hk; omega),
+          xh_st (by omega) (by simp only [gridStart] at hk; omega)]
+        exact cellOfBytes_limb2 _
   have ha := kpAddr_shr16 hkpw
-  have h5 : (((xGrid 0 : Tm XName).eval ρ₀).limb 0).lane &&& 0xFFFF = 0 := by
-    rw [xh_xGrid_lt (by norm_num), xh_st (by norm_num)]
+  have h5 : (((xGrid 1 : Tm XName).eval ρ₀).limb 0).lane &&& 0xFFFF = 0 := by
+    rw [xh_xGrid_lt (by norm_num) (by norm_num), xh_st (by norm_num) (by norm_num)]
     show (K.ofLane (littleEndianLane _ 0)).lane &&& 0xFFFF = 0
     rw [lane_ofLane]
     exact leLane_and_zero (by simp [xdIn, List.getD_eq_getElem?_getD]) (by simp [xdIn, List.getD_eq_getElem?_getD])
@@ -389,7 +397,7 @@ theorem xKey_holds : Cmd.SatList rd ρ₀ xKey := by
     rw [h3]
   show Cmd.SatList rd ρ₀ (streamHash xC0 xTpk xKp xVals xGrid (fun j ↦ .v (.state j))
     [.v (.cur 0), .v (.cur 1)] 102 13)
-  refine streamHash_holds (by norm_num) (by norm_num) (by norm_num) (by norm_num) hc0 ht hkp hv hg ha h5 hs hu
+  refine streamHash_holds (by norm_num) (by norm_num) (by norm_num) (by norm_num) hc0 ht hkp hv hg rfl ha h5 hs hu
     (fun k _ c ↦ xh_state k c) rfl ?_ ?_
   · intro x hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
