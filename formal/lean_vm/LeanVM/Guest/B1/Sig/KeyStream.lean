@@ -223,6 +223,168 @@ theorem streamCells_getD (ρ : X → E) (c0 t kp : Tm X) (vals grid : ℕ → Tm
 theorem streamCells_getD_eight (ρ : X → E) (c0 t kp : Tm X) (vals grid : ℕ → Tm X) (last B : ℕ) :
     (streamCells ρ c0 t kp vals grid last B).getD 8 0 = (grid 3).eval ρ := rfl
 
+/-- Every command of a mapped list holds. -/
+theorem satList_mapCmd {α : Type} {F : α → Cmd X} {rd : Reader} {ρ : X → E} :
+    ∀ {l : List α}, Cmd.SatList rd ρ (l.map F) ↔ ∀ a ∈ l, (F a).Sat rd ρ
+  | [] => by simp [Cmd.SatList]
+  | a :: l => by
+    rw [List.map_cons, Cmd.satList_cons, satList_mapCmd]
+    simp
+
+/-- The flags of block `k` of `B`: block `0`'s, then `streamFlags`. -/
+def streamFlagsAll (B k : ℕ) : KeccakFlags :=
+  if k = 0 then ⟨{ val := true, state := true, outOdd := true }, by decide⟩ else streamFlags B k
+
+/-- The output cells of block `k` of `B`, evaluated. -/
+def streamOuts (ρ : X → E) (states : ℕ → Tm X) (out : List (Tm X)) (B k : ℕ) : List E :=
+  (if k + 1 = B then out else (List.range 13).map fun c => states (13 * k + c)).map (Tm.eval ρ)
+
+theorem streamFlagsAll_keyFlags (B : ℕ) (hB : 1 < B) : KeyFlags B (streamFlagsAll B) where
+  val k h1 _ := by simp only [streamFlagsAll, show k ≠ 0 by omega, ↓reduceIte, streamFlags]; split <;> rfl
+  odd k h1 _ := by simp only [streamFlagsAll, show k ≠ 0 by omega, ↓reduceIte, streamFlags]; split <;> rfl
+  place k hk := by
+    by_cases h0 : k = 0
+    · subst h0; rfl
+    · simp only [streamFlagsAll, h0, ↓reduceIte, streamFlags, show k + 1 ≠ B by omega]
+  state k hk := by
+    by_cases h0 : k = 0
+    · subst h0; rfl
+    · simp only [streamFlagsAll, h0, ↓reduceIte, streamFlags, show k + 1 ≠ B by omega]
+  outOdd k hk := by
+    by_cases h0 : k = 0
+    · subst h0; rfl
+    · simp only [streamFlagsAll, h0, ↓reduceIte, streamFlags, show k + 1 ≠ B by omega]
+  last := by
+    simp only [streamFlagsAll, show B - 1 ≠ 0 by omega, ↓reduceIte, streamFlags,
+      show B - 1 + 1 = B by omega]
+
+/-- Block `k ≥ 1`'s reads, evaluated: its rate cells are `streamX`. -/
+theorem streamIns_rate (ρ : X → E) (grid states : ℕ → Tm X) (last B k : ℕ) {c : ℕ} (hc : c < 9) :
+    ((streamIns grid states last B k).map (Tm.eval ρ)).getD c 0 =
+      (streamX grid states last B k c).eval ρ := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map, streamIns, List.append_assoc,
+    List.getElem?_append_left (by simpa using hc), List.getElem?_map, List.getElem?_range hc]
+  rfl
+
+theorem streamIns_cap (ρ : X → E) (grid states : ℕ → Tm X) (last B k : ℕ) {c : ℕ} (h9 : 9 ≤ c)
+    (hc : c < 13) :
+    ((streamIns grid states last B k).map (Tm.eval ρ)).getD c 0 =
+      (states (13 * (k - 1) + c)).eval ρ := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map, streamIns, List.append_assoc,
+    List.getElem?_append_right (by simp; omega),
+    List.getElem?_append_left (by simp; omega), List.getElem?_map]
+  simp only [List.length_map, List.length_range, List.getElem?_range (show c - 9 < 4 by omega)]
+  simp only [Option.map_some, Option.getD_some, show 9 + (c - 9) = c by omega, add_assoc]
+
+theorem streamIns_slot (ρ : X → E) (grid states : ℕ → Tm X) (last B k : ℕ) {j : ℕ} (hj : j < 4) :
+    ((streamIns grid states last B k).map (Tm.eval ρ)).getD (13 + j) 0 = 0 := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map, streamIns,
+    List.getElem?_append_right (by simp)]
+  simp only [List.length_append, List.length_map, List.length_range, zeroRun]
+  rw [show 9 + 4 = 13 by rfl, show 13 + j - 13 = j by omega]
+  have h : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 := by omega
+  rcases h with rfl | rfl | rfl | rfl <;> rfl
+
+/-- The stream's cell `k` for `8 ≤ k ≤ 17 (B - 1) / 2 + 8`, the same formula. -/
+theorem streamCells_getD' (hB : 1 < B) (hl8 : 8 ≤ last) {k : ℕ} (h8 : 8 ≤ k)
+    (hk : k ≤ 17 * (B - 1) / 2 + 8) :
+    (streamCells ρ c0 t kp vals grid last B).getD k 0 =
+      (if k ≤ last then (grid (k - gridStart)).eval ρ else 0) +
+        if k = 17 * (B - 1) / 2 + 8 then word (2 ^ 63) 0 else 0 := by
+  by_cases h9 : 9 ≤ k
+  · exact streamCells_getD ρ c0 t kp vals grid last B h9 hk
+  · have : k = 8 := by omega
+    subst this
+    rw [streamCells_getD_eight, ite_eq_left (by omega), ite_eq_right (by omega), add_zero]
+    rfl
+
+theorem prevCells_streamOuts {k c : ℕ} (hk1 : 1 ≤ k) (hkB : k < B) (hc : c < 13) :
+    prevCells (streamOuts ρ states out B) k c = (states (13 * (k - 1) + c)).eval ρ := by
+  rw [prevCells, ite_eq_right (by omega), streamOuts, ite_eq_right (by omega),
+    List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_map, List.getElem?_range hc]
+  rfl
+
+/-- Block `k ≥ 1`'s rate cell `j`, evaluated: the stream's cell plus the state's. -/
+theorem streamX_eval (hB : 1 < B) (hl8 : 8 ≤ last) (hlt : last < 17 * (B - 1) / 2 + 8) {k j : ℕ}
+    (hk1 : 1 ≤ k) (hkB : k < B) (hj : j < 9) :
+    (streamX grid states last B k j).eval ρ =
+      (streamCells ρ c0 t kp vals grid last B).getD (17 * k / 2 + j) 0 +
+        (states (13 * (k - 1) + j)).eval ρ := by
+  rw [streamCells_getD' hB hl8 (by omega) (by omega)]
+  unfold streamX
+  by_cases h1 : 17 * k / 2 + j ≤ last
+  · have hne : 17 * k / 2 + j ≠ 17 * (B - 1) / 2 + 8 := by omega
+    simp only [ite_eq_left h1, ite_eq_right hne, add_zero]
+    rfl
+  · by_cases h2 : j = 8 ∧ k + 1 = B
+    · have he : 17 * k / 2 + j = 17 * (B - 1) / 2 + 8 := by omega
+      simp only [ite_eq_right h1, ite_eq_left h2, ite_eq_left he, zero_add]
+      show _ + _ = _ + _
+      rw [add_comm]
+      rfl
+    · have hne : 17 * k / 2 + j ≠ 17 * (B - 1) / 2 + 8 := by omega
+      simp only [ite_eq_right h1, ite_eq_right h2, ite_eq_right hne, zero_add, add_zero]
+
+theorem streamIns_keyIns (hB : 1 < B) (hl8 : 8 ≤ last) (hlt : last < 17 * (B - 1) / 2 + 8) {k : ℕ}
+    (hk1 : 1 ≤ k) (hkB : k < B) :
+    KeyIns (streamCells ρ c0 t kp vals grid last B) (prevCells (streamOuts ρ states out B) k) k
+      ((streamIns grid states last B k).map (Tm.eval ρ)) where
+  rate c hc := by
+    show ((streamIns grid states last B k).map (Tm.eval ρ)).getD c.val 0 = _
+    rw [streamIns_rate ρ grid states last B k hc, streamX_eval hB hl8 hlt hk1 hkB hc,
+      prevCells_streamOuts hk1 hkB c.isLt]
+  cap c hc := by
+    show ((streamIns grid states last B k).map (Tm.eval ρ)).getD c.val 0 = _
+    rw [streamIns_cap ρ grid states last B k hc c.isLt, prevCells_streamOuts hk1 hkB c.isLt]
+  slots j := by
+    simpa using streamIns_slot ρ grid states last B k j.isLt
+
+theorem streamOuts_zero (hB : 1 < B) :
+    streamOuts ρ states out B 0 = ((List.range 13).map states).map (Tm.eval ρ) := by
+  simp [streamOuts, show 0 + 1 ≠ B by omega]
+
+/-- **`stream_hash`, sound**: when its commands hold, the output cells hold, at byte `0`, the value
+of `B` blocks absorbed from the zero state over the cells `streamCells`. -/
+theorem streamHash_sound (hB : 1 < B) (hBo : (B - 1) % 2 = 0) (hl8 : 8 ≤ last)
+    (hlt : last < 17 * (B - 1) / 2 + 8)
+    (h : Cmd.SatList rd ρ (streamHash c0 t kp vals grid states out last B)) :
+    placedBytes 0 (out.map (Tm.eval ρ)) =
+      outputValue (absorbChunks B zeroState (cellsBytes (streamCells ρ c0 t kp vals grid last B))) := by
+  rw [streamHash, Cmd.satList_cons, satList_mapCmd] at h
+  obtain ⟨h0, hr⟩ := h
+  have h0' : KeccakWrites (streamFlagsAll B 0)
+      (absorbBlock zeroState (blockBytes false (streamCells ρ c0 t kp vals grid last B)))
+      (streamOuts ρ states out B 0) := by
+    obtain ⟨-, -, hk⟩ := h0
+    have hk' : KeccakHolds ⟨{ val := true, state := true, outOdd := true }, by decide⟩
+        (valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((grid 1).eval ρ)
+          ((grid 2).eval ρ) ((grid 3).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ)
+          ((vals 3).eval ρ))
+        (((List.range 13).map states).map (Tm.eval ρ)) := hk
+    obtain ⟨-, ⟨ha, h5, hs, hu⟩, hw⟩ := (valRow_iff rfl).mp hk'
+    rw [streamOuts_zero hB]
+    have e : blockBytes false (streamCells ρ c0 t kp vals grid last B) =
+        thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((vals 0).eval ρ)
+          ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ)
+          [(grid 1).eval ρ, (grid 2).eval ρ, (grid 3).eval ρ] ++
+        cellsBytes (streamTail ρ grid last B) := by
+      rw [← blockBytes_valBlock ha h5 hs hu]
+      simp only [blockBytes, Bool.false_eq_true, ↓reduceIte, streamCells, cellsBytes_append]
+    have hlen := length_thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((vals 0).eval ρ)
+      ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ)
+      [(grid 1).eval ρ, (grid 2).eval ρ, (grid 3).eval ρ]
+    rw [e, absorbBlock_eq, xorRate_append_of_le (by simp at hlen; omega)]
+    exact hw
+  have key := streamChain_sound (P := streamCells ρ c0 t kp vals grid last B) (B := B)
+    (f := streamFlagsAll B) (ins := fun k ↦ (streamIns grid states last B k).map (Tm.eval ρ))
+    (outs := streamOuts ρ states out B) hB (streamFlagsAll_keyFlags B hB) h0' rfl rfl rfl
+    (fun k hk1 hkB ↦ streamIns_keyIns hB hl8 hlt hk1 hkB)
+    (fun k hk1 hkB ↦ by
+      have hs := hr k (List.mem_range'_1.mpr ⟨hk1, by omega⟩)
+      simp only [streamFlagsAll, show k ≠ 0 by omega, ↓reduceIte]
+      exact hs.2.2)
+  rw [← key, streamOuts, ite_eq_left (by omega)]
+
 end Sound
 
 end
