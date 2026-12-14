@@ -8,7 +8,7 @@
 
 use super::at;
 use super::pointer::{Chunks, NO_INDEX};
-use primitives::field::{F64, F192, F192Unreduced, adjacent_products, fold_adjacent};
+use primitives::field::{F64, F64x8, F192, F192Unreduced, F192x8, Prod8, adjacent_products, fold_adjacent};
 use std::mem::MaybeUninit;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -18,7 +18,7 @@ const PREFETCH: usize = 16;
 /// Pairs per task of a round.
 const TASK_PAIRS: usize = 1 << 12;
 
-/// Rows per task of a scatter, and indices per range of a sorted one.
+/// Rows per task of a scatter.
 const SCATTER_TASK: usize = 1 << 12;
 
 /// Rows whose weights a scatter computes together, before it adds them.
@@ -42,6 +42,21 @@ pub(super) fn last_nonzero(words: &[u64]) -> Option<usize> {
         }
     }
     head.iter().rposition(|&w| w != 0)
+}
+
+/// Indices per task of [`Scatter::ranged`], and the rows it assigns to a task together.
+const RANGE: usize = 1 << 15;
+const BLOCK_ROWS: usize = 64;
+
+/// A task's adds outside its range, `(index, weight)` by their owner.
+type Foreign = Vec<Vec<(u32, F192)>>;
+
+/// An access of [`Scatter::ranged`]: the array it adds into, its rows' words, their indices and its shift.
+pub struct Access<'a> {
+    pub target: usize,
+    pub words: &'a [u64],
+    pub index: &'a [u32],
+    pub shift: usize,
 }
 
 /// Entries per flag of whether a [`Scatter`] block was reached.
@@ -214,11 +229,12 @@ impl Tail {
 /// Writes the entries `start..start + out.len()` of an array into `out`.
 pub type Fill<'a> = Box<dyn Fn(usize, &mut [MaybeUninit<F192>]) + Sync + 'a>;
 
-/// An array's stored entries: held, or computed a range at a time where the first round reads them, which saves
-/// writing and reading them whole.
+/// An array's stored entries: held, computed a range at a time where the first round reads them, which saves
+/// writing and reading them whole, or another array's held entries from its second, read in place.
 enum Head<'a> {
     Stored(Vec<F192>),
     Lazy { len: usize, fill: Fill<'a> },
+    Next { of: usize, len: usize },
 }
 
 /// An array of the summand: its stored entries, then its tail.
@@ -249,24 +265,19 @@ impl<'a> Array<'a> {
         }
     }
 
+    /// An array whose stored entries are those of the array at position `of`, held, from its second.
+    pub fn next(of: usize, len: usize, tail: Tail) -> Self {
+        Self {
+            head: Head::Next { of, len },
+            tail,
+        }
+    }
+
     /// The number of stored entries.
     fn head_len(&self) -> usize {
         match &self.head {
             Head::Stored(head) => head.len(),
-            Head::Lazy { len, .. } => *len,
-        }
-    }
-
-    /// The stored entries `range`, computed into `scratch` if they are not held.
-    fn head_range<'s>(&'s self, range: std::ops::Range<usize>, scratch: &'s mut Vec<MaybeUninit<F192>>) -> &'s [F192] {
-        match &self.head {
-            Head::Stored(head) => &head[range],
-            Head::Lazy { fill, .. } => {
-                scratch.resize_with(range.len(), MaybeUninit::uninit);
-                fill(range.start, &mut scratch[..range.len()]);
-                // SAFETY: `fill` wrote every entry.
-                unsafe { scratch[..range.len()].assume_init_ref() }
-            }
+            Head::Lazy { len, .. } | Head::Next { len, .. } => *len,
         }
     }
 
@@ -276,13 +287,37 @@ impl<'a> Array<'a> {
             .extent()
             .map_or(size, |extent| self.head_len().max(extent).min(size))
     }
+}
 
-    fn get(&self, j: usize) -> F192 {
-        if j < self.head_len() {
-            self.head_range(j..j + 1, &mut Vec::new())[0]
-        } else {
-            self.tail.at(j)
+/// The stored entries `range` of `arrays[a]`, computed into `scratch` if they are not held.
+fn head_range<'s>(
+    arrays: &'s [Array],
+    a: usize,
+    range: std::ops::Range<usize>,
+    scratch: &'s mut Vec<MaybeUninit<F192>>,
+) -> &'s [F192] {
+    match &arrays[a].head {
+        Head::Stored(head) => &head[range],
+        Head::Lazy { fill, .. } => {
+            scratch.resize_with(range.len(), MaybeUninit::uninit);
+            fill(range.start, &mut scratch[..range.len()]);
+            // SAFETY: `fill` wrote every entry.
+            unsafe { scratch[..range.len()].assume_init_ref() }
         }
+        Head::Next { .. } if range.is_empty() => &[],
+        Head::Next { of, .. } => match &arrays[*of].head {
+            Head::Stored(head) => &head[range.start + 1..range.end + 1],
+            _ => panic!("the next of a held array"),
+        },
+    }
+}
+
+/// The value of `arrays[a]` at `j`.
+fn value(arrays: &[Array], a: usize, j: usize) -> F192 {
+    if j < arrays[a].head_len() {
+        head_range(arrays, a, j..j + 1, &mut Vec::new())[0]
+    } else {
+        arrays[a].tail.at(j)
     }
 }
 
@@ -322,6 +357,15 @@ impl View<'_> {
     fn eq(&self) -> Option<&ShiftEq> {
         match self.tail {
             Tail::Eq(eq) if self.head.is_empty() && eq.eq.bits > 0 => Some(eq),
+            _ => None,
+        }
+    }
+
+    /// The tail of an array that is all powers tail.
+    #[inline(always)]
+    fn powers(&self) -> Option<&Tail> {
+        match self.tail {
+            Tail::Powers { .. } | Tail::Stepped { .. } if self.head.is_empty() => Some(self.tail),
             _ => None,
         }
     }
@@ -384,6 +428,89 @@ fn add_eq_product(acc: &mut [F192Unreduced; 3], shift: &ShiftEq, other: View, pa
     }
 }
 
+/// A product term's sums over the pairs `k` in `pairs` of `other` and an array that is all powers tail,
+/// `c·r^j + step(j)`: with `e_b = Σ w(j + b)·r^j` over the pairs' even indices `j`, a base-field power per entry, the
+/// products are `c·e_0`, `c·r·e_1` and `c·(1 + r)·(e_0 + e_1)`. The step adds its constant times the entries' sums, but
+/// at the pairs that reach its edge.
+#[inline(always)]
+fn add_powers_product(acc: &mut [F192Unreduced; 3], tail: &Tail, other: View, pairs: std::ops::Range<usize>) {
+    let (c, r, step) = match *tail {
+        Tail::Powers { c, ratio } => (c, ratio, None),
+        Tail::Stepped { c, ratio, d, end, edge } => (c, ratio, Some((d, end, edge))),
+        _ => unreachable!("a powers tail"),
+    };
+    if pairs.is_empty() {
+        return;
+    }
+    // The pairs whose entries are both below the step's edge.
+    let below = step.map_or(pairs.end, |(_, end, _)| {
+        (end.saturating_sub(other.offset) / 2).clamp(pairs.start, pairs.end)
+    });
+    let (mut e0, mut e1) = (F192Unreduced::ZERO, F192Unreduced::ZERO);
+    let (mut t0, mut t1) = (F192::ZERO, F192::ZERO);
+    let mut edge_sums = [F192Unreduced::ZERO; 3];
+    // `r^j` at the next pair's even index, eight pairs at a time where both entries are stored and below the edge.
+    let r2 = r.square();
+    let mut power = r.pow((other.offset + 2 * pairs.start) as u128);
+    let mut k = pairs.start;
+    let grouped = (other.head.len() / 2).min(below);
+    if k + 8 <= grouped {
+        let mut powers = [power; 8];
+        for i in 1..8 {
+            powers[i] = powers[i - 1] * r2;
+        }
+        let step8 = r2.pow(8);
+        let (mut e0_8, mut e1_8) = (Prod8::ZERO, Prod8::ZERO);
+        let zero = F192x8::splat(F192::ZERO);
+        let (mut t0_8, mut t1_8) = (zero, zero);
+        while k + 8 <= grouped {
+            let h = &other.head[2 * k..2 * k + 16];
+            let (even, odd) = F192x8::even_odd(
+                F192x8::from_array(h[..8].try_into().unwrap()),
+                F192x8::from_array(h[8..].try_into().unwrap()),
+            );
+            let p = F64x8::from_array(&powers);
+            e0_8 ^= even.mul_base_unreduced(p);
+            e1_8 ^= odd.mul_base_unreduced(p);
+            t0_8 = t0_8 + even;
+            t1_8 = t1_8 + odd;
+            powers = powers.map(|p| p * step8);
+            k += 8;
+        }
+        power = powers[0];
+        e0 ^= F192Unreduced::from(e0_8.reduce());
+        e1 ^= F192Unreduced::from(e1_8.reduce());
+        t0 += t0_8.to_array().into_iter().sum::<F192>();
+        t1 += t1_8.to_array().into_iter().sum::<F192>();
+    }
+    for k in k..pairs.end {
+        let (w0, w1) = (other.at(2 * k), other.at(2 * k + 1));
+        e0 ^= w0.mul_base_unreduced(power);
+        e1 ^= w1.mul_base_unreduced(power);
+        power *= r2;
+        if k < below {
+            t0 += w0;
+            t1 += w1;
+        } else if let Some((d, end, edge)) = step {
+            let j = other.offset + 2 * k;
+            let at = |j: usize| match j.cmp(&end) {
+                std::cmp::Ordering::Less => d,
+                std::cmp::Ordering::Equal => edge,
+                std::cmp::Ordering::Greater => F192::ZERO,
+            };
+            let (s0, s1) = (at(j), at(j + 1));
+            edge_sums[0] ^= w0.mul_unreduced(s0);
+            edge_sums[1] ^= w1.mul_unreduced(s1);
+            edge_sums[2] ^= (w0 + w1).mul_unreduced(s0 + s1);
+        }
+    }
+    let (e0, e1) = (e0.reduce(), e1.reduce());
+    let d = step.map_or(F192::ZERO, |(d, ..)| d);
+    acc[0] ^= c.mul_unreduced(e0) ^ d.mul_unreduced(t0) ^ edge_sums[0];
+    acc[1] ^= c.mul_base(r).mul_unreduced(e1) ^ d.mul_unreduced(t1) ^ edge_sums[1];
+    acc[2] ^= (c + c.mul_base(r)).mul_unreduced(e0 + e1) ^ edge_sums[2];
+}
+
 /// Each term's sums over a task's pairs: `A·B` at `X = 0`, `1` and `∞` for a product (unreduced), `A` at `0` and `1`
 /// for a single.
 struct Sums {
@@ -413,6 +540,10 @@ impl Sums {
                     p += 1;
                     if let Some((eq, other)) = (a.eq().map(|e| (e, b))).or_else(|| b.eq().map(|e| (e, a))) {
                         add_eq_product(acc, eq, other, range.start..end);
+                        continue;
+                    }
+                    if let Some((tail, other)) = (a.powers().map(|t| (t, b))).or_else(|| b.powers().map(|t| (t, a))) {
+                        add_powers_product(acc, tail, other, range.start..end);
                         continue;
                     }
                     let stored = end.min(a.stored_pairs()).min(b.stored_pairs()).max(range.start);
@@ -496,12 +627,12 @@ fn first_round(arrays: &[Array], terms: &[Term], size: usize) -> [F192; 3] {
         |acc, task| {
             let offset = 2 * task * TASK_PAIRS;
             let mut scratch: Vec<Vec<MaybeUninit<F192>>> = arrays.iter().map(|_| Vec::new()).collect();
-            let views: Vec<View> = (arrays.iter().zip(&lens))
+            let views: Vec<View> = (arrays.iter().enumerate().zip(&lens))
                 .zip(&mut scratch)
-                .map(|((a, &len), scratch)| {
+                .map(|(((i, a), &len), scratch)| {
                     let n = a.head_len();
                     View {
-                        head: a.head_range(offset.min(n)..(offset + 2 * TASK_PAIRS).min(n), scratch),
+                        head: head_range(arrays, i, offset.min(n)..(offset + 2 * TASK_PAIRS).min(n), scratch),
                         offset,
                         len: len.saturating_sub(offset),
                         tail: &a.tail,
@@ -535,16 +666,16 @@ fn fold_round(arrays: &[Array], terms: &[Term], x: F192, size: usize) -> (Vec<Ar
             let range = task * TASK_PAIRS..(task + 1) * TASK_PAIRS;
             let offset = 2 * range.start;
             let mut scratch: Vec<Vec<MaybeUninit<F192>>> = arrays.iter().map(|_| Vec::new()).collect();
-            let views: Vec<View> = (arrays.iter().zip(&tails))
+            let views: Vec<View> = (arrays.iter().enumerate().zip(&tails))
                 .zip(ptrs.iter().zip(&lens))
                 .zip(&mut scratch)
-                .map(|(((a, tail), (ptr, &n)), scratch)| {
+                .map(|((((i, a), tail), (ptr, &n)), scratch)| {
                     let (lo, hi) = (offset.min(n), (2 * range.end).min(n));
                     // SAFETY: entries `lo..hi` of this array are this task's alone.
                     let dst = unsafe { std::slice::from_raw_parts_mut(ptr.0.add(lo), hi - lo) };
                     // The stored entries these outputs read, from `2lo`.
                     let head_len = a.head_len();
-                    let head = a.head_range((2 * lo).min(head_len)..(2 * hi).min(head_len), scratch);
+                    let head = head_range(arrays, i, (2 * lo).min(head_len)..(2 * hi).min(head_len), scratch);
                     // The outputs of whole stored pairs, then the last one's, which can take its second from the tail.
                     let full = (head_len / 2).clamp(lo, hi);
                     let (whole, rest) = dst.split_at_mut(full - lo);
@@ -614,7 +745,7 @@ pub fn prove(
         size /= 2;
         point.push(x);
     }
-    let values: Vec<F192> = arrays.iter().map(|a| a.get(0)).collect();
+    let values: Vec<F192> = (0..arrays.len()).map(|a| value(&arrays, a, 0)).collect();
     let last = terms
         .iter()
         .map(|&term| match term {
@@ -670,6 +801,155 @@ impl Scatter {
                 .map(|_| AtomicBool::new(false))
                 .collect(),
         }
+    }
+
+    /// `K` arrays of `lens`, filled with every access's adds in one pass over the indices: each task owns a range of
+    /// indices of every array, zeroes it and adds there the rows of every block of [`BLOCK_ROWS`] rows whose middle
+    /// index falls in it. Its other adds wait until every task is done. Access `a` adds its rows' weights, which
+    /// `weights(a, rows, out)` writes in `out`, into array `accesses[a].target`.
+    pub fn ranged<const K: usize>(
+        lens: [usize; K],
+        chunks: &Chunks,
+        accesses: &[Access],
+        weights: impl Fn(usize, std::ops::Range<usize>, &mut [F192]) + Sync,
+    ) -> [Scatter; K] {
+        for access in accesses {
+            assert_eq!(access.words.len(), access.index.len(), "an index per word");
+            assert!(access.target < K, "an access into one of the arrays");
+        }
+        let ranges = lens.iter().max().map_or(0, |&len| len.div_ceil(RANGE)).max(1);
+        // Each block's range, from the middle of its first, middle and last index, then the blocks by range.
+        let range_of: Vec<(Vec<u32>, Vec<u32>)> = parallel::map_collect(accesses.len(), |a| {
+            let access = &accesses[a];
+            let mut counts = vec![0; ranges];
+            let of = (access.index.chunks(BLOCK_ROWS))
+                .map(|rows| {
+                    let mut three = [rows[0], rows[rows.len() / 2], rows[rows.len() - 1]];
+                    three.sort_unstable();
+                    let r = match three[1] {
+                        NO_INDEX => 0,
+                        j => ((j as usize + access.shift) / RANGE).min(ranges - 1),
+                    };
+                    counts[r] += 1;
+                    r as u32
+                })
+                .collect();
+            (of, counts)
+        });
+        // Where each range's blocks start, and within it each access's.
+        let (mut first, mut at) = (Vec::with_capacity(ranges + 1), vec![vec![0u32; ranges]; accesses.len()]);
+        let mut total = 0;
+        for r in 0..ranges {
+            first.push(total);
+            for (at, (_, counts)) in at.iter_mut().zip(&range_of) {
+                at[r] = total;
+                total += counts[r];
+            }
+        }
+        first.push(total);
+        let mut blocks = primitives::uninit_vec::<(u32, u32)>(total as usize);
+        let out = parallel::SendPtr(blocks.as_mut_ptr());
+        parallel::for_each(accesses.len(), |a| {
+            let mut at = at[a].clone();
+            for (b, &r) in range_of[a].0.iter().enumerate() {
+                // SAFETY: access `a`'s slots of range `r` are its own, below `total`.
+                unsafe {
+                    out.add(at[r as usize] as usize)
+                        .write(MaybeUninit::new((a as u32, b as u32)))
+                };
+                at[r as usize] += 1;
+            }
+        });
+        // SAFETY: every block has a slot, so every slot is written.
+        let blocks = unsafe { primitives::assume_init_vec(blocks) };
+        drop(range_of);
+        let mut limbs = lens.map(|len| primitives::uninit_vec::<AtomicU64>(3 * len));
+        let ptrs = limbs.each_mut().map(|l| parallel::SendPtr(l.as_mut_ptr()));
+        let window = 1usize << chunks.widths[0];
+        // Per task, per array, its adds outside its range by their owner, and one past the highest index it added.
+        let parts: Vec<([Foreign; K], [usize; K])> = parallel::map_collect(ranges, |r| {
+            let own = lens.map(|len| (r * RANGE).min(len)..((r + 1) * RANGE).min(len));
+            for (ptr, own) in ptrs.iter().zip(&own) {
+                // SAFETY: the range's limbs are this task's alone, inside the array, and zero is an `AtomicU64`.
+                unsafe { std::ptr::write_bytes(ptr.0.add(3 * own.start), 0, 3 * own.len()) };
+            }
+            let mut foreign: [Foreign; K] = std::array::from_fn(|_| vec![Vec::new(); OWNERS]);
+            let mut push = |k: usize, j: usize, w: F192| {
+                let key = u32::try_from(j).expect("an index below 2^32");
+                foreign[k][(j >> STRIPE_BITS) % OWNERS].push((key, w));
+            };
+            let mut top = [0; K];
+            let mut block = [F192::ZERO; BLOCK_ROWS];
+            for &(a, b) in &blocks[first[r] as usize..first[r + 1] as usize] {
+                let access = &accesses[a as usize];
+                let (k, shift) = (access.target, access.shift);
+                let (own, ptr) = (&own[k], ptrs[k]);
+                let rows = b as usize * BLOCK_ROWS..access.index.len().min((b as usize + 1) * BLOCK_ROWS);
+                let block = &mut block[..rows.len()];
+                weights(a as usize, rows.clone(), block);
+                for ((&w, &j), u) in block.iter().zip(&access.index[rows.clone()]).zip(rows) {
+                    if w.is_zero() {
+                        continue;
+                    }
+                    if j == NO_INDEX {
+                        chunks.indices(access.words[u], &mut |j| {
+                            if let Some(j) = chunks.shifted(j, shift) {
+                                push(k, j, w);
+                            }
+                        });
+                        continue;
+                    }
+                    let j = j as usize;
+                    // A shift past the window drops the add.
+                    if (j & (window - 1)) + shift >= window {
+                        continue;
+                    }
+                    let j = j + shift;
+                    if j.wrapping_sub(own.start) < own.len() {
+                        // SAFETY: `j` is in this task's range, whose limbs it zeroed above.
+                        let cell = unsafe { std::slice::from_raw_parts_mut(ptr.0.add(3 * j).cast::<u64>(), 3) };
+                        for (c, limb) in cell.iter_mut().zip(w.to_limbs()) {
+                            *c ^= limb;
+                        }
+                        top[k] = top[k].max(j + 1);
+                    } else {
+                        push(k, j, w);
+                    }
+                }
+            }
+            (foreign, top)
+        });
+        let alone = parallel::num_threads() == 1;
+        let arrays: [Scatter; K] = std::array::from_fn(|k| {
+            let len = lens[k];
+            let touched: Vec<AtomicBool> = (0..len.div_ceil(1 << TOUCH_BITS))
+                .map(|_| AtomicBool::new(false))
+                .collect();
+            if let Some(top) = parts.iter().map(|(_, top)| top[k]).max().filter(|&top| top > 0) {
+                touched[(top - 1) >> TOUCH_BITS].store(true, Ordering::Relaxed);
+            }
+            Scatter {
+                // SAFETY: the tasks' ranges cover the array, and each task zeroed its own.
+                limbs: unsafe { primitives::assume_init_vec(std::mem::take(&mut limbs[k])) },
+                overflow: AtomicBool::new(false),
+                alone,
+                touched,
+            }
+        });
+        for (k, array) in arrays.iter().enumerate() {
+            parallel::for_each(OWNERS, |o| {
+                for (foreign, _) in &parts {
+                    let f = &foreign[k][o];
+                    for (i, &(j, w)) in f.iter().enumerate() {
+                        if let Some(&(ahead, _)) = f.get(i + PREFETCH) {
+                            array.prefetch(ahead as usize);
+                        }
+                        array.add_owned(j as usize, w);
+                    }
+                }
+            });
+        }
+        arrays
     }
 
     /// Prefetch entry `j` for writing: the scatters' indices land all over the arrays, and a row's target is known
@@ -802,101 +1082,6 @@ impl Scatter {
         }
     }
 
-    /// [`Scatter::add_repeated_words`] of several tables' words into several arrays in one pass: row `u` of table `t` adds
-    /// its weight for target `a` at its index plus `targets[a].1` in `targets[a].0`, where `weights(t, rows, out)` writes
-    /// the weights of `rows` for target `a` in `out[a]`. A task takes a range of indices and,
-    /// from each table, the rows from the first whose index reaches the range to the first past it, so for words
-    /// sorted by index, such as each table's cycles, a task's adds stay in its own stretch of every array and each
-    /// array is swept once rather than once a table. Any order of words still adds each row once.
-    pub fn add_sorted_words_to<const K: usize>(
-        chunks: &Chunks,
-        tables: &[(&[u64], &[u32])],
-        targets: [(&Scatter, usize); K],
-        weights: impl Fn(usize, std::ops::Range<usize>, [&mut [F192]; K]) + Sync,
-    ) {
-        for &(words, index) in tables {
-            assert_eq!(index.len(), words.len(), "an index per word");
-        }
-        let len = targets
-            .iter()
-            .map(|(array, _)| array.limbs.len() / 3)
-            .max()
-            .unwrap_or(0);
-        let ranges = len.div_ceil(SCATTER_TASK).max(1);
-        // Each table's first row per range, kept nondecreasing so the ranges split its rows whatever their order.
-        let starts: Vec<Vec<usize>> = (tables.iter())
-            .map(|&(_, index)| {
-                let mut starts: Vec<usize> = (0..ranges)
-                    .map(|r| index.partition_point(|&j| (j as usize) < r * SCATTER_TASK))
-                    .chain([index.len()])
-                    .collect();
-                starts[0] = 0;
-                for r in 1..=ranges {
-                    starts[r] = starts[r].max(starts[r - 1]);
-                }
-                starts
-            })
-            .collect();
-        // A task owns its range's entries and adds there without atomics; a one-hot word's add outside it (a shifted
-        // index past its end, or an unsorted word's) waits until every task is done. A word that is not one-hot, which
-        // can have any number of indices, adds at each of them atomically once no task adds without atomics.
-        let (foreign, not_one_hot): (Vec<_>, Vec<_>) = parallel::map_collect(ranges, |r| {
-            let own = r * SCATTER_TASK..(r + 1) * SCATTER_TASK;
-            let (mut foreign, mut not_one_hot) = (Vec::new(), Vec::new());
-            let mut block = [[F192::ZERO; ROW_BLOCK]; K];
-            for (t, &(words, index)) in tables.iter().enumerate() {
-                let rows = starts[t][r]..starts[t][r + 1];
-                // Words sorted by index, as the callers pass, read each array in order, so the rows need no prefetch.
-                for first in rows.clone().step_by(ROW_BLOCK) {
-                    let some = first..rows.end.min(first + ROW_BLOCK);
-                    weights(t, some.clone(), block.each_mut().map(|b| &mut b[..some.len()]));
-                    for u in some {
-                        let j = index[u];
-                        if j == NO_INDEX {
-                            // A word with a chunk of no bit set has no index.
-                            if (0..chunks.d()).all(|i| chunks.bits(words[u], i) != 0) {
-                                not_one_hot.push((t, u));
-                            }
-                            continue;
-                        }
-                        for (a, (&(array, shift), w)) in targets.iter().zip(&block).enumerate() {
-                            let w = w[u - first];
-                            if let Some(j) = chunks.shifted(j as usize, shift).filter(|_| !w.is_zero()) {
-                                if own.contains(&j) {
-                                    array.add_owned(j, w);
-                                } else {
-                                    foreign.push((a, j, w));
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            (foreign, not_one_hot)
-        })
-        .into_iter()
-        .unzip();
-        for (a, j, w) in foreign.into_iter().flatten() {
-            targets[a].0.add_owned(j, w);
-        }
-        let not_one_hot: Vec<(usize, usize)> = not_one_hot.into_iter().flatten().collect();
-        if !not_one_hot.is_empty() {
-            parallel::for_each(not_one_hot.len(), |k| {
-                let (t, u) = not_one_hot[k];
-                let mut w = [[F192::ZERO; 1]; K];
-                weights(t, u..u + 1, w.each_mut().map(|w| &mut w[..]));
-                let w = w.map(|[w]| w);
-                chunks.indices(tables[t].0[u], &mut |j| {
-                    for (&(array, shift), &w) in targets.iter().zip(&w) {
-                        if let Some(j) = chunks.shifted(j, shift).filter(|_| !w.is_zero()) {
-                            array.add(j, w);
-                        }
-                    }
-                });
-            });
-        }
-    }
-
     /// Add each row's weight at the index of its word plus `shift`, where `weights(rows, out)` writes the weights of
     /// `rows` in `out`, dropping an index whose shift leaves its window
     /// ([`Chunks::shifted`]), with `index` the words' indices ([`Chunks::decode_all`]). A word whose chunks are not all
@@ -930,74 +1115,6 @@ impl Scatter {
         } else {
             self.add_words_with(chunks, accesses, weights, || Combine::<SLOTS>::new(self));
         }
-    }
-
-    /// [`Scatter::add_repeated_accesses`] for accesses whose indices follow the rows, such as memory cells written
-    /// once and read soon after: each task of rows owns the indices from about its first row's to the next task's, and
-    /// adds there without atomics. Its adds elsewhere wait until every task is done.
-    pub fn add_local_accesses(
-        &self,
-        chunks: &Chunks,
-        accesses: &[(&[u64], &[u32], usize)],
-        weights: impl Fn(usize, std::ops::Range<usize>, &mut [F192]) + Sync,
-    ) {
-        if self.alone {
-            self.add_words_with(chunks, accesses, weights, || Direct(self));
-            return;
-        }
-        let Some(&(first, ..)) = accesses.first() else {
-            return;
-        };
-        let rows = first.len();
-        for &(words, index, _) in accesses {
-            assert_eq!(words.len(), rows, "a word per row");
-            assert_eq!(index.len(), rows, "an index per word");
-        }
-        let tasks = rows.div_ceil(SCATTER_TASK);
-        // Task `t` owns `bounds[t]..bounds[t + 1]`, kept nondecreasing so the ranges never overlap.
-        let mut bounds: Vec<usize> = (0..tasks)
-            .map(|t| {
-                let rows = t * SCATTER_TASK..rows.min((t + 1) * SCATTER_TASK);
-                let mut sample: Vec<usize> = (rows.take(4))
-                    .flat_map(|u| accesses.iter().map(move |&(_, index, shift)| (index[u], shift)))
-                    .filter(|&(j, _)| j != NO_INDEX)
-                    .map(|(j, shift)| j as usize + shift)
-                    .collect();
-                sample.sort_unstable();
-                sample.get(sample.len().saturating_sub(1) / 2).copied().unwrap_or(0)
-            })
-            .chain([usize::MAX])
-            .collect();
-        bounds[0] = 0;
-        for t in 1..=tasks {
-            bounds[t] = bounds[t].max(bounds[t - 1]);
-        }
-        // Each task's adds outside its range, by their owner.
-        let foreign: Vec<Vec<Vec<(u32, F192)>>> = parallel::map_collect(tasks, |t| {
-            let own = bounds[t]..bounds[t + 1];
-            let mut foreign = vec![Vec::new(); OWNERS];
-            let task = t * SCATTER_TASK..rows.min((t + 1) * SCATTER_TASK);
-            self.add_rows(chunks, accesses, &weights, task, |j, w| {
-                if own.contains(&j) {
-                    self.add_owned(j, w);
-                } else {
-                    let key = u32::try_from(j).expect("an index below 2^32");
-                    foreign[(j >> STRIPE_BITS) % OWNERS].push((key, w));
-                }
-            });
-            foreign
-        });
-        parallel::for_each(OWNERS, |o| {
-            for f in &foreign {
-                let f = &f[o];
-                for (k, &(j, w)) in f.iter().enumerate() {
-                    if let Some(&(ahead, _)) = f.get(k + PREFETCH) {
-                        self.prefetch(ahead as usize);
-                    }
-                    self.add_owned(j as usize, w);
-                }
-            }
-        });
     }
 
     fn add_words_with<A: Adder>(
@@ -1312,81 +1429,28 @@ mod tests {
         assert_eq!(end.claim, value(&|a| end.values[a]));
     }
 
-    /// Scattering several tables' words by index range adds what scattering each table's words alone adds, whether
-    /// the words are sorted, shuffled or not one-hot.
+    /// The ranged scatter adds what the repeated scatter adds, into several arrays and from several accesses, whatever
+    /// the indices: sorted, rising, random, past the arrays or not one-hot.
     #[test]
-    fn sorted_scatter_adds_each_row_once() {
-        let mut rng = Rng::new(0x50d);
-        let chunks = Chunks::new(14);
+    fn a_ranged_scatter_adds_each_row_once() {
+        let mut rng = Rng::new(0x10c);
+        let chunks = Chunks::new(17);
         let top = 1usize << chunks.width;
-        let tables: Vec<Vec<u64>> = (0..3)
-            .map(|t| {
-                let mut sigmas: Vec<usize> = (0..5000 + 1000 * t).map(|_| rng.next_u64() as usize % top).collect();
-                if t != 1 {
+        let rows = 20_000;
+        let words: Vec<Vec<u64>> = (0..4)
+            .map(|a| {
+                let mut sigmas: Vec<usize> = (0..rows)
+                    .map(|u| match (a, u % 7) {
+                        (_, 0) => rng.next_u64() as usize % top,
+                        (2, _) => rng.next_u64() as usize % 40,
+                        _ => (5 * u + rng.next_u64() as usize % 50) % top,
+                    })
+                    .collect();
+                if a == 3 {
                     sigmas.sort_unstable();
                 }
                 (sigmas.iter().enumerate())
-                    .map(|(u, &s)| {
-                        let word = chunks.encode(s);
-                        if t == 2 && u % 97 == 0 {
-                            word | rng.next_u64() & rng.next_u64()
-                        } else {
-                            word
-                        }
-                    })
-                    .collect()
-            })
-            .collect();
-        let indices: Vec<Vec<u32>> = tables.iter().map(|w| chunks.decode_all(w)).collect();
-        let weights: Vec<Vec<[F192; 2]>> = (tables.iter())
-            .map(|w| w.iter().map(|_| [rng.ext(), rng.ext()]).collect())
-            .collect();
-        for len in [top, 3000] {
-            let (a, b) = (Scatter::new(len), Scatter::new(len));
-            let words: Vec<(&[u64], &[u32])> = tables.iter().zip(&indices).map(|(w, i)| (&w[..], &i[..])).collect();
-            Scatter::add_sorted_words_to(&chunks, &words, [(&a, 1), (&b, 0)], |t, rows, out| {
-                for (i, out) in out.into_iter().enumerate() {
-                    for (o, w) in out.iter_mut().zip(&weights[t][rows.clone()]) {
-                        *o = w[i];
-                    }
-                }
-            });
-            let (c, d) = (Scatter::new(len), Scatter::new(len));
-            for (t, (w, i)) in tables.iter().zip(&indices).enumerate() {
-                let weights = &weights;
-                let column = |k: usize| {
-                    move |rows: std::ops::Range<usize>, out: &mut [F192]| {
-                        for (o, w) in out.iter_mut().zip(&weights[t][rows]) {
-                            *o = w[k];
-                        }
-                    }
-                };
-                c.add_repeated_words::<1>(&chunks, w, i, 1, column(0));
-                d.add_repeated_words::<1>(&chunks, w, i, 0, column(1));
-            }
-            assert_eq!(a.overflowed(), c.overflowed());
-            assert_eq!(a.into_vec(), c.into_vec(), "length {len}");
-            assert_eq!(b.into_vec(), d.into_vec(), "length {len}");
-        }
-    }
-
-    /// Scattering accesses whose indices mostly follow the rows, by each task's own range, adds what the repeated
-    /// scatter adds, whatever the indices: rising, random, past the array or not one-hot.
-    #[test]
-    fn a_local_scatter_adds_each_row_once() {
-        let mut rng = Rng::new(0x10c);
-        let chunks = Chunks::new(16);
-        let top = 1usize << chunks.width;
-        let rows = 20_000;
-        let words: Vec<Vec<u64>> = (0..3)
-            .map(|a| {
-                (0..rows)
-                    .map(|u| {
-                        let sigma = match (a, u % 7) {
-                            (_, 0) => rng.next_u64() as usize % top,
-                            (2, _) => rng.next_u64() as usize % 40,
-                            _ => (3 * u + rng.next_u64() as usize % 50) % top,
-                        };
+                    .map(|(u, &sigma)| {
                         let word = chunks.encode(sigma);
                         if u % 101 == 0 {
                             word | rng.next_u64() & rng.next_u64()
@@ -1398,16 +1462,36 @@ mod tests {
             })
             .collect();
         let index: Vec<Vec<u32>> = words.iter().map(|w| chunks.decode_all(w)).collect();
-        let weights: Vec<Vec<F192>> = (0..3).map(|_| (0..rows).map(|_| rng.ext()).collect()).collect();
-        let accesses: Vec<(&[u64], &[u32], usize)> =
-            (0..3).map(|a| (&words[a][..], &index[a][..], [0, 1, 5][a])).collect();
+        let weights: Vec<Vec<F192>> = (0..4)
+            .map(|_| {
+                (0..rows)
+                    .map(|u| if u % 13 == 0 { F192::ZERO } else { rng.ext() })
+                    .collect()
+            })
+            .collect();
+        let (targets, shifts) = ([0, 1, 0, 1], [0, 1, 5, 0]);
+        let accesses: Vec<Access> = (0..4)
+            .map(|a| Access {
+                target: targets[a],
+                words: &words[a],
+                index: &index[a],
+                shift: shifts[a],
+            })
+            .collect();
         let weigh = |a: usize, rows: std::ops::Range<usize>, out: &mut [F192]| out.copy_from_slice(&weights[a][rows]);
-        for len in [top, 50_000] {
-            let (local, repeated) = (Scatter::new(len), Scatter::new(len));
-            local.add_local_accesses(&chunks, &accesses, weigh);
-            repeated.add_repeated_accesses::<4>(&chunks, &accesses, weigh);
-            assert_eq!(local.overflowed(), repeated.overflowed());
-            assert_eq!(local.into_vec(), repeated.into_vec(), "length {len}");
+        for len in [top, 50_000, 3 * RANGE + 5] {
+            let ranged = Scatter::ranged([len, len], &chunks, &accesses, weigh);
+            for (k, ranged) in ranged.into_iter().enumerate() {
+                let repeated = Scatter::new(len);
+                let of: Vec<(&[u64], &[u32], usize)> = (0..4)
+                    .filter(|&a| targets[a] == k)
+                    .map(|a| (&words[a][..], &index[a][..], shifts[a]))
+                    .collect();
+                let picked: Vec<usize> = (0..4).filter(|&a| targets[a] == k).collect();
+                repeated.add_repeated_accesses::<4>(&chunks, &of, |a, rows, out| weigh(picked[a], rows, out));
+                assert_eq!(ranged.overflowed(), repeated.overflowed());
+                assert_eq!(ranged.into_vec(), repeated.into_vec(), "length {len}");
+            }
         }
     }
 
@@ -1567,8 +1651,8 @@ mod tests {
     }
 
     /// At every size from one variable up, an eq tail with `a = 0, b = 1` holds `eq(j + 1)`, and arrays with zero,
-    /// shifted eq, plain eq and powers tails, stored up to any length, prove as the arrays they stand for. At 15
-    /// variables a round's fold spans several tasks.
+    /// shifted eq, plain eq and powers tails, stored up to any length or read from another's second entry, prove as
+    /// the arrays they stand for. At 15 variables a round's fold spans several tasks.
     #[test]
     fn tails_prove_as_their_stored_arrays_at_every_size() {
         for n in [1usize, 2, 3, 4, 5, 6, 7, 8, 11, 15] {
@@ -1635,7 +1719,7 @@ mod tests {
                 (7, 0),
                 (7, size / 3),
             ];
-            let heads: Vec<Array> = lens
+            let mut heads: Vec<Array> = lens
                 .iter()
                 .map(|&(t, len)| {
                     let tail = &tails[t];
@@ -1645,10 +1729,19 @@ mod tests {
                     Array::new(head, tail.clone())
                 })
                 .collect();
-            let full: Vec<Vec<F192>> = (heads.iter())
-                .map(|a| match a.tail {
-                    Tail::Zero => (0..a.head_len()).map(|j| a.get(j)).collect(),
-                    _ => (0..size).map(|j| a.get(j)).collect(),
+            // Array 0 from its second entry, then one entry at the step's edge.
+            let edge = Tail::Stepped {
+                c: F192::ZERO,
+                ratio: F64::G,
+                d: F192::ZERO,
+                end: size - 1,
+                edge: rng.ext(),
+            };
+            heads.push(Array::next(0, size - 1, edge));
+            let full: Vec<Vec<F192>> = (0..heads.len())
+                .map(|a| match heads[a].tail {
+                    Tail::Zero => (0..heads[a].head_len()).map(|j| value(&heads, a, j)).collect(),
+                    _ => (0..size).map(|j| value(&heads, a, j)).collect(),
                 })
                 .collect();
             let terms = [
@@ -1671,6 +1764,13 @@ mod tests {
                 (15, 4),
                 (16, 3),
                 (17, 15),
+                (18, 4),
+                (18, 11),
+                // All powers tail against stored entries.
+                (9, 0),
+                (11, 1),
+                (13, 7),
+                (16, 0),
             ]
             .map(|(a, b)| Term::Product { coef: rng.ext(), a, b })
             .into_iter()
@@ -1686,9 +1786,9 @@ mod tests {
             };
             let stored = run(full.into_iter().map(Array::from).collect());
             // The same arrays, their stored entries computed a range at a time.
-            let lazy = (heads.iter())
-                .map(|a| {
-                    let held: Vec<F192> = (0..a.head_len()).map(|j| a.get(j)).collect();
+            let lazy = (heads.iter().enumerate())
+                .map(|(i, a)| {
+                    let held: Vec<F192> = (0..a.head_len()).map(|j| value(&heads, i, j)).collect();
                     let fill: Fill = Box::new(move |start, out| {
                         for (o, &v) in out.iter_mut().zip(&held[start..]) {
                             o.write(v);

@@ -11,7 +11,7 @@
 
 use super::{at, fold};
 use crate::form::Form;
-use primitives::field::{F64, F64x8, F192, F192Unreduced, F192x8, Prod8, fold_adjacent, mul_base_splat8};
+use primitives::field::{F64, F64x8, F192, F192Unreduced, F192x8, Prod8, fold_adjacent, fold_slices, mul_base_splat8};
 use std::mem::MaybeUninit;
 
 /// What a block's form is multiplied by.
@@ -129,6 +129,8 @@ pub struct Base<'a> {
     /// The slots' values on the padrow.
     tail: Vec<F192>,
     stride: usize,
+    /// The slot of the linear form, when the terms are one `ω` block that is a linear form.
+    plain: Option<usize>,
     /// `eq(τ_F, u)` on every row, when a block is weighted by it.
     eq: Option<Vec<F192>>,
 }
@@ -152,6 +154,34 @@ const VECTOR: bool = cfg!(all(
 
 /// The most slots a table's base terms use.
 const MAX_SLOTS: usize = 128;
+
+/// Pairs [`fold_rows`] folds at a time.
+const FOLD_BATCH: usize = 64;
+
+/// `out`'s row `k` of `s` values: rows `2k` and `2k + 1` of `x` folded at `r`.
+fn fold_rows(out: &mut [MaybeUninit<F192>], x: &[F192], s: usize, r: F192) {
+    if s == 1 {
+        fold_adjacent(out, x, r);
+        return;
+    }
+    if s >= 8 {
+        for (o, p) in out.chunks_mut(s).zip(x.chunks_exact(2 * s)) {
+            fold_slices(o, &p[..s], &p[s..], r);
+        }
+        return;
+    }
+    // Short rows: a batch of rows' pairs at a time, so the products go eight to a vector.
+    let (mut lo, mut hi) = ([F192::ZERO; FOLD_BATCH], [F192::ZERO; FOLD_BATCH]);
+    let per = FOLD_BATCH / s * s;
+    for (o, p) in out.chunks_mut(per).zip(x.chunks(2 * per)) {
+        for (j, rows) in p.chunks_exact(2 * s).enumerate() {
+            lo[j * s..(j + 1) * s].copy_from_slice(&rows[..s]);
+            hi[j * s..(j + 1) * s].copy_from_slice(&rows[s..]);
+        }
+        let n = o.len();
+        fold_slices(o, &lo[..n], &hi[..n], r);
+    }
+}
 
 /// `p ← p·a(X)` for `p` of `len` coefficients and the linear `a` given at 0 and 1; the new length.
 #[inline(always)]
@@ -263,6 +293,10 @@ impl<'a> Base<'a> {
             stride <= MAX_SLOTS,
             "a table's base terms use at most {MAX_SLOTS} slots"
         );
+        let plain = match &blocks[..] {
+            [b] if b.weight == Weight::Omega && b.gate.is_none() && b.products.is_empty() => Some(b.linear),
+            _ => None,
+        };
         let mut base = Self {
             blocks,
             factors,
@@ -271,6 +305,7 @@ impl<'a> Base<'a> {
             folded: None,
             tail: Vec::new(),
             stride,
+            plain,
             eq,
         };
         // SAFETY: `slots` writes each of the `stride` values.
@@ -441,12 +476,15 @@ impl<'a> Base<'a> {
             let constant = F192x8::splat(linear.constant);
             F192x8::even_odd(lo.reduce_lanes() + constant, hi.reduce_lanes() + constant)
         };
-        // The factor columns at the even and the odd rows.
+        // The factor columns at the even and the odd rows, and which are zero on all sixteen: a product or a gated
+        // block with one adds nothing.
         let mut cache = [MaybeUninit::<(F64x8, F64x8)>::uninit(); MAX_SLOTS];
-        for (slot, &c) in cache.iter_mut().zip(&self.factors) {
+        let mut vanishes = [false; MAX_SLOTS];
+        for ((slot, vanishes), &c) in cache.iter_mut().zip(&mut vanishes).zip(&self.factors) {
             let column = rows.cols[c];
             let at = |parity: usize| F64x8::from_array(&std::array::from_fn(|i| column[u + 2 * i + parity]));
             slot.write((at(0), at(1)));
+            *vanishes = column[u..u + 16].iter().fold(0, |any, k| any | k.0) == 0;
         }
         // SAFETY: the loop wrote the first `n` slots.
         let cache = unsafe { cache[..n].assume_init_ref() };
@@ -454,11 +492,11 @@ impl<'a> Base<'a> {
         let zero = F192x8::splat(F192::ZERO);
         let (mut gated, mut plain) = ([Prod8::ZERO; 4], [zero; 4]);
         for block in &self.blocks {
-            if block.weight != Weight::Omega {
+            if block.weight != Weight::Omega || block.gate.is_some_and(|g| vanishes[g]) {
                 continue;
             }
             let (mut c0, mut c1, mut c2) = (Prod8::ZERO, Prod8::ZERO, Prod8::ZERO);
-            for &(f, l) in &block.products {
+            for &(f, l) in block.products.iter().filter(|&&(f, _)| !vanishes[f]) {
                 let ((a0, a1), (b0, b1)) = (factor(f), linear(l));
                 c0 ^= b0.mul_base_unreduced(a0);
                 c1 ^= b1.mul_base_unreduced(a1);
@@ -496,6 +534,19 @@ impl<'a> Base<'a> {
     /// `with_omega`, the others to `acc`. Without `x1`, the `X` coefficient added to `omega` may be anything.
     #[inline(always)]
     pub fn pair(&self, rows: &Window, k: usize, with_omega: bool, x1: bool, omega: &mut [F192], acc: &mut [F192]) {
+        if let (Some(l), Some(folded)) = (self.plain, &self.folded) {
+            // One `ω` block that is a linear form: its value at the two rows.
+            if with_omega {
+                let s = self.stride;
+                let at = |u: usize| folded.get(u * s + l).copied().unwrap_or(self.tail[l]);
+                let lo = at(2 * k);
+                omega[0] += lo;
+                if x1 {
+                    omega[1] += lo + at(2 * k + 1);
+                }
+            }
+            return;
+        }
         let eq = self.eq.as_ref().map(|e| (at(e, 2 * k), at(e, 2 * k + 1)));
         if self.folded.is_none() && rows.cols.first().is_some_and(|c| 2 * k + 1 - rows.start < c.len()) {
             self.pair_columns(rows, k, with_omega, eq, omega, acc);
@@ -632,6 +683,23 @@ impl<'a> Base<'a> {
             primitives::filled_vec(explicit * s, |out| {
                 if s > 0 {
                     parallel::chunks_mut(out, s * FOLD_ROWS, |task, chunk| {
+                        if let Some(old) = &self.folded {
+                            // The rows whose two rows are both explicit, as one run, then those that reach the tail.
+                            let first = task * FOLD_ROWS;
+                            let whole = (old.len() / s / 2).saturating_sub(first).min(chunk.len() / s);
+                            let (head, rest) = chunk.split_at_mut(whole * s);
+                            fold_rows(head, &old[2 * first * s..2 * (first + whole) * s], s, x);
+                            for (j, row) in rest.chunks_mut(s).enumerate() {
+                                let k = first + whole + j;
+                                let (lo, hi) = (
+                                    old.get(2 * k * s..(2 * k + 1) * s),
+                                    old.get((2 * k + 1) * s..(2 * k + 2) * s),
+                                );
+                                let (lo, hi) = (lo.unwrap_or(&self.tail), hi.unwrap_or(&self.tail));
+                                fold_slices(row, lo, hi, x);
+                            }
+                            return;
+                        }
                         let start = 2 * task * FOLD_ROWS;
                         let cols = self.window(start, start + 2 * FOLD_ROWS);
                         // Before the first fold, the linear forms of the leading groups of eight pairs come eight
@@ -729,6 +797,13 @@ mod tests {
     #[test]
     fn base_matches_the_naive_sum_and_end() {
         let mut rng = Rng::new(0xba5e);
+        for plain in [false, true] {
+            check_base(&mut rng, plain);
+        }
+    }
+
+    /// [`base_matches_the_naive_sum_and_end`] on three blocks, or with `plain` on one `ω` block that is a linear form.
+    fn check_base(rng: &mut Rng, plain: bool) {
         let (m, rows, n_cols) = (7usize, 101usize, 5usize);
         let padrow: Vec<F64> = vec![F64::ZERO; n_cols];
         let columns: Vec<Vec<F64>> = (0..n_cols)
@@ -750,25 +825,35 @@ mod tests {
             f
         };
         // The eq block must vanish on the zero padrow: no constant.
-        let mut eq_form = form(&mut rng);
+        let mut eq_form = form(rng);
         eq_form.constant = F192::ZERO;
-        let blocks = vec![
-            Block {
+        let mut linear = form(rng);
+        linear.prods.clear();
+        let blocks = if plain {
+            vec![Block {
                 weight: Weight::Omega,
                 gate: None,
-                form: form(&mut rng),
-            },
-            Block {
-                weight: Weight::Omega,
-                gate: Some(3),
-                form: form(&mut rng),
-            },
-            Block {
-                weight: Weight::Eq,
-                gate: None,
-                form: eq_form,
-            },
-        ];
+                form: linear,
+            }]
+        } else {
+            vec![
+                Block {
+                    weight: Weight::Omega,
+                    gate: None,
+                    form: form(rng),
+                },
+                Block {
+                    weight: Weight::Omega,
+                    gate: Some(3),
+                    form: form(rng),
+                },
+                Block {
+                    weight: Weight::Eq,
+                    gate: None,
+                    form: eq_form,
+                },
+            ]
+        };
         let tau = rng.ext_vec(m);
         let eq = eq_table(&tau);
         let omega: Vec<F192> = (0..1 << m)
@@ -796,7 +881,7 @@ mod tests {
             .map(|u| row_value(&scales, omega[u], eq[u], &|c| F192::from(columns[c][u])))
             .sum();
         let refs: Vec<&[F64]> = columns.iter().map(Vec::as_slice).collect();
-        let mut base = Base::new(blocks.clone(), refs, &padrow, Some(eq.clone()));
+        let mut base = Base::new(blocks.clone(), refs, &padrow, (!plain).then(|| eq.clone()));
         let omega_only = [F192::ONE, F192::ONE, F192::ZERO];
         let omega_sum: F192 = (0..1 << m)
             .map(|u| row_value(&omega_only, omega[u], eq[u], &|c| F192::from(columns[c][u])))

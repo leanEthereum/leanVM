@@ -27,7 +27,8 @@
 use super::base::Base;
 use super::pointer::{ChunkEq, Chunks, NO_INDEX, Shifts, SplitEq, eval_chunk, mirror};
 use super::{at, fold};
-use primitives::bit_fold::fold_sparse_bits;
+use primitives::bit_fold::{BitFold, SPARSE_BITS, bit_counts, fold_changed_bits, fold_set_bits};
+use primitives::bits::bit_transpose_64bytes;
 use primitives::field::{F192, F192Unreduced, fold_adjacent, fold_slices};
 use primitives::multilinear::eq_table;
 use std::mem::MaybeUninit;
@@ -111,12 +112,15 @@ impl Spread {
 /// Pairs per task of a round.
 const TASK_PAIRS: usize = 256;
 
-/// Rows per task of a pass that does little per row: folding a vector, summing bit-slices.
+/// Rows per task of a pass that does little per row: folding a vector.
 const ROW_BLOCK: usize = 1 << 12;
 
 /// Rounds a table's pointer columns stay words, each folded row read as an `eq`-weighted sum over its group of
 /// words, before the prover writes out their values.
 const WORD_ROUNDS: usize = 3;
+
+/// Pairs a fold of stored rows takes at a time.
+const FOLD_BATCH: usize = 32;
 
 /// Words in a folded row's group before the values are written out.
 const MAX_GROUP: usize = 1 << (WORD_ROUNDS - 1);
@@ -222,10 +226,14 @@ pub struct RowPoints {
     cert_pairs: Vec<Vec<F192>>,
     /// `eq(r, ·)` over whole pointers.
     split: SplitEq,
-    /// The tables `split` is a product of, over an index's low `split_bits` bits and over the rest.
+    /// `eq(r, ·)` as a product of two tables, over an index's low `split_bits` bits and over the rest, split at a
+    /// chunk boundary: `lo_chunks` has a bit for each chunk below it.
     split_bits: usize,
     split_lo: Vec<F192>,
     split_hi: Vec<F192>,
+    lo_chunks: u32,
+    /// Per chunk, its digit's bits in an index.
+    digit_masks: [u32; MAX_CHUNKS],
     /// `Π_i D_i(r_i)` over sets of chunks at one-hot values.
     clean: CleanEq,
     spread: Spread,
@@ -326,8 +334,16 @@ impl RowPoints {
     pub fn new(chunks: &Chunks, r: &[F192], max_shift: usize) -> Self {
         let eq = ChunkEq::at(chunks, r);
         let bar = ChunkEq::mirrored(chunks, r);
-        // As `SplitEq::new` splits it.
-        let split_bits = r.len().div_ceil(2).max(chunks.widths[0]);
+        let d = chunks.d();
+        // The first chunk boundary past the middle.
+        let lo_count = (0..d)
+            .find(|&i| chunks.digit_shift(i) >= r.len().div_ceil(2))
+            .unwrap_or(d);
+        let split_bits = (0..lo_count).map(|i| chunks.widths[i]).sum();
+        let mut digit_masks = [0; MAX_CHUNKS];
+        for (i, m) in digit_masks.iter_mut().enumerate().take(d) {
+            *m = ((1 << chunks.widths[i]) - 1) << chunks.digit_shift(i);
+        }
         let cert_pairs = eq
             .tables
             .iter()
@@ -354,6 +370,8 @@ impl RowPoints {
             split_bits,
             split_lo: eq_table(&r[..split_bits]),
             split_hi: eq_table(&r[split_bits..]),
+            lo_chunks: (1 << lo_count) - 1,
+            digit_masks,
         }
     }
 
@@ -421,24 +439,96 @@ pub struct ColumnEnd {
     pub values: Vec<F192>,
 }
 
-/// `Σ_u eq[u]·bit_b(word_u)` for each bit `b`, for each column's words under its `eq`, in one dispatch.
-fn bit_slices_eq(columns: &[(&[u64], &[F192])]) -> Vec<Vec<F192>> {
+/// Bits of a block of words in [`bit_slices_eq`].
+const SLICE_LOW: usize = 10;
+
+/// Blocks per task of [`bit_slices_eq`].
+const SLICE_BLOCKS: usize = 4;
+
+/// `eq` on a block of `2^low` words, ready to fold a block's bit rows against.
+struct SliceLow {
+    eq: Vec<F192>,
+    /// `Σ_{y ≥ x} eq[y]` per word.
+    suffix: Vec<F192>,
+    /// The byte tables, for a block of `2^SLICE_LOW` words.
+    fold: Option<BitFold>,
+}
+
+impl SliceLow {
+    fn new(point: &[F192]) -> Self {
+        let eq = eq_table(point);
+        let mut suffix = eq.clone();
+        for x in (0..suffix.len().saturating_sub(1)).rev() {
+            suffix[x] = suffix[x] + suffix[x + 1];
+        }
+        let fold = (point.len() == SLICE_LOW).then(|| BitFold::new(&eq));
+        Self { eq, suffix, fold }
+    }
+
+    /// `Σ_x eq[x]·bit_b(words[x])` for each bit `b`, `words` a whole block: an addition per set or changed bit while
+    /// the words have few, else the byte tables over the block's bit-transposed columns.
+    fn fold_block(&self, words: &[u64], out: &mut [F192; 64]) {
+        let (set, changed) = bit_counts(words);
+        if set == 0 {
+            return;
+        }
+        if let Some(fold) = self
+            .fold
+            .as_ref()
+            .filter(|_| set.min(changed) > SPARSE_BITS * words.len())
+        {
+            let mut cols = [[0u8; 64]; 1 << (SLICE_LOW - 3)];
+            for (col, group) in cols.iter_mut().zip(words.as_chunks::<8>().0) {
+                bit_transpose_64bytes(&primitives::cast_slice::<u64, [u8; 64]>(group)[0], col);
+            }
+            return fold.fold_columns(&cols, out);
+        }
+        if set <= changed {
+            fold_set_bits(&self.eq, words, out);
+        } else {
+            fold_changed_bits(&self.suffix, words, out);
+        }
+    }
+}
+
+/// `Σ_u eq(χ, u)·bit_b(word_u)` for each bit `b`, for each column's `(words, m, explicit)`, `χ = point[..m]`, in one
+/// dispatch. The words past the first `explicit` are zero. `eq(χ, ·)` splits into a table on a block's low bits and one on the
+/// blocks, so a block's bit rows fold against the first, and take their block's entry of the second once.
+fn bit_slices_eq(columns: &[(&[u64], usize, usize)], point: &[F192]) -> Vec<Vec<F192>> {
+    // Per row count `m`: the low table, and the high one.
+    let mut tables: Vec<(usize, SliceLow, Vec<F192>)> = Vec::new();
+    for &(_, m, _) in columns {
+        if !tables.iter().any(|t| t.0 == m) {
+            let low = m.min(SLICE_LOW);
+            tables.push((m, SliceLow::new(&point[..low]), eq_table(&point[low..m])));
+        }
+    }
+    let table = |m: usize| tables.iter().find(|t| t.0 == m).unwrap();
     let mut first = Vec::with_capacity(columns.len() + 1);
     first.push(0);
-    for (words, eq) in columns {
-        first.push(first.last().unwrap() + words.len().min(eq.len()).div_ceil(ROW_BLOCK));
+    for &(_, m, explicit) in columns {
+        let blocks = explicit.div_ceil(1 << m.min(SLICE_LOW));
+        first.push(first.last().unwrap() + blocks.div_ceil(SLICE_BLOCKS));
     }
     let slices = parallel::fold_reduce(
         *first.last().unwrap(),
         || vec![[F192::ZERO; 64]; columns.len()],
         |acc, task| {
             let c = first.partition_point(|&f| f <= task) - 1;
-            let (words, eq) = columns[c];
-            let start = (task - first[c]) * ROW_BLOCK;
-            let end = words.len().min(eq.len()).min(start + ROW_BLOCK);
-            let mut slices = [F192::ZERO; 64];
-            fold_sparse_bits(&eq[start..end], &words[start..end], &mut slices);
-            add_into(&mut acc[c], &slices);
+            let (words, m, explicit) = columns[c];
+            let (_, low, high) = table(m);
+            let block = low.eq.len();
+            let start = (task - first[c]) * SLICE_BLOCKS;
+            let end = explicit.div_ceil(block).min(start + SLICE_BLOCKS);
+            let mut sum = [F192Unreduced::ZERO; 64];
+            for h in start..end {
+                let mut folded = [F192::ZERO; 64];
+                low.fold_block(&words[h * block..(h + 1) * block], &mut folded);
+                for (s, v) in sum.iter_mut().zip(&folded) {
+                    *s ^= v.mul_unreduced(high[h]);
+                }
+            }
+            add_into(&mut acc[c], &sum.map(F192Unreduced::reduce));
         },
         |mut a, b| {
             for (a, b) in a.iter_mut().zip(&b) {
@@ -515,6 +605,50 @@ struct Sums<'s> {
     act: &'s mut Acc,
     cert: &'s mut CertAcc,
     x1: bool,
+}
+
+/// Sums of a certificate's lookups `[v v'] = ε_i·(e_v·ē_{v'} + e_{v'}·ē_v)` at a pair of groups of two words,
+/// `(l_0, l_1)` and `(h_0, h_1)`, weighted `w_0 = 1 + r` and `w_1 = r`. With `W_{tt'} = w_t·w_{t'}`, a chunk's term
+/// is `(1 + X)²·W_{01}·[l_0 l_1] + X·(1 + X)·Σ_{t, t'} W_{tt'}·[l_t h_{t'}] + X²·W_{01}·[h_0 h_1]`: its values' product
+/// and `ε_i·π_i` together, as `e_v·ē_v = π_i` and `Σ_t w_t = 1`. So all of a pair's chunks share four products by
+/// the weights.
+#[derive(Clone, Copy, Default)]
+struct Pairs {
+    /// `[l_0 l_1]`.
+    ll: F192,
+    /// `[l_0 l_1] + [h_0 h_1] + [l_0 h_1] + [l_1 h_0]`.
+    w01: F192,
+    /// `[l_0 h_1] + [l_1 h_0]`.
+    cross: F192,
+    /// `[l_0 h_0]` and `[l_1 h_1]`.
+    d0: F192,
+    d1: F192,
+}
+
+impl Pairs {
+    /// Add chunk `i`'s lookups, `at(u, v)` the lookup at the digits of `u` and `v`.
+    #[inline(always)]
+    fn add(&mut self, [l0, l1, h0, h1]: [u32; 4], at: impl Fn(u32, u32) -> F192) {
+        let (ll, cross) = (at(l0, l1), at(l0, h1) + at(l1, h0));
+        self.ll += ll;
+        self.w01 += ll + at(h0, h1) + cross;
+        self.cross += cross;
+        self.d0 += at(l0, h0);
+        self.d1 += at(l1, h1);
+    }
+
+    /// The terms in `X`, added to `cert`, for `r` from `(W_{01}, r²) = (r + r², r²)`, as `W_{00} = 1 + r²` and
+    /// `W_{11} = r²`; without the `X` coefficient unless `x1`.
+    #[inline(always)]
+    fn add_to(&self, cert: &mut CertAcc, (w01, r2): (F192, F192), x1: bool) {
+        // `W_{00}·[l_0 h_0] + W_{11}·[l_1 h_1]`.
+        let diag = F192Unreduced::from(self.d0) ^ r2.mul_unreduced(self.d0 + self.d1);
+        cert[0] ^= w01.mul_unreduced(self.ll);
+        cert[2] ^= w01.mul_unreduced(self.w01) ^ diag;
+        if x1 {
+            cert[1] ^= w01.mul_unreduced(self.cross) ^ diag;
+        }
+    }
 }
 
 impl Sums<'_> {
@@ -687,15 +821,17 @@ fn add_tail(acc: &mut Acc, p: &[F192], s: F192, t: &[F192], x1: bool) {
 #[inline(always)]
 fn add_times_pair(acc: &mut Acc, c: &[F192], pair: (F192, F192), x1: bool) {
     let (a, b) = (pair.0, pair.0 + pair.1);
-    acc[0] ^= c[0].mul_unreduced(a);
-    if x1 {
-        acc[1] ^= c[0].mul_unreduced(b);
-    }
+    let low = c[0].mul_unreduced(a);
+    acc[0] ^= low;
     if c.len() == 2 && !c[1].is_zero() {
+        let high = c[1].mul_unreduced(b);
+        acc[2] ^= high;
         if x1 {
-            acc[1] ^= c[1].mul_unreduced(a);
+            // Karatsuba: `c_0·b + c_1·a` from the two products already taken.
+            acc[1] ^= (c[0] + c[1]).mul_unreduced(a + b) ^ low ^ high;
         }
-        acc[2] ^= c[1].mul_unreduced(b);
+    } else if x1 {
+        acc[1] ^= c[0].mul_unreduced(b);
     }
 }
 
@@ -811,6 +947,8 @@ enum ChunkPair {
     OneHot(u8, u8),
     /// `D_i` and the scaled `D̄_i` at the two rows.
     Values((F192, F192), (F192, F192)),
+    /// `D_i` at the two rows, the certificate's terms added by the caller.
+    Mixed((F192, F192)),
 }
 
 /// The product of two linear factors `a + b·X`, by Karatsuba; without `x1`, its `X` coefficient is left zero.
@@ -904,6 +1042,104 @@ fn product_x(f: &[(F192, F192)], x1: bool) -> [F192; MAX_CHUNKS + 1] {
     out
 }
 
+/// `Σ_S (1 + X)^{n - |S|}·X^{|S|}·table[σ_S]` over the sets `S` of the `n` bit masks `flips`, `σ_S` the index `sigma`
+/// with the bits of each mask in `S` flipped, in monomial form: `n + 1` coefficients, no product.
+#[inline(always)]
+fn subset_sum(table: &[F192], sigma: usize, flips: &[usize]) -> [F192; MAX_CHUNKS + 1] {
+    // The common sizes unrolled.
+    match flips.len() {
+        2 => subset_sum_n::<2>(table, sigma, flips),
+        3 => subset_sum_n::<3>(table, sigma, flips),
+        4 => subset_sum_n::<4>(table, sigma, flips),
+        _ => subset_sum_n::<0>(table, sigma, flips),
+    }
+}
+
+/// [`subset_sum`] over `N` flips, or over all of `flips` when `N` is zero.
+#[inline(always)]
+fn subset_sum_n<const N: usize>(table: &[F192], sigma: usize, flips: &[usize]) -> [F192; MAX_CHUNKS + 1] {
+    let n = if N == 0 { flips.len() } else { N };
+    let mask = table.len() - 1;
+    // By `|S|`, the sets in Gray-code order, one flip apart.
+    let mut by_size = [F192::ZERO; MAX_CHUNKS + 1];
+    let mut s = sigma;
+    by_size[0] = table[s & mask];
+    for g in 1usize..1 << n {
+        s ^= flips[g.trailing_zeros() as usize];
+        by_size[(g ^ (g >> 1)).count_ones() as usize] += table[s & mask];
+    }
+    // Horner's rule in `1 + X`: multiplying by `1 + X` adds each coefficient to the next.
+    let mut out = [F192::ZERO; MAX_CHUNKS + 1];
+    out[0] = by_size[0];
+    for j in 1..=n {
+        for k in (1..=j).rev() {
+            out[k] += out[k - 1];
+        }
+        out[j] += by_size[j];
+    }
+    out
+}
+
+/// `acc ← acc + a·b`, without the `X` coefficient unless `x1`.
+#[inline(always)]
+fn add_conv(acc: &mut [F192Unreduced], a: &[F192], b: &[F192], x1: bool) {
+    for (i, &x) in a.iter().enumerate() {
+        for (j, (o, &y)) in acc[i..].iter_mut().zip(b).enumerate() {
+            if x1 || i + j != 1 {
+                *o ^= x.mul_unreduced(y);
+            }
+        }
+    }
+}
+
+/// A column's coefficient on one row weight times [`RowPoints::split_hi`]: `constant·split_hi` and `scale·split_hi`,
+/// each empty when zero, for the aux column `aux` when it names one.
+struct HiCoef {
+    constant: Vec<F192>,
+    scaled: Vec<F192>,
+    aux: usize,
+}
+
+impl HiCoef {
+    fn new(c: Coef, split_hi: &[F192]) -> Self {
+        let times = |x: F192| {
+            if x.is_zero() {
+                Vec::new()
+            } else {
+                split_hi.iter().map(|&h| x * h).collect()
+            }
+        };
+        let (aux, scale) = c.aux.unwrap_or((0, F192::ZERO));
+        Self {
+            constant: times(c.constant),
+            scaled: times(scale),
+            aux,
+        }
+    }
+
+    fn is_zero(&self) -> bool {
+        self.constant.is_empty() && self.scaled.is_empty()
+    }
+
+    fn is_constant(&self) -> bool {
+        self.scaled.is_empty()
+    }
+
+    /// The coefficient times the high table's entry `h`, at a pair of rows with aux values `aux`, by its coefficients
+    /// in `X`: one when it is constant there.
+    #[inline(always)]
+    fn at(&self, h: usize, aux: &[(F192, F192)]) -> ([F192; 2], usize) {
+        let constant = self.constant.get(h).copied().unwrap_or(F192::ZERO);
+        if self.scaled.is_empty() {
+            return ([constant, F192::ZERO], 1);
+        }
+        let (a0, a1) = aux[self.aux];
+        let s = self.scaled[h];
+        let c1 = if a0 == a1 { F192::ZERO } else { s * (a0 + a1) };
+        ([constant + s * a0, c1], 2)
+    }
+}
+
 /// `acc ← acc + s·c·p` for `c` of one or two coefficients, without the `X` coefficient unless `x1`.
 #[inline(always)]
 fn add_scaled(acc: &mut Acc, s: F192, c: &[F192], p: &[F192], x1: bool) {
@@ -965,6 +1201,10 @@ fn plain_terms(
                     add_pair_product(&mut m, x, y, sums.x1);
                     constant += column.cert_mirrors[i];
                 }
+            }
+            ChunkPair::Mixed(x) => {
+                factors[n] = (x.0, x.0 + x.1);
+                n += 1;
             }
         }
     }
@@ -1326,6 +1566,60 @@ fn weighted_value(
         .fold(F192::ZERO, |sum, (&u, w)| sum + eval_chunk(chunks, w, u, i))
 }
 
+/// A folded row's stored values when every word of its group is one-hot, `sigmas` their indices: a slot whose chunk
+/// has a tag is its table at the digit, any other the sum of the words' entries in its weighted table, from `paired`
+/// ([`paired_tables`]) a pair of words to an entry.
+#[inline(always)]
+fn one_hot_row<const N: usize>(
+    layout: &Layout,
+    tables: &[(usize, &[F192])],
+    paired: &[Vec<F192>],
+    sigmas: &[u32; N],
+    t: Tags,
+    row: &mut [MaybeUninit<F192>],
+    chunks: &Chunks,
+) {
+    // The pairs' entries in a paired table of the current chunk: pair `p`'s at `(p·len + digit)·len + digit'`.
+    let mut at = [0usize; MAX_GROUP];
+    let mut current = usize::MAX;
+    for (o, &slot) in row.iter_mut().zip(&layout.order) {
+        let slot = usize::from(slot);
+        let (i, table) = tables[slot];
+        let tag = tag(t, i);
+        if tag != MIXED {
+            o.write(table[usize::from(tag)]);
+            continue;
+        }
+        if i != current {
+            current = i;
+            let len = table.len();
+            for (p, a) in at.iter_mut().enumerate().take(N / 2) {
+                let digit = |w: usize| chunks.digit(sigmas[w] as usize, i);
+                *a = (p * len + digit(2 * p)) * len + digit(2 * p + 1);
+            }
+        }
+        let paired = &paired[slot];
+        o.write(at[..N / 2].iter().fold(F192::ZERO, |sum, &a| sum + paired[a]));
+    }
+}
+
+/// Each slot's table summed over pairs of adjacent words' weighted copies ([`weighted_tables`], `n` copies): entry
+/// `(p·len + v)·len + v'` is word `2p`'s copy at `v` plus word `2p + 1`'s at `v'`.
+fn paired_tables(tables: &[(usize, &[F192])], weighted: &[Vec<F192>], n: usize) -> Vec<Vec<F192>> {
+    (tables.iter().zip(weighted))
+        .map(|(&(_, table), weighted)| {
+            let len = table.len();
+            let copy = |w: usize| &weighted[w * len..(w + 1) * len];
+            (0..n / 2)
+                .flat_map(|p| {
+                    let (a, b) = (copy(2 * p), copy(2 * p + 1));
+                    a.iter().flat_map(move |&x| b.iter().map(move |&y| x + y))
+                })
+                .collect()
+        })
+        .collect()
+}
+
 /// Row `k`'s tags, chunk `i`'s in the `TAG_BITS`-bit field `i`.
 #[inline(always)]
 fn row_tags(tags: &[Tags], k: usize) -> Tags {
@@ -1364,9 +1658,9 @@ struct Column<'a> {
     cert_mirrors: Vec<F192>,
     /// [`RowPoints::cert_pairs`] times `ε_i` per chunk, empty where `ε_i` is zero.
     cert_pairs: Vec<Vec<F192>>,
-    /// [`RowPoints::split_hi`] times the coefficient on `ω_F` of the pointer, when that is constant and nonzero and no
-    /// term is under `act_F`; else empty.
-    split_hi_coef: Vec<F192>,
+    /// The coefficients on `ω_F` and on `act_F` of the pointer, times [`RowPoints::split_hi`].
+    hi_omega: HiCoef,
+    hi_act: HiCoef,
     q: usize,
 }
 
@@ -1422,11 +1716,8 @@ impl<'a> Column<'a> {
                     }
                 })
                 .collect(),
-            split_hi_coef: if column.omega.aux.is_none() && column.act.is_zero() && !column.omega.constant.is_zero() {
-                points.split_hi.iter().map(|&h| column.omega.constant * h).collect()
-            } else {
-                Vec::new()
-            },
+            hi_omega: HiCoef::new(column.omega, &points.split_hi),
+            hi_act: HiCoef::new(column.act, &points.split_hi),
             cert: column.cert,
             q: column.q,
         }
@@ -1490,12 +1781,13 @@ impl<'a> Column<'a> {
     }
 
     /// The stored values of rows `rows` after the word rounds, one row after another, each its group of `n` words
-    /// folded by the bound challenges, with `tables` from [`Self::tables`] and `weighted` from [`weighted_tables`].
+    /// folded by the bound challenges, with `tables` from [`Self::tables`], `weighted` from [`weighted_tables`] and, for
+    /// groups of eight, `paired` from [`paired_tables`].
     #[allow(clippy::too_many_arguments)]
     fn materialize_rows(
         &self,
         tables: &[(usize, &[F192])],
-        weighted: &[Vec<F192>],
+        (weighted, paired): (&[Vec<F192>], &[Vec<F192>]),
         n: usize,
         rows: std::ops::Range<usize>,
         tags: &[Tags],
@@ -1511,7 +1803,10 @@ impl<'a> Column<'a> {
             // Every word one-hot: a chunk is uniform where its digit agrees across the group's indices.
             // The tags hold each uniform chunk's digit, so only the varying chunks read the indices' digits.
             if let Some((sigmas, _)) = self.group_sigmas(n, k) {
-                let sigmas = &sigmas[..n];
+                if let Ok(sigmas) = <&[u32; 8]>::try_from(&sigmas[..n]) {
+                    one_hot_row::<8>(layout, tables, paired, sigmas, t, row, chunks);
+                    continue;
+                }
                 for (o, &slot) in row.iter_mut().zip(order) {
                     let (i, table) = tables[usize::from(slot)];
                     let tag = tag(t, i);
@@ -1519,7 +1814,7 @@ impl<'a> Column<'a> {
                         table[usize::from(tag)]
                     } else {
                         let (len, weighted) = (table.len(), &weighted[usize::from(slot)]);
-                        (sigmas.iter().enumerate()).fold(F192::ZERO, |sum, (t, &s)| {
+                        (sigmas[..n].iter().enumerate()).fold(F192::ZERO, |sum, (t, &s)| {
                             sum + weighted[t * len + chunks.digit(s as usize, i)]
                         })
                     });
@@ -1550,33 +1845,29 @@ impl<'a> Column<'a> {
         tables: &[(usize, &[F192])],
         rows: std::ops::Range<usize>,
         tags: &[Tags],
-        mut values: &mut [MaybeUninit<F192>],
+        values: &mut [MaybeUninit<F192>],
         x: F192,
     ) {
         let layout = &self.layout;
+        // The pairs to fold, a batch at a time across rows, so the products go eight to a vector.
+        let (mut lo_batch, mut hi_batch) = ([F192::ZERO; FOLD_BATCH], [F192::ZERO; FOLD_BATCH]);
+        let (mut n, mut done) = (0, 0);
         for (&t, k) in tags.iter().zip(rows) {
-            let len = layout.stored_len(t);
-            let (row, rest) = values.split_at_mut(len);
-            values = rest;
             let (lo, hi) = (self.view(2 * k), self.view(2 * k + 1));
-            let (lo_len, hi_len) = (lo.values.len(), hi.values.len());
-            // Where both rows store the slot, a fold of the two stored values.
-            let both = row.len().min(lo_len).min(hi_len);
-            fold_slices(&mut row[..both], &lo.values[..both], &hi.values[..both], x);
-            for (j, o) in row.iter_mut().enumerate().skip(both) {
-                let a = if j < lo_len {
-                    lo.values[j]
-                } else {
-                    layout.read(lo, tables, usize::from(layout.order[j]))
-                };
-                let b = if j < hi_len {
-                    hi.values[j]
-                } else {
-                    layout.read(hi, tables, usize::from(layout.order[j]))
-                };
-                o.write(fold(a, b, x));
+            let value = |row: RowView, j: usize| match row.values.get(j) {
+                Some(&v) => v,
+                None => layout.read(row, tables, usize::from(layout.order[j])),
+            };
+            for j in 0..layout.stored_len(t) {
+                (lo_batch[n], hi_batch[n]) = (value(lo, j), value(hi, j));
+                n += 1;
+                if n == FOLD_BATCH {
+                    fold_slices(&mut values[done..done + n], &lo_batch, &hi_batch, x);
+                    (done, n) = (done + n, 0);
+                }
             }
         }
+        fold_slices(&mut values[done..done + n], &lo_batch[..n], &hi_batch[..n], x);
     }
 
     /// Row `k` of the folded values: what it stores and its tags.
@@ -1648,6 +1939,8 @@ struct State<'a> {
     support: usize,
     /// Explicit rows.
     explicit: usize,
+    /// Explicit rows before any is bound: the words past them are zero.
+    explicit_words: usize,
     omega: Vec<F192>,
     /// `act` at row `full` when it is below `support`: one on every row before, zero from `support` on.
     act_edge: F192,
@@ -1689,6 +1982,7 @@ impl<'a> State<'a> {
             m: table.log_rows,
             support: table.rows,
             explicit: table.explicit,
+            explicit_words: table.explicit,
             omega: table.omega,
             act_edge: F192::ZERO,
             tau: table.tau,
@@ -1721,6 +2015,10 @@ impl<'a> State<'a> {
         let weights = fold_weights(&self.bound);
         let weighted: Vec<_> = tables.iter().map(|t| weighted_tables(t, &weights)).collect();
         let (columns, n) = (&self.columns, weights.len());
+        // A group of eight one-hot words reads its values a pair of words to a lookup.
+        let paired: Vec<_> = (tables.iter().zip(&weighted))
+            .map(|(t, w)| if n == 8 { paired_tables(t, w, n) } else { Vec::new() })
+            .collect();
         let layouts: Vec<&Layout> = columns.iter().map(|c| &c.layout).collect();
         // SAFETY: `materialize_rows` writes each row's `stored_len` values.
         let out = unsafe {
@@ -1729,7 +2027,8 @@ impl<'a> State<'a> {
                 len,
                 |c, k| columns[c].materialize_tag(n, k, chunks, &points.spread),
                 |c, rows, tags, values| {
-                    columns[c].materialize_rows(&tables[c], &weighted[c], n, rows, tags, values, chunks);
+                    let tables_c = (&weighted[c][..], &paired[c][..]);
+                    columns[c].materialize_rows(&tables[c], tables_c, n, rows, tags, values, chunks);
                 },
             )
         };
@@ -1821,6 +2120,12 @@ impl<'a> State<'a> {
             ref weighted,
         } = *setup;
         let n = 1 << self.bound.len();
+        // [`Pairs::add_to`]'s weights, for groups of two words.
+        let pair_weights = self
+            .bound
+            .first()
+            .map_or((F192::ZERO, F192::ZERO), |&r| (r + r * r, r * r));
+        let mut mixed = Pairs::default();
         // Below `whole` pairs, both rows' groups are executed, so `act` is one at both and `ω` is
         // `(ω_0 + ω_1)·eq(τ_h, X)`: the pair's terms under `ω` add to `factored` scaled by `ω_0 + ω_1`, and
         // `eq(τ_h, X)` multiplies their sum once per task. The pair's terms are summed unscaled first, so the scale
@@ -1859,7 +2164,7 @@ impl<'a> State<'a> {
             let act = (self.act(2 * k), self.act(2 * k + 1));
             let aux = self.aux_pair(k);
             let mut cert = [F192Unreduced::ZERO; 3];
-            let add_columns = |sums: &mut Sums| {
+            let mut add_columns = |sums: &mut Sums| {
                 for (((column, tables), weighted), run) in self.columns.iter().zip(tables).zip(weighted).zip(&word_runs)
                 {
                     let words = (tables.as_slice(), weighted.as_slice());
@@ -1870,10 +2175,28 @@ impl<'a> State<'a> {
                             && Self::pair_single(column, k, &aux, chunks, points, sums.reborrow()) => {}
                         None if n == 2
                             && column.shifts.is_empty()
-                            && Self::pair_group::<2>(column, weighted, k, &aux, chunks, points, sums.reborrow()) => {}
+                            && Self::pair_group::<2>(
+                                column,
+                                weighted,
+                                k,
+                                &aux,
+                                chunks,
+                                points,
+                                sums.reborrow(),
+                                &mut mixed,
+                            ) => {}
                         None if n == 4
                             && column.shifts.is_empty()
-                            && Self::pair_group::<4>(column, weighted, k, &aux, chunks, points, sums.reborrow()) => {}
+                            && Self::pair_group::<4>(
+                                column,
+                                weighted,
+                                k,
+                                &aux,
+                                chunks,
+                                points,
+                                sums.reborrow(),
+                                &mut mixed,
+                            ) => {}
                         None => {
                             let run = (first_word, &**run);
                             Self::pair_words(column, words, run, &self.bound, k, &aux, chunks, points, sums);
@@ -1892,6 +2215,9 @@ impl<'a> State<'a> {
                     cert: &mut cert,
                     x1: !derive,
                 });
+                if n == 2 {
+                    std::mem::take(&mut mixed).add_to(&mut cert, pair_weights, !derive);
+                }
                 for (o, c) in under_omega.iter_mut().zip(&cert) {
                     *o += c.reduce();
                 }
@@ -1916,6 +2242,9 @@ impl<'a> State<'a> {
                     cert: &mut cert,
                     x1: true,
                 });
+                if n == 2 {
+                    std::mem::take(&mut mixed).add_to(&mut cert, pair_weights, true);
+                }
                 for (o, c) in under_omega[..len].iter_mut().zip(&cols_omega) {
                     *o += c.reduce();
                 }
@@ -1957,21 +2286,42 @@ impl<'a> State<'a> {
         let varying = chunks.varying(lo ^ hi);
         let digit = |sigma: u32, i: usize| chunks.digit(sigma as usize, i);
         if varying.count_ones() > 1 {
+            let constant = column.hi_omega.is_constant() && column.hi_act.is_zero();
+            if varying & !points.lo_chunks == 0 || constant {
+                Self::pair_subsets(column, (lo, hi), varying, aux, chunks, points, sums);
+                return true;
+            }
             let chunk = |i: usize| ChunkPair::OneHot(digit(lo, i) as u8, digit(hi, i) as u8);
             let codes = points.clean.codes_except(chunks, lo, varying);
             plain_terms(column, aux, points, &chunks.widths, sums, (codes, varying), chunk);
             return true;
         }
-        let (coef, len) = coef_linear(column.omega, aux);
-        let linear = len == 2 && !coef[1].is_zero();
-        let live = !coef[0].is_zero() || linear;
-        let act = !column.act.is_zero();
-        if !sums.x1 && !column.split_hi_coef.is_empty() {
+        let (omega, act) = (&column.hi_omega, &column.hi_act);
+        let (lo_mask, h) = (points.split_lo.len() - 1, lo as usize >> points.split_bits);
+        if !sums.x1 && omega.is_constant() && act.is_zero() {
             // A constant coefficient and no `X` coefficient: the pointer's value at `lo` is the only product.
-            let lo = lo as usize;
-            let low = points.split_lo[lo & (points.split_lo.len() - 1)];
-            sums.omega[0] ^= low.mul_unreduced(column.split_hi_coef[lo >> points.split_bits]);
-        } else if live || act {
+            if let Some(&c) = omega.constant.get(h) {
+                sums.omega[0] ^= points.split_lo[lo as usize & lo_mask].mul_unreduced(c);
+            }
+        } else if varying & !points.lo_chunks == 0 {
+            // The high table's entry is common to both rows and takes the coefficients in.
+            let low = (
+                points.split_lo[lo as usize & lo_mask],
+                points.split_lo[hi as usize & lo_mask],
+            );
+            if !omega.is_zero() {
+                let (c, len) = omega.at(h, aux);
+                add_times_pair(sums.omega, &c[..len], low, sums.x1);
+            }
+            if !act.is_zero() {
+                let (c, len) = act.at(h, aux);
+                add_times_pair(sums.act, &c[..len], low, true);
+            }
+        } else {
+            let (coef, len) = coef_linear(column.omega, aux);
+            let linear = len == 2 && !coef[1].is_zero();
+            let live = !coef[0].is_zero() || linear;
+            let act = !column.act.is_zero();
             let split = &points.split;
             let phi_hi = if sums.x1 || linear || act {
                 split.at(hi as usize)
@@ -2001,9 +2351,72 @@ impl<'a> State<'a> {
         true
     }
 
+    /// [`Self::pair_single`] when the chunks in `varying` differ, all below the split or under a constant coefficient
+    /// alone. The pointer `Π_i ((1 + X)·e_i(a_i) + X·e_i(b_i))` expands over the sets `S` of varying chunks into
+    /// `Σ_S (1 + X)^{n - |S|}·X^{|S|}·eq(r, σ_S)`, `σ_S` the first index with the second's digits on `S`, and each
+    /// `eq(r, σ_S)` is a lookup in the low table times one in the high table, which takes the coefficient in. So the
+    /// pointer is the product of two such sums, one per table, and with no varying chunk above the split the high
+    /// sum is one lookup.
+    #[inline(always)]
+    fn pair_subsets(
+        column: &Column,
+        (lo, hi): (u32, u32),
+        varying: u32,
+        aux: &[(F192, F192)],
+        chunks: &Chunks,
+        points: &RowPoints,
+        sums: Sums<'_>,
+    ) {
+        let diff = lo ^ hi;
+        let digit = |sigma: u32, i: usize| chunks.digit(sigma as usize, i);
+        let (mut lo_flips, mut hi_flips) = ([0usize; MAX_CHUNKS], [0usize; MAX_CHUNKS]);
+        let (mut n, mut n_hi) = (0, 0);
+        let mut cert = F192::ZERO;
+        let mut rest = varying;
+        while rest != 0 {
+            let i = rest.trailing_zeros() as usize;
+            rest &= rest - 1;
+            let flip = (diff & points.digit_masks[i]) as usize;
+            if points.lo_chunks >> i & 1 == 1 {
+                lo_flips[n] = flip;
+                n += 1;
+            } else {
+                hi_flips[n_hi] = flip >> points.split_bits;
+                n_hi += 1;
+            }
+            if !column.cert[i].is_zero() {
+                cert += column.cert_pairs[i][(digit(lo, i) << chunks.widths[i]) + digit(hi, i)];
+            }
+        }
+        let cert = F192Unreduced::from(cert);
+        sums.cert[1] ^= cert;
+        sums.cert[2] ^= cert;
+        if column.hi_omega.is_zero() && column.hi_act.is_zero() {
+            return;
+        }
+        let p = subset_sum(&points.split_lo, lo as usize, &lo_flips[..n]);
+        let p = &p[..n + 1];
+        let h = lo as usize >> points.split_bits;
+        if n_hi > 0 {
+            // A constant coefficient, taken in by the high table: the product of the two sums.
+            let q = subset_sum(&column.hi_omega.constant, h, &hi_flips[..n_hi]);
+            add_conv(sums.omega, p, &q[..n_hi + 1], sums.x1);
+            return;
+        }
+        if !column.hi_omega.is_zero() {
+            let (c, len) = column.hi_omega.at(h, aux);
+            add_conv(sums.omega, p, &c[..len], sums.x1);
+        }
+        if !column.hi_act.is_zero() {
+            let (c, len) = column.hi_act.at(h, aux);
+            add_conv(sums.act, p, &c[..len], true);
+        }
+    }
+
     /// [`Self::pair_words`] after the first round, each folded row a group of `N` words, for a column without shift
     /// groups, when all its words are one-hot; whether they were. A chunk is one-hot at a folded row where its words
     /// agree, else their values' sum in `weighted`, the slot tables times each word's fold weight.
+    #[allow(clippy::too_many_arguments)]
     #[inline(always)]
     fn pair_group<const N: usize>(
         column: &Column,
@@ -2013,6 +2426,7 @@ impl<'a> State<'a> {
         chunks: &Chunks,
         points: &RowPoints,
         sums: Sums<'_>,
+        pairs: &mut Pairs,
     ) -> bool {
         let Some(words) = column.index.get(2 * N * k..2 * N * (k + 1)) else {
             return false;
@@ -2034,6 +2448,20 @@ impl<'a> State<'a> {
             (side.iter().enumerate()).fold(F192::ZERO, |sum, (t, &s)| sum + weighted[t * table.len() + digit(s, i)])
         };
         let slots = &column.slots;
+        // With two words, the certificate's terms of the chunks not one-hot at a folded row go to `pairs`.
+        if N == 2 {
+            let mut rest = chunks.varying(lo_diff | hi_diff);
+            while rest != 0 {
+                let i = rest.trailing_zeros() as usize;
+                rest &= rest - 1;
+                let (table, w) = (&column.cert_pairs[i], chunks.widths[i]);
+                if !table.is_empty() {
+                    pairs.add([lo[0], lo[1], hi[0], hi[1]], |u, v| {
+                        table[(digit(u, i) << w) + digit(v, i)]
+                    });
+                }
+            }
+        }
         let chunk = |i: usize| {
             if digit(lo_diff, i) == 0 && digit(hi_diff, i) == 0 {
                 return ChunkPair::OneHot(digit(lo[0], i) as u8, digit(hi[0], i) as u8);
@@ -2044,6 +2472,9 @@ impl<'a> State<'a> {
                     value(table, weighted, hi, hi_diff, i),
                 )
             };
+            if N == 2 {
+                return ChunkPair::Mixed(pair(&points.eq.tables[i], &weighted[slots.eq(i)]));
+            }
             ChunkPair::Values(
                 pair(&points.eq.tables[i], &weighted[slots.eq(i)]),
                 pair(&column.bars[i], &weighted[slots.bar(i)]),
@@ -2558,23 +2989,16 @@ pub fn prove(
     // Each column's values at its table's end come from its bit-slices there, as the verifier's do, so the
     // column rounds see every shift's tables of every column.
     let _ends = tracing::info_span!("Ends").entered();
-    // One eq table per table size, and every column's bit-slices in one dispatch.
-    let mut eqs: Vec<(usize, Vec<F192>)> = Vec::new();
-    for s in &states {
-        if !eqs.iter().any(|(m, _)| *m == s.m) {
-            eqs.push((s.m, primitives::multilinear::eq_table(&point[..s.m])));
-        }
-    }
-    let eq = |m: usize| eqs.iter().find(|(e, _)| *e == m).map(|(_, t)| t.as_slice()).unwrap();
-    let words: Vec<(&[u64], &[F192])> = states
+    // Every column's bit-slices in one dispatch.
+    let words: Vec<(&[u64], usize, usize)> = states
         .iter()
-        .flat_map(|s| s.columns.iter().map(move |c| (s.m, c)))
-        .map(|(m, c)| {
-            assert_eq!(c.words.len(), 1 << m, "a column has its table's rows");
-            (c.words, eq(m))
+        .flat_map(|s| s.columns.iter().map(move |c| (s, c)))
+        .map(|(s, c)| {
+            assert_eq!(c.words.len(), 1 << s.m, "a column has its table's rows");
+            (c.words, s.m, s.explicit_words)
         })
         .collect();
-    let mut slices = bit_slices_eq(&words).into_iter();
+    let mut slices = bit_slices_eq(&words, &point).into_iter();
     let ends: Vec<TableEnd> = states
         .iter()
         .map(|s| {

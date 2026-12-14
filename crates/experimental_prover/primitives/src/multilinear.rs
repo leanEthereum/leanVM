@@ -72,6 +72,41 @@ pub fn fill_eq_table(r: &[F192], seed: F192, out: &mut [MaybeUninit<F192>]) {
     });
 }
 
+/// The first `out.len()` entries of [`fill_eq_table`]'s `seed * eq(r, .)`, at most `2^r.len()`: a large table's
+/// rows of `high[h] * low[l]` only as far as `out` reaches.
+pub fn fill_eq_prefix(r: &[F192], seed: F192, out: &mut [MaybeUninit<F192>]) {
+    let full = 1usize << r.len();
+    assert!(out.len() <= full, "out must have length at most 2^r.len()");
+    if out.len() == full {
+        return fill_eq_table(r, seed, out);
+    }
+    if full < EQ_PAR_LEN {
+        // SAFETY: the fill writes every element before it reads any.
+        let table = unsafe { crate::filled_vec(full, |t| fill_eq_doubling(r, seed, t)) };
+        for (o, &v) in out.iter_mut().zip(&table) {
+            o.write(v);
+        }
+        return;
+    }
+    let (r_low, r_high) = r.split_at(EQ_LOW_VARS);
+    let low = eq_table(r_low);
+    // SAFETY: the fill writes every element before it reads any.
+    let high = unsafe { crate::filled_vec(1usize << r_high.len(), |high| fill_eq_table(r_high, seed, high)) };
+    let rows = parallel::recommended_chunk_size(out.len().div_ceil(low.len()));
+    parallel::chunks_mut(out, rows * low.len(), |c, chunk| {
+        for (row, &w) in chunk.chunks_mut(low.len()).zip(&high[c * rows..]) {
+            let (dst4, dst_rest) = row.as_chunks_mut::<4>();
+            let (src4, src_rest) = low[..dst4.len() * 4 + dst_rest.len()].as_chunks::<4>();
+            for (dst, src) in dst4.iter_mut().zip(src4) {
+                *dst = mul4([w; 4], *src).map(MaybeUninit::new);
+            }
+            for (dst, &src) in dst_rest.iter_mut().zip(src_rest) {
+                dst.write(w * src);
+            }
+        }
+    });
+}
+
 /// Tables below this size are built on the calling thread.
 const EQ_PAR_LEN: usize = 1 << 16;
 
@@ -248,6 +283,24 @@ mod tests {
             let point: Vec<_> = (0..n).map(|i| F192::from(F64(i % 2))).collect();
             assert_eq!(mle_eval(&table, &point), fold(&point));
             assert_eq!(mle_eval_par(&table, &point), fold(&point));
+        }
+    }
+
+    #[test]
+    fn an_eq_prefix_is_the_tables_start() {
+        let seed = F192::new(3, 5, 7);
+        for n in [0usize, 1, 3, 15, 16, 17] {
+            let point: Vec<_> = (0..n as u64)
+                .map(|i| F192::new(17 + i, 231 + 3 * i, 5 + 7 * i))
+                .collect();
+            // SAFETY: the fill writes every element.
+            let full = unsafe { crate::filled_vec(1 << n, |out| fill_eq_table(&point, seed, out)) };
+            for len in [0, 1, 5, (1 << n) / 3 + 1, (1 << n) - 1, 1 << n] {
+                let len = len.min(1 << n);
+                // SAFETY: the fill writes every element.
+                let prefix = unsafe { crate::filled_vec(len, |out| fill_eq_prefix(&point, seed, out)) };
+                assert_eq!(prefix, full[..len], "n {n}, length {len}");
+            }
         }
     }
 }

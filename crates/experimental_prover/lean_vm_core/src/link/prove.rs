@@ -7,14 +7,14 @@
 //! pointer columns, which become point claims and one ring-switched claim.
 
 use super::base::{Base, Block, Weight};
-use super::index::{self, Array, Ranked, Scatter, ShiftEq, Tail, Term};
+use super::index::{self, Access, Array, Ranked, Scatter, ShiftEq, Tail, Term};
 use super::pointer::Chunks;
 use super::row::{self, Coef, RowColumn, RowPoints, RowTable};
 use crate::cpu::{Layout, keccak_column};
 use crate::form::{ColumnClaim, Form};
 use crate::tables::{self, Links, Table};
 use ::pcs::{RingPiece, RingSwitchClaim, StackClaim};
-use primitives::field::{F64, F64x8, F192, F192Unreduced, F192x8, each, index_mle};
+use primitives::field::{F64, F64x8, F192, F192Unreduced, F192x8, Prod8, each, index_mle};
 use primitives::multilinear::{eq_table, mle_eval_many_par};
 use primitives::transcript::ProverState;
 use std::borrow::Cow;
@@ -268,85 +268,98 @@ fn explicit_rows(columns: &[&[F64]], padrow: &[F64], rows: usize, log_rows: usiz
     (e + (e & 1)).min(1 << log_rows)
 }
 
-/// `f(j, g^j)` for `j < n`, in parallel: each task seeds `g^j` once and steps it by `g`.
-fn tabulate_powers(n: usize, f: impl Fn(usize, F64) -> F192 + Sync) -> Vec<F192> {
-    tabulate_powers_in(n, |_| (), |(), j, g_j| f(j, g_j))
+/// One past the last index from `from` where a column is nonzero, or `from`.
+fn nonzero_end(columns: &[&[F64]], from: usize) -> usize {
+    const BLOCK: usize = 1 << 14;
+    let len = columns.iter().map(|c| c.len()).max().unwrap_or(0);
+    let blocks = len.saturating_sub(from).div_ceil(BLOCK);
+    parallel::map_reduce(
+        blocks,
+        || from,
+        |b| {
+            let start = from + b * BLOCK;
+            (columns.iter())
+                .filter_map(|c| {
+                    let words: &[u64] = primitives::cast_slice(&c[start.min(c.len())..c.len().min(start + BLOCK)]);
+                    index::last_nonzero(words).map(|i| start + i + 1)
+                })
+                .max()
+                .unwrap_or(from)
+        },
+        usize::max,
+    )
 }
 
-/// [`tabulate_powers`] with `window` made once per task from its entries' range, for `f` to read from.
-fn tabulate_powers_in<W>(
-    n: usize,
-    window: impl Fn(std::ops::Range<usize>) -> W + Sync,
-    f: impl Fn(&W, usize, F64) -> F192 + Sync,
-) -> Vec<F192> {
-    // SAFETY: every entry is written.
-    unsafe {
-        primitives::filled_vec(n, |out| {
-            parallel::chunks_mut(out, TASK, |task, chunk| {
-                let mut g = primitives::field::g_pow(task * TASK);
-                let start = task * TASK;
-                let w = window(start..start + chunk.len());
-                for (k, o) in chunk.iter_mut().enumerate() {
-                    o.write(f(&w, start + k, g));
-                    g = primitives::field::mul_by_g(g);
-                }
-            })
+/// Rows an aux column's tabulation streams at a time.
+const AUX_BLOCK: usize = 256;
+
+/// Where an aux column of the row side comes from: an affine form of its table's columns, or one column.
+enum AuxSource {
+    Form(Affine),
+    Column(usize),
+}
+
+/// A table's explicit rows, its columns and its aux columns' sources.
+type AuxTable<'a> = (usize, &'a [&'a [F64]], Vec<AuxSource>);
+
+/// Each table's aux columns on its explicit rows, in one dispatch.
+fn tabulate_aux(tables: &[AuxTable]) -> Vec<Vec<Vec<F192>>> {
+    let mut out: Vec<Vec<_>> = (tables.iter())
+        .map(|(ex, _, sources)| sources.iter().map(|_| primitives::uninit_vec(*ex)).collect())
+        .collect();
+    // One job per column, its tasks from `first[job]` on.
+    let jobs: Vec<_> = (out.iter_mut().enumerate())
+        .flat_map(|(t, columns)| {
+            (columns.iter_mut().enumerate()).map(move |(a, c)| (t, a, parallel::SendPtr(c.as_mut_ptr())))
         })
+        .collect();
+    let mut first = vec![0];
+    for &(t, _, _) in &jobs {
+        first.push(first.last().unwrap() + tables[t].0.div_ceil(TASK));
     }
-}
-
-/// The memory term's table `γ_0·g^j + γ_4 + Σ γ_{l + 1}·m_l[j]` on the cells `j < 2^log_mem` and `γ_0·g^j` past them,
-/// for the indices `start..start + out.len()`, into `out`.
-fn fill_y_mem(gm: &[F192; 5], mem: &[&[F64]], log_mem: usize, start: usize, out: &mut [std::mem::MaybeUninit<F192>]) {
-    let cells = 1usize << log_mem;
-    let mut g = primitives::field::g_pow(start);
-    for (b, block) in out.chunks_mut(8).enumerate() {
-        let j = start + 8 * b;
-        if block.len() == 8 && j + 8 <= cells {
-            let g_j: [F64; 8] = std::array::from_fn(|_| {
-                let g_j = g;
-                g = primitives::field::mul_by_g(g);
-                g_j
-            });
-            let mut acc = F192x8::splat(gm[0]).mul_base_unreduced(F64x8::from_array(&g_j));
-            for (l, column) in mem.iter().enumerate() {
-                let k: &[F64; 8] = column[j..j + 8].try_into().unwrap();
-                acc ^= F192x8::splat(gm[l + 1]).mul_base_unreduced(F64x8::from_array(k));
-            }
-            let y = (acc.reduce_lanes() + F192x8::splat(gm[4])).to_array();
-            for (o, y) in block.iter_mut().zip(y) {
-                o.write(y);
-            }
-            continue;
-        }
-        for (k, o) in block.iter_mut().enumerate() {
-            let y = gm[0].mul_base_unreduced(g);
-            g = primitives::field::mul_by_g(g);
-            let j = j + k;
-            o.write(if j < cells {
-                let cell = (1..4).fold(F192Unreduced::ZERO, |sum, l| {
-                    sum ^ gm[l].mul_base_unreduced(mem[l - 1][j])
-                });
-                (y ^ cell).reduce() + gm[4]
-            } else {
-                y.reduce()
-            });
-        }
-    }
-}
-
-/// `f(j)` for `j < n`, in parallel.
-fn tabulate(n: usize, f: impl Fn(usize) -> F192 + Sync) -> Vec<F192> {
-    // SAFETY: every entry is written.
-    unsafe {
-        primitives::filled_vec(n, |out| {
-            parallel::chunks_mut(out, TASK, |task, chunk| {
-                for (k, o) in chunk.iter_mut().enumerate() {
-                    o.write(f(task * TASK + k));
+    parallel::for_each(*first.last().unwrap(), |task| {
+        let job = first.partition_point(|&f| f <= task) - 1;
+        let (t, a, ptr) = jobs[job];
+        let (ex, cols, sources) = &tables[t];
+        let start = (task - first[job]) * TASK;
+        let rows = start..(*ex).min(start + TASK);
+        // SAFETY: the task's rows of its job's column are its own.
+        let out = unsafe { std::slice::from_raw_parts_mut(ptr.add(start), rows.len()) };
+        // The columns are far larger than a node's L3 share and are read only after every task: they stream, a block
+        // at a time.
+        // SAFETY: the region drops at the end of the task, before anything reads the columns.
+        let stream = unsafe { primitives::stream::Stream::new() };
+        let mut block = [F192::ZERO; AUX_BLOCK];
+        for (b, out) in out.chunks_mut(AUX_BLOCK).enumerate() {
+            let rows = start + AUX_BLOCK * b..start + AUX_BLOCK * b + out.len();
+            let block = &mut block[..out.len()];
+            match &sources[a] {
+                AuxSource::Form(form) => {
+                    each::affine_each(
+                        block,
+                        form.constant,
+                        form.cols.iter().map(|&(c, coef)| (coef, &cols[c][rows.clone()])),
+                    );
                 }
-            })
+                AuxSource::Column(c) => {
+                    for (o, &v) in block.iter_mut().zip(&cols[*c][rows]) {
+                        *o = F192::from(v);
+                    }
+                }
+            }
+            stream.copy(out, block);
+        }
+    });
+    // SAFETY: the tasks wrote every row of every column.
+    (out.into_iter())
+        .map(|columns| {
+            columns
+                .into_iter()
+                // SAFETY: as above.
+                .map(|c| unsafe { primitives::assume_init_vec(c) })
+                .collect()
         })
-    }
+        .collect()
 }
 
 /// `Π_{h ≥ k} (1 + x_h)`: the multilinear extension of `[j < 2^k]`.
@@ -363,6 +376,112 @@ struct SlotWeights {
 }
 
 impl SlotWeights {
+    /// The program side's tables, eight instructions at a time: `X_ω`, `x_g·g^j + x_one` plus each slot under `omega`
+    /// and each slot times `g^j` under `pc` on the instructions and `x_g·g^j` past them, up to `len`, and `P_fp`, each
+    /// slot under `frame`. A group gathers each slot's weights by its opcodes and skips a slot none weighs.
+    fn program_tables(&self, program: &[&[F64]], x_g: F192, x_one: F192, len: usize) -> (Vec<F192>, Vec<F192>) {
+        let size = program[0].len();
+        // Per opcode, the slots of nonzero weight: on `ω`, on `ω·fp` and times `pc`, the operands only for the last two.
+        let mask = |w: &[F192; 1 << BYTECODE_SLOT_BITS], from: usize| {
+            (from..program.len()).fold(0u32, |m, s| m | u32::from(!w[OPCODE_SLOT + s].is_zero()) << s)
+        };
+        let masks: Vec<[u32; 3]> = (0..self.omega.len())
+            .map(|op| {
+                [
+                    mask(&self.omega[op], 0),
+                    mask(&self.frame[op], 1),
+                    mask(&self.pc[op], 1),
+                ]
+            })
+            .collect();
+        // One instruction, the scalar form of a group's.
+        let one = |j: usize, g_j: F64| {
+            let mut x = x_g.mul_base_unreduced(g_j);
+            if j >= size {
+                return (x.reduce(), F192::ZERO);
+            }
+            let op = program[0][j].0.trailing_zeros() as usize;
+            let mut p = F192Unreduced::ZERO;
+            for (s, column) in program.iter().enumerate() {
+                let slot = OPCODE_SLOT + s;
+                x ^= self.omega[op][slot].mul_base_unreduced(column[j]);
+                if s > 0 {
+                    x ^= self.pc[op][slot].mul_base_unreduced(g_j * column[j]);
+                    p ^= self.frame[op][slot].mul_base_unreduced(column[j]);
+                }
+            }
+            (x.reduce() + x_one, p.reduce())
+        };
+        let group = |j: usize, g: [F64; 8]| {
+            let ops: [usize; 8] = std::array::from_fn(|i| program[0][j + i].0.trailing_zeros() as usize);
+            let [on_omega, on_frame, on_pc] =
+                (ops.iter()).fold([0; 3], |m, &op| std::array::from_fn(|k| m[k] | masks[op][k]));
+            let gathered = |w: &[[F192; 1 << BYTECODE_SLOT_BITS]], slot: usize| {
+                F192x8::from_array(&std::array::from_fn(|i| w[ops[i]][slot]))
+            };
+            let mut x = F192x8::splat(x_g).mul_base_unreduced(F64x8::from_array(&g));
+            let mut p = Prod8::ZERO;
+            for (s, column) in program.iter().enumerate() {
+                let (slot, k): (usize, &[F64; 8]) = (OPCODE_SLOT + s, column[j..j + 8].try_into().unwrap());
+                if on_omega >> s & 1 == 1 {
+                    x ^= gathered(&self.omega, slot).mul_base_unreduced(F64x8::from_array(k));
+                }
+                if on_pc >> s & 1 == 1 {
+                    let gk = std::array::from_fn(|i| g[i] * k[i]);
+                    x ^= gathered(&self.pc, slot).mul_base_unreduced(F64x8::from_array(&gk));
+                }
+                if on_frame >> s & 1 == 1 {
+                    p ^= gathered(&self.frame, slot).mul_base_unreduced(F64x8::from_array(k));
+                }
+            }
+            (
+                (x.reduce_lanes() + F192x8::splat(x_one)).to_array(),
+                p.reduce_lanes().to_array(),
+            )
+        };
+        // SAFETY: every entry of both is written.
+        let [x, p] = unsafe {
+            primitives::filled_vecs([len, size.min(len)], |[x, p]| {
+                let (xs, ps) = (parallel::SendPtr(x.as_mut_ptr()), parallel::SendPtr(p.as_mut_ptr()));
+                parallel::for_each(len.div_ceil(TASK), |task| {
+                    let (start, end) = (task * TASK, len.min((task + 1) * TASK));
+                    let p_end = end.min(size).max(start);
+                    // SAFETY: the task's entries are its own.
+                    let (x, p) = (
+                        std::slice::from_raw_parts_mut(xs.add(start), end - start),
+                        std::slice::from_raw_parts_mut(ps.add(start.min(size)), p_end - start.min(p_end)),
+                    );
+                    let mut g = primitives::field::g_pow(start);
+                    let mut j = start;
+                    while j < end {
+                        if j + 8 <= end.min(size) {
+                            let g8 = std::array::from_fn(|_| {
+                                let g_j = g;
+                                g = primitives::field::mul_by_g(g);
+                                g_j
+                            });
+                            let (xv, pv) = group(j, g8);
+                            for i in 0..8 {
+                                x[j - start + i].write(xv[i]);
+                                p[j - start + i].write(pv[i]);
+                            }
+                            j += 8;
+                            continue;
+                        }
+                        let (xv, pv) = one(j, g);
+                        g = primitives::field::mul_by_g(g);
+                        x[j - start].write(xv);
+                        if j < size {
+                            p[j - start].write(pv);
+                        }
+                        j += 1;
+                    }
+                })
+            })
+        };
+        (x, p)
+    }
+
     fn new(plans: &[Plan], ch: &Challenges) -> Self {
         let n = plans.len();
         let mut w = Self {
@@ -415,6 +534,24 @@ impl Affine {
             constant: form.constant,
             cols,
         }
+    }
+
+    /// `Σ s·form` over the `(s, form)` of `forms`.
+    fn sum(forms: &[(F192, &Affine)]) -> Self {
+        let mut out = Affine {
+            constant: F192::ZERO,
+            cols: Vec::new(),
+        };
+        for &(s, form) in forms {
+            out.constant += s * form.constant;
+            for &(c, coef) in &form.cols {
+                match out.cols.iter_mut().find(|(d, _)| *d == c) {
+                    Some((_, v)) => *v += s * coef,
+                    None => out.cols.push((c, s * coef)),
+                }
+            }
+        }
+        out
     }
 
     /// The value on a row whose column `c` is `col(c)`.
@@ -503,13 +640,11 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
     let mut omegas: Vec<Vec<F192>> = (0..tables::N_TABLES)
         .map(|t| {
             // SAFETY: the fill writes every entry.
-            let mut e = unsafe {
-                primitives::filled_vec(1 << taus[t], |out| {
-                    primitives::multilinear::fill_eq_table(&ch.tau[..taus[t]], ch.theta[t], out)
+            unsafe {
+                primitives::filled_vec(rows[t], |out| {
+                    primitives::multilinear::fill_eq_prefix(&ch.tau[..taus[t]], ch.theta[t], out)
                 })
-            };
-            e.truncate(rows[t]);
-            e
+            }
         })
         .collect();
     let padrows: Vec<Vec<F64>> = all.iter().map(|t| t.padding()).collect();
@@ -546,9 +681,14 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
                 .map(move |&c| primitives::cast_slice(local(t)[c]))
         })
         .collect();
-    let mut decoded = chunks.decode_many(&pointer_words).into_iter();
+    let (decoded, reaches) = tracing::info_span!("Decode pointers").in_scope(|| chunks.decode_many(&pointer_words));
+    let (mut decoded, mut reaches) = (decoded.into_iter(), reaches.into_iter());
     let mut indices: Vec<Vec<Vec<u32>>> = (0..tables::N_TABLES)
         .map(|t| decoded.by_ref().take(plans[t].pointers.len()).collect())
+        .collect();
+    // One past each pointer column's largest index.
+    let reaches: Vec<Vec<usize>> = (0..tables::N_TABLES)
+        .map(|t| reaches.by_ref().take(plans[t].pointers.len()).collect())
         .collect();
     let index_end = tracing::info_span!("Index side").in_scope(|| {
         let scatter = tracing::info_span!("Scatter").entered();
@@ -567,48 +707,68 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
         let cycles_at: Vec<_> = (0..tables::N_TABLES)
             .map(|t| pointer(t, plans[t].links.state.cycle))
             .collect();
+        // Each table's word reads: `γ_word·μ·scale(u)` at the pointer each reads, under `ω`.
+        let reads: Vec<Vec<WordReads>> = (0..tables::N_TABLES)
+            .map(|t| word_reads(&plans[t], all[t].n_committed_columns(), &ch.mu[t], ch.gamma_mem[1]))
+            .collect();
+        // Every table's memory accesses, `(table, access)`, and word reads, `(table, read)`, with their pointers, and
+        // one past the largest cell each kind reaches.
+        let (mut memory, mut word) = (Vec::new(), Vec::new());
+        let mut cells = [0; 2];
+        for t in 0..tables::N_TABLES {
+            let reach = |c: usize| reaches[t][plans[t].pointers.iter().position(|&p| p == c).expect("a pointer")];
+            for (a, access) in plans[t].links.memory.iter().enumerate() {
+                memory.push((t, a, pointer(t, access.pointer), access.shift));
+                cells[0] = cells[0].max(reach(access.pointer) + access.shift);
+            }
+            for (a, read) in reads[t].iter().enumerate() {
+                word.push((t, a, pointer(t, read.pointer), 0));
+                cells[1] = cells[1].max(reach(read.pointer));
+            }
+        }
         let fill = |lens: [usize; 5]| {
-            let arrays = lens.map(Scatter::new);
-            let [states, w_mem, w_bc, v_word, w_fp] = &arrays;
+            let [w_bc, w_fp] = [lens[2], lens[4]].map(Scatter::new);
             // Every table's cycles in one pass over the cycle-indexed array `A`, each row's state at its cycle.
-            let cycle_words: Vec<(&[u64], &[u32])> = cycles_at.iter().map(|(w, at)| (w.col(), &at[..])).collect();
-            Scatter::add_sorted_words_to(&chunks, &cycle_words, [(states, 0)], |t, rows, [out]| {
+            let cycle_accesses: Vec<Access> = (cycles_at.iter())
+                .map(|(words, at)| Access {
+                    target: 0,
+                    words: words.col(),
+                    index: at,
+                    shift: 0,
+                })
+                .collect();
+            let [states] = Scatter::ranged([lens[0]], &chunks, &cycle_accesses, |t, rows, out| {
                 state_forms[t][0].rows(local(t), rows, out);
             });
-            for t in 0..tables::N_TABLES {
-                let (plan, cols, omega) = (&plans[t], local(t), &omegas[t]);
-                let pointer = |c: usize| pointer(t, c);
-                // Every access of the table in one pass over its rows.
-                let memory = &plan.links.memory;
-                let pointers: Vec<_> = memory.iter().map(|access| pointer(access.pointer)).collect();
-                let accesses: Vec<(&[u64], &[u32], usize)> = (pointers.iter().zip(memory))
-                    .map(|((words, at), access)| (words.col(), &at[..], access.shift))
-                    .collect();
-                w_mem.add_local_accesses(&chunks, &accesses, |a, rows, out| {
-                    each::scale_each(out, ch.mu[t][a], &omega[rows.clone()]);
-                    if let Some(g) = memory[a].gate {
-                        each::mul_base_each(out, &cols[g][rows]);
+            // The memory accesses into `w_mem` and the word reads into `v_word`, in one pass over the cells.
+            let accesses: Vec<Access> = (memory.iter().map(|e| (0, e)))
+                .chain(word.iter().map(|e| (1, e)))
+                .map(|(target, (_, _, (words, at), shift))| Access {
+                    target,
+                    words: words.col(),
+                    index: at,
+                    shift: *shift,
+                })
+                .collect();
+            let [w_mem, v_word] = Scatter::ranged([lens[1], lens[3]], &chunks, &accesses, |a, rows, out| {
+                if let Some(&(t, a, ..)) = memory.get(a) {
+                    each::scale_each(out, ch.mu[t][a], &omegas[t][rows.clone()]);
+                    if let Some(g) = plans[t].links.memory[a].gate {
+                        each::mul_base_each(out, &local(t)[g][rows]);
                     }
-                });
-                // The word reads: `γ_word·μ·scale(u)` at the pointer each reads, under `ω`.
-                let reads = word_reads(plan, all[t].n_committed_columns(), &ch.mu[t], ch.gamma_mem[1]);
-                if !reads.is_empty() {
-                    let at: Vec<_> = reads.iter().map(|w| pointer(w.pointer)).collect();
-                    let entries: Vec<(&[u64], &[u32], usize)> =
-                        at.iter().map(|(words, at)| (words.col(), &at[..], 0)).collect();
-                    v_word.add_local_accesses(&chunks, &entries, |a, rows, out| {
-                        reads[a].read.rows(cols, rows.clone(), out);
-                        each::mul_each(out, &omega[rows]);
-                    });
+                } else {
+                    let (t, a, ..) = word[a - memory.len()];
+                    reads[t][a].read.rows(local(t), rows.clone(), out);
+                    each::mul_each(out, &omegas[t][rows]);
                 }
-            }
+            });
             // The instruction side: each row's `ω` at its instruction's index, and `ω·fp`.
             let program: Vec<_> = (0..tables::N_TABLES)
                 .map(|t| pointer(t, plans[t].links.bytecode.pointer))
                 .collect();
             let at: Vec<&[u32]> = program.iter().map(|(_, at)| &at[..]).collect();
             if let Some(ranked) = Ranked::new(&at, w_bc.len()) {
-                Scatter::add_ranked([w_bc, w_fp], &ranked, &at, |t, rows, [bc, fp]| {
+                Scatter::add_ranked([&w_bc, &w_fp], &ranked, &at, |t, rows, [bc, fp]| {
                     let omega = &omegas[t][rows.clone()];
                     bc.copy_from_slice(omega);
                     fp.copy_from_slice(omega);
@@ -627,11 +787,11 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
                     });
                 }
             }
-            arrays
+            [states, w_mem, w_bc, v_word, w_fp]
         };
-        // Sized for an honest execution's indices: cycles, memory cells and bytecode entries. An index past these
-        // makes the arrays again at the full `2^W`.
-        let lens = [cycles, 1 << log_mem, bytecode_size, 1 << log_mem, bytecode_size];
+        // Sized for an honest execution's indices: cycles, the cells the pointers reach and bytecode entries. An index
+        // past these makes the arrays again at the full `2^W`.
+        let lens = [cycles, cells[0], bytecode_size, cells[1], bytecode_size];
         let mut arrays = fill(lens.map(|l| l.min(n)));
         if arrays.iter().any(Scatter::overflowed) {
             arrays = fill([n; 5]);
@@ -639,9 +799,9 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
 
         drop(scatter);
         let _tables = tracing::info_span!("Index tables").entered();
-        // The memory and program tables are `g^j` terms past their cells and instructions: each is stored only as
-        // far as the array it multiplies reaches, rounded to a power of two. `eq(ζ, ·)` and its shift are not stored
-        // at all.
+        // The program tables are `g^j` terms past their instructions: each is stored only as far as the array it
+        // multiplies reaches, rounded to a power of two. The memory tables are their closed forms past the last nonzero
+        // cell, and `eq(ζ, ·)` and its shift are not stored at all.
         let [states, w_mem, w_bc, v_word, w_fp] = arrays.map(Scatter::into_vec);
         // `B`, each row's successor at its cycle, is `A` a cycle on: the state of the row that follows. The last cycle's
         // successor is the final state, which is `B`'s one entry past `A`'s.
@@ -655,12 +815,14 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
             })
             .fold(F192::ZERO, |sum, (t, u)| sum + states_at(t, u)[1]);
         let reach = |own: usize, partner: usize| own.max(partner).max(1).next_power_of_two().min(n);
-        let (mem_len, bc_len) = (reach(1 << log_mem, w_mem.len()), reach(bytecode_size, w_bc.len()));
+        let bc_len = reach(bytecode_size, w_bc.len());
         let gm = ch.gamma_mem;
         let mem = &columns[MEMORY_0..=MEMORY_2];
+        // The word table is zero past the last nonzero cell, so it is computed only that far.
+        let mem_end = nonzero_end(mem, w_mem.len().min(1 << log_mem));
         // The word table, `c_0 + y·c_1 + y^2·c_2` per cell: the three memory columns' limbs as they are.
         let words = Array::lazy(
-            1 << log_mem,
+            mem_end,
             Box::new(|start, out| {
                 let cells = [0, 1, 2].map(|l| &mem[l][start..start + out.len()]);
                 for (i, o) in out.iter_mut().enumerate() {
@@ -669,49 +831,23 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
             }),
             Tail::Zero,
         );
-        // The memory term's table, `γ_0·g^j + γ_4 + Σ γ_{l + 1}·m_l[j]` on the cells: each entry's mixed products are
-        // summed unreduced and reduced once.
-        let y_mem = Array::lazy(
-            mem_len,
-            Box::new(|start, out| fill_y_mem(&gm, mem, log_mem, start, out)),
-            Tail::Powers {
+        // The memory term's table, `γ_0·g^j + γ_4 + Σ γ_{l + 1}·m_l[j]` on the cells and `γ_0·g^j` past them, is
+        // `γ_word` times the word table plus its address part, which is not stored at all.
+        let address = Array::new(
+            Vec::new(),
+            Tail::Stepped {
                 c: gm[0],
                 ratio: F64::G,
+                d: gm[4],
+                end: (1 << log_mem) - 1,
+                edge: gm[4],
             },
         );
         // The program side's targets: `X_ω` under the rows' weight and `P_fp` under `ω·fp`, each weighing an
         // instruction's slots by its opcode.
         let a = &ch.alpha_bc;
         let (x_g, x_one) = (ch.eta_bc * a[1], ch.eta_bc * a[2]);
-        let reads_pc: Vec<bool> = (weights.pc.iter()).map(|w| w.iter().any(|c| !c.is_zero())).collect();
-        let x_bc = tabulate_powers(bc_len, |j, g_j| {
-            let mut x = x_g.mul_base_unreduced(g_j);
-            if j < bytecode_size {
-                let op = program[0][j].0.trailing_zeros() as usize;
-                let w = &weights.omega[op];
-                for (s, column) in program.iter().enumerate() {
-                    x ^= w[OPCODE_SLOT + s].mul_base_unreduced(column[j]);
-                }
-                let mut x = x.reduce() + x_one;
-                if reads_pc[op] {
-                    let p = &weights.pc[op];
-                    for (s, column) in program.iter().enumerate().skip(1) {
-                        x += p[OPCODE_SLOT + s].mul_base(g_j * column[j]);
-                    }
-                }
-                return x;
-            }
-            x.reduce()
-        });
-        let p_fp = tabulate(bytecode_size, |j| {
-            let op = program[0][j].0.trailing_zeros() as usize;
-            let w = &weights.frame[op];
-            let mut x = F192Unreduced::ZERO;
-            for (s, column) in program.iter().enumerate().skip(1) {
-                x ^= w[OPCODE_SLOT + s].mul_base_unreduced(column[j]);
-            }
-            x.reduce()
-        });
+        let (x_bc, p_fp) = weights.program_tables(&program, x_g, x_one, bc_len);
         let firsts: Vec<[F192; 5]> = (0..tables::N_TABLES)
             .map(|t| {
                 let base = Base::new(
@@ -727,12 +863,13 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
         drop(_tables);
         base_firsts = firsts;
         let powers = |c: F192| Tail::Powers { c, ratio: F64::G };
-        // Copied, not borrowed: a borrow changes which freed blocks the allocator reuses and raises peak memory.
-        let next = states.get(1..).unwrap_or_default().to_vec();
+        // `B` reads `A`'s entries in place until the first fold.
+        let next_len = states.len().saturating_sub(1);
         let arrays = vec![
             Array::new(states, Tail::Zero),
-            Array::new(
-                next,
+            Array::next(
+                0,
+                next_len,
                 Tail::Stepped {
                     c: F192::ZERO,
                     ratio: F64::G,
@@ -742,7 +879,7 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
                 },
             ),
             w_mem.into(),
-            y_mem,
+            address,
             w_bc.into(),
             Array::new(x_bc, powers(x_g)),
             Array::new(
@@ -764,7 +901,9 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
             // The state identity: `eq(ζ, j)·A(j) + eq(ζ, j + 1)·B(j)`.
             product(F192::ONE, 6, 0),
             product(F192::ONE, 7, 1),
+            // The memory term: `η_mem·(address + γ_word·words)` under `w_mem`, and `η_mem·words` under `v_word`.
             product(ch.eta_mem, 2, 3),
+            product(ch.eta_mem * gm[1], 2, 10),
             product(F192::ONE, 4, 5),
             Term::Single { coef: F192::ONE, a: 8 },
             product(ch.eta_mem, 9, 10),
@@ -781,13 +920,11 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
     let r = &index_end.point;
     let r_mem = &r[..log_mem];
     let below_mem = below_power(r, log_mem);
-    let mem_values = mle_eval_many_par(&columns[MEMORY_0..=MEMORY_2], r_mem);
     // The word table at `r`.
-    let m1 = (mem_values[0] + F192::Y * mem_values[1] + Y2 * mem_values[2]) * below_mem;
-    let y_mem_r = index_end.values[3];
+    let m1 = index_end.values[10];
+    let y_mem_r = index_end.values[3] + ch.gamma_mem[1] * index_end.values[10];
     let x_bc_r = index_end.values[5];
     let p_fp_r = index_end.values[12];
-    debug_assert_eq!(index_end.values[10], m1);
     debug_assert_eq!(
         y_mem_r,
         ch.gamma_mem[0] * index_mle(r) + ch.gamma_mem[4] * below_mem + ch.gamma_mem[1] * m1
@@ -806,20 +943,22 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
         let points = RowPoints::new(&chunks, r, max_shift);
         let mut q = 0;
         let mut tables_in = Vec::with_capacity(tables::N_TABLES);
+        let mut aux_sources = Vec::with_capacity(tables::N_TABLES);
         for t in 0..tables::N_TABLES {
             let (plan, cols) = (&plans[t], local(t));
             let ex = explicit[t];
             let pad = &padrows[t];
             // The cycle pointer's weight: the row's state and successor under the identity's weights at `r`.
-            let weigh = |[state, next]: [F192; 2]| eq_zeta_r * state + shift_zeta_r * next;
-            let mut aux = vec![tabulate(ex, |u| weigh(states_at(t, u)))];
-            aux.extend(plan.gates.iter().map(|&g| tabulate(ex, |u| F192::from(cols[g][u]))));
-            let s = &plan.links.state;
-            let mut aux_tail = vec![weigh(state_forms[t].each_ref().map(|form| form.at(|c| pad[c])))];
+            let [state, next] = &state_forms[t];
+            let weigh = Affine::sum(&[(eq_zeta_r, state), (shift_zeta_r, next)]);
+            let mut aux_tail = vec![weigh.at(|c| pad[c])];
+            let mut aux = vec![AuxSource::Form(weigh)];
+            aux.extend(plan.gates.iter().map(|&g| AuxSource::Column(g)));
             aux_tail.extend(plan.gates.iter().map(|&g| F192::from(pad[g])));
+            let s = &plan.links.state;
             // `fp`, the coefficient of the program side's `P_fp`, then each pointer's word reads' column part.
             let fp_aux = aux.len();
-            aux.push(tabulate(ex, |u| F192::from(cols[s.fp][u])));
+            aux.push(AuxSource::Column(s.fp));
             aux_tail.push(F192::from(pad[s.fp]));
             let reads = word_reads(plan, all[t].n_committed_columns(), &ch.mu[t], F192::ONE);
             let mut read_aux = Vec::with_capacity(reads.len());
@@ -833,9 +972,10 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
                     constant: F192::ZERO,
                     cols: w.read.cols.clone(),
                 };
-                aux.push(tabulate(ex, |u| part.at(|c| cols[c][u])));
                 aux_tail.push(part.at(|c| pad[c]));
+                aux.push(AuxSource::Form(part));
             }
+            aux_sources.push((ex, cols, aux));
             let word_coef = ch.eta_mem * ch.gamma_mem[1] * m1;
             let mut row_columns = Vec::with_capacity(plan.pointers.len());
             for (k, &pointer) in plan.pointers.iter().enumerate() {
@@ -892,12 +1032,15 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
                 explicit: ex,
                 omega: std::mem::take(&mut omegas[t]),
                 tau: ch.tau[..taus[t]].to_vec(),
-                aux,
+                aux: Vec::new(),
                 aux_tail,
                 columns: row_columns,
                 base,
                 base_first: base_firsts[t].map(|c| eq0_r * c),
             });
+        }
+        for (table, aux) in tables_in.iter_mut().zip(tabulate_aux(&aux_sources)) {
+            table.aux = aux;
         }
         let q_vars = q.next_power_of_two().trailing_zeros() as usize;
         row::prove(

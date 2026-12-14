@@ -14,6 +14,7 @@
 use primitives::field::F192;
 use primitives::multilinear::eq_table;
 use std::mem::MaybeUninit;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 // The widest pointer one `K` word holds, and chunk 0's bits: a shifted read stays in the window of
 // `2^WINDOW_BITS` cells its pointer is in.
@@ -199,11 +200,11 @@ impl Chunks {
 
     /// Each word's index ([`Self::decode`]), or [`NO_INDEX`], in parallel.
     pub fn decode_all(&self, words: &[u64]) -> Vec<u32> {
-        self.decode_many(&[words]).pop().expect("one column")
+        self.decode_many(&[words]).0.pop().expect("one column")
     }
 
-    /// [`Self::decode_all`] of several columns of words, in one dispatch.
-    pub fn decode_many(&self, columns: &[&[u64]]) -> Vec<Vec<u32>> {
+    /// [`Self::decode_all`] of several columns of words, in one dispatch, and one past each column's largest index.
+    pub fn decode_many(&self, columns: &[&[u64]]) -> (Vec<Vec<u32>>, Vec<usize>) {
         const TASK: usize = 1 << 12;
         let mut out: Vec<Vec<MaybeUninit<u32>>> = columns.iter().map(|c| primitives::uninit_vec(c.len())).collect();
         let ptrs: Vec<_> = out.iter_mut().map(|v| parallel::SendPtr(v.as_mut_ptr())).collect();
@@ -211,6 +212,7 @@ impl Chunks {
         for c in columns {
             first.push(first.last().unwrap() + c.len().div_ceil(TASK));
         }
+        let reach: Vec<AtomicUsize> = columns.iter().map(|_| AtomicUsize::new(0)).collect();
         parallel::for_each(*first.last().unwrap(), |task| {
             let c = first.partition_point(|&f| f <= task) - 1;
             let start = (task - first[c]) * TASK;
@@ -218,18 +220,23 @@ impl Chunks {
             // SAFETY: the task's entries are its own, inside column `c`.
             let index = unsafe { std::slice::from_raw_parts_mut(ptrs[c].0.add(start), words.len()) };
             // A table's rows often repeat a pointer: its index is decoded once per run.
-            let (mut last, mut sigma) = (0u64, NO_INDEX);
+            let (mut last, mut sigma, mut top) = (0u64, NO_INDEX, 0);
             for (o, &w) in index.iter_mut().zip(words) {
                 if w != last {
                     (last, sigma) = (w, self.decode(w).map_or(NO_INDEX, |sigma| sigma as u32));
+                    if sigma != NO_INDEX {
+                        top = top.max(sigma as usize + 1);
+                    }
                 }
                 o.write(sigma);
             }
+            reach[c].fetch_max(top, Ordering::Relaxed);
         });
         // SAFETY: the tasks cover every entry of every column once, and each task writes its entries.
-        out.into_iter()
+        let out = (out.into_iter())
             .map(|v| unsafe { primitives::assume_init_vec(v) })
-            .collect()
+            .collect();
+        (out, reach.into_iter().map(AtomicUsize::into_inner).collect())
     }
 
     /// Every index of a word: one per choice of a set bit in each chunk, so none when a chunk has no bit set.
