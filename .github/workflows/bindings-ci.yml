@@ -937,23 +937,3 @@ jobs:
           CHECKER: ${{ matrix.platform.checker }}
           TEST_BINARY: ${{ matrix.platform.test_binary }}
         working-directory: bindings/go
-
-  nightly-failure:
-    needs: [ elf-verifier, elf-verifier-aarch64, rust, test, java, java-windows, dotnet, dotnet-windows, node, native,
-             zig, nim, go ]
-    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
-    runs-on: ubuntu-latest
-    permissions:
-      issues: write
-    steps:
-      - name: Report the failure
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          title="Nightly CI failed: $GITHUB_WORKFLOW"
-          issue=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
-            --jq "map(select(.title == \"$title\"))[0].number // empty")
-          if [ -n "$issue" ]; then gh issue comment "$issue" --body "$GITHUB_WORKFLOW: $RUN"
-          else gh issue create --title "$title" --body "$GITHUB_WORKFLOW: $RUN"; fi
