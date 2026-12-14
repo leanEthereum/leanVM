@@ -47,6 +47,8 @@ git tracks, fails the scan. It therefore needs a git work tree and fails without
 only, so `lake-build.py`'s `--dev`, which names `skipKernelTC`, is exempt. The CI
 (`.github/workflows/lean.yml`) and `check-all.sh` both run it.
 """
+import concurrent.futures
+import itertools
 import os
 import re
 import subprocess
@@ -258,7 +260,13 @@ def scan(path: str, top: str = "") -> list[str]:
     rel = os.path.relpath(os.path.realpath(path), top).replace(os.sep, "/") if top else ""
     allowed = {w for f, w in ALLOWED if rel == f}
     seen = set()
-    for pattern, source in ((RAW_PATTERN, text), (CODE_PATTERN, strip_comments(text))):
+    # A match in the stripped text is a match in the raw text at the same place: blanking changes only
+    # a comment's characters, and the character beside a code token that is in a comment is the
+    # comment's first character (`-` or `/`) after the token, its closing `/` or the line's end before
+    # it, which both lookbehinds, the lookahead and `\b` accept. So a text with no raw match has none
+    # once stripped.
+    stripped = strip_comments(text) if CODE_PATTERN.search(text) else ""
+    for pattern, source in ((RAW_PATTERN, text), (CODE_PATTERN, stripped)):
         for m in pattern.finditer(source):
             k = text.count("\n", 0, m.start())
             if m.group(0) not in allowed and k not in seen:
@@ -312,11 +320,19 @@ def main(dirs: list[str]) -> int:
         if os.path.isfile(d):
             hits += scan(d, top)
             continue
+        paths = []
         for root, subdirs, files in os.walk(d):
             subdirs[:] = sorted(s for s in subdirs if s != ".lake")
             for name in sorted(files):
                 if name.endswith(".lean"):
-                    hits += scan(os.path.join(root, name), top)
+                    paths.append(os.path.join(root, name))
+        if len(paths) < 64:
+            results = [scan(p, top) for p in paths]
+        else:
+            with concurrent.futures.ProcessPoolExecutor() as pool:
+                results = list(pool.map(scan, paths, itertools.repeat(top), chunksize=16))
+        for r in results:
+            hits += r
     for h in hits:
         print(h)
     if hits:

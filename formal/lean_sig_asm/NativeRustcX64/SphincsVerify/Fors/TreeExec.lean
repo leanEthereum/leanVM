@@ -34,23 +34,24 @@ def frameS (k : List (Reg64 × Sym)) (b : List (Sym × Nat) := []) : SState :=
 def litS (k : List (Reg64 × Sym)) (off v : Nat) : SState :=
   { frameS k with mem := [⟨0, off, 8, .lit v⟩] }
 
-/-- A level's node address in the signature's image: `3012` plus the variable `0`, the offset
+/-- A level's node address in the signature's image: `2188` plus the variable `0`, the offset
 of the node in the openings. -/
-def raxS : Sym := .bin .add .W64 (.ptr 0 3012) (.var 0)
+def raxS : Sym := .bin .add .W64 (.ptr 0 2188) (.var 0)
 
-/-- The tree counter at `136`. -/
-def cntS : Sym := .load 0 136 8
+/-- The tree counter, R13. -/
+def cntS : Sym := .reg .r13
 
-/-- The address of the root's slot at `13716 + 20 c` (the tree counter loaded from `136`): RSP plus
-four times five times the counter. -/
+/-- The address of the root's slot at `8344 + 20 c` (R13 the tree counter): RSP plus four times
+five times the counter. -/
 def rootSym : Sym := .bin .add .W64 (.ptr 0 0)
   (.bin .mul .W64 (.bin .add .W64 cntS (.bin .mul .W64 cntS (.lit 4))) (.lit 4))
 
-/-- The root's store (`b69` up to the counter's increment) runs with the frame's first `13716`
-bytes, the slots below it and the root's slot (region 2, at offset `-13716` from `rootSym`). -/
+/-- The root's store (`b69` from the `leaq` to the counter's increment) runs with the frame's
+first `8344` bytes, the slots below it and the root's slot (region 2, at offset `-8344` from
+`rootSym`). -/
 def sRoot : SState :=
-  Sym.init [13716, 16, 20] [(.rsp, .ptr 0 0)] [] [(cntS, 17)]
-    (Run.frameAliases ++ [(rootSym, 2, -13716)])
+  Sym.init [8344, 16, 20] [(.rsp, .ptr 0 0)] [] [(cntS, 17)]
+    (Run.frameAliases ++ [(rootSym, 2, -8344)])
 
 end
 
@@ -59,7 +60,7 @@ set_option Elab.async false
 
 /-! ### The leaf -/
 
-sym_block run_b34 := exec b34 (frameS [] [(.reg .rdi, 17)])
+sym_block run_b34 := exec b34 (frameS [(.rbp, .label "memset")] [(.reg .r13, 17)])
 sym_block run_b35 := exec b35 (frameS [(.rbx, .ptr 0 40)])
 sym_block run_b36 := exec b36 (frameS [])
 sym_block run_b37 := exec b37 (frameS [])
@@ -69,33 +70,34 @@ sym_block run_b39 := exec b39 (frameS [])
 /-! ### A level -/
 
 sym_block run_b40a := exec (b40.take 4) (frameS [])
-sym_block run_b40b := exec (b40.drop 4) (frameS [(.rax, raxS), (.rbx, .label "memset")]
+sym_block run_b40b := exec (b40.drop 4) (frameS [(.rax, raxS), (.rbp, .label "memset")]
   [(.var 0, 3740), (.reg .r9, 10)])
-sym_block run_b41 := exec b41 (litS [(.r13, .ptr 0 9368)] 9504 0)
+sym_block run_b41 := exec b41 (litS [(.rbx, .ptr 0 10144)] 10280 0)
 sym_block run_b44 := exec b44 (frameS [])
-sym_block run_b47 := exec b47 (frameS [(.r14, .lit 20), (.r13, .lit 22)])
+sym_block run_b47 := exec b47 (frameS [(.r13, .lit 20), (.r14, .lit 22)])
 sym_block run_b48 := exec b48 (frameS [(.rsi, .lit 42)])
-sym_block run_b49 := exec b49 (frameS [(.r14, .lit 20), (.rbx, .ptr 0 14056), (.rbp, .lit 22),
+sym_block run_b49 := exec b49 (frameS [(.r13, .lit 20), (.rbx, .ptr 0 168), (.rbp, .lit 22),
   (.r15, .label "memcpy")])
-sym_block run_b50 := exec b50 (litS [(.rbp, .lit 22)] 9504 20)
-sym_block run_b46 := exec b46 (frameS [(.r13, .lit 22), (.rbp, .lit 22)])
+sym_block run_b50 := exec b50 (litS [(.rbp, .lit 22)] 10280 20)
+sym_block run_b46 := exec b46 (frameS [(.r14, .lit 22), (.rbp, .lit 22)])
 sym_block run_b54 := exec b54 (frameS [])
-sym_block run_b56 := exec b56 (frameS [(.r14, .lit 42), (.r13, .lit 40)])
+sym_block run_b56 := exec b56 (frameS [(.r13, .lit 42), (.r14, .lit 40)])
 sym_block run_b57 := exec b57 (frameS [(.rsi, .lit 82)])
-sym_block run_b58 := exec b58 (frameS [(.r14, .lit 42), (.rbx, .ptr 0 14856), (.rbp, .lit 40),
+sym_block run_b58 := exec b58 (frameS [(.r13, .lit 42), (.rbx, .ptr 0 14488), (.rbp, .lit 40),
   (.r15, .label "memcpy")])
-sym_block run_b59 := exec b59 (litS [(.rbp, .lit 40)] 9504 42)
-sym_block run_b55 := exec b55 (frameS [(.r13, .lit 40), (.rbp, .lit 40)])
+sym_block run_b59 := exec b59 (litS [(.rbp, .lit 40)] 10280 42)
+sym_block run_b55 := exec b55 (frameS [(.r14, .lit 40), (.rbp, .lit 40)])
 sym_block run_b63 := exec b63 (frameS [(.r15, .label "memcpy")])
-sym_block run_b64 := exec b64 (frameS [(.r14, .lit 82)])
+sym_block run_b64 := exec b64 (frameS [(.r13, .lit 82)])
 sym_block run_b65 := exec b65 (frameS [])
-sym_block run_b66 := exec b66 (frameS [(.r13, .ptr 0 1592), (.r14, .lit 82), (.r15, .label "memcpy")])
-sym_block run_b67 := exec b67 (frameS [(.rbp, .ptr 0 792), (.r14, .lit 82)])
+sym_block run_b66 := exec b66 (frameS [(.rbx, .ptr 0 9144), (.r13, .lit 82), (.r15, .label "memcpy")])
+sym_block run_b67 := exec b67 (frameS [(.r14, .ptr 0 768), (.r13, .lit 82)])
 sym_block run_b68 := exec b68 (frameS [])
 
 /-! ### The root -/
 
-sym_block run_b69a := exec (b69.take 11) sRoot
-sym_block run_b69b := exec (b69.drop 11) (frameS [])
+sym_block run_b69a := exec (b69.take 5) (frameS [])
+sym_block run_b69b := exec ((b69.drop 5).take 5) sRoot
+sym_block run_b69c := exec (b69.drop 10) (frameS [])
 
 end NativeRustcX64.SphincsVerifyProof.Fors.Tree

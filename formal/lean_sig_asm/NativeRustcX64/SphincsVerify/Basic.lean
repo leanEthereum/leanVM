@@ -17,7 +17,7 @@ public import NativeRustcX64.Code.Sphincs.SphincsVerify
 /-!
 # `sphincs_verify` on x86-64: its run, its frame
 
-The machine code of `rustc/sphincs.rs`'s `sphincs_verify` (blocks `b0` to `b108` of
+The machine code of `rustc/sphincs.rs`'s `sphincs_verify` (blocks `b0` to `b109` of
 `NativeRustcX64.Sphincs.SphincsVerify`, raw assembly `rustc/asm/signatures-x86_64.s`). It parses
 the signature into rustc's layout in its frame, hashes the message (`H_msg`: one call of
 `keccak256::hash` on 120 bytes), extracts the digest's fields, recovers the FORS key (17 trees of 10
@@ -28,44 +28,47 @@ root with `PK.root`. It calls `memcpy`, `memset`, `keccak256::hash`, `Hasher::up
 
 ## The frame
 
-The prologue pushes RBP, R15, R14, R13, R12, RBX (48 bytes) and allocates `4 · 4096 + 872` more:
-RSP stays `base = RSP₀ - 17304` (`frameSize`), the saved registers are at `base + 17256`
-(`savedBytes`: RBX, R12, R13, R14, R15, RBP), the return address at `base + 17304`. A call pushes
+The prologue pushes RBP, R15, R14, R13, R12, RBX (48 bytes) and allocates `4 · 4096 + 504` more:
+RSP stays `base = RSP₀ - 16936` (`frameSize`), the saved registers are at `base + 16888`
+(`savedBytes`: RBX, R12, R13, R14, R15, RBP), the return address at `base + 16936`. A call pushes
 its return address at `base - 8`; the deepest callee, `wots_leaf`, uses `wotsLeafStack` bytes
-below it (`sphincsStack`, 20400 bytes below `RSP₀`). The executor's frame: region 0 the frame with
+below it (`sphincsStack`, 20032 bytes below `RSP₀`). The executor's frame: region 0 the frame with
 the return address (`frameRegion` bytes from `base`, RSP `ptr 0 0`), region 1 the 16 bytes below
 it (the slots `call` writes, aliased as `ptr 0 (-8)` and `ptr 0 (-16)`). Offsets from `base`
 (`r.off`), the assembly's `N(%rsp)`; the regions are in `Spec.lean`:
 
 - `8`, `16`, `24`: the layers' counters in the parse, then scratch; `32`: the message pointer,
   scratch after the parse; `40 .. 80`: the public key (`PK.seed` at `40`, `PK.root` at `60`;
-  `Run.Inputs`); `80 .. 100`: the FORS key, then each layer's root (the next layer's message).
-- `128`: `idx & 31` (4 bytes); `132`: the leaf word of layer 0's key as `be32`; `136`: the FORS
-  loop's tree counter; `144`: `idx`; `152`: `idx >> 5`; `160`: the tree word of layer 0's key as
-  `be64`; `168`, `176`, `184`: a FORS tree's opening address, leaf and level counter. The bytes
-  `128`, `144`, `152` (`Spills`) are written by the digest and read by the layers.
-- `192 .. 792`: the paths while parsing (layer 0's at `192`, layer 1's at `292`, layer 2's at
-  `392`).
-- `792`: the parse's staging buffer, then the `H_msg` input (120 bytes, `AtHMsg`), then the `OtsKey`
-  of a layer (layer word at `792`, tree at `800`, leaf at `808`); `1592`: the `H_msg` digest (32
-  bytes), then the leaf `tree_fold` reads (20 bytes).
-- `2392 .. 9164`: the parsed signature (`sigImage`: the paths at `2392 + 100 l`, the randomizer at
-  `2992`, opening `c` at `3012 + 220 c`, layer `l`'s chain values at `6752 + 804 l`, its counter at
-  `7552 + 804 l`).
-- `9168`: an opening while parsing, the `H_msg` input while it is built, then hasher A (344 bytes:
-  the state at `9168`, the buffer at `9368`, `buf_len` at `9504`), and the outputs of `wots_leaf`
-  (the option tag at `9168`, the 40 digits, the leaf at `9209`) and `tree_fold` (20 bytes at
-  `9168`). The parse's staging copies of a layer's chain values (800 bytes each) use `12912`,
-  `14056` and `16456`.
-- `12912`: a FORS node (20 bytes); `13716 .. 14056`: the 17 FORS roots (20 bytes each); `14056`: a
-  hash address (22 bytes); `14856`: a node's two children (40 bytes), `15656`: a copy of a node.
-- `16456`: the index (word); `16464 .. 16600`: the 17 FORS leaves (words).
-- `17256`: the saved registers, `17304`: the return address.
+  `Run.Inputs`).
+- `92`: the leaf word of layer 0's key as `be32`; `108`: `idx & 31` (4 bytes); `112`: `idx`; `120`:
+  `idx >> 5`; `128`: the tree word of layer 0's key as `be64`; `136`: the FORS loop's tree counter
+  (the loop keeps it in R13 and writes it here); `144`, `152`, `160`: a FORS tree's opening address,
+  leaf and level counter. The bytes `108`, `112`, `120` (`Spills`) are written by the digest and
+  read by the layers.
+- `168 .. 768`: the paths while parsing (layer 0's at `168`, layer 1's at `268`, layer 2's at
+  `368`), and a FORS tree's hash address (22 bytes at `168`).
+- `768`: the `H_msg` digest (32 bytes), then the leaf `tree_fold` reads (20 bytes); the `OtsKey` of
+  a layer (layer word at `768`, tree at `776`, leaf at `784`); a FORS tree's address (`768`).
+- `1568 .. 8340`: the parsed signature (`sigImage`: the paths at `1568 + 100 l`, the randomizer at
+  `2168`, opening `c` at `2188 + 220 c`, layer `l`'s chain values at `5928 + 804 l`, its counter at
+  `6728 + 804 l`).
+- `8344`: the parse's staging buffer, then the `H_msg` input (120 bytes, `AtHMsg`), then the 17 FORS
+  roots (20 bytes each, `8344 + 20 t`), the FORS key and then each layer's root (the next layer's
+  message); the key hash reads a copy of the roots at `768`; the last root is compared with `PK.root` at the end (`8344 .. 8364`).
+- `9144`: an opening while parsing, a FORS key's address and a node's children in the parse; `9944`:
+  hasher A (344 bytes: the state at `9944`, the buffer at `10144`, `buf_len` at `10280`), and the
+  outputs of `wots_leaf` (the option tag at `9944`, the 40 digits, the leaf at `9985`) and
+  `tree_fold` (20 bytes at `9944`). The parse's staging copies of a layer's chain values (800
+  bytes each) use `13688`, `15288` and `16088`.
+- `13688`: a FORS node (20 bytes); `14488`: a node's two children (40 bytes), `15288`: a copy of a
+  node.
+- `16088`: the index (word); `16096 .. 16232`: the 17 FORS leaves (words).
+- `16888`: the saved registers, `16936`: the return address.
 
 The regions (`Spec.lean`): the parse `b0 .. b28` and the `H_msg` input (up to `b29`, the call of
 `keccak256::hash`), the digest `b29 .. b33` (`H_msg`, `digest_fields`, the copy of the leaves by
-`memcpy`), the FORS recovery `b34 .. b74` (17 trees, the key), the layers and the final comparison
-`b75 .. b108`.
+`memcpy`), the FORS recovery `b34 .. b75` (17 trees, the key), the layers and the final comparison
+`b76 .. b109`.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof
@@ -76,8 +79,8 @@ open NativeRustc NativeRustc.Keccak NativeRustc.Sphincs LeanVM.Protocol.KeccakHa
 
 /-! ## The frame -/
 
-/-- The frame: the 48 bytes of pushed registers and `4 · 4096 + 872`. -/
-def frameSize : Nat := 48 + 4 * 4096 + 872
+/-- The frame: the 48 bytes of pushed registers and `4 · 4096 + 504`. -/
+def frameSize : Nat := 48 + 4 * 4096 + 504
 
 /-- The executor's frame region: the frame and the return address above it. -/
 def frameRegion : Nat := frameSize + 8
@@ -166,7 +169,7 @@ def Pre [Labels] : Prop :=
 /-- **The frame's invariant**: RSP the base, the pushed registers in place, no byte changed
 outside the stack area (the return address kept), every mapped byte still mapped. -/
 def Frame (m : MachineData) : Prop :=
-  rspOf m = r.base ∧ BytesAt m.dmem (r.off 17256) (savedBytes r.m0) ∧
+  rspOf m = r.base ∧ BytesAt m.dmem (r.off 16888) (savedBytes r.m0) ∧
     SameOutside r.m0.dmem m.dmem r.StackArea ∧ Kept r.m0.dmem m.dmem
 
 /-- Register `x` holds `v`. -/
@@ -177,7 +180,7 @@ def WordAt (m : MachineData) (off : Nat) (v : UInt64) : Prop := BytesAt m.dmem (
 
 /-- The key and the parsed signature in the frame. -/
 def Inputs (m : MachineData) : Prop :=
-  BytesAt m.dmem (r.off 40) r.pkB ∧ BytesAt m.dmem (r.off 2392) (sigImage r.sig)
+  BytesAt m.dmem (r.off 40) r.pkB ∧ BytesAt m.dmem (r.off 1568) (sigImage r.sig)
 
 /-- **Done**: returned to the caller, RSP 8 above, with `v` in RAX, no byte changed outside the
 stack area, its registers and memory kept. -/

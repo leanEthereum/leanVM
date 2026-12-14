@@ -82,7 +82,7 @@ try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 0, 1023);
      Aggregate leaf = LeanPq.aggregate(
          List.of(),
          List.of(new XmssSignedMessage(xmss.publicKey(), message40, 7, xmss.sign(message40, 7))),
-         List.of(new SignedMessage(sphincs.publicKey(), message40, sphincs.sign(message40))));
+         List.of(new SphincsSignedMessage(sphincs.publicKey(), message40, sphincs.sign(message40))));
      Aggregate root = LeanPq.aggregate(List.of(leaf), List.of(), List.of());
      Aggregate received = Aggregate.fromBytes(root.toBytes(), root.xmssClaims(), root.sphincsClaims())) {
     List<SignatureClaim> xmssClaims = received.xmssClaims();

@@ -29,7 +29,6 @@ def test_reproduces_the_known_answer():
     assert lpq.sphincs_verify(public_key, MESSAGE, signature) is None
 
 
-
 def test_the_xmss_known_answer_verifies_at_its_leaf_index_only():
     public_key, signature = fixture(XMSS_KNOWN_ANSWER)
     assert lpq.xmss_verify(public_key, MESSAGE, XMSS_LEAF_INDEX, signature) is None

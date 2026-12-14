@@ -221,6 +221,19 @@ suite "lean_pq":
     nilKey.close()
     check nilKey.toBytes().isErr()
 
+  test "aggregates a four-byte leaf index":
+    # The known answer's leaf index: it needs four bytes and has bit 31 set.
+    let
+      leaf = xmssKnownLeafIndex
+      key = XmssSecretKey.fromSeedPruned(filled(6), leaf, leaf).expect("key")
+      publicKey = key.publicKey().expect("public key")
+      signature = key.sign(message, leaf).expect("signature")
+    check:
+      LeanPqAggregate.init(xmss = [XmssSignedMessage(
+        publicKey: publicKey, message: message, leafIndex: leaf, signature: signature)]).isOk()
+      LeanPqAggregate.init(xmss = [XmssSignedMessage(
+        publicKey: publicKey, message: message, leafIndex: leaf + 1, signature: signature)]).isErr()
+
   test "aggregates recursively and round trips through bytes":
     let
       xmssKey = XmssSecretKey.fromSeedPruned(filled(3), 0, 15).expect("key")

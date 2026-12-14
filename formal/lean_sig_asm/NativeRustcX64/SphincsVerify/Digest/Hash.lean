@@ -8,9 +8,9 @@ public import NativeRustc.Sphincs.Digest
 /-!
 # `H_msg` (x86-64)
 
-From `AtHMsg` at `b29`: `keccak256::hash` of the 120 bytes at `792` into `1592` (`hash_step`), then
-the alignment `b30` (`align_step`): at `b31` the digest `hdigest` (the model's `hMsg`) is at `1592`,
-RBP is `0` and RBX `9168`, the loop's first turn (`LoopInv`).
+From `AtHMsg` at `b29`: `keccak256::hash` of the 120 bytes at `8344` into `768` (`hash_step`), then
+the alignment `b30` (`align_step`): at `b31` the digest `hdigest` (the model's `hMsg`) is at `768`,
+R13 is `0` and RBX `9944`, the loop's first turn (`LoopInv`).
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Digest
@@ -22,10 +22,10 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym NativeRustcX64.Sphincs.S
 /-- `H_msg`'s digest, the model's `hMsg`. -/
 def hdigest (r : Run) : List UInt8 := hMsg r.sig.randomizer r.seed r.pk.root r.msgB
 
-/-- After `keccak256::hash`: what the digest keeps, RBP `0`, RBX `9168`, `hdigest` at `1592`. -/
+/-- After `keccak256::hash`: what the digest keeps, R13 `0`, RBX `9944`, `hdigest` at `768`. -/
 def Hashed (r : Run) [Labels] (m : MachineData) : Prop :=
-  Keep r m ∧ Run.RegIs m .rbp 0 ∧ Run.RegIs m .rbx (r.off 9168) ∧
-    BytesAt m.dmem (r.off 1592) (hdigest r)
+  Keep r m ∧ Run.RegIs m .r13 0 ∧ Run.RegIs m .rbx (r.off 9944) ∧
+    BytesAt m.dmem (r.off 768) (hdigest r)
 
 end
 
@@ -47,7 +47,7 @@ variable [Labels]
 /-- **`keccak256::hash(o, d, n)`**'s precondition. -/
 theorem hash_pre (r : Run) (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {o d n : Nat}
     (h0 : Run.RegIs m .rdi (r.off o)) (h1 : Run.RegIs m .rsi (r.off d)) (h2 : (reg m .rdx).toNat = n)
-    (hn : n < 136) (ho : o + 32 ≤ 17304) (hd : d + n ≤ 17304) : HashPre m := by
+    (hn : n < 136) (ho : o + 32 ≤ 16936) (hd : d + n ≤ 16936) : HashPre m := by
   simp only [HashPre]
   rw [h2, show reg m .rdi = r.off o from h0, show reg m .rsi = r.off d from h1]
   have hN : hashStack ≤ wotsLeafStack := by decide
@@ -79,17 +79,17 @@ theorem hash_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : C
   obtain ⟨hF, hI, h14, hbx, hbp, hB⟩ := hA
   refine Run.frameCall r hp hpre b29_in_code (j' := b30Offset) b29_next run_b29 (by decide) rfl
     ⟨hF, hI⟩ (knownOK_ptr h14 (knownOK_nil m _)) hc.2.2.2.2.2 fun m₁ hm₁ hc₁ hI₁ hkb ↦ ?_
-  have r0 := regIs_ptr hm₁ (y := .rdi) (o := 1592) rfl
-  have r1 := regIs_ptr hm₁ (y := .rsi) (o := 792) rfl
+  have r0 := regIs_ptr hm₁ (y := .rdi) (o := 768) rfl
+  have r1 := regIs_ptr hm₁ (y := .rsi) (o := 8344) rfl
   have r2 := rdx_lit hm₁ (c := 120) rfl (by decide)
   have hl := length_hmsgInput r
-  have hbs : BytesAt m₁.dmem (r.off 792) r.hmsgInput :=
-    hkb 792 _ (by rw [hl]; omega) (by rw [hl]; decide) hB
+  have hbs : BytesAt m₁.dmem (r.off 8344) r.hmsgInput :=
+    hkb 8344 _ (by rw [hl]; omega) (by rw [hl]; decide) hB
   refine ⟨hash_pre r hpre hc₁ r0 r1 r2 (by omega) (by omega) (by omega), fun m₂ hsp hQ ↦ ?_⟩
   obtain ⟨hB', hout, hS⟩ := hash_out r r0 r1 r2 hQ
-  have hK₂ := Keep.of_call hpre hc₁ hI₁ hS hsp (a := 1592) (n := 32) (N := hashStack)
+  have hK₂ := Keep.of_call hpre hc₁ hI₁ hS hsp (a := 768) (n := 32) (N := hashStack)
     (by unfold Scratch; omega) (by decide) hout
-  have e : bytesOf m₁.dmem (r.off 792) 120 = r.hmsgInput := by
+  have e : bytesOf m₁.dmem (r.off 8344) 120 = r.hmsgInput := by
     have := bytesOf_of_bytesAt hbs
     rwa [hl] at this
   rw [e] at hB'
@@ -105,7 +105,7 @@ theorem align_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
   refine Run.frameFall r hp hpre b30_in_code (j' := b31Offset) b30_next (by decide) run_b30
     (by decide) rfl hK (knownOK_nil m _) fun m₁ hm₁ hK₁ hkb ↦ ?_
   exact .done _ ⟨rfl, by decide, hK₁, regIs_keep hm₁ rfl hbp, regIs_keep hm₁ rfl hbx,
-    hkb 1592 _ (by rw [length_hdigest]; omega) (by rw [length_hdigest]; decide) hD,
+    hkb 768 _ (by rw [length_hdigest]; omega) (by rw [length_hdigest]; decide) hD,
     fun i hi ↦ absurd hi (by rw [length_leavesBytes]; omega)⟩
 
 end

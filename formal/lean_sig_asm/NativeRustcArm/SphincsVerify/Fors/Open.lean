@@ -6,8 +6,8 @@ public import NativeRustcArm.SphincsVerify.Fors.Glue
 /-!
 # A tree's opening in the frame
 
-`Run.secret_mem`: tree `c`'s secret at `740 + 220 c + 200`; `Run.pathNode_mem`: its path's node `z`
-at `740 + 220 c + 20 z`, both read from `Inputs`.
+`Run.secret_mem`: tree `c`'s secret at `732 + 220 c + 200`; `Run.pathNode_mem`: its path's node `z`
+at `732 + 220 c + 20 z`, both read from `Inputs`.
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof
@@ -52,7 +52,7 @@ theorem forsMem_uniform : ∀ x ∈ r.sig.fors.map openingMem, x.length = 220 :=
 
 /-- **Tree `c`'s secret in the frame.** -/
 theorem secret_mem {m : MachineData} (h : r.Inputs m) {c : Nat} (hc : c < 17) :
-    BytesAt m.dmem (r.off (740 + 220 * c + 200)) (r.openingOf c).secret := by
+    BytesAt m.dmem (r.off (732 + 220 * c + 200)) (r.openingOf c).secret := by
   have h1 := bytesAt_slice' h.2.1 (220 * c + 200) 20
   have hi : c < (r.sig.fors.map openingMem).length := by
     rw [List.length_map, r.fors_length]; exact hc
@@ -72,12 +72,12 @@ theorem secret_mem {m : MachineData} (h : r.Inputs m) {c : Nat} (hc : c < 17) :
       r.length_path hc]
   unfold openingMem at h1
   rw [List.drop_left' hl, List.take_of_length_le (by rw [r.length_secret hc])] at h1
-  rw [show 740 + 220 * c + 200 = 740 + (220 * c + 200) by omega]
+  rw [show 732 + 220 * c + 200 = 732 + (220 * c + 200) by omega]
   exact h1
 
 /-- **Tree `c`'s path node `z` in the frame.** -/
 theorem pathNode_mem {m : MachineData} (h : r.Inputs m) {c z : Nat} (hc : c < 17) (hz : z < 10) :
-    BytesAt m.dmem (r.off (740 + 220 * c + 20 * z)) (r.pathNode c z) := by
+    BytesAt m.dmem (r.off (732 + 220 * c + 20 * z)) (r.pathNode c z) := by
   have h1 := bytesAt_slice' h.2.1 (220 * c + 20 * z) 20
   have hi : c < (r.sig.fors.map openingMem).length := by
     rw [List.length_map, r.fors_length]; exact hc
@@ -107,7 +107,7 @@ theorem pathNode_mem {m : MachineData} (h : r.Inputs m) {c z : Nat} (hc : c < 17
       Option.getD_some]
     exact List.take_of_length_le (by rw [hu _ (List.getElem_mem _)])
   rw [h2] at h1
-  rw [show 740 + 220 * c + 20 * z = 740 + (220 * c + 20 * z) by omega]
+  rw [show 732 + 220 * c + 20 * z = 732 + (220 * c + 20 * z) by omega]
   exact h1
 
 end Run

@@ -56,6 +56,15 @@ impl ExpandedKey {
     }
 }
 
+// Not in the verifier's build: the pinned assembly holds `ExpandedKey::new`, and a drop would move it.
+#[cfg(feature = "std")]
+impl Drop for ExpandedKey {
+    fn drop(&mut self) {
+        wipe(&mut self.sk_seed);
+        wipe(&mut self.sk_prf);
+    }
+}
+
 /// What a signature carries for one layer: the one-time signature of what the
 /// layer below gives. Its key's path is [`sig_path`](crate::internals::sig_path).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -400,6 +409,7 @@ mod tests {
         (0..hex.len()).step_by(2).map(byte).collect()
     }
 
+    #[cfg(feature = "std")]
     fn known_seed() -> SecretKey {
         core::array::from_fn(|i| (37 * i + 11) as u8)
     }
@@ -494,7 +504,23 @@ mod tests {
         assert_eq!(off_sums, want);
     }
 
+    /// `R + 1` carries across bytes and wraps at `2^160`.
+    #[cfg(feature = "std")]
+    #[test]
+    fn next_randomizer_carries() {
+        let with_head = |head: [u8; 3], tail: u8| -> Digest {
+            let mut r = [tail; N];
+            r[..3].copy_from_slice(&head);
+            r
+        };
+        assert_eq!(next_randomizer(with_head([1, 2, 3], 0xff)), with_head([1, 2, 4], 0));
+        assert_eq!(next_randomizer(with_head([1, 2, 0xff], 0xff)), with_head([1, 3, 0], 0));
+        assert_eq!(next_randomizer([0xff; N]), [0; N]);
+        assert_eq!(next_randomizer([0; N]), core::array::from_fn(|k| u8::from(k == N - 1)));
+    }
+
     /// Writes the known-answer files from the known seed and message. Run once with `--ignored`.
+    #[cfg(feature = "std")]
     #[test]
     #[ignore]
     fn write_known_answers() {

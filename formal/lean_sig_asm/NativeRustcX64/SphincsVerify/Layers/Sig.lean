@@ -7,8 +7,8 @@ public import NativeRustc.HashBytes
 # The parsed signature as the model's, and the lengths of the model's values
 
 `ctrOf`, `chainsOf`: layer `l`'s counter and chain values. From the parsed signature in memory
-(`sigImage`, at `2392`): layer `l`'s chain values at `6752 + 804 l` (`chain_digests`), its counter
-at `7552 + 804 l` (`ctr_bytes`), its path at `2392 + 100 l` (`path_digests`). Every digest is 20
+(`sigImage`, at `1568`): layer `l`'s chain values at `5928 + 804 l` (`chain_digests`), its counter
+at `6728 + 804 l` (`ctr_bytes`), its path at `1568 + 100 l` (`path_digests`). Every digest is 20
 bytes: `th` (`length_th`), the FORS key (`length_forsPk`), a folded path (`length_treeFold`); a
 one-time leaf's codeword has 40 digits (`length_wotsLeaf`).
 -/
@@ -32,12 +32,12 @@ public section
 /-! ## From memory -/
 
 section
-variable (r : Run) {d : DataMem} (hsig : BytesAt d (r.off 2392) (sigImage r.sig))
+variable (r : Run) {d : DataMem} (hsig : BytesAt d (r.off 1568) (sigImage r.sig))
 include hsig
 
 /-- **Layer `l`'s chain values** in memory are the model's. -/
 theorem chain_digests {l : Nat} (hl : l < 3) :
-    digestsOfMem d (r.off (6752 + 804 * l)) 40 = chainsOf r l := by
+    digestsOfMem d (r.off (5928 + 804 * l)) 40 = chainsOf r l := by
   have hsp := sigParts r.hsig (sb := r.sigB) hsig
   interval_cases l
   · have := hsp.ch0
@@ -54,7 +54,7 @@ theorem chain_digests {l : Nat} (hl : l < 3) :
     rfl
 
 /-- **Layer `l`'s counter** in memory is the model's, little-endian. -/
-theorem ctr_bytes {l : Nat} (hl : l < 3) : BytesAt d (r.off (7552 + 804 * l)) (le32 (ctrOf r l)) := by
+theorem ctr_bytes {l : Nat} (hl : l < 3) : BytesAt d (r.off (6728 + 804 * l)) (le32 (ctrOf r l)) := by
   have hsp := sigParts r.hsig (sb := r.sigB) hsig
   have h4 : ∀ k, k + 4 ≤ 6772 → (slice r.sigB k 4).length = 4 := fun k hk ↦
     length_slice (by rw [r.hsig]; exact hk)
@@ -74,7 +74,7 @@ theorem ctr_bytes {l : Nat} (hl : l < 3) : BytesAt d (r.off (7552 + 804 * l)) (l
 
 /-- **Layer `l`'s path** in memory is the model's. -/
 theorem path_digests {l : Nat} (hl : l < 3) :
-    digestsOfMem d (r.off (2392 + 100 * l)) (layerHeights.getD l 0) = r.sig.path l := by
+    digestsOfMem d (r.off (1568 + 100 * l)) (layerHeights.getD l 0) = r.sig.path l := by
   have hsp := sigParts r.hsig (sb := r.sigB) hsig
   interval_cases l
   · have := hsp.p0

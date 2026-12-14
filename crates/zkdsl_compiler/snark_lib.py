@@ -229,9 +229,8 @@ def keccak(
     (all of them by default). A cell wholly past `len` must be a literal 0 (a
     compile error otherwise); the bytes past `len` in the cell where the message
     ends must be zero, which the circuit does not enforce. `out` receives the
-    digest when it is a 2-cell run, or its first cell when it is a 1-cell run
-    (write-once: if `out` was already written, this asserts it equals the
-    result).
+    digest, a 2-cell run (write-once: if `out` was already written, this
+    asserts it equals the result).
 
     `state=` makes it the Fiat-Shamir duplex step in overwrite mode, with no
     padding: the eight message cells are lanes 0..16, lanes 16..25 are those of
@@ -295,6 +294,6 @@ def keccak_row(
       all thirteen cells of the output state, in the layout `out_odd` names;
       `two` its first two cells, 32 bytes; `place=o` (an even byte offset
       below 16) the output's first 20 bytes at byte `o` of two cells (three
-      when o is 14), their other bytes kept as they stand. `out_odd` only
-      with `state`."""
+      when o is 14); the honest executor keeps their other bytes, which the
+      proof does not pin. `out_odd` only with `state`."""
     _ = cells, out, cap, x0, x1, odd, out_odd, val, state, two, place

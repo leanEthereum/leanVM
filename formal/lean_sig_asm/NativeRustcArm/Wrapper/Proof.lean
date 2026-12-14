@@ -28,7 +28,7 @@ open Native.SphincsVerifier
 
 @[expose] public section
 
-/-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + 20272 = 20288`). -/
+/-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + 19888 = 19904`). -/
 abbrev wrapperStackSize : Nat := 16 + sphincsStackSize
 
 /-- Non-wrapping read-only byte buffer at `addr`, disjoint from the wrapper's `wrapperStackSize`-byte

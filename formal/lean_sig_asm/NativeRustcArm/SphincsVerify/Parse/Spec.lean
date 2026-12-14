@@ -57,37 +57,36 @@ theorem layerBytes_eq {l : Nat} (hl : l < 3) :
 theorem parse_atDigest {m : MachineData} (h : PS r sd18 (L27 r) kn25 (cr27 r) m) :
     r.AtDigest m := by
   obtain ⟨hF, hSp, hL, hK, hC⟩ := h
-  have hpk : BytesAt m.dmem (r.off 80) r.pkBytes := hL (pk0 r) (by simp [L27, Lq26, B0])
-  have hmsg : BytesAt m.dmem (r.off 72) (wordBytes (UInt64.ofBitVec r.msgPtr)) :=
+  have hpk : BytesAt m.dmem (r.off 72) r.pkBytes := hL (pk0 r) (by simp [L27, Lq26, B0])
+  have hmsg : BytesAt m.dmem (r.off 64) (wordBytes (UInt64.ofBitVec r.msgPtr)) :=
     hL (msg0 r) (by simp [L27, Lq26, B0])
-  have h48 : BytesAt m.dmem (r.off 48) (wordBytes (UInt64.ofBitVec (r.off 740))) :=
-    hSp ⟨48, 8, wordBytes (UInt64.ofBitVec (r.off 740)), length_wordBytes _⟩ (by simp [spillFacts, sd18])
-  have hrand : BytesAt m.dmem (r.off 720) r.sig.randomizer := hL (rand2 r) (by simp [L27, Lq26])
-  have hfors : BytesAt m.dmem (r.off 740) (r.openPre 17) := hL (fors2 r) (by simp [L27, Lq26])
-  have hpaths : BytesAt m.dmem (r.off 120) (ParseMem.pbytesB r.sigBytes) := hL (paF r) (by simp [L27])
-  have hch0 : BytesAt m.dmem (r.off 4480) (slice r.sigBytes 3764 800) :=
-    hL (ch0 r 4480) (by simp [L27, Lq26])
-  have hch1 : BytesAt m.dmem (r.off 5284) (slice r.sigBytes 4668 800) :=
-    hL (ch1 r 5284) (by simp [L27, Lq26])
-  have hch2 : BytesAt m.dmem (r.off 6088) (slice r.sigBytes 5572 800) := hL (ch2 r 6088) (by simp [L27])
-  have hc0 : BytesAt m.dmem (r.off 5280) (slice r.sigBytes 3760 4).reverse :=
-    hL (cf r 5280 3760 (by decide)) (by simp [L27, Lq26])
-  have hc1 : BytesAt m.dmem (r.off 6084) (slice r.sigBytes 4664 4).reverse :=
-    hL (cf r 6084 4664 (by decide)) (by simp [L27])
-  have hc2 : BytesAt m.dmem (r.off 6888) (slice r.sigBytes 5568 4).reverse :=
-    hL (cf r 6888 5568 (by decide)) (by simp [L27])
+  have h48 : BytesAt m.dmem (r.off 48) (wordBytes (UInt64.ofBitVec (r.off 732))) :=
+    hSp ⟨48, 8, wordBytes (UInt64.ofBitVec (r.off 732)), length_wordBytes _⟩ (by simp [spillFacts, sd18])
+  have hrand : BytesAt m.dmem (r.off 712) r.sig.randomizer := hL (rand2 r) (by simp [L27, Lq26])
+  have hfors : BytesAt m.dmem (r.off 732) (r.openPre 17) := hL (fors2 r) (by simp [L27, Lq26])
+  have hpaths : BytesAt m.dmem (r.off 112) (ParseMem.pbytesB r.sigBytes) := hL (paF r) (by simp [L27])
+  have hch0 : BytesAt m.dmem (r.off 4472) (slice r.sigBytes 3764 800) :=
+    hL (ch0 r 4472) (by simp [L27, Lq26])
+  have hch1 : BytesAt m.dmem (r.off 5276) (slice r.sigBytes 4668 800) :=
+    hL (ch1 r 5276) (by simp [L27, Lq26])
+  have hch2 : BytesAt m.dmem (r.off 6080) (slice r.sigBytes 5572 800) := hL (ch2 r 6080) (by simp [L27])
+  have hc0 : BytesAt m.dmem (r.off 5272) (slice r.sigBytes 3760 4).reverse :=
+    hL (cf r 5272 3760 (by decide)) (by simp [L27, Lq26])
+  have hc1 : BytesAt m.dmem (r.off 6076) (slice r.sigBytes 4664 4).reverse :=
+    hL (cf r 6076 4664 (by decide)) (by simp [L27])
+  have hc2 : BytesAt m.dmem (r.off 6880) (slice r.sigBytes 5568 4).reverse :=
+    hL (cf r 6880 5568 (by decide)) (by simp [L27])
   have l800 : ∀ s, s + 800 ≤ 6772 → (slice r.sigBytes s 800).length = 800 := fun s hs ↦ by
     simp [slice, r.hsig]; omega
-  refine ⟨hF, ⟨hpk, ?_, ?_, ?_, ?_, ?_, hrand⟩, hmsg, h48, hK (.X22, .f 7520) (by simp [kn25]),
-    hK (.X23, .f 14464) (by simp [kn25]), hK (.X24, .f 16064) (by simp [kn25])⟩
+  refine ⟨hF, ⟨hpk, ?_, ?_, ?_, ?_, ?_, hrand⟩, hmsg, h48, hK (.X23, .f 15256) (by simp [kn25, kn23])⟩
   · rw [forsMem_eq]; exact hfors
   · rw [pathsMem_eq]; exact hpaths
   · rw [layerBytes_eq r (by decide : 0 < 3)]
-    exact bytesAt_cat (r := r) (o := 4480) (n := 800) (l800 3764 (by omega)) hch0 hc0
+    exact bytesAt_cat (r := r) (o := 4472) (n := 800) (l800 3764 (by omega)) hch0 hc0
   · rw [layerBytes_eq r (by decide : 1 < 3)]
-    exact bytesAt_cat (r := r) (o := 5284) (n := 800) (l800 4668 (by omega)) hch1 hc1
+    exact bytesAt_cat (r := r) (o := 5276) (n := 800) (l800 4668 (by omega)) hch1 hc1
   · rw [layerBytes_eq r (by decide : 2 < 3)]
-    exact bytesAt_cat (r := r) (o := 6088) (n := 800) (l800 5572 (by omega)) hch2 hc2
+    exact bytesAt_cat (r := r) (o := 6080) (n := 800) (l800 5572 (by omega)) hch2 hc2
 
 variable [NativeRustcArm.Host]
 

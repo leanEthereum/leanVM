@@ -6,7 +6,7 @@ public import NativeRustcX64.SphincsVerify.Compose
 /-!
 # The layers: `layers_spec : LayersSpec`
 
-From `AtLayers` at `b75`: layer 0 (`wots0`, `tree0`), layer 1 (`wots1`, `tree1`), layer 2 (`wots2`,
+From `AtLayers` at `b76`: layer 0 (`wots0`, `tree0`), layer 1 (`wots1`, `tree1`), layer 2 (`wots2`,
 `tree2`), the comparison with `PK.root` (`final_cmp`); a layer without a codeword returns `0`. The
 model's `layersFrom` unfolds along the same path (`rf_none`, `rf_some`).
 -/
@@ -47,12 +47,12 @@ theorem rf_three (r : Run) (s : List UInt8) : r.resultFrom 3 s = (s == r.pkB.dro
 
 variable [Host]
 
-/-- **The layers**: from `AtLayers` at `b75`, the machine returns what verification gives from the
+/-- **The layers**: from `AtLayers` at `b76`, the machine returns what verification gives from the
 layers on. -/
 theorem layers_spec : LayersSpec := by
   intro r hp _hc hl _hk hpre m hm
-  obtain ⟨hF, hIn, hbx, h15, hmsg, hbits⟩ := hm
-  refine Eventually.bind (wots0 r hp hpre hl ⟨hF, hIn, hbits⟩ hbx h15 hmsg) fun st h0 ↦ ?_
+  obtain ⟨hF, hIn, h14, hbx, hmsg, hbits⟩ := hm
+  refine Eventually.bind (wots0 r hp hpre hl ⟨hF, hIn, hbits⟩ h14 hbx hmsg) fun st h0 ↦ ?_
   rcases h0 with ⟨hnone, hd⟩ | ⟨x0, leaf0, hres0, hpc0, hLI0, hkey0, hleaf0, hlen0, h120⟩
   · exact .done _ (by rw [rf_none r (l := 0) (by decide) hnone]; exact hd)
   obtain ⟨m0, pc0⟩ := st

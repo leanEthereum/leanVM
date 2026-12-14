@@ -7,9 +7,9 @@ public import NativeRustc.Sphincs.ParseMem
 /-!
 # The parse, part 1: the prologue (`b0`) and the openings' state (`OS`, x86-64)
 
-`b0` pushes the callee-saved registers, probes and allocates the 17304-byte frame, keeps `sigPtr`
+`b0` pushes the callee-saved registers, probes and allocates the 16936-byte frame, keeps `sigPtr`
 in R12, stores `msgPtr` at `32`, copies the 40-byte public key to `40`, and sets up the openings
-loop's registers (`R15 = 0`, `R14 = 792`, `R13 = 812`). Result: `OS 0` at `b1` (`prologue_spec`).
+loop's registers (`R15 = 0`, `R14 = 8344`, `R13 = 8364`). Result: `OS 0` at `b1` (`prologue_spec`).
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Parse
@@ -23,13 +23,13 @@ open NativeRustc NativeRustc.Sphincs NativeRustc.Sphincs.ParseMem NativeRustcX64
 def base3 (r : Run) : List (Nat × Nat × List UInt8) :=
   [(32, 8, wordBytes (UInt64.ofBitVec r.msgPtr)), (40, 40, r.pkB)]
 
-/-- **The openings' loop at turn `c`**: the first `c` openings at `9168`; R12 `sigPtr`, R15 `220 c`,
-R14 `792`, R13 `812`. -/
+/-- **The openings' loop at turn `c`**: the first `c` openings at `9944`; R12 `sigPtr`, R15 `220 c`,
+R14 `8344`, R13 `8364`. -/
 def OS (r : Run) [Labels] (c : Nat) (m : MachineData) : Prop :=
   r.Frame m ∧ Facts r m.dmem (base3 r) ∧
-    BytesAt m.dmem (r.off 9168) ((List.range c).map (obytesB r.sigB)).flatten ∧
+    BytesAt m.dmem (r.off 9944) ((List.range c).map (obytesB r.sigB)).flatten ∧
     Run.RegIs m .r12 r.sigPtr ∧ Run.RegIs m .r15 (BitVec.ofNat 64 (220 * c)) ∧
-    Run.RegIs m .r14 (r.off 792) ∧ Run.RegIs m .r13 (r.off 812)
+    Run.RegIs m .r14 (r.off 8344) ∧ Run.RegIs m .r13 (r.off 8364)
 
 end
 
@@ -58,7 +58,7 @@ theorem prologue_spec (hp : Placed code r.k) (hpre : r.Pre) :
     · apply Match.withKnownBytes
       · exact match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, rfl, trivial⟩
           ⟨by
-            show rspOf r.m0 = r.base + BitVec.ofInt 64 ((17304 : Nat) : Int)
+            show rspOf r.m0 = r.base + BitVec.ofInt 64 ((16936 : Nat) : Int)
             rw [BitVec.ofInt_natCast]
             simp [Run.base, frameSize],
           by
@@ -78,7 +78,7 @@ theorem prologue_spec (hp : Placed code r.k) (hpre : r.Pre) :
       simpa [Sym.eval, Env.base, regsPk, Run.frameRegs] using
         r.got_byte hpre hS0 (by simp : "memset" ∈ _) hi
   refine exec_then_ro hk run_b0 hwf (fun _ h ↦ nomatch h) hm fun st hm' hpc ↦ .done _ ?_
-  have h0 : (envExt r.m0 (regsPk r) (fun _ ↦ 0) 0).regions[0]? = some (r.base, 17312) := rfl
+  have h0 : (envExt r.m0 (regsPk r) (fun _ ↦ 0) 0).regions[0]? = some (r.base, 16944) := rfl
   have hF : r.Frame st.data := by
     refine ⟨?_, ?_, (hm'.sameOutside_ro hwf).mono (written_stack r hpre h0 rfl (by decide)),
       hm'.kept_ro hwf⟩
@@ -88,12 +88,12 @@ theorem prologue_spec (hp : Placed code r.k) (hpre : r.Pre) :
       simp only [List.length_map, List.length_cons, List.length_nil] at hi
       rw [off_add, Run.off]
       interval_cases i
-      · exact bytesAt_reg hm' h0 (o := 17256) (x := .rbx) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 17264) (x := .r12) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 17272) (x := .r13) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 17280) (x := .r14) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 17288) (x := .r15) (by decide) (by decide) rfl
-      · exact bytesAt_reg hm' h0 (o := 17296) (x := .rbp) (by decide) (by decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 16888) (x := .rbx) (by decide) (by decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 16896) (x := .r12) (by decide) (by decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 16904) (x := .r13) (by decide) (by decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 16912) (x := .r14) (by decide) (by decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 16920) (x := .r15) (by decide) (by decide) rfl
+      · exact bytesAt_reg hm' h0 (o := 16928) (x := .rbp) (by decide) (by decide) rfl
   have hmp : BytesAt st.data.dmem (r.off 32) (wordBytes (UInt64.ofBitVec r.msgPtr)) :=
     bytesAt_reg hm' h0 (o := 32) (x := .rsi) (by decide) (by decide) rfl
   have hpk : BytesAt st.data.dmem (r.off 40) r.pkB :=

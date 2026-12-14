@@ -1347,7 +1347,7 @@ fn lean_sphincs_signer_at_top_leaf(top: u32) -> LeanSphincsSigner {
 /// path windows above the kept subtree run.
 #[test]
 fn aggregate_unkept_top_leaves() {
-    let signers = [0x3FFFF, 0x2A5C3].map(lean_sphincs_signer_at_top_leaf);
+    let signers = [0xFFFFF, 0xAA555].map(lean_sphincs_signer_at_top_leaf);
     assert_eq!(prove(&[], &[], &signers).0.lean_sphincs.len(), signers.len());
 }
 

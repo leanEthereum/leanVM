@@ -44,7 +44,7 @@ theorem memcpy_pure (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : L
     {L : List (Nat × Nat × List UInt8)} (hL : Facts r m.dmem L) (hok : factsOK S' L = true)
     {a s n : Nat} (hap : factsApart L a n = true) {bs : List UInt8}
     (hsrc : BytesAt m.dmem (r.off s) bs) (hl : bs.length = n) (hsok : noW0 S' s n = true)
-    (ha : a + n ≤ 17256) (hs : s + n ≤ 17304) (hd : a + n ≤ s ∨ s + n ≤ a)
+    (ha : a + n ≤ 16888) (hs : s + n ≤ 16936) (hd : a + n ≤ s ∨ s + n ≤ a)
     {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ →
       Run.RegIs m₁ .rdi (r.off a) ∧ Run.RegIs m₁ .rsi (r.off s) ∧ (reg m₁ .rdx).toNat = n ∧

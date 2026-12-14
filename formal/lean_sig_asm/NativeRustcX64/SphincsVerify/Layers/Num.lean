@@ -92,9 +92,9 @@ theorem leaf2_low (idx : UInt64) (h : idx.toNat < 2 ^ 30) (x : BitVec 64)
 
 /-- **A key's bytes** from its three fields. -/
 theorem bytesAt_keyBytes (r : Run) {d : DataMem} {k : OtsKey}
-    (h0 : BytesAt d (r.off 792) (wordBytes k.layer.toUInt64))
-    (h1 : BytesAt d (r.off 800) (wordBytes k.tree)) (h2 : BytesAt d (r.off 808) (le32 k.leaf)) :
-    BytesAt d (r.off 792) (keyBytes k) :=
+    (h0 : BytesAt d (r.off 768) (wordBytes k.layer.toUInt64))
+    (h1 : BytesAt d (r.off 776) (wordBytes k.tree)) (h2 : BytesAt d (r.off 784) (le32 k.leaf)) :
+    BytesAt d (r.off 768) (keyBytes k) :=
   BytesAt.append h0 (by
     rw [length_wordBytes, Run.off_add]
     exact BytesAt.append h1 (by rw [length_wordBytes, Run.off_add]; exact h2))

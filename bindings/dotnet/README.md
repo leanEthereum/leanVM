@@ -69,7 +69,7 @@ using SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(otherSeed32);
 using Aggregate leaf = LeanPq.Aggregate(
     [],
     [new XmssSignedMessage(xmss.GetPublicKey(), message40, 7, xmss.Sign(message40, 7))],
-    [new SignedMessage(sphincs.GetPublicKey(), message40, sphincs.Sign(message40))]);
+    [new SphincsSignedMessage(sphincs.GetPublicKey(), message40, sphincs.Sign(message40))]);
 using Aggregate root = LeanPq.Aggregate([leaf], [], []);
 using Aggregate received = Aggregate.FromBytes(root.ToBytes(), root.GetXmssClaims(), root.GetSphincsClaims());
 IReadOnlyList<SignatureClaim> xmssClaims = received.GetXmssClaims();

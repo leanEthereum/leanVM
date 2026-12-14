@@ -7,7 +7,7 @@ public import NativeRustc.Sphincs.SigMem
 # The FORS region's model (x86-64)
 
 Lengths of the model's pieces: `th` and the FORS roots (`Run.length_forsRoot`,
-`Run.length_forsRoots`: the 340 bytes at `13716` for 17), the parsed signature's image
+`Run.length_forsRoots`: the 340 bytes at `8344` for 17), the parsed signature's image
 (`Run.length_sig`), and the FORS key as `th` of the roots (`Run.forsPk_eq`).
 -/
 

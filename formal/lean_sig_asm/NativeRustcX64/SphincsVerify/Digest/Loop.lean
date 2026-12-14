@@ -7,9 +7,9 @@ public import NativeRustcX64.SphincsVerify.Bswap
 /-!
 # `digest_fields`' leaves: the loop `b31` (x86-64)
 
-`.LSphincsVerify_3` (the start of `b31`): turn `c` (RBP `10 c`, RBX the address `9168 + 8 c`) reads
-bits `10 c .. 10 c + 9` of `h_msg` (`H`, at `1592`) and stores leaf `c` at RBX (`LoopInv`); after
-17 turns it falls through to `b32` with the 17 leaves' words at `9168` (`AfterLoop`, `loop_spec`).
+`.LSphincsVerify_3` (the start of `b31`): turn `c` (R13 `10 c`, RBX the address `9944 + 8 c`) reads
+bits `10 c .. 10 c + 9` of `h_msg` (`H`, at `768`) and stores leaf `c` at RBX (`LoopInv`); after
+17 turns it falls through to `b32` with the 17 leaves' words at `9944` (`AfterLoop`, `loop_spec`).
 The turn runs in its own regions (`loopRegs`: `h_msg`, the leaf, the spill `8(%rsp)`).
 -/
 
@@ -23,20 +23,20 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym LeanVM.Protocol.KeccakHa
 def leavesBytes (H : List UInt8) (c : Nat) : List UInt8 :=
   wordsBytes ((List.range c).map fun i ↦ (leafOf H i).toUInt64)
 
-/-- **At the loop's head, turn `c`**: what the digest keeps, RBP and RBX, `H` at `1592`, the
-first `c` leaves at `9168`. -/
+/-- **At the loop's head, turn `c`**: what the digest keeps, R13 and RBX, `H` at `768`, the
+first `c` leaves at `9944`. -/
 def LoopInv (r : Run) (H : List UInt8) (c : Nat) (m : MachineData) : Prop :=
-  c < 17 ∧ Keep r m ∧ Run.RegIs m .rbp (BitVec.ofNat 64 (10 * c)) ∧
-    Run.RegIs m .rbx (r.off (9168 + 8 * c)) ∧ BytesAt m.dmem (r.off 1592) H ∧
-    BytesAt m.dmem (r.off 9168) (leavesBytes H c)
+  c < 17 ∧ Keep r m ∧ Run.RegIs m .r13 (BitVec.ofNat 64 (10 * c)) ∧
+    Run.RegIs m .rbx (r.off (9944 + 8 * c)) ∧ BytesAt m.dmem (r.off 768) H ∧
+    BytesAt m.dmem (r.off 9944) (leavesBytes H c)
 
-/-- **After the loop**: what the digest keeps, `H` at `1592`, the 17 leaves at `9168`. -/
+/-- **After the loop**: what the digest keeps, `H` at `768`, the 17 leaves at `9944`. -/
 def AfterLoop (r : Run) (H : List UInt8) (m : MachineData) : Prop :=
-  Keep r m ∧ BytesAt m.dmem (r.off 1592) H ∧ BytesAt m.dmem (r.off 9168) (leavesBytes H 17)
+  Keep r m ∧ BytesAt m.dmem (r.off 768) H ∧ BytesAt m.dmem (r.off 9944) (leavesBytes H 17)
 
 /-- A turn's regions: `h_msg`, the leaf, the spill. -/
 abbrev loopRegs (r : Run) (c : Nat) : List (BitVec 64 × Nat) :=
-  [(r.off 1592, 32), (r.off (9168 + 8 * c), 8), (r.off 8, 8)]
+  [(r.off 768, 32), (r.off (9944 + 8 * c), 8), (r.off 8, 8)]
 
 end
 
@@ -54,7 +54,7 @@ section
 variable [Labels]
 
 /-- The loop's byte indices are below `30`. -/
-theorem bix_lt (env : Env) {c : Nat} (hc : c < 17) (hx : env.regs .rbp = BitVec.ofNat 64 (10 * c))
+theorem bix_lt (env : Env) {c : Nat} (hc : c < 17) (hx : env.regs .r13 = BitVec.ofNat 64 (10 * c))
     {j : Nat} (hj : j < 10) : ((bix j).eval env).toNat < 32 := by
   interval_cases j <;>
   · simp only [bix, ↓reduceIte, Nat.reduceEqDiff]
@@ -65,8 +65,8 @@ theorem bix_lt (env : Env) {c : Nat} (hc : c < 17) (hx : env.regs .rbp = BitVec.
     decide
 
 /-- The loop's branch back: another turn while `c + 1 < 17`. -/
-theorem cond_eval (env : Env) {c : Nat} (hc : c < 17) (hx : env.regs .rbp = BitVec.ofNat 64 (10 * c)) :
-    (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.lit 10) (.reg .rbp)) (.lit 170))).eval env =
+theorem cond_eval (env : Env) {c : Nat} (hc : c < 17) (hx : env.regs .r13 = BitVec.ofNat 64 (10 * c)) :
+    (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.lit 10) (.reg .r13)) (.lit 170))).eval env =
       decide (c + 1 < 17) := by
   sym_simp
   rw [hx]
@@ -75,8 +75,8 @@ theorem cond_eval (env : Env) {c : Nat} (hc : c < 17) (hx : env.regs .rbp = BitV
   decide
 
 /-- The bit index's next value. -/
-theorem add10_eval (env : Env) {c : Nat} (hx : env.regs .rbp = BitVec.ofNat 64 (10 * c)) :
-    (Sym.bin .add .W64 (.lit 10) (.reg .rbp)).eval env = BitVec.ofNat 64 (10 * (c + 1)) := by
+theorem add10_eval (env : Env) {c : Nat} (hx : env.regs .r13 = BitVec.ofNat 64 (10 * c)) :
+    (Sym.bin .add .W64 (.lit 10) (.reg .r13)).eval env = BitVec.ofNat 64 (10 * (c + 1)) := by
   sym_simp
   rw [hx, Nat.mul_succ, BitVec.ofNat_add, BitVec.add_comm]
 
@@ -103,8 +103,8 @@ theorem loop_wf (hpre : r.Pre) {m : MachineData} (hK : Keep r m) {c : Nat} (hc :
     (Env.ofMachine m (loopRegs r c) (fun _ ↦ 0) 0).WF := by
   have hb := r.base_toNat hpre
   have hk := hK.1.2.2.2
-  have o2 := r.off_toNat hpre (a := 1592) (by omega)
-  have o4 := r.off_toNat hpre (a := 9168 + 8 * c) (by omega)
+  have o2 := r.off_toNat hpre (a := 768) (by omega)
+  have o4 := r.off_toNat hpre (a := 9944 + 8 * c) (by omega)
   have o8 := r.off_toNat hpre (a := 8) (by omega)
   refine Env.wf_of ⟨r.frame_mapped hpre hk (by omega), r.frame_mapped hpre hk (by omega),
     r.frame_mapped hpre hk (by omega), trivial⟩ ?_
@@ -114,7 +114,7 @@ theorem loop_wf (hpre : r.Pre) {m : MachineData} (hK : Keep r m) {c : Nat} (hc :
 
 /-- What a turn writes: the leaf, the spill. -/
 def Wr (r : Run) (c : Nat) (p : BitVec 64) : Prop :=
-  (r.base.toNat + 9168 + 8 * c ≤ p.toNat ∧ p.toNat < r.base.toNat + 9168 + 8 * c + 8) ∨
+  (r.base.toNat + 9944 + 8 * c ≤ p.toNat ∧ p.toNat < r.base.toNat + 9944 + 8 * c + 8) ∨
     (r.base.toNat + 8 ≤ p.toNat ∧ p.toNat < r.base.toNat + 16)
 
 /-- The writes in regions 1 and 2 are where `Wr` says. -/
@@ -122,7 +122,7 @@ theorem written_wr (hpre : r.Pre) {m : MachineData} {c : Nat} (hc : c < 17) {S :
     (hall : S.mem.all (fun w ↦ w.r != 0 && decide (w.off + w.n ≤ [32, 8, 8].getD w.r 0)) = true)
     {p : BitVec 64} (hp : Written (Env.ofMachine m (loopRegs r c) (fun _ ↦ 0) 0) S p) : Wr r c p := by
   have hb := r.base_toNat hpre
-  have o4 := r.off_toNat hpre (a := 9168 + 8 * c) (by omega)
+  have o4 := r.off_toNat hpre (a := 9944 + 8 * c) (by omega)
   have o8 := r.off_toNat hpre (a := 8) (by omega)
   obtain ⟨w, hw, b, sz, hr, h1, h2⟩ := hp
   have := List.all_eq_true.mp hall w hw
@@ -148,8 +148,8 @@ theorem written_wr (hpre : r.Pre) {m : MachineData} {c : Nat} (hc : c < 17) {S :
 
 /-- A frame byte apart from what a turn writes is kept. -/
 theorem keep_turn (hpre : r.Pre) {d d' : DataMem} {c : Nat} (hc : c < 17)
-    (hs : SameOutside d d' (Wr r c)) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 17304)
-    (hd : (o + bs.length ≤ 8 ∨ 16 ≤ o) ∧ (o + bs.length ≤ 9168 + 8 * c ∨ 9168 + 8 * c + 8 ≤ o))
+    (hs : SameOutside d d' (Wr r c)) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 16936)
+    (hd : (o + bs.length ≤ 8 ∨ 16 ≤ o) ∧ (o + bs.length ≤ 9944 + 8 * c ∨ 9944 + 8 * c + 8 ≤ o))
     (h : BytesAt d (r.off o) bs) : BytesAt d' (r.off o) bs :=
   bytesAt_of_sameOutside h hs fun i hi hw ↦ by
     have hb := r.base_toNat hpre
@@ -160,10 +160,10 @@ theorem keep_turn (hpre : r.Pre) {d d' : DataMem} {c : Nat} (hc : c < 17)
 
 /-- What a turn writes is in the stack area, off the saved registers. -/
 theorem wr_area (hpre : r.Pre) {c : Nat} (hc : c < 17) :
-    ∀ p, Wr r c p → r.StackArea p ∧ ¬InRange (r.off 17256) 48 p := by
+    ∀ p, Wr r c p → r.StackArea p ∧ ¬InRange (r.off 16888) 48 p := by
   intro p hp
   have hb := r.base_toNat hpre
-  have hs := r.off_toNat hpre (a := 17256) (by decide)
+  have hs := r.off_toNat hpre (a := 16888) (by decide)
   unfold Wr at hp
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   omega
@@ -181,14 +181,14 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
   have hF := hK.1
   have hwf := loop_wf hpre hK hc
   have hb := r.base_toNat hpre
-  have hx12 : (Env.ofMachine m (loopRegs r c) (fun _ ↦ 0) 0).regs .rbp = BitVec.ofNat 64 (10 * c) :=
+  have hx12 : (Env.ofMachine m (loopRegs r c) (fun _ ↦ 0) 0).regs .r13 = BitVec.ofNat 64 (10 * c) :=
     h13
   have hm : Match (Env.ofMachine m (loopRegs r c) (fun _ ↦ 0) 0) s31 m := by
     refine match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial ?_ ?_
-    · show rspOf m = r.off 1592 + BitVec.ofInt 64 (-1592)
-      rw [hF.1, Run.off, BitVec.add_assoc, show BitVec.ofNat 64 1592 + BitVec.ofInt 64 (-1592) = 0#64
+    · show rspOf m = r.off 768 + BitVec.ofInt 64 (-768)
+      rw [hF.1, Run.off, BitVec.add_assoc, show BitVec.ofNat 64 768 + BitVec.ofInt 64 (-768) = 0#64
         by decide, BitVec.add_zero]
-    · show reg m .rbx = r.off (9168 + 8 * c) + BitVec.ofInt 64 0
+    · show reg m .rbx = r.off (9944 + 8 * c) + BitVec.ofInt 64 0
       rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
       exact hbp
     · simp only [List.map_cons, List.map_nil, AllOf]
@@ -197,7 +197,7 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
         bix_lt _ hc hx12 (by decide), bix_lt _ hc hx12 (by decide), bix_lt _ hc hx12 (by decide),
         bix_lt _ hc hx12 (by decide), trivial⟩
     · refine ⟨?_, trivial⟩
-      show r.off 1592 + BitVec.ofInt 64 (-1584) = r.off 8 + BitVec.ofInt 64 0
+      show r.off 768 + BitVec.ofInt 64 (-760) = r.off 8 + BitVec.ofInt 64 0
       simp only [Run.off, BitVec.add_assoc]
       congr 1
   have hk := Sphincs.SphincsVerify.b31_in_code.trans hp.1 (List.cons_ne_nil _ _)
@@ -212,8 +212,8 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
   have hk' : Kept m.dmem m'.dmem := hm'.kept hwf
   have hsp : rspOf m' = r.base := by
     rw [rspOf, show m'.regs.get64 .rsp = _ from hm'.regs .rsp _ rfl]
-    show r.off 1592 + BitVec.ofInt 64 (-1592) = r.base
-    rw [Run.off, BitVec.add_assoc, show BitVec.ofNat 64 1592 + BitVec.ofInt 64 (-1592) = 0#64
+    show r.off 768 + BitVec.ofInt 64 (-768) = r.base
+    rw [Run.off, BitVec.add_assoc, show BitVec.ofNat 64 768 + BitVec.ofInt 64 (-768) = 0#64
       by decide, BitVec.add_zero]
   have hF' : r.Frame m' := Run.Frame.of_change hF.2.1 hF.2.2.1 hF.2.2.2 hsp hso (wr_area hpre hc) hk'
   have hK' : Keep r m' :=
@@ -223,17 +223,17 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
         hK.2.2⟩⟩
   have hbl : ∀ k < 32, (Env.ofMachine m (loopRegs r c) (fun _ ↦ 0) 0).load 0 k 1 =
       BitVec.setWidth 64 (H.getD k 0).toBitVec := fun k hk ↦ load_byte hHb (by omega)
-  have hleaf : BytesAt m'.dmem (r.off (9168 + 8 * c)) (wordBytes (leafOf H c).toUInt64) := by
-    have := hm'.bytesAt_write (r := 1) (o := 0) (n := 8) (b := r.off (9168 + 8 * c)) (sz := 8)
+  have hleaf : BytesAt m'.dmem (r.off (9944 + 8 * c)) (wordBytes (leafOf H c).toUInt64) := by
+    have := hm'.bytesAt_write (r := 1) (o := 0) (n := 8) (b := r.off (9944 + 8 * c)) (sz := 8)
       rfl (by decide) (v := leafSym)
       (fun i hi ↦ by rw [leafSym, run_b31]; exact findWrite_head hi)
     rw [leaf_eval _ H hc hx12 hbl, bytes_word,
-      show r.off (9168 + 8 * c) + BitVec.ofNat 64 0 = r.off (9168 + 8 * c) by simp] at this
+      show r.off (9944 + 8 * c) + BitVec.ofNat 64 0 = r.off (9944 + 8 * c) by simp] at this
     exact this
   have hLl := length_leavesBytes H c
   have hH' := keep_turn hpre hc hso (by omega) (by omega) hHb
   have hL' := keep_turn hpre hc hso (by omega) (by omega) hL
-  have hL'' : BytesAt m'.dmem (r.off 9168) (leavesBytes H (c + 1)) := by
+  have hL'' : BytesAt m'.dmem (r.off 9944) (leavesBytes H (c + 1)) := by
     rw [leavesBytes_succ]
     exact bytesAt_cat hL' hLl rfl hleaf
   by_cases hlast : c + 1 < 17
@@ -242,12 +242,12 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
       simp only [↓reduceIte]
       exact Run.label_of_block r hp Sphincs.SphincsVerify.b31_in_code rfl
     · unfold Run.RegIs
-      rw [show reg m' .rbp = _ from hm'.regs .rbp _ rfl, add10_eval _ hx12]
+      rw [show reg m' .r13 = _ from hm'.regs .r13 _ rfl, add10_eval _ hx12]
     · unfold Run.RegIs
       rw [show reg m' .rbx = _ from hm'.regs .rbx _ rfl]
-      show r.off (9168 + 8 * c) + BitVec.ofInt 64 8 = _
+      show r.off (9944 + 8 * c) + BitVec.ofInt 64 8 = _
       rw [show BitVec.ofInt 64 8 = BitVec.ofNat 64 8 by decide, Run.off_add,
-        show 9168 + 8 * c + 8 = 9168 + 8 * (c + 1) by omega]
+        show 9944 + 8 * c + 8 = 9944 + 8 * (c + 1) by omega]
   · have hc16 : c = 16 := by omega
     subst hc16
     refine .done _ (.inl ⟨?_, hK', hH', hL''⟩)

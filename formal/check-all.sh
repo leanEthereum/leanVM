@@ -130,18 +130,34 @@ regen() {
   once export || true
   command -v cargo > /dev/null || fail "the files derived from the guest need cargo (regen-guest.sh)"
   cache_get lean_vm
-  step "lean_vm: every file derived from the guest (regen-guest.sh)"
-  # the early build's modules built by the regeneration's own early build (`pre2`), between its Lean builds
-  lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" ${early_of[@]+--early "${early_of[*]}"} &
-  local pid=$!
-  until [ -e "$log/regen-lean.ok" ] || ! kill -0 "$pid" 2> /dev/null; do sleep 1; done
-  if [ -e "$log/regen-lean.ok" ] && [ ${#early_of[@]} -gt 0 ]; then
-    step "early: what the build reads of none of the regenerated files, during the regeneration (tools/early.py)"
-    : > "$log/early.out"
-    marked early early >> "$log/early.out" 2>&1 &
+  # The regenerated files of an earlier run with the same inputs (`regen-cache.py`): CI sets
+  # `REGEN_CACHE_DIR` and `REGEN_CACHE` (`restore` or `save`); locally neither is set, so the
+  # regeneration always runs. The key is computed first, so that `save` files the outputs under the inputs.
+  local key=""
+  if [ -n "${REGEN_CACHE_DIR:-}" ] && [ -d "$REGEN_CACHE_DIR" ]; then
+    key=$(python3 -I lean_vm/scripts/regen-cache.py key) || key=""
   fi
-  wait "$pid" || fail "lean_vm: the files derived from the guest (regen-guest.sh)"
-  rescan Statement lean_vm
+  if [ -n "$key" ] && [ "${REGEN_CACHE:-}" = restore ] &&
+      python3 -I lean_vm/scripts/regen-cache.py restore "$REGEN_CACHE_DIR" "$key"; then
+    step "lean_vm: every file derived from the guest, restored ($key)"
+    touch "$log/regen-lean.ok"
+  else
+    step "lean_vm: every file derived from the guest (regen-guest.sh)"
+    # the early build's modules built by the regeneration's own early build (`pre2`), between its Lean builds
+    lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" ${early_of[@]+--early "${early_of[*]}"} &
+    local pid=$!
+    until [ -e "$log/regen-lean.ok" ] || ! kill -0 "$pid" 2> /dev/null; do sleep 1; done
+    if [ -e "$log/regen-lean.ok" ] && [ ${#early_of[@]} -gt 0 ]; then
+      step "early: what the build reads of none of the regenerated files, during the regeneration (tools/early.py)"
+      : > "$log/early.out"
+      marked early early >> "$log/early.out" 2>&1 &
+    fi
+    wait "$pid" || fail "lean_vm: the files derived from the guest (regen-guest.sh)"
+    if [ -n "$key" ] && [ "${REGEN_CACHE:-}" = save ]; then
+      python3 -I lean_vm/scripts/regen-cache.py save "$REGEN_CACHE_DIR" "$key" || echo "regen cache: not saved" >&2
+    fi
+  fi
+  bg "Statement, lean_vm: forbid proof escapes, the generated files included" rescan Statement lean_vm
 }
 export_guest() {
   once export || return 0
@@ -495,17 +511,29 @@ vectors() {
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff
 }
 guest_diff() {
-  local gd
+  local gd f name pids=() outs=() i rc=0 prove
   gd=$(mktemp -d)
   # its Rust shares the export's build directory, whose lock the export would wait for
   await regen-lean
   (cd lean_vm && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
     LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" scripts/target/release/guest-export --guest-diff)
   await exes
-  in_lean_vm .lake/build/bin/guest-diff "$gd"/diff/*.txt
-  in_lean_vm .lake/build/bin/leanvm-execute "$gd"/exec/*/
-  in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" --prove-case leaf "$gd"/diff/*.txt
+  # each case's witness check, each case's run and the leaf's proof are independent processes
+  [ -e "$gd/diff/leaf.txt" ] || fail "guest-diff: no leaf case to prove"
+  for f in "$gd"/diff/*.txt; do
+    name=$(basename "$f" .txt)
+    in_lean_vm .lake/build/bin/guest-diff "$f" > "$gd/guest-diff.$name.out" 2>&1 &
+    pids+=($!) outs+=("$gd/guest-diff.$name.out")
+    prove=()
+    [ "$name" != leaf ] || prove=(--prove-case leaf)
+    in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" ${prove[@]+"${prove[@]}"} "$f" > "$gd/guest-run.$name.out" 2>&1 &
+    pids+=($!) outs+=("$gd/guest-run.$name.out")
+  done
+  in_lean_vm .lake/build/bin/leanvm-execute "$gd"/exec/*/ > "$gd/leanvm-execute.out" 2>&1 &
+  pids+=($!) outs+=("$gd/leanvm-execute.out")
+  for i in "${!pids[@]}"; do wait "${pids[$i]}" || rc=1; cat "${outs[$i]}"; done
   rm -rf "$gd"
+  return "$rc"
 }
 fuzz_verifier() {
   cargo build --release --manifest-path lean_vm/scripts/rust-verifier-cli/Cargo.toml

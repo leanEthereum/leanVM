@@ -415,6 +415,72 @@ fn native_abi_signs_at_the_last_leaf_index() {
     }
 }
 
+// The known answer's leaf index needs four bytes and has bit 31 set: it must survive the record.
+#[test]
+fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
+    const LEAF: u32 = 0xA5C3_7E19;
+    std::thread::Builder::new()
+        .name("native-abi-leaf-test".to_owned())
+        .stack_size(32 * 1024 * 1024)
+        .spawn(|| unsafe {
+            assert_eq!(lpq_setup(0), OK);
+            let message = [42u8; 40];
+            let mut key = ptr::null_mut();
+            assert_eq!(
+                lpq_xmss_secret_key_from_seed_pruned([7; 32].as_ptr(), 32, LEAF, LEAF, &mut key),
+                OK
+            );
+            let mut buffer = LpqBuffer::default();
+            assert_eq!(lpq_xmss_secret_key_public_key(key, &mut buffer), OK);
+            let public_key = take(buffer);
+            let mut buffer = LpqBuffer::default();
+            assert_eq!(
+                lpq_xmss_secret_key_sign(key, message.as_ptr(), message.len(), LEAF, &mut buffer),
+                OK
+            );
+            let signature = take(buffer);
+            lpq_xmss_secret_key_destroy(key);
+
+            let record =
+                |leaf: u32| [&public_key[..], &message, &leaf.to_le_bytes(), &signature].concat();
+            let mut aggregate = ptr::null_mut();
+            let accepted = record(LEAF);
+            assert_eq!(
+                lpq_aggregate_create(
+                    ptr::null(),
+                    0,
+                    accepted.as_ptr(),
+                    1,
+                    ptr::null(),
+                    0,
+                    &mut aggregate
+                ),
+                OK
+            );
+            lpq_aggregate_destroy(aggregate);
+
+            // One off, the signature does not verify and aggregation refuses it.
+            let mut refused = ptr::null_mut();
+            let off_by_one = record(LEAF + 1);
+            assert_eq!(
+                lpq_aggregate_create(
+                    ptr::null(),
+                    0,
+                    off_by_one.as_ptr(),
+                    1,
+                    ptr::null(),
+                    0,
+                    &mut refused
+                ),
+                ERROR
+            );
+            assert!(refused.is_null());
+        })
+        .expect("test thread starts")
+        .join()
+        .expect("test thread completes");
+}
+
 // Each call would hash the whole tree if it built the key before checking its arguments.
 #[test]
 fn native_abi_checks_a_whole_tree_key_before_building_it() {
@@ -505,6 +571,81 @@ fn native_abi_reveals_and_verifies_vrf_proofs() {
             lpq_vrf_verify(root.as_ptr(), 36, 150, proof.as_ptr(), 36),
             ERROR
         );
+    }
+}
+
+/// Asserts that a call returned `LPQ_ERROR` with the error message `expected`.
+unsafe fn assert_error(code: i32, expected: &str) {
+    let mut error = LpqBuffer::default();
+    assert_eq!(lpq_last_error(&mut error), OK);
+    let message = String::from_utf8(take(error)).expect("the error is UTF-8");
+    assert_eq!((code, message.as_str()), (ERROR, expected));
+}
+
+#[test]
+fn native_abi_rejects_malformed_pointers_and_lengths() {
+    // One readable byte: every length below exceeds it, so each call must fail before it reads.
+    let one: *const u8 = &0u8;
+    let null: *const u8 = ptr::null();
+    let root = [0u8; lean_pq::vrf::VALUE_LEN];
+    // A leanXMSS record: key, message, leaf index, signature.
+    let record = lean_pq::PUBLIC_KEY_LEN
+        + lean_pq::MESSAGE_LEN
+        + size_of::<lean_pq::xmss::LeafIndex>()
+        + lean_pq::xmss::SIGNATURE_LEN;
+    unsafe {
+        let mut key = ptr::null_mut();
+        let mut aggregate = ptr::null_mut();
+
+        // A byte length above `isize::MAX`, given directly or as a record count.
+        for len in [isize::MAX as usize + 1, usize::MAX] {
+            let code = lpq_xmss_secret_key_from_bytes(one, len, &mut key);
+            assert_error(code, "secret key length overflow");
+        }
+        for count in [isize::MAX as usize / record + 1, usize::MAX / record] {
+            let code = lpq_aggregate_create(ptr::null(), 0, one, count, null, 0, &mut aggregate);
+            assert_error(code, "leanXMSS records length overflow");
+        }
+
+        // A fixed-length input: a wrong length fails first, even with a null pointer.
+        for (data, len) in [(one, usize::MAX), (null, 31), (null, 32)] {
+            let expected = match len {
+                32 => "seed must not be null when its length is non-zero".to_owned(),
+                _ => format!("seed must be exactly 32 bytes, got {len}"),
+            };
+            assert_error(
+                lpq_sphincs_secret_key_from_seed(data, len, &mut ptr::null_mut()),
+                &expected,
+            );
+        }
+        let n = lean_pq::vrf::PROOF_LEN;
+        for (data, len) in [(one, usize::MAX), (null, n - 1), (null, n)] {
+            let expected = match len == n {
+                true => "proof must not be null when its length is non-zero".to_owned(),
+                false => format!("proof must be exactly {n} bytes, got {len}"),
+            };
+            assert_error(
+                lpq_vrf_verify(root.as_ptr(), root.len(), 0, data, len),
+                &expected,
+            );
+        }
+
+        // Children: a count above `MAX_CHILDREN` fails before any handle is read.
+        let max = lean_pq::MAX_CHILDREN;
+        let nulls = [ptr::null_mut::<AggregateHandle>(); lean_pq::MAX_CHILDREN + 1];
+        for count in [max + 1, usize::MAX] {
+            let code =
+                lpq_aggregate_create(nulls.as_ptr(), count, null, 0, null, 0, &mut aggregate);
+            assert_error(
+                code,
+                &lean_pq::Error::TooManyChildren { count, max }.to_string(),
+            );
+        }
+        // The handles are read unaligned: these zeroed words hold two null handles.
+        let words = [0usize; 3];
+        let unaligned = words.as_ptr().cast::<u8>().add(1).cast();
+        let code = lpq_aggregate_create(unaligned, 2, null, 0, null, 0, &mut aggregate);
+        assert_error(code, "aggregate handle must not be null");
     }
 }
 

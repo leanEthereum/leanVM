@@ -68,7 +68,7 @@ theorem bit_eq (x : UInt8) (s : Nat) :
 
 /-- The statement of turn `c` (`leaf_<c>`). -/
 local macro "leaf_turn_stmt" c:num : term =>
-  `(∀ (env : Env) (z : Nat → BitVec 8), env.regs .rbp = BitVec.ofNat 64 (10 * $c) →
+  `(∀ (env : Env) (z : Nat → BitVec 8), env.regs .r13 = BitVec.ofNat 64 (10 * $c) →
     (∀ k < 32, env.load 0 k 1 = BitVec.setWidth 64 (z k)) →
       leafSym.eval env = bitsVal fun j ↦
         (BitVec.setWidth 64 (z ((10 * $c + j) / 8)) >>> (7 - (10 * $c + j) % 8)) &&& 1)
@@ -134,7 +134,7 @@ theorem leaf_16 [Labels] : leaf_turn_stmt 16 := by leaf_turn
 /-- **Turn `c` of the loop stores the bits `10 c .. 10 c + 9` of the digest `z`**, most significant
 first. -/
 theorem leaf_bits [Labels] (env : Env) (z : Nat → BitVec 8) {c : Nat} (hc : c < 17)
-    (hx : env.regs .rbp = BitVec.ofNat 64 (10 * c))
+    (hx : env.regs .r13 = BitVec.ofNat 64 (10 * c))
     (hb : ∀ k < 32, env.load 0 k 1 = BitVec.setWidth 64 (z k)) :
     leafSym.eval env =
       bitsVal fun j ↦ (BitVec.setWidth 64 (z ((10 * c + j) / 8)) >>> (7 - (10 * c + j) % 8)) &&& 1 := by
@@ -159,7 +159,7 @@ theorem leaf_bits [Labels] (env : Env) (z : Nat → BitVec 8) {c : Nat} (hc : c 
 
 /-- **Turn `c` of the loop stores leaf `c`** of `digest_fields` of `H`. -/
 theorem leaf_eval [Labels] (env : Env) (H : List UInt8) {c : Nat} (hc : c < 17)
-    (hx : env.regs .rbp = BitVec.ofNat 64 (10 * c))
+    (hx : env.regs .r13 = BitVec.ofNat 64 (10 * c))
     (hb : ∀ k < 32, env.load 0 k 1 = BitVec.setWidth 64 (H.getD k 0).toBitVec) :
     leafSym.eval env = BitVec.ofNat 64 (leafOf H c) := by
   rw [leaf_bits env (fun k ↦ (H.getD k 0).toBitVec) hc hx hb, leafOf, ofNat_bitsVal]

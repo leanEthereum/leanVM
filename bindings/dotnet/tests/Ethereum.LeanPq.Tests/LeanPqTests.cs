@@ -183,6 +183,23 @@ public class LeanPqTests
     }
 
     [Test]
+    public void AggregatesAFourByteLeafIndex()
+    {
+        // The known answer's leaf index: it needs four bytes and has bit 31 set.
+        const uint leaf = 0xA5C37E19;
+        byte[] signed = Message(0x44);
+        using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(5), leaf, leaf);
+        byte[] key = xmss.GetPublicKey();
+        byte[] signature = xmss.Sign(signed, leaf);
+
+        using (Aggregate aggregate = LeanPq.Aggregate([], [new XmssSignedMessage(key, signed, leaf, signature)], []))
+        {
+            Assert.That(aggregate.GetXmssClaims(), Is.EqualTo(new[] { new SignatureClaim(key, signed) }));
+        }
+        Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [new XmssSignedMessage(key, signed, leaf + 1, signature)], []));
+    }
+
+    [Test]
     public void AggregatesBothSchemesRecursively()
     {
         byte[] first = Message(0x11);
@@ -193,7 +210,7 @@ public class LeanPqTests
         byte[] sphincsKey = sphincs.GetPublicKey();
 
         using Aggregate left = LeanPq.Aggregate([], [new XmssSignedMessage(xmssKey, first, 0, xmss.Sign(first, 0))], []);
-        using Aggregate right = LeanPq.Aggregate([], [], [new SignedMessage(sphincsKey, second, sphincs.Sign(second))]);
+        using Aggregate right = LeanPq.Aggregate([], [], [new SphincsSignedMessage(sphincsKey, second, sphincs.Sign(second))]);
         using Aggregate root = LeanPq.Aggregate([left, right], [new XmssSignedMessage(xmssKey, second, 1, xmss.Sign(second, 1))], []);
         using Aggregate received = Aggregate.FromBytes(root.ToBytes(), root.GetXmssClaims(), root.GetSphincsClaims());
 
@@ -238,7 +255,7 @@ public class LeanPqTests
         byte[] key = new byte[LeanPq.PublicKeyLength];
         byte[] message = new byte[LeanPq.MessageLength];
         XmssSignedMessage xmssInput = new(key, message, 0, []);
-        SignedMessage input = new(key, message, []);
+        SphincsSignedMessage input = new(key, message, []);
         Assert.That(LeanPq.XmssVerify(key, message, 0, []), Is.False);
         Assert.Throws<ArgumentException>(() => LeanPq.Aggregate([], [xmssInput], []));
         Assert.Throws<ArgumentException>(() => LeanPq.AggregateOnly([], [], [input], [], []));

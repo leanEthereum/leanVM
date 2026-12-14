@@ -62,7 +62,7 @@ import java.util.List;
 import org.ethereum.leanpq.Aggregate;
 import org.ethereum.leanpq.LeanPq;
 import org.ethereum.leanpq.SignatureClaim;
-import org.ethereum.leanpq.SignedMessage;
+import org.ethereum.leanpq.SphincsSignedMessage;
 import org.ethereum.leanpq.SphincsSecretKey;
 import org.ethereum.leanpq.XmssSecretKey;
 import org.ethereum.leanpq.XmssSignedMessage;
@@ -89,7 +89,7 @@ public final class Main {
             try (Aggregate aggregate = LeanPq.aggregate(
                      List.of(),
                      List.of(new XmssSignedMessage(xmss.publicKey(), message, 0, xmssSignature)),
-                     List.of(new SignedMessage(sphincs.publicKey(), message, sphincsSignature)));
+                     List.of(new SphincsSignedMessage(sphincs.publicKey(), message, sphincsSignature)));
                  Aggregate received = Aggregate.fromBytes(aggregate.toBytes(), xmssClaims, sphincsClaims)) {
                 check(received.xmssClaims().equals(xmssClaims), "aggregate must attest the leanXMSS claim");
                 check(received.sphincsClaims().equals(sphincsClaims), "aggregate must attest the leanSPHINCS claim");

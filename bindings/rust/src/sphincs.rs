@@ -1,7 +1,7 @@
 //! leanSPHINCS: a stateless hash-based signature.
 //!
-//! Normative source: the leanSPHINCS specification, <https://github.com/ethereum/lean-sphincs>, which follows the
-//! layout of FIPS 205 (SLH-DSA) with Keccak-256 as the hash.
+//! Normative source: the leanSPHINCS specification, <https://github.com/ethereum/lean-sphincs>,
+//! which follows the layout of FIPS 205 (SLH-DSA) with Keccak-256 as the hash.
 //!
 //! ```text
 //!     hash         Keccak-256, truncated to n = 20 bytes
@@ -94,7 +94,7 @@ impl PublicKey {
     /// Checks a signature of a message under this key.
     ///
     /// On Linux `x86_64` and `aarch64` this runs the proved verifier, whose wrapper uses
-    /// `wrapperStackSize` bytes of stack below its entry (20416 on `x86_64`, 20288 on `aarch64`;
+    /// `wrapperStackSize` bytes of stack below its entry (20048 on `x86_64`, 19904 on `aarch64`;
     /// `formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a small custom stack
     /// also leaves headroom for its own frames and for the conversion frames of this method, which
     /// sit outside that budget.

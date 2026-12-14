@@ -8,7 +8,7 @@ public import NativeRustcArm.SphincsVerify.Rev
 /-!
 # The key struct a layer's block writes is the layer's key
 
-`key0_eq`, `key1_eq`, `key2_eq`: the three fields the layers' blocks store at `16064`, evaluated in
+`key0_eq`, `key1_eq`, `key2_eq`: the three fields the layers' blocks store at `15256`, evaluated in
 the state before the block (the index words at `16`, `24` and the low four bytes at `12`, `36`), are
 `r.key l`.
 -/

@@ -5,8 +5,8 @@ public import NativeRustcArm.SphincsVerify.Parse.Open
 /-!
 # One turn of the openings' loop
 
-Turn `c` of `b1` to `b4`: `turnA` (`b1`, the path to scratch and `memcpy` to `120`), `turnB` (`b2`,
-the secret to `320`, `memcpy` of the opening to scratch), `turnC` (`b3`, `memcpy` to `7520 + 220 c`,
+Turn `c` of `b1` to `b4`: `turnA` (`b1`, the path to scratch and `memcpy` to `112`), `turnB` (`b2`,
+the secret to `312`, `memcpy` of the opening to scratch), `turnC` (`b3`, `memcpy` to `7512 + 220 c`,
 and `b4`, the counter and the branch). `open_loop`: all 17 openings built, `AtOpen 17` at `b5`.
 -/
 
@@ -31,17 +31,17 @@ theorem turnA (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (hc
   obtain ⟨hF, hOM, h19, h20, h21, h22, h23, h24⟩ := h
   have hwf := wf_wire r hpre hF (s := 20 + 220 * c) (k := 220) (by omega) (by omega)
   have hb0 : (r.envG m [(r.sigPtr + BitVec.ofNat 64 (20 + 220 * c), 220)]).regions[0]? =
-      some (r.base, 17344) := rfl
+      some (r.base, 16960) := rfl
   have hm := match_open r hpre hF hR
   have hw1 := wire_bytes r hpre hF (s := 40 + 220 * c) (k := 200) (by omega)
   refine r.pmemcpy hp hpre hc (rs := [(r.sigPtr + BitVec.ofNat 64 (20 + 220 * c), 220)])
-    b1_in_code b1_next run_b1 hF hwf hm (by decide) (by decide) (by decide) (a := 120) (b := 16064)
-    (n := 200) (fun m₁ hm₁ ↦ (hm₁.regs .X0 _ rfl).trans (Run.eval_ptr0G r 120))
-    (fun m₁ hm₁ ↦ (hm₁.regs .X1 _ rfl).trans (Run.eval_ptr0G r 16064))
+    b1_in_code b1_next run_b1 hF hwf hm (by decide) (by decide) (by decide) (a := 112) (b := 16056)
+    (n := 200) (fun m₁ hm₁ ↦ (hm₁.regs .X0 _ rfl).trans (Run.eval_ptr0G r 112))
+    (fun m₁ hm₁ ↦ (hm₁.regs .X1 _ rfl).trans (Run.eval_ptr0G r 16056))
     (fun m₁ hm₁ ↦ x2_lit hm₁ rfl (by omega)) (by omega) (by omega) (by omega) ?_
   intro m₁ m₂ hm₁ hF₁ hF₂ hS hB hout
-  have hpath₁ : BytesAt m₁.dmem (r.off 16064) (slice r.sigBytes (40 + 220 * c) 200) := by
-    have := copy hm₁ hb0 (o := 16064) (r' := 1) (o' := 20) (n := 200) (by decide) (by decide)
+  have hpath₁ : BytesAt m₁.dmem (r.off 16056) (slice r.sigBytes (40 + 220 * c) 200) := by
+    have := copy hm₁ hb0 (o := 16056) (r' := 1) (o' := 20) (n := 200) (by decide) (by decide)
       (bs := slice r.sigBytes (40 + 220 * c) 200) (by simp [slice, r.hsig]; omega) (by
         have e : r.sigPtr + BitVec.ofNat 64 (20 + 220 * c) + BitVec.ofNat 64 20 =
             r.sigPtr + BitVec.ofNat 64 (40 + 220 * c) := by
@@ -52,24 +52,24 @@ theorem turnA (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (hc
         rw [e]
         exact hw1)
     exact this
-  have hB' : BytesAt m₂.dmem (r.off 120) (slice r.sigBytes (40 + 220 * c) 200) := by
+  have hB' : BytesAt m₂.dmem (r.off 112) (slice r.sigBytes (40 + 220 * c) 200) := by
     rwa [bytesOf_eq hpath₁ (by simp [slice, r.hsig]; omega)] at hB
   have hOM₁ : r.OpenMem c m₁.dmem :=
     OpenMem.of_block r hpre (by omega) hm₁ hwf (by decide) (by decide) (by decide) (by decide)
-      (noWriteIn_mono (by decide : Run.noWriteIn _ 7520 3740 = true) le_rfl (by omega)) hOM
+      (noWriteIn_mono (by decide : Run.noWriteIn _ 7512 3740 = true) le_rfl (by omega)) hOM
   have hOM₂ : r.OpenMem c m₂.dmem :=
-    OpenMem.of_call r hpre (by omega) (a := 120) (n := 200) (by omega) hout (by omega)
+    OpenMem.of_call r hpre (by omega) (a := 112) (n := 200) (by omega) hout (by omega)
       (by omega) (by omega) (by omega) hOM₁
   have hR₂ : r.OpenRegs c m₂ := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-    · exact (regs_after hm₁ hS (e := .ptr 0 ((120 : Nat) : Int)) rfl rfl).trans (Run.eval_ptr0G r 120)
+    · exact (regs_after hm₁ hS (e := .ptr 0 ((16056 : Nat) : Int)) rfl rfl).trans (Run.eval_ptr0G r 16056)
     · exact (regs_after hm₁ hS (e := .reg .X20) rfl rfl).trans h20
+    · exact (regs_after hm₁ hS (e := .ptr 0 ((112 : Nat) : Int)) rfl rfl).trans (Run.eval_ptr0G r 112)
     · refine (regs_after hm₁ hS (e := .ptr 1 ((100 : Nat) : Int)) rfl rfl).trans ?_
       rw [Run.eval_ptr1G, BitVec.add_assoc, ← BitVec.ofNat_add,
         show 20 + 220 * c + 100 = 120 + 220 * c by omega]
-    · exact (regs_after hm₁ hS (e := .ptr 0 ((7520 : Nat) : Int)) rfl rfl).trans (Run.eval_ptr0G r 7520)
     · exact (regs_after hm₁ hS (e := .reg .X23) rfl rfl).trans h23
-    · exact (regs_after hm₁ hS (e := .ptr 0 ((16064 : Nat) : Int)) rfl rfl).trans (Run.eval_ptr0G r 16064)
+    · exact (regs_after hm₁ hS (e := .ptr 0 ((7512 : Nat) : Int)) rfl rfl).trans (Run.eval_ptr0G r 7512)
   exact .done _ ⟨rfl, hF₂, hOM₂, hR₂, hB'⟩
 
 /-- **A turn, second part**: `b2`, the secret, and the `memcpy` of the opening. -/
@@ -82,17 +82,17 @@ theorem turnB (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (hc
   obtain ⟨g19, g20, g21, g22, g23, g24⟩ := hR₂
   have hwf₂ := wf_wire r hpre hF₂ (s := 20 + 220 * c) (k := 220) (by omega) (by omega)
   have hb0₂ : (r.envG m₂ [(r.sigPtr + BitVec.ofNat 64 (20 + 220 * c), 220)]).regions[0]? =
-      some (r.base, 17344) := rfl
+      some (r.base, 16960) := rfl
   have hm₃ := match_open r hpre hF₂ hR
   have hw2 := wire_bytes r hpre hF₂ (s := 20 + 220 * c) (k := 20) (by omega)
   refine r.pmemcpy hp hpre hc (rs := [(r.sigPtr + BitVec.ofNat 64 (20 + 220 * c), 220)])
-    b2_in_code b2_next run_b2 hF₂ hwf₂ hm₃ (by decide) (by decide) (by decide) (a := 16064) (b := 120)
-    (n := 220) (fun m₁ hm₁ ↦ (hm₁.regs .X0 _ rfl).trans (Run.eval_ptr0G r 16064))
-    (fun m₁ hm₁ ↦ (hm₁.regs .X1 _ rfl).trans (Run.eval_ptr0G r 120))
+    b2_in_code b2_next run_b2 hF₂ hwf₂ hm₃ (by decide) (by decide) (by decide) (a := 16056) (b := 112)
+    (n := 220) (fun m₁ hm₁ ↦ (hm₁.regs .X0 _ rfl).trans (Run.eval_ptr0G r 16056))
+    (fun m₁ hm₁ ↦ (hm₁.regs .X1 _ rfl).trans (Run.eval_ptr0G r 112))
     (fun m₁ hm₁ ↦ x2_lit hm₁ rfl (by omega)) (by omega) (by omega) (by omega) ?_
   intro m₃ m₄ hm₃' hF₃ hF₄ hS₂ hB₂ hout₂
-  have hsec : BytesAt m₃.dmem (r.off 320) (slice r.sigBytes (20 + 220 * c) 20) := by
-    have := copy hm₃' hb0₂ (o := 320) (r' := 1) (o' := 0) (n := 20) (by decide) (by decide)
+  have hsec : BytesAt m₃.dmem (r.off 312) (slice r.sigBytes (20 + 220 * c) 20) := by
+    have := copy hm₃' hb0₂ (o := 312) (r' := 1) (o' := 0) (n := 20) (by decide) (by decide)
       (bs := slice r.sigBytes (20 + 220 * c) 20) (by simp [slice, r.hsig]; omega) (by
         show BytesAt m₂.dmem (r.sigPtr + BitVec.ofNat 64 (20 + 220 * c) + BitVec.ofNat 64 0) _
         rw [add_ofNat_zero]
@@ -100,32 +100,32 @@ theorem turnB (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (hc
     exact this
   have hl200 : (slice r.sigBytes (40 + 220 * c) 200).length = 200 := by
     simp [slice, r.hsig]; omega
-  have hpath₃ : BytesAt m₃.dmem (r.off 120) (slice r.sigBytes (40 + 220 * c) 200) :=
+  have hpath₃ : BytesAt m₃.dmem (r.off 112) (slice r.sigBytes (40 + 220 * c) 200) :=
     r.bytesAt_keptG hpre hm₃' hwf₂ (by omega) hB' (by decide) (by rw [hl200]; decide)
-  have hcat : BytesAt m₃.dmem (r.off 120)
+  have hcat : BytesAt m₃.dmem (r.off 112)
       (slice r.sigBytes (40 + 220 * c) 200 ++ slice r.sigBytes (20 + 220 * c) 20) :=
-    bytesAt_cat (r := r) (o := 120) (n := 200) (by simp [slice, r.hsig]; omega) hpath₃ hsec
+    bytesAt_cat (r := r) (o := 112) (n := 200) (by simp [slice, r.hsig]; omega) hpath₃ hsec
   have hlen220 : (slice r.sigBytes (40 + 220 * c) 200 ++ slice r.sigBytes (20 + 220 * c) 20).length
       = 220 := by simp [slice, r.hsig]; omega
-  have hB₂' : BytesAt m₄.dmem (r.off 16064)
+  have hB₂' : BytesAt m₄.dmem (r.off 16056)
       (slice r.sigBytes (40 + 220 * c) 200 ++ slice r.sigBytes (20 + 220 * c) 20) := by
     rwa [bytesOf_eq hcat hlen220] at hB₂
   have hOM₃ : r.OpenMem c m₃.dmem :=
     OpenMem.of_block r hpre (by omega) hm₃' hwf₂ (by decide) (by decide) (by decide) (by decide)
-      (noWriteIn_mono (by decide : Run.noWriteIn _ 7520 3740 = true) le_rfl (by omega)) hOM₂
+      (noWriteIn_mono (by decide : Run.noWriteIn _ 7512 3740 = true) le_rfl (by omega)) hOM₂
   have hOM₄ : r.OpenMem c m₄.dmem :=
-    OpenMem.of_call r hpre (by omega) (a := 16064) (n := 220) (by omega) hout₂ (by omega)
+    OpenMem.of_call r hpre (by omega) (a := 16056) (n := 220) (by omega) hout₂ (by omega)
       (by omega) (by omega) (by omega) hOM₃
   have hR₄ : r.OpenRegs c m₄ := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-    · exact (regs_after hm₃' hS₂ (e := .ptr 0 ((120 : Nat) : Int)) rfl rfl).trans (Run.eval_ptr0G r 120)
+    · exact (regs_after hm₃' hS₂ (e := .ptr 0 ((16056 : Nat) : Int)) rfl rfl).trans (Run.eval_ptr0G r 16056)
     · exact (regs_after hm₃' hS₂ (e := .reg .X20) rfl rfl).trans g20
+    · exact (regs_after hm₃' hS₂ (e := .ptr 0 ((112 : Nat) : Int)) rfl rfl).trans (Run.eval_ptr0G r 112)
     · refine (regs_after hm₃' hS₂ (e := .ptr 1 ((100 : Nat) : Int)) rfl rfl).trans ?_
       rw [Run.eval_ptr1G, BitVec.add_assoc, ← BitVec.ofNat_add,
         show 20 + 220 * c + 100 = 120 + 220 * c by omega]
-    · exact (regs_after hm₃' hS₂ (e := .ptr 0 ((7520 : Nat) : Int)) rfl rfl).trans (Run.eval_ptr0G r 7520)
     · exact (regs_after hm₃' hS₂ (e := .reg .X23) rfl rfl).trans g23
-    · exact (regs_after hm₃' hS₂ (e := .ptr 0 ((16064 : Nat) : Int)) rfl rfl).trans (Run.eval_ptr0G r 16064)
+    · exact (regs_after hm₃' hS₂ (e := .ptr 0 ((7512 : Nat) : Int)) rfl rfl).trans (Run.eval_ptr0G r 7512)
   exact .done _ ⟨rfl, hF₄, hOM₄, hR₄, hB₂'⟩
 
 /-- **A turn, last part**: `b3` with the last `memcpy`, and `b4`. -/
@@ -140,14 +140,12 @@ theorem turnC (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (hc
   obtain ⟨k19, k20, k21, k22, k23, k24⟩ := hR₄
   have hwf₄ := r.frame_wf hpre hF₄ (fun _ ↦ 0)
   have hm₅ : Match (r.envG m₄ []) open3S m₄ :=
-    r.match_frame hpre hF₄ (known := [(.X29, .ptr 0 17248), (.X22, .ptr 0 7520),
-        (.X24, .ptr 0 16064)])
-      ⟨hF₄.2.1.trans (Run.eval_ptr0G r (m := m₄) (rs := []) 17248).symm,
-        k22.trans (Run.eval_ptr0G r (m := m₄) (rs := []) 7520).symm,
-        k24.trans (Run.eval_ptr0G r (m := m₄) (rs := []) 16064).symm, trivial⟩ trivial trivial trivial
+    r.match_frame hpre hF₄ (known := [(.X29, .ptr 0 16864), (.X24, .ptr 0 7512)])
+      ⟨hF₄.2.1.trans (Run.eval_ptr0G r (m := m₄) (rs := []) 16864).symm,
+        k24.trans (Run.eval_ptr0G r (m := m₄) (rs := []) 7512).symm, trivial⟩ trivial trivial trivial
   refine r.pmemcpy hp hpre hc (rs := []) b3_in_code b3_next run_b3 hF₄ hwf₄ hm₅ (by decide)
-    (by decide) (by decide) (a := 7520 + 220 * c) (b := 16064) (n := 220) (fun m₁ hm₁ ↦ ?_)
-    (fun m₁ hm₁ ↦ (hm₁.regs .X1 _ rfl).trans (Run.eval_ptr0G r (m := m₄) (rs := []) 16064))
+    (by decide) (by decide) (a := 7512 + 220 * c) (b := 16056) (n := 220) (fun m₁ hm₁ ↦ ?_)
+    (fun m₁ hm₁ ↦ (hm₁.regs .X1 _ rfl).trans (Run.eval_ptr0G r (m := m₄) (rs := []) 16056))
     (fun m₁ hm₁ ↦ x2_lit hm₁ rfl (by omega)) (by omega) (by omega) (by omega) ?_
   · have e := hm₁.regs .X0 _ rfl
     simp only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64] at e
@@ -160,21 +158,21 @@ theorem turnC (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (hc
   intro m₅ m₆ hm₅' hF₅ hF₆ hS₃ hB₃ hout₃
   have hl220 : (slice r.sigBytes (40 + 220 * c) 200 ++ slice r.sigBytes (20 + 220 * c) 20).length
       = 220 := by simp [slice, r.hsig]; omega
-  have hB5 : BytesAt m₅.dmem (r.off 16064)
+  have hB5 : BytesAt m₅.dmem (r.off 16056)
       (slice r.sigBytes (40 + 220 * c) 200 ++ slice r.sigBytes (20 + 220 * c) 20) :=
     r.bytesAt_keptG hpre hm₅' hwf₄ (by omega) hB₂' (by decide) (by rw [hl220]; decide)
-  have hB6 : BytesAt m₆.dmem (r.off (7520 + 220 * c)) (ParseMem.obytesB r.sigBytes c) := by
+  have hB6 : BytesAt m₆.dmem (r.off (7512 + 220 * c)) (ParseMem.obytesB r.sigBytes c) := by
     rwa [bytesOf_eq hB5 hl220] at hB₃
   have hOM₅ : r.OpenMem c m₅.dmem :=
     OpenMem.of_block r hpre (by omega) hm₅' hwf₄ (by decide) (by decide) (by decide) (by decide)
-      (noWriteIn_mono (by decide : Run.noWriteIn _ 7520 3740 = true) le_rfl (by omega)) hOM₄
+      (noWriteIn_mono (by decide : Run.noWriteIn _ 7512 3740 = true) le_rfl (by omega)) hOM₄
   have hOM₆ : r.OpenMem c m₆.dmem :=
-    OpenMem.of_call r hpre (by omega) (a := 7520 + 220 * c) (n := 220) (by omega) hout₃
+    OpenMem.of_call r hpre (by omega) (a := 7512 + 220 * c) (n := 220) (by omega) hout₃
       (by omega) (by omega) (by omega) (by omega) hOM₅
   have hOM₆' : r.OpenMem (c + 1) m₆.dmem := by
     obtain ⟨o1, o2, o3, o4⟩ := hOM₆
     refine ⟨o1, o2, o3, ?_⟩
-    have hcat := bytesAt_cat (r := r) (o := 7520) (n := 220 * c) (length_openPre r (by omega)) o4
+    have hcat := bytesAt_cat (r := r) (o := 7512) (n := 220 * c) (length_openPre r (by omega)) o4
       hB6
     have e : r.openPre (c + 1) = r.openPre c ++ ParseMem.obytesB r.sigBytes c := by
       unfold Run.openPre
@@ -185,40 +183,37 @@ theorem turnC (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {c : Nat} (hc
   have g19 := (regs_after hm₅' hS₃ (y := .X19) (e := .reg .X19) rfl rfl).trans k19
   have g20 := (regs_after hm₅' hS₃ (y := .X20) (e := .reg .X20) rfl rfl).trans k20
   have g21 := (regs_after hm₅' hS₃ (y := .X21) (e := .reg .X21) rfl rfl).trans k21
-  have g22 := (regs_after hm₅' hS₃ (y := .X22) (e := .ptr 0 ((7520 : Nat) : Int)) rfl rfl).trans
-    (Run.eval_ptr0G r (m := m₄) (rs := []) 7520)
+  have g22 := (regs_after hm₅' hS₃ (y := .X22) (e := .reg .X22) rfl rfl).trans k22
   have g23 := (regs_after hm₅' hS₃ (y := .X23) (e := .reg .X23) rfl rfl).trans k23
-  have g24 := (regs_after hm₅' hS₃ (y := .X24) (e := .ptr 0 ((16064 : Nat) : Int)) rfl rfl).trans
-    (Run.eval_ptr0G r (m := m₄) (rs := []) 16064)
+  have g24 := (regs_after hm₅' hS₃ (y := .X24) (e := .ptr 0 ((7512 : Nat) : Int)) rfl rfl).trans
+    (Run.eval_ptr0G r (m := m₄) (rs := []) 7512)
   have hwf₆ := r.frame_wf hpre hF₆ (fun _ ↦ 0)
   have hm₆ : Match (r.envG m₆ []) open3S m₆ :=
-    r.match_frame hpre hF₆ (known := [(.X29, .ptr 0 17248), (.X22, .ptr 0 7520),
-        (.X24, .ptr 0 16064)])
-      ⟨hF₆.2.1.trans (Run.eval_ptr0G r (m := m₆) (rs := []) 17248).symm,
-        g22.trans (Run.eval_ptr0G r (m := m₆) (rs := []) 7520).symm,
-        g24.trans (Run.eval_ptr0G r (m := m₆) (rs := []) 16064).symm, trivial⟩ trivial trivial trivial
+    r.match_frame hpre hF₆ (known := [(.X29, .ptr 0 16864), (.X24, .ptr 0 7512)])
+      ⟨hF₆.2.1.trans (Run.eval_ptr0G r (m := m₆) (rs := []) 16864).symm,
+        g24.trans (Run.eval_ptr0G r (m := m₆) (rs := []) 7512).symm, trivial⟩ trivial trivial trivial
   refine r.pcond hp hpre b4_in_code b4_next (List.cons_ne_nil _ _) run_b4 hF₆ hwf₆ hm₆ (by decide)
     (by decide) (by decide) fun m₇ hm₇ hF₇ ↦ ?_
   have hOM₇ : r.OpenMem (c + 1) m₇.dmem :=
     OpenMem.of_block r hpre (by omega) hm₇ hwf₆ (by decide) (by decide) (by decide) (by decide)
-      (noWriteIn_mono (by decide : Run.noWriteIn _ 7520 3740 = true) le_rfl (by omega)) hOM₆'
-  have e21 : (r.envG m₆ []).regs .X21 = r.sigPtr + BitVec.ofNat 64 (120 + 220 * c) := g21
+      (noWriteIn_mono (by decide : Run.noWriteIn _ 7512 3740 = true) le_rfl (by omega)) hOM₆'
+  have e22 : (r.envG m₆ []).regs .X22 = r.sigPtr + BitVec.ofNat 64 (120 + 220 * c) := g22
   have e23 : (r.envG m₆ []).regs .X23 = BitVec.ofNat 64 (220 * (c + 1)) := g23
   have hR₇ : r.OpenRegs (c + 1) m₇ := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
     · exact (hm₇.regs .X19 (.reg .X19) rfl).trans g19
     · exact (hm₇.regs .X20 (.reg .X20) rfl).trans g20
-    · have e := hm₇.regs .X21 _ rfl
+    · exact (hm₇.regs .X21 (.reg .X21) rfl).trans g21
+    · have e := hm₇.regs .X22 _ rfl
       simp only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64] at e
       unfold Run.RegIs
-      rw [e, e21, BitVec.add_assoc, show 220#64 = BitVec.ofNat 64 220 from rfl,
+      rw [e, e22, BitVec.add_assoc, show 220#64 = BitVec.ofNat 64 220 from rfl,
         ← BitVec.ofNat_add, show 120 + 220 * c + 220 = 120 + 220 * (c + 1) by omega]
-    · exact (hm₇.regs .X22 _ rfl).trans (Run.eval_ptr0G r (m := m₆) (rs := []) 7520)
     · have e := hm₇.regs .X23 _ rfl
       simp only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64] at e
       unfold Run.RegIs
       rw [e, e23, next_x23]
-    · exact (hm₇.regs .X24 _ rfl).trans (Run.eval_ptr0G r (m := m₆) (rs := []) 16064)
+    · exact (hm₇.regs .X24 _ rfl).trans (Run.eval_ptr0G r (m := m₆) (rs := []) 7512)
   refine ⟨fun htrue ↦ ?_, fun hfalse ↦ ?_⟩
   · sym_simp at htrue
     rw [e23, next_x23] at htrue

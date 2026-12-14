@@ -8,7 +8,7 @@ public import NativeRustcX64.SphincsVerify.ForsKey.Key
 
 The 17 trees by induction on the tree counter (`trees_spec`), each as `TreeSpec` gives it, from
 `AtFors` (tree `0`, `Run.AtTree.of_fors`) to the end of the loop (`AtRoots` at `b70`), then the
-FORS key (`ForsKey.key_spec`): `AtLayers` at `b75` (**`fors_spec_of`**, given `TreeSpec`).
+FORS key (`ForsKey.key_spec`): `AtLayers` at `b76` (**`fors_spec_of`**, given `TreeSpec`).
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof

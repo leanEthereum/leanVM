@@ -112,8 +112,8 @@ pub enum Op {
     ///
     /// The output, in one mode: under `state` the state's thirteen cells from `out`, its rate from byte 0 or, under
     /// `out_odd`, byte 8; under `two` its first two cells, 32 bytes; under `place = o` its first 20 bytes at byte `o`
-    /// of the cells from `out`, two, or three when `o = 14`, their other bytes the cells' own. Each prover proves the
-    /// relation by its Keccak reduction.
+    /// of the cells from `out`, two, or three when `o = 14`; the executor keeps the cells' other bytes, which the proof
+    /// does not pin. Each prover proves the relation by its Keccak reduction.
     Keccak {
         m: [u32; 4],
         tail: u32,
