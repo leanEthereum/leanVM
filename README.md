@@ -81,7 +81,7 @@ Install commands and supported platforms are in [`bindings/README.md`](bindings/
 
 ### leanXMSS aggregation
 
-The leanXMSS parameters are specified in [leanXMSS.pdf](https://github.com/leanEthereum/leanVM/releases/download/doc-latest/leanXMSS.pdf), with a [specification in Lean 4](formal/Statement/LeanXmss.lean). Its unforgeability is not proved ([`formal/LIMITATIONS.md`](formal/LIMITATIONS.md)). **This is not the definitive parameter set.**
+The leanXMSS parameters are specified in [leanXMSS.pdf](https://github.com/leanEthereum/leanVM/releases/download/doc-latest/leanXMSS.pdf), with a [specification in Lean 4](formal/Statement/LeanXmss.lean); its unforgeability proof is in [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss). **This is not the definitive parameter set.**
 
 ```bash
 cargo leanvm-bench --prover experimental aggregate --xmss 1300 --log-inv-rate 2 --repeat 3
@@ -99,7 +99,7 @@ aggregation, 1,300 leanXMSS signatures
 
 ### leanSPHINCS aggregation
 
-The leanSPHINCS parameters are specified in [leanSPHINCS.pdf](https://github.com/leanEthereum/leanVM/releases/download/doc-latest/leanSPHINCS.pdf), with a [specification in Lean 4](formal/Statement/LeanSphincs.lean). Its unforgeability is not proved ([`formal/LIMITATIONS.md`](formal/LIMITATIONS.md)). **This is not the definitive parameter set.**
+The leanSPHINCS parameters are specified in [leanSPHINCS.pdf](https://github.com/leanEthereum/leanVM/releases/download/doc-latest/leanSPHINCS.pdf), with a [specification in Lean 4](formal/Statement/LeanSphincs.lean); its unforgeability proof is in [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs). **This is not the definitive parameter set.**
 
 ```bash
 cargo leanvm-bench --prover experimental aggregate --sphincs 500 --log-inv-rate 1 --repeat 3
