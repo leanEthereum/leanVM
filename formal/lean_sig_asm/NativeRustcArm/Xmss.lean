@@ -134,9 +134,6 @@ theorem verify_correct
     -- 3. Initial CPU state and ABI stack (16-byte aligned SP with `xmssStackSize` bytes below SP;
     --    return address is in link register X30).
     (initState : MachineData)
-    -- The return address in X30 is not the entry: `retOf initState = entry` would make the
-    -- entry state itself a return.
-    (_hRet : retOf initState ≠ label NativeRustcArm.Xmss.XmssVerify.entryLabel)
     (hStackOk : StackOk initState xmssStackSize)
     -- 4. Read-only program data (.rodata) and caller input buffers (X0, X1, X2),
     --    each present in memory, non-wrapping, and disjoint from the entry stack span.
@@ -213,9 +210,6 @@ theorem verify_confined
     -- 3. Initial CPU state and ABI stack (16-byte aligned SP with `xmssStackSize` bytes below SP;
     --    return address is in link register X30).
     (initState : MachineData)
-    -- The return address in X30 is not the entry: `retOf initState = entry` would make the
-    -- entry state itself a return.
-    (_hRet : retOf initState ≠ label NativeRustcArm.Xmss.XmssVerify.entryLabel)
     (hStackOk : StackOk initState xmssStackSize)
     -- 4. Read-only program data (.rodata) and caller input buffers (X0, X1, X2),
     --    each present in memory, non-wrapping, and disjoint from the entry stack span.
@@ -270,7 +264,7 @@ theorem verify_confined
     ⟨hStackOk.1, hStackOk.2.1, hStackOk.2.2.restrict (by simp [allowedRegions, stackBelow])⟩
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
   exact verify_correct hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash
-    pkBytes msgBytes sigBytes confinedState _hRet hs
+    pkBytes msgBytes sigBytes confinedState hs
     (hRoundConsts.restrict (by simp [allowedRegions]))
     (hFramedContext.restrict (by simp [allowedRegions, length_framedContextBytes]))
     (hPkBuf.restrict (by simp [allowedRegions, pkBytes.length_toList]))

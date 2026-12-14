@@ -75,6 +75,19 @@ def ReadOnlyBuf (dmem : DataMem) (addr : BitVec 64) (bytes : List UInt8)
   BytesAt dmem addr bytes ∧ NoWrap addr bytes.length ∧
     Apart addr bytes.length (stackBottom initState xmssStackSize) stackSpan
 
+/-- The return address of `m` (X30) is outside the placed code of every function of `Fs`: wherever
+the program holds one of them, none of its directives is at that address. The machine's program
+counter is at a directive of these functions until they return, so a run from an entry that
+reaches the return address has left them: it did not stop at the entry or at a later instruction
+of the function (`NativeRustcArm.Spec`). A caller's return address lies in the caller's own code. -/
+def RetOutside [NativeRustcArm.Host] (m : MachineData) (Fs : List (List Directive)) : Prop :=
+  ∀ F ∈ Fs, ∀ k, Placed F k → ∀ j < F.length, retOf m ≠ NativeRustcArm.Host.addrOf (k + j)
+
+/-- The code that a call of `xmss_verify` runs: its own and its six callees'. -/
+abbrev verifyCodes : List (List Directive) :=
+  [Xmss.XmssVerify.code, Common.Memcpy.code, Common.Memset.code, Common.KeccakF.code,
+    Common.Update.code, Common.Finalize.code, Common.Hash.code]
+
 /-- Functional correctness, write framing, and AAPCS64 ABI preservation of AArch64 `xmss_verify`. -/
 def VerifyCorrect : Prop :=
   ∀ [NativeRustcArm.Host]
@@ -90,7 +103,7 @@ def VerifyCorrect : Prop :=
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : retOf initState ≠ label NativeRustcArm.Xmss.XmssVerify.entryLabel)
+    (_hRet : RetOutside initState verifyCodes)
     (_hStackOk : StackOk initState xmssStackSize)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState xmssStackSize)
@@ -126,7 +139,7 @@ def VerifyConfined : Prop :=
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : retOf initState ≠ label NativeRustcArm.Xmss.XmssVerify.entryLabel)
+    (_hRet : RetOutside initState verifyCodes)
     (_hStackOk : StackOk initState xmssStackSize)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState xmssStackSize)
@@ -154,14 +167,6 @@ def VerifyConfined : Prop :=
         Saved confinedState finalState.data)
       ⟨confinedState, label NativeRustcArm.Xmss.XmssVerify.entryLabel⟩
 
-/-- The return address of `m` (X30) is outside the placed code of every function of `Fs`: wherever
-the program holds one of them, none of its directives is at that address. The machine's program
-counter is at a directive of these functions until they return, so a run from an entry that
-reaches the return address has left them: it did not stop at the entry or at a later instruction
-of the function (`NativeRustcArm.Spec`). A caller's return address lies in the caller's own code. -/
-def RetOutside [NativeRustcArm.Host] (m : MachineData) (Fs : List (List Directive)) : Prop :=
-  ∀ F ∈ Fs, ∀ k, Placed F k → ∀ j < F.length, retOf m ≠ NativeRustcArm.Host.addrOf (k + j)
-
 /-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + 5776 = 5792`). -/
 abbrev wrapperStackSize : Nat := 16 + xmssStackSize
 
@@ -185,7 +190,7 @@ def WrapperBoolConfined : Prop :=
     (_hpHash : Placed Common.Hash.code kHash)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState [NativeRustcArm.Wrapper.XmssBool.code])
+    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.XmssBool.code :: verifyCodes))
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (_hFramedContext : WrapperReadOnlyBuf initState.dmem framedContextAddr framedContextBytes initState)
@@ -242,7 +247,7 @@ def WrapperCheckedValidConfined : Prop :=
     (_hpHash : Placed Common.Hash.code kHash)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState [NativeRustcArm.Wrapper.XmssChecked.code])
+    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.XmssChecked.code :: verifyCodes))
     (_hValid : checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
@@ -282,7 +287,7 @@ def WrapperBoolCorrect : Prop :=
     (_hpHash : Placed Common.Hash.code kHash)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState [NativeRustcArm.Wrapper.XmssBool.code])
+    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.XmssBool.code :: verifyCodes))
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (_hFramedContext : WrapperReadOnlyBuf initState.dmem framedContextAddr framedContextBytes initState)
@@ -330,7 +335,7 @@ def WrapperCheckedValidCorrect : Prop :=
     (_hpHash : Placed Common.Hash.code kHash)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState [NativeRustcArm.Wrapper.XmssChecked.code])
+    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.XmssChecked.code :: verifyCodes))
     (_hValid : checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)

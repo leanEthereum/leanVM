@@ -20,10 +20,6 @@ Composes the symbolically executed wrapper blocks (`NativeRustcArm.Wrapper.Xmss.
 - `verify_checked_valid_confined`: whenever `checkedErrorCode` accepts, `xmss_verify_checked`
   calls `xmss_verify` and returns `0` iff `LeanXmss.verifyWithKeccak` accepts else `1`, confined
   to its `5,792`-byte stack plus inputs and `.rodata`.
-
-`xmss_verify`'s theorem asks that the return address not be its entry. At the wrapper's call the
-return address is the wrapper's instruction after the `bl`, which `ret_ne_entry` separates from
-the entry label of the placed `xmss_verify`.
 -/
 
 namespace NativeRustcArm.Wrapper.Xmss
@@ -149,61 +145,6 @@ private theorem WrapperReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {by
     WrapperReadOnlyBuf (restrictMemory d areas) addr bytes
       { initState with dmem := restrictMemory d areas } :=
   ⟨h.1.restrict ha, h.2.1, h.2.2⟩
-
-/-- Whether a directive is an instruction. -/
-private def isInstr : Option Directive → Bool
-  | some (.instr _) => true
-  | _ => false
-
-private theorem isInstr_elim {d : Option Directive} (h : isInstr d = true) : ∃ i, d = some (.instr i) := by
-  unfold isInstr at h
-  split at h
-  · exact ⟨_, rfl⟩
-  · cases h
-
-/-- The address after a call in a placed function, where another instruction follows, is not the
-address of a label that begins a placed function: the instructions on both sides of that address
-have positive sizes, and the directive at a label's address is not an instruction. -/
-private theorem ret_ne_entry [NativeRustcArm.Host] {W V : List Directive} {kW kV j : Nat} {l : Label}
-    (hpW : Placed W kW) (hpV : Placed V kV)
-    (hcall : isInstr W[j]? = true) (hnext : isInstr W[j + 1]? = true)
-    (hV : V[0]? = some (.label l)) :
-    NativeRustcArm.Host.addrOf (kW + (j + 1)) ≠ Labels.label l := by
-  rw [hpV.label hV]
-  intro heq
-  obtain ⟨i, hi⟩ := isInstr_elim hcall
-  obtain ⟨i', hi'⟩ := isInstr_elim hnext
-  obtain ⟨hj, hWj⟩ := List.getElem?_eq_some_iff.mp hi
-  obtain ⟨hj', hWj'⟩ := List.getElem?_eq_some_iff.mp hi'
-  obtain ⟨h0, hV0⟩ := List.getElem?_eq_some_iff.mp hV
-  have hsz := NativeRustcArm.Host.sizeBefore_eq_of_addrOf_eq heq
-  have hP : NativeRustcArm.Host.prog[kW + j]? = some (.instr i) := by
-    rw [List.isInfixAt_iff_getElem?.mp hpW.1 j hj, hWj]
-  have hP' : NativeRustcArm.Host.prog[kW + j + 1]? = some (.instr i') := by
-    rw [Nat.add_assoc, List.isInfixAt_iff_getElem?.mp hpW.1 (j + 1) hj', hWj']
-  have hQ : NativeRustcArm.Host.prog[kV + 0]? = some (.label l) := by
-    rw [List.isInfixAt_iff_getElem?.mp hpV.1 0 h0, hV0]
-  have hc := NativeRustcArm.Host.exe_getElem? (kW + j)
-  rw [hP] at hc
-  have hs := Kraken.Executable.sizeBefore_succ (e := NativeRustcArm.Host.exe) hc
-  have hpos : 0 < NativeRustcArm.Host.layout.size (.instr i) (kW + j) :=
-    NativeRustcArm.Host.layout.instrSize_pos _
-  have hc' := NativeRustcArm.Host.exe_getElem? (kW + j + 1)
-  rw [hP'] at hc'
-  have hs' := Kraken.Executable.sizeBefore_succ (e := NativeRustcArm.Host.exe) hc'
-  have hpos' : 0 < NativeRustcArm.Host.layout.size (.instr i') (kW + j + 1) :=
-    NativeRustcArm.Host.layout.instrSize_pos _
-  dsimp only at hs hs'
-  rw [← Nat.add_assoc] at hsz
-  rcases Nat.lt_trichotomy (kV + 0) (kW + j + 1) with hlt | heq' | hgt
-  · have := Kraken.Executable.sizeBefore_mono NativeRustcArm.Host.exe
-      (show kV + 0 ≤ kW + j by omega)
-    omega
-  · rw [heq', hP'] at hQ
-    cases hQ
-  · have := Kraken.Executable.sizeBefore_mono NativeRustcArm.Host.exe
-      (show kW + j + 1 + 1 ≤ kV + 0 by omega)
-    omega
 
 private def calleeSavedList : List XReg :=
   [.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26, .X27, .X28, .X29]
@@ -467,12 +408,8 @@ theorem verify_bool_confined [NativeRustcArm.Host]
     have ⟨hap16, hapC⟩ := apart_sub_16 hsp0 hro.2.2
     refine ⟨bytesAt_of_sameOutside hro.1 hro.2.1 hnw16 hap16 h01same, hro.2.1, ?_⟩
     simpa [stackBottomAddr, stackBelow, hm1sp] using hapC
-  have hRet1 : retOf m1 ≠ Labels.label NativeRustcArm.Xmss.XmssVerify.entryLabel := by
-    rw [hpc1_ret]
-    exact ret_ne_entry (j := XmssBool.b0Offset + XmssBool.b0.length - 1) hpBool hpVerify (by decide +kernel) (by decide +kernel)
-      NativeRustcArm.Xmss.XmssVerify.entry_at
   have hCall := verify_correct hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash
-    pkBytes msgBytes sigBytes m1 hRet1 hStack1 (mkRO hRC0) (mkRO hFC0)
+    pkBytes msgBytes sigBytes m1 hStack1 (mkRO hRC0) (mkRO hFC0)
     (by rw [hm1x0]; exact mkRO hPk0) (by rw [hm1x1]; exact mkRO hMsg0) (by rw [hm1x2]; exact mkRO hSig0)
   rw [← hpc1_call] at hCall
   refine Eventually.bind hCall fun st2 ⟨hpc2, hx02, h12same, ⟨h12regs, h12sp, h12kept⟩⟩ => ?_
@@ -915,12 +852,8 @@ theorem verify_checked_valid_confined [NativeRustcArm.Host]
     have ⟨hap16, hapC⟩ := apart_sub_16 hsp0 hro.2.2
     refine ⟨bytesAt_of_sameOutside hro.1 hro.2.1 hnw16 hap16 h01same, hro.2.1, ?_⟩
     simpa [stackBottomAddr, stackBelow, hm1sp] using hapC
-  have hRet1 : retOf m1 ≠ Labels.label NativeRustcArm.Xmss.XmssVerify.entryLabel := by
-    rw [hpc1_ret]
-    exact ret_ne_entry (j := XmssChecked.b9Offset + XmssChecked.b9.length - 1) hpChk hpVerify (by decide +kernel) (by decide +kernel)
-      NativeRustcArm.Xmss.XmssVerify.entry_at
   have hCall := verify_correct hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash
-    pkBytes msgBytes sigBytes m1 hRet1 hStack1 (mkRO hRC0) (mkRO hFC0)
+    pkBytes msgBytes sigBytes m1 hStack1 (mkRO hRC0) (mkRO hFC0)
     (by rw [hm1x0]; exact mkRO hPk0) (by rw [hm1x1]; exact mkRO hMsg0) (by rw [hm1x2]; exact mkRO hSig0)
   rw [← hpc1_call] at hCall
   refine Eventually.bind hCall fun st2 ⟨hpc2, hx02, h12same, ⟨h12regs, h12sp, h12kept⟩⟩ => ?_

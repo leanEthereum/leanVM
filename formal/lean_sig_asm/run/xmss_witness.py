@@ -639,8 +639,8 @@ def emit_arm64_case(
         order = order + [pk, msg]
     buf_proofs = "\n" + "".join(proofs[s[0]] for s in order)
     tbl_region = "".join(f",\n      ({t['addr']}, {t['size_name']})" for t, _ in tables)
-    hs = [f"h{i}" for i in range(1, 7 + len(tables))]
-    holes = ", ".join(["?_"] * (len(hs) - 2))
+    hs = [f"h{i}" for i in range(1, 6 + len(tables))]
+    holes = ", ".join(["?_"] * (len(hs) - 1))
     return f"""
 private def {p}_pk : UInt64 := {pk_addr:#x}
 private def {p}_msg : UInt64 := {msg_addr:#x}
@@ -653,7 +653,6 @@ private def {p}_state : MachineData :=
      dmem := {p}_dmem }}
 
 private theorem {p}_premises :
-    retOf {p}_state ≠ label NativeRustcArm.{S['entry_label']} ∧
     StackOk {p}_state {stk} ∧
     ReadOnlyBuf {p}_state.dmem roundConstsAddr roundConstsBytes {p}_state {stk} ∧
 {tbl_prem}    ReadOnlyBuf {p}_state.dmem {p}_state.regs.X0.toBitVec {pk_vec_expr}.toList {p}_state {stk} ∧
@@ -688,13 +687,7 @@ private theorem {p}_premises :
     rw [hsp, hdmem]
     have hb := hstackLowB i (by simpa using hi)
     rw [hb]; rfl
-  have hRet : retOf {p}_state ≠ label NativeRustcArm.{S['entry_label']} := by
-    intro h
-    have h' := congrArg Int64.toBitVec h
-    rw [real_entryAddr] at h'
-    revert h'
-    decide
-  refine ⟨hRet, hStackOk, {holes}⟩
+  refine ⟨hStackOk, {holes}⟩
   · refine ⟨by rw [hdmem, real_rcAddr]; exact hrcB, by rw [real_rcAddr]; unfold NoWrap; omega,
       by rw [real_rcAddr]; unfold {dis} Apart stackBottomAddr stackBelow; rw [hsp]; omega⟩
 {tbl_goal}  · refine ⟨by rw [hdmem, hx0, hpkVecEq]; exact hpkB, by rw [hx0, hpkVecEq]; unfold NoWrap; omega,
@@ -1299,20 +1292,9 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
   rw [haddr]
   decide
 
-{tbl_addr_thms}theorem real_entryAddr :
-    (label NativeRustcArm.{S['entry_label']}).toBitVec = ({entry_vaddr:#x} : BitVec 64) := by
-  have hlab := placed_{S['entry'][2]}.label (j := 0) (l := {S['entry_label']}) {S['entry_label'].rsplit('.', 1)[0]}.entry_at
-  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of[S['entry'][0]]}) (by decide)
-  change (Labels.label {S['entry_label']}).toBitVec = _
-  rw [hlab, Nat.add_zero]
-  change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of[S['entry'][0]]})).toBitVec = _
-  rw [haddr]
-  decide
-
-theorem real_elf_verify_correct
+{tbl_addr_thms}theorem real_elf_verify_correct
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (hRet : retOf initState ≠ label NativeRustcArm.{S['entry_label']})
     (hStackOk : StackOk initState {stk})
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState {stk})
 {tbl_hyp}    (hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState {stk})
@@ -1328,13 +1310,12 @@ theorem real_elf_verify_correct
       ⟨initState, label NativeRustcArm.{S['entry_label']}⟩ :=
   @{S['ns']}.verify_correct realHost
 {placed}
-    pkBytes msgBytes sigBytes initState hRet hStackOk
+    pkBytes msgBytes sigBytes initState hStackOk
     hRoundConsts{tbl_arg} hPkBuf hMsgBuf hSigBuf
 
 theorem real_elf_verify_confined
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (hRet : retOf initState ≠ label NativeRustcArm.{S['entry_label']})
     (hStackOk : StackOk initState {stk})
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState {stk})
 {tbl_hyp}    (hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState {stk})
@@ -1357,7 +1338,7 @@ theorem real_elf_verify_confined
       ⟨confinedState, label NativeRustcArm.{S['entry_label']}⟩ :=
   @{S['ns']}.verify_confined realHost
 {placed}
-    pkBytes msgBytes sigBytes initState hRet hStackOk
+    pkBytes msgBytes sigBytes initState hStackOk
     hRoundConsts{tbl_arg} hPkBuf hMsgBuf hSigBuf
 
 {COMMON_STORE_HELPERS}

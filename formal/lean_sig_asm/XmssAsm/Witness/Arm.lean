@@ -144,46 +144,14 @@ private theorem rbuf (a : BitVec 64) (bs : List UInt8) (hb : HoldsAt dm a bs)
     ReadOnlyBuf sv.dmem a bs sv xmssStackSize :=
   ⟨by rw [sv_dmem]; exact hb, hno, apart a bs.length hap⟩
 
-/-- The address after the program's last directive is not the address of a directive of a placed
-function that ends in an instruction. -/
-private theorem addrOf_end_ne {F : List Directive} {k j : Nat} {i : Instr} (hF : Placed F k)
-    (hj : j < F.length) (hi : F.getLast? = some (.instr i)) :
-    NativeRustcArm.Host.addrOf NativeRustcArm.Host.prog.length ≠ NativeRustcArm.Host.addrOf (k + j) := by
-  intro heq
-  obtain ⟨⟨t, ht⟩, _⟩ := hF
-  -- Equal addresses are equal offsets, and the last instruction of `F` has a positive size.
-  have hsz := NativeRustcArm.Host.sizeBefore_eq_of_addrOf_eq heq
-  have hlen : k + F.length ≤ NativeRustcArm.Host.prog.length := by
-    have := congrArg List.length ht
-    simp only [List.length_drop, List.length_append] at this
-    omega
-  have hlast : NativeRustcArm.Host.prog[k + (F.length - 1)]? = some (.instr i) := by
-    have h : (NativeRustcArm.Host.prog.drop k)[F.length - 1]? = some (.instr i) := by
-      rw [← ht, List.getElem?_append_left (by omega), ← List.getLast?_eq_getElem?]
-      exact hi
-    simpa [List.getElem?_drop] using h
-  have hc := NativeRustcArm.Host.exe_getElem? (k + (F.length - 1))
-  rw [hlast] at hc
-  have hs := Kraken.Executable.sizeBefore_succ (e := NativeRustcArm.Host.exe) hc
-  have hpos : 0 < NativeRustcArm.Host.layout.size (.instr i) (k + (F.length - 1)) :=
-    NativeRustcArm.Host.layout.instrSize_pos _
-  have h1 := Kraken.Executable.sizeBefore_mono NativeRustcArm.Host.exe
-    (show k + j ≤ k + (F.length - 1) by omega)
-  have h2 := Kraken.Executable.sizeBefore_mono NativeRustcArm.Host.exe
-    (show k + (F.length - 1) + 1 ≤ NativeRustcArm.Host.prog.length by omega)
-  dsimp only at hs
-  omega
-
-private theorem codeLen : 0 < Xmss.XmssVerify.code.length := by decide +kernel
-
-/-- `xmss_verify`'s code starts at its entry label. -/
-private theorem codeHead : Xmss.XmssVerify.code[0]'codeLen = .label Xmss.XmssVerify.entryLabel := by
-  decide +kernel
-
-/-- `xmss_verify`'s code ends in an instruction, the call of `slice_index_fail`. -/
-private theorem codeLast : Xmss.XmssVerify.code.getLast? =
-    some (.instr { operation_size := .W64, operation := .BL (.label Xmss.Symbols.trap1Label) }) := by
-  decide +kernel
+-- Unfolding the seven functions' programs to their last directive needs the deeper recursion.
+set_option maxRecDepth 100000 in
+/-- A state with the return address `retEnd` meets `RetOutside` for `xmss_verify` and its callees,
+each of which ends in an instruction. -/
+private theorem retOutside (s : MachineData) (h : s.regs.X30 = retEnd) : RetOutside s verifyCodes := by
+  refine XmssAsm.Arm.retOutside_of_end (retOf_ofInt _ s h) ?_
+  simp only [List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
+  exact ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩⟩
 
 /-- **The hypotheses of the AArch64 theorem hold together on a host from a linked ELF.** On `host`,
 built by `mkArmHost` from the layout of the static ELF of the pinned assembly, `xmss_verify` and
@@ -196,7 +164,7 @@ theorem hypotheses_hold_together :
       Placed Common.Hash.code kH ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData),
-        retOf s ≠ label Xmss.XmssVerify.entryLabel ∧ StackOk s xmssStackSize ∧
+        RetOutside s verifyCodes ∧ StackOk s xmssStackSize ∧
         ReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s xmssStackSize ∧
         ReadOnlyBuf s.dmem framedContextAddr framedContextBytes s xmssStackSize ∧
         ReadOnlyBuf s.dmem s.regs.X0.toBitVec pkBytes.toList s xmssStackSize ∧
@@ -213,14 +181,8 @@ theorem hypotheses_hold_together :
   have hpkL : pkV.toList.length = 36 := by simp [pkV]
   have hmsgL : msgV.toList.length = 36 := by simp [msgV]
   have hsigL : sigV.toList.length = 1894 := by simp [sigV]
-  have hret : retOf sv ≠ label Xmss.XmssVerify.entryLabel := by
-    have hV' : Placed Xmss.XmssVerify.code _ := hV
-    have h0 := hV'.2 0 codeLen
-    rw [codeHead] at h0
-    rw [label_eq_addrOf h0, retOf_ofInt _ sv rfl]
-    exact addrOf_end_ne hV' codeLen codeLast
-  refine ⟨_, _, _, _, _, _, _, hV, hMc, hMs, hK, hU, hF, hH, pkV, msgV, sigV, sv, hret, stackOk,
-    ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨_, _, _, _, _, _, _, hV, hMc, hMs, hK, hU, hF, hH, pkV, msgV, sigV, sv, retOutside sv rfl,
+    stackOk, ?_, ?_, ?_, ?_, ?_⟩
   · rw [rcAddr]; exact rbuf _ _ hrc (by rw [rcLen]; decide) (by rw [rcLen]; decide)
   · rw [fcAddr]; exact rbuf _ _ hfc (by rw [fcLen]; decide) (by rw [fcLen]; decide)
   · exact rbuf _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)
