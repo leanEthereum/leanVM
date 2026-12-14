@@ -159,6 +159,13 @@ theorem spX_used {N0 N1 : ℕ} {q r : ℕ} (hq : q < 2) (hr : r < 128) (hj : spJ
   rw [Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow, decide_eq_true (by omega), Bool.true_and,
     show spTpos q r - spE s + spE s = spTpos q r by omega]
 
+theorem spX_lt {kv : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s) {q : ℕ} (hq : q < 2) :
+    spX kv q < 2 ^ 128 := by
+  unfold spX
+  refine xorL_lt fun x hx => ?_
+  obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hx
+  exact (spCst_place s (List.mem_range.mp hs) _ (hk s (List.mem_range.mp hs)) q hq).2
+
 /-- **A bit of a digest cell**: the constants' sum and the junk. -/
 theorem sp_cells_bit {N0 N1 : ℕ} (h1 : N1 < 2 ^ 128) {q r : ℕ} (hq : q < 2)
     (hr : r < 128) :
@@ -483,6 +490,113 @@ theorem shJunkN_eq :
   have b26 := shByte_eq (pk := pk) (m := m) (σ := σ) (b := 26) (by norm_num)
   norm_num at b31 b21 b22 b26
   refine ⟨?_, ?_, ?_, ?_⟩ <;> simp only [shJunkN, List.getD_cons_succ, List.getD_cons_zero] <;> omega
+
+/-! ### The digest's commands -/
+
+variable {rd : Reader} {bb p : E}
+
+theorem shKv_funext : shKv pk m σ = kvOf (shN pk m σ 0) (shN pk m σ 1) := funext shKv_eq
+
+theorem shAcc_eq (q s : ℕ) :
+    shAcc pk m σ q s = wordN (xorL ((List.range (s + 1)).map fun s' => spCst s' (kvOf (shN pk m σ 0) (shN pk m σ 1) s') q)) := by
+  unfold shAcc
+  rw [shKv_funext]
+
+set_option synthInstance.maxSize 2000 in
+theorem spWrites_late : ∀ s < 39, 26 ≤ s → spWrites 0 s = false := by decide +kernel
+
+/-- Cell `0`'s accumulator at step `25` is the cell. -/
+theorem acc0_eq : shAcc pk m σ 0 25 = shDig pk m σ 0 := by
+  have hc := (sp_cells_nat (shN_lt (pk := pk) (m := m) (σ := σ) 0) (shN_lt (pk := pk) (m := m) (σ := σ) 1)).1
+  have hz := xorL_range_skip (fun j => spCst j (kvOf (shN pk m σ 0) (shN pk m σ 1) j) 0) 26 13
+    fun j h1 h2 => spCst_zero j (by omega) _ (kvOf_lt _ _ j (by omega)) 0 (by norm_num) (spWrites_late j (by omega) h1)
+  have h26 : xorL ((List.range 26).map fun j => spCst j (kvOf (shN pk m σ 0) (shN pk m σ 1) j) 0) =
+      shN pk m σ 0 := by
+    calc _ = xorL ((List.range (26 + 13)).map fun j => spCst j (kvOf (shN pk m σ 0) (shN pk m σ 1) j) 0) := hz.symm
+      _ = spX (kvOf (shN pk m σ 0) (shN pk m σ 1)) 0 := rfl
+      _ = shN pk m σ 0 := hc.symm
+  rw [shDig_eq, shAcc_eq, show 25 + 1 = 26 from rfl, h26, wordN_eq (shN_lt 0)]
+
+/-- Cell `1`'s accumulator at step `38` is the constants' sum. -/
+theorem acc1_eq : shAcc pk m σ 1 38 = eOfNat192 (spX (kvOf (shN pk m σ 0) (shN pk m σ 1)) 1) := by
+  rw [shAcc_eq]
+  exact wordN_eq (spX_lt (kvOf_lt _ _) (by norm_num))
+
+theorem mul_word_pow {s v : ℕ} (h : 2 ^ s * v < 2 ^ 64) :
+    word v 0 * word (2 ^ s) 0 = eOfNat192 (2 ^ s * v) := by
+  rw [mul_comm, word_two_pow_mul h, word_eq0 h]
+
+theorem d1_num {N1 X j0 j1 j2 j3 j4 : ℕ} (hN : N1 = X ^^^ spJ1 N1) (h1 : j1 = N1 / 2 ^ 120 % 2 ^ 8)
+    (h2 : j2 = N1 / 2 ^ 40 % 2 ^ 6) (h3 : j3 = N1 / 2 ^ 49 % 2 ^ 7) (h4 : j4 = N1 / 2 ^ 85 % 2 ^ 3)
+    (h0 : j0 = N1 / 2 ^ 88 % 2 ^ 32) :
+    X ^^^ 2 ^ 40 * j2 ^^^ 2 ^ 49 * j3 ^^^ 2 ^ 64 * (2 ^ 21 * j4 ^^^ 2 ^ 24 * j0 ^^^ 2 ^ 56 * j1) = N1 := by
+  rw [mul_two_pow_xor, mul_two_pow_xor]
+  have e2 : 2 ^ 40 * j2 = N1 / 2 ^ 40 % 2 ^ 6 * 2 ^ 40 := by rw [h2, Nat.mul_comm]
+  have e3 : 2 ^ 49 * j3 = N1 / 2 ^ 49 % 2 ^ 7 * 2 ^ 49 := by rw [h3, Nat.mul_comm]
+  have e4 : 2 ^ 64 * (2 ^ 21 * j4) = N1 / 2 ^ 85 % 2 ^ 3 * 2 ^ 85 := by rw [h4]; ring
+  have e0 : 2 ^ 64 * (2 ^ 24 * j0) = N1 / 2 ^ 88 % 2 ^ 32 * 2 ^ 88 := by rw [h0]; ring
+  have e1 : 2 ^ 64 * (2 ^ 56 * j1) = N1 / 2 ^ 120 % 2 ^ 8 * 2 ^ 120 := by rw [h1]; ring
+  rw [e2, e3, e4, e0, e1]
+  conv_rhs => rw [hN]
+  unfold spJ1
+  ac_rfl
+
+theorem sph_d1_eval {ρ : SphName → E} (hd : ρ (.d 1) = shDig pk m σ 1)
+    (hacc : ρ (.acc 1 38) = eOfNat192 (spX (kvOf (shN pk m σ 0) (shN pk m σ 1)) 1))
+    (ht : ∀ j, ρ (.tmp j) = word (shJunkN pk m σ j) 0) (hj : ρ (.junk 0) = shJunk pk m σ 0) :
+    ρ (.d 1) = (Tm.add (Tm.add (Tm.add (sv (.acc 1 38)) (Tm.mul (sv (.tmp 2)) (kn (2 ^ 40))))
+        (Tm.mul (sv (.tmp 3)) (kn (2 ^ 49)))) (Tm.mul yTm (Tm.add (Tm.add (Tm.mul (sv (.tmp 4)) (kn (2 ^ 21)))
+          (Tm.mul (sv (.junk 0)) (kn (2 ^ 24)))) (Tm.mul (sv (.tmp 1)) (kn (2 ^ 56)))))).eval ρ := by
+  have hc := (sp_cells_nat (shN_lt (pk := pk) (m := m) (σ := σ) 0) (shN_lt (pk := pk) (m := m) (σ := σ) 1)).2
+  obtain ⟨b1, b2, b3, b4⟩ := shJunkN_eq (pk := pk) (m := m) (σ := σ)
+  have b0 := shJunk0_num (pk := pk) (m := m) (σ := σ)
+  have hlt0 : leNat (((shDigest pk m σ).drop 27).take 4) < 2 ^ 32 := by
+    have := leNat_take_lt ((shDigest pk m σ).drop 27) 4
+    simpa using this
+  have hj0 : shJunk pk m σ 0 = word (shN pk m σ 1 / 2 ^ 88 % 2 ^ 32) 0 := by
+    simp only [shJunk, ↓reduceIte]
+    rw [lowBytesWord_eq, List.take_of_length_le (by simp), b0]
+  show ρ (.d 1) = ρ (.acc 1 38) + ρ (.tmp 2) * word (2 ^ 40) 0 + ρ (.tmp 3) * word (2 ^ 49) 0 +
+    yW * (ρ (.tmp 4) * word (2 ^ 21) 0 + ρ (.junk 0) * word (2 ^ 24) 0 + ρ (.tmp 1) * word (2 ^ 56) 0)
+  rw [hd, hacc, ht, ht, ht, ht, hj, hj0, shDig_eq]
+  have bn := shN_lt (pk := pk) (m := m) (σ := σ) 1
+  have l2 : shJunkN pk m σ 2 < 2 ^ 6 := by rw [b2]; exact Nat.mod_lt _ (by norm_num)
+  have l3 : shJunkN pk m σ 3 < 2 ^ 7 := by rw [b3]; exact Nat.mod_lt _ (by norm_num)
+  have l4 : shJunkN pk m σ 4 < 2 ^ 3 := by rw [b4]; exact Nat.mod_lt _ (by norm_num)
+  have l1 : shJunkN pk m σ 1 < 2 ^ 8 := by rw [b1]; exact Nat.mod_lt _ (by norm_num)
+  have l0 : shN pk m σ 1 / 2 ^ 88 % 2 ^ 32 < 2 ^ 32 := Nat.mod_lt _ (by norm_num)
+  rw [mul_word_pow (by omega), mul_word_pow (by omega), mul_word_pow (by omega), mul_word_pow (by omega),
+    mul_word_pow (by omega), ← eOfNat192_xor, ← eOfNat192_xor, ← eOfNat192_xor, ← eOfNat192_xor, yW_eq,
+    y_mul_eOfNat192 (Nat.xor_lt_two_pow (Nat.xor_lt_two_pow (by omega) (by omega)) (by omega)), ← eOfNat192_xor]
+  congr 1
+  exact (d1_num hc b1 b2 b3 b4 rfl).symm
+
+theorem shJunkN_lt {j : ℕ} (h1 : 1 ≤ j) (h2 : j ≤ 4) : shJunkN pk m σ j < 256 := by
+  have b := (shByte pk m σ 31)
+  interval_cases j <;> simp only [shJunkN, List.getD_cons_succ, List.getD_cons_zero] <;>
+    first
+    | exact UInt8.toNat_lt _
+    | (have := UInt8.toNat_lt ((shDigest pk m σ).getD 21 0); unfold shByte at *; omega)
+    | (have := UInt8.toNat_lt ((shDigest pk m σ).getD 22 0); unfold shByte at *; omega)
+    | (have := UInt8.toNat_lt ((shDigest pk m σ).getD 26 0); unfold shByte at *; omega)
+
+/-- **The digest's commands hold**: the junk's bytes in the window table, the cells the sums. -/
+theorem sph_digest (hbb : ∀ v < 256, LoadHolds rd bb v (word v 0)) :
+    Cmd.SatList rd (sphHonest pk m σ rd bb p) spDigest := by
+  have hld : ∀ j, 1 ≤ j → j ≤ 4 →
+      Cmd.Sat rd (sphHonest pk m σ rd bb p) (spJunkByte j) := by
+    intro j h1 h2
+    show LoadHolds rd (bb * shJunk pk m σ j) 0 (word (shJunkN pk m σ j) 0)
+    have hj : shJunk pk m σ j = Prover.count (shJunkN pk m σ j) := by
+      simp [shJunk, show j ≠ 0 by omega]
+    rw [hj, count_eq]
+    exact sh_loadHolds_mul_gen (hbb _ (shJunkN_lt h1 h2))
+  unfold spDigest
+  refine ⟨?_, hld 2 (by norm_num) (by norm_num), hld 3 (by norm_num) (by norm_num),
+    hld 4 (by norm_num) (by norm_num), hld 1 (by norm_num) (by norm_num), ?_, trivial⟩
+  · show shDig pk m σ 0 = shAcc pk m σ 0 25
+    exact acc0_eq.symm
+  · exact sph_d1_eval (pk := pk) (m := m) (σ := σ) rfl acc1_eq (fun _ => rfl) rfl
 
 end Digest
 
