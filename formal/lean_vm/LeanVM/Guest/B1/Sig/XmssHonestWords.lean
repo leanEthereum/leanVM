@@ -86,7 +86,6 @@ def xdSpare (a ua ub : E) : List UInt8 :=
 /-- Every name but the stream blocks' states. -/
 def xdBase : XName → E
   | .signer => p
-  | .bb => 0
   | .h i => xdH pk m i
   | .rnd j => (bytesCells (xdR sig)).getD j 0
   | .edge j => (keyStream (xdEnds pk e m sig)).2.getD j 0
@@ -103,7 +102,7 @@ def xdBase : XName → E
   | .cv i v u =>
     if v = xdByte pk e m sig (i / 4) then (bytesCells (xdWalk pk e m sig i (u / 2))).getD (u % 2) 0 else 0
   | .vals k => (bytesCells (xdEnd pk e m sig (k / 2))).getD (k % 2) 0
-  | .st k => (keyStream (xdEnds pk e m sig)).1.getD k 0
+  | .st k => (keyStream (xdEnds pk e m sig)).1.getD (k - 1) 0
   | .prod g => gen ^ ∑ j ∈ Finset.range (g + 1), digitSum4 (xdByte pk e m sig j)
   | .encd g => wordN (encN (xdD pk e m sig) g)
   | .state _ => 0
