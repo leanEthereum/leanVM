@@ -339,7 +339,7 @@ theorem keccakSlot_pyCol (c : Col) :
   by_cases h : IsVirtual c ∧ ¬ IsDerived c
   · rw [ite_eq_left h]
     have hv := hval h.1
-    have hq : (qSlot c).val = if c.2.val < 14 then 50 + c.2.val else (c.2.val - 16) % 25 := rfl
+    have hq : (qSlot c).val = if c.2.val < 14 then 50 + c.2.val else (c.2.val - 18) % 25 := rfl
     rw [hq]
     rcases h.1.cases with hl | hs | hd
     · have h88 := hin.mp hl
