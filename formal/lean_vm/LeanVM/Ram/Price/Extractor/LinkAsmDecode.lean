@@ -847,11 +847,11 @@ theorem skTablePhaseL_length {heights : List ℕ} (hh : ∀ h ∈ heights, h ≤
     (skTablePhaseL heights).length ≤ 437 := by
   have hM := List.foldl_max_le _ heights 0 (Nat.zero_le _) hh
   have := skSum_length 4 (List.replicate (heights.foldl max 0) false)
-  have : (skTablesL (min heights.length 6)).length ≤ 195 := by
+  have : (skTablesL (min heights.length 6)).length ≤ 204 := by
     unfold skTablesL
     rw [List.length_flatMap]
     have : ∀ k,
-        ((tableWidthsL.take k).map fun w ↦ (List.replicate w Op.read).length).sum ≤ 195 := by
+        ((tableWidthsL.take k).map fun w ↦ (List.replicate w Op.read).length).sum ≤ 204 := by
       intro k
       simp only [List.length_replicate, List.map_id']
       have := (List.take_sublist k tableWidthsL).sum_le_sum (fun _ _ ↦ Nat.zero_le _)
@@ -885,11 +885,11 @@ theorem skTablePhaseL_le {heights : List ℕ} (hh : ∀ h ∈ heights, h ≤ 30)
   have hmap := map_le (fun w ↦ List.replicate w Op.read)
     (fun w ↦ LeanVM.Extraction.AS.skTablePhaseL.c0.lam1.price w + capture 0) (c := 69000)
     tableWidthsL fun w hw ↦ by
-      have : w ≤ 128 := by simp [tableWidthsL] at hw; omega
+      have : w ≤ 137 := by simp [tableWidthsL] at hw; omega
       have := replicate_le_closed Op.read (n := w) (by omega)
       rw [LeanVM.Extraction.AS.skTablePhaseL.c0.lam1.price_eq]; kit_omega [dec_atoms]
   have hflat := flatten_le (tableWidthsL.map fun w ↦ List.replicate w Op.read)
-  have hfl : (tableWidthsL.map fun w ↦ List.replicate w Op.read).flatten.length = 195 := by
+  have hfl : (tableWidthsL.map fun w ↦ List.replicate w Op.read).flatten.length = 204 := by
     simp only [tableWidthsL, List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil,
       List.length_append, List.length_replicate, List.length_nil]
   rw [hfl, List.length_map, show tableWidthsL.length = 6 from rfl] at hflat
@@ -1824,8 +1824,8 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
           max (log2Ceil rows) floor) rows tableLogFloors).getD p.2 0))
         (fun p ↦ LeanVM.Extraction.Fast.layoutOfLength.c0.lam2.price (List.zipWith
           (fun rows floor ↦ max (log2Ceil rows) floor) rows tableLogFloors) p + capture 1)
-        (c := 80000) [(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (128, 5)] fun p hp ↦ by
-          have hp' : p.1 ≤ 128 ∧ p.2 ≤ 5 := by
+        (c := 80000) [(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (137, 5)] fun p hp ↦ by
+          have hp' : p.1 ≤ 137 ∧ p.2 ≤ 5 := by
             simp at hp; rcases hp with h | h | h | h | h | h <;> simp [h]
           have := (getD_le (List.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) rows
             tableLogFloors) (i := p.2) (by omega) 0).trans (nth_mono (i' := 5) hp'.2)
@@ -1835,12 +1835,12 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
           rw [LeanVM.Extraction.Fast.layoutOfLength.c0.lam2.price_eq]
           simp only [nth_eq, show step = 439 from rfl, show stop = 249 from rfl] at *
           kit_omega [dec_atoms]
-      have hflat := flatten_le ([(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (128, 5)].map
+      have hflat := flatten_le ([(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (137, 5)].map
         fun p : ℕ × ℕ ↦ List.replicate p.1 ((List.zipWith (fun rows floor ↦
           max (log2Ceil rows) floor) rows tableLogFloors).getD p.2 0))
-      have hfl6 : ([(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (128, 5)].map
+      have hfl6 : ([(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (137, 5)].map
         fun p : ℕ × ℕ ↦ List.replicate p.1 ((List.zipWith (fun rows floor ↦
-          max (log2Ceil rows) floor) rows tableLogFloors).getD p.2 0)).flatten.length = 195 := by
+          max (log2Ceil rows) floor) rows tableLogFloors).getD p.2 0)).flatten.length = 204 := by
         simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil,
           List.length_append, List.length_replicate, List.length_nil]
       rw [hfl6] at hflat

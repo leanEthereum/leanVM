@@ -343,7 +343,7 @@ theorem valid_price_le (f : KeccakFlagBits) :
 
 theorem flagBitsNat_price_le (f : KeccakFlagBits) :
     LeanVM.Ram.Extractor.flagBitsNat.c0.price f ≤ 4000 := by
-  obtain ⟨odd, outOdd, outTwo, outAll, val, place⟩ := f
+  obtain ⟨odd, outOdd, val, state, two, place⟩ := f
   rw [LeanVM.Ram.Extractor.flagBitsNat.c0.price_eq]
   rcases place with _ | c <;> dsimp only <;>
     (try (have := op_shl_fin (c := 32) (by norm_num) c
