@@ -47,7 +47,7 @@ theorem KeccakWrites.state {f : KeccakFlags} {output : KeccakState} {outs : List
     ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState output f.outOdd c := by
   simp only [KeccakWrites, hp] at h
   intro c
-  exact h c (by simp [KeccakFlagBits.written, hp, ha])
+  exact h c (by rw [written_of_state hp ha]; exact c.isLt)
 
 /-- **Two `KECCAK`s writing the same thirteen cells read the same input**: both write all thirteen
 (`state`, no placed write), in the same layout. -/

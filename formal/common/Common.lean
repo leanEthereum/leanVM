@@ -21,6 +21,7 @@ public import Common.Log2Ceil
 public import Common.SufCma
 public import Common.MonadMorphism
 public import Common.SchemeNaturality
+public import Common.Rerun
 
 /-! The random-permutation model and the indifferentiability of the sponge (Keccak-256) from a
 random oracle, with one oracle (`H`) or two (`H` and direct permutation calls `F`), the statement's

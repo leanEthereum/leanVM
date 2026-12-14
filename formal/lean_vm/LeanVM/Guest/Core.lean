@@ -373,6 +373,15 @@ def cellsOf (ws : List E) (c : Fin 17) : E := ws.getD c.val 0
 under `two`, a placed write's `placedCells`. -/
 def keccakOutCount (f : KeccakFlags) : Nat := f.written
 
+/-- Without a placed write, `state` writes all thirteen cells: valid flags have one write mode. -/
+theorem written_of_state {f : KeccakFlags} (hp : f.place = none) (hs : f.state = true) :
+    f.written = 13 := by
+  obtain ⟨⟨odd, outOdd, val, state, two, place⟩, hv⟩ := f
+  subst hp hs
+  cases two
+  · rfl
+  · simp [KeccakFlagBits.valid] at hv
+
 /-- **What a `KECCAK` writes**, on the words `outs` of its output run, of its output `output`: under
 a placed write at byte `2c` the output's value at byte `2c` of its cells (`placedBytes`), each with
 a zero limb `2`; otherwise the first `written` cells of the output in

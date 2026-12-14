@@ -604,7 +604,7 @@ theorem freshK_eq (Fn : FFun) (A : FSt) (ins : OffsetInstruction) : freshK Fn A 
     · rename_i c
       have hc : placedCells c = 2 ∨ placedCells c = 3 := by
         have := c.isLt
-        simp only [placedCells, placedCellsAt, keccakValueBytes]
+        simp only [placedCells, Semantics.placedCellsAt, keccakValueBytes]
         omega
       rcases hc with h | h <;> simp only [h, bhas_eq, FSt.hasW, List.range_succ, List.range_zero, List.nil_append,
         List.all_append, List.all_cons, List.all_nil, Nat.add_zero, Bool.and_true] <;>

@@ -142,7 +142,7 @@ theorem holds_keccak_fs {rd : Reader} {σ : Val} {ins outs : List V} (hi : ins.l
       (∀ k : Fin 13, (σ (ins[k.val]'(by omega))).limb 2 = 0) ∧
       (∀ k : Fin 4, σ (ins[13 + k.val]'(by omega)) = 0) ∧
         ∀ c : Fin 13, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c := by
-  simp only [Atom.Holds, hi, ho, keccakOutCount, KeccakFlagBits.written, ite_true, true_and,
+  simp only [Atom.Holds, hi, ho, show keccakOutCount fsFlags = 13 from rfl, true_and,
     keccakHolds_fs]
   refine and_congr (forall_congr' fun k ↦ ?_) (and_congr (forall_congr' fun k ↦ ?_)
     (forall_congr' fun c ↦ ?_))

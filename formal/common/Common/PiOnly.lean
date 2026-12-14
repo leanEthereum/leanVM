@@ -1,6 +1,8 @@
 module
 
 public import Common.HashOracle
+public import Common.Lanes
+public import Common.WithHash
 public import Common.MonadMorphism
 public import Common.CostCombinators
 

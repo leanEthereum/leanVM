@@ -131,13 +131,13 @@ theorem kIns_eq (m0 m1 m2 m3 t b8 c x0 x1 : ℕ) :
 def keccakCount (f : LeanVM.Semantics.KeccakFlags) : ℕ :=
   match f.place with
   | some c => Nat.div (Nat.add (Nat.mul 2 c.val) 35) 16
-  | none => bif f.state then 13 else 2
+  | none => bif f.two then 2 else 13
 
 theorem keccakCount_eq (f : LeanVM.Semantics.KeccakFlags) : keccakCount f = Core.keccakOutCount f := by
   unfold keccakCount Core.keccakOutCount LeanVM.Semantics.KeccakFlagBits.written
   cases f.place with
   | some c => rfl
-  | none => cases f.state <;> rfl
+  | none => cases f.two <;> rfl
 
 /-- The `n` cells a `KECCAK` writes from `out` (`keccakOuts`), listed. -/
 def kOuts (out n : ℕ) : List ℕ :=
