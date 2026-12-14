@@ -66,16 +66,20 @@ abbrev xHis (w : ℕ) : Tm XName := .v (.his w)
 def xB (k : ℕ) : Tm XName :=
   if k = 3 then xHis 3 else .add (xHis k) (.mul (xPow 8) (xHis (k + 1)))
 
-/-- `kp = b1 + GEN ** 8 * b0`: the key pair's last two bytes. -/
-def xKp : Tm XName := .add (xB 1) (.mul (xPow 8) (xB 0))
+/-- `kp = b1 + GEN ** 8 * b0`: the key pair's last two bytes, the compiler's `b0 * x^8` (a
+variable's product with a constant puts the variable first, but for the constants the index's bytes
+are written with). -/
+def xKp : Tm XName := .add (xB 1) (.mul (xB 0) (xPow 8))
 
-/-- The digest input's last cell's high limb: the index's bytes and the padding's first byte. -/
+/-- The digest input's last cell's high limb: the index's bytes and the padding's first byte. The
+compiler writes `GEN ** 24 * b0` as `(b0 * x^8) * x^16`, the `b0 * x^8` of `kp`. -/
 def xTail : Tm XName :=
-  .add (.add (.add (.add (xB 3) (.mul (xPow 8) (xB 2))) (.mul (xPow 16) (xB 1)))
-    (.mul (xPow 24) (xB 0))) (xPow 32)
+  .add (.add (.add (.add (xB 3) (.mul (xB 2) (xPow 8))) (.mul (xB 1) (xPow 16)))
+    (.mul (.mul (xB 0) (xPow 8)) (xPow 16))) (xPow 32)
 
-/-- The chain steps' T cell `tc`. -/
-def xTc : Tm XName := .add (xh 4) (.mul yT (.add (.mul (xPow 48) (xB 3)) (.mul (xPow 56) (xB 2))))
+/-- The chain steps' T cell `tc`: `GEN ** 56 * b2` is `(b2 * x^8) * x^48`, the `b2 * x^8` of `tail`. -/
+def xTc : Tm XName :=
+  .add (xh 4) (.mul yT (.add (.mul (xB 3) (xPow 48)) (.mul (.mul (xB 2) (xPow 8)) (xPow 48))))
 
 /-- The one-time key's T cell `tpk`: type `WOTS_PK`. -/
 def xTpk : Tm XName := .add xTc (cn (guest_const% LX_LEAF_TYPE))
@@ -115,12 +119,18 @@ def xInK : List (Cmd XName) :=
   unroll 0 6 (fun k => [.inK (xh (2 * k)) (xh (2 * k + 1))]) ++
     [.inK (xh 12) (xRnd 1), .inK (xEdge 0) (xEdge 1)]
 
+/-- `range_row(u32a, u32b, u16, 0)`: the cell the compiler folds a zero argument's product into is
+a constant `0` (`rangeRow` multiplies, and a product of constants is not the folded constant). -/
+def xRangeRow (ua ub : Tm XName) (u16 : Option (Tm XName)) (outs : List (Tm XName)) : Cmd XName :=
+  .keccak ([kn 0, kn 0, (u16.map (.mul yT)).getD (kn 0), kn 0, kn 0, kn 0, kn 0, kn 0, kn 0] ++ zeroRun ++
+    [kn 0, ua, kn 0, ub]) outs (thFlags 0)
+
 /-- The four `range_row`s. -/
 def xRanges : List (Cmd XName) :=
-  [rangeRow (xh 0) (xh 1) (xEdge 1) (kn 0) [.v (.spare 0), .v (.spare 1)],
-    rangeRow (xh 2) (xh 3) (kn 0) (kn 0) [.v (.spare 2), .v (.spare 3)],
-    rangeRow (xh 4) (xh 5) (kn 0) (kn 0) [.v (.spare 4), .v (.spare 5)],
-    rangeRow (xRnd 1) (kn 0) (kn 0) (kn 0) [.v (.spare 6), .v (.spare 7)]]
+  [xRangeRow (xh 0) (xh 1) (some (xEdge 1)) [.v (.spare 0), .v (.spare 1)],
+    xRangeRow (xh 2) (xh 3) none [.v (.spare 2), .v (.spare 3)],
+    xRangeRow (xh 4) (xh 5) none [.v (.spare 4), .v (.spare 5)],
+    xRangeRow (xRnd 1) (kn 0) none [.v (.spare 6), .v (.spare 7)]]
 
 /-- The claim's five cells written at `signer` (`claim_cells`). -/
 def xClaim : List (Cmd XName) :=
@@ -186,12 +196,12 @@ def xKey : List (Cmd XName) :=
 
 /-! ## The path -/
 
-/-- Node `z = 8 w + s`'s address cell in arm `b` of window `w`: the arm's constant (`z` and `b`'s
-bits from `s`), plus the `q` cells of the windows above. -/
+/-- Node `z = 8 w + s`'s address cell in arm `b` of window `w`: the arm's constants (`z` and `b`'s
+bits from `s`, two, as the compiler does not add them), plus the `q` cells of the windows above. -/
 def xNodeAddr (w b s : ℕ) : Tm XName :=
   (List.range' (w + 1) (4 - (w + 1))).foldl
     (fun a u => .add a (.v (.q (4 * u * (u - 1) + (8 * w + s) - 1))))
-    (cn ((8 * w + s) * 2 ^ 40 + beW3 (b / 2 ^ s)))
+    (.add (cn ((8 * w + s) * 2 ^ 40)) (cn (beW3 (b / 2 ^ s))))
 
 /-- `th_node`: node `z = 8 w + s` over `cur[2 z - 2..2 z]` and its sibling, the left by bit `s - 1`
 of `b`; `place_0` into `cur[2 z..2 z + 2]`, the root (`z = 32`) `place_8` into the digest input's
@@ -228,6 +238,11 @@ def xWindow (w : ℕ) : List (Cmd XName) :=
     .match_ (.v (.win w)) ((List.range 256).map (xWindowArm w))]
 
 /-! ## The function -/
+
+/-- The names the commands start from: the claim's pointer, and the hints a definition reads before
+any command names them (the index's `his`, the windows' `q`, the hint's 48 cells). -/
+def xPreNames : List XName :=
+  [.signer] ++ (List.range 4).map .his ++ (List.range 48).map .q
 
 /-- **`verify_lean_xmss(signer, tabs)`'s commands.** -/
 def xmssRef : List (Cmd XName) :=

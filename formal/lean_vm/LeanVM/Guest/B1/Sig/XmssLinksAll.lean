@@ -95,11 +95,9 @@ theorem segs_bwd {ρ : X → E} {Kf : ℕ → ℕ} {rest : List Stmt} {next : Pr
       fun _ => segs_bwd (j + 1) P Q hrP hs.2 hr
   | _, [], _ :: _, h, _, _ | _, _ :: _, [], h, _, _ => h.elim
 
-private theorem x_piece {i : ℕ} (hi : i < 23) : xPiece i = true := by
+private theorem x_piece {i : ℕ} (hi : i < 27) : xPiece i = true := by
   interval_cases i
-  exacts [x_piece_0, x_piece_1, x_piece_2, x_piece_3, x_piece_4, x_piece_5, x_piece_6, x_piece_7,
-    x_piece_8, x_piece_9, x_piece_10, x_piece_11, x_piece_12, x_piece_13, x_piece_14, x_piece_15,
-    x_piece_16, x_piece_17, x_piece_18, x_piece_19, x_piece_20, x_piece_21, x_piece_22]
+  exacts [x_piece_0, x_piece_1, x_piece_2, x_piece_3, x_piece_4, x_piece_5, x_piece_6, x_piece_7, x_piece_8, x_piece_9, x_piece_10, x_piece_11, x_piece_12, x_piece_13, x_piece_14, x_piece_15, x_piece_16, x_piece_17, x_piece_18, x_piece_19, x_piece_20, x_piece_21, x_piece_22, x_piece_23, x_piece_24, x_piece_25, x_piece_26]
 
 /-- The pieces, together. -/
 theorem x_segs : SegsOk xMap (fun i => xKs.getD i 0) 0 (cutAt xCuts xSeg) (cutAt xRefCuts xmssRef) :=
