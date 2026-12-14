@@ -62,7 +62,7 @@ variable [Labels] (r : Run)
 
 /-- **The environment with a window is well formed.** -/
 theorem wfW (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem) {n0 o2 : Nat}
-    (h0 : n0 ≤ o2) (h2 : o2 + 20 ≤ 17304) (vars : Nat → BitVec 64) (ret : BitVec 64) :
+    (h0 : n0 ≤ o2) (h2 : o2 + 20 ≤ 16936) (vars : Nat → BitVec 64) (ret : BitVec 64) :
     (envW r n0 o2 m vars ret).WF := by
   have hb := r.base_toNat hpre
   have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
@@ -171,10 +171,10 @@ theorem atCall_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n
 
 /-- **Bytes a block with a window does not write are kept**: the frame's bytes at `o`, where no
 write of region 0 reaches, apart from the window. -/
-theorem bytesAt_keptW (hpre : r.Pre) {m m' : MachineData} {n0 o2 : Nat} (ho2 : o2 + 20 ≤ 17304)
+theorem bytesAt_keptW (hpre : r.Pre) {m m' : MachineData} {n0 o2 : Nat} (ho2 : o2 + 20 ≤ 16936)
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : Sym.SState}
     (hm : Sym.Match (envW r n0 o2 m vars ret) S m') (hwf : (envW r n0 o2 m vars ret).WF)
-    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 17304)
+    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 16936)
     (hd : o + bs.length ≤ o2 ∨ o2 + 20 ≤ o) (h : BytesAt m.dmem (r.off o) bs)
     (hn : noWriteW S o bs.length = true) : BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
@@ -203,7 +203,7 @@ window nor the frame's bytes at `o` (`noWriteIn`). -/
 theorem bytesAt_keptW' (hpre : r.Pre) {m m' : MachineData} {n0 o2 : Nat}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : Sym.SState}
     (hm : Sym.Match (envW r n0 o2 m vars ret) S m') (hwf : (envW r n0 o2 m vars ret).WF)
-    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 17304) (h : BytesAt m.dmem (r.off o) bs)
+    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 16936) (h : BytesAt m.dmem (r.off o) bs)
     (hn : Run.noWriteIn S o bs.length = true) : BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
   have hoff := r.off_toNat hpre (a := o) (by omega)

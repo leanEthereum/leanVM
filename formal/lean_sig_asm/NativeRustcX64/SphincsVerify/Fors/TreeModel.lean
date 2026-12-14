@@ -141,17 +141,17 @@ theorem sigImage_eq (r : Run) : sigImage r.sig = sigMem (sigOfBytes r.sigB) := r
 /-- **Tree `c`'s path node `z`** in the signature's image. -/
 theorem Inputs.pathNode [Labels] {r : Run} {m : MachineData} (h : r.Inputs m) {c z : Nat}
     (hc : c < 17) (hz : z < 10) :
-    BytesAt m.dmem (r.off (3012 + 220 * c + 20 * z)) (pathNode r c z) := by
+    BytesAt m.dmem (r.off (2188 + 220 * c + 20 * z)) (pathNode r c z) := by
   have := BytesAt.slice h.2 (620 + 220 * c + 20 * z) 20
-  rw [Run.off_add, show 2392 + (620 + 220 * c + 20 * z) = 3012 + 220 * c + 20 * z by omega,
+  rw [Run.off_add, show 1568 + (620 + 220 * c + 20 * z) = 2188 + 220 * c + 20 * z by omega,
     sigImage_eq, SigMemBytes.sigMem_path r.sigB r.hsig hc hz] at this
   exact this
 
 /-- **Tree `c`'s secret** in the signature's image. -/
 theorem Inputs.secret [Labels] {r : Run} {m : MachineData} (h : r.Inputs m) {c : Nat}
-    (hc : c < 17) : BytesAt m.dmem (r.off (3212 + 220 * c)) (openingOf r c).secret := by
+    (hc : c < 17) : BytesAt m.dmem (r.off (2388 + 220 * c)) (openingOf r c).secret := by
   have := BytesAt.slice h.2 (620 + 220 * c + 200) 20
-  rw [Run.off_add, show 2392 + (620 + 220 * c + 200) = 3212 + 220 * c by omega,
+  rw [Run.off_add, show 1568 + (620 + 220 * c + 200) = 2388 + 220 * c by omega,
     sigImage_eq, SigMemBytes.sigMem_secret r.sigB r.hsig hc] at this
   exact this
 

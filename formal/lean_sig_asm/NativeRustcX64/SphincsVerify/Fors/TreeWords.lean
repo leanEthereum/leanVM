@@ -9,7 +9,7 @@ public import Elf.X64.Sym.Sound.Shift
 
 Known registers and fresh symbolic states in the frame (`known_ptr`, `known_lit`,
 `match_frameS`, `match_litS`); the carry that orders a node's children (`bit_eval`: bit `z` (R9)
-of the leaf index at `176`); the words of a leaf's and a node's address: the leaf's index word
+of the leaf index at `152`); the words of a leaf's and a node's address: the leaf's index word
 (`bytes_leafIndex`), the height's (`bytes_height`) and the node's index word (`bytes_nodeIndex`);
 a load's bytes (`bytes_load`); bytes of a copy of 20 bytes by loads and stores (`write18`).
 -/
@@ -84,8 +84,8 @@ end
 
 /-! ## Bits and words -/
 
-/-- The carry ordering a node's children: bit `z` (R9) of the leaf index (`176(%rsp)`). -/
-@[expose] def bitC : SBool := .cmp .bit .W64 (.load 0 176 8) (.reg .r9)
+/-- The carry ordering a node's children: bit `z` (R9) of the leaf index (`152(%rsp)`). -/
+@[expose] def bitC : SBool := .cmp .bit .W64 (.load 0 152 8) (.reg .r9)
 
 theorem testBit_eq (l z : Nat) : l.testBit z = !decide (l >>> z &&& 1 = 0) := by
   rw [Nat.testBit, Nat.and_comm]
@@ -93,7 +93,7 @@ theorem testBit_eq (l z : Nat) : l.testBit z = !decide (l >>> z &&& 1 = 0) := by
 
 /-- **The bit ordering a node's children**: the carry from `btq`. -/
 theorem bit_eval [Labels] {env : Env} {l z : Nat} (hz : z < 10)
-    (hl : env.load 0 176 8 = BitVec.ofNat 64 l)
+    (hl : env.load 0 152 8 = BitVec.ofNat 64 l)
     (hc : env.regs .r9 = BitVec.ofNat 64 z) :
     bitC.eval env = !decide (l >>> z &&& 1 = 0) := by
   simp only [bitC, SBool.eval, Sym.eval, CmpOp.apply, low_W64, hc, hl, Width.bits]
@@ -187,7 +187,7 @@ theorem shl_cl : ∀ c < 17, ∀ z < 10,
 /-- **The node's index word**, as `b40` computes it. -/
 theorem bytes_nodeIndex {c z l : Nat} (p : BitVec 64) (hc : c < 17) (hz : z < 10) (hl : l < 1024) :
     (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32
-      (BinOp.apply .or .W32 (BinOp.apply .shl .W32 (BitVec.ofNat 64 c) (clW p z))
+      (BinOp.apply .or .W32 (BinOp.apply .shl .W32 (UnOp.apply .trunc .W32 (BitVec.ofNat 64 c)) (clW p z))
         (BinOp.apply .shr .W64 (BinOp.apply .shr .W64 (BitVec.ofNat 64 l)
           (UnOp.apply .trunc .W32 (BitVec.ofNat 64 z))) (BitVec.ofNat 64 1)))))) =
       be32 ((c <<< (10 - (z + 1))) + (l >>> (z + 1))).toUInt32 := by
@@ -195,6 +195,11 @@ theorem bytes_nodeIndex {c z l : Nat} (p : BitVec 64) (hc : c < 17) (hz : z < 10
     apply BitVec.eq_of_toNat_eq
     simp only [UnOp.apply, low, ext, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
     omega
+  have htc : UnOp.apply .trunc .W32 (BitVec.ofNat 64 c) = BitVec.ofNat 64 c := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [UnOp.apply, low, ext, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
+    omega
+  rw [htc]
   have hshr : (BinOp.apply .shr .W64 (BinOp.apply .shr .W64 (BitVec.ofNat 64 l)
       (UnOp.apply .trunc .W32 (BitVec.ofNat 64 z))) (BitVec.ofNat 64 1)).toNat =
       l / 2 ^ (z + 1) := by
@@ -281,8 +286,8 @@ theorem BytesAt.adrs {r : Run} {d : DataMem} {o : Nat} {t : UInt64} {kp w2 w3 : 
 
 /-- Tree `c`'s leaf index in the leaves' copy. -/
 theorem wordAt_leaf {r : Run} {m : MachineData}
-    (h : BytesAt m.dmem (r.off 16464) (Native.Keccak.wordsBytes (r.leaves.map Nat.toUInt64))) {c : Nat}
-    (hc : c < 17) : r.WordAt m (16464 + 8 * c) (leafOf r c).toUInt64 := by
+    (h : BytesAt m.dmem (r.off 16096) (Native.Keccak.wordsBytes (r.leaves.map Nat.toUInt64))) {c : Nat}
+    (hc : c < 17) : r.WordAt m (16096 + 8 * c) (leafOf r c).toUInt64 := by
   have := BytesAt.slice h (8 * c) (8 * 1)
   rw [slice_wordsBytes, Run.off_add] at this
   have e : ((r.leaves.map Nat.toUInt64).drop c).take 1 = [(leafOf r c).toUInt64] := by
@@ -291,7 +296,7 @@ theorem wordAt_leaf {r : Run} {m : MachineData}
       List.getElem_map, leafOf, List.getD_eq_getElem?_getD,
       List.getElem?_eq_getElem (by rw [length_leaves]; exact hc), Option.getD_some]
   rw [e] at this
-  show BytesAt m.dmem (r.off (16464 + 8 * c)) (wordBytes (leafOf r c).toUInt64)
+  show BytesAt m.dmem (r.off (16096 + 8 * c)) (wordBytes (leafOf r c).toUInt64)
   simpa [Native.Keccak.wordsBytes] using this
 
 /-- **A frame word loaded** by an environment load. -/
@@ -305,7 +310,7 @@ theorem env_load_word {env : Env} {o : Nat} {w : UInt64} {n : Nat} {r : Run}
 
 /-- The address of tree `c`'s opening computed from `RDI`: the frame's byte `o` plus `220 c`. -/
 theorem eval_openAddr [Labels] {r : Run} (hpre : r.Pre) {c : Nat} {o : Nat}
-    (ho : o + 220 * c ≤ 17304) (x : BitVec 64) (hx : x = BitVec.ofNat 64 c) :
+    (ho : o + 220 * c ≤ 16936) (x : BitVec 64) (hx : x = BitVec.ofNat 64 c) :
     BinOp.apply .add .W64 (r.base + BitVec.ofInt 64 (o : Int))
       (BinOp.apply .mul .W64 x (BitVec.ofNat 64 220)) = r.off (o + 220 * c) := by
   subst hx
