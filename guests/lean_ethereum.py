@@ -4436,11 +4436,11 @@ def sp_fors_tree(c0, tf, kp, node_tail, fw, rv, rgrid, acc, acc_next, ch: Const)
 
 
 @inline
-def sp_digit(c0, tc, ja, grid, vals, starts, product, encoded, i: Const, v: Const):
-    # Chain i of the encoding at its digit v. Folds v into `product`, in the exponent, and into `encoded` where the
-    # encoding's cell i // 32 holds digit i: byte i // 2, its high nibble for an even i.
+def sp_digit(c0, tc, ja, grid, vals, starts, encoded, i: Const, v: Const):
+    # Chain i of the encoding at its digit v. Folds v into `encoded` where the encoding's cell i // 32 holds digit i:
+    # byte i // 2, its high nibble for an even i.
     wots_chain(c0, tc, ja, grid, vals, starts, i, v, SP_CHAIN_STEPS)
-    return product * GEN ** v, encoded + const(v * 2 ** (8 * (i // 2 % 16) + 4 * (1 - i % 2)))
+    return encoded + const(v * 2 ** (8 * (i // 2 % 16) + 4 * (1 - i % 2)))
 
 
 def sp_layer(c0, t, kp, signed0, signed1, tabs, last_lo, last_w):
@@ -4469,20 +4469,23 @@ def sp_layer(c0, t, kp, signed0, signed1, tabs, last_lo, last_w):
     starts = StackBuf(2 * SP_V)
     hint_witness(starts, "wots_chain")
     vals = StackBuf(4)
+    # Each digit is g^v, its arm's v, so their product is g to their sum.
+    digit_product = digits[0]
     for i in unroll(0, SP_V):
         assert log(digits[i]) < SP_CHAIN_LENGTH
+        if const(i != 0):
+            digit_product = digit_product * digits[i]
+    assert digit_product == GEN ** SP_TARGET_SUM
     ja = StackBuf(SP_CHAIN_STEPS)
     step_words(ja, kp, SP_CHAIN_STEPS)
-    digit_product = 1
     encoded_lo = 0
     encoded_hi = 0
     for i in unroll(0, 32):
-        digit_product, encoded_lo = match(log(digits[i]), range(0, SP_CHAIN_LENGTH), lambda v: sp_digit(c0, t, ja, grid, vals, starts, digit_product, encoded_lo, i, v))
+        encoded_lo = match(log(digits[i]), range(0, SP_CHAIN_LENGTH), lambda v: sp_digit(c0, t, ja, grid, vals, starts, encoded_lo, i, v))
     for i in unroll(32, SP_V):
-        digit_product, encoded_hi = match(log(digits[i]), range(0, SP_CHAIN_LENGTH), lambda v: sp_digit(c0, t, ja, grid, vals, starts, digit_product, encoded_hi, i, v))
+        encoded_hi = match(log(digits[i]), range(0, SP_CHAIN_LENGTH), lambda v: sp_digit(c0, t, ja, grid, vals, starts, encoded_hi, i, v))
     enc[0] = encoded_lo
     enc[1] = encoded_hi
-    assert digit_product == GEN ** SP_TARGET_SUM
     leaf = StackBuf(2)
     states = StackBuf(KECCAK_STATE * (SP_WOTS_BLOCKS - 1))
     stream_hash(c0, t + SP_PK_TYPE, kp, vals, grid, states, leaf, SP_LAST, SP_WOTS_BLOCKS)
