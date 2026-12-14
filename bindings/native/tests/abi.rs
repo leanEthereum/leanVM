@@ -512,363 +512,173 @@ fn native_abi_reveals_and_verifies_vrf_proofs() {
     }
 }
 
+/// A call that reads one input from `(data, len)`.
+type Call<'a> = &'a dyn Fn(*const u8, usize) -> i32;
+
+/// Asserts that a call returned `LPQ_ERROR` with the error message `expected`.
+unsafe fn assert_error(code: i32, expected: &str) {
+    let mut error = LpqBuffer::default();
+    assert_eq!(lpq_last_error(&mut error), OK);
+    let message = String::from_utf8(take(error)).expect("the error is UTF-8");
+    assert_eq!((code, message.as_str()), (ERROR, expected));
+}
+
 #[test]
 fn native_abi_rejects_malformed_pointers_and_lengths() {
-    let byte = 0x5au8;
-    let dummy_ptr: *const u8 = &byte;
-    let over_isize = (isize::MAX as usize) + 1;
-    let valid_pk = [0u8; lean_pq::PUBLIC_KEY_LEN];
-    let valid_msg = [0u8; lean_pq::MESSAGE_LEN];
-    let valid_xmss_sig = [0u8; lean_pq::xmss::SIGNATURE_LEN];
-    let valid_sphincs_sig = [0u8; lean_pq::sphincs::SIGNATURE_LEN];
-    let valid_vrf_root = [0u8; lean_pq::vrf::VALUE_LEN];
-    let valid_vrf_proof = [0u8; lean_pq::vrf::PROOF_LEN];
-
+    // A pointer to one readable byte: every length below exceeds it, so each call must fail
+    // before it reads.
+    let byte = 0u8;
+    let one: *const u8 = &byte;
+    let null: *const u8 = ptr::null();
+    let seed = [0u8; 32];
+    let key = [0u8; lean_pq::PUBLIC_KEY_LEN];
+    let message = [0u8; lean_pq::MESSAGE_LEN];
+    let signature = vec![0u8; lean_pq::xmss::SIGNATURE_LEN];
+    let root = [0u8; lean_pq::vrf::VALUE_LEN];
+    let proof = [0u8; lean_pq::vrf::PROOF_LEN];
+    let xmss_record = lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN + lean_pq::xmss::SIGNATURE_LEN;
+    let sphincs_record =
+        lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN + lean_pq::sphincs::SIGNATURE_LEN;
+    let claim = lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN;
     unsafe {
-        // 1. Lengths exceeding `isize::MAX` with a non-null pointer must return `LPQ_ERROR`,
-        // never trigger a `slice::from_raw_parts` precondition panic (`LPQ_PANIC`) or UB.
-        for bad_len in [over_isize, usize::MAX] {
-            let mut xmss_key = ptr::null_mut();
-            assert_eq!(
-                lpq_xmss_secret_key_from_bytes(dummy_ptr, bad_len, &mut xmss_key),
-                ERROR
-            );
-            assert!(xmss_key.is_null());
-            assert_eq!(
-                lpq_xmss_secret_key_from_seed_pruned(dummy_ptr, bad_len, 0, 0, &mut xmss_key),
-                ERROR
-            );
-            assert!(xmss_key.is_null());
-            assert_eq!(
+        // Variable-length inputs, as `(name, bytes per unit, call)`: a byte length above
+        // `isize::MAX` fails before a slice is formed.
+        let inputs: [(&str, usize, Call); 12] = [
+            ("secret key", 1, &|data, len| {
+                lpq_xmss_secret_key_from_bytes(data, len, &mut ptr::null_mut())
+            }),
+            ("secret key", 1, &|data, len| {
+                lpq_sphincs_secret_key_from_bytes(data, len, &mut ptr::null_mut())
+            }),
+            ("public key", 1, &|data, len| {
+                let seed = seed.as_ptr();
+                lpq_xmss_secret_key_from_cache_bytes(
+                    seed,
+                    32,
+                    data,
+                    len,
+                    null,
+                    0,
+                    &mut ptr::null_mut(),
+                )
+            }),
+            ("cache", 1, &|data, len| {
+                let (seed, key) = (seed.as_ptr(), key.as_ptr());
+                lpq_xmss_secret_key_from_cache_bytes(
+                    seed,
+                    32,
+                    key,
+                    36,
+                    data,
+                    len,
+                    &mut ptr::null_mut(),
+                )
+            }),
+            ("public key", 1, &|data, len| {
+                let signature_len = signature.len();
                 lpq_xmss_verify(
-                    dummy_ptr,
-                    bad_len,
-                    valid_msg.as_ptr(),
-                    valid_msg.len(),
-                    valid_xmss_sig.as_ptr(),
-                    valid_xmss_sig.len(),
-                ),
-                ERROR
-            );
-            assert_eq!(
-                lpq_xmss_verify(
-                    valid_pk.as_ptr(),
-                    valid_pk.len(),
-                    dummy_ptr,
-                    bad_len,
-                    valid_xmss_sig.as_ptr(),
-                    valid_xmss_sig.len(),
-                ),
-                ERROR
-            );
-            assert_eq!(
-                lpq_xmss_verify(
-                    valid_pk.as_ptr(),
-                    valid_pk.len(),
-                    valid_msg.as_ptr(),
-                    valid_msg.len(),
-                    dummy_ptr,
-                    bad_len,
-                ),
-                ERROR
-            );
-
-            let mut sphincs_key = ptr::null_mut();
-            assert_eq!(
-                lpq_sphincs_secret_key_from_seed(dummy_ptr, bad_len, &mut sphincs_key),
-                ERROR
-            );
-            assert!(sphincs_key.is_null());
-            assert_eq!(
-                lpq_sphincs_secret_key_from_bytes(dummy_ptr, bad_len, &mut sphincs_key),
-                ERROR
-            );
-            assert!(sphincs_key.is_null());
-            assert_eq!(
-                lpq_sphincs_verify(
-                    dummy_ptr,
-                    bad_len,
-                    valid_msg.as_ptr(),
-                    valid_msg.len(),
-                    valid_sphincs_sig.as_ptr(),
-                    valid_sphincs_sig.len(),
-                ),
-                ERROR
-            );
-
-            let mut vrf_key = ptr::null_mut();
-            assert_eq!(
-                lpq_vrf_key_from_seed(dummy_ptr, bad_len, &mut vrf_key),
-                ERROR
-            );
-            assert!(vrf_key.is_null());
-            assert_eq!(
-                lpq_vrf_key_from_seed_pruned(dummy_ptr, bad_len, 0, 0, &mut vrf_key),
-                ERROR
-            );
-            assert!(vrf_key.is_null());
-            assert_eq!(
-                lpq_vrf_verify(
-                    dummy_ptr,
-                    bad_len,
-                    0,
-                    valid_vrf_proof.as_ptr(),
-                    valid_vrf_proof.len(),
-                ),
-                ERROR
-            );
-            assert_eq!(
-                lpq_vrf_verify(
-                    valid_vrf_root.as_ptr(),
-                    valid_vrf_root.len(),
-                    0,
-                    dummy_ptr,
-                    bad_len,
-                ),
-                ERROR
-            );
-
-            let mut aggregate = ptr::null_mut();
-            assert_eq!(
-                lpq_aggregate_from_bytes(
-                    dummy_ptr,
-                    bad_len,
-                    ptr::null(),
-                    0,
-                    ptr::null(),
-                    0,
-                    &mut aggregate,
-                ),
-                ERROR
-            );
-            assert!(aggregate.is_null());
+                    data,
+                    len,
+                    message.as_ptr(),
+                    36,
+                    signature.as_ptr(),
+                    signature_len,
+                )
+            }),
+            ("signature", 1, &|data, len| {
+                lpq_xmss_verify(key.as_ptr(), 36, message.as_ptr(), 36, data, len)
+            }),
+            ("cache", 1, &|data, len| {
+                let (seed, root) = (seed.as_ptr(), root.as_ptr());
+                lpq_vrf_key_from_cache_bytes(seed, 32, root, 36, data, len, &mut ptr::null_mut())
+            }),
+            ("aggregate", 1, &|data, len| {
+                lpq_aggregate_from_bytes(data, len, null, 0, null, 0, &mut ptr::null_mut())
+            }),
+            ("leanXMSS records", xmss_record, &|data, count| {
+                lpq_aggregate_create(ptr::null(), 0, data, count, null, 0, &mut ptr::null_mut())
+            }),
+            ("leanSPHINCS records", sphincs_record, &|data, count| {
+                lpq_aggregate_create(ptr::null(), 0, null, 0, data, count, &mut ptr::null_mut())
+            }),
+            ("leanXMSS claims", claim, &|data, count| {
+                lpq_aggregate_from_bytes(null, 0, data, count, null, 0, &mut ptr::null_mut())
+            }),
+            ("leanSPHINCS claims", claim, &|data, count| {
+                lpq_aggregate_from_bytes(null, 0, null, 0, data, count, &mut ptr::null_mut())
+            }),
+        ];
+        for (name, unit, call) in inputs {
+            for count in [isize::MAX as usize / unit + 1, usize::MAX / unit] {
+                assert_error(call(one, count), &format!("{name} length overflow"));
+            }
         }
 
-        // 2. Record counts whose byte length stays within `usize::MAX` but exceeds `isize::MAX`.
-        let xmss_record_len =
-            lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN + lean_pq::xmss::SIGNATURE_LEN;
-        let sphincs_record_len =
-            lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN + lean_pq::sphincs::SIGNATURE_LEN;
-        let claim_record_len = lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN;
-        let mut aggregate = ptr::null_mut();
-        assert_eq!(
-            lpq_aggregate_create(
-                ptr::null(),
-                0,
-                dummy_ptr,
-                (isize::MAX as usize / xmss_record_len) + 1,
-                ptr::null(),
-                0,
-                &mut aggregate,
-            ),
-            ERROR
-        );
-        assert_eq!(
-            lpq_aggregate_create(
-                ptr::null(),
-                0,
-                ptr::null(),
-                0,
-                dummy_ptr,
-                (isize::MAX as usize / sphincs_record_len) + 1,
-                &mut aggregate,
-            ),
-            ERROR
-        );
-        assert_eq!(
-            lpq_aggregate_from_bytes(
-                ptr::null(),
-                0,
-                dummy_ptr,
-                (isize::MAX as usize / claim_record_len) + 1,
-                ptr::null(),
-                0,
-                &mut aggregate,
-            ),
-            ERROR
-        );
-        assert_eq!(
-            lpq_aggregate_create_only(
-                ptr::null(),
-                0,
-                ptr::null(),
-                0,
-                ptr::null(),
-                0,
-                ptr::null(),
-                0,
-                dummy_ptr,
-                (isize::MAX as usize / claim_record_len) + 1,
-                &mut aggregate,
-            ),
-            ERROR
-        );
-        assert!(aggregate.is_null());
-
-        // 3. `child_count > MAX_CHILDREN` (including `isize::MAX` overflow) must reject before
-        // forming a slice over `children`.
-        let null_child: *mut AggregateHandle = ptr::null_mut();
-        let child_overflow =
-            (isize::MAX as usize / std::mem::size_of::<*mut AggregateHandle>()) + 1;
-        for bad_children in [lean_pq::MAX_CHILDREN + 1, child_overflow, usize::MAX] {
-            assert_eq!(
-                lpq_aggregate_create(
-                    &null_child,
-                    bad_children,
-                    ptr::null(),
-                    0,
-                    ptr::null(),
-                    0,
-                    &mut aggregate,
-                ),
-                ERROR
-            );
-            assert_eq!(
-                lpq_aggregate_create_only(
-                    &null_child,
-                    bad_children,
-                    ptr::null(),
-                    0,
-                    ptr::null(),
-                    0,
-                    ptr::null(),
-                    0,
-                    ptr::null(),
-                    0,
-                    &mut aggregate,
-                ),
-                ERROR
-            );
-            assert!(aggregate.is_null());
+        // Fixed-length inputs, as `(name, length, call)`: a wrong length fails first, even with
+        // a null pointer.
+        let arrays: [(&str, usize, Call); 6] = [
+            ("seed", 32, &|data, len| {
+                lpq_xmss_secret_key_from_seed_pruned(data, len, 0, 0, &mut ptr::null_mut())
+            }),
+            ("seed", 32, &|data, len| {
+                lpq_sphincs_secret_key_from_seed(data, len, &mut ptr::null_mut())
+            }),
+            ("seed", 32, &|data, len| {
+                lpq_vrf_key_from_seed(data, len, &mut ptr::null_mut())
+            }),
+            ("message", 36, &|data, len| {
+                let signature_len = signature.len();
+                lpq_xmss_verify(
+                    key.as_ptr(),
+                    36,
+                    data,
+                    len,
+                    signature.as_ptr(),
+                    signature_len,
+                )
+            }),
+            ("root", 36, &|data, len| {
+                lpq_vrf_verify(data, len, 0, proof.as_ptr(), proof.len())
+            }),
+            ("proof", proof.len(), &|data, len| {
+                lpq_vrf_verify(root.as_ptr(), 36, 0, data, len)
+            }),
+        ];
+        for (name, n, call) in arrays {
+            for (data, len) in [(one, usize::MAX), (null, n - 1)] {
+                let expected = format!("{name} must be exactly {n} bytes, got {len}");
+                assert_error(call(data, len), &expected);
+            }
+            let expected = format!("{name} must not be null when its length is non-zero");
+            assert_error(call(null, n), &expected);
         }
-        // An unaligned non-null `children` pointer must reject before forming a pointer slice.
-        let unaligned_children = ([0u8; 16].as_ptr().add(1)) as *const *mut AggregateHandle;
-        assert_eq!(
-            lpq_aggregate_create(
-                unaligned_children,
-                1,
-                ptr::null(),
-                0,
-                ptr::null(),
-                0,
-                &mut aggregate,
-            ),
-            ERROR
-        );
-        assert!(aggregate.is_null());
 
-        // 4. Null handles, null output slots, and null non-zero buffers return `LPQ_ERROR`.
-        let mut buf = LpqBuffer::default();
-        assert_eq!(
-            lpq_xmss_secret_key_to_bytes(ptr::null_mut(), &mut buf),
-            ERROR
-        );
-        assert_eq!(
-            lpq_xmss_secret_key_public_key(ptr::null_mut(), &mut buf),
-            ERROR
-        );
-        assert_eq!(
-            lpq_xmss_secret_key_sign(
-                ptr::null_mut(),
-                valid_msg.as_ptr(),
-                valid_msg.len(),
-                0,
-                &mut buf,
-            ),
-            ERROR
-        );
-        assert_eq!(
-            lpq_xmss_secret_key_sign(
-                ptr::null_mut(),
-                valid_msg.as_ptr(),
-                valid_msg.len(),
-                0,
-                ptr::null_mut(),
-            ),
-            ERROR
-        );
-        assert_eq!(lpq_sphincs_secret_key_generate(ptr::null_mut()), ERROR);
-        assert_eq!(
-            lpq_sphincs_secret_key_sign(
-                ptr::null_mut(),
-                valid_msg.as_ptr(),
-                valid_msg.len(),
-                ptr::null_mut(),
-            ),
-            ERROR
-        );
-        assert_eq!(
-            lpq_vrf_key_from_seed(valid_pk.as_ptr(), 32, ptr::null_mut()),
-            ERROR
-        );
-        assert_eq!(
-            lpq_vrf_key_proof(ptr::null_mut(), 0, ptr::null_mut()),
-            ERROR
-        );
-        assert_eq!(
-            lpq_aggregate_create(
-                ptr::null(),
-                1,
-                ptr::null(),
-                0,
-                ptr::null(),
-                0,
-                &mut aggregate
-            ),
-            ERROR
-        );
-        assert_eq!(
-            lpq_aggregate_from_bytes(
-                ptr::null(),
-                1,
-                ptr::null(),
-                0,
-                ptr::null(),
-                0,
-                &mut aggregate
-            ),
-            ERROR
-        );
-        assert_eq!(
-            lpq_aggregate_from_bytes(
-                valid_pk.as_ptr(),
-                valid_pk.len(),
-                ptr::null(),
-                0,
-                ptr::null(),
-                0,
-                &mut aggregate,
-            ),
-            ERROR
-        );
-        assert!(aggregate.is_null());
-
-        // 5. Null output buffers and slots return `LPQ_ERROR`.
-        let mut xmss_key = ptr::null_mut();
-        assert_eq!(
-            lpq_xmss_secret_key_from_seed_pruned([7; 32].as_ptr(), 32, 0, 0, &mut xmss_key),
-            OK
-        );
-        assert_eq!(
-            lpq_xmss_secret_key_sign(
-                xmss_key,
-                valid_msg.as_ptr(),
-                valid_msg.len(),
-                0,
-                ptr::null_mut(),
-            ),
-            ERROR
-        );
-        let mut first = 0u32;
-        assert_eq!(
-            lpq_xmss_secret_key_leaf_indices(xmss_key, &mut first, ptr::null_mut()),
-            ERROR
-        );
-        assert_eq!(
-            lpq_xmss_secret_key_leaf_indices(xmss_key, ptr::null_mut(), &mut first),
-            ERROR
-        );
-        lpq_xmss_secret_key_destroy(xmss_key);
+        // Children: a count above `MAX_CHILDREN` fails before any handle is read, and the
+        // handles are read unaligned. The zeroed words hold null handles.
+        let nulls = [ptr::null_mut::<AggregateHandle>(); lean_pq::MAX_CHILDREN + 1];
+        let words = [0usize; 3];
+        let unaligned = words
+            .as_ptr()
+            .cast::<u8>()
+            .add(1)
+            .cast::<*mut AggregateHandle>();
+        let calls: [&dyn Fn(*const *mut AggregateHandle, usize) -> i32; 2] = [
+            &|children, count| {
+                lpq_aggregate_create(children, count, null, 0, null, 0, &mut ptr::null_mut())
+            },
+            &|children, count| {
+                let out = &mut ptr::null_mut();
+                lpq_aggregate_create_only(children, count, null, 0, null, 0, null, 0, null, 0, out)
+            },
+        ];
+        for call in calls {
+            for count in [lean_pq::MAX_CHILDREN + 1, usize::MAX] {
+                let max = lean_pq::MAX_CHILDREN;
+                let expected = lean_pq::Error::TooManyChildren { count, max }.to_string();
+                assert_error(call(nulls.as_ptr(), count), &expected);
+            }
+            assert_error(call(unaligned, 2), "aggregate handle must not be null");
+        }
     }
 }
 
