@@ -111,12 +111,14 @@ theorem placed_spLayer (hv : (Tree.node (fn_idx% «sp_layer») σ bufs kids).Val
 
 /-! ## The bad values, by function -/
 
-/-- `main_loop2`'s bad values' indices: the hinted cells its placed writes land on, the claim's cells `c[3]`, `c[4]`
-(the root's node) and the one-time key's grid (the chains' last steps). -/
+/-- `main_loop2`'s bad values' indices: the cells its placed writes land on that no check pins, the second cells of
+`range_row`'s four unused outputs (`spare[1]`), the digest input's cells `dg[2]` and `dg[3]` (the root's bytes `8` to
+`28`, written at byte `8`), and the one-time key's grid, `grid[0]` to `grid[96]` and `grid[97]` (its chains' last
+steps, at bytes past the slot's start). -/
 def xBadIdx : List ℕ :=
-  [val% «main_loop2» "c[3]", val% «main_loop2» "c[4]"] ++
-    ((List.range 80).filter (· % 9 ≠ 4)).map (val% «main_loop2» "stream[1]" + ·) ++
-    [val% «main_loop2» "stream[0]", val% «main_loop2» "stream[81]"]
+  [val% «main_loop2» "spare[1]@1", val% «main_loop2» "spare[1]@2", val% «main_loop2» "spare[1]@3",
+    val% «main_loop2» "spare[1]@4", val% «main_loop2» "dg[2]", val% «main_loop2» "dg[3]"] ++
+    (List.range 97).map (val% «main_loop2» "grid[0]" + ·) ++ [val% «main_loop2» "grid[97]"]
 
 /-- `main_loop3`'s bad values' indices: the hinted cells its placed writes land on, the claim's cells `c[3]`, `c[4]`
 (the root's node) and the FORS key's grid (the FORS trees' roots). -/
