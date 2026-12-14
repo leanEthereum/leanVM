@@ -87,6 +87,12 @@ const
   LpqPanic* = 2'i32
     ## The bridge caught a Rust panic.
 
+proc lpqAbi2() {.importc: "lpq_abi_2", header: lpqHeader.}
+  ## The ABI revision marker: a library of another revision fails to link here.
+lpqAbi2()
+
+let lpqMaxChildren* {.importc: "LPQ_MAX_CHILDREN", header: lpqHeader.}: cint
+
 proc lpqSetup*(threads: csize_t): int32 {.importc: "lpq_setup", header: lpqHeader.}
 proc lpqSetLowMemory*(on: int32) {.importc: "lpq_set_low_memory", header: lpqHeader.}
 proc lpqWarmMemory*(bytes: csize_t): int32 {.importc: "lpq_warm_memory", header: lpqHeader.}
