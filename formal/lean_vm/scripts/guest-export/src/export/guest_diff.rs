@@ -98,8 +98,8 @@ impl Out {
         self.deferred(defer);
     }
 
-    /// The leaf index, then the randomizer, the chain values and the path: the leaf index is the signature's, the
-    /// rest read off its bytes (`to_bytes`, in that order), the crate keeping its fields private.
+    /// The leaf index, then the randomizer, the chain values and the path: the last three read off the signature's
+    /// bytes (`to_bytes`, in that order, without the leaf index), the crate keeping its fields private.
     fn xmss_signature(&mut self, sig: &LeanXmssSignature) {
         use lean_xmss::internals::{N, RANDOMIZER_LEN, V};
         use lean_xmss::LOG_LIFETIME;

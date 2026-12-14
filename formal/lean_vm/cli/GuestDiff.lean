@@ -77,8 +77,8 @@ def nodeRel (c : Case) : List (String × Bool) :=
     [(s!"child {i}'s deferred claim is shaped", shaped ch.statement.deferredClaim),
       (s!"child {i}'s proof verifies", verifyDeferred bytecode c.iv (statementDigest c.iv ch.statement)
         ch.freshClaim ch.proof)]) ++
-  held w.children "leanXMSS" s.claims.xmss w.xmssSignatures (fun cl σ
-      => LeanXmss.verifyWithKeccak cl.1 cl.2 σ)
+  held w.children "leanXMSS" s.claims.xmss (w.xmssSignatures.map fun r => (r.1, r.2)) (fun cl (iσ : LeanXmss.LeafIndex × LeanXmss.Signature)
+      => LeanXmss.verifyWithKeccak cl.1 iσ.1 cl.2 iσ.2)
     (·.statement.claims.xmss) ++
   held w.children "leanSPHINCS" s.claims.sphincs w.sphincsSignatures (fun cl σ
       => Sphincs.verifyWithKeccak cl.1 cl.2 σ)
