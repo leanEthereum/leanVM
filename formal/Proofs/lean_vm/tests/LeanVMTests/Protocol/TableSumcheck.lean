@@ -1,3 +1,4 @@
+import LeanVM.Prover.Fast.Prover
 import LeanVM.Protocol.PublicInput
 import LeanVMTests.Protocol.Toy
 import LeanVM.Protocol.ToArkLib.Refinement

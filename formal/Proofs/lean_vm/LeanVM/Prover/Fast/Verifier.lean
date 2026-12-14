@@ -1,9 +1,12 @@
 
-import LeanVM.Prover.Fast.Copy
-import LeanVM.Prover.Fast.Arith
+import Common.Fast.Schemes
 import Spec.Verifier.Lib
 import Spec.LeanVmVerifier
 import LeanVM.Facts.Verifier
+
+-- What the two definitions written by hand below call, first: their copies' callers wait.
+fast_copy_modules Spec Security
+  holding LeanVM.Protocol.Compile.duplexInput LeanVM.Protocol.Verifier.verifyKeccakLayer
 
 /-!
 # The sponge's permutation input, compiled once per permutation
@@ -32,13 +35,13 @@ end LeanVM.Protocol.Compile
 # The verifier, compiled with `E`'s word-level arithmetic
 
 The verifier's definitions (`Spec/LeanVmVerifier.lean`, `Spec/Verifier/`) that multiply
-in `E`, or call one that does, copied (`Copy.lean`), callee-first; the prover's copies
-(`Prover.lean`) call them. Two are written by hand first, so that the copies call them:
-`verifyKeccakLayer.fast`, the layer with its kernel `eq` read from an array (the statement reads
-it from a list, `3 · 1600` reads of up to `1600` steps each, per layer), and `keccakLayers.fast`,
-the recursive loop over the layers, which the copier leaves alone. `verify.fast` is the deployed
-verifier `LeanVM.Protocol.Verifier.verify` (`LeanVM/Facts/Verifier.lean`) restated here, so that
-its program compiles as the copies. Each is `@[csimp]`; `leanvm-verify` runs them.
+in `E`, reach a fast form, or call one that does, copied (`Copy.lean`), callee-first; the prover's
+copies (`Prover.lean`) call them. Two are written by hand first, so that the copies call them:
+`duplexInput.fast` above and `verifyKeccakLayer.fast`, the layer with its kernel `eq` read from an
+array (the statement reads it from a list, `3 · 1600` reads of up to `1600` steps each, per
+layer). The deployed verifier `LeanVM.Protocol.Verifier.verify` (`LeanVM/Facts/Verifier.lean`)
+and its program (`LeanVM/Protocol/RunWithHash.lean`) are copied with them. Each is `@[csimp]`;
+`leanvm-verify` runs them.
 -/
 
 namespace LeanVM.Protocol.Verifier
@@ -93,35 +96,8 @@ def verifyKeccakLayer.fast (logSteps step : ℕ) (claim : KeccakClaim) :
   funext logSteps step claim
   simp only [verifyKeccakLayer, verifyKeccakLayer.fast, getD_toArray]
 
-/-- `keccakLayers`, calling `verifyKeccakLayer.fast`. -/
-def keccakLayers.fast (logSteps : ℕ) : List ℕ → KeccakClaim → VerifierProgram KeccakClaim
-  | [], claim => return claim
-  | step :: steps, claim => do
-    let claim ← verifyKeccakLayer logSteps step claim
-    keccakLayers.fast logSteps steps claim
-
-@[csimp] theorem keccakLayers.fast_eq : @keccakLayers = @keccakLayers.fast := by
-  funext logSteps steps
-  induction steps with
-  | nil => funext claim; simp [keccakLayers, keccakLayers.fast]
-  | cons step steps ih => funext claim; simp only [keccakLayers, keccakLayers.fast, ih]
-
 end LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters LeanVM.Prover.Fast
 
-fast_copy_modules_final Spec.LeanVmVerifier Spec.Verifier
-
-namespace LeanVM.Protocol.Verifier
-
-open LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash LeanVM.Semantics
-
-/-- `verify`, restated to compile with the copies. -/
-def verify.fast (bytecode : List K) (publicInput : Digest256) (π : Proof) : Bool :=
-  Id.run (runProofWithHash (m := Id) keccak256 keccakF1600 (leanVmVerifierProgram bytecode
-      publicInput)
-    (seed bytecode publicInput) π)
-
-@[csimp] theorem verify.fast_eq : @verify = @verify.fast := rfl
-
-end LeanVM.Protocol.Verifier
+fast_copy_modules_complete Spec Security LeanVM.Protocol.RunWithHash LeanVM.Facts.Verifier

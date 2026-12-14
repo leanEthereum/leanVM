@@ -8,7 +8,7 @@
 
 module
 
-import Spec.Fast.Keccak
+import Fast.Keccak
 public import Spec.Verifier.Keccak
 import Mathlib.Data.Nat.Notation
 import Mathlib.Tactic.SplitIfs

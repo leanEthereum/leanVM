@@ -9,7 +9,7 @@ it sees its bases' private imports too, and allows the fields' bridge (`Common.F
 imports CompPoly privately. What a base reaches publicly, every module importing it loads and is
 rebuilt by: this reads the bases' public closure by Lake's rule (`tools/deps.py`): a `module`
 file's `public import`s, everything below a `public meta import`, and a file outside the module
-system's every import, transitively, through the seven projects and the packages in
+system's every import, transitively, through the eight projects and the packages in
 `Proofs/lean_vm/.lake/packages`. Headers are read by `tools/import-scan.py`'s reader. A module of the
 toolchain (`Init`, `Lean`, `Std`, `Lake`) ends a path. It fails, printing a path from a base, on a
 module of the closure that starts with a `--forbid` prefix (an entry ending in `.` is a prefix, any
@@ -21,8 +21,8 @@ import importlib.util
 import os
 import sys
 
-PROJECTS = ["Spec", "Security", "Proofs/common", "Proofs/lean_xmss", "Proofs/lean_sphincs", "Proofs/lean_da",
-            "Proofs/lean_vm"]
+PROJECTS = ["Spec", "Security", "Proofs/fast", "Proofs/common", "Proofs/lean_xmss", "Proofs/lean_sphincs",
+            "Proofs/lean_da", "Proofs/lean_vm"]
 TOOLCHAIN = {"Init", "Lean", "Std", "Lake"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("import_scan", os.path.join(HERE, "import-scan.py"))

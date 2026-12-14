@@ -1,3 +1,4 @@
+import LeanVM.Prover.Fast.Verifier
 import LeanVM.Arithmetization.Boundary
 import LeanVM.Arithmetization.Channels
 import LeanVM.Semantics.Lemmas

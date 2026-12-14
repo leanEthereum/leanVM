@@ -1,3 +1,4 @@
+import LeanVM.Prover.Fast.Guest
 import LeanVM.Prover.Advice
 import LeanVM.Guest.Data.Advice
 import Spec.Data.AdviceHints

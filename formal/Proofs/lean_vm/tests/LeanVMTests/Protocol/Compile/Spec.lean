@@ -1,3 +1,4 @@
+import LeanVM.Prover.Fast.Prover
 import LeanVM.Protocol.Compile.Prover
 import LeanVM.Protocol.WithHash
 import LeanVM.Protocol.Compile.Rom.Sound

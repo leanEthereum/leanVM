@@ -1,3 +1,4 @@
+import LeanVM.Prover.Fast.Verifier
 import LeanVM.Protocol.Verifier.WhirTarget
 import LeanVM.Protocol.Whir.Sound.Spec
 import LeanVM.Protocol.Whir.Complete.OpeningProof

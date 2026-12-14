@@ -30,6 +30,11 @@ path = "../../Bridge"
 name = "spec"
 path = "../../Spec"
 
+# The proved fast forms of the statement's Keccak, which the model and the executables compile with.
+[[require]]
+name = "fast"
+path = "../fast"
+
 [[require]]
 name = "Kraken"
 git = "https://github.com/kevaundray/kraken"

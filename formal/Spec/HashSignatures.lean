@@ -1,6 +1,6 @@
 module
 
-public import Spec.Fast.Keccak
+public import Spec.Keccak
 
 /-!
 # Hash-based signatures: what leanXMSS and leanSPHINCS share, and leanXMSS's values

@@ -1,3 +1,4 @@
+import LeanVM.Prover.Fast.Prover
 import LeanVM.Protocol.EndToEnd.Front.BusPadding
 import LeanVM.Protocol.EndToEnd.Claims
 import LeanVM.Protocol.EndToEnd.Front.BusStack

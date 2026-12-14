@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.Core
-import Spec.Fast.Keccak
+import Fast.FieldCopy
 public import Std.Data.HashMap
 public import LeanVM.Guest.Word
 public import Common.KBits
@@ -23,7 +23,7 @@ is the witness generation of `lean_vm_core::cpu::execute` on the core IR: an ato
 known computes its output, and one whose output is known back-solves its single unknown input
 (`a / b` as `mul a q b`, the range check's complement, `a + b` with the sum known), and a
 `KECCAK` computes Keccak-f[1600] of the input its read cells form
-(`Spec/Fast/Keccak`'s `@[csimp]` lemmas make it fast) and writes its output cells; a word read
+(`Fast.FieldCopy`'s `@[csimp]` lemmas make it fast) and writes its output cells; a word read
 through a pointer and the memory cell it names are unified, so a load before the store sees the
 stored word. A second write of a value or a cell is the write-once check.
 

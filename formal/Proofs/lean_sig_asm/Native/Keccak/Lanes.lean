@@ -1,7 +1,7 @@
 module
 
 public import Native.Keccak.Words
-public import Spec.Fast.Keccak
+public import Fast.Keccak
 public import Mathlib.Tactic.IntervalCases
 
 /-!

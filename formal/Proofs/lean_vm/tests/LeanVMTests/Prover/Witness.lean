@@ -1,3 +1,4 @@
+import LeanVM.Prover.Fast.Prover
 import Spec.Prover.Bus
 import Spec.Prover.Prove
 import Spec.Prover.Table

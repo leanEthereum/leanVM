@@ -25,6 +25,7 @@ If the Lean and the Rust disagree, the Rust has a bug, or the statement must cha
 - Prefer the shortest form a domain expert recognises. A definition that needs a paragraph to justify its shape is usually two definitions.
 - For each hypothesis, write down the instance that breaks without it, or the obligation the caller owes. If you cannot, drop it.
 - When a proof seems to need a new hypothesis or a weaker conclusion, check the move against "Change the statement". If it is ruled out, prove the statement, refute it (a counterexample is a result), or leave it out and say so.
+- Write a definition to be read, not to run fast: speed comes from `formal/Proofs/fast`'s `@[csimp]` forms and the copies of the statement's definitions (`formal/AGENTS.md`, "Compiled code"). A new definition that an executable or a test runs and that reaches a slow one is copied by `fast_copy_modules` where the executable's root or the chain copies its module, and `tools/fast-check.sh` fails until then.
 - `Spec/` and `Security/` have no library: write `Nat`, `List` and `List.ofFn ... |>.sum`, no `∑`, `Finset` or Mathlib idiom. Write a game in `Rpm`, add its `Vcv` copy in the proofs' `Vcv` module and prove `_iff_vcv`. Pin the end theorem in the project root's `#guard_msgs`, `check-all.sh`, `lean.yml` and `axiom-pins.txt`. A redefinition of a library object gets a bridge lemma, listed in `formal/AGENTS.md` (`formal/CONTRIBUTING.md`, "Write a statement in the statement's own terms").
 
 ## 3. Check it means something

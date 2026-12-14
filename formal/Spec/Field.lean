@@ -1,11 +1,7 @@
 module
 
 public import Spec.Keccak
--- Its `@[csimp]` lemma compiles Keccak-f[1600] scalar wherever the statement is compiled.
-public import Spec.Fast.Keccak
--- `K` and its product (`FieldK.lean`), with the `@[csimp]` lemma that compiles the product four
--- bits at a time: every definition below compiles on it.
-public import Spec.Fast.Field
+public import Spec.FieldK
 
 /-!
 # The fields

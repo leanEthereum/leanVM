@@ -6,6 +6,9 @@ import LeanVM.Prover.Fast.Guest
 import LeanVM.Facts.Verifier
 import LeanVM.Cli.Execute
 
+-- The statement's definitions and the executable's own code that calls them, compiled with the copies.
+fast_copy_modules Spec Security LeanVM.Cli
+
 /-!
 # `guest-run`: the guest's prover in Lean, from a node's statement and witness
 

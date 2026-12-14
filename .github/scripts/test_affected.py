@@ -26,6 +26,7 @@ class LeanTests(unittest.TestCase):
             "formal/Spec/LeanIsa.lean": LEAN,
             "formal/Security/Theorems.lean": LEAN - {"sig_asm"},
             "formal/Proofs/common/Common.lean": {"common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm"},
+            "formal/Proofs/fast/Fast/Keccak.lean": LEAN - {"statement"},
             "formal/Proofs/lean_xmss/XmssSecurity.lean": {"lean_xmss", "lean_vm"},
             "formal/Proofs/lean_sphincs/Sphincs.lean": {"lean_sphincs", "lean_vm"},
             "formal/Proofs/lean_da/LeanDa.lean": {"lean_da", "lean_vm"},

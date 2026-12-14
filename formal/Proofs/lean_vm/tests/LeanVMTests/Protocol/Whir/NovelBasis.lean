@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Protocol.Whir.ColumnWeight
 public import Spec.Verifier.Whir
+meta import Fast.FieldCopy
 meta import LeanVM.Protocol.Whir.ColumnWeight
 meta import Spec.Verifier.Whir
 meta import LeanVM.Parameters.Field

@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Semantics.Lemmas
+meta import Fast.FieldCopy
 meta import Spec.LeanIsa
 import Mathlib.Data.Fin.VecNotation
 meta import Mathlib.Data.Fin.VecNotation

@@ -1,8 +1,12 @@
 import Spec.Prover.Execute
+import LeanVM.Prover.Fast.Prover
 import LeanVM.Protocol.Verifier
 import LeanVM.Cli.Common
 import LeanVM.Cli.Execute
 import LeanVM.Prover.Advice
+
+-- The statement's definitions and the executable's own code that calls them, compiled with the copies.
+fast_copy_modules Spec Security LeanVM.Cli LeanVM.Prover.Advice
 
 /-!
 # `leanvm-execute`: the statement's executor against the Rust's

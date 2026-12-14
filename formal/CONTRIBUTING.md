@@ -63,6 +63,7 @@ A proof need not follow the Rust: choose the best argument from first principles
 - A slow proof has a cause: find it with `python3 -I tools/profile.py FILE`. Do not raise `maxHeartbeats` to hide it.
 - Keep a slow check in a module of its own, so an edit rebuilds little (`python3 -I tools/deps.py cone FILE`).
 - Read `Proofs/lean_vm/LeanVM/Guest/KernelLit.lean`'s docstring before you write a kernel check.
+- Code that runs, an executable or a test's `#guard`, runs the copies of the statement's definitions, compiled with the proved fast forms (`AGENTS.md`, "Compiled code"): import them, and `tools/fast-check.sh` checks it.
 
 ## Comments and names
 

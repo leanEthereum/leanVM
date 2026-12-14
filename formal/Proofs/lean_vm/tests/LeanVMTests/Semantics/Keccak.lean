@@ -1,3 +1,4 @@
+import LeanVM.Prover.Fast.Prover
 import Spec.LeanIsa
 
 /-!

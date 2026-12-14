@@ -1,5 +1,6 @@
 module
 
+public import Fast.FieldCopy
 public import Spec.Field
 public import Common.KBits
 public import Mathlib.Algebra.Algebra.Defs

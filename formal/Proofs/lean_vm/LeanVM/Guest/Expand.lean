@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.Source
 public import LeanVM.Guest.Core
 public import LeanVM.Guest.Word
+import Fast.FieldCopy
 
 /-!
 # Expansion

@@ -335,8 +335,8 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
 * **A project elaborator that walks goals or the environment runs compiled.** Code of this package
   that is not precompiled runs in Lean's interpreter: a tactic or command that walks every goal,
   hypothesis or constant imports only Lean, names the constants it applies by `Name` (`mkIdent` in a
-  quotation), and is a root of the `precompileModules` library `Elaborators` (`lakefile.toml`: the
-  price links' tactics, `Ram/Price/Tactic.lean`; the fast prover's copier, `Prover/Fast/Copy.lean`).
+  quotation), and is a root of a `precompileModules` library (`Elaborators`, `lakefile.toml`: the
+  price links' tactics, `Ram/Price/Tactic.lean`; `FastElaborators`, `Proofs/fast`: the copier).
 * **Generated modules run no linter.** Each linter runs on every declaration, and `set_option
   linter.all false` still runs them all, each to read the option. A generated module says
   `generated_module` after its imports (`Proofs/lean_vm/LeanVM/Generated.lean`), which clears the

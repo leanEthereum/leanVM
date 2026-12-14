@@ -1,8 +1,12 @@
 import LeanVM.Guest.Bytecode
+import LeanVM.Prover.Fast.Guest
 import LeanVM.Cli.FastBytecode
 import LeanVM.Facts.DaWith
 import LeanVMTests.Guest.Manifest
 import LeanVMTests.Spec.NodeVectors
+
+-- The library's code the checks run that calls the statement, compiled with the copies.
+fast_copy_modules LeanVM.Facts.DaWith
 
 /-!
 # `node-vectors`: the Rust vectors' costly checks, compiled

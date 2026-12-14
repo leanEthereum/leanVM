@@ -24,6 +24,11 @@ path = "../../Spec"
 name = "security"
 path = "../../Security"
 
+# The proved fast forms of the statement's Keccak and `K`'s product, and the copier (`Proofs/fast`).
+[[require]]
+name = "fast"
+path = "../fast"
+
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"

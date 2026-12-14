@@ -1,26 +1,14 @@
 import LeanVM.Prover.Fast.Prover
 import Spec.LeanVmGuestProver
+import Security.LeanVmGuestCompleteness
 
 /-!
-# The guest's prover, compiled with the fast prover
+# The guest's statement and prover, compiled with the fast forms
 
-`LeanVM.Guest.guestProve` (`Spec/LeanVmGuestProver.lean`) copied word for word, so that its call of
-`prove` compiles as `prove.fast` (`Fast/Prover.lean`), and `@[csimp]` by `rfl`: `guest-run --prove`
-calls `guestProve` and runs this.
+The definitions of the guest's statement, batching and witness generation (`Spec/LeanVmGuest.lean`,
+`Spec/LeanVmGuestBatching.lean`, `Spec/LeanVmGuestProver.lean`, LeanDA's, `Spec/LeanDa.lean`, and
+theirs in `Security/`) that reach a fast form or a copy, copied (`Copy.lean`), callee-first, after
+the prover's (`Prover.lean`): `guest-run --prove` calls `guestProve` and runs its copy.
 -/
 
-namespace LeanVM.Guest
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Node LeanVM.Prover
-
-/-- `guestProve`, copied. -/
-def guestProve.fast {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
-    (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) (ρ fuel : ℕ) :
-    m (Option Proof) :=
-  match guestExecution guest s w with
-  | .ok t => prove π guest (PublicInput.ofDigest (statementDigest (deployedIv guest) s)) t ρ fuel
-  | .error _ => pure none
-
-@[csimp] theorem guestProve.fast_eq : @guestProve = @guestProve.fast := rfl
-
-end LeanVM.Guest
+fast_copy_modules_complete Spec Security

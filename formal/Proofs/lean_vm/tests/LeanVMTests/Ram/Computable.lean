@@ -3,7 +3,7 @@ import LeanVM.Ram.End.DecoderFacts
 import LeanVM.Ram.Compile
 import LeanVM.Ram.Price.Extractor.LinkKit
 import LeanVM.Ram.Price.Decoder.LinkKit
-import LeanVM.Prover.Fast.Arith
+import Common.Fast.Arith
 
 /-!
 # Tests: the cost machine and the computable programs
@@ -116,13 +116,14 @@ end LeanVMTests.Statement.Machine
 /-!
 ## The constants the precompiled elaborators name
 
-`Prover/Fast/Copy.lean` and `Ram/Price/Tactic.lean` import only Lean and name the constants they build terms
-from by literal (`` `LeanVM.… ``), which nothing checks until a tactic runs: each one resolves here.
+`Fast/Copy.lean` (`Proofs/fast`) and `Ram/Price/Tactic.lean` import only Lean and name the constants
+they build terms from by literal (`` `LeanVM.… ``), which nothing checks until a tactic runs: each
+one resolves here.
 -/
 
 namespace LeanVMTests.Ram.NameRefs
 
--- `Prover/Fast/Copy.lean`
+-- `Fast/Copy.lean`
 example := @LeanVM.Parameters.E
 example := @LeanVM.Prover.Fast.mulE
 example := @LeanVM.Prover.Fast.powE

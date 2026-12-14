@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Protocol.ToCompPoly.BitProductTable
 public import LeanVM.Parameters.Field
+meta import Fast.FieldCopy
 meta import LeanVM.Protocol.ToCompPoly.BitProductTable
 meta import LeanVM.Parameters.Field
 meta import CompPoly.Multilinear.Basic

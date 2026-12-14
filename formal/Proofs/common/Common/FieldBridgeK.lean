@@ -1,6 +1,7 @@
 module
 
 public import Spec.Field
+public import Fast.FieldCopy
 public import CompPoly.Fields.Binary.BF64
 import Mathlib.Tactic.Ring
 

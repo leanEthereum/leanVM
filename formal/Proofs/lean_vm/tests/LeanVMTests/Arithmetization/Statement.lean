@@ -1,3 +1,4 @@
+import Fast.Keccak
 import LeanVM.Arithmetization.Completeness.Basics
 import LeanVM.Arithmetization.Completeness.Satisfied
 import LeanVM.Arithmetization.Completeness.KeccakRow

@@ -1,3 +1,4 @@
+import LeanVM.Prover.Fast.Prover
 import LeanVM.Protocol.EndToEnd.Complete.Assemble
 import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
 import LeanVM.Protocol.EndToEnd.Complete.Gkr

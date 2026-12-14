@@ -1,3 +1,4 @@
+import LeanVM.Prover.Fast.Prover
 import Security.CostMachine
 import LeanVM.Protocol.Verifier.Cost
 import LeanVM.Protocol.WithHash

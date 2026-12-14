@@ -25,7 +25,7 @@ A proof never changes the statement it proves. If it seems to need to, use `form
 4. **Prove once.** A proof you are about to copy for the next function, instance or row is a lemma or a generator rule: one theorem with generated instances, or `decide +kernel` on a checker proved sound (`formal/AGENTS.md`).
 5. **Name, never point.** Use the stable names of `formal/AGENTS.md`, "Changing the spec". If none exists for what you need, add one.
 6. **Shape the automation.** After a `simp` that does not close the goal, write the next goal down (`simp only [...]`, `have`, `suffices`). A closer that needs hand-fed terms, an `erw`, or an `rfl` after `simp`, shows a missing lemma: add it.
-7. **Keep the cost down.** Profile a slow declaration (`python3 -I tools/profile.py FILE` from `formal/`) and fix the cause. Compare the changed modules' instructions in `.lake/lake-build.tsv` before and after, on one machine.
+7. **Keep the cost down.** Profile a slow declaration (`python3 -I tools/profile.py FILE` from `formal/`) and fix the cause. Compare the changed modules' instructions in `.lake/lake-build.tsv` before and after, on one machine. A test module whose `#guard` or `#eval` runs the statement imports its copies (`formal/AGENTS.md`, "Compiled code"), or the interpreter runs the statement's slow code.
 8. **Document.** In a long proof, `have`s whose statements show the argument, and a `--` comment only where a step is not obvious, saying what it establishes, never narrating.
 
 Golf for readability first, length second, and never at the cost of elaboration time. Stop when the suggestions stop being clear wins.

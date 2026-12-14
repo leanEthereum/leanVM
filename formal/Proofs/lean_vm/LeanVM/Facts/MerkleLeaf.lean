@@ -7,6 +7,7 @@
 module
 
 public import Spec.Verifier.Transcript
+import Fast.Keccak
 
 @[expose] public section
 

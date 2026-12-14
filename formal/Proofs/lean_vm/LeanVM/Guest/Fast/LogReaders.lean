@@ -7,6 +7,7 @@
 module
 
 public import Spec.Field
+import Fast.FieldCopy
 import Mathlib.Data.Nat.Notation
 
 /-!

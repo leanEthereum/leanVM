@@ -1,5 +1,6 @@
 import LeanVM.Guest.Hints
 import Spec.LeanVmGuestProver
+import LeanVM.Prover.Fast.Guest
 import LeanVM.Guest.Limits
 import LeanVM.Guest.Interp
 import LeanVM.Guest.Renumber
@@ -10,6 +11,10 @@ import LeanVM.Guest.Code
 import LeanVM.Guest.B1.Da.DualMath
 import LeanVM.Cli.Common
 import LeanVM.Cli.GuestCase
+
+-- The statement's definitions and the executable's own code that calls them, compiled with the copies.
+fast_copy_modules Spec Security LeanVM.Cli LeanVM.Guest.Word LeanVM.Guest.AcceptableChild
+  LeanVM.Guest.Hints LeanDa.WithHash
 
 /-!
 # `guest-diff`: the guest's mirror and hint generator against Rust executions

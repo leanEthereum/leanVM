@@ -10,7 +10,7 @@
 module
 
 public import Spec.Field
-import Spec.Fast.Keccak
+import Fast.Keccak
 public import LeanVM.Protocol.RunWithHash
 
 namespace LeanVM.Protocol.Verifier

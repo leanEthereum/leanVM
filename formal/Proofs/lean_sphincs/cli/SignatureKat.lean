@@ -1,8 +1,5 @@
-module
-
-public import Common.KnownAnswers
-
-@[expose] public section
+import Common.KnownAnswers
+import Common.Fast.Schemes
 
 /-!
 # The crates' known answers against the statement's signature schemes

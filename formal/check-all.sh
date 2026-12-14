@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds and checks the statement's two packages, `Spec` and `Security`, the five proof projects
+# Builds and checks the statement's two packages, `Spec` and `Security`, the six proof projects
 # (`Proofs/`) and the two machine-code projects (`Bridge/`) as .github/workflows/lean.yml does, one after
 # another, each in its own directory with its own manifest, then lean_vm against this repository's Rust
 # (`leanvm`). The files derived from the
@@ -208,6 +208,21 @@ axioms_of() {
   (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "$dir" "$modules" "$@")
 }
 
+# Each executable of project $1 reaches none of the statement's slow definitions, and each module below its source
+# directories $2... that runs `#guard` or `#eval` imports their copies (`tools/fast-check.sh`), in the workspace that
+# built them, as `axioms`.
+fast_check() {
+  if once test:fast-check; then
+    step "fast-check: its planted slow runs"
+    bash tools/test-fast-check.sh >&2 || fail "fast-check.sh misses a planted slow run"
+  fi
+  bg "$1: the compiled runs on the fast forms (fast-check)" fast_check_of "$@"
+}
+fast_check_of() {
+  local dir=$1 checker="$PWD/tools/fast-check.sh" project="$PWD/$1"; shift
+  (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "$project" ${1+--tests "$@"})
+}
+
 # The statement, two packages of definitions and end statements only: `Spec`, what an implementation
 # computes, importing `Std.Data.HashMap` (beside Lean's prelude) and itself, and `import all` only of its
 # own generated data (`Spec.Data`), its lakefile requiring nothing; and `Security`, what is proved of it,
@@ -227,11 +242,6 @@ statement() {
   if once test:escape-scan; then
     step "escape-scan: its planted escapes"
     bash tools/test-escape-scan.sh >&2 || fail "escape-scan.py misses a planted escape"
-  fi
-  if once test:fast-scan; then
-    step "Spec/Fast: only proved fast forms"
-    bash tools/test-fast-scan.sh >&2 || fail "fast-scan.py misses a planted violation"
-    python3 -I tools/fast-scan.py Spec/Fast || fail "Spec/Fast holds more than proved fast forms"
   fi
   lakefiles
   export_guest
@@ -254,6 +264,7 @@ statement() {
 }
 
 common() {
+  no_escapes Proofs/fast
   no_escapes Proofs/common
   cache_get Proofs/common
   build Proofs/common 'Common'
@@ -285,6 +296,7 @@ lean_sphincs() {
     step "lean_sphincs: signature-kat, built"
     python3 -I lake-build.py Proofs/lean_sphincs signature-kat || fail "lean_sphincs: signature-kat does not build"
   fi
+  fast_check Proofs/lean_sphincs
   bg "lean_sphincs: the crates' known answers on the statement's leanSPHINCS key generation, signer and verifier, and leanXMSS's one-time signer (signature-kat)" \
     capped Proofs/lean_sphincs/.lake/build/bin/signature-kat ../crates ../crates/lean_sphincs/tests/lean_sphincs/known_answer.hex
 }
@@ -356,6 +368,7 @@ assembly() {
 lean_sig_asm() {
   local axioms_in=""
   no_escapes Proofs/elf
+  no_escapes Proofs/fast
   no_escapes Proofs/lean_sig_asm
   lakefiles
   bridge
@@ -365,8 +378,8 @@ lean_sig_asm() {
   cache_get Proofs/lean_sig_asm
   if wants elf; then build Proofs/elf '(Elf|RustcIngest)'; fi
   build Proofs/lean_sig_asm '(SphincsAsm|Native)'
-  step "lean_sig_asm: the linked-ELF witnesses"
-  python3 -I lake-build.py Proofs/lean_sig_asm SphincsAsmWitness
+  step "lean_sig_asm: the linked-ELF witnesses and the executables' roots"
+  python3 -I lake-build.py Proofs/lean_sig_asm SphincsAsmWitness $(sed -n 's/^root = "\(.*\)"$/+\1/p' Proofs/lean_sig_asm/lakefile.toml)
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires more than Spec, or a proof project can build against another statement"
@@ -399,6 +412,7 @@ lean_sig_asm() {
     NativeRustcArm.SphincsVerifier.verify_confined
   axioms Proofs/lean_sig_asm SphincsAsm.Witness.X64 SphincsAsm.Witness.X64.hypotheses_hold_together
   axioms Proofs/lean_sig_asm SphincsAsm.Witness.Arm SphincsAsm.Witness.Arm.hypotheses_hold_together
+  fast_check Proofs/lean_sig_asm
   if wants elf; then replay Bridge Proofs/elf Proofs/lean_sig_asm; else replay Bridge Proofs/lean_sig_asm; fi
 }
 
@@ -407,17 +421,17 @@ EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff 
 RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run)
 
 # The projects' targets (the statement's through common's) and lean_vm's executables in one build from
-# lean_vm, whose workspace holds the other six, so that their modules build beside lean_vm's instead of one
+# lean_vm, whose workspace holds the other seven, so that their modules build beside lean_vm's instead of one
 # project after another. The projects' own builds below are then skipped, but the statement's: `Spec` and
 # `Security` always build on their own.
-TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @spec/Spec @security/Security @common/Common
+TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @spec/Spec @security/Security @fast/Fast @common/Common
   @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
   @lean-sphincs-security/Sphincs @lean-sphincs-security/LeanSphincs @lean-sphincs-security/signature-kat
   @lean-da-security/LeanDa)
 together() {
   local p
   lakefiles
-  for p in Spec Security Proofs/common Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da Proofs/lean_vm; do
+  for p in Spec Security Proofs/fast Proofs/common Proofs/lean_xmss Proofs/lean_sphincs Proofs/lean_da Proofs/lean_vm; do
     no_escapes "$p"
   done
   # Mathlib's cache in lean_vm's workspace alone: the other projects build in it, from its packages, and their axioms
@@ -429,7 +443,7 @@ together() {
   if wants leanvm; then vectors; fi
   regen
   early_wait
-  step "the statement and the five proof projects: one build, its modules admitted by memory"
+  step "the statement and the six proof projects: one build, its modules admitted by memory"
   python3 -I lake-build.py Proofs/lean_vm "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
   # Its last step replays every module's warnings: the projects' own builds would only repeat them.
   if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|LeanSphincs|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
@@ -437,7 +451,7 @@ together() {
   fi
   # Not `Spec` or `Security`: they build on their own, `Spec` in a workspace with no package (`spec`), where
   # nothing but Lean core and `Std.Data.HashMap` can be imported, `Security` in one with `Spec` alone.
-  for p in common lean_xmss lean_sphincs lean_da lean_vm; do once "build:Proofs/$p"; done
+  for p in fast common lean_xmss lean_sphincs lean_da lean_vm; do once "build:Proofs/$p"; done
   axioms_in=Proofs/lean_vm
 }
 
@@ -467,6 +481,7 @@ lean_vm() {
   pins=$(grep -v '^#' Proofs/lean_vm/axiom-pins.txt)
   axioms Proofs/lean_vm LeanVM $pins
   executables
+  fast_check Proofs/lean_vm tests
   # `CHECK_ALL_BUILT`: a file touched once lean_vm's build is complete, for CI's cache, which keeps it whatever the
   # checks after it say (`lean.yml`)
   [ -z "${CHECK_ALL_BUILT:-}" ] || touch "$CHECK_ALL_BUILT"

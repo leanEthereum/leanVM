@@ -1,6 +1,9 @@
-module
-
 import NativeRustc.Sphincs.Verify
+import Fast.Keccak
+import Fast.Copy
+
+-- The statement's definitions the check runs, compiled with the fast Keccak (`Proofs/fast`).
+fast_copy_modules Spec
 
 /-!
 # End-to-end KAT check of `Sphincs.verifyWithKeccak` on bytes
@@ -64,7 +67,7 @@ def expectedRejects : Nat := 21
 end CheckSphincsBytesKat
 
 open CheckSphincsBytesKat in
-public def main (args : List String) : IO UInt32 := do
+def main (args : List String) : IO UInt32 := do
   let cratesDir : System.FilePath := match args with
     | [dir] => dir
     | _ => "../../../crates"

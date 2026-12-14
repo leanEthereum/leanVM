@@ -1,3 +1,4 @@
+import LeanVM.Prover.Fast.Prover
 import LeanVM.Protocol.Bus
 import LeanVMTests.Protocol.Toy
 import LeanVMTests.Protocol.GrandProduct

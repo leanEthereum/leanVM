@@ -103,9 +103,9 @@ ALLOWED = {
         "kernel",
     ("formal/Proofs/lean_vm/LeanVM/Guest/KernelCopy.lean", "addDecl"):
         "`kernel_copy` adds safe copies of definitions and their equations, checked by the kernel",
-    ("formal/Proofs/lean_vm/LeanVM/Prover/Fast/Copy.lean", "addDecl"):
+    ("formal/Proofs/fast/Fast/Copy.lean", "addDecl"):
         "`copyDecl` adds a safe copy of a definition and its equation by `Eq.refl`, checked by the kernel",
-    ("formal/Proofs/lean_vm/LeanVM/Prover/Fast/Copy.lean", "setEnv"):
+    ("formal/Proofs/fast/Fast/Copy.lean", "setEnv"):
         "`copyDecl` sets compiler attributes (`@[inline]`, `@[specialize]`) on the copy `addDecl` added",
     ("formal/Proofs/lean_vm/LeanVM/Ram/Compiler.lean", "addDecl"):
         "`ram_compile` adds the compiled function's theorems, checked by the kernel",

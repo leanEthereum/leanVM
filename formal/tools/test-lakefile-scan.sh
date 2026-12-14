@@ -447,6 +447,17 @@ manifest sig_asm_security "$(entry spec ../../Spec), $(entry bridge ../../Bridge
 expect_status 1 sig_asm_security
 grep -F "it requires \`security\`, which \`Proofs/lean_sig_asm\` does not" "$work/sig_asm_security.out"
 grep -F "an entry \`security\`, which \`Proofs/lean_sig_asm\` does not require" "$work/sig_asm_security.out"
+# A project that `REQUIRES` keeps from `security`, `Proofs/fast`, which requires `spec` alone.
+fast() {
+  proof "$1" "$2" '' Proofs/fast
+  manifest "$1" "$3" Proofs/fast
+  sed -i.bak 's/^name = "LeanVM"/name = "Fast"/' "$work/$1/Proofs/fast/lakefile.toml"
+}
+fast fast_ok "$SPEC_ONLY" "$(entry spec ../../Spec)"
+expect_status 0 fast_ok
+fast fast_security "$PIN" "$ENTRIES"
+expect_status 1 fast_security
+grep -F "it requires \`security\`, which \`Proofs/fast\` does not" "$work/fast_security.out"
 # Lake trims nothing: a requirement ` spec` by path is a second package, from a shadow directory.
 proof name_trim "$PIN
 [[require]]

@@ -1,6 +1,6 @@
 import Security.LeanSphincs
 import Security.LeanXmss
-import Spec.Fast.Keccak
+import Common.Fast.Schemes
 import Common.KnownAnswers
 import LeanVM.Cli.Common
 

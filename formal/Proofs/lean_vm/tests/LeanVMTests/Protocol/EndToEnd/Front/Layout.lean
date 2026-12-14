@@ -1,3 +1,4 @@
+import LeanVM.Prover.Fast.Prover
 import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
 import LeanVM.Protocol.EndToEnd.Front.CommitDoom

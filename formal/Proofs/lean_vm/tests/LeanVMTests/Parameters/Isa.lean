@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Parameters.Field
+meta import Fast.FieldCopy
 meta import LeanVM.Parameters.Field
 import Common.FieldBridgeK
 public import LeanVM.Parameters.Generator

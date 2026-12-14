@@ -30,6 +30,7 @@ NONE = frozenset()
 PROJECT_GROUP = {
     "Spec": "statement",
     "Security": "statement",
+    "Proofs/fast": "common",
     "Proofs/common": "common",
     "Proofs/lean_xmss": "lean_xmss",
     "Proofs/lean_sphincs": "lean_sphincs",

@@ -103,11 +103,12 @@ formal/tools/test-statement-scan.sh
 bash formal/tools/test-lakefile-scan.sh
 bash formal/tools/test-axiom-footprint.sh
 formal/tools/test-kernel-replay.sh
+bash formal/tools/test-fast-check.sh
 (cd bindings && cargo build --release -p lean-pq-native)
 formal/Proofs/lean_sig_asm/run/empirical-check.sh --callers native,go
 ```
 
-`formal/check-all.sh elf lean_sig_asm` runs `rustc/build.sh --check`, the three scanners, the builds with the witnesses, `wrappers.sh --check`, `faithful.sh`, the axiom checks, and `formal/tools/kernel-replay.sh` on `formal/Bridge` and both projects. `empirical-check.sh` runs the checks on concrete inputs and linked binaries, among them the linked-ELF checkers, `run/assert-proved-entry.sh`, the x86-64 CPU comparisons and the AArch64 lockstep against Unicorn (`run/lockstep-arm.sh`).
+`formal/check-all.sh elf lean_sig_asm` runs `rustc/build.sh --check`, the three scanners, the builds with the witnesses and the executables' roots, `wrappers.sh --check`, `faithful.sh`, the axiom checks, `formal/tools/fast-check.sh` (every executable runs the statement's Keccak through `formal/Proofs/fast`'s fast forms: the model's modules import `Fast.Keccak` through `Native/Keccak/Lanes.lean`, and `check-sphincs-bytes-kat` copies the statement's definitions it runs), and `formal/tools/kernel-replay.sh` on `formal/Bridge` and both projects. `empirical-check.sh` runs the checks on concrete inputs and linked binaries, among them the linked-ELF checkers, `run/assert-proved-entry.sh`, the x86-64 CPU comparisons and the AArch64 lockstep against Unicorn (`run/lockstep-arm.sh`).
 
 `empirical-check.sh` runs on an x86-64 Linux host and needs, besides `elan` and the pinned Rust toolchain: `clang` (it builds the drivers and assembles `rustc/asm/signatures-aarch64.s`), `rust-lld` from the Rust toolchain, `llvm-objdump`, `llvm-objcopy` and `llvm-strip` (or the toolchain's copies), `gdb` with its Python support (`capture_live_snapshot.py`, `assert-proved-entry.sh`), `python3` with the package `unicorn` (`lockstep_arm.py`), and `go` for the caller `go`. The callers `python` and `node` also need `uv` with the dev environment of `bindings/python`, and `node` with the addon built under `bindings/node`.
 

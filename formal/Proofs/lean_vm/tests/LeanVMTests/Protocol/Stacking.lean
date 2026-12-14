@@ -7,6 +7,7 @@ module
 public import LeanVM.Protocol.ToCompPoly.Stacking
 public import LeanVM.Parameters.Field
 public import Mathlib.Data.ZMod.Defs
+meta import Fast.FieldCopy
 meta import LeanVM.Protocol.ToCompPoly.Stacking
 meta import LeanVM.Parameters.Field
 meta import CompPoly.Multilinear.Basic

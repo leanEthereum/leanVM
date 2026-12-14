@@ -7,7 +7,7 @@
 
 module
 
-import Spec.Fast.Keccak
+import Fast.Keccak
 import Mathlib.Data.List.Basic
 public import LeanVM.Protocol.KeccakAbsorb
 

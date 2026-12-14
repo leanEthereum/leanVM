@@ -1,12 +1,9 @@
 /-
-  Spec.Fast.Keccak
+  Fast.Keccak
 
   Keccak-f[1600] and Keccak-256 as the compiled verifier runs them: the rounds with their lanes
   written out as scalars, and a block's lanes read from an array, each proved equal to the
   definition it replaces and swapped in for compilation by `@[csimp]`.
-
-  Proved `@[csimp]` fast forms of the statement's definitions; the gate checks this file holds
-  nothing else.
 -/
 
 module
@@ -32,8 +29,8 @@ the definitions above. `keccakF1600` compiles as `keccakFScalar`: the twenty-fou
 Keccak-f[1600] in `Id`, without the monad
 and with the blocks read from arrays (`keccak256_eq_keccak256Blocks`); the lemma equating each
 with its restatement compiles it as the restatement in every module that imports this one
-(`Spec.Field` and `Spec.LeanDa` do, so the statement's own definitions and every module
-of the repository compile them so). `keccak256With`, over any permutation in any monad, is
+(the statement's own definitions do not: an executable runs their copies, `Copy.lean`).
+`keccak256With`, over any permutation in any monad, is
 restated with the blocks read from arrays (`keccak256With_eq_keccak256WithArray`): the verifier,
 the prover and the schemes hash with it, over Keccak-f[1600] when run. Nothing here transcribes
 a source.

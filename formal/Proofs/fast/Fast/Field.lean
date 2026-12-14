@@ -1,11 +1,8 @@
 /-
-  Spec.Fast.Field
+  Fast.Field
 
   `K`'s product four bits at a time, proved equal to the carry-less loop it replaces and swapped
   in for compilation by `@[csimp]`.
-
-  Proved `@[csimp]` fast forms of the statement's definitions; the gate checks this file holds
-  nothing else.
 -/
 
 module
@@ -23,8 +20,9 @@ The proof reads both on 128-bit vectors: `clmulWide` is `K.clmul` there (`wide_c
 off the low nibble (`clmulWide_nibble`) is one step of `K.mulNibbles`, and the product commutes
 (`clmulWide_comm`).
 
-A `@[csimp]` lemma acts where code is compiled after it: `Spec.FieldK` defines `K.mul` alone,
-and `Spec.Field`, which imports this module, defines everything that multiplies.
+A `@[csimp]` lemma acts where code is compiled after it, and an instance's code is inlined as it
+was compiled: `Spec.Field`'s definitions and instances, compiled with `K.mul`, are copied in
+`FieldCopy.lean`, which a module that computes in the fields imports.
 -/
 
 namespace LeanVM.Fast.Field

@@ -1,6 +1,7 @@
 module
 
 public import Spec.Field
+public import Fast.FieldCopy
 import Common.FieldLaws
 import Mathlib.Tactic.Ring
 import Mathlib.Algebra.CharP.Two
@@ -11,12 +12,12 @@ import Mathlib.Tactic.LinearCombination
 
 `E`'s product is nine products of `K` words (`Spec.Field`). Here the product of two elements of
 `E` computes them on machine words, each by `K`'s product, which compiles four bits at a time
-(`Spec/Fast/Field.lean`), and the reduction by `y^3 = y + 1` (`mulEW`, `mulE_eq_mulEW`); a
+(`Field.lean`), and the reduction by `y^3 = y + 1` (`mulEW`, `mulE_eq_mulEW`); a
 power is computed by squaring, three products a square, on these products (`powEW`,
 `powE_eq_powEW`).
 
 `mulE` and `powE` are `E`'s product and power, monomorphic: the copies of the prover
-(`LeanVM.Prover.Fast.Copy`) call them where the statement's prover multiplies in `E`, and they
+(`Copy.lean`) call them where the statement's prover multiplies in `E`, and they
 compile as the word-level computations.
 -/
 
