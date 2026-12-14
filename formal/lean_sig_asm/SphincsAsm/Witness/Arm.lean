@@ -108,8 +108,8 @@ private theorem bytes :
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
   have hsigL : sigV.toList.length = 6772 := by simp [sigV]
-  have hz : (List.replicate wrapperStackSize (0 : UInt8)).length = 20288 := List.length_replicate
-  have hstk : (sp.toBitVec - BitVec.ofNat 64 wrapperStackSize).toNat = 0x70000000 - 20288 := by decide
+  have hz : (List.replicate wrapperStackSize (0 : UInt8)).length = 19904 := List.length_replicate
+  have hstk : (sp.toBitVec - BitVec.ofNat 64 wrapperStackSize).toNat = 0x70000000 - 19904 := by decide
   have hpk : pk.toBitVec.toNat = 0x10000000 := rfl
   have hmsg : msg.toBitVec.toNat = 0x10001000 := rfl
   have hsig : sig.toBitVec.toNat = 0x10002000 := rfl
@@ -146,22 +146,22 @@ wrapper stack. -/
 private theorem stackOk (s : MachineData) (hd : s.dmem = dm) (hr : s.regs.SP = sp) (n : Nat)
     (hn : n ≤ wrapperStackSize) : StackOk s n := by
   obtain ⟨hlowB, -⟩ := bytes
-  have hn' : n ≤ 20288 := hn
+  have hn' : n ≤ 19904 := hn
   refine ⟨by rw [hr]; decide, by rw [hr]; change n ≤ 0x70000000; omega, fun i hi => ?_⟩
   rw [hr, hd]
   have hk : wrapperStackSize - n + i < (List.replicate wrapperStackSize (0 : UInt8)).length := by
     rw [List.length_replicate]; omega
   have heq : sp.toBitVec - BitVec.ofNat 64 n + BitVec.ofNat 64 i =
       (sp.toBitVec - BitVec.ofNat 64 wrapperStackSize) + BitVec.ofNat 64 (wrapperStackSize - n + i) := by
-    rw [hspv, show wrapperStackSize = 20288 from rfl]; bv_omega
+    rw [hspv, show wrapperStackSize = 19904 from rfl]; bv_omega
   rw [heq, hlowB _ hk]; rfl
 
 /-- A range below the wrapper stack or from `sp` up is apart from the `n` bytes below `sp`. -/
 private theorem apart (s : MachineData) (hr : s.regs.SP = sp) (a : BitVec 64) (len n : Nat)
     (hn : n ≤ wrapperStackSize)
-    (hap : a.toNat + len ≤ 0x70000000 - 20288 ∨ 0x70000000 ≤ a.toNat) :
+    (hap : a.toNat + len ≤ 0x70000000 - 19904 ∨ 0x70000000 ≤ a.toNat) :
     Apart a len (stackBottom s n) n := by
-  have hn' : n ≤ 20288 := hn
+  have hn' : n ≤ 19904 := hn
   have h : (sp.toBitVec - BitVec.ofNat 64 n).toNat = 0x70000000 - n := by
     rw [hspv]; bv_omega
   unfold stackBottom; rw [hr]; unfold Apart; rw [h]; omega
@@ -170,14 +170,14 @@ private theorem apart (s : MachineData) (hr : s.regs.SP = sp) (a : BitVec 64) (l
 `sphincs_verify`. -/
 private theorem rbuf (s : MachineData) (hd : s.dmem = dm) (hr : s.regs.SP = sp) (a : BitVec 64)
     (bs : List UInt8) (hb : HoldsAt dm a bs) (hno : a.toNat + bs.length ≤ 2 ^ 64)
-    (hap : a.toNat + bs.length ≤ 0x70000000 - 20288 ∨ 0x70000000 ≤ a.toNat) :
+    (hap : a.toNat + bs.length ≤ 0x70000000 - 19904 ∨ 0x70000000 ≤ a.toNat) :
     ReadOnlyBuf s.dmem a bs s sphincsStackSize :=
   ⟨by rw [hd]; exact hb, hno, apart s hr a bs.length sphincsStackSize (by decide) hap⟩
 
 /-- The same buffer is a read-only buffer for a wrapper. -/
 private theorem wbuf (s : MachineData) (hd : s.dmem = dm) (hr : s.regs.SP = sp) (a : BitVec 64)
     (bs : List UInt8) (hb : HoldsAt dm a bs) (hno : a.toNat + bs.length ≤ 2 ^ 64)
-    (hap : a.toNat + bs.length ≤ 0x70000000 - 20288 ∨ 0x70000000 ≤ a.toNat) :
+    (hap : a.toNat + bs.length ≤ 0x70000000 - 19904 ∨ 0x70000000 ≤ a.toNat) :
     WrapperReadOnlyBuf s.dmem a bs s :=
   ⟨by rw [hd]; exact hb, hno, apart s hr a bs.length wrapperStackSize (Nat.le_refl _) hap⟩
 
@@ -238,10 +238,10 @@ theorem hypotheses_hold_together :
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
   have hsigL : sigV.toList.length = 6772 := by simp [sigV]
   have hrcN : (0x6ad78 : BitVec 64).toNat + roundConstsBytes.length ≤ 2 ^ 64 := by rw [rcLen]; decide
-  have hrcA : (0x6ad78 : BitVec 64).toNat + roundConstsBytes.length ≤ 0x70000000 - 20288 ∨
+  have hrcA : (0x6ad78 : BitVec 64).toNat + roundConstsBytes.length ≤ 0x70000000 - 19904 ∨
       0x70000000 ≤ (0x6ad78 : BitVec 64).toNat := by rw [rcLen]; decide
   have hfrN : (0x6ae69 : BitVec 64).toNat + frameBytes.length ≤ 2 ^ 64 := by rw [frLen]; decide
-  have hfrA : (0x6ae69 : BitVec 64).toNat + frameBytes.length ≤ 0x70000000 - 20288 ∨
+  have hfrA : (0x6ae69 : BitVec 64).toNat + frameBytes.length ≤ 0x70000000 - 19904 ∨
       0x70000000 ≤ (0x6ae69 : BitVec 64).toNat := by rw [frLen]; decide
   have hretV : RetOutside sv verifyCodes := fun F hF =>
     retOutside sv rfl F (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hF))

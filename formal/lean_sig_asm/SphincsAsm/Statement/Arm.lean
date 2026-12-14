@@ -54,8 +54,8 @@ abbrev roundConstsBytes : List UInt8 :=
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := roundConstsBytes.length
 
-/-- Total stack bytes below entry SP used by `sphincs_verify` and its callees (20,272 bytes). -/
-abbrev sphincsStackSize : Nat := 20272
+/-- Total stack bytes below entry SP used by `sphincs_verify` and its callees (19,888 bytes). -/
+abbrev sphincsStackSize : Nat := 19888
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
 abbrev roundConstsAddr [Labels] : BitVec 64 := (label NativeRustcArm.roundConstantsLabel).toBitVec
