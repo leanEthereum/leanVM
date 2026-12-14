@@ -279,7 +279,7 @@ theorem xKey_sound (hs : Cmd.SatList rd ρ xKey) (he : IsInK (ρ (.edge 1))) :
 /-- **`Th`, truncated, is `kHash` of its input.** -/
 theorem kHash_th (P : HashSig.PublicParameter) (A payload : List UInt8) :
     kHash (HashSig.littleEndianBytes 18 P ++ A ++ payload) =
-      HashSig.littleEndianBytes 18 (Id.run (LeanXmss.th (m := Id) keccakF1600 P A payload)) :=
+      HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Fields.th (m := Id) keccakF1600 P A payload)) :=
   (le18_keccakHash _).symm
 
 /-! ## The path -/
@@ -325,7 +325,7 @@ theorem xNode_step (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) {k : ℕ → 
     {idx : ℕ} (hidx : k 0 + 2 ^ 8 * k 1 + 2 ^ 16 * k 2 + 2 ^ 24 * k 3 = idx) {z : ℕ} (hz : z < 32) :
     (if z + 1 = 32 then placedBytes 2 (ρ (.c 3)) (ρ (.c 4))
       else slotValue (ρ (.cur (2 * (z + 1)))) (ρ (.cur (2 * (z + 1) + 1)))) =
-    HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Verification.tweakableHash (m := Id) keccakF1600
+    HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Fields.tweakableHash (m := Id) keccakF1600
       pk.fields.parameter (.node (z + 1) (idx / 2 ^ (z + 1)))
       (if idx.testBit z then
         slotValue (ρ (.sib (2 * z))) (ρ (.sib (2 * z + 1))) ++ slotValue (ρ (.cur (2 * z))) (ρ (.cur (2 * z + 1)))
@@ -359,7 +359,7 @@ theorem xNode_step (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) {k : ℕ → 
 
 /-- **The path, sound**: with the windows' arms `k w` holding (their nodes and their `q` pins),
 from the leaf's slot, the nodes fold the leaf into the root the top node writes into the claim's
-cells: `LeanXmss.Verification.treeFold` along the leaf index the windows spell, the siblings the
+cells: `LeanXmss.Fields.treeFold` along the leaf index the windows spell, the siblings the
 hinted slots. -/
 theorem xPath_sound (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) {k : ℕ → ℕ}
     (hk : ∀ w < 4, k w < 256) (harm : ∀ w < 4, Cmd.SatList rd ρ (xWindowArm w (k w)))
@@ -367,11 +367,11 @@ theorem xPath_sound (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) {k : ℕ →
     {leaf : HashSig.Digest}
     (hleaf : slotValue (ρ (.cur 0)) (ρ (.cur 1)) = HashSig.littleEndianBytes 18 leaf) :
     placedBytes 2 (ρ (.c 3)) (ρ (.c 4)) = HashSig.littleEndianBytes 18
-      (Id.run (LeanXmss.Verification.treeFold (m := Id) keccakF1600 pk.fields.parameter key (xPathOf ρ)
+      (Id.run (LeanXmss.Fields.treeFold (m := Id) keccakF1600 pk.fields.parameter key (xPathOf ρ)
         32 leaf)) := by
   have step := fun z (hz : z < 32) => xNode_step h hk harm hkey hz
   have hcur : ∀ z < 32, slotValue (ρ (.cur (2 * z))) (ρ (.cur (2 * z + 1))) =
-      HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Verification.treeFold (m := Id) keccakF1600
+      HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Fields.treeFold (m := Id) keccakF1600
         pk.fields.parameter key (xPathOf ρ) z leaf)) := by
     intro z hz
     induction z with
@@ -433,7 +433,7 @@ theorem xGrid_tip (hgrp : ∀ g < 18, Cmd.SatList rd ρ (lxGroup g (xArm ρ g)))
     refine (digestDigits_val D hi).trans ?_
     rw [hD _ (by omega)]
     rfl
-  rw [xmssTip, LeanXmss.Verification.recoverChain]
+  rw [xmssTip, LeanXmss.Fields.recoverChain]
   by_cases h3 : xDigit ρ i = 3
   · have hv : (xSigOf ρ).chainValues i = HashSig.ofLittleEndianBytes 18 (gridAt xGrid ρ i) := by
       show HashSig.ofLittleEndianBytes 18 (xChainValue ρ i) = _
@@ -470,7 +470,7 @@ theorem xLeaf (hk : Cmd.SatList rd ρ xKey) (he0 : IsInK (ρ (.edge 0))) (he1 : 
     (hh : ∀ w < 4, ρ (.his w) = eOfNat (key.val / 2 ^ (8 * w))) {tips : LeanXmss.ChainIndex → HashSig.Digest}
     (htips : ∀ i : LeanXmss.ChainIndex, gridAt xGrid ρ i = HashSig.littleEndianBytes 18 (tips i)) :
     slotValue (ρ (.cur 0)) (ρ (.cur 1)) = HashSig.littleEndianBytes 18
-      (Id.run (LeanXmss.Verification.leafHash (m := Id) keccakF1600 pk.fields.parameter key tips)) := by
+      (Id.run (LeanXmss.Fields.leafHash (m := Id) keccakF1600 pk.fields.parameter key tips)) := by
   have hv : xValues ρ = HashSig.digestsPayload tips :=
     (flatMap_range_ofFn _ _ htips).trans (flatMap_ofFn tips _).symm
   rw [xKey_sound hk he1, xTpk_pre h hh key.isLt (xGrid0_limb he0), hv, kHash_th]

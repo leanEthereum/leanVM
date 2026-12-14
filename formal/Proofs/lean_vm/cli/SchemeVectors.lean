@@ -13,9 +13,10 @@ the first argument overrides it) and on each scheme's rejected signatures
 
 * the verification of each known answer, which must accept, and of the same signature with one
   byte flipped, which must reject; leanXMSS's signature carries the known answer's leaf index;
-* each scheme's verification of each rejected signature, which must reject: the known answer with
-  one byte changed in a field of the signature, of the public key or of the message, and leanXMSS's
-  two signatures whose digest's digits sum to one less and one more than the target.
+* each scheme's verification of each rejected signature, which must reject, as many as the crate's
+  test pins (`rejectCount`): the known answer with one byte changed in a field of the signature, of
+  the public key or of the message, and leanXMSS's two signatures whose digest's digits sum to one
+  less and one more than the target.
 
 The exit code is `0` when every case passes. Not a proof: evidence that the statement's schemes are
 the crate's.
@@ -25,15 +26,24 @@ open HashSig LeanVM.Cli
 
 namespace SchemeVectors
 
-/-- The bytes of a hexadecimal string, `0x` first. -/
-def hexBytes (s : String) : List Nat :=
-  let rec go : List Char → List Nat
-    | a :: b :: rest => (16 * (hexDigit? a).getD 0 + (hexDigit? b).getD 0) :: go rest
-    | _ => []
-  go ((s.drop 2).toString.toList)
+/-- The bytes of a hexadecimal string, or `none` on a character not a hexadecimal digit or an odd
+length. -/
+def hexBytes (s : String) : Option (List UInt8) :=
+  let rec go : List Char → Option (List UInt8)
+    | [] => some []
+    | [_] => none
+    | a :: b :: rest =>
+      match hexDigit? a, hexDigit? b, go rest with
+      | some hi, some lo, some tail => some (UInt8.ofNat (16 * hi + lo) :: tail)
+      | _, _, _ => none
+  go s.toList
 
-/-- Bytes as the decoders read them. -/
-def byteList (bytes : List Nat) : List UInt8 := bytes.map UInt8.ofNat
+/-- The number of each scheme's rejected signatures, as the crates' tests pin them
+(`known_answer_rejects`, `src/scheme.rs`). -/
+def rejectCount : String → Nat
+  | "lean_sphincs" => 21
+  | "lean_xmss" => 11
+  | _ => 0
 
 /-- A case's verdict. -/
 inductive Verdict where
@@ -51,34 +61,37 @@ verification, which must accept, and the signature with its last byte flipped, w
 reject. -/
 def knownAnswerCases (lines : List String) : List (String × Verdict) :=
   let message := knownAnswerMessage lines.length
-  let publicKeyBytes := hexBytes ("0x" ++ lines.getD 0 "")
-  let signatureBytes := hexBytes ("0x" ++ lines.getD 1 "")
-  let flippedBytes := signatureBytes.dropLast ++ [(signatureBytes.getLastD 0) ^^^ 1]
   let verdict (ok : Bool) : Verdict := if ok then .pass else .fail
-  match Sphincs.PublicKey.ofBytes? (byteList publicKeyBytes),
-      Sphincs.Signature.ofBytes? (byteList signatureBytes),
-      Sphincs.Signature.ofBytes? (byteList flippedBytes) with
-  | some publicKey, some signature, some flipped =>
+  let decoded : Option (Sphincs.PublicKey × Sphincs.Signature × Sphincs.Signature) := do
+    let publicKeyBytes ← hexBytes (lines.getD 0 "")
+    let signatureBytes ← hexBytes (lines.getD 1 "")
+    let flippedBytes := signatureBytes.dropLast ++ [signatureBytes.getLastD 0 ^^^ 1]
+    return (← Sphincs.PublicKey.ofBytes? publicKeyBytes,
+      ← Sphincs.Signature.ofBytes? signatureBytes, ← Sphincs.Signature.ofBytes? flippedBytes)
+  match decoded with
+  | some (publicKey, signature, flipped) =>
     [("verify", verdict (Sphincs.verify publicKey message signature)),
       ("verify, a byte flipped", verdict !(Sphincs.verify publicKey message flipped))]
-  | _, _, _ => [("decode", .fail)]
+  | none => [("decode", .fail)]
 
 /-- leanXMSS's known answer, its two lines the public key's and the signature's hex: its
 verification, which must accept at the leaf index `0xA5C37E19`, and the signature with its last
 byte flipped, which must reject. -/
 def xmssKnownAnswerCases (lines : List String) : List (String × Verdict) :=
   let message := knownAnswerMessage lines.length
-  let signatureBytes := hexBytes ("0x" ++ lines.getD 1 "")
-  let flippedBytes := signatureBytes.dropLast ++ [(signatureBytes.getLastD 0) ^^^ 1]
   let verdict (ok : Bool) : Verdict := if ok then .pass else .fail
-  match LeanXmss.PublicKey.ofBytes? (byteList (hexBytes ("0x" ++ lines.getD 0 ""))),
-      LeanXmss.Signature.ofBytes? (byteList signatureBytes),
-      LeanXmss.Signature.ofBytes? (byteList flippedBytes) with
-  | some publicKey, some signature, some flipped =>
+  let decoded : Option (LeanXmss.PublicKey × LeanXmss.Signature × LeanXmss.Signature) := do
+    let publicKeyBytes ← hexBytes (lines.getD 0 "")
+    let signatureBytes ← hexBytes (lines.getD 1 "")
+    let flippedBytes := signatureBytes.dropLast ++ [signatureBytes.getLastD 0 ^^^ 1]
+    return (← LeanXmss.PublicKey.ofBytes? publicKeyBytes,
+      ← LeanXmss.Signature.ofBytes? signatureBytes, ← LeanXmss.Signature.ofBytes? flippedBytes)
+  match decoded with
+  | some (publicKey, signature, flipped) =>
     [("verify", verdict (signature.leafIndex == 0xA5C37E19 &&
         LeanXmss.verify publicKey message signature)),
       ("verify, a byte flipped", verdict !(LeanXmss.verify publicKey message flipped))]
-  | _, _, _ => [("decode", .fail)]
+  | none => [("decode", .fail)]
 
 /-- One of a scheme's rejected signatures, a line `name hex(public key) hex(message)
 hex(signature)`, read by the scheme's decoders and judged by its verifier: its name, and whether
@@ -88,11 +101,12 @@ def rejectCase {PublicKey Signature : Type} (publicKeyOf? : List UInt8 → Optio
     (line : String) : String × Verdict :=
   match line.splitOn " " with
   | [name, publicKey, message, signature] =>
-    let rejected := match publicKeyOf? (byteList (hexBytes ("0x" ++ publicKey))),
-        Message.ofBytes? (byteList (hexBytes ("0x" ++ message))),
-        signatureOf? (byteList (hexBytes ("0x" ++ signature))) with
-      | some publicKey, some message, some signature => !(verify publicKey message signature)
-      | _, _, _ => false
+    let decoded : Option (PublicKey × Message × Signature) := do
+      return (← publicKeyOf? (← hexBytes publicKey),
+        ← Message.ofBytes? (← hexBytes message), ← signatureOf? (← hexBytes signature))
+    let rejected := match decoded with
+      | some (publicKey, message, signature) => !(verify publicKey message signature)
+      | none => false
     (name, if rejected then .pass else .fail)
   | _ => ((line.take 32).toString, .fail)
 
@@ -127,8 +141,10 @@ def main (args : List String) : IO UInt32 := do
     let scheme := crate.drop 5
     let rejects := crates / crate / "tests" / crate / "known_answer_rejects.hex"
     let rejectLines := (← IO.FS.readFile rejects).splitOn "\n" |>.filter (· ≠ "")
-    if rejectLines.isEmpty then
-      failed := failed + 1; IO.println s!"{scheme}/known_answer_rejects: FAILED (no case)"
+    let count := rejectCount crate
+    if rejectLines.length != count then
+      failed := failed + 1
+      IO.println s!"{scheme}/known_answer_rejects: FAILED ({rejectLines.length} cases, not {count})"
     for line in rejectLines do
       match case line with
       | (name, .pass) =>

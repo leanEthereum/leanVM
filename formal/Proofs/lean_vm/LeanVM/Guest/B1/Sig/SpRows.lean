@@ -27,7 +27,7 @@ encoding's digits are the nibbles of the encoding row's output value (`sp_digits
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak LeanVM.Guest Sphincs Sphincs.OverPermutation
-open HashSig (HashInput bigEndian address)
+open HashSig (HashInput valueBytes ofBigEndian bigEndian address)
 
 @[expose] public section
 
@@ -94,44 +94,19 @@ theorem sp_forsNode_kstep {P : HashInput} (hP : P.length = 18) (tree leaf c z i 
 
 /-! ## The digits -/
 
-theorem foldl_toNat (b : HashInput) : ∀ init : ℕ,
-    b.foldl (fun v byte => 256 * v + byte.toNat) init = init * 256 ^ b.length + toNat b := by
-  induction b with
-  | nil => intro; simp [toNat]
-  | cons c b ih =>
-    intro init
-    simp only [List.foldl_cons, toNat]
-    rw [ih, ih (256 * 0 + c.toNat), List.length_cons, pow_succ]
-    ring
-
-theorem toNat_append (a b : HashInput) : toNat (a ++ b) = toNat a * 256 ^ b.length + toNat b := by
-  simp only [toNat, List.foldl_append]
-  exact foldl_toNat b _
-
-theorem toNat_lt (a : HashInput) : toNat a < 256 ^ a.length := by
-  induction a using List.reverseRecOn with
-  | nil => simp [toNat]
-  | append_singleton a c ih =>
-    have hc : toNat [c] = c.toNat := by simp [toNat]
-    rw [toNat_append, hc]
-    simp only [List.length_append, List.length_singleton, pow_one]
-    rw [pow_succ]
-    have := c.toNat_lt
-    nlinarith
-
 /-- Byte `k` of a big-endian number. -/
-theorem toNat_div_mod (d : HashInput) {k : ℕ} (hk : k < d.length) :
-    toNat d / 256 ^ (d.length - 1 - k) % 256 = (d[k]).toNat := by
+theorem ofBigEndian_div_mod (d : HashInput) {k : ℕ} (hk : k < d.length) :
+    ofBigEndian d / 256 ^ (d.length - 1 - k) % 256 = (d[k]).toNat := by
   have e : d = (d.take k ++ [d[k]]) ++ d.drop (k + 1) := by
     rw [List.append_assoc, List.singleton_append, ← List.drop_eq_getElem_cons hk, List.take_append_drop]
   have hl : (d.drop (k + 1)).length = d.length - 1 - k := by simp; omega
-  have h1 := toNat_lt (d.drop (k + 1))
+  have h1 := Sphincs.Bridge.ofBigEndian_lt (d.drop (k + 1))
   rw [hl] at h1
-  have h2 : toNat d = (toNat (d.take k) * 256 + d[k].toNat) * 256 ^ (d.length - 1 - k) +
-      toNat (d.drop (k + 1)) := by
+  have h2 : ofBigEndian d = (ofBigEndian (d.take k) * 256 + d[k].toNat) * 256 ^ (d.length - 1 - k) +
+      ofBigEndian (d.drop (k + 1)) := by
     conv_lhs => rw [e]
-    rw [toNat_append, toNat_append, hl]
-    simp [toNat]
+    rw [Sphincs.Bridge.ofBigEndian_append, Sphincs.Bridge.ofBigEndian_append, hl]
+    simp [ofBigEndian]
   rw [h2]
   have hA : 0 < 256 ^ (d.length - 1 - k) := by positivity
   generalize 256 ^ (d.length - 1 - k) = A at h1 hA ⊢
@@ -149,7 +124,7 @@ theorem sp_digits_nibbles {P : HashInput} (layer tree leaf : ℕ) {M counter : H
     Id.run (digits (m := Id) keccakF1600 P layer tree leaf M counter) =
       (List.range chainCount).map (nibble (outputValue (keccakF1600 (xorRate zeroState
         (padBlock (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter)))))) := by
-  show (List.range chainCount).map (fun i => toNat (Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600
+  show (List.range chainCount).map (fun i => ofBigEndian (Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600
     (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter))) / 2 ^ (256 - 4 * (i + 1)) % 16) = _
   rw [sp_keccak_one _ h]
   generalize keccakF1600 (xorRate zeroState _) = o
@@ -157,13 +132,13 @@ theorem sp_digits_nibbles {P : HashInput} (layer tree leaf : ℕ) {M counter : H
   have hi : i < 36 := List.mem_range.mp hi
   have hd := length_digestBytes (digestOf o)
   have hk : i / 2 < (digestBytes (digestOf o)).length := by omega
-  have hb := toNat_div_mod (digestBytes (digestOf o)) hk
+  have hb := ofBigEndian_div_mod (digestBytes (digestOf o)) hk
   rw [hd] at hb
   have hv : (outputValue o).getD (i / 2) 0 = (digestBytes (digestOf o))[i / 2] := by
     rw [outputValue_eq_take, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left (by omega),
       List.getElem?_eq_getElem hk, Option.getD_some]
   simp only [nibble, hv, ← hb]
-  generalize toNat (digestBytes (digestOf o)) = h
+  generalize ofBigEndian (digestBytes (digestOf o)) = h
   have hA : (2 : ℕ) ^ (8 * (32 - 1 - i / 2)) = 256 ^ (32 - 1 - i / 2) := by rw [pow_mul]; norm_num
   split
   · rw [show 256 - 4 * (i + 1) = 8 * (32 - 1 - i / 2) + 4 by omega, pow_add, hA, ← Nat.div_div_eq_div_mul]

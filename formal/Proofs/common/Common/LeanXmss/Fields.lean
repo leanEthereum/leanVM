@@ -10,7 +10,7 @@ The statement's leanXMSS verifier (`Spec/LeanXmss.lean`, `LeanXmss.verify`) read
 hashes with Keccak-256. The guest's proofs read it in this form: the key's and the signature's
 fields as bit vectors (`PublicKeyFields`, `SignatureFields`, each value the little-endian number
 of its 18 bytes), every routine over a permutation `π` of the Keccak state in any monad
-(`LeanXmss.Verification`), so that a rewrite through a hash never evaluates Keccak-f, and
+(`LeanXmss.Fields`), so that a rewrite through a hash never evaluates Keccak-f, and
 `LeanXmss.verifyWithKeccak` at Keccak-f[1600] in `Id`. `Common.LeanXmss.Bridge` proves it the
 statement's verifier (`LeanXmss.verify_eq_verifyWithKeccak`).
 -/
@@ -67,6 +67,14 @@ def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat :=
 `Truncate_18(H(prefix || address || payload))`, the prefix its 18-byte public parameter `P`. -/
 def hasherInput (hashPrefix : PublicParameter) (address payload : HashInput) : HashInput :=
   littleEndianBytes 18 hashPrefix ++ address ++ payload
+
+/-- Keccak-256's digest has `32` bytes. -/
+theorem length_keccak (x : List UInt8) : (keccak x).length = 32 := by
+  unfold keccak LeanVM.Protocol.KeccakHash.digestBytes
+  generalize LeanVM.Protocol.KeccakHash.keccak256 x = v
+  obtain ⟨⟨l⟩, h⟩ := v
+  match l, h with
+  | [_, _, _, _], _ => rfl
 
 namespace OverPermutation
 
@@ -218,19 +226,6 @@ def digestInputFields (randomizer : Randomizer) (parameter : PublicParameter) (r
   littleEndianBytes 18 randomizer ++ littleEndianBytes 18 parameter ++ littleEndianBytes 18 root ++
     framedMessage message ++ bigEndian 4 key.val
 
-section TweakableHash
-
-open LeanVM.Semantics (KeccakState)
-open HashSig.OverPermutation
-
-variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
-
-/-- `Th(P, A, M) = Truncate_18(H(P || A || M))`. -/
-def th (parameter : PublicParameter) (address payload : HashInput) : m Digest := do
-  return truncateHash (← keccakHash π (hasherInput parameter address payload))
-
-end TweakableHash
-
 /-! #### The codeword -/
 
 namespace Codeword
@@ -246,12 +241,16 @@ end Codeword
 
 /-! ### The algorithms, over a permutation `π` of the Keccak state in any monad -/
 
-namespace Verification
+namespace Fields
 
 open LeanVM.Semantics (KeccakState)
 open HashSig.OverPermutation
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+
+/-- `Th(P, A, M) = Truncate_18(H(P || A || M))`. -/
+def th (parameter : PublicParameter) (address payload : HashInput) : m Digest := do
+  return truncateHash (← keccakHash π (hasherInput parameter address payload))
 
 abbrev tweakableHash (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput) :
     m Digest :=
@@ -316,10 +315,10 @@ index is the signature's. -/
 def verify (publicKey : PublicKey) (message : Message) (signature : Signature) : m Bool :=
   verifyFields π publicKey.fields message signature.fields
 
-end Verification
+end Fields
 
 /-- **leanXMSS verification as deployed**: over Keccak-f[1600], the hash Keccak-256. -/
 def verifyWithKeccak (publicKey : PublicKey) (message : Message) (signature : Signature) : Bool :=
-  Id.run (Verification.verify (m := Id) LeanVM.Semantics.keccakF1600 publicKey message signature)
+  Id.run (Fields.verify (m := Id) LeanVM.Semantics.keccakF1600 publicKey message signature)
 
 end LeanXmss

@@ -11,8 +11,6 @@ import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Guest.WithHash
 import Common.LeanDa.WithHashBridge
 import Common.LeanDa.Commitment
-import Common.LeanXmss.Codec
-public import Common.WithHash
 public import Common.LeanDa.WithHash
 public import LeanVM.Facts.MerkleLeaf
 
@@ -24,10 +22,7 @@ the proofs' forms take Keccak-256 as a function of its own. With Keccak-f[1600] 
 is the deployed Keccak-256 (`keccak256With_keccakF1600`), so:
 
 * the batching's run and the openings' climb (`climbTo_eq_withHash`);
-* LeanDA's commitment (`commitCells_keccakF1600`);
-* leanXMSS's verification (`xmssVerify_eq_withHash`): the scheme reads a digest as the
-  little-endian number of its 32 bytes, the guest's reading (`keccakHash_keccakF1600`); the
-  statement's leanSPHINCS is written over the permutation alone.
+* LeanDA's commitment (`commitCells_keccakF1600`).
 -/
 
 @[expose] public section
@@ -36,37 +31,6 @@ namespace LeanVM
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-
-/-- Keccak-256 over Keccak-f[1600], read as the schemes' hash output, is `keccakBits`. -/
-theorem keccakHash_keccakF1600 :
-    HashSig.OverPermutation.keccakHash (m := Id) keccakF1600 = Node.keccakBits := by
-  funext input
-  rw [HashSig.OverPermutation.keccakHash, keccak256With_keccakF1600]
-  rfl
-
--- The codeword's decoding stays folded: unfolded, the unifier decides the digits' sum.
-attribute [local irreducible] LeanXmss.Codeword.decode in
-/-- The statement's leanXMSS verification over `π` is the hash-query one with the hash Keccak-256
-over `π`. -/
-theorem xmss_verify_eq_verifyWithHash {m : Type → Type} [Monad m]
-    (π : KeccakState → m KeccakState) (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
-    (σ : LeanXmss.SignatureFields) :
-    LeanXmss.Verification.verifyFields π pk message σ =
-      @LeanXmss.Verification.verifyWithHash m _ ⟨HashSig.OverPermutation.keccakHash π⟩ pk message
-          σ := rfl
-
-namespace Node
-
-/-- leanXMSS verification over Keccak-f[1600] is the hash-query verification with `keccakBits`. -/
-theorem xmssVerify_eq_withHash (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
-    (σ : LeanXmss.SignatureFields) :
-    LeanXmss.verifyWithKeccak pk.toPublicKey message σ.toSignature =
-      Id.run (@LeanXmss.Verification.verifyWithHash Id _ ⟨keccakBits⟩ pk message σ) := by
-  rw [LeanXmss.verifyWithKeccak, LeanXmss.Verification.verify,
-    LeanXmss.PublicKeyFields.toPublicKey_fields, LeanXmss.SignatureFields.toSignature_fields,
-    xmss_verify_eq_verifyWithHash, keccakHash_keccakF1600]
-
-end Node
 
 namespace Da
 

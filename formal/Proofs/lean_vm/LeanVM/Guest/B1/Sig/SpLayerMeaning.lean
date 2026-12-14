@@ -431,7 +431,7 @@ theorem sl_wots_ends (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb))
         ((List.range spV).flatMap fun i => gridValue (fun k => (slSt k).eval ρ) i))) := by
   obtain ⟨hdig, hsum, harm⟩ := sl_digits_sound hr hb hs hP hpreE
   have hlen : (spCounterBytes ρ).length = 4 := by simp [spCounterBytes]
-  have hchunks : Sphincs.OverPermutation.chunks (spChainBytes ρ) Sphincs.OverPermutation.valueBytes = (List.range spV).map (spChainValue ρ) :=
+  have hchunks : Sphincs.OverPermutation.chunks (spChainBytes ρ) HashSig.valueBytes = (List.range spV).map (spChainValue ρ) :=
     chunks_flatMap (by decide) (length_spChainValue ρ) _
   have hends : Id.run (((List.range spV).map fun i => (spChainValue ρ i, i)).mapM fun (value, i) =>
       Sphincs.OverPermutation.chain (m := Id) keccakF1600 P l tree leaf i value (((List.range spV).map (spDigit ρ)).getD i 0)

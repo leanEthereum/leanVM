@@ -11,10 +11,8 @@
 # ingested assembly, the pinned assembly and its sources
 /formal/Bridge/ @codygunton @dhsorens
 
-# Root witnesses, and the pure byte, codec and Keccak modules of the assembly-route proofs
+# Root witnesses, and the pure Keccak modules of the assembly-route proofs
 /formal/Proofs/lean_sig_asm/SphincsAsm/ @codygunton @dhsorens
-/formal/Proofs/lean_sig_asm/Native/Bytes.lean @codygunton @dhsorens
-/formal/Proofs/lean_sig_asm/Native/Codec.lean @codygunton @dhsorens
 /formal/Proofs/lean_sig_asm/Native/Keccak/ @codygunton @dhsorens
 
 # The linked-ELF checkers, whose defaults are the release gate, the empirical checks and the ingestion's checks

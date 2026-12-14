@@ -268,9 +268,9 @@ common() {
   no_escapes Proofs/common
   cache_get Proofs/common
   build Proofs/common 'Common'
-  axioms Proofs/common Common Common.indifferentiability Common.transfer Common.transfer2 \
-    Common.keccak256_transfer Common.keccak256_transfer2 \
+  axioms Proofs/common Common Common.indifferentiability Common.transfer2 Common.keccak256_transfer2 \
     Rpm.Pr_run LeanDa.commitCodewords_eq_commitCells \
+    LeanXmss.verify_eq_verifyWithKeccak Sphincs.verify_eq_verifyWithKeccak \
     LeanVM.Parameters.K.ringEquivBF LeanVM.Parameters.E.ringEquivExt \
     LeanVM.Parameters.instFieldK LeanVM.Parameters.instFieldE
 }

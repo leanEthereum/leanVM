@@ -20,7 +20,7 @@ path window `w` of 8 bits holds the index's bit `8 w + j` at its bit `j` (`windo
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Semantics HashSig HashSig.OverPermutation LeanXmss LeanXmss.Verification
+open LeanVM.Semantics HashSig HashSig.OverPermutation LeanXmss LeanXmss.Fields
 
 @[expose] public section
 

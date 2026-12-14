@@ -222,12 +222,12 @@ theorem kWalk_chain {pre : ℕ → List UInt8} {P : HashSig.PublicParameter} {ke
     (hpre : ∀ j < 3, pre j = HashSig.littleEndianBytes 18 P ++
       HashSig.address 0 0 0 key.val i.val j) (d : ℕ) :
     ∀ n, d + n ≤ 3 → ∀ x : HashSig.Digest, kWalk pre d n (HashSig.littleEndianBytes 18 x) =
-      HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Verification.chainWalk (m := Id) keccakF1600 P key i d n x))
+      HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Fields.chainWalk (m := Id) keccakF1600 P key i d n x))
   | 0, _, x => rfl
   | n + 1, hn, x => by
     have hs := chainWalk_succ P key i d n x (Nat.lt_of_lt_of_le (show d + n < 3 by omega) (by decide))
     have hl : (pre (d + n) ++ HashSig.littleEndianBytes 18
-        (Id.run (LeanXmss.Verification.chainWalk (m := Id) keccakF1600 P key i d n x))).length < 136 := by
+        (Id.run (LeanXmss.Fields.chainWalk (m := Id) keccakF1600 P key i d n x))).length < 136 := by
       rw [hpre (d + n) (by omega)]
       simp [HashSig.littleEndianBytes, HashSig.address, HashSig.bigEndian]
     rw [kWalk_succ, kWalk_chain hpre d n (by omega) x, kstep_th P _ _ (hpre (d + n) (by omega)) hl]
@@ -241,12 +241,12 @@ theorem xChain_end {i v d : ℕ} (hd : d < 3) (h : Cmd.SatList rd ρ (xChain i v
     (hpre : ∀ j < 3, chainPre (ρ (.c 0)) (xTc.eval ρ) i j = HashSig.littleEndianBytes 18 P ++
       HashSig.address 0 0 0 key.val i j) :
     gridAt xGrid ρ i = HashSig.littleEndianBytes 18
-      (Id.run (LeanXmss.Verification.recoverChain (m := Id) keccakF1600 P key ci
+      (Id.run (LeanXmss.Fields.recoverChain (m := Id) keccakF1600 P key ci
         ⟨d, Nat.lt_of_lt_of_le hd (by decide)⟩
         (HashSig.ofLittleEndianBytes 18 (slotValue (ρ (.start (2 * i))) (ρ (.start (2 * i + 1))))))) := by
   subst hci
   rw [wotsChain_sound hd h]
-  simp only [LeanXmss.Verification.recoverChain]
+  simp only [LeanXmss.Fields.recoverChain]
   have hx : slotAt (xSlot ci.val v) ρ 0 = HashSig.littleEndianBytes 18
       (HashSig.ofLittleEndianBytes 18 (slotValue (ρ (.start (2 * ci.val))) (ρ (.start (2 * ci.val + 1))))) :=
     (HashSig.littleEndianBytes_ofLittleEndianBytes (length_slotValue _ _)).symm

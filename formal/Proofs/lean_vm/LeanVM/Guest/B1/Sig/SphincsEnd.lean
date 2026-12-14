@@ -264,16 +264,16 @@ theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb 
     have e := sl_sound hr (by rw [hbb]; exact hb) (hl l hl').2.1 hP (spLayerCells_of hc hL hl' (hl l hl'))
     rwa [hm0, hm1, hl0, hl1] at e
   have hctr : ∀ l, (spCounterBytes (ρl l)).length = 4 := fun l => by simp [spCounterBytes]
-  have hch : ∀ l, (spChainBytes (ρl l)).length = Sphincs.chainCount * Sphincs.OverPermutation.valueBytes := fun l => by
+  have hch : ∀ l, (spChainBytes (ρl l)).length = Sphincs.chainCount * HashSig.valueBytes := fun l => by
     rw [spChainBytes, length_flatMap_range (length_spChainValue _)]
     rfl
-  have hpath : ∀ l < 3, Sphincs.OverPermutation.chunks (spPathBytes ρ l) Sphincs.OverPermutation.valueBytes =
+  have hpath : ∀ l < 3, Sphincs.OverPermutation.chunks (spPathBytes ρ l) HashSig.valueBytes =
       (List.range (Sphincs.layerHeights.getD l 0)).map (lSib ρ l) := fun l _ =>
-    chunks_flatMap (f := lSib ρ l) (k := Sphincs.OverPermutation.valueBytes) (by decide) (fun _ => length_slotValue _ _) _
+    chunks_flatMap (f := lSib ρ l) (k := HashSig.valueBytes) (by decide) (fun _ => length_slotValue _ _) _
   -- the lower layers' paths
   have hlow : ∀ l < 2, Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (spP pk) l
       (Sphincs.position (spIndexOf ρ) l).1) (slotValue (ρ (.leaf l 0)) (ρ (.leaf l 1)))
-      (Sphincs.position (spIndexOf ρ) l).2 (Sphincs.OverPermutation.chunks (spPathBytes ρ l) Sphincs.OverPermutation.valueBytes)) =
+      (Sphincs.position (spIndexOf ρ) l).2 (Sphincs.OverPermutation.chunks (spPathBytes ρ l) HashSig.valueBytes)) =
       slotValue (ρ (.signed (l + 1) 0)) (ρ (.signed (l + 1) 1)) := fun l hl' => by
     have e := sp_low_path hP (sp_tcell_path hc hL (by omega : l < 3)) (spLowArm_eqs (harm l hl').2).1
     rw [hpath l (by omega)]
@@ -287,7 +287,7 @@ theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb 
   -- the top layer's path
   have htop : Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (spP pk) 2
       (Sphincs.position (spIndexOf ρ) 2).1) (slotValue (ρ (.leaf 2 0)) (ρ (.leaf 2 1)))
-      (Sphincs.position (spIndexOf ρ) 2).2 (Sphincs.OverPermutation.chunks (spPathBytes ρ 2) Sphincs.OverPermutation.valueBytes)) = spPkRoot pk := by
+      (Sphincs.position (spIndexOf ρ) 2).2 (Sphincs.OverPermutation.chunks (spPathBytes ρ 2) HashSig.valueBytes)) = spPkRoot pk := by
     have hc2 := sp_tcell_path hc hL (l := 2) (by omega)
     rw [pos2] at hc2
     have e := sp_top_path hP hc2 hL

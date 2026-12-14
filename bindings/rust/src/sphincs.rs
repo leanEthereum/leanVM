@@ -1,7 +1,7 @@
 //! leanSPHINCS: a stateless hash-based signature.
 //!
-//! Normative source: the leanSPHINCS specification, <https://github.com/ethereum/lean-sphincs>, which follows the
-//! layout of FIPS 205 (SLH-DSA) with Keccak-256 as the hash.
+//! Normative source: the leanSPHINCS specification, <https://github.com/ethereum/lean-sphincs>,
+//! which follows the layout of FIPS 205 (SLH-DSA) with Keccak-256 as the hash.
 //!
 //! ```text
 //!     hash         Keccak-256, truncated to n = 18 bytes

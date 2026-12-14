@@ -16,12 +16,6 @@ namespace NativeRustc.Sphincs
 
 open NativeRustc.Keccak Native.Keccak
 
-theorem slice_take (s : List UInt8) (n a m : Nat) (h : a + m ≤ n) :
-    slice (s.take n) a m = slice s a m := by
-  simp only [slice, List.drop_take, List.take_take]
-  congr 1
-  omega
-
 /-- **The statement's `layerRoot`** on a layer's bytes is `verify`'s step: the one-time leaf of the
 counter and the chain values, folded up the path. -/
 theorem layerRoot_eq (P : List UInt8) {idx : UInt64} {index : Nat} (h : idx.toNat = index)

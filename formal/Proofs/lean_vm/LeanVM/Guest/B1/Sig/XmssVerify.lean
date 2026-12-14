@@ -29,7 +29,7 @@ the bytes' digit sums (`digitSum_bytes`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Semantics HashSig HashSig.OverPermutation LeanXmss LeanXmss.Verification
+open LeanVM.Semantics HashSig HashSig.OverPermutation LeanXmss LeanXmss.Fields
 
 @[expose] public section
 
@@ -157,7 +157,7 @@ theorem xmss_verify_fields_iff (pk : PublicKey) (msg : Message) (σ : SignatureF
     verifyWithKeccak pk msg σ.toSignature = true ↔
       Codeword.Valid (xmssDigest pk.fields.parameter pk.fields.root σ msg) ∧
         xmssRoot pk.fields.parameter σ (xmssDigest pk.fields.parameter pk.fields.root σ msg) = pk.fields.root := by
-  rw [verifyWithKeccak, Verification.verify, SignatureFields.toSignature_fields]
+  rw [verifyWithKeccak, Fields.verify, SignatureFields.toSignature_fields]
   exact xmss_verifyFields_iff pk.fields msg σ
 
 end

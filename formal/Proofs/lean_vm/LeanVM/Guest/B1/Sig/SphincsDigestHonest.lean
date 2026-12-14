@@ -247,11 +247,11 @@ theorem sp_fields_honest (D : List UInt8) (hD : 24 ≤ D.length) {k : ℕ → �
     (hw : ∀ j < 5, k (32 + j) = [(D.getD 23 0).toNat, (D.getD 22 0).toNat % 2 ^ 5, (D.getD 22 0).toNat / 2 ^ 5,
       (D.getD 21 0).toNat, (D.getD 20 0).toNat].getD j 0)
     (hfw : ∀ c < 16, k (2 * c) = (spMdOf D).2.getD c 0 % 2 ^ 5 ∧ k (2 * c + 1) = (spMdOf D).2.getD c 0 / 2 ^ 5) :
-    ∀ s < 37, Sphincs.OverPermutation.toNat (D.take 24) / 2 ^ spE s % 2 ^ spN s = k s := by
-  generalize hT : Sphincs.OverPermutation.toNat (D.take 24) = T
+    ∀ s < 37, HashSig.ofBigEndian (D.take 24) / 2 ^ spE s % 2 ^ spN s = k s := by
+  generalize hT : HashSig.ofBigEndian (D.take 24) = T
   have hl24 : (D.take 24).length = 24 := by simp; omega
   have hb : ∀ j (hj : 20 ≤ j ∧ j < 24), T / 256 ^ (23 - j) % 256 = (D.getD j 0).toNat := fun j hj => by
-    have e := toNat_div_mod (D.take 24) (k := j) (by rw [hl24]; exact hj.2)
+    have e := ofBigEndian_div_mod (D.take 24) (k := j) (by rw [hl24]; exact hj.2)
     have ex : (D.take 24).length - 1 - j = 23 - j := by rw [hl24]
     rw [ex, List.getElem_take, hT] at e
     rw [e]
@@ -262,11 +262,11 @@ theorem sp_fields_honest (D : List UInt8) (hD : 24 ≤ D.length) {k : ℕ → �
   have b23 := hb 23 (by omega)
   norm_num at b20 b21 b22 b23
   -- `T`'s high part is the first twenty bytes'
-  have hX : T / 2 ^ 32 = Sphincs.OverPermutation.toNat (D.take 20) := by
+  have hX : T / 2 ^ 32 = HashSig.ofBigEndian (D.take 20) := by
     have e : D.take 24 = D.take 20 ++ (D.drop 20).take 4 := by rw [show (24 : ℕ) = 20 + 4 from rfl, List.take_add]
     have hl4 : ((D.drop 20).take 4).length = 4 := by simp; omega
-    have hlt := toNat_lt ((D.drop 20).take 4)
-    rw [← hT, e, toNat_append, hl4]
+    have hlt := Sphincs.Bridge.ofBigEndian_lt ((D.drop 20).take 4)
+    rw [← hT, e, Sphincs.Bridge.ofBigEndian_append, hl4]
     rw [hl4] at hlt
     norm_num at hlt ⊢
     omega
@@ -276,9 +276,9 @@ theorem sp_fields_honest (D : List UInt8) (hD : 24 ≤ D.length) {k : ℕ → �
       ⟨s / 2, s % 2, Nat.mod_lt _ (by omega), (Nat.div_add_mod s 2).symm⟩
     have hc : c < 16 := by omega
     have hidx : (spMdOf D).2.getD c 0 =
-        Sphincs.OverPermutation.toNat (D.take 20) / 2 ^ (160 - Sphincs.forsTreeHeight * (c + 1)) % 2 ^ Sphincs.forsTreeHeight := by
+        HashSig.ofBigEndian (D.take 20) / 2 ^ (160 - Sphincs.forsTreeHeight * (c + 1)) % 2 ^ Sphincs.forsTreeHeight := by
       simp [spMdOf, List.getD_eq_getElem?_getD, hc, Sphincs.forsTreeCount]
-    have e : Sphincs.OverPermutation.toNat (D.take 20) / 2 ^ (160 - Sphincs.forsTreeHeight * (c + 1)) = T / 2 ^ (182 - 10 * c) := by
+    have e : HashSig.ofBigEndian (D.take 20) / 2 ^ (160 - Sphincs.forsTreeHeight * (c + 1)) = T / 2 ^ (182 - 10 * c) := by
       rw [← hX, Nat.div_div_eq_div_mul, ← pow_add]
       congr 2
       simp only [Sphincs.forsTreeHeight]
@@ -316,7 +316,7 @@ theorem K_eq_ofBits {a : K} {N : ℕ} (h : ∀ i < 64, (kToNat a).testBit i = N.
 /-- **The digest's byte `k < 24`, bit `b`, is its cell's constants' sum's** when the steps' values are
 the fields of its first 24 bytes. -/
 theorem sp_cells_bits {x z : E} (hk : ∀ s < 37, spKv ρ s < 2 ^ spN s)
-    (hf : ∀ s < 37, Sphincs.OverPermutation.toNat (((cellBytes x) ++ (cellBytes z)).take 24) / 2 ^ spE s % 2 ^ spN s = spKv ρ s)
+    (hf : ∀ s < 37, HashSig.ofBigEndian (((cellBytes x) ++ (cellBytes z)).take 24) / 2 ^ spE s % 2 ^ spN s = spKv ρ s)
     {k b : ℕ} (hk24 : k < 24) (hb : b < 8) :
     (((cellBytes x) ++ (cellBytes z)).getD k 0).toNat.testBit b = (spCellN ρ (k / 16)).testBit (8 * (k % 16) + b) := by
   have ht : 8 * (23 - k) + b < 192 := by omega
@@ -325,7 +325,7 @@ theorem sp_cells_bits {x z : E} (hk : ∀ s < 37, spKv ρ s < 2 ^ spN s)
   rw [← e1]
   obtain ⟨ho, hlo, hhi⟩ := spOwn_field _ ht
   have hT : (spKv ρ (spOwn (8 * (23 - k) + b))).testBit (8 * (23 - k) + b - spE (spOwn (8 * (23 - k) + b))) =
-      (Sphincs.OverPermutation.toNat (((cellBytes x) ++ (cellBytes z)).take 24)).testBit (8 * (23 - k) + b) := by
+      (HashSig.ofBigEndian (((cellBytes x) ++ (cellBytes z)).take 24)).testBit (8 * (23 - k) + b) := by
     rw [← hf _ ho, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow, decide_eq_true (by omega), Bool.true_and,
       Nat.sub_add_cancel hlo]
   rw [← hT, ← sp_cellN_bit hk ht]
@@ -335,7 +335,7 @@ theorem sp_cells_bits {x z : E} (hk : ∀ s < 37, spKv ρ s < 2 ^ spN s)
 /-- **The digest's cells are the constants' sums** when the steps' values are the fields of their
 first 24 bytes (`sp_field` and `sp_digest_cells` back). -/
 theorem sp_cells_honest {x z : E} (hx : x.limb 2 = 0)
-    (hf : ∀ s < 37, Sphincs.OverPermutation.toNat (((cellBytes x) ++ (cellBytes z)).take 24) / 2 ^ spE s % 2 ^ spN s = spKv ρ s) :
+    (hf : ∀ s < 37, HashSig.ofBigEndian (((cellBytes x) ++ (cellBytes z)).take 24) / 2 ^ spE s % 2 ^ spN s = spKv ρ s) :
     x = wordN (spCellN ρ 0) ∧ z.limb 0 = K.ofBits (spCellN ρ 1) := by
   have hk : ∀ s < 37, spKv ρ s < 2 ^ spN s := fun s hs => by
     rw [← hf s hs]; exact Nat.mod_lt _ (by positivity)
@@ -365,7 +365,7 @@ theorem sp_cells_honest {x z : E} (hx : x.limb 2 = 0)
 first 24 bytes, the accumulators the constants' sums, `junk` the digest's last lane. -/
 theorem sp_digest_honest {k : ℕ → ℕ} (hK : ∀ s < 37, spKv ρ s = k s) (hd0 : (ρ (.d 0)).limb 2 = 0)
     (hd1 : (ρ (.d 1)).limb 2 = 0)
-    (hf : ∀ s < 37, Sphincs.OverPermutation.toNat (((cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1)))).take 24) / 2 ^ spE s % 2 ^ spN s = k s)
+    (hf : ∀ s < 37, HashSig.ofBigEndian (((cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1)))).take 24) / 2 ^ spE s % 2 ^ spN s = k s)
     (hA : ∀ q < 2, ∀ s < 37, spWrites q s = true → ρ (.acc q s) = spAccH k q s)
     (hj : ρ .junk = ofK ((ρ (.d 1)).limb 1)) :
     Cmd.SatList rd ρ spDigest := by

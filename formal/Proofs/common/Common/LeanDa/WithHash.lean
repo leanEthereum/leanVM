@@ -8,11 +8,10 @@ public import Common.DigestBytes
 
 The statement's LeanDA (`Spec/LeanDa.lean`) hashes with Keccak-256 over the permutation it is
 given (`keccak256With`), to leanVM's digests. Benedikt Wagner's framework and its proofs reason
-with the hash a parameter of its own, `H`, answering `32` bytes, beside the sponge's permutation
-`P`: these are LeanDA's algorithms in that form, each the statement's definition with the hash a
-parameter and its digests as bytes (the commitment, the openings, the membership challenge's
-duplex, the relation). `Common.LeanDa.WithHashBridge` proves the statement's
-definitions equal to these with the hash Keccak-256 over the permutation.
+with the hash a parameter of its own, `H`, answering `32` bytes: this is LeanDA's commitment in that
+form, the statement's definition with the hash a parameter and its digests as bytes.
+`Common.LeanDa.WithHashBridge` proves the statement's definition equal to it with the hash
+Keccak-256 over the permutation.
 
 The framework is Benedikt Wagner's (https://github.com/b-wagn/fv-pq-da).
 -/
@@ -20,8 +19,6 @@ The framework is Benedikt Wagner's (https://github.com/b-wagn/fv-pq-da).
 @[expose] public section
 
 open Common
-
-set_option linter.unusedSectionVars false
 
 namespace LeanDa
 
@@ -51,49 +48,6 @@ def countBytes (r : Nat) : DigestBytes := (countDigest r).toBytes
 def digestOfBytes (bytes : DigestBytes) : LeanVM.Protocol.Digest256 :=
   Vector.ofFn fun i : Fin 4 ↦ littleEndianLane bytes.toList i
 
-/-- The opening of a cell with its digests as bytes (the statement's `CellOpening`). -/
-structure ByteOpening where
-  /-- The siblings from the cell's leaf up to the commitment, `7 + logMaxRows` of them. -/
-  path : List DigestBytes
-deriving Inhabited
-
-/-- An opening's bytes. -/
-def CellOpening.toBytes (opening : CellOpening) : ByteOpening :=
-  ⟨opening.path.map LeanVM.Protocol.Digest256.toBytes⟩
-
-/-! ## The challenge's sponge as the proofs read it
-
-The proofs read the membership challenge's duplex (`verifier/src/transcript.rs`) in this
-form, LeanDA's own transcription. The challenge needs only the sponge's seeding and one squeeze:
-the root is its public input, no scalar is observed, and the squeeze permutes the seeded answer with
-its rate zeroed (`squeezeInput`), its answer's lanes `0 … 3` drawing the challenge. The statement
-draws the challenge with the leanVM verifier's sponge (`Verifier/Transcript.lean`'s `seedInput`,
-`squeeze`); `membershipChallengeM_eq_withHash` (`Common.LeanDa.WithHashBridge`) proves the two the
-same. -/
-
-/-- Lanes of the rate. -/
-def rateLanes : Nat := 16
-
-/-- Word `i` of a digest, its little-endian bytes `8 i … 8 i + 7` (`Digest::words`). -/
-def digestWord (d : DigestBytes) (i : Nat) : K := K.ofLane (littleEndianLane d.toList i)
-
-/-- The lanes of a fresh sponge: the IV's words in lanes `0 … 3`, the public input's in `4 … 7`. -/
-def freshSpongeInput (iv publicInput : DigestBytes) : KeccakState :=
-  Vector.ofFn fun i : Fin 25 ↦
-    if (i : Nat) < 4 then (digestWord iv i).lane
-    else if (i : Nat) < 8 then (digestWord publicInput (i - 4)).lane
-    else 0
-
-/-- **The state a squeeze permutes** from the seeded answer `y` (`duplex` with nothing absorbed):
-the rate zero, `y`'s capacity kept. -/
-def squeezeInput (y : KeccakState) : KeccakState :=
-  Vector.ofFn fun i : Fin 25 ↦ if (i : Nat) < rateLanes then 0 else y[i]
-
-/-- The challenge an answer draws: its lanes `0 … 3` as `Σ_(i<4) lane_i·y^i`, whose limbs are
-`lane₀ + lane₃`, `lane₁ + lane₃` and `lane₂` (`challengeOf`). -/
-def chalOfState (y : KeccakState) : E :=
-  ⟨K.ofLane (y[0] ^^^ y[3]), K.ofLane (y[1] ^^^ y[3]), K.ofLane y[2]⟩
-
 /-! ## The commitment with a hash of its own -/
 
 /-- Keccak-256 over `π`, LeanDA's 32 bytes: the hash of the deployed algorithms over a
@@ -121,11 +75,6 @@ def merkleRootWithHash : Nat → (Nat → DigestBytes) → DigestBytes
   | 0, f => f 0
   | d + 1, f => merkleRootWithHash d (upWithHash H f)
 
-/-- The authentication path of leaf `idx`, siblings from the bottom. -/
-def merklePathWithHash : Nat → (Nat → DigestBytes) → Nat → List DigestBytes
-  | 0, _, _ => []
-  | d + 1, f, idx => f (sibling idx) :: merklePathWithHash d (upWithHash H f) (idx / 2)
-
 /-- The leaves of padded row `i`'s tree: its `128` cell digests (`blob_merkle_nodes`). -/
 def cellLeavesWithHash {r : Nat} (c : Fin (r * 128) → Cell) (i j : Nat) : DigestBytes :=
   cellDigestWithHash H (paddedCell c i j)
@@ -138,12 +87,6 @@ def blobRootWithHash {r : Nat} (c : Fin (r * 128) → Cell) (i : Nat) : DigestBy
 blob roots, hashed with the row count. -/
 def commitCellsWithHash {r : Nat} (c : Fin (r * 128) → Cell) : DigestBytes :=
   H (pairBytes (merkleRootWithHash H logMaxRows (blobRootWithHash H c)) (countBytes r))
-
-/-- The honest opening of a position: the cell's path in its blob's tree, then its blob root's in
-the tree over the blob roots. -/
-def openCellWithHash {r : Nat} (c : Fin (r * 128) → Cell) (p : Fin (r * 128)) : ByteOpening :=
-  ⟨merklePathWithHash H 7 (cellLeavesWithHash H c (positionRow p)) (positionCell p) ++
-    merklePathWithHash H logMaxRows (blobRootWithHash H c) (positionRow p)⟩
 
 /-- One level of a Merkle tree: the digests of neighbouring pairs (`merkle_nodes_from_leaves`). -/
 def treeLevelWithHash (nodes : List DigestBytes) : List DigestBytes :=
@@ -189,72 +132,6 @@ end Pure
 each tree built level by level, as compiled code computes it fast. -/
 def commitCodewords (π : KeccakState → KeccakState) (rows : List (List Symbol)) : DigestBytes :=
   commitCodewordsWithHash (hashOver π) rows
-
-section Monadic
-
-variable {m : Type → Type} [Monad m] (H : List UInt8 → m DigestBytes)
-  (P : KeccakState → m KeccakState)
-
-/-- **The challenge `z` of a root** (`membership_challenge`, `verifier/src/da.rs`): the
-transcript's sponge seeded with the hash of the label as its IV and the root as its public input
-(`Sponge::new`), then squeezed once. -/
-def membershipChallengeMWithHash (root : DigestBytes) : m E := do
-  let iv ← H membershipLabel
-  let y ← P (freshSpongeInput iv root)
-  let o ← P (squeezeInput y)
-  pure (chalOfState o)
-
-/-- Climb from `node` at index `idx` along the siblings `path`. -/
-def walkMWithHash : Nat → DigestBytes → List DigestBytes → m DigestBytes
-  | _, node, [] => pure node
-  | idx, node, s :: rest => do
-    let d ← H (if idx % 2 = 0 then pairBytes node s else pairBytes s node)
-    walkMWithHash (idx / 2) d rest
-
-/-- **Verification of a cell opening**: a path of `7 + logMaxRows` siblings, then the row count's
-word, that climbs from the cell's digest, at index `128 i + j` (the position), to the commitment. -/
-def verifyCellMWithHash (r : Nat) (com : DigestBytes) (p : Fin (r * 128)) (x : Cell)
-    (τ : ByteOpening) : m Bool := do
-  let d ← H (cellBytes x)
-  let root ← walkMWithHash H (p : Nat) d (τ.path ++ [countBytes r])
-  pure (decide (τ.path.length = 7 + logMaxRows) && decide (root = com))
-
-/-- One level up a Merkle tree over an oracle (`up`). -/
-def upMWithHash (f : Nat → m DigestBytes) (i : Nat) : m DigestBytes := do
-  let a ← f (2 * i)
-  let b ← f (2 * i + 1)
-  H (pairBytes a b)
-
-/-- The root of a Merkle tree over an oracle (`merkleRoot`). -/
-def merkleRootMWithHash : Nat → (Nat → m DigestBytes) → m DigestBytes
-  | 0, f => f 0
-  | d + 1, f => merkleRootMWithHash d (upMWithHash H f)
-
-/-- The leaves of padded row `i`'s tree over an oracle (`cellLeavesWithHash`). -/
-def cellLeavesMWithHash {r : Nat} (c : Fin (r * 128) → Cell) (i j : Nat) : m DigestBytes :=
-  H (cellBytes (paddedCell c i j))
-
-/-- The blob root of padded row `i` over an oracle (`blobRootWithHash`). -/
-def blobRootMWithHash {r : Nat} (c : Fin (r * 128) → Cell) (i : Nat) : m DigestBytes :=
-  merkleRootMWithHash H 7 (cellLeavesMWithHash H c i)
-
-/-- **The commitment to a matrix over an oracle** (`commitCells`): the tree over the blob roots,
-hashed with the row count. -/
-def commitCellsMWithHash {r : Nat} (c : Fin (r * 128) → Cell) : m DigestBytes := do
-  let t ← merkleRootMWithHash H logMaxRows (blobRootMWithHash H c)
-  H (pairBytes t (countBytes r))
-
-end Monadic
-
-/-- **LeanDA's relation**, with a hash `H` and the sponge's permutation `P` in any
-monad: the cells commit to the root and pass the membership test on the root's challenge, drawn
-by the deployed duplex (`membershipChallengeWith`). -/
-def relationMWithHash {m : Type → Type} [Monad m] (H : List UInt8 → m DigestBytes)
-    (P : KeccakState → m KeccakState) {r : Nat} (root : DigestBytes) (c : Fin (r * 128) → Cell) :
-      m Bool := do
-  let z ← membershipChallengeMWithHash H P root
-  let d ← commitCellsMWithHash H c
-  pure (decide (d = root) && membershipCheck z c)
 
 end LeanDa
 

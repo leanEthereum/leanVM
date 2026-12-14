@@ -29,7 +29,7 @@ The signature the check reads (`spSigBytes`) is such a concatenation (`spSigByte
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics Sphincs Sphincs.OverPermutation
-open HashSig (HashInput)
+open HashSig (HashInput valueBytes)
 open LeanVM.Guest.Value.Keccak (cellBytes)
 
 @[expose] public section

@@ -12,9 +12,8 @@ The definitions the proofs of the random-permutation model are written in: the s
 permutation of a state `(Dg × E) × C` (digest part, rest of the rate, capacity) with a padding and
 its decoder (`spongeWith`, `Padding`); the Keccak state as `200` bytes, `32 + 104 + 64` (`KState`,
 byte `8i + k` byte `k` of lane `i`), its blocks and Keccak-256's padding (`keccakPadding`); the real
-world of the indifferentiability game (`realGame`), the model's oracles on byte states (`KSpecB`,
-`permCallsB`, `runKB`); and the simulator's bookkeeping replayed from a transcript of permutation
-queries (`pathsOf`). The statement's own model is on lanes (`KeccakState` of
+world of the indifferentiability game (`realGame`); and the simulator's bookkeeping replayed from a
+transcript of permutation queries (`pathsOf`). The statement's own model is on lanes (`KeccakState` of
 `Spec/Keccak.lean`); `Common/Lanes.lean` relates the two.
 -/
 
@@ -165,21 +164,6 @@ noncomputable def realImpl (P : Padding Msg (Dg × E)) (iv : SpState Dg E C) :
 noncomputable def realGame (P : Padding Msg (Dg × E)) (iv : SpState Dg E C) {α : Type}
     (D : OracleComp (dSpec Msg Dg (SpState Dg E C)) α) : ProbComp α :=
   (simulateQ (realImpl P iv) D).run' []
-
-/-- **The oracles of the random-permutation model on byte states**: coins, Keccak-256 `H`, `π`
-and `π⁻¹` (`RandomPermutationOracles` of the statement, its states read as bytes). -/
-abbrev KSpecB := dSpec (List UInt8) DigestBytes KState
-
-/-- Calls of the permutation, on byte states (`permutationCallCost`). -/
-def permCallsB : KSpecB.Domain → ℕ
-  | .inl _ => 0
-  | .inr (.inl m) => m.length / 136 + 1
-  | .inr (.inr _) => 1
-
-/-- A game on byte states, run against the lazily sampled random permutation, Keccak-256 the
-sponge over it (`runK` of the statement, its states read as bytes). -/
-noncomputable def runKB {α : Type} (G : OracleComp KSpecB α) : ProbComp α :=
-  realGame keccakPadding KState.zero G
 
 /-- The simulator's state: the edges it has answered, newest first, and the rooted states with
 their paths, newest first, ending with the initial state and the empty path. -/

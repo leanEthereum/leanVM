@@ -78,7 +78,7 @@ noncomputable def xhDigit (i : ℕ) : ℕ := byteDigit (xhByte pk m sig (i / 4))
 /-- Chain `i`'s value `k` steps past its digit. -/
 noncomputable def xhChainAt (i k : ℕ) : HashSig.Digest :=
   if h : i < LeanXmss.chainCount then
-    Id.run (LeanXmss.Verification.chainWalk (m := Id) keccakF1600 pk.parameter sig.leafIndex ⟨i, h⟩
+    Id.run (LeanXmss.Fields.chainWalk (m := Id) keccakF1600 pk.parameter sig.leafIndex ⟨i, h⟩
       (xhDigit pk m sig i) k (sig.chainValues ⟨i, h⟩))
   else 0
 
@@ -92,7 +92,7 @@ noncomputable def xhGrid : Prover.Entry × Prover.Entry := Prover.keyGrid (xhVal
 
 /-- Node `z` of the path: the leaf folded `z` levels up. -/
 noncomputable def xhNode (z : ℕ) : HashSig.Digest :=
-  Id.run (LeanXmss.Verification.treeFold (m := Id) keccakF1600 pk.parameter sig.leafIndex
+  Id.run (LeanXmss.Fields.treeFold (m := Id) keccakF1600 pk.parameter sig.leafIndex
     sig.authenticationPath z (xmssLeaf pk.parameter sig (xhD pk m sig)))
 
 /-- The encoding after group `g`: the digest's bytes so far in their cell. -/
@@ -354,7 +354,7 @@ variable {pk : LeanXmss.PublicKeyFields} {m : HashSig.Message} {sig : LeanXmss.S
 /-- **Node `z + 1` of the path** hashes node `z` and the sibling at level `z`, ordered by the index's
 bit `z`. -/
 theorem xhNode_succ {z : ℕ} (hz : z < LeanXmss.logLifetime) :
-    xhNode pk m sig (z + 1) = Id.run (LeanXmss.Verification.tweakableHash (m := Id) keccakF1600 pk.parameter
+    xhNode pk m sig (z + 1) = Id.run (LeanXmss.Fields.tweakableHash (m := Id) keccakF1600 pk.parameter
       (.node (z + 1) (sig.leafIndex.val / 2 ^ (z + 1)))
       (if sig.leafIndex.val.testBit z then
         HashSig.OverPermutation.nodePayload (sig.authenticationPath ⟨z, hz⟩) (xhNode pk m sig z)
@@ -362,7 +362,7 @@ theorem xhNode_succ {z : ℕ} (hz : z < LeanXmss.logLifetime) :
   treeFold_succ _ _ _ hz _
 
 /-- **The root**: a verifying signature's path reaches the key's root. -/
-theorem xhNode_root (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
+theorem xhNode_root (hv : Id.run (LeanXmss.Fields.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
     xhNode pk m sig LeanXmss.logLifetime = pk.root :=
   ((xmss_verifyFields_iff pk m sig).mp hv).2
 
@@ -548,7 +548,7 @@ theorem xh_node
         HashSig.littleEndianBytes 18 pk.parameter ++ HashSig.address 0 0 2 0 z j)
     (hroot : placedBytes 2 (xHonest rd bb p pk m sig (.c 3)) (xHonest rd bb p pk m sig (.c 4)) =
       HashSig.littleEndianBytes 18 pk.root)
-    (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true)
+    (hv : Id.run (LeanXmss.Fields.verifyFields (m := Id) keccakF1600 pk m sig) = true)
     {w s : ℕ} (hw : w < 4) (h1 : 1 ≤ s) (h8 : s ≤ 8) :
     Cmd.Sat rd (xHonest rd bb p pk m sig) (xNode w (xhWin sig w) s) := by
   have hidx : sig.leafIndex.val < 2 ^ 32 := sig.leafIndex.isLt
@@ -581,7 +581,7 @@ theorem xh_node
   have hval : ∀ (x : List UInt8), x.length = 36 →
       kstep (thPre (xHonest rd bb p pk m sig (.c 0)) (xTt.eval (xHonest rd bb p pk m sig))
         ((xNodeAddr w (xhWin sig w) s).eval (xHonest rd bb p pk m sig))) x =
-      HashSig.littleEndianBytes 18 (Id.run (LeanXmss.th (m := Id) keccakF1600 pk.parameter
+      HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Fields.th (m := Id) keccakF1600 pk.parameter
         (HashSig.address 0 0 2 0 z (sig.leafIndex.val / 2 ^ z)) x)) :=
     fun x hx => kstep_th _ _ x hpz (hlen x hx)
   have hl36 : (HashSig.littleEndianBytes 18 (xhNode pk m sig (z - 1)) ++
@@ -597,7 +597,7 @@ theorem xh_node
   have e1 : 2 * z - 1 = 2 * (z - 1) + 1 := by omega
   -- the node's value, its children in either order
   have hnz : ∀ (bit : Bool), sig.leafIndex.val.testBit (z - 1) = bit →
-      HashSig.littleEndianBytes 18 (Id.run (LeanXmss.th (m := Id) keccakF1600 pk.parameter
+      HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Fields.th (m := Id) keccakF1600 pk.parameter
         (HashSig.address 0 0 2 0 z (sig.leafIndex.val / 2 ^ z))
         (if bit then HashSig.littleEndianBytes 18 (xhSib sig (z - 1)) ++
             HashSig.littleEndianBytes 18 (xhNode pk m sig (z - 1))
@@ -687,7 +687,7 @@ theorem xh_tip {i : ℕ} (hi : i < LeanXmss.chainCount) :
     xmssTip pk.parameter sig (xhD pk m sig) ⟨i, hi⟩ = xhChainAt pk m sig i (3 - xhDigit pk m sig i) := by
   have hd : (HashSig.digestDigits (xhD pk m sig) (⟨i, hi⟩ : Fin LeanXmss.chainCount)).val = xhDigit pk m sig i :=
     digestDigits_val (xhD pk m sig) hi
-  simp only [xmssTip, LeanXmss.Verification.recoverChain, xhChainAt, hi, ↓reduceDIte]
+  simp only [xmssTip, LeanXmss.Fields.recoverChain, xhChainAt, hi, ↓reduceDIte]
   rw [hd]
   rfl
 
@@ -818,7 +818,7 @@ theorem xh_chain
   simp only [Tm.eval] at hlen
   rw [(xh_cvSlot k).1, chainPre, kstep_th pk.parameter _ _
     (hpre i _ (by show i < 256; have : i < 72 := hi; omega) (by omega)) (by simpa [chainPre] using hlen)]
-  have hstep : HashSig.littleEndianBytes 18 (Id.run (LeanXmss.th (m := Id) keccakF1600 pk.parameter
+  have hstep : HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Fields.th (m := Id) keccakF1600 pk.parameter
       (HashSig.address 0 0 0 sig.leafIndex.val i (xhDigit pk m sig i + k))
       (HashSig.littleEndianBytes 18 (xhChainAt pk m sig i k)))) =
       HashSig.littleEndianBytes 18 (xhChainAt pk m sig i (k + 1)) := by
@@ -924,7 +924,7 @@ theorem xmssDigest_holds (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (
     (hc5 : c5 = lanePair (xBlock pk M) 5) (hc6 : c6 = lanePair (xBlock pk M) 6)
     (hc7 : c7 = lanePair (xBlock pk M) 7) (hr0t : r0.limb 2 = 0) (ho0 : o0.limb 2 = 0) (ho1 : o1.limb 2 = 0)
     (hp : placedBytes 0 o0 o1 = HashSig.littleEndianBytes 18
-      (Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter pk.root k M R))) :
+      (Id.run (LeanXmss.Fields.messageDigest (m := Id) keccakF1600 pk.parameter pk.root k M R))) :
     KeccakHolds (.mk { outTwo := true, place := some 0 })
       ([r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F, c5, c6, c7 + word (2 ^ 56 * B2 + 2 ^ 48 * B3) (2 ^ 8 * B0 + B1),
         word (2 ^ 63) 0] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) [o0, o1] := by
@@ -1091,7 +1091,7 @@ theorem xh_groups
           HashSig.address 0 0 0 sig.leafIndex.val i j)
     (hgrid : ∀ i (h : i < LeanXmss.chainCount), gridAt xGrid (xHonest rd bb p pk m sig) i =
       HashSig.littleEndianBytes 18 (xmssTip pk.parameter sig (xhD pk m sig) ⟨i, h⟩))
-    (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
+    (hv : Id.run (LeanXmss.Fields.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
     Cmd.SatList rd (xHonest rd bb p pk m sig) xGroups := by
   rw [xGroups, Cmd.satList_append, Cmd.satList_unroll]
   refine ⟨fun g _ hg => ⟨match_honest (a := xhByte pk m sig g) (by simpa using xhByte_lt g) rfl ?_, trivial⟩,
@@ -1112,7 +1112,7 @@ theorem xh_windowArm
         HashSig.littleEndianBytes 18 pk.parameter ++ HashSig.address 0 0 2 0 z j)
     (hroot : placedBytes 2 (xHonest rd bb p pk m sig (.c 3)) (xHonest rd bb p pk m sig (.c 4)) =
       HashSig.littleEndianBytes 18 pk.root)
-    (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true)
+    (hv : Id.run (LeanXmss.Fields.verifyFields (m := Id) keccakF1600 pk m sig) = true)
     {w : ℕ} (hw : w < 4) :
     Cmd.SatList rd (xHonest rd bb p pk m sig) (xWindowArm w (xhWin sig w)) := by
   rw [xWindowArm, lxLevels, Cmd.satList_append, Cmd.satList_unroll]
@@ -1128,7 +1128,7 @@ theorem xh_windows (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true)
         HashSig.littleEndianBytes 18 pk.parameter ++ HashSig.address 0 0 2 0 z j)
     (hroot : placedBytes 2 (xHonest rd bb p pk m sig (.c 3)) (xHonest rd bb p pk m sig (.c 4)) =
       HashSig.littleEndianBytes 18 pk.root)
-    (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
+    (hv : Id.run (LeanXmss.Fields.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
     Cmd.SatList rd (xHonest rd bb p pk m sig) (unroll 0 4 xWindow) := by
   rw [Cmd.satList_unroll]
   intro w _ hw

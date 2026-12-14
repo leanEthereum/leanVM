@@ -63,7 +63,7 @@ theorem foldl_shift_or (bytes : List UInt8) : ∀ v : UInt64, (v.toNat + 1) * 25
     have hv56 : v.toNat < 2 ^ 56 := by
       have : 0 < 256 ^ b.length := by positivity
       nlinarith
-    rw [List.foldl_cons, ih, shift_or_byte v x hv56, toNat_cons, List.length_cons, pow_succ]
+    rw [List.foldl_cons, ih, shift_or_byte v x hv56, ofBigEndian_cons, List.length_cons, pow_succ]
     · ring
     · rw [shift_or_byte v x hv56]
       nlinarith
@@ -78,11 +78,6 @@ theorem digestInt_toNat (bytes : List UInt8) (hl : bytes.length ≤ 7) {bits : N
   simp
 
 /-! ## The index -/
-
-theorem toNat_three (a b c : UInt8) :
-    _root_.HashSig.ofBigEndian [a, b, c] = (a.toNat * 256 + b.toNat) * 256 + c.toNat := by
-  simp only [_root_.HashSig.ofBigEndian, List.foldl_cons, List.foldl_nil]
-  ring
 
 /-- **`digest_fields`' index** is the statement's. -/
 theorem digestFields_index (d : List UInt8) (hd : d.length = 32) :
@@ -144,7 +139,7 @@ theorem byte_bit (X : Nat) {s : Nat} (hs : s < 8) : X % 256 / 2 ^ s % 2 = X / 2 
 significant first. -/
 theorem digestBit_eq (d : List UInt8) (hd : d.length = 32) {p : Nat} (hp : p < 256) :
     digestBit d p = _root_.HashSig.ofBigEndian d / 2 ^ (255 - p) % 2 := by
-  have hb := toNat_div_mod d hd (q := p / 8) (by omega)
+  have hb := ofBigEndian_div_mod d hd (q := p / 8) (by omega)
   have hs : 255 - p = 8 * (32 - 1 - p / 8) + (7 - p % 8) := by omega
   rw [digestBit, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some,
     bit_toNat _ (by omega : 7 - p % 8 < 8), hs, pow_add, pow_mul, ← Nat.div_div_eq_div_mul,

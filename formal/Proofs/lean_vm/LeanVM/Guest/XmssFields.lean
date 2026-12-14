@@ -46,11 +46,11 @@ def xmssHintsFields (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
   let index := σ.leafIndex
   let shifts := (List.range (LeanXmss.logLifetime / lxWindow)).map fun v ↦
     index.val / 2 ^ (lxWindow * v)
-  let digest := Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter
+  let digest := Id.run (LeanXmss.Fields.messageDigest (m := Id) keccakF1600 pk.parameter
     pk.root index message σ.randomizer)
   let chains := List.finRange LeanXmss.chainCount
   let digit (i : LeanXmss.ChainIndex) : HashSig.WinternitzDigit := HashSig.digestDigits digest i
-  let ends := chains.map fun i ↦ Id.run (LeanXmss.Verification.recoverChain (m := Id) keccakF1600
+  let ends := chains.map fun i ↦ Id.run (LeanXmss.Fields.recoverChain (m := Id) keccakF1600
     pk.parameter index i (digit i) (σ.chainValues i))
   let grid := keyGrid (ends.flatMap (HashSig.littleEndianBytes 18))
   [("lx_claim", lxClaimHint (LeanXmssClaim.cells (pk.toPublicKey, message))),
@@ -87,31 +87,31 @@ theorem xmssHints_eq_fields (pk : LeanXmss.PublicKey) (message : HashSig.Message
   dsimp only
   rw [messageDigest_xmss, ← he, ← hP, ← hR, ← hρ, hpk]
   generalize hd : HashSig.keccak _ = d
-  have hdl : d.length = 32 := hd ▸ length_keccak _
+  have hdl : d.length = 32 := hd ▸ HashSig.length_keccak _
   have hdig : ∀ i : LeanXmss.ChainIndex, (HashSig.base2b d 2 LeanXmss.chainCount).getD i 0 =
-      (HashSig.digestDigits (BitVec.ofNat 144 (le d)) i : HashSig.WinternitzDigit).val :=
+      (HashSig.digestDigits (BitVec.ofNat 144 (ofLittleEndian d)) i : HashSig.WinternitzDigit).val :=
     digestDigits_getD d hdl
   have hlist : (List.finRange LeanXmss.chainCount).map (fun i ↦
-      (HashSig.digestDigits (BitVec.ofNat 144 (le d)) i : HashSig.WinternitzDigit).val) =
+      (HashSig.digestDigits (BitVec.ofNat 144 (ofLittleEndian d)) i : HashSig.WinternitzDigit).val) =
       HashSig.base2b d 2 LeanXmss.chainCount := by
     rw [← List.ofFn_eq_map]; exact digits_list d hdl
-  have hvals : LeanXmss.Signature.chainValues ⟨sv⟩ = List.ofFn fun i ↦ enc (S.chainValues i) := by
+  have hvals : LeanXmss.Signature.chainValues ⟨sv⟩ = List.ofFn fun i ↦ valueBytesOf (S.chainValues i) := by
     apply List.ext_getElem (by simp [LeanXmss.Signature.chainValues, HashSig.chunks,
       LeanXmss.chainCount])
     intro i h1 h2
     rw [List.getElem_ofFn]
     exact (hc ⟨i, h2⟩).symm
   have hends := ends_eq F.parameter S.leafIndex
-    (fun i ↦ HashSig.digestDigits (BitVec.ofNat 144 (le d)) i) S.chainValues
+    (fun i ↦ HashSig.digestDigits (BitVec.ofNat 144 (ofLittleEndian d)) i) S.chainValues
     (HashSig.base2b d 2 LeanXmss.chainCount) (LeanXmss.Signature.chainValues ⟨sv⟩)
     (by simp [LeanXmss.Signature.chainValues, HashSig.chunks, LeanXmss.chainCount]) hdig
     (fun i ↦ (hc i).symm)
   have hold : ((List.finRange LeanXmss.chainCount).map fun i ↦
-      Id.run (LeanXmss.Verification.recoverChain (m := Id) keccakF1600 F.parameter S.leafIndex i
-        (HashSig.digestDigits (BitVec.ofNat 144 (le d)) i) (S.chainValues i))).flatMap
+      Id.run (LeanXmss.Fields.recoverChain (m := Id) keccakF1600 F.parameter S.leafIndex i
+        (HashSig.digestDigits (BitVec.ofNat 144 (ofLittleEndian d)) i) (S.chainValues i))).flatMap
           (HashSig.littleEndianBytes 18) =
-      (List.ofFn fun i ↦ enc (Id.run (LeanXmss.Verification.recoverChain (m := Id) keccakF1600
-        F.parameter S.leafIndex i (HashSig.digestDigits (BitVec.ofNat 144 (le d)) i)
+      (List.ofFn fun i ↦ valueBytesOf (Id.run (LeanXmss.Fields.recoverChain (m := Id) keccakF1600
+        F.parameter S.leafIndex i (HashSig.digestDigits (BitVec.ofNat 144 (ofLittleEndian d)) i)
         (S.chainValues i)))).flatten := by
     simp only [List.ofFn_eq_map]; rfl
   simp only [List.cons.injEq, Prod.mk.injEq, true_and, and_true]

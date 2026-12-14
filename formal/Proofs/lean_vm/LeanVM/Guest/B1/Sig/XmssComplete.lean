@@ -57,7 +57,7 @@ theorem xh_xCs : xCs (xHonest rd bb p pk m sig) = Node.LeanXmssClaim.cells (pk.t
 /-- **`verify_lean_xmss`'s commands hold at the honest words** of a verifying signature. -/
 theorem xmssRef_honest (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true) (hb : ByteBits rd bb)
     (hc : ClaimAt rd p (lxRaw (Node.LeanXmssClaim.cells (pk.toPublicKey, m))))
-    (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
+    (hv : Id.run (LeanXmss.Fields.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
     Cmd.SatList rd (xHonest rd bb p pk m sig) xmssRef := by
   have hdig := xh_digest (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (sig := sig)
   have hcs := xh_xCs (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (sig := sig)
@@ -144,7 +144,7 @@ variable {read : Reader} {bb p : E} {pk : LeanXmss.PublicKeyFields} {m : HashSig
 /-- **The window table's reads** at the honest words: `tabs · g^v`, `v` a byte. -/
 theorem xHonest_tab {rd : Reader} {bb p : E} {pk : LeanXmss.PublicKeyFields} {m : HashSig.Message}
     {sig : LeanXmss.SignatureFields}
-    (_hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
+    (_hv : Id.run (LeanXmss.Fields.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
     ∀ k ∈ xTabPtrs, ∃ v < 256, xMap.sig (xHonest rd bb p pk m sig) (.n k) = bb * gen ^ v := by
   have hσ : ∀ k, xLo ≤ k → k < xHi → xMap.sig (xHonest rd bb p pk m sig) (.n k) =
       xMap.sig (xHonest rd bb p pk m sig) (.n k) := fun _ _ _ => rfl
@@ -228,7 +228,7 @@ stream by stream (`xmssPops_sameStreams`). -/
 theorem verify_lean_xmss_complete {C : CallRel} {read : K → Option E} {σ : Val}
     (hm : ∀ i < 256, (read (addressOfIndex i)).isSome = true) (hb : ByteBits read (σ xBb))
     (hc : ClaimAt read (σ xSigner) (lxRaw (Node.LeanXmssClaim.cells (pk.toPublicKey, m))))
-    (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
+    (hv : Id.run (LeanXmss.Fields.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
     Completes C read xLo xHi xSeg σ fun σ' =>
       σ' = xPatch σ (xHonest read (σ xBb) (σ xSigner) pk m sig) ∧
         ∀ σ'', AgreeBelow xHi σ' σ'' → FallPops read σ'' xSeg (xmssPops pk m sig) :=

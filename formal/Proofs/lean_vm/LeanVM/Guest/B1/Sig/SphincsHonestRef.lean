@@ -43,7 +43,7 @@ open LeanVM.Protocol.Verifier LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHa
 
 /-- Bytes `20` to `22`, big endian. -/
 theorem toNat_three (D : List UInt8) (h : 23 ≤ D.length) :
-    Sphincs.OverPermutation.toNat ((D.drop 20).take 3) =
+    HashSig.ofBigEndian ((D.drop 20).take 3) =
       (D.getD 20 0).toNat * 2 ^ 16 + (D.getD 21 0).toNat * 2 ^ 8 + (D.getD 22 0).toNat := by
   have e : (D.drop 20).take 3 = [D.getD 20 0, D.getD 21 0, D.getD 22 0] := by
     refine List.ext_getElem (by simp; omega) fun i h1 h2 => ?_
@@ -53,7 +53,7 @@ theorem toNat_three (D : List UInt8) (h : 23 ≤ D.length) :
       List.getElem?_eq_getElem (show 22 < D.length by omega), Option.getD_some]
     interval_cases i <;> rfl
   rw [e]
-  simp only [Sphincs.OverPermutation.toNat, List.foldl_cons, List.foldl_nil]
+  simp only [HashSig.ofBigEndian, List.foldl_cons, List.foldl_nil]
   omega
 
 /-- A digest's lane `3` is its fourth word. -/
@@ -167,7 +167,7 @@ theorem shLTree_lt {l : ℕ} (hl : l < 3) : shLTree pk m σ l < 2 ^ 24 := by
 
 /-! ## Lengths -/
 
-theorem length_shP : (shP pk).length = 18 := by simp [shP, Sphincs.OverPermutation.valueBytes]
+theorem length_shP : (shP pk).length = 18 := by simp [shP, HashSig.valueBytes]
 
 theorem length_slKey (D : SlData) : D.key.length = 18 := by
   rw [SlData.key, kHash]; simp [digestBytes_length]
@@ -185,7 +185,7 @@ theorem length_shFsib {ch z : ℕ} (hch : ch < 16) (hz : z < 10) : (shFsib σ ch
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hz, Option.map_some,
     Option.getD_some] at e
   rw [← e]
-  apply length_chunks_getD <;> rw [List.length_drop, length_shOpen hch] <;> simp [Sphincs.OverPermutation.valueBytes] <;> omega
+  apply length_chunks_getD <;> rw [List.length_drop, length_shOpen hch] <;> simp [HashSig.valueBytes] <;> omega
 
 theorem length_shPathSib {l z : ℕ} (hl : l < 3) (hz : z < shHeight l) : (shPathSib σ l z).length = 18 := by
   have e := congrArg (fun L => (L.getD z []).length) (shPath_chunks (σ := σ) hl)
@@ -194,7 +194,7 @@ theorem length_shPathSib {l z : ℕ} (hl : l < 3) (hz : z < shHeight l) : (shPat
   rw [← e]
   have h := length_shPart (σ := σ) hl
   unfold shHeight at hz
-  apply length_chunks_getD <;> rw [List.length_drop, h] <;> simp only [Sphincs.OverPermutation.valueBytes, Sphincs.chainCount] <;>
+  apply length_chunks_getD <;> rw [List.length_drop, h] <;> simp only [HashSig.valueBytes, Sphincs.chainCount] <;>
     split_ifs at hz ⊢ <;> omega
 
 /-! ## The honest words -/

@@ -164,7 +164,7 @@ theorem le18_keccakHash_one (data : List UInt8) (h : data.length < 136) :
 /-- **`Th` over Keccak-f[1600], its 18 bytes**: the output value of its input's padded block. -/
 theorem le18_th (P : HashSig.PublicParameter) (A : List UInt8) (payload : List UInt8)
     (h : (HashSig.hasherInput P A payload).length < 136) :
-    HashSig.littleEndianBytes 18 (Id.run (LeanXmss.th (m := Id) keccakF1600 P A payload)) =
+    HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Fields.th (m := Id) keccakF1600 P A payload)) =
       outputValue (keccakF1600 (xorRate zeroState (padBlock (HashSig.hasherInput P A payload)))) :=
   le18_keccakHash_one _ h
 
@@ -172,7 +172,7 @@ theorem le18_th (P : HashSig.PublicParameter) (A : List UInt8) (payload : List U
 theorem le18_messageDigest (P : HashSig.PublicParameter) (root : HashSig.Digest)
     (key : LeanXmss.LeafIndex) (M : HashSig.Message) (R : HashSig.Randomizer) :
     HashSig.littleEndianBytes 18
-        (Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 P root key M R)) =
+        (Id.run (LeanXmss.Fields.messageDigest (m := Id) keccakF1600 P root key M R)) =
       outputValue (keccakF1600 (xorRate zeroState (padBlock (LeanXmss.digestInputFields R P root M key)))) :=
   le18_keccakHash_one _ (by
     simp [LeanXmss.digestInputFields, LeanXmss.framedMessage, LeanXmss.context, HashSig.littleEndianBytes,

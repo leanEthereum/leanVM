@@ -18,26 +18,16 @@ evaluates Keccak-f, and `Sphincs.OverPermutation.verifyWithKeccak` at Keccak-f[1
 
 namespace Sphincs
 
-/-- The public key whose bytes are `bytes`, zeros past their end. -/
-def PublicKey.ofBytes (bytes : List UInt8) : PublicKey :=
-  ⟨Vector.ofFn fun i ↦ bytes.getD i 0⟩
-
 /-- The signature whose bytes are `bytes`, zeros past their end. -/
 def Signature.ofBytes (bytes : List UInt8) : Signature :=
   ⟨Vector.ofFn fun i ↦ bytes.getD i 0⟩
 
 namespace OverPermutation
 
-open HashSig (HashInput Message bigEndian address)
+open HashSig (HashInput Message valueBytes ofBigEndian frame address)
 open LeanVM.Semantics (KeccakState)
 
-def valueBytes : Nat := 18
-
-/-- FIPS 205's pure framing of a message under the context: `0x00 ‖ len(ctx) ‖ ctx`, the bytes
-before the message in `M'`. -/
-def messageFrame : HashInput := [0x00, contextString.length.toUInt8] ++ contextString
-
-/-! ### Address types: `0` to `6` are FIPS 205's -/
+/-! ### Address types: `0` to `4` are FIPS 205's -/
 
 namespace AddressType
 
@@ -51,23 +41,12 @@ def tree : Nat := 2
 def forsTree : Nat := 3
 /-- `FORS_ROOTS`: the FORS key, the hash of the roots. -/
 def forsRoots : Nat := 4
-/-- `WOTS_PRF`: the starts of a WOTS+C key's chains. -/
-def wotsPrf : Nat := 5
-/-- `FORS_PRF`: the secrets of a FORS tree's leaves. -/
-def forsPrf : Nat := 6
 /-- A WOTS+C encoding. -/
 def encoding : Nat := 7
-/-- The surrogates of the top tree above its kept part. -/
-def surrogate : Nat := 8
-/-- The derivation of `P` and `SK.prf`. -/
-def keys : Nat := 9
 
 end AddressType
 
 /-! ### Bytes -/
-
-/-- The number of a byte string, big-endian (FIPS 205's `toInt`). -/
-def toNat (x : HashInput) : Nat := x.foldl (fun value byte ↦ 256 * value + byte.toNat) 0
 
 /-- `x` cut into chunks of `size > 0` bytes, the last one shorter if `size` does not divide its
 length: chunk `i` is bytes `size i` to `size i + size - 1`. -/
@@ -112,7 +91,7 @@ def chain (P : HashInput) (layer tree leaf i : Nat) (value : HashInput) (start s
 /-- The `v` digits of what the key signs under a counter, 4 bits each, the most significant first,
 of Keccak-256 of `P ‖ ADRS ‖ M ‖ counter`. -/
 def digits (P : HashInput) (layer tree leaf : Nat) (M counter : HashInput) : m (List Nat) := do
-  let h ← toNat <$> keccak π (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter)
+  let h ← ofBigEndian <$> keccak π (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter)
   pure ((List.range chainCount).map fun i ↦ h / 2 ^ (256 - 4 * (i + 1)) % 16)
 
 /-- The leaf a WOTS+C signature of `M` reaches, or nothing if its counter does not encode `M`. -/
@@ -146,7 +125,7 @@ def forsPublicKeyFromSignature (P : HashInput) (tree leaf : Nat) (indices : List
 
 /-- **`R ‖ P ‖ root ‖ M'`**, the 132 bytes the digest hashes, `M'` the framed message. -/
 def messageDigestInput (R P root message : HashInput) : HashInput :=
-  R ++ P ++ root ++ messageFrame ++ message
+  R ++ P ++ root ++ frame contextString ++ message
 
 /-- The index of the bottom leaf (28 bits: the tree's 23, then the leaf's 5) and the `k` FORS leaf
 indices of the digest of `message`: its first 20 bytes are the indices, `a` bits each, the most
@@ -154,8 +133,8 @@ significant first; then bytes 20 to 22 and byte 23 give the tree and the leaf, b
 205's Algorithm 19 reads them. -/
 def messageDigest (R P root message : HashInput) : m (Nat × List Nat) := do
   let d ← keccak π (messageDigestInput R P root message)
-  let bits := toNat (d.take 20)
-  let index := toNat ((d.drop 20).take 3) % 2 ^ 23 * 2 ^ 5 + (d.getD 23 0).toNat % 2 ^ 5
+  let bits := ofBigEndian (d.take 20)
+  let index := ofBigEndian ((d.drop 20).take 3) % 2 ^ 23 * 2 ^ 5 + (d.getD 23 0).toNat % 2 ^ 5
   pure (index, (List.range forsTreeCount).map fun c ↦
     bits / 2 ^ (160 - forsTreeHeight * (c + 1)) % 2 ^ forsTreeHeight)
 

@@ -141,10 +141,12 @@ elab "go" : command => do
   | .ok stx => elabCommand stx
   | .error e => throwError e
 LEAN
-for word in addDecl addAndCompile withOptions modifyEnv setEnv elabCommand runParserCategory evalTactic \
+# Each restricted word alone, so that a word dropped from `RESTRICTED` fails its case.
+for word in addDecl addAndCompile addPreDefinitions withOptions modifyEnv setEnv elabCommand runParserCategory \
+    evalTactic run_cmd run_elab run_meta evalExpr evalConst modifyScope setBool setOption \
     Lean.addDecl 'Lean.Elab.Command.elabCommand'; do
   case_ "restricted_${word##*.}" 1 <<LEAN
-run_cmd liftCoreM <| $word
+def f := $word
 LEAN
 done
 # A restricted word as the start of a longer name, without `run_cmd`.

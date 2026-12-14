@@ -297,7 +297,7 @@ theorem l2TabPtrs_eq : Lift.l2TabPtrs = Sig.xTabPtrs := rfl
 /-- **The window table's pointers at the check's honest names** are its words below `256`. -/
 theorem l2_tabs {rd : Reader} {i nrx X cv tb bb s : ℕ} {σ' : Val} {pk : LeanXmss.PublicKeyFields}
     {m : HashSig.Message} {sig : LeanXmss.SignatureFields}
-    (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true)
+    (hv : Id.run (LeanXmss.Fields.verifyFields (m := Id) keccakF1600 pk m sig) = true)
     (hσ' : σ' = Sig.xPatch (l2σ rd i nrx X cv tb bb s) (Sig.xHonest rd (l2σ rd i nrx X cv tb bb s Sig.xBb)
       (l2σ rd i nrx X cv tb bb s Sig.xSigner) pk m sig)) :
     ∀ k ∈ Lift.l2TabPtrs, ∃ v < 256, σ' (.n k) = gen ^ (bb + v) := by

@@ -21,7 +21,8 @@ namespace Sphincs.Bridge
 
 /-! ## Bytes -/
 
-theorem oldChunks_eq (x : List UInt8) (size : Nat) :
+/-- The form over a permutation's chunks are the statement's, as many as cover the bytes. -/
+theorem overPermutationChunks_eq (x : List UInt8) (size : Nat) :
     Sphincs.OverPermutation.chunks x size = chunks ((x.length + size - 1) / size) size x := rfl
 
 /-- A chunk read below `n` bytes is the same with the bytes past `n` dropped. -/
@@ -38,11 +39,11 @@ theorem chunks_take (count size n : Nat) (x : List UInt8) (h : size * count ≤ 
     rw [Nat.mul_succ] at this; omega
   omega
 
-theorem chunks_drop_take (count size k n : Nat) (x : List UInt8) (h : size * count ≤ n) :
+private theorem chunks_drop_take (count size k n : Nat) (x : List UInt8) (h : size * count ≤ n) :
     chunks count size ((x.drop k).take n) = chunks count size (x.drop k) :=
   chunks_take count size n _ h
 
-theorem ofBigEndian_foldl (acc : Nat) (b : List UInt8) :
+private theorem ofBigEndian_foldl (acc : Nat) (b : List UInt8) :
     b.foldl (fun value byte ↦ 256 * value + byte.toNat) acc = acc * 256 ^ b.length + ofBigEndian b := by
   induction b generalizing acc with
   | nil => simp [ofBigEndian]
@@ -52,10 +53,12 @@ theorem ofBigEndian_foldl (acc : Nat) (b : List UInt8) :
     simp only [Nat.mul_zero, Nat.zero_add, Nat.add_mul, Nat.mul_comm 256 acc, Nat.mul_assoc]
     rw [Nat.mul_comm 256 (256 ^ b.length)]; omega
 
+/-- The number of `a ++ b` is `a`'s shifted past `b`'s bytes, plus `b`'s. -/
 theorem ofBigEndian_append (a b : List UInt8) :
     ofBigEndian (a ++ b) = ofBigEndian a * 256 ^ b.length + ofBigEndian b := by
   rw [ofBigEndian, List.foldl_append]; exact ofBigEndian_foldl _ b
 
+/-- A byte string's number is below `256` to its length. -/
 theorem ofBigEndian_lt (b : List UInt8) : ofBigEndian b < 256 ^ b.length := by
   induction b with
   | nil => simp [ofBigEndian]
@@ -69,21 +72,14 @@ theorem ofBigEndian_lt (b : List UInt8) : ofBigEndian b < 256 ^ b.length := by
 
 /-! ## Keccak -/
 
-theorem keccak_eq (x : List UInt8) :
+private theorem keccak_eq (x : List UInt8) :
     Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600 x) = keccak x := rfl
 
-theorem length_keccak (x : List UInt8) : (keccak x).length = 32 := by
-  unfold keccak LeanVM.Protocol.KeccakHash.digestBytes
-  generalize LeanVM.Protocol.KeccakHash.keccak256 x = v
-  obtain ⟨⟨l⟩, h⟩ := v
-  match l, h with
-  | [_, _, _, _], _ => rfl
-
-theorem tweakableHash_eq (P A x : List UInt8) :
+private theorem tweakableHash_eq (P A x : List UInt8) :
     Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P A x) = th P A x := rfl
 
 
-theorem mem_chunks_length {count size : Nat} {x o : List UInt8} (h : size * count ≤ x.length)
+private theorem mem_chunks_length {count size : Nat} {x o : List UInt8} (h : size * count ≤ x.length)
     (ho : o ∈ chunks count size x) : o.length = size := by
   simp only [chunks, List.mem_map, List.mem_range] at ho
   obtain ⟨i, hi, rfl⟩ := ho
@@ -93,28 +89,29 @@ theorem mem_chunks_length {count size : Nat} {x o : List UInt8} (h : size * coun
 
 /-! ## leanSPHINCS -/
 
+/-- A chain over Keccak-f[1600] is the statement's `chain`. -/
 theorem sphincs_chain_eq (P : List UInt8) (layer tree leaf i : Nat) (v : List UInt8) (start stop : Nat) :
     Id.run (Sphincs.OverPermutation.chain (m := Id) keccakF1600 P layer tree leaf i v start stop) =
       chain P layer tree leaf i v start stop := by
   rw [Sphincs.OverPermutation.chain, List.idRun_foldlM]; rfl
 
+/-- A climb in `Id` is the statement's `climb` of its nodes. -/
 theorem climb_eq (node : Nat → Nat → List UInt8 → Id (List UInt8)) (v : List UInt8) (index : Nat)
     (path : List (List UInt8)) :
     Id.run (Sphincs.OverPermutation.climb node v index path) = climb (fun z i x ↦ Id.run (node z i x)) v index path := by
   rw [Sphincs.OverPermutation.climb, List.idRun_foldlM]; rfl
 
-@[simp] theorem toNat_eq (x : List UInt8) : Sphincs.OverPermutation.toNat x = ofBigEndian x := rfl
-
+/-- A layer's digits over Keccak-f[1600] are the statement's `Sphincs.digits`. -/
 theorem sphincs_digits_eq (P : List UInt8) (layer tree leaf : Nat) (M c : List UInt8) :
     Id.run (Sphincs.OverPermutation.digits (m := Id) keccakF1600 P layer tree leaf M c) =
       Sphincs.digits P layer tree leaf M c := by
   simp only [Sphincs.OverPermutation.digits, Sphincs.digits, base2b, Id.run_bind, Id.run_map, keccak_eq,
-    toNat_eq, Sphincs.OverPermutation.AddressType.encoding, Id.run_pure]
+    Sphincs.OverPermutation.AddressType.encoding, Id.run_pure]
   generalize hk : keccak _ = d
   have hd : d.length = 32 := hk ▸ length_keccak _
   rw [hd]
 
-theorem wotsPk_eq (P : List UInt8) (layer tree leaf : Nat) (M sig : List UInt8)
+private theorem wotsPk_eq (P : List UInt8) (layer tree leaf : Nat) (M sig : List UInt8)
     (h : 652 ≤ sig.length) :
     Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) keccakF1600 P layer tree leaf M
       (sig.take 652)) =
@@ -124,21 +121,22 @@ theorem wotsPk_eq (P : List UInt8) (layer tree leaf : Nat) (M sig : List UInt8)
   simp only [Sphincs.OverPermutation.wotsPublicKeyFromSignature, Id.run_bind, List.take_take, sphincs_digits_eq]
   rw [show min 4 652 = 4 from rfl]
   generalize Sphincs.digits P layer tree leaf M (sig.take 4) = x
-  simp only [Sphincs.targetSum, Sphincs.OverPermutation.valueBytes, Sphincs.chainLength]
+  simp only [Sphincs.targetSum, valueBytes, Sphincs.chainLength]
   by_cases hx : x.sum = 340
   · simp only [hx, ne_eq, not_true_eq_false, ite_false, Id.run_bind, Id.run_map, List.idRun_mapM,
-      oldChunks_eq, List.length_drop, List.length_take, List.drop_take, sphincs_chain_eq,
+      overPermutationChunks_eq, List.length_drop, List.length_take, List.drop_take, sphincs_chain_eq,
       tweakableHash_eq, Sphincs.OverPermutation.AddressType.wotsPublicKey]
     rw [show (min (652 - 4) (sig.length - 4) + 18 - 1) / 18 = 36 by omega,
       chunks_take 36 18 _ _ (by omega)]
     rfl
   · simp only [hx, ne_eq, not_false_eq_true, ite_true]; rfl
 
+/-- A tree's nodes over Keccak-f[1600] are the statement's `treeNode`. -/
 theorem treeNode_eq (P : List UInt8) (layer tree : Nat) :
     (fun z i x ↦ Id.run (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P layer tree z i x)) =
       treeNode P layer tree := rfl
 
-theorem layer_eq (P : List UInt8) (index layer : Nat) (M sig : List UInt8)
+private theorem layer_eq (P : List UInt8) (index layer : Nat) (M sig : List UInt8)
     (hl : sig.length = 652 + 18 * Sphincs.layerHeights.getD layer 0) :
     Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600 P index layer M sig) =
       Sphincs.layerRoot P index layer M sig := by
@@ -146,21 +144,20 @@ theorem layer_eq (P : List UInt8) (index layer : Nat) (M sig : List UInt8)
   generalize Sphincs.position index layer = q
   obtain ⟨tree, leaf⟩ := q
   simp only [Id.run_bind]
-  rw [show 4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes = 652 from rfl,
-    wotsPk_eq _ _ _ _ _ _ (by omega)]
+  rw [show 4 + Sphincs.chainCount * valueBytes = 652 from rfl, wotsPk_eq _ _ _ _ _ _ (by omega)]
   generalize Sphincs.digits P layer tree leaf M (sig.take 4) = x
   by_cases hx : x.sum = Sphincs.targetSum
   · simp only [hx, ne_eq, not_true_eq_false, ite_false, Id.run_map, climb_eq, treeNode_eq,
-      oldChunks_eq, List.length_drop, show Sphincs.OverPermutation.valueBytes = 18 from rfl,
-      show 4 + Sphincs.chainCount * valueBytes = 652 from rfl]
+      overPermutationChunks_eq, List.length_drop, show valueBytes = 18 from rfl]
     rw [show (sig.length - 652 + 18 - 1) / 18 = Sphincs.layerHeights.getD layer 0 by omega]
     rfl
   · simp only [hx, ne_eq, not_false_eq_true, ite_true]; rfl
 
+/-- The message digest over Keccak-f[1600] is the statement's `Sphincs.messageDigest`. -/
 theorem messageDigest_eq (R P root : List UInt8) (msg : Message) :
     Id.run (Sphincs.OverPermutation.messageDigest (m := Id) keccakF1600 R P root msg.bytes.toList) =
       Sphincs.messageDigest R P root msg := by
-  simp only [Sphincs.OverPermutation.messageDigest, Sphincs.messageDigest, Id.run_bind, keccak_eq, toNat_eq,
+  simp only [Sphincs.OverPermutation.messageDigest, Sphincs.messageDigest, Id.run_bind, keccak_eq,
     Id.run_pure]
   rw [show Sphincs.OverPermutation.messageDigestInput R P root msg.bytes.toList =
     Sphincs.messageDigestInput R P root msg from rfl]
@@ -183,18 +180,19 @@ theorem messageDigest_eq (R P root : List UInt8) (msg : Message) :
     ← Nat.div_div_eq_div_mul, Nat.add_mul_div_right _ _ (Nat.two_pow_pos 96),
     Nat.div_eq_of_lt hlt, Nat.zero_add]
 
+/-- A FORS tree's nodes over Keccak-f[1600] are the statement's `Sphincs.forsNode`. -/
 theorem forsNode_eq (P : List UInt8) (tree leaf c : Nat) :
     (fun z i x ↦ Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf c z i x)) =
       Sphincs.forsNode P tree leaf c := rfl
 
-theorem forsKey_eq (P : List UInt8) (tree leaf : Nat) (indices : List Nat) (sig : List UInt8)
+private theorem forsKey_eq (P : List UInt8) (tree leaf : Nat) (indices : List Nat) (sig : List UInt8)
     (h : 18 + 3168 ≤ sig.length) :
     Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) keccakF1600 P tree leaf indices
       ((sig.drop 18).take 3168)) =
       Sphincs.forsKey P tree leaf indices (chunks 16 198 (sig.drop 18)) := by
   simp only [Sphincs.OverPermutation.forsPublicKeyFromSignature, Sphincs.forsKey, Id.run_bind, List.idRun_mapM,
-    oldChunks_eq, tweakableHash_eq, Sphincs.OverPermutation.AddressType.forsRoots,
-    show (Sphincs.forsTreeHeight + 1) * Sphincs.OverPermutation.valueBytes = 198 from rfl, List.length_take,
+    overPermutationChunks_eq, tweakableHash_eq, Sphincs.OverPermutation.AddressType.forsRoots,
+    show (Sphincs.forsTreeHeight + 1) * valueBytes = 198 from rfl, List.length_take,
     List.length_drop]
   rw [show (min 3168 (sig.length - 18) + 198 - 1) / 198 = 16 by omega,
     chunks_drop_take 16 198 18 3168 sig (by omega)]
@@ -204,10 +202,10 @@ theorem forsKey_eq (P : List UInt8) (tree leaf : Nat) (indices : List Nat) (sig 
   have ho : opening ∈ chunks 16 198 (sig.drop 18) :=
     (List.of_mem_zip (List.fst_mem_of_mem_zipIdx hm)).2
   have hlen := mem_chunks_length (by simp only [List.length_drop]; omega) ho
-  simp only [climb_eq, forsNode_eq, hlen, show Sphincs.OverPermutation.valueBytes = 18 from rfl]
+  simp only [climb_eq, forsNode_eq, hlen, show valueBytes = 18 from rfl]
   rfl
 
-theorem sphincs_verify_eq (pk msg : Vector UInt8 36) (sig : Vector UInt8 5646) :
+private theorem sphincs_verify_eq (pk msg : Vector UInt8 36) (sig : Vector UInt8 5646) :
     Sphincs.verify ⟨pk⟩ ⟨msg⟩ ⟨sig⟩ = Sphincs.OverPermutation.verifyWithKeccak ⟨pk⟩ ⟨msg⟩ ⟨sig⟩ := by
   have hm := messageDigest_eq (sig.toList.take 18) (pk.toList.take 18) (pk.toList.drop 18) ⟨msg⟩
   simp only [Sphincs.OverPermutation.verifyWithKeccak, Sphincs.OverPermutation.verify, Sphincs.OverPermutation.verifyBytes,
@@ -218,7 +216,7 @@ theorem sphincs_verify_eq (pk msg : Vector UInt8 36) (sig : Vector UInt8 5646) :
   simp only [Vector.toList] at hm ⊢
   have hpk : pk.toArray.toList.length = 36 := by simp
   have hmsg : msg.toArray.toList.length = 36 := by simp
-  simp only [show Sphincs.OverPermutation.valueBytes = 18 from rfl, show valueBytes = 18 from rfl,
+  simp only [show valueBytes = 18 from rfl,
     show Sphincs.signatureByteCount = 5646 from rfl, hs, hpk, hmsg,
     show Sphincs.forsTreeHeight = 10 from rfl, show Sphincs.chainCount = 36 from rfl,
     List.drop_drop,

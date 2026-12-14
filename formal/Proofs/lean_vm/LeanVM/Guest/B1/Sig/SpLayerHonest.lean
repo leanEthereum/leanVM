@@ -247,7 +247,7 @@ def tree : ℕ := (Sphincs.position D.index D.layer).1
 def leaf : ℕ := (Sphincs.position D.index D.layer).2
 
 /-- The WOTS+C signature: the counter's four bytes, then the chains' values. -/
-def wots : List UInt8 := D.sig.take (4 + Sphincs.chainCount * Sphincs.OverPermutation.valueBytes)
+def wots : List UInt8 := D.sig.take (4 + Sphincs.chainCount * HashSig.valueBytes)
 
 /-- The counter's bytes. -/
 def ctr : List UInt8 := D.wots.take 4
@@ -260,7 +260,7 @@ def digits : List ℕ :=
 def d (i : ℕ) : ℕ := D.digits.getD i 0
 
 /-- The chains' values. -/
-def values : List (List UInt8) := Sphincs.OverPermutation.chunks (D.wots.drop 4) Sphincs.OverPermutation.valueBytes
+def values : List (List UInt8) := Sphincs.OverPermutation.chunks (D.wots.drop 4) HashSig.valueBytes
 
 /-- Chain `i`'s value after `k` steps from its digit. -/
 def chainAt (i k : ℕ) : List UInt8 :=
@@ -468,21 +468,21 @@ namespace SlData
 variable {D : SlData}
 
 theorem wots_length (hsig : 652 ≤ D.sig.length) : D.wots.length = 652 := by
-  simp [wots, Sphincs.chainCount, Sphincs.OverPermutation.valueBytes]; omega
+  simp [wots, Sphincs.chainCount, HashSig.valueBytes]; omega
 
 theorem ctr_length (hsig : 652 ≤ D.sig.length) : D.ctr.length = 4 := by
   simp [ctr, wots_length hsig]
 
 theorem values_eq (hsig : 652 ≤ D.sig.length) :
     D.values = (List.range 36).map fun i => ((D.wots.drop 4).drop (18 * i)).take 18 := by
-  simp only [values, Sphincs.OverPermutation.chunks, Sphincs.OverPermutation.valueBytes, List.length_drop, wots_length hsig]
+  simp only [values, Sphincs.OverPermutation.chunks, HashSig.valueBytes, List.length_drop, wots_length hsig]
 
 theorem value_length (hsig : 652 ≤ D.sig.length) {i : ℕ} (hi : i < 36) : (D.values.getD i []).length = 18 := by
   rw [values_eq hsig, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]
   simp [wots_length hsig]; omega
 
 theorem digits_eq : D.digits = (List.range 36).map fun i =>
-    Sphincs.OverPermutation.toNat (Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600 (D.P ++
+    HashSig.ofBigEndian (Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600 (D.P ++
       HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.encoding D.leaf ++ D.signed ++ D.ctr))) /
       2 ^ (256 - 4 * (i + 1)) % 16 := rfl
 

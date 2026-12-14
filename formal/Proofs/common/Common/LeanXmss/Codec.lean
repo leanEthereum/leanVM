@@ -119,10 +119,10 @@ variable {m : Type → Type} [Monad m]
   (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState)
 
 /-- The verifier under the fields' public key is the verifier of the fields. -/
-public theorem Verification.verify_toPublicKey (fields : PublicKeyFields) (message : Message)
+public theorem Fields.verify_toPublicKey (fields : PublicKeyFields) (message : Message)
     (signature : Signature) :
-    Verification.verify π fields.toPublicKey message signature =
-      Verification.verifyFields π fields message signature.fields := by
-  rw [Verification.verify, fields.toPublicKey_fields]
+    Fields.verify π fields.toPublicKey message signature =
+      Fields.verifyFields π fields message signature.fields := by
+  rw [Fields.verify, fields.toPublicKey_fields]
 
 end LeanXmss

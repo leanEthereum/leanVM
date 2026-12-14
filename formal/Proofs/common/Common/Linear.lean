@@ -9,8 +9,7 @@ public import Mathlib.Basic.ENNReal.Inv
 
 The random-permutation transfers and the sponge's indifferentiability cost `q² / 2^n` for `q`
 permutation calls, with `n` about `508`. Under a cap `q ≤ 2^k` this is at most `q · 2^-(n - k)`, a
-term linear in `q` (`sq_div_le_mul_inv_pow`, with `n = k + e`). The end statements state their
-bounds in bits: `sq_add_sq_le` folds a birthday bound and a transfer term into them.
+term linear in `q` (`sq_div_le_mul_inv_pow`, with `n = k + e`).
 -/
 
 open scoped ENNReal
@@ -50,34 +49,5 @@ theorem one_le_mul_inv_two_pow {x : ℝ≥0∞} {b : ℕ} (h : (2 : ℝ≥0∞) 
   calc (1 : ℝ≥0∞) = (2 : ℝ≥0∞) ^ b * (2 : ℝ≥0∞)⁻¹ ^ b := by
         rw [← mul_pow, ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow]
     _ ≤ x * (2 : ℝ≥0∞)⁻¹ ^ b := mul_le_mul_left h _
-
-/-- **The bound `(Q + 1) · 2^-bits` past `Q = 2^bits`**: it is at least one, so every probability
-`p` meets it. -/
-theorem le_succ_mul_inv_two_pow_of_lt {p : ℝ≥0∞} (hp : p ≤ 1) {Q bits : ℕ}
-    (hQ : 2 ^ bits < Q) : p ≤ ((Q : ℝ≥0∞) + 1) * (2 : ℝ≥0∞)⁻¹ ^ bits := by
-  refine hp.trans (one_le_mul_inv_two_pow ?_)
-  calc (2 : ℝ≥0∞) ^ bits ≤ (Q : ℝ≥0∞) := by exact_mod_cast hQ.le
-    _ ≤ (Q : ℝ≥0∞) + 1 := le_self_add
-
-/-- **A birthday bound and a transfer term in bits**: for `Q ≤ 2^128`,
-`Q² / 2^256 + Q² / 2^508 ≤ (Q + 1)² · 2^-256`. -/
-theorem sq_add_sq_le {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
-    (Q : ℝ≥0∞) ^ 2 / 2 ^ 256 + (Q : ℝ≥0∞) ^ 2 / 2 ^ 508 ≤
-      ((Q : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-  have h2 : (Q : ℝ≥0∞) ^ 2 / 2 ^ 508 ≤ (Q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 256 :=
-    (sq_div_le_mul_inv_pow (k := 128) 380 hQ).trans (by
-      gcongr _ * ?_
-      exact inv_two_pow_le_of_le (by norm_num))
-  have h3 : (Q : ℝ≥0∞) ^ 2 + Q ≤ ((Q : ℝ≥0∞) + 1) ^ 2 := by
-    have h : ((Q ^ 2 + Q : ℕ) : ℝ≥0∞) ≤ (((Q + 1) ^ 2 : ℕ) : ℝ≥0∞) :=
-      Nat.cast_le.2 (by rw [show (Q + 1) ^ 2 = Q ^ 2 + Q + (Q + 1) by ring]; exact Nat.le_add_right _ _)
-    push_cast at h
-    exact h
-  calc (Q : ℝ≥0∞) ^ 2 / 2 ^ 256 + (Q : ℝ≥0∞) ^ 2 / 2 ^ 508
-      ≤ (Q : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 + (Q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-        rw [div_eq_mul_inv ((Q : ℝ≥0∞) ^ 2) ((2 : ℝ≥0∞) ^ 256), ENNReal.inv_pow]
-        exact add_le_add le_rfl h2
-    _ = ((Q : ℝ≥0∞) ^ 2 + Q) * (2 : ℝ≥0∞)⁻¹ ^ 256 := (add_mul _ _ _).symm
-    _ ≤ ((Q : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by gcongr
 
 end Common

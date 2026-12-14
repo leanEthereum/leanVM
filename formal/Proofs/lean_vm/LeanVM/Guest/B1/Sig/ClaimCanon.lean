@@ -242,7 +242,7 @@ def lxBlk (P R M : ℕ → UInt8) (j : ℕ) : UInt8 :=
     (if j = 122 then 1 else 0) ^^^ (if j = 135 then 0x80 else 0)
 
 /-- leanSPHINCS's framing before the message. -/
-def spFrame : List UInt8 := Sphincs.OverPermutation.messageFrame
+def spFrame : List UInt8 := HashSig.frame Sphincs.contextString
 
 /-- **leanSPHINCS's claim block**, byte `j`. -/
 def spBlk (P R M : ℕ → UInt8) (j : ℕ) : UInt8 :=
@@ -359,7 +359,7 @@ theorem lx_cellByte (cl : Node.LeanXmssClaim) {a r : ℕ} (ha : a < 8) (hr : r <
   unfold lxTpl
   interval_cases a <;> split_ifs <;> first | omega | rfl | (congr 1; omega) | exact getD_of_length_le (by omega)
 
-/-- A leanSPHINCS claim's cells over the key's bytes and the old message digest input. -/
+/-- A leanSPHINCS claim's cells over the key's bytes and the message digest input with a zero randomizer. -/
 theorem sp_cells_eq (cl : Node.LeanSphincsClaim) :
     cl.cells = Node.packedClaimCells (cl.1.bytes.toList.take 18)
       (Sphincs.OverPermutation.messageDigestInput (List.replicate 18 0) (cl.1.bytes.toList.take 18)
@@ -373,7 +373,7 @@ theorem sp_cellByte (cl : Node.LeanSphincsClaim) {a r : ℕ} (ha : a < 8) (hr : 
   have hp : (cl.1.bytes.toList.take 18).length = 18 := by simp
   have hl : (Sphincs.OverPermutation.messageDigestInput (List.replicate 18 0) (cl.1.bytes.toList.take 18)
       (cl.1.bytes.toList.drop 18) cl.2.bytes.toList).length = 132 := by
-    simp [Sphincs.OverPermutation.messageDigestInput, Sphincs.OverPermutation.messageFrame, Sphincs.contextString]
+    simp [Sphincs.OverPermutation.messageDigestInput, HashSig.frame, Sphincs.contextString]
   rw [sp_cells_eq, packed_cellByte _ _ _ hp (by rw [hl]; decide) ha hr, sp_block _ _ (by simp) (by simp),
     sp_block _ _ (by simp) (by simp)]
   unfold spTpl

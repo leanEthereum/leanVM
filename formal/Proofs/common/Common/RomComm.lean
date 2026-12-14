@@ -10,11 +10,9 @@ import VCVio.OracleComp.QueryTracking.RandomOracle.CachePartial
 # Random-oracle queries commute
 
 In the random oracle model (`hs.romImpl`: uniform sampling forwarded, `hs` answered by the lazily
-sampled random oracle), a hash query whose answer is not used can be moved anywhere: running
-`query t` and then `oa` gives the same joint distribution of output and final cache as running
-`oa` and then `query t` (`run_query_bind_evalDistEq`). This is the eager/lazy sampling principle
-for random oracles: the random function is fixed from the start, and *when* a point is first
-queried does not matter.
+sampled random oracle), a query whose answer is not used can be moved anywhere: this is the
+eager/lazy sampling principle for random oracles, the random function fixed from the start, and
+*when* a point is first queried does not matter.
 
 Consequences used by the indifferentiability proof: any two steps of the random oracle model
 commute (`romStep_romStep_comm`), a query commutes with any computation that does not use its
@@ -53,40 +51,6 @@ theorem romImpl_inr_run (t : ι) (c : hs.QueryCache) :
 theorem run_hq (t : ι) (c : hs.QueryCache) :
     (simulateQ hs.romImpl (hq t)).run c = roStep t c := by
   rw [hq, roSim.simulateQ_liftM_spec_query, randomOracle.run_eq]; rfl
-
-/-- A hash query keeps every cached answer and caches its own answer. -/
-theorem le_of_mem_support_roStep (t : ι) (c : hs.QueryCache) {z : hs.Range t × hs.QueryCache}
-    (hz : z ∈ support (roStep t c)) : c ≤ z.2 ∧ z.2 t = some z.1 := by
-  rcases h : c t with _ | u
-  · rw [roStep_of_none h] at hz
-    simp only [support_bind, support_uniformSample, Set.mem_univ, support_pure,
-      Set.iUnion_true, Set.mem_iUnion, Set.mem_singleton_iff] at hz
-    obtain ⟨u, rfl⟩ := hz
-    exact ⟨QueryCache.le_cacheQuery _ h, by simp⟩
-  · rw [roStep_of_some h] at hz
-    simp only [support_pure, Set.mem_singleton_iff] at hz
-    subst hz
-    exact ⟨le_rfl, h⟩
-
-/-- **One step of the random-oracle model** keeps the cache or caches one fresh answer. -/
-theorem romImpl_step (t : (unifSpec + hs).Domain) (c : hs.QueryCache) {z}
-    (hz : z ∈ support ((hs.romImpl t).run c)) :
-    z.2 = c ∨ ∃ s u, t = .inr s ∧ c s = none ∧ z.2 = c.cacheQuery s u := by
-  rcases t with n | s
-  · rw [roSim.run_apply_inl] at hz
-    simp only [support_map, Set.mem_image] at hz
-    obtain ⟨_, -, rfl⟩ := hz
-    exact Or.inl rfl
-  · rw [romImpl_inr_run] at hz
-    rcases h : c s with _ | v
-    · rw [roStep_of_none h] at hz
-      simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
-      obtain ⟨u, -, rfl⟩ := hz
-      exact Or.inr ⟨s, u, rfl, h, rfl⟩
-    · rw [roStep_of_some h] at hz
-      simp only [support_pure, Set.mem_singleton_iff] at hz
-      subst hz
-      exact Or.inl rfl
 
 /-- A random-oracle-model run only adds cached answers. -/
 theorem le_of_mem_support_run (oa : OracleComp (unifSpec + hs) α) (c : hs.QueryCache)
@@ -135,45 +99,6 @@ theorem roStep_roStep_comm (s t : ι) (c : hs.QueryCache) {β : Type}
       exact EvalDistEq.rfl
     · simp only [roStep_of_some hs', roStep_of_some ht', pure_bind]
       exact EvalDistEq.rfl
-
-/-- The run of `oa` after a discarded hash query at `t`. -/
-private def lhsRun (t : ι) (oa : OracleComp (unifSpec + hs) α) (c : hs.QueryCache) :
-    ProbComp (α × hs.QueryCache) :=
-  roStep t c >>= fun w ↦ (simulateQ hs.romImpl oa).run w.2
-
-/-- The run of `oa` followed by a discarded hash query at `t`. -/
-private def rhsRun (t : ι) (oa : OracleComp (unifSpec + hs) α) (c : hs.QueryCache) :
-    ProbComp (α × hs.QueryCache) :=
-  (simulateQ hs.romImpl oa).run c >>= fun z ↦ roStep t z.2 >>= fun w ↦ pure (z.1, w.2)
-
-private theorem lhsRun_eq_rhsRun (t : ι) (oa : OracleComp (unifSpec + hs) α)
-    (c : hs.QueryCache) : lhsRun t oa c =ᵈ rhsRun t oa c := by
-  induction oa using OracleComp.inductionOn generalizing c with
-  | pure a => simp [lhsRun, rhsRun]
-  | query_bind q k ih =>
-    simp only [lhsRun, rhsRun, simulateQ_bind, simulateQ_query, OracleQuery.input_query,
-      OracleQuery.cont_query, id_map, StateT.run_bind, bind_assoc] at ih ⊢
-    rcases q with n | s
-    · simp only [roSim.run_apply_inl, bind_map_left]
-      exact (EvalDistEq.bind_bind_swap _ _ _).trans (EvalDistEq.bind_right _ fun u ↦ ih u c)
-    · simp only [romImpl_inr_run]
-      exact (roStep_roStep_comm s t c fun v _ c' ↦
-        (simulateQ hs.romImpl (k v)).run c').symm.trans
-          (EvalDistEq.bind_right _ fun v ↦ ih v.1 v.2)
-
-/-- **Random-oracle queries commute.** Querying `t` before `oa` and discarding the answer gives
-the same joint distribution of output and final cache as querying `t` after `oa`. -/
-theorem run_query_bind_evalDistEq (t : ι) (oa : OracleComp (unifSpec + hs) α)
-    (c : hs.QueryCache) :
-    (simulateQ hs.romImpl (hq t >>= fun _ ↦ oa)).run c =ᵈ
-      (simulateQ hs.romImpl (oa >>= fun a ↦ hq t >>= fun _ ↦ pure a)).run c := by
-  have e1 : (simulateQ hs.romImpl (hq t >>= fun _ ↦ oa)).run c = lhsRun t oa c := by
-    simp only [simulateQ_bind, StateT.run_bind, run_hq, lhsRun]
-  have e2 : (simulateQ hs.romImpl (oa >>= fun a ↦ hq t >>= fun _ ↦ pure a)).run c =
-      rhsRun t oa c := by
-    simp only [simulateQ_bind, StateT.run_bind, run_hq, rhsRun, simulateQ_pure, StateT.run_pure]
-  rw [e1, e2]
-  exact lhsRun_eq_rhsRun t oa c
 
 end Common
 
