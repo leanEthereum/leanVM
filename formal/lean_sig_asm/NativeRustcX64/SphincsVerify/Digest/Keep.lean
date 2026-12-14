@@ -36,7 +36,7 @@ theorem length_sigImage (r : Run) : (sigImage r.sig).length = 6772 :=
 /-- The frame's scratch bytes `a .. a + n` the digest's calls change: between the key and the
 parsed signature, or after the parsed signature. -/
 def Scratch (a n : Nat) : Prop :=
-  (80 ≤ a ∧ a + n ≤ 2392) ∨ (9164 ≤ a ∧ a + n ≤ 17256)
+  (80 ≤ a ∧ a + n ≤ 2392) ∨ (9164 ≤ a ∧ a + n ≤ 16888)
 
 /-- A block's literal state keeps what the digest keeps: its writes in the frame below the saved
 registers or the slots below it, off the key and the parsed signature. -/
@@ -45,12 +45,12 @@ def keepOK (S : SState) : Bool :=
 
 /-- The frame's bytes a block from `m` to `m₁` (literal state `S`) did not write are kept. -/
 def KB (r : Run) (S : SState) (m m₁ : MachineData) : Prop :=
-  ∀ o (bs : List UInt8), o + bs.length ≤ 17304 → Run.noWriteIn S o bs.length = true →
+  ∀ o (bs : List UInt8), o + bs.length ≤ 16936 → Run.noWriteIn S o bs.length = true →
     BytesAt m.dmem (r.off o) bs → BytesAt m₁.dmem (r.off o) bs
 
 /-- The frame's bytes apart from `a .. a + n` are kept from `m₁` to `m₂`. -/
 def KC (r : Run) (m₁ m₂ : MachineData) (a n : Nat) : Prop :=
-  ∀ o (bs : List UInt8), o + bs.length ≤ 17304 → (o + bs.length ≤ a ∨ a + n ≤ o) →
+  ∀ o (bs : List UInt8), o + bs.length ≤ 16936 → (o + bs.length ≤ a ∨ a + n ≤ o) →
     BytesAt m₁.dmem (r.off o) bs → BytesAt m₂.dmem (r.off o) bs
 
 /-- The known registers of a state hold their values. -/
@@ -80,7 +80,7 @@ theorem Keep.of_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) (hI :
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) : Keep r m' := by
   obtain ⟨h1, h2⟩ := hI
   unfold Scratch at ha
-  have hk : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 17304 →
+  have hk : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 16936 →
       (o + bs.length ≤ a ∨ a + n ≤ o) → BytesAt m.dmem (r.off o) bs →
       BytesAt m'.dmem (r.off o) bs := fun ho hd h ↦
     r.bytesAt_of_call hpre hc (by omega) hN hout ho hd h

@@ -148,7 +148,7 @@ theorem written_wr (hpre : r.Pre) {m : MachineData} {c : Nat} (hc : c < 17) {S :
 
 /-- A frame byte apart from what a turn writes is kept. -/
 theorem keep_turn (hpre : r.Pre) {d d' : DataMem} {c : Nat} (hc : c < 17)
-    (hs : SameOutside d d' (Wr r c)) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 17304)
+    (hs : SameOutside d d' (Wr r c)) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 16936)
     (hd : (o + bs.length ≤ 8 ∨ 16 ≤ o) ∧ (o + bs.length ≤ 9168 + 8 * c ∨ 9168 + 8 * c + 8 ≤ o))
     (h : BytesAt d (r.off o) bs) : BytesAt d' (r.off o) bs :=
   bytesAt_of_sameOutside h hs fun i hi hw ↦ by
@@ -160,10 +160,10 @@ theorem keep_turn (hpre : r.Pre) {d d' : DataMem} {c : Nat} (hc : c < 17)
 
 /-- What a turn writes is in the stack area, off the saved registers. -/
 theorem wr_area (hpre : r.Pre) {c : Nat} (hc : c < 17) :
-    ∀ p, Wr r c p → r.StackArea p ∧ ¬InRange (r.off 17256) 48 p := by
+    ∀ p, Wr r c p → r.StackArea p ∧ ¬InRange (r.off 16888) 48 p := by
   intro p hp
   have hb := r.base_toNat hpre
-  have hs := r.off_toNat hpre (a := 17256) (by decide)
+  have hs := r.off_toNat hpre (a := 16888) (by decide)
   unfold Wr at hp
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   omega

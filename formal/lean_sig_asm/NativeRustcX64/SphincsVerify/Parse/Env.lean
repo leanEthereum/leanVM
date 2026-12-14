@@ -50,7 +50,7 @@ abbrev envMsg (r : Run) [Labels] (m : MachineData) (vars : Nat → BitVec 64 := 
 
 /-- The writes are in region 0 below the return address, or in region 1. -/
 def entryWrites (S : SState) : Bool :=
-  S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 17304)) || (w.r == 1 && decide (w.off + w.n ≤ 16))
+  S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 16936)) || (w.r == 1 && decide (w.off + w.n ≤ 16))
 
 end
 
@@ -288,7 +288,7 @@ theorem match_msg (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (hrbp : Run.
 /-- **The places a block's writes cover**, in an environment whose regions 0 and 1 are the
 frame's: in the stack area (`entryWrites`). -/
 theorem written_stack (hpre : r.Pre) {env : Env}
-    (h0 : env.regions[0]? = some (r.base, 17312))
+    (h0 : env.regions[0]? = some (r.base, 16944))
     (h1 : env.regions[1]? = some (r.base - 16#64, 16)) {S : SState} (hw : entryWrites S = true) :
     ∀ p, Sym.Written env S p → r.StackArea p := by
   have hb := r.base_toNat hpre
@@ -308,15 +308,15 @@ theorem written_stack (hpre : r.Pre) {env : Env}
     omega
 
 theorem written_frame (hpre : r.Pre) {env : Env}
-    (h0 : env.regions[0]? = some (r.base, 17312))
+    (h0 : env.regions[0]? = some (r.base, 16944))
     (h1 : env.regions[1]? = some (r.base - 16#64, 16)) {S : SState} (hw : Run.frameWrites S = true) :
     ∀ p, Sym.Written env S p →
-      r.StackArea p ∧ ¬InRange (r.off 17256) 48 p := by
+      r.StackArea p ∧ ¬InRange (r.off 16888) 48 p := by
   have hb := r.base_toNat hpre
   rintro p ⟨w, hwm, b, sz, hr, h1', h2⟩
   simp only [Run.frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     decide_eq_true_eq] at hw
-  have hs := r.off_toNat hpre (a := 17256) (by decide)
+  have hs := r.off_toNat hpre (a := 16888) (by decide)
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0] at hr
@@ -333,7 +333,7 @@ theorem written_frame (hpre : r.Pre) {env : Env}
 frame's, its writes there off the saved registers, RSP the base. -/
 theorem frame_of_block (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     {env : Env}
-    (h0 : env.regions[0]? = some (r.base, 17312)) (h1 : env.regions[1]? = some (r.base - 16#64, 16))
+    (h0 : env.regions[0]? = some (r.base, 16944)) (h1 : env.regions[1]? = some (r.base - 16#64, 16))
     {S : SState} (hm : Match env S m')
     (hwf : env.WFRo) (hsp : S.reg .rsp = some (.ptr 0 0))
     (hw : Run.frameWrites S = true) (hmem : env.mem0 = m.dmem := by rfl) : r.Frame m' :=
@@ -344,7 +344,7 @@ theorem frame_of_block (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
 /-- **At a call after a block** of an environment whose regions 0 and 1 are the frame's. -/
 theorem atCall_of_block (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     {env : Env}
-    (h0 : env.regions[0]? = some (r.base, 17312)) (h1 : env.regions[1]? = some (r.base - 16#64, 16))
+    (h0 : env.regions[0]? = some (r.base, 16944)) (h1 : env.regions[1]? = some (r.base - 16#64, 16))
     {S : SState} (hm : Match env S m')
     (hwf : env.WFRo) (hsp : S.reg .rsp = some (.ptr 0 (-8)))
     (hw : Run.frameWrites S = true) (hmem : env.mem0 = m.dmem := by rfl) : r.AtCall m' := by

@@ -6,10 +6,10 @@ public import NativeRustcX64.SphincsVerify.Parse.Layer1
 # The parse, part 5: the third layer (`b18` to `b22`, x86-64)
 
 `b18` copies layer 2's big-endian counter (`sigPtr + 5568`, 4 bytes) to `16` and its chain values
-(`sigPtr + 5572`, 800 bytes) to `2392`, and `memcpy`s them to `792`. `b19` copies layer 2's path
-(`sigPtr + 6372`, 400 bytes) to `392`, byte-swaps layer 1's and layer 2's counters in place
-(`8`, `16`) and layer 0's (`24`) into R14D, and `memcpy`s the chain values on to `1592`; `b20` to
-`b22` `memcpy` them through `14856`, `15656` to `16456`. Result: `LS3` at `b23`.
+(`sigPtr + 5572`, 800 bytes) to `1568`, and `memcpy`s them to `8344`. `b19` copies layer 2's path
+(`sigPtr + 6372`, 400 bytes) to `368`, byte-swaps layer 1's and layer 2's counters in place
+(`8`, `16`) and layer 0's (`24`) into EBX, and `memcpy`s the chain values on to `16088`; `b20` to
+`b22` `memcpy` them through `9144`, `14488` to `768`. Result: `LS3` at `b23`.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Parse
@@ -24,21 +24,21 @@ def L2c (r : Run) : List (Nat × Nat × List UInt8) := L2 r ++ [(16, 4, slice r.
 
 /-- What `b19` keeps: the facts but the counters at `8` and `16`. -/
 def Lk (r : Run) : List (Nat × Nat × List UInt8) :=
-  base3 r ++ [(9168, 3740, opens r), (24, 4, slice r.sigB 3760 4), (192, 100, slice r.sigB 4564 100),
-    (12912, 800, slice r.sigB 3764 800), (292, 100, slice r.sigB 5468 100),
-    (14056, 800, slice r.sigB 4668 800)]
+  base3 r ++ [(9944, 3740, opens r), (24, 4, slice r.sigB 3760 4), (168, 100, slice r.sigB 4564 100),
+    (15288, 800, slice r.sigB 3764 800), (268, 100, slice r.sigB 5468 100),
+    (13688, 800, slice r.sigB 4668 800)]
 
-/-- After `b19`: layer 2's path at `392`, layers 1's and 2's counters little-endian at `8`, `16`. -/
+/-- After `b19`: layer 2's path at `368`, layers 1's and 2's counters little-endian at `8`, `16`. -/
 def L3a (r : Run) : List (Nat × Nat × List UInt8) :=
-  Lk r ++ [(392, 400, slice r.sigB 6372 400), (8, 4, (slice r.sigB 4664 4).reverse),
+  Lk r ++ [(368, 400, slice r.sigB 6372 400), (8, 4, (slice r.sigB 4664 4).reverse),
     (16, 4, (slice r.sigB 5568 4).reverse)]
 
-/-- After the third layer (`b23`): also its chain values at `16456`. -/
-def L3 (r : Run) : List (Nat × Nat × List UInt8) := L3a r ++ [(16456, 800, slice r.sigB 5572 800)]
+/-- After the third layer (`b23`): also its chain values at `768`. -/
+def L3 (r : Run) : List (Nat × Nat × List UInt8) := L3a r ++ [(768, 800, slice r.sigB 5572 800)]
 
-/-- **At `b23`**: three layers parsed; R14D layer 0's counter little-endian. -/
+/-- **At `b23`**: three layers parsed; EBX layer 0's counter little-endian. -/
 def LS3 (r : Run) [Labels] (m : MachineData) : Prop :=
-  r.Frame m ∧ Facts r m.dmem (L3 r) ∧ RB r m ∧ Low4 (reg m .r14) (slice r.sigB 3760 4).reverse
+  r.Frame m ∧ Facts r m.dmem (L3 r) ∧ RB r m ∧ Low4 (reg m .rbx) (slice r.sigB 3760 4).reverse
 
 end
 
@@ -59,16 +59,16 @@ theorem l2c_split (r : Run) [Labels] {d : DataMem} (h : Facts r d (L2c r)) :
 
 variable (r : Run) [Host]
 
-/-- **`b18`**: the counter at `16`, the chain values at `2392` and `792`. -/
+/-- **`b18`**: the counter at `16`, the chain values at `1568` and `8344`. -/
 theorem layer2_b18 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
     (h : LS2 r m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b19Offset ∧ r.Frame st.data ∧
-      Facts r st.data.dmem (L2c r) ∧ BytesAt st.data.dmem (r.off 792) (slice r.sigB 5572 800) ∧
+      Facts r st.data.dmem (L2c r) ∧ BytesAt st.data.dmem (r.off 8344) (slice r.sigB 5572 800) ∧
       RB r st.data) ⟨m, r.pc b18Offset⟩ := by
   obtain ⟨hF, hL, ⟨hbp, h12, h15⟩, -, -, -⟩ := h
   have hl : (slice r.sigB 5572 800).length = 800 := sig_len r (by decide)
   refine memcpy_block_sig r hp hpre hc b18_in_code (jn := b19Offset) (by decide +kernel) run_b18
-    (by decide +kernel) rfl hF hbp ⟨h15, trivial⟩ (a := 792) (s := 2392) (n := 800) (by decide)
+    (by decide +kernel) rfl hF hbp ⟨h15, trivial⟩ (a := 8344) (s := 1568) (n := 800) (by decide)
     (by decide) (by decide) fun m₁ hm₁ ↦
     ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
       fun m₂ hF₂ hS hB hout hc₁ ↦ ?_⟩
@@ -76,30 +76,30 @@ theorem layer2_b18 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
     copy hm₁ (r := 0) (o := 16) (r' := 4) (o' := 5568) (n := 4) rfl (by decide) (by decide)
       (sig_len r (by decide)) (by
         simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 5568) (n := 4) (by decide))
-  have hst : BytesAt m₁.dmem (r.off 2392) (slice r.sigB 5572 800) :=
-    copy hm₁ (r := 0) (o := 2392) (r' := 4) (o' := 5572) (n := 800) rfl (by decide) (by decide +kernel) hl
+  have hst : BytesAt m₁.dmem (r.off 1568) (slice r.sigB 5572 800) :=
+    copy hm₁ (r := 0) (o := 1568) (r' := 4) (o' := 5572) (n := 800) rfl (by decide) (by decide +kernel) hl
       (by simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 5572) (n := 800) (by decide))
-  have hL₁ : Facts r m₁.dmem (L2c r ++ [(2392, 800, slice r.sigB 5572 800)]) := by
+  have hL₁ : Facts r m₁.dmem (L2c r ++ [(1568, 800, slice r.sigB 5572 800)]) := by
     rw [facts_append]
     refine ⟨?_, ⟨hl, hst⟩, trivial⟩
     rw [L2c, facts_append]
     exact ⟨Facts.of_block r rfl hm₁ hL (by facts_dec3), ⟨sig_len r (by decide), hc2⟩, trivial⟩
   have hL₂ := Facts.of_call r hpre hc₁ (by decide) (Nat.zero_le _) hout hL₁ (by facts_dec3)
   rw [facts_append] at hL₂
-  have hB' : BytesAt m₂.dmem (r.off 792) (slice r.sigB 5572 800) := by
+  have hB' : BytesAt m₂.dmem (r.off 8344) (slice r.sigB 5572 800) := by
     rwa [← hl, bytesOf_of_bytesAt hst] at hB
   exact .done _ ⟨rfl, hF₂, hL₂.1, hB',
     RB.saved hS ⟨(hm₁.regs .r12 _ rfl).trans (by simp [Sym.eval, Env.base, regsSig, Run.frameRegs]),
-      (hm₁.regs .rbp _ rfl).trans h12, hm₁.regs .r15 _ rfl⟩⟩
+      (hm₁.regs .r13 _ rfl).trans h12, hm₁.regs .rbp _ rfl⟩⟩
 
-/-- **`b19`**: the path at `392`, the counters byte-swapped, the chain values on to `1592`. -/
+/-- **`b19`**: the path at `368`, the counters byte-swapped, the chain values on to `16088`. -/
 theorem layer2_b19 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : r.Frame m ∧ Facts r m.dmem (L2c r) ∧ BytesAt m.dmem (r.off 792) (slice r.sigB 5572 800) ∧
+    (h : r.Frame m ∧ Facts r m.dmem (L2c r) ∧ BytesAt m.dmem (r.off 8344) (slice r.sigB 5572 800) ∧
       RB r m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b20Offset ∧ r.Frame st.data ∧
-      Facts r st.data.dmem (L3a r) ∧ BytesAt st.data.dmem (r.off 1592) (slice r.sigB 5572 800) ∧
-      RB r st.data ∧ Run.RegIs st.data .r13 (r.off 1592) ∧
-      Low4 (reg st.data .r14) (slice r.sigB 3760 4).reverse) ⟨m, r.pc b19Offset⟩ := by
+      Facts r st.data.dmem (L3a r) ∧ BytesAt st.data.dmem (r.off 16088) (slice r.sigB 5572 800) ∧
+      RB r st.data ∧ Run.RegIs st.data .r15 (r.off 16088) ∧
+      Low4 (reg st.data .rbx) (slice r.sigB 3760 4).reverse) ⟨m, r.pc b19Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩⟩ := h
   have hl : (slice r.sigB 5572 800).length = 800 := sig_len r (by decide)
   have hl4 : ∀ k, k + 4 ≤ 6772 → (slice r.sigB k 4).length = 4 := fun k hk ↦
@@ -109,82 +109,82 @@ theorem layer2_b19 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : Mac
     hLk.get (o := 24) (n := 4) (by simp [Lk])
   refine memcpy_block_sig r hp hpre hc b19_in_code (jn := b20Offset) (by decide +kernel) run_b19
     (by decide +kernel) rfl hF hbp ⟨h15, trivial⟩
-    (a := 1592) (s := 792) (n := 800) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
+    (a := 16088) (s := 8344) (n := 800) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
     ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
       fun m₂ hF₂ hS hB hout hc₁ ↦ ?_⟩
-  have hp2 : BytesAt m₁.dmem (r.off 392) (slice r.sigB 6372 400) :=
-    copy hm₁ (r := 0) (o := 392) (r' := 4) (o' := 6372) (n := 400) rfl (by decide)
+  have hp2 : BytesAt m₁.dmem (r.off 368) (slice r.sigB 6372 400) :=
+    copy hm₁ (r := 0) (o := 368) (r' := 4) (o' := 6372) (n := 400) rfl (by decide)
       (by decide +kernel) (sig_len r (by decide)) (by
         simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 6372) (n := 400) (by decide))
   have hc1 : BytesAt m₁.dmem (r.off 8) (slice r.sigB 4664 4).reverse :=
-    bytesAt_low hm₁ (r := 0) (o := 8) (sz := 17312)
+    bytesAt_low hm₁ (r := 0) (o := 8) (sz := 16944)
       (v := .un .trunc .W32 (.un .bswap .W32 (.load 0 8 4))) rfl (by decide) (by decide)
       (((Low4.load (hl4 4664 (by decide)) hm8).bswap).trunc)
   have hc2 : BytesAt m₁.dmem (r.off 16) (slice r.sigB 5568 4).reverse :=
-    bytesAt_low hm₁ (r := 0) (o := 16) (sz := 17312)
+    bytesAt_low hm₁ (r := 0) (o := 16) (sz := 16944)
       (v := .un .trunc .W32 (.un .bswap .W32 (.load 0 16 4))) rfl (by decide) (by decide)
       (((Low4.load (hl4 5568 (by decide)) hm16).bswap).trunc)
-  have hlow : Low4 (reg m₁ .r14) (slice r.sigB 3760 4).reverse :=
+  have hlow : Low4 (reg m₁ .rbx) (slice r.sigB 3760 4).reverse :=
     ((Low4.load (hl4 3760 (by decide)) hm24).bswap).of_eq
-      (hm₁.regs .r14 _ rfl)
+      (hm₁.regs .rbx _ rfl)
   have hL₁ : Facts r m₁.dmem (L3a r) := by
     rw [L3a, facts_append]
     exact ⟨Facts.of_block r rfl hm₁ hLk (by facts_dec3), ⟨sig_len r (by decide), hp2⟩,
       ⟨by rw [List.length_reverse]; exact hl4 _ (by decide), hc1⟩,
       ⟨by rw [List.length_reverse]; exact hl4 _ (by decide), hc2⟩, trivial⟩
   have hcv₁ := bytesAt_of_block r rfl hm₁ hcv (N := 800) (by decide) hl.le (by decide)
-  have hB' : BytesAt m₂.dmem (r.off 1592) (slice r.sigB 5572 800) := by
+  have hB' : BytesAt m₂.dmem (r.off 16088) (slice r.sigB 5572 800) := by
     rwa [← hl, bytesOf_of_bytesAt hcv₁] at hB
   exact .done _ ⟨rfl, hF₂, Facts.of_call r hpre hc₁ (by decide) (Nat.zero_le _) hout hL₁ (by facts_dec3),
     hB', RB.saved hS ⟨(hm₁.regs .r12 _ rfl).trans (by simp [Sym.eval, Env.base, regsSig, Run.frameRegs]),
-      (hm₁.regs .rbp _ rfl).trans h12, hm₁.regs .r15 _ rfl⟩,
-    regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r13) rfl),
+      (hm₁.regs .r13 _ rfl).trans h12, hm₁.regs .rbp _ rfl⟩,
+    regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r15) rfl),
     low4_saved hS rfl hlow⟩
 
-/-- **`b20`**: `memcpy(14856, 1592, 800)`. -/
+/-- **`b20`**: `memcpy(9144, 16088, 800)`. -/
 theorem layer2_b20 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : r.Frame m ∧ Facts r m.dmem (L3a r) ∧ BytesAt m.dmem (r.off 1592) (slice r.sigB 5572 800) ∧ RB r m ∧ Run.RegIs m .r13 (r.off 1592) ∧ Low4 (reg m .r14) ((slice r.sigB 3760 4).reverse)) :
+    (h : r.Frame m ∧ Facts r m.dmem (L3a r) ∧ BytesAt m.dmem (r.off 16088) (slice r.sigB 5572 800) ∧ RB r m ∧ Run.RegIs m .r15 (r.off 16088) ∧ Low4 (reg m .rbx) ((slice r.sigB 3760 4).reverse)) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b21Offset ∧ r.Frame st.data ∧
-      Facts r st.data.dmem (L3a r) ∧ BytesAt st.data.dmem (r.off 14856) (slice r.sigB 5572 800) ∧ RB r st.data ∧ Run.RegIs st.data .r13 (r.off 1592) ∧ Run.RegIs st.data .rbx (r.off 14856) ∧ Low4 (reg st.data .r14) ((slice r.sigB 3760 4).reverse))
+      Facts r st.data.dmem (L3a r) ∧ BytesAt st.data.dmem (r.off 9144) (slice r.sigB 5572 800) ∧ RB r st.data ∧ Run.RegIs st.data .r15 (r.off 16088) ∧ Run.RegIs st.data .r14 (r.off 9144) ∧ Low4 (reg st.data .rbx) ((slice r.sigB 3760 4).reverse))
       ⟨m, r.pc b20Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hr13, hlow⟩ := h
   have hl : (slice r.sigB 5572 800).length = 800 := sig_len r (by decide)
   refine memcpy_pure r hp hpre hc b20_in_code (jn := b21Offset) rfl run_b20 (by decide) rfl hF
-    ⟨hr13.trans (eval_base r rfl 1592).symm, h15, trivial⟩ hL (by facts_dec3) (a := 14856) (s := 1592) (n := 800) (by facts_dec3) hcv hl
+    ⟨hr13.trans (eval_base r rfl 16088).symm, h15, trivial⟩ hL (by facts_dec3) (a := 9144) (s := 16088) (n := 800) (by facts_dec3) hcv hl
     (by decide) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
     ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
       fun m₂ hF₂ hS hL₂ hB ↦ .done _ ⟨rfl, hF₂, hL₂, hB,
-        RB.saved hS ⟨(hm₁.regs .r12 _ rfl).trans hbp, (hm₁.regs .rbp _ rfl).trans h12, hm₁.regs .r15 _ rfl⟩, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r13) rfl), regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .rbx) rfl), low4_saved hS rfl (hlow.of_eq (hm₁.regs .r14 _ rfl))⟩⟩
+        RB.saved hS ⟨(hm₁.regs .r12 _ rfl).trans hbp, (hm₁.regs .r13 _ rfl).trans h12, hm₁.regs .rbp _ rfl⟩, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r15) rfl), regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r14) rfl), low4_saved hS rfl (hlow.of_eq (hm₁.regs .rbx _ rfl))⟩⟩
 
-/-- **`b21`**: `memcpy(15656, 14856, 800)`. -/
+/-- **`b21`**: `memcpy(14488, 9144, 800)`. -/
 theorem layer2_b21 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : r.Frame m ∧ Facts r m.dmem (L3a r) ∧ BytesAt m.dmem (r.off 14856) (slice r.sigB 5572 800) ∧ RB r m ∧ Run.RegIs m .rbx (r.off 14856) ∧ Low4 (reg m .r14) ((slice r.sigB 3760 4).reverse)) :
+    (h : r.Frame m ∧ Facts r m.dmem (L3a r) ∧ BytesAt m.dmem (r.off 9144) (slice r.sigB 5572 800) ∧ RB r m ∧ Run.RegIs m .r14 (r.off 9144) ∧ Low4 (reg m .rbx) ((slice r.sigB 3760 4).reverse)) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b22Offset ∧ r.Frame st.data ∧
-      Facts r st.data.dmem (L3a r) ∧ BytesAt st.data.dmem (r.off 15656) (slice r.sigB 5572 800) ∧ RB r st.data ∧ Run.RegIs st.data .rbx (r.off 14856) ∧ Run.RegIs st.data .r13 (r.off 15656) ∧ Low4 (reg st.data .r14) ((slice r.sigB 3760 4).reverse))
+      Facts r st.data.dmem (L3a r) ∧ BytesAt st.data.dmem (r.off 14488) (slice r.sigB 5572 800) ∧ RB r st.data ∧ Run.RegIs st.data .r14 (r.off 9144) ∧ Run.RegIs st.data .r15 (r.off 14488) ∧ Low4 (reg st.data .rbx) ((slice r.sigB 3760 4).reverse))
       ⟨m, r.pc b21Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hrbx, hlow⟩ := h
   have hl : (slice r.sigB 5572 800).length = 800 := sig_len r (by decide)
   refine memcpy_pure r hp hpre hc b21_in_code (jn := b22Offset) rfl run_b21 (by decide) rfl hF
-    ⟨hrbx.trans (eval_base r rfl 14856).symm, h15, trivial⟩ hL (by facts_dec3) (a := 15656) (s := 14856) (n := 800) (by facts_dec3) hcv hl
+    ⟨hrbx.trans (eval_base r rfl 9144).symm, h15, trivial⟩ hL (by facts_dec3) (a := 14488) (s := 9144) (n := 800) (by facts_dec3) hcv hl
     (by decide) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
     ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
       fun m₂ hF₂ hS hL₂ hB ↦ .done _ ⟨rfl, hF₂, hL₂, hB,
-        RB.saved hS ⟨(hm₁.regs .r12 _ rfl).trans hbp, (hm₁.regs .rbp _ rfl).trans h12, hm₁.regs .r15 _ rfl⟩, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .rbx) rfl), regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r13) rfl), low4_saved hS rfl (hlow.of_eq (hm₁.regs .r14 _ rfl))⟩⟩
+        RB.saved hS ⟨(hm₁.regs .r12 _ rfl).trans hbp, (hm₁.regs .r13 _ rfl).trans h12, hm₁.regs .rbp _ rfl⟩, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r14) rfl), regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r15) rfl), low4_saved hS rfl (hlow.of_eq (hm₁.regs .rbx _ rfl))⟩⟩
 
-/-- **`b22`**: `memcpy(16456, 15656, 800)`. -/
+/-- **`b22`**: `memcpy(768, 14488, 800)`. -/
 theorem layer2_b22 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : r.Frame m ∧ Facts r m.dmem (L3a r) ∧ BytesAt m.dmem (r.off 15656) (slice r.sigB 5572 800) ∧ RB r m ∧ Run.RegIs m .r13 (r.off 15656) ∧ Run.RegIs m .rbx (r.off 14856) ∧ Low4 (reg m .r14) ((slice r.sigB 3760 4).reverse)) :
+    (h : r.Frame m ∧ Facts r m.dmem (L3a r) ∧ BytesAt m.dmem (r.off 14488) (slice r.sigB 5572 800) ∧ RB r m ∧ Run.RegIs m .r15 (r.off 14488) ∧ Run.RegIs m .r14 (r.off 9144) ∧ Low4 (reg m .rbx) ((slice r.sigB 3760 4).reverse)) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b23Offset ∧ r.Frame st.data ∧
-      Facts r st.data.dmem (L3a r) ∧ BytesAt st.data.dmem (r.off 16456) (slice r.sigB 5572 800) ∧ RB r st.data ∧ Run.RegIs st.data .r13 (r.off 15656) ∧ Run.RegIs st.data .rbx (r.off 14856) ∧ Low4 (reg st.data .r14) ((slice r.sigB 3760 4).reverse))
+      Facts r st.data.dmem (L3a r) ∧ BytesAt st.data.dmem (r.off 768) (slice r.sigB 5572 800) ∧ RB r st.data ∧ Run.RegIs st.data .r15 (r.off 14488) ∧ Run.RegIs st.data .r14 (r.off 9144) ∧ Low4 (reg st.data .rbx) ((slice r.sigB 3760 4).reverse))
       ⟨m, r.pc b22Offset⟩ := by
   obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hr13, hrbx, hlow⟩ := h
   have hl : (slice r.sigB 5572 800).length = 800 := sig_len r (by decide)
   refine memcpy_pure r hp hpre hc b22_in_code (jn := b23Offset) rfl run_b22 (by decide) rfl hF
-    ⟨hr13.trans (eval_base r rfl 15656).symm, h15, trivial⟩ hL (by facts_dec3) (a := 16456) (s := 15656) (n := 800) (by facts_dec3) hcv hl
+    ⟨hr13.trans (eval_base r rfl 14488).symm, h15, trivial⟩ hL (by facts_dec3) (a := 768) (s := 14488) (n := 800) (by facts_dec3) hcv hl
     (by decide) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
     ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
       fun m₂ hF₂ hS hL₂ hB ↦ .done _ ⟨rfl, hF₂, hL₂, hB,
-        RB.saved hS ⟨(hm₁.regs .r12 _ rfl).trans hbp, (hm₁.regs .rbp _ rfl).trans h12, hm₁.regs .r15 _ rfl⟩, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r13) rfl), regIs_saved hS rfl ((hm₁.regs .rbx _ rfl).trans hrbx), low4_saved hS rfl (hlow.of_eq (hm₁.regs .r14 _ rfl))⟩⟩
+        RB.saved hS ⟨(hm₁.regs .r12 _ rfl).trans hbp, (hm₁.regs .r13 _ rfl).trans h12, hm₁.regs .rbp _ rfl⟩, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r15) rfl), regIs_saved hS rfl ((hm₁.regs .r14 _ rfl).trans hrbx), low4_saved hS rfl (hlow.of_eq (hm₁.regs .rbx _ rfl))⟩⟩
 
 /-- **The third layer**: from `LS2` at `b18` to `LS3` at `b23`. -/
 theorem layer2_spec (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}

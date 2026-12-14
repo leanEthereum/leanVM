@@ -7,8 +7,8 @@ public import NativeRustcX64.SphincsVerify.Parse.Assemble
 
 From the entry: the prologue (`prologue_spec`), the 17 FORS openings (`open_loop`), the three
 layers (`layer0_spec`, `layer1_spec`, `layer2_spec`), and the assembly (`asm_b23` to `asm_b28`);
-at `b29` the facts give `AtHMsg`: the key at `40`, the parsed signature at `2392`, the `H_msg`
-input at `792`.
+at `b29` the facts give `AtHMsg`: the key at `40`, the parsed signature at `1568`, the `H_msg`
+input at `8344`.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Parse

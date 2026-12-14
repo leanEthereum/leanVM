@@ -47,7 +47,7 @@ variable [Labels]
 /-- **`keccak256::hash(o, d, n)`**'s precondition. -/
 theorem hash_pre (r : Run) (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {o d n : Nat}
     (h0 : Run.RegIs m .rdi (r.off o)) (h1 : Run.RegIs m .rsi (r.off d)) (h2 : (reg m .rdx).toNat = n)
-    (hn : n < 136) (ho : o + 32 ≤ 17304) (hd : d + n ≤ 17304) : HashPre m := by
+    (hn : n < 136) (ho : o + 32 ≤ 16936) (hd : d + n ≤ 16936) : HashPre m := by
   simp only [HashPre]
   rw [h2, show reg m .rdi = r.off o from h0, show reg m .rsi = r.off d from h1]
   have hN : hashStack ≤ wotsLeafStack := by decide
