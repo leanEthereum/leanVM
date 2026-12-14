@@ -70,9 +70,9 @@ impl FnLower<'_> {
     /// `cells` is a list of the nine message cells (a literal `0` the shared zero cell), the 5th to 8th read as a run;
     /// `out` the stack run the flags write (`KeccakFlags::written`: the state's 13 cells, its first 2, or a placed
     /// write's 2 or 3); `cap` the four capacity cells, a run (the shared zero run by default); `x0` and `x1` the value
-    /// slots ([`Self::value_slot`]). The flags are `isa::KeccakFlags`'s, compile-time keywords: `odd`, `out_odd`, `val`,
-    /// `state`, `two` (0 or 1) and `place=o` (an even byte offset below 16); they must form a bytecode word the verifier
-    /// accepts.
+    /// slots ([`Self::value_slot`]). The flags are `isa::KeccakFlags`'s, compile-time keywords: `odd`, `out_odd`,
+    /// `val`, `state`, `two` (0 or 1) and `place=o` (an even byte offset below 16); they must form a bytecode word the
+    /// verifier accepts.
     fn lower_keccak_row(&mut self, args: &[Expr]) {
         const BITS: [&str; 5] = ["odd", "out_odd", "val", "state", "two"];
         let allowed: Vec<&str> = ["cap", "x0", "x1", "place"].into_iter().chain(BITS).collect();
@@ -384,7 +384,7 @@ impl FnLower<'_> {
                 flags.state = true;
                 flags.out_odd = k % 2 == 0;
                 self.alloc_stack(STATE_CELLS)
-            } else if final_len.is_none() || out.cells == STATE_CELLS {
+            } else if out.cells == STATE_CELLS {
                 flags.state = true;
                 out.run
             } else {
