@@ -265,9 +265,27 @@ theorem sp_th_kstep {P adr x : List UInt8} (h : (P ++ adr ++ x).length < 136) :
   show kHash (P ++ adr ++ x) = _
   rw [kstep_eq_kHash (by simpa using h), List.append_assoc]
 
+theorem length_kHash (bs : List UInt8) : (kHash bs).length = 20 := by
+  rw [kHash, List.length_take, length_digestBytes]; rfl
+
+theorem length_tweakableHash (P adr x : List UInt8) :
+    (Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P adr x)).length = 20 :=
+  length_kHash _
+
 theorem length_kstep (pre x : List UInt8) : (kstep pre x).length = 20 := by
   rw [kstep, outputValue_eq_take]
   simp [length_digestBytes]
+
+theorem mapM_id' {α β : Type} (f : α → Id β) : ∀ l : List α, Id.run (l.mapM f) = l.map fun a => Id.run (f a)
+  | [] => rfl
+  | a :: l => by
+    rw [List.mapM_cons, List.map_cons, ← mapM_id' f l]
+    rfl
+
+theorem zip_map_range' {α β : Type} (n : ℕ) (f : ℕ → α) (g : ℕ → β) :
+    ((List.range n).map f).zip ((List.range n).map g) = (List.range n).map fun i => (f i, g i) := by
+  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
+  simp
 
 theorem zipIdx_map_range' {α : Type} (n : ℕ) (g : ℕ → α) :
     ((List.range n).map g).zipIdx = (List.range n).map fun i => (g i, i) := by
