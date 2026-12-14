@@ -17,12 +17,12 @@ public import NativeRustcX64.Code.Sphincs.SphincsVerify
 /-!
 # `sphincs_verify` on x86-64: its run, its frame
 
-The machine code of `rustc/sphincs.rs`'s `sphincs_verify` (blocks `b0` to `b104` of
+The machine code of `rustc/sphincs.rs`'s `sphincs_verify` (blocks `b0` to `b108` of
 `NativeRustcX64.Sphincs.SphincsVerify`, raw assembly `rustc/asm/signatures-x86_64.s`). It parses
 the signature into rustc's layout in its frame, hashes the message (`H_msg`: one call of
-`keccak256::hash` on 132 bytes), extracts the digest's fields, recovers the FORS key (16 trees of 10
+`keccak256::hash` on 120 bytes), extracts the digest's fields, recovers the FORS key (17 trees of 10
 levels, the hashing through `Hasher::update`, `Hasher::finalize` and `keccak_f`), then calls
-`wots_leaf` and `tree_fold` for each of the three layers (heights 5, 5, 18) and compares the last
+`wots_leaf` and `tree_fold` for each of the three layers (heights 5, 5, 20) and compares the last
 root with `PK.root`. It calls `memcpy`, `memset`, `keccak256::hash`, `Hasher::update`,
 `Hasher::finalize`, `keccak_f`, `wots_leaf` and `tree_fold`.
 
@@ -37,35 +37,35 @@ the return address (`frameRegion` bytes from `base`, RSP `ptr 0 0`), region 1 th
 it (the slots `call` writes, aliased as `ptr 0 (-8)` and `ptr 0 (-16)`). Offsets from `base`
 (`r.off`), the assembly's `N(%rsp)`; the regions are in `Spec.lean`:
 
-- `8`, `16`, `24`: spills (the layers' counters in the parse, then scratch); `32`: the message
-  pointer, scratch after the parse; `40 .. 76`: the public key (`PK.seed` at `40`, `PK.root` at
-  `58`; `Run.Inputs`); `80 .. 98`: the FORS key, then each layer's root (the next layer's message);
-  `96`, `112`: scratch.
-- `120`: the parse's staging buffer (up to `768`), then the `H_msg` input (132 bytes, `AtHMsg`),
-  then a key's address (22 bytes) and the `OtsKey` of a layer (layer word at `120`, tree at `128`,
-  leaf at `136`); `848 .. 1352`: the paths while parsing; `1352`: the `H_msg` digest (32 bytes),
-  then the leaf `tree_fold` reads (18 bytes).
-- `2000`: the `H_msg` input while parsing, then hasher A (344 bytes: the state at `2000`, the buffer
-  at `2200`, `buf_len` at `2336`), the FORS leaves while the digest's fields are read (16 words),
-  and the outputs of `wots_leaf` (the option tag at `2000`, the 36 digits, the leaf at `2037`) and
-  `tree_fold` (18 bytes at `2000`). The parse's staging copies of a layer (648 bytes each) use
-  `1352`, `5168`, `5816`, `6752`, `7400` and `8048`.
-- `5168`: a FORS node (18 bytes); `5816`: a hash address (22 bytes); `6464 .. 6752`: the 16 FORS
-  roots (18 bytes each); `6752`: a node's two children (36 bytes), `7400`: a copy of a node.
-- `780`: the leaf word of layer 0's key as `be32` (4 bytes); `784`: the FORS loop's tree counter;
-  `792`: `(idx >> 5) << 5`; `800`: `idx & 31`; `808`: `idx >> 5`; `816`: the tree word of layer 0's
-  key as `be64`; `824`, `832`, `840`: a FORS tree's opening address, leaf and level counter. The
-  words `792`, `800`, `808` (`Spills`) are written by the digest and read by the layers.
-- `8048`: the index (word); `8056 .. 8184`: the 16 FORS leaves (words).
-- `8696 .. 14342`: the parsed signature (`sigImage`: the openings at `8696 + 198 c`, the paths at
-  `11864`, layer `l`'s chain values at `12368 + 652 l`, its counter at `13016 + 652 l`, the
-  randomizer at `14324`).
+- `8`, `16`, `24`: the layers' counters in the parse, then scratch; `32`: the message pointer,
+  scratch after the parse; `40 .. 80`: the public key (`PK.seed` at `40`, `PK.root` at `60`;
+  `Run.Inputs`); `80 .. 100`: the FORS key, then each layer's root (the next layer's message).
+- `128`: `idx & 31` (4 bytes); `132`: the leaf word of layer 0's key as `be32`; `136`: the FORS
+  loop's tree counter; `144`: `idx`; `152`: `idx >> 5`; `160`: the tree word of layer 0's key as
+  `be64`; `168`, `176`, `184`: a FORS tree's opening address, leaf and level counter. The bytes
+  `128`, `144`, `152` (`Spills`) are written by the digest and read by the layers.
+- `192 .. 792`: the paths while parsing (layer 0's at `192`, layer 1's at `292`, layer 2's at
+  `392`).
+- `792`: the parse's staging buffer, then the `H_msg` input (120 bytes, `AtHMsg`), then the `OtsKey`
+  of a layer (layer word at `792`, tree at `800`, leaf at `808`); `1592`: the `H_msg` digest (32
+  bytes), then the leaf `tree_fold` reads (20 bytes).
+- `2392 .. 9164`: the parsed signature (`sigImage`: the paths at `2392 + 100 l`, the randomizer at
+  `2992`, opening `c` at `3012 + 220 c`, layer `l`'s chain values at `6752 + 804 l`, its counter at
+  `7552 + 804 l`).
+- `9168`: an opening while parsing, the `H_msg` input while it is built, then hasher A (344 bytes:
+  the state at `9168`, the buffer at `9368`, `buf_len` at `9504`), and the outputs of `wots_leaf`
+  (the option tag at `9168`, the 40 digits, the leaf at `9209`) and `tree_fold` (20 bytes at
+  `9168`). The parse's staging copies of a layer's chain values (800 bytes each) use `12912`,
+  `14056` and `16456`.
+- `12912`: a FORS node (20 bytes); `13716 .. 14056`: the 17 FORS roots (20 bytes each); `14056`: a
+  hash address (22 bytes); `14856`: a node's two children (40 bytes), `15656`: a copy of a node.
+- `16456`: the index (word); `16464 .. 16600`: the 17 FORS leaves (words).
 - `17256`: the saved registers, `17304`: the return address.
 
-The regions (`Spec.lean`): the parse `b0 .. b27` and the `H_msg` input (up to `b28`, the call of
-`keccak256::hash`), the digest `b28 .. b31` (`H_msg`, `digest_fields`, the copy of the leaves by
-`rep movsq`), the FORS recovery `b32 .. b72` (16 trees, the key), the layers and the final
-comparison `b73 .. b104`.
+The regions (`Spec.lean`): the parse `b0 .. b28` and the `H_msg` input (up to `b29`, the call of
+`keccak256::hash`), the digest `b29 .. b33` (`H_msg`, `digest_fields`, the copy of the leaves by
+`memcpy`), the FORS recovery `b34 .. b74` (17 trees, the key), the layers and the final comparison
+`b75 .. b108`.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof
@@ -139,7 +139,7 @@ def leaves : List Nat := r.digest.2
 /-- Layer `l`'s key. -/
 def key (l : Nat) : OtsKey := OtsKey.ofIndex l r.idx
 
-/-- The `H_msg` input: `R | PK.seed | PK.root | FRAME | M`, 132 bytes. -/
+/-- The `H_msg` input: `R | PK.seed | PK.root | FRAME | M`, 120 bytes. -/
 def hmsgInput : List UInt8 := digestInput r.sig.randomizer r.seed r.pk.root r.msgB
 
 /-- The FORS key, the first layer's message. -/

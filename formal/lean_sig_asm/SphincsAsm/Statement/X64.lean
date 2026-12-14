@@ -56,7 +56,7 @@ abbrev retAddrSize : Nat := 8
 /-- Byte length of a single 64-bit GOT slot. -/
 abbrev gotSlotSize : Nat := 8
 
-/-- Total stack bytes below entry RSP used by `sphincs_verify` and its callees (17,152 bytes). -/
+/-- Total stack bytes below entry RSP used by `sphincs_verify` and its callees (20,400 bytes). -/
 abbrev sphincsStackSize : Nat := 20400
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
