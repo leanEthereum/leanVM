@@ -83,7 +83,7 @@ theorem cdRef_sem (rd : Reader) (args rets : List E) :
     obtain ⟨⟨hK, hz, hnz⟩, htn⟩ := hb
     refine ⟨hK, fun h => ?_, fun h => ?_, _, htn⟩
     · simpa [Tm.eval] using sponge_hashR (rd := rd) (tk := fun j => .v (CdName.run j))
-        (msg := []) (out := [.v .d0, .v .d1]) rfl rfl (hz h)
+        (msg := []) (out := [.v .d0, .v .d1]) rfl (hz h)
     · obtain ⟨hls, hch, h0, h1⟩ := hnz h
       refine ⟨ρ .bigs, ρ .groups, ρ .rest, hls, ?_⟩
       show coreProgram.Rel rd fn_idx% «claim_list_chain» _ [ρ .d0, ρ .d1]
