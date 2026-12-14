@@ -41,11 +41,16 @@ import LeanVM.Facts.Verifier
 import LeanVM.Guest.Batch.Def
 import LeanVM.Facts.DaWith
 import LeanVMTests.Spec.NodeVectors
+-- `LayoutInstance`'s copies, which `verifierOffsets` runs
+import LeanVMTests.Protocol.EndToEnd.Front.Layout
 import LeanVM.Facts.BytecodeShape
 import Common.MessageValue
 import Mathlib.Tactic.Basify
 import Mathlib.Tactic.ReduceModChar
 import LeanVM.Protocol.KeccakAbsorb
+
+-- The library code the `#guard`s run, compiled with the copies.
+fast_copy_modules LeanVM.Facts.DaWith
 
 /-!
 # Tests: the typed components, the instance, the end statements and the scheme parameters

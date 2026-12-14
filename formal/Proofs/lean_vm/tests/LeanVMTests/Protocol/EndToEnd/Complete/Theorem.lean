@@ -9,6 +9,9 @@ import LeanVM.Protocol.EndToEnd.Sound.Moves
 import LeanVM.Protocol.EndToEnd.Sound.Returns
 import LeanVM.Protocol.EndToEnd.Sound.Statements
 
+-- The library code the `#guard`s run, compiled with the copies.
+fast_copy_modules LeanVM.Protocol.EndToEnd.Complete.Gkr
+
 /-!
 # Tests: the end-to-end phases
 

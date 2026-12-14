@@ -5,6 +5,14 @@ import LeanVM.Protocol.EndToEnd.Front.BusStack
 import LeanVM.Protocol.EndToEnd.Complete.BusSide
 import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsa
 import LeanVM.Facts.Verifier
+-- `LayoutInstance`'s copies, which `trueShare` runs
+import LeanVMTests.Protocol.EndToEnd.Front.Layout
+
+-- The library code the `#guard`s run, compiled with the copies.
+fast_copy_modules LeanVM.Protocol.EndToEnd.Front.TablePhase LeanVM.Protocol.EndToEnd.Front.BusShare
+  LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaBus LeanVM.Protocol.EndToEnd.Front.InstanceWith
+  LeanVM.Protocol.EndToEnd.Complete.BusSide LeanVM.Protocol.EndToEnd.Complete.FlushesC
+  LeanVM.Protocol.LeanIsa
 
 /-!
 # Tests: the front phases' fidelity

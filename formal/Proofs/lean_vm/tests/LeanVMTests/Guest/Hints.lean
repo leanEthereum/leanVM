@@ -1,5 +1,9 @@
+import LeanVM.Prover.Fast.Guest
 import LeanVM.Guest.Hints
 import LeanVMTests.Runs
+
+-- The library code the runs call, compiled with the copies.
+fast_copy_modules LeanVM.Guest.Hints LeanVM.Guest.AcceptableChild
 
 /-!
 # Tests: the honest hint generator on a raw-signature leaf, run

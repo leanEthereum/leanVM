@@ -3,6 +3,8 @@ module
 public import LeanVM.Arithmetization.Bytecode
 meta import LeanVM.Arithmetization.Bytecode
 public import LeanVM.Parameters.Isa
+import Fast.FieldCopy
+meta import Fast.FieldCopy
 
 /-!
 # Tests: the bytecode encoding

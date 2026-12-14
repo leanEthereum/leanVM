@@ -1,3 +1,4 @@
+import LeanVM.Prover.Fast.Prover
 import Spec.Prover.Keccak
 import LeanVMTests.Runs
 import Spec.Prover.Whir

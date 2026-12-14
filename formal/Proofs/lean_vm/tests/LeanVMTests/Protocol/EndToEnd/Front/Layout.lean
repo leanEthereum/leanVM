@@ -4,6 +4,9 @@ import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
 import LeanVM.Protocol.EndToEnd.Front.CommitDoom
 import LeanVMTests.Runs
 
+-- The library code the `#guard`s run, compiled with the copies.
+fast_copy_modules LeanVM.Protocol.EndToEnd.Front.LayoutInstance
+
 /-!
 # Tests: the verifier's layout is the instance's
 

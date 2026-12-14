@@ -1,12 +1,7 @@
-module
-
-public import LeanVM.Protocol.Whir.ColumnWeight
-public import Spec.Verifier.Whir
-meta import Fast.FieldCopy
-meta import LeanVM.Protocol.Whir.ColumnWeight
-meta import Spec.Verifier.Whir
-meta import LeanVM.Parameters.Field
-meta import CompPoly.Multilinear.Basic
+import LeanVM.Prover.Fast.Verifier
+import LeanVM.Protocol.Whir.ColumnWeight
+import LeanVM.Parameters.Field
+import CompPoly.Multilinear.Basic
 
 /-!
 # Binary Reed-Solomon code tests: subspace polynomials, encoder, column weights
@@ -31,7 +26,7 @@ namespace LeanVMTests.Protocol.Whir
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Whir CompPoly CMlPolynomialEval
 
-@[expose] public section
+section
 
 /-! ## Coefficient-list polynomials over `E` (low degree first) -/
 

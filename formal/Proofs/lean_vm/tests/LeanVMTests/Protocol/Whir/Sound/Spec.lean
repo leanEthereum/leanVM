@@ -5,6 +5,9 @@ import LeanVM.Protocol.Whir.Complete.OpeningProof
 import LeanVM.Protocol.WithHash
 import LeanVM.Protocol.Whir.Params.Iface
 
+-- The library code the `#guard`s run, compiled with the copies.
+fast_copy_modules LeanVM.Protocol.Whir.Complete.Tables
+
 /-!
 # Tests: WHIR soundness, completeness and parameters
 

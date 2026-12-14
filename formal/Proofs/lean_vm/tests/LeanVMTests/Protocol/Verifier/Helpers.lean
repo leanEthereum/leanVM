@@ -6,6 +6,9 @@ import LeanVM.Protocol.Verifier.DeferredShape
 import LeanVM.Protocol.Verifier
 import LeanVM.Protocol.WithHashBridge
 
+-- The library code the `#guard`s run, compiled with the copies.
+fast_copy_modules LeanVM.Protocol.Verifier.Cost
+
 /-!
 # Tests: the verifier's helpers
 
