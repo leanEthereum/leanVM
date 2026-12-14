@@ -112,5 +112,14 @@ def wotsChain (c0 tc kp : Tm X) (slot vals grid : ℕ → Tm X) (i d steps : ℕ
         thValue c0 tc a [slot u, slot (u + 1)] (chainEndCells vals grid i) (chainEndAt i)
       else thValue c0 tc a [slot u, slot (u + 1)] [slot (u + 2), slot (u + 3)] 0
 
+/-- `y`, the tower's generator (`Y_TOWER`), as a term. -/
+abbrev yT : Tm X := .const (word 0 1)
+
+/-- **`range_row(u32a, u32b, u16, u48)`**: one `KECCAK` row whose reads bound four values in `K`,
+its output `outs` unused. -/
+def rangeRow (ua ub u16 u48 : Tm X) (outs : List (Tm X)) : Cmd X :=
+  .keccak ([kn 0, kn 0, .mul yT u16, kn 0, kn 0, .mul (kn (2 ^ 16)) u48, kn 0, kn 0, kn 0] ++ zeroRun ++
+    [kn 0, ua, kn 0, ub]) outs (thFlags 0)
+
 end
 end LeanVM.Guest.B1.Sig
