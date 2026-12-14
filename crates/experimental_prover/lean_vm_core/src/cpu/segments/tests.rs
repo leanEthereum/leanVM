@@ -434,3 +434,55 @@ fn random_links_and_stores_merge_as_serial() {
     );
     assert!(failing > 0, "no case fails serially");
 }
+
+/// `run`, each iteration linking the cell its `yp` entry points to with the next frame's cell 44 before its self-call,
+/// a hint then taking that cell's inverse into its cell 47, and the iteration then writing the cell.
+fn testing_the_next_frame((program, mut streams): Run, ys: &[usize]) -> Run {
+    let c: &isa::CompiledProgram = &program;
+    let mut code = c.prog.clone();
+    // The self-call and the exit path, past the `DEREF`s and the branch to the extra path, two ops later.
+    let back = MARKER as usize + 10;
+    code.copy_within(back..back + 6, back + 2);
+    let held = (STRIDE + 44) as u32;
+    code[back] = deref(12, held);
+    code[back + 1] = set(held as usize, F192::ONE);
+    let mut hints = c.hints.clone();
+    let stack = RHint::WitnessStack {
+        name: "yp".into(),
+        base: 12,
+        len: 1,
+    };
+    hints.insert(back as u32, vec![stack]);
+    hints.insert(back as u32 + 1, vec![RHint::Inverse { value: held, dst: 47 }]);
+    let program = Program::from(isa::CompiledProgram {
+        prog: code,
+        hints,
+        ..c.clone()
+    });
+    streams.push(("yp".into(), ys.iter().map(|&y| vec![address(y)]).collect()));
+    (program, streams)
+}
+
+/// A segment that tests a cell of the next segment's first frame it linked gives up: serially the cell linked to may
+/// hold a value by then. Before the loop, main links cell `q` with cell 305, which an iteration past the serial ones
+/// writes; every iteration links cell 2 with its next frame's cell 44, but one, which links `q`, wherever the
+/// segments end, so that two segments suffice.
+#[test]
+fn a_test_of_a_linked_cell_of_the_next_frame_is_serial() {
+    let (q, w) = (4_000, FIRST + 2);
+    let mut dispatched = 0;
+    for j in w + 1..ITERATIONS - 1 {
+        let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+        iterations[w].wptrs[0] = 305;
+        iterations[w].values[0] = 1;
+        let mut ys = vec![2; ITERATIONS];
+        ys[j] = q;
+        let prefix = [set(311, address(q)), deref(311, 305)];
+        let run = testing_the_next_frame(program(FRAME0, &iterations, false, false, prefix), &ys);
+        assert!(execute(&run, false).0.is_ok());
+        let (d, (loops, _)) = divergence(&run);
+        assert_eq!(d, None, "iteration {j}'s cell linked");
+        dispatched += loops;
+    }
+    assert!(merges() == 0 || dispatched > 0, "no run dispatched its loop");
+}

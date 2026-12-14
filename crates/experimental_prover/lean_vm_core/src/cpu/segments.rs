@@ -16,8 +16,9 @@
 //! `deref_cell` and `put`, and checks that no cell it saw unwritten had been written before its turn. Once every link is
 //! in place, a class of linked cells holds the one value any of its cells was given, in whatever order the links and
 //! stores came, so the image is the serial one; a segment gives up where its own decisions could depend on that order (a
-//! read of a cell it did not see written, a test of a linked own cell). Any failed check, fault, or touch of another
-//! segment's cells sends the whole run back to a serial rerun, which reports any error as the serial run does.
+//! read of a cell it did not see written, a test of a linked own cell or of a linked cell of the next segment's first
+//! frame). Any failed check, fault, or touch of another segment's cells sends the whole run back to a serial rerun,
+//! which reports any error as the serial run does.
 
 use std::ops::Range;
 
@@ -574,8 +575,10 @@ impl Segment<'_> {
         let cell = *self.slot(c);
         match (cell.state, own) {
             (State::Written, _) | (State::Unwritten, true) => {}
-            // Whether the serial run would find a value here depends on other iterations.
+            // Whether the serial run would find a value here depends on other iterations: also in the next segment's
+            // first frame, whose cells the merge of a segment but the last checks only as it leaves them.
             (State::Linked, true) => self.abandoned = true,
+            (State::Linked, false) if self.next.contains(&c) => self.abandoned = true,
             (_, false) => self.events.push(Event::Unwritten(c)),
         }
         cell
