@@ -28,7 +28,7 @@ key's and the signature's bytes) say `verifyWithKeccak` holds exactly when
   `P ‖ address 0 0 0 e i j` (`xEnd`);
 * the leaf is `kHash` of `P ‖ address 0 0 1 e` and the 80 chain ends (`xLeaf`);
 * node `z` over node `z - 1` and the sibling `z - 1` ordered by bit `z - 1` of `e`, under the
-  prefix `P ‖ address 0 0 2 0 z (e / 2^z)`, reaches the root at `z = 32` (`xNode`).
+  prefix `P ‖ address 0 0 2 0 z (e / 2^z)`, reaches the root at `z = 32` (`xTreeNode`).
 
 `xmss_verify_of_bytes` is what the guest's rows give: values `D`, `ends`, `nodes` satisfying the
 per-hash equalities. The bytes are the key's root and `P` (`pk.bytes` from `0` and from `20`), the
@@ -76,12 +76,12 @@ def xLeaf (Pb : List UInt8) (e : Nat) (ends : Fin chainCount → List UInt8) : L
 
 /-- The path's nodes from node `0 = leaf`: node `z + 1` hashes node `z` and the sibling `sib z`,
 the sibling first at bit `z` of `e`. -/
-def xNode (Pb : List UInt8) (e : Nat) (sib : Nat → List UInt8) (leaf : List UInt8) :
+def xTreeNode (Pb : List UInt8) (e : Nat) (sib : Nat → List UInt8) (leaf : List UInt8) :
     Nat → List UInt8
   | 0 => leaf
   | z + 1 =>
       kstep (xNodePre Pb e (z + 1))
-        (if e.testBit z then sib z ++ xNode Pb e sib leaf z else xNode Pb e sib leaf z ++ sib z)
+        (if e.testBit z then sib z ++ xTreeNode Pb e sib leaf z else xTreeNode Pb e sib leaf z ++ sib z)
 
 /-- **The check in the guest's order, in bytes**: the digest's digit sum is the target and the
 path from the leaf of the recovered chain ends reaches the root. `val i` is the signature's value
@@ -90,7 +90,7 @@ def XmssRowsCheck (R Pb root : List UInt8) (msg : Message) (e : Nat)
     (val : Fin chainCount → List UInt8) (sib : Nat → List UInt8) : Prop :=
   let D := xDigestBytes R Pb root msg e
   ∑ g ∈ Finset.range 20, digitSum4 (D.getD g 0).toNat = targetSum ∧
-    xNode Pb e sib (xLeaf Pb e (xEnd Pb e D val)) logLifetime = root
+    xTreeNode Pb e sib (xLeaf Pb e (xEnd Pb e D val)) logLifetime = root
 
 /-- The truncated hash of the scheme's `Th` is `kHash` of `P ‖ A ‖ x`. -/
 theorem kHash_th (P : PublicParameter) (A x : List UInt8) :
@@ -134,22 +134,22 @@ theorem xEnd_recover (P : PublicParameter) (e : LeafIndex) (i : ChainIndex)
 
 /-! ## The path -/
 
-/-- **The path's nodes are the scheme's fold**: node `z` of `xNode` over the leaf's and the
+/-- **The path's nodes are the scheme's fold**: node `z` of `xTreeNode` over the leaf's and the
 siblings' bytes is the bytes of `treeFold` to level `z`. -/
-theorem xNode_treeFold (P : PublicParameter) (e : LeafIndex) (path : Fin logLifetime → Digest)
+theorem xTreeNode_treeFold (P : PublicParameter) (e : LeafIndex) (path : Fin logLifetime → Digest)
     (leaf : Digest) :
     ∀ z ≤ logLifetime,
-      xNode (littleEndianBytes 20 P) e.val
+      xTreeNode (littleEndianBytes 20 P) e.val
           (fun z => littleEndianBytes 20 (if h : z < logLifetime then path ⟨z, h⟩ else 0))
           (littleEndianBytes 20 leaf) z =
         littleEndianBytes 20 (Id.run (treeFold (m := Id) keccakF1600 P e path z leaf))
   | 0, _ => rfl
   | z + 1, hz => by
     have hz' : z < logLifetime := hz
-    have ih := xNode_treeFold P e path leaf z (by omega)
+    have ih := xTreeNode_treeFold P e path leaf z (by omega)
     have h1 := treeFold_succ P e path hz' leaf
     erw [h1]
-    rw [xNode]
+    rw [xTreeNode]
     have hl : ∀ x : List UInt8, x.length = 40 →
         (xNodePre (littleEndianBytes 20 P) e.val (z + 1) ++ x).length < 136 := fun x hx => by
       simp [xNodePre, littleEndianBytes, address, bigEndian, hx]
@@ -223,11 +223,11 @@ theorem xmss_verify_iff_rows (pk : PublicKey) (e : LeafIndex) (msg : Message) (�
     refine Eq.trans ?_ h.symm
     rw [xLeaf, xLeafPre, ← digestsPayload_flatten]
     rfl
-  have hroot : xNode (littleEndianBytes 20 P) e.val
+  have hroot : xTreeNode (littleEndianBytes 20 P) e.val
       (fun z => littleEndianBytes 20 (if h : z < logLifetime then σ.authenticationPath ⟨z, h⟩ else 0))
       (littleEndianBytes 20 (xmssLeaf P e σ D)) logLifetime =
         littleEndianBytes 20 (xmssRoot P e σ D) :=
-    xNode_treeFold P e σ.authenticationPath (xmssLeaf P e σ D) logLifetime le_rfl
+    xTreeNode_treeFold P e σ.authenticationPath (xmssLeaf P e σ D) logLifetime le_rfl
   have hinj : ∀ a b : Digest, littleEndianBytes 20 a = littleEndianBytes 20 b ↔ a = b := fun a b =>
     ⟨fun h => by
       have := congrArg (ofLittleEndianBytes 20) h
@@ -289,12 +289,12 @@ theorem sig_sibling_bytes (sig : Signature) (z : Fin logLifetime) :
 /-! ## The check from the guest's rows -/
 
 /-- The path's nodes read the siblings below the level only. -/
-theorem xNode_congr {Pb : List UInt8} {e : Nat} {sib sib' : Nat → List UInt8} {leaf : List UInt8}
+theorem xTreeNode_congr {Pb : List UInt8} {e : Nat} {sib sib' : Nat → List UInt8} {leaf : List UInt8}
     {n : Nat} (h : ∀ z < n, sib z = sib' z) :
-    ∀ m ≤ n, xNode Pb e sib leaf m = xNode Pb e sib' leaf m
+    ∀ m ≤ n, xTreeNode Pb e sib leaf m = xTreeNode Pb e sib' leaf m
   | 0, _ => rfl
   | m + 1, hm => by
-    rw [xNode, xNode, xNode_congr h m (by omega), h m (by omega)]
+    rw [xTreeNode, xTreeNode, xTreeNode_congr h m (by omega), h m (by omega)]
 
 /-- **The check from values**: a digest `D`, chain ends `ends` and nodes `nodes` that satisfy the
 per-hash equalities give `XmssRowsCheck`. -/
@@ -312,13 +312,13 @@ theorem xmssRowsCheck_of (R Pb root : List UInt8) (msg : Message) (e : Nat)
     XmssRowsCheck R Pb root msg e val sib := by
   have hD' : xDigestBytes R Pb root msg e = D := hD.symm
   have hE : xEnd Pb e D val = ends := funext fun i => (hends i).symm
-  have hN : ∀ z ≤ logLifetime, xNode Pb e sib (xLeaf Pb e ends) z = nodes z := by
+  have hN : ∀ z ≤ logLifetime, xTreeNode Pb e sib (xLeaf Pb e ends) z = nodes z := by
     intro z
     induction z with
     | zero => intro _; exact (hleaf).symm
     | succ z ih =>
       intro hz
-      rw [xNode, ih (by omega), hnodes z (by omega)]
+      rw [xTreeNode, ih (by omega), hnodes z (by omega)]
   refine ⟨?_, ?_⟩
   · simp only [hD']; exact hsum
   · simp only [hD', hE]
@@ -345,7 +345,7 @@ theorem xmss_verify_iff_bytes (pk : PublicKey) (e : LeafIndex) (msg : Message) (
     exact sig_sibling_bytes sig ⟨z, hz⟩
   unfold XmssRowsCheck
   simp only
-  rw [xNode_congr (n := logLifetime) hs logLifetime le_rfl]
+  rw [xTreeNode_congr (n := logLifetime) hs logLifetime le_rfl]
 
 /-- **leanXMSS verification from the guest's rows**: given the key's and the signature's bytes
 (`xmss_verify_iff_bytes`), the digest `D`, chain ends `ends` and nodes `nodes` with every hash equal
