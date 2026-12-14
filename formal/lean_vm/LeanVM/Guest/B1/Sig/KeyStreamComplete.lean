@@ -122,6 +122,69 @@ theorem streamHash_complete (hB : 1 < B) (hl8 : 8 ≤ last) (hlt : last < 17 * (
     · simp only [streamFlagsAll, show k ≠ 0 by omega, ↓reduceIte] at this
       exact this
 
+/-- **`stream_hash`, complete at the honest states**: its commands hold when its state cells hold
+the states of the stream's blocks (`absorbChunks` of the stream's bytes, in the next block's
+layout) and its output cells hold the stream's value at byte `0`, in the cases of
+`streamHash_complete`. -/
+theorem streamHash_complete_honest (hB : 1 < B) (hl8 : 8 ≤ last) (hlt : last < 17 * (B - 1) / 2 + 8)
+    (hout : out.length = placedCells 0)
+    (hP : ∀ i, ((streamCells ρ c0 t kp vals grid last B).getD i 0).limb 2 = 0)
+    (htop : TopsZero (cellsOf (valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ)
+      ((grid 1).eval ρ) ((grid 2).eval ρ) ((grid 3).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ)
+      ((vals 2).eval ρ) ((vals 3).eval ρ))))
+    (ha : ((kp.eval ρ).limb 1).lane >>> 16 = 0) (h5 : (((grid 0).eval ρ).limb 0).lane &&& 0xFFFF = 0)
+    (hs : SlotTail ((vals 1).eval ρ)) (hu : SlotTail ((vals 3).eval ρ))
+    (hst : ∀ j, j < 13 * (B - 1) → (states j).eval ρ =
+      cellsOfState (absorbChunks (j / 13 + 1) zeroState (cellsBytes (streamCells ρ c0 t kp vals grid last B)))
+        (inLayout (j / 13 + 1)) ⟨j % 13, Nat.mod_lt _ (by decide)⟩)
+    (hv : placedBytes 0 (out.map (Tm.eval ρ)) =
+      outputValue (absorbChunks B zeroState (cellsBytes (streamCells ρ c0 t kp vals grid last B))))
+    (hz : ∀ x ∈ out.map (Tm.eval ρ), x.limb 2 = 0) :
+    Cmd.SatList rd ρ (streamHash c0 t kp vals grid states out last B) := by
+  set P := streamCells ρ c0 t kp vals grid last B
+  have hF := streamFlagsAll_keyFlags B hB
+  have hsta : ∀ k, k + 1 < B → ∀ c : Fin 13, (streamOuts ρ states out B k).getD c.val 0 =
+      cellsOfState (absorbChunks (k + 1) zeroState (cellsBytes P)) (inLayout (k + 1)) c := by
+    intro k hk c
+    rw [streamOuts, ite_eq_right (by omega), List.getD_eq_getElem?_getD, List.getElem?_map,
+      List.getElem?_map, List.getElem?_range c.isLt]
+    simp only [Option.map_some, Option.getD_some]
+    have := hst (13 * k + c.val) (by have := c.isLt; omega)
+    rw [this]
+    congr! 3 <;> omega
+  refine streamHash_complete hB hl8 hlt hout hP htop ha h5 hs hu ?_ ?_
+  · unfold KeccakWrites
+    simp only [streamFlagsAll, ↓reduceIte]
+    intro c hc
+    have h13 : (streamOuts ρ states out B 0).getD c.val 0 =
+        cellsOfState (absorbChunks 1 zeroState (cellsBytes P)) (inLayout 1) c := hsta 0 (by omega) c
+    rw [h13, absorbChunks_succ]
+    simp [absorbBlock_take, blockBytes, inLayout, absorbChunks]
+    rfl
+  · intro k hk1 hkB
+    have hprev : ∀ c : Fin 13, prevCells (streamOuts ρ states out B) k c =
+        cellsOfState (absorbChunks k zeroState (cellsBytes P)) (inLayout k) c := fun c ↦ by
+      rw [prevCells, ite_eq_right (by omega)]
+      have := hsta (k - 1) (by omega) c
+      rwa [show k - 1 + 1 = k by omega] at this
+    have hnext : keccakF1600 (stateOfCells (cells13 ((streamIns grid states last B k).map (Tm.eval ρ)))
+        (streamFlagsAll B k).odd) = absorbChunks (k + 1) zeroState (cellsBytes P) := by
+      rw [hF.odd k hk1 hkB, keccak_block (keyIns_cells (streamIns_keyIns hB hl8 hlt hk1 hkB) hprev),
+        blockBytes_drop, ← absorbBlock_take, ← absorbChunks_succ]
+    rw [hnext]
+    by_cases hl : k + 1 = B
+    · have hp : (streamFlagsAll B k).place = some 0 := by
+        have := hF.last
+        rwa [show B - 1 = k by omega] at this
+      rw [KeccakWrites, hp]
+      simp only [streamOuts, hl, ↓reduceIte]
+      exact ⟨hz, hl ▸ hv⟩
+    · have hp := hF.place k (by omega)
+      rw [KeccakWrites, hp, written_of_state hp (hF.state k (by omega))]
+      intro c hc
+      rw [hF.outOdd k (by omega)]
+      exact hsta k (by omega) c
+
 end Cmds
 
 end
