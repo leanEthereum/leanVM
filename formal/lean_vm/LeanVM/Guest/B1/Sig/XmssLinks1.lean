@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.XmssLinks1
 
-  `verify_lean_xmss`'s link, pieces `4` to `7`.
+  `verify_lean_xmss`'s link, pieces `5` to `8`.
 -/
 
 module
@@ -16,13 +16,13 @@ open LeanVM.Guest.Ref
 
 public section
 
-theorem x_piece_4 : xPiece 4 = true :=
-  xPiece_of (by kernel_rfl) (by decide +kernel)
 theorem x_piece_5 : xPiece 5 = true :=
   xPiece_of (by kernel_rfl) (by decide +kernel)
 theorem x_piece_6 : xPiece 6 = true :=
   xPiece_of (by kernel_rfl) (by decide +kernel)
 theorem x_piece_7 : xPiece 7 = true :=
+  xPiece_of (by kernel_rfl) (by decide +kernel)
+theorem x_piece_8 : xPiece 8 = true :=
   xPiece_of (by kernel_rfl) (by decide +kernel)
 
 end

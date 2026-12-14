@@ -100,14 +100,14 @@ def chainEndAt (i : ℕ) : ℕ := if i / 2 = 0 then 0 else (42 + 20 * i) % 16
 /-- **Chain `i` from digit `d` to its end** (`wots_chain`, `steps` steps): the copy of the start
 into `vals` at a top digit of the first two chains, else the rows of steps `d` to `steps - 1`, step
 `j` reading the slot `slot (2 (j - d))`, `slot (2 (j - d) + 1)` under the address cell
-`kp + chainAddr i j` and writing the next one, the last writing the end (`chainEndCells`). -/
+`kp + chainAddr i j` (`kp` alone at `0`, which the compiler folds) and writing the next one, the last writing the end (`chainEndCells`). -/
 def wotsChain (c0 tc kp : Tm X) (slot vals grid : ℕ → Tm X) (i d steps : ℕ) : List (Cmd X) :=
   if d = steps then
     (if i / 2 = 0 then [.eq (vals (2 * i)) (slot 0), .eq (vals (2 * i + 1)) (slot 1)] else [])
   else
     (List.range' d (steps - d)).map fun j =>
       let u := 2 * (j - d)
-      let a : Tm X := .add kp (cn (chainAddr i j))
+      let a : Tm X := if chainAddr i j = 0 then kp else .add kp (cn (chainAddr i j))
       if j + 1 = steps then
         thValue c0 tc a [slot u, slot (u + 1)] (chainEndCells vals grid i) (chainEndAt i)
       else thValue c0 tc a [slot u, slot (u + 1)] [slot (u + 2), slot (u + 3)] 0
