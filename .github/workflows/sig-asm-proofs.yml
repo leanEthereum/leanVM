@@ -78,13 +78,15 @@ jobs:
         run: |
           key=$({
             echo empirical-v1
-            git ls-files -s -- formal/elf formal/lean_sig_asm formal/Statement formal/tools crates Cargo.toml \
+            git ls-files -s -- formal/elf formal/lean_sig_asm formal/Statement formal/tools crates guests Cargo.toml \
               .cargo/config.toml bindings/Cargo.toml bindings/Cargo.lock bindings/.cargo bindings/README.md \
               bindings/native bindings/proved_sphincs bindings/rust bindings/go bindings/nim/include \
               bindings/zig/include .github/workflows/sig-asm-proofs.yml .github/actions/proved-assembly \
               .github/scripts/apt-install.sh
             rustc -V; go version; clang --version | head -n 1; gdb --version | head -n 1
             python3 -c 'import unicorn, capstone; print(unicorn.__version__, capstone.__version__)'
+            # The system that links and loads the callers: the linker, the C compiler, the C library, the kernel.
+            ld --version | head -n 1; gcc --version | head -n 1; ldd --version | head -n 1; python3 -V; uname -srm
           } | sha256sum | cut -c1-64)
           echo "key=$key" >> "$GITHUB_OUTPUT"
       - name: Has the empirical suite passed on these inputs
