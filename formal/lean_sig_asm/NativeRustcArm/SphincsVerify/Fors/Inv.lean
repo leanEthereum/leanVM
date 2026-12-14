@@ -9,8 +9,8 @@ public import NativeRustcArm.SphincsVerify.Fors.Idx
 `Ex r c m`: what the trees keep from the loop's head on (`ForsWords`, the leaves, the roots of the
 trees before tree `c`). `Head r c m`: the loop's head `b33` before tree `c`. `Fix`: the registers
 every block and call of a tree keeps. `LeafSt`: tree `c`'s leaf hash in progress (its hasher at
-`7520` having absorbed `x`, its address at `16064`). `LvlSt r c z m`: a node's head `b39` at height
-`z`, the value after `z` steps at `12064`.
+`7512` having absorbed `x`, its address at `15256`). `LvlSt r c z m`: a node's head `b39` at height
+`z`, the value after `z` steps at `11256`.
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof
