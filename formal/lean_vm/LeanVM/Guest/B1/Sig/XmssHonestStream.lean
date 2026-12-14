@@ -21,10 +21,11 @@ import Mathlib.Tactic.Ring
 /-!
 # The honest stream
 
-The hint `lx_stream` is the cells `5` to `101` of the one-time key's input (`keyStream`), the grid's
-last cell `102` is made from the two edges `lx_stream_edge` and the padding's `0x01`
-(`xGrid_last`). The grid's bytes from byte `2` are the key's values from the third, `0x01` and
-five zeros (`xh_grid_bytes`), so grid value `i` is chain `i`'s end (`xh_gridValue`).
+The hint `lx_stream` is the cells `5` to `101` of the one-time key's input (`keyStream`), the
+grid's cells `1` to `97`: grid cell `0` is zero and the last cell `98` (stream cell `102`) is made
+from the two edges `lx_stream_edge` and the padding's `0x01` (`xGrid_last`). The grid's bytes from
+byte `18` are the key's values from the third, `0x01` and five zeros (`xh_grid_bytes`), so grid
+value `i` is chain `i`'s end (`xh_gridValue`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -73,11 +74,11 @@ variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {s
 /-- The one-time key's values. -/
 abbrev xdE (pk : PublicKey) (e : LeafIndex) (m : Message) (sig : Signature) : List UInt8 := xdEnds pk e m sig
 
-theorem xh_st {k : ℕ} (hk : k < 97) : xHonest rd p pk e m sig (.st k) =
-    cellOfBytes ((xdIn (xdE pk e m sig)).drop (16 * (5 + k))) := by
-  show (keyStream (xdE pk e m sig)).1.getD k 0 = _
-  rw [keyStream_cells (length_xdEnds pk e m sig), List.getD_eq_getElem _ _ (by simpa using hk)]
-  simp
+theorem xh_st {k : ℕ} (hk1 : 1 ≤ k) (hk : k < 98) : xHonest rd p pk e m sig (.st k) =
+    cellOfBytes ((xdIn (xdE pk e m sig)).drop (16 * (4 + k))) := by
+  show (keyStream (xdE pk e m sig)).1.getD (k - 1) 0 = _
+  rw [keyStream_cells (length_xdEnds pk e m sig), List.getD_eq_getElem _ _ (by simp; omega)]
+  simp only [List.getElem_map, List.getElem_range, show 5 + (k - 1) = 4 + k by omega]
 
 theorem xh_edge0 : xHonest rd p pk e m sig (.edge 0) =
     lowBytesWord (((xdIn (xdE pk e m sig)).drop 1632).take 8) := by
@@ -94,8 +95,8 @@ theorem xh_edge1 : xHonest rd p pk e m sig (.edge 1) =
 /-- **The grid's last cell**: `edge[0] + y (edge[1] + x^16)`. -/
 theorem xh_xGrid_last {ρ : XName → E} {g0 g1 : ℕ} (hg1 : g1 < 2 ^ 16) (h0 : ρ (.edge 0) = word g0 0)
     (h1 : ρ (.edge 1) = word g1 0) :
-    (xGrid 97 : Tm XName).eval ρ = cellOf g0 (g1 + 2 ^ 16) := by
-  have hx : (xGrid 97 : Tm XName) = .add (xEdge 0) (.mul yT (.add (xEdge 1) (xPow 16))) := by
+    (xGrid 98 : Tm XName).eval ρ = cellOf g0 (g1 + 2 ^ 16) := by
+  have hx : (xGrid 98 : Tm XName) = .add (xEdge 0) (.mul yT (.add (xEdge 1) (xPow 16))) := by
     simp only [xGrid, gridStart]
     rfl
   rw [hx]
@@ -104,13 +105,14 @@ theorem xh_xGrid_last {ρ : XName → E} {g0 g1 : ℕ} (hg1 : g1 < 2 ^ 16) (h0 :
     rw [Nat.xor_comm, show (2 : ℕ) ^ 16 = 2 ^ 16 * 1 by norm_num, two_pow_mul_xor hg1, Nat.add_comm]
   rw [← y_word, hxor, pack_y]
 
-theorem xh_xGrid_lt {ρ : XName → E} {k : ℕ} (hk : k < 97) : (xGrid k : Tm XName).eval ρ = ρ (.st k) := by
+theorem xh_xGrid_lt {ρ : XName → E} {k : ℕ} (hk1 : 1 ≤ k) (hk : k < 98) :
+    (xGrid k : Tm XName).eval ρ = ρ (.st k) := by
   have : k ≠ guest_const% LX_LAST - gridStart := by
-    show k ≠ 102 - 5
+    show k ≠ 102 - 4
     omega
-  simp [xGrid, this, Tm.eval]
+  simp [xGrid, this, show k ≠ 0 by omega, Tm.eval]
 
-theorem xh_grid_bytes : (cellsBytes (streamGrid (xHonest rd p pk e m sig) xGrid 102)).drop 2 =
+theorem xh_grid_bytes : (cellsBytes (streamGrid (xHonest rd p pk e m sig) xGrid 102)).drop 18 =
     (xdE pk e m sig).drop 40 ++ 1 :: List.replicate 5 0 := by
   set E := xdE pk e m sig with hEdef
   have hE : E.length = 1600 := length_xdEnds pk e m sig
@@ -134,33 +136,43 @@ theorem xh_grid_bytes : (cellsBytes (streamGrid (xHonest rd p pk e m sig) xGrid 
     have := leBytes_add_mul (lowNum ((I.drop 1640).take 8)) 1 2 6 (by norm_num at hn1 ⊢; omega)
     rw [hb1] at this
     simpa using this
-  have hlcell : cellBytes ((xGrid 97 : Tm XName).eval (xHonest rd p pk e m sig)) = I.drop 1632 ++ 1 :: List.replicate 5 0 := by
+  have hlcell : cellBytes ((xGrid 98 : Tm XName).eval (xHonest rd p pk e m sig)) = I.drop 1632 ++ 1 :: List.replicate 5 0 := by
     rw [hlast, cellBytes_cellOf hn0' (by omega), hb0, hlb]
     have h8 : (I.drop 1632).take 8 ++ (I.drop 1640).take 8 = I.drop 1632 := by
       rw [List.take_of_length_le (l := I.drop 1640) (by simp [hI]), show I.drop 1640 = (I.drop 1632).drop 8 by
         rw [List.drop_drop], List.take_append_drop]
     rw [← List.append_assoc, h8]
     rfl
-  have hfirst : (List.range 97).map (fun k ↦ (xGrid k : Tm XName).eval (xHonest rd p pk e m sig)) =
+  have hfirst : (List.range 97).map (fun k ↦ (xGrid (k + 1) : Tm XName).eval (xHonest rd p pk e m sig)) =
       (List.range 97).map fun k ↦ cellOfBytes (I.drop (16 * (5 + k))) :=
     List.map_congr_left fun k hk ↦ by
-      rw [xh_xGrid_lt (List.mem_range.mp hk)]
-      exact xh_st (List.mem_range.mp hk)
-  have hG : streamGrid (xHonest rd p pk e m sig) xGrid 102 = (List.range 97).map (fun k ↦ cellOfBytes (I.drop (16 * (5 + k)))) ++
-      [(xGrid 97 : Tm XName).eval (xHonest rd p pk e m sig)] := by
+      have hk := List.mem_range.mp hk
+      rw [xh_xGrid_lt (by omega) (by omega)]
+      rw [xh_st (by omega) (by omega), show 4 + (k + 1) = 5 + k by omega]
+  have hG : streamGrid (xHonest rd p pk e m sig) xGrid 102 =
+      (xGrid 0 : Tm XName).eval (xHonest rd p pk e m sig) ::
+        ((List.range 97).map (fun k ↦ cellOfBytes (I.drop (16 * (5 + k)))) ++
+          [(xGrid 98 : Tm XName).eval (xHonest rd p pk e m sig)]) := by
     unfold streamGrid
-    rw [show 102 + 1 - gridStart = 97 + 1 by rfl, List.range_succ, List.map_append, hfirst]
+    rw [show 102 + 1 - gridStart = 97 + 1 + 1 by rfl, List.range_succ, List.map_append,
+      List.range_succ_eq_map, List.map_cons, List.map_map, ← hfirst]
     rfl
-  rw [hG, cellsBytes_append, cellsBytes_range_cellOfBytes I 5 97 (by omega)]
-  simp only [cellsBytes_cons, cellsBytes_nil, List.append_nil, hlcell]
-  have hJ : (I.drop 80).take (16 * 97) ++ I.drop 1632 = I.drop 80 := by
-    rw [show I.drop 1632 = (I.drop 80).drop (16 * 97) by rw [List.drop_drop], List.take_append_drop]
-  rw [← List.append_assoc, hJ]
-  rw [List.drop_append_of_le_length (by simp [hI])]
-  have : (I.drop 80).drop 2 = (xdE pk e m sig).drop 40 := by
-    rw [List.drop_drop, hIdef, xdIn, show 80 + 2 = 82 from rfl]
+  have hc0 : cellBytes ((xGrid 0 : Tm XName).eval (xHonest rd p pk e m sig)) = (I.drop 64).take 16 := by
+    have : (xGrid 0 : Tm XName).eval (xHonest rd p pk e m sig) = 0 := rfl
+    rw [this, show cellBytes _ = List.replicate 16 0 from rfl, hIdef, xdIn, List.drop_append_of_le_length (by simp),
+      List.take_append_of_le_length (by simp)]
+    simp
+  rw [hG, cellsBytes_cons, cellsBytes_append, cellsBytes_range_cellOfBytes I 5 97 (by omega)]
+  simp only [cellsBytes_cons, cellsBytes_nil, List.append_nil, hlcell, hc0]
+  have hJ : (I.drop 64).take 16 ++ (I.drop 80).take (16 * 97) ++ I.drop 1632 = I.drop 64 := by
+    rw [List.append_assoc, show I.drop 1632 = (I.drop 80).drop (16 * 97) by rw [List.drop_drop], List.take_append_drop,
+      show I.drop 80 = (I.drop 64).drop 16 by rw [List.drop_drop], List.take_append_drop]
+  simp only [← List.append_assoc]
+  rw [hJ]
+  have : (I.drop 64).drop 18 = (xdE pk e m sig).drop 40 := by
+    rw [List.drop_drop, hIdef, xdIn, show 64 + 18 = 82 from rfl]
     exact List.drop_left' (by simp)
-  rw [this]
+  rw [List.drop_append_of_le_length (by simp [hI]), this]
 
 theorem xh_flatten_chunk : ∀ (L : List (List UInt8)), (∀ l ∈ L, l.length = 20) →
     ∀ (i : ℕ) (hi : i < L.length), ((L.flatten.drop (20 * i)).take 20) = L[i]
@@ -182,11 +194,11 @@ theorem xh_flatMap_chunk {f : ℕ → List UInt8} {n i : ℕ} (hf : ∀ j < n, (
 /-- **The grid's value `i`** is chain `i`'s end. -/
 theorem xh_gridValue {i : ℕ} (hi2 : 2 ≤ i) (hi : i < 80) :
     gridValue (fun k ↦ (xGrid k : Tm XName).eval (xHonest rd p pk e m sig)) i = xdEnd pk e m sig i := by
-  have hG : ∀ k < 98, (streamGrid (xHonest rd p pk e m sig) xGrid 102).getD k 0 =
+  have hG : ∀ k < 99, (streamGrid (xHonest rd p pk e m sig) xGrid 102).getD k 0 =
       (xGrid k : Tm XName).eval (xHonest rd p pk e m sig) := fun k hk ↦ by
     simp [streamGrid, gridStart, List.getD_eq_getElem?_getD, hk]
   have hcnt : placedCells (gridPlace i) = (2 * ((42 + 20 * i) % 16 / 2) + 20 + 15) / 16 := rfl
-  have hlen : (streamGrid (xHonest rd p pk e m sig) xGrid 102).length = 98 :=
+  have hlen : (streamGrid (xHonest rd p pk e m sig) xGrid 102).length = 99 :=
     length_streamGrid (by norm_num)
   have h1 : gridValue (fun k ↦ (xGrid k : Tm XName).eval (xHonest rd p pk e m sig)) i =
       gridValue (fun k ↦ (streamGrid (xHonest rd p pk e m sig) xGrid 102).getD k 0) i := by
@@ -197,7 +209,7 @@ theorem xh_gridValue {i : ℕ} (hi2 : 2 ≤ i) (hi : i < 80) :
     exact (hG _ (by rw [hcnt] at this; simp only [gridStart]; omega)).symm
   rw [h1, gridValue_bytes _ hi2 (by rw [hcnt, hlen]; simp only [gridStart]; omega)]
   have hb := xh_grid_bytes (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
-  have e1 : (cellsBytes (streamGrid (xHonest rd p pk e m sig) xGrid 102)).drop (42 + 20 * i - 80) =
+  have e1 : (cellsBytes (streamGrid (xHonest rd p pk e m sig) xGrid 102)).drop (42 + 20 * i - 64) =
       ((xdE pk e m sig).drop 40 ++ 1 :: List.replicate 5 0).drop (20 * i - 40) := by
     rw [← hb, List.drop_drop]
     congr 1
