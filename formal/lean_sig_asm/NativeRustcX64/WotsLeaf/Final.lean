@@ -24,30 +24,30 @@ section
 theorem post_none (r : Run) {m' : MachineData}
     (hw : Sphincs.wotsLeaf r.seed r.key r.msg r.counter r.sig = none)
     (hb : BytesAt m'.dmem r.outPtr [0])
-    (hs : SameOutside r.m0.dmem m'.dmem (fun p ↦ InRange r.outPtr 55 p ∨ r.StackArea p))
+    (hs : SameOutside r.m0.dmem m'.dmem (fun p ↦ InRange r.outPtr 61 p ∨ r.StackArea p))
     (hS : Saved r.m0 m') : WotsLeafPost r.m0 m' := by
   unfold WotsLeafPost
   refine ⟨?_, hs, hS⟩
-  rw [show bytesOf r.m0.dmem (reg r.m0 .rsi) 18 = r.seed from rfl,
+  rw [show bytesOf r.m0.dmem (reg r.m0 .rsi) 20 = r.seed from rfl,
     show keyOfMem r.m0.dmem (reg r.m0 .rdx) = r.key from rfl,
-    show bytesOf r.m0.dmem (reg r.m0 .rcx) 18 = r.msg from rfl,
+    show bytesOf r.m0.dmem (reg r.m0 .rcx) 20 = r.msg from rfl,
     show UInt32.ofNat (reg r.m0 .r8).toNat = r.counter from rfl,
-    show digestsOfMem r.m0.dmem (reg r.m0 .r9) 36 = r.sig from rfl, hw]
+    show digestsOfMem r.m0.dmem (reg r.m0 .r9) 40 = r.sig from rfl, hw]
   exact hb
 
 /-- The postcondition from the run's facts, with a leaf. -/
 theorem post_some (r : Run) {m' : MachineData} {x leaf : List UInt8}
     (hw : Sphincs.wotsLeaf r.seed r.key r.msg r.counter r.sig = some (x, leaf))
     (hb : BytesAt m'.dmem r.outPtr (1 :: (x ++ leaf)))
-    (hs : SameOutside r.m0.dmem m'.dmem (fun p ↦ InRange r.outPtr 55 p ∨ r.StackArea p))
+    (hs : SameOutside r.m0.dmem m'.dmem (fun p ↦ InRange r.outPtr 61 p ∨ r.StackArea p))
     (hS : Saved r.m0 m') : WotsLeafPost r.m0 m' := by
   unfold WotsLeafPost
   refine ⟨?_, hs, hS⟩
-  rw [show bytesOf r.m0.dmem (reg r.m0 .rsi) 18 = r.seed from rfl,
+  rw [show bytesOf r.m0.dmem (reg r.m0 .rsi) 20 = r.seed from rfl,
     show keyOfMem r.m0.dmem (reg r.m0 .rdx) = r.key from rfl,
-    show bytesOf r.m0.dmem (reg r.m0 .rcx) 18 = r.msg from rfl,
+    show bytesOf r.m0.dmem (reg r.m0 .rcx) 20 = r.msg from rfl,
     show UInt32.ofNat (reg r.m0 .r8).toNat = r.counter from rfl,
-    show digestsOfMem r.m0.dmem (reg r.m0 .r9) 36 = r.sig from rfl, hw]
+    show digestsOfMem r.m0.dmem (reg r.m0 .r9) 40 = r.sig from rfl, hw]
   exact hb
 
 end
@@ -61,7 +61,7 @@ codeword, or reaches `b7` with the codeword. -/
   ∀ r : Run, Placed Sphincs.WotsLeaf.code r.k → Callees → r.Pre →
     Eventually (step1 Host.exe) (fun st ↦
       (Sphincs.encode r.seed r.key r.msg r.counter = none ∧ r.Done [0] st) ∨
-        ∃ x, Sphincs.encode r.seed r.key r.msg r.counter = some x ∧ x.length = 36 ∧
+        ∃ x, Sphincs.encode r.seed r.key r.msg r.counter = some x ∧ x.length = 40 ∧
           st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b7Offset) ∧
           r.AtChains x st.data)
       ⟨r.m0, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b0Offset)⟩

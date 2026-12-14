@@ -5,7 +5,7 @@ public import NativeRustcX64.WotsLeaf.ChainStepI
 /-!
 # A chain's step on x86-64: the head
 
-`b9` builds the step's address at `202`, copies the chain's value to `1112` and zeroes the hasher
+`b9` builds the step's address at `202`, copies the chain's value to `496` and zeroes the hasher
 (`seg_b9`); `b10` follows.
 -/
 
@@ -35,15 +35,15 @@ theorem bytes_bswap_pos {pos : Nat} (hpos : pos ≤ 14) :
 section
 variable [Host] {r : Run}
 
-/-- **`b9`**: the address at `202`, the value copied to `1112`, the hasher zeroed; then `b10`. -/
+/-- **`b9`**: the address at `202`, the value copied to `496`, the hasher zeroed; then `b10`. -/
 theorem seg_b9 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
-    {x : List UInt8} (hx : x.length = 36) {i : Nat} {E : List UInt8} (hE : E.length ≤ 648)
-    {pos : Nat} (hpos : pos ≤ 14) {v : List UInt8} (hv : v.length = 18)
+    {x : List UInt8} (hx : x.length = 40) {i : Nat} {E : List UInt8} (hE : E.length ≤ 800)
+    {pos : Nat} (hpos : pos ≤ 14) {v : List UInt8} (hv : v.length = 20)
     {R : MachineState → Prop} {m : MachineData} (hF : r.Frame m) (hS : r.SKeep x i E m)
     (h200 : BytesAt m.dmem (r.off 168) (be32 i.toUInt32))
-    (h136 : BytesAt m.dmem (r.off 104) v) (hR : r.RegsC pos m)
+    (h136 : BytesAt m.dmem (r.off 112) v) (hR : r.RegsC pos m)
     (cont : ∀ m', r.StepIn x i E
-      ((keccakF (xorBlock (List.replicate 200 0) (finalBlock (r.seed ++ r.adrsOf i pos ++ v)))).take 18)
+      ((keccakF (xorBlock (List.replicate 200 0) (finalBlock (r.seed ++ r.adrsOf i pos ++ v)))).take 20)
       (pos + 1) m' →
       Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
     Eventually (step1 Host.exe) R ⟨m, r.pcAt b9Offset⟩ := by
@@ -83,26 +83,26 @@ theorem seg_b9 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.
     exact BytesAt.cat_c p0 (BytesAt.cat_c p1 (BytesAt.cat_c p2' (BytesAt.cat_c p3 (BytesAt.cat_c p4 p5
       (by simp [length_be32_c])) (by simp [length_be32_c])) (by simp)) (by simp [length_be64_c]))
       (by simp)
-  have hVc : BytesAt st.data.dmem (r.off 1112) v :=
-    fwCopy18 hm1 (o := 1112) (o' := 104) (by decide) (by decide +kernel) (by decide +kernel)
+  have hVc : BytesAt st.data.dmem (r.off 496) v :=
+    fwCopy20 hm1 (o := 496) (o' := 112) (by decide) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) hv h136
-  have h0 : Run.RegIs st.data .rdi (r.off 328) := regIs_ptrS hm1 rfl
+  have h0 : Run.RegIs st.data .rdi (r.off 528) := regIs_ptrS hm1 rfl
   have h1 := toNat_of_lit hm1 (y := .rsi) (c := 0) rfl (by decide)
   have h2 := toNat_of_lit hm1 (y := .rdx) (c := 344) rfl (by decide)
   refine call_then hpc hc.2.1 (r.memset_pre hpre hC h0 h2 (by decide)) fun st2 hpc2 hrsp2 hpost ↦ ?_
   obtain ⟨hz, hout, hSv⟩ := Run.memset_out r h0 h2 hpost
   rw [h1] at hz
   obtain ⟨hF2, hS2, h200'⟩ := Run.keepBC hpre hx hE hS h200 hm1 hwf (by decide +kernel) hC hSv hrsp2
-    (a := 328) (n := 344) (N := 0) (by unfold Scratch; omega) (by decide) hout
-  have hBC := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 2072)
-      (hd : o + bs.length ≤ 328 ∨ 672 ≤ o) (h : BytesAt st.data.dmem (r.off o) bs) ↦
-    r.bytesAt_of_call hpre hC (a := 328) (n := 344) (N := 0) (by decide) (by decide) hout ho
+    (a := 528) (n := 344) (N := 0) (by unfold Scratch; omega) (by decide) hout
+  have hBC := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 2408)
+      (hd : o + bs.length ≤ 528 ∨ 872 ≤ o) (h : BytesAt st.data.dmem (r.off o) bs) ↦
+    r.bytesAt_of_call hpre hC (a := 528) (n := 344) (N := 0) (by decide) (by decide) hout ho
       (by omega) h
   have hAd' := hBC (o := 202) (bs := r.adrsOf i pos) (by rw [Run.length_adrsOf]; omega)
     (by rw [Run.length_adrsOf]; omega) hAd
-  have hVc' := hBC (o := 1112) (bs := v) (by omega) (by omega) hVc
-  have hZ : BytesAt st2.data.dmem (r.off 328) (List.replicate 344 0) := hz
-  have h1384 : r.WordAt st2.data 664 (0 : Nat).toUInt64 := by
+  have hVc' := hBC (o := 496) (bs := v) (by omega) (by omega) hVc
+  have hZ : BytesAt st2.data.dmem (r.off 528) (List.replicate 344 0) := hz
+  have h1384 : r.WordAt st2.data 864 (0 : Nat).toUInt64 := by
     have e : ((List.replicate 344 (0 : UInt8)).drop 336).take 8 = wordBytes (0 : Nat).toUInt64 := by
       decide
     have := BytesAt.slice_c hZ 336 8

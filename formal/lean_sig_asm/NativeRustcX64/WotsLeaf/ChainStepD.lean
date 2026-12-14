@@ -5,7 +5,7 @@ public import NativeRustcX64.WotsLeaf.ChainKeep
 /-!
 # A chain's step on x86-64: the end, `b37` and `b38`
 
-The step's invariants (`StepIn`, `RegsS`) and the step's last block: `b37` copies the first 18
+The step's invariants (`StepIn`, `RegsS`) and the step's last block: `b37` copies the first 20
 bytes of the permuted state to the chain's value, loads the next position and branches to the next
 step (`b9`) or, after the fifteenth, through `b38` to `b6`.
 -/
@@ -24,18 +24,18 @@ variable (r : Run) [Labels]
 /-- The call targets and the hasher's buffer the step keeps in registers. -/
 def Funcs (m : MachineData) : Prop :=
   RegIs m .rbx (Labels.label "memset").toBitVec ∧ RegIs m .r12 (Labels.label "memcpy").toBitVec ∧
-    RegIs m .r14 (r.off 528)
+    RegIs m .r14 (r.off 728)
 
-/-- **A step's head** (`b9`): chain `i`'s value `v` (18 bytes) at `136`, the position `pos` in R13,
-the chain's spills, the chain's word `BE32(i)` at `200`. -/
+/-- **A step's head** (`b9`): chain `i`'s value `v` (20 bytes) at `112`, the position `pos` in R13,
+the chain's spills, the chain's word `BE32(i)` at `168`. -/
 def StepIn (x : List UInt8) (i : Nat) (E v : List UInt8) (pos : Nat) (m : MachineData) : Prop :=
   r.Frame m ∧ r.SKeep x i E m ∧ BytesAt m.dmem (r.off 168) (be32 i.toUInt32) ∧
-    BytesAt m.dmem (r.off 104) v ∧ v.length = 18 ∧ RegIs m .r13 (BitVec.ofNat 64 pos) ∧ r.Funcs m
+    BytesAt m.dmem (r.off 112) v ∧ v.length = 20 ∧ RegIs m .r13 (BitVec.ofNat 64 pos) ∧ r.Funcs m
 
 /-- The registers from `b33` on: the call targets, the state, the buffer's count, the block. -/
 def RegsS (m : MachineData) : Prop :=
-  r.Funcs m ∧ RegIs m .r13 (r.off 1144) ∧ RegIs m .r15 (BitVec.ofNat 64 58) ∧
-    RegIs m .rbp (r.off 976)
+  r.Funcs m ∧ RegIs m .r13 (r.off 1328) ∧ RegIs m .r15 (BitVec.ofNat 64 62) ∧
+    RegIs m .rbp (r.off 360)
 
 variable {r}
 
@@ -51,7 +51,7 @@ theorem seedEval {m : MachineData} {x : List UInt8} (hS : r.ChainKeep x m) {vars
   rw [loadWordS hS.2.2.2.1, toBitVec_seed]
 
 omit [Labels] in
-theorem length_seedR (r : Run) : r.seed.length = 18 := by
+theorem length_seedR (r : Run) : r.seed.length = 20 := by
   simp [Run.seed, bytesOf]
 
 /-- **`PK.seed`'s bytes** are the entry's, in a state of the frame. -/
@@ -78,15 +78,15 @@ bytes of stack): the block's literal state does not write them. -/
 theorem bytesBC (hpre : r.Pre) {m m₁ m₂ : MachineData} {S : SState} {vars : Nat → BitVec 64}
     {ret : BitVec 64} (hm1 : Match (r.envS m vars ret) S m₁) (hwf : (r.envS m vars ret).WF)
     (hC : r.AtCall m₁) {a n N : Nat} (hN : N ≤ finalizeStack)
-    (hout : SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n N)) (ha : a + n ≤ 2072) {o : Nat}
-    {bs : List UInt8} (ho : o + bs.length ≤ 2072) (hn : Run.noWriteIn S o bs.length = true)
+    (hout : SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n N)) (ha : a + n ≤ 2408) {o : Nat}
+    {bs : List UInt8} (ho : o + bs.length ≤ 2408) (hn : Run.noWriteIn S o bs.length = true)
     (hd : o + bs.length ≤ a ∨ a + n ≤ o) (h : BytesAt m.dmem (r.off o) bs) :
     BytesAt m₂.dmem (r.off o) bs :=
   r.bytesAt_of_call hpre hC ha hN hout ho hd (r.bytesAt_keptS hpre hm1 hwf ho h hn)
 
 /-- **What chain `i` keeps through a block and a call** changing scratch bytes. -/
-theorem keepBC (hpre : r.Pre) {x : List UInt8} (hx : x.length = 36) {i : Nat} {E : List UInt8}
-    (hE : E.length ≤ 648) {m m₁ m₂ : MachineData} {S : SState} {vars : Nat → BitVec 64}
+theorem keepBC (hpre : r.Pre) {x : List UInt8} (hx : x.length = 40) {i : Nat} {E : List UInt8}
+    (hE : E.length ≤ 800) {m m₁ m₂ : MachineData} {S : SState} {vars : Nat → BitVec 64}
     {ret : BitVec 64} (hS : r.SKeep x i E m)
     (h200 : BytesAt m.dmem (r.off 168) (be32 i.toUInt32))
     (hm1 : Match (r.envS m vars ret) S m₁) (hwf : (r.envS m vars ret).WF)
@@ -105,10 +105,10 @@ theorem keepBC (hpre : r.Pre) {x : List UInt8} (hx : x.length = 36) {i : Nat} {E
 
 /-- The state from `b35` on. -/
 theorem match_s36 (hpre : r.Pre) {m : MachineData} {x : List UInt8} (hF : r.Frame m)
-    (hS : r.ChainKeep x m) {ret : BitVec 64} (hR : r.RegsS m) (h1384 : r.WordAt m 664 58) :
+    (hS : r.ChainKeep x m) {ret : BitVec 64} (hR : r.RegsS m) (h1384 : r.WordAt m 864 62) :
     Match (r.envS m (fun _ ↦ 0) ret) s35 m :=
   match_withLitS (r.match_step hpre hF hS (k := [(.rbx, .label "memset"), (.r12, .label "memcpy"),
-    (.r14, .ptr 0 528), (.r13, .ptr 0 1144), (.r15, .lit 58), (.rbp, .ptr 0 976)])
+    (.r14, .ptr 0 728), (.r13, .ptr 0 1328), (.r15, .lit 62), (.rbp, .ptr 0 360)])
     ⟨hR.1.1, hR.1.2.1, known_ptrS hR.1.2.2, known_ptrS hR.2.1,
     known_lit hR.2.2.1, known_ptrS hR.2.2.2, trivial⟩) rfl (wordAt_lit h1384)
 
@@ -125,25 +125,23 @@ theorem beq_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
         at this)
     simp [h, this]
 
-theorem take18_c {Y : List UInt8} :
-    Y.take 8 ++ ((Y.drop 8).take 8 ++ ((Y.drop 16).take 8).take 2) = Y.take 18 := by
-  rw [show (18 : Nat) = 8 + 10 from rfl, List.take_add, show (10 : Nat) = 8 + 2 from rfl,
-    List.take_add, List.drop_drop, List.take_take]
-  simp
+theorem take20_c {Y : List UInt8} :
+    Y.take 8 ++ ((Y.drop 8).take 8 ++ (Y.drop 16).take 4) = Y.take 20 := by
+  rw [show (20 : Nat) = 8 + (8 + 4) from rfl, List.take_add, List.take_add, List.drop_drop]
 
 section
 variable [Host] {r : Run}
 
-/-- **`b37` and `b38`**: the first 18 bytes of the permuted state are the chain's value; then the
+/-- **`b37` and `b38`**: the first 20 bytes of the permuted state are the chain's value; then the
 next step (`b9`) or, after the fifteenth, `b6`. -/
 theorem seg_b37 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List UInt8}
-    (hx : x.length = 36) {i : Nat} {E : List UInt8} (hE : E.length ≤ 648) {pos : Nat}
+    (hx : x.length = 40) {i : Nat} {E : List UInt8} (hE : E.length ≤ 800) {pos : Nat}
     (hpos : pos ≤ 14) {Y : List UInt8} (hY : Y.length = 200) {R : MachineState → Prop}
     {m : MachineData} (hF : r.Frame m) (hS : r.SKeep x i E m)
     (h200 : BytesAt m.dmem (r.off 168) (be32 i.toUInt32)) (hR : r.RegsS m)
-    (h1384 : r.WordAt m 664 58) (h120 : r.WordAt m 88 (pos + 1).toUInt64)
-    (hY8 : BytesAt m.dmem (r.off 1144) Y)
-    (cont : ∀ m', r.StepIn x i E (Y.take 18) (pos + 1) m' →
+    (h1384 : r.WordAt m 864 62) (h120 : r.WordAt m 88 (pos + 1).toUInt64)
+    (hY8 : BytesAt m.dmem (r.off 1328) Y)
+    (cont : ∀ m', r.StepIn x i E (Y.take 20) (pos + 1) m' →
       Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
     Eventually (step1 Host.exe) R ⟨m, r.pcAt b37Offset⟩ := by
   have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) 0
@@ -156,18 +154,18 @@ theorem seg_b37 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List
   have h2001 : BytesAt st.data.dmem (r.off 168) (be32 i.toUInt32) :=
     r.bytesAt_keptS hpre hm1 hwf (by simp [length_be32_c]) h200 (by simp [length_be32_c]; decide +kernel)
   have hF2 : r.Funcs st.data := ⟨regIs_label_c hm1 rfl, regIs_label_c hm1 rfl, regIs_ptrS hm1 rfl⟩
-  have p1 := fwLoad hm1 (o := 104) (o' := 1144) (n := 8) (by decide) (by decide +kernel)
+  have p1 := fwLoad hm1 (o := 112) (o' := 1328) (n := 8) (by decide) (by decide +kernel)
     (bs := Y.take 8) (by simp [hY]) (by decide) (take_of_bytesAt_c hY8 8)
-  have p2 := fwLoad hm1 (o := 112) (o' := 1152) (n := 8) (by decide) (by decide +kernel)
+  have p2 := fwLoad hm1 (o := 120) (o' := 1336) (n := 8) (by decide) (by decide +kernel)
     (bs := (Y.drop 8).take 8) (by simp [hY]) (by decide) (by
       have := BytesAt.slice_c hY8 8 8
       rwa [Run.off_add] at this)
-  have p3 := fwTrunc16 hm1 (o := 120) (o' := 1160) (by decide) (by decide +kernel)
-    (bs := (Y.drop 16).take 8) (by simp [hY]) (by
-      have := BytesAt.slice_c hY8 16 8
+  have p3 := fwLoad hm1 (o := 128) (o' := 1344) (n := 4) (by decide) (by decide +kernel)
+    (bs := (Y.drop 16).take 4) (by simp [hY]) (by decide) (by
+      have := BytesAt.slice_c hY8 16 4
       rwa [Run.off_add] at this)
-  have hV : BytesAt st.data.dmem (r.off 104) (Y.take 18) := by
-    rw [← take18_c]
+  have hV : BytesAt st.data.dmem (r.off 112) (Y.take 20) := by
+    rw [← take20_c]
     exact BytesAt.cat_c p1 (BytesAt.cat_c p2 p3 (by simp [hY])) (by simp [hY])
   have h13 : Run.RegIs st.data .r13 (BitVec.ofNat 64 (pos + 1)) := by
     unfold Run.RegIs reg
@@ -176,7 +174,7 @@ theorem seg_b37 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List
   have hl : (Sym.load 0 88 8).eval (r.envS m) = BitVec.ofNat 64 (pos + 1) := by
     rw [loadWordS h120]
     rfl
-  have hin : r.StepIn x i E (Y.take 18) (pos + 1) st.data :=
+  have hin : r.StepIn x i E (Y.take 20) (pos + 1) st.data :=
     ⟨hF1, hS1, h2001, hV, by simp [hY], h13, hF2⟩
   by_cases h3 : pos + 1 = 15
   · have hpc' : st.pc = r.pcAt b38Offset := by

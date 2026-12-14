@@ -9,11 +9,11 @@ public meta import NativeRustcX64.WotsLeaf.Frame
 # `wots_leaf`'s chain blocks, run by the symbolic executor (x86-64)
 
 The symbolic states the chain's proof starts blocks from and the executor's results (`run_*`).
-The step's blocks (`b9` to `b37`) run in the frame's regions and region 4, `PK.seed`'s 18 bytes
+The step's blocks (`b9` to `b37`) run in the frame's regions and region 4, `PK.seed`'s 20 bytes
 (RSP the base, `192(%rsp)` its address). RBX holds `memset`, R12 `memcpy` and R14 the hasher's
-buffer at chain boundaries; the hasher's `buf_len` (`664`) is a literal word where the proof knows
+buffer at chain boundaries; the hasher's `buf_len` (`864`) is a literal word where the proof knows
 it, so the executor folds the absorb loops' branches (the full-block paths are not taken).
-`b7` runs in the frame's first 328 bytes and region 1, the chain's value; `b6` in the first 1376
+`b7` runs in the frame's first 360 bytes and region 1, the chain's value; `b6` in the first 1560
 bytes and region 1, the chain's end slot.
 -/
 
@@ -40,40 +40,40 @@ def litW (off v : Nat) : Write := ⟨0, off, 8, .lit v⟩
 
 /-- The frame's regions and region 4, `PK.seed`, RSP the base, the registers `k`. -/
 def frameStateS (k : List (Reg64 × Sym)) : SState :=
-  ((Sym.init [frameRegion, 16, 8, 8, 18] ((.rsp, .ptr 0 0) :: k) [] []
+  ((Sym.init [frameRegion, 16, 8, 8, 20] ((.rsp, .ptr 0 0) :: k) [] []
     (Run.frameAliases ++ [(.gotSlot "memcpy", 2, 0), (.gotSlot "memset", 3, 0),
       (.load 0 192 8, 4, 0)])).withKnownBytes 2 0 8 (.label "memcpy")).withKnownBytes 3 0 8
         (.label "memset")
 
 /-- A step's registers at a chain boundary. -/
 def stepRegs : List (Reg64 × Sym) :=
-  [(.rbx, .label "memset"), (.r12, .label "memcpy"), (.r14, .ptr 0 528)]
+  [(.rbx, .label "memset"), (.r12, .label "memcpy"), (.r14, .ptr 0 728)]
 
 /-- At `b9`. -/
 def s8 : SState := frameStateS stepRegs
 
 /-- After `memset` of the hasher: `buf_len` zero. -/
-def s9 : SState := { frameStateS stepRegs with mem := [litW 664 0] }
+def s9 : SState := { frameStateS stepRegs with mem := [litW 864 0] }
 
-/-- After the address's `memcpy`: RBX and R13 the 22 bytes, RBP the address's end, `buf_len` 18. -/
+/-- After the address's `memcpy`: RBX and R13 the 22 bytes, RBP the address's end, `buf_len` 20. -/
 def s18 : SState :=
-  { frameStateS [(.rbx, .lit 22), (.r12, .label "memcpy"), (.r14, .ptr 0 528), (.r13, .lit 22),
-      (.rbp, .ptr 0 202)] with mem := [litW 664 18] }
+  { frameStateS [(.rbx, .lit 22), (.r12, .label "memcpy"), (.r14, .ptr 0 728), (.r13, .lit 22),
+      (.rbp, .ptr 0 202)] with mem := [litW 864 20] }
 
-/-- After the value's `memcpy`: RBX and R13 the 18 bytes, `buf_len` 40. -/
+/-- After the value's `memcpy`: RBX and R13 the 20 bytes, `buf_len` 42. -/
 def s28 : SState :=
-  { frameStateS [(.rbx, .lit 18), (.r12, .label "memcpy"), (.r14, .ptr 0 528), (.r13, .lit 18),
-      (.rbp, .ptr 0 1112)] with mem := [litW 664 40] }
+  { frameStateS [(.rbx, .lit 20), (.r12, .label "memcpy"), (.r14, .ptr 0 728), (.r13, .lit 20),
+      (.rbp, .ptr 0 496)] with mem := [litW 864 42] }
 
-/-- After the state's copy: R13 the state, `buf_len` 58. -/
+/-- After the state's copy: R13 the state, `buf_len` 62. -/
 def s33 : SState :=
-  { frameStateS [(.rbx, .lit 18), (.r12, .label "memcpy"), (.r14, .ptr 0 528), (.r13, .ptr 0 1144),
-      (.r15, .lit 58)] with mem := [litW 664 58] }
+  { frameStateS [(.rbx, .lit 20), (.r12, .label "memcpy"), (.r14, .ptr 0 728), (.r13, .ptr 0 1328),
+      (.r15, .lit 62)] with mem := [litW 864 62] }
 
 /-- After the block's `memset`. -/
 def s35 : SState :=
-  { frameStateS [(.rbx, .label "memset"), (.r12, .label "memcpy"), (.r14, .ptr 0 528),
-      (.r13, .ptr 0 1144), (.r15, .lit 58), (.rbp, .ptr 0 976)] with mem := [litW 664 58] }
+  { frameStateS [(.rbx, .label "memset"), (.r12, .label "memcpy"), (.r14, .ptr 0 728),
+      (.r13, .ptr 0 1328), (.r15, .lit 62), (.rbp, .ptr 0 360)] with mem := [litW 864 62] }
 
 /-- After the block's `memcpy`. -/
 def s36 : SState := s35
@@ -87,17 +87,17 @@ def s38 : SState := frameStateS stepRegs
 /-- At `b8`. -/
 def s7 : SState := Run.frameState []
 
-/-- At `b7`: the frame's first 328 bytes, the chain's value; RAX the chain. -/
+/-- At `b7`: the frame's first 360 bytes, the chain's value; RAX the chain. -/
 def s6 : SState :=
-  Sym.init [328, 18] [(.rsp, .ptr 0 0)] [] [(.reg .rax, 36)]
-    [(.bin .add .W64 (.load 0 320 8)
-      (.bin .mul .W64 (.bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rax) (.lit 8))) (.lit 2)),
+  Sym.init [360, 20] [(.rsp, .ptr 0 0)] [] [(.reg .rax, 40)]
+    [(.bin .add .W64 (.load 0 352 8)
+      (.bin .mul .W64 (.bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rax) (.lit 4))) (.lit 4)),
       1, 0)]
 
-/-- At `b6`: the frame's first 1376 bytes, the chain's end slot. -/
+/-- At `b6`: the frame's first 1560 bytes, the chain's end slot. -/
 def s5 : SState :=
-  Sym.init [1376, 18] [(.rsp, .ptr 0 0)] [] []
-    [(.bin .add .W64 (.ptr 0 0) (.bin .mul .W64 (.load 0 136 8) (.lit 2)), 1, -1376)]
+  Sym.init [1560, 20] [(.rsp, .ptr 0 0)] [] []
+    [(.bin .add .W64 (.ptr 0 0) (.bin .mul .W64 (.load 0 136 8) (.lit 4)), 1, -1560)]
 
 end
 
