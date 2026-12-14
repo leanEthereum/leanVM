@@ -53,14 +53,6 @@ cells). -/
 def ImageReader (rd : K → Option E) : Prop :=
   ∃ κ, 1 ≤ κ ∧ κ ≤ 32 ∧ ∃ L : MemoryImage κ, rd = L.read
 
-/-- **What `verify_lean_xmss(p, bb)` establishes for the cells `cs` and the signature `sig`**: the
-five words at `p` are the claim written from `cs` (`lxRaw`), `cs` are a claim's cells, and, on a
-memory image's reader and the window table `bb`, `sig` verifies that claim. -/
-def XmssOut (rd : K → Option E) (p bb : E) (cs : List E) (sig : LeanXmss.SignatureFields) : Prop :=
-  ClaimAt rd p (lxRaw cs) ∧ (∃ c : Node.LeanXmssClaim, c.cells = cs) ∧
-    ∀ pk m, cs = Node.LeanXmssClaim.cells (pk, m) →
-    ImageReader rd → ByteBits rd bb → LeanXmss.verifyWithKeccak pk m sig.toSignature = true
-
 /-- **What `verify_lean_sphincs(p, bb)` establishes for the cells `cs` and the signature `sig`**: as
 `XmssOut`, the claim `spRaw cs`. -/
 def SphincsOut (rd : K → Option E) (p bb : E) (cs : List E) (sig : Sphincs.Signature) : Prop :=
