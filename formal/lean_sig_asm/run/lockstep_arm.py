@@ -192,7 +192,7 @@ def main():
     inputs = [
         ("valid", pk, sig, 1),
         ("tampered-sig-3000", pk, flip(sig, 3000), 0),
-        ("tampered-pk-35", flip(pk, 35), sig, 0),
+        ("tampered-pk-39", flip(pk, 39), sig, 0),
     ]
     elf_bytes = elf_path.read_bytes()
     executed = set()
