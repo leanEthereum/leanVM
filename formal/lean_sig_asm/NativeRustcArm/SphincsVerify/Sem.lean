@@ -52,7 +52,7 @@ theorem counter_eq {m : MachineData} (h : r.Inputs m) {l : Nat} (hl : l < 3) {va
 
 /-- **The path nodes `s .. s + n`** read from the frame. -/
 theorem digests_paths {m : MachineData} (h : r.Inputs m) {s n : Nat} (hsn : s + n ≤ 30) :
-    digestsOfMem m.dmem (r.off (120 + 20 * s)) n = (r.sig.paths.drop s).take n := by
+    digestsOfMem m.dmem (r.off (112 + 20 * s)) n = (r.sig.paths.drop s).take n := by
   have hP := h.2.2.1
   have hlen := r.length_paths
   apply List.ext_getElem (by simp [digestsOfMem]; omega)
@@ -68,7 +68,7 @@ theorem digests_paths {m : MachineData} (h : r.Inputs m) {s n : Nat} (hsn : s + 
   rw [hc, List.drop_zero, List.take_of_length_le (by rw [r.paths_mem _ (List.getElem_mem _)])] at hs
   have := bytesOf_eq hs (by rw [r.paths_mem _ (List.getElem_mem _)])
   rw [Run.off_add] at this
-  rw [show r.off (120 + 20 * s) + BitVec.ofNat 64 (20 * i) = r.off (120 + 20 * (s + i)) by
+  rw [show r.off (112 + 20 * s) + BitVec.ofNat 64 (20 * i) = r.off (112 + 20 * (s + i)) by
     rw [Run.off_add]; congr 1; omega]
   exact this
 
