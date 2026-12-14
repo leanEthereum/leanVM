@@ -15,6 +15,7 @@ import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Value.Tower
 import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.LinearCombination
 
@@ -70,6 +71,25 @@ theorem lt_of_shift {g : ℕ} (hg : g < 2 ^ 64) (h : (K.ofBits g).lane >>> 16 = 
 
 /-! ## The prologue -/
 
+/-- **A `range_row`'s command** as the compiler folds it (`xRangeRow`): the slots' second cells are
+canonical with zero top limbs, and `y` times the `u16` cell has limb `1` below `2^16`. -/
+theorem xRangeRow_sat {rd : Reader} {ρ : XName → E} {ua ub : Tm XName} {u16 : Option (Tm XName)}
+    {outs : List (Tm XName)} (h : (xRangeRow ua ub u16 outs).Sat rd ρ) :
+    SlotTail (ua.eval ρ) ∧ SlotTail (ub.eval ρ) ∧
+      (∀ t, u16 = some t → ((y * t.eval ρ).limb 1).lane >>> 16 = 0) ∧ (ua.eval ρ).limb 2 = 0 ∧
+      (ub.eval ρ).limb 2 = 0 := by
+  have hh : KeccakHolds (thFlags 0) _ (outs.map (Tm.eval ρ)) := h.2.2
+  cases u16 with
+  | none =>
+    have := rangeRow_facts (u16 := 0) (u48 := 0) (ua := ua.eval ρ) (ub := ub.eval ρ) (by
+      rw [mul_zero, mul_zero]; exact hh)
+    exact ⟨this.1, this.2.1, fun t ht => by simp at ht, this.2.2.2.2.1, this.2.2.2.2.2.1⟩
+  | some t =>
+    have := rangeRow_facts (u16 := t.eval ρ) (u48 := 0) (ua := ua.eval ρ) (ub := ub.eval ρ) (by
+      rw [mul_zero]; exact hh)
+    exact ⟨this.1, this.2.1, fun t' ht => by cases ht; exact this.2.2.1, this.2.2.2.2.1,
+      this.2.2.2.2.2.1⟩
+
 /-- The hint's numbers from the words' ones. -/
 def hintOf (p : ℕ → ℕ) (rt l0 l1 : ℕ) (m : ℕ → ℕ) : Hint := ⟨p, rt, l0, l1, m⟩
 
@@ -91,15 +111,17 @@ theorem xPrologue_sound {rd : Reader} {ρ : XName → E} (hK : Cmd.SatList rd ρ
   have k5 := hK6 5 (by omega) (by omega)
   simp only [Cmd.SatList, Cmd.Sat, Tm.eval, and_true] at k0 k1 k2 k3 k4 k5 hK12 hKe
   obtain ⟨r1, r2, r3, r4, -⟩ := hR
-  have r1 := rangeRow_sat r1
-  have r2 := rangeRow_sat r2
-  have r3 := rangeRow_sat r3
-  have r4 := rangeRow_sat r4
+  have r1 := xRangeRow_sat r1
+  have r2 := xRangeRow_sat r2
+  have r3 := xRangeRow_sat r3
+  have r4 := xRangeRow_sat r4
   simp only [Tm.eval] at r1 r2 r3 r4
-  obtain ⟨t0, t1, s16, -, z0, z1, -⟩ := r1
-  obtain ⟨t2, t3, -, -, z2, z3, -⟩ := r2
-  obtain ⟨t4, t5, -, -, z4, z5, -⟩ := r3
-  obtain ⟨t6, -, -, -, z6, -, -⟩ := r4
+  obtain ⟨t0, t1, s16, z0, z1⟩ := r1
+  obtain ⟨t2, t3, -, z2, z3⟩ := r2
+  obtain ⟨t4, t5, -, z4, z5⟩ := r3
+  obtain ⟨t6, -, -, z6, -⟩ := r4
+  have s16 := s16 _ rfl
+  simp only [Tm.eval] at s16
   obtain ⟨n0, hn0, e0⟩ := slotTail_word t0 z0
   obtain ⟨n1, hn1, e1⟩ := slotTail_word t1 z1
   obtain ⟨n2, hn2, e2⟩ := slotTail_word t2 z2
@@ -190,9 +212,12 @@ theorem xDigest_glue {rd : Reader} {ρ : XName → E} {h : Hint} {rn e : ℕ}
     omega
   have xt : xTail.eval ρ = word (tailNum (e % 256) (e / 256 % 256) (e / 65536 % 256)
       (e / 16777216 % 256)) 0 := by
-    simp only [xTail, Tm.eval, xb0, xb1, xb2, xb3]
-    exact tail_word (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))
-      (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))
+    have h24 : word (2 ^ 24) 0 = word (2 ^ 8) 0 * word (2 ^ 16) 0 := by
+      rw [word_two_pow_mul (by norm_num)]; norm_num
+    rw [← tail_word (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))
+      (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num)), h24]
+    simp only [xTail, xPow, kn, Tm.eval, xb0, xb1, xb2, xb3]
+    ring
   have hins : ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] ++
       zeroRun ++ zeroRun : List (Tm XName)).map (Tm.eval ρ) =
       digestWords (ρ (.rnd 0)) (gdg1 (fun i => ρ (.h i)) (ρ (.rnd 1))) (gdg2 fun i => ρ (.h i))
