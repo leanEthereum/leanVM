@@ -277,10 +277,10 @@ theorem candsS_ncard (hS : S.Finite) (hSL : S.ncard ≤ L) (W : Word) :
     (candsS prog s S W).ncard ≤ L :=
   (Set.ncard_image_le hS).trans hSL
 
-/-- **The Keccak phase, to `FrontPost`**, for at most `203` claims, its slices followed by a group
+/-- **The Keccak phase, to `FrontPost`**, for at most `212` claims, its slices followed by a group
 of lead `T`. -/
 noncomputable def keccakPart (hs : s.Admissible prog) (hSL : S.ncard ≤ L) (hL : L ≤ 2 ^ 12)
-    {T : ℝ≥0∞} (hT : T ≤ εmsg) (claims : List Verifier.ColumnClaim) (hcl : claims.length ≤ 203) :
+    {T : ℝ≥0∞} (hT : T ≤ εmsg) (claims : List Verifier.ColumnClaim) (hcl : claims.length ≤ 212) :
     Spec (keccakPhaseClaims (verifierLayout prog s) claims) (KeccakPre prog s (CS prog s S) claims)
       (FrontPost prog s S) εmsg (keccakLead L) T :=
   have he := frontErrors (prog := prog) (s := s) hs hL
