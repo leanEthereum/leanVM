@@ -12,7 +12,7 @@ fn pruned(seed: &SecretKey, leaf_indices: std::ops::RangeInclusive<LeafIndex>) -
 
 /// A pruned key signs at every leaf index of its range: for one leaf, for ranges that end inside subtrees
 /// and span one or three of them, and at both ends of the tree. The verifier hashes at the signature's leaf index:
-/// moved to a neighbour, or the message changed, the signature no longer verifies.
+/// moved to a neighbour, or the message changed, the signature does not verify.
 /// Nor does it with one bit flipped in the randomizer, the first or the last chain value, the first or the last path
 /// node, or in the public key: the root's first or last byte, or the public parameter.
 #[test]

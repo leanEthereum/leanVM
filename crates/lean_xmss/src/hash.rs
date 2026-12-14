@@ -1,6 +1,6 @@
 //! The tweakable hash [`th`], `Th(P, A, x) = Truncate_n(H(P | A | x))`, `H` Keccak-256 ([`keccak256::hash`]), `A`
 //! FIPS 205's 22-byte compressed address at layer 0 and tree 0 ([`adrs`]) and `x` the values concatenated, no padding:
-//! value `k` of `x` starts at byte `40 + n k`.
+//! value `k` of `x` starts at byte `42 + n k`.
 //!
 //! The secrets are SHAKE256, a function other than Keccak-256, of `P | A | S`, `S` the key's seed: one call per
 //! one-time key (type `WOTS_PRF`) and per surrogate node (type `SURROGATE`); the key derivation's call has type `KEYS`.

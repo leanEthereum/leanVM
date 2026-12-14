@@ -66,8 +66,7 @@ pub const LOG_LIFETIME: usize = 32;
 /// how many bytes in a [`LeanXmssPublicKey`].
 pub const PUB_KEY_SIZE: usize = N + PUBLIC_PARAM_LEN;
 pub(crate) const LEAF_INDEX_SIZE: usize = size_of::<LeafIndex>();
-/// How many bytes in a [`LeanXmssSignature`]'s encoding: the randomizer, the chain values, then the path. The leaf
-/// index is not among them: it travels beside the signature, and [`verify`] reads it from the signature's value.
+/// How many bytes in a [`LeanXmssSignature`]'s encoding: the randomizer, the chain values, then the path.
 pub const SIG_SIZE: usize = RANDOMIZER_LEN + V * N + LOG_LIFETIME * N;
 
 /// The scheme's parameters and building blocks, for the aggregation guest and the tests.
@@ -86,7 +85,7 @@ pub mod internals {
     pub const W: usize = 2;
     /// `w`: the positions of a hash chain, one more than its steps.
     pub const CHAIN_LEN: usize = 1 << W;
-    /// `v`: the chains of a one-time key, one per digit of the digest, 160 bits of base `w`.
+    /// `v`: the chains of a one-time key, one per base-`w` digit of the digest's first `n` bytes.
     pub const V: usize = 8 * N / W;
     /// `T`: the sum of every codeword's `v` digits. Above the mean, so verification
     /// walks fewer chain steps.

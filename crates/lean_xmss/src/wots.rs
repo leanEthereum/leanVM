@@ -152,9 +152,8 @@ pub(crate) fn wots_open(pp: &PublicParam, seed: &SecretKey, e: LeafIndex, x: &[u
     core::array::from_fn(|i| chain(pp, e, i, 0, x[i] as usize, secrets[i]))
 }
 
-/// `Ots.sign`: the randomizer of the LEAST admissible trial `R_0 + c`, `R_0` the [`first_randomizer`], and the chain
-/// value each digit opens. Deterministic in its inputs, so signing one message again at a leaf index gives the same
-/// signature.
+/// `Ots.sign`: the randomizer of the least admissible trial `R_0 + c` ([`least_trial`]), `R_0` the
+/// [`first_randomizer`], and the chain value each digit opens.
 #[cfg(feature = "std")]
 pub(crate) fn wots_sign(
     pp: &PublicParam,
