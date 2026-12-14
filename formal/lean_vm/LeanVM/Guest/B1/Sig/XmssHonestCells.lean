@@ -49,6 +49,11 @@ theorem wordBytes_leLane0 (c : List UInt8) : wordBytes (littleEndianLane c 0) = 
   refine List.map_congr_left fun k hk ↦ ?_
   rw [byteOf_lane c 0 (List.mem_range.mp hk), Nat.mul_zero, Nat.zero_add]
 
+theorem padN_eq_take {c : List UInt8} {n : ℕ} (h : n ≤ c.length) : padN c n = c.take n := by
+  refine List.ext_getElem (by simp [padN]; omega) fun i h1 h2 ↦ ?_
+  simp only [padN, List.getElem_map, List.getElem_range, List.getElem_take]
+  rw [List.getD_eq_getElem _ _ (by simp [padN] at h1; omega)]
+
 theorem padN_add (c : List UInt8) (a b : ℕ) : padN c (a + b) = padN c a ++ padN (c.drop a) b := by
   simp only [padN, List.range_add, List.map_append, List.map_map]
   congr 1
