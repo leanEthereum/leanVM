@@ -80,11 +80,10 @@ permissions:
 # `check-linked-elf-xmss-*`; strict: no relaxed form is accepted), in the wrapper mode of the
 # binary: the native library holds both wrappers of each scheme, the Python and Node.js extensions
 # only `sphincs_verify_bool` and `xmss_verify_bool`, and the Go, Nim and Zig programs only
-# `sphincs_verify_checked` and, in their test binaries, `xmss_verify_checked`. The consumer
-# programs verify no leanXMSS signature, so only the leanSPHINCS checker runs on them. A job that runs the binary also runs it under assert-proved-entry.sh,
-# which fails unless the run enters the proved code. Both read the checkers from CHECKERS, built
-# for the runner's architecture: `check-linked-elf-bins` on x86-64 (elf-verifier) and
-# `check-linked-elf-bins-aarch64` on AArch64 (elf-verifier-aarch64).
+# `sphincs_verify_checked` and `xmss_verify_checked`. A job that runs the binary also runs it under
+# assert-proved-entry.sh, which fails unless the run enters the proved code. Both read the checkers
+# from CHECKERS, built for the runner's architecture: `check-linked-elf-bins` on x86-64
+# (elf-verifier) and `check-linked-elf-bins-aarch64` on AArch64 (elf-verifier-aarch64).
 env:
   CHECKERS: ${{ github.workspace }}/formal/lean_sig_asm/.lake/build/bin
   ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/lean_sig_asm/run/assert-proved-entry.sh
@@ -743,7 +742,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/zig-consumer"
+          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$RUNNER_TEMP/zig-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
         env:
           CHECKER: ${{ matrix.platform.checker }}
 
@@ -849,7 +850,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/nim-consumer"
+          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$RUNNER_TEMP/nim-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
         env:
           CHECKER: ${{ matrix.platform.checker }}
 

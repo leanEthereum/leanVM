@@ -532,7 +532,9 @@ jobs:
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" --wrappers checked "$RUNNER_TEMP/zig-consumer"
+          "$CHECKERS/check-linked-elf-xmss-x64" --wrappers checked "$RUNNER_TEMP/zig-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
       - uses: actions/upload-artifact@v4
         with:
           name: zig-package
@@ -565,7 +567,9 @@ jobs:
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-arm" --wrappers checked "$RUNNER_TEMP/zig-consumer"
+          "$CHECKERS/check-linked-elf-xmss-arm" --wrappers checked "$RUNNER_TEMP/zig-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
 
   # A Windows consumer of the same tarball, with Zig's native target (x86_64-windows-gnu).
   zig-windows:
@@ -692,7 +696,9 @@ jobs:
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/go-consumer"
+          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$RUNNER_TEMP/go-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/go-consumer" -- "$RUNNER_TEMP/go-consumer"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/go-consumer" -- "$RUNNER_TEMP/go-consumer"
         env:
           CHECKER: ${{ matrix.runner == 'ubuntu-24.04-arm' && 'arm' || 'x64' }}
 
@@ -831,7 +837,9 @@ jobs:
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/nim-consumer"
+          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$RUNNER_TEMP/nim-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
         env:
           CHECKER: ${{ matrix.runner == 'ubuntu-24.04-arm' && 'arm' || 'x64' }}
 
