@@ -1169,7 +1169,7 @@ mod tests {
             }
         }
 
-        let cell = |limbs: [u64; 3]| limbs.map(|x| E::from(K(x)));
+        let cell = |[lo, hi]: [u64; 2]| [E::from(K(lo)), E::from(K(hi)), E::ZERO];
         let mut accesses = Vec::new();
         let cell_addr = |c: usize| match c {
             0..4 => addr(10 + c as u64),
@@ -1179,10 +1179,10 @@ mod tests {
         for c in 0..KECCAK_READS {
             let limb = |lane| message_limb(fl, &a, lane, fill);
             let (lo, hi) = cell_lanes(fl.odd, c);
-            accesses.push((cell_addr(c), cell([limb(lo), limb(hi), 0])));
+            accesses.push((cell_addr(c), cell([limb(lo), limb(hi)])));
         }
         for k in 0..4 {
-            accesses.push((addr(40 + k as u64), cell([a[17 + 2 * k], a[18 + 2 * k], 0])));
+            accesses.push((addr(40 + k as u64), cell([a[17 + 2 * k], a[18 + 2 * k]])));
         }
         for (k, value) in slot_cells(fl, &a).into_iter().enumerate() {
             accesses.push((addr(60 + 10 * (k as u64 / 2) + k as u64 % 2), cell(value)));
@@ -1272,7 +1272,7 @@ mod tests {
                 let pairs = t.flushes.push.iter().zip(&t.flushes.pull).map(|(p, _)| eval(p));
                 let memory = pairs.filter(|p| p[0] == SEP_MEM).take(KECCAK_READ_CELLS);
                 memory
-                    .flat_map(|p| [p[3], p[4], p[5]])
+                    .flat_map(|p| [p[3], p[4]])
                     .flat_map(|e| [e.c0, e.c1, e.c2])
                     .collect()
             };

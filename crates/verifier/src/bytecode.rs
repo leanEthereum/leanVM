@@ -162,15 +162,4 @@ mod tests {
             assert_eq!(bytecode.evaluate(&point), multilinear_eval(&words, &point));
         }
     }
-
-    #[test]
-    fn value_slots_only_on_an_even_row() {
-        let state = 1 << KECCAK_FLAG_STATE;
-        assert!(keccak_flags_are_valid(state | 1 << KECCAK_FLAG_VAL));
-        assert!(!keccak_flags_are_valid(
-            state | 1 << KECCAK_FLAG_VAL | 1 << KECCAK_FLAG_IN_ODD
-        ));
-        assert!(!keccak_flags_are_valid(state | 1 << KECCAK_FLAGS));
-        assert!(!keccak_flags_are_valid(1 << KECCAK_FLAG_VAL), "a row writes something");
-    }
 }

@@ -468,7 +468,7 @@ mod tests {
     }
 
     /// The message cells of a row under `val`: `block`'s, zero at the values' bytes 42..82.
-    fn value_cells(block: &[u8; 144], fill: u64) -> [F192; 9] {
+    fn val_message_cells(block: &[u8; 144], fill: u64) -> [F192; 9] {
         let mut b = *block;
         b[42..82].fill(0);
         message_cells(&b, fill)
@@ -487,10 +487,10 @@ mod tests {
     }
 
     /// Rows reading values: two chain steps, each reading its value from a slot and byte 62's padding from a second,
-    /// the first's value hinted and the second's the first's output, each placing its value at byte 0 of a fresh slot; a
-    /// node reading a sibling and the second step's output, placing its value at byte 6 of two fresh cells; and an even
-    /// row without values placing its value at byte 14 of three cells holding other bytes. Each writes its Keccak-256,
-    /// and the proof verifies. An input bit a slot's read pins, flipped, does not verify.
+    /// the first's value hinted and the second's the first's output, each placing its value at byte 0 of a fresh slot;
+    /// a node reading a sibling and the second step's output, placing its value at byte 6 of two fresh cells; and an
+    /// even row without values placing its value at byte 14 of three cells holding other bytes. Each writes its
+    /// Keccak-256, and the proof verifies. An input bit a slot's read pins, flipped, does not verify.
     #[test]
     fn value_and_placed_rows_prove() {
         let pi = [w(7), w(11)];
@@ -503,24 +503,22 @@ mod tests {
         let node = th(&[&prefix(3)[..], &sib, &s2].concat());
         let even_msg = bytes(120, 41);
         let even = th(&even_msg);
-        let step = |tag: u8, x: &[u8]| value_cells(&padded(&[&prefix(tag)[..], x].concat()), 0x5a5a);
+        let step = |tag: u8, x: &[u8]| val_message_cells(&padded(&[&prefix(tag)[..], x].concat()), 0x5a5a);
         let (c1, c2) = (step(1, &x0), step(2, &s1));
-        let c3 = value_cells(&padded(&[&prefix(3)[..], &sib, &s2].concat()), 0x5a5a);
+        let c3 = val_message_cells(&padded(&[&prefix(3)[..], &sib, &s2].concat()), 0x5a5a);
         let c4 = message_cells(&padded(&even_msg), 0xdead);
-        // A step's message cells hold no value byte and no padding there, byte 62's in its second value cell; a node's
-        // tail holds byte 82's padding.
+        // A step's message cells hold no value byte and no padding there, byte 62's in its second slot; a node's tail
+        // holds byte 82's padding.
         assert!(c1[3..8].iter().all(|c| c.is_zero()) && c1[2].c1 == limb(&[&prefix(1)[40..], &[0; 6]].concat(), 0));
         assert_eq!(c3[5], F192::new(1 << 16, 0, 0));
         let mut at6 = vec![0; 32];
         at6[6..26].copy_from_slice(&node);
         let mut at14 = around.clone();
         at14[14..34].copy_from_slice(&even);
-        // Rows at message cells 120, 140, 160 and 180, each followed by its zero capacity; the even row's value slots
-        // zero cells from 12.
+        // Rows at message cells 120, 140, 160 and 180; the capacity and the even row's slots zero cells from 12.
         let mut prog: Vec<Op> = (12..20).map(|c| set(c, F192::ZERO)).collect();
         for (cells, at) in [(&c1, 120), (&c2, 140), (&c3, 160), (&c4, 180)] {
             prog.extend(cells.iter().zip(at..).map(|(&c, o)| set(o, c)));
-            prog.extend((at + 9..at + 13).map(|o| set(o, F192::ZERO)));
         }
         let slots = [
             (slot(&x0), 40),
@@ -535,7 +533,7 @@ mod tests {
             m: [at, at + 1, at + 2, at + 3],
             tail: at + 4,
             b8: at + 8,
-            cap: at + 9,
+            cap: 12,
             out,
             x,
             flags,
@@ -551,7 +549,7 @@ mod tests {
             row(160, [50, 60], 82, placed(true, 6)),
             row(180, [16, 18], 100, placed(false, 14)),
         ]);
-        while prog.len() % 64 != 63 {
+        while prog.len() < 63 {
             prog.push(set(200 + prog.len() as u32, F192::ONE));
         }
         prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
@@ -568,8 +566,7 @@ mod tests {
         );
         let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&program, &pi, &proof).expect("the rows verify");
-        // The node's input with bit 0 of lane 9 flipped, its write that input's output: the value cell `x1`'s read pins
-        // it.
+        // The node's input with bit 0 of lane 9 flipped, its write that input's output: the slot `x1`'s read pins it.
         let mut exec = execute(&program, &[], pi).unwrap();
         exec.trace.keccak_inputs[2][9] ^= 1;
         let mut out = exec.trace.keccak_inputs[2];
@@ -580,7 +577,7 @@ mod tests {
             exec.mem.cell_mut(82 + k).word = c;
         }
         let (proof, _) = prove_execution(&program, exec, pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &pi, &proof).expect_err("a node off its value cell verifies");
+        verify(&program, &pi, &proof).expect_err("a node off its slot verifies");
     }
 
     /// The last slot in a frame other than main's is an ordinary slot: the machine halts in the

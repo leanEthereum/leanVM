@@ -128,42 +128,18 @@ mod tests {
         }
     }
 
-    /// A placed write that is no flag, both write modes or none, the odd output layout for a placed write, and the
-    /// value slots on an odd row encode no word.
+    /// A placed write at an odd byte or from byte 16 is no flag bit, and flags the verifier rejects, here two write
+    /// modes, encode no word.
     #[test]
     fn invalid_keccak_flags_have_no_word() {
         use crate::KeccakFlags;
-        let state = KeccakFlags {
-            state: true,
-            val: true,
-            ..KeccakFlags::default()
-        };
-        assert_eq!(state.word(), Some(0xc));
-        assert_eq!(KeccakFlags { in_odd: true, ..state }.word(), None);
-        assert_eq!(KeccakFlags { state: false, ..state }.word(), None);
         let placed = |o| KeccakFlags {
-            state: false,
             place: Some(o),
-            ..state
+            ..KeccakFlags::default()
         };
         assert!(placed(14).word().is_some());
         assert_eq!(placed(16).word(), None);
         assert_eq!(placed(3).word(), None);
-        assert_eq!(
-            KeccakFlags {
-                place: Some(0),
-                ..state
-            }
-            .word(),
-            None
-        );
-        assert_eq!(
-            KeccakFlags {
-                out_odd: true,
-                ..placed(0)
-            }
-            .word(),
-            None
-        );
+        assert_eq!(KeccakFlags { two: true, ..placed(0) }.word(), None);
     }
 }

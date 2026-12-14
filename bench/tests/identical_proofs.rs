@@ -236,12 +236,12 @@ fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
         (limb(lo), limb(hi))
     });
     let cap = std::array::from_fn(|k| (a[17 + 2 * k], a[18 + 2 * k]));
-    let slots = slot_cells(model, &a).map(|[lo, hi, _]| (lo, hi));
+    let slots = slot_cells(model, &a).map(|[lo, hi]| (lo, hi));
     let mut h = a;
     keccak256::keccak_f(&mut h);
     let prior = std::array::from_fn(|_| rng.next());
     let mut out = [None; 13];
-    for (k, [lo, hi, _]) in writes(model, &h, prior) {
+    for (k, [lo, hi]) in writes(model, &h, prior) {
         out[k as usize] = Some((lo, hi));
     }
     Case {
@@ -314,9 +314,6 @@ fn keccak_rows_of_every_flag_word_follow_the_model() {
     assert_proves_identically(&model_program(&cases), &[], &[1], "every flag word");
 }
 
-/// A row whose cells hold bits their reads pin otherwise is refused by both provers alike: under `val` a message cell
-/// with a value byte set (lane 5, lane 9's low half) or a slot with a byte from 18 on set, without `val` a slot set. A
-/// flag word no verifier accepts, `val` on an odd row, is no program.
 /// A `KECCAK` row with two faults, a set top limb in a read cell and a capacity cell past the address space, is refused
 /// with the same fault by both provers: every address before any read.
 #[test]
@@ -351,6 +348,9 @@ fn keccak_faults_are_reported_in_one_order() {
     assert!(refused.is_err());
 }
 
+/// A row whose cells hold bits their reads pin otherwise is refused by both provers alike: under `val` a message cell
+/// with a value byte set (lane 5's byte 42, lane 9) or a slot with a byte from 20 on set, without `val` a slot set. A
+/// flag word no verifier accepts, `val` on an odd row, is no program.
 #[test]
 fn keccak_rows_breaking_a_read_are_refused_identically() {
     /// A message cell's limb, or a slot cell's.

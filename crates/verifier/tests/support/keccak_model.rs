@@ -84,7 +84,7 @@ pub fn input_bytes(a: &[u64; 25]) -> [u8; 200] {
 }
 
 /// The limb on `lane` of a message cell that a row of `fl` with input `a` reads. A limb with no lane is the fill limb
-/// `fill`. Under `val` the input's bytes 42 to 81 are the value cells', zero in the message cells.
+/// `fill`. Under `val` the input's bytes 42 to 82 are the value slots', zero in the message cells.
 pub fn message_limb(fl: Flags, a: &[u64; 25], lane: Option<usize>, fill: u64) -> u64 {
     let Some(l) = lane else {
         return fill;
@@ -100,14 +100,14 @@ pub fn message_limb(fl: Flags, a: &[u64; 25], lane: Option<usize>, fill: u64) ->
 
 /// The four cells the value slots `o_x0` and `o_x1` read: under `val` input bytes 42 to 62 and 62 to 82, each at a
 /// slot's bytes 0 to 20, zero at its bytes 20 to 32; zero without.
-pub fn slot_cells(fl: Flags, a: &[u64; 25]) -> [[u64; 3]; 4] {
+pub fn slot_cells(fl: Flags, a: &[u64; 25]) -> [[u64; 2]; 4] {
     if !fl.val {
-        return [[0; 3]; 4];
+        return [[0; 2]; 4];
     }
     let bytes = input_bytes(a);
     let slot = |at: usize| {
         let v = &bytes[at..at + 20];
-        [[le(&v[..8]), le(&v[8..16]), 0], [le(&v[16..]), 0, 0]]
+        [[le(&v[..8]), le(&v[8..16])], [le(&v[16..]), 0]]
     };
     let ([c0, c1], [c2, c3]) = (slot(42), slot(62));
     [c0, c1, c2, c3]
@@ -120,7 +120,7 @@ pub fn placed_cells(o: usize) -> usize {
 
 /// The cells a row of `fl` writes from `out` on, `(offset, value)`, the output `h`, a placed write's cells' prior
 /// bytes `prior` (six limbs, the first `2 placed_cells(o)` read).
-pub fn writes(fl: Flags, h: &[u64; 25], prior: [u64; 6]) -> Vec<(u64, [u64; 3])> {
+pub fn writes(fl: Flags, h: &[u64; 25], prior: [u64; 6]) -> Vec<(u64, [u64; 2])> {
     if let Some(o) = fl.place {
         let mut bytes = [0u8; 48];
         for (k, limb) in prior.iter().enumerate() {
@@ -128,12 +128,7 @@ pub fn writes(fl: Flags, h: &[u64; 25], prior: [u64; 6]) -> Vec<(u64, [u64; 3])>
         }
         bytes[o..o + 20].copy_from_slice(&value(h));
         return (0..placed_cells(o))
-            .map(|c| {
-                (
-                    c as u64,
-                    [le(&bytes[16 * c..16 * c + 8]), le(&bytes[16 * c + 8..16 * c + 16]), 0],
-                )
-            })
+            .map(|c| (c as u64, [le(&bytes[16 * c..][..8]), le(&bytes[16 * c + 8..][..8])]))
             .collect();
     }
     (0..if fl.two { 2 } else { 13 })
@@ -144,7 +139,7 @@ pub fn writes(fl: Flags, h: &[u64; 25], prior: [u64; 6]) -> Vec<(u64, [u64; 3])>
                 (Some(2 * k - 1), Some(2 * k))
             };
             let lane = |l: Option<usize>| l.map_or(0, |l| h[l]);
-            (k as u64, [lane(lo), lane(hi), 0])
+            (k as u64, [lane(lo), lane(hi)])
         })
         .collect()
 }
