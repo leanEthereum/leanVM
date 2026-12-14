@@ -92,8 +92,7 @@ fn known_answer() {
     // 2^10, over the framed message.
     let (p, root) = (&pk_bytes[..N], &pk_bytes[N..]);
     let sk_prf = &keys(&seed)[N..];
-    let prf = |context: &[u8; 18]| keccak256::hash(&[sk_prf, p, &[0, 18], context, &message].concat());
-    let first = prf(&CONTEXT);
+    let first = keccak256::hash(&[sk_prf, p, &[0, 18], &CONTEXT, &message].concat());
     let start = u128::from_be_bytes(first[4..N].try_into().unwrap());
     assert_eq!(sig_bytes[..4], first[..4]);
     let r = u128::from_be_bytes(sig_bytes[4..N].try_into().unwrap());

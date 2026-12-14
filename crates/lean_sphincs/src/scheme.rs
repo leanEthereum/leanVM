@@ -309,21 +309,23 @@ fn next_randomizer(mut r: Digest) -> Digest {
     r
 }
 
-/// `sign`. Deterministic and stateless. A key signs at most [`SIGNATURE_LIMIT`] messages. Each call builds the kept
-/// part of the top tree again, as [`key_gen`] does: about 629 thousand permutations, before the signature's own.
+/// `sign`. Deterministic and stateless. A key takes at most [`SIGNATURE_LIMIT`] signing requests. Each call builds
+/// the kept part of the top tree again, as [`key_gen`] does: about 629 thousand permutations, before the signature's
+/// own.
+///
+/// The calls, in order: [`key_gen`]'s; `PRF_msg`; the randomizer search, one `H_msg` per attempt from `PRF_msg`'s
+/// output on, until the index's top leaf is kept; each FORS tree in turn, its secrets' SHAKE256, its leaves and its
+/// levels, then the FORS key; then per layer, bottom first, the encoding counter search, the chain starts' SHAKE256
+/// and each chain to its digit, then for the two lower layers the whole tree again (each one-time key's secrets,
+/// chains and public key, then the levels). The top layer's path reads the kept levels and the surrogates. The FORS
+/// leaves, the nodes of a level, and the one-time keys' chains of a rebuilt tree are hashed together: they do not
+/// depend on each other.
 ///
 /// # Panics
 ///
 /// Where the specification's `sign` fails: when none of `2^32` randomizers gives an index whose top leaf is kept, or
 /// none of `2^32` encoding counters of a layer gives a codeword, each with probability below `2^-1000`: impossible in
 /// practice.
-///
-/// The calls, in order: [`key_gen`]'s; `PRF_msg`; the randomizer search, one `H_msg` per attempt from `PRF_msg`'s output on, until
-/// the index's top leaf is kept; each FORS tree in turn, its secrets' SHAKE256, its leaves and its levels, then the
-/// FORS key; then per layer, bottom first, the encoding counter search, the chain starts' SHAKE256 and each chain to its
-/// digit, then for the two lower layers the whole tree again (each one-time key's secrets, chains and public key, then
-/// the levels). The top layer's path reads the kept levels and the surrogates. The FORS leaves, the nodes of a level,
-/// and the one-time keys' chains of a rebuilt tree are hashed together: they do not depend on each other.
 #[cfg(feature = "std")]
 pub fn sign(secret_key: &SecretKey, message: &Message) -> LeanSphincsSignature {
     let key = &ExpandedKey::new(secret_key);

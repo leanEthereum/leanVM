@@ -2,7 +2,7 @@
 //! target-sum code that replaces the Winternitz checksum (WOTS+C), hashed as
 //! FIPS 205's WOTS+ is (§5).
 //!
-//! A codeword is `v` chunks summing to `T`. Two distinct words of equal sum
+//! A codeword is `v` digits summing to `T`. Two distinct words of equal sum
 //! cannot be ordered componentwise, so revealing chain position `x_i` on every
 //! chain gives a forger nothing: any other codeword needs a position below one
 //! of the revealed ones, a preimage of a chain step. The price is that most
@@ -95,7 +95,7 @@ pub fn codeword(encoding: &keccak256::Hash) -> Option<[u8; V]> {
     (x.iter().map(|&d| usize::from(d)).sum::<usize>() == TARGET_SUM).then_some(x)
 }
 
-/// `Wots.sign`: the LEAST admissible counter, and the chain value each chunk
+/// `Wots.sign`: the LEAST admissible counter, and the chain value each digit
 /// opens. Deterministic in its inputs, which is what keeps one key to one
 /// codeword per message: a resumed or randomized search would leak two
 /// incomparable codewords.

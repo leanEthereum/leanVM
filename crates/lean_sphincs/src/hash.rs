@@ -2,14 +2,14 @@
 //!
 //! `F`, `H` and `T_l` are one function, [`th`]: `Th(P, A, x) = Trunc_n(Keccak-256(P | A | x))`, `P` = `PK.seed`, `A`
 //! FIPS 205's 22-byte compressed address ([`adrs`]) and `x` the `n`-byte values concatenated, no padding: value `k`
-//! starts at byte `40 + n k`.
+//! starts at byte `42 + n k`.
 //!
 //! The secrets are SHAKE256, a function other than Keccak-256, of `P | A | SK.seed`, one call per one-time key, per
 //! FORS tree and for a key's surrogates, `A` of type `WOTS_PRF`, `FORS_PRF` or `SURROGATE`; the key derivation's call
 //! has type `KEYS`, `KEYS_PREFIX` for `P`. Distinct Keccak-256 calls of one key differ: in the address after `P`, or,
-//! a key's encoding attempts sharing one, in the counter. The encoding's input has a type of its own; `PRF_msg`'s input
-//! (`SK.prf | P | FRAME | M`, 112 bytes) and the message digest's (`R | P | root | FRAME | M`, 120 bytes) have lengths no
-//! `Th` input has.
+//! a key's encoding attempts sharing one, in the counter. The encoding's input has a type of its own. `PRF_msg`'s input
+//! (`SK.prf | P | FRAME | M`, 112 bytes) and the message digest's (`R | P | root | FRAME | M`, 120 bytes) have lengths
+//! no `Th` input has.
 
 use keccak256::Hasher;
 pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, adrs, th, th_digests};

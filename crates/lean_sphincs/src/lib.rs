@@ -11,10 +11,10 @@
 //!
 //! A key keeps the first `2^10` leaves of the top tree ([`KEPT_HEIGHT`]), and the nodes above them are surrogates,
 //! secrets of the key: an idea from Conduition's hypertree pruning. `SK.seed`, 32 bytes, is the only secret: one
-//! SHAKE256 call on it, under the scheme's tag, `b = 10` and the `KEYS` address, gives `PK.seed` and a 32-byte `SK.prf`,
-//! and one call per one-time key, per FORS tree and for the surrogates gives their secrets. Key generation builds the
-//! kept part of the top tree for `PK.root` ([`key_gen`]); signing builds it again, searches a randomizer whose index
-//! lands in it, then builds the FORS instance and the two trees below ([`sign`]).
+//! SHAKE256 call on it, under the scheme's tag, `b = 10` and the `KEYS` address, gives `PK.seed` and a 32-byte
+//! `SK.prf`, and one call per one-time key, per FORS tree and for the surrogates gives their secrets. Key generation
+//! builds the kept part of the top tree for `PK.root` ([`key_gen`]). Signing builds it again, searches a randomizer
+//! whose index lands in it, then builds the FORS instance and the two trees below ([`sign`]).
 //!
 //! The default `std` feature provides [`key_gen`] and [`sign`]. Verification works without std, and allocates nothing.
 
@@ -42,8 +42,8 @@ use keccak256::permutations;
 /// `b`: the height of the subtree of the top tree a key keeps, its first `2^b` leaves.
 pub const KEPT_HEIGHT: usize = 10;
 
-/// You should never make more than [`SIGNATURE_LIMIT`] signing requests with one key, repeated requests included, in
-/// order to keep 159 bits of SUF security in the random-permutation model.
+/// You should never make more than [`SIGNATURE_LIMIT`] signing requests with one key, repeated requests included, to
+/// keep 159 bits of SUF security in the random-permutation model.
 pub const SIGNATURE_LIMIT: u64 = 130_687;
 
 /// number of bytes in a secret key
@@ -115,8 +115,8 @@ pub mod internals {
     /// `a`: the height of a FORS tree.
     pub const FORS_HEIGHT: usize = 10;
 
-    /// The digest's bytes that hold the FORS leaves, `a` bits a tree, most significant first, the bits past them unread;
-    /// the index follows, in the next five bytes (`digest_fields`).
+    /// The digest's bytes that hold the FORS leaves, `a` bits a tree, most significant first, the bits past them
+    /// unread. The index follows, in the next five bytes ([`digest_fields`]).
     pub const MD_BYTES: usize = (FORS_TREES * FORS_HEIGHT).div_ceil(8);
 
     /// One FORS tree's opening: the secret, then the path.
