@@ -134,5 +134,96 @@ theorem keyHash {input : List UInt8} (hP : (cellsBytes P).take (rate * B) = padB
   rw [← absorbChunks_take, hP, outputValue_eq_take, ← hB, ← keccak256_eq_absorbChunks]
   rfl
 
+/-! ## The blocks as commands -/
+
+variable {X : Type}
+
+/-- Block `b ≥ 1`'s rate cell `j` (`stream_hash`'s `x[j]`): stream cell `17 b / 2 + j`, the grid's
+if it is at most `last`, added to the state cell the block before wrote; past `last` the state
+cell alone, cell `8` of the last block plus `CLOSE`. -/
+def streamX (grid states : ℕ → Tm X) (last B b j : ℕ) : Tm X :=
+  if 17 * b / 2 + j ≤ last then .add (grid (17 * b / 2 + j - gridStart)) (states (13 * (b - 1) + j))
+  else if j = 8 ∧ b + 1 = B then .add (states (13 * (b - 1) + j)) kClose
+  else states (13 * (b - 1) + j)
+
+/-- Block `b ≥ 1`'s seventeen reads: the nine rate cells, the state's capacity, zero slots. -/
+def streamIns (grid states : ℕ → Tm X) (last B b : ℕ) : List (Tm X) :=
+  (List.range 9).map (streamX grid states last B b) ++
+    (List.range 4).map (fun c => states (13 * (b - 1) + 9 + c)) ++ zeroRun
+
+/-- Block `b ≥ 1`'s flags among `B`: its layout; the last places its value at byte `0`, the others
+write their states in the next block's layout. -/
+def streamFlags (B b : ℕ) : KeccakFlags :=
+  if b + 1 = B then ⟨{ odd := inLayout b, place := some 0 }, by cases inLayout b <;> decide⟩
+  else ⟨{ odd := inLayout b, state := true, outOdd := inLayout (b + 1) },
+    by cases inLayout b <;> cases inLayout (b + 1) <;> decide⟩
+
+/-- Block `b ≥ 1`'s command. -/
+def streamBlock (grid states : ℕ → Tm X) (out : List (Tm X)) (last B b : ℕ) : Cmd X :=
+  .keccak (streamIns grid states last B b)
+    (if b + 1 = B then out else (List.range 13).map fun c => states (13 * b + c)) (streamFlags B b)
+
+/-- Block `0`'s command: the value slots `vals 0..4`, the stream's cells `0` to `4` and the grid's
+first four. -/
+def streamFirst (c0 t kp : Tm X) (vals grid states : ℕ → Tm X) : Cmd X :=
+  .keccak ([c0, t, kp, kn 0, kn 0, grid 0, grid 1, grid 2, grid 3] ++ zeroRun ++
+    [vals 0, vals 1, vals 2, vals 3]) ((List.range 13).map states)
+    ⟨{ val := true, state := true, outOdd := true }, by decide⟩
+
+/-- **`stream_hash`'s commands**: `B` blocks. -/
+def streamHash (c0 t kp : Tm X) (vals grid states : ℕ → Tm X) (out : List (Tm X)) (last B : ℕ) :
+    List (Cmd X) :=
+  streamFirst c0 t kp vals grid states ::
+    (List.range' 1 (B - 1)).map (streamBlock grid states out last B)
+
+/-- The stream's cells from `9` on under a valuation, `CLOSE` added at the last block's cell `8`. -/
+def streamTail (ρ : X → E) (grid : ℕ → Tm X) (last B : ℕ) : List E :=
+  (List.range (17 * (B - 1) / 2 + 8 - 8)).map fun i =>
+    (if 9 + i ≤ last then (grid (9 + i - gridStart)).eval ρ else 0) +
+      if 9 + i = 17 * (B - 1) / 2 + 8 then word (2 ^ 63) 0 else 0
+
+/-- **The stream's cells `P`**: block `0`'s merged cells, then the tail. -/
+def streamCells (ρ : X → E) (c0 t kp : Tm X) (vals grid : ℕ → Tm X) (last B : ℕ) : List E :=
+  valBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((grid 1).eval ρ) ((grid 2).eval ρ)
+    ((grid 3).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ) ++
+    streamTail ρ grid last B
+
+/-! ## Sound -/
+
+section Sound
+
+variable {rd : Reader} {ρ : X → E} {c0 t kp : Tm X} {vals grid states : ℕ → Tm X} {out : List (Tm X)}
+  {last B : ℕ}
+
+theorem length_thBlock (c0 t a n1 s0 s1 u0 u1 : E) (rest : List E) :
+    (thBlock c0 t a n1 s0 s1 u0 u1 rest).length = 42 + 20 + 20 + 6 + 8 + 16 * rest.length := by
+  simp [thBlock, K.toBytes, wordBytes]
+  omega
+
+/-- A block with at least `136` bytes absorbs the same with anything after them. -/
+theorem xorRate_append_of_le {bs : List UInt8} (h : 136 ≤ bs.length) (R : List UInt8) :
+    xorRate zeroState (bs ++ R) = xorRate zeroState bs := by
+  rw [← xorRate_take _ (bs ++ R), ← xorRate_take _ bs, List.take_append_of_le_length (by simpa [rate] using h)]
+
+/-- The stream's cell `k` for `9 ≤ k ≤ 17 (B - 1) / 2 + 8`. -/
+theorem streamCells_getD (ρ : X → E) (c0 t kp : Tm X) (vals grid : ℕ → Tm X) (last B : ℕ) {k : ℕ}
+    (h9 : 9 ≤ k) (hk : k ≤ 17 * (B - 1) / 2 + 8) :
+    (streamCells ρ c0 t kp vals grid last B).getD k 0 =
+      (if k ≤ last then (grid (k - gridStart)).eval ρ else 0) +
+        if k = 17 * (B - 1) / 2 + 8 then word (2 ^ 63) 0 else 0 := by
+  have hl : (valBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((grid 1).eval ρ)
+      ((grid 2).eval ρ) ((grid 3).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ)
+      ((vals 3).eval ρ)).length = 9 := rfl
+  unfold streamCells
+  rw [List.getD_append_right _ _ _ _ (by omega)]
+  simp only [hl, streamTail]
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega)]
+  simp only [Option.map_some, Option.getD_some, show 9 + (k - 9) = k by omega]
+
+theorem streamCells_getD_eight (ρ : X → E) (c0 t kp : Tm X) (vals grid : ℕ → Tm X) (last B : ℕ) :
+    (streamCells ρ c0 t kp vals grid last B).getD 8 0 = (grid 3).eval ρ := rfl
+
+end Sound
+
 end
 end LeanVM.Guest.B1.Sig
