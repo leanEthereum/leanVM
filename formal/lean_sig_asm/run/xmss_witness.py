@@ -80,20 +80,27 @@ def instr_directives(asm_lines, name):
     raise SystemExit(f"{name}: no .Lfunc_end label in the reference assembly")
 
 
-# `elf_witness.py --scheme xmss` exits with this code when a function holds a `.p2align` that pads
-# zero bytes: Kraken's `Layout` gives every `.instr` a positive size, so no layout places it.
-EXIT_ZERO_PAD = 3
+def zero_pad_table(asm_path):
+    """`rustc/ingest/zero_aligns.py`'s table next to `asm_path` (`<stem>.aligns`): each function's
+    count of body alignment directives, and the indices among them that pad zero bytes."""
+    table = {}
+    for line in pathlib.Path(asm_path).with_suffix(".aligns").read_text().splitlines():
+        if not line or line.startswith("#"):
+            continue
+        name, count, zeros = line.split()
+        table[name] = (int(count), set() if zeros == "-" else {int(z) for z in zeros.split(",")})
+    return table
 
 
-def zero_pad_aligns(dirs, merged):
-    """The `.p2align` directives of `dirs` (index, line number) that `merged` shows pad no bytes."""
-    zero, j = [], 0
-    for k, (lineno, text) in enumerate(dirs):
-        if text.startswith(".p2align") and not (j < len(merged) and merged[j][1]):
-            zero.append((k, lineno))
-        else:
-            j += 1
-    return zero
+def placed_directives(dirs, name, table):
+    """`dirs` without the alignment directives that pad zero bytes, as the ingestion leaves them
+    out: Kraken's `Layout` gives every `.instr` a positive size, so no layout places them."""
+    aligns = [k for k, (_, text) in enumerate(dirs) if text.startswith(".p2align")]
+    count, zeros = table.get(name, (0, set()))
+    if len(aligns) != count:
+        raise SystemExit(f"{name}: {len(aligns)} alignment directives, the zero-padding table says {count}")
+    drop = {aligns[i] for i in zeros}
+    return [d for k, d in enumerate(dirs) if k not in drop]
 
 
 def inspect_elf(cle, arch, asm_path, elf_path, clang, objdump):
@@ -209,21 +216,13 @@ def inspect_elf(cle, arch, asm_path, elf_path, clang, objdump):
         fn_sizes = {}
         if arch == "x86_64":
             asm_lines = pathlib.Path(asm_path).read_text().splitlines()
+            table = zero_pad_table(asm_path)
             for name, (vaddr, rsize) in funcs.items():
                 merged = extract_x64_instr_sizes(elf_path, vaddr, rsize, objdump)
-                dirs = instr_directives(asm_lines, name)
+                dirs = placed_directives(instr_directives(asm_lines, name), name, table)
                 if len(merged) != len(dirs):
-                    zero = zero_pad_aligns(dirs, merged)
-                    if zero and len(merged) + len(zero) == len(dirs):
-                        where = ", ".join(f"directive {k} (line {ln})" for k, ln in zero)
-                        print(
-                            f"{name}: {len(zero)} `.p2align` pad zero bytes in the ELF ({where} of {asm_path}); "
-                            f"Kraken's layout gives every directive a positive size, so no witness places {name}",
-                            file=sys.stderr,
-                        )
-                        raise SystemExit(EXIT_ZERO_PAD)
                     raise SystemExit(
-                        f"{name}: {len(merged)} instruction sizes in the ELF, {len(dirs)} instruction directives in {asm_path}"
+                        f"{name}: {len(merged)} instruction sizes in the ELF, {len(dirs)} placed directives in {asm_path}"
                     )
                 fn_sizes[name] = [n for n, _ in merged]
 

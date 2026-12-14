@@ -6,10 +6,8 @@
 #      `XmssVerifier.verify_correct` / `verify_confined` on it with the valid known answer and the
 #      adversarial edge layouts (`elf_witness.py`), and check that witness with Lean, requiring every
 #      `#print axioms` line to be `[propext, Classical.choice, Quot.sound]`.
-#      A function with a `.p2align` that pads zero bytes cannot be placed by the layout that
-#      `elf_witness.py` builds: it then exits 3 and names the directives, and this script skips
-#      that architecture's generated witness with that reason. In the current pin, x86-64
-#      `xmss_verify` has two such pads.
+#      The layout leaves out the alignment directives that pad zero bytes, as the ingested
+#      programs do (`rustc/asm/*.aligns`).
 #   3. The compiled checker of `XmssAsm.Statement.Binary{X64,Arm}.LinkedElfVerifyConfined .none`
 #      (`check-linked-elf-xmss-{x64,arm} --no-wrappers`) must accept a linked file: its decoded
 #      bytes are the proved programs at a layout that `verify{X64,Arm}Elf` accepts, and a caller
@@ -89,7 +87,6 @@ check_witness_axioms() {
   fi
 }
 
-skipped=()
 for arch in aarch64 x86_64; do
   echo "=== 3. $arch: link, check-linked-elf.py, elf_witness.py, Lean witness ==="
   if [[ $arch == x86_64 ]]; then
@@ -98,16 +95,8 @@ for arch in aarch64 x86_64; do
     link_xmss_elf "$arch"
   fi
   python3 "$here/check-linked-elf.py" --scheme xmss --arch "$arch" "$tmp/xmss_$arch"
-  status=0
   python3 "$here/elf_witness.py" --scheme xmss --arch "$arch" --elf "$tmp/xmss_$arch" \
-    --kat-hex "$kat" --edge-layouts --out "$tmp/w_xmss_$arch.lean" || status=$?
-  if [[ $status -eq 3 ]]; then
-    echo "SKIPPED: $arch generated Lean witness: a placed function has .p2align pads of zero bytes (named above), which Kraken's layout cannot place"
-    skipped+=("$arch")
-    continue
-  elif [[ $status -ne 0 ]]; then
-    exit "$status"
-  fi
+    --kat-hex "$kat" --edge-layouts --out "$tmp/w_xmss_$arch.lean"
   check_witness_axioms "$tmp/w_xmss_$arch.lean" "$tmp/w_xmss_$arch.log"
 done
 
@@ -224,8 +213,4 @@ for arch in aarch64 x86_64; do
   "$bin/check-linked-elf-xmss-$suffix" --wrappers all "$tmp/libboth_$arch.so"
 done
 
-if [[ ${#skipped[@]} -gt 0 ]]; then
-  echo "=== leanXMSS linked-ELF checks passed; generated Lean witness skipped on: ${skipped[*]} ==="
-else
-  echo "=== leanXMSS linked-ELF checks passed ==="
-fi
+echo "=== leanXMSS linked-ELF checks passed ==="
