@@ -241,7 +241,7 @@ def xmssHints (pk : LeanXmss.PublicKeyFields) (index : LeanXmss.LeafIndex)
 from the layer's part of the signature `sig`: its codeword's digits, its key's stream (`keyStream`),
 its path's siblings, and the root the layer reaches, which the layer above signs. -/
 def sphincsLayer (P : List UInt8) (index layer : Nat) (sig signed : List UInt8) :
-    (List Nat × (Entry × Entry) × List UInt8) × List UInt8 :=
+    (List Nat × (Entry × Entry) × List (List UInt8)) × List UInt8 :=
   let (tree, leaf) := Sphincs.position index layer
   let wots := sig.take (4 + Sphincs.chainCount * Sphincs.valueBytes)
   let digits := Id.run (Sphincs.digits (m := Id) keccakF1600 P layer tree leaf signed (wots.take 4))
@@ -304,8 +304,8 @@ def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphi
   let layerSigs := sig.drop (Sphincs.valueBytes + Sphincs.forsTreeCount * openingBytes)
   let parts := [layerSigs.take lower, (layerSigs.drop lower).take lower, layerSigs.drop (2 * lower)]
   let layers := (parts.zipIdx.foldl
-    (fun (acc : List ((List Nat × (Entry × Entry) × List UInt8) × List UInt8) × List UInt8)
-        (part, layer) ↦
+    (fun (acc : List ((List Nat × (Entry × Entry) × List (List UInt8)) × List UInt8) ×
+        List UInt8) (part, layer) ↦
       let (read, next) := sphincsLayer P index layer part acc.2
       (acc.1 ++ [(read, part)], next)) ([], forsKey)).1
   let topParts := spTopWindows.flatMap fun w ↦
