@@ -252,12 +252,14 @@ def AtDigest (m : MachineData) : Prop :=
 
 /-- The registers of the FORS loop at its head `b33` before tree `c`: X9 `220`, X10 `3`, X11 the
 tree's big-endian word, X21 `base + 14464`, X23 the leaf shifted by 24, X24 `base + 16064` (the
-node address), X25 the leaves' address `base + 15272`, X26 `c`, X28 `136` (the buffer's size). -/
+node address), X25 the leaves' address `base + 15272`, X26 `c`, X28 `136` (the buffer's size),
+X20 hasher A's buffer `base + 7720`, X22 hasher A `base + 7520`. -/
 def ForsRegs (c : Nat) (m : MachineData) : Prop :=
   RegIs m .X9 220 ∧ RegIs m .X10 3 ∧ wordBytes (m.regs.getXReg .X11) = be64 r.tree0 ∧
     RegIs m .X21 (r.off 14464) ∧ RegIs m .X23 ((r.leaf0 <<< 24).toBitVec) ∧
     RegIs m .X24 (r.off 16064) ∧ RegIs m .X25 (r.off 15272) ∧
-    RegIs m .X26 (BitVec.ofNat 64 c) ∧ RegIs m .X28 136
+    RegIs m .X26 (BitVec.ofNat 64 c) ∧ RegIs m .X28 136 ∧ RegIs m .X20 (r.off 7720) ∧
+    RegIs m .X22 (r.off 7520)
 
 /-- **At `b33`** (after the digest), the FORS loop's head with no tree done: the index's words,
 `digest_fields`' result at `15264` (the index word, then the 17 leaves as words), the words the

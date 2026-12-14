@@ -66,7 +66,7 @@ theorem words_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun st ↦ st.pc = r.pc Sphincs.SphincsVerify.b33Offset ∧ r.AtFors st.data)
       ⟨m, r.pc Sphincs.SphincsVerify.b31Offset⟩ := by
-  obtain ⟨hK, h24, h48, hD, hL⟩ := hA
+  obtain ⟨hK, h24, h22, h48, hD, hL⟩ := hA
   have hlen := Run.length_dg r
   have hLl : (leavesBytes r.dg 17).length = 136 := by rw [length_leavesBytes]
   have hE := envF_ofMachine r m [] (fun _ ↦ 0)
@@ -103,6 +103,7 @@ theorem words_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
   have x25 := regIs_of_saved hS₂ rfl (regIs_ptrX hE hm₁ (y := .X25) (o := 15272) rfl)
   have x28 := regIs_of_saved hS₂ rfl (regIs_lit hm₁ (y := .X28) (c := 136) rfl)
   have x24 := regIs_of_saved hS₂ rfl (regIs_keep hm₁ rfl h24)
+  have x22 := regIs_of_saved hS₂ rfl (regIs_keep hm₁ rfl h22)
   have k12 := hkc₂ 12 _ (by rw [List.length_take, NativeRustc.length_wordBytes]; decide)
     (by rw [List.length_take, NativeRustc.length_wordBytes]; decide) w12
   have k15264 := hkc₂ 15264 _ (by rw [NativeRustc.length_wordBytes]; decide)
@@ -153,6 +154,12 @@ theorem words_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
       (.un .rev .W64 (.un (.ubfm 5 63) .W64 (.reg .X20))))) = _
     rw [show Sym.eval (r.env m₂) (.un .rev .W64 (.un (.ubfm 5 63) .W64 (.reg .X20))) =
       UnOp.apply .rev .W64 r.tree0.toBitVec by rw [← tree_of_idx r _ ex20]; rfl, bytes_rev64]
+  have x20' : Run.RegIs m₃ .X20 (r.off 7720) := by
+    unfold Run.RegIs
+    rw [hm₃.regs .X20 _ rfl]
+    simp only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64]
+    rw [show (r.env m₂).regs .X19 = r.off 7520 from x19, show (200#64) = BitVec.ofNat 64 200 from rfl,
+      Run.off_add]
   have x23' : Run.RegIs m₃ .X23 (r.leaf0 <<< 24).toBitVec := by
     have h := hm₃.regs .X23 _ rfl
     unfold Run.RegIs
@@ -163,7 +170,7 @@ theorem words_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre 
       (by rw [NativeRustc.length_wordBytes]; decide) k48, w72⟩,
     ⟨regIs_lit hm₃ (y := .X9) (c := 220) rfl, regIs_lit hm₃ (y := .X10) (c := 3) rfl, x11,
       regIs_keep hm₃ rfl x21, x23', regIs_keep hm₃ rfl x24, regIs_keep hm₃ rfl x25,
-      regIs_lit hm₃ (y := .X26) (c := 0) rfl, regIs_keep hm₃ rfl x28⟩,
+      regIs_lit hm₃ (y := .X26) (c := 0) rfl, regIs_keep hm₃ rfl x28, x20', regIs_keep hm₃ rfl x22⟩,
     hkb₃ 15264 _ (by rw [NativeRustc.length_wordBytes]; decide)
       (by rw [NativeRustc.length_wordBytes]; decide) k15264,
     by rw [← Run.leaves_eq]; exact hkb₃ 15272 _ (by rw [hLl]; decide) (by rw [hLl]; decide) hB₂⟩

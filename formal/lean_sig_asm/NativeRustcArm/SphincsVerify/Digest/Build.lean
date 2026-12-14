@@ -167,6 +167,7 @@ theorem Run.length_dInput (r : Run) : r.dInput.length = 120 := by
 /-- **After `b28`**: what the digest keeps, X23 and X24, the word at `48`, `H_msg` at `14464`. -/
 @[expose] def Hashed (r : Run) (m : MachineData) : Prop :=
   KeepD r m ∧ Run.RegIs m .X23 (r.off 14464) ∧ Run.RegIs m .X24 (r.off 16064) ∧
+    Run.RegIs m .X22 (r.off 7520) ∧
     r.WordAt m 48 (r.addr 740) ∧ BytesAt m.dmem (r.off 14464) r.dg
 
 omit [NativeRustcArm.Host] in
@@ -201,7 +202,7 @@ theorem build_b (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r
   refine Run.hashCallX r hp hpre hc (j' := Sphincs.SphincsVerify.b29Offset) b28B_in_code
     (by decide) run_b28B (by decide) hK hm hwf hE (o := 14464) (d := 16064) (n := 120) rfl rfl
     rfl (by decide) ⟨by decide, by decide⟩ (by decide) (bs := r.dInput) (Run.length_dInput r)
-    fun m₁ hm₁ hK₁ hkb ↦ ⟨?_, fun m₂ hK₂ hS₂ hkc₂ hB₂ ↦ .done _ ⟨rfl, hK₂, ?_, ?_, ?_, hB₂⟩⟩
+    fun m₁ hm₁ hK₁ hkb ↦ ⟨?_, fun m₂ hK₂ hS₂ hkc₂ hB₂ ↦ .done _ ⟨rfl, hK₂, ?_, ?_, ?_, ?_, hB₂⟩⟩
   · have p1 : BytesAt m₁.dmem (r.off 16064) ((r.sig.randomizer ++ r.pkBytes ++ frame.take 16).take 72) :=
       copy hm₁ (r := 0) (o := 16064) (r' := 0) (o' := 7520) (n := 72) rfl (by omega)
         (by decide) (by simp [Run.length_randomizer, r.hpk, length_frame]) (by
@@ -234,6 +235,7 @@ theorem build_b (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r
       p3 (by simp [Run.length_randomizer, r.hpk, length_frame])
   · exact regIs_of_saved hS₂ rfl (regIs_keep hm₁ rfl h23)
   · exact regIs_of_saved hS₂ rfl (regIs_keep hm₁ rfl h24)
+  · exact regIs_of_saved hS₂ rfl (regIs_ptrX hE hm₁ (y := .X22) (o := 7520) rfl)
   · exact hkc₂ 48 _ (by rw [NativeRustc.length_wordBytes]; decide) (by rw [NativeRustc.length_wordBytes]; decide)
       (hkb 48 _ (by rw [NativeRustc.length_wordBytes]; decide) (by rw [NativeRustc.length_wordBytes]; decide) h48)
 

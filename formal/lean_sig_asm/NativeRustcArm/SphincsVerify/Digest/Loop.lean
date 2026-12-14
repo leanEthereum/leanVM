@@ -34,13 +34,14 @@ def LoopInv (r : Run) (H : List UInt8) (c : Nat) (m : MachineData) : Prop :=
   c < 17 ∧ KeepD r m ∧ Run.RegIs m .X8 (BitVec.ofNat 64 (10 * c)) ∧
     Run.RegIs m .X9 (r.off (7520 + 8 * c)) ∧ Run.RegIs m .X10 (BitVec.ofNat 64 6) ∧
     Run.RegIs m .X23 (r.off 14464) ∧ Run.RegIs m .X24 (r.off 16064) ∧
-    r.WordAt m 48 (r.addr 740) ∧ BytesAt m.dmem (r.off 14464) H ∧
+    Run.RegIs m .X22 (r.off 7520) ∧ r.WordAt m 48 (r.addr 740) ∧ BytesAt m.dmem (r.off 14464) H ∧
     BytesAt m.dmem (r.off 7520) (leavesBytes H c)
 
 /-- **After the loop**: what the digest keeps, X24, the word at `48`, `H` at `14464`, the 17
 leaves at `7520`. -/
 def AfterLoop (r : Run) (H : List UInt8) (m : MachineData) : Prop :=
-  KeepD r m ∧ Run.RegIs m .X24 (r.off 16064) ∧ r.WordAt m 48 (r.addr 740) ∧
+  KeepD r m ∧ Run.RegIs m .X24 (r.off 16064) ∧ Run.RegIs m .X22 (r.off 7520) ∧
+    r.WordAt m 48 (r.addr 740) ∧
     BytesAt m.dmem (r.off 14464) H ∧ BytesAt m.dmem (r.off 7520) (leavesBytes H 17)
 
 end
@@ -158,7 +159,7 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
     {H : List UInt8} (hH : H.length = 32) {c : Nat} {m : MachineData} (hI : LoopInv r H c m) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ (st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b31Offset ∧ AfterLoop r H st.data) ∨
       (st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b30Offset ∧ LoopInv r H (c + 1) st.data)) ⟨m, r.pc NativeRustcArm.Sphincs.SphincsVerify.b30Offset⟩ := by
-  obtain ⟨hc, hK, h8, h9, h10, h23, h24, h48, hHb, hL⟩ := hI
+  obtain ⟨hc, hK, h8, h9, h10, h23, h24, h22, h48, hHb, hL⟩ := hI
   have hF : r.Frame m := hK.1
   have hwf := wf_frame2 hpre hF (a := 14464) (n := 32) (a' := 7520 + 8 * c) (n' := 8)
     (by omega) (by omega) (by omega) (fun _ ↦ 0)
@@ -212,7 +213,7 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
     exact hleaf
   by_cases hlast : c + 1 < 17
   · refine .done _ (.inr ⟨?_, hlast, hK', ?_, ?_, regIs_lit hm' rfl, ?_, regIs_keep hm' rfl h24,
-      h48', hH', hL''⟩)
+      regIs_keep hm' rfl h22, h48', hH', hL''⟩)
     · rw [hpc, decide_eq_true hlast]
       simp only [↓reduceIte]
       exact Run.label_of_block r hp Sphincs.SphincsVerify.b30_in_code rfl
@@ -228,7 +229,7 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
       simp [Sym.eval]
   · have hc16 : c = 16 := by omega
     subst hc16
-    refine .done _ (.inl ⟨?_, hK', regIs_keep hm' rfl h24, h48', hH', hL''⟩)
+    refine .done _ (.inl ⟨?_, hK', regIs_keep hm' rfl h24, regIs_keep hm' rfl h22, h48', hH', hL''⟩)
     rw [hpc, decide_eq_false hlast]
     simp only [Bool.false_eq_true, ↓reduceIte]
     rfl
@@ -257,13 +258,13 @@ theorem init_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun st ↦ st.pc = r.pc Sphincs.SphincsVerify.b30Offset ∧ LoopInv r r.dg 0 st.data)
       ⟨m, r.pc Sphincs.SphincsVerify.b29Offset⟩ := by
-  obtain ⟨hK, h23, h24, h48, hD⟩ := hH
+  obtain ⟨hK, h23, h24, h22, h48, hD⟩ := hH
   refine Run.frameFallD r hp hpre Sphincs.SphincsVerify.b29_in_code
     (j' := Sphincs.SphincsVerify.b30Offset) (by decide) (by decide) run_b29 (by decide) hK
     (knownOK_nil m) fun m₁ hm₁ hK₁ hkb ↦ .done _ ⟨rfl, by decide, hK₁,
       regIs_lit hm₁ (y := .X8) (c := 0) rfl, regIs_ptr hm₁ (y := .X9) (o := 7520) rfl,
       regIs_lit hm₁ (y := .X10) (c := 6) rfl, regIs_keep hm₁ rfl h23, regIs_keep hm₁ rfl h24,
-      hkb 48 _ (by rw [NativeRustc.length_wordBytes]; decide)
+      regIs_keep hm₁ rfl h22, hkb 48 _ (by rw [NativeRustc.length_wordBytes]; decide)
         (by rw [NativeRustc.length_wordBytes]; decide) h48,
       hkb 14464 _ (by rw [Run.length_dg]; omega) (by rw [Run.length_dg]; decide) hD,
       bytesAt_nil _ _⟩
