@@ -277,7 +277,7 @@ instance : MachineEncoding DerefMode where
   encodeValue | .cell => .constructor 0 [] | .pc => .constructor 1 [] | .fp => .constructor 2 []
 
 instance : MachineEncoding KeccakFlagBits := ⟨fun f ↦ .constructor 0 [encodeValue f.odd,
-  encodeValue f.outOdd, encodeValue f.outTwo, encodeValue f.outAll, encodeValue f.val,
+  encodeValue f.outOdd, encodeValue f.val, encodeValue f.state, encodeValue f.two,
   encodeValue f.place]⟩
 
 /-- A `KECCAK`'s flags: their bits (the proof of validity dropped). -/
@@ -325,8 +325,8 @@ instance : MachineEncoding LeanXmss.PublicKey := ⟨fun k ↦ .constructor 0 [en
 instance : MachineEncoding Sphincs.PublicKey := ⟨fun k ↦ .constructor 0 [encodeValue k.bytes]⟩
 
 instance : MachineEncoding LeanXmss.SignatureFields :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.leafIndex, encodeValue σ.randomizer,
-    encodeValue σ.chainValues, encodeValue σ.authenticationPath]⟩
+  ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.chainValues,
+    encodeValue σ.authenticationPath]⟩
 
 instance : MachineEncoding LeanXmss.Signature := ⟨fun σ ↦ .constructor 0 [encodeValue σ.bytes]⟩
 
