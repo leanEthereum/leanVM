@@ -151,14 +151,12 @@ theorem xh_xTail_word (he : e < 2 ^ 32) (hhis : ∀ k < 4, ρ (.his k) = word (e
   ring
 
 /-- **A chain step's row prefix** is `P ‖ address 0 0 0 e i j`, over the key pair's cell plus
-`chainAddr i j`. -/
+`adrsW i j`. -/
 theorem xh_chain_pre (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) (he : e < 2 ^ 32)
     (hhis : ∀ k < 4, ρ (.his k) = word (e / 2 ^ (8 * k)) 0) {i j : ℕ} (hi : i < 256) (hj : j < 256) :
     thPre ((xC0 : Tm XName).eval ρ) ((xTc : Tm XName).eval ρ)
-      ((Tm.add xKp (cn (chainAddr i j)) : Tm XName).eval ρ) = xChainPre h.pBytes e i j := by
-  have ha : (Tm.add xKp (cn (chainAddr i j)) : Tm XName).eval ρ = wordN (kpNum e) + wordN (chainAddr i j) := by
-    simp only [Tm.eval, xh_xKp_word he hhis]
-  rw [ha]
+      ((chainStepAddr xKp i j : Tm XName).eval ρ) = xChainPre h.pBytes e i j := by
+  rw [chainStepAddr_eval hi hj, xh_xKp_word he hhis]
   exact thPre_address (xh_xC0_bytes hw ho)
     (tcell_thPre (ty := 0) (xh_pBytes_drop h) (ho.p 4 (by decide)) (by norm_num)
       (by rw [xh_xTc_word hw ho he hhis]; simp))

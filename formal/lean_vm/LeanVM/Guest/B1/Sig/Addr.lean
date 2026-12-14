@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.ThRow
 public import LeanVM.Guest.B1.Sig.Bytes
+public import LeanVM.Guest.B1.Sig.WotsRef
 import LeanVM.Guest.Value.Tower
 public import Mathlib.Algebra.BigOperators.Intervals
 import Mathlib.Tactic.IntervalCases
@@ -222,20 +223,60 @@ theorem node_const_xor {z : ℕ} (hz : z < 256) (v : ℕ) : z * 2 ^ 40 + beW v =
 /-- The key pair's last two bytes as the guest's `kp`: byte `1` of the index low, byte `0` above. -/
 def kpNum (e : ℕ) : ℕ := e / 2 ^ 8 % 2 ^ 8 + 2 ^ 8 * (e % 2 ^ 8)
 
-/-- **A chain step's address word**: the key pair's cell plus `chainAddr i j`, for `i`, `j` below
+/-- A step's address constant `adrsW i j` for a word `j` below `256`: `w2 = i` at bit `40`, the last
+byte of `BE32(j)` at bit `72`. -/
+theorem adrsW_small {i j : ℕ} (hj : j < 256) : adrsW i j = i * 2 ^ 40 + j * 2 ^ 72 := by
+  have h1 : j / 2 ^ 24 = 0 := Nat.div_eq_of_lt (by omega)
+  have h2 : j / 2 ^ 16 = 0 := Nat.div_eq_of_lt (by omega)
+  have h3 : j / 2 ^ 8 = 0 := Nat.div_eq_of_lt (by omega)
+  unfold adrsW
+  rw [h1, h2, h3, Nat.mod_eq_of_lt hj]
+  simp
+
+/-- A chain step's address constants add up to `adrsW i j`: the step's word `adrsW 0 j` and the
+chain's `adrsW i 0`, disjoint bits. -/
+theorem adrsW_add {i j : ℕ} (hj : j < 256) : adrsW 0 j + adrsW i 0 = adrsW i j := by
+  rw [adrsW_small hj (i := 0), adrsW_small hj (i := i), adrsW_small (i := i) (j := 0) (by norm_num)]
+  ring
+
+open LeanVM.Guest.Ref LeanVM.Guest.Core in
+/-- **A chain step's address cell** `ja[j]` plus the chain's word: the key pair's cell plus
+`adrsW i j`, for `i`, `j` below `256` (the step's and the chain's constants have disjoint bits). -/
+theorem chainStepAddr_eval {X : Type} {ρ : X → E} {kp : Tm X} {i j : ℕ} (hi : i < 256) (hj : j < 256) :
+    (chainStepAddr kp i j).eval ρ = kp.eval ρ + wordN (adrsW i j) := by
+  have hx : adrsW 0 j ^^^ adrsW i 0 = adrsW 0 j + adrsW i 0 := by
+    rw [adrsW_small hj, adrsW_small (show 0 < 256 by norm_num),
+      show 0 * 2 ^ 40 + j * 2 ^ 72 = 2 ^ 72 * j by ring,
+      show i * 2 ^ 40 + 0 * 2 ^ 72 = i * 2 ^ 40 by ring, two_pow_mul_xor (by omega)]
+  have h00 : wordN (adrsW 0 0) = 0 := rfl
+  unfold chainStepAddr stepWord
+  by_cases hi0 : i = 0
+  · subst hi0
+    by_cases hj0 : j = 0
+    · subst hj0
+      simp [h00]
+    · simp [hj0, Tm.eval]
+  · by_cases hj0 : j = 0
+    · subst hj0
+      simp only [hi0, ↓reduceIte, Tm.eval, cn]
+    · simp only [hi0, hj0, ↓reduceIte, Tm.eval, cn, add_assoc]
+      rw [wordN_add, hx, adrsW_add hj]
+
+/-- **A chain step's address word**: the key pair's cell plus `adrsW i j`, for `i`, `j` below
 `256`: the key pair's last two bytes, `w2 = i`, `w3 = j`, big endian. -/
 theorem chainAddr_bytes {e i j : ℕ} (hi : i < 256) (hj : j < 256) {a : E}
-    (ha : a = wordN (kpNum e) + wordN (chainAddr i j)) :
+    (ha : a = wordN (kpNum e) + wordN (adrsW i j)) :
     addrBytes a =
       (HashSig.bigEndian 4 e).drop 2 ++ HashSig.bigEndian 4 i ++ HashSig.bigEndian 4 j := by
-  have hn : kpNum e ^^^ chainAddr i j = kpNum e + chainAddr i j := by
-    rw [chainAddr, show i * 2 ^ 40 + j * 2 ^ 72 = 2 ^ 40 * (i + 2 ^ 32 * j) by ring, Nat.xor_comm,
+  rw [adrsW_small hj] at ha
+  have hn : kpNum e ^^^ (i * 2 ^ 40 + j * 2 ^ 72) = kpNum e + (i * 2 ^ 40 + j * 2 ^ 72) := by
+    rw [show i * 2 ^ 40 + j * 2 ^ 72 = 2 ^ 40 * (i + 2 ^ 32 * j) by ring, Nat.xor_comm,
       two_pow_mul_xor (by unfold kpNum; omega)]
     ring
-  have hlt : kpNum e + chainAddr i j < 2 ^ 80 := by unfold kpNum chainAddr; omega
+  have hlt : kpNum e + (i * 2 ^ 40 + j * 2 ^ 72) < 2 ^ 80 := by unfold kpNum; omega
   rw [ha, wordN_add, hn, addrBytes_wordN (by omega)]
-  have : kpNum e + chainAddr i j = leNum [e / 2 ^ 8 % 256, e % 256, 0, 0, 0, i, 0, 0, 0, j] := by
-    simp only [leNum, kpNum, chainAddr]
+  have : kpNum e + (i * 2 ^ 40 + j * 2 ^ 72) = leNum [e / 2 ^ 8 % 256, e % 256, 0, 0, 0, i, 0, 0, 0, j] := by
+    simp only [leNum, kpNum]
     norm_num
     omega
   rw [this, show (10 : ℕ) = [e / 2 ^ 8 % 256, e % 256, 0, 0, 0, i, 0, 0, 0, j].length from rfl,
@@ -463,13 +504,14 @@ theorem nodeAddr_bytes {z v : ℕ} (hz : z < 256) :
 
 /-- **The high limb condition** (`th_one_holds`) of a chain step's address word. -/
 theorem chainAddr_shr16 {e i j : ℕ} (hi : i < 256) (hj : j < 256) {a : E}
-    (ha : a = wordN (kpNum e) + wordN (chainAddr i j)) : (a.limb 1).lane >>> 16 = 0 := by
-  have hn : kpNum e ^^^ chainAddr i j = kpNum e + chainAddr i j := by
-    rw [chainAddr, show i * 2 ^ 40 + j * 2 ^ 72 = 2 ^ 40 * (i + 2 ^ 32 * j) by ring, Nat.xor_comm,
+    (ha : a = wordN (kpNum e) + wordN (adrsW i j)) : (a.limb 1).lane >>> 16 = 0 := by
+  rw [adrsW_small hj] at ha
+  have hn : kpNum e ^^^ (i * 2 ^ 40 + j * 2 ^ 72) = kpNum e + (i * 2 ^ 40 + j * 2 ^ 72) := by
+    rw [show i * 2 ^ 40 + j * 2 ^ 72 = 2 ^ 40 * (i + 2 ^ 32 * j) by ring, Nat.xor_comm,
       two_pow_mul_xor (by unfold kpNum; omega)]
     ring
   rw [ha, wordN_add, hn]
-  exact wordN_limb1_shr16 (by unfold kpNum chainAddr; omega)
+  exact wordN_limb1_shr16 (by unfold kpNum; omega)
 
 /-- **The high limb condition** of a node's address word. -/
 theorem nodeAddr_shr16 {z v : ℕ} (hz : z < 256) {a : E} (ha : a = wordN (z * 2 ^ 40 + beW v)) :
@@ -480,7 +522,7 @@ theorem nodeAddr_shr16 {z v : ℕ} (hz : z < 256) {a : E} (ha : a = wordN (z * 2
 theorem kpAddr_bytes {e : ℕ} {a : E} (ha : a = wordN (kpNum e)) :
     addrBytes a = (HashSig.bigEndian 4 e).drop 2 ++ HashSig.bigEndian 4 0 ++ HashSig.bigEndian 4 0 :=
   chainAddr_bytes (i := 0) (j := 0) (by norm_num) (by norm_num) (by
-    rw [ha, wordN_add]; simp [chainAddr])
+    rw [ha, wordN_add]; simp [adrsW])
 
 /-- **The high limb condition** of the key pair's cell. -/
 theorem kpAddr_shr16 {e : ℕ} {a : E} (ha : a = wordN (kpNum e)) : (a.limb 1).lane >>> 16 = 0 := by
@@ -495,7 +537,7 @@ theorem thPre_xmss_step {c0 t a : E} {P : HashSig.PublicParameter} {p4 e ty i j 
     (hty : ty < 256) (hi : i < 256) (hj : j < 256)
     (h0 : cellBytes c0 = (HashSig.littleEndianBytes 20 P).take 16)
     (ht : t = wordN (p4 + 2 ^ 104 * ty + 2 ^ 112 * (e / 2 ^ 24 % 256) + 2 ^ 120 * (e / 2 ^ 16 % 256)))
-    (ha : a = wordN (kpNum e) + wordN (chainAddr i j)) :
+    (ha : a = wordN (kpNum e) + wordN (adrsW i j)) :
     thPre c0 t a = HashSig.littleEndianBytes 20 P ++ HashSig.address 0 0 ty e i j :=
   thPre_xmss h0 (tcell_thPre hP hp hty ht) (chainAddr_bytes hi hj ha)
 

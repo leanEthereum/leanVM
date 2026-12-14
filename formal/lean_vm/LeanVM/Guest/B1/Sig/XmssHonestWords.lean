@@ -72,16 +72,23 @@ variable (rd : Reader) (p : E) (pk : PublicKey) (e : LeafIndex) (m : Message) (s
 /-- The claim's hint, entry `i`. -/
 def xdH (i : ℕ) : E := (claimHint (xdRoot pk) (xdP pk) m.bytes.toList).getD i 0
 
-/-- The range rows' reads: the word `y * u16` and the two slots' second cells. -/
-def xdRangeIn (r : ℕ) : E × E × E :=
-  if r = 0 then (y * (keyStream (xdEnds pk e m sig)).2.getD 1 0, xdH pk m 0, xdH pk m 1)
-  else if r = 1 then (0, xdH pk m 2, xdH pk m 3)
-  else if r = 2 then (0, xdH pk m 4, xdH pk m 5)
-  else (0, (bytesCells (xdR sig)).getD 1 0, 0)
+/-- The range rows' reads: the message cell `2` and the two slots' four cells (`xRanges`). -/
+def xdRangeIn (r : ℕ) : E × E × E × E × E :=
+  if r = 0 then (y * (keyStream (xdEnds pk e m sig)).2.getD 1 0, xdH pk m 0, xdH pk m 1, xdH pk m 1, xdH pk m 2)
+  else if r = 1 then (0, xdH pk m 2, xdH pk m 3, xdH pk m 3, xdH pk m 4)
+  else if r = 2 then (0, xdH pk m 4, xdH pk m 5, 0, xdH pk m 0)
+  else (0, (bytesCells (xdR sig)).getD 0 0, (bytesCells (xdR sig)).getD 1 0,
+    (bytesCells (xdR sig)).getD 0 0, (bytesCells (xdR sig)).getD 1 0)
 
-/-- The value a range row's output holds. -/
-def xdSpare (a ua ub : E) : List UInt8 :=
-  outputValue (keccakF1600 (xorRate zeroState (thBlock 0 0 a 0 0 ua 0 ub [0, 0, 0])))
+/-- The value a range row's output holds: one permutation of its block (message cell `2` `c2`, the
+slots `a0 a1` and `b0 b1`). -/
+def xdSpare (c2 a0 a1 b0 b1 : E) : List UInt8 :=
+  outputValue (keccakF1600 (xorRate zeroState (thBlock 0 0 c2 0 a0 a1 b0 b1 [0, 0, 0])))
+
+/-- A range row's output value. -/
+def xdSpareOf (r : ℕ) : List UInt8 :=
+  xdSpare (xdRangeIn pk e m sig r).1 (xdRangeIn pk e m sig r).2.1 (xdRangeIn pk e m sig r).2.2.1
+    (xdRangeIn pk e m sig r).2.2.2.1 (xdRangeIn pk e m sig r).2.2.2.2
 
 /-- Every name but the stream blocks' states. -/
 def xdBase : XName → E
@@ -89,9 +96,7 @@ def xdBase : XName → E
   | .h i => xdH pk m i
   | .rnd j => (bytesCells (xdR sig)).getD j 0
   | .edge j => (keyStream (xdEnds pk e m sig)).2.getD j 0
-  | .spare j =>
-    (bytesCells (xdSpare (xdRangeIn pk e m sig (j / 2)).1 (xdRangeIn pk e m sig (j / 2)).2.1
-      (xdRangeIn pk e m sig (j / 2)).2.2)).getD (j % 2) 0
+  | .spare j => (bytesCells (xdSpareOf pk e m sig (j / 2))).getD (j % 2) 0
   | .his w => lowWord (e.val / 2 ^ (8 * w))
   | .win w => gen ^ (e.val / 2 ^ (8 * w) % 256)
   | .rcw w j => rangeW rd (e.val / 2 ^ (8 * w) % 256) j
