@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.KeyGrid
-public import Spec.Prover.Guest
+public import Spec.Guest.Prover
 import LeanVM.Guest.Value.Tower
 import LeanVM.ToMathlib.List
 import Mathlib.Data.List.GetD

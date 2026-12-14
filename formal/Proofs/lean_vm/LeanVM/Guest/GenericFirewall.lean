@@ -16,7 +16,7 @@ data. -/
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
-  let forbidden := [`Spec.Data, `Spec.Guest, `Security.GuestSoundness, `LeanVM.Guest.Pack,
+  let forbidden := [`Spec.Data, `Spec.Guest.Node, `Security.GuestSoundness, `LeanVM.Guest.Pack,
     `LeanVM.Guest.Glob, `LeanVM.Guest.CoreData, `LeanVM.Guest.FunctionTable, `LeanVM.Guest.Bytecode]
   let allowed := [`LeanVM.Guest.Data.GTab]
   let data : Std.HashMap Name ModuleData :=

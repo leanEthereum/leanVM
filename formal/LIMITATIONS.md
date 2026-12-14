@@ -13,7 +13,7 @@ What the end statements (`Security/Theorems.lean`) do not prove.
 - The security of leanXMSS, leanSPHINCS and LeanDA is out of scope: here leanXMSS and leanSPHINCS are only their verifiers (`Spec/LeanXmss.lean`, `Spec/LeanSphincs.lean`), and LeanDA only what the guest's statements need of it, its commitment and its membership test (`Spec/LeanDa.lean`): its encoding and its cell openings have no Lean specification.
 - leanXMSS's and leanSPHINCS's key generation and signers have no Lean specification here: nothing checks the Rust signers against one, only against their own known answers.
 - A statement's digest binds the statement only up to a Keccak-256 collision.
-- The Rust verifier and prover are tested against the Lean, not proved equal to it. Soundness depends on no `Spec/Prover/` module (`tools/statement-scan.py` checks it): a difference between the Rust prover and the Lean one can cost completeness, not soundness.
+- The Rust verifier and prover are tested against the Lean, not proved equal to it. Soundness depends on no honest prover, `Spec/Prover/` or `Spec/Guest/Prover.lean` (`tools/statement-scan.py` checks it): a difference between the Rust prover and the Lean one can cost completeness, not soundness.
 - Guest completeness is proved only within the deployed capacities (16 children, `2^16` claims, 2048 leanXMSS and 512 leanSPHINCS signatures).
 - Completeness assumes the node's witness: not proved that an honest prover can always build the batching hints, nor that `AggregateProof::verify` accepts an honest root.
 - Knowledge soundness extracts some valid execution, not necessarily the committed one.

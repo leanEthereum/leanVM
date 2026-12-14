@@ -7,7 +7,7 @@
 
 module
 
-public import Spec.Prover.Guest
+public import Spec.Guest.Prover
 import Common.Lanes
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.IntervalCases

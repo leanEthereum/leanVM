@@ -8,7 +8,7 @@
 module
 
 public import Security.GuestSoundness
-public import Spec.Prover.Guest
+public import Spec.Guest.Prover
 public import LeanVM.Guest.XmssFields
 public import Common.LeanSphincs.Bridge
 public import Common.MessageValue

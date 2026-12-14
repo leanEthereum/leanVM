@@ -18,7 +18,7 @@ Under a placed write, a `KECCAK` keeps its two output cells' other bytes, zero i
 
 Nothing here is trusted for soundness: a run that halts gives a valid execution whatever the
 program, its hints and its streams (`lean_vm`, `LeanVM/Prover/ExecuteSound.lean`). For completeness
-it is: `GuestExecutionComplete` says this executor runs the guest to completion, which is about the
+it is: a completeness statement needs this executor to run the program to completion, which is about the
 deployed executor only as far as this one is read as a faithful copy of it. Every cell a hint reads
 or writes is checked below `maxCells` (`cellAt`, `runAt`, a run's last cell too), as an
 instruction's are, so the memory a run uses stays within `maxCells` without a check at its end. A
@@ -32,9 +32,8 @@ Where it agrees with the deployed executor: on a program of fewer than `2^30` in
 and digit counts at most `64`, one to three limbs) at `pc`s inside the program, one hint list a `pc`
 at most, and streams of distinct names, both halt with the same execution or neither does, but for
 one difference: an instruction reading an unwritten cell fails here, where the deployed executor
-reads zero and records the read, an execution its prover refuses. The compiler's programs and the
-guest are such programs, and the differential tests compare the two on them
-(`lake exe leanvm-execute`, `lake exe guest-run --rust`). Elsewhere they differ:
+reads zero and records the read, an execution its prover refuses. The compiler's programs are such
+programs, and the differential tests compare the two on them (`lake exe leanvm-execute`). Elsewhere they differ:
 * an instruction that does not decode (`decode`: an operand no `g^o` with `o < 2^28`) fails here
   before the run, reached or not. The deployed executor faults on reaching it, but for a `DEREF`
   whose offset `o2` (a 32-bit word) is `2^28` or more: when the pointer has no logarithm in range,

@@ -1,6 +1,6 @@
 module
 
-public import Spec.GuestBatching
+public import Spec.Guest.Batching
 public import Spec.LeanXmss
 public import Spec.LeanSphincs
 public import Spec.LeanDa
@@ -13,7 +13,7 @@ A node of the aggregation has claims (`NodeStatement`: leanXMSS and leanSPHINCS 
 digest, and a claim it defers on the guest program's bytecode) and witnesses (`NodeWitness`: raw
 signatures, a blob matrix, children carrying proofs, the batching's hints). Its public input is its
 statement's digest under an IV (`statementDigest`). The batching (`batch`) is
-`GuestBatching.lean`'s, and the deployed guest program is `guestProgram`. What a valid
+`Batching.lean`'s, and the deployed guest program is `guestProgram`. What a valid
 execution of the guest program establishes, `NodeRelation`, and what a proof of it names, are
 `Security/GuestSoundness.lean`'s.
 

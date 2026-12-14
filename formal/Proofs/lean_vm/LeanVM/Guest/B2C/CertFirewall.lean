@@ -36,7 +36,7 @@ open Lean Elab Command in
   let env ← getEnv
   let fieldBridge := [`Common.KBits, `Common.FieldLaws, `Common.FieldBridgeK, `Common.FieldModulus]
   let forbidden := [`LeanVM.Guest.B1, `LeanVM.Protocol, `LeanVM.Facts.Verifier, `LeanVM.Guest.Logic,
-    `LeanVM.Guest.Bytecode, `Common, `Spec.LeanVm, `Security.LeanVmSoundness, `Spec.Guest,
+    `LeanVM.Guest.Bytecode, `Common, `Spec.LeanVm, `Security.LeanVmSoundness, `Spec.Guest.Node,
     `Security.GuestSoundness, `Spec.Prover, `Spec.LeanXmss, `Spec.LeanSphincs, `Spec.LeanDa,
     `Security.CostMachine, `Security.Theorems, `Security.Corollaries]
   let viaWin := [`LeanVM.Guest.Emit.Fast, `LeanVM.Guest.Emit.WinS]

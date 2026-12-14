@@ -81,7 +81,7 @@ def GuestChoice.Valid (c : GuestChoice) : Prop :=
     DeployedLimits c.statement c.witness ∧ 1 ≤ c.ρ ∧ c.ρ ≤ 4
 
 /-- **The guest completeness experiment in the random-permutation model**: the adversary's choice,
-then the guest's prover (`LeanVM.Guest.guestProve`, `Spec/Prover/Guest.lean`: the advice from the
+then the guest's prover (`LeanVM.Guest.guestProve`, `Spec/Guest/Prover.lean`: the advice from the
 statement and the witness, the executor, then the honest prover, trying `2^25` nonces per proof of
 work) on it and the verifier's verdict on its proof of the guest program on the statement's digest
 under the deployed IV (`proveAndVerify`), all over the same `π` (`Rpm.queryPermutation`). The

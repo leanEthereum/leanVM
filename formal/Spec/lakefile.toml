@@ -12,12 +12,12 @@ pp.unicode.fun = true
 
 # The specification: what an implementation of leanVM computes. The files are `Spec/*.lean`
 # (modules `Spec.<Name>`), the verifier's pieces `Spec/Verifier/*.lean`, the honest prover's
-# `Spec/Prover/*.lean` and the generated guest data `Spec/Data/*.lean`; the package directory
+# `Spec/Prover/*.lean`, the guest's `Spec/Guest/*.lean` and the generated guest data `Spec/Data/*.lean`; the package directory
 # is `Spec/`, so the sources are found from its parent.
 [[lean_lib]]
 name = "Spec"
 srcDir = ".."
 globs = ["Spec.Keccak", "Spec.HashSignatures", "Spec.LeanXmss", "Spec.LeanSphincs",
   "Spec.Field", "Spec.LeanDa", "Spec.LeanIsa",
-  "Spec.LeanVm", "Spec.GuestBatching", "Spec.Guest",
-  "Spec.Verifier.+", "Spec.Data.+", "Spec.Prover.+"]
+  "Spec.LeanVm",
+  "Spec.Verifier.+", "Spec.Data.+", "Spec.Prover.+", "Spec.Guest.+"]

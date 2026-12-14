@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsDigest
 public import LeanVM.Guest.B1.Sig.RowHonest
-public import Spec.Prover.Guest
+public import Spec.Guest.Prover
 import LeanVM.Guest.ProverGuest
 import LeanVM.Guest.Vc
 import LeanVM.Guest.Value.Tower

@@ -7,7 +7,7 @@
 
 module
 
-public import Spec.Prover.Guest
+public import Spec.Guest.Prover
 public import LeanVM.Protocol.Verifier
 public import LeanVM.Guest.Word
 public import LeanVM.Guest.AcceptableChild
@@ -22,7 +22,7 @@ public import LeanVM.Facts.MerkleLeaf
 of entries in the order the guest pops them, for a run on the statement `s` under the IV
 `iv` held by the witness `w`; `publicInput iv s` is the initial memory, the statement's digest
 at cells `g^0` and `g^1`. They are the statement's witness generation
-(`Spec/Prover/Guest.lean`, which mirrors `crates/aggregation`'s `aggregate`, `node.rs`,
+(`Spec/Guest/Prover.lean`, which mirrors `crates/aggregation`'s `aggregate`, `node.rs`,
 push for push): most definitions are its own, re-exported here; a child's hints are written
 again with the deferring verifier's run as `Coverage.childRead` states it and a level's Merkle
 hints split into their parts (`positionPushes`, `capPushes`), which the proofs reason about.

@@ -1,5 +1,5 @@
 import LeanVM.Guest.Hints
-import Spec.Prover.Guest
+import Spec.Guest.Prover
 import LeanVM.Prover.Fast.Guest
 import LeanVM.Guest.Limits
 import LeanVM.Guest.Interp
@@ -28,7 +28,7 @@ each case it checks
 * that `w` holds `s` (`NodeRelation`'s computable parts: every child's proof verifies, every raw
   signature verifies and every signature claim is a raw signature's or a child's, the DA digest is that of the claim the directly checked matrix opens, else zero or
   a child's, the batching closes, the shapes) and within the deployed limits (`Limits`' parts);
-* (i) that the statement's witness streams (`LeanVM.Guest.guestStreams`, `Spec/Prover/Guest.lean`)
+* (i) that the statement's witness streams (`LeanVM.Guest.guestStreams`, `Spec/Guest/Prover.lean`)
   are the Rust streams, stream by stream and entry by entry;
 * (iii) that the public input is `statementDigest iv s`;
 * (ii) that the interpreter accepts the guest's core IR (`coreProgram`: the renumbered expansion

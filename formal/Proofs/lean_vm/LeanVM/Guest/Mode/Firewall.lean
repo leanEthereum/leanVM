@@ -17,7 +17,7 @@ open Lean Elab Command in
   let fieldBridge := [`Common.KBits, `Common.FieldLaws, `Common.FieldBridgeK, `Common.FieldModulus]
   let forbidden := [`LeanVM.Prover, `LeanVM.Guest.B1, `LeanVM.Protocol, `LeanVM.Facts.Verifier,
     `LeanVM.Guest.Logic, `LeanVM.Guest.Bytecode, `Common, `Spec.LeanVm, `Security.LeanVmSoundness,
-    `Spec.Guest, `Security.GuestSoundness, `Spec.LeanXmss, `Spec.LeanSphincs, `Spec.LeanDa,
+    `Spec.Guest.Node, `Security.GuestSoundness, `Spec.LeanXmss, `Spec.LeanSphincs, `Spec.LeanDa,
     `Security.CostMachine, `Security.Theorems, `Security.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦
     (forbidden.any (·.isPrefixOf m) && !fieldBridge.contains m) ||

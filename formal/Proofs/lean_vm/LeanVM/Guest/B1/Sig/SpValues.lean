@@ -7,7 +7,7 @@
 
 module
 
-public import Spec.Prover.Guest
+public import Spec.Guest.Prover
 public import LeanVM.Guest.Word
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits

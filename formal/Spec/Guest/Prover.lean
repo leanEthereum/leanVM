@@ -1,6 +1,6 @@
 module
 
-public import Spec.Guest
+public import Spec.Guest.Node
 public import Spec.Prover.Execute
 public import Spec.Prover.Prove
 public import Spec.Data.AdviceHints
@@ -11,7 +11,7 @@ public import Spec.Data.AdviceHints
 `guestProve` proves the guest program's run on a node from its statement `s` and witness `w`: the
 witness streams (`guestStreams`), the executor's advice (`guestAdvice`), the executor's run on it
 (`guestExecution`), then the honest prover (`LeanVM.Prover.prove`). Nothing about the advice is
-trusted (`Prover/Execute.lean`).
+trusted (`Spec/Prover/Execute.lean`).
 
 The streams are the pushes of an honest aggregation on its normal form, read off `s` and `w`: the
 children's fresh claims (`c.freshClaim`; `childRead` replays each child's proof with the

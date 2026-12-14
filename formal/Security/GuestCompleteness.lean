@@ -1,7 +1,7 @@
 module
 
 public import Security.GuestSoundness
-public import Spec.Prover.Guest
+public import Spec.Guest.Prover
 
 /-!
 # The leanISA guest program: completeness
@@ -40,7 +40,7 @@ namespace Completeness
 deployed limits**: for every statement and witness with `NodeRelation` under the deployed IV (so the
 deferring verifier accepts every child's proof), within the deployed limits (`DeployedLimits`), the
 executor's run of the guest program on the advice made from the statement and the witness
-(`LeanVM.Guest.guestExecution`, `Spec/Prover/Guest.lean`) returns a valid execution of the guest
+(`LeanVM.Guest.guestExecution`, `Spec/Guest/Prover.lean`) returns a valid execution of the guest
 program on the statement's digest, of committed size at most `2^30`, the sizes the honest prover
 proves. Proved by `LeanVM.Guest.EndExec.guestExecution_complete_holds`. -/
 def GuestExecutionComplete : Prop :=
