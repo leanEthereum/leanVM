@@ -5,14 +5,14 @@ public import Spec.Keccak
 /-!
 # Hash-based signatures: what leanXMSS and leanSPHINCS share
 
-Both schemes' verifiers (`Spec/LeanXmss.lean`, `Spec/LeanSphincs.lean`) are FIPS 205's, on byte
-strings (`Bytes`), with Keccak-256 (`keccak`) as their hash and WOTS+C as their one-time signature
-(the repositories `ethereum/lean-xmss` and `ethereum/lean-sphincs`). What they share: the 36-byte
-message (`Message`), big-endian numbers (`bigEndian`, `ofBigEndian`) and digits (`base2b`), a
-signature's values (`chunks`), FIPS 205's compressed address (`address`) and pure framing
-(`frame`), the tweakable hash on `n = 18` bytes (`th`), a WOTS+C key's chains (`chain`) and the leaf
-a signature's chain values reach (`wotsLeaf`), and a Merkle path's fold (`climb`, `treeNode`).
--/
+Both schemes' verifiers (`Spec/LeanXmss.lean`, `Spec/LeanSphincs.lean`) work on byte strings
+(`Bytes`), leanSPHINCS's in FIPS 205's layout, with Keccak-256 (`keccak`) as their hash and WOTS+C
+as their one-time signature (the repositories `ethereum/lean-xmss` and `ethereum/lean-sphincs`).
+What they share: the 36-byte message (`Message`), big-endian numbers (`bigEndian`, `ofBigEndian`)
+and digits (`base2b`), a signature's values (`chunks`), FIPS 205's compressed address (`address`)
+and pure framing (`frame`), the tweakable hash on `n = 18` bytes (`th`), a WOTS+C key's chains
+(`chain`) and the leaf a signature's chain values reach (`wotsLeaf`), and a Merkle path's fold
+(`climb`, `treeNode`). -/
 
 @[expose] public section
 
@@ -34,7 +34,7 @@ def valueBytes : Nat := 18
 
 /-! ## Bytes -/
 
-/-- `BE_r(x)`: `x` on `width` bytes, big-endian (FIPS 205's `toByte`). -/
+/-- `BE_r(x)`: `x` on `width = r / 8` bytes, big-endian (FIPS 205's `toByte`). -/
 def bigEndian (width x : Nat) : Bytes :=
   (List.range width).reverse.map fun i ↦ (x / 256 ^ i).toUInt8
 

@@ -114,10 +114,6 @@ abbrev Comp := Free Query Query.Answer
 def queryPermutation (x : KeccakState) : Comp KeccakState :=
   Free.ask (Query.permutation (.forward x))
 
-/-- **Coins as a computation of the model**: each coin asked of the model. -/
-def Coins.toComp {α : Type} (c : Coins α) : Comp α :=
-  c.interp fun n ↦ (Free.ask (Query.coin n) : Comp (Fin (n + 1)))
-
 /-- **A log of the model**: every query a computation asks of the model with its answer, oldest
 first: a coin of `n` with its value in `Fin (n + 1)`, a call `π x` with `π x`, a call `π⁻¹ y`
 with `π⁻¹ y`. -/
