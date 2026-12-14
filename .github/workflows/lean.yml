@@ -337,9 +337,8 @@ jobs:
   lean-vm-formalization:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.lean_vm != 'false' }}
-    # On the self-hosted runner `lean-ax162`, except a pull request from a fork, which
-    # stays on GitHub's. The line is a convenience: a fork's pull request runs nothing before a maintainer approves.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
+    # On the self-hosted runner `lean-ax162`, a fork's pull request included: it runs nothing before a maintainer approves.
+    runs-on: lean-ax162
     # A build from a cold cache is several CPU-hours of kernel checks, on the runner's cores.
     timeout-minutes: 360
     defaults:
@@ -351,10 +350,8 @@ jobs:
       # on `main` left them: GitHub's cache is too small to hold them. This job builds on a private copy of that
       # disk, and the runner keeps the copy only of such a run. A toolchain, a manifest or the lakefile of a project
       # this job builds has builds of its own.
-      # A pull request from a fork runs on GitHub's runners, where it builds from nothing, as a cold run does: it
-      # mounts nothing, so it leaves `/cache` as it was.
       - name: Use the runner's Lake builds
-        if: runner.environment == 'self-hosted' && env.COLD != 'true'
+        if: env.COLD != 'true'
         working-directory: ${{ github.workspace }}
         env:
           KEY: ${{ hashFiles('formal/lean_vm/lean-toolchain', 'formal/lean_vm/lake-manifest.json', 'formal/lean_vm/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/lean_xmss/lakefile.*', 'formal/lean_sphincs/lakefile.*', 'formal/lean_da/lakefile.*') }}
@@ -369,6 +366,9 @@ jobs:
           # Mathlib's archives, which `lake exe cache get` downloads once.
           sudo install -d -o "$(id -u)" -g "$(id -g)" "/cache/$KEY/mathlib"
           echo "MATHLIB_CACHE_DIR=/cache/$KEY/mathlib" >> "$GITHUB_ENV"
+          # The regenerated files of main's runs, which a pull request restores when its inputs equal theirs.
+          sudo install -d -o "$(id -u)" -g "$(id -g)" "/cache/$KEY/regen"
+          echo "REGEN_CACHE_DIR=/cache/$KEY/regen" >> "$GITHUB_ENV"
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/lean_vm
@@ -413,6 +413,7 @@ jobs:
         env:
           CHECK_ALL_LOG_DIR: ${{ runner.temp }}/lean-vm-profile/check-all
           LAKE_BUILD_PROFILE_DIR: ${{ runner.temp }}/lean-vm-profile/passes
+          REGEN_CACHE: ${{ github.event_name == 'pull_request' && 'restore' || 'save' }}
         run: |
           set -o pipefail
           profile="$RUNNER_TEMP/lean-vm-profile"

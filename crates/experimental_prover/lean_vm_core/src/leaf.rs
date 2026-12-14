@@ -12,7 +12,7 @@
 use crate::gkr;
 use crate::transcript::ProverState;
 use primitives::cast_slice;
-use primitives::field::{F64, F192, F192Unreduced, g_pow, mul_by_g};
+use primitives::field::{F64, F192, F192Unreduced, g_pow};
 use primitives::multilinear::{eq_eval, interp, mle_eval_par};
 use std::mem::MaybeUninit;
 use std::ops::Range;
@@ -236,7 +236,7 @@ impl LeafBlock {
             } else {
                 leaf
             });
-            index = mul_by_g(index);
+            index = index.mul_by_g();
         }
         // SAFETY: the lanes wrote the first `done` real rows, the loop the rest of them, and the fill the padding.
         unsafe { out.assume_init_mut() }
