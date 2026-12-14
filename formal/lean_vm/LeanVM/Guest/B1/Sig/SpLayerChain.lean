@@ -20,8 +20,6 @@ reads it (`slEnd`). So the end is `kWalk` of the start over the steps' prefixes 
 and leanSPHINCS's `chain` from the digit reaches it (`sl_chain_end`).
 -/
 
-set_option linter.unusedSimpArgs false
-
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Guest LeanVM.Guest.Core

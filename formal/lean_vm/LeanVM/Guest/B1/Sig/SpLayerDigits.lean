@@ -31,8 +31,6 @@ so the encoding row hashes the signed value and the counter the signature carrie
 nibbles, the encoding's, are the digits leanSPHINCS derives (`sl_digits_sound`).
 -/
 
-set_option linter.unusedSimpArgs false
-
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref

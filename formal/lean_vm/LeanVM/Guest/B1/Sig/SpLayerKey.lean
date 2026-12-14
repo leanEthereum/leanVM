@@ -27,8 +27,6 @@ first two values from slots, holds. So the leaf slot holds the truncated hash of
 (`sl_key`).
 -/
 
-set_option linter.unusedSimpArgs false
-
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
@@ -69,7 +67,7 @@ theorem spl_gridValue_bytes (st : ℕ → E) {i N : ℕ} (hi : 2 ≤ i)
     apply List.ext_getElem (by simp; omega)
     intro k h1 h2
     simp at h1
-    simp [List.getElem_take, List.getElem_drop, h1]
+    simp [List.getElem_take, List.getElem_drop]
   unfold gridValue
   rw [← hm, ← hn, hC, placedBytes_cellBytes, cellsBytes_take _ (by simp; omega), cellsBytes_drop]
   have e : 20 * i - 38 = 16 * m + 2 * (gridPlace i).val := by
@@ -223,7 +221,7 @@ theorem slX_eval (c0 t a v0 v1 v2 v3 : E) {b j : ℕ} (hb1 : 1 ≤ b) (hb : b < 
     by_cases h2 : j = 8 ∧ b + 1 = spBlocks
     · have h59 : 17 * b / 2 + j = 59 := by omega
       rw [ite_eq_right h1, ite_eq_left h2, ite_eq_right h1', ite_eq_left h59]
-      simp only [Tm.eval, kClose, kn]
+      simp only [Tm.eval]
       rw [add_comm]
     · have h59 : ¬ 17 * b / 2 + j = 59 := by omega
       rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h1', ite_eq_right h59]
@@ -362,7 +360,7 @@ theorem sl_key (hs : Cmd.SatList rd ρ slKey)
   have hends : (List.range spV).flatMap (slEnd ρ) = slotValue v0 v1 ++ (slotValue v2 v3 ++
       (List.range 38).flatMap fun i => gridValue st (i + 2)) := by
     show (List.range (38 + 2)).flatMap (slEnd ρ) = _
-    simp [List.range_succ_eq_map, List.flatMap_map, slEnd, Function.comp_def, hst, v0, v1, v2, v3]
+    simp [List.range_succ_eq_map, slEnd, hst, v0, v1, v2, v3]
   rw [hends]
   exact hsound
 
@@ -380,7 +378,7 @@ theorem sl_lastCell (hlo : IsInK (ρ .lo)) (hlw : IsInK (ρ .lw)) (h : ((ρ .lw)
       E.ofLimbs 0 ((ρ .lw).limb 0 + K.ofBits (2 ^ 16)) 0 := by
     rw [hK hlw, show word (2 ^ 16) 0 = E.ofLimbs (K.ofBits (2 ^ 16)) 0 0 from rfl, add_limbs,
       show word 0 1 = y from rfl, mul_comm, Value.ofLimbs_mul_y]
-    simp only [Value.ofLimbs_limb0, add_zero, zero_add]
+    simp only [Value.ofLimbs_limb0, add_zero]
   have hz : (K.toBytes ((ρ .lw).limb 0)).drop 2 = List.replicate 6 0 := by
     apply List.ext_getElem (by simp [K.toBytes])
     intro k h1 h2

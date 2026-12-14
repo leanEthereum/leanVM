@@ -33,8 +33,6 @@ T cell plus a type constant at byte `13` (`spl_cellBytes_type`), the address cel
 step's constant at bytes `5` and `9` (`spl_addr_chain`).
 -/
 
-set_option linter.unusedSimpArgs false
-
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
@@ -135,7 +133,7 @@ theorem spl_toBytes_add (a b : K) :
   apply List.ext_getElem (by simp [K.toBytes])
   intro k h1 h2
   simp only [K.toBytes, wordBytes_eq_map, List.length_map, List.length_range] at h1
-  simp [K.toBytes, wordBytes_eq_map, List.getElem_zipWith, lane_add, h1]
+  simp [K.toBytes, wordBytes_eq_map]
 
 /-- A cell's bytes, added: xored. -/
 theorem spl_cellBytes_add (a b : E) :
