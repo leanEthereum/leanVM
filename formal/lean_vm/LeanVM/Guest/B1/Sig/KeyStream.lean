@@ -19,7 +19,8 @@ import Mathlib.Tactic.FinCases
 
 A key hashes `P ‖ A ‖ values` (`P ‖ A` the 42-byte prefix, `values` its chain ends or FORS roots,
 20 bytes each) in `B` blocks of one `KECCAK` each. Block `0` reads the first two values from two
-value slots and the rest of its input from the stream's cells `5` to `8` (`valBlock`); block `b`
+value slots and the rest of its input from the stream's cells `5` to `8`, the grid's cells `1` to `4`
+(`valBlock`), its cell `4`, the grid's cell `0`, being zero; block `b`
 reads its nine cells from stream cell `17 b / 2` in the layout of `b`'s parity, XORed into the
 state the block before wrote (`KeyIns`); each block but the last writes its state in the next
 block's layout, the last its value at byte `0`. `streamChain_sound`: the last output's value is
@@ -163,10 +164,10 @@ def streamBlock (grid states : ℕ → Tm X) (out : List (Tm X)) (last B b : ℕ
   .keccak (streamIns grid states last B b)
     (if b + 1 = B then out else (List.range 13).map fun c => states (13 * b + c)) (streamFlags B b)
 
-/-- Block `0`'s command: the value slots `vals 0..4`, the stream's cells `0` to `4` and the grid's
-first four. -/
+/-- Block `0`'s command: the value slots `vals 0..4`, the stream's cells `0` to `3` and the grid's
+first five. -/
 def streamFirst (c0 t kp : Tm X) (vals grid states : ℕ → Tm X) : Cmd X :=
-  .keccak ([c0, t, kp, kn 0, kn 0, grid 0, grid 1, grid 2, grid 3] ++ zeroRun ++
+  .keccak ([c0, t, kp, kn 0, grid 0, grid 1, grid 2, grid 3, grid 4] ++ zeroRun ++
     [vals 0, vals 1, vals 2, vals 3]) ((List.range 13).map states)
     ⟨{ val := true, state := true, outOdd := true }, by decide⟩
 
@@ -184,8 +185,8 @@ def streamTail (ρ : X → E) (grid : ℕ → Tm X) (last B : ℕ) : List E :=
 
 /-- **The stream's cells `P`**: block `0`'s merged cells, then the tail. -/
 def streamCells (ρ : X → E) (c0 t kp : Tm X) (vals grid : ℕ → Tm X) (last B : ℕ) : List E :=
-  valBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((grid 1).eval ρ) ((grid 2).eval ρ)
-    ((grid 3).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ) ++
+  valBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 1).eval ρ) ((grid 2).eval ρ) ((grid 3).eval ρ)
+    ((grid 4).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ) ++
     streamTail ρ grid last B
 
 /-! ## Sound -/
@@ -211,8 +212,8 @@ theorem streamCells_getD (ρ : X → E) (c0 t kp : Tm X) (vals grid : ℕ → Tm
     (streamCells ρ c0 t kp vals grid last B).getD k 0 =
       (if k ≤ last then (grid (k - gridStart)).eval ρ else 0) +
         if k = 17 * (B - 1) / 2 + 8 then word (2 ^ 63) 0 else 0 := by
-  have hl : (valBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((grid 1).eval ρ)
-      ((grid 2).eval ρ) ((grid 3).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ)
+  have hl : (valBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 1).eval ρ) ((grid 2).eval ρ)
+      ((grid 3).eval ρ) ((grid 4).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ)
       ((vals 3).eval ρ)).length = 9 := rfl
   unfold streamCells
   rw [List.getD_append_right _ _ _ _ (by omega)]
@@ -221,7 +222,7 @@ theorem streamCells_getD (ρ : X → E) (c0 t kp : Tm X) (vals grid : ℕ → Tm
   simp only [Option.map_some, Option.getD_some, show 9 + (k - 9) = k by omega]
 
 theorem streamCells_getD_eight (ρ : X → E) (c0 t kp : Tm X) (vals grid : ℕ → Tm X) (last B : ℕ) :
-    (streamCells ρ c0 t kp vals grid last B).getD 8 0 = (grid 3).eval ρ := rfl
+    (streamCells ρ c0 t kp vals grid last B).getD 8 0 = (grid 4).eval ρ := rfl
 
 /-- Every command of a mapped list holds. -/
 theorem satList_mapCmd {α : Type} {F : α → Cmd X} {rd : Reader} {ρ : X → E} :
@@ -230,6 +231,15 @@ theorem satList_mapCmd {α : Type} {F : α → Cmd X} {rd : Reader} {ρ : X → 
   | a :: l => by
     rw [List.map_cons, Cmd.satList_cons, satList_mapCmd]
     simp
+
+/-- Block `0`'s reads, evaluated, when the grid's cell `0` is zero: `valWords`. -/
+theorem streamFirst_ins (hg0 : (grid 0).eval ρ = word 0 0) :
+    ([c0, t, kp, kn 0, grid 0, grid 1, grid 2, grid 3, grid 4] ++ zeroRun ++
+      [vals 0, vals 1, vals 2, vals 3]).map (Tm.eval ρ) =
+    valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 1).eval ρ) ((grid 2).eval ρ) ((grid 3).eval ρ)
+      ((grid 4).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ) := by
+  simp only [List.map_append, List.map_cons, List.map_nil, valWords, zeroRun, kn, Tm.eval, hg0]
+  rfl
 
 /-- The flags of block `k` of `B`: block `0`'s, then `streamFlags`. -/
 def streamFlagsAll (B k : ℕ) : KeccakFlags :=
@@ -346,7 +356,7 @@ theorem streamOuts_zero (hB : 1 < B) :
 /-- **`stream_hash`, sound**: when its commands hold, the output cells hold, at byte `0`, the value
 of `B` blocks absorbed from the zero state over the cells `streamCells`. -/
 theorem streamHash_sound (hB : 1 < B) (hBo : (B - 1) % 2 = 0) (hl8 : 8 ≤ last)
-    (hlt : last < 17 * (B - 1) / 2 + 8)
+    (hlt : last < 17 * (B - 1) / 2 + 8) (hg0 : (grid 0).eval ρ = word 0 0)
     (h : Cmd.SatList rd ρ (streamHash c0 t kp vals grid states out last B)) :
     placedBytes 0 (out.map (Tm.eval ρ)) =
       outputValue (absorbChunks B zeroState (cellsBytes (streamCells ρ c0 t kp vals grid last B))) := by
@@ -357,22 +367,24 @@ theorem streamHash_sound (hB : 1 < B) (hBo : (B - 1) % 2 = 0) (hl8 : 8 ≤ last)
       (streamOuts ρ states out B 0) := by
     obtain ⟨-, -, hk⟩ := h0
     have hk' : KeccakHolds ⟨{ val := true, state := true, outOdd := true }, by decide⟩
-        (valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((grid 1).eval ρ)
-          ((grid 2).eval ρ) ((grid 3).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ)
+        (valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 1).eval ρ) ((grid 2).eval ρ)
+          ((grid 3).eval ρ) ((grid 4).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ)
           ((vals 3).eval ρ))
-        (((List.range 13).map states).map (Tm.eval ρ)) := hk
+        (((List.range 13).map states).map (Tm.eval ρ)) := by
+      rw [← streamFirst_ins hg0]
+      exact hk
     obtain ⟨-, ⟨ha, h5, hs, hu⟩, hw⟩ := (valRow_iff rfl).mp hk'
     rw [streamOuts_zero hB]
     have e : blockBytes false (streamCells ρ c0 t kp vals grid last B) =
-        thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((vals 0).eval ρ)
+        thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 1).eval ρ) ((vals 0).eval ρ)
           ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ)
-          [(grid 1).eval ρ, (grid 2).eval ρ, (grid 3).eval ρ] ++
+          [(grid 2).eval ρ, (grid 3).eval ρ, (grid 4).eval ρ] ++
         cellsBytes (streamTail ρ grid last B) := by
       rw [← blockBytes_valBlock ha h5 hs hu]
       simp only [blockBytes, Bool.false_eq_true, ↓reduceIte, streamCells, cellsBytes_append]
-    have hlen := length_thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((vals 0).eval ρ)
+    have hlen := length_thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 1).eval ρ) ((vals 0).eval ρ)
       ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ)
-      [(grid 1).eval ρ, (grid 2).eval ρ, (grid 3).eval ρ]
+      [(grid 2).eval ρ, (grid 3).eval ρ, (grid 4).eval ρ]
     rw [e, absorbBlock_eq, xorRate_append_of_le (by simp at hlen; omega)]
     exact hw
   have key := streamChain_sound (P := streamCells ρ c0 t kp vals grid last B) (B := B)
@@ -427,7 +439,7 @@ theorem padBytes_eq {I : List UInt8} {B : ℕ} (hlo : 136 * (B - 1) ≤ I.length
 
 /-! ## The stream's bytes -/
 
-/-- The key's grid, the stream's cells `5` to `last`, evaluated. -/
+/-- The key's grid, the stream's cells `4` to `last`, evaluated. -/
 def streamGrid (ρ : X → E) (grid : ℕ → Tm X) (last : ℕ) : List E :=
   (List.range (last + 1 - gridStart)).map fun k => (grid k).eval ρ
 
@@ -452,7 +464,7 @@ theorem range_add_succ (a m : ℕ) :
 /-- The stream's cells past the first nine: the grid's from cell `9` to `last`, zeros, `CLOSE`. -/
 theorem streamTail_eq (hl8 : 8 ≤ last) (hlt : last < 17 * (B - 1) / 2 + 8) :
     streamTail ρ grid last B =
-      (List.range (last - 8)).map (fun i => (grid (4 + i)).eval ρ) ++
+      (List.range (last - 8)).map (fun i => (grid (5 + i)).eval ρ) ++
         (List.replicate (17 * (B - 1) / 2 + 8 - last - 1) 0 ++ [word (2 ^ 63) 0]) := by
   unfold streamTail
   rw [show 17 * (B - 1) / 2 + 8 - 8 = (last - 8) + ((17 * (B - 1) / 2 + 8 - last - 1) + 1) by omega,
@@ -463,7 +475,7 @@ theorem streamTail_eq (hl8 : 8 ≤ last) (hlt : last < 17 * (B - 1) / 2 + 8) :
     have hi := List.mem_range.mp hi
     simp only [ite_eq_left (show 9 + i ≤ last by omega),
       ite_eq_right (show 9 + i ≠ 17 * (B - 1) / 2 + 8 by omega), add_zero,
-      show 9 + i - gridStart = 4 + i by simp only [gridStart]; omega]
+      show 9 + i - gridStart = 5 + i by simp only [gridStart]; omega]
   · congr 1
     · rw [List.eq_replicate_iff]
       simp only [List.length_map, List.length_range, List.mem_map, List.mem_range]
@@ -477,29 +489,35 @@ theorem length_toBytes (k : K) : (K.toBytes k).length = 8 := by simp [K.toBytes]
 
 theorem streamGrid_eq (hl8 : 8 ≤ last) :
     streamGrid ρ grid last =
-      [(grid 0).eval ρ, (grid 1).eval ρ, (grid 2).eval ρ, (grid 3).eval ρ] ++
-        (List.range (last - 8)).map (fun i => (grid (4 + i)).eval ρ) := by
+      [(grid 0).eval ρ, (grid 1).eval ρ, (grid 2).eval ρ, (grid 3).eval ρ, (grid 4).eval ρ] ++
+        (List.range (last - 8)).map (fun i => (grid (5 + i)).eval ρ) := by
   unfold streamGrid
-  rw [show last + 1 - gridStart = 4 + (last - 8) by simp only [gridStart]; omega, List.range_add,
+  rw [show last + 1 - gridStart = 5 + (last - 8) by simp only [gridStart]; omega, List.range_add,
     List.map_append, List.map_map]
   rfl
 
 /-- **The stream's bytes**: the key's input from its first byte (`thPre`, the two slots' values,
-the grid's bytes from its byte `2`), then zeros to the closing byte `0x80` of the last block, whose
+the grid's bytes from its byte `18`), then zeros to the closing byte `0x80` of the last block, whose
 cell is `CLOSE`'s. Block `0`'s conditions are `valRow_iff`'s. -/
 theorem streamCells_bytes (hl8 : 8 ≤ last) (hlt : last < 17 * (B - 1) / 2 + 8)
-    (ha : (((kp.eval ρ).limb 1).lane >>> 16 = 0)) (h5 : (((grid 0).eval ρ).limb 0).lane &&& 0xFFFF = 0)
+    (ha : (((kp.eval ρ).limb 1).lane >>> 16 = 0)) (h5 : (((grid 1).eval ρ).limb 0).lane &&& 0xFFFF = 0)
     (hs : SlotTail ((vals 1).eval ρ)) (hu : SlotTail ((vals 3).eval ρ)) :
     cellsBytes (streamCells ρ c0 t kp vals grid last B) =
       thPre (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ++ slotValue ((vals 0).eval ρ) ((vals 1).eval ρ) ++
-        slotValue ((vals 2).eval ρ) ((vals 3).eval ρ) ++ (cellsBytes (streamGrid ρ grid last)).drop 2 ++
+        slotValue ((vals 2).eval ρ) ((vals 3).eval ρ) ++ (cellsBytes (streamGrid ρ grid last)).drop 18 ++
         (List.replicate (16 * (17 * (B - 1) / 2 + 8 - last) - 9) 0 ++ 0x80 :: List.replicate 8 0) := by
   have e := blockBytes_valBlock (c0 := c0.eval ρ) (t := t.eval ρ) (a := kp.eval ρ)
-    (n1 := (grid 0).eval ρ) (n2 := (grid 1).eval ρ) (n3 := (grid 2).eval ρ) (n4 := (grid 3).eval ρ)
+    (n1 := (grid 1).eval ρ) (n2 := (grid 2).eval ρ) (n3 := (grid 3).eval ρ) (n4 := (grid 4).eval ρ)
     (s0 := (vals 0).eval ρ) (s1 := (vals 1).eval ρ) (u0 := (vals 2).eval ρ) (u1 := (vals 3).eval ρ)
     ha h5 hs hu
   simp only [blockBytes, Bool.false_eq_true, ↓reduceIte] at e
-  rw [streamCells, cellsBytes_append, e, streamTail_eq hl8 hlt, streamGrid_eq hl8, cellsBytes_append,
+  have hsg : (cellsBytes (streamGrid ρ grid last)).drop 18 =
+      (cellsBytes ([(grid 1).eval ρ, (grid 2).eval ρ, (grid 3).eval ρ, (grid 4).eval ρ] ++
+        (List.range (last - 8)).map (fun i => (grid (5 + i)).eval ρ))).drop 2 := by
+    rw [streamGrid_eq hl8, List.cons_append, cellsBytes_cons,
+      show 18 = (cellBytes ((grid 0).eval ρ)).length + 2 by simp, List.drop_append]
+    simp
+  rw [streamCells, cellsBytes_append, e, streamTail_eq hl8 hlt, hsg, cellsBytes_append,
     cellsBytes_append, cellsBytes_append, thBlock]
   have hc : cellsBytes (List.replicate (17 * (B - 1) / 2 + 8 - last - 1) (0 : E)) ++
       cellsBytes [word (2 ^ 63) 0] =
@@ -512,17 +530,17 @@ theorem streamCells_bytes (hl8 : 8 ≤ last) (hlt : last < 17 * (B - 1) / 2 + 8)
   rw [List.drop_append_of_le_length (by simp [length_toBytes])]
   simp only [List.append_assoc]
 
-theorem length_streamGrid (hl8 : 8 ≤ last) : (streamGrid ρ grid last).length = last - 4 := by
+theorem length_streamGrid (hl8 : 8 ≤ last) : (streamGrid ρ grid last).length = last - 3 := by
   simp only [streamGrid, List.length_map, List.length_range, gridStart]
   omega
 
-/-- **The stream's padded bytes**: when the grid's bytes from `2` are the key's values `vb` (`n`
+/-- **The stream's padded bytes**: when the grid's bytes from `18` are the key's values `vb` (`n`
 values in all, the first two in the slots), `0x01` and zeros, the first `136 B` bytes of the stream
 are the padded input `thPre ‖ values` of `B` blocks, `42 + 20 n` bytes. -/
 theorem keyInput_pad (hBo : (B - 1) % 2 = 0) (hl8 : 8 ≤ last) (hlt : last < 17 * (B - 1) / 2 + 8)
-    (ha : (((kp.eval ρ).limb 1).lane >>> 16 = 0)) (h5 : (((grid 0).eval ρ).limb 0).lane &&& 0xFFFF = 0)
+    (ha : (((kp.eval ρ).limb 1).lane >>> 16 = 0)) (h5 : (((grid 1).eval ρ).limb 0).lane &&& 0xFFFF = 0)
     (hs : SlotTail ((vals 1).eval ρ)) (hu : SlotTail ((vals 3).eval ρ)) {vb : List UInt8} {n z : ℕ}
-    (hG : (cellsBytes (streamGrid ρ grid last)).drop 2 = vb ++ 1 :: List.replicate z 0)
+    (hG : (cellsBytes (streamGrid ρ grid last)).drop 18 = vb ++ 1 :: List.replicate z 0)
     (hvb : vb.length + 40 = 20 * n) (hlo : 136 * (B - 1) ≤ 42 + 20 * n) (hhi : 42 + 20 * n + 1 < 136 * B) :
     (cellsBytes (streamCells ρ c0 t kp vals grid last B)).take (136 * B) =
       padBytes (thPre (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ++ slotValue ((vals 0).eval ρ) ((vals 1).eval ρ) ++
@@ -558,15 +576,17 @@ theorem keyInput_pad (hBo : (B - 1) % 2 = 0) (hl8 : 8 ≤ last) (hlt : last < 17
   omega
 
 /-- Block `0`'s conditions, from its command. -/
-theorem streamFirst_conds (h : (streamFirst c0 t kp vals grid states).Sat rd ρ) :
-    ((kp.eval ρ).limb 1).lane >>> 16 = 0 ∧ (((grid 0).eval ρ).limb 0).lane &&& 0xFFFF = 0 ∧
+theorem streamFirst_conds (hg0 : (grid 0).eval ρ = word 0 0) (h : (streamFirst c0 t kp vals grid states).Sat rd ρ) :
+    ((kp.eval ρ).limb 1).lane >>> 16 = 0 ∧ (((grid 1).eval ρ).limb 0).lane &&& 0xFFFF = 0 ∧
       SlotTail ((vals 1).eval ρ) ∧ SlotTail ((vals 3).eval ρ) := by
   obtain ⟨-, -, hk⟩ := h
   have hk' : KeccakHolds ⟨{ val := true, state := true, outOdd := true }, by decide⟩
-      (valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((grid 1).eval ρ)
-        ((grid 2).eval ρ) ((grid 3).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ)
+      (valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 1).eval ρ) ((grid 2).eval ρ)
+        ((grid 3).eval ρ) ((grid 4).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ)
         ((vals 3).eval ρ))
-      (((List.range 13).map states).map (Tm.eval ρ)) := hk
+      (((List.range 13).map states).map (Tm.eval ρ)) := by
+    rw [← streamFirst_ins hg0]
+    exact hk
   exact ((valRow_iff rfl).mp hk').2.1
 
 /-- **`stream_hash`'s value**: when its commands hold, the output cells hold, at byte `0`, the
@@ -574,17 +594,17 @@ truncated hash of the key's input `thPre ‖ values`, `42 + 20 n` bytes, when th
 `2` are the values `vb` after the first two, `0x01` and zeros (`keyInput_pad`). -/
 theorem streamHash_value (hBo : (B - 1) % 2 = 0) (hl8 : 8 ≤ last) (hlt : last < 17 * (B - 1) / 2 + 8)
     {vb : List UInt8} {n z : ℕ}
-    (hG : (cellsBytes (streamGrid ρ grid last)).drop 2 = vb ++ 1 :: List.replicate z 0)
+    (hG : (cellsBytes (streamGrid ρ grid last)).drop 18 = vb ++ 1 :: List.replicate z 0)
     (hvb : vb.length + 40 = 20 * n) (hlo : 136 * (B - 1) ≤ 42 + 20 * n) (hhi : 42 + 20 * n + 1 < 136 * B)
-    (h : Cmd.SatList rd ρ (streamHash c0 t kp vals grid states out last B)) :
+    (hg0 : (grid 0).eval ρ = word 0 0) (h : Cmd.SatList rd ρ (streamHash c0 t kp vals grid states out last B)) :
     placedBytes 0 (out.map (Tm.eval ρ)) =
       kHash (thPre (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ++ slotValue ((vals 0).eval ρ) ((vals 1).eval ρ) ++
         slotValue ((vals 2).eval ρ) ((vals 3).eval ρ) ++ vb) := by
   have hB : 1 < B := by omega
   have hc := h
   rw [streamHash, Cmd.satList_cons] at hc
-  obtain ⟨ha, h5, hs, hu⟩ := streamFirst_conds hc.1
-  rw [streamHash_sound hB hBo hl8 hlt h]
+  obtain ⟨ha, h5, hs, hu⟩ := streamFirst_conds hg0 hc.1
+  rw [streamHash_sound hB hBo hl8 hlt hg0 h]
   refine keyHash (input := thPre (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ++
     slotValue ((vals 0).eval ρ) ((vals 1).eval ρ) ++ slotValue ((vals 2).eval ρ) ((vals 3).eval ρ) ++ vb)
     (keyInput_pad hBo hl8 hlt ha h5 hs hu hG hvb hlo hhi) ?_
@@ -602,11 +622,11 @@ theorem cellsBytes_take (cs : List E) (m : ℕ) (h : m ≤ cs.length) :
   simp only [length_cellsBytes, List.length_take]
   omega
 
-/-- **A grid's value**: value `i ≥ 2` of the grid `G` (stream cells `5` on) is the `20` bytes at
-byte `42 + 20 i - 80` of its cells, when its cells are in `G`. -/
+/-- **A grid's value**: value `i ≥ 2` of the grid `G` (stream cells `4` on) is the `20` bytes at
+byte `42 + 20 i - 64` of its cells, when its cells are in `G`. -/
 theorem gridValue_bytes (G : List E) {i : ℕ} (hi : 2 ≤ i)
     (h : (42 + 20 * i) / 16 - gridStart + placedCells (gridPlace i) ≤ G.length) :
-    gridValue (fun k ↦ G.getD k 0) i = ((cellsBytes G).drop (42 + 20 * i - 80)).take 20 := by
+    gridValue (fun k ↦ G.getD k 0) i = ((cellsBytes G).drop (42 + 20 * i - 64)).take 20 := by
   set s := (42 + 20 * i) / 16 - gridStart with hs
   set c := gridPlace i with hc
   have hcnt : placedCells c = (2 * c.val + 20 + 15) / 16 := rfl
@@ -620,7 +640,7 @@ theorem gridValue_bytes (G : List E) {i : ℕ} (hi : 2 ≤ i)
       simp only [List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop]
       rw [List.getD_eq_getElem _ _ (by omega)]
   have hcv : c.val = (42 + 20 * i) % 16 / 2 := rfl
-  have hc2 : 16 * s + 2 * c.val = 42 + 20 * i - 80 := by
+  have hc2 : 16 * s + 2 * c.val = 42 + 20 * i - 64 := by
     simp only [hs, gridStart]
     omega
   have hmin : min keccakValueBytes (16 * placedCells c - 2 * c.val) = 20 := by
@@ -643,10 +663,10 @@ theorem take_eq_flatMap_values (bs : List UInt8) (n : ℕ) :
       show 20 * (n + 1) = 20 * n + 20 by omega, List.take_add]
 
 /-- **A key's grid's values**: values `2` to `n - 1` are the first `20 (n - 2)` bytes of the grid's
-bytes from `2`, when they lie in the grid's cells. -/
-theorem gridValues_bytes (G : List E) {n : ℕ} (hr : 20 * n ≤ 16 * G.length + 38) :
+bytes from `18`, when they lie in the grid's cells. -/
+theorem gridValues_bytes (G : List E) {n : ℕ} (hr : 20 * n ≤ 16 * G.length + 22) :
     (List.range (n - 2)).flatMap (fun j ↦ gridValue (fun k ↦ G.getD k 0) (j + 2)) =
-      ((cellsBytes G).drop 2).take (20 * (n - 2)) := by
+      ((cellsBytes G).drop 18).take (20 * (n - 2)) := by
   rw [take_eq_flatMap_values]
   refine List.flatMap_congr fun j hj ↦ ?_
   rw [List.mem_range] at hj
