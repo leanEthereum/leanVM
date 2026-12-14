@@ -42,7 +42,7 @@ theorem word_two_pow_eq_gen {s : ℕ} (hs : s < 64) : word (2 ^ s) 0 = gen ^ s :
   rw [word_eq_eOfNat, gen_pow_eq_eOfNat hs]
 
 /-- The prefix `P`'s first sixteen bytes are `EP0`'s. -/
-theorem xC0_bytes (ho : h.Ok) (hw : h.Words (fun i ↦ ρ (.h i)) r rn) :
+theorem xKeyC0_bytes (ho : h.Ok) (hw : h.Words (fun i ↦ ρ (.h i)) r rn) :
     cellBytes ((xC0 : Tm XName).eval ρ) = h.pBytes.take 16 := by
   have e1 : ρ (.h 0) + word (2 ^ 32) 0 * ρ (.h 1) = word (h.p 0 + 2 ^ 32 * h.p 1) 0 :=
     hw.pack_p ho (i := 0) (j := 1) (by decide) (by decide)
@@ -101,7 +101,7 @@ theorem xTpk_word (ho : h.Ok) (hw : h.Words (fun i ↦ ρ (.h i)) r rn) (he : e 
   exact tpk_word p4 (by norm_num)
 
 /-- **The key pair's cell**: `kp` is the word of the index's low two bytes. -/
-theorem xKp_word (he : e < 2 ^ 32) (hhis : ∀ k < 4, ρ (.his k) = word (e / 2 ^ (8 * k)) 0) :
+theorem xKeyKp_word (he : e < 2 ^ 32) (hhis : ∀ k < 4, ρ (.his k) = word (e / 2 ^ (8 * k)) 0) :
     (xKp : Tm XName).eval ρ = wordN (kpNum e) := by
   have := kp_word he (his := fun k ↦ word (e / 2 ^ (8 * k)) 0) fun k ↦ rfl
   rw [← this]
@@ -114,9 +114,9 @@ theorem xKey_pre (ho : h.Ok) (hw : h.Words (fun i ↦ ρ (.h i)) r rn) (he : e <
     thPre ((xC0 : Tm XName).eval ρ) ((xTpk : Tm XName).eval ρ) ((xKp : Tm XName).eval ρ) =
       h.pBytes ++ address 0 0 1 e := by
   have p4 : h.p 4 < 2 ^ 32 := ho.p 4 (by decide)
-  exact thPre_address (xC0_bytes ho hw)
+  exact thPre_address (xKeyC0_bytes ho hw)
     (tcell_thPre (pBytes_drop h) p4 (by norm_num) (xTpk_word ho hw he hhis))
-    (kpAddr_bytes (xKp_word he hhis))
+    (kpAddr_bytes (xKeyKp_word he hhis))
 
 /-! ## The grid -/
 
