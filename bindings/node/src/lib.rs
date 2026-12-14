@@ -116,9 +116,9 @@ impl From<Claim> for RawClaim {
     }
 }
 
-/// A raw signature to aggregate.
+/// A raw leanSPHINCS signature to aggregate.
 #[napi(object)]
-pub struct SignedMessage {
+pub struct SphincsSignedMessage {
     pub public_key: Buffer,
     pub message: Buffer,
     pub signature: Buffer,
@@ -130,8 +130,8 @@ struct RawSignedMessage {
     signature: Vec<u8>,
 }
 
-impl From<SignedMessage> for RawSignedMessage {
-    fn from(entry: SignedMessage) -> Self {
+impl From<SphincsSignedMessage> for RawSignedMessage {
+    fn from(entry: SphincsSignedMessage) -> Self {
         Self {
             public_key: entry.public_key.to_vec(),
             message: entry.message.to_vec(),
@@ -826,7 +826,7 @@ pub fn aggregate<'env>(
     env: &'env Env,
     children: Vec<&Aggregate>,
     xmss: Vec<XmssSignedMessage>,
-    sphincs: Vec<SignedMessage>,
+    sphincs: Vec<SphincsSignedMessage>,
     only_xmss: Option<Vec<Claim>>,
     only_sphincs: Option<Vec<Claim>>,
 ) -> Result<Object<'env>> {

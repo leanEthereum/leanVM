@@ -4,15 +4,18 @@ export interface Claim {
   message: Buffer
 }
 
-/** A raw signature to aggregate: a 40-byte public key, a 40-byte message, and its signature. */
-export interface SignedMessage {
+/** A raw leanSPHINCS signature to aggregate: a 40-byte public key, a 40-byte message, and its signature. */
+export interface SphincsSignedMessage {
   publicKey: Buffer
   message: Buffer
   signature: Buffer
 }
 
-/** A raw leanXMSS signature to aggregate: a `SignedMessage` and the leaf index its bytes do not hold. */
-export interface XmssSignedMessage extends SignedMessage {
+/** A raw leanXMSS signature to aggregate, with the leaf index its bytes do not hold. */
+export interface XmssSignedMessage {
+  publicKey: Buffer
+  message: Buffer
+  signature: Buffer
   leafIndex: number
 }
 
@@ -173,6 +176,6 @@ export declare class Aggregate {
 export declare function aggregate(input?: {
   children?: Array<Aggregate>
   xmss?: Array<XmssSignedMessage>
-  sphincs?: Array<SignedMessage>
+  sphincs?: Array<SphincsSignedMessage>
   only?: { xmss?: Array<Claim>; sphincs?: Array<Claim> }
 }): Promise<Aggregate>

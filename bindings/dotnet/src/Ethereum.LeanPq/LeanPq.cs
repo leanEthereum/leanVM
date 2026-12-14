@@ -122,29 +122,29 @@ public static unsafe class LeanPq
     /// <param name="sphincs">leanSPHINCS signatures, each 6772 bytes.</param>
     /// <exception cref="ArgumentException">A signature has the wrong length.</exception>
     /// <exception cref="LeanPqException">A signature does not verify, or proving failed.</exception>
-    public static Aggregate Aggregate(IReadOnlyList<Aggregate> children, IReadOnlyList<XmssSignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs) =>
+    public static Aggregate Aggregate(IReadOnlyList<Aggregate> children, IReadOnlyList<XmssSignedMessage> xmss, IReadOnlyList<SphincsSignedMessage> sphincs) =>
         Prove(children, xmss, sphincs, null, null);
 
     /// <summary>
-    /// <see cref="Aggregate(IReadOnlyList{Ethereum.PostQuantum.Aggregate}, IReadOnlyList{XmssSignedMessage}, IReadOnlyList{SignedMessage})"/>,
+    /// <see cref="Aggregate(IReadOnlyList{Ethereum.PostQuantum.Aggregate}, IReadOnlyList{XmssSignedMessage}, IReadOnlyList{SphincsSignedMessage})"/>,
     /// but the result proves exactly the given claims, in any order, a repeat counting once; each must
     /// be one the inputs cover.
     /// </summary>
     /// <exception cref="ArgumentException">A signature has the wrong length.</exception>
     /// <exception cref="LeanPqException">A signature does not verify, a claim is not covered, or proving failed.</exception>
     public static Aggregate AggregateOnly(
-        IReadOnlyList<Aggregate> children, IReadOnlyList<XmssSignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,
+        IReadOnlyList<Aggregate> children, IReadOnlyList<XmssSignedMessage> xmss, IReadOnlyList<SphincsSignedMessage> sphincs,
         IReadOnlyList<SignatureClaim> xmssClaims, IReadOnlyList<SignatureClaim> sphincsClaims) =>
         Prove(children, xmss, sphincs, Ethereum.PostQuantum.Aggregate.ClaimRecords(xmssClaims), Ethereum.PostQuantum.Aggregate.ClaimRecords(sphincsClaims));
 
     /// <summary><paramref name="xmssClaims"/> and <paramref name="sphincsClaims"/> are both null to prove every covered claim.</summary>
     private static Aggregate Prove(
-        IReadOnlyList<Aggregate> children, IReadOnlyList<XmssSignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,
+        IReadOnlyList<Aggregate> children, IReadOnlyList<XmssSignedMessage> xmss, IReadOnlyList<SphincsSignedMessage> sphincs,
         byte[]? xmssClaims, byte[]? sphincsClaims)
     {
         ArgumentNullException.ThrowIfNull(children);
         byte[] xmssRecords = XmssRecords(xmss);
-        byte[] sphincsRecords = SignedRecords(sphincs, SphincsSignatureLength, "leanSPHINCS");
+        byte[] sphincsRecords = SphincsRecords(sphincs);
         // The native side rejects more than 16 children; checking first bounds the stackalloc.
         int childCount = children.Count;
         if (childCount > MaxChildren)
@@ -209,15 +209,15 @@ public static unsafe class LeanPq
         return records;
     }
 
-    private static byte[] SignedRecords(IReadOnlyList<SignedMessage> entries, int signatureLength, string scheme)
+    private static byte[] SphincsRecords(IReadOnlyList<SphincsSignedMessage> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
-        int recordLength = Native.ClaimLength + signatureLength;
+        int recordLength = Native.ClaimLength + LeanPq.SphincsSignatureLength;
         byte[] records = new byte[checked(entries.Count * recordLength)];
         for (int index = 0; index < entries.Count; index++)
         {
-            SignedMessage entry = entries[index] ?? throw new ArgumentNullException(nameof(entries), "a signed message is null");
-            entry.WriteRecord(records.AsSpan(index * recordLength, recordLength), signatureLength, scheme);
+            SphincsSignedMessage entry = entries[index] ?? throw new ArgumentNullException(nameof(entries), "a signed message is null");
+            entry.WriteRecord(records.AsSpan(index * recordLength, recordLength));
         }
         return records;
     }

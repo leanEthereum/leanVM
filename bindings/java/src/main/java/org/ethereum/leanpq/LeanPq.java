@@ -77,7 +77,7 @@ public final class LeanPq {
      * Proves the union of the children's claims and the raw signatures' claims. Raw signatures are
      * verified first; at most 16 children are accepted, and the input must not be empty.
      */
-    public static Aggregate aggregate(List<Aggregate> children, List<XmssSignedMessage> xmss, List<SignedMessage> sphincs) {
+    public static Aggregate aggregate(List<Aggregate> children, List<XmssSignedMessage> xmss, List<SphincsSignedMessage> sphincs) {
         return aggregate(children, xmss, sphincs, null, null);
     }
 
@@ -86,7 +86,7 @@ public final class LeanPq {
      * order, a repeat counting once; each must be one the inputs cover.
      */
     public static Aggregate aggregateOnly(
-            List<Aggregate> children, List<XmssSignedMessage> xmss, List<SignedMessage> sphincs,
+            List<Aggregate> children, List<XmssSignedMessage> xmss, List<SphincsSignedMessage> sphincs,
             List<SignatureClaim> xmssClaims, List<SignatureClaim> sphincsClaims) {
         return aggregate(
             children, xmss, sphincs,
@@ -96,11 +96,11 @@ public final class LeanPq {
 
     /** {@code xmssClaims} and {@code sphincsClaims} are both null to prove every covered claim. */
     private static Aggregate aggregate(
-            List<Aggregate> children, List<XmssSignedMessage> xmss, List<SignedMessage> sphincs,
+            List<Aggregate> children, List<XmssSignedMessage> xmss, List<SphincsSignedMessage> sphincs,
             byte[] xmssClaims, byte[] sphincsClaims) {
         Objects.requireNonNull(children, "children");
         byte[] xmssRecords = xmssRecords(Objects.requireNonNull(xmss, "xmss"));
-        byte[] sphincsRecords = records(Objects.requireNonNull(sphincs, "sphincs"), Native.SPHINCS_SIGNATURE_LENGTH, "leanSPHINCS");
+        byte[] sphincsRecords = sphincsRecords(Objects.requireNonNull(sphincs, "sphincs"));
         List<NativeHandle.Borrow> borrowed = new ArrayList<>(children.size());
         try {
             for (Aggregate child : children) {
@@ -134,13 +134,13 @@ public final class LeanPq {
         return records;
     }
 
-    private static byte[] records(List<SignedMessage> entries, int signatureLength, String scheme) {
-        int recordLength = Native.CLAIM_LENGTH + signatureLength;
+    private static byte[] sphincsRecords(List<SphincsSignedMessage> entries) {
+        int recordLength = Native.CLAIM_LENGTH + Native.SPHINCS_SIGNATURE_LENGTH;
         int count = entries.size();
         byte[] records = new byte[Math.multiplyExact(count, recordLength)];
         for (int index = 0; index < count; index++) {
             Objects.requireNonNull(entries.get(index), "signed message")
-                .writeRecord(records, index * recordLength, signatureLength, scheme);
+                .writeRecord(records, index * recordLength);
         }
         return records;
     }
