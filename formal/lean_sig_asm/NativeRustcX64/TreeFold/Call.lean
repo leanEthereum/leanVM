@@ -152,7 +152,7 @@ theorem memset_pre (hpre : TreeFoldPre m0) (g : Geo m0) (hk : Kept m0.dmem st.dm
 theorem update_pre (hpre : TreeFoldPre m0) (g : Geo m0) (gr : GeoRc m0) (hk : Kept m0.dmem st.dmem)
     (hs : SameOutside m0.dmem st.dmem (Stk m0)) (hsp : reg st .rsp = fr m0)
     (hrdi : reg st .rdi = fr m0 + 200#64) {d : BitVec 64} {len : Nat} (hrsi : reg st .rsi = d)
-    (hrdx : reg st .rdx = BitVec.ofNat 64 len) (hlen : len ≤ 36)
+    (hrdx : reg st .rdx = BitVec.ofNat 64 len) (hlen : len ≤ 40)
     (hdm : Mapped st.dmem d len) (hdn : d.toNat + len ≤ 2 ^ 64)
     (hd : (d.toNat + len + 1264 ≤ (rspOf m0).toNat ∨ (rspOf m0).toNat + 8 ≤ d.toNat) ∨
       ((fr m0).toNat + 8 ≤ d.toNat ∧ d.toNat + len ≤ (fr m0).toNat + 200))

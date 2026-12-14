@@ -42,20 +42,20 @@ theorem b1_spec (hp : Placed code k)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hmp, hnp, -, -, -, -, -, -, -, -, hgot⟩ := hpre'
   have hk := hinv.kept
   have hmapF : Mapped m.dmem (fr m0) 600 := fun i hi => hk _ (mapped_frame hpre i hi)
-  have hPz : (pAt m0 + BitVec.ofNat 64 (18 * z)).toNat = (pAt m0).toNat + 18 * z :=
+  have hPz : (pAt m0 + BitVec.ofNat 64 (20 * z)).toNat = (pAt m0).toNat + 20 * z :=
     toNat_add_ofNat' (by have := g.p; omega)
-  have hmapP : Mapped m.dmem (pAt m0 + BitVec.ofNat 64 (18 * z)) 18 := fun i hi => by
+  have hmapP : Mapped m.dmem (pAt m0 + BitVec.ofNat 64 (20 * z)) 20 := fun i hi => by
     apply hk
     rw [add_ofNat_add]
     exact hmp _ (by omega)
   have hmapG : Mapped m.dmem (gotAddr "memset") 8 := fun i hi =>
     hk _ ((hgot.mapped (by simp)) i hi)
   have hFnw : (fr m0).toNat + 600 ≤ 2 ^ 64 := by have := g.s8; have := g.s; omega
-  have hFP : Apart (fr m0) 600 (pAt m0 + BitVec.ofNat 64 (18 * z)) 18 := by
+  have hFP : Apart (fr m0) 600 (pAt m0 + BitVec.ofNat 64 (20 * z)) 20 := by
     unfold Apart; have := g.pst; have := g.s; omega
   have hFG : Apart (fr m0) 600 (gotAddr "memset") 8 := by
     unfold Apart; have := got_key hpre g (l := "memset") (by simp); have := g.s; omega
-  let env : Env := { Env.ofMachine m [(fr m0, 600), (pAt m0 + BitVec.ofNat 64 (18 * z), 18),
+  let env : Env := { Env.ofMachine m [(fr m0, 600), (pAt m0 + BitVec.ofNat 64 (20 * z), 20),
       (gotAddr "memset", 8)] (fun _ => 0) (Host.addrOf (k + b1Offset + b1.length)).toBitVec with
       roRegions := [1, 2] }
   have hwf : env.WFRo := wfRo3 (m := m) (vs := fun _ => 0)
@@ -64,10 +64,10 @@ theorem b1_spec (hp : Placed code k)
     ⟨hmapG, by have := got_nowrap hpre (l := "memset") (by simp); exact this⟩ hFP hFG
   have hm : Match env headS m := by
     have h0 := match_ofMachine_ro (m := m)
-      (regions := [(fr m0, 600), (pAt m0 + BitVec.ofNat 64 (18 * z), 18), (gotAddr "memset", 8)])
+      (regions := [(fr m0, 600), (pAt m0 + BitVec.ofNat 64 (20 * z), 20), (gotAddr "memset", 8)])
       (vars := fun _ => 0) (ret := (Host.addrOf (k + b1Offset + b1.length)).toBitVec)
-      (ro := [1, 2]) (sregions := [600, 18, 8])
-      (known := [(.rsp, .ptr 0 8), (.rbp, .ptr 0 200), (.r14, .ptr 0 106), (.r15, .ptr 1 0)])
+      (ro := [1, 2]) (sregions := [600, 20, 8])
+      (known := [(.rsp, .ptr 0 8), (.rbp, .ptr 0 200), (.r14, .ptr 0 108), (.r15, .ptr 1 0)])
       (labels := []) (bounds := []) (aliases := [(.gotSlot "memset", 2, 0)])
       ⟨rfl, rfl, rfl, trivial⟩ ⟨hinv.rsp, hinv.rbp, hinv.r14, hinv.r15.trans (BitVec.add_zero _).symm,
         trivial⟩ trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
@@ -82,11 +82,11 @@ theorem b1_spec (hp : Placed code k)
   have hb0r : env.regions[0]? = some (fr m0, 600) := rfl
   have hmem : env.mem0 = m.dmem := rfl
   have hbase0 : env.base 0 = fr m0 := rfl
-  have hbase1 : env.base 1 = pAt m0 + BitVec.ofNat 64 (18 * z) := rfl
+  have hbase1 : env.base 1 = pAt m0 + BitVec.ofNat 64 (20 * z) := rfl
   have hreg : ∀ r, env.regs r = reg m r := fun _ => rfl
   have hWr : ∀ p, Written env (after b1 headS) p → Stk m0 p ∧ ¬InvSlot m0 p := by
     intro p hw
-    obtain ⟨o, n, hq, h1, h2⟩ := written_region0 hb0r (Q := fun o n => o + n ≤ 23 ∨
+    obtain ⟨o, n, hq, h1, h2⟩ := written_region0 hb0r (Q := fun o n => o + n ≤ 15 ∨
       (42 ≤ o ∧ o + n ≤ 64) ∨ (88 ≤ o ∧ o + n ≤ 200)) b1_zones hw
     exact zone_ok g (lo := o) (hi := o + n) ⟨h1, by omega⟩ (by omega) (by omega)
   rw [after_eq run_b1] at hWr
@@ -110,9 +110,9 @@ theorem b1_spec (hp : Placed code k)
       rw [after_eq run_b1] at hw
       exact hm1.bytesAt_write hb0r hle hw
   have hadr := adr_bytes hinv (by omega) hmem hbase0 hreg hwrite
-  have hsib : bytesOf m.dmem (pAt m0 + BitVec.ofNat 64 (18 * z)) 18 = sibOf m0 z :=
-    bytesOf_congr fun i hi => same_of_apart g hinv.same (a := pAt m0 + BitVec.ofNat 64 (18 * z))
-      (n := 18) (by have := g.pst; have := g.s; omega) (by have := g.p; omega) hi
+  have hsib : bytesOf m.dmem (pAt m0 + BitVec.ofNat 64 (20 * z)) 20 = sibOf m0 z :=
+    bytesOf_congr fun i hi => same_of_apart g hinv.same (a := pAt m0 + BitVec.ofNat 64 (20 * z))
+      (n := 20) (by have := g.pst; have := g.s; omega) (by have := g.p; omega) hi
   have hch := children_bytes hinv (by omega) hmem hbase0 hbase1 hreg hsib (length_bytesOf ..) hwrite
   have hmpre : MemsetPre st.data := memset_pre hpre g hk0 hrsp hrdi hrdx
   refine call_then hpc1 hmemset hmpre fun st' hpc' hrsp' hpost => ?_
@@ -130,7 +130,7 @@ theorem b1_spec (hp : Placed code k)
       (hm1.sameOutside_ro hwf) hkst hsame2 hsaved ?_ ?_ ?_ ?_ ?_ ?_ ?_
     · rw [hrsp']; exact congrArg (· + 8#64) hrsp
     · exact (hm1.regs .rbp (.ptr 0 200) rfl).trans hinv.rbp.symm
-    · exact (hm1.regs .r14 (.ptr 0 106) rfl).trans hinv.r14.symm
+    · exact (hm1.regs .r14 (.ptr 0 108) rfl).trans hinv.r14.symm
     · exact (hm1.regs .r15 (.ptr 1 0) rfl).trans ((BitVec.add_zero _).trans hinv.r15.symm)
     · refine (hm1.regs .r13 (.bin .add .W64 (.reg .r13) (.lit 1)) rfl).trans ?_
       show BinOp.apply .add .W64 (env.regs .r13) (BitVec.ofNat 64 1) = _
@@ -140,7 +140,7 @@ theorem b1_spec (hp : Placed code k)
   · refine bytesAt_mono hadr fun i hi => hsame2 _ (not_inRange_hasher g hrdi hrdx' (c := 42) ?_)
     rw [length_levelAdrs] at hi; omega
   · refine bytesAt_mono hch fun i hi => hsame2 _ (not_inRange_hasher g hrdi hrdx' (c := 88) ?_)
-    rw [length_childrenOf _ hinv.curlen (show (sibOf m0 z).length = 18 from length_bytesOf ..)] at hi; omega
+    rw [length_childrenOf _ hinv.curlen (show (sibOf m0 z).length = 20 from length_bytesOf ..)] at hi; omega
   · have h := bytesOf_of_bytesAt hbytes
     rw [List.length_replicate, hrdi, hrdx', hrsi'] at h
     rw [h]
