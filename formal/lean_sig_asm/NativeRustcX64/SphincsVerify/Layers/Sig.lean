@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcX64.SphincsVerify.Layers.Bytes
-public import NativeRustc.Digest18
+public import NativeRustc.HashBytes
 
 /-!
 # The parsed signature as the model's, and the lengths of the model's values

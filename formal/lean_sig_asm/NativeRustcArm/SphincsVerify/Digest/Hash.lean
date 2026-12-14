@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcArm.SphincsVerify.Digest.Build
-public import NativeRustc.Digest18
+public import NativeRustc.HashBytes
 
 /-!
 # `H_msg`: `b28`

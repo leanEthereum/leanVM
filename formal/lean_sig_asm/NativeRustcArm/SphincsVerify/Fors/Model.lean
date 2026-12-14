@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcArm.SphincsVerify.Sig
-public import NativeRustc.Digest18
+public import NativeRustc.HashBytes
 
 /-!
 # The FORS trees' model facts

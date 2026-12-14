@@ -6,15 +6,15 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The parsed signature in rustc's layout
 
-`LeanSphincsSignature` as rustc lays it out in memory (`sigMem`, 5646 bytes): the 16 FORS
-openings (`openingMem`: the path, then the secret, 198 bytes each), the 28 path nodes, the three
-layers (`layerMem`: 36 chain values then the counter, `le32`, 652 bytes each), the randomizer. For
+`LeanSphincsSignature` as rustc lays it out in memory (`sigMem`, 6772 bytes): the 17 FORS
+openings (`openingMem`: the path, then the secret, 220 bytes each), the 30 path nodes, the three
+layers (`layerMem`: 40 chain values then the counter, `le32`, 804 bytes each), the randomizer. For
 the signature parsed from raw signature bytes `sb` (`sigOfBytes sb`): FORS tree `c`'s path node
-`z` at `198 c + 18 z` and its secret at `198 c + 180` (`SigMemBytes.sigMem_path`,
-`SigMemBytes.sigMem_secret`), the paths' node `j` at `3168 + 18 j` (`SigMemBytes.sigMem_node`; a
-layer's path: `SigMemBytes.path_getD`), layer `l`'s chain value `i` at `3672 + 652 l + 18 i` and its
-counter at `3672 + 652 l + 648` (`SigMemBytes.sigMem_wots`, `SigMemBytes.sigMem_counter`), the
-randomizer at `5628` (`SigMemBytes.sigMem_randomizer`); each value 18 bytes. Arch-independent.
+`z` at `220 c + 20 z` and its secret at `220 c + 200` (`SigMemBytes.sigMem_path`,
+`SigMemBytes.sigMem_secret`), the paths' node `j` at `3740 + 20 j` (`SigMemBytes.sigMem_node`; a
+layer's path: `SigMemBytes.path_getD`), layer `l`'s chain value `i` at `4340 + 804 l + 20 i` and its
+counter at `4340 + 804 l + 800` (`SigMemBytes.sigMem_wots`, `SigMemBytes.sigMem_counter`), the
+randomizer at `6752` (`SigMemBytes.sigMem_randomizer`); each value 20 bytes. Arch-independent.
 -/
 
 namespace NativeRustc.Sphincs
@@ -87,53 +87,53 @@ theorem length_slice {b : List UInt8} {off len : Nat} (h : off + len ≤ b.lengt
 /-! ## The parsed signature -/
 
 theorem sigLayerOff_le {l : Nat} (hl : l < 3) :
-    sigLayerOff l + 652 + 18 * layerHeights.getD l 0 ≤ 5646 := by
+    sigLayerOff l + 804 + 20 * layerHeights.getD l 0 ≤ 6772 := by
   interval_cases l <;> decide
 
 namespace SigMemBytes
 
 variable (sb : List UInt8)
 
-theorem sig_fors : (sigOfBytes sb).fors = (List.range 16).map fun c ↦
-    (⟨slice sb (18 + 198 * c) 18,
-      (List.range 10).map fun z ↦ slice sb (36 + 198 * c + 18 * z) 18⟩ : ForsTreeOpening) :=
+theorem sig_fors : (sigOfBytes sb).fors = (List.range 17).map fun c ↦
+    (⟨slice sb (20 + 220 * c) 20,
+      (List.range 10).map fun z ↦ slice sb (40 + 220 * c + 20 * z) 20⟩ : ForsTreeOpening) :=
   rfl
 
 theorem sig_paths : (sigOfBytes sb).paths = (List.range 3).flatMap fun l ↦
     (List.range (layerHeights.getD l 0)).map fun z ↦
-      slice sb (sigLayerOff l + 652 + 18 * z) 18 := rfl
+      slice sb (sigLayerOff l + 804 + 20 * z) 20 := rfl
 
 theorem sig_layers : (sigOfBytes sb).layers = (List.range 3).map fun l ↦
-    (⟨be32Of (slice sb (sigLayerOff l) 4), (List.range 36).map fun i ↦
-      slice sb (sigLayerOff l + 4 + 18 * i) 18⟩ : LayerSignature) := rfl
+    (⟨be32Of (slice sb (sigLayerOff l) 4), (List.range 40).map fun i ↦
+      slice sb (sigLayerOff l + 4 + 20 * i) 20⟩ : LayerSignature) := rfl
 
-theorem length_fors : (sigOfBytes sb).fors.length = 16 := by simp [sig_fors]
+theorem length_fors : (sigOfBytes sb).fors.length = 17 := by simp [sig_fors]
 
-theorem length_paths : (sigOfBytes sb).paths.length = 28 := by
+theorem length_paths : (sigOfBytes sb).paths.length = 30 := by
   simp [sig_paths, List.flatMap, layerHeights, show List.range 3 = [0, 1, 2] from rfl]
 
 theorem length_layers : (sigOfBytes sb).layers.length = 3 := by simp [sig_layers]
 
-theorem fors_getD {c : Nat} (hc : c < 16) : (sigOfBytes sb).fors.getD c ⟨[], []⟩ =
-    ⟨slice sb (18 + 198 * c) 18,
-      (List.range 10).map fun z ↦ slice sb (36 + 198 * c + 18 * z) 18⟩ := by
+theorem fors_getD {c : Nat} (hc : c < 17) : (sigOfBytes sb).fors.getD c ⟨[], []⟩ =
+    ⟨slice sb (20 + 220 * c) 20,
+      (List.range 10).map fun z ↦ slice sb (40 + 220 * c + 20 * z) 20⟩ := by
   rw [getD_eq_getElem' _ _ (by rw [length_fors]; exact hc)]
   simp [sig_fors]
 
 theorem layers_getD {l : Nat} (hl : l < 3) : (sigOfBytes sb).layers.getD l ⟨0, []⟩ =
-    ⟨be32Of (slice sb (sigLayerOff l) 4), (List.range 36).map fun i ↦
-      slice sb (sigLayerOff l + 4 + 18 * i) 18⟩ := by
+    ⟨be32Of (slice sb (sigLayerOff l) 4), (List.range 40).map fun i ↦
+      slice sb (sigLayerOff l + 4 + 20 * i) 20⟩ := by
   rw [getD_eq_getElem' _ _ (by rw [length_layers]; exact hl)]
   simp [sig_layers]
 
-theorem length_openingMem (hsb : sb.length = 5646) :
-    ∀ o ∈ (sigOfBytes sb).fors, (openingMem o).length = 198 := by
+theorem length_openingMem (hsb : sb.length = 6772) :
+    ∀ o ∈ (sigOfBytes sb).fors, (openingMem o).length = 220 := by
   intro o ho
   rw [sig_fors, List.mem_map] at ho
   obtain ⟨c, hc, rfl⟩ := ho
   rw [List.mem_range] at hc
   simp only [openingMem, List.length_append]
-  rw [length_flatten_uniform _ (n := 18) (by
+  rw [length_flatten_uniform _ (n := 20) (by
       intro x hx
       rw [List.mem_map] at hx
       obtain ⟨z, hz, rfl⟩ := hx
@@ -146,27 +146,27 @@ theorem layers_getElem {l : Nat} (hl : l < (sigOfBytes sb).layers.length) :
   (getD_eq_getElem' _ _ hl).symm
 
 theorem length_wots {l : Nat} (hl : l < 3) :
-    ((sigOfBytes sb).layers.getD l ⟨0, []⟩).wots.length = 36 := by
+    ((sigOfBytes sb).layers.getD l ⟨0, []⟩).wots.length = 40 := by
   rw [layers_getD sb hl]
   simp
 
-theorem length_wots_getD (hsb : sb.length = 5646) {l i : Nat} (hl : l < 3) (hi : i < 36) :
-    (((sigOfBytes sb).layers.getD l ⟨0, []⟩).wots.getD i []).length = 18 := by
+theorem length_wots_getD (hsb : sb.length = 6772) {l i : Nat} (hl : l < 3) (hi : i < 40) :
+    (((sigOfBytes sb).layers.getD l ⟨0, []⟩).wots.getD i []).length = 20 := by
   have := sigLayerOff_le hl
   rw [layers_getD sb hl, getD_eq_getElem' _ _ (by simpa using hi)]
   simp only [List.getElem_map, List.getElem_range]
   exact length_slice (by omega)
 
-theorem length_wots_mem (hsb : sb.length = 5646) {l : Nat} (hl : l < 3) :
-    ∀ x ∈ ((sigOfBytes sb).layers.getD l ⟨0, []⟩).wots, x.length = 18 := by
+theorem length_wots_mem (hsb : sb.length = 6772) {l : Nat} (hl : l < 3) :
+    ∀ x ∈ ((sigOfBytes sb).layers.getD l ⟨0, []⟩).wots, x.length = 20 := by
   intro x hx
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hx
   rw [length_wots sb hl] at hi
   rw [← getD_eq_getElem' _ [] (by rw [length_wots sb hl]; exact hi)]
   exact length_wots_getD sb hsb hl hi
 
-theorem length_layerMem (hsb : sb.length = 5646) :
-    ∀ s ∈ (sigOfBytes sb).layers, (layerMem s).length = 652 := by
+theorem length_layerMem (hsb : sb.length = 6772) :
+    ∀ s ∈ (sigOfBytes sb).layers, (layerMem s).length = 804 := by
   intro s hs
   obtain ⟨l, hl, rfl⟩ := List.getElem_of_mem hs
   have hl3 : l < 3 := by rwa [length_layers] at hl
@@ -174,7 +174,7 @@ theorem length_layerMem (hsb : sb.length = 5646) :
     length_flatten_uniform _ (length_wots_mem sb hsb hl3), length_wots sb hl3]
   simp [le32, be32]
 
-theorem length_node (hsb : sb.length = 5646) : ∀ x ∈ (sigOfBytes sb).paths, x.length = 18 := by
+theorem length_node (hsb : sb.length = 6772) : ∀ x ∈ (sigOfBytes sb).paths, x.length = 20 := by
   intro x hx
   rw [sig_paths, List.mem_flatMap] at hx
   obtain ⟨l, hl, hx⟩ := hx
@@ -185,83 +185,83 @@ theorem length_node (hsb : sb.length = 5646) : ∀ x ∈ (sigOfBytes sb).paths, 
   have := sigLayerOff_le hl
   exact length_slice (by omega)
 
-theorem sig_randomizer : (sigOfBytes sb).randomizer = slice sb 0 18 := by
+theorem sig_randomizer : (sigOfBytes sb).randomizer = slice sb 0 20 := by
   simp only [Signature.fromBytes]
 
-theorem length_randomizer (hsb : sb.length = 5646) : (sigOfBytes sb).randomizer.length = 18 := by
+theorem length_randomizer (hsb : sb.length = 6772) : (sigOfBytes sb).randomizer.length = 20 := by
   rw [sig_randomizer]
   exact length_slice (by omega)
 
-theorem length_forsMem (hsb : sb.length = 5646) :
-    (((sigOfBytes sb).fors.map openingMem).flatten).length = 3168 := by
-  rw [length_flatten_uniform (n := 198) _ (by
+theorem length_forsMem (hsb : sb.length = 6772) :
+    (((sigOfBytes sb).fors.map openingMem).flatten).length = 3740 := by
+  rw [length_flatten_uniform (n := 220) _ (by
     intro x hx
     rw [List.mem_map] at hx
     obtain ⟨o, ho, rfl⟩ := hx
     exact length_openingMem sb hsb o ho), List.length_map, length_fors]
 
-theorem length_pathsMem (hsb : sb.length = 5646) : (sigOfBytes sb).paths.flatten.length = 504 := by
+theorem length_pathsMem (hsb : sb.length = 6772) : (sigOfBytes sb).paths.flatten.length = 600 := by
   rw [length_flatten_uniform _ (length_node sb hsb), length_paths]
 
-theorem length_layersMem (hsb : sb.length = 5646) :
-    (((sigOfBytes sb).layers.map layerMem).flatten).length = 1956 := by
-  rw [length_flatten_uniform (n := 652) _ (by
+theorem length_layersMem (hsb : sb.length = 6772) :
+    (((sigOfBytes sb).layers.map layerMem).flatten).length = 2412 := by
+  rw [length_flatten_uniform (n := 804) _ (by
     intro x hx
     rw [List.mem_map] at hx
     obtain ⟨s, hs, rfl⟩ := hx
     exact length_layerMem sb hsb s hs), List.length_map, length_layers]
 
-theorem length_sigMem (hsb : sb.length = 5646) : (sigMem (sigOfBytes sb)).length = 5646 := by
+theorem length_sigMem (hsb : sb.length = 6772) : (sigMem (sigOfBytes sb)).length = 6772 := by
   rw [sigMem, List.length_append, List.length_append, List.length_append, length_forsMem sb hsb,
     length_pathsMem sb hsb, length_randomizer sb hsb, length_layersMem sb hsb]
 
 /-- The bytes of `sigMem` from the layers on: the layers, then the randomizer. -/
-theorem sigMem_drop_layers (hsb : sb.length = 5646) (k : Nat) :
-    (sigMem (sigOfBytes sb)).drop (3672 + k) =
+theorem sigMem_drop_layers (hsb : sb.length = 6772) (k : Nat) :
+    (sigMem (sigOfBytes sb)).drop (4340 + k) =
       ((((sigOfBytes sb).layers.map layerMem).flatten ++ (sigOfBytes sb).randomizer).drop k) := by
-  rw [sigMem, show 3672 + k = (((sigOfBytes sb).fors.map openingMem).flatten).length +
+  rw [sigMem, show 4340 + k = (((sigOfBytes sb).fors.map openingMem).flatten).length +
       ((sigOfBytes sb).paths.flatten.length + k) by
     rw [length_forsMem sb hsb, length_pathsMem sb hsb]; omega,
     List.drop_length_add_append, List.drop_length_add_append]
 
-theorem sigMem_wots (hsb : sb.length = 5646) {l i : Nat} (hl : l < 3) (hi : i < 36) :
-    ((sigMem (sigOfBytes sb)).drop (3672 + 652 * l + 18 * i)).take 18 =
+theorem sigMem_wots (hsb : sb.length = 6772) {l i : Nat} (hl : l < 3) (hi : i < 40) :
+    ((sigMem (sigOfBytes sb)).drop (4340 + 804 * l + 20 * i)).take 20 =
       ((sigOfBytes sb).layers.getD l ⟨0, []⟩).wots.getD i [] := by
   have hil : i < ((sigOfBytes sb).layers.getD l ⟨0, []⟩).wots.length := by
     rw [length_wots sb hl]; exact hi
   rw [Nat.add_assoc, sigMem_drop_layers sb hsb,
     drop_take_append_left _ _ (by rw [length_layersMem sb hsb]; omega),
-    drop_take_flatten (n := 652) _ (by
+    drop_take_flatten (n := 804) _ (by
       intro x hx
       rw [List.mem_map] at hx
       obtain ⟨s, hs, rfl⟩ := hx
       exact length_layerMem sb hsb s hs) (by simp [length_layers]; omega) (by omega),
     List.getElem_map, layers_getElem sb, layerMem, drop_take_append_left _ _ (by
       rw [length_flatten_uniform _ (length_wots_mem sb hsb hl), length_wots sb hl]; omega),
-    show 18 * i = 18 * i + 0 from rfl,
+    show 20 * i = 20 * i + 0 from rfl,
     drop_take_flatten _ (length_wots_mem sb hsb hl) hil (by omega), List.drop_zero,
     getD_eq_getElem' _ _ hil]
   exact List.take_of_length_le (by rw [length_wots_mem sb hsb hl _ (List.getElem_mem _)])
 
-theorem sigMem_counter (hsb : sb.length = 5646) {l : Nat} (hl : l < 3) :
-    ((sigMem (sigOfBytes sb)).drop (3672 + 652 * l + 648)).take 4 =
+theorem sigMem_counter (hsb : sb.length = 6772) {l : Nat} (hl : l < 3) :
+    ((sigMem (sigOfBytes sb)).drop (4340 + 804 * l + 800)).take 4 =
       le32 ((sigOfBytes sb).layers.getD l ⟨0, []⟩).counter := by
   rw [Nat.add_assoc, sigMem_drop_layers sb hsb,
     drop_take_append_left _ _ (by rw [length_layersMem sb hsb]; omega),
-    drop_take_flatten (n := 652) _ (by
+    drop_take_flatten (n := 804) _ (by
       intro x hx
       rw [List.mem_map] at hx
       obtain ⟨s, hs, rfl⟩ := hx
       exact length_layerMem sb hsb s hs) (by simp [length_layers]; omega) (by omega),
     List.getElem_map, layers_getElem sb, layerMem,
-    show 648 = (((sigOfBytes sb).layers.getD l ⟨0, []⟩).wots.flatten).length by
+    show 800 = (((sigOfBytes sb).layers.getD l ⟨0, []⟩).wots.flatten).length by
       rw [length_flatten_uniform _ (length_wots_mem sb hsb hl), length_wots sb hl],
     List.drop_left]
   exact List.take_of_length_le (by simp [le32, be32])
 
-theorem sigMem_randomizer (hsb : sb.length = 5646) :
-    ((sigMem (sigOfBytes sb)).drop 5628).take 18 = (sigOfBytes sb).randomizer := by
-  rw [show 5628 = 3672 + 1956 by omega, sigMem_drop_layers sb hsb,
+theorem sigMem_randomizer (hsb : sb.length = 6772) :
+    ((sigMem (sigOfBytes sb)).drop 6752).take 20 = (sigOfBytes sb).randomizer := by
+  rw [show 6752 = 4340 + 2412 by omega, sigMem_drop_layers sb hsb,
     ← length_layersMem sb hsb, List.drop_left,
     List.take_of_length_le (by rw [length_randomizer sb hsb])]
 
@@ -272,68 +272,68 @@ theorem path_getD {l z : Nat} (hz : z < layerHeights.getD l 0) :
   simp only [Signature.path, List.getD_eq_getElem?_getD, List.getElem?_take, hz, ite_true,
     List.getElem?_drop]
 
-theorem sigMem_node (hsb : sb.length = 5646) {j : Nat} (hj : j < 28) :
-    ((sigMem (sigOfBytes sb)).drop (3168 + 18 * j)).take 18 = (sigOfBytes sb).paths.getD j [] := by
-  rw [sigMem, show 3168 + 18 * j = (((sigOfBytes sb).fors.map openingMem).flatten).length +
-        (18 * j + 0) by
+theorem sigMem_node (hsb : sb.length = 6772) {j : Nat} (hj : j < 30) :
+    ((sigMem (sigOfBytes sb)).drop (3740 + 20 * j)).take 20 = (sigOfBytes sb).paths.getD j [] := by
+  rw [sigMem, show 3740 + 20 * j = (((sigOfBytes sb).fors.map openingMem).flatten).length +
+        (20 * j + 0) by
       rw [length_forsMem sb hsb]; omega,
     List.drop_length_add_append, drop_take_append_left _ _ (by rw [length_pathsMem sb hsb]; omega),
     drop_take_flatten _ (length_node sb hsb) (by rw [length_paths]; exact hj) (by omega),
     List.drop_zero, getD_eq_getElem' _ _ (by rw [length_paths]; exact hj)]
   exact List.take_of_length_le (by rw [length_node sb hsb _ (List.getElem_mem _)])
 
-theorem sigMem_opening (hsb : sb.length = 5646) {c k m : Nat} (hc : c < 16) (hkm : k + m ≤ 198) :
-    ((sigMem (sigOfBytes sb)).drop (198 * c + k)).take m =
+theorem sigMem_opening (hsb : sb.length = 6772) {c k m : Nat} (hc : c < 17) (hkm : k + m ≤ 220) :
+    ((sigMem (sigOfBytes sb)).drop (220 * c + k)).take m =
       ((openingMem ((sigOfBytes sb).fors.getD c ⟨[], []⟩)).drop k).take m := by
   rw [sigMem, drop_take_append_left _ _ (by rw [length_forsMem sb hsb]; omega),
-    drop_take_flatten (n := 198) _ (by
+    drop_take_flatten (n := 220) _ (by
       intro x hx
       rw [List.mem_map] at hx
       obtain ⟨o, ho, rfl⟩ := hx
       exact length_openingMem sb hsb o ho) (by simp [length_fors]; omega) hkm, List.getElem_map,
     getD_eq_getElem' _ _ (by rw [length_fors]; exact hc)]
 
-theorem length_forsPath {c : Nat} (hc : c < 16) :
+theorem length_forsPath {c : Nat} (hc : c < 17) :
     ((sigOfBytes sb).fors.getD c ⟨[], []⟩).path.length = 10 := by
   rw [fors_getD sb hc]
   simp
 
-theorem length_forsPath_getD (hsb : sb.length = 5646) {c z : Nat} (hc : c < 16) (hz : z < 10) :
-    (((sigOfBytes sb).fors.getD c ⟨[], []⟩).path.getD z []).length = 18 := by
+theorem length_forsPath_getD (hsb : sb.length = 6772) {c z : Nat} (hc : c < 17) (hz : z < 10) :
+    (((sigOfBytes sb).fors.getD c ⟨[], []⟩).path.getD z []).length = 20 := by
   rw [fors_getD sb hc, getD_eq_getElem' _ _ (by simpa using hz)]
   simp only [List.getElem_map, List.getElem_range]
   exact length_slice (by omega)
 
-theorem length_forsSecret (hsb : sb.length = 5646) {c : Nat} (hc : c < 16) :
-    ((sigOfBytes sb).fors.getD c ⟨[], []⟩).secret.length = 18 := by
+theorem length_forsSecret (hsb : sb.length = 6772) {c : Nat} (hc : c < 17) :
+    ((sigOfBytes sb).fors.getD c ⟨[], []⟩).secret.length = 20 := by
   rw [fors_getD sb hc]
   exact length_slice (by omega)
 
-theorem length_forsPath_mem (hsb : sb.length = 5646) {c : Nat} (hc : c < 16) :
-    ∀ x ∈ ((sigOfBytes sb).fors.getD c ⟨[], []⟩).path, x.length = 18 := by
+theorem length_forsPath_mem (hsb : sb.length = 6772) {c : Nat} (hc : c < 17) :
+    ∀ x ∈ ((sigOfBytes sb).fors.getD c ⟨[], []⟩).path, x.length = 20 := by
   intro x hx
   obtain ⟨z, hz, rfl⟩ := List.getElem_of_mem hx
   rw [length_forsPath sb hc] at hz
   rw [← getD_eq_getElem' _ [] (by rw [length_forsPath sb hc]; exact hz)]
   exact length_forsPath_getD sb hsb hc hz
 
-theorem sigMem_path (hsb : sb.length = 5646) {c z : Nat} (hc : c < 16) (hz : z < 10) :
-    ((sigMem (sigOfBytes sb)).drop (198 * c + 18 * z)).take 18 =
+theorem sigMem_path (hsb : sb.length = 6772) {c z : Nat} (hc : c < 17) (hz : z < 10) :
+    ((sigMem (sigOfBytes sb)).drop (220 * c + 20 * z)).take 20 =
       ((sigOfBytes sb).fors.getD c ⟨[], []⟩).path.getD z [] := by
-  have hpl : (((sigOfBytes sb).fors.getD c ⟨[], []⟩).path.flatten).length = 180 := by
+  have hpl : (((sigOfBytes sb).fors.getD c ⟨[], []⟩).path.flatten).length = 200 := by
     rw [length_flatten_uniform _ (length_forsPath_mem sb hsb hc), length_forsPath sb hc]
   have hzl : z < ((sigOfBytes sb).fors.getD c ⟨[], []⟩).path.length := by
     rw [length_forsPath sb hc]; exact hz
   rw [sigMem_opening sb hsb hc (by omega), openingMem, drop_take_append_left _ _ (by omega),
-    show 18 * z = 18 * z + 0 from rfl,
+    show 20 * z = 20 * z + 0 from rfl,
     drop_take_flatten _ (length_forsPath_mem sb hsb hc) hzl (by omega), List.drop_zero,
     getD_eq_getElem' _ _ hzl]
   exact List.take_of_length_le (by rw [length_forsPath_mem sb hsb hc _ (List.getElem_mem _)])
 
-theorem sigMem_secret (hsb : sb.length = 5646) {c : Nat} (hc : c < 16) :
-    ((sigMem (sigOfBytes sb)).drop (198 * c + 180)).take 18 =
+theorem sigMem_secret (hsb : sb.length = 6772) {c : Nat} (hc : c < 17) :
+    ((sigMem (sigOfBytes sb)).drop (220 * c + 200)).take 20 =
       ((sigOfBytes sb).fors.getD c ⟨[], []⟩).secret := by
-  have hpl : (((sigOfBytes sb).fors.getD c ⟨[], []⟩).path.flatten).length = 180 := by
+  have hpl : (((sigOfBytes sb).fors.getD c ⟨[], []⟩).path.flatten).length = 200 := by
     rw [length_flatten_uniform _ (length_forsPath_mem sb hsb hc), length_forsPath sb hc]
   rw [sigMem_opening sb hsb hc (by omega), openingMem, ← hpl, List.drop_left,
     List.take_of_length_le (by rw [length_forsSecret sb hsb hc])]
