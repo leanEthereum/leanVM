@@ -36,7 +36,7 @@ theorem flatMap_congr_left {α β : Type} {l : List α} {f g : α → List β} (
 /-- **A value's number**, off its cells' numbers: the `20` bytes from byte `2c` of two cells, or of
 three at `c = 7`, where the third's two low bytes end it (`placedBytes`, `windowNumR_eq`). -/
 def windowNumR (c : ℕ) (a b e : E) : ℕ :=
-  if c = 7 then (cellNat a / 2 ^ 112 + 2 ^ 16 * (cellNat b + 2 ^ 128 * cellNat e)) % 2 ^ 160
+  if c = 7 then cellNat a / 2 ^ 112 + 2 ^ 16 * cellNat b + 2 ^ 144 * (cellNat e % 2 ^ 16)
   else (cellNat a + 2 ^ 128 * cellNat b) / 2 ^ (16 * c) % 2 ^ 160
 
 /-- Below `c = 7` the third cell is not read. -/
