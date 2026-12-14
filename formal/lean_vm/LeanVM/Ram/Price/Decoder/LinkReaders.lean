@@ -135,7 +135,7 @@ the guest leaves (`replayDict`), the fallback logarithm priced at most `Dl`, the
 obligations holding. **`readers_le`**: together at most `readersConst + 58·Dl + readersWord·2^κ`,
 `2^κ` the memory's words:
 
-* the replay keeps the tables (`ReplayOK.replay`), so a word costs `1074`, a logarithm `306` and
+* the replay keeps the tables (`ReplayOK.replay`), so a word costs `1086`, a logarithm `306` and
   the fallback's price (`readOK_replayDict`);
 * the counts `main` declares are below `2^κ`, at most `16` children (`counts_valid`), each
   scheme's raw signatures at most its slots (`raws_le_slots`), and the children's claims together
@@ -143,7 +143,7 @@ obligations holding. **`readers_le`**: together at most `readersConst + 58·Dl +
   `kidClaims_kidsR_le`);
 * every mark's logarithm is the lane table's (`marksR_words_lane`), so the regions cost no
   fallback a slot;
-* each child's frame read at most `8192` scalars and `362` openings, their leaves of at most
+* each child's frame read at most `8192` scalars and `369` openings, their leaves of at most
   `128` words (`KidFit`, `kidRead_valid`), so its read and its walk cost at most `kidOutM`
   (`kidOutsK_price_le`: the skeleton from the bytecode's length, `926000` an opening).
 -/
@@ -203,7 +203,7 @@ theorem replayOK_replayDict (hv : ValidExecution guestProgram input t) :
   exact ReplayOK.replay _ _ _ _ _ _ (replayOK_tablesR (fresh_empty tagLanes)
     (fresh_empty tagEntries) (by rw [guest_logSize]; omega))
 
-/-- **The reads on the replay's dictionary**: a word `1074`, a logarithm `306` and the
+/-- **The reads on the replay's dictionary**: a word `1086`, a logarithm `306` and the
 fallback's price. -/
 theorem readOK_replayDict (hv : ValidExecution guestProgram input t) {pdl₀ : K → ℕ} {Dl : ℕ}
     (hdl : ∀ x, pdl₀ x ≤ Dl) : Reads (replayDict t) t.logMemorySize dlFallback pdl₀ Dl :=
@@ -309,16 +309,16 @@ theorem cursorLenR_le_scalars {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (d :
   simp only [vsPiR, List.length_append, length_wordsFromR]
   omega
 
-/-- What the bounds need of what a child's frame read: at most `8192` scalars and `362` openings,
+/-- What the bounds need of what a child's frame read: at most `8192` scalars and `369` openings,
 their leaves of at most `128` words, their positions below `2^64`. -/
 structure KidFit (r : Protocol.Compile.Read) : Prop where
   scalars : r.scalars.length ≤ 8192
-  count : openCount r.openings ≤ 362
+  count : openCount r.openings ≤ 369
   openings : OpeningsFit r.openings
 
 /-- A child's bound, but the fallback logarithm: its `verify_sub` call's words and frame, its
-read, its skeleton, its walk over `362` openings. -/
-abbrev kidOutM : ℕ := 2013000000
+read, its skeleton, its walk over `369` openings. -/
+abbrev kidOutM : ℕ := 2071000000
 
 theorem length_kidOutsK {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (n : ℕ) (d : Dict)
     (L : MemoryImage κ) (dl₀ : K → Option ℕ) :
@@ -329,7 +329,7 @@ theorem length_kidOutsK {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (n : ℕ) 
 variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {Dl : ℕ} in
 /-- **The walks of children `c, c + 1, …`, `k` of them**: each child's read and walk. -/
 theorem kidOutsK_price_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    {W : Fast.WhirTabs} (hW : WhirOK W 416486896 36741) (L : MemoryImage κ) {n : ℕ}
+    {W : Fast.WhirTabs} (hW : WhirOK W 431715036 38869) (L : MemoryImage κ) {n : ℕ}
     (hn : n < 2 ^ 64) : ∀ (k c : ℕ), c + k ≤ 2 ^ 34 →
       (∀ c', c ≤ c' → c' < c + k →
         KidFit (vsPiR T W d L dl₀ (frR d (fn_idx% verify_sub) (subArgsR T d L c') []))) →
@@ -366,12 +366,12 @@ theorem kidOutsK_price_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : 
       omega
     have e6 := Nat.mul_le_mul_right 926000 hf.count
     have e7 := Nat.mul_le_mul hf.count hf.count
-    have e8 := Nat.mul_le_mul_right (1074 + 1100) e4
+    have e8 := Nat.mul_le_mul_right (1086 + 1100) e4
     rw [kidOutsKC.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
     rw [Nat.succ_mul]
     unfold kidOutM at ih ⊢
-    generalize k * (2013000000 + Dl) = Y at *
+    generalize k * (2071000000 + Dl) = Y at *
     generalize openCount (vsPiR T W d L dl₀
       (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])).openings = N at *
     bound_ops
@@ -385,7 +385,7 @@ a child's claim, a statement's claim. -/
 abbrev readersWord : ℕ := 7900000
 
 /-- The readers' constant price. -/
-abbrev readersConst : ℕ := 33900000000
+abbrev readersConst : ℕ := 35200000000
 
 /-- **On a valid execution, what each child's frame read fits**: the deferring verifier accepts
 it. -/
@@ -487,13 +487,13 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
       omega
   generalize (nx + ns).log2 + 1 = B at *
   have p1 := Nat.mul_le_mul_left (nx + ns)
-    (show 1074 + 306 + 1800 * B + 8100 ≤ 63480 by omega)
+    (show 1086 + 306 + 1800 * B + 8100 ≤ 63492 by omega)
   have p3 := Nat.mul_le_mul_right (903000 + 2 * Dl) hs6
   have p5 := Nat.mul_le_mul_right (kidOutM + Dl) hs6
-  have p4 := Nat.mul_le_mul_left (5 * 1074 + 4000 + claimParse + 600) (show n03 ≤ M by omega)
+  have p4 := Nat.mul_le_mul_left (5 * 1086 + 4000 + claimParse + 600) (show n03 ≤ M by omega)
   have p6 := Nat.mul_le_mul_right 2850000 hraw.1
   have p7 := Nat.mul_le_mul_right 7000000 hraw.2
-  have p8 := Nat.mul_le_mul_left (63480 + kidClaim + 7000000) (show nx + ns ≤ M by omega)
+  have p8 := Nat.mul_le_mul_left (63492 + kidClaim + 7000000) (show nx + ns ≤ M by omega)
   rw [Nat.mul_comm n03] at e2
   unfold readersConst readersWord kidOutM kidClaim claimParse at *
   omega

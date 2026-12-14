@@ -154,7 +154,8 @@ section Block
 
 variable {rd : Reader} {σ : Val}
 
-private theorem walk_append_fall : ∀ {xs : List Stmt} {es : List Ev} (ys : List Stmt),
+/-- A block that falls through with events `es` runs on into the next, `es` before its events. -/
+theorem walk_append_fall : ∀ {xs : List Stmt} {es : List Ev} (ys : List Stmt),
     walk σ xs = .fall es → walk σ (xs ++ ys) = (walk σ ys).pre es
   | [], es, ys, h => by
       rw [walk] at h
@@ -242,6 +243,14 @@ theorem Tree.pops_node {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree
   rw [Tree.pops, this]
 
 end Tree
+
+/-- Lists of pops that pop the same streams pointwise do so once flattened. -/
+theorem sameStreams_flatMap {β : Type} {f g : β → List Pop} :
+    ∀ {l : List β}, (∀ x ∈ l, SameStreams (f x) (g x)) → SameStreams (l.flatMap f) (l.flatMap g)
+  | [], _ => SameStreams.refl _
+  | x :: l, h => by
+      rw [List.flatMap_cons, List.flatMap_cons]
+      exact (h x List.mem_cons_self).append (sameStreams_flatMap fun y hy => h y (List.mem_cons_of_mem _ hy))
 
 end
 end LeanVM.Guest.Memory

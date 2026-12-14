@@ -642,17 +642,6 @@ theorem all_le {α : Type} (p : α → Bool) (pp : α → ℕ) {c : ℕ} :
     simp only [loop, Nat.succ_mul] at this ⊢
     split <;> link_norm <;> link_omega
 
-/-- `l.any p`, each test within `c`, its closure, cell and arguments. -/
-theorem any_le {α : Type} (p : α → Bool) (pp : α → ℕ) {c : ℕ} :
-    ∀ l : List α, (∀ x ∈ l, pp x ≤ c + room) → List.any.c0.price l p pp ≤ loop l.length c
-  | [], _ => by rw [List.any.c0.price_nil]; link_norm; link_omega
-  | x :: l, h => by
-    have := any_le p pp l fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
-    have hx := h x List.mem_cons_self
-    rw [List.any.c0.price_cons, List.length_cons]
-    simp only [loop, Nat.succ_mul] at this ⊢
-    split <;> link_norm <;> link_omega
-
 /-- `l.filter p`, each test within `c`, its closure, cell and arguments. -/
 theorem filter_le {α : Type} (p : α → Bool) (pp : α → ℕ) {c : ℕ} :
     ∀ l : List α, (∀ x ∈ l, pp x ≤ c + room) → List.filter.c0.price p pp l ≤ loop l.length c

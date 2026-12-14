@@ -65,11 +65,11 @@ theorem xClaim_sound (hc : Cmd.SatList rd ρ xCanon) (hp : Cmd.SatList rd ρ xPi
 
 /-- **The cells the check hashes are a claim's**: rows `V1` and `Q1` write the same output, the value
 reads range check the pieces, and cells `4`, `5`, `7` are rebuilt from them (`lx_canon_claim`). -/
-theorem xCanon_claim (hc : Cmd.SatList rd ρ xCanon) (hp : Cmd.SatList rd ρ xPieces) :
-    ∃ cl : Node.LeanXmssClaim, cl.cells = xCs ρ := by
+theorem xCanon_claim (hc : Cmd.SatList rd ρ xCanon) (hp : Cmd.SatList rd ρ xPieces)
+    (h6 : (ρ (.c 6)).limb 2 = 0) : ∃ cl : Node.LeanXmssClaim, cl.cells = xCs ρ := by
   obtain ⟨⟨-, -, hV⟩, ⟨-, -, hQ⟩, h4, -⟩ := hc
   obtain ⟨⟨-, -, hA⟩, ⟨-, -, hB⟩, h5, h7, -⟩ := hp
-  exact lx_canon_claim (c := fun i => ρ (.c i)) hV hQ hA hB h4 h5 h7
+  exact lx_canon_claim (c := fun i => ρ (.c i)) hV hQ hA hB h4 h5 h7 h6
 
 /-! ## A key's and a message's cells -/
 
@@ -101,9 +101,9 @@ theorem xCells_P {pk : LeanXmss.PublicKey} {m : HashSig.Message}
     (ρ (.c 1)).limb 1 = 0 := by
   set p := HashSig.littleEndianBytes 18 pk.fields.parameter with hp
   have hl : p.length = 18 := by simp [hp, HashSig.littleEndianBytes]
-  have c0 : ρ (.c 0) = E.ofLimbs (K.ofLane (littleEndianLane p 0)) (K.ofLane (littleEndianLane p 1)) := by
+  have c0 : ρ (.c 0) = E.ofLimbs (K.ofLane (littleEndianLane p 0)) (K.ofLane (littleEndianLane p 1)) 0 := by
     rw [xCells_eq h (by omega) (by omega)]; rfl
-  have c1 : ρ (.c 1) = E.ofLimbs (K.ofLane (littleEndianLane p 2)) 0 := by
+  have c1 : ρ (.c 1) = E.ofLimbs (K.ofLane (littleEndianLane p 2)) 0 0 := by
     rw [xCells_eq h (by omega) (by omega)]; rfl
   refine ⟨?_, ?_, ?_⟩
   · rw [c0, cellBytes, ofLimbs_limb0, ofLimbs_limb1, toBytes_ofLane_leLane, toBytes_ofLane_leLane]
@@ -120,9 +120,9 @@ theorem xCells_P {pk : LeanXmss.PublicKey} {m : HashSig.Message}
 
 /-- Two lanes of bytes as a cell: the bytes from `8 a`, sixteen of them. -/
 theorem toBytes_lanes (B : List UInt8) {a : ℕ} (ha : a = 4 ∨ a = 6) (h : 8 * a + 16 ≤ B.length) :
-    (E.ofLimbs (K.ofLane (littleEndianLane B a)) (K.ofLane (littleEndianLane B (a + 1)))).toBytes =
+    (cellBytes (E.ofLimbs (K.ofLane (littleEndianLane B a)) (K.ofLane (littleEndianLane B (a + 1))) 0)) =
       (B.drop (8 * a)).take 16 := by
-  rw [E.toBytes, ofLimbs_limb0, ofLimbs_limb1, toBytes_ofLane_leLane, toBytes_ofLane_leLane]
+  rw [cellBytes, ofLimbs_limb0, ofLimbs_limb1, toBytes_ofLane_leLane, toBytes_ofLane_leLane]
   apply ext_getD (by simp; omega)
   intro j hj
   simp only [List.length_append, List.length_map, List.length_range] at hj
@@ -137,15 +137,15 @@ theorem xCells_root {pk : LeanXmss.PublicKey} {m : HashSig.Message}
   have hxl : x.length = 122 := by rw [hx, length_digestInput]
   set B := padBlock x with hB
   have hBl : B.length = 136 := by rw [hB, padBlock_short (by omega)]; simp [hxl]
-  have c3 : ρ (.c 3) = E.ofLimbs (K.ofLane (littleEndianLane B 4)) (K.ofLane (littleEndianLane B (4 + 1))) := by
+  have c3 : ρ (.c 3) = E.ofLimbs (K.ofLane (littleEndianLane B 4)) (K.ofLane (littleEndianLane B (4 + 1))) 0 := by
     rw [xCells_eq h (by omega) (by omega)]
     simp only [Node.LeanXmssClaim.cells, Node.packedClaimCells, ← hx]
     simp [hxl, rate, ← hB]
-  have c4 : ρ (.c 4) = E.ofLimbs (K.ofLane (littleEndianLane B 6)) (K.ofLane (littleEndianLane B (6 + 1))) := by
+  have c4 : ρ (.c 4) = E.ofLimbs (K.ofLane (littleEndianLane B 6)) (K.ofLane (littleEndianLane B (6 + 1))) 0 := by
     rw [xCells_eq h (by omega) (by omega)]
     simp only [Node.LeanXmssClaim.cells, Node.packedClaimCells, ← hx]
     simp [hxl, rate, ← hB]
-  rw [placedBytes, c3, c4, toBytes_lanes B (Or.inl rfl) (by omega), toBytes_lanes B (Or.inr rfl) (by omega),
+  rw [placedBytes_cellBytes, c3, c4, toBytes_lanes B (Or.inl rfl) (by omega), toBytes_lanes B (Or.inr rfl) (by omega),
     show 8 * 6 = 32 + 16 by rfl, ← List.drop_drop, ← List.take_add, List.drop_take, List.take_take,
     List.drop_drop, hB, padBlock_short (by omega), List.append_assoc,
     List.drop_append_of_le_length (by omega), List.take_append_of_le_length (by simp; omega)]
@@ -155,11 +155,11 @@ theorem xCells_root {pk : LeanXmss.PublicKey} {m : HashSig.Message}
 
 /-! ## The T cells -/
 
-theorem y_mul_eOfNat (n : ℕ) : wordN 18446744073709551616 * eOfNat n = E.ofLimbs 0 (K.ofBits n) := by
+theorem y_mul_eOfNat (n : ℕ) : wordN 18446744073709551616 * eOfNat n = E.ofLimbs 0 (K.ofBits n) 0 := by
   have hy : wordN 18446744073709551616 = y := by
     rw [wordN, y_eq, show 18446744073709551616 % 2 ^ 64 = 0 by norm_num,
       show 18446744073709551616 / 2 ^ 64 = 1 by norm_num, word, K.ofBits_zero, K.ofBits_one]
-  rw [hy, mul_comm, eOfNat_eq_ofLimbs, ofLimbs_mul_y, mul_zero, add_zero]
+  rw [hy, mul_comm, eOfNat_eq_ofLimbs, ofLimbs_mul_y, add_zero]
 
 /-- A T cell `c[1] + y·(type x^24 + BE32(kp) x^32)`: its low limb `c[1]`'s, its high limb the type
 and the keypair, when `c[1]`'s high limb is zero. -/
@@ -265,7 +265,7 @@ theorem xKey_sound (hs : Cmd.SatList rd ρ xKey) (he : IsInK (ρ (.edge 1))) :
   have h := keyRows_sound (n := 9) (by omega) hG hb (by decide) (by decide) (by decide) hK hLin
   have h81 : ((xGrid 81).eval ρ).limb 1 = K.ofBits 1 := by
     simp only [xGrid, show (81 : ℕ) ≠ 0 by omega, ↓reduceIte, Tm.eval, limb_add]
-    rw [show (ρ (.edge 1)).limb 1 = 0 from he, zero_add]
+    rw [show (ρ (.edge 1)).limb 1 = 0 from he.1, zero_add]
     rfl
   have h82 : (xGrid 82).eval ρ = word 0 (2 ^ 63) := by
     simp only [xGrid, show (82 : ℕ) ≠ 0 by omega, show (82 : ℕ) ≠ 81 by omega, ↓reduceIte, Tm.eval]
@@ -445,7 +445,7 @@ theorem xGrid_tip (hgrp : ∀ g < 18, Cmd.SatList rd ρ (lxGroup g (xArm ρ g)))
     rw [show 4 * (i.val / 4) + i.val % 4 = i.val from Nat.div_add_mod _ _] at hc
     have e := xChain_end hlt hc rfl (hpre i.val hi)
     have hv : (xSigOf ρ).chainValues i = HashSig.ofLittleEndianBytes 18
-        (slotValue (ρ (.cv i.val (xArm ρ (i.val / 4)) 0)) (ρ (.cv i.val (xArm ρ (i.val / 4)) 1))) := by
+        (slotValue (ρ (.start (2 * i.val))) (ρ (.start (2 * i.val + 1)))) := by
       show HashSig.ofLittleEndianBytes 18 (xChainValue ρ i) = _
       rw [xChainValue, ite_eq_right h3]
     rw [hv, hd]
@@ -491,7 +491,8 @@ theorem xmssRef_out (hs : Cmd.SatList rd ρ xmssRef) :
   rw [xPrologue] at hp
   simp only [Cmd.satList_append] at hp
   obtain ⟨⟨⟨⟨⟨⟨⟨hcan, hpcs⟩, hcl⟩, hinK, -⟩, hr0⟩, hr1⟩, hdig, -⟩, -⟩ := hp
-  refine ⟨xClaim_sound hcan hpcs hcl, xCanon_claim hcan hpcs, fun pk m h hr hb => ?_⟩
+  refine ⟨xClaim_sound hcan hpcs hcl, xCanon_claim hcan hpcs (keccakHolds_tops hdig.2.2 6),
+    fun pk m h hr hb => ?_⟩
   obtain ⟨he0, he1⟩ := hinK
   -- the windows and the leaf index
   rw [Cmd.satList_unroll] at hw

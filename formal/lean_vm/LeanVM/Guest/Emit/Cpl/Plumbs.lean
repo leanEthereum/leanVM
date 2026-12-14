@@ -11,6 +11,8 @@ public import LeanVM.Guest.B2C.Defs
 public import LeanVM.Guest.Emit.Cpl.Seg
 import LeanVM.Guest.CheckSound
 import LeanVM.Parameters.Field
+import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.Value.Tower
 
 /-!
 # Plumbing
@@ -45,7 +47,7 @@ theorem getF_foldl {α : Type} : ∀ (l : List (ℕ × α)) (t : Trie α) (c : �
   | p :: l, t, c, a, h => by
       rcases getF_foldl l _ c a h with h | h
       · exact Or.inl (List.mem_cons_of_mem _ h)
-      · rcases getF_setF_or h with ⟨rfl, rfl⟩ | h
+      · rcases Check.getF_setF h with ⟨rfl, rfl⟩ | h
         · exact Or.inl List.mem_cons_self
         · exact Or.inr h
 
@@ -92,7 +94,7 @@ theorem seg_plumb1 (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : N
     {p : Plumb} (hpk : plumbOk1 X q p = true) {st : St} (hg : Grows (plumb1 X p st) fin) :
     Seg X L fp st (plumb1 X p st) 0 := by
   cases p with
-  | const c k0 k1 =>
+  | const c k0 k1 k2 =>
       simp only [plumb1, setConst, fileUnless, Bool.cond_false] at hg ⊢
       have hv := statImm_sound hc.pows hS hpk
       exact seg_setAvail (seg_put hc (sfx_of (keeps_setAvail _ _ _).grows hg hfin) noJump_set fun _ ↦ by show L.read _ = _; rw [rd_add]; exact hv)
@@ -113,12 +115,12 @@ theorem seg_plumb1 (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : N
       have h1 : Seg X L fp st (freshW q st) 0 := Seg.keeps (keeps_freshW q st) fun h ↦ by rw [freshW_sc]; exact h
       have h2 : Seg X L fp (freshW q st) (put (.deref q 0 0 .fp) (freshW q st)) 0 :=
         seg_put hc (sfx_of (grows_put _ _) hg' hfin) noJump_deref fun _ ↦
-          ⟨_, _, by rw [rd_add]; exact hq, inK_ofK _, by rw [rd_add]; exact hv0,
+          ⟨_, _, by rw [rd_add]; exact hq, Value.ofK_isInK _, by rw [rd_add]; exact hv0,
             by rw [limb_ofK0, gmul, Nat.add_zero]; exact ho⟩
       have h3 : Seg X L fp (put (.deref q 0 0 .fp) (freshW q st))
           (put (.deref q 0 o .cell) (put (.deref q 0 0 .fp) (freshW q st))) 0 :=
         seg_put hc (Sfx.of_grows hg' hfin) noJump_deref fun _ ↦
-          ⟨_, _, by rw [rd_add]; exact hq, inK_ofK _, by rw [rd_add]; exact ho,
+          ⟨_, _, by rw [rd_add]; exact hq, Value.ofK_isInK _, by rw [rd_add]; exact ho,
             by rw [limb_ofK0, gmul, Nat.add_zero]; exact ho⟩
       have h123 := seg_trans0 ((keeps_freshW q st).grows.trans (grows_put _ _)) (grows_put _ _)
         (seg_trans0 (keeps_freshW q st).grows (grows_put _ _) h1 h2) h3
@@ -156,7 +158,7 @@ theorem seg_plumb1 (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : N
           (Sfx.of_grows (keeps_setAvail _ _ _).grows (Sfx.of_grows hg2 hfin)) noJump_mul fun _ ↦ hmul)
           (fun _ o k h ↦ by cases h) hsc
         refine ⟨r, s.self, s.av, fun c b e' w' hc' ↦ ?_⟩
-        rcases getF_setF_or (show getF (setF (base, e, true) indexDepth
+        rcases Check.getF_setF (show getF (setF (base, e, true) indexDepth
             (setAvail p (.mul src k p) (put (.mul src k p) st)).sc.fa p) c = some (b, e', w') from hc') with
           ⟨rfl, he⟩ | hc'
         · cases he; exact ⟨hpv, hbh, hbase⟩

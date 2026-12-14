@@ -40,7 +40,7 @@ theorem vs_cflat : vsCPre.all Stmt.flat = true := by decide +kernel
 
 /-- `verify_sub`'s three `frameAddr`s: the sponge states it hands `squeeze_point_from`, `verify_bus_gkr` and
 `open_stacked`, each a run of the `KECCAK` outputs it points at. -/
-theorem vs_caddrs : vsCPre.filterMap Main.Stmt.addrS = [(.n 370, .n 302), (.n 602, .n 589), (.n 2043, .n 1471)] := by
+theorem vs_caddrs : vsCPre.filterMap Main.Stmt.addrS = [(.n 360, .n 343), (.n 655, .n 639), (.n 2102, .n 1496)] := by
   decide +kernel
 
 theorem vs_not_loop : coreProgram.loop fn_idx% «verify_sub» = false := by decide +kernel

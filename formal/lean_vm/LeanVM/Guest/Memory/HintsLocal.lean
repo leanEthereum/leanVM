@@ -202,7 +202,7 @@ theorem out_pre_evs (es : List Ev) : ∀ {o : Out}, o ≠ .stuck → (o.pre es).
 theorem out_seq_fall {es : List Ev} {k : Out} : (Out.fall es).seq k = k.pre es := rfl
 
 /-- **The run after a statement is on the path** when the block's path goes on. -/
-theorem runAtoms_mem : ∀ (ss : List Stmt), walk σ ss ≠ .stuck → AtomsIn (runAtoms ss) (walk σ ss).evs
+private theorem runAtoms_mem : ∀ (ss : List Stmt), walk σ ss ≠ .stuck → AtomsIn (runAtoms ss) (walk σ ss).evs
   | [], _ => fun _ h => (List.not_mem_nil h).elim
   | .atom a :: ss, hs => by
       have hs' : walk σ ss ≠ .stuck := fun h => hs (by rw [walk, walk1, out_seq_fall, h]; rfl)
@@ -397,7 +397,7 @@ variable {rd : Reader} {σ : Val}
 theorem powWord_spec {w : E} {e : ℕ} (h : powWord w e = true) :
     w = ofK (addressOfIndex e) ∧ e < 2 ^ 20 := by
   simp only [powWord, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨he, h1⟩, h0⟩ := h
+  obtain ⟨⟨⟨he, h1⟩, h2⟩, h0⟩ := h
   have h0' : w.limb 0 = addressOfIndex e := by
     split at h0
     · rename_i h64
@@ -410,6 +410,7 @@ theorem powWord_spec {w : E} {e : ℕ} (h : powWord w e = true) :
   fin_cases i
   · simpa using h0'
   · simpa using h1
+  · simpa using h2
 
 /-- A `HeapBuf` event of a path: its pointer and size are at one index of the path's lists. -/
 theorem alloc_index {e : Ev} {d : V} {m : ℕ} (hd : e.allocDst? = some d) (hm : e.alloc? σ = some m) :

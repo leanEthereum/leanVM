@@ -4,7 +4,7 @@ import os, sys
 import sys,re,json,ast
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from symev import *
-# vtEvalData (EvalsT.lean): evaluation k's first statement and its value (copied to value + 3).
+# vtEvalData (EvalsT.lean): evaluation k's first statement and its value (copied to value + 9).
 _ed = open(os.path.join(VT_LEAN, 'EvalsT.lean')).read()
 _ed = _ed[_ed.index('def vtEvalData'):]
 _ed = _ed[_ed.index(':=') + 2:_ed.index('\n\n')]
@@ -13,7 +13,7 @@ from vtconst import KB, NT, P, arr, const
 from vtanchor import WLO, WHI, totals
 BASE = arr('TABLE_COL_BASE')[:NT]; WIDTH = arr('TABLE_WIDTHS')[:NT]
 evvar={}   # copy var -> k
-for (p,b,k) in EV: evvar[b+3]=k
+for (p,b,k) in EV: evvar[b+9]=k
 EVS = set(evvar)  # the values that are column evaluations
 WV, BV = P['fp_w'], P['beta']
 

@@ -26,9 +26,9 @@ the evaluator).
   `absorbBlock S (blockBytes odd blk)`.
 
 **Atoms** (`KeccakChain`, namespace `LeanVM.Guest.Core`)
-* `KeccakHolds.out_plain`, `KeccakHolds.out_val`, `KeccakHolds.out_block`,
-  `KeccakHolds.out_duplex`: a `KECCAK` atom as Keccak-f[1600] of its state cells, of its value
-  reads, as a block's absorption and as the duplex step;
+* `KeccakHolds.out_plain`, `KeccakHolds.out_block`,
+  `KeccakHolds.out_duplex`: a `KECCAK` atom as Keccak-f[1600] of its state cells,
+  as a block's absorption and as the duplex step;
 * `KeccakWrites.cell`, `KeccakWrites.first`, `KeccakWrites.second`, `KeccakWrites.placed`: its
   output cells.
 
@@ -40,7 +40,7 @@ the evaluator).
 * `padCells_bytes`: the compiler's padded cells hold the padded message;
 * `final_chain`, `one_block`, `whole_chain`: a `final` chain's state and digest
   (`keccak256 (pre ++ message)`), one block from the zero state, a `final=0` chain of whole blocks;
-* `absorbChunks_seed`: the Fiat-Shamir seed block; `digestHalves_digestOf`: a digest's cells.
+* `digestHalves_digestOf`: a digest's cells.
 
 **The duplex** (`KeccakDuplex`)
 * `stateOfCells_duplex`: the duplex step's input is `duplexInput ⟨S, pending⟩`;
@@ -54,6 +54,6 @@ the evaluator).
   `Protocol/Keccak/Inj.lean`).
 
 **Constants** (`KeccakConst`)
-* `keccakF_zero` (the `KECCAK` table's padding row), `keccak256_batchLabel`, `batchSeed_eq`,
+* `keccakF_zero` (the `KECCAK` table's padding row), `keccak256_batchLabel`,
   LeanDA's padding blob root.
 -/

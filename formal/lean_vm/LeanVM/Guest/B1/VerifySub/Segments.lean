@@ -107,13 +107,14 @@ theorem runId_ret_inv {α : Type} {a b : α} {st st' : TypedState}
   rw [e, Option.some.injEq, Prod.mk.injEq] at h
   exact ⟨h.1.symm, h.2.symm⟩
 
-theorem word_eOfNat_of {v : E} (h1 : v.limb 1 = 0) :
+theorem word_eOfNat_of {v : E} (h : v.limb 1 = 0 ∧ v.limb 2 = 0) :
     v = eOfNat (kToNat (v.limb 0)) := by
   apply E.ext
   intro i
   fin_cases i
   · simp [eOfNat, ofBits_kToNat]
-  · simp [eOfNat, h1]
+  · simp [eOfNat, h.1]
+  · simp [eOfNat, h.2]
 
 /-- **The announced sizes' run**: the words `eOfNat logMem`, the row counts, `eOfNat r`, and the
 layout `layoutOf bytecode logMem rows`. -/
@@ -312,14 +313,43 @@ theorem commitStack_runId {μ r lanes : ℕ} {st : TypedState} {u : Unit}
       | [_], _, h => exact absurd h (by rintro ⟨⟩)
       | _ :: _ :: _, some _, h => exact absurd h (by rintro ⟨⟩)
       | x0 :: x1 :: xs, none, h =>
+        by_cases hz : x0.limb 2 = 0 ∧ x1.limb 2 = 0
+        swap
+        · simp only [VerifierProgram.readCommitment, runId, runTyped, hz, ↓reduceIte] at h
+          exact absurd h (by rintro ⟨⟩)
         have e : runId (VerifierProgram.readCommitment (Whir.stackShape μ r).1
             (Whir.stackShape μ r).2 lanes) ⟨⟨S, P, none⟩, x0 :: x1 :: xs, os, R⟩ =
             some ((), ⟨Id.run (Compile.absorb keccakF1600 (Id.run (Compile.absorb keccakF1600
               ⟨S, P, none⟩ x0 dsObserve)) x1 dsObserve), xs, os,
-              R ++ [(digestFromHalves (x0, x1), Whir.stackRow μ r lanes)]⟩) := rfl
+              R ++ [(digestFromHalves (x0, x1), Whir.stackRow μ r lanes)]⟩) := by
+          simp only [VerifierProgram.readCommitment, runId, runTyped, hz, and_self, ↓reduceIte]
+          rfl
         rw [e, Option.some.injEq, Prod.mk.injEq] at h
         obtain ⟨-, rfl⟩ := h
         exact ⟨x0, x1, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- **The stack's commitment reads two `KECCAK` cells**: the run checks the halves' top limbs. -/
+theorem commitStack_limbs {μ r lanes : ℕ} {st : TypedState} {u : Unit}
+    {st' : TypedState} (h : runId (commitStack μ r lanes) st = some (u, st')) :
+    ∃ x0 x1 : E, st.stream = x0 :: x1 :: st'.stream ∧ x0.limb 2 = 0 ∧ x1.limb 2 = 0 := by
+  obtain ⟨x0, x1, hs, -⟩ := commitStack_runId h
+  refine ⟨x0, x1, hs, ?_⟩
+  by_contra hz
+  cases hc : Whir.ladder μ r with
+  | none => unfold commitStack at h; rw [hc] at h; exact absurd h (by rintro ⟨⟩)
+  | some cfg =>
+    cases cfg with
+    | nil => unfold commitStack at h; rw [hc] at h; exact absurd h (by rintro ⟨⟩)
+    | cons level rest =>
+      rw [Whir.commitStack_eq lanes hc] at h
+      obtain ⟨⟨S, P, g⟩, stream, os, R⟩ := st
+      simp only at hs
+      subst hs
+      cases g with
+      | some _ => exact absurd h (by rintro ⟨⟩)
+      | none =>
+        simp only [VerifierProgram.readCommitment, runId, runTyped, hz, ↓reduceIte] at h
+        exact absurd h (by rintro ⟨⟩)
 
 /-! ## The segments -/
 
@@ -363,17 +393,18 @@ structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type
   x1 : E
   root : Digest256
   hroot : digestFromHalves (x0, x1) = root
+  /-- The root's halves are `KECCAK` cells. -/
+  hx01 : x0.limb 2 = 0 ∧ x1.limb 2 = 0
   /-- The out-of-domain sample. -/
   xsO : List E
   ood : StackClaim
   s2 : Fs
   runO : RunsTo (readOod layout.stackLog) ((s1.absorb x0 dsObserve).absorb x1 dsObserve) xsO ood s2
-  /-- The bus's depth, challenges and GKR. -/
-  hdepth : busDepth layout < 64
+  /-- The bus's challenges and GKR. -/
   xsB : List E
   wb : List E × E
   s3 : Fs
-  runB : RunsTo (busChallenges (busDepth layout)) s2 xsB wb s3
+  runB : RunsTo busChallenges s2 xsB wb s3
   xsG : List E
   rG : E × List E × List E
   s4 : Fs
@@ -489,6 +520,12 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   -- the stack's root
   obtain ⟨u, st2, hB, h⟩ := runId_bind_some h
   obtain ⟨x0, x1, hsB, -, hspB, hrB, hoB⟩ := commitStack_runId hB
+  obtain ⟨y0, y1, hsB', hy0, hy1⟩ := commitStack_limbs hB
+  have hx01 : x0.limb 2 = 0 ∧ x1.limb 2 = 0 := by
+    rw [hsB] at hsB'
+    simp only [List.cons.injEq] at hsB'
+    rw [hsB'.1, hsB'.2.1]
+    exact ⟨hy0, hy1⟩
   have hg2 : st2.sponge.ground = none := by
     rw [hspB, absorb_ground, absorb_ground]; exact hg1
   have hc2 : (((Tables.fsOfT st1.sponge).absorb x0 dsObserve).absorb x1 dsObserve).Carries st2.sponge := by
@@ -498,12 +535,10 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   obtain ⟨ood, st3, hC, h⟩ := runId_bind_some h
   obtain ⟨xsO, hxsO, hO3, hR3, hg3, runO⟩ :=
     seg_runsTo (noCommit_readOod _) (endsAny_readOod _).clear hg2 hC
-  -- the bus's depth
-  obtain ⟨hdepth, h⟩ := runId_require_bind h
   -- the bus's challenges
   obtain ⟨wb, st4, hD, h⟩ := runId_bind_some h
   obtain ⟨xsB, hxsB, hO4, hR4, hg4, runB⟩ :=
-    seg_runsTo (noCommit_busChallenges _) (endsAny_busChallenges _).clear hg3 hD
+    seg_runsTo noCommit_busChallenges endsAny_busChallenges.clear hg3 hD
   -- the bus's GKR
   obtain ⟨rG, st5, hE, h⟩ := runId_bind_some h
   obtain ⟨xsG, hxsG, hO5, hR5, hg5, runG⟩ :=
@@ -591,8 +626,8 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
     rw [hsq, queryStepsOf_bind _ _ _ _ _ hW]
     exact List.mem_append_left _ hb
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
-    Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, xsO, ood, Tables.fsOfT st3.sponge,
-    runO.congr_start hc2.1.symm hc2.2.1.symm, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
+    Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, hx01, xsO, ood, Tables.fsOfT st3.sponge,
+    runO.congr_start hc2.1.symm hc2.2.1.symm, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
     RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, by rw [hkc], xsKc, _, _, runKc, xsKk, runKk, hxsK2, xsR, rs, s7, runR, hcl, stream8, w, _, _,
     runW,
     agreeW, hacc, ?_, hann, childRead_isSome hvd⟩⟩

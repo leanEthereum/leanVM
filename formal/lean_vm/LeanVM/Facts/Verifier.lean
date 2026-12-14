@@ -41,8 +41,8 @@ theorem Placement.stackPoint_eq_drop (p : Placement) (point : List E) (stackLog 
 
 open LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 
-/-- `E(0, 1)`, the generator `y` of `E` over `K`, `y^2 = x·y + 1`. -/
-def yE : E := E.ofLimbs 0 1
+/-- `E(0, 1, 0)`, the generator `y` of `E` over `K`, `y^3 = y + 1`. -/
+def yE : E := E.ofLimbs 0 1 0
 
 /-- `PACK_BITS` (`crates/verifier/src/keccak.rs`): a pack is `2 ^ PACK_BITS` consecutive
 steps. -/

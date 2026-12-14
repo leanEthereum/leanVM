@@ -9,10 +9,8 @@ to reduce there; they do from a plain file and not from a `module`.
 Nothing here evaluates `addressIndex?`: every fetch and read is `LeanIsaProgram.fetch_gpow` or
 `MemoryImage.read_gpow` at a literal index, or one of the failure lemmas.
 
-Fixtures, from leanVM's executor tests: `mul_128bit_word` (leanVM `ba214b81de`, the operands the
-test's and the product as its executor's `F128` arithmetic computes it, checked against
-`crates/primitives/src/field/gf2_64x2.rs`'s reference) as a `ValidExecution`;
-`halts_in_the_final_state` (`crates/lean_vm_core/src/cpu/mod.rs`):
+Fixtures: a product of two words with all three limbs (`mulX`, `mulY`, `mulXY`) as a
+`ValidExecution`; from leanVM's executor tests, `halts_in_the_final_state` (`cpu/mod.rs`):
 the machine halts in the final state `(g^(N_prog - 1), 1)`, so a `JUMP` in the last slot, reached
 in another frame, is a step of a valid execution, and a `SET_CONSTANT` there leaves no valid
 execution, whatever the memory. Also a taken `JUMP`; a `DEREF` in `pc` mode;
@@ -70,14 +68,17 @@ example : (1: K) + 1 = 0 := by decide
 /-- Register equality decides in the kernel on a product against a power. -/
 example : Registers.next ⟨1, 1⟩ = ⟨addressOfIndex 1, 1⟩ := by decide +kernel
 
-/-! ## `mul_128bit_word` (leanVM `ba214b81de`) -/
+/-! ## A product of full words -/
 
--- The operands and product of the executor test `mul_128bit_word`.
-def mulX : E := E.ofLimbs (K.ofBits 0x0123456789abcdef) (K.ofBits 0xfeedfacedeadbeef)
-def mulY : E := E.ofLimbs (K.ofBits 0x9999aaaabbbbcccc) (K.ofBits 0x13579bdf2468ace0)
-def mulXY : E := E.ofLimbs (K.ofBits 0x1b4ac62c35ac2ecc) (K.ofBits 0x421e3037aaa197d0)
+-- Two words with all three limbs, and their product as the Rust verifier's `E` computes it.
+def mulX : E :=
+  E.ofLimbs (K.ofBits 0x0123456789abcdef) (K.ofBits 0xfeedfacedeadbeef) (K.ofBits 0x0f1e2d3c4b5a6978)
+def mulY : E :=
+  E.ofLimbs (K.ofBits 0x9999aaaabbbbcccc) (K.ofBits 0x13579bdf2468ace0) (K.ofBits 0x8877665544332211)
+def mulXY : E :=
+  E.ofLimbs (K.ofBits 0x45712c6f821b1e48) (K.ofBits 0xbf09692a72525ac9) (K.ofBits 0x1c0de0acc805725b)
 
-/-- CompPoly's product of the two words is the executor's. -/
+/-- The statement's product of the two words is the Rust's. -/
 example : mulX * mulY = mulXY := by decide +kernel
 
 /-- The bytecode: two `SET_CONSTANT`s, the `MUL_NATIVE`, and the never-executed last slot. -/
@@ -174,14 +175,14 @@ example : run oneJumpProg mulImage 1 Registers.initial = none :=
 target `g² · pc` at `7`; the `JUMP` to the last slot reads `g` at `14`. -/
 def ctlImage : MemoryImage 4 := fun i ↦
   match (i : ℕ) with
-  | 2 => E.ofLimbs 1 0
-  | 3 => E.ofLimbs (addressOfIndex 3) 0
-  | 4 => E.ofLimbs (addressOfIndex 5) 0
-  | 5 => E.ofLimbs (addressOfIndex 7) 0
-  | 6 => E.ofLimbs (K.ofBits 9) (K.ofBits 9)
-  | 7 => E.ofLimbs (addressOfIndex 2) 0
-  | 13 => E.ofLimbs 0 1
-  | 14 => E.ofLimbs g 0
+  | 2 => E.ofLimbs 1 0 0
+  | 3 => E.ofLimbs (addressOfIndex 3) 0 0
+  | 4 => E.ofLimbs (addressOfIndex 5) 0 0
+  | 5 => E.ofLimbs (addressOfIndex 7) 0 0
+  | 6 => E.ofLimbs (K.ofBits 9) (K.ofBits 9) 0
+  | 7 => E.ofLimbs (addressOfIndex 2) 0 0
+  | 13 => E.ofLimbs 0 1 0
+  | 14 => E.ofLimbs g 0 0
   | _ => 0
 
 /-- A two-slot program: the instruction under test, then the last slot. -/
@@ -257,7 +258,7 @@ example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell)) 
 
 /-- Change the target to the frame pointer embedded in `E`; the local cell is still read. -/
 def derefFpImage : MemoryImage 4 := fun i ↦
-  if i.val = 7 then E.ofLimbs 1 0 else ctlImage i
+  if i.val = 7 then E.ofLimbs 1 0 0 else ctlImage i
 
 theorem derefFp_pointer : (derefFpImage ⟨5, by decide⟩).limb 0 = addressOfIndex 7 :=
   by decide +kernel
@@ -293,7 +294,7 @@ example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .fp)) ct
 
 /-- Every mode rejects a pointer whose upper limbs are nonzero, before using it as an address. -/
 def nonKPointerImage : MemoryImage 4 := fun i ↦
-  if i.val = 5 then E.ofLimbs (addressOfIndex 7) 1 else ctlImage i
+  if i.val = 5 then E.ofLimbs (addressOfIndex 7) 1 0 else ctlImage i
 
 example : step (oneStep (.deref (addressOfIndex 5) 1 (addressOfIndex 6) .cell)) nonKPointerImage
     ⟨1, 1⟩ =
@@ -402,9 +403,9 @@ memory. -/
 
 /-- The words `1`, `g^7` (the last slot's counter) and `g` (a frame pointer other than
 `main`'s). -/
-def wOne : E := E.ofLimbs 1 0
-def wLast : E := E.ofLimbs (addressOfIndex 7) 0
-def wFp : E := E.ofLimbs g 0
+def wOne : E := E.ofLimbs 1 0 0
+def wLast : E := E.ofLimbs (addressOfIndex 7) 0 0
+def wFp : E := E.ofLimbs g 0 0
 
 /-- leanVM's program with `last` in its last slot. -/
 def finalProg (last : LeanIsaInstruction) : LeanIsaProgram :=

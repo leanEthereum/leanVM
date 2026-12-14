@@ -25,8 +25,8 @@ challenge's first limb names, and accept iff the opened row is the strategy's ro
 position. The honest prover at Keccak-256 and Keccak-f[1600] produces a proof the compiled verifier
 accepts (`#guard`, compiled), and the completeness theorem, instantiated with the interactive
 completeness and shape proofs of the strategy, says so for every proof the prover can produce.
-Then the load-bearing checks: a tampered leaf, a tampered sibling, the other row, a tampered root
-scalar, an opening missing or cut short and an extra byte are rejected, and so is the honest proof
+Then the load-bearing checks: a tampered leaf, a tampered sibling, the other row, a tampered root,
+an opening missing or cut short and an extra byte are rejected, and so is the honest proof
 of a strategy that loses interactively; a commitment whose proofs carry one word of a leaf takes a
 matrix whose leaves start with a zero, and no other; a fuel too small for the proof-of-work search
 makes the prover fail, while a zero-bit proof of work passes at the first nonce; the nonce found is
@@ -55,7 +55,7 @@ def prog (bits : ℕ) : VerifierProgram Bool :=
 
 /-- The honest strategy: the scalar `3`, then `word0`. -/
 def strat : Strategy where
-  msg := fun _ ↦ E.ofLimbs (w 3) 0
+  msg := fun _ ↦ E.ofLimbs (w 3) 0 0
   word := fun _ ↦ word0
 
 /-- The seed of the sponge. -/
@@ -152,9 +152,9 @@ def accepts (bits : ℕ) : Option Proof → Bool
 
 #guard proof?.isSome
 #guard accepts 3 proof?
-/- Four scalars of `16` bytes (the scalar, the root's two, the nonce), one row of two words of `8`
-bytes and one sibling of `32` bytes. -/
-#guard proof?.map (·.length) = some (4 * 16 + 2 * 8 + 32)
+/- Two scalars of `24` bytes (the scalar, the nonce), the root's `32` bytes, one row of two words
+of `8` bytes and one sibling of `32` bytes. -/
+#guard proof?.map (·.length) = some (2 * 24 + 32 + 2 * 8 + 32)
 
 /-- Completeness at Keccak: every proof the prover produces is accepted. -/
 theorem proof_accepted {π : Proof} (h : proof? = some π) :
@@ -164,43 +164,47 @@ theorem proof_accepted {π : Proof} (h : proof? = some π) :
 
 /-! ### The nonce is the smallest that passes -/
 
-/-- The first `n` scalars of a proof. -/
-def scalars : ℕ → Proof → List E
-  | 0, _ => []
-  | n + 1, π => match takeScalar π with
-    | some (x, rest) => x :: scalars n rest
-    | none => []
+/-- The front of a proof: the scalar, the root and the nonce. -/
+def front (π : Proof) : Option (E × Digest256 × E) := do
+  let (x, rest) ← takeScalar π
+  let (root, rest) ← takeDigest rest
+  let (n, _) ← takeScalar rest
+  pure (x, root, n)
 
-/-- The sponge at the proof of work: after the scalar and the root's two scalars. -/
-def grindState (π : Proof) : Sponge :=
-  scalars 3 π |>.foldl (fun sp x ↦ absorbI keccakF1600 sp x dsObserve) ⟨seed, [], none⟩
+/-- The sponge at the proof of work: after the scalar and the root's two halves. -/
+def grindState (x : E) (root : Digest256) : Sponge :=
+  [x, (digestHalves root).1, (digestHalves root).2].foldl
+    (fun sp y ↦ absorbI keccakF1600 sp y dsObserve) ⟨seed, [], none⟩
 
 /-- The nonce is the first `m` below the fuel that passes, and every smaller `m` fails. -/
 def smallestNonce (π : Proof) : Bool :=
-  let ok := fun m ↦ powOk 3 (powStep keccakF1600 (grindState π) (nonceOf m)).1
-  match (List.range 1000).find? ok with
-  | some m => (scalars 4 π)[3]? == some (nonceOf m) && ok m && (List.range m).all (! ok ·)
+  match front π with
+  | some (x, root, n) =>
+    let ok := fun m ↦ powOk 3 (powStep keccakF1600 (grindState x root) (nonceOf m)).1
+    match (List.range 1000).find? ok with
+    | some m => n == nonceOf m && ok m && (List.range m).all (! ok ·)
+    | none => false
   | none => false
 
 #guard proof?.map smallestNonce == some true
 
 /-! ### Mutations rejected
 
-The proof's bytes: the scalar at `0`, the root at `16`, the nonce at `48`, then the opening, read
-from the back: the sibling at `64` and the opened row at `96`. -/
+The proof's bytes: the scalar at `0`, the root at `24`, the nonce at `56`, then the opening, read
+from the back: the sibling at `80` and the opened row at `112`. -/
 
 /-- Change the byte at `i`. -/
 def flip (i : ℕ) (π : Proof) : Proof := π.modify i (· + 1)
 
 /- A tampered leaf word. -/
-#guard !accepts 3 (proof?.map (flip 96))
+#guard !accepts 3 (proof?.map (flip 112))
 
 /- A tampered sibling. -/
-#guard !accepts 3 (proof?.map (flip 64))
+#guard !accepts 3 (proof?.map (flip 80))
 
 /- The other row in place of the opened one, with the opened row's sibling. -/
-#guard !accepts 3 (proof?.map fun π ↦ π.take 96 ++
-  (if π.drop 96 = (word0 0).flatMap K.toBytes then word0 1 else word0 0).flatMap K.toBytes)
+#guard !accepts 3 (proof?.map fun π ↦ π.take 112 ++
+  (if π.drop 112 = (word0 0).flatMap K.toBytes then word0 1 else word0 0).flatMap K.toBytes)
 
 /-- A strategy that commits another matrix: interactively it loses, since the row it opens is not
 `word0`'s. -/
@@ -212,11 +216,11 @@ def badStrat : Strategy where
 #guard (prove keccak256 keccakF1600 (prog 3) badStrat seed 1000).isSome
 #guard !accepts 3 (prove keccak256 keccakF1600 (prog 3) badStrat seed 1000)
 
-/- A tampered root scalar. -/
-#guard !accepts 3 (proof?.map (flip 16))
+/- A tampered root. -/
+#guard !accepts 3 (proof?.map (flip 24))
 
 /- An opening missing. -/
-#guard !accepts 3 (proof?.map (·.take 64))
+#guard !accepts 3 (proof?.map (·.take 80))
 
 /- An opening cut short. -/
 #guard !accepts 3 (proof?.map (·.dropLast))
@@ -272,7 +276,7 @@ def wordZ : Word := fun p ↦ if p % 2 = 0 then [0, w 6] else [0, w 8]
 
 /-- The proof of a strategy committing `word` against `progRow`, accepted or not. -/
 def acceptsRow (word : Word) : Bool :=
-  match prove keccak256 keccakF1600 (progRow word) ⟨strat.msg, fun _ ↦ word, strat.outsideK⟩
+  match prove keccak256 keccakF1600 (progRow word) ⟨strat.msg, fun _ ↦ word⟩
     seed 1000 with
   | some π => runProofWithHash (m := Id) keccak256 keccakF1600 (progRow word) seed π
   | none => false
@@ -282,8 +286,8 @@ def acceptsRow (word : Word) : Bool :=
 #guard !acceptsRow word0
 
 /- One word a row: eight bytes fewer than `prog`'s proof. -/
-#guard (prove keccak256 keccakF1600 (progRow wordZ) ⟨strat.msg, fun _ ↦ wordZ, strat.outsideK⟩
-  seed 1000).map (·.length) = some (4 * 16 + 8 + 32)
+#guard (prove keccak256 keccakF1600 (progRow wordZ) ⟨strat.msg, fun _ ↦ wordZ⟩
+  seed 1000).map (·.length) = some (2 * 24 + 32 + 8 + 32)
 
 /-! ### When the prover fails -/
 
@@ -294,8 +298,8 @@ def acceptsRow (word : Word) : Bool :=
 #guard accepts 0 (prove keccak256 keccakF1600 (prog 0) strat seed 1)
 
 /-- The search fails exactly when no nonce below the fuel passes. -/
-example (o : Bool) (sp : Sponge) : findNonce keccakF1600 3 o sp 0 = none :=
-  (findNonce_eq_none_iff keccakF1600 3 o sp 0).mpr fun _ h ↦ absurd h (by omega)
+example (sp : Sponge) : findNonce keccakF1600 3 sp 0 = none :=
+  (findNonce_eq_none_iff keccakF1600 3 sp 0).mpr fun _ h ↦ absurd h (by omega)
 
 end LeanVMTests.Protocol.Compile.Prover
 
@@ -314,7 +318,7 @@ the digest into the sponge's first state; the compiled verifier makes three quer
 proof (`toy_queryBound`): the hash, the seed's permutation and the squeeze, the scalar waiting in
 the sponge. Every accepted proof has a doomed boundary prefix (the empty history), so `romSound`
 bounds the acceptance probability of every adversary with `Q_A` queries by
-`(Q_A + 3) · (2^-128 + 5 (Q_A + 3) / 2^256)` (`toy_accept_le`), instantiated also at a concrete
+`(Q_A + 3) · 2^-192 + (Q_A + 3)(Q_A + 4) / 2^255` (`toy_accept_le`), instantiated also at a concrete
 adversary. Negative checks: the trivial doom predicate is not a certificate (the verdict refutes
 doom: `Cert.final` is load-bearing); a 70-bit proof of work passes on a zero lane, which is
 why the discount is `2^-min(b, 64)` and not `2^-b`; extraction from no answers gives zero
@@ -335,7 +339,7 @@ example (f : E → ℝ≥0∞) :
   sum_challengeOf_div f
 
 example (b : ℕ) :
-    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 2) = true)) / Fintype.card KeccakState ≤
+    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 3) = true)) / Fintype.card KeccakState ≤
       2⁻¹ ^ min b 64 :=
   sum_powOk_div_le b
 
@@ -344,7 +348,7 @@ example : Fintype.card Digest256 = 2 ^ 256 := card_digest
 example : Fintype.card KeccakState = 2 ^ 1600 := card_kstate
 
 example {X : Type} (σ : Seeds X) (ℓ : Log) (x : Bytes) :
-    ∑ u, ind (BadH σ ℓ x u) ≤ ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) :=
+    ∑ u, ind (BadH σ ℓ x u) ≤ ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) :=
   sum_badH_le σ ℓ x
 
 example (ℓ : Log) (s : KeccakState) :
@@ -355,14 +359,14 @@ example (ℓ : Log) (s : KeccakState) :
 example {X : Type} {P : VerifierProgram Bool} (D : List Ev → Prop) (σ : Seeds X) (ℓ : Log) (x :
     Bytes) :
     (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card Digest256 ≤
-      pot D σ P ℓ + ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 :=
+      pot D σ P ℓ + ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 :=
   step_ineqH D ℓ x
 
 example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) {εmax : ℝ≥0∞}
     (hε : ∀ h, 2⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (ℓ : Log) (t : KeccakState)
     (ht : lookF ℓ t = none) :
     (∑ u, pot C.D σ P (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
-      pot C.D σ P ℓ + (εmax + ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256) :=
+      pot C.D σ P ℓ + (εmax + ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256) :=
   step_ineqF C hε ℓ t ht
 
 example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) : pot C.D σ P [] = 0 :=
@@ -383,7 +387,7 @@ example {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
     (A : OracleComp KeccakCalls (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
     (QV : ℕ) (hV : ∀ z, IsTotalQueryBound (verifierFam σ P z) QV) :
     Pr{let z ← romExperiment A (verifierFam σ P)}[z.1.2 = true ∧ Doomed C σ z.1.1 z.2] ≤
-      (QA + QV : ℕ) * (εmax + ((5 + σ.offs.length) * (QA + QV) : ℕ) / 2 ^ 256) :=
+      (QA + QV : ℕ) * εmax + ((4 + σ.offs.length) * ((QA + QV) * (QA + QV + 1)) : ℕ) / 2 ^ 257 :=
   romSound P C σ hroot hfit εmax hε A QA hA QV hV
 
 /-! ### A tiny program and its certificate -/
@@ -522,11 +526,11 @@ theorem toy_doomed (z : Unit × Proof) (c : KeccakCalls.QueryCache) : Doomed toy
 
 /-- **The random-oracle theorem on the toy program.** Every adversary with at most `QA` queries
 makes the compiled toy verifier accept with probability at most
-`(QA + 3) · (2^-128 + 5 (QA + 3) / 2^256)`. -/
+`(QA + 3) · 2^-192 + (QA + 3)(QA + 4) / 2^255`. -/
 theorem toy_accept_le (A : OracleComp KeccakCalls (Unit × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam toySeeds toyProg)}[z.1.2 = true] ≤
-      (QA + 3 : ℕ) * ((2 ^ 128 : ℝ≥0∞)⁻¹ + failBound toySeeds (QA + 3)) := by
+      (QA + 3 : ℕ) * (2 ^ 192 : ℝ≥0∞)⁻¹ + failBound toySeeds (QA + 3) := by
   have h := romSound toyProg toyCert toySeeds (fun _ ↦ toy_rootOk) toy_rowsFit _ toy_eps A QA hA 3
     toy_queryBound
   simp only [toy_doomed, and_true, card_E, Nat.cast_pow, Nat.cast_ofNat] at h
@@ -537,7 +541,7 @@ def toyAdv : OracleComp KeccakCalls (Unit × Proof) := pure ((), [0])
 
 /-- The theorem at the concrete adversary. -/
 example : Pr{let z ← romExperiment toyAdv (verifierFam toySeeds toyProg)}[z.1.2 = true] ≤
-    (0 + 3 : ℕ) * ((2 ^ 128 : ℝ≥0∞)⁻¹ + failBound toySeeds (0 + 3)) :=
+    (0 + 3 : ℕ) * (2 ^ 192 : ℝ≥0∞)⁻¹ + failBound toySeeds (0 + 3) :=
   toy_accept_le _ 0 trivial
 
 /-! ### Negative checks -/
@@ -563,7 +567,7 @@ A small verifier program: read a scalar `x`, sample `c`, check a three-bit proof
 `d`, and accept iff `c = x` or `d = x`. Its specification is assembled from the leaves and
 `Spec.bind` alone: doom is "`c ≠ x`", then "`c ≠ x ∧ d ≠ x`"; the first group escapes with
 probability `|E|⁻¹`, the second too, discounted by the proof of work. The doom certificate it
-gives has every discounted escape bound at most `|E|⁻¹ = 2^-128`, and its doom holds at the
+gives has every discounted escape bound at most `|E|⁻¹ = 2^-192`, and its doom holds at the
 start and after the prover's scalar.
 
 Then the load-bearing checks:
@@ -585,7 +589,7 @@ noncomputable section
 /-- The escape bound of one challenge. -/
 def ε0 : ENNReal := (Fintype.card E : ENNReal)⁻¹
 
-theorem ε0_eq : ε0 = (2 ^ 128 : ENNReal)⁻¹ := by
+theorem ε0_eq : ε0 = (2 ^ 192 : ENNReal)⁻¹ := by
   unfold ε0; rw [card_E]; norm_num
 
 /-- At most one challenge is bad. -/
@@ -693,9 +697,9 @@ def spec : Spec prog (fun h ↦ h = []) Rej ε0 0 0 :=
 def cert : Cert prog := spec.toCertOfLead
 
 /-- Every escape bound of the certificate, discounted by the proof of work before its group, is
-at most `2^-128`. -/
+at most `2^-192`. -/
 theorem cert_bound (h : List Ev) :
-    (2 : ENNReal)⁻¹ ^ grindBits h * cert.ε h ≤ (2 ^ 128 : ENNReal)⁻¹ :=
+    (2 : ENNReal)⁻¹ ^ grindBits h * cert.ε h ≤ (2 ^ 192 : ENNReal)⁻¹ :=
   (spec.toCertOfLead_bound zero_le h).trans_eq ε0_eq
 
 /-- The certificate's doom holds at the start. -/

@@ -1,7 +1,6 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.LinkTranscript
-import LeanVM.Ram.Price.Extractor.LinkAsmHash
 public import LeanVM.Ram.Price.Extractor.LinkParts
 public import LeanVM.Ram.Extractor.CompiledEntry
 import LeanVM.Ram.Price.Extractor.LinkKeys
@@ -41,8 +40,8 @@ theorem booksD_price_le (hv : Vals d m) (hm : m < 2 ^ 188) (x : KeccakState) :
   have := stateKey_le tagIn (by decide) x
   have := capKey_price_le x
   have := capTag_le x
-  have hc := hv.tag (t := tagCap) (by decide) (by decide) (by decide) (by decide) (capKey x)
-  have := hv.tag (t := tagIn) (by decide) (by decide) (by decide) (by decide) (packState x)
+  have hc := hv.tag (t := tagCap) (by decide) (by decide) (by decide) (capKey x)
+  have := hv.tag (t := tagIn) (by decide) (by decide) (by decide) (packState x)
   have := op_eq_le (k := 3) (a := d.get (tagKey tagIn (packState x))) (b := 0) (by omega)
     (by omega) (by positivity)
   have := op_eq_le (k := 3) (a := d.get (tagKey tagCap (capKey x))) (b := 0) (by omega)
@@ -170,11 +169,11 @@ The transcript's bounds on the arguments the extractor passes (`LinkParts`'s fie
 The values then stay below `2^1600` and the counts and lengths below `2 + rate·N < 2^188`
 (`Tr.Vals`), the paths extend their parents by a block and the preimage table names paths of
 at most a block more than the length it is read at (`Tr.PathsOK`, `Tr.PreOK`, from the replay's
-invariant `WF`):
+invariant `WF`, which the inputs' index keeps):
 
-* **`fwdHIndexD_empty_price_le`**: the hash's index, `22537·N + 54`;
 * **`replay_empty_price_le`**: the replay with its bookings, `104000·N + 8516`;
-* **`preIndexD_empty_price_le`**: the preimage index on the replay, `15088·N + 15166`;
+* **`inpIndexD_empty_price_le`**: the paths' inputs' index, `1000·N + 1100`;
+* **`preIndexD_empty_price_le`**: the preimage index on the indexed replay, `15088·N + 15166`;
 * **`preimageInD_empty_price_le`**: a lookup of `len` bytes on that index, within
   `preimageInM len` (`AsmNodes.lean`).
 -/
@@ -188,86 +187,126 @@ open LeanVM.Protocol.KeccakHash (rate)
 
 public section
 
+theorem Tr.vals_inpIndexD {m : ℕ} : ∀ (j : ℕ) {d : Dict}, Vals d m → j ≤ m →
+    Vals (inpIndexD j d) m
+  | 0, _, h, _ => h
+  | j + 1, d, h, hj => by
+    rw [inpIndexD]
+    split_ifs
+    · exact Tr.vals_inpIndexD j h (by omega)
+    · exact Tr.vals_inpIndexD j (h.setSmall (by decide) (by decide) (by decide) _ hj) (by omega)
+
+/-- **The inputs' index**: `1000` a path. -/
+theorem Tr.inpIndexD_price_le {m : ℕ} (hm : m < 2 ^ 188) :
+    ∀ (j : ℕ) {d : Dict}, Vals d m → j ≤ m → inpIndexDC.price j d ≤ 1000 * j + 100
+  | 0, d, _, _ => by
+    have := op_le_word (o := .equal) (a := 0) (b := 0) (by norm_num) (by norm_num)
+    rw [inpIndexDC.price_eq]
+    simp only [Nat.rec_zero]
+    kit_omega [tr_atoms]
+  | j + 1, d, h, hj => by
+    have hv : Vals (if j = 0 then d else d.set (tagKey tagInp (d.get (nodeKey j 1))) (j + 1)) m := by
+      split_ifs
+      · exact h
+      · exact h.setSmall (by decide) (by decide) (by decide) _ hj
+    have ih := Tr.inpIndexD_price_le hm j hv (by omega)
+    have := op_eq_le (k := 3) (a := j + 1) (b := 0) (by omega) (by omega) (by positivity)
+    have := op_eq_le (k := 3) (a := j) (b := 0) (by omega) (by omega) (by positivity)
+    have := op_le_lin (o := .truncatedSubtract) (k := 3) (a := j + 1) (b := 1) (by omega)
+      (by omega) (by norm_num) (by simp)
+    have := op_le_lin (o := .add) (k := 3) (a := j) (b := 1) (by omega) (by omega) (by norm_num)
+      (.inl ⟨rfl, by omega⟩)
+    have := nodeKey_price_le (j := j) (f := 1) (by omega) (by omega)
+    have := dictGet_node_le (j := j) (f := 1) (by omega) (by omega)
+    have := tagKey_price_le (K := 25) (by omega) (t := tagInp) (by decide)
+      (h.nodeState j (f := 1) (by omega))
+    have := dictSet_tag_le (K := 25) (t := tagInp) (by decide) (h.nodeState j (f := 1) (by omega))
+    rw [inpIndexDC.price_eq]
+    simp only [Nat.lt_add_one, ↓reduceIte]
+    generalize (if j = 0 then d else d.set (tagKey tagInp (d.get (nodeKey j 1))) (j + 1)) = D
+      at ih ⊢
+    split_ifs <;> kit_omega [tr_atoms]
+
 variable (qs : List (PermutationQuery KeccakState × KeccakState))
 
-theorem vals_fwdHIndexD_empty : Vals (fwdHIndexD qs Dict.empty) 2 :=
-  vals_fwdHIndexD qs (vals_empty 2)
+theorem fresh_replayTags : ∀ t ∈ replayTags, Fresh Dict.empty t := fun t _ ↦ fresh_empty t
 
-theorem keeps_fwdHIndexD_empty :
-    LeanVM.Extraction.AS.Direct.Keeps [tagHash] Dict.empty (fwdHIndexD qs Dict.empty) := by
-  rw [fwdHIndexD_eq]
-  exact keeps_foldl_fwdHStepD qs Dict.empty
-
-theorem fresh_fwdHIndexD_empty {t : ℕ} (ht : t < 256) (hf : t ≠ tagHash) :
-    Fresh (fwdHIndexD qs Dict.empty) t :=
-  (keeps_fwdHIndexD_empty qs).fresh ht (by simpa using hf) (fresh_empty t)
-
-theorem fresh_replayTags : ∀ t ∈ replayTags, Fresh (fwdHIndexD qs Dict.empty) t := by
-  intro t ht
-  simp only [replayTags, List.mem_cons, List.not_mem_nil, or_false] at ht
-  rcases ht with rfl | rfl | rfl | rfl <;> exact fresh_fwdHIndexD_empty qs (by decide) (by decide)
-
-theorem vals_replayInit_empty :
-    Vals (replayInitD (fwdHIndexD qs Dict.empty)).1 2 :=
-  vals_replayInitD (vals_fwdHIndexD_empty qs) (by omega)
+theorem vals_replayInit_empty : Vals (replayInitD Dict.empty).1 2 :=
+  vals_replayInitD (vals_empty 2) (by omega)
 
 /-- The replay's values and paths' count. -/
 theorem vals_replayedD :
     Vals (replayedD qs).1 (2 + rate * qs.length) ∧ (replayedD qs).2 + 1 ≤ 2 + rate * qs.length :=
-  vals_replayF0D qs (vals_replayInit_empty qs) (n := 1) le_rfl
+  vals_replayF0D qs vals_replayInit_empty (n := 1) le_rfl
 
 theorem replayedD_paths_le : (replayedD qs).2 ≤ 1 + qs.length :=
   replayF0D_paths_le qs _ _
 
 /-- The replay's invariant. -/
 theorem wf_replayedD : WF (replayedD qs).1 (replayedD qs).2 :=
-  (replayF0D_sim (B := 0) qs (Sim.init 0 (fresh_replayTags qs)) (WF.init (fresh_replayTags qs))).2
+  (replayF0D_sim (B := 0) qs (Sim.init 0 fresh_replayTags) (WF.init fresh_replayTags)).2
 
 theorem keeps_replayedD :
-    LeanVM.Extraction.AS.Direct.Keeps (tagHash :: tagFwd :: replayTags) Dict.empty
-      (replayedD qs).1 :=
-  ((keeps_fwdHIndexD_empty qs).mono (by simp)).trans
-    (((LeanVM.Extraction.AS.Direct.Keeps.set (ts := tagFwd :: replayTags) (by decide) (by simp)
-      _ _ _).trans (keeps_replayF0D qs _ _)).mono (by simp))
+    LeanVM.Extraction.AS.Direct.Keeps (tagFwd :: replayTags) Dict.empty (replayedD qs).1 :=
+  (LeanVM.Extraction.AS.Direct.Keeps.set (ts := tagFwd :: replayTags) (by decide) (by simp)
+    _ _ _).trans (keeps_replayF0D qs _ _)
 
-/-- **The hash's index from the empty dictionary.** -/
-theorem fwdHIndexD_empty_price_le (_ : qs.length ≤ 2 ^ 128) :
-    fwdHIndexD.c0.price qs Dict.empty ≤ 22537 * qs.length + 54 :=
-  fwdHIndexD_price_le qs fwdHOK_empty
+theorem keeps_indexedD :
+    LeanVM.Extraction.AS.Direct.Keeps (tagInp :: tagFwd :: replayTags) Dict.empty (indexedD qs) :=
+  ((keeps_replayedD qs).mono (by simp)).trans ((keeps_inpIndexD _ _).mono (by simp))
 
-/-- **The transcript's replay with its bookings**, from the hash's index. -/
+/-- The indexed replay's values. -/
+theorem vals_indexedD : Vals (indexedD qs) (2 + rate * qs.length) := by
+  obtain ⟨hv, hn⟩ := vals_replayedD qs
+  exact Tr.vals_inpIndexD _ hv (by omega)
+
+/-- The indexed replay's invariant. -/
+theorem wf_indexedD : WF (indexedD qs) (replayedD qs).2 :=
+  (wf_replayedD qs).congr (SameReplay.of_keeps (keeps_inpIndexD _ _) fun t ht ↦ by
+    simp only [List.mem_singleton] at ht; subst ht; decide)
+
+/-- **The transcript's replay with its bookings**, from the empty dictionary. -/
 theorem replay_empty_price_le (hq : qs.length ≤ 2 ^ 128) :
-    replayInitD.c0.price (fwdHIndexD qs Dict.empty) +
-      replayF0D.c0.price qs (replayInitD (fwdHIndexD qs Dict.empty)).1
-        (replayInitD (fwdHIndexD qs Dict.empty)).2 ≤ 104000 * qs.length + 8516 := by
-  have h1 := replayInitD_price_le (fwdHIndexD qs Dict.empty)
-  have h2 := replayF0D_price_le qs (vals_replayInit_empty qs) (n := 1) le_rfl
+    replayInitD.c0.price Dict.empty +
+      replayF0D.c0.price qs (replayInitD Dict.empty).1 (replayInitD Dict.empty).2 ≤
+        104000 * qs.length + 8516 := by
+  have h1 := replayInitD_price_le Dict.empty
+  have h2 := replayF0D_price_le qs vals_replayInit_empty (n := 1) le_rfl
     (by simp only [show rate = 136 from rfl]; omega)
-  have : (replayInitD (fwdHIndexD qs Dict.empty)).2 = 1 := rfl
+  have : (replayInitD Dict.empty).2 = 1 := rfl
   rw [this]
+  omega
+
+/-- **The paths' inputs' index on the replay.** -/
+theorem inpIndexD_empty_price_le (hq : qs.length ≤ 2 ^ 128) :
+    inpIndexDC.price (replayedD qs).2 (replayedD qs).1 ≤ 1000 * qs.length + 1100 := by
+  obtain ⟨hv, hn⟩ := vals_replayedD qs
+  have hp := replayedD_paths_le qs
+  have := Tr.inpIndexD_price_le (m := 2 + rate * qs.length)
+    (by simp only [show rate = 136 from rfl]; omega) (replayedD qs).2 hv (by omega)
   omega
 
 /-- **The preimage index on the replay.** -/
 theorem preIndexD_empty_price_le (L : ℕ) (hq : qs.length ≤ 2 ^ 128) (hL : L ≤ 512) :
-    preIndexD.c0.price L (replayedD qs).2 (replayedD qs).1 ≤ 15088 * qs.length + 15166 := by
-  obtain ⟨hv, hn⟩ := vals_replayedD qs
+    preIndexD.c0.price L (replayedD qs).2 (indexedD qs) ≤ 15088 * qs.length + 15166 := by
+  obtain ⟨-, hn⟩ := vals_replayedD qs
   have hp := replayedD_paths_le qs
   have := preIndexD_price_le (m := 2 + rate * qs.length) (L := L) (by omega)
-    (by simp only [show rate = 136 from rfl]; omega) _ hv hn
+    (by simp only [show rate = 136 from rfl]; omega) _ (vals_indexedD qs) hn
   omega
 
 /-- **A preimage lookup on that index.** -/
 theorem preimageInD_empty_price_le (L : ℕ) (dg : Digest256) (len : ℕ) (hq : qs.length ≤ 2 ^ 128)
     (hL : L ≤ 512) :
-    preimageInDC.price (preIndexD L (replayedD qs).2 (replayedD qs).1) dg len ≤
+    preimageInDC.price (preIndexD L (replayedD qs).2 (indexedD qs)) dg len ≤
       preimageInM len := by
   have hr : rate = 136 := rfl
-  obtain ⟨hv, hn⟩ := vals_replayedD qs
+  obtain ⟨-, hn⟩ := vals_replayedD qs
   have hp := replayedD_paths_le qs
-  have hpre : Fresh (replayedD qs).1 tagPre :=
-    (keeps_replayedD qs).fresh (by decide) (by decide) (fresh_empty _)
-  exact preimageInD_price_le (vals_preIndexD _ hv hn) (by rw [hr]; omega)
-    (n := (replayedD qs).2) (by omega) (pathsOK_preIndexD_of_wf (wf_replayedD qs) L)
+  have hpre : Fresh (indexedD qs) tagPre :=
+    (keeps_indexedD qs).fresh (by decide) (by decide) (fresh_empty _)
+  exact preimageInD_price_le (vals_preIndexD _ (vals_indexedD qs) hn) (by rw [hr]; omega)
+    (n := (replayedD qs).2) (by omega) (pathsOK_preIndexD_of_wf (wf_indexedD qs) L)
     (preOK_preIndexD_of_fresh L hpre) (by omega) dg len
 
 end

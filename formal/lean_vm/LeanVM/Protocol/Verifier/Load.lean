@@ -61,13 +61,5 @@ theorem wordBytes_laneOfBytes {b : Bytes} (h : 8 ≤ b.length) :
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.mp <;>
       simp only [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow] <;> norm_num at h0 h1 h2 h3 h4 h5 h6 h7 ⊢ <;> omega
 
-/-- A `K` word is read back from the head of its bytes. -/
-theorem kOfBytes_kBytes_append (a : K) (rest : Bytes) : kOfBytes (K.toBytes a ++ rest) = a := by
-  simp only [kOfBytes, K.toBytes, laneOfBytes_wordBytes_append, K.ofLane_lane]
-
-/-- The bytes of the word read from the head of a byte string are its first eight. -/
-theorem kBytes_kOfBytes {b : Bytes} (h : 8 ≤ b.length) : K.toBytes (kOfBytes b) = b.take 8 := by
-  simp only [kOfBytes, K.toBytes, K.lane_ofLane, wordBytes_laneOfBytes h]
-
 end
 end LeanVM.Protocol.Verifier

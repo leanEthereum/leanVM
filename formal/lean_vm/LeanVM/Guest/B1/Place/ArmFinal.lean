@@ -48,7 +48,7 @@ callees (`kindDBE` within `OsLeafBounds`), the split tables (`SplitAt`), and the
 # `level_queries` with its pops, within a words bound
 
 `lqAtOP_of_EP`: `LqAtEP` gives `LqAtOP` at every bound of its words `lqNB` (`lqN_le`). `level_queries_completeAtBP`:
-every entry of `lqTable`; `level_queries_completeAtOP`: at no bound.
+every entry of `lqTable`.
 -/
 
 namespace LeanVM.Guest.B1
@@ -64,14 +64,14 @@ open LeanVM.Protocol.Verifier hiding Layout
 /-- **`LqAtEP` gives `LqAtOP` within every bound of `lqNB`**, its `opening_queries` of its base, a loop's last
 call within its frame. -/
 theorem lqAtOP_of_EP {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {name : FnId}
-    {q base folds leaf d cd mu nhs hbits fin : ℕ}
-    (hE : LqAtEP fs cert κ name q base folds leaf d cd mu nhs hbits fin)
+    {q base folds leaf d cd mu fin : ℕ}
+    (hE : LqAtEP fs cert κ name q base folds leaf d cd mu fin)
     (hbase : (lqOqS base folds leaf d cd).base = base) (htl : ∀ f, fs (tailKey f) ≤ fs f) {B : ℕ}
-    (hB : lqNB fs name q base folds leaf d cd mu nhs hbits fin ≤ B) :
-    LqAtOP fs cert κ name q base folds leaf d cd mu nhs hbits fin (some B) := by
-  intro Lin lam ecoefs ehs equeries etabs rounds hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW
+    (hB : lqNB fs name q base folds leaf d cd mu fin ≤ B) :
+    LqAtOP fs cert κ name q base folds leaf d cd mu fin (some B) := by
+  intro Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW
     r0 r1 z zeros hrl hz hst hcaps hreg hmem
-  exact (hE Lin lam ecoefs ehs equeries etabs rounds hsv eb pq mk fd D slot tie qs rows sibs other opener capW
+  exact (hE Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd D slot tie qs rows sibs other opener capW
     flW r0 r1 z zeros hrl hz hst hcaps hreg hmem).toOP fun B' h ↦ by
       cases h
       exact le_trans (lqN_le htl hst.1 hst.2.1 fun hb ↦ (hz (hbase.trans hb)).1) hB
@@ -81,24 +81,10 @@ frame. -/
 theorem level_queries_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} (hκ : 11 ≤ κ)
     (hfit : Lift.RunsFit fs cert) (hinj : RunsInj cert) (htl : ∀ f, fs (tailKey f) ≤ fs f) :
     ∀ e ∈ lqTable, ∀ B,
-      lqNB fs e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
-        e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 ≤ B →
-      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
-        e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 (some B) :=
+      lqNB fs e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 ≤ B →
+      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 (some B) :=
   fun e he _ hB ↦ lqAtOP_of_EP (level_queries_completeAtEP fs cert hκ
     (opening_queries_completeAtEP fs cert hfit hinj) e he) (lqTable_facts e he).2.1 htl hB
-
-/-- **`level_queries` with its pops at no words bound.** -/
-theorem level_queries_completeAtOP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} (hκ : 11 ≤ κ)
-    (hfit : Lift.RunsFit fs cert) (hinj : RunsInj cert) :
-    ∀ e ∈ lqTable,
-      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
-        e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 none :=
-  fun e he Lin lam ecoefs ehs equeries etabs rounds hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW
-      r0 r1 z zeros hrl hz hst hcaps hreg hmem ↦
-    (level_queries_completeAtEP fs cert hκ (opening_queries_completeAtEP fs cert hfit hinj) e he Lin lam ecoefs ehs equeries etabs rounds hsv eb pq mk fd D
-      slot tie qs rows sibs other opener capW flW r0 r1 z zeros hrl hz hst hcaps hreg hmem).toOP
-        fun _ h ↦ by cases h
 
 end
 end LeanVM.Guest.B1
@@ -106,7 +92,7 @@ end LeanVM.Guest.B1
 /-!
 # `level_positions`, placed and exact
 
-`lpLoop_fit`: the squeeze loop's state run fits its frame (`Lift.RunsFit`). `level_positions_completeAtE` (no bound) and
+`lpLoop_fit`: the squeeze loop's state run fits its frame (`Lift.RunsFit`).
 `level_positions_completeAtBE` (every words bound of its trees, frames below `2^32`): every entry of `lpTable` is
 `LpAtOE`, by `lp_placedE`.
 -/
@@ -131,33 +117,19 @@ theorem lpLoop_fit {fs : FnId → ℕ} {cert : FnId → V → ℕ} (hfit : Lift.
     {e : FnId × FnId × ℕ × ℕ} (he : e ∈ lpTable) : cert e.2.1 (.n 17) + 13 ≤ fs e.2.1 := by
   obtain ⟨fn, hf, -, hb⟩ := (lpTable_ok e he).2
   have hr : osRun 17 13 = .n 17 :: (osRun 17 13).tail := rfl
-  have hm : Atom.frameAddr (.n 30) (.n 17 :: (osRun 17 13).tail) ∈ Lift.blockAtoms fn.body := by
+  have hm : Atom.frameAddr (.n 33) (.n 17 :: (osRun 17 13).tail) ∈ Lift.blockAtoms fn.body := by
     rw [hb, ← hr]
     simp only [lpLoopBody, sqLoopBody, blockAtoms_append, List.mem_append]
     exact Or.inr (Or.inr (Or.inr (Or.inl (by simp [addrT, Lift.blockAtoms, Lift.stmtAtoms]))))
   have h := hfit _ fn hf _ _ _ hm
   rwa [show (osRun 17 13).tail.length + 1 = 13 by simp [osRun]] at h
 
-/-- **`level_positions` is complete placed and exact at every specialization.** -/
-theorem level_positions_completeAtE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)
-    (hfit : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hκ : 8 ≤ κ) :
-    ∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 none := by
-  intro e he S hS hSB
-  obtain ⟨hlp, hl⟩ := lpTable_ok e he
-  obtain ⟨hpw, hmem⟩ := lpTable_facts e he
-  have hSo : S < ordG := by rw [show ordG = 2 ^ 64 - 1 from rfl]; omega
-  have hdec := qwDecodeAtDE_holds hfit hcons hκ _ hmem
-  intro w t0 S0 eq tabs Lin hw hreg hregt hreg0 hmemL fp
-  obtain ⟨Lown, hW, hD, hR⟩ := lp_placedE fs cert κ hlp hl hS hSo hSB hpw hdec (lpLoop_fit hfit he) hw fp
-    (hreg fp) (hregt fp) (hreg0 fp) (fun rd hlow hm ↦ hmemL fp rd hlow hm)
-  exact ⟨lpN fs e.1 e.2.1 S e.2.2.1 e.2.2.2, Lown, hW, hD, fun B hB ↦ absurd hB (by simp), hR⟩
-
 /-- **`level_positions` placed and exact within every words bound of its trees**, frames below `2^32`, its
 positions before the queries' windows' pointers. -/
 theorem level_positions_completeAtBE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)
     (hfit : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hκ : 8 ≤ κ)
     (hfs : ∀ f, fs f < 2 ^ 32) :
-    ∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → S * (128 / e.2.2.1) ≤ qWins → ∀ B,
+    ∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → S * (192 / e.2.2.1) ≤ qWins → ∀ B,
       TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 4 0 = ofK (addressOfIndex S)) (fun _ ↦ B) →
       LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 (some B) := by
   intro e he S hS hSB hSQ B hT
@@ -200,7 +172,7 @@ theorem kindDB {B : ℕ} {f : FnId} (hb : TotalLe coreProgram fs f (fun _ ↦ B)
     CompleteRelRegDB fs cert κ f K.Pre (RegPtrs K.spec) (fun _ ↦ B) := by
   have he := osKindEntry_ok hK
   cases K with
-  | tail | msg _ _ | spf _ => simp [OsKind.leaf] at hl
+  | plain | msg _ _ | spf _ => simp [OsKind.leaf] at hl
   | cap d =>
     simp only [osKindEntryOk, decide_eq_true_eq] at he
     exact completeRelRegDB_of_iff (leafSpecOk_all merkleCap_leafSpec _ he) (verify_merkle_cap_holds _ he) κ hb
@@ -235,7 +207,7 @@ theorem find_is_zero : coreProgram.find? fn_idx% «is_zero» = some Fn.«is_zero
   coreProgram_find?_at (j := idx% «is_zero») rfl
 
 /-- `is_zero`'s limbs hint. -/
-def izHint : Atom := .hint (.limbs (.n 0) [.n 1])
+def izHint : Atom := .hint (.limbs (.n 0) [.n 1, .n 2])
 
 theorem iz_pinned : Stmt.blockNextOk (fun a => isComputed a && !decide (a = izHint)) pinsInverse
     Fn.«is_zero».core.body = true := by
@@ -243,21 +215,25 @@ theorem iz_pinned : Stmt.blockNextOk (fun a => isComputed a && !decide (a = izHi
 
 theorem iz_leaf : Lift.Stmt.leafOkList anyAtom Fn.«is_zero».core.body = true := by decide +kernel
 
-/-- **A valid path of `is_zero` is exact**: its limbs hint is its word's low limb. -/
+/-- **A valid path of `is_zero` is exact**: its limbs hint is its word's two low limbs. -/
 theorem iz_events_exact {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ Fn.«is_zero».core.body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ) :
     ∀ e ∈ es, e.Exact rd σ := by
   refine exact_of_pinned_except iz_pinned hw hes fun a _ ha ↦ ?_
   obtain rfl : a = izHint := of_decide_eq_true ha
-  have e : ∃ es', es = .atom izHint :: .atom (.add (.n 2) (.n 0) (.n 1)) ::
-      .atom (.const (.n 3) (word 2 1)) :: .atom (.mul (.n 4) (.n 2) (.n 3)) ::
-      .atom (.assertInK (.n 1) (.n 4)) :: es' := by
-    rw [show Fn.«is_zero».core.body = .atom izHint :: .atom (.add (.n 2) (.n 0) (.n 1)) ::
-        .atom (.const (.n 3) (word 2 1)) :: .atom (.mul (.n 4) (.n 2) (.n 3)) ::
-        .atom (.assertInK (.n 1) (.n 4)) :: (Fn.«is_zero».core.body.drop 5) from rfl,
-      walk, walk, walk, walk, walk] at hw
+  have e : ∃ es', es = .atom izHint :: .atom (.add (.n 3) (.n 0) (.n 1)) ::
+      .atom (.const (.n 4) (word 1 0 1)) :: .atom (.mul (.n 5) (.n 3) (.n 4)) ::
+      .atom (.add (.n 6) (.n 5) (.n 2)) :: .atom (.const (.n 7) (word 1 0 1)) ::
+      .atom (.mul (.n 8) (.n 6) (.n 7)) :: .atom (.assertInK (.n 1) (.n 2)) ::
+      .atom (.assertInK (.n 8) (.n 8)) :: es' := by
+    rw [show Fn.«is_zero».core.body = .atom izHint :: .atom (.add (.n 3) (.n 0) (.n 1)) ::
+        .atom (.const (.n 4) (word 1 0 1)) :: .atom (.mul (.n 5) (.n 3) (.n 4)) ::
+        .atom (.add (.n 6) (.n 5) (.n 2)) :: .atom (.const (.n 7) (word 1 0 1)) ::
+        .atom (.mul (.n 8) (.n 6) (.n 7)) :: .atom (.assertInK (.n 1) (.n 2)) ::
+        .atom (.assertInK (.n 8) (.n 8)) :: (Fn.«is_zero».core.body.drop 9) from rfl,
+      walk, walk, walk, walk, walk, walk, walk, walk, walk] at hw
     simp only [walk1, Out.seq] at hw
-    generalize walk σ (Fn.«is_zero».core.body.drop 5) = o at hw
+    generalize walk σ (Fn.«is_zero».core.body.drop 9) = o at hw
     cases o with
     | fall _ => simp [Out.pre] at hw
     | stuck => simp [Out.pre] at hw
@@ -265,15 +241,19 @@ theorem iz_events_exact {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
       simp only [Out.pre, Out.ret.injEq, List.cons_append, List.nil_append] at hw
       exact ⟨es', hw.1.symm⟩
   obtain ⟨es', rfl⟩ := e
-  have h2 : σ (.n 2) = σ (.n 0) + σ (.n 1) := hes (.atom (.add (.n 2) (.n 0) (.n 1))) (by simp)
-  have h3 : σ (.n 3) = word 2 1 := hes (.atom (.const (.n 3) (word 2 1))) (by simp)
-  have h4 : σ (.n 4) = σ (.n 2) * σ (.n 3) := hes (.atom (.mul (.n 4) (.n 2) (.n 3))) (by simp)
-  have h5 : IsInK (σ (.n 1)) ∧ IsInK (σ (.n 4)) := hes (.atom (.assertInK (.n 1) (.n 4))) (by simp)
-  rw [h4, h2, h3, word_y_inv] at h5
-  have hlo := (split_iff (σ (.n 0)) (σ (.n 1))).mp h5
-  show [σ (.n 1)] =
-    (List.range 1).map fun j ↦ ofK (if j = 0 then (σ (.n 0)).limb 0 else (σ (.n 0)).limb 1)
-  simp [hlo]
+  have h3 : σ (.n 3) = σ (.n 0) + σ (.n 1) := hes (.atom (.add (.n 3) (.n 0) (.n 1))) (by simp)
+  have h4 : σ (.n 4) = word 1 0 1 := hes (.atom (.const (.n 4) (word 1 0 1))) (by simp)
+  have h5 : σ (.n 5) = σ (.n 3) * σ (.n 4) := hes (.atom (.mul (.n 5) (.n 3) (.n 4))) (by simp)
+  have h6 : σ (.n 6) = σ (.n 5) + σ (.n 2) := hes (.atom (.add (.n 6) (.n 5) (.n 2))) (by simp)
+  have h7 : σ (.n 7) = word 1 0 1 := hes (.atom (.const (.n 7) (word 1 0 1))) (by simp)
+  have h8 : σ (.n 8) = σ (.n 6) * σ (.n 7) := hes (.atom (.mul (.n 8) (.n 6) (.n 7))) (by simp)
+  have k1 : IsInK (σ (.n 1)) ∧ IsInK (σ (.n 2)) := hes (.atom (.assertInK (.n 1) (.n 2))) (by simp)
+  have k8 : IsInK (σ (.n 8)) ∧ IsInK (σ (.n 8)) := hes (.atom (.assertInK (.n 8) (.n 8))) (by simp)
+  rw [h8, h6, h5, h3, h4, h7, word_y_inv] at k8
+  obtain ⟨hl0, hl1⟩ := (limbs_iff (σ (.n 0)) (σ (.n 1)) (σ (.n 2))).mp ⟨k1.1, k1.2, k8.1⟩
+  show [σ (.n 1), σ (.n 2)] = (List.range 2).map fun j ↦
+    ofK ([(σ (.n 0)).limb 0, (σ (.n 0)).limb 1, (σ (.n 0)).limb 2].getD j 0)
+  simp [hl0, hl1, List.range_succ]
 
 /-- **Every valid tree of `is_zero` is exact at every node.** -/
 theorem isZero_every_exact {rd : Reader} {t : Tree} {args rets : List E} (hn : t.name = fn_idx% «is_zero»)
@@ -356,18 +336,16 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 /-- **The helpers within the bounds of their trees**: each entry of `lpTable` and `lrTable` is complete
 placed within any `B` bounding its valid trees, each of `lqTable` within any `B` bounding its words `lqNB`. -/
 def HelperBounds (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) : Prop :=
-  (∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → S * (128 / e.2.2.1) ≤ qWins → ∀ B,
+  (∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → S * (192 / e.2.2.1) ≤ qWins → ∀ B,
     TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 4 0 = ofK (addressOfIndex S)) (fun _ ↦ B) →
     LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 (some B)) ∧
   (∀ e ∈ lqTable, ∀ B,
-    lqNB fs e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
-      e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 ≤ B →
-    LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
-      e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 (some B)) ∧
+    lqNB fs e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 ≤ B →
+    LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 (some B)) ∧
   (∀ e ∈ lrTable, ∀ q, resBatch ≤ q → q ≤ 2 ^ 20 → ∀ B,
-    TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 4 0 = ofK (addressOfIndex (q / resBatch)) ∧
-      a.getD 5 0 = ofK (addressOfIndex (q % resBatch))) (fun _ ↦ B) →
-    LrAtOq fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 q (some B))
+    TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 3 0 = ofK (addressOfIndex (q / resBatch)) ∧
+      a.getD 4 0 = ofK (addressOfIndex (q % resBatch))) (fun _ ↦ B) →
+    LrAtOq fs cert κ e.1 e.2.1 q (some B))
 
 theorem totalLeOn_mono {fs : FnId → ℕ} {f : FnId} {Pre Pre' : List E → Prop} {B : List E → ℕ}
     (h : TotalLeOn coreProgram fs f Pre B) (hp : ∀ a, Pre' a → Pre a) : TotalLeOn coreProgram fs f Pre' B :=
@@ -429,7 +407,7 @@ theorem open_stacked_completeAtOT_of (hLS : level_residual_slow_completeAt_Spec)
         (OsOut μ w) (some (osBosAt fs Bk μ))
         (fun rd t ↦ ∃ fp, OsNodeAt fs cert (openName μ) fn (OsOut μ w)
             (osSizesL (osCfgR (μ - minOpenLog) (r - 1)))
-            [osIxPtA (osCfgR (μ - minOpenLog) (r - 1)), osIxPt1A (osCfgR (μ - minOpenLog) (r - 1))] fp t ∧
+            [osIxPtA, osIxPt1A] fp t ∧
           FlatNodeT (openName μ) fn (osBodyA (osCfgR (μ - minOpenLog) (r - 1)))
             (fun σ ↦ σ (.n osRate) = ofK (addressOfIndex (r - 1)) ∧
               WinEx (osBodyA (osCfgR (μ - minOpenLog) (r - 1))) σ ∧
@@ -488,20 +466,19 @@ theorem open_stacked_completeAtOT_of (hLS : level_residual_slow_completeAt_Spec)
       rw [hrow l hl]
       exact List.mem_flatMap.mpr ⟨ri, List.mem_range.mpr (by unfold ligNRates; omega),
         List.mem_map.mpr ⟨l, List.mem_range.mpr (hlen ▸ hl), rfl⟩⟩
-    have hSQ : (osLvA (osCfgR m ri) l).squeezes * (128 / (osLvA (osCfgR m ri) l).depth) ≤ qWins :=
+    have hSQ : (osLvA (osCfgR m ri) l).squeezes * (192 / (osLvA (osCfgR m ri) l).depth) ≤ qWins :=
       le_trans (le_trans (Nat.le_add_left _ _) (osPos_take_add_le hl)) (armPos_ok m hm ri hri)
     refine hHB.1 _ he _ hS1 hS64 hSQ _ (totalLeOn_mono (hTotOn _ hn ?_) fun a ha ↦ ?_)
     · exact hN.notLq (List.mem_append_left _ (List.mem_append_left _ hmem))
     · simp only [osArgsOk, hmem, ↓reduceIte]
       exact ⟨ri, by unfold ligNRates; omega, l, hlen ▸ hl, by rw [hrow l hl], by rw [← hrow l hl]; exact ha⟩
   have hlq : ∀ e ∈ lqTable, e.1 ∈ osCalleeNames (osCfgR m ri) →
-      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
-        e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 (some (Bk e.1)) :=
+      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 (some (Bk e.1)) :=
     fun e he _ ↦ hHB.2.1 e he _ (hleafQ e he)
   have hlr : ∀ j < (osCfgR m ri).yrLevel, osResidualName (osLvA (osCfgR m ri) j) ∈ osCalleeNames (osCfgR m ri) →
       LrAtOq fs cert κ (osResidualName (osLvA (osCfgR m ri) j))
-      (osLvA (osCfgR m ri) j).logCols (osLvA (osCfgR m ri) j).folds (osLvA (osCfgR m ri) j).highBits
-      (osLvA (osCfgR m ri) j).queries (some (Bk (osResidualName (osLvA (osCfgR m ri) j)))) := by
+      (osLvA (osCfgR m ri) j).logCols (osLvA (osCfgR m ri) j).queries
+      (some (Bk (osResidualName (osLvA (osCfgR m ri) j)))) := by
     intro j hj hn
     have hyr := (armBody_ok ri hm).2.2.2.2
     have hjl : j < (osCfgR m ri).levels.length := by omega

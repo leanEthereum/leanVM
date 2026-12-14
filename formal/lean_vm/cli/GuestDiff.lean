@@ -53,7 +53,7 @@ def daOpens (root : Digest256) (z : E) (w : LeanVM.Da.MatrixWitness) : Bool :=
   1 ≤ w.rows.length && w.rows.length ≤ LeanDa.maxRows &&
     w.rows.all (·.length == 2 ^ LeanDa.logM) &&
     (LeanDa.commitCodewords keccakF1600 w.rows).toList == (LeanVM.Protocol.Digest256.toBytes root).toList &&
-    w.rows.all fun row => (dual.zip row).foldl (fun acc (v, x) => acc + v * x) 0 == 0
+    w.rows.all fun row => (dual.zip row).foldl (fun acc (v, x) => acc + v * x.toE) 0 == 0
 
 /-- Every raw signature of a kind verifies, and every claim of the kind is held as often as it is
 declared, by raw signatures or in the children's lists (the sub-multiset, by counts), each by name. -/
@@ -113,8 +113,8 @@ def limits (c : Case) : List (String × Bool) :=
     List (String × Bool))
 
 def showLimbs (x : E) : String :=
-  let (c0, c1) := limbsOf x
-  s!"({c0}, {c1})"
+  let (c0, c1, c2) := limbsOf x
+  s!"({c0}, {c1}, {c2})"
 
 /-- The first difference of two streams, if any. -/
 def entryDiff (a b : List Entry) : Option String :=

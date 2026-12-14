@@ -15,6 +15,7 @@ import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # The Keccak phase
@@ -85,14 +86,12 @@ theorem retOK_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
       (verifyKeccakLayer logSteps step claim) := by
   rw [verifyKeccakLayer_packed]
   unfold verifyKeccakLayerPacked
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-    RetOK.bind_true fun _ ↦ ?_
+  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ ?_
   refine (retOK_keccakPackRounds _ _).bind fun r hr ↦ ?_
   obtain ⟨value, point⟩ := r
   refine RetOK.bind_true fun r ↦ ?_
   obtain ⟨localPoint, value'⟩ := r
-  exact RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-    RetOK.bind_true fun _ ↦ RetOK.ret hr
+  exact RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.ret hr
 
 /-- The layers keep the length of the claim's point. -/
 theorem retOK_keccakLayers (logSteps : ℕ) : ∀ (steps : List ℕ) (claim : KeccakClaim),
@@ -101,20 +100,6 @@ theorem retOK_keccakLayers (logSteps : ℕ) : ∀ (steps : List ℕ) (claim : Ke
   | [], _ => RetOK.ret rfl
   | _ :: steps, _ => (retOK_verifyKeccakLayer _ _ _).bind fun c hc ↦
       (retOK_keccakLayers logSteps steps c).mono fun _ h ↦ h.trans hc
-
-/-- The reduction returns a point of `h + 6` coordinates and `64` slices. -/
-theorem retOK_verifyKeccak (h : ℕ) (inst : List E) (output inputs : List E × E) :
-    RetOK (fun r : List E × List E ↦ r.1.length = h + 6 ∧ r.2.length = 64)
-      (verifyKeccak h inst output inputs) := by
-  rw [verifyKeccak_split]
-  simp only [VerifierProgram.bind_eq]
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-    RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ ?_
-  unfold openTail
-  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact (retOK_sumcheck 3 _ _).bind fun r hr ↦ (RetOK.readN kBits).bind fun sl hsl ↦
-    RetOK.bind_true fun _ ↦ RetOK.ret ⟨by
-      rw [hr, List.length_replicate, show qkeccakSlotBits = 6 by decide], hsl⟩
 
 /-- A specification from a precondition that never holds. -/
 def specOfFalse' {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
@@ -131,9 +116,9 @@ def vcol (j : ℕ) : ℕ := globalColumnBases.getD opKeccak 0 + keccakOut + j
 theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 56).map vcol := by
   decide +kernel
 
-theorem vcol_lt (j : ℕ) : vcol j = 107 + j := by
+theorem vcol_lt (j : ℕ) : vcol j = 114 + j := by
   unfold vcol
-  rw [show globalColumnBases.getD opKeccak 0 + keccakOut = 107 by decide +kernel]
+  rw [show globalColumnBases.getD opKeccak 0 + keccakOut = 114 by decide +kernel]
 
 variable (h : ℕ)
 
@@ -227,12 +212,12 @@ theorem claims_of_claimDelta (col : ℕ → K) {tau out input : List E}
   · have := hz w (by omega)
     simp only [claimDelta, win] at this
     rw [ite_eq_left (by omega), ite_eq_right (by omega), add_zero, Nat.sub_zero] at this
-    exact (add_eq_zero_iff_E.1 this).symm
+    exact (Guest.Value.e_add_eq_zero_iff.1 this).symm
   · have := hz (keccakInputBase + v) (by omega)
     simp only [claimDelta, win] at this
     rw [ite_eq_right (by omega), ite_eq_left (by omega), zero_add,
       Nat.add_sub_cancel_left] at this
-    exact (add_eq_zero_iff_E.1 this).symm
+    exact (Guest.Value.e_add_eq_zero_iff.1 this).symm
 
 /-- No mismatch: the middle state agrees. -/
 theorem midAgree_of_midT (col : ℕ → K) {tau : List E}
@@ -244,7 +229,7 @@ theorem midAgree_of_midT (col : ℕ → K) {tau : List E}
   have := hz w (by omega)
   simp only [midT, win] at this
   rw [ite_eq_left (by omega), Nat.sub_zero] at this
-  exact add_eq_zero_iff_E.1 this
+  exact Guest.Value.e_add_eq_zero_iff.1 this
 
 /-- The output's bit weights read the output words. -/
 theorem wSum_outputWeights (pt words : List E) (st : ℕ → KeccakState) :
@@ -313,7 +298,7 @@ theorem midT_of_true (col : ℕ → K) {tau a : List E} (ha : a.length = keccakW
   simp only [midT]
   rw [sum_win _ (by omega)]
   simp only [mul_add, Finset.sum_add_distrib]
-  exact add_eq_zero_iff_E.2 hm
+  exact Guest.Value.e_add_eq_zero_iff.2 hm
 
 theorem batchLead_eq (L₀ n : ℕ) :
     (∑ i ∈ range n, (L₀ : ℝ≥0∞) * ztE n (0 + i)) = (L₀ : ℝ≥0∞) * errE n := by
@@ -505,25 +490,18 @@ theorem claimsPre_of_phasePre {Wire : β → ColumnClaim → Prop} {qk : β → 
         show 35 + (j - 35) = j by omega]
   · exact hR c (List.mem_filter.mpr ⟨hc, by simpa using hm⟩)
 
-/-- **The honest side**: on a column whose committed middle state is twelve rounds of the input,
-the middle state agrees at every point. -/
-theorem midAgree_of_valid {col : ℕ → K} (hreg : RegionValid h col) (pt : List E) :
-    midAgree h col pt := fun _ _ ↦ by
-  unfold stepMle
-  exact Finset.sum_congr rfl fun x hx ↦ by simp only [hreg x (Finset.mem_range.1 hx)]
-
 theorem errE_add (a b : ℕ) : errE a + errE b = errE (a + b) := by
   simp only [errE, Nat.cast_add, add_mul]
 
 open Classical in
 /-- **The Keccak phase's specification**, for `h = P + 4` steps' variables: from `PhasePre` to
 `PhaseOut`, by the batch (`keccakClaimsSpec`, lead `L₀·keccakWordBits/|E|`) and the Keccak reduction
-(`gkrSpec`, lead `L₀/|E|`, the evaluation points `L₀·46/|E|` after their grinds, every pack and
+(`gkrSpec`, lead `L₀/|E|`, the evaluation points `L₀·92/|E|`, every pack and
 position round `L₀·3/|E|`, `β`, `gamma` and the opening's rounds `L₀·2/|E|`). -/
 noncomputable def keccakPhaseSpec (hst : Stable C) (hcard : ∀ hh, (C hh).ncard ≤ L₀)
     (Wire : β → ColumnClaim → Prop) (qk : β → ℕ → K) (P : ℕ) (hW : VirtualReading (P + 4) Wire qk)
     (layout : Layout) (hτ : layout.tableLogHeights.getD opKeccak 0 = P + 4) (hT : T ≤ εmax)
-    (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * errE 46) ≤ εmax)
+    (h92 : (L₀ : ℝ≥0∞) * errE 92 ≤ εmax)
     (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax)
     (h2 : (L₀ : ℝ≥0∞) * errE 2 + (L₀ : ℝ≥0∞) * errE 2 ≤ εmax)
     (claims : List ColumnClaim) :
@@ -550,7 +528,7 @@ noncomputable def keccakPhaseSpec (hst : Stable C) (hcard : ∀ hh, (C hh).ncard
       fun s ↦
     if hs : s.1.1.length = 1600 then
       Spec.congr (by rw [hτ]; rfl) <|
-      ((gkrSpec (output := s.1) (inputs := s.2) hst hcard R qk P hn hs hT h46 h3 h2).mono
+      ((gkrSpec (output := s.1) (inputs := s.2) hst hcard R qk P hn hs hT h92 h3 h2).mono
           (fun _ (hp : ClaimsPost (P + 4) C qk R point s _) ↦ hp.2)
           (fun _ _ hq ↦ hq) le_rfl le_rfl le_rfl).bind' fun r ↦
         (Spec.ret (Post := PhaseOut (P + 4) (C := C) Wire qk) (claims', r.1, r.2)).mono

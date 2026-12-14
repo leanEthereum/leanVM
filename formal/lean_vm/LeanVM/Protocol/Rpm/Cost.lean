@@ -37,9 +37,9 @@ words of `8` bytes, `logSize ≤ 30`), Merkle nodes (`64` bytes) and Merkle leav
 So every query costs at most `⌊(2^37 + 9) / 136⌋ + 1 ≤ 2^30` calls, and a computation of `N`
 queries at most `N · 2^30` (`isWeightBound_of_isTotalQueryBound`):
 
-* `isWeightBound_verifier`: the verifier, `13776` queries, at most `verifierPermCalls`;
+* `isWeightBound_verifier`: the verifier, `12767` queries, at most `verifierPermCalls`;
 * `isWeightBound_romHonest`: the honest prover then the verifier, `completenessQueries fuel =
-  13778 + 55097 · (2^29 + 2·fuel + 2)` queries, at most `completenessPermCalls fuel`.
+  12769 + 51063 · (2^29 + 2·fuel + 2)` queries, at most `completenessPermCalls fuel`.
 -/
 
 namespace LeanVM.RpmVcv
@@ -198,11 +198,11 @@ theorem ladder_folds (μ logInvRate : ℕ) (levels : List Whir.Level)
     simpa using hk
   · simp [Whir.ladder, hadm] at h
 
-/-- The width bound of the leanVM verifier program's commitments: `2 · 2^6`, the two limbs of a
+/-- The width bound of the leanVM verifier program's commitments: `3 · 2^6`, the three limbs of a
 level's folded lanes. -/
-def maxWidth : ℕ := 128
+def maxWidth : ℕ := 192
 
-theorem two_pow_le {f : ℕ} (h : f ≤ 6) : 2 * 2 ^ f ≤ maxWidth := by
+theorem three_pow_le {f : ℕ} (h : f ≤ 6) : 3 * 2 ^ f ≤ maxWidth := by
   have : 2 ^ f ≤ 2 ^ 6 := Nat.pow_le_pow_right (by norm_num) h
   unfold maxWidth; omega
 
@@ -219,37 +219,33 @@ theorem widthsLE_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E
       WidthsLE maxWidth (whirLevels logN laneFolds evaluateBasis index levels s)
   | [], _, _, _ => by unfold whirLevels; exact WidthsLE.fail
   | [level], index, s, _ => by
-    refine WidthsLE.seq (WidthsLE.of_moves (moves_foldRounds level.fold s)) fun r ↦ ?_
-    obtain ⟨s', rounds⟩ := r
+    refine WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_sumcheck _ _ _)) fun r ↦ ?_
+    obtain ⟨alphas, claim⟩ := r
     exact WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True)
       (G := fun _ ↦ False) (Moves.readN _)) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (Q := fun _ ↦ True) (G := fun _ ↦ True)
         (Moves.grindP (g := fun _ ↦ True) fun _ ↦ trivial)) fun _ ↦
-      WidthsLE.seq (WidthsLE.of_moves (moves_sampleQueriesAux _ _ _)) fun _ ↦
+      WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_sampleQueriesAux _ _ _)) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (Q := fun _ ↦ True)
         (G := fun _ ↦ False) (Moves.queryP _ _)) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
         (Moves.require _)) fun _ ↦
-      WidthsLE.seq (WidthsLE.of_moves (moves_sumcheck (by norm_num) _ _)) fun r ↦ by
+      WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_sumcheck _ _ _)) fun r ↦ by
         obtain ⟨tail, claim⟩ := r
         exact WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False) (Moves.require _)
   | level :: next :: rest, index, s, hf => by
     have hn : next.fold ≤ 6 := hf next (by simp)
-    refine WidthsLE.seq (WidthsLE.of_moves (moves_foldRounds level.fold s)) fun r ↦ ?_
-    obtain ⟨s', rounds⟩ := r
-    exact WidthsLE.seq (WidthsLE.commitP (two_pow_le hn))
+    refine WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_sumcheck _ _ _)) fun r ↦ ?_
+    obtain ⟨alphas, claim⟩ := r
+    exact WidthsLE.seq (WidthsLE.commitP (three_pow_le hn))
       fun _ ↦
-      WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True)
-        (G := fun _ ↦ False) (Moves.readN _)) fun _ ↦
-      WidthsLE.seq (WidthsLE.of_moves (Q := fun _ ↦ True) (G := fun _ ↦ True)
-        (Moves.grindP (g := fun _ ↦ True) fun _ ↦ trivial)) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
         (Moves.sampleN _)) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
         Moves.readE) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (Q := fun _ ↦ True) (G := fun _ ↦ True)
         (Moves.grindP (g := fun _ ↦ True) fun _ ↦ trivial)) fun _ ↦
-      WidthsLE.seq (WidthsLE.of_moves (moves_sampleQueriesAux _ _ _)) fun queries ↦
+      WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_sampleQueriesAux _ _ _)) fun queries ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
         Moves.sampleE) fun lam ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (Q := fun _ ↦ True)
@@ -272,28 +268,26 @@ theorem widthsLE_commitStack (logN logInvRate lanes : ℕ) :
 
 /-- The commitment's out-of-domain sample commits nothing. -/
 theorem widthsLE_readOod (n : ℕ) : WidthsLE maxWidth (readOod n) :=
-  WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (Q := fun _ ↦ True) (G := fun _ ↦ True)
-    (Moves.grindP fun _ ↦ trivial)) fun _ ↦
-    WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
-      (Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
-        Moves.pure (Q := fun _ ↦ True) trivial)
+  WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
+    (Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
+      Moves.pure (Q := fun _ ↦ True) trivial)
 
 theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest256) :
     WidthsLE maxWidth (verifyExecution computedBytecodeValue bytecode publicInput) := by
-  refine WidthsLE.seq (WidthsLE.of_moves (moves_readSizes bytecode)) fun p ↦ ?_
+  refine WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_readSizes bytecode)) fun p ↦ ?_
   obtain ⟨layout, logInverseRate⟩ := p
   refine WidthsLE.seq (widthsLE_commitStack _ _ _) fun _ ↦
     WidthsLE.seq (widthsLE_readOod _) fun _ ↦
-    WidthsLE.seq (WidthsLE.of_moves (moves_verifyBusBalance layout))
+    WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_verifyBusBalance layout))
       fun bus ↦
-      WidthsLE.seq (WidthsLE.of_moves (moves_tablePhase layout bus)) fun _ ↦
-        WidthsLE.seq (WidthsLE.of_moves (moves_publicInputPhase layout publicInput)) fun _ ↦
-          WidthsLE.seq (WidthsLE.of_moves (moves_keccakPhase _ _)) fun r ↦ ?_
+      WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_tablePhase layout bus)) fun _ ↦
+        WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_publicInputPhase layout publicInput)) fun _ ↦
+          WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_keccakPhase _ _)) fun r ↦ ?_
   obtain ⟨keccakPoint, keccakSlices⟩ := r
-  refine WidthsLE.seq (WidthsLE.of_moves (moves_ringSwitch keccakPoint keccakSlices)) fun r ↦ ?_
+  refine WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_ringSwitch keccakPoint keccakSlices)) fun r ↦ ?_
   obtain ⟨ringTarget, ringWeight⟩ := r
   dsimp only
-  refine WidthsLE.seq ?_ fun _ ↦ WidthsLE.of_moves (moves_computedBytecodeValue _ _ _)
+  refine WidthsLE.seq ?_ fun _ ↦ WidthsLE.of_moves (g := fun _ ↦ True) (moves_computedBytecodeValue _ _ _)
   rw [verifyStackedOpening_nf]
   exact WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
     (Moves.require _)) fun _ ↦
@@ -378,16 +372,14 @@ theorem allQ_run {α : Type} {height : ℕ} :
   | .commit ht width row k, s, n, Q, hP, hC, hr => by
     simp only [Compile.runWithHash]
     split
-    · split
-      · refine allQueriesSatisfy_bind (allQ_absorb _ _ _) fun sp ↦
-          allQueriesSatisfy_bind (allQ_absorb _ _ _) fun sp' ↦ ?_
-        refine allQ_run _ _ _ Q hP.2 hC.2.2.2 fun r hr' ↦ ?_
-        rcases List.mem_append.mp hr' with h | h
-        · exact hr r h
-        · simp only [List.mem_singleton] at h
-          subst h
-          exact ⟨hP.1, hC.2.1⟩
-      · exact allQueriesSatisfy_pure _ _
+    · refine allQueriesSatisfy_bind (allQ_absorb _ _ _) fun sp ↦
+        allQueriesSatisfy_bind (allQ_absorb _ _ _) fun sp' ↦ ?_
+      refine allQ_run _ _ _ Q hP.2 hC.2.2.2 fun r hr' ↦ ?_
+      rcases List.mem_append.mp hr' with h | h
+      · exact hr r h
+      · simp only [List.mem_singleton] at h
+        subst h
+        exact ⟨hP.1, hC.2.1⟩
     · exact allQueriesSatisfy_pure _ _
   | .query i ps k, s, n, Q, hP, hC, hr => by
     simp only [Compile.runWithHash]
@@ -502,20 +494,20 @@ theorem allQ_leafDigestsM (height : ℕ) {word : Word} (hw : RowsLE word) :
     AllQueriesSatisfy (leafDigestsWithHash callKeccak256 height word) Short :=
   allQ_arrayMapM _ _ fun i _ ↦ allQ_queryH₀ (row_length hw i)
 
-theorem allQ_searchM (bits : ℕ) (o : Bool) (sp : Sponge) :
-    ∀ (count n : ℕ), AllQueriesSatisfy (searchM callKeccakF1600 bits o sp n count) Short
+theorem allQ_searchM (bits : ℕ) (sp : Sponge) :
+    ∀ (count n : ℕ), AllQueriesSatisfy (searchM callKeccakF1600 bits sp n count) Short
   | 0, _ => allQ_pure _
   | count + 1, n => by
     simp only [searchM]
     refine allQueriesSatisfy_bind (allQ_absorbNonce _ _) fun r ↦ ?_
     split
     · exact allQ_pure _
-    · exact allQ_searchM bits o sp count (n + 1)
+    · exact allQ_searchM bits sp count (n + 1)
 
-theorem allQ_findNonceM (bits : ℕ) (o : Bool) (sp : Sponge) (fuel : ℕ) :
-    AllQueriesSatisfy (findNonceM callKeccakF1600 bits o sp fuel) Short := by
+theorem allQ_findNonceM (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
+    AllQueriesSatisfy (findNonceM callKeccakF1600 bits sp fuel) Short := by
   unfold findNonceM
-  exact allQ_searchM _ _ _ _ _
+  exact allQ_searchM _ _ _ _
 
 /-- **Locality**: the words a strategy commits along the run from `h` depend on the challenges
 only at the histories extending `h`. -/
@@ -622,7 +614,7 @@ theorem allQ_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
         (histOK_append_of_nil _ rfl hh) (treesOK_append_of_nil _ rfl hT)
   | .grind bits k, sp, h, cs, hP, hG, hh, hT => by
     simp only [proveFromM]
-    refine allQueriesSatisfy_bind (allQ_findNonceM _ _ _ _) fun o ↦ ?_
+    refine allQueriesSatisfy_bind (allQ_findNonceM _ _ _) fun o ↦ ?_
     split
     · exact allQ_pure _
     · exact allQueriesSatisfy_bind (allQ_absorbNonce _ _) fun r ↦
@@ -688,11 +680,11 @@ theorem shaped_of {prog : LeanIsaProgram} {input : PublicInput} {t : Execution p
 
 end Prover
 
-/-- **A prover of at most `2 + 55097 · (2^29 + 2·fuel + 2)` short queries and the verifier make
+/-- **A prover of at most `2 + 51063 · (2^29 + 2·fuel + 2)` short queries and the verifier make
 at most `completenessPermCalls fuel` permutation calls.** -/
 theorem isWeightBound_proverVerifier {X : OracleComp KeccakCalls Proof} (prog : LeanIsaProgram)
     (input : PublicInput) {fuel : ℕ}
-    (hX : IsTotalQueryBound X (2 + 55097 * (2 ^ 29 + 2 * fuel + 2)))
+    (hX : IsTotalQueryBound X (2 + 51063 * (2 ^ 29 + 2 * fuel + 2)))
     (hXq : AllQueriesSatisfy X Short) :
     Common.QueryCostAtMost (X >>= fun proof ↦ verifierWithHash callKeccak256 callKeccakF1600 prog input proof) hashBlocks
       (completenessPermCalls fuel) := by
@@ -703,23 +695,23 @@ theorem isWeightBound_proverVerifier {X : OracleComp KeccakCalls Proof} (prog : 
         rw [leanVmQueryBound_eq, ← verifier_eq] at this
         exact this
     refine h.mono ?_
-    unfold completenessQueries
+    unfold completenessQueries verifierQueries
     omega
   exact isWeightBound_of_isTotalQueryBound hashBlocks (2 ^ 30) hN
     ((allQueriesSatisfy_bind hXq fun proof ↦
       allQ_verifier prog input proof).mono fun _ h ↦ hashBlocks_le_of_short h)
 
 /-- The specification's honest prover of any strategy makes at most
-`2 + 55097 · (2^29 + 2·fuel + 2)` queries. -/
+`2 + 51063 · (2^29 + 2·fuel + 2)` queries. -/
 theorem isTotalQueryBound_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S : Strategy)
     (fuel : ℕ) :
     IsTotalQueryBound (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S fuel)
-      (2 + 55097 * (2 ^ 29 + 2 * fuel + 2)) := by
+      (2 + 51063 * (2 ^ 29 + 2 * fuel + 2)) := by
   have h := Rom.isTotalQueryBound_honestComp
     (costLE_leanVmProgram (bytecodeWords prog) (publicInputDigest input)) S fuel
     (σ := leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-  have hc : leanVmCost = 55097 := by decide +kernel
+  have hc : leanVmCost = 51063 := by decide +kernel
   rw [hc] at h
   exact h
 

@@ -3,11 +3,12 @@
 //! Keccak-f\[1600\], in overwrite mode; the verifier's is `verifier`'s transcript, which reads the bytes it writes.
 //!
 //! The state is 25 lanes: the rate is lanes `0..16` and the capacity lanes `16..25`. Absorbed scalars wait, up to
-//! four, and a permutation takes them all: scalar `i` overwrites lanes `4i..4i + 4` with its two limbs, a zero and a
-//! domain tag, the rate past the last scalar is zeroed, and the capacity carries over. A fifth scalar, or a challenge,
-//! permutes what is waiting; every challenge takes a permutation of its own and is the first two lanes of its output.
+//! four, and a permutation takes them all: scalar `i` overwrites lanes `4i..4i + 4` with its three limbs and a domain
+//! tag, the rate past the last scalar is zeroed, and the capacity carries over. A fifth scalar, or a challenge,
+//! permutes what is waiting; every challenge takes a permutation of its own and is its output's first two cells read as
+//! words, `cell_0 + y^2 cell_1 = sum_(i < 4) lane_i y^i`.
 //! A grinding nonce waits like a scalar, and the challenge drawn next carries the proof of work in its permutation's
-//! third lane, so a grind costs no permutation of its own. So sending a round's coefficients and drawing its challenge
+//! fourth lane, so a grind costs no permutation of its own. So sending a round's coefficients and drawing its challenge
 //! is one permutation, and a guest replays it as one `KECCAK` instruction whose message cells are the scalars and
 //! whose lane 16 and capacity cells are the previous output's.
 
@@ -15,26 +16,26 @@ pub mod merkle;
 mod transcript;
 
 pub use transcript::ProverState;
-pub use verifier::{RATE_SCALARS, SECURITY_BITS, grinding_bits};
+pub use verifier::{RATE_SCALARS, SECURITY_BITS};
 
 use verifier::Digest;
 
 use keccak256::STATE_LANES;
 
-/// A field element of the challenge field `E`, as its two `K` limbs: what each prover's field implements to run on
+/// A field element of the challenge field `E`, as its three `K` limbs: what each prover's field implements to run on
 /// this transcript.
 pub trait Scalar: Copy {
-    fn to_limbs(self) -> [u64; 2];
-    fn from_limbs(limbs: [u64; 2]) -> Self;
+    fn to_limbs(self) -> [u64; 3];
+    fn from_limbs(limbs: [u64; 3]) -> Self;
 }
 
 impl Scalar for verifier::E {
-    fn to_limbs(self) -> [u64; 2] {
-        [self.c0, self.c1]
+    fn to_limbs(self) -> [u64; 3] {
+        [self.c0, self.c1, self.c2]
     }
 
-    fn from_limbs([c0, c1]: [u64; 2]) -> Self {
-        Self::new(c0, c1)
+    fn from_limbs([c0, c1, c2]: [u64; 3]) -> Self {
+        Self::new(c0, c1, c2)
     }
 }
 
@@ -55,8 +56,8 @@ impl Search for Sequential {
 /// The rate's lanes, four per scalar.
 const RATE_LANES: usize = 4 * RATE_SCALARS;
 
-// Domain tags, the fourth lane of an absorbed scalar (the third is zero). Nonzero, so a scalar never reads as the
-// zeroed rate past the last one, and distinct, so a grinding nonce never reads as a sent scalar.
+// Domain tags, the fourth lane of an absorbed scalar. Nonzero, so a scalar never reads as the zeroed rate past the last
+// one, and distinct, so a grinding nonce never reads as a sent scalar.
 const DS_OBSERVE: u64 = 1;
 const DS_POW_NONCE: u64 = 4;
 
@@ -96,10 +97,11 @@ impl<F: Scalar> FiatShamirState<F> {
         Self::new(Digest(keccak256::hash(label)).words(), [0; 4])
     }
 
-    /// Permute, taking the waiting scalars, and return the output's first two lanes.
+    /// Permute, taking the waiting scalars, and return the challenge the output gives, `sum_(i < 4) lane_i y^i`.
     fn duplex(&mut self) -> F {
         keccak256::keccak_f(&mut self.state);
-        let out = F::from_limbs([self.state[0], self.state[1]]);
+        let s = &self.state;
+        let out = F::from_limbs([s[0] ^ s[3], s[1] ^ s[3], s[2]]);
         self.state[..RATE_LANES].fill(0);
         self.n_pending = 0;
         out
@@ -111,8 +113,8 @@ impl<F: Scalar> FiatShamirState<F> {
             self.duplex();
         }
         let i = 4 * self.n_pending;
-        let [c0, c1] = x.to_limbs();
-        self.state[i..i + 4].copy_from_slice(&[c0, c1, 0, tag]);
+        let [c0, c1, c2] = x.to_limbs();
+        self.state[i..i + 4].copy_from_slice(&[c0, c1, c2, tag]);
         self.n_pending += 1;
     }
 
@@ -122,7 +124,7 @@ impl<F: Scalar> FiatShamirState<F> {
     }
 
     /// Squeeze a challenge: a permutation of its own, taking whatever waits, whose
-    /// output's first two lanes are the challenge. In Fiat-Shamir everything is
+    /// output gives the challenge. In Fiat-Shamir everything is
     /// public; soundness comes from each challenge being a random-oracle image of
     /// the entire prior transcript.
     pub fn sample(&mut self) -> F {
@@ -135,16 +137,11 @@ impl<F: Scalar> FiatShamirState<F> {
     }
 
     /// Prover-side PoW grind: find the smallest `u64` nonce whose permutation, the one drawing the next challenge,
-    /// leaves the low `bits` bits of its output's third lane zero; bind it, and keep that challenge for the next
+    /// leaves the low `bits` bits of its output's fourth lane zero; bind it, and keep that challenge for the next
     /// [`Self::sample`]. `bits = 0` is no grind at all. A CONTIGUOUS low-bit window, so a recursive verifier
     /// re-checks it with one bit decomposition (`grind_check` in `guests/lean_ethereum.py`). A long search runs on
     /// `S`.
     pub fn grind<S: Search>(&mut self, bits: u32) -> Option<u64> {
-        self.grind_from::<S>(bits, 0)
-    }
-
-    /// [`Self::grind`] from the nonce `from` on: the smallest passing nonce at least `from`.
-    pub(crate) fn grind_from<S: Search>(&mut self, bits: u32, from: u64) -> Option<u64> {
         assert!(bits < 64, "the grinding window fits a lane");
         if bits == 0 {
             return None;
@@ -152,31 +149,23 @@ impl<F: Scalar> FiatShamirState<F> {
         // Every candidate's input is the state with a zero nonce absorbed, its nonce written into that scalar's
         // first lane.
         let mut base = self.clone();
-        base.absorb(F::from_limbs([0, 0]), DS_POW_NONCE);
+        base.absorb(F::from_limbs([0, 0, 0]), DS_POW_NONCE);
         let (base, lane) = (base.state, 4 * (base.n_pending - 1));
         // The smallest passing nonce of batch `b`, the nonces `b * BATCH..(b + 1) * BATCH`.
         const BATCH: u64 = 64;
-        let batch = |b: u64| {
-            keccak256::first_nonce(
-                &base,
-                lane,
-                (b * BATCH).max(from)..(b * BATCH).saturating_add(BATCH),
-                2,
-                (1 << bits) - 1,
-            )
-        };
+        let batch = |b: u64| keccak256::first_nonce(&base, lane, b * BATCH..(b + 1) * BATCH, 3, (1 << bits) - 1);
         // A short search, a few batches, is not worth a dispatch to the pool.
         let nonce = if bits < 10 {
-            (from / BATCH..).find_map(batch)
+            (0..).find_map(batch)
         } else {
             // Windows of a quarter of the expected search; the first window holding a hit holds the smallest.
             let window = (1u64 << (bits.min(26) - 2)).div_ceil(BATCH);
-            (from / BATCH..).step_by(window as usize).find_map(|w: u64| {
+            (0..).step_by(window as usize).find_map(|w: u64| {
                 S::find_first(window as usize, &|i| batch(w + i as u64).is_some()).and_then(|i| batch(w + i as u64))
             })
         };
         let nonce = nonce.expect("a nonce exists");
-        self.absorb(F::from_limbs([nonce, 0]), DS_POW_NONCE);
+        self.absorb(F::from_limbs([nonce, 0, 0]), DS_POW_NONCE);
         self.ground = Some(self.duplex());
         Some(nonce)
     }
@@ -190,7 +179,7 @@ mod tests {
     type State = FiatShamirState<E>;
 
     fn f(k: u64) -> E {
-        E::new(k, k ^ 0x1234)
+        E::new(k, k ^ 0x1234, k ^ 0x5678)
     }
 
     fn pi(k: u64) -> [u64; 4] {
@@ -233,25 +222,17 @@ mod tests {
                 a.observe(f(k + 1));
                 b.observe(f(k + 1));
             }
-            b.observe(E::new(0, 0));
+            b.observe(E::ZERO);
             assert_ne!(a.sample(), b.sample(), "{n} scalars");
         }
-    }
-
-    #[test]
-    fn grinding_bits_is_the_ceiling_log() {
-        assert_eq!(
-            [0, 1, 2, 8, 9, 31, 46, 64, 65, 1 << 20].map(grinding_bits),
-            [0, 0, 0, 0, 1, 2, 3, 3, 4, 17]
-        );
     }
 
     /// Whether `nonce` passes a `bits` grind from `state`, one permutation at a time.
     fn pow_bits_ok(state: &State, nonce: u64, bits: u32) -> bool {
         let mut probe = state.clone();
-        probe.absorb(E::new(nonce, 0), DS_POW_NONCE);
+        probe.absorb(E::new(nonce, 0, 0), DS_POW_NONCE);
         keccak256::keccak_f(&mut probe.state);
-        probe.state[2] & ((1u64 << bits) - 1) == 0
+        probe.state[3] & ((1u64 << bits) - 1) == 0
     }
 
     #[test]
@@ -263,18 +244,9 @@ mod tests {
             let good = clone.grind::<Sequential>(bits).unwrap();
             let expected = (0..=good).find(|&n| pow_bits_ok(&sp, n, bits)).unwrap();
             assert_eq!(good, expected, "smallest nonce at {bits} bits");
-            // From inside a batch, as `grind_sample` resumes: the smallest passing nonce at least `from`.
-            for from in [good + 1, 63] {
-                let next = (from..).find(|&n| pow_bits_ok(&sp, n, bits)).unwrap();
-                assert_eq!(
-                    sp.clone().grind_from::<Sequential>(bits, from),
-                    Some(next),
-                    "from {from} at {bits} bits"
-                );
-            }
             // The grind's own permutation draws the next challenge, and the one after is fresh.
             let mut expected_state = sp.clone();
-            expected_state.absorb(E::new(good, 0), DS_POW_NONCE);
+            expected_state.absorb(E::new(good, 0, 0), DS_POW_NONCE);
             assert_eq!(clone.sample(), expected_state.sample());
             assert_eq!(clone.sample(), expected_state.sample());
         }

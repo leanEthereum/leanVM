@@ -21,15 +21,12 @@ The verifier evaluates coefficients `cs` at `x` as `novelEval cs (subspaceAt μ 
 normalized `Ŵ_i(x) = W_i(x)/W_i(β_i)`. The guest folds them over the unnormalized chain
 `W_0 = x`, `W_(i+1) = W_i (W_i + W_i(β_i))` (`residualChain` in `final_folds` and
 `residual_query`; `wsChain` is the same chain over values in `K`), coefficient `c` scaled by `Π_(i < bits, c_i = 1) W_i(β_i)⁻¹` (`hsNorm`, from
-`VANISH_INVS_BY_COLS`, `open_stacked`'s `hs`), possibly times one more scalar `s` (the high part's
-`W_μ(β_μ)⁻¹`):
+`VANISH_INVS_BY_COLS`, `open_stacked`'s `hs`), possibly times one more scalar `s`:
 
 * `chain_vanishing`: a chain by the roots of `subspaceRoots μ` is `W_i(x)`, `i ≤ μ`
   (`residualChain_vanishing`);
 * `novelSum_eq_novelEval_mul`: `novelSum hsv ws n bits = s · novelEval cs (subspaceAt μ x)` for
-  `n = |cs| ≤ 2^bits`, `bits ≤ μ + 1`;
-* `residual_high_eq`: the residual pass's high share, `W_μ(x)` times the fold, is
-  `novelEval cs (subspaceAt μ x) · Ŵ_μ(x)` (`LevelFacts`' high term).
+  `n = |cs| ≤ 2^bits`, `bits ≤ μ + 1`.
 -/
 
 namespace LeanVM.Guest.B1
@@ -107,23 +104,6 @@ theorem novelSum_eq_novelEval_mul {mu bits : ℕ} (hmu : mu < 64) (hb : bits ≤
     · simp
   rw [List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hc', ← List.getD_eq_getElem?_getD,
     hhs c hc', hbp, novelAt_eq_hsNorm hmu hb (by omega) x, ofK_mul]
-  ring
-
-/-- **The residual pass's high share** (`residual_query`): `W_μ(x)` times `novel_eval` of the
-high coefficients, each carrying `W_μ(β_μ)⁻¹` and its normalizer, is
-`novelEval cs (subspaceAt μ x) · Ŵ_μ(x)`. -/
-theorem residual_high_eq {mu bits : ℕ} (hmu : mu < 64) (hb : bits ≤ mu + 1) (x : K)
-    (vals : List E) (hv : ∀ i < mu, vals.getD i 0 = ofK ((Verifier.subspaceRoots mu).getD i 0))
-    (cs hsv : List E) (hn : cs.length ≤ 2 ^ bits) (hlen : hsv.length = cs.length)
-    (hhs : ∀ c < cs.length, hsv.getD c 0 =
-      cs.getD c 0 * ofK ((Verifier.subspaceRoots mu).getD mu 0)⁻¹ * ofK (hsNorm mu bits c)) :
-    residualChain vals (ofK x) mu * novelSum hsv (residualChain vals (ofK x)) cs.length bits =
-      Verifier.novelEval cs (Verifier.subspaceAt mu x) * ofK ((Verifier.subspaceAt mu x).getD mu 0) := by
-  rw [novelSum_eq_novelEval_mul hmu hb x cs hsv _ hn hlen _
-    (fun i hi ↦ residualChain_vanishing x vals hv i (by omega)) hhs,
-    residualChain_vanishing x vals hv mu le_rfl, subspaceRoots_getD le_rfl, subspaceAt_eq,
-    List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega), Option.map_some,
-    Option.getD_some, normVanishingAt, ofK_mul]
   ring
 
 end

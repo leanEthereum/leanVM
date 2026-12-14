@@ -20,6 +20,7 @@ public import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import LeanVM.Protocol.RingVerifier
 
 /-!
 # `ring_switch_target`
@@ -67,7 +68,7 @@ def psRow (r : ℕ) : List Stmt := psRowAt (psBase r) r
 theorem psStage_noRet (b k : ℕ) : Stmt.noRetList (psStage b k) = true := rfl
 
 theorem psRow_noRet (r : ℕ) : Stmt.noRetList (psRow r) = true := by
-  rw [psRow, psRowAt, noRetList_append, noRetList_flatten_map _ (psStage_noRet _) _]; rfl
+  rw [psRow, psRowAt, Core.noRetList_append, noRetList_flatten_map _ (psStage_noRet _) _]; rfl
 
 /-- The challenges `g_0 .. g_7`, at `4 .. 11`. -/
 def gVals (σ : Val) : List E := (List.range 8).map fun b ↦ σ (.n (4 + b))
@@ -132,7 +133,7 @@ def hzRow (p : ℕ) : List Stmt := hzRowAt (hzBase p) p
 theorem hzStep_noRet (a p r : ℕ) : Stmt.noRetList (hzStep a p r) = true := rfl
 
 theorem hzRow_noRet (p : ℕ) : Stmt.noRetList (hzRow p) = true := by
-  rw [hzRow, hzRowAt, noRetList_append, noRetList_append,
+  rw [hzRow, hzRowAt, Core.noRetList_append, Core.noRetList_append,
     noRetList_flatten_map _ (hzStep_noRet _ _) _]; rfl
 
 /-- The eight images `Ψ(s_r)` of a chunk. -/
@@ -300,7 +301,7 @@ def tbBlock (p : ℕ) : List Stmt :=
     .atom (.add (.n (tbBase p + 8 * p + 3)) (.n (tbPrev p)) (.n (tbBase p + 8 * p + 2)))]
 
 theorem tbBlock_noRet (p : ℕ) : Stmt.noRetList (tbBlock p) = true := by
-  rw [tbBlock, noRetList_append, noRetList_append, sqRunT,
+  rw [tbBlock, Core.noRetList_append, Core.noRetList_append, sqRunT,
     noRetList_flatten_map _ (fun _ ↦ rfl) _]; rfl
 
 theorem holds_tbBlock {p : ℕ} {kret : List E → Prop}
@@ -340,8 +341,6 @@ theorem find_rst : coreProgram.find? fn_idx% «ring_switch_target» = some fn% �
 theorem word_27 : word 27 0 = gen ^ 64 := by
   rw [word_eOfNat, gen_pow_eq_ofK]
   exact congrArg ofK (by decide +kernel)
-
-theorem gen_eq_genE : gen = Ring.genE := rfl
 
 theorem hstep_foldl_eq (w : E) (l : List E) (a : E) :
     l.foldl (hstep w) a = l.foldl (fun acc c ↦ acc * w + c) a := rfl
@@ -494,7 +493,7 @@ theorem ring_switch_target_holds : ring_switch_target_Spec := by
     simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true]
     have hl : (List.ofFn fFn).length = ringMapWidth := by simp [ringMapWidth]
     rw [List.take_left' hl, List.drop_left' hl, ← guest_target_eq, e270, e269,
-      show (9223372036854775808 : ℕ) = 2 ^ 63 from rfl, word_two_pow (by decide), gen_eq_genE]
+      show (9223372036854775808 : ℕ) = 2 ^ 63 from rfl, word_two_pow (by decide), Protocol.Ring.verifier_gen]
     congr 1
     have := hrun 7 (by decide)
     simp only [show (7 : ℕ) ≠ 0 by decide, ↓reduceIte, show tbBase 7 + 8 * 7 + 3 = 268 from rfl]

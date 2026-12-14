@@ -37,8 +37,7 @@ the statements before it in its block fall through, and each branch around it ta
 facts that matter to a certificate:
 
 * `walk_evs`, `walk_ret`: each event of `walk σ ss`, and its `ret`, comes from a run position
-  whose statement makes it (`EvOf`), so every value a path names is named by a run statement
-  (`evOf_uses`).
+  whose statement makes it (`EvOf`), so every value a path names is named by a run statement.
 * `runs_dom` (**dominance**): if `q` runs and `q'` is a top-level statement of a block with
   `q' ≤ q < e` (`e` the block's end), then `q'` runs: a position runs whenever a later position
   of its block's range does.
@@ -46,10 +45,8 @@ facts that matter to a certificate:
   statement; so a run position in an `ite`'s zero (nonzero) branch has its guard `0` (not `0`), `runs_zero`
   (`runs_nonzero`), and one in arm `i` of a `match` its selector `g^i` (`runs_sel`).
 * `runsL_after`: a run position past a statement's subtree, in its block, follows the statement falling through;
-  `runsL_of_falls`: a block falling through runs its top-level statements (with `falls_ite`, `walkArms_falls`: the
+  `runsL_of_falls`: a block falling through runs its top-level statements (with `falls_ite`, `walkArms_falls_runs`: the
   arm taken falls through). Together, a fact every falling arm establishes holds after the branch (a join).
-* `runs_arm` (**exclusive arms**): if `y` runs in the arm starting at `a` of the branch at `t`,
-  no position strictly between `t` and `a` runs: those are the earlier arms'.
 
 **The kernel's walk.** `foldL step` visits every position in pre-order with its statement and
 context, threading a state through `step`. Written with `Stmt.rec`, it reads each arm's end from
@@ -91,26 +88,6 @@ theorem sizeA_take_le : ∀ (bs : List (List Stmt)) (i : ℕ), sizeA (bs.take i)
 
 theorem size_pos (s : Stmt) : 0 < size s := by
   cases s <;> simp [size]
-
-/-- `size`, `sizeL` and `sizeA` by the recursors, which the kernel reduces in a few steps per statement where
-the structural functions go through their `brecOn`. -/
-noncomputable def sizeR (s : Stmt) : ℕ :=
-  Stmt.rec (motive_1 := fun _ ↦ ℕ) (motive_2 := fun _ ↦ ℕ) (motive_3 := fun _ ↦ ℕ)
-    (fun _ ↦ 1) (fun _ _ _ rz rn ↦ Nat.succ (Nat.add rz rn)) (fun _ _ ra ↦ Nat.succ ra) (fun _ _ _ ↦ 1)
-    (fun _ _ _ ↦ 1) (fun _ _ _ _ ↦ 1) (fun _ ↦ 1) 0 (fun _ _ r rs ↦ Nat.add r rs) 0 (fun _ _ rb rbs ↦ Nat.add rb rbs) s
-
-@[inherit_doc sizeR]
-noncomputable def sizeLR (ss : List Stmt) : ℕ :=
-  Stmt.rec_1 (motive_1 := fun _ ↦ ℕ) (motive_2 := fun _ ↦ ℕ) (motive_3 := fun _ ↦ ℕ)
-    (fun _ ↦ 1) (fun _ _ _ rz rn ↦ Nat.succ (Nat.add rz rn)) (fun _ _ ra ↦ Nat.succ ra) (fun _ _ _ ↦ 1)
-    (fun _ _ _ ↦ 1) (fun _ _ _ _ ↦ 1) (fun _ ↦ 1) 0 (fun _ _ r rs ↦ Nat.add r rs) 0 (fun _ _ rb rbs ↦ Nat.add rb rbs) ss
-
-@[inherit_doc sizeR]
-noncomputable def sizeAR (bs : List (List Stmt)) : ℕ :=
-  Stmt.rec_2 (motive_1 := fun _ ↦ ℕ) (motive_2 := fun _ ↦ ℕ) (motive_3 := fun _ ↦ ℕ)
-    (fun _ ↦ 1) (fun _ _ _ rz rn ↦ Nat.succ (Nat.add rz rn)) (fun _ _ ra ↦ Nat.succ ra) (fun _ _ _ ↦ 1)
-    (fun _ _ _ ↦ 1) (fun _ _ _ _ ↦ 1) (fun _ ↦ 1) 0 (fun _ _ r rs ↦ Nat.add r rs) 0 (fun _ _ rb rbs ↦ Nat.add rb rbs) bs
-
 
 /-- A block's context: its end, and, for an arm, its branch's position and its first position. -/
 structure Ctx where
@@ -299,14 +276,11 @@ theorem drop_split {α : Type} (l : List α) {a b : ℕ} (h : a ≤ b) :
   conv_lhs => rw [← List.take_append_drop (b - a) (l.drop a)]
   rw [List.drop_drop, Nat.add_sub_cancel' h]
 
-
-
 /-- A top-level statement's context end, when the block's is exact, bounds the position. -/
 theorem atL_e {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} {c' : Ctx}
     (hc : c.e = p + sizeL ss) (h : AtL c p ss q s c') : q < c'.e ∧ c'.e ≤ p + sizeL ss := by
   have := atL_range h
   rcases atL_ctx h with rfl | h' <;> omega
-
 
 /-! ## The positions a path runs -/
 
@@ -446,93 +420,6 @@ theorem runsA_dom : ∀ {t a : ℕ} {bs : List (List Stmt)} {q' : ℕ} {s' : Stm
       rcases hr with ⟨-, hr⟩ | ⟨h0, hr⟩
       · have := runsL_range hr; omega
       · exact .inr ⟨h0, runsA_dom h h1 h2 hr⟩
-termination_by structural _ _ bs => bs
-end
-
-/-! ## Exclusive arms -/
-
-mutual
-/-- **Exclusive arms**: if `y` runs, top-level in the arm starting at `c'.a` of the branch at
-`c'.t`, a run position strictly between them is in the block's own arm interval. -/
-theorem runs_arm : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {y : ℕ} {s : Stmt} {c' : Ctx} {z : ℕ},
-    AtL c p ss y s c' → RunsL σ p ss y → RunsL σ p ss z → c'.t < z → z < c'.a → c.t < z ∧ z < c.a
-  | _, _, _ :: _, _, _, _, _, .head .., _, _, h1, h2 => ⟨h1, h2⟩
-  | c, p, s :: ss, y, s', c', z, .inside h, hy, hz, h1, h2 => by
-      have hb := atS_ctx h
-      have hr := atS_range h
-      simp only [RunsL] at hy hz
-      rcases hy with hy | ⟨-, hy⟩
-      · rcases hz with hz | ⟨-, hz⟩
-        · exact (runsS_arm h hy hz h1 h2).elim
-        · have := runsL_range hz; omega
-      · have := runsL_range hy; omega
-  | c, p, s :: ss, y, s', c', z, .tail h, hy, hz, h1, h2 => by
-      have hr := atL_range h
-      simp only [RunsL] at hy hz
-      rcases hy with hy | ⟨-, hy⟩
-      · have := runsS_range hy; omega
-      · rcases hz with hz | ⟨-, hz⟩
-        · have := runsS_range hz
-          rcases atL_ctx h with rfl | h'
-          · exact ⟨h1, h2⟩
-          · omega
-        · exact runs_arm h hy hz h1 h2
-termination_by structural _ _ ss => ss
-
-theorem runsS_arm : ∀ {p : ℕ} {s : Stmt} {y : ℕ} {s' : Stmt} {c' : Ctx} {z : ℕ},
-    AtS p s y s' c' → RunsS σ p s y → RunsS σ p s z → c'.t < z → z < c'.a → False
-  | p, _, y, s', c', z, @AtS.zero _ x zb nb _ _ _ h, hy, hz, h1, h2 => by
-      have hb := atS_ctx (.zero (x := x) (n := nb) h)
-      have hr := atL_range h
-      simp only [RunsS] at hy hz
-      rcases hy with rfl | ⟨h0, hy⟩ | ⟨-, hy⟩
-      · omega
-      · rcases hz with rfl | ⟨-, hz⟩ | ⟨h0', -⟩
-        · omega
-        · have := runs_arm h hy hz h1 h2; simp at this; omega
-        · exact h0' h0
-      · have := runsL_range hy; omega
-  | p, _, y, s', c', z, @AtS.nonzero _ x zb nb _ _ _ h, hy, hz, h1, h2 => by
-      have hb := atS_ctx (.nonzero (x := x) (z := zb) h)
-      have hr := atL_range h
-      simp only [RunsS] at hy hz
-      rcases hy with rfl | ⟨-, hy⟩ | ⟨h0, hy⟩
-      · omega
-      · have := runsL_range hy; omega
-      · rcases hz with rfl | ⟨h0', -⟩ | ⟨-, hz⟩
-        · omega
-        · exact h0 h0'
-        · have := runs_arm h hy hz h1 h2; have := runsL_range hz; simp at *; omega
-  | p, _, y, s', c', z, @AtS.arm _ x arms _ _ _ h, hy, hz, h1, h2 => by
-      have hb := atA_ctx h (Nat.lt_succ_self _)
-      have hr := atA_range h
-      simp only [RunsS] at hy hz
-      rcases hy with rfl | hy
-      · omega
-      · rcases hz with rfl | hz
-        · omega
-        · exact runsA_arm h hy hz h1 h2 (by omega)
-termination_by structural _ s => s
-
-theorem runsA_arm : ∀ {t a : ℕ} {bs : List (List Stmt)} {y : ℕ} {s' : Stmt} {c' : Ctx} {z : ℕ}
-    {x : V} {j : ℕ}, AtA t a bs y s' c' → RunsA σ x j a bs y → RunsA σ x j a bs z →
-      c'.t < z → z < c'.a → a ≤ z → False
-  | t, a, b :: bs, y, s', c', z, x, j, .here h, hy, hz, h1, h2, h3 => by
-      have hr := atL_range h
-      simp only [RunsA] at hy hz
-      rcases hy with ⟨h0, hy⟩ | ⟨-, hy⟩
-      · rcases hz with ⟨-, hz⟩ | ⟨h0', -⟩
-        · have := runs_arm h hy hz h1 h2; simp at this; omega
-        · exact h0' h0
-      · have := runsA_range hy; omega
-  | t, a, b :: bs, y, s', c', z, x, j, .next h, hy, hz, h1, h2, h3 => by
-      have hr := atA_range h
-      simp only [RunsA] at hy hz
-      rcases hy with ⟨-, hy⟩ | ⟨h0, hy⟩
-      · have := runsL_range hy; omega
-      · rcases hz with ⟨h0', -⟩ | ⟨-, hz⟩
-        · exact h0 h0'
-        · exact runsA_arm h hy hz h1 h2 (runsA_range hz).1
 termination_by structural _ _ bs => bs
 end
 
@@ -691,17 +578,6 @@ theorem falls_ite {x : V} {z n : List Stmt} (h : Falls (walk1 σ (.ite x z n))) 
   have h := falls_pre h
   exact ⟨fun h0 ↦ by rwa [ite_eq_left h0] at h, fun h0 ↦ by rwa [ite_eq_right h0] at h⟩
 
-/-- Arms falling through: the arm `i` taken, `x = g^(j + i)`, falls through. -/
-theorem walkArms_falls {x : V} : ∀ {j : ℕ} {bs : List (List Stmt)}, Falls (walkArms σ x j bs) →
-    ∃ i b, bs[i]? = some b ∧ σ x = ofK (addressOfIndex (j + i)) ∧ Falls (walk σ b)
-  | _, [], h => by obtain ⟨_, h⟩ := h; cases h
-  | j, b :: bs, h => by
-      unfold walkArms at h
-      split_ifs at h with h0
-      · exact ⟨0, b, rfl, by rwa [Nat.add_zero], h⟩
-      · obtain ⟨i, b', hb, hx, hf⟩ := walkArms_falls h
-        exact ⟨i + 1, b', by simpa using hb, by rw [show j + (i + 1) = j + 1 + i by omega]; exact hx, hf⟩
-
 theorem sizeA_take_succ : ∀ {bs : List (List Stmt)} {i : ℕ} {b : List Stmt}, bs[i]? = some b →
     sizeA (bs.take (i + 1)) = sizeA (bs.take i) + sizeL b
   | [], _, _, h => by cases h
@@ -795,23 +671,6 @@ def names : Stmt → List V
   | .callIf c _ args => c :: args
   | .dispatch x _ args rets => x :: (args ++ rets)
   | .ret vs => vs
-
-theorem evOf_uses {s : Stmt} {e : Ev} (h : EvOf s e) {v : V} (hv : v ∈ e.uses) : v ∈ names s := by
-  cases s with
-  | atom a => simp only [EvOf] at h; subst h; exact hv
-  | ite c z n => simp only [EvOf] at h; subst h; simpa [Ev.uses, names] using hv
-  | match_ x arms => simp [EvOf] at h
-  | call f args rets => simp only [EvOf] at h; subst h; simpa [Ev.uses, names] using hv
-  | callIf c f args =>
-    simp only [EvOf] at h
-    rcases h with rfl | rfl | rfl <;> simp_all [Ev.uses, names]
-  | dispatch x fs args rets =>
-    simp only [EvOf] at h
-    obtain ⟨f, -, rfl⟩ := h
-    simp only [Ev.uses, List.mem_append] at hv
-    simp only [names, List.mem_cons, List.mem_append]
-    tauto
-  | ret vs => simp [EvOf] at h
 
 theorem pick_evs {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {e : Ev},
     e ∈ (pick σ x args rets j fs).evs → ∃ f ∈ fs, e = .call f args rets
@@ -1015,105 +874,6 @@ termination_by structural _ _ bs => bs
 end
 
 /-! ## A body's values, by position -/
-
-mutual
-/-- **Every value a block names is named at a position** (its statement's own values). -/
-theorem uses_at : ∀ (c : Ctx) (p : ℕ) (ss : List Stmt) {v : V}, v ∈ Stmt.usesList ss →
-    ∃ q s c', AtL c p ss q s c' ∧ v ∈ names s
-  | _, _, [], _, h => by simp [Stmt.usesList] at h
-  | c, p, s :: ss, v, h => by
-      simp only [Stmt.usesList, List.mem_append] at h
-      rcases h with h | h
-      · rcases usesS_at p s h with h | ⟨q, s', c', h1, h2⟩
-        · exact ⟨p, s, c, .head c p s ss, h⟩
-        · exact ⟨q, s', c', .inside h1, h2⟩
-      · obtain ⟨q, s', c', h1, h2⟩ := uses_at c (p + size s) ss h
-        exact ⟨q, s', c', .tail h1, h2⟩
-termination_by structural _ _ ss => ss
-
-theorem usesS_at : ∀ (p : ℕ) (s : Stmt) {v : V}, v ∈ Stmt.uses s →
-    v ∈ names s ∨ ∃ q s' c', AtS p s q s' c' ∧ v ∈ names s'
-  | p, .ite x z n, v, h => by
-      simp only [Stmt.uses, List.mem_cons, List.mem_append] at h
-      rcases h with rfl | h | h
-      · exact .inl (by simp [names])
-      · obtain ⟨q, s', c', h1, h2⟩ := uses_at ⟨p + 1 + sizeL z, p, p + 1⟩ (p + 1) z h
-        exact .inr ⟨q, s', c', .zero h1, h2⟩
-      · obtain ⟨q, s', c', h1, h2⟩ := uses_at ⟨p + 1 + sizeL z + sizeL n, p, p + 1 + sizeL z⟩ (p + 1 + sizeL z) n h
-        exact .inr ⟨q, s', c', .nonzero h1, h2⟩
-  | p, .match_ x arms, v, h => by
-      simp only [Stmt.uses, List.mem_cons] at h
-      rcases h with rfl | h
-      · exact .inl (by simp [names])
-      · obtain ⟨q, s', c', h1, h2⟩ := usesA_at p (p + 1) arms h
-        exact .inr ⟨q, s', c', .arm h1, h2⟩
-  | p, .atom _, v, h => .inl (by simpa [Stmt.uses, names] using h)
-  | p, .call .., v, h => .inl (by simpa [Stmt.uses, names] using h)
-  | p, .callIf .., v, h => .inl (by simpa [Stmt.uses, names] using h)
-  | p, .dispatch .., v, h => .inl (by simpa [Stmt.uses, names] using h)
-  | p, .ret _, v, h => .inl (by simpa [Stmt.uses, names] using h)
-termination_by structural _ s => s
-
-theorem usesA_at : ∀ (t a : ℕ) (bs : List (List Stmt)) {v : V}, v ∈ Stmt.usesArms bs →
-    ∃ q s c', AtA t a bs q s c' ∧ v ∈ names s
-  | _, _, [], _, h => by simp [Stmt.usesArms] at h
-  | t, a, b :: bs, v, h => by
-      simp only [Stmt.usesArms, List.mem_append] at h
-      rcases h with h | h
-      · obtain ⟨q, s, c', h1, h2⟩ := uses_at ⟨a + sizeL b, t, a⟩ a b h
-        exact ⟨q, s, c', .here h1, h2⟩
-      · obtain ⟨q, s, c', h1, h2⟩ := usesA_at t (a + sizeL b) bs h
-        exact ⟨q, s, c', .next h1, h2⟩
-termination_by structural _ _ bs => bs
-end
-
-mutual
-/-- **Every temporary of a block is an atom's at a position.** -/
-theorem tmps_at : ∀ (c : Ctx) (p : ℕ) (ss : List Stmt) {v : V}, v ∈ Stmt.tmpsList ss →
-    ∃ q a c', AtL c p ss q (.atom a) c' ∧ v ∈ atomTmps a
-  | _, _, [], _, h => by simp [Stmt.tmpsList] at h
-  | c, p, s :: ss, v, h => by
-      simp only [Stmt.tmpsList, List.mem_append] at h
-      rcases h with h | h
-      · rcases tmpsS_at p s h with ⟨a, rfl, h⟩ | ⟨q, a, c', h1, h2⟩
-        · exact ⟨p, a, c, .head c p _ ss, h⟩
-        · exact ⟨q, a, c', .inside h1, h2⟩
-      · obtain ⟨q, a, c', h1, h2⟩ := tmps_at c (p + size s) ss h
-        exact ⟨q, a, c', .tail h1, h2⟩
-termination_by structural _ _ ss => ss
-
-theorem tmpsS_at : ∀ (p : ℕ) (s : Stmt) {v : V}, v ∈ Stmt.tmps s →
-    (∃ a, s = .atom a ∧ v ∈ atomTmps a) ∨ ∃ q a c', AtS p s q (.atom a) c' ∧ v ∈ atomTmps a
-  | p, .ite x z n, v, h => by
-      simp only [Stmt.tmps, List.mem_append] at h
-      rcases h with h | h
-      · obtain ⟨q, a, c', h1, h2⟩ := tmps_at ⟨p + 1 + sizeL z, p, p + 1⟩ (p + 1) z h
-        exact .inr ⟨q, a, c', .zero h1, h2⟩
-      · obtain ⟨q, a, c', h1, h2⟩ := tmps_at ⟨p + 1 + sizeL z + sizeL n, p, p + 1 + sizeL z⟩ (p + 1 + sizeL z) n h
-        exact .inr ⟨q, a, c', .nonzero h1, h2⟩
-  | p, .match_ x arms, v, h => by
-      simp only [Stmt.tmps] at h
-      obtain ⟨q, a, c', h1, h2⟩ := tmpsA_at p (p + 1) arms h
-      exact .inr ⟨q, a, c', .arm h1, h2⟩
-  | p, .atom a, v, h => .inl ⟨a, rfl, by simpa [Stmt.tmps] using h⟩
-  | p, .call .., v, h => by simp [Stmt.tmps] at h
-  | p, .callIf .., v, h => by simp [Stmt.tmps] at h
-  | p, .dispatch .., v, h => by simp [Stmt.tmps] at h
-  | p, .ret _, v, h => by simp [Stmt.tmps] at h
-termination_by structural _ s => s
-
-theorem tmpsA_at : ∀ (t a : ℕ) (bs : List (List Stmt)) {v : V}, v ∈ Stmt.tmpsArms bs →
-    ∃ q at' c', AtA t a bs q (.atom at') c' ∧ v ∈ atomTmps at'
-  | _, _, [], _, h => by simp [Stmt.tmpsArms] at h
-  | t, a, b :: bs, v, h => by
-      simp only [Stmt.tmpsArms, List.mem_append] at h
-      rcases h with h | h
-      · obtain ⟨q, s, c', h1, h2⟩ := tmps_at ⟨a + sizeL b, t, a⟩ a b h
-        exact ⟨q, s, c', .here h1, h2⟩
-      · obtain ⟨q, s, c', h1, h2⟩ := tmpsA_at t (a + sizeL b) bs h
-        exact ⟨q, s, c', .next h1, h2⟩
-termination_by structural _ _ bs => bs
-end
 
 mutual
 /-- **A position inside the subtree of the statement at `t` is inside that statement**: positions name one

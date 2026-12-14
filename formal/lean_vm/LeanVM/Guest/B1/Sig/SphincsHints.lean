@@ -67,16 +67,6 @@ theorem length_chunks_mul {x : HashSig.HashInput} {k n : ℕ} (hk : 0 < k) (hx :
   rw [show k * n + k - 1 = (k - 1) + k * n by omega, Nat.add_mul_div_left _ _ hk, Nat.div_eq_of_lt (by omega),
     Nat.zero_add]
 
-/-- Chunk `i` of `n` chunks of `k` bytes has `k` bytes. -/
-theorem length_chunk {x : HashSig.HashInput} {k n i : ℕ} (hk : 0 < k) (hx : x.length = k * n) (hi : i < n) :
-    ((Sphincs.chunks x k).getD i []).length = k := by
-  have hl := length_chunks_mul hk hx
-  rw [List.getD_eq_getElem _ _ (by omega)]
-  simp only [Sphincs.chunks, List.getElem_map, List.getElem_range, List.length_take, List.length_drop, hx]
-  have := Nat.mul_le_mul_left k (show i + 1 ≤ n from hi)
-  rw [Nat.mul_succ] at this
-  omega
-
 theorem chunks_range {x : HashSig.HashInput} {k n : ℕ} (hk : 0 < k) (hx : x.length = k * n) :
     Sphincs.chunks x k = (List.range n).map fun z => (Sphincs.chunks x k).getD z [] :=
   (range_map_getD [] (length_chunks_mul hk hx)).symm
@@ -100,12 +90,11 @@ theorem flatMap_bytesCells {L : List (List UInt8)} {n : ℕ} (hL : L.length = n)
 /-! ## A layer's entries -/
 
 /-- **A layer's entries as `sp_layer` pops them**: its counter's bytes in the exponent, its key's
-grid and edge, its digits in the exponent, then each walked chain's start. -/
+grid and edge, its digits in the exponent, then every chain's start. -/
 def slHints (D : SlData) : List Pop :=
   [("sp_ctr", Prover.exponentBytes D.ctr), ("sp_stream", (Prover.keyGrid D.ends).1),
-    ("sp_stream_lane", (Prover.keyGrid D.ends).2), ("sp_digits", D.digits.map Prover.count)] ++
-    ((D.values.zip D.digits).filter (·.2 < Sphincs.chainLength - 1)).map
-      (fun (v, _) ↦ ("wots_chain", Prover.bytesCells v))
+    ("sp_stream_lane", (Prover.keyGrid D.ends).2), ("sp_digits", D.digits.map Prover.count),
+    ("wots_chain", D.values.flatMap Prover.bytesCells)]
 
 /-- **One layer's hints** are its entries, then its path's siblings; it reaches the climb from its
 key. -/
@@ -351,8 +340,8 @@ theorem eFors_streams : ∀ p ∈ (List.range 16).flatMap (eFors pk m σ), p.1 �
 theorem slHints_streams (D : SlData) :
     ∀ p ∈ slHints D, p.1 ∈ ["sp_ctr", "sp_stream", "sp_stream_lane", "sp_digits", "wots_chain"] := by
   intro p hp
-  simp only [slHints, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at hp
-  rcases hp with (rfl | rfl | rfl | rfl) | ⟨_, -, rfl⟩ <;> simp
+  simp only [slHints, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl <;> simp
 
 /-- **Entries reordered across distinct streams**: the guest's order and the hints', over
 entries named only by their streams. -/

@@ -291,6 +291,9 @@ theorem sph_fors_slots {ch : ℕ} (hch : ch < 16) :
   sibT _ hz := (slotCell_pair (f := shFsib σ ch) (length_shFsib hch hz)).2
   cur z _ := (slotCell_pair (f := shFors pk m σ ch) (length_forsAt z)).1
   curT z _ := (slotCell_pair (f := shFors pk m σ ch) (length_forsAt z)).2
+  secZ _ := slotCell_limb2 _ _
+  sibZ _ := slotCell_limb2 _ _
+  curZ _ := slotCell_limb2 _ _
   root := by
     have hl := length_shRoots (pk := pk) (m := m) (σ := σ)
     have e : gridValue (fun k => (spRoot k).eval (sphHonest rd bb p pk m σ)) ch =
@@ -317,7 +320,7 @@ theorem sph_fors_tree {ch : ℕ} (hch : ch < 16) :
     (sph_tcell_fors (T := spForsType) (t := 3) rfl (by norm_num)) (by omega) (by omega) hS
     (by show gpow (shFw pk m σ (2 * ch)) = _; rw [shFw_even])
     (by show gpow (shFw pk m σ (2 * ch + 1)) = _; rw [shFw_odd])
-    (fun z _ => forsQ_honest _ z) h0 h0' h1
+    (fun z _ => forsQ_honest _ z) h0 h0' h1 (sph_c_top 0) (sph_T0_top _) sph_root_top
 
 /-! ## The hypertree -/
 
@@ -331,6 +334,9 @@ theorem sph_path_slots {l : ℕ} (hl : l < 3) :
   sibT _ hz := (slotCell_pair (f := shPathSib σ l) (length_shPathSib hl hz)).2
   curV z _ _ := (slotCell_pair (f := shPath pk m σ l) (length_pathAt (length_slKey _) z)).1
   curT z _ _ := (slotCell_pair (f := shPath pk m σ l) (length_pathAt (length_slKey _) z)).2
+  leafZ _ := slotCell_limb2 _ _
+  sibZ _ := slotCell_limb2 _ _
+  curZ _ := slotCell_limb2 _ _
 
 /-- **Layer `l`'s call holds**, given its digits sum to the target. -/
 theorem sph_call (hm : MemOK rd 256) (hbb : ByteBits rd bb) {l : ℕ} (hl : l < 3)
@@ -339,7 +345,7 @@ theorem sph_call (hm : MemOK rd 256) (hbb : ByteBits rd bb) {l : ℕ} (hl : l < 
   have hep := sp_ep_bytes (sph_cs (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ)) hl
   refine sph_call_holds (shD pk m σ l) rfl hm hbb length_shP ?_ (length_shSigned l) (sp_c0_bytes sph_cs) hep.1 hep.2
     (sph_key hl) (shLTree_lt hl) (sph_slot _ (length_shSigned l)).1 (sph_slot _ (length_shSigned l)).2 hsum
-    (fun _ _ => rfl)
+    (sph_c_top 0) (sph_ep_top l) (slotCell_limb2 _ _) (slotCell_limb2 _ _) (fun _ _ => rfl)
   show 652 ≤ (shPart σ l).length
   rw [length_shPart hl]
   split_ifs <;> omega
@@ -352,6 +358,7 @@ theorem sph_call_sat (hm : MemOK rd 256) (hbb : ByteBits rd bb) {l : ℕ} (hl : 
   have hep := sp_ep_bytes (sph_cs (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ)) hl
   refine sph_call_body (shD pk m σ l) rfl hm hbb length_shP ?_ (length_shSigned l) (sp_c0_bytes sph_cs) hep.1 hep.2
     (sph_key hl) (shLTree_lt hl) (sph_slot _ (length_shSigned l)).1 (sph_slot _ (length_shSigned l)).2 hsum
+    (sph_c_top 0) (sph_ep_top l) (slotCell_limb2 _ _) (slotCell_limb2 _ _)
   show 652 ≤ (shPart σ l).length
   rw [length_shPart hl]
   split_ifs <;> omega
@@ -372,6 +379,7 @@ theorem sph_low {l : ℕ} (hl : l < 2) {nArms : ℕ} (hn : nArms = if l = 0 then
     (fun s hs => shKv_lt hs) sph_acc hl
   rw [sph_winArm (by omega)] at hacc
   refine sph_low_arm_holds hb length_shP (sph_tcell_path (by omega)) (length_slKey _) hS ?_ rfl ?_ hacc
+    (sph_c_top 0) (sph_Tl_top (by omega)) (slotCell_limb2 _ _) (slotCell_limb2 _ _)
   · show slotValue (slotCell (shSigned pk m σ (l + 1)) 0) (slotCell (shSigned pk m σ (l + 1)) 1) = _
     rw [hidx, (sph_slot _ (length_shSigned (l + 1))).1]
     show shSigned pk m σ (l + 1) = pathAt _ l _ _ _ _ 5
@@ -466,6 +474,7 @@ theorem sph_top_win (hroot : shSigned pk m σ 3 = shRoot pk) {w : ℕ} (hw : w <
   rw [sph_winArm (by omega), show 2 + w = w + 2 by omega] at hacc
   refine sph_top_arm_holds hw (b := shWin pk m σ (w + 2)) ?_ (by omega) (by omega) (by omega) hbw length_shP
     (sph_tcell_path (by decide)) (length_slKey _) hS ?_ hq1 hq2 (hpins w hw _ hbw ?_) rfl (sph_hx_top hw) hacc
+    (sph_c_top 0) (sph_Tl_top (by decide)) (sph_c_top 3) (sph_c_top 4)
   · interval_cases w
     · exact w2
     · exact w3
@@ -487,11 +496,11 @@ theorem sph_layers (hm : MemOK rd 256) (hbb : ByteBits rd bb)
 /-! ## The digest -/
 
 theorem sph_digest : Cmd.SatList rd (sphHonest rd bb p pk m σ) spDigest := by
-  have hD : (sphHonest rd bb p pk m σ (.d 0)).toBytes ++ (sphHonest rd bb p pk m σ (.d 1)).toBytes =
+  have hD : (cellBytes (sphHonest rd bb p pk m σ (.d 0))) ++ (cellBytes (sphHonest rd bb p pk m σ (.d 1))) =
       shDigest pk m σ := by
-    rw [shDigest_eq, digestBytes_halves]
+    rw [shDigest_eq, digestBytes_eq]
     rfl
-  refine sp_digest_honest (sph_kv (rd := rd) (bb := bb) (p := p)) ?_ sph_acc ?_
+  refine sp_digest_honest (sph_kv (rd := rd) (bb := bb) (p := p)) rfl rfl ?_ sph_acc ?_
   · intro s hs
     rw [hD]
     refine sp_fields_honest (shDigest pk m σ) (by rw [length_shDigest]; omega) (fun j hj => ?_) (fun c hc => ?_) s hs

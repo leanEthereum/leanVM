@@ -124,7 +124,7 @@ theorem length_qs_finalExtraFrom (logN : ℕ) : ∀ (index A : ℕ) (levels : Li
 
 /-- **The opening's whole skeleton**, at an admissible stack and rate. -/
 theorem skWhirFullK_le {μ ρ : ℕ} (h : Whir.Admissible μ ρ) :
-    skWhirFullKC.price μ ρ ≤ 6700000 ∧ (skWhirFullK μ ρ).length ≤ 2700 := by
+    skWhirFullKC.price μ ρ ≤ 8000000 ∧ (skWhirFullK μ ρ).length ≤ 2700 := by
   obtain ⟨-, -, cfg, hcfg, hlen, -, hsm, hsum, hres⟩ := ladder_facts h
   have hμ : μ ≤ 30 := h.2.1
   have e1 := skWhir_le h
@@ -147,7 +147,7 @@ theorem skBodyL_eq (lay : LayoutLite) (ρ : ℕ) :
 
 /-- **The whole body's skeleton, built.** -/
 theorem skBodyFullL_price_le {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
-    Auto.LeanVM.Ram.Decoder.skBodyFullL.c0.price lay ρ ≤ 333000000 ∧
+    Auto.LeanVM.Ram.Decoder.skBodyFullL.c0.price lay ρ ≤ 335000000 ∧
       (skBodyFullL lay ρ).length ≤ 2 ^ 15 + 2700 := by
   have e1 := skBodyHeadL_price_le h
   have e2 := skBodyHeadL_length_le h
@@ -232,7 +232,7 @@ theorem decoderSkelN_fit (n : ℕ) (xs : List E) : SkelFit (decoderSkelN n xs) :
     refine ⟨?_, ?_, ?_, fun op hop ↦ ?_⟩
     · simp only [List.length_append, show skSizes.length = 8 from rfl]
       omega
-    · simp only [cs_append, skSizes, cs_rep_read, List.nil_append]
+    · simp only [cs_append, skSizes, commitShapes_replicate_read, List.nil_append]
       exact h2
     · simp only [qs_append, skSizes, qs_rep_read, List.nil_append]
       exact h4
@@ -244,7 +244,7 @@ theorem decoderSkelN_fit (n : ℕ) (xs : List E) : SkelFit (decoderSkelN n xs) :
 
 /-- **The deferring verifier's skeleton, built** from the bytecode's length. -/
 theorem decoderSkelN_price_le {n : ℕ} (hn : n < 2 ^ 64) (xs : List E) :
-    decoderSkelNC.price n xs ≤ 772000000 := by
+    decoderSkelNC.price n xs ≤ 798000000 := by
   have e1 := sizesOfN_le (n := n) (ann := xs.take skSizes.length) hn (by
     rw [List.length_take]; have : skSizes.length = 8 := rfl; omega)
   have e2 := take_le skSizes.length xs (by decide)

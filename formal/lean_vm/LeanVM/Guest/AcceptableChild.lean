@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.AcceptableChild
 
-  What the guest program checks of a child (`AcceptableChild`), and the guest program's
-  completeness stated with it (`GuestCompleteOnAcceptableChildren`).
+  What the guest program checks of a child (`AcceptableChild`).
 -/
 
 module
@@ -27,21 +26,15 @@ opening's queries, which are the guest's hints): `ChildrenProven`'s two conditio
 least `20`, at most `STREAM_CAP = 8192` scalars, and its openings agreeing at every query step of
 its verifier's typed run, wherever two meet in the tree and at one position
 (`Limits.OpeningsAgree`, `AcceptableChild`).
-`GuestCompleteOnAcceptableChildren` is the guest program's completeness on nodes within the
-deployed limits whose children are acceptable, for every iv; `Child/Agree.lean` shows that the
+`Child/Agree.lean` shows that the
 children of a node `NodeRelation` admits are acceptable (`Child.acceptableChildren`).
 -/
 
 /-!
-## The batching's constants
+## The batching's rounds
 
-`Statement/LeanVmGuestBatching.lean` writes `maxRecursions` as a literal and derives the batching's
-grinds from it and from `grindingBits`. Each is pinned here to the guest's constant, which
-`guest-export` writes from leanVM's sources, so a change to `MAX_RECURSIONS`, to `grinding_bits` or
-to the round's degree fails the build here: `MAX_RECURSIONS`, `BATCH_LAM_GRIND_BITS`,
-`ROUND2_GRIND_BITS`, and the words the guest reads of `bc_sumcheck_msgs`, `BC_LAM_WORDS` before the
-rounds and `BC_ROUND_WORDS` a round, which the statement's pushes match. The proofs read the current
-values through `lambdaGrindNonceCells_eq`, `grindRound_eq`.
+The proofs read a node's batching stream through `sumcheckRoundCells_eq` and a round of its
+sumcheck through `sumcheckRoundsProgram_succ`.
 -/
 
 @[expose] public section
@@ -50,24 +43,16 @@ namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Node
 
-theorem lambdaGrindNonceCells_eq (h : BatchingHints) : lambdaGrindNonceCells h = [h.lambdaGrindNonce] :=
-  rfl
-
 theorem sumcheckRoundCells_eq : sumcheckRoundCells = fun g ↦ [g.1, g.2] := rfl
 
-/-- A round's proof of work, of zero bits, is no step. -/
-theorem grindRound_eq : VerifierProgram.grindProofOfWork (grindingBits 2) = VerifierProgram.ret () := by
-  simp [VerifierProgram.grindProofOfWork, show grindingBits 2 = 0 by decide]
-
-/-- A round of the batching sumcheck, its proof of work of zero bits dropped. -/
+/-- A round of the batching sumcheck. -/
 theorem sumcheckRoundsProgram_succ (claim : E) (k : ℕ) :
     sumcheckRoundsProgram claim (k + 1) = (do
       let g1 ← VerifierProgram.readScalar
       let gInfinity ← VerifierProgram.readScalar
       let challenge ← VerifierProgram.sampleChallenge
       let rest ← sumcheckRoundsProgram (sumcheckRoundPolynomial claim (g1, gInfinity) challenge) k
-      return (challenge :: rest.1, rest.2)) := by
-  simp only [sumcheckRoundsProgram, grindRound_eq]
+      return (challenge :: rest.1, rest.2)) :=
   rfl
 
 end LeanVM.Guest.Batch
@@ -225,22 +210,6 @@ structure AcceptableChild (bytecode : List K) (iv : Digest256) (child : Child) :
 namespace Completeness
 
 open Coverage
-
-/-- **Every node within the deployed limits has a valid execution of the leanISA guest program**:
-for every iv, statement and witness with `NodeRelation`, within the deployed limits
-(`DeployedLimits`), every child one the guest program accepts (`AcceptableChild`: at one of its
-opening arms, its openings agreeing), there is a valid execution of the guest program
-on the statement's digest of committed size at most `2^30`. The executor's run gives one
-(`LeanVM.Guest.EndExec.execute_guest_complete`). -/
-abbrev GuestCompleteOnAcceptableChildren : Prop :=
-  ∀ (iv : Digest256) (statement : NodeStatement) (witness : NodeWitness),
-    NodeRelation (bytecodeWords guestProgram) iv statement witness →
-    DeployedLimits statement witness →
-    (∀ child ∈ witness.children, AcceptableChild (bytecodeWords guestProgram) iv child) →
-    ∃ execution : Execution guestProgram,
-      ValidExecution guestProgram (PublicInput.ofDigest (statementDigest iv statement))
-        execution ∧
-      execution.committedSize ≤ 2 ^ 30
 
 end Completeness
 

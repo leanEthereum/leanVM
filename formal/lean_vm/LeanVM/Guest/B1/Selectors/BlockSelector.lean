@@ -95,13 +95,13 @@ theorem bsBlk_noRet (k : ℕ) : Stmt.noRetList (bsBlk k) = true := by
 theorem bsBlks_noRet : ∀ l : List ℕ, Stmt.noRetList (l.map bsBlk).flatten = true
   | [] => rfl
   | t :: l => by
-    rw [List.map_cons, List.flatten_cons, tb_noRetList_append, bsBlk_noRet, bsBlks_noRet l]; rfl
+    rw [List.map_cons, List.flatten_cons, Core.noRetList_append, bsBlk_noRet, bsBlks_noRet l]; rfl
 
 theorem bsPre_noRet (n : ℕ) : Stmt.noRetList (bsPre n) = true := by
   unfold bsPre
   split
   · rfl
-  · rw [tb_noRetList_append, bsBlks_noRet]; rfl
+  · rw [Core.noRetList_append, bsBlks_noRet]; rfl
 
 /-! ## The semantics -/
 
@@ -226,8 +226,6 @@ theorem block_selector_sound {n : ℕ} (hn : n < 34) {rd : Reader} {args rets : 
       have hk' : k < n := List.mem_range.mp hk
       simp only [Function.comp_apply]
       rw [← (hb k hk').2.1]
-
-theorem block_selector_holds : block_selector_Spec := fun _ hn _ _ _ h => block_selector_sound hn h
 
 end
 end LeanVM.Guest.B1.Tables

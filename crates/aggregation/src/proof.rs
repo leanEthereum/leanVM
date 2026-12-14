@@ -6,7 +6,7 @@ use super::statement::statement_digest;
 use claims::AggregateClaims;
 use isa::Program;
 use lean_vm_core::cpu::public_input_bytes;
-use primitives::field::F128;
+use primitives::field::F192;
 
 /// A proof of some [`AggregateClaims`], which travel separately: [`Self::verify`] checks it against
 /// the claims the receiver expects.
@@ -17,7 +17,7 @@ pub struct AggregateProof {
     pub(super) proof: Vec<u8>,
 }
 
-// Wire format: the deferred claim (each coordinate of its point, then its value, as two u64 limbs, all little-endian),
+// Wire format: the deferred claim (each coordinate of its point, then its value, as three u64 limbs, all little-endian),
 // then the VM proof, the rest of the bytes. The point's length is the guest's `bytecode_vars()`, so it is not sent.
 
 pub(super) fn encode(defer: &DeferredBytecodeClaim, proof: &[u8]) -> Vec<u8> {
@@ -28,9 +28,9 @@ pub(super) fn encode(defer: &DeferredBytecodeClaim, proof: &[u8]) -> Vec<u8> {
 
 /// The deferred claim, its point `vars` long, and the VM proof's bytes, `None` if the bytes are shorter than the claim.
 pub(super) fn decode(bytes: &[u8], vars: usize) -> Option<(DeferredBytecodeClaim, &[u8])> {
-    let (limbs, proof) = bytes.split_at_checked((vars + 1) * 16)?;
-    let word = |[c0, c1]: &[[u8; 8]; 2]| F128::new(u64::from_le_bytes(*c0), u64::from_le_bytes(*c1));
-    let (value, point) = limbs.as_chunks::<8>().0.as_chunks::<2>().0.split_last()?;
+    let (limbs, proof) = bytes.split_at_checked((vars + 1) * 24)?;
+    let word = |limbs: &[[u8; 8]; 3]| F192::from_limbs(limbs.map(u64::from_le_bytes));
+    let (value, point) = limbs.as_chunks::<8>().0.as_chunks::<3>().0.split_last()?;
     let defer = DeferredBytecodeClaim {
         bytecode_point: point.iter().map(word).collect(),
         bytecode_value: word(value),

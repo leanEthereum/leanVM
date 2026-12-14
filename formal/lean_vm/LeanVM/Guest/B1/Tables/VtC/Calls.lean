@@ -39,9 +39,6 @@ def vtCallBnd (Kf : FnId → ℕ) (Ksh K10n : ℕ) : Stmt → ℕ
   | .callIf _ _ _ => K10n
   | _ => 0
 
-theorem vtCallBnd_callIf (Kf : FnId → ℕ) (Ksh K10n : ℕ) (c : V) (f : FnId) (a : List V) :
-    vtCallBnd Kf Ksh K10n (.callIf c f a) = K10n := rfl
-
 /-- `verify_tables_loop0`'s run at `n` rounds: `n · K10` words and, when it runs, its one phantom
 frame. -/
 def vtRunB (fs : FnId → ℕ) (K10 n : ℕ) : ℕ := n * K10 + if n = 0 then 0 else fs
@@ -60,7 +57,7 @@ def vtCallKindB : Stmt → Bool
   | .dispatch _ fs' _ _ => fs'.all fun g ↦ g != fn_idx% «verify_tables_loop0» &&
       g != fn_idx% «shared_selector_tables_loop0» && g != fn_idx% «shared_selector_tables»
   | .callIf c f a => f == fn_idx% «verify_tables_loop0» && c == .n (val% «verify_tables» "s66#1") &&
-      a == [.n (val% «verify_tables» "s66#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "tabs"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
+      a == [.n (val% «verify_tables» "s66#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
   | _ => true
 
 theorem vt_callKinds : vtPre.all vtCallKindB = true := by decide +kernel

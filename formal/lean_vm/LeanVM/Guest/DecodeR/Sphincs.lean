@@ -44,14 +44,14 @@ def windowDigR (c : ℕ) (a b : E) : BitVec (8 * 18) :=
 /-- A value's bytes are its two cells' number's from byte `2c`. -/
 theorem placedBytes_leBytes (c : ℕ) (hc : c < 8) (a b : E) :
     placedBytes ⟨c, hc⟩ a b = leBytes ((cellNat a + 2 ^ 128 * cellNat b) / 2 ^ (16 * c)) 18 := by
-  have hN : a.toBytes ++ b.toBytes = leBytes (cellNat a + 256 ^ 16 * cellNat b) (16 + 16) := by
+  have hN : Value.Keccak.cellBytes a ++ Value.Keccak.cellBytes b =
+      leBytes (cellNat a + 256 ^ 16 * cellNat b) (16 + 16) := by
     rw [leBytes_add_mul _ _ _ _ (by have := cellNat_lt a; norm_num; omega),
       ← cellBytes_eq_leBytes, ← cellBytes_eq_leBytes]
-    rfl
   have h2 : (2 : ℕ) ^ (16 * c) = 256 ^ (2 * c) := by
     rw [show (256 : ℕ) = 2 ^ 8 by norm_num, ← pow_mul]
     ring_nf
-  show ((a.toBytes ++ b.toBytes).drop (2 * c)).take 18 = _
+  show ((Value.Keccak.cellBytes a ++ Value.Keccak.cellBytes b).drop (2 * c)).take 18 = _
   rw [hN, show 16 + 16 = 2 * c + (18 + (14 - 2 * c)) by omega, ← leBytes_append,
     List.drop_left' (length_leBytes _ _), ← leBytes_append, List.take_left' (length_leBytes _ _), h2,
     show (2 : ℕ) ^ 128 = 256 ^ 16 by norm_num]
@@ -132,10 +132,14 @@ def spTopR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : E :=
 def spTree0LoR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : E :=
   snR T d L fo (.hx 4) + word (2 ^ 8) 0 * (snR T d L fo (.hx 3) + word (2 ^ 8) 0 * snR T d L fo (.hx 4))
 
+/-- The innermost part of `tree0`'s high part at `main_loop3`'s names: a body of at most two
+products, which the compiler checks within the kernel's recursion depth. -/
+def spTree0MidR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : E :=
+  snR T d L fo (.hx 2) + word (2 ^ 3) 0 * snR T d L fo (.hx 3)
+
 /-- `tree0`'s high part (`spTree0`'s second summand) at `main_loop3`'s names. -/
 def spTree0HiR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : E :=
-  word (2 ^ 16) 0 * (snR T d L fo (.hx 1) + word (2 ^ 5) 0 * (snR T d L fo (.hx 2) +
-    word (2 ^ 3) 0 * snR T d L fo (.hx 3)))
+  word (2 ^ 16) 0 * (snR T d L fo (.hx 1) + word (2 ^ 5) 0 * spTree0MidR T d L fo)
 
 /-- `tree0` (`spTree0`) at `main_loop3`'s names, in two parts: the compiler's check of the whole
 term in one body exceeds the kernel's recursion depth. -/
@@ -160,8 +164,8 @@ def layerArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l
 
 theorem layerArgsR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l : ℕ) :
     layerArgsR T d L fo l = (spLayerArgs l).map (Tm.eval (snR T d L fo)) := by
-  unfold layerArgsR spLayerArgs spEpR spEpTm spKeyR spKeyTm spTree0R spTree0LoR spTree0HiR spTree0 spTopR
-    spTop
+  unfold layerArgsR spLayerArgs spEpR spEpTm spKeyR spKeyTm spTree0R spTree0LoR spTree0HiR spTree0MidR
+    spTree0 spTopR spTop
   split_ifs <;> rfl
 
 /-- Names' words (`snR`). -/
@@ -199,7 +203,7 @@ def slChainOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) 
   let v := logGTR d (lwR T d L fol i) 16
   if v = 15 then
     valueOnto ((4 + i) % 8) (slStR T d L fol ((8 + 18 * i) / 16)) (slStR T d L fol ((8 + 18 * i) / 16 + 1)) tl
-  else valueOnto 0 (lwR T d L fol (slCvIdx i v 0)) (lwR T d L fol (slCvIdx i v 1)) tl
+  else valueOnto 0 (lwR T d L fol (slStartIdx (2 * i))) (lwR T d L fol (slStartIdx (2 * i + 1))) tl
 
 /-- In a layer's call, chains `i, i + 1, …`' bytes, `n` of them, before `tl`. -/
 def slChainsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) :
@@ -440,12 +444,12 @@ theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args
     · unfold slCounterBytesA
       refine List.map_congr_left fun j hj ↦ ?_
       have hj := List.mem_range.1 hj
-      rw [hτl _ (by unfold slWordsSize slCvIdx; omega), hl.logGTR_eq le_rfl]
+      rw [hτl _ (by unfold slWordsSize slStartIdx; omega), hl.logGTR_eq le_rfl]
       rfl
     · refine flatMap_congr_left fun i hi ↦ ?_
       have hi : i < 36 := List.mem_range.1 hi
       have hdg : logGTR d (lwR cellTabs d L (layerFrR cellTabs d L fo l) i) 16 = slDigitA spTabs (τ l) i := by
-        rw [hτl _ (by unfold slWordsSize slCvIdx; omega), hl.logGTR_eq (by decide)]
+        rw [hτl _ (by unfold slWordsSize slStartIdx; omega), hl.logGTR_eq (by decide)]
         rfl
       have hv : slDigitA spTabs (τ l) i < 16 := logGTWith_lt _ _ (by decide)
       unfold slChainOnto slChainValueA
@@ -461,8 +465,8 @@ theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args
           | some j => exact hτl j (slNameIdx_spec hj).1
         unfold gridValue
         rw [slStR_eq, slStR_eq, hsn]
-      · rw [valueOnto_zero, List.append_nil, hτl _ (by unfold slWordsSize slCvIdx; omega),
-          hτl _ (by unfold slWordsSize slCvIdx; omega)]
+      · rw [valueOnto_zero, List.append_nil, hτl _ (by unfold slWordsSize slStartIdx; omega),
+          hτl _ (by unfold slWordsSize slStartIdx; omega)]
     · refine flatMap_congr_left fun z hz ↦ ?_
       have hz : z < Sphincs.layerHeights.getD l 0 := List.mem_range.1 hz
       have hsz : spSibIdx l (2 * z + 1) < spWordsSize := by
@@ -484,7 +488,6 @@ theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args
   · have hb : sphincsBytesR cellTabs d L fo = spSigBytesA spTabs σ τ := by
       unfold sphincsBytesR spSigBytesA spRandBytesA
       rw [forsOnto_eq, layersOnto_eq, List.append_nil, Ram.Decoder.bytesOnto_cell,
-        show ∀ x : E, Value.Keccak.cellBytes x = x.toBytes from fun _ ↦ rfl,
         ← List.range_eq_range', ← List.range_eq_range', ← List.range_eq_range', hw 8 (by decide),
         hlg 9 (by decide), hlg 10 (by decide)]
       simp only [List.append_assoc, List.cons_append, List.nil_append]

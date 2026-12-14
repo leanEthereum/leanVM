@@ -82,7 +82,7 @@ def GuestChoice.Valid (c : GuestChoice) : Prop :=
 
 /-- **The guest completeness experiment in the random-permutation model**: the adversary's choice,
 then the guest's prover (`LeanVM.Guest.guestProve`, `LeanVmGuestProver.lean`: the advice from the
-statement and the witness, the executor, then the honest prover, trying `2^35` nonces per proof of
+statement and the witness, the executor, then the honest prover, trying `2^25` nonces per proof of
 work) on it and the verifier's verdict on its proof of the guest program on the statement's digest
 under the deployed IV (`proveAndVerify`), all over the same `π` (`Rpm.queryPermutation`). The
 outcome is the choice and the verdict. -/
@@ -91,7 +91,7 @@ def guestCompletenessExperiment (adversary : Rpm.Comp GuestChoice) :
   let c ← adversary
   let accepted ← proveAndVerify Rpm.queryPermutation guestProgram
     (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
-    (guestProve Rpm.queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 35))
+    (guestProve Rpm.queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 25))
   return (c, accepted)
 
 /-- **The guest's prover makes a proof the verifier accepts.** In the random-permutation model, an

@@ -12,6 +12,7 @@ import LeanVM.Guest.B1.KeccakGkr.VkCK
 import LeanVM.Guest.B1.KeccakGkr.VkSpec
 import LeanVM.Guest.B1.KeccakGkr.LayerCG
 import LeanVM.Guest.B1.KeccakGkr.PackChain
+import LeanVM.Guest.B1.KeccakGkr.VkCR1
 
 /-!
 # The callees' words
@@ -79,7 +80,7 @@ variable {D : VkData} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
 /-! ## The words read -/
 
-theorem ltXs_length (h : D.Ok) : ∀ T ∈ D.Ts, (ltXs T).length = 84 + 2 * D.ny := by
+theorem ltXs_length (h : D.Ok) : ∀ T ∈ D.Ts, (ltXs T).length = 83 + 2 * D.ny := by
   intro T hT
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hT
   have hj' : j < 12 := by rw [ok_Ts h] at hj; exact hj
@@ -135,7 +136,7 @@ theorem xs_ms : D.xs = ([D.committed] ++ D.Ts.flatMap ltXs) ++ D.ms4.flatMap (fu
 theorem ts_length (h : D.Ok) : ([D.committed] ++ D.Ts.flatMap ltXs).length = D.lcur 12 := by
   rw [← pre_length h le_rfl, List.take_of_length_le (le_of_eq (ok_Ts h))]
 
-theorem ts_flat (h : D.Ok) : (D.Ts.flatMap ltXs).length = 12 * (84 + 2 * D.ny) := by
+theorem ts_flat (h : D.Ok) : (D.Ts.flatMap ltXs).length = 12 * (83 + 2 * D.ny) := by
   rw [flatMap_length_const (ltXs_length h), ok_Ts h]
 
 /-- The point: the rounds over the pack's, the loop's and the slot's. -/
@@ -203,31 +204,23 @@ theorem inBuf {q : ℕ × List E} (hq : InL (D.bufA fs A fp fps outs dems) q) :
     InL (D.src fs cert A fp fps outs dems) q :=
   hq.mono fun r hr ↦ by simp [src, hr]
 
-theorem cs_bufA_eq : D.bufA fs A fp fps outs dems =
-    [(vkB54 fs fp, (D.rec0 A.curE outs ++ ((dems.getD 13 []).headD (0, [])).2).take (5 * D.ny)),
-      (D.b84 fs fp, (D.claims fs A.rhoE A.wtsE fps).take 286),
-      (D.b88 fs fp, (vkEqTab (D.inst.take 4) 4).take 30)] := rfl
-
 theorem cs_lin_cur : (A.curE, D.xs) ∈ D.linA A := List.mem_cons_of_mem _ (List.mem_cons_self ..)
 theorem cs_lin_rho : (A.rhoE, D.inst ++ D.q.1) ∈ D.linA A := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
 theorem cs_lin_wts : (A.wtsE, D.cs ++ D.es) ∈ D.linA A := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
 theorem cs_lin_zv : (A.zvE, D.point) ∈ D.linA A := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
-theorem lin_tb : (A.tbE, winTabWords) ∈ D.linA A :=
-  List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))))
-
-theorem buf_claims : (D.b84 fs fp, (D.claims fs A.rhoE A.wtsE fps).take 286) ∈ D.bufA fs A fp fps outs dems := by
-  rw [cs_bufA_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+theorem buf_claims : (D.b92 fs fp, (D.claims fs A.rhoE A.wtsE fps).take 286) ∈ D.bufA fs A fp fps outs dems := by
+  rw [bufA_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
 
 /-- Claim `k + 1`'s record, in the claims' buffer. -/
 theorem rec_inL (h : D.Ok) {k : ℕ} (hk : k < 12) :
-    InL (D.src fs cert A fp fps outs dems) (D.b84 fs fp + 22 * (k + 1), D.outWs fs fps k) := by
+    InL (D.src fs cert A fp fps outs dems) (D.b92 fs fp + 22 * (k + 1), D.outWs fs fps k) := by
   obtain ⟨post, hp, hl⟩ := claims_rec (fs := fs) h A.rhoE A.wtsE fps hk
   exact inBuf (InL.of_eq (pre := D.cw0 A.rhoE A.wtsE ++ (List.range k).flatMap (D.outWs fs fps))
     (post := post) buf_claims (by rw [claims_take h, hp]) (by rw [hl]))
 
 /-- The first claim's record. -/
 theorem cw0_inL (h : D.Ok) :
-    InL (D.src fs cert A fp fps outs dems) (D.b84 fs fp, D.cw0 A.rhoE A.wtsE) := by
+    InL (D.src fs cert A fp fps outs dems) (D.b92 fs fp, D.cw0 A.rhoE A.wtsE) := by
   exact inBuf (InL.of_eq (pre := []) (post := (List.range 12).flatMap (D.outWs fs fps)) buf_claims
     (by rw [claims_take h, claims]; simp) (by simp))
 
@@ -243,9 +236,9 @@ theorem c_succ (h : D.Ok) {j : ℕ} (hj : j < 12) : (D.layer (j + 1)).c = (D.lay
   rw [D.layer_succ h hj]
 
 /-- A layer's results: no demand, its buffers and the run of `β`'s state. -/
-theorem layOut {curE rhoE wtsE tbE : ℕ} {st : E} {j : ℕ} {Lo Ld : Main.Layout} {rets : List E}
+theorem layOut {curE rhoE wtsE : ℕ} {st : E} {j : ℕ} {Lo Ld : Main.Layout} {rets : List E}
     (hfj : j < fps.length)
-    (hO : (D.layKid fs cert fp curE rhoE wtsE tbE st j).Out (fps.take (j + 1)) rets Lo Ld) :
+    (hO : (D.layKid fs cert fp curE rhoE wtsE st j).Out (fps.take (j + 1)) rets Lo Ld) :
     Ld = [] ∧ ∃ rp, Lo = layerBufs (D.layer j) (firstOf j) (ptr (curE + D.lcur j)) rp
       (fps[j] + fs (layerName (firstOf j))) ++
       [(layRunAt cert (firstOf j) fps[j], cellsList ((D.layer j).betaSt (firstOf j)))] := by
@@ -259,7 +252,7 @@ theorem lay_lin (h : D.Ok) {k : ℕ} (hk : k < 12) (hfl : fps.length = 15) (hol 
       layerBufs (D.layer j) (firstOf j) (ptr (A.curE + D.lcur j)) rp
         (fps[j]'(by omega) + fs (layerName (firstOf j))) ++
       [(layRunAt cert (firstOf j) (fps[j]'(by omega)), cellsList ((D.layer j).betaSt (firstOf j)))]) :
-    ∀ q ∈ (D.layKid fs cert fp A.curE A.rhoE A.wtsE A.tbE A.stream k).Lin (fps.take (k + 1))
+    ∀ q ∈ (D.layKid fs cert fp A.curE A.rhoE A.wtsE A.stream k).Lin (fps.take (k + 1))
       (outs.take k) (dems.take k),
       InL (D.src fs cert A fp fps outs dems) q ∨ ∃ o ∈ outs.take k, InL o.2 q := by
   have hfk : k < fps.length := by omega
@@ -267,7 +260,7 @@ theorem lay_lin (h : D.Ok) {k : ℕ} (hk : k < 12) (hfl : fps.length = 15) (hol 
   simp only [layKid, List.dropLast_concat, lastFp_concat]
   intro q hq
   simp only [layerLin, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hq
-  rcases hq with ((rfl | rfl | rfl) | hq) | rfl
+  rcases hq with (rfl | rfl | rfl) | hq
   · -- the sponge's run
     rcases k with _ | j
     · exact Or.inl (inRuns (InL.of_mem (List.mem_append_right _ (List.mem_cons_self ..))))
@@ -325,12 +318,10 @@ theorem lay_lin (h : D.Ok) {k : ℕ} (hk : k < 12) (hfl : fps.length = 15) (hol 
       · refine Or.inr ⟨outs[j], hmem, InL.of_mem ?_⟩
         rw [hL, layerBufs_eq, hwts]
         exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))))
-  · -- the window tables
-    exact Or.inl (inLin (InL.of_mem lin_tb))
 
 /-- **The plain rounds over the pack's words.** -/
 theorem kid4_lin (h : D.Ok) :
-    ∀ q ∈ (D.kid4 cert fp A.curE A.zvE A.tbE).Lin (fps.take 13) (outs.take 12) (dems.take 12),
+    ∀ q ∈ (D.kid4 cert fp A.curE A.zvE).Lin (fps.take 13) (outs.take 12) (dems.take 12),
       InL (D.src fs cert A fp fps outs dems) q := by
   intro q hq
   simp only [kid4, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -357,8 +348,8 @@ theorem kidL_lin (h : D.Ok) (hfl : fps.length = 15) (hol : outs.length = 15) (hd
       layerBufs (D.layer 11) (firstOf 11) (ptr (A.curE + D.lcur 11)) rp
         (fps[11]'(by omega) + fs (layerName (firstOf 11))) ++
       [(layRunAt cert (firstOf 11) (fps[11]'(by omega)), cellsList ((D.layer 11).betaSt (firstOf 11)))])
-    {ws : List E} (hd : dems[13]'(by omega) = [(vkB54 fs fp + 5, ws)]) (hws : ws.length = 5 * D.nm) :
-    ∀ q ∈ (D.kidL fs cert fp A.curE A.rhoE A.zvE A.tbE).Lin (fps.take 14) (outs.take 13) (dems.take 13) ++
+    {ws : List E} (hd : dems[13]'(by omega) = [(vkB53 fs fp + 5, ws)]) (hws : ws.length = 5 * D.nm) :
+    ∀ q ∈ (D.kidL fs cert fp A.curE A.rhoE A.zvE).Lin (fps.take 14) (outs.take 13) (dems.take 13) ++
         dems[13]'(by omega),
       InL (D.src fs cert A fp fps outs dems) q ∨ ∃ o ∈ outs.take 13, InL o.2 q := by
   have hτ := h.2.2.1
@@ -370,8 +361,8 @@ theorem kidL_lin (h : D.Ok) (hfl : fps.length = 15) (hol : outs.length = 15) (hd
     refine List.take_of_length_le ?_
     simp only [rec0, List.length_append, List.length_cons, List.length_nil, hws, ny, nm]
     omega
-  have hb0 : (vkB54 fs fp, D.rec0 A.curE outs ++ ws) ∈ D.bufA fs A fp fps outs dems := by
-    rw [cs_bufA_eq, hown]; exact List.mem_cons_self ..
+  have hb0 : (vkB53 fs fp, D.rec0 A.curE outs ++ ws) ∈ D.bufA fs A fp fps outs dems := by
+    rw [bufA_eq, hown]; exact List.mem_cons_self ..
   have hdrop : (fps.take 14).dropLast = fps.take 13 := by
     rw [take_succ_eq (by omega : 13 < fps.length), List.dropLast_concat]
   intro q hq
@@ -417,7 +408,7 @@ theorem kidL_lin (h : D.Ok) (hfl : fps.length = 15) (hol : outs.length = 15) (hd
 theorem kid6_lin (h : D.Ok) (hfl : fps.length = 15) (hol : outs.length = 15)
     (h13 : (outs[13]'(by omega)).2 =
       [(olEnd fs cert D.nm 0 (fps[13]'(by omega)), cellsList D.S14)]) :
-    ∀ q ∈ (D.kid6 fs cert A.curE A.zvE A.tbE).Lin (fps.take 15) (outs.take 14) (dems.take 14),
+    ∀ q ∈ (D.kid6 fs cert A.curE A.zvE).Lin (fps.take 15) (outs.take 14) (dems.take 14),
       InL (D.src fs cert A fp fps outs dems) q ∨ ∃ o ∈ outs.take 14, InL o.2 q := by
   have hτ1 := h.1
   have hdrop : (fps.take 15).dropLast = fps.take 14 := by
@@ -462,21 +453,21 @@ theorem kids_lins (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
       [(layRunAt cert (firstOf j) (fps[j]'(by omega)), cellsList ((D.layer j).betaSt (firstOf j)))] := by
     intro j hj
     have := hO j (by omega) (by omega) (by omega) (by omega) (htk _ (List.getElem_mem ..))
-    rw [show (D.kidsA fs cert A fp)[j] = D.layKid fs cert fp A.curE A.rhoE A.wtsE A.tbE A.stream j from
-      kids_layer _ _ _ _ _ _ _ hj _, List.nil_append] at this
+    rw [show (D.kidsA fs cert A fp)[j] = D.layKid fs cert fp A.curE A.rhoE A.wtsE A.stream j from
+      kids_layer _ _ _ _ _ _ hj _, List.nil_append] at this
     exact layOut (by omega) this
   have h12 := hO 12 (by omega) (by omega) (by omega) (by omega) (htk _ (List.getElem_mem ..))
-  rw [show (D.kidsA fs cert A fp)[12] = D.kid4 cert fp A.curE A.zvE A.tbE from kids_12 _,
+  rw [show (D.kidsA fs cert A fp)[12] = D.kid4 cert fp A.curE A.zvE from kids_12 _,
     List.nil_append] at h12
   obtain ⟨⟨q4, -, h12o⟩, h12d⟩ := h12
   have h13 := hO 13 (by omega) (by omega) (by omega) (by omega) (htk _ (List.getElem_mem ..))
-  rw [show (D.kidsA fs cert A fp)[13] = D.kidL fs cert fp A.curE A.rhoE A.zvE A.tbE from kids_13 _,
+  rw [show (D.kidsA fs cert A fp)[13] = D.kidL fs cert fp A.curE A.rhoE A.zvE from kids_13 _,
     List.nil_append] at h13
   rw [take_succ_eq (by omega : 13 < fps.length)] at h13
   simp only [kidL, OlOut, lastFp_concat, rounds_length h] at h13
   obtain ⟨-, tE', ws, rfl, h13o, h13d, hws, -⟩ := h13
   have h14 := hO 14 (by omega) (by omega) (by omega) (by omega) (htk _ (List.getElem_mem ..))
-  rw [show (D.kidsA fs cert A fp)[14] = D.kid6 fs cert A.curE A.zvE A.tbE from kids_14 _,
+  rw [show (D.kidsA fs cert A fp)[14] = D.kid6 fs cert A.curE A.zvE from kids_14 _,
     List.nil_append] at h14
   have h14d := h14.2
   -- the memory
@@ -502,16 +493,16 @@ theorem kids_lins (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   have hi' : i < 15 := hkl ▸ hi
   rcases List.mem_append.mp hq with hq | hq
   · by_cases hil : i < 12
-    · rw [show (D.kidsA fs cert A fp)[i] = D.layKid fs cert fp A.curE A.rhoE A.wtsE A.tbE A.stream i from
-        kids_layer _ _ _ _ _ _ _ hil _] at hq
+    · rw [show (D.kidsA fs cert A fp)[i] = D.layKid fs cert fp A.curE A.rhoE A.wtsE A.stream i from
+        kids_layer _ _ _ _ _ _ hil _] at hq
       exact lay_lin h hil hfl hol (fun j hj ↦ (hOl j (by omega)).2) q hq
     · obtain rfl | rfl | rfl : i = 12 ∨ i = 13 ∨ i = 14 := by omega
-      · rw [show (D.kidsA fs cert A fp)[12] = D.kid4 cert fp A.curE A.zvE A.tbE from kids_12 _] at hq
+      · rw [show (D.kidsA fs cert A fp)[12] = D.kid4 cert fp A.curE A.zvE from kids_12 _] at hq
         exact Or.inl (kid4_lin h q hq)
-      · rw [show (D.kidsA fs cert A fp)[13] = D.kidL fs cert fp A.curE A.rhoE A.zvE A.tbE from
+      · rw [show (D.kidsA fs cert A fp)[13] = D.kidL fs cert fp A.curE A.rhoE A.zvE from
           kids_13 _] at hq
         exact kidL_lin h hfl hol hdl h12o (hOl 11 (by norm_num)).2 h13d hws q (List.mem_append_left _ hq)
-      · rw [show (D.kidsA fs cert A fp)[14] = D.kid6 fs cert A.curE A.zvE A.tbE from kids_14 _] at hq
+      · rw [show (D.kidsA fs cert A fp)[14] = D.kid6 fs cert A.curE A.zvE from kids_14 _] at hq
         exact kid6_lin h hfl hol h13o q hq
   · by_cases hil : i < 12
     · rw [(hOl i hil).1] at hq; simp at hq

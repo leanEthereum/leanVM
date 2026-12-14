@@ -40,6 +40,12 @@ def _inputs():
     return h.hexdigest()
 
 
+def code_args(op, args):
+    """An instruction's operands, numbers as ints, a `SET`'s as `compiled.set_imm` writes them."""
+    a = [int(x) if x.isdigit() else x for x in args]
+    return list(compiled.set_imm(*a)) if op == 'set' else a
+
+
 def load():
     key = _inputs()
     if os.path.exists(CACHE):
@@ -61,7 +67,7 @@ def load():
     for k, b in bund.items():
         m = byns.get(k)
         comp[k] = dict(entry=b['entry'], count=b['count'], locs=b['locs'], plumb=b['plumb'],
-                       code=[(op, [int(x) if x.isdigit() else x for x in args]) for op, args in m['code']] if m else None,
+                       code=[(op, code_args(op, args)) for op, args in m['code']] if m else None,
                        nargs=m.get('nargs') if m else None)
     out = dict(key=key, core=fns, stable=names, comp=comp, pows=md['pows'], hints=md['hints'], jt=md['jt'],
                core_text_lines={k: t.count('\n') for k, t in texts.items()})

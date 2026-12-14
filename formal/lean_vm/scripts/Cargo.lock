@@ -196,7 +196,6 @@ dependencies = [
 name = "stable_keccak_gkr"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir_prover",
  "stable_parallel",
  "stable_pcs",
  "stable_primitives",

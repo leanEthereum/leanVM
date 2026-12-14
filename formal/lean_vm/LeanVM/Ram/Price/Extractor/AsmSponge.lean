@@ -6,7 +6,7 @@ import Mathlib.Tactic.Ring
 /-!
 # Price models: the sponge, the seed, the skeleton's replay
 
-The models (`AsmKit.lean`) of `AS/Fast/{Sponge,HashIndex}.lean` and of the statement's helpers
+The models (`AsmKit.lean`) of `AS/Fast/{Sponge,SeedPath}.lean` and of the statement's helpers
 they call (`pendingLanes`, `duplexInput`, `challengeOf`, `littleEndianLane`, `padBlock`,
 `wordBytes`, `seedInput`). A model reads shapes only, so an absorption pays a duplex whether its
 pending list is full or not, and a match its dearer branch.
@@ -15,7 +15,7 @@ pending list is full or not, and a match its dearer branch.
   (`duplexInput` rebuilt them for each rate lane, `2^19`);
 * `absorbBlockM`, about `2^17.5`: the block's lanes in one walk (`blockLanes`), as an array
   (`littleEndianLane` walked the block's list to each of its bytes, `Σ_{i<17} 8·(8i + 8)` cells,
-  `2^22.1`); a whole block is read off the data, not cut off it (`absorbWithHD`);
+  `2^22.1`); a whole block is read off the data, not cut off it (`walkD`);
 * **`seedM_le`**: the seed of a program of `2^ℓ` instructions costs `2^19` per instruction
   (about a block of `136` bytes) and `2^19.4`;
 * **`bytecodeWordsM_le`**: `2^14.6` per instruction and `2^14.9`;
@@ -33,7 +33,7 @@ open LeanVM.Ram.Price
 
 /-- `pendingLanes`: at most `rateScalars = 4` scalars, four lanes each, the lists appended. -/
 def pendingLanesM : ℕ :=
-  call 1 + loop 4 (2 * field + 3 * word + 4 * ctor 2 + loop 4 0) + loop 4 0 + body
+  call 1 + loop 4 (3 * field + 3 * word + 4 * ctor 2 + loop 4 0) + loop 4 0 + body
 
 /-- `duplexInputD sp`: the waiting scalars' lanes once, as an array, then per lane the test, an
 entry or the state's lane. -/
@@ -41,8 +41,8 @@ def duplexInputM : ℕ :=
   call 1 + 2 * field + call 1 + pendingLanesM + arrOfList 16 + letIn +
     ofFn 25 (word + case + get + laneM) + body
 
-/-- `challengeOf`: two lanes, two conversions, the pair. -/
-def challengeOfM : ℕ := call 1 + 2 * laneM + 2 * word + ctor 2 + body
+/-- `challengeOf`: three lanes, two `xor`s, the three limbs. -/
+def challengeOfM : ℕ := call 1 + 3 * laneM + 2 * word + ctor 3 + body
 
 /-- `duplexD d sp`: the input, the lookup, the sponge. -/
 def duplexM : ℕ := call 2 + duplexInputM + call 2 + gFwd + opt + ctor 3 + ctor 1 + body
@@ -82,7 +82,7 @@ def blockLanesM : ℕ → ℕ
 closure applied, an entry) and the `xor`. -/
 def blockInputM : ℕ := call 2 + ofFn 25 (word + case + laneM + lam + get + body + word) + body
 
-/-- `absorbBlockHD d state block`: the block's lanes once, as an array, the input, the lookup. -/
+/-- `pathStepD d cur block`: the block's lanes once, as an array, the input, the lookup. -/
 def absorbBlockM : ℕ :=
   call 3 + call 2 + blockLanesM 17 + arrOfList 17 + letIn + closure 1 + call 2 + blockInputM +
     call 2 + gFwd + body
@@ -90,12 +90,12 @@ def absorbBlockM : ℕ :=
 /-- `padBlock rem`, at most `135` bytes: its length, the zeros, the append, two `modify`s. -/
 def padBlockM : ℕ := call 1 + 6 * loop 136 word + 4 * word + body
 
-/-- `absorbWithHD d n state data`. -/
+/-- `walkD d n cur data`. -/
 def absorbWithM : ℕ → ℕ
   | 0 => natCase + call 1 + padBlockM + call 3 + absorbBlockM + body
   | n + 1 => absorbWithM n + (natCase + call 3 + absorbBlockM + opt + nth 136 + call 4 + body)
 
-/-- `keccak256HD d data` on `D` bytes. -/
+/-- `evalD d data` on `D` bytes. -/
 def keccak256M (D : ℕ) : ℕ :=
   call 2 + nth D + num + loop 25 0 + call 4 + absorbWithM (D / 136) + opt + 4 * laneM +
     arrOfList 4 + ctor 1 + body
@@ -109,7 +109,7 @@ def toBytesM : ℕ := call 1 + word + wordBytesM + body
 /-- The seed's message, `versionTag` and the `16·2^ℓ` bytecode words' bytes: `9 + 2^(ℓ+7)`. -/
 def seedLen (ℓ : ℕ) : ℕ := 9 + 2 ^ (ℓ + 7)
 
-/-- `seedHD d bc pd` on the `16·2^ℓ` words of a program of `2^ℓ` instructions. -/
+/-- `seedPD d bc pd` on the `16·2^ℓ` words of a program of `2^ℓ` instructions. -/
 def seedM (ℓ : ℕ) : ℕ :=
   call 3 + gVersion + loop (16 * 2 ^ ℓ) (toBytesM + nth 8) + nth 9 + call 2 +
     keccak256M (seedLen ℓ) + opt + call 2 + seedInputM + call 2 + gFwd + body
@@ -121,8 +121,14 @@ def bytecodeWordsM (ℓ : ℕ) : ℕ :=
 
 /-! ## The skeleton's replay -/
 
-/-- A scalar off the proof's bytes: two words of eight bytes, each walked and folded. -/
-def takeScalarM : ℕ := 18600
+/-- A scalar off the proof's bytes: three words of eight bytes, each walked and folded. -/
+def takeScalarM : ℕ := 30000
+
+/-- A digest off the proof's bytes: thirty-two bytes walked, four words folded. -/
+def takeDigestM : ℕ := 50000
+
+/-- A digest's two halves: four lanes, two scalars. -/
+def digestHalvesM : ℕ := 1000
 
 /-- A read: a scalar taken, the ground matched, an absorption, the state, the history's entry. -/
 def readOpM : ℕ := takeScalarM + 3 * opt + call 4 + absorbM + opt + ctor 4 + 3 * ctor 2 + ctor 1
@@ -135,9 +141,10 @@ def sampleOpM : ℕ := call 2 + squeezeM + opt + ctor 4 + 3 * ctor 2 + ctor 1 + 
 def grindOpM : ℕ :=
   takeScalarM + 3 * opt + call 3 + absorbNonceM + opt + ctor 4 + 3 * ctor 2 + ctor 1
 
-/-- A commitment, `r` roots before it: two scalars taken, two absorptions, the root appended. -/
+/-- A commitment, `r` roots before it: a digest taken, its halves, two absorptions, the root
+appended. -/
 def commitOpM (r : ℕ) : ℕ :=
-  2 * takeScalarM + 4 * opt + 2 * (call 4 + absorbM + opt) + nth r + 4 * field + 4 * word +
+  takeDigestM + 2 * digestHalvesM + 4 * opt + 2 * (call 4 + absorbM + opt) + nth r + 4 * field + 4 * word +
     arrOfList 4 + 2 * ctor 3 + ctor 1 + ctor 4 + 3 * ctor 2 + ctor 1
 
 /-- An opening but its bytes: at most `256` positions of at most `64` bits drawn, made distinct
@@ -204,9 +211,9 @@ theorem bytecodeWordsM_le (ℓ : ℕ) : bytecodeWordsM ℓ ≤ 2 ^ ℓ * bcPerM 
 
 /-- The models at `A = 3`: a duplex about `2^16`, a block `2^17.5`, the seed `2^19` per
 instruction, a replay operation `2^17.3`, a commitment `2^17.7` more. -/
-theorem sponge_eq : duplexM = 64729 ∧ absorbBlockM = 188679 ∧ seedPerM = 516416 ∧
-    seedBaseM = 670787 ∧ bcPerM = 33677 ∧ bcBaseM = 30152 ∧ skelOpM = 154969 ∧
-    commitOpM 64 = 207142 := by
+theorem sponge_eq : duplexM = 64801 ∧ absorbBlockM = 188679 ∧ seedPerM = 516416 ∧
+    seedBaseM = 670787 ∧ bcPerM = 33677 ∧ bcBaseM = 30152 ∧ skelOpM = 166658 ∧
+    commitOpM 64 = 222086 := by
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 end

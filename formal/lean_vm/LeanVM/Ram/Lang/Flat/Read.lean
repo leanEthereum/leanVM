@@ -45,12 +45,15 @@ def readBool (a : Array ℕ) (i : ℕ) : Option (Bool × ℕ) :=
   | some n => some (!(n == 0), i + 1)
   | none => none
 
-/-- An `E` word: its two limbs. -/
+/-- An `E` word: its three limbs. -/
 def readE (a : Array ℕ) (i : ℕ) : Option (E × ℕ) :=
   match readK a i with
   | some (x, j) =>
     match readK a j with
-    | some (y, k) => some (E.ofLimbs x y, k)
+    | some (y, k) =>
+      match readK a k with
+      | some (z, l) => some (E.ofLimbs x y z, l)
+      | none => none
     | none => none
   | none => none
 
@@ -344,7 +347,7 @@ theorem get_at {i n : ℕ} {l : List ℕ} (h : At A i (n :: l)) : A[i]? = some n
 @[simp] theorem len_u64 (x : UInt64) : (CostMachine.encode x).length = 1 := rfl
 @[simp] theorem len_k (x : K) : (CostMachine.encode x).length = 1 := rfl
 @[simp] theorem len_bool (x : Bool) : (CostMachine.encode x).length = 1 := rfl
-@[simp] theorem len_e (x : E) : (CostMachine.encode x).length = 2 := rfl
+@[simp] theorem len_e (x : E) : (CostMachine.encode x).length = 3 := rfl
 @[simp] theorem len_deref (x : DerefMode) : (CostMachine.encode x).length = 1 := by cases x <;> rfl
 @[simp] theorem len_kflags (x : KeccakFlags) : (CostMachine.encode x).length = 1 := rfl
 @[simp] theorem len_k4 (x : Fin 4 → K) : (CostMachine.encode x).length = 4 := rfl
@@ -371,21 +374,12 @@ theorem readK_at {i : ℕ} {x : K} (h : At A i (CostMachine.encode x)) :
   simp only [readK, get_at h, UInt64.ofNat_toNat]
   rfl
 
-theorem readBool_at {i : ℕ} {x : Bool} (h : At A i (CostMachine.encode x)) :
-    readBool A i = some (x, i + (CostMachine.encode x).length) := by
-  cases x
-  · change At A i [0] at h
-    simp only [readBool, get_at h]
-    rfl
-  · change At A i [1] at h
-    simp only [readBool, get_at h]
-    rfl
-
 theorem readE_at {i : ℕ} {x : E} (h : At A i (CostMachine.encode x)) :
     readE A i = some (x, i + (CostMachine.encode x).length) := by
-  change At A i (CostMachine.encode (x.limb 0) ++ CostMachine.encode (x.limb 1)) at h
-  rw [At.append] at h
-  simp only [readE, readK_at h.1, readK_at h.2, ofLimbs_limb]
+  change At A i (CostMachine.encode (x.limb 0) ++ CostMachine.encode (x.limb 1) ++
+    CostMachine.encode (x.limb 2)) at h
+  rw [At.append, At.append, List.length_append, ← Nat.add_assoc] at h
+  simp only [readE, readK_at h.1.1, readK_at h.1.2, readK_at h.2]
   rfl
 
 /-- `n` values in a row, read by a loop whose step reads one with `r`: their encodings. -/

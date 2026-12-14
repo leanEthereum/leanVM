@@ -29,7 +29,7 @@ open LeanVM.Prover.Exec
 def offSmall : OffsetInstruction → Bool
   | .xor a b c => decide (a < 2 ^ 28) && decide (b < 2 ^ 28) && decide (c < 2 ^ 28)
   | .mul a b c => decide (a < 2 ^ 28) && decide (b < 2 ^ 28) && decide (c < 2 ^ 28)
-  | .set o _ _ => decide (o < 2 ^ 28)
+  | .set o _ _ _ => decide (o < 2 ^ 28)
   | .deref a b c _ => decide (a < 2 ^ 28) && decide (b < 2 ^ 28) && decide (c < 2 ^ 28)
   | .jump a b c => decide (a < 2 ^ 28) && decide (b < 2 ^ 28) && decide (c < 2 ^ 28)
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 _ =>

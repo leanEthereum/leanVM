@@ -140,7 +140,7 @@ theorem reader_val {muB rb : ℕ} {idx : List ℕ}
 theorem allAtoms_fsPackT (x : V) (b t : ℕ) : AllAtoms (fsPackT x b t) := by
   intro s hs
   simp only [fsPackT, List.mem_cons, List.not_mem_nil, or_false] at hs
-  rcases hs with rfl | rfl <;> exact ⟨_, rfl⟩
+  rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
 
 /-- The facts of position `k`. -/
 theorem prodPos_facts {fs cur : V} {muB z k : ℕ} {p : PPos}
@@ -218,7 +218,7 @@ theorem prodTFrom_ld {fs cur : V} {muB z : ℕ} : ∀ (ps : List PPos) (k : ℕ)
 def pendCellsV (pv : List (V × V)) : List V := pv.flatMap fun c ↦ [c.1, c.2]
 
 /-- The cells a position's `fs_pack` writes. -/
-def cellsOfPos (p : PPos) : V × V := (.n p.fb, .n (p.fb + 1))
+def cellsOfPos (p : PPos) : V × V := (.n (p.fb + 5), .n (p.fb + 7))
 
 /-- One position on the guest's sponge (its capacity values, its waiting cells): with a full
 queue, the permutation of the waiting cells and the capacity first, its output run's cells `8..12`
@@ -239,11 +239,12 @@ def spChain : List V × List (V × V) → List PPos → Option (List V × List (
       | some st' => spChain st' ps
       | none => none
 
-/-- The waiting scalars against their cells' values: the scalar's rate cells. -/
+/-- The waiting scalars against their cells' values: the scalar's rate cells, once the first is a
+`KECCAK` cell (as the permutation reading it requires). -/
 def PendOk (σ : Val) : List (E × ℕ) → List (V × V) → Prop
   | [], [] => True
   | q :: qs, c :: cs =>
-      (σ c.1, σ c.2) = Keccak.scalarCells q.1 q.2 ∧ PendOk σ qs cs
+      ((σ c.1).limb 2 = 0 → (σ c.1, σ c.2) = Keccak.scalarCells q.1 q.2) ∧ PendOk σ qs cs
   | _, _ => False
 
 /-- The sponge `s` against the guest's values: its capacity values hold `capOf s.state`, and its
@@ -259,7 +260,7 @@ theorem pendOk_length : ∀ {qs : List (E × ℕ)} {cs : List (V × V)}, PendOk 
   | _ :: _, [], h => h.elim
 
 theorem pendOk_append : ∀ {qs : List (E × ℕ)} {cs : List (V × V)} {q : E × ℕ} {c : V × V},
-    PendOk σ qs cs → (σ c.1, σ c.2) = Keccak.scalarCells q.1 q.2 →
+    PendOk σ qs cs → ((σ c.1).limb 2 = 0 → (σ c.1, σ c.2) = Keccak.scalarCells q.1 q.2) →
     PendOk σ (qs ++ [q]) (cs ++ [c])
   | [], [], _, _, _, h => ⟨h, trivial⟩
   | _ :: _, _ :: _, _, _, h, hc => ⟨h.1, pendOk_append h.2 hc⟩
@@ -267,18 +268,20 @@ theorem pendOk_append : ∀ {qs : List (E × ℕ)} {cs : List (V × V)} {q : E �
   | _ :: _, [], _, _, h, _ => h.elim
 
 theorem pendOk_cells : ∀ {qs : List (E × ℕ)} {cs : List (V × V)}, PendOk σ qs cs →
-    (pendCellsV cs).map σ = pendCells qs
-  | [], [], _ => rfl
-  | q :: qs, c :: cs, h => by
-    have e := h.1
+    (∀ v ∈ pendCellsV cs, (σ v).limb 2 = 0) → (pendCellsV cs).map σ = pendCells qs
+  | [], [], _, _ => rfl
+  | q :: qs, c :: cs, h, hz => by
+    have e := h.1 (hz _ (by simp [pendCellsV]))
     simp only [Prod.ext_iff] at e
     simp only [pendCellsV, pendCells, List.flatMap_cons, List.map_cons, List.cons_append,
       List.nil_append] at ⊢
     rw [e.1, e.2]
     congr 2
-    exact pendOk_cells h.2
-  | [], _ :: _, h => h.elim
-  | _ :: _, [], h => h.elim
+    exact pendOk_cells h.2 fun v hv ↦ hz v (by
+      simp only [pendCellsV, List.flatMap_cons, List.mem_append]
+      exact Or.inr hv)
+  | [], _ :: _, h, _ => h.elim
+  | _ :: _, [], h, _ => h.elim
 
 /-- **A permutation of a full queue**: on the waiting cells and the capacity values, its output run
 from `o` is a run of `s.perm`. -/
@@ -287,7 +290,13 @@ theorem spOk_perm_full {s : Fs} {st : List V × List (V × V)} (h : SpOk σ s st
     (hk : (Atom.keccak (pendCellsV st.2 ++ st.1 ++ zeroSlots z) (vRun o 13) fsFlags).Holds rd σ) :
     RunOf σ (vRun o 13) s.perm := by
   have hlen := pendOk_length h.2
-  exact permV (by rw [pendOk_cells h.2, rateOf_full (by omega)]) h.1 hz hk
+  have hpl : (pendCellsV st.2).length = 8 := by
+    simp only [pendCellsV, List.length_flatMap, List.length_cons, List.length_nil]
+    rw [show (st.2.map fun _ ↦ 2) = List.replicate st.2.length 2 by simp, List.sum_replicate, hl]
+    rfl
+  have hcl := permV_cells (by simp [hpl, h.1.length]) hz hk
+  exact permV (by rw [pendOk_cells h.2 fun v hv ↦ hcl v (List.mem_append_left _ hv),
+    rateOf_full (by omega)]) h.1 hz hk
 
 /-- One position on the sponge. -/
 theorem spStep_sound {st st' : List V × List (V × V)} {p : PPos} (hs : spStep st p = some st')
@@ -296,7 +305,7 @@ theorem spStep_sound {st st' : List V × List (V × V)} {p : PPos} (hs : spStep 
       (Atom.keccak (ins.map .n ++ vRun cb 5 ++ zeroSlots z) (vRun o 13) fsFlags).Holds rd σ)
     (hp : FsPackOk σ (.n p.a) p.fb dsObserve) :
     SpOk σ (s.absorb (σ (.n p.a)) dsObserve) st' := by
-  have hcells : (σ (cellsOfPos p).1, σ (cellsOfPos p).2) =
+  have hcells : (σ (cellsOfPos p).1).limb 2 = 0 → (σ (cellsOfPos p).1, σ (cellsOfPos p).2) =
       Keccak.scalarCells (σ (.n p.a)) dsObserve := fsPackT_cells hp
   have hlen := pendOk_length h.2
   unfold spStep at hs

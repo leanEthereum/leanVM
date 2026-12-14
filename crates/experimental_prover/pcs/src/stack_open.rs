@@ -8,7 +8,7 @@
 //! - **point claims** ([`StackClaim`]): plain multilinear evaluations of
 //!   aligned sub-slices of the stack (a claim's weight is `eq(low_point, .)`
 //!   supported on `[offset, offset + 2^|low_point|)`, which may reach past the
-//!   committed lanes, as the OOD sample's does),
+//!   committed lanes),
 //! - **ring-switched claims** ([`RingSwitchOpen`]): bit-MLE evaluation claims
 //!   on the packed sub-block `q_keccak = stack[offset .. offset + 2^qkeccak_vars]`, which
 //!   may also reach past the committed lanes,
@@ -27,7 +27,7 @@
 //!
 //! ## Transcript order
 //!
-//! Grind [`BATCH_GRINDING_BITS`], sample the shared linear map, then one batching challenge for both claim families, then run WHIR. The caller already bound each claim's slices and value through the transcript, so none is observed again here.
+//! Sample the shared linear map, then one batching challenge for both claim families, then run WHIR. The caller already bound each claim's slices and value through the transcript, so none is observed again here.
 //!
 //! ## The combined weight
 //!
@@ -49,16 +49,16 @@
 //! sumcheck's xi ranges do, so every claim carries a distinct power (the
 //! batching step of `thm:rbr`).
 
-use primitives::field::{F64, F128, powers};
+use primitives::field::{F64, F192, powers};
 use primitives::transcript::ProverState;
 
 use super::ring_switch;
 use super::whir::ProverData;
-use verifier::{BATCH_GRINDING_BITS, MAX_STACKED_CLAIMS, WhirConfig};
+use verifier::{MAX_STACKED_CLAIMS, WhirConfig};
 
 mod basis;
 
-pub(crate) use basis::{SWEEP, Terms};
+pub(crate) use basis::Terms;
 
 // ---------------------------------------------------------------------------
 // Claim types
@@ -72,14 +72,14 @@ pub enum StackClaim {
     /// `2^|low_point|`.
     Point {
         offset: usize,
-        low_point: Vec<F128>,
-        value: F128,
+        low_point: Vec<F192>,
+        value: F192,
     },
 }
 
 impl StackClaim {
     #[inline]
-    pub fn value(&self) -> F128 {
+    pub fn value(&self) -> F192 {
         let StackClaim::Point { value, .. } = self;
         *value
     }
@@ -100,8 +100,8 @@ impl StackClaim {
 /// layer only binds them to the commitment. `None` asks the prover to fold the slices from the witness.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RingSwitchClaim {
-    pub suffix_point: Vec<F128>,
-    pub s_hat_v: Option<Vec<F128>>,
+    pub suffix_point: Vec<F192>,
+    pub s_hat_v: Option<Vec<F192>>,
 }
 
 /// Prover-side bundle of the ring-switched claims discharged in the same
@@ -133,7 +133,7 @@ impl RingSwitchOpen {
 /// run, reusing the caller's [`super::whir::commit`] output as L0.
 ///
 /// `stack` is the committed message (not stored in [`ProverData`]), consumed: it goes once nothing reads it, after
-/// the first fold round or, when the commit kept no codeword, after the L0 open. It is the `2^log_n`-word stack truncated
+/// level 0's fold rounds or, when the commit kept no codeword, after the L0 open. It is the `2^log_n`-word stack truncated
 /// to the lane blocks that carry data, zero past them. `config.log_inv_rates[0]` must be the commit's
 /// `log_inv_rate` (enforced by shape asserts inside the WHIR prover).
 pub fn open_batch_mixed_whir_stacked(
@@ -181,8 +181,6 @@ pub fn open_batch_mixed_whir_stacked(
             claim.s_hat_v.as_deref(),
         ));
     }
-    // One grind covers the map challenges and the batching challenge below: one verifier message.
-    ps.grind(BATCH_GRINDING_BITS);
     let map_challenges = ring_switch::sample_map_challenges(ps);
     let coordinate_weights = ring_switch::build_coordinate_weights(&map_challenges);
 
@@ -202,7 +200,7 @@ pub fn open_batch_mixed_whir_stacked(
     // 3. Combined target and lifted stack weight b_stack: the lambda-weighted
     //    rs_eq_ind sum scattered at the q_keccak slice, plus the point-claim
     //    eq tensors scattered at their offsets (the weight itself stays factored).
-    let target = rs_outputs.iter().map(|out| out.batched_sumcheck_claim).sum::<F128>()
+    let target = rs_outputs.iter().map(|out| out.batched_sumcheck_claim).sum::<F192>()
         + point_claims
             .iter()
             .zip(lambdas_pd)
@@ -230,10 +228,10 @@ mod tests {
     use super::*;
     use rand::{Rng, SeedableRng, rngs::StdRng};
 
-    use crate::whir::{Dense, FoldChallenges};
+    use crate::whir::tests::{fold_ref, msg_ref};
     use crate::whir_lanes::LaneRounds;
 
-    /// The level-0 rounds on a projected basis must send the tables of the dense rounds on the transposed stack and
+    /// The level-0 rounds on a projected basis must send the messages of the dense rounds on the transposed stack and
     /// dense weight, and leave the same lane and weight, across claims inside
     /// one lane and spanning lanes, strides above the lane bit, shared and distinct points, one over the whole stack
     /// past its lanes, and a q_keccak ring both spanning lanes and selected by lane bits, over a stack with runs of
@@ -287,9 +285,9 @@ mod tests {
                     })
                     .collect();
                 let last_lane = (lanes_count - 1) * lane_block;
-                let shared: Vec<F128> = (0..lane_vars).map(|_| rng.random()).collect();
+                let shared: Vec<F192> = (0..lane_vars).map(|_| rng.random()).collect();
                 // Two claims on one low point at separated offsets: a pattern active on some blocks only.
-                let separated: Vec<F128> = (0..10).map(|_| rng.random()).collect();
+                let separated: Vec<F192> = (0..10).map(|_| rng.random()).collect();
                 let mut shapes = vec![
                     (1024, 10, Some(separated.clone())),
                     (6144, 10, Some(separated)),
@@ -319,16 +317,16 @@ mod tests {
                         value: rng.random(),
                     })
                     .collect();
-                let lambdas: Vec<F128> = (0..claims.len()).map(|_| rng.random()).collect();
+                let lambdas: Vec<F192> = (0..claims.len()).map(|_| rng.random()).collect();
 
                 // Oracle: the dense weight written out naively, one eq entry at a time.
-                let mut dense = vec![F128::ZERO; lane_block << LANE_ROUNDS];
+                let mut dense = vec![F192::ZERO; lane_block << LANE_ROUNDS];
                 ring_switch::combine_deferred_chunk(&rs_outputs, &mut dense[offset..offset + qkeccak_len]);
                 for (claim, &lambda) in claims.iter().zip(&lambdas) {
                     let StackClaim::Point { offset, low_point, .. } = claim;
                     for j in 0..1usize << low_point.len() {
                         let w = low_point.iter().enumerate().fold(lambda, |w, (i, &p_i)| {
-                            w * if (j >> i) & 1 == 1 { p_i } else { F128::ONE + p_i }
+                            w * if (j >> i) & 1 == 1 { p_i } else { F192::ONE + p_i }
                         });
                         dense[offset + j] += w;
                     }
@@ -344,34 +342,28 @@ mod tests {
                     &ring,
                     &rings,
                 );
-                let mut lanes = LaneRounds::new(stack.clone(), projected, lane_block, false);
+                let mut lanes = LaneRounds::new(stack.clone(), projected, lane_block);
                 let context =
                     format!("lane_vars={lane_vars}, lanes={lanes_count}, qkeccak_vars={qkeccak_vars}, offset={offset}");
                 // The reference: the stack and the weight coefficient by coefficient, lanes interleaved, the stack's
                 // absent ones zero.
                 let stride = 1usize << LANE_ROUNDS;
-                let transpose = |v: &dyn Fn(usize) -> F128| -> Vec<F128> {
+                let transpose = |v: &dyn Fn(usize) -> F192| -> Vec<F192> {
                     (0..lane_block * stride)
                         .map(|i| v(i % stride * lane_block + i / stride))
                         .collect()
                 };
-                let mut reference = Dense {
-                    f: transpose(&|i| stack.get(i).map_or(F128::ZERO, |&word| F128::from(word))),
-                    w: transpose(&|i| dense[i]),
-                    stride,
-                };
+                let mut f = transpose(&|i| stack.get(i).map_or(F192::ZERO, |&word| F192::from(word)));
+                let mut w = transpose(&|i| dense[i]);
                 for round in 0..LANE_ROUNDS {
-                    let ch = FoldChallenges {
-                        alpha: rng.random(),
-                        beta: rng.random(),
-                    };
-                    assert_eq!(lanes.table(), reference.table(), "{context}, round {round}");
-                    reference.fold(&ch);
-                    lanes.fold(&ch);
+                    let r = rng.random();
+                    assert_eq!(lanes.message(), msg_ref(&f, &w), "{context}, round {round}");
+                    (f, w) = (fold_ref(&f, r), fold_ref(&w, r));
+                    lanes.fold(r);
                 }
-                let (p, w, _) = lanes.finish();
-                assert_eq!(p, reference.f, "{context}, lane");
-                assert_eq!(w, reference.w, "{context}, weight");
+                let (p, b, _) = lanes.finish(false);
+                assert_eq!(p, f, "{context}, lane");
+                assert_eq!(b, w, "{context}, weight");
             }
         }
     }

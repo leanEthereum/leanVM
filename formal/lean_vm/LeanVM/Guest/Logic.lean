@@ -62,12 +62,13 @@ def Safe (k : ℕ) (r : Registers K) : Prop := run prog L k r = some (Registers.
 
 /-- **What a `KECCAK` writes** at frame `fp`, its output run at `fp[out]`, of its output `output`:
 under a placed write at byte `2c` the output's value at byte `2c` of `fp[out]` and `fp[out + 1]`
-(`placedBytes`); otherwise the first `written` cells of the output in the layout `outOdd`
+(`placedBytes`), both with a zero limb `2`; otherwise the first `written` cells of the output in the layout `outOdd`
 (`cellsOfState`) (`executeWith`). -/
 def KeccakWritesAt (fp : K) (out : ℕ) (f : KeccakFlags) (output : KeccakState) : Prop :=
   match f.place with
   | some c => ∃ a, L.read (fp * addressOfIndex out) = some a ∧
-      ∃ b, L.read (fp * addressOfIndex (out + 1)) = some b ∧ placedBytes c a b = outputValue output
+      ∃ b, L.read (fp * addressOfIndex (out + 1)) = some b ∧
+        a.limb 2 = 0 ∧ b.limb 2 = 0 ∧ placedBytes c a b = outputValue output
   | none => ∀ c : Fin 13, c.val < f.written →
       L.read (fp * addressOfIndex (out + c.val)) = some (cellsOfState output f.outOdd c)
 
@@ -79,7 +80,7 @@ def Holds (pc : ℕ) (fp : K) : OffsetInstruction → Prop
       L.read (fp * addressOfIndex c) = some (vA + vB)
   | .mul a b c => ∃ vA vB, L.read (fp * addressOfIndex a) = some vA ∧ L.read (fp * addressOfIndex b) = some vB ∧
       L.read (fp * addressOfIndex c) = some (vA * vB)
-  | .set o k0 k1 => L.read (fp * addressOfIndex o) = some (OffsetInstruction.immediateWord k0 k1)
+  | .set o k0 k1 k2 => L.read (fp * addressOfIndex o) = some (OffsetInstruction.immediateWord k0 k1 k2)
   | .deref o1 o2 o3 mode => ∃ p v3, L.read (fp * addressOfIndex o1) = some p ∧ IsInK p ∧
       L.read (fp * addressOfIndex o3) = some v3 ∧
       L.read (p.limb 0 * addressOfIndex o2) = some (derefSource mode ⟨addressOfIndex pc, fp⟩ v3)

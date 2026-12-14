@@ -12,6 +12,7 @@ public import LeanVM.Guest.KeccakBytes
 public import LeanVM.Guest.B1.Da.Interface
 import LeanVM.Guest.B1.Main.DigestCells
 import Mathlib.Tactic.NormNum
+import LeanDa.WithHashBridge
 
 /-!
 # The guest's trees as LeanDA's
@@ -22,7 +23,7 @@ a node as the two cells of its digest (`nodeCells`, `cellRoot`). With `H = Da.ke
 
 * `mRoot d g`: the tree of `Digest256`s over the leaves `g i`; `toBytes_mRoot`: as LeanDA's bytes it
   is `merkleRoot keccak d (toBytes ∘ g)`; `cellRoot_mRoot`: as cells it is the guest's `cellRoot`;
-* `toList_toBytes`: LeanDA's digest bytes are this project's;
+* `LeanDa.toBytes_toList`: LeanDA's digest bytes are this project's;
 * `treeRoot_range`: a tree built level by level (`LeanDa.treeRootWithHash`) has the root
   `merkleRoot` (the statement of `lean_da`'s `treeRoot_map_range`, whose module this one cannot
   import).
@@ -37,9 +38,6 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 @[expose] public section
 
 /-! ## Bytes -/
-
-theorem toList_toBytes (d : Digest256) : (LeanVM.Protocol.Digest256.toBytes d).toList = digestBytes d := by
-  simp [LeanVM.Protocol.Digest256.toBytes, Vector.toList]
 
 /-! ## Trees of digests -/
 

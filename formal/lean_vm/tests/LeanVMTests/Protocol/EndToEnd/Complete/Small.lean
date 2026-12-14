@@ -62,18 +62,18 @@ example (H : Bytes → Digest256)
 
 example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ : ℕ}
     (hv : ValidExecution prog input t)
-    (hbudget : t.committedSize ≤ 2 ^ maxMu)
+    (hbudget : t.committedSize ≤ 2 ^ completeMu)
     (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState)
     (fuel : ℕ)
-    (hpow : ∀ hist bits k sp o,
+    (hpow : ∀ hist bits k sp,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =
-          some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
+          some (.grind bits k) → findNonce F bits sp fuel ≠ none) :
     (honestProofOf H F prog input t ρ fuel).isSome :=
   honestProofOf_isSome hv hbudget hρ H F fuel hpow
 
 example (prog : LeanIsaProgram) (s : Sizes) : (LeanVM.Protocol.LeanIsa.blocks prog s).total =
-    3 * 2 ^ s.logMem + 2 ^ prog.logSize + 2 ^ (s.τ 5 + 6) + 13 * 2 ^ s.τ 0 + 13 * 2 ^ s.τ 1 +
-      7 * 2 ^ s.τ 2 + 14 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 33 * 2 ^ s.τ 5 :=
+    4 * 2 ^ s.logMem + 2 ^ prog.logSize + 2 ^ (s.τ 5 + 6) + 15 * 2 ^ s.τ 0 + 15 * 2 ^ s.τ 1 +
+      8 * 2 ^ s.τ 2 + 15 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 33 * 2 ^ s.τ 5 :=
   blocks_total_eq prog s
 
 /--
@@ -115,10 +115,10 @@ theorem keccakHeight_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Regis
   · rw [max_eq_left hle]; omega
 
 /-- With at most `2^n` steps, the committed size is at most
-`3·2^κ + 2^logSize + 158·2^n + 49664`. -/
+`4·2^κ + 2^logSize + 164·2^n + 49664`. -/
 theorem committedSize_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Registers K} {n : ℕ}
     (h : run prog t.memory t.stepCount Registers.initial = some rf) (hn : t.stepCount ≤ 2 ^ n) :
-    t.committedSize ≤ 3 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 158 * 2 ^ n + 49664 := by
+    t.committedSize ≤ 4 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 164 * 2 ^ n + 49664 := by
   have h0 := height_le h hn .xor
   have h1 := height_le h hn .mulNative
   have h2 := height_le h hn .setConstant
@@ -270,7 +270,7 @@ kernel would evaluate its counts, a run of `2^20` steps, when comparing the sums
 theorem committedSize_le_of_jumps {prog : LeanIsaProgram} (t : Execution prog)
     (h0 : ∀ op, op ≠ .jump → t.opcodeCount op = 0) {a : ℕ} (hj : 2 ^ Nat.clog 2 (t.opcodeCount
         .jump) ≤ a) :
-    t.committedSize ≤ 3 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 14 * a + 49711 := by
+    t.committedSize ≤ 4 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 14 * a + 49717 := by
   simp only [Execution.committedSize_eq_clog, h0 .xor (by decide), h0 .mulNative (by decide),
     h0 .setConstant (by decide), h0 .deref (by decide), h0 .keccak (by decide),
     Nat.clog_zero_right, pow_zero, show max 0 9 = 9 from rfl, Nat.reducePow]

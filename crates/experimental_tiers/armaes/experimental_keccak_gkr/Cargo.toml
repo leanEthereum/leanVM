@@ -25,7 +25,6 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
 [dependencies]
 parallel = { package = "experimental_parallel", path = "../../../experimental_prover/parallel" }
 primitives = { package = "experimental_primitives_armaes", path = "../experimental_primitives" }
-fiat_shamir = { package = "fiat_shamir_prover_armaes", path = "../fiat_shamir_prover" }
 pcs = { package = "experimental_pcs_armaes", path = "../experimental_pcs" }
 tracing = "0.1.26"
 verifier = { path = "../../../verifier" }

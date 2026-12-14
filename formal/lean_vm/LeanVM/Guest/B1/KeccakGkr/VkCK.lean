@@ -98,28 +98,28 @@ theorem Bs_layer (KP KR : ℕ) {k : ℕ} (hk : k < 12) :
     (D.Bs fs KP KR).getD k 0 = layerWords fs (firstOf k) D.ny KP KR := by
   interval_cases k <;> rfl
 
-theorem kids_length (curE rhoE wtsE zvE tbE : ℕ) (st : E) (fp : ℕ) :
-    (D.kids fs cert curE rhoE wtsE zvE tbE st fp).length = 15 := by
+theorem kids_length (curE rhoE wtsE zvE : ℕ) (st : E) (fp : ℕ) :
+    (D.kids fs cert curE rhoE wtsE zvE st fp).length = 15 := by
   simp [kids]
 
-theorem kids_layer (curE rhoE wtsE zvE tbE : ℕ) (st : E) (fp : ℕ) {k : ℕ} (hk : k < 12)
-    (hl : k < (D.kids fs cert curE rhoE wtsE zvE tbE st fp).length) :
-    (D.kids fs cert curE rhoE wtsE zvE tbE st fp)[k] = D.layKid fs cert fp curE rhoE wtsE tbE st k := by
+theorem kids_layer (curE rhoE wtsE zvE : ℕ) (st : E) (fp : ℕ) {k : ℕ} (hk : k < 12)
+    (hl : k < (D.kids fs cert curE rhoE wtsE zvE st fp).length) :
+    (D.kids fs cert curE rhoE wtsE zvE st fp)[k] = D.layKid fs cert fp curE rhoE wtsE st k := by
   simp [kids, List.getElem_append_left (by simpa using hk : k < ((List.range 12).map _).length)]
 
-theorem kids_12 {curE rhoE wtsE zvE tbE : ℕ} {st : E} {fp : ℕ}
-    (hl : 12 < (D.kids fs cert curE rhoE wtsE zvE tbE st fp).length) :
-    (D.kids fs cert curE rhoE wtsE zvE tbE st fp)[12] = D.kid4 cert fp curE zvE tbE := by
+theorem kids_12 {curE rhoE wtsE zvE : ℕ} {st : E} {fp : ℕ}
+    (hl : 12 < (D.kids fs cert curE rhoE wtsE zvE st fp).length) :
+    (D.kids fs cert curE rhoE wtsE zvE st fp)[12] = D.kid4 cert fp curE zvE := by
   simp [kids]
 
-theorem kids_13 {curE rhoE wtsE zvE tbE : ℕ} {st : E} {fp : ℕ}
-    (hl : 13 < (D.kids fs cert curE rhoE wtsE zvE tbE st fp).length) :
-    (D.kids fs cert curE rhoE wtsE zvE tbE st fp)[13] = D.kidL fs cert fp curE rhoE zvE tbE := by
+theorem kids_13 {curE rhoE wtsE zvE : ℕ} {st : E} {fp : ℕ}
+    (hl : 13 < (D.kids fs cert curE rhoE wtsE zvE st fp).length) :
+    (D.kids fs cert curE rhoE wtsE zvE st fp)[13] = D.kidL fs cert fp curE rhoE zvE := by
   simp [kids]
 
-theorem kids_14 {curE rhoE wtsE zvE tbE : ℕ} {st : E} {fp : ℕ}
-    (hl : 14 < (D.kids fs cert curE rhoE wtsE zvE tbE st fp).length) :
-    (D.kids fs cert curE rhoE wtsE zvE tbE st fp)[14] = D.kid6 fs cert curE zvE tbE := by
+theorem kids_14 {curE rhoE wtsE zvE : ℕ} {st : E} {fp : ℕ}
+    (hl : 14 < (D.kids fs cert curE rhoE wtsE zvE st fp).length) :
+    (D.kids fs cert curE rhoE wtsE zvE st fp)[14] = D.kid6 fs cert curE zvE := by
   simp [kids]
 
 /-- **The fifteen callees, complete with their demands within `D.Bs`**, by exact trees. -/
@@ -129,10 +129,10 @@ theorem kids_dem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
       Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body →
       ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
-    {κ : ℕ} (hκ : 11 ≤ κ) {KP KR : ℕ} (hKP : ∀ first < 2, fs (packLoopName first) ≤ KP)
+    {κ : ℕ} {KP KR : ℕ} (hKP : ∀ first < 2, fs (packLoopName first) ≤ KP)
     (hKR : ∀ first < 2, fs (remLoopName first) ≤ KR) (htk : ∀ f, fs (tailKey f) ≤ fs f)
-    (curE rhoE wtsE zvE tbE : ℕ) (st : E) (fp : ℕ) :
-    KidsDemO fs cert κ exT (D.kids fs cert curE rhoE wtsE zvE tbE st fp) (D.Bs fs KP KR) := by
+    (curE rhoE wtsE zvE : ℕ) (st : E) (fp : ℕ) :
+    KidsDemO fs cert κ exT (D.kids fs cert curE rhoE wtsE zvE st fp) (D.Bs fs KP KR) := by
   have hτ1 := h.1
   have hτ2 := h.2.1
   have hms := h.2.2.2.2.2.2.1
@@ -140,16 +140,16 @@ theorem kids_dem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
   refine kidsDemO_of_getElem _ _ fun i hi _ ps os ds ↦ ?_
   rw [kids_length] at hi
   by_cases hil : i < 12
-  · rw [kids_layer curE rhoE wtsE zvE tbE st fp hil, Bs_layer KP KR hil,
+  · rw [kids_layer curE rhoE wtsE zvE st fp hil, Bs_layer KP KR hil,
       show D.ny = (D.layer i).y from (D.layer_y h (by omega)).symm]
     simp only [layKid, List.dropLast_concat, lastFp_concat]
-    exact layer_completeAtDem (firstOf_lt i) hκ (D.layer i) _ _ _ _ tbE hfit hri
+    exact layer_completeAtDem (firstOf_lt i) (D.layer i) _ _ _ _ hfit hri
       (hKP _ (firstOf_lt i)) (hKR _ (firstOf_lt i)) (D.layer_ok h hil) (CL_ok h fp rhoE wtsE ps (by omega))
       htk
   · obtain rfl | rfl | rfl : i = 12 ∨ i = 13 ∨ i = 14 := by omega
     · rw [kids_12]
       simp only [kid4]
-      exact plain_completeAtDem (n := 4) hfit κ (by simp) D.S4 D.ms4 (by simp [ms4, hms]; omega) D.v4 (ptr tbE)
+      exact plain_completeAtDem (n := 4) hfit κ (by simp) D.S4 D.ms4 (by simp [ms4, hms]; omega) D.v4
         _ _ zvE
     · rw [kids_13]
       change CompleteAtDem fs cert κ _ _ _ _ exT ((D.nm + 1) * fs fn_idx% «verify_keccak_loop0»)
@@ -166,11 +166,11 @@ theorem kids_dem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
       simp only [kidL, List.dropLast_concat, lastFp_concat]
       rw [← hr]
       exact openLoop_completeAtDem hfit κ (by rw [hr]; simp [nm]; omega) (by rw [hr]; simp [nm]; omega)
-        D.P4.2.1 D.e0 (lps := D.lps) (pts := D.pts) (by rwa [hr]) (by rwa [hr]) (ptr tbE) _ _ _ _ _ _ (htk _)
+        D.P4.2.1 D.e0 (lps := D.lps) (pts := D.pts) (by rwa [hr]) (by rwa [hr]) _ _ _ _ _ _ (htk _)
     · rw [kids_14]
       simp only [kid6, List.dropLast_concat]
       exact plain_completeAtDem (n := 6) hfit κ (by simp) D.S14 D.ms6 (by simp [ms6, hms, nm, hq6]; omega)
-        D.P13.2.1 (ptr tbE) _ _ (zvE + D.τ)
+        D.P13.2.1 _ _ (zvE + D.τ)
 
 end VkData
 

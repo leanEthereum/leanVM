@@ -19,7 +19,7 @@ import LeanVM.Guest.B1.Main.RelAtInE
 
 `MainPredsR.withExact p`: `p`'s predicates, each tree also exact on the memory (`Every (ExactAt …)`);
 `mTsR_withExact`. `main_every`: a valid node of `main` whose callees satisfy those predicates satisfies `Every`:
-`main`'s body has no computed hint (`main_pinned`), `exponent_tables` is exact for free.
+`main`'s own computed hints pass `pinsAll` (`main_pinned`), `exponent_tables` is exact for free.
 
 `MainGoalsRE`: the E forms of `MainGoalsRR`'s fields whose callees hold computed hints (`main_loop3`, the children's loop) and of `main_loop2`'s (free, but its whole-body kernel check is too heavy for a module); `MainGoalsRR.withExact`: with them and `aggregate_claims`' (`mainGoalsRR_agE`), the others exact for free (`claim_list_digest`, `da_verify`). `main_honest_budgetBRE`: `main_honest_budgetBR`, the callees' trees exact
 (`main_loop0`, `main_loop1`, `statement_digest` for free).
@@ -84,7 +84,7 @@ theorem main_every {m : MainIn} {p : MainPredsR} {rd : Reader} {σ : Val} {bufs 
   | k0 :: ks', ⟨hn0, hv0, hkv'⟩, ⟨_, hT'⟩ =>
     rw [mTsR_withExact] at hT'
     obtain ⟨-, hE⟩ := kidsT_every hkv' hl hT'
-    refine Tree.every_node.mpr ⟨exactAt_of_body find_main main_pinned hval rd, ?_⟩
+    refine Tree.every_node.mpr ⟨exactAt_of_pins find_main main_pinned hval rd, ?_⟩
     rw [Tree.EveryKids]
     refine ⟨?_, hE⟩
     rw [ite_eq_left rfl] at hv0
@@ -121,8 +121,7 @@ theorem MainGoalsRR.withExact {SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
     (hag : (hm fs fp iv s w).nc ≠ 0 →
       CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
         [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
-          (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
-            (hm fs fp iv s w).et * word 133823759239872512 0] (Returns []) p.withExact.Pa b.Ba) :
+          (hm fs fp iv s w).a406, (hm fs fp iv s w).a417] (Returns []) p.withExact.Pa b.Ba) :
     MainGoalsRR fs cert fp iv s w SK p.withExact b where
   clx := h.clx.andEvery (everyAll_exact claim_list_digest_exactFree).everyOn
   cls := h.cls.andEvery (everyAll_exact claim_list_digest_exactFree).everyOn

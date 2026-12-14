@@ -19,8 +19,6 @@ import LeanVM.GetElemDecide
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Abel
 
-
-
 @[expose] public section
 
 /-!
@@ -102,9 +100,6 @@ lanes, its input words those of its lanes, flag word and fill limb (the Keccak r
 def KeccakRowValid (r : KeccakRow K) : Prop :=
   (∀ w : Fin 35, r.out[w] = outputWordK (keccakF1600 r.lanes) w) ∧
     ∀ v : Fin 21, r.inw[v] = inputWordK r.lanes r.fword r.fill1 v
-
-theorem laneK_lanes (r : KeccakRow K) {l : ℕ} (hl : l < 25) : laneK r.lanes l = r.lin[l] := by
-  simp [laneK, KeccakRow.lanes, lane_ofFn _ hl]
 
 /-! ## The flags -/
 
@@ -197,69 +192,69 @@ theorem keccak_entry (om : Vector K 4) (otail ob8 ocap oout : K) (ox : Vector K 
 def keccakCells (L : Vector K 25) (W : Vector K 21) (fill : K) (c : Fin 17) : E :=
   match c.val with
   | 0 => ⟨L[0] + W[0] * L[0] + W[0] * fill,
-    L[1] + W[0] * L[1] + W[0] * L[0]⟩
+    L[1] + W[0] * L[1] + W[0] * L[0], 0⟩
   | 1 => ⟨L[2] + W[0] * L[2] + W[0] * L[1],
-    L[3] + W[0] * L[3] + W[0] * L[2]⟩
+    L[3] + W[0] * L[3] + W[0] * L[2], 0⟩
   | 2 => ⟨L[4] + W[0] * L[4] + W[0] * L[3],
-    L[5] + W[0] * L[5] + W[0] * L[4] + W[4] * L[5]⟩
+    L[5] + W[0] * L[5] + W[0] * L[4] + W[4] * L[5], 0⟩
   | 3 => ⟨L[6] + W[0] * L[6] + W[0] * L[5] + W[4] * L[6],
-    L[7] + W[0] * L[7] + W[0] * L[6] + W[4] * L[7]⟩
+    L[7] + W[0] * L[7] + W[0] * L[6] + W[4] * L[7], 0⟩
   | 4 => ⟨L[8] + W[0] * L[8] + W[0] * L[7] + W[4] * L[8],
-    L[9] + W[0] * L[9] + W[0] * L[8] + W[4] * W[14]⟩
+    L[9] + W[0] * L[9] + W[0] * L[8] + W[4] * W[14], 0⟩
   | 5 => ⟨L[10] + W[0] * L[10] + W[0] * L[9],
-    L[11] + W[0] * L[11] + W[0] * L[10]⟩
+    L[11] + W[0] * L[11] + W[0] * L[10], 0⟩
   | 6 => ⟨L[12] + W[0] * L[12] + W[0] * L[11],
-    L[13] + W[0] * L[13] + W[0] * L[12]⟩
+    L[13] + W[0] * L[13] + W[0] * L[12], 0⟩
   | 7 => ⟨L[14] + W[0] * L[14] + W[0] * L[13],
-    L[15] + W[0] * L[15] + W[0] * L[14]⟩
+    L[15] + W[0] * L[15] + W[0] * L[14], 0⟩
   | 8 => ⟨L[16] + W[0] * L[16] + W[0] * L[15],
-    fill + W[0] * fill + W[0] * L[16]⟩
+    fill + W[0] * fill + W[0] * L[16], 0⟩
   | 9 => ⟨L[17],
-    L[18]⟩
+    L[18], 0⟩
   | 10 => ⟨L[19],
-    L[20]⟩
+    L[20], 0⟩
   | 11 => ⟨L[21],
-    L[22]⟩
+    L[22], 0⟩
   | 12 => ⟨L[23],
-    L[24]⟩
+    L[24], 0⟩
   | 13 => ⟨W[4] * L[5],
-    W[4] * L[6]⟩
+    W[4] * L[6], 0⟩
   | 14 => ⟨W[4] * W[13],
-    0⟩
+    0, 0⟩
   | 15 => ⟨W[4] * W[15],
-    W[4] * W[16]⟩
+    W[4] * W[16], 0⟩
   | 16 => ⟨W[4] * W[17],
-    0⟩
+    0, 0⟩
   | _ => 0
 
 /-- The thirteen cells the circuit writes from `[o_out]` (`flushesKeccak`). -/
 def keccakWrites (O : Vector K 35) (W : Vector K 21) (fill0 fill1 : K) : Fin 13 → E
   | 0 => ⟨O[0] + W[1] * O[0] + W[5] * (O[0] + O[0]) + W[6] * (O[28] + W[18] + O[0]) + W[7] * (O[27] + W[19] + O[0]) + W[8] * (O[26] + W[20] + O[0]) + W[9] * (fill0 + O[0]) + W[10] * (fill0 + O[0]) + W[11] * (fill0 + O[0]) + W[12] * (fill0 + O[0]),
-    O[1] + W[1] * O[1] + W[1] * O[0] + W[5] * (O[1] + O[1]) + W[6] * (O[31] + O[1]) + W[7] * (O[30] + O[1]) + W[8] * (O[29] + O[1]) + W[9] * (O[0] + O[1]) + W[10] * (O[28] + W[18] + O[1]) + W[11] * (O[27] + W[19] + O[1]) + W[12] * (O[26] + W[20] + O[1])⟩
+    O[1] + W[1] * O[1] + W[1] * O[0] + W[5] * (O[1] + O[1]) + W[6] * (O[31] + O[1]) + W[7] * (O[30] + O[1]) + W[8] * (O[29] + O[1]) + W[9] * (O[0] + O[1]) + W[10] * (O[28] + W[18] + O[1]) + W[11] * (O[27] + W[19] + O[1]) + W[12] * (O[26] + W[20] + O[1]), 0⟩
   | 1 => ⟨O[2] + W[1] * O[2] + W[1] * O[1] + W[5] * (O[25] + fill1 + W[18] + O[2]) + W[6] * (O[34] + fill1 + W[19] + O[2]) + W[7] * (O[33] + fill1 + W[20] + O[2]) + W[8] * (O[32] + O[2]) + W[9] * (O[1] + O[2]) + W[10] * (O[31] + O[2]) + W[11] * (O[30] + O[2]) + W[12] * (O[29] + O[2]),
-    O[3] + W[1] * O[3] + W[1] * O[2] + W[5] * (fill0 + O[3]) + W[6] * (fill0 + O[3]) + W[7] * (fill0 + O[3]) + W[8] * (fill0 + O[3]) + W[9] * (O[25] + fill1 + W[18] + O[3]) + W[10] * (O[34] + fill1 + W[19] + O[3]) + W[11] * (O[33] + fill1 + W[20] + O[3]) + W[12] * (O[32] + O[3])⟩
+    O[3] + W[1] * O[3] + W[1] * O[2] + W[5] * (fill0 + O[3]) + W[6] * (fill0 + O[3]) + W[7] * (fill0 + O[3]) + W[8] * (fill0 + O[3]) + W[9] * (O[25] + fill1 + W[18] + O[3]) + W[10] * (O[34] + fill1 + W[19] + O[3]) + W[11] * (O[33] + fill1 + W[20] + O[3]) + W[12] * (O[32] + O[3]), 0⟩
   | 2 => ⟨O[4] + W[1] * O[4] + W[1] * O[3],
-    O[5] + W[1] * O[5] + W[1] * O[4]⟩
+    O[5] + W[1] * O[5] + W[1] * O[4], 0⟩
   | 3 => ⟨O[6] + W[1] * O[6] + W[1] * O[5],
-    O[7] + W[1] * O[7] + W[1] * O[6]⟩
+    O[7] + W[1] * O[7] + W[1] * O[6], 0⟩
   | 4 => ⟨O[8] + W[1] * O[8] + W[1] * O[7],
-    O[9] + W[1] * O[9] + W[1] * O[8]⟩
+    O[9] + W[1] * O[9] + W[1] * O[8], 0⟩
   | 5 => ⟨O[10] + W[1] * O[10] + W[1] * O[9],
-    O[11] + W[1] * O[11] + W[1] * O[10]⟩
+    O[11] + W[1] * O[11] + W[1] * O[10], 0⟩
   | 6 => ⟨O[12] + W[1] * O[12] + W[1] * O[11],
-    O[13] + W[1] * O[13] + W[1] * O[12]⟩
+    O[13] + W[1] * O[13] + W[1] * O[12], 0⟩
   | 7 => ⟨O[14] + W[1] * O[14] + W[1] * O[13],
-    O[15] + W[1] * O[15] + W[1] * O[14]⟩
+    O[15] + W[1] * O[15] + W[1] * O[14], 0⟩
   | 8 => ⟨O[16] + W[1] * O[16] + W[1] * O[15],
-    W[1] * O[16]⟩
+    W[1] * O[16], 0⟩
   | 9 => ⟨O[17],
-    O[18]⟩
+    O[18], 0⟩
   | 10 => ⟨O[19],
-    O[20]⟩
+    O[20], 0⟩
   | 11 => ⟨O[21],
-    O[22]⟩
+    O[22], 0⟩
   | 12 => ⟨O[23],
-    O[24]⟩
+    O[24], 0⟩
 
 /-- A column vector read as a function, zero past it. -/
 def colOf {n : ℕ} (V : Vector K n) (i : ℕ) : K := if h : i < n then V[i] else 0
@@ -360,65 +355,65 @@ theorem keccak_bound_of {κ : ℕ} {mem : MemoryImage κ}
     (hdec : decode (#v[Opcode.keccak.busCode] ++ #v[om[0], om[1], om[2], om[3], otail, ob8, ocap,
       oout, ox[0], ox[1], F, 0]) = some ins)
     (h0 : mem.read (fp * om[0]) = some ⟨L[0] + W[0] * L[0] + W[0] * fill,
-      L[1] + W[0] * L[1] + W[0] * L[0]⟩)
+      L[1] + W[0] * L[1] + W[0] * L[0], 0⟩)
     (h1 : mem.read (fp * om[1]) = some ⟨L[2] + W[0] * L[2] + W[0] * L[1],
-      L[3] + W[0] * L[3] + W[0] * L[2]⟩)
+      L[3] + W[0] * L[3] + W[0] * L[2], 0⟩)
     (h2 : mem.read (fp * om[2]) = some ⟨L[4] + W[0] * L[4] + W[0] * L[3],
-      L[5] + W[0] * L[5] + W[0] * L[4] + W[4] * L[5]⟩)
+      L[5] + W[0] * L[5] + W[0] * L[4] + W[4] * L[5], 0⟩)
     (h3 : mem.read (fp * om[3]) = some ⟨L[6] + W[0] * L[6] + W[0] * L[5] + W[4] * L[6],
-      L[7] + W[0] * L[7] + W[0] * L[6] + W[4] * L[7]⟩)
+      L[7] + W[0] * L[7] + W[0] * L[6] + W[4] * L[7], 0⟩)
     (h4 : mem.read (fp * ((g ^ 0) * otail)) = some ⟨L[8] + W[0] * L[8] + W[0] * L[7] + W[4] * L[8],
-      L[9] + W[0] * L[9] + W[0] * L[8] + W[4] * W[14]⟩)
+      L[9] + W[0] * L[9] + W[0] * L[8] + W[4] * W[14], 0⟩)
     (h5 : mem.read (fp * ((g ^ 1) * otail)) = some ⟨L[10] + W[0] * L[10] + W[0] * L[9],
-      L[11] + W[0] * L[11] + W[0] * L[10]⟩)
+      L[11] + W[0] * L[11] + W[0] * L[10], 0⟩)
     (h6 : mem.read (fp * ((g ^ 2) * otail)) = some ⟨L[12] + W[0] * L[12] + W[0] * L[11],
-      L[13] + W[0] * L[13] + W[0] * L[12]⟩)
+      L[13] + W[0] * L[13] + W[0] * L[12], 0⟩)
     (h7 : mem.read (fp * ((g ^ 3) * otail)) = some ⟨L[14] + W[0] * L[14] + W[0] * L[13],
-      L[15] + W[0] * L[15] + W[0] * L[14]⟩)
+      L[15] + W[0] * L[15] + W[0] * L[14], 0⟩)
     (h8 : mem.read (fp * ob8) = some ⟨L[16] + W[0] * L[16] + W[0] * L[15],
-      fill + W[0] * fill + W[0] * L[16]⟩)
+      fill + W[0] * fill + W[0] * L[16], 0⟩)
     (h9 : mem.read (fp * ((g ^ 0) * ocap)) = some ⟨L[17],
-      L[18]⟩)
+      L[18], 0⟩)
     (h10 : mem.read (fp * ((g ^ 1) * ocap)) = some ⟨L[19],
-      L[20]⟩)
+      L[20], 0⟩)
     (h11 : mem.read (fp * ((g ^ 2) * ocap)) = some ⟨L[21],
-      L[22]⟩)
+      L[22], 0⟩)
     (h12 : mem.read (fp * ((g ^ 3) * ocap)) = some ⟨L[23],
-      L[24]⟩)
+      L[24], 0⟩)
     (h13 : mem.read (fp * ((g ^ 0) * ox[0])) = some ⟨W[4] * L[5],
-      W[4] * L[6]⟩)
+      W[4] * L[6], 0⟩)
     (h14 : mem.read (fp * ((g ^ 1) * ox[0])) = some ⟨W[4] * W[13],
-      0⟩)
+      0, 0⟩)
     (h15 : mem.read (fp * ((g ^ 0) * ox[1])) = some ⟨W[4] * W[15],
-      W[4] * W[16]⟩)
+      W[4] * W[16], 0⟩)
     (h16 : mem.read (fp * ((g ^ 1) * ox[1])) = some ⟨W[4] * W[17],
-      0⟩)
+      0, 0⟩)
     (w0 : mem.read (fp * ((g ^ 0) * oout)) = some ⟨O[0] + W[1] * O[0] + W[5] * (O[0] + O[0]) + W[6] * (O[28] + W[18] + O[0]) + W[7] * (O[27] + W[19] + O[0]) + W[8] * (O[26] + W[20] + O[0]) + W[9] * (fill0 + O[0]) + W[10] * (fill0 + O[0]) + W[11] * (fill0 + O[0]) + W[12] * (fill0 + O[0]),
-      O[1] + W[1] * O[1] + W[1] * O[0] + W[5] * (O[1] + O[1]) + W[6] * (O[31] + O[1]) + W[7] * (O[30] + O[1]) + W[8] * (O[29] + O[1]) + W[9] * (O[0] + O[1]) + W[10] * (O[28] + W[18] + O[1]) + W[11] * (O[27] + W[19] + O[1]) + W[12] * (O[26] + W[20] + O[1])⟩)
+      O[1] + W[1] * O[1] + W[1] * O[0] + W[5] * (O[1] + O[1]) + W[6] * (O[31] + O[1]) + W[7] * (O[30] + O[1]) + W[8] * (O[29] + O[1]) + W[9] * (O[0] + O[1]) + W[10] * (O[28] + W[18] + O[1]) + W[11] * (O[27] + W[19] + O[1]) + W[12] * (O[26] + W[20] + O[1]), 0⟩)
     (w1 : W[2] + W[3] = 1 → mem.read (fp * ((g ^ 1) * oout)) = some ⟨O[2] + W[1] * O[2] + W[1] * O[1] + W[5] * (O[25] + fill1 + W[18] + O[2]) + W[6] * (O[34] + fill1 + W[19] + O[2]) + W[7] * (O[33] + fill1 + W[20] + O[2]) + W[8] * (O[32] + O[2]) + W[9] * (O[1] + O[2]) + W[10] * (O[31] + O[2]) + W[11] * (O[30] + O[2]) + W[12] * (O[29] + O[2]),
-      O[3] + W[1] * O[3] + W[1] * O[2] + W[5] * (fill0 + O[3]) + W[6] * (fill0 + O[3]) + W[7] * (fill0 + O[3]) + W[8] * (fill0 + O[3]) + W[9] * (O[25] + fill1 + W[18] + O[3]) + W[10] * (O[34] + fill1 + W[19] + O[3]) + W[11] * (O[33] + fill1 + W[20] + O[3]) + W[12] * (O[32] + O[3])⟩)
+      O[3] + W[1] * O[3] + W[1] * O[2] + W[5] * (fill0 + O[3]) + W[6] * (fill0 + O[3]) + W[7] * (fill0 + O[3]) + W[8] * (fill0 + O[3]) + W[9] * (O[25] + fill1 + W[18] + O[3]) + W[10] * (O[34] + fill1 + W[19] + O[3]) + W[11] * (O[33] + fill1 + W[20] + O[3]) + W[12] * (O[32] + O[3]), 0⟩)
     (w2 : W[3] = 1 → mem.read (fp * ((g ^ 2) * oout)) = some ⟨O[4] + W[1] * O[4] + W[1] * O[3],
-      O[5] + W[1] * O[5] + W[1] * O[4]⟩)
+      O[5] + W[1] * O[5] + W[1] * O[4], 0⟩)
     (w3 : W[3] = 1 → mem.read (fp * ((g ^ 3) * oout)) = some ⟨O[6] + W[1] * O[6] + W[1] * O[5],
-      O[7] + W[1] * O[7] + W[1] * O[6]⟩)
+      O[7] + W[1] * O[7] + W[1] * O[6], 0⟩)
     (w4 : W[3] = 1 → mem.read (fp * ((g ^ 4) * oout)) = some ⟨O[8] + W[1] * O[8] + W[1] * O[7],
-      O[9] + W[1] * O[9] + W[1] * O[8]⟩)
+      O[9] + W[1] * O[9] + W[1] * O[8], 0⟩)
     (w5 : W[3] = 1 → mem.read (fp * ((g ^ 5) * oout)) = some ⟨O[10] + W[1] * O[10] + W[1] * O[9],
-      O[11] + W[1] * O[11] + W[1] * O[10]⟩)
+      O[11] + W[1] * O[11] + W[1] * O[10], 0⟩)
     (w6 : W[3] = 1 → mem.read (fp * ((g ^ 6) * oout)) = some ⟨O[12] + W[1] * O[12] + W[1] * O[11],
-      O[13] + W[1] * O[13] + W[1] * O[12]⟩)
+      O[13] + W[1] * O[13] + W[1] * O[12], 0⟩)
     (w7 : W[3] = 1 → mem.read (fp * ((g ^ 7) * oout)) = some ⟨O[14] + W[1] * O[14] + W[1] * O[13],
-      O[15] + W[1] * O[15] + W[1] * O[14]⟩)
+      O[15] + W[1] * O[15] + W[1] * O[14], 0⟩)
     (w8 : W[3] = 1 → mem.read (fp * ((g ^ 8) * oout)) = some ⟨O[16] + W[1] * O[16] + W[1] * O[15],
-      W[1] * O[16]⟩)
+      W[1] * O[16], 0⟩)
     (w9 : W[3] = 1 → mem.read (fp * ((g ^ 9) * oout)) = some ⟨O[17],
-      O[18]⟩)
+      O[18], 0⟩)
     (w10 : W[3] = 1 → mem.read (fp * ((g ^ 10) * oout)) = some ⟨O[19],
-      O[20]⟩)
+      O[20], 0⟩)
     (w11 : W[3] = 1 → mem.read (fp * ((g ^ 11) * oout)) = some ⟨O[21],
-      O[22]⟩)
+      O[22], 0⟩)
     (w12 : W[3] = 1 → mem.read (fp * ((g ^ 12) * oout)) = some ⟨O[23],
-      O[24]⟩) :
+      O[24], 0⟩) :
     KeccakBound mem ⟨pc, fp, F, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W, cnt,
         rbc⟩ ∧
       (W[2] + W[3] = 0 ∨ W[2] + W[3] = 1) ∧ (W[3] = 0 ∨ W[3] = 1) := by
@@ -464,65 +459,65 @@ theorem keccak_holds_of {κ : ℕ} {mem : MemoryImage κ}
     (∃ ins, decode (#v[Opcode.keccak.busCode] ++ #v[om[0], om[1], om[2], om[3], otail, ob8, ocap,
         oout, ox[0], ox[1], F, 0]) = some ins) ∧
       (mem.read (fp * om[0]) = some ⟨L[0] + W[0] * L[0] + W[0] * fill,
-      L[1] + W[0] * L[1] + W[0] * L[0]⟩) ∧
+      L[1] + W[0] * L[1] + W[0] * L[0], 0⟩) ∧
       (mem.read (fp * om[1]) = some ⟨L[2] + W[0] * L[2] + W[0] * L[1],
-      L[3] + W[0] * L[3] + W[0] * L[2]⟩) ∧
+      L[3] + W[0] * L[3] + W[0] * L[2], 0⟩) ∧
       (mem.read (fp * om[2]) = some ⟨L[4] + W[0] * L[4] + W[0] * L[3],
-      L[5] + W[0] * L[5] + W[0] * L[4] + W[4] * L[5]⟩) ∧
+      L[5] + W[0] * L[5] + W[0] * L[4] + W[4] * L[5], 0⟩) ∧
       (mem.read (fp * om[3]) = some ⟨L[6] + W[0] * L[6] + W[0] * L[5] + W[4] * L[6],
-      L[7] + W[0] * L[7] + W[0] * L[6] + W[4] * L[7]⟩) ∧
+      L[7] + W[0] * L[7] + W[0] * L[6] + W[4] * L[7], 0⟩) ∧
       (mem.read (fp * ((g ^ 0) * otail)) = some ⟨L[8] + W[0] * L[8] + W[0] * L[7] + W[4] * L[8],
-      L[9] + W[0] * L[9] + W[0] * L[8] + W[4] * W[14]⟩) ∧
+      L[9] + W[0] * L[9] + W[0] * L[8] + W[4] * W[14], 0⟩) ∧
       (mem.read (fp * ((g ^ 1) * otail)) = some ⟨L[10] + W[0] * L[10] + W[0] * L[9],
-      L[11] + W[0] * L[11] + W[0] * L[10]⟩) ∧
+      L[11] + W[0] * L[11] + W[0] * L[10], 0⟩) ∧
       (mem.read (fp * ((g ^ 2) * otail)) = some ⟨L[12] + W[0] * L[12] + W[0] * L[11],
-      L[13] + W[0] * L[13] + W[0] * L[12]⟩) ∧
+      L[13] + W[0] * L[13] + W[0] * L[12], 0⟩) ∧
       (mem.read (fp * ((g ^ 3) * otail)) = some ⟨L[14] + W[0] * L[14] + W[0] * L[13],
-      L[15] + W[0] * L[15] + W[0] * L[14]⟩) ∧
+      L[15] + W[0] * L[15] + W[0] * L[14], 0⟩) ∧
       (mem.read (fp * ob8) = some ⟨L[16] + W[0] * L[16] + W[0] * L[15],
-      fill + W[0] * fill + W[0] * L[16]⟩) ∧
+      fill + W[0] * fill + W[0] * L[16], 0⟩) ∧
       (mem.read (fp * ((g ^ 0) * ocap)) = some ⟨L[17],
-      L[18]⟩) ∧
+      L[18], 0⟩) ∧
       (mem.read (fp * ((g ^ 1) * ocap)) = some ⟨L[19],
-      L[20]⟩) ∧
+      L[20], 0⟩) ∧
       (mem.read (fp * ((g ^ 2) * ocap)) = some ⟨L[21],
-      L[22]⟩) ∧
+      L[22], 0⟩) ∧
       (mem.read (fp * ((g ^ 3) * ocap)) = some ⟨L[23],
-      L[24]⟩) ∧
+      L[24], 0⟩) ∧
       (mem.read (fp * ((g ^ 0) * ox[0])) = some ⟨W[4] * L[5],
-      W[4] * L[6]⟩) ∧
+      W[4] * L[6], 0⟩) ∧
       (mem.read (fp * ((g ^ 1) * ox[0])) = some ⟨W[4] * W[13],
-      0⟩) ∧
+      0, 0⟩) ∧
       (mem.read (fp * ((g ^ 0) * ox[1])) = some ⟨W[4] * W[15],
-      W[4] * W[16]⟩) ∧
+      W[4] * W[16], 0⟩) ∧
       (mem.read (fp * ((g ^ 1) * ox[1])) = some ⟨W[4] * W[17],
-      0⟩) ∧
+      0, 0⟩) ∧
       (mem.read (fp * ((g ^ 0) * oout)) = some ⟨O[0] + W[1] * O[0] + W[5] * (O[0] + O[0]) + W[6] * (O[28] + W[18] + O[0]) + W[7] * (O[27] + W[19] + O[0]) + W[8] * (O[26] + W[20] + O[0]) + W[9] * (fill0 + O[0]) + W[10] * (fill0 + O[0]) + W[11] * (fill0 + O[0]) + W[12] * (fill0 + O[0]),
-      O[1] + W[1] * O[1] + W[1] * O[0] + W[5] * (O[1] + O[1]) + W[6] * (O[31] + O[1]) + W[7] * (O[30] + O[1]) + W[8] * (O[29] + O[1]) + W[9] * (O[0] + O[1]) + W[10] * (O[28] + W[18] + O[1]) + W[11] * (O[27] + W[19] + O[1]) + W[12] * (O[26] + W[20] + O[1])⟩) ∧
+      O[1] + W[1] * O[1] + W[1] * O[0] + W[5] * (O[1] + O[1]) + W[6] * (O[31] + O[1]) + W[7] * (O[30] + O[1]) + W[8] * (O[29] + O[1]) + W[9] * (O[0] + O[1]) + W[10] * (O[28] + W[18] + O[1]) + W[11] * (O[27] + W[19] + O[1]) + W[12] * (O[26] + W[20] + O[1]), 0⟩) ∧
       (W[2] + W[3] = 1 → mem.read (fp * ((g ^ 1) * oout)) = some ⟨O[2] + W[1] * O[2] + W[1] * O[1] + W[5] * (O[25] + fill1 + W[18] + O[2]) + W[6] * (O[34] + fill1 + W[19] + O[2]) + W[7] * (O[33] + fill1 + W[20] + O[2]) + W[8] * (O[32] + O[2]) + W[9] * (O[1] + O[2]) + W[10] * (O[31] + O[2]) + W[11] * (O[30] + O[2]) + W[12] * (O[29] + O[2]),
-      O[3] + W[1] * O[3] + W[1] * O[2] + W[5] * (fill0 + O[3]) + W[6] * (fill0 + O[3]) + W[7] * (fill0 + O[3]) + W[8] * (fill0 + O[3]) + W[9] * (O[25] + fill1 + W[18] + O[3]) + W[10] * (O[34] + fill1 + W[19] + O[3]) + W[11] * (O[33] + fill1 + W[20] + O[3]) + W[12] * (O[32] + O[3])⟩) ∧
+      O[3] + W[1] * O[3] + W[1] * O[2] + W[5] * (fill0 + O[3]) + W[6] * (fill0 + O[3]) + W[7] * (fill0 + O[3]) + W[8] * (fill0 + O[3]) + W[9] * (O[25] + fill1 + W[18] + O[3]) + W[10] * (O[34] + fill1 + W[19] + O[3]) + W[11] * (O[33] + fill1 + W[20] + O[3]) + W[12] * (O[32] + O[3]), 0⟩) ∧
       (W[3] = 1 → mem.read (fp * ((g ^ 2) * oout)) = some ⟨O[4] + W[1] * O[4] + W[1] * O[3],
-      O[5] + W[1] * O[5] + W[1] * O[4]⟩) ∧
+      O[5] + W[1] * O[5] + W[1] * O[4], 0⟩) ∧
       (W[3] = 1 → mem.read (fp * ((g ^ 3) * oout)) = some ⟨O[6] + W[1] * O[6] + W[1] * O[5],
-      O[7] + W[1] * O[7] + W[1] * O[6]⟩) ∧
+      O[7] + W[1] * O[7] + W[1] * O[6], 0⟩) ∧
       (W[3] = 1 → mem.read (fp * ((g ^ 4) * oout)) = some ⟨O[8] + W[1] * O[8] + W[1] * O[7],
-      O[9] + W[1] * O[9] + W[1] * O[8]⟩) ∧
+      O[9] + W[1] * O[9] + W[1] * O[8], 0⟩) ∧
       (W[3] = 1 → mem.read (fp * ((g ^ 5) * oout)) = some ⟨O[10] + W[1] * O[10] + W[1] * O[9],
-      O[11] + W[1] * O[11] + W[1] * O[10]⟩) ∧
+      O[11] + W[1] * O[11] + W[1] * O[10], 0⟩) ∧
       (W[3] = 1 → mem.read (fp * ((g ^ 6) * oout)) = some ⟨O[12] + W[1] * O[12] + W[1] * O[11],
-      O[13] + W[1] * O[13] + W[1] * O[12]⟩) ∧
+      O[13] + W[1] * O[13] + W[1] * O[12], 0⟩) ∧
       (W[3] = 1 → mem.read (fp * ((g ^ 7) * oout)) = some ⟨O[14] + W[1] * O[14] + W[1] * O[13],
-      O[15] + W[1] * O[15] + W[1] * O[14]⟩) ∧
+      O[15] + W[1] * O[15] + W[1] * O[14], 0⟩) ∧
       (W[3] = 1 → mem.read (fp * ((g ^ 8) * oout)) = some ⟨O[16] + W[1] * O[16] + W[1] * O[15],
-      W[1] * O[16]⟩) ∧
+      W[1] * O[16], 0⟩) ∧
       (W[3] = 1 → mem.read (fp * ((g ^ 9) * oout)) = some ⟨O[17],
-      O[18]⟩) ∧
+      O[18], 0⟩) ∧
       (W[3] = 1 → mem.read (fp * ((g ^ 10) * oout)) = some ⟨O[19],
-      O[20]⟩) ∧
+      O[20], 0⟩) ∧
       (W[3] = 1 → mem.read (fp * ((g ^ 11) * oout)) = some ⟨O[21],
-      O[22]⟩) ∧
+      O[22], 0⟩) ∧
       (W[3] = 1 → mem.read (fp * ((g ^ 12) * oout)) = some ⟨O[23],
-      O[24]⟩) := by
+      O[24], 0⟩) := by
   obtain ⟨-, hinw⟩ := hv
   obtain ⟨f, rfl, hb⟩ := h
   have hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
@@ -557,94 +552,94 @@ def keccakTable : GeneralFormalCircuit K KeccakRow Registers where
         r.fword, 0]
     memRead (r.fp * r.om[0]) r.cnt[0]
       #v[r.lin[0] + r.inw[0] * r.lin[0] + r.inw[0] * r.fill,
-        r.lin[1] + r.inw[0] * r.lin[1] + r.inw[0] * r.lin[0]]
+        r.lin[1] + r.inw[0] * r.lin[1] + r.inw[0] * r.lin[0], 0]
     memRead (r.fp * r.om[1]) r.cnt[1]
       #v[r.lin[2] + r.inw[0] * r.lin[2] + r.inw[0] * r.lin[1],
-        r.lin[3] + r.inw[0] * r.lin[3] + r.inw[0] * r.lin[2]]
+        r.lin[3] + r.inw[0] * r.lin[3] + r.inw[0] * r.lin[2], 0]
     memRead (r.fp * r.om[2]) r.cnt[2]
       #v[r.lin[4] + r.inw[0] * r.lin[4] + r.inw[0] * r.lin[3],
-        r.lin[5] + r.inw[0] * r.lin[5] + r.inw[0] * r.lin[4] + r.inw[4] * r.lin[5]]
+        r.lin[5] + r.inw[0] * r.lin[5] + r.inw[0] * r.lin[4] + r.inw[4] * r.lin[5], 0]
     memRead (r.fp * r.om[3]) r.cnt[3]
       #v[r.lin[6] + r.inw[0] * r.lin[6] + r.inw[0] * r.lin[5] + r.inw[4] * r.lin[6],
-        r.lin[7] + r.inw[0] * r.lin[7] + r.inw[0] * r.lin[6] + r.inw[4] * r.lin[7]]
+        r.lin[7] + r.inw[0] * r.lin[7] + r.inw[0] * r.lin[6] + r.inw[4] * r.lin[7], 0]
     memRead (r.fp * (Expression.const (g ^ 0) * r.otail)) r.cnt[4]
       #v[r.lin[8] + r.inw[0] * r.lin[8] + r.inw[0] * r.lin[7] + r.inw[4] * r.lin[8],
-        r.lin[9] + r.inw[0] * r.lin[9] + r.inw[0] * r.lin[8] + r.inw[4] * r.inw[14]]
+        r.lin[9] + r.inw[0] * r.lin[9] + r.inw[0] * r.lin[8] + r.inw[4] * r.inw[14], 0]
     memRead (r.fp * (Expression.const (g ^ 1) * r.otail)) r.cnt[5]
       #v[r.lin[10] + r.inw[0] * r.lin[10] + r.inw[0] * r.lin[9],
-        r.lin[11] + r.inw[0] * r.lin[11] + r.inw[0] * r.lin[10]]
+        r.lin[11] + r.inw[0] * r.lin[11] + r.inw[0] * r.lin[10], 0]
     memRead (r.fp * (Expression.const (g ^ 2) * r.otail)) r.cnt[6]
       #v[r.lin[12] + r.inw[0] * r.lin[12] + r.inw[0] * r.lin[11],
-        r.lin[13] + r.inw[0] * r.lin[13] + r.inw[0] * r.lin[12]]
+        r.lin[13] + r.inw[0] * r.lin[13] + r.inw[0] * r.lin[12], 0]
     memRead (r.fp * (Expression.const (g ^ 3) * r.otail)) r.cnt[7]
       #v[r.lin[14] + r.inw[0] * r.lin[14] + r.inw[0] * r.lin[13],
-        r.lin[15] + r.inw[0] * r.lin[15] + r.inw[0] * r.lin[14]]
+        r.lin[15] + r.inw[0] * r.lin[15] + r.inw[0] * r.lin[14], 0]
     memRead (r.fp * r.ob8) r.cnt[8]
       #v[r.lin[16] + r.inw[0] * r.lin[16] + r.inw[0] * r.lin[15],
-        r.fill + r.inw[0] * r.fill + r.inw[0] * r.lin[16]]
+        r.fill + r.inw[0] * r.fill + r.inw[0] * r.lin[16], 0]
     memRead (r.fp * (Expression.const (g ^ 0) * r.ocap)) r.cnt[9]
       #v[r.lin[17],
-        r.lin[18]]
+        r.lin[18], 0]
     memRead (r.fp * (Expression.const (g ^ 1) * r.ocap)) r.cnt[10]
       #v[r.lin[19],
-        r.lin[20]]
+        r.lin[20], 0]
     memRead (r.fp * (Expression.const (g ^ 2) * r.ocap)) r.cnt[11]
       #v[r.lin[21],
-        r.lin[22]]
+        r.lin[22], 0]
     memRead (r.fp * (Expression.const (g ^ 3) * r.ocap)) r.cnt[12]
       #v[r.lin[23],
-        r.lin[24]]
+        r.lin[24], 0]
     memRead (r.fp * (Expression.const (g ^ 0) * r.ox[0])) r.cnt[13]
       #v[r.inw[4] * r.lin[5],
-        r.inw[4] * r.lin[6]]
+        r.inw[4] * r.lin[6], 0]
     memRead (r.fp * (Expression.const (g ^ 1) * r.ox[0])) r.cnt[14]
       #v[r.inw[4] * r.inw[13],
-        0]
+        0, 0]
     memRead (r.fp * (Expression.const (g ^ 0) * r.ox[1])) r.cnt[15]
       #v[r.inw[4] * r.inw[15],
-        r.inw[4] * r.inw[16]]
+        r.inw[4] * r.inw[16], 0]
     memRead (r.fp * (Expression.const (g ^ 1) * r.ox[1])) r.cnt[16]
       #v[r.inw[4] * r.inw[17],
-        0]
+        0, 0]
     memRead (r.fp * (Expression.const (g ^ 0) * r.oout)) r.cnt[17]
       #v[r.out[0] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[0] + r.out[0]) + r.inw[6] * (r.out[28] + r.inw[18] + r.out[0]) + r.inw[7] * (r.out[27] + r.inw[19] + r.out[0]) + r.inw[8] * (r.out[26] + r.inw[20] + r.out[0]) + r.inw[9] * (r.fill0 + r.out[0]) + r.inw[10] * (r.fill0 + r.out[0]) + r.inw[11] * (r.fill0 + r.out[0]) + r.inw[12] * (r.fill0 + r.out[0]),
-        r.out[1] + r.inw[1] * r.out[1] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[1] + r.out[1]) + r.inw[6] * (r.out[31] + r.out[1]) + r.inw[7] * (r.out[30] + r.out[1]) + r.inw[8] * (r.out[29] + r.out[1]) + r.inw[9] * (r.out[0] + r.out[1]) + r.inw[10] * (r.out[28] + r.inw[18] + r.out[1]) + r.inw[11] * (r.out[27] + r.inw[19] + r.out[1]) + r.inw[12] * (r.out[26] + r.inw[20] + r.out[1])]
+        r.out[1] + r.inw[1] * r.out[1] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[1] + r.out[1]) + r.inw[6] * (r.out[31] + r.out[1]) + r.inw[7] * (r.out[30] + r.out[1]) + r.inw[8] * (r.out[29] + r.out[1]) + r.inw[9] * (r.out[0] + r.out[1]) + r.inw[10] * (r.out[28] + r.inw[18] + r.out[1]) + r.inw[11] * (r.out[27] + r.inw[19] + r.out[1]) + r.inw[12] * (r.out[26] + r.inw[20] + r.out[1]), 0]
     memReadIf (r.inw[2] + r.inw[3]) (r.fp * (Expression.const (g ^ 1) * r.oout)) r.cnt[18]
       #v[r.out[2] + r.inw[1] * r.out[2] + r.inw[1] * r.out[1] + r.inw[5] * (r.out[25] + r.fill1 + r.inw[18] + r.out[2]) + r.inw[6] * (r.out[34] + r.fill1 + r.inw[19] + r.out[2]) + r.inw[7] * (r.out[33] + r.fill1 + r.inw[20] + r.out[2]) + r.inw[8] * (r.out[32] + r.out[2]) + r.inw[9] * (r.out[1] + r.out[2]) + r.inw[10] * (r.out[31] + r.out[2]) + r.inw[11] * (r.out[30] + r.out[2]) + r.inw[12] * (r.out[29] + r.out[2]),
-        r.out[3] + r.inw[1] * r.out[3] + r.inw[1] * r.out[2] + r.inw[5] * (r.fill0 + r.out[3]) + r.inw[6] * (r.fill0 + r.out[3]) + r.inw[7] * (r.fill0 + r.out[3]) + r.inw[8] * (r.fill0 + r.out[3]) + r.inw[9] * (r.out[25] + r.fill1 + r.inw[18] + r.out[3]) + r.inw[10] * (r.out[34] + r.fill1 + r.inw[19] + r.out[3]) + r.inw[11] * (r.out[33] + r.fill1 + r.inw[20] + r.out[3]) + r.inw[12] * (r.out[32] + r.out[3])]
+        r.out[3] + r.inw[1] * r.out[3] + r.inw[1] * r.out[2] + r.inw[5] * (r.fill0 + r.out[3]) + r.inw[6] * (r.fill0 + r.out[3]) + r.inw[7] * (r.fill0 + r.out[3]) + r.inw[8] * (r.fill0 + r.out[3]) + r.inw[9] * (r.out[25] + r.fill1 + r.inw[18] + r.out[3]) + r.inw[10] * (r.out[34] + r.fill1 + r.inw[19] + r.out[3]) + r.inw[11] * (r.out[33] + r.fill1 + r.inw[20] + r.out[3]) + r.inw[12] * (r.out[32] + r.out[3]), 0]
     memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 2) * r.oout)) r.cnt[19]
       #v[r.out[4] + r.inw[1] * r.out[4] + r.inw[1] * r.out[3],
-        r.out[5] + r.inw[1] * r.out[5] + r.inw[1] * r.out[4]]
+        r.out[5] + r.inw[1] * r.out[5] + r.inw[1] * r.out[4], 0]
     memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 3) * r.oout)) r.cnt[20]
       #v[r.out[6] + r.inw[1] * r.out[6] + r.inw[1] * r.out[5],
-        r.out[7] + r.inw[1] * r.out[7] + r.inw[1] * r.out[6]]
+        r.out[7] + r.inw[1] * r.out[7] + r.inw[1] * r.out[6], 0]
     memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 4) * r.oout)) r.cnt[21]
       #v[r.out[8] + r.inw[1] * r.out[8] + r.inw[1] * r.out[7],
-        r.out[9] + r.inw[1] * r.out[9] + r.inw[1] * r.out[8]]
+        r.out[9] + r.inw[1] * r.out[9] + r.inw[1] * r.out[8], 0]
     memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 5) * r.oout)) r.cnt[22]
       #v[r.out[10] + r.inw[1] * r.out[10] + r.inw[1] * r.out[9],
-        r.out[11] + r.inw[1] * r.out[11] + r.inw[1] * r.out[10]]
+        r.out[11] + r.inw[1] * r.out[11] + r.inw[1] * r.out[10], 0]
     memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 6) * r.oout)) r.cnt[23]
       #v[r.out[12] + r.inw[1] * r.out[12] + r.inw[1] * r.out[11],
-        r.out[13] + r.inw[1] * r.out[13] + r.inw[1] * r.out[12]]
+        r.out[13] + r.inw[1] * r.out[13] + r.inw[1] * r.out[12], 0]
     memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 7) * r.oout)) r.cnt[24]
       #v[r.out[14] + r.inw[1] * r.out[14] + r.inw[1] * r.out[13],
-        r.out[15] + r.inw[1] * r.out[15] + r.inw[1] * r.out[14]]
+        r.out[15] + r.inw[1] * r.out[15] + r.inw[1] * r.out[14], 0]
     memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 8) * r.oout)) r.cnt[25]
       #v[r.out[16] + r.inw[1] * r.out[16] + r.inw[1] * r.out[15],
-        r.inw[1] * r.out[16]]
+        r.inw[1] * r.out[16], 0]
     memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 9) * r.oout)) r.cnt[26]
       #v[r.out[17],
-        r.out[18]]
+        r.out[18], 0]
     memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 10) * r.oout)) r.cnt[27]
       #v[r.out[19],
-        r.out[20]]
+        r.out[20], 0]
     memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 11) * r.oout)) r.cnt[28]
       #v[r.out[21],
-        r.out[22]]
+        r.out[22], 0]
     memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 12) * r.oout)) r.cnt[29]
       #v[r.out[23],
-        r.out[24]]
+        r.out[24], 0]
     pure next
   channelsWithRequirements := [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw, MemPull.toRaw]
   requirementsChannelsLawful input offset := by req_lawful offset

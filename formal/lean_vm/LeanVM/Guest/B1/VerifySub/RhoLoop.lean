@@ -33,24 +33,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- `verify_sub_loop0`'s body. -/
-def rhoBody : List Stmt :=
-  [.atom (.mul (.n 4) (.n 3) (.n 0)), .atom (.load (.n 5) (.n 4) 0),
-    .atom (.mul (.n 6) (.n 2) (.n 0)), .atom (.load (.n 5) (.n 6) 0),
-    .atom (.const (.n 7) (word 2 0)), .atom (.mul (.n 8) (.n 0) (.n 7)),
-    .atom (.add (.n 9) (.n 8) (.n 1)), .atom (.const (.n 10) (word 2 0)),
-    .atom (.mul (.n 11) (.n 0) (.n 10)),
-    .callIf (.n 9) fn_idx% «verify_sub_loop0» [.n 11, .n 1, .n 2, .n 3], .ret []]
-
-noncomputable def rhoCheck : Bool :=
-  fnIs coreProgram (fn_idx% «verify_sub_loop0») ((List.range 4).map V.n) rhoBody
-
-theorem rhoCheck_eq : rhoCheck = true := by decide +kernel
-
-theorem rhoFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_sub_loop0» = some fn ∧
-    fn.params = (List.range 4).map V.n ∧ fn.body = rhoBody :=
-  fnIs_sound rhoCheck_eq
-
 /-- What an iteration at `x` gives: `rho[x] = chi[x]`. -/
 def RhoB (rd : Reader) (rho chi x : E) : Prop :=
   ∃ v, LoadHolds rd (chi * x) 0 v ∧ LoadHolds rd (rho * x) 0 v

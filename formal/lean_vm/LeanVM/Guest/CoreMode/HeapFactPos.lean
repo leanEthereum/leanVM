@@ -28,15 +28,11 @@ what a path has written before each position it runs. Here:
 * `readsOkP_of_pos`: the needs of every event of a path (`ReadsOkP`, `HeapCSpec`'s) written, from each run
   statement's needs written at its position; `wAt_ret`: what is written at a `ret`'s position is written by the path's
   events (its guarantees, `PostOkC`).
-* `HFact.holds_dom` (**dominance**): a fact established by a top-level statement at `q'` (holding at `q' + 1` when
-  `q'` runs) holds at every later position `q` of its block a path runs: a checker's scope `[q' + 1, e)` is enough.
-* Branches: `HFact.cond_zero`, `cond_nonzero`, `cond_arm` (a branch's condition on its positions, `runs_zero`,
-  `runs_sel`), `eq_of_zero` (`zeroEq`'s equation); joins: `HFact.holds_join_ite`, `holds_join_match` (a fact each
-  falling arm establishes by its end holds after the branch), `holds_arm_end` (an arm's top-level fact at its end).
-* At a `ret` (`retC1_ok`'s parts): `HFact.post_at_ret`, `postR_at_ret`, `postP_at_ret` (an own guarantee's instance
+* Branches: `HFact.eq_of_zero` (`zeroEq`'s equation).
+* At a `ret` (`retC1_ok`'s parts): `HFact.post_at_ret` (an own guarantee's instance
   written at the `ret`'s position is written by the path's events), `retEq_of_eq`, `retV_of_sv`, `retM_of_env`.
-* The facts a statement establishes (`HeapCStmt.lean`'s steps, restated): an atom's writes (`HFact.w_after_load`),
-  a call's guarantees at its words (`wAt_call`, `HFact.w_after_post`, `HFact.run_after_postR`), each at `q + 1`.
+* The facts a statement establishes (`HeapCStmt.lean`'s steps, restated): a call's guarantees at its words
+  (`wAt_call`), at `q + 1`.
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -211,7 +207,6 @@ theorem Srt.seq {lo m hi : ℕ} {o k : OutP} (h1 : Srt lo m o.evs) (h2 : Srt m h
   | fall es => exact Srt.pre h1 h2 hl hm
   | ret es _ => exact h1.weaken le_rfl hm
   | stuck => exact .nil
-
 
 theorem OutP.evs_seq {o k : OutP} {x : ℕ × Ev} (h : x ∈ (o.seq k).evs) : x ∈ o.evs ∨ (Falls o.erase ∧ x ∈ k.evs) := by
   cases o with
@@ -516,34 +511,7 @@ theorem readsOkP_of_pos (c : Ctx)
   obtain ⟨q, s, c', hat, hr, hev, hb⟩ := walk_split c p ss hes
   exact ReqOk.mono (fun x hx ↦ writtenC_mono hb hx) (h q s c' hat hr e hev fun e' he' ↦ hM e' (hb e' he'))
 
-/-- **Dominance**: a fact a top-level statement at `q'` establishes (holding from `q' + 1` where `q'` runs) holds
-at each later position `q < e` of its block (`e` its block's end) that the path runs. -/
-theorem HFact.holds_dom {c : Ctx} (hc : c.e = p + sizeL ss) {q' : ℕ} {s' : Stmt} {c' : Ctx}
-    (hat : AtL c p ss q' s' c') {q : ℕ} (hlt : q' < q) (he : q < c'.e) (hr : RunsL σ p ss q) {f : HFact}
-    (hf : RunsL σ p ss q' → f.Holds rd (WAt sigOf H rd σ ws0 p ss (q' + 1)) σ) :
-    f.Holds rd (WAt sigOf H rd σ ws0 p ss q) σ :=
-  (hf (runs_dom hc hat hlt.le he hr)).mono fun _ hx ↦ wAt_mono hlt hx
-
 /-! ## Branches and joins -/
-
-/-- **An `ite`'s guard is `0` on its zero branch.** -/
-theorem HFact.cond_zero {c : Ctx} {t k : ℕ} {z n : List Stmt} {c0 : Ctx} {q : ℕ}
-    (hat : AtL c p ss t (.ite (V.n k) z n) c0) (h1 : t + 1 ≤ q) (h2 : q < t + 1 + sizeL z) (hr : RunsL σ p ss q)
-    {W : K → Prop} : (HFact.cond (.zero k)).Holds rd W σ :=
-  runs_zero hat h1 h2 hr
-
-/-- **An `ite`'s guard is not `0` on its nonzero branch.** -/
-theorem HFact.cond_nonzero {c : Ctx} {t k : ℕ} {z n : List Stmt} {c0 : Ctx} {q : ℕ}
-    (hat : AtL c p ss t (.ite (V.n k) z n) c0) (h1 : t + 1 + sizeL z ≤ q) (h2 : q < t + 1 + sizeL z + sizeL n)
-    (hr : RunsL σ p ss q) {W : K → Prop} : (HFact.cond (.nonzero k)).Holds rd W σ :=
-  runs_nonzero hat h1 h2 hr
-
-/-- **A `match`'s selector is `g^i` on its arm `i`.** -/
-theorem HFact.cond_arm {c : Ctx} {t k : ℕ} {arms : List (List Stmt)} {c0 : Ctx} {q : ℕ}
-    (hat : AtL c p ss t (.match_ (V.n k) arms) c0) (i : ℕ) (h1 : t + 1 + sizeA (arms.take i) ≤ q)
-    (h2 : q < t + 1 + sizeA (arms.take (i + 1))) (hr : RunsL σ p ss q) {W : K → Prop} :
-    (HFact.cond (.arm k i)).Holds rd W σ :=
-  runs_sel hat i h1 h2 hr
 
 /-- **The equation an `ite`'s zero branch keeps** (`zeroEq`): the guard `a + b` being `0`, `a = b` (characteristic
 2). -/
@@ -551,73 +519,13 @@ theorem HFact.eq_of_zero {W : K → Prop} {k : ℕ} {a b : CCell} (hs : (HFact.s
     (h0 : (HFact.cond (.zero k)).Holds rd W σ) : (HFact.eq a b).Holds rd W σ :=
   CoreMode.char2_eq (by rw [← (hs : σ (V.n k) = _)]; exact h0)
 
-/-- **A fact a falling arm establishes at a top-level statement holds at the arm's end**: the arm (of context `ca`,
-its branch before it) falls through, so runs that statement. -/
-theorem HFact.holds_arm_end {a : ℕ} {b : List Stmt} {ca : Ctx} (hca : ca.t < a) {qa : ℕ} {s : Stmt}
-    (hat : AtL ca a b qa s ca) (hf : Falls (walk σ b)) {f : HFact}
-    (hh : RunsL σ a b qa → f.Holds rd (WAt sigOf H rd σ ws0 p ss (qa + 1)) σ) :
-    f.Holds rd (WAt sigOf H rd σ ws0 p ss (a + sizeL b)) σ :=
-  (hh (runsL_of_falls hf hat hca)).mono fun _ hx ↦ wAt_mono (atL_range hat).2 hx
-
-/-- **A join after an `ite`**: a fact each branch establishes by its end, where it is taken and falls through,
-holds at every later position of the `ite`'s block that the path runs. -/
-theorem HFact.holds_join_ite {c : Ctx} {t : ℕ} {x : V} {z n : List Stmt} {c0 : Ctx}
-    (hat : AtL c p ss t (.ite x z n) c0) {q : ℕ} (h1 : t + size (.ite x z n) ≤ q) (h2 : q < c0.e)
-    (hr : RunsL σ p ss q) {f : HFact}
-    (hz : σ x = 0 → Falls (walk σ z) → f.Holds rd (WAt sigOf H rd σ ws0 p ss (t + 1 + sizeL z)) σ)
-    (hn : σ x ≠ 0 → Falls (walk σ n) → f.Holds rd (WAt sigOf H rd σ ws0 p ss (t + 1 + sizeL z + sizeL n)) σ) :
-    f.Holds rd (WAt sigOf H rd σ ws0 p ss q) σ := by
-  have hsz : size (.ite x z n) = sizeL z + sizeL n + 1 := rfl
-  have hf := falls_ite (runsL_after hat h1 h2 hr)
-  by_cases h0 : σ x = 0
-  · exact (hz h0 (hf.1 h0)).mono fun _ hx ↦ wAt_mono (by omega) hx
-  · exact (hn h0 (hf.2 h0)).mono fun _ hx ↦ wAt_mono (by omega) hx
-
-/-- **A join after a `match`**: a fact each arm `i` establishes by its end, where it is taken (`x = g^i`) and falls
-through, holds at every later position of the `match`'s block that the path runs. -/
-theorem HFact.holds_join_match {c : Ctx} {t : ℕ} {x : V} {arms : List (List Stmt)}
-    {c0 : Ctx} (hat : AtL c p ss t (.match_ x arms) c0) {q : ℕ} (h1 : t + size (.match_ x arms) ≤ q) (h2 : q < c0.e)
-    (hr : RunsL σ p ss q) {f : HFact}
-    (ha : ∀ i b, arms[i]? = some b → σ x = ofK (addressOfIndex i) → Falls (walk σ b) →
-      f.Holds rd (WAt sigOf H rd σ ws0 p ss (t + 1 + sizeA (arms.take (i + 1)))) σ) :
-    f.Holds rd (WAt sigOf H rd σ ws0 p ss q) σ := by
-  have hsz : size (.match_ x arms) = sizeA arms + 1 := rfl
-  have hf := runsL_after hat h1 h2 hr
-  simp only [walk1] at hf
-  obtain ⟨i, b, hb, hx, hfb⟩ := walkArms_falls hf
-  rw [Nat.zero_add] at hx
-  have hle := sizeA_take_le arms (i + 1)
-  exact (ha i b hb hx hfb).mono fun _ hx ↦ wAt_mono (by omega) hx
-
 /-! ## The facts a statement establishes -/
-
-/-- **A load's cell is written after it** (`atomC`'s write event): `p·g^off`, `p`'s monomial `m`. -/
-theorem HFact.w_after_load {c : Ctx} {q : ℕ} {d : V} {k off : ℕ} {c' : Ctx}
-    (hat : AtL c p ss q (.atom (.load d (V.n k) off)) c') (hr : RunsL σ p ss q) (hs : walk σ ss ≠ .stuck)
-    {W : K → Prop} {m : CCell} (hm : (HFact.env k m).Holds rd W σ) :
-    (HFact.w (m.shift off)).Holds rd (WAt sigOf H rd σ ws0 p ss (q + 1)) σ :=
-  wAt_after hat hr hs rfl (Or.inl (show (m.shift off).addr σ = cellAt σ (V.n k) off from (cellAt_env hm off).symm))
 
 /-- **A call's guarantees at its words are written after it** (`callC`'s pushes). -/
 theorem wAt_call {c : Ctx} {q : ℕ} {f : FnId} {args rets : List V} {c' : Ctx}
     (hat : AtL c p ss q (.call f args rets) c') (hr : RunsL σ p ss q) (hs : walk σ ss ≠ .stuck) {x : K}
     (hx : PostSet rd (sigOf f) ((args ++ rets).map σ) x) : WAt sigOf H rd σ ws0 p ss (q + 1) x :=
   wAt_after hat hr hs (e := .call f args rets) rfl hx
-
-/-- **A callee's `post` cell, instantiated at a call, is written after it.** -/
-theorem HFact.w_after_post {c : Ctx} {q : ℕ} {f : FnId} {args rets : List V} {c' : Ctx}
-    (hat : AtL c p ss q (.call f args rets) c') (hr : RunsL σ p ss q) (hs : walk σ ss ≠ .stuck) {ms : List CCell}
-    (hms : MsOk (vw σ) ms (slotW ((args ++ rets).map σ))) {cs ci : CCell} (hc : cs ∈ (sigOf f).post)
-    (hi : instC ms cs = some ci) : (HFact.w ci).Holds rd (WAt sigOf H rd σ ws0 p ss (q + 1)) σ :=
-  HFact.w_of_inst hms hi (wAt_call hat hr hs (.inl (.inl ⟨cs, hc, rfl⟩)))
-
-/-- **A callee's `postR` run, instantiated at a call, is written after it.** -/
-theorem HFact.run_after_postR {c : Ctx} {q : ℕ} {f : FnId} {args rets : List V} {c' : Ctx}
-    (hat : AtL c p ss q (.call f args rets) c') (hr : RunsL σ p ss q) (hs : walk σ ss ≠ .stuck) {ms : List CCell}
-    (hms : MsOk (vw σ) ms (slotW ((args ++ rets).map σ))) {r : CRun} (hrr : r ∈ (sigOf f).postR) {R : PRun}
-    (hi : instR ms r = some R) : (HFact.run R).Holds rd (WAt sigOf H rd σ ws0 p ss (q + 1)) σ :=
-  HFact.run_of_inst hms hi fun _ hx ↦ wAt_call hat hr hs (.inl (.inr ⟨r, hrr, hx⟩))
-
 
 /-! ## The own guarantees at a `ret` -/
 
@@ -627,20 +535,6 @@ theorem HFact.post_at_ret {es : List Ev} {vs : List V} (hw : walk σ ss = .ret e
     {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {c c' : CCell} (hi : instC ms c = some c')
     (hf : (HFact.w c').Holds rd (WAt sigOf H rd σ ws0 p ss q) σ) : WrittenC sigOf H rd σ ws0 es (c.addrW (slotW ws)) :=
   wAt_ret hw q (HFact.inst_of_w hms hi hf)
-
-/-- **An own `postR` run at a `ret`**, as `post_at_ret`. -/
-theorem HFact.postR_at_ret {es : List Ev} {vs : List V} (hw : walk σ ss = .ret es vs) {q : ℕ} {ms : List CCell}
-    {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {r : CRun} {R : PRun} (hi : instR ms r = some R)
-    (hf : (HFact.run R).Holds rd (WAt sigOf H rd σ ws0 p ss q) σ) : r.F (WrittenC sigOf H rd σ ws0 es) (slotW ws) :=
-  fun x hx ↦ wAt_ret hw q (HFact.inst_of_run hms hi hf x hx)
-
-/-- **An own `postP` pointer fact at a `ret`**, as `post_at_ret`. -/
-theorem HFact.postP_at_ret {es : List Ev} {vs : List V} (hw : walk σ ss = .ret es vs) {q : ℕ} {ms : List CCell}
-    {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) {c c' : CCell} (hi : instC ms c = some c') {offs : List ℕ}
-    (hf : (HFact.ptr c' offs).Holds rd (WAt sigOf H rd σ ws0 p ss q) σ) :
-    ∀ x, PtrSet rd (c.addrW (slotW ws)) offs x → WrittenC sigOf H rd σ ws0 es x := fun x hx ↦ by
-  have hc : c'.addr σ = c.addrW (slotW ws) := by rw [addr_eq, CCell.addrW, instC_ok hms hi, CCell.addrW]
-  exact wAt_ret hw q (hf x (hc ▸ hx))
 
 /-- **An own equation at return** (`RetEqOk`'s): its instance an equation that holds. -/
 theorem HFact.retEq_of_eq {W : K → Prop} {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws))

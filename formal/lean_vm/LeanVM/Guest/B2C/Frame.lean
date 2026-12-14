@@ -165,8 +165,8 @@ theorem cand_val (hS : ShareOk j) (hC : ChainApart j)
     (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) {Ψ : ℕ → E}
     (hΨ : ∀ u ∈ namedOf (coreOf j).params es vs, 2 ≤ cellJ j u → σ u = Ψ (cellJ j u))
-    (hst : ∀ o a b, (o, PC.k a b) ∈ (plumbOf j).stat → Ψ o =
-        OffsetInstruction.immediateWord a b)
+    (hst : ∀ o a b d, (o, PC.k a b d) ∈ (plumbOf j).stat → Ψ o =
+        OffsetInstruction.immediateWord a b d)
     {v : V} (hv : v ∈ namedOf (coreOf j).params es vs) (h2 : 2 ≤ cellJ j v)
     {x : ℕ × E} (hx : x ∈ nodeE j f σ I) (hxc : x.1 = cellJ j v) : x.2 = σ v := by
   obtain ⟨i, rfl, -, -, -, hc, -, hcert, -⟩ := fn_of_idx hj
@@ -211,10 +211,10 @@ theorem cand_val (hS : ShareOk j) (hC : ChainApart j)
     simp only [List.mem_map] at hx
     obtain ⟨q, hq, rfl⟩ := hx
     simp only at hxc ⊢
-    rcases q with ⟨o, ⟨a, b⟩ | e⟩
+    rcases q with ⟨o, ⟨a, b, d⟩ | e⟩
     · simp only at hxc
       subst hxc
-      rw [hvΨ, hst _ a b hq]; rfl
+      rw [hvΨ, hst _ a b d hq]; rfl
     · simp only at hxc
       have : (fpgCells (plumbOf (i + 1))).testBit o = true :=
         mem_bitsOf (List.mem_filterMap.mpr ⟨_, hq, rfl⟩)
@@ -314,9 +314,9 @@ theorem read_statL {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
   have hval : ∀ u ∈ namedOf (coreOf (i + 1)).params es vs, cellJ (i + 1) u = q.1 → σ u = q.2.word I.fp := by
     intro u hu hcu
     obtain ⟨-, -, hfc, -⟩ := valOk_global hS (namedOf_sub hw hu)
-    rcases q with ⟨o, ⟨a, b⟩ | e⟩
+    rcases q with ⟨o, ⟨a, b, d⟩ | e⟩
     · simp only at hcu ⊢
-      rw [hΨ' u hu (by rw [hcu]; exact h2), hcu, hst o a b hq]; rfl
+      rw [hΨ' u hu (by rw [hcu]; exact h2), hcu, hst o a b d hq]; rfl
     · simp only at hcu
       have : (fpgCells (plumbOf (i + 1))).testBit o = true := mem_bitsOf (List.mem_filterMap.mpr ⟨_, hq, rfl⟩)
       rw [bitN_eq, hcu, this] at hfc; cases hfc

@@ -69,13 +69,14 @@ open Air.Flat (Component EnsembleWitness)
 
 /-! ## The fixture: `mul_128bit_word` with closed walks -/
 
--- The operands and product of the executor test `mul_128bit_word` (`cpu/mod.rs`).
+-- Two three-limb operands and their product, the Rust verifier's `E` product (as in
+-- `tests/LeanVMTests/Arithmetization/Tables.lean`).
 def mulX : E :=
-  E.ofLimbs (K.ofBits 0x0123456789abcdef) (K.ofBits 0xfeedfacedeadbeef)
+  E.ofLimbs (K.ofBits 0x0123456789abcdef) (K.ofBits 0xfeedfacedeadbeef) (K.ofBits 0x0f1e2d3c4b5a6978)
 def mulY : E :=
-  E.ofLimbs (K.ofBits 0x9999aaaabbbbcccc) (K.ofBits 0x13579bdf2468ace0)
+  E.ofLimbs (K.ofBits 0x9999aaaabbbbcccc) (K.ofBits 0x13579bdf2468ace0) (K.ofBits 0x8877665544332211)
 def mulXY : E :=
-  E.ofLimbs (K.ofBits 0x1b4ac62c35ac2ecc) (K.ofBits 0x421e3037aaa197d0)
+  E.ofLimbs (K.ofBits 0x45712c6f821b1e48) (K.ofBits 0xbf09692a72525ac9) (K.ofBits 0x1c0de0acc805725b)
 
 -- The executor test `keccak_permutes_in_both_layouts` at leanVM 4af2cddd, its first permutation
 -- (as in `tests/LeanVMTests/Arithmetization/Tables.lean` and `Semantics/Execution.lean`): the
@@ -83,10 +84,10 @@ def mulXY : E :=
 -- first byte in the tail, its last bit in `b8` (whose free high limb `0x5555` holds no lane), and
 -- a zero capacity; the input lanes they hold in the even layout, and their image under `keccak_f`
 -- (`hash.rs`, computed outside Lean).
-def kA : E := E.ofLimbs (K.ofBits 0x0123456789abcdef) (K.ofBits 0xfedcba9876543210)
-def kB : E := E.ofLimbs (K.ofBits 0xdeadbeefcafebabe) (K.ofBits 0x0badf00d0badf00d)
-def kPad : E := E.ofLimbs (K.ofBits 0x01) 0
-def kEnd : E := E.ofLimbs (K.ofBits 0x8000000000000000) (K.ofBits 0x5555)
+def kA : E := E.ofLimbs (K.ofBits 0x0123456789abcdef) (K.ofBits 0xfedcba9876543210) 0
+def kB : E := E.ofLimbs (K.ofBits 0xdeadbeefcafebabe) (K.ofBits 0x0badf00d0badf00d) 0
+def kPad : E := E.ofLimbs (K.ofBits 0x01) 0 0
+def kEnd : E := E.ofLimbs (K.ofBits 0x8000000000000000) (K.ofBits 0x5555) 0
 
 def kLin : Vector K 25 :=
   #v[K.ofBits 0x123456789abcdef, K.ofBits 0xfedcba9876543210, K.ofBits 0xdeadbeefcafebabe,
@@ -125,7 +126,7 @@ def kInw : Vector K 21 :=
 def mulInput : PublicInput := ⟨![1, 0, K.ofBits 2, 0]⟩
 
 /-- A word of `K` as a cell. -/
-def cellK (a : K) : E := E.ofLimbs a 0
+def cellK (a : K) : E := E.ofLimbs a 0 0
 
 /-- The program: the executor's three instructions in frame `1` (slots `0..2`), a `JUMP` to the
 sentinel (`3`), an `XOR` loop in frame `g^5` (`4`, `5`), a `DEREF` loop in the same frame
@@ -163,7 +164,7 @@ def walkCells (L : Vector K 35) : Array E :=
     0, cellK 1, cellK (addressOfIndex 4), cellK (addressOfIndex 6), 0, 0, cellK (addressOfIndex
         5), 0, 0,
     kA, kB, kPad, 0, 0, 0, kEnd, 0, 0, 0, 0,
-    E.ofLimbs L[0] L[1], E.ofLimbs L[2] L[3], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    E.ofLimbs L[0] L[1] 0, E.ofLimbs L[2] L[3] 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     cellK 1, cellK (addressOfIndex 8), cellK (addressOfIndex 14), cellK 1, cellK (addressOfIndex
         31), cellK 1]).toArray
 
@@ -199,22 +200,23 @@ def bcCntFin (i : Fin (2 ^ walkProg.logSize)) : K := bcCnt i
 -- Frame `1`: the run.
 /-- Slot `0`, `SET_CONSTANT g^2 ← x`, with read count `c` (`1` for the honest prover). -/
 def setRow0 (c : K) : SetRow K :=
-  ⟨addressOfIndex 0, 1, addressOfIndex 2, #v[mulX.limb 0, mulX.limb 1], c, 1⟩
+  ⟨addressOfIndex 0, 1, addressOfIndex 2, #v[mulX.limb 0, mulX.limb 1, mulX.limb 2], c, 1⟩
 /-- Slot `1`, `SET_CONSTANT g^3 ← y`. -/
-def setRow1 : SetRow K := ⟨addressOfIndex 1, 1, addressOfIndex 3, #v[mulY.limb 0, mulY.limb 1], 1, 1⟩
+def setRow1 : SetRow K :=
+  ⟨addressOfIndex 1, 1, addressOfIndex 3, #v[mulY.limb 0, mulY.limb 1, mulY.limb 2], 1, 1⟩
 /-- Slot `2`, `MUL_NATIVE`: the read of `x` with count `rA` (`g` for the honest prover, the
 second read), the second read of `y`, the first of the product. -/
 def mulRow (rA : K) : MulRow K :=
   ⟨addressOfIndex 2, 1, addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, #v[mulX.limb 0,
-      mulX.limb 1],
-    #v[mulY.limb 0, mulY.limb 1], rA, g, 1, 1⟩
+      mulX.limb 1, mulX.limb 2],
+    #v[mulY.limb 0, mulY.limb 1, mulY.limb 2], rA, g, 1, 1⟩
 /-- Slot `3`, the `JUMP` to the sentinel: `(g^3, 1) → (g^31, 1)`. -/
 def jumpRow3 : JumpRow K := ⟨addressOfIndex 3, 1, addressOfIndex 41, addressOfIndex 42,
     addressOfIndex 43, 1, addressOfIndex 31, 1, 1, 1, 1, 1⟩
 
 -- Frame `g^5`: the `XOR` and `DEREF` blocks.
 /-- Slot `4`, `XOR 1 1 1` on the zero cell `g^5`: three reads. -/
-def xorRow : XorRow K := ⟨addressOfIndex 4, addressOfIndex 5, 1, 1, 1, #v[0, 0], #v[0, 0], 1,
+def xorRow : XorRow K := ⟨addressOfIndex 4, addressOfIndex 5, 1, 1, 1, #v[0, 0, 0], #v[0, 0, 0], 1,
     g, g ^ 2, 1⟩
 /-- Slot `5`, the `JUMP` back to slot `4`. -/
 def jumpRow5 : JumpRow K := ⟨addressOfIndex 5, addressOfIndex 5, g, addressOfIndex 2, addressOfIndex
@@ -222,7 +224,7 @@ def jumpRow5 : JumpRow K := ⟨addressOfIndex 5, addressOfIndex 5, g, addressOfI
 /-- Slot `6`, `DEREF` in `cell` mode: the pointer `g^5` at `g^11`, the local and target cell
 both `g^5` (its fourth and fifth reads). -/
 def derefRow : DerefRow K :=
-  ⟨addressOfIndex 6, addressOfIndex 5, addressOfIndex 6, 1, 1, 0, 0, addressOfIndex 5, #v[0, 0],
+  ⟨addressOfIndex 6, addressOfIndex 5, addressOfIndex 6, 1, 1, 0, 0, addressOfIndex 5, #v[0, 0, 0],
       g, g ^ 4, g ^ 3, 1⟩
 /-- Slot `7`, the `JUMP` back to slot `6`. -/
 def jumpRow7 : JumpRow K := ⟨addressOfIndex 7, addressOfIndex 5, g, addressOfIndex 3, addressOfIndex
@@ -263,10 +265,11 @@ theorem jumpRaws_size (rs : List (JumpRow K)) :
 def memRowArr (L : Vector K 35) (cnt : ℕ → K) (i : Fin (2 ^ 16)) : Array K :=
   rawRow (memRowOf (walkImage L) i (cnt i))
 
-/-- The memory row's four cells, without evaluating the block's row list. -/
+/-- The memory row's five cells, without evaluating the block's row list. -/
 theorem memRowArr_eq (L : Vector K 35) (cnt : ℕ → K) (i : Fin (2 ^ 16)) :
     memRowArr L cnt i =
-      #[(walkImage L i).limb 0, (walkImage L i).limb 1, addressOfIndex i, cnt i] := by
+      #[(walkImage L i).limb 0, (walkImage L i).limb 1, (walkImage L i).limb 2, addressOfIndex i,
+        cnt i] := by
   with_unfolding_all rfl
 
 /-- The memory block's rows, with any finalize counts, agree with its fixed index column: the
@@ -456,7 +459,7 @@ theorem walk_memRows (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
   rw [memRows_data, walk_table6, List.map_ofFn, imageRows, List.toArray_ofFn]
   congr 1
   funext i
-  exact rowPrefix_two_rawRow (walkW L c rA cnt) _
+  exact rowPrefix_three_rawRow (walkW L c rA cnt) _
 
 /-- The image the data names, as one equality of dependent pairs. -/
 theorem walk_imageOf (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
@@ -715,11 +718,11 @@ theorem memT_table (L : Vector K 35) (cnt : ℕ → K) :
 
 /-- The seed message of cell `i`: `(g^i, 1, mem[i])`. -/
 def seedMsg (L : Vector K 35) (i : Fin (2 ^ 16)) : Array K :=
-  #[addressOfIndex i, 1, (walkImage L i).limb 0, (walkImage L i).limb 1]
+  #[addressOfIndex i, 1, (walkImage L i).limb 0, (walkImage L i).limb 1, (walkImage L i).limb 2]
 
 /-- The finalize message of cell `i`: `(g^i, cnt i, mem[i])`. -/
 def finMsg (L : Vector K 35) (cnt : ℕ → K) (i : Fin (2 ^ 16)) : Array K :=
-  #[addressOfIndex i, cnt i, (walkImage L i).limb 0, (walkImage L i).limb 1]
+  #[addressOfIndex i, cnt i, (walkImage L i).limb 0, (walkImage L i).limb 1, (walkImage L i).limb 2]
 
 /-- Row `i` of the memory block pushes its seed and pulls its finalize message, over any data. -/
 theorem memRow_sends (L : Vector K 35) (cnt : ℕ → K) (d : ProverData K) (i : Fin (2 ^ 16)) :
@@ -809,12 +812,12 @@ theorem seeds_split (L : Vector K 35) : List.ofFn (seedMsg L) =
 (`g_pow_eq_ofBits`), which the kernel reads without multiplying in `K`. -/
 def seedLit (L : Vector K 35) (i : Fin touched) : Array K :=
   #[K.ofBits (2 ^ (i : ℕ)), 1, (walkImage L (Fin.castAdd untouched i)).limb 0,
-    (walkImage L (Fin.castAdd untouched i)).limb 1]
+    (walkImage L (Fin.castAdd untouched i)).limb 1, (walkImage L (Fin.castAdd untouched i)).limb 2]
 
 /-- The finalize message of touched cell `i`, its address written the same way. -/
 def finLit (L : Vector K 35) (cnt : ℕ → K) (i : Fin touched) : Array K :=
   #[K.ofBits (2 ^ (i : ℕ)), cnt i, (walkImage L (Fin.castAdd untouched i)).limb 0,
-    (walkImage L (Fin.castAdd untouched i)).limb 1]
+    (walkImage L (Fin.castAdd untouched i)).limb 1, (walkImage L (Fin.castAdd untouched i)).limb 2]
 
 theorem seedMsg_castAdd (L : Vector K 35) (i : Fin touched) :
     seedMsg L (Fin.castAdd untouched i) = seedLit L i := by
@@ -837,7 +840,7 @@ theorem fins_split (L : Vector K 35) (cnt : ℕ → K) (h : ∀ i, touched ≤ i
   refine congrArg₂ _ rfl (congrArg _ (funext fun j ↦ ?_))
   show #[addressOfIndex (touched + j), cnt (touched + j), (walkImage L (Fin.natAdd touched
       j)).limb 0,
-    (walkImage L (Fin.natAdd touched j)).limb 1] = _
+    (walkImage L (Fin.natAdd touched j)).limb 1, (walkImage L (Fin.natAdd touched j)).limb 2] = _
   rw [h _ (Nat.le_add_right touched j)]
   rfl
 

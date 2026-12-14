@@ -13,7 +13,7 @@ argument; the compiler specializes the function per distinct constant."""
 
 
 class _Elt:
-    """A 128-bit machine word in E = GF(2^128), represented as a quadratic tower
+    """A 192-bit machine word in E = GF(2^192), represented as a cubic tower
     over K = GF(2^64). Indices and addresses are K-valued powers of GEN, i.e.
     "in the exponent": `GEN ** k` is the k-th index and `x * GEN` its successor.
     A heap pointer is K-valued too; `buf[i]` is the write-once cell at `buf * i`."""
@@ -207,9 +207,9 @@ def assert_gpow(x) -> None:
     _ = x
 
 
-def hint_f128_limbs(dest, value) -> None:
+def hint_limbs(dest, value) -> None:
     """Computed advice: write the first `len(dest)` GF(2^64) coordinate limbs
-    of `value` into a 1-to-2-cell StackBuf. UNCONSTRAINED; callers bind the
+    of `value` into a 1-to-3-cell StackBuf. UNCONSTRAINED; callers bind the
     result with `assert_in_k` and field reconstruction."""
     _ = dest, value
 
@@ -286,7 +286,7 @@ def keccak_row(
     of two words, zero by default). The flags are compile-time:
 
     - `odd`: the message cells in the odd layout (cell 0 holds lane 0 in its
-      high limb, cell c >= 1 lanes 2c - 1 and 2c), else the even one (cell c
+      limb c1, cell c >= 1 lanes 2c - 1 and 2c), else the even one (cell c
       lanes 2c and 2c + 1, cell 8 lane 16 in its low limb).
     - `val` (not with `odd`): input bytes 40..58 are the value in `x0` and
       bytes 58..76 the value in `x1`, each slot holding its 18 bytes at its

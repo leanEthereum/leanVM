@@ -13,7 +13,8 @@ public import LeanVM.Guest.B1.Place.HelperAt
 /-!
 # `level_positions`' exact statement
 
-`CompleteAtPOE`: `CompleteAtPO` by a tree popping nothing whose every node is exact on the memory; `LpAtOE`: the
+`CompleteAtPOE`: `f` complete at every frame pointer, reading `Lin fp` and handing back `Lout fp`, by a tree popping
+nothing whose every node is exact on the memory; `LpAtOE`: the
 helper's placed statement so, at an optional words bound.
 -/
 
@@ -27,19 +28,14 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 @[expose] public section
 
-/-- **`CompleteAtPO` by a tree popping nothing whose every node is exact on the memory.** -/
+/-- **`f` complete at every frame pointer `fp`, reading `Lin fp` and handing back `Lout fp`, by a tree popping nothing
+whose every node is exact on the memory.** -/
 def CompleteAtPOE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
     (Lin : ℕ → Layout) (args : List E) (rets : ℕ → List E) (Lout : ℕ → Layout) (Bd : Option ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout), Within (Lout fp ++ Lown) fp n ∧ DisjL (Lout fp ++ Lown) ∧
     (∀ B ∈ Bd, n ≤ B) ∧ ∀ rd, LowDef k rd → MemL rd (Lout fp ++ Lown ++ Lin fp) →
       RelAtInPE coreProgram fs cert rd (ExactAt coreProgram rd) (RegionL (Lin fp)) (RegionL (Lout fp)) fp n f args
         (rets fp) []
-
-theorem CompleteAtPOE.toPO {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId} {Lin : ℕ → Layout}
-    {args : List E} {rets : ℕ → List E} {Lout : ℕ → Layout} {Bd : Option ℕ} (h : CompleteAtPOE fs cert k f Lin args rets Lout Bd) :
-    CompleteAtPO fs cert k f Lin args rets Lout Bd := fun fp =>
-  let ⟨n, Lown, hW, hD, hB, hr⟩ := h fp
-  ⟨n, Lown, hW, hD, hB, fun rd hl hm => RelAtInT.relAtIn (hr rd hl hm)⟩
 
 /-- **`level_positions` placed at an optional words bound, by a tree popping nothing whose every node is exact on
 the memory**: from the sponge `S0` at `t0`, squeeze `j ≥ 1`'s word the challenge of the squeeze state `j`,
@@ -48,7 +44,7 @@ def LpAtOE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name loop
     (Bd : Option ℕ) : Prop :=
   ∀ (w : ℕ → E) (t0 : E) (S0 : KeccakState) (eq : ℕ) (tabs : E) (Lin : ℕ → Layout),
     (∀ t < S - 1, w (1 + t) = challengeOf (sqStates S0 (t + 1))) →
-    (∀ fp, ∀ k < S * (128 / d), RegionL (Lin fp) (eq + k) ∧ RegionL (Lin fp) (eq + (qWins + k))) →
+    (∀ fp, ∀ k < S * (192 / d), RegionL (Lin fp) (eq + k) ∧ RegionL (Lin fp) (eq + (qWins + k))) →
     (∀ fp, ∀ t < 256, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧
       RegionL (Lin fp) i) →
     (∀ fp, ∀ o, 8 ≤ o → o < 13 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧

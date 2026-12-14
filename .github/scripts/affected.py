@@ -58,7 +58,6 @@ RULES = [
     (r"\.github/.*", NONE, None),
     # Read by `crates/verifier`'s test `whir_table`.
     (r"formal/(?P<project>Statement)/LeanVmVerifier\.lean", RUST, "project"),
-    (r"formal/(?P<project>lean_vm)/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerDeployedTable\.lean", RUST, "project"),
     # `sig_asm` checks the stack budget's copy in it (`formal/lean_sig_asm/run/check-stack-budget.py`).
     (r"formal/lean_sig_asm/TCB\.md", {"sig_asm"}, None),
     (r"formal/lean_vm_asm/TCB\.md", {"vm_asm"}, None),

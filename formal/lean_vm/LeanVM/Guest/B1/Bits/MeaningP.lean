@@ -10,6 +10,9 @@ module
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.ExpTables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import LeanVM.Guest.Data.Consts
 
 /-!
 # Bits, logs and the exponent: meanings
@@ -109,9 +112,8 @@ def log2_SpecP (P : Program) : Prop :=
 
 /-! ## `grind_check` -/
 
-/-- The grinds the guest checks (`grind_check` is inlined at each). -/
-def grindBitsDeployed : List ℕ :=
-  [1, 2, 3, 7, 13, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+/-- The grinds the guest checks (`grind_check` is inlined at each): the WHIR query grind. -/
+def grindBitsDeployed : List ℕ := [guest_const% QUERY_GRIND_BITS]
 
 end
 end LeanVM.Guest.B1

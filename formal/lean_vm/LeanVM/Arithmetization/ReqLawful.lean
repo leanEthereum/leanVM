@@ -88,11 +88,11 @@ theorem reqLawful_pullIf {M : TypeMap} [ProvableType M] {ch : Channel K M} (f : 
 theorem reqLawful_assertZero (e : Expression K) : ReqLawful gs rs (assertZero e) := fun _ ↦ by
   simp [circuit_norm]
 
-theorem reqLawful_memRead (a c : Expression K) (v : Vector (Expression K) 2)
+theorem reqLawful_memRead (a c : Expression K) (v : Vector (Expression K) 3)
     (h₁ : MemPull.toRaw ∈ gs) (h₂ : MemPush.toRaw ∈ rs) : ReqLawful gs rs (memRead a c v) :=
   ReqLawful.bind (reqLawful_pull _ h₁) fun _ ↦ reqLawful_push _ h₂
 
-theorem reqLawful_memReadIf (f a c : Expression K) (v : Vector (Expression K) 2)
+theorem reqLawful_memReadIf (f a c : Expression K) (v : Vector (Expression K) 3)
     (h₁ : MemPull.toRaw ∈ rs) (h₂ : MemPush.toRaw ∈ rs) : ReqLawful gs rs (memReadIf f a c v) :=
   ReqLawful.bind (reqLawful_pullIf _ _ h₁) fun _ ↦ reqLawful_push _ h₂
 

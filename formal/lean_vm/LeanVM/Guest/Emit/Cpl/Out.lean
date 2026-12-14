@@ -239,7 +239,7 @@ theorem keeps_copyBnd (d s : ℕ) (st : St) : Keeps st (copyBnd d s st) := by
 
 theorem adv_withSc {a b : St} (sc : Scope) (h : Adv a b) : Adv a { b with sc := sc } := h.congr rfl rfl rfl rfl rfl
 
-theorem adv_setConst (u : Bool) (c k0 k1 : ℕ) (st : St) : Adv st (setConst u c k0 k1 st) :=
+theorem adv_setConst (u : Bool) (c k0 k1 k2 : ℕ) (st : St) : Adv st (setConst u c k0 k1 k2 st) :=
   (adv_put _ _).trans (adv_fileUnless _ _ _ _)
 
 theorem adv_emitFa (X : Ctx) (src k p : ℕ) (st : St) : Adv st (emitFa X src k p st) := by
@@ -250,7 +250,7 @@ theorem adv_emitFa (X : Ctx) (src k p : ℕ) (st : St) : Adv st (emitFa X src k 
 
 theorem adv_plumb1 (X : Ctx) (p : Plumb) (st : St) : Adv st (plumb1 X p st) := by
   cases p with
-  | const c k0 k1 => exact adv_setConst false c k0 k1 st
+  | const c k0 k1 k2 => exact adv_setConst false c k0 k1 k2 st
   | gp c e => exact (adv_put _ _).trans (adv_setAvail _ _ _)
   | selfFp q o =>
       exact adv_withSc _ (((adv_freshW q st).trans (adv_put (.deref q 0 0 .fp) _)).trans
@@ -317,7 +317,7 @@ macro "adv" : tactic => `(tactic| repeat' first
   | refine Adv.trans ?_ (adv_copyBnd _ _ _)
   | refine Adv.trans ?_ (adv_freshW _ _)
   | refine Adv.trans ?_ (adv_freshL _ _)
-  | refine Adv.trans ?_ (adv_setConst _ _ _ _ _)
+  | refine Adv.trans ?_ (adv_setConst _ _ _ _ _ _)
   | refine Adv.trans ?_ (adv_plumbs _ _ _)
   | refine Adv.trans ?_ (adv_fileFa _ _ _ _)
   | refine Adv.trans ?_ (adv_putArith _ _ _ _)

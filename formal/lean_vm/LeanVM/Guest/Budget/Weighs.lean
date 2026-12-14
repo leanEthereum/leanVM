@@ -15,8 +15,6 @@ public import LeanVM.Guest.Memory.Size
 
 `WeighsLe ω B t`: every valid run of `t` (on any reader, its `HeapBuf`s its paths') weighs at most
 `B` at `ω`. `valid_args_eq`: two valid runs of one tree have the same arguments.
-`weighsLe_of_on`: a tree valid on arguments satisfying `Pre` weighs at most `B` on every run, if
-every valid tree of its function on such arguments does.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -42,14 +40,6 @@ theorem valid_args_eq {t : Tree} {rd rd' : Reader} {args args' rets rets' : List
     rw [hf, Option.some.injEq] at hf'
     subst hf'
     exact hp.symm.trans hp'
-
-/-- **A bound on the valid trees on arguments satisfying `Pre`, for a tree valid on such.** -/
-theorem weighsLe_of_on {ω : FnId → ℕ} {f : FnId} {Pre : List E → Prop} {B : ℕ}
-    (h : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = f → Pre args →
-      t.Valid P rd args rets → t.BufsOk P → t.weight ω ≤ B)
-    {t : Tree} {rd : Reader} {args rets : List E} (hn : t.name = f) (hv : t.Valid P rd args rets)
-    (hp : Pre args) : WeighsLe P ω B t := fun rd' args' rets' hv' hb' =>
-  h rd' t args' rets' hn (valid_args_eq hv hv' ▸ hp) hv' hb'
 
 end
 end LeanVM.Guest.Budget

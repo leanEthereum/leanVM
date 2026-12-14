@@ -69,8 +69,8 @@ theorem lvsAt_suffix {logN lane index : ℕ} {levels : List Whir.Level} {s : Whi
   | 0, hi => ⟨[], by rw [(h.start hi).2.2.2.1]; rfl⟩
   | i + 1, hi => by
     obtain ⟨p, hp⟩ := lvsAt_suffix h i (by omega)
-    obtain ⟨rw, W, -, -, -, hx, -⟩ := h.next i hi
-    exact ⟨p ++ (rw ++ W.words), by rw [hp, hx]; simp⟩
+    obtain ⟨pairs, W, -, -, hx, -⟩ := h.next i hi
+    exact ⟨p ++ (tailWords pairs ++ W.words), by rw [hp, hx]; simp⟩
 
 end
 end LeanVM.Guest.B1.Whir

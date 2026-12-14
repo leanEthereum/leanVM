@@ -28,7 +28,7 @@ open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Memory
 
 /-- Instruction `i` of `__jump_tables` sets cell `jtLo + i` to the word of the table's target there. -/
 noncomputable def slotOk (i : ℕ) : OffsetInstruction → Bool
-  | .set o k0 k1 => o == Data.mainCells + i && k1 == 0 &&
+  | .set o k0 k1 k2 => o == Data.mainCells + i && k1 == 0 && k2 == 0 &&
       match Data.jtTrie.get (Data.mainCells + i) with
       | some t => Data.powTree.find k0 == some t
       | none => false
@@ -39,7 +39,7 @@ private theorem nat_beq (a b : ℕ) : Nat.beq a b = (a == b) :=
 
 /-- `slotOk` on the kernel's own operations. -/
 private noncomputable def slotOkR (i : ℕ) : OffsetInstruction → Bool
-  | .set o k0 k1 => Nat.beq o (Nat.add Data.mainCells i) && Nat.beq k1 0 &&
+  | .set o k0 k1 k2 => Nat.beq o (Nat.add Data.mainCells i) && Nat.beq k1 0 && Nat.beq k2 0 &&
       Option.rec false (fun t ↦ Option.rec false (Nat.beq · t) (Data.powTree.find k0))
         (Data.jtTrie.get (Nat.add Data.mainCells i))
   | _ => false
@@ -47,7 +47,7 @@ private noncomputable def slotOkR (i : ℕ) : OffsetInstruction → Bool
 private theorem slotOkR_eq : slotOkR = slotOk := by
   funext i ins
   cases ins with
-  | set o k0 k1 =>
+  | set o k0 k1 k2 =>
     simp only [slotOkR, slotOk, nat_beq, Nat.add_eq]
     cases Data.jtTrie.get (Data.mainCells + i) <;> cases Data.powTree.find k0 <;> simp
   | _ => rfl
@@ -94,16 +94,16 @@ theorem jt_lt : Data.mainCells + Data.jtSlots < 2 ^ 28 := by
 
 /-- Instruction `i` of `__jump_tables` sets cell `jtLo + i` to `g^t`, `t` the table's target. -/
 theorem f0_slot {i : ℕ} (hi : i < Data.f0.instructionCount) :
-    ∃ k0 t, Data.f0.instructionAt i = .set (Data.mainCells + i) k0 0 ∧
+    ∃ k0 t, Data.f0.instructionAt i = .set (Data.mainCells + i) k0 0 0 ∧
       Data.jtTrie.get (Data.mainCells + i) = some t ∧ Data.powTree.find k0 = some t := by
   have hc := CompiledFunction.getElem?_code
     (CompiledFunction.wellChunked_of_mem (List.mem_cons_self : Data.f0 ∈ Data.functions)) hi
   have hw := walkOk_get jtSlots hc
   rw [Nat.zero_add] at hw
-  rcases h : Data.f0.instructionAt i with _ | _ | ⟨o, k0, k1⟩ | _ | _ | _ | _ <;>
+  rcases h : Data.f0.instructionAt i with _ | _ | ⟨o, k0, k1, k2⟩ | _ | _ | _ | _ <;>
     rw [h] at hw <;> simp only [slotOk, Bool.false_eq_true] at hw
   simp only [Bool.and_eq_true, beq_iff_eq] at hw
-  obtain ⟨⟨rfl, rfl⟩, hw⟩ := hw
+  obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, hw⟩ := hw
   split at hw
   · rename_i t ht
     exact ⟨k0, t, rfl, ht, beq_iff_eq.mp hw⟩

@@ -28,7 +28,7 @@ given `Facts.conts`) into theirs: `siteAt_rows`, `siteAt_line`, `siteAt_pts`,
 
 The functional decoder reads a frame's word of function `j`'s value `v` at `locAt j v`, off the
 packed table of every function's cells (`Guest/DecoderTables/Lanes.lean`). That is the certificate's
-cell `cellOf j v` (`locAt_eq_cellOf`), which each site's literal holds at its reads
+cell `cellOf j v`, which each site's literal holds at its reads
 (`Sites/Cells.lean`), given that the certificates' windows are consecutive (`conts`, the static
 checks'): the sites' cells read what the table does.
 -/
@@ -38,11 +38,6 @@ namespace LeanVM.Guest.Sites
 open LeanVM.Guest.Exec LeanVM.Guest.Check LeanVM.Guest.Fast LeanVM.Guest.DecoderTables
 
 @[expose] public section
-
-/-- **The packed table's cell is the certificate's.** -/
-theorem locAt_eq_cellOf {j : ℕ} (hj : j < nFns) (i : ℕ) : locAt j i = cellOf j i := by
-  rw [locAt_eq (by rw [guestLocsList_length]; exact hj), guestLocsList_eq j hj]
-  rfl
 
 /-- **Every certificate's windows are consecutive**: a function's by its static checks; there are
 none in `__jump_tables`' certificate and past the functions. -/
@@ -174,27 +169,6 @@ section Sigs
 
 open LeanVM.Guest.Fast
 
-/-- `main_loop2`'s words leanXMSS's reader reads, at their cells. -/
-theorem xmssFrame_list : siteList cellTabs.xmssFrame xmssWordsList.length =
-    (List.range xmssWordsList.length).map fun j ↦
-      cellOf (fn_idx% main_loop2) (xmssWordsList.getD j 0) := by
-  refine (siteList_line (xmssFrame_ok conts)).trans ?_
-  simp only [getN_eq]
-
-/-- `main_loop3`'s words leanSPHINCS's reader reads, at their cells. -/
-theorem sphincsFrame_list : siteList cellTabs.sphincsFrame spWordsList.length =
-    (List.range spWordsList.length).map fun j ↦
-      cellOf (fn_idx% main_loop3) (spWordsList.getD j 0) := by
-  refine (siteList_line (sphincsFrame_ok conts)).trans ?_
-  simp only [getN_eq]
-
-/-- `sp_layer`'s words leanSPHINCS's reader reads, at their cells. -/
-theorem layerFrame_list : siteList cellTabs.layerFrame spLayerWordsList.length =
-    (List.range spLayerWordsList.length).map fun j ↦
-      cellOf (fn_idx% sp_layer) (spLayerWordsList.getD j 0) := by
-  refine (siteList_line (layerFrame_ok conts)).trans ?_
-  simp only [getN_eq]
-
 /-- The owner tables hold every entry the readers read. -/
 theorem xmssWordsList_size : xWordsSize ≤ xmssWordsList.length := by decide +kernel
 
@@ -316,9 +290,9 @@ theorem osCallWords_at {j ci t : ℕ} (hj : j < osCallsTab.length) (hci : ci < o
 
 /-- The dispatch's `level_queries` word `t` (`lqVals`). -/
 theorem lqWords_at {j ci t : ℕ} (hj : j < osCallsTab.length) (hci : ci < osMaxCalls)
-    (ht : t < 6) :
-    siteAt cellTabs.lqWords ((j * osMaxCalls + ci) * 6 + t) =
-      cellOf (osCallAt j ci).lq ((lqVals (osCallAt j ci).base).getD t 0) := by
+    (ht : t < 10) :
+    siteAt cellTabs.lqWords ((j * osMaxCalls + ci) * 10 + t) =
+      cellOf (osCallAt j ci).lq ((lqVals (osCallAt j ci)).getD t 0) := by
   obtain ⟨h3, h4⟩ := key_div (j := j) hci
   refine (siteAt_rows (lqWords_ok conts) (key_lt hj hci) ht).trans ?_
   simp only [natSeq_eq, h3, h4, row_val, Nat.zero_add]

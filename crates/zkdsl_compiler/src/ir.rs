@@ -10,8 +10,8 @@ pub(crate) type Off = u32;
 pub(crate) enum KVal {
     /// The stride to the next frame in a reserved loop run.
     FrameSize,
-    /// A 128-bit machine-word constant.
-    Const(F128),
+    /// A 192-bit machine-word constant.
+    Const(F192),
     Entry(String),
     /// The halt sentinel pc `g^{B-1}` (last bytecode slot), fixed once the
     /// padded bytecode size `B` is known. `main` jumps here, with `fp = g^0`, to

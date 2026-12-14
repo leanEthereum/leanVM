@@ -13,7 +13,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `verify_bus_gkr`: the interface
 
-`verify_bus_gkr(fs0, cursor, g_bus_mu, zeta, tabs, stream)` (`lean_ethereum.py`) runs the bus's one GKR grand product over the push, pull and
+`verify_bus_gkr(fs0, cursor, g_bus_mu, zeta, stream)` (`lean_ethereum.py`) runs the bus's one GKR grand product over the push, pull and
 count trees (`verifyGkrGrandProducts`): it reads the shared root and the count root (asserted
 nonzero), runs the root-most layer on its own (binary at an odd depth, else radix four, with
 `gkr_children`, `gkr_product_check`), then the radix-four layers of `verify_bus_gkr_loop0`
@@ -21,9 +21,7 @@ nonzero), runs the root-most layer on its own (binary at an odd depth, else radi
 to its sponge, the cursor past the words it read and a heap buffer of the three trees' values at the
 point.
 
-Every grind of the walk is of `0` bits at the deployed parameters (`grindingBits` of `2`, `3`, `4`
-and `5`), so `fs_grind_squeeze` is a plain permutation there and `tabs` and `stream` go
-unread. At depth `0`
+The walk has no grind, so `stream` goes unread. At depth `0`
 the guest still runs a radix-four root layer where the specification runs none; `verify_sub`
 only calls it at `depth = μ ≥ 16`, so the statement asks `g_bus_mu ≠ 1`.
 -/
@@ -41,13 +39,13 @@ def gkrPhase (depth : ℕ) : VerifierProgram (E × List E × List E) := do
   VerifierProgram.require (r.1 ≠ 0)
   return r
 
-/-- **`verify_bus_gkr`'s outcome** on its arguments `[fs0, cursor, g_bus_mu, zeta, tabs, stream]`,
+/-- **`verify_bus_gkr`'s outcome** on its arguments `[fs0, cursor, g_bus_mu, zeta, stream]`,
 from any sponge `S` the pointer `fs0` names: `g_bus_mu = g^depth` with `depth < 33`; the words `xs`
 at the cursor run `gkrPhase depth` to `(count, point, values)`, ending at a sponge `S'` with nothing
 waiting; the point, of `depth` coordinates, is at `zeta`; and the function returns a pointer naming
 `S'`, the cursor past `xs` and a pointer to the three values. -/
 def GkrOut (rd : Reader) : List E → List E → Prop
-  | [fs0, cur, gmu, zeta, _tabs, _stream], rets =>
+  | [fs0, cur, gmu, zeta, _stream], rets =>
       ∀ S : KeccakState, PtrOf rd fs0 S →
       ∃ (depth : ℕ) (xs : List E) (r : E × List E × List E) (S' : KeccakState) (t' leaves : E),
         gmu = gen ^ depth ∧ depth < 33 ∧ ReadsAt rd cur xs ∧

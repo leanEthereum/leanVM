@@ -2,26 +2,26 @@
 
 //! Proof transport and Fiat-Shamir.
 //!
-//! A proof is bytes read by two cursors until they meet: 16 bytes a scalar, 8 a word. The front cursor reads every
-//! absorbed value, in transcript order. The back cursor reads the Merkle openings from the end, a token at a time: a
-//! row, its words little-endian, or a 32-byte sibling, each the last bytes left. An opening is the rows at the distinct
-//! positions, ascending, then each sibling no path gives, bottom level first, left to right.
+//! A proof is bytes read by two cursors until they meet: 24 bytes a scalar, 32 a digest, 8 a word. The front cursor
+//! reads every absorbed value, in transcript order. The back cursor reads the Merkle openings from the end, a token at
+//! a time: a row, its words little-endian, or a 32-byte sibling, each the last bytes left. An opening is the rows at
+//! the distinct positions, ascending, then each sibling no path gives, bottom level first, left to right.
 
 use crate::field::{E, K};
 use crate::hash::{Digest, STATE_LANES, keccak_f};
 use crate::merkle::{MerklePath, hash_leaf, hash_pair};
-use crate::multilinear::{log2_strict, poly_eval};
+use crate::multilinear::poly_eval;
 use crate::{VerifierError, require};
 
 const DS_OBSERVE: u64 = 1;
-pub(crate) const DS_POW_NONCE: u64 = 4;
-/// Scalars that wait to be absorbed: four, a scalar taking four rate lanes, its two limbs, a zero lane and a tag.
+const DS_POW_NONCE: u64 = 4;
+/// Scalars that wait to be absorbed: four, a scalar taking four rate lanes, its three limbs and a tag.
 pub const RATE_SCALARS: usize = 4;
 
 /// A duplex sponge over Keccak-f\[1600\], in overwrite mode. The rate is lanes 0..16 and the capacity lanes 16..25. A
 /// permutation writes waiting scalar `i` over lanes `4i..4i+4`, zeroes the rest of the rate and keeps the capacity. A
 /// fifth scalar, or a challenge, permutes what waits, and every challenge takes a permutation of its own.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Sponge {
     state: [u64; STATE_LANES],
     pending: [(E, u64); RATE_SCALARS],
@@ -50,13 +50,13 @@ impl Sponge {
     fn duplex(&mut self) {
         self.state[..4 * RATE_SCALARS].fill(0);
         for (i, &(value, tag)) in self.pending[..self.n_pending].iter().enumerate() {
-            self.state[4 * i..4 * i + 4].copy_from_slice(&[value.c0, value.c1, 0, tag]);
+            self.state[4 * i..4 * i + 4].copy_from_slice(&[value.c0, value.c1, value.c2, tag]);
         }
         keccak_f(&mut self.state);
         self.n_pending = 0;
     }
 
-    pub(crate) fn absorb(&mut self, value: E, tag: u64) {
+    fn absorb(&mut self, value: E, tag: u64) {
         assert!(self.ground.is_none(), "a grind is followed by a challenge");
         if self.n_pending == RATE_SCALARS {
             self.duplex();
@@ -72,33 +72,31 @@ impl Sponge {
     pub fn sample(&mut self) -> E {
         self.ground.take().unwrap_or_else(|| {
             self.duplex();
-            E::new(self.state[0], self.state[1])
+            self.challenge()
         })
     }
 
-    /// Absorb a grinding nonce and permute: the output's first two lanes are the next challenge, kept for
-    /// [`Self::sample`], and its third lane is returned, the proof of work.
-    pub(crate) fn absorb_nonce(&mut self, nonce: E) -> u64 {
+    /// The challenge a permutation's output gives: its first two cells as words, `cell_0 + y^2 cell_1`, that is
+    /// `sum_(i < 4) lane_i y^i`, whose limbs are `lane_0 + lane_3`, `lane_1 + lane_3` and `lane_2`.
+    fn challenge(&self) -> E {
+        let s = &self.state;
+        E::new(s[0] ^ s[3], s[1] ^ s[3], s[2])
+    }
+
+    /// Absorb a grinding nonce and permute: the output gives the next challenge, kept for [`Self::sample`], and its
+    /// fourth lane is returned, the proof of work. The challenge stays uniform given that lane.
+    fn absorb_nonce(&mut self, nonce: E) -> u64 {
         self.absorb(nonce, DS_POW_NONCE);
         self.duplex();
-        self.ground = Some(E::new(self.state[0], self.state[1]));
-        self.state[2]
+        self.ground = Some(self.challenge());
+        self.state[3]
     }
 }
 
-/// Round-by-round target (bits): every verifier message's error, after its grind, is at most `2^-SECURITY_BITS`.
-pub const SECURITY_BITS: u32 = 125;
-
-/// The grind before a verifier message whose round-by-round error is `numerator / |E|`, `|E| = 2^128`: the fewest
-/// bits that bring it to `2^-SECURITY_BITS`. A message of degree `d` in its challenges has numerator `d`.
-pub const fn grinding_bits(numerator: u128) -> u32 {
-    let log = if numerator <= 1 {
-        0
-    } else {
-        u128::BITS - (numerator - 1).leading_zeros()
-    };
-    log.saturating_sub(128 - SECURITY_BITS)
-}
+/// Round-by-round target (bits): every verifier message's error is at most `2^-SECURITY_BITS`. Outside the PCS an
+/// error is `N / |E|`, with no list factor as the root's OOD sample binds the commitment to one polynomial: `N < 2^64`
+/// (at most the bus fingerprint's `2^mu`, `mu <= MAX_STACKED_LOG`) and `|E| = 2^192`, so no such message grinds.
+pub const SECURITY_BITS: u32 = 128;
 
 /// What a walk read of the proof: its scalars, and each Merkle opening as one whole path per query, in the order
 /// the verifier sampled them.
@@ -164,9 +162,20 @@ impl<'a> Transcript<'a> {
     }
 
     fn next(&mut self) -> Result<E, VerifierError> {
-        let value = E::new(self.word()?.0, self.word()?.0);
+        let value = E::new(self.word()?.0, self.word()?.0, self.word()?.0);
         self.read.scalars.push(value);
         Ok(value)
+    }
+
+    /// A digest, its four words, observed and recorded as its two halves.
+    pub fn next_digest(&mut self) -> Result<Digest, VerifierError> {
+        let digest = Digest(self.bytes()?);
+        let (low, high) = digest.halves();
+        for half in [low, high] {
+            self.read.scalars.push(half);
+            self.sponge.observe(half);
+        }
+        Ok(digest)
     }
 
     pub fn next_scalar(&mut self) -> Result<E, VerifierError> {
@@ -179,7 +188,7 @@ impl<'a> Transcript<'a> {
         (0..count).map(|_| self.next_scalar()).collect()
     }
 
-    /// The nonce is absorbed with its own tag, and the permutation that draws the next challenge must leave its third
+    /// The nonce is absorbed with its own tag, and the permutation that draws the next challenge must leave its fourth
     /// lane with the low `bits` bits zero. A grind of zero bits is nothing: no nonce, no permutation.
     pub fn grind_check(&mut self, bits: u32) -> Result<(), VerifierError> {
         if bits == 0 {
@@ -194,18 +203,17 @@ impl<'a> Transcript<'a> {
         Ok(())
     }
 
-    /// The leaves at `queries` in a tree of `block_length` leaves, authenticated against `root`: each leaf is
+    /// The leaves at `queries` in a tree of `2^height` leaves, authenticated against `root`: each leaf is
     /// `leaf_words - row_words` zeros, then the row the proof carries. A replay hashes too, to record the paths. Every
-    /// query is below `block_length`, as sampling makes it: a larger one would open the leaf at its residue.
+    /// query is below `2^height`, as sampling makes it: a larger one would open the leaf at its residue.
     pub fn merkle(
         &mut self,
         root: Digest,
-        block_length: u64,
+        height: usize,
         queries: &[u64],
         row_words: usize,
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError> {
-        let height = log2_strict(block_length)?;
         let mut positions = queries.to_vec();
         positions.sort_unstable();
         positions.dedup();
@@ -258,15 +266,14 @@ impl<'a> Transcript<'a> {
         Ok(rows)
     }
 
-    /// returns q(X) := c0 + c1X + c2X^2 + ..., after the round's grind: the round's error is the degree of the whole
-    /// round polynomial, eq factor included, over `|E|`.
+    /// returns q(X) := c0 + c1X + c2X^2 + ...
     pub fn sumcheck_round_poly(
         &mut self,
         count: usize,
         claim: E,
         eq_factor: Option<E>,
     ) -> Result<Vec<E>, VerifierError> {
-        let poly = match eq_factor {
+        Ok(match eq_factor {
             // `q(0) + q(1) == claim`. The transcript contains c0, c2, c3 ...
             None => {
                 let constant = self.next_scalar()?;
@@ -278,9 +285,7 @@ impl<'a> Transcript<'a> {
                 let tail = self.next_scalars(count - 1)?;
                 [vec![claim + eq_factor * tail.iter().sum::<E>()], tail].concat()
             }
-        };
-        self.grind_check(grinding_bits((count - 1 + usize::from(eq_factor.is_some())) as u128))?;
-        Ok(poly)
+        })
     }
 
     /// The cursors meet, nothing of the proof left unread: what the walk read.
@@ -343,7 +348,7 @@ mod tests {
                 let proof: Vec<u8> = tokens.into_iter().rev().flatten().collect();
                 let open = |proof: &[u8], checked: bool| {
                     let mut transcript = Transcript::new(proof, Digest([0; 32]), Digest([0; 32]), checked);
-                    let rows = transcript.merkle(levels[height][0], n, &queries, row_words, leaf_words)?;
+                    let rows = transcript.merkle(levels[height][0], height, &queries, row_words, leaf_words)?;
                     Ok::<_, VerifierError>((rows, transcript.finish()?))
                 };
                 let (rows, read) = open(&proof, true).expect("an honest opening");
@@ -378,7 +383,7 @@ mod tests {
             let mut proof = leaves[(q ^ 1) as usize].0.to_vec();
             proof.extend(leaf(q, 0)[1..].iter().flat_map(|word| word.to_bytes()));
             let mut transcript = Transcript::new(&proof, Digest([0; 32]), Digest([0; 32]), true);
-            transcript.merkle(root, 2, &[q], 2, 3).map(drop)
+            transcript.merkle(root, 1, &[q], 2, 3).map(drop)
         };
         assert_eq!(open(0), Ok(()));
         assert_eq!(open(1), Err(VerifierError::MerkleRootMismatch));

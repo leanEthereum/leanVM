@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Sig.SpValues
 public import LeanVM.Guest.Ref.Keccak
 public import LeanVM.Guest.Ref.Link
 public import LeanVM.Guest.GuestConst
+public import LeanVM.Guest.B1.Sig.ClaimCanonDefs
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 
@@ -40,7 +41,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 @[expose] public section
 
-/-- Dense numbers for the link's bit sets, in the order the names first occur. -/
+/-- Numbers for the link's bit sets, ascending in the order the names first occur. A chain's start
+is `start (2 i)`, `start (2 i + 1)`: the numbers of `cv i v 0` and `cv i v 1` are unused. -/
 instance : Coded XName where
   code
     | .signer => 0
@@ -56,29 +58,30 @@ instance : Coded XName where
     | .rbyte j => 57 + j
     | .dig j => 59 + j
     | .grp g => 61 + g
-    | .rc g j => 79 + 3 * g + j
-    | .st k => 133 + k
-    | .prod g => 216 + g
-    | .encd g => 234 + g
-    | .cv i v u => 252 + 6 * (4 * (256 * (i / 4) + v) + i % 4) + u
-    | .state j => 110844 + j
-    | .cur k => 110961 + k
-    | .sib k => 111025 + k
-    | .q k => 111089 + k
-    | .rcw w j => 111113 + 3 * w + j
-    | .kn j => 111125 + j
-    | .b k => 111129 + k
-    | .keypair => 111133
-    | .tc => 111134
-    | .tpk => 111135
-    | .tt => 111136
-    | .d1 => 111137
-    | .leafBytes => 111138
-    | .c7 => 111139
-    | .xs j => 111140 + j
-    | .p k => 111221 + k
-    | .pow s => 111245 + s
-    | .tmp k => 111258 + k
+    | .start k => 79 + k
+    | .rc g j => 223 + 3 * g + j
+    | .st k => 277 + k
+    | .prod g => 360 + g
+    | .encd g => 378 + g
+    | .cv i v u => 396 + 6 * (4 * (256 * (i / 4) + v) + i % 4) + u
+    | .state j => 110988 + j
+    | .cur k => 111105 + k
+    | .sib k => 111169 + k
+    | .q k => 111233 + k
+    | .rcw w j => 111257 + 3 * w + j
+    | .kn j => 111269 + j
+    | .b k => 111273 + k
+    | .keypair => 111277
+    | .tc => 111278
+    | .tpk => 111279
+    | .tt => 111280
+    | .d1 => 111281
+    | .leafBytes => 111282
+    | .c7 => 111283
+    | .xs j => 111284 + j
+    | .p k => 111365 + k
+    | .pow s => 111389 + s
+    | .tmp k => 111402 + k
 
 /-! ## Constants -/
 
@@ -152,7 +155,7 @@ def xCanon : List (Cmd XName) :=
       ((List.range 13).map xCst) (.mk { val := true, outAll := true }),
     .keccak ([kn 0, kn 0, kn 0, kn 0, xC 2, xC 3, xC 4, xC 5, kn 0] ++ zeroRun ++ zeroRun)
       ((List.range 13).map xCst) (.mk { odd := true, outAll := true }),
-    .eq (xC 4) (.add (.add (xC 15) (.mul (xC 12) (.const (wordN (guest_const% HI32_X16)))))
+    .eq (xC 4) (.add (.add (xC 15) (.mul (xC 12) (.const hi32x16W)))
       (.const (wordN (guest_const% LX_D3_FRAME))))]
 
 /-- The two value reads `A` and `B`, into `spare`, then `c[5]` and `c[7]` rebuilt from their
@@ -163,7 +166,7 @@ def xPieces : List (Cmd XName) :=
     .keccak ([kn 0, kn 0, kn 0, kn 0, xC 13, xC 14, xC 15, xC 16, kn 0] ++ zeroRun ++ [xC 17, xC 18, xC 18, xC 19])
       [.v (.spare 1)] (.mk { val := true }),
     .eq (xC 5) (.add (.add (.add (.const (wordN (guest_const% LX_M0_FRAME))) (.mul (xC 16) (xPow 16)))
-      (.mul (xC 13) (.const (wordN (guest_const% Y_INV))))) (.mul (xC 20) xY)),
+      (.mul (xC 13) (.const yInvW))) (.mul (xC 20) xY)),
     .eq (xC 7) (.add (.add (.add (xC 17) (.mul (xC 18) (xPow 16))) (.mul (xC 19) (xPow 32)))
       (.const (wordN (guest_const% LX_PAD7))))]
 
@@ -173,7 +176,7 @@ def xClaim : List (Cmd XName) :=
   [.load (xC 2) (.v .signer) 0, .load (xC 3) (.v .signer) 1,
     .load (.add (.add (xC 5) (.const (wordN (guest_const% LX_M0_FRAME)))) (xC 17)) (.v .signer) 2,
     .load (xC 6) (.v .signer) 3,
-    .load (.add (.add (xC 18) (.mul (xC 19) (xPow 16))) (.mul (xC 12) (.const (wordN (guest_const% Y_INV)))))
+    .load (.add (.add (xC 18) (.mul (xC 19) (xPow 16))) (.mul (xC 12) (.const yInvW)))
       (.v .signer) 4]
 
 /-- `byte_value(tabs, rand[1 + j])`: the range check, then the window table's word. -/
@@ -209,10 +212,14 @@ def xPrologue : List (Cmd XName) :=
 
 /-! ## The codeword -/
 
-/-- Chain `i` in arm `v` of its group, from its digit `d` (`wots_chain`, three steps): its slots
-`cv i v`, its end into the grid. -/
+/-- Chain `i`'s slot cell `u` in arm `v`: its start `starts[2 i + u]` at `u = 0, 1`, then each
+step's fresh slot. -/
+def xSlot (i v u : ℕ) : Tm XName := if u < 2 then .v (.start (2 * i + u)) else .v (.cv i v u)
+
+/-- Chain `i` in arm `v` of its group, from its digit `d` (`wots_chain`, three steps): its start,
+its slots `cv i v`, its end into the grid. -/
 def xChain (i v d : ℕ) : List (Cmd XName) :=
-  wotsChain (.v (.c 0)) xTc (fun u => .v (.cv i v u)) xGrid i d 3
+  wotsChain (.v (.c 0)) xTc (xSlot i v) xGrid i d 3
 
 /-- The encoding's constant for byte `v` of group `g`: `v` at byte `g mod 16` of its cell. -/
 def encConst (g v : ℕ) : E :=

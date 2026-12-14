@@ -29,10 +29,9 @@ namespace LeanVM.Prover
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier
 
-/-- **The honest prover of the commitment's out-of-domain sample** (`readOod`): a grind, the point
-`z` of the stack's `μ` variables, then the stack's multilinear at `z`; the point and the value. -/
+/-- **The honest prover of the commitment's out-of-domain sample** (`readOod`): the point `z` of the
+stack's `μ` variables, then the stack's multilinear at `z`; the point and the value. -/
 def oodFast (μ : Nat) (stack : Array K) : Script (List E × E) :=
-  (Script.grindBits Whir.oodGrindingBits).bind fun _ ↦
   (Script.sampleN μ).bind fun z ↦
   let value := mleK stack z
   (Script.sendE value).bind fun _ ↦ .ret (z, value)

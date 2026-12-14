@@ -28,9 +28,9 @@ runs from its entry at its frame to its return registers (`main`: to the final r
 its subtree's weight at `pathMax · op`, leaving its returns after its arguments (`inst_runs`).
 The callees' runs (`KidsRun`) are the induction's, each callee an instance at its callee frame
 (`honest_kid`), never `main` (`calls_ne_main`). With the jump table's prologue
-(`runC_jumpTables`, `jtSets`'s `SET`s), `b2_complete` and `b2_count` are `End`'s `b2` and
-`count`. The memory is any that covers the honest writes (`Covers`: `b2_completeL`, `b2_countL`),
-the honest memory itself or its extension by the hints' heap words (`Memory.honestX`).
+(`runC_jumpTables`, `jtSets`'s `SET`s), `b2_completeL` and `b2_countL` are `End`'s `b2` and
+`count` on any memory that covers the honest writes (`Covers`), the honest memory itself or its
+extension by the hints' heap words (`Memory.honestX`).
 -/
 
 namespace LeanVM.Guest.B2C
@@ -89,14 +89,6 @@ theorem entryOf_of {f : FnId} {j : ℕ} (hj : idxOf f = some j) : entryOf f = (f
 theorem entryOf_main : entryOf fn_idx% «main» = mainEntry := by
   rw [entryOf_of idxOf_main]
   rfl
-
-private theorem idxOf_of_find {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) :
-    ∃ j, idxOf f = some j := by
-  cases hj : idxOf f with
-  | none =>
-    rw [find?_none hj] at hf
-    cases hf
-  | some j => exact ⟨j, rfl⟩
 
 /-- The callees of the frames set up: one per call, of its function, valid when entered. -/
 theorem kidsValid_get {P : Core.Program} {rd : Reader} {σ : Val} : ∀ {cs : List Memory.Call} {ks : List Memory.Tree},
@@ -180,17 +172,17 @@ theorem runC_jumpTables {κ : ℕ} {L : MemoryImage κ} (h : JumpTables L) :
       exact RunC.refl _
     | succ i ih =>
       intro hi
-      obtain ⟨o, k0, k1, hins, hq⟩ := End.f0_instr (show i < Data.f0.instructionCount by omega)
+      obtain ⟨o, k0, k1, k2, hins, hq⟩ := End.f0_instr (show i < Data.f0.instructionCount by omega)
       have hf := End.f0_fetch (show i < Data.f0.instructionCount by omega)
       rw [hins] at hf
-      have hH : Holds L i 1 (.set o k0 k1) := by
-        show L.read (1 * addressOfIndex o) = some (OffsetInstruction.immediateWord k0 k1)
+      have hH : Holds L i 1 (.set o k0 k1 k2) := by
+        show L.read (1 * addressOfIndex o) = some (OffsetInstruction.immediateWord k0 k1 k2)
         rw [End.gpow_mul_one]
         exact h _ hq
       have := (ih (by omega)).trans (runC_fallThrough hf (End.f0_pc_lt (by omega)) rfl hH)
       have e : (fun op : Opcode => if op = .setConstant then i + 1 else 0) =
           (fun op : Opcode => if op = .setConstant then i else 0) +
-            (fun op ↦ if op = (OffsetInstruction.set o k0 k1).toLeanIsaInstruction.opcode
+            (fun op ↦ if op = (OffsetInstruction.set o k0 k1 k2).toLeanIsaInstruction.opcode
                 then 1 else 0) := by
         funext op
         by_cases hop : op = .setConstant <;> simp [hop, OffsetInstruction.toLeanIsaInstruction,
@@ -368,21 +360,6 @@ theorem b2_countL (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name
   have := hle op
   unfold cnt
   omega
-
-/-- **B2**: on the honest memory, `main` runs from its entry to the final registers (`End`'s
-`b2`). -/
-theorem b2_complete (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
-    HonestAt coreProgram fs H C hdr T cert rd [] [] →
-      Reach guestProgram (honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram) :=
-  fun hdr rd T hname hH => b2_completeL h hdr rd T hname hH _ hH.toHonest.covers
-
-/-- **B2, counted**: a halting run on the honest memory executes at most `cnt T op` instructions
-of each opcode (`End`'s `count`). -/
-theorem b2_count (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
-    HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
-      run guestProgram (honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
-        ∀ op, (⟨_, honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op :=
-  fun hdr rd T hname hH => b2_countL h hdr rd T hname hH _ hH.toHonest.covers
 
 end
 end LeanVM.Guest.B2C

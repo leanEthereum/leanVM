@@ -78,8 +78,6 @@ def recTms (st : ℕ → X) : List (Tm X) := (List.range keccakState).map fun c 
 def recLoads (st : ℕ → X) (p : Tm X) (o : ℕ) : List (Cmd X) :=
   unroll 0 keccakState fun c => [.load (.v (st c)) p (o + c)]
 
-theorem length_recTms (st : ℕ → X) : (recTms st).length = keccakState := by simp [recTms]
-
 theorem recTms_eval (ρ : X → E) (st : ℕ → X) :
     (recTms st).map (Tm.eval ρ) = (List.range keccakState).map fun c => ρ (st c) := by
   simp [recTms, Tm.eval]

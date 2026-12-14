@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Whir.Witness
 * `callMatch c r q`: the `OsCall` `r` is the dispatch `q` in numbers: its `opening_queries`
   callee's shape, the indices of `level_queries`' specialization, of its `opening_queries`
   callee, of its first position's function and of that callee's loop (`canonIndex`,
-  `Fast/FunctionNames.lean`), the level's sampled queries and base, its depth and cap depth, the
+  `Fast/FunctionNames.lean`), the level's sampled queries and base, its depth and cap depth, its folds, the
   dispatch's arguments' and returns' cells (cells all);
 * `osWordsTab_eq`, `CallsOKN`: the literal tables of `Fast/WhirTables.lean` are the template's at
   every size and rate (`osCfgAt j`: size `j % ligNSizes`, rate index `j / ligNSizes`), by kernel
@@ -63,7 +63,7 @@ noncomputable def callMatch (c : OsCfg) (r : OsCall) : ℕ × OsLv × List V × 
       canonIndex r.first == oqFirstOf (osOqName lvl lv) &&
       canonIndex r.loop == oqLoopOf (osOqName lvl lv) &&
       r.queries == lv.queries && r.base == lvBase lvl && r.depth == lv.depth &&
-      r.cd == lv.capDepth &&
+      r.cd == lv.capDepth && (oqShapeAt r.sh).folds == lv.folds &&
       r.args == args.map vIdx && r.rets == rets.map vIdx && args.all isN && rets.all isN
 
 /-- `canonIndex j = f`, `j` a function's index. -/
@@ -118,14 +118,14 @@ noncomputable def callMatchN (c : OsCfg) (r : OsCall) : ℕ × OsLv × List V ×
       nameIs r.first (oqFirstAt r.sh) &&
       nameIs r.loop (oqLoopAt r.sh) &&
       r.queries == lv.queries && r.base == lvBase lvl && r.depth == lv.depth &&
-      r.cd == lv.capDepth &&
+      r.cd == lv.capDepth && (oqShapeAt r.sh).folds == lv.folds &&
       r.args == args.map vIdx && r.rets == rets.map vIdx && args.all isN && rets.all isN
 
 theorem callMatch_of_N {c : OsCfg} {r : OsCall} {q : ℕ × OsLv × List V × List V}
     (h : callMatchN c r q = true) : callMatch c r q = true := by
   obtain ⟨lvl, lv, args, rets⟩ := q
   simp only [callMatchN, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, hf⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, hf⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h8'⟩, h9⟩, h10⟩, h11⟩, h12⟩ := h
   have he := oqEntry_of_at h1
   have hl : oqLoopOf (osOqName lvl lv) = oqLoopAt r.sh := by rw [oqLoopOf, oqLoopAt, he]
   have hs : oqShapeOf (osOqName lvl lv) = oqShapeAt r.sh := by rw [oqShapeOf, oqShapeAt, he, oqAt]

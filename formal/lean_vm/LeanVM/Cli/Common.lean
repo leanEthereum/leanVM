@@ -43,12 +43,13 @@ def wordsOfBytes (bytes : ByteArray) : Option (Array K) :=
     some ((Array.range (bytes.size / 8)).map fun i ↦ K.ofLane (laneAt bytes (8 * i)))
   else none
 
-/-- An `E` element per sixteen bytes, its limbs `c0, c1`, `none` unless the bytes are whole
-elements. -/
+/-- An `E` element per twenty-four bytes, its limbs `c0, c1, c2`, `none` unless the bytes are
+whole elements. -/
 def scalarsOfBytes (bytes : ByteArray) : Option (Array E) :=
-  if bytes.size % 16 = 0 then
-    some ((Array.range (bytes.size / 16)).map fun i ↦
-      E.ofLimbs (K.ofLane (laneAt bytes (16 * i))) (K.ofLane (laneAt bytes (16 * i + 8))))
+  if bytes.size % 24 = 0 then
+    some ((Array.range (bytes.size / 24)).map fun i ↦
+      E.ofLimbs (K.ofLane (laneAt bytes (24 * i))) (K.ofLane (laneAt bytes (24 * i + 8)))
+        (K.ofLane (laneAt bytes (24 * i + 16))))
   else none
 
 /-! ## Test cases -/
@@ -110,7 +111,7 @@ def instrOf? (e : Array K) : Option LeanIsaInstruction := do
   match op with
   | .xor => some (.xor (x 1) (x 2) (x 3))
   | .mulNative => some (.mulNative (x 1) (x 2) (x 3))
-  | .setConstant => some (.setConstant (x 1) (E.ofLimbs (x 2) (x 3)))
+  | .setConstant => some (.setConstant (x 1) (E.ofLimbs (x 2) (x 3) (x 4)))
   | .deref => do
     let mode ← derefModeOf? (x 4) (x 5)
     some (.deref (x 1) (x 2) (x 3) mode)

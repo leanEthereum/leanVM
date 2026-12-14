@@ -61,13 +61,12 @@ def opStep : Op → List E → VerifierProgramState → Option (Ev × VerifierPr
     | some (n, rest), none => (absorbNonce (m := Option) F s.sponge n).map fun c ↦
       (.grind bits, { s with sponge := c.2, proof := rest })
     | _, _ => none
-  | .commit height width row, _, s => match takeScalar s.proof, s.sponge.ground with
-    | some (x0, rest0), none => match takeScalar rest0 with
-      | some (x1, rest) => (absorb (m := Option) F s.sponge x0 dsObserve).bind fun sp0 ↦
-        (absorb (m := Option) F sp0 x1 dsObserve).map fun sp1 ↦
-          let roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)]
+  | .commit height width row, _, s => match takeDigest s.proof, s.sponge.ground with
+    | some (root, rest), none =>
+      (absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve).bind fun sp0 ↦
+        (absorb (m := Option) F sp0 (digestHalves root).2 dsObserve).map fun sp1 ↦
+          let roots := s.roots ++ [(root, height, width, row)]
           (.commit height width (fun _ ↦ []), { s with sponge := sp1, proof := rest, roots := roots })
-      | none => none
     | _, _ => none
   | .query i depth count, cs, s => match s.roots[i]? with
     | some (_, height, width, row) =>
@@ -87,12 +86,10 @@ def opIn : Op → List E → VerifierProgramState → List KeccakState
       | some sp => [duplexInput sp]
       | none => []
     | _, _ => []
-  | .commit _ _ _, _, s => match takeScalar s.proof, s.sponge.ground with
-    | some (x0, rest0), none => match takeScalar rest0 with
-      | some _ => absorbIn s.sponge ++
-        match absorb (m := Option) F s.sponge x0 dsObserve with
-        | some sp0 => absorbIn sp0
-        | none => []
+  | .commit _ _ _, _, s => match takeDigest s.proof, s.sponge.ground with
+    | some (root, _), none => absorbIn s.sponge ++
+      match absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve with
+      | some sp0 => absorbIn sp0
       | none => []
     | _, _ => []
   | .query _ _ _, _, _ => []
@@ -114,13 +111,12 @@ theorem skelReplay_cons (op : Op) (sk : List Op) (cs : List E) (s : VerifierProg
       rcases hg : s.sponge.ground with _ | c <;> simp only [skelReplay, opStep, hs, hg] <;> try rfl
     rcases absorbNonce (m := Option) F s.sponge x with _ | c <;> rfl
   | commit ht w row =>
-    rcases hs : takeScalar s.proof with _ | ⟨x0, rest0⟩ <;>
+    rcases hs : takeDigest s.proof with _ | ⟨root, rest⟩ <;>
       rcases hg : s.sponge.ground with _ | c <;> simp only [skelReplay, opStep, hs, hg] <;> try rfl
-    rcases takeScalar rest0 with _ | ⟨x1, rest⟩ <;> dsimp only <;> try rfl
-    rcases absorb (m := Option) F s.sponge x0 dsObserve with _ | sp0
+    rcases absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve with _ | sp0
     · rfl
     · simp only [Option.bind_some]
-      rcases absorb (m := Option) F sp0 x1 dsObserve with _ | sp1 <;> rfl
+      rcases absorb (m := Option) F sp0 (digestHalves root).2 dsObserve with _ | sp1 <;> rfl
   | query i depth count =>
     rcases hr : s.roots[i]? with _ | ⟨root, height, width, row⟩ <;>
       simp only [skelReplay, opStep, hr] <;> try rfl
@@ -154,15 +150,14 @@ theorem opStep_congr {F' : KeccakState → Option KeccakState} (op : Op) (cs : L
     · rw [hsp] at h
       rw [absorbNonce_congr n hsp h]
   | commit ht w row =>
-    rcases hs : takeScalar s.proof with _ | ⟨x0, rest0⟩ <;>
+    rcases hs : takeDigest s.proof with _ | ⟨root, rest⟩ <;>
       rcases hg : s.sponge.ground with _ | c <;> simp only [opStep, opIn, hs, hg] at h ⊢
-    rcases hs1 : takeScalar rest0 with _ | ⟨x1, rest⟩ <;> simp only [hs1] at h ⊢
-    rw [absorb_congr x0 dsObserve fun y hy ↦ h y (List.mem_append_left _ hy)]
-    rcases hsp0 : absorb (m := Option) F s.sponge x0 dsObserve with _ | sp0
+    rw [absorb_congr _ dsObserve fun y hy ↦ h y (List.mem_append_left _ hy)]
+    rcases hsp0 : absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve with _ | sp0
     · rfl
     · rw [hsp0] at h
       simp only [Option.bind_some]
-      rw [absorb_congr x1 dsObserve fun y hy ↦ h y (List.mem_append_right _ hy)]
+      rw [absorb_congr _ dsObserve fun y hy ↦ h y (List.mem_append_right _ hy)]
   | query i depth count => rfl
 
 /-- **A returning step's inputs are answered.** -/
@@ -197,10 +192,9 @@ theorem opStep_answered {op : Op} {cs : List E} {s : VerifierProgramState}
       obtain ⟨v, hv, -⟩ := hsp2
       exact ⟨v, hv⟩
   | commit ht w row =>
-    rcases hs : takeScalar s.proof with _ | ⟨x0, rest0⟩ <;>
+    rcases hs : takeDigest s.proof with _ | ⟨root, rest⟩ <;>
       rcases hg : s.sponge.ground with _ | c <;>
       simp only [opStep, opIn, hs, hg, reduceCtorEq] at hr ⊢
-    rcases hs1 : takeScalar rest0 with _ | ⟨x1, rest⟩ <;> simp only [hs1, reduceCtorEq] at hr ⊢
     obtain ⟨sp0, hsp0, hr⟩ := Option.bind_eq_some_iff.mp hr
     obtain ⟨sp1, hsp1, -⟩ := Option.map_eq_some_iff.mp hr
     rw [hsp0]
@@ -453,10 +447,9 @@ theorem opStep_chainTo (hf : ¬ Fail σ ℓ) {op : Op} {cs : List E} {s : Verifi
     rw [hsp1]
     exact ⟨i₂, hc₁.append hc₂, hout₂⟩
   | commit ht w row =>
-    rcases hst : takeScalar s.proof with _ | ⟨x0, rest0⟩ <;>
+    rcases hst : takeDigest s.proof with _ | ⟨root, rest⟩ <;>
       rcases hg : s.sponge.ground with _ | c <;>
       simp only [opStep, opIn, hst, hg, reduceCtorEq] at hr ⊢
-    rcases hst1 : takeScalar rest0 with _ | ⟨x1, rest⟩ <;> simp only [hst1, reduceCtorEq] at hr ⊢
     obtain ⟨sp0, hsp0, hr⟩ := Option.bind_eq_some_iff.mp hr
     obtain ⟨sp1, hsp1, rfl⟩ := Option.map_eq_some_iff.mp hr
     obtain ⟨i₀, hc₀, hout₀⟩ := absorb_chainTo hf hs hsp0
@@ -574,7 +567,7 @@ theorem mapM_readVal_map_blank (h : List Ev) :
   exact mapM_readVal_blankFrom 0 h
 
 /-- **The skeleton parsed without the sponge**, from the front bytes `b` and the roots read so far:
-a read or a proof of work takes a scalar, a commitment two (its root), a sample nothing (its
+a read or a proof of work takes a scalar, a commitment its root's 32 bytes, a sample nothing (its
 challenge left `0`), an opening nothing (its rows, read from the back, left out). The events, the
 front bytes left and the roots. -/
 def skelBlind : List Op → Bytes → List (Digest256 × ℕ × ℕ × ℕ) →
@@ -586,9 +579,8 @@ def skelBlind : List Op → Bytes → List (Digest256 × ℕ × ℕ × ℕ) →
     (skelBlind sk b roots).map fun r ↦ (.sample 0 :: r.1, r.2)
   | .grind bits :: sk, b, roots => (takeScalar b).bind fun p ↦
     (skelBlind sk p.2 roots).map fun r ↦ (.grind bits :: r.1, r.2)
-  | .commit height width row :: sk, b, roots => (takeScalar b).bind fun p0 ↦
-    (takeScalar p0.2).bind fun p1 ↦
-    (skelBlind sk p1.2 (roots ++ [(digestFromHalves (p0.1, p1.1), height, width, row)])).map
+  | .commit height width row :: sk, b, roots => (takeDigest b).bind fun p ↦
+    (skelBlind sk p.2 (roots ++ [(p.1, height, width, row)])).map
       fun r ↦ (.commit height width (fun _ ↦ []) :: r.1, r.2)
   | .query _ _ _ :: sk, b, roots =>
     (skelBlind sk b roots).map fun r ↦ (.query [] :: r.1, r.2)
@@ -619,10 +611,22 @@ theorem takeScalar_append {p e : Bytes} {x : E} {r : Bytes} (h : takeScalar p = 
   · simp [takeScalar, h0, bind] at h
   rcases h1 : takeWord b0 with _ | ⟨c1, b1⟩
   · simp [takeScalar, h0, h1, bind] at h
-  simp only [takeScalar, h0, h1, bind, Option.bind_some, pure, Option.some.injEq,
+  rcases h2 : takeWord b1 with _ | ⟨c2, b2⟩
+  · simp [takeScalar, h0, h1, h2, bind] at h
+  simp only [takeScalar, h0, h1, h2, bind, Option.bind_some, pure, Option.some.injEq,
     Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  simp only [takeScalar, takeWord_append h0, takeWord_append h1, bind, Option.bind_some, pure]
+  simp only [takeScalar, takeWord_append h0, takeWord_append h1, takeWord_append h2, bind,
+    Option.bind_some, pure]
+
+/-- **A root from the front of longer bytes**: the same root, the extra bytes kept. -/
+theorem takeDigest_append {p e : Bytes} {d : Digest256} {r : Bytes}
+    (h : takeDigest p = some (d, r)) : takeDigest (p ++ e) = some (d, r ++ e) := by
+  unfold takeDigest at h ⊢
+  obtain ⟨⟨a, r'⟩, ha, he⟩ := Option.map_eq_some_iff.mp h
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl⟩ := he
+  rw [takeBytes_append ha, Option.map_some]
 
 variable {F : KeccakState → Option KeccakState}
 
@@ -655,16 +659,14 @@ theorem skelBlind_step {op : Op} {sk : List Op} {cs : List E} {s : VerifierProgr
     obtain ⟨rfl, rfl⟩ := he
     exact ⟨ex, by simp only [skelBlind, takeScalar_append hs, Option.bind_some]; rfl⟩
   | commit ht w row =>
-    rcases hs : takeScalar s.proof with _ | ⟨x0, rest0⟩ <;>
+    rcases hs : takeDigest s.proof with _ | ⟨root, rest⟩ <;>
       rcases hg : s.sponge.ground with _ | c <;>
       simp only [opStep, hs, hg, reduceCtorEq] at hr
-    rcases hs1 : takeScalar rest0 with _ | ⟨x1, rest⟩ <;> simp only [hs1, reduceCtorEq] at hr
     obtain ⟨sp0, -, hr⟩ := Option.bind_eq_some_iff.mp hr
     obtain ⟨sp1, -, he⟩ := Option.map_eq_some_iff.mp hr
     simp only [Prod.mk.injEq] at he
     obtain ⟨rfl, rfl⟩ := he
-    exact ⟨ex, by
-      simp only [skelBlind, takeScalar_append hs, takeScalar_append hs1, Option.bind_some]; rfl⟩
+    exact ⟨ex, by simp only [skelBlind, takeDigest_append hs, Option.bind_some]; rfl⟩
   | query i depth count =>
     rcases hro : s.roots[i]? with _ | ⟨root, height, width, row⟩ <;>
       simp only [opStep, hro, reduceCtorEq] at hr
@@ -704,35 +706,37 @@ end Blind
 
 section Known
 
-/-- The rounds of a trace, in order. -/
-def traceRounds : WhirTrace → List FoldRound
-  | .final rounds _ => rounds
-  | .mid rounds _ rest => rounds ++ traceRounds rest
+/-- The rounds' challenges of a trace, in order. -/
+def traceRounds : WhirTrace → List E
+  | .final alphas _ => alphas
+  | .mid alphas rest => alphas ++ traceRounds rest
 
-/-- **`t'` is `t` but in the rounds from the `k`-th on**: the same shape, high parts and final
-polynomial, and the same challenges in the first `k` rounds. -/
+/-- **`t'` is `t` but in the rounds from the `k`-th on**: the same shape and final polynomial, and
+the same challenges in the first `k` rounds. -/
 def TraceAgree : ℕ → WhirTrace → WhirTrace → Prop
   | k, .final r f, .final r' f' => r.length = r'.length ∧ r.take k = r'.take k ∧ f = f'
-  | k, .mid r h t, .mid r' h' t' =>
-    r.length = r'.length ∧ r.take k = r'.take k ∧ h = h' ∧ TraceAgree (k - r.length) t t'
+  | k, .mid r t, .mid r' t' =>
+    r.length = r'.length ∧ r.take k = r'.take k ∧ TraceAgree (k - r.length) t t'
   | _, _, _ => False
 
-theorem length_skFoldRounds : ∀ n, (skFoldRounds n).length = n * skFoldRound.length
-  | 0 => by simp [skFoldRounds]
-  | n + 1 => by rw [skFoldRounds, List.length_append, length_skFoldRounds n, Nat.succ_mul,
-      Nat.add_comm]
-
-theorem skFoldRound_length_pos : 0 < skFoldRound.length := by
-  simp [skFoldRound]
+/-- A fold round's events: its two reads and its challenge. -/
+theorem length_skFolds : ∀ n, (skFolds n).length = n * 3
+  | 0 => rfl
+  | n + 1 => by
+    rw [show skFolds (n + 1) = (skRound 3 false ++ [Op.sample]) ++ skFolds n by
+      simp [skFolds, skSum, List.replicate_succ]]
+    rw [List.length_append, length_skFolds n]
+    simp [skRound]
+    omega
 
 /-- **The rounds of the levels wholly among their history's first `n` events.** -/
 def levelsKnown (logN : ℕ) : ℕ → ℕ → List Whir.Level → ℕ → ℕ
   | _, _, [], _ => 0
-  | _, _, [_], n => n / skFoldRound.length
+  | _, _, [_], n => n / 3
   | index, A, level :: next :: rest, n =>
-    if n < (skFoldRounds level.fold).length then n / skFoldRound.length
+    if n < (skFolds level.fold).length then n / 3
     else level.fold + levelsKnown logN (index + 1) (A + level.fold) (next :: rest)
-      (n - (skFoldRounds level.fold).length - (skMidTail logN index (A + level.fold) level next).length)
+      (n - (skFolds level.fold).length - (skMidTail logN index (A + level.fold) level next).length)
 
 theorem levelsKnown_zero (logN : ℕ) : ∀ (index A : ℕ) (levels : List Whir.Level),
     levelsKnown logN index A levels 0 = 0
@@ -744,11 +748,8 @@ theorem levelsKnown_zero (logN : ℕ) : ∀ (index A : ℕ) (levels : List Whir.
     · exact Nat.zero_div _
     · rename_i h
       have h0 : level.fold = 0 := by
-        rw [length_skFoldRounds] at h
-        have := skFoldRound_length_pos
-        rcases Nat.eq_zero_or_pos level.fold with h' | h'
-        · exact h'
-        · exact absurd (Nat.mul_pos h' this) (by omega)
+        rw [length_skFolds] at h
+        omega
       rw [h0, Nat.zero_sub, Nat.zero_sub, levelsKnown_zero logN _ _ (next :: rest)]
 
 /-- **The rounds of the cut body wholly among its history's first `n` events.** -/
@@ -757,63 +758,53 @@ def bodyKnown (layout : Verifier.Layout) (ρ n : ℕ) : ℕ :=
   | some config => levelsKnown layout.stackLog 0 0 config (n - (skBodyHead layout ρ).length)
   | none => 0
 
-theorem decRound_blankFrom {k : ℕ} {h : List Ev} {r : FoldRound} (hd : decRound h = some r) :
-    ∃ r', decRound (blankFrom k h) = some r' ∧ (h.length ≤ k → r' = r) := by
-  have hsv : ∀ (j : ℕ) (l : List Ev) (c : E), l.head?.bind Ev.sampleVal = some c →
-      ∃ c', (blankFrom j l).head?.bind Ev.sampleVal = some c' := by
-    intro j l c hl
-    rcases l with _ | ⟨e, l⟩
-    · simp at hl
-    · cases e <;> simp only [List.head?_cons, Option.bind_some, Ev.sampleVal, reduceCtorEq] at hl
-      cases j <;> simp [blankFrom, Ev.blank, Ev.sampleVal]
-  simp only [decRound] at hd ⊢
-  obtain ⟨a, ha, hd⟩ := Option.bind_eq_some_iff.mp hd
-  obtain ⟨b, hb, hab⟩ := Option.map_eq_some_iff.mp hd
-  simp only [blankFrom_drop]
-  obtain ⟨a', ha'⟩ := hsv _ _ a ha
-  obtain ⟨b', hb'⟩ := hsv _ _ b hb
-  refine ⟨⟨a', b'⟩, by rw [ha', Option.bind_some, hb', Option.map_some], fun hk ↦ ?_⟩
-  rw [blankFrom_of_le (by simp only [List.length_drop]; omega), ha] at ha'
-  rw [blankFrom_of_le (by simp only [List.length_drop]; omega), hb] at hb'
-  cases ha'
-  cases hb'
-  exact hab
+/-- A challenge read off the front of a history survives blanking, unchanged where it is known. -/
+theorem sample_blankFrom {j : ℕ} {l : List Ev} {c : E}
+    (hl : (l.take 1).head?.bind Ev.sampleVal = some c) :
+    ∃ c', ((blankFrom j l).take 1).head?.bind Ev.sampleVal = some c' ∧ (1 ≤ j → c' = c) := by
+  rcases l with _ | ⟨e, l⟩
+  · simp at hl
+  · cases e <;> simp only [List.take_succ_cons, List.head?_cons, Option.bind_some, Ev.sampleVal,
+      reduceCtorEq] at hl
+    cases j with
+    | zero => exact ⟨0, by simp [blankFrom, Ev.blank, Ev.sampleVal], fun h ↦ absurd h (by omega)⟩
+    | succ j => exact ⟨c, by simp [blankFrom, Ev.sampleVal, hl], fun _ ↦ rfl⟩
 
-theorem length_of_decRounds : ∀ {n : ℕ} {h : List Ev} {rs : List FoldRound},
-    decRounds n h = some rs → rs.length = n
+theorem length_of_decFolds : ∀ {n : ℕ} {h : List Ev} {rs : List E},
+    decFolds n h = some rs → rs.length = n
   | 0, h, rs, hd => by
-    simp only [decRounds, Option.some.injEq] at hd
+    simp only [decFolds, Option.some.injEq] at hd
     subst hd
     rfl
   | n + 1, h, rs, hd => by
-    simp only [decRounds] at hd
+    simp only [decFolds] at hd
     obtain ⟨r, -, hd⟩ := Option.bind_eq_some_iff.mp hd
     obtain ⟨rs', hrs', rfl⟩ := Option.map_eq_some_iff.mp hd
-    rw [List.length_cons, length_of_decRounds hrs']
+    rw [List.length_cons, length_of_decFolds hrs']
 
-theorem decRounds_blankFrom : ∀ {n k : ℕ} {h : List Ev} {rs : List FoldRound},
-    decRounds n h = some rs → ∃ rs', decRounds n (blankFrom k h) = some rs' ∧
-      rs'.length = rs.length ∧ rs'.take (k / skFoldRound.length) = rs.take (k / skFoldRound.length)
+theorem decFolds_blankFrom : ∀ {n k : ℕ} {h : List Ev} {rs : List E},
+    decFolds n h = some rs → ∃ rs', decFolds n (blankFrom k h) = some rs' ∧
+      rs'.length = rs.length ∧ rs'.take (k / 3) = rs.take (k / 3)
   | 0, k, h, rs, hd => by
-    simp only [decRounds, Option.some.injEq] at hd
+    simp only [decFolds, Option.some.injEq] at hd
     subst hd
     exact ⟨[], rfl, rfl, rfl⟩
   | n + 1, k, h, rs, hd => by
-    simp only [decRounds] at hd ⊢
+    have hL : (skRound 3 false).length = 2 := rfl
+    simp only [decFolds, hL] at hd ⊢
     obtain ⟨r, hr, hd⟩ := Option.bind_eq_some_iff.mp hd
     obtain ⟨rs₁, hrs₁, rfl⟩ := Option.map_eq_some_iff.mp hd
-    obtain ⟨r', hr', hrr⟩ := decRound_blankFrom (k := k) hr
-    obtain ⟨rs₁', hrs₁', hl, ht⟩ :=
-      decRounds_blankFrom (k := k - skFoldRound.length) hrs₁
-    rw [blankFrom_take, hr', Option.bind_some, blankFrom_drop, blankFrom_take, hrs₁',
+    obtain ⟨r', hr', hrr⟩ := sample_blankFrom (j := k - 2) hr
+    obtain ⟨rs₁', hrs₁', hl, ht⟩ := decFolds_blankFrom (k := k - 2 - 1) hrs₁
+    rw [blankFrom_drop, hr', Option.bind_some, blankFrom_drop, blankFrom_take, hrs₁',
       Option.map_some]
     refine ⟨r' :: rs₁', rfl, by simp [hl], ?_⟩
-    by_cases hk : k < skFoldRound.length
+    by_cases hk : k < 3
     · rw [Nat.div_eq_of_lt hk]
       rfl
     · push Not at hk
-      rw [Nat.div_eq_sub_div skFoldRound_length_pos hk, List.take_succ_cons, List.take_succ_cons,
-        ht, hrr (by simp only [List.length_take]; omega)]
+      rw [Nat.div_eq_sub_div (by norm_num) hk, List.take_succ_cons, List.take_succ_cons,
+        show k - 3 = k - 2 - 1 by omega, ht, hrr (by omega)]
 
 theorem decLevels_blankFrom (logN : ℕ) : ∀ {index A : ℕ} {levels : List Whir.Level} {k : ℕ}
     {h : List Ev} {t : WhirTrace}, decLevels logN index A levels h = some t →
@@ -824,48 +815,43 @@ theorem decLevels_blankFrom (logN : ℕ) : ∀ {index A : ℕ} {levels : List Wh
     simp only [decLevels] at hd ⊢
     obtain ⟨rs, hrs, hd⟩ := Option.bind_eq_some_iff.mp hd
     obtain ⟨f, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
-    obtain ⟨rs', hrs', hl, ht⟩ := decRounds_blankFrom (k := k) hrs
+    obtain ⟨rs', hrs', hl, ht⟩ := decFolds_blankFrom (k := k) hrs
     rw [blankFrom_take, hrs', Option.bind_some, blankFrom_drop, blankFrom_take,
       mapM_readVal_blankFrom, hf, Option.map_some]
     exact ⟨_, rfl, hl, ht, rfl⟩
   | index, A, level :: next :: rest, k, h, t, hd => by
     simp only [decLevels] at hd ⊢
     obtain ⟨rs, hrs, hd⟩ := Option.bind_eq_some_iff.mp hd
-    obtain ⟨high, hhigh, hd⟩ := Option.bind_eq_some_iff.mp hd
     obtain ⟨t₁, ht₁, rfl⟩ := Option.map_eq_some_iff.mp hd
-    obtain ⟨rs', hrs', hl, ht⟩ := decRounds_blankFrom (k := k) hrs
+    obtain ⟨rs', hrs', hl, ht⟩ := decFolds_blankFrom (k := k) hrs
     obtain ⟨t₁', ht₁', hag⟩ := decLevels_blankFrom logN (k := k -
-      (skFoldRounds level.fold).length - (skMidTail logN index (A + level.fold) level next).length) ht₁
-    have hhigh' : ∀ m l, decHigh level.fold (blankFrom m l) = decHigh level.fold l := by
-      intro m l
-      simp only [decHigh, blankFrom_drop, blankFrom_take, mapM_readVal_blankFrom]
-    rw [blankFrom_take, hrs', Option.bind_some, blankFrom_drop, blankFrom_take, hhigh', hhigh,
-      Option.bind_some, blankFrom_drop, blankFrom_take, Nat.sub_sub, ← Nat.sub_sub, ht₁',
-      Option.map_some]
+      (skFolds level.fold).length - (skMidTail logN index (A + level.fold) level next).length) ht₁
+    rw [blankFrom_take, hrs', Option.bind_some, blankFrom_drop, blankFrom_drop, blankFrom_take,
+      Nat.sub_sub, ← Nat.sub_sub, ht₁', Option.map_some]
     refine ⟨_, rfl, ?_⟩
-    have hlen := length_of_decRounds hrs
+    have hlen := length_of_decFolds hrs
     rw [levelsKnown]
     split
     · rename_i hk
-      have hlt : k / skFoldRound.length < level.fold := by
-        rw [length_skFoldRounds] at hk
-        exact (Nat.div_lt_iff_lt_mul skFoldRound_length_pos).mpr hk
-      have hz : k - (skFoldRounds level.fold).length -
+      have hlt : k / 3 < level.fold := by
+        rw [length_skFolds] at hk
+        omega
+      have hz : k - (skFolds level.fold).length -
           (skMidTail logN index (A + level.fold) level next).length = 0 := by omega
       rw [hz, levelsKnown_zero] at hag
-      refine ⟨hl, ht, rfl, ?_⟩
-      rw [hl, hlen, show k / skFoldRound.length - level.fold = 0 by omega]
+      refine ⟨hl, ht, ?_⟩
+      rw [hl, hlen, show k / 3 - level.fold = 0 by omega]
       exact hag
     · rename_i hk
       push Not at hk
-      have hge : level.fold ≤ k / skFoldRound.length := by
-        rw [length_skFoldRounds] at hk
-        exact (Nat.le_div_iff_mul_le skFoldRound_length_pos).mpr hk
+      have hge : level.fold ≤ k / 3 := by
+        rw [length_skFolds] at hk
+        omega
       have hall : rs' = rs := by
         rw [List.take_of_length_le (by omega), List.take_of_length_le (by omega)] at ht
         exact ht
       subst hall
-      refine ⟨rfl, rfl, rfl, ?_⟩
+      refine ⟨rfl, rfl, ?_⟩
       rw [hlen, Nat.add_sub_cancel_left]
       exact hag
 
@@ -882,31 +868,20 @@ theorem decBody_blankFrom {layout : Verifier.Layout} {ρ k : ℕ} {h : List Ev} 
   · simp only [hc, Option.bind_some] at hd ⊢
     exact decLevels_blankFrom layout.stackLog hd
 
-theorem decRound_length {x : List Ev} {r : FoldRound} (hd : decRound x = some r) :
-    skFoldRound.length ≤ x.length := by
-  simp only [decRound] at hd
-  obtain ⟨a, -, hd⟩ := Option.bind_eq_some_iff.mp hd
-  obtain ⟨b, hb, -⟩ := Option.map_eq_some_iff.mp hd
-  have hne : ((x.drop (4 + (skGrind Whir.foldGrindingBits).length)).drop 1) ≠ [] := by
-    intro h0
-    rw [h0] at hb
-    simp at hb
-  have hlen : skFoldRound.length = 4 + (skGrind Whir.foldGrindingBits).length + 2 := by
-    simp only [skFoldRound, List.length_append, List.length_replicate, List.length_cons,
-      List.length_nil]
-  have := List.length_pos_iff.mpr hne
-  simp only [List.length_drop] at this
-  omega
-
-theorem decRounds_length_le : ∀ {n : ℕ} {h : List Ev} {rs : List FoldRound},
-    decRounds n h = some rs → n * skFoldRound.length ≤ h.length
+theorem decFolds_length_le : ∀ {n : ℕ} {h : List Ev} {rs : List E},
+    decFolds n h = some rs → n * 3 ≤ h.length
   | 0, _, _, _ => by simp
   | n + 1, h, rs, hd => by
-    simp only [decRounds] at hd
+    have hL : (skRound 3 false).length = 2 := rfl
+    simp only [decFolds, hL] at hd
     obtain ⟨r, hr, hd⟩ := Option.bind_eq_some_iff.mp hd
     obtain ⟨rs₁, hrs₁, -⟩ := Option.map_eq_some_iff.mp hd
-    have h1 := decRound_length hr
-    have h2 := decRounds_length_le hrs₁
+    have hne : (h.drop 2).take 1 ≠ [] := by
+      intro h0
+      rw [h0] at hr
+      simp at hr
+    have h1 := List.length_pos_iff.mpr hne
+    have h2 := decFolds_length_le hrs₁
     simp only [List.length_take, List.length_drop] at h1 h2
     rw [Nat.succ_mul]
     omega
@@ -916,14 +891,11 @@ theorem levelsKnown_mono (logN : ℕ) : ∀ {index A : ℕ} {levels : List Whir.
   | _, _, [], _, _, _ => le_rfl
   | _, _, [_], m, n, hmn => Nat.div_le_div_right hmn
   | index, A, level :: next :: rest, m, n, hmn => by
-    have hL := skFoldRound_length_pos
     simp only [levelsKnown]
     split <;> split
     · exact Nat.div_le_div_right hmn
     · rename_i hm hn
-      have : m / skFoldRound.length < level.fold := by
-        rw [length_skFoldRounds] at hm
-        exact (Nat.div_lt_iff_lt_mul hL).mpr hm
+      rw [length_skFolds] at hm
       omega
     · omega
     · exact Nat.add_le_add_left (levelsKnown_mono logN (by omega)) _
@@ -937,23 +909,22 @@ theorem decLevels_known (logN : ℕ) : ∀ {index A : ℕ} {levels : List Whir.L
     simp only [decLevels] at hd
     obtain ⟨rs, hrs, hd⟩ := Option.bind_eq_some_iff.mp hd
     obtain ⟨f, -, rfl⟩ := Option.map_eq_some_iff.mp hd
-    have h1 := decRounds_length_le hrs
-    simp only [List.length_take] at h1
-    simp only [traceRounds, levelsKnown, length_of_decRounds hrs]
-    exact (Nat.le_div_iff_mul_le skFoldRound_length_pos).mpr (by omega)
+    have h1 := decFolds_length_le hrs
+    simp only [List.length_take, length_skFolds] at h1
+    simp only [traceRounds, levelsKnown, length_of_decFolds hrs]
+    omega
   | index, A, level :: next :: rest, h, t, hd => by
     simp only [decLevels] at hd
     obtain ⟨rs, hrs, hd⟩ := Option.bind_eq_some_iff.mp hd
-    obtain ⟨high, -, hd⟩ := Option.bind_eq_some_iff.mp hd
     obtain ⟨t₁, ht₁, rfl⟩ := Option.map_eq_some_iff.mp hd
-    have h1 := decRounds_length_le hrs
-    simp only [List.length_take] at h1
-    have hR : (skFoldRounds level.fold).length ≤ h.length := by
-      rw [length_skFoldRounds]; omega
-    have hR' : ¬ h.length < (skFoldRounds level.fold).length := Nat.not_lt.mpr hR
+    have h1 := decFolds_length_le hrs
+    simp only [List.length_take, length_skFolds] at h1
+    have hR : (skFolds level.fold).length ≤ h.length := by
+      rw [length_skFolds]; omega
+    have hR' : ¬ h.length < (skFolds level.fold).length := Nat.not_lt.mpr hR
     have ih := decLevels_known logN ht₁
     simp only [List.length_take, List.length_drop] at ih
-    simp only [traceRounds, List.length_append, length_of_decRounds hrs, levelsKnown, hR',
+    simp only [traceRounds, List.length_append, length_of_decFolds hrs, levelsKnown, hR',
       ↓reduceIte]
     exact Nat.add_le_add_left (ih.trans (levelsKnown_mono logN (by omega))) _
 
@@ -999,6 +970,13 @@ def replayUpToS (F : KeccakState → Option KeccakState) (bytecode : List K)
     (skelBlind u₂.2.1 u₂.2.2.proof u₂.2.2.roots).map fun b₂ ↦
       ⟨a, u₂.1 ++ b₂.1, u₂.1.length, b₂.2.2⟩
   else
+    (skelBlind (skBody a.1 a.2) b₁.2.1 b₁.2.2).map fun b₂ ↦ ⟨a, b₂.1, 0, b₂.2.2⟩
+
+/-- **The replay with no sponge at all**, where the seed is unknown: the announced sizes and the
+body parsed from the front of the proof without the sponge, no round known. -/
+def blindReplay (bytecode : List K) (π : Proof) : Option UpTo :=
+  (skelBlind skSizes π []).bind fun b₁ ↦
+  (decSizes bytecode b₁.1).bind fun a ↦
     (skelBlind (skBody a.1 a.2) b₁.2.1 b₁.2.2).map fun b₂ ↦ ⟨a, b₂.1, 0, b₂.2.2⟩
 
 variable {F₀ F : KeccakState → Option KeccakState}
@@ -1081,7 +1059,7 @@ theorem replayU_cut_split {bytecode : List K} {pd : Digest256} {s : VerifierProg
 /-- **The partial replay of the cut verifier gives the true trace but in its unknown rounds**:
 where the replay of the cut verifier on `F` returns its trace, the partial replay on answers `F`
 extends gives the sizes and the roots, and its body's trace is the
-true one in shape, high parts, final polynomial and the challenges of its first `knownRounds`
+true one in shape, final polynomial and the challenges of its first `knownRounds`
 rounds. -/
 theorem replayUpToS_cut (hF : ∀ x v, F₀ x = some v → F x = some v) {bytecode : List K}
     {pd : Digest256} {s : VerifierProgramState} {a : Verifier.Layout × ℕ} {tr : WhirTrace}
@@ -1093,6 +1071,36 @@ theorem replayUpToS_cut (hF : ∀ x v, F₀ x = some v → F x = some v) {byteco
   obtain ⟨k, hu, -⟩ := replayUpToS_spec hF h₁ ha h₂
   obtain ⟨t, ht, hag⟩ := decBody_blankFrom (k := k) hd
   exact ⟨_, t, hu, rfl, rfl, ht, hag⟩
+
+/-- **The blind replay is the true one with its challenges dropped**: where the replay of the
+sizes' and the body's skeletons from a state of the proof `π` with no root returns, the blind
+replay gives the sizes, the body's history blank from its start, and the roots. -/
+theorem blindReplay_spec {bytecode : List K} {π : Proof} {s : VerifierProgramState}
+    (hpr : s.proof = π) (hro : s.roots = []) {hs : List Ev} {s₁ : VerifierProgramState}
+    {a : Verifier.Layout × ℕ} {hb : List Ev} {s' : VerifierProgramState}
+    (h₁ : skelReplay F skSizes [] s = some (hs, s₁)) (ha : decSizes bytecode hs = some a)
+    (h₂ : skelReplay F (skBody a.1 a.2) [] s₁ = some (hb, s')) :
+    blindReplay bytecode π = some ⟨a, blankFrom 0 hb, 0, s'.roots⟩ := by
+  obtain ⟨e₁, hb₁⟩ := skelBlind_true h₁ []
+  rw [List.append_nil, hpr, hro] at hb₁
+  obtain ⟨e₂, hb₂⟩ := skelBlind_true h₂ e₁
+  have hsz : decSizes bytecode (hs.map Ev.blank) = some a := by
+    rw [← ha]
+    simp only [decSizes, mapM_readVal_map_blank]
+  simp only [blindReplay, hb₁, Option.bind_some, hsz, hb₂, Option.map_some, blankFrom_zero]
+
+/-- **The blind replay of the cut verifier gives the true trace but in its rounds**, where the
+replay of the cut verifier from a state of the proof `π` with no root returns: the sizes, the
+roots, and a trace of the true one's shape and final polynomial, no round known. -/
+theorem blindReplay_cut {bytecode : List K} {pd : Digest256} {π : Proof}
+    {s : VerifierProgramState} (hpr : s.proof = π) (hro : s.roots = [])
+    {a : Verifier.Layout × ℕ} {tr : WhirTrace} {s' : VerifierProgramState}
+    (hrep : replayU F (leanVmProgramCut bytecode pd) s = some ((true, (a, tr)), s')) :
+    ∃ u t, blindReplay bytecode π = some u ∧ u.sizes = a ∧ u.roots = s'.roots ∧
+      decBody a.1 a.2 u.body = some t ∧ TraceAgree u.knownRounds t tr := by
+  obtain ⟨hs, s₁, hb, h₁, ha, h₂, hd⟩ := replayU_cut_split hrep
+  obtain ⟨t, ht, hag⟩ := decBody_blankFrom (k := 0) hd
+  exact ⟨_, t, blindReplay_spec hpr hro h₁ ha h₂, rfl, rfl, ht, hag⟩
 
 end Cut
 

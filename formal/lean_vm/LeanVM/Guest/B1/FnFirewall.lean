@@ -5,8 +5,6 @@ import LeanVM.Guest.B1.Fs.Message
 import LeanVM.Guest.B1.Whir.DataAll
 import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.B1.Whir.HelperTables
-import LeanVM.Guest.B1.Whir.Round
-import LeanVM.Guest.B1.Whir.RoundComplete
 import LeanVM.Guest.B1.Whir.Loops
 import LeanVM.Guest.B1.Whir.SqLoop
 import LeanVM.Guest.B1.Whir.ResLoop
@@ -49,7 +47,6 @@ import LeanVM.Guest.B1.Opening.Level
 import LeanVM.Guest.B1.Opening.Level0
 import LeanVM.Guest.B1.Opening.Level0T
 import LeanVM.Guest.B1.Opening.LoopFrames
-import LeanVM.Guest.B1.Opening.Meaning
 import LeanVM.Guest.B1.Opening.Nodes
 import LeanVM.Guest.B1.Opening.NovelEval
 import LeanVM.Guest.B1.Opening.NovelSum
@@ -74,7 +71,7 @@ import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Opening.Witness
 import LeanVM.Guest.B1.Sumcheck.MeaningP
 import LeanVM.Guest.B1.Sumcheck.Run
-import LeanVM.Guest.B1.Fs.TailRoundP
+import LeanVM.Guest.B1.Fs.PlainRoundP
 import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.Whir.Bases
 import LeanVM.Guest.B1.Whir.CAtoms
@@ -110,9 +107,7 @@ import LeanVM.Guest.B1.Whir.Config
 import LeanVM.Guest.B1.Whir.FinishSplit
 import LeanVM.Guest.B1.Whir.Flat
 import LeanVM.Guest.B1.Whir.Flatness
-import LeanVM.Guest.B1.Whir.Folds
 import LeanVM.Guest.B1.Whir.HelperT
-import LeanVM.Guest.B1.Whir.HsScale
 import LeanVM.Guest.B1.Whir.Interface
 import LeanVM.Guest.B1.Whir.InterfaceW
 import LeanVM.Guest.B1.Whir.Lam
@@ -210,7 +205,6 @@ import LeanVM.Guest.B1.VerifySub.Sizes
 import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.B1.Common.HashPair
 import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.B1.Common.Loops
 import LeanVM.Guest.B1.Common.MemSize
 import LeanVM.Guest.B1.Common.Phase
 import LeanVM.Guest.B1.Common.Run
@@ -254,7 +248,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Opening.Level0, []),
     (`LeanVM.Guest.B1.Opening.Level0T, []),
     (`LeanVM.Guest.B1.Opening.LoopFrames, []),
-    (`LeanVM.Guest.B1.Opening.Meaning, []),
     (`LeanVM.Guest.B1.Opening.Nodes, []),
     (`LeanVM.Guest.B1.Opening.NovelEval, []),
     (`LeanVM.Guest.B1.Opening.NovelSum, []),
@@ -279,7 +272,7 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Opening.Witness, []),
     (`LeanVM.Guest.B1.Sumcheck.MeaningP, []),
     (`LeanVM.Guest.B1.Sumcheck.Run, []),
-    (`LeanVM.Guest.B1.Fs.TailRoundP, [`opening_tail_round]),
+    (`LeanVM.Guest.B1.Fs.PlainRoundP, [`plain_round]),
     (`LeanVM.Guest.B1.Fs.Templates, []),
     (`LeanVM.Guest.B1.Whir.Bases, []),
     (`LeanVM.Guest.B1.Whir.CAtoms, []),
@@ -295,7 +288,7 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.CHead, []),
     (`LeanVM.Guest.B1.Whir.CInv, []),
     (`LeanVM.Guest.B1.Whir.CInvLadder, []),
-    (`LeanVM.Guest.B1.Whir.CInvLast, [`opening_tail_round]),
+    (`LeanVM.Guest.B1.Whir.CInvLast, [`plain_round]),
     (`LeanVM.Guest.B1.Whir.CInvLevel, []),
     (`LeanVM.Guest.B1.Whir.CInvRound, []),
     (`LeanVM.Guest.B1.Whir.CLevel, []),
@@ -307,7 +300,7 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.CRounds, []),
     (`LeanVM.Guest.B1.Whir.CRoundsA, []),
     (`LeanVM.Guest.B1.Whir.CSqLoop, []),
-    (`LeanVM.Guest.B1.Whir.CTail, [`opening_tail_round]),
+    (`LeanVM.Guest.B1.Whir.CTail, [`plain_round]),
     (`LeanVM.Guest.B1.Whir.CVal, []),
     (`LeanVM.Guest.B1.Whir.Commit, []),
     (`LeanVM.Guest.B1.Whir.CompleteIface, []),
@@ -315,13 +308,11 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.FinishSplit, []),
     (`LeanVM.Guest.B1.Whir.Flat, []),
     (`LeanVM.Guest.B1.Whir.Flatness, []),
-    (`LeanVM.Guest.B1.Whir.Folds, []),
     (`LeanVM.Guest.B1.Whir.HelperT, []),
-    (`LeanVM.Guest.B1.Whir.HsScale, []),
     (`LeanVM.Guest.B1.Whir.Interface, []),
     (`LeanVM.Guest.B1.Whir.InterfaceW, []),
     (`LeanVM.Guest.B1.Whir.Lam, []),
-    (`LeanVM.Guest.B1.Whir.LastRun, [`opening_tail_round]),
+    (`LeanVM.Guest.B1.Whir.LastRun, [`plain_round]),
     (`LeanVM.Guest.B1.Whir.LevelB, []),
     (`LeanVM.Guest.B1.Whir.LevelRun, []),
     (`LeanVM.Guest.B1.Whir.LevelSpec, []),
@@ -342,7 +333,7 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.TableKeysLp, []),
     (`LeanVM.Guest.B1.Whir.TableKeysLq, []),
     (`LeanVM.Guest.B1.Whir.TableKeysLr, []),
-    (`LeanVM.Guest.B1.Whir.TailRun, [`opening_tail_round]),
+    (`LeanVM.Guest.B1.Whir.TailRun, [`plain_round]),
     (`LeanVM.Guest.B1.Whir.Template, []),
     (`LeanVM.Guest.B1.Whir.Vanish, []),
     (`LeanVM.Guest.B1.Whir.VanishCert, []),
@@ -403,7 +394,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Common.Atoms, []),
     (`LeanVM.Guest.B1.Common.HashPair, []),
     (`LeanVM.Guest.B1.Common.Basic, []),
-    (`LeanVM.Guest.B1.Common.Loops, []),
     (`LeanVM.Guest.B1.Common.MemSize, []),
     (`LeanVM.Guest.B1.Common.Phase, []),
     (`LeanVM.Guest.B1.Common.Run, []),
@@ -427,8 +417,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Opening.Level0Body, none, []),
     (Q ++ `QueryWindowsBody, none, []),
     (W ++ `HelperTables, some [], []),
-    (W ++ `Round, some [], []), (W ++ `RoundSound, some [], []),
-    (W ++ `RoundComplete, some [], []),
     (W ++ `Loops, some [], []), (W ++ `SqLoop, some [], []), (W ++ `ResLoop, some [], []),
     (W ++ `LpSound, some [], []), (W ++ `LqSound, some [], []), (W ++ `LrSound, some [], [])] ++
     single.map fun (m, ks) ↦ (m, some ks, [])

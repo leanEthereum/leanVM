@@ -105,23 +105,10 @@ impl Digest {
         std::array::from_fn(|i| u64::from_le_bytes(self.0.as_chunks().0[i]))
     }
 
-    /// Its two 128-bit halves, the one form a digest travels in.
+    /// Its two 128-bit halves, each a scalar with a zero top limb: the form the transcript observes it in.
     pub fn halves(&self) -> (E, E) {
         let [w0, w1, w2, w3] = self.words();
-        (E::new(w0, w1), E::new(w2, w3))
-    }
-
-    pub fn from_halves(low: E, high: E) -> Self {
-        let mut value = [0u8; 32];
-        for (bytes, word) in value
-            .as_chunks_mut()
-            .0
-            .iter_mut()
-            .zip([low.c0, low.c1, high.c0, high.c1])
-        {
-            *bytes = word.to_le_bytes();
-        }
-        Self(value)
+        (E::new(w0, w1, 0), E::new(w2, w3, 0))
     }
 }
 

@@ -46,10 +46,10 @@ indexes the potential by the number of queries still allowed, `Φ n s`, and asks
 query take `Φ (n + 1)` down to `Φ n` in expectation and that more budget never lowers the
 potential. The final bound is then `Φ Q s₀` (`lintegral_run_le_of_budgeted`). Two instances
 are provided: the constant form `Φ n s = Φ s + n · δ` (`IsLazyBudgetedPotential.ofFreshStep`),
-and the size-capped form (`IsLazyBudgetedPotential.ofFreshStepBelow`), where the step bound is
-needed only at states of size below a cap `N`, for a size that a fresh query raises by at most
-one, such as the length of a log. The capped form serves an increment `δ` that holds only while
-the state is small, such as a failure probability proportional to the log length.
+and the size-indexed form (`IsLazyBudgetedPotential.ofFreshStepAt`), for a size that a fresh query
+raises by one, such as the length of a log, and an increment `δ k` at states of size `k`, such as a
+failure probability proportional to the log length: `Φ n s = Φ s + δ (size s) + ⋯ +
+δ (size s + n - 1)`.
 
 Potentials need not be indicator functions. A potential may be a conditional probability: the
 probability, given the current state, that the remaining fresh queries complete a bad pattern.
@@ -150,40 +150,27 @@ theorem IsLazyBudgetedPotential.ofFreshStep {Φ : σ → ℝ≥0∞} {δ : ℝ�
         rw [add_assoc, Nat.cast_succ, add_one_mul, add_comm δ]
   mono n s := by gcongr; exact_mod_cast Nat.le_succ n
 
-/-- **The size-capped potential.** For a state size that a fresh query raises by at most one,
-a step bound needed only at states of size below `N` gives a budgeted potential: `Φ s + n · δ`
-while `size s + n ≤ N`, and `⊤` beyond. -/
-theorem IsLazyBudgetedPotential.ofFreshStepBelow {Φ : σ → ℝ≥0∞} {δ : ℝ≥0∞}
-    (size : σ → ℕ) (N : ℕ)
-    (hsize : ∀ s t u, lookup s t = none → size (record s t u) ≤ size s + 1)
-    (h : ∀ (s : σ) (t : spec.Domain), size s < N → lookup s t = none →
-      (∑ u, Φ (record s t u)) / Fintype.card (spec.Range t) ≤ Φ s + δ) :
+/-- **The size-indexed potential.** For a state size that a fresh query raises by one, a step
+bound `δ k` at states of size `k` gives a budgeted potential: `Φ s` plus the increments of the
+next `n` sizes, `δ (size s) + ⋯ + δ (size s + n - 1)`. -/
+theorem IsLazyBudgetedPotential.ofFreshStepAt {Φ : σ → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (size : σ → ℕ)
+    (hsize : ∀ s t u, lookup s t = none → size (record s t u) = size s + 1)
+    (h : ∀ (s : σ) (t : spec.Domain), lookup s t = none →
+      (∑ u, Φ (record s t u)) / Fintype.card (spec.Range t) ≤ Φ s + δ (size s)) :
     IsLazyBudgetedPotential lookup record
-      (fun n s ↦ if size s + n ≤ N then Φ s + n * δ else ⊤) where
+      (fun n s ↦ Φ s + ∑ i ∈ Finset.range n, δ (size s + i)) where
   fresh n s t hs := by
-    by_cases hN : size s + (n + 1) ≤ N
-    · rw [ite_eq_left hN]
-      calc (∑ u, (if size (record s t u) + n ≤ N then Φ (record s t u) + n * δ else ⊤))
-            / Fintype.card (spec.Range t)
-          = (∑ u, (Φ (record s t u) + n * δ)) / Fintype.card (spec.Range t) := by
-            congr 1
-            refine Finset.sum_congr rfl fun u _ ↦ ite_eq_left ?_
-            have := hsize s t u hs
-            omega
-        _ = (∑ u, Φ (record s t u)) / Fintype.card (spec.Range t) + n * δ :=
-            sum_add_const_div_card t _ _
-        _ ≤ Φ s + δ + n * δ := by gcongr; exact h s t (by omega) hs
-        _ = Φ s + ((n + 1 : ℕ) : ℝ≥0∞) * δ := by
-            rw [add_assoc, Nat.cast_succ, add_one_mul, add_comm δ]
-    · rw [ite_eq_right hN]
-      exact le_top
+    have e : ∀ u, ∑ i ∈ Finset.range n, δ (size (record s t u) + i) =
+        ∑ i ∈ Finset.range n, δ (size s + (i + 1)) := fun u ↦
+      Finset.sum_congr rfl fun i _ ↦ by rw [hsize s t u hs, Nat.add_right_comm, Nat.add_assoc]
+    simp only [e]
+    rw [sum_add_const_div_card, Finset.sum_range_succ', Nat.add_zero, add_comm _ (δ (size s)),
+      ← add_assoc]
+    gcongr
+    exact h s t hs
   mono n s := by
-    by_cases hN : size s + (n + 1) ≤ N
-    · rw [ite_eq_left hN, ite_eq_left (by omega)]
-      gcongr
-      exact_mod_cast Nat.le_succ n
-    · rw [ite_eq_right hN]
-      exact le_top
+    rw [Finset.sum_range_succ, ← add_assoc]
+    exact le_self_add
 
 omit [∀ t, SampleableType (spec.Range t)] in
 /-- A budgeted potential is monotone in the budget. -/
@@ -284,26 +271,22 @@ theorem prEvent_run_le_of_freshStepBound {impl : QueryImpl spec (StateT σ ProbC
   prEvent_run_le_of_budgeted himpl (IsLazyBudgetedPotential.ofFreshStep hΦ) oa Q hQ s₀ ev
     fun z hz h ↦ by simpa using hev z hz h
 
-/-- **Markov at one, size-capped form.** For a state size that a fresh query raises by at most
-one, a step bound needed only at states of size below `N` bounds an event that forces `1 ≤ Φ`
-by `Φ s₀ + Q · δ`, when `size s₀ + Q ≤ N`. -/
-theorem prEvent_run_le_of_freshStepBelow {impl : QueryImpl spec (StateT σ ProbComp)}
+/-- **Markov at one, size-indexed form.** For a state size that a fresh query raises by one, if
+a fresh query at a state of size `k` raises `Φ` by at most `δ k` in expectation, an event that
+forces `1 ≤ Φ` has probability at most `Φ s₀ + δ (size s₀) + ⋯ + δ (size s₀ + Q - 1)`. -/
+theorem prEvent_run_le_of_freshStepAt {impl : QueryImpl spec (StateT σ ProbComp)}
     (himpl : IsLazySampler lookup record impl) {α : Type}
-    {Φ : σ → ℝ≥0∞} {δ : ℝ≥0∞} (size : σ → ℕ) (N : ℕ)
-    (hsize : ∀ s t u, lookup s t = none → size (record s t u) ≤ size s + 1)
-    (hΦ : ∀ (s : σ) (t : spec.Domain), size s < N → lookup s t = none →
-      (∑ u, Φ (record s t u)) / Fintype.card (spec.Range t) ≤ Φ s + δ)
+    {Φ : σ → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (size : σ → ℕ)
+    (hsize : ∀ s t u, lookup s t = none → size (record s t u) = size s + 1)
+    (hΦ : ∀ (s : σ) (t : spec.Domain), lookup s t = none →
+      (∑ u, Φ (record s t u)) / Fintype.card (spec.Range t) ≤ Φ s + δ (size s))
     (oa : OracleComp spec α) (Q : ℕ) (hQ : IsTotalQueryBound oa Q)
-    (s₀ : σ) (hs₀ : size s₀ + Q ≤ N) (ev : α → σ → Prop)
+    (s₀ : σ) (ev : α → σ → Prop)
     (hev : ∀ z ∈ support ((simulateQ impl oa).run s₀), ev z.1 z.2 → 1 ≤ Φ z.2) :
-    Pr{let z ← (simulateQ impl oa).run s₀}[ev z.1 z.2] ≤ Φ s₀ + Q * δ := by
-  have h := prEvent_run_le_of_budgeted himpl
-    (IsLazyBudgetedPotential.ofFreshStepBelow size N hsize hΦ) oa Q hQ s₀ ev
-    fun z hz h ↦ by
-      split_ifs
-      · simpa using hev z hz h
-      · exact le_top
-  simpa only [ite_eq_left hs₀] using h
+    Pr{let z ← (simulateQ impl oa).run s₀}[ev z.1 z.2] ≤
+      Φ s₀ + ∑ i ∈ Finset.range Q, δ (size s₀ + i) :=
+  prEvent_run_le_of_budgeted himpl (IsLazyBudgetedPotential.ofFreshStepAt size hsize hΦ) oa Q hQ
+    s₀ ev fun z hz h ↦ by simpa using hev z hz h
 
 /-! ## Sequencing and transport -/
 

@@ -29,6 +29,7 @@ import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.Value.Bits
 import Clean.Circuit.Explicit
+import LeanVM.Guest.B1.Main.Loop4
 
 /-!
 # The children loop's pops
@@ -137,7 +138,7 @@ theorem da_verify_completeAtTBP (hrf : Lift.RunsFit fs cert) {w : LeanVM.Da.Matr
   have hL : 2 ^ wLog w = LeanDa.maxRows := rfl
   have hsl := wSyms_len hw
   rw [opens_eq hw]
-  refine (dv_completeAtB_z fs cert hrf hS hr1 hw.2.1 hL hsl (wDot hw) hbt hbr).mono le_rfl
+  refine (dv_completeAtB_z fs cert hrf hS hr1 hw.2.1 hL hsl (wSyms_top w) (wDot hw) hbt hbr).mono le_rfl
     fun t ht => ⟨dvNH_of_zC ht, fun rd args rets hv => ?_⟩
   obtain ⟨k3, args3, v3, t3, e⟩ := dv_pops hr1 hr ht hv
   rw [e, blobL_pops (fun j tc args' rets' _ htc hv' => blob_pops (hsl j) htc hv') _ 0 k3 args3 [] (by omega) t3 v3,
@@ -210,8 +211,7 @@ theorem mainGoalAgTBR (SB SK : FnId → ℕ) (hrf : Lift.RunsFit fs cert) (hri :
     (hl : GuestLimits s w) : (hm fs fp iv s w).nc ≠ 0 →
       CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
         [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
-          (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
-          (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
+          (hm fs fp iv s w).a406, (hm fs fp iv s w).a417] (Returns [])
         (fun rd t => aggHonest (hm fs fp iv s w).nc w.batchingHints t ∧
           t.pops coreProgram rd = Hints.batchPushes w.batchingHints)
         (aggB fs SB SK (hm fs fp iv s w).nc) := fun h0 =>
@@ -223,8 +223,7 @@ theorem mainGoalsRR_ag (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation bytec
     (hq : ∀ rd, q.pa rd = Hints.batchPushes w.batchingHints) : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
-        (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
-          (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
+        (hm fs fp iv s w).a406, (hm fs fp iv s w).a417] (Returns [])
       (mainPredsHP fs SB SK Bv Pvs iv s w q).Pa (mainBsH fs SB SK Bv s w).Ba := fun h0 =>
   (mainGoalAgTBR fs cert fp SB SK hrf hri hS.l26 hS.l27 hS.bs hbl hn hl h0).with_total.mono le_rfl
     fun rd _ h => ⟨⟨h.1.1, h.2⟩, h.1.2.trans (hq rd).symm⟩
@@ -235,8 +234,7 @@ theorem mainGoalsRR_agE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation byte
     (hq : ∀ rd, q.pa rd = Hints.batchPushes w.batchingHints) : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
-        (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
-          (hm fs fp iv s w).et * word 133823759239872512 0] (Returns [])
+        (hm fs fp iv s w).a406, (hm fs fp iv s w).a417] (Returns [])
       (fun rd t => (mainPredsHP fs SB SK Bv Pvs iv s w q).Pa rd t ∧ t.Every (ExactAt coreProgram rd))
       (mainBsH fs SB SK Bv s w).Ba := fun h0 =>
   (mainGoalAgTBRE fs fp cert SB SK hrf hri hS.l26 hS.l27 hS.bs hbl hn hl h0).with_total.mono le_rfl
@@ -365,10 +363,10 @@ theorem l5From_popsS {ex es : ℕ → ℕ} {Pxs Pss Pvs : ℕ → Tree → Prop}
   intro c t rets hcm hv hL
   obtain ⟨σ, bufs, ks, rfl, h18, h19, hcl, hK⟩ := hL
   obtain ⟨fn0, hf0, hp0, hb⟩ := valid_holds hv
-  rw [find_l5] at hf0
+  rw [l5_idx] at hf0
   obtain rfl := Option.some.inj hf0
   obtain ⟨fn', hf', -, es', vs, hw, -, -, hkv⟩ := hv
-  rw [find_l5] at hf'
+  rw [l5_idx] at hf'
   obtain rfl := Option.some.inj hf'
   have hw' : walk σ (coreProgram.getD idx% «main_loop4» default).body = .ret (l5Evs σ) [] := by
     rw [l5_body, ← l5Body, l5Body_split]
@@ -437,7 +435,7 @@ theorem l5From_popsS {ex es : ℕ → ℕ} {Pxs Pss Pvs : ℕ → Tree → Prop}
       simp only [ht, ↓reduceIte] at hvt
       rw [l5_tail_args, h55, hrest] at hvt
       exact ih (c + 1) kt [] (by omega) hvt (hTt ht)
-  rw [Tree.pops_node (find_l5) hw', l5Evs, splice_straight _ l5Pre_straight, l5_popS]
+  rw [Tree.pops_node (l5_idx) hw', l5Evs, splice_straight _ l5Pre_straight, l5_popS]
   refine (spliceS_sameStreams _ (ks' := [px c, ps c, [], pv c, (List.range' (c + 1) m).flatMap fun c =>
     l5Seg (ex c) (es c) (px c) (ps c) (defer c) (da c) (pv c)]) ?_).trans (SameStreams.of_eq ?_)
   · simp only [Tree.popsKids]

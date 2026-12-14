@@ -426,20 +426,6 @@ theorem opSize_leafOp {L : Layout} {B : ℕ} (hL : SizeOK L B) (ops : List Opera
     simp only [emptyTag] at htag
     simp [leafOp, leafSize, opSize, limbs_eq_one htag]
 
-theorem leafOp_slot {L : Layout} {ops : List Operand} {t : Term} {off : ℕ}
-    (h : leafOp L ops t = .slot off) : Operand.slot off ∈ ops := by
-  match t, h with
-  | .position i, h =>
-    simp only [leafOp, List.getD_eq_getElem?_getD] at h
-    cases e : ops[i]? with
-    | none => simp [e] at h
-    | some o => simp only [e, Option.getD_some] at h; exact h ▸ List.mem_of_getElem? e
-  | .literal _, h => simp [leafOp] at h
-  | .constructor _ [], h => simp [leafOp] at h
-  | .constructor _ (_ :: _), h => simp [leafOp] at h
-  | .primitive _ _, h | .field _ _, h | .case _ _ _, h | .letIn _ _, h | .call _ _, h
-  | .closure _ _, h | .applyClosure _ _, h => simp [leafOp] at h
-
 section Operands
 
 variable {L : Layout} {B : ℕ}
@@ -452,7 +438,7 @@ theorem subOf_ops (hL : SizeOK L B) {ops : List Operand} {next : ℕ} {t : Term}
       ∀ off, (subOf (operand? L ops t) next r).2.1 = .slot off → off ≤ B := by
   by_cases hlf : isLeaf t = true
   · simp only [operand?_of_leaf hlf, subOf, subSize, hlf, ite_true]
-    exact ⟨opSize_leafOp hL ops hlf hn, fun off h ↦ hops off (leafOp_slot h)⟩
+    exact ⟨opSize_leafOp hL ops hlf hn, fun off h ↦ hops off (leafOp_mem h)⟩
   · simp only [Bool.not_eq_true] at hlf
     simp only [operand?_of_not_leaf hlf, subOf, subSize, hlf, Bool.false_eq_true, ite_false,
       opSize, Operand.slot.injEq] at hnext ⊢
@@ -551,15 +537,15 @@ theorem size_compileTerm (hL : SizeOK L B) : ∀ (ops : List Operand) (next pc :
     CostMachine.Program.size (compileTerm L ops next pc dest t).1 =
       sizeTerm (ops.map opSize) dest.isRes t
   | ops, _, _, dest, .position i, hok, hops, hdest, _, _ => by
-    rw [compileTerm, size_leafI hL.pool (fun _ h ↦ hops _ (leafOp_slot h)) hdest,
+    rw [compileTerm, size_leafI hL.pool (fun _ h ↦ hops _ (leafOp_mem h)) hdest,
       opSize_leafOp hL ops rfl hok.self]
     rfl
   | ops, _, _, dest, .literal v, hok, hops, hdest, _, _ => by
-    rw [compileTerm, size_leafI hL.pool (fun _ h ↦ hops _ (leafOp_slot h)) hdest,
+    rw [compileTerm, size_leafI hL.pool (fun _ h ↦ hops _ (leafOp_mem h)) hdest,
       opSize_leafOp hL ops rfl hok.self]
     rfl
   | ops, _, _, dest, .constructor k [], hok, hops, hdest, _, _ => by
-    rw [compileTerm, size_leafI hL.pool (fun _ h ↦ hops _ (leafOp_slot h)) hdest,
+    rw [compileTerm, size_leafI hL.pool (fun _ h ↦ hops _ (leafOp_mem h)) hdest,
       opSize_leafOp hL ops rfl hok.self]
     rfl
   | ops, next, pc, dest, .constructor k (t :: ts), hok, hops, hdest, hnext, hpc => by

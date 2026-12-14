@@ -486,8 +486,9 @@ mod tests {
         }
     }
 
-    /// The nonce search against permuting each candidate, at every nonce lane a grind uses: a first hit at every
-    /// offset of a batch, ranges ending inside one, and a range up to `u64::MAX`, not of whole batches, with no hit.
+    /// The nonce search against permuting each candidate, at every nonce lane a grind uses and the lane its proof of
+    /// work reads: a first hit at every offset of a batch, ranges ending inside one, and a range up to `u64::MAX`, not
+    /// of whole batches, with no hit.
     #[test]
     fn first_nonce_matches_keccak_f() {
         let template: [u64; STATE_LANES] = core::array::from_fn(|i| (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
@@ -497,14 +498,14 @@ mod tests {
                 let mut state = template;
                 state[at] ^= nonce;
                 keccak_f(&mut state);
-                state[2] & mask == 0
+                state[3] & mask == 0
             };
             let mut offsets = [false; MAX_WIDTH];
             for start in 0..256 {
                 for end in start..start + 3 * lanes {
                     let want = (start..end).find(|&nonce| pass(nonce, 0xf));
                     assert_eq!(
-                        first_nonce(&template, at, start..end, 2, 0xf),
+                        first_nonce(&template, at, start..end, 3, 0xf),
                         want,
                         "{at} {start}..{end}"
                     );
@@ -516,7 +517,7 @@ mod tests {
             assert!(offsets.iter().all(|&hit| hit), "a first hit at every offset of a batch");
             let top = u64::MAX - 3 * lanes - 1..u64::MAX;
             assert_eq!(top.clone().find(|&nonce| pass(nonce, 0xffff)), None);
-            assert_eq!(first_nonce(&template, at, top, 2, 0xffff), None);
+            assert_eq!(first_nonce(&template, at, top, 3, 0xffff), None);
         }
     }
 

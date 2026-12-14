@@ -29,9 +29,8 @@ terms, checked here by `decide +kernel` through the evaluator of `KeccakEval` (`
 
 * `keccakF_zero`: Keccak-f[1600] of the zero state, the `KECCAK` table's padding row
   (`Table.padding`, the guest's `COORD_PADDING`);
-* `keccak256_batchLabel`, `batchSeed_eq`: the batching transcript's label digest, whose two cells
-  are `AGG_LABEL_0/1` (`crates/aggregation/src/placeholders.rs`), and its initial state, a fresh
-  permutation of them (`absorbChunks_seed` with a zero public input);
+* `keccak256_batchLabel`: the batching transcript's label digest, whose two cells
+  are `AGG_LABEL_0/1` (`crates/aggregation/src/placeholders.rs`);
 * `paddingCell_eq`, `paddingBlobRoot_eq`, `daPadBlob_cells`: LeanDA's padding blob root, the root
   of the tree over `128` copies of the zero cell's digest (`root_of_padding_blob`, `blob_merkle_nodes`,
   `crates/lean_da/src/commit.rs`), whose two cells are `DA_PAD_BLOB_0/1` (`hash_to_scalars`,
@@ -100,10 +99,6 @@ def batchSeedValue : KeccakState :=
     15194020773630548750, 6704907289165917069, 10885225211858021658, 10587785389206534793,
     159208925504336485]
 
-/-- **The batching seed's value.** -/
-theorem batchSeed_eq : Batch.batchSeed = batchSeedValue := by
-  rw [Batch.batchSeed, keccak256_batchLabel, seedInput_eq, keccakF_eq_iff]; decide +kernel
-
 /-! ## LeanDA's padding blob root (`DA_PAD_BLOB_*`) -/
 
 /-- The digest of the zero cell. -/
@@ -146,7 +141,7 @@ private theorem flatMap_replicate {α β : Type} (f : α → List β) (a : α) (
 theorem paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest256.toBytes daPadCellDigest := by
   rw [LeanDa.paddingCellWithHash, Da.keccak256Bytes]
   refine congrArg LeanVM.Protocol.Digest256.toBytes ?_
-  have hcell : ((List.replicate LeanDa.cellSymbols (0 : E)).flatMap E.toBytes).map UInt8.toNat =
+  have hcell : ((List.replicate LeanDa.cellSymbols (0 : LeanDa.Symbol)).flatMap LeanDa.Symbol.toBytes).map UInt8.toNat =
       List.replicate (rate * 15 + 8) 0 := by
     rw [flatMap_replicate _ _ 0 16 (by decide +kernel), List.map_replicate]
     rfl

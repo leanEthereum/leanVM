@@ -1,14 +1,14 @@
-//! The shared prover transcript ([`fiat_shamir_prover`]) on this tree's field, its long grinds on this tree's pool.
+//! The shared prover transcript ([`fiat_shamir_prover`]) on this tree's field, its WHIR query grind on this tree's pool.
 
-use crate::field::F128;
+use crate::field::F192;
 
-impl fiat_shamir_prover::Scalar for F128 {
-    fn to_limbs(self) -> [u64; 2] {
-        F128::to_limbs(self)
+impl fiat_shamir_prover::Scalar for F192 {
+    fn to_limbs(self) -> [u64; 3] {
+        F192::to_limbs(self)
     }
 
-    fn from_limbs(limbs: [u64; 2]) -> Self {
-        F128::from_limbs(limbs)
+    fn from_limbs(limbs: [u64; 3]) -> Self {
+        F192::from_limbs(limbs)
     }
 }
 
@@ -21,4 +21,4 @@ impl fiat_shamir_prover::Search for Pool {
     }
 }
 
-pub type ProverState = fiat_shamir_prover::ProverState<F128, Pool>;
+pub type ProverState = fiat_shamir_prover::ProverState<F192, Pool>;

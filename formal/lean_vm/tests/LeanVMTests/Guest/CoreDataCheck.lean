@@ -75,7 +75,7 @@ def val (e : Expr) : R V := do
 
 def word' (e : Expr) : R E := do
   match e.consumeMData.getAppFnArgs with
-  | (``word, #[a, b]) => return word (← nat a) (← nat b)
+  | (``word, #[a, b, c]) => return word (← nat a) (← nat b) (← nat c)
   | _ => bad "a word" e
 
 def vals (e : Expr) : R (List V) := list val e
@@ -234,7 +234,7 @@ def keccakAgree (f : Core.Fn) (c : CompiledFunction) : Bool := Id.run do
   return (atomsList f.body).all fun
     | .const v x => match off[v]? with
       | some k => code.any fun
-          | .set k' c0 c1 => k' == k && limbsOf x == (c0, c1)
+          | .set k' c0 c1 c2 => k' == k && limbsOf x == (c0, c1, c2)
           | _ => false
       | none => true
     | _ => true

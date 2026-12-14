@@ -138,9 +138,6 @@ theorem UInt8.xor_left_comm' (a b c : UInt8) : a ^^^ (b ^^^ c) = b ^^^ (a ^^^ c)
 theorem UInt8.xor_cancel_left (a b : UInt8) : a ^^^ (a ^^^ b) = b := by
   rw [← UInt8.xor_assoc, UInt8.xor_self, UInt8.zero_xor]
 
-theorem UInt64.xor_cancel_left' (a b : UInt64) : a ^^^ (a ^^^ b) = b := by
-  rw [← UInt64.xor_assoc, UInt64.xor_self, UInt64.zero_xor]
-
 /-- A `K` sum's lane is the lanes' `XOR`. -/
 @[simp] theorem K.lane_add (a b : LeanVM.Parameters.K) : (a + b).lane = a.lane ^^^ b.lane := rfl
 

@@ -21,9 +21,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prover.Exec LeanVM.
 
 namespace LeanvmExecute
 
-/-- A word as `limb 1:limb 0` in hex. -/
+/-- A word as `limb 2:limb 1:limb 0` in hex. -/
 def hexWord (v : E) : String :=
-  s!"{String.ofList (Nat.toDigits 16 (v.limb 1).lane.toNat)}:{String.ofList (Nat.toDigits 16 (v.limb 0).lane.toNat)}"
+  let hex (i : Fin 3) := String.ofList (Nat.toDigits 16 (v.limb i).lane.toNat)
+  s!"{hex 2}:{hex 1}:{hex 0}"
 
 def describe : Fault → String
   | .conflict c had new => s!"write-once conflict at cell {c}: had {hexWord had}, new {hexWord new}"

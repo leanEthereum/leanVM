@@ -159,11 +159,10 @@ def tableSigmas (e : List E) (logs : List Nat) (terms : Array (List (List Nat ×
     tableSigma e (logs.foldl max 0) (logs.getD t 0) (terms.getD t []) (F0.getD t #[])
 
 /-- **The table phase, executable.** From the instance's columns `cols` (indexed by global
-column), the tables' log-heights `logs` and the bus's result: a grind for the batch's degree in
-`ξ`, receive `ξ`, run the rounds, send every table's evaluations. -/
+column), the tables' log-heights `logs` and the bus's result: receive `ξ`, run the rounds, send
+every table's evaluations. -/
 def tableFast (cols : Array (Array K)) (logs : List Nat) (bus : BusResult) : Script Unit :=
   let F0 := tableInit cols
-  (Script.grindBits (grindingBits (xiCount - 1))).bind fun _ ↦
   Script.sampleE.bind fun xi ↦
     let terms := tableTermsOf xi bus
     let sigma := tableSigmas bus.point logs terms F0

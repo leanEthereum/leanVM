@@ -108,12 +108,12 @@ theorem oqOwn_disj (hlr : ∀ j < D, lb + (D + 1) ≤ ra j)
 section Pos
 
 variable {R : ℕ → Prop} {n : ℕ} {queries tabs cap flags link : E} {lo : ℕ}
-  {rounds : List FoldRound} {slot tie : ℕ} {w pw : QW} {rav prev bp : E}
+  {alphas : List E} {slot tie : ℕ} {w pw : QW} {rav prev bp : E}
 
 /-- **A position whose link is `link·g^e`.** -/
 theorem PosOk.shift {e : ℕ}
-    (H : PosOk rd R s cd n queries tabs cap flags link (e + lo) rounds slot tie w pw rav prev bp) :
-    PosOk rd R s cd n queries tabs cap flags (link * gen ^ e) lo rounds slot tie w pw rav prev
+    (H : PosOk rd R s cd n queries tabs cap flags link (e + lo) alphas slot tie w pw rav prev bp) :
+    PosOk rd R s cd n queries tabs cap flags (link * gen ^ e) lo alphas slot tie w pw rav prev
       bp :=
   { H with
     lprev := (loadHolds_mul_gen_pow rd link e lo prev).mpr H.lprev
@@ -122,9 +122,9 @@ theorem PosOk.shift {e : ℕ}
 
 /-- A position whose link's cell is `e + lo`. -/
 theorem PosOk.shiftAt {e k : ℕ}
-    (H : PosOk rd R s cd n queries tabs cap flags link k rounds slot tie w pw rav prev bp)
+    (H : PosOk rd R s cd n queries tabs cap flags link k alphas slot tie w pw rav prev bp)
     (hk : k = e + lo) :
-    PosOk rd R s cd n queries tabs cap flags (link * gen ^ e) lo rounds slot tie w pw rav prev
+    PosOk rd R s cd n queries tabs cap flags (link * gen ^ e) lo alphas slot tie w pw rav prev
       bp := by
   subst hk; exact H.shift
 
@@ -134,14 +134,14 @@ end Pos
 caller's words; its link's cells `links[j]`, `links[j + 1]` and its run in the function's own;
 its tie from the opening's facts. It loads from the caller's words, the links and the run before
 it. -/
-theorem posOk_base {Lin : Main.Layout} {n S : ℕ} {ecap eflags ecoefs equeries etabs : ℕ}
-    {rounds : List FoldRound} {slot tie qs eb : ℕ → ℕ} {rows : ℕ → List K}
+theorem posOk_base {Lin : Main.Layout} {n S : ℕ} {ecap eflags eeqw equeries etabs : ℕ}
+    {alphas : List E} {slot tie qs eb : ℕ → ℕ} {rows : ℕ → List K}
     {sibs : ℕ → List Digest256}
     (hst : OqStatic s cd n slot tie qs rows sibs D)
-    (hreg : OqLinReg (RegionL Lin) s cd ecap eflags ecoefs equeries etabs slot tie qs eb D)
+    (hreg : OqLinReg (RegionL Lin) s cd ecap eflags eeqw equeries etabs slot tie qs eb D)
     (hm : OqLinMem rd s cd (ofK (Parameters.addressOfIndex ecap))
-      (ofK (Parameters.addressOfIndex eflags)) (ofK (Parameters.addressOfIndex ecoefs))
-      (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs)) rounds
+      (ofK (Parameters.addressOfIndex eflags)) (ofK (Parameters.addressOfIndex eeqw))
+      (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs)) alphas
       slot tie qs rows sibs eb D)
     (hl0 : LoadHolds rd (ofK (Parameters.addressOfIndex lb)) 0 0)
     (hlj : ∀ j < D, LoadHolds rd (ofK (Parameters.addressOfIndex lb)) (j + 1)
@@ -153,7 +153,7 @@ theorem posOk_base {Lin : Main.Layout} {n S : ℕ} {ecap eflags ecoefs equeries 
         (1 ≤ j ∧ ra (j - 1) ≤ i ∧ i < ra (j - 1) + oqL s))
       s cd n (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs))
       (ofK (Parameters.addressOfIndex ecap)) (ofK (Parameters.addressOfIndex eflags))
-      (ofK (Parameters.addressOfIndex lb)) j rounds (slot j) (tie j) (oqQW qs rows sibs j)
+      (ofK (Parameters.addressOfIndex lb)) j alphas (slot j) (tie j) (oqQW qs rows sibs j)
       (oqQW qs rows sibs (j - 1)) (ofK (Parameters.addressOfIndex (ra j)))
       (if j = 0 then 0 else ofK (Parameters.addressOfIndex (ra (j - 1))))
       (ofK (Parameters.addressOfIndex (eb j))) := by
@@ -211,9 +211,6 @@ theorem posOk_base {Lin : Main.Layout} {n S : ℕ} {ecap eflags ecoefs equeries 
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem mem_blockAtoms_of_mem {a : Atom} {ss : List Stmt} (h : Stmt.atom a ∈ ss) :
-    a ∈ Lift.blockAtoms ss := qw_mem_blockAtoms h
-
 /-- A position's run, `4·pd + npw + 3` cells a body allocates from its value `d`, fits the frame. -/
 private theorem oqRun_fit (hfit : Lift.RunsFit fs cert) {f : FnId} {fn : Fn}
     (hf : coreProgram.find? f = some fn) {A d : ℕ}
@@ -231,7 +228,7 @@ private theorem oqLoop1_runA {loop : FnId} {fl : Fn} {rows : List FnId}
     Atom.frameAddr (.n oqAa) (.n 26 :: (.n 27 ::
       (List.range (4 * s.pd + oqNpw s + 1)).map fun k ↦ V.n (oqAa + 1 + k))) ∈
       Lift.blockAtoms fl.body := by
-  refine mem_blockAtoms_of_mem ?_
+  refine Lift.mem_blockAtoms ?_
   rw [hbl, oqLoop1T, oqLoop1A_eq]
   exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
     List.mem_cons_self))
@@ -242,7 +239,7 @@ private theorem oqLoop1_runB {loop : FnId} {fl : Fn} {rows : List FnId}
     Atom.frameAddr (.n (oqAb s)) (.n 28 :: (.n 29 ::
       (List.range (4 * s.pd + oqNpw s + 1)).map fun k ↦ V.n (oqAb s + 1 + k))) ∈
       Lift.blockAtoms fl.body := by
-  refine mem_blockAtoms_of_mem ?_
+  refine Lift.mem_blockAtoms ?_
   rw [hbl, oqLoop1T, oqLoop1A_eq]
   exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
     (List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self))))
@@ -256,19 +253,19 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
     (hlm : coreProgram.loop name = false) (hfl : coreProgram.find? loop = some fl)
     (hpl : fl.params = oqLoopParams) (hbl : fl.body = oqLoop0T s loop)
     (hlp : coreProgram.loop loop = true) {κ : ℕ} {Lin : Main.Layout} {N n : ℕ}
-    {ecap eflags ecoefs equeries etabs : ℕ} {oddG zeros : E} {rounds : List FoldRound}
+    {ecap eflags eeqw equeries etabs : ℕ} {oddG zeros : E} {alphas : List E}
     {slot tie qs eb : ℕ → ℕ} {rows : ℕ → List K} {sibs : ℕ → List Digest256} (hκ : 8 ≤ κ)
-    (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) (hN : 2 * N + 2 < ordG) (hrl : rounds.length = s.folds)
+    (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) (hN : 2 * N + 2 < ordG) (hrl : alphas.length = s.folds)
     (hst : OqStatic s cd n slot tie qs rows sibs N)
-    (hreg : OqLinReg (RegionL Lin) s cd ecap eflags ecoefs equeries etabs slot tie qs eb N)
+    (hreg : OqLinReg (RegionL Lin) s cd ecap eflags eeqw equeries etabs slot tie qs eb N)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
       OqLinMem rd s cd (ofK (Parameters.addressOfIndex ecap))
-        (ofK (Parameters.addressOfIndex eflags)) (ofK (Parameters.addressOfIndex ecoefs))
-        (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs)) rounds
+        (ofK (Parameters.addressOfIndex eflags)) (ofK (Parameters.addressOfIndex eeqw))
+        (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs)) alphas
         slot tie qs rows sibs eb N) :
     CompleteAtEP fs cert κ name Lin
       [ofK (Parameters.addressOfIndex ecap), ofK (Parameters.addressOfIndex eflags),
-        ofK (Parameters.addressOfIndex ecoefs), ofK (Parameters.addressOfIndex equeries),
+        ofK (Parameters.addressOfIndex eeqw), ofK (Parameters.addressOfIndex equeries),
         ofK (Parameters.addressOfIndex etabs), gen ^ N, oddG, gen ^ (n - 1), zeros]
       (Returns []) (fs name + (N + 2) + (N * fs loop + fs (tailKey loop)))
       (fun _ => (List.range N).flatMap (oqPosE s slot tie (oqQW qs rows sibs))) := by
@@ -278,7 +275,7 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   set ra : ℕ → ℕ := fun j ↦ lb + (N + 2) + j * fs loop + c0 with hra
   set W := oqQW qs rows sibs with hW
   have hfitL : c0 + oqL s ≤ fs loop := oqRun_fit hfit hfl (A := oqA0 s) (by
-    refine mem_blockAtoms_of_mem ?_
+    refine Lift.mem_blockAtoms ?_
     rw [hbl, oqLoop0T, oqLoop0A_eq]
     exact List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
   have hmulj : ∀ j < N, (j + 1) * fs loop ≤ N * fs loop := fun j hj ↦
@@ -403,22 +400,22 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
     (hbl : fl.body = oqLoop1T s level0RowsFns loop) (hlp : coreProgram.loop loop = true)
     (hff : coreProgram.find? first = some ff) (hpf : ff.params = oqFirstParams)
     (hbf : ff.body = oqFirstT s level0RowFns) (hlf : coreProgram.loop first = false) {κ : ℕ}
-    {Lin : Main.Layout} {N n odd z : ℕ} {ecap eflags ecoefs equeries etabs : ℕ}
-    {rounds : List FoldRound} {slot tie qs eb : ℕ → ℕ} {rows : ℕ → List K}
+    {Lin : Main.Layout} {N n odd z : ℕ} {ecap eflags eeqw equeries etabs : ℕ}
+    {alphas : List E} {slot tie qs eb : ℕ → ℕ} {rows : ℕ → List K}
     {sibs : ℕ → List Digest256} (hκ : 8 ≤ κ) (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) (hodd : odd ≤ 1)
-    (hN : 2 * N + 2 < ordG) (hrl : rounds.length = s.folds) (hz : z < l0Zeros)
+    (hN : 2 * N + 2 < ordG) (hrl : alphas.length = s.folds) (hz : z < l0Zeros)
     (hzr : ∀ k < odd + 2 * N, (rows k).take z = List.replicate z 0)
     (hst : OqStatic s cd n slot tie qs rows sibs (odd + 2 * N))
-    (hreg : OqLinReg (RegionL Lin) s cd ecap eflags ecoefs equeries etabs slot tie qs eb
+    (hreg : OqLinReg (RegionL Lin) s cd ecap eflags eeqw equeries etabs slot tie qs eb
       (odd + 2 * N))
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
       OqLinMem rd s cd (ofK (Parameters.addressOfIndex ecap))
-        (ofK (Parameters.addressOfIndex eflags)) (ofK (Parameters.addressOfIndex ecoefs))
-        (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs)) rounds
+        (ofK (Parameters.addressOfIndex eflags)) (ofK (Parameters.addressOfIndex eeqw))
+        (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs)) alphas
         slot tie qs rows sibs eb (odd + 2 * N)) :
     CompleteAtEP fs cert κ name Lin
       [ofK (Parameters.addressOfIndex ecap), ofK (Parameters.addressOfIndex eflags),
-        ofK (Parameters.addressOfIndex ecoefs), ofK (Parameters.addressOfIndex equeries),
+        ofK (Parameters.addressOfIndex eeqw), ofK (Parameters.addressOfIndex equeries),
         ofK (Parameters.addressOfIndex etabs), gen ^ N, gen ^ odd, gen ^ (n - 1), gen ^ z]
       (Returns [])
       (fs name + (2 * N + 2) + (odd * (fs first + fs (level0RowFns.getD z 1)) +
@@ -438,7 +435,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   have hL : oqL s = 4 * s.pd + oqNpw s + 3 := rfl
   -- the runs fit their frames and are apart
   have hfitF : cF + oqL s ≤ fs first := oqRun_fit hfit hff (A := oqAf) (by
-    refine mem_blockAtoms_of_mem ?_
+    refine Lift.mem_blockAtoms ?_
     rw [hbf, oqFirstT_eq, oqFirstA_eq]
     exact List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _
       List.mem_cons_self)))
@@ -527,7 +524,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   have hbase := fun j (hj : j < odd + 2 * N) ↦
     posOk_base (S := 2 * N + 2) hst hreg hm hl0 hlj hrun (by omega) hj
   have h64 : rowLen s.base s.folds = 64 := by rw [rowLen, ite_pos' hb1, hf6]; rfl
-  have hRc12 : ∀ l < 12, RegionL Lin (ecoefs + l) := fun l hl' ↦ hreg.1 l (by rw [hf6]; omega)
+  have hRc64 : ∀ l < 64, RegionL Lin (eeqw + l) := fun l hl' ↦ hreg.1 l (by rw [hf6]; exact hl')
   set Links : ℕ → Prop := fun i ↦ lb ≤ i ∧ i < lb + (2 * N + 2) with hLinks
   set Df := runCells cert first kb (.n 15) (4 * s.pd + oqNpw s + 3) with hDf
   set lk := ofK (Parameters.addressOfIndex lb) with hlk
@@ -540,7 +537,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   -- the positions of iteration `i`
   have HA : ∀ i < N, PosOk rd (Rj i) s cd n (ofK (Parameters.addressOfIndex equeries))
       (ofK (Parameters.addressOfIndex etabs)) (ofK (Parameters.addressOfIndex ecap))
-      (ofK (Parameters.addressOfIndex eflags)) (lk * gen ^ odd * gen ^ i * gen ^ i) 0 rounds
+      (ofK (Parameters.addressOfIndex eflags)) (lk * gen ^ odd * gen ^ i * gen ^ i) 0 alphas
       (slot (odd + 2 * i)) (tie (odd + 2 * i)) (W (odd + 2 * i)) (W (odd + 2 * i - 1))
       (ofK (Parameters.addressOfIndex (fl0 + i * fs loop + cA)))
       (if odd + 2 * i = 0 then 0 else ofK (Parameters.addressOfIndex (ra (odd + 2 * i - 1))))
@@ -560,7 +557,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   have HB : ∀ i < N, PosOk rd (fun x ↦ Rj i x ∨ (runA i x ∨ runB i x)) s cd n
       (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs))
       (ofK (Parameters.addressOfIndex ecap)) (ofK (Parameters.addressOfIndex eflags))
-      (lk * gen ^ odd * gen ^ i * gen ^ i) 1 rounds (slot (odd + 2 * i + 1))
+      (lk * gen ^ odd * gen ^ i * gen ^ i) 1 alphas (slot (odd + 2 * i + 1))
       (tie (odd + 2 * i + 1)) (W (odd + 2 * i + 1)) (W (odd + 2 * i))
       (ofK (Parameters.addressOfIndex (fl0 + i * fs loop + cB)))
       (ofK (Parameters.addressOfIndex (fl0 + i * fs loop + cA)))
@@ -577,10 +574,10 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   have hloopN := fun hN0 : 0 < N ↦ oqLoop1_relAtInP (fs := fs) (cert := cert) (rd := rd)
     coreProgram_wf hb1 hf6 hpd hpd24 hfl hpl hbl hlp hl hκ hn hcd (Rj := Rj) (fp := fl0) (N := N)
     hz (by omega) hN0 (links := lk * gen ^ odd)
-    (coefs := ofK (Parameters.addressOfIndex ecoefs)) HA HB hrl
+    (eqw := ofK (Parameters.addressOfIndex eeqw)) HA HB hrl
     (fun i hi ↦ ⟨((hst.1 _ (by omega)).2.2.1).trans h64, ((hst.1 _ (by omega)).2.2.1).trans h64,
       hzr _ (by omega), hzr _ (by omega)⟩) hm.1
-    (fun i _ l hl' ↦ inR_ofK (Or.inl (hRc12 l hl')))
+    (fun i _ l hl' ↦ inR_ofK (Or.inl (hRc64 l hl')))
     (fun i x hx ↦ by
       rcases hx with hx | hx | hx | ⟨-, hx⟩
       · exact Or.inl (Or.inl hx)
@@ -591,7 +588,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   -- `opening_first`
   have hfirst : odd = 1 → RelAtInP coreProgram fs cert rd (fun i ↦ RegionL Lin i ∨ Links i) Df kb
       nf first [ofK (Parameters.addressOfIndex ecap), ofK (Parameters.addressOfIndex eflags),
-        ofK (Parameters.addressOfIndex ecoefs), ofK (Parameters.addressOfIndex equeries), lk,
+        ofK (Parameters.addressOfIndex eeqw), ofK (Parameters.addressOfIndex equeries), lk,
         ofK (Parameters.addressOfIndex etabs), gen ^ (n - 1), gen ^ z] []
       ([("merkle_slots", [gen ^ slot 0, gen ^ tie 0])] ++ [l0RowPop z (W 0).2.1] ++
         oqSibsE s.pd (W 0).2.2) := fun ho ↦ by
@@ -603,12 +600,12 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
     rw [hraF ho] at h
     exact oqFirst_relAtInP coreProgram_wf fs cert hb1 hf6 hpd hpd24 hff hpf hbf hlf hl hκ hn hcd
       hz h hrl (((hst.1 0 (by omega)).2.2.1).trans h64) (hzr 0 (by omega)) hm.1
-      (fun l hl' ↦ inR_ofK (Or.inl (hRc12 l hl')))
+      (fun l hl' ↦ inR_ofK (Or.inl (hRc64 l hl')))
   have hmain := oqMain1_relAtInP (rd := rd) coreProgram_wf fs cert hb1 hfm hpm hbm hlm
     (R := RegionL Lin) (Rl := Rj 0) (Df := Df) (fp := fp) (N := N) (nf := nf) (odd := odd)
     (nl := N * fs loop + fs (tailKey loop) + N * fs (level0RowsFns.getD z 1)) hodd hN
     (cap := ofK (Parameters.addressOfIndex ecap)) (flags := ofK (Parameters.addressOfIndex eflags))
-    (coefs := ofK (Parameters.addressOfIndex ecoefs))
+    (eqw := ofK (Parameters.addressOfIndex eeqw))
     (queries := ofK (Parameters.addressOfIndex equeries))
     (tabs := ofK (Parameters.addressOfIndex etabs)) (nLast := gen ^ (n - 1)) (zeros := gen ^ z)
     (kl := (List.range N).flatMap fun j ↦

@@ -2497,7 +2497,6 @@ def stepWith (g : G) (q gq : ℕ) (c : Local.Ctx) (si : SI) (cu : Cur) (fin : �
       | some fs => runGo g q gq si c pp fs (push fs) fin I ⟨nW, nR, nF, nE, nA, nPF, nQ, nEQ, 0, 0⟩ cu .none
       | none => none
 
-
 /-- A call's obligations: each ghost named (`ga`, `gargsOf`), none by a word at a cell (`derKs`). -/
 def callFin (G : HSig) (ga : List CCell) : Bool := Nat.beq ga.length G.ghosts && (derKs ga).isEmpty
 
@@ -2580,7 +2579,6 @@ def walkOk (g : G) (ss : List Stmt) (exit p : ℕ) (st : WS) (es : List ℕ) : B
   match walkFrom g ss exit p st es with
   | some (p', st') => Nat.beq p' exit && done g.T st'
   | none => false
-
 
 /-- Two streams equal. -/
 def eqL (a b : List ℕ) : Bool :=

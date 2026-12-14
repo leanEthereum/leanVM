@@ -86,13 +86,6 @@ noncomputable def termOkB (K : Mode.Cert) (j : ℕ) : Bool :=
   K.F.sig.term.isEmpty || (decide (1 ≤ j) && decide (j < nFns) && (fnOf j).entryPc == K.F.entry &&
     (coreOf j).loop && decide (K.F.sig.term = [(.ex (.fr 2) 0, endIdx ((endOfFn (coreOf j)).getD none))]))
 
-theorem termOk_of {K : Mode.Cert} {j : ℕ} (h : termOkB K j = true) : TermOk K := by
-  simp only [termOkB, Bool.or_eq_true, List.isEmpty_iff, Bool.and_eq_true, decide_eq_true_eq,
-    beq_iff_eq] at h
-  rcases h with h | ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩
-  · exact Or.inl h
-  · exact Or.inr ⟨j, h1, h2, h3, h4, h5⟩
-
 /-- `termOkB` for the kernel, function `j`'s entry given as `e` and its loop facts read from `Data.loopsJ`
 (`Res.loopsJ_of`): it evaluates neither `fnOf j` nor the body. -/
 noncomputable def termOkJ (K : Mode.Cert) (j e : ℕ) : Bool :=

@@ -45,6 +45,12 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
+/-- A final level's data with zero pointers. -/
+def finWD0 : FinWD := ⟨[], [], 0, [], 0, 0, 0, 0, 0, 0, 0⟩
+
+/-- A non-final level's data with zero pointers. -/
+def midW0 : MidW := ⟨[], [], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩
+
 namespace HonRun
 
 variable {μ r lanes : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
@@ -57,11 +63,11 @@ theorem end_eq :
     w.target = (hdOf μ r lanes Ls).tr.2.1 + (hdOf μ r lanes Ls).T.prod * recsDeficit (hdOf μ r lanes Ls).recs (hdOf μ r lanes Ls).G ∧
     w.inner = ((hdOf μ r lanes Ls).recs.flatMap recGlued).foldl
       (fun x g ↦ x + g.scalar * g.weightAt (((hdOf μ r lanes Ls).G ++ (hdOf μ r lanes Ls).T).drop g.foldStart)) 0 ∧
-    w.residual = multilinearEval ((hdOf μ r lanes Ls).Lf.fw.fold.take (hdOf μ r lanes Ls).c.yrLen) (hdOf μ r lanes Ls).T ∧
+    w.residual = multilinearEval (hdOf μ r lanes Ls).Lf.fw.poly (hdOf μ r lanes Ls).T ∧
     w.point = rotPt (hdOf μ r lanes Ls).G (hdOf μ r lanes Ls).T ((osCfgR (μ - minOpenLog) (r - 1)).levels.headD default).folds := by
   have hy := hR.yr
-  obtain ⟨cF, -, -, clane, -, -, cyl, cylen, -⟩ := hR.cand
-  obtain ⟨-, hfold, hlog, -, hdepth, hqueries, -, -, -, hsq, -⟩ := hR.fin
+  obtain ⟨cF, -, -, clane, -, -, cyl, -, -⟩ := hR.cand
+  obtain ⟨-, -, -, -, hdepth, hqueries, -, -, -, hsq, -⟩ := hR.fin
   obtain ⟨hrecF, hglued⟩ := hR.recs (osCfgR (μ - minOpenLog) (r - 1)).yrLevel (by omega)
   have hs1 := hR.fin_s1
   set Lf := Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default with hLf
@@ -71,18 +77,16 @@ theorem end_eq :
   have hdep : lv.depth = Lf.dp μ := by rw [hdepth]; show _ = Lf.mu μ + _; rw [hmu]
   have hF := hR.last
   rw [clane] at hF
-  have E := finEqs hF hfold hdep hqueries hsq 0 0 0 (Lf.gcl (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel))
-    (0, 0, 0)
-  obtain ⟨e1, e2, e3, e4, -⟩ := finEnd_w hF hfold hdep hqueries hsq hrecF hglued 0 0 0 (0, 0, 0)
-  have htr : tailRun Lf.fw.pairs ((Lf.finWD 0 0 0 (0, 0, 0)).S3 lv Lf.S
+  have E := finEqs hF hdep hqueries hsq 0 0 0 (Lf.gcl (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel))
+    finWD0
+  obtain ⟨e1, e2, e3, e4, -⟩ := finEnd_w hF hdep hqueries hsq hrecF hglued 0 0 0 finWD0
+  have htr : tailRun Lf.fw.pairs ((Lf.finWD 0 0 0 finWD0).S3 lv Lf.S
       (Lf.gcl (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel)))
-      ((Lf.finWD 0 0 0 (0, 0, 0)).cl1 lv Lf.S (Lf.gcl (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel))) =
+      ((Lf.finWD 0 0 0 finWD0).cl1 Lf.S (Lf.gcl (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel))) =
       (hdOf μ r lanes Ls).tr := by
     rw [E.S3]; rfl
   rw [htr] at e1 e2 e3 e4
-  refine ⟨e1, e2, ?_, e4⟩
-  rw [e3, hmu, cylen]
-  rfl
+  exact ⟨e1, e2, e3, e4⟩
 
 theorem target_eq :
     w.target = (hdOf μ r lanes Ls).tr.2.1 + (hdOf μ r lanes Ls).T.prod * recsDeficit (hdOf μ r lanes Ls).recs (hdOf μ r lanes Ls).G :=
@@ -94,7 +98,7 @@ theorem inner_eq :
   hR.end_eq.2.1
 
 theorem residual_eq :
-    w.residual = multilinearEval ((hdOf μ r lanes Ls).Lf.fw.fold.take (hdOf μ r lanes Ls).c.yrLen) (hdOf μ r lanes Ls).T :=
+    w.residual = multilinearEval (hdOf μ r lanes Ls).Lf.fw.poly (hdOf μ r lanes Ls).T :=
   hR.end_eq.2.2.1
 
 end HonRun
@@ -111,8 +115,8 @@ rate's selector `rateSel r` first, the configuration's facts decided (`*_all`), 
 from the run (`Whir/CHonBodyRun0`, `CHonFinRun`, `CHonRes`). The sponge's honest data `OsHD.spD`
 (the run's words, its pointer `fs0`) is on the run at every choice of the placement's pointers
 (`LvFacts.spFacts_withP`). `BodyFacts.cvBody_eq`: the body's calls' values (`OsHD.cvBody`) are
-`osCVA`, from the cursor's offsets (`LvFacts.curOff`), the levels' values free of the claim
-(`cvMid_cl`, `cvFin_cl`) and the finish's (`BodyFacts.finCV_eq`). `BodyFacts.ffm_ok`,
+`osCVA`, from the cursor's offsets (`LvFacts.curOff`), the levels' values
+(`cvMid`, `cvFin`) and the finish's (`BodyFacts.finCV_eq`). `BodyFacts.ffm_ok`,
 `BodyFacts.named_ok`: `fold_final_msg`'s meaning and the named callees' reads on every memory holding
 the caller's words.
 -/
@@ -145,38 +149,68 @@ theorem osLoadsIn_of {c : OsCfg} {b : ℕ} {own : List (List E)} {cur tabs : E} 
 namespace OsHD
 
 /-- **The sponge's honest data of the run**, its pointer `fs0` naming the state `S0` entering level
-`0`, every other pointer zero (the placement's, `OsSpD.withP`): the levels' words and roots, the
-closing rounds' words. -/
+`0`, level `0`'s first round at `fs0`, every other pointer zero (the placement's, `OsSpD.withP`): the
+levels' words and roots, the closing rounds' words. -/
 noncomputable def spD (h : OsHD) (fs0 : E) (S0 : KeccakState) : OsSpD where
   fs0 := fs0
   S0 := S0
-  mid l := (h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2 0 (0, 0, 0, 0, 0)
-  fin := h.Lf.finWD (digestHalves (h.root h.c.yrLevel)).1 (digestHalves (h.root h.c.yrLevel)).2 0 (0, 0, 0)
+  mid l := (h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2
+    { midW0 with aR := if l = 0 then fs0 else 0 }
+  fin := h.Lf.finWD (digestHalves (h.root h.c.yrLevel)).1 (digestHalves (h.root h.c.yrLevel)).2 0 finWD0
   tw := h.Lf.fw.pairs
   ts := []
 
 end OsHD
 
-theorem MidW.SameSp.sl {W' W : MidW} (hW : W'.SameSp W) (lv : OsLv) (S : KeccakState) (cl cl' : E) :
-    W'.SL lv S cl = W.SL lv S cl' := by
-  simp only [MidW.SL, MidW.S3, hW.s2 lv S cl cl']
-
-theorem FinWD.SameSp.s3 {W' W : FinWD} (hW : W'.SameSp W) (lv : OsLv) (S : KeccakState) (cl cl' : E) :
-    W'.S3 lv S cl = W.S3 lv S cl' := by
-  simp only [FinWD.S3, hW.s2 lv S cl cl']
+theorem getD_zero_single (n : ℕ) : [(0 : E)].getD n 0 = 0 := by
+  cases n <;> rfl
 
 namespace LvFacts
 
 variable {h : OsHD} {xs : List E} {lane : ℕ} {w : WhirEnd} (F : LvFacts h xs lane w)
 include F
 
+theorem mu_eqA {l : ℕ} (hl : l < h.c.yrLevel) : (h.L l).mu h.logN = (h.c.levels.getD l default).logCols := by
+  have hy := F.yrE
+  obtain ⟨-, -, hcols, -⟩ := F.mid l hl
+  show h.logN - (h.L l).s1.alphas.length = _
+  rw [LvAt.s1, rsSt_alphas_length, F.gam l (by omega), F.rl l (by omega)]
+  exact hcols
+
+theorem dep_mid {l : ℕ} (hl : l < h.c.yrLevel) :
+    (h.c.levels.getD l default).depth = (h.L l).dp h.logN := by
+  obtain ⟨-, -, -, -, hdepth, -⟩ := F.mid l hl
+  rw [hdepth]; show _ = (h.L l).mu h.logN + _; rw [F.mu_eqA hl]
+
+theorem dep_fin : (h.c.levels.getD h.c.yrLevel default).depth = h.Lf.dp h.logN := by
+  have hy := F.yrE
+  obtain ⟨-, -, hlog, -, hdepth, -⟩ := F.fin
+  rw [hdepth]
+  show _ = h.logN - h.Lf.s1.alphas.length + _
+  rw [LvAt.s1, rsSt_alphas_length, F.gam _ (by omega), F.rl _ (by omega), hlog]
+
+/-- A non-final level's sponges are the Spec's. -/
+theorem midE {l : ℕ} (hl : l < h.c.yrLevel) (cl : E) (P : MidW) :
+    MidEqs h.logN (h.L l) (h.L (l + 1)) (h.c.levels.getD l default) cl
+      ((h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2 P) := by
+  obtain ⟨-, -, -, hcols1, -, hqueries, -, -, -, hsq, -⟩ := F.mid l hl
+  exact midEqs (F.step l hl) (F.mu_eqA hl) (by omega) (F.dep_mid hl) hqueries hsq _ _ cl P
+
+/-- The final level's sponges are the Spec's. -/
+theorem finE (pH cl : E) (P : FinWD) :
+    FinEqs h.logN h.Lf (h.c.levels.getD h.c.yrLevel default) cl
+      (h.Lf.finWD (digestHalves (h.root h.c.yrLevel)).1 (digestHalves (h.root h.c.yrLevel)).2 pH P) := by
+  obtain ⟨-, -, -, -, -, hqueries, -, -, -, hsq, -⟩ := F.fin
+  exact finEqs F.last F.dep_fin hqueries hsq _ _ pH cl P
+
 /-- **A sponge's data on the run**: from the state entering level `0`, the levels' words, the
-closing rounds' words. -/
+pointers of level `0`'s first round and of the final level's message, the closing rounds' words. -/
 theorem spFacts (Sp : OsSpD) (h0 : Sp.S0 = h.SAt 0)
-    (hmid : ∀ l < h.c.yrLevel, ∀ pS, (Sp.mid l).SameSp
-      ((h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2 pS (midPtrs (Sp.mid l))))
-    (hfin : ∀ pH, Sp.fin.SameSp
-      (h.Lf.finWD (digestHalves (h.root h.c.yrLevel)).1 (digestHalves (h.root h.c.yrLevel)).2 pH (finPtrs Sp.fin)))
+    (hmid : ∀ l < h.c.yrLevel,
+      (Sp.mid l).SameWords ((h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2 (Sp.mid l)))
+    (hfin : Sp.fin.SameWords
+      (h.Lf.finWD (digestHalves (h.root h.c.yrLevel)).1 (digestHalves (h.root h.c.yrLevel)).2 0 Sp.fin))
+    (haR0 : (Sp.mid 0).aR = Sp.fs0) (haF : Sp.fin.aF = (Sp.fin.aR :: Sp.fin.ts).getD Sp.fin.pairs.length 0)
     (htw : Sp.tw = h.Lf.fw.pairs) : SpFacts h Sp := by
   have hy := F.yrE
   have st : ∀ l ≤ h.c.yrLevel, osLvStA h.c Sp l = h.SAt l := by
@@ -186,26 +220,13 @@ theorem spFacts (Sp : OsSpD) (h0 : Sp.S0 = h.SAt 0)
     | succ l ih =>
       intro hl
       have hl' : l < h.c.yrLevel := by omega
-      obtain ⟨-, hfold, hcols, -, hdepth, hqueries, -, -, -, hsq, -⟩ := F.mid l hl'
-      have hmu : (h.L l).mu h.logN = (h.c.levels.getD l default).logCols := by
-        show h.logN - (h.L l).s1.alphas.length = _
-        rw [LvAt.s1, roundsSpec_alphas_length, F.gam l (by omega), hfold]; exact hcols
-      have hdep : (h.c.levels.getD l default).depth = (h.L l).dp h.logN := by
-        rw [hdepth]; show _ = (h.L l).mu h.logN + _; rw [hmu]
-      have E := midEqs (F.step l hl') hfold hmu hdep hqueries hsq (digestHalves (h.root l)).1
-        (digestHalves (h.root l)).2 0 0 (midPtrs (Sp.mid l))
+      have E := F.midE hl' 0 (Sp.mid l)
       show (Sp.mid l).SL (osLvA h.c l) (osLvStA h.c Sp l) 0 = _
-      rw [ih (by omega), h.SAt_of (by omega), (hmid l hl' 0).sl _ _ 0 0, ← E.S', h.SAt_of hl]
-  refine ⟨st, hmid, hfin, ?_, htw⟩
-  obtain ⟨-, hfold, hlog, -, hdepth, hqueries, -, -, -, hsq, -⟩ := F.fin
-  have hdep : (h.c.levels.getD h.c.yrLevel default).depth = h.Lf.dp h.logN := by
-    rw [hdepth]
-    show _ = h.logN - h.Lf.s1.alphas.length + _
-    rw [LvAt.s1, roundsSpec_alphas_length, F.gam _ (by omega), hfold, hlog]
-  have E := finEqs F.last hfold hdep hqueries hsq (digestHalves (h.root h.c.yrLevel)).1
-    (digestHalves (h.root h.c.yrLevel)).2 0 0 (finPtrs Sp.fin)
+      rw [ih (by omega), h.SAt_of (by omega), ((hmid l hl').st _ _ 0 0).2.2.2.2.2.1, ← E.S', h.SAt_of hl]
+  refine ⟨st, hmid, hfin, haR0, haF, ?_, htw⟩
+  have E := F.finE 0 0 Sp.fin
   have hn : ¬ h.c.levels.length ≤ h.c.yrLevel := by omega
-  rw [st _ le_rfl, h.SAt_of le_rfl, (hfin 0).s3 _ _ 0 0, E.S3]
+  rw [st _ le_rfl, h.SAt_of le_rfl, (hfin.st _ _ 0 0).2.2, E.S3]
   simp only [OsHD.SAt, hn, ↓reduceIte]
 
 /-- **The helpers' data's first state is the run's** query grind's permutation. -/
@@ -214,38 +235,23 @@ theorem dS {Sp : OsSpD} (G : SpFacts h Sp) : ∀ l < h.c.levels.length, (osLvDA 
   have hy := F.yrE
   by_cases hfin : l = h.c.yrLevel
   · subst hfin
-    obtain ⟨-, hfold, hlog, -, hdepth, hqueries, -, -, -, hsq, -⟩ := F.fin
-    have hdep : (h.c.levels.getD h.c.yrLevel default).depth = h.Lf.dp h.logN := by
-      rw [hdepth]
-      show _ = h.logN - h.Lf.s1.alphas.length + _
-      rw [LvAt.s1, roundsSpec_alphas_length, F.gam _ hl, hfold, hlog]
-    have E := finEqs F.last hfold hdep hqueries hsq (digestHalves (h.root h.c.yrLevel)).1
-      (digestHalves (h.root h.c.yrLevel)).2 0 0 (finPtrs Sp.fin)
+    have E := F.finE 0 0 Sp.fin
     unfold osLvDA; simp only [↓reduceIte]
-    rw [G.st _ le_rfl, h.SAt_of le_rfl, (G.fin 0).s2 _ _ 0 0, E.S2]
+    rw [G.st _ le_rfl, h.SAt_of le_rfl, (G.fin.st (osLvA h.c h.c.yrLevel) _ 0 0).2.1, E.S2]
   · have hl' : l < h.c.yrLevel := by omega
-    obtain ⟨-, hfold, hcols, -, hdepth, hqueries, -, -, -, hsq, -⟩ := F.mid l hl'
-    have hmu : (h.L l).mu h.logN = (h.c.levels.getD l default).logCols := by
-      show h.logN - (h.L l).s1.alphas.length = _
-      rw [LvAt.s1, roundsSpec_alphas_length, F.gam l hl, hfold]; exact hcols
-    have hdep : (h.c.levels.getD l default).depth = (h.L l).dp h.logN := by
-      rw [hdepth]; show _ = (h.L l).mu h.logN + _; rw [hmu]
-    have E := midEqs (F.step l hl') hfold hmu hdep hqueries hsq (digestHalves (h.root l)).1
-      (digestHalves (h.root l)).2 0 0 (midPtrs (Sp.mid l))
+    have E := F.midE hl' 0 (Sp.mid l)
     unfold osLvDA; simp only [hfin, ↓reduceIte]
-    rw [G.st l (by omega), h.SAt_of (by omega), (G.mid l hl' 0).s2 _ _ 0 0, E.S2]
-
+    rw [G.st l (by omega), h.SAt_of (by omega), ((G.mid l hl').st _ _ 0 0).2.2.2.1, E.S2]
 
 /-- **The sponge's honest data is on the run**, at every choice of the placement's pointers. -/
 theorem spFacts_withP {fs0 : E} {S0 : KeccakState} (h0 : S0 = h.SAt 0) (P : OsPtrs) :
     SpFacts h ((h.spD fs0 S0).withP P) :=
-  F.spFacts _ h0 (fun _ _ _ ↦ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
-    (fun _ ↦ ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩) rfl
+  F.spFacts _ h0 (fun _ _ ↦ ⟨rfl, rfl, rfl, rfl, rfl⟩) ⟨rfl, rfl, rfl⟩ (by simp [OsSpD.withP]) rfl rfl
 
 /-- **The sponge's honest data is on the run**, at its own pointers. -/
 theorem spFacts_spD {fs0 : E} {S0 : KeccakState} (h0 : S0 = h.SAt 0) : SpFacts h (h.spD fs0 S0) :=
-  F.spFacts _ h0 (fun _ _ _ ↦ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
-    (fun _ ↦ ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩) rfl
+  F.spFacts _ h0 (fun _ _ ↦ ⟨rfl, rfl, rfl, rfl, rfl⟩) ⟨rfl, rfl, rfl⟩ (by simp [OsHD.spD, LvAt.midW])
+    (getD_zero_single _).symm rfl
 
 /-- **The cursor's offset at level `l`'s start** is the words of the stream before the level's. -/
 theorem curOff (hx0 : (h.xsAt 0).length = xs.length) :
@@ -254,85 +260,52 @@ theorem curOff (hx0 : (h.xsAt 0).length = xs.length) :
   | l + 1, hl => by
     have ih := curOff hx0 l (by omega)
     have hy := F.yrE
+    have hpl := F.rl l (by omega)
     rw [osCurOffA]
     by_cases hf : l = h.c.yrLevel
     · subst hf
       simp only [↓reduceIte, osLvA]
-      obtain ⟨-, hfold, hlog, hylen, -⟩ := F.fin
-      obtain ⟨rw, W, hd, hrl, -, hxs, -, hok, -⟩ := F.last
-      have hmu : h.Lf.mu h.logN = h.c.yrLog := by
-        show h.logN - h.Lf.s1.alphas.length = _
-        rw [LvAt.s1, roundsSpec_alphas_length, F.gam _ (by omega), hfold]; exact hlog
-      have hrw : h.Lf.rw = rw := by unfold LvAt.rw; rw [hd]
+      obtain ⟨pairs, W, hd, -, hxs, -⟩ := F.last
+      have hp : h.Lf.pairs = pairs := by unfold LvAt.pairs; rw [hd]
       have hfw : h.Lf.fw = W := by unfold LvAt.fw; rw [hd]
-      have hfl := hok.flen
-      rw [← hrw] at hfl
-      have e0 : W.fold.length = h.c.yrLen + (h.c.levels.getD h.c.yrLevel default).folds := by
-        rw [hfl, show h.logN - h.Lf.s1.alphas.length = h.c.yrLog from hmu, hylen, hfold]
+      have e0 : W.poly.length = h.c.yrLen := by rw [← hfw]; exact F.poly
       have e1 := congrArg List.length hxs
-      simp only [List.length_append, FinW.words, List.length_singleton] at e1
-      rw [hrl, hfold, e0] at e1
-      have hx0' : h.xsAt h.c.yrLevel = h.Lf.xs := by simp only [OsHD.xsAt, le_refl, ↓reduceIte]
+      simp only [List.length_append, FinW.words, List.length_singleton, tailWords_length] at e1
+      have hpl' : pairs.length = (h.c.levels.getD h.c.yrLevel default).folds := by rw [← hp]; exact hpl
+      have hx0' : h.xsAt h.c.yrLevel = h.Lf.xs := h.xsAt_of le_rfl
       have hx1 : h.xsAt (h.c.yrLevel + 1) = tailWords h.Lf.fw.pairs := by
         simp only [OsHD.xsAt, show ¬ h.c.yrLevel + 1 ≤ h.c.yrLevel by omega, ↓reduceIte]
       rw [hx0'] at ih
-      rw [hx1, hfw]
+      rw [hx1, hfw, tailWords_length]
       omega
     · simp only [hf, ↓reduceIte, osLvA]
       have hl' : l < h.c.yrLevel := by omega
-      obtain ⟨rw, W, hd, hrl, -, hxs, -, hnext, -⟩ := F.step l hl'
-      obtain ⟨-, hfold, -⟩ := F.mid l hl'
+      obtain ⟨pairs, W, hd, -, hxs, -⟩ := F.step l hl'
+      have hp : (h.L l).pairs = pairs := by unfold LvAt.pairs; rw [hd]
       have e1 := congrArg List.length hxs
-      simp only [List.length_append, NextW.words, List.length_cons, List.length_nil] at e1
-      have e3 := hnext.hlen
-      rw [e3, hfold] at e1
-      rw [hrl, hfold] at e1
+      simp only [List.length_append, NextW.words, List.length_cons, List.length_nil, tailWords_length] at e1
+      have hpl' : pairs.length = (h.c.levels.getD l default).folds := by rw [← hp]; exact hpl
       rw [h.xsAt_of (show l ≤ h.c.yrLevel by omega)] at ih
       rw [h.xsAt_of (show l + 1 ≤ h.c.yrLevel by omega)]
       omega
 
-/-- **Each level's message's words**, on the sponge's data on the run: the final level's lane, a
-non-final level's two words and folds. -/
-theorem msgLen {Sp : OsSpD} (G : SpFacts h Sp) : ∀ l < h.c.levels.length, (osMsgA h.c Sp l).1.length =
-    if l = h.c.yrLevel then h.c.yrLen + (osLvA h.c l).folds else 2 + (osLvA h.c l).folds := by
+/-- **Each level's rounds' words**, one pair a fold, on the sponge's data on the run. -/
+theorem pairsLen {Sp : OsSpD} (G : SpFacts h Sp) :
+    ∀ l < h.c.levels.length, (osPairsA h.c Sp l).length = (osLvA h.c l).folds := by
   intro l hl
-  by_cases hf : l = h.c.yrLevel
-  · subst hf
-    simp only [↓reduceIte]
-    rw [(G.msgFin F).2]
-    exact F.lane
-  · have hl' : l < h.c.yrLevel := by have := F.yrE; omega
-    simp only [hf, ↓reduceIte]
-    rw [(G.msgMid F hl').2]
-    obtain ⟨-, hfold, -⟩ := F.mid l hl'
-    obtain ⟨rw, W', hd, -, -, -, -, hnext, -, -, -⟩ := id (F.step l hl')
-    have hLnw : (h.L l).nw = W' := by simp only [LvAt.nw, hd]
-    simp only [List.length_cons, hLnw, hnext.hlen, hfold, osLvA]
-    omega
+  have hy := F.yrE
+  unfold osPairsA
+  split_ifs with hf
+  · subst hf; rw [G.fin.1]; exact F.rl _ hl
+  · rw [(G.mid l (by omega)).1]; exact F.rl l hl
+
+/-- **The final polynomial's length**, on the sponge's data on the run. -/
+theorem polyLen {Sp : OsSpD} (G : SpFacts h Sp) : Sp.fin.poly.length = h.c.yrLen := by
+  rw [G.fin.2.1]; exact F.poly
 
 end LvFacts
 
 /-! ## The calls' values -/
-
-theorem MidW.sameSp_refl (W : MidW) : W.SameSp W :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-
-theorem FinWD.sameSp_refl (W : FinWD) : W.SameSp W := ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-
-theorem FinWD.S1_cl (W : FinWD) (lv : OsLv) (S : KeccakState) (cl cl' : E) : W.S1 lv S cl = W.S1 lv S cl' := by
-  simp only [FinWD.S1, roundsTr_cap]
-
-/-- A non-final level's calls' values do not depend on the claim. -/
-theorem cvMid_cl (lvl : ℕ) (lv : OsLv) (S : KeccakState) (cl cl' cur : E) (W : MidW) (x oz cf hp qp tb zs : E) :
-    cvMid lvl lv S cl cur W x oz cf hp qp tb zs = cvMid lvl lv S cl' cur W x oz cf hp qp tb zs := by
-  unfold cvMid
-  rw [MidW.S1_cl W lv S cl cl', (MidW.sameSp_refl W).s2 lv S cl cl', (MidW.sameSp_refl W).lam lv S cl cl']
-
-/-- The final level's calls' values do not depend on the claim. -/
-theorem cvFin_cl (c : OsCfg) (lv : OsLv) (S : KeccakState) (cl cl' cur : E) (W : FinWD) (x fm cf qp tb zs : E) :
-    cvFin c lv S cl cur W x fm cf qp tb zs = cvFin c lv S cl' cur W x fm cf qp tb zs := by
-  unfold cvFin
-  rw [FinWD.S1_cl W lv S cl cl', (FinWD.sameSp_refl W).s2 lv S cl cl']
 
 theorem basesCV_eq (c : OsCfg) (X : ℕ → ℕ → E) : ∀ (lvs : List OsLv) (lvl : ℕ),
     basesCV c X lvs lvl = (List.range lvs.length).map fun i ↦
@@ -346,10 +319,10 @@ theorem basesCV_eq (c : OsCfg) (X : ℕ → ℕ → E) : ∀ (lvs : List OsLv) (
     refine List.map_congr_left fun i _ ↦ ?_
     simp only [Function.comp_apply, List.getD_cons_succ, show lvl + 1 + i = lvl + (i + 1) by omega]
 
-theorem resCV_eq (qp bd hs fch tc : E) (mu A P Q Lam SL : ℕ → E) : ∀ (lvs : List OsLv) (lvl : ℕ),
-    resCV qp bd hs fch tc mu A P Q Lam SL lvs lvl = (List.range lvs.length).flatMap fun i ↦
+theorem resCV_eq (qp bd fch tc : E) (mu A P Q Lam SL : ℕ → E) : ∀ (lvs : List OsLv) (lvl : ℕ),
+    resCV qp bd fch tc mu A P Q Lam SL lvs lvl = (List.range lvs.length).flatMap fun i ↦
       [[qp * gen ^ (lvs.getD i default).posOff, bd * gen ^ ((lvl + i) * ligColsCap),
-          hs * gen ^ ((lvl + i) * hsStride), mu (lvl + i), gen ^ ((lvs.getD i default).queries / resBatch),
+          mu (lvl + i), gen ^ ((lvs.getD i default).queries / resBatch),
           gen ^ ((lvs.getD i default).queries % resBatch), P (lvl + i), Q (lvl + i)],
         [A (lvl + i), zeroOf (A (lvl + i))],
         [qp * gen ^ (lvs.getD i default).posOff, fch * gen ^ (lvs.getD i default).resFoldOff, tc, Lam (lvl + i),
@@ -357,7 +330,7 @@ theorem resCV_eq (qp bd hs fch tc : E) (mu A P Q Lam SL : ℕ → E) : ∀ (lvs 
           gen ^ ((lvs.getD i default).queries % resBatch), SL (lvl + i)]]
   | [], _ => rfl
   | lv :: rest, lvl => by
-    rw [resCV, resCV_eq qp bd hs fch tc mu A P Q Lam SL rest (lvl + 1), List.length_cons, List.range_succ_eq_map,
+    rw [resCV, resCV_eq qp bd fch tc mu A P Q Lam SL rest (lvl + 1), List.length_cons, List.range_succ_eq_map,
       List.flatMap_cons, List.flatMap_map]
     simp only [List.getD_cons_zero, Nat.add_zero, List.cons_append, List.nil_append, List.cons.injEq, true_and]
     refine List.flatMap_congr fun i _ ↦ ?_
@@ -365,11 +338,11 @@ theorem resCV_eq (qp bd hs fch tc : E) (mu A P Q Lam SL : ℕ → E) : ∀ (lvs 
 
 /-- `level_after`'s stored products are the finish's. -/
 theorem OsHD.own_la (h : OsHD) (hS : HonStatic h.c) {i : ℕ} (hi : i < h.c.levels.length) :
-    osLaA h.c h.own i = (finLaC h.c h.G h.T h.recs).getD i 0 := by
+    osLaA h.own i = (finLaC h.c h.G h.T h.recs).getD i 0 := by
   have hyr := hS.yr
   have hsz := hS.fin (k := 5) (by omega)
   unfold osLaA osOwnA osIxLaA
-  rw [show 17 + h.c.yrLevel = 12 + h.c.yrLevel + 5 by omega, h.own_getD (hS.finLt (k := 5) (by omega)),
+  rw [show 15 = 10 + 5 by rfl, h.own_getD (hS.finLt (k := 5) (by omega)),
     OsHD.ownAt, fitTo_getD (by rw [hsz]; exact hi), h.ownW_fin (by omega)]
   rfl
 
@@ -378,24 +351,23 @@ namespace SpFacts
 variable {h : OsHD} {Sp : OsSpD} (G : SpFacts h Sp)
 include G
 
-theorem osMidWA_eq (hS : HonStatic h.c) (b : ℕ) {l : ℕ} (hl : l < h.c.yrLevel) :
-    osMidWA h.c b h.own Sp l = (h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2
-      (osPtrA h.c b (11 + l)) (midPtrs (Sp.mid l)) := by
+theorem osMidWA_eq (hS : HonStatic h.c) {l : ℕ} (hl : l < h.c.yrLevel) :
+    osMidWA h.own Sp l = (h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2 (Sp.mid l) := by
   have hy := hS.yr
-  obtain ⟨erw, ex0, ex1, ehi, en1, ey0, enq, -⟩ := G.mid l hl 0
+  obtain ⟨e1, e2, e3, e4, e5⟩ := G.mid l hl
   rw [← h.rootA hS (show l < h.c.levels.length by omega)]
   unfold osMidWA
-  rw [erw, ex0, ex1, ehi, en1, ey0, enq]
+  rw [e1, e2, e3, e4, e5]
   rfl
 
 theorem osFinWA_eq (hS : HonStatic h.c) (b : ℕ) :
     osFinWA h.c b h.own Sp = h.Lf.finWD (digestHalves (h.root h.c.yrLevel)).1 (digestHalves (h.root h.c.yrLevel)).2
-      (osPtrA h.c b (11 + h.c.yrLevel)) (finPtrs Sp.fin) := by
+      (osPtrA h.c b osIxLaneA) Sp.fin := by
   have hy := hS.yr
-  obtain ⟨erw, ela, enq, -⟩ := G.fin 0
+  obtain ⟨e1, e2, e3⟩ := G.fin
   rw [← h.rootA hS (show h.c.yrLevel < h.c.levels.length by omega)]
   unfold osFinWA
-  rw [erw, ela, enq]
+  rw [e1, e2, e3]
   rfl
 
 end SpFacts
@@ -407,15 +379,15 @@ include F
 
 /-- **The finish's calls' values** are `osFinCVA`'s. -/
 theorem finCV_eq {Sp : OsSpD} (G : SpFacts h Sp) (b : ℕ) (Y : E) :
-    finCV h.c h.G h.T h.recs h.li (osPtrA h.c b 0) (osPtrA h.c b (12 + h.c.yrLevel)) (osPtrA h.c b 10)
-      (osPtrA h.c b 6) (osPtrA h.c b 2) Y (osPtrA h.c b (15 + h.c.yrLevel)) =
+    finCV h.c h.G h.T h.recs h.li (osPtrA h.c b 0) (osPtrA h.c b osIxTchA) (osPtrA h.c b osIxQposA)
+      (osPtrA h.c b osIxFchA) Y (osPtrA h.c b osIxBdA) =
       osFinCVA h.c b h.own (osLvDA h.c Sp) Y := by
   have hy := F.lv.yrE
   have hS := F.lv.hs
   have ht : (h.c.levels.take h.c.yrLevel).length = h.c.yrLevel := by simp only [List.length_take]; omega
   have hg : ∀ i < h.c.yrLevel, (h.c.levels.take h.c.yrLevel).getD i default = osLvA h.c i := fun i hi ↦ by
     simp only [List.getD_eq_getElem?_getD, List.getElem?_take, hi, ↓reduceIte]
-  have hla : ∀ i < h.c.yrLevel, osLaA h.c h.own i =
+  have hla : ∀ i < h.c.yrLevel, osLaA h.own i =
       ∏ t ∈ Finset.range ((osLvA h.c i).prefixLen + h.c.yrLog), finX h.G h.T h.recs i t := fun i hi ↦ by
     rw [h.own_la hS (by omega), finLaC, List.getD_eq_getElem _ _ (by simp only [List.length_map, List.length_range]; omega),
       List.getElem_map, List.getElem_range]
@@ -436,13 +408,13 @@ theorem finCV_eq {Sp : OsSpD} (G : SpFacts h Sp) (b : ℕ) (Y : E) :
     obtain ⟨dmu, dlam⟩ := hD i hi
     obtain ⟨sl1, sl2, sl3⟩ := F.slow i hi
     rw [hg i hi, Nat.zero_add, dmu, dlam, ← F.res i hi, ← sl3, ← sl1,
-      show osZA h.c h.own i = zeroOf (osLaA h.c h.own i) from rfl, h.own_la hS (by omega)]
-    rfl
+      show osZA h.own i = zeroOf (osLaA h.own i) from rfl, h.own_la hS (by omega)]
 
-/-- **The body's calls' values** are `osCVA`'s, the claim entering the closing rounds the run's. -/
+/-- **The body's calls' values** are `osCVA`'s, the claims entering the levels and the closing rounds
+the run's. -/
 theorem cvBody_eq {Sp : OsSpD} (G : SpFacts h Sp) (b : ℕ) (cur tabs : E) (e e' : ℕ) :
-    h.cvBody Sp b tabs cur xs args e e' = osCVA h.c args b cur tabs h.own h.z e e' Sp
-      (h.claimAt h.c.levels.length) (multilinearEval (h.Lf.fw.fold.take h.c.yrLen) h.T) := by
+    h.cvBody Sp b tabs cur xs args e e' = osCVA h.c args b cur tabs h.own h.z e e' Sp (fun l ↦ h.claimAt l)
+      (h.claimAt h.c.levels.length) (multilinearEval h.Lf.fw.poly h.T) := by
   have hy := F.lv.yrE
   have hS := F.lv.hs
   have hcu : ∀ l ≤ h.c.levels.length,
@@ -451,11 +423,12 @@ theorem cvBody_eq {Sp : OsSpD} (G : SpFacts h Sp) (b : ℕ) (cur tabs : E) (e e'
     rw [show xs.length - (h.xsAt l).length = osCurOffA h.c l by omega]
   have hlv : ∀ i ∈ List.range h.c.levels.length, h.cvLv Sp b tabs cur xs i (Val.ofArgs args (.n osRate)) =
       if i = h.c.yrLevel then
-        cvFin h.c (osLvA h.c i) (osLvStA h.c Sp i) 0 (cur * gen ^ osCurOffA h.c i) (osFinWA h.c b h.own Sp)
-          (args.getD 0 0) (osPtrA h.c b 0) (osPtrA h.c b osIxCoefsA) (osPtrA h.c b osIxQposA) tabs (gen ^ h.z)
+        cvFin h.c (osLvA h.c i) (osLvStA h.c Sp i) (h.claimAt i) (cur * gen ^ osCurOffA h.c i)
+          (osFinWA h.c b h.own Sp) (args.getD 0 0) (osPtrA h.c b 0) (osPtrA h.c b osIxFchA)
+          (osPtrA h.c b osIxQposA) tabs (gen ^ h.z)
       else
-        cvMid i (osLvA h.c i) (osLvStA h.c Sp i) 0 (cur * gen ^ osCurOffA h.c i) (osMidWA h.c b h.own Sp i)
-          (args.getD 0 0) (osPtrA h.c b 7) (osPtrA h.c b osIxCoefsA) (osPtrA h.c b osIxHsA)
+        cvMid i (osLvA h.c i) (osLvStA h.c Sp i) (h.claimAt i) (cur * gen ^ osCurOffA h.c i)
+          (osMidWA h.own Sp i) (args.getD 0 0) (osPtrA h.c b osIxOodA) (osPtrA h.c b osIxFchA)
           (osPtrA h.c b osIxQposA) tabs (gen ^ h.z) := by
     intro i hi
     rw [List.mem_range] at hi
@@ -463,31 +436,26 @@ theorem cvBody_eq {Sp : OsSpD} (G : SpFacts h Sp) (b : ℕ) (cur tabs : E) (e e'
     by_cases hf : i = h.c.yrLevel
     · subst hf
       simp only [↓reduceIte]
-      rw [cvFin_cl _ _ _ (h.claimAt _) 0, hcu _ (by omega), G.st _ le_rfl, G.osFinWA_eq hS b]
+      rw [hcu _ (by omega), G.st _ le_rfl, G.osFinWA_eq hS b]
       rfl
     · simp only [hf, ↓reduceIte]
-      rw [cvMid_cl _ _ _ (h.claimAt i) 0, hcu i (by omega), G.st i (by omega), G.osMidWA_eq hS b (by omega)]
+      rw [hcu i (by omega), G.st i (by omega), G.osMidWA_eq hS (by omega)]
       rfl
   unfold OsHD.cvBody osCVA
   rw [List.flatMap_congr hlv, G.tw, G.S3, hcu _ le_rfl, F.finCV_eq G b]
 
-/-- **`fold_final_msg` on the final message and the tail challenges**, on every memory holding the
+/-- **`fold_final_msg` on the final polynomial and the tail challenges**, on every memory holding the
 buffers. -/
 theorem ffm_ok (b : ℕ) (rd : Reader) (hm : OsMemA rd h.c b h.own) :
-    MeaningFoldFinalMsg h.c.yrLog rd [osPtrA h.c b 0, osPtrA h.c b (osIxTchA h.c)]
-      [multilinearEval (h.Lf.fw.fold.take h.c.yrLen) h.T] := by
+    MeaningFoldFinalMsg h.c.yrLog rd [osPtrA h.c b 0, osPtrA h.c b osIxTchA]
+      [multilinearEval h.Lf.fw.poly h.T] := by
   have hS := F.lv.hs
   have hyr := hS.yr
   have hTl : h.T.length ≤ yrLogCap := by rw [F.finS.Tl]; exact hS.ylog
-  have hs2 : (osSizesL h.c).getD 0 0 = h.c.yrLen + (h.c.levels.getD h.c.yrLevel default).folds := by
-    rw [hS.head (j := 0) (by omega)]; rfl
-  have hml : (h.Lf.fw.fold.take h.c.yrLen).length = 2 ^ h.c.yrLog := by
-    rw [List.length_take, F.ylen]; have := F.fold; omega
-  have hrm : ReadsAt rd (osPtrA h.c b 0) (h.Lf.fw.fold.take h.c.yrLen) := fun e he ↦ by
-    rw [List.length_take] at he
-    have := h.load hm (hS.headLt (j := 0) (by omega)) (by unfold osIxQposA; omega) (e := e) (by rw [hs2]; omega)
-    rw [OsHD.ownW_fmsg, OsHD.fmsgC, List.getD_eq_getElem _ _ (by omega)] at this
-    rwa [List.getElem_take]
+  have hml : h.Lf.fw.poly.length = 2 ^ h.c.yrLog := by rw [F.lv.poly, F.ylen]
+  have hrm : ReadsAt rd (osPtrA h.c b 0) h.Lf.fw.poly := fun k hk ↦ by
+    have := (h.fin_hs hS hm (j := k) (by rw [← F.lv.poly]; exact hk)).1
+    rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some] at this
   exact ffm_pre hml F.finS.Tl hrm (h.tail_reads hS hm hTl)
 
 /-- **The named callees' reads at their honest values**, on every memory holding the caller's
@@ -500,27 +468,45 @@ theorem named_ok {Sp : OsSpD} (G : SpFacts h Sp) (b : ℕ) (cur : E) :
       cur * gen ^ osCurOffA h.c l = cur * gen ^ (xs.length - (h.xsAt l).length) := fun l hl ↦ by
     have := F.lv.curOff F.x0 l hl
     rw [show xs.length - (h.xsAt l).length = osCurOffA h.c l by omega]
-  refine ⟨fun l hl ↦ ?_, fun j hj ↦ ?_⟩
-  · by_cases hf : l = h.c.yrLevel
-    · subst hf
-      obtain ⟨-, hM⟩ := G.msgFin F.lv
-      obtain ⟨r1, r2⟩ := F.reads_fin (b := b) (cur := cur) rd hrd
-      refine ⟨?_, ?_, fun h0 ↦ absurd rfl h0⟩
-      · rw [hM, hcu _ (by omega)]
-        exact r1
-      · simp only [↓reduceIte]
-        rw [hM]
-        exact r2
-    · obtain ⟨hin, hM⟩ := G.msgMid F.lv (show l < h.c.yrLevel by omega)
-      obtain ⟨r1, r2, r3⟩ := F.reads_mid (b := b) (cur := cur) (show l < h.c.yrLevel by omega) rd hrd
-      refine ⟨?_, ?_, fun _ ↦ ?_⟩
-      · rw [hM, hcu l (by omega)]
-        exact r1
-      · simp only [hf, ↓reduceIte]
-        rw [hM]
-        exact r2
-      · rw [osMsgOutA, hin, hM]
-        exact r3
+  refine ⟨fun l hl ↦ ⟨fun j hj ↦ ?_, fun hf ↦ ?_, fun hf ↦ ?_⟩, fun j hj ↦ ?_⟩
+  · have hP : osPairsA h.c Sp l = (h.L l).pairs := by
+      unfold osPairsA
+      split_ifs with hf
+      · subst hf; exact G.fin.1
+      · exact (G.mid l (by omega)).1
+    rw [hP, hcu l (by omega)]
+    exact F.lv.reads_rnd hl (by rw [F.lv.rl l hl]; exact hj) rd hrd
+  · subst hf
+    obtain ⟨r1, r2⟩ := F.reads_fin (b := b) (cur := cur) rd hrd
+    rw [G.fin.2.1, G.fin.2.2, hcu _ (by omega)]
+    exact ⟨r1, r2⟩
+  · have hl' : l < h.c.yrLevel := by omega
+    obtain ⟨e1, e2, e3, e4, e5⟩ := G.mid l hl'
+    have hW := (G.mid l hl').st (osLvA h.c l) (osLvStA h.c Sp l) 0 0
+    have E := F.lv.midE hl' 0 (Sp.mid l)
+    have hP1 : (Sp.mid l).P1 (osLvStA h.c Sp l) 0 = commitP1 (h.L l).S1 (h.L l).nw.x0 (h.L l).nw.x1 := by
+      rw [hW.2.1, G.st l (by omega), h.SAt_of (by omega), MidW.P1, E.S1]
+      rfl
+    rw [e2, e3, e4, e5, hcu l (by omega), hP1]
+    refine ⟨?_, F.reads_ood hl' rd hrd⟩
+    have hsuf : (h.L l).xs <:+ xs := by obtain ⟨p, hp⟩ := F.lv.suf l hl; exact ⟨p, hp.symm⟩
+    obtain ⟨pairs, W', hd, -, hxsL, -⟩ := id (F.lv.step l hl')
+    have hLp : (h.L l).pairs = pairs := by unfold LvAt.pairs; rw [hd]
+    have hLnw : (h.L l).nw = W' := by unfold LvAt.nw; rw [hd]
+    have hpl : pairs.length = (h.c.levels.getD l default).folds := by rw [← hLp]; exact F.lv.rl l hl
+    have hxs' : (h.L l).xs = tailWords pairs ++ ([W'.x0, W'.x1, W'.y0, W'.nq] ++ (h.L (l + 1)).xs) := by
+      rw [hxsL]; simp [NextW.words]
+    have htw := tailWords_length pairs
+    have hlen : (h.L l).xs.length = 2 * pairs.length + 4 + (h.L (l + 1)).xs.length := by
+      rw [hxs']; simp [htw]; omega
+    have := segR hrd.1 hsuf (k := 2 * pairs.length) (m := 4) (by omega)
+    have e : ((h.L l).xs.drop (2 * pairs.length)).take 4 = [W'.x0, W'.x1, W'.y0, W'.nq] := by
+      rw [hxs', ← htw, List.drop_left]; rfl
+    rw [e] at this
+    show ReadsAt rd (MidW.cur1 (osLvA h.c l) _) [(h.L l).nw.x0, (h.L l).nw.x1, (h.L l).nw.y0, (h.L l).nw.nq]
+    rw [hLnw, MidW.cur1, h.xsAt_of (show l ≤ h.c.yrLevel by omega), mul_gen_pow_add]
+    simp only [osLvA, ← hpl]
+    exact this
   · rw [G.tw, hcu _ le_rfl]
     exact F.reads_tail hj rd hrd
 
@@ -544,9 +530,9 @@ theorem bodyFacts (fs0 gt cur tabs sq : E) :
   refine ⟨⟨bodyStatic_all _ _ hm hr4, honStatic_all _ _ hm hr4, honNames_all _ _ hm hr4, hR.len,
     fun l hl ↦ hR.step hl, fun l hl ↦ hR.ix (by have h : l < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel := hl; omega), fun l hl ↦ hR.mid hl, hR.last, hR.fin, hR.alphas, fun l hl ↦ (hR.recs l hl).1,
     fun l hl ↦ lvsAt_suffix hR.run l (by rw [hR.len]; exact hl), fun l hl ↦ hR.br_rootN hl,
-    hR.br_G, hR.br_rl, fun l hl ↦ (hR.recRun_run l hl).z0, hR.br_lane,
+    hR.br_G, hR.br_rl, fun l hl ↦ (hR.recRun_run l hl).z0, hR.hpoly,
     by show (osCfgR (μ - minOpenLog) (r - 1)).yrLevel ≠ 0; have := hR.n2; have := hR.yr; omega⟩,
-    hR.br_tsuf, hR.br_pl, hR.finStatic_run, hR.recRun_run, hR.hylen, hR.hfold, hR.hffm,
+    hR.br_tsuf, hR.br_pl, hR.finStatic_run, hR.recRun_run, hR.hylen, hR.hffm,
     hR.fld_resEq, hR.fld_slowEq, ?_, ?_, ?_, fun l _ ↦ ?_, ?_⟩
   · rw [OsHD.claimAt_of _ (Nat.zero_le _)]
     show _ = (Ls.getD 0 default).s.claim + recsDeficit (lvsRecs μ Ls 0) (Ls.getD 0 default).s.alphas
@@ -605,7 +591,7 @@ theorem body_honest {placed : ℕ} {fs0 cur tabs sq : E} (h20 : minOpenLog ≤ �
             [rateSel r, fs0, target, (digestHalves root).1, (digestHalves root).2, gen ^ placed, cur, tabs, sq]
             b cur tabs (hdOf μ r lanes Ls).own (lanes0 - lanes) (laneE (osCfgR (μ - minOpenLog) (r - 1)) placed)
             (laneE' (osCfgR (μ - minOpenLog) (r - 1)) placed μ) (((hdOf μ r lanes Ls).spD fs0 S).withP P)
-            ((hdOf μ r lanes Ls).claimAt (osCfgR (μ - minOpenLog) (r - 1)).levels.length) w.residual ∧
+            (fun l ↦ (hdOf μ r lanes Ls).claimAt l) ((hdOf μ r lanes Ls).claimAt (osCfgR (μ - minOpenLog) (r - 1)).levels.length) w.residual ∧
         OsLoadsIn (osCfgR (μ - minOpenLog) (r - 1)) b (hdOf μ r lanes Ls).own cur tabs xs
           (((hdOf μ r lanes Ls).spD fs0 S).withP P) σ' ∧
         WinEx (osBodyA (osCfgR (μ - minOpenLog) (r - 1))) σ' ∧
@@ -616,9 +602,17 @@ theorem body_honest {placed : ℕ} {fs0 cur tabs sq : E} (h20 : minOpenLog ≤ �
   have G := F.lv.spFacts_withP (fs0 := fs0) hR.sAt0.symm P
   obtain ⟨hLn, -, -⟩ := hR.lanesH h20 hlo hhi
   obtain ⟨kEnd, f, hf⟩ := body_gen F G rfl rfl hLn (by rw [hlanes]; rfl) rfl rfl b rd0 hl0
-  have hrun := osRndSt_runAll hR.yr F.lv.y0 fun l hl ↦ (F.lv.mid l hl).folds_pos
+  have hf1 : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
+      1 ≤ (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).folds := fun l hl ↦ by
+    have hy := hR.yr
+    by_cases hfl : l = (osCfgR (μ - minOpenLog) (r - 1)).yrLevel
+    · subst hfl
+      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h1, -⟩ := F.lv.fin
+      exact h1
+    · exact (F.lv.mid l (by show l < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel; omega)).folds_pos
   refine ⟨kEnd, f, fun C rd hH hag ↦ (hf C rd hH hag).mono fun σ' ⟨o, cv, ld, wx, lv, tl⟩ ↦
-    ⟨?_, ?_, osLoadsIn_of ld, wx, F.named_of G lv tl, osAddrA_of hR.yr hrun F.lv.nm (F.named_of G lv tl) o.2.2.2.1⟩⟩
+    ⟨?_, ?_, osLoadsIn_of ld, wx, F.named_of G lv tl,
+      osAddrA_of hR.yr F.lv.y0 hf1 F.lv.nm (F.named_of G lv tl) o.2.2.2.1⟩⟩
   · rw [hR.target_eq, hR.inner_eq, hR.residual_eq]
     exact o
   · rw [callVarsS_eq, hR.residual_eq]
@@ -700,7 +694,7 @@ theorem fld_rows0 : ∀ j < ndW Ls 0,
   have hy := hR.yr
   have hl : 0 < (osCfgR (μ - minOpenLog) (r - 1)).levels.length := by omega
   obtain ⟨o, ho, -, -, -, e2, -⟩ := hR.opAt hl hj
-  obtain ⟨rw, W, hd, -, -, -, -, hnext, -⟩ := hR.step (l := 0) (by omega)
+  obtain ⟨rw, W, hd, -, -, -, hnext, -⟩ := hR.step (l := 0) (by omega)
   have hph : (Ls.getD 0 default).phase = W.phase := by unfold LvAt.phase; rw [hd]
   obtain ⟨rt, ht, wd, row', hR', -, hz, -⟩ := hnext.root
   rw [(hR.roots 0 hl).2] at hR'
@@ -720,7 +714,7 @@ theorem fld_rows0 : ∀ j < ndW Ls 0,
 theorem ffm_okA (b : ℕ) (rd : Reader) (hm : OsMemA rd (osCfgR (μ - minOpenLog) (r - 1)) b (hdOf μ r lanes Ls).own) :
     MeaningFoldFinalMsg (osCfgR (μ - minOpenLog) (r - 1)).yrLog rd
       [osPtrA (osCfgR (μ - minOpenLog) (r - 1)) b 0,
-        osPtrA (osCfgR (μ - minOpenLog) (r - 1)) b (osIxTchA (osCfgR (μ - minOpenLog) (r - 1)))] [w.residual] := by
+        osPtrA (osCfgR (μ - minOpenLog) (r - 1)) b osIxTchA] [w.residual] := by
   rw [hR.residual_eq]
   exact (hR.bodyFacts 0 0 0 0 0).ffm_ok b rd hm
 
@@ -731,14 +725,18 @@ theorem named_okA (fs0 cur : E) (b : ℕ) (rd : Reader)
   have F := hR.bodyFacts 0 0 0 0 0
   exact F.named_ok (F.lv.spFacts_spD hR.sAt0.symm) b cur rd hm
 
-/-- **OsHonestA's `msg_len`**: the messages' lengths of the sponge's honest data. -/
-theorem fld_msg_len (fs0 : E) : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
-    (osMsgA (osCfgR (μ - minOpenLog) (r - 1)) ((hdOf μ r lanes Ls).spD fs0 S) l).1.length =
-      if l = (osCfgR (μ - minOpenLog) (r - 1)).yrLevel then
-        (osCfgR (μ - minOpenLog) (r - 1)).yrLen + (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).folds
-      else 2 + (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).folds :=
+/-- **OsHonestA's `pairs_len`**: each level's rounds' words, one pair a fold. -/
+theorem fld_pairs_len (fs0 : E) : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
+    (osPairsA (osCfgR (μ - minOpenLog) (r - 1)) ((hdOf μ r lanes Ls).spD fs0 S) l).length =
+      (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).folds :=
   have F := (hR.bodyFacts 0 0 0 0 0).lv
-  F.msgLen (F.spFacts_spD hR.sAt0.symm)
+  F.pairsLen (F.spFacts_spD hR.sAt0.symm)
+
+/-- **OsHonestA's `poly_len`**: the final polynomial's length. -/
+theorem fld_poly_len (fs0 : E) :
+    ((hdOf μ r lanes Ls).spD fs0 S).fin.poly.length = (osCfgR (μ - minOpenLog) (r - 1)).yrLen :=
+  have F := (hR.bodyFacts 0 0 0 0 0).lv
+  F.polyLen (F.spFacts_spD hR.sAt0.symm)
 
 /-- **OsHonestA's `tw_len`**: one pair of words per closing round. -/
 theorem fld_tw_len (fs0 : E) :
@@ -763,7 +761,7 @@ noncomputable def osHonest {placed : ℕ} {fs0 cur tabs sq : E} (h20 : minOpenLo
   posW := hR.fld_posWA fs0
   capW := capW Ls μ r
   flW := flW Ls μ r
-  rounds := fun l ↦ (Ls.getD l default).rounds
+  alphas := fun l ↦ (Ls.getD l default).alphas
   hsv := fun l ↦ if l = (osCfgR (μ - minOpenLog) (r - 1)).yrLevel then (hdOf μ r lanes Ls).hsFC else []
   qs := fun l k ↦ ((Ls.getD l default).qs μ).getD k 0
   nd := ndW Ls
@@ -780,8 +778,8 @@ noncomputable def osHonest {placed : ℕ} {fs0 cur tabs sq : E} (h20 : minOpenLo
   e2_lt := (hR.lanesH h20 hlo hhi).2.2
   rows0 := hR.fld_rows0
   rows_len := fun l hl j hj ↦ (hR.fld_op hl hj).2.2.2
-  rounds_len := hR.fld_rounds_len
-  hsv_len := by simp only [↓reduceIte]; exact fld_hsv_len
+  alphas_len := hR.fld_alphas_len
+  hsv_len := by simp only [↓reduceIte]; exact hR.fld_hsv_len
   qs_eq := hR.fld_qs_eqA fs0
   nd_pos := fun l hl ↦ hR.nd_pos hl
   nd_le := fun l hl ↦ by
@@ -802,10 +800,12 @@ noncomputable def osHonest {placed : ℕ} {fs0 cur tabs sq : E} (h20 : minOpenLo
   qMem := fun b rd hM l hl ↦ ⟨(hR.fld_qMem b rd hM l hl).1, fun e ↦ by
     subst e
     simpa only [↓reduceIte] using (hR.fld_qMem b rd hM _ hl).2 rfl⟩
+  lcl := fun l ↦ (hdOf μ r lanes Ls).claimAt l
   tcl := (hdOf μ r lanes Ls).claimAt (osCfgR (μ - minOpenLog) (r - 1)).levels.length
   ffm_ok := fun b rd hm ↦ hR.ffm_okA b rd hm.2
   named_ok := fun b rd hm ↦ hR.named_okA fs0 cur b rd hm
-  msg_len := hR.fld_msg_len fs0
+  pairs_len := hR.fld_pairs_len fs0
+  poly_len := hR.fld_poly_len fs0
   tw_len := hR.fld_tw_len fs0
   body := fun b P rd0 hl0 ↦ hR.body_honest h20 hlo hhi hlanes b P rd0 hl0
 

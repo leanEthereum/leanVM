@@ -271,18 +271,6 @@ theorem hints_sound {C : Ctx} :
     obtain ⟨s1, e1, e⟩ := e
     exact hints_sound l s1 s' (runHint_sound h e1) e
 
-/-- The cells a `mapM` of checked cells gives lie below `maxCells`. -/
-theorem mapM_cells_lt {α : Type} (f : α → Except Fault ℕ) (hf : ∀ a c, f a = .ok c → c < maxCells) :
-    ∀ (l : List α) (l' : List ℕ), l.mapM f = .ok l' → ∀ c ∈ l', c < maxCells
-  | [], l', h, c, hc => by
-    simp only [List.mapM_nil, pure_ok] at h; subst h; simp at hc
-  | a :: l, l', h, c, hc => by
-    simp only [List.mapM_cons, bind_ok, pure_ok] at h
-    obtain ⟨b, hb, bs, hbs, rfl⟩ := h
-    rcases List.mem_cons.mp hc with rfl | hc
-    · exact hf a _ hb
-    · exact mapM_cells_lt f hf l bs hbs c hc
-
 /-- **An instruction keeps the memory sound.** -/
 theorem runOp_sound {C : Ctx} {s s' : St} {op : Op} (hs : s.Good) (h : s.mem.Sound)
     (e : runOp C s op = .ok s') : s'.mem.Sound := by
@@ -322,9 +310,10 @@ theorem runOp_sound {C : Ctx} {s s' : St} {op : Op} (hs : s.Good) (h : s.mem.Sou
   | deref o1 o2 o3 mode =>
     simp only [runOp, bind_ok] at e
     obtain ⟨a1, ha1, p, -, e⟩ := e
-    split_ifs at e with hpk
-    · simp [bind_ok] at e
-    simp only [bind_ok] at e
+    by_cases hpK : IsInK p
+    swap
+    · simp [hpK, throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at e
+    simp only [hpK, not_true_eq_false, ↓reduceIte, bind_ok] at e
     obtain ⟨⟨a2, s2⟩, hlog, a3, ha3, s3, hs3, e⟩ := e
     simp only [pure_ok] at e; subst e
     obtain ⟨-, -, h2⟩ := St.derefCell_ok hs hlog

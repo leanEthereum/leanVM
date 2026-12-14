@@ -13,16 +13,18 @@ public import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.Tables.Perms
 
 /-!
 # The Keccak GKR proofs' shared lemmas
 
 * `rateOf_nil` … `rateOf_four`: the rate cells of `k ≤ 4` waiting scalars (`Keccak.scalarCells`);
-* `fsNext_scalar`: `fs_next`'s two cells are the scalar's rate cells;
+* `fsNext_scalar`: `fs_next`'s two cells are the scalar's rate cells, once they are `KECCAK` cells;
 * `CapV σ cap S`: the five values a permutation reads as its state's cells `8..12` hold `capOf S`
   (loaded through a pointer naming `S`, `capV_of_load`, or the cells `8..12` of a run of `S`,
   `runOf_vRun`); `permV`: a permutation of the rate values of the waiting scalars and such a
-  capacity writes the run of the next state, its challenge at the run's first value.
+  capacity writes the run of the next state; `permV_cells`: the words a permutation reads are
+  `KECCAK` cells; `Tables.runOf_challenge`: `challenge_from_state` on a run is its state's challenge.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -117,38 +119,13 @@ theorem readsAt_gen_pow_mul {p : E} {a : ℕ} {xs : List E} :
     ReadsAt rd (p * gen ^ a) xs ↔ ∀ k (hk : k < xs.length), LoadHolds rd p (a + k) xs[k] := by
   simp only [ReadsAt, loadHolds_mul_gen_pow]
 
-/-- Two runs of words, one after the other. -/
-theorem readsAt_append {p : E} {xs ys : List E} :
-    ReadsAt rd p (xs ++ ys) ↔ ReadsAt rd p xs ∧ ReadsAt rd (p * gen ^ xs.length) ys := by
-  rw [readsAt_gen_pow_mul]
-  constructor
-  · intro h
-    refine ⟨fun k hk => ?_, fun k hk => ?_⟩
-    · have := h k (by simp; omega)
-      rwa [List.getElem_append_left hk] at this
-    · have := h (xs.length + k) (by simp; omega)
-      rw [List.getElem_append_right (by omega)] at this
-      simpa using this
-  · rintro ⟨hx, hy⟩ k hk
-    by_cases h : k < xs.length
-    · rw [List.getElem_append_left h]; exact hx k h
-    · rw [List.getElem_append_right (by omega)]
-      have := hy (k - xs.length) (by simp at hk; omega)
-      rwa [show xs.length + (k - xs.length) = k by omega] at this
-
 /-! ## Statement lists without `ret` -/
-
-theorem noRetList_append : ∀ (a b : List Stmt),
-    Stmt.noRetList (a ++ b) = (Stmt.noRetList a && Stmt.noRetList b)
-  | [], b => by simp [Stmt.noRetList]
-  | s :: a, b => by
-    simp only [List.cons_append, Stmt.noRetList, noRetList_append a b, Bool.and_assoc]
 
 theorem noRetList_flatten_map (f : ℕ → List Stmt) (h : ∀ i, Stmt.noRetList (f i) = true) :
     ∀ l : List ℕ, Stmt.noRetList (l.map f).flatten = true
   | [] => rfl
   | i :: l => by
-    rw [List.map_cons, List.flatten_cons, noRetList_append, h i, noRetList_flatten_map f h l]; rfl
+    rw [List.map_cons, List.flatten_cons, Core.noRetList_append, h i, noRetList_flatten_map f h l]; rfl
 
 /-! ## Blocks of atoms, by kernel evaluation
 
@@ -208,11 +185,12 @@ theorem Fs.eq_of_pend {s : Fs} (h : s.pend = []) : s = ⟨s.state, []⟩ := by
 
 /-! ## `fs_pack`'s cells -/
 
-/-- **`fs_next`'s cells** (`fsNextT cur off b`): the cells `b + 1`, `b + 2` are the read word's
-rate cells with the tag `DS_OBSERVE`. -/
-theorem fsNext_scalar {b : ℕ} (h : FsPackOk σ (.n b) (b + 1) dsObserve) :
-    (σ (.n (b + 1)), σ (.n (b + 2))) = Keccak.scalarCells (σ (.n b)) dsObserve :=
-  fsPackT_cells h
+/-- **`fs_next`'s cells** (`fsNextT cur off b`): the cells `b + 6`, `b + 8` are the read word's
+rate cells with the tag `DS_OBSERVE`, once the first is a `KECCAK` cell. -/
+theorem fsNext_scalar {b : ℕ} (h : FsPackOk σ (.n b) (b + 1) dsObserve)
+    (hz : (σ (.n (b + 6))).limb 2 = 0) :
+    (σ (.n (b + 6)), σ (.n (b + 8))) = Keccak.scalarCells (σ (.n b)) dsObserve :=
+  fsPackT_cells h hz
 
 /-! ## A sponge in values -/
 
@@ -225,23 +203,30 @@ theorem CapV.length {cap : List V} {S : KeccakState} (h : CapV σ cap S) : cap.l
   have := congrArg List.length h
   rwa [List.length_map, length_capOf] at this
 
+/-- **The capacity values of a state are `KECCAK` cells.** -/
+theorem capV_limb2 {cap : List V} {S : KeccakState} (h : CapV σ cap S) :
+    ∀ v ∈ cap, (σ v).limb 2 = 0 := by
+  intro v hv
+  have hm : σ v ∈ capOf S := by rw [← h]; exact List.mem_map_of_mem hv
+  simp only [capOf, List.mem_cons, List.not_mem_nil, or_false] at hm
+  rcases hm with e | e | e | e | e <;> rw [e] <;> exact cellsOfState_limb2 _ _ _
+
 /-- **The five loads through a pointer naming `S`** (`stLoadT`) hold its `capOf`. -/
 theorem capV_of_load {p : V} {b : ℕ} {S : KeccakState} (h : StLoadOk rd σ p b)
     (hp : PtrOf rd (σ p) S) : CapV σ (vRun b 5) S :=
   stLoadT_capOf h hp
 
-/-- **A run of `S`** from `o` (a permutation's thirteen outputs): its challenge, its second cell,
-and its cells `8..12`, the capacity the next permutation reads. -/
+/-- **A run of `S`** from `o` (a permutation's thirteen outputs): its first two cells, and its
+cells `8..12`, the capacity the next permutation reads. -/
 theorem runOf_vRun {o : ℕ} {S : KeccakState} (h : RunOf σ (vRun o 13) S) :
-    σ (.n o) = challengeOf S ∧ σ (.n (o + 1)) = powCell S ∧ CapV σ (vRun (o + 8) 5) S := by
+    σ (.n o) = cellsOfState S false 0 ∧ σ (.n (o + 1)) = cellsOfState S false 1 ∧
+      CapV σ (vRun (o + 8) 5) S := by
   have hc := h.cap_eq (by simp)
   refine ⟨?_, ?_, ?_⟩
   · have := h 0 (by omega)
-    rw [List.getD_eq_getElem _ _ (by simp), getElem_vRun, Nat.add_zero] at this
-    rw [this, show (⟨0, _⟩ : Fin 13) = 0 from rfl, cellsOfState_zero]
+    rwa [List.getD_eq_getElem _ _ (by simp), getElem_vRun, Nat.add_zero] at this
   · have := h 1 (by omega)
-    rw [List.getD_eq_getElem _ _ (by simp), getElem_vRun] at this
-    rw [this, show (⟨1, _⟩ : Fin 13) = 1 from rfl, cellsOfState_one]
+    rwa [List.getD_eq_getElem _ _ (by simp), getElem_vRun] at this
   · unfold CapV
     rw [← hc]
     congr 1
@@ -255,7 +240,17 @@ theorem permV {rate cap : List V} {o z : ℕ} {s : Fs} (hr : rate.map σ = rateO
   have hrl : rate.length = 8 := by simpa [rateOf] using congrArg List.length hr
   rw [holds_keccak_permA (by simp [hrl, hc.length]) (by simp) hz] at hk
   exact permA_carried (S := s.state) (pend := s.pend) (by simp) (by rw [List.map_append, hr, hc])
-    hk
+    hk.2
+
+/-- **The words a permutation reads are `KECCAK` cells**: their top limbs are zero. -/
+theorem permV_cells {ins : List V} {o z : ℕ} (hi : ins.length = 13)
+    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
+    (hk : (Atom.keccak (ins ++ zeroSlots z) (vRun o 13) fsFlags).Holds rd σ) :
+    ∀ v ∈ ins, (σ v).limb 2 = 0 := by
+  rw [holds_keccak_permA hi (by simp) hz] at hk
+  intro v hv
+  obtain ⟨k, hk', rfl⟩ := List.getElem_of_mem hv
+  exact hk.1 ⟨k, by omega⟩
 
 /-- The rate values of a full queue of waiting scalars: their cells. -/
 theorem rateOf_full {pend : List (E × ℕ)} (h : pend.length = 4) : rateOf pend = pendCells pend := by

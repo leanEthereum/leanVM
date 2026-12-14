@@ -123,7 +123,7 @@ def laneCellD (odd : Bool) (l : Fin 25) : Fin 13 :=
   ⟨if odd || 16 < l.val then (l.val + 1) / 2 else l.val / 2, by split <;> omega⟩
 
 /-- The limb of `laneCellD odd l` holding lane `l`. -/
-def laneLimbD (odd : Bool) (l : Fin 25) : Fin 2 :=
+def laneLimbD (odd : Bool) (l : Fin 25) : Fin 3 :=
   ⟨if odd || 16 < l.val then (l.val + 1) % 2 else l.val % 2, by split <;> omega⟩
 
 /-- `stateOfCells`, lane `l` read from limb `laneLimbD odd l` of cell `laneCellD odd l`. -/
@@ -163,12 +163,26 @@ def keccakInValD (cells : Fin 17 → E) (s : KeccakState) : Option KeccakState :
     else none
   else none
 
-/-- **`keccakInput`, stage by stage**: the state cells' state (`stateOfCellsD`), then under `val`
-the value slots' stage (`keccakInValD`), without it the slots zero. -/
-def keccakInputD (f : KeccakFlags) (cells : Fin 17 → E) : Option KeccakState :=
-  let s := stateOfCellsD (fun c ↦ cells (c.castLE (by decide))) f.odd
-  if f.val then keccakInValD cells s
-  else if cells 13 = 0 ∧ cells 14 = 0 ∧ cells 15 = 0 ∧ cells 16 = 0 then some s else none
+/-- The cells `cs` have a zero limb `2`. -/
+def limbTwoZeroD (cells : Fin 17 → E) : List (Fin 17) → Bool
+  | [] => true
+  | c :: cs => (cells c).limb 2 == 0 && limbTwoZeroD cells cs
+
+theorem limbTwoZeroD_iff (cells : Fin 17 → E) :
+    ∀ cs : List (Fin 17), limbTwoZeroD cells cs = true ↔ ∀ c ∈ cs, (cells c).limb 2 = 0
+  | [] => by simp [limbTwoZeroD]
+  | c :: cs => by simp [limbTwoZeroD, limbTwoZeroD_iff cells cs]
+
+/-- **`keccakInput`, stage by stage**: the cells' limbs `2` zero (over `cs`, every cell), the state
+cells' state (`stateOfCellsD`), then under `val` the value slots' stage (`keccakInValD`), without
+it the slots zero. -/
+def keccakInputD (f : KeccakFlags) (cells : Fin 17 → E) (cs : List (Fin 17)) :
+    Option KeccakState :=
+  if limbTwoZeroD cells cs then
+    let s := stateOfCellsD (fun c ↦ cells (c.castLE (by decide))) f.odd
+    if f.val then keccakInValD cells s
+    else if cells 13 = 0 ∧ cells 14 = 0 ∧ cells 15 = 0 ∧ cells 16 = 0 then some s else none
+  else none
 
 /-- A guard, then `x`: `x` if the guard holds. -/
 theorem guard_bind {p : Prop} [Decidable p] {α : Type} (x : Option α) :
@@ -178,21 +192,27 @@ theorem guard_bind {p : Prop} [Decidable p] {α : Type} (x : Option α) :
 
 /-- **`keccakInputD` is `keccakInput`.** -/
 theorem keccakInputD_eq (f : KeccakFlags) (cells : Fin 17 → E) :
-    keccakInputD f cells = keccakInput f cells := by
+    keccakInputD f cells (List.finRange 17) = keccakInput f cells := by
   unfold keccakInputD keccakInput keccakInValD
-  rw [stateOfCellsD_eq]
+  have hz : limbTwoZeroD cells (List.finRange 17) = true ↔ ∀ c : Fin 17, (cells c).limb 2 = 0 := by
+    simp [limbTwoZeroD_iff]
+  rw [stateOfCellsD_eq, Option.bind_eq_bind, guard_bind]
+  by_cases h0 : ∀ c : Fin 17, (cells c).limb 2 = 0
+  swap
+  · simp only [mt hz.mp h0, h0, Bool.false_eq_true, ↓reduceIte]
+  simp only [hz.mpr h0, h0, implies_true, ↓reduceIte]
   cases f.val
   · have h : (∀ k : Fin 4, cells (Fin.natAdd 13 k) = 0) ↔
         cells 13 = 0 ∧ cells 14 = 0 ∧ cells 15 = 0 ∧ cells 16 = 0 :=
       ⟨fun h ↦ ⟨h 0, h 1, h 2, h 3⟩, fun h k ↦ match k with
         | 0 => h.1 | 1 => h.2.1 | 2 => h.2.2.1 | 3 => h.2.2.2⟩
-    simp only [Bool.false_eq_true, ↓reduceIte, Option.bind_eq_bind, guard_bind, h]
+    simp only [Bool.false_eq_true, ↓reduceIte, guard_bind, h]
     rfl
   · have e0 : Fin.natAdd 13 (0 : Fin 4) = (13 : Fin 17) := rfl
     have e1 : Fin.natAdd 13 (1 : Fin 4) = (14 : Fin 17) := rfl
     have e2 : Fin.natAdd 13 (2 : Fin 4) = (15 : Fin 17) := rfl
     have e3 : Fin.natAdd 13 (3 : Fin 4) = (16 : Fin 17) := rfl
-    simp only [↓reduceIte, Option.bind_eq_bind, guard_bind, e0, e1, e2, e3]
+    simp only [↓reduceIte, guard_bind, e0, e1, e2, e3]
     split_ifs <;> rfl
 
 end

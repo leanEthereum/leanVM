@@ -113,8 +113,6 @@ theorem frameSize_lt_poolSize (f : ℕ) : (layoutOf P).frameSize f < (layoutOf P
   have := maxFrame_lt_poolSize (P := P)
   omega
 
-theorem poolBase_eq : (layoutOf P).poolBase = regEnd := rfl
-
 end Layout
 
 /-! ## Operands and destinations -/

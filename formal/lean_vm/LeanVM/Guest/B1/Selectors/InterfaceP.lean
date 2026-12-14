@@ -46,10 +46,6 @@ Statements (`…_Spec`, proved as `…_holds`):
   width `w < 4`;
 * `shared_selector_tables_Spec`: `shared_selector_tables` writes, for `len_g = g^n`
   (`n < 64`), every nibble's tables of the run of `n` coordinates;
-* `block_selector_tab_Spec`: `block_selector_tab__L{n}` reads the `g`-power digits
-  of `n` bits and, from those tables, returns their eq weight and `g`-power product;
-* `block_selector_Spec`: `block_selector__L{n}` does the same a bit at a time from
-  pinned bits;
 * `selector_tables_Spec`, `column_selector_Spec`: `selector_tables(point, point1)`
   writes the opening point's strided nibble tables over the top coordinates, and
   `column_selector__L{κ}(offset, sel_eq, sel_g)` rebuilds `offset = g^o` from hinted

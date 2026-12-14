@@ -1,7 +1,7 @@
 //! This tree as the [`isa::Prover`] the shared crates (`aggregation`, `lean_vm`) run on.
 
 use crate::cpu::{self, from_scalar, to_scalar};
-use primitives::field::{F64, F128, F128Unreduced};
+use primitives::field::{F64, F192, F192Unreduced};
 use verifier::E;
 
 /// The stable prover.
@@ -24,7 +24,7 @@ impl isa::Prover for StableProver {
         public_input: [E; 2],
         log_inv_rate: usize,
     ) -> Result<(Vec<u8>, isa::Stats), String> {
-        let witness: Vec<(String, Vec<Vec<F128>>)> = witness
+        let witness: Vec<(String, Vec<Vec<F192>>)> = witness
             .iter()
             .map(|(name, entries)| {
                 let entries = entries
@@ -42,12 +42,12 @@ impl isa::Prover for StableProver {
 
     fn combine_rows(rows: &[u64], weights: &[E]) -> Vec<E> {
         let width = rows.len() / weights.len();
-        let weights: Vec<F128> = weights.iter().copied().map(from_scalar).collect();
+        let weights: Vec<F192> = weights.iter().copied().map(from_scalar).collect();
         let rows: Vec<&[u64]> = rows.chunks(width).collect();
         let partial = parallel::fold_reduce(
             rows.len(),
-            || vec![F128Unreduced::ZERO; width],
-            |acc: &mut Vec<F128Unreduced>, r| {
+            || vec![F192Unreduced::ZERO; width],
+            |acc: &mut Vec<F192Unreduced>, r| {
                 for (acc, &word) in acc.iter_mut().zip(rows[r]) {
                     *acc ^= weights[r].mul_base_unreduced(F64(word));
                 }
@@ -61,13 +61,13 @@ impl isa::Prover for StableProver {
     }
 
     fn dot_rows(rows: &[u64], weights: &[E]) -> Vec<E> {
-        let weights: Vec<F128> = weights.iter().copied().map(from_scalar).collect();
+        let weights: Vec<F192> = weights.iter().copied().map(from_scalar).collect();
         let rows: Vec<&[u64]> = rows.chunks(weights.len()).collect();
         parallel::map_collect(rows.len(), |i| {
             let dot = rows[i]
                 .iter()
                 .zip(&weights)
-                .fold(F128Unreduced::ZERO, |sum, (&word, &weight)| {
+                .fold(F192Unreduced::ZERO, |sum, (&word, &weight)| {
                     sum ^ weight.mul_base_unreduced(F64(word))
                 });
             to_scalar(&dot.reduce())

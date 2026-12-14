@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Bridge.PairDefs
 public import LeanVM.Guest.Bridge.StepRule
 public import LeanVM.Guest.B2C.ShareFacts
+import LeanVM.ToMathlib.List
 
 /-!
 # The pairing at a pc
@@ -24,23 +25,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 
 public section
 
-theorem forall₂_mem_right {α β : Type} {R : α → β → Prop} :
-    ∀ {l₁ : List α} {l₂ : List β}, List.Forall₂ R l₁ l₂ → ∀ b ∈ l₂, ∃ a ∈ l₁, R a b
-  | _, _, .nil, _, hb => (List.not_mem_nil hb).elim
-  | a :: _, b' :: _, .cons hab h, b, hb => by
-    rcases List.mem_cons.mp hb with rfl | hb
-    · exact ⟨a, List.mem_cons_self, hab⟩
-    · obtain ⟨a', ha', hr⟩ := forall₂_mem_right h b hb
-      exact ⟨a', List.mem_cons_of_mem _ ha', hr⟩
-
 variable {σ : Val}
-
-theorem walk_atoms_pre : ∀ (bs : List Atom) (ps : List Stmt),
-    walk σ (bs.map Stmt.atom ++ ps) = (walk σ ps).pre (bs.map Ev.atom)
-  | [], ps => by simp only [List.map_nil, List.nil_append, out_pre_nil]
-  | b :: bs, ps => by
-    rw [List.map_cons, List.cons_append, walk_atom_cons, walk_atoms_pre bs ps, out_pre_pre]
-    rfl
 
 /-- **Atoms heading a position are on its path.** -/
 theorem atoms_on_path {bs : List Atom} {ps : List Stmt} {es : List Ev} {vs : List V}
@@ -61,7 +46,7 @@ theorem pair_flow {prog : LeanIsaProgram} {P : Core.Program} {A : FnId → FnAl}
   obtain ⟨ins, as, q, hins, hp, hF2, -⟩ := (hP.spec hE.find).step hal
   refine ⟨off, hpc, (List.getElem?_eq_some_iff.mp hins).1, fun h hh hfl ↦ ?_⟩
   rw [hpc] at hh
-  obtain ⟨a, ha, hc, rfl, hcomp⟩ := forall₂_mem_right hF2 h (List.mem_filter.mpr ⟨hh, hfl⟩)
+  obtain ⟨a, ha, hc, rfl, hcomp⟩ := List.forall₂_mem_right hF2 h (List.mem_filter.mpr ⟨hh, hfl⟩)
   obtain ⟨vs, -, hw⟩ := hE.path
   rw [hpos, hp, ← List.append_assoc, ← List.map_append] at hw
   exact ⟨hc, List.mem_append_right _ (atoms_on_path hw _ (List.mem_append_right _ (List.mem_filter.mp ha).1)),
@@ -95,7 +80,7 @@ theorem stmtAll_sound (p : Atom → Bool) : ∀ (s : Stmt), blockAll p [s] = tru
 theorem blockAll_sound (p : Atom → Bool) : ∀ (ss : List Stmt), blockAll p ss = true → ∀ a ∈ lAtoms ss, p a = true
   | [], _, b, hb => by simp [lAtoms] at hb
   | s :: ss, h, b, hb => by
-    rw [blockAll_cons, Bool.and_eq_true] at h
+    rw [Bridge.blockAll_cons, Bool.and_eq_true] at h
     simp only [lAtoms, List.mem_append] at hb
     rcases hb with hb | hb
     · exact stmtAll_sound p s h.1 b hb

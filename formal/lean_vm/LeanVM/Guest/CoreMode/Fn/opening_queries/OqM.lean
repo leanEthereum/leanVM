@@ -123,12 +123,13 @@ theorem oqM_step (hr : r.Ok) :
     obtain ⟨hname', hargs⟩ := hsites
     have hbase := lq_oq_base e he p hp (hcf.symm.trans hname')
     -- the last query's word, a constant of the body
-    have hlast : σI (.n (Whir.lqLast e.2.2.1)) = gen ^ (e.2.1 - 1) := by
+    have hlast : σI (.n (CoreMode.Own.level_queries.lqH e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2.1).2.2.2.1) =
+        gen ^ (e.2.1 - 1) := by
       have hA := hbI
-      rw [hbody, Whir.lqBody, Whir.holdsList_flat_ret _ (Whir.lqBodyA_flat _ _ _ _ _ _ _ _ _ _)] at hA
+      rw [hbody, Whir.lqBody, Whir.holdsList_flat_ret _ (Whir.lqBodyR_flat _ _ _ _ _ _ _ _)] at hA
       have h := hA.1 _ (by
-        rw [CoreMode.Own.level_queries.lqBodyA_split]
-        exact List.mem_append_left _ (CoreMode.Own.level_queries.lqLast_mem _ _ _))
+        rw [CoreMode.Own.level_queries.lqBodyR_split]
+        exact List.mem_append_left _ (CoreMode.Own.level_queries.lqLast_mem _ _ _ _))
       rw [Whir.stmtOk_atom, Whir.holds_const] at h
       rw [h, Whir.gw_eq (lt_of_le_of_lt (Nat.sub_le _ _) (lt_of_le_of_lt hq11 (by decide)))]
     -- the callee's meaning: its counts and the level's marks
@@ -239,7 +240,7 @@ theorem oqM_step (hr : r.Ok) :
           rw [hb1] at htail
           obtain ⟨-, ff, hff, hpf, hbf⟩ := htail
           -- `opening_first`'s path at `links[0]`, its run at `links[1]`
-          obtain ⟨rounds, slot, -, -, hpath⟩ := oqFirst_sound hκ (L := r.img) rfl hb1 (hf6 hb1)
+          obtain ⟨slot, hpath⟩ := oqFirst_sound hκ (L := r.img) rfl hb1 (hf6 hb1)
             hpd hpd24 hcd8 hn1 (by omega) hU
             l0All hff hpf hbf hfirst hnl hrecs hT
           obtain ⟨sl, hsl, hrec, hbp⟩ := first_rec hκ (L := r.img) rfl hd hn1 (by omega) hU
@@ -249,7 +250,7 @@ theorem oqM_step (hr : r.Ok) :
           have hlk := link_paths (sh := p.2.2.2) hrecs hd (D := 1) Nat.one_pos
             (W := fun _ ↦ oqFirstW p.2.2.2.oq level0RowFns r.img.read V
               (V p.2.2.1 (oqFirstArgs σI) []))
-            (fun m hm ↦ by obtain rfl : m = 0 := (by omega); exact ⟨rounds, slot, hpath⟩) hL hsl hrec hbp
+            (fun m hm ↦ by obtain rfl : m = 0 := (by omega); exact ⟨slot, hpath⟩) hL hsl hrec hbp
           have hx1 : σ (.n oqX) = 1 := by rw [p0, h22', word_one]
           refine ⟨hx1, ?_⟩
           rw [p3, p2, hx1, one_pow, mul_one, h19', hMg, ← pow_one gen, hodd1']
@@ -308,13 +309,13 @@ theorem oqM_step (hr : r.Ok) :
           (fun x fs a r h ↦ by rcases hF _ h with ⟨_, h'⟩ | ⟨_, _, h', _⟩ <;> cases h')
           (fun a h ↦ by unfold oqLoop0A; exact List.mem_append_right _ h) hA
         have hc1 : oqC p.2.2.2.base = 1 := by rw [hb0]; rfl
-        obtain ⟨rounds, slot, -, -, hpath⟩ := oqIter0_sound hκ (L := r.img) rfl hs hb0 hpd hpd24
+        obtain ⟨slot, hpath⟩ := oqIter0_sound hκ (L := r.img) rfl hs hb0 hpd hpd24
           hcd8 hn1 (by omega)
           (hA.blockOk hF) hnl hrecs hT (lk := σI (.n oqLinks) * σI (.n oqX)) (k := 0) (by rw [pow_zero, mul_one])
         obtain ⟨sl, hsl, hrec, hbp⟩ := iter0_rec hκ (L := r.img) rfl hd hn1 (by omega) (hA.blockOk hF) hnl hrecs
         rw [hc1, pow_one] at hL
         have hlk := link_paths (sh := p.2.2.2) hrecs hd (D := 1) Nat.one_pos (W := fun _ ↦ oqQueryW p.2.2.2.oq r.img.read σI)
-          (fun m hm ↦ by obtain rfl : m = 0 := (by omega); exact ⟨rounds, slot, hpath⟩) hL hsl hrec hbp
+          (fun m hm ↦ by obtain rfl : m = 0 := (by omega); exact ⟨slot, hpath⟩) hL hsl hrec hbp
         refine ⟨p0, p1, p3, p4, ?_⟩
         rw [hc1, p3, p2, p0, pow_one, ← mul_assoc, ← pow_one gen]
         exact hlk
@@ -331,7 +332,7 @@ theorem oqM_step (hr : r.Ok) :
           (fun x fs a r h ↦ by rw [(loop1A_calls _ _).2 x fs a r h]; exact level0Rows_ne p hp)
           (fun a h ↦ by unfold oqLoop1A; exact List.mem_append_right _ h) hA
         have hc2 : oqC p.2.2.2.base = 2 := by rw [hb1]; rfl
-        obtain ⟨⟨r0, s0, -, -, h0⟩, ⟨r1, s1, -, -, h1⟩⟩ := oqIter1_sound hκ (L := r.img) rfl hb1
+        obtain ⟨h0, h1⟩ := oqIter1_sound hκ (L := r.img) rfl hb1
           (hf6 hb1) hpd hpd24 hcd8 hn1
           (by omega) hU l0All hA hnl hrecs hT (lk := σI (.n oqLinks) * σI (.n oqX) * σI (.n oqX)) (k := 0)
           (by rw [pow_zero, mul_one])
@@ -340,7 +341,7 @@ theorem oqM_step (hr : r.Ok) :
         rw [hc2, pow_two, ← mul_assoc] at hL
         have hlk := link_paths (sh := p.2.2.2) hrecs hd (D := 2) (by decide)
           (W := fun m ↦ (oqIterOf p.2.2.2.oq level0RowsFns r.img.read V σI).getD m default)
-          (fun m hm ↦ by interval_cases m; exacts [⟨r0, s0, h0⟩, ⟨r1, s1, h1⟩]) hL hsl
+          (fun m hm ↦ by interval_cases m; exacts [h0, h1]) hL hsl
           (by show LoadHolds _ _ _ (eOfNat ((oqIterOf p.2.2.2.oq level0RowsFns r.img.read V σI).getD 1 default).1)
               rw [oqIterOf_fst1 hb1]; exact hrec) hbp
         refine ⟨p0, p1, p3, p4, ?_⟩
@@ -413,7 +414,7 @@ theorem oqM_step (hr : r.Ok) :
     have hargsJ : argsJ = [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6), σ (.n 7)] := by
       rw [← hpJ, hpf]; rfl
     subst hretJ hargsJ
-    obtain ⟨rounds, slJ, -, -, hpathJ⟩ := oqFirst_sound hκ (L := r.img) rfl hb1 (hf6 hb1) hpd
+    obtain ⟨slJ, hpathJ⟩ := oqFirst_sound hκ (L := r.img) rfl hb1 (hf6 hb1) hpd
       hpd24 hcd8 hn1 (by omega) hU' l0All
       hff hpf hbf hcJ (by rw [p6]; exact hnl) (by rw [p3]; exact hrecs) (by rw [p5]; exact hT)
     rw [hV'] at hpathJ

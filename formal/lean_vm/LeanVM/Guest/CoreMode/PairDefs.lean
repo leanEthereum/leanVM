@@ -446,28 +446,28 @@ noncomputable def visitKeccak (P : PairCtx) (i i' out : ℕ) (f : KeccakFlags) (
 /-! ### A jump's step by the recursors -/
 
 /-- Fixed cell `o`'s word: `k` of a constant's limbs, `f` of a frame power, `n` of none. -/
-noncomputable def statK {β : Type} (X : AlignCtx) (o : ℕ) (n : β) (k : ℕ → ℕ → β) (f : ℕ → β) : β :=
+noncomputable def statK {β : Type} (X : AlignCtx) (o : ℕ) (n : β) (k : ℕ → ℕ → ℕ → β) (f : ℕ → β) : β :=
   Option.rec (motive := fun _ ↦ β) n (fun p ↦ B2C.PC.rec (motive := fun _ ↦ β) k f p) (getF X.stat o)
 
 /-- `AlignCtx.zeroAt`. -/
 noncomputable def zeroAtK (X : AlignCtx) (o : ℕ) : Bool :=
-  statK X o false (fun k0 k1 ↦ Nat.beq k0 0 && Nat.beq k1 0) fun _ ↦ false
+  statK X o false (fun k0 k1 k2 ↦ Nat.beq k0 0 && Nat.beq k1 0 && Nat.beq k2 0) fun _ ↦ false
 
 /-- `AlignCtx.nzAt`. -/
 noncomputable def nzAtK (X : AlignCtx) (o : ℕ) : Bool :=
-  statK X o false (fun k0 k1 ↦ !(Nat.beq k0 0 && Nat.beq k1 0)) fun _ ↦ false
+  statK X o false (fun k0 k1 k2 ↦ !(Nat.beq k0 0 && Nat.beq k1 0 && Nat.beq k2 0)) fun _ ↦ false
 
 /-- `AlignCtx.selfAt`. -/
 noncomputable def selfAtK (X : AlignCtx) (o : ℕ) : Bool :=
-  statK X o false (fun k0 k1 ↦ Nat.beq k0 1 && Nat.beq k1 0 && X.main) fun e ↦ Nat.beq e 0
+  statK X o false (fun k0 k1 k2 ↦ Nat.beq k0 1 && Nat.beq k1 0 && Nat.beq k2 0 && X.main) fun e ↦ Nat.beq e 0
 
 /-- `AlignCtx.pcAt`. -/
 noncomputable def pcAtK (X : AlignCtx) (o : ℕ) : Option ℕ :=
-  statK X o none (fun k0 k1 ↦ Bool.rec none (X.pows.find k0) (Nat.beq k1 0)) fun _ ↦ none
+  statK X o none (fun k0 k1 k2 ↦ Bool.rec none (X.pows.find k0) (Nat.beq k1 0 && Nat.beq k2 0)) fun _ ↦ none
 
 /-- `AlignCtx.nextAt`. -/
 noncomputable def nextAtK (X : AlignCtx) (o : ℕ) : Bool :=
-  statK X o (X.nxt.any (Nat.beq o)) (fun _ _ ↦ false) fun S ↦ !(Nat.beq S 0)
+  statK X o (X.nxt.any (Nat.beq o)) (fun _ _ _ ↦ false) fun S ↦ !(Nat.beq S 0)
 
 /-- `AlignCtx.entOk`. -/
 noncomputable def entOkK (X : AlignCtx) (t : ℕ) (f : FnId) : Bool :=
@@ -578,7 +578,7 @@ noncomputable def visitK2 (P : PairCtx) (ins : OffsetInstruction) (i i' : ℕ) (
     (rest : List (ℕ × Zip)) (tabs : List (ℕ × Zip × ℕ)) (c z : Zip) : Option (St × Option (ℕ × Zip)) :=
   OffsetInstruction.casesOn (motive := fun _ ↦ Option (St × Option (ℕ × Zip))) ins
     (fun _ _ _ ↦ visitOther P i i' hs' rest tabs c z) (fun _ _ _ ↦ visitOther P i i' hs' rest tabs c z)
-    (fun _ _ _ ↦ visitOther P i i' hs' rest tabs c z)
+    (fun _ _ _ _ ↦ visitOther P i i' hs' rest tabs c z)
     (fun o1 o2 o3 m ↦ DerefMode.casesOn (motive := fun _ ↦ Option (St × Option (ℕ × Zip))) m
       (visitDeref P i i' o1 o2 o3 hs' rest tabs c z) (visitOther P i i' hs' rest tabs c z) (visitOther P i i' hs' rest tabs c z))
     (fun oc od of ↦ visitJump P i i' oc od of hs' rest tabs c z)

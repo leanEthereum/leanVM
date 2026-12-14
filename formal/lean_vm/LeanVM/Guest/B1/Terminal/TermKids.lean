@@ -27,6 +27,7 @@ import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.Terminal.EqMath
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.NormNum
+import LeanVM.Guest.B1.Place.OsKids
 
 /-!
 ## `check_opening_terminal_loop0`, completely: over the public input's honest chain, the loop runs  from `g^k` to its end `g^m`, loading only the chain and the point.
@@ -452,13 +453,6 @@ theorem selKid_lin {D : TermData} {c : ℕ} {outs : List (List E × Main.Layout)
   obtain ⟨-, e, hst⟩ := selKid_taken ht
   show @ite _ _ (Classical.propDecidable _) _ _ = _
   rw [e, @ite_pos' _ _ (Classical.propDecidable _) _ _ hst]
-
-theorem regionL_append {L L' : Main.Layout} {i : ℕ} (h : RegionL (L ++ L') i) :
-    RegionL L i ∨ RegionL L' i := by
-  obtain ⟨q, hq, h⟩ := h
-  rcases List.mem_append.mp hq with hq | hq
-  · exact Or.inl ⟨q, hq, h⟩
-  · exact Or.inr ⟨q, hq, h⟩
 
 theorem regionL_cons_iff {q : ℕ × List E} {L : Main.Layout} {i : ℕ} (h : RegionL (q :: L) i) :
     (q.1 ≤ i ∧ i < q.1 + q.2.length) ∨ RegionL L i := by

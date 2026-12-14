@@ -220,11 +220,11 @@ end Moves
 
 /-! ## Which move a step made -/
 
-theorem walk_atoms_pre' {σ : Val} : ∀ (bs : List Atom) (ps : List Stmt),
+theorem walk_atoms_pre {σ : Val} : ∀ (bs : List Atom) (ps : List Stmt),
     walk σ (bs.map Stmt.atom ++ ps) = (walk σ ps).pre (bs.map Ev.atom)
   | [], ps => by simp only [List.map_nil, List.nil_append, out_pre_nil]
   | b :: bs, ps => by
-    rw [List.map_cons, List.cons_append, walk_atom_cons, walk_atoms_pre' bs ps, out_pre_pre]
+    rw [List.map_cons, List.cons_append, walk_atom_cons, walk_atoms_pre bs ps, out_pre_pre]
     rfl
 
 /-- **The `KECCAK` atom at a pc**: the top frame of the tree track against the run at pc `pc`, its
@@ -242,7 +242,7 @@ theorem keccak_atom_at {prog : LeanIsaProgram} {A : FnId → FnAl} (hP : ProgAl 
   rw [hpc, Nat.add_sub_cancel_left] at hins
   obtain ⟨as, ins, outs, q, hp, hlen, hloc⟩ := hP.keccak hE.find hal hins
   obtain ⟨vs, -, hw⟩ := hE.path
-  rw [hpos, hp, ← List.append_assoc, ← List.map_append, walk_atoms_pre'] at hw
+  rw [hpos, hp, ← List.append_assoc, ← List.map_append, walk_atoms_pre] at hw
   obtain ⟨es', -, hes⟩ := pre_eq_ret hw
   exact ⟨ins, outs, by rw [hes]; exact List.mem_append_left _ (by simp), hlen, hloc⟩
 
@@ -359,7 +359,7 @@ theorem stepRule_at (hP : ProgAl prog P A)
   have hnc : e'.nc = e.nc := by
     obtain ⟨vs1, -, hw1⟩ := hE.path
     obtain ⟨vs2, -, hw2⟩ := hE'.path
-    rw [hbs, walk_atoms_pre', hσ.symm, ← hp, hw2] at hw1
+    rw [hbs, walk_atoms_pre, hσ.symm, ← hp, hw2] at hw1
     exact (EntOk.nc_of_es hE hE' hI hfn (Out.ret.inj hw1).1.symm).trans (by rw [calls_map_atom]; rfl)
   have hw : StepKind P e.I e.nc st (e' :: st) := .within hI (.inl hnc)
   have hent : entOf A e'.I.t.name = (A e.I.t.name).X.entry := by rw [hI]; rfl

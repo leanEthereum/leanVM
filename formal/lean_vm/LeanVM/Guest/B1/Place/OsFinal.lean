@@ -19,7 +19,7 @@ import Mathlib.Data.List.GetD
 /-!
 # `level_residual` within a words bound
 
-`lr_size_le`: placed after a fresh copy of its words (positions, basis row, high part, all zero),
+`lr_size_le`: placed after a fresh copy of its words (the positions and their folds, the basis row, all zero),
 `level_residual` holds on a fresh memory, so a words bound of its trees is at least its frame and
 buffers. `level_residual_completeAtB`: each entry is `LrAtO` at `some B`: on an instance whose
 buffers and caller's words some memory holds, the placed tree's words are at most `B`
@@ -55,78 +55,62 @@ theorem resLb_disj (fs : FnId → ℕ) (name : FnId) (F : E × E → E → E × 
 
 /-- **A words bound of `level_residual`'s trees is at least its frame and buffer**, frames below
 `2^32`, at query counts below `2^20`. -/
-theorem lr_size_le {name loop1 loop2 : FnId} {q cols nhs hbits : ℕ}
-    (hlr : FnIs name (osParams 6) (lrBody loop1 loop2))
-    (hl1 : FnIs loop1 (osParams 7) (lrLoop1Body cols nhs hbits loop1))
-    (hl2 : FnIs loop2 (osParams 7) (lrLoop2Body cols nhs hbits loop2))
-    (hF : LrFacts cols nhs hbits loop1 loop2) (hqb : resBatch ≤ q) (hq20 : q ≤ 2 ^ 20)
+theorem lr_size_le {name loop1 loop2 : FnId} {q cols : ℕ}
+    (hlr : FnIs name (osParams 5) (lrBody loop1 loop2))
+    (hl1 : FnIs loop1 (osParams 6) (lrLoop1Body cols loop1))
+    (hl2 : FnIs loop2 (osParams 6) (lrLoop2Body cols loop2))
+    (hF : LrFacts cols loop1 loop2) (hqb : resBatch ≤ q) (hq20 : q ≤ 2 ^ 20)
     (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     (κ : ℕ) (hfs : ∀ f, fs f < 2 ^ 32) {B : ℕ}
-    (hT : TotalLeOn coreProgram fs name (fun a ↦ a.getD 4 0 = ofK (addressOfIndex (q / resBatch)) ∧
-      a.getD 5 0 = ofK (addressOfIndex (q % resBatch))) (fun _ ↦ B)) :
+    (hT : TotalLeOn coreProgram fs name (fun a ↦ a.getD 3 0 = ofK (addressOfIndex (q / resBatch)) ∧
+      a.getD 4 0 = ofK (addressOfIndex (q % resBatch))) (fun _ ↦ B)) :
     fs name + (resSizes q).sum ≤ B := by
-  have hsm : cols + nhs ≤ 2 ^ 20 := hF.2.2.2.2.2.2
+  have hsm : cols ≤ 2 ^ 20 := hF.2.2.2
   have hq : q < ordG := lt_of_le_of_lt hq20 (by decide)
   -- the positions' cells and their folds', `qFold` further, in one run of zeros
   set posW : List E := List.replicate (qFold + q) 0 with hposW
   set dW : List E := List.replicate cols 0 with hdW
-  set hsW : List E := List.replicate nhs 0 with hhsW
-  set Lin0 : Layout := [(0, posW), (qFold + q, dW), (qFold + q + cols, hsW)] with hLin0
-  set fp0 := qFold + q + cols + nhs with hfp0
+  set Lin0 : Layout := [(0, posW), (qFold + q, dW)] with hLin0
+  set fp0 := qFold + q + cols with hfp0
   have hlP : posW.length = qFold + q := by simp [hposW]
   have hlD : dW.length = cols := by simp [hdW]
-  have hlH : hsW.length = nhs := by simp [hhsW]
   have hLW : Within Lin0 0 fp0 := by
     intro e he
     simp only [hLin0, List.mem_cons, List.not_mem_nil, or_false] at he
-    rcases he with rfl | rfl | rfl
+    rcases he with rfl | rfl
     · simp only [hlP]; omega
     · simp only [hlD]; omega
-    · simp only [hlH]; omega
   have hLD : DisjL Lin0 := by
-    refine List.Pairwise.cons ?_ (List.Pairwise.cons ?_ (List.Pairwise.cons
-      (fun _ h ↦ absurd h List.not_mem_nil) .nil))
-    · intro e he
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-      rcases he with rfl | rfl
-      · left; simp only [hlP]; omega
-      · left; simp only [hlP]; omega
-    · intro e he
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-      subst he
-      left; simp only [hlD]; omega
-  have hreg : RegPtrs [(0, q), (1, cols), (2, nhs)]
-      [ofK (addressOfIndex 0), ofK (addressOfIndex (qFold + q)), ofK (addressOfIndex (qFold + q + cols)), 0,
-        gen ^ (q / resBatch), gen ^ (q % resBatch)]
+    refine List.Pairwise.cons ?_ (List.Pairwise.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)
+    intro e he
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    subst he
+    left; simp only [hlP]; omega
+  have hreg : RegPtrs [(0, q), (1, cols)]
+      [ofK (addressOfIndex 0), ofK (addressOfIndex (qFold + q)), 0, gen ^ (q / resBatch), gen ^ (q % resBatch)]
       (RegionL Lin0) := by
     intro e he t ht
     simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-    rcases he with rfl | rfl | rfl
+    rcases he with rfl | rfl
     · exact ⟨0 + t, Main.addr_ofK _ _, (0, posW), by simp [hLin0], by omega, by simp only [hlP]; omega⟩
     · exact ⟨qFold + q + t, Main.addr_ofK _ _, (qFold + q, dW), by simp [hLin0], by omega,
         by simp only [hlD]; omega⟩
-    · exact ⟨qFold + q + cols + t, Main.addr_ofK _ _, (qFold + q + cols, hsW), by simp [hLin0], by omega,
-        by simp only [hlH]; omega⟩
   have hfreg : FoldReg (ofK (addressOfIndex 0)) q (RegionL Lin0) := fun t ht ↦
     ⟨0 + (qFold + t), Main.addr_ofK _ _, (0, posW), by simp [hLin0], by omega, by simp only [hlP]; omega⟩
   have hmem : ∀ rd, LowDef κ rd → MemL rd Lin0 →
       (∀ i < q, LoadHolds rd (ofK (addressOfIndex 0)) i ((fun _ ↦ (0 : E)) i)) ∧
       (∀ i < q, LoadHolds rd (ofK (addressOfIndex 0)) (qFold + i)
         ((fun _ ↦ (0 : E)) ((fun _ ↦ (0 : E)) i))) ∧
-      (∀ s < cols, LoadHolds rd (ofK (addressOfIndex (qFold + q))) s ((fun _ ↦ (0 : E)) s)) ∧
-      ∀ c < nhs, LoadHolds rd (ofK (addressOfIndex (qFold + q + cols))) c (hsW.getD c 0) := by
+      ∀ s < cols, LoadHolds rd (ofK (addressOfIndex (qFold + q))) s ((fun _ ↦ (0 : E)) s) := by
     intro rd _ hm
     have h0 := hm (0, posW) (by simp [hLin0])
     have h1 := hm (qFold + q, dW) (by simp [hLin0])
-    have h2 := hm (qFold + q + cols, hsW) (by simp [hLin0])
-    refine ⟨fun i hi ↦ ?_, fun i hi ↦ ?_, fun s hs ↦ ?_, fun c hc ↦ ?_⟩
+    refine ⟨fun i hi ↦ ?_, fun i hi ↦ ?_, fun s hs ↦ ?_⟩
     · have := h0 i (by rw [hlP]; omega); simpa [hposW] using this
     · have := h0 (qFold + i) (by rw [hlP]; omega); simpa [hposW] using this
     · have := h1 s (by rw [hlD]; exact hs); simpa [hdW] using this
-    · have := h2 c (by rw [hlH]; exact hc)
-      rwa [List.getD_eq_getElem _ _ (by rw [hlH]; exact hc)]
   obtain ⟨m, hm⟩ := lr_key hlr hl1 hl2 hF hqb hq fs cert κ (D := fun _ ↦ 0) (p := fun _ ↦ 0)
-    (fo := fun _ ↦ 0) hlH hreg hfreg hmem fp0
+    (fo := fun _ ↦ 0) hreg hfreg hmem fp0
   have hlt : fp0 + (fs name + (resSizes q).sum) < 2 ^ 64 - 1 := by
     have := hfs name
     have := resSizes_sum_le q
@@ -141,27 +125,27 @@ theorem lr_size_le {name loop1 loop2 : FnId} {q cols nhs hbits : ℕ}
 theorem level_residual_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)
     (hfs : ∀ f, fs f < 2 ^ 32) :
     ∀ e ∈ lrTable, ∀ q, resBatch ≤ q → q ≤ 2 ^ 20 → ∀ B,
-      TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 4 0 = ofK (addressOfIndex (q / resBatch)) ∧
-        a.getD 5 0 = ofK (addressOfIndex (q % resBatch))) (fun _ ↦ B) →
-      Arm.LrAtOq fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 q (some B) := by
+      TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 3 0 = ofK (addressOfIndex (q / resBatch)) ∧
+        a.getD 4 0 = ofK (addressOfIndex (q % resBatch))) (fun _ ↦ B) →
+      Arm.LrAtOq fs cert κ e.1 e.2.1 q (some B) := by
   intro e he q hqb hq20 B hT
   obtain ⟨hlr, hl1, hl2⟩ := lrTable_ok e he
   have hF := lrTable_facts e he
-  intro Lin P BD HS M D p fo hsv hlen hreg hfreg hmem fp
+  intro Lin P BD M D p fo hreg hfreg hmem fp
   have hq : q < ordG := lt_of_le_of_lt hq20 (by decide)
   have hsz := lr_size_le hlr hl1 hl2 hF hqb hq20 fs cert κ hfs hT
   classical
-  obtain ⟨m, hm⟩ := lr_key hlr hl1 hl2 hF hqb hq fs cert κ hlen hreg hfreg hmem fp
-  have hW := resLb_within fs e.1 (lrF e.2.1 e.2.2.1 e.2.2.2.1 D hsv fo M) (0, 0) p q fp
-  have hD := resLb_disj fs e.1 (lrF e.2.1 e.2.2.1 e.2.2.2.1 D hsv fo M) (0, 0) p q fp
-  by_cases hex : ∃ rd, LowDef κ rd ∧ MemL rd (resLb fs e.1 (lrF e.2.1 e.2.2.1 e.2.2.2.1 D hsv fo M) (0, 0) p q fp ++ Lin)
+  obtain ⟨m, hm⟩ := lr_key hlr hl1 hl2 hF hqb hq fs cert κ hreg hfreg hmem fp
+  have hW := resLb_within fs e.1 (lrF e.2.1 D fo M) (0, 0) p q fp
+  have hD := resLb_disj fs e.1 (lrF e.2.1 D fo M) (0, 0) p q fp
+  by_cases hex : ∃ rd, LowDef κ rd ∧ MemL rd (resLb fs e.1 (lrF e.2.1 D fo M) (0, 0) p q fp ++ Lin)
   · obtain ⟨rd0, hl0, hm0⟩ := hex
-    refine ⟨fs e.1 + (resSizes q).sum + m, resLb fs e.1 (lrF e.2.1 e.2.2.1 e.2.2.2.1 D hsv fo M) (0, 0) p q fp,
+    refine ⟨fs e.1 + (resSizes q).sum + m, resLb fs e.1 (lrF e.2.1 D fo M) (0, 0) p q fp,
       _, [], ⟨rfl, rfl⟩, by simpa using hW.mono le_rfl (by omega), by simpa using hD,
       fun B' hB' ↦ by cases hB'; exact relAtIn_leOn (hm rd0 hl0 hm0) hT (by simp [gen_pow_eq_ofK]),
       fun rd hl hL ↦ relAtIn_dmono (hm rd hl (by simpa using hL)) (fun i hi ↦ ?_)⟩
     obtain ⟨x, hx, _⟩ := hi; simp at hx
-  · refine ⟨fs e.1 + (resSizes q).sum, resLb fs e.1 (lrF e.2.1 e.2.2.1 e.2.2.2.1 D hsv fo M) (0, 0) p q fp,
+  · refine ⟨fs e.1 + (resSizes q).sum, resLb fs e.1 (lrF e.2.1 D fo M) (0, 0) p q fp,
       _, [], ⟨rfl, rfl⟩, by simpa using hW, by simpa using hD,
       fun B' hB' ↦ by cases hB'; exact hsz,
       fun rd hl hL ↦ absurd ⟨rd, hl, by simpa using hL⟩ hex⟩

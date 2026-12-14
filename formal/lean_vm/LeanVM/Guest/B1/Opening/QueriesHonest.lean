@@ -20,15 +20,15 @@ import Mathlib.Data.Nat.Basic
 # A deeper position's honest values
 
 `QD` is what an honest deeper position's row is made of: the shape, its first value, whether it
-emits the padding run, the row's `K` words, the position `q` and the fold rounds. Its values from
-`b` are the list `vals`, piece by piece as `oqLoop0A` numbers them:
+emits the padding run, the row's `K` words and the level's challenges. Its values from `b` are the
+list `vals`, piece by piece as `oqLoop0A` numbers them:
 
-* the row's cells (`cell`: `E.ofLimbs` of two words);
+* the row's cells (`cell`: `E.ofLimbs` of two words, the top limb zero);
 * the padding run `1, 0, 0, 0, 0` when emitted;
 * the leaf hash: per block the XORed inputs and the permutation's output (`leafV`);
-* the point, the position's word;
-* the fold (`foldVals`): round `j`'s `α, β, β·x, t`, its outputs `t·lo`, `hi + t·lo`
-  (`roundVals`); the value the last lane (`foldVal`).
+* the lanes (`splitVals`): per pair of lanes the ten values of `oqSplitT` (`splitL`);
+* the dot product with the eq table (`dotVals`): the entries, the products and the sums, the last
+  sum the fold's value.
 
 `val i` is `vals`' entry `i - b`.
 -/
@@ -93,19 +93,17 @@ theorem getD_flatMap_const {α : Type} (f : ℕ → List α) {c : ℕ} (hf : ∀
   rw [← offOf_const f hf j]
   exact getD_flatMap_range_of f d n j r hj (by rw [hf]; exact hr)
 
-
 /-! ## An honest query -/
 
-/-- An honest deeper position's row: its shape, first value, padding run, row, position and
-rounds. -/
+/-- An honest deeper position's row: its shape, first value, padding run, row and the level's
+challenges. -/
 structure QD where
   s : Oq
   b : ℕ
   emit : Bool
   pr : ℕ
   row : List K
-  q : ℕ
-  rounds : List FoldRound
+  alphas : List E
 
 namespace QD
 
@@ -117,23 +115,20 @@ def prV : ℕ := oqPr d.s d.b d.emit d.pr
 def k1 : ℕ := oqK1 d.s d.b
 /-- The first value of the leaf hash. -/
 def kL : ℕ := oqKL d.s d.b d.emit
-/-- The first value after the leaf hash: the point. -/
+/-- The first value after the leaf hash: the lanes. -/
 def ch : ℕ := oqCh d.s d.b d.emit
-/-- The fold's start. -/
-def fo : ℕ := d.ch + 1
-/-- The fold's value. -/
-def v : ℕ := oqVal d.s d.fo
+/-- The dot product's first value. -/
+def D : ℕ := d.ch + 10 * (d.s.I / 2)
+/-- The fold's value: the dot product's last sum. -/
+def v : ℕ := dotAcc d.D (d.s.I - 1)
 /-- The first value after the fold. -/
 def e : ℕ := d.v + 1
 
-/-- The point: the position's word. -/
-def x : E := eOfNat d.q
-
-/-- The row's hinted cell `j`: two words of `K`. -/
-def cell (j : ℕ) : E := E.ofLimbs (d.row.getD (2 * j) 0) (d.row.getD (2 * j + 1) 0)
+/-- The row's hinted cell `j`: two words of `K`, the top limb zero. -/
+def cell (j : ℕ) : E := E.ofLimbs (d.row.getD (2 * j) 0) (d.row.getD (2 * j + 1) 0) 0
 
 /-- The row's values. -/
-def rowVals : List E := (List.range d.s.I).map d.cell
+def rowVals : List E := (List.range d.s.ncells).map d.cell
 
 /-- The padding run's values, when emitted. -/
 def padVals : List E := if d.emit then [word 1 0, word 0 0, word 0 0, word 0 0, word 0 0] else []
@@ -179,41 +174,47 @@ def leafVals : List E := (List.range d.s.chainLen).map d.leafV
 /-- The leaf's digest. -/
 def leaf : Digest256 := merkleLeafDigest d.row
 
-/-! ### The fold -/
+/-! ### The lanes and the dot product -/
 
-/-- Round `j`'s challenges. -/
-def rd (j : ℕ) : FoldRound := d.rounds.getD j ⟨0, 0⟩
+/-- Pair `p`'s ten values (`oqSplitT`): the middle cell's limbs `lo` and `hi`, then the lanes
+`c₀ + y²·lo` and `hi + y·c₂`. -/
+def splitL (p : ℕ) : List E :=
+  let lo := ofK (d.row.getD (6 * p + 2) 0)
+  let hi := ofK (d.row.getD (6 * p + 3) 0)
+  [lo, d.cell (3 * p + 1) + lo, yInvW, hi, word 0 0 1, word 0 0 1 * lo,
+    d.cell (3 * p) + word 0 0 1 * lo, word 0 1, word 0 1 * d.cell (3 * p + 2),
+    hi + word 0 1 * d.cell (3 * p + 2)]
 
-/-- Round `j`'s combiner `t = α + β·x`. -/
-def t (j : ℕ) : E := (d.rd j).alpha + (d.rd j).beta * d.x
+/-- The lanes' values. -/
+def splitVals : List E := (List.range (d.s.I / 2)).flatMap d.splitL
 
-/-- Round `0`'s lanes `(lo, hi)` for its output `m`: two cells. -/
-def lane0 (m : ℕ) : E × E := (d.cell (2 * m), d.cell (2 * m + 1))
+/-- Lane `l`'s value. -/
+def lane (l : ℕ) : E := (d.splitL (l / 2)).getD (if l % 2 = 0 then 6 else 9) 0
 
-/-- Lane `m` after round `j`. -/
-def acc : ℕ → ℕ → E
-  | 0, m => (d.lane0 m).2 + d.t 0 * (d.lane0 m).1
-  | j + 1, m => acc j (2 * m + 1) + d.t (j + 1) * acc j (2 * m)
+/-- The eq table's entry `l`. -/
+def eqE (l : ℕ) : E := (eqKernel d.alphas).getD l 0
 
-/-- The `lo` lane round `j` reads for its output `m`. -/
-def loV (j m : ℕ) : E := if j = 0 then (d.lane0 m).1 else d.acc (j - 1) (2 * m)
+/-- The dot product's sum after step `l`. -/
+def dacc : ℕ → E
+  | 0 => d.eqE 0 * d.lane 0
+  | l + 1 => dacc l + d.eqE (l + 1) * d.lane (l + 1)
 
-/-- Round `j`'s values. -/
-def roundVals (j : ℕ) : List E :=
-  [(d.rd j).alpha, (d.rd j).beta, (d.rd j).beta * d.x, d.t j] ++
-  (List.range (2 ^ (d.s.folds - 1 - j))).flatMap fun m ↦ [d.t j * d.loV j m, d.acc j m]
+/-- The dot product's value at offset `o` (`dotStepT`): step `l > 0` from `3l - 1` loads the entry,
+multiplies and adds; step `0` loads and multiplies. -/
+def dotV (o : ℕ) : E :=
+  if o = 0 then d.eqE 0
+  else
+    let l := (o + 1) / 3
+    [d.eqE l, d.eqE l * d.lane l, d.dacc l].getD ((o + 1) % 3) 0
 
-/-- The fold's value: the last lane. -/
-def foldVal : E := d.acc (d.s.folds - 1) 0
-
-/-- The fold's values. -/
-def foldVals : List E := (List.range d.s.folds).flatMap d.roundVals
+/-- The dot product's values. -/
+def dotVals : List E := (List.range (3 * d.s.I - 1)).map d.dotV
 
 /-! ### The query -/
 
 /-- **The values from `b`.** -/
 def vals : List E :=
-  d.rowVals ++ d.padVals ++ d.leafVals ++ [d.x] ++ d.foldVals
+  d.rowVals ++ d.padVals ++ d.leafVals ++ d.splitVals ++ d.dotVals
 
 /-- **The honest value of index `i`.** -/
 def val (i : ℕ) : E := if d.b ≤ i then d.vals.getD (i - d.b) 0 else 0
@@ -230,34 +231,20 @@ variable (d : QD)
 /-! ## The pieces' places -/
 
 theorem vals_eq : d.vals =
-    d.rowVals ++ (d.padVals ++ (d.leafVals ++ ([d.x] ++ d.foldVals))) := by
+    d.rowVals ++ (d.padVals ++ (d.leafVals ++ (d.splitVals ++ d.dotVals))) := by
   simp only [vals, List.append_assoc]
 
-theorem rowVals_length : d.rowVals.length = d.s.I := by simp [rowVals]
+theorem rowVals_length : d.rowVals.length = d.s.ncells := by simp [rowVals]
 
 theorem padVals_length : d.padVals.length = if d.emit then 5 else 0 := by
   unfold padVals; split <;> rfl
 
 theorem leafVals_length : d.leafVals.length = d.s.chainLen := by simp [leafVals]
 
-theorem roundVals_length (j : ℕ) :
-    (d.roundVals j).length = 4 + 2 * 2 ^ (d.s.folds - 1 - j) := by
-  unfold roundVals
-  rw [List.length_append, length_flatMap_const _ (c := 2) (fun _ ↦ rfl)]
-  simp
+theorem splitL_length (p : ℕ) : (d.splitL p).length = 10 := rfl
 
-theorem oqRK_eq (F : ℕ) : ∀ j, oqRK d.s F j = F + offOf d.roundVals j
-  | 0 => rfl
-  | j + 1 => by
-    rw [oqRK, oqRK_eq F j, offOf, roundVals_length]
-    omega
-
-/-- The last round takes six values. -/
-theorem offOf_last (hf : 1 ≤ d.s.folds) :
-    offOf d.roundVals d.s.folds = offOf d.roundVals (d.s.folds - 1) + 6 := by
-  conv_lhs => rw [show d.s.folds = d.s.folds - 1 + 1 by omega]
-  rw [offOf, roundVals_length]
-  simp
+theorem splitVals_length : d.splitVals.length = 10 * (d.s.I / 2) :=
+  length_flatMap_const _ d.splitL_length _
 
 theorem k1_eq : d.k1 = d.b + d.rowVals.length := by
   rw [rowVals_length]; rfl
@@ -268,21 +255,14 @@ theorem kL_eq : d.kL = d.k1 + d.padVals.length := by
 theorem ch_eq : d.ch = d.kL + d.leafVals.length := by
   rw [leafVals_length]; rfl
 
-theorem v_eq (hf : 1 ≤ d.s.folds) : d.v + 1 = d.fo + offOf d.roundVals d.s.folds := by
-  rw [d.offOf_last hf]
-  simp only [v, oqVal, oqAcc, oqRO, oqRK_eq]
-  omega
-
-theorem fo_eq : d.fo = d.ch + 1 := rfl
-
 theorem val_add (o : ℕ) : d.val (d.b + o) = d.vals.getD o 0 := by
   simp [val]
 
-/-- The walk's start, from `b`. -/
+/-- The lanes' start, from `b`. -/
 theorem ch_off : d.ch = d.b + (d.rowVals.length + (d.padVals.length + d.leafVals.length)) := by
   rw [ch_eq, kL_eq, k1_eq]; omega
 
-theorem val_row {j : ℕ} (hj : j < d.s.I) : d.val (d.b + j) = d.cell j := by
+theorem val_row {j : ℕ} (hj : j < d.s.ncells) : d.val (d.b + j) = d.cell j := by
   rw [val_add, vals_eq, List.getD_append _ _ _ _ (by rw [rowVals_length]; exact hj)]
   simp [rowVals, List.getD_eq_getElem?_getD, hj]
 
@@ -302,31 +282,37 @@ theorem val_leaf {i : ℕ} (hi : i < d.s.chainLen) : d.val (d.kL + i) = d.leafV 
   rw [List.getD_append _ _ _ _ (by omega)]
   simp [leafVals, List.getD_eq_getElem?_getD, hi]
 
-/-- The point. -/
-theorem val_x : d.val d.ch = d.x := by
-  rw [ch_off, show d.b + (d.rowVals.length + (d.padVals.length + d.leafVals.length)) =
-      d.b + (d.rowVals.length + (d.padVals.length + (d.leafVals.length + 0))) by omega, val_add,
-    vals_eq]
+/-- Pair `p`'s values. -/
+theorem val_split {p r : ℕ} (hp : p < d.s.I / 2) (hr : r < 10) :
+    d.val (d.ch + 10 * p + r) = (d.splitL p).getD r 0 := by
+  have hl := d.splitVals_length
+  rw [ch_off, show d.b + (d.rowVals.length + (d.padVals.length + d.leafVals.length)) + 10 * p + r =
+      d.b + (d.rowVals.length + (d.padVals.length + (d.leafVals.length + (10 * p + r)))) by omega,
+    val_add, vals_eq]
   repeat rw [List.getD_append_right _ _ _ _ (by omega), Nat.add_sub_cancel_left]
-  rfl
+  rw [List.getD_append _ _ _ _ (by omega)]
+  exact getD_flatMap_const _ d.splitL_length 0 hp hr
 
-/-- The fold's values, from its start. -/
-theorem val_foldVals (o : ℕ) : d.val (d.fo + o) = d.foldVals.getD o 0 := by
-  rw [fo_eq, ch_off, show d.b + (d.rowVals.length + (d.padVals.length + d.leafVals.length)) +
-      1 + o = d.b + (d.rowVals.length + (d.padVals.length + (d.leafVals.length +
-      (1 + o)))) by omega, val_add, vals_eq]
+/-- The dot product's values. -/
+theorem val_dot {o : ℕ} (ho : o < 3 * d.s.I - 1) : d.val (d.D + o) = d.dotV o := by
+  have hl := d.splitVals_length
+  rw [D, ch_off, show d.b + (d.rowVals.length + (d.padVals.length + d.leafVals.length)) +
+      10 * (d.s.I / 2) + o = d.b + (d.rowVals.length + (d.padVals.length + (d.leafVals.length +
+      (d.splitVals.length + o)))) by omega, val_add, vals_eq]
   repeat rw [List.getD_append_right _ _ _ _ (by omega), Nat.add_sub_cancel_left]
-  rw [List.getD_append_right _ _ _ _ (by simp), List.length_singleton, Nat.add_sub_cancel_left]
+  simp [dotVals, List.getD_eq_getElem?_getD, ho]
 
-theorem val_round {j o : ℕ} (hj : j < d.s.folds) (ho : o < (d.roundVals j).length) :
-    d.val (oqRK d.s d.fo j + o) = (d.roundVals j).getD o 0 := by
-  rw [oqRK_eq, Nat.add_assoc, val_foldVals, foldVals]
-  exact getD_flatMap_range_of _ 0 _ _ _ hj ho
-
-theorem val_v (hf1 : 1 ≤ d.s.folds) : d.val d.v = d.foldVal := by
-  have e : d.v = oqRK d.s d.fo (d.s.folds - 1) + 5 := by simp only [v, oqVal, oqAcc, oqRO]
-  rw [e, val_round d (by omega) (by rw [roundVals_length, Nat.sub_self, pow_zero]; omega)]
-  simp [roundVals, foldVal]
+/-- Lane `l`'s value. -/
+theorem val_lane (hf1 : 1 ≤ d.s.folds) {l : ℕ} (hl : l < d.s.I) :
+    d.val (oqLane d.ch l) = d.lane l := by
+  have hp : l / 2 < d.s.I / 2 := by
+    have : d.s.I % 2 = 0 := by
+      rw [show d.s.I = 2 ^ d.s.folds from rfl, show d.s.folds = d.s.folds - 1 + 1 by omega,
+        pow_succ]
+      omega
+    omega
+  unfold oqLane lane
+  split <;> exact d.val_split hp (by omega)
 
 end QD
 

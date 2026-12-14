@@ -14,12 +14,13 @@ import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.Exact.FreeMain
 public import LeanVM.Guest.Data.NameStrings
 import Clean.Circuit.Explicit
+import LeanVM.Guest.B1.Main.Loop4
 
 /-!
 # The children loop, every node exact
 
-`main_loop4`'s body has no computed hint (`l5_pinned`); its claim lists' digests and the statement's digest are exact
-for free (`child_claim_list_digest_exactFree`). So a valid tree of `L5From` whose `verify_sub` trees are exact is exact
+`main_loop4`'s body has no computed hint (`l5_pinned`); its claim lists' digests are exact for free
+(`child_claim_list_digest_exactFree`), and the statement's digest (`statement_digest_exactFree`). So a valid tree of `L5From` whose `verify_sub` trees are exact is exact
 (`l5From_every`), and `mainGoalsRR_l5E` gives `MainGoalsRR.l5` with every node of the loop's tree exact, `q` popping
 `l5PopsH`, given `verify_sub`'s trees exact.
 -/
@@ -63,7 +64,7 @@ theorem l5From_every {rd : Reader} {ex es : ℕ → ℕ} {Pxs Pss Pvs : ℕ → 
     obtain ⟨σ, bufs, ks, rfl, -, -, hcl, hK⟩ := hL
     have hv' := hv
     obtain ⟨fn', hf', -, es', vs, hw, -, -, hkv⟩ := hv'
-    rw [find_l5] at hf'
+    rw [l5_idx] at hf'
     obtain rfl := Option.some.inj hf'
     have hw' : walk σ (coreProgram.getD idx% «main_loop4» default).body = .ret (l5Evs σ) [] := by
       rw [l5_body, ← l5Body, l5Body_split]
@@ -71,7 +72,7 @@ theorem l5From_every {rd : Reader} {ex es : ℕ → ℕ} {Pxs Pss Pvs : ℕ → 
     rw [hw'] at hw
     cases hw
     rw [hcl] at hkv
-    refine Tree.every_node.mpr ⟨exactAt_of_body find_l5 l5_pinned hv rd, everyKids_of_kidsT hkv
+    refine Tree.every_node.mpr ⟨exactAt_of_body l5_idx l5_pinned hv rd, everyKids_of_kidsT hkv
       (by simp [l5CallList, l5Ts, l5Ts4]) hK fun cl T hm _ t hn htv hT => ?_⟩
     simp only [l5CallList, l5Ts, l5Ts4, List.cons_append, List.nil_append, List.zip_cons_cons, List.zip_nil_right,
       List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm

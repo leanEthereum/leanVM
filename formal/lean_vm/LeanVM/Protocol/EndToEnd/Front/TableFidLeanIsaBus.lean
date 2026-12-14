@@ -139,7 +139,7 @@ theorem sumcheckB_leanIsa : (leanIsaWith prog s fl).B = 2 := by
 
 /-- **The boundary columns**: the memory columns, then `BYTECODE_FINAL_COUNTERS`. -/
 theorem boundaryColumns_leanIsa : (leanIsaWith prog s fl).boundaryColumns =
-    [memCol 0, memCol 1, memCol 2, bfcntCol] := by
+    [memCol 0, memCol 1, memCol 2, memCol 3, bfcntCol] := by
   simp [M3Instance.boundaryColumns, LeanIsa.boundary, LeanIsa.coords, Vector.toList_ofFn,
     List.ofFn_succ, Coord.committed?]
   rfl
@@ -262,14 +262,10 @@ theorem sum_zipIdx {α : Type} (g : ℕ → α → E) (d : α) :
     exact congrArg₂ (· + ·) (Finset.sum_congr rfl fun k _ ↦ by rw [add_assoc, add_comm 1 k])
       rfl
 
-/-- `List.finRange 9`, the column groups first. -/
-theorem finRange_nine' : List.finRange 9 = [0, 1, 2] ++ (List.finRange 6).map opIdx := by
-  decide
-
 /-- A `flatMap` over the instance's tables, the column groups first. -/
 theorem flatMap_finRange_nine {X : Type} (g : Fin 9 → List X) :
     (List.finRange 9).flatMap g = g 0 ++ g 1 ++ g 2 ++ (List.finRange 6).flatMap (g ∘ opIdx) := by
-  rw [finRange_nine', List.flatMap_append, List.flatMap_map]
+  rw [LeanIsa.finRange_nine, List.flatMap_append, List.flatMap_map]
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
   rfl
 
@@ -963,11 +959,12 @@ theorem dot_take_map_append {X : Type} (W : List E) (a b : List X) (f : X → E)
   simp only [List.length_map, ← List.map_append, List.length_append] at this ⊢
   exact this
 
-/-- The values sent for the boundary columns: the memory limbs, `MEMORY_FINAL_COUNTERS`, `BYTECODE_FINAL_COUNTERS`. -/
-theorem valueOf_leanIsa (w : BusWit) (hm : w.memory.length = 2) :
+/-- The values sent for the boundary columns: the three memory limbs, `MEMORY_FINAL_COUNTERS`, `BYTECODE_FINAL_COUNTERS`. -/
+theorem valueOf_leanIsa (w : BusWit) (hm : w.memory.length = 3) :
     Bus.valueOf (w.vals (leanIsaWith prog s fl)) (memCol 0) = w.memory.getD 0 0 ∧
       Bus.valueOf (w.vals (leanIsaWith prog s fl)) (memCol 1) = w.memory.getD 1 0 ∧
-      Bus.valueOf (w.vals (leanIsaWith prog s fl)) (memCol 2) = w.mf ∧
+      Bus.valueOf (w.vals (leanIsaWith prog s fl)) (memCol 2) = w.memory.getD 2 0 ∧
+      Bus.valueOf (w.vals (leanIsaWith prog s fl)) (memCol 3) = w.mf ∧
       Bus.valueOf (w.vals (leanIsaWith prog s fl)) bfcntCol = w.bf := by
   have hl : (w.memory ++ [w.mf, w.bf]).length = (leanIsaWith prog s fl).busClaims := by
     show _ = (leanIsaWith prog s fl).boundaryColumns.length
@@ -976,24 +973,25 @@ theorem valueOf_leanIsa (w : BusWit) (hm : w.memory.length = 2) :
     rfl
   have ht : (w.vals (leanIsaWith prog s fl)).toList = w.memory ++ [w.mf, w.bf] :=
     toList_vecOf _ hl
-  have hmem : ∀ c ∈ [memCol 0, memCol 1, memCol 2, bfcntCol],
+  have hmem : ∀ c ∈ [memCol 0, memCol 1, memCol 2, memCol 3, bfcntCol],
       c ∈ (leanIsaWith prog s fl).boundaryColumns := fun c hc ↦ by
     rw [boundaryColumns_leanIsa]; exact hc
   have hidx : ∀ (c : Col) (i : ℕ),
-      [memCol 0, memCol 1, memCol 2, bfcntCol].idxOf c = i →
+      [memCol 0, memCol 1, memCol 2, memCol 3, bfcntCol].idxOf c = i →
       (leanIsaWith prog s fl).boundaryColumns.idxOf c = i := fun c i h ↦ by
     rw [boundaryColumns_leanIsa]; exact h
-  have key : ∀ (c : Col) (i : ℕ), c ∈ [memCol 0, memCol 1, memCol 2, bfcntCol] →
-      [memCol 0, memCol 1, memCol 2, bfcntCol].idxOf c = i →
+  have key : ∀ (c : Col) (i : ℕ), c ∈ [memCol 0, memCol 1, memCol 2, memCol 3, bfcntCol] →
+      [memCol 0, memCol 1, memCol 2, memCol 3, bfcntCol].idxOf c = i →
       Bus.valueOf (w.vals (leanIsaWith prog s fl)) c = (w.memory ++ [w.mf, w.bf]).getD i 0 :=
     fun c i hc hi ↦ (valueOf_eq _ (hmem c hc)).trans (by
       rw [ht]; exact congrArg (fun j ↦ (w.memory ++ [w.mf, w.bf]).getD j 0) (hidx c i hi))
-  refine ⟨?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · rw [key _ 0 (by simp) (by decide), List.getD_append _ _ _ _ (by omega)]
   · rw [key _ 1 (by simp) (by decide), List.getD_append _ _ _ _ (by omega)]
-  · rw [key _ 2 (by simp) (by decide), List.getD_append_right _ _ _ _ (by omega), hm]
-    rfl
+  · rw [key _ 2 (by simp) (by decide), List.getD_append _ _ _ _ (by omega)]
   · rw [key _ 3 (by simp) (by decide), List.getD_append_right _ _ _ _ (by omega), hm]
+    rfl
+  · rw [key _ 4 (by simp) (by decide), List.getD_append_right _ _ _ _ (by omega), hm]
     rfl
 
 /-- The bytecode's value at slot `x` of the tuple at `z`: the entry column `x - 3`'s extension at
@@ -1038,7 +1036,7 @@ theorem bytecode_entries {alphas : List E} (p : List E) (hp : prog.logSize ≤ p
   rw [show 3 + k.val = k.val + 3 by omega]
 
 /-- **The push side's boundary blocks are the verifier's framework fingerprints.** -/
-theorem bnd_pushWith (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length = 2)
+theorem bnd_pushWith (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length = 3)
     (hsh : w.share = shareTotal (vecOf (2 ^ 4) w.alphas)
       (slotValues (verifierLayout prog s).bytecode (w.point.take prog.logSize)))
     (hlm : s.logMem ≤ w.point.length) (hls : prog.logSize ≤ w.point.length) :
@@ -1048,10 +1046,10 @@ theorem bnd_pushWith (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.len
         (w.point.take prog.logSize)
         w.share (Verifier.gpow 0) 1 1).map
           (w.beta + ·) := by
-  obtain ⟨v0, v1, -, -⟩ := valueOf_leanIsa prog s (fl := fl) w hm
-  obtain ⟨a, b, habc⟩ : ∃ a b, w.memory = [a, b] := by
+  obtain ⟨v0, v1, v2, -, -⟩ := valueOf_leanIsa prog s (fl := fl) w hm
+  obtain ⟨a, b, c, habc⟩ : ∃ a b c, w.memory = [a, b, c] := by
     match h : w.memory, hm with
-    | [a, b], _ => exact ⟨a, b, rfl⟩
+    | [a, b, c], _ => exact ⟨a, b, c, rfl⟩
   simp only [boundary, List.filter_cons, List.filter_nil, decide_true, decide_false, reduceCtorEq,
     ↓reduceIte, List.map_cons, List.map_nil, arkBWith, Bus.Source.publicValue, Bus.Source.κ,
     fingerprints]
@@ -1061,7 +1059,7 @@ theorem bnd_pushWith (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.len
   simp only [List.cons.injEq, and_true, CharTwo.sub_eq_add]
   refine ⟨congrArg (w.beta + ·) ?_, congrArg (w.beta + ·) ?_, congrArg (w.beta + ·) ?_⟩
   · simp [Bus.coordValue, channelSep_state.1, sepState, Verifier.gpow]
-  · simp [Bus.coordValue, channelSep_mem.1, v0, v1, sepMem,
+  · simp [Bus.coordValue, channelSep_mem.1, v0, v1, v2, sepMem,
       ← indexMle_take w.point hlm, habc, ← Complete.gen_eq_ofK]
   · rw [dot_take_map_append _ _ _ _ (by simp [ha]),
       hsh, bytecode_entries prog s (fl := fl) w.point hls]
@@ -1073,7 +1071,7 @@ theorem bnd_pushWith (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.len
       simp only [List.map_map, Function.comp_def, Bus.coordValue]
 
 /-- `bnd_pushWith` at the deployed instance. -/
-theorem bnd_push (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length = 2)
+theorem bnd_push (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length = 3)
     (hsh : w.share = shareTotal (vecOf (2 ^ 4) w.alphas)
       (slotValues (verifierLayout prog s).bytecode (w.point.take prog.logSize)))
     (hlm : s.logMem ≤ w.point.length) (hls : prog.logSize ≤ w.point.length) :
@@ -1086,7 +1084,7 @@ theorem bnd_push (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length 
   bnd_pushWith prog s w ha hm hsh hlm hls
 
 /-- **The pull side's boundary blocks are the verifier's framework fingerprints.** -/
-theorem bnd_pull (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length = 2)
+theorem bnd_pull (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length = 3)
     (hsh : w.share = shareTotal (vecOf (2 ^ 4) w.alphas)
       (slotValues (verifierLayout prog s).bytecode (w.point.take prog.logSize)))
     (hlm : s.logMem ≤ w.point.length) (hls : prog.logSize ≤ w.point.length) :
@@ -1096,10 +1094,10 @@ theorem bnd_pull (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length 
         (w.point.take prog.logSize)
         w.share (Verifier.gpow (2 ^ (verifierLayout prog s).logBytecode - 1)) w.mf w.bf).map
           (w.beta + ·) := by
-  obtain ⟨v0, v1, v3, v4⟩ := valueOf_leanIsa prog s (fl := fl) w hm
-  obtain ⟨a, b, habc⟩ : ∃ a b, w.memory = [a, b] := by
+  obtain ⟨v0, v1, v2, v3, v4⟩ := valueOf_leanIsa prog s (fl := fl) w hm
+  obtain ⟨a, b, c, habc⟩ : ∃ a b c, w.memory = [a, b, c] := by
     match h : w.memory, hm with
-    | [a, b], _ => exact ⟨a, b, rfl⟩
+    | [a, b, c], _ => exact ⟨a, b, c, rfl⟩
   simp only [boundary, List.filter_cons, List.filter_nil, decide_true, decide_false, reduceCtorEq,
     ↓reduceIte, List.map_cons, List.map_nil, arkBWith, Bus.Source.publicValue, Bus.Source.κ,
     fingerprints]
@@ -1111,7 +1109,7 @@ theorem bnd_pull (w : BusWit) (ha : w.alphas.length = 16) (hm : w.memory.length 
   · simp [Bus.coordValue, channelSep_state.2, sepState, Verifier.gpow, LeanIsaProgram.pcFinal,
       Complete.ofK_gpow]
     rfl
-  · simp [Bus.coordValue, channelSep_mem.2, v0, v1, v3, sepMem,
+  · simp [Bus.coordValue, channelSep_mem.2, v0, v1, v2, v3, sepMem,
       ← indexMle_take w.point hlm, habc, ← Complete.gen_eq_ofK]
   · rw [dot_take_map_append _ _ _ _ (by simp [ha]),
       hsh, bytecode_entries prog s (fl := fl) w.point hls]
@@ -1413,7 +1411,7 @@ theorem total_eq (k : Fin 3) (α : Fin 16 → E) (β v : E)
 /-- **The bus phase's totals are the verifier's**: at the protocol's output on what the bus phase
 read, the total of side `k` is the verifier's `totals[k]`. -/
 theorem busOut_totals (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl).μBus)
-    (ha : w.alphas.length = 16) (hm : w.memory.length = 2)
+    (ha : w.alphas.length = 16) (hm : w.memory.length = 3)
     (hsh : w.share = shareTotal (vecOf (2 ^ 4) w.alphas)
       (slotValues (verifierLayout prog s).bytecode (w.point.take prog.logSize))) (k : Fin 3) :
     (Bus.busOut (leanIsaWith_conditions prog s fl) (w.layer (leanIsaWith prog s fl) input)
@@ -1427,7 +1425,7 @@ theorem busOut_totals (w : BusWit) (hp : w.point.length = (leanIsaWith prog s fl
     (c := bfcntCol) (by
       rw [boundaryColumns_leanIsa]
       exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-        List.mem_cons_self)))
+        (List.mem_cons_of_mem _ List.mem_cons_self))))
   rw [result_eq_busOut]
   match k with
   | ⟨0, _⟩ =>

@@ -1,14 +1,15 @@
 /-
   LeanVM.Guest.B1.Whir.TailRun
 
-  The closing sumcheck over the final lane's low part, as `opening_tail_round` runs it round by
-  round.
+  The plain sumcheck rounds `plain_round` runs round by round: a level's fold rounds and the
+  closing rounds over the final polynomial.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Fs.TailRoundP
-public import LeanVM.Guest.B1.Whir.Folds
+public import LeanVM.Guest.B1.Fs.PlainRoundP
+public import LeanVM.Guest.B1.Whir.Commit
+public import LeanVM.Guest.B1.Whir.LevelSpec
 import LeanVM.Guest.B1.Sumcheck.Run
 public import LeanVM.Guest.B1.Common.Sponge
 import Mathlib.Tactic.Ring
@@ -16,14 +17,16 @@ import Mathlib.Tactic.Positivity
 import Mathlib.Data.List.GetD
 
 /-!
-# The closing rounds
+# The plain rounds
 
 `tailRun pairs S claim`: round by round, the two words `c0, c2` absorbed on the state `S`, the
-challenge `r` squeezed, the claim `c0 + r (claim + (1 + r) c2)` (`opening_tail_round`'s);
-the challenges, the final claim and the state left. `sumcheck_tail_run`: `sumcheck claim 3`
-over `n` plain rounds runs it. `tailRun_add`: the claim enters linearly, with the factor the
-product of the challenges. `osTailRounds_sound`, `osTail_sound`: the template's closing rounds
-(`opening_tail_round` calls) run `tailRun` over their words from the state the pointer names, the challenges stored in `tail_challenges`.
+challenge `r` squeezed, the claim `c0 + r (claim + (1 + r) c2)` (`plain_round`'s); the challenges,
+the final claim and the state left. `sumcheck_tail_run`: `sumcheck claim 3` over `n` plain rounds
+runs it; `levelFolds_run`: so do a level's fold rounds (`levelFolds`). `tailRun_add`: the claim
+enters linearly, with the factor the product of the challenges. `osTailRounds_sound`: the
+template's rounds (`plain_round` calls) run `tailRun` over their words from the state the sponge
+holds, the challenges stored from `tch·g^j`: the closing rounds into `tail_challenges`
+(`osTail_sound`), a level's fold rounds into `fold_challenges` (`osRounds_eq`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -56,10 +59,10 @@ theorem sumcheck_tail_run : ∀ (pairs : List (E × E)) (S : KeccakState) (claim
       ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.state
       (c0 + ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 *
         (claim + (1 + ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1) * c2))
-    have h := runsTo_sumcheck_cons (runsTo_roundPolyNone ⟨S, []⟩ claim c0 [c2] 3 rfl (by decide))
+    have h := runsTo_sumcheck_cons (runsTo_roundPolyNone ⟨S, []⟩ claim c0 [c2] 3 rfl)
       (s1 := ((⟨S, []⟩ : Fs).absorb c0 dsObserve).absorbAll [c2] dsObserve)
       (by
-        rw [← tail_eval]
+        rw [← plain_eval]
         exact ih)
     exact h
 
@@ -88,13 +91,36 @@ theorem tailWords_length : ∀ pairs : List (E × E), (tailWords pairs).length =
       tailWords_length ps]
     simp; ring
 
-/-! ## The template's closing rounds -/
+theorem levelFolds_eq (n : ℕ) (ws : WhirState) : levelFolds n ws =
+    sumcheck ws.claim 3 (List.replicate n none) >>= fun p ↦
+      (pure ({ ws with claim := p.2, alphas := ws.alphas ++ p.1 }, p.1) :
+        VerifierProgram (WhirState × List E)) := by
+  unfold levelFolds
+  congr 1
+
+/-- **A level's fold rounds run the plain rounds**, from a state whose claim is `claim` plus `D`:
+the folded claim is `tailRun`'s plus `D` times the challenges, the alphas appended. -/
+theorem levelFolds_run (pairs : List (E × E)) (S : KeccakState) (ws : WhirState) (claim D : E)
+    (hc : ws.claim = claim + D) :
+    RunsTo (levelFolds pairs.length ws) ⟨S, []⟩ (tailWords pairs)
+      ({ ws with claim := (tailRun pairs S claim).2.1 + (tailRun pairs S claim).1.prod * D,
+                 alphas := ws.alphas ++ (tailRun pairs S claim).1 }, (tailRun pairs S claim).1)
+      ⟨(tailRun pairs S claim).2.2, []⟩ := by
+  obtain ⟨t1, t2, t3⟩ := tailRun_add pairs S claim D
+  have h := (sumcheck_tail_run pairs S (claim + D)).bind (f := fun p ↦
+      (pure ({ ws with claim := p.2, alphas := ws.alphas ++ p.1 }, p.1) :
+        VerifierProgram (WhirState × List E))) (runsTo_ret _ _)
+  rw [t1, t2, t3] at h
+  rw [levelFolds_eq, hc]
+  exact RunsTo.of_eq h rfl (List.append_nil _) rfl rfl
+
+/-! ## The template's rounds -/
 
 variable {C : CallRel} {rd : Reader} {σ : Val}
 
-/-- **One `opening_tail_round` call**, from the sponge holding `S` (its pointer materialized), its
+/-- **One `plain_round` call**, from the sponge holding `S` (its pointer materialized), its
 challenge stored at `tch·g^j`. -/
-theorem osTailRound_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r)
+theorem osTailRound_sound (hT : ∀ a r, C fn_idx% «plain_round» a r → MeaningPlainRound rd a r)
     {tch j : ℕ} {s : OsSt} {S : KeccakState} (ht : SpOf rd σ s S)
     (hco : s.co < u128Bound) (hok : AllOk C rd σ (osTailRound tch j s).1) :
     ∃ c0 c2 : E, ReadsAt rd (s.cur σ) [c0, c2] ∧
@@ -124,7 +150,7 @@ theorem osTailRound_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r �
 
 /-- **The closing rounds `j .. j + n - 1`**, run `tailRun` over their words from the
 state the sponge holds and the guest's claim, the challenges stored from `tch·g^j`. -/
-theorem osTailRounds_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r)
+theorem osTailRounds_sound (hT : ∀ a r, C fn_idx% «plain_round» a r → MeaningPlainRound rd a r)
     (tch : ℕ) : ∀ (n j : ℕ) (s : OsSt) (S : KeccakState), SpOf rd σ s S →
       s.co < u128Bound → AllOk C rd σ (osTailRounds tch j n s).1 →
       ∃ pairs : List (E × E), pairs.length = n ∧ ReadsAt rd (s.cur σ) (tailWords pairs) ∧
@@ -175,8 +201,32 @@ theorem osTailRounds_rts (tch : ℕ) : ∀ (j n : ℕ) (s : OsSt), (osTailRounds
 theorem osTail_rts (c : OsCfg) (s : OsSt) : (osTail c s).2.1.rts = s.rts :=
   osTailRounds_rts _ 0 c.yrLog _
 
+/-- Rounds change the next value, the sponge, the cursor and the claim alone; after one, the
+sponge is a pointer and the cursor's offset zero. -/
+theorem osTailRounds_snd (tch : ℕ) : ∀ (j n : ℕ) (s : OsSt), ∃ k sp run cb co claim,
+    (osTailRounds tch j n s).2 =
+      { s with k := k, sp := sp, run := run, cb := cb, co := co, claim := claim } ∧
+      co ≤ s.co ∧ (1 ≤ n → run = false ∧ co = 0)
+  | _, 0, s => ⟨s.k, s.sp, s.run, s.cb, s.co, s.claim, rfl, le_rfl, fun h ↦ absurd h (by omega)⟩
+  | j, 1, s => ⟨_, _, _, _, _, _, rfl, Nat.zero_le _, fun _ ↦ ⟨rfl, rfl⟩⟩
+  | j, n + 2, s => by
+    obtain ⟨k, sp, run, cb, co, cl, h, -, h1⟩ :=
+      osTailRounds_snd tch (j + 1) (n + 1) (osTailRound tch j s).2
+    obtain ⟨e1, e2⟩ := h1 (by omega)
+    refine ⟨k, sp, run, cb, co, cl, ?_, by omega, fun _ ↦ ⟨e1, e2⟩⟩
+    show (osTailRounds tch (j + 1) (n + 1) (osTailRound tch j s).2).2 = _
+    rw [h]
+    rfl
+
+/-- **A level's fold rounds are plain rounds** into `fold_challenges`. -/
+theorem osRounds_eq (c : OsCfg) : ∀ (i n : ℕ) (s : OsSt), osRounds c i n s = osTailRounds (osFch c) i n s
+  | _, 0, _ => rfl
+  | i, n + 1, s => by
+    simp only [osRounds, osTailRounds, osRounds_eq c (i + 1) n]
+    rfl
+
 /-- **The closing rounds** into `tail_challenges` at `tch`. -/
-theorem osTail_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r)
+theorem osTail_sound (hT : ∀ a r, C fn_idx% «plain_round» a r → MeaningPlainRound rd a r)
     {c : OsCfg} {s : OsSt} {S : KeccakState} (ht : SpOf rd σ s S)
     (hco : s.co < u128Bound) (hok : AllOk C rd σ (osTail c s).1) :
     ∃ pairs : List (E × E), pairs.length = c.yrLog ∧ ReadsAt rd (s.cur σ) (tailWords pairs) ∧

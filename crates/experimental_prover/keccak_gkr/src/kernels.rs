@@ -68,23 +68,23 @@ const fn lane(i: usize) -> (usize, usize) {
     (2 * (i / 8) + i % 2, (i % 8) / 2)
 }
 
-/// Per mixed point of each group, the sum over positions of `weight * product`, as two
+/// Per mixed point of each group, the sum over positions of `weight * product`, as three
 /// partial products.
-pub struct SkipAcc(pub(crate) [[Lanes; SLOTS / 4]; 2]);
+pub struct SkipAcc(pub(crate) [[Lanes; SLOTS / 4]; 3]);
 
 impl SkipAcc {
     pub fn new() -> Box<Self> {
-        Box::new(Self([[Lanes([0; 4]); SLOTS / 4]; 2]))
+        Box::new(Self([[Lanes([0; 4]); SLOTS / 4]; 3]))
     }
 
     pub fn clear(&mut self) {
-        self.0 = [[Lanes([0; 4]); SLOTS / 4]; 2];
+        self.0 = [[Lanes([0; 4]); SLOTS / 4]; 3];
     }
 
-    /// The sum at slot `i`, of its two partial products.
-    pub fn get(&self, i: usize) -> [u64; 3] {
+    /// The sum at slot `i`, of its three partial products.
+    pub fn get(&self, i: usize) -> [u64; 4] {
         let (v, l) = lane(i);
-        let partial: [u128; 2] = std::array::from_fn(|k| self.0[k][v].0[l]);
+        let partial: [u128; 3] = std::array::from_fn(|k| self.0[k][v].0[l]);
         carry(&partial)
     }
 }
@@ -181,17 +181,17 @@ pub fn products_portable(a: &[u32; PACKS], b: &[u32; PACKS], c: &[u32; PACKS]) -
 /// One row of five positions, which `chi` mixes cyclically: for every pattern,
 /// `acc[p] += sum over x of weights[x] * e[x + 1][p] * e[x + 2][p]`.
 #[inline(always)]
-pub fn skip_row(acc: &mut SkipAcc, e: &[[u32; SLOTS]; 5], weights: [&[u64; 2]; 5]) {
+pub fn skip_row(acc: &mut SkipAcc, e: &[[u32; SLOTS]; 5], weights: [&[u64; 3]; 5]) {
     simd::skip_row(acc, e, weights)
 }
 
-pub fn skip_row_portable(acc: &mut SkipAcc, e: &[[u32; SLOTS]; 5], weights: [&[u64; 2]; 5]) {
+pub fn skip_row_portable(acc: &mut SkipAcc, e: &[[u32; SLOTS]; 5], weights: [&[u64; 3]; 5]) {
     for x in 0..5 {
         let (b, c) = (&e[(x + 1) % 5], &e[(x + 2) % 5]);
         for p in 0..SLOTS {
             let product = mul_wide(b[p] as u64, c[p] as u64) as u64;
             let (v, l) = lane(p);
-            for k in 0..2 {
+            for k in 0..3 {
                 acc.0[k][v].0[l] ^= mul_wide(product, weights[x][k]);
             }
         }
@@ -199,13 +199,13 @@ pub fn skip_row_portable(acc: &mut SkipAcc, e: &[[u32; SLOTS]; 5], weights: [&[u
 }
 
 /// For both groups of a block position, `sum over the group's packs of weights[.][q] * e[q]`,
-/// as two partial products.
+/// as three partial products.
 #[inline(always)]
-pub fn fold_groups(e: &[u32; PACKS], weights: &[[u64; GROUP]; 2]) -> [[u128; 2]; 2] {
+pub fn fold_groups(e: &[u32; PACKS], weights: &[[u64; GROUP]; 3]) -> [[u128; 3]; 2] {
     simd::fold_groups(e, weights)
 }
 
-pub fn fold_groups_portable(e: &[u32; PACKS], weights: &[[u64; GROUP]; 2]) -> [[u128; 2]; 2] {
+pub fn fold_groups_portable(e: &[u32; PACKS], weights: &[[u64; GROUP]; 3]) -> [[u128; 3]; 2] {
     std::array::from_fn(|half| {
         std::array::from_fn(|k| (0..GROUP).fold(0, |acc, q| acc ^ mul_wide(e[GROUP * half + q] as u64, weights[k][q])))
     })
@@ -239,7 +239,7 @@ pub static NIBBLES: [[u8; 16]; 12] = {
 /// [`skip_row`] over every row and slice of a block, the position weights as polynomials: per
 /// [`slot`], the sum.
 #[cfg(test)]
-fn skip_block_portable(block: &[u64], weights: &[[u64; 2]]) -> Vec<[u64; 3]> {
+fn skip_block_portable(block: &[u64], weights: &[[u64; 3]]) -> Vec<[u64; 4]> {
     let mut acc = SkipAcc::new();
     let mut extended = [[0u32; SLOTS]; 5];
     for r in 0..5 {
@@ -266,12 +266,12 @@ cfg_select! {
         pub(crate) struct SkipBlock<'a> {
             acc: Box<SkipAcc>,
             extended: [[u32; SLOTS]; 5],
-            weights: &'a [[u64; 2]],
+            weights: &'a [[u64; 3]],
         }
 
         impl<'a> SkipBlock<'a> {
             /// For blocks summed at the position weights `weights`, as polynomials.
-            pub fn new(weights: &'a [[u64; 2]]) -> Box<Self> {
+            pub fn new(weights: &'a [[u64; 3]]) -> Box<Self> {
                 Box::new(Self {
                     acc: SkipAcc::new(),
                     extended: [[0; SLOTS]; 5],
@@ -294,7 +294,7 @@ cfg_select! {
             }
 
             /// The sum at slot `i`.
-            pub fn get(&self, i: usize) -> [u64; 3] {
+            pub fn get(&self, i: usize) -> [u64; 4] {
                 self.acc.get(i)
             }
         }
@@ -649,9 +649,9 @@ mod neon {
     /// weights read it, so no lanes are interleaved. A sum's five terms are added with
     /// `xor3_u64`: two EOR3s and an EOR where the `sha3` target feature is.
     #[inline(always)]
-    pub fn skip_row(acc: &mut SkipAcc, e: &[[u32; SLOTS]; 5], weights: [&[u64; 2]; 5]) {
+    pub fn skip_row(acc: &mut SkipAcc, e: &[[u32; SLOTS]; 5], weights: [&[u64; 3]; 5]) {
         unsafe {
-            let w: [[uint64x2_t; 2]; 5] = std::array::from_fn(|x| std::array::from_fn(|k| vdupq_n_u64(weights[x][k])));
+            let w: [[uint64x2_t; 3]; 5] = std::array::from_fn(|x| std::array::from_fn(|k| vdupq_n_u64(weights[x][k])));
             for p in (0..2 * MIXED).step_by(2) {
                 let z: [uint64x2_t; 5] = std::array::from_fn(|x| load(e[x].as_ptr().add(p)));
                 // Per slot of the two, the products `e[x + 1] e[x + 2]`, each in its low lane.
@@ -659,7 +659,7 @@ mod neon {
                     let (zb, zc) = (z[(x + 1) % 5], z[(x + 2) % 5]);
                     [mul_lo_scheduled(zb, zc), mul_hi_scheduled(zb, zc)]
                 });
-                for k in 0..2 {
+                for k in 0..3 {
                     for h in 0..2 {
                         let term = |x: usize| mul_lo_scheduled(products[x][h], w[x][k]);
                         let (v, l) = lane(p + h);
@@ -673,7 +673,7 @@ mod neon {
     }
 
     #[inline(always)]
-    pub fn fold_groups(e: &[u32; PACKS], weights: &[[u64; GROUP]; 2]) -> [[u128; 2]; 2] {
+    pub fn fold_groups(e: &[u32; PACKS], weights: &[[u64; GROUP]; 3]) -> [[u128; 3]; 2] {
         unsafe {
             std::array::from_fn(|half| {
                 std::array::from_fn(|k| {
@@ -739,7 +739,7 @@ mod tests {
             extend(&c, &mut xc);
             let (mut fast, mut slow) = (SkipAcc::new(), SkipAcc::new());
             let row = [xb, xc, xb, xc, xb];
-            let weights: [[u64; 2]; 2] = rng.random();
+            let weights: [[u64; 3]; 2] = rng.random();
             let row_weights = [&weights[0], &weights[1], &weights[0], &weights[1], &weights[0]];
             for _ in 0..2 {
                 skip_row(&mut fast, &row, row_weights);
@@ -748,7 +748,7 @@ mod tests {
             for slot in 0..SLOTS {
                 assert_eq!(fast.get(slot), slow.get(slot));
             }
-            let fold: [[u64; GROUP]; 2] = rng.random();
+            let fold: [[u64; GROUP]; 3] = rng.random();
             assert_eq!(fold_groups(&e, &fold), fold_groups_portable(&e, &fold));
         }
         // Random weights, then all-ones ones, of full degree, each over random blocks.
@@ -756,7 +756,7 @@ mod tests {
             .map(|_| (0..crate::witness::BLOCK_LEN).map(|_| rng.random()).collect())
             .collect();
         for dense in [false, true] {
-            let weights: Vec<[u64; 2]> = (0..BITS)
+            let weights: Vec<[u64; 3]> = (0..BITS)
                 .map(|_| std::array::from_fn(|_| if dense { u64::MAX } else { rng.random() }))
                 .collect();
             let mut skip = SkipBlock::new(&weights);

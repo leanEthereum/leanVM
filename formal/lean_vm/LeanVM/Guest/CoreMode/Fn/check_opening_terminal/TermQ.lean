@@ -48,7 +48,7 @@ open LeanVM.Protocol.Verifier (gen)
 
 /-- The terminal's call arguments in `verify_sub`. -/
 def termArgsV : List V :=
-  [val% «verify_sub» "g_squares", val% «verify_sub» "zeta", val% «verify_sub» "chi", val% «verify_sub» "rm", val% «verify_sub» "g_bus_mu", val% «verify_sub» "g_zc_n", val% «verify_sub» "g_log_mem", val% «verify_sub» "tau_keccak_g", val% «verify_sub» "kappa_base", val% «verify_sub» "nxt[0]@36", val% «verify_sub» "col_offsets", val% «verify_sub» "z_vals", val% «verify_sub» "c_table", val% «verify_sub» "point", val% «verify_sub» "point1", val% «verify_sub» "inner_total", val% «verify_sub» "yr_at_tail", val% «verify_sub» "sumcheck_target", val% «verify_sub» "ood_z", val% «verify_sub» "gmv"].map .n
+  [val% «verify_sub» "g_squares", val% «verify_sub» "zeta", val% «verify_sub» "chi", val% «verify_sub» "rm", val% «verify_sub» "g_bus_mu", val% «verify_sub» "g_zc_n", val% «verify_sub» "g_log_mem", val% «verify_sub» "tau_keccak_g", val% «verify_sub» "kappa_base", val% «verify_sub» "challenge@34", val% «verify_sub» "col_offsets", val% «verify_sub» "z_vals", val% «verify_sub» "c_table", val% «verify_sub» "point", val% «verify_sub» "point1", val% «verify_sub» "inner_total", val% «verify_sub» "yr_at_tail", val% «verify_sub» "sumcheck_target", val% «verify_sub» "ood_z", val% «verify_sub» "gmv"].map .n
 
 end
 
@@ -73,14 +73,14 @@ theorem termFront_of_vs {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : 
   have hbusL : F.bus.point.length = VerifySub.busDepth (Tables.layoutOf bytecode F.logMem F.rowsN) :=
     Value.gen_pow_inj (by have := VerifySub.mem_size_le hκ L hbpR; omega)
       (by have := F.hdep34; omega)
-      (hgmu.symm.trans F.h265)
+      (hgmu.symm.trans F.h313)
   have hst := F.hst30
   rw [VerifySub.layoutOf_stackLog hbl, VerifySub.placementsOf_snd] at hst
   simp only [termArgsV, List.map_cons, List.map_nil, TermFront]
   exact ⟨F.logMem, Tables.tableHeightsOf F.rowsN, Tables.layoutOf bytecode F.logMem F.rowsN, F.bus,
     F.claims,
-    hHL, F.hh31, F.hm30, rfl, rfl, by rw [hbusL]; have := F.hdep34; omega, F.hkb, F.h72, F.h653, F.hP, F.hKB,
-    le_trans (le_max_right _ _) hst, VerifySub.gTabs_of_exp hexp, F.hctx, _, F.hst30, F.h288⟩
+    hHL, F.hh31, F.hm30, rfl, rfl, by rw [hbusL]; have := F.hdep34; omega, F.hkb, F.h120, F.h704, F.hP, F.hKB,
+    le_trans (le_max_right _ _) hst, VerifySub.gTabs_of_exp hexp, F.hctx, _, F.hst30, F.h336⟩
 
 variable {r : Ref}
 

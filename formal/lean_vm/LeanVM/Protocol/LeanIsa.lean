@@ -34,7 +34,7 @@ size `leanIsaμ prog s ≤ maxMu` (`MAX_STACKED_LOG`; its floor holds by constru
 announcement and used by the commitment, not by the instance.
 
 **The tables.** Nine, in the order of the Rust's global columns
-(`crates/lean_vm_core/src/cpu/layout.rs`): the memory columns `MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS`
+(`crates/verifier/src/layout.rs`): the memory columns `MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS`
 at height `2^logMem`; the bytecode finalize count `BYTECODE_FINAL_COUNTERS` at `2^prog.logSize`; the Keccak
 reduction's column `QKECCAK` at `2^(τ_KECCAK + 6)` (`layout.rs`, `SLOT_LOG = 6`); then the six
 opcode tables at their log-heights, each `Component.toM3` of its Clean component with leanISA's
@@ -50,7 +50,7 @@ the program's entries (`bytecodeTable`, with the program's thirteen entry column
 parties, `Coord.known`; `Program::stacked_bytecode`, `crates/isa/src/program.rs`). The index column is the
 verifier's (`idxColumn`), as the Rust's `Coord::Index` is.
 
-**The stack** (`crates/lean_vm_core/src/witness.rs`). Every committed column has a
+**The stack** (`stack`, `crates/verifier/src/layout.rs`). Every committed column has a
 log-size, its table's; the `KECCAK` table's columns `0 … 13` and `16 … 96` have none
 (`IsVirtual`: the fourteen columns riding `QKECCAK`'s spare slots, the twenty-five input lanes, and
 the derived columns; `keccakCommitted`, `Statement/Verifier/Layout.lean`), so `47` of its `128`
@@ -73,9 +73,9 @@ layout is `Layout.piecewise` of the blocks and the slices, renamed to the instan
 derived column is routed to an input lane's slice, a reading no one makes, since the instance reads
 a derived column through `derived`.
 
-**The public lines** (§8.2). Two: cells `0, 1` of `MEMORY_0` are `input₀, input₂`, of
-`MEMORY_1` are `input₁, input₃`. None is sent: the verifier computes every limb's value on its line
-itself (`publicInputPhase`).
+**The public lines** (§8.2). Three: cells `0, 1` of `MEMORY_0` are `input₀, input₂`, of
+`MEMORY_1` are `input₁, input₃`, of `MEMORY_2` are zero. None is sent: the verifier computes every
+limb's value on its line itself (`publicInputPhase`).
 
 **The Keccak region** is `QKECCAK`, with `2^τ_KECCAK` steps: `M3Holds` asks of it that every
 step's slots `25 … 49` hold the first twelve rounds of its slots `0 … 24`. Its slots `50 … 63`
@@ -163,10 +163,10 @@ theorem Sizes.minSteps_le (s : Sizes) : Verifier.keccakMinStepsLog ≤ s.τ 5 :=
 /-- The index of opcode table `j` among the instance's tables. -/
 def opIdx (j : Fin 6) : Fin 9 := ⟨j + 3, by omega⟩
 
-/-- The widths: the three memory columns, `BYTECODE_FINAL_COUNTERS`, `QKECCAK`, then the opcode
+/-- The widths: the four memory columns, `BYTECODE_FINAL_COUNTERS`, `QKECCAK`, then the opcode
 tables'. -/
 def width : Fin 9 → ℕ
-  | ⟨0, _⟩ => 3
+  | ⟨0, _⟩ => 4
   | ⟨1, _⟩ => 1
   | ⟨2, _⟩ => 1
   | ⟨j + 3, h⟩ => (opcodeComponent ⟨j, by omega⟩).width
@@ -251,8 +251,8 @@ theorem flushes_degree : ∀ j, ∀ f ∈ flushes j, ∀ k, (f.2.get k).totalDeg
 /-- A column of the instance: table `j`, column `i`. -/
 abbrev Col : Type := Σ j : Fin 9, Fin (width j)
 
-/-- Memory column `i`: `MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS`. -/
-def memCol (i : Fin 3) : Col := ⟨⟨0, by decide⟩, i⟩
+/-- Memory column `i`: `MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS`. -/
+def memCol (i : Fin 4) : Col := ⟨⟨0, by decide⟩, i⟩
 
 /-- The bytecode finalize count `BYTECODE_FINAL_COUNTERS`. -/
 def bfcntCol : Col := ⟨⟨1, by decide⟩, ⟨0, by decide⟩⟩
@@ -343,7 +343,7 @@ variable (prog : LeanIsaProgram) (s : Sizes)
 abbrev kappa (c : Col) : ℕ := height prog s c.1
 
 /-- The committed columns in stacking order: largest first, ties in global order
-(`witness.rs`; `List.mergeSort` is stable). -/
+(`stack_offsets`; `List.mergeSort` is stable). -/
 def stackOrder : List Col :=
   committedColumns.mergeSort fun a b ↦ decide (kappa prog s b ≤ kappa prog s a)
 
@@ -371,7 +371,7 @@ def minMu : ℕ := 16
 def maxMu : ℕ := 30
 
 /-- The stack's number of variables: the blocks' total, rounded up to a power of two, at least
-`2 ^ MIN_MU` (`placements_of`, `witness.rs`). -/
+`2 ^ MIN_MU` (`stack`, `crates/verifier/src/layout.rs`). -/
 def leanIsaμ : ℕ := max (Nat.clog 2 (blocks prog s).total) minMu
 
 /-- The blocks fit on the stack. -/
@@ -445,10 +445,6 @@ theorem kappa_of_isVirtual {c : Col} (h : IsVirtual c) : kappa prog s c = s.τ 5
   simp only [kappa, h.1]
   rfl
 
-/-- A lane has `KECCAK`'s log-height. -/
-theorem kappa_of_isLane {c : Col} (h : IsLane c) : kappa prog s c = s.τ 5 :=
-  kappa_of_isVirtual prog s h.isVirtual
-
 /-- The Keccak region: `QKECCAK`, `2 ^ τ_KECCAK` steps. -/
 def keccakRegion : KeccakRegion (shape prog s) := ⟨keccakCol, s.τ 5, rfl⟩
 
@@ -519,20 +515,22 @@ def boundary : List (BoundaryBlock (shape prog s)) :=
     (List.finRange 13).map fun k ↦ .known (entryColumn prog k)
   [⟨0, .push, coords [.const (channelSep StatePush.toRaw), .const 1, .const 1]⟩,
     ⟨s.logMem, .push, coords [.const (channelSep MemPush.toRaw), .known (idxColumn s.logMem),
-      .const 1, .committed (memCol 0) rfl, .committed (memCol 1) rfl]⟩,
+      .const 1, .committed (memCol 0) rfl, .committed (memCol 1) rfl, .committed (memCol 2) rfl]⟩,
     ⟨prog.logSize, .push, coords ([.const (channelSep BytecodePush.toRaw),
       .known (idxColumn prog.logSize), .const 1] ++ entries)⟩,
     ⟨0, .pull, coords [.const (channelSep StatePull.toRaw), .const prog.pcFinal, .const 1]⟩,
     ⟨s.logMem, .pull, coords [.const (channelSep MemPull.toRaw), .known (idxColumn s.logMem),
-      .committed (memCol 2) rfl, .committed (memCol 0) rfl, .committed (memCol 1) rfl]⟩,
+      .committed (memCol 3) rfl, .committed (memCol 0) rfl, .committed (memCol 1) rfl,
+      .committed (memCol 2) rfl]⟩,
     ⟨prog.logSize, .pull, coords ([.const (channelSep BytecodePull.toRaw),
       .known (idxColumn prog.logSize), .committed bfcntCol rfl] ++ entries)⟩]
 
-/-- The two public lines (§8.2): `MEMORY_0` holds `input₀, input₂` at cells `0, 1`, `MEMORY_1`
-holds `input₁, input₃`; none is sent. -/
-def publicLines (input : PublicInput) : Vector (PublicLine (shape prog s)) 2 :=
+/-- The three public lines (§8.2): `MEMORY_0` holds `input₀, input₂` at cells `0, 1`, `MEMORY_1`
+holds `input₁, input₃`, `MEMORY_2` zeros; none is sent. -/
+def publicLines (input : PublicInput) : Vector (PublicLine (shape prog s)) 3 :=
   #v[⟨memCol 0, input.lanes 0, input.lanes 2, false, s.logMem_pos⟩,
-    ⟨memCol 1, input.lanes 1, input.lanes 3, false, s.logMem_pos⟩]
+    ⟨memCol 1, input.lanes 1, input.lanes 3, false, s.logMem_pos⟩,
+    ⟨memCol 2, 0, 0, false, s.logMem_pos⟩]
 
 /-- The verifier's padding row of a table, in `K` (`Table::padding`,
 `crates/verifier/src/layout.rs`): zero, but for the `KECCAK` output words, which hold those of
@@ -622,7 +620,7 @@ abbrev leanIsaInstance (prog : LeanIsaProgram) (s : Sizes) : M3Instance where
   μ := leanIsaμ prog s
   layout := layout prog s
   derived := derived prog s
-  nLines := 2
+  nLines := 3
   publicLines := publicLines prog s
   keccak := some (keccakRegion prog s)
 
@@ -671,25 +669,27 @@ def opcodeRows (j : Fin 6) : List (Array K) :=
   List.ofFn fun x : Fin (s.rows j) ↦
     Array.ofFn ((leanIsaInstance prog s).row q (opIdx j) (Fin.castLE (s.rows_le j) x))
 
-/-- The memory block's rows: the two limbs, the index `g^x`, the finalize count `MEMORY_FINAL_COUNTERS`. -/
+/-- The memory block's rows: the three limbs, the index `g^x`, the finalize count `MEMORY_FINAL_COUNTERS`. -/
 def memBlockRowsOf : List (Array K) :=
   List.ofFn fun x : Fin (2 ^ s.logMem) ↦ (toElements (⟨#v[cell prog s q (memCol 0) x,
-    cell prog s q (memCol 1) x], addressOfIndex x, cell prog s q (memCol 2) x⟩ : MemRow K)).toArray
+    cell prog s q (memCol 1) x, cell prog s q (memCol 2) x], addressOfIndex x,
+      cell prog s q (memCol 3) x⟩ : MemRow K)).toArray
 
 /-- The bytecode block's rows: the program's, with the finalize counts `BYTECODE_FINAL_COUNTERS`. -/
 def bytecodeBlockRowsOf : List (Array K) :=
   List.ofFn fun i : Fin (2 ^ prog.logSize) ↦
     (toElements (bytecodeRowOf prog i (cell prog s q bfcntCol i))).toArray
 
-/-- The memory image: the two limb columns, word by word. -/
-def imageRows : Array (Vector K 2) :=
-  Array.ofFn fun x : Fin (2 ^ s.logMem) ↦ #v[cell prog s q (memCol 0) x, cell prog s q (memCol 1) x]
+/-- The memory image: the three limb columns, word by word. -/
+def imageRows : Array (Vector K 3) :=
+  Array.ofFn fun x : Fin (2 ^ s.logMem) ↦
+    #v[cell prog s q (memCol 0) x, cell prog s q (memCol 1) x, cell prog s q (memCol 2) x]
 
 /-- Cell `0` of a memory column. -/
-def cell0 (i : Fin 3) : K := cell prog s q (memCol i) ⟨0, Nat.two_pow_pos _⟩
+def cell0 (i : Fin 4) : K := cell prog s q (memCol i) ⟨0, Nat.two_pow_pos _⟩
 
 /-- Cell `1` of a memory column. -/
-def cell1 (i : Fin 3) : K := cell prog s q (memCol i) ⟨1, Nat.one_lt_two_pow s.logMem_pos.ne'⟩
+def cell1 (i : Fin 4) : K := cell prog s q (memCol i) ⟨1, Nat.one_lt_two_pow s.logMem_pos.ne'⟩
 
 /-- The public input: cells `0` and `1` of `MEMORY_0` and `MEMORY_1`. -/
 def publicInputOf : PublicIO K :=
@@ -729,8 +729,8 @@ theorem memBlockRowsOf_length : (memBlockRowsOf prog s q).length = 2 ^ s.logMem 
 theorem memBlockRowsOf_row (x : Fin (2 ^ s.logMem)) :
     (fromElements (Air.Flat.rowPrefix (size MemRow) ((memBlockRowsOf prog s q)[x.val]'(by
       rw [memBlockRowsOf_length]; exact x.isLt))) : MemRow K) =
-      ⟨#v[cell prog s q (memCol 0) x, cell prog s q (memCol 1) x], addressOfIndex x,
-        cell prog s q (memCol 2) x⟩ := by
+      ⟨#v[cell prog s q (memCol 0) x, cell prog s q (memCol 1) x, cell prog s q (memCol 2) x],
+        addressOfIndex x, cell prog s q (memCol 3) x⟩ := by
   unfold memBlockRowsOf
   exact fromElements_ofFn _ x.val (by simp)
 
@@ -914,8 +914,8 @@ variable (prog : LeanIsaProgram) (s : Sizes) {κ : ℕ}
 /-- Cell `i` of row `x` of a table, `0` when missing. -/
 def cellOf (t : Air.Flat.Table K) (x i : ℕ) : K := ((t.table[x]?).bind (·[i]?)).getD 0
 
-/-- The memory block's cell of memory column `i`: the limbs at `0, 1`, `MEMORY_FINAL_COUNTERS` at `3`. -/
-def memRowCell : Fin 3 → ℕ := ![0, 1, 3]
+/-- The memory block's cell of memory column `i`: the limbs at `0, 1, 2`, `MEMORY_FINAL_COUNTERS` at `4`. -/
+def memRowCell : Fin 4 → ℕ := ![0, 1, 2, 4]
 
 /-- Input lane `l` of row `x` of the `KECCAK` table; a padding row's is zero (`padRow`). -/
 def inLaneOf (w : EnsembleWitness (leanIsaEnsemble prog κ)) (x : ℕ) (l : Fin 25) : K :=
@@ -970,7 +970,7 @@ end LeanIsa
 namespace LeanIsa
 
 /-- Summing over a list with repetitions. -/
-private theorem sum_flatMap_replicate {α : Type} (l : List α) (a : α → ℕ) (f : α → ℕ)
+theorem sum_flatMap_replicate {α : Type} (l : List α) (a : α → ℕ) (f : α → ℕ)
     (g : ℕ → ℕ) :
     ((l.flatMap fun x ↦ List.replicate (a x) (f x)).map g).sum =
       (l.map fun x ↦ a x * g (f x)).sum := by

@@ -17,7 +17,7 @@ paid when its input is first answered, and never again.
   permutation entry past `ℓ₀` answers a hit with probability at most `∑ i ∈ J, ε i`. The potential
   is the hit plus the weights of the targets not yet answered.
 * `prEvent_logged2_grindTargetsOn_le`: its form for a proof of work of `bits` bits whose challenge
-  lands in a bad set, at most `2^-min(bits, 64) · |bad| · 2^-128` a target (`bits = 0` is a plain
+  lands in a bad set, at most `2^-min(bits, 64) · |bad| · 2^-192` a target (`bits = 0` is a plain
   sample).
 * `prEvent_logged2_chain_le`: a chain. Targets `G ℓ i`, `i < m`, each defined only once the one
   before is answered, all hit at entries past `ℓ₀`, with probability at most the product of their
@@ -207,7 +207,7 @@ structure GrindTarget where
 proof of work `u` passes, with a bad challenge. -/
 def GrindTargetHit {ι : Type} (T : Log → ι → Option GrindTarget) (ℓ : Log)
     (s u : KeccakState) : Prop :=
-  ∃ i g, T ℓ i = some g ∧ g.input = s ∧ powOk g.bits (Keccak.lane u 2) = true ∧
+  ∃ i g, T ℓ i = some g ∧ g.input = s ∧ powOk g.bits (Keccak.lane u 3) = true ∧
     challengeOf u ∈ g.bad
 
 theorem ind_exists_le_sum {ι : Type} (J : Finset ι) (q : ι → Prop) (hq : ∀ i, q i → i ∈ J) :
@@ -220,15 +220,15 @@ theorem ind_exists_le_sum {ι : Type} (J : Finset ι) (q : ι → Prop) (hq : �
     exact zero_le
 
 /-- **A uniform answer passes a proof of work of `bits` bits with a challenge in `bad`** with
-probability at most `2^-min(bits, 64) · |bad| · 2^-128`. -/
+probability at most `2^-min(bits, 64) · |bad| · 2^-192`. -/
 theorem sum_powOk_challengeOf_mem_div_le (bits : ℕ) (bad : Finset E) :
-    (∑ u : KeccakState, ind (powOk bits (Keccak.lane u 2) = true ∧ challengeOf u ∈ bad)) /
-        Fintype.card KeccakState ≤ 2⁻¹ ^ min bits 64 * bad.card * 2⁻¹ ^ 128 := by
+    (∑ u : KeccakState, ind (powOk bits (Keccak.lane u 3) = true ∧ challengeOf u ∈ bad)) /
+        Fintype.card KeccakState ≤ 2⁻¹ ^ min bits 64 * bad.card * 2⁻¹ ^ 192 := by
   classical
   have h := sum_powOk_mul_challengeOf_div_le bits fun c ↦ ind (c ∈ bad)
-  have hand : ∀ u : KeccakState, ind (powOk bits (Keccak.lane u 2) = true ∧ challengeOf u ∈ bad) =
-      ind (powOk bits (Keccak.lane u 2) = true) * ind (challengeOf u ∈ bad) := fun u ↦ by
-    by_cases h1 : powOk bits (Keccak.lane u 2) = true <;> by_cases h2 : challengeOf u ∈ bad <;>
+  have hand : ∀ u : KeccakState, ind (powOk bits (Keccak.lane u 3) = true ∧ challengeOf u ∈ bad) =
+      ind (powOk bits (Keccak.lane u 3) = true) * ind (challengeOf u ∈ bad) := fun u ↦ by
+    by_cases h1 : powOk bits (Keccak.lane u 3) = true <;> by_cases h2 : challengeOf u ∈ bad <;>
       simp [ind, h1, h2]
   have hcard : ∑ c : E, ind (c ∈ bad) = bad.card := by
     rw [← Finset.sum_subset (Finset.subset_univ bad) fun c _ hc ↦ ind_of_not hc,
@@ -241,7 +241,7 @@ theorem sum_powOk_challengeOf_mem_div_le (bits : ℕ) (bad : Finset E) :
 
 /-- **The verifier's queries hit a proof-of-work target with a bad challenge at most with the
 targets' total weight**: as `prEvent_logged2_targetsOn_le`, for targets that are proofs of work with
-bad challenges, a target's weight at least `2^-min(bits, 64) · |bad| · 2^-128`. -/
+bad challenges, a target's weight at least `2^-min(bits, 64) · |bad| · 2^-192`. -/
 theorem prEvent_logged2_grindTargetsOn_le {α ι : Type} (A : OracleComp KeccakCalls α)
     (V : α → OracleComp KeccakCalls Bool) (QV : ℕ) (hV : ∀ a, IsTotalQueryBound (V a) QV)
     (J : α × Log → Finset ι) (T : α × Log → Log → ι → Option GrindTarget)
@@ -249,7 +249,7 @@ theorem prEvent_logged2_grindTargetsOn_le {α ι : Type} (A : OracleComp KeccakC
     (hJ : ∀ p ℓ i g, p.2 <+: ℓ → T p ℓ i = some g → i ∈ J p)
     (ε : α × Log → ι → ℝ≥0∞)
     (hε : ∀ p ℓ i g, p.2 <+: ℓ → T p ℓ i = some g →
-      2⁻¹ ^ min g.bits 64 * g.bad.card * 2⁻¹ ^ 128 ≤ ε p i)
+      2⁻¹ ^ min g.bits 64 * g.bad.card * 2⁻¹ ^ 192 ≤ ε p i)
     (B : ℝ≥0∞) (hB : ∀ p, ∑ i ∈ J p, ε p i ≤ B) :
     Pr{let w ← logged2 A V}[¬ w.1.2 <+: w.2.2 ∨
       HitPastG (GrindTargetHit (T w.1)) w.1.2.length w.2.2] ≤ B := by
@@ -260,7 +260,7 @@ theorem prEvent_logged2_grindTargetsOn_le {α ι : Type} (A : OracleComp KeccakC
     rw [hT p ℓ e i g hℓ hg, Option.map_some]
   · -- One term a target, each at most its weight where the target is at `s`, else zero.
     have hi : ∀ i, (∑ u, ind (∃ g, T p ℓ i = some g ∧ g.input = s ∧
-        powOk g.bits (Keccak.lane u 2) = true ∧ challengeOf u ∈ g.bad)) /
+        powOk g.bits (Keccak.lane u 3) = true ∧ challengeOf u ∈ g.bad)) /
           Fintype.card KeccakState ≤
         if (T p ℓ i).map GrindTarget.input = some s then ε p i else 0 := fun i ↦ by
       rcases hTi : T p ℓ i with _ | g
@@ -281,12 +281,12 @@ theorem prEvent_logged2_grindTargetsOn_le {α ι : Type} (A : OracleComp KeccakC
           exact hs hs'
     calc (∑ u, ind (GrindTargetHit (T p) ℓ s u)) / Fintype.card KeccakState
         ≤ (∑ u, ∑ i ∈ J p, ind (∃ g, T p ℓ i = some g ∧ g.input = s ∧
-            powOk g.bits (Keccak.lane u 2) = true ∧ challengeOf u ∈ g.bad)) /
+            powOk g.bits (Keccak.lane u 3) = true ∧ challengeOf u ∈ g.bad)) /
               Fintype.card KeccakState := by
           gcongr with u
           exact ind_exists_le_sum _ _ fun i ⟨g, hg, _⟩ ↦ hJ p ℓ i g hℓ hg
       _ = ∑ i ∈ J p, (∑ u, ind (∃ g, T p ℓ i = some g ∧ g.input = s ∧
-            powOk g.bits (Keccak.lane u 2) = true ∧ challengeOf u ∈ g.bad)) /
+            powOk g.bits (Keccak.lane u 3) = true ∧ challengeOf u ∈ g.bad)) /
               Fintype.card KeccakState := by
           rw [Finset.sum_comm, ENNReal.sum_div]
       _ ≤ ∑ i ∈ J p, if (T p ℓ i).map GrindTarget.input = some s then ε p i else 0 :=
@@ -475,10 +475,10 @@ theorem prEvent_logged2_grindChain_le {α : Type} (A : OracleComp KeccakCalls α
     (b : α × Log → ℕ → ℕ) (N : ℕ)
     (hN : ∀ p, S p → N ≤ ∑ i ∈ Finset.range (m p), min (b p i) 64) :
     Pr{let w ← logged2 A V}[S w.1 ∧ ∀ i < m w.1, ChainHit (G w.1)
-      (fun _ i u ↦ powOk (b w.1 i) (Keccak.lane u 2) = true) w.1.2.length w.2.2 i] ≤
+      (fun _ i u ↦ powOk (b w.1 i) (Keccak.lane u 3) = true) w.1.2.length w.2.2 i] ≤
       2⁻¹ ^ N :=
   prEvent_logged2_chain_le A V QV hV S m G hG hseq
-    (fun p _ i u ↦ powOk (b p i) (Keccak.lane u 2) = true) (fun p i ↦ 2⁻¹ ^ min (b p i) 64)
+    (fun p _ i u ↦ powOk (b p i) (Keccak.lane u 3) = true) (fun p i ↦ 2⁻¹ ^ min (b p i) 64)
     (fun p _ i _ _ ↦ sum_powOk_div_le _) _ fun p hS ↦ by
       rw [Finset.prod_pow_eq_pow_sum]
       exact pow_le_pow_of_le_one zero_le (ENNReal.inv_le_one.2 one_le_two) (hN p hS)

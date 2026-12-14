@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Flat
-import LeanVM.Guest.B1.Whir.RoundSound
+import LeanVM.Guest.B1.Whir.Commit
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 
@@ -88,44 +88,17 @@ theorem osPad_calls (pad : Option ℕ) (k : ℕ) : (osPad pad k).1.filterMap cal
 theorem osStIn_calls (run : Bool) (sp b : ℕ) : (osStIn run sp b).filterMap callVs = [] := by
   unfold osStIn; split <;> rfl
 
-theorem osRoundCore_calls (c : OsCfg) (b cb co claim i sp : ℕ) (run : Bool) (pad : Option ℕ) :
-    (osRoundCore c b cb co claim i sp run pad).filterMap callVs = [] := by
-  unfold osRoundCore
-  simp only [calls_append, gcInlineT_calls, osPad_calls, osStIn_calls, List.filterMap_cons,
-    List.nil_append]
-  rw [calls_flatten]
-  · rfl
-  · intro a ha
-    simp only [List.mem_map, List.mem_range] at ha
-    obtain ⟨t, -, rfl⟩ := ha
-    rfl
-
-theorem osRound_calls (c : OsCfg) (i : ℕ) (s : OsSt) : (osRound c i s).1.filterMap callVs = [] :=
-  osRoundCore_calls _ _ _ _ _ _ _ _ _
-
-theorem osRounds_calls (c : OsCfg) : ∀ i n s, (osRounds c i n s).1.filterMap callVs = []
-  | _, 0, _ => rfl
-  | i, n + 1, _ => by
-    show ((osRound c _ _).1 ++ (osRounds c (i + 1) n _).1).filterMap callVs = []
-    rw [calls_append, osRound_calls, osRounds_calls c (i + 1) n]
-    rfl
-
 theorem osRates_calls (c : OsCfg) (lvl : ℕ) (s : OsSt) : (osRates c lvl s).1.filterMap callVs = [] := by
   simp [osRates, callVs, osCst, osMul, osPad_calls]
 
 theorem osQGrind_calls (s : OsSt) : (osQGrind s).1.filterMap callVs = [] := gcInlineT_calls _ _ _ _
 
-theorem osHsCoefs_calls (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) :
-    ∀ n i k, (osHsCoefs src dst sc si di n i k).1.filterMap callVs = []
+theorem osHsCoefs_calls (src dst : ℕ) (sc : ℕ → ℕ) : ∀ n i k, (osHsCoefs src dst sc n i k).1.filterMap callVs = []
   | 0, _, _ => rfl
   | n + 1, i, k => by
-    show ((osHsCoef _ _ _ _ _ _).1 ++ (osHsCoefs src dst sc si di n (i + 1) _).1).filterMap callVs = []
-    rw [calls_append, osHsCoefs_calls src dst sc si di n (i + 1)]
+    show ((osHsCoef _ _ _ _ _ _).1 ++ (osHsCoefs src dst sc n (i + 1) _).1).filterMap callVs = []
+    rw [calls_append, osHsCoefs_calls src dst sc n (i + 1)]
     unfold osHsCoef; split_ifs <;> rfl
-
-theorem osHsMid_calls (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
-    (osHsMid c lvl lv s).1.filterMap callVs = [] :=
-  osHsCoefs_calls _ _ _ _ _ _ _ _
 
 theorem osHsFinal_calls (c : OsCfg) (lv : OsLv) (s : OsSt) : (osHsFinal c lv s).1.filterMap callVs = [] := by
   show (osHeap _ _ ++ _).filterMap callVs = []

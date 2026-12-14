@@ -15,9 +15,9 @@ import Mathlib.Data.List.GetD
 # Pops of the rows' blocks
 
 * `noWit`, `fallPops_noWit`: a block of atoms none a witness hint pops nothing;
-* `oqLeafT_noWit`, `oqFoldT_noWit`: the leaf hash and the fold hint nothing;
-* `rowPop`: a row's cells, one `merkle_leaf_rows` entry;
-* `roundsAt_unique`: rounds read at one pointer are the same rounds.
+* `oqLeafT_noWit`, `oqSplitsT_noWit`, `dotT_noWit`: the leaf hash, the lanes and the fold hint
+  no witness;
+* `rowPop`: a row's cells, one `merkle_leaf_rows` entry.
 -/
 
 namespace LeanVM.Guest.B1
@@ -57,9 +57,6 @@ theorem fallPops_noWit (σ : Val) : ∀ {ss : List Stmt}, noWit ss = true → Fa
         | _ => rfl
       simpa [hp] using ih.cons_atom (a := a)
 
-theorem fallPops_eq {ss : List Stmt} {p q : List Pop} (h : FallPops rd σ ss p) (e : p = q) : FallPops rd σ ss q :=
-  e ▸ h
-
 /-! ## Blocks and calls -/
 
 theorem noWit_flatten_map {α : Type} {f : α → List Stmt} : ∀ {l : List α}, (∀ a ∈ l, noWit (f a) = true) →
@@ -89,32 +86,14 @@ theorem oqBlockT_noWit (s : Oq) (pk : ℕ → ℕ) (pr kL k : ℕ) :
 theorem oqLeafT_noWit (s : Oq) (pk : ℕ → ℕ) (pr kL : ℕ) : noWit (oqLeafT s pk pr kL) = true :=
   noWit_flatten_map fun _ _ => oqBlockT_noWit _ _ _ _ _
 
-theorem oqRoundT_noWit (s : Oq) (coefs x : V) (b F j : ℕ) : noWit (oqRoundT s coefs x b F j) = true := by
-  unfold oqRoundT; dsimp only
-  rw [noWit_append, noWit_flatten_map fun _ _ => rfl]; rfl
+theorem oqSplitsT_noWit (s : Oq) (b S : ℕ) : noWit (oqSplitsT s b S) = true :=
+  noWit_flatten_map fun _ _ => rfl
 
-theorem oqFoldT_noWit (s : Oq) (coefs x : V) (b F : ℕ) : noWit (oqFoldT s coefs x b F) = true :=
-  noWit_flatten_map fun _ _ => oqRoundT_noWit _ _ _ _ _ _
+theorem dotT_noWit (eqw : V) (D : ℕ) (v : ℕ → ℕ) (n : ℕ) : noWit (dotT eqw D v n) = true :=
+  noWit_flatten_map fun l _ => by unfold dotStepT; split <;> rfl
 
 /-- **A row's entry**: its `I` cells from `b`, one `merkle_leaf_rows` entry. -/
 def rowPop (σ : Val) (b I : ℕ) : Pop := ("merkle_leaf_rows", (List.range I).map fun j => σ (.n (b + j)))
-
-/-! ## Words read once -/
-
-theorem roundsAt_unique {c : E} {r1 r2 : List FoldRound} (h1 : RoundsAt rd c r1)
-    (h2 : RoundsAt rd c r2) (hl : r1.length = r2.length) : r1 = r2 := by
-  apply List.ext_getElem hl
-  intro j hj1 hj2
-  obtain ⟨a1, b1⟩ := h1 j hj1
-  obtain ⟨a2, b2⟩ := h2 j hj2
-  rw [List.getD_eq_getElem _ _ hj1] at a1 b1
-  rw [List.getD_eq_getElem _ _ hj2] at a2 b2
-  have e1 := loadHolds_unique a1 a2
-  have e2 := loadHolds_unique b1 b2
-  generalize r1[j] = x at *
-  generalize r2[j] = y at *
-  cases x; cases y
-  simp_all
 
 end
 end LeanVM.Guest.B1

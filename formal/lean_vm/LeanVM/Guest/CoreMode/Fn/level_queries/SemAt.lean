@@ -30,11 +30,11 @@ open LeanVM.Guest.CoreMode.Own.opening_queries (oqSem)
 public section
 
 /-- **`level_queries`' obligations for a deployed specialization**, a row `e` of `lqTable`. -/
-theorem lq_semAt {rd : Reader} {Cf : CFun} {σ : Val} {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ}
+theorem lq_semAt {rd : Reader} {Cf : CFun} {σ : Val} {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ}
     (he : e ∈ lqTable) (hfind : coreProgram.find? e.1 = some Cf.fn) (hsm : Cf.sm e.1 = none)
     (hoq : Cf.sm (oqName e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1)) = some oqSem)
     (hlrp : Cf.sm levelRepeatsName = some lrpSem) (hcap : Cf.sm (merkleCapName e.2.2.2.2.2.2.1) = none)
-    (hff : Cf.sm (finalFoldsName e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1) = none)
+    (hff : Cf.sm (finalFoldsName e.2.2.2.2.2.2.2.1) = none)
     (hxpre : ∀ q ∈ Cf.xpre, false = true) (hxpost : ∀ q ∈ Cf.xpost, false = true)
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ) : SemF Cf rd σ := by
   obtain ⟨fn, hf, -, hb⟩ := lqTable_ok e he

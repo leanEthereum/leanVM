@@ -17,7 +17,6 @@ import LeanVM.Guest.B1.Digest.Interface
 
 * `walk_ite`: a straight run, a branch whose taken arm falls through, a straight run and a `ret`
   walk the run's events, the condition, the arm's events, then the run's.
-* `pure_one`: a function whose body places nothing and calls only itself is pure on its own.
 * `list_split_leafOk`, `list_split_pure`: `list_split` is a leaf without loads, pure on its own.
 -/
 
@@ -44,16 +43,6 @@ theorem walk_ite (σ : Val) (post : List Stmt) (hpost : post.all Main.Stmt.strai
     simp only [List.all_cons, Bool.and_eq_true] at hpre
     rw [List.cons_append, walk, walk_ite σ post hpost c z n vs esb hb pre hpre.2,
       Main.walk1_straight σ s hpre.1, Out.seq, Out.pre, List.flatMap_cons, List.append_assoc]
-
-/-- A function whose body places nothing and calls only itself is pure on its own. -/
-theorem pure_one {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
-    (hb : Stmt.pureList [f] fn.body = true) : coreProgram.PureIn [f] := by
-  intro g hg fn' hf'
-  rw [List.mem_singleton] at hg
-  subst hg
-  rw [hf, Option.some.injEq] at hf'
-  subst hf'
-  exact hb
 
 /-- An atom other than a load. -/
 def noLoad : Atom → Bool
@@ -82,21 +71,6 @@ theorem list_split_pure : coreProgram.PureIn [fn_idx% «list_split»] :=
 section Es3
 
 variable (σ : Val) (B C : List Ev) (g : FnId) (a r : List V)
-
-theorem es3_allocs : allocs σ (B ++ .call g a r :: C) = allocs σ B ++ allocs σ C := by
-  simp [allocs, List.filterMap_append, List.filterMap_cons, Ev.alloc?]
-
-theorem es3_allocDsts : allocDsts (B ++ .call g a r :: C) = allocDsts B ++ allocDsts C := by
-  simp [allocDsts, List.filterMap_append, List.filterMap_cons, Ev.allocDst?]
-
-theorem es3_addrs : addrs (B ++ .call g a r :: C) = addrs B ++ addrs C := by
-  simp [addrs, List.filterMap_append, List.filterMap_cons, Ev.addr?]
-
-theorem es3_loads : loadAddrs σ (B ++ .call g a r :: C) = loadAddrs σ B ++ loadAddrs σ C := by
-  simp [loadAddrs, List.filterMap_append, List.filterMap_cons, Ev.loadAddr?]
-
-theorem es3_calls : calls (B ++ .call g a r :: C) = calls B ++ ⟨g, a, r, true⟩ :: calls C := by
-  simp [calls, List.filterMap_append, Ev.call?]
 
 end Es3
 

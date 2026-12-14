@@ -11,22 +11,21 @@ public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.Batch.Run
 public import LeanVM.Guest.B1.Sumcheck.MeaningP
 public import LeanVM.Guest.B1.Digest.Steps
+import LeanVM.Guest.B1.Common.Vc
 
 /-!
 # The batching's sponge
 
 * `batch_fs`: `Batch.batch` on the carried sponge (`Fs`): from the seed's state, the batching's
-  words absorbed (`aggAbs`), the hinted nonce's permutation (`aggN`, `Fs.nonceState`) passes the
-  proof of work and draws `λ`, whose powers are the lambdas (`aggLam`), and `bsRun` runs the
-  sumcheck (`aggRun`); from G4's `Batch.batch_eq` and the carried sponge's operations
-  (`carries_absorb`, `carries_squeeze`, `powStep_carried`, `bsRun_run`).
+  words absorbed (`aggAbs`), the squeeze draws `λ`, whose powers are the lambdas (`aggLam`), and `bsRun` runs the
+  sumcheck (`aggRun`); from `Batch.batch_eq` and the carried sponge's operations (`carries_absorb`,
+  `carries_squeeze`, `bsRun_run`).
 * `blkChain t bs S`: a chain of permutations from `S`, each taking a block of four scalars;
   `absorb_blocks`: from a sponge with four waiting scalars, absorbing whole blocks of four words
-  permutes the waiting scalars, then each block, and leaves the last block waiting; `perm_block`:
-  a block's permutation as `vc` writes it.
+  permutes the waiting scalars, then each block, and leaves the last block waiting.
 * `RowR rd p s`: the nine words at `p` carry the sponge `s` with four waiting scalars: a pointer
-  naming its state, then the scalars' rate cells (`fs_store`, `fs_pack`), as `aggregate_claims`
-  keeps it between children.
+  naming its state, then cells that are the scalars' rate cells once the permutation reading them
+  pins their top limbs (`fs_store`, `fs_pack`), as `aggregate_claims` keeps it between children.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -83,60 +82,35 @@ theorem carries_obsAll : ∀ (xs : List E) {s : Fs} {sp : Sponge}, s.Carries sp 
 /-- The sponge after the batching's words. -/
 def aggAbs (cs : List ChildClaims) : Fs := aggS0.absorbAll (Batch.cellsBeforeChallenge cs) dsObserve
 
-/-- The permutation that absorbs the batching's grinding nonce `n`. -/
-def aggN (cs : List ChildClaims) (n : E) : KeccakState := (aggAbs cs).nonceState n
-
-/-- The lambdas (the powers of the challenge the nonce's permutation draws) and the sponge after
-them. -/
-def aggLam (cs : List ChildClaims) (n : E) : List (E × E) × Fs :=
-  (Batch.lambdaPowers (challengeOf (aggN cs n)) cs.length, ⟨aggN cs n, []⟩)
+/-- The lambdas (the powers of the challenge squeezed after the batching's words) and the sponge after them. -/
+def aggLam (cs : List ChildClaims) : List (E × E) × Fs :=
+  (Batch.lambdaPowers (aggAbs cs).squeeze.1 cs.length, (aggAbs cs).squeeze.2)
 
 /-- The sumcheck's run: its challenges and final claim, and the sponge after it. -/
 def aggRun (cs : List ChildClaims) (h : BatchingHints) : (List E × E) × Fs :=
-  bsRun h.sumcheckMessages (Batch.batchedClaim cs (aggLam cs h.lambdaGrindNonce).1)
-    (aggLam cs h.lambdaGrindNonce).2
-
-/-- The proof of work at any permutation `F` (a variable, so that `rfl` cannot unfold
-Keccak-f): the nonce absorbed, the permutation, its lane `2`, its challenge ground. -/
-theorem powStep_eq (F : KeccakState → KeccakState) (sp : Sponge) (n : E) :
-    powStep F sp n = (Keccak.lane (F (duplexInput (Id.run (Compile.absorb (m := Id) F sp n dsPowNonce)))) 2,
-      ⟨F (duplexInput (Id.run (Compile.absorb (m := Id) F sp n dsPowNonce))), [],
-        some (challengeOf (F (duplexInput (Id.run (Compile.absorb (m := Id) F sp n dsPowNonce)))))⟩) :=
-  rfl
-
-/-- The proof of work at a carried sponge: the nonce's permutation's lane `2`, and the sponge it
-leaves, its challenge ground. -/
-theorem powStep_carried {s : Fs} {sp : Sponge} (hs : s.Carries sp) (n : E) :
-    powStep keccakF1600 sp n = (Keccak.lane (s.nonceState n) 2,
-      ⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩) := by
-  rw [powStep_eq, perm_eq (carries_absorb hs n dsPowNonce)]
-  rfl
+  bsRun h.sumcheckMessages (Batch.batchedClaim cs (aggLam cs).1) (aggLam cs).2
 
 /-- **`Batch.batch` on the carried sponge.** -/
 theorem batch_fs (cs : List ChildClaims) (h : BatchingHints) :
     Batch.batchCore cs h =
-      if powOk Batch.batchLambdaGrindBits (Keccak.lane (aggN cs h.lambdaGrindNonce) 2) then
-        if (aggRun cs h).1.2 = h.finalBytecodeValue *
-            Batch.batchedBytecodeWeight cs (aggLam cs h.lambdaGrindNonce).1 (aggRun cs h).1.1
-        then some ⟨(aggRun cs h).1.1, h.finalBytecodeValue⟩ else none
-      else none := by
+      if (aggRun cs h).1.2 = h.finalBytecodeValue * Batch.batchedBytecodeWeight cs (aggLam cs).1 (aggRun cs h).1.1
+      then some ⟨(aggRun cs h).1.1, h.finalBytecodeValue⟩ else none := by
   rw [Batch.batch_eq]
-  have hc := carries_obsAll (Batch.cellsBeforeChallenge cs) carries_aggS0
-  have hpow : Batch.powB cs h = (Keccak.lane (aggN cs h.lambdaGrindNonce) 2,
-      ⟨aggN cs h.lambdaGrindNonce, [], some (challengeOf (aggN cs h.lambdaGrindNonce))⟩) :=
-    powStep_carried hc h.lambdaGrindNonce
-  have hsq : Batch.sqL cs.length ⟨aggN cs h.lambdaGrindNonce, [],
-      some (challengeOf (aggN cs h.lambdaGrindNonce))⟩ = ((aggLam cs h.lambdaGrindNonce).1,
-      ⟨aggN cs h.lambdaGrindNonce, [], none⟩) := rfl
-  have h1 : (aggLam cs h.lambdaGrindNonce).2.Carries ⟨aggN cs h.lambdaGrindNonce, [], none⟩ :=
-    ⟨rfl, rfl, rfl⟩
-  obtain ⟨sp', -, hr⟩ := bsRun_run h.sumcheckMessages
-    (Batch.batchedClaim cs (aggLam cs h.lambdaGrindNonce).1) (aggLam cs h.lambdaGrindNonce).2 _ h1
-  rw [Batch.batchRounds_run _ _ rfl] at hr
-  have hr' : (Batch.rsRun h.sumcheckMessages (Batch.batchedClaim cs (aggLam cs h.lambdaGrindNonce).1)
-      ⟨aggN cs h.lambdaGrindNonce, [], none⟩).1 = (aggRun cs h).1 := congrArg Prod.fst hr
-  rw [hpow]
-  simp only [hsq, hr']
+  have hc : (aggAbs cs).Carries (Batch.batchSponge cs) := carries_obsAll _ carries_aggS0
+  obtain ⟨e1, e2⟩ := carries_squeeze hc
+  have hg : (Id.run (Compile.squeeze (m := Id) keccakF1600 (Batch.batchSponge cs))).2.ground = none :=
+    squeezeI_ground _ _
+  have hL : Batch.sqL cs.length (Batch.batchSponge cs) =
+      ((aggLam cs).1, (Id.run (Compile.squeeze (m := Id) keccakF1600 (Batch.batchSponge cs))).2) := by
+    show (Batch.lambdaPowers (Id.run (Compile.squeeze (m := Id) keccakF1600 (Batch.batchSponge cs))).1 cs.length, _) = _
+    rw [e1]
+    rfl
+  obtain ⟨sp', -, hr⟩ := bsRun_run h.sumcheckMessages (Batch.batchedClaim cs (aggLam cs).1) (aggLam cs).2 _ e2
+  rw [Batch.batchRounds_run _ _ hg] at hr
+  have hr' : (Batch.rsRun h.sumcheckMessages (Batch.batchedClaim cs (aggLam cs).1)
+      (Id.run (Compile.squeeze (m := Id) keccakF1600 (Batch.batchSponge cs))).2).1 = (aggRun cs h).1 :=
+    congrArg Prod.fst hr
+  simp only [hL, hr']
 
 /-! ## Absorbing whole blocks -/
 
@@ -152,10 +126,13 @@ theorem absorb4_full (s : Fs) (h : s.pend.length = 4) (a b c d : E) (t : ℕ) :
 theorem absorbAll_append (s : Fs) (xs ys : List E) (t : ℕ) :
     s.absorbAll (xs ++ ys) t = (s.absorbAll xs t).absorbAll ys t := List.foldl_append ..
 
-/-- The rate cells of four scalars of one tag: each scalar's two cells. -/
-theorem rateOf_four (xs : List E) (t : ℕ) (h : xs.length = 4) :
+/-- The rate cells of four scalars of one tag with zero top limbs: each scalar, then the tag's cell. -/
+theorem rateOf_four (xs : List E) (t : ℕ) (h : xs.length = 4) (hz : ∀ x ∈ xs, x.limb 2 = 0) :
     rateOf (xs.map (·, t)) = xs.flatMap fun x ↦ [x, word 0 t] := by
-  rw [← tagRate_eq _ (by simp [h]), tagRate, List.flatMap_map, List.length_map, h]
+  rw [← tagRate_eq _ (by simp [h]), tagRate, List.length_map, h, pendCells, List.flatMap_map]
+  simp only [show 8 - 2 * 4 = 0 from rfl, List.replicate_zero, List.append_nil]
+  refine List.flatMap_congr fun x hx => ?_
+  rw [scalarCells_eq, hz x hx]
   simp
 
 /-- The states a chain of permutations writes from `S`, each taking a block of four scalars of
@@ -184,21 +161,16 @@ theorem absorb_blocks {last : List E} (hl : last.length = 4) (t : ℕ) :
         (fun b hb' ↦ hb b (List.mem_cons_of_mem _ hb'))]
     simp only [blkChain, List.foldl_cons, List.map_cons, List.map_nil]
 
-/-- **A block's permutation as `vc` writes it**: the four scalars' rate cells, then the cells
-`8..12` of the state before it. -/
-theorem perm_block (S : KeccakState) (a b c e : E) (t : ℕ) :
-    keccakF1600 (stateOfCells (cells13 (tagRate [(a, t), (b, t), (c, t), (e, t)] ++ capOf S)) false) =
-      (⟨S, [a, b, c, e].map (·, t)⟩ : Fs).perm := by
-  rw [tagRate_eq _ (by simp), ← permOf_carried]
-  rfl
-
 /-! ## A row of the sponge -/
 
 /-- **The row at `p` carries the sponge `s`** with four waiting scalars: word `0` a pointer
-naming its state (`fs_store`), words `1 .. 8` the scalars' rate cells (`fs_pack`). -/
+naming its state (`fs_store`), words `1 .. 8` eight cells that are the scalars' rate cells once
+their top limbs are zero (`fs_pack`'s hinted top limbs are pinned by the permutation that reads
+the row). -/
 def RowR (rd : Reader) (p : E) (s : Fs) : Prop :=
   s.pend.length = 4 ∧ (∃ q, LoadHolds rd p 0 q ∧ PtrOf rd q s.state) ∧
-    ReadsAt rd (p * gen) (rateOf s.pend)
+    ∃ cells, cells.length = 8 ∧ ReadsAt rd (p * gen) cells ∧
+      ((∀ w ∈ cells, w.limb 2 = 0) → cells = rateOf s.pend)
 
 end
 end LeanVM.Guest.B1.Main

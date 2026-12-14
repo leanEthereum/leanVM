@@ -99,7 +99,7 @@ theorem block_selector_tab_relIn {n : ℕ} (hn : n < 34) {rd : Reader} {R : ℕ 
     all_goals
       have h0 : n ≠ 0 := by intro h0; subst h0; simp [btN] at hk
       simp only [btPre, h0, ↓reduceIte] at hpre
-      rw [tb_holdsList_append_noRet (tb_noRetList_flatten_range _ _ (btNibT_noRet n)),
+      rw [tb_holdsList_append_noRet (Core.noRetList_flatten_range _ _ (btNibT_noRet n)),
         tb_holdsList_flatten_range _ _ (btNibT_noRet n)] at hpre
       obtain ⟨hld, he', hg'⟩ := btNib_ptr (hpre.1 k hk)
       obtain ⟨u, hu, hdu⟩ := hd k hk

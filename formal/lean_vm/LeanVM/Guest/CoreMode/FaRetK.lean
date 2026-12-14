@@ -193,7 +193,7 @@ code's chunks by the kernel's step (`FK.passK`, `retRunC_eq`). -/
 /-- A return: `JUMP _ 0 1`. -/
 def isRetJ (ins : OffsetInstruction) : Bool :=
   OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ false) (fun _ _ _ ↦ false)
-    (fun _ _ _ ↦ false) (fun _ _ _ _ ↦ false) (fun _ od of ↦ Nat.beq od 0 && Nat.beq of 1)
+    (fun _ _ _ _ ↦ false) (fun _ _ _ _ ↦ false) (fun _ od of ↦ Nat.beq od 0 && Nat.beq of 1)
     (fun _ _ _ _ _ _ _ _ _ _ _ ↦ false)
 
 /-- The state at offset `i` that `retSt` reads, from the live path and pending groups before it. -/
@@ -664,7 +664,7 @@ noncomputable def callQ (Fn : FFun) (X : Bridge.AlignCtx) (R : List (ℕ × ℕ)
     (far : List (ℕ × ℕ × ℕ)) (lp : Bool) (tks : List ℕ) (t : ℕ) (i : ℕ) (ins : OffsetInstruction) (cur : Option FSt)
     (pend : FPend) : Bool :=
   OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
-    (fun _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true)
     (fun _ _ o m ↦ DerefMode.casesOn (motive := fun _ ↦ Bool) m (offsQ Fn (farOffsF X R far o) i cur pend) true true)
     (fun _ _ q ↦ (match Check.getF X.sites q with
       | some st => offsQ Fn (facOffsF R fac st.args) i cur pend

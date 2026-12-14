@@ -240,11 +240,6 @@ theorem stopL_flow {a : Atom} (h : stopL a = false) : flowAtom a = false := by
   simp only [stopL, Bool.or_eq_false_iff] at h
   exact h.1.1
 
-theorem stopS_flow {R : Exec.Trie (List (ℕ × ℕ × Wit))} {F : List ℕ} {a : Atom} (h : stopS R F a = false) :
-    flowAtom a = false := by
-  simp only [stopS, Bool.or_eq_false_iff] at h
-  exact h.1.1.1
-
 /-- **The pairing's positions meet the bridge's interface**: the atoms its steps pass are no flow hints. -/
 theorem PairSpec.align {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {body : List Stmt}
     {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {pa : ℕ → Option (List Stmt)}
@@ -259,14 +254,14 @@ theorem PairSpec.align {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {body :
       · refine ⟨p', ⟨bs ++ .load dv pv off :: cs, fun a ha ↦ ?_, by rw [hp]; simp⟩, hat'⟩
         simp only [List.mem_append, List.mem_cons] at ha
         rcases ha with ha | rfl | ha
-        · exact stopS_flow (hbs a ha)
+        · exact flow_of_stopS (hbs a ha)
         · rfl
         · exact stopL_flow (hcs a ha)
       · exact Lands.of_eq _ hat'
       · refine ⟨p', ⟨bs ++ Atom.keccak ins' outs f :: cs, fun a ha ↦ ?_, by rw [hp]; simp⟩, hat'⟩
         simp only [List.mem_append, List.mem_cons] at ha
         rcases ha with ha | rfl | ha
-        · exact stopS_flow (hbs a ha)
+        · exact flow_of_stopS (hbs a ha)
         · rfl
         · exact stopL_flow (hcs a ha)
     · rcases hj with ⟨hz, hat'⟩ | ⟨hz, hf, hnz, hsf, t, o, ht, ho, hat'⟩ | ⟨hz, hf, bs, s, rest, hbs, hp, hin, hh⟩
@@ -275,7 +270,7 @@ theorem PairSpec.align {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {body :
           Or.inr ⟨oc, od, of, rfl, Or.inr (Or.inl ⟨hz, hf, hnz, hsf, t, o, ht, ho, Lands.of_eq _ hat'⟩)⟩⟩
       · refine ⟨_, as ++ bs, s :: rest, hins, by rw [hpos, hp, List.map_append, List.append_assoc], ?_,
           Or.inr ⟨oc, od, of, rfl, Or.inr (Or.inr ⟨hz, hf, s, rest, rfl, hin, hh.mono fun _ ↦ stopL_flow⟩)⟩⟩
-        have hb : bs.filter flowAtom = [] := List.filter_eq_nil_iff.mpr fun a ha ↦ by simp [stopS_flow (hbs a ha)]
+        have hb : bs.filter flowAtom = [] := List.filter_eq_nil_iff.mpr fun a ha ↦ by simp [flow_of_stopS (hbs a ha)]
         rw [List.filter_append, hb, List.append_nil]
         exact hpairs
 

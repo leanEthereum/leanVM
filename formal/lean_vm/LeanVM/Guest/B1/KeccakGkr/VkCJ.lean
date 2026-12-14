@@ -31,32 +31,30 @@ open LeanVM.Guest.Memory
 @[expose] public section
 
 /-- The buffers. -/
-def vkAllocs : List (V × (ℕ ⊕ V)) := [(.n 54, .inr (.n 53)), (.n 84, .inl 286), (.n 88, .inl 30)]
+def vkAllocs : List (V × (ℕ ⊕ V)) := [(.n 53, .inr (.n 52)), (.n 92, .inl 286), (.n 96, .inl 30)]
 
 /-- The frame runs' pointers and first values. -/
 def vkAddrs : List (V × V) :=
-  [(.n step0I, .n 68), (.n 668, .n 650), (.n (vkE + 6), .n (slP 715 15))]
+  [(.n step0I, .n 67), (.n 679, .n 658), (.n (vkE + 6), .n (slP 726 15))]
 
 /-- Step `s ≥ 1`'s call, from `b`, on the pointer `tok` and the cursor `cur`. -/
 def stepCall (s b tok cur : ℕ) : Option V × FnId × List V × List V :=
   let e := iotaSegEnd s (flipsEnd s (b + 6))
   (none, fn_idx% «keccak_layer__L0»,
-    [.n tok, .n e, .n (e + 1), .n cur, .n (e + 3), .n 28, .n 42, .n (e + 5), .n (e + 7), .n (e - 1),
-      .n 9, .n 10], [.n (e + 8), .n (e + 9)])
+    [.n tok, .n e, .n (e + 1), .n cur, .n (e + 3), .n 27, .n 41, .n (e + 5), .n (e + 7), .n (e - 1),
+      .n 9], [.n (e + 8), .n (e + 9)])
 
 /-- **The calls.** -/
 def vkCalls : List (Option V × FnId × List V × List V) :=
   [(none, fn_idx% «keccak_layer__L1»,
-      [.n step0I, .n 82, .n 83, .n (step0I + 2), .n (step0I + 4), .n 28, .n 42, .n 84, .n (step0I + 6),
-        .n (step0I - 1), .n 9, .n 10], [.n (step0I + 7), .n (step0I + 8)]),
-    stepCall 1 257 255 256, stepCall 2 288 286 287, stepCall 3 318 316 317, stepCall 4 357 355 356,
-    stepCall 5 394 392 393, stepCall 6 433 431 432, stepCall 7 462 460 461, stepCall 8 499 497 498,
-    stepCall 9 533 531 532, stepCall 10 572 570 571, stepCall 11 609 607 608,
-    (none, fn_idx% «keccak_plain_rounds__L4», [.n 668, .n 644, .n 667, .n 7, .n 9],
-      [.n 669, .n 670, .n 671]),
-    (some (.n 698), fn_idx% «verify_keccak_loop0», [.n 699, .n 12, .n 54, .n 9, .n 701, .n 695, .n 703], []),
-    (none, fn_idx% «keccak_plain_rounds__L6», [.n 709, .n 710, .n 711, .n 708, .n 9],
-      [.n 712, .n 713, .n 714])]
+      [.n step0I, .n 89, .n 91, .n (step0I + 2), .n (step0I + 4), .n 27, .n 41, .n 92, .n (step0I + 6),
+        .n (step0I - 1), .n 9], [.n (step0I + 7), .n (step0I + 8)]),
+    stepCall 1 265 263 264, stepCall 2 296 294 295, stepCall 3 326 324 325, stepCall 4 365 363 364,
+    stepCall 5 402 400 401, stepCall 6 441 439 440, stepCall 7 470 468 469, stepCall 8 507 505 506,
+    stepCall 9 541 539 540, stepCall 10 580 578 579, stepCall 11 617 615 616,
+    (none, fn_idx% «keccak_plain_rounds__L4», [.n 679, .n 652, .n 678, .n 7], [.n 680, .n 681, .n 682]),
+    (some (.n 709), fn_idx% «verify_keccak_loop0», [.n 710, .n 11, .n 53, .n 712, .n 706, .n 714], []),
+    (none, fn_idx% «keccak_plain_rounds__L6», [.n 720, .n 721, .n 722, .n 719], [.n 723, .n 724, .n 725])]
 
 theorem vkPre_kernel :
     vkPre.all Stmt.flat = true ∧ vkPre.all noLoadIte = true ∧

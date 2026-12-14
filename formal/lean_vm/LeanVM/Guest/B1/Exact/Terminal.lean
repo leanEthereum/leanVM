@@ -19,6 +19,7 @@ import LeanVM.Guest.Budget.BoundedE
 import LeanVM.Guest.B1.Terminal.TermSigma
 import LeanVM.Guest.B1.Terminal.HoldsOf
 import LeanVM.Guest.B1.Placement.Kappas
+import LeanVM.Guest.B1.Tables.VtC.BStack
 
 /-!
 # The terminal, every node exact
@@ -256,12 +257,13 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
     rw [hOF]
     exact lt_of_lt_of_le (stackOffsets_lt D.KC c)
       (Nat.pow_le_pow_right (by decide) (by rw [hLdef]; omega))
-  have hk5 : (columnKappas layout.logMemory Tables.guestLogBytecode layout.tableLogHeights).take 5 =
-      [layout.logMemory, layout.logMemory, layout.logMemory, Tables.guestLogBytecode, D.τ + 6] := by
+  have hk6 : (columnKappas layout.logMemory Tables.guestLogBytecode layout.tableLogHeights).take 6 =
+      [layout.logMemory, layout.logMemory, layout.logMemory, layout.logMemory, Tables.guestLogBytecode,
+        D.τ + 6] := by
     rw [hτD]; exact kappas_small hHL
-  have hK4 : D.KC.getD 4 0 = D.τ + 6 := by
-    rw [hKC, committedKappas_small hkap (by decide), ← getD_take_nat (n := 5) (by decide), hk5]; rfl
-  have hK4L := hK 4 (by decide)
+  have hK4 : D.KC.getD 5 0 = D.τ + 6 := by
+    rw [hKC, committedKappas_small hkap (by decide), ← getD_take_nat (n := 6) (by decide), hk6]; rfl
+  have hK4L := hK 5 (by decide)
   rw [hK4] at hK4L
   have hst : ∀ rd, LowDef κ rd → MemL rd Lin →
       MemL rd (Tables.stLin B.pt B.pt1 (pt32 x) (pt132 x)) := fun rd hl hm q hq => by
@@ -307,7 +309,7 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
       hlm32 hKC31 (fun c hc => ?_)
       (fun rd hl hm => ?_) f8 f9 (fun rd hl hm => ?_) hEqc hL15 hCsF hrs
     · refine ⟨lt_of_lt_of_le (hO c) (Nat.pow_le_pow_right (by decide) hSL28), ?_⟩
-      rw [hOF]; exact dvd_stackOffset D.KC (by omega)
+      rw [hOF]; exact Tables.dvd_stackOffset D.KC (by omega)
     · have P := hpre rd hl hm
       simp only [TermPre, termArgs] at P
       obtain ⟨⟨chis', hzR, -⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,

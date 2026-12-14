@@ -18,10 +18,10 @@ import LeanVM.Guest.Value.Bits
 # `level_positions`' records
 
 * `qWins_of_lp`: from `level_positions`' meaning (`MeaningLevelPositions`, `Whir/LpSound`), the
-  records at `queries` hold pointers to the path windows of every query its `S·128/d` decodes
+  records at `queries` hold pointers to the path windows of every query its `S·192/d` decodes
   cover.
 * `lp_walk`: from a call of a specialization of `lpTable` at `[w0, t0, queries, tabs, g^S]`,
-  `QWins` below `g^n` for `n + 1 ≤ S·128/d` records.
+  `QWins` below `g^n` for `n + 1 ≤ S·192/d` records.
 -/
 
 namespace LeanVM.Guest.End
@@ -33,24 +33,24 @@ open LeanVM.Guest.B1.Whir LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 variable {rd : Reader}
 
-/-- **The records hold pointers to path windows**: those of every query `S·128/d` decodes
+/-- **The records hold pointers to path windows**: those of every query `S·192/d` decodes
 cover, the record of query `e` at `queries·g^e`. -/
-theorem qWins_of_lp {S d cd n : ℕ} (hd : 1 ≤ 128 / d) (hq : n + 1 ≤ S * (128 / d)) (hn : n < 992)
+theorem qWins_of_lp {S d cd n : ℕ} (hd : 1 ≤ 192 / d) (hq : n + 1 ≤ S * (192 / d)) (hn : n < 992)
     {args rets : List E} (h : MeaningLevelPositions S d cd rd args rets) :
     QWins rd (d - cd) (args.getD 2 0) (gen ^ n) := by
   intro m e hm hm33 hem w hw
   obtain rfl : n = m := gen_pow_inj (by omega) (by omega) hm
-  have hjj : e / (128 / d) < S := by
+  have hjj : e / (192 / d) < S := by
     rw [Nat.div_lt_iff_lt_mul (by omega)]
     omega
-  have he : e / (128 / d) * (128 / d) + (qWins + e % (128 / d)) = qWins + e := by
-    have := Nat.div_add_mod e (128 / d)
+  have he : e / (192 / d) * (192 / d) + (qWins + e % (192 / d)) = qWins + e := by
+    have := Nat.div_add_mod e (192 / d)
     rw [Nat.mul_comm] at this
     omega
   obtain ⟨rs, t, -, hdec0, -⟩ := h
-  have hdec := hdec0 (e / (128 / d)) hjj
+  have hdec := hdec0 (e / (192 / d)) hjj
   simp only [MeaningDecodeQueryWindows] at hdec
-  obtain ⟨-, p, hptr, hrun⟩ := hdec.2 (e % (128 / d)) (Nat.mod_lt _ (by omega))
+  obtain ⟨-, p, hptr, hrun⟩ := hdec.2 (e % (192 / d)) (Nat.mod_lt _ (by omega))
   rw [loadHolds_mul_gen_pow, he] at hptr
   rw [loadHolds_unique hw hptr]
   exact winsP_of_run hrun

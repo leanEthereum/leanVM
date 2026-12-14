@@ -14,8 +14,7 @@ import Mathlib.Tactic.NormNum
 /-!
 # The memory's size
 
-`mem_size`: a memory image holding `n` words at one pointer has at least `n` words;
-`winTabBits_le_of_winTabs`: one holding the window tables has at least `2^winTabBits`.
+`mem_size`: a memory image holding `n` words at one pointer has at least `n` words.
 -/
 
 namespace LeanVM.Guest.B1
@@ -53,12 +52,6 @@ theorem mem_size_big {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {p : E} {
 theorem mem_size {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {p : E} {n : ℕ} (hn : n ≤ 2 ^ 32)
     (h : ∀ j < n, ∃ v, LoadHolds L.read p j v) : n ≤ 2 ^ κ :=
   mem_size_big hκ L (by omega) h
-
-/-- **A memory image holding the window tables has at least `2^11` words.** -/
-theorem winTabBits_le_of_winTabs {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {tabs : E}
-    (h : WinTabs L.read tabs) : winTabBits ≤ κ := by
-  have hn := mem_size hκ L (p := tabs) (n := 2 ^ 11) (by norm_num) fun j hj ↦ ⟨_, h.lt hj⟩
-  exact (Nat.pow_le_pow_iff_right (by norm_num)).mp hn
 
 end
 end LeanVM.Guest.B1

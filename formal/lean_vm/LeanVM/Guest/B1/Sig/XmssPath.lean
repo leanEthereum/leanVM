@@ -176,9 +176,8 @@ theorem xLeafBytes_eval (hh : ∀ w < 4, ρ (.his w) = eOfNat (idx / 2 ^ (8 * w)
   have hy : wordN 18446744073709551616 = y := by
     rw [wordN, y_eq, show 18446744073709551616 % 2 ^ 64 = 0 by norm_num,
       show 18446744073709551616 / 2 ^ 64 = 1 by norm_num, word, K.ofBits_zero, K.ofBits_one]
-  rw [hy, mul_comm y, eOfNat_eq_ofLimbs, eOfNat_eq_ofLimbs, ofLimbs_mul_y, mul_zero, add_zero,
-    show ∀ a b c d : K, E.ofLimbs a b + E.ofLimbs c d = E.ofLimbs (a + c) (b + d) from fun _ _ _ _ => rfl,
-    add_zero, zero_add]
+  rw [hy, mul_comm y, eOfNat_eq_ofLimbs, eOfNat_eq_ofLimbs, ofLimbs_mul_y, add_limbs]
+  simp only [add_zero, zero_add]
   rfl
 
 /-! ## The nodes' address words -/

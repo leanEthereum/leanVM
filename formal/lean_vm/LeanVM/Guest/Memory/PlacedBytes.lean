@@ -7,32 +7,30 @@
 
 module
 
-public import Statement.Field
+public import LeanVM.Guest.Value.KeccakLayout
 import Mathlib.Tactic.IntervalCases
 
 /-!
 # The bytes past a placed value
 
 `PastZero c j w`: cell `j` of a placed write at byte `2c` holds zero outside the value's bytes `2c` to `2c + 17` of
-the pair. `placed_bytes_ok`: when each cell's prior word is its own or zero with its word zero past the value, the
-pair's bytes before and after the value are the prior words' (`KeccakPlacedOk`'s two equations).
+the pair, a cell's bytes those of its limbs `0` and `1` (`Value.Keccak.cellBytes`). `placed_bytes_ok`: when each
+cell's prior word is its own or zero with its word zero past the value, the pair's bytes before and after the value
+are the prior words' (`KeccakPlacedOk`'s two equations).
 -/
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters
+open LeanVM.Parameters LeanVM.Guest.Value.Keccak
 
 @[expose] public section
 
 /-- **Cell `j` of a placed write at byte `2c` is zero past the value**: its bytes outside bytes `2c` to
 `2c + 17` of the pair are zero. -/
 def PastZero (c j : ℕ) (w : E) : Prop :=
-  ∀ p < 16, ¬(2 * c ≤ 16 * j + p ∧ 16 * j + p < 2 * c + 18) → w.toBytes[p]? = some 0
+  ∀ p < 16, ¬(2 * c ≤ 16 * j + p ∧ 16 * j + p < 2 * c + 18) → (cellBytes w)[p]? = some 0
 
-theorem toBytes_length (x : E) : x.toBytes.length = 16 := by
-  simp [E.toBytes, K.toBytes, Protocol.KeccakHash.wordBytes]
-
-theorem toBytes_zero : (0 : E).toBytes = List.replicate 16 0 := by
+theorem cellBytes_zero : cellBytes 0 = List.replicate 16 0 := by
   decide
 
 /-- A cell's prior word as the placed write finds it: its own word, or zero with its word zero past
@@ -40,33 +38,33 @@ the value. -/
 def PriorOk (c j : ℕ) (prior w : E) : Prop := prior = w ∨ (prior = 0 ∧ PastZero c j w)
 
 theorem getElem?_pair {a b : E} {p : ℕ} :
-    (a.toBytes ++ b.toBytes)[p]? = if p < 16 then a.toBytes[p]? else b.toBytes[p - 16]? := by
+    (cellBytes a ++ cellBytes b)[p]? = if p < 16 then (cellBytes a)[p]? else (cellBytes b)[p - 16]? := by
   split_ifs with h
-  · rw [List.getElem?_append_left (by rw [toBytes_length]; exact h)]
-  · rw [List.getElem?_append_right (by rw [toBytes_length]; omega), toBytes_length]
+  · rw [List.getElem?_append_left (by rw [length_cellBytes]; exact h)]
+  · rw [List.getElem?_append_right (by rw [length_cellBytes]; omega), length_cellBytes]
 
 /-- A byte of a cell outside the value is the prior word's. -/
 theorem byte_prior {c j : ℕ} {prior w : E} (h : PriorOk c j prior w) {p : ℕ} (hp : p < 16)
-    (hout : ¬(2 * c ≤ 16 * j + p ∧ 16 * j + p < 2 * c + 18)) : w.toBytes[p]? = prior.toBytes[p]? := by
+    (hout : ¬(2 * c ≤ 16 * j + p ∧ 16 * j + p < 2 * c + 18)) : (cellBytes w)[p]? = (cellBytes prior)[p]? := by
   rcases h with rfl | ⟨rfl, hz⟩
   · rfl
-  · rw [hz p hp hout, toBytes_zero, List.getElem?_replicate, ite_eq_left hp]
+  · rw [hz p hp hout, cellBytes_zero, List.getElem?_replicate, ite_eq_left hp]
 
 /-- **The bytes past a placed value are the prior words'**, each cell's prior word its own or zero with it zero
 past the value. -/
 theorem placed_bytes_ok {c : ℕ} {a b a' b' : E} (h0 : PriorOk c 0 a' a) (h1 : PriorOk c 1 b' b) :
-    (a.toBytes ++ b.toBytes).take (2 * c) = (a'.toBytes ++ b'.toBytes).take (2 * c) ∧
-      (a.toBytes ++ b.toBytes).drop (2 * c + 18) = (a'.toBytes ++ b'.toBytes).drop (2 * c + 18) := by
+    (cellBytes a ++ cellBytes b).take (2 * c) = (cellBytes a' ++ cellBytes b').take (2 * c) ∧
+      (cellBytes a ++ cellBytes b).drop (2 * c + 18) = (cellBytes a' ++ cellBytes b').drop (2 * c + 18) := by
   have key : ∀ p, (p < 2 * c ∨ 2 * c + 18 ≤ p) →
-      (a.toBytes ++ b.toBytes)[p]? = (a'.toBytes ++ b'.toBytes)[p]? := by
+      (cellBytes a ++ cellBytes b)[p]? = (cellBytes a' ++ cellBytes b')[p]? := by
     intro p hp
     rw [getElem?_pair, getElem?_pair]
     split_ifs with h
     · exact byte_prior h0 h (by omega)
     · by_cases h32 : p - 16 < 16
       · exact byte_prior h1 h32 (by omega)
-      · rw [List.getElem?_eq_none (by rw [toBytes_length]; omega),
-          List.getElem?_eq_none (by rw [toBytes_length]; omega)]
+      · rw [List.getElem?_eq_none (by rw [length_cellBytes]; omega),
+          List.getElem?_eq_none (by rw [length_cellBytes]; omega)]
   refine ⟨List.ext_getElem? fun p ↦ ?_, List.ext_getElem? fun p ↦ ?_⟩
   · rw [List.getElem?_take, List.getElem?_take]
     split_ifs with h

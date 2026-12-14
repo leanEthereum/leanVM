@@ -1,7 +1,6 @@
-//! LeanDA over `E = GF(2^128)` with Keccak-256, following
-//! <https://ethresear.ch/t/leanda-design-and-benchmark/25642>.
+//! LeanDA with Keccak-256, following <https://ethresear.ch/t/leanda-design-and-benchmark/25642>.
 //!
-//! Each payload row contains `k` symbols of `E`, a VM word each, systematically encoded to
+//! Each payload row contains `k` symbols, 128 bits each, a VM word whose top limb is zero, systematically encoded to
 //! `m = 2k` evaluations on an additive domain inside `K = GF(2^64)`. Each encoded row, a blob,
 //! has a Merkle root over its cell digests, and the commitment hashes the Merkle root over the blob
 //! roots with the blob count. A row belongs to the code iff it is orthogonal to a membership vector the
@@ -35,7 +34,7 @@ pub const CELLS_PER_ROW: usize = CODEWORD_SYMBOLS / CELL_SYMBOLS;
 /// Symbols in one encoded blob, as a logarithm.
 pub const LOG_CODEWORD_SYMBOLS: usize = LOG_BLOB_SYMBOLS + 1;
 
-/// One element of `E`, as its 128 bits.
+/// One symbol: a word of `E` whose top limb is zero, as its two low limbs.
 pub type Symbol = u128;
 /// One blob: [`BLOB_SYMBOLS`] symbols.
 pub type Blob = [Symbol; BLOB_SYMBOLS];

@@ -68,7 +68,7 @@ output cells of the core loads to file (`lkc`). -/
 structure SQ where
   F : ShareW.Fx
   statK : ℕ
-  stat : Trie (ℕ × ℕ)
+  stat : Trie (ℕ × ℕ × ℕ)
   bad : ℕ
   lkc : ℕ
 
@@ -87,9 +87,9 @@ section Name
 variable (q : SQ) (cl : Core.V → ℕ)
 
 /-- Fixed cell `c` holds the constant of limbs `(k0, k1)`. -/
-noncomputable def statC (c k0 k1 : ℕ) : Bool :=
+noncomputable def statC (c k0 k1 k2 : ℕ) : Bool :=
   match getF q.stat c with
-  | some (a, b) => Nat.beq a k0 && Nat.beq b k1
+  | some (a, b, d) => Nat.beq a k0 && Nat.beq b k1 && Nat.beq d k2
   | none => false
 
 /-- Cell `c` is in the frame or the next frame's. -/
@@ -160,8 +160,8 @@ one its plumbing left when it emits nothing); its temporaries and run listed; a 
 Each case is closed, so that unfolding `atomS` copies none of them. -/
 noncomputable def atomS (q : SQ) (cl : Core.V → ℕ) (s : Site) (st' : St) (a : Core.Atom) (c : SC) : SC :=
   Core.Atom.casesOn (motive := fun _ ↦ SK) a
-    (fun d x q cl s st' c ↦ nm q cl d (fun cu ↦ statC q cu (limbNat x 0) (limbNat x 1) ||
-      (Nat.beq s.form 1 && availSet st'.sc cu (.lit (limbNat x 0) (limbNat x 1)))) c)
+    (fun d x q cl s st' c ↦ nm q cl d (fun cu ↦ statC q cu (limbNat x 0) (limbNat x 1) (limbNat x 2) ||
+      (Nat.beq s.form 1 && availSet st'.sc cu (.lit (limbNat x 0) (limbNat x 1) (limbNat x 2)))) c)
     (fun d x y q cl s st' c ↦ nm q cl y no (nm q cl x no (nm q cl d (fun cu ↦ Nat.beq s.form 1 &&
       inV cl c x && inV cl c y && availXor st'.sc cu (cl x) (cl y)) c)))
     (fun d x y q cl s st' c ↦ nm q cl y no (nm q cl x no (nm q cl d (fun cu ↦ Nat.beq s.form 1 &&
@@ -197,7 +197,7 @@ noncomputable def stmtS (q : SQ) (cl : Core.V → ℕ) (s : Site) (st' : St) (t 
 /-- A pooled constant is a fixed cell of that constant. -/
 noncomputable def constOk (q : SQ) (p : Plumb) : Bool :=
   match p with
-  | .const c k0 k1 => statC q c k0 k1
+  | .const c k0 k1 k2 => statC q c k0 k1 k2
   | _ => true
 
 /-- Pooled constants `ps` are fixed cells of those constants. -/
@@ -229,7 +229,7 @@ noncomputable def hooks (q : SQ) (cl : Core.V → ℕ) : Hooks SC where
 /-- The fixed cells with a constant, as a bit set. -/
 noncomputable def statKOf (P : B2C.Plumb) : ℕ :=
   bitsOf (P.stat.filterMap fun e ↦ match e.2 with
-    | .k _ _ => some e.1
+    | .k .. => some e.1
     | .fpg _ => none)
 
 /-- What the companion reads of function `cf` at choices `A`, its cells through `cl`, the output

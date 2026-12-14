@@ -50,7 +50,7 @@ theorem tb_sum_bits_mod (N j : ℕ) (hj : j ≤ 64) :
   have hb : bitsVal N.testBit j = N % 2 ^ j := by
     rw [bitsVal_congr (f' := (N % 2 ^ j).testBit) fun t ht => by
       rw [Nat.testBit_mod_two_pow]; simp [ht], bitsVal_testBit (Nat.mod_lt _ (Nat.two_pow_pos j))]
-  rw [h, hb, eOfNat128_of_lt (lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos j))
+  rw [h, hb, eOfNat192_of_lt (lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos j))
     (Nat.pow_le_pow_right (by decide) hj))]
 
 /-! ## The template -/
@@ -162,7 +162,7 @@ theorem pw_bits {τ : ℕ} (hτ : τ < 63) {b : ℕ → E} (hb : ∀ k ≤ τ, b
         gen_pow_eq_eOfNat (by have := Finset.mem_range.mp hk; omega)]
   obtain ⟨W, hW, hx, hbits⟩ := bits_of_reconstruct (fun k hk => hb k (by omega)) hrec'
   have hW64 : W < 2 ^ 64 := lt_of_lt_of_le hW (Nat.pow_le_pow_right (by decide) (by omega))
-  rw [Nat.pow_zero, Nat.one_mul, eOfNat128_of_lt hW64] at hx
+  rw [Nat.pow_zero, Nat.one_mul, eOfNat192_of_lt hW64] at hx
   have hrows : rows = eOfNat (pwW τ W) := by
     rw [pwW, eOfNat_xor, ← hx, add_assoc, e_add_self, add_zero]
   have hb' : ∀ k ≤ τ, b k = bitE ((pwW τ (pwW τ W)).testBit k) := fun k hk => by
@@ -641,7 +641,7 @@ theorem pw_complete {name : FnId} {f : Fn} (τ : ℕ) (h2 : 2 ≤ τ) (h32 : τ 
   set b : ℕ → E := fun k => bitE ((pwW τ n).testBit k)
   set z : ℕ → E := fun k => zs.getD k 0
   set F := pwF τ rows zeta b z
-  have hbool : ∀ k, b k = b k * b k := fun k => (bitE_mul_self _).symm
+  have hbool : ∀ k, b k = b k * b k := fun k => (Value.bitE_mul_self _).symm
   have hz : ∀ k < τ, LoadHolds rd zeta k (z k) := fun k hk => by
     have := hread k (by omega)
     simpa [z, List.getD_eq_getElem?_getD, show k < zs.length by omega] using this
@@ -846,9 +846,9 @@ theorem pw1_iff {name : FnId} {f : Fn} (hfind : coreProgram.find? name = some f)
       rfl, ?_⟩
     all_goals simp only [List.getD_cons_succ, List.getD_cons_zero]
     · exact word_one.symm
-    · exact (bitE_mul_self _).symm
+    · exact (Value.bitE_mul_self _).symm
     · exact hz
-    · exact (bitE_mul_self _).symm
+    · exact (Value.bitE_mul_self _).symm
     · exact word_one.symm
     · exact word_gen.symm
     · rw [hrec']; exact e_add_self _

@@ -68,7 +68,7 @@ theorem follows_retOK {α β : Type} {R : Commits → α → β → Prop} {Q : �
     cases P <;> simp only [Follows] at h ⊢
     exact fun c ↦ ih c _ _ (h c) fun l a hl ↦ hq (Ev.sample c :: l) a
       (by simpa [VerifierProgram.after] using hl)
-  | grind o k ih =>
+  | grind k ih =>
     intro P cs h hq
     cases P with
     | grind b k' =>
@@ -100,9 +100,8 @@ theorem retOK_busColumns (layout : Verifier.Layout) :
       (verifyBusBalance layout) := by
   rw [verifyBusBalance_eq]
   refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-    RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-      RetOK.bind_true fun memory ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-        RetOK.bind_true fun r ↦ ?_
+    RetOK.bind_true fun _ ↦ RetOK.bind_true fun memory ↦
+      RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun r ↦ ?_
   obtain ⟨share, bp, value⟩ := r
   refine RetOK.ret ?_
   intro c hc
@@ -110,8 +109,8 @@ theorem retOK_busColumns (layout : Verifier.Layout) :
   rcases hc with hc | rfl | rfl
   · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hc
     simp only [List.getElem_zipWith, List.length_zipWith] at hi ⊢
-    have : i < 2 := by simp at hi; omega
-    interval_cases i <;> simp [memory0, memory1]
+    have : i < 3 := by simp at hi; omega
+    interval_cases i <;> simp [memory0, memory1, memory2]
   · show memoryFinalCounters < 6; decide
   · show bytecodeFinalCounters < 6; decide
 
@@ -125,8 +124,8 @@ theorem retOK_publicColumns (layout : Verifier.Layout) (publicInput : Digest256)
   intro c hc
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hc
   simp only [List.getElem_zipWith, List.length_zipWith] at hi ⊢
-  have : i < 2 := by simp at hi; omega
-  interval_cases i <;> simp [memory0, memory1]
+  have : i < 3 := by simp at hi; omega
+  interval_cases i <;> simp [memory0, memory1, memory2]
 
 variable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
 

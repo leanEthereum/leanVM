@@ -39,13 +39,14 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 /-- **`verify_merkle_cap(cap, flags, D)`**: the cap's cells `cell k`,
 `2 ≤ k < 2^(D+2)` (node `k / 2`'s cell `k % 2`), are in memory; the flags `fl k` of the internal
 nodes `2 ≤ k < 2^D` are in memory and in `K`; the root and every flagged internal node hash their
-children; an unflagged internal node has its children's flags zero, the cap's leaves' among them;
+children, whose four cells have zero top limbs (`KECCAK` reads only such cells); an unflagged internal node has its children's flags zero, the cap's leaves' among them;
 the function returns the root's cells. -/
 def MeaningVerifyMerkleCap (D : ℕ) (rd : Reader) : List E → List E → Prop
   | [cap, flags], rets =>
       ∃ cell fl : ℕ → E, (∀ k, 2 ≤ k → k < 2 ^ (D + 2) → LoadHolds rd cap k (cell k)) ∧
         (∀ k, 2 ≤ k → k < 2 ^ D → LoadHolds rd flags k (fl k) ∧ IsInK (fl k)) ∧
         (∀ k, 1 ≤ k → k < 2 ^ D → (k = 1 ∨ fl k ≠ 0) →
+          (∀ j < 4, (cell (4 * k + j)).limb 2 = 0) ∧
           HashesPair (cell (4 * k)) (cell (4 * k + 1)) (cell (4 * k + 2)) (cell (4 * k + 3))
             (cell (2 * k)) (cell (2 * k + 1))) ∧
         (∀ k, 2 ≤ k → k < 2 ^ D → fl k = 0 →

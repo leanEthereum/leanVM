@@ -27,11 +27,9 @@ sampled random oracles.
 `romComplete`: if every proof of work of `P` asks for at most `bits ≤ 64` bits (and is followed at
 once by a challenge, `GrindThenSample`), the verifier rejects with probability at most
 
-  `Q · (1 - 2^-bits (1 - 2^-64))^fuel`,
+  `Q · (1 - 2^-bits)^fuel`,
 
-`Q` the queries of the prover and the verifier together; the `1 - 2^-64` is the chance that a
-passing nonce's challenge lies outside `K`, which the strategy's proof of work may ask
-(`Strategy.outsideK`).
+`Q` the queries of the prover and the verifier together.
 
 ## The proof
 
@@ -44,13 +42,13 @@ The prover fails only at a proof-of-work search, at a sponge whose capacity `c` 
 scalars `ps` (all of tag `1`, at most three) fix the inputs of the nonces, `nonceInput c ps n`,
 and whose `fuel` nonces all fail. A potential on the log (`powPot`) sums, over the positions
 `(c, ps)` some of whose nonce inputs below `fuel` the log holds (`keys`), the probability
-`missK bits ^ untried` that the nonces not yet in the log all fail `passK` (a `bits`-bit proof of
-work with a challenge outside `K`), or `0` once one passed (`powTerm`); a nonce that fails the
-prover's search, of a narrower grind, outside `K` or not, fails `passK` too (`nonceOk_of_passK`).
+`missProb bits ^ untried` that the nonces not yet in the log all fail `passK` (a `bits`-bit proof
+of work), or `0` once one passed (`powTerm`); a nonce that fails the prover's search, of a
+narrower grind, fails `passK` too (`powOk_of_passK`).
 It is at least `1` on a log from which the prover's proof is rejected (`one_le_powPot_of_look`). A fresh
 permutation query keeps a position's term a martingale (a nonce fails with probability exactly
-`missK bits`, `avg_missK_eq`), and a position new to the log starts with its first nonce, its
-term averaging to `missK bits ^ fuel` (`powPot_stepF`); hash queries change nothing. The
+`missProb bits`, `avg_missProb_eq`), and a position new to the log starts with its first nonce,
+its term averaging to `missProb bits ^ fuel` (`powPot_stepF`); hash queries change nothing. The
 potential engine of `LeanVM.Protocol.ToVCVio.Rom` turns this into the bound. No collision term
 is needed: a position's term counts the nonce inputs in the log, whoever queried them.
 
@@ -78,49 +76,23 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 /-- The probability that one nonce fails a proof of work of `b` bits: `1 - 2^-b`. -/
 noncomputable def missProb (b : ℕ) : ℝ≥0∞ := 1 - 2⁻¹ ^ b
 
-/-- `1 - 2^-64`: the probability that a uniform challenge lies outside `K`. -/
-noncomputable def qK : ℝ≥0∞ := 1 - 2⁻¹ ^ 64
+/-- A nonce's permutation answer passes a `bits`-bit proof of work. -/
+def passK (bits : ℕ) (u : KeccakState) : Bool := powOk bits (Keccak.lane u 3)
 
-/-- **A uniform challenge lies outside `K` with probability `1 - 2^-64`.** -/
-theorem sum_usable_div :
-    (∑ c : E, ind (LeanVM.Prover.nonceUsable true c = true)) / Fintype.card E = qK := by
-  have hc : (Fintype.card E : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
-  have hct : (Fintype.card E : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-  have hadd : (∑ c : E, ind (LeanVM.Prover.nonceUsable true c = true)) +
-      (∑ c : E, ind (c.limb 1 = 0)) = Fintype.card E := by
-    rw [← Finset.sum_add_distrib]
-    calc ∑ c : E, (ind (LeanVM.Prover.nonceUsable true c = true) + ind (c.limb 1 = 0))
-        = ∑ _c : E, (1 : ℝ≥0∞) := Finset.sum_congr rfl fun c _ ↦ by
-          by_cases h : c.limb 1 = 0 <;> simp [ind, LeanVM.Prover.nonceUsable, h]
-      _ = _ := by rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_one]
-  have hdiv := congrArg (· / (Fintype.card E : ℝ≥0∞)) hadd
-  simp only [ENNReal.add_div, ENNReal.div_self hc hct, sum_limb_one_eq_zero_div] at hdiv
-  exact ENNReal.eq_sub_of_add_eq (by simp) hdiv
-
-/-- The probability that one nonce fails a proof of work of `b` bits that also asks its challenge
-to lie outside `K`: `1 - 2^-b (1 - 2^-64)`. -/
-noncomputable def missK (b : ℕ) : ℝ≥0∞ := 1 - 2⁻¹ ^ b * qK
-
-/-- A nonce's permutation answer passes a `bits`-bit proof of work and draws a challenge outside
-`K`. -/
-def passK (bits : ℕ) (u : KeccakState) : Bool :=
-  powOk bits (Keccak.lane u 2) && LeanVM.Prover.nonceUsable true (challengeOf u)
-
-/-- **A nonce fails `passK` with probability exactly `1 - 2^-b (1 - 2^-64)`.** -/
-theorem avg_missK_eq {b : ℕ} (hb : b ≤ 64) :
-    (∑ u : KeccakState, ind (passK b u = false)) / Fintype.card KeccakState = missK b := by
+/-- **A nonce fails `passK` with probability exactly `1 - 2^-b`.** -/
+theorem avg_missProb_eq {b : ℕ} (hb : b ≤ 64) :
+    (∑ u : KeccakState, ind (passK b u = false)) / Fintype.card KeccakState = missProb b := by
   have hc : (Fintype.card KeccakState : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
   have hct : (Fintype.card KeccakState : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
+  have hcE : (Fintype.card E : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
+  have hcEt : (Fintype.card E : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
   have hpass : (∑ u : KeccakState, ind (passK b u = true)) / Fintype.card KeccakState =
-      2⁻¹ ^ b * qK := by
-    have h := sum_powOk_mul_challengeOf_div b
-      fun c ↦ ind (LeanVM.Prover.nonceUsable true c = true)
-    rw [sum_powOk_lane_div_eq hb, sum_usable_div] at h
-    rw [← h]
-    congr 1
-    refine Finset.sum_congr rfl fun u _ ↦ ?_
-    simp only [passK, ind, Bool.and_eq_true]
-    split_ifs <;> simp_all
+      2⁻¹ ^ b := by
+    have h := sum_powOk_mul_challengeOf_div b fun _ ↦ 1
+    rw [sum_powOk_lane_div_eq hb] at h
+    simp only [mul_one, Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
+      ENNReal.div_self hcE hcEt] at h
+    simpa [passK] using h
   have hadd : (∑ u : KeccakState, ind (passK b u = false)) +
       (∑ u : KeccakState, ind (passK b u = true)) = Fintype.card KeccakState := by
     rw [← Finset.sum_add_distrib]
@@ -130,25 +102,12 @@ theorem avg_missK_eq {b : ℕ} (hb : b ≤ 64) :
       _ = _ := by rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_one]
   have hdiv := congrArg (· / (Fintype.card KeccakState : ℝ≥0∞)) hadd
   simp only [ENNReal.add_div, ENNReal.div_self hc hct, hpass] at hdiv
-  exact ENNReal.eq_sub_of_add_eq (ENNReal.mul_ne_top (ENNReal.pow_ne_top
-    (ENNReal.inv_ne_top.2 two_ne_zero)) (ne_top_of_le_ne_top ENNReal.one_ne_top tsub_le_self)) hdiv
+  exact ENNReal.eq_sub_of_add_eq (ENNReal.pow_ne_top (ENNReal.inv_ne_top.2 two_ne_zero)) hdiv
 
 theorem missProb_eq_ofReal (b : ℕ) : missProb b = ENNReal.ofReal (1 - (1 / 2 : ℝ) ^ b) := by
   rw [ENNReal.ofReal_sub _ (by positivity), ENNReal.ofReal_one, ENNReal.ofReal_pow (by norm_num)]
   rw [missProb, one_div, ENNReal.ofReal_inv_of_pos (by norm_num)]
   norm_num
-
-/-- A `27`-bit proof of work that also asks its challenge to lie outside `K` misses at most as
-often as two of `28` bits: `1 - 2^-27 (1 - 2^-64) ≤ (1 - 2^-28)^2`. -/
-theorem missK_le_sq : missK 27 ≤ missProb 28 ^ 2 := by
-  have h1 : missK 27 = ENNReal.ofReal (1 - (1 / 2 : ℝ) ^ 27 * (1 - (1 / 2 : ℝ) ^ 64)) := by
-    rw [ENNReal.ofReal_sub _ (by norm_num), ENNReal.ofReal_one,
-      ENNReal.ofReal_mul (by norm_num), ENNReal.ofReal_sub _ (by norm_num), ENNReal.ofReal_one,
-      ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_pow (by norm_num), missK, qK, one_div,
-      ENNReal.ofReal_inv_of_pos (by norm_num)]
-    norm_num
-  rw [h1, missProb_eq_ofReal, ← ENNReal.ofReal_pow (by norm_num)]
-  exact ENNReal.ofReal_le_ofReal (by norm_num)
 
 /-- `(1 - 2^-b)^(2^b) ≤ e^-1 < 3/8`, over the reals. -/
 theorem one_sub_pow_le_three_eighths (b : ℕ) : (1 - (1 / 2 : ℝ) ^ b) ^ (2 ^ b) ≤ 3 / 8 := by
@@ -189,15 +148,10 @@ theorem powOk_mono {b B : ℕ} (hbB : b ≤ B) {w : UInt64} (h : powOk B w = tru
   simp only [powOk, decide_eq_true_eq] at h ⊢
   exact Nat.mod_eq_zero_of_dvd ((Nat.pow_dvd_pow 2 hbB).trans (Nat.dvd_of_mod_eq_zero h))
 
-/-- A nonce that passes `passK` at `bits` passes a proof of work of `b ≤ bits` bits, its
-challenge usable whatever the strategy asks. -/
-theorem nonceOk_of_passK {b bits : ℕ} (hb : b ≤ bits) (o : Bool) {u : KeccakState}
-    (h : passK bits u = true) :
-    (powOk b (Keccak.lane u 2) && LeanVM.Prover.nonceUsable o (challengeOf u)) = true := by
-  simp only [passK, Bool.and_eq_true] at h ⊢
-  refine ⟨powOk_mono hb h.1, ?_⟩
-  have := h.2
-  cases o <;> simp_all [LeanVM.Prover.nonceUsable]
+/-- A nonce that passes `passK` at `bits` passes a proof of work of `b ≤ bits` bits. -/
+theorem powOk_of_passK {b bits : ℕ} (hb : b ≤ bits) {u : KeccakState} (h : passK bits u = true) :
+    powOk b (Keccak.lane u 3) = true :=
+  powOk_mono hb h
 
 /-! ## Proof-of-work positions -/
 
@@ -268,7 +222,7 @@ open Classical in
 /-- The term of a position: `0` once a nonce below `fuel` passed, otherwise the probability that
 the nonces below `fuel` not yet tried all fail. -/
 noncomputable def powTerm (ℓ : Log) (κ : PowKey) : ℝ≥0∞ :=
-  if Solved bits fuel ℓ κ then 0 else missK bits ^ (fuel - (tried fuel ℓ κ).card)
+  if Solved bits fuel ℓ κ then 0 else missProb bits ^ (fuel - (tried fuel ℓ κ).card)
 
 /-- **The proof-of-work potential**: the terms of the positions the log holds. -/
 noncomputable def powPot (ℓ : Log) : ℝ≥0∞ := ∑ κ ∈ keys fuel ℓ, powTerm bits fuel ℓ κ
@@ -364,7 +318,7 @@ theorem powTerm_step (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
       omega
     have hpt : ∀ u, powTerm bits fuel (ℓ ++ [.inr (t, u)]) κ =
         ind (passK bits u = false) *
-          missK bits ^ (fuel - ((tried fuel ℓ κ).card + 1)) := by
+          missProb bits ^ (fuel - ((tried fuel ℓ κ).card + 1)) := by
       intro u
       have hS : Solved bits fuel (ℓ ++ [.inr (t, u)]) κ ↔ passK bits u = true := by
         constructor
@@ -384,7 +338,7 @@ theorem powTerm_step (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
         simp [mt hS.mp hp, hf, ind]
     simp only [hpt]
     rw [← Finset.sum_mul, ENNReal.div_eq_inv_mul, ← mul_assoc, ← ENNReal.div_eq_inv_mul,
-      avg_missK_eq hb]
+      avg_missProb_eq hb]
     unfold powTerm
     simp only [hs, ↓reduceIte]
     rw [← pow_succ']
@@ -395,7 +349,7 @@ theorem powTerm_step (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
 theorem powPot_stepF (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
     {t : KeccakState} (ht : lookF ℓ t = none) :
     (∑ u, powPot bits fuel (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
-      powPot bits fuel ℓ + missK bits ^ fuel := by
+      powPot bits fuel ℓ + missProb bits ^ fuel := by
   classical
   -- the terms of the positions other than `t`'s do not move
   have hother : ∀ u κ, (∀ n < fuel, nonceInput κ.1 κ.2 n ≠ t) →
@@ -455,7 +409,7 @@ theorem powPot_stepF (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
         rw [← Finset.sum_add_distrib]
         exact Finset.sum_congr rfl fun u _ ↦ Finset.sum_insert hmem
       rw [e1, ENNReal.add_div, havg _ fun κ hκ ↦ hne κ hκ fun h ↦ hmem (h ▸ hκ)]
-      have hnew : powTerm bits fuel ℓ κ0 ≤ missK bits ^ fuel := by
+      have hnew : powTerm bits fuel ℓ κ0 ≤ missProb bits ^ fuel := by
         have hT : tried fuel ℓ κ0 = ∅ := by
           refine Finset.filter_false_of_mem fun n hn hl ↦ hmem ?_
           obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp hl
@@ -486,11 +440,11 @@ section Failure
 
 variable {F : KeccakState → Option KeccakState}
 
-/-- A proof-of-work step's third lane, in `Option`, is the answer's at the position's nonce
+/-- A proof-of-work step's fourth lane, in `Option`, is the answer's at the position's nonce
 input. -/
 theorem absorbNonce_option' {sp : Sponge} {n : ℕ} {r : UInt64 × Sponge}
     (h : absorbNonce F sp (nonceOf n) = some r) :
-    ∃ c ps u, F (nonceInput c ps n) = some u ∧ r.1 = Keccak.lane u 2 ∧ r.2.state = u ∧
+    ∃ c ps u, F (nonceInput c ps n) = some u ∧ r.1 = Keccak.lane u 3 ∧ r.2.state = u ∧
       r.2.pending = [] ∧
       (if sp.pending.length = 4 then ps = [] ∧ ∃ v, F (duplexInput sp) = some v ∧ c = capOf v
         else ps = sp.pending ∧ c = capOf sp.state) := by
@@ -508,11 +462,10 @@ theorem absorbNonce_option' {sp : Sponge} {n : ℕ} {r : UInt64 × Sponge}
     rw [duplexInput_eq] at hu
     exact hu
 
-theorem searchM_eq_some_none {bits : ℕ} {o : Bool} {sp : Sponge} :
-    ∀ (count n : ℕ), searchM F bits o sp n count = some none →
+theorem searchM_eq_some_none {bits : ℕ} {sp : Sponge} :
+    ∀ (count n : ℕ), searchM F bits sp n count = some none →
       ∀ j, n ≤ j → j < n + count →
-        ∃ r, absorbNonce F sp (nonceOf j) = some r ∧
-          (powOk bits r.1 && LeanVM.Prover.nonceUsable o (challengeOf r.2.state)) = false
+        ∃ r, absorbNonce F sp (nonceOf j) = some r ∧ powOk bits r.1 = false
   | 0, _, _ => fun _ h1 h2 ↦ by omega
   | count + 1, n, h => by
     change (absorbNonce F sp (LeanVM.Prover.nonceOf n)).bind _ = _ at h
@@ -525,10 +478,9 @@ theorem searchM_eq_some_none {bits : ℕ} {o : Bool} {sp : Sponge} :
       · exact ⟨r, hr, Bool.eq_false_iff.mpr hp⟩
       · exact searchM_eq_some_none count (n + 1) h j hlt (by omega)
 
-theorem findNonceM_eq_some_none {bits : ℕ} {o : Bool} {sp : Sponge} {fuel : ℕ}
-    (h : findNonceM F bits o sp fuel = some none) :
-    ∀ n < fuel, ∃ r, absorbNonce F sp (nonceOf n) = some r ∧
-      (powOk bits r.1 && LeanVM.Prover.nonceUsable o (challengeOf r.2.state)) = false := by
+theorem findNonceM_eq_some_none {bits : ℕ} {sp : Sponge} {fuel : ℕ}
+    (h : findNonceM F bits sp fuel = some none) :
+    ∀ n < fuel, ∃ r, absorbNonce F sp (nonceOf n) = some r ∧ powOk bits r.1 = false := by
   unfold findNonceM at h
   exact fun n hn ↦ searchM_eq_some_none fuel 0 h n (Nat.zero_le n) (by omega)
 
@@ -592,7 +544,7 @@ theorem proveFromM_eq_some_none {H : Bytes → Option Digest256} (S : Strategy) 
       P.after h = some p →
       ProverSp sp → S.Follows h → proveFromM H F S fuel p sp h cs = some none →
       ∃ h' bits k sp', P.after h' = some (.grind bits k) ∧ S.Follows h' ∧ ProverSp sp' ∧
-        findNonceM F bits (S.outsideK h') sp' fuel = some none
+        findNonceM F bits sp' fuel = some none
   | .ret _, _, _, _, _, _, _, hp => by cases hp
   | .fail, _, _, _, _, _, _, hp => by cases hp
   | .read k, sp, h, cs, ha, hsp, hfo, hp => by
@@ -611,7 +563,7 @@ theorem proveFromM_eq_some_none {H : Bytes → Option Digest256} (S : Strategy) 
       (proverSp_squeeze hsp hr) (hfo.snoc (fun _ hx ↦ by cases hx) (fun _ _ _ hx ↦ by cases hx)) hp
   | .grind bits k, sp, h, cs, ha, hsp, hfo, hp => by
     have ha' := after_grind_step ha
-    change (findNonceM F bits (S.outsideK h) sp fuel).bind _ = _ at hp
+    change (findNonceM F bits sp fuel).bind _ = _ at hp
     obtain ⟨o, ho, hp⟩ := Option.bind_eq_some_iff.mp hp
     rcases o with _ | n
     · exact ⟨h, bits, k, sp, ha, hfo, hsp, ho⟩
@@ -741,13 +693,13 @@ theorem one_le_powPot_of_look {σ : Seed} {P : VerifierProgram Bool} {S : Strate
     have hbB := hg h' b' k ha hfo
     have hall' := findNonceM_eq_some_none hf
     have hall : ∀ n < fuel, ∃ r, absorbNonce (lookF ℓ) sp (nonceOf n) = some r ∧
-        passK bits r.2.state = false ∧ r.1 = Keccak.lane r.2.state 2 := fun n hn ↦ by
+        passK bits r.2.state = false ∧ r.1 = Keccak.lane r.2.state 3 := fun n hn ↦ by
       obtain ⟨r, hr, hp⟩ := hall' n hn
       obtain ⟨-, -, u, -, hru, hsu, -⟩ := absorbNonce_option' hr
       refine ⟨r, hr, ?_, by rw [hru, hsu]⟩
       by_contra hB
-      have := nonceOk_of_passK hbB (S.outsideK h') (by simpa using hB)
-      rw [hru, hsu] at hp
+      have := powOk_of_passK hbB (by simpa using hB)
+      rw [hru] at hp
       rw [hsu, hp] at this
       cases this
     -- The position of the search, the same for every nonce.
@@ -809,9 +761,9 @@ theorem prEvent_romExperiment_le_powPot {α : Type} {bits fuel : ℕ} (hb : bits
     (hE : ∀ ℓ a, E a → simulateQ (lookImpl ℓ) A = some a →
       simulateQ (lookImpl ℓ) (V a) = some false → 1 ≤ powPot bits fuel ℓ) :
     Pr{let z ← romExperiment A V}[E z.1.1 ∧ z.1.2 = false] ≤
-      ((QA + QV : ℕ) : ℝ≥0∞) * missK bits ^ fuel := by
+      ((QA + QV : ℕ) : ℝ≥0∞) * missProb bits ^ fuel := by
   rw [prEvent_romExperiment_eq_logExperiment _ _ fun r _ ↦ E r.1 ∧ r.2 = false]
-  have hstep : LogFreshStepBound (powPot bits fuel) (missK bits ^ fuel) := by
+  have hstep : LogFreshStepBound (powPot bits fuel) (missProb bits ^ fuel) := by
     rw [logFreshStepBound_iff]
     refine ⟨fun ℓ x _ ↦ ?_, fun ℓ s hs' ↦ ?_⟩
     · simp only [powPot_append_inl]
@@ -830,8 +782,7 @@ are each followed at once by a challenge and ask for at most `bits ≤ 64` bits 
 has made the strategy's moves (`Strategy.Follows`), a strategy `S` that wins every interactive run of `P` with
 well-shaped words, the seeding `σ`, and a fuel of at most `2^64` nonces: with `Q` the queries of
 the honest prover and the verifier together, the verifier rejects the honest prover's proof with
-probability at most `Q · (1 - 2^-bits (1 - 2^-64))^fuel`: the strategy's proofs of work may ask
-their challenge to lie outside `K` (`Strategy.outsideK`). -/
+probability at most `Q · (1 - 2^-bits)^fuel`. -/
 theorem romComplete (P : VerifierProgram Bool) (S : Strategy) (σ : Seed) {bits fuel height n : ℕ}
     (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) (hPg : GrindThenSample P)
     (hg : ∀ h b k, P.after h = some (.grind b k) → S.Follows h → b ≤ bits)
@@ -839,7 +790,7 @@ theorem romComplete (P : VerifierProgram Bool) (S : Strategy) (σ : Seed) {bits 
     (hP : P.CostLE height n) :
     Pr{let z ← romExperiment (honestComp σ P S fuel) (verifierComp σ P)}[z.1.2 = false] ≤
       ((σ.hs.length + 1 + n * proverFactor height fuel + (σ.hs.length + 1 + n / 4) : ℕ) :
-        ℝ≥0∞) * missK bits ^ fuel := by
+        ℝ≥0∞) * missProb bits ^ fuel := by
   set QA := σ.hs.length + 1 + n * proverFactor height fuel
   set QV := σ.hs.length + 1 + n / 4
   by_cases hfuel0 : fuel = 0

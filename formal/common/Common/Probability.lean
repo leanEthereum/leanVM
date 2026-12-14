@@ -24,7 +24,7 @@ event in `Rat` (`Rpm.Pr`). This module carries them to VCVio's, once for every c
   of VCVio's model is one of every computation of the statement's, read in VCVio
   (`forall_toOracleComp`);
 * a query cost bound is VCVio's (`queryCostAtMost_iff`);
-* a bound of `Rat` is one of `ℝ≥0∞` (`ofReal_bound`, `ofReal_bound_five`);
+* a bound of `Rat` is one of `ℝ≥0∞` (`ofReal_bound`);
 * Keccak-256 over `π` commutes with any monad morphism (`KeccakHash.keccak256With_natural`, `Common.MonadMorphism`), so
   Keccak-256 over the model's `π` read in VCVio is Keccak-256 over VCVio's
   (`toOracleComp_keccak256With`).
@@ -502,11 +502,6 @@ theorem ofReal_ratCast_add (hx : 0 ≤ x) (hy : 0 ≤ y) :
     ENNReal.ofReal ((x + y : Rat) : ℝ) = ENNReal.ofReal (x : ℝ) + ENNReal.ofReal (y : ℝ) := by
   rw [Rat.cast_add, ENNReal.ofReal_add (Rat.cast_nonneg.mpr hx) (Rat.cast_nonneg.mpr hy)]
 
-/-- A product with a nonnegative first factor keeps its product. -/
-theorem ofReal_ratCast_mul (y : Rat) (hx : 0 ≤ x) :
-    ENNReal.ofReal ((x * y : Rat) : ℝ) = ENNReal.ofReal (x : ℝ) * ENNReal.ofReal (y : ℝ) := by
-  rw [Rat.cast_mul, ENNReal.ofReal_mul (Rat.cast_nonneg.mpr hx)]
-
 /-- A power of a nonnegative keeps its power. -/
 theorem ofReal_ratCast_pow (n : ℕ) (hx : 0 ≤ x) :
     ENNReal.ofReal ((x ^ n : Rat) : ℝ) = ENNReal.ofReal (x : ℝ) ^ n := by
@@ -539,17 +534,6 @@ theorem ofReal_bound (Q a b k l : ℕ) :
     ofReal_ratCast_div_two_pow]
   simp (disch := positivity) only [ofReal_ratCast_pow, ofReal_ratCast_add, ofReal_ratCast_natCast,
     ofReal_ratCast_ofNat]
-
-/-- **The statement's bound `(Q + 2^a) / 2^k + 5 (Q + 2^b)² / 2^l` of `Rat`, read in
-`ℝ≥0∞`.** -/
-theorem ofReal_bound_five (Q a b k l : ℕ) :
-    ENNReal.ofReal (((((Q : Rat) + 2 ^ a) / 2 ^ k + 5 * ((Q : Rat) + 2 ^ b) ^ 2 / 2 ^ l : Rat)) :
-        ℝ) =
-      (Q + 2 ^ a : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ k + 5 * (Q + 2 ^ b : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ l := by
-  rw [ofReal_ratCast_add (by positivity) (by positivity), ofReal_ratCast_div_two_pow,
-    ofReal_ratCast_div_two_pow]
-  simp (disch := positivity) only [ofReal_ratCast_mul, ofReal_ratCast_pow, ofReal_ratCast_add,
-    ofReal_ratCast_natCast, ofReal_ratCast_ofNat]
 
 end Bound
 

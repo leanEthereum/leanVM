@@ -33,15 +33,13 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
 
-theorem toBitVec_add (a b : K) : (a + b).toBitVec = a.toBitVec ^^^ b.toBitVec := rfl
-
 theorem toBitVec_sum_getLsbD (bv : BitVec 64) :
     ∀ n, n ≤ 64 → ∀ i < 64,
       (∑ z ∈ range n, (if bv.getLsbD z then K.ofBits (2 ^ z) else 0)).toBitVec.getLsbD i =
         (decide (i < n) && bv.getLsbD i)
   | 0, _, i, _ => by simp
   | n + 1, hn, i, hi => by
-    rw [Finset.sum_range_succ, toBitVec_add, BitVec.getLsbD_xor,
+    rw [Finset.sum_range_succ, Parameters.K.toBitVec_add, BitVec.getLsbD_xor,
       toBitVec_sum_getLsbD bv n (by omega) i hi]
     have hpow : (K.ofBits (2 ^ n)).toBitVec.getLsbD i = decide (n = i) := by
       rw [K.toBitVec_ofBits, BitVec.getLsbD_ofNat, Nat.testBit_two_pow]
