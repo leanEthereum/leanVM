@@ -24,7 +24,7 @@ public import Elf.Arm.Restrict
 
 `NativeRustcArm.Sphincs.code` (`sphincs_verify` with `wots_leaf`, `tree_fold`, `memcpy`, `memset`,
 `keccak_f`, `Hasher::update`, `Hasher::finalize`, `keccak256::hash`) as the host's program: from
-`sphincs_verify`'s entry on raw byte buffers `pk` (36 bytes at X0), `msg` (36 bytes at X1) and `sig`
+`sphincs_verify`'s entry on raw byte buffers `pk` (40 bytes at X0), `msg` (40 bytes at X1) and `sig`
 (6772 bytes at X2), with its ABI stack, round constants and the framed context `FRAME` in place,
 the machine returns `Sphincs.verifyWithKeccak` of the bytes in X0 and preserves its callee-saved
 registers, SP and every byte outside its stack
@@ -46,21 +46,21 @@ open NativeRustc NativeRustc.Keccak NativeRustcArm.SphincsVerifyProof Native.Kec
 /-! ## Statement vocabulary and byte sizes -/
 
 /-- Canonical byte length of a leanSPHINCS public key (`PK.seed || PK.root`). -/
-abbrev pkSize : Nat := 36
+abbrev pkSize : Nat := 40
 
 /-- Canonical byte length of a leanSPHINCS message. -/
-abbrev msgSize : Nat := 36
+abbrev msgSize : Nat := 40
 
 /-- Canonical byte length of a leanSPHINCS signature. -/
 abbrev sigSize : Nat := 6772
 
 /-- Byte length of the framed context `FRAME`. -/
-abbrev frameCtxSize : Nat := 42
+abbrev frameCtxSize : Nat := 20
 
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := rcTable.length
 
-/-- Total stack bytes below entry SP used by `sphincs_verify` and its callees (17,216 bytes). -/
+/-- Total stack bytes below entry SP used by `sphincs_verify` and its callees (20,272 bytes). -/
 abbrev sphincsStackSize : Nat := sphincsStack
 
 /-- The bytes rustc's assembly holds at the `FRAME` label. -/
@@ -101,7 +101,7 @@ end
 public section
 
 /-- The generated ELF witnesses (`run/elf_witness.py`) use this. -/
-theorem sphincsStackSize_eq : sphincsStackSize = 17216 := rfl
+theorem sphincsStackSize_eq : sphincsStackSize = 20272 := rfl
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   show rcTable.length = 192
   rw [rcTable_eq, show rcBytes.length = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length
@@ -134,7 +134,7 @@ theorem verify_correct
     (hpHash : Placed Common.Hash.code kHash)
     (hpWots : Placed Sphincs.WotsLeaf.code kWots)
     (hpTree : Placed Sphincs.TreeFold.code kTree)
-    -- 2. Canonical byte inputs (36 B pk, 36 B msg, 6772 B sig).
+    -- 2. Canonical byte inputs (40 B pk, 40 B msg, 6772 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -221,7 +221,7 @@ theorem verify_confined
     (hpHash : Placed Common.Hash.code kHash)
     (hpWots : Placed Sphincs.WotsLeaf.code kWots)
     (hpTree : Placed Sphincs.TreeFold.code kTree)
-    -- 2. Canonical byte inputs (36 B pk, 36 B msg, 6772 B sig).
+    -- 2. Canonical byte inputs (40 B pk, 40 B msg, 6772 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -245,7 +245,7 @@ theorem verify_confined
     let allowedRegions := [
       -- Stack frame below entry SP (return address lives in X30, not on the stack).
       (stackBottomAddr initState sphincsStackSize, sphincsStackSize),
-      -- Caller input buffers (pk: 36 B, msg: 36 B, sig: 6772 B).
+      -- Caller input buffers (pk: 40 B, msg: 40 B, sig: 6772 B).
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),
       (initState.regs.X2.toBitVec, sigSize),
       -- Read-only program tables (.rodata: Keccak round constants and `FRAME`).
