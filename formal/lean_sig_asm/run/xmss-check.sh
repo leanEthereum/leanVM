@@ -21,7 +21,9 @@
 #      and the two wrappers of `rustc/asm/xmss-wrapper-<arch>.s`, whose exported `entry` calls both
 #      wrappers, must pass with `--wrappers all`, `bool`, `checked` and `none`. A library whose
 #      `entry` calls one wrapper only must pass with that wrapper's mode and fail the caller check
-#      of `--wrappers all`.
+#      of `--wrappers all`. The layout that `checkLinkedElf{X64,Arm}` finds in the library of both
+#      wrappers must be the `lay` of the committed witness `XmssAsm/Witness/{X64,Arm}.lean`
+#      (`run/check-witness-layout-{x64,arm}.lean`), which names that library.
 #   5. A library that holds both schemes: the reference objects of the bindings
 #      (`bindings/native/scripts/check-proved-objects.sh --reference`: the proved leanSPHINCS and
 #      leanXMSS code and the four wrappers, renamed `__leanvm_proved_*`), with an `entry` that calls
@@ -61,7 +63,7 @@ if [[ "$(tail -n 1 "$tmp/kat.log")" != "$expected" ]]; then
 fi
 
 echo "=== 2. Build the end theorems ==="
-(cd "$native" && "${lake_build[@]}" NativeRustcX64.Xmss NativeRustcArm.Xmss \
+(cd "$native" && "${lake_build[@]}" NativeRustcX64.Xmss NativeRustcArm.Xmss XmssAsmWitness \
   check-linked-elf-xmss-x64 check-linked-elf-xmss-arm check-linked-elf-x64 check-linked-elf-arm)
 
 # `xmss_verify` kept global (hidden) and called from a stub `_start`.
@@ -175,6 +177,7 @@ for arch in aarch64 x86_64; do
       "$tmp/caller_${kind}_$arch.o" "$tmp/wrap_xmss_$arch.o" "$tmp/sig_xmss_$arch.o"
   done
   "$checker" --wrappers all "$tmp/libxmss_wrap_all_$arch.so"
+  (cd "$native" && lake env lean --run "run/check-witness-layout-${checker##*-}.lean" "$tmp/libxmss_wrap_all_$arch.so")
   "$checker" "$tmp/libxmss_wrap_all_$arch.so" >/dev/null
   "$checker" --wrappers bool "$tmp/libxmss_wrap_all_$arch.so" >/dev/null
   "$checker" --wrappers checked "$tmp/libxmss_wrap_all_$arch.so" >/dev/null

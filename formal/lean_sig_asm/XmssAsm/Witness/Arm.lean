@@ -8,8 +8,9 @@ public import XmssAsm.Witness.Mem
 
 `lay` is the layout that `checkLinkedElfArm` finds in the shared library of `xmss_verify` and its
 two wrappers that `run/xmss-check.sh` links from the pinned assembly
-(`libxmss_wrap_all_aarch64.so`; `check-linked-elf-xmss-arm --wrappers all` prints it), and `host`
-is the `Host` that `mkArmHost` builds from it, the host of `LinkedElfVerifyConfined .all`.
+(`libxmss_wrap_all_aarch64.so`; `run/check-witness-layout-arm.lean`, which the script runs, checks
+that it is), and `host` is the `Host` that `mkArmHost` builds from it, the host of
+`LinkedElfVerifyConfined .all`.
 `hypotheses_hold_together` shows that on this one host the hypotheses of `VerifyCorrect`,
 `WrapperBoolCorrect`, `WrapperCheckedInvalid` and `WrapperCheckedValidCorrect` (with their `Placed`
 hypotheses) all hold for concrete entry states, so none of these theorems is vacuous there.
