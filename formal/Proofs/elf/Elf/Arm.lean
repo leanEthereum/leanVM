@@ -9,7 +9,7 @@ public import Bridge.Elf.Arm.Host
 public import Bridge.Elf.Arm.Basic
 public import Elf.Arm.Frame
 public import Bridge.Elf.Arm.Data
-public import Bridge.Elf.Arm.Restrict
+public import Elf.Arm.Restrict
 public import Bridge.Elf.Arm.Spec.Mem
 public import Bridge.Elf.Arm.BinaryBridge
 public import Elf.Arm.BinaryTest

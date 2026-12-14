@@ -8,7 +8,7 @@ public import Bridge.Elf.Binary.DecodeX64
 public import Bridge.Elf.X64.Basic
 public import Elf.X64.Frame
 public import Bridge.Elf.X64.Data
-public import Bridge.Elf.X64.Restrict
+public import Elf.X64.Restrict
 public import Elf.X64.Got
 public import Bridge.Elf.X64.Spec.Mem
 public import Bridge.Elf.X64.Spec.Got

@@ -319,10 +319,11 @@ elf_checks() {
 # The modules of project $1 below its source directories $3... whose names do not match $2, for a footprint that
 # loads them all: Kraken's x86-64 and AArch64 modules cannot be loaded together, so each architecture has its own run.
 modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
-# `Bridge` in its own workspace, whose Kraken checkout the kernel replay reads.
+# `Bridge` in its own workspace, whose Kraken checkout the kernel replay reads. Lake names its files from its
+# directory (`srcDir = ".."`): `../Bridge/Elf/Basic.lean`.
 bridge() {
   no_escapes Bridge
-  build Bridge '(SphincsAsm|Elf|RustcIngest|Native)'
+  build Bridge '\.\./Bridge/(SphincsAsm|Elf|RustcIngest|Native)'
 }
 elf() {
   local axioms_in=""

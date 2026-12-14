@@ -5,7 +5,7 @@ public import Bridge.SphincsAsm.Statement.Decode
 public import Bridge.Native.Sphincs.Layout
 public import Bridge.Elf.X64.Basic
 public import Bridge.Elf.X64.Data
-public import Bridge.Elf.X64.Restrict
+public import Bridge.Elf.ReadRegions
 public import Bridge.Elf.X64.Spec.Got
 public import Bridge.NativeRustcX64.Rodata.Names
 public import Bridge.NativeRustcX64.Code.Sphincs

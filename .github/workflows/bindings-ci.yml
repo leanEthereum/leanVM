@@ -27,6 +27,7 @@ on:
       - formal/Proofs/lean_sig_asm/lean-toolchain
       - formal/Proofs/lean_sig_asm/Native/**
       - formal/Proofs/lean_sig_asm/cli/CheckLinkedElf*.lean
+      - formal/Proofs/lean_sig_asm/ingest/**
       - formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
       - formal/Proofs/lean_sig_asm/run/capture_live_snapshot.py
       - formal/Proofs/lean_sig_asm/run/linked_layout.py
@@ -53,6 +54,7 @@ on:
       - formal/Proofs/lean_sig_asm/lean-toolchain
       - formal/Proofs/lean_sig_asm/Native/**
       - formal/Proofs/lean_sig_asm/cli/CheckLinkedElf*.lean
+      - formal/Proofs/lean_sig_asm/ingest/**
       - formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
       - formal/Proofs/lean_sig_asm/run/capture_live_snapshot.py
       - formal/Proofs/lean_sig_asm/run/linked_layout.py

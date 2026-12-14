@@ -46,11 +46,11 @@ formal/Proofs/lean_sig_asm/ingest/wrappers.sh
 formal/Proofs/lean_sig_asm/ingest/faithful.sh
 ```
 
-`wrappers.sh` also writes `formal/Bridge/NativeRustc{X64,Arm}/Rodata/Names.lean`, with the `.rodata` labels and the dead-label list `deadLabels` of the linked-ELF specifications. If `faithful.sh` or `wrappers.sh` fails on a new instruction form or directive, read `formal/Proofs/elf/RustcIngest/` and `formal/Proofs/elf/Elf/Binary/Decode{X64,Arm}.lean`. Add decoder support and a `BinaryTest` case (`formal/Proofs/elf/Elf/{X64,Arm}/BinaryTest.lean`) before you repair proofs.
+`wrappers.sh` also writes `formal/Bridge/NativeRustc{X64,Arm}/Rodata/Names.lean`, with the `.rodata` labels and the dead-label list `deadLabels` of the linked-ELF specifications. If `faithful.sh` or `wrappers.sh` fails on a new instruction form or directive, read `formal/Bridge/RustcIngest/` and `formal/Bridge/Elf/Binary/Decode{X64,Arm}.lean`. Add decoder support and a `BinaryTest` case (`formal/Proofs/elf/Elf/{X64,Arm}/BinaryTest.lean`) before you repair proofs.
 
 ### A new function or a changed module list
 
-A Rust change can make rustc emit a function that the ingestion has not seen, for example `#[inline(never)]` on `lean_sphincs::verify` or a callee that is no longer inlined. `rustc/build.sh --pin` then succeeds, but `wrappers.sh` stops until the new symbol has a Lean name. Add a case for its mangled name to `shortName` in `formal/Proofs/elf/RustcIngest/Core.lean`; the owners of `/formal/Proofs/elf/RustcIngest/` in `.github/CODEOWNERS` review that change.
+A Rust change can make rustc emit a function that the ingestion has not seen, for example `#[inline(never)]` on `lean_sphincs::verify` or a callee that is no longer inlined. `rustc/build.sh --pin` then succeeds, but `wrappers.sh` stops until the new symbol has a Lean name. Add a case for its mangled name to `shortName` in `formal/Bridge/RustcIngest/Core.lean`; the owners of `/formal/Bridge/` in `.github/CODEOWNERS` review that change.
 
 `wrappers.sh` rewrites `formal/Bridge/NativeRustc{X64,Arm}/Code/` and `Code.lean` from the generated module list: it adds the modules of new functions and deletes the stubs of functions that are gone. Reconcile its output with the project before you build:
 

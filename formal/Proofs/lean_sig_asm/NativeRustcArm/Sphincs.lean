@@ -17,7 +17,7 @@ public import NativeRustc.Sphincs.Verify
 public import NativeRustcArm.Callees
 public import NativeRustcArm.Rodata
 public import Bridge.NativeRustcArm.Code.Sphincs.SphincsVerify.Names
-public import Bridge.Elf.Arm.Restrict
+public import Elf.Arm.Restrict
 
 /-!
 # The rustc-compiled leanSPHINCS verifier on AArch64 is correct

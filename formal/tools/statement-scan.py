@@ -23,9 +23,11 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
    walk stops at the modules of `BASES`, each fenced on its own.
    - `Spec/` may import only `Std.Data.HashMap` and `Spec.*`, and `import all` only `Spec.Data.*`.
    - `Security/` may import only `Std.Data.HashMap`, `Spec.*` and `Security.*`, and no `import all`.
-   - `Bridge/`, the machine code's statements and what they read (the ELF host and layout, the assembly
-     ingestion, the ingested assembly), may import only `BRIDGE_ROOTS`, `Spec.*` and `Bridge.*`, and no
-     `import all`.
+   - `Bridge/`, the machine code's statements and what they read, may import only `Init`, `Mathlib`, `Kraken`
+     (`BRIDGE_ROOTS`), `Spec.*`, and of its own modules the statements (`Bridge.SphincsAsm.Statement.*`), the
+     ELF host and layout and the signature's layout (`BRIDGE_MODS`, each named) and the ingested assembly
+     (`BRIDGE_CODE`). Its ingested assembly and its assembly ingestion (`BRIDGE_INGEST`) may also import the
+     ingestion, `Lean` and `Batteries`. Never `Std`, and no `import all`.
    - Any other per-project `<Root>/Statement/` may import only `Mathlib`, `VCVio`, `CompPoly`, `Spec`,
      and `<Root>.Statement.*`.
    The bodies of `Spec/`, `Security/` and the rest of `Bridge/` hold no `sorry`, `admit` or `axiom`; those
@@ -59,9 +61,47 @@ BASES = ("Spec", "Security", "Bridge")
 # The projects whose files, statements' root witnesses and pinned assembly hashes CODEOWNERS must cover
 # (`--codeowners`): the machine code's statements.
 CODEOWNED = ("Bridge",)
-# The roots `Bridge/` may import beside `Spec` and `Bridge`: the toolchain, for the assembly
-# ingestion's elaborators, Mathlib and Kraken.
-BRIDGE_ROOTS = {"Init", "Lean", "Std", "Batteries", "Mathlib", "Kraken"}
+# The roots `Bridge/` may import beside `Spec`.
+BRIDGE_ROOTS = {"Init", "Mathlib", "Kraken"}
+# The modules of `Bridge/` that it may import, beside its statements (`Bridge.SphincsAsm.Statement.*`) and its
+# ingested assembly (`BRIDGE_CODE`): the ELF host and layout, the signature's layout and the `.rodata` labels.
+BRIDGE_MODS = {
+    "Bridge.Elf.ReadRegions",
+    "Bridge.Elf.ElfWitness",
+    "Bridge.Elf.Binary.Elf64",
+    "Bridge.Elf.Binary.DecodeArm",
+    "Bridge.Elf.Binary.DecodeX64",
+    "Bridge.Elf.X64.Basic",
+    "Bridge.Elf.X64.Data",
+    "Bridge.Elf.X64.Spec.Mem",
+    "Bridge.Elf.X64.Spec.Got",
+    "Bridge.Elf.X64.BinaryBridge",
+    "Bridge.Elf.Arm.Host",
+    "Bridge.Elf.Arm.Basic",
+    "Bridge.Elf.Arm.Data",
+    "Bridge.Elf.Arm.Spec.Mem",
+    "Bridge.Elf.Arm.BinaryBridge",
+    "Bridge.Elf.Infix",
+    "Bridge.Native.Sphincs.Layout",
+    "Bridge.NativeRustcX64.Rodata.Names",
+    "Bridge.NativeRustcArm.Rodata.Names",
+}
+# The ingested assembly, by prefix.
+BRIDGE_CODE = (
+    "Bridge.NativeRustcX64.Code.",
+    "Bridge.NativeRustcArm.Code.",
+    "Bridge.NativeRustcX64.Wrapper.Code.",
+    "Bridge.NativeRustcArm.Wrapper.Code.",
+)
+# The assembly ingestion, and the roots it needs for its elaborators: imported only from the ingested assembly
+# and from the ingestion.
+BRIDGE_INGEST = {
+    "Bridge.RustcIngest.Core",
+    "Bridge.RustcIngest.Command",
+    "Bridge.RustcIngest.X64",
+    "Bridge.RustcIngest.Arm",
+}
+BRIDGE_INGEST_ROOTS = {"Lean", "Batteries"}
 
 # Proof modules named `Statement`, by path from `FORMAL_DIR`, which the fence does not read: the
 # statements they state are in `FORMAL_DIR/Spec/` and `FORMAL_DIR/Security/`.
@@ -198,6 +238,18 @@ def lean_files(top: str):
             if name.endswith(".lean") and name != "lakefile.lean":
                 yield os.path.join(dirpath, name)
 
+
+def allowed_in_bridge(src: str, module: str) -> bool:
+    """Whether the module `src` of `Bridge/` may import `module`. The ingested assembly is the modules of
+    `BRIDGE_CODE` and those that import them all (`Bridge.NativeRustcX64.Code`)."""
+    if first(module) in BRIDGE_ROOTS or module.startswith(("Spec.", "Bridge.SphincsAsm.Statement.")):
+        return True
+    if module in BRIDGE_MODS or module.startswith(BRIDGE_CODE):
+        return True
+    ingests = src in BRIDGE_INGEST or f"{src}.".startswith(BRIDGE_CODE)
+    return ingests and (module in BRIDGE_INGEST or first(module) in BRIDGE_INGEST_ROOTS)
+
+
 def allowed_in_statement(project: str, root: str, module: str, is_all: bool) -> bool:
     parts = module.split(".")
     mod_root = parts[0]
@@ -209,8 +261,6 @@ def allowed_in_statement(project: str, root: str, module: str, is_all: bool) -> 
         return False
     if project == "Security":
         return module == "Std.Data.HashMap" or module.startswith(("Spec.", "Security."))
-    if project == "Bridge":
-        return mod_root in BRIDGE_ROOTS or module.startswith(("Spec.", "Bridge."))
     if mod_root in BASE_STATEMENT_ROOTS:
         return True
     return len(parts) >= 3 and parts[0] == root and parts[1] == "Statement"
@@ -415,7 +465,12 @@ def scan_with_closure(formal: str) -> tuple[list[str], list[str], list[str]]:
                         f"{src_path}:{line}: statement module forbids `{kind} {module}`, a name written with «»{chain}"
                     )
                     continue
-                if not allowed_in_statement(p, root, module, is_all):
+                if p == "Bridge":
+                    # The walk stops at the modules of `BASES`: `src_path` is the file itself.
+                    allowed = not is_all and allowed_in_bridge(module_name(formal, p, src_path), module)
+                else:
+                    allowed = allowed_in_statement(p, root, module, is_all)
+                if not allowed:
                     hits.append(
                         f"{src_path}:{line}: statement module forbids `{kind} {module}`{chain}"
                     )

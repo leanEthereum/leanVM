@@ -159,16 +159,76 @@ NAME="assembly statement imports Security" \
   EXPECT="X64.lean:2: statement module forbids \`import Security.LeanSphincs\`" \
   expect_reject statement-scan.py "$TMP/asm_security"
 
-# `Bridge` imports the toolchain, Mathlib, Kraken, `Spec` and its own modules, with no `import all`; outside a
-# `Statement/` directory it may state theorems, never an axiom.
+# `Bridge` imports Mathlib, Kraken, `Spec`, and of its own modules its statements, those the scanner names and the
+# ingested assembly, with no `import all`; outside a `Statement/` directory it may state theorems, never an axiom.
 make_tree "$TMP/bridge_ok"
-printf 'module\npublic import Lean.Elab\npublic import Kraken.Basic\npublic import Spec.LeanSphincs\ntheorem t : True := trivial\n' \
+printf 'module\npublic import Mathlib.Data.Nat\npublic import Kraken.Basic\npublic import Spec.LeanSphincs\ntheorem t : True := trivial\n' \
   > "$TMP/bridge_ok/Bridge/Elf/ReadRegions.lean"
 stmt_x64 "$TMP/bridge_ok" <<'EOF'
 module
 public import Bridge.Elf.ReadRegions
+public import Bridge.NativeRustcX64.Code.Sphincs
 EOF
-NAME="Bridge on the toolchain, Kraken, Spec and itself" expect_accept statement-scan.py "$TMP/bridge_ok"
+NAME="Bridge on Mathlib, Kraken, Spec and itself" expect_accept statement-scan.py "$TMP/bridge_ok"
+
+# `Lean`, `Batteries` and the assembly ingestion are imported only from the ingested assembly and from the
+# ingestion, `Std` from nowhere.
+make_tree "$TMP/bridge_ingest"
+mkdir -p "$TMP/bridge_ingest/Bridge/RustcIngest" "$TMP/bridge_ingest/Bridge/NativeRustcX64/Code"
+printf 'module\npublic import Lean.Elab.Command\npublic import Batteries.Data.List\npublic import Kraken.Basic\n' \
+  > "$TMP/bridge_ingest/Bridge/RustcIngest/Core.lean"
+printf 'module\npublic import Bridge.RustcIngest.Core\n' > "$TMP/bridge_ingest/Bridge/RustcIngest/X64.lean"
+printf 'module\npublic meta import Bridge.RustcIngest.X64\npublic import Lean\n' \
+  > "$TMP/bridge_ingest/Bridge/NativeRustcX64/Code/Sphincs.lean"
+printf 'module\npublic import Bridge.NativeRustcX64.Code.Sphincs\npublic meta import Bridge.RustcIngest.X64\n' \
+  > "$TMP/bridge_ingest/Bridge/NativeRustcX64/Code.lean"
+NAME="the ingestion on Lean and Batteries, the ingested assembly on the ingestion" \
+  expect_accept statement-scan.py "$TMP/bridge_ingest"
+
+make_tree "$TMP/bridge_lean"
+printf 'module\npublic import Lean.Elab\n' > "$TMP/bridge_lean/Bridge/Elf/ReadRegions.lean"
+NAME="Bridge imports Lean outside the ingestion" EXPECT="ReadRegions.lean:2: statement module forbids \`import Lean.Elab\`" \
+  expect_reject statement-scan.py "$TMP/bridge_lean"
+
+make_tree "$TMP/stmt_batteries"
+stmt_x64 "$TMP/stmt_batteries" <<'EOF'
+module
+public import Batteries.Data.List
+EOF
+NAME="assembly statement imports Batteries" EXPECT="X64.lean:2: statement module forbids \`import Batteries.Data.List\`" \
+  expect_reject statement-scan.py "$TMP/stmt_batteries"
+
+make_tree "$TMP/bridge_std"
+mkdir -p "$TMP/bridge_std/Bridge/RustcIngest"
+printf 'module\npublic import Std.Data.HashMap\n' > "$TMP/bridge_std/Bridge/RustcIngest/Core.lean"
+NAME="Bridge imports Std" EXPECT="Core.lean:2: statement module forbids \`import Std.Data.HashMap\`" \
+  expect_reject statement-scan.py "$TMP/bridge_std"
+
+make_tree "$TMP/stmt_ingest"
+mkdir -p "$TMP/stmt_ingest/Bridge/RustcIngest"
+echo "module" > "$TMP/stmt_ingest/Bridge/RustcIngest/Core.lean"
+stmt_x64 "$TMP/stmt_ingest" <<'EOF'
+module
+public import Bridge.RustcIngest.Core
+EOF
+NAME="assembly statement imports the ingestion" EXPECT="X64.lean:2: statement module forbids \`import Bridge.RustcIngest.Core\`" \
+  expect_reject statement-scan.py "$TMP/stmt_ingest"
+
+# A module of `Bridge` that the scanner does not name is imported by none of `Bridge`.
+make_tree "$TMP/bridge_new"
+echo "module" > "$TMP/bridge_new/Bridge/Elf/New.lean"
+stmt_x64 "$TMP/bridge_new" <<'EOF'
+module
+public import Bridge.Elf.New
+EOF
+NAME="assembly statement imports a new module of Bridge" EXPECT="X64.lean:2: statement module forbids \`import Bridge.Elf.New\`" \
+  expect_reject statement-scan.py "$TMP/bridge_new"
+make_tree "$TMP/bridge_new_code"
+mkdir -p "$TMP/bridge_new_code/Bridge/NativeRustcX64/Code"
+echo "module" > "$TMP/bridge_new_code/Bridge/Elf/New.lean"
+printf 'module\npublic import Bridge.Elf.New\n' > "$TMP/bridge_new_code/Bridge/NativeRustcX64/Code/Sphincs.lean"
+NAME="the ingested assembly imports a new module of Bridge" EXPECT="Sphincs.lean:2: statement module forbids \`import Bridge.Elf.New\`" \
+  expect_reject statement-scan.py "$TMP/bridge_new_code"
 
 make_tree "$TMP/bridge_security"
 printf 'module\npublic import Security.LeanSphincs\n' > "$TMP/bridge_security/Bridge/Elf/ReadRegions.lean"

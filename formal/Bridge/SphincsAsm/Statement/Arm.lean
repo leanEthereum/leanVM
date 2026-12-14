@@ -6,7 +6,7 @@ public import Bridge.Native.Sphincs.Layout
 public import Bridge.Elf.Arm.Host
 public import Bridge.Elf.Arm.Basic
 public import Bridge.Elf.Arm.Data
-public import Bridge.Elf.Arm.Restrict
+public import Bridge.Elf.ReadRegions
 public import Bridge.Elf.Arm.Spec.Mem
 public import Bridge.NativeRustcArm.Rodata.Names
 public import Bridge.NativeRustcArm.Code.Sphincs

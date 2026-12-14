@@ -34,7 +34,7 @@ def statement_sizes(arch):
     ns = "SphincsAsm.Statement"
     names = [f"{ns}.pkSize", f"{ns}.msgSize", f"{ns}.sigSize", f"{ns}.{ARCH_NS[arch]}.sphincsStackSize",
              f"{ns}.{ARCH_NS[arch]}.wrapperStackSize"]
-    src = f"import {ns}.{ARCH_NS[arch]}\n#eval IO.println s!\"{' '.join('{' + n + '}' for n in names)}\"\n"
+    src = f"import Bridge.{ns}.{ARCH_NS[arch]}\n#eval IO.println s!\"{' '.join('{' + n + '}' for n in names)}\"\n"
     with tempfile.TemporaryDirectory() as td:
         f = pathlib.Path(td) / "sizes.lean"
         f.write_text(src)

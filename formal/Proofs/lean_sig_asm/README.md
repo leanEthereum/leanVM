@@ -1,6 +1,6 @@
 # Machine-code proofs of the leanSPHINCS verifier
 
-`formal/Proofs/lean_sig_asm` proves that the x86-64 and AArch64 assembly that the pinned `rustc` emits for `lean_sphincs::verify` (`sphincs_verify`), and for the two bindings wrappers `sphincs_verify_bool` and `sphincs_verify_checked`, returns the verdict of `Sphincs.verifyWithKeccak` (`formal/Security/LeanSphincs.lean`) on raw wire bytes. The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/Proofs/elf`.
+`formal/Proofs/lean_sig_asm` proves that the x86-64 and AArch64 assembly that the pinned `rustc` emits for `lean_sphincs::verify` (`sphincs_verify`), and for the two bindings wrappers `sphincs_verify_bool` and `sphincs_verify_checked`, returns the verdict of `Sphincs.verifyWithKeccak` (`formal/Spec/LeanSphincs.lean`) on raw wire bytes. The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/Proofs/elf`.
 
 [`TCB.md`](TCB.md) says what the theorems prove, what is checked, what is trusted, and which shipped artifact holds the proved bytes.
 
@@ -14,7 +14,7 @@ The statement files are in `formal/Bridge/SphincsAsm/Statement/`. They import no
 | `X64.lean`, `Arm.lean` | `VerifyCorrect`, `VerifyConfined`, `WrapperBoolConfined`, `WrapperBoolCorrect`, `WrapperCheckedInvalid`, `WrapperCheckedInvalidCorrect`, `WrapperCheckedValidConfined`, `WrapperCheckedValidCorrect`, `sphincsStackSize`, `wrapperStackSize`, and the record `Theorems` of all of them; `roundConstsBytes` and, on AArch64, `frameBytes`, the read-only data in rustc's assembly that the loader places (`tableAt`); `pkSize` 36, `msgSize` 36 and `sigSize` 5646 are in `Decode.lean` |
 | `BinaryX64.lean`, `BinaryArm.lean` | `WrapperMode`, `sphincs{X64,Arm}ElfSpecFor`, `WrapperTheoremsOn`, and `LinkedElfVerifyConfined mode`: the conclusions of `VerifyConfined` and of the selected wrappers' confined theorems on the `Host` built from any layout that `verify{X64,Arm}Elf` accepts |
 
-Their local import closure, all in `formal/Bridge` (modules `Bridge.*`), includes `Bridge.Elf.{X64,Arm}.{Basic,Data,Restrict,Spec.*}`, `Bridge.Elf.Arm.Host`, `Bridge.Elf.{X64,Arm}.BinaryBridge`, `Bridge.Elf.Binary.*`, `Bridge.Elf.ElfWitness`, `Bridge.Native.Sphincs.Layout` (`checkedErrorCode`), `Bridge.NativeRustc{X64,Arm}.Rodata.Names` (the `.rodata` label `roundConstantsLabel`, on AArch64 `frameLabel`, and `deadLabels`), and the ingested programs `Bridge.NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`.
+Their local import closure, all in `formal/Bridge` (modules `Bridge.*`), includes `Bridge.Elf.{X64,Arm}.{Basic,Data,Spec.*}`, `Bridge.Elf.Arm.Host`, `Bridge.Elf.ReadRegions`, `Bridge.Elf.{X64,Arm}.BinaryBridge`, `Bridge.Elf.Binary.*`, `Bridge.Elf.ElfWitness`, `Bridge.Native.Sphincs.Layout` (`checkedErrorCode`), `Bridge.NativeRustc{X64,Arm}.Rodata.Names` (the `.rodata` label `roundConstantsLabel`, on AArch64 `frameLabel`, and `deadLabels`), and the ingested programs `Bridge.NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`.
 
 ## Theorems
 

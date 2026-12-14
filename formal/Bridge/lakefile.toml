@@ -20,7 +20,7 @@ name = "Kraken"
 git = "https://github.com/kevaundray/kraken"
 rev = "6930e39c710ac5e5307612e985f97520858023ab"
 
-# What the end theorems on rustc's machine code state, and only what stating them needs: the statements
+# What the end theorems on rustc's machine code state: the statements
 # (`SphincsAsm/Statement/`), the ELF host and layout they read (`Elf/`), the ingested assembly (`NativeRustc*/Code`,
 # `Wrapper/Code`, `Rodata/Names`, from the pinned `rustc/asm/*.s` through `RustcIngest`) and the signature's
 # layout (`Native/Sphincs/Layout.lean`). The proofs are `Proofs/elf` and `Proofs/lean_sig_asm`. The modules are

@@ -2,7 +2,7 @@
 """Where a generated `decide +kernel` check fails: which function, which walk element (offset, position, item)
 and which test, with its operands' values.
 
-    python3 -I ../tools/explain-check.py MODULE [THEOREM...] [--keep] [--timeout S]
+    python3 -I ../../tools/explain-check.py MODULE [THEOREM...] [--keep] [--timeout S]
 
 Run from the module's project (`formal/Proofs/lean_vm`), its imports built (a failed `lake build` leaves them so).
 MODULE is a module name (`LeanVM.Guest.CoreMode.GenHL.«P45».Heap0`) or its file. Without THEOREM every
