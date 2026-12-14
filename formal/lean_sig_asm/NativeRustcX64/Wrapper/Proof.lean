@@ -13,7 +13,7 @@ Composes the symbolically executed wrapper blocks (`NativeRustcX64.Wrapper.Exec`
 
 - `verify_bool_confined`: `sphincs_verify_bool` forwards `(pk, msg, sig)` to `sphincs_verify`
   and returns `1` iff `Sphincs.verifyWithKeccak` accepts the input bytes, confined to its
-  `17,168`-byte stack (+ 8 B return address), inputs, `.rodata`, and GOT slots
+  `wrapperStackSize`-byte stack (+ 8 B return address), inputs, `.rodata`, and GOT slots
   `["sphincs_verify", "memcpy", "memset"]`.
 - `verify_checked_invalid`: whenever `checkedErrorCode` rejects `(pk, pkLen, msg, msgLen, sig, sigLen)`,
   `sphincs_verify_checked` returns the exact error code (`2..7`) in `RAX` confined to ONLY the
@@ -21,7 +21,7 @@ Composes the symbolically executed wrapper blocks (`NativeRustcX64.Wrapper.Exec`
   preservation.
 - `verify_checked_valid_confined`: whenever `checkedErrorCode` accepts, `sphincs_verify_checked`
   calls `sphincs_verify` and returns `0` iff `Sphincs.verifyWithKeccak` accepts else `1`, confined
-  to its `17,168`-byte stack (+ 8 B return address), inputs, `.rodata`, and GOT slots.
+  to its `wrapperStackSize`-byte stack (+ 8 B return address), inputs, `.rodata`, and GOT slots.
 -/
 
 namespace NativeRustcX64.Wrapper
@@ -31,11 +31,11 @@ open Native.SphincsVerifier LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
-/-- Total stack bytes below entry RSP used by the x86-64 wrappers (`16 + 20032 = 20048`). -/
+/-- Total stack bytes below entry RSP used by the x86-64 wrappers (`16 + sphincsStackSize`). -/
 abbrev wrapperStackSize : Nat := 16 + sphincsStackSize
 
 /-- Non-wrapping read-only byte buffer at `addr`, disjoint from the wrapper's `wrapperStackSize + 8`-byte
-entry stack span (`[rsp - 20048, rsp + 8)`). -/
+entry stack span (`[rsp - wrapperStackSize, rsp + 8)`). -/
 def WrapperReadOnlyBuf (dmem : DataMem) (addr : BitVec 64) (bytes : List UInt8)
     (initState : MachineData) : Prop :=
   BytesAt dmem addr bytes ∧ NoWrap addr bytes.length ∧
@@ -202,7 +202,6 @@ private theorem verify_confined_framed [Host]
     (m1 : MachineData) (retAddr1 : Int64)
     (hStackOk : StackOk m1 sphincsStackSize)
     (hRetAddr : BytesAt m1.dmem (rspOf m1) (wordBytes (UInt64.ofBitVec retAddr1.toBitVec)))
-    (hDf : m1.df = false)
     (hRoundConsts : ReadOnlyBuf m1.dmem roundConstsAddr roundConstsBytes m1 (sphincsStackSize + retAddrSize))
     (hPkBuf : ReadOnlyBuf m1.dmem (reg m1 .rdi) pkBytes.toList m1 (sphincsStackSize + retAddrSize))
     (hMsgBuf : ReadOnlyBuf m1.dmem (reg m1 .rsi) msgBytes.toList m1 (sphincsStackSize + retAddrSize))
@@ -218,7 +217,7 @@ private theorem verify_confined_framed [Host]
         CalleeSavedAndMemKept m1 st.data)
       ⟨m1, Labels.label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
   have ⟨_, hev⟩ := verify_confined hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-    pkBytes msgBytes sigBytes m1 retAddr1 hStackOk hRetAddr hDf hRoundConsts
+    pkBytes msgBytes sigBytes m1 retAddr1 hStackOk hRetAddr hRoundConsts
     hPkBuf hMsgBuf hSigBuf hGotSlots
   refine Eventually.mono (Eventually.frame_restrict hev) ?_
   intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hsame, ⟨hregs, _⟩, _, _⟩
@@ -354,7 +353,6 @@ private theorem verify_bool_confined_raw [Host]
     (initState : MachineData) (retAddr : Int64)
     (hStackOk : StackOk initState wrapperStackSize)
     (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
-    (hDf : initState.df = false)
     (hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (hPkBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState)
     (hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList initState)
@@ -445,10 +443,9 @@ private theorem verify_bool_confined_raw [Host]
     rw [hb0_1, Nat.zero_add]
     simpa [env0, Env.ofMachine, Sym.eval, Std.ExtHashMap.get?_eq_getElem?] using hb
   refine exec_then_df hk (infix_of Bool.b0_in_code (by simp [Bool.b0]) hBool) bool_b0 hwf0
-    (fun _ _ => rfl) hm0 fun st1 hm1 hpc1 hdf1 => ?_
+    (fun _ _ => rfl) hm0 fun st1 hm1 hpc1 _ => ?_
   obtain ⟨m1, pc1⟩ := st1
   obtain ⟨hpc1_call, _⟩ := hpc1
-  have hDf1 : m1.df = false := hdf1.trans hDf
   have h01same : SameOutside m0.dmem m1.dmem (InRange (rspOf m0 - 16#64) 16) := by
     intro p hp
     refine hm1.get?_mem0 hwf0 fun hw => hp ?_
@@ -517,7 +514,7 @@ private theorem verify_bool_confined_raw [Host]
       have ⟨_, hapC⟩ := apart_sub_16 (a := gotAddr l) (n := 8) hsp0 hsp08 (by simpa [stackBottomAddr, stackBelow, retAddrSize] using hapG)
       simpa [hm1rsp, retAddrSize] using hapC
   have hCall := verify_confined_framed hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-    pkBytes msgBytes sigBytes m1 retAddr1 hStack1 hRet1 hDf1 (mkRO hRC0)
+    pkBytes msgBytes sigBytes m1 retAddr1 hStack1 hRet1 (mkRO hRC0)
     (by rw [hm1rdi]; exact mkRO hPk0) (by rw [hm1rsi]; exact mkRO hMsg0) (by rw [hm1rdx]; exact mkRO hSig0) hGot1
   have hpc1_eq : pc1 = Labels.label NativeRustcX64.Sphincs.SphincsVerify.entryLabel := hpc1_call
   rw [← hpc1_eq] at hCall
@@ -580,7 +577,6 @@ theorem verify_bool_confined [h : Host]
     (initState : MachineData) (retAddr : Int64)
     (hStackOk : StackOk initState wrapperStackSize)
     (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
-    (hDf : initState.df = false)
     (hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (hPkBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState)
     (hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList initState)
@@ -627,7 +623,7 @@ theorem verify_bool_confined [h : Host]
     (hWots.toStripZmmsDf hnoWots) (hTree.toStripZmmsDf hnoTree)
     (dfKept_stripZmmsDf h)
     pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
-    hDf (hL.symm ▸ hRoundConsts) hPkBuf hMsgBuf hSigBuf
+    (hL.symm ▸ hRoundConsts) hPkBuf hMsgBuf hSigBuf
     (hL.symm ▸ hGotSlots)
   have hlifted := Eventually.lift_stripZmmsDf hstrip
   rw [hL] at hlifted
@@ -971,7 +967,6 @@ private theorem verify_checked_valid_confined_raw [Host]
       (reg initState .rdx) (reg initState .rcx) (reg initState .r8) (reg initState .r9) = none)
     (hStackOk : StackOk initState wrapperStackSize)
     (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
-    (hDf : initState.df = false)
     (hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (hPkBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState)
     (hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdx) msgBytes.toList initState)
@@ -1088,10 +1083,9 @@ private theorem verify_checked_valid_confined_raw [Host]
   refine exec_at_df hk (infix_of Checked.b9_in_code (by simp [Checked.b9]) hChk) chk_b9 hwf9
     (fun _ _ => by simp [env9, Env.ofMachine, retAddr1, Nat.add_assoc])
     hp9 hm9s
-    fun st1 hm10 hpc10 hdf10 => ?_
+    fun st1 hm10 hpc10 _ => ?_
   obtain ⟨m1, pc1⟩ := st1
   obtain ⟨hpc1_call, _⟩ := hpc10
-  have hDf1 : m1.df = false := hdf10.trans (ha9.df.trans hDf)
   have h01same : SameOutside m0.dmem m1.dmem (InRange (rspOf m0 - 16#64) 16) := by
     intro p hp; rw [← hd9]
     refine hm10.get?_mem0 hwf9 fun hw => hp ?_
@@ -1160,7 +1154,7 @@ private theorem verify_checked_valid_confined_raw [Host]
       have ⟨_, hapC⟩ := apart_sub_16 (a := gotAddr l) (n := 8) hsp0 hsp08 (by simpa [stackBottomAddr, stackBelow, retAddrSize] using hapG)
       simpa [hm1rsp, retAddrSize] using hapC
   have hCall := verify_confined_framed hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-    pkBytes msgBytes sigBytes m1 retAddr1 hStack1 hRet1 hDf1 (mkRO hRC0)
+    pkBytes msgBytes sigBytes m1 retAddr1 hStack1 hRet1 (mkRO hRC0)
     (by rw [hm1rdi]; exact mkRO hPk0) (by rw [hm1rsi]; exact mkRO hMsg0) (by rw [hm1rdx]; exact mkRO hSig0) hGot1
   have hpc1_eq : pc1 = Labels.label NativeRustcX64.Sphincs.SphincsVerify.entryLabel := hpc1_call
   rw [← hpc1_eq] at hCall
@@ -1221,7 +1215,6 @@ theorem verify_checked_valid_confined [h : Host]
       (reg initState .rdx) (reg initState .rcx) (reg initState .r8) (reg initState .r9) = none)
     (hStackOk : StackOk initState wrapperStackSize)
     (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
-    (hDf : initState.df = false)
     (hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (hPkBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState)
     (hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdx) msgBytes.toList initState)
@@ -1268,7 +1261,7 @@ theorem verify_checked_valid_confined [h : Host]
     (hWots.toStripZmmsDf hnoWots) (hTree.toStripZmmsDf hnoTree)
     (dfKept_stripZmmsDf h)
     pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
-    hDf (hL.symm ▸ hRoundConsts) hPkBuf hMsgBuf hSigBuf
+    (hL.symm ▸ hRoundConsts) hPkBuf hMsgBuf hSigBuf
     (hL.symm ▸ hGotSlots)
   have hlifted := Eventually.lift_stripZmmsDf hstrip
   rw [hL] at hlifted

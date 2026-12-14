@@ -32,7 +32,7 @@ The prologue pushes RBP, R15, R14, R13, R12, RBX (48 bytes) and allocates `4 · 
 RSP stays `base = RSP₀ - 16936` (`frameSize`), the saved registers are at `base + 16888`
 (`savedBytes`: RBX, R12, R13, R14, R15, RBP), the return address at `base + 16936`. A call pushes
 its return address at `base - 8`; the deepest callee, `wots_leaf`, uses `wotsLeafStack` bytes
-below it (`sphincsStack`, 20032 bytes below `RSP₀`). The executor's frame: region 0 the frame with
+below it (`sphincsStack`, `sphincsStackSize` bytes below `RSP₀`). The executor's frame: region 0 the frame with
 the return address (`frameRegion` bytes from `base`, RSP `ptr 0 0`), region 1 the 16 bytes below
 it (the slots `call` writes, aliased as `ptr 0 (-8)` and `ptr 0 (-16)`). Offsets from `base`
 (`r.off`), the assembly's `N(%rsp)`; the regions are in `Spec.lean`:
@@ -155,7 +155,7 @@ def resultFrom (l : Nat) (s : List UInt8) : Bool :=
 /-! ## The run's facts -/
 
 /-- **The precondition**: the stack, round constants, key/message/signature buffers, the two
-loader-provided GOT slots, separated from writable memory, and the direction flag clear. -/
+loader-provided GOT slots, separated from writable memory. -/
 def Pre [Labels] : Prop :=
   StackOk r.m0 sphincsStack ∧ RcAt r.m0 sphincsStack ∧
     BytesAt r.m0.dmem r.pkPtr r.pkB ∧ NoWrap r.pkPtr 40 ∧
@@ -164,7 +164,7 @@ def Pre [Labels] : Prop :=
     Apart r.msgPtr 40 (stackBelow r.m0 sphincsStack) (sphincsStack + 8) ∧
     BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 6772 ∧
     Apart r.sigPtr 6772 (stackBelow r.m0 sphincsStack) (sphincsStack + 8) ∧
-    GotAt r.m0 sphincsStack [] ["memcpy", "memset"] ∧ r.m0.df = false
+    GotAt r.m0 sphincsStack [] ["memcpy", "memset"]
 
 /-- **The frame's invariant**: RSP the base, the pushed registers in place, no byte changed
 outside the stack area (the return address kept), every mapped byte still mapped. -/

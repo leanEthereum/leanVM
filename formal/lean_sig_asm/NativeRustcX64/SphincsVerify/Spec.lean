@@ -20,9 +20,8 @@ invariant (`Run.Frame`) and the key and parsed signature (`Run.Inputs`).
 | `ForsSpec` | `b34`, `AtFors` | `b76`, `AtLayers` | 17 trees, the FORS key `th` |
 | `LayersSpec` | `b76`, `AtLayers` | returned | three `wots_leaf` and `tree_fold` calls, the comparison, the epilogue |
 
-`LayersSpec` takes the contracts of `wots_leaf` and `tree_fold` too (`LayerCallees`). `DigestSpec`
-starts with the direction flag clear (`Run.Pre`, kept through the parse by `DfKept`,
-`Compose.lean`).
+`LayersSpec` takes the contracts of `wots_leaf` and `tree_fold` too (`LayerCallees`). No region reads the
+direction flag.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof
@@ -93,9 +92,9 @@ def ParseSpec : Prop :=
   RegionSpec (fun r m ↦ m = r.m0) Sphincs.SphincsVerify.b0Offset fun r st ↦
     st.pc = r.pc Sphincs.SphincsVerify.b29Offset ∧ r.AtHMsg st.data
 
-/-- **Region 2, the digest**: from `b29`, with the direction flag clear, to `b34`. -/
+/-- **Region 2, the digest**: from `b29` to `b34`. -/
 def DigestSpec : Prop :=
-  RegionSpec (fun r m ↦ r.AtHMsg m ∧ m.df = false) Sphincs.SphincsVerify.b29Offset fun r st ↦
+  RegionSpec (fun r ↦ r.AtHMsg) Sphincs.SphincsVerify.b29Offset fun r st ↦
     st.pc = r.pc Sphincs.SphincsVerify.b34Offset ∧ r.AtFors st.data
 
 /-- **Region 3, the FORS recovery**: from `b34` to `b76`. -/

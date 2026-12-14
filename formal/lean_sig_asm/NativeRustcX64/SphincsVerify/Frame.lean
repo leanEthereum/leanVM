@@ -301,7 +301,7 @@ theorem rcAt (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {n : Nat}
 /-- The loader's two reachable function pointers. -/
 theorem got (hpre : r.Pre) :
     GotAt r.m0 sphincsStack [] ["memcpy", "memset"] :=
-  hpre.2.2.2.2.2.2.2.2.2.2.2.1
+  hpre.2.2.2.2.2.2.2.2.2.2.2
 
 theorem got_apart_off (hpre : r.Pre) {l : Label} (hl : l ∈ ["memcpy", "memset"])
     {a n : Nat} (ha : a + n ≤ 16936) : Apart (gotAddr l) 8 (r.off a) n := by

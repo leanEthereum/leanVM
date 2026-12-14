@@ -61,28 +61,28 @@ private theorem frame_dmemUnchanged {initDmem d₂ : Mem 64} {regs : List (BitVe
 /-- **The end theorems of the x86-64 leanSPHINCS machine-code verifier hold.** -/
 theorem theorems_hold : SphincsAsm.Statement.X64.Theorems where
   verifyCorrect := fun {_ _} hVerify {_} hMemcpy {_} hMemset {_} hKeccakF {_} hUpdate {_} hFinalize {_} hHash {_} hWots {_} hTree
-      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots => by
     exact NativeRustcX64.SphincsVerifier.verify_correct hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
   verifyConfined := fun {_ _} hVerify {_} hMemcpy {_} hMemset {_} hKeccakF {_} hUpdate {_} hFinalize {_} hHash {_} hWots {_} hTree
-      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots => by
     exact NativeRustcX64.SphincsVerifier.verify_confined hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
   wrapperBoolConfined := fun {_ _ _ _ _ _ _ _ _ _ _} hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots => by
     exact NativeRustcX64.Wrapper.verify_bool_confined hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
   wrapperBoolCorrect := fun {_ _ _ _ _ _ _ _ _ _ _} hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots => by
     have ⟨_, hev⟩ := NativeRustcX64.Wrapper.verify_bool_confined hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
     refine NativeRustcX64.Eventually.mono (NativeRustcX64.Eventually.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hsame, ⟨hsavedRegs, _⟩, hzmms, hdf⟩
@@ -97,16 +97,16 @@ theorem theorems_hold : SphincsAsm.Statement.X64.Theorems where
     subst hd1
     exact ⟨hpc, hrsp, hrax, frame_dmemUnchanged hframe, ⟨hsavedRegs, frame_memKept hframe⟩, hzmms, hdf⟩
   wrapperCheckedValidConfined := fun {_ _ _ _ _ _ _ _ _ _ _} hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-      pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots => by
     exact NativeRustcX64.Wrapper.verify_checked_valid_confined hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-      pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
   wrapperCheckedValidCorrect := fun {_ _ _ _ _ _ _ _ _ _ _} hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-      pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots => by
     have ⟨_, hev⟩ := NativeRustcX64.Wrapper.verify_checked_valid_confined hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-      pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
     refine NativeRustcX64.Eventually.mono (NativeRustcX64.Eventually.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hsame, ⟨hsavedRegs, _⟩, hzmms, hdf⟩
@@ -118,10 +118,10 @@ theorem verify_confined_implies_correct (hConf : SphincsAsm.Statement.X64.Verify
     SphincsAsm.Statement.X64.VerifyCorrect := by
   intro host kVerify hVerify kMemcpy hMemcpy kMemset hMemset
     kKeccakF hKeccakF kUpdate hUpdate kFinalize hFinalize kHash hHash kWots hWots kTree hTree
-    pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+    pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
     hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
   have ⟨_, hev⟩ := hConf hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-    pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+    pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
     hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
   refine NativeRustcX64.Eventually.mono (NativeRustcX64.Eventually.frame_restrict hev) ?_
   intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hsame, ⟨hsavedRegs, hkept⟩, hzmms, hdf⟩
@@ -155,7 +155,7 @@ open NativeRustc NativeRustcX64 SphincsAsm.Statement.X64 in
 the entry state whose memory is restricted to the declared stack, input, `.rodata` and GOT regions,
 which still meets every hypothesis of `VerifyCorrect`. -/
 theorem verify_correct_implies_confined (h : VerifyCorrect) : VerifyConfined := by
-  intro host kV hV kMc hMc kMs hMs kK hK kU hU kF hF kH hH kW hW kT hT pk msg sig s r hS hR hDf hRc hPk hMsg hSig hG
+  intro host kV hV kMc hMc kMs hMs kK hK kU hU kF hF kH hH kW hW kT hT pk msg sig s r hS hR hRc hPk hMsg hSig hG
   dsimp only
   let A : List (BitVec 64 × Nat) := [
       (stackBottom s sphincsStackSize, sphincsStackSize + retAddrSize),
@@ -183,7 +183,7 @@ theorem verify_correct_implies_confined (h : VerifyCorrect) : VerifyConfined := 
       (by simp [A]) (by unfold retAddrSize; omega), ← haddr]
     exact hR i hi
   refine ⟨fun addr hOut => restrictMemory_outside s.dmem hOut, ?_⟩
-  exact h hV hMc hMs hK hU hF hH hW hT pk msg sig c r hs hr hDf
+  exact h hV hMc hMs hK hU hF hH hW hT pk msg sig c r hs hr
     (rb (a := roundConstsAddr) hRc (by simp [A]))
     (rb (a := reg s .rdi) hPk (by simp [A, pk.length_toList]))
     (rb (a := reg s .rsi) hMsg (by simp [A, msg.length_toList]))
