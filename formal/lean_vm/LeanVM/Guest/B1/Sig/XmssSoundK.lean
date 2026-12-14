@@ -13,6 +13,7 @@ public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Value.Tower
 import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # The one-time key
@@ -90,9 +91,11 @@ theorem xTpk_word (ho : h.Ok) (hw : h.Words (fun i ↦ ρ (.h i)) r rn) (he : e 
   have htc : (xTc : Tm XName).eval ρ =
       wordN (h.p 4 + 2 ^ 112 * (e / 2 ^ 24 % 256) + 2 ^ 120 * (e / 2 ^ 16 % 256)) := by
     simp only [xTc, xh, yT, Tm.eval, hb3, hb2, hp4, xPow, kn,
-      word_two_pow_eq_gen (s := 48) (by norm_num), word_two_pow_eq_gen (s := 56) (by norm_num)]
-    rw [← y_word]
-    exact tc_word (by omega) (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))
+      word_two_pow_eq_gen (s := 48) (by norm_num), word_two_pow_eq_gen (s := 8) (by norm_num)]
+    rw [← y_word, ← tc_word (by omega) (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num)),
+      show gen ^ 56 = gen ^ 8 * gen ^ 48 by rw [← pow_add]]
+    refine congrArg _ (congrArg _ ?_)
+    ring
   have hty : (cn (guest_const% LX_LEAF_TYPE) : Tm XName).eval ρ = tType 1 := by
     simp only [Tm.eval, tType, word_two_eq_wordN (a := 0) (b := 1 * 2 ^ 40) (by norm_num)]
     norm_num
@@ -107,6 +110,7 @@ theorem xKeyKp_word (he : e < 2 ^ 32) (hhis : ∀ k < 4, ρ (.his k) = word (e /
   rw [← this]
   simp only [xKp, xB, show (1 : ℕ) ≠ 3 by decide, show (0 : ℕ) ≠ 3 by decide, ↓reduceIte, xHis, xPow, kn,
     Tm.eval, hhis 0 (by decide), hhis 1 (by decide), hhis 2 (by decide), word_two_pow_eq_gen (s := 8) (by norm_num)]
+  exact congrArg _ (mul_comm _ _)
 
 /-- **The key's row prefix**: `P ‖ address 0 0 1 e`. -/
 theorem xKey_pre (ho : h.Ok) (hw : h.Words (fun i ↦ ρ (.h i)) r rn) (he : e < 2 ^ 32)
