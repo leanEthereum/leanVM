@@ -47,13 +47,16 @@ open LeanVM.Guest.Value.Keccak
 /-- In a layer's call, chain `i`'s digit: the arm its dispatch takes. -/
 noncomputable def spDigit (ρl : LName → E) (i : ℕ) : ℕ := logG (ρl (.dig i)) 16
 
+/-- Chain `i`'s end as the key reads it: the first two chains' in the slot `vals`, the others' in
+the grid, whose cells are as the call computes them (`slSt`). -/
+noncomputable def slEnd (ρl : LName → E) (i : ℕ) : List UInt8 :=
+  if i / 2 = 0 then slotValue (ρl (.vals (2 * i))) (ρl (.vals (2 * i + 1)))
+  else gridValue (fun k => (slSt k).eval ρl) i
+
 /-- In a layer's call, chain `i`'s value in the signature: its hinted start, or at its top digit,
-which the call does not walk, its end the key's rows read: the first two chains' in the slot `vals`
-(the start copied), the others' in the grid, whose cells are as the call computes them (`slSt`). -/
+which the call does not walk, its end the key reads. -/
 noncomputable def spChainValue (ρl : LName → E) (i : ℕ) : List UInt8 :=
-  if spDigit ρl i = 15 then
-    (if i / 2 = 0 then slotValue (ρl (.vals (2 * i))) (ρl (.vals (2 * i + 1)))
-     else gridValue (fun k => (slSt k).eval ρl) i)
+  if spDigit ρl i = 15 then slEnd ρl i
   else slotValue (ρl (.start (2 * i))) (ρl (.start (2 * i + 1)))
 
 /-- In a layer's call, the counter's four bytes, hinted in the exponent. -/
@@ -65,7 +68,7 @@ noncomputable def spChainBytes (ρl : LName → E) : HashSig.HashInput :=
   (List.range Sphincs.chainCount).flatMap fun i => spChainValue ρl i
 
 theorem length_spChainValue (ρl : LName → E) (i : ℕ) : (spChainValue ρl i).length = 20 := by
-  unfold spChainValue
+  unfold spChainValue slEnd
   split
   · split
     · exact length_slotValue _ _

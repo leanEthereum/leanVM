@@ -174,12 +174,6 @@ theorem slStream_bytes {c0 t a v0 v1 v2 v3 : E} {st : ℕ → E} (ha : (a.limb 1
 
 variable {rd : Reader} {ρ : LName → E}
 
-/-- Chain `i`'s end as the key reads it: the first two chains' in the slot `vals`, the others' in
-the grid (as the call computes its cells, `slSt`). -/
-noncomputable def slEnd (ρ : LName → E) (i : ℕ) : List UInt8 :=
-  if i / 2 = 0 then slotValue (ρ (.vals (2 * i))) (ρ (.vals (2 * i + 1)))
-  else gridValue (fun k => (slSt k).eval ρ) i
-
 theorem getD_map_range' (f : ℕ → E) {N k : ℕ} (hk : k < N) : ((List.range N).map f).getD k 0 = f k := by
   rw [List.getD_eq_getElem _ _ (by simpa using hk)]
   simp
@@ -371,6 +365,35 @@ theorem sl_key (hs : Cmd.SatList rd ρ slKey)
     simp [List.range_succ_eq_map, List.flatMap_map, slEnd, Function.comp_def, hst, v0, v1, v2, v3]
   rw [hends]
   exact hsound
+
+/-- **The grid's last cell** `last_lo + y (last_w + x^16)`, with both words in `K` and `last_w` below
+`2^16`: its bytes from byte `10` are the padding's `0x01` and zeros. -/
+theorem sl_lastCell (hlo : IsInK (ρ .lo)) (hlw : IsInK (ρ .lw)) (h : ((ρ .lw).limb 0).lane >>> 16 = 0) :
+    (cellBytes ((slSt 47).eval ρ)).drop 10 = [1, 0, 0, 0, 0, 0] := by
+  have e : (slSt 47).eval ρ = ρ .lo + word 0 1 * (ρ .lw + word (2 ^ 16) 0) := by
+    simp only [slSt, show 47 + 1 = spLast + 1 - gridStart from rfl, ↓reduceIte, Tm.eval]
+    rfl
+  have hK : ∀ {x : E}, IsInK x → x = E.ofLimbs (x.limb 0) 0 0 := fun {x} hx => by
+    have := Value.eq_ofLimbs x
+    rwa [hx.1, hx.2] at this
+  have hl : word 0 1 * (ρ .lw + word (2 ^ 16) 0) =
+      E.ofLimbs 0 ((ρ .lw).limb 0 + K.ofBits (2 ^ 16)) 0 := by
+    rw [hK hlw, show word (2 ^ 16) 0 = E.ofLimbs (K.ofBits (2 ^ 16)) 0 0 from rfl, add_limbs,
+      show word 0 1 = y from rfl, mul_comm, Value.ofLimbs_mul_y]
+    simp only [Value.ofLimbs_limb0, add_zero, zero_add]
+  have hz : (K.toBytes ((ρ .lw).limb 0)).drop 2 = List.replicate 6 0 := by
+    apply List.ext_getElem (by simp [K.toBytes])
+    intro k h1 h2
+    simp only [List.length_drop, K.toBytes, length_wordBytes] at h1
+    simp only [List.getElem_drop, List.getElem_replicate, K.toBytes, wordBytes_eq_map, List.getElem_map,
+      List.getElem_range]
+    exact byteOf_of_shr16 h (by omega) (by omega)
+  rw [e, hl]
+  unfold cellBytes
+  rw [show 10 = (K.toBytes ((ρ .lo + E.ofLimbs 0 ((ρ .lw).limb 0 + K.ofBits (2 ^ 16)) 0).limb 0)).length + 2 by
+    simp [K.toBytes], List.drop_length_add_append, limb_add, hlo.1, Value.ofLimbs_limb1, zero_add, spl_toBytes_add,
+    List.drop_zipWith, hz]
+  decide +kernel
 
 end
 end LeanVM.Guest.B1.Sig
