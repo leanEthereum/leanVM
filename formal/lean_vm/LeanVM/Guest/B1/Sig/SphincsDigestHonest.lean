@@ -282,5 +282,209 @@ theorem acc_step {ρ : SphName → E} {kv : ℕ → ℕ} (hk : ∀ s < 39, kv s 
       obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hx
       exact hlt j (by have := List.mem_range.mp hj; omega)
 
+/-! ## The index and the FORS leaves from the fields -/
+
+/-- **The digest's fields give the windows' index and the FORS trees' leaves** (`sp_md_nat` for a
+digest read as bytes). -/
+theorem sp_md_fields (D : List UInt8) (hlen : D.length = 32) {kv : ℕ → ℕ}
+    (hf : ∀ s < 39, Sphincs.toNat (D.take 27) / 2 ^ spE s % 2 ^ spN s = kv s) :
+    spMdOf D = (spIndexN kv, spIndicesN kv) := by
+  generalize hT' : Sphincs.toNat (D.take 27) = T at hf
+  have hsplit : D.take 27 = D.take 22 ++ ((D.drop 22).take 4 ++ [D.getD 26 0]) := by
+    have e1 := List.take_succ_eq_append_getElem (l := D) (i := 26) (by omega)
+    have e2 : D.take 26 = D.take 22 ++ (D.drop 22).take 4 := by show D.take (22 + 4) = _; exact List.take_add ..
+    rw [show (27 : ℕ) = 26 + 1 from rfl, e1, e2, List.getD_eq_getElem _ _ (by omega), List.append_assoc]
+  have hl4 : ((D.drop 22).take 4).length = 4 := by simp; omega
+  have hb4 := toNat_lt ((D.drop 22).take 4)
+  rw [hl4] at hb4
+  have hd26 := (D.getD 26 0).toNat_lt
+  have hTe : T = Sphincs.toNat (D.take 22) * 2 ^ 40 + (Sphincs.toNat ((D.drop 22).take 4) * 256 +
+      (D.getD 26 0).toNat) := by
+    rw [← hT', hsplit, toNat_append, toNat_append]
+    simp [Sphincs.toNat, hl4]
+  unfold spMdOf
+  refine Prod.ext ?_ ?_
+  · have f34 := hf 34 (by omega)
+    have f35 := hf 35 (by omega)
+    have f36 := hf 36 (by omega)
+    have f37 := hf 37 (by omega)
+    have f38 := hf 38 (by omega)
+    simp only [spE, spN] at f34 f35 f36 f37 f38
+    norm_num at f34 f35 f36 f37 f38
+    show _ = spIndexN kv
+    unfold spIndexN
+    generalize (D.getD 26 0).toNat = b at hd26 hTe ⊢
+    generalize Sphincs.toNat ((D.drop 22).take 4) = B at hb4 hTe ⊢
+    generalize Sphincs.toNat (D.take 22) = X at hTe
+    norm_num at hb4 hd26 ⊢
+    omega
+  · show _ = spIndicesN kv
+    unfold spIndicesN
+    refine List.map_congr_left fun c hc => ?_
+    have hc : c < 17 := List.mem_range.mp hc
+    have fl := hf (2 * c) (by omega)
+    have fh := hf (2 * c + 1) (by omega)
+    have el : spE (2 * c) = 206 - 10 * c := by unfold spE; rw [ite_eq_left (by omega)]; omega
+    have eh : spE (2 * c + 1) = 206 - 10 * c + 5 := by unfold spE; rw [ite_eq_left (by omega)]; omega
+    have nl : spN (2 * c) = 5 := by unfold spN; rw [ite_eq_left (by omega)]
+    have nh : spN (2 * c + 1) = 5 := by unfold spN; rw [ite_eq_left (by omega)]
+    rw [el, nl] at fl
+    rw [eh, nh, pow_add, ← Nat.div_div_eq_div_mul] at fh
+    have e : Sphincs.toNat (D.take 22) / 2 ^ (176 - Sphincs.forsTreeHeight * (c + 1)) =
+        T / 2 ^ (206 - 10 * c) := by
+      rw [show 206 - 10 * c = 40 + (176 - Sphincs.forsTreeHeight * (c + 1)) by
+        simp only [Sphincs.forsTreeHeight]; omega, pow_add, ← Nat.div_div_eq_div_mul, hTe]
+      congr 1
+      omega
+    rw [e, show Sphincs.forsTreeHeight = 10 from rfl]
+    generalize T / 2 ^ (206 - 10 * c) = X at fl fh
+    omega
+
+/-! ## The honest digest -/
+
+section Digest
+
+variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature}
+
+/-- The digest's two cells and their numbers. -/
+noncomputable def shDig (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) (j : ℕ) : E :=
+  [(digestHalves (keccak256 (shInput pk m σ))).1, (digestHalves (keccak256 (shInput pk m σ))).2].getD j 0
+
+noncomputable def shN (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) (q : ℕ) : ℕ :=
+  cellNat (shDig pk m σ q)
+
+theorem shDig_limb2 (q : ℕ) : (shDig pk m σ q).limb 2 = 0 := by
+  rcases q with _ | _ | q
+  · rfl
+  · rfl
+  · exact limb_zero 2
+
+theorem eOfNat192_cellNat {x : E} (h : x.limb 2 = 0) : eOfNat192 (cellNat x) = x := by
+  have h0 := kToNat_lt (x.limb 0)
+  have h1 := kToNat_lt (x.limb 1)
+  have e := eq_ofLimbs_of_limb2 h
+  rw [cellNat, ← word_eq h0 h1, word, ofBits_kToNat, ofBits_kToNat]
+  exact e.symm
+
+theorem shDig_eq (q : ℕ) : shDig pk m σ q = eOfNat192 (shN pk m σ q) :=
+  (eOfNat192_cellNat (shDig_limb2 q)).symm
+
+theorem shN_lt (q : ℕ) : shN pk m σ q < 2 ^ 128 := cellNat_lt _
+
+theorem shDigest_bytes : shDigest pk m σ = leBytes (shN pk m σ 0) 16 ++ leBytes (shN pk m σ 1) 16 := by
+  rw [shDigest, digestBytes_eq]
+  show cellBytes _ ++ cellBytes _ = _
+  rw [cellBytes_eq_leBytes, cellBytes_eq_leBytes]
+  rfl
+
+theorem shDigest_length : (shDigest pk m σ).length = 32 := by
+  rw [shDigest_bytes]; simp
+
+theorem pow256 (n : ℕ) : (256 : ℕ) ^ n = 2 ^ (8 * n) := by rw [pow_mul]; norm_num
+
+theorem spDigestBytes_eq : spDigestBytes (shN pk m σ 0) (shN pk m σ 1) = shDigest pk m σ := by
+  rw [shDigest_bytes]
+  refine List.ext_getElem (by simp [length_spDigestBytes]) fun k h1 h2 => ?_
+  have hk32 : k < 32 := by simpa [length_spDigestBytes] using h1
+  simp only [spDigestBytes, List.getElem_map, List.getElem_range]
+  by_cases hk : k < 16
+  · rw [List.getElem_append_left (by simp; omega), getElem_leBytes, ite_eq_left hk]
+    apply (uint8_ofNat_eq_iff).mpr
+    rw [pow256, Nat.mod_eq_of_lt hk, Nat.mod_mod]
+  · rw [List.getElem_append_right (by simp; omega), getElem_leBytes, ite_eq_right hk]
+    apply (uint8_ofNat_eq_iff).mpr
+    rw [length_leBytes, pow256, show 8 * (k - 16) = 8 * (k % 16) by omega, Nat.mod_mod]
+
+theorem shKv_eq (s : ℕ) : shKv pk m σ s = kvOf (shN pk m σ 0) (shN pk m σ 1) s := by
+  unfold shKv kvOf shT spT
+  rw [spDigestBytes_eq]
+
+theorem shByte_eq {b : ℕ} (hb : b < 32) :
+    shByte pk m σ b = (if b < 16 then shN pk m σ 0 else shN pk m σ 1) / 2 ^ (8 * (b % 16)) % 256 := by
+  have e := spDigestBytes_eq (pk := pk) (m := m) (σ := σ)
+  unfold shByte
+  rw [← e, spDigestBytes, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hb]
+  simp only [Option.map_some, Option.getD_some, toNat_uint8_ofNat]
+  omega
+
+theorem shKv_lt : ∀ s < 39, shKv pk m σ s < 2 ^ spN s := fun s hs => by
+  rw [shKv_eq]; exact kvOf_lt _ _ s hs
+
+/-- **The index and the FORS leaves the digest spells** are the steps' values'. -/
+theorem shMd : spMdOf (shDigest pk m σ) = (spIndexN (shKv pk m σ), spIndicesN (shKv pk m σ)) :=
+  sp_md_fields _ shDigest_length fun _ _ => rfl
+
+theorem shIndex_spec : shIndex pk m σ = spIndexN (shKv pk m σ) := by
+  have := congrArg Prod.fst (shMd (pk := pk) (m := m) (σ := σ))
+  exact this
+
+theorem shIndices_spec : shIndices pk m σ = spIndicesN (shKv pk m σ) := by
+  have := congrArg Prod.snd (shMd (pk := pk) (m := m) (σ := σ))
+  exact this
+
+/-- **The index windows are the steps' values.** -/
+theorem shWin_kv {j : ℕ} (hj : j < 5) : shWin pk m σ j = shKv pk m σ (34 + j) := by
+  have hk := shKv_lt (pk := pk) (m := m) (σ := σ)
+  have h34 := hk 34 (by norm_num)
+  have h35 := hk 35 (by norm_num)
+  have h36 := hk 36 (by norm_num)
+  have h37 := hk 37 (by norm_num)
+  have h38 := hk 38 (by norm_num)
+  simp only [spN] at h34 h35 h36 h37 h38
+  norm_num at h34 h35 h36 h37 h38
+  have hi := shIndex_spec (pk := pk) (m := m) (σ := σ)
+  unfold spIndexN at hi
+  unfold shWin shTop shL1 shL0
+  rw [hi]
+  interval_cases j <;> simp <;> omega
+
+theorem shS_spec {c : ℕ} (hc : c < 17) :
+    shS pk m σ c = 32 * shKv pk m σ (2 * c + 1) + shKv pk m σ (2 * c) := by
+  simp only [shS, shIndices_spec, spIndicesN, List.getD_eq_getElem?_getD, List.getElem?_map,
+    List.getElem?_range (show c < Sphincs.forsTreeCount from hc), Option.map_some, Option.getD_some]
+
+/-- **The FORS halves are the steps' values.** -/
+theorem shFw_kv {i : ℕ} (hi : i < 34) : shFw pk m σ i = shKv pk m σ i := by
+  have hk := shKv_lt (pk := pk) (m := m) (σ := σ)
+  obtain ⟨c, rfl | rfl⟩ : ∃ c, i = 2 * c ∨ i = 2 * c + 1 := ⟨i / 2, by omega⟩
+  · have h := hk (2 * c) (by omega)
+    have h' := hk (2 * c + 1) (by omega)
+    simp only [spN, show 2 * c < 34 by omega, show 2 * c + 1 < 34 by omega, ite_true] at h h'
+    unfold shFw
+    rw [ite_eq_left (by omega), show 2 * c / 2 = c by omega, shS_spec (by omega)]
+    omega
+  · have h := hk (2 * c) (by omega)
+    have h' := hk (2 * c + 1) (by omega)
+    simp only [spN, show 2 * c < 34 by omega, show 2 * c + 1 < 34 by omega, ite_true] at h h'
+    unfold shFw
+    rw [ite_eq_right (by omega), show (2 * c + 1) / 2 = c by omega, shS_spec (by omega)]
+    omega
+
+/-! ### The junk -/
+
+theorem leBytes_drop (n : ℕ) {j k : ℕ} (_h : j ≤ k) : (leBytes n k).drop j = leBytes (n / 256 ^ j) (k - j) := by
+  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
+  simp only [List.getElem_drop, getElem_leBytes]
+  rw [Nat.div_div_eq_div_mul, ← pow_add, Nat.add_comm]
+
+/-- **The digest's bytes `27` to `30`** are the number `N1`'s bits `88` to `119`. -/
+theorem shJunk0_num : leNat (((shDigest pk m σ).drop 27).take 4) = shN pk m σ 1 / 2 ^ 88 % 2 ^ 32 := by
+  rw [shDigest_bytes, List.drop_append, List.drop_eq_nil_of_le (by simp), List.nil_append, length_leBytes,
+    leBytes_drop _ (by norm_num), show 16 - 11 = 5 from rfl, show 27 - 16 = 11 from rfl, leBytes_take _ (by norm_num),
+    leNat_leBytes, pow256, pow256]
+
+/-- **The junk's numbers** are slices of `N1`. -/
+theorem shJunkN_eq :
+    shJunkN pk m σ 1 = shN pk m σ 1 / 2 ^ 120 % 2 ^ 8 ∧ shJunkN pk m σ 2 = shN pk m σ 1 / 2 ^ 40 % 2 ^ 6 ∧
+      shJunkN pk m σ 3 = shN pk m σ 1 / 2 ^ 49 % 2 ^ 7 ∧ shJunkN pk m σ 4 = shN pk m σ 1 / 2 ^ 85 % 2 ^ 3 := by
+  have b31 := shByte_eq (pk := pk) (m := m) (σ := σ) (b := 31) (by norm_num)
+  have b21 := shByte_eq (pk := pk) (m := m) (σ := σ) (b := 21) (by norm_num)
+  have b22 := shByte_eq (pk := pk) (m := m) (σ := σ) (b := 22) (by norm_num)
+  have b26 := shByte_eq (pk := pk) (m := m) (σ := σ) (b := 26) (by norm_num)
+  norm_num at b31 b21 b22 b26
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> simp only [shJunkN, List.getD_cons_succ, List.getD_cons_zero] <;> omega
+
+end Digest
+
 end
 end LeanVM.Guest.B1.Sig
