@@ -70,7 +70,7 @@ pub fn fors_open(sk: &ExpandedKey, key: &OtsKey, leaves: &[usize; FORS_TREES]) -
     let pk_seed = &sk.pk_seed;
     let trees: Vec<_> = (0..FORS_TREES)
         .map(|c| {
-            let secrets = fors_secrets(sk, key, c);
+            let mut secrets = fors_secrets(sk, key, c);
             let at = secrets.iter().enumerate();
             let leaf_hashes = th_many(
                 pk_seed,
@@ -83,6 +83,7 @@ pub fn fors_open(sk: &ExpandedKey, key: &OtsKey, leaves: &[usize; FORS_TREES]) -
                 secret: secrets[s],
                 path: core::array::from_fn(|z| levels[z][(s >> z) ^ 1]),
             };
+            wipe(secrets.as_flattened_mut());
             (levels[FORS_HEIGHT][0], opening)
         })
         .collect();

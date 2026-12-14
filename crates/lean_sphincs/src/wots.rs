@@ -145,19 +145,25 @@ pub(crate) fn wots_public_leaves(sk: &ExpandedKey, key: &OtsKey, leaves: core::o
             let key = &keys[k / V];
             (key.adrs(ADRS_CHAIN, (k % V) as u32, j as u32), value.as_slice())
         });
-        values = th_many(&sk.pk_seed, N, steps);
+        let next = th_many(&sk.pk_seed, N, steps);
+        wipe(values.as_flattened_mut());
+        values = next;
     }
     let ends = keys.iter().zip(values.as_flattened().chunks(V * N));
-    th_many(
+    let leaves = th_many(
         &sk.pk_seed,
         V * N,
         ends.map(|(key, ends)| (key.adrs(ADRS_WOTS_PK, 0, 0), ends)),
-    )
+    );
+    wipe(values.as_flattened_mut());
+    leaves
 }
 
 /// The value of each chain at its digit's position, for any digits: publish only a codeword's opening.
 #[cfg(feature = "std")]
 pub fn wots_open(sk: &ExpandedKey, key: &OtsKey, x: &[u8; V]) -> [Digest; V] {
-    let secrets = wots_secrets(sk, key);
-    core::array::from_fn(|i| chain(&sk.pk_seed, key, i, 0, x[i] as usize, secrets[i]))
+    let mut secrets = wots_secrets(sk, key);
+    let opened = core::array::from_fn(|i| chain(&sk.pk_seed, key, i, 0, x[i] as usize, secrets[i]));
+    wipe(secrets.as_flattened_mut());
+    opened
 }

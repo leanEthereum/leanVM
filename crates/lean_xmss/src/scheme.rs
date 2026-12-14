@@ -92,6 +92,14 @@ pub struct LeanXmssExpandedSecretKey {
 }
 
 #[cfg(feature = "std")]
+impl Drop for LeanXmssExpandedSecretKey {
+    fn drop(&mut self) {
+        wipe(&mut self.key_seed);
+        wipe(&mut self.sk_prf);
+    }
+}
+
+#[cfg(feature = "std")]
 impl core::fmt::Debug for LeanXmssExpandedSecretKey {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("LeanXmssExpandedSecretKey")

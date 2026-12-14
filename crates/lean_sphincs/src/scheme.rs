@@ -56,6 +56,15 @@ impl ExpandedKey {
     }
 }
 
+// Not in the verifier's build: the pinned assembly holds `ExpandedKey::new`, and a drop would move it.
+#[cfg(feature = "std")]
+impl Drop for ExpandedKey {
+    fn drop(&mut self) {
+        wipe(&mut self.sk_seed);
+        wipe(&mut self.sk_prf);
+    }
+}
+
 /// What a signature carries for one layer: the one-time signature of what the
 /// layer below gives. Its key's path is [`sig_path`](crate::internals::sig_path).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
