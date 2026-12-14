@@ -329,6 +329,228 @@ theorem lowArm_sat {l : ℕ} (hl : l < 2) (h : HyperOk pk m σ) :
       rw [hx, word_eq0 (by omega)]
     · exact ⟨acc_low hl, trivial⟩
 
+/-! ## The top root in the digest input's cells -/
+
+theorem hyper_frame_word : wordN spFrame0 = word (2 ^ 32 * (spFrame0 / 2 ^ 32)) 0 := by decide +kernel
+
+theorem shHint_rootBytes : (shHint pk m).rootBytes = shRoot pk := by
+  have hR := length_shRoot (pk := pk)
+  have e0 := leBytes_leNat ((shRoot pk).take 8)
+  have e1 := leBytes_leNat (((shRoot pk).drop 8).take 8)
+  have e2 := leBytes_leNat ((shRoot pk).drop 16)
+  simp only [List.length_take, List.length_drop, hR] at e0 e1 e2
+  show leBytes (leNat ((shRoot pk).take 8)) 8 ++ leBytes (leNat (((shRoot pk).drop 8).take 8)) 8 ++
+    leBytes (leNat ((shRoot pk).drop 16)) 4 = _
+  rw [show min 8 20 = 8 from rfl] at e0
+  rw [show min 8 (20 - 8) = 8 from rfl] at e1
+  rw [show 20 - 16 = 4 from rfl] at e2
+  rw [e0, e1, e2, ← List.take_add]
+  exact List.take_append_drop 16 _
+
+theorem hyper_dg2 (ρ : SphName → E) :
+    (spDg2 : Tm SphName).eval ρ = gdg2 (fun k => ρ (.h k)) := by
+  simp only [spDg2, gdg2, gq, spQ, spH, sv, Tm.eval, yW_eq]
+
+theorem hyper_dg3 (ρ : SphName → E) :
+    (spDg3 : Tm SphName).eval ρ = gdg3 (fun k => ρ (.h k)) (word (2 ^ 32 * (spFrame0 / 2 ^ 32)) 0) := by
+  rw [← hyper_frame_word]
+  simp only [spDg3, gdg3, spH, sv, Tm.eval, yW_eq]
+
+/-- **The root the digest input's cells hold**: the placed write at byte `8` of the cells `dg[2]`,
+`dg[3]` reads the key's root, from the hint's words. -/
+theorem hyper_root_cells :
+    placedBytes (placeAt 8) [(spDg2 : Tm SphName).eval (sphHonest pk m σ rd bb p),
+      (spDg3 : Tm SphName).eval (sphHonest pk m σ rd bb p)] = shRoot pk := by
+  have hw := shHint_words (pk := pk) (m := m) (σ := σ)
+  have ho := shHint_ok (pk := pk) (m := m)
+  obtain ⟨-, g2, g3, -⟩ := hw.gdg_eq ho (shR_drop_lt (σ := σ)) (f := spFrame0 / 2 ^ 32) (T := 1)
+  have e : (fun k => sphHonest pk m σ rd bb p (.h k)) = shHintE pk m := rfl
+  rw [hyper_dg2, hyper_dg3, e, g2, g3]
+  show ((cellsBytes [_, _]).drop (2 * (4 : Fin 8).val)).take keccakValueBytes = _
+  have e1 : (shHint pk m).p 3 + 2 ^ 32 * (shHint pk m).p 4 < 2 ^ 64 := by
+    have := ho.p 3 (by decide); have := ho.p 4 (by decide); omega
+  have e2 : (shHint pk m).rt + 2 ^ 32 * (spFrame0 / 2 ^ 32) < 2 ^ 64 := by
+    have := ho.rt; simp only [spFrame0]; omega
+  simp only [cellsBytes_cons, cellsBytes_nil, cellBytes_cellOf e1 ho.l0, cellBytes_cellOf ho.l1 e2,
+    leBytes_pack32 ho.rt, List.append_nil]
+  rw [← shHint_rootBytes, Hint.rootBytes]
+  rw [show 2 * ((4 : Fin 8) : ℕ) = 8 from rfl, List.append_assoc, List.drop_left' (by simp),
+    show keccakValueBytes = 20 from rfl,
+    show ∀ a b c d : List UInt8, a ++ (b ++ (c ++ d)) = (a ++ b ++ c) ++ d from fun a b c d => by
+      simp only [List.append_assoc]]
+  exact List.take_left' (by simp)
+
+theorem hyper_root_limb2 :
+    ∀ x ∈ ([(spDg2 : Tm SphName), spDg3].map (Tm.eval (sphHonest pk m σ rd bb p))), x.limb 2 = 0 := by
+  have hw := shHint_words (pk := pk) (m := m) (σ := σ)
+  have ho := shHint_ok (pk := pk) (m := m)
+  obtain ⟨-, g2, g3, -⟩ := hw.gdg_eq ho (shR_drop_lt (σ := σ)) (f := spFrame0 / 2 ^ 32) (T := 1)
+  have e : (fun k => sphHonest pk m σ rd bb p (.h k)) = shHintE pk m := rfl
+  intro x hx
+  simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hx
+  rcases hx with rfl | rfl
+  · rw [hyper_dg2, e, g2]; rfl
+  · rw [hyper_dg3, e, g3]; rfl
+
+/-! ## A top window's arm -/
+
+theorem acc_top {w : ℕ} (hw : w < 3) :
+    (Cmd.eq (sv (.acc 1 (36 + w))) (.add (sv (.acc 1 (35 + w)))
+      (cn (spTopFold (shWin pk m σ (w + 2)) (spTopLo w) (spTopN w)))) : Cmd SphName).Sat rd
+      (sphHonest pk m σ rd bb p) := by
+  have hw' : spWrites 1 (36 + w) = true := by interval_cases w <;> decide
+  have := acc_sat (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ) (q := 1) (s := 36 + w)
+    (by norm_num) (by omega) hw'
+  have hk : shKv pk m σ (36 + w) = shWin pk m σ (w + 2) := by
+    rw [shWin_kv (j := w + 2) (by omega), show 34 + (w + 2) = 36 + w by omega]
+  rw [hk] at this
+  have hc : spCst (36 + w) (shWin pk m σ (w + 2)) 1 = spTopFold (shWin pk m σ (w + 2)) (spTopLo w) (spTopN w) := by
+    interval_cases w <;> simp [spCst, spTopLo, spTopN]
+  rw [hc] at this
+  have hl : spAccLast 1 (36 + w) = some (35 + w) := by
+    interval_cases w <;> simp [spAccLast]
+  unfold spAccEq spAccTerm at this
+  rw [hl] at this
+  by_cases h0 : spTopFold (shWin pk m σ (w + 2)) (spTopLo w) (spTopN w) = 0
+  · simp only [h0, ↓reduceIte] at this
+    show _ = _ + (cn _ : Tm SphName).eval _
+    rw [h0]
+    have h2 : ((cn 0 : Tm SphName).eval (sphHonest pk m σ rd bb p)) = 0 := rfl
+    rw [h2, add_zero]
+    exact this
+  · simp only [h0, ↓reduceIte] at this
+    exact this
+
+theorem top_bit {X : ℕ} {n r : ℕ} (hn : n ≤ 7) (hr : r < n) : X % 2 ^ n / 2 ^ r % 2 = X / 2 ^ r % 2 := by
+  interval_cases n <;> interval_cases r <;> omega
+
+theorem hyper_div_le {c k z : ℕ} (h : z ≤ k) : c * 2 ^ k / 2 ^ z = c * 2 ^ (k - z) := by
+  rw [show c * 2 ^ k = c * 2 ^ (k - z) * 2 ^ z by rw [mul_assoc, ← pow_add, Nat.sub_add_cancel h]]
+  exact Nat.mul_div_cancel _ (by positivity)
+
+/-- **The `q` cells a window above pins**, at the honest words. -/
+theorem topQ_pin {w b z : ℕ} (hw : w ≠ 0) (hw3 : w < 3) (hP : topPart (shTop pk m σ) w = b * 2 ^ (7 * w))
+    (hz1 : 1 ≤ z) (hz : z ≤ spTopLo w) :
+    sphHonest pk m σ rd bb p (.q ((w - 1) * 7 + z - 1)) = Prover.indexWord (b * 2 ^ (spTopLo w - z)) := by
+  show qH (shTop pk m σ) _ = _
+  unfold qH
+  have hlo : spTopLo w = 7 * w := rfl
+  obtain rfl | rfl : w = 1 ∨ w = 2 := by omega
+  · rw [ite_eq_left (by omega), hP, hyper_div_le (by omega)]
+    congr 3
+    omega
+  · rw [ite_eq_right (by omega), hP, hyper_div_le (by omega)]
+    congr 3
+    omega
+
+/-- **A top window's arm holds** at its window of the top leaf. -/
+theorem topArm_sat {w : ℕ} (hw : w < 3) (h : HyperOk pk m σ) :
+    Cmd.SatList rd (sphHonest pk m σ rd bb p) (spTopArm w (shWin pk m σ (w + 2))) := by
+  have hk := h.key 2 (by norm_num)
+  have ht := shTop_lt (pk := pk) (m := m) (σ := σ)
+  have hacc := acc_top (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ) hw
+  have hb : shWin pk m σ (w + 2) = shTop pk m σ / 2 ^ (7 * w) % 2 ^ (7 - w / 2) := shWin_top hw
+  generalize shWin pk m σ (w + 2) = b at hacc hb ⊢
+  have hroot : placedBytes (placeAt 8) [(spDg2 : Tm SphName).eval (sphHonest pk m σ rd bb p),
+      (spDg3 : Tm SphName).eval (sphHonest pk m σ rd bb p)] = shPathNode pk m σ 2 20 := by
+    rw [h.root]; exact hyper_root_cells
+  have hP : topPart (shTop pk m σ) w = b * 2 ^ (7 * w) := by rw [hb]; rfl
+  have hn : spTopN w = 7 - w / 2 := rfl
+  have hlo : spTopLo w = 7 * w := rfl
+  have hH : shHeight 2 = 20 := rfl
+  have hI := shHx_idx (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ)
+  unfold spTopArm
+  rw [Cmd.satList_append]
+  refine ⟨?_, hacc, trivial⟩
+  unfold spTopWindow
+  simp only [Cmd.satList_append]
+  refine ⟨⟨?_, ?_⟩, ?_⟩
+  · rw [Cmd.satList_unroll]
+    intro r _ hr
+    simp only [Cmd.satList_cons, Cmd.satList_nil, and_true]
+    have hr' : r < 7 - w / 2 := hn ▸ hr
+    have ha := topA (ρ := sphHonest pk m σ rd bb p) (top := shTop pk m σ) (w := w) (r := r) (b := b)
+      (z := spTopLo w + r + 1) hw hr' ht hb rfl (fun _ => rfl)
+    have hbit : b / 2 ^ r % 2 = shLeafL pk m σ 2 / 2 ^ (spTopLo w + r + 1 - 1) % 2 := by
+      rw [shLeafL_two, show spTopLo w + r + 1 - 1 = 7 * w + r by omega, hb, top_bit (X := shTop pk m σ / 2 ^ (7 * w)) (by omega) hr',
+        Nat.div_div_eq_div_mul, ← pow_add]
+    have hj : shTop pk m σ / 2 ^ (spTopLo w + r + 1) = shLeafL pk m σ 2 / 2 ^ (spTopLo w + r + 1) := by
+      rw [shLeafL_two]
+    have hz20 : spTopLo w + r + 1 ≤ shHeight 2 := by omega
+    by_cases h20 : spTopLo w + r + 1 = 20
+    · rw [ite_eq_left h20, ite_eq_left h20]
+      refine pathNode_row (l := 2) (by norm_num) hk (by omega) (by omega) ha hj hbit
+        (outs := [spDg2, spDg3]) (p' := 8) (by decide) ?_ hyper_root_limb2
+      rw [h20]
+      exact hroot
+    · rw [ite_eq_right h20, ite_eq_right h20]
+      obtain ⟨c1, c2, c3⟩ := curOut_facts (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ)
+        (l := 2) hk (spTopLo w + r + 1)
+      exact pathNode_row (l := 2) (by norm_num) hk (by omega) hz20 ha hj hbit c1 c2 c3
+  · have h1 := hI.tree w hw
+    have h2 := hI.mid w hw
+    have h3 := hI.hi w hw
+    have h4 := hI.lo w hw
+    rw [hP] at h1 h2 h3 h4
+    refine ⟨?_, ?_, ?_, ?_, trivial⟩
+    · show sphHonest pk m σ rd bb p (.hx (2 + 4 * w)) = word (spBeTree (b * 2 ^ (spTopLo w + 5))) 0
+      rw [h1, spBeTree_eq, word_eq0 (by have := be4_lt (b * 2 ^ (spTopLo w + 5)); omega)]
+      refine congrArg eOfNat192 ?_
+      rw [hlo, show 32 * (b * 2 ^ (7 * w)) = b * 2 ^ (7 * w + 5) by ring]
+    · show sphHonest pk m σ rd bb p (.hx (3 + 4 * w)) = word (spBeTree (b * 2 ^ spTopLo w)) 0
+      rw [h2, spBeTree_eq, word_eq0 (by have := be4_lt (b * 2 ^ spTopLo w); omega), hlo]
+    · show sphHonest pk m σ rd bb p (.hx (4 + 4 * w)) = word (b * 2 ^ spTopLo w / 2 ^ 16 % 256 * 2 ^ 56) 0
+      rw [h3, word_eq0 (by omega), hlo]
+    · show sphHonest pk m σ rd bb p (.hx (5 + 4 * w)) =
+        word (b * 2 ^ spTopLo w / 2 ^ 8 % 256 + b * 2 ^ spTopLo w % 256 * 2 ^ 8) 0
+      rw [h4, word_eq0 (by omega), hlo]
+  · by_cases h0 : w = 0
+    · rw [ite_eq_left h0]; trivial
+    · rw [ite_eq_right h0]
+      rw [Cmd.satList_unroll]
+      intro z hz1 hz2
+      simp only [Cmd.satList_cons, Cmd.satList_nil, and_true]
+      show sphHonest pk m σ rd bb p (.q ((w - 1) * 7 + z - 1)) = (cn (spBeWord (b * 2 ^ (spTopLo w - z))) : Tm SphName).eval _
+      rw [eval_cn_spBeWord]
+      exact topQ_pin h0 hw hP hz1 (by omega)
+
+/-! ## The hypertree -/
+
+theorem lowMatch_sat {l : ℕ} (hl : l < 2) (h : HyperOk pk m σ) :
+    (Cmd.match_ (sv (.win l)) ((List.range 32).map (spLowArm l)) : Cmd SphName).Sat rd
+      (sphHonest pk m σ rd bb p) := by
+  have hlt : shWin pk m σ l < 32 := by
+    interval_cases l
+    · exact shL0_lt
+    · exact shL1_lt
+  refine match_arm' (a := shWin pk m σ l) (by simpa using hlt) rfl ?_
+  rw [List.getElem_map, List.getElem_range]
+  exact lowArm_sat hl h
+
+theorem topMatch_sat {w : ℕ} (hw : w < 3) (h : HyperOk pk m σ) :
+    (Cmd.match_ (sv (.win (w + 2))) ((List.range (spTopArms w)).map (spTopArm w)) : Cmd SphName).Sat rd
+      (sphHonest pk m σ rd bb p) := by
+  have h1 : shWin pk m σ (w + 2) < 2 ^ (7 - w / 2) := by
+    rw [shWin_top hw]; exact Nat.mod_lt _ (Nat.two_pow_pos _)
+  have h2 : spTopArms w = 2 ^ (7 - w / 2) := by interval_cases w <;> rfl
+  refine match_arm' (a := shWin pk m σ (w + 2)) (by simpa [h2] using h1) rfl ?_
+  rw [List.getElem_map, List.getElem_range]
+  exact topArm_sat hw h
+
+/-- **The hypertree holds** at the honest words of a verifying signature, given each layer's call
+(`sp_layer`, proved apart): the lower layers' and the top layer's path dispatches. -/
+theorem spLayers_sat (hv : Sphincs.verifyWithKeccak pk m σ = true)
+    (hcall : ∀ l < 3, (spLayerCall l).Sat rd (sphHonest pk m σ rd bb p)) :
+    Cmd.SatList rd (sphHonest pk m σ rd bb p) spLayers := by
+  have h := hyperOk_of_verify hv
+  unfold spLayers
+  rw [Cmd.satList_append]
+  refine ⟨⟨hcall 0 (by norm_num), lowMatch_sat (by norm_num) h, hcall 1 (by norm_num),
+    lowMatch_sat (by norm_num) h, hcall 2 (by norm_num), trivial⟩, ?_⟩
+  rw [Cmd.satList_unroll]
+  intro w _ hw
+  exact ⟨topMatch_sat hw h, trivial⟩
+
 end Hyper
 
 end
