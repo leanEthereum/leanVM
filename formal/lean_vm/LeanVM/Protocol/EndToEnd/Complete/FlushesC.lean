@@ -476,29 +476,28 @@ def flushesKeccakC : FlushesC :=
         (keccakLimbTerms cell (h = 1)).toList.map (FormC.prod val ·))
     f.memory (address cell) (keccakCnt + cell) (values ++ [FormC.const .zero])) f
   let f := (List.range keccakSlotCells).foldl (fun f k ↦
-    let (lo, hi) := keccakSlotLimbs k
-    let values := [FormC.prod val lo, match hi with
-      | some hi => FormC.prod val hi
-      | none => FormC.const .zero, FormC.const .zero]
+    let values := (keccakSlotLimbs k).map fun
+      | some col => FormC.prod val col
+      | none => FormC.const .zero
     f.memory (FormC.prod fp (oX.getD (k / 2) 0) (k % 2)) (keccakCnt + keccakStateCells + k)
-      values) f
+      (values ++ [FormC.const .zero])) f
   let placed := fun (base : FormC) (k : ℕ) ↦
-    place.zipIdx.foldl (fun form (fl, j) ↦
+    (place.zipIdx.filter fun (_, j) ↦ k < 2 * placedCellsAt (2 * j)).foldl (fun form (fl, j) ↦
       (form.add (FormC.prod fl (out k))).add
         (FormC.sum ((keccakPlaceLimb j k).map fun col ↦ FormC.prod fl col))) base
+  let three := flag keccakFlagState ::
+    (place.zipIdx.filter fun (_, j) ↦ placedCellsAt (2 * j) = 3).map (·.1)
   let base := keccakCnt + keccakReadCells
   (List.range keccakStateCells).foldl (fun f cell ↦
     let lane := fun (l : Option ℕ) ↦ l.map out
-    let lo := layoutLimbC (lane (LeanVM.Semantics.cellLanes false cell).1)
-      (lane (LeanVM.Semantics.cellLanes true cell).1) (flag keccakFlagOutOdd) none
-    let hi := layoutLimbC (lane (LeanVM.Semantics.cellLanes false cell).2)
-      (lane (LeanVM.Semantics.cellLanes true cell).2) (flag keccakFlagOutOdd) none
+    let lo := placed (layoutLimbC (lane (LeanVM.Semantics.cellLanes false cell).1)
+      (lane (LeanVM.Semantics.cellLanes true cell).1) (flag keccakFlagOutOdd) none) (2 * cell)
+    let hi := placed (layoutLimbC (lane (LeanVM.Semantics.cellLanes false cell).2)
+      (lane (LeanVM.Semantics.cellLanes true cell).2) (flag keccakFlagOutOdd) none) (2 * cell + 1)
     let address := FormC.prod fp (c "o_out") cell
-    if cell = 0 then f.memory address (base + cell) [placed lo 0, placed hi 1, FormC.const .zero]
-    else if cell = 1 then
-      f.memoryIfAny [flag keccakFlagOutTwo, flag keccakFlagOutAll] address (base + cell)
-        [placed lo 2, placed hi 3, FormC.const .zero]
-    else f.memoryIfAny [flag keccakFlagOutAll] address (base + cell) [lo, hi, FormC.const .zero]) f
+    if cell < 2 then f.memory address (base + cell) [lo, hi, FormC.const .zero]
+    else if cell = 2 then f.memoryIfAny three address (base + cell) [lo, hi, FormC.const .zero]
+    else f.memoryIfAny [flag keccakFlagState] address (base + cell) [lo, hi, FormC.const .zero]) f
 
 /-- The tables' flushes, symbolically, in opcode order. -/
 def flushesC : Fin 6 → FlushesC
