@@ -7,9 +7,9 @@ public import NativeRustc.Sphincs.ParseBytes
 # The parsed signature from the raw signature's slices
 
 `sigMem` of the signature parsed from raw signature bytes `sb` (`sigMem_eq_bytes`), in the pieces
-a parse assembles it from: the FORS openings (`obytesB sb c`: the path, then the secret), the
-paths (`pbytesB sb`), the layers (`lbytesB sb l`: the chain values, then the counter
-little-endian) and the randomizer, each a slice of `sb`.
+a parse assembles it from: the paths (`pbytesB sb`), the randomizer, the FORS openings
+(`obytesB sb c`: the path, then the secret) and the layers (`lbytesB sb l`: the chain values, then
+the counter little-endian), each a slice of `sb`.
 -/
 
 @[expose] public section
@@ -51,8 +51,8 @@ theorem length_pbytesB {sb : List UInt8} (hsb : sb.length = 6772) : (pbytesB sb)
 
 /-- **The parsed signature in rustc's layout**, from raw 6772 signature bytes. -/
 theorem sigMem_eq_bytes {sb : List UInt8} (hsb : sb.length = 6772) :
-    sigMem (sigOfBytes sb) = ((List.range 17).map (obytesB sb)).flatten ++ (pbytesB sb ++
-      (lbytesB sb 0 ++ (lbytesB sb 1 ++ (lbytesB sb 2 ++ slice sb 0 20)))) := by
+    sigMem (sigOfBytes sb) = pbytesB sb ++ (slice sb 0 20 ++ (((List.range 17).map (obytesB sb)).flatten ++
+      (lbytesB sb 0 ++ (lbytesB sb 1 ++ lbytesB sb 2)))) := by
   have hf : ((sigOfBytes sb).fors.map openingMem).flatten = ((List.range 17).map (obytesB sb)).flatten := by
     rw [SigMemBytes.sig_fors, List.map_map]
     refine congrArg List.flatten (List.map_congr_left fun c _ ↦ ?_)
@@ -76,6 +76,5 @@ theorem sigMem_eq_bytes {sb : List UInt8} (hsb : sb.length = 6772) :
       List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil]
     rw [hl 0 (by decide), hl 1 (by decide), hl 2 (by decide)]
   rw [sigMem, hf, hp, SigMemBytes.sig_randomizer, hL]
-  simp only [List.append_assoc]
 
 end NativeRustc.Sphincs.ParseMem
