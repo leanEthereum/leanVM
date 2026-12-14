@@ -122,27 +122,82 @@ impl F192x4 {
     /// Four consecutive elements.
     #[inline(always)]
     pub fn load(e: &[F192; 4]) -> Self {
-        let plane = |c: fn(&F192) -> u64| {
-            // SAFETY: the module's cfg enables avx2.
-            unsafe { _mm256_set_epi64x(c(&e[3]) as i64, c(&e[2]) as i64, c(&e[1]) as i64, c(&e[0]) as i64) }
-        };
-        Self([plane(|e| e.c0), plane(|e| e.c1), plane(|e| e.c2)])
+        // SAFETY: the module's cfg enables avx2; the array is 96 bytes, three unaligned vector loads.
+        unsafe {
+            // The raw words `r0..r11`, element `i` at `3i..3i + 3`.
+            let p = e.as_ptr().cast::<__m256i>();
+            let (v0, v1, v2) = (
+                _mm256_loadu_si256(p),
+                _mm256_loadu_si256(p.add(1)),
+                _mm256_loadu_si256(p.add(2)),
+            );
+            // Plane `c`'s word `i` is `r[3i + c]`.
+            let c0 = _mm256_blend_epi32::<0xC0>(
+                _mm256_blend_epi32::<0x30>(_mm256_permute4x64_epi64::<0x0C>(v0), v1),
+                _mm256_permute4x64_epi64::<0x40>(v2),
+            );
+            let c1 = _mm256_blend_epi32::<0xC0>(
+                _mm256_blend_epi32::<0x3C>(
+                    _mm256_permute4x64_epi64::<0x01>(v0),
+                    _mm256_permute4x64_epi64::<0x30>(v1),
+                ),
+                _mm256_permute4x64_epi64::<0x80>(v2),
+            );
+            let c2 = _mm256_blend_epi32::<0xF0>(
+                _mm256_blend_epi32::<0x0C>(
+                    _mm256_permute4x64_epi64::<0x02>(v0),
+                    _mm256_permute4x64_epi64::<0x04>(v1),
+                ),
+                _mm256_permute4x64_epi64::<0xC0>(v2),
+            );
+            Self([c0, c1, c2])
+        }
     }
 
     /// The lanes as four consecutive elements.
     #[inline(always)]
     pub fn store(self, dst: &mut [F192; 4]) {
-        // SAFETY: both are 32 bytes.
-        let [c0, c1, c2] = self.0.map(|v| unsafe { std::mem::transmute::<__m256i, [u64; 4]>(v) });
-        *dst = std::array::from_fn(|i| F192::new(c0[i], c1[i], c2[i]));
+        // SAFETY: `F192` is `repr(C)` over three words, so the array is 96 bytes of plain words.
+        unsafe { self.store_raw(dst.as_mut_ptr().cast()) }
     }
 
     /// [`store`](Self::store) into memory not yet written.
     #[inline(always)]
     pub fn write(self, dst: &mut [MaybeUninit<F192>; 4]) {
-        // SAFETY: both are 32 bytes.
-        let [c0, c1, c2] = self.0.map(|v| unsafe { std::mem::transmute::<__m256i, [u64; 4]>(v) });
-        *dst = std::array::from_fn(|i| MaybeUninit::new(F192::new(c0[i], c1[i], c2[i])));
+        // SAFETY: as in `store`; the memory is written whole.
+        unsafe { self.store_raw(dst.as_mut_ptr().cast()) }
+    }
+
+    /// The inverse of [`load`](Self::load), into 96 bytes at `dst`.
+    ///
+    /// # Safety
+    ///
+    /// `dst` must be valid for 96 bytes of writes.
+    #[inline(always)]
+    unsafe fn store_raw(self, dst: *mut __m256i) {
+        let [c0, c1, c2] = self.0;
+        // SAFETY: the module's cfg enables avx2; the caller gives three vectors of room.
+        unsafe {
+            let v0 = _mm256_blend_epi32::<0xC0>(
+                _mm256_blend_epi32::<0x30>(
+                    _mm256_blend_epi32::<0x0C>(c0, _mm256_permute4x64_epi64::<0x00>(c1)),
+                    _mm256_permute4x64_epi64::<0x00>(c2),
+                ),
+                _mm256_permute4x64_epi64::<0x40>(c0),
+            );
+            let v1 =
+                _mm256_blend_epi32::<0x30>(_mm256_blend_epi32::<0x0C>(_mm256_permute4x64_epi64::<0x81>(c1), c2), c0);
+            let v2 = _mm256_blend_epi32::<0x30>(
+                _mm256_blend_epi32::<0x0C>(
+                    _mm256_permute4x64_epi64::<0xC2>(c2),
+                    _mm256_permute4x64_epi64::<0x0C>(c0),
+                ),
+                _mm256_permute4x64_epi64::<0x30>(c1),
+            );
+            _mm256_storeu_si256(dst, v0);
+            _mm256_storeu_si256(dst.add(1), v1);
+            _mm256_storeu_si256(dst.add(2), v2);
+        }
     }
 
     pub fn to_array(self) -> [F192; 4] {

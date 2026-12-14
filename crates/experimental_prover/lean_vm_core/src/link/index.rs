@@ -154,29 +154,79 @@ impl Tail {
     }
 }
 
+/// Writes the entries `start..start + out.len()` of an array into `out`.
+pub type Fill<'a> = Box<dyn Fn(usize, &mut [MaybeUninit<F192>]) + Sync + 'a>;
+
+/// An array's stored entries: held, or computed a range at a time where the first round reads them, which saves
+/// writing and reading them whole.
+enum Head<'a> {
+    Stored(Vec<F192>),
+    Lazy { len: usize, fill: Fill<'a> },
+}
+
 /// An array of the summand: its stored entries, then its tail.
-pub struct Array {
-    pub head: Vec<F192>,
+pub struct Array<'a> {
+    head: Head<'a>,
     pub tail: Tail,
 }
 
-impl From<Vec<F192>> for Array {
+impl From<Vec<F192>> for Array<'_> {
     fn from(head: Vec<F192>) -> Self {
-        Self { head, tail: Tail::Zero }
+        Self::new(head, Tail::Zero)
     }
 }
 
-impl Array {
+impl<'a> Array<'a> {
+    pub fn new(head: Vec<F192>, tail: Tail) -> Self {
+        Self {
+            head: Head::Stored(head),
+            tail,
+        }
+    }
+
+    /// An array whose `len` stored entries `fill` computes.
+    pub fn lazy(len: usize, fill: Fill<'a>, tail: Tail) -> Self {
+        Self {
+            head: Head::Lazy { len, fill },
+            tail,
+        }
+    }
+
+    /// The number of stored entries.
+    fn head_len(&self) -> usize {
+        match &self.head {
+            Head::Stored(head) => head.len(),
+            Head::Lazy { len, .. } => *len,
+        }
+    }
+
+    /// The stored entries `range`, computed into `scratch` if they are not held.
+    fn head_range<'s>(&'s self, range: std::ops::Range<usize>, scratch: &'s mut Vec<MaybeUninit<F192>>) -> &'s [F192] {
+        match &self.head {
+            Head::Stored(head) => &head[range],
+            Head::Lazy { fill, .. } => {
+                scratch.resize_with(range.len(), MaybeUninit::uninit);
+                fill(range.start, &mut scratch[..range.len()]);
+                // SAFETY: `fill` wrote every entry.
+                unsafe { scratch[..range.len()].assume_init_ref() }
+            }
+        }
+    }
+
     /// The indices, of `size`, where it can be nonzero.
     fn len(&self, size: usize) -> usize {
         match self.tail {
-            Tail::Zero => self.head.len(),
+            Tail::Zero => self.head_len(),
             _ => size,
         }
     }
 
     fn get(&self, j: usize) -> F192 {
-        self.head.get(j).copied().unwrap_or_else(|| self.tail.at(j))
+        if j < self.head_len() {
+            self.head_range(j..j + 1, &mut Vec::new())[0]
+        } else {
+            self.tail.at(j)
+        }
     }
 }
 
@@ -383,19 +433,27 @@ impl Sums {
 
 /// The first round's polynomial, over `size` indices.
 fn first_round(arrays: &[Array], terms: &[Term], size: usize) -> [F192; 3] {
-    let views: Vec<View> = (arrays.iter())
-        .map(|a| View {
-            head: &a.head,
-            offset: 0,
-            len: a.len(size),
-            tail: &a.tail,
-        })
-        .collect();
-    let lens: Vec<usize> = views.iter().map(|v| v.len).collect();
+    let lens: Vec<usize> = arrays.iter().map(|a| a.len(size)).collect();
     parallel::fold_reduce(
         task_pairs(&lens, terms).div_ceil(TASK_PAIRS),
         || Sums::new(terms),
-        |acc, task| acc.add(terms, &views, task * TASK_PAIRS..(task + 1) * TASK_PAIRS),
+        |acc, task| {
+            let offset = 2 * task * TASK_PAIRS;
+            let mut scratch: Vec<Vec<MaybeUninit<F192>>> = arrays.iter().map(|_| Vec::new()).collect();
+            let views: Vec<View> = (arrays.iter().zip(&lens))
+                .zip(&mut scratch)
+                .map(|((a, &len), scratch)| {
+                    let n = a.head_len();
+                    View {
+                        head: a.head_range(offset.min(n)..(offset + 2 * TASK_PAIRS).min(n), scratch),
+                        offset,
+                        len: len.saturating_sub(offset),
+                        tail: &a.tail,
+                    }
+                })
+                .collect();
+            acc.add(terms, &views, 0..TASK_PAIRS);
+        },
         Sums::combine,
     )
     .poly(terms)
@@ -403,10 +461,10 @@ fn first_round(arrays: &[Array], terms: &[Term], size: usize) -> [F192; 3] {
 
 /// Bind the lowest variable of every array, of `size` indices, at `x`, and sum the next round's polynomial, in one
 /// pass: a task folds its range of every array and sums the terms over it while it is in cache.
-fn fold_round(arrays: &[Array], terms: &[Term], x: F192, size: usize) -> (Vec<Array>, [F192; 3]) {
+fn fold_round(arrays: &[Array], terms: &[Term], x: F192, size: usize) -> (Vec<Array<'static>>, [F192; 3]) {
     let half = size / 2;
     let tails: Vec<Tail> = arrays.iter().map(|a| a.tail.fold(x)).collect();
-    let lens: Vec<usize> = arrays.iter().map(|a| a.head.len().div_ceil(2)).collect();
+    let lens: Vec<usize> = arrays.iter().map(|a| a.head_len().div_ceil(2)).collect();
     let mut out: Vec<Vec<MaybeUninit<F192>>> = lens.iter().map(|&n| primitives::uninit_vec(n)).collect();
     let ptrs: Vec<parallel::SendPtr<MaybeUninit<F192>>> =
         out.iter_mut().map(|o| parallel::SendPtr(o.as_mut_ptr())).collect();
@@ -420,23 +478,28 @@ fn fold_round(arrays: &[Array], terms: &[Term], x: F192, size: usize) -> (Vec<Ar
         |acc, task| {
             let range = task * TASK_PAIRS..(task + 1) * TASK_PAIRS;
             let offset = 2 * range.start;
+            let mut scratch: Vec<Vec<MaybeUninit<F192>>> = arrays.iter().map(|_| Vec::new()).collect();
             let views: Vec<View> = (arrays.iter().zip(&tails))
                 .zip(ptrs.iter().zip(&lens))
-                .map(|((a, tail), (ptr, &n))| {
+                .zip(&mut scratch)
+                .map(|(((a, tail), (ptr, &n)), scratch)| {
                     let (lo, hi) = (offset.min(n), (2 * range.end).min(n));
                     // SAFETY: entries `lo..hi` of this array are this task's alone.
                     let dst = unsafe { std::slice::from_raw_parts_mut(ptr.0.add(lo), hi - lo) };
+                    // The stored entries these outputs read, from `2lo`.
+                    let head_len = a.head_len();
+                    let head = a.head_range((2 * lo).min(head_len)..(2 * hi).min(head_len), scratch);
                     // The outputs of whole stored pairs, then the last one's, which can take its second from the tail.
-                    let full = (a.head.len() / 2).clamp(lo, hi);
+                    let full = (head_len / 2).clamp(lo, hi);
                     let (whole, rest) = dst.split_at_mut(full - lo);
                     if full > lo {
-                        fold_adjacent(whole, &a.head[2 * lo..2 * full], x);
+                        fold_adjacent(whole, &head[..2 * (full - lo)], x);
                     }
                     for (j, o) in rest.iter_mut().enumerate() {
-                        let i = 2 * (full + j);
+                        let i = 2 * (full + j) - 2 * lo;
                         let (a0, a1) = (
-                            a.head[i],
-                            a.head.get(i + 1).copied().unwrap_or_else(|| a.tail.at(i + 1)),
+                            head[i],
+                            head.get(i + 1).copied().unwrap_or_else(|| a.tail.at(2 * lo + i + 1)),
                         );
                         o.write(a0 + x * (a0 + a1));
                     }
@@ -465,7 +528,7 @@ fn fold_round(arrays: &[Array], terms: &[Term], x: F192, size: usize) -> (Vec<Ar
         // entry: `pairs ≥ ⌈n/2⌉` for each array's `n` entries.
         .map(|head| unsafe { primitives::assume_init_vec(head) })
         .zip(tails)
-        .map(|(head, tail)| Array { head, tail })
+        .map(|(head, tail)| Array::new(head, tail))
         .collect();
     (arrays, sums.poly(terms))
 }
@@ -474,12 +537,12 @@ fn fold_round(arrays: &[Array], terms: &[Term], x: F192, size: usize) -> (Vec<Ar
 /// challenge.
 pub fn prove(
     n_vars: usize,
-    mut arrays: Vec<Array>,
+    mut arrays: Vec<Array<'_>>,
     terms: &[Term],
     round: &mut dyn FnMut(&[F192]) -> F192,
 ) -> IndexEnd {
     assert!(
-        arrays.iter().all(|a| a.head.len() <= 1 << n_vars),
+        arrays.iter().all(|a| a.head_len() <= 1 << n_vars),
         "an array past 2^{n_vars}"
     );
     let mut size = 1usize << n_vars;
@@ -1278,15 +1341,12 @@ mod tests {
                     let head: Vec<F192> = (0..len.min(size))
                         .map(|j| if t == 0 || j % 7 == 3 { rng.ext() } else { tail.at(j) })
                         .collect();
-                    Array {
-                        head,
-                        tail: tail.clone(),
-                    }
+                    Array::new(head, tail.clone())
                 })
                 .collect();
             let full: Vec<Vec<F192>> = (heads.iter())
                 .map(|a| match a.tail {
-                    Tail::Zero => a.head.clone(),
+                    Tail::Zero => (0..a.head_len()).map(|j| a.get(j)).collect(),
                     _ => (0..size).map(|j| a.get(j)).collect(),
                 })
                 .collect();
@@ -1317,6 +1377,19 @@ mod tests {
                 (polys, end.values, end.claim)
             };
             let stored = run(full.into_iter().map(Array::from).collect());
+            // The same arrays, their stored entries computed a range at a time.
+            let lazy = (heads.iter())
+                .map(|a| {
+                    let held: Vec<F192> = (0..a.head_len()).map(|j| a.get(j)).collect();
+                    let fill: Fill = Box::new(move |start, out| {
+                        for (o, &v) in out.iter_mut().zip(&held[start..]) {
+                            o.write(v);
+                        }
+                    });
+                    Array::lazy(a.head_len(), fill, a.tail.clone())
+                })
+                .collect();
+            assert_eq!(run(lazy), stored, "lazy, n {n}");
             assert_eq!(run(heads), stored, "n {n}");
         }
     }

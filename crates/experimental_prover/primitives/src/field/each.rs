@@ -2,14 +2,14 @@
 //! Every operand is a contiguous slice, so the vector forms load it straight from memory.
 
 use super::{F64, F192};
-#[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
+#[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
 use super::{F64x8, F192x8, Prod8};
 
 /// `out[i] = c·x[i]`.
 #[inline]
 pub fn scale_each(out: &mut [F192], c: F192, x: &[F192]) {
     assert_eq!(out.len(), x.len());
-    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
+    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
     let (out, x) = {
         let ((o8, o_r), (x8, x_r)) = (out.as_chunks_mut::<8>(), x.as_chunks::<8>());
         let c8 = F192x8::splat(c);
@@ -27,7 +27,7 @@ pub fn scale_each(out: &mut [F192], c: F192, x: &[F192]) {
 #[inline]
 pub fn mul_each(out: &mut [F192], x: &[F192]) {
     assert_eq!(out.len(), x.len());
-    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
+    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
     let (out, x) = {
         let ((o8, o_r), (x8, x_r)) = (out.as_chunks_mut::<8>(), x.as_chunks::<8>());
         for (o, x) in o8.iter_mut().zip(x8) {
@@ -44,7 +44,7 @@ pub fn mul_each(out: &mut [F192], x: &[F192]) {
 #[inline]
 pub fn mul_base_each(out: &mut [F192], k: &[F64]) {
     assert_eq!(out.len(), k.len());
-    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
+    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
     let (out, k) = {
         let ((o8, o_r), (k8, k_r)) = (out.as_chunks_mut::<8>(), k.as_chunks::<8>());
         for (o, k) in o8.iter_mut().zip(k8) {
@@ -63,7 +63,7 @@ pub fn mul_base_each(out: &mut [F192], k: &[F64]) {
 /// `out[i] = constant + Σ coef·col[i]` over the `(coef, col)` of `terms`, each `col` as long as `out`.
 #[inline]
 pub fn affine_each<'a>(out: &mut [F192], constant: F192, terms: impl Iterator<Item = (F192, &'a [F64])> + Clone) {
-    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
+    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
     let (out, start) = {
         let (o8, _) = out.as_chunks_mut::<8>();
         let c8 = F192x8::splat(constant);
@@ -78,7 +78,7 @@ pub fn affine_each<'a>(out: &mut [F192], constant: F192, terms: impl Iterator<It
         let start = 8 * o8.len();
         (&mut out[start..], start)
     };
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f")))]
+    #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2")))]
     let start = 0;
     for (i, o) in out.iter_mut().enumerate() {
         let mut acc = super::F192Unreduced::ZERO;

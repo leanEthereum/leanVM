@@ -316,7 +316,7 @@ pub fn xor_into8(out: &mut [F192; 8], add: &[F192; 8]) {
 #[inline]
 pub fn fold_adjacent<'o>(out: &'o mut [core::mem::MaybeUninit<F192>], x: &[F192], r: F192) -> &'o mut [F192] {
     assert_eq!(x.len(), 2 * out.len(), "a pair per output");
-    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
+    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
     let (out8, x16) = {
         let ((o8, o_r), (x16, x_r)) = (out.as_chunks_mut::<8>(), x.as_chunks::<16>());
         let r8 = F192x8::splat(r);
@@ -332,7 +332,7 @@ pub fn fold_adjacent<'o>(out: &'o mut [core::mem::MaybeUninit<F192>], x: &[F192]
         }
         (o_r, x_r)
     };
-    #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f")))]
+    #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2")))]
     let (out8, x16) = (&mut out[..], x);
     for (o, p) in out8.iter_mut().zip(x16.as_chunks::<2>().0) {
         o.write(p[0] + r * (p[0] + p[1]));
@@ -341,17 +341,40 @@ pub fn fold_adjacent<'o>(out: &'o mut [core::mem::MaybeUninit<F192>], x: &[F192]
     unsafe { out.assume_init_mut() }
 }
 
+/// `out[i] = lo[i] + r·(lo[i] + hi[i])`: two rows folded at `r`, with no product where they agree.
+#[inline]
+pub fn fold_slices(out: &mut [core::mem::MaybeUninit<F192>], lo: &[F192], hi: &[F192], r: F192) {
+    assert!(lo.len() == out.len() && hi.len() == out.len(), "a pair per output");
+    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
+    if let n @ 8.. = out.len() {
+        let r8 = F192x8::splat(r);
+        // Eight at a time, the last window overlapping the one before it where `n` is no multiple of eight.
+        let starts = (0..n - 7).step_by(8).chain((n % 8 != 0).then_some(n - 8));
+        for at in starts {
+            let a = F192x8::from_array(lo[at..at + 8].try_into().unwrap());
+            let b = F192x8::from_array(hi[at..at + 8].try_into().unwrap());
+            for (slot, v) in out[at..at + 8].iter_mut().zip((a + r8 * (a + b)).to_array()) {
+                slot.write(v);
+            }
+        }
+        return;
+    }
+    for ((o, &a), &b) in out.iter_mut().zip(lo).zip(hi) {
+        o.write(if a == b { a } else { a + r * (a + b) });
+    }
+}
+
 /// `[Σ x0·y0, Σ x1·y1, Σ (x0 + x1)·(y0 + y1)]` over the adjacent pairs `(x[2i], x[2i + 1])` and `(y[2i], y[2i + 1])`
 /// of two slices of one even length, unreduced.
 #[inline]
 pub fn adjacent_products(x: &[F192], y: &[F192]) -> [F192Unreduced; 3] {
     assert!(x.len() == y.len() && x.len().is_multiple_of(2), "pairs of one length");
     let mut sums = [F192Unreduced::ZERO; 3];
-    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
+    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
     let (x, y) = {
         let ((x16, x_r), (y16, y_r)) = (x.as_chunks::<16>(), y.as_chunks::<16>());
         if !x16.is_empty() {
-            let mut acc = [Acc8::ZERO; 3];
+            let mut acc = [Prod8::ZERO; 3];
             let split = |v: &[F192; 16]| {
                 let (lo, hi) = v.split_at(8);
                 F192x8::even_odd(
@@ -960,6 +983,29 @@ mod tests {
             acc ^= msg_lone8_ext(&x0, &y0);
             acc ^= msg_lone8_ext(&x1, &y1);
             assert_eq!(acc.reduce(), x0[0] * y1[0] + dot(&x0, &y0) + dot(&x1, &y1));
+        }
+    }
+
+    #[test]
+    fn folded_slices_match_the_scalar_fold() {
+        let mut rng = StdRng::seed_from_u64(0xF01D);
+        for len in [0usize, 1, 7, 8, 9, 15, 16, 17, 23, 40] {
+            let lo: Vec<F192> = (0..len).map(|_| rng.random()).collect();
+            let mut hi: Vec<F192> = (0..len).map(|_| rng.random()).collect();
+            if len > 2 {
+                hi[1] = lo[1];
+            }
+            let r: F192 = rng.random();
+            let mut out = vec![core::mem::MaybeUninit::uninit(); len];
+            fold_slices(&mut out, &lo, &hi, r);
+            for (i, o) in out.iter().enumerate() {
+                // SAFETY: `fold_slices` wrote every output.
+                assert_eq!(
+                    unsafe { o.assume_init() },
+                    lo[i] + r * (lo[i] + hi[i]),
+                    "length {len}, at {i}"
+                );
+            }
         }
     }
 

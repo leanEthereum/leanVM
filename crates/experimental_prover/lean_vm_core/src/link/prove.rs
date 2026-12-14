@@ -14,7 +14,7 @@ use crate::cpu::{Layout, keccak_column};
 use crate::form::{ColumnClaim, Form};
 use crate::tables::{self, Links, Table};
 use ::pcs::{RingPiece, RingSwitchClaim, StackClaim};
-use primitives::field::{F64, F192, F192Unreduced, each, index_mle};
+use primitives::field::{F64, F64x8, F192, F192Unreduced, F192x8, each, index_mle};
 use primitives::multilinear::{eq_table, mle_eval_many_par};
 use primitives::transcript::ProverState;
 use std::borrow::Cow;
@@ -292,6 +292,46 @@ fn tabulate_powers_in<W>(
                 }
             })
         })
+    }
+}
+
+/// The memory term's table `γ_0·g^j + γ_4 + Σ γ_{l + 1}·m_l[j]` on the cells `j < 2^log_mem` and `γ_0·g^j` past them,
+/// for the indices `start..start + out.len()`, into `out`.
+fn fill_y_mem(gm: &[F192; 5], mem: &[&[F64]], log_mem: usize, start: usize, out: &mut [std::mem::MaybeUninit<F192>]) {
+    let cells = 1usize << log_mem;
+    let mut g = primitives::field::g_pow(start);
+    for (b, block) in out.chunks_mut(8).enumerate() {
+        let j = start + 8 * b;
+        if block.len() == 8 && j + 8 <= cells {
+            let g_j: [F64; 8] = std::array::from_fn(|_| {
+                let g_j = g;
+                g = primitives::field::mul_by_g(g);
+                g_j
+            });
+            let mut acc = F192x8::splat(gm[0]).mul_base_unreduced(F64x8::from_array(&g_j));
+            for (l, column) in mem.iter().enumerate() {
+                let k: &[F64; 8] = column[j..j + 8].try_into().unwrap();
+                acc ^= F192x8::splat(gm[l + 1]).mul_base_unreduced(F64x8::from_array(k));
+            }
+            let y = (acc.reduce_lanes() + F192x8::splat(gm[4])).to_array();
+            for (o, y) in block.iter_mut().zip(y) {
+                o.write(y);
+            }
+            continue;
+        }
+        for (k, o) in block.iter_mut().enumerate() {
+            let y = gm[0].mul_base_unreduced(g);
+            g = primitives::field::mul_by_g(g);
+            let j = j + k;
+            o.write(if j < cells {
+                let cell = (1..4).fold(F192Unreduced::ZERO, |sum, l| {
+                    sum ^ gm[l].mul_base_unreduced(mem[l - 1][j])
+                });
+                (y ^ cell).reduce() + gm[4]
+            } else {
+                y.reduce()
+            });
+        }
     }
 }
 
@@ -595,31 +635,26 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
         let gm = ch.gamma_mem;
         let mem = &columns[MEMORY_0..=MEMORY_2];
         // The word table, `c_0 + y·c_1 + y^2·c_2` per cell: the three memory columns' limbs as they are.
-        let words = {
-            let (m0, m1, m2) = (
-                &mem[0][..1 << log_mem],
-                &mem[1][..1 << log_mem],
-                &mem[2][..1 << log_mem],
-            );
-            tabulate(1 << log_mem, |j| F192::new(m0[j].0, m1[j].0, m2[j].0))
-        };
-        // Each task reads its memory cells as one run of each column.
-        let cells = |r: std::ops::Range<usize>| {
-            let (start, end) = (r.start.min(1 << log_mem), r.end.min(1 << log_mem));
-            (start, [0, 1, 2].map(|l| &mem[l][start..end]))
-        };
-        // Each entry's mixed products are summed unreduced and reduced once.
-        let y_mem = tabulate_powers_in(mem_len, cells, |(start, [m0, m1, m2]), j, g_j| {
-            let y = gm[0].mul_base_unreduced(g_j);
-            if j < 1 << log_mem {
-                let u = j - start;
-                let cell =
-                    gm[1].mul_base_unreduced(m0[u]) ^ gm[2].mul_base_unreduced(m1[u]) ^ gm[3].mul_base_unreduced(m2[u]);
-                (y ^ cell).reduce() + gm[4]
-            } else {
-                y.reduce()
-            }
-        });
+        let words = Array::lazy(
+            1 << log_mem,
+            Box::new(|start, out| {
+                let cells = [0, 1, 2].map(|l| &mem[l][start..start + out.len()]);
+                for (i, o) in out.iter_mut().enumerate() {
+                    o.write(F192::new(cells[0][i].0, cells[1][i].0, cells[2][i].0));
+                }
+            }),
+            Tail::Zero,
+        );
+        // The memory term's table, `γ_0·g^j + γ_4 + Σ γ_{l + 1}·m_l[j]` on the cells: each entry's mixed products are
+        // summed unreduced and reduced once.
+        let y_mem = Array::lazy(
+            mem_len,
+            Box::new(|start, out| fill_y_mem(&gm, mem, log_mem, start, out)),
+            Tail::Powers {
+                c: gm[0],
+                ratio: F64::G,
+            },
+        );
         // The program side's targets: `X_ω` under the rows' weight and `P_fp` under `ω·fp`, each weighing an
         // instruction's slots by its opcode.
         let a = &ch.alpha_bc;
@@ -672,26 +707,20 @@ pub(crate) fn prove(ps: &mut ProverState, layout: &Layout, columns: &[&[F64]], p
             states.into(),
             nexts.into(),
             w_mem.into(),
-            Array {
-                head: y_mem,
-                tail: powers(gm[0]),
-            },
+            y_mem,
             w_bc.into(),
-            Array {
-                head: x_bc,
-                tail: powers(x_g),
-            },
-            Array {
-                head: Vec::new(),
-                tail: Tail::Eq(ShiftEq::new(F192::ONE, F192::ZERO, ch.zeta.clone())),
-            },
-            Array {
-                head: Vec::new(),
-                tail: Tail::Eq(ShiftEq::new(F192::ZERO, F192::ONE, ch.zeta.clone())),
-            },
+            Array::new(x_bc, powers(x_g)),
+            Array::new(
+                Vec::new(),
+                Tail::Eq(ShiftEq::new(F192::ONE, F192::ZERO, ch.zeta.clone())),
+            ),
+            Array::new(
+                Vec::new(),
+                Tail::Eq(ShiftEq::new(F192::ZERO, F192::ONE, ch.zeta.clone())),
+            ),
             vec![payload].into(),
             v_word.into(),
-            words.into(),
+            words,
             w_fp.into(),
             p_fp.into(),
         ];

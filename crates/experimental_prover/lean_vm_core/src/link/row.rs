@@ -28,7 +28,7 @@ use super::base::Base;
 use super::pointer::{ChunkEq, Chunks, NO_INDEX, Shifts, SplitEq, eval_chunk, mirror};
 use super::{at, fold};
 use primitives::bit_fold::fold_sparse_bits;
-use primitives::field::{F192, F192Unreduced};
+use primitives::field::{F192, F192Unreduced, fold_adjacent, fold_slices};
 use std::mem::MaybeUninit;
 
 /// Room for the coefficients of one round: degree `max(d + 2, 4) ≤ 11`.
@@ -307,10 +307,12 @@ impl CleanEq {
     /// The product over the set `codes`.
     #[inline(always)]
     fn at(&self, codes: &[u32; CLEAN_BLOCKS]) -> F192 {
-        match self.blocks.as_slice() {
-            [a] => a[codes[0] as usize],
-            [a, b] => a[codes[0] as usize] * b[codes[1] as usize],
-            blocks => (blocks.iter().zip(codes)).map(|(b, &c)| b[c as usize]).product(),
+        let get = |b: usize| self.blocks[b][codes[b] as usize];
+        match self.blocks.len() {
+            1 => get(0),
+            2 => get(0) * get(1),
+            3 => get(0) * get(1) * get(2),
+            _ => (get(0) * get(1)) * (get(2) * get(3)),
         }
     }
 }
@@ -545,6 +547,17 @@ fn add_mul_pair(acc: &mut Poly, acc_len: usize, p: &Poly, len: usize, pair: (F19
     acc_len.max(len + 1)
 }
 
+/// `acc ← acc + p·f` for the linear `f` through `pair`, left unreduced: `p` of `len` coefficients, `len + 1` of `acc`.
+#[inline(always)]
+fn add_mul_pair_unreduced(acc: &mut [F192Unreduced], p: &[F192], len: usize, pair: (F192, F192)) {
+    let (a, b) = (pair.0, pair.0 + pair.1);
+    acc[0] ^= p[0].mul_unreduced(a);
+    for j in 1..len {
+        acc[j] ^= p[j].mul_unreduced(a) ^ p[j - 1].mul_unreduced(b);
+    }
+    acc[len] ^= p[len - 1].mul_unreduced(b);
+}
+
 /// The product of the linear functions through two pairs.
 #[inline(always)]
 fn pair_product(a: (F192, F192), b: (F192, F192)) -> [F192; 3] {
@@ -636,7 +649,8 @@ fn pointer_pair(
     }
     let s = clean.at(&codes);
     if p_live {
-        let t = product(&factors[start..n]);
+        // `add_tail` reads the product's `X` coefficient only for a pointer that has one itself, or under `x1`.
+        let t = product_x(&factors[start..n], x1 || len > 1);
         add_tail(acc, &p[..len], s, &t[..n - start + 1], x1);
     }
     if let Some((act_acc, c)) = act {
@@ -1531,7 +1545,10 @@ impl<'a> Column<'a> {
             values = rest;
             let (lo, hi) = (self.view(2 * k), self.view(2 * k + 1));
             let (lo_len, hi_len) = (lo.values.len(), hi.values.len());
-            for (j, o) in row.iter_mut().enumerate() {
+            // Where both rows store the slot, a fold of the two stored values.
+            let both = row.len().min(lo_len).min(hi_len);
+            fold_slices(&mut row[..both], &lo.values[..both], &hi.values[..both], x);
+            for (j, o) in row.iter_mut().enumerate().skip(both) {
                 let a = if j < lo_len {
                     lo.values[j]
                 } else {
@@ -1806,6 +1823,8 @@ impl<'a> State<'a> {
         let len = (chunks.d() + 2).max(4);
         let mut factored = [F192Unreduced::ZERO; MAX_COEFFS];
         let mut under_one = [F192Unreduced::ZERO; MAX_COEFFS];
+        // The pairs from `whole` on, weighted by their own `ω` and `act`, summed unreduced.
+        let mut weighted_sum = [F192Unreduced::ZERO; MAX_COEFFS];
         let range = task * per_task..pairs.min((task + 1) * per_task);
         let window = self.base.window(2 * range.start, 2 * range.end);
         // Each word column's words on the task's pairs, as one run.
@@ -1897,12 +1916,15 @@ impl<'a> State<'a> {
                 for (o, c) in under_omega.iter_mut().zip(&cert) {
                     *o += c.reduce();
                 }
-                add_mul_pair(acc, 0, &under_omega, len, omega);
+                add_mul_pair_unreduced(&mut weighted_sum, &under_omega, len, omega);
                 if self.any_act {
                     let under_act = cols_act.map(F192Unreduced::reduce);
-                    add_mul_pair(acc, 0, &under_act, len, act);
+                    add_mul_pair_unreduced(&mut weighted_sum, &under_act, len, act);
                 }
             }
+        }
+        for (a, w) in acc.iter_mut().zip(weighted_sum).take(len + 1) {
+            *a += w.reduce();
         }
         if range.start < whole {
             let factored = factored.map(F192Unreduced::reduce);
@@ -2347,8 +2369,13 @@ impl<'a> State<'a> {
         self.omega = unsafe {
             primitives::filled_vec(support, |out| {
                 parallel::chunks_mut(out, ROW_BLOCK, |task, chunk| {
-                    for (j, o) in chunk.iter_mut().enumerate() {
-                        let k = task * ROW_BLOCK + j;
+                    let start = task * ROW_BLOCK;
+                    // The pairs wholly inside `ω`, then the one that reaches past its end.
+                    let whole = (omega.len() / 2).saturating_sub(start).min(chunk.len());
+                    let (head, tail) = chunk.split_at_mut(whole);
+                    fold_adjacent(head, &omega[2 * start..2 * (start + whole)], x);
+                    for (j, o) in tail.iter_mut().enumerate() {
+                        let k = start + whole + j;
                         o.write(fold(at(omega, 2 * k), at(omega, 2 * k + 1), x));
                     }
                 });

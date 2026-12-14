@@ -86,7 +86,7 @@ impl F192 {
     }
 
     /// Product without the base-field reduction, for XOR accumulation.
-    #[inline]
+    #[inline(always)]
     pub fn mul_unreduced(self, rhs: Self) -> F192Unreduced {
         #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
         {
@@ -94,8 +94,7 @@ impl F192 {
         }
         #[cfg(all(target_arch = "x86_64", target_feature = "pclmulqdq"))]
         {
-            // SAFETY: pclmulqdq is enabled at compile time.
-            unsafe { x86_64::mul_unreduced(self, rhs) }
+            x86_64::mul_unreduced(self, rhs)
         }
         #[cfg(not(any(
             all(target_arch = "aarch64", target_feature = "aes"),
@@ -200,7 +199,7 @@ impl F192 {
 
 impl Add for F192 {
     type Output = Self;
-    #[inline]
+    #[inline(always)]
     fn add(self, rhs: Self) -> Self {
         Self {
             c0: self.c0 ^ rhs.c0,
@@ -211,7 +210,7 @@ impl Add for F192 {
 }
 
 impl AddAssign for F192 {
-    #[inline]
+    #[inline(always)]
     fn add_assign(&mut self, rhs: Self) {
         self.c0 ^= rhs.c0;
         self.c1 ^= rhs.c1;
@@ -228,7 +227,7 @@ impl From<F64> for F192 {
 
 impl Mul for F192 {
     type Output = Self;
-    #[inline]
+    #[inline(always)]
     fn mul(self, rhs: Self) -> Self {
         #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
         {
@@ -242,7 +241,7 @@ impl Mul for F192 {
 }
 
 impl MulAssign for F192 {
-    #[inline]
+    #[inline(always)]
     fn mul_assign(&mut self, rhs: Self) {
         *self = *self * rhs;
     }
@@ -439,7 +438,7 @@ impl F192Unreduced {
     }
 
     /// Reduce each coefficient modulo the base polynomial.
-    #[inline]
+    #[inline(always)]
     pub fn reduce(self) -> F192 {
         #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
         {
@@ -447,8 +446,7 @@ impl F192Unreduced {
         }
         #[cfg(all(target_arch = "x86_64", target_feature = "pclmulqdq", target_feature = "ssse3"))]
         {
-            // SAFETY: ssse3 is enabled at compile time.
-            unsafe { x86_64::reduce(self) }
+            x86_64::reduce(self)
         }
         #[cfg(not(any(
             all(target_arch = "aarch64", target_feature = "aes"),
@@ -465,7 +463,7 @@ impl F192Unreduced {
 
 impl From<F192> for F192Unreduced {
     /// Embed a reduced element: each coefficient is its own 128-bit polynomial.
-    #[inline]
+    #[inline(always)]
     fn from(e: F192) -> Self {
         Self {
             coeffs: e.to_limbs().map(|c| [c, 0]),
@@ -475,7 +473,7 @@ impl From<F192> for F192Unreduced {
 
 impl BitXor for F192Unreduced {
     type Output = Self;
-    #[inline]
+    #[inline(always)]
     fn bitxor(mut self, rhs: Self) -> Self {
         self ^= rhs;
         self
@@ -483,7 +481,7 @@ impl BitXor for F192Unreduced {
 }
 
 impl BitXorAssign for F192Unreduced {
-    #[inline]
+    #[inline(always)]
     fn bitxor_assign(&mut self, rhs: Self) {
         for (acc, x) in self.coeffs.as_flattened_mut().iter_mut().zip(rhs.coeffs.as_flattened()) {
             *acc ^= x;
@@ -718,23 +716,25 @@ pub mod x86_64 {
     }
 
     /// The y-folded Karatsuba product of one pair.
-    #[inline]
-    #[target_feature(enable = "pclmulqdq")]
+    #[inline(always)]
     fn karatsuba(a: F192, b: F192) -> [__m128i; 3] {
-        // Operand registers, as in the module table.
-        let (a01, b01) = (pair(a.c0, a.c1), pair(b.c0, b.c1));
-        let (at, bt) = (pair(a.c2, a.c0 ^ a.c1), pair(b.c2, b.c0 ^ b.c1));
-        // XOR the broadcast c2 into both qwords of r01.
-        let a_s = _mm_xor_si128(a01, _mm_unpacklo_epi64(at, at));
-        let b_s = _mm_xor_si128(b01, _mm_unpacklo_epi64(bt, bt));
-        // The six base products, two per register pair.
-        let p0 = _mm_clmulepi64_si128::<0x00>(a01, b01);
-        let p1 = _mm_clmulepi64_si128::<0x11>(a01, b01);
-        let p02 = _mm_clmulepi64_si128::<0x00>(a_s, b_s);
-        let p12 = _mm_clmulepi64_si128::<0x11>(a_s, b_s);
-        let p2 = _mm_clmulepi64_si128::<0x00>(at, bt);
-        let p01 = _mm_clmulepi64_si128::<0x11>(at, bt);
-        fold(p0, p1, p2, p01, p02, p12, |x, y| _mm_xor_si128(x, y))
+        // SAFETY: the module's cfg enables pclmulqdq.
+        unsafe {
+            // Operand registers, as in the module table.
+            let (a01, b01) = (pair(a.c0, a.c1), pair(b.c0, b.c1));
+            let (at, bt) = (pair(a.c2, a.c0 ^ a.c1), pair(b.c2, b.c0 ^ b.c1));
+            // XOR the broadcast c2 into both qwords of r01.
+            let a_s = _mm_xor_si128(a01, _mm_unpacklo_epi64(at, at));
+            let b_s = _mm_xor_si128(b01, _mm_unpacklo_epi64(bt, bt));
+            // The six base products, two per register pair.
+            let p0 = _mm_clmulepi64_si128::<0x00>(a01, b01);
+            let p1 = _mm_clmulepi64_si128::<0x11>(a01, b01);
+            let p02 = _mm_clmulepi64_si128::<0x00>(a_s, b_s);
+            let p12 = _mm_clmulepi64_si128::<0x11>(a_s, b_s);
+            let p2 = _mm_clmulepi64_si128::<0x00>(at, bt);
+            let p01 = _mm_clmulepi64_si128::<0x11>(at, bt);
+            fold(p0, p1, p2, p01, p02, p12, |x, y| _mm_xor_si128(x, y))
+        }
     }
 
     /// Karatsuba recombination and y-fold in one step, for any register width.
@@ -758,8 +758,7 @@ pub mod x86_64 {
     /// # Safety
     ///
     /// Callable only where pclmulqdq is enabled.
-    #[inline]
-    #[target_feature(enable = "pclmulqdq")]
+    #[inline(always)]
     pub fn mul_unreduced(a: F192, b: F192) -> F192Unreduced {
         F192Unreduced {
             coeffs: karatsuba(a, b).map(bits::<__m128i, [u64; 2]>),
@@ -806,14 +805,15 @@ pub mod x86_64 {
 
     /// `lo ^ g(hi) ^ g(spill)` on two qwords, as `reduce_lanes256` does on four.
     #[cfg(target_feature = "ssse3")]
-    #[inline]
-    #[target_feature(enable = "ssse3")]
+    #[inline(always)]
     fn reduce_lanes128(lo: __m128i, hi: __m128i) -> __m128i {
-        // SAFETY: a 16-byte read of a 32-byte static.
-        let table = unsafe { _mm_loadu_si128(G_SPILL_256.as_ptr().cast()) };
-        let g_spill = _mm_shuffle_epi8(table, _mm_srli_epi64::<60>(hi));
-        let z = _mm_xor_si128(hi, _mm_slli_epi64::<1>(hi));
-        _mm_xor_si128(_mm_xor_si128(lo, z), _mm_xor_si128(g_spill, _mm_slli_epi64::<3>(z)))
+        // SAFETY: a 16-byte read of a 32-byte static, and the module's cfg enables ssse3.
+        unsafe {
+            let table = _mm_loadu_si128(G_SPILL_256.as_ptr().cast());
+            let g_spill = _mm_shuffle_epi8(table, _mm_srli_epi64::<60>(hi));
+            let z = _mm_xor_si128(hi, _mm_slli_epi64::<1>(hi));
+            _mm_xor_si128(_mm_xor_si128(lo, z), _mm_xor_si128(g_spill, _mm_slli_epi64::<3>(z)))
+        }
     }
 
     /// The three coefficients of an unreduced element, reduced in two registers: the shifts and the lookup of
@@ -824,17 +824,22 @@ pub mod x86_64 {
     ///
     /// Requires the `ssse3` target feature.
     #[cfg(target_feature = "ssse3")]
-    #[inline]
-    #[target_feature(enable = "ssse3")]
+    #[inline(always)]
     pub fn reduce(u: F192Unreduced) -> F192 {
         let [d0, d1, d2] = u.coeffs.map(bits::<[u64; 2], __m128i>);
-        let c01 = reduce_lanes128(_mm_unpacklo_epi64(d0, d1), _mm_unpackhi_epi64(d0, d1));
-        let c2 = reduce_lanes128(d2, _mm_unpackhi_epi64(d2, d2));
+        // SAFETY: the module's cfg enables ssse3.
+        let (c01, c2) = unsafe {
+            (
+                reduce_lanes128(_mm_unpacklo_epi64(d0, d1), _mm_unpackhi_epi64(d0, d1)),
+                reduce_lanes128(d2, _mm_unpackhi_epi64(d2, d2)),
+            )
+        };
         let [c0, c1] = bits::<__m128i, [u64; 2]>(c01);
         F192 {
             c0,
             c1,
-            c2: _mm_cvtsi128_si64(c2) as u64,
+            // SAFETY: the module's cfg enables sse2.
+            c2: unsafe { _mm_cvtsi128_si64(c2) } as u64,
         }
     }
 

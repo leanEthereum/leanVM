@@ -11,7 +11,7 @@
 
 use super::{at, fold};
 use crate::form::Form;
-use primitives::field::{F64, F192, F192Unreduced};
+use primitives::field::{F64, F192, F192Unreduced, F192x8, Prod8, fold_adjacent, mul_base_splat8};
 use std::mem::MaybeUninit;
 
 /// What a block's form is multiplied by.
@@ -142,6 +142,13 @@ pub struct Window<'a> {
 
 /// Rows per task of a fold.
 const FOLD_ROWS: usize = 512;
+
+/// Whether eight products at a time are cheaper than one.
+const VECTOR: bool = cfg!(all(
+    target_arch = "x86_64",
+    target_feature = "vpclmulqdq",
+    target_feature = "avx2"
+));
 
 /// The most slots a table's base terms use.
 const MAX_SLOTS: usize = 128;
@@ -481,6 +488,25 @@ impl<'a> Base<'a> {
         }
     }
 
+    /// Every linear form at the sixteen rows from `u` of a window, `rows` the window's columns, folded at `x` over
+    /// the eight pairs: `write(pair, form, value)`.
+    fn fold_linears(&self, rows: &Window, u: usize, x: F192, mut write: impl FnMut(usize, usize, F192)) {
+        let x8 = F192x8::splat(x);
+        for (l, linear) in self.linears.iter().enumerate() {
+            let (mut lo, mut hi) = (Prod8::ZERO, Prod8::ZERO);
+            for &(c, w) in &linear.terms {
+                let column = rows.cols[c];
+                lo ^= mul_base_splat8(w, column[u..u + 8].try_into().unwrap());
+                hi ^= mul_base_splat8(w, column[u + 8..u + 16].try_into().unwrap());
+            }
+            let constant = F192x8::splat(linear.constant);
+            let (first, second) = F192x8::even_odd(lo.reduce_lanes() + constant, hi.reduce_lanes() + constant);
+            for (i, v) in (first + x8 * (first + second)).to_array().into_iter().enumerate() {
+                write(i, l, v);
+            }
+        }
+    }
+
     /// Bind the lowest row variable at `x`: `explicit` rows after.
     pub fn fold(&mut self, explicit: usize, x: F192) {
         let s = self.stride;
@@ -504,6 +530,19 @@ impl<'a> Base<'a> {
                     parallel::chunks_mut(out, s * FOLD_ROWS, |task, chunk| {
                         let start = 2 * task * FOLD_ROWS;
                         let cols = self.window(start, start + 2 * FOLD_ROWS);
+                        // Before the first fold, the linear forms of the leading groups of eight pairs come eight
+                        // rows to a product.
+                        let in_window = cols.cols.first().map_or(0, |c| c.len()) / 2;
+                        let grouped = if VECTOR && self.folded.is_none() {
+                            (chunk.len() / s).min(in_window) / 8 * 8
+                        } else {
+                            0
+                        };
+                        for g in 0..grouped / 8 {
+                            self.fold_linears(&cols, 16 * g, x, |i, l, v| {
+                                chunk[(8 * g + i) * s + n + l].write(v);
+                            });
+                        }
                         for (j, row) in chunk.chunks_mut(s).enumerate() {
                             let k = task * FOLD_ROWS + j;
                             if self.folded.is_none() && 2 * k + 1 < rows {
@@ -513,7 +552,7 @@ impl<'a> Base<'a> {
                                     let (a, b) = column(c);
                                     o.write(F192::from(a) + x.mul_base(a + b));
                                 }
-                                for (o, (constant, terms)) in row[n..].iter_mut().zip(&split) {
+                                for (o, (constant, terms)) in row[n..].iter_mut().zip(&split).filter(|_| j >= grouped) {
                                     let sum = terms.iter().fold(F192Unreduced::ZERO, |acc, &(c, w0, w1)| {
                                         let (a, b) = column(c);
                                         acc ^ w0.mul_base_unreduced(a) ^ w1.mul_base_unreduced(b)
@@ -536,12 +575,25 @@ impl<'a> Base<'a> {
         };
         self.folded = Some(folded);
         if let Some(eq) = &mut self.eq {
-            *eq = (0..eq.len().div_ceil(2))
-                .map(|k| {
-                    let (a, b) = (eq[2 * k], at(eq, 2 * k + 1));
-                    a + x * (a + b)
+            let (len, source) = (eq.len().div_ceil(2), &*eq);
+            // SAFETY: every entry is written.
+            let folded = unsafe {
+                primitives::filled_vec(len, |out| {
+                    parallel::chunks_mut(out, FOLD_ROWS * 8, |task, chunk| {
+                        let start = task * FOLD_ROWS * 8;
+                        // The pairs wholly inside `eq`, then the one that reaches past its end.
+                        let whole = (source.len() / 2).saturating_sub(start).min(chunk.len());
+                        let (head, tail) = chunk.split_at_mut(whole);
+                        fold_adjacent(head, &source[2 * start..2 * (start + whole)], x);
+                        for (j, o) in tail.iter_mut().enumerate() {
+                            let k = start + whole + j;
+                            let (a, b) = (source[2 * k], at(source, 2 * k + 1));
+                            o.write(a + x * (a + b));
+                        }
+                    });
                 })
-                .collect();
+            };
+            *eq = folded;
         }
     }
 
