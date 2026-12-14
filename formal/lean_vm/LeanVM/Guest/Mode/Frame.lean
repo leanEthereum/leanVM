@@ -179,8 +179,8 @@ theorem runOp_writes {C : Ctx} {s s' : St} {op : Op} {a b c : ℕ} {k : E} (hs :
     obtain ⟨rfl, -⟩ := cellAt_ok hcc
     exact put_written hs.wf hm
 
-/-- **A `KECCAK` writes its output run**, its first `written` cells (a placed write's two among
-them); it moves to the next `pc` in the same frame and extends the memory. -/
+/-- **A `KECCAK` writes its output run**, its first `written` cells (a placed write's `placedCells`); it moves
+to the next `pc` in the same frame and extends the memory. -/
 theorem keccak_writes {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {flags : KeccakFlags}
     (hs : s.Good) (e : runOp C s (.keccak ins out flags) = .ok s') :
     s.mem ≤ s'.mem ∧ s'.fp = s.fp ∧ s'.pc = s.pc + 1 ∧
@@ -191,16 +191,12 @@ theorem keccak_writes {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {flags
     unfold kWrites
     rcases hp : flags.place with _ | c
     · exact ⟨_, List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩⟩
-    · have h2 : flags.written = 2 := by
-        have hv := flags.valid
-        unfold KeccakFlagBits.valid at hv
-        unfold KeccakFlagBits.written
-        rw [hp] at hv
-        cases h1 : flags.outAll <;> cases h2 : flags.outTwo <;> simp_all
-      rw [h2] at hj
-      interval_cases j
-      · exact ⟨_, List.mem_cons_self ..⟩
-      · exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩
+    · have hj' : j < placedCells c := by simpa [KeccakFlagBits.written, hp] using hj
+      have hm : s.fp + (out + j) ∈ (kPlaced s.mem s.fp out c output).map (·.1) := by
+        rw [kPlaced_fst]
+        exact List.mem_map.mpr ⟨j, List.mem_range.mpr hj', rfl⟩
+      obtain ⟨⟨a, v⟩, hx, rfl⟩ := List.mem_map.mp hm
+      exact ⟨v, hx⟩
   obtain ⟨v, hv⟩ := hx
   exact written_of_get (hw _ hv)
 
