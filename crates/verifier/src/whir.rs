@@ -81,7 +81,7 @@ pub fn derive_config(log_n: usize, log_inv_rate: usize) -> Result<WhirConfig, Ve
 }
 
 /// Regroup a level's leaf words into the E values they encode, three per lane.
-fn ext_row(words: &[K]) -> Vec<E> {
+pub fn ext_row(words: &[K]) -> Vec<E> {
     words
         .as_chunks()
         .0
@@ -91,7 +91,7 @@ fn ext_row(words: &[K]) -> Vec<E> {
 }
 
 /// `count` positions in a block of `2^depth` rows, `192 / depth` from each challenge.
-fn sample_queries(transcript: &mut Transcript, depth: usize, count: usize) -> Vec<u64> {
+pub fn sample_queries(transcript: &mut Transcript, depth: usize, count: usize) -> Vec<u64> {
     let per_word = 192 / depth;
     let mut result = Vec::with_capacity(count);
     while result.len() < count {
@@ -165,7 +165,7 @@ fn novel_basis(what: &[K], count: usize) -> Vec<K> {
 }
 
 /// `P(x) = sum_c p_c X_c(x)`, `p` the coefficients in the novel basis.
-fn novel_eval(coefficients: &[E], what: &[K]) -> E {
+pub fn novel_eval(coefficients: &[E], what: &[K]) -> E {
     let basis = novel_basis(what, coefficients.len());
     coefficients.iter().zip(basis).map(|(&p, b)| p * b).sum()
 }

@@ -81,7 +81,8 @@ fn copy_cyclic(msg: &[F64], at: usize, mut out: &mut [F64]) {
 
 /// A buffer of `len` words written once, by the pool, [`ITEM`] words at a time: `fill(w, out)` writes the words from
 /// `w`, and may run past `len`. It saves the zero fill of a buffer then overwritten.
-fn written(len: usize, fill: impl Fn(usize, &mut [F64]) + Sync) -> Vec<F64> {
+#[doc(hidden)]
+pub fn written(len: usize, fill: impl Fn(usize, &mut [F64]) + Sync) -> Vec<F64> {
     crate::collect_chunks(len, |i| {
         let mut out = [F64::ZERO; ITEM];
         fill(i * ITEM, &mut out);
@@ -130,7 +131,7 @@ impl AdditiveNttF64 {
 
     /// Layers `start..log_d` over `data`, `2^log_d` rows of `num_ntts` words, handing `done` each block of finished
     /// rows while it is still in cache, with the run of `out`, one element per row, at the same place.
-    fn transform<O: Send>(
+    pub fn transform<O: Send>(
         &self,
         data: &mut [F64],
         num_ntts: usize,

@@ -44,13 +44,13 @@ impl LeafHasher {
 }
 
 /// A Merkle tree with every level kept, the leaf digests first and the root last.
-pub(crate) struct MerkleTree {
+pub struct MerkleTree {
     levels: Vec<Vec<Hash>>,
 }
 
 impl MerkleTree {
     /// The tree over its leaf digests.
-    pub(crate) fn from_leaves(leaves: Vec<Hash>) -> Self {
+    pub fn from_leaves(leaves: Vec<Hash>) -> Self {
         assert!(leaves.len().is_power_of_two());
         let mut levels = vec![leaves];
         while let Some(children) = levels.last().filter(|level| level.len() > 1) {
@@ -64,12 +64,12 @@ impl MerkleTree {
         Self { levels }
     }
 
-    pub(crate) fn root(&self) -> Hash {
+    pub fn root(&self) -> Hash {
         self.levels[self.levels.len() - 1][0]
     }
 
     /// The opening of `positions`, with `row(q)` the row at `q`.
-    pub(crate) fn open<'a>(&self, positions: &[usize], row: impl Fn(usize) -> &'a [F64]) -> Vec<u8> {
+    pub fn open<'a>(&self, positions: &[usize], row: impl Fn(usize) -> &'a [F64]) -> Vec<u8> {
         let node = |level: usize, i: usize| self.levels[level][i];
         let row = |q| row(q).iter().map(|word| word.0);
         fiat_shamir::merkle::open(self.levels[0].len(), positions, node, row)

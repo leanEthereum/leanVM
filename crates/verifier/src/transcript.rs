@@ -214,6 +214,20 @@ impl<'a> Transcript<'a> {
         row_words: usize,
         leaf_words: usize,
     ) -> Result<Vec<Vec<K>>, VerifierError> {
+        self.merkle_with(root, height, queries, row_words, leaf_words, |_, _| ())
+    }
+
+    /// [`Self::merkle`], with `complete(q, leaf)` then appending to the leaf at `q` the words that the proof does not
+    /// carry.
+    pub fn merkle_with(
+        &mut self,
+        root: Digest,
+        height: usize,
+        queries: &[u64],
+        row_words: usize,
+        leaf_words: usize,
+        complete: impl Fn(u64, &mut Vec<K>),
+    ) -> Result<Vec<Vec<K>>, VerifierError> {
         let mut positions = queries.to_vec();
         positions.sort_unstable();
         positions.dedup();
@@ -222,6 +236,7 @@ impl<'a> Transcript<'a> {
             let mut leaf = vec![K::ZERO; leaf_words - row_words];
             let (row, _) = self.back(8 * row_words)?.as_chunks();
             leaf.extend(row.iter().map(|&word| K(u64::from_le_bytes(word))));
+            complete(position, &mut leaf);
             leaves.push((position, leaf));
         }
         // Level by level, ascending, every node the paths climb through beside its sibling, read where no path gives it.
