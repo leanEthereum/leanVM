@@ -15,12 +15,14 @@ import LeanVM.Guest.CoreRef
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop2
 import LeanVM.Guest.Data.ValNames.main_loop3
+meta import LeanVM.Guest.KernelCopy
 
 /-!
 # The guest's dead values
 
 `xDeadIdx` and `lDeadIdx` are the second cells (`spare[1]`) of the range rows' unused outputs. `deadOk_guest`
-(`DeadGuest.lean`) checks that no statement of the guest names them but as such a `KECCAK`'s second output (`ProgDeadOk`).
+(`DeadGuest.lean`) checks that no statement of the guest names them but as such a `KECCAK`'s second output (`ProgDeadOk`),
+by one walk of the kernel per function (`deadB`, `listDeadB_sound`).
 A dead value is no temporary (`dead_retemp`), so a re-choice of temporaries keeps a canonical dead value
 (`every_deadSlot_retemp`).
 -/
@@ -67,25 +69,219 @@ theorem armsDeadOk_nil : ∀ as : List (List Stmt), armsDeadOk [] as = true
   | a :: as => by simp [armsDeadOk, listDeadOk_nil a, armsDeadOk_nil as]
 end
 
-theorem listDeadOk_append (D : List V) : ∀ a b : List Stmt, listDeadOk D (a ++ b) = (listDeadOk D a && listDeadOk D b)
-  | [], b => by simp [listDeadOk]
-  | s :: a, b => by simp [listDeadOk, listDeadOk_append D a b, Bool.and_assoc]
+/-! ## The kernel's check
 
-/-- **A block checked in chunks of `n` statements**, `k` of them: the checks of the whole block's guest functions
-are cut so that each kernel check stays small. -/
-theorem listDeadOk_of_drops (D : List V) (n : ℕ) :
-    ∀ (k : ℕ) (l : List Stmt), l.length ≤ n * k → (∀ i < k, listDeadOk D ((l.drop (i * n)).take n) = true) →
-      listDeadOk D l = true
-  | 0, l, hl, _ => by
-      have : l = [] := List.length_eq_zero_iff.mp (by omega)
-      subst this
-      rfl
-  | k + 1, l, hl, h => by
-      rw [← List.take_append_drop n l, listDeadOk_append, Bool.and_eq_true]
-      refine ⟨by simpa using h 0 (by omega), listDeadOk_of_drops D n k (l.drop n) ?_ fun i hi ↦ ?_⟩
-      · rw [List.length_drop]; rw [Nat.mul_succ] at hl; omega
-      · have := h (i + 1) (by omega)
-        rwa [List.drop_drop, show n + i * n = (i + 1) * n by rw [Nat.add_mul, Nat.one_mul]; omega]
+`deadB m` walks a block once, by the recursors, and asks of every value a statement names that its index be outside
+the bit mask `m`, but of a placed write at byte `0` with two outputs, whose second output may be inside it. With
+every dead value's index in `m` (`DeadIn`), it gives `listDeadOk` (`listDeadB_sound`). -/
+
+/-- The bit mask of the indices `l`. -/
+def deadMask (l : List ℕ) : ℕ := l.foldr (fun i a ↦ Nat.lor a (Nat.shiftLeft 1 i)) 0
+
+/-- A value whose index is outside the bit mask `m`, on the kernel's native operations. -/
+def deadAvoid (m : ℕ) (v : V) : Bool := Nat.beq (Nat.land (Nat.shiftRight m v.idx) 1) 0
+
+/-- Each value of the list is outside `m`, by the recursor. -/
+noncomputable def deadAvoidAll (m : ℕ) (l : List V) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true (fun v _ b ↦ deadAvoid m v && b) l
+
+/-- A placed write at byte `0`. -/
+noncomputable def deadPlace0 (fl : KeccakFlags) : Bool :=
+  Option.rec (motive := fun _ ↦ Bool) false (fun c ↦ Nat.beq c.val 0) fl.place
+
+/-- Two outputs, the first outside `m`. -/
+def deadPair (m : ℕ) : List V → Bool
+  | [o, _] => deadAvoid m o
+  | _ => false
+
+/-- An atom's check: every value it names outside `m`, but a placed write's second output at byte `0`. -/
+noncomputable def atomDeadB (m : ℕ) (a : Atom) : Bool :=
+  Atom.rec (motive := fun _ ↦ Bool) (fun d _ ↦ deadAvoid m d)
+    (fun d a b ↦ deadAvoid m d && deadAvoid m a && deadAvoid m b)
+    (fun d a b ↦ deadAvoid m d && deadAvoid m a && deadAvoid m b)
+    (fun d s ↦ deadAvoid m d && deadAvoid m s) (fun d p _ ↦ deadAvoid m d && deadAvoid m p)
+    (fun a b ↦ deadAvoid m a && deadAvoid m b) (fun x i p ↦ deadAvoid m x && deadAvoid m i && deadAvoid m p)
+    (fun x y t1 t2 k ↦ deadAvoid m x && deadAvoid m y && deadAvoid m t1 && deadAvoid m t2 && deadAvoid m k)
+    (fun a b ↦ deadAvoid m a && deadAvoid m b)
+    (fun ins outs fl ↦ deadAvoidAll m ins && (deadAvoidAll m outs || (deadPlace0 fl && deadPair m outs)))
+    (fun p run ↦ deadAvoid m p && deadAvoidAll m run) (fun h ↦ deadAvoidAll m (hintUses h))
+    (fun t p ↦ deadAvoid m t && deadAvoid m p) a
+
+/-- A statement's check (`deadB`). -/
+noncomputable def deadS (m : ℕ) (s : Stmt) : Bool :=
+  Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (atomDeadB m) (fun c _ _ bz bn ↦ deadAvoid m c && bz && bn) (fun x _ ba ↦ deadAvoid m x && ba)
+    (fun _ args rets ↦ deadAvoidAll m args && deadAvoidAll m rets)
+    (fun c _ args ↦ deadAvoid m c && deadAvoidAll m args)
+    (fun x _ args rets ↦ deadAvoid m x && deadAvoidAll m args && deadAvoidAll m rets)
+    (fun vs ↦ deadAvoidAll m vs) true (fun _ _ b bs ↦ b && bs) true (fun _ _ b bs ↦ b && bs) s
+
+/-- **A block's check** (`listDeadB_sound`), in one walk by the recursors. -/
+noncomputable def deadB (m : ℕ) (ss : List Stmt) : Bool :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (atomDeadB m) (fun c _ _ bz bn ↦ deadAvoid m c && bz && bn) (fun x _ ba ↦ deadAvoid m x && ba)
+    (fun _ args rets ↦ deadAvoidAll m args && deadAvoidAll m rets)
+    (fun c _ args ↦ deadAvoid m c && deadAvoidAll m args)
+    (fun x _ args rets ↦ deadAvoid m x && deadAvoidAll m args && deadAvoidAll m rets)
+    (fun vs ↦ deadAvoidAll m vs) true (fun _ _ b bs ↦ b && bs) true (fun _ _ b bs ↦ b && bs) ss
+
+/-- Arms' check (`deadB`). -/
+noncomputable def deadArms (m : ℕ) (as : List (List Stmt)) : Bool :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (atomDeadB m) (fun c _ _ bz bn ↦ deadAvoid m c && bz && bn) (fun x _ ba ↦ deadAvoid m x && ba)
+    (fun _ args rets ↦ deadAvoidAll m args && deadAvoidAll m rets)
+    (fun c _ args ↦ deadAvoid m c && deadAvoidAll m args)
+    (fun x _ args rets ↦ deadAvoid m x && deadAvoidAll m args && deadAvoidAll m rets)
+    (fun vs ↦ deadAvoidAll m vs) true (fun _ _ b bs ↦ b && bs) true (fun _ _ b bs ↦ b && bs) as
+
+theorem deadB_cons (m : ℕ) (s : Stmt) (ss : List Stmt) : deadB m (s :: ss) = (deadS m s && deadB m ss) := rfl
+
+theorem deadArms_cons (m : ℕ) (a : List Stmt) (as : List (List Stmt)) :
+    deadArms m (a :: as) = (deadB m a && deadArms m as) := rfl
+
+theorem avoidAll_mem {m : ℕ} {l : List V} (h : deadAvoidAll m l = true) : ∀ w ∈ l, deadAvoid m w = true := by
+  induction l with
+  | nil => simp
+  | cons w l ih =>
+    have h' : (deadAvoid m w && deadAvoidAll m l) = true := h
+    rw [Bool.and_eq_true] at h'
+    intro x hx
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact h'.1
+    · exact ih h'.2 x hx
+
+/-- Every value of `D` has its index in `m`. -/
+abbrev DeadIn (m : ℕ) (D : List V) : Prop := D.all (fun v ↦ !deadAvoid m v) = true
+
+section Sound
+
+variable {m : ℕ} {D : List V}
+
+theorem contains_false {l : List V} {v : V} (h : v ∉ l) : l.contains v = false := by simp [h]
+
+theorem not_dead_of_avoid (hD : DeadIn m D) {v : V} (hv : deadAvoid m v = true) : v ∉ D := fun h ↦ by
+  have := List.all_eq_true.mp hD v h
+  rw [hv] at this
+  cases this
+
+theorem contains_of_avoidAll (hD : DeadIn m D) {l : List V} (h : deadAvoidAll m l = true) {v : V} (hv : v ∈ D) :
+    l.contains v = false := by
+  induction l with
+  | nil => rfl
+  | cons w l ih =>
+    have h' : (deadAvoid m w && deadAvoidAll m l) = true := h
+    rw [Bool.and_eq_true] at h'
+    rw [List.contains_cons, ih h'.2, Bool.or_false, beq_eq_false_iff_ne]
+    rintro rfl
+    exact not_dead_of_avoid hD h'.1 hv
+
+/-- A list whose every value is outside `m` names no dead value. -/
+theorem dead_not_named (hD : DeadIn m D) {l : List V} (h : ∀ w ∈ l, deadAvoid m w = true) :
+    D.all (fun v ↦ !l.contains v) = true :=
+  List.all_eq_true.mpr fun v hv ↦ by
+    rw [Bool.not_eq_true']
+    exact contains_false fun hl ↦ not_dead_of_avoid hD (h v hl) hv
+
+theorem atomDeadB_sound (hD : DeadIn m D) (a : Atom) (h : atomDeadB m a = true) : atomDeadOk D a = true := by
+  cases a with
+  | keccak ins outs fl =>
+    have h' : (deadAvoidAll m ins && (deadAvoidAll m outs || (deadPlace0 fl && deadPair m outs))) = true := h
+    simp only [Bool.and_eq_true, Bool.or_eq_true] at h'
+    refine List.all_eq_true.mpr fun v hv ↦ ?_
+    rw [contains_of_avoidAll hD h'.1 hv, Bool.not_false, Bool.true_and]
+    rcases h'.2 with ho | ⟨hp, hpr⟩
+    · rw [contains_of_avoidAll hD ho hv]; rfl
+    · cases hc : outs.contains v
+      · rfl
+      obtain ⟨c, hpc, hc0⟩ : ∃ c, fl.place = some c ∧ c.val = 0 := by
+        unfold deadPlace0 at hp
+        cases hfl : fl.place with
+        | none => rw [hfl] at hp; cases hp
+        | some c => rw [hfl] at hp; exact ⟨c, rfl, Nat.eq_of_beq_eq_true hp⟩
+      match outs, hpr, hc with
+      | [o, w], hpr, hc =>
+        have ho : o ≠ v := fun e ↦ not_dead_of_avoid hD (e ▸ hpr) hv
+        have hw : w = v := by
+          simp only [List.contains_cons, List.contains_nil, Bool.or_false, Bool.or_eq_true, beq_iff_eq] at hc
+          rcases hc with e | e
+          · exact absurd e.symm ho
+          · exact e.symm
+        have hc8 : c = 0 := Fin.ext hc0
+        simp [hpc, hc8, ho, hw]
+  | hint hh =>
+    exact dead_not_named hD fun w hw ↦ avoidAll_mem (h := h) w (by simpa [atomUses, atomTmps] using hw)
+  | frameAddr p run =>
+    have h' : (deadAvoid m p && deadAvoidAll m run) = true := h
+    rw [Bool.and_eq_true] at h'
+    refine dead_not_named hD fun w hw ↦ ?_
+    simp only [atomUses, atomTmps, List.append_nil, List.mem_cons] at hw
+    rcases hw with rfl | hw
+    · exact h'.1
+    · exact avoidAll_mem h'.2 w hw
+  | _ =>
+    simp only [atomDeadB, Bool.and_eq_true] at h
+    refine dead_not_named hD fun w hw ↦ ?_
+    simp only [atomUses, atomTmps, List.cons_append, List.nil_append, List.append_nil, List.mem_cons,
+      List.not_mem_nil, or_false] at hw
+    rcases hw with rfl | rfl | rfl | rfl | rfl <;> simp_all
+
+mutual
+theorem stmtDeadB_sound (hD : DeadIn m D) : ∀ s : Stmt, deadS m s = true → stmtDeadOk D s = true
+  | .atom a, h => by
+    exact atomDeadB_sound hD a h
+  | .ite c z n, h => by
+    have h' : (deadAvoid m c && deadB m z && deadB m n) = true := h
+    simp only [Bool.and_eq_true] at h'
+    simp only [stmtDeadOk, Bool.and_eq_true, Bool.not_eq_true']
+    exact ⟨⟨contains_false (not_dead_of_avoid hD h'.1.1), listDeadB_sound hD z h'.1.2⟩,
+      listDeadB_sound hD n h'.2⟩
+  | .match_ x arms, h => by
+    have h' : (deadAvoid m x && deadArms m arms) = true := h
+    simp only [Bool.and_eq_true] at h'
+    simp only [stmtDeadOk, Bool.and_eq_true, Bool.not_eq_true']
+    exact ⟨contains_false (not_dead_of_avoid hD h'.1), armsDeadB_sound hD arms h'.2⟩
+  | .call f args rets, h => by
+    have h' : (deadAvoidAll m args && deadAvoidAll m rets) = true := h
+    simp only [Bool.and_eq_true] at h'
+    refine List.all_eq_true.mpr fun v hv ↦ ?_
+    rw [contains_of_avoidAll hD h'.1 hv, contains_of_avoidAll hD h'.2 hv]; rfl
+  | .callIf c f args, h => by
+    have h' : (deadAvoid m c && deadAvoidAll m args) = true := h
+    simp only [Bool.and_eq_true] at h'
+    simp only [stmtDeadOk, Bool.and_eq_true, Bool.not_eq_true']
+    refine ⟨contains_false (not_dead_of_avoid hD h'.1), List.all_eq_true.mpr fun v hv ↦ ?_⟩
+    rw [contains_of_avoidAll hD h'.2 hv]; rfl
+  | .dispatch x fs args rets, h => by
+    have h' : (deadAvoid m x && deadAvoidAll m args && deadAvoidAll m rets) = true := h
+    simp only [Bool.and_eq_true] at h'
+    simp only [stmtDeadOk, Bool.and_eq_true, Bool.not_eq_true']
+    refine ⟨contains_false (not_dead_of_avoid hD h'.1.1), List.all_eq_true.mpr fun v hv ↦ ?_⟩
+    rw [contains_of_avoidAll hD h'.1.2 hv, contains_of_avoidAll hD h'.2 hv]; rfl
+  | .ret vs, h => by
+    have h' : deadAvoidAll m vs = true := h
+    exact List.all_eq_true.mpr fun v hv ↦ by rw [contains_of_avoidAll hD h' hv]; rfl
+
+/-- **`deadB` gives `listDeadOk`**, every dead value's index in `m`. -/
+theorem listDeadB_sound (hD : DeadIn m D) : ∀ ss : List Stmt, deadB m ss = true → listDeadOk D ss = true
+  | [], _ => rfl
+  | s :: ss, h => by
+    rw [deadB_cons, Bool.and_eq_true] at h
+    show (stmtDeadOk D s && listDeadOk D ss) = true
+    rw [stmtDeadB_sound hD s h.1, listDeadB_sound hD ss h.2]; rfl
+
+theorem armsDeadB_sound (hD : DeadIn m D) : ∀ as : List (List Stmt), deadArms m as = true → armsDeadOk D as = true
+  | [], _ => rfl
+  | a :: as, h => by
+    rw [deadArms_cons, Bool.and_eq_true] at h
+    show (listDeadOk D a && armsDeadOk D as) = true
+    rw [listDeadB_sound hD a h.1, armsDeadB_sound hD as h.2]; rfl
+end
+
+end Sound
+
+/-! The kernel decides `deadB` on its copy (`kernel_copy`), `&&` and the matchers as recursors; `hintUses`, which
+`MemCheck`'s copy reaches too, kept. -/
+kernel_copy deadB within LeanVM.Guest.Memory keep hintUses destUses
 
 /-! ## A dead value is no temporary -/
 
