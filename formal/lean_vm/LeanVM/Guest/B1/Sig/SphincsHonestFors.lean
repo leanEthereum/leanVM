@@ -308,7 +308,7 @@ theorem pin_eq {h z : ℕ} (hz : z ≤ 5) : 32 * h / 2 ^ z = h * 2 ^ (5 - z) := 
 theorem eval_cn_adrsW (ρ : SphName → E) (v : ℕ) :
     (cn (adrsW 0 v) : Tm SphName).eval ρ = Prover.indexWord v := by
   show wordN (adrsW 0 v) = _
-  rw [adrsW_eq, Nat.zero_mul, Nat.zero_add, show beW v = spBeWord v from rfl, wordN_eq (by have := spBeWord_lt v; omega), spBeWord_eq, indexWord_eq]
+  rw [adrsW_eq, Nat.zero_mul, Nat.zero_add, show beW v = spBeWord v from rfl, wordN_eq (by have := spv_spBeWord_lt v; omega), spv_spBeWord_eq, indexWord_eq]
 
 /-- **A FORS tree's high arm's rows hold** at its leaf index's high half. -/
 theorem forsHigh_rows {ch hb : ℕ} (hch : ch < 17) (hhb : hb = shS pk m σ ch / 32)
