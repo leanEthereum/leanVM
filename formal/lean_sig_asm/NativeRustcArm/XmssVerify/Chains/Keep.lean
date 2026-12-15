@@ -6,9 +6,9 @@ public import NativeRustcArm.XmssVerify.Epilogue
 /-!
 # What the chains keep
 
-Through the chains the frame's invariant, the inputs, the leaf index at `12`, the chain values'
+Through the chains the frame's invariant, the inputs, the leaf index word at `8`, the chain values'
 address at `448`, the leaf index big-endian at `468`, the digits `x` at `2776`, the ends so far `E`
-at `4456` and the registers X20, X24, X25, X27 stay (`Keep`). A call that changes only scratch
+at `4456` and the registers X19, X23, X24, X27 stay (`Keep`). A call that changes only scratch
 bytes (`Scratch`: hasher A's `2856 .. 3200`, and `6080 .. 6512`) keeps them (`Keep.of_call`), as
 does a block whose writes miss them (`keepOK`, decided on the literal state, `Keep.of_block`) and a
 block run in regions of its own that writes two scratch or past-the-ends ranges
@@ -22,27 +22,27 @@ open NativeRustc NativeRustc.Xmss NativeRustcArm.Sym LeanVM.Protocol.KeccakHash 
 
 @[expose] public section
 
-/-- **What the chains keep**: the frame, the inputs, the leaf index at `12` and the chain values'
+/-- **What the chains keep**: the frame, the inputs, the leaf index word at `8` and the chain values'
 address at `448`, the leaf index big-endian at `468`, the digits `x` at `2776`, the ends so far `E`
-at `4456`, X20 hasher A's buffer, X24 the step's address, X25 `136`, X27 hasher A's base. -/
+at `4456`, X19 hasher A's buffer, X23 the step's address, X24 `136`, X27 hasher A's base. -/
 structure Keep (r : Run) (x E : List UInt8) (m : MachineData) : Prop where
   frame : r.Frame m
   inputs : r.Inputs m
-  w12 : BytesAt m.dmem (r.off 12) (u32Bytes r.e)
+  w8 : r.WordAt m 8 r.e.toUInt64
   w448 : r.WordAt m 448 (r.addr 1152)
   be : BytesAt m.dmem (r.off 468) (be32 r.e)
   digits : BytesAt m.dmem (r.off 2776) x
   ends : BytesAt m.dmem (r.off 4456) E
-  x20 : Run.RegIs m .X20 (r.off 3056)
-  x24 : Run.RegIs m .X24 (r.off 6144)
-  x25 : Run.RegIs m .X25 (BitVec.ofNat 64 136)
+  x19 : Run.RegIs m .X19 (r.off 3056)
+  x23 : Run.RegIs m .X23 (r.off 6144)
+  x24 : Run.RegIs m .X24 (BitVec.ofNat 64 136)
   x27 : Run.RegIs m .X27 (r.off 2856)
 
-/-- **A step's position**: X19 the position, X28 the chain, the chain's index big-endian at
+/-- **A step's position**: X28 the position, X26 the chain, the chain's index big-endian at
 `456`. -/
 structure Pos (r : Run) (m : MachineData) (pos i : Nat) : Prop where
-  x19 : Run.RegIs m .X19 (BitVec.ofNat 64 pos)
-  x28 : Run.RegIs m .X28 (BitVec.ofNat 64 i)
+  x28 : Run.RegIs m .X28 (BitVec.ofNat 64 pos)
+  x26 : Run.RegIs m .X26 (BitVec.ofNat 64 i)
   rev : BytesAt m.dmem (r.off 456) (be32 i.toUInt32)
 
 /-- The frame's scratch bytes `a .. a + n` the chains' calls change. -/
@@ -55,8 +55,8 @@ theorem take_of_bytesAt {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Byt
 /-- The lengths of the kept bytes. -/
 theorem length_kept (r : Run) :
     r.pkB.length = 40 ∧ (sigMem r.sig).length = 2264 ∧ (be32 r.e).length = 4 ∧
-      (u32Bytes r.e).length = 4 ∧ (wordBytes (r.addr 1152)).length = 8 :=
-  ⟨length_pkB r, length_sigMem' r, length_be32 _, length_u32Bytes _, length_wordBytes _⟩
+      (wordBytes r.e.toUInt64).length = 8 ∧ (wordBytes (r.addr 1152)).length = 8 :=
+  ⟨length_pkB r, length_sigMem' r, length_be32 _, length_wordBytes _, length_wordBytes _⟩
 
 section
 variable {r : Run} [Labels]
@@ -74,18 +74,18 @@ theorem Keep.of_call (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
       (by unfold Scratch at ha; omega) h
   obtain ⟨l1, l2, l3, l4, l5⟩ := length_kept r
   exact ⟨r.frame_of_call hpre hK.frame hS ha' hN hout,
-    ⟨hk (by omega) hK.inputs.1, hk (by omega) hK.inputs.2⟩, hk (by omega) hK.w12,
+    ⟨hk (by omega) hK.inputs.1, hk (by omega) hK.inputs.2⟩, hk (by omega) hK.w8,
     hk (by omega) hK.w448, hk (by omega) hK.be, hk (by omega) hK.digits, hk (by omega) hK.ends,
-    RegIs.of_saved hS rfl hK.x20, RegIs.of_saved hS rfl hK.x24, RegIs.of_saved hS rfl hK.x25,
+    RegIs.of_saved hS rfl hK.x19, RegIs.of_saved hS rfl hK.x23, RegIs.of_saved hS rfl hK.x24,
     RegIs.of_saved hS rfl hK.x27⟩
 
 /-- A block's literal state keeps what the chains keep: its writes in the frame below the saved
-registers and off the kept bytes, SP, X29, X20, X24, X25, X27 as they were. -/
+registers and off the kept bytes, SP, X29, X19, X23, X24, X27 as they were. -/
 def keepOK (S : SState) : Bool :=
   Run.frameWrites S && Run.noWriteIn S 0 456 && Run.noWriteIn S 460 2396 &&
     Run.noWriteIn S 4456 1624 && S.sp == .ptr 0 0 && S.reg .X29 == some (.ptr 0 6512) &&
-    S.reg .X20 == some (.ptr 0 3056) && S.reg .X24 == some (.ptr 0 6144) &&
-    S.reg .X25 == some (.lit 136) && S.reg .X27 == some (.ptr 0 2856)
+    S.reg .X19 == some (.ptr 0 3056) && S.reg .X23 == some (.ptr 0 6144) &&
+    S.reg .X24 == some (.lit 136) && S.reg .X27 == some (.ptr 0 2856)
 
 /-- **A block whose writes miss the kept bytes keeps what the chains keep.** -/
 theorem Keep.of_block (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
@@ -93,7 +93,7 @@ theorem Keep.of_block (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
     {S : SState} (hm : Match (r.env m vars) S m') (hwf : (r.env m vars).WF)
     (hok : keepOK S = true) : Keep r x E m' := by
   simp only [keepOK, Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hw, n0⟩, n1⟩, n2⟩, hsp⟩, hx29⟩, h20⟩, h24⟩, h25⟩, h27⟩ := hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hw, n0⟩, n1⟩, n2⟩, hsp⟩, hx29⟩, h19⟩, h23⟩, h24⟩, h27⟩ := hok
   have hk : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 456 ∨ (460 ≤ o ∧ o + bs.length ≤ 2856) ∨
       (4456 ≤ o ∧ o + bs.length ≤ 6080) →
       BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs := fun ho h ↦ by
@@ -104,9 +104,9 @@ theorem Keep.of_block (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
     · exact noWriteIn_mono n2 (by omega) (by omega)
   obtain ⟨l1, l2, l3, l4, l5⟩ := length_kept r
   exact ⟨Run.Frame.of_match r hpre hK.frame hm hwf hsp hx29 hw,
-    ⟨hk (by omega) hK.inputs.1, hk (by omega) hK.inputs.2⟩, hk (by omega) hK.w12,
+    ⟨hk (by omega) hK.inputs.1, hk (by omega) hK.inputs.2⟩, hk (by omega) hK.w8,
     hk (by omega) hK.w448, hk (by omega) hK.be, hk (by omega) hK.digits, hk (by omega) hK.ends,
-    regIs_ptr hm h20, regIs_ptr hm h24, regIs_lit hm h25, regIs_ptr hm h27⟩
+    regIs_ptr hm h19, regIs_ptr hm h23, regIs_lit hm h24, regIs_ptr hm h27⟩
 
 /-- **A fresh symbolic state for a state of the chains**: the registers `k` and `keptK`. -/
 theorem match_frameS (hpre : r.Pre) {x E : List UInt8} {m : MachineData} (hK : Keep r x E m)
@@ -114,17 +114,17 @@ theorem match_frameS (hpre : r.Pre) {x E : List UInt8} {m : MachineData} (hK : K
     (hk : AllOf (fun p ↦ (m.regs.getXReg p.1).toBitVec = p.2.eval (r.env m)) k) :
     Match (r.env m) (frameS k) m :=
   r.match_frame hpre hK.frame (known := k ++ keptK) (allOf_append hk
-    ⟨known_ptr hK.frame.2.1, known_ptr hK.x20, known_lit hK.x25, known_ptr hK.x27,
-      known_ptr hK.x24, trivial⟩)
+    ⟨known_ptr hK.frame.2.1, known_ptr hK.x19, known_lit hK.x24, known_ptr hK.x27,
+      known_ptr hK.x23, trivial⟩)
     trivial trivial trivial
 
-/-- A block that keeps X19 and X28 and does not write the chain's index at `456` keeps a step's
+/-- A block that keeps X28 and X26 and does not write the chain's index at `456` keeps a step's
 position. -/
 theorem Pos.of_block (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
     (hm : Match (r.env m vars) S m') (hwf : (r.env m vars).WF)
-    (h19 : S.reg .X19 = some (.reg .X19)) (h28 : S.reg .X28 = some (.reg .X28))
+    (h28 : S.reg .X28 = some (.reg .X28)) (h26 : S.reg .X26 = some (.reg .X26))
     (hn : Run.noWriteIn S 456 4 = true) {pos i : Nat} (h : Pos r m pos i) : Pos r m' pos i :=
-  ⟨regIs_reg hm h19 h.x19, regIs_reg hm h28 h.x28,
+  ⟨regIs_reg hm h28 h.x28, regIs_reg hm h26 h.x26,
     r.bytesAt_kept hpre hm hwf (by rw [length_be32]; omega) h.rev (by rw [length_be32]; exact hn)⟩
 
 /-- A call that changes only scratch bytes keeps a step's position. -/
@@ -132,7 +132,7 @@ theorem Pos.of_call (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) (hS : S
     {a n N : Nat} (ha : Scratch a n) (hN : N ≤ hashStack)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) {pos i : Nat} (h : Pos r m pos i) :
     Pos r m' pos i :=
-  ⟨RegIs.of_saved hS rfl h.x19, RegIs.of_saved hS rfl h.x28,
+  ⟨RegIs.of_saved hS rfl h.x28, RegIs.of_saved hS rfl h.x26,
     r.bytesAt_of_call hpre hF (by unfold Scratch at ha; omega) hN hout (by rw [length_be32]; omega)
       (by rw [length_be32]; unfold Scratch at ha; omega) h.rev⟩
 
@@ -223,9 +223,9 @@ theorem Keep.of_writes (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
     (hd : Scratch a n ∨ (4456 + E.length ≤ a ∧ a + n ≤ 6512))
     (hd' : Scratch a' n' ∨ (4456 + E.length ≤ a' ∧ a' + n' ≤ 6512))
     (hsp : m'.regs.SP.toBitVec = r.base) (h29 : Run.RegIs m' .X29 (r.off 6512))
-    (h20 : m'.regs.getXReg .X20 = m.regs.getXReg .X20)
+    (h19 : m'.regs.getXReg .X19 = m.regs.getXReg .X19)
+    (h23 : m'.regs.getXReg .X23 = m.regs.getXReg .X23)
     (h24 : m'.regs.getXReg .X24 = m.regs.getXReg .X24)
-    (h25 : m'.regs.getXReg .X25 = m.regs.getXReg .X25)
     (h27 : m'.regs.getXReg .X27 = m.regs.getXReg .X27)
     (hout : SameOutside m.dmem m'.dmem (fun p ↦ InRange (r.off a) n p ∨ InRange (r.off a') n' p))
     (hk : Kept m.dmem m'.dmem) : Keep r x E m' := by
@@ -246,9 +246,9 @@ theorem Keep.of_writes (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
   obtain ⟨l1, l2, l3, l4, l5⟩ := length_kept r
   exact ⟨hK.frame.of_block hsp h29 hout (fun _ hp ↦ hp.elim (r.inRange_off hpre (by omega))
       (r.inRange_off hpre (by omega))) hk,
-    ⟨hkb (by omega) hK.inputs.1, hkb (by omega) hK.inputs.2⟩, hkb (by omega) hK.w12,
+    ⟨hkb (by omega) hK.inputs.1, hkb (by omega) hK.inputs.2⟩, hkb (by omega) hK.w8,
     hkb (by omega) hK.w448, hkb (by omega) hK.be, hkb (by omega) hK.digits,
-    hkb (by omega) hK.ends, hreg h20 hK.x20, hreg h24 hK.x24, hreg h25 hK.x25,
+    hkb (by omega) hK.ends, hreg h19 hK.x19, hreg h23 hK.x23, hreg h24 hK.x24,
     hreg h27 hK.x27⟩
 
 omit [Labels] in

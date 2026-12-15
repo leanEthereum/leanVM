@@ -7,8 +7,8 @@ public import NativeRustc.Xmss.Model
 /-!
 # The leaf's glue
 
-What every state of the leaf keeps (`Base`: the frame, the inputs, the leaf index at `12` and
-big-endian at `468`, X24 and X27) after a block (`Base.of_match`) and after a call
+What every state of the leaf keeps (`Base`: the frame, the inputs, the leaf index at `8` and
+big-endian at `468`, X23 and X27) after a block (`Base.of_match`) and after a call
 (`Base.of_call`); a 4-byte word loaded (`load_word32`), bytes loaded one a register
 (`regs_of_loads`), the leaf's address (`adrs_leaf`).
 -/
@@ -21,11 +21,11 @@ public section
 
 variable {r : Run}
 
-/-- What every state of the leaf keeps: the frame, the inputs, the leaf index at `12` and big-endian
-at `468`, X24 `base + 6144`, X27 `base + 2856`. -/
+/-- What every state of the leaf keeps: the frame, the inputs, the leaf index at `8` and big-endian
+at `468`, X23 `base + 6144`, X27 `base + 2856`. -/
 @[expose] def Base (r : Run) (m : MachineData) : Prop :=
-  r.Frame m ∧ r.Inputs m ∧ r.Word32At m 12 r.e ∧ BytesAt m.dmem (r.off 468) (be32 r.e) ∧
-    Run.RegIs m .X24 (r.off 6144) ∧ Run.RegIs m .X27 (r.off 2856)
+  r.Frame m ∧ r.Inputs m ∧ r.Word32At m 8 r.e ∧ BytesAt m.dmem (r.off 468) (be32 r.e) ∧
+    Run.RegIs m .X23 (r.off 6144) ∧ Run.RegIs m .X27 (r.off 2856)
 
 /-- The leaf's address: nine zero bytes, the type `1`, `e` big-endian, eight zero bytes. -/
 theorem adrs_leaf (e : UInt32) :
@@ -35,62 +35,56 @@ theorem adrs_leaf (e : UInt32) :
 
 variable [Labels]
 
-/-- **`Base` but for X27 after a block** writing nowhere below `6168`, keeping SP, X24 and X29. -/
+/-- **`Base` but for X27 after a block** writing nowhere below `6168`, keeping SP, X23 and X29. -/
 theorem Base.of_match' (hpre : r.Pre) {m m' : MachineData} (hB : Base r m)
     {vars : Nat → BitVec 64} {S : SState} (hm : Match (r.env m vars) S m')
     (hwf : (r.env m vars).WF) (hsp : S.sp = .ptr 0 0) (hx29 : S.reg .X29 = some (.ptr 0 6512))
-    (hx24 : S.reg .X24 = some (.ptr 0 6144)) (hw : Run.frameWrites S = true)
+    (hx23 : S.reg .X23 = some (.ptr 0 6144)) (hw : Run.frameWrites S = true)
     (hn : Run.noWriteIn S 0 6168 = true) :
-    r.Frame m' ∧ r.Inputs m' ∧ r.Word32At m' 12 r.e ∧ BytesAt m'.dmem (r.off 468) (be32 r.e) ∧
-      Run.RegIs m' .X24 (r.off 6144) := by
+    r.Frame m' ∧ r.Inputs m' ∧ r.Word32At m' 8 r.e ∧ BytesAt m'.dmem (r.off 468) (be32 r.e) ∧
+      Run.RegIs m' .X23 (r.off 6144) := by
   obtain ⟨hF, ⟨hpk, hsig⟩, h8, h468, -, -⟩ := hB
-  refine ⟨Run.Frame.of_match r hpre hF hm hwf hsp hx29 hw, ⟨?_, ?_⟩, ?_, ?_, regIs_ptr hm hx24⟩
+  refine ⟨Run.Frame.of_match r hpre hF hm hwf hsp hx29 hw, ⟨?_, ?_⟩, ?_, ?_, regIs_ptr hm hx23⟩
   · exact r.bytesAt_kept hpre hm hwf (by have := length_pkB r; omega) hpk
       (noWriteIn_mono hn (by omega) (by have := length_pkB r; omega))
   · exact r.bytesAt_kept hpre hm hwf (by have := length_sigMem' r; omega) hsig
       (noWriteIn_mono hn (by omega) (by have := length_sigMem' r; omega))
-  · exact r.bytesAt_kept hpre hm hwf (by simp [length_u32Bytes]) h8
-      (noWriteIn_mono hn (by omega) (by simp only [length_u32Bytes]; omega))
+  · exact r.bytesAt_kept hpre hm hwf (by simp [length_wordBytes]) h8
+      (noWriteIn_mono hn (by omega) (by simp only [length_wordBytes]; omega))
   · exact r.bytesAt_kept hpre hm hwf (by simp [length_be32]) h468
       (noWriteIn_mono hn (by omega) (by simp only [length_be32]; omega))
 
-/-- **`Base` after a block** writing nowhere below `6168`, keeping SP, X24, X27 and X29. -/
+/-- **`Base` after a block** writing nowhere below `6168`, keeping SP, X23, X27 and X29. -/
 theorem Base.of_match (hpre : r.Pre) {m m' : MachineData} (hB : Base r m) {vars : Nat → BitVec 64}
     {S : SState} (hm : Match (r.env m vars) S m') (hwf : (r.env m vars).WF)
     (hsp : S.sp = .ptr 0 0) (hx29 : S.reg .X29 = some (.ptr 0 6512))
-    (hx24 : S.reg .X24 = some (.ptr 0 6144)) (hx27 : S.reg .X27 = some (.ptr 0 2856))
+    (hx23 : S.reg .X23 = some (.ptr 0 6144)) (hx27 : S.reg .X27 = some (.ptr 0 2856))
     (hw : Run.frameWrites S = true) (hn : Run.noWriteIn S 0 6168 = true) : Base r m' :=
-  let ⟨h1, h2, h3, h4, h5⟩ := Base.of_match' hpre hB hm hwf hsp hx29 hx24 hw hn
+  let ⟨h1, h2, h3, h4, h5⟩ := Base.of_match' hpre hB hm hwf hsp hx29 hx23 hw hn
   ⟨h1, h2, h3, h4, h5, regIs_ptr hm hx27⟩
 
 /-- **`Base` after a call** changing the frame's bytes `a .. a + n`, at or above `2776`. -/
 theorem Base.of_call (hpre : r.Pre) {m m' : MachineData} (hB : Base r m) (hS : Saved m m')
     {a n N : Nat} (ha : 2776 ≤ a) (han : a + n ≤ 6512) (hN : N ≤ hashStack)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) : Base r m' := by
-  obtain ⟨hF, ⟨hpk, hsig⟩, h8, h468, h24, h27⟩ := hB
-  refine ⟨r.frame_of_call hpre hF hS han hN hout, ⟨?_, ?_⟩, ?_, ?_, RegIs.of_saved hS rfl h24,
+  obtain ⟨hF, ⟨hpk, hsig⟩, h8, h468, h23, h27⟩ := hB
+  refine ⟨r.frame_of_call hpre hF hS han hN hout, ⟨?_, ?_⟩, ?_, ?_, RegIs.of_saved hS rfl h23,
     RegIs.of_saved hS rfl h27⟩
   · exact r.bytesAt_of_call hpre hF (by omega) hN hout (by have := length_pkB r; omega)
       (by have := length_pkB r; omega) hpk
   · exact r.bytesAt_of_call hpre hF (by omega) hN hout (by have := length_sigMem' r; omega)
       (by have := length_sigMem' r; omega) hsig
-  · exact r.bytesAt_of_call hpre hF (by omega) hN hout (by simp [length_u32Bytes])
-      (by simp only [length_u32Bytes]; omega) h8
+  · exact r.bytesAt_of_call hpre hF (by omega) hN hout (by simp [length_wordBytes])
+      (by simp only [length_wordBytes]; omega) h8
   · exact r.bytesAt_of_call hpre hF (by omega) hN hout (by simp [length_be32])
       (by simp only [length_be32]; omega) h468
 
 omit [Labels] in
-/-- **A 4-byte word loaded** from the frame's 4 bytes holding it. -/
+/-- **A 4-byte word loaded** as 8 bytes, from the frame's 8 bytes holding it zero-extended. -/
 theorem load_word32 {m : MachineData} {vars : Nat → BitVec 64} {o : Nat} {e : UInt32}
-    (h : r.Word32At m o e) : (r.env m vars).load 0 o 4 = e.toUInt64.toBitVec := by
-  rw [Env.load_of_bytesAt (length_u32Bytes e) (by exact h), ← u32Bytes_byteOf]
-  have hb := ofBytes_byteOf e.toUInt64.toBitVec 0 4
-  simp only [Nat.zero_add] at hb
-  rw [hb, BitVec.ofInt_natCast]
-  apply BitVec.eq_of_toNat_eq
-  have := e.toNat_lt
-  simp only [BitVec.toNat_ofNat, UInt64.toNat_toBitVec, UInt32.toNat_toUInt64]
-  omega
+    (h : r.Word32At m o e) : (r.env m vars).load 0 o 8 = e.toUInt64.toBitVec := by
+  rw [Env.load_of_bytesAt (bs := wordBytes e.toUInt64) (length_wordBytes _) (by exact h)]
+  exact ofInt_ofBytes_wordBytes e.toUInt64
 
 /-- **Bytes loaded one a register**: where a block loads the frame's byte `o + i` into register
 `i` of `ys`, the registers hold the bytes at `o`. -/

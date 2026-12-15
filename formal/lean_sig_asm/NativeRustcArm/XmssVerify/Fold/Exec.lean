@@ -9,9 +9,9 @@ public meta import NativeRustcArm.Code.Xmss.XmssVerify.Part3
 # The fold's blocks on AArch64, run by the symbolic executor
 
 The loop head `b46` runs from `headS`: the level `z` the environment's variable `0` (below `32`),
-`20 z` its variable `1` (below `621`), X25 path node `z` (`pathS`, `base + 512 + 20 z`), the
-constant registers known, the leaf index in X23 and the current node in `nodeRegs` unknown. Each
-block after a call (`b47` to `b51`) runs from a fresh state of the frame with X20, X24 and X29
+`20 z` its variable `1` (below `621`), X24 path node `z` (`pathS`, `base + 512 + 20 z`), the
+constant registers known, the leaf index in X20 and the current node in `nodeRegs` unknown. Each
+block after a call (`b47` to `b51`) runs from a fresh state of the frame with X28, X23 and X29
 known (`postS`); the root's comparison (`b52` to `b71`, checked in `Fold.Exit`, and `b72`) from one
 with X29 known (`cmpS`).
 -/
@@ -27,16 +27,16 @@ def pathS : Sym := .bin .add .W64 (.ptr 0 512) (.var 1)
 
 /-- The registers the loop head knows. -/
 def headKnown : List (XReg × Sym) :=
-  [(.X19, .ptr 0 2856), (.X20, .ptr 0 472), (.X21, .ptr 0 6168), (.X22, .var 0),
-    (.X24, .ptr 0 6144), (.X25, pathS), (.X26, .lit 2), (.X27, .ptr 0 2776), (.X29, .ptr 0 6512)]
+  [(.X19, .ptr 0 2856), (.X28, .ptr 0 472), (.X21, .ptr 0 6168), (.X22, .var 0),
+    (.X23, .ptr 0 6144), (.X24, pathS), (.X25, .lit 2), (.X27, .ptr 0 2776), (.X29, .ptr 0 6512)]
 
 /-- The loop head's state: `headKnown`, the level below `32`, `20 z` below `621`. -/
 def headS : SState :=
   init [(6608, true)] (.ptr 0 0) headKnown [] [(.var 0, 32), (.var 1, 621)]
 
-/-- The registers a block after a call knows: X20 the key `base + 472`, X24 `base + 6144`, X29 the
+/-- The registers a block after a call knows: X28 the key `base + 472`, X23 `base + 6144`, X29 the
 saved registers. -/
-def postKnown : List (XReg × Sym) := [(.X20, .ptr 0 472), (.X24, .ptr 0 6144), (.X29, .ptr 0 6512)]
+def postKnown : List (XReg × Sym) := [(.X28, .ptr 0 472), (.X23, .ptr 0 6144), (.X29, .ptr 0 6512)]
 
 /-- A fresh state of the frame with `postKnown`. -/
 def postS : SState := init [(6608, true)] (.ptr 0 0) postKnown

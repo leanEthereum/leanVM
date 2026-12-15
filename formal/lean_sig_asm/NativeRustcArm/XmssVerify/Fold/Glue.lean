@@ -173,20 +173,20 @@ end
 /-! ## What a level keeps -/
 
 /-- **What every state of level `z` keeps** after the loop head: the frame, the inputs, X19 the
-children `base + 2856`, X20 the key `base + 472`, X21 the node `base + 6168`, X22 the next level,
-X23 the leaf index, X24 `base + 6144`, X25 path node `z`, X26 `2`, X27 the address
+children `base + 2856`, X28 the key `base + 472`, X21 the node `base + 6168`, X22 the next level,
+X20 the leaf index, X23 `base + 6144`, X24 path node `z`, X25 `2`, X27 the address
 `base + 2776`. -/
 structure Keep (r : Run) (z : Nat) (m : MachineData) : Prop where
   frame : r.Frame m
   inputs : r.Inputs m
   x19 : Run.RegIs m .X19 (r.off 2856)
-  x20 : Run.RegIs m .X20 (r.off 472)
+  x28 : Run.RegIs m .X28 (r.off 472)
   x21 : Run.RegIs m .X21 (r.off 6168)
   x22 : Run.RegIs m .X22 (BitVec.ofNat 64 (z + 1))
-  x23 : Run.RegIs m .X23 r.e.toUInt64.toBitVec
-  x24 : Run.RegIs m .X24 (r.off 6144)
-  x25 : Run.RegIs m .X25 (r.off (512 + 20 * z))
-  x26 : Run.RegIs m .X26 2
+  x20 : Run.RegIs m .X20 r.e.toUInt64.toBitVec
+  x23 : Run.RegIs m .X23 (r.off 6144)
+  x24 : Run.RegIs m .X24 (r.off (512 + 20 * z))
+  x25 : Run.RegIs m .X25 2
   x27 : Run.RegIs m .X27 (r.off 2776)
 
 section
@@ -195,9 +195,9 @@ variable {r : Run}
 /-- `Keep` in a state with the frame and the inputs, the callee-saved registers kept. -/
 theorem Keep.of_saved {z : Nat} {m m' : MachineData} (h : Keep r z m) (hS : Saved m m')
     (hF : r.Frame m') (hI : r.Inputs m') : Keep r z m' :=
-  ⟨hF, hI, RegIs.of_saved hS rfl h.x19, RegIs.of_saved hS rfl h.x20, RegIs.of_saved hS rfl h.x21,
-    RegIs.of_saved hS rfl h.x22, RegIs.of_saved hS rfl h.x23, RegIs.of_saved hS rfl h.x24,
-    RegIs.of_saved hS rfl h.x25, RegIs.of_saved hS rfl h.x26, RegIs.of_saved hS rfl h.x27⟩
+  ⟨hF, hI, RegIs.of_saved hS rfl h.x19, RegIs.of_saved hS rfl h.x28, RegIs.of_saved hS rfl h.x21,
+    RegIs.of_saved hS rfl h.x22, RegIs.of_saved hS rfl h.x20, RegIs.of_saved hS rfl h.x23,
+    RegIs.of_saved hS rfl h.x24, RegIs.of_saved hS rfl h.x25, RegIs.of_saved hS rfl h.x27⟩
 
 /-- **`Keep` after a block without writes**, keeping the callee-saved registers. -/
 theorem Keep.of_same {z : Nat} {m m' : MachineData} (h : Keep r z m) (hS : Saved m m')
