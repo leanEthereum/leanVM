@@ -68,6 +68,7 @@ theorem b5_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) 
     regIs_ptr hm' hs19, regIs_ptr hm' hs23, regIs_ptr hm' hs27, regIs_ptr hm' hs24⟩
   exact regIs_lit hm' hs8
 
+omit [NativeRustcArm.Host] in
 /-- A byte's number as a loaded word is the byte. -/
 theorem byteOf_ofNat_toNat (b : UInt8) : byteOf (BitVec.ofNat 64 b.toNat) 0 = b := by
   unfold byteOf

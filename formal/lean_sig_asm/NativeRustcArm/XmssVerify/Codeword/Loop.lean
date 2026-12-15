@@ -58,6 +58,17 @@ theorem length_digest (r : Run) : r.digest.length = 32 := by
   rw [Run.digest, messageDigest, length_hashBytes]
 
 section
+variable [Labels]
+
+/-- **The digest's byte `j`** the loop loads. -/
+theorem load_digest_byte (r : Run) {m : MachineData}
+    (h : BytesAt m.dmem (r.off digestAt) r.digest) {j : Nat} (hj : j < 32) :
+    (r.env m).load 0 (digestAt + j) 1 = BitVec.ofNat 64 (r.digest.getD j 0).toNat :=
+  load_byte (r.env m) h (by rw [length_digest]; exact hj)
+
+end
+
+section
 variable {r : Run} [Labels]
 
 /-- **Turn `j`'s digits**: the four bytes at `4456 + 4 j` are the digits `4 j .. 4 j + 3`. -/
@@ -80,12 +91,6 @@ omit [Labels] in
 theorem env_regs (m : MachineData) (y : XReg) : (r.env m).regs y = (m.regs.getXReg y).toBitVec :=
   rfl
 
-/-- **The digest's byte `j`** the loop loads. -/
-theorem load_digest_byte (r : Run) {m : MachineData}
-    (h : BytesAt m.dmem (r.off digestAt) r.digest) {j : Nat} (hj : j < 32) :
-    (r.env m).load 0 (digestAt + j) 1 = BitVec.ofNat 64 (r.digest.getD j 0).toNat :=
-  load_byte (r.env m) h (by rw [length_digest]; exact hj)
-
 /-- **The writes' bytes are in the `WriteArea`**: a block whose writes are in the spill slots,
 the digits' copy and the digits' buffer changes no byte of the frame outside it. -/
 theorem sameOutside_area (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
@@ -104,8 +109,10 @@ theorem sameOutside_area (hpre : r.Pre) {m m' : MachineData} {vars : Nat → Bit
     have ho : ∀ {a : Nat}, a ≤ 6608 → (r.off a).toNat = r.base.toNat + a := fun ha ↦
       r.off_toNat hpre ha
     unfold WriteArea
-    rw [Sym.inRange_iff (by rw [ho (by omega)]; omega), Sym.inRange_iff (by rw [ho (by decide)]; omega),
-      Sym.inRange_iff (by rw [ho (by decide)]; omega), ho (by omega), ho (by decide), ho (by decide)]
+    rw [Sym.inRange_iff (by rw [ho (a := 16) (by omega)]; omega),
+      Sym.inRange_iff (by rw [ho (a := copyAt) (by decide)]; unfold copyAt; omega),
+      Sym.inRange_iff (by rw [ho (a := digitsAt) (by decide)]; unfold digitsAt; omega),
+      ho (a := 16) (by omega), ho (a := copyAt) (by decide), ho (a := digitsAt) (by decide)]
     simp only [copyAt, digitsAt] at hwr ⊢
     omega
   · rw [hr'] at hr
@@ -125,9 +132,11 @@ theorem bytesAt_area (hpre : r.Pre) {m m' : MachineData}
   have hi' : (r.off o + BitVec.ofNat 64 i).toNat = r.base.toNat + o + i := by
     rw [Sym.toNat_add_ofNat _ _ (by rw [hoff (by omega)]; omega), hoff (by omega)]
   unfold WriteArea at hW
-  rw [Sym.inRange_iff (by rw [hoff (by omega)]; omega), Sym.inRange_iff (by rw [hoff (by decide)]; omega),
-    Sym.inRange_iff (by rw [hoff (by decide)]; omega), hoff (by omega), hoff (by decide),
-    hoff (by decide), hi'] at hW
+  rw [Sym.inRange_iff (by rw [hoff (a := 16) (by omega)]; omega),
+    Sym.inRange_iff (by rw [hoff (a := copyAt) (by decide)]; unfold copyAt; omega),
+    Sym.inRange_iff (by rw [hoff (a := digitsAt) (by decide)]; unfold digitsAt; omega),
+    hoff (a := 16) (by omega), hoff (a := copyAt) (by decide), hoff (a := digitsAt) (by decide),
+    hi'] at hW
   simp only [copyAt, digitsAt] at hd hW
   omega
 
@@ -151,7 +160,7 @@ theorem loop_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre
   rw [hx] at hok
   simp only [Bool.and_eq_true, beq_iff_eq, List.all_cons, List.all_nil, Bool.and_true,
     keptRegs, and_assoc] at hok
-  obtain ⟨rfl, hs8, hs19, ⟨hs29, hs23, hs27, hs24⟩, hsp, hmem, hnlo, hnhi, harea, hfw⟩ := hok
+  obtain ⟨rfl, hs8, hs19, hs29, hs23, hs27, hs24, hsp, hmem, hnlo, hnhi, harea, hfw⟩ := hok
   have hwf := r.frame_wf hpre hF (fun _ ↦ 0)
   have hm := r.match_frame hpre hF (vars := fun _ ↦ 0)
     (known := [(.X8, .lit (4 * j)), (.X19, .ptr 0 ((digestAt + j : Nat) : Int)),
@@ -170,11 +179,11 @@ theorem loop_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre
   have hso2 : SameOutside m₀.dmem st.data.dmem (WriteArea r) := fun p hp' ↦ (hso' p hp').trans (hso p hp')
   have hX' : BytesAt st.data.dmem (r.off digitsAt) (digitsPre r.digest (4 * (j + 1))) := by
     rw [digitsPre_succ]
-    refine BytesAt.cat (r.bytesAt_kept hpre hm' hwf (by rw [length_digitsPre]; omega) hX
+    refine BytesAt.cat (r.bytesAt_kept hpre hm' hwf (by rw [length_digitsPre]; simp only [digitsAt]; omega) hX
       (by rw [length_digitsPre]; exact noWriteIn_mono hnlo (Nat.zero_le _) (by omega)))
       (digits_turn hm' hj hmem hD) (by rw [length_digitsPre])
   refine ⟨Run.Frame.of_match r hpre hF hm' hwf hsp hs29 hfw, hso2,
-    bytesAt_area hpre hso' (by rw [length_digest]; omega) (by rw [length_digest]; simp only [digestAt, copyAt, digitsAt]; omega) hD,
+    bytesAt_area hpre hso' (by rw [length_digest]; simp only [digestAt]; omega) (by rw [length_digest]; simp only [digestAt, copyAt, digitsAt]; omega) hD,
     hX', ?_, ?_, regIs_ptr hm' hs23, regIs_ptr hm' hs27, regIs_ptr hm' hs24⟩
   · rw [show 4 * (j + 1) = 4 * j + 4 by ring]
     exact regIs_lit hm' hs8
