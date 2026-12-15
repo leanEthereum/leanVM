@@ -32,7 +32,7 @@ abbrev spec : ArmElfSpec := xmssArmElfSpecFor .all
 /-- The layout that `checkLinkedElfArm spec` finds in the AArch64 library of `xmss_verify` and its
 wrappers. -/
 def lay : ArmElfLayout where
-  codeAddrs := [0x12b3c, 0x10884, 0x108d0, 0x14070, 0x144ec, 0x14654, 0x14400, 0x107ac, 0x107c8]
+  codeAddrs := [0x12b44, 0x1088c, 0x108d8, 0x14078, 0x144f4, 0x1465c, 0x14408, 0x107b4, 0x107d0]
   rodataAddrs := [0x338, 0x43d]
 
 /-- The layout passes the structural checks of `verifyArmElf`. -/
