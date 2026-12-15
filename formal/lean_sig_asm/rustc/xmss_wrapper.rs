@@ -19,14 +19,13 @@ pub const WRAPPER_ERR_SIG_LEN: i32 = 7;
 
 const XMSS_PUB_KEY_SIZE: usize = 40;
 const XMSS_MESSAGE_LEN: usize = 40;
-const XMSS_SIG_SIZE: usize = 2260;
+const XMSS_SIG_SIZE: usize = 2264;
 
 unsafe extern "C" {
     fn xmss_verify(
         pk: *const [u8; XMSS_PUB_KEY_SIZE],
         msg: *const [u8; XMSS_MESSAGE_LEN],
         sig: *const [u8; XMSS_SIG_SIZE],
-        leaf_index: u32,
     ) -> u64;
 }
 
@@ -41,21 +40,19 @@ pub unsafe extern "C" fn xmss_verify_bool(
     pk: *const [u8; XMSS_PUB_KEY_SIZE],
     msg: *const [u8; XMSS_MESSAGE_LEN],
     sig: *const [u8; XMSS_SIG_SIZE],
-    leaf_index: u32,
 ) -> bool {
     // SAFETY: caller satisfies `xmss_verify`'s contract.
-    unsafe { xmss_verify(pk, msg, sig, leaf_index) == 1 }
+    unsafe { xmss_verify(pk, msg, sig) == 1 }
 }
 
 /// Verified C-ABI validation and dispatch bridge over `xmss_verify`.
 ///
-/// Checks `pk_len == 40`, `msg_len == 40`, `sig_len == 2260` and non-null pointers, in the order
+/// Checks `pk_len == 40`, `msg_len == 40`, `sig_len == 2264` and non-null pointers, in the order
 /// and with the codes of `sphincs_verify_checked`, before calling `xmss_verify`. Rejects invalid
-/// inputs with codes `2..=7` without dereferencing any input pointer. `leaf_index`, the seventh
-/// argument, is on the stack on x86-64.
+/// inputs with codes `2..=7` without dereferencing any input pointer.
 ///
 /// # Safety
-/// When `pk_len == 40`, `msg_len == 40`, `sig_len == 2260`, and all three pointers are non-null,
+/// When `pk_len == 40`, `msg_len == 40`, `sig_len == 2264`, and all three pointers are non-null,
 /// `pk`, `msg`, and `sig` must satisfy `xmss_verify`'s buffer preconditions and the caller must
 /// provide at least `16 + xmssStackSize` bytes of stack below the entry stack pointer (16-byte
 /// aligned on AArch64). Otherwise the input pointers are never dereferenced and no stack frame
@@ -68,7 +65,6 @@ pub unsafe extern "C" fn xmss_verify_checked(
     msg_len: usize,
     sig: *const u8,
     sig_len: usize,
-    leaf_index: u32,
 ) -> i32 {
     if pk_len == 0 {
         return WRAPPER_ERR_PK_LEN;
@@ -98,7 +94,7 @@ pub unsafe extern "C" fn xmss_verify_checked(
         return WRAPPER_ERR_SIG_LEN;
     }
     // SAFETY: all lengths match and all pointers are non-null; caller satisfies `xmss_verify`.
-    if unsafe { xmss_verify(pk.cast(), msg.cast(), sig.cast(), leaf_index) } == 1 {
+    if unsafe { xmss_verify(pk.cast(), msg.cast(), sig.cast()) } == 1 {
         WRAPPER_OK
     } else {
         WRAPPER_ERR_VERIFY

@@ -100,10 +100,7 @@ public sealed unsafe class XmssSecretKey : IDisposable
         return (first, last);
     }
 
-    /// <summary>
-    /// Signs a 40-byte message at a leaf index, returning the signature's 2260 bytes, which do not hold the leaf index:
-    /// it travels beside them.
-    /// </summary>
+    /// <summary>Signs a 40-byte message at a leaf index, returning a 2264-byte signature that starts with the leaf index.</summary>
     /// <exception cref="ArgumentException">The message is not 40 bytes.</exception>
     /// <exception cref="LeanPqException">The leaf index is outside the key's range.</exception>
     public byte[] Sign(ReadOnlySpan<byte> message, uint leafIndex)

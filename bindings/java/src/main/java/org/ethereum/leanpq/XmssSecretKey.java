@@ -98,9 +98,9 @@ public final class XmssSecretKey implements AutoCloseable {
     }
 
     /**
-     * Signs a 40-byte message at an unsigned 32-bit leaf index, returning the signature's 2260
-     * bytes, which do not hold the leaf index: it travels beside them. Throws
-     * {@link LeanPqException} if the leaf index is outside the key's range.
+     * Signs a 40-byte message at an unsigned 32-bit leaf index, returning a 2264-byte signature
+     * that starts with the leaf index. Throws {@link LeanPqException} if the leaf index is outside
+     * the key's range.
      */
     public byte[] sign(byte[] message, long leafIndex) {
         Native.requireLength(message, Native.MESSAGE_LENGTH, "message");

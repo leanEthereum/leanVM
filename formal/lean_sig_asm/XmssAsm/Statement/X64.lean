@@ -49,10 +49,6 @@ abbrev retAddrSize : Nat := 8
 /-- Byte length of a single 64-bit GOT slot. -/
 abbrev gotSlotSize : Nat := 8
 
-/-- Byte length of the stack word at `RSP + 8` that holds `xmss_verify_checked`'s seventh argument,
-the leaf index. -/
-abbrev leafArgSize : Nat := 8
-
 /-- Total stack bytes below entry RSP used by `xmss_verify` and its callees. -/
 abbrev xmssStackSize : Nat := 7328
 
@@ -99,7 +95,7 @@ def VerifyCorrect : Prop :=
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
-        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf (reg initState .rcx)) ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState xmssStackSize) xmssStackSize) ∧
         Saved initState finalState.data ∧
@@ -144,7 +140,7 @@ def VerifyConfined : Prop :=
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf (reg initState .rcx)) ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState xmssStackSize) xmssStackSize) ∧
         Saved confinedState finalState.data ∧
@@ -193,7 +189,7 @@ def WrapperBoolConfined : Prop :=
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf (reg initState .rcx)) ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState wrapperStackSize) wrapperStackSize) ∧
         Saved confinedState finalState.data ∧
@@ -237,13 +233,11 @@ def WrapperCheckedValidConfined : Prop :=
     (_hFinalize : Placed Common.Finalize.code kFinalize)
     (_hHash : Placed Common.Hash.code kHash)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
-    (initState : MachineData) (retAddr : Int64) (leafWord : UInt64)
+    (initState : MachineData) (retAddr : Int64)
     (_hValid : checkedErrorCode (reg initState .rdi) (reg initState .rsi)
       (reg initState .rdx) (reg initState .rcx) (reg initState .r8) (reg initState .r9) = none)
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
-    (_hLeafArg : BytesAt initState.dmem (rspOf initState + 8#64) (wordBytes leafWord))
-    (_hLeafNoWrap : NoWrap (rspOf initState + 8#64) 8)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdx) msgBytes.toList initState)
@@ -252,7 +246,6 @@ def WrapperCheckedValidConfined : Prop :=
     let allowedRegions := [
       (stackBottom initState wrapperStackSize, wrapperStackSize + retAddrSize),
       (reg initState .rdi, pkSize), (reg initState .rdx, msgSize), (reg initState .r8, sigSize),
-      (rspOf initState + 8#64, leafArgSize),
       (roundConstsAddr, roundConstsSize),
       (gotAddr "xmss_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
@@ -261,7 +254,7 @@ def WrapperCheckedValidConfined : Prop :=
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf leafWord.toBitVec) ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
+        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottom confinedState wrapperStackSize) wrapperStackSize) ∧
         Saved confinedState finalState.data ∧
@@ -294,7 +287,7 @@ def WrapperBoolCorrect : Prop :=
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
-        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf (reg initState .rcx)) ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState wrapperStackSize) wrapperStackSize) ∧
         Saved initState finalState.data ∧
@@ -335,13 +328,11 @@ def WrapperCheckedValidCorrect : Prop :=
     (_hFinalize : Placed Common.Finalize.code kFinalize)
     (_hHash : Placed Common.Hash.code kHash)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
-    (initState : MachineData) (retAddr : Int64) (leafWord : UInt64)
+    (initState : MachineData) (retAddr : Int64)
     (_hValid : checkedErrorCode (reg initState .rdi) (reg initState .rsi)
       (reg initState .rdx) (reg initState .rcx) (reg initState .r8) (reg initState .r9) = none)
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
-    (_hLeafArg : BytesAt initState.dmem (rspOf initState + 8#64) (wordBytes leafWord))
-    (_hLeafNoWrap : NoWrap (rspOf initState + 8#64) 8)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdx) msgBytes.toList initState)
@@ -351,7 +342,7 @@ def WrapperCheckedValidCorrect : Prop :=
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
-        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf leafWord.toBitVec) ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
+        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottom initState wrapperStackSize) wrapperStackSize) ∧
         Saved initState finalState.data ∧

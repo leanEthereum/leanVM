@@ -18,16 +18,15 @@ public import NativeRustcArm.Hasher.Update
 public import NativeRustcArm.Hasher.Finalize
 public import NativeRustcArm.Hasher.Hash
 public import Elf.Arm.Restrict
-public import XmssAsm.Statement.Sizes
 
 /-!
 # The rustc-compiled leanXMSS verifier on AArch64 is correct
 
 `NativeRustcArm.Xmss.code` (`xmss_verify` with `memcpy`, `memset`, `keccak_f`, `Hasher::update`,
 `Hasher::finalize`, `keccak256::hash`) as the host's program: from `xmss_verify`'s entry on raw byte
-buffers `pk` (40 bytes at X0), `msg` (40 bytes at X1) and `sig` (2260 bytes at X2), with its ABI stack,
+buffers `pk` (40 bytes at X0), `msg` (40 bytes at X1) and `sig` (2264 bytes at X2), with its ABI stack,
 the round constants and the first 16 bytes of the framed context in place, the machine returns
-`LeanXmss.verifyWithKeccak` of the bytes and of the leaf index in the low 32 bits of X3 in X0 and preserves its callee-saved registers, SP and
+`LeanXmss.verifyWithKeccak` of the bytes in X0 and preserves its callee-saved registers, SP and
 every byte outside its stack (`verify_correct`). `verify_confined` removes every data-memory byte
 outside the stated regions.
 
@@ -49,8 +48,8 @@ abbrev pkSize : Nat := 40
 /-- Byte length of a leanXMSS message. -/
 abbrev msgSize : Nat := 40
 
-/-- Byte length of a leanXMSS signature, which does not hold the leaf index. -/
-abbrev sigSize : Nat := 2260
+/-- Byte length of a leanXMSS signature. -/
+abbrev sigSize : Nat := 2264
 
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := rcTable.length
@@ -129,7 +128,7 @@ theorem verify_correct
     (hpUpdate : Placed Common.Update.code kUpdate)
     (hpFinalize : Placed Common.Finalize.code kFinalize)
     (hpHash : Placed Common.Hash.code kHash)
-    -- 2. Byte inputs (40 B pk, 40 B msg, 2260 B sig).
+    -- 2. Byte inputs (40 B pk, 40 B msg, 2264 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -160,7 +159,7 @@ theorem verify_correct
         -- B. Functional correctness (return value in X0):
         --    X0 is 1 iff the leanXMSS verifier accepts the bytes.
         finalState.data.regs.X0 =
-          (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (XmssAsm.Statement.leafIndexOf initState.regs.X3.toBitVec) ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+          (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         -- C. Memory framing (write confinement):
         --    Every byte outside the `xmssStackSize` bytes below entry SP is unchanged
         --    (including input buffers and .rodata).
@@ -175,7 +174,7 @@ theorem verify_correct
   have hPkLen : pkBytes.toList.length = pkSize := pkBytes.length_toList
   have hMsgLen : msgBytes.toList.length = msgSize := msgBytes.length_toList
   have hSigLen : sigBytes.toList.length = sigSize := sigBytes.length_toList
-  rw [Native.XmssVerifier.verifyWithKeccak_mk, ← leafOf_X3]
+  rw [Native.XmssVerifier.verifyWithKeccak_mk]
   have hrc : RcAt initState xmssStack := by
     obtain ⟨hb, hw, ha⟩ := hRoundConsts
     exact RcAt.of_table hb hw ha
@@ -205,7 +204,7 @@ theorem verify_confined
     (hpUpdate : Placed Common.Update.code kUpdate)
     (hpFinalize : Placed Common.Finalize.code kFinalize)
     (hpHash : Placed Common.Hash.code kHash)
-    -- 2. Byte inputs (40 B pk, 40 B msg, 2260 B sig).
+    -- 2. Byte inputs (40 B pk, 40 B msg, 2264 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -229,7 +228,7 @@ theorem verify_confined
     let allowedRegions := [
       -- Stack frame below entry SP (return address lives in X30, not on the stack).
       (stackBottomAddr initState xmssStackSize, xmssStackSize),
-      -- Caller input buffers (pk: 40 B, msg: 40 B, sig: 2260 B).
+      -- Caller input buffers (pk: 40 B, msg: 40 B, sig: 2264 B).
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),
       (initState.regs.X2.toBitVec, sigSize),
       -- Read-only program tables (.rodata: the Keccak round constants, the framed context).
@@ -248,7 +247,7 @@ theorem verify_confined
         finalState.pc = returnAddrOf confinedState ∧
         -- B. Functional correctness (return value in X0).
         finalState.data.regs.X0 =
-          (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (XmssAsm.Statement.leafIndexOf initState.regs.X3.toBitVec) ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+          (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         -- C. Memory framing (no writes outside the `xmssStackSize` bytes below entry SP).
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState xmssStackSize) xmssStackSize) ∧

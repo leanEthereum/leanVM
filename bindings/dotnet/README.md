@@ -26,14 +26,14 @@ using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(seed32, 0, 1023);
 using SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(otherSeed32);
 
 byte[] xmssSignature = xmss.Sign(message40, 7); // at leaf index 7
-bool xmssValid = LeanPq.XmssVerify(xmss.GetPublicKey(), message40, 7, xmssSignature);
+bool xmssValid = LeanPq.XmssVerify(xmss.GetPublicKey(), message40, xmssSignature);
 
 byte[] sphincsSignature = sphincs.Sign(message40);
 bool sphincsValid = LeanPq.SphincsVerify(sphincs.GetPublicKey(), message40, sphincsSignature);
 ```
 
-- Public keys and messages are 40 bytes; signatures are 2260 (leanXMSS) or 6772 (leanSPHINCS) bytes. Byte inputs are `ReadOnlySpan<byte>`, so arrays, slices and stack buffers all work.
-- A leanXMSS signature's bytes do not hold its leaf index: keep the leaf index beside them, and pass it to `XmssVerify` and to each `XmssSignedMessage` of an aggregation.
+- Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. Byte inputs are `ReadOnlySpan<byte>`, so arrays, slices and stack buffers all work.
+- A leanXMSS signature's first four bytes are its leaf index, little-endian.
 - `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `Aggregate` are `IDisposable`: use `using`. A call on a disposed one throws `ObjectDisposedException`.
 - leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`Generate`, `FromSeed`, `FromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
@@ -68,8 +68,8 @@ using SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(otherSeed32);
 
 using Aggregate leaf = LeanPq.Aggregate(
     [],
-    [new XmssSignedMessage(xmss.GetPublicKey(), message40, 7, xmss.Sign(message40, 7))],
-    [new SphincsSignedMessage(sphincs.GetPublicKey(), message40, sphincs.Sign(message40))]);
+    [new SignedMessage(xmss.GetPublicKey(), message40, xmss.Sign(message40, 7))],
+    [new SignedMessage(sphincs.GetPublicKey(), message40, sphincs.Sign(message40))]);
 using Aggregate root = LeanPq.Aggregate([leaf], [], []);
 using Aggregate received = Aggregate.FromBytes(root.ToBytes(), root.GetXmssClaims(), root.GetSphincsClaims());
 IReadOnlyList<SignatureClaim> xmssClaims = received.GetXmssClaims();

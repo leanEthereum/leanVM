@@ -8,7 +8,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 KNOWN_ANSWER = ROOT / "crates" / "lean_sphincs" / "tests" / "lean_sphincs" / "known_answer.hex"
 XMSS_KNOWN_ANSWER = ROOT / "crates" / "lean_xmss" / "tests" / "lean_xmss" / "known_answer.hex"
-# The leanXMSS known answer's leaf index, which its file does not hold (`crates/lean_xmss`'s `KNOWN_LEAF_INDEX`).
+# The leanXMSS known answer's leaf index, the first four bytes of its signature (`crates/lean_xmss`'s `KNOWN_LEAF_INDEX`).
 XMSS_LEAF_INDEX = 0xA5C37E19
 
 SEED = bytes((37 * i + 11) % 256 for i in range(32))
@@ -29,8 +29,10 @@ def test_reproduces_the_known_answer():
     assert lpq.sphincs_verify(public_key, MESSAGE, signature) is None
 
 
-def test_the_xmss_known_answer_verifies_at_its_leaf_index_only():
+def test_the_xmss_known_answer_verifies_and_a_changed_leaf_index_does_not():
     public_key, signature = fixture(XMSS_KNOWN_ANSWER)
-    assert lpq.xmss_verify(public_key, MESSAGE, XMSS_LEAF_INDEX, signature) is None
+    assert int.from_bytes(signature[:4], "little") == XMSS_LEAF_INDEX
+    assert lpq.xmss_verify(public_key, MESSAGE, signature) is None
+    moved = (XMSS_LEAF_INDEX + 1).to_bytes(4, "little") + signature[4:]
     with pytest.raises(lpq.LeanPqError, match="does not verify"):
-        lpq.xmss_verify(public_key, MESSAGE, XMSS_LEAF_INDEX + 1, signature)
+        lpq.xmss_verify(public_key, MESSAGE, moved)

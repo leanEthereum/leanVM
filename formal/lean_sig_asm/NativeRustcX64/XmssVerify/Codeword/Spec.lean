@@ -5,14 +5,13 @@ public import NativeRustcX64.XmssVerify.Codeword.Loop
 /-!
 # Region 3: the codeword
 
-From `b6` with the message digest at `440` (`Run.AtCodeword`): `b6` clears RSI and RDX, the loop `b7`
+From `b6` with the message digest at `432` (`Run.AtCodeword`): `b6` clears RSI and RDX, the loop `b7`
 stores the 80 digits at `2736` (`loop_run`), and `b8` sums them (`sum_spec`). `b8` returns 0
 through `b80` if the sum is not `160`; else `b9` copies the digits to `72`, sets the chains'
 registers, and jumps to `b12` with `Run.AtChains` of the codeword (`codeword_spec : CodewordSpec`).
-The frame offsets it touches: the digest at `440` (read), the digits at `2736` (written by `b7`) and
-`72` (written by `b9`), the sum `160` as a word at `640` (written by `b8`, read by the leaf), the
-leaf index at `276` and `be32(e)` at `12` (kept), and spill slots below `1104` that no later region
-reads.
+The frame offsets it touches: the digest at `432` (read), the digits at `2736` (written by `b7`) and
+`72` (written by `b9`), the sum `160` as a word at `632` (written by `b8`, read by the leaf), `be32(e)`
+at `12` and the leaf index at `640` (kept), and spill slots below `1104` that no later region reads.
 -/
 
 namespace NativeRustcX64.XmssVerifyProof
@@ -51,7 +50,7 @@ theorem sum_spec (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
       (codeword r.digest = none ∧ r.Done false st) ∨
         ∃ x, codeword r.digest = some x ∧ st.pc = r.pc b12Offset ∧ r.AtChains x st.data)
       ⟨m, r.pc b8Offset⟩ := by
-  obtain ⟨hF, hI, _, h12, h276, hX, _, _, h15⟩ := hA
+  obtain ⟨hF, hI, _, h12, h640, hX, _, _, h15⟩ := hA
   replace hX : BytesAt m.dmem (r.off 2736) (digitsPre r.digest 80) := hX
   have hok := sumOk_eq
   unfold sumOk at hok
@@ -75,8 +74,8 @@ theorem sum_spec (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
     simp at hok
   rw [hx2] at hok
   simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range, and_assoc] at hok
-  obtain ⟨hperm, rfl, ssp, hfw, c640, rfl, sax, s13, s12, sbp, ssp', kp, hfw', cd, c640', n0, n1, n2,
-    n3⟩ := hok
+  obtain ⟨hperm, rfl, ssp, hfw, c632, rfl, sax, s13, s12, sbp, ssp', kp, hfw', cd, c632', n0, n1, n2,
+    n3, n4, n5⟩ := hok
   simp only [Codeword.keeps, List.all_cons, List.all_nil, Bool.and_true, beq_iff_eq] at kp
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm := r.match_frame hpre hF (vars := fun _ ↦ 0) (ret := 0) (known := []) (labels := [])
@@ -101,14 +100,14 @@ theorem sum_spec (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
     · have kept := fun {o : Nat} {bs : List UInt8} ho hb hn ↦
         r.bytesAt_kept (m := m) (m' := st.data) hpre hm2 hwf (o := o) (bs := bs) ho hb hn
       refine ⟨hL, Run.Frame.of_match r hpre hF hm2 hwf ssp' hfw',
-        ⟨kept (by rw [r.hpk]; omega) hI.1 (noWriteIn_mono n2 (by omega) (by rw [r.hpk])),
+        ⟨kept (by rw [r.hpk]; omega) hI.1 (noWriteIn_mono n1 (by omega) (by rw [r.hpk]; omega)),
           kept (by rw [length_sigMem r]; omega) hI.2
-            (noWriteIn_mono n3 (by omega) (by rw [length_sigMem r]))⟩,
-        ⟨?_, kept (by simp [length_u32Bytes]) h276 (noWriteIn_mono n1 (by omega) (by simp [length_u32Bytes]))⟩,
+            (noWriteIn_mono n5 (by omega) (by rw [length_sigMem r]))⟩,
+        ⟨?_, kept (by simp [length_wordBytes]) h640 (noWriteIn_mono n4 (by omega) (by simp [length_wordBytes]))⟩,
         kept (by simp [be32, length_u32Bytes]) h12 (noWriteIn_mono n0 (by omega) (by simp [be32, length_u32Bytes])),
         ?_, regIs_lit hm2 sax, regIs_ptr hm2 s13, regIs_label hm2 s12, regIs_label hm2 sbp,
         regIs_reg hm2 kp h15⟩
-      · refine frame_write_word hm2 (by rw [Run.frameRegion_eq]; omega) c640' (w := 160) ?_
+      · refine frame_write_word hm2 (by rw [Run.frameRegion_eq]; omega) c632' (w := 160) ?_
         rw [ht, (beq_iff_eq.mp hs)]
         rfl
       · refine bytesAt_of_each fun i hi ↦ ?_
@@ -137,12 +136,12 @@ public section
 
 variable [Host]
 
-/-- **Region 3, the codeword** (`CodewordSpec`): from `b6` with the message digest at `440`, the
+/-- **Region 3, the codeword** (`CodewordSpec`): from `b6` with the message digest at `432`, the
 machine returns 0 if the digits' sum is not `160`, else reaches the chains at `b12` with the digits
 at `72`. -/
 theorem codeword_spec : CodewordSpec := by
   intro r hp _ hpre m hA
-  obtain ⟨hF, hI, hD, h12, h276, h15⟩ := hA
+  obtain ⟨hF, hI, hD, h12, h640, h15⟩ := hA
   have hok := b6Ok_eq
   unfold b6Ok at hok
   rcases hx : exec b6 (Run.frameState []) with _ | ⟨S, x⟩
@@ -170,7 +169,7 @@ theorem codeword_spec : CodewordSpec := by
         kept (by rw [length_sigMem r]; omega) hI.2 (nw _ _)⟩,
       kept (by rw [length_digest]; omega) hD (nw _ _),
       kept (by simp [be32, length_u32Bytes]) h12 (nw _ _),
-      kept (by simp [length_u32Bytes]) h276 (nw _ _),
+      kept (by simp [length_wordBytes]) h640 (nw _ _),
       fun _ h ↦ by simp [digitsPre] at h, regIs_lit hm1 ssi, regIs_lit hm1 sdx,
       regIs_reg hm1 s15 h15⟩
   exact pc_at hpc1 (Eventually.bind (loop_run r hp hpre 40 0 rfl (by decide) st1.data hA0)

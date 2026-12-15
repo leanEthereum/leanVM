@@ -16,8 +16,8 @@ async function main() {
 
   const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(Buffer.alloc(32, 1), 0, 15)
   const xmssSignature = await xmssKey.sign(message, 7)
-  lpq.xmssVerify(xmssKey.publicKey, message, 7, xmssSignature)
-  assert.throws(() => lpq.xmssVerify(xmssKey.publicKey, other, 7, xmssSignature), /leanXMSS/)
+  lpq.xmssVerify(xmssKey.publicKey, message, xmssSignature)
+  assert.throws(() => lpq.xmssVerify(xmssKey.publicKey, other, xmssSignature), /leanXMSS/)
 
   const sphincsKey = await lpq.SphincsSecretKey.fromSeed(Buffer.alloc(32, 2))
   const sphincsSignature = await sphincsKey.sign(message)
@@ -27,7 +27,7 @@ async function main() {
 
   if (process.argv.includes('--aggregate')) {
     const aggregate = await lpq.aggregate({
-      xmss: [{ publicKey: xmssKey.publicKey, message, leafIndex: 7, signature: xmssSignature }],
+      xmss: [{ publicKey: xmssKey.publicKey, message, signature: xmssSignature }],
       sphincs: [{ publicKey: sphincsKey.publicKey, message, signature: sphincsSignature }],
     })
     const xmss = [{ publicKey: xmssKey.publicKey, message }]

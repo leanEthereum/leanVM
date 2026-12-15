@@ -39,14 +39,14 @@ def srcSym : Loc → Sym
 /-- Where the loop keeps the node's bytes (`b52`, `b58`; `b53` reads them). -/
 def nodeLocs : List Loc :=
   [.inl 48, .inl 40, .inl 32, .inl 24, .inl 16, .inl 64, .inl 56, .inl 12, .inr .rdi, .inr .rsi,
-    .inr .rcx, .inr .rax, .inr .r8, .inr .rbx, .inr .r14, .inr .r15, .inr .r11, .inr .rdx,
-    .inr .r9, .inr .r10]
+    .inr .rcx, .inr .r8, .inr .rbx, .inr .r15, .inr .rbp, .inr .r11, .inr .r10, .inr .rdx,
+    .inr .rax, .inr .r9]
 
 /-- Where the comparison with the root reads the node's bytes (after `b59`). -/
 def cmpLocs : List Loc :=
-  [.inr .r13, .inr .r12, .inr .rbp, .inl 24, .inl 16, .inl 64, .inl 56, .inl 12, .inr .rdi,
-    .inr .rsi, .inr .rcx, .inr .rax, .inr .r8, .inr .rbx, .inr .r14, .inr .r15, .inr .r11,
-    .inr .rdx, .inr .r9, .inr .r10]
+  [.inr .r13, .inr .r12, .inr .r14, .inl 24, .inl 16, .inl 64, .inl 56, .inl 12, .inr .rdi,
+    .inr .rsi, .inr .rcx, .inr .r8, .inr .rbx, .inr .r15, .inr .rbp, .inr .r11, .inr .r10,
+    .inr .rdx, .inr .rax, .inr .r9]
 
 /-- The 20 frame bytes from `o`. -/
 def memLocs (o : Nat) : List Loc := (List.range 20).map fun k ↦ .inl (o + k)
@@ -81,22 +81,22 @@ def plainS : SState := Run.frameState []
 
 /-! ## What `b53` writes -/
 
-/-- The node's single-byte stores at `440` (`b53`, newest first). -/
+/-- The node's single-byte stores at `432` (`b53`, newest first). -/
 def nodeW : List Write :=
   ((List.range 20).map fun k ↦
-    (⟨0, 440 + k, 1, .un .trunc .W8 (srcSym (nodeLocs.getD k (.inl 0)))⟩ : Write)).reverse
+    (⟨0, 432 + k, 1, .un .trunc .W8 (srcSym (nodeLocs.getD k (.inl 0)))⟩ : Write)).reverse
 
-/-- `b53`'s bit test: bit `z` (R12) of the leaf index (the word at `152`) is `0`. -/
+/-- `b53`'s bit test: bit `z` (R12) of the leaf index (the word at `640`) is `0`. -/
 def bitC : SBool :=
   .cmp .eq .W32 (.bin .and .W32 (.bin .shl .W64 (.lit 1) (.un .trunc .W32 (.reg .r12)))
-    (.load 0 152 8)) (.lit 0)
+    (.load 0 640 8)) (.lit 0)
 
 /-- The path's node's index in the path's bytes, `20 z`. -/
 def idxSym : Sym := .bin .mul .W64 (.reg .r12) (.lit 20)
 
 /-- The `n` bytes from byte `o` of the current node (`cur`) or of the path's node. -/
 def partSym (cur : Bool) (o n : Nat) : Sym :=
-  if cur then assemble nodeW 0 (440 + o) n else .loadx 0 (4336 + o) idxSym n
+  if cur then assemble nodeW 0 (432 + o) n else .loadx 0 (4336 + o) idxSym n
 
 /-- What `b53` stores at byte `o < 20` of the first child (`first`) or the second: `n` bytes of
 the current node if bit `z` is `0` and the child is the first, else of the path's node; two bytes
@@ -112,7 +112,7 @@ def levelWord : Sym :=
 /-- The node address's index word, `bswap((e >> z) >> 1)`. -/
 def indexWord : Sym :=
   .un .trunc .W32 (.un .bswap .W32
-    (.bin .shr .W32 (.bin .shr .W64 (.load 0 152 8) (.un .trunc .W32 (.reg .r12))) (.lit 1)))
+    (.bin .shr .W32 (.bin .shr .W64 (.load 0 640 8) (.un .trunc .W32 (.reg .r12))) (.lit 1)))
 
 end
 

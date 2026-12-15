@@ -7,9 +7,9 @@ public import Native.Xmss.Layout
 # `xmss_verify` is leanXMSS verification
 
 The Rust model of `xmss_verify` on raw byte buffers (`xmssVerifyBytes`) parses the key and the
-signature and the leaf index beside it (`PublicKey.fromBytes`, `Signature.fromBytes`) into the bytes of the statement's decoded
+signature (`PublicKey.fromBytes`, `Signature.fromBytes`) into the bytes of the statement's decoded
 values (`decodePk`, `decodeMsg`, `decodeSig`), so it is `verifyFieldsWithKeccak` of them for every
-40-byte key, 40-byte message and 2260-byte signature and every leaf index `e` (`verify_decode_bytes`), which is
+40-byte key, 40-byte message and 2264-byte signature (`verify_decode_bytes`), which is
 `LeanXmss.verifyWithKeccak` of the bytes (`Native.XmssVerifier.verifyWithKeccak_mk`).
 -/
 
@@ -48,45 +48,51 @@ private theorem msg_fromBytes_raw (msg : List UInt8) (hmsg : msg.length = 40) :
   intro i h1 h2
   simp [XmssVerifier.decodeMsg, h1]
 
-private theorem randomizer_fromBytes_raw (e : UInt32) (sig : List UInt8) (hsig : sig.length = 2260) :
-    (Signature.fromBytes e sig).randomizer = le20 (XmssVerifier.decodeSig sig).randomizer := by
+private theorem leafIndex_fromBytes_raw (sig : List UInt8) :
+    (Signature.fromBytes sig).leafIndex.toNat = (XmssVerifier.decodeSig sig).leafIndex.val := by
+  simp only [Signature.fromBytes, u32Of, XmssVerifier.decodeSig, UInt32.toNat_ofNat',
+    BitVec.toNat_ofNat, sliceBytes_eq, leNatBytes_eq, slice, List.drop_zero, List.take_take,
+    Nat.min_self]
+
+private theorem randomizer_fromBytes_raw (sig : List UInt8) (hsig : sig.length = 2264) :
+    (Signature.fromBytes sig).randomizer = le20 (XmssVerifier.decodeSig sig).randomizer := by
   rw [Signature.fromBytes, XmssVerifier.decodeSig]
   dsimp only
   rw [sliceBytes_eq, leNatBytes_eq]
-  exact (le20_ofLeNat (slice sig 0 20) (length_slice_le (by omega))).symm
+  exact (le20_ofLeNat (slice sig 4 20) (length_slice_le (by omega))).symm
 
-private theorem chainValues_fromBytes_raw (e : UInt32) (sig : List UInt8) (hsig : sig.length = 2260) :
-    (Signature.fromBytes e sig).chainValues =
+private theorem chainValues_fromBytes_raw (sig : List UInt8) (hsig : sig.length = 2264) :
+    (Signature.fromBytes sig).chainValues =
       List.ofFn fun i ↦ le20 ((XmssVerifier.decodeSig sig).chainValues i) := by
   apply List.ext_getElem (by simp [Signature.fromBytes, chainCount])
   intro i h1 _
   have hi : i < 80 := by simpa [Signature.fromBytes] using h1
   simp only [Signature.fromBytes, XmssVerifier.decodeSig, List.getElem_map, List.getElem_range,
     List.getElem_ofFn, sliceBytes_eq, leNatBytes_eq]
-  exact (le20_ofLeNat (slice sig (20 + 20 * i) 20) (length_slice_le (by omega))).symm
+  exact (le20_ofLeNat (slice sig (24 + 20 * i) 20) (length_slice_le (by omega))).symm
 
-private theorem path_fromBytes_raw (e : UInt32) (sig : List UInt8) (hsig : sig.length = 2260) :
-    (Signature.fromBytes e sig).path =
+private theorem path_fromBytes_raw (sig : List UInt8) (hsig : sig.length = 2264) :
+    (Signature.fromBytes sig).path =
       List.ofFn fun j ↦ le20 ((XmssVerifier.decodeSig sig).authenticationPath j) := by
   apply List.ext_getElem (by simp [Signature.fromBytes, logLifetime])
   intro j h1 _
   have hj : j < 32 := by simpa [Signature.fromBytes] using h1
   simp only [Signature.fromBytes, XmssVerifier.decodeSig, List.getElem_map, List.getElem_range,
     List.getElem_ofFn, sliceBytes_eq, leNatBytes_eq]
-  exact (le20_ofLeNat (slice sig (1620 + 20 * j) 20) (length_slice_le (by omega))).symm
+  exact (le20_ofLeNat (slice sig (1624 + 20 * j) 20) (length_slice_le (by omega))).symm
 
 /-- **Raw-byte `xmss_verify` is leanXMSS verification** against
-`decodePk`/`decodeMsg`/`decodeSig`, at the leaf index `e` beside the signature. -/
-theorem verify_decode_bytes (pk msg sig : List UInt8) (e : UInt32)
-    (hpk : pk.length = 40) (hmsg : msg.length = 40) (hsig : sig.length = 2260) :
-    xmssVerifyBytes pk msg sig e =
+`decodePk`/`decodeMsg`/`decodeSig`. -/
+theorem verify_decode_bytes (pk msg sig : List UInt8)
+    (hpk : pk.length = 40) (hmsg : msg.length = 40) (hsig : sig.length = 2264) :
+    xmssVerifyBytes pk msg sig =
       Native.XmssVerifier.verifyFieldsWithKeccak (Native.XmssVerifier.decodePk pk)
-        (Native.XmssVerifier.leafOf e) (Native.XmssVerifier.decodeMsg msg)
+        (Native.XmssVerifier.decodeMsg msg)
         (Native.XmssVerifier.decodeSig sig) := by
-  have h := verify_spec (XmssVerifier.decodePk pk) (XmssVerifier.leafOf e)
-    (XmssVerifier.decodeMsg msg) (XmssVerifier.decodeSig sig) (Signature.fromBytes e sig) rfl
-    (randomizer_fromBytes_raw e sig hsig) (chainValues_fromBytes_raw e sig hsig)
-    (path_fromBytes_raw e sig hsig)
+  have h := verify_spec (XmssVerifier.decodePk pk) (XmssVerifier.decodeMsg msg)
+    (XmssVerifier.decodeSig sig) (Signature.fromBytes sig) (leafIndex_fromBytes_raw sig)
+    (randomizer_fromBytes_raw sig hsig) (chainValues_fromBytes_raw sig hsig)
+    (path_fromBytes_raw sig hsig)
   rw [← pk_fromBytes_raw pk hpk, ← msg_fromBytes_raw msg hmsg] at h
   exact h
 

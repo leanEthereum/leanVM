@@ -10,7 +10,6 @@ public import NativeRustcX64.XmssVerify.Codeword.Spec
 public import NativeRustcX64.XmssVerify.Chains.Spec
 public import NativeRustcX64.XmssVerify.Leaf.Spec
 public import NativeRustcX64.XmssVerify.Fold.Spec
-public import XmssAsm.Statement.Sizes
 public import Native.Xmss.Fields
 public import NativeRustcX64.Mem.Memcpy
 public import NativeRustcX64.Mem.Memset
@@ -26,9 +25,9 @@ public import Elf.X64.Frame
 
 `NativeRustcX64.Xmss.code` (`xmss_verify` with `memcpy`, `memset`, `keccak_f`, `Hasher::update`,
 `Hasher::finalize`, `keccak256::hash`) as the host's program: from `xmss_verify`'s entry with the
-raw public key (`rdi`, 40 bytes), message (`rsi`, 40 bytes), and signature (`rdx`, 2260 bytes) and the
-leaf index in the low 32 bits of `rcx`, with its ABI stack, round constants and loader-provided GOT
-slots in place, the machine returns `LeanXmss.verifyWithKeccak` of the bytes and the leaf index in RAX, RSP 8 above, preserving its callee-saved
+raw public key (`rdi`, 40 bytes), message (`rsi`, 40 bytes), and signature (`rdx`, 2264 bytes), with its ABI
+stack, round constants and loader-provided GOT slots in place, the machine returns
+`LeanXmss.verifyWithKeccak` of the bytes in RAX, RSP 8 above, preserving its callee-saved
 registers, its vector registers, the direction flag and every byte outside its stack
 (`verify_correct`). `verify_confined` removes every data-memory byte outside the stated regions.
 
@@ -50,8 +49,8 @@ abbrev pkSize : Nat := 40
 /-- Byte length of a leanXMSS message. -/
 abbrev msgSize : Nat := 40
 
-/-- Byte length of a leanXMSS signature, which does not hold the leaf index. -/
-abbrev sigSize : Nat := 2260
+/-- Byte length of a leanXMSS signature. -/
+abbrev sigSize : Nat := 2264
 
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := rcTable.length
@@ -148,7 +147,7 @@ theorem verify_correct
     {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
     {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
     {kHash : Nat} (hHash : Placed Common.Hash.code kHash)
-    -- 2. Byte inputs (40 B pk, 40 B msg, 2260 B sig).
+    -- 2. Byte inputs (40 B pk, 40 B msg, 2264 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -182,8 +181,7 @@ theorem verify_correct
         -- B. Functional correctness (return value in RAX):
         --    RAX is 1 iff the leanXMSS verifier accepts the bytes.
         reg finalState.data .rax =
-          (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (XmssAsm.Statement.leafIndexOf (reg initState .rcx))
-            ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+          (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         -- C. Memory framing (write confinement):
         --    Every byte outside the `xmssStackSize` bytes strictly below entry RSP is unchanged
         --    (including the return address at RSP, input buffers, .rodata, and GOT slots).
@@ -255,7 +253,7 @@ theorem verify_confined
     {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
     {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
     {kHash : Nat} (hHash : Placed Common.Hash.code kHash)
-    -- 2. Byte inputs (40 B pk, 40 B msg, 2260 B sig).
+    -- 2. Byte inputs (40 B pk, 40 B msg, 2264 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -281,7 +279,7 @@ theorem verify_confined
     let allowedRegions := [
       -- Stack frame plus 8-byte return address at entry RSP.
       (stackBottomAddr initState xmssStackSize, xmssStackSize + retAddrSize),
-      -- Caller input buffers (pk: 40 B, msg: 40 B, sig: 2260 B).
+      -- Caller input buffers (pk: 40 B, msg: 40 B, sig: 2264 B).
       (reg initState .rdi, pkSize), (reg initState .rsi, msgSize), (reg initState .rdx, sigSize),
       -- Read-only program table (.rodata: the Keccak round constants).
       (roundConstsAddr, roundConstsSize),
@@ -302,8 +300,7 @@ theorem verify_confined
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
         -- B. Functional correctness (return value in RAX).
         reg finalState.data .rax =
-          (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (XmssAsm.Statement.leafIndexOf (reg initState .rcx))
-            ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+          (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         -- C. Memory framing (no writes outside the `xmssStackSize` bytes below entry RSP).
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState xmssStackSize) xmssStackSize) ∧

@@ -11,14 +11,16 @@ OTHER_MESSAGE = b"\x43" * 40
 def test_xmss_signs_and_verifies():
     key = lpq.XmssSecretKey.from_seed_pruned(b"\x01" * 32, 4, 9)
     signature = key.sign(MESSAGE, 7)
-    assert len(signature) == 2260
+    assert len(signature) == 2264
 
-    # The signature verifies at its leaf index, given beside its bytes, only.
-    assert lpq.xmss_verify(key.public_key, MESSAGE, 7, signature) is None
+    assert lpq.xmss_verify(key.public_key, MESSAGE, signature) is None
     with pytest.raises(lpq.LeanPqError):
-        lpq.xmss_verify(key.public_key, OTHER_MESSAGE, 7, signature)
+        lpq.xmss_verify(key.public_key, OTHER_MESSAGE, signature)
+    # The signature's first four bytes are its leaf index, little-endian: another one does not verify.
+    assert int.from_bytes(signature[:4], "little") == 7
+    moved = (8).to_bytes(4, "little") + signature[4:]
     with pytest.raises(lpq.LeanPqError, match="at leaf index 8 does not verify"):
-        lpq.xmss_verify(key.public_key, MESSAGE, 8, signature)
+        lpq.xmss_verify(key.public_key, MESSAGE, moved)
 
     # The key signs at its range only, and an empty range is refused.
     assert key.leaf_indices == (4, 9)
@@ -33,15 +35,13 @@ def test_xmss_signs_at_the_last_leaf_index():
     last = 2**32 - 1
     key = lpq.XmssSecretKey.from_seed_pruned(b"\x01" * 32, last - 1, last)
     assert key.leaf_indices == (last - 1, last)
-    lpq.xmss_verify(key.public_key, MESSAGE, last, key.sign(MESSAGE, last))
+    lpq.xmss_verify(key.public_key, MESSAGE, key.sign(MESSAGE, last))
 
     # An index outside 32 bits never reaches the key.
     with pytest.raises(OverflowError):
         lpq.XmssSecretKey.from_seed_pruned(b"\x01" * 32, 0, last + 1)
     with pytest.raises(OverflowError):
         key.sign(MESSAGE, -1)
-    with pytest.raises(OverflowError):
-        lpq.xmss_verify(key.public_key, MESSAGE, last + 1, key.sign(MESSAGE, last))
 
 
 def test_sphincs_signs_and_verifies():
@@ -58,7 +58,7 @@ def test_secret_keys_round_trip_through_bytes():
     xmss_key = lpq.XmssSecretKey.from_seed_pruned(b"\x03" * 32, 0, 15)
     restored_xmss = lpq.XmssSecretKey.from_seed_pruned(xmss_key.to_bytes(), 0, 15)
     assert restored_xmss.public_key == xmss_key.public_key
-    lpq.xmss_verify(xmss_key.public_key, MESSAGE, 9, restored_xmss.sign(MESSAGE, 9))
+    lpq.xmss_verify(xmss_key.public_key, MESSAGE, restored_xmss.sign(MESSAGE, 9))
 
     sphincs_key = lpq.SphincsSecretKey.from_seed(b"\x04" * 32)
     assert len(sphincs_key.to_bytes()) == 32
@@ -83,7 +83,7 @@ def test_xmss_key_loads_from_its_tree_cache():
     assert loaded.cache_to_bytes() == cache
     signature = loaded.sign(MESSAGE, 3)
     assert signature == key.sign(MESSAGE, 3)
-    lpq.xmss_verify(key.public_key, MESSAGE, 3, signature)
+    lpq.xmss_verify(key.public_key, MESSAGE, signature)
 
     # A truncated cache, a tampered one, or another key's is refused.
     tampered = cache[:-1] + bytes([cache[-1] ^ 1])
@@ -102,14 +102,14 @@ def test_aggregates_both_schemes_recursively():
     sphincs_key = lpq.SphincsSecretKey.from_seed(b"\x06" * 32)
 
     left = lpq.aggregate(
-        xmss=[(xmss_key.public_key, first, 0, xmss_key.sign(first, 0))]
+        xmss=[(xmss_key.public_key, first, xmss_key.sign(first, 0))]
     )
     right = lpq.aggregate(
         sphincs=[(sphincs_key.public_key, second, sphincs_key.sign(second))]
     )
     root = lpq.aggregate(
         children=[left, right],
-        xmss=[(xmss_key.public_key, second, 1, xmss_key.sign(second, 1))],
+        xmss=[(xmss_key.public_key, second, xmss_key.sign(second, 1))],
     )
 
     xmss_claims = sorted([(xmss_key.public_key, first), (xmss_key.public_key, second)])

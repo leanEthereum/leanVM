@@ -18,7 +18,7 @@ open NativeRustcX64.Sym
 
 /-- At `b4`: the frame, RSP its base, with the input buffers; R14 `memcpy`. -/
 def inS : SState :=
-  ((initRo [2, 3, 4, 5, 6] [frameRegion, 16, 8, 8, 40, 2260, 40]
+  ((initRo [2, 3, 4, 5, 6] [frameRegion, 16, 8, 8, 40, 2264, 40]
     [(.rsp, .ptr 0 0), (.r12, .ptr 4 0), (.r13, .ptr 5 0), (.rbx, .ptr 6 0),
       (.r14, .label "memcpy")] [] []
     (Run.frameAliases ++ [(.gotSlot "memcpy", 2, 0), (.gotSlot "memset", 3, 0)])).withKnownBytes 2 0 8 (.label "memcpy")).withKnownBytes 3 0 8

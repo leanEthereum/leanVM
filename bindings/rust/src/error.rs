@@ -164,7 +164,7 @@ pub enum Encoding {
     XmssPublicKey,
     /// A 32-byte leanXMSS secret key, its seed.
     XmssSecretKey,
-    /// A 2260-byte leanXMSS signature, without its leaf index.
+    /// A 2264-byte leanXMSS signature.
     XmssSignature,
     /// A 40-byte leanSPHINCS public key.
     SphincsPublicKey,

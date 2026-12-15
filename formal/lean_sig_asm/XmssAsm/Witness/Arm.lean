@@ -13,10 +13,8 @@ that it is), and `host` is the `Host` that `mkArmHost` builds from it, the host 
 `LinkedElfVerifyConfined .all`.
 `hypotheses_hold_together` shows that on this one host the hypotheses of `VerifyCorrect`,
 `WrapperBoolCorrect`, `WrapperCheckedInvalid` and `WrapperCheckedValidCorrect` (with their `Placed`
-hypotheses) all hold for concrete entry states, so none of these theorems is vacuous there: the
-entry states carry a leaf index in `X3` (`xmss_verify`, `xmss_verify_bool`) or `X6`
-(`xmss_verify_checked`). `theorems_apply` applies every field of `XmssAsm.Arm.theorems_hold` to those
-hypotheses.
+hypotheses) all hold for concrete entry states, so none of these theorems is vacuous there.
+`theorems_apply` applies every field of `XmssAsm.Arm.theorems_hold` to those hypotheses.
 -/
 
 public section
@@ -32,7 +30,7 @@ abbrev spec : ArmElfSpec := xmssArmElfSpecFor .all
 /-- The layout that `checkLinkedElfArm spec` finds in the AArch64 library of `xmss_verify` and its
 wrappers. -/
 def lay : ArmElfLayout where
-  codeAddrs := [0x12b44, 0x1088c, 0x108d8, 0x14078, 0x144f4, 0x1465c, 0x14408, 0x107b4, 0x107d0]
+  codeAddrs := [0x12b38, 0x10880, 0x108cc, 0x1406c, 0x144e8, 0x14650, 0x143fc, 0x107ac, 0x107c8]
   rodataAddrs := [0x338, 0x43d]
 
 /-- The layout passes the structural checks of `verifyArmElf`. -/
@@ -53,8 +51,6 @@ private def sp : UInt64 := 0x70000000
 private def pk : UInt64 := 0x10000000
 private def msg : UInt64 := 0x10001000
 private def sig : UInt64 := 0x10002000
-/-- A leaf index, the low 32 bits of its argument register. -/
-private def leaf : UInt64 := 5
 private def pkV : Vector UInt8 pkSize := Vector.replicate pkSize 0
 private def msgV : Vector UInt8 msgSize := Vector.replicate msgSize 0
 private def sigV : Vector UInt8 sigSize := Vector.replicate sigSize 0
@@ -84,15 +80,15 @@ private theorem retOutside (s : MachineData) (h : s.regs.X30 = retEnd) :
 
 /-- Entry state of `xmss_verify` and `xmss_verify_bool`. -/
 private def sv : MachineData :=
-  { regs := { SP := sp, X0 := pk, X1 := msg, X2 := sig, X3 := leaf, X30 := retEnd },
+  { regs := { SP := sp, X0 := pk, X1 := msg, X2 := sig, X30 := retEnd },
     dmem := dm }
 /-- Entry state of `xmss_verify_checked` with valid arguments. -/
 private def sc : MachineData :=
-  { regs := { SP := sp, X0 := pk, X1 := 40, X2 := msg, X3 := 40, X4 := sig, X5 := 2260, X6 := leaf, X30 := retEnd },
+  { regs := { SP := sp, X0 := pk, X1 := 40, X2 := msg, X3 := 40, X4 := sig, X5 := 2264, X30 := retEnd },
     dmem := dm }
 /-- Entry state of `xmss_verify_checked` with a null public key. -/
 private def si : MachineData :=
-  { regs := { SP := sp, X0 := 0, X1 := 40, X2 := msg, X3 := 40, X4 := sig, X5 := 2260, X30 := retEnd },
+  { regs := { SP := sp, X0 := 0, X1 := 40, X2 := msg, X3 := 40, X4 := sig, X5 := 2264, X30 := retEnd },
     dmem := dm }
 
 private theorem sv_dmem : sv.dmem = dm := by simp only [sv]
@@ -113,7 +109,7 @@ private theorem bytes :
   have hfcLen := fcLen
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
-  have hsigL : sigV.toList.length = 2260 := by simp [sigV]
+  have hsigL : sigV.toList.length = 2264 := by simp [sigV]
   have hz : (List.replicate wrapperStackSize (0 : UInt8)).length = 7216 := List.length_replicate
   have hstk : (sp.toBitVec - BitVec.ofNat 64 wrapperStackSize).toNat = 0x70000000 - 7216 := by decide
   have hpk : pk.toBitVec.toNat = 0x10000000 := rfl
@@ -242,7 +238,7 @@ theorem hypotheses_hold_together :
   obtain ⟨-, hrc, hfc, hpkB, hmsgB, hsigB⟩ := bytes
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
-  have hsigL : sigV.toList.length = 2260 := by simp [sigV]
+  have hsigL : sigV.toList.length = 2264 := by simp [sigV]
   have hrcN : (0x338 : BitVec 64).toNat + roundConstsBytes.length ≤ 2 ^ 64 := by rw [rcLen]; decide
   have hrcA : (0x338 : BitVec 64).toNat + roundConstsBytes.length ≤ 0x70000000 - 7216 ∨
       0x70000000 ≤ (0x338 : BitVec 64).toNat := by rw [rcLen]; decide

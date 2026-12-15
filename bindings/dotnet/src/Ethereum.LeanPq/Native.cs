@@ -25,7 +25,7 @@ internal static unsafe partial class Native
     /// <summary>Fails the first use of this class with a library of another ABI revision.</summary>
     static Native() => AbiMarker();
 
-    [LibraryImport(Library, EntryPoint = "lpq_abi_2")]
+    [LibraryImport(Library, EntryPoint = "lpq_abi_3")]
     private static partial void AbiMarker();
 
 #pragma warning disable CA2255 // The resolver must be registered before the first P/Invoke.
@@ -98,7 +98,7 @@ internal static unsafe partial class Native
     internal static partial void XmssDestroy(nint key);
 
     [LibraryImport(Library, EntryPoint = "lpq_xmss_verify")]
-    internal static partial int XmssVerify(byte* publicKey, nuint publicKeyLength, byte* message, nuint messageLength, uint leafIndex, byte* signature, nuint signatureLength);
+    internal static partial int XmssVerify(byte* publicKey, nuint publicKeyLength, byte* message, nuint messageLength, byte* signature, nuint signatureLength);
 
     [LibraryImport(Library, EntryPoint = "lpq_sphincs_secret_key_generate")]
     internal static partial int SphincsGenerate(out SphincsKeyHandle output);

@@ -15,7 +15,7 @@ pub const USING_PROVED_ASM: bool = cfg!(proved_sphincs_asm);
 
 /// Outcome of checking raw C-ABI pointer/length arguments and verifying a leanSPHINCS or leanXMSS
 /// signature. The lengths named below are leanSPHINCS's; [`xmss::verify_raw`] checks leanXMSS's
-/// (40, 40 and 2260 bytes).
+/// (40, 40 and 2264 bytes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RawVerifyResult {
     /// All pointers were non-null and all lengths matched, and the signature verified. The caller
@@ -174,11 +174,11 @@ pub unsafe fn verify_raw(
 /// leanXMSS: the formally verified `xmss_verify` wrappers on Linux, and the Rust verifier elsewhere.
 pub mod xmss {
     use super::RawVerifyResult;
-    use lean_xmss::{LeafIndex, MESSAGE_LEN, PUB_KEY_SIZE, SIG_SIZE};
+    use lean_xmss::{MESSAGE_LEN, PUB_KEY_SIZE, SIG_SIZE};
 
     const _: () = assert!(PUB_KEY_SIZE == 40);
     const _: () = assert!(MESSAGE_LEN == 40);
-    const _: () = assert!(SIG_SIZE == 2260);
+    const _: () = assert!(SIG_SIZE == 2264);
 
     #[cfg(proved_sphincs_asm)]
     extern "C" {
@@ -187,7 +187,6 @@ pub mod xmss {
             pk: *const [u8; PUB_KEY_SIZE],
             msg: *const [u8; MESSAGE_LEN],
             sig: *const [u8; SIG_SIZE],
-            leaf_index: LeafIndex,
         ) -> bool;
 
         #[link_name = "__leanvm_proved_xmss_verify_checked"]
@@ -198,12 +197,10 @@ pub mod xmss {
             msg_len: usize,
             sig: *const u8,
             sig_len: usize,
-            leaf_index: LeafIndex,
         ) -> i32;
     }
 
-    /// Verifies a leanXMSS signature over raw public key, message, and signature bytes, made at
-    /// `leaf_index`.
+    /// Verifies a leanXMSS signature over raw public key, message, and signature bytes.
     ///
     /// On Linux (`x86_64` and `aarch64`), this calls the formally verified `xmss_verify_bool`
     /// wrapper, which requires at least `7344` bytes of stack below the entry stack pointer on
@@ -213,32 +210,30 @@ pub mod xmss {
         pk: &[u8; PUB_KEY_SIZE],
         msg: &[u8; MESSAGE_LEN],
         sig: &[u8; SIG_SIZE],
-        leaf_index: LeafIndex,
     ) -> bool {
         #[cfg(proved_sphincs_asm)]
         {
-            // SAFETY: `pk`, `msg`, and `sig` are non-null pointers to 40, 40, and 2260 readable
+            // SAFETY: `pk`, `msg`, and `sig` are non-null pointers to 40, 40, and 2264 readable
             // bytes respectively. `xmss_verify_bool` requires at least 7344 bytes of stack on
             // x86-64 (7216 bytes on AArch64); standard OS thread stacks provide megabytes with a
             // guard page (callers on tiny custom stacks without a guard page must reserve that
             // much). `xmss_verify_bool` forwards the buffers to `xmss_verify` and returns a boolean.
-            unsafe { xmss_verify_bool(pk, msg, sig, leaf_index) }
+            unsafe { xmss_verify_bool(pk, msg, sig) }
         }
         #[cfg(not(proved_sphincs_asm))]
         {
             let pk = lean_xmss::LeanXmssPublicKey::from_bytes(pk);
-            let sig = lean_xmss::LeanXmssSignature::from_bytes(leaf_index, sig);
+            let sig = lean_xmss::LeanXmssSignature::from_bytes(sig);
             lean_xmss::verify(&pk, msg, &sig)
         }
     }
 
-    /// Checks raw C-ABI pointer/length arguments and verifies a leanXMSS signature, made at
-    /// `leaf_index`, via the formally verified `xmss_verify_checked` wrapper on Linux (`x86_64`
-    /// and `aarch64`).
+    /// Checks raw C-ABI pointer/length arguments and verifies a leanXMSS signature via the
+    /// formally verified `xmss_verify_checked` wrapper on Linux (`x86_64` and `aarch64`).
     ///
     /// # Safety
-    /// When `pk_len == 40`, `msg_len == 40`, `sig_len == 2260`, and all three pointers are
-    /// non-null, `pk`, `msg`, and `sig` must point to 40, 40, and 2260 readable bytes respectively,
+    /// When `pk_len == 40`, `msg_len == 40`, `sig_len == 2264`, and all three pointers are
+    /// non-null, `pk`, `msg`, and `sig` must point to 40, 40, and 2264 readable bytes respectively,
     /// which stay unchanged until the call returns (no other thread writes them), on every target.
     /// Otherwise the input pointers are never dereferenced.
     ///
@@ -255,7 +250,6 @@ pub mod xmss {
         msg_len: usize,
         sig: *const u8,
         sig_len: usize,
-        leaf_index: LeafIndex,
     ) -> RawVerifyResult {
         #[cfg(proved_sphincs_asm)]
         {
@@ -263,7 +257,7 @@ pub mod xmss {
             // length checks pass; then the `# Safety` contract of this function makes them point
             // to readable buffers of those lengths that stay unchanged, provides the stack it
             // needs and upholds the two other premises of its proof.
-            match unsafe { xmss_verify_checked(pk, pk_len, msg, msg_len, sig, sig_len, leaf_index) } {
+            match unsafe { xmss_verify_checked(pk, pk_len, msg, msg_len, sig, sig_len) } {
                 0 => RawVerifyResult::Valid,
                 1 => RawVerifyResult::InvalidSignature,
                 2 => RawVerifyResult::PkNull,
@@ -311,7 +305,7 @@ pub mod xmss {
             let msg_arr = unsafe { &*msg.cast::<[u8; MESSAGE_LEN]>() };
             // SAFETY: as for `pk_arr`, with `sig_len == SIG_SIZE`.
             let sig_arr = unsafe { &*sig.cast::<[u8; SIG_SIZE]>() };
-            if verify_bytes(pk_arr, msg_arr, sig_arr, leaf_index) {
+            if verify_bytes(pk_arr, msg_arr, sig_arr) {
                 RawVerifyResult::Valid
             } else {
                 RawVerifyResult::InvalidSignature

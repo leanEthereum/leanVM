@@ -9,7 +9,7 @@ From the chain ends at `4456` (`b39`): copied to `2856` (`memcpy`, `stage39`); t
 of type 1 written at `6168` and the leaf's hasher (`4456`) zeroed (`memset`, `stage40`); the
 hasher updated with `P` (`stage41`), the address (`stage42`) and the ends (`stage43`); finalized
 into `6056` (`stage44`): there the hash of `P | A | ends`. Along the way the blocks set the fold's
-X19 (`base + 2856`), X21 (`base + 6168`) and X20 (the key `base + 472`).
+X19 (`base + 2856`), X28 (the key `base + 472`) and X21 (`base + 6168`).
 -/
 
 namespace NativeRustcArm.XmssVerifyProof.Leaf
@@ -29,39 +29,39 @@ variable [Host] (r : Run)
 
 /-! ## The states -/
 
-/-- At `b40`: X19 `base + 2856`, X21 the key `base + 472`, the ends copied to `2856`. -/
+/-- At `b40`: X19 `base + 2856`, the ends copied to `2856`. -/
 @[expose] def At40 (ends : List (List UInt8)) (m : MachineData) : Prop :=
-  Base r m ∧ Run.RegIs m .X19 (r.off 2856) ∧ Run.RegIs m .X21 (r.off 472) ∧
+  Base r m ∧ Run.RegIs m .X19 (r.off 2856) ∧
     BytesAt m.dmem (r.off 2856) ends.flatten ∧ ends.flatten.length = 1600
 
 /-- At `b41`: the address at `6168`, the leaf's hasher new. -/
 @[expose] def At41 (ends : List (List UInt8)) (m : MachineData) : Prop :=
-  Base r m ∧ Run.RegIs m .X19 (r.off 2856) ∧ Run.RegIs m .X21 (r.off 472) ∧
+  Base r m ∧ Run.RegIs m .X19 (r.off 2856) ∧
     BytesAt m.dmem (r.off 2856) ends.flatten ∧ ends.flatten.length = 1600 ∧
     BytesAt m.dmem (r.off 6168) (leafAddr r) ∧ BytesAt m.dmem (r.off 4456) Keccak.new
 
-/-- At `b42`: the hasher has absorbed `P`. -/
+/-- At `b42`: X28 the key `base + 472`, the hasher has absorbed `P`. -/
 @[expose] def At42 (ends : List (List UInt8)) (m : MachineData) : Prop :=
-  Base r m ∧ Run.RegIs m .X19 (r.off 2856) ∧ Run.RegIs m .X21 (r.off 472) ∧
+  Base r m ∧ Run.RegIs m .X19 (r.off 2856) ∧ Run.RegIs m .X28 (r.off 472) ∧
     BytesAt m.dmem (r.off 2856) ends.flatten ∧ ends.flatten.length = 1600 ∧
     BytesAt m.dmem (r.off 6168) (leafAddr r) ∧ HasherHolds (bytesOf m.dmem (r.off 4456) 344) r.pp
 
-/-- At `b43`: X21 `base + 6168`, X20 the key `base + 472`, the hasher has absorbed `P | A`. -/
+/-- At `b43`: X21 `base + 6168`, the hasher has absorbed `P | A`. -/
 @[expose] def At43 (ends : List (List UInt8)) (m : MachineData) : Prop :=
-  Base r m ∧ Run.RegIs m .X19 (r.off 2856) ∧ Run.RegIs m .X20 (r.off 472) ∧
+  Base r m ∧ Run.RegIs m .X19 (r.off 2856) ∧ Run.RegIs m .X28 (r.off 472) ∧
     Run.RegIs m .X21 (r.off 6168) ∧ BytesAt m.dmem (r.off 2856) ends.flatten ∧
     ends.flatten.length = 1600 ∧
     HasherHolds (bytesOf m.dmem (r.off 4456) 344) (r.pp ++ leafAddr r)
 
 /-- At `b44`: the hasher has absorbed `P | A | ends`. -/
 @[expose] def At44 (ends : List (List UInt8)) (m : MachineData) : Prop :=
-  Base r m ∧ Run.RegIs m .X19 (r.off 2856) ∧ Run.RegIs m .X20 (r.off 472) ∧
+  Base r m ∧ Run.RegIs m .X19 (r.off 2856) ∧ Run.RegIs m .X28 (r.off 472) ∧
     Run.RegIs m .X21 (r.off 6168) ∧
     HasherHolds (bytesOf m.dmem (r.off 4456) 344) (r.pp ++ leafAddr r ++ ends.flatten)
 
 /-- At `b45`: the hash at `6056`. -/
 @[expose] def At45 (ends : List (List UInt8)) (m : MachineData) : Prop :=
-  Base r m ∧ Run.RegIs m .X19 (r.off 2856) ∧ Run.RegIs m .X20 (r.off 472) ∧
+  Base r m ∧ Run.RegIs m .X19 (r.off 2856) ∧ Run.RegIs m .X28 (r.off 472) ∧
     Run.RegIs m .X21 (r.off 6168) ∧
     BytesAt m.dmem (r.off 6056) (hashBytes (r.pp ++ leafAddr r ++ ends.flatten))
 
@@ -74,11 +74,11 @@ theorem match_leaf (hpre : r.Pre) {m : MachineData} (hB : Base r m) :
     ⟨known_ptr hB.2.2.2.2.1, known_ptr hB.2.2.2.2.2, known_ptr hB.1.2.1, trivial⟩ trivial trivial
     trivial
 
-/-- The fresh symbolic state of a state of the leaf that still holds the key in X21. -/
-theorem match_leaf21 (hpre : r.Pre) {m : MachineData} (hB : Base r m)
-    (h21 : Run.RegIs m .X21 (r.off 472)) : Match (r.env m) leafS21 m :=
-  r.match_frame hpre hB.1 (known := leafKnown21) (labels := []) (bounds := []) (aliases := [])
-    ⟨known_ptr h21, known_ptr hB.2.2.2.2.1, known_ptr hB.2.2.2.2.2, known_ptr hB.1.2.1, trivial⟩
+/-- The fresh symbolic state of a state of the leaf that holds the key in X28. -/
+theorem match_leaf28 (hpre : r.Pre) {m : MachineData} (hB : Base r m)
+    (h28 : Run.RegIs m .X28 (r.off 472)) : Match (r.env m) leafS28 m :=
+  r.match_frame hpre hB.1 (known := leafKnown28) (labels := []) (bounds := []) (aliases := [])
+    ⟨known_ptr h28, known_ptr hB.2.2.2.2.1, known_ptr hB.2.2.2.2.2, known_ptr hB.1.2.1, trivial⟩
     trivial trivial trivial
 
 /-! ## The stages -/
@@ -88,15 +88,14 @@ theorem stage39 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
     {m : MachineData} (h : r.AtLeaf ends m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b40Offset ∧ At40 r ends st.data)
       ⟨m, r.pc b39Offset⟩ := by
-  obtain ⟨hF, hIn, hE, hlen, h21, h24, h27, h12, h468⟩ := h
-  have hB : Base r m := ⟨hF, hIn, h12, h468, h24, h27⟩
+  obtain ⟨hF, hIn, hE, hlen, h23, h27, h8, h468⟩ := h
+  have hB : Base r m := ⟨hF, hIn, h8, h468, h23, h27⟩
   have hwf := r.frame_wf hpre hF (fun _ ↦ 0)
-  refine blk r hp b39_in_code (List.cons_ne_nil _ _) run_b39 hwf (match_leaf21 hpre hB h21)
+  refine blk r hp b39_in_code (List.cons_ne_nil _ _) run_b39 hwf (match_leaf hpre hB)
     fun st hm hpc ↦ ?_
   have hmem : st.data.dmem = m.dmem := hm.dmem_eq hwf rfl
   have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by decide) (by decide)
   have h19 : Run.RegIs st.data .X19 (r.off 2856) := regIs_ptr hm rfl
-  have h21' : Run.RegIs st.data .X21 (r.off 472) := regIs_ptr hm rfl
   have h0' : Run.RegIs st.data .X0 (r.off 2856) := regIs_ptr hm rfl
   have h1' : Run.RegIs st.data .X1 (r.off 4456) := regIs_ptr hm rfl
   have h2' : st.data.regs.X2.toNat = 1600 := x2_eq hm rfl (by decide)
@@ -104,7 +103,7 @@ theorem stage39 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
     (by decide)) fun st' hpc' hpost ↦ ?_
   obtain ⟨hcp, hout, hS⟩ := r.memcpy_out h0' h1' h2' hpost
   refine .done _ ⟨by rw [hpc', b39_next], hB1.of_call hpre hS (by decide) (by decide)
-    (by decide) hout, RegIs.of_saved hS rfl h19, RegIs.of_saved hS rfl h21', ?_, hlen⟩
+    (by decide) hout, RegIs.of_saved hS rfl h19, ?_, hlen⟩
   have := bytesOf_of_bytesAt (d := st.data.dmem) (by rw [hmem]; exact hE)
   rw [hlen] at this
   rwa [this] at hcp
@@ -114,13 +113,12 @@ theorem stage40 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
     {m : MachineData} (h : At40 r ends m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b41Offset ∧ At41 r ends st.data)
       ⟨m, r.pc b40Offset⟩ := by
-  obtain ⟨hB, h19, h21, hE, hlen⟩ := h
+  obtain ⟨hB, h19, hE, hlen⟩ := h
   have hwf := r.frame_wf hpre hB.1 (fun _ ↦ 0)
-  refine blk r hp b40_in_code (List.cons_ne_nil _ _) run_b40 hwf (match_leaf21 hpre hB h21)
+  refine blk r hp b40_in_code (List.cons_ne_nil _ _) run_b40 hwf (match_leaf hpre hB)
     fun st hm hpc ↦ ?_
   have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by decide) (by decide)
   have h19' : Run.RegIs st.data .X19 (r.off 2856) := regIs_reg hm rfl h19
-  have h21' : Run.RegIs st.data .X21 (r.off 472) := regIs_ptr hm rfl
   have hE1 : BytesAt st.data.dmem (r.off 2856) ends.flatten :=
     r.bytesAt_kept hpre hm hwf (by omega) hE (by rw [hlen]; decide)
   have hA : BytesAt st.data.dmem (r.off 6168) (leafAddr r) := by
@@ -137,7 +135,7 @@ theorem stage40 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   refine call_then hpc hc.memset (r.memset_pre hpre hB1.1 h0' h2' (by decide)) fun st' hpc' hpost ↦ ?_
   obtain ⟨hz, hout, hS⟩ := r.memset_out h0' h2' hpost
   refine .done _ ⟨by rw [hpc', b40_next], hB1.of_call hpre hS (by decide) (by decide)
-    (by decide) hout, RegIs.of_saved hS rfl h19', RegIs.of_saved hS rfl h21', ?_, hlen, ?_, ?_⟩
+    (by decide) hout, RegIs.of_saved hS rfl h19', ?_, hlen, ?_, ?_⟩
   · exact r.bytesAt_of_call hpre hB1.1 (by decide) (by decide) hout (by omega) (by omega) hE1
   · exact r.bytesAt_of_call hpre hB1.1 (by decide) (by decide) hout
       (by rw [length_leafAddr]; omega) (by rw [length_leafAddr]; omega) hA
@@ -149,13 +147,13 @@ theorem stage41 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
     {m : MachineData} (h : At41 r ends m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b42Offset ∧ At42 r ends st.data)
       ⟨m, r.pc b41Offset⟩ := by
-  obtain ⟨hB, h19, h21, hE, hlen, hA, hH⟩ := h
+  obtain ⟨hB, h19, hE, hlen, hA, hH⟩ := h
   have hwf := r.frame_wf hpre hB.1 (fun _ ↦ 0)
-  refine blk r hp b41_in_code (List.cons_ne_nil _ _) run_b41 hwf (match_leaf21 hpre hB h21)
+  refine blk r hp b41_in_code (List.cons_ne_nil _ _) run_b41 hwf (match_leaf hpre hB)
     fun st hm hpc ↦ ?_
   have hmem : st.data.dmem = m.dmem := hm.dmem_eq hwf rfl
   have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by decide) (by decide)
-  have h21' : Run.RegIs st.data .X21 (r.off 472) := regIs_ptr hm rfl
+  have h28' : Run.RegIs st.data .X28 (r.off 472) := regIs_ptr hm rfl
   have h0' : Run.RegIs st.data .X0 (r.off 4456) := regIs_ptr hm rfl
   have h1' : Run.RegIs st.data .X1 (r.off 492) := regIs_ptr hm rfl
   have h2' : st.data.regs.X2.toNat = 20 := x2_eq hm rfl (by decide)
@@ -169,7 +167,7 @@ theorem stage41 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   obtain ⟨hh, hout, hS⟩ := r.update_out h0' h1' h2' hpost
   refine .done _ ⟨by rw [hpc', b41_next], hB1.of_call hpre hS (by decide) (by decide)
     (by decide) hout, RegIs.of_saved hS rfl (regIs_reg hm rfl h19),
-    RegIs.of_saved hS rfl h21', ?_, hlen, ?_, ?_⟩
+    RegIs.of_saved hS rfl h28', ?_, hlen, ?_, ?_⟩
   · exact r.bytesAt_of_call hpre hB1.1 (by decide) (by decide) hout (by omega) (by omega)
       (by rw [hmem]; exact hE)
   · exact r.bytesAt_of_call hpre hB1.1 (by decide) (by decide) hout
@@ -182,13 +180,12 @@ theorem stage42 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
     {m : MachineData} (h : At42 r ends m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b43Offset ∧ At43 r ends st.data)
       ⟨m, r.pc b42Offset⟩ := by
-  obtain ⟨hB, h19, h21, hE, hlen, hA, hH⟩ := h
+  obtain ⟨hB, h19, h28, hE, hlen, hA, hH⟩ := h
   have hwf := r.frame_wf hpre hB.1 (fun _ ↦ 0)
-  refine blk r hp b42_in_code (List.cons_ne_nil _ _) run_b42 hwf (match_leaf21 hpre hB h21)
+  refine blk r hp b42_in_code (List.cons_ne_nil _ _) run_b42 hwf (match_leaf28 hpre hB h28)
     fun st hm hpc ↦ ?_
   have hmem : st.data.dmem = m.dmem := hm.dmem_eq hwf rfl
   have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by decide) (by decide)
-  have h20 : Run.RegIs st.data .X20 (r.off 472) := regIs_ptr hm rfl
   have h21' : Run.RegIs st.data .X21 (r.off 6168) := regIs_ptr hm rfl
   have h0' : Run.RegIs st.data .X0 (r.off 4456) := regIs_ptr hm rfl
   have h1' : Run.RegIs st.data .X1 (r.off 6168) := regIs_ptr hm rfl
@@ -200,7 +197,7 @@ theorem stage42 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   obtain ⟨hh, hout, hS⟩ := r.update_out h0' h1' h2' hpost
   refine .done _ ⟨by rw [hpc', b42_next], hB1.of_call hpre hS (by decide) (by decide)
     (by decide) hout, RegIs.of_saved hS rfl (regIs_reg hm rfl h19),
-    RegIs.of_saved hS rfl h20, RegIs.of_saved hS rfl h21', ?_, hlen, ?_⟩
+    RegIs.of_saved hS rfl (regIs_ptr hm rfl), RegIs.of_saved hS rfl h21', ?_, hlen, ?_⟩
   · exact r.bytesAt_of_call hpre hB1.1 (by decide) (by decide) hout (by omega) (by omega)
       (by rw [hmem]; exact hE)
   · have hb := bytesOf_of_bytesAt hA
@@ -213,9 +210,9 @@ theorem stage43 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
     {m : MachineData} (h : At43 r ends m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b44Offset ∧ At44 r ends st.data)
       ⟨m, r.pc b43Offset⟩ := by
-  obtain ⟨hB, h19, h20, h21, hE, hlen, hH⟩ := h
+  obtain ⟨hB, h19, h28, h21, hE, hlen, hH⟩ := h
   have hwf := r.frame_wf hpre hB.1 (fun _ ↦ 0)
-  refine blk r hp b43_in_code (List.cons_ne_nil _ _) run_b43 hwf (match_leaf hpre hB)
+  refine blk r hp b43_in_code (List.cons_ne_nil _ _) run_b43 hwf (match_leaf28 hpre hB h28)
     fun st hm hpc ↦ ?_
   have hmem : st.data.dmem = m.dmem := hm.dmem_eq hwf rfl
   have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by decide) (by decide)
@@ -229,7 +226,7 @@ theorem stage43 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   obtain ⟨hh, hout, hS⟩ := r.update_out h0' h1' h2' hpost
   refine .done _ ⟨by rw [hpc', b43_next], hB1.of_call hpre hS (by decide) (by decide)
     (by decide) hout, RegIs.of_saved hS rfl (regIs_reg hm rfl h19),
-    RegIs.of_saved hS rfl (regIs_reg hm rfl h20), RegIs.of_saved hS rfl (regIs_reg hm rfl h21), ?_⟩
+    RegIs.of_saved hS rfl (regIs_ptr hm rfl), RegIs.of_saved hS rfl (regIs_reg hm rfl h21), ?_⟩
   have hb := bytesOf_of_bytesAt hE
   rw [hlen] at hb
   have := hh _ hH1
@@ -240,9 +237,9 @@ theorem stage44 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
     {m : MachineData} (h : At44 r ends m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b45Offset ∧ At45 r ends st.data)
       ⟨m, r.pc b44Offset⟩ := by
-  obtain ⟨hB, h19, h20, h21, hH⟩ := h
+  obtain ⟨hB, h19, h28, h21, hH⟩ := h
   have hwf := r.frame_wf hpre hB.1 (fun _ ↦ 0)
-  refine blk r hp b44_in_code (List.cons_ne_nil _ _) run_b44 hwf (match_leaf hpre hB)
+  refine blk r hp b44_in_code (List.cons_ne_nil _ _) run_b44 hwf (match_leaf28 hpre hB h28)
     fun st hm hpc ↦ ?_
   have hmem : st.data.dmem = m.dmem := hm.dmem_eq hwf rfl
   have hB1 := Base.of_match hpre hB hm hwf rfl rfl rfl rfl (by decide) (by decide)
@@ -256,7 +253,7 @@ theorem stage44 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   obtain ⟨hf, hout, hS⟩ := r.finalize_out h0' h1' hpost
   refine .done _ ⟨by rw [hpc', b44_next], hB1.of_call hpre hS (by decide) (by decide)
     (by decide) hout, RegIs.of_saved hS rfl (regIs_reg hm rfl h19),
-    RegIs.of_saved hS rfl (regIs_reg hm rfl h20), RegIs.of_saved hS rfl (regIs_reg hm rfl h21), ?_⟩
+    RegIs.of_saved hS rfl (regIs_ptr hm rfl), RegIs.of_saved hS rfl (regIs_reg hm rfl h21), ?_⟩
   rw [finalize_eq hH1] at hf
   exact hf
 
