@@ -15,11 +15,6 @@ const c = @cImport({
     @cInclude("lean_pq_native.h");
 });
 
-comptime {
-    // Referenced, so linking another ABI revision fails here.
-    _ = &c.lpq_abi_4;
-}
-
 pub const message_len = 40;
 pub const public_key_len = 40;
 pub const seed_len = 32;
@@ -425,7 +420,14 @@ pub const Aggregate = struct {
     }
 };
 
+/// Called on every status, so linking another ABI revision fails in every optimize mode: a
+/// `comptime` reference would emit no symbol outside Debug.
+fn checkAbi() void {
+    c.lpq_abi_4();
+}
+
 fn checkStatus(status: i32) Error!void {
+    checkAbi();
     return switch (status) {
         0 => {},
         1 => error.NativeFailure,
@@ -435,6 +437,7 @@ fn checkStatus(status: i32) Error!void {
 }
 
 fn checkVerification(status: i32) Error!void {
+    checkAbi();
     return switch (status) {
         0 => {},
         1 => error.InvalidSignature,
