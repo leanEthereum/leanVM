@@ -143,13 +143,16 @@ abbrev absorbNonceCodes : List (List Directive) :=
 
 /-! ## `transcript_new(fs, iv, public_input)` -/
 
-/-- The entry state of `transcript_new`: `fs` in X0 writable, the digests at X1 and X2. -/
+/-- The entry state of `transcript_new`: `fs` in X0 writable, the digests at X1 and X2, apart from
+it. -/
 structure NewHyps [NativeRustcArm.Host] (iv publicInput : Digest256) (m : MachineData) :
     Prop where
   call : CallHyps m newCodes newStackSize
   state : WritableBuf m newStackSize m.regs.X0.toBitVec stateSize
   iv : ReadOnlyBuf m newStackSize m.regs.X1.toBitVec (digestBytes iv)
   publicInput : ReadOnlyBuf m newStackSize m.regs.X2.toBitVec (digestBytes publicInput)
+  apartIv : Apart m.regs.X0.toBitVec stateSize m.regs.X1.toBitVec digestSize
+  apartPublicInput : Apart m.regs.X0.toBitVec stateSize m.regs.X2.toBitVec digestSize
 
 /-- The regions `transcript_new` may touch. -/
 abbrev newRegions [Labels] (m : MachineData) : List (BitVec 64 × Nat) :=

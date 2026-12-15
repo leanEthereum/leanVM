@@ -123,14 +123,16 @@ def Unmapped (m : MachineData) (regions : List (BitVec 64 × Nat)) : Prop :=
 
 /-! ## `transcript_new(fs, iv, public_input)` -/
 
-/-- The entry state of `transcript_new`: `fs` in RDI writable, the digests at RSI and RDX, the GOT
-slots of `memset` and `memcpy`. -/
+/-- The entry state of `transcript_new`: `fs` in RDI writable, the digests at RSI and RDX, apart
+from it, the GOT slots of `memset` and `memcpy`. -/
 structure NewHyps [Labels] (iv publicInput : Digest256) (m : MachineData) (retAddr : Int64) :
     Prop where
   call : CallHyps m retAddr newStackSize
   state : WritableBuf m newStackSize (reg m .rdi) stateSize
   iv : ReadOnlyBuf m newStackSize (reg m .rsi) (digestBytes iv)
   publicInput : ReadOnlyBuf m newStackSize (reg m .rdx) (digestBytes publicInput)
+  apartIv : Apart (reg m .rdi) stateSize (reg m .rsi) digestSize
+  apartPublicInput : Apart (reg m .rdi) stateSize (reg m .rdx) digestSize
   gotSlots : GotAt m newStackSize [(reg m .rdi, stateSize)] ["memset", "memcpy"]
 
 /-- The regions `transcript_new` may touch. -/
