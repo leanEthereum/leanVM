@@ -5,8 +5,9 @@ the addresses of `xmss_verify`, its six callees (`memcpy`, `memset`, `keccak_f`,
 `Hasher::finalize`, `keccak256::hash`) and its `.rodata` tables (the round constants, and on
 AArch64 the framed context), and emits a module that instantiates
 `NativeRustc{X64,Arm}.XmssVerifier.verify_correct` and `verify_confined` on that ELF, with the
-non-vacuity cases of `elf_witness.py`. The sizes come from the end theorems' files
-(`NativeRustc{X64,Arm}/Xmss.lean`).
+non-vacuity cases of `elf_witness.py`. The sizes come from the statements of the end theorems
+(`XmssAsm/Statement/{Sizes,X64,Arm}.lean`). Every entry state carries the known answer's leaf index
+in `RCX` (x86-64) or `X3` (AArch64), with garbage in the upper 32 bits.
 """
 
 import importlib.util
@@ -237,7 +238,7 @@ KECCAK_FNS = [
 ]
 MEM_FNS = [("memcpy", "Common.Memcpy.code", "memcpy"), ("memset", "Common.Memset.code", "memset")]
 
-# leanXMSS's `FRAME` (`0 | 26 | CONTEXT`), which rustc keeps in `.rodata` on AArch64 only: a
+# leanXMSS's `FRAME` (`0 | 18 | CONTEXT`), which rustc keeps in `.rodata` on AArch64 only: a
 # `.rodata` table past the round constants that the end theorem takes a hypothesis on. How to
 # find its section in the reference object (`matches` on the section's bytes), the label, bytes
 # and length (`size`) of its witness section, the length of the part the code reads and the
@@ -245,11 +246,11 @@ MEM_FNS = [("memcpy", "Common.Memcpy.code", "memcpy"), ("memset", "Common.Memset
 # of the bytes' length and the hypothesis.
 FRAMED_CONTEXT = dict(
     key="fc",
-    matches=lambda data: data == b"\x00\x1a" + b"leanXMSS:n18:h32:w4v72T147",
+    matches=lambda data: data == b"\x00\x12" + b"leanXMSS:h32w4T160",
     label="NativeRustcArm.XmssVerifyProof.framedContextLabel",
     data="NativeRustc.Xmss.frame",
-    size=28,
-    read=24,
+    size=20,
+    read=16,
     addr="framedContextAddr'",
     bytes="framedContextBytes",
     size_name="framedContextSize",
@@ -274,23 +275,27 @@ XMSS = dict(
 )
 
 
-def lean_sizes(S, arch):
-    """The stack and input sizes, read from the file that states the end theorem."""
-    lib = {"x86_64": "NativeRustcX64", "aarch64": "NativeRustcArm"}[arch]
-    lean = pathlib.Path(__file__).resolve().parents[1] / lib / f"{S['module']}.lean"
-    text = lean.read_text()
+# The leaf index the witnesses give the entry state, in the low 32 bits of the register `RCX`
+# (x86-64) or `X3` (AArch64) with garbage above, as the ABIs allow: the known answer's.
+LEAF_WORD = 0xDEADBEEFA5C37E19
 
-    def nat(pattern):
+
+def lean_sizes(S, arch):
+    """The stack and input sizes, read from the end theorems' statements."""
+    stmt = pathlib.Path(__file__).resolve().parents[1] / "XmssAsm" / "Statement"
+
+    def nat(file, pattern):
+        text = (stmt / file).read_text()
         m = re.search(pattern, text, re.M)
         if not m:
-            raise SystemExit(f"{lean}: no match for {pattern}")
+            raise SystemExit(f"{stmt / file}: no match for {pattern}")
         return int(m.group(1))
 
     return dict(
-        stack_size=nat(rf"^theorem {S['stack']}_eq : {S['stack']} = (\d+) := rfl$"),
-        pk_size=nat(r"^abbrev pkSize : Nat := (\d+)$"),
-        msg_size=nat(r"^abbrev msgSize : Nat := (\d+)$"),
-        sig_size=nat(r"^abbrev sigSize : Nat := (\d+)$"),
+        stack_size=nat({"x86_64": "X64.lean", "aarch64": "Arm.lean"}[arch], r"^abbrev xmssStackSize : Nat := (\d+)$"),
+        pk_size=nat("Sizes.lean", r"^abbrev pkSize : Nat := (\d+)$"),
+        msg_size=nat("Sizes.lean", r"^abbrev msgSize : Nat := (\d+)$"),
+        sig_size=nat("Sizes.lean", r"^abbrev sigSize : Nat := (\d+)$"),
     )
 
 
@@ -466,7 +471,7 @@ private def {p}_rsp : UInt64 := {rsp_addr:#x}
 private def {p}_ret : Int64 := Int64.ofBitVec ({ret_addr:#x} : UInt64).toBitVec
 {dmem_defs}
 private def {p}_state : MachineData :=
-  {{ regs := {{ rsp := {p}_rsp, rdi := {p}_pk, rsi := {p}_msg, rdx := {p}_sig }},
+  {{ regs := {{ rsp := {p}_rsp, rdi := {p}_pk, rsi := {p}_msg, rdx := {p}_sig, rcx := {LEAF_WORD:#x} }},
      dmem := {p}_dmem }}
 
 private theorem {p}_premises :
@@ -552,7 +557,7 @@ theorem {p}_correct :
       (fun finalState ↦
         finalState.pc = {p}_ret ∧
         rspOf finalState.data = rspOf {p}_state + 8#64 ∧
-        reg finalState.data .rax = (if {S['verify']} ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
+        reg finalState.data .rax = (if {S['verify']} ⟨{pk_vec_expr}⟩ (XmssAsm.Statement.leafIndexOf (reg {p}_state .rcx)) ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside {p}_state.dmem finalState.data.dmem
           (InRange (stackBottomAddr {p}_state {stk}) {stk}) ∧
         CalleeSavedAndMemKept {p}_state finalState.data ∧
@@ -575,7 +580,7 @@ theorem {p}_confined :
       (fun finalState ↦
         finalState.pc = {p}_ret ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if {S['verify']} ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
+        reg finalState.data .rax = (if {S['verify']} ⟨{pk_vec_expr}⟩ (XmssAsm.Statement.leafIndexOf (reg {p}_state .rcx)) ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState {stk}) {stk}) ∧
         CalleeSavedAndMemKept confinedState finalState.data ∧
@@ -650,7 +655,7 @@ private def {p}_sp : UInt64 := {sp_addr:#x}
 private def {p}_ret : UInt64 := {ret_addr:#x}
 {dmem_defs}
 private def {p}_state : MachineData :=
-  {{ regs := {{ SP := {p}_sp, X0 := {p}_pk, X1 := {p}_msg, X2 := {p}_sig, X30 := {p}_ret }},
+  {{ regs := {{ SP := {p}_sp, X0 := {p}_pk, X1 := {p}_msg, X2 := {p}_sig, X3 := {LEAF_WORD:#x}, X30 := {p}_ret }},
      dmem := {p}_dmem }}
 
 private theorem {p}_premises :
@@ -702,7 +707,7 @@ theorem {p}_correct :
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf {p}_state ∧
-        finalState.data.regs.X0 = (if {S['verify']} ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
+        finalState.data.regs.X0 = (if {S['verify']} ⟨{pk_vec_expr}⟩ (XmssAsm.Statement.leafIndexOf {p}_state.regs.X3.toBitVec) ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside {p}_state.dmem finalState.data.dmem
           (InRange (stackBottomAddr {p}_state {stk}) {stk}) ∧
         CalleeSavedAndMemKept {p}_state finalState.data)
@@ -722,7 +727,7 @@ theorem {p}_confined :
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
-        finalState.data.regs.X0 = (if {S['verify']} ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
+        finalState.data.regs.X0 = (if {S['verify']} ⟨{pk_vec_expr}⟩ (XmssAsm.Statement.leafIndexOf {p}_state.regs.X3.toBitVec) ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState {stk}) {stk}) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
@@ -911,6 +916,7 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
     placed = "\n".join("    " + " ".join(args[i : i + 3]) for i in range(0, len(args), 3))
 
     return f"""import NativeRustcX64.{S['module']}
+import XmssAsm.Statement.Sizes
 import Elf.ElfWitness
 
 /-!
@@ -1014,7 +1020,7 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
-        reg finalState.data .rax = (if {S['verify']} ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        reg finalState.data .rax = (if {S['verify']} ⟨pkBytes⟩ (XmssAsm.Statement.leafIndexOf (reg initState .rcx)) ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottomAddr initState {stk}) {stk}) ∧
         CalleeSavedAndMemKept initState finalState.data ∧
@@ -1047,7 +1053,7 @@ theorem real_elf_verify_confined
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if {S['verify']} ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        reg finalState.data .rax = (if {S['verify']} ⟨pkBytes⟩ (XmssAsm.Statement.leafIndexOf (reg initState .rcx)) ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState {stk}) {stk}) ∧
         CalleeSavedAndMemKept confinedState finalState.data ∧
@@ -1220,6 +1226,7 @@ private theorem edgeSubMsgVec_toList : edgeSubMsgVec.toList = edgeSubMsgList :=
     placed = "    " + " ".join("_" for _ in thms) + "\n    " + " ".join(thms)
 
     return f"""import NativeRustcArm.{S['module']}
+import XmssAsm.Statement.Sizes
 import Elf.ElfWitness
 
 /-!
@@ -1303,7 +1310,7 @@ theorem real_rcAddr : roundConstsAddr = ({rc_vaddr:#x} : BitVec 64) := by
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf initState ∧
-        finalState.data.regs.X0 = (if {S['verify']} ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        finalState.data.regs.X0 = (if {S['verify']} ⟨pkBytes⟩ (XmssAsm.Statement.leafIndexOf initState.regs.X3.toBitVec) ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottomAddr initState {stk}) {stk}) ∧
         CalleeSavedAndMemKept initState finalState.data)
@@ -1331,7 +1338,7 @@ theorem real_elf_verify_confined
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
-        finalState.data.regs.X0 = (if {S['verify']} ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
+        finalState.data.regs.X0 = (if {S['verify']} ⟨pkBytes⟩ (XmssAsm.Statement.leafIndexOf initState.regs.X3.toBitVec) ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState {stk}) {stk}) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
