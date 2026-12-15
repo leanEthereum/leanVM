@@ -2,7 +2,8 @@
  * Internal ABI between managed-language wrappers and the Rust implementation.
  *
  * It is not a supported public C API. Every non-empty input range must point to readable
- * memory. Every output pointer must be writable.
+ * memory. Every output pointer must be writable and aligned for its type; input pointer arrays
+ * (the children of an aggregation) need no alignment.
  * Handles are opaque and must be destroyed exactly once with their matching destroy function.
  * Buffers returned through lpq_buffer must be released with lpq_buffer_free exactly once.
  *
@@ -18,6 +19,17 @@
 
 #include <stddef.h>
 #include <stdint.h>
+
+/*
+ * The ABI revision marker: a no-op whose name carries the revision. A binding references it at load
+ * or link time, so a library of another revision fails there instead of reading or writing past a
+ * buffer. Bump it (rename it here, in lpq_abi_N's definition and in every binding) whenever a record's
+ * layout or a function's signature changes.
+ */
+void lpq_abi_2(void);
+
+/* The most children an aggregation takes. */
+#define LPQ_MAX_CHILDREN 16
 
 typedef struct { uint8_t *data; size_t len; } lpq_buffer;
 typedef struct lpq_xmss_secret_key lpq_xmss_secret_key;
@@ -106,8 +118,11 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
 /*
  * Raw signatures are concatenated fixed-width records: public key (40) | message (40) | leaf index
  * (4, little-endian) | signature (2260), 2344 bytes, for leanXMSS, and public key (40) | message
- * (40) | signature (6772), 6852 bytes, for leanSPHINCS. Children are at most 16 aggregates; the
- * call neither consumes nor retains them.
+ * (40) | signature (6772), 6852 bytes, for leanSPHINCS. Children are at most LPQ_MAX_CHILDREN
+ * aggregates; the call neither consumes nor retains them.
+ *
+ * Aggregation runs on the calling thread's stack and needs about 150 KiB of it: a thread with
+ * less (a 128 KiB default on musl) crashes.
  */
 int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, lpq_aggregate **out);
 /*
