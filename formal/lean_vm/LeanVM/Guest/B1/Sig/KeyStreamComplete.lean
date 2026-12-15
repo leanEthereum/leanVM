@@ -67,17 +67,18 @@ variable {X : Type} {rd : Reader} {ρ : X → E} {c0 t kp : Tm X} {vals grid sta
   {out : List (Tm X)} {last : ℕ}
 
 /-- **`stream_hash`, complete**: its commands hold when block `0`'s row is a `val` row's (its
-cells' tops are zero, the address cell's high limb is below `2^16`, the grid's first cell's low
-`16` bits are zero, both slots are canonical), the stream's cells have zero tops, the output run
+cells' tops are zero, the address cell's high limb is below `2^16`, the grid's cell `1`'s low
+`16` bits are zero, its cell `0` is zero, both slots are canonical), the stream's cells have zero tops, the output run
 has the placed value's `3` cells, and the output cells are the honest ones: block `0`'s the state
 of the first block of the stream, block `k`'s the permutation of the state its reads form. -/
 theorem streamHash_complete (hB : 1 < B) (hl8 : 8 ≤ last) (hlt : last < 17 * (B - 1) / 2 + 8)
     (hout : out.length = placedCells 0)
     (hP : ∀ i, ((streamCells ρ c0 t kp vals grid last B).getD i 0).limb 2 = 0)
-    (htop : TopsZero (cellsOf (valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ)
-      ((grid 1).eval ρ) ((grid 2).eval ρ) ((grid 3).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ)
-      ((vals 2).eval ρ) ((vals 3).eval ρ))))
-    (ha : ((kp.eval ρ).limb 1).lane >>> 16 = 0) (h5 : (((grid 0).eval ρ).limb 0).lane &&& 0xFFFF = 0)
+    (htop : TopsZero (cellsOf (valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ)
+      ((grid 1).eval ρ) ((grid 2).eval ρ) ((grid 3).eval ρ) ((grid 4).eval ρ) ((vals 0).eval ρ)
+      ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ))))
+    (hg0 : (grid 0).eval ρ = word 0 0) (ha : ((kp.eval ρ).limb 1).lane >>> 16 = 0)
+    (h5 : (((grid 1).eval ρ).limb 0).lane &&& 0xFFFF = 0)
     (hs : SlotTail ((vals 1).eval ρ)) (hu : SlotTail ((vals 3).eval ρ))
     (h0 : KeccakWrites (streamFlagsAll B 0)
       (absorbBlock zeroState (blockBytes false (streamCells ρ c0 t kp vals grid last B)))
@@ -90,24 +91,25 @@ theorem streamHash_complete (hB : 1 < B) (hl8 : 8 ≤ last) (hlt : last < 17 * (
   rw [streamHash, Cmd.satList_cons, satList_mapCmd]
   refine ⟨?_, fun k hk ↦ ?_⟩
   · have hk0 : KeccakHolds ⟨{ val := true, state := true, outOdd := true }, by decide⟩
-        (valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((grid 1).eval ρ)
-          ((grid 2).eval ρ) ((grid 3).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ)
+        (valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 1).eval ρ)
+          ((grid 2).eval ρ) ((grid 3).eval ρ) ((grid 4).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ) ((vals 2).eval ρ)
           ((vals 3).eval ρ))
         (((List.range 13).map states).map (Tm.eval ρ)) := by
       refine (valRow_iff rfl).mpr ⟨htop, ⟨ha, h5, hs, hu⟩, ?_⟩
       have e : blockBytes false (streamCells ρ c0 t kp vals grid last B) =
-          thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((vals 0).eval ρ)
+          thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 1).eval ρ) ((vals 0).eval ρ)
             ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ)
-            [(grid 1).eval ρ, (grid 2).eval ρ, (grid 3).eval ρ] ++
+            [(grid 2).eval ρ, (grid 3).eval ρ, (grid 4).eval ρ] ++
           cellsBytes (streamTail ρ grid last B) := by
         rw [← blockBytes_valBlock ha h5 hs hu]
         simp only [blockBytes, Bool.false_eq_true, ↓reduceIte, streamCells, cellsBytes_append]
-      have hlen := length_thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ) ((vals 0).eval ρ)
+      have hlen := length_thBlock (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 1).eval ρ) ((vals 0).eval ρ)
         ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ)
-        [(grid 1).eval ρ, (grid 2).eval ρ, (grid 3).eval ρ]
+        [(grid 2).eval ρ, (grid 3).eval ρ, (grid 4).eval ρ]
       rw [e, absorbBlock_eq, xorRate_append_of_le (by simp at hlen; omega)] at h0
       rw [streamOuts_zero hB] at h0
       exact h0
+    rw [← streamFirst_ins hg0] at hk0
     exact ⟨by simp [zeroRun], by
       simp [keccakOutCount, KeccakFlagBits.written], hk0⟩
   · obtain ⟨hk1, hkB⟩ := List.mem_range'_1.mp hk
@@ -130,10 +132,11 @@ layout) and its output cells hold the stream's value at byte `0`, in the cases o
 theorem streamHash_complete_honest (hB : 1 < B) (hl8 : 8 ≤ last) (hlt : last < 17 * (B - 1) / 2 + 8)
     (hout : out.length = placedCells 0)
     (hP : ∀ i, ((streamCells ρ c0 t kp vals grid last B).getD i 0).limb 2 = 0)
-    (htop : TopsZero (cellsOf (valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ) ((grid 0).eval ρ)
-      ((grid 1).eval ρ) ((grid 2).eval ρ) ((grid 3).eval ρ) ((vals 0).eval ρ) ((vals 1).eval ρ)
-      ((vals 2).eval ρ) ((vals 3).eval ρ))))
-    (ha : ((kp.eval ρ).limb 1).lane >>> 16 = 0) (h5 : (((grid 0).eval ρ).limb 0).lane &&& 0xFFFF = 0)
+    (htop : TopsZero (cellsOf (valWords (c0.eval ρ) (t.eval ρ) (kp.eval ρ)
+      ((grid 1).eval ρ) ((grid 2).eval ρ) ((grid 3).eval ρ) ((grid 4).eval ρ) ((vals 0).eval ρ)
+      ((vals 1).eval ρ) ((vals 2).eval ρ) ((vals 3).eval ρ))))
+    (hg0 : (grid 0).eval ρ = word 0 0) (ha : ((kp.eval ρ).limb 1).lane >>> 16 = 0)
+    (h5 : (((grid 1).eval ρ).limb 0).lane &&& 0xFFFF = 0)
     (hs : SlotTail ((vals 1).eval ρ)) (hu : SlotTail ((vals 3).eval ρ))
     (hst : ∀ j, j < 13 * (B - 1) → (states j).eval ρ =
       cellsOfState (absorbChunks (j / 13 + 1) zeroState (cellsBytes (streamCells ρ c0 t kp vals grid last B)))
@@ -153,7 +156,7 @@ theorem streamHash_complete_honest (hB : 1 < B) (hl8 : 8 ≤ last) (hlt : last <
     have := hst (13 * k + c.val) (by have := c.isLt; omega)
     rw [this]
     congr! 3 <;> omega
-  refine streamHash_complete hB hl8 hlt hout hP htop ha h5 hs hu ?_ ?_
+  refine streamHash_complete hB hl8 hlt hout hP htop hg0 ha h5 hs hu ?_ ?_
   · unfold KeccakWrites
     simp only [streamFlagsAll, ↓reduceIte]
     intro c hc
