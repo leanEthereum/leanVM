@@ -95,7 +95,7 @@ theorem decWitN_eq (bytecode : List K) (σ : Val) (rd : Reader) (V : FrameMap) :
     decWitN bytecode σ rd (fun k ↦ V (canonIndex k)) VerifySub.cursorLen =
       decWitV σ rd V (VerifySub.vsBytesOf bytecode) := by
   simp only [decWitN, decWitV, decWitVX, kidBytesN, VerifySub.vsBytesOf,
-    xmssClaimA_eq Sig.x_distinct xmssOwn_xMap, xmssIndexA_eq Sig.x_distinct xmssOwn_xMap,
+    xmssClaimA_eq Sig.x_distinct xmssOwn_xMap,
     xmssSigOfA_eq Sig.x_distinct xmssOwn_xMap,
     spSignerA_s3, spSigOfA_layers, dvWitN_eq,
     vsPiOfN_eq, canon_xmss, canon_main_loop3, canon_da_verify, canon_verify_sub,

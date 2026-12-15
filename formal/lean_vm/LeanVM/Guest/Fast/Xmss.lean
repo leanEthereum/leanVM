@@ -9,7 +9,7 @@ public import LeanVM.Guest.Fast.Owns
 # leanXMSS's claim, leaf index and signature reader, computable
 
 The leanXMSS check is inline in `main`'s raw-signature loop `main_loop2`, so what soundness reads
-(`B1/Sig/XmssSound.lean`: `xClaimOf`, `xIndexOf`, `xSigOf` of the names' words) is read off an
+(`B1/Sig/XmssSound.lean`: `xClaimOf`, `xSigOf` of the names' words, the signature's leaf index among them) is read off an
 iteration's valuation `σ`, each name of the check's reference (`XName`) at the value of `main_loop2`
 that owns it in the link's map (`xMap`). The owners are a table (`XmssTabs.words`), entry `j`
 holding the owner of the name `xWordName j`: the hint `h 0..12` (entries `0` to `12`), the
@@ -17,10 +17,9 @@ randomizer's `rnd 0`, `rnd 1` (`13`, `14`), `his 0` (`15`), the digest `dig 0`, 
 `17`), the grid's edges `edge 0`, `edge 1` (`18`, `19`) and hinted cells `st 1..97` (`20` to `116`),
 the chains' hinted starts `start 0..159` (`117` to `276`, chain `i`'s at `2 i` and `2 i + 1`) and
 the siblings' cells `sib 0..63` (`277` to `340`). `xNameA T σ` is the names' valuation, off the
-table (`0` for a name it does not hold), and the readers are `xClaimOf`, `xIndexOf` and `xSigOf` of
-it: they read only the names the table holds (`xClaimOf_congr`, `xIndexOf_congr`,
-`xSigOf_congr`), so they are those of the map's names (`xmssClaimA_eq`, `xmssIndexA_eq`,
-`xmssSigOfA_eq`).
+table (`0` for a name it does not hold), and the readers are `xClaimOf` and `xSigOf` of
+it: they read only the names the table holds (`xClaimOf_congr`, `xSigOf_congr`), so they are those
+of the map's names (`xmssClaimA_eq`, `xmssSigOfA_eq`).
 -/
 
 namespace LeanVM.Guest.Fast
@@ -69,9 +68,6 @@ def xNameA (T : XmssTabs) (σ : Val) (x : XName) : E :=
 
 /-- **The claim `main_loop2`'s check reads**, off its valuation `σ`. -/
 def xmssClaimA (T : XmssTabs) (σ : Val) : LeanXmssClaim := xClaimOf (xNameA T σ)
-
-/-- **The leaf index `main_loop2`'s check reads**, off its valuation `σ`. -/
-def xmssIndexA (T : XmssTabs) (σ : Val) : LeafIndex := xIndexOf (xNameA T σ)
 
 /-- **The signature `main_loop2`'s check reads**, off its valuation `σ`. -/
 def xmssSigOfA (T : XmssTabs) (σ : Val) : Signature := xSigOf (xNameA T σ)
@@ -135,25 +131,26 @@ theorem sibl (h : XAgree ρ ρ') {z : ℕ} (hz : z < 32) : xSibl ρ z = xSibl ρ
 
 end XAgree
 
-theorem sigBytes_congr {R : List UInt8} {cv cv' sb sb' : ℕ → List UInt8}
+theorem sigBytes_congr {e : ℕ} {R : List UInt8} {cv cv' sb sb' : ℕ → List UInt8}
     (hc : ∀ i < 80, cv i = cv' i) (hs : ∀ z < 32, sb z = sb' z) :
-    sigBytes R cv sb = sigBytes R cv' sb' := by
-  unfold sigBytes
+    sigBytes e R cv sb = sigBytes e R cv' sb' := by
+  unfold sigBytes sigTail
   rw [List.flatMap_congr fun i hi ↦ hc i (List.mem_range.mp hi),
     List.flatMap_congr fun i hi ↦ hs i (List.mem_range.mp hi)]
-
-/-- **`xSigOf` reads only the table's names.** -/
-theorem xSigOf_congr {ρ ρ' : XName → E} (h : XAgree ρ ρ') : xSigOf ρ = xSigOf ρ' := by
-  have hn : xRn ρ = xRn ρ' := by simp only [xRn, h.rnd (by omega : 1 < 2)]
-  have hb := sigBytes_congr (R := cellBytes (ρ' (.rnd 0)) ++ leBytes (xRn ρ') 4)
-    (cv := fun i ↦ xChainVal ρ i (xDigit (xgDigest ρ) i))
-    (cv' := fun i ↦ xChainVal ρ' i (xDigit (xgDigest ρ') i))
-    (fun i hi ↦ by rw [h.digest]; exact h.chainVal hi) (fun z hz ↦ h.sibl hz)
-  simp only [xSigOf, sigOfHint, hn, h.rnd (by omega : 0 < 2), hb]
 
 /-- **`xIndexOf` reads only the table's names.** -/
 theorem xIndexOf_congr {ρ ρ' : XName → E} (h : XAgree ρ ρ') : xIndexOf ρ = xIndexOf ρ' := by
   simp only [xIndexOf, h.his]
+
+/-- **`xSigOf` reads only the table's names.** -/
+theorem xSigOf_congr {ρ ρ' : XName → E} (h : XAgree ρ ρ') : xSigOf ρ = xSigOf ρ' := by
+  have hn : xRn ρ = xRn ρ' := by simp only [xRn, h.rnd (by omega : 1 < 2)]
+  have hb := sigBytes_congr (e := (xIndexOf ρ').val)
+    (R := cellBytes (ρ' (.rnd 0)) ++ leBytes (xRn ρ') 4)
+    (cv := fun i ↦ xChainVal ρ i (xDigit (xgDigest ρ) i))
+    (cv' := fun i ↦ xChainVal ρ' i (xDigit (xgDigest ρ') i))
+    (fun i hi ↦ by rw [h.digest]; exact h.chainVal hi) (fun z hz ↦ h.sibl hz)
+  simp only [xSigOf, sigOfHint, hn, h.rnd (by omega : 0 < 2), xIndexOf_congr h, hb]
 
 /-- **`xClaimOf` reads only the table's names.** -/
 theorem xClaimOf_congr {ρ ρ' : XName → E} (h : XAgree ρ ρ') : xClaimOf ρ = xClaimOf ρ' := by
@@ -189,10 +186,6 @@ theorem xNameA_agree : XAgree (xNameA T σ) (m.rho σ) := fun x hx ↦ by
 /-- **The claim reader is `xClaimOf` of the map's names.** -/
 theorem xmssClaimA_eq : xmssClaimA T σ = xClaimOf (m.rho σ) :=
   xClaimOf_congr (xNameA_agree hd hT σ)
-
-/-- **The leaf index reader is `xIndexOf` of the map's names.** -/
-theorem xmssIndexA_eq : xmssIndexA T σ = xIndexOf (m.rho σ) :=
-  xIndexOf_congr (xNameA_agree hd hT σ)
 
 /-- **The signature reader is `xSigOf` of the map's names.** -/
 theorem xmssSigOfA_eq : xmssSigOfA T σ = xSigOf (m.rho σ) :=

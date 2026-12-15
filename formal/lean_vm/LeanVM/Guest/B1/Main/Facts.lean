@@ -145,7 +145,7 @@ given `exponent_tables`' (B1-a) and `claim_list_digest`'s statements. -/
 theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (hm : MemOk rd) (hexp : exponent_tables_Spec)
     (hcld : Digest.claim_list_digest_sound_Spec)
-    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cl e sig, Loop2Out C rd args cl e sig)
+    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cl sig, Loop2Out C rd args cl sig)
     (hS : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, Loop3Out C rd args cl sig)
     {σ : Val} (h : Stmt.HoldsList C rd σ (Fn.body fn% «main») False (fun rs => rs = [])) :
     MainFacts C rd σ := by

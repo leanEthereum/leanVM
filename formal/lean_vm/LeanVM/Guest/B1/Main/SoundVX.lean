@@ -28,7 +28,7 @@ import LeanVM.Protocol.Verifier.DeferredShape
 /-!
 # `main`, its witness decoded from the frame map, the signature readers parameters
 
-`decWitVX clOf eOf sigOf spSigOf layersOf σ rd V piOf` is `decWit` with the claim, the leaf index and the
+`decWitVX clOf sigOf spSigOf layersOf σ rd V piOf` is `decWit` with the claim and the
 signature of raw leanXMSS iteration `j` read off `main_loop2`'s frame at its arguments
 (`V "main_loop2" args []`: the check is inline in `main_loop2`), a raw leanSPHINCS iteration's off
 `main_loop3`'s and the layer valuations `layersOf` reads. `main_sound_VX`: given the two checks'
@@ -87,7 +87,7 @@ instance : Nonempty KidRec :=
 
 /-- **A child's proof**: its fresh claim at `child_fresh · g^(24c)`, and the deferring verifier
 accepts its proof for the decoded child's statement under the decoded IV. -/
-theorem kid_sub {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature}
+theorem kid_sub {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
     {wS : List E → LeanSphincsClaim × Sphincs.Signature}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) (MF : MainFacts C rd σ)
@@ -128,7 +128,7 @@ theorem kid_sub {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.L
 theorem kids_called (hm : MemOk rd)
     (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cl e sig, Loop2Out C rd args cl e sig)
+    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cl sig, Loop2Out C rd args cl sig)
     (hS : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, Loop3Out C rd args cl sig)
     (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs => rs = [])) {c : ℕ}
     (hc : c < nKids σ) :
@@ -150,7 +150,7 @@ theorem main_sound_C {bytecode : List K}
     (hbl : bytecode.length = 2 ^ bytecodeVars) (hm : MemOk rd)
     (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    {wX : List E → LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
+    {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) {D : Digest256}
     (hp0 : LoadHolds rd 1 0 (digestHalves D).1) (hp1 : LoadHolds rd 1 1 (digestHalves D).2)
@@ -275,16 +275,16 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 def LayerAt (C : CallRel) (rd : Reader) : Prop :=
   ∀ args rets, C fn_idx% «sp_layer» args rets → Sig.spLayerR rd args rets
 
-/-- **`main`'s witness, decoded from the frame map `V`**: a raw leanXMSS check's claim `clOf`, leaf
-index `eOf` and signature `sigOf` off its `main_loop2` valuation, a raw leanSPHINCS check's claim the
+/-- **`main`'s witness, decoded from the frame map `V`**: a raw leanXMSS check's claim `clOf` and
+signature `sigOf` off its `main_loop2` valuation, a raw leanSPHINCS check's claim the
 one its signer's five words hold, its signature `spSigOf` off its `main_loop3` valuation `τ` at the
 layer valuations `layersOf τ V`. -/
-noncomputable def decWitVX (clOf : Val → LeanXmssClaim) (eOf : Val → LeanXmss.LeafIndex)
+noncomputable def decWitVX (clOf : Val → LeanXmssClaim)
     (sigOf : Val → LeanXmss.Signature)
     (spSigOf : Val → (ℕ → Sig.LName → E) → Sphincs.Signature)
     (layersOf : Val → FrameMap → ℕ → Sig.LName → E) (σ : Val) (rd : Reader)
     (V : FrameMap) (piOf : Reader → Val → FrameMap → Proof) : NodeWitness :=
-  decWit σ rd (fun args => (clOf (V fn_idx% «main_loop2» args []), eOf (V fn_idx% «main_loop2» args []),
+  decWit σ rd (fun args => (clOf (V fn_idx% «main_loop2» args []),
       sigOf (V fn_idx% «main_loop2» args [])))
     (fun args => (LeanSphincsClaim.ofCells
         (readCells rd (V fn_idx% «main_loop3» args [] (.n (val% «main_loop3» "s3#3"))) 5),
@@ -310,17 +310,17 @@ noncomputable def kidFrame (rd : Reader) (σ : Val) (V : FrameMap) (c : ℕ) : V
 
 section Decoded
 
-variable {clOf : Val → LeanXmssClaim} {eOf : Val → LeanXmss.LeafIndex}
+variable {clOf : Val → LeanXmssClaim}
   {sigOf : Val → LeanXmss.Signature} {Layers : Reader → Val → (ℕ → Sig.LName → E) → Prop}
   {spSigOf : Val → (ℕ → Sig.LName → E) → Sphincs.Signature}
   {layersOf : Val → FrameMap → ℕ → Sig.LName → E}
 
 /-- A raw leanXMSS iteration's `Loop2Out`, off the frame map. -/
-theorem loop2Out_ofV (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf eOf sigOf)
+theorem loop2Out_ofV (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf sigOf)
     {rd : Reader}
     {C : CallRel} {V : FrameMap} (hV : UnfoldsV rd C V)
     {args : List E} (h : C fn_idx% «main_loop2» args []) :
-    Loop2Out C rd args (clOf (V fn_idx% «main_loop2» args [])) (eOf (V fn_idx% «main_loop2» args []))
+    Loop2Out C rd args (clOf (V fn_idx% «main_loop2» args []))
       (sigOf (V fn_idx% «main_loop2» args [])) := by
   obtain ⟨hp, hbx⟩ := body_ofV hV find_loop2 h
   exact loop2Out_of_body hx hp hbx
@@ -341,7 +341,7 @@ theorem loop3Out_ofV (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «
 /-- **What every child's `verify_sub` frame gives**: a property `Q` that a run of `verify_sub`'s
 body under its precondition has holds at each child's frame of a run of `main`'s body. -/
 theorem kids_of_sub {Q : Reader → Val → FrameMap → Prop}
-    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf eOf sigOf)
+    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf sigOf)
     (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6)
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
@@ -366,7 +366,7 @@ and leanSPHINCS checks' statements, the layer valuations' reader (`LayersOfV`), 
 `verify_sub`'s with its proof named, at a run whose `sp_layer` calls are in its relation
 (`LayerAt`). -/
 theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf eOf sigOf)
+    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf sigOf)
     (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6)
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
@@ -378,7 +378,7 @@ theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap �
         Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
           statementDigest (decIv σ) (decStmt σ rd) = D ∧
             NodeRelation bytecode (decIv σ) (decStmt σ rd)
-              (decWitVX clOf eOf sigOf spSigOf layersOf σ rd V piOf) := by
+              (decWitVX clOf sigOf spSigOf layersOf σ rd V piOf) := by
   intro hbl rd hm C V hV hlay hle D σ hp0 hp1 hb
   obtain ⟨κ, -, hκ, L, hL⟩ := id hm
   refine main_sound_C hbl hm (unfolds_of_V hV) hle hcld hccl ⟨?_, ?_, ?_, ?_, ?_⟩ hp0 hp1 hb

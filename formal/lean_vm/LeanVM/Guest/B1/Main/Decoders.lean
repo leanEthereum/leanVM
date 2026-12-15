@@ -25,9 +25,8 @@ import LeanVM.Guest.Data.ValNames.main_loop3
 
 * `Loop2Out`, `Loop3Out`: an iteration of `main_loop2` (`main_loop3`) at its words, its body
   around the check holding and its check read as its meaning (`Sig.XmssOut`, `Sig.SphincsOut`): the
-  five words at its signer are the cells of the claim `cl`, and its signature verifies it (at the
-  leaf index `e`, for leanXMSS).
-* `rawXmss`, `rawSphincs`: the claim, the leaf index (leanXMSS) and the signature of the raw check
+  five words at its signer are the cells of the claim `cl`, and its signature verifies it.
+* `rawXmss`, `rawSphincs`: the claim and the signature of the raw check
   of mark `j`, by the witness functions `wX`, `wS` of the iteration's words: an entry of the
   witness's raw signatures.
 * `decWit`: the witness.
@@ -45,12 +44,12 @@ open LeanVM.Node
 
 /-- **An iteration of `main_loop2` at `args`, its leanXMSS check read as its meaning**: a valuation
 of its parameters at which its body around the check holds (`l2Fn`) and the check wrote the claim
-`cl` at its signer, `sig` verifying it at the leaf index `e`. -/
-def Loop2Out (C : CallRel) (rd : Reader) (args : List E) (cl : LeanXmssClaim) (e : LeanXmss.LeafIndex)
+`cl` at its signer, `sig` verifying it. -/
+def Loop2Out (C : CallRel) (rd : Reader) (args : List E) (cl : LeanXmssClaim)
     (sig : LeanXmss.Signature) : Prop :=
   ∃ σ : Val, (fn% «main_loop2»).params.map σ = args ∧
     Stmt.HoldsList C rd σ l2Fn.body False (fun rs => rs = []) ∧
-    Sig.XmssOut rd (σ (.n (val% «main_loop2» "s3#3"))) cl e sig
+    Sig.XmssOut rd (σ (.n (val% «main_loop2» "s3#3"))) cl sig
 
 /-- **An iteration of `main_loop3` at `args`, its leanSPHINCS check read as its meaning**: as
 `Loop2Out`, the check on the byte table its last parameter names (`l3Fn`). -/
@@ -78,8 +77,8 @@ theorem ofCells_readCells_sphincs {rd : Reader} {p : E} {c : LeanSphincsClaim}
     LeanSphincsClaim.ofCells_cells]
 
 /-- **The five words at a raw leanXMSS check's signer are its claim's cells.** -/
-theorem claimAt_of_xmssOut {rd : Reader} {p : E} {cl : LeanXmssClaim} {e : LeanXmss.LeafIndex}
-    {sig : LeanXmss.Signature} (h : Sig.XmssOut rd p cl e sig) : Sig.ClaimAt rd p cl.toClaim :=
+theorem claimAt_of_xmssOut {rd : Reader} {p : E} {cl : LeanXmssClaim}
+    {sig : LeanXmss.Signature} (h : Sig.XmssOut rd p cl sig) : Sig.ClaimAt rd p cl.toClaim :=
   fun i hi => by rw [LeanXmssClaim.toList_toClaim]; exact h.1 i hi
 
 /-- **The five words at a raw leanSPHINCS check's signer are its claim's cells.** -/
@@ -89,10 +88,10 @@ theorem claimAt_of_sphincsOut {rd : Reader} {p bb : E} {cl : LeanSphincsClaim}
 
 /-! ## The witness -/
 
-/-- The claim, the leaf index and the signature of the raw leanXMSS check of mark `j`: `wX` of
+/-- The claim and the signature of the raw leanXMSS check of mark `j`: `wX` of
 `main_loop2`'s iteration `j`'s words (`g^j :: l2Args σ`). -/
-def rawXmss (σ : Val) (wX : List E → LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature)
-    (j : ℕ) : LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature :=
+def rawXmss (σ : Val) (wX : List E → LeanXmssClaim × LeanXmss.Signature)
+    (j : ℕ) : LeanXmssClaim × LeanXmss.Signature :=
   wX (gen ^ j :: l2Args σ)
 
 /-- The claim and the signature of the raw leanSPHINCS check of mark `n_raw_x + j`: `wS` of
@@ -104,7 +103,7 @@ def rawSphincs (σ : Val) (wS : List E → LeanSphincsClaim × Sphincs.Signature
 /-- **The witness**: the children, the raw checks by their marks as signatures, the matrix `da_verify` checks with the claim it returns, the
 batching's hints. -/
 noncomputable def decWit (σ : Val) (rd : Reader)
-    (wX : List E → LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature)
+    (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature) (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : NodeWitness :=
   { children := (List.range (nKids σ)).map (decKid rd σ wV)

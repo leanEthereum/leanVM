@@ -51,7 +51,7 @@ variable (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
 
 /-- The raw signatures with their claims (the statement a parameter, as every name of an honest
 run has one). -/
-def hRawX (_ : NodeStatement) (w : NodeWitness) : List (LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature) :=
+def hRawX (_ : NodeStatement) (w : NodeWitness) : List (LeanXmssClaim × LeanXmss.Signature) :=
   w.xmssSignatures
 def hRawS (_ : NodeStatement) (w : NodeWitness) : List (LeanSphincsClaim × Sphincs.Signature) :=
   w.sphincsSignatures

@@ -282,9 +282,9 @@ def l3ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
     val% «main» "meta[2]", val% «main» "lean_sphincs_table"] ++ [tabsR T d L]
 
 /-- The raw leanXMSS checks of `main_loop2`'s iterations from `x`, `n` of them, each `gen` the
-last's: each one's claim, leaf index and signature (`xmssCheckR`). -/
+last's: each one's claim and signature (`xmssCheckR`). -/
 def rawXmssR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (la : List E) :
-    ℕ → E → List (LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature)
+    ℕ → E → List (LeanXmssClaim × LeanXmss.Signature)
   | 0, _ => []
   | n + 1, x => xmssCheckR T d L (frR d (fn_idx% main_loop2) (x :: la) []) ::
     rawXmssR T d L la n (x * gen)

@@ -12,11 +12,11 @@ import LeanVM.ToMathlib.List
 
 `xmssCheckR T d L fo` reads the raw leanXMSS check `main_loop2`'s iteration makes off its frame
 `fo`, the dictionary `d` an argument: each word of its owner table at its cell (`xwR`, the site
-`xmssFrame`), the claim, the leaf index and the signature's bytes in the statement's layout, each
+`xmssFrame`), the claim and the signature's bytes (the leaf index first) in the statement's layout, each
 written once before the rest (`valueOnto`, a value's `20` bytes off its window's number), so no
 closure holds the dictionary. The chains' digits come off the digest's number (`xDigitR`), a
 chain's value off the grid or its hinted start. **`xmssCheckR_eq`**: it is `Fast.xmssClaimA`,
-`Fast.xmssIndexA` and `Fast.xmssSigOfA` of the frame map's frame.
+and `Fast.xmssSigOfA` of the frame map's frame.
 -/
 
 namespace LeanVM.Guest.DecodeR
@@ -81,11 +81,13 @@ def xSibsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     valueOnto 0 (xwR T d L fo (277 + 2 * z)) (xwR T d L fo (277 + (2 * z + 1))) 0
       (xSibsOnto T d L fo n (z + 1) tl)
 
-/-- **The signature's bytes**: the randomizer, the chains' values, the siblings (`xSigOf`). -/
+/-- **The signature's bytes**: the leaf index, the randomizer, the chains' values, the siblings
+(`xSigOf`). -/
 def xmssBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : List UInt8 :=
-  Ram.Decoder.bytesOnto 16 (cellNat (xwR T d L fo 13))
-    (Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 14).limb 0))
-      (xChainsOnto T d L fo (xDigestR T d L fo) 80 0 (xSibsOnto T d L fo 32 0 [])))
+  Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 15).limb 0))
+    (Ram.Decoder.bytesOnto 16 (cellNat (xwR T d L fo 13))
+      (Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 14).limb 0))
+        (xChainsOnto T d L fo (xDigestR T d L fo) 80 0 (xSibsOnto T d L fo 32 0 []))))
 
 theorem length_xChainsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (D : ℕ) :
     ∀ n i tl, (xChainsOnto T d L fo D n i tl).length = 20 * n + tl.length
@@ -104,8 +106,8 @@ theorem length_xSibsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Op
 
 theorem length_xmssBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     (xmssBytesR T d L fo).length = LeanXmss.signatureByteCount := by
-  rw [xmssBytesR, Ram.Decoder.length_bytesOnto, Ram.Decoder.length_bytesOnto, length_xChainsOnto,
-    length_xSibsOnto]
+  rw [xmssBytesR, Ram.Decoder.length_bytesOnto, Ram.Decoder.length_bytesOnto,
+    Ram.Decoder.length_bytesOnto, length_xChainsOnto, length_xSibsOnto]
   decide
 
 /-- The key's bytes `root ‖ P`: the hint words `h 6`, `h 7` (`8` bytes each), `h 5`, then `h 0` to
@@ -128,13 +130,12 @@ def xMsgBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : 
         (Ram.Decoder.bytesOnto 8 (kToNat ((xwR T d L fo 11).limb 0))
           (Ram.Decoder.bytesOnto 8 (kToNat ((xwR T d L fo 12).limb 0)) []))))
 
-/-- **A raw leanXMSS check, off `main_loop2`'s frame `fo`** (`Fast.xmssClaimA`, `Fast.xmssIndexA`,
-`Fast.xmssSigOfA`): the claim, the leaf index, and the signature, its bytes at their length. -/
+/-- **A raw leanXMSS check, off `main_loop2`'s frame `fo`** (`Fast.xmssClaimA`,
+`Fast.xmssSigOfA`): the claim and the signature, its bytes at their length. -/
 def xmssCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
-    LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature :=
+    LeanXmssClaim × LeanXmss.Signature :=
   ((⟨Ram.Decoder.vec40Of (xKeyBytesR T d L fo).toArray 40 0 0⟩,
       ⟨Ram.Decoder.vec40Of (xMsgBytesR T d L fo).toArray 40 0 0⟩),
-    ⟨kToNat ((xwR T d L fo 15).limb 0) % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩,
     ⟨⟨(xmssBytesR T d L fo).toArray, by rw [List.size_toArray, length_xmssBytesR]⟩⟩)
 
 /-! ## The reader is the frame map's -/
@@ -203,12 +204,10 @@ theorem xMsgBytesR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Optio
     hh 8 (by omega), hh 9 (by omega), hh 10 (by omega), hh 11 (by omega), hh 12 (by omega),
     List.append_nil, List.append_assoc]
 
-/-- **Off the frame map's frame, the check is `Fast.xmssClaimA`, `Fast.xmssIndexA` and
-`Fast.xmssSigOfA`.** -/
+/-- **Off the frame map's frame, the check is `Fast.xmssClaimA` and `Fast.xmssSigOfA`.** -/
 theorem xmssCheckR_eq (L : MemoryImage κ) (d : Dict) (args : List E) :
     xmssCheckR cellTabs d L (frR d (fn_idx% main_loop2) args []) =
       (xmssClaimA xmssTabs (framesR d L (fn_idx% main_loop2) args []),
-        xmssIndexA xmssTabs (framesR d L (fn_idx% main_loop2) args []),
         xmssSigOfA xmssTabs (framesR d L (fn_idx% main_loop2) args [])) := by
   generalize hσ' : framesR d L (fn_idx% main_loop2) args [] = σ
   generalize hfo : frR d (fn_idx% main_loop2) args [] = fo
@@ -260,25 +259,28 @@ theorem xmssCheckR_eq (L : MemoryImage κ) (d : Dict) (args : List E) :
       (xwR cellTabs d L fo (277 + (2 * z + 1))) = xSibl ρ z := fun z hz ↦ by
     rw [hb (2 * z) (by omega), hb (2 * z + 1) (by omega)]
     rfl
+  have hidx : leBytes (xIndexOf ρ).val 4 = leBytes (kToNat ((ρ (.his 0)).limb 0)) 4 := by
+    simp only [xIndexOf, show LeanXmss.lifetime = 256 ^ 4 by decide]
+    exact leBytes_mod _ 4
   have hbytes : xmssBytesR cellTabs d L fo =
-      sigBytes (Value.Keccak.cellBytes (ρ (.rnd 0)) ++ leBytes (xRn ρ) 4)
+      sigBytes (xIndexOf ρ).val (Value.Keccak.cellBytes (ρ (.rnd 0)) ++ leBytes (xRn ρ) 4)
         (fun i ↦ xChainVal ρ i (xDigit (xgDigest ρ) i)) (xSibl ρ) := by
-    unfold xmssBytesR sigBytes
-    rw [Ram.Decoder.bytesOnto_eq_leBytes 16, Ram.Decoder.bytesOnto_eq_leBytes 4, xChainsOnto_eq,
+    unfold xmssBytesR sigBytes sigTail
+    rw [Ram.Decoder.bytesOnto_eq_leBytes 16, Ram.Decoder.bytesOnto_eq_leBytes 4,
+      Ram.Decoder.bytesOnto_eq_leBytes 4, xChainsOnto_eq, hidx, h15,
       xSibsOnto_eq, h13, h14, xRn, ← cellBytes_eq_leBytes, ← List.range_eq_range', ← List.range_eq_range',
       List.flatMap_congr fun i hi ↦ hcv i (List.mem_range.mp hi),
       List.flatMap_congr (g := xSibl ρ) fun z hz ↦ hsb z (List.mem_range.mp hz)]
     simp [List.append_assoc]
-  unfold xmssCheckR xmssClaimA xmssIndexA xmssSigOfA
+  unfold xmssCheckR xmssClaimA xmssSigOfA
   rw [← hρ]
-  refine Prod.ext (Prod.ext ?_ ?_) (Prod.ext ?_ ?_)
+  refine Prod.ext (Prod.ext ?_ ?_) ?_
   · show LeanXmss.PublicKey.mk _ = pkOfHint _
     unfold pkOfHint
     rw [xKeyBytesR_eq _ _ _ _ _ hh, vec40Of_self _ (by simp [length_rootBytes, length_pBytes])]
   · show HashSig.Message.mk _ = msgOfHint _
     unfold msgOfHint
     rw [xMsgBytesR_eq _ _ _ _ _ hh, vec40Of_self _ (by simp [length_msgBytes])]
-  · exact Fin.ext (by simp only [xIndexOf, h15])
   · unfold xSigOf sigOfHint
     rw [LeanXmss.Signature.mk.injEq, Vector.mk.injEq, hbytes]
 

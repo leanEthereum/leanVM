@@ -71,10 +71,9 @@ structure RawXData (nrx X cv tb : ℕ) (Lin : Layout) where
   slot : ℕ → ℕ
   pk : ℕ → LeanXmss.PublicKey
   msg : ℕ → HashSig.Message
-  index : ℕ → LeanXmss.LeafIndex
   sig : ℕ → LeanXmss.Signature
   slot_lt : ∀ i < nrx, slot i < X
-  verify : ∀ i < nrx, LeanXmss.verifyWithKeccak (pk i) (index i) (msg i) (sig i) = true
+  verify : ∀ i < nrx, LeanXmss.verifyWithKeccak (pk i) (msg i) (sig i) = true
   cover : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ i < nrx, LoadHolds rd (gen ^ cv) (slot i) (gen ^ i)
   claim : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ i < nrx,
     Sig.ClaimAt rd (gen ^ (tb + claimCells * slot i))

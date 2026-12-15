@@ -451,7 +451,7 @@ theorem sphincs_writer {k : ℕ} (hk : k < LSS σ) :
       hsm] at this
     omega
 
-variable {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature}
+variable {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
   {wS : List E → LeanSphincsClaim × Sphincs.Signature}
   {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof}
   {wA : List E → BatchingHints}
@@ -500,11 +500,11 @@ theorem sphincs_raw_claim (hm : MemOk rd)
   rw [hslot, slot_claimAt (claimAt_of_sphincsOut hout), e]
 
 omit MF hW in
-/-- **Every raw leanXMSS signature verifies its claim** at its leaf index. -/
+/-- **Every raw leanXMSS signature verifies its claim.** -/
 theorem xmss_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     ∀ raw ∈ (decWit σ rd wX wS wD wV wA).xmssSignatures,
-      LeanXmss.verifyWithKeccak raw.1.1 raw.2.1 raw.1.2 raw.2.2 = true := by
+      LeanXmss.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true := by
   intro raw hraw
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hraw
   rw [List.mem_range, nRawX_eq] at hj
@@ -649,7 +649,7 @@ theorem signatures_held (hm : MemOk rd)
 omit hK hW in
 /-- **The DA digest**: with the direct DA check, the digest of the claim it returns, which the
 decoded matrix opens; without it, zeros or a child's. -/
-theorem da_rel {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature}
+theorem da_rel {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
     {wS : List E → LeanSphincsClaim × Sphincs.Signature}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
