@@ -101,36 +101,36 @@ theorem keyQ_getD_late {j : ℕ} (h : 408 ≤ j) : (keyQ pk m σ).getD j 0 = 0 :
 /-! ## The stream's cells -/
 
 theorem spRootsLast_eq : spRootsLast = 23 := rfl
-theorem gridStart_eq : gridStart = 5 := rfl
+theorem gridStart_eq : gridStart = 4 := rfl
 
-/-- **A hinted grid cell** holds the stream's bytes `16 (5 + k)` on. -/
-theorem rho_rgTm_hint {k : ℕ} (hk : k < 18) :
+/-- **A hinted grid cell** `k ≥ 1` holds the stream's bytes `16 (4 + k)` on. -/
+theorem rho_rgTm_hint {k : ℕ} (hk1 : 1 ≤ k) (hk : k < 19) :
     (spRgTm k : Tm SphName).eval (sphHonest pk m σ rd bb p) =
-      Prover.cellOfBytes ((keyInp pk m σ).drop (16 * (5 + k))) := by
+      Prover.cellOfBytes ((keyInp pk m σ).drop (16 * (4 + k))) := by
   have hne : k ≠ spRootsLast - gridStart := by rw [spRootsLast_eq, gridStart_eq]; omega
-  simp only [spRgTm, hne, ↓reduceIte, Tm.eval]
-  show ((Prover.keyStream (shRoots pk m σ)).1).getD k 0 = _
+  simp only [spRgTm, hne, show k ≠ 0 by omega, ↓reduceIte, Tm.eval]
+  show ((Prover.keyStream (shRoots pk m σ)).1).getD (k - 1) 0 = _
   simp only [Prover.keyStream, length_shRoots, Prover.grid0, keyInp]
-  have hlt : k < (42 + 340 - 1) / 16 - 5 := by norm_num; omega
+  have hlt : k - 1 < (42 + 340 - 1) / 16 - 5 := by norm_num; omega
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range' hlt]
-  simp
+  simp only [Option.map_some, Option.getD_some, show 5 + 1 * (k - 1) = 4 + k by omega]
 
 /-- **The stream's last cell** holds the edges and the padding's `0x01`. -/
-theorem rho_rgTm_edge : (spRgTm 18 : Tm SphName).eval (sphHonest pk m σ rd bb p) =
+theorem rho_rgTm_edge : (spRgTm 19 : Tm SphName).eval (sphHonest pk m σ rd bb p) =
     eOfNat192 (leNat (edgeLo (shRoots pk m σ)) + 2 ^ 64 * (leNat (edgeHi (shRoots pk m σ)) + 2 ^ 48)) := by
-  have h : (18 : ℕ) = spRootsLast - gridStart := by rw [spRootsLast_eq, gridStart_eq]
+  have h : (19 : ℕ) = spRootsLast - gridStart := by rw [spRootsLast_eq, gridStart_eq]
   have e1 := leNat_edgeHi_roots (pk := pk) (m := m) (σ := σ)
   have e0 : leNat (edgeLo (shRoots pk m σ)) < 2 ^ 64 := by
     have := leNat_lt (edgeLo (shRoots pk m σ))
     rwa [length_edgeLo_roots, show (256 : ℕ) ^ 8 = 2 ^ 64 by norm_num] at this
-  simp only [spRgTm, ← h, ↓reduceIte]
+  simp only [spRgTm, ← h, ↓reduceIte, show (19 : ℕ) ≠ 0 by omega]
   show shEdgeE pk m σ 0 + yW * (shEdgeE pk m σ 1 + word (2 ^ 48) 0) = _
   rw [shEdge0_roots, shEdge1_roots, word_eq0 e0, word_eq0 (by omega), word_eq0 (show 2 ^ 48 < 2 ^ 64 by norm_num),
     ← eOfNat192_xor, xor_pow e1, yW_eq, y_mul_eOfNat192 (by omega), ← eOfNat192_xor,
     xor_lt_mul e0]
 
 /-- **The last cell's bytes**: the edges' bytes, the padding's `0x01`, a zero. -/
-theorem cellBytes_rgTm_edge : cellBytes ((spRgTm 18 : Tm SphName).eval (sphHonest pk m σ rd bb p)) =
+theorem cellBytes_rgTm_edge : cellBytes ((spRgTm 19 : Tm SphName).eval (sphHonest pk m σ rd bb p)) =
     edgeLo (shRoots pk m σ) ++ (edgeHi (shRoots pk m σ) ++ [1, 0]) := by
   have e1 := leNat_edgeHi_roots (pk := pk) (m := m) (σ := σ)
   have e0 : leNat (edgeLo (shRoots pk m σ)) < 2 ^ 64 := by
@@ -178,16 +178,16 @@ theorem getD_take8 (l : List UInt8) {r : ℕ} (hr : r < 8) : (l.take 8).getD r 0
 
 /-- **Every byte of the stream from `82` is the padded message's.** -/
 theorem grid_byte {pos : ℕ} (h1 : 82 ≤ pos) (h2 : pos < 384) :
-    (cellBytes ((spRgTm (pos / 16 - 5) : Tm SphName).eval (sphHonest pk m σ rd bb p))).getD (pos % 16) 0 =
+    (cellBytes ((spRgTm (pos / 16 - 4) : Tm SphName).eval (sphHonest pk m σ rd bb p))).getD (pos % 16) 0 =
       (keyQ pk m σ).getD pos 0 := by
   have hr : pos % 16 < 16 := Nat.mod_lt _ (by norm_num)
   by_cases hp : pos < 368
-  · have hk : pos / 16 - 5 < 18 := by omega
-    rw [rho_rgTm_hint hk, cellBytes_cellOfBytes (by rw [List.length_drop, length_keyInp]; omega),
+  · have hk : pos / 16 - 4 < 19 := by omega
+    rw [rho_rgTm_hint (by omega) hk, cellBytes_cellOfBytes (by rw [List.length_drop, length_keyInp]; omega),
       List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hr, ← List.getD_eq_getElem?_getD, getD_drop',
-      show 16 * (5 + (pos / 16 - 5)) + pos % 16 = pos by omega, keyInp_getD h1 (by omega),
+      show 16 * (4 + (pos / 16 - 4)) + pos % 16 = pos by omega, keyInp_getD h1 (by omega),
       keyQ_getD_lt (by omega)]
-  · rw [show pos / 16 - 5 = 18 by omega, cellBytes_rgTm_edge, edgeLo_eq, edgeHi_eq]
+  · rw [show pos / 16 - 4 = 19 by omega, cellBytes_rgTm_edge, edgeLo_eq, edgeHi_eq]
     have hlk := length_keyInp (pk := pk) (m := m) (σ := σ)
     have hA : (((keyInp pk m σ).drop 368).take 8).length = 8 := by simp [hlk]
     have hB : (((keyInp pk m σ).drop 376).take 8).length = 6 := by simp [hlk]
@@ -214,9 +214,12 @@ theorem cellByte_eq_getD (c : E) {r : ℕ} (hr : r < 16) : cellByte c r = (cellB
   simpa using this.symm
 
 theorem rgTm_limb2 (k : ℕ) : ((spRgTm k : Tm SphName).eval (sphHonest pk m σ rd bb p)).limb 2 = 0 := by
+  by_cases hk0 : k = 0
+  · subst hk0
+    exact limb_zero 2
   by_cases hk : k = spRootsLast - gridStart
   · subst hk
-    have : spRootsLast - gridStart = 18 := by rw [spRootsLast_eq, gridStart_eq]
+    have : spRootsLast - gridStart = 19 := by rw [spRootsLast_eq, gridStart_eq]
     rw [this, rho_rgTm_edge]
     refine eOfNat192_limb2 ?_
     have e1 := leNat_edgeHi_roots (pk := pk) (m := m) (σ := σ)
@@ -224,12 +227,12 @@ theorem rgTm_limb2 (k : ℕ) : ((spRgTm k : Tm SphName).eval (sphHonest pk m σ 
       have := leNat_lt (edgeLo (shRoots pk m σ))
       rwa [length_edgeLo_roots, show (256 : ℕ) ^ 8 = 2 ^ 64 by norm_num] at this
     omega
-  · simp only [spRgTm, hk, ↓reduceIte, Tm.eval]
-    show (((Prover.keyStream (shRoots pk m σ)).1).getD k 0).limb 2 = 0
+  · simp only [spRgTm, hk, hk0, ↓reduceIte, Tm.eval]
+    show (((Prover.keyStream (shRoots pk m σ)).1).getD (k - 1) 0).limb 2 = 0
     unfold Prover.keyStream
     simp only []
     rw [List.getD_eq_getElem?_getD, List.getElem?_map]
-    rcases hk' : (List.range' Prover.grid0 (((42 + (shRoots pk m σ).length - 1) / 16) - Prover.grid0))[k]? with _ | k'
+    rcases hk' : (List.range' Prover.grid0 (((42 + (shRoots pk m σ).length - 1) / 16) - Prover.grid0))[k - 1]? with _ | k'
     · simp [limb_zero]
     · simp only [Option.map_some, Option.getD_some]
       rfl
@@ -300,7 +303,7 @@ theorem rootsPlaced : RootsPlaced pk m σ rd bb p := by
         rw [cellByte_eq_getD _ hr]
         have := grid_byte (pk := pk) (m := m) (σ := σ) (rd := rd) (bb := bb) (p := p)
           (pos := 16 * ((42 + 20 * ch) / 16 + q) + r) (by omega) (by omega)
-        rw [show (16 * ((42 + 20 * ch) / 16 + q) + r) / 16 - 5 = (42 + 20 * ch) / 16 - gridStart + q by
+        rw [show (16 * ((42 + 20 * ch) / 16 + q) + r) / 16 - 4 = (42 + 20 * ch) / 16 - gridStart + q by
           rw [gridStart_eq]; omega, show (16 * ((42 + 20 * ch) / 16 + q) + r) % 16 = r by omega] at this
         exact this
       have hc : (gridPlace ch).val * 2 = (42 + 20 * ch) % 16 := by simp [gridPlace]; omega

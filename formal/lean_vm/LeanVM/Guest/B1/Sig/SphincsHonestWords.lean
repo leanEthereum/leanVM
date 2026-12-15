@@ -229,7 +229,7 @@ noncomputable def sphHonest (rd : Reader) (bb p : E) : SphName → E
   | .fw i => Prover.count (shFw pk m σ i)
   | .rcf i k => shRcWord rd 31 (shFw pk m σ i) k
   | .rv j => slotCell (shFors pk m σ (j / 2) 10) (j % 2)
-  | .rg k => (Prover.keyStream (shRoots pk m σ)).1.getD k 0
+  | .rg k => (Prover.keyStream (shRoots pk m σ)).1.getD (k - 1) 0
   | .fsec ch j => slotCell (shSec σ ch) j
   | .fsib ch k => slotCell (shFsib σ ch (k / 2)) (k % 2)
   | .fq ch k => Prover.indexWord (shS pk m σ ch / 2 ^ 5 * 2 ^ 5 / 2 ^ k)
