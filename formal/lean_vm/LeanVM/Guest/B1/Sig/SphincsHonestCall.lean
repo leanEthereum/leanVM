@@ -191,11 +191,12 @@ theorem shEdge_layer {l : ℕ} (hl : l < 3) :
       shEdgeE pk m σ (2 * l + 3) = (Prover.keyStream (shEnds pk m σ l).flatten).2.getD 1 0 := by
   interval_cases l <;> exact ⟨rfl, rfl⟩
 
-/-- **A layer's call holds at the honest words** of a verifying signature: `sp_layer`'s commands hold
-at the call's data (`sl_honest`), and it returns the layer's key's slot. -/
-theorem spLayerCall_sat (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
+/-- **A layer's commands hold at the call's honest words** of a verifying signature: `sl_honest` at the
+call's data. -/
+theorem spLayer_sl (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
     (hbb : ∀ v < 256, LoadHolds rd bb v (word v 0)) (hv : Sphincs.verifyWithKeccak pk m σ = true) {l : ℕ}
-    (hl : l < 3) : (spLayerCall l).Sat rd (sphHonest pk m σ rd bb p) := by
+    (hl : l < 3) :
+    Cmd.SatList rd (slHonest rd (shSlData pk m σ l) (shArgs pk m σ rd bb p l)) spLayerRef.body := by
   have hy := hyperOk_of_verify hv
   obtain ⟨hslot, htail, hz3, hz4⟩ := slot_facts (length_shSigned hy l (by omega))
   have hpart := length_shPart (σ := σ) hl
@@ -218,7 +219,7 @@ theorem spLayerCall_sat (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
   have e5 : (shArgs pk m σ rd bb p l).getD 5 0 = bb := rfl
   have e6 : (shArgs pk m σ rd bb p l).getD 6 0 = shEdgeE pk m σ (2 * l + 2) := rfl
   have e7 : (shArgs pk m σ rd bb p l).getD 7 0 = shEdgeE pk m σ (2 * l + 3) := rfl
-  have hsl := sl_honest (rd := rd) (D := shSlData pk m σ l) (args := shArgs pk m σ rd bb p l) hm
+  exact sl_honest (rd := rd) (D := shSlData pk m σ l) (args := shArgs pk m σ rd bb p l) hm
     (by rw [e5]; exact hbb) hsig
     (spLayerCells_of_pre (c0 := (spC0 : Tm SphName).eval (sphHonest pk m σ rd bb p))
       (t := (spTc l : Tm SphName).eval (sphHonest pk m σ rd bb p))
@@ -237,6 +238,13 @@ theorem spLayerCall_sat (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
     (by rw [e2, hkc]; exact limb1_shr16 (by omega))
     (by rw [e6, shSlData_ends]; exact (shEdge_layer hl).1)
     (by rw [e7, shSlData_ends]; exact (shEdge_layer hl).2)
+
+/-- **A layer's call holds at the honest words** of a verifying signature: `sp_layer`'s commands hold
+at the call's data (`spLayer_sl`), and it returns the layer's key's slot. -/
+theorem spLayerCall_sat (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
+    (hbb : ∀ v < 256, LoadHolds rd bb v (word v 0)) (hv : Sphincs.verifyWithKeccak pk m σ = true) {l : ℕ}
+    (hl : l < 3) : (spLayerCall l).Sat rd (sphHonest pk m σ rd bb p) := by
+  have hsl := spLayer_sl (p := p) hm hbb hv hl
   show spLayerR rd _ _
   refine ⟨slHonest rd (shSlData pk m σ l) (shArgs pk m σ rd bb p l), rfl, hsl, ?_⟩
   show [slotCell (shSlData pk m σ l).key 0, slotCell (shSlData pk m σ l).key 1] = _
