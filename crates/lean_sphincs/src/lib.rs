@@ -49,34 +49,34 @@ pub const KEPT_HEIGHT: usize = 10;
 /// random-permutation model. It counts requests, not distinct messages: a repeated request is one more.
 pub const SIGNATURE_LIMIT: u64 = 130_687;
 
-/// number of bytes in a secret key
+/// Bytes of a [`SecretKey`].
 pub const SECRET_KEY_LEN: usize = 32;
-/// secret key = [`SECRET_KEY_LEN`] bytes
+/// `SK.seed`, a key's only secret.
 pub type SecretKey = [u8; SECRET_KEY_LEN];
 
 /// The start of the key derivation's input (`KEYS_PREFIX`), so no other scheme derives from the same bytes.
 pub(crate) const SEED_TAG: &[u8] = b"leanSPHINCS";
 
-/// number of bytes in a message
+/// Bytes of a [`Message`].
 pub const MESSAGE_LEN: usize = 40;
-/// message = [`MESSAGE_LEN`] bytes
+/// A signed message.
 pub type Message = [u8; MESSAGE_LEN];
 
 /// The attempts of each search of the signer: the randomizer's, and each layer's encoding counter's.
 pub(crate) const MAX_ATTEMPTS: u64 = 1 << 32;
 
-/// `PK.seed | PK.root`.
+/// Bytes of a [`LeanSphincsPublicKey`], `PK.seed | PK.root`.
 pub const PUB_KEY_SIZE: usize = 2 * N;
 
-/// number of bytes in a signature
+/// Bytes of a [`LeanSphincsSignature`].
 pub const SIG_SIZE: usize = N
     + FORS_TREES * FORS_OPENING_SIZE
     + layer_sig_size(LAYER_HEIGHTS[0])
     + layer_sig_size(LAYER_HEIGHTS[1])
     + layer_sig_size(LAYER_HEIGHTS[2]);
 
-/// The scheme's parameters and building blocks, for the aggregation guest and the test vectors. Not
-/// the API: that is the crate root.
+/// The scheme's parameters and building blocks, for the aggregation guest and the test vectors. Not the API: that is
+/// the crate root.
 pub mod internals {
     pub use crate::fors::*;
     pub use crate::hash::*;
@@ -125,8 +125,7 @@ pub mod internals {
     /// One FORS tree's opening: the secret, then the path.
     pub const FORS_OPENING_SIZE: usize = N + FORS_HEIGHT * N;
 
-    /// One layer's signature on trees of height `height`: the counter, the chain
-    /// values and the path.
+    /// One layer's signature on trees of height `height`: the counter, the chain values and the path.
     pub const fn layer_sig_size(height: usize) -> usize {
         COUNTER_LEN + V * N + height * N
     }

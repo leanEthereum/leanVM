@@ -150,8 +150,7 @@ pub(crate) fn wots_sign(
     Some((randomizer_plus(&base, c), wots_open(pp, seed, e, &x)))
 }
 
-/// `Ots.leaf`: the leaf a claimed signature recovers, or `None` if the digest is not a
-/// codeword.
+/// `Ots.leaf`: the leaf a claimed signature recovers, or `None` if the digest is not a codeword.
 pub fn wots_leaf(
     pp: &PublicParam,
     root: &Digest,

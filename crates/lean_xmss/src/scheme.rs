@@ -1,5 +1,5 @@
-//! Keys, signing and verification. The secret key holds its tree from one level up
-//! and recomputes the levels below per path.
+//! Keys, signing and verification. The secret key holds its tree from [`CACHED_LEVEL`] up and recomputes the levels
+//! below for each path.
 
 #[cfg(feature = "std")]
 use core::ops::RangeInclusive;
@@ -82,7 +82,8 @@ impl LeanXmssSignature {
     }
 }
 
-/// A [`SecretKey`] with some cached values to make signing faster.
+/// A key that signs: its seed, `SK.prf`, its public key and its tree from level 10 up. Dropping it wipes the seed and
+/// `SK.prf` (best effort).
 #[cfg(feature = "std")]
 pub struct LeanXmssExpandedSecretKey {
     key_seed: SecretKey,
@@ -109,9 +110,8 @@ impl core::fmt::Debug for LeanXmssExpandedSecretKey {
     }
 }
 
-/// computes the expanded secret key (for fast signing), and the public key, from a given secret key:
-/// the specification's key, over the whole tree. Hashes all `2^32` one-time keys on one thread, which
-/// is slow and can be neither interrupted nor resumed: keep its cache
+/// The specification's key of `key_seed`, over every leaf index, and its public key. Hashes all `2^32` one-time keys
+/// on one thread, which is slow and can be neither interrupted nor resumed: keep the key's cache
 /// ([`LeanXmssExpandedSecretKey::cache_to_bytes`]).
 #[cfg(feature = "std")]
 pub fn key_gen(key_seed: &SecretKey) -> (LeanXmssExpandedSecretKey, LeanXmssPublicKey) {
@@ -120,14 +120,13 @@ pub fn key_gen(key_seed: &SecretKey) -> (LeanXmssExpandedSecretKey, LeanXmssPubl
     (sk, pk)
 }
 
-/// Never use the same key and leaf index to sign two different messages.
-/// Signing is deterministic.
+/// Signs `message` at `leaf_index`, deterministically. A leaf index is a one-time key: never sign two different
+/// messages at one leaf index of a key.
 ///
 /// # Panics
 ///
-/// When `leaf_index` is outside a pruned key's range. When none of the `2^32` randomizer trials
-/// gives a codeword, with probability below `exp(-2^15)`:
-/// impossible in practice.
+/// When `leaf_index` is outside a pruned key's range. When none of the `2^32` randomizer trials gives a codeword, with
+/// probability below `exp(-2^15)`: impossible in practice.
 #[cfg(feature = "std")]
 pub fn sign(sk: &LeanXmssExpandedSecretKey, message: &Message, leaf_index: LeafIndex) -> LeanXmssSignature {
     assert!(
@@ -179,10 +178,9 @@ impl LeanXmssExpandedSecretKey {
         key
     }
 
-    /// A key over `leaf_indices` only, for testnets and custom setups: unless they are every leaf
-    /// index, its public key is not the specification's. A key of the same seed over another range
-    /// has another public parameter. Hashes every one-time key of the range once. `None` if the
-    /// range is empty.
+    /// A key over `leaf_indices` only, for testnets and custom setups: unless they are every leaf index, its public key
+    /// is not the specification's. A key of the same seed over another range has another public parameter. Hashes every
+    /// one-time key of the range once. `None` if the range is empty.
     pub fn pruned(key_seed: &SecretKey, leaf_indices: RangeInclusive<LeafIndex>) -> Option<Self> {
         Self::new(key_seed, leaf_indices, None)
     }
@@ -217,7 +215,7 @@ impl LeanXmssExpandedSecretKey {
     }
 }
 
-/// verifies a signature for a given message and public key, at the signature's leaf index
+/// Whether `signature` signs `message` under `pk`, at the signature's leaf index.
 pub fn verify(pk: &LeanXmssPublicKey, message: &Message, signature: &LeanXmssSignature) -> bool {
     let (pp, root, e) = (&pk.public_param, &pk.merkle_root, signature.leaf_index);
     wots_leaf(pp, root, e, message, &signature.randomizer, &signature.chain_values)

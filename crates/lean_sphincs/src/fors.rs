@@ -6,8 +6,7 @@
 
 use crate::*;
 
-/// One FORS tree's opening: the picked leaf's secret, and its path from the
-/// leaf up.
+/// One FORS tree's opening: the picked leaf's secret, and its path from the leaf up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ForsTreeOpening {
     pub(crate) secret: Digest,

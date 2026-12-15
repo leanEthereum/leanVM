@@ -110,9 +110,8 @@ impl LeanSphincsSignature {
         &self.paths[path_range(layer)]
     }
 
-    /// The specification's serialization, exactly [`SIG_SIZE`] bytes: the
-    /// randomizer, the FORS openings, then each layer from the bottom up, its
-    /// counter (big endian), chain values and path.
+    /// The specification's serialization, exactly [`SIG_SIZE`] bytes: the randomizer, the FORS openings, then each
+    /// layer from the bottom up, its counter (big endian), chain values and path.
     pub fn to_bytes(&self) -> [u8; SIG_SIZE] {
         let mut out = [0; SIG_SIZE];
         let mut at = 0;
@@ -322,9 +321,8 @@ fn next_randomizer(mut r: Digest) -> Digest {
     r
 }
 
-/// `sign`. Deterministic and stateless. A key takes at most [`SIGNATURE_LIMIT`] signing requests. Each call builds
-/// the kept part of the top tree again, as [`key_gen`] does: about 629 thousand permutations, before the signature's
-/// own.
+/// `sign`. Deterministic and stateless. A key takes at most [`SIGNATURE_LIMIT`] signing requests. Each call builds the
+/// kept part of the top tree again, as [`key_gen`] does: about 629 thousand permutations, before the signature's own.
 ///
 /// The calls, in order: [`key_gen`]'s; `PRF_msg`; the randomizer search, one `H_msg` per attempt from `PRF_msg`'s
 /// output on, until the index's top leaf is kept; each FORS tree in turn, its secrets' SHAKE256, its leaves and its
@@ -389,7 +387,7 @@ pub fn tree_fold(pk_seed: &PkSeed, key: &OtsKey, leaf: Digest, path: &[Digest]) 
     })
 }
 
-/// verifies a signature for a given message and public key
+/// Whether `signature` signs `message` under `pk`.
 pub fn verify(pk: &LeanSphincsPublicKey, message: &Message, signature: &LeanSphincsSignature) -> bool {
     let pk_seed = &pk.pk_seed;
     let (idx, leaves) = index_and_leaves(pk_seed, &pk.root, &signature.randomizer, message);
