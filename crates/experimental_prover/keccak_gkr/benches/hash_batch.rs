@@ -14,7 +14,7 @@
 extern crate experimental_keccak_gkr as keccak_gkr;
 use std::time::Instant;
 
-use bench_harness::{Metric, Plan, Timing, bencher_json, env_usize};
+use bench_harness::{Plan, Timing, bencher_latency, env_usize};
 use isa::pretty_integer;
 use keccak_gkr::{OutputClaim, Shape, Witness};
 use primitives::field::F64;
@@ -112,10 +112,9 @@ fn main() {
     let [witness, commit, output, gkr, open, pass] = &stages;
     let permutations = shape.n();
     if std::env::args().any(|arg| arg == "--json") {
-        let name = format!("keccak-hash-batch-{permutations}");
         println!(
             "{}",
-            bencher_json(&[(name, vec![("latency", Metric::nanoseconds(pass))])])
+            bencher_latency(&format!("keccak-hash-batch-{permutations}"), pass)
         );
         return;
     }
