@@ -15,6 +15,13 @@
 {.push raises: [], gcsafe.}
 
 from std/os import parentDir, `/`, quoteShell, fileExists
+from std/strutils import multiReplace
+
+func powerShellQuote(s: string): string {.used.} =
+  ## `s` as a PowerShell single-quoted string, which expands nothing: each single quote, the ASCII
+  ## one or one of the four that PowerShell also reads as one, is doubled.
+  "'" & s.multiReplace(("'", "''"), ("\u2018", "\u2018\u2018"), ("\u2019", "\u2019\u2019"),
+    ("\u201A", "\u201A\u201A"), ("\u201B", "\u201B\u201B")) & "'"
 
 const
   leanPqVersion = "0.23.0" # x-release-please-version
@@ -50,9 +57,10 @@ when leanPqNativeDir.len == 0 and not fileExists(nativeArchive):
         "cmd /c curl -fsSL --retry 3 --create-dirs -o " & quoteShell(partial) & " " &
           quoteShell(nativeUrl) & " && curl -fsSL --retry 3 -o " & quoteShell(digestFile) & " " &
           quoteShell(nativeUrl & ".sha256") &
-          " && powershell -NoProfile -Command \"& { if ((Get-FileHash -Algorithm SHA256 -LiteralPath '" &
-          partial & "').Hash -ine (-split (Get-Content -LiteralPath '" & digestFile &
-          "' -TotalCount 1))[0]) { exit 1 } }\" && move /y " & quoteShell(partial) & " " &
+          " && powershell -NoProfile -Command \"& { if ((Get-FileHash -Algorithm SHA256 -LiteralPath " &
+          powerShellQuote(partial) & ").Hash -ine (-split (Get-Content -LiteralPath " &
+          powerShellQuote(digestFile) & " -TotalCount 1))[0]) { exit 1 } }\" && move /y " &
+          quoteShell(partial) & " " &
           quoteShell(nativeArchive)
       else:
         "curl -fsSL --retry 3 --create-dirs -o " & quoteShell(partial) & " " & quoteShell(nativeUrl) &
