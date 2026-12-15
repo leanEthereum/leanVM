@@ -26,6 +26,7 @@ on:
       - formal/lean_sig_asm/lake-manifest.json
       - formal/lean_sig_asm/lean-toolchain
       - formal/lean_sig_asm/SphincsAsm/Statement/**
+      - formal/lean_sig_asm/XmssAsm/Statement/**
       - formal/lean_sig_asm/Native/**
       - formal/lean_sig_asm/NativeRustc*/Code/**
       - formal/lean_sig_asm/NativeRustc*/Rodata/**
@@ -56,6 +57,7 @@ on:
       - formal/lean_sig_asm/lake-manifest.json
       - formal/lean_sig_asm/lean-toolchain
       - formal/lean_sig_asm/SphincsAsm/Statement/**
+      - formal/lean_sig_asm/XmssAsm/Statement/**
       - formal/lean_sig_asm/Native/**
       - formal/lean_sig_asm/NativeRustc*/Code/**
       - formal/lean_sig_asm/NativeRustc*/Rodata/**
