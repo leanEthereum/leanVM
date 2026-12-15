@@ -47,7 +47,7 @@ final class Native {
     private static final FunctionDescriptor DESTROY = FunctionDescriptor.ofVoid(ValueLayout.ADDRESS);
     private static final FunctionDescriptor VERIFY = FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE);
 
-    /** Fails the load with the library of another ABI revision: the marker is named for it. */
+    /** The ABI revision marker: a library of another revision fails to load here. */
     private static final MethodHandle ABI_MARKER = downcall("lpq_abi_4", FunctionDescriptor.ofVoid());
     private static final MethodHandle SETUP = downcall("lpq_setup", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
     private static final MethodHandle SET_LOW_MEMORY = downcall("lpq_set_low_memory", FunctionDescriptor.ofVoid(ValueLayout.JAVA_INT));

@@ -44,6 +44,11 @@ const (
 	nativeErrorFormat = "leanpq: native operation failed with status %d"
 )
 
+func init() {
+	// The ABI revision marker: a library of another revision fails to link here.
+	C.lpq_abi_4()
+}
+
 // XmssSignature is an encoded leanXMSS signature. Its first four bytes are the leaf index it was
 // made at, little-endian.
 type XmssSignature [2264]byte
@@ -164,11 +169,6 @@ func WarmMemory(bytes int) error {
 		return errors.New("leanpq: bytes must not be negative")
 	}
 	return call(func() C.int32_t { return C.lpq_warm_memory(C.size_t(bytes)) })
-}
-
-func init() {
-	// Referenced, so linking another ABI revision fails here.
-	C.lpq_abi_4()
 }
 
 // ProtocolVersion returns the protocol version: builds are compatible only if it matches.
