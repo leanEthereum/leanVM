@@ -43,8 +43,9 @@ above the 96 present bytes below it, the result pointer `0x405008` in RDI with i
 RDX, the input word at RSI holding `k` below the GOT slot, the cursor in `NEXT` from `0x20000000` to `0x78000000`, the
 arena qwords from the rounded cursor present, and `memset`'s address in the GOT slot. For the empty input they are
 fewer: RSP and the return address, the 40 bytes below RSP present, the result pointer with its 32 bytes present, and
-the length 0 in RDX. Neither list follows from the loader or from `_start`. An exponent of 64 or more, and the input
-lengths of the production callers, 2 and more, which take the sort, are outside this module.
+the length 0 in RDX. Neither list follows from the loader. For the fixture's cases 0 to 2, `StockRun` derives them
+from `_start` under its own premises. An exponent of 64 or more, and the input lengths of the production callers, 2
+and more, which take the sort, are outside this module.
 -/
 
 @[expose] public section
@@ -73,35 +74,6 @@ private theorem presentWithin {m : DataMem} {base a : BitVec 64} {n len : Nat} (
 private theorem storeKeepsLoadSome {m : DataMem} {a : BitVec 64} {n : Nat} (present : (m.loadInt a n).isSome)
     (b : BitVec 64) (k : Nat) (v : Int) : ((m.storeInt b k v).loadInt a n).isSome :=
   loadInt_isSome.mpr fun i hi => storeKeepsPresent (loadInt_isSome.mp present i hi) b k v
-
-/-- An eight-byte store at `start` keeps the byte at `a` outside its eight bytes. -/
-private theorem keepByte {m : DataMem} {start a : BitVec 64} {v : Int}
-    (apart : a.toNat < start.toNat ∨ start.toNat + 8 ≤ a.toNat) (fits : start.toNat + 8 ≤ 2 ^ 64) :
-    (m.storeInt start 8 v).get? a = m.get? a :=
-  storeKeepsByte m start a v (by have := a.isLt; rw [BitVec.toNat_sub]; omega)
-
-/-- An eight-byte store of zero at `start` makes each of its eight bytes zero. -/
-private theorem zeroByte {m : DataMem} {start a : BitVec 64}
-    (inside : start.toNat ≤ a.toNat ∧ a.toNat < start.toNat + 8) (fits : start.toNat + 8 ≤ 2 ^ 64) :
-    (m.storeInt start 8 0).get? a = some 0 := by
-  have offset : (a - start).toNat = a.toNat - start.toNat := by rw [BitVec.toNat_sub]; omega
-  have zeros : ∀ i < 8, (Int.toBytes 8 0)[i]? = some 0 := by decide
-  rw [storeIntGet _ _ _ _ _ (by decide), offset, ite_eq_left (by omega)]
-  exact zeros _ (by omega)
-
-/-- The eight-byte load at `a` after an eight-byte store of a word `x` at `a` reads `x` unsigned. -/
-private theorem loadStoreWord (m : DataMem) (a x : BitVec 64) :
-    (m.storeInt a 8 x.toInt).loadInt a 8 = some (x.toNat : Int) := by
-  rw [loadStoreSame]
-  have bytes : ((List.range 8).map fun i => (Int.toBytes 8 x.toInt)[i]?) = (Int.toBytes 8 x.toInt).map some :=
-    List.ext_getElem (by simp [Int.toBytes_length]) fun i _ _ => by simp
-  rw [bytes, List.mapM_map, show (id ∘ some : UInt8 → Option UInt8) = pure from rfl, List.mapM_pure, List.map_id']
-  change some (Int.ofBytes (Int.toBytes 8 x.toInt)) = _
-  rw [ofBytes_toBytes, Int.take, BitVec.toInt_eq_toNat_cond, Option.some.injEq]
-  have := x.isLt
-  have pow : (2 : Int) ^ (8 * 8) = 18446744073709551616 := by decide
-  rw [pow]
-  split <;> omega
 
 /-- The low byte of a word that a load of eight bytes reads. -/
 private theorem loadLowByte {m : DataMem} {a : BitVec 64} {v : Int} (word : m.loadInt a 8 = some v) :
@@ -663,10 +635,6 @@ private theorem alignUp8Aligned {p : Nat} (aligned : p % 8 = 0) : alignUp8 p = p
   unfold alignUp8
   omega
 
-/-- A word restored from the eight bytes that a push stored. -/
-private theorem restored (x : UInt64) : UInt64.ofBitVec (BitVec.ofInt 64 (x.toNat : Int)) = x := by
-  rw [BitVec.ofInt_natCast, ← UInt64.toNat_toBitVec, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-
 /-- Rewrites the bytes of stores apart from the address at hand away, each side condition by `omega` on the
 bounds in context. -/
 local macro "keep_bytes" : tactic => `(tactic|
@@ -676,10 +644,6 @@ local macro "keep_bytes" : tactic => `(tactic|
 local macro "keep_loads" : tactic => `(tactic|
   repeat rw [storeKeepsLoad _ _ _ _
     (by first | decide | (simp only [BitVec.toNat_ofNat, UInt64.toNat_toBitVec] at *; omega))])
-
-/-- Discharges a bound on the address of a byte of a load, by `omega` after unfolding the address. -/
-local macro "address_bound" : tactic => `(tactic|
-  (simp only [BitVec.toNat_add, BitVec.toNat_ofNat, UInt64.toNat_toBitVec] at *; omega))
 
 /-- The state that `zeroedReturnReturns` reaches meets `SingletonReturned`, given the memory `t2` at the return of
 `__rust_alloc_zeroed`: outside the stack frame below the pushes, `NEXT` and the two blocks it is the memory after the
