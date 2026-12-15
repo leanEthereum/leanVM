@@ -227,8 +227,8 @@ jobs:
           assert lib.lpq_xmss_secret_key_from_seed_pruned(bytes(32), 32, 0, 1, ctypes.byref(key)) == 0
           assert lib.lpq_xmss_secret_key_public_key(key, ctypes.byref(public_key)) == 0
           assert lib.lpq_xmss_secret_key_sign(key, message, 40, 0, ctypes.byref(signature)) == 0
-          assert lib.lpq_xmss_verify(public_key.data, public_key.len, message, 40, 0, signature.data, signature.len) == 0
-          assert lib.lpq_xmss_verify(public_key.data, public_key.len, bytes(40), 40, 0, signature.data, signature.len) == 1
+          assert lib.lpq_xmss_verify(public_key.data, public_key.len, message, 40, signature.data, signature.len) == 0
+          assert lib.lpq_xmss_verify(public_key.data, public_key.len, bytes(40), 40, signature.data, signature.len) == 1
           EOF
           so="$PWD/target/release/liblean_pq_native.so"
           "$ASSERT_PROVED_ENTRY" "$so" -- python3 "$RUNNER_TEMP/native-smoke.py" "$so"
