@@ -60,6 +60,13 @@ pub struct Execution {
     /// Legitimate unconstrained cells are absent by construction, not by
     /// exemption: a range-check touch only links its two cells, reading neither,
     /// and an arithmetic back-solve writes its operand before reading it.
+    ///
+    /// A placed `KECCAK` write is the exception this list does not show: it keeps its
+    /// cells' bytes outside the 20-byte value (`fill_b`, `part_b`, `part_a`,
+    /// `fill_a`) without an instruction read, so in a cell nothing wrote before they
+    /// are zero here and prover-chosen in a proof. The program must pin them: never
+    /// read such a cell, read it only as a `val` slot of a value placed at byte 0,
+    /// whose bytes 20 to 32 the row pins to zero, or write the cell whole as well.
     pub unconstrained_reads: Vec<u32>,
     pub(crate) trace: Trace, // rows + final access-count columns, emitted in the same walk
 }

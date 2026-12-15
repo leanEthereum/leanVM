@@ -416,11 +416,11 @@ theorem natOfBytes_eq_leNat : ∀ bs : List UInt8, Nat.ofBytes bs = leNat bs
     omega
 
 /-- The signature's 1894 bytes. -/
-theorem length_sigMem (r : Run) : (sigMem r.sig).length = 1894 :=
-  SigMemBytes.length_sigMem r.sigB r.hsig
+theorem length_sigMem (r : Run) : (sigMem r.sig).length = 2264 :=
+  SigMemBytes.length_sigMem r.e r.sigB r.hsig
 
 /-- `P`, the public key's last 18 bytes. -/
-theorem length_pp (r : Run) : r.pp.length = 18 := by
+theorem length_pp (r : Run) : r.pp.length = 20 := by
   simp [Run.pp, Run.pk, PublicKey.fromBytes, r.hpk]
 
 /-- A Keccak-256 digest's 32 bytes. -/
@@ -435,13 +435,13 @@ theorem length_adrs (typ : UInt8) (keypair word2 word3 : UInt32) :
 variable {r : Run}
 
 /-- The key's root, its bytes `0 .. 18`, at `56`. -/
-theorem root_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 56) r.pk.merkleRoot := by
-  have := BytesAt.slice h.1 0 18
+theorem root_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 160) r.pk.merkleRoot := by
+  have := BytesAt.slice h.1 0 20
   rwa [Run.off_add, List.drop_zero] at this
 
 /-- The public parameter `P`, the key's bytes `18 .. 36`, at `74`. -/
-theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 74) r.pp := by
-  have := BytesAt.slice h.1 18 18
+theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 180) r.pp := by
+  have := BytesAt.slice h.1 20 20
   rwa [Run.off_add, List.take_of_length_le (by simp [r.hpk])] at this
 
 /-- The hasher's 344 bytes, read, are a hasher that has absorbed `x`. -/

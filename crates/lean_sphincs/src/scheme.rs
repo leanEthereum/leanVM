@@ -6,8 +6,8 @@
 //! `PK.root`.
 //!
 //! A key keeps the first `2^b` leaves of the top tree, `b` = [`KEPT_HEIGHT`]. The top tree's nodes above that subtree
-//! are replaced by surrogates: surrogate `j` is the sibling of the subtree's ancestor at height `b + j`, a secret of
-//! the key. The signer only signs at indices whose top leaf is kept, and searches the randomizer for one.
+//! are replaced by surrogates: surrogate `j` is the sibling of the subtree's ancestor at height `b + j`, a value derived
+//! from the seed and published by every signature, in its top path. The signer only signs at indices whose top leaf is kept, and searches the randomizer for one.
 
 use crate::*;
 
@@ -48,15 +48,18 @@ impl ExpandedKey {
         let mut out = [0; N + 32];
         keccak256::shake256(&[&KEYS_PREFIX, &adrs(0, 0, ADRS_KEYS, 0, 0, 0), sk_seed], &mut out);
         let (pk_seed, sk_prf) = out.split_first_chunk().unwrap();
-        Self {
+        let key = Self {
             sk_seed: *sk_seed,
             sk_prf: sk_prf.try_into().unwrap(),
             pk_seed: *pk_seed,
-        }
+        };
+        wipe(&mut out);
+        key
     }
 }
 
-// Not in the verifier's build: the pinned assembly holds `ExpandedKey::new`, and a drop would move it.
+// Not in the verifier's build: the pinned assembly holds no `ExpandedKey`, but rustc hashes every non-generic item
+// of a crate into its `.Lanon.<hash>` labels, so a drop in the build moves them.
 #[cfg(feature = "std")]
 impl Drop for ExpandedKey {
     fn drop(&mut self) {
