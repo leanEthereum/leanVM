@@ -118,8 +118,8 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
 /*
  * Raw signatures are concatenated fixed-width records: public key (40) | message (40) | signature
  * (2264), 2344 bytes, for leanXMSS, and public key (40) | message (40) | signature (6772), 6852
- * bytes, for leanSPHINCS. Children are at most LPQ_MAX_CHILDREN
- * aggregates; the call neither consumes nor retains them.
+ * bytes, for leanSPHINCS. Children are at most LPQ_MAX_CHILDREN aggregates; the call neither
+ * consumes nor retains them.
  *
  * Aggregation runs on the calling thread's stack and needs about 150 KiB of it: a thread with
  * less (a 128 KiB default on musl) crashes.
