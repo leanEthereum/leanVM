@@ -400,6 +400,10 @@ int main(int argc, char **argv) {
         struct user_regs_struct regs_entry;
         if (ptrace(PTRACE_GETREGS, pid, NULL, &regs_entry) != 0) { perror("PTRACE_GETREGS entry"); return 5; }
         regs_entry.rip -= 1;
+        if (((regs_entry.eflags >> 10) & 1) != (uint64_t)(g_df != 0)) {
+            fprintf(stderr, "%s: DF at entry is %llu, expected %d\n", hdr.name, (unsigned long long)((regs_entry.eflags >> 10) & 1), g_df != 0);
+            return 5;
+        }
         if (regs_entry.rip != live_entry) {
             fprintf(stderr, "%s: unexpected rip 0x%llx != 0x%llx\n", hdr.name, (unsigned long long)regs_entry.rip, (unsigned long long)live_entry);
             return 5;
