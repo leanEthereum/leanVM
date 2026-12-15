@@ -7,8 +7,8 @@ public import NativeRustcX64.XmssVerify.Leaf.Exec
 
 Through the leaf's blocks and calls: the frame, the key and the parsed signature (`Run.Inputs`),
 and what the fold needs (`Run.Carry`). A block that writes none of them keeps them
-(`keep_block`), as does a call that changes the frame between the key and the leaf index, or between
-the digit sum and the signature (`keep_call`). The leaf's address as the block `b46` writes it:
+(`keep_block`), as does a call that changes the frame between the key and the digit sum, or between
+the leaf index and the signature (`keep_call`). The leaf's address as the block `b46` writes it:
 `adrs_leaf`.
 -/
 
@@ -44,11 +44,11 @@ theorem keep_block (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64
         (by rw [length_sigMem]; exact k2)⟩,
     r.bytesAt_kept hpre hm hwf (by rw [length_wordBytes]; decide) hC.1
       (by rw [length_wordBytes]; exact k3),
-    r.bytesAt_kept hpre hm hwf (by rw [length_u32Bytes]; decide) hC.2
-      (by rw [length_u32Bytes]; exact k4)⟩
+    r.bytesAt_kept hpre hm hwf (by rw [length_wordBytes]; decide) hC.2
+      (by rw [length_wordBytes]; exact k4)⟩
 
 /-- **A call of the leaf** that changed the frame's bytes `a .. a + n`: between the key and the
-leaf index, or between the digit sum and the signature. -/
+digit sum, or between the leaf index and the signature. -/
 theorem keep_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) (hI : r.Inputs m)
     (hC : r.Carry m) (hS : Saved m m') (hsp : rspOf m' = rspOf m + 8#64) {a n N : Nat}
     (ha : a + n ≤ 6600) (hN : N ≤ finalizeStack)
@@ -62,7 +62,7 @@ theorem keep_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) (hI : r.
     ⟨k (by rw [r.hpk]; decide) (by rw [r.hpk]; omega) hI.1,
       k (by rw [length_sigMem]; decide) (by rw [length_sigMem]; omega) hI.2⟩,
     k (by rw [length_wordBytes]; decide) (by rw [length_wordBytes]; omega) hC.1,
-    k (by rw [length_u32Bytes]; decide) (by rw [length_u32Bytes]; omega) hC.2⟩
+    k (by rw [length_wordBytes]; decide) (by rw [length_wordBytes]; omega) hC.2⟩
 
 /-! ## The blocks' start states -/
 
