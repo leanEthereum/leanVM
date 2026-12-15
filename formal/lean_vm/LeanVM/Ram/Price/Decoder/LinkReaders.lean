@@ -318,7 +318,7 @@ structure KidFit (r : Protocol.Compile.Read) : Prop where
 
 /-- A child's bound, but the fallback logarithm: its `verify_sub` call's words and frame, its
 read, its skeleton, its walk over `369` openings. -/
-abbrev kidOutM : ℕ := 2071000000
+abbrev kidOutM : ℕ := 2080000000
 
 theorem length_kidOutsK {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (n : ℕ) (d : Dict)
     (L : MemoryImage κ) (dl₀ : K → Option ℕ) :
@@ -371,7 +371,7 @@ theorem kidOutsK_price_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : 
     simp only [Nat.lt_add_one, ↓reduceIte]
     rw [Nat.succ_mul]
     unfold kidOutM at ih ⊢
-    generalize k * (2071000000 + Dl) = Y at *
+    generalize k * (2080000000 + Dl) = Y at *
     generalize openCount (vsPiR T W d L dl₀
       (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])).openings = N at *
     bound_ops
@@ -385,7 +385,7 @@ a child's claim, a statement's claim. -/
 abbrev readersWord : ℕ := 7900000
 
 /-- The readers' constant price. -/
-abbrev readersConst : ℕ := 35200000000
+abbrev readersConst : ℕ := 35400000000
 
 /-- **On a valid execution, what each child's frame read fits**: the deferring verifier accepts
 it. -/
@@ -491,7 +491,7 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
   have p3 := Nat.mul_le_mul_right (903000 + 2 * Dl) hs6
   have p5 := Nat.mul_le_mul_right (kidOutM + Dl) hs6
   have p4 := Nat.mul_le_mul_left (5 * 1086 + 4000 + claimParse + 600) (show n03 ≤ M by omega)
-  have p6 := Nat.mul_le_mul_right 2850000 hraw.1
+  have p6 := Nat.mul_le_mul_right 4900000 hraw.1
   have p7 := Nat.mul_le_mul_right 7000000 hraw.2
   have p8 := Nat.mul_le_mul_left (63492 + kidClaim + 7000000) (show nx + ns ≤ M by omega)
   rw [Nat.mul_comm n03] at e2

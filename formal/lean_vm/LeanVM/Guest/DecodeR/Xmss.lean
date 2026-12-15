@@ -39,15 +39,17 @@ def xnR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (x : XNam
   | some j => xwR T d L fo j
   | none => 0
 
-/-- Grid cell `k`'s word (`xGrid`), its term evaluated at the grid's names: no term built. -/
+/-- Grid cell `k`'s word (`xGrid`): the zero cell, the last, the hinted ones, its term evaluated
+at the grid's names: no term built. -/
 def xGridR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (k : ℕ) : E :=
-  if k = 97 then xnR T d L fo (.edge 0) + word 0 1 * (xnR T d L fo (.edge 1) + word (2 ^ 16) 0)
+  if k = 0 then 0
+  else if k = 98 then xnR T d L fo (.edge 0) + word 0 1 * (xnR T d L fo (.edge 1) + word (2 ^ 16) 0)
   else xnR T d L fo (.st k)
 
 theorem xGridR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (k : ℕ) :
     xGridR T d L fo k = (xGrid k).eval (xnR T d L fo) := by
   unfold xGridR xGrid
-  rw [show guest_const% LX_LAST - gridStart = 97 from rfl]
+  rw [show guest_const% LX_LAST - gridStart = 98 from rfl]
   split_ifs <;> rfl
 
 /-- The digest's number, its `20` bytes (`xgDigest`). -/
@@ -61,8 +63,8 @@ def xDigitR (D i : ℕ) : ℕ := D / 2 ^ (8 * (i / 4)) % 256 / 4 ^ (3 - i % 4) %
 end in the grid, else its hinted start. -/
 def xChainNumR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (D i : ℕ) : ℕ :=
   if 2 ≤ i ∧ xDigitR D i = 3 then
-    windowNumR ((42 + 20 * i) % 16 / 2) (xGridR T d L fo ((42 + 20 * i) / 16 - 5))
-      (xGridR T d L fo ((42 + 20 * i) / 16 - 5 + 1)) (xGridR T d L fo ((42 + 20 * i) / 16 - 5 + 2))
+    windowNumR ((42 + 20 * i) % 16 / 2) (xGridR T d L fo ((42 + 20 * i) / 16 - 4))
+      (xGridR T d L fo ((42 + 20 * i) / 16 - 4 + 1)) (xGridR T d L fo ((42 + 20 * i) / 16 - 4 + 2))
   else windowNumR 0 (xwR T d L fo (117 + 2 * i)) (xwR T d L fo (117 + (2 * i + 1))) 0
 
 /-- Chains `i, i + 1, …`, `n` of them, their values' bytes before `tl`. -/

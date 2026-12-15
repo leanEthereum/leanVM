@@ -11,11 +11,10 @@ import LeanVM.Ram.Price.Extractor.LinkAsmBytes
 import LeanVM.Ram.Price.Extractor.LinkAsmRunner
 
 /-!
-# Compiled prices: claims of cells, the raw signatures
+# Compiled prices: claims of cells
 
 A statement's claim of its five cells (`xmssOfClaimR_le`, `sphincsOfClaimR_le`, within
-`claimParse`); a raw check's five cells read as a claim (`xmssOfCells_le`, `sphincsOfCells_le`),
-its signature's bytes: **`sigsXmss_le`**, **`sigsSphincs_le`**, a price a raw check.
+`claimParse`).
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -91,10 +90,10 @@ abbrev claimParse : ℕ := 350000
 
 /-- `40` bytes of an array at two ranges. -/
 theorem vec40Of_le (bs : Array UInt8) {e a b : ℕ} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
-    Auto.LeanVM.Ram.Decoder.vec40Of.c0.price bs e a b ≤ 25000 := by
+    Auto.LeanVM.Ram.Decoder.vec40Of.c0.price bs e a b ≤ 27000 := by
   have hf := ofFnFrom_zero_le (n := 40) (c := 200)
     (fun i : Fin 40 ↦ bs.getD (if i.val < e then a + i.val else b + (i.val - e)) 0)
-    (fun i ↦ Auto.LeanVM.Ram.Decoder.vec40Of.c0.lam0.price bs e a b i + capture 3) (by norm_num)
+    (fun i ↦ Auto.LeanVM.Ram.Decoder.vec40Of.c0.lam0.price bs e a b i + capture 4) (by norm_num)
     fun i ↦ by
       have := i.isLt
       rw [Auto.LeanVM.Ram.Decoder.vec40Of.c0.lam0.price_eq]
@@ -124,70 +123,6 @@ theorem sphincsOfClaimR_le (c : Node.Claim) :
   rw [Auto.LeanVM.Ram.Decoder.sphincsOfClaimR.c0.price_eq,
     Node.length_cellBytes]
   unfold claimParse
-  link_norm
-  omega
-
-/-! ## A raw check's five cells read as a claim -/
-
-/-- **Five cells read as a leanXMSS claim**: their bytes, two ranges of `40`. -/
-theorem xmssOfCells_le {cells : List E} (hl : cells.length = 5) :
-    Auto.LeanVM.Ram.Decoder.xmssOfCells.c0.price cells ≤ 320000 := by
-  have := cellsBytes_le (cellLam_le Auto.LeanVM.Ram.Decoder.xmssOfCells.c0.lam0.price_eq) hl.le
-  have := length_le cells (by omega)
-  have := vec40Of_le (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray (e := 40) (a := 0) (b := 0) (by norm_num) (by norm_num)
-  have := vec40Of_le (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray (e := 40) (a := 40) (b := 0) (by norm_num) (by norm_num)
-  rw [Auto.LeanVM.Ram.Decoder.xmssOfCells.c0.price_eq]
-  simp only [hl, le_refl, ↓reduceIte]
-  bound_ops
-  link_norm
-  omega
-
-/-- **Five cells read as a leanSPHINCS claim**. -/
-theorem sphincsOfCells_le {cells : List E} (hl : cells.length = 5) :
-    Auto.LeanVM.Ram.Decoder.sphincsOfCells.c0.price cells ≤ 320000 := by
-  have := cellsBytes_le (cellLam_le Auto.LeanVM.Ram.Decoder.xmssOfCells.c0.lam0.price_eq) hl.le
-  have := length_le cells (by omega)
-  have := vec40Of_le (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray (e := 20) (a := 20) (b := 0) (by norm_num) (by norm_num)
-  have := vec40Of_le (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray (e := 40) (a := 40) (b := 0) (by norm_num) (by norm_num)
-  rw [Auto.LeanVM.Ram.Decoder.sphincsOfCells.c0.price_eq]
-  simp only [hl, le_refl, ↓reduceIte]
-  bound_ops
-  link_norm
-  omega
-
-/-! ## The raw signatures -/
-
-/-- **The raw leanXMSS signatures**, each check of five cells: its claim, its signature's bytes. -/
-theorem sigsXmss_le (raws : List (List E × LeanXmss.SignatureFields)) (h : ∀ r ∈ raws, r.1.length = 5) :
-    Auto.LeanVM.Guest.B1.Main.sigsXmss.c0.price raws ≤ raws.length * 700000 + 400 := by
-  have hn : LeanXmss.signatureByteCount = 2260 := rfl
-  have hm := map_le (fun r : List E × LeanXmss.SignatureFields ↦
-      (Node.LeanXmssClaim.ofCells r.1, r.2.toSignature))
-    (fun r ↦ Auto.LeanVM.Guest.B1.Main.sigsXmss.c0.lam0.price r + capture 0) (c := 650000) raws
-    fun r hr ↦ by
-      have := xmssOfCells_le (h r hr)
-      have := xmssSigBytes_le r.2 []
-      rw [Auto.LeanVM.Guest.B1.Main.sigsXmss.c0.lam0.price_eq]
-      simp only [length_xmssSigBytes, hn] at *
-      link_norm
-      omega
-  rw [Auto.LeanVM.Guest.B1.Main.sigsXmss.c0.price_eq]
-  rw [loop_eq, Nat.mul_add] at hm
-  link_norm
-  omega
-
-/-- **The raw leanSPHINCS signatures**, each check of five cells: its claim. -/
-theorem sigsSphincs_le (raws : List (List E × Sphincs.Signature)) (h : ∀ r ∈ raws, r.1.length = 5) :
-    Auto.LeanVM.Guest.B1.Main.sigsSphincs.c0.price raws ≤ raws.length * 400000 + 400 := by
-  have hm := map_le (fun r : List E × Sphincs.Signature ↦ (Node.LeanSphincsClaim.ofCells r.1, r.2))
-    (fun r ↦ Auto.LeanVM.Guest.B1.Main.sigsSphincs.c0.lam0.price r + capture 0) (c := 350000) raws
-    fun r hr ↦ by
-      have := sphincsOfCells_le (h r hr)
-      rw [Auto.LeanVM.Guest.B1.Main.sigsSphincs.c0.lam0.price_eq]
-      link_norm
-      omega
-  rw [Auto.LeanVM.Guest.B1.Main.sigsSphincs.c0.price_eq]
-  rw [loop_eq, Nat.mul_add] at hm
   link_norm
   omega
 

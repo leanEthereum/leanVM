@@ -160,7 +160,6 @@ ram_rewrite oqShapeAt_eq
 ram_measure LeanVM.Extraction.Fast.mergeNewer := fun _ _ _ a b ↦ a.length + b.length
 ram_measure LeanVM.Guest.Fast.lowerBound := fun _ _ lo hi ↦ hi - lo
 ram_measure LeanVM.Extraction.Fast.findLane := fun _ _ lo hi ↦ hi - lo
-ram_measure digestsBytesFrom := fun n _ i _ ↦ n - i
 
 /-! ## A cell's bits, as their number -/
 
@@ -245,7 +244,6 @@ theorem placedBytes_eq (c : Fin 8) (a b : E) :
   rfl
 
 ram_rewrite placedBytes_eq
-ram_rewrite xmssToSignature_eq
 ram_rewrite sphincsOfBytes_eq
 
 /-! ## Claims from their cells (`Guest/B1/Main/ClaimParse.lean`), the bytes read once -/

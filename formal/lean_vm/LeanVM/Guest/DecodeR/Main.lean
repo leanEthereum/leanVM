@@ -304,7 +304,7 @@ def rawXmssR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (la : List E) :
 
 /-- The raw leanSPHINCS checks of `main_loop3`'s iterations from `x`, `n` of them (`sphincsCheckR`). -/
 def rawSphincsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (la : List E) :
-    ℕ → E → List (List E × Sphincs.Signature)
+    ℕ → E → List (LeanSphincsClaim × Sphincs.Signature)
   | 0, _ => []
   | n + 1, x => sphincsCheckR T d L (frR d (fn_idx% main_loop3) (x :: la) []) ::
     rawSphincsR T d L la n (x * gen)
