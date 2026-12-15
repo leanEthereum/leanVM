@@ -19,7 +19,9 @@ public class LeanPqTests
         Assert.That(xmssSignature, Has.Length.EqualTo(2264));
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmssSignature), Is.True);
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), other, xmssSignature), Is.False);
-        // The signature's first four bytes are its leaf index: changing them refuses it.
+        // The signature's first four bytes are its leaf index, little-endian: changing them refuses it.
+        Assert.That(BitConverter.ToUInt32(xmssSignature, 0), Is.EqualTo(7u));
+        Assert.That(xmssSignature[0..4], Is.EqualTo(new byte[] { 7, 0, 0, 0 }));
         byte[] moved = (byte[])xmssSignature.Clone();
         moved[0] = 8;
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, moved), Is.False);
@@ -47,6 +49,29 @@ public class LeanPqTests
         using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(1), uint.MaxValue - 1, uint.MaxValue);
         Assert.That(xmss.GetLeafIndices(), Is.EqualTo((uint.MaxValue - 1, uint.MaxValue)));
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmss.Sign(message, uint.MaxValue)), Is.True);
+    }
+
+    [Test]
+    public void LoadsTheLibraryNamedByTheEnvironmentOnTheFirstCall()
+    {
+        string? path = Environment.GetEnvironmentVariable("LEAN_PQ_NATIVE_PATH");
+        if (string.IsNullOrEmpty(path))
+        {
+            Assert.Ignore("LEAN_PQ_NATIVE_PATH is not set");
+        }
+        // A second copy of the assembly has its own Native class: its first call, the ABI marker, must go
+        // through the override, which the default probing could not find.
+        var context = new System.Runtime.Loader.AssemblyLoadContext("override", isCollectible: true);
+        try
+        {
+            var assembly = context.LoadFromAssemblyPath(typeof(LeanPq).Assembly.Location);
+            var property = assembly.GetType(typeof(LeanPq).FullName!)!.GetProperty("ProtocolVersion")!;
+            Assert.That(property.GetValue(null), Is.EqualTo(LeanPq.ProtocolVersion));
+        }
+        finally
+        {
+            context.Unload();
+        }
     }
 
     [Test]
@@ -201,7 +226,9 @@ public class LeanPqTests
         // The leaf index is the signature's first four bytes, little-endian: one more is refused.
         byte[] moved = (byte[])signature.Clone();
         moved[0]++;
-        Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [new SignedMessage(key, signed, moved)], []));
+        Assert.That(signature[0..4], Is.EqualTo(BitConverter.GetBytes(leaf)));
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [new SignedMessage(key, signed, moved)], []))!.Message,
+            Is.EqualTo("a raw signature is invalid"));
     }
 
     [Test]
