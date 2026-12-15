@@ -239,7 +239,7 @@ fi
 #    errors are all in the proofs (`verdict`). So the test shows that the statement is the one the
 #    proofs prove, and that they pass each of these hypotheses on to a proved theorem. It does not
 #    show that the proved theorem uses the hypothesis: no proof uses AArch64's `RetOutside`
-#    (`TCB.md`), and the statement without it is expected to check.
+#    (`TCB.md`), and the statement without it is expected to check until #1187 (see the mutant).
 # ------------------------------------------------------------------------------
 
 # joined ARCH OUT [OLD NEW]: writes to OUT `XmssAsm/Statement/ARCH.lean`,
@@ -401,7 +401,12 @@ if wants statement; then
           "(_hFramedContext : ReadOnlyBuf initState.dmem framedContextAddr framedContextBytes$span" \
           '(_hFramedContext : True)'
         unproved $arch "xmss_verify_checked's arguments not checked valid" "(_hValid : $checked = none)" '(_hValid : True)'
-        # No proof uses `RetOutside` (`TCB.md`), so the proofs check without it.
+        # No proof uses `RetOutside`, so the proofs check without it. The hypothesis has a reason all
+        # the same: the contract concludes only that a state with `pc = X30` and the postcondition is
+        # reached, so the caller must supply a return address outside the code that the call runs for
+        # that state to be the return. #1187 tracks stating the return in the conclusion so that the
+        # proofs use the hypothesis; when it lands, this mutant is expected to change from `proved`
+        # to `rejected`.
         PART=both mutant proved $arch "no RetOutside for xmss_verify" 'RetOutside initState verifyCodes' 'True'
         ;;
     esac
