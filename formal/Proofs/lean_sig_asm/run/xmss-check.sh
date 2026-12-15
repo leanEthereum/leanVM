@@ -4,8 +4,8 @@
 #   2. For AArch64 and x86-64: link `xmss_verify` into a static ELF (`--no-relax`), check it executes
 #      the proved machine code (`check-linked-elf.py`), generate a Lean witness instantiating
 #      `XmssVerifier.verify_correct` / `verify_confined` on it with the valid known answer and the
-#      adversarial edge layouts (`elf_witness.py`), and check that witness with Lean, requiring every
-#      `#print axioms` line to be `[propext, Classical.choice, Quot.sound]`.
+#      adversarial edge layouts (`elf_witness.py`), and check that witness with Lean, requiring
+#      `[propext, Classical.choice, Quot.sound]` of both theorems of each case, by name.
 #      The layout leaves out the alignment directives that pad zero bytes, as the ingested
 #      programs do (`rustc/asm/*.aligns`).
 #   3. The compiled checker of `XmssAsm.Statement.Binary{X64,Arm}.LinkedElfVerifyConfined .none`
@@ -78,17 +78,30 @@ link_xmss_elf() {
   "$rust_lld" -flavor gnu --no-relax -o "$tmp/xmss_$arch" "$tmp/main_xmss_$arch.o" "$tmp/sig_xmss_$arch.o"
 }
 
+# check_witness_axioms LEAN_FILE LOG_FILE CASE...: Lean checks the generated witness, and it reports
+# the three standard axioms for `real_elf_verify_{correct,confined}` and for both theorems of each
+# CASE, and for nothing else.
 check_witness_axioms() {
-  local lean_file=$1 log_file=$2
+  local lean_file=$1 log_file=$2 name
+  shift 2
+  local names=(real_elf_verify_correct real_elf_verify_confined)
+  for name in "$@"; do names+=("real_elf_${name}_correct" "real_elf_${name}_confined"); done
   (cd "$native" && lake env lean "$lean_file") | tee "$log_file"
-  local want got
-  want=$(grep -c '^#print axioms ' "$lean_file")
-  got=$(grep -c "depends on axioms: \[propext, Classical.choice, Quot.sound\]$" "$log_file" || true)
-  if [[ "$want" -eq 0 || "$got" -ne "$want" || "$(grep -c 'axiom' "$log_file")" -ne "$want" ]]; then
-    echo "ERROR: $lean_file: $got of $want #print axioms lines are [propext, Classical.choice, Quot.sound]" >&2
+  for name in "${names[@]}"; do
+    if ! grep -qF ".$name' depends on axioms: [propext, Classical.choice, Quot.sound]" "$log_file"; then
+      echo "ERROR: $lean_file: no \`$name\` on [propext, Classical.choice, Quot.sound]" >&2
+      exit 1
+    fi
+  done
+  if [[ "$(grep -c 'axiom' "$log_file")" -ne ${#names[@]} ]]; then
+    echo "ERROR: $lean_file: axiom lines other than those of ${names[*]}" >&2
     exit 1
   fi
 }
+
+# The cases of a generated witness: the known answer, and the edge layouts (`--edge-layouts`).
+# AArch64 has no unaligned stack: `StackOk` requires `SP % 16 = 0`.
+witness_cases=(primary edge_aliased edge_subslice_alias edge_high_stack edge_high_sig)
 
 for arch in aarch64 x86_64; do
   echo "=== 3. $arch: link, check-linked-elf.py, elf_witness.py, Lean witness ==="
@@ -100,7 +113,11 @@ for arch in aarch64 x86_64; do
   python3 "$here/check-linked-elf.py" --scheme xmss --arch "$arch" "$tmp/xmss_$arch"
   python3 "$here/elf_witness.py" --scheme xmss --arch "$arch" --elf "$tmp/xmss_$arch" \
     --kat-hex "$kat" --edge-layouts --out "$tmp/w_xmss_$arch.lean"
-  check_witness_axioms "$tmp/w_xmss_$arch.lean" "$tmp/w_xmss_$arch.log"
+  if [[ $arch == x86_64 ]]; then
+    check_witness_axioms "$tmp/w_xmss_$arch.lean" "$tmp/w_xmss_$arch.log" "${witness_cases[@]}" edge_unaligned_stack
+  else
+    check_witness_axioms "$tmp/w_xmss_$arch.lean" "$tmp/w_xmss_$arch.log" "${witness_cases[@]}"
+  fi
 done
 
 bin=$native/.lake/build/bin

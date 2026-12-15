@@ -672,6 +672,106 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
     }
 }
 
+#[test]
+fn native_abi_verify_names_the_first_malformed_input() {
+    type Verify = unsafe extern "C" fn(*const u8, usize, *const u8, usize, *const u8, usize) -> i32;
+    // One readable byte: a call with it and a wrong length must fail before it reads.
+    let one: *const u8 = &0u8;
+    let null: *const u8 = ptr::null();
+    let key = [0u8; lean_pq::PUBLIC_KEY_LEN];
+    let message = [0u8; lean_pq::MESSAGE_LEN];
+    let length = |encoding, expected, actual| {
+        lean_pq::Error::InvalidLength {
+            encoding,
+            expected,
+            actual,
+        }
+        .to_string()
+    };
+    let schemes: [(Verify, lean_pq::Encoding, lean_pq::Encoding, usize); 2] = [
+        (
+            lpq_xmss_verify,
+            lean_pq::Encoding::XmssPublicKey,
+            lean_pq::Encoding::XmssSignature,
+            lean_pq::xmss::SIGNATURE_LEN,
+        ),
+        (
+            lpq_sphincs_verify,
+            lean_pq::Encoding::SphincsPublicKey,
+            lean_pq::Encoding::SphincsSignature,
+            lean_pq::sphincs::SIGNATURE_LEN,
+        ),
+    ];
+    // SAFETY: each call fails on a length or a null pointer before it reads an input: the
+    // inputs before the malformed one are live arrays of their stated lengths, and the inputs
+    // after it are not reached.
+    unsafe {
+        for (verify, pk_encoding, sig_encoding, sig_len) in schemes {
+            // An empty input, then a null one, then a readable one of a wrong length. A zero
+            // length is reported before a null pointer, and a null pointer before any other wrong
+            // length.
+            for (data, len, is_null) in [
+                (null, 0, false),
+                (one, 0, false),
+                (null, 35, true),
+                (null, usize::MAX, true),
+                (one, 35, false),
+                (one, usize::MAX, false),
+            ] {
+                let expected = match is_null {
+                    true => "public key must not be null when its length is non-zero".to_owned(),
+                    false => length(pk_encoding, key.len(), len),
+                };
+                assert_error(verify(data, len, null, 0, null, 0), &expected);
+
+                let expected = match is_null {
+                    true => "message must not be null when its length is non-zero".to_owned(),
+                    false => format!("message must be exactly {} bytes, got {len}", message.len()),
+                };
+                assert_error(
+                    verify(key.as_ptr(), key.len(), data, len, null, 0),
+                    &expected,
+                );
+
+                let expected = match is_null {
+                    true => "signature must not be null when its length is non-zero".to_owned(),
+                    false => length(sig_encoding, sig_len, len),
+                };
+                let code = verify(
+                    key.as_ptr(),
+                    key.len(),
+                    message.as_ptr(),
+                    message.len(),
+                    data,
+                    len,
+                );
+                assert_error(code, &expected);
+            }
+            // A null input of the right length.
+            assert_error(
+                verify(null, key.len(), null, 0, null, 0),
+                "public key must not be null when its length is non-zero",
+            );
+            assert_error(
+                verify(key.as_ptr(), key.len(), null, message.len(), null, 0),
+                "message must not be null when its length is non-zero",
+            );
+            let code = verify(
+                key.as_ptr(),
+                key.len(),
+                message.as_ptr(),
+                message.len(),
+                null,
+                sig_len,
+            );
+            assert_error(
+                code,
+                "signature must not be null when its length is non-zero",
+            );
+        }
+    }
+}
+
 #[cfg(target_os = "linux")]
 mod guard {
     use super::*;

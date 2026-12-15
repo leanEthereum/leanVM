@@ -21,17 +21,18 @@ pkg=$(cd "$here/.." && pwd)
 
 scheme=sphincs
 update=()
+usage() { echo "usage: $0 [--scheme sphincs|xmss] [--update-sites]" >&2; exit 2; }
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --scheme) scheme=${2:-}; shift 2 ;;
+    --scheme) [[ $# -ge 2 ]] || usage; scheme=$2; shift 2 ;;
     --update-sites) update=(--update-sites); shift ;;
-    *) echo "usage: $0 [--scheme sphincs|xmss] [--update-sites]" >&2; exit 2 ;;
+    *) usage ;;
   esac
 done
 case $scheme in
   sphincs) checker=check-linked-elf-arm; sites=arm-lockstep.txt ;;
   xmss) checker=check-linked-elf-xmss-arm; sites=arm-lockstep-xmss.txt ;;
-  *) echo "usage: $0 [--scheme sphincs|xmss] [--update-sites]" >&2; exit 2 ;;
+  *) usage ;;
 esac
 entry=${scheme}_verify
 

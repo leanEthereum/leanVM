@@ -507,8 +507,8 @@ def main():
                 check=True,
             )
         else:
-            # `xmss_witness.py` writes no layout for x86-64 `xmss_verify` (it stops at the alignment
-            # directives that pad zero bytes), so the layout is the checked one at the live load bias.
+            # The layout is the one `check-linked-elf-xmss-x64` found (`linked_layout.inspect_elf`), at the live
+            # load bias.
             layout = linked_layout.layout_json("x86_64", funcs, rodata, got_slots, fn_sizes, snap["load_bias"])
             if snap["live_rodata"] != layout["rodata"] or snap["live_got_addrs"] != layout["got_slots"]:
                 raise SystemExit("snapshot live rodata or GOT addresses disagree with the shifted ELF layout")

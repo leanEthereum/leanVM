@@ -83,7 +83,8 @@ class RustTests(unittest.TestCase):
         self.assertEqual(
             select("crates/lean_sphincs/tests/lean_sphincs/known_answer_rejects.hex"), READERS | {"sig_asm"}
         )
-        self.assertEqual(select("crates/lean_xmss/tests/lean_xmss/known_answer.hex"), READERS)
+        self.assertEqual(select("crates/lean_xmss/tests/lean_xmss/known_answer.hex"), READERS | {"sig_asm"})
+        self.assertEqual(select("crates/lean_xmss/tests/lean_xmss/known_answer_rejects.hex"), READERS | {"sig_asm"})
         self.assertEqual(select("bench/src/main.rs"), RUST)
         self.assertEqual(select("scripts/tier-rustc"), RUST)
 

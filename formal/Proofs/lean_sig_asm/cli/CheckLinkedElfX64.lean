@@ -11,11 +11,12 @@ Verifies linked x86-64 ELF binaries directly from raw bytes using the pure Lean 
 Zero invocations of `clang`, `ld`, `objdump`, or `.s` text parsing.
 
 Beyond `checkLinkedElfX64`, it rejects a binary that holds a second copy of a proved entry point
-(`x64DuplicateCopies`; a copy that calls the proved `xmss_verify` is leanXMSS's wrapper and does not
-count) and, unless `--no-require-caller`, a binary in which no call or jump outside the proved code
-(direct, or through a GOT slot that is read-only at run time) reaches each selected wrapper
-(`sphincs_verify` when no wrapper is selected), by `x64CallersOf`. The caller check is an accident
-gate, not a proof: a binary can hold a call that never runs.
+(`x64DuplicateCopies`; a wrapper of leanXMSS that calls the `xmss_verify` that a check of the file
+against leanXMSS's specification finds is no copy) and, unless `--no-require-caller`, a binary in
+which no call or jump outside the proved code (direct, or through a GOT slot that is read-only at
+run time) reaches each selected wrapper (`sphincs_verify` when no wrapper is selected), by
+`x64CallersOf`. The caller check is an accident gate, not a proof: a binary can hold a call that
+never runs.
 -/
 
 namespace CheckLinkedElfX64
@@ -94,8 +95,15 @@ def checkBytes (elfBytes : ByteArray) (wrappers : WrapperMode)
   let lay ← checkLinkedElfX64 spec elfBytes entryHints
   let elf ← NativeRustc.Binary.Elf64.parse elfBytes
   -- The entry points: `sphincs_verify` and the selected wrappers, which follow the core functions.
+  -- The other scheme, if the file holds it: its verifier's address and its wrappers' programs.
+  let otherNone := XmssAsm.Statement.BinaryX64.xmssX64ElfSpecFor .none
+  let otherVerifier := match checkLinkedElfX64 otherNone elfBytes entryHints with
+    | .ok otherLay => otherLay.codeAddrs.head?
+    | .error _ => none
+  let otherWrappers := ((XmssAsm.Statement.BinaryX64.xmssX64ElfSpecFor .all).codeFns.drop
+    otherNone.codeFns.length).map (·.2)
   for (name, copies) in x64DuplicateCopies (spec.codeFns.take 1 ++ spec.codeFns.drop coreCount) elf
-      ((XmssAsm.Statement.BinaryX64.xmssX64ElfSpecFor .none).codeFns.take 1 |>.map (·.2)) do
+      otherWrappers otherVerifier do
     throw s!"{copies.length} copies of proved function `{name}` at {copies.map hexNat}"
   let proved := lay.codeAddrs.zip (lay.instrSizes.map fun szs => szs.foldl (· + ·) 0)
   let mut callerLines : List String := []

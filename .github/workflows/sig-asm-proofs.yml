@@ -221,7 +221,8 @@ jobs:
             done
           done
       # The gates fail on a real change: a flipped verdict in `xmss.rs` against the pin, a changed instruction,
-      # relocation or table byte against the ingestion, and a changed statement against its proof.
+      # relocation or table byte against the ingestion, and a changed statement that still elaborates against its
+      # proof. The statement mutants show that the statement is the one proved, not that a proof uses each hypothesis.
       - name: Run the leanXMSS gate mutation tests
         working-directory: formal/Proofs/lean_sig_asm
         run: ./run/test-gates-mutation-xmss.sh
