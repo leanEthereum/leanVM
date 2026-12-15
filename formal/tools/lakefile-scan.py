@@ -26,8 +26,8 @@ Fails, listing each hit, on:
   and in its `lake-manifest.json`, a package.
 * in every other project's `lakefile.toml`, a library root or glob (a library's name, without `roots`) or
   an executable's root outside the project's own module prefixes (`PREFIXES`), which shadows a module
-  of the statement or of another project; in `common`, `lean_xmss`, `lean_sphincs`, `lean_da`, `lean_vm`
-  and `lean_sig_asm` (`PROOF_PROJECTS`), a `statement` requirement other than exactly
+  of the statement or of another project; in `common`, `lean_xmss`, `lean_sphincs`, `lean_da`, `lean_vm`,
+  `lean_sig_asm` and `lean_prover_asm` (`PROOF_PROJECTS`), a `statement` requirement other than exactly
   `{ name = "statement", path = "../Statement" }`, or none; and in every project, a requirement by
   `path`, `source` or `copy` other than exactly
   `{ name = N, path = "../P" }`, `P` a sibling project and `N` its package's name, or a `git` requirement
@@ -93,7 +93,7 @@ STATEMENT_KEYS = {"name", "version", "defaultTargets", "leanOptions", "lean_lib"
 STATEMENT_LIB_KEYS = {"name", "srcDir", "globs"}
 STATEMENT_OPTIONS = {"warningAsError": True, "autoImplicit": False, "relaxedAutoImplicit": False,
                      "pp": {"unicode": {"fun": True}}}
-PROOF_PROJECTS = ("common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "lean_sig_asm")
+PROOF_PROJECTS = ("common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "lean_sig_asm", "lean_prover_asm")
 # Each project's own module prefixes: its libraries' roots and globs stay under them.
 PREFIXES = {
     "common": ("Common",),
@@ -105,6 +105,8 @@ PREFIXES = {
     "elf": ("Elf", "RustcIngest"),
     "lean_sig_asm": ("Native", "NativeRustc", "NativeRustcArm", "NativeRustcX64", "SphincsAsm",
                      "SphincsAsmStatement", "SphincsAsmWitness", "XmssAsm", "XmssAsmStatement", "XmssAsmWitness"),
+    "lean_prover_asm": ("NativeProver", "NativeRustcProverArm", "NativeRustcProverX64", "ProverAsm",
+                        "ProverAsmStatement", "ProverAsmTodo", "ProverAsmWitness"),
 }
 GLOB = re.compile(r"Statement(\.\w+)+(\.\+)?", re.ASCII)
 MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_']*(\.[A-Za-z_][A-Za-z0-9_']*)*")

@@ -18,11 +18,12 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
    allows by its prefix but whose file the closure walk does not find.
    - `FORMAL_DIR/Statement/` may import only `Std.Data.HashMap`, `Statement.*`, and
      `all Statement.Data.*` (never a library, `Kraken`, `Elf`, or proof projects).
-   - `SphincsAsm/Statement/` (and `XmssAsm/Statement/`) may import only `Mathlib`, `VCVio`,
-     `CompPoly`, `Statement`, `Kraken`, `*.Statement.*`, pure ELF host/layout
+   - `SphincsAsm/Statement/` (and `XmssAsm/Statement/`, and `lean_prover_asm`'s `ProverAsm/Statement/`)
+     may import only `Mathlib`, `VCVio`, `CompPoly`, `Statement`, `Kraken`, `*.Statement.*`, pure ELF host/layout
      definitions in `Elf` (never `Sym`), pure wire decoders (`Native.Bytes`, `Native.Codec`,
      `Native.Keccak.*`, `Native.{Sphincs,Xmss}.Layout`), and pure ingested assembly/label data
-     (`NativeRustc{X64,Arm}.Rodata.Names`, `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`).
+     (`NativeRustc{X64,Arm}.Rodata.Names`, `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`,
+     `NativeRustcProver{X64,Arm}.Transcript.Code.*`).
    - Any other per-project `<Root>/Statement/` may import only `Mathlib`, `VCVio`, `CompPoly`,
      `Statement`, and `*.Statement.*`.
 
@@ -227,6 +228,8 @@ def is_code_ingest_module(module: str) -> bool:
         "NativeRustcArm.Code.",
         "NativeRustcX64.Wrapper.Code.",
         "NativeRustcArm.Wrapper.Code.",
+        "NativeRustcProverX64.Transcript.Code.",
+        "NativeRustcProverArm.Transcript.Code.",
     ))
 
 
@@ -243,7 +246,8 @@ def allowed_in_statement(project: str, root: str, module: str, is_all: bool, fro
         return True
     if len(parts) >= 3 and parts[0] == root and parts[1] == "Statement":
         return True
-    if project == "lean_sig_asm" and root in ("SphincsAsm", "XmssAsm"):
+    if (project, root) in (("lean_sig_asm", "SphincsAsm"), ("lean_sig_asm", "XmssAsm"),
+                           ("lean_prover_asm", "ProverAsm")):
         if mod_root == "Kraken":
             return True
         if from_code_ingest and (module in CODE_INGEST_MODS or mod_root in ("Lean", "Batteries")):
