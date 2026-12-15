@@ -4,6 +4,10 @@ public import NativeRustcX64.Rodata
 public import NativeRustcX64.Code.Xmss.XmssVerify.Names
 
 public import NativeRustcX64.XmssVerify.End
+public import NativeRustcX64.XmssVerify.Digest.Spec
+public import NativeRustcX64.XmssVerify.Codeword.Spec
+public import NativeRustcX64.XmssVerify.Leaf.Spec
+public import NativeRustcX64.XmssVerify.Fold.Spec
 public import Native.Xmss.Fields
 public import NativeRustcX64.Mem.Memcpy
 public import NativeRustcX64.Mem.Memset
@@ -225,11 +229,11 @@ theorem verify_correct
       _ (hUpdate.toStripZmmsDf hnoUpdate) _ (hFinalize.toStripZmmsDf hnoFinalize)
       _ (hHash.toStripZmmsDf hnoHash))
     sorry
+    (@digest_spec (stripZmmsDfHost host))
+    (@codeword_spec (stripZmmsDfHost host))
     sorry
-    sorry
-    sorry
-    sorry
-    sorry
+    (@leaf_spec (stripZmmsDfHost host))
+    (@fold_spec (stripZmmsDfHost host))
     pkBytes.toList msgBytes.toList sigBytes.toList hPkLen hMsgLen hSigLen initState hpre
   have hlifted := Eventually.lift_stripZmmsDf hstrip
   rw [hL, hRet, ← Native.XmssVerifier.verifyWithKeccak_mk] at hlifted
