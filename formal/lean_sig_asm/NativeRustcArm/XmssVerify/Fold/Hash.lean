@@ -33,7 +33,7 @@ variable [NativeRustcArm.Host] {r : Run}
 theorem post_match (hpre : r.Pre) {z : Nat} {m : MachineData} (hK : Keep r z m) :
     Match (r.env m) postS m :=
   r.match_frame hpre hK.frame
-    ⟨known_ptr hK.x20, known_ptr hK.x24, known_ptr hK.frame.2.1, trivial⟩ trivial trivial trivial
+    ⟨known_ptr hK.x28, known_ptr hK.x23, known_ptr hK.frame.2.1, trivial⟩ trivial trivial trivial
 
 /-- **A block setting a call's arguments, then the call**: the block, run from `postS`, writes
 nothing and keeps the callee-saved registers; the callee's contract from where it calls; then the
