@@ -17,6 +17,7 @@ public import LeanVM.Guest.B1.Sig.IfaceBase
 import LeanVM.Guest.Value.Tower
 import LeanVM.Facts.Lanes
 import Mathlib.Tactic.IntervalCases
+import Mathlib.Data.List.GetD
 
 /-!
 # The prologue, honestly
@@ -519,6 +520,97 @@ theorem spStores_holds (hc : ClaimCellsAt rd p (Prover.cellsOfBytes (Node.LeanSp
   rw [shRawTms_eval k (by omega)]
   exact this
 
+
+/-! ## `H_msg`'s row -/
+
+/-- **A fresh even row holds** over cells with zero top limbs whose bytes begin the padded block of
+`data`, its two output cells the digest's halves. -/
+theorem spFreshRow_mpr {cells : List E} (hlen : cells.length = 9) (ht : ∀ c ∈ cells, c.limb 2 = 0)
+    {o0 o1 : E} {data : List UInt8} (hd : data.length < 136)
+    (hblk : (cellsBytes cells).take 136 = padBlock data) (h : (o0, o1) = digestHalves (keccak256 data)) :
+    KeccakHolds (.mk { two := true } rfl) (cells ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) [o0, o1] := by
+  have hv : (KeccakFlags.mk { two := true } rfl).val = false := rfl
+  rw [keccakHolds_noVal hv]
+  have hI : ∀ c : Fin 13, cells13 (cells ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) c =
+      cellsOfState zeroState false c + if c.val < 9 then cells.getD c 0 else 0 := by
+    intro c
+    rw [show cellsOfState zeroState false c = 0 from cellsOfState_zero false c, zero_add]
+    by_cases hc : c.val < 9
+    · rw [ite_eq_left hc]
+      simp only [cells13, List.append_assoc]
+      rw [List.getD_append _ _ _ _ (by omega)]
+    · rw [ite_eq_right hc]
+      simp only [cells13, List.append_assoc]
+      rw [List.getD_append_right _ _ _ _ (by omega)]
+      have : c.val - cells.length < 4 := by omega
+      interval_cases hk : c.val - cells.length <;> rfl
+  have e := stateOfCells_xor (odd := false) hI
+  have hmem : ∀ x ∈ cells ++ [0, 0, 0, 0] ++ [0, 0, 0, 0], x.limb 2 = 0 := by
+    intro x hx
+    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with (hx | hx) | hx
+    · exact ht x hx
+    · rcases hx with rfl | rfl | rfl | rfl <;> rfl
+    · rcases hx with rfl | rfl | rfl | rfl <;> rfl
+  refine ⟨fun c => ?_, fun k => ?_, ?_⟩
+  · show ((cells ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]).getD c.val 0).limb 2 = 0
+    rw [List.getD_eq_getElem?_getD]
+    rcases hi : (cells ++ [0, 0, 0, 0] ++ [0, 0, 0, 0])[c.val]? with _ | x
+    · rfl
+    · exact hmem x (List.mem_of_getElem? hi)
+  · rw [List.getD_append_right _ _ _ _ (by simp [hlen])]
+    simp only [List.length_append, hlen]
+    have : 13 + k.val - (9 + 4) < 4 := by omega
+    interval_cases hk : 13 + k.val - (9 + 4) <;> rfl
+  · show KeccakWrites _ (keccakF1600 (stateOfCells (cells13 (cells ++ [0, 0, 0, 0] ++ [0, 0, 0, 0])) false)) _
+    rw [e]
+    rw [keccak256_one _ hd, ← hblk, show (136 : ℕ) = rate from rfl, xorRate_take, digestHalves_digestOf] at h
+    exact (keccakWrites_two rfl rfl).mpr (Prod.mk.inj h)
+
+theorem shR_bytes : cellBytes (shRndE σ 0) ++ leBytes (leNat ((shR σ).drop 16)) 4 = shR σ := by
+  have h1 : cellBytes (shRndE σ 0) = (shR σ).take 16 := by
+    show cellBytes (Prover.cellOfBytes ((shR σ).take 16)) = _
+    rw [cellBytes_cellOfBytes (by simp [length_shR])]
+    exact List.take_of_length_le (by simp [length_shR])
+  have h2 : leBytes (leNat ((shR σ).drop 16)) 4 = (shR σ).drop 16 := by
+    have := leBytes_leNat ((shR σ).drop 16)
+    rwa [show ((shR σ).drop 16).length = 4 by simp [length_shR]] at this
+  rw [h1, h2, List.take_append_drop]
+
+/-- **`H_msg`'s row holds.** -/
+theorem spDigCmd_holds : Cmd.Sat rd (sphHonest pk m σ rd bb p) spDigCmd := by
+  set ρ := sphHonest pk m σ rd bb p with hρ
+  have hw := shHint_words (pk := pk) (m := m) (σ := σ)
+  have ho := shHint_ok (pk := pk) (m := m)
+  have hrn := shR_drop_lt (σ := σ)
+  obtain ⟨g1, g2, g3, g5, g6, g7⟩ := hw.gdg_eq ho hrn (f := shdF) (T := 1)
+  have hins : List.map (Tm.eval ρ) ([sv (SphName.rnd 0), spDg1, spDg2, spDg3, cn spFrame, spDg5, spDg6, spDg7,
+      kClose] ++ zeroRun ++ [kn 0, kn 0, kn 0, kn 0]) =
+      [ρ (.rnd 0), cellOf (leNat ((shR σ).drop 16) + 2 ^ 32 * (shHint pk m).p 0)
+          ((shHint pk m).p 1 + 2 ^ 32 * (shHint pk m).p 2),
+        cellOf ((shHint pk m).p 3 + 2 ^ 32 * (shHint pk m).p 4) (shHint pk m).l0,
+        cellOf (shHint pk m).l1 ((shHint pk m).rt + 2 ^ 32 * shdF), wordN spFrame,
+        cellOf ((shHint pk m).m 0) ((shHint pk m).m 1), cellOf ((shHint pk m).m 2) ((shHint pk m).m 3),
+        cellOf ((shHint pk m).m 4) 1, word (2 ^ 63) 0] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0] := by
+    have := shd_dig_ins ρ
+    have e1 : (fun k => ρ (.h k)) = shHintE pk m := rfl
+    have e2 : ρ (.rnd 1) = shRndE σ 1 := rfl
+    rw [e1, e2, g1, g2, g3, g5, g6, g7] at this
+    rw [← this]
+    rfl
+  refine ⟨by simp [zeroRun], by simp [keccakOutCount, KeccakFlagBits.written], ?_⟩
+  show KeccakHolds _ (List.map (Tm.eval ρ) _) _
+  rw [hins]
+  have hR := shR_bytes (σ := σ)
+  have hblk := shd_digest_block ho hrn (ρ (.rnd 0))
+  have hr0 : ρ (.rnd 0) = shRndE σ 0 := rfl
+  rw [hr0, hR, shHint_pBytes, shHint_rootBytes, shHint_msgBytes] at hblk
+  refine spFreshRow_mpr (by rfl) ?_ (data := shInput pk m σ) ?_ hblk rfl
+  · intro x hx
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  · simp [shInput, Sphincs.messageDigestInput, length_shR, length_shP, length_shRoot, length_shMsg,
+      Sphincs.messageFrame, Sphincs.contextString]
 
 end P
 
