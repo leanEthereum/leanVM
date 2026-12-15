@@ -73,7 +73,7 @@ impl FnLower<'_> {
     /// `isa::KeccakFlags`'s, compile-time keywords: `odd`, `out_odd`, `val`, `state`, `two` (0 or 1) and `place=o` (an
     /// even byte offset below 16); they must form a bytecode word the verifier accepts. Under `val` the message cells
     /// 3 and 4, wholly value bytes, must read zero: each is a literal `0` or a frame cell a literal zero was stored
-    /// into ([`FnLower::zero_cells`]).
+    /// into earlier in the function, in any branch ([`FnLower::zero_cells`], flow-insensitive).
     fn lower_keccak_row(&mut self, args: &[Expr]) {
         const BITS: [&str; 5] = ["odd", "out_odd", "val", "state", "two"];
         let allowed: Vec<&str> = ["cap", "x0", "x1", "place"].into_iter().chain(BITS).collect();
