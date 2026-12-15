@@ -1,4 +1,4 @@
-# What the leanSPHINCS machine-code proofs trust
+# What the leanSPHINCS and leanXMSS machine-code proofs trust
 
 This page lists what stands between the Lean theorems of `formal/lean_sig_asm` and a verdict that a language binding returns on Linux. Each claim has one of three labels. **Proved**: a Lean theorem whose axioms are `propext`, `Classical.choice` and `Quot.sound`. **Checked**: a script, a test or an executable check that runs on concrete inputs or artifacts, and can miss a case. **Trusted**: no proof and no check. [`README.md`](README.md) says which build is proved, lists the statement files, and says how to run the gates.
 
@@ -31,7 +31,7 @@ This section is the account of the machine-code proof of the leanXMSS verifier `
 - *Page permissions and faults.* The caller provides readable buffers of 36, 36 and 1894 bytes.
 - *AArch64 `keccak256::hash`.* Its contract holds for inputs shorter than 135 bytes (`HashPre`, `NativeRustcArm/Spec/Keccak.lean`): the compiled function loads the two bytes it pads before it stores either, which is wrong for a 135-byte input. `xmss_verify` calls it on shorter inputs only, and the proof of each call shows it. The x86-64 contract has no such bound.
 - *AArch64 framed context.* The digest's input copies the first 24 bytes of the 28-byte framed context from `.rodata` and writes the last four as an immediate, so the AArch64 statement has a hypothesis on those 24 bytes, and `VerifyConfined` maps them and no more of the table. The x86-64 statement, where the whole constant is immediate operands, has none. The linked-ELF checkers compare all 28 bytes of the table.
-- The items on relocations, the caller check, veneers and the decoders' SIMD check describe the linked-ELF checkers, which for leanXMSS run on the test files of `run/xmss-check.sh` and on the Linux artifacts of the bindings' workflows. `assert-proved-entry.sh --scheme xmss` runs in `bindings-ci.yml` on the native library and on the test binaries and consumer programs of the Go, Zig and Nim bindings, and in `bindings-release.yml` on the consumers. The table "Which shipped artifact holds the proved bytes" is about the leanSPHINCS checkers; the leanXMSS checkers run on the same artifacts with the same options.
+- The items on relocations, the caller check, veneers and the decoders' SIMD check describe the linked-ELF checkers, which for leanXMSS run on the test files of `run/xmss-check.sh` and on the Linux artifacts of the bindings' workflows. `assert-proved-entry.sh --scheme xmss` runs in `bindings-ci.yml` on the native library, on the Python extension and the Node.js addon, and on the test binaries and consumer programs of the Go, Zig and Nim bindings, and in `bindings-release.yml` on the installed wheel, the Node.js addon and the consumers. The table "Which shipped artifact holds the proved bytes" is about the leanSPHINCS checkers; the leanXMSS checkers run on the same artifacts with the same options.
 
 ## What is proved
 
@@ -153,17 +153,18 @@ The Go, Zig and Nim rows are the test binaries and consumers that `bindings-ci.y
 1. `rustc/build.sh --check` (through `.github/actions/proved-assembly`);
 2. the scanner tests `formal/tools/test-statement-scan.sh` and `formal/tools/test-lakefile-scan.sh`, then `escape-scan.py`, `lakefile-scan.py` and `statement-scan.py --codeowners .github/CODEOWNERS formal`;
 3. `formal/tools/test-axiom-footprint.sh` and `formal/tools/test-kernel-replay.sh`;
-4. `lake build` in `formal/elf` and `formal/lean_sig_asm`, with `SphincsAsmWitness` and the executables, then `lakefile-scan.py` again over the fetched packages;
+4. `lake build` in `formal/elf` and `formal/lean_sig_asm`, with `SphincsAsmWitness`, `XmssAsmWitness` and the executables, then `check-xmss-bytes-kat` on leanXMSS's known answers, and `lakefile-scan.py` again over the fetched packages;
 5. `rustc/ingest/wrappers.sh --check` and `rustc/ingest/faithful.sh`;
 6. the axiom footprint of `theorems_hold`, `linkedElfVerifyConfined`, `verifyConfined_iff_verifyCorrect`, `verify_correct` and `verify_confined` on both architectures;
-7. `formal/tools/kernel-replay.sh formal/elf formal/lean_sig_asm`, only when the caller asks (`lean.yml`'s nightly and manual runs);
-8. `run/empirical-check.sh --callers native,go`: `check-sphincs-bytes-kat`, live snapshots and kernel-checked witnesses for the native library and a Go caller with `assert-proved-entry.sh`, the AArch64 witness, the x86-64 CPU comparisons and fuzzer, the linked-ELF checkers on test binaries, `run/test-check-linked-elf-lean.py`, `run/fuzz-elf-decoders.py`, `run/check-stack-budget.py` (the copies of the stack budget in the bindings' headers and documents against the Lean values), `run/test-gates-mutation.sh`, `run/lockstep-arm.sh` with `run-elf-arm`, and `run/kraken-tests.sh`.
+7. `run/test-gates-mutation-xmss.sh` and `run/xmss-check.sh`;
+8. `formal/tools/kernel-replay.sh formal/elf formal/lean_sig_asm`, only when the caller asks (`lean.yml`'s nightly and manual runs);
+9. `run/empirical-check.sh --callers native,go`: `check-sphincs-bytes-kat`, live snapshots and kernel-checked witnesses for the native library and a Go caller with `assert-proved-entry.sh`, the AArch64 witness, the x86-64 CPU comparisons and fuzzer, the linked-ELF checkers on test binaries, `run/test-check-linked-elf-lean.py`, `run/fuzz-elf-decoders.py`, `run/check-stack-budget.py` (the copies of both schemes' stack budgets in the bindings' headers and documents against the Lean values), `run/test-gates-mutation.sh`, `run/lockstep-arm.sh` with `run-elf-arm`, and `run/kraken-tests.sh`.
 
 `run/empirical-check.sh --callers python,node` (live snapshots of the Python and Node.js extensions) runs only by hand.
 
 `bindings-ci.yml` runs the three scanners, builds the two checkers of each scheme, runs `build.sh --check`, and checks and runs the binaries of the table above. It does not build the proofs: on a pull request the proofs are the `lean.yml` job's. `bindings-release.yml` builds and checks the proofs through `sig-asm-proofs.yml` first, then checks every Linux artifact that holds the proved code before it publishes. Both build the checkers a second time on an AArch64 runner (`linked-elf-checkers-aarch64.yml`), from the same sources, for their AArch64 jobs: the checkers that run there are that build's.
 
-`formal/check-all.sh elf lean_sig_asm` runs locally steps 1, 2 (without the scanner tests), 4 (without the executables), 5, 6 and 7.
+`formal/check-all.sh elf lean_sig_asm` runs locally steps 1, 2 (without the scanner tests), 4 (without the executables other than `check-xmss-bytes-kat`), 5, 6, 7 and 8.
 
 Whether a check is required for a merge, and whether a code-owner review is required, is a repository setting outside this tree.
 
@@ -199,3 +200,4 @@ Whether a check is required for a merge, and whether a code-owner review is requ
 - The Kraken pin is on a personal fork.
 - The proofs follow the block order and frame offsets of one compiler output, and one hash pins one file that also holds `xmss_verify`. `clang`, `llvm` and `gdb` are not pinned.
 - `run/empirical-check.sh --callers python,node` does not run in a workflow.
+- `run/xmss-check.sh` and `run/xmss_witness.py` accept the static leanXMSS test file of each architecture with `run/check-linked-elf.py`, a Python checker that compares the file with the assembled pinned assembly through `clang` and `llvm-objdump`, not with the Lean programs, and that no test plants a file for. The compiled Lean checker also runs on the AArch64 static file and on the shared libraries that `run/xmss-check.sh` links. On x86-64, the Python checker alone accepts the static file.

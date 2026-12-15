@@ -1,4 +1,4 @@
-# Machine-code proofs of the leanSPHINCS verifier
+# Machine-code proofs of the leanSPHINCS and leanXMSS verifiers
 
 `formal/lean_sig_asm` proves that the x86-64 and AArch64 assembly that the pinned `rustc` emits for `lean_sphincs::verify` (`sphincs_verify`), and for the two bindings wrappers `sphincs_verify_bool` and `sphincs_verify_checked`, returns the verdict of `Sphincs.verifyWithKeccak` (`formal/Statement/LeanSphincs.lean`) on raw wire bytes. The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/elf`.
 
@@ -6,7 +6,7 @@
 
 ## Statements
 
-The statement files are in `SphincsAsm/Statement/`. They import no proof (`formal/tools/statement-scan.py` checks it), and `.github/CODEOWNERS` names the owners of each file in their local import closure.
+The statement files of leanSPHINCS are in `SphincsAsm/Statement/`, and those of leanXMSS in `XmssAsm/Statement/` ("leanXMSS's verifier", below). They import no proof (`formal/tools/statement-scan.py` checks it), and `.github/CODEOWNERS` names the owners of each file in their local import closure.
 
 | File | Defines |
 | --- | --- |
@@ -77,11 +77,11 @@ A call meets the callee's precondition. Every precondition reads the arguments f
 | Part | Where | Role |
 | --- | --- | --- |
 | Statement files and their closure | above | say what is proved; read, not proved |
-| Specification | `formal/Statement/LeanSphincs.lean`, `Native/Sphincs/Layout.lean` | `Sphincs.verifyWithKeccak`, `checkedErrorCode` |
+| Specification | `formal/Statement/LeanSphincs.lean`, `Native/Sphincs/Layout.lean`; `formal/Statement/LeanXmss.lean`, `XmssAsm/Statement/Sizes.lean` | `Sphincs.verifyWithKeccak`, `LeanXmss.verifyWithKeccak`, each scheme's `checkedErrorCode` |
 | Assembly ingestion | `formal/elf/RustcIngest/` (Lean meta code, about 1,100 lines: `wc -l formal/elf/RustcIngest/*.lean`) | turns `rustc/asm/*.s` into the Kraken programs during elaboration |
 | Kraken's parsers and printers | `Kraken/{X64,AArch64}/Parser*` in the pinned Kraken (about 6,000 lines without tests) | the parsers turn assembly text into `Program` values, through `implemented_by` an `unsafe` function; `rustc/ingest/faithful.sh` uses the printers |
 | Kraken's semantics | `Kraken/{X64,AArch64}/Semantics.lean` in the pinned Kraken | `step1`, the meaning of each instruction |
-| Linked-ELF checkers | `cli/CheckLinkedElf{X64,Arm}.lean`, `formal/elf/Elf/Binary/`, `formal/elf/Elf/{X64,Arm}/BinaryBridge.lean` | compiled Lean that checks a linked file against the proved programs; checked by tests, not proved |
+| Linked-ELF checkers | `cli/CheckLinkedElf{X64,Arm,XmssX64,XmssArm}.lean`, `formal/elf/Elf/Binary/`, `formal/elf/Elf/{X64,Arm}/BinaryBridge.lean` | compiled Lean that checks a linked file against the proved programs; checked by tests, not proved |
 | Lean kernel, compiler, runtime | the toolchain | check the theorems; run the checkers |
 
 ## What is proved: one configuration
@@ -100,7 +100,7 @@ The entry crate is pinned as a whole because fat LTO compiles `sphincs_verify` a
 
 ## Reproducible assembly and hash pinning
 
-`rustc/SHA256SUMS` pins the SHA-256 hashes of the four assembly files that the proofs read: `rustc/asm/signatures-{x86_64,aarch64}.s` and `rustc/asm/wrapper-{x86_64,aarch64}.s`. They stay committed for offline, container and source-distribution builds of the bindings.
+`rustc/SHA256SUMS` pins the SHA-256 hashes of the six assembly files that the proofs read: `rustc/asm/signatures-{x86_64,aarch64}.s`, `rustc/asm/wrapper-{x86_64,aarch64}.s` and `rustc/asm/xmss-wrapper-{x86_64,aarch64}.s`. They stay committed for offline, container and source-distribution builds of the bindings.
 
 ```sh
 formal/lean_sig_asm/rustc/build.sh          # writes asm/*.s, and fails unless the hashes match SHA256SUMS

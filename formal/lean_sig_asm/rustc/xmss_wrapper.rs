@@ -1,8 +1,8 @@
 //! Thin verified FFI wrappers around `xmss_verify`, the leanXMSS counterparts of `wrapper.rs`.
 //!
-//! Compiled as its own pinned compilation unit (`asm/xmss-wrapper-{x86_64,aarch64}.s`), so that
-//! `signatures-{x86_64,aarch64}.s` and `wrapper-{x86_64,aarch64}.s`, which
-//! `bindings/proved_sphincs` assembles, remain bit-for-bit unchanged.
+//! A compilation unit of its own, pinned as `asm/xmss-wrapper-{x86_64,aarch64}.s`, which
+//! `bindings/proved_sphincs` assembles beside `signatures-{x86_64,aarch64}.s` and
+//! `wrapper-{x86_64,aarch64}.s`: a change to it moves neither of those.
 
 #![no_std]
 #![no_builtins]
