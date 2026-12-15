@@ -101,6 +101,17 @@ needs = ["@/rustcX64TranscriptInputs", "@/rustcX64TranscriptAligns"]
 name = "ProverAsmTodo"
 globs = ["ProverAsmTodo.+"]
 
+# Printers of the ingested entry points, which `rustc/ingest/faithful.sh` assembles and compares with rustc's.
+[[lean_exe]]
+name = "print-transcript-code-arm"
+root = "PrintTranscriptCodeArm"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "print-transcript-code-x64"
+root = "PrintTranscriptCodeX64"
+srcDir = "cli"
+
 # Non-vacuity witnesses of the statements (not a default target).
 [[lean_lib]]
 name = "ProverAsmWitness"
