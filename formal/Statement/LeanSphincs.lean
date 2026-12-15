@@ -6,7 +6,7 @@ public import Statement.HashSignatures
 # leanSPHINCS
 
 The verifier of leanSPHINCS: SLH-DSA (FIPS 205) on Keccak-256, with WOTS+C as its one-time
-signature, a hypertree of layers of different heights, and a key that keeps a part of its top tree.
+signature, and a hypertree of layers of different heights.
 Every value is a byte string (`HashInput`) and every hash is Keccak-256 (`keccak`) over a
 permutation `π` of the Keccak state, in any monad. Key generation and signing are
 `lean_sphincs/LeanSphincs/Signer.lean`'s, read by no theorem.
