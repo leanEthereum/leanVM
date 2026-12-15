@@ -64,7 +64,7 @@ The proved wrapper uses `wrapperStackSize` bytes of stack below its entry stack 
 
 These notes apply to leanXMSS verification as well: the same assembly file holds the proved `xmss_verify`, the bindings call it through its own two wrappers, and its checkers are `check-linked-elf-xmss-x64` and `check-linked-elf-xmss-arm`, with the same options. Its wrapper uses 7344 bytes of stack on `x86_64` and 7216 on `aarch64` (`formal/lean_sig_asm/XmssAsm/Statement/{X64,Arm}.lean`).
 
-Aggregation runs on the calling thread and needs about 150 KiB of its stack: a thread with less, such as musl's 128 KiB default, crashes.
+Proving an aggregate, and verifying one when decoding it, run on a thread of the library's own, so the caller's stack size does not matter to them. Aggregation first verifies its raw signatures on the calling thread, with the stack use above.
 
 Where your build does the final link, it must keep the instructions:
 

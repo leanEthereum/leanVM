@@ -9,6 +9,7 @@
 //! An encoded aggregate is the proof alone: the claims travel separately, and a receiver checks
 //! the proof against the claims it expects.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::mem::MaybeUninit;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -17,7 +18,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::JoinHandle;
 
 pub use lean_vm::PROTOCOL_VERSION;
-use lean_vm::{AggregateClaims, AggregateProof, OutputClaims, MAX_RECURSIONS};
+use lean_vm::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, MAX_RECURSIONS};
 
 use crate::{sphincs, xmss, Error, Message};
 
@@ -71,6 +72,7 @@ const BUILT: u32 = u32::MAX;
 /// - Fails when `threads` exceeds the machine's parallelism.
 /// - Fails when the pool already runs with another thread count.
 /// - Fails in a process forked while or after its parent started the pool.
+/// - Fails when the thread that builds the aggregation guest does not start.
 pub fn setup(threads: usize) -> Result<(), Error> {
     let max = std::thread::available_parallelism().map_or(1, usize::from);
     if threads > max {
@@ -94,31 +96,32 @@ pub fn set_low_memory(on: bool) {
 ///
 /// # Errors
 ///
-/// Fails when `bytes` is too large to reserve, or in a process forked after the prover started.
+/// Fails when `bytes` is too large to reserve, in a process forked after the prover started, or
+/// when the thread that builds the aggregation guest does not start.
 pub fn warm_memory(bytes: usize) -> Result<(), Error> {
     if cfg!(not(unix)) {
         return Ok(());
     }
+    let mut buffer: Vec<u8> = Vec::new();
+    // Reserved before `start` fixes the thread count.
+    buffer
+        .try_reserve_exact(bytes)
+        .map_err(|_| Error::WarmMemory { bytes })?;
     start(0)?;
     let _memory = memory();
-    touch(bytes)
+    touch(&mut buffer.spare_capacity_mut()[..bytes]);
+    Ok(())
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Writes one byte per 4 KiB page of a `bytes` buffer, on the prover's threads, then frees it.
-fn touch(bytes: usize) -> Result<(), Error> {
-    let mut buffer: Vec<u8> = Vec::new();
-    buffer
-        .try_reserve_exact(bytes)
-        .map_err(|_| Error::WarmMemory { bytes })?;
+/// Writes one byte per 4 KiB page of `buffer`, on the prover's threads.
+fn touch(buffer: &mut [MaybeUninit<u8>]) {
     // Left uninitialized: zeroing it would write it all on one thread.
-    let chunks: Vec<Mutex<&mut [MaybeUninit<u8>]>> = buffer.spare_capacity_mut()[..bytes]
-        .chunks_mut(2 << 20)
-        .map(Mutex::new)
-        .collect();
+    let chunks: Vec<Mutex<&mut [MaybeUninit<u8>]>> =
+        buffer.chunks_mut(2 << 20).map(Mutex::new).collect();
     lean_vm::__map_collect(chunks.len(), |i| {
         for page in lock(&chunks[i]).chunks_mut(4096) {
             page[0] = MaybeUninit::new(0);
@@ -126,7 +129,6 @@ fn touch(bytes: usize) -> Result<(), Error> {
     });
     // Keeps the compiler from dropping the writes.
     std::hint::black_box(&chunks);
-    Ok(())
 }
 
 /// Holds [`MEMORY`] during an aggregation, and starts the release when it ends, even on failure.
@@ -173,8 +175,13 @@ fn start(threads: usize) -> Result<usize, Error> {
 /// Builds the aggregation guest, which decoding, verifying and proving read, unless another process is building it.
 fn build_guest() -> Result<(), Error> {
     claim(&GUEST_OWNER)?;
-    aggregation::unified_guest();
-    GUEST_OWNER.store(BUILT, Ordering::Release);
+    if GUEST_OWNER.load(Ordering::Acquire) != BUILT {
+        on_own_thread(|| {
+            aggregation::unified_guest();
+            Ok(())
+        })?;
+        GUEST_OWNER.store(BUILT, Ordering::Release);
+    }
     Ok(())
 }
 
@@ -204,7 +211,8 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 ///
 /// - Raw signatures are verified first, so a bad one is named by its index.
 /// - The proof re-verifies each child.
-/// - Proofs run one at a time per process.
+/// - Proofs run one at a time per process, each on a thread of its own: the caller's stack does
+///   not matter.
 ///
 /// # Errors
 ///
@@ -212,6 +220,7 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 /// - Fails when a raw signature does not verify, naming its list and index.
 /// - Fails when the prover rejects the input, for example when it is empty.
 /// - Fails in a process forked while or after its parent started the pool.
+/// - Fails when the proving thread does not start.
 pub fn aggregate(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
@@ -281,15 +290,77 @@ fn prove(
         .iter()
         .map(|(public_key, message, signature)| (public_key.0, *message, signature.0.clone()))
         .collect();
-    start(0)?;
+    // `start` fixes the thread count, so a request the prover refuses without proving fails first.
+    let claims = published(
+        xmss.iter().map(|(key, message, _)| (*key, *message)),
+        children.iter().map(|(claims, _)| &claims.lean_xmss[..]),
+        only.map(|claims| &claims.lean_xmss[..]),
+    )? + published(
+        sphincs.iter().map(|(key, message, _)| (*key, *message)),
+        children.iter().map(|(claims, _)| &claims.lean_sphincs[..]),
+        only.map(|claims| &claims.lean_sphincs[..]),
+    )?;
+    if claims == 0 {
+        return Err(invalid_input("nothing to publish"));
+    }
     let output = only.map_or(OutputClaims::All, OutputClaims::Only);
-    let _proving = Proving(memory());
-    // No DA blobs.
-    let (claims, proof) = lean_vm::aggregate(&children, xmss, sphincs, None, output, LOG_INV_RATE)
-        .map_err(|reason| Error::Aggregation {
-            reason: reason.to_string(),
-        })?;
-    Ok(Aggregate { claims, proof })
+    on_own_thread(|| {
+        start(0)?;
+        let _proving = Proving(memory());
+        // No DA blobs.
+        let (claims, proof) =
+            lean_vm::aggregate(&children, xmss, sphincs, None, output, LOG_INV_RATE).map_err(
+                |reason| Error::Aggregation {
+                    reason: reason.to_string(),
+                },
+            )?;
+        Ok(Aggregate { claims, proof })
+    })
+}
+
+/// The stack of [`on_own_thread`]'s threads: Linux's default for a main thread, far more than
+/// building the guest, proving or verifying an aggregate uses.
+const STACK: usize = 8 << 20;
+
+/// Runs `f` on a thread of its own, with a [`STACK`] stack, and waits for it, so that the caller's
+/// stack may be small, as a JVM's or a musl thread's. A panic resumes on the caller.
+fn on_own_thread<T: Send>(f: impl FnOnce() -> Result<T, Error> + Send) -> Result<T, Error> {
+    std::thread::scope(|scope| {
+        let thread = std::thread::Builder::new()
+            .name("lean-pq".to_owned())
+            .stack_size(STACK)
+            .spawn_scoped(scope, f)
+            .map_err(|error| Error::Thread {
+                reason: error.to_string(),
+            })?;
+        thread
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    })
+}
+
+/// How many claims a proof of the request publishes: `only`, which the inputs must cover, or every
+/// claim they cover. Fails as the prover does.
+fn published<'a, K: Ord + Copy + 'a>(
+    raw: impl Iterator<Item = (K, Message)>,
+    children: impl Iterator<Item = &'a [(K, Message)]>,
+    only: Option<&[(K, Message)]>,
+) -> Result<usize, Error> {
+    let covered: BTreeSet<_> = raw.chain(children.flatten().copied()).collect();
+    match only {
+        None => Ok(covered.len()),
+        Some(only) if only.iter().all(|claim| covered.contains(claim)) => Ok(only.len()),
+        Some(_) => Err(invalid_input(
+            "a requested claim is not covered by the inputs",
+        )),
+    }
+}
+
+/// The error the prover returns for a request it refuses.
+fn invalid_input(reason: &'static str) -> Error {
+    Error::Aggregation {
+        reason: AggregateError::InvalidInput(reason).to_string(),
+    }
 }
 
 /// A verified recursive proof that each listed public key signed its message.
@@ -306,24 +377,28 @@ pub struct Aggregate {
 impl Aggregate {
     /// Verifies that a proof proves exactly these claims, and returns it as an aggregate.
     ///
-    /// The claims may come in any order, and a repeated claim counts once.
+    /// The claims may come in any order, and a repeated claim counts once. The proof is verified on a
+    /// thread of its own: the caller's stack does not matter.
     ///
     /// # Errors
     ///
     /// - Fails when the bytes are not a proof of exactly these claims.
     /// - Fails in a process forked while its parent was building the aggregation guest.
+    /// - Fails when the verifying thread does not start.
     pub fn from_bytes(
         bytes: &[u8],
         xmss_claims: &[(xmss::PublicKey, Message)],
         sphincs_claims: &[(sphincs::PublicKey, Message)],
     ) -> Result<Self, Error> {
-        build_guest()?;
-        let proof = AggregateProof::from_bytes(bytes).ok_or(Error::MalformedAggregate)?;
         let claims = statement(xmss_claims, sphincs_claims);
-        if !proof.verify(&claims) {
-            return Err(Error::AggregateRejected);
-        }
-        Ok(Self { claims, proof })
+        on_own_thread(|| {
+            build_guest()?;
+            let proof = AggregateProof::from_bytes(bytes).ok_or(Error::MalformedAggregate)?;
+            if !proof.verify(&claims) {
+                return Err(Error::AggregateRejected);
+            }
+            Ok(Self { claims, proof })
+        })
     }
 
     /// Encodes the proof, without its claims.

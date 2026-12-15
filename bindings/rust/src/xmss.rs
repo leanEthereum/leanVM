@@ -122,7 +122,7 @@ impl PublicKey {
 /// - It keeps the upper levels of its tree: about 160 MiB for the specification's key.
 /// - The key holds no record of used leaf indices: the caller must keep one.
 ///
-/// Its memory is not zeroized on drop.
+/// Dropping it wipes its seed, best effort.
 pub struct SecretKey {
     /// The seed, all of the key.
     seed: Seed,
@@ -254,6 +254,12 @@ impl SecretKey {
             return Err(Error::XmssLeafIndex { leaf_index });
         }
         Ok(Signature(xmss_sign(&self.expanded, message, leaf_index)))
+    }
+}
+
+impl Drop for SecretKey {
+    fn drop(&mut self) {
+        crate::wipe(&mut self.seed);
     }
 }
 

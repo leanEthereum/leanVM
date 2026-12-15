@@ -311,6 +311,9 @@ proc xmssVerify*(
     publicKey: XmssPublicKey, message: LeanPqMessage, signature: XmssSignature
 ): bool =
   ## Whether `signature` is `publicKey`'s leanXMSS signature of `message`.
+  ## The native verifier reads all three arrays in place: keep them readable and
+  ## unchanged, by every thread, until the call returns, or pass copies the call
+  ## alone owns.
   lpqXmssVerify(
     addr publicKey[0], csize_t(publicKey.len),
     addr message[0], csize_t(message.len),

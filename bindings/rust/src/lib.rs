@@ -40,6 +40,14 @@ pub const PUBLIC_KEY_LEN: usize = lean_xmss::PUB_KEY_SIZE;
 /// A message both schemes sign.
 pub type Message = [u8; MESSAGE_LEN];
 
+/// Overwrites a seed with zeros, best effort, as the scheme crates wipe theirs: the compiler cannot
+/// drop the writes, but a copy made before stays.
+fn wipe(seed: &mut [u8; 32]) {
+    seed.fill(0);
+    std::hint::black_box(&mut *seed);
+    std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
+}
+
 /// A fresh 32-byte seed from the operating system's randomness.
 ///
 /// # Panics

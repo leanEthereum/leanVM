@@ -191,6 +191,53 @@ fn rejects_empty_input() {
 }
 
 #[test]
+fn aggregates_and_decodes_from_a_thread_with_a_small_stack() {
+    // Proving runs on a thread of the library's own: the caller's stack holds the verification of
+    // the raw signatures and of the decoded proof.
+    let input = xmss_input(SECOND, 6);
+    let claims = [(input.0, SECOND)];
+    std::thread::Builder::new()
+        .stack_size(64 << 10)
+        .spawn(move || {
+            let bytes = aggregate(&[], &[input], &[]).unwrap().to_bytes();
+            Aggregate::from_bytes(&bytes, &claims, &[]).unwrap();
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn refused_calls_leave_the_thread_count_to_setup() {
+    // In a process of its own, where nothing started the pool.
+    const FRESH: &str = "LEAN_PQ_TEST_FRESH_PROCESS";
+    if std::env::var_os(FRESH).is_none() {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "refused_calls_leave_the_thread_count_to_setup"])
+            .env(FRESH, "1")
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
+    if cfg!(unix) {
+        assert_eq!(
+            warm_memory(usize::MAX),
+            Err(Error::WarmMemory { bytes: usize::MAX })
+        );
+    }
+    let empty = aggregate(&[], &[], &[]).unwrap_err();
+    assert!(empty.to_string().contains("nothing to publish"), "{empty}");
+    let key = xmss::PublicKey::from_bytes(&[7; 40]).unwrap();
+    let uncovered = aggregate_only(&[], &[], &[], &[(key, FIRST)], &[]).unwrap_err();
+    assert!(
+        uncovered.to_string().contains("not covered by the inputs"),
+        "{uncovered}"
+    );
+    setup(1).unwrap();
+}
+
+#[test]
 fn rejects_tampered_and_truncated_bytes() {
     let claims = [(SIGNERS.xmss.public_key(), FIRST)];
     let bytes = LEAF.to_bytes();

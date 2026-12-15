@@ -238,7 +238,7 @@ func XmssSecretKeyFromCacheBytes(seed [32]byte, publicKey [40]byte, cache []byte
 
 // Bytes returns the key's secret encoding (its 32-byte seed).
 func (key *XmssSecretKey) Bytes() ([]byte, error) {
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +251,7 @@ func (key *XmssSecretKey) Bytes() ([]byte, error) {
 // CacheBytes returns the key's cache, without any secret: its range, then the lowest level of its
 // tree it stores (80 MiB for the specification's key).
 func (key *XmssSecretKey) CacheBytes() ([]byte, error) {
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return nil, err
 	}
@@ -264,7 +264,7 @@ func (key *XmssSecretKey) CacheBytes() ([]byte, error) {
 // PublicKey returns the key's 40-byte public key.
 func (key *XmssSecretKey) PublicKey() ([40]byte, error) {
 	var publicKey [40]byte
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return publicKey, err
 	}
@@ -277,7 +277,7 @@ func (key *XmssSecretKey) PublicKey() ([40]byte, error) {
 
 // LeafIndices returns the first and the last leaf index the key signs at: every one unless pruned.
 func (key *XmssSecretKey) LeafIndices() (first, last uint32, err error) {
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return 0, 0, err
 	}
@@ -292,7 +292,7 @@ func (key *XmssSecretKey) LeafIndices() (first, last uint32, err error) {
 // Sign signs message at leafIndex. It fails if leafIndex is outside the key's range.
 func (key *XmssSecretKey) Sign(message [40]byte, leafIndex uint32) (XmssSignature, error) {
 	var signature XmssSignature
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return signature, err
 	}
@@ -309,6 +309,13 @@ func (key *XmssSecretKey) Close() {
 		return
 	}
 	C.lpq_xmss_secret_key_destroy(key.state.take())
+}
+
+func (key *XmssSecretKey) acquire() (*C.lpq_xmss_secret_key, func(), error) {
+	if key == nil {
+		return nil, nil, errors.New("leanpq: leanXMSS secret key is nil")
+	}
+	return key.state.acquire("leanXMSS secret key")
 }
 
 // XmssVerify returns nil when signature is a valid leanXMSS signature over message by publicKey.
@@ -355,7 +362,7 @@ func SphincsSecretKeyFromBytes(bytes []byte) (*SphincsSecretKey, error) {
 
 // Bytes returns the key's secret encoding (its 32-byte seed).
 func (key *SphincsSecretKey) Bytes() ([]byte, error) {
-	handle, release, err := key.state.acquire("leanSPHINCS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return nil, err
 	}
@@ -368,7 +375,7 @@ func (key *SphincsSecretKey) Bytes() ([]byte, error) {
 // PublicKey returns the key's 40-byte public key.
 func (key *SphincsSecretKey) PublicKey() ([40]byte, error) {
 	var publicKey [40]byte
-	handle, release, err := key.state.acquire("leanSPHINCS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return publicKey, err
 	}
@@ -382,7 +389,7 @@ func (key *SphincsSecretKey) PublicKey() ([40]byte, error) {
 // Sign signs message.
 func (key *SphincsSecretKey) Sign(message [40]byte) (SphincsSignature, error) {
 	var signature SphincsSignature
-	handle, release, err := key.state.acquire("leanSPHINCS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return signature, err
 	}
@@ -399,6 +406,13 @@ func (key *SphincsSecretKey) Close() {
 		return
 	}
 	C.lpq_sphincs_secret_key_destroy(key.state.take())
+}
+
+func (key *SphincsSecretKey) acquire() (*C.lpq_sphincs_secret_key, func(), error) {
+	if key == nil {
+		return nil, nil, errors.New("leanpq: leanSPHINCS secret key is nil")
+	}
+	return key.state.acquire("leanSPHINCS secret key")
 }
 
 // SphincsVerify returns nil when signature is a valid leanSPHINCS signature over message by
@@ -452,7 +466,7 @@ func VrfKeyFromCacheBytes(seed [32]byte, root [40]byte, cache []byte) (*VrfKey, 
 
 // CacheBytes encodes the key's cache: its range and cached layer, no secret.
 func (key *VrfKey) CacheBytes() ([]byte, error) {
-	handle, release, err := key.state.acquire("VRF key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return nil, err
 	}
@@ -465,7 +479,7 @@ func (key *VrfKey) CacheBytes() ([]byte, error) {
 // Root returns the 40-byte root of the key's tree.
 func (key *VrfKey) Root() ([40]byte, error) {
 	var root [40]byte
-	handle, release, err := key.state.acquire("VRF key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return root, err
 	}
@@ -479,7 +493,7 @@ func (key *VrfKey) Root() ([40]byte, error) {
 // Proof returns the proof of slot. It fails outside the range.
 func (key *VrfKey) Proof(slot uint32) (VrfProof, error) {
 	var proof VrfProof
-	handle, release, err := key.state.acquire("VRF key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return proof, err
 	}
@@ -496,6 +510,13 @@ func (key *VrfKey) Close() {
 		return
 	}
 	C.lpq_vrf_key_destroy(key.state.take())
+}
+
+func (key *VrfKey) acquire() (*C.lpq_vrf_key, func(), error) {
+	if key == nil {
+		return nil, nil, errors.New("leanpq: VRF key is nil")
+	}
+	return key.state.acquire("VRF key")
 }
 
 // VrfVerify returns nil if proof opens slot under root.

@@ -5,7 +5,8 @@
  * memory. Every output pointer must be writable and aligned for its type; input pointer arrays
  * (the children of an aggregation) need no alignment.
  * Handles are opaque and must be destroyed exactly once with their matching destroy function.
- * Buffers returned through lpq_buffer must be released with lpq_buffer_free exactly once.
+ * Buffers returned through lpq_buffer must be released with lpq_buffer_free exactly once, which
+ * zeroes them first: a secret key's bytes are its seed.
  *
  * Public keys and messages are 40 bytes. Secret keys in both schemes are their 32-byte seed.
  * leanXMSS signatures are 2264 bytes, their leaf index (4 bytes, little-endian) first.
@@ -121,8 +122,9 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
  * bytes, for leanSPHINCS. Children are at most LPQ_MAX_CHILDREN aggregates; the call neither
  * consumes nor retains them.
  *
- * Aggregation runs on the calling thread's stack and needs about 150 KiB of it: a thread with
- * less (a 128 KiB default on musl) crashes.
+ * Proving runs on a thread of this library's own, as does the verification in
+ * lpq_aggregate_from_bytes: the caller's stack size does not matter to either. The raw signatures
+ * are verified first on the calling thread, as lpq_xmss_verify and lpq_sphincs_verify verify them.
  */
 int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, lpq_aggregate **out);
 /*
