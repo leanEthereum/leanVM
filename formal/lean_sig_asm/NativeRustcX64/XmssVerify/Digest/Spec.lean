@@ -15,7 +15,7 @@ context's immediates, byte-swaps the leaf index and `memcpy`s the 120 bytes to `
 
 namespace NativeRustcX64.XmssVerifyProof.Digest
 
-open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVerify
+open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVerify LeanVM.Protocol.KeccakHash
 
 public section
 
@@ -60,7 +60,7 @@ end
 /-- **Region 2, the digest** (x86-64). -/
 theorem spec [Host] : DigestSpec := by
   intro r hp hc hpre m hA
-  obtain ⟨hF, hI, h13, h12, hbx, h14, hbp, h15⟩ := hA
+  obtain ⟨hF, hI, h13, h12, hbx, h14, hbp, h15, hw640⟩ := hA
   have e45 : b4Offset + b4.length = b5Offset := by decide +kernel
   have e56 : b5Offset + b5.length = b6Offset := by decide +kernel
   -- b4: the input at `1136`, `memcpy` of it to `2736`
@@ -73,6 +73,9 @@ theorem spec [Host] : DigestSpec := by
   have hI₁ : r.Inputs st₁.data :=
     ⟨bytesAt_in r hpre hm₁ hwf (by rw [r.hpk]; decide) hI.1 (by rw [r.hpk]; rfl),
       bytesAt_in r hpre hm₁ hwf (by rw [length_sigMem]; decide) hI.2 (by rw [length_sigMem]; rfl)⟩
+  have hw₁ : r.WordAt st₁.data 640 r.eWord :=
+    bytesAt_in r hpre hm₁ hwf (bs := wordBytes r.eWord) (by rw [length_wordBytes]; decide) hw640
+      (by rw [length_wordBytes]; decide +kernel)
   have hR : BytesAt st₁.data.dmem (r.off 1136) r.sig.randomizer :=
     copy_in hm₁ (k := 5) (o' := 4) (by decide) (by decide +kernel) (length_randomizer r)
       (BytesAt.slice (r.sig_at hpre hF.2.2.1) 4 20)
@@ -118,6 +121,9 @@ theorem spec [Host] : DigestSpec := by
       (o + bs.length ≤ 2736 ∨ 2856 ≤ o) → BytesAt st₁.data.dmem (r.off o) bs →
       BytesAt st₂.data.dmem (r.off o) bs := fun ho hd h ↦
     r.bytesAt_of_call hpre hc₁ (by decide) (Nat.zero_le _) hout₂ ho hd h
+  have hw₂ : r.WordAt st₂.data 640 r.eWord :=
+    kc₂ (bs := wordBytes r.eWord) (by rw [length_wordBytes]; decide)
+      (by rw [length_wordBytes]; decide) hw₁
   have hI₂ : r.Inputs st₂.data :=
     ⟨kc₂ (by rw [r.hpk]; decide) (by rw [r.hpk]; decide) hI₁.1,
       kc₂ (by rw [length_sigMem]; decide) (by rw [length_sigMem]; decide) hI₁.2⟩
@@ -146,6 +152,9 @@ theorem spec [Host] : DigestSpec := by
     BytesAt.cat (r.bytesAt_kept hpre hm₃ hwf₂ (by rw [length_input]; decide) hB₂
       (by rw [length_input]; decide +kernel))
       b2856 (by rw [length_input])
+  have hw₃ : r.WordAt st₃.data 640 r.eWord :=
+    r.bytesAt_kept hpre hm₃ hwf₂ (bs := wordBytes r.eWord) (by rw [length_wordBytes]; decide)
+      hw₂ (by rw [length_wordBytes]; decide +kernel)
   have hI₃ : r.Inputs st₃.data :=
     ⟨r.bytesAt_kept hpre hm₃ hwf₂ (by rw [r.hpk]; decide) hI₂.1 (by rw [r.hpk]; decide +kernel),
       r.bytesAt_kept hpre hm₃ hwf₂ (by rw [length_sigMem]; decide) hI₂.2
@@ -170,6 +179,8 @@ theorem spec [Host] : DigestSpec := by
     ⟨kc₄ (by rw [r.hpk]; decide) (by rw [r.hpk]; decide) hI₃.1,
       kc₄ (by rw [length_sigMem]; decide) (by rw [length_sigMem]; decide) hI₃.2⟩,
     hD, kc₄ (by rw [hbl]; decide) (by rw [hbl]; decide) b12,
+    kc₄ (bs := wordBytes r.eWord) (by rw [length_wordBytes]; decide)
+      (by rw [length_wordBytes]; decide) hw₃,
     RegIs.of_saved hS₄ rfl g15⟩
 
 end
