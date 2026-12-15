@@ -55,6 +55,16 @@ theorem input124_eq (r : Run) :
   rw [digestInput, hR, hP, hT, ← slice_all r.hmsg]
   simp only [input124, pre80, List.append_assoc]
 
+/-- The low 4 bytes of the zero-extended leaf index are its little-endian bytes. -/
+theorem u32_low (e : UInt32) :
+    (List.range 4).map (byteOf e.toUInt64.toBitVec) = u32Bytes e := by
+  apply List.ext_getElem (by simp [u32Bytes, leBytes])
+  intro t h1 h2
+  simp only [List.length_map, List.length_range] at h1
+  simp only [List.getElem_map, List.getElem_range, u32Bytes, leBytes]
+  rw [byteOf, UInt32.toNat_toUInt64, Nat.pow_mul]
+  rfl
+
 /-- `BE32(e)` as `REV` of X25 stores it. -/
 theorem be32_rev (e : UInt32) :
     (List.range 4).map (byteOf (UnOp.apply .rev .W32 e.toUInt64.toBitVec)) = be32 e := by
@@ -434,7 +444,17 @@ theorem digest_spec : DigestSpec := by
       BytesAt m₉.dmem (r.off o) bs → BytesAt m₁₀.dmem (r.off o) bs := fun ho h ↦
     r.bytesAt_of_call hpre hF₉ (a := 6168) (n := 32) (by decide) le_rfl hout (by omega)
       (.inl ho) h
-  sorry
+  have hI₉ := Inputs.of_piece hpre hm₉ hwf₉ rfl rfl hI₈
+  have h19₉ := regIs_keep hm₉ rfl h19₈
+  have hSall := (hS₈'.trans hS₉).trans hS₁₀.butX
+  refine .done _ ⟨?_, ⟨hk (by simp [length_pkB]) hI₉.1, hk (by simp [length_sigMem']) hI₉.2⟩, hD,
+    RegIs.of_saved hS₁₀ rfl h19₉, RegIs.of_savedBut hSall rfl (by decide) h23,
+    RegIs.of_savedBut hSall rfl (by decide) h24, RegIs.of_savedBut hSall rfl (by decide) h27,
+    ?_, ?_, hk (by simp [length_be32]) hB₉⟩
+  · exact r.frame_of_call hpre hF₉ hS₁₀ (by decide) le_rfl hout
+  · have := hk (n := 4) (by simp [length_u32Bytes]) (u32_low r.e ▸ hW₉)
+    exact this
+  · exact hk (by simp [length_wordBytes]) (kept hpre hm₉ hwf₉ rfl (length_wordBytes _) (by decide) h8₈ rfl)
 
 end
 

@@ -137,6 +137,9 @@ theorem copy0 {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     BytesAt m'.dmem (r.off o) bs :=
   copy hm (penv_regions0 m rs) ho hc hl h
 
+omit [Labels] in
+theorem frameSize_eq : frameSize = 6608 := rfl
+
 /-- **The frame's bytes a piece does not write** are kept. -/
 theorem kept (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (penv r m rs) S m') (hwf : (penv r m rs).WF) (hfw : Run.frameWrites S = true)
@@ -144,6 +147,7 @@ theorem kept (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64 × Nat)} 
     (h : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn S o n = true) :
     BytesAt m'.dmem (r.off o) bs := by
   subst hl
+  have := frameSize_eq
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
   have hoff := r.off_toNat hpre (a := o) (by omega)
@@ -166,6 +170,7 @@ theorem Inputs.of_piece (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 6
     {S : SState} (hm : Match (penv r m rs) S m') (hwf : (penv r m rs).WF)
     (hfw : Run.frameWrites S = true) (hn : Run.noWriteIn S 472 2304 = true) (h : r.Inputs m) :
     r.Inputs m' := by
+  have := frameSize_eq
   refine ⟨kept hpre hm hwf hfw (length_pkB r) (by omega) h.1
       (noWriteIn_mono hn (by omega) (by omega)),
     kept hpre hm hwf hfw (length_sigMem' r) (by omega) h.2
@@ -210,14 +215,17 @@ def SavedBut (x : XReg) (m m' : MachineData) : Prop :=
   (∀ y, calleeSaved y = true → y ≠ x → m'.regs.getXReg y = m.regs.getXReg y) ∧
     m'.regs.SP = m.regs.SP ∧ Kept m.dmem m'.dmem
 
+omit [Labels] in
 theorem Saved.butX {x : XReg} {m m' : MachineData} (h : Saved m m') : SavedBut x m m' :=
   ⟨fun y hy _ ↦ h.1 y hy, h.2.1, h.2.2⟩
 
+omit [Labels] in
 theorem SavedBut.trans {x : XReg} {m₁ m₂ m₃ : MachineData} (h₁ : SavedBut x m₁ m₂)
     (h₂ : SavedBut x m₂ m₃) : SavedBut x m₁ m₃ :=
   ⟨fun y hy hne ↦ (h₂.1 y hy hne).trans (h₁.1 y hy hne), h₂.2.1.trans h₁.2.1,
     fun p hp ↦ h₂.2.2 p (h₁.2.2 p hp)⟩
 
+omit [Labels] in
 /-- A callee-saved register but `x` after a piece. -/
 theorem RegIs.of_savedBut {x : XReg} {m m' : MachineData} (hS : SavedBut x m m') {y : XReg}
     (hy : calleeSaved y = true) (hne : y ≠ x) {v : BitVec 64} (h : Run.RegIs m y v) :
@@ -236,7 +244,8 @@ theorem Frame.of_piece (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64
     simp only [keepsBut, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hkeeps
     refine ⟨fun y hy hne ↦ ?_, Match.sp_eq hm hm' hkeeps.2, hm'.kept hwf⟩
     have := hkeeps.1 y (mem_allXRegs y)
-    simp only [hy, Bool.not_true, Bool.false_or, Bool.or_eq_true, beq_iff_eq, hne, or_false,
+    have hb : (y == XReg.X19) = false := by revert hne; cases y <;> decide
+    simp only [hy, hb, Bool.not_true, Bool.false_or, Bool.or_false, beq_iff_eq,
       Bool.and_eq_true, Option.isSome_iff_exists] at this
     obtain ⟨⟨v, hv⟩, hS⟩ := this
     exact Match.reg_eq hm hm' hv (hS.trans hv)
