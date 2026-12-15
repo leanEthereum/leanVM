@@ -4,8 +4,10 @@ public import NativeRustcX64.Rodata
 public import NativeRustcX64.Code.Xmss.XmssVerify.Names
 
 public import NativeRustcX64.XmssVerify.End
+public import NativeRustcX64.XmssVerify.Parse.Spec
 public import NativeRustcX64.XmssVerify.Digest.Spec
 public import NativeRustcX64.XmssVerify.Codeword.Spec
+public import NativeRustcX64.XmssVerify.Chains.Spec
 public import NativeRustcX64.XmssVerify.Leaf.Spec
 public import NativeRustcX64.XmssVerify.Fold.Spec
 public import Native.Xmss.Fields
@@ -134,7 +136,6 @@ private theorem ReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : L
     ReadOnlyBuf (restrictMemory d areas) addr bytes { initState with dmem := restrictMemory d areas } stackSpan :=
   ⟨h.1.restrict ha, h.2.1, h.2.2⟩
 
-set_option warningAsError false in
 /-- **The rustc-compiled leanXMSS verifier is correct** (x86-64). -/
 theorem verify_correct
     -- 1. Loaded program: a Kraken `Host` containing `xmss_verify` and its six callees.
@@ -228,10 +229,10 @@ theorem verify_correct
       _ (hMemset.toStripZmmsDf hnoMemset) _ (hKeccakF.toStripZmmsDf hnoKeccakF)
       _ (hUpdate.toStripZmmsDf hnoUpdate) _ (hFinalize.toStripZmmsDf hnoFinalize)
       _ (hHash.toStripZmmsDf hnoHash))
-    sorry
+    (@parse_spec (stripZmmsDfHost host))
     (@digest_spec (stripZmmsDfHost host))
     (@codeword_spec (stripZmmsDfHost host))
-    sorry
+    (@chains_spec (stripZmmsDfHost host))
     (@leaf_spec (stripZmmsDfHost host))
     (@fold_spec (stripZmmsDfHost host))
     pkBytes.toList msgBytes.toList sigBytes.toList hPkLen hMsgLen hSigLen initState hpre
