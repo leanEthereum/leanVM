@@ -8,10 +8,10 @@
 #   At the sdist's root, it applies to the build that pip runs there.
 # - crates/experimental_tiers' manifests, whose [lib] sections maturin drops: their sources lie
 #   outside them.
-# - formal/lean_sig_asm/rustc/{SHA256SUMS,asm/signatures-*.s,asm/wrapper-*.s,asm/xmss-wrapper-*.s}:
+# - formal/Bridge/rustc/{SHA256SUMS,asm/signatures-*.s,asm/wrapper-*.s,asm/xmss-wrapper-*.s}:
 #   bindings/proved_sphincs/build.rs assembles and verifies the proved Linux leanSPHINCS and
 #   leanXMSS assembly and their wrappers from these files.
-# - formal/lean_vm_asm/rustc/{SHA256SUMS,vm/asm/vm-*.s}: bindings/proved_vm/build.rs assembles and
+# - formal/Bridge/rustc_vm/{SHA256SUMS,vm/asm/vm-*.s}: bindings/proved_vm/build.rs assembles and
 #   verifies the proved Linux leanVM verifier assembly from these files.
 # - rust-toolchain.toml, with the channel of bindings/python/rust-toolchain.toml, rustup's minimal
 #   profile and only the llvm-tools component: pip builds from the sdist's root, and build.rs takes
@@ -44,19 +44,19 @@ channel=$(sed -n 's/^channel = //p' "$repo_dir/bindings/python/rust-toolchain.to
 test -n "$channel"
 printf '[toolchain]\nchannel = %s\nprofile = "minimal"\ncomponents = ["llvm-tools"]\n' "$channel" \
     > "$work/$name/rust-toolchain.toml"
-mkdir -p "$work/$name/formal/lean_sig_asm/rustc/asm"
-cp "$repo_dir/formal/lean_sig_asm/rustc/SHA256SUMS" "$work/$name/formal/lean_sig_asm/rustc/"
-cp "$repo_dir/formal/lean_sig_asm/rustc/asm/signatures-x86_64.s" \
-   "$repo_dir/formal/lean_sig_asm/rustc/asm/signatures-aarch64.s" \
-   "$repo_dir/formal/lean_sig_asm/rustc/asm/wrapper-x86_64.s" \
-   "$repo_dir/formal/lean_sig_asm/rustc/asm/wrapper-aarch64.s" \
-   "$repo_dir/formal/lean_sig_asm/rustc/asm/xmss-wrapper-x86_64.s" \
-   "$repo_dir/formal/lean_sig_asm/rustc/asm/xmss-wrapper-aarch64.s" \
-   "$work/$name/formal/lean_sig_asm/rustc/asm/"
-mkdir -p "$work/$name/formal/lean_vm_asm/rustc/vm/asm"
-cp "$repo_dir/formal/lean_vm_asm/rustc/SHA256SUMS" "$work/$name/formal/lean_vm_asm/rustc/"
-cp "$repo_dir/formal/lean_vm_asm/rustc/vm/asm/vm-x86_64.s" \
-   "$repo_dir/formal/lean_vm_asm/rustc/vm/asm/vm-aarch64.s" \
-   "$work/$name/formal/lean_vm_asm/rustc/vm/asm/"
+mkdir -p "$work/$name/formal/Bridge/rustc/asm"
+cp "$repo_dir/formal/Bridge/rustc/SHA256SUMS" "$work/$name/formal/Bridge/rustc/"
+cp "$repo_dir/formal/Bridge/rustc/asm/signatures-x86_64.s" \
+   "$repo_dir/formal/Bridge/rustc/asm/signatures-aarch64.s" \
+   "$repo_dir/formal/Bridge/rustc/asm/wrapper-x86_64.s" \
+   "$repo_dir/formal/Bridge/rustc/asm/wrapper-aarch64.s" \
+   "$repo_dir/formal/Bridge/rustc/asm/xmss-wrapper-x86_64.s" \
+   "$repo_dir/formal/Bridge/rustc/asm/xmss-wrapper-aarch64.s" \
+   "$work/$name/formal/Bridge/rustc/asm/"
+mkdir -p "$work/$name/formal/Bridge/rustc_vm/vm/asm"
+cp "$repo_dir/formal/Bridge/rustc_vm/SHA256SUMS" "$work/$name/formal/Bridge/rustc_vm/"
+cp "$repo_dir/formal/Bridge/rustc_vm/vm/asm/vm-x86_64.s" \
+   "$repo_dir/formal/Bridge/rustc_vm/vm/asm/vm-aarch64.s" \
+   "$work/$name/formal/Bridge/rustc_vm/vm/asm/"
 tar -czf "$sdist" -C "$work" "$name"
 echo "completed $sdist"

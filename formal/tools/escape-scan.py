@@ -16,8 +16,8 @@ and strings included, so that no lexer's reading of a file can hide one (a user 
   `commitConst`, `Kernel.Environment.add`), an axiom added by a metaprogram (`axiomDecl`), and `open
   private`, which reaches private definitions such as the kernel's environment's own;
 * the metaprograms that add a declaration, change the options it is added under, or elaborate text or
-  syntax built at run time (`RESTRICTED`: `addDecl`, `addAndCompile`, `withOptions`, `modifyEnv`,
-  `setEnv`, `elabCommand`, `runParserCategory`, `evalTactic`): `addDecl` skips the kernel when
+  syntax built at run time (`RESTRICTED`: `addDecl`, `addAndCompile`, `addPreDefinitions`, `withOptions`,
+  `modifyEnv`, `setEnv`, `elabCommand`, `runParserCategory`, `evalTactic`): `addDecl` skips the kernel when
   `debug.skipKernelTC` is set, and an option name spelled from pieces (`"skip" ++ "KernelTC"`) is no
   word a search finds. Each is allowed only in the files `ALLOWED` lists, with the reason it cannot
   skip the kernel there.
@@ -38,7 +38,8 @@ after it before it counts nesting (`/-/- x -/` is one comment). String, raw stri
 literals and `«»` names are kept as code. A lexer that Lean's tokens desynchronize can hide these
 words (`s!"{"/-"}"` opens a comment it does not see the end of); `axiom-footprint.sh`, which
 `check-all.sh` and the CI run, still reports a declaration that depends on one: every declaration of
-`elf` and `lean_sig_asm` (`ROOT.*` arguments), and the other projects' end theorems.
+`elf` and `lean_sig_asm` and of the `Bridge` modules they prove (`ROOT.*` arguments, `Bridge.*` ones
+included), and the other projects' end theorems.
 
 Directories named `.lake` (Lake's fetched packages and build outputs) are not searched, and symbolic
 links to directories are not followed, but Lake builds a module through either like any other
@@ -55,7 +56,7 @@ import subprocess
 import sys
 
 # Allowed only in the files `ALLOWED` lists.
-RESTRICTED = ("addDecl|addAndCompile|withOptions|modifyEnv|setEnv|elabCommand|runParserCategory|evalTactic|"
+RESTRICTED = ("addDecl|addAndCompile|addPreDefinitions|withOptions|modifyEnv|setEnv|elabCommand|runParserCategory|evalTactic|"
               "run_cmd|run_elab|run_meta|evalExpr|evalConst|modifyScope|setBool|setOption")
 # Searched in the raw text, after no letter or `_` (a digit before one is a literal of its own).
 WORDS = ("native_decide|unsafe|implemented_by|extern|bv_decide|bv_check|addDeclCore|"
@@ -81,102 +82,109 @@ CODE_PATTERN = re.compile(START + r"(?:sorry|sorryAx|admit|admitGoal)\b|(?<![.«
 # these files sets an option but `Elab.async`, so every `addDecl` here runs under the options of the
 # command that called it, which the searches above see; and none elaborates text or syntax it did not
 # build from its own quotations, but `DataLit.lean`'s literals, the symbolic executor commands' terms and the
-# modules that `RustcIngest.Core` writes from the pinned assembly.
+# modules that `Bridge.RustcIngest.Core` writes from the pinned assembly.
 ALLOWED = {
-    ("formal/lean_vm/LeanVM/KernelRfl.lean", "withOptions"):
+    ("formal/Proofs/lean_vm/LeanVM/KernelRfl.lean", "withOptions"):
         "`kernel_rfl` sets `Elab.async` to false, so that `mkAuxLemma` adds its lemma, checked by the "
         "kernel, before the tactic returns",
-    ("formal/lean_vm/LeanVM/Guest/VcTactic.lean", "withOptions"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/VcTactic.lean", "withOptions"):
         "`vc` sets `Elab.async` to false, so that the kernel checks each cut's auxiliary theorems at once "
         "and a rejection fails the tactic",
-    ("formal/lean_vm/LeanVM/Guest/OffsetOf.lean", "addDecl"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/OffsetOf.lean", "addDecl"):
         "`offset_blocks` adds a safe definition, each block's offset form, checked by the kernel",
-    ("formal/lean_vm/LeanVM/Guest/OffsetOf.lean", "modifyEnv"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/OffsetOf.lean", "modifyEnv"):
         "marks that definition noncomputable (`addNoncomputable`)",
-    ("formal/lean_vm/LeanVM/Guest/DataLit.lean", "addDecl"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/DataLit.lean", "addDecl"):
         "`data%` adds a safe definition of the elaborated data, checked by the kernel",
-    ("formal/lean_vm/LeanVM/Guest/DataLit.lean", "modifyEnv"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/DataLit.lean", "modifyEnv"):
         "marks that definition noncomputable (`addNoncomputable`)",
-    ("formal/lean_vm/LeanVM/Guest/DataLit.lean", "runParserCategory"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/DataLit.lean", "runParserCategory"):
         "parses a slice of the literal's own source text as a term, then elaborates it as usual: a term, "
         "never a command or an option",
-    ("formal/lean_vm/LeanVM/Guest/KernelLit.lean", "addDecl"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/KernelLit.lean", "addDecl"):
         "`kernel_lit` and `kernel_rfl` add a safe definition and theorems by `Eq.refl`, checked by the "
         "kernel",
-    ("formal/lean_vm/LeanVM/Guest/KernelVal.lean", "addDecl"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/KernelVal.lean", "addDecl"):
         "`kernel_val` adds a safe definition of a computed literal, checked by the kernel",
-    ("formal/lean_vm/LeanVM/Guest/KernelCopy.lean", "addDecl"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/KernelCopy.lean", "addDecl"):
         "`kernel_copy` adds safe copies of definitions and their equations, checked by the kernel",
-    ("formal/lean_vm/LeanVM/Prover/Fast/Copy.lean", "addDecl"):
+    ("formal/Proofs/fast/Fast/Copy.lean", "addDecl"):
         "`copyDecl` adds a safe copy of a definition and its equation by `Eq.refl`, checked by the kernel",
-    ("formal/lean_vm/LeanVM/Prover/Fast/Copy.lean", "setEnv"):
-        "`copyDecl` sets compiler attributes (`@[inline]`, `@[specialize]`) on the copy `addDecl` added",
-    ("formal/lean_vm/LeanVM/Ram/Compiler.lean", "addDecl"):
+    ("formal/Proofs/fast/Fast/Copy.lean", "addPreDefinitions"):
+        "`copyDecl` elaborates a structural recursion's copy as a safe recursive definition, its equation "
+        "then added by `addDecl`, checked by the kernel",
+    ("formal/Proofs/fast/Fast/Copy.lean", "setEnv"):
+        "`copyDecl` sets compiler attributes (`@[inline]`, `@[specialize]`) on the copy that `addDecl` or "
+        "`addPreDefinitions` adds",
+    ("formal/Proofs/fast/Fast/Copy.lean", "withOptions"):
+        "`fast_copy_modules` sets `Elab.async` to false, so that the kernel checks each equation before "
+        "the next copy and a rejection stops the command",
+    ("formal/Proofs/lean_vm/LeanVM/Ram/Compiler.lean", "addDecl"):
         "`ram_compile` adds the compiled function's theorems, checked by the kernel",
-    ("formal/lean_vm/LeanVM/Ram/Compiler.lean", "modifyEnv"):
+    ("formal/Proofs/lean_vm/LeanVM/Ram/Compiler.lean", "modifyEnv"):
         "records entries in the compiler's own environment extensions",
-    ("formal/lean_vm/LeanVM/Ram/Compiler/Basic.lean", "addDecl"):
+    ("formal/Proofs/lean_vm/LeanVM/Ram/Compiler/Basic.lean", "addDecl"):
         "adds safe definitions (prices, exposed bodies), checked by the kernel",
-    ("formal/lean_vm/LeanVM/Ram/Compiler/Basic.lean", "modifyEnv"):
+    ("formal/Proofs/lean_vm/LeanVM/Ram/Compiler/Basic.lean", "modifyEnv"):
         "marks such a definition noncomputable (`addNoncomputable`)",
-    ("formal/lean_vm/LeanVM/Ram/Compiler/Basic.lean", "evalTactic"):
+    ("formal/Proofs/lean_vm/LeanVM/Ram/Compiler/Basic.lean", "evalTactic"):
         "runs a fixed tactic from its own quotation (`omega`, `simp_all`, `decreasing_tactic`)",
-    ("formal/lean_vm/LeanVM/Ram/Compiler/Price.lean", "addDecl"):
+    ("formal/Proofs/lean_vm/LeanVM/Ram/Compiler/Price.lean", "addDecl"):
         "adds the price equations, theorems checked by the kernel",
-    ("formal/lean_vm/LeanVM/Ram/Compiler/Translate.lean", "addDecl"):
+    ("formal/Proofs/lean_vm/LeanVM/Ram/Compiler/Translate.lean", "addDecl"):
         "adds the translated function's cost theorems, checked by the kernel",
-    ("formal/lean_vm/LeanVM/Ram/Compiler/Translate.lean", "modifyEnv"):
+    ("formal/Proofs/lean_vm/LeanVM/Ram/Compiler/Translate.lean", "modifyEnv"):
         "records the compiled function in the compiler's own environment extension",
-    ("formal/lean_vm/LeanVM/Ram/Price/Tactic.lean", "evalTactic"):
+    ("formal/Proofs/lean_vm/LeanVM/Ram/Price/Tactic.lean", "evalTactic"):
         "runs tactics from its own quotations (`omega`, `generalize`, `have`, `cases`)",
-    ("formal/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "evalTactic"):
+    ("formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "evalTactic"):
         "a test's tactic runs `subst_vars; exact Iff.rfl` from its own quotation",
-    ("formal/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "run_meta"):
+    ("formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "run_meta"):
         "a test that walks the constants a definition reaches and logs them; it adds nothing",
-    ("formal/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "#eval"):
+    ("formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Vc.lean", "#eval"):
         "prints compiled programs",
-    ("formal/lean_vm/scripts/decoder-tables-entries.lean", "#eval"):
+    ("formal/Proofs/lean_vm/scripts/decoder-tables-entries.lean", "#eval"):
         "a script that prints the decoder tables' entries",
-    ("formal/lean_vm/scripts/decoder-tables-inputs.lean", "#eval"):
+    ("formal/Proofs/lean_vm/scripts/decoder-tables-inputs.lean", "#eval"):
         "a script that prints the decoder tables' inputs",
-    ("formal/lean_vm/scripts/decoder-owners.lean", "run_meta"):
+    ("formal/Proofs/lean_vm/scripts/decoder-owners.lean", "run_meta"):
         "a script that prints the values owning leanXMSS's reader's names; it adds nothing",
-    ("formal/lean_vm/scripts/decoder-owners-sphincs.lean", "run_meta"):
+    ("formal/Proofs/lean_vm/scripts/decoder-owners-sphincs.lean", "run_meta"):
         "a script that prints the values owning leanSPHINCS's reader's names; it adds nothing",
-    ("formal/lean_vm/LeanVM/Guest/B1/FnFirewall.lean", "#eval"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/B1/FnFirewall.lean", "#eval"):
         "a firewall: reads the imported modules' headers and fails the build when one reaches a forbidden module",
-    ("formal/lean_vm/LeanVM/Guest/B2C/CertFirewall.lean", "#eval"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/B2C/CertFirewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
-    ("formal/lean_vm/LeanVM/Guest/B2C/CertFirewallVerifier.lean", "#eval"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/B2C/CertFirewallVerifier.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
-    ("formal/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean", "#eval"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
-    ("formal/lean_vm/LeanVM/Guest/Bridge/Firewall.lean", "#eval"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/Bridge/Firewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
-    ("formal/lean_vm/LeanVM/Guest/Fast/Firewall.lean", "#eval"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/Fast/Firewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
-    ("formal/lean_vm/LeanVM/Guest/GenericFirewall.lean", "#eval"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/GenericFirewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
-    ("formal/lean_vm/LeanVM/Guest/Mode/Firewall.lean", "#eval"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/Mode/Firewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
-    ("formal/lean_vm/LeanVM/Guest/ViewFirewall.lean", "#eval"):
+    ("formal/Proofs/lean_vm/LeanVM/Guest/ViewFirewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
-    ("formal/lean_vm/LeanVM/Parameters/PohligHellmanFirewall.lean", "#eval"):
+    ("formal/Proofs/lean_vm/LeanVM/Parameters/PohligHellmanFirewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
-    ("formal/elf/Elf/X64/Sym/Tactic.lean", "#eval"):
+    ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "#eval"):
         "`sym_block` and `sym_part` expand to an `#eval` from their own quotations",
-    ("formal/elf/Elf/X64/Sym/Tactic.lean", "runParserCategory"):
+    ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "runParserCategory"):
         "parses the symbolic executor command's own term, reprinted, as a term: never a command or an option",
-    ("formal/elf/Elf/X64/Sym/Tactic.lean", "addDecl"):
+    ("formal/Proofs/elf/Elf/X64/Sym/Tactic.lean", "addDecl"):
         "adds safe literal definitions for `sym_part` and theorems by `Eq.refl`, checked by the kernel",
-    ("formal/elf/Elf/Arm/Sym/Tactic.lean", "#eval"):
+    ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "#eval"):
         "`sym_block` expands to an `#eval` of `addBlockThm`, from its own quotation",
-    ("formal/elf/Elf/Arm/Sym/Tactic.lean", "runParserCategory"):
+    ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "runParserCategory"):
         "parses `sym_block`'s own term, reprinted, as a term: never a command or an option",
-    ("formal/elf/Elf/Arm/Sym/Tactic.lean", "addDecl"):
+    ("formal/Proofs/elf/Elf/Arm/Sym/Tactic.lean", "addDecl"):
         "`sym_block` adds a theorem by `Eq.refl`, checked by the kernel",
-    ("formal/elf/RustcIngest/Command.lean", "elabCommand"):
-        "elaborates the modules that `RustcIngest.Core` writes from the pinned assembly, whose only option "
+    ("formal/Bridge/RustcIngest/Command.lean", "elabCommand"):
+        "elaborates the modules that `Bridge.RustcIngest.Core` writes from the pinned assembly, whose only option "
         "is `Elab.async`",
 }
 

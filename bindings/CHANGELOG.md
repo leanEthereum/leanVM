@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.24.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.23.0...bindings-v0.24.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **protocol:** leanXMSS signatures are 2264 bytes and hold their leaf index; `lpq_xmss_verify` loses its `leaf_index` argument.
+
+### Features
+
+* **formal:** prove rustc's one-tree leanXMSS verifier at 144 bits on x86-64 and AArch64 ([#990](https://github.com/leanEthereum/leanVM/issues/990)) ([b860d7b](https://github.com/leanEthereum/leanVM/commit/b860d7bd6a56368b38743b9d2ec97869b73655db))
+* **protocol:** 192-bit field, plain WHIR, 128-bit security ([#1160](https://github.com/leanEthereum/leanVM/issues/1160)) ([c2ca69c](https://github.com/leanEthereum/leanVM/commit/c2ca69cbaea2166008c0d869fe8e6061153d3adb))
+* **protocol:** leanXMSS and leanSPHINCS at 160 bits ([#1182](https://github.com/leanEthereum/leanVM/issues/1182)) ([f8e8dad](https://github.com/leanEthereum/leanVM/commit/f8e8dad18eee9f80a6f8db914330e2791a1de0e0))
+* **protocol:** the segment executor checks a loop's prediction before it dispatches, and a signature pops every chain's start in one entry ([#1128](https://github.com/leanEthereum/leanVM/issues/1128)) ([44a303f](https://github.com/leanEthereum/leanVM/commit/44a303ff23b86e6db5d5f55f0d9f358747e4bb2c))
+
+
+### Bug Fixes
+
+* **bindings:** bound FFI slice lengths and child count ([#1185](https://github.com/leanEthereum/leanVM/issues/1185)) ([38239ba](https://github.com/leanEthereum/leanVM/commit/38239baadd9b871b5f04c7afa9b9532f5b809f04))
+* **experimental:** fall back to serial when a loop chunk reads a pending argument of the next chunk ([bc52cb9](https://github.com/leanEthereum/leanVM/commit/bc52cb9742ab423a57ce3322114b0e38b413270f))
+* **formal:** the linked-ELF checkers reject a GOT slot inside PT_DYNAMIC ([#1122](https://github.com/leanEthereum/leanVM/issues/1122)) ([14f595e](https://github.com/leanEthereum/leanVM/commit/14f595eed72e942b271642134d14b288f0ba16d4))
+* **zkdsl_compiler:** reject a parameter of main ([#1017](https://github.com/leanEthereum/leanVM/issues/1017)) ([ee8618e](https://github.com/leanEthereum/leanVM/commit/ee8618e28873bf00a783eeeb1c41b690ddda5469))
+
+
+### Performance Improvements
+
+* the provers' portable carry-less product is the verifier's ([#1091](https://github.com/leanEthereum/leanVM/issues/1091)) ([bdd6045](https://github.com/leanEthereum/leanVM/commit/bdd60457562067ed45e69f26b4444ae54c007b94))
+
 ## [0.23.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.22.0...bindings-v0.23.0) (2026-12-11)
 
 

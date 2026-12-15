@@ -16,7 +16,7 @@
 //
 // Without the flag, a plain go build on amd64 with GNU ld gives a binary that works but does not
 // hold the proved code. Check a binary with check-linked-elf-x64 --wrappers checked
-// (check-linked-elf-arm on arm64), built in formal/lean_sig_asm:
+// (check-linked-elf-arm on arm64), built in formal/Proofs/lean_sig_asm:
 // https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux
 package leanpq
 

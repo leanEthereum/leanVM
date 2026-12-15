@@ -12,7 +12,7 @@ put() { mkdir -p "$(dirname "$work/$1")"; cat > "$work/$1"; }
 case_() {
   local name=$1 expected=$2 actual=0
   python3 -I "$here/public-closure.py" --formal "$work" --forbid Bad. \
-    --firewalls lean_vm/Fw.lean > "$work/$name.out" 2>&1 || actual=$?
+    --firewalls Proofs/lean_vm/Fw.lean > "$work/$name.out" 2>&1 || actual=$?
   if [ "$actual" != "$expected" ]; then
     cat "$work/$name.out"
     printf '%s: expected exit %s, got %s\n' "$name" "$expected" "$actual" >&2
@@ -20,18 +20,18 @@ case_() {
   fi
 }
 
-put lean_vm/Fw.lean <<'LEAN'
+put Proofs/lean_vm/Fw.lean <<'LEAN'
 import P.Base
 LEAN
-put lean_vm/.lake/packages/Bad/Bad/X.lean <<'LEAN'
+put Proofs/lean_vm/.lake/packages/Bad/Bad/X.lean <<'LEAN'
 module
 LEAN
-put lean_vm/.lake/packages/Other/Other/Y.lean <<'LEAN'
+put Proofs/lean_vm/.lake/packages/Other/Other/Y.lean <<'LEAN'
 module
 public import Bad.X
 LEAN
-mid() { put lean_vm/P/Mid.lean; }
-put lean_vm/P/Base.lean <<'LEAN'
+mid() { put Proofs/lean_vm/P/Mid.lean; }
+put Proofs/lean_vm/P/Base.lean <<'LEAN'
 module
 
 public import P.Mid
@@ -74,7 +74,7 @@ module
 public import Other.Y
 LEAN
 case_ through_a_package 1
-put lean_vm/P/Low.lean <<'LEAN'
+put Proofs/lean_vm/P/Low.lean <<'LEAN'
 module
 
 import Bad.X
@@ -97,6 +97,6 @@ module
 public import Init
 LEAN
 case_ clean 0
-mv "$work/lean_vm/.lake/packages" "$work/packages"
+mv "$work/Proofs/lean_vm/.lake/packages" "$work/packages"
 case_ no_packages 1
 echo "public-closure.py: every planted violation found"

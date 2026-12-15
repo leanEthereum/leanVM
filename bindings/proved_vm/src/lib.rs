@@ -17,7 +17,7 @@ pub const WORK_WORDS: usize = native_vm::WORK_WORDS;
 pub struct Prepared(Vec<u64>);
 
 /// The prepared program of a stacked bytecode, which [`verify_execution`] takes: its Fiat-Shamir IV,
-/// its word count and its blocks (`formal/lean_vm_asm/rustc/vm/src/program.rs`). Prepare a program
+/// its word count and its blocks (`formal/Bridge/rustc_vm/vm/src/program.rs`). Prepare a program
 /// once and verify many proofs of it.
 #[must_use]
 pub fn prepare(bytecode: &[u64]) -> Prepared {

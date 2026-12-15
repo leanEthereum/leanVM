@@ -14,7 +14,7 @@ resolver = "2"
 
 [workspace.package]
 # The release version of every binding; release-please updates it.
-version = "0.23.0"
+version = "0.24.0"
 
 [workspace.dependencies]
 lean_vm = { path = "../crates/lean_vm" }
@@ -27,7 +27,7 @@ lean-pq = { path = "rust" }
 proved-build = { path = "proved_build" }
 proved-sphincs = { path = "proved_sphincs" }
 proved-vm = { path = "proved_vm" }
-native_vm = { package = "leanvm-native-vm", path = "../formal/lean_vm_asm/rustc/vm" }
+native_vm = { package = "leanvm-native-vm", path = "../formal/Bridge/rustc_vm/vm" }
 
 [profile.release]
 lto = "thin"

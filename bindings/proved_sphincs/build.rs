@@ -7,7 +7,7 @@
 //!   notes. Direct `bl` calls from Rust wrappers work; indirect calls under enforced BTI require care.
 //! - Statically linked `AArch64` executables whose `.text` exceeds 128 MiB may cause the linker to
 //!   insert branch veneers (clobbering `x16`/`x17`). Run `check-linked-elf-arm` (built in
-//!   `formal/lean_sig_asm`) on final statically linked binaries to verify exact proved bytes.
+//!   `formal/Proofs/lean_sig_asm`) on final statically linked binaries to verify exact proved bytes.
 
 fn main() {
     let Some(build) = proved_build::Build::new("proved_sphincs_asm") else {
@@ -15,7 +15,7 @@ fn main() {
     };
     let arch = build.arch();
     let [asm, wrapper, xmss_wrapper] = build.pinned(
-        "../../formal/lean_sig_asm/rustc",
+        "../../formal/Bridge/rustc",
         [
             &format!("asm/signatures-{arch}.s"),
             &format!("asm/wrapper-{arch}.s"),

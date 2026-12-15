@@ -10,12 +10,6 @@ on:
         value: ${{ jobs.affected.outputs.statement }}
       common:
         value: ${{ jobs.affected.outputs.common }}
-      lean_xmss:
-        value: ${{ jobs.affected.outputs.lean_xmss }}
-      lean_sphincs:
-        value: ${{ jobs.affected.outputs.lean_sphincs }}
-      lean_da:
-        value: ${{ jobs.affected.outputs.lean_da }}
       lean_vm:
         value: ${{ jobs.affected.outputs.lean_vm }}
       sig_asm:
@@ -38,9 +32,6 @@ jobs:
     outputs:
       statement: ${{ steps.affected.outputs.statement }}
       common: ${{ steps.affected.outputs.common }}
-      lean_xmss: ${{ steps.affected.outputs.lean_xmss }}
-      lean_sphincs: ${{ steps.affected.outputs.lean_sphincs }}
-      lean_da: ${{ steps.affected.outputs.lean_da }}
       lean_vm: ${{ steps.affected.outputs.lean_vm }}
       sig_asm: ${{ steps.affected.outputs.sig_asm }}
       vm_asm: ${{ steps.affected.outputs.vm_asm }}

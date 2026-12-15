@@ -24,8 +24,8 @@ env:
     3.15
   # Where the Linux jobs put the checkers of their runner's architecture (elf-verifier's on x86-64,
   # elf-verifier-aarch64's on AArch64), which assert-proved-entry.sh reads from there.
-  CHECKERS: ${{ github.workspace }}/formal/lean_sig_asm/.lake/build/bin
-  ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/lean_sig_asm/run/assert-proved-entry.sh
+  CHECKERS: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/.lake/build/bin
+  ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
 
 permissions:
   contents: read
@@ -797,7 +797,7 @@ jobs:
         with:
           name: nim-package
           path: nim-package
-      - uses: jiro4989/setup-nim-action@08957181dc5baf5f8446497598f798020a03e66a # v2.5.1
+      - uses: jiro4989/setup-nim-action@ffdfa74c59695df1548c2048caf44dc1c60220a3 # v2.5.2
         with:
           nim-version: 2.2.12
           repo-token: ${{ secrets.GITHUB_TOKEN }}

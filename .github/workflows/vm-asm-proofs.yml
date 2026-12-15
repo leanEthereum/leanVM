@@ -54,14 +54,15 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: |
-            formal/lean_vm_asm/.lake
-            !formal/lean_vm_asm/.lake/packages/mathlib/.lake
+            formal/Proofs/lean_vm_asm/.lake
+            !formal/Proofs/lean_vm_asm/.lake/packages/mathlib/.lake
             formal/*/.lake/build
-          key: lake-vm-asm-${{ runner.os }}-${{ hashFiles('formal/*/lean-toolchain', 'formal/*/lake-manifest.json', 'formal/*/lakefile.toml') }}-${{ hashFiles('formal/**/*.lean', 'formal/lean_vm_asm/rustc/vm/asm/**', 'formal/lean_vm_asm/rustc/ingest/vm-names.txt') }}
-          restore-keys: lake-vm-asm-${{ runner.os }}-${{ hashFiles('formal/*/lean-toolchain', 'formal/*/lake-manifest.json', 'formal/*/lakefile.toml') }}-
+            formal/Proofs/*/.lake/build
+          key: lake-vm-asm-${{ runner.os }}-${{ hashFiles('formal/*/lean-toolchain', 'formal/*/lake-manifest.json', 'formal/*/lakefile.toml', 'formal/Proofs/*/lean-toolchain', 'formal/Proofs/*/lake-manifest.json', 'formal/Proofs/*/lakefile.toml') }}-${{ hashFiles('formal/**/*.lean', 'formal/Bridge/rustc_vm/vm/asm/**', 'formal/Bridge/rustc_vm/ingest/**') }}
+          restore-keys: lake-vm-asm-${{ runner.os }}-${{ hashFiles('formal/*/lean-toolchain', 'formal/*/lake-manifest.json', 'formal/*/lakefile.toml', 'formal/Proofs/*/lean-toolchain', 'formal/Proofs/*/lake-manifest.json', 'formal/Proofs/*/lakefile.toml') }}-
       - uses: leanprover/lean-action@v1
         with:
-          lake-package-directory: formal/lean_vm_asm
+          lake-package-directory: formal/Proofs/lean_vm_asm
           auto-config: false
           build: false
           test: false
@@ -72,7 +73,7 @@ jobs:
         run: formal/tools/test-kernel-replay.sh
       # The pinned assembly, statement fence, build and witnesses, faithful ingestion and axiom checks
       # use the same gate as a local run. The gate's last step, the kernel replay of every module of
-      # `formal/lean_vm_asm` and of its Kraken closure, runs when `replay` is set.
+      # `formal/Proofs/lean_vm_asm` and of its Kraken closure, runs when `replay` is set.
       - name: Build and check the VM assembly proofs
         env:
           CHECK_ALL_REPLAY: ${{ inputs.replay && '1' || '0' }}
@@ -81,21 +82,22 @@ jobs:
         with:
           name: check-linked-elf-vm-bins
           path: |
-            formal/lean_vm_asm/.lake/build/bin/check-linked-elf-vm-x64
-            formal/lean_vm_asm/.lake/build/bin/check-linked-elf-vm-arm
+            formal/Proofs/lean_vm_asm/.lake/build/bin/check-linked-elf-vm-x64
+            formal/Proofs/lean_vm_asm/.lake/build/bin/check-linked-elf-vm-arm
           if-no-files-found: error
       - name: Build the native Rust bindings and run the empirical checks
         run: |
-          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' formal/lean_vm_asm/rustc/rust-toolchain.toml)
+          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' formal/Bridge/rustc_vm/rust-toolchain.toml)
           rustup target add --toolchain "$toolchain" x86_64-unknown-linux-musl aarch64-unknown-linux-musl
           (cd bindings && cargo build --release -p lean-pq-native)
-          formal/lean_vm_asm/run/empirical-check.sh
+          formal/Proofs/lean_vm_asm/run/empirical-check.sh
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
-            formal/lean_vm_asm/.lake
-            !formal/lean_vm_asm/.lake/packages/mathlib/.lake
+            formal/Proofs/lean_vm_asm/.lake
+            !formal/Proofs/lean_vm_asm/.lake/packages/mathlib/.lake
             formal/*/.lake/build
+            formal/Proofs/*/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}

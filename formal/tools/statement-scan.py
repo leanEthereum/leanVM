@@ -3,37 +3,44 @@
 
   python3 -I formal/tools/statement-scan.py [--codeowners PATH] [--list-closure] FORMAL_DIR
 
-Three checks, using a real Lean header parser (skipping `--` and nested `/- ... -/` comments, with
+Four checks, using a real Lean header parser (skipping `--` and nested `/- ... -/` comments, with
 string, raw string and character literals read as code, by `escape-scan.py`'s `strip_comments`):
 
-1. Lake project layering: each directory `FORMAL_DIR/P` with a `lakefile.toml` owns the module roots
-   declared by its libraries and executables. Fails if two projects declare the same root, if a local
-   `[[require]]` path names no project, or if a `.lean` file under `P` imports a root owned by a
-   project that `P` does not transitively require.
+1. Lake project layering: a project is a directory `FORMAL_DIR/P` or `FORMAL_DIR/G/P` (`G` in `GROUPS`)
+   with a `lakefile.toml`, named by its path from `FORMAL_DIR`. A module belongs to the project that holds
+   its file (the projects of `BASES` name theirs from `FORMAL_DIR`, `Bridge/Elf/Infix.lean` being
+   `Bridge.Elf.Infix`, the others from their own directory), and a module with no file to the one project
+   whose libraries or executables declare its root, if only one does. Fails if two projects hold a file of
+   the same module, if a local `[[require]]` path names no project, or if a `.lean` file under `P` imports a
+   module of a project that `P` does not transitively require.
 
-2. Statement-only import fence: auto-discovers `FORMAL_DIR/Statement/`, every `Statement/` directory
-   at any depth of a project `FORMAL_DIR/P`, and every `FORMAL_DIR/P/<Root>/Statement.lean` file,
-   except the proof modules named so that `NOT_STATEMENTS` lists. Fails on an import of a module
-   whose name holds `«»`, anywhere in the closure: a quoted name can spell a module that the fence
-   allows by its prefix but whose file the closure walk does not find.
-   - `FORMAL_DIR/Statement/` may import only `Std.Data.HashMap`, `Statement.*`, and
-     `all Statement.Data.*` (never a library, `Kraken`, `Elf`, or proof projects).
-   - `SphincsAsm/Statement/` (and `XmssAsm/Statement/`) may import only `Mathlib`, `VCVio`,
-     `CompPoly`, `Statement`, `Kraken`, `*.Statement.*`, pure ELF host/layout
-     definitions in `Elf` (never `Sym`), pure wire decoders (`Native.Bytes`, `Native.Codec`,
-     `Native.Keccak.*`, `Native.{Sphincs,Xmss}.Layout`), and pure ingested assembly/label data
-     (`NativeRustc{X64,Arm}.Rodata.Names`, `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`).
-   - `VmAsm/Statement/` may import the same pure ELF definitions, Kraken, and its own ingested
-     code and label data. Its entry ABI and prepared-program dependencies are individually
-     allowlisted and checked for proof declarations too.
-   - Any other per-project `<Root>/Statement/` may import only `Mathlib`, `VCVio`, `CompPoly`,
-     `Statement`, and `*.Statement.*`.
+2. Statement-only import fence: reads every file of `FORMAL_DIR/Spec/`, `FORMAL_DIR/Security/` and
+   `FORMAL_DIR/Bridge/` (`BASES`), every `Statement/` directory at any depth of another project, and every
+   `<project>/<Root>/Statement.lean` file, except the proof modules named so that `NOT_STATEMENTS` lists.
+   Fails on an import of a module whose name holds `«»`, anywhere in the closure: a quoted name can spell
+   a module that the fence allows by its prefix but whose file the closure walk does not find. The closure
+   walk stops at the modules of `BASES`, each fenced on its own.
+   - `Spec/` may import only `Std.Data.HashMap` and `Spec.*`, and `import all` only `Spec.Data.*`.
+   - `Security/` may import only `Std.Data.HashMap`, `Spec.*` and `Security.*`, and no `import all`.
+   - `Bridge/`, the machine code's statements and what they read, may import only `Init`, `Mathlib`, `Kraken`
+     (`BRIDGE_ROOTS`), `Spec.*`, and of its own modules the statements (`Bridge.{Sphincs,Xmss,Vm}Asm.Statement.*`), the
+     ELF host and layout and the signature's layout (`BRIDGE_MODS`, each named) and the ingested assembly
+     (`BRIDGE_CODE`). Its ingested assembly and its assembly ingestion (`BRIDGE_INGEST`) may also import the
+     ingestion, `Lean` and `Batteries`. Never `Std`, and no `import all`.
+   - Any other per-project `<Root>/Statement/` may import only `Mathlib`, `VCVio`, `CompPoly`, `Spec`,
+     and `<Root>.Statement.*`.
+   The bodies of `Spec/`, `Security/` and the rest of `Bridge/` hold no `sorry`, `admit` or `axiom`; those
+   of every `Statement/` directory and `<Root>/Statement.lean` no `theorem` or `lemma` either.
 
-3. CODEOWNERS coverage (when `--codeowners PATH` is passed): every file in `CODEOWNED` projects
-   (`formal/elf`, `formal/lean_sig_asm`, `formal/lean_vm_asm`) that belongs to a statement's
-   transitive import closure, a root proof or witness, or the pinned assembly hashes
-   (`formal/*/rustc/SHA256SUMS`) must match a rule with at least one `@user` or `@org/team` owner
-   (using last-match-wins GitHub CODEOWNERS semantics).
+3. Soundness without the honest prover: the import closure of each module of `SOUNDNESS` holds no honest prover
+   (`Spec.Prover.*`, `Spec.Guest.Prover`), and each has a file.
+
+4. CODEOWNERS coverage (when `--codeowners PATH` is passed): checks that every file of the projects in
+   `CODEOWNED` (`formal/Bridge/`: its modules, its lakefile and manifest, the pinned assembly, its hashes and
+   its sources) and the root witnesses of their statements (each other project's `<Root>.lean` and
+   `<Root>/*.lean` for a root `<Root>/Statement/`) is matched by a rule with at least one owner, each owner
+   an `@user` or `@org/team` (using last-match-wins GitHub CODEOWNERS semantics). Files of other projects
+   need no owner.
 """
 
 import importlib.util
@@ -48,14 +55,71 @@ _escape_scan = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_escape_scan)
 strip_comments = _escape_scan.strip_comments
 
-# The projects whose statement closure, root witnesses and pinned assembly hashes CODEOWNERS must cover
-# (`--codeowners`): the machine-code proof projects.
-CODEOWNED = ("elf", "lean_sig_asm", "lean_vm_asm")
+# The folders whose subdirectories are projects; none is a project itself.
+GROUPS = ("Proofs",)
+# The statement's projects, each fenced as a whole, its modules named from `FORMAL_DIR` (`srcDir = ".."`): what
+# an implementation computes, what is proved of it, and the machine code's statements with what they read.
+BASES = ("Spec", "Security", "Bridge")
+# The projects whose files, statements' root witnesses and pinned assembly hashes CODEOWNERS must cover
+# (`--codeowners`): the machine code's statements.
+CODEOWNED = ("Bridge",)
+# The roots `Bridge/` may import beside `Spec`.
+BRIDGE_ROOTS = {"Init", "Mathlib", "Kraken"}
+# The modules of `Bridge/` that it may import, beside its statements (`Bridge.{Sphincs,Xmss,Vm}Asm.Statement.*`) and its
+# ingested assembly (`BRIDGE_CODE`): the ELF host and layout, the signature's layout, the leanVM verifier's caller
+# contract, prepared program and memory predicates, and the `.rodata` labels.
+BRIDGE_MODS = {
+    "Bridge.Elf.ReadRegions",
+    "Bridge.Elf.ElfWitness",
+    "Bridge.Elf.Binary.Elf64",
+    "Bridge.Elf.Binary.DecodeArm",
+    "Bridge.Elf.Binary.DecodeX64",
+    "Bridge.Elf.X64.Basic",
+    "Bridge.Elf.X64.Data",
+    "Bridge.Elf.X64.Spec.Mem",
+    "Bridge.Elf.X64.Spec.Got",
+    "Bridge.Elf.X64.BinaryBridge",
+    "Bridge.Elf.Arm.Host",
+    "Bridge.Elf.Arm.Basic",
+    "Bridge.Elf.Arm.Data",
+    "Bridge.Elf.Arm.Spec.Mem",
+    "Bridge.Elf.Arm.BinaryBridge",
+    "Bridge.Elf.Infix",
+    "Bridge.Native.Sphincs.Layout",
+    "Bridge.NativeRustcX64.Rodata.Names",
+    "Bridge.NativeRustcArm.Rodata.Names",
+    "Bridge.NativeVm.Entry",
+    "Bridge.NativeVm.Entry.Data",
+    "Bridge.NativeVm.Model.Field.ScaledParams",
+    "Bridge.NativeVm.Model.Program.Prepare",
+    "Bridge.NativeVm.Transcript.Layout",
+    "Bridge.NativeRustcVm.Mem.Basic",
+    "Bridge.NativeRustcVmX64.Rodata.Names",
+    "Bridge.NativeRustcVmArm.Rodata.Names",
+}
+# The ingested assembly, by prefix.
+BRIDGE_CODE = (
+    "Bridge.NativeRustcX64.Code.",
+    "Bridge.NativeRustcArm.Code.",
+    "Bridge.NativeRustcX64.Wrapper.Code.",
+    "Bridge.NativeRustcArm.Wrapper.Code.",
+    "Bridge.NativeRustcVmX64.Code.",
+    "Bridge.NativeRustcVmArm.Code.",
+)
+# The assembly ingestion, and the roots it needs for its elaborators: imported only from the ingested assembly
+# and from the ingestion.
+BRIDGE_INGEST = {
+    "Bridge.RustcIngest.Core",
+    "Bridge.RustcIngest.Command",
+    "Bridge.RustcIngest.X64",
+    "Bridge.RustcIngest.Arm",
+}
+BRIDGE_INGEST_ROOTS = {"Lean", "Batteries"}
 
 # Proof modules named `Statement`, by path from `FORMAL_DIR`, which the fence does not read: the
-# statements they state are in `FORMAL_DIR/Statement/`.
+# statements they state are in `FORMAL_DIR/Spec/` and `FORMAL_DIR/Security/`.
 NOT_STATEMENTS = {
-    "lean_vm/tests/LeanVMTests/Statement",
+    "Proofs/lean_vm/tests/LeanVMTests/Statement",
 }
 
 # A dotted name, each component plain or in `«»` (`NativeRustcX64.Code.«Evil»`).
@@ -70,77 +134,21 @@ FORBIDDEN_STMT_BODY_PROJ = re.compile(
     r"\b(?:sorry|sorryAx|admit|admitGoal|theorem|lemma)\b|(?<![.«`'])\baxiom\b(?!['?!])"
 )
 
-PURE_ELF_STATEMENT_MODS = {
-    "Elf.ReadRegions",
-    "Elf.ElfWitness",
-    "Elf.Binary.Elf64",
-    "Elf.Binary.DecodeArm",
-    "Elf.Binary.DecodeX64",
-    "Elf.X64.Basic",
-    "Elf.X64.Data",
-    "Elf.X64.Restrict",
-    "Elf.X64.Spec.Mem",
-    "Elf.X64.Spec.Got",
-    "Elf.X64.BinaryBridge",
-    "Elf.Arm.Host",
-    "Elf.Arm.Basic",
-    "Elf.Arm.Data",
-    "Elf.Arm.Restrict",
-    "Elf.Arm.Spec.Mem",
-    "Elf.Arm.BinaryBridge",
-    "Elf.Infix",
-}
-
-PURE_SPHINCS_ASM_DATA_MODS = {
-    "Native.Bytes",
-    "Native.Codec",
-    "Native.Keccak.Words",
-    "Native.Keccak.Lanes",
-    "Native.Keccak.LittleEndian",
-    "Native.Xmss.Layout",
-    "Native.Sphincs.Layout",
-    "NativeRustcX64.Rodata.Names",
-    "NativeRustcArm.Rodata.Names",
-}
-
-PURE_VM_ASM_MODEL_MODS = {
-    "NativeVm.Entry",
-    "NativeVm.Entry.Data",
-    "NativeVm.Model.Field.ScaledParams",
-    "NativeVm.Model.Program.Prepare",
-    "NativeVm.Transcript.Layout",
-    "NativeRustcVm.Mem.Basic",
-}
-
-PURE_VM_ASM_DATA_MODS = PURE_VM_ASM_MODEL_MODS | {
-    "NativeRustcVmX64.Rodata.Names",
-    "NativeRustcVmArm.Rodata.Names",
-}
-
-SIG_CODE_INGEST_PREFIXES = (
-    "NativeRustcX64.Code.",
-    "NativeRustcArm.Code.",
-    "NativeRustcX64.Wrapper.Code.",
-    "NativeRustcArm.Wrapper.Code.",
-)
-VM_CODE_INGEST_PREFIXES = ("NativeRustcVmX64.Code.", "NativeRustcVmArm.Code.")
-CODE_INGEST_PREFIXES = SIG_CODE_INGEST_PREFIXES + VM_CODE_INGEST_PREFIXES
-
-CODE_INGEST_MODS = {
-    "RustcIngest.Core",
-    "RustcIngest.Command",
-    "RustcIngest.X64",
-    "RustcIngest.Arm",
-}
-
-BASE_STATEMENT_ROOTS = {"Mathlib", "VCVio", "CompPoly", "Statement", "Init"}
+BASE_STATEMENT_ROOTS = {"Mathlib", "VCVio", "CompPoly", "Spec", "Init"}
+# The soundness statements, whose import closure holds no honest prover (`Spec.Prover.*`, `Spec.Guest.Prover`).
+SOUNDNESS = ("Security.LeanVmSoundness", "Security.CostMachine", "Security.GuestSoundness")
 
 
 def projects(formal: str) -> list[str]:
-    return sorted(
-        d for d in os.listdir(formal)
-        if os.path.isfile(os.path.join(formal, d, "lakefile.toml"))
-    )
+    """Each project's path from `FORMAL_DIR`: `P` not in `GROUPS`, or `G/P` for `G` in `GROUPS`, with a
+    `lakefile.toml`."""
+    found = []
+    for d in sorted(os.listdir(formal)):
+        if d in GROUPS and os.path.isdir(os.path.join(formal, d)):
+            found += [f"{d}/{e}" for e in sorted(os.listdir(os.path.join(formal, d)))]
+        else:
+            found.append(d)
+    return [p for p in found if os.path.isfile(os.path.join(formal, p, "lakefile.toml"))]
 
 
 def first(name: str) -> str:
@@ -150,9 +158,11 @@ def first(name: str) -> str:
     return name.split(".")[0]
 
 
-def read_lakefiles(formal: str) -> tuple[dict[str, str], dict[str, set[str]], list[str]]:
+def read_lakefiles(formal: str) -> tuple[dict[str, set[str]], dict[str, set[str]], list[str]]:
+    """The projects declaring each module root, each project's transitive requirements, and the requirements
+    by path that name no project."""
     names = projects(formal)
-    owner: dict[str, str] = {}
+    declared: dict[str, set[str]] = {}
     direct: dict[str, set[str]] = {}
     hits: list[str] = []
     for p in names:
@@ -167,15 +177,13 @@ def read_lakefiles(formal: str) -> tuple[dict[str, str], dict[str, set[str]], li
                 roots.add(first(g))
         for exe in doc.get("lean_exe", []):
             roots.add(first(exe.get("root", exe["name"])))
-        for r in sorted(roots):
-            if r in owner and owner[r] != p:
-                hits.append(f"{path}: module root `{r}` is also declared by `{owner[r]}`")
-            owner.setdefault(r, p)
+        for r in roots:
+            declared.setdefault(r, set()).add(p)
         direct[p] = set()
         for req in doc.get("require", []):
             if "path" not in req:
                 continue
-            q = os.path.basename(os.path.normpath(os.path.join(formal, p, req["path"])))
+            q = os.path.relpath(os.path.normpath(os.path.join(formal, p, req["path"])), formal).replace(os.sep, "/")
             if q in names:
                 direct[p].add(q)
             else:
@@ -191,8 +199,7 @@ def read_lakefiles(formal: str) -> tuple[dict[str, str], dict[str, set[str]], li
 
     for p in names:
         reach(p)
-    return owner, closure, hits
-
+    return declared, closure, hits
 
 
 def parse_header(code: str) -> tuple[list[tuple[int, str, bool]], int]:
@@ -246,47 +253,49 @@ def lean_files(top: str):
                 yield os.path.join(dirpath, name)
 
 
-def is_code_ingest_module(module: str) -> bool:
-    return module.startswith(CODE_INGEST_PREFIXES)
+def allowed_in_bridge(src: str, module: str) -> bool:
+    """Whether the module `src` of `Bridge/` may import `module`. The ingested assembly is the modules of
+    `BRIDGE_CODE` and those that import them all (`Bridge.NativeRustcX64.Code`)."""
+    if first(module) in BRIDGE_ROOTS or module.startswith(("Spec.", "Bridge.SphincsAsm.Statement.", "Bridge.XmssAsm.Statement.", "Bridge.VmAsm.Statement.")):
+        return True
+    if module in BRIDGE_MODS or module.startswith(BRIDGE_CODE):
+        return True
+    ingests = src in BRIDGE_INGEST or f"{src}.".startswith(BRIDGE_CODE)
+    return ingests and (module in BRIDGE_INGEST or first(module) in BRIDGE_INGEST_ROOTS)
 
 
-def allowed_in_statement(project: str, root: str, module: str, is_all: bool, from_code_ingest: bool = False) -> bool:
+def allowed_in_statement(project: str, root: str, module: str, is_all: bool) -> bool:
     parts = module.split(".")
     mod_root = parts[0]
-    if project == "Statement":
+    if project == "Spec":
         if is_all:
-            return module.startswith("Statement.Data.")
-        return module == "Std.Data.HashMap" or module.startswith("Statement.")
+            return module.startswith("Spec.Data.")
+        return module == "Std.Data.HashMap" or module.startswith("Spec.")
     if is_all:
         return False
+    if project == "Security":
+        return module == "Std.Data.HashMap" or module.startswith(("Spec.", "Security."))
     if mod_root in BASE_STATEMENT_ROOTS:
         return True
-    if len(parts) >= 3 and parts[0] == root and parts[1] == "Statement":
-        return True
-    if project == "lean_sig_asm" and root in ("SphincsAsm", "XmssAsm"):
-        data_mods, code_prefixes = PURE_SPHINCS_ASM_DATA_MODS, SIG_CODE_INGEST_PREFIXES
-    elif project == "lean_vm_asm" and root == "VmAsm":
-        data_mods, code_prefixes = PURE_VM_ASM_DATA_MODS, VM_CODE_INGEST_PREFIXES
-    else:
-        return False
-    return (
-        mod_root == "Kraken"
-        or module in PURE_ELF_STATEMENT_MODS
-        or module in data_mods
-        or module.startswith(code_prefixes)
-        or (from_code_ingest and (module in CODE_INGEST_MODS or mod_root in ("Lean", "Batteries")))
-    )
+    return len(parts) >= 3 and parts[0] == root and parts[1] == "Statement"
 
 
-def build_module_index(formal: str) -> dict[str, str]:
-    index: dict[str, str] = {}
+def module_name(formal: str, p: str, path: str) -> str:
+    top = formal if p in BASES else os.path.join(formal, p)
+    return os.path.splitext(os.path.relpath(path, top))[0].replace(os.sep, ".")
+
+
+def build_module_index(formal: str) -> tuple[dict[str, tuple[str, str]], list[str]]:
+    """Each module with a file, with its file and project; and a module whose file two projects hold."""
+    index: dict[str, tuple[str, str]] = {}
+    hits: list[str] = []
     for p in projects(formal):
-        p_dir = os.path.join(formal, p)
-        for path in lean_files(p_dir):
-            rel = os.path.relpath(path, p_dir)
-            mod = os.path.splitext(rel)[0].replace(os.sep, ".")
-            index[mod] = path
-    return index
+        for path in lean_files(os.path.join(formal, p)):
+            mod = module_name(formal, p, path)
+            if mod in index and index[mod][1] != p:
+                hits.append(f"{path}: module `{mod}` is also a file of `{index[mod][1]}`")
+            index.setdefault(mod, (path, p))
+    return index, hits
 
 
 def _glob_to_regex(pat: str) -> re.Pattern[str]:
@@ -352,10 +361,10 @@ def codeowners_for(rel_path: str, rules: list[tuple[re.Pattern[str], list[str]]]
 
 def statement_files(formal: str, p: str, p_dir: str) -> list[tuple[str, str]]:
     """The statement files of project `p`, each with its root (the first component of its path in
-    `p`): all of `formal/Statement`; elsewhere each file under a `Statement/` directory at any depth,
+    `p`): all of a project of `BASES`; elsewhere each file under a `Statement/` directory at any depth,
     and each `<Root>/Statement.lean`, except those under a path in `NOT_STATEMENTS`."""
-    if p == "Statement":
-        return [("Statement", path) for path in lean_files(p_dir)]
+    if p in BASES:
+        return [(os.path.relpath(path, p_dir).split(os.sep)[0], path) for path in lean_files(p_dir)]
     found: list[tuple[str, str]] = []
     for dirpath, dirnames, filenames in os.walk(p_dir):
         dirnames[:] = sorted(
@@ -374,66 +383,95 @@ def statement_files(formal: str, p: str, p_dir: str) -> list[tuple[str, str]]:
     return found
 
 
+def in_statement_dir(path: str) -> bool:
+    """Whether `path` is under a `Statement/` directory or is a `Statement.lean`."""
+    return "Statement" in os.path.normpath(path).split(os.sep)[:-1] or os.path.basename(path) == "Statement.lean"
+
+
+def statement_roots(formal: str, p: str) -> set[str]:
+    """The roots `<Root>` of `p`'s `<Root>/Statement/` directories and `<Root>/Statement.lean` files."""
+    p_dir = os.path.join(formal, p)
+    return {root for root, path in statement_files(formal, p, p_dir) if in_statement_dir(os.path.relpath(path, p_dir))}
+
+
+def witnesses(formal: str, p_dir: str, root: str) -> list[str]:
+    """The root witness files of a statement root in a project: `<Root>.lean` and `<Root>/*.lean`."""
+    found = [os.path.join(p_dir, f"{root}.lean")]
+    root_dir = os.path.join(p_dir, root)
+    if os.path.isdir(root_dir):
+        found += [os.path.join(root_dir, n) for n in sorted(os.listdir(root_dir)) if n.endswith(".lean")]
+    return [os.path.abspath(f) for f in found if os.path.isfile(f)]
+
+
 def rel_to(formal: str, path: str) -> str:
     return os.path.relpath(path, formal).replace(os.sep, "/")
 
 
-def check_statement_body(path: str, body: str, body_line: int, pattern: re.Pattern[str], hits: list[str]) -> None:
-    for off, line_text in enumerate(body.split("\n")):
-        m = pattern.search(line_text)
-        if m:
-            hits.append(f"{path}:{body_line + off}: statement module forbids `{m.group(0)}` in body")
-
-
-def scan_with_closure(formal: str) -> tuple[list[str], list[str]]:
-    owner, closure, hits = read_lakefiles(formal)
-    mod_index = build_module_index(formal)
+def scan_with_closure(formal: str) -> tuple[list[str], list[str], list[str]]:
+    """The hits, the files the fence reads or guards, and those of them that CODEOWNERS must cover."""
+    declared, closure, hits = read_lakefiles(formal)
+    mod_index, dup_hits = build_module_index(formal)
+    hits += dup_hits
     imports_cache: dict[str, list[tuple[int, str, bool]]] = {}
     guarded_paths: set[str] = set()
-    checked_model_paths: set[str] = set()
+    owned_paths: set[str] = set()
+    names = projects(formal)
 
     def get_imports(path: str) -> list[tuple[int, str, bool]]:
         if path not in imports_cache:
             imports_cache[path] = header_imports(path)
         return imports_cache[path]
 
-    for p in projects(formal):
+    def owner(module: str) -> str | None:
+        if module in mod_index:
+            return mod_index[module][1]
+        found = declared.get(first(module), set())
+        return next(iter(found)) if len(found) == 1 else None
+
+    for p in names:
         p_dir = os.path.join(formal, p)
         # 1. Layering check across every .lean file in project `p`
         for path in lean_files(p_dir):
             for line, module, _is_all in get_imports(path):
-                q = owner.get(first(module))
+                q = owner(module)
                 if q is not None and q not in closure[p]:
                     hits.append(f"{path}:{line}: imports `{module}` from `{q}`, which `{p}` does not require")
 
-        # 2. Statement import-fence, transitive-closure, and body check for `formal/Statement`, any
-        #    `Statement/` directory in project `p`, and any `formal/P/<Root>/Statement.lean`.
+        # 2. Statement import-fence, transitive-closure, and body check for the projects of `BASES`, any
+        #    `Statement/` directory in project `p`, and any `<Root>/Statement.lean` of it.
         stmt_files = statement_files(formal, p, p_dir)
-        for entry in sorted({root for root, _ in stmt_files}) if p != "Statement" else []:
-            # Guard adjacent root witness files (e.g. `SphincsAsm/{X64,Arm}.lean` or `<Root>.lean`).
-            root_lean = os.path.join(p_dir, f"{entry}.lean")
-            if os.path.isfile(root_lean):
-                guarded_paths.add(os.path.abspath(root_lean))
-            root_dir = os.path.join(p_dir, entry)
-            for name in sorted(os.listdir(root_dir)):
-                cand_witness = os.path.join(root_dir, name)
-                if name.endswith(".lean") and os.path.isfile(cand_witness):
-                    guarded_paths.add(os.path.abspath(cand_witness))
-            if p == "lean_vm_asm" and entry == "VmAsm":
-                guarded_paths.update(os.path.abspath(path) for path in lean_files(os.path.join(root_dir, "Witness")))
+        if p in CODEOWNED:
+            # Guard every file of `p` and the root witnesses of its statements in every other project
+            # (`SphincsAsm/{X64,Arm}.lean`).
+            for dirpath, dirnames, filenames in os.walk(p_dir):
+                dirnames[:] = sorted(d for d in dirnames if d != ".lake")
+                owned_paths.update(os.path.abspath(os.path.join(dirpath, n)) for n in filenames)
+            for root in sorted(statement_roots(formal, p)):
+                for q in names:
+                    if q not in BASES:
+                        owned_paths.update(witnesses(formal, os.path.join(formal, q), root))
+        elif p not in BASES:
+            for root in sorted({root for root, _ in stmt_files}):
+                guarded_paths.update(witnesses(formal, p_dir, root))
 
         for root, path in stmt_files:
             guarded_paths.add(os.path.abspath(path))
             imports, body, body_line = header_imports_and_body(path)
-            body_pat = FORBIDDEN_STMT_BODY_BASE if p == "Statement" else FORBIDDEN_STMT_BODY_PROJ
-            check_statement_body(path, body, body_line, body_pat, hits)
-            # BFS over direct and transitive local imports
-            queue: list[tuple[str, int, str, bool, bool, list[str]]] = [
-                (path, line, module, is_all, False, []) for line, module, is_all in imports
+            proj_body = p not in BASES or (p == "Bridge" and in_statement_dir(os.path.relpath(path, p_dir)))
+            body_pat = FORBIDDEN_STMT_BODY_PROJ if proj_body else FORBIDDEN_STMT_BODY_BASE
+            for off, line_text in enumerate(body.split("\n")):
+                m = body_pat.search(line_text)
+                if m:
+                    hits.append(
+                        f"{path}:{body_line + off}: statement module forbids `{m.group(0)}` in body"
+                    )
+            # BFS over direct and transitive local imports, stopping at the modules of `BASES`
+            queue: list[tuple[str, int, str, bool, list[str]]] = [
+                (path, line, module, is_all, []) for line, module, is_all in imports
             ]
-            seen: set[tuple[str, bool]] = set()
+            seen: set[str] = set()
             while queue:
-                src_path, line, module, is_all, in_code, via = queue.pop(0)
+                src_path, line, module, is_all, via = queue.pop(0)
                 kind = "import all" if is_all else "import"
                 chain = f" (transitively via {' -> '.join(via)})" if via else ""
                 if "«" in module:
@@ -441,56 +479,72 @@ def scan_with_closure(formal: str) -> tuple[list[str], list[str]]:
                         f"{src_path}:{line}: statement module forbids `{kind} {module}`, a name written with «»{chain}"
                     )
                     continue
-                if not allowed_in_statement(p, root, module, is_all, from_code_ingest=in_code):
+                if p == "Bridge":
+                    # The walk stops at the modules of `BASES`: `src_path` is the file itself.
+                    allowed = not is_all and allowed_in_bridge(module_name(formal, p, src_path), module)
+                else:
+                    allowed = allowed_in_statement(p, root, module, is_all)
+                if not allowed:
                     hits.append(
                         f"{src_path}:{line}: statement module forbids `{kind} {module}`{chain}"
                     )
                     continue
-                next_in_code = in_code or is_code_ingest_module(module)
-                key = (module, next_in_code)
-                if key in seen:
+                if module in seen:
                     continue
-                seen.add(key)
-                target_path = mod_index.get(module)
-                if target_path is not None:
-                    guarded_paths.add(os.path.abspath(target_path))
-                    if module in PURE_VM_ASM_MODEL_MODS and target_path not in checked_model_paths:
-                        _, body, body_line = header_imports_and_body(target_path)
-                        check_statement_body(target_path, body, body_line, FORBIDDEN_STMT_BODY_PROJ, hits)
-                        checked_model_paths.add(target_path)
-                    for tline, tmod, tall in get_imports(target_path):
-                        queue.append((target_path, tline, tmod, tall, next_in_code, via + [module]))
+                seen.add(module)
+                target = mod_index.get(module)
+                if target is not None and target[1] not in BASES:
+                    guarded_paths.add(os.path.abspath(target[0]))
+                    for tline, tmod, tall in get_imports(target[0]):
+                        queue.append((target[0], tline, tmod, tall, via + [module]))
 
         # Guard pinned assembly hashes and LeanVM's root witness if present.
         sha_path = os.path.join(p_dir, "rustc", "SHA256SUMS")
         if os.path.isfile(sha_path):
             guarded_paths.add(os.path.abspath(sha_path))
-        if p == "lean_vm":
+        if p == "Proofs/lean_vm":
             root_vm = os.path.join(p_dir, "LeanVM.lean")
             if os.path.isfile(root_vm):
                 guarded_paths.add(os.path.abspath(root_vm))
+
+    # 3. The soundness statements import no honest prover, transitively.
+    for root in SOUNDNESS:
+        if root not in mod_index:
+            hits.append(f"{formal}: soundness statement `{root}` has no file")
+            continue
+        queue = [(root, [root])]
+        seen = {root}
+        while queue:
+            module, via = queue.pop(0)
+            path = mod_index[module][0]
+            for line, dep, _is_all in get_imports(path):
+                if dep.startswith("Spec.Prover.") or dep == "Spec.Guest.Prover":
+                    hits.append(f"{path}:{line}: soundness statement `{root}` imports `{dep}` (via {' -> '.join(via)})")
+                elif dep in mod_index and dep not in seen:
+                    seen.add(dep)
+                    queue.append((dep, via + [dep]))
 
     for tool in ("statement-scan.py", "escape-scan.py", "lakefile-scan.py", "kernel-replay.sh", "KernelReplay.lean"):
         tool_path = os.path.join(formal, "tools", tool)
         if os.path.isfile(tool_path):
             guarded_paths.add(os.path.abspath(tool_path))
 
-    return hits, sorted(guarded_paths)
+    owned_paths |= {g for g in guarded_paths if rel_to(formal, g).startswith(tuple(f"{c}/" for c in CODEOWNED))}
+    return hits, sorted(guarded_paths | owned_paths), sorted(owned_paths)
 
 
 def scan(formal: str) -> list[str]:
-    hits, _ = scan_with_closure(formal)
+    hits, _, _ = scan_with_closure(formal)
     return hits
 
 
-def check_codeowners(formal: str, codeowners_path: str, guarded_paths: list[str]) -> list[str]:
+def check_codeowners(formal: str, codeowners_path: str, owned_paths: list[str]) -> list[str]:
     if not os.path.isfile(codeowners_path):
         return [f"{codeowners_path}: CODEOWNERS file not found"]
     rules = parse_codeowners(codeowners_path)
     repo_root = os.path.dirname(os.path.abspath(formal))
     hits: list[str] = []
-    targets = [p for p in guarded_paths if rel_to(formal, p).split("/", 1)[0] in CODEOWNED]
-    for abs_path in sorted(set(targets)):
+    for abs_path in sorted(set(owned_paths)):
         rel = os.path.relpath(abs_path, repo_root).replace(os.sep, "/")
         if rel.startswith("../"):
             continue
@@ -528,9 +582,9 @@ def main(args: list[str]) -> int:
         print("usage: statement-scan.py [--codeowners PATH] [--list-closure] FORMAL_DIR", file=sys.stderr)
         return 2
     formal = pos[0]
-    hits, guarded = scan_with_closure(formal)
+    hits, guarded, owned = scan_with_closure(formal)
     if codeowners_path is not None:
-        hits += check_codeowners(formal, codeowners_path, guarded)
+        hits += check_codeowners(formal, codeowners_path, owned)
     if list_closure:
         repo_root = os.path.dirname(os.path.abspath(formal))
         for p in guarded:

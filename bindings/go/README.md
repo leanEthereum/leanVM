@@ -6,7 +6,7 @@ Go bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their aggr
 
 <!-- x-release-please-start-version -->
 ```sh
-go get leanvm.org/go@v0.23.0
+go get leanvm.org/go@v0.24.0
 ```
 <!-- x-release-please-end -->
 
@@ -33,8 +33,8 @@ Without the flag, a plain `go build` on `amd64` with GNU `ld` gives a binary tha
 Check a linked binary with the Lean checker, which fails on rewritten instructions (`check-linked-elf-arm` on `arm64`):
 
 ```sh
-(cd formal/lean_sig_asm && lake build check-linked-elf-x64)
-formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64 --wrappers checked ./your-binary
+(cd formal/Proofs/lean_sig_asm && lake build check-linked-elf-x64)
+formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-x64 --wrappers checked ./your-binary
 ```
 
 ## Example
