@@ -133,7 +133,7 @@ def lBadIdx : List ℕ :=
       val% «main_loop3» "signed2[1]"]
 
 /-- `sp_layer`'s bad values' indices: the one-time key's stream, the cells the chains' ends land on. -/
-def spBadIdx : List ℕ := (List.range 47).map (val% «sp_layer» "grid[0]" + ·) ++ [val% «sp_layer» "grid[47]"]
+def spBadIdx : List ℕ := (List.range 48).map (val% «sp_layer» "grid[0]" + ·) ++ [val% «sp_layer» "grid[48]"]
 
 /-- **The values whose placed writes are not fresh slots**, by function: the hinted grids and claim cells. -/
 def badList (f : FnId) : List V :=
