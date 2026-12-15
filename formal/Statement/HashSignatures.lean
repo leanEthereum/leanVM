@@ -5,14 +5,13 @@ public import Statement.Fast.Keccak
 /-!
 # Hash-based signatures: what leanXMSS and leanSPHINCS share, and leanXMSS's values
 
-Both schemes' messages (`Message`, 40 bytes), big-endian bytes (`bigEndian`), FIPS 205's compressed
-address (`address`), and SHAKE256 over a permutation `π` in any monad
-(`HashSig.OverPermutation.shake256`). The rest is leanXMSS's: its 20-byte values (`Digest`,
+Both schemes' messages (`Message`, 40 bytes), big-endian bytes (`bigEndian`) and FIPS 205's
+compressed address (`address`). The rest is leanXMSS's: its 20-byte values (`Digest`,
 `PublicParameter`), their bytes (`littleEndianBytes`, `ofLittleEndianBytes`, `digestsPayload`,
 `digestsOfPayload`), its digits (`digestDigits`), its tweakable hash's input and truncation
-(`hasherInput`, `truncateHash`), and over `π` the hash `H` (`keccakHash`) and its chains, paths and
-tree (`walkChain`, `foldPath`, `buildTree`). leanSPHINCS is stated on byte strings
-(`Statement/LeanSphincs.lean`).
+(`hasherInput`, `truncateHash`), and over a permutation `π` of the Keccak state in any monad the
+hash `H` (`keccakHash`) and its chains and paths (`walkChain`, `foldPath`). leanSPHINCS is stated on
+byte strings (`Statement/LeanSphincs.lean`).
 -/
 
 @[expose] public section
@@ -134,16 +133,6 @@ def foldPath {m : Type → Type} [Monad m] (node : Nat → Nat → HashInput →
         (if leafIndex.testBit l then nodePayload (siblingAtLevel l) current
           else nodePayload current (siblingAtLevel l))
 
-/-- Node `index` at level `level` of the Merkle tree over the leaves `leaf i`: the node at level
-`l + 1` is `node l index` of its two children. -/
-def buildTree {m : Type → Type} [Monad m] (leaf : Nat → m Digest)
-    (node : Nat → Nat → HashInput → m Digest) : Nat → Nat → m Digest
-  | 0, index => leaf index
-  | l + 1, index => do
-      let left ← buildTree leaf node l (2 * index)
-      let right ← buildTree leaf node l (2 * index + 1)
-      node l index (nodePayload left right)
-
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The hash `H`**: Keccak-256 over the permutation `π` (`keccak256With`), its digest's 32 bytes
@@ -151,41 +140,6 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 def keccakHash (input : HashInput) : m HashOutput :=
   (fun digest ↦ BitVec.ofNat 256 ((digestBytes digest).foldr (fun b acc ↦ b.toNat + 256 * acc) 0))
     <$> keccak256With π input
-
-/-! ## SHAKE256 -/
-
-open LeanVM.Protocol.KeccakHash (rate absorbBlockWith wordBytes)
-
-/-- SHAKE256's last block: the remaining `0` to `135` bytes, `0x1F` after them, zeros, and `0x80`
-XORed into the block's last byte. -/
-def shakePadBlock (remainingBytes : List UInt8) : List UInt8 :=
-  ((remainingBytes ++ List.replicate (rate - remainingBytes.length) 0).modify
-      remainingBytes.length (· ^^^ 0x1F)).modify (rate - 1) (· ^^^ 0x80)
-
-/-- Absorb `data` with SHAKE256's padding: `wholeBlockCount` whole blocks, then the padded last
-block. -/
-def shakeAbsorbWith : (wholeBlockCount : Nat) → KeccakState → List UInt8 → m KeccakState
-  | 0, state, data => absorbBlockWith π state (shakePadBlock data)
-  | wholeBlockCount + 1, state, data => do
-    let state ← absorbBlockWith π state (data.take rate)
-    shakeAbsorbWith wholeBlockCount state (data.drop rate)
-
-/-- A state's rate, its first `136` bytes. -/
-def rateBytes (state : KeccakState) : List UInt8 :=
-  (List.range 17).flatMap fun i ↦ wordBytes (LeanVM.Semantics.Keccak.lane state i)
-
-/-- The rate of `state`, then `more` times `π` and the rate of the new state. -/
-def squeezeWith : (more : Nat) → KeccakState → m (List UInt8)
-  | 0, state => pure (rateBytes state)
-  | more + 1, state => do
-    let rest ← squeezeWith more (← π state)
-    pure (rateBytes state ++ rest)
-
-/-- **SHAKE256** (FIPS 202) over the permutation `π`: the first `outputBytes` bytes of its
-output. -/
-def shake256 (input : HashInput) (outputBytes : Nat) : m (List UInt8) := do
-  let state ← shakeAbsorbWith π (input.length / rate) (Vector.replicate 25 0) input
-  return (← squeezeWith π ((outputBytes - 1) / rate) state).take outputBytes
 
 end OverPermutation
 

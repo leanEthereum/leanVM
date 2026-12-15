@@ -1,14 +1,17 @@
 module
 
 public import Common.KnownAnswers
+public import LeanSphincs.Signer
+public import LeanXmss.Signer
 
 @[expose] public section
 
 /-!
-# The crates' known answers against the statement's signature schemes
+# The crates' known answers against the signature schemes
 
-`signature-kat DIR` runs the statement's signature schemes, compiled over Keccak-f[1600], on the
-crates' known answers (`DIR` is this repository's `crates`):
+`signature-kat DIR` runs the schemes' signers (`LeanSphincs/Signer.lean`, `LeanXmss/Signer.lean`)
+and the statement's verifiers, compiled over Keccak-f[1600], on the crates' known answers (`DIR` is
+this repository's `crates`):
 
 * leanSPHINCS's key generation, signer and verifier on its known answer
   (`crates/lean_sphincs/tests/lean_sphincs/known_answer.hex`, given as a second argument): the

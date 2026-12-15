@@ -63,16 +63,6 @@ theorem foldPath_natural (node : Nat → Nat → HashInput → m Digest) (index 
   | l + 1, value => by
     simp only [foldPath, hbind, foldPath_natural node index path l]
 
-omit [LawfulMonad m] [LawfulMonad n] in
-include hbind in
-theorem buildTree_natural (leaf : Nat → m Digest) (node : Nat → Nat → HashInput → m Digest) :
-    ∀ (level index : Nat),
-      φ (buildTree leaf node level index) =
-        buildTree (fun i ↦ φ (leaf i)) (fun l i x ↦ φ (node l i x)) level index
-  | 0, _ => rfl
-  | l + 1, index => by
-    simp only [buildTree, hbind, buildTree_natural leaf node l]
-
 end Natural
 
 end HashSig.OverPermutation

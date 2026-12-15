@@ -24,9 +24,18 @@ path = "../Statement"
 name = "common"
 path = "../common"
 
-# The crates' known answers on the statement's schemes, compiled (cli/SignatureKat.lean):
-# leanSPHINCS's known answer on its key generation, signer and verifier, and leanXMSS's known answer
-# on its verifier, public parameter and one-time signer. The gate's `lean_sphincs` stage and the
+# leanXMSS's signer, which `signature-kat` runs.
+[[require]]
+name = "lean-xmss-security"
+path = "../lean_xmss"
+
+# leanSPHINCS's key generation and signer (`LeanSphincs/Signer.lean`), read by no theorem.
+[[lean_lib]]
+name = "LeanSphincs"
+
+# The crates' known answers on the schemes, compiled (cli/SignatureKat.lean): leanSPHINCS's known
+# answer on its key generation, signer and the statement's verifier, and leanXMSS's known answer on
+# its verifier, public parameter and one-time signer. The gate's `lean_sphincs` stage and the
 # `lean-sphincs-formalization` job build and run it.
 [[lean_exe]]
 name = "signature-kat"

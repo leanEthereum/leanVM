@@ -13,6 +13,7 @@ public import Common.ByteArray
 public import Common.Codec
 public import Common.MessageValue
 public import Common.KnownAnswers
+public import Common.Shake256
 public import Common.RandomPermutation
 public import Common.Probability
 public import Common.FieldModulus

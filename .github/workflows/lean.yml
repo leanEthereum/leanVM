@@ -247,7 +247,7 @@ jobs:
       # The statement's leanSPHINCS key generation, signer and verifier, and leanXMSS's one-time signer, on the crates'
       # known answers: the only check of leanSPHINCS's key generation and signer against a source the code under test
       # did not write.
-      - name: The crates' known answers on the statement's schemes (signature-kat)
+      - name: The crates' known answers on the schemes (signature-kat)
         working-directory: formal/lean_sphincs
         run: |
           lake build signature-kat

@@ -2,6 +2,7 @@ import Statement.LeanSphincs
 import Statement.LeanXmss
 import Statement.Fast.Keccak
 import Common.KnownAnswers
+import LeanXmss.Signer
 import LeanVM.Cli.Common
 
 /-!

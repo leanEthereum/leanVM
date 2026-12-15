@@ -285,7 +285,7 @@ lean_sphincs() {
     step "lean_sphincs: signature-kat, built"
     python3 -I lake-build.py lean_sphincs signature-kat || fail "lean_sphincs: signature-kat does not build"
   fi
-  bg "lean_sphincs: the crates' known answers on the statement's leanSPHINCS key generation, signer and verifier, and leanXMSS's one-time signer (signature-kat)" \
+  bg "lean_sphincs: the crates' known answers on leanSPHINCS's key generation, signer and the statement's verifier, and leanXMSS's one-time signer (signature-kat)" \
     capped lean_sphincs/.lake/build/bin/signature-kat ../crates ../crates/lean_sphincs/tests/lean_sphincs/known_answer.hex
 }
 
