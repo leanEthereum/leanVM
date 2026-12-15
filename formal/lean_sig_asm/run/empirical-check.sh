@@ -23,6 +23,9 @@
 #   formal/lean_sig_asm/run/empirical-check.sh [--callers native,go,python,node]
 set -euo pipefail
 
+# gdb (`capture_live_snapshot.py`) must not fetch debug info over the network.
+unset DEBUGINFOD_URLS
+
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 native=$(cd "$here/.." && pwd)
 root=$(cd "$native/../.." && pwd)
