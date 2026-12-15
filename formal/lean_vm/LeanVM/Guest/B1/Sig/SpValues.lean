@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SharedSph
 public import LeanVM.Guest.B1.Sig.SphincsRef
+import LeanVM.Guest.B1.Sig.Addr
 import LeanVM.Guest.Value.Tower
 import LeanVM.Facts.Lanes
 import Mathlib.Tactic.IntervalCases
@@ -414,15 +415,10 @@ theorem adrT {layer tree type kp w2 w3 : ℕ} (hl : layer < 256) (hty : type < 2
 theorem eval_inner (z v : ℕ) (hz : z < 256) :
     (spInner z v : Tm SphName).eval ρ = eOfNat192 (2 ^ 40 * z ^^^ 2 ^ 48 * be4 v) := by
   have h1 : 2 ^ 48 * be4 v < 2 ^ 128 := by have := be4_lt v; omega
-  by_cases h0 : z = 0
-  · subst h0
-    simp only [spInner, ↓reduceIte, Tm.eval]
-    show wordN (spBeWord v) = _
-    rw [wordN_eq (by have := spBeWord_lt v; omega), spBeWord_eq, Nat.mul_zero, Nat.zero_xor]
-  · simp only [spInner, h0, ↓reduceIte, Tm.eval]
-    show wordN (z * 2 ^ 40) + wordN (spBeWord v) = _
-    rw [wordN_eq (by omega), wordN_eq (by have := spBeWord_lt v; omega), ← eOfNat192_xor, spBeWord_eq,
-      Nat.mul_comm z]
+  show wordN (adrsW z v) = _
+  rw [wordN_adrsW hz, show beW v = spBeWord v from rfl]
+  rw [wordN_eq (by omega), wordN_eq (by have := spBeWord_lt v; omega), ← eOfNat192_xor, spBeWord_eq,
+    Nat.mul_comm z]
 
 theorem indexWord_eq (v : ℕ) : Prover.indexWord v = eOfNat192 (2 ^ 48 * be4 v) := by
   rw [Prover.indexWord, cellOfBytes_eq]

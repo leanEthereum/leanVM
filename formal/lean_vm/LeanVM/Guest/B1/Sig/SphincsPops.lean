@@ -183,7 +183,7 @@ def runE {Y : Type} (n : ℕ) (f : ℕ → Y) : List (Tm Y) := (List.range n).ma
 /-- `sp_layer`'s expected pops: its counter's bytes in the exponent, its grid but the last cell, its
 digits, every chain's start, then each digit's dispatch, which pops nothing. -/
 def slEx : List (PopExp LName) :=
-  [.item "sp_ctr" (runE 4 .ctr), .item "sp_stream" (runE (spLast - gridStart) .st),
+  [.item "sp_ctr" (runE 4 .ctr), .item "sp_stream" (runE (spLast - gridStart - 1) fun j => .st (j + 1)),
     .item "sp_digits" (runE spV .dig), .item "wots_chain" (runE (2 * spV) .start)] ++
     (List.range spV).map fun i => .mat (.v (.dig i)) 16 fun _ => []
 
@@ -262,7 +262,7 @@ FORS trees, then each layer's path siblings, its call and its window's dispatch;
 def sphEx : List (PopExp SphName) :=
   [runI "sp_claim" 13 .h, runI "sp_rand" 2 .rnd, runI "sp_junk" 5 .junk, runI "sp_edges" 8 .edge,
     runI "sp_index" 14 .hx, runI "sp_index_windows" 5 .win, runI "sp_fors_windows" (2 * spTrees) .fw,
-    runI "sp_roots" (spRootsLast - gridStart) .rg] ++ (List.range spTrees).flatMap sphForsEx ++
+    runI "sp_roots" (spRootsLast - gridStart - 1) fun j => .rg (j + 1)] ++ (List.range spTrees).flatMap sphForsEx ++
   [runI "sp_sibs" 10 (.sib 0), .call, matN (.win 0) 32, runI "sp_sibs" 10 (.sib 1), .call, matN (.win 1) 32,
     runI "sp_sibs" 40 (.sib 2), .call, runI "sp_top_q" 21 .q, matN (.win 2) 128, matN (.win 3) 128,
     matN (.win 4) 64]
@@ -342,7 +342,7 @@ theorem expPops_map_nc {α : Type} {ρ : X → E} (f : α → PopExp X) (hf : �
 /-- **`sp_layer`'s entries are its four runs**: the digits' dispatches pop nothing. -/
 theorem slPops_eq (ρ : LName → E) :
     slPops ρ = [("sp_ctr", (runE 4 LName.ctr).map (Tm.eval ρ)),
-      ("sp_stream", (runE (spLast - gridStart) LName.st).map (Tm.eval ρ)),
+      ("sp_stream", (runE (spLast - gridStart - 1) fun j => LName.st (j + 1)).map (Tm.eval ρ)),
       ("sp_digits", (runE spV LName.dig).map (Tm.eval ρ)),
       ("wots_chain", (runE (2 * spV) LName.start).map (Tm.eval ρ))] := by
   have h0 : ((List.range spV).map fun i => (PopExp.mat (Tm.v (LName.dig i)) 16 fun _ => [] : PopExp LName)).length
