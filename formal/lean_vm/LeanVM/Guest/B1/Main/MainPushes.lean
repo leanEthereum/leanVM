@@ -305,7 +305,7 @@ theorem rawX_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation 
     show gen ^ (slotsOf (xPlan s w)).getD i 0 = _
     rw [rawXD_slot hi, gen_pow_count']
   rw [l2Pops, e]
-  exact (SameStreams.refl [_]).append (Sig.xmssPops_sameStreams _ _ _ _)
+  exact (SameStreams.refl [_]).append (Sig.xmssPops_sameStreams _ _ _)
 
 end
 end LeanVM.Guest.B1.Main

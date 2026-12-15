@@ -262,7 +262,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
       (by unfold ordG; omega) c2 (fun x hx => ?_)
       (fun hne => by simpa [l2Args] using hguard3 hne)
     obtain ⟨h1, h2⟩ := l3_stepC hX hx
-    obtain ⟨cl, e, sig, hout⟩ := hX _ hx
+    obtain ⟨cl, sig, hout⟩ := hX _ hx
     obtain ⟨s, hbl, hl, -⟩ := rawX_of_out hm hout _ _ _ _ rfl
     exact ⟨⟨h1, s, hbl, hl⟩, h2⟩
   · -- raw leanSPHINCS
