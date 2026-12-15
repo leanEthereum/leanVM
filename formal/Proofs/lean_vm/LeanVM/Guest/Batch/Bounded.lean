@@ -7,6 +7,7 @@
 
 module
 
+public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Guest.Batch.Def
 public import Common.RandomPermutation
 

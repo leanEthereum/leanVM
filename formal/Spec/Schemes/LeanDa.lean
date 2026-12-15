@@ -17,9 +17,9 @@ namespace LeanDa
 
 export LeanVM.Parameters (K E K.ofBits K.ofLane K.lane)
 open LeanVM.Parameters (K.toBytes ofK)
-open LeanVM.Semantics (KeccakState)
+open LeanVM.Semantics (KeccakState keccakF1600)
 open LeanVM.Protocol (Digest256)
-open LeanVM.Protocol.KeccakHash (keccak256With digestBytes)
+open LeanVM.Protocol.KeccakHash (keccak256With keccak256 digestBytes)
 open LeanVM.Protocol.Compile (squeeze seedInput)
 
 /-- The point of index `b` of an additive domain: `Σ_c b_c e_c` with `e_c = x^c`, the basis of
@@ -42,12 +42,12 @@ matrix of `r` rows.
   `128 i + j`, the positions of the erasure code commitment.
 * **The commitment**. The rows are padded to `maxRows` with zero codewords. A cell's digest is
   the hash of its symbols' bytes, each symbol its two limbs' little-endian bytes, `y^0` first. Each
-  padded row, a blob, has the Merkle root of its `128` cell digests (`blobRootWith`), a padding
+  padded row, a blob, has the Merkle root of its `128` cell digests (`blobRoot`), a padding
   row's that of the zero codeword. A tree hashes neighbours in pairs, level by level. The
   commitment hashes the root of the tree over the padded rows' blob roots with the row count, a
-  32-byte little-endian word (`commitCellsWith`, `countDigest`).
+  32-byte little-endian word (`commitCells`, `countDigest`).
 * **Membership** (the guest program's `da_vector`). The root's challenge `z ∈ E`
-  (`membershipChallengeWith`) gives the dual codeword `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))`
+  (`membershipChallenge`) gives the dual codeword `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))`
   on the domain (Annex D, eq. dual-product, at the challenges `z^(2^j)`), with
   `Ŵ_j = W_j / W_j(e_j)` the normalized subspace polynomial of the span of `e_0 … e_(j-1)`,
   `W_j(x) = ∏_u (x + u)` over that span. A matrix passes when every row, its symbols as words of
@@ -108,8 +108,8 @@ def cellsOfRows (rows : List (List Symbol)) : Fin (rows.length * cellsPerRow) �
 
 /-! ### The commitment
 
-The commitment and the membership challenge over a permutation `π` in any monad, the hash
-Keccak-256 over `π`, or over `Id` the deployed algorithm (`commitCells`). -/
+The commitment over a permutation `π`, the hash Keccak-256 over `π`, and the membership challenge
+over Keccak-f[1600]. -/
 
 /-- A cell's bytes: its symbols' sixteen bytes in order (`Symbol.toBytes`). -/
 def cellBytes (cell : Cell) : List UInt8 := (List.ofFn cell).flatMap Symbol.toBytes
@@ -126,50 +126,36 @@ def paddedCell {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) (i j : Nat) : 
 /-- The label of the membership challenge's transcript. -/
 def membershipLabel : List UInt8 := "leanDA/rs-membership/v1".toUTF8.toList
 
-section Monadic
+/-- Keccak-256 over the permutation `π`. -/
+def keccakOver (π : KeccakState → KeccakState) (data : List UInt8) : Digest256 :=
+  Id.run (keccak256With (fun s ↦ pure (π s)) data)
 
-variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
-
-def merkleLevelUpWith (nodeAt : Nat → m Digest256) (i : Nat) : m Digest256 := do
-  let a ← nodeAt (2 * i)
-  let b ← nodeAt (2 * i + 1)
-  keccak256With π (digestBytes a ++ digestBytes b)
-
-/-- The root of the Merkle tree over the leaves `nodeAt 0 … nodeAt (2^d - 1)`. -/
-def merkleRootWith : Nat → (Nat → m Digest256) → m Digest256
+/-- The root of the Merkle tree over the leaves `nodeAt 0 … nodeAt (2^d - 1)`, a tree hashing
+neighbours in pairs, level by level. -/
+def merkleRoot (π : KeccakState → KeccakState) : Nat → (Nat → Digest256) → Digest256
   | 0, nodeAt => nodeAt 0
-  | d + 1, nodeAt => merkleRootWith d (merkleLevelUpWith π nodeAt)
+  | d + 1, nodeAt =>
+    merkleRoot π d fun i ↦ keccakOver π (digestBytes (nodeAt (2 * i)) ++ digestBytes (nodeAt (2 * i + 1)))
 
-/-- The leaves of padded row `i`'s tree: its `128` cell digests, `e_{i,j} = H(W_{i,j})`. -/
-def cellLeavesWith {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) (i j : Nat) : m Digest256 :=
-  keccak256With π (cellBytes (paddedCell cells i j))
+/-- **The blob root of padded row `i`**: the Merkle root of its cell digests `e_{i,j} = H(W_{i,j})`
+(for a padding row, those of the zero codeword). -/
+def blobRoot (π : KeccakState → KeccakState) {r : Nat} (cells : Fin (r * cellsPerRow) → Cell)
+    (i : Nat) : Digest256 :=
+  merkleRoot π 7 fun j ↦ keccakOver π (cellBytes (paddedCell cells i j))
 
-/-- **The blob root of padded row `i`**: the Merkle root of its cell digests (for a padding row,
-those of the zero codeword). -/
-def blobRootWith {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) (i : Nat) : m Digest256 :=
-  merkleRootWith π 7 (cellLeavesWith π cells i)
-
-def commitCellsWith {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) : m Digest256 := do
-  let tree ← merkleRootWith π logMaxRows (blobRootWith π cells)
-  keccak256With π (digestBytes tree ++ digestBytes (countDigest r))
+def commitCells (π : KeccakState → KeccakState) {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) :
+    Digest256 :=
+  keccakOver π (digestBytes (merkleRoot π logMaxRows (blobRoot π cells)) ++ digestBytes (countDigest r))
 
 /-! ### The membership challenge
 
 The root's challenge is drawn by leanVM's transcript: its duplex sponge (`Verifier/Transcript.lean`:
-`seedInput`, `squeeze`) over the permutation `π`, Keccak-f[1600] in the deployed verifier, seeded
-with the label's hash as its IV and the root as its public input, then squeezed once. -/
+`seedInput`, `squeeze`) over Keccak-f[1600], seeded with the label's hash as its IV and the root as
+its public input, then squeezed once. -/
 
-def membershipChallengeWith (root : Digest256) : m E := do
-  let iv ← keccak256With π membershipLabel
-  let state ← π (seedInput iv root)
-  let (z, _) ← squeeze π ⟨state, [], none⟩
-  pure z
-
-end Monadic
-
-def commitCells (π : KeccakState → KeccakState) {r : Nat} (cells : Fin (r * cellsPerRow) → Cell) :
-    Digest256 :=
-  Id.run (commitCellsWith (fun x ↦ pure (π x)) cells)
+def membershipChallenge (root : Digest256) : E :=
+  (Id.run (squeeze (fun s ↦ pure (keccakF1600 s))
+    ⟨keccakF1600 (seedInput (keccak256 membershipLabel) root), [], none⟩)).1
 
 /-! ### Membership (the guest program's `da_vector`) -/
 

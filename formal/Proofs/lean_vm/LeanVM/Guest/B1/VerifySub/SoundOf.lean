@@ -7,6 +7,7 @@
 
 module
 
+public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Guest.B1.VerifySub.SoundFront
 public import LeanVM.Guest.B1.VerifySub.Proof
 public import LeanVM.Guest.B1.VerifySub.Interface

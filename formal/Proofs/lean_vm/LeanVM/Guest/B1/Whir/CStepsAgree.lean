@@ -6,6 +6,7 @@
 
 module
 
+public import LeanVM.Protocol.KeccakHash
 import LeanVM.Guest.B1.Whir.CRunBack
 public import LeanVM.Guest.B1.Whir.CInvRound
 public import LeanVM.Guest.AcceptableChild

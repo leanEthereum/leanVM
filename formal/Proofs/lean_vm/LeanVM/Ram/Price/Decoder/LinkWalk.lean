@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Ram.Price.Decoder.LinkWalkSkel
 import LeanVM.Guest.DecodeR.BytesLength
 import LeanVM.Ram.Price.Decoder.LinkWalkOpen

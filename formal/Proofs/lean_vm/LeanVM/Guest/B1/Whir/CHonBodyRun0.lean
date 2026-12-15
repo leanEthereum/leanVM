@@ -6,6 +6,7 @@
 
 module
 
+public import LeanVM.Protocol.KeccakHash
 import LeanVM.Guest.B1.Whir.CHonFinRun
 import LeanVM.Guest.B1.Whir.CHonFields0
 public import LeanVM.Guest.B1.Whir.CHonInv

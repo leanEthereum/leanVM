@@ -33,6 +33,11 @@ namespace KeccakHash
 the 64 bytes of its two children, left first. -/
 def hashPair (left right : Digest256) : Digest256 := keccak256 (digestBytes left ++ digestBytes right)
 
+/-- The digest two field elements encode in their low limbs, the inverse of `digestHalves`. -/
+def digestFromHalves (halves : E × E) : Digest256 :=
+  #v[(halves.1.limb 0).lane, (halves.1.limb 1).lane, (halves.2.limb 0).lane,
+    (halves.2.limb 1).lane]
+
 /-! ## Bytes -/
 
 theorem wordBytes_length (w : UInt64) : (wordBytes w).length = 8 := rfl

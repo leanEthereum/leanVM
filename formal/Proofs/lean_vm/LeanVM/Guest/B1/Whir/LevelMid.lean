@@ -7,6 +7,7 @@
 
 module
 
+public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Guest.B1.Whir.Level
 public import LeanVM.Guest.B1.Whir.Interface
 public import LeanVM.Guest.B1.Whir.TailRun

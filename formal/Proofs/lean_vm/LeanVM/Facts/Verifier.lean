@@ -19,12 +19,6 @@ open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
-/-- The two cases of `qkeccak_slot` (`layout.rs`) are disjoint: no spare-carrying committed
-column is an input lane. -/
-theorem keccakSlotOf_disjoint :
-    ∀ l ∈ keccakCommitted.take qkeccakSpare, ¬ (keccakIn ≤ l ∧ l < keccakIn + 25) := by
-  decide +kernel
-
 /-- Dropping the low `v` coordinates of a selector point leaves the selector point of the
 selector shifted by `v`. -/
 theorem selectorPoint_drop (selector length v : ℕ) :

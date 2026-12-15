@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Ram.Decoder.CompiledWhir
 import LeanVM.Ram.Compiler
 import LeanVM.Ram.Decoder.CompiledLog

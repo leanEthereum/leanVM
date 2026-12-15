@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Ram.Price.Decoder.LinkWhirQuery
 import LeanVM.Ram.Price.Decoder.LinkKit
 import LeanVM.Ram.Price.Extractor.LinkKit

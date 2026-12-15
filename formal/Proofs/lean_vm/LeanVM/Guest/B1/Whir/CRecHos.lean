@@ -6,6 +6,7 @@
 
 module
 
+public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Guest.B1.Whir.CRecLevels
 public import LeanVM.Guest.B1.VerifySub.Segments
 import LeanVM.Guest.B1.VerifySub.RunId

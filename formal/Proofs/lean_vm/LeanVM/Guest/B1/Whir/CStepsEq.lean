@@ -6,6 +6,7 @@
 
 module
 
+public import LeanVM.Protocol.KeccakHash
 import LeanVM.Guest.Child.Range
 public import LeanVM.Guest.B1.Whir.CHonLv
 public import LeanVM.Guest.B1.Whir.CStepsAgree

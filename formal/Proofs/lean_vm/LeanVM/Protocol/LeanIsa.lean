@@ -53,7 +53,7 @@ verifier's (`idxColumn`), as the Rust's `Coord::Index` is.
 **The stack** (`stack`, `crates/verifier/src/layout.rs`). Every committed column has a
 log-size, its table's; the `KECCAK` table's columns `0 … 13` and `16 … 96` have none
 (`IsVirtual`: the fourteen columns riding `QKECCAK`'s spare slots, the twenty-five input lanes, and
-the derived columns; `keccakCommitted`, `Spec/Verifier/Layout.lean`), so `47` of its `128`
+the derived columns; `keccakSlotOf`, `Spec/Verifier/Layout.lean`), so `47` of its `128`
 columns are committed, `33` of them in blocks of their own. The committed columns, in global order,
 are sorted by log-size, largest first, ties in global order (`stackOffsets`), and laid end to end
 at aligned offsets (`Blocks.layout`); the stack has `μ = max(⌈log₂ total⌉, 16)` variables. Input

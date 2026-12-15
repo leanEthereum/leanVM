@@ -32,27 +32,13 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier Finset
 
 /-! ## The row's fold as a dot product -/
 
-theorem foldLanes_eq_foldPairs (α : E) : ∀ l : List E, foldLanes α l = foldPairs α l
-  | v₀ :: v₁ :: rest => by
-    rw [foldLanes, foldPairs, foldLanes_eq_foldPairs α rest]
-    congr 1
-    ring
-  | [] => rfl
-  | [_] => rfl
-
-theorem foldRow_eq_multilinearEval (values alphas : List E) :
-    foldRow values alphas = multilinearEval values alphas := by
-  have h : (fun values alpha ↦ foldLanes alpha values) = fun cur r ↦ foldPairs r cur := by
-    funext v a
-    exact foldLanes_eq_foldPairs a v
-  rw [foldRow, multilinearEval, h]
-
 /-- **A row's fold is its dot product with the eq table**: on `2^|alphas|` lanes, `foldRow` is
 `Σ_l eqKernel(alphas)_l·v_l`. -/
 theorem foldRow_eq_sum (values alphas : List E) (h : values.length = 2 ^ alphas.length) :
     foldRow values alphas =
       ∑ l ∈ range (2 ^ alphas.length), (eqKernel alphas).getD l 0 * values.getD l 0 := by
-  rw [foldRow_eq_multilinearEval, LeanVM.Protocol.KeccakGkr.multilinearEval_eq alphas values h]
+  unfold foldRow
+  rw [LeanVM.Protocol.KeccakGkr.multilinearEval_eq alphas values h]
   refine Finset.sum_congr rfl fun l hl ↦ ?_
   rw [LeanVM.Protocol.KeccakGkr.eqKernel_getD, ite_eq_left (Finset.mem_range.mp hl)]
 

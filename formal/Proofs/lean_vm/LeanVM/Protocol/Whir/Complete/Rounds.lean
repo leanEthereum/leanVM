@@ -4,6 +4,7 @@ import LeanVM.Prover.Mle
 public import Spec.Prover.Whir
 public import LeanVM.Protocol.Whir.NovelBasis
 import LeanVM.ToMathlib.Finset
+import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!
 # An honest fold round
@@ -11,7 +12,7 @@ import LeanVM.ToMathlib.Finset
 A fold round folds the table of a level's polynomial, coefficient `c` of lane `l` at
 `c·2^m + l`, at its low coordinate, the lane bit (`foldPairsA`): lane `l` of the folded table at a
 domain point is `(1 + α)` times lane `2l` plus `α` times lane `2l + 1` there (`laneVal_fold`),
-which is the verifier's fold of an opened row (`getD_foldLanes`).
+which is the verifier's fold of an opened row (`getD_foldPairs`).
 -/
 
 namespace LeanVM.Protocol.Whir.Complete
@@ -87,23 +88,6 @@ theorem laneVal_fold (f : Array E) {m cols : ℕ} (hf : f.size = cols * 2 ^ (m +
   rw [getD_foldPairsA α f hc', hidx, show c * 2 ^ (m + 1) + 2 * l + 1 = c * 2 ^ (m + 1) + (2 * l + 1)
     by ring]
   ring
-
-/-! ### The verifier's lane fold -/
-
-theorem length_foldLanes (α : E) : ∀ v : List E, (foldLanes α v).length = v.length / 2
-  | f :: g :: rest => by
-    rw [foldLanes, List.length_cons, length_foldLanes α rest]; simp; omega
-  | [] => rfl
-  | [_] => by simp [foldLanes]
-
-theorem getD_foldLanes (α : E) : ∀ (v : List E) (l : ℕ), 2 * l + 1 < v.length →
-    (foldLanes α v).getD l 0 = v.getD (2 * l) 0 + α * (v.getD (2 * l) 0 + v.getD (2 * l + 1) 0)
-  | f :: g :: rest, 0, _ => by simp [foldLanes]
-  | f :: g :: rest, l + 1, h => by
-    rw [foldLanes, List.getD_cons_succ, getD_foldLanes α rest l (by simp at h; omega)]
-    simp only [show 2 * (l + 1) = 2 * l + 1 + 1 by ring, List.getD_cons_succ]
-  | [], _, h => by simp at h
-  | [_], _, h => by simp at h
 
 end
 

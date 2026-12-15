@@ -7,6 +7,7 @@
 
 module
 
+public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Guest.B1.Common.Run
 public import LeanVM.Guest.B1.Common.Sponge
 

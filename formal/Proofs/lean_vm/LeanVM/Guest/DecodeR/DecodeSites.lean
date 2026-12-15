@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Guest.DecodeR.Main
 public import LeanVM.Guest.DecodeR.Whir
 import LeanVM.Guest.ValRef

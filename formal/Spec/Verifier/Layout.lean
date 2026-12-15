@@ -354,30 +354,25 @@ def keccakColumns : List String :=
     (List.range keccakInputWords).map (fun v ↦ "inw_" ++ decimalNumeral v) ++
     (List.range keccakCounts).map (fun c ↦ "cnt_" ++ decimalNumeral c) ++ ["cnt_bc"]
 
-def keccakIn : Nat := columnIndexByName keccakColumns "in_0"
+def keccakIn : Nat := keccakHead.length
 
-def keccakOut : Nat := columnIndexByName keccakColumns "out_0"
+def keccakOut : Nat := keccakIn + 25
 
-def keccakInw : Nat := columnIndexByName keccakColumns "inw_0"
+def keccakInw : Nat := keccakOut + keccakOutputWords
 
-def keccakCnt : Nat := columnIndexByName keccakColumns "cnt_0"
+def keccakCnt : Nat := keccakInw + keccakInputWords
 
 /-- The slots of `q_keccak` left over, `2^qkeccakSlotBits - qkeccakSlots`, which carry
 `KECCAK` columns. -/
 def qkeccakSpare : Nat := 2 ^ qkeccakSlotBits - qkeccakSlots
 
-/-- The local `KECCAK` columns outside the input lanes and the words (`keccakIn ≤ l < keccakCnt`),
-in order. -/
-def keccakCommitted : List Nat :=
-  (List.range keccakColumns.length).filter fun l ↦ ¬ (keccakIn ≤ l ∧ l < keccakCnt)
-
-/-- The `q_keccak` slot of a local `KECCAK` column (past the table's base), if it has one: input
-lane `l` (local column `keccakIn + l`) is slot `l`, and the first `qkeccakSpare` committed columns
-take the slots from `qkeccakSlots` on, in order. The two parts have disjoint keys
-(`keccakSlotOf_disjoint`), so the order in which they are tried does not matter. -/
+/-- The `q_keccak` slot of a local `KECCAK` column (past the table's base), if it has one: the
+first `qkeccakSpare` columns, which precede the input lanes, take the slots from `qkeccakSlots` on,
+in order, and input lane `l` (local column `keccakIn + l`) is slot `l`. -/
 def keccakSlotOf (l : Nat) : Option Nat :=
-  if keccakIn ≤ l ∧ l < keccakIn + 25 then some (l - keccakIn)
-  else ((keccakCommitted.take qkeccakSpare).idxOf? l).map (qkeccakSlots + ·)
+  if l < qkeccakSpare then some (qkeccakSlots + l)
+  else if keccakIn ≤ l ∧ l < keccakIn + 25 then some (l - keccakIn)
+  else none
 
 /-- Each limb of an `E` product, its terms `va_j · vb_k` as `(j, k)`, folded by `y^3 = y + 1`
 and `y^4 = y^2 + y`. -/

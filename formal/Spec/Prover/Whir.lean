@@ -79,7 +79,7 @@ def RingOut.claim (r : RingOut) (layout : Layout) : ClaimDesc :=
 
 /-! ## Tables -/
 
-/-- Gluing the claims' tables into the weight table, `W + Σ_k λ^(k+1)·T_k` (`glueTables`). -/
+/-- Gluing the claims' tables into the weight table, `W + Σ_k λ^(k+1)·T_k`. -/
 def glueTablesA (lam : E) (W : Array E) (Ts : List (Array E)) : Array E :=
   (Ts.foldl (fun (acc : Array E × E) T ↦
     let s := acc.2 * lam
@@ -88,7 +88,7 @@ def glueTablesA (lam : E) (W : Array E) (Ts : List (Array E)) : Array E :=
 /-- The tensor product `⊗_c (1, w_c)`: entry `i` is `∏_{c : i_c} w_c`, bit `0` first. -/
 def tensorA (ws : List K) : Array K := ws.foldl (fun v w ↦ v ++ v.map (· * w)) #[1]
 
-/-- A level's query table (`queryTable`): entry `i < 2^m` is `Σ_q w_q·X_i(x_q)`, the tensor
+/-- A level's query table: entry `i < 2^m` is `Σ_q w_q·X_i(x_q)`, the tensor
 products of `(1, Ŵ_c(x_q))`, `c < m`, summed with the weights. -/
 def queryTableA (m : Nat) (queries : List Nat) (queryWeights : List E) : Array E :=
   (List.zip queryWeights queries).foldl (fun acc wq ↦
@@ -98,7 +98,7 @@ def queryTableA (m : Nat) (queries : List Nat) (queryWeights : List E) : Array E
 
 /-! ## The starting claim -/
 
-/-- The cube point of `y` on `m` coordinates, bit `0` first (`boolPoint`). -/
+/-- The cube point of `y` on `m` coordinates, bit `0` first. -/
 def cubePoint (m y : Nat) : List E := (List.range m).map fun i ↦ if y.testBit i then 1 else 0
 
 /-- The block of `2^v` positions a placement at `index` selects on a cube of `2^μ` positions: its
@@ -143,7 +143,7 @@ def basisNat (μ : Nat) (scales : List E) (claims : List ClaimDesc) : Array E :=
   (List.zip scales claims).foldl (fun acc sd ↦ addClaim μ acc sd.1 sd.2)
     (Array.replicate (2 ^ μ) 0)
 
-/-- **The weight table of the starting claim** (`basisTable`): the batched weight at the rotated
+/-- **The weight table of the starting claim**: the batched weight at the rotated
 cube point, entry `i` at the stack position `⌊i / 64⌋ + 2^(μ-6)·(i mod 64)`. -/
 def basisTableA (μ : Nat) (scales : List E) (claims : List ClaimDesc) : Array E :=
   if 6 ≤ μ then
@@ -154,7 +154,7 @@ def basisTableA (μ : Nat) (scales : List E) (claims : List ClaimDesc) : Array E
       dot scales (claims.map fun c ↦
         c.denote.1 ((cubePoint μ i.val).drop 6 ++ (cubePoint μ i.val).take 6))
 
-/-- The stack in the WHIR variable order (`stackTable`): entry `i` is the cell
+/-- The stack in the WHIR variable order: entry `i` is the cell
 `⌊i / 64⌋ + 2^(μ-6)·(i mod 64)`. -/
 def stackTableA (μ : Nat) (stack : Array K) : Array E :=
   Array.ofFn (n := 2 ^ μ) fun i ↦

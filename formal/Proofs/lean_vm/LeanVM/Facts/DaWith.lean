@@ -19,11 +19,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 
 /-- **The membership challenge of a root**, as the outer verifier derives it
 (`membership_challenge`, `crates/verifier/src/da.rs`): the statement's
-`LeanDa.membershipChallengeWith` over Keccak-f[1600], its sponge seeded with the label's hash and
+`LeanDa.membershipChallenge` over Keccak-f[1600], its sponge seeded with the label's hash and
 the root, then one squeeze. A DA claim's challenge is the root's where the outer verifier accepts
 it. -/
 def membershipChallengeOf (root : Digest256) : E :=
-  Id.run (LeanDa.membershipChallengeWith (m := Id) keccakF1600 root)
+  LeanDa.membershipChallenge root
 
 end
 end LeanVM.Da

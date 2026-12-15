@@ -29,11 +29,6 @@ namespace LeanVM.Guest.Batch
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
-/-- The table of `eq(point, ·)` over the hypercube, the point's first coordinate the lowest bit. -/
-def eqTable : List E → List E
-  | [] => [1]
-  | r :: rest => (eqTable rest).flatMap fun e ↦ [e * (1 + r), e * r]
-
 /-- A round's message on the tables `u` and `w`, of their product summed over the other variables:
 `g(1)` and the leading coefficient `g(∞)`. -/
 def roundMessage (u w : List E) : E × E :=
@@ -72,8 +67,8 @@ where
     let lambdas := lambdaPowers (← sample (m := m) π) children.length
     -- The claims' weight: `Σ λ^(2i) eq(fresh_i, ·) + λ^(2i+1) eq(carried_i, ·)`.
     let weightOf (c : ChildClaims) (l : E × E) : List E :=
-      List.zipWith (· + ·) ((eqTable c.freshClaim.bytecodePoint).map (l.1 * ·))
-        ((eqTable c.carriedClaim.bytecodePoint).map (l.2 * ·))
+      List.zipWith (· + ·) ((eqKernel c.freshClaim.bytecodePoint).map (l.1 * ·))
+        ((eqKernel c.carriedClaim.bytecodePoint).map (l.2 * ·))
     let weight := (List.zipWith weightOf children lambdas).foldl (List.zipWith (· + ·))
       (List.replicate (2 ^ vars) 0)
     let (messages, point, value) ← proveRounds (m := m) π vars bytecode weight
@@ -181,7 +176,7 @@ def AggregateClaims.nodeClaims (claims : AggregateClaims) : NodeClaims where
     | none => zeroDigest
     | some root =>
       let root := digestOfBytes root
-      daClaimDigest ⟨root, Id.run (LeanDa.membershipChallengeWith (m := Id) keccakF1600 root)⟩
+      daClaimDigest ⟨root, LeanDa.membershipChallenge root⟩
 
 /-! ## The proof -/
 
@@ -372,7 +367,7 @@ def assemble (children : List (AggregateClaims × AggregateProof))
     sphincsSignatures := rawSphincs.map fun (pk, message, σ) ↦ ((pk, message), σ)
     daMatrix := blobs.map fun matrix ↦
       let root := BlobMatrix.commitment matrix
-      (⟨root, Id.run (LeanDa.membershipChallengeWith (m := Id) keccakF1600 root)⟩, matrix.witness)
+      (⟨root, LeanDa.membershipChallenge root⟩, matrix.witness)
     batchingHints := hints }
   return (claims, statement, witness)
 

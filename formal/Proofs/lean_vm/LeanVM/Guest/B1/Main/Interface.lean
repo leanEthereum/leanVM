@@ -8,6 +8,7 @@
 
 module
 
+public import LeanVM.Protocol.KeccakHash
 import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.

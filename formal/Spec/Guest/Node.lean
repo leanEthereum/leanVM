@@ -42,7 +42,7 @@ structure DaClaim where
   daRoot : Digest256
   /-- The membership challenge `z`, which the guest program reads as a hint (`da_challenge`,
   `lean_ethereum.py`); the deployed outer verifier derives it from the root
-  (`LeanDa.membershipChallengeWith`). -/
+  (`LeanDa.membershipChallenge`). -/
   membershipChallenge : E
   deriving DecidableEq, Inhabited
 

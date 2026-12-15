@@ -11,7 +11,7 @@ public import LeanVM.Protocol.EndToEnd.Sound.SkelFull
 import LeanVM.Guest.B1.Common.Phase
 public import LeanVM.Protocol.OpenDecode
 import LeanVM.Protocol.WithHashBridge
-import LeanVM.Protocol.KeccakHash
+public import LeanVM.Protocol.KeccakHash
 import LeanVM.Protocol.OpenPruned
 public import LeanVM.Guest.B1.Common.Typed
 

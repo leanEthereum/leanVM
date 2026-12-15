@@ -101,16 +101,11 @@ def novelBasis (what : List K) (count : Nat) : List K :=
 def novelEval (coefficients : List E) (what : List K) : E :=
   sumE (List.zipWith (fun p b ↦ p * ofK b) coefficients (novelBasis what coefficients.length))
 
-/-- One fold round on lane values: lanes `2m` and `2m + 1` become `(1 + α)·v_2m + α·v_(2m+1)`. -/
-def foldLanes (alpha : E) : List E → List E
-  | v0 :: v1 :: rest => (v0 + alpha * (v0 + v1)) :: foldLanes alpha rest
-  | _ => []
-
 /-- An opened row, its lanes in `eqKernel` order, folded round by round as the prover folds the
-lanes. One value is left when there is one round per lane variable, which the level's shape always
-gives; `0` otherwise. -/
+lanes: its multilinear extension at the rounds' challenges. One value is left when there is one
+round per lane variable, which the level's shape always gives. -/
 def foldRow (values : List E) (alphas : List E) : E :=
-  (alphas.foldl (fun values alpha ↦ foldLanes alpha values) values).headD 0
+  multilinearEval values alphas
 
 /-- The level's batched query claims as one weight at `point`,
 `Σ_q w_q Π_k (1 + p_k (1 + What_k(x_q)))`, the novel-basis column weight of Annex D, Lemma

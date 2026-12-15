@@ -12,6 +12,7 @@ public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.Whir.Complete.Encoding
 public import LeanVM.Prover.WhirTables
 import LeanVM.Protocol.Whir.SubspaceAt
+import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Prover.Mle
 import LeanVM.Prover.Ntt
 import Mathlib.Algebra.CharP.Two
@@ -123,20 +124,21 @@ theorem foldRow_laneVal (x : K) : ∀ (αs : List E) (t : Array E) (v : List E) 
     foldRow v αs = laneVal (foldAllA αs t) 0 0 x
   | [], t, v, cols, _, hv, h => by
     obtain ⟨a, rfl⟩ := List.length_eq_one_iff.mp (by simpa using hv)
-    simpa [foldRow, foldAllA] using h 0 (by simp)
+    simpa [foldRow, multilinearEval, foldAllA] using h 0 (by simp)
   | α :: αs, t, v, cols, ht, hv, h => by
-    have hfold : foldRow v (α :: αs) = foldRow (foldLanes α v) αs := by simp [foldRow]
+    have hfold : foldRow v (α :: αs) = foldRow (foldPairs α v) αs := rfl
     rw [hfold, foldAllA, List.foldl_cons, ← foldAllA]
     have ht' : t.size = cols * 2 ^ (αs.length + 1) := by simpa using ht
     refine foldRow_laneVal x αs (foldPairsA α t) _ cols ?_ ?_ fun l hl ↦ ?_
     · simp only [foldPairsA, Array.size_ofFn, ht', pow_succ]
       rw [← mul_assoc, Nat.mul_div_cancel _ (by norm_num)]
-    · rw [length_foldLanes, hv, List.length_cons, pow_succ, Nat.mul_div_cancel _ (by norm_num)]
+    · rw [length_foldPairs, hv, List.length_cons, pow_succ, Nat.mul_div_cancel _ (by norm_num)]
     · have hv' : v.length = 2 ^ (αs.length + 1) := by simpa using hv
       have h2 : 2 * l + 1 < 2 ^ (αs.length + 1) := by rw [pow_succ]; omega
-      rw [getD_foldLanes _ _ _ (by omega), laneVal_fold t ht' α hl,
+      rw [getD_foldPairs _ _ _ (by omega), laneVal_fold t ht' α hl,
         h (2 * l) (by simp; omega), h (2 * l + 1) (by simpa using h2)]
-      simp
+      simp only [List.length_cons]
+      ring
 
 /-! ## The queries -/
 

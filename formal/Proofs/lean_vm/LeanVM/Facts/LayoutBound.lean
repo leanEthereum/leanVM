@@ -140,12 +140,12 @@ theorem keccakSlot_lt {c v : ℕ} (h : keccakSlot c = some v) : v < 64 := by
   split at h
   · unfold keccakSlotOf at h
     split at h
-    · cases h; omega
-    · obtain ⟨i, hi, rfl⟩ := Option.map_eq_some_iff.mp h
-      obtain ⟨hlt, -⟩ := List.idxOf?_eq_some_iff.mp hi
-      have : (keccakCommitted.take qkeccakSpare).length ≤ qkeccakSpare := List.length_take_le _ _
+    · cases h
       have : qkeccakSlots + qkeccakSpare = 64 := by decide
       omega
+    · split at h
+      · cases h; omega
+      · cases h
   · cases h
 
 /-- **The placements' offsets**: at most `201` columns of log-size at most `40`, so at most `106`

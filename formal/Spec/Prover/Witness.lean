@@ -73,7 +73,7 @@ def readIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (
   (gLogIn memIdx κ a).map img
 
 /-- `n` steps from `r` (`run`, computed through the indices, the instruction of slot `i` read
-from `code`, `prog.code` tabulated), the steps taken pushed on `acc`: the steps and the state
+from `code`, `prog.instructions` tabulated), the steps taken pushed on `acc`: the steps and the state
 reached; `none` if a step fails or the machine halts first. -/
 def stepsFrom (memIdx codeIdx : Std.HashMap UInt64 Nat) (prog : LeanIsaProgram)
     (code : Vector LeanIsaInstruction (2 ^ prog.logSize)) {κ : Nat} (img : MemoryImage κ) :
@@ -90,7 +90,7 @@ def stepsFrom (memIdx codeIdx : Std.HashMap UInt64 Nat) (prog : LeanIsaProgram)
         | some r' =>
           stepsFrom memIdx codeIdx prog code img n r' (acc.push ⟨r.pc, r.fp, i.val, code[i]⟩)
 
-/-- **The run of a trace**: its `t.steps` steps from the initial state, when they end in the
+/-- **The run of a trace**: its `t.stepCount` steps from the initial state, when they end in the
 final state; `none` otherwise. The program's instructions are tabulated once. -/
 def runSteps (memIdx codeIdx : Std.HashMap UInt64 Nat) (prog : LeanIsaProgram)
     (t : Execution prog) : Option (Array Step) :=
@@ -118,15 +118,14 @@ def maxCommitted : Nat := 2 ^ 30
 
 /-! ## The rows -/
 
-/-- The limbs of the word at `a`, zero when there is none (`MemoryImage.limbsAt`, computed). -/
+/-- The limbs of the word at `a`, zero when there is none. -/
 def limbsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (a : K) :
     Vector K 3 :=
   match readIn memIdx img a with
   | some v => #v[v.limb 0, v.limb 1, v.limb 2]
   | none => #v[0, 0, 0]
 
-/-- The cells an instruction reads, in the order its row's reads carry them (`readAddrs`,
-computed): a `KECCAK`'s seventeen cells, then the first `written` cells from `[o_out]`, those it
+/-- The cells an instruction reads, in the order its row's reads carry them: a `KECCAK`'s seventeen cells, then the first `written` cells from `[o_out]`, those it
 writes (a cell it does not write keeps its count). -/
 def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (fp : K) :
     LeanIsaInstruction → List K
@@ -175,7 +174,7 @@ def keccakFills (f : KeccakFlags) (cells : Fin 17 → E) (a b : E) : K × K × K
         limbs.getD (first + 2) 0 &&& ~~~lowBytes (o + 2)))
   | none => (fill, 0, 0)
 
-/-- The raw row of an instruction executed from `(pc, fp)` (`rowOf`, computed): the typed row of
+/-- The raw row of an instruction executed from `(pc, fp)`: the typed row of
 its table as an array, with the read counts `c 0, c 1, …` and the bytecode count `rbc`. -/
 def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (pc fp : K)
     (c : Nat → K) (rbc : K) : LeanIsaInstruction → Array K

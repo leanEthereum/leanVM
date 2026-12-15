@@ -7,6 +7,7 @@
 
 module
 
+public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Guest.B1.Tables.RunF
 public import LeanVM.Guest.B1.Whir.Interface
 import LeanVM.Protocol.Compile.Prog

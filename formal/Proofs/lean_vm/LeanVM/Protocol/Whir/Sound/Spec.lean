@@ -439,7 +439,7 @@ theorem laneO_append (cs : List (ℕ × ℕ × Word)) (x : ℕ × ℕ × Word) {
 /-! ### The fold of an oracle -/
 
 /-- One fold of lanes at a column: lane `k` of the fold is `F + α (F + G)`, `F` and `G` the lanes
-`2k` and `2k + 1` (`foldLanes`). -/
+`2k` and `2k + 1` (`foldPairs`). -/
 def foldC (α : E) (o : ℕ → E) : ℕ → E :=
   fun k ↦ o (2 * k) + α * (o (2 * k) + o (2 * k + 1))
 
@@ -466,31 +466,22 @@ theorem foldsA_nil {n : ℕ} (O : ℕ → Fin n → E) : foldsA [] O = O := rfl
 /-- The lanes of a list, zero past its end. -/
 def laneFn (vals : List E) : ℕ → E := fun j ↦ vals.getD j 0
 
-theorem length_foldLanes (α : E) :
-    ∀ vals : List E, (foldLanes α vals).length = vals.length / 2
-  | [] => rfl
-  | [_] => by simp [foldLanes]
-  | f :: g :: rest => by
-    rw [foldLanes, List.length_cons, length_foldLanes α rest]
-    simp only [List.length_cons]
-    omega
-
-/-- One `foldLanes` is `foldC` on an even list. -/
-theorem laneFn_foldLanes (α : E) :
+/-- One `foldPairs` is `foldC` on an even list. -/
+theorem laneFn_foldPairs (α : E) :
     ∀ vals : List E, Even vals.length →
-      laneFn (foldLanes α vals) = foldC α (laneFn vals)
-  | [], _ => by funext k; simp [laneFn, foldLanes, foldC]
+      laneFn (foldPairs α vals) = foldC α (laneFn vals)
+  | [], _ => by funext k; simp [laneFn, foldPairs, foldC]
   | [_], h => by simp at h
   | f :: g :: rest, h => by
     have hr : Even rest.length := by
       simpa [Nat.even_add_one, parity_simps] using h
-    have ih := laneFn_foldLanes α rest hr
+    have ih := laneFn_foldPairs α rest hr
     funext k
     cases k with
-    | zero => simp [laneFn, foldLanes, foldC]
+    | zero => simp [laneFn, foldPairs, foldC]; ring
     | succ k =>
       have := congrFun ih k
-      simp only [laneFn, foldLanes, List.getD_cons_succ] at this ⊢
+      simp only [laneFn, foldPairs, List.getD_cons_succ] at this ⊢
       rw [this]
       simp only [foldC, laneFn, show 2 * (k + 1) = 2 * k + 1 + 1 by ring, List.getD_cons_succ]
 
@@ -499,15 +490,15 @@ read at lane `0`. -/
 theorem foldRow_eq : ∀ (alphas : List E) (vals : List E),
     vals.length = 2 ^ alphas.length → foldRow vals alphas = foldsC alphas (laneFn vals) 0
   | [], vals, _ => by
-    simp only [foldRow, List.foldl_nil, foldsC, laneFn]
+    simp only [foldRow, multilinearEval, List.foldl_nil, foldsC, laneFn]
     cases vals <;> rfl
   | α :: alphas, vals, h => by
     have hev : Even vals.length := ⟨2 ^ alphas.length, by rw [h, List.length_cons, pow_succ]; ring⟩
-    have hlen : (foldLanes α vals).length = 2 ^ alphas.length := by
-      rw [length_foldLanes, h, List.length_cons, pow_succ, Nat.mul_div_cancel _ two_pos]
-    have := foldRow_eq alphas (foldLanes α vals) hlen
-    simp only [foldRow, List.foldl_cons] at this ⊢
-    rw [this, laneFn_foldLanes α vals hev]
+    have hlen : (foldPairs α vals).length = 2 ^ alphas.length := by
+      rw [length_foldPairs, h, List.length_cons, pow_succ, Nat.mul_div_cancel _ two_pos]
+    have := foldRow_eq alphas (foldPairs α vals) hlen
+    rw [show foldRow vals (α :: alphas) = foldRow (foldPairs α vals) alphas from rfl, this,
+      laneFn_foldPairs α vals hev]
     rfl
 
 end

@@ -15,7 +15,7 @@ import LeanVM.Guest.Value.KeccakConst
 import LeanVM.Semantics.KeccakCells
 public import LeanVM.Guest.Word
 public import LeanVM.Guest.B1.Tables.Perms
-import LeanVM.Protocol.KeccakHash
+public import LeanVM.Protocol.KeccakHash
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.IntervalCases

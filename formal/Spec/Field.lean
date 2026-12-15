@@ -232,11 +232,6 @@ def digestHalves (digest : Digest256) : E × E :=
 
 def digestCells (digest : Digest256) : List E := [(digestHalves digest).1, (digestHalves digest).2]
 
-/-- The digest two field elements encode in their low limbs, the inverse of `digestHalves`. -/
-def digestFromHalves (halves : E × E) : Digest256 :=
-  #v[(halves.1.limb 0).lane, (halves.1.limb 1).lane, (halves.2.limb 0).lane,
-    (halves.2.limb 1).lane]
-
 end LeanVM.Protocol.KeccakHash
 
 namespace LeanVM.Protocol.Verifier

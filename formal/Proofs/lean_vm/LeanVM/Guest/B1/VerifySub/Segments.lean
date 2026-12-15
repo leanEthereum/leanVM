@@ -7,6 +7,7 @@
 
 module
 
+public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Guest.B1.VerifySub.Ends
 public import LeanVM.Guest.B1.Whir.CompleteIface
 import LeanVM.Guest.B1.VerifySub.Sizes

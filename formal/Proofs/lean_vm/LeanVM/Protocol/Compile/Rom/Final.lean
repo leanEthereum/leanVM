@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Protocol.Compile.Rom.Potential
 public import LeanVM.Protocol.Compile.Rom.History
-import LeanVM.Protocol.KeccakHash
+public import LeanVM.Protocol.KeccakHash
 
 /-!
 # The final inequality

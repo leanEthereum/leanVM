@@ -6,6 +6,7 @@
 
 module
 
+public import LeanVM.Protocol.KeccakHash
 public import Security.GuestCompleteness
 public import LeanVM.Guest.B1.Common.Typed
 public import LeanVM.Guest.GuestConst
