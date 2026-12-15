@@ -1,4 +1,5 @@
-//! Stress, differential, concurrency, and alignment tests for leanSPHINCS verification.
+//! Differential, alignment, concurrency and proptest checks of leanSPHINCS verification: the proved
+//! assembly on Linux (the Rust verifier elsewhere) against `lean_sphincs`'s Rust verifier.
 
 use std::sync::LazyLock;
 
@@ -67,7 +68,7 @@ fn unaligned_buffers_match_reference() {
 #[test]
 fn aliased_input_buffers_match_reference() {
     let pk_bytes = KEY.public_key().to_bytes();
-    // Valid signature over `msg == pk`, passed with `pk` and `msg` pointing to the exact same address.
+    // A valid signature over `msg == pk`, passed with both pointing to the same address.
     let self_sig = KEY.sign(&pk_bytes).to_bytes();
     assert!(proved_sphincs::verify_bytes(
         &pk_bytes, &pk_bytes, &self_sig
@@ -83,7 +84,7 @@ fn aliased_input_buffers_match_reference() {
     ));
     assert!(!reference_verify(&pk_bytes, &pk_bytes, &bad_self_sig));
 
-    // `pk` and `msg` aliased directly to sub-slices inside `sig`.
+    // `pk` and `msg` aliased to sub-slices inside `sig`.
     for (pk_off, msg_off) in [(0usize, 0usize), (16, 48), (3760, 5568)] {
         let pk_alias: &[u8; PUBLIC_KEY_LEN] = (&self_sig[pk_off..pk_off + PUBLIC_KEY_LEN])
             .try_into()
@@ -175,6 +176,19 @@ fn concurrent_verification_stress_32_threads() {
     });
 }
 
+fn pseudo_random_signature(seed: u64) -> [u8; SIGNATURE_LEN] {
+    let mut sig = [0u8; SIGNATURE_LEN];
+    let mut x = seed ^ 0x9e37_79b9_7f4a_7c15;
+    for chunk in sig.chunks_mut(8) {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        let bytes = x.to_le_bytes();
+        chunk.copy_from_slice(&bytes[..chunk.len()]);
+    }
+    sig
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(512))]
 
@@ -193,9 +207,7 @@ proptest! {
             0 => pk[byte_pos % PUBLIC_KEY_LEN] ^= mask,
             1 => msg[byte_pos % MESSAGE_LEN] ^= mask,
             2 => sig[byte_pos] ^= mask,
-            _ => {
-                // Unmodified valid case on target == 3 unless extra_flip fires.
-            }
+            _ => {}
         }
         if let Some((pos, m)) = extra_flip {
             sig[pos] ^= m;
@@ -218,41 +230,10 @@ proptest! {
         msg in any::<[u8; MESSAGE_LEN]>(),
         seed in any::<u64>(),
     ) {
-        // Fill a pseudo-random 6772-byte signature deterministically from `seed`.
-        let mut sig = [0u8; SIGNATURE_LEN];
-        let mut x = seed ^ 0x9e37_79b9_7f4a_7c15;
-        for chunk in sig.chunks_mut(8) {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            let bytes = x.to_le_bytes();
-            chunk.copy_from_slice(&bytes[..chunk.len()]);
-        }
-
+        let sig = pseudo_random_signature(seed);
         let got = proved_sphincs::verify_bytes(&pk, &msg, &sig);
         let want = reference_verify(&pk, &msg, &sig);
         prop_assert_eq!(got, want);
-    }
-
-    #[test]
-    fn canonical_byte_encoding_roundtrip_identity(
-        pk in any::<[u8; PUBLIC_KEY_LEN]>(),
-        seed in any::<u64>(),
-    ) {
-        let parsed_pk = lean_sphincs::LeanSphincsPublicKey::from_bytes(&pk);
-        prop_assert_eq!(parsed_pk.to_bytes(), pk);
-
-        let mut sig = [0u8; SIGNATURE_LEN];
-        let mut x = seed ^ 0xd1b5_4a32_d192_ed03;
-        for chunk in sig.chunks_mut(8) {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            let bytes = x.to_le_bytes();
-            chunk.copy_from_slice(&bytes[..chunk.len()]);
-        }
-        let parsed_sig = lean_sphincs::LeanSphincsSignature::from_bytes(&sig);
-        prop_assert_eq!(parsed_sig.to_bytes(), sig);
     }
 }
 

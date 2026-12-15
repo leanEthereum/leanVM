@@ -1,6 +1,6 @@
 # lean-pq Zig bindings
 
-Zig bindings for leanXMSS and leanSPHINCS signatures, their recursive aggregation, and the consensus VRF tree.
+Zig bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their aggregation into one proof, and the consensus VRF tree.
 
 ## Install
 
@@ -22,7 +22,7 @@ exe.root_module.addImport("lean_pq", lean_pq.module("lean_pq"));
 
 Prebuilt for Linux x86_64 and aarch64 (glibc), macOS (universal) and Windows `x86_64-windows-gnu` (not MSVC). For any other target, pass `-Dnative-dir=DIR` holding your own `liblean_pq_native.a`. Zig links a `-linux-musl` target statically, and the checker rejects the writable GOT of a static executable: set `.linkage = .dynamic` on the executable that imports `lean_pq`.
 
-On Linux `x86_64` and `aarch64`, leanSPHINCS verification runs machine code whose instructions are proved in Lean (see [Verified leanSPHINCS notes](https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux)), and the final link must keep them as they are. On `x86_64`, `lld` keeps them in a release build (`-Doptimize=ReleaseSafe`, `ReleaseFast` or `ReleaseSmall`); a Debug build links with Zig's own linker, whose GOT is not read-only, and the checker rejects it. On `aarch64`, `lld` rewrites their `adrp` and `add` pairs to `nop` and `adr`, and Zig rejects `-Wl,--no-relax`. Zig's own linker keeps them: on Linux `aarch64`, set `exe.use_lld = false` on the executable that imports `lean_pq`, as this package's `build.zig` does for its tests. Check the executable with `check-linked-elf-x64 --wrappers checked` (`check-linked-elf-arm` on `aarch64`), built in `formal/lean_sig_asm` (`lake build check-linked-elf-x64 check-linked-elf-arm`).
+On Linux `x86_64` and `aarch64`, leanXMSS and leanSPHINCS verification run machine code whose instructions are proved in Lean (see [Verified leanSPHINCS notes](https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux)), and the final link must keep them as they are. On `x86_64`, `lld` keeps them in a release build (`-Doptimize=ReleaseSafe`, `ReleaseFast` or `ReleaseSmall`); a Debug build links with Zig's own linker, whose GOT is not read-only, and the checker rejects it. On `aarch64`, `lld` rewrites their `adrp` and `add` pairs to `nop` and `adr`, and Zig rejects `-Wl,--no-relax`. Zig's own linker keeps them: on Linux `aarch64`, set `exe.use_lld = false` on the executable that imports `lean_pq`, as this package's `build.zig` does for its tests. Check the executable with `check-linked-elf-x64 --wrappers checked` (`check-linked-elf-arm` on `aarch64`), built in `formal/lean_sig_asm` (`lake build check-linked-elf-x64 check-linked-elf-arm`).
 
 ## Example
 
@@ -54,8 +54,8 @@ pub fn main() !void {
 }
 ```
 
-- leanXMSS keys are stateful: store your own leaf index next to `XmssSecretKey.toBytes()` and never sign two different messages at the same index.
 - Public keys and messages are 40 bytes; signatures are 2264 (`XmssSignature`) or 6772 (`SphincsSignature`) bytes. A leanXMSS signature's first four bytes are its leaf index, little-endian.
+- leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `fromSeed`, `fromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `XmssSecretKey.fromSeedPruned(seed, first, last)` builds a key over the leaf indices `first` to `last` only, both included, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range are `error.NativeFailure`.
 - leanSPHINCS is stateless and deterministic: a key signs at most 130,687 messages. Building a key (`generate`, `fromSeed`, `fromBytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations, on one thread, and each `sign` hashes them again, before the signature's own hashing.

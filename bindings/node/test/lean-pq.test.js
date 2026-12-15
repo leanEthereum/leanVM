@@ -41,6 +41,15 @@ test('signs and verifies with both schemes', async () => {
   assert.throws(() => lpq.sphincsVerify(sphincsKey.publicKey, other, sphincsSignature), /leanSPHINCS/)
 })
 
+test('a bad argument rejects the Promise instead of throwing', async () => {
+  const message = Buffer.alloc(40, 0x42)
+  const key = await lpq.XmssSecretKey.fromSeedPruned(seed(1), 0, 15)
+  await assert.rejects(key.sign(message, 7n))
+  await assert.rejects(key.sign(message))
+  await assert.rejects(lpq.XmssSecretKey.fromSeedPruned(seed(1), '0', 15))
+  await assert.rejects(lpq.SphincsSecretKey.fromSeed('seed'))
+})
+
 test('signs at the last leaf index', async () => {
   const message = Buffer.alloc(40, 0x42)
   const last = 2 ** 32 - 1
@@ -107,7 +116,7 @@ test('setup keeps its first thread count', async () => {
   await assert.rejects(lpq.setup(1), /already started with 0 threads, not 1/)
 })
 
-test('aggregates a leaf index of four bytes and refuses another one', async () => {
+test('aggregates a four-byte leaf index', async () => {
   // The known answer's leaf index: it needs four bytes and has bit 31 set.
   const leaf = 0xa5c37e19
   const message = Buffer.alloc(40, 0x11)

@@ -136,7 +136,7 @@ The Rust verifier:
 - `verify_execution` checks a proof. `replay_unchecked` walks the same code and checks nothing.
 - Every check sits behind `Transcript::checked`. Nothing else depends on the mode.
 - Reading the proof is not a check: a proof that ends early or has bytes left over fails in both modes.
-- `aggregate` does not verify its children. It replays them (`AggregateError::InvalidChild` if it cannot), and the guest rejects the rest as `AggregateError::ProvingFailed`. Call `AggregateProof::verify` on an unchecked child first.
+- `aggregate` verifies its raw signatures natively (`AggregateError::InvalidSignature`) but not its children. It replays them and recomputes each one's deferred value (`AggregateError::InvalidChild` if a replay fails or a value differs), and the guest rejects the rest as `AggregateError::ProvingFailed`. Call `AggregateProof::verify` on an unchecked child first.
 
 The guest:
 

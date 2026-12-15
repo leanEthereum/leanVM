@@ -115,59 +115,96 @@ pub unsafe fn verify_raw(
         // length checks pass; then the `# Safety` contract of this function makes them point to
         // readable buffers of those lengths that stay unchanged, provides the stack it needs and
         // upholds the two other premises of its proof.
-        match unsafe { sphincs_verify_checked(pk, pk_len, msg, msg_len, sig, sig_len) } {
-            0 => RawVerifyResult::Valid,
-            1 => RawVerifyResult::InvalidSignature,
-            2 => RawVerifyResult::PkNull,
-            3 => RawVerifyResult::PkLen,
-            4 => RawVerifyResult::MsgNull,
-            5 => RawVerifyResult::MsgLen,
-            6 => RawVerifyResult::SigNull,
-            _ => RawVerifyResult::SigLen,
-        }
+        RawVerifyResult::from_code(unsafe {
+            sphincs_verify_checked(pk, pk_len, msg, msg_len, sig, sig_len)
+        })
     }
     #[cfg(not(proved_sphincs_asm))]
     {
-        if pk_len == 0 {
-            return RawVerifyResult::PkLen;
+        // SAFETY: the `# Safety` contract of this function is `verify_raw_rust`'s.
+        unsafe { verify_raw_rust(pk, pk_len, msg, msg_len, sig, sig_len, verify_bytes) }
+    }
+}
+
+#[cfg(proved_sphincs_asm)]
+impl RawVerifyResult {
+    /// The result a `*_verify_checked` wrapper returns as its code.
+    fn from_code(code: i32) -> Self {
+        match code {
+            0 => Self::Valid,
+            1 => Self::InvalidSignature,
+            2 => Self::PkNull,
+            3 => Self::PkLen,
+            4 => Self::MsgNull,
+            5 => Self::MsgLen,
+            6 => Self::SigNull,
+            _ => Self::SigLen,
         }
-        if pk.is_null() {
-            return RawVerifyResult::PkNull;
+    }
+}
+
+/// The `*_verify_checked` wrappers in Rust: the same checks in the same order, then `verify`.
+///
+/// # Safety
+/// When each length is its array's and all three pointers are non-null, `pk`, `msg`, and `sig` must
+/// point to that many readable bytes, which stay unchanged until the call returns. Otherwise the
+/// input pointers are never dereferenced.
+#[cfg(not(proved_sphincs_asm))]
+unsafe fn verify_raw_rust<const PK: usize, const MSG: usize, const SIG: usize>(
+    pk: *const u8,
+    pk_len: usize,
+    msg: *const u8,
+    msg_len: usize,
+    sig: *const u8,
+    sig_len: usize,
+    verify: fn(&[u8; PK], &[u8; MSG], &[u8; SIG]) -> bool,
+) -> RawVerifyResult {
+    // A null pointer with a non-zero length, else a wrong length, buffer by buffer.
+    let checks = [
+        (
+            pk.is_null(),
+            pk_len,
+            PK,
+            RawVerifyResult::PkNull,
+            RawVerifyResult::PkLen,
+        ),
+        (
+            msg.is_null(),
+            msg_len,
+            MSG,
+            RawVerifyResult::MsgNull,
+            RawVerifyResult::MsgLen,
+        ),
+        (
+            sig.is_null(),
+            sig_len,
+            SIG,
+            RawVerifyResult::SigNull,
+            RawVerifyResult::SigLen,
+        ),
+    ];
+    for (null, len, expected, null_error, len_error) in checks {
+        if null && len != 0 {
+            return null_error;
         }
-        if pk_len != PUB_KEY_SIZE {
-            return RawVerifyResult::PkLen;
+        if len != expected {
+            return len_error;
         }
-        if msg_len == 0 {
-            return RawVerifyResult::MsgLen;
-        }
-        if msg.is_null() {
-            return RawVerifyResult::MsgNull;
-        }
-        if msg_len != MESSAGE_LEN {
-            return RawVerifyResult::MsgLen;
-        }
-        if sig_len == 0 {
-            return RawVerifyResult::SigLen;
-        }
-        if sig.is_null() {
-            return RawVerifyResult::SigNull;
-        }
-        if sig_len != SIG_SIZE {
-            return RawVerifyResult::SigLen;
-        }
-        // SAFETY: the checks above found each pointer non-null with exactly the array's length, and
-        // the `# Safety` contract of this function makes those bytes readable and unchanged for the
-        // call; `[u8; N]` has alignment 1, so any non-null pointer is aligned for it.
-        let pk_arr = unsafe { &*pk.cast::<[u8; PUB_KEY_SIZE]>() };
-        // SAFETY: as for `pk_arr`, with `msg_len == MESSAGE_LEN`.
-        let msg_arr = unsafe { &*msg.cast::<[u8; MESSAGE_LEN]>() };
-        // SAFETY: as for `pk_arr`, with `sig_len == SIG_SIZE`.
-        let sig_arr = unsafe { &*sig.cast::<[u8; SIG_SIZE]>() };
-        if verify_bytes(pk_arr, msg_arr, sig_arr) {
-            RawVerifyResult::Valid
-        } else {
-            RawVerifyResult::InvalidSignature
-        }
+    }
+    // SAFETY: the checks above found each pointer non-null with exactly the array's length, and the
+    // `# Safety` contract of this function makes those bytes readable and unchanged for the call;
+    // `[u8; N]` has alignment 1, so any non-null pointer is aligned for it.
+    let (pk, msg, sig) = unsafe {
+        (
+            &*pk.cast::<[u8; PK]>(),
+            &*msg.cast::<[u8; MSG]>(),
+            &*sig.cast::<[u8; SIG]>(),
+        )
+    };
+    if verify(pk, msg, sig) {
+        RawVerifyResult::Valid
+    } else {
+        RawVerifyResult::InvalidSignature
     }
 }
 
@@ -257,59 +294,14 @@ pub mod xmss {
             // length checks pass; then the `# Safety` contract of this function makes them point
             // to readable buffers of those lengths that stay unchanged, provides the stack it
             // needs and upholds the two other premises of its proof.
-            match unsafe { xmss_verify_checked(pk, pk_len, msg, msg_len, sig, sig_len) } {
-                0 => RawVerifyResult::Valid,
-                1 => RawVerifyResult::InvalidSignature,
-                2 => RawVerifyResult::PkNull,
-                3 => RawVerifyResult::PkLen,
-                4 => RawVerifyResult::MsgNull,
-                5 => RawVerifyResult::MsgLen,
-                6 => RawVerifyResult::SigNull,
-                _ => RawVerifyResult::SigLen,
-            }
+            RawVerifyResult::from_code(unsafe {
+                xmss_verify_checked(pk, pk_len, msg, msg_len, sig, sig_len)
+            })
         }
         #[cfg(not(proved_sphincs_asm))]
         {
-            if pk_len == 0 {
-                return RawVerifyResult::PkLen;
-            }
-            if pk.is_null() {
-                return RawVerifyResult::PkNull;
-            }
-            if pk_len != PUB_KEY_SIZE {
-                return RawVerifyResult::PkLen;
-            }
-            if msg_len == 0 {
-                return RawVerifyResult::MsgLen;
-            }
-            if msg.is_null() {
-                return RawVerifyResult::MsgNull;
-            }
-            if msg_len != MESSAGE_LEN {
-                return RawVerifyResult::MsgLen;
-            }
-            if sig_len == 0 {
-                return RawVerifyResult::SigLen;
-            }
-            if sig.is_null() {
-                return RawVerifyResult::SigNull;
-            }
-            if sig_len != SIG_SIZE {
-                return RawVerifyResult::SigLen;
-            }
-            // SAFETY: the checks above found each pointer non-null with exactly the array's length,
-            // and the `# Safety` contract of this function makes those bytes readable and unchanged
-            // for the call; `[u8; N]` has alignment 1, so any non-null pointer is aligned for it.
-            let pk_arr = unsafe { &*pk.cast::<[u8; PUB_KEY_SIZE]>() };
-            // SAFETY: as for `pk_arr`, with `msg_len == MESSAGE_LEN`.
-            let msg_arr = unsafe { &*msg.cast::<[u8; MESSAGE_LEN]>() };
-            // SAFETY: as for `pk_arr`, with `sig_len == SIG_SIZE`.
-            let sig_arr = unsafe { &*sig.cast::<[u8; SIG_SIZE]>() };
-            if verify_bytes(pk_arr, msg_arr, sig_arr) {
-                RawVerifyResult::Valid
-            } else {
-                RawVerifyResult::InvalidSignature
-            }
+            // SAFETY: the `# Safety` contract of this function is `verify_raw_rust`'s.
+            unsafe { super::verify_raw_rust(pk, pk_len, msg, msg_len, sig, sig_len, verify_bytes) }
         }
     }
 }

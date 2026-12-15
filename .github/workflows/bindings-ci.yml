@@ -292,7 +292,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy, llvm-tools
+          components: llvm-tools
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -712,41 +712,32 @@ jobs:
         if: runner.os == 'Linux'
         run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
-      # Checks and runs the ReleaseSafe test binary, the mode consumer-smoke.sh builds in. On x86_64
-      # the Debug one links with Zig's own linker, whose GOT has no PT_GNU_RELRO, so the checker
-      # rejects it.
-      - name: Check the ReleaseSafe test binary holds and enters the proved code
+      - name: Package and consume the Zig release tarball
+        run: |
+          sh bindings/zig/scripts/package.sh 0.0.0 native "$RUNNER_TEMP/lean-pq-zig.tar.gz"
+          LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/zig-consumer" sh bindings/zig/scripts/consumer-smoke.sh "$RUNNER_TEMP/lean-pq-zig.tar.gz"
+
+      # Checks and runs the consumer and the ReleaseSafe test binary, the mode consumer-smoke.sh
+      # builds in. On x86_64 the Debug one links with Zig's own linker, whose GOT has no
+      # PT_GNU_RELRO, so the checker rejects it.
+      - name: Check the ReleaseSafe test binary and the consumer hold and enter the proved code
         if: runner.os == 'Linux'
         run: |
           cache="$RUNNER_TEMP/zig-release-test"
           zig build test -Doptimize=ReleaseSafe --cache-dir "$cache" -Dnative-dir="$GITHUB_WORKSPACE/native/$BUNDLE_DIR"
           find "$cache/o" -type f -name test -perm -u+x > "$RUNNER_TEMP/zig-tests"
           test "$(wc -l < "$RUNNER_TEMP/zig-tests")" -eq 1
-          test_binary=$(cat "$RUNNER_TEMP/zig-tests")
           chmod +x "$CHECKERS"/check-linked-elf-*
-          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$test_binary"
-          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$test_binary"
-          "$ASSERT_PROVED_ENTRY" --wrappers checked "$test_binary" -- "$test_binary"
-          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$test_binary" -- "$test_binary"
+          for binary in "$(cat "$RUNNER_TEMP/zig-tests")" "$RUNNER_TEMP/zig-consumer"; do
+            "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$binary"
+            "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$binary"
+            "$ASSERT_PROVED_ENTRY" --wrappers checked "$binary" -- "$binary"
+            "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$binary" -- "$binary"
+          done
         env:
           BUNDLE_DIR: ${{ matrix.platform.bundle_dir }}
           CHECKER: ${{ matrix.platform.checker }}
         working-directory: bindings/zig
-
-      - name: Package and consume the Zig release tarball
-        run: |
-          sh bindings/zig/scripts/package.sh 0.0.0 native "$RUNNER_TEMP/lean-pq-zig.tar.gz"
-          LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/zig-consumer" sh bindings/zig/scripts/consumer-smoke.sh "$RUNNER_TEMP/lean-pq-zig.tar.gz"
-
-      - name: Check the consumer holds and enters the proved code
-        if: runner.os == 'Linux'
-        run: |
-          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/zig-consumer"
-          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$RUNNER_TEMP/zig-consumer"
-          "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
-          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
-        env:
-          CHECKER: ${{ matrix.platform.checker }}
 
   nim:
     name: Nim / ${{ matrix.platform.name }}
@@ -823,19 +814,6 @@ jobs:
         if: runner.os == 'Linux'
         run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
-      # The test task builds tests/test_lean_pq.nim into nimcache/, under --mm:orc last.
-      - name: Check the test binary holds and enters the proved code
-        if: runner.os == 'Linux'
-        run: |
-          chmod +x "$CHECKERS"/check-linked-elf-*
-          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked nimcache/test_lean_pq
-          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked nimcache/test_lean_pq
-          "$ASSERT_PROVED_ENTRY" --wrappers checked nimcache/test_lean_pq -- nimcache/test_lean_pq
-          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked nimcache/test_lean_pq -- nimcache/test_lean_pq
-        env:
-          CHECKER: ${{ matrix.platform.checker }}
-        working-directory: bindings/nim
-
       - name: Package and consume the Nimble package
         run: |
           sh bindings/nim/scripts/stage-release.sh bindings/nim/native "$RUNNER_TEMP/nim-package"
@@ -846,13 +824,17 @@ jobs:
           done | paste -sd: -)
           PATH=$no_rust_path LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/nim-consumer" sh bindings/nim/scripts/consumer-smoke.sh "$RUNNER_TEMP/nim-package" 0.0.0
 
-      - name: Check the consumer holds and enters the proved code
+      # The test task builds tests/test_lean_pq.nim into nimcache/, under --mm:orc last.
+      - name: Check the test binary and the consumer hold and enter the proved code
         if: runner.os == 'Linux'
         run: |
-          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/nim-consumer"
-          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$RUNNER_TEMP/nim-consumer"
-          "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
-          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
+          chmod +x "$CHECKERS"/check-linked-elf-*
+          for binary in bindings/nim/nimcache/test_lean_pq "$RUNNER_TEMP/nim-consumer"; do
+            "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$binary"
+            "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$binary"
+            "$ASSERT_PROVED_ENTRY" --wrappers checked "$binary" -- "$binary"
+            "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$binary" -- "$binary"
+          done
         env:
           CHECKER: ${{ matrix.platform.checker }}
 

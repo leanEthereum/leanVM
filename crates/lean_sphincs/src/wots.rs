@@ -1,13 +1,10 @@
-//! The one-time signature: `v` hash chains of `w - 1` steps, and the
-//! target-sum code that replaces the Winternitz checksum (WOTS+C), hashed as
-//! FIPS 205's WOTS+ is (§5).
+//! The one-time signature: `v` hash chains of `w - 1` steps, and the target-sum code that replaces the Winternitz
+//! checksum (WOTS+C), hashed as FIPS 205's WOTS+ is (§5).
 //!
-//! A codeword is `v` digits summing to `T`. Two distinct words of equal sum
-//! cannot be ordered componentwise, so revealing chain position `x_i` on every
-//! chain gives a forger nothing: any other codeword needs a position below one
-//! of the revealed ones, a preimage of a chain step. The price is that most
-//! messages do not encode into the code at all, hence the counter the signer
-//! searches for and the signature carries.
+//! A codeword is `v` digits summing to `T`. Two distinct words of equal sum cannot be ordered componentwise, so
+//! revealing chain position `x_i` on every chain gives a forger nothing: any other codeword needs a position below one
+//! of the revealed ones, a preimage of a chain step. The price is that most messages do not encode into the code at
+//! all, hence the counter the signer searches for and the signature carries.
 
 use crate::*;
 
@@ -94,10 +91,9 @@ pub fn codeword(encoding: &keccak256::Hash) -> Option<[u8; V]> {
     (x.iter().map(|&d| usize::from(d)).sum::<usize>() == TARGET_SUM).then_some(x)
 }
 
-/// `Wots.sign`: the LEAST admissible counter, and the chain value each digit
-/// opens. Deterministic in its inputs, which is what keeps one key to one
-/// codeword per message: a resumed or randomized search would leak two
-/// incomparable codewords.
+/// `Wots.sign`: the LEAST admissible counter, and the chain value each digit opens. Deterministic in its inputs, which
+/// is what keeps one key to one codeword per message: a resumed or randomized search would leak two incomparable
+/// codewords.
 #[cfg(feature = "std")]
 pub(crate) fn wots_sign(sk: &ExpandedKey, key: &OtsKey, message: &Digest) -> Option<(u32, [Digest; V])> {
     let pk_seed = &sk.pk_seed;
@@ -150,12 +146,12 @@ pub(crate) fn wots_public_leaves(sk: &ExpandedKey, key: &OtsKey, leaves: core::o
             let key = &keys[k / V];
             (key.adrs(ADRS_CHAIN, (k % V) as u32, j as u32), value.as_slice())
         });
-        let next = th_many_secret(&sk.pk_seed, N, steps);
+        let next = th_many(&sk.pk_seed, N, steps);
         wipe(values.as_flattened_mut());
         values = next;
     }
     let ends = keys.iter().zip(values.as_flattened().chunks(V * N));
-    let leaves = th_many_secret(
+    let leaves = th_many(
         &sk.pk_seed,
         V * N,
         ends.map(|(key, ends)| (key.adrs(ADRS_WOTS_PK, 0, 0), ends)),

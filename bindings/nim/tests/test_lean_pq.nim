@@ -1,7 +1,7 @@
 {.used.}
 
 import
-  std/[algorithm, os, strutils],
+  std/[algorithm, endians, os, strutils],
   unittest2,
   ../lean_pq
 
@@ -29,13 +29,24 @@ func fromHex(text: string): seq[byte] =
 const
   message = filledMessage(0x42)
   otherMessage = filledMessage(0x43)
-  knownAnswer = currentSourcePath().parentDir() / ".." / ".." / ".." / "crates" / "lean_sphincs" / "tests" /
-    "lean_sphincs" / "known_answer.hex"
-  xmssKnownAnswer = currentSourcePath().parentDir() / ".." / ".." / ".." / "crates" / "lean_xmss" / "tests" /
-    "lean_xmss" / "known_answer.hex"
+  crates = currentSourcePath().parentDir() / ".." / ".." / ".." / "crates"
   # The leanXMSS known answer's leaf index, the first four bytes of its signature (`crates/lean_xmss`'s
   # `KNOWN_LEAF_INDEX`).
   xmssKnownLeafIndex = 0xA5C37E19'u32
+
+func knownAnswerMessage(): LeanPqMessage =
+  for index in 0 ..< result.len:
+    result[index] = byte((7 * index + 3) mod 256)
+
+proc readKnownAnswer(scheme: string, publicKey: var array[LeanPqPublicKeyLen, byte], signature: var openArray[byte]) =
+  ## The public key and signature of `crates/<scheme>/tests/<scheme>/known_answer.hex`, one hex line each.
+  let
+    lines = readFile(crates / scheme / "tests" / scheme / "known_answer.hex").splitWhitespace()
+    publicKeyBytes = fromHex(lines[0])
+    signatureBytes = fromHex(lines[1])
+  doAssert publicKeyBytes.len == publicKey.len and signatureBytes.len == signature.len
+  copyMem(addr publicKey[0], addr publicKeyBytes[0], publicKey.len)
+  copyMem(addr signature[0], addr signatureBytes[0], signature.len)
 
 suite "lean_pq":
   test "native record layouts":
@@ -104,50 +115,33 @@ suite "lean_pq":
   test "leanSPHINCS reproduces the known answer":
     var
       seed: array[32, byte]
-      knownMessage: LeanPqMessage
-    for index in 0 ..< seed.len:
-      seed[index] = byte((37 * index + 11) mod 256)
-    for index in 0 ..< knownMessage.len:
-      knownMessage[index] = byte((7 * index + 3) mod 256)
-    let lines = readFile(knownAnswer).splitWhitespace()
-    var
       publicKey: SphincsPublicKey
       signature: SphincsSignature
-    let
-      publicKeyBytes = fromHex(lines[0])
-      signatureBytes = fromHex(lines[1])
-    require:
-      publicKeyBytes.len == publicKey.len
-      signatureBytes.len == signature.len
-    copyMem(addr publicKey[0], addr publicKeyBytes[0], publicKey.len)
-    copyMem(addr signature[0], addr signatureBytes[0], signature.len)
+    for index in 0 ..< seed.len:
+      seed[index] = byte((37 * index + 11) mod 256)
+    readKnownAnswer("lean_sphincs", publicKey, signature)
 
-    let key = SphincsSecretKey.fromSeed(seed).expect("key")
+    let
+      knownMessage = knownAnswerMessage()
+      key = SphincsSecretKey.fromSeed(seed).expect("key")
     check:
       key.publicKey().expect("public key") == publicKey
       key.sign(knownMessage).expect("signature") == signature
       sphincsVerify(publicKey, knownMessage, signature)
 
   test "leanXMSS known answer verifies, and not with its leaf index changed":
-    var knownMessage: LeanPqMessage
-    for index in 0 ..< knownMessage.len:
-      knownMessage[index] = byte((7 * index + 3) mod 256)
-    let lines = readFile(xmssKnownAnswer).splitWhitespace()
     var
       publicKey: XmssPublicKey
       signature: XmssSignature
-    let
-      publicKeyBytes = fromHex(lines[0])
-      signatureBytes = fromHex(lines[1])
-    require:
-      publicKeyBytes.len == publicKey.len
-      signatureBytes.len == signature.len
-    copyMem(addr publicKey[0], addr publicKeyBytes[0], publicKey.len)
-    copyMem(addr signature[0], addr signatureBytes[0], signature.len)
+      leafIndex: uint32
+    readKnownAnswer("lean_xmss", publicKey, signature)
+    littleEndian32(addr leafIndex, addr signature[0])
 
+    let knownMessage = knownAnswerMessage()
     var moved = signature
     moved[0] = moved[0] + 1
     check:
+      leafIndex == xmssKnownLeafIndex
       xmssVerify(publicKey, knownMessage, signature)
       not xmssVerify(publicKey, knownMessage, moved)
 

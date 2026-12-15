@@ -6,7 +6,7 @@ import py_lean_pq as lpq
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-KNOWN_ANSWER = ROOT / "crates" / "lean_sphincs" / "tests" / "lean_sphincs" / "known_answer.hex"
+SPHINCS_KNOWN_ANSWER = ROOT / "crates" / "lean_sphincs" / "tests" / "lean_sphincs" / "known_answer.hex"
 XMSS_KNOWN_ANSWER = ROOT / "crates" / "lean_xmss" / "tests" / "lean_xmss" / "known_answer.hex"
 # The leanXMSS known answer's leaf index, the first four bytes of its signature (`crates/lean_xmss`'s `KNOWN_LEAF_INDEX`).
 XMSS_LEAF_INDEX = 0xA5C37E19
@@ -21,8 +21,8 @@ def fixture(path: Path) -> tuple[bytes, bytes]:
     return bytes.fromhex(public_key), bytes.fromhex(signature)
 
 
-def test_reproduces_the_known_answer():
-    public_key, signature = fixture(KNOWN_ANSWER)
+def test_reproduces_the_sphincs_known_answer():
+    public_key, signature = fixture(SPHINCS_KNOWN_ANSWER)
     key = lpq.SphincsSecretKey.from_seed(SEED)
     assert key.public_key == public_key
     assert key.sign(MESSAGE) == signature

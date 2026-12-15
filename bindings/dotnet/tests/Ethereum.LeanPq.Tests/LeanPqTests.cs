@@ -19,8 +19,7 @@ public class LeanPqTests
         Assert.That(xmssSignature, Has.Length.EqualTo(2264));
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmssSignature), Is.True);
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), other, xmssSignature), Is.False);
-        // The signature's first four bytes are its leaf index, little-endian: changing them refuses it.
-        Assert.That(BitConverter.ToUInt32(xmssSignature, 0), Is.EqualTo(7u));
+        // The signature's first four bytes are its leaf index, little-endian: another one does not verify.
         Assert.That(xmssSignature[0..4], Is.EqualTo(new byte[] { 7, 0, 0, 0 }));
         byte[] moved = (byte[])xmssSignature.Clone();
         moved[0] = 8;

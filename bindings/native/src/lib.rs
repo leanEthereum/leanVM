@@ -332,51 +332,67 @@ pub unsafe extern "C" fn lpq_xmss_verify(
     signature_len: usize,
 ) -> c_int {
     ffi(|| {
-        match proved_sphincs::xmss::verify_raw(
+        let result = proved_sphincs::xmss::verify_raw(
             public_key,
             public_key_len,
             message,
             message_len,
             signature,
             signature_len,
-        ) {
-            proved_sphincs::RawVerifyResult::Valid => Ok(()),
-            proved_sphincs::RawVerifyResult::InvalidSignature => {
-                // The lengths were checked, so the signature decodes: its leaf index names the failure.
-                let signature =
-                    xmss::Signature::from_bytes(bytes(signature, signature_len, "signature")?)
-                        .map_err(|e| e.to_string())?;
-                Err(lean_pq::Error::XmssVerify {
-                    leaf_index: signature.leaf_index(),
-                }
-                .to_string())
+        );
+        let lengths = (public_key_len, message_len, signature_len);
+        let encodings = (
+            lean_pq::Encoding::XmssPublicKey,
+            lean_pq::Encoding::XmssSignature,
+        );
+        verified(result, lengths, encodings, xmss::SIGNATURE_LEN, || {
+            // The lengths were checked, so the signature decodes: its leaf index names the failure.
+            let signature =
+                xmss::Signature::from_bytes(bytes(signature, signature_len, "signature")?)
+                    .map_err(|e| e.to_string())?;
+            Err(lean_pq::Error::XmssVerify {
+                leaf_index: signature.leaf_index(),
             }
-            proved_sphincs::RawVerifyResult::PkNull => {
-                Err("public key must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::PkLen => Err(lean_pq::Error::InvalidLength {
-                encoding: lean_pq::Encoding::XmssPublicKey,
-                expected: PUBLIC_KEY_LEN,
-                actual: public_key_len,
-            }
-            .to_string()),
-            proved_sphincs::RawVerifyResult::MsgNull => {
-                Err("message must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::MsgLen => Err(format!(
-                "message must be exactly {MESSAGE_LEN} bytes, got {message_len}"
-            )),
-            proved_sphincs::RawVerifyResult::SigNull => {
-                Err("signature must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::SigLen => Err(lean_pq::Error::InvalidLength {
-                encoding: lean_pq::Encoding::XmssSignature,
-                expected: xmss::SIGNATURE_LEN,
-                actual: signature_len,
-            }
-            .to_string()),
-        }
+            .to_string())
+        })
     })
+}
+
+/// A `verify_raw` result as the C ABI reports it: `invalid()` for a signature that does not verify, else the
+/// argument's error, worded as [`bytes`] and [`array`] word it.
+fn verified(
+    result: proved_sphincs::RawVerifyResult,
+    (public_key_len, message_len, signature_len): (usize, usize, usize),
+    (public_key, signature): (lean_pq::Encoding, lean_pq::Encoding),
+    signature_expected: usize,
+    invalid: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    use proved_sphincs::RawVerifyResult::*;
+    let null = |name: &str| {
+        Err(format!(
+            "{name} must not be null when its length is non-zero"
+        ))
+    };
+    let length = |encoding, expected, actual| {
+        Err(lean_pq::Error::InvalidLength {
+            encoding,
+            expected,
+            actual,
+        }
+        .to_string())
+    };
+    match result {
+        Valid => Ok(()),
+        InvalidSignature => invalid(),
+        PkNull => null("public key"),
+        PkLen => length(public_key, PUBLIC_KEY_LEN, public_key_len),
+        MsgNull => null("message"),
+        MsgLen => Err(format!(
+            "message must be exactly {MESSAGE_LEN} bytes, got {message_len}"
+        )),
+        SigNull => null("signature"),
+        SigLen => length(signature, signature_expected, signature_len),
+    }
 }
 
 #[no_mangle]
@@ -471,43 +487,22 @@ pub unsafe extern "C" fn lpq_sphincs_verify(
     signature_len: usize,
 ) -> c_int {
     ffi(|| {
-        match proved_sphincs::verify_raw(
+        let result = proved_sphincs::verify_raw(
             public_key,
             public_key_len,
             message,
             message_len,
             signature,
             signature_len,
-        ) {
-            proved_sphincs::RawVerifyResult::Valid => Ok(()),
-            proved_sphincs::RawVerifyResult::InvalidSignature => {
-                Err(lean_pq::Error::SphincsVerify.to_string())
-            }
-            proved_sphincs::RawVerifyResult::PkNull => {
-                Err("public key must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::PkLen => Err(lean_pq::Error::InvalidLength {
-                encoding: lean_pq::Encoding::SphincsPublicKey,
-                expected: PUBLIC_KEY_LEN,
-                actual: public_key_len,
-            }
-            .to_string()),
-            proved_sphincs::RawVerifyResult::MsgNull => {
-                Err("message must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::MsgLen => Err(format!(
-                "message must be exactly {MESSAGE_LEN} bytes, got {message_len}"
-            )),
-            proved_sphincs::RawVerifyResult::SigNull => {
-                Err("signature must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::SigLen => Err(lean_pq::Error::InvalidLength {
-                encoding: lean_pq::Encoding::SphincsSignature,
-                expected: sphincs::SIGNATURE_LEN,
-                actual: signature_len,
-            }
-            .to_string()),
-        }
+        );
+        let lengths = (public_key_len, message_len, signature_len);
+        let encodings = (
+            lean_pq::Encoding::SphincsPublicKey,
+            lean_pq::Encoding::SphincsSignature,
+        );
+        verified(result, lengths, encodings, sphincs::SIGNATURE_LEN, || {
+            Err(lean_pq::Error::SphincsVerify.to_string())
+        })
     })
 }
 

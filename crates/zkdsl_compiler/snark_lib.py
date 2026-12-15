@@ -290,7 +290,8 @@ def keccak_row(
     - `val` (not with `odd`): input bytes 42..62 are the value in `x0` and
       bytes 62..82 the value in `x1`, each slot holding its 20 bytes at its
       bytes 0..20 and zero at 20..32; the message cells hold zero there:
-      cells 3 and 4 must be a literal 0 (or a cell stored zero).
+      cells 3 and 4 must be a literal 0 or a cell the function stored a
+      literal 0 into, in any branch (zkDSL.md, `keccak_row`).
     - One write mode, into `out`, a stack run of the cells written: `state`
       all thirteen cells of the output state, in the layout `out_odd` names;
       `two` its first two cells, 32 bytes; `place=o` (an even byte offset

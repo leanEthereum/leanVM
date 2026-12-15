@@ -955,8 +955,7 @@ fn signature_placeholders(ph: &mut Placeholders) {
                 .sum::<usize>()
         }),
     );
-    // Both schemes' FRAME as the message digest's input holds it: its first four bytes at cell 3's bit 96, a high
-    // limb's bit 32, and its bytes 4 to 20, cell 4.
+    // Both schemes' FRAME as the message digest's input holds it (`frame_parts`).
     for (name, frame) in [("LX", &lx::FRAME), ("SP", &sp::FRAME)] {
         let (first, rest) = frame_parts(frame);
         ph.set(&format!("{name}_FRAME0"), first);

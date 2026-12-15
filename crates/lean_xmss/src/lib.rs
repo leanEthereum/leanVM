@@ -1,13 +1,14 @@
-//! leanXMSS over Keccak-256: one XMSS tree of height 32 over WOTS+C keys, as
-//! specified in the [leanXMSS specification], so a key signs at `2^32` leaf indices.
-//! A public key is 40 bytes, a signature 2264, and a verification 114 Keccak-256 calls, 126 permutations.
+//! leanXMSS over Keccak-256: one XMSS tree of height 32 over WOTS+C keys, as specified in the [leanXMSS specification],
+//! so a key signs at `2^32` leaf indices. A public key is the specification's 40 bytes. A signature is 2264 bytes: its
+//! 4-byte little-endian leaf index, then the specification's 2260-byte signature, whose `verify` takes the leaf index
+//! as a separate argument and this crate's [`verify`] reads it from the signature. A verification is 114 Keccak-256
+//! calls, 126 permutations.
 //!
-//! [`key_gen`] builds the specification's key, hashing every one of its `2^32`
-//! one-time keys. [`LeanXmssExpandedSecretKey::pruned`] builds a key over a range of
-//! leaf indices only, for testnets and custom setups: its public key is not the
-//! specification's. A key's public parameter `P` and its randomizer's secret `SK.prf` are
-//! SHAKE256 of its seed and its range: keys of one seed over different ranges share the seed
-//! and, unless their `P` collide, no hash input.
+//! [`key_gen`] builds the specification's key, hashing every one of its `2^32` one-time keys.
+//! [`LeanXmssExpandedSecretKey::pruned`] builds a key over a range of leaf indices only, for testnets and custom
+//! setups: its public key is not the specification's. A key's public parameter `P` and its randomizer's secret
+//! `SK.prf` are SHAKE256 of its seed and its range: keys of one seed over different ranges share the seed and, unless
+//! their `P` collide, no hash input.
 //!
 //! `Th(P, A, x) = H(P | A | x)` truncated to 20 bytes, `H` Keccak-256, with a 20-byte public parameter `P`, FIPS
 //! 205's 22-byte compressed address `A` and `x` the 20-byte values concatenated (the `hash` module). The message
@@ -38,9 +39,9 @@ use wots::*;
 pub use scheme::{LeanXmssExpandedSecretKey, key_gen, sign};
 pub use scheme::{LeanXmssPublicKey, LeanXmssSignature, verify};
 
-/// How many bytes in a [`SecretKey`].
+/// The byte count of a [`SecretKey`].
 pub const SECRET_KEY_LEN: usize = 32;
-/// The secret key
+/// A key's seed `S`, from which every secret of the key derives.
 pub type SecretKey = [u8; SECRET_KEY_LEN];
 
 /// The start of the key derivation's input ([`key_values`]), so no other scheme derives from the same bytes.
@@ -49,12 +50,12 @@ pub(crate) const SEED_TAG: &[u8] = b"leanXMSS";
 /// The randomizer of a signature's message digest.
 pub type Randomizer = [u8; RANDOMIZER_LEN];
 
-/// How many bytes in a [`Message`].
+/// The byte count of a [`Message`].
 pub const MESSAGE_LEN: usize = 40;
-/// The message to be signed
+/// A signed message.
 pub type Message = [u8; MESSAGE_LEN];
 
-/// The XMSS tree contains 2^32 WOTS. LeafIndex is the type to index each WOTS.
+/// The index of a leaf of the tree, and of its one-time key.
 pub type LeafIndex = u32;
 
 /// Chain steps one verification walks.
@@ -65,14 +66,15 @@ pub(crate) const MAX_RANDOMIZER_TRIALS: u64 = 1 << 32;
 /// log2 of the number of leaf indices: the tree's height.
 pub const LOG_LIFETIME: usize = 32;
 
-/// how many bytes in a [`LeanXmssPublicKey`].
+/// The byte count of a [`LeanXmssPublicKey`]: the root, then the public parameter.
 pub const PUB_KEY_SIZE: usize = N + PUBLIC_PARAM_LEN;
 pub(crate) const LEAF_INDEX_SIZE: usize = size_of::<LeafIndex>();
-/// The leaf index, the randomizer, the chain values, then the path.
+/// The byte count of a [`LeanXmssSignature`]: its 4-byte little-endian leaf index, then the specification's
+/// signature (the randomizer, the chain values, then the path).
 pub const SIG_SIZE: usize = LEAF_INDEX_SIZE + RANDOMIZER_LEN + V * N + LOG_LIFETIME * N;
 
-/// The scheme's parameters and building blocks, for the aggregation guest and the tests.
-/// Not the API: that is the crate root.
+/// The scheme's parameters and building blocks, for the aggregation guest and the tests. Not the API: that is the
+/// crate root.
 pub mod internals {
     pub use crate::hash::*;
     pub use crate::tree::{node, node_adrs};
@@ -89,8 +91,7 @@ pub mod internals {
     pub const CHAIN_LEN: usize = 1 << W;
     /// `v`: the chains of a one-time key, one per base-`w` digit of the digest's first `n` bytes.
     pub const V: usize = 8 * N / W;
-    /// `T`: the sum of every codeword's `v` digits. Above the mean, so verification
-    /// walks fewer chain steps.
+    /// `T`: the sum of every codeword's `v` digits. Above the mean, so verification walks fewer chain steps.
     pub const TARGET_SUM: usize = 160;
 
     /// The public key's public parameter.
@@ -122,8 +123,7 @@ pub mod internals {
 /// Keccak-256 calls of one verification: the message digest, the chains, the one-time leaf and the path.
 pub(crate) const VERIFY_CALLS: usize = 1 + CHAIN_HASHES + 1 + LOG_LIFETIME;
 
-/// Permutations of one verification: the message digest, the chains, the one-time
-/// leaf and the path.
+/// Permutations of one verification, the same calls.
 pub(crate) const VERIFY_PERMUTATIONS: usize =
     keccak256::permutations(DIGEST_INPUT_LEN) + CHAIN_HASHES * blocks(N) + blocks(V * N) + LOG_LIFETIME * blocks(2 * N);
 

@@ -29,8 +29,7 @@ sphincs_sig = sphincs_key.sign(message)
 lpq.sphincs_verify(sphincs_key.public_key, message, sphincs_sig)
 ```
 
-- Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes.
-- A leanXMSS signature's first four bytes are its leaf index, little-endian.
+- Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, little-endian.
 - leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `from_seed`, `from_bytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `XmssSecretKey.from_seed_pruned(seed, first, last)` builds a key over the leaf indices `first` to `last` only, both included, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range raise `LeanPqError`.
@@ -83,4 +82,4 @@ uv run --extra dev python -m mypy.stubtest py_lean_pq --allowlist stubtest_allow
 
 ## License
 
-MIT OR Apache-2.0
+MIT or Apache-2.0, at your option.
