@@ -51,26 +51,47 @@ public class LeanPqTests
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmss.Sign(message, uint.MaxValue)), Is.True);
     }
 
-    [Test]
-    public void LoadsTheLibraryNamedByTheEnvironmentOnTheFirstCall()
+    /// <summary>The first call on a second copy of the assembly, which has its own <c>Native</c> class.</summary>
+    private static object? ProtocolVersionOfAFreshCopy()
     {
-        string? path = Environment.GetEnvironmentVariable("LEAN_PQ_NATIVE_PATH");
-        if (string.IsNullOrEmpty(path))
-        {
-            Assert.Ignore("LEAN_PQ_NATIVE_PATH is not set");
-        }
-        // A second copy of the assembly has its own Native class: its first call, the ABI marker, must go
-        // through the override, which the default probing could not find.
-        var context = new System.Runtime.Loader.AssemblyLoadContext("override", isCollectible: true);
+        var context = new System.Runtime.Loader.AssemblyLoadContext("fresh-copy", isCollectible: true);
         try
         {
             var assembly = context.LoadFromAssemblyPath(typeof(LeanPq).Assembly.Location);
-            var property = assembly.GetType(typeof(LeanPq).FullName!)!.GetProperty("ProtocolVersion")!;
-            Assert.That(property.GetValue(null), Is.EqualTo(LeanPq.ProtocolVersion));
+            return assembly.GetType(typeof(LeanPq).FullName!)!.GetProperty("ProtocolVersion")!.GetValue(null);
         }
         finally
         {
             context.Unload();
+        }
+    }
+
+    [Test]
+    public void LoadsTheLibraryNamedByTheEnvironmentOnTheFirstCall()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LEAN_PQ_NATIVE_PATH")))
+        {
+            Assert.Ignore("LEAN_PQ_NATIVE_PATH is not set");
+        }
+        Assert.That(ProtocolVersionOfAFreshCopy(), Is.EqualTo(LeanPq.ProtocolVersion));
+    }
+
+    [Test]
+    public void TheNativePathOverrideAppliesToTheAbiMarkerToo()
+    {
+        // Resolved before the marker, a missing override fails the first call, in Native's initializer:
+        // a marker bound to a bundled copy would let that call through and fail a later one instead.
+        string? saved = Environment.GetEnvironmentVariable("LEAN_PQ_NATIVE_PATH");
+        Environment.SetEnvironmentVariable("LEAN_PQ_NATIVE_PATH", Path.Combine(Path.GetTempPath(), "no-such-lean-pq-native"));
+        try
+        {
+            var error = Assert.Throws<System.Reflection.TargetInvocationException>(() => ProtocolVersionOfAFreshCopy());
+            Assert.That(error!.InnerException, Is.TypeOf<TypeInitializationException>());
+            Assert.That(error.InnerException!.InnerException, Is.InstanceOf<DllNotFoundException>());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LEAN_PQ_NATIVE_PATH", saved);
         }
     }
 
@@ -228,7 +249,7 @@ public class LeanPqTests
         moved[0]++;
         Assert.That(signature[0..4], Is.EqualTo(BitConverter.GetBytes(leaf)));
         Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [new SignedMessage(key, signed, moved)], []))!.Message,
-            Is.EqualTo("a raw signature is invalid"));
+            Is.EqualTo("leanXMSS input 0 (leaf index 2781052442) does not verify"));
     }
 
     [Test]
