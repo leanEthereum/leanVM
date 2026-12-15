@@ -240,8 +240,8 @@ theorem pre_msg (hpre : r.Pre) :
   ⟨hpre.2.2.2.2.2.1, hpre.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.1⟩
 
 theorem pre_sig (hpre : r.Pre) :
-    BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 2260 ∧
-      Apart r.sigPtr 2260 (stackBelow r.m0 xmssStack) xmssStack :=
+    BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 2264 ∧
+      Apart r.sigPtr 2264 (stackBelow r.m0 xmssStack) xmssStack :=
   ⟨hpre.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.2.1⟩
 
 theorem pre_framedContext (hpre : r.Pre) :
@@ -275,7 +275,7 @@ theorem framedContext_bytesAt (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) 
 
 /-- The raw signature bytes are mapped and do not wrap in any state of the frame. -/
 theorem sig_mapped (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) :
-    Mapped m.dmem r.sigPtr 2260 ∧ NoWrap r.sigPtr 2260 :=
+    Mapped m.dmem r.sigPtr 2264 ∧ NoWrap r.sigPtr 2264 :=
   ⟨fun i hi ↦ by rw [r.sig_bytesAt hpre hF i (by rw [r.hsig]; exact hi)]; rfl, (r.pre_sig hpre).2.1⟩
 
 /-! ## The invariant again -/
