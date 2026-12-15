@@ -32,10 +32,10 @@ import Mathlib.Tactic.Ring
 /-!
 # The raw-signature loops, placed
 
-`RawXData nrx X cv tb bb Lin`: per raw leanXMSS signature `i < nrx`, its slot below `X` (the
+`RawXData nrx X cv tb Lin`: per raw leanXMSS signature `i < nrx`, its slot below `X` (the
 leanXMSS region's size), the public key, message and signature (verifying), and on every memory
 defined below `2^23` holding the caller's words `Lin`: the coverage word at `cv + slot i` is
-`g^i`, the claim's cells at `tb + CLAIM_CELLS · slot i`, the window table at `bb`; those
+`g^i`, the claim's cells at `tb + CLAIM_CELLS · slot i`, those
 words are among `Lin`'s.
 `RawSData nrs Y X nrx cv tb bb Lin`: per raw leanSPHINCS signature `j < nrs`, its slot below `Y`,
 the coverage word at `cv + X + slot j` is `g^(nrx + j)`, the claim at `tb + CLAIM_CELLS · slot j`,
@@ -49,8 +49,8 @@ the count, with the arguments `main` passes (`l2ArgsAt`).
 An iteration (`rawX_step`) starts from `l2σ`, every value outside the check (parameters, prelude
 `l2PreT`, epilogue `l2PostT`: `lean_ethereum.py`); the check's completeness
 (`Sig.verify_lean_xmss_complete`) changes only its own values, `xLo ..< xHi`, so the prelude and
-the epilogue still hold (`offSeg`); its loads are the cover word, the claim's words and the window table's
-(`l2_loads`, by `Lift.loop2Seg_leafOk` for the check, `Sig.xHonest_tab` for the table's pointers),
+the epilogue still hold (`offSeg`); its loads are the cover word and the claim's words
+(`l2_loads`, by `Lift.loop2Seg_leafOk` for the check),
 its one call the next iteration (`l2_relIn_of_body`).
 -/
 
@@ -67,23 +67,20 @@ open LeanVM.Guest.B1.Da (limb0_gen_pow_mul)
 /-! ## The data -/
 
 /-- **The raw leanXMSS signatures' honest data.** -/
-structure RawXData (nrx X cv tb bb : ℕ) (Lin : Layout) where
+structure RawXData (nrx X cv tb : ℕ) (Lin : Layout) where
   slot : ℕ → ℕ
-  pk : ℕ → LeanXmss.PublicKeyFields
+  pk : ℕ → LeanXmss.PublicKey
   msg : ℕ → HashSig.Message
   index : ℕ → LeanXmss.LeafIndex
-  sig : ℕ → LeanXmss.SignatureFields
+  sig : ℕ → LeanXmss.Signature
   slot_lt : ∀ i < nrx, slot i < X
-  verify : ∀ i < nrx,
-    LeanXmss.verifyWithKeccak (pk i).toPublicKey (index i) (msg i) (sig i).toSignature = true
+  verify : ∀ i < nrx, LeanXmss.verifyWithKeccak (pk i) (index i) (msg i) (sig i) = true
   cover : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ i < nrx, LoadHolds rd (gen ^ cv) (slot i) (gen ^ i)
   claim : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ i < nrx,
     Sig.ClaimAt rd (gen ^ (tb + claimCells * slot i))
-      (Node.LeanXmssClaim.toClaim ((pk i).toPublicKey, msg i))
-  bytes : ∀ rd, LowDef 23 rd → MemL rd Lin → Sig.ByteBits rd (gen ^ bb)
+      (Node.LeanXmssClaim.toClaim (pk i, msg i))
   regCover : ∀ i < nrx, RegionL Lin (cv + slot i)
   regClaim : ∀ i < nrx, ∀ k < claimCells, RegionL Lin (tb + claimCells * slot i + k)
-  regBytes : ∀ v < 256, RegionL Lin (bb + v)
 
 /-- **The raw leanSPHINCS signatures' honest data.** -/
 structure RawSData (nrs Y X nrx cv tb bb : ℕ) (Lin : Layout) where
@@ -134,7 +131,7 @@ theorem walk_append' (σ : Val) : ∀ (l l' : List Stmt), walk σ (l ++ l') = (w
 theorem find_loop2' : coreProgram.find? fn_idx% «main_loop2» = some fn% «main_loop2» :=
   coreProgram_find?_at (j := idx% «main_loop2») rfl
 
-theorem l2_params : (fn% «main_loop2»).params = (List.range 6).map V.n := by decide +kernel
+theorem l2_params : (fn% «main_loop2»).params = (List.range 5).map V.n := by decide +kernel
 
 /-- `main_loop2`'s prelude (`l2Pre`): the slot hinted, range-checked below the region,
 `cover[g^s] = x`, the signer `lx_table · g^(5s)`. -/
@@ -160,7 +157,7 @@ def l2PostT : List Stmt := [
   .atom (.mul (.n (val% «main_loop2» "s5#4")) (.n (val% «main_loop2» "xi")) (.n (val% «main_loop2» "s5#3"))),
   .callIf (.n (val% «main_loop2» "s5#2")) fn_idx% «main_loop2»
     [.n (val% «main_loop2» "s5#4"), .n (val% «main_loop2» "bound"), .n (val% «main_loop2» "lx_slots_g"),
-      .n (val% «main_loop2» "cover"), .n (val% «main_loop2» "lx_table"), .n (val% «main_loop2» "tabs")],
+      .n (val% «main_loop2» "cover"), .n (val% «main_loop2» "lx_table")],
   .ret []]
 
 theorem l2Pre_eq : l2Pre = l2PreT := by kernel_rfl
@@ -170,26 +167,26 @@ theorem l2Post_eq : l2Post = l2PostT := by kernel_rfl
 theorem l2Seg_eq : l2Seg = Sig.xSeg := rfl
 
 /-- The arguments `main` passes `main_loop2` at the counter `g^i`. -/
-def l2ArgsAt (i nrx X cv tb bb : ℕ) : List E :=
-  [gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb, gen ^ bb]
+def l2ArgsAt (i nrx X cv tb : ℕ) : List E :=
+  [gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb]
 
 /-- `main_loop2`'s valuation at the counter `g^i`, outside the check (`xLo ..< xHi`): its
 parameters, its prelude's values (slot `s`, its range check, the cover word's pointer, the
 signer `lx_table · (g^s)^2`), its epilogue's (the next counter and the self-call's guard). -/
-noncomputable def l2σ (rd : Reader) (i nrx X cv tb bb s : ℕ) : Val := fun v =>
-  if v.idx < 6 then [gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb, gen ^ bb].getD v.idx 0
+noncomputable def l2σ (rd : Reader) (i nrx X cv tb s : ℕ) : Val := fun v =>
+  if v.idx < 5 then [gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb].getD v.idx 0
   else if v.idx < Sig.xLo then
     [gen ^ s, ginvW, gen ^ X * ginvW, gen ^ (X - 1 - s), (rd (addressOfIndex s)).getD 0,
       (rd (addressOfIndex (X - 1 - s))).getD 0, gen ^ cv * gen ^ s, gen ^ s * gen ^ s,
       gen ^ s * gen ^ s * (gen ^ s * gen ^ s), gen ^ s * gen ^ s * (gen ^ s * gen ^ s) * gen ^ s,
-      gen ^ tb * (gen ^ s * gen ^ s * (gen ^ s * gen ^ s) * gen ^ s)].getD (v.idx - 6) 0
+      gen ^ tb * (gen ^ s * gen ^ s * (gen ^ s * gen ^ s) * gen ^ s)].getD (v.idx - 5) 0
   else if Sig.xHi ≤ v.idx then
     [word 2 0, gen ^ i * word 2 0, gen ^ i * word 2 0 + gen ^ nrx, word 2 0,
       gen ^ i * word 2 0].getD (v.idx - Sig.xHi) 0
   else 0
 
-theorem l2σ_params (rd : Reader) (i nrx X cv tb bb s : ℕ) :
-    (fn% «main_loop2»).params.map (l2σ rd i nrx X cv tb bb s) = l2ArgsAt i nrx X cv tb bb := by
+theorem l2σ_params (rd : Reader) (i nrx X cv tb s : ℕ) :
+    (fn% «main_loop2»).params.map (l2σ rd i nrx X cv tb s) = l2ArgsAt i nrx X cv tb := by
   rw [l2_params]; rfl
 
 /-- The values of a block lie off the check's, `xLo ..< xHi`. -/
@@ -197,9 +194,9 @@ def offSeg (ss : List Stmt) : Bool :=
   (Stmt.valsList ss).all fun v => decide (v.idx < Sig.xLo) || decide (Sig.xHi ≤ v.idx)
 
 /-- `main_loop2`'s epilogue holds at `l2σ`, the self-call's next iteration in `C`. -/
-theorem l2Post_holds {C : CallRel} {rd : Reader} {i nrx X cv tb bb s : ℕ} (hnrx : nrx < 2 ^ 34)
-    (hi : i < nrx) (hnext : i + 1 < nrx → C fn_idx% «main_loop2» (l2ArgsAt (i + 1) nrx X cv tb bb) []) :
-    Stmt.HoldsList C rd (l2σ rd i nrx X cv tb bb s) l2PostT False (fun rs => rs = []) := by
+theorem l2Post_holds {C : CallRel} {rd : Reader} {i nrx X cv tb s : ℕ} (hnrx : nrx < 2 ^ 34)
+    (hi : i < nrx) (hnext : i + 1 < nrx → C fn_idx% «main_loop2» (l2ArgsAt (i + 1) nrx X cv tb) []) :
+    Stmt.HoldsList C rd (l2σ rd i nrx X cv tb s) l2PostT False (fun rs => rs = []) := by
   simp only [l2PostT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil, l2σ,
     Sig.xLo, Sig.xHi]
   simp only [Nat.reduceLT, Nat.reduceLeDiff, Nat.reduceSub, ite_false, ite_true,
@@ -212,10 +209,10 @@ theorem l2Post_holds {C : CallRel} {rd : Reader} {i nrx X cv tb bb s : ℕ} (hnr
   exact this
 
 /-- `main_loop2`'s prelude holds at `l2σ`: the slot's range check, the cover word. -/
-theorem l2Pre_holds {C : CallRel} {nrx X cv tb bb : ℕ} {Lin : Layout} (D : RawXData nrx X cv tb bb Lin)
+theorem l2Pre_holds {C : CallRel} {nrx X cv tb : ℕ} {Lin : Layout} (D : RawXData nrx X cv tb Lin)
     (hX : X ≤ 2 ^ 23) {rd : Reader} (hl : LowDef 23 rd) (hL : MemL rd Lin) {i : ℕ} (hi : i < nrx)
     {next : Prop} (hn : next) :
-    Stmt.HoldsList C rd (l2σ rd i nrx X cv tb bb (D.slot i)) l2PreT next (fun rs => rs = []) := by
+    Stmt.HoldsList C rd (l2σ rd i nrx X cv tb (D.slot i)) l2PreT next (fun rs => rs = []) := by
   have hs := D.slot_lt i hi
   simp only [l2PreT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, l2σ, Sig.xLo]
   simp only [Nat.reduceLT, Nat.reduceSub, ite_false, ite_true,
@@ -225,12 +222,11 @@ theorem l2Pre_holds {C : CallRel} {nrx X cv tb bb : ℕ} {Lin : Layout} (D : Raw
   · rw [loadHolds_mul_gen_pow, Nat.add_zero]; exact D.cover rd hl hL i hi
 
 /-- The loads of `main_loop2`'s body (`fn`, its check `S` kept abstract, so that no step evaluates
-the walk): the cover word, the claim and the window table. -/
-theorem l2_loads {Lin : Layout} {σ : Val} {c p bb : ℕ} {fn : Fn} {S : List Stmt}
+the walk): the cover word and the claim. -/
+theorem l2_loads {Lin : Layout} {σ : Val} {c p : ℕ} {fn : Fn} {S : List Stmt}
     (hb : fn.body = l2PreT ++ (S ++ l2PostT)) (hleaf : Lift.Stmt.leafOkList Lift.segLoad S = true)
     (hcv : σ (.n (val% «main_loop2» "s2#0")) = gen ^ c)
-    (hsg : σ Sig.xSigner = gen ^ p) (hc : RegionL Lin c) (hp : ∀ k < claimCells, RegionL Lin (p + k))
-    (ht : ∀ k ∈ Lift.l2TabPtrs, ∃ v < 256, σ (.n k) = gen ^ (bb + v)) (hr : ∀ v < 256, RegionL Lin (bb + v)) :
+    (hsg : σ Sig.xSigner = gen ^ p) (hc : RegionL Lin c) (hp : ∀ k < claimCells, RegionL Lin (p + k)) :
     (walk σ fn.body).All fun e => ∀ A, e.loadAddr? σ = some A →
       ∃ k, A = addressOfIndex k ∧ RegionL Lin k := by
   rw [hb, walk_append', walk_append']
@@ -241,13 +237,11 @@ theorem l2_loads {Lin : Layout} {σ : Val} {c p bb : ℕ} {fn : Fn} {S : List St
     have hP : ∀ e, Lift.EvLeafOk Lift.segLoad e → ∀ A, e.loadAddr? σ = some A →
         ∃ k, A = addressOfIndex k ∧ RegionL Lin k := by
       intro e hok A hA
-      rcases Lift.loads_seg (σ := σ) (es := [e])
+      obtain ⟨off, hoff, rfl⟩ := Lift.loads_seg (σ := σ) (es := [e])
         (fun e' he' => by rw [List.mem_singleton.mp he']; exact hok) A
-        (by simp [loadAddrs, hA]) with ⟨off, hoff, rfl⟩ | ⟨k, hk, rfl⟩
-      · exact ⟨p + off, by rw [show σ (.n (val% «main_loop2» "s3#3")) = gen ^ p from hsg,
-          limb0_gen_pow_mul], hp off hoff⟩
-      · obtain ⟨v, hv, e⟩ := ht k hk
-        exact ⟨bb + v, by rw [e, ← Nat.add_zero (bb + v), ← limb0_gen_pow_mul, Nat.add_zero], hr v hv⟩
+        (by simp [loadAddrs, hA])
+      exact ⟨p + off, by rw [show σ (.n (val% «main_loop2» "s3#3")) = gen ^ p from hsg,
+        limb0_gen_pow_mul], hp off hoff⟩
     cases hwx : walk σ S with
     | fall es => rw [hwx] at hw; exact fun e he => hP e (hw e he)
     | ret es vs => rw [hwx] at hw; exact fun e he => hP e (hw e he)
@@ -292,46 +286,29 @@ theorem l2_relIn_of_body {rd : Reader} {R : ℕ → Prop} {σ : Val} {args : Lis
         cases ht
       | _ => simp [Ev.call?] at hec
 
-theorem l2TabPtrs_eq : Lift.l2TabPtrs = Sig.xTabPtrs := rfl
-
-/-- **The window table's pointers at the check's honest names** are its words below `256`. -/
-theorem l2_tabs {rd : Reader} {i nrx X cv tb bb s : ℕ} {σ' : Val} {pk : LeanXmss.PublicKeyFields}
-    {m : HashSig.Message} {sig : LeanXmss.SignatureFields}
-    (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true)
-    (hσ' : σ' = Sig.xPatch (l2σ rd i nrx X cv tb bb s) (Sig.xHonest rd (l2σ rd i nrx X cv tb bb s Sig.xBb)
-      (l2σ rd i nrx X cv tb bb s Sig.xSigner) pk m sig)) :
-    ∀ k ∈ Lift.l2TabPtrs, ∃ v < 256, σ' (.n k) = gen ^ (bb + v) := by
-  intro k hk
-  obtain ⟨v, hv', e⟩ := Sig.xHonest_tab (rd := rd) (bb := l2σ rd i nrx X cv tb bb s Sig.xBb)
-    (p := l2σ rd i nrx X cv tb bb s Sig.xSigner) hv k (by rwa [← l2TabPtrs_eq])
-  refine ⟨v, hv', ?_⟩
-  have hk' : Sig.xLo ≤ k ∧ k < Sig.xHi := by
-    simp only [Lift.l2TabPtrs, List.mem_cons, List.not_mem_nil, or_false] at hk
-    rcases hk with rfl | rfl <;> decide
-  rw [hσ', Sig.xPatch, ite_eq_left ⟨rfl, rfl, hk'.1, hk'.2⟩, e, pow_add]
-  rfl
-
 /-- **One iteration of `main_loop2` loads from the caller's words**, given the next one's. -/
-theorem rawX_step {nrx X cv tb bb : ℕ} {Lin : Layout}
-    (D : RawXData nrx X cv tb bb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {rd : Reader}
+theorem rawX_step {nrx X cv tb : ℕ} {Lin : Layout}
+    (D : RawXData nrx X cv tb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {rd : Reader}
     (hl : LowDef 23 rd) (hL : MemL rd Lin) {i : ℕ} (hi : i < nrx)
     (hnext : i + 1 < nrx →
-      coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop2» (l2ArgsAt (i + 1) nrx X cv tb bb) []) :
-    coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop2» (l2ArgsAt i nrx X cv tb bb) [] := by
+      coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop2» (l2ArgsAt (i + 1) nrx X cv tb) []) :
+    coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop2» (l2ArgsAt i nrx X cv tb) [] := by
   have hs := D.slot_lt i hi
-  have hsg : l2σ rd i nrx X cv tb bb (D.slot i) Sig.xSigner = gen ^ (tb + claimCells * D.slot i) := by
+  have hsg : l2σ rd i nrx X cv tb (D.slot i) Sig.xSigner = gen ^ (tb + claimCells * D.slot i) := by
     show gen ^ tb * (gen ^ D.slot i * gen ^ D.slot i * (gen ^ D.slot i * gen ^ D.slot i) * gen ^ D.slot i) = _
     simp only [← pow_add]
     congr 1; simp only [claimCells]; ring
-  have hv := (Sig.xmss_verifyFields_iff _ (D.index i) _ _).mpr ((Sig.xmss_verify_iff _ (D.index i) _ _).mp (D.verify i hi))
-  have hc : Sig.ClaimAt rd (l2σ rd i nrx X cv tb bb (D.slot i) Sig.xSigner)
-      (Node.LeanXmssClaim.toClaim ((D.pk i).toPublicKey, D.msg i)) := by
-    rw [hsg]; exact D.claim rd hl hL i hi
-  have hbb : Sig.ByteBits rd (l2σ rd i nrx X cv tb bb (D.slot i) Sig.xBb) := D.bytes rd hl hL
+  have hv := D.verify i hi
+  have hc : ∀ k < 5, LoadHolds rd (l2σ rd i nrx X cv tb (D.slot i) Sig.xSigner) k
+      ((Prover.cellsOfBytes (Node.LeanXmssClaim.bytes (D.pk i, D.msg i))).getD k 0) := by
+    intro k hk
+    have := D.claim rd hl hL i hi k hk
+    rw [Node.LeanXmssClaim.toList_toClaim] at this
+    rw [hsg]; exact this
   obtain ⟨σ', hext, ⟨hσ', -⟩, hseg⟩ := Sig.verify_lean_xmss_complete (C := coreProgram.RelIn rd (RegionL Lin))
-    (fun j hj => hl j (by omega)) hbb hc hv
+    (fun j hj => hl j (by omega)) hc hv
   have hoff : ∀ ss, offSeg ss = true →
-      ∀ v ∈ Stmt.valsList ss, l2σ rd i nrx X cv tb bb (D.slot i) v = σ' v := by
+      ∀ v ∈ Stmt.valsList ss, l2σ rd i nrx X cv tb (D.slot i) v = σ' v := by
     intro ss h v hv
     have := List.all_eq_true.mp h v hv
     refine (hext v fun k h1 h2 e => ?_).symm
@@ -339,8 +316,8 @@ theorem rawX_step {nrx X cv tb bb : ℕ} {Lin : Layout}
     simp only [Bool.or_eq_true, decide_eq_true_eq] at this
     simp only [Sig.xLo, Sig.xHi] at h1 h2 this
     omega
-  have hpar : (fn% «main_loop2»).params.map σ' = l2ArgsAt i nrx X cv tb bb := by
-    rw [← l2σ_params rd i nrx X cv tb bb (D.slot i), l2_params, List.map_map, List.map_map]
+  have hpar : (fn% «main_loop2»).params.map σ' = l2ArgsAt i nrx X cv tb := by
+    rw [← l2σ_params rd i nrx X cv tb (D.slot i), l2_params, List.map_map, List.map_map]
     refine List.map_congr_left fun k hk => ?_
     simp only [Function.comp_apply]
     exact hext.apply (Or.inl (by simp only [List.mem_range] at hk; simp only [Sig.xLo]; omega))
@@ -371,16 +348,16 @@ theorem rawX_step {nrx X cv tb bb : ℕ} {Lin : Layout}
   generalize fn% «main_loop2» = fn at hf hfb hpar hbody
   generalize l2Seg = S at hfb hS
   exact l2_relIn_of_body hf hpar hbody
-    (l2_loads hfb hS h1 h2 (D.regCover i hi) (D.regClaim i hi) (l2_tabs hv hσ') D.regBytes)
+    (l2_loads hfb hS h1 h2 (D.regCover i hi) (D.regClaim i hi))
 
 /-- **`main_loop2` loads from the caller's words**, from every counter below the count. -/
-theorem rawX_relIn {nrx X cv tb bb : ℕ} {Lin : Layout}
-    (D : RawXData nrx X cv tb bb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {rd : Reader}
+theorem rawX_relIn {nrx X cv tb : ℕ} {Lin : Layout}
+    (D : RawXData nrx X cv tb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {rd : Reader}
     (hl : LowDef 23 rd) (hL : MemL rd Lin) :
     ∀ i < nrx, coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop2»
-      [gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb, gen ^ bb] [] := by
+      [gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb] [] := by
   have key : ∀ t i, i + 1 + t = nrx →
-      coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop2» (l2ArgsAt i nrx X cv tb bb) [] := by
+      coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop2» (l2ArgsAt i nrx X cv tb) [] := by
     intro t
     induction t with
     | zero => intro i hi; exact rawX_step D hX hnrx hl hL (by omega) fun h => absurd h (by omega)

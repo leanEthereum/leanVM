@@ -62,9 +62,10 @@ test_runs runs := [
     get "leaf_defer" == [[5]] &&
     -- No blob matrix and no child: the node publishes its own slot, zeros.
     get "da_pick" == [[count 0]]),
-  -- The leaf index `2^16 + 2` shifted right by `0, 8, 16, 24`, and those shifts' low bytes in the
-  -- exponent; of the windows above the first, only the second has a bit, `2^16`, so its part of
-  -- node `z`'s address word is `BE32(2^(16 - z))`.
+  -- The claim's hint is 13 cells; its values are pinned to the Rust's in `Guest/Inputs.lean`
+  -- (`xmss_hint`, `sphincs_hint`). The leaf index `2^16 + 2` shifted right by `0, 8, 16, 24`, and
+  -- those shifts' low bytes in the exponent; of the windows above the first, only the second has a
+  -- bit, `2^16`, so its part of node `z`'s address word is `BE32(2^(16 - z))`.
   ("the claim, the leaf index, its windows and their address words", fun _ ↦
     (get "lx_claim").map List.length == [13] &&
     get "lx_index" == [[lowWord 0x10002, lowWord 0x100, lowWord 1, lowWord 0]] &&

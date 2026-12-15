@@ -34,7 +34,7 @@ import LeanVM.Corollaries
 import LeanVM.Protocol.EndToEnd.Complete.Fixed
 import LeanVM.Parameters.CleanField
 import LeanVM.Parameters.Whir
-import LeanXmss.Scheme
+import LeanXmss.Codec
 import Statement.LeanSphincs
 import LeanDa.Scheme
 import LeanVM.Facts.Verifier

@@ -15,7 +15,7 @@ import LeanVM.Guest.Data.ValNames.«main»
 `decWitV σ rd V piOf` (`B1/Main/SoundV.lean`) assembles `main`'s witness (`decWit`) from its
 callees' witnesses, each read off the frame the frame map `V` gives the call by the callee's
 index. `decWitN bytecode σ rd Vn cl` (here, importing no soundness proof, so the compiled chain
-does not rebuild with them) assembles it from the restated readers (`xCsA`, `xmssSigOfA` off a
+does not rebuild with them) assembles it from the restated readers (`xmssClaimA`, `xmssIndexA`, `xmssSigOfA` off a
 `main_loop2` call's frame, `spCsA`, `spSigOfA` off a `main_loop3` call's frame and its `sp_layer`
 calls' frames, `dvWitN`, `kidBytesN`, `aggHints`), every frame by its function's index, `cl` the
 cursor's length. A child's proof is the bytes of what its `verify_sub` frame read (`kidBytesN`:
@@ -36,13 +36,14 @@ def kidBytesN (bytecode : List K) (rd : Reader) (σ : Val) (Vn : NFrames) (cl : 
   DecodeR.decoderBytes bytecode (vsPiOfN rd σ Vn cl).scalars (vsPiOfN rd σ Vn cl).openings
 
 /-- **`main`'s witness** (`decWitV`), its frames numbered: a raw leanXMSS check's cells and
-signature off its `main_loop2` frame through the tables (`xCsA`, `xmssSigOfA`); a raw leanSPHINCS
-check's off its `main_loop3` frame and its `sp_layer` calls' frames (`spCsA`, `spSigOfA`). -/
+signature off its `main_loop2` frame through the tables (`xmssClaimA`, `xmssIndexA`,
+`xmssSigOfA`); a raw leanSPHINCS check's off its `main_loop3` frame and its `sp_layer` calls' frames (`spCsA`, `spSigOfA`). -/
 noncomputable def decWitN (bytecode : List K) (σ : Val) (rd : Reader) (Vn : NFrames)
     (cl : E → E → ℕ) : NodeWitness :=
   decWit σ rd
-    (fun args ↦ (xCsA xmssTabs (Vn (fn_idx% main_loop2) args []),
-      xmssSigOfA xmssTabs (Vn (fn_idx% main_loop2) args [])))
+    (fun args ↦
+      let F := Vn (fn_idx% main_loop2) args []
+      (xmssClaimA xmssTabs F, xmssIndexA xmssTabs F, xmssSigOfA xmssTabs F))
     (fun args ↦
       let τ := Vn (fn_idx% main_loop3) args []
       (spCsA spTabs τ, spSigOfA spTabs τ

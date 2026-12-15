@@ -163,7 +163,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   simp only [midOk, Bool.and_eq_true, and_assoc] at hM
   simp only [leafOk, Bool.and_eq_true, and_assoc, List.all_eq_true, List.mem_range] at hL
   simp only [postOk, Bool.and_eq_true, and_assoc] at hQ
-  obtain ⟨pflat, prc, prc6, prc7, prc42, pm40, pm41, pm42, pexp, pxl, psl, pc43, pm43, pc44, pm44, pm67, pl3, pl4,
+  obtain ⟨pflat, prc, prc6, prc7, prc42, pm40, pm41, pm42, pexp, pxl, psl, pc44, pm44, pm67, pl3, pl4,
     pm335, pm336, pa338, pc337⟩ := hP
   obtain ⟨dflat, dct, dmt, dver, -⟩ := hD
   obtain ⟨zflat, zc362, zl362, zc363, zl363⟩ := hZ
@@ -218,8 +218,6 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   have hguard3 := guard_soundC pl3 hpre
   have hguard4 := guard_soundC pl4 hpre
   have h67 : σ (.n (val% «main» "sp_cover")) = σ (.n (val% «main» "cover")) * σ (.n (val% «main» "lx_slots_g")) := isMul_sound pm67 atP
-  have ht43 : σ (.n (val% «main» "s43#4")) = tabsW σ := by
-    rw [isMul_sound pm43 atP, const_sound pc43 atP]; rfl
   have ht44 : σ (.n (val% «main» "s44#4")) = tabsW σ := by
     rw [isMul_sound pm44 atP, const_sound pc44 atP]; rfl
   have hbytes : Sig.ByteBits rd (tabsW σ) := by
@@ -262,10 +260,10 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
       (N := σ (.n (val% «main» "meta[2]"))) (B := fun x => C fn_idx% «main_loop2» (x :: l2Args σ) [] ∧
         ∃ s, BelowLog (σ (.n (val% «main» "lx_slots_g"))) s ∧ LoadHolds rd (σ (.n (val% «main» "cover"))) s x)
       (by unfold ordG; omega) c2 (fun x hx => ?_)
-      (fun hne => by simpa [l2Args, ht43] using hguard3 hne)
+      (fun hne => by simpa [l2Args] using hguard3 hne)
     obtain ⟨h1, h2⟩ := l3_stepC hX hx
     obtain ⟨cl, e, sig, hout⟩ := hX _ hx
-    obtain ⟨s, hbl, hl, -⟩ := rawX_of_out hm hout _ _ _ _ _ rfl
+    obtain ⟨s, hbl, hl, -⟩ := rawX_of_out hm hout _ _ _ _ rfl
     exact ⟨⟨h1, s, hbl, hl⟩, h2⟩
   · -- raw leanSPHINCS
     refine loop_soundC (f := fn_idx% «main_loop3») (ps := l3Args σ)

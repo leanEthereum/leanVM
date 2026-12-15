@@ -160,7 +160,6 @@ ram_rewrite oqShapeAt_eq
 ram_measure LeanVM.Extraction.Fast.mergeNewer := fun _ _ _ a b ↦ a.length + b.length
 ram_measure LeanVM.Guest.Fast.lowerBound := fun _ _ lo hi ↦ hi - lo
 ram_measure LeanVM.Extraction.Fast.findLane := fun _ _ lo hi ↦ hi - lo
-ram_measure digestsBytesFrom := fun n _ i _ ↦ n - i
 
 /-! ## A cell's bits, as their number -/
 
@@ -245,14 +244,9 @@ theorem placedBytes_eq (c : Fin 8) (a b : E) :
   rfl
 
 ram_rewrite placedBytes_eq
-ram_rewrite xmssToSignature_eq
 ram_rewrite sphincsOfBytes_eq
 
 /-! ## Claims from their cells (`Guest/B1/Main/ClaimParse.lean`), the bytes read once -/
-
-/-- `40` bytes of `bs`: the first `e` from `a`, the rest from `b`. -/
-def vec40Of (bs : Array UInt8) (e a b : ℕ) : Vector UInt8 40 :=
-  Vector.ofFn fun i ↦ bs.getD (if i.val < e then a + i.val else b + (i.val - e)) 0
 
 theorem getD_cellsBytesRange {cells : List E} {a b i : ℕ} (hi : i < b - a) :
     (Node.cellsBytesRange cells a b).getD i 0 = (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).getD (a + i) 0 := by

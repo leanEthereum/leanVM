@@ -128,7 +128,6 @@ def mDefAtoms : List Atom :=
     .const (.n (val% «main» "s39#0")) (word 1 0), .add (.n (val% «main» "s39#1")) (.n (val% «main» "s39#0")) (.n (val% «main» "meta[4]")), .const (.n (val% «main» "s39#2")) (word 1 0),
     .const (.n (val% «main» "s43#0")) (word 1 0), .add (.n (val% «main» "s43#1")) (.n (val% «main» "s43#0")) (.n (val% «main» "meta[2]")), .const (.n (val% «main» "s43#2")) (word 1 0),
     .const (.n (val% «main» "s44#0")) (word 1 0), .add (.n (val% «main» "s44#1")) (.n (val% «main» "s44#0")) (.n (val% «main» "meta[5]")), .const (.n (val% «main» "s44#2")) (word 1 0),
-    .const (.n (val% «main» "s43#3")) (word 133823759239872512 0), .mul (.n (val% «main» "s43#4")) (.n (val% «main» "g_squares")) (.n (val% «main» "s43#3")),
     .const (.n (val% «main» "s44#3")) (word 133823759239872512 0), .mul (.n (val% «main» "s44#4")) (.n (val% «main» "g_squares")) (.n (val% «main» "s44#3")),
     .const (.n (val% «main» "s47.t.s0#3")) (word 133823759239872512 0), .mul (.n (val% «main» "s47.t.s0#4")) (.n (val% «main» "g_squares")) (.n (val% «main» "s47.t.s0#3")),
     .const (.n (val% «main» "da_digests_size~0")) (word 2 0), .mul (.n (val% «main» "da_digests_size~1")) (.n (val% «main» "meta[6]")) (.n (val% «main» "da_digests_size~0")), .mul (.n (val% «main» "da_digests_size")) (.n (val% «main» "da_digests_size~1")) (.n (val% «main» "da_digests_size~1")),

@@ -86,11 +86,11 @@ theorem flatMap_rows {Y : Type} (F : Table → ℕ → List E → List Y) (G : T
 /-- Evaluation `k`'s table, by the tables' widths. -/
 def vsEvTab (k : ℕ) : ℕ :=
   (List.replicate 15 0 ++ List.replicate 15 1 ++ List.replicate 8 2 ++ List.replicate 15 3 ++
-    List.replicate 14 4 ++ List.replicate 128 5).getD k 0
+    List.replicate 14 4 ++ List.replicate 137 5).getD k 0
 
 theorem vsEvTab_blocks : (List.range 204).map vsEvTab =
     List.replicate 15 0 ++ List.replicate 15 1 ++ List.replicate 8 2 ++ List.replicate 15 3 ++
-      List.replicate 14 4 ++ List.replicate 128 5 := by decide +kernel
+      List.replicate 14 4 ++ List.replicate 137 5 := by decide +kernel
 
 theorem tables_widths_list : tables.map (·.width) = vtWd := by decide +kernel
 

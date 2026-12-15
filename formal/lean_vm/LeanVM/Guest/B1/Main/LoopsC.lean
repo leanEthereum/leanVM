@@ -137,7 +137,7 @@ def RawXStepC (rd : Reader) (lxs cover lxt : E) (x : E) (cl : LeanXmssClaim)
     (e : LeanXmss.LeafIndex) (sig : LeanXmss.Signature) : Prop :=
   ∃ s, BelowLog lxs s ∧ LoadHolds rd cover s x ∧ Sig.XmssOut rd (lxt * gen ^ (claimCells * s)) cl e sig
 
-theorem l2Fn_params : l2Fn.params = (List.range 6).map V.n := by
+theorem l2Fn_params : l2Fn.params = (List.range 5).map V.n := by
   have hs := l3_ok
   simp only [l3Ok, Bool.and_eq_true, decide_eq_true_eq] at hs
   obtain ⟨⟨⟨⟨⟨hsh, hlen⟩, -⟩, -⟩, -⟩, -⟩ := hs
@@ -148,19 +148,19 @@ theorem l2Fn_params : l2Fn.params = (List.range 6).map V.n := by
 theorem rawX_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {ps : List E}
     {cl : LeanXmssClaim} {e : LeanXmss.LeafIndex} {sig : LeanXmss.Signature}
     (hout : Loop2Out C rd (x :: ps) cl e sig) :
-    ∀ N lxs cover lxt bb, ps = [N, lxs, cover, lxt, bb] → RawXStepC rd lxs cover lxt x cl e sig := by
+    ∀ N lxs cover lxt, ps = [N, lxs, cover, lxt] → RawXStepC rd lxs cover lxt x cl e sig := by
   have hok := l3_ok
   simp only [l3Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨hshape, -⟩, hrc⟩, hm11⟩, hl⟩, hm14⟩ := hok
   obtain ⟨σ, hp, hb, hout⟩ := hout
   obtain ⟨hx, hps, hall, -⟩ := loop_of_body (fn := l2Fn) hshape hp hb
-  intro N lxs cover lxt bb hN
+  intro N lxs cover lxt hN
   have hat := atoms_of_flat hall
   have hps' := hps
   rw [l2Fn_params, hN] at hps'
   simp only [List.range_succ_eq_map, List.map_cons, List.map_map, List.tail_cons,
     List.cons.injEq] at hps'
-  obtain ⟨-, hlxs, hcover, hlxt, hbb, -⟩ := hps'
+  obtain ⟨-, hlxs, hcover, hlxt, -⟩ := hps'
   obtain ⟨s, hs, hbl⟩ := rcBound_sound hm hrc hat
   refine ⟨s, by rwa [← hlxs], ?_, ?_⟩
   · have := load_sound hl hat

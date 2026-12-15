@@ -197,10 +197,10 @@ Each of `NodeRelation`'s conditions, with what it reads, then the relation. -/
 /-- `l₁` is a sub-multiset of `l₂`: some permutation of `l₁` is a sublist of `l₂`. -/
 def IsSubMultiset {α : Type} (l₁ l₂ : List α) : Prop := ∃ l : List α, l.Perm l₁ ∧ l.Sublist l₂
 
-/-- **Every signature claim is held**: every raw signature verifies its claim (at any leaf
-index), and the declared leanXMSS claims are a sub-multiset (`IsSubMultiset`) of the raw signatures'
-claims and the entries of the children's statements' lists: a claim declared `n` times is held `n`
-times, each raw signature or child's entry holding one (`main`, `child_claims`,
+/-- **Every signature claim is held**: every raw signature verifies its claim (a leanXMSS one at the
+leaf index beside it), and the declared leanXMSS claims are a sub-multiset (`IsSubMultiset`) of the
+raw signatures' claims and the entries of the children's statements' lists: a claim declared `n`
+times is held `n` times, each raw signature or child's entry holding one (`main`, `child_claims`,
 `child_claims_mono`, `lean_ethereum.py`: each declared claim has a coverage slot of its own, written
 once, and each holder writes one slot); likewise for leanSPHINCS. -/
 def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=

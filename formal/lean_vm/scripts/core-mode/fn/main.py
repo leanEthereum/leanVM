@@ -22,11 +22,11 @@ def _bytes(o):
     return run(cell(0, [(o, 1)]), num(0), num(guest_const('BYTE_VALUES')), 1, 0)
 
 
-# `main_loop2(xi, bound, lx_slots_g, cover, lx_table, tabs)`: from `xi` to `bound`, the claims below `lx_slots_g` in
+# `main_loop2(xi, bound, lx_slots_g, cover, lx_table)`: from `xi` to `bound`, the claims below `lx_slots_g` in
 # `lx_table`, `CLAIM_CELLS` cells each
 CONTRACTS = {'main_loop0': _dup(4, 5), 'main_loop1': _dup(4, 5),
-             'main_loop2': sig(range(8), 8, [],
-                               preR=[run(cell(0, [(6, 1)]), num(0), ex(4), _CC, d) for d in range(_CC)] + [_bytes(7)],
+             'main_loop2': sig(range(7), 7, [],
+                               preR=[run(cell(0, [(6, 1)]), num(0), ex(4), _CC, d) for d in range(_CC)],
                                term=['(%s, %s)' % (ex(2), ex(3))]),
              # `main_loop3(xj, bound, lean_sphincs_slots_g, sp_cover, n_raw_x, lean_sphincs_table, tabs)`: the same
              # over the leanSPHINCS table

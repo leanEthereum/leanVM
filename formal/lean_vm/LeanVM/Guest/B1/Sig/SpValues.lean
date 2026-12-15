@@ -506,7 +506,7 @@ theorem forsHigh_a {l0 ch z b h : ℕ} (hz5 : 5 < z) (hz : z ≤ 10) (hb : b < 3
   rw [← Nat.xor_assoc]
   exact xor_a3 (by omega) (by omega)
 
-/-- **A lower layer's node address cell** `z x^40 + be_word(b >> z)`. -/
+/-- **A lower layer's node address cell** `adrs_words(z, b >> z)`. -/
 theorem lowPath_a {z v : ℕ} (hz : z < 256) :
     (spInner z v : Tm SphName).eval ρ = eOfNat192 (2 ^ 8 * 0 + 2 ^ 40 * z + 2 ^ 48 * be4 v) := by
   rw [eval_inner z v hz, xor_lt_mul (by omega)]
@@ -537,7 +537,7 @@ theorem topPart1_div {top z : ℕ} (hz : 14 ≤ z) : topPart top 1 / 2 ^ z = 0 :
   have : topPart top 1 < 2 ^ 14 := by unfold topPart; omega
   exact Nat.div_eq_of_lt (lt_of_lt_of_le this (Nat.pow_le_pow_right (by norm_num) hz))
 
-/-- **A top window's node address cell** `z x^40 + be_word(b >> (r + 1))` plus the `Q` cells of the
+/-- **A top window's node address cell** `adrs_words(z, b >> (r + 1))` plus the `Q` cells of the
 windows above. -/
 theorem topA {top w r b z : ℕ} (hw : w < 3) (hr : r < 7 - w / 2) (ht : top < 2 ^ 20)
     (hb : b = top / 2 ^ (7 * w) % 2 ^ (7 - w / 2)) (hz : z = spTopLo w + r + 1)

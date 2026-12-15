@@ -1,7 +1,7 @@
 module
 
 import LeanVM.ToMathlib.List
-public import LeanVM.Guest.DecodeR.Cells
+public import LeanVM.Guest.DecodeR.Window
 public import LeanVM.Ram.Lang.Rewrite
 public import LeanVM.Ram.Decoder.Bytes
 
@@ -26,76 +26,6 @@ open LeanVM.Guest.Fast LeanVM.Guest.Sites LeanVM.Ram LeanVM.Guest.B1.Sig LeanVM.
 @[expose] public section
 
 variable {κ : ℕ}
-
-theorem flatMap_congr_left {α β : Type} {l : List α} {f g : α → List β} (h : ∀ x ∈ l, f x = g x) :
-    l.flatMap f = l.flatMap g := by
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    simp only [List.flatMap_cons]
-    rw [h a List.mem_cons_self, ih fun x hx ↦ h x (List.mem_cons_of_mem _ hx)]
-
-/-- **A value's digest**, off its two cells' number: its `18` bytes from byte `2c` (`placedBytes`,
-`windowDigR_eq`). -/
-def windowDigR (c : ℕ) (a b : E) : BitVec (8 * 18) :=
-  BitVec.ofFin ⟨(cellNat a + 2 ^ 128 * cellNat b) / 2 ^ (16 * c) % 2 ^ (8 * 18),
-    Nat.mod_lt _ (Nat.two_pow_pos _)⟩
-
-/-- A value's bytes are its two cells' number's from byte `2c`. -/
-theorem placedBytes_leBytes (c : ℕ) (hc : c < 8) (a b : E) :
-    placedBytes ⟨c, hc⟩ a b = leBytes ((cellNat a + 2 ^ 128 * cellNat b) / 2 ^ (16 * c)) 18 := by
-  have hN : Value.Keccak.cellBytes a ++ Value.Keccak.cellBytes b =
-      leBytes (cellNat a + 256 ^ 16 * cellNat b) (16 + 16) := by
-    rw [leBytes_add_mul _ _ _ _ (by have := cellNat_lt a; norm_num; omega),
-      ← cellBytes_eq_leBytes, ← cellBytes_eq_leBytes]
-  have h2 : (2 : ℕ) ^ (16 * c) = 256 ^ (2 * c) := by
-    rw [show (256 : ℕ) = 2 ^ 8 by norm_num, ← pow_mul]
-    ring_nf
-  show ((Value.Keccak.cellBytes a ++ Value.Keccak.cellBytes b).drop (2 * c)).take 18 = _
-  rw [hN, show 16 + 16 = 2 * c + (18 + (14 - 2 * c)) by omega, ← leBytes_append,
-    List.drop_left' (length_leBytes _ _), ← leBytes_append, List.take_left' (length_leBytes _ _), h2,
-    show (2 : ℕ) ^ 128 = 256 ^ 16 by norm_num]
-
-theorem windowDigR_eq (c : ℕ) (hc : c < 8) (a b : E) :
-    HashSig.ofLittleEndianBytes 18 (placedBytes ⟨c, hc⟩ a b) = windowDigR c a b := by
-  apply BitVec.eq_of_toNat_eq
-  rw [placedBytes_leBytes c hc]
-  simp only [HashSig.ofLittleEndianBytes, windowDigR, BitVec.toNat_ofNat, BitVec.toNat_ofFin]
-  change leNat _ % _ = _
-  rw [leNat_leBytes, show (256 : ℕ) ^ 18 = 2 ^ (8 * 18) by norm_num, Nat.mod_mod]
-
-/-- **A value's bytes before `tl`**: the `18` bytes from byte `2c` of two cells (`valueOnto_eq`),
-written out off their window's number. -/
-def valueOnto (c : ℕ) (a b : E) (tl : List UInt8) : List UInt8 :=
-  Ram.Decoder.digest18Onto (windowDigR c a b).toNat tl
-
-theorem valueOnto_eq (c : ℕ) (hc : c < 8) (a b : E) (tl : List UInt8) :
-    valueOnto c a b tl = placedBytes ⟨c, hc⟩ a b ++ tl := by
-  rw [valueOnto, Ram.Decoder.digest18Onto_eq, Ram.Decoder.bytesOnto_eq_leBytes, placedBytes_leBytes c hc]
-  simp only [windowDigR, BitVec.toNat_ofFin]
-  rw [show (2 : ℕ) ^ (8 * 18) = 256 ^ 18 by norm_num, leBytes_mod]
-
-theorem valueOnto_zero (a b : E) (tl : List UInt8) : valueOnto 0 a b tl = slotValue a b ++ tl :=
-  valueOnto_eq 0 (by decide) a b tl
-
-theorem length_valueOnto (c : ℕ) (a b : E) (tl : List UInt8) :
-    (valueOnto c a b tl).length = 18 + tl.length := by
-  rw [valueOnto, Ram.Decoder.digest18Onto_eq, Ram.Decoder.length_bytesOnto]
-
-/-- The words of entries `j, j + 1, …` of a site, `n` of them, off the frame `fo`. -/
-def siteWordsR (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) : ℕ → ℕ → List E
-  | 0, _ => []
-  | n + 1, j => fwR d L fo (siteAt a j) :: siteWordsR d L fo a n (j + 1)
-
-theorem siteWordsR_eq (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) : ∀ n j,
-    siteWordsR d L fo a n j = (List.range' j n).map fun j ↦ fwR d L fo (siteAt a j)
-  | 0, _ => rfl
-  | n + 1, j => by rw [siteWordsR, siteWordsR_eq d L fo a n (j + 1), List.range'_succ, List.map_cons]
-
-@[simp] theorem length_siteWordsR (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) :
-    ∀ n j, (siteWordsR d L fo a n j).length = n
-  | 0, _ => rfl
-  | n + 1, j => by rw [siteWordsR, List.length_cons, length_siteWordsR d L fo a n (j + 1)]
 
 /-- Cells with `x` added to the third: a claim's `c 2 + c 15` (`Fast.spCsA`, `Fast.xCsA`). -/
 def addThird : List E → E → List E

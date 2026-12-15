@@ -95,7 +95,7 @@ theorem drop_len_add {α : Type} (l₁ l₂ : List α) (i : ℕ) : (l₁ ++ l₂
 def sigBytes (R : List UInt8) (cv sb : ℕ → List UInt8) : List UInt8 :=
   R ++ (List.range 80).flatMap cv ++ (List.range 32).flatMap sb
 
-theorem length_flatMap_range {f : ℕ → List UInt8} (hf : ∀ i, (f i).length = 20) (n : ℕ) :
+private theorem length_flatMap_range {f : ℕ → List UInt8} (hf : ∀ i, (f i).length = 20) (n : ℕ) :
     ((List.range n).flatMap f).length = 20 * n := by
   induction n with
   | zero => simp

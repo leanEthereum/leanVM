@@ -239,7 +239,7 @@ variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {
 words), its check. -/
 theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {la : List E} (hla : la.length = 5) :
-    ∀ (n : ℕ) (x : E), n < 2 ^ 64 → rawXmssR.c0.price T d L la n x ≤ n * 1070000 + 76
+    ∀ (n : ℕ) (x : E), n < 2 ^ 64 → rawXmssR.c0.price T d L la n x ≤ n * 3900000 + 76
   | 0, x, _ => by
     rw [rawXmssR.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -286,24 +286,6 @@ theorem rawSphincs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
 @[simp] theorem length_rawSphincsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) (la : List E) : ∀ n x, (rawSphincsR T d L la n x).length = n
   | 0, _ => rfl
   | n + 1, _ => congrArg (· + 1) (length_rawSphincsR T L la n _)
-
-/-- Each raw leanXMSS check's cells are eight. -/
-theorem rawXmssR_cells (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) (la : List E) :
-    ∀ n x, ∀ r ∈ rawXmssR T d L la n x, r.1.length = 8
-  | 0, _, _, hr => by simp [rawXmssR] at hr
-  | n + 1, x, r, hr => by
-    rcases List.mem_cons.1 hr with rfl | hr
-    · simp [xmssCheckR]
-    · exact rawXmssR_cells T L la n _ r hr
-
-/-- Each raw leanSPHINCS check's cells are eight. -/
-theorem rawSphincsR_cells (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) (la : List E) :
-    ∀ n x, ∀ r ∈ rawSphincsR T d L la n x, r.1.length = 8
-  | 0, _, _, hr => by simp [rawSphincsR] at hr
-  | n + 1, x, r, hr => by
-    rcases List.mem_cons.1 hr with rfl | hr
-    · simp [sphincsCheckR]
-    · exact rawSphincsR_cells T L la n _ r hr
 
 /-! ## The direct DA check, the hints -/
 
@@ -414,14 +396,14 @@ theorem regionsR_region (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
 
 /-- **`main`'s witness**, off the regions' tables (`regionsR`, at most `Rg`), its children of
 the walks `outs`: linear in its children, their claims and its raw
-checks (`main`'s words `2` and `5`), each check's signature (`sigsXmss_le`, `sigsSphincs_le`). -/
+checks (`main`'s words `2` and `5`). -/
 theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {Rg : ℕ}
     (outs : List (List UInt8)) (ho : outs.length ≤ 2 ^ 34)
     (hrg : regionsRC.price T d L dl₀ pdl₀ ≤ Rg) :
     decWitRC.price T d L dl₀ pdl₀ outs ≤
       Rg + kidClaims (decWitR T d L dl₀ outs).children * kidClaim +
-        outs.length * (903000 + 2 * Dl) + gLogR d dl₀ (mw T d L 2) * 2850000 +
+        outs.length * (903000 + 2 * Dl) + gLogR d dl₀ (mw T d L 2) * 4900000 +
         gLogR d dl₀ (mw T d L 5) * 7000000 + 1952200000 + 5 * Dl := by
   obtain ⟨hrx, hrs⟩ := regionsR_region (d := d) (dl₀ := dl₀) T L
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1086 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
@@ -433,10 +415,6 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
     (gLogR d dl₀ (mw T d L 2)) 1 (by omega)
   have := rawSphincs_le h hT L (length_l3ArgsR (d := d) T L)
     (gLogR d dl₀ (mw T d L 5)) 1 (by omega)
-  have := sigsXmss_le _ (rawXmssR_cells (d := d) T L (l2ArgsR T d L)
-    (gLogR d dl₀ (mw T d L 2)) 1)
-  have := sigsSphincs_le _ (rawSphincsR_cells (d := d) T L (l3ArgsR T d L)
-    (gLogR d dl₀ (mw T d L 5)) 1)
   have := daOpt_le h hT L
   have := mwList_le (h L) hT.main [val% «main» "meta[2]", val% «main» "lx_slots_g",
     val% «main» "cover", val% «main» "lx_table"] (by simp)
@@ -464,8 +442,7 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
       (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt")]) [])
   rw [decWitRC.price_eq, l2ArgsR.c0.price_eq, l3ArgsR.c0.price_eq]
   bound_by [hmw, hgl]
-  simp only [decWitR, length_rawXmssR, length_rawSphincsR, List.length_cons,
-    List.length_nil] at *
+  simp only [decWitR, List.length_cons, List.length_nil] at *
   generalize outs.length * (903000 + 2 * Dl) = Y at *
   link_norm
   omega

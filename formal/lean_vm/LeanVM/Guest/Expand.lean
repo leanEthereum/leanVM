@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.Source
 public import LeanVM.Guest.Core
 public import LeanVM.Guest.Word
+public import Statement.Verifier.Layout
 
 /-!
 # Expansion
@@ -187,6 +188,10 @@ structure St where
   first copy of a constant into a tail run moves the constant into the run's cell, which a run then
   pins, so a later copy of it stays a copy. -/
   runConsts : List E := []
+  /-- The frame cells a store of a literal zero wrote (`sb[k] = 0`, `FnLower::zero_cells`):
+  write-once, each holds zero once written, so a `keccak_row` under `val` may name one where its
+  row must read zero. -/
+  zeroCells : List V := []
   /-- The shifted pointers materialized in this scope, by base (`Scope::mat_cells`). -/
   mats : List (V × List Mat) := []
   /-- The run each `addr` pointer names: the pointer is a name, no value, until materialized. -/
@@ -1961,12 +1966,20 @@ def valueSlot : Nat → Option Expr → M (List V)
         return t
 termination_by structural n => n
 
+/-- The message cells that hold only value bytes under `val` (`VALUE_CELLS`), an even row's cell `c`
+being input bytes `16c` to `16c + 16`. -/
+def valueCells : List Nat :=
+  let lo := (LeanVM.Protocol.Verifier.valueAt 0 + 15) / 16
+  (List.range ((LeanVM.Protocol.Verifier.valueAt 1 + LeanVM.Semantics.keccakValueBytes) / 16)).drop lo
+
 /-- `keccak_row(cells, out, cap=, x0=, x1=, <flags>)` (`lower_keccak_row`): one `KECCAK` atom with
 every operand named and no padding: the nine message cells (a list, a literal `0` the shared zero
 cell, or a run), the stack run `out` its flags write (`keccakOutCount`: thirteen, two or three
 cells), `cap=` the four capacity cells, a run (the shared zero run by default, a heap run through
 fresh values), `x0=` and `x1=` the value slots (`valueSlot`), and the flags: `odd`, `out_odd`,
-`val`, `state`, `two` (`0` or `1`) and `place=o`, a placed write at the even byte `o < 16`. -/
+`val`, `state`, `two` (`0` or `1`) and `place=o`, a placed write at the even byte `o < 16`. The
+value slots are given only under `val`; under it the message cells `3` and `4` (`valueCells`),
+wholly value bytes, are each a literal `0` or a frame cell a literal `0` was stored into. -/
 def lowerKeccakRow : Nat → List Expr → M Unit
   | 0, _ => fail "expansion fuel exhausted"
   | n + 1, args => do
@@ -2004,6 +2017,19 @@ def lowerKeccakRow : Nat → List Expr → M Unit
               pure (t.map .cell)
     if cells.length != blockCells then
       fail s!"keccak_row reads {blockCells} message cells, got {cells.length}"
+    -- under `val` the message cells wholly of value bytes must read zero; without it the value
+    -- slots must (`lower_keccak_row`)
+    if bits.val then
+      for c in valueCells do
+        let pinned ← match cells.getD c .zero with
+          | .zero => pure true
+          | .const _ => pure false
+          | .cell v => pure ((← get).zeroCells.contains v)
+        if !pinned then
+          fail (s!"keccak_row val=1 reads message cell {c} as value bytes, so it must hold " ++
+            "zero: a literal 0 or a frame cell a literal 0 was stored into")
+    else if let some key := ["x0", "x1"].find? fun k => (kwGet kwargs k).isSome then
+      fail s!"keccak_row {key}= is read only under val=1: without it both value slots must hold zero"
     let (m, tail, b8) ← blockOperands cells
     let cap ← match kwGet kwargs "cap" with
       | some e => do
@@ -2087,7 +2113,10 @@ def stmtKind : Nat → Nat → StmtKind → M Unit
           discard <| call n f args nRet
     | .store arr idx val => do
         match ← frameCell arr idx with
-        | some c => exprInto n val c
+        | some c => do
+            if (← tryFieldConst val) == some 0 then
+              modify fun st => { st with zeroCells := c :: st.zeroCells }
+            exprInto n val c
         | none => do
             let v ← expr n val
             let (ptr, o2) ← heapAddr n arr idx
