@@ -39,8 +39,8 @@ def slStep (i d j : ℕ) : Cmd LName :=
     [slSlot i d (u + 2), slSlot i d (u + 3)] 0
 
 theorem slChain_eq (h : d ≠ spSteps) :
-    slChain i d spSteps = (List.range' d (spSteps - d)).map (slStep i d) := by
-  unfold slChain
+    slChain i d = (List.range' d (spSteps - d)).map (slStep i d) := by
+  unfold slChain wotsChain
   rw [ite_eq_right h]
   rfl
 
@@ -87,7 +87,7 @@ theorem slStep_out {k : ℕ} (h : (slStep i d (d + k)).Sat rd ρ) :
 
 /-- **A chain, sound**: when chain `i`'s commands hold from digit `d < 15`, its end is `kWalk` of the
 start, the slot cells `0`, `1`, over the chain's prefixes. -/
-theorem slChain_sound (hd : d < spSteps) (hs : Cmd.SatList rd ρ (slChain i d spSteps)) :
+theorem slChain_sound (hd : d < spSteps) (hs : Cmd.SatList rd ρ (slChain i d)) :
     slEnd ρ i = kWalk (fun j => thPre (ρ .c0) ((slT 0).eval ρ) ((slAddr i j).eval ρ)) d (spSteps - d)
       (slotAt ρ i d 0) := by
   rw [slChain_eq (by omega), spl_satList_map] at hs
@@ -126,7 +126,7 @@ theorem kWalk_congr {f g : ℕ → List UInt8} :
 theorem sl_chain_end {P : HashSig.HashInput} (hP : P.length = 20) {l tree leaf : ℕ}
     (hpre : ∀ j < spSteps, thPre (ρ .c0) ((slT 0).eval ρ) ((slAddr i j).eval ρ) =
       P ++ HashSig.address l tree Sphincs.AddressType.chain leaf i j)
-    (hk : spDigit ρ i < 16) (hs : Cmd.SatList rd ρ (slChain i (spDigit ρ i) spSteps)) :
+    (hk : spDigit ρ i < 16) (hs : Cmd.SatList rd ρ (slChain i (spDigit ρ i))) :
     Id.run (Sphincs.chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) (spDigit ρ i) 15) =
       slEnd ρ i := by
   unfold spChainValue
