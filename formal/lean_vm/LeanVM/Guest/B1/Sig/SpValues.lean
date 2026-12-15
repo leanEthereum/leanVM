@@ -141,10 +141,6 @@ theorem leNat_address {layer tree type kp w2 w3 : ℕ} (hl : layer < 256) (ht : 
   norm_num
   ring
 
-theorem leBytes_take (n : ℕ) {j k : ℕ} (h : j ≤ k) : (leBytes n k).take j = leBytes n j := by
-  refine List.ext_getElem (by simp; omega) fun i h1 h2 => ?_
-  simp only [List.getElem_take, getElem_leBytes]
-
 /-- Three cells' bytes: the numbers of two cells and of a cell's first ten bytes are one number's
 42 bytes. -/
 theorem leBytes_three {Nc Nt Na : ℕ} (hc : Nc < 2 ^ 128) (ht : Nt < 2 ^ 128) (_ha : Na < 2 ^ 80) :
@@ -183,7 +179,7 @@ theorem thPre_of_nums {c0 t a : E} {Nc Nt Na : ℕ} {B : List UInt8} (hc : c0 = 
     rw [show thPre c0 t a = cellBytes c0 ++ cellBytes t ++ (cellBytes a).take 10 by
       rw [thPre, ← e10, List.append_assoc (cellBytes c0 ++ cellBytes t)], hc, ht, ha,
       cellBytes_eOfNat192 hNc, cellBytes_eOfNat192 hNt, cellBytes_eOfNat192 hNa',
-      leBytes_take Na (show 10 ≤ 16 by omega)]
+      leBytes_take (show 10 ≤ 16 by omega)]
   rw [e, leBytes_three hNc hNt hNa, hM, ← hB]
   exact leBytes_leNat B
 

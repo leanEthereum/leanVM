@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsHonest
 public import LeanVM.Guest.B1.Sig.SphincsDigestHonest
+import LeanVM.Guest.B1.Sig.Addr
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 
@@ -305,10 +306,10 @@ def RootsPlaced (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Sig
 theorem pin_eq {h z : ℕ} (hz : z ≤ 5) : 32 * h / 2 ^ z = h * 2 ^ (5 - z) := by
   interval_cases z <;> omega
 
-theorem eval_cn_spBeWord (ρ : SphName → E) (v : ℕ) :
-    (cn (spBeWord v) : Tm SphName).eval ρ = Prover.indexWord v := by
-  show wordN (spBeWord v) = _
-  rw [wordN_eq (by have := spBeWord_lt v; omega), spBeWord_eq, indexWord_eq]
+theorem eval_cn_adrsW (ρ : SphName → E) (v : ℕ) :
+    (cn (adrsW 0 v) : Tm SphName).eval ρ = Prover.indexWord v := by
+  show wordN (adrsW 0 v) = _
+  rw [adrsW_eq, Nat.zero_mul, Nat.zero_add, show beW v = spBeWord v from rfl, wordN_eq (by have := spBeWord_lt v; omega), spBeWord_eq, indexWord_eq]
 
 /-- **A FORS tree's high arm's rows hold** at its leaf index's high half. -/
 theorem forsHigh_rows {ch hb : ℕ} (hch : ch < 17) (hhb : hb = shS pk m σ ch / 32)
@@ -321,8 +322,8 @@ theorem forsHigh_rows {ch hb : ℕ} (hch : ch < 17) (hhb : hb = shS pk m σ ch /
   refine ⟨fun z _ hz => ?_, fun z h1 h2 => ?_⟩
   · have hz' : z ≤ 5 := by simp [spHalf_eq] at hz; omega
     refine ⟨?_, trivial⟩
-    show sphHonest pk m σ rd bb p (.fq ch z) = (cn (spBeWord (hb * 2 ^ (spHalf - z))) : Tm SphName).eval _
-    rw [rho_fq, eval_cn_spBeWord, spHalf_eq, hhb, pin_eq hz']
+    show sphHonest pk m σ rd bb p (.fq ch z) = (cn (adrsW 0 (hb * 2 ^ (spHalf - z))) : Tm SphName).eval _
+    rw [rho_fq, eval_cn_adrsW, spHalf_eq, hhb, pin_eq hz']
   · have h1' : 6 ≤ z := by simpa [spHalf_eq] using h1
     have h2' : z < 11 := by simpa [spHeight_eq] using h2
     have ha : (Tm.add (spKp 0) (spInner z (ch * 2 ^ (spHeight - z) + hb / 2 ^ (z - spHalf))) : Tm SphName).eval

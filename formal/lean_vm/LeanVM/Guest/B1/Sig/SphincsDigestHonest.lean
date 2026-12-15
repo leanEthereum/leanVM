@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsHonestWords
+import LeanVM.Guest.B1.Sig.Addr
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -477,7 +478,7 @@ theorem leBytes_drop (n : ℕ) {j k : ℕ} (_h : j ≤ k) : (leBytes n k).drop j
 /-- **The digest's bytes `27` to `30`** are the number `N1`'s bits `88` to `119`. -/
 theorem shJunk0_num : leNat (((shDigest pk m σ).drop 27).take 4) = shN pk m σ 1 / 2 ^ 88 % 2 ^ 32 := by
   rw [shDigest_bytes, List.drop_append, List.drop_eq_nil_of_le (by simp), List.nil_append, length_leBytes,
-    leBytes_drop _ (by norm_num), show 16 - 11 = 5 from rfl, show 27 - 16 = 11 from rfl, leBytes_take _ (by norm_num),
+    leBytes_drop _ (by norm_num), show 16 - 11 = 5 from rfl, show 27 - 16 = 11 from rfl, leBytes_take (by norm_num),
     leNat_leBytes, pow256, pow256]
 
 /-- **The junk's numbers** are slices of `N1`. -/
