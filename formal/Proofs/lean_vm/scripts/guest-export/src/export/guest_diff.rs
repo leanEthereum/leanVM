@@ -154,6 +154,7 @@ fn export(
     raw_xmss: Vec<(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)>,
     raw_sphincs: Vec<(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)>,
     blobs: &[lean_da::Blob],
+    only: Option<&AggregateClaims>,
 ) -> (AggregateClaims, AggregateProof) {
     let direct =
         (!blobs.is_empty()).then(|| lean_da::BlobMatrix::build(blobs).expect("1 to DA_MAX_ROWS blobs"));
@@ -163,11 +164,16 @@ fn export(
         raw_xmss.clone(),
         raw_sphincs.clone(),
         direct.as_ref(),
-        OutputClaims::All,
+        only.map_or(OutputClaims::All, OutputClaims::Only),
         LOG_INV_RATE,
     )
     .expect("node aggregates");
     assert!(node.verify(&claims), "node verifies");
+    api_case(
+        name,
+        &call(&children, &raw_xmss, &raw_sphincs, direct.as_ref(), only),
+        Ok((&claims, &node)),
+    );
     let streams = INSTALLED.with(|i| i.take());
     let stream = |name: &str| streams.iter().find(|(n, _)| n == name).map(|(_, e)| e.as_slice());
 
@@ -269,6 +275,245 @@ fn export(
     (claims, node)
 }
 
+/// One call of `aggregate`: its inputs.
+struct Call<'a> {
+    children: &'a [(AggregateClaims, AggregateProof)],
+    raw_xmss: &'a [(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)],
+    raw_sphincs: &'a [(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)],
+    blobs: Option<&'a lean_da::BlobMatrix>,
+    only: Option<&'a AggregateClaims>,
+    rate: usize,
+}
+
+/// `aggregate`'s call as the Lean API's check reads it (`Proofs/lean_vm/cli/AggregateDiff.lean`, format
+/// `leanvm-aggregate-diff 1`): the rate, the children (each its claims' and its proof's bytes), the raw signatures as
+/// passed (each its key's, message's and signature's bytes), the blob matrix's rows (each its symbols' little-endian
+/// bytes), the output (`all`, or `only` and the requested claims' bytes), then what `aggregate` returned: the claims'
+/// and the proof's bytes, or the error's message. Written to `<LEANVM_GUEST_DIFF>/api/<case>.txt`.
+fn api_case(name: &str, call: &Call, result: Result<(&AggregateClaims, &AggregateProof), AggregateError>) {
+    let mut out = Out(format!("leanvm-aggregate-diff 1\ncase {name}"));
+    out.tag("rate");
+    out.n(call.rate);
+    out.tag("children");
+    out.n(call.children.len());
+    for (claims, proof) in call.children {
+        out.bytes(&claims.to_bytes());
+        out.bytes(&proof.to_bytes());
+    }
+    out.tag("raw_xmss");
+    out.n(call.raw_xmss.len());
+    for (pk, message, sig) in call.raw_xmss {
+        out.bytes(&pk.to_bytes());
+        out.bytes(message);
+        out.bytes(&sig.to_bytes());
+    }
+    out.tag("raw_sphincs");
+    out.n(call.raw_sphincs.len());
+    for (pk, message, sig) in call.raw_sphincs {
+        out.bytes(&pk.to_bytes());
+        out.bytes(message);
+        out.bytes(&sig.to_bytes());
+    }
+    out.tag("blobs");
+    let rows: Vec<&lean_da::Codeword> = call
+        .blobs
+        .map_or(vec![], |m| (0..m.n_blobs()).filter_map(|i| m.row(i)).collect());
+    out.n(rows.len());
+    for row in rows {
+        out.bytes(&row.iter().flat_map(|symbol| symbol.to_le_bytes()).collect::<Vec<u8>>());
+    }
+    out.tag("output");
+    match call.only {
+        None => out.0.push_str("all "),
+        Some(requested) => {
+            out.0.push_str("only ");
+            out.bytes(&requested.to_bytes());
+        }
+    }
+    match result {
+        Ok((claims, proof)) => {
+            out.tag("claims");
+            out.bytes(&claims.to_bytes());
+            out.tag("proof");
+            out.bytes(&proof.to_bytes());
+        }
+        Err(error) => {
+            out.tag("error");
+            out.bytes(error.to_string().as_bytes());
+        }
+    }
+    out.tag("end\n");
+    let dir = std::env::var_os("LEANVM_GUEST_DIFF").expect("LEANVM_GUEST_DIFF names the output directory");
+    let dir = std::path::Path::new(&dir).join("api");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(format!("{name}.txt")), out.0).unwrap();
+}
+
+/// A call at the rate the cases use.
+fn call<'a>(
+    children: &'a [(AggregateClaims, AggregateProof)],
+    raw_xmss: &'a [(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)],
+    raw_sphincs: &'a [(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)],
+    blobs: Option<&'a lean_da::BlobMatrix>,
+    only: Option<&'a AggregateClaims>,
+) -> Call<'a> {
+    Call {
+        children,
+        raw_xmss,
+        raw_sphincs,
+        blobs,
+        only,
+        rate: LOG_INV_RATE,
+    }
+}
+
+/// A call `aggregate` refuses before proving, and its case (`api_case`).
+fn refused(name: &str, call: &Call, expected: AggregateError) {
+    let output = call.only.map_or(OutputClaims::All, OutputClaims::Only);
+    let result = aggregate::<StableProver>(
+        call.children,
+        call.raw_xmss.to_vec(),
+        call.raw_sphincs.to_vec(),
+        call.blobs,
+        output,
+        call.rate,
+    );
+    let error = result.err().expect("aggregate refuses the call");
+    assert_eq!(error, expected, "{name}");
+    api_case(name, call, Err(error));
+}
+
+/// The calls `aggregate` refuses before proving, one per check in its order, over the leaves `left` (two claims of each
+/// scheme and a DA root) and `right` (no DA root), each failing only its check: a rate out of range, too many children, a
+/// requested DA root that is not the blobs' or a child's, a child's or the requested lists unsorted, a requested claim
+/// not covered (past a requested DA root that is a child's), nothing to publish (with no input, and with a request for
+/// nothing), a child whose proof's sizes do not read, a leanXMSS signature whose digest is not a codeword, and a
+/// leanSPHINCS signature that does not verify.
+fn refusals(
+    left: &(AggregateClaims, AggregateProof),
+    right: &(AggregateClaims, AggregateProof),
+    xmss: &[(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)],
+    sphincs: &[(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)],
+) {
+    use AggregateError::{InvalidChild, InvalidInput, InvalidSignature};
+    let none = AggregateClaims::default();
+    let reversed = |claims: &AggregateClaims| {
+        let mut claims = claims.clone();
+        claims.lean_xmss.reverse();
+        claims
+    };
+    // The VM proof's bytes dropped: its sizes do not read.
+    let unread = (
+        left.0.clone(),
+        AggregateProof {
+            defer: left.1.defer.clone(),
+            proof: vec![],
+        },
+    );
+    let matrix = lean_da::BlobMatrix::build(&blob(2)).unwrap();
+    let one = [left.clone()];
+
+    refused(
+        "rate",
+        &Call {
+            rate: MAX_LOG_INV_RATE + 1,
+            ..call(&one, &[], &[], None, None)
+        },
+        InvalidInput("log_inv_rate out of range"),
+    );
+    let many = vec![unread.clone(); MAX_RECURSIONS + 1];
+    refused(
+        "recursions",
+        &call(&many, &[], &[], None, None),
+        InvalidInput("more than MAX_RECURSIONS children"),
+    );
+    refused(
+        "blob_root",
+        &call(&[], &xmss[..1], &[], Some(&matrix), Some(&none)),
+        InvalidInput("a node with blobs publishes their root"),
+    );
+    let elsewhere = AggregateClaims {
+        da_commitment: Some([7; 32]),
+        ..none.clone()
+    };
+    refused(
+        "da_root",
+        &call(std::slice::from_ref(right), &[], &[], None, Some(&elsewhere)),
+        InvalidInput("the requested DA root is not a child's"),
+    );
+    let unsorted_child = [(reversed(&left.0), left.1.clone())];
+    refused(
+        "child_unsorted",
+        &call(&unsorted_child, &[], &[], None, None),
+        InvalidChild,
+    );
+    let unsorted = reversed(&left.0);
+    refused(
+        "only_unsorted",
+        &call(&one, &[], &[], None, Some(&unsorted)),
+        InvalidInput("the requested claim lists are not strictly sorted"),
+    );
+    let uncovered = AggregateClaims {
+        lean_xmss: right.0.lean_xmss.clone(),
+        ..left.0.clone()
+    };
+    refused(
+        "uncovered",
+        &call(&one, &[], &[], None, Some(&uncovered)),
+        InvalidInput("a requested claim is not covered by the inputs"),
+    );
+    refused(
+        "nothing",
+        &call(&[], &[], &[], None, None),
+        InvalidInput("nothing to publish"),
+    );
+    refused(
+        "only_nothing",
+        &call(std::slice::from_ref(right), &[], &[], None, Some(&none)),
+        InvalidInput("nothing to publish"),
+    );
+    refused(
+        "child_unread",
+        &call(std::slice::from_ref(&unread), &[], &[], None, None),
+        InvalidChild,
+    );
+    // The randomizer's first byte changed until the message digest is no codeword.
+    let (pk, message, sig) = &xmss[0];
+    let bad_xmss = (1..=u8::MAX)
+        .map(|flip| {
+            let mut bytes = sig.to_bytes();
+            bytes[size_of::<lean_xmss::LeafIndex>()] ^= flip;
+            LeanXmssSignature::from_bytes(&bytes)
+        })
+        .find(|sig| {
+            use lean_xmss::internals::{codeword, message_digest, pk_public_param, pk_root, sig_randomizer};
+            let digest = message_digest(
+                sig_randomizer(sig),
+                pk_public_param(pk),
+                pk_root(pk),
+                sig.leaf_index(),
+                message,
+            );
+            codeword(&digest).is_none()
+        })
+        .expect("a randomizer whose digest is no codeword");
+    refused(
+        "xmss_signature",
+        &call(&[], &[(*pk, *message, bad_xmss)], &[], None, None),
+        InvalidSignature,
+    );
+    // The top layer's last sibling changed: the path misses the root.
+    let (pk, message, sig) = &sphincs[0];
+    let mut bytes = sig.to_bytes();
+    *bytes.last_mut().unwrap() ^= 1;
+    let bad_sphincs = LeanSphincsSignature::from_bytes(&bytes);
+    refused(
+        "sphincs_signature",
+        &call(&[], &[], &[(*pk, *message, bad_sphincs)], None, None),
+        InvalidSignature,
+    );
+}
+
 /// The node's run as `scripts/export-prover-traces-rust.sh` writes a case, for `lake exe leanvm-execute`:
 /// the guest's bytecode, the public input, the advice (the installed streams) and the Rust interpreter's
 /// execution.
@@ -309,23 +554,32 @@ fn blob(seed: u64) -> Vec<lean_da::Blob> {
 /// Two leaves, one of both schemes with two blobs (the DA hints blob by blob), one whose leanXMSS list is longer than a group of its digest
 /// (`CLAIM_GROUP` claims), and a node over them with a blob and raw signatures, one of a claim both leaves make: the
 /// leaves overlap in a claim of each scheme, so every coverage region of the node has duplicate slots, and its claims
-/// are held directly and through each child. Then a node over the same leaves the other way round, with no blob and no
-/// raw signature: it publishes its second child's DA digest (`da_pick` a child's slot, not the first).
+/// are held directly and through each child. A node over the first leaf publishing only some of its claims
+/// (`OutputClaims::Only`). Then a node over the same leaves the other way round, with no blob and no raw signature: it
+/// publishes its second child's DA digest (`da_pick` a child's slot, not the first).
 fn cases() {
     let wide = CLAIM_GROUP + 3;
     let xmss = get_signers::<StableProver>(wide + 2);
     let sphincs = get_lean_sphincs_signers::<StableProver>(3);
     let blobs = [blob(1), blob(3)].concat();
-    let left = export("left", vec![], xmss[..2].to_vec(), sphincs[..2].to_vec(), &blobs);
-    let right = export("right", vec![], xmss[1..wide + 1].to_vec(), sphincs[1..].to_vec(), &[]);
+    let left = export("left", vec![], xmss[..2].to_vec(), sphincs[..2].to_vec(), &blobs, None);
+    let right = export("right", vec![], xmss[1..wide + 1].to_vec(), sphincs[1..].to_vec(), &[], None);
     let raw = vec![xmss[1].clone(), xmss[wide + 1].clone()];
-    export("node", vec![left.clone(), right.clone()], raw, vec![], &blob(2));
-    export("pass", vec![right, left], vec![], vec![], &[]);
+    export("node", vec![left.clone(), right.clone()], raw, vec![], &blob(2), None);
+    // A node publishing only some of what its child covers: one leanXMSS claim fewer, and no DA root.
+    let only = AggregateClaims {
+        lean_xmss: left.0.lean_xmss[1..].to_vec(),
+        lean_sphincs: left.0.lean_sphincs.clone(),
+        da_commitment: None,
+    };
+    export("only", vec![left.clone()], vec![], vec![], &[], Some(&only));
+    refusals(&left, &right, &xmss, &sphincs);
+    export("pass", vec![right, left], vec![], vec![], &[], None);
 }
 
 /// The smallest case: a leaf of one leanXMSS signature.
 fn leaf() {
-    export("leaf", vec![], get_signers::<StableProver>(1), vec![], &[]);
+    export("leaf", vec![], get_signers::<StableProver>(1), vec![], &[], None);
 }
 
 /// Every case: the leaf apart, at once, each on its own thread (the `FORGE` hook is the thread's).

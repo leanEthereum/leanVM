@@ -1,5 +1,6 @@
 //! The entry point that proves one node of an aggregation tree. The witness streams it pushes, and their order, are
-//! transcribed in Lean as `formal/Spec/Guest/Prover.lean`'s `honestPushes`: a change here lands there too.
+//! transcribed in Lean as `formal/Spec/Guest/Prover.lean`'s `honestPushes`, and its checks, their order and errors, and
+//! the claims it publishes as `formal/Spec/Aggregate.lean`'s `assemble`: a change here lands there too.
 
 use super::cells::{count, symbol};
 use super::child::gen_verify;

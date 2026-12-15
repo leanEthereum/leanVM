@@ -18,5 +18,5 @@ pp.unicode.fun = true
 name = "Spec"
 srcDir = ".."
 globs = ["Spec.Keccak", "Spec.Field", "Spec.LeanIsa",
-  "Spec.LeanVm",
+  "Spec.LeanVm", "Spec.Aggregate",
   "Spec.Verifier.+", "Spec.Data.+", "Spec.Prover.+", "Spec.Guest.+", "Spec.Schemes.+"]

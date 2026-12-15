@@ -129,6 +129,14 @@ name = "guest-run"
 root = "GuestRun"
 srcDir = "cli"
 
+# leanVM's aggregation API against the Rust's (cli/AggregateDiff.lean): `Spec/Aggregate.lean`'s
+# `aggregate` on a Rust call's inputs gives its claims and proof, byte for byte, and `verify` accepts
+# them; not a default target.
+[[lean_exe]]
+name = "aggregate-diff"
+root = "AggregateDiff"
+srcDir = "cli"
+
 # The Rust vectors' costly checks, compiled (cli/NodeVectors.lean): the guest's IV against the
 # statement's `deployedIv guest`, and the DA vector digests; CI runs it after `lake test`.
 [[lean_exe]]
