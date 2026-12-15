@@ -30,7 +30,7 @@ theorem chainEnds_eq (r : Run) (x : List UInt8) :
 /-- Chain value `i` of the parsed signature: the bytes `640 + 20 i` of `sigMem`. -/
 theorem sigMem_value (r : Run) {i : Nat} (hi : i < 80) :
     ((sigMem r.sig).drop (640 + 20 * i)).take 20 = r.sig.chainValues.getD i [] :=
-  SigMemBytes.sigMem_chain r.e r.sigB r.hsig hi
+  SigMemBytes.sigMem_chain r.sigB r.hsig hi
 
 theorem length_value (r : Run) {i : Nat} (hi : i < 80) :
     (r.sig.chainValues.getD i []).length = 20 := by
