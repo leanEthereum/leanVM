@@ -12,7 +12,7 @@
 //! no `Th` input has.
 
 use keccak256::Hasher;
-pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, adrs, th, th_digests};
+pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, adrs, th, th_digests, wipe};
 
 use crate::*;
 
@@ -42,16 +42,6 @@ pub(crate) const KEYS_PREFIX: [u8; N] = {
     out[N - 1] = KEPT_HEIGHT as u8;
     out
 };
-
-/// Overwrites secret bytes with zeros, by writes the compiler keeps: a seed, a PRF key, or secrets derived from them,
-/// before their memory is dropped. Best effort: copies on the stack, and the hasher's state, are not reached.
-pub(crate) fn wipe(bytes: &mut [u8]) {
-    for byte in bytes {
-        // SAFETY: `byte` is a valid, aligned `&mut u8`.
-        unsafe { core::ptr::write_volatile(byte, 0) };
-    }
-    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
-}
 
 /// One SHAKE256 call on `P | A | SK.seed`, read to `out`.
 pub(crate) fn secrets(pk_seed: &PkSeed, sk_seed: &SecretKey, a: &Adrs, out: &mut [Digest]) {
@@ -97,13 +87,13 @@ pub fn message_digest(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) 
     keccak256::hash(&digest_input(r, pk_seed, root, m))
 }
 
-/// [`th`] of many inputs at once, through the batched hash: each an address and `len` bytes of values, in order.
+/// The inputs `P | A | x` of [`th_many`], one after the other, and the Keccak-256 of each.
 #[cfg(feature = "std")]
-pub(crate) fn th_many<'a>(
+fn th_wide<'a>(
     pk_seed: &PkSeed,
     len: usize,
     inputs: impl ExactSizeIterator<Item = (Adrs, &'a [u8])>,
-) -> Vec<Digest> {
+) -> (Vec<u8>, Vec<keccak256::Hash>) {
     let size = PREFIX_LEN + len;
     let mut data = Vec::with_capacity(inputs.len() * size);
     for (a, values) in inputs {
@@ -112,7 +102,59 @@ pub(crate) fn th_many<'a>(
         data.extend_from_slice(&a);
         data.extend_from_slice(values);
     }
-    let mut out = vec![[0; keccak256::OUT_LEN]; data.len() / size];
-    keccak256::hash_many(&data, size, out.as_flattened_mut());
-    out.into_iter().map(keccak256::truncate).collect()
+    let mut wide = vec![[0; keccak256::OUT_LEN]; data.len() / size];
+    keccak256::hash_many(&data, size, wide.as_flattened_mut());
+    (data, wide)
+}
+
+/// [`th`] of many inputs at once, through the batched hash: each an address and `len` bytes of values, in order.
+#[cfg(feature = "std")]
+pub(crate) fn th_many<'a>(
+    pk_seed: &PkSeed,
+    len: usize,
+    inputs: impl ExactSizeIterator<Item = (Adrs, &'a [u8])>,
+) -> Vec<Digest> {
+    th_wide(pk_seed, len, inputs)
+        .1
+        .into_iter()
+        .map(keccak256::truncate)
+        .collect()
+}
+
+/// [`th_many`] of inputs that hold secrets: the inputs and the full digests are wiped, and the digests are collected
+/// into a buffer of exactly their length, which the caller wipes.
+#[cfg(feature = "std")]
+pub(crate) fn th_many_secret<'a>(
+    pk_seed: &PkSeed,
+    len: usize,
+    inputs: impl ExactSizeIterator<Item = (Adrs, &'a [u8])>,
+) -> Vec<Digest> {
+    let (mut data, mut wide) = th_wide(pk_seed, len, inputs);
+    let mut out = Vec::with_capacity(wide.len());
+    out.extend(wide.iter().map(|&digest| keccak256::truncate(digest)));
+    wipe(&mut data);
+    wipe(wide.as_flattened_mut());
+    out
+}
+
+#[cfg(all(test, feature = "std"))]
+mod tests {
+    use super::*;
+
+    /// `th_many_secret` gives `th_many`'s digests in a buffer of exactly their length, with no spare capacity to
+    /// leave a copy of what the buffer held before.
+    #[test]
+    fn th_many_secret_is_th_many() {
+        let pk_seed = [3; N];
+        let values: Vec<[u8; 2 * N]> = (0..70u8).map(|i| [i; 2 * N]).collect();
+        let inputs = || {
+            values
+                .iter()
+                .enumerate()
+                .map(|(i, v)| (adrs(0, 0, ADRS_TREE, 0, 0, i as u32), &v[..]))
+        };
+        let secret = th_many_secret(&pk_seed, 2 * N, inputs());
+        assert_eq!(secret, th_many(&pk_seed, 2 * N, inputs()));
+        assert_eq!(secret.capacity(), secret.len());
+    }
 }

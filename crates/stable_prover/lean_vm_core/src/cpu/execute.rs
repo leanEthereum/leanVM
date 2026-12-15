@@ -19,7 +19,21 @@ pub struct Execution {
     /// list means a live value came from outside the constraint system: the source read a cell nothing stores, or
     /// the lowering dropped or misplaced a store. A range-check touch, which only links its two cells, and an
     /// arithmetic back-solve, which writes its operand first, read none.
+    ///
+    /// A placed `KECCAK` write is the exception this list does not show: it keeps its cells' bytes outside the
+    /// 20-byte value (`fill_b`, `part_b`, `part_a`, `fill_a`) without an instruction read, so in a cell nothing wrote
+    /// before they are zero here and prover-chosen in a proof. The program must pin them: never read such a cell, read
+    /// it only as a `val` slot of a value placed at byte 0, whose bytes 20 to 32 the row pins to zero, or write the
+    /// cell whole as well ([`Self::free_byte_reads`]).
     pub unconstrained_reads: Vec<u32>,
+    /// The placed cells whose kept bytes an instruction read, in the cell or in a copy of it (a `MUL` by one, an
+    /// `XOR` with zero, a `DEREF`), while nothing pinned them, sorted. A later placed write's value, a write of a value
+    /// of the cell's own (a `SET`, another row's result, a `DEREF` of a cell outside these) and a `KECCAK` read that
+    /// holds the bytes zero (a value slot's past its 20 bytes under `val`, all of a slot's without) pin them. A
+    /// diagnostic the prover does not refuse on, which the guest's tests check is empty; a `DEREF` link between two
+    /// unwritten cells is not followed.
+    #[doc(hidden)]
+    pub free_byte_reads: Vec<u32>,
     pub(crate) trace: Trace,
 }
 
@@ -286,6 +300,81 @@ struct Mem {
     links: QuickMap<u32, Vec<u32>>,
     /// Cells an instruction read before anything wrote them.
     unwritten_reads: Vec<u32>,
+    /// The bytes placed `KECCAK` writes kept from unwritten cells.
+    kept: KeptBytes,
+}
+
+/// The bytes placed `KECCAK` writes kept from unwritten cells, which a proof leaves to the prover, followed through
+/// copies ([`Execution::free_byte_reads`]).
+#[derive(Default)]
+struct KeptBytes {
+    /// Each class's bytes (bit `j` byte `j` of the low limbs) nothing pinned yet and whether an instruction read one,
+    /// by the class's first cell, the placed one.
+    classes: QuickMap<u32, (u16, bool)>,
+    /// Each copy's source, toward its class's first cell.
+    copy_of: QuickMap<u32, u32>,
+}
+
+impl KeptBytes {
+    /// The first cell of `cell`'s class, if its bytes are not all pinned.
+    fn class(&self, mut cell: u32) -> Option<u32> {
+        while let Some(&source) = self.copy_of.get(&cell) {
+            cell = source;
+        }
+        self.classes.contains_key(&cell).then_some(cell)
+    }
+
+    /// A placed write into `cell`, `written` before it or not, of a value at its bytes `value`.
+    fn place(&mut self, cell: u32, written: bool, value: u16) {
+        match (written, self.class(cell)) {
+            (false, _) => _ = self.classes.insert(cell, (!value, false)),
+            (true, Some(c)) => self.classes.get_mut(&c).unwrap().0 &= !value,
+            (true, None) => {}
+        }
+    }
+
+    /// A read of `cell` by a row that holds its bytes `zero` zero.
+    fn read(&mut self, cell: u32, zero: u16) {
+        if let Some(c) = self.class(cell) {
+            let (free, read) = self.classes.get_mut(&c).unwrap();
+            *read |= *free & !zero != 0;
+            *free &= !zero;
+        }
+    }
+
+    /// A write that gives `cell` a value of its own.
+    fn pin(&mut self, cell: u32) {
+        if let Some(c) = self.class(cell) {
+            self.classes.remove(&c);
+        }
+    }
+
+    /// A row that makes `a` and `b` equal, each written before it or not: a cell not written becomes a copy, a written
+    /// one outside every class pins the other's.
+    fn equate(&mut self, (a, a_written): (u32, bool), (b, b_written): (u32, bool)) {
+        match (self.class(a), self.class(b)) {
+            (Some(c), Some(d)) if c != d => {
+                let (free, read) = self.classes.remove(&d).unwrap();
+                let class = self.classes.get_mut(&c).unwrap();
+                *class = (class.0 & free, class.1 | read);
+                self.copy_of.insert(d, c);
+            }
+            (Some(c), None) if !b_written => _ = self.copy_of.insert(b, c),
+            (None, Some(d)) if !a_written => _ = self.copy_of.insert(a, d),
+            (Some(c), None) | (None, Some(c)) => _ = self.classes.remove(&c),
+            _ => {}
+        }
+    }
+
+    /// The first cells of the classes an instruction read a byte of that nothing pinned, sorted.
+    fn read_unpinned(&self) -> Vec<u32> {
+        let mut cells: Vec<u32> = (self.classes.iter())
+            .filter(|&(_, &(free, read))| free != 0 && read)
+            .map(|(&cell, _)| cell)
+            .collect();
+        cells.sort_unstable();
+        cells
+    }
 }
 
 impl Mem {
@@ -567,9 +656,22 @@ pub fn execute(
                         m.put(if ha { ab } else { aa }, m.get(ac) * known.inv()).map_err(fail)?;
                     }
                 }
+                let c_written = m.written(ac);
                 let (va, vb) = (m.read(aa), m.read(ab));
                 let vc = if is_xor { va + vb } else { va * vb };
                 m.put(ac, vc).map_err(fail)?;
+                // A copy, a `MUL` by one or an `XOR` with zero, makes its result its source; another row reads its
+                // operands and gives its result a value of its own.
+                let unit = if is_xor { F192::ZERO } else { F192::ONE };
+                match (va == unit, vb == unit) {
+                    (false, true) => m.kept.equate((aa, true), (ac, c_written)),
+                    (true, false) => m.kept.equate((ab, true), (ac, c_written)),
+                    _ => {
+                        m.kept.read(aa, 0);
+                        m.kept.read(ab, 0);
+                        m.kept.pin(ac);
+                    }
+                }
                 let row = Xrow {
                     pc,
                     fp,
@@ -588,6 +690,7 @@ pub fn execute(
             Op::Set { o, k } => {
                 let a = at(fp, o)?;
                 m.put(a, super::from_scalar(k)).map_err(fail)?;
+                m.kept.pin(a);
                 let r = m.bump_access_count(a);
                 set.push(Srow {
                     pc,
@@ -600,6 +703,7 @@ pub fn execute(
             Op::Deref { o1, o2, o3, mode } => {
                 let a1 = at(fp, o1)?;
                 let p = m.read(a1);
+                m.kept.read(a1, 0);
                 let p_addr = p.as_base().ok_or_else(|| fail(Fault::WildPointer { value: p }))?;
                 // The AIR reads the cell at the product `p·g^o2`, so `p` need be no address: the pointer's log when it
                 // has one in range (an allocation notes it), else the product's.
@@ -614,6 +718,7 @@ pub fn execute(
                     // link two unwritten sides until either is written. A range-check touch may leave both
                     // unwritten for good: only the validity of `a2` matters there.
                     DerefMode::Cell => {
+                        let (w2, w3) = (m.written(a2), m.written(a3));
                         if m.written(a2) {
                             m.put(a3, m.get(a2)).map_err(fail)?;
                         } else if m.written(a3) {
@@ -621,15 +726,18 @@ pub fn execute(
                         } else {
                             m.link(a2, a3);
                         }
+                        m.kept.equate((a2, w2), (a3, w3));
                     }
                     // The return target and the frame base are stored as addresses, which JUMP reads back.
                     DerefMode::Pc => {
                         g.note(pc as usize + 2);
                         m.put(a2, F192::from(g.pow(pc as usize + 2))).map_err(fail)?;
+                        m.kept.pin(a2);
                     }
                     DerefMode::Fp => {
                         g.note(fp as usize);
                         m.put(a2, F192::from(g.pow(fp as usize))).map_err(fail)?;
+                        m.kept.pin(a2);
                     }
                 }
                 deref.push(Drow {
@@ -647,7 +755,10 @@ pub fn execute(
                 // The three cells are `K`-valued on every row, taken or not: the table commits one lane each
                 // and their memory flushes carry zeros above it (§sec:tab-jump). A guest branches on g-powers,
                 // and `assert a != b` takes an inverse hint instead (§sec:prog-div-ne).
-                let mut read = |what, cell| in_k(what, m.read(cell));
+                let mut read = |what, cell| {
+                    m.kept.read(cell, 0);
+                    in_k(what, m.read(cell))
+                };
                 let c = read("JUMP condition", ac).map_err(fail)?;
                 let d = read("JUMP target", ad).map_err(fail)?;
                 let f = read("JUMP fp", af).map_err(fail)?;
@@ -676,6 +787,9 @@ pub fn execute(
                     let (offset, step) = k.cell_parts(c);
                     *cell = at(at(fp, offset)?, step)?;
                 }
+                for (c, &cell) in cells.iter().enumerate() {
+                    m.kept.read(cell, keccak_zero_bytes(fl, c));
+                }
                 // A cell is two lanes in its low limbs: its top limb is zero.
                 let words = cells.map(|cell| m.read(cell));
                 if let Some(c) = words.iter().position(|w| w.c2 != 0) {
@@ -702,6 +816,14 @@ pub fn execute(
                 };
                 for (c, (slot, word)) in written.iter_mut().zip(words).enumerate() {
                     let cell = at(base, c as u32)?;
+                    match fl.place.map(usize::from) {
+                        Some(o) => {
+                            let value = o..o + verifier::keccak::VALUE_BYTES;
+                            m.kept
+                                .place(cell, m.written(cell), byte_mask(|j| value.contains(&(16 * c + j))));
+                        }
+                        None => m.kept.pin(cell),
+                    }
                     m.put(cell, F192::new(word[0], word[1], 0)).map_err(fail)?;
                     *slot = Some(cell);
                 }
@@ -745,6 +867,7 @@ pub fn execute(
         bytecode_count,
         counts,
     };
+    let free_byte_reads = m.kept.read_unpinned();
     // The memory announced: the least power of two covering every cell the run touched.
     Ok(Execution {
         mem: Memory {
@@ -754,7 +877,23 @@ pub fn execute(
         cycles: steps,
         mem_used: m.used,
         unconstrained_reads: m.unwritten_reads,
+        free_byte_reads,
         trace,
+    })
+}
+
+/// The mask of a cell's sixteen low-limb bytes `j` that `byte` holds.
+fn byte_mask(byte: impl Fn(usize) -> bool) -> u16 {
+    (0..16).filter(|&j| byte(j)).fold(0, |mask, j| mask | 1 << j)
+}
+
+/// The bytes of a `KECCAK`'s read `c` (`isa::KeccakOp::cell_parts`' order) that the row holds zero: under `val` the
+/// message cells' value bytes and a slot's past its value, without it every byte of a slot.
+fn keccak_zero_bytes(fl: isa::KeccakFlags, c: usize) -> u16 {
+    use verifier::keccak::{VALUE_AT, VALUE_BYTES};
+    byte_mask(|j| match c.checked_sub(isa::STATE_CELLS) {
+        None => fl.val && (VALUE_AT[0]..VALUE_AT[1] + VALUE_BYTES).contains(&(16 * c + j)),
+        Some(k) => !fl.val || 16 * (k % 2) + j >= VALUE_BYTES,
     })
 }
 
