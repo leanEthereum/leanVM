@@ -73,6 +73,17 @@ theorem eval_sumLeaves [Labels] (env : Env) (f : Nat → Nat) :
   | .tern _ _ _ _ _, _, h, _ => by simp [sumLeaves] at h
   | .ite _ _ _, _, h, _ => by simp [sumLeaves] at h
 
+/-- **A digit stored by `b9`**: the byte loaded from `k`, truncated to a byte. -/
+theorem byteOf_trunc [Labels] (env : Env) (k : Nat) {b : UInt8}
+    (hb : env.load 0 k 1 = BitVec.ofNat 64 b.toNat) :
+    byteOf ((Sym.un .trunc .W8 (zbS k)).eval env) 0 = b := by
+  have := b.toNat_lt
+  apply UInt8.toNat_inj.mp
+  simp only [Sym.eval, UnOp.apply, zbS_eval env k hb, byteOf, Nat.pow_zero, Nat.mul_zero,
+    Nat.div_one, UInt8.toNat_ofNat', toNat_ext, toNat_low,
+    BitVec.toNat_ofNat, Width.bits]
+  omega
+
 /-- The numbers of a list of 80 bytes, summed over the offsets `s .. s + 80` they are at. -/
 theorem sum_range'_getD (L : List UInt8) (hL : L.length = 80) (s : Nat) :
     ((List.range' s 80).map fun k ↦ (L.getD (k - s) 0).toNat).sum = (L.map UInt8.toNat).sum := by
