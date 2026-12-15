@@ -66,7 +66,9 @@ pub struct Execution {
     /// `fill_a`) without an instruction read, so in a cell nothing wrote before they
     /// are zero here and prover-chosen in a proof. The program must pin them: never
     /// read such a cell, read it only as a `val` slot of a value placed at byte 0,
-    /// whose bytes 20 to 32 the row pins to zero, or write the cell whole as well.
+    /// whose bytes 20 to 32 the row pins to zero, or write the cell whole with a
+    /// value it computes. A whole write of a hinted value pins them only as far as
+    /// the program constrains the hint.
     pub unconstrained_reads: Vec<u32>,
     pub(crate) trace: Trace, // rows + final access-count columns, emitted in the same walk
 }
