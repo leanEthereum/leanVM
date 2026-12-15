@@ -83,6 +83,11 @@ theorem spSigOfA_layers (V : FrameMap) (τ : Val) :
     spLayerRetsA_eq sphincs_maps_distinct.1 sphincsOwn_maps τ hl, canon_sp_layer]
   rfl
 
+/-- **The claim's pointer** the table holds is `main_loop3`'s `s3#3`, the check's `signer`. -/
+theorem spSignerA_s3 (τ : Val) : spSignerA spTabs τ = τ (.n (val% «main_loop3» "s3#3")) := by
+  unfold spSignerA spWordA
+  rw [show spTabs.words.getD spSignerIdx 0 = val% «main_loop3» "s3#3" from by decide]
+
 /-- **The witnesses are equal.** -/
 theorem decWitN_eq (bytecode : List K) (σ : Val) (rd : Reader) (V : FrameMap) :
     decWitN bytecode σ rd (fun k ↦ V (canonIndex k)) VerifySub.cursorLen =
@@ -90,7 +95,7 @@ theorem decWitN_eq (bytecode : List K) (σ : Val) (rd : Reader) (V : FrameMap) :
   simp only [decWitN, decWitV, decWitVX, kidBytesN, VerifySub.vsBytesOf,
     xmssClaimA_eq Sig.x_distinct xmssOwn_xMap, xmssIndexA_eq Sig.x_distinct xmssOwn_xMap,
     xmssSigOfA_eq Sig.x_distinct xmssOwn_xMap,
-    spCsA_eq sphincs_maps_distinct.1 sphincsOwn_maps, spSigOfA_layers, dvWitN_eq,
+    spSignerA_s3, spSigOfA_layers, dvWitN_eq,
     vsPiOfN_eq, canon_xmss, canon_main_loop3, canon_da_verify, canon_verify_sub,
     canon_aggregate_claims]
 
