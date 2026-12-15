@@ -663,20 +663,8 @@ jobs:
         with:
           go-version-file: bindings/go/go.mod
           cache: false
-      # The images ship Rust under ~/.cargo, and macOS images also put rustup's shims in Homebrew's
-      # bin. Remove both so the consumer builds with no Rust toolchain at all.
       - name: Remove the preinstalled Rust toolchain
-        run: |
-          rm -rf "$HOME/.cargo" "$HOME/.rustup"
-          if [ "$RUNNER_OS" = macOS ]; then
-            brew uninstall --ignore-dependencies --force rustup rust 2>/dev/null || true
-          fi
-          for tool in cargo rustc rustup; do
-            while path=$(command -v "$tool"); do
-              echo "removing $path"
-              rm -f "$path"
-            done
-          done
+        run: sh .github/scripts/remove-rust-toolchain.sh
       - name: Build and run a consumer against the module
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
@@ -806,20 +794,8 @@ jobs:
         with:
           nim-version: 2.2.12
           repo-token: ${{ secrets.GITHUB_TOKEN }}
-      # The images ship Rust under ~/.cargo, and macOS images also put rustup's shims in Homebrew's
-      # bin. Remove both so the consumer builds with no Rust toolchain at all.
       - name: Remove the preinstalled Rust toolchain
-        run: |
-          rm -rf "$HOME/.cargo" "$HOME/.rustup"
-          if [ "$RUNNER_OS" = macOS ]; then
-            brew uninstall --ignore-dependencies --force rustup rust 2>/dev/null || true
-          fi
-          for tool in cargo rustc rustup; do
-            while path=$(command -v "$tool"); do
-              echo "removing $path"
-              rm -f "$path"
-            done
-          done
+        run: sh .github/scripts/remove-rust-toolchain.sh
       - name: Build and run a consumer against the package
         run: |
           if [ "$RUNNER_OS" = Linux ]; then export LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/nim-consumer"; fi
