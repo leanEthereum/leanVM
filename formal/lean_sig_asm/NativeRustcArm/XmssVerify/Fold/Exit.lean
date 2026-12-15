@@ -6,7 +6,7 @@ public import NativeRustcArm.XmssVerify.Fold.Hash
 /-!
 # The fold's loop test and the root's comparison
 
-At `b51` with the node at `6368` (`AtNode`): the node loaded byte by byte into `nodeRegs`, X25 to
+At `b51` with the node at `6368` (`AtNode`): the node loaded byte by byte into `nodeRegs`, X24 to
 the next path node, the level tested. Below level 31 the loop goes back to `b46` at the next level
 (`next`); at level 31 it falls into the comparison at `b52` (`next`, to `Cmp 0`).
 
@@ -156,16 +156,16 @@ theorem next (hp : Placed code r.k) (hpre : r.Pre) {z : Nat} {v : List UInt8}
       omega
   rw [pc_cond hpc, hc]
   by_cases hz' : z + 1 < 32
-  · refine .inl ⟨hz', ?_, hz', hF, hI, hregs, regIs_reg hm rfl hK.x22, regIs_reg hm rfl hK.x23,
-      ?_, regIs_reg hm rfl hK.x26, regIs_reg hm rfl hK.x19, regIs_ptr hm rfl,
+  · refine .inl ⟨hz', ?_, hz', hF, hI, hregs, regIs_reg hm rfl hK.x22, regIs_reg hm rfl hK.x20,
+      ?_, regIs_reg hm rfl hK.x25, regIs_reg hm rfl hK.x19, regIs_ptr hm rfl,
       regIs_reg hm rfl hK.x21, regIs_ptr hm rfl, regIs_reg hm rfl hK.x27⟩
     · rw [decide_eq_true (by omega : z + 1 ≠ 32)]
       simp only [↓reduceIte]
       exact labelAt r hp b46_in_code rfl
     · unfold Run.RegIs
-      rw [hm.regs .X25 _ rfl]
+      rw [hm.regs .X24 _ rfl]
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-      rw [hK.x25, show 512 + 20 * (z + 1) = 512 + 20 * z + 20 by omega]
+      rw [hK.x24, show 512 + 20 * (z + 1) = 512 + 20 * z + 20 by omega]
       exact r.off_add _ 20
   · refine .inr ⟨by omega, ?_, cmp_zero hv hF hI hregs⟩
     rw [decide_eq_false (by omega : ¬(z + 1 ≠ 32))]

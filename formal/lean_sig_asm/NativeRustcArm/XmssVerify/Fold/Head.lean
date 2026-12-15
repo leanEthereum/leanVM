@@ -35,7 +35,7 @@ public section
 
 /-- `b46`'s test: bit `z` of `e` is zero. -/
 @[expose] def bitC : SBool :=
-  .cmp .eq .W64 (.bin .and .W64 (.bin .lslv .W64 (.lit 1) (.var 0)) (.reg .X23)) (.lit 0)
+  .cmp .eq .W64 (.bin .and .W64 (.bin .lslv .W64 (.lit 1) (.var 0)) (.reg .X20)) (.lit 0)
 
 /-- The writes of a child at `o`: its chunk `(k, n)` is `ite bitC x y`, `x` the node's bytes at
 `6168 + k` (`nodeFirst`) or path node `z`'s at `512 + 20 z + k`, `y` the other. -/
@@ -62,8 +62,8 @@ theorem eval_next :
   apply BitVec.eq_of_toNat_eq
   simp
 
-theorem eval_index (hz : z < 32) (h23 : Run.RegIs m .X23 r.e.toUInt64.toBitVec) :
-    (Sym.un (.ubfm 1 63) .W64 (.bin .lsrv .W64 (.reg .X23) (.var 0))).eval (r.env m (zVars z)) =
+theorem eval_index (hz : z < 32) (h23 : Run.RegIs m .X20 r.e.toUInt64.toBitVec) :
+    (Sym.un (.ubfm 1 63) .W64 (.bin .lsrv .W64 (.reg .X20) (.var 0))).eval (r.env m (zVars z)) =
       BitVec.ofNat 64 (r.e.toNat >>> (z + 1)) := by
   simp only [Sym.eval, BinOp.apply, UnOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
   rw [h23]
@@ -101,7 +101,7 @@ theorem bit_test (x : BitVec 64) {z : Nat} (hz : z < 64) :
     · simp [BitVec.getLsbD_one]
       omega
 
-theorem eval_bit (hz : z < 32) (h23 : Run.RegIs m .X23 r.e.toUInt64.toBitVec) :
+theorem eval_bit (hz : z < 32) (h23 : Run.RegIs m .X20 r.e.toUInt64.toBitVec) :
     bitC.eval (r.env m (zVars z)) = decide (r.e.toNat >>> z &&& 1 = 0) := by
   simp only [bitC, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
     Env.ofMachine_regs]
@@ -231,7 +231,7 @@ theorem head (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
       r.bytesAt_kept hpre hm hwf (by rw [length_sigMem']; decide) hI.2
         (by rw [length_sigMem']; decide)⟩,
     regIs_ptr hm rfl, regIs_ptr hm rfl, regIs_ptr hm rfl, (hm.regs .X22 _ rfl).trans eval_next,
-    regIs_reg hm rfl h23, regIs_ptr hm rfl, (hm.regs .X25 _ rfl).trans eval_pathS,
+    regIs_reg hm rfl h23, regIs_ptr hm rfl, (hm.regs .X24 _ rfl).trans eval_pathS,
     regIs_lit hm rfl, regIs_ptr hm rfl⟩
   -- the node's address
   have hA : BytesAt st.data.dmem (r.off 2776) (nodeAddr r z) := by
@@ -254,10 +254,10 @@ theorem head (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
         ((Sym.bin .add .W64 (.var 0) (.lit 1)).eval (r.env m (zVars z))))) = _
       rw [eval_next, rev_bytes, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     · refine write_eval hm 4 (by decide)
-        (.un .rev .W32 (.un (.ubfm 1 63) .W64 (.bin .lsrv .W64 (.reg .X23) (.var 0))))
+        (.un .rev .W32 (.un (.ubfm 1 63) .W64 (.bin .lsrv .W64 (.reg .X20) (.var 0))))
         (by decide) ?_
       show (List.range 4).map (byteOf (UnOp.apply .rev .W32 ((Sym.un (.ubfm 1 63) .W64
-        (.bin .lsrv .W64 (.reg .X23) (.var 0))).eval (r.env m (zVars z))))) = _
+        (.bin .lsrv .W64 (.reg .X20) (.var 0))).eval (r.env m (zVars z))))) = _
       rw [eval_index hz h23, rev_bytes, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (lt_of_le_of_lt
         (Nat.shiftRight_le _ _) (lt_trans r.e.toNat_lt (by decide)))]
   -- the children
