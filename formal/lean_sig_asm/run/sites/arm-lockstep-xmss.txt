@@ -14,8 +14,6 @@ _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize+0x184
 _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize+0x188
 _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize+0x18c
 _RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize+0x190
-xmss_verify+0xb4c
-xmss_verify+0xb50
 xmss_verify+0xb54
 xmss_verify+0xb58
 xmss_verify+0xb5c
@@ -86,8 +84,8 @@ xmss_verify+0xc5c
 xmss_verify+0xc60
 xmss_verify+0xc64
 xmss_verify+0xc68
-xmss_verify+0xcd0
-xmss_verify+0xcd4
+xmss_verify+0xc6c
+xmss_verify+0xc70
 xmss_verify+0xcd8
 xmss_verify+0xcdc
 xmss_verify+0xce0
@@ -159,8 +157,8 @@ xmss_verify+0xde4
 xmss_verify+0xde8
 xmss_verify+0xdec
 xmss_verify+0xdf0
-xmss_verify+0xe54
-xmss_verify+0xe58
+xmss_verify+0xdf4
+xmss_verify+0xdf8
 xmss_verify+0xe5c
 xmss_verify+0xe60
 xmss_verify+0xe64
@@ -232,10 +230,12 @@ xmss_verify+0xf68
 xmss_verify+0xf6c
 xmss_verify+0xf70
 xmss_verify+0xf74
-xmss_verify+0x110c
+xmss_verify+0xf78
+xmss_verify+0xf7c
 xmss_verify+0x1110
 xmss_verify+0x1114
 xmss_verify+0x1118
+xmss_verify+0x111c
 xmss_verify+0x14c0
 xmss_verify+0x14c4
 xmss_verify+0x14c8
