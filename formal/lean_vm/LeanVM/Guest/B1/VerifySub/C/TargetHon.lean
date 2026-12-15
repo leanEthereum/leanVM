@@ -22,7 +22,7 @@ import LeanVM.Guest.B1.VerifySub.Lanes
 
 `vs_lamHolds`: the batching's statements (`vsLamT`) hold on the honest valuation when its loads read words
 (the claims' values where `vsClaimAt` puts them). `vs_targetHon`: on the oracle `vsWo 0` at the slots
-`honQ`, with the own buffers `S.ownW` in memory, the batching's target (`.n 2101`) is `S.target`:
+`honQ`, with the own buffers `S.ownW` in memory, the batching's target (`.n 2109`) is `S.target`:
 `claim_pool` holds the bus's and the public input's claims' values (`VtHonest.poolW`), `col_eval_words` the
 tables' evaluations (the tables' segment's last words), the stream the out-of-domain value, and
 `ring_switch_target` returns the ring switch's target.
@@ -69,18 +69,18 @@ theorem vs_holdsLd {C : CallRel} (hl : args.length = 6) (hb : ∀ v ∈ vsKecBas
 
 /-- The batching's statements other than its steps. -/
 theorem vsLamT_auto : ∀ t ∈ (permA (vsZeroRate ++ vRun 972 5) (vRun 1496 13) 8 :: challengeT (.n 1496) (.n 1497) 1509) ++
-    [vsMul 2100 2099 362, vsAdd 2101 2098 2100], spAutoB t = true := by decide +kernel
+    [vsMul 2108 2107 362, vsAdd 2109 2106 2108], spAutoB t = true := by decide +kernel
 
 /-- **The batching's statements hold** on the honest valuation whose claims' words are read. -/
 theorem vs_lamHolds (hl : args.length = 6) (hb : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0)
-    {sc : List ColumnClaim} (hcl : sc.length = 203)
+    {sc : List ColumnClaim} (hcl : sc.length = 212)
     (hpool : ReadsAt rd (ς (.n 6)) ((sc.take 5).map (·.value)))
-    (hcew : ReadsAt rd (ς (.n 703)) (((sc.drop 5).take 195).map (·.value)))
-    (hpi : ReadsAt rd (ς (.n 6) * gen ^ 200) ((sc.drop 200).map (·.value))) :
+    (hcew : ReadsAt rd (ς (.n 703)) (((sc.drop 5).take 204).map (·.value)))
+    (hpi : ReadsAt rd (ς (.n 6) * gen ^ 209) ((sc.drop 209).map (·.value))) :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd ς vsLamT True (fun _ ↦ True) := by
   refine vs_holdsLd hl hb vsLamT vsLamT_mem (fun s hs ↦ ?_) trivial
   have hs' : s ∈ (permA (vsZeroRate ++ vRun 972 5) (vRun 1496 13) 8 :: challengeT (.n 1496) (.n 1497) 1509) ++
-      [vsMul 2100 2099 362, vsAdd 2101 2098 2100] ∨ ∃ i < vsBatched, s ∈ vsLamStep i := by
+      [vsMul 2108 2107 362, vsAdd 2109 2106 2108] ∨ ∃ i < vsBatched, s ∈ vsLamStep i := by
     rw [vsLamT, List.mem_append, List.mem_append] at hs
     rcases hs with (h | h) | h
     · exact Or.inl (List.mem_append_left _ h)
@@ -89,7 +89,7 @@ theorem vs_lamHolds (hl : args.length = 6) (hb : ∀ v ∈ vsKecBase, (ς (.n v)
     · exact Or.inl (List.mem_append_right _ h)
   rcases hs' with h | ⟨i, hi, hs⟩
   · exact Or.inl (vsLamT_auto s h)
-  · have hb147 : vsBatched = 147 := vsBatched_eq
+  · have hb147 : vsBatched = 149 := vsBatched_eq
     have hp : vsPw i < 1513 + 4 * i := by unfold vsPw; split <;> omega
     simp only [vsLamStep, List.mem_cons, List.not_mem_nil, or_false] at hs
     rcases hs with rfl | rfl | rfl | rfl
@@ -113,41 +113,41 @@ theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : 
     (hown : ∀ i < 17, ReadsAt rd (ptr (bs.getD i 0)) (S.ownW.getD i [])) {args : List E} (hl : args.length = 6)
     (hpi : (args.getD 0 0, args.getD 1 0) = digestHalves (statementDigest iv c.statement))
     (hiv : (args.getD 2 0, args.getD 3 0) = digestHalves iv) :
-    vsσ rd (vsWo 0 bs ra outs) args (.n 2101) = S.target := by
+    vsσ rd (vsWo 0 bs ra outs) args (.n 2109) = S.target := by
   have F := S.vsSigFacts hbl
   -- the tables' segment: the claims' values are the bus's, the tables' evaluations and the public input's
   obtain ⟨hOk, hxsT, -, hlT⟩ := S.H_run (S.s4_pend hbl)
-  have hNW : Tables.vtNW = 195 := by decide +kernel
-  have hCE : Tables.nColEvals = 195 := by decide +kernel
+  have hNW : Tables.vtNW = 204 := by decide +kernel
+  have hCE : Tables.nColEvals = 204 := by decide +kernel
   have hx5 : S.H.xs5.length = 5 := hOk.hx5
   have hpc : S.H.pcW.length = 3 := by simp [Tables.VtHonest.pcW]
-  have hevl : (S.xsT.drop (15 + 3 * S.nT)).length = 195 := by rw [List.length_drop, hlT, hNW]; omega
+  have hevl : (S.xsT.drop (15 + 3 * S.nT)).length = 204 := by rw [List.length_drop, hlT, hNW]; omega
   have hval : S.claims.map (·.value) = S.H.xs5 ++ S.xsT.drop (15 + 3 * S.nT) ++ S.H.pcW := by
     have e := Tables.VtHonest.vtH_values hOk
     rwa [show S.H.evsT.flatten = S.xsT.drop (15 + 3 * S.nT) from
       Tables.chunks_flatten _ _ (by rw [hevl]; exact hNW.symm)] at e
-  have hcl : S.claims.length = 203 := by
+  have hcl : S.claims.length = 212 := by
     have := congrArg List.length hval
     simp only [List.length_map, List.length_append, hx5, hevl, hpc] at this
     omega
   -- `claim_pool`
   have hP : ReadsAt rd (ptr (bs.getD 0 0)) (S.H.xs5 ++ List.replicate Tables.nColEvals 0 ++ S.H.pcW) :=
     hown 0 (by norm_num)
-  have hPl : (S.H.xs5 ++ List.replicate Tables.nColEvals 0 ++ S.H.pcW).length = 203 := by
+  have hPl : (S.H.xs5 ++ List.replicate Tables.nColEvals 0 ++ S.H.pcW).length = 212 := by
     simp [hx5, hpc, hCE]
-  have h200 : (S.H.xs5 ++ S.xsT.drop (15 + 3 * S.nT)).length = 200 := by simp [hx5, hevl]
-  have h200' : (S.H.xs5 ++ List.replicate Tables.nColEvals 0).length = 200 := by simp [hx5, hCE]
+  have h209 : (S.H.xs5 ++ S.xsT.drop (15 + 3 * S.nT)).length = 209 := by simp [hx5, hevl]
+  have h209' : (S.H.xs5 ++ List.replicate Tables.nColEvals 0).length = 209 := by simp [hx5, hCE]
   have e6 : vsσ rd (vsWo 0 bs ra outs) args (.n 6) = ptr (bs.getD 0 0) := by
     rw [vs_w hl (a := 6) (by decide)]; exact vsWo_alloc _ _ _ _ (i := 0) (a := 6) (by norm_num) rfl
   have hpool : ReadsAt rd (vsσ rd (vsWo 0 bs ra outs) args (.n 6)) ((S.claims.take 5).map (·.value)) := by
     rw [e6, List.map_take, hval, List.append_assoc, List.take_left' hx5]
     have h := vs_readsSlice hP 0 5 (by omega)
     rwa [pow_zero, mul_one, List.drop_zero, List.append_assoc, List.take_left' hx5] at h
-  have hpi' : ReadsAt rd (vsσ rd (vsWo 0 bs ra outs) args (.n 6) * gen ^ 200)
-      ((S.claims.drop 200).map (·.value)) := by
-    rw [e6, List.map_drop, hval, List.drop_left' h200]
-    have h := vs_readsSlice hP 200 3 (by omega)
-    rwa [List.drop_left' h200', List.take_of_length_le (i := 3) (l := S.H.pcW) (by omega)] at h
+  have hpi' : ReadsAt rd (vsσ rd (vsWo 0 bs ra outs) args (.n 6) * gen ^ 209)
+      ((S.claims.drop 209).map (·.value)) := by
+    rw [e6, List.map_drop, hval, List.drop_left' h209]
+    have h := vs_readsSlice hP 209 3 (by omega)
+    rwa [List.drop_left' h209', List.take_of_length_le (i := 3) (l := S.H.pcW) (by omega)] at h
   -- `col_eval_words`: the tables' segment's last words in the stream buffer
   have hwl : S.H.words.length = S.xsT.length := by rw [← hxsT]
   have hcew : S.H.cewAt + Tables.nColEvals = S.xsT.length := by
@@ -168,7 +168,7 @@ theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : 
     · have := F.hxsO; have := F.hxsB; have := S.sizeWords_length
       simp only [List.length_append, List.length_cons, List.length_nil]
       omega
-  have hev : ((A ++ (S.xsT ++ R)).drop (11 + S.xsG.length + (15 + 3 * S.nT))).take 195 =
+  have hev : ((A ++ (S.xsT ++ R)).drop (11 + S.xsG.length + (15 + 3 * S.nT))).take 204 =
       S.xsT.drop (15 + 3 * S.nT) := by
     rw [← hAl, List.drop_append, List.drop_eq_nil_of_le (as := A) (Nat.le_add_right _ _), List.nil_append,
       Nat.add_sub_cancel_left, List.drop_append_of_le_length (i := 15 + 3 * S.nT) (l₁ := S.xsT) (by omega),
@@ -178,10 +178,10 @@ theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : 
     rw [e, hlT, hCE, hNW]
     omega
   have hcew' : ReadsAt rd (vsσ rd (vsWo 0 bs ra outs) args (.n 703))
-      (((S.claims.drop 5).take 195).map (·.value)) := by
+      (((S.claims.drop 5).take 204).map (·.value)) := by
     rw [e703, List.map_take, List.map_drop, hval, List.append_assoc, List.drop_left' hx5, List.take_left' hevl, hcE,
       ptr_add]
-    have h := vs_readsSlice hS (11 + S.xsG.length + (15 + 3 * S.nT)) 195 (by
+    have h := vs_readsSlice hS (11 + S.xsG.length + (15 + 3 * S.nT)) 204 (by
       rw [hsw]; simp only [List.length_append]; omega)
     rwa [hsw, hev] at h
   -- the sponge: `λ`, the out-of-domain value and the run `972` the batching's permutation reads
@@ -209,8 +209,8 @@ theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : 
   have hnl := filter_notLanes_eq hcol
   show _ = batchTarget (stackClaims S.layout S.kc.1 S.rs.1 S.rs.2 S.ood) S.lam
   rw [htg, e1511, e1495, batchTarget, S.hkc1, hnl, S.ood_inv.2.1]
-  have hcl8 : (stackClaims S.layout (S.claims.take 113 ++ S.claims.drop 169) S.rs.1 S.rs.2
-      (fun x ↦ eqEval S.oodZ x, S.oodV)).length = 149 := by
+  have hcl8 : (stackClaims S.layout (S.claims.take 115 ++ S.claims.drop 178) S.rs.1 S.rs.2
+      (fun x ↦ eqEval S.oodZ x, S.oodV)).length = 151 := by
     simp [stackClaims, hcl]
   rw [hcl8]
   simp only [stackClaims, ringSwitchClaim, ColumnClaim.stackClaim, List.map_cons, List.map_append, List.map_map,

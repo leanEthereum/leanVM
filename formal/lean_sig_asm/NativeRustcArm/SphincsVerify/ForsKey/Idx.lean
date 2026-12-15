@@ -6,7 +6,7 @@ public import NativeRustc.Sphincs.Digest
 /-!
 # The first layer's key from the index words
 
-The index is `tree0 << 5 | leaf0`, `tree0` below `2 ^ 23` and `leaf0` below `2 ^ 5`: the key of
+The index is `tree0 << 5 | leaf0`, `tree0` below `2 ^ 25` and `leaf0` below `2 ^ 5`: the key of
 layer `0` (the FORS address's) is `r.tree0` and `r.leaf0` (`Run.key0_tree`, `Run.key0_leaf`).
 -/
 
@@ -20,7 +20,7 @@ namespace Run
 
 variable (r : Run)
 
-theorem tree0_lt : r.tree0.toNat < 2 ^ 23 := by
+theorem tree0_lt : r.tree0.toNat < 2 ^ 25 := by
   rw [tree0, digestInt, toNat_and_mask _ (by omega)]
   exact Nat.mod_lt _ (by positivity)
 

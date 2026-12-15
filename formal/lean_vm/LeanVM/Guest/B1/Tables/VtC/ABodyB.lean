@@ -31,8 +31,8 @@ open LeanVM.Guest.B1.VerifySub (ptr loopOut)
 
 @[expose] public section
 
-/-- `verify_tables`' statements before its `ret`: `7407`. -/
-theorem vtPre_length : vtPre.length = 7407 := by
+/-- `verify_tables`' statements before its `ret`: `7509`. -/
+theorem vtPre_length : vtPre.length = 7509 := by
   rw [← vtTab_flatten, List.length_flatten, List.map_map,
     show List.length ∘ List.flatten = fun g : List (List Stmt) ↦ g.flatten.length from rfl, vtTabLensG_eq]
   rfl
@@ -57,9 +57,9 @@ theorem vt_bodyHon {H : VtHonest} (h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 32)
   obtain ⟨hF, -, -⟩ := vtAB_window h hs hn hS₀ M
   obtain ⟨hT, -, -, -⟩ := vtAB_tail h hs hn hS₀ M
   have hV : ∀ s ∈ vtPre, VSH (coreProgram.Rel rd) rd (vtσ rd (vtWo H B cert fs fp fps) (H.args B)) s := by
-    have hall := forall_slice_join (a := 0) (l1 := 2387) (l2 := 77 + (4906 + 37)) (vtAB_bus h hs hS₀ M)
-      (forall_slice_join (a := 2387) (l1 := 77) (l2 := 4906 + 37) hZ
-        (forall_slice_join (a := 2464) (l1 := 4906) (l2 := 37) hF hT))
+    have hall := forall_slice_join (a := 0) (l1 := 2387) (l2 := 77 + (5012 + 33)) (vtAB_bus h hs hS₀ M)
+      (forall_slice_join (a := 2387) (l1 := 77) (l2 := 5012 + 33) hZ
+        (forall_slice_join (a := 2464) (l1 := 5012) (l2 := 33) hF hT))
     intro s hs'
     apply hall
     rw [List.drop_zero, List.take_of_length_le (by rw [vtPre_length])]

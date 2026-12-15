@@ -46,34 +46,34 @@ def leafIdx (m : MachineData) : Nat := leNat (bytesOf m.dmem (kAt m + 16#64) 4)
 /-- The addresses of the loop's slots in the frame: the layer byte, the running value, the output,
 `PK.seed` and `n`, and the pushed registers. -/
 def InvSlot (m0 : MachineData) (p : BitVec 64) : Prop :=
-  ((fr m0).toNat + 23 ≤ p.toNat ∧ p.toNat < (fr m0).toNat + 42) ∨
+  ((fr m0).toNat + 15 ≤ p.toNat ∧ p.toNat < (fr m0).toNat + 36) ∨
   ((fr m0).toNat + 64 ≤ p.toNat ∧ p.toNat < (fr m0).toNat + 88) ∨
   ((fr m0).toNat + 544 ≤ p.toNat ∧ p.toNat < (fr m0).toNat + 592)
 
 /-- The inputs at the entry. -/
-def seedOf (m : MachineData) : List UInt8 := bytesOf m.dmem (sAt m) 18
+def seedOf (m : MachineData) : List UInt8 := bytesOf m.dmem (sAt m) 20
 def keyOf (m : MachineData) : Sphincs.OtsKey := keyOfMem m.dmem (kAt m)
 def pathOf (m : MachineData) : List (List UInt8) := digestsOfMem m.dmem (pAt m) (nOf m)
 
 /-- The leaf at the entry. -/
-def leafOf (m : MachineData) : List UInt8 := bytesOf m.dmem (lAt m) 18
+def leafOf (m : MachineData) : List UInt8 := bytesOf m.dmem (lAt m) 20
 
 /-- **The loop's state** after `z` levels, `cur` the running value, R13 `w`: the registers, the frame's slots,
 and memory as at the entry but in the stack. -/
 structure Inv [Labels] (m0 : MachineData) (z w : Nat) (cur : List UInt8) (m : MachineData) : Prop where
   rsp : reg m .rsp = fr m0 + 8#64
   rbp : reg m .rbp = fr m0 + 200#64
-  r14 : reg m .r14 = fr m0 + 106#64
-  r15 : reg m .r15 = pAt m0 + BitVec.ofNat 64 (18 * z)
+  r14 : reg m .r14 = fr m0 + 108#64
+  r15 : reg m .r15 = pAt m0 + BitVec.ofNat 64 (20 * z)
   r13 : reg m .r13 = BitVec.ofNat 64 w
   rbx : reg m .rbx = BitVec.ofNat 64 (leafIdx m0)
   r12 : reg m .r12 = UnOp.apply .bswap .W64 (BitVec.ofNat 64 (treeOf m0))
   same : SameOutside m0.dmem m.dmem (Stk m0)
   kept : Kept m0.dmem m.dmem
   pushes : ∀ p ∈ pushSlots, WordAt m.dmem (fr m0 + BitVec.ofNat 64 p.1) (reg m0 p.2)
-  layer : BytesAt m.dmem (fr m0 + 23#64) [layerB m0]
-  curB : BytesAt m.dmem (fr m0 + 24#64) cur
-  curlen : cur.length = 18
+  layer : BytesAt m.dmem (fr m0 + 15#64) [layerB m0]
+  curB : BytesAt m.dmem (fr m0 + 16#64) cur
+  curlen : cur.length = 20
   outP : WordAt m.dmem (fr m0 + 64#64) (oAt m0)
   seedP : WordAt m.dmem (fr m0 + 72#64) (sAt m0)
   nP : WordAt m.dmem (fr m0 + 80#64) (reg m0 .r9)
@@ -83,20 +83,20 @@ structure Geo (m0 : MachineData) : Prop where
   s : 1264 ≤ (rspOf m0).toNat
   s8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64
   n1 : 1 ≤ nOf m0
-  nLe : nOf m0 ≤ 18
-  o : (oAt m0).toNat + 18 ≤ 2 ^ 64
-  sd : (sAt m0).toNat + 18 ≤ 2 ^ 64
+  nLe : nOf m0 ≤ 20
+  o : (oAt m0).toNat + 20 ≤ 2 ^ 64
+  sd : (sAt m0).toNat + 20 ≤ 2 ^ 64
   k : (kAt m0).toNat + 24 ≤ 2 ^ 64
-  l : (lAt m0).toNat + 18 ≤ 2 ^ 64
-  p : (pAt m0).toNat + 18 * nOf m0 ≤ 2 ^ 64
-  os : (oAt m0).toNat + 18 ≤ (sAt m0).toNat ∨ (sAt m0).toNat + 18 ≤ (oAt m0).toNat
-  ok : (oAt m0).toNat + 18 ≤ (kAt m0).toNat ∨ (kAt m0).toNat + 24 ≤ (oAt m0).toNat
-  op : (oAt m0).toNat + 18 ≤ (pAt m0).toNat ∨ (pAt m0).toNat + 18 * nOf m0 ≤ (oAt m0).toNat
-  ost : (oAt m0).toNat + 18 + 1264 ≤ (rspOf m0).toNat ∨ (rspOf m0).toNat + 8 ≤ (oAt m0).toNat
-  sst : (sAt m0).toNat + 18 + 1264 ≤ (rspOf m0).toNat ∨ (rspOf m0).toNat + 8 ≤ (sAt m0).toNat
+  l : (lAt m0).toNat + 20 ≤ 2 ^ 64
+  p : (pAt m0).toNat + 20 * nOf m0 ≤ 2 ^ 64
+  os : (oAt m0).toNat + 20 ≤ (sAt m0).toNat ∨ (sAt m0).toNat + 20 ≤ (oAt m0).toNat
+  ok : (oAt m0).toNat + 20 ≤ (kAt m0).toNat ∨ (kAt m0).toNat + 24 ≤ (oAt m0).toNat
+  op : (oAt m0).toNat + 20 ≤ (pAt m0).toNat ∨ (pAt m0).toNat + 20 * nOf m0 ≤ (oAt m0).toNat
+  ost : (oAt m0).toNat + 20 + 1264 ≤ (rspOf m0).toNat ∨ (rspOf m0).toNat + 8 ≤ (oAt m0).toNat
+  sst : (sAt m0).toNat + 20 + 1264 ≤ (rspOf m0).toNat ∨ (rspOf m0).toNat + 8 ≤ (sAt m0).toNat
   kst : (kAt m0).toNat + 24 + 1264 ≤ (rspOf m0).toNat ∨ (rspOf m0).toNat + 8 ≤ (kAt m0).toNat
-  lst : (lAt m0).toNat + 18 + 1264 ≤ (rspOf m0).toNat ∨ (rspOf m0).toNat + 8 ≤ (lAt m0).toNat
-  pst : (pAt m0).toNat + 18 * nOf m0 + 1264 ≤ (rspOf m0).toNat ∨
+  lst : (lAt m0).toNat + 20 + 1264 ≤ (rspOf m0).toNat ∨ (rspOf m0).toNat + 8 ≤ (lAt m0).toNat
+  pst : (pAt m0).toNat + 20 * nOf m0 + 1264 ≤ (rspOf m0).toNat ∨
     (rspOf m0).toNat + 8 ≤ (pAt m0).toNat
 
 /-- The round constants' place as numbers. -/
@@ -125,15 +125,15 @@ theorem geo_of [Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) : Geo m0 := b
   unfold Apart at hot hst hkt hlt hpt
   rw [hu] at hb hot hst hkt hlt hpt
   exact ⟨hs, hs8, hn1, hnLe, ho, hsd, hk, hl, hp, hos, hok, hop,
-    hot.imp (fun h => (by omega : (reg m0 .rdi).toNat + 18 + 1264 ≤ (rspOf m0).toNat))
+    hot.imp (fun h => (by omega : (reg m0 .rdi).toNat + 20 + 1264 ≤ (rspOf m0).toNat))
       (fun h => (by omega : (rspOf m0).toNat + 8 ≤ (reg m0 .rdi).toNat)),
-    hst.imp (fun h => (by omega : (reg m0 .rsi).toNat + 18 + 1264 ≤ (rspOf m0).toNat))
+    hst.imp (fun h => (by omega : (reg m0 .rsi).toNat + 20 + 1264 ≤ (rspOf m0).toNat))
       (fun h => (by omega : (rspOf m0).toNat + 8 ≤ (reg m0 .rsi).toNat)),
     hkt.imp (fun h => (by omega : (reg m0 .rdx).toNat + 24 + 1264 ≤ (rspOf m0).toNat))
       (fun h => (by omega : (rspOf m0).toNat + 8 ≤ (reg m0 .rdx).toNat)),
-    hlt.imp (fun h => (by omega : (reg m0 .rcx).toNat + 18 + 1264 ≤ (rspOf m0).toNat))
+    hlt.imp (fun h => (by omega : (reg m0 .rcx).toNat + 20 + 1264 ≤ (rspOf m0).toNat))
       (fun h => (by omega : (rspOf m0).toNat + 8 ≤ (reg m0 .rcx).toNat)),
-    hpt.imp (fun h => (by omega : (reg m0 .r8).toNat + 18 * (reg m0 .r9).toNat + 1264 ≤ (rspOf m0).toNat))
+    hpt.imp (fun h => (by omega : (reg m0 .r8).toNat + 20 * (reg m0 .r9).toNat + 1264 ≤ (rspOf m0).toNat))
       (fun h => (by omega : (rspOf m0).toNat + 8 ≤ (reg m0 .r8).toNat))⟩
 
 theorem geoRc_of [Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) : GeoRc m0 := by
@@ -215,12 +215,12 @@ theorem Inv.mono {m0 m m' : MachineData} {z w w' : Nat} {cur : List UInt8} (g : 
   layer := bytesAt_mono h.layer fun i hi => hd _ (by
     unfold InvSlot
     simp only [List.length_singleton] at hi
-    rw [show (23#64) = BitVec.ofNat 64 23 from rfl, slot_toNat g (by omega)]
+    rw [show (15#64) = BitVec.ofNat 64 15 from rfl, slot_toNat g (by omega)]
     left; omega)
   curB := bytesAt_mono h.curB fun i hi => hd _ (by
     unfold InvSlot
     rw [h.curlen] at hi
-    rw [show (24#64) = BitVec.ofNat 64 24 from rfl, slot_toNat g (by omega)]
+    rw [show (16#64) = BitVec.ofNat 64 16 from rfl, slot_toNat g (by omega)]
     left; omega)
   curlen := h.curlen
   outP := bytesAt_mono h.outP fun i hi => hd _ (by
@@ -242,13 +242,13 @@ theorem Inv.mono {m0 m m' : MachineData} {z w w' : Nat} {cur : List UInt8} (g : 
 /-- The loop's state with a new running value, in another memory that keeps the other slots. -/
 theorem Inv.mono2 {m0 m m' : MachineData} {z z' w w' : Nat} {cur cur' : List UInt8} (g : Geo m0)
     (h : Inv m0 z w cur m) (hrsp : reg m' .rsp = reg m .rsp) (hrbp : reg m' .rbp = reg m .rbp)
-    (hr14 : reg m' .r14 = reg m .r14) (hr15 : reg m' .r15 = pAt m0 + BitVec.ofNat 64 (18 * z'))
+    (hr14 : reg m' .r14 = reg m .r14) (hr15 : reg m' .r15 = pAt m0 + BitVec.ofNat 64 (20 * z'))
     (hr13 : reg m' .r13 = BitVec.ofNat 64 w') (hrbx : reg m' .rbx = reg m .rbx)
     (hr12 : reg m' .r12 = reg m .r12) (hs : SameOutside m0.dmem m'.dmem (Stk m0))
     (hk : Kept m0.dmem m'.dmem)
-    (hd : ∀ p, InvSlot m0 p → ¬((fr m0).toNat + 24 ≤ p.toNat ∧ p.toNat < (fr m0).toNat + 42) →
+    (hd : ∀ p, InvSlot m0 p → ¬((fr m0).toNat + 16 ≤ p.toNat ∧ p.toNat < (fr m0).toNat + 36) →
       m'.dmem.get? p = m.dmem.get? p)
-    (hcur : BytesAt m'.dmem (fr m0 + 24#64) cur') (hcl : cur'.length = 18) :
+    (hcur : BytesAt m'.dmem (fr m0 + 16#64) cur') (hcl : cur'.length = 20) :
     Inv m0 z' w' cur' m' where
   rsp := hrsp.trans h.rsp
   rbp := hrbp.trans h.rbp
@@ -276,10 +276,10 @@ theorem Inv.mono2 {m0 m m' : MachineData} {z z' w w' : Nat} {cur cur' : List UIn
   layer := bytesAt_mono h.layer fun i hi => hd _ (by
     unfold InvSlot
     simp only [List.length_singleton] at hi
-    rw [show (23#64) = BitVec.ofNat 64 23 from rfl, slot_toNat g (by omega)]
+    rw [show (15#64) = BitVec.ofNat 64 15 from rfl, slot_toNat g (by omega)]
     left; omega) (by
     simp only [List.length_singleton] at hi
-    rw [show (23#64) = BitVec.ofNat 64 23 from rfl, slot_toNat g (by omega)]; omega)
+    rw [show (15#64) = BitVec.ofNat 64 15 from rfl, slot_toNat g (by omega)]; omega)
   curB := hcur
   curlen := hcl
   outP := bytesAt_mono h.outP fun i hi => hd _ (by

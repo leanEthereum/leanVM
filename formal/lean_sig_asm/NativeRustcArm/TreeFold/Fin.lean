@@ -6,7 +6,7 @@ public import NativeRustcArm.TreeFold.Hash
 # `tree_fold`: the end of a level
 
 `fin_stage`: `b5` calls `Hasher::finalize`, leaving the hash of what the hasher absorbed at the
-frame's byte 144. `b6_stage`: `b6` copies the first 18 bytes of the hash to the frame's byte 16 (the
+frame's byte 144. `b6_stage`: `b6` copies the first 20 bytes of the hash to the frame's byte 16 (the
 next value), advances the path pointer and tests the level against the path's length.
 -/
 

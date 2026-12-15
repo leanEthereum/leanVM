@@ -9,8 +9,8 @@ public import NativeRustcX64.XmssVerify.Parse.State
 - `envIn`: the frame's regions (`Run.frameRegs`) and the input buffers, region 4 the public key,
   region 5 the raw signature, read-only with the GOT slots (`wfIn`); `entryS` at the entry
   (`match_entry`), `sigS` in a state of the frame (`match_sig`).
-- `envTurn j`: turn `j` of the chain values' copy loop, region 0 the signature's 72 bytes at
-  `22 + 72 j`, region 1 the frame's at `1952 + 72 j` (`wfTurn`, `match_turn`).
+- `envTurn j`: turn `j` of the chain values' copy loop, region 0 the signature's 80 bytes at
+  `24 + 80 j`, region 1 the frame's at `2736 + 80 j` (`wfTurn`, `match_turn`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Parse
@@ -21,7 +21,7 @@ open NativeRustc NativeRustcX64.Sym
 
 /-- The frame's regions and the input buffers: the public key, the raw signature. -/
 abbrev regsIn (r : Run) [Labels] : List (BitVec 64 × Nat) :=
-  r.frameRegs ++ [(r.pkPtr, 36), (r.sigPtr, 1894)]
+  r.frameRegs ++ [(r.pkPtr, 40), (r.sigPtr, 2264)]
 
 /-- The environment of the frame and the input buffers, regions 2 to 5 read-only. -/
 abbrev envIn (r : Run) [Labels] (m : MachineData) (vars : Nat → BitVec 64 := fun _ ↦ 0)
@@ -30,7 +30,7 @@ abbrev envIn (r : Run) [Labels] (m : MachineData) (vars : Nat → BitVec 64 := f
 
 /-- The environment of turn `j` of the copy loop. -/
 abbrev envTurn (r : Run) (m : MachineData) (j : Nat) : Env :=
-  Env.ofMachine m [(r.sigPtr + BitVec.ofNat 64 (22 + 72 * j), 72), (r.off (1952 + 72 * j), 72)]
+  Env.ofMachine m [(r.sigPtr + BitVec.ofNat 64 (24 + 80 * j), 80), (r.off (2736 + 80 * j), 80)]
 
 end
 
@@ -55,10 +55,10 @@ theorem wfIn (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
   have hw := r.frame_wf hpre hk vars ret
   obtain ⟨hpk, hpw, hpA⟩ := r.pk_pre hpre
   obtain ⟨-, hsw, hsA⟩ := r.sig_pre hpre
-  have hpm : Mapped m.dmem r.pkPtr 36 := fun i hi ↦ by
+  have hpm : Mapped m.dmem r.pkPtr 40 := fun i hi ↦ by
     rw [r.bytesAt_entry hpre hS hpk (r.hpk ▸ hpA) (r.hpk ▸ hpw) i (by rw [r.hpk]; exact hi)]
     rfl
-  have hsm : Mapped m.dmem r.sigPtr 1894 := fun i hi ↦ by
+  have hsm : Mapped m.dmem r.sigPtr 2264 := fun i hi ↦ by
     rw [r.sig_at hpre hS i (by rw [r.hsig]; exact hi)]
     rfl
   have ⟨p0, p1⟩ := apart_in r hpre hpA
@@ -116,7 +116,7 @@ theorem match_entry (hpre : r.Pre) {vars : Nat → BitVec 64} {ret : BitVec 64} 
   apply Match.withKnownBytes _ (got_known r hpre hS0 (by simp) rfl)
   refine match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, ?_, trivial⟩ trivial
     trivial (aliases_in r)
-  · show rspOf r.m0 = r.base + BitVec.ofInt 64 ((5192 : Nat) : Int)
+  · show rspOf r.m0 = r.base + BitVec.ofInt 64 ((6648 : Nat) : Int)
     rw [BitVec.ofInt_natCast]
     exact (r.base_add_frame hpre).symm
   · show reg r.m0 .rdi = r.pkPtr + BitVec.ofInt 64 0
@@ -137,40 +137,39 @@ theorem match_sig (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {vars : Nat 
   show rspOf m = r.base + BitVec.ofInt 64 0
   simpa only [BitVec.ofInt_ofNat, BitVec.add_zero] using hF.1
 
-/-- **Turn `j` of the copy loop**: the signature's and the frame's 72 bytes are a well-formed
+/-- **Turn `j` of the copy loop**: the signature's and the frame's 80 bytes are a well-formed
 environment. -/
-theorem wfTurn (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {j : Nat} (hj : j < 18) :
+theorem wfTurn (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {j : Nat} (hj : j < 20) :
     (envTurn r m j).WF := by
   obtain ⟨_, hnw, hA⟩ := r.sig_pre hpre
   have hbl := r.below_toNat hpre
   have hb := r.base_toNat hpre
-  have ho := r.off_toNat hpre (a := 1952 + 72 * j) (by omega)
-  have hs : (r.sigPtr + BitVec.ofNat 64 (22 + 72 * j)).toNat = r.sigPtr.toNat + (22 + 72 * j) :=
+  have ho := r.off_toNat hpre (a := 2736 + 80 * j) (by omega)
+  have hs : (r.sigPtr + BitVec.ofNat 64 (24 + 80 * j)).toNat = r.sigPtr.toNat + (24 + 80 * j) :=
     Sym.toNat_add_ofNat _ _ (by unfold NoWrap at hnw; omega)
-  have hmap : Mapped m.dmem (r.sigPtr + BitVec.ofNat 64 (22 + 72 * j)) 72 := fun i hi ↦ by
+  have hmap : Mapped m.dmem (r.sigPtr + BitVec.ofNat 64 (24 + 80 * j)) 80 := fun i hi ↦ by
     rw [addr_add, r.sig_at hpre hF.2.2.1 _ (by rw [r.hsig]; omega)]
     rfl
   refine Sym.Env.wf_of ⟨⟨hmap, by dsimp only; unfold NoWrap at hnw ⊢; omega⟩,
     r.frame_mapped hpre hF.2.2.2 (by omega), trivial⟩ (List.pairwise_pair.mpr ?_)
-  show Apart _ 72 _ 72
+  show Apart _ 80 _ 80
   simp only [Apart, Run.xmssStack_eq] at hA hbl ⊢
   omega
 
-/-- **Turn `j` of the copy loop** in its environment: RDX the signature's bytes, `RSP + RCX` the
-frame's `76 + 72 j`. -/
+/-- **Turn `j` of the copy loop** in its environment: RDX the signature's `24 + 80 j`, RCX
+`84 + 80 j`: RDX is the signature's 80 bytes, `RSP + RCX` is `2652` below the frame's. -/
 theorem match_turn (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {j : Nat}
-    (hdx : Run.RegIs m .rdx (r.sigPtr + BitVec.ofNat 64 (22 + 72 * j)))
-    (hcx : Run.RegIs m .rcx (BitVec.ofNat 64 (76 + 72 * j))) :
+    (h2 : Run.RegIs m .rdx (r.sigPtr + BitVec.ofNat 64 (24 + 80 * j)))
+    (hcx : Run.RegIs m .rcx (BitVec.ofNat 64 (84 + 80 * j))) :
     Match (envTurn r m j) turnS m :=
-  match_ofMachine ⟨rfl, rfl, trivial⟩
+  match_ofMachine ⟨rfl, rfl, trivial⟩ trivial trivial trivial
     ⟨by
-      show reg m .rdx = r.sigPtr + BitVec.ofNat 64 (22 + 72 * j) + BitVec.ofInt 64 0
-      rw [show reg m .rdx = _ from hdx]
-      simp, trivial⟩ trivial trivial
-    ⟨by
-      show reg m .rsp + reg m .rcx = r.off (1952 + 72 * j) + BitVec.ofInt 64 (-((1876 : Nat) : Int))
+      show reg m .rdx = r.sigPtr + BitVec.ofNat 64 (24 + 80 * j) + BitVec.ofInt 64 0
+      rw [show reg m .rdx = _ from h2, show BitVec.ofInt 64 0 = 0#64 by decide]
+      bv_omega, by
+      show reg m .rsp + reg m .rcx = r.off (2736 + 80 * j) + BitVec.ofInt 64 (-((2652 : Nat) : Int))
       rw [show reg m .rsp = r.base from hF.1, show reg m .rcx = _ from hcx]
-      refine alias_neg 1876 ?_
+      refine alias_neg 2652 ?_
       have := r.base_toNat hpre
       bv_lin, trivial⟩
 

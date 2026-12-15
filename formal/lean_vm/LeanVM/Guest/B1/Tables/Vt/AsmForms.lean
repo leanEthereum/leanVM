@@ -44,7 +44,7 @@ open LeanVM.Protocol.EndToEnd.Complete (accFold_spec accumulateSide_fst blockSel
 
 /-- The tables' widths, the number of evaluations each table's loop reads (the guest's
 `TABLE_WIDTHS`). -/
-def vtWd : List ℕ := [15, 15, 8, 15, 14, 128]
+def vtWd : List ℕ := [15, 15, 8, 15, 14, 137]
 
 theorem vtWd_eq : ∀ t < 6, (tables.getD t default).width = vtWd.getD t 0 := by decide +kernel
 
@@ -86,7 +86,7 @@ theorem vt_evsT_widths (σ : Val) {α : Type} (X : List α) :
 theorem vt_evsT_flatten (σ : Val) : (vtEvsT σ).flatten = vtEvs σ := by
   have e : ∀ t, vtEvAt σ t = fun c ↦ σ (.n (vtEvB (vtB7.getD t 0 + c))) := fun _ ↦ rfl
   rw [vtEvsT, show List.range 6 = [0, 1, 2, 3, 4, 5] from rfl, vtEvs,
-    show vtNEv = 15 + 15 + 8 + 15 + 14 + 128 from rfl, vt_range_add_map,
+    show vtNEv = 15 + 15 + 8 + 15 + 14 + 137 from rfl, vt_range_add_map,
     vt_range_add_map, vt_range_add_map, vt_range_add_map, vt_range_add_map]
   simp only [vtEvT, e, vtWd, vtB7, List.map_cons, List.map_nil, List.flatten_cons,
     List.flatten_nil, List.append_nil, List.append_assoc, List.getD_cons_zero,
@@ -133,7 +133,7 @@ theorem vt_forms3_shape (bc : List K) (lm : ℕ) {rows : List ℕ} (hr : rows.le
 /-- The guest's form values: table `t`'s push, pull and count forms. -/
 def vtFV : List (List ℕ) :=
   [[2794, 2815, 2824], [3217, 3238, 3247], [3458, 3471, 3476], [3867, 3888, 3897],
-    [4275, 4300, 4309], [7520, 7649, 7712]]
+    [4275, 4300, 4309], [7641, 7770, 7833]]
 
 /-- **The forms' values.** -/
 theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
@@ -198,7 +198,7 @@ theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
     simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
     rw [vtSide04 hF hw hev, vtSide14 hF q4 hw hev, q4, vtSide24 hF hev]
     rfl
-  · have hev : ∀ c < 128, σ (.n (vtEvB (67 + c))) = (vtEvT σ 5).getD c 0 :=
+  · have hev : ∀ c < 137, σ (.n (vtEvB (67 + c))) = (vtEvT σ 5).getD c 0 :=
       fun c hc ↦ by
         rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero, List.getD_cons_succ]; omega)]
         simp [vtEvAt, vtB7]

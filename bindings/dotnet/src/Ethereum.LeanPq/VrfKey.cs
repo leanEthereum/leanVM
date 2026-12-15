@@ -43,7 +43,7 @@ public sealed unsafe class VrfKey : IDisposable
     /// Rebuilds a key from its seed, its root and a cache from <see cref="CacheToBytes"/>, without
     /// hashing the range.
     /// </summary>
-    /// <exception cref="ArgumentException">The seed is not 32 bytes or the root not 36.</exception>
+    /// <exception cref="ArgumentException">The seed is not 32 bytes or the root not 40.</exception>
     /// <exception cref="LeanPqException">The cache is malformed or does not lead to the root.</exception>
     public static VrfKey FromCacheBytes(ReadOnlySpan<byte> seed, ReadOnlySpan<byte> root, ReadOnlySpan<byte> cache)
     {
@@ -65,11 +65,11 @@ public sealed unsafe class VrfKey : IDisposable
     /// <summary>Encodes the key's cache: its range and cached layer, no secret.</summary>
     public byte[] CacheToBytes() => Native.Take(Native.VrfKeyCacheToBytes(_handle, out Native.Buffer buffer), buffer);
 
-    /// <summary>Returns the 36-byte root of the key's tree.</summary>
+    /// <summary>Returns the 40-byte root of the key's tree.</summary>
     public byte[] GetRoot() => Native.Take(Native.VrfKeyRoot(_handle, out Native.Buffer buffer), buffer);
 
     /// <summary>
-    /// Returns the 1188-byte proof of a slot of the range: its 36-byte secret, then its leaf's 32 36-byte siblings.
+    /// Returns the 1320-byte proof of a slot of the range: its 40-byte secret, then its leaf's 32 40-byte siblings.
     /// </summary>
     /// <exception cref="LeanPqException">The slot is outside the range.</exception>
     public byte[] GetProof(uint slot) => Native.Take(Native.VrfKeyProof(_handle, slot, out Native.Buffer buffer), buffer);

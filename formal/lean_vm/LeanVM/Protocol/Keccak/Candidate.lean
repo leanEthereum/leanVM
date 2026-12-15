@@ -23,8 +23,8 @@ lane `ℓ` of the committed state after twelve rounds (`doc/leanvm` §`keccak:se
   `statesAt col d`: the states `12 - d` rounds into each segment, as bits (depth `d`);
   `statesAt_round`: depth `d` is the round `12(m + 1) - d - 1` of depth `d + 1`
   (`afterRound`), so a layer's specification applies (`claimTrue_round`).
-* The words: `outWord` (a state's `35` output words, `outputWords`: the lanes, the piece, the
-  value windows), `inWord` (a row's `21` input words, `inputWords`, over the slots of `q_keccak`);
+* The words: `outWord` (a state's `36` output words, `outputWords`: the lanes, the piece, the
+  value windows), `inWord` (a row's `27` input words, `inputWords`, over the slots of `q_keccak`);
   `sum_outputWeights`: the first claim's bit weights read the output words.
 * The statements: `outClaimsTrue` (the table's output-word claims at `inst`, against
   `keccakF1600` of the inputs), `outClaimsTrueMid` (against the second segment from the committed
@@ -93,7 +93,8 @@ theorem outWord_eq (a : KeccakState) {w : ℕ} (hw : w < keccakOutputWords) :
   rfl
 
 /-- Row `x`'s input word `v` (`inputWords`), over the slots of `q_keccak`: the input lanes, `F`
-(slot `flagSlot`) and `fill1` (slot `fillSlot`). -/
+(slot `flagSlot`) and the partial fills `part_b` and `part_a` (slots `partBSlot` and
+`partASlot`). -/
 def inWord (col : ℕ → K) (x v : ℕ) : K :=
   K.ofLane (wordOf (inputWordWindows v) fun s ↦ K.lane (col (x + 2 ^ h * s)))
 

@@ -10,8 +10,8 @@
 
 Fields:
 
-- `K = GF(2^64)` and `E = K[y]/(y^2 + x*y + 1)` have characteristic 2: `x + x = 0`, `2 = 0`, `-x = x`, subtraction is addition. A formula from a prime-field paper may carry a sign or a factor 2 that does not belong in characteristic 2; a hypothesis such as `(2 : K) ≠ 0` is false.
-- A word of `E` has two limbs, `E.limb : Fin 2 → K`, and a numeral index wraps: `x.limb 2` elaborates and reads limb `0`. Write limbs `0` and `1` only.
+- `K = GF(2^64)` and `E = K[y]/(y^3 + y + 1)` have characteristic 2: `x + x = 0`, `2 = 0`, `-x = x`, subtraction is addition. A formula from a prime-field paper may carry a sign or a factor 2 that does not belong in characteristic 2; a hypothesis such as `(2 : K) ≠ 0` is false.
+- A word of `E` has three limbs, `E.limb : Fin 3 → K`, and a numeral index wraps: `x.limb 3` elaborates and reads limb `0`. Write limbs `0`, `1` and `2` only.
 - Multiplication in `K` is carry-less; an integer identity does not transfer.
 
 Bytes, limbs and order:

@@ -26,6 +26,8 @@ pub(crate) fn tree_fold(pp: &PublicParam, e: LeafIndex, leaf: Digest, path: &[Di
         node(pp, level, j as u32, children)
     })
 }
+// `e as usize` keeps every bit of a leaf index.
+const _: () = assert!(usize::BITS >= LeafIndex::BITS);
 
 /// The index of the node of `level` above `leaf`.
 pub(crate) fn above(leaf: LeafIndex, level: usize) -> u32 {

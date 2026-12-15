@@ -443,7 +443,7 @@ class Walk:
             if cur is None: continue
             A = cur
             if op == 'keccak' and a[10].place is not None:
-                self.fresh.update(o for o in (a[7], a[7] + 1) if o not in A.w)
+                self.fresh.update(a[7] + k for k in range(a[10].out_count()) if a[7] + k not in A.w)
             self.stepHints(i, A, self.hints.get(i, []))
             for o in self.nzr.get(i, []): self.addNz(A, o)
             if op != 'jump':

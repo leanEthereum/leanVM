@@ -21,8 +21,8 @@ open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym
 /-- The frame's symbolic state for a state of the digest. -/
 theorem frame_matchD {r : Run} [Labels] (hpre : r.Pre) {m : MachineData} (hK : KeepD r m)
     {k : List (XReg × Sym)} (hk : KnownOK r m k) : Match (r.env m) (frameS k) m :=
-  r.match_frame hpre hK.1 (known := (.X29, .ptr 0 14496) :: k)
-    (known_cons (o := 14496) hK.1.2.1 hk) trivial trivial trivial
+  r.match_frame hpre hK.1 (known := (.X29, .ptr 0 16864) :: k)
+    (known_cons (o := 16864) hK.1.2.1 hk) trivial trivial trivial
 
 /-- What follows a call returning in `m₂`: what the digest keeps, the callee-saved registers, the
 frame's bytes apart from `a .. a + n`. -/
@@ -89,7 +89,7 @@ theorem Run.frameFallD (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (h
 /-- **`keccak256::hash(o, d, n)`**'s precondition, the output at `o`, the input at `d`. -/
 theorem Run.hash_pre {r : Run} (hpre : r.Pre) {m : MachineData} (hF : r.Frame m)
     {o d n : Nat} (h0 : Run.RegIs m .X0 (r.off o)) (h1 : Run.RegIs m .X1 (r.off d))
-    (h2 : m.regs.X2.toNat = n) (hn : n < 135) (ho : o + 32 ≤ 14592) (hd : d + n ≤ 14592) :
+    (h2 : m.regs.X2.toNat = n) (hn : n < 135) (ho : o + 32 ≤ 16960) (hd : d + n ≤ 16960) :
     HashPre m := by
   simp only [HashPre]
   rw [h2, ← getXReg_X0 m, h0, ← getXReg_X1 m, h1]
@@ -118,7 +118,7 @@ theorem Run.hashCallD (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hp
     (hx : exec ds (frameS k) = some (S', .call NativeRustcArm.Common.Hash.entryLabel))
     (hok : keepOKD S' = true) {m : MachineData} (hK : KeepD r m) (hk : KnownOK r m k) {o d n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 o)) (h1 : S'.reg .X1 = some (.ptr 0 d))
-    (h2 : S'.reg .X2 = some (.lit n)) (hn : n < 135) (ho : Scratch o 32) (hd : d + n ≤ 14592)
+    (h2 : S'.reg .X2 = some (.lit n)) (hn : n < 135) (ho : Scratch o 32) (hd : d + n ≤ 16960)
     {bs : List UInt8} (hl : bs.length = n) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m) S' m₁ → KeepD r m₁ → KB r S' m m₁ →
       BytesAt m₁.dmem (r.off d) bs ∧
@@ -128,6 +128,34 @@ theorem Run.hashCallD (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hp
   refine Run.frameCallD r hp hpre hb hj hx hok hK hk hc.2.2.2.2.2 fun m₁ hm₁ hK₁ hkb ↦ ?_
   have r0 := regIs_ptr hm₁ h0
   have r1 := regIs_ptr hm₁ h1
+  have r2 := x2_lit hm₁ h2 (by omega)
+  obtain ⟨hbs, hc'⟩ := h m₁ hm₁ hK₁ hkb
+  refine ⟨Run.hash_pre hpre hK₁.1 r0 r1 r2 hn (by omega) hd, fun m₂ hQ ↦ ?_⟩
+  obtain ⟨hB, hout, hS⟩ := Run.hash_out r0 r1 r2 hQ
+  rw [← hl, bytesOf_of_bytesAt hbs] at hB
+  exact hc' m₂ (hK₁.of_call hpre hS ⟨ho.1, ho.2⟩ (by decide) hout) hS
+    (kc_of_call hpre hK₁.1 (by omega) (by decide) hout) hB
+
+/-- **`keccak256::hash(o, d, n)`** after a block of an environment with the frame as region 0, the
+bytes `bs` at `d`. -/
+theorem Run.hashCallX (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
+    (hc : Callees) {ds : List Directive} {j j' : Nat}
+    (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
+    {env : Env} {S₀ S' : SState}
+    (hx : exec ds S₀ = some (S', .call NativeRustcArm.Common.Hash.entryLabel))
+    (hok : keepOKD S' = true) {m : MachineData} (hK : KeepD r m) (hm : Match env S₀ m)
+    (hwf : env.WF) (hE : EnvF r m env) {o d n : Nat}
+    (h0 : S'.reg .X0 = some (.ptr 0 o)) (h1 : S'.reg .X1 = some (.ptr 0 d))
+    (h2 : S'.reg .X2 = some (.lit n)) (hn : n < 135) (ho : Scratch o 32) (hd : d + n ≤ 16960)
+    {bs : List UInt8} (hl : bs.length = n) {R : MachineState → Prop}
+    (h : ∀ m₁, Match env S' m₁ → KeepD r m₁ → KB r S' m m₁ →
+      BytesAt m₁.dmem (r.off d) bs ∧
+        AfterD r m₁ o 32 j' (fun m₂ ↦ BytesAt m₂.dmem (r.off o) (Keccak.hashBytes bs)) R) :
+    Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ := by
+  unfold Scratch at ho
+  refine Run.frameCallX r hp hpre hb hj hx hok hK hm hwf hE hc.2.2.2.2.2 fun m₁ hm₁ hK₁ hkb ↦ ?_
+  have r0 := regIs_ptrX hE hm₁ h0
+  have r1 := regIs_ptrX hE hm₁ h1
   have r2 := x2_lit hm₁ h2 (by omega)
   obtain ⟨hbs, hc'⟩ := h m₁ hm₁ hK₁ hkb
   refine ⟨Run.hash_pre hpre hK₁.1 r0 r1 r2 hn (by omega) hd, fun m₂ hQ ↦ ?_⟩
@@ -146,7 +174,7 @@ theorem Run.memcpyCallX (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
     (hok : keepOKD S' = true) {m : MachineData} (hK : KeepD r m) (hm : Match env S₀ m)
     (hwf : env.WF) (hE : EnvF r m env) {a b n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.ptr 0 b))
-    (h2 : S'.reg .X2 = some (.lit n)) (ha : Scratch a n) (hbn : b + n ≤ 14592)
+    (h2 : S'.reg .X2 = some (.lit n)) (ha : Scratch a n) (hbn : b + n ≤ 16960)
     (hd : a + n ≤ b ∨ b + n ≤ a) {bs : List UInt8} (hl : bs.length = n) {R : MachineState → Prop}
     (h : ∀ m₁, Match env S' m₁ → KeepD r m₁ → KB r S' m m₁ →
       BytesAt m₁.dmem (r.off b) bs ∧

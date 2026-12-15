@@ -141,16 +141,6 @@ theorem bytes_load {env : Env} {r off n : Nat} {bs : List UInt8} (hn : n ≤ 8)
   rw [byteOf_load h1 hn, ← addr_add_addr, h i (by omega)]
   rfl
 
-/-- The low two bytes of a value. -/
-theorem byteOf_bytes2 (x : BitVec 64) {t : Nat} (ht : t < 2) :
-    byteOf (Sym.bytesOf x 0 2) t = byteOf x t := by
-  rw [byteOf_mod, byteOf_mod]
-  simp only [Sym.bytesOf, BitVec.toNat_ofNat, Nat.mul_zero, Nat.pow_zero, Nat.div_one]
-  rw [Nat.mod_eq_of_lt (by have := x.isLt; omega : x.toNat % 2 ^ (8 * 2) < 2 ^ 64)]
-  congr 1
-  rw [show (8 * 2) = 16 from rfl]
-  exact div_mod_256_of_mod (N := 16) (k := t) (by omega)
-
 /-- The test of bit `z`. -/
 theorem bit_test (x : BitVec 64) {z : Nat} (hz : z < 64) :
     ((1#64 <<< z &&& x) == 0#64) = decide (x.toNat >>> z &&& 1 = 0) := by

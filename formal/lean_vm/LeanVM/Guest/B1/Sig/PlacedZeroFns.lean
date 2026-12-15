@@ -7,15 +7,21 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.PlacedZero
-public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.CoreRef
-import LeanVM.Guest.B1.Common.Find
+public import LeanVM.Guest.B1.Sig.PlacedZeroDefs
+public import LeanVM.Guest.B1.Sig.PlacedZeroK.X0
+public import LeanVM.Guest.B1.Sig.PlacedZeroK.X1
+public import LeanVM.Guest.B1.Sig.PlacedZeroK.X2
+public import LeanVM.Guest.B1.Sig.PlacedZeroK.X3
+public import LeanVM.Guest.B1.Sig.PlacedZeroK.X4
+public import LeanVM.Guest.B1.Sig.PlacedZeroK.X5
+public import LeanVM.Guest.B1.Sig.PlacedZeroK.Last
+public import LeanVM.Guest.B1.Sig.PlacedZeroK.L0
+public import LeanVM.Guest.B1.Sig.PlacedZeroK.L1
+public import LeanVM.Guest.B1.Sig.PlacedZeroK.SpLayer
+public import LeanVM.Guest.B1.Sig.PlacedZeroK.SpPins
 public import LeanVM.Guest.Memory.SizeTotal
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Memory
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop2
-import LeanVM.Guest.Data.ValNames.main_loop3
 
 /-!
 # The signature functions' placed writes
@@ -23,12 +29,13 @@ import LeanVM.Guest.Data.ValNames.main_loop3
 The only functions with placed `KECCAK`s are leanXMSS's loop (`main_loop2`), leanSPHINCS's (`main_loop3`) and
 `sp_layer`. Each has its bad values (`xBad`, `lBad`, `spBad`: `badOf` after `nPasses` passes): the writes into
 the hinted key grids and claim cells, whose indices `badList` lists (`xBad_sub`, `lBad_sub`, `spBad_sub`, by the
-kernel). Every other placed write is at byte `0` and its second cell a canonical slot tail (`placed_loop2`,
+kernel, `PlacedZeroK/`). Every other placed write is at byte `0` and its second cell a canonical slot tail (`placed_loop2`,
 `placed_loop3`, `placed_spLayer`). `sp_layer` returns its leaf, a fresh slot whose second cell only its caller's
 next node checks: its fact asks that of its returned values, which `main_loop3` gives at each call
 (`calls_loop3`). `placedZero_insts`: on every instance of a valid tree of `main`, through the instance's caller
-(`insts_parent`), `main_loop3` the only caller of `sp_layer` (`SpCallers`). `sp_layer` checks its message slot's
-second cell (`spPins`), which `main_loop3`'s calls read from `sm`.
+(`insts_parent`), `main_loop3` the only caller of `sp_layer` (`SpCallers`). The analysis finds the argument
+`sp_layer` reads as a value slot's second cell (`spPins`), so the slots `main_loop3` hands it are not among
+`lBad`'s values.
 -/
 
 namespace LeanVM.Guest.B1.Sig.PlacedZero
@@ -37,33 +44,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 open LeanVM.Guest.Value.Keccak (SlotTail)
 
 @[expose] public section
-
-/-- The analysis' passes before the check: the check gives their return facts to the copies before them. -/
-abbrev nPasses : ℕ := 1
-
-/-- No callee pins anything. -/
-abbrev noPins : FnId → List ℕ := fun _ ↦ []
-
-/-- `sp_layer`'s caller pins its returned leaf's second cell. -/
-abbrev spRet : List ℕ := [1]
-
-/-- **`sp_layer`'s argument positions it pins.** -/
-noncomputable def spPins : List ℕ := paramPins noPins nPasses (fn% «sp_layer»)
-
-/-- What `main_loop3`'s callees pin of their arguments. -/
-noncomputable def l3Sm (g : FnId) : List ℕ := if g = fn_idx% «sp_layer» then spPins else []
-
-/-- What `main_loop3`'s callees require of their returned values. -/
-def l3Rp (g : FnId) : List ℕ := if g = fn_idx% «sp_layer» then spRet else []
-
-/-- **`sp_layer`'s bad values.** -/
-noncomputable def spBad : List Tag := badOf noPins noPins spRet nPasses (fn% «sp_layer»).body
-
-/-- **`main_loop2`'s bad values.** -/
-noncomputable def xBad : List Tag := badOf noPins noPins [] nPasses (fn% «main_loop2»).body
-
-/-- **`main_loop3`'s bad values.** -/
-noncomputable def lBad : List Tag := badOf l3Sm l3Rp [] nPasses (fn% «main_loop3»).body
 
 theorem spLayer_found : coreProgram.find? (fn_idx% «sp_layer») = some (fn% «sp_layer») :=
   coreProgram_find?_at (j := idx% «sp_layer») rfl
@@ -109,41 +89,152 @@ theorem placed_spLayer (hv : (Tree.node (fn_idx% «sp_layer») σ bufs kids).Val
     subst hk
     simpa [List.getD_eq_getElem?_getD, hw] using hpre).1
 
-/-! ## The bad values, by function -/
+/-! ## `main_loop2`'s check, from its chunks -/
 
-/-- `main_loop2`'s bad values' indices: the hinted cells its placed writes land on, the claim's cells `c[3]`, `c[4]`
-(the root's node) and the one-time key's grid (the chains' last steps). -/
-def xBadIdx : List ℕ :=
-  [val% «main_loop2» "c[3]", val% «main_loop2» "c[4]"] ++
-    ((List.range 80).filter (· % 9 ≠ 4)).map (val% «main_loop2» "stream[1]" + ·) ++
-    [val% «main_loop2» "stream[0]", val% «main_loop2» "stream[81]"]
+/-- The analysis' pass over the chunks. -/
+theorem x_pass : ∀ i < 30, anL noPins [] (xS1 i) (xCs.getD i []) = (some (xS1 (i + 1)), none)
+  | 0, _ => x_pass_0
+  | 1, _ => x_pass_1
+  | 2, _ => x_pass_2
+  | 3, _ => x_pass_3
+  | 4, _ => x_pass_4
+  | 5, _ => x_pass_5
+  | 6, _ => x_pass_6
+  | 7, _ => x_pass_7
+  | 8, _ => x_pass_8
+  | 9, _ => x_pass_9
+  | 10, _ => x_pass_10
+  | 11, _ => x_pass_11
+  | 12, _ => x_pass_12
+  | 13, _ => x_pass_13
+  | 14, _ => x_pass_14
+  | 15, _ => x_pass_15
+  | 16, _ => x_pass_16
+  | 17, _ => x_pass_17
+  | 18, _ => x_pass_18
+  | 19, _ => x_pass_19
+  | 20, _ => x_pass_20
+  | 21, _ => x_pass_21
+  | 22, _ => x_pass_22
+  | 23, _ => x_pass_23
+  | 24, _ => x_pass_24
+  | 25, _ => x_pass_25
+  | 26, _ => x_pass_26
+  | 27, _ => x_pass_27
+  | 28, _ => x_pass_28
+  | 29, _ => x_pass_29
+  | _ + 30, h => absurd h (by omega)
 
-/-- `main_loop3`'s bad values' indices: the hinted cells its placed writes land on, the claim's cells `c[3]`, `c[4]`
-(the root's node) and the FORS key's grid (the FORS trees' roots). -/
-def lBadIdx : List ℕ :=
-  [val% «main_loop3» "c[3]", val% «main_loop3» "c[4]"] ++
-    ((List.range 17).filter (· % 9 ≠ 4)).map (val% «main_loop3» "roots[1]" + ·) ++
-    [val% «main_loop3» "roots[0]", val% «main_loop3» "roots[18]"]
+theorem x_passes : passes noPins [] xBody 1 = xP := by
+  have h := anL_chain noPins [] xCs xS1 (fun _ ↦ none) xLast (by rw [xCs_length]; exact x_pass)
+  have hb : xBody = xCs.flatten ++ xLast := (pieces_flatten xLens xBody).symm
+  have h0 : xS1 0 = 0 := rfl
+  have hl : xCs.length = xLens.length := pieces_length _ _
+  simp only [passes]
+  rw [h0] at h
+  rw [hb, h]
+  have hf : ∀ (l : List ℕ) (x : Option ℕ), List.foldr (fun _ a ↦ a) x l = x := by
+    intro l x
+    induction l <;> simp_all
+  simp [xP, hl, meetO, hf]
 
-/-- `sp_layer`'s bad values' indices: the one-time key's grid. -/
-def spBadIdx : List ℕ := [67, 68, 69, 70, 72, 73, 74, 75, 76, 77, 78, 79, 81, 82, 83, 84, 85, 86, 87, 88, 90, 91, 92,
-  93, 94, 95, 96, 97, 99, 100, 101, 102, 103, 104, 105, 106, 109]
+theorem x_chk : ∀ i < 30, (chkP noPins noPins [] (xT i) (xNF i) [] (xCs.getD i [])).2 = some (xT (i + 1), xNF (i + 1)) ∧
+    ∀ p ∈ (chkP noPins noPins [] (xT i) (xNF i) [] (xCs.getD i [])).1, p.2 = false ∧ p.1 ∈ xBadIdx.map V.n
+  | 0, _ => x_chk_0
+  | 1, _ => x_chk_1
+  | 2, _ => x_chk_2
+  | 3, _ => x_chk_3
+  | 4, _ => x_chk_4
+  | 5, _ => x_chk_5
+  | 6, _ => x_chk_6
+  | 7, _ => x_chk_7
+  | 8, _ => x_chk_8
+  | 9, _ => x_chk_9
+  | 10, _ => x_chk_10
+  | 11, _ => x_chk_11
+  | 12, _ => x_chk_12
+  | 13, _ => x_chk_13
+  | 14, _ => x_chk_14
+  | 15, _ => x_chk_15
+  | 16, _ => x_chk_16
+  | 17, _ => x_chk_17
+  | 18, _ => x_chk_18
+  | 19, _ => x_chk_19
+  | 20, _ => x_chk_20
+  | 21, _ => x_chk_21
+  | 22, _ => x_chk_22
+  | 23, _ => x_chk_23
+  | 24, _ => x_chk_24
+  | 25, _ => x_chk_25
+  | 26, _ => x_chk_26
+  | 27, _ => x_chk_27
+  | 28, _ => x_chk_28
+  | 29, _ => x_chk_29
+  | _ + 30, h => absurd h (by omega)
 
-/-- **The values whose placed writes are not fresh slots**, by function: the hinted grids and claim cells. -/
-def badList (f : FnId) : List V :=
-  if f = fn_idx% «main_loop2» then xBadIdx.map V.n
-  else if f = fn_idx% «main_loop3» then lBadIdx.map V.n
-  else if f = fn_idx% «sp_layer» then spBadIdx.map V.n
-  else []
+theorem xBad_sub : ∀ p ∈ xBad, p.2 = false ∧ p.1 ∈ xBadIdx.map V.n := by
+  have hb : xBody = xCs.flatten ++ xLast := (pieces_flatten xLens xBody).symm
+  have hT : xT 0 = xP := by simp [xT, mask]
+  have hx : xBad = chkL noPins noPins [] (xT 0) [] [] xBody := by
+    rw [hT]
+    simp only [xBad, badOf, x_passes]
+  rw [hx, hb]
+  exact chkL_chain noPins noPins [] [] _ xCs xT xNF xLast
+    (by rw [xCs_length]; exact x_chk) (by rw [xCs_length]; exact x_last)
 
-set_option maxRecDepth 100000 in
-theorem xBad_sub : ∀ p ∈ xBad, p.2 = false ∧ p.1 ∈ xBadIdx.map V.n := by decide +kernel
+/-! ## `main_loop3`'s check, from its chunks -/
 
-set_option maxRecDepth 100000 in
-theorem lBad_sub : ∀ p ∈ lBad, p.2 = false ∧ p.1 ∈ lBadIdx.map V.n := by decide +kernel
+theorem l3Sm_eq : l3Sm = l3SmK := by
+  funext g
+  simp only [l3Sm, l3SmK, spPins_eq]
 
-set_option maxRecDepth 100000 in
-theorem spBad_sub : ∀ p ∈ spBad, p.2 = false ∧ p.1 ∈ spBadIdx.map V.n := by decide +kernel
+theorem l_chunk : ∀ i < 18, lChunk i
+  | 0, _ => l_chunk_0
+  | 1, _ => l_chunk_1
+  | 2, _ => l_chunk_2
+  | 3, _ => l_chunk_3
+  | 4, _ => l_chunk_4
+  | 5, _ => l_chunk_5
+  | 6, _ => l_chunk_6
+  | 7, _ => l_chunk_7
+  | 8, _ => l_chunk_8
+  | 9, _ => l_chunk_9
+  | 10, _ => l_chunk_10
+  | 11, _ => l_chunk_11
+  | 12, _ => l_chunk_12
+  | 13, _ => l_chunk_13
+  | 14, _ => l_chunk_14
+  | 15, _ => l_chunk_15
+  | 16, _ => l_chunk_16
+  | 17, _ => l_chunk_17
+  | _ + 18, h => absurd h (by omega)
+
+/-- The analysis' pass over the chunks: no step is `0`, so each chunk falls through and never returns. -/
+theorem l_pass (i : ℕ) (hi : i < 18) : anL l3SmK [] (lS i) (lCs.getD i []) = (some (lS (i + 1)), none) :=
+  anL_of_passStep _ _ (l_chunk i hi).2.1 (l_chunk i hi).1
+
+/-- The pass returns `lP`. -/
+theorem l_passes : passes l3SmK [] lBody 1 = lP := by
+  have h := anL_chain l3SmK [] lCs lS (fun _ ↦ none) lLast (by rw [lCs_length]; exact l_pass)
+  have hb : lBody = lCs.flatten ++ lLast := (pieces_flatten lLens lBody).symm
+  have h0 : lS 0 = 0 := rfl
+  have hf : ∀ (l : List ℕ) (x : Option ℕ), List.foldr (fun _ a ↦ a) x l = x := by
+    intro l x
+    induction l <;> simp_all
+  simp only [passes]
+  rw [h0] at h
+  rw [hb, h, ← l_last.1, lCs_length]
+  simp [meetO, hf]
+
+/-- `lBad` from its chunks' checks, each from `lP` (`chkL_chain_from`). -/
+theorem lBad_sub : ∀ p ∈ lBad, p.2 = false ∧ p.1 ∈ lBadIdx.map V.n := by
+  have hb : lBody = lCs.flatten ++ lLast := (pieces_flatten lLens lBody).symm
+  have hx : lBad = chkL l3SmK l3Rp [] lP (lNF 0) [] lBody := by
+    rw [lNF_zero]
+    simp only [lBad, badOf, l3Sm_eq, l_passes]
+  rw [hx, hb]
+  exact chkL_chain_from l3SmK l3Rp [] [] lOk lP lCs lNF lLast
+    (by rw [lCs_length]; exact fun i hi ↦ (l_chunk i hi).2.2) (by rw [lCs_length]; exact l_last.2) (incl_refl lP)
 
 theorem not_bad {B : List Tag} {L : List V} (h : ∀ p ∈ B, p.2 = false ∧ p.1 ∈ L) {v : V} (hv : v ∉ L) (b : Bool) :
     (v, b) ∉ B := fun hm ↦ hv (h _ hm).2
@@ -155,18 +246,15 @@ theorem not_ret_bad {B : List Tag} {L : List V} (h : ∀ p ∈ B, p.2 = false �
 def SpCallers : Prop :=
   ∀ g fn, coreProgram.find? g = some fn → fn_idx% «sp_layer» ∈ Memory.Stmt.blockCallees fn.body → g = fn_idx% «main_loop3»
 
-set_option maxRecDepth 100000 in
-theorem spCallers_check : (coreProgram.all fun fn ↦ fn.id == fn_idx% «main_loop3» ||
-    !(Memory.Stmt.blockCallees fn.body).contains (fn_idx% «sp_layer»)) = true := by decide +kernel
-
 /-- **`main_loop3` is `sp_layer`'s only caller.** -/
 theorem spCallers_guest : SpCallers := by
   intro g fn hf hm
   unfold Program.find? at hf
   have hid : fn.id = g := by simpa using List.find?_some hf
   have h := List.all_eq_true.mp spCallers_check fn (List.mem_of_find?_eq_some hf)
-  have hc : (Memory.Stmt.blockCallees fn.body).contains (fn_idx% «sp_layer») = true := by simp [hm]
-  rw [hc, Bool.not_true, Bool.or_false, beq_iff_eq] at h
+  have hc : ((Memory.Stmt.blockCallees fn.body).all fun g ↦ !Nat.beq g (fn_idx% «sp_layer»)) = false :=
+    List.all_eq_false.mpr ⟨_, hm, by simp⟩
+  rw [Memory.calleeOkLR_eq, hc, Bool.or_false, beq_iff_eq] at h
   rw [← hid, h]
 
 theorem mem_events_of_calls {es : List Ev} {c : Call} (h : c ∈ calls es) (ht : c.taken = true) :

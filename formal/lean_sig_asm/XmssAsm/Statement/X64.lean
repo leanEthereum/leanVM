@@ -49,8 +49,8 @@ abbrev retAddrSize : Nat := 8
 /-- Byte length of a single 64-bit GOT slot. -/
 abbrev gotSlotSize : Nat := 8
 
-/-- Total stack bytes below entry RSP used by `xmss_verify` and its callees (5,872 bytes). -/
-abbrev xmssStackSize : Nat := 5872
+/-- Total stack bytes below entry RSP used by `xmss_verify` and its callees. -/
+abbrev xmssStackSize : Nat := 7328
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
 abbrev roundConstsAddr [Labels] : BitVec 64 := (label NativeRustcX64.roundConstantsLabel).toBitVec
@@ -148,7 +148,7 @@ def VerifyConfined : Prop :=
         finalState.data.df = confinedState.df)
       ⟨confinedState, label NativeRustcX64.Xmss.XmssVerify.entryLabel⟩
 
-/-- Total stack bytes below entry RSP used by the x86-64 wrappers (`16 + 5872 = 5888`). -/
+/-- Total stack bytes below entry RSP used by the x86-64 wrappers. -/
 abbrev wrapperStackSize : Nat := 16 + xmssStackSize
 
 /-- Non-wrapping read-only byte buffer at `addr`, disjoint from the wrapper's entry stack span. -/

@@ -23,6 +23,9 @@
 #   formal/lean_sig_asm/run/empirical-check.sh [--callers native,go,python,node]
 set -euo pipefail
 
+# gdb (`capture_live_snapshot.py`) must not fetch debug info over the network.
+unset DEBUGINFOD_URLS
+
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 native=$(cd "$here/.." && pwd)
 root=$(cd "$native/../.." && pwd)
@@ -138,12 +141,12 @@ int main(int argc, char **argv) {
     if (!vfn) return 4;
     FILE *f = fopen(argv[2], "r");
     if (!f) return 5;
-    uint8_t pk[36], msg[36], sig[5646];
-    read_hex_line(f, pk, 36);
-    read_hex_line(f, sig, 5646);
+    uint8_t pk[40], msg[40], sig[6772];
+    read_hex_line(f, pk, 40);
+    read_hex_line(f, sig, 6772);
     fclose(f);
-    for (int i = 0; i < 36; i++) msg[i] = (uint8_t)((7 * i + 3) & 0xff);
-    return vfn(pk, 36, msg, 36, sig, 5646) == 0 ? 0 : 1;
+    for (int i = 0; i < 40; i++) msg[i] = (uint8_t)((7 * i + 3) & 0xff);
+    return vfn(pk, 40, msg, 40, sig, 6772) == 0 ? 0 : 1;
 }
 EOF
   clang -O2 "$tmp/native_driver.c" -ldl -o "$tmp/native_driver"
@@ -243,7 +246,7 @@ const lpq = require(process.argv[2]);
 const lines = fs.readFileSync(process.argv[3], 'utf8').trim().split(/\s+/);
 const pk = Buffer.from(lines[0], 'hex');
 const sig = Buffer.from(lines[1], 'hex');
-const msg = Buffer.from(Array.from({ length: 36 }, (_, i) => (7 * i + 3) & 0xff));
+const msg = Buffer.from(Array.from({ length: 40 }, (_, i) => (7 * i + 3) & 0xff));
 lpq.sphincsVerify(pk, msg, sig);
 EOF
   # The N-API addon calls `sphincs_verify_bool` only, as `bindings-ci.yml` checks it.

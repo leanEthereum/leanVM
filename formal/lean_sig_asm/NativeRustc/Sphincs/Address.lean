@@ -1,7 +1,7 @@
 module
 
 public import NativeRustc.Sphincs.Model
-public import NativeRustc.Digest18
+public import NativeRustc.HashBytes
 public import Statement.LeanSphincs
 
 /-!

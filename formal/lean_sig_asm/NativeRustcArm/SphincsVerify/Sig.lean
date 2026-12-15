@@ -62,42 +62,42 @@ namespace Run
 
 variable (r : Run)
 
-theorem slice_length {off len : Nat} (h : off + len ≤ 5646) : (slice r.sigBytes off len).length = len :=
+theorem slice_length {off len : Nat} (h : off + len ≤ 6772) : (slice r.sigBytes off len).length = len :=
   by
   have := r.hsig
   exact length_slice' (by omega)
 
-theorem length_forsMem : r.forsMem.length = 3168 := by
+theorem length_forsMem : r.forsMem.length = 3740 := by
   unfold forsMem sig Signature.fromBytes
   simp only
-  rw [List.map_map, length_flatten_map (n := 198)]
+  rw [List.map_map, length_flatten_map (n := 220)]
   · simp
   · intro c hc
     rw [List.mem_range] at hc
     simp only [Function.comp, openingMem, List.length_append]
     rw [r.slice_length (by omega)]
-    rw [length_flatten_map (n := 18) _ _ (by
+    rw [length_flatten_map (n := 20) _ _ (by
       intro z hz
       rw [List.mem_range] at hz
       exact r.slice_length (by omega))]
     simp
 
-theorem length_randomizer : r.sig.randomizer.length = 18 :=
+theorem length_randomizer : r.sig.randomizer.length = 20 :=
   r.slice_length (by omega)
 
 theorem layerSig_eq {l : Nat} (hl : l < 3) : r.layerSig l =
     ⟨be32Of (slice r.sigBytes (sigLayerOff l) 4),
-      (List.range 36).map fun i ↦ slice r.sigBytes (sigLayerOff l + 4 + 18 * i) 18⟩ := by
+      (List.range 40).map fun i ↦ slice r.sigBytes (sigLayerOff l + 4 + 20 * i) 20⟩ := by
   unfold layerSig sig Signature.fromBytes
   simp only
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hl]
   rfl
 
-theorem length_wots {l : Nat} (hl : l < 3) : (r.layerSig l).wots.length = 36 := by
+theorem length_wots {l : Nat} (hl : l < 3) : (r.layerSig l).wots.length = 40 := by
   rw [r.layerSig_eq hl]
   simp
 
-theorem length_wots_mem {l : Nat} (hl : l < 3) : ∀ x ∈ (r.layerSig l).wots, x.length = 18 := by
+theorem length_wots_mem {l : Nat} (hl : l < 3) : ∀ x ∈ (r.layerSig l).wots, x.length = 20 := by
   rw [r.layerSig_eq hl]
   intro x hx
   simp only [List.mem_map, List.mem_range] at hx
@@ -105,12 +105,12 @@ theorem length_wots_mem {l : Nat} (hl : l < 3) : ∀ x ∈ (r.layerSig l).wots, 
   apply r.slice_length
   interval_cases l <;> simp [sigLayerOff] <;> omega
 
-theorem length_layerBytes {l : Nat} (hl : l < 3) : (r.layerBytes l).length = 652 := by
+theorem length_layerBytes {l : Nat} (hl : l < 3) : (r.layerBytes l).length = 804 := by
   unfold layerBytes layerMem
   rw [List.length_append, length_flatten_uniform' _ (r.length_wots_mem hl), r.length_wots hl]
   simp [le32, be32]
 
-theorem paths_mem : ∀ x ∈ r.sig.paths, x.length = 18 := by
+theorem paths_mem : ∀ x ∈ r.sig.paths, x.length = 20 := by
   intro x hx
   unfold sig Signature.fromBytes at hx
   simp only [List.mem_flatMap, List.mem_map, List.mem_range] at hx
@@ -118,11 +118,11 @@ theorem paths_mem : ∀ x ∈ r.sig.paths, x.length = 18 := by
   apply r.slice_length
   interval_cases l <;> simp [sigLayerOff, layerHeights] at hz ⊢ <;> omega
 
-theorem length_paths : r.sig.paths.length = 28 := by
+theorem length_paths : r.sig.paths.length = 30 := by
   unfold sig Signature.fromBytes
   simp [List.range_succ, layerHeights]
 
-theorem length_pathsMem : r.pathsMem.length = 504 := by
+theorem length_pathsMem : r.pathsMem.length = 600 := by
   unfold pathsMem
   rw [length_flatten_uniform' _ r.paths_mem, r.length_paths]
 
@@ -150,15 +150,15 @@ theorem bytesAt_append_right {d : DataMem} {a : BitVec 64} {xs ys : List UInt8}
 
 /-- **A run of `n` digests in memory** is `digestsOfMem`. -/
 theorem digestsOfMem_of_bytesAt {d : DataMem} {a : BitVec 64} {L : List (List UInt8)} {n : Nat}
-    (hu : ∀ x ∈ L, x.length = 18) (hn : L.length = n) (h : BytesAt d a L.flatten) :
+    (hu : ∀ x ∈ L, x.length = 20) (hn : L.length = n) (h : BytesAt d a L.flatten) :
     digestsOfMem d a n = L := by
   apply List.ext_getElem (by simp [digestsOfMem, hn])
   intro i h1 h2
   simp only [digestsOfMem, List.getElem_map, List.getElem_range]
   have hi : i < L.length := h2
-  have hs := bytesAt_slice h (18 * i) 18 (by
+  have hs := bytesAt_slice h (20 * i) 20 (by
     rw [length_flatten_uniform' L hu]; omega)
-  have hd := drop_take_flatten' L hu hi (k := 0) (m := 18) (by omega)
+  have hd := drop_take_flatten' L hu hi (k := 0) (m := 20) (by omega)
   rw [Nat.add_zero] at hd
   rw [hd, List.drop_zero, List.take_of_length_le (by rw [hu _ (List.getElem_mem _)])] at hs
   have := bytesOf_of_bytesAt hs

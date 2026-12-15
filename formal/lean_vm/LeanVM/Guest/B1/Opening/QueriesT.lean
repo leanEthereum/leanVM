@@ -149,9 +149,9 @@ def oqIn (s : Oq) (kL k c : ℕ) : ℕ :=
 /-- Block `k`'s flags in the leaf hash: read in its layout; the state's thirteen cells written in
 the next block's layout, the last block the digest's two cells. -/
 def oqBlockFlags (s : Oq) (k : ℕ) : KeccakFlags :=
-  if k + 1 = s.B then ⟨{ odd := Keccak.inLayout k, outTwo := true }, by
+  if k + 1 = s.B then ⟨{ odd := Keccak.inLayout k, two := true }, by
     simp [KeccakFlagBits.valid]⟩
-  else ⟨{ odd := Keccak.inLayout k, outAll := true, outOdd := Keccak.inLayout (k + 1) }, by
+  else ⟨{ odd := Keccak.inLayout k, state := true, outOdd := Keccak.inLayout (k + 1) }, by
     simp [KeccakFlagBits.valid]⟩
 
 /-- The zero value slots of a hash row: the padding run's zeros, cells `1` and `2`, twice. -/
@@ -239,7 +239,7 @@ def oqStepT (A d0 pr l c : ℕ) (bit : Bool) : List Stmt :=
         else [V.n n, .n (n + 1), .n sb, .n (sb + 1)]) ++
       [V.n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), .n c, .n (pr + 1), .n (pr + 2), .n (pr + 3),
         .n (pr + 4)] ++ oqZeroSlots pr)
-      [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] { outTwo := true })]
+      [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] { two := true })]
 
 /-- Arm `a` of window `i` (`walk_window`): its six levels, the order bits `a`'s, then the node
 reached copied into the dispatch's result. The run's cells are numbered from `A`, the values after

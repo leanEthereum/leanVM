@@ -77,7 +77,7 @@ theorem nibble_toNat (b : UInt8) (r : Nat) (hr : r < 2) :
     simp [UInt8.toNat_and, UInt8.toNat_shiftRight, Nat.toUInt8, UInt8.toNat_ofNat, h15, Nat.shiftRight_eq_div_pow]
 
 /-- **The statement's digit `i`** of a 32-byte hash, as a nibble of byte `i / 2`. -/
-theorem digit_eq (h : List UInt8) (hh : h.length = 32) {i : Nat} (hi : i < 36) :
+theorem digit_eq (h : List UInt8) (hh : h.length = 32) {i : Nat} (hi : i < 40) :
     _root_.Sphincs.toNat h / 2 ^ (256 - 4 * (i + 1)) % 16 =
       ((digits h)[i]'(by simp [digits]; omega)).toNat := by
   have hb := toNat_div_mod h hh (q := i / 2) (by omega)
@@ -96,17 +96,17 @@ theorem digit_eq (h : List UInt8) (hh : h.length = 32) {i : Nat} (hi : i < 36) :
 
 /-- **The statement's digits** of a 32-byte hash are `digits`' nibbles. -/
 theorem digits_eq_hash (h : List UInt8) (hh : h.length = 32) :
-    (List.range 36).map (fun i ↦ _root_.Sphincs.toNat h / 2 ^ (256 - 4 * (i + 1)) % 16) =
+    (List.range 40).map (fun i ↦ _root_.Sphincs.toNat h / 2 ^ (256 - 4 * (i + 1)) % 16) =
       (digits h).map UInt8.toNat := by
   apply List.ext_getElem (by simp [digits])
   intro i h1 h2
-  have hi : i < 36 := by simpa using h1
+  have hi : i < 40 := by simpa using h1
   simp only [List.getElem_map, List.getElem_range]
   exact digit_eq h hh hi
 
 /-- **`codeword` is the statement's test** that the digits sum to `T`. -/
 theorem codeword_eq (h : List UInt8) (hh : h.length = 32) :
-    codeword h = if ((List.range 36).map fun i ↦
+    codeword h = if ((List.range 40).map fun i ↦
         _root_.Sphincs.toNat h / 2 ^ (256 - 4 * (i + 1)) % 16).sum = _root_.Sphincs.targetSum
       then some (digits h) else none := by
   rw [digits_eq_hash h hh, codeword]

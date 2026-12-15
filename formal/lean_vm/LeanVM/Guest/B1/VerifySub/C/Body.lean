@@ -83,13 +83,13 @@ def vsSPmaps : List Atom := (List.range 16).map fun i ↦ .load (.n (vsCh i)) (.
 def vsSPctab : List Atom := (List.range 64).map fun j ↦ .load (.n (vsCtabV j)) (.n 982) j
 def vsSPlam : List Atom :=
   (List.range vsBatched).map fun i ↦ .load (.n (1512 + 4 * i)) (.n (vsClaimAt (vsKept i)).1) (vsClaimAt (vsKept i)).2
-def vsSPz : List Atom := (List.range 19).map fun k ↦ .load (.n (2110 + k)) (.n 314) k
-def vsSPal : List Atom := (List.range 4).map fun k ↦ .load (.n (2129 + k)) (.n 697) k
+def vsSPz : List Atom := (List.range 19).map fun k ↦ .load (.n (2118 + k)) (.n 314) k
+def vsSPal : List Atom := (List.range 4).map fun k ↦ .load (.n (2137 + k)) (.n 697) k
 def vsSPout : List Atom :=
-  (List.range 19).map (fun k ↦ .load (.n (2110 + k)) (.n 5) k) ++
-    (List.range 4).map (fun k ↦ .load (.n (2129 + k)) (.n 5) (19 + k)) ++ [.load (.n 701) (.n 5) 23]
+  (List.range 19).map (fun k ↦ .load (.n (2118 + k)) (.n 5) k) ++
+    (List.range 4).map (fun k ↦ .load (.n (2137 + k)) (.n 5) (19 + k)) ++ [.load (.n 701) (.n 5) 23]
 def vsSPfa : List Atom :=
-  [.frameAddr (.n 360) (vRun 343 13), .frameAddr (.n 655) (vRun 639 13), .frameAddr (.n 2102) (vRun 1496 13)]
+  [.frameAddr (.n 360) (vRun 343 13), .frameAddr (.n 655) (vRun 639 13), .frameAddr (.n 2110) (vRun 1496 13)]
 def vsSPpk : List Atom := (List.range 9).map fun k ↦ .assertInK (.n (vsPkV k)) (.n (vsPkV k))
 
 /-- The atoms of the body needing a side condition, piece by piece, but the `KECCAK`s. -/
@@ -174,7 +174,7 @@ structure VsSecData (rd : Reader) (w : ℕ → E) (args : List E) : Type where
   squeeze's permutation. -/
   hfr1 : ReadsAt rd (w 360) ((List.range 13).map fun k ↦ vsσ rd w args (.n (343 + k)))
   hfr2 : ReadsAt rd (w 655) ((List.range 13).map fun k ↦ vsσ rd w args (.n (639 + k)))
-  hfr3 : ReadsAt rd (w 2102) ((List.range 13).map fun k ↦ vsσ rd w args (.n (1496 + k)))
+  hfr3 : ReadsAt rd (w 2110) ((List.range 13).map fun k ↦ vsσ rd w args (.n (1496 + k)))
   /-- `fp_w`; the capacities of the states `squeeze_point_from` and `verify_keccak` return. -/
   hfpw : ReadsAt rd (w 398) ((List.range 16).map fun i ↦ vsσ rd w args (.n (vsFpwV i)))
   hst1 : ∀ j < 5, ∃ v, LoadHolds rd (w 361) (8 + j) v ∧ v.limb 2 = 0

@@ -168,7 +168,6 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   g378 : σ (.n (val% «main» "s43#2")) = 1
   g380 : σ (.n (val% «main» "s44#1")) = 1 + gen ^ m.nrs
   g381 : σ (.n (val% «main» "s44#2")) = 1
-  w43 : σ (.n (val% «main» "s43#4")) = m.tabsW
   w44 : σ (.n (val% «main» "s44#4")) = m.tabsW
   wDa : σ (.n (val% «main» "s47.t.s0#4")) = m.tabsW
   v384 : σ (.n (val% «main» "da_digests_size")) = gen ^ (2 * (m.nc + 1))

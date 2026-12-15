@@ -8,7 +8,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The bit loop's leaf is `digest_fields`' (x86-64)
 
-Turn `c < 16` of `b30` stores leaf `c` of `digest_fields` of `H`, the bytes region 0 holds
+Turn `c < 17` of `b31` stores leaf `c` of `digest_fields` of `H`, the bytes region 0 holds
 (`leaf_eval`): `leafOf H c`.
 -/
 
@@ -68,7 +68,7 @@ theorem bit_eq (x : UInt8) (s : Nat) :
 
 /-- The statement of turn `c` (`leaf_<c>`). -/
 local macro "leaf_turn_stmt" c:num : term =>
-  `(∀ (env : Env) (z : Nat → BitVec 8), env.regs .r12 = BitVec.ofNat 64 (10 * $c) →
+  `(∀ (env : Env) (z : Nat → BitVec 8), env.regs .r13 = BitVec.ofNat 64 (10 * $c) →
     (∀ k < 32, env.load 0 k 1 = BitVec.setWidth 64 (z k)) →
       leafSym.eval env = bitsVal fun j ↦
         (BitVec.setWidth 64 (z ((10 * $c + j) / 8)) >>> (7 - (10 * $c + j) % 8)) &&& 1)
@@ -79,7 +79,7 @@ local macro "leaf_turn_stmt" c:num : term =>
 local macro "leaf_turn" : tactic =>
   `(tactic| (
     intro env z hx hb
-    simp only [leafSym, run_b30, List.headD_cons]
+    simp only [leafSym, run_b31, List.headD_cons]
     sym_simp
     rw [hx]
     simp only [bitsVal, List.range_succ, List.range_zero, List.nil_append, List.foldl_append,
@@ -129,10 +129,12 @@ theorem leaf_14 [Labels] : leaf_turn_stmt 14 := by leaf_turn
 
 theorem leaf_15 [Labels] : leaf_turn_stmt 15 := by leaf_turn
 
+theorem leaf_16 [Labels] : leaf_turn_stmt 16 := by leaf_turn
+
 /-- **Turn `c` of the loop stores the bits `10 c .. 10 c + 9` of the digest `z`**, most significant
 first. -/
-theorem leaf_bits [Labels] (env : Env) (z : Nat → BitVec 8) {c : Nat} (hc : c < 16)
-    (hx : env.regs .r12 = BitVec.ofNat 64 (10 * c))
+theorem leaf_bits [Labels] (env : Env) (z : Nat → BitVec 8) {c : Nat} (hc : c < 17)
+    (hx : env.regs .r13 = BitVec.ofNat 64 (10 * c))
     (hb : ∀ k < 32, env.load 0 k 1 = BitVec.setWidth 64 (z k)) :
     leafSym.eval env =
       bitsVal fun j ↦ (BitVec.setWidth 64 (z ((10 * c + j) / 8)) >>> (7 - (10 * c + j) % 8)) &&& 1 := by
@@ -153,10 +155,11 @@ theorem leaf_bits [Labels] (env : Env) (z : Nat → BitVec 8) {c : Nat} (hc : c 
   · exact leaf_13 env z hx hb
   · exact leaf_14 env z hx hb
   · exact leaf_15 env z hx hb
+  · exact leaf_16 env z hx hb
 
 /-- **Turn `c` of the loop stores leaf `c`** of `digest_fields` of `H`. -/
-theorem leaf_eval [Labels] (env : Env) (H : List UInt8) {c : Nat} (hc : c < 16)
-    (hx : env.regs .r12 = BitVec.ofNat 64 (10 * c))
+theorem leaf_eval [Labels] (env : Env) (H : List UInt8) {c : Nat} (hc : c < 17)
+    (hx : env.regs .r13 = BitVec.ofNat 64 (10 * c))
     (hb : ∀ k < 32, env.load 0 k 1 = BitVec.setWidth 64 (H.getD k 0).toBitVec) :
     leafSym.eval env = BitVec.ofNat 64 (leafOf H c) := by
   rw [leaf_bits env (fun k ↦ (H.getD k 0).toBitVec) hc hx hb, leafOf, ofNat_bitsVal]

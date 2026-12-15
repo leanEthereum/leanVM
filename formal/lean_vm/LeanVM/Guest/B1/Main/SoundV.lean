@@ -18,9 +18,10 @@ import LeanVM.Guest.Data.ValNames.main_loop3
 # `main`, its witness decoded from the frame map
 
 `decWitV σ rd V piOf` is `decWit` with the callees' witness functions read off the frame map `V`:
-a raw leanXMSS check's cells and signature off its `main_loop2` iteration's valuation (`Sig.xCs`,
-`Sig.xSigOf`: the check is inline there), a raw leanSPHINCS check's off its `main_loop3`
-iteration's and its three `sp_layer` calls' (`Sig.spCs`, `Sig.spSigOf`, `Sig.spLayersOf`), the DA
+a raw leanXMSS check's claim and signature off its `main_loop2` iteration's valuation
+(`Sig.xClaimOf`, `Sig.xSigOf`: the check is inline there), a raw leanSPHINCS check's
+signature off its `main_loop3` iteration's and its three `sp_layer` calls' (`Sig.spSigOf`,
+`Sig.spLayersOf`; its claim off the five cells the check writes), the DA
 matrix off `da_verify`'s and its callees' (`Da.dvWit`), a child proof by `piOf` off `verify_sub`'s
 (B1-d), the batching's hints off `aggregate_claims`' valuation and the memory (`aggHints`). It
 mentions no hash and no verifier.
@@ -44,9 +45,8 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 /-- **`main`'s witness, decoded from the frame map `V`.** -/
 noncomputable def decWitV (σ : Val) (rd : Reader) (V : FrameMap) (piOf : Reader → Val → FrameMap → Proof) :
     NodeWitness :=
-  decWitVX (fun τ => Sig.xCs (Sig.xMap.rho τ)) (fun τ => Sig.xSigOf (Sig.xMap.rho τ))
-    (fun τ => Sig.spCs (Sig.sphMap.rho τ)) (fun τ ρl => Sig.spSigOf (Sig.sphMap.rho τ) ρl) Sig.spLayersOf
-    σ rd V piOf
+  decWitVX (fun τ => Sig.xClaimOf (Sig.xMap.rho τ)) (fun τ => Sig.xSigOf (Sig.xMap.rho τ)) (fun τ ρl => Sig.spSigOf (Sig.sphMap.rho τ) ρl)
+    Sig.spLayersOf σ rd V piOf
 
 /-- **`main`, soundly, its witness decoded from the frame map.** -/
 def main_sound_V (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof) : Prop :=

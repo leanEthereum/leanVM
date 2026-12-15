@@ -12,7 +12,7 @@ import Mathlib.Tactic.NormNum
 `RefRd rd M`: the reference reader reads `M` at every power below `2^62` it reads, those cells
 lying below `maxCells`. `OpModed M s op`: the cells instruction `op` reads at state `s` are written
 (for a `MUL`, both operands, or the result and one operand, nonzero in `M`), a `DEREF`'s pointer
-times `g^o` is a power below `maxCells`, and so is a taken `JUMP`'s frame; a placed write's two
+times `g^o` is a power below `maxCells`, and so is a taken `JUMP`'s frame; a placed write's
 cells hold `M`'s bytes past its value (`KeccakPlacedOk`). Then, if the reference executes the
 instruction at the state's registers on `M` to registers whose `pc` is in the program, the
 executor's instruction succeeds, keeps `Fine`, extends the memory and moves to those registers
@@ -32,14 +32,16 @@ def RefRd (rd : K → Option E) (M : ℕ → E) : Prop :=
 /-- Registers whose `pc` is in the program. -/
 def NextOk (C : Ctx) (r : Registers K) : Prop := ∃ k < C.ops.size, r.pc = g ^ k
 
-/-- A placed write at `fp + out` keeps `M`'s bytes past its value: the two cells, as they are (zero
-if unwritten), hold `M`'s bytes before and after the value's eighteen in their limbs `0` and `1`
-(`lowBytes`). -/
+/-- A placed write at `fp + out` keeps `M`'s bytes past its value: the `placedCells c` cells from
+`fp + out`, as they are (zero if unwritten), hold `M`'s bytes before and after the value's
+`keccakValueBytes` in their limbs `0` and `1` (`lowBytes`). -/
 def KeccakPlacedOk (M : ℕ → E) (s : St) (out : ℕ) (f : KeccakFlags) : Prop :=
   ∀ c, f.place = some c →
-    let bm := lowBytes (M (s.fp + out)) ++ lowBytes (M (s.fp + (out + 1)))
-    let bs := lowBytes (s.mem.peek (s.fp + out)) ++ lowBytes (s.mem.peek (s.fp + (out + 1)))
-    bm.take (2 * c.val) = bs.take (2 * c.val) ∧ bm.drop (2 * c.val + 18) = bs.drop (2 * c.val + 18)
+    let cells := (List.range (placedCells c)).map fun k ↦ s.fp + (out + k)
+    let bm := cells.flatMap fun a ↦ lowBytes (M a)
+    let bs := cells.flatMap fun a ↦ lowBytes (s.mem.peek a)
+    bm.take (2 * c.val) = bs.take (2 * c.val) ∧
+      bm.drop (2 * c.val + keccakValueBytes) = bs.drop (2 * c.val + keccakValueBytes)
 
 /-- What a `KECCAK` needs from the state it runs at: its seventeen cells written, and its placed
 write keeping `M`'s other bytes. -/

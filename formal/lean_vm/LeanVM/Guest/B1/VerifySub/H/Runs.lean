@@ -39,7 +39,7 @@ theorem heights_length6 (rowsN : List ℕ) (h : rowsN.length = 6) :
 theorem stackTotal_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
     Tables.stackTotal (columnKappas lm 19 [h0, h1, h2, h3, h4, h5]) =
       4 * 2 ^ lm + 2 ^ 19 + 15 * 2 ^ h0 + 15 * 2 ^ h1 + 8 * 2 ^ h2 + 15 * 2 ^ h3 + 14 * 2 ^ h4 +
-        97 * 2 ^ h5 := by
+        99 * 2 ^ h5 := by
   unfold Tables.stackTotal Tables.committedKappas
   rw [Tables.columnKappas_length]
   unfold Tables.committedCols

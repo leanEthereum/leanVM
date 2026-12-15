@@ -20,7 +20,7 @@ set_option linter.unusedSectionVars false
 
 /-- The environment of the epilogue: the frame and the output. -/
 abbrev env7 (m0 m : MachineData) : Env :=
-  Env.ofMachine m [(fAt m0, 624), (m0.regs.X0.toBitVec, 18)]
+  Env.ofMachine m [(fAt m0, 624), (m0.regs.X0.toBitVec, 20)]
 
 section
 variable [Host] {k : Nat}
@@ -28,11 +28,11 @@ variable [Host] {k : Nat}
 theorem b7_stage {m0 m : MachineData} {x21 x23 : BitVec 64} {fin : List UInt8}
     (hp : Placed code k) (hg : Geo m0) (hpre : TreeFoldPre m0)
     (hctx : Ctx m0 m x21 x23) (hfin : BytesAt m.dmem (fAt m0 + BitVec.ofNat 64 16) fin)
-    (hfl : fin.length = 18) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b7Offset))
+    (hfl : fin.length = 20) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b7Offset))
     (hdat : st.data = m) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧
       BytesAt st'.data.dmem m0.regs.X0.toBitVec fin ∧
-      SameOutside m0.dmem st'.data.dmem (fun p => InRange m0.regs.X0.toBitVec 18 p ∨
+      SameOutside m0.dmem st'.data.dmem (fun p => InRange m0.regs.X0.toBitVec 20 p ∨
         InRange (stackBelow m0 treeFoldStack) treeFoldStack p) ∧ Saved m0 st'.data) st := by
   obtain ⟨-, -, hst, -, hmo, -⟩ := hpre
   have hf := fAt_toNat hg
@@ -45,15 +45,15 @@ theorem b7_stage {m0 m : MachineData} {x21 x23 : BitVec 64} {fin : List UInt8}
   unfold OutStack at hoo
   have hmapF : Mapped m.dmem (fAt m0) 624 :=
     hctx.fr.mapped hst (by rw [hf]; omega) (by rw [hf]; omega)
-  have hmapO : Mapped m.dmem m0.regs.X0.toBitVec 18 := fun i hi => hctx.fr.kept _ (hmo i hi)
+  have hmapO : Mapped m.dmem m0.regs.X0.toBitVec 20 := fun i hi => hctx.fr.kept _ (hmo i hi)
   have hwf : (env7 m0 m).WF :=
     Env.wf_of ⟨⟨hmapF, by show _ + 624 ≤ _; rw [hf]; omega⟩, ⟨hmapO, hg.ow⟩, trivial⟩
       (List.pairwise_pair.mpr (by
-        show Apart (fAt m0) 624 m0.regs.X0.toBitVec 18
+        show Apart (fAt m0) 624 m0.regs.X0.toBitVec 20
         unfold Apart; rw [hf]; omega))
   have hbF : (env7 m0 m).base 0 = fAt m0 := Env.base_ofMachine _ _ _ rfl
   have hbO : (env7 m0 m).base 1 = m0.regs.X0.toBitVec := Env.base_ofMachine _ _ _ rfl
-  have hb1r : (env7 m0 m).regions[1]? = some (m0.regs.X0.toBitVec, 18) := rfl
+  have hb1r : (env7 m0 m).regions[1]? = some (m0.regs.X0.toBitVec, 20) := rfl
   have hldo : (env7 m0 m).load 0 8 8 = m0.regs.X0.toBitVec := by
     rw [Env.load_of_bytesAt (bs := regBytes m0.regs.X0.toBitVec) (length_regBytes _)
       (by rw [hbF]; exact hctx.out)]
@@ -109,7 +109,7 @@ theorem b7_stage {m0 m : MachineData} {x21 x23 : BitVec 64} {fin : List UInt8}
   have e8 : (List.range 8).map (byteOf ((env7 m0 m).load 0 24 8)) = (fin.drop 8).take 8 :=
     bytes_load (by omega) (by simp; omega)
       (by rw [hbF]; have := c8; rw [addr_add_addr] at this; exact this)
-  have e16 : (List.range 2).map (byteOf ((env7 m0 m).load 0 32 2)) = fin.drop 16 :=
+  have e16 : (List.range 4).map (byteOf ((env7 m0 m).load 0 32 4)) = fin.drop 16 :=
     bytes_load (by omega) (by simp; omega)
       (by rw [hbF]; have := c16; rw [addr_add_addr] at this; exact this)
   rw [e0] at p1
@@ -119,7 +119,7 @@ theorem b7_stage {m0 m : MachineData} {x21 x23 : BitVec 64} {fin : List UInt8}
     have := bytesAt_join (a := m0.regs.X0.toBitVec + BitVec.ofNat 64 0) hfl p1
       (by rw [addr_add_addr]; exact p2) (by rw [addr_add_addr]; exact p3)
     simpa using this
-  have hmem' : ∀ p, ¬(m0.regs.X0.toBitVec.toNat ≤ p.toNat ∧ p.toNat < m0.regs.X0.toBitVec.toNat + 18) →
+  have hmem' : ∀ p, ¬(m0.regs.X0.toBitVec.toNat ≤ p.toNat ∧ p.toNat < m0.regs.X0.toBitVec.toNat + 20) →
       st1.data.dmem.get? p = m.dmem.get? p := fun p hp =>
     hm1.get?_mem0 hwf fun hw => hp (by
       obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := hw
@@ -131,7 +131,7 @@ theorem b7_stage {m0 m : MachineData} {x21 x23 : BitVec 64} {fin : List UInt8}
       omega)
   refine Eventually.done _ ⟨by rw [hpc1]; exact hX30, hout, ?_, ?_⟩
   · intro p hp
-    have hp' : ¬(InRange m0.regs.X0.toBitVec 18 p ∨ InRange (stackBelow m0 treeFoldStack) treeFoldStack p) := hp
+    have hp' : ¬(InRange m0.regs.X0.toBitVec 20 p ∨ InRange (stackBelow m0 treeFoldStack) treeFoldStack p) := hp
     have hsb : (stackBelow m0 treeFoldStack).toNat = sp0 m0 - 1200 := by
       unfold stackBelow
       rw [toNat_sub_ofNat'' (by show 1200 ≤ _; omega)]

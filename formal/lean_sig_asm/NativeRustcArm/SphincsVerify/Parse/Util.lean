@@ -33,13 +33,13 @@ variable (r : Run) [Labels]
 
 /-- A slice of the raw signature, in any state of the frame. -/
 theorem wire_bytes (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {s k : Nat}
-    (hs : s + k ≤ 5646) :
+    (hs : s + k ≤ 6772) :
     BytesAt m.dmem (r.sigPtr + BitVec.ofNat 64 s) (slice r.sigBytes s k) :=
   bytesAt_sub (r.sig_bytesAt hpre hF) (by rw [r.hsig]; exact hs)
 
 /-- **The frame and a slice of the raw signature** make a well-formed environment. -/
 theorem wf_wire (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {s k : Nat}
-    (hs : s + k ≤ 5646) (hk : 0 < k) : (r.envG m [(r.sigPtr + BitVec.ofNat 64 s, k)]).WF := by
+    (hs : s + k ≤ 6772) (hk : 0 < k) : (r.envG m [(r.sigPtr + BitVec.ofNat 64 s, k)]).WF := by
   obtain ⟨hmap, hnw⟩ := sig_reg r hpre hF.2.2.2.1 hs hk
   refine r.envG_wf hpre hF hmap hnw ?_
   have hA := (r.pre_sig hpre).2.2

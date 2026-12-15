@@ -272,15 +272,18 @@ def _word(e):
     return (a[0], a[1] | (a[2] << 64 if len(a) > 2 else 0))
 
 
-KF_BITS = ('odd', 'outOdd', 'outTwo', 'outAll', 'val')
+KF_BITS = ('odd', 'outOdd', 'val', 'state', 'two')
 
 
 class KF(collections.namedtuple('KF', KF_BITS + ('place',))):
     """A `KECCAK`'s flags (`KeccakFlagBits`): the five bits, then `place`, `None` or `0..7`."""
 
     def out_count(self):
-        """`Core.keccakOutCount` (`KeccakFlagBits.written`): thirteen under `outAll`, two under `outTwo`, else one."""
-        return 13 if self.outAll else 2 if self.outTwo else 1
+        """`Core.keccakOutCount` (`KeccakFlagBits.written`): thirteen under `state`, two under `two`, a placed
+        write's `placedCells`, the cells holding its bytes `2c` to `2c + 19`."""
+        if self.place is not None:
+            return (2 * self.place + 20 + 15) // 16
+        return 13 if self.state else 2
 
 
 def kf(**bits):
@@ -292,7 +295,7 @@ def kf(**bits):
 
 
 def keccak_flags(e):
-    """A `KECCAK`'s flags term `(.mk { outTwo := true, place := some 3, ... })` (or `KeccakFlags.mk`) as a
+    """A `KECCAK`'s flags term `(.mk { val := true, place := some 3, ... })` (or `KeccakFlags.mk`) as a
     `KF`."""
     h, a = head(e)
     # the generated data's validity proof, rfl, after the bits

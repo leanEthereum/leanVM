@@ -24,7 +24,7 @@ namespace Parse
 @[expose] public section
 
 /-- A slice of the raw signature, as the fact at the frame's offset `o`. -/
-def sf (r : Run) (o s n : Nat) (h : s + n ≤ 5646) : Fact :=
+def sf (r : Run) (o s n : Nat) (h : s + n ≤ 6772) : Fact :=
   ⟨o, n, slice r.sigBytes s n, by simp [slice, r.hsig]; omega⟩
 
 /-- What a register holds in the parse's layer stages. -/
@@ -64,8 +64,8 @@ def spillFacts (r : Run) (sd : List (Nat × Nat)) : List Fact :=
 
 /-- The symbolic state of a stage block. -/
 def stageS (kn : List (XReg × Kind)) (sd : List (Nat × Nat)) : SState :=
-  { init [(14592, true), (5646, false)] (.ptr 0 0)
-      ((.X29, .ptr 0 14496) :: kn.filterMap fun p ↦ p.2.known p.1) with
+  { init [(16960, true), (6772, false)] (.ptr 0 0)
+      ((.X29, .ptr 0 16864) :: kn.filterMap fun p ↦ p.2.known p.1) with
     mem := sd.map fun q ↦ ⟨0, q.1, 8, .ptr 0 q.2⟩ }
 
 /-- The registers `cr` hold the four bytes (a counter) in their low bytes. -/
@@ -77,48 +77,50 @@ def PS (r : Run) (sd : List (Nat × Nat)) (L : List Fact) (kn : List (XReg × Ki
     (cr : List (XReg × List UInt8)) (m : MachineData) : Prop :=
   r.Frame m ∧ Facts r m (spillFacts r sd) ∧ Facts r m L ∧ KR r m kn ∧ CR m cr
 
-/-- The key at `248`. -/
-def pk0 (r : Run) : Fact := ⟨248, 36, r.pkBytes, r.hpk⟩
-/-- The message pointer's word at `192`. -/
-def msg0 (r : Run) : Fact := ⟨192, 8, wordBytes (UInt64.ofBitVec r.msgPtr), length_wordBytes _⟩
-/-- The randomizer's copy at `5936`. -/
-def rand0 (r : Run) : Fact := ⟨5936, 18, r.sig.randomizer, r.length_randomizer⟩
-/-- The openings at `6464`. -/
-def fors0 (r : Run) : Fact := ⟨6464, 3168, r.openPre 16, length_openPre r (by decide)⟩
+/-- The key at `72`. -/
+def pk0 (r : Run) : Fact := ⟨72, 40, r.pkBytes, r.hpk⟩
+/-- The message pointer's word at `64`. -/
+def msg0 (r : Run) : Fact := ⟨64, 8, wordBytes (UInt64.ofBitVec r.msgPtr), length_wordBytes _⟩
+/-- The randomizer's copy at `6888`. -/
+def rand0 (r : Run) : Fact := ⟨6888, 20, r.sig.randomizer, r.length_randomizer⟩
+/-- The openings at `7512`. -/
+def fors0 (r : Run) : Fact := ⟨7512, 3740, r.openPre 17, length_openPre r (by decide)⟩
 
 /-- The key, the message pointer's word, the randomizer's copy, the openings. -/
 def B0 (r : Run) : List Fact := [pk0 r, msg0 r, rand0 r, fors0 r]
 
 /-- Layer 0's chain values at `o`. -/
-def ch0 (r : Run) (o : Nat) : Fact := sf r o 3190 648 (by decide)
+def ch0 (r : Run) (o : Nat) : Fact := sf r o 3764 800 (by decide)
 /-- Layer 1's chain values at `o`. -/
-def ch1 (r : Run) (o : Nat) : Fact := sf r o 3932 648 (by decide)
+def ch1 (r : Run) (o : Nat) : Fact := sf r o 4668 800 (by decide)
 /-- Layer 2's chain values at `o`. -/
-def ch2 (r : Run) (o : Nat) : Fact := sf r o 4674 648 (by decide)
+def ch2 (r : Run) (o : Nat) : Fact := sf r o 5572 800 (by decide)
 /-- Layer 0's raw counter. -/
-def ctr0 (r : Run) : Fact := sf r 100 3186 4 (by decide)
+def ctr0 (r : Run) : Fact := sf r 56 3760 4 (by decide)
 /-- Layer 1's raw counter. -/
-def ctr1 (r : Run) : Fact := sf r 96 3928 4 (by decide)
+def ctr1 (r : Run) : Fact := sf r 40 4664 4 (by decide)
+/-- Layer 2's raw counter. -/
+def ctr2 (r : Run) : Fact := sf r 36 5568 4 (by decide)
 /-- Layer 0's path nodes. -/
-def pa0 (r : Run) : Fact := sf r 5960 3838 90 (by decide)
+def pa0 (r : Run) : Fact := sf r 6912 4564 100 (by decide)
 /-- Layer 1's path nodes. -/
-def pa1 (r : Run) : Fact := sf r 6050 4580 90 (by decide)
+def pa1 (r : Run) : Fact := sf r 7012 5468 100 (by decide)
 /-- Layer 2's path nodes. -/
-def pa2 (r : Run) : Fact := sf r 6140 5322 324 (by decide)
+def pa2 (r : Run) : Fact := sf r 7112 6372 400 (by decide)
 
 /-- A counter's four bytes reversed (little-endian), at `o`. -/
-def cf (r : Run) (o s : Nat) (h : s + 4 ≤ 5646) : Fact :=
+def cf (r : Run) (o s : Nat) (h : s + 4 ≤ 6772) : Fact :=
   ⟨o, 4, (slice r.sigBytes s 4).reverse, by simp [slice, r.hsig]; omega⟩
 /-- The openings in the signature's frame. -/
-def fors2 (r : Run) : Fact := ⟨288, 3168, r.openPre 16, length_openPre r (by decide)⟩
+def fors2 (r : Run) : Fact := ⟨732, 3740, r.openPre 17, length_openPre r (by decide)⟩
 /-- The randomizer in the signature's frame. -/
-def rand2 (r : Run) : Fact := ⟨5916, 18, r.sig.randomizer, r.length_randomizer⟩
+def rand2 (r : Run) : Fact := ⟨712, 20, r.sig.randomizer, r.length_randomizer⟩
 
 /-- Decides a fact-range side condition on the literal lists the definitions unfold to. -/
 macro "fdec" "[" ids:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
   `(tactic| (simp only [InFrame, Apart', rng, List.map_cons, List.map_nil, List.map_append,
     List.all_cons, List.all_nil, List.all_append, Bool.and_true, Bool.and_eq_true,
-    decide_eq_true_eq, B0, pk0, msg0, rand0, fors0, spillFacts, sf, ch0, ch1, ch2, ctr0, ctr1, pa0, pa1, pa2, cf, fors2, rand2, $ids,*]; decide +kernel))
+    decide_eq_true_eq, B0, pk0, msg0, rand0, fors0, spillFacts, sf, ch0, ch1, ch2, ctr0, ctr1, ctr2, pa0, pa1, pa2, cf, fors2, rand2, $ids,*]; decide +kernel))
 
 end
 
@@ -194,9 +196,9 @@ theorem matchStage (hpre : r.Pre) {m : MachineData} {sd : List (Nat × Nat)}
     (hSp : Facts r m (spillFacts r sd)) :
     Match (r.envSig m) (stageS kn sd) m := by
   obtain ⟨hmap, hnw⟩ := r.sig_mapped hpre hF
-  have h0 := r.match_frameG hpre hF (known := (.X29, .ptr 0 14496) :: kn.filterMap fun p ↦ p.2.known p.1)
-    (labels := []) (bounds := []) (aliases := []) (p := r.sigPtr) (n := 5646)
-    ⟨hF.2.1.trans (Run.eval_ptr0G r 14496).symm, allOf_known r hK⟩ trivial trivial trivial
+  have h0 := r.match_frameG hpre hF (known := (.X29, .ptr 0 16864) :: kn.filterMap fun p ↦ p.2.known p.1)
+    (labels := []) (bounds := []) (aliases := []) (p := r.sigPtr) (n := 6772)
+    ⟨hF.2.1.trans (Run.eval_ptr0G r 16864).symm, allOf_known r hK⟩ trivial trivial trivial
   refine Match.seed h0 rfl _ ?_
   intro rr b n hr j hj v t hf
   obtain ⟨w, hw, hwr, hwo, hwj, hwv, ht⟩ := findWrite_mem hf
@@ -205,7 +207,7 @@ theorem matchStage (hpre : r.Pre) {m : MachineData} {sd : List (Nat × Nat)}
   simp only at hwr hwo hwj hwv ht
   subst hwr hwv
   have hb : b = r.base := by
-    have : (r.envSig m).regions[0]? = some (r.base, 14592) := rfl
+    have : (r.envSig m).regions[0]? = some (r.base, 16960) := rfl
     rw [hr] at this
     cases this; rfl
   subst hb
@@ -241,7 +243,7 @@ the call changes another range. -/
 theorem Facts.thru (hpre : r.Pre) {L : List Fact} {m m₁ m₂ : MachineData} {S : SState} {a n : Nat}
     (hm : Match (r.envSig m) S m₁) (hwf : (r.envSig m).WF) (hfw : S.mem.all (·.r == 0) = true)
     (hF : InFrame L = true) (hn : (rng L).all (fun p ↦ Run.noWriteIn S p.1 p.2) = true)
-    (ha : a + n ≤ 14592) (hd : Apart' L a n = true)
+    (ha : a + n ≤ 16960) (hd : Apart' L a n = true)
     (hout : SameOutside m₁.dmem m₂.dmem (InRange (r.off a) n)) (h : Facts r m L) : Facts r m₂ L :=
   Facts.of_range r hpre hF ha hd hout (Facts.of_block r hpre hm hwf hfw hF hn h)
 
@@ -293,24 +295,24 @@ theorem bytesAt_holds {env : Env} {S : SState} {m : MachineData} (hm : Match env
 /-- **The spilled words after a block**: the block's state holds each as a pointer word. -/
 theorem spillOfHolds {m m₁ : MachineData} {S : SState} {sd : List (Nat × Nat)}
     (hm : Match (r.envSig m) S m₁) (hc : sd.all (fun q ↦ holdsW S.mem q.1 8 (.ptr 0 q.2)) = true)
-    (hle : sd.all (fun q ↦ decide (q.1 + 8 ≤ 14592)) = true) :
+    (hle : sd.all (fun q ↦ decide (q.1 + 8 ≤ 16960)) = true) :
     Facts r m₁ (spillFacts r sd) := by
   intro f hf
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hf
   have h1 := List.all_eq_true.mp hc q hq
   have h2 := List.all_eq_true.mp hle q hq
   simp only [decide_eq_true_eq] at h2
-  have := bytesAt_holds hm (B := r.base) (sz := 14592) (o := q.1) (n := 8) rfl h2 h1
+  have := bytesAt_holds hm (B := r.base) (sz := 16960) (o := q.1) (n := 8) rfl h2 h1
   rw [Run.eval_ptr0G r q.2, bytes_word] at this
   show BytesAt _ (r.off q.1) _
   exact this
 
 /-- **A fresh slice of the raw signature, stored by a block**: the bytes it stored from loads. -/
 theorem sigCopy (hpre : r.Pre) {m m₁ : MachineData} {S : SState} (hF : r.Frame m)
-    (hm : Match (r.envSig m) S m₁) {o s n : Nat} (hle : o + n ≤ 14592) (hs : s + n ≤ 5646)
+    (hm : Match (r.envSig m) S m₁) {o s n : Nat} (hle : o + n ≤ 16960) (hs : s + n ≤ 6772)
     (hc : copies S.mem 0 o 1 s n = true) :
     BytesAt m₁.dmem (r.off o) (slice r.sigBytes s n) := by
-  have := copy hm (r := 0) (o := o) (r' := 1) (o' := s) (n := n) (B := r.base) (sz := 14592) rfl hle hc
+  have := copy hm (r := 0) (o := o) (r' := 1) (o' := s) (n := n) (B := r.base) (sz := 16960) rfl hle hc
     (bs := slice r.sigBytes s n) (by simp [slice, r.hsig]; omega)
     (wire_bytes r hpre hF hs)
   exact this
@@ -319,7 +321,7 @@ theorem sigCopy (hpre : r.Pre) {m m₁ : MachineData} {S : SState} (hF : r.Frame
 theorem Facts.thru2 (hpre : r.Pre) {Lo Ln : List Fact} {m m₁ m₂ : MachineData} {S : SState}
     {a n : Nat} (hm : Match (r.envSig m) S m₁) (hwf : (r.envSig m).WF)
     (hfw : S.mem.all (·.r == 0) = true) (hF : InFrame (Ln ++ Lo) = true)
-    (hn : (rng Lo).all (fun p ↦ Run.noWriteIn S p.1 p.2) = true) (ha : a + n ≤ 14592)
+    (hn : (rng Lo).all (fun p ↦ Run.noWriteIn S p.1 p.2) = true) (ha : a + n ≤ 16960)
     (hd : Apart' (Ln ++ Lo) a n = true)
     (hout : SameOutside m₁.dmem m₂.dmem (InRange (r.off a) n)) (hnew : Facts r m₁ Ln)
     (hold : Facts r m Lo) : Facts r m₂ (Ln ++ Lo) :=
@@ -339,10 +341,10 @@ theorem scall (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) (hc : 
     {ds : List Directive} {j j' : Nat} (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j)
     (hj : j + ds.length = j') {kn : List (XReg × Kind)} {sd : List (Nat × Nat)} {S' : SState}
     (hx : exec ds (stageS kn sd) = some (S', .call NativeRustcArm.Common.Memcpy.entryLabel))
-    (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 14496))
+    (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 16864))
     (hfw : Run.frameWrites S' = true) {a b n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.ptr 0 b))
-    (h2 : S'.reg .X2 = some (.lit n)) (ha : a + n ≤ 14496) (hbn : b + n ≤ 14592)
+    (h2 : S'.reg .X2 = some (.lit n)) (ha : a + n ≤ 16864) (hbn : b + n ≤ 16960)
     (hab : a + n ≤ b ∨ b + n ≤ a) {L : List Fact} {cr : List (XReg × List UInt8)}
     {m : MachineData} (hP : PS r sd L kn cr m) {R : MachineState → Prop}
     (h : ∀ m₁ m₂, Match (r.envSig m) S' m₁ → r.Frame m₁ → r.Frame m₂ → Saved m₁ m₂ →
@@ -354,10 +356,10 @@ theorem scall (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) (hc : 
   obtain ⟨hmap, hnw⟩ := r.sig_mapped hpre hF
   have hwf := r.envG_wf hpre hF hmap hnw (r.pre_sig hpre).2.2
   have hm := matchStage r hpre hF hK hSp
-  exact r.pmemcpy hp hpre hc (rs := [(r.sigPtr, 5646)]) hb hj hx hF hwf hm hsp hx29 hfw (a := a)
+  exact r.pmemcpy hp hpre hc (rs := [(r.sigPtr, 6772)]) hb hj hx hF hwf hm hsp hx29 hfw (a := a)
     (b := b) (n := n)
-    (fun m₁ hm₁ ↦ (hm₁.regs .X0 _ h0).trans (Run.eval_ptr0G r (m := m) (rs := [(r.sigPtr, 5646)]) a))
-    (fun m₁ hm₁ ↦ (hm₁.regs .X1 _ h1).trans (Run.eval_ptr0G r (m := m) (rs := [(r.sigPtr, 5646)]) b))
+    (fun m₁ hm₁ ↦ (hm₁.regs .X0 _ h0).trans (Run.eval_ptr0G r (m := m) (rs := [(r.sigPtr, 6772)]) a))
+    (fun m₁ hm₁ ↦ (hm₁.regs .X1 _ h1).trans (Run.eval_ptr0G r (m := m) (rs := [(r.sigPtr, 6772)]) b))
     (fun m₁ hm₁ ↦ x2_lit hm₁ h2 (by omega)) ha hbn hab h
 
 /-- **A stage block and its `memset(a, 0, n)`.** -/
@@ -365,10 +367,10 @@ theorem sset (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) (hc : C
     {ds : List Directive} {j j' : Nat} (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j)
     (hj : j + ds.length = j') {kn : List (XReg × Kind)} {sd : List (Nat × Nat)} {S' : SState}
     (hx : exec ds (stageS kn sd) = some (S', .call NativeRustcArm.Common.Memset.entryLabel))
-    (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 14496))
+    (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 16864))
     (hfw : Run.frameWrites S' = true) {a n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.lit 0))
-    (h2 : S'.reg .X2 = some (.lit n)) (ha : a + n ≤ 14496) {L : List Fact}
+    (h2 : S'.reg .X2 = some (.lit n)) (ha : a + n ≤ 16864) {L : List Fact}
     {cr : List (XReg × List UInt8)} {m : MachineData} (hP : PS r sd L kn cr m)
     {R : MachineState → Prop}
     (h : ∀ m₁ m₂, Match (r.envSig m) S' m₁ → r.Frame m₁ → r.Frame m₂ → Saved m₁ m₂ →
@@ -380,9 +382,9 @@ theorem sset (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) (hc : C
   obtain ⟨hmap, hnw⟩ := r.sig_mapped hpre hF
   have hwf := r.envG_wf hpre hF hmap hnw (r.pre_sig hpre).2.2
   have hm := matchStage r hpre hF hK hSp
-  exact r.pmemset hp hpre hc (rs := [(r.sigPtr, 5646)]) hb hj hx hF hwf hm hsp hx29 hfw (a := a)
+  exact r.pmemset hp hpre hc (rs := [(r.sigPtr, 6772)]) hb hj hx hF hwf hm hsp hx29 hfw (a := a)
     (n := n)
-    (fun m₁ hm₁ ↦ (hm₁.regs .X0 _ h0).trans (Run.eval_ptr0G r (m := m) (rs := [(r.sigPtr, 5646)]) a))
+    (fun m₁ hm₁ ↦ (hm₁.regs .X0 _ h0).trans (Run.eval_ptr0G r (m := m) (rs := [(r.sigPtr, 6772)]) a))
     (fun m₁ hm₁ ↦ by
       have := regIs_lit hm₁ (y := .X1) (c := 0) h1
       unfold Run.RegIs at this
@@ -393,7 +395,7 @@ theorem sset (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) (hc : C
 /-- **A slice of the raw signature kept through a block** that writes none of its bytes. -/
 theorem keptSlice (hpre : r.Pre) {m m₁ : MachineData} {S : SState} {o s n : Nat}
     (hm : Match (r.envSig m) S m₁) (hwf : (r.envSig m).WF) (hfw : S.mem.all (·.r == 0) = true)
-    (hle : o + n ≤ 14592) (hs : s + n ≤ 5646) (hn : Run.noWriteIn S o n = true)
+    (hle : o + n ≤ 16960) (hs : s + n ≤ 6772) (hn : Run.noWriteIn S o n = true)
     (h : BytesAt m.dmem (r.off o) (slice r.sigBytes s n)) :
     BytesAt m₁.dmem (r.off o) (slice r.sigBytes s n) := by
   have hl : (slice r.sigBytes s n).length = n := by simp [slice, r.hsig]; omega
@@ -405,14 +407,14 @@ theorem shop (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) (hc : C
     {ds : List Directive} {j j' : Nat} (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j)
     (hj : j + ds.length = j') {kn : List (XReg × Kind)} {sd : List (Nat × Nat)} {S' : SState}
     (hx : exec ds (stageS kn sd) = some (S', .call NativeRustcArm.Common.Memcpy.entryLabel))
-    (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 14496))
-    (hfw : Run.frameWrites S' = true) {a b s n : Nat} (hs : s + n ≤ 5646)
+    (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 16864))
+    (hfw : Run.frameWrites S' = true) {a b s n : Nat} (hs : s + n ≤ 6772)
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.ptr 0 b))
-    (h2 : S'.reg .X2 = some (.lit n)) (ha : a + n ≤ 14496) (hbn : b + n ≤ 14592)
+    (h2 : S'.reg .X2 = some (.lit n)) (ha : a + n ≤ 16864) (hbn : b + n ≤ 16960)
     (hab : a + n ≤ b ∨ b + n ≤ a) {Lr Ln : List Fact} {cr cr' : List (XReg × List UInt8)}
     {m : MachineData} (hP : PS r sd (sf r b s n hs :: Lr) kn cr m)
     (hsd : sd.all (fun q ↦ holdsW S'.mem q.1 8 (.ptr 0 q.2)) = true)
-    (hsdle : sd.all (fun q ↦ decide (q.1 + 8 ≤ 14592)) = true)
+    (hsdle : sd.all (fun q ↦ decide (q.1 + 8 ≤ 16960)) = true)
     (hspF : InFrame (spillFacts r sd) = true) (hsdA : Apart' (spillFacts r sd) a n = true)
     (hnew : ∀ m₁, Match (r.envSig m) S' m₁ → Facts r m₁ Ln)
     (hFr : InFrame (Ln ++ Lr) = true) (hnw : (rng Lr).all (fun p ↦ Run.noWriteIn S' p.1 p.2) = true)

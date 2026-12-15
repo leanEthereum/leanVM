@@ -277,10 +277,10 @@ theorem candsS_ncard (hS : S.Finite) (hSL : S.ncard ≤ L) (W : Word) :
     (candsS prog s S W).ncard ≤ L :=
   (Set.ncard_image_le hS).trans hSL
 
-/-- **The Keccak phase, to `FrontPost`**, for at most `203` claims, its slices followed by a group
+/-- **The Keccak phase, to `FrontPost`**, for at most `212` claims, its slices followed by a group
 of lead `T`. -/
 noncomputable def keccakPart (hs : s.Admissible prog) (hSL : S.ncard ≤ L) (hL : L ≤ 2 ^ 12)
-    {T : ℝ≥0∞} (hT : T ≤ εmsg) (claims : List Verifier.ColumnClaim) (hcl : claims.length ≤ 203) :
+    {T : ℝ≥0∞} (hT : T ≤ εmsg) (claims : List Verifier.ColumnClaim) (hcl : claims.length ≤ 212) :
     Spec (keccakPhaseClaims (verifierLayout prog s) claims) (KeccakPre prog s (CS prog s S) claims)
       (FrontPost prog s S) εmsg (keccakLead L) T :=
   have he := frontErrors (prog := prog) (s := s) hs hL
@@ -312,17 +312,17 @@ theorem pub_not_virtual (layout : Verifier.Layout) (publicInput : Digest256) :
       Claims.zipWith_columns _ _ _ id c hc
   intro c hc hm
   have hmem := hcols l a h c hc
-  have hv : ∀ v ∈ keccakVirtualColumns, 114 ≤ v := by decide +kernel
+  have hv : ∀ v ∈ keccakVirtualColumns, 116 ≤ v := by decide +kernel
   simp only [memory0, memory1, memory2, List.mem_cons, List.not_mem_nil, or_false] at hmem
   have := hv _ hm
   omega
 
 open Classical in
-/-- **The public input, then the Keccak phase**, after at most `200` claims of the table phase,
+/-- **The public input, then the Keccak phase**, after at most `209` claims of the table phase,
 holding the virtual claims at the low coordinates of the point `pt`: the public challenge, then
 the Keccak phase's batching and segment challenges, one group of lead `pubLead L`. -/
 noncomputable def pubPart (hs : s.Admissible prog) (hSL : S.ncard ≤ L) (hL : L ≤ 2 ^ 12)
-    {T : ℝ≥0∞} (hT : T ≤ εmsg) (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 200)
+    {T : ℝ≥0∞} (hT : T ≤ εmsg) (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 209)
     (pt : Vector E (leanIsaInstance prog s).τmax) :
     Spec ((Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)).bind
         fun pc ↦ keccakPhaseClaims (verifierLayout prog s) (cl ++ pc))
@@ -365,14 +365,14 @@ noncomputable def frontSpecAt (hs : s.Admissible prog) (hS : S.Finite) (hSL : S.
         (candsS prog s S) (candsS_finite hS) (candsS_ncard hS hSL) he.1 he.2.2.1
         he.2.2.2.1 he.2.2.2.2.1 he.2.2.2.2.2.1 he.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.1
         he.2.2.2.2.2.2.2.2.1)
-      (fun cl ↦ cl.length ≤ 200) (fun l a h ↦ retOK_busTable _ _ l a h)).mono
+      (fun cl ↦ cl.length ≤ 209) (fun l a h ↦ retOK_busTable _ _ l a h)).mono
       (Pre' := fun h ↦ (∃ W, firstWord h = some W) ∧
         ∀ q ∈ S, ¬ M3Holds (leanIsaInstance prog s) input (toI prog s q))
       (fun _ hp ↦ by
         obtain ⟨⟨W, hW⟩, hd⟩ := hp
         exact ⟨W, hW, by rintro _ ⟨q, hq, rfl⟩ hin; exact hd q hq hin⟩)
       (fun _ _ h ↦ h) le_rfl he.2.1 le_rfl).bind' fun cl ↦
-    if hcl : cl.length ≤ 200 then
+    if hcl : cl.length ≤ 209 then
       (Spec.exPre fun pt ↦ pubPart input hs hSL hL hT cl hcl pt).mono
         (fun h hp ↦ tablePost_pubPre prog s (candsS prog s S) input (CS prog s S)
           (fun _ q hq _ _ ↦ ⟨q, hq, rfl⟩) cl h hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl

@@ -12,12 +12,12 @@ The symbolic states the chains' proof starts blocks from and the executor's resu
 ends in (`after`). The blocks of a step run in the frame (`Run.frameState`); where the proof knows
 the hasher's `buf_len` or a count, the start state holds it as a literal, so the executor folds the
 inlined absorbs' loops to one turn and their branches: the dead `keccak_f` calls (`b16`, `b25`,
-`b34`) and `slice_index_fail` (`b44`, `b80`) are never taken.
+`b34`) and `slice_index_fail` (`b44`) are never taken.
 
-- `b12` reads chain `i`'s digit at `1880 + i` and its value at `3824 + 18 i`: the frame with the
-  bounds `i < 72` and `9 i < 640` on RAX and on `9 i` (`nine`), so the executor reads them by index.
-- `b11` stores the chain's end at `1952 + 18 i` (`344(%rsp)` holds `9 i`): region 0 the frame's
-  first 1952 bytes, region 1 the end (the alias of RSP plus `18 i`, less 1952).
+- `b12` reads chain `i`'s digit at `72 + i` and its value at `4976 + 20 i`: the frame with the
+  bounds `i < 80` and `5 i < 400` on RAX and on `5 i` (`five`), so the executor reads them by index.
+- `b11` stores the chain's end at `2736 + 20 i` (`256(%rsp)` holds `5 i`): region 0 the frame's
+  first 2736 bytes, region 1 the end (the alias of RSP plus `20 i`, less 2736).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Chains
@@ -41,47 +41,52 @@ theorem exec_after {ds ds' : List Directive} {S S₁ : SState} {x : Exit}
 /-- A literal 64-bit word in the frame. -/
 def litW (off v : Nat) : Write := ⟨0, off, 8, .lit v⟩
 
-/-- `9 i`, as `b12` computes it from RAX (`lea (%rax,%rax,8)`). -/
-def nine : Sym := .bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rax) (.lit 8))
+/-- `5 i`, as `b12` computes it from RAX (`lea (%rax,%rax,4)`). -/
+def five : Sym := .bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rax) (.lit 4))
 
-/-- At `b12` (a chain's head): RAX the chain `i < 72`, `9 i < 640`. -/
-def sHead : SState := Run.frameState [] (bounds := [(.reg .rax, 72), (nine, 640)])
+/-- At `b12` (a chain's head): RAX the chain `i < 80`, `5 i < 400`. -/
+def sHead : SState := Run.frameState [] (bounds := [(.reg .rax, 80), (five, 400)])
 
-/-- At `b14` (a step's head): R12 `memset`. -/
-def sStep : SState := Run.frameState [(.r12, .label "memset")]
+/-- At `b14` (a step's head): RBP `memset`. -/
+def sStep : SState := Run.frameState [(.rbp, .label "memset")]
 
-/-- After the hasher's `memset`: RBP `P`'s address, R13 the hasher's buffer, `buf_len` zero. -/
+/-- After the hasher's `memset`: R15 `P`'s address, R13 the hasher's buffer, R12 `memcpy`,
+`buf_len` zero. -/
 def sP : SState :=
-  { Run.frameState [(.rbp, .ptr 0 74), (.r13, .ptr 0 552)] with mem := [litW 688 0] }
+  { Run.frameState [(.r15, .ptr 0 172), (.r13, .ptr 0 1336), (.r12, .label "memcpy")]
+      with mem := [litW 1472 0] }
 
-/-- After the address's `memcpy`: the loop's registers, `buf_len` 18 before its count. -/
+/-- After the address's `memcpy`: the loop's registers, `buf_len` 20 before its count. -/
 def sA : SState :=
-  { Run.frameState [(.rbp, .lit 22), (.r13, .lit 22), (.r12, .label "memcpy")]
-      with mem := [litW 688 18] }
+  { Run.frameState [(.rbp, .lit 22), (.r15, .lit 22), (.r13, .ptr 0 1336),
+      (.r12, .label "memcpy")] with mem := [litW 1472 20] }
 
-/-- After the value's `memcpy`: the loop's registers, `buf_len` 40 before its count. -/
+/-- After the value's `memcpy`: the loop's registers, `buf_len` 42 before its count. -/
 def sB : SState :=
-  { Run.frameState [(.rbp, .lit 18), (.r13, .lit 18), (.r12, .label "memcpy")]
-      with mem := [litW 688 40] }
+  { Run.frameState [(.rbp, .lit 20), (.r15, .lit 20), (.r13, .ptr 0 1336),
+      (.r12, .label "memcpy")] with mem := [litW 1472 42] }
 
-/-- After the state's copy: R14 `buf_len`, 58, R12 `memcpy`. -/
-def sC : SState := Run.frameState [(.r14, .lit 58), (.r12, .label "memcpy")]
+/-- After the state's copy: RBX the copy, R14 `buf_len`, 62, R13 the buffer, R12 `memcpy`. -/
+def sC : SState :=
+  Run.frameState [(.rbx, .ptr 0 432), (.r13, .ptr 0 1336), (.r14, .lit 62),
+    (.r12, .label "memcpy")]
 
-/-- After the block's `memset`: R13 the block, RBX `memcpy`, R14 58. -/
+/-- After the block's `memset`: R15 the block, R13 the buffer, R14 62, R12 `memcpy`. -/
 def sD : SState :=
-  Run.frameState [(.r13, .ptr 0 200), (.rbx, .label "memcpy"), (.r14, .lit 58)]
+  Run.frameState [(.r15, .ptr 0 296), (.r13, .ptr 0 1336), (.r14, .lit 62),
+    (.r12, .label "memcpy")]
 
-/-- After the block's `memcpy`: R14 58, RBP the state's copy. -/
-def sE : SState := Run.frameState [(.r14, .lit 58), (.rbp, .ptr 0 1648)]
+/-- After the block's `memcpy`: R14 62, RBX the state's copy. -/
+def sE : SState := Run.frameState [(.r14, .lit 62), (.rbx, .ptr 0 432)]
 
 /-- After `keccak_f`, and at `b13` and `b43`. -/
 def sG : SState := Run.frameState []
 
-/-- The address `b11` stores the chain's end at, less 1952: RSP plus `2 * 344(%rsp)`. -/
-def endAddr : Sym := .bin .add .W64 (.ptr 0 0) (.bin .mul .W64 (.load 0 344 8) (.lit 2))
+/-- The address `b11` stores the chain's end at, less 2736: RSP plus `4 * 256(%rsp)`. -/
+def endAddr : Sym := .bin .add .W64 (.ptr 0 0) (.bin .mul .W64 (.load 0 256 8) (.lit 4))
 
-/-- At `b11`: the frame's first 1952 bytes, the chain's end. -/
-def s11 : SState := init [1952, 18] [(.rsp, .ptr 0 0)] [] [] [(endAddr, 1, -1952)]
+/-- At `b11`: the frame's first 2736 bytes, the chain's end. -/
+def s11 : SState := init [2736, 20] [(.rsp, .ptr 0 0)] [] [] [(endAddr, 1, -2736)]
 
 end
 

@@ -4,11 +4,8 @@ use super::MAX_RECURSIONS;
 use super::child::{MU_CAP, QUERY_WINDOW_BITS, STREAM_CAP, block_groups, col_groups, merkle_cap_depth, whir_levels};
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::RECURSION_AGG_LABEL;
-use super::hints::{DIGIT_GROUP, LX_WINDOW, SP_ROOTS, SP_WOTS_BLOCKS, SP_WOTS_STREAM, WOTS_BLOCKS, WOTS_STREAM};
-use super::statement::{
-    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_INPUT, LX_CLAIM_HINT, SP_CLAIM_HINT, STATEMENT_HEADER, frame_cells,
-    lean_sphincs_claim_constants, lean_xmss_claim_constants, lean_xmss_frame_cell,
-};
+use super::hints::{DIGIT_GROUP, GRID0, LX_LAST, LX_WINDOW, SP_LAST, SP_ROOTS_LAST, SP_WOTS_BLOCKS, WOTS_BLOCKS};
+use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, STATEMENT_HEADER, frame_parts};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::RATE_SCALARS;
 use fiat_shamir_prover::merkle::hash_to_scalars;
@@ -294,11 +291,9 @@ fn constants(ph: &mut Placeholders) {
         ("W", &lx::W),
         ("DIGIT_GROUP", &DIGIT_GROUP),
         ("V", &lx::V),
-        ("CLAIM_INPUT", &CLAIM_INPUT),
-        ("LX_CLAIM_HINT", &LX_CLAIM_HINT),
-        ("SP_CLAIM_HINT", &SP_CLAIM_HINT),
-        ("HI32_X16", &(y_tower * F192::from(g_pow(16))).inv()),
-        ("WOTS_STREAM", &WOTS_STREAM),
+        ("CLAIM_HINT", &CLAIM_HINT),
+        ("GRID0", &GRID0),
+        ("LX_LAST", &LX_LAST),
         ("WOTS_BLOCKS", &WOTS_BLOCKS),
         ("LX_TARGET_SUM", &lx::TARGET_SUM),
         ("LX_HEIGHT", &lean_xmss::LOG_LIFETIME),
@@ -310,11 +305,11 @@ fn constants(ph: &mut Placeholders) {
         ("SP_TARGET_SUM", &sp::TARGET_SUM),
         ("SP_V", &sp::V),
         ("SP_CHAIN_STEPS", &(sp::CHAIN_LEN - 1)),
-        ("SP_WOTS_STREAM", &SP_WOTS_STREAM),
+        ("SP_LAST", &SP_LAST),
         ("SP_WOTS_BLOCKS", &SP_WOTS_BLOCKS),
         ("SP_FORS_TREES", &sp::FORS_TREES),
         ("SP_FORS_HEIGHT", &sp::FORS_HEIGHT),
-        ("SP_ROOTS", &SP_ROOTS),
+        ("SP_ROOTS_LAST", &SP_ROOTS_LAST),
     ];
     for &(name, value) in constants {
         ph.set(name, value);
@@ -960,24 +955,16 @@ fn signature_placeholders(ph: &mut Placeholders) {
                 .sum::<usize>()
         }),
     );
-    // leanXMSS: FRAME's lanes 8 and 9 of the message digest's block, the cell no claim carries, and a node's and the
-    // leaf's type as lane 3 holds it, its byte 3.
-    ph.set("LX_FRAME", lean_xmss_frame_cell());
-    // The constant bytes of a claim's cells 4, 5 and 7: FRAME's first and last bytes, the zero leaf index and padding.
-    let constants = lean_xmss_claim_constants();
-    ph.set("LX_D3_FRAME", constants[4]);
-    ph.set("LX_M0_FRAME", constants[5]);
-    ph.set("LX_PAD7", constants[7]);
-    ph.set("LX_NODE_TYPE", u64::from(lx::ADRS_TREE) << 24);
-    ph.set("LX_LEAF_TYPE", u64::from(lx::ADRS_WOTS_PK) << 24);
-
-    // leanSPHINCS: FRAME's cells, and each type as lane 3 holds it, its byte 3.
-    let [frame_0, frame_1] = frame_cells(&sp::FRAME);
-    ph.set("SP_FRAME_0", frame_0);
-    ph.set("SP_FRAME_1", frame_1);
-    let constants = lean_sphincs_claim_constants();
-    ph.set("SP_D3_FRAME", constants[4]);
-    ph.set("SP_PAD7", constants[7]);
+    // Both schemes' FRAME as the message digest's input holds it (`frame_parts`).
+    for (name, frame) in [("LX", &lx::FRAME), ("SP", &sp::FRAME)] {
+        let (first, rest) = frame_parts(frame);
+        ph.set(&format!("{name}_FRAME0"), first);
+        ph.set(&format!("{name}_FRAME"), rest);
+    }
+    // Each address type where a hash's cell 1 holds it, byte 13: its high limb's bit 40.
+    let type_cell = |t: u8| F192::new(0, u64::from(t) << 40, 0);
+    ph.set("LX_LEAF_TYPE", type_cell(lx::ADRS_WOTS_PK));
+    ph.set("LX_NODE_TYPE", type_cell(lx::ADRS_TREE));
     for (name, t) in [
         ("SP_PK_TYPE", sp::ADRS_WOTS_PK),
         ("SP_TREE_TYPE", sp::ADRS_TREE),
@@ -985,6 +972,6 @@ fn signature_placeholders(ph: &mut Placeholders) {
         ("SP_ROOTS_TYPE", sp::ADRS_FORS_ROOTS),
         ("SP_ENC_TYPE", sp::ADRS_ENCODING),
     ] {
-        ph.set(name, u64::from(t) << 24);
+        ph.set(name, type_cell(t));
     }
 }

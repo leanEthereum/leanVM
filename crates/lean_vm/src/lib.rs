@@ -59,7 +59,7 @@ pub fn __map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T>
 /// Calls run one at a time: a second waits for the first.
 ///
 /// # WARNING
-/// - Signatures and children must be valid (children checked with [`AggregateProof::verify`]): otherwise proving fails.
+/// - Children must be valid, checked with [`AggregateProof::verify`]: an invalid one can make proving fail.
 pub fn aggregate(
     children: &[(AggregateClaims, AggregateProof)],
     raw_lean_xmss: Vec<(LeanXmssPublicKey, ::lean_xmss::Message, LeanXmssSignature)>,
