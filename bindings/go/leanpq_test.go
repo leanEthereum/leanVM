@@ -45,7 +45,10 @@ func TestSignAndVerify(t *testing.T) {
 	if XmssVerify(xmssPublicKey, other, xmssSignature) == nil {
 		t.Fatal("leanXMSS signature must not verify under another message")
 	}
-	// The signature's first four bytes are its leaf index: another one does not verify.
+	// The signature's first four bytes are its leaf index, little-endian: another one does not verify.
+	if !bytes.Equal(xmssSignature[0:4], []byte{3, 0, 0, 0}) {
+		t.Fatalf("leanXMSS signature starts with %x, want the leaf index 3", xmssSignature[0:4])
+	}
 	moved := xmssSignature
 	moved[0] = 4
 	if err := XmssVerify(xmssPublicKey, message, moved); err == nil || err.Error() != "leanpq: leanXMSS signature at leaf index 4 does not verify" {
@@ -355,11 +358,18 @@ func TestAggregateAFourByteLeafIndex(t *testing.T) {
 	}
 	aggregate.Close()
 	// The leaf index is the signature's first four bytes, little-endian: one more is refused.
+	if !bytes.Equal(signature[0:4], []byte{0x19, 0x7E, 0xC3, 0xA5}) {
+		t.Fatalf("leanXMSS signature starts with %x, want the leaf index 0xA5C37E19 little-endian", signature[0:4])
+	}
 	moved := signature
 	moved[0]++
-	if refused, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, moved}}, nil); err == nil {
+	refused, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, moved}}, nil)
+	if err == nil {
 		refused.Close()
 		t.Fatal("aggregation accepted a signature at the wrong leaf index")
+	}
+	if err.Error() != "leanpq: a raw signature is invalid" {
+		t.Fatalf("aggregation refused the wrong leaf index with %q", err)
 	}
 }
 

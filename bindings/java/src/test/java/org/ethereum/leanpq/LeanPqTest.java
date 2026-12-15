@@ -23,7 +23,8 @@ class LeanPqTest {
             assertEquals(2264, xmssSignature.length);
             assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, xmssSignature));
             assertFalse(LeanPq.xmssVerify(xmss.publicKey(), other, xmssSignature));
-            // The signature's first four bytes are its leaf index: changing them refuses it.
+            // The signature's first four bytes are its leaf index, little-endian: changing them refuses it.
+            assertArrayEquals(new byte[] {7, 0, 0, 0}, Arrays.copyOfRange(xmssSignature, 0, 4));
             byte[] moved = xmssSignature.clone();
             moved[0] = 8;
             assertFalse(LeanPq.xmssVerify(xmss.publicKey(), message, moved));
@@ -168,8 +169,9 @@ class LeanPqTest {
             // The leaf index is the signature's first four bytes, little-endian: one more is refused.
             byte[] moved = signature.clone();
             moved[0]++;
-            assertThrows(LeanPqException.class, () -> LeanPq.aggregate(
-                List.of(), List.of(new SignedMessage(key, signed, moved)), List.of()));
+            assertArrayEquals(new byte[] {0x19, 0x7E, (byte) 0xC3, (byte) 0xA5}, Arrays.copyOfRange(signature, 0, 4));
+            assertEquals("a raw signature is invalid", assertThrows(LeanPqException.class, () -> LeanPq.aggregate(
+                List.of(), List.of(new SignedMessage(key, signed, moved)), List.of())).getMessage());
         }
     }
 
