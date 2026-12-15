@@ -113,7 +113,7 @@ theorem sp_digits_nibbles {P : HashInput} (layer tree leaf : ℕ) {M counter : H
   have hi : i < 40 := List.mem_range.mp hi
   have hd := length_digestBytes (digestOf o)
   have hk : i / 2 < (digestBytes (digestOf o)).length := by omega
-  have hb := ofBigEndian_div_mod (digestBytes (digestOf o)) hk
+  have hb := toNat_div_mod (digestBytes (digestOf o)) hk
   rw [hd] at hb
   have hv : (outputValue o).getD (i / 2) 0 = (digestBytes (digestOf o))[i / 2] := by
     rw [outputValue_eq_take, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left (by omega),

@@ -295,7 +295,7 @@ theorem shClaimHint_eq : Prover.claimHint (shRoot pk) (shP pk) (shMsg m) = hintL
   have hP := length_shP (pk := pk)
   have hR := length_shRoot (pk := pk)
   have hM := length_shMsg (m := m)
-  simp [Prover.claimHint, Sphincs.OverPermutation.chunks, hP, hM, hintList, shHint, shPn, sph_lowBytesWord_eq, List.range_succ,
+  simp [Prover.claimHint, HashSig.chunks, hP, hM, hintList, shHint, shPn, sph_lowBytesWord_eq, List.range_succ,
     List.take_of_length_le, hR]
 
 theorem shHintE_get (i : ℕ) : shHintE pk m i = (hintList (shHint pk m)).getD i 0 := by

@@ -39,7 +39,7 @@ leaf index (`sig.bytes` from `0`, 4 bytes), the randomizer, the chain values and
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Semantics HashSig HashSig.OverPermutation LeanXmss LeanXmss.Verification
+open LeanVM.Semantics HashSig HashSig.OverPermutation LeanXmss LeanXmss.Fields
 open LeanVM.Protocol.KeccakHash
 
 @[expose] public section
@@ -128,10 +128,11 @@ theorem xEnd_recover (P : PublicParameter) (e : LeafIndex) (i : ChainIndex)
         (littleEndianBytes 20 x) =
       littleEndianBytes 20 (Id.run (recoverChain (m := Id) keccakF1600 P e i digit x)) := by
   have hd := digit.isLt
-  have h4 : chainLength = 4 := rfl
+  have h4 : LeanXmss.chainLength = 4 := rfl
+  have h4' : HashSig.chainLength = 4 := rfl
   refine (kWalk_chain (pre := xChainPre (littleEndianBytes 20 P) e.val i.val) (key := e) (i := i)
     (fun j _ => rfl) digit.val (3 - digit.val) (by omega) x).trans ?_
-  have : chainLength - 1 - digit.val = 3 - digit.val := by omega
+  have : LeanXmss.chainLength - 1 - digit.val = 3 - digit.val := by omega
   simp only [recoverChain, this]
 
 /-! ## The path -/
@@ -179,7 +180,7 @@ theorem xmssDigest_bytes (P : PublicParameter) (root : Digest) (e : LeafIndex) (
       xDigestBytes (littleEndianBytes 20 σ.randomizer) (littleEndianBytes 20 P)
         (littleEndianBytes 20 root) msg e.val := by
   show littleEndianBytes 20 (truncateHash (Id.run (keccakHash (m := Id) keccakF1600
-    (digestInput σ.randomizer P root msg e)))) = _
+    (digestInputFields σ.randomizer P root msg e)))) = _
   rw [le20_keccakHash]
   rfl
 

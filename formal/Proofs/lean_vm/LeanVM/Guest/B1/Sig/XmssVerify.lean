@@ -169,7 +169,7 @@ theorem xmss_verify_fields_iff (pk : PublicKey) (msg : Message) (σ : SignatureF
       Codeword.Valid (xmssDigest pk.fields.parameter pk.fields.root σ.leafIndex σ msg) ∧
         xmssRoot pk.fields.parameter σ.leafIndex σ
           (xmssDigest pk.fields.parameter pk.fields.root σ.leafIndex σ msg) = pk.fields.root := by
-  rw [verifyWithKeccak, Verification.verify, SignatureFields.toSignature_fields]
+  rw [verifyWithKeccak, Fields.verify, SignatureFields.toSignature_fields]
   exact xmss_verifyFields_iff pk.fields msg σ
 
 /-- **leanXMSS verification with Keccak-256**, of any key and signature: through their fields. -/

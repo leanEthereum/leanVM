@@ -600,7 +600,7 @@ theorem spDigCmd_holds : Cmd.Sat rd (sphHonest pk m σ rd bb p) spDigCmd := by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   · simp [shInput, Sphincs.OverPermutation.messageDigestInput, length_shR, length_shP, length_shRoot, length_shMsg,
-      (HashSig.frame Sphincs.contextString), Sphincs.contextString]
+      HashSig.frame, Sphincs.contextString]
 
 end P
 

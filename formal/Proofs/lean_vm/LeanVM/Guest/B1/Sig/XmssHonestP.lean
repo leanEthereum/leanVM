@@ -47,14 +47,14 @@ theorem xd_len_R : (xdR sig).length = 20 := by
   simp [xdR, h]
 
 /-- **The claim's hint**, word by word. -/
-theorem claimHint_eq {root P msg : List UInt8} (hp : P.length = 20) (hm : msg.length = 40) :
+theorem claimHint_eq {root P msg : List UInt8} :
     claimHint root P msg = [lowBytesWord (P.take 4), lowBytesWord ((P.drop 4).take 4),
       lowBytesWord ((P.drop 8).take 4), lowBytesWord ((P.drop 12).take 4),
       lowBytesWord ((P.drop 16).take 4), lowBytesWord (root.drop 16), lowBytesWord (root.take 8),
       lowBytesWord ((root.drop 8).take 8), lowBytesWord (msg.take 8),
       lowBytesWord ((msg.drop 8).take 8), lowBytesWord ((msg.drop 16).take 8),
       lowBytesWord ((msg.drop 24).take 8), lowBytesWord ((msg.drop 32).take 8)] := by
-  simp [claimHint, Sphincs.OverPermutation.chunks, hp, hm, List.range_succ]
+  simp [claimHint, HashSig.chunks, List.range_succ]
 
 theorem chunk_length {l : List UInt8} {k i : ℕ} (h : k * (i + 1) ≤ l.length) :
     ((l.drop (k * i)).take k).length = k := by
@@ -154,7 +154,7 @@ theorem xdHint_msgBytes : (xdHint pk m).msgBytes = m.bytes.toList := by
 /-- **The hint's words**: the claim's hint, `R`'s last four bytes. -/
 theorem xdHint_words : (xdHint pk m).Words (fun i ↦ xHonestAt rd p pk e m sig (.h i))
     (xHonestAt rd p pk e m sig (.rnd 1)) (lowNum (((xdR sig).drop 16).take 4)) := by
-  have hc := claimHint_eq (root := xdRoot pk) (xd_len_P (pk := pk)) (xd_len_msg (m := m))
+  have hc := claimHint_eq (root := xdRoot pk) (P := xdP pk) (msg := m.bytes.toList)
   have hH : ∀ i, xHonestAt rd p pk e m sig (.h i) = (claimHint (xdRoot pk) (xdP pk) m.bytes.toList).getD i 0 :=
     fun _ ↦ rfl
   have lw : ∀ (c : List UInt8), c.length ≤ 8 → lowBytesWord c = word (lowNum c) 0 := fun c hc ↦
@@ -197,7 +197,7 @@ theorem isInK_getD {l : List E} (h : ∀ x ∈ l, IsInK x) (i : ℕ) : IsInK (l.
 
 theorem xdH_inK (i : ℕ) : IsInK (xdH pk m i) := by
   unfold xdH
-  rw [claimHint_eq (xd_len_P (pk := pk)) (xd_len_msg (m := m))]
+  rw [claimHint_eq]
   refine isInK_getD ?_ i
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   exact ⟨isInK_lowBytesWord _, isInK_lowBytesWord _, isInK_lowBytesWord _, isInK_lowBytesWord _,
@@ -267,7 +267,7 @@ theorem zero_shr16 : ((word 0 0 : E).limb 1).lane >>> 16 = 0 := by decide
 
 theorem xdH_slotTail {i : ℕ} (hi : i < 6) : SlotTail (xdH pk m i) := by
   unfold xdH
-  rw [claimHint_eq (xd_len_P (pk := pk)) (xd_len_msg (m := m))]
+  rw [claimHint_eq]
   have hr : ((xdRoot pk).drop 16).length ≤ 4 := by simp [xd_len_root]
   interval_cases i <;> exact slotTail_lowBytesWord (by simp [xd_len_root])
 

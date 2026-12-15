@@ -14,6 +14,8 @@ import LeanVM.Guest.B1.Main.Decode
 public import LeanVM.Guest.B1.Main.World
 import LeanVM.Guest.B1.Main.Basic
 import LeanVM.Guest.B1.Digest.Range
+import Common.LeanXmss.Bridge
+import Common.LeanSphincs.Bridge
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -509,6 +511,7 @@ theorem xmss_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hraw
   rw [List.mem_range, nRawX_eq] at hj
   obtain ⟨s, -, -, hout⟩ := rawX_of_out hm (cw.xmss _ (MF.rawx j hj).1) _ _ _ _ rfl
+  rw [LeanXmss.verify_eq_verifyWithKeccak]
   exact hout.2
 
 omit MF hW in
@@ -526,6 +529,7 @@ theorem sphincs_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
   rw [l3Args, MF.spcov] at hc
   obtain ⟨s, -, -, hout⟩ := rawS_of_out hm hc
   rw [e]
+  rw [Sphincs.verify_eq_verifyWithKeccak]
   exact hout.2 hm MF.bytes
 
 include hK

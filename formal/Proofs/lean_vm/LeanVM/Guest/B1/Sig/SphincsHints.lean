@@ -67,24 +67,26 @@ theorem length_sigBytes (σ : Sphincs.Signature) : σ.bytes.toList.length = 6772
   rw [Vector.length_toList]
   rfl
 
-theorem length_messageDigest (R P root M : HashSig.HashInput) :
-    (Id.run (Sphincs.OverPermutation.messageDigest (m := Id) keccakF1600 R P root M)).2.length = 17 := by
-  simp [Sphincs.OverPermutation.messageDigest, Sphincs.forsTreeCount]
+theorem length_messageDigest (R P root : HashSig.HashInput) (M : HashSig.Message) :
+    (Sphincs.messageDigest R P root M).2.length = 17 := by
+  simp [Sphincs.messageDigest, HashSig.base2b, Sphincs.forsTreeCount]
 
-theorem length_openings (σ : Sphincs.Signature) :
-    (Sphincs.OverPermutation.chunks (List.take (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes))
-      (List.drop HashSig.valueBytes σ.bytes.toList))
-      ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes)).length = 17 := by
-  have : Sphincs.signatureByteCount = 6772 := rfl
-  simp [Sphincs.OverPermutation.chunks, this, Sphincs.forsTreeCount, Sphincs.forsTreeHeight, HashSig.valueBytes]
+theorem length_openings (σ : Sphincs.Signature) : σ.forsOpenings.length = 17 := by
+  simp [Sphincs.Signature.forsOpenings, HashSig.chunks, Sphincs.forsTreeCount]
 
-theorem flatMap_const_len {α β γ : Type} (L : List γ) :
-    ∀ (l : List α) (l' : List β), l.length = l'.length → l.flatMap (fun _ => L) = l'.flatMap (fun _ => L)
-  | [], [], _ => rfl
-  | _ :: l, _ :: l', h => by
-    simp only [List.flatMap_cons]
-    rw [flatMap_const_len L l l' (by simpa using h)]
-  | [], _ :: _, h | _ :: _, [], h => by simp at h
+/-- A fold that appends one entry per step grows by the list's length. -/
+theorem length_foldl_fst {α β γ : Type} (f : List α × β → γ → List α × β)
+    (hf : ∀ a x, (f a x).1.length = a.1.length + 1) (l : List γ) (init : List α × β) :
+    (l.foldl f init).1.length = init.1.length + l.length := by
+  induction l generalizing init with
+  | nil => simp
+  | cons x l ih => rw [List.foldl_cons, ih, hf]; simp; omega
+
+theorem flatMap_const_eq {α γ : Type} (L : List γ) (l : List α) :
+    l.flatMap (fun _ => L) = (List.replicate l.length L).flatten := by
+  induction l with
+  | nil => rfl
+  | cons _ l ih => simp [List.flatMap_cons, ih, List.replicate_succ]
 
 /-! ## The order -/
 
@@ -92,11 +94,9 @@ theorem flatMap_const_len {α β γ : Type} (L : List γ) :
 theorem sphincsHints_names (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) :
     (Prover.sphincsHints pk m σ).map (·.1) = sphHintNames := by
   simp only [Prover.sphincsHints]
-  simp [List.zipIdx, sphHintNames, slNames, List.map_flatMap]
-  rw [flatMap_const_len _ _ (List.range spTrees)]
-  · simp [List.range_succ]
-  · rw [List.length_zip, length_messageDigest, length_openings, List.length_range]
-    rfl
+  simp [sphHintNames, slNames, List.map_flatMap, flatMap_const_eq]
+  rw [length_foldl_fst _ (fun a x => by simp), length_openings, length_messageDigest]
+  simp [List.range_succ, Sphincs.layerHeights, List.replicate_succ, spTrees]
 
 /-- **`verify_lean_sphincs` pops the hints' streams in the hints' order**, for any names, given the
 streams of its calls' entries. -/

@@ -88,7 +88,7 @@ variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {s
 theorem xh_claimHint :
     (List.range (guest_const% CLAIM_HINT)).map (fun i => xHonestAt rd p pk e m sig (.h i)) =
       claimHint (xdRoot pk) (xdP pk) m.bytes.toList :=
-  xp_map_getD_range _ 0 (by rw [claimHint_eq xd_len_P xd_len_msg]; rfl)
+  xp_map_getD_range _ 0 (by rw [claimHint_eq]; rfl)
 
 theorem xh_randHint :
     (List.range 2).map (fun j => xHonestAt rd p pk e m sig (.rnd j)) = randomizerHint (xdR sig) :=
@@ -181,7 +181,7 @@ def xmssPops (pk : PublicKey) (m : Message) (sig : Signature) : List Pop :=
 
 /-- **The guest's pops are the hints, stream by stream.** -/
 theorem xmssPops_sameStreams (pk : PublicKey) (m : Message) (sig : Signature) :
-    SameStreams (xmssPops pk m sig) (xmssHints pk.fields m sig.fields) :=
+    SameStreams (xmssPops pk m sig) (xmssHintsFields pk.fields m sig.fields) :=
   SameStreams.of_eq (xmssHints_eq pk sig.fields.leafIndex m sig rfl).symm
 
 end

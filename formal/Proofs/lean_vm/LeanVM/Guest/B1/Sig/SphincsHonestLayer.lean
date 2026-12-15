@@ -72,6 +72,8 @@ theorem slPops_honest (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = t
   · refine Prod.ext rfl ?_
     show (List.range (2 * spV)).map (fun j => slotCell (D.values.getD (j / 2) []) (j % 2)) = _
     rw [show 2 * spV = 2 * 40 from rfl, map_slots_flatMap (fun z => D.values.getD z [])]
+    show _ = (HashSig.chunks Sphincs.chainCount HashSig.valueBytes ((shPart σ l).drop 4)).flatMap Prover.bytesCells
+    rw [shValues_eq hl]
     show _ = D.values.flatMap Prover.bytesCells
     conv_rhs => rw [← map_getD_range' D.values [] hvl]
     rw [List.flatMap_map]

@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Sig.XmssHonestCells
 public import LeanVM.Guest.B1.Sig.XmssWots
 public import Spec.Guest.Prover
+public import LeanVM.Guest.XmssFields
 import Common.LeanXmss.Codec
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
@@ -92,7 +93,7 @@ theorem finRange_flatMap_val {α : Type} (n : ℕ) (g : ℕ → List α) :
   rw [List.flatMap_def, List.flatMap_def, finRange_map_val n g]
 
 /-- The digest, as bytes. -/
-theorem xdD_digest : littleEndianBytes 20 (Id.run (Verification.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) =
+theorem xdD_digest : littleEndianBytes 20 (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) =
     xdD pk e m sig := by
   have h := xmssDigest_bytes pk.fields.parameter pk.fields.root e sig.fields m
   refine h.trans ?_
@@ -100,26 +101,26 @@ theorem xdD_digest : littleEndianBytes 20 (Id.run (Verification.messageDigest (m
   rfl
 
 theorem xdDigit_eq (i : ChainIndex) :
-    (digestDigits (Id.run (Verification.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) i).val =
+    (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) i).val =
       xDigit (xdD pk e m sig) i.val := by
   exact (digestDigits_xDigit _ i).trans (congrArg (fun L ↦ xDigit L i.val) (xdD_digest pk e m sig))
 
 theorem xdEnd_eq (i : ChainIndex) :
-    littleEndianBytes 20 (Id.run (Verification.recoverChain (m := Id) keccakF1600 pk.fields.parameter e i
-      (digestDigits (Id.run (Verification.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) i)
+    littleEndianBytes 20 (Id.run (Fields.recoverChain (m := Id) keccakF1600 pk.fields.parameter e i
+      (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) i)
       (sig.fields.chainValues i))) = xdEnd pk e m sig i.val := by
   rw [← xEnd_recover, xdDigit_eq, pk_parameter_bytes, sig_value_bytes]
   rfl
 
 theorem xdEnds_eq : List.flatMap (littleEndianBytes 20)
-    (List.map (fun i : ChainIndex ↦ Id.run (Verification.recoverChain (m := Id) keccakF1600
+    (List.map (fun i : ChainIndex ↦ Id.run (Fields.recoverChain (m := Id) keccakF1600
       pk.fields.parameter e i
-      (digestDigits (Id.run (Verification.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) i)
+      (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) i)
       (sig.fields.chainValues i))) (List.finRange chainCount)) = xdEnds pk e m sig := by
   rw [List.flatMap_def, List.map_map]
   have h : (List.finRange chainCount).map ((littleEndianBytes 20) ∘ fun i : ChainIndex ↦
-      Id.run (Verification.recoverChain (m := Id) keccakF1600 pk.fields.parameter e i
-      (digestDigits (Id.run (Verification.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) i)
+      Id.run (Fields.recoverChain (m := Id) keccakF1600 pk.fields.parameter e i
+      (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) i)
       (sig.fields.chainValues i))) = (List.finRange chainCount).map
       (fun i : ChainIndex ↦ xdEnd pk e m sig i.val) :=
     List.map_congr_left fun i _ ↦ xdEnd_eq pk e m sig i
@@ -134,8 +135,8 @@ theorem list10_congr {α : Type} {a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 b1 b2 b3 b4 b5 
   rfl
 
 theorem xmssHints_eq (hidx : sig.fields.leafIndex = e) :
-    xmssHints pk.fields m sig.fields = xdHints pk e m sig := by
-  unfold xmssHints xdHints
+    xmssHintsFields pk.fields m sig.fields = xdHints pk e m sig := by
+  unfold xmssHintsFields xdHints
   simp only [hidx]
   refine list10_congr (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_)
     (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_)

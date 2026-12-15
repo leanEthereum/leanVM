@@ -358,7 +358,7 @@ theorem sp_messageDigest (hs : Cmd.SatList rd ρ sphincsRef) {index : ℕ} {indi
   have hlen : (Sphincs.OverPermutation.messageDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes (wnum (ρ (.rnd 1))) 4)
       (spHint ρ).pBytes (spHint ρ).rootBytes (spHint ρ).msgBytes).length < 136 := by
     simp [Sphincs.OverPermutation.messageDigestInput, length_pBytes, length_rootBytes, length_msgBytes, cellBytes, K.toBytes,
-      wordBytes_eq, (HashSig.frame Sphincs.contextString), Sphincs.contextString]
+      wordBytes_eq, HashSig.frame, Sphincs.contextString]
   have hrow := sp_digest_row (by rfl) hlen (sp_digest_block ho hrn (ρ (.rnd 0))) hk
   rw [messageDigest_eq, hR]
   show spMdOf (digestBytes (keccak256 _)) = _

@@ -26,8 +26,8 @@ FORS signature reaches a FORS key `M₀`, layer `l` reaches `M_{l+1}` from `M_l`
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Semantics Sphincs
-open HashSig (HashInput)
+open LeanVM.Semantics Sphincs Sphincs.OverPermutation
+open HashSig (HashInput valueBytes)
 
 @[expose] public section
 
@@ -65,7 +65,7 @@ theorem verifyBytes_of {pk msg R fors L0 L1 L2 : HashInput} (hpk : pk.length = 4
     Id.run (verifyBytes (m := Id) π pk msg (R ++ fors ++ L0 ++ L1 ++ L2)) = true := by
   have hs : (R ++ fors ++ L0 ++ L1 ++ L2).length = signatureByteCount := by
     simp [hR, hf, h0, h1, h2, signatureByteCount, layerHeights, valueBytes, forsTreeCount,
-      forsTreeHeight, chainCount]
+      forsTreeHeight, chainCount, forsOpeningBytes, layerBytes, List.range_succ]
   simp only [List.append_assoc] at hs ⊢
   have t0 : (R ++ (fors ++ (L0 ++ (L1 ++ L2)))).take valueBytes = R := List.take_left' hR
   have d0 : (R ++ (fors ++ (L0 ++ (L1 ++ L2)))).drop valueBytes = fors ++ (L0 ++ (L1 ++ L2)) :=

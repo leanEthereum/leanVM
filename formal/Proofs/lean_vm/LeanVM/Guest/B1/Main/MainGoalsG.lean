@@ -16,6 +16,7 @@ import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Protocol.Verifier.Load
 public import LeanVM.Guest.Data.NameStrings
 import Common.LeanXmss.Codec
+import Common.LeanXmss.Bridge
 import LeanVM.Guest.Memory.Uniform
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Da.Witness
@@ -310,7 +311,7 @@ theorem xs_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanXmssClaim × Lea
     (hi : i < (hRawX s w).length) :
     LeanXmss.verifyWithKeccak ((hRawX s w).getD i d0).1.1
       ((hRawX s w).getD i d0).1.2 ((hRawX s w).getD i d0).2 = true := by
-  rw [List.getD_eq_getElem _ _ hi]
+  rw [List.getD_eq_getElem _ _ hi, ← LeanXmss.verify_eq_verifyWithKeccak]
   exact hn.1.1 _ (List.getElem_mem hi)
 
 theorem xs_cover {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {i : ℕ}
