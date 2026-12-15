@@ -119,7 +119,7 @@ structure Run where
   sigB : List UInt8
   hpk : pkB.length = 40
   hmsg : msgB.length = 40
-  hsig : sigB.length = 2260
+  hsig : sigB.length = 2264
   k : Nat
 
 namespace Run
@@ -144,10 +144,10 @@ def sigPtr : BitVec 64 := reg r.m0 .rdx
 
 /-- The public key. -/
 def pk : PublicKey := PublicKey.fromBytes r.pkB
-/-- The leaf index `e`, `xmss_verify`'s fourth argument (`ecx`). -/
-def e : UInt32 := UInt32.ofNat (reg r.m0 .rcx).toNat
 /-- The parsed signature. -/
-def sig : Signature := Signature.fromBytes r.e r.sigB
+def sig : Signature := Signature.fromBytes r.sigB
+/-- The leaf index `e`. -/
+def e : UInt32 := r.sig.leafIndex
 /-- The public parameter `P`. -/
 def pp : List UInt8 := r.pk.publicParam
 /-- The message digest. -/
@@ -163,8 +163,8 @@ def Pre [Labels] : Prop :=
     Apart r.pkPtr 40 (stackBelow r.m0 xmssStack) (xmssStack + 8) ∧
     BytesAt r.m0.dmem r.msgPtr r.msgB ∧ NoWrap r.msgPtr 40 ∧
     Apart r.msgPtr 40 (stackBelow r.m0 xmssStack) (xmssStack + 8) ∧
-    BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 2260 ∧
-    Apart r.sigPtr 2260 (stackBelow r.m0 xmssStack) (xmssStack + 8) ∧
+    BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 2264 ∧
+    Apart r.sigPtr 2264 (stackBelow r.m0 xmssStack) (xmssStack + 8) ∧
     GotAt r.m0 xmssStack [] ["memcpy", "memset"]
 
 /-- **The frame's invariant**: RSP the base, the pushed registers in place, no byte changed
