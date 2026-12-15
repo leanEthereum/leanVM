@@ -28,7 +28,6 @@ theorem seg_b13 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     {x E : List UInt8} (hx : x.length = 80) (hE : E.length ≤ 1600) {pos i : Nat}
     (hpos : pos ≤ 2) {A v : List UInt8} (hA : A.length = 22) (hv : v.length = 20)
     {R : MachineState → Prop} {m : MachineData} (hK : Keep r x E m) (hP : Pos r m pos i)
-    (h21 : Run.RegIs m .X21 (r.off 472))
     (hz : BytesAt m.dmem (r.off 2856) (List.replicate 344 0))
     (hAd : BytesAt m.dmem (r.off 6144) A) (hval : BytesAt m.dmem (r.off 6112) v)
     (cont : StepCont r x E pos i (r.pp ++ A ++ v) R) :
@@ -38,8 +37,8 @@ theorem seg_b13 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     have := BytesAt.slice hz 336 8
     rw [r.off_add] at this
     exact this
-  have hm := match_withLit (match_frameS hpre hK (k := [(.X21, .ptr 0 472)])
-    ⟨known_ptr h21, trivial⟩) rfl hL0
+  have hm := match_withLit (match_frameS hpre hK (k := [])
+    trivial) rfl hL0
   refine blk r hp b13_in_code (List.cons_ne_nil _ _) run_b13 hwf hm fun st hm1 hpc ↦ ?_
   refine pc_at (a := r.pc b16Offset) ((pc_true hpc).trans (labelAt r hp b16_in_code rfl)) ?_
   refine blk r hp b16_in_code (List.cons_ne_nil _ _) (exec_after run_b13 run_b16) hwf hm1
@@ -68,17 +67,17 @@ theorem seg_b13 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
   have h0 : Run.RegIs st5.data .X0 (r.off 3076) := regIs_ptr hm5 rfl
   have h1 : Run.RegIs st5.data .X1 (r.off 6144) := regIs_ptr hm5 rfl
   have h2 := x2_eq hm5 (c := 22) rfl (by decide)
-  have h22 : Run.RegIs st5.data .X22 (BitVec.ofNat 64 22) := regIs_lit hm5 rfl
-  have h26 : Run.RegIs st5.data .X26 (BitVec.ofNat 64 22) := regIs_lit hm5 rfl
+  have h21 : Run.RegIs st5.data .X21 (BitVec.ofNat 64 22) := regIs_lit hm5 rfl
+  have h25 : Run.RegIs st5.data .X25 (BitVec.ofNat 64 22) := regIs_lit hm5 rfl
   have hP5 : Pos r st5.data (pos + 1) i := by
-    refine ⟨?_, regIs_reg hm5 rfl hP.x28,
+    refine ⟨?_, regIs_reg hm5 rfl hP.x26,
       r.bytesAt_kept hpre hm5 hwf (by rw [length_be32]; omega) hP.rev
         (by rw [length_be32]; decide +kernel)⟩
     unfold Run.RegIs
-    rw [hm5.regs .X19 _ rfl]
-    have h19 : (r.env m).regs .X19 = BitVec.ofNat 64 pos := hP.x19
+    rw [hm5.regs .X28 _ rfl]
+    have h28 : (r.env m).regs .X28 = BitVec.ofNat 64 pos := hP.x28
     sym_simp
-    rw [h19, BitVec.ofNat_add]
+    rw [h28, BitVec.ofNat_add]
   refine call_then hpc5 hc.memcpy (r.memcpy_pre hpre hK5.frame h0 h1 h2 (by decide) (by decide)
     (by decide)) fun st6 hpc6 hpost ↦ ?_
   obtain ⟨hc6, hout, hS⟩ := r.memcpy_out h0 h1 h2 hpost
@@ -93,7 +92,7 @@ theorem seg_b13 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (seg_b21 hp hc hpre hx hE hpos (PA := r.pp ++ A) (by simp [length_pp, hA]) hv hK6
       (Pos.of_call hpre hK5.frame hS (a := 3076) (n := 22) (by unfold Scratch; omega)
         (by decide) hout hP5)
-      (RegIs.of_saved hS rfl h22) (RegIs.of_saved hS rfl h26)
+      (RegIs.of_saved hS rfl h21) (RegIs.of_saved hS rfl h25)
       (kept (by len_tac) (by len_tac) hL20) (kept (by len_tac) (by len_tac) hA0')
       (BytesAt.cat hpp' hAd6 (by rw [length_pp]))
       (kept (by omega) (by omega) hval') cont)
@@ -104,11 +103,11 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     {x E : List UInt8} (hx : x.length = 80) (hE : E.length ≤ 1600) {pos i : Nat}
     (hpos : pos ≤ 2) {v : List UInt8} (hv : v.length = 20) {R : MachineState → Prop}
     {m : MachineData} (hK : Keep r x E m) (hP : Pos r m pos i) (_hi : i < 80)
-    (h21 : Run.RegIs m .X21 (r.off 472)) (hval : BytesAt m.dmem (r.off 6088) v)
+    (hval : BytesAt m.dmem (r.off 6088) v)
     (cont : StepCont r x E pos i (r.pp ++ adrs 0 r.e i.toUInt32 pos.toUInt32 ++ v) R) :
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc b12Offset⟩ := by
   have hwf := r.frame_wf hpre hK.frame (fun _ ↦ 0)
-  have hm := match_frameS hpre hK (k := [(.X21, .ptr 0 472)]) ⟨known_ptr h21, trivial⟩
+  have hm := match_frameS hpre hK (k := []) trivial
   refine blk r hp b12_in_code (List.cons_ne_nil _ _) run_b12 hwf hm fun st hm1 hpc ↦ ?_
   have hK1 := Keep.of_block hpre hx hE hK hm1 hwf (by decide +kernel)
   have hpay : BytesAt st.data.dmem (r.off 6112) v :=
@@ -124,11 +123,11 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (length_be32 _) (by decide) hK.be
   have p5 := frame_write_load hm1 (o := 6158) (o' := 456) (n := 4) (by decide) (by decide +kernel)
     (length_be32 _) (by decide) hP.rev
-  have p6 := frame_write_val hm1 (o := 6162) (n := 4) (v := .un .rev .W32 (.reg .X19)) (by decide)
+  have p6 := frame_write_val hm1 (o := 6162) (n := 4) (v := .un .rev .W32 (.reg .X28)) (by decide)
     (by decide +kernel)
-  have h19 : (r.env m).regs .X19 = BitVec.ofNat 64 pos := hP.x19
-  rw [show Sym.eval (r.env m) (.un .rev .W32 (.reg .X19)) =
-      UnOp.apply .rev .W32 ((r.env m).regs .X19) from rfl, h19, rev_bytes, BitVec.toNat_ofNat,
+  have h28 : (r.env m).regs .X28 = BitVec.ofNat 64 pos := hP.x28
+  rw [show Sym.eval (r.env m) (.un .rev .W32 (.reg .X28)) =
+      UnOp.apply .rev .W32 ((r.env m).regs .X28) from rfl, h28, rev_bytes, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt (by omega)] at p6
   have hadr : BytesAt st.data.dmem (r.off 6144) (adrs 0 r.e i.toUInt32 pos.toUInt32) := by
     rw [adrs_chain]
@@ -137,7 +136,6 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
   have h0 : Run.RegIs st.data .X0 (r.off 2856) := regIs_ptr hm1 rfl
   have h2 := x2_eq hm1 (c := 344) rfl (by decide)
   have hP1 := Pos.of_block hpre hm1 hwf rfl rfl (by decide +kernel) hP
-  have h21' : Run.RegIs st.data .X21 (r.off 472) := regIs_ptr hm1 rfl
   refine call_then hpc hc.memset (r.memset_pre hpre hK1.frame h0 h2 (by decide))
     fun st2 hpc2 hpost ↦ ?_
   obtain ⟨hz, hout, hS⟩ := r.memset_out h0 h2 hpost
@@ -151,7 +149,7 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (seg_b13 hp hc hpre hx hE hpos (length_adrs _ _ _ _) hv hK2
       (Pos.of_call hpre hK1.frame hS (a := 2856) (n := 344) (by unfold Scratch; omega)
         (by decide) hout hP1)
-      (RegIs.of_saved hS rfl h21') hz
+      hz
       (kept (by rw [length_adrs]; decide) (by rw [length_adrs]; decide) hadr)
       (kept (by omega) (by omega) hpay) cont)
 
