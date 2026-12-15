@@ -40,7 +40,7 @@ xmss_verify_checked:
 	b.ne	.LBB1_12
 	cbz	x5, .LBB1_14
 	cbz	x4, .LBB1_15
-	cmp	x5, #2260
+	cmp	x5, #2264
 	b.ne	.LBB1_14
 	stp	x29, x30, [sp, #-16]!
 	.cfi_def_cfa_offset 16
@@ -50,7 +50,6 @@ xmss_verify_checked:
 	.cfi_offset w29, -16
 	mov	x1, x2
 	mov	x2, x4
-	mov	w3, w6
 	bl	xmss_verify
 	cmp	x0, #1
 	cset	w0, ne
