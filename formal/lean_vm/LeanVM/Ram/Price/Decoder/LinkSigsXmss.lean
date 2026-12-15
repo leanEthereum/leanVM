@@ -522,7 +522,7 @@ theorem xMsgBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : S
 siblings'. -/
 theorem xmssBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
     (fo : Option K) :
-    xmssBytesR.c0.price T d L fo ≤ 388 * cW + 3200000 := by
+    xmssBytesRC.price T d L fo ≤ 388 * cW + 3200000 := by
   have f0 := xw_le h hT fo (j := 13) (by norm_num)
   have f1 := xw_le h hT fo (j := 14) (by norm_num)
   have dg := xDigestR_le h hT fo
@@ -537,7 +537,7 @@ theorem xmssBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : S
     xChainsOnto_le h hT fo (xDigestR_lt T d L fo) 80 0 tl (by norm_num)
   have hsb : ∀ tl, xSibsOnto.c0.price T d L fo 32 0 tl ≤ 32 * (2 * cW + 6500) + 100 := fun tl ↦
     xSibsOnto_le h hT fo 32 0 tl (by norm_num)
-  rw [xmssBytesR.c0.price_eq]
+  rw [xmssBytesRC.price_eq]
   bound_by [hb16, hb4, hch, hsb]
   link_norm
   omega

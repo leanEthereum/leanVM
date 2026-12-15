@@ -248,12 +248,13 @@ theorem decWitR_eq (bytecode : List K) :
   unfold decWitR decWitN decWit
   dsimp only
   rw [h1, rawXmssR_eq, rawSphincsR_eq, ← List.range_eq_range', ← List.range_eq_range']
-  simp only [xmssCheckR_eq, sphincsCheckR_eq hls]
+  simp only [xmssCheckR_eq]
+  simp only [sphincsCheckR_eq hls]
   rw [NodeWitness.mk.injEq]
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · rw [kidsR_eq hdl hls L, mw_eq d L, gLogR_eq hdl, ← List.range_eq_range']
     rfl
-  · simp only [l2ArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
+  · simp only [l2ArgsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
     rfl
   · simp only [l3ArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
     rfl

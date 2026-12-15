@@ -137,8 +137,10 @@ theorem length_encode_statement (s : NodeStatement) :
 theorem length_encode_xmssRaw (p : LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature) :
     (encode p).length = 2341 := by
   show (encode p.1 ++ (encode p.2.1.val ++ encode p.2.2.bytes)).length = 2341
-  rw [List.length_append, List.length_append, length_encode_xmssClaim, length_encode_bytes]
-  rfl
+  rw [List.length_append, List.length_append, length_encode_xmssClaim, length_encode_bytes,
+    show LeanXmss.signatureByteCount = 2260 from rfl]
+  have h : (encode (p.2.1 : ℕ)).length = 1 := rfl
+  omega
 
 theorem length_encode_sphincsRaw (p : LeanSphincsClaim × Sphincs.Signature) :
     (encode p).length = 6852 := by
