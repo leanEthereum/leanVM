@@ -4,7 +4,7 @@ from std/os import quoteShell
 from std/strutils import startsWith
 
 packageName   = "lean_pq"
-version       = "0.23.0" # x-release-please-version
+version       = "0.24.0" # x-release-please-version
 author        = "The leanVM contributors"
 description   = "leanXMSS and leanSPHINCS post-quantum signatures and their recursive aggregation"
 license       = "MIT or Apache License 2.0"
