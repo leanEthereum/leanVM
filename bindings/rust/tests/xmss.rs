@@ -148,15 +148,12 @@ proptest! {
     }
 
     #[test]
-    fn signature_bytes_round_trip(
-        leaf_index in any::<LeafIndex>(),
-        bytes in vec(any::<u8>(), SIGNATURE_LEN),
-    ) {
-        // Every 2260-byte string decodes at every leaf index, and re-encodes to itself: the leaf
-        // index travels beside the bytes, not inside them.
-        let signature = Signature::from_bytes(leaf_index, &bytes).unwrap();
+    fn signature_bytes_round_trip(bytes in vec(any::<u8>(), SIGNATURE_LEN)) {
+        // Every 2264-byte string decodes and re-encodes to itself, and its first four bytes are
+        // the leaf index, little-endian.
+        let signature = Signature::from_bytes(&bytes).unwrap();
         prop_assert_eq!(&signature.to_bytes()[..], &bytes[..]);
-        prop_assert_eq!(signature.leaf_index(), leaf_index);
+        prop_assert_eq!(signature.leaf_index(), LeafIndex::from_le_bytes(bytes[..4].try_into().unwrap()));
     }
 
     #[test]
@@ -167,13 +164,13 @@ proptest! {
         //
         //     public key   40
         //     secret key   32
-        //     signature    2260
+        //     signature    2264
         // A 32-byte secret key is left undecoded: decoding it builds the whole tree.
         let secret_key = (len != 32).then(|| SecretKey::from_bytes(&bytes).err()).flatten();
         let cases = [
             (Encoding::XmssPublicKey, PUBLIC_KEY_LEN, PublicKey::from_bytes(&bytes).err()),
             (Encoding::XmssSecretKey, 32, secret_key),
-            (Encoding::XmssSignature, SIGNATURE_LEN, Signature::from_bytes(0, &bytes).err()),
+            (Encoding::XmssSignature, SIGNATURE_LEN, Signature::from_bytes(&bytes).err()),
         ];
         for (encoding, expected, error) in cases {
             // Any other length fails, and the error names all three facts.
