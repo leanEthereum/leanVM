@@ -179,13 +179,10 @@ theorem SpForsAddr.pre_key {P : List UInt8} {tree leaf : ℕ} (h : SpForsAddr ρ
 
 /-! ## The address terms -/
 
-theorem spInner_eval (z v : ℕ) : (spInner z v : Tm SphName).eval ρ = wordN (z * 2 ^ 40 ^^^ spBeWord v) := by
-  unfold spInner
-  split
-  · rename_i h
-    subst h
-    simp [Tm.eval]
-  · simp only [Tm.eval, spf_wordN_add]
+theorem spInner_eval {z : ℕ} (hz : z < 2 ^ 8) (v : ℕ) :
+    (spInner z v : Tm SphName).eval ρ = wordN (z * 2 ^ 40 ^^^ spBeWord v) := by
+  rw [spf_inner_xor z v hz]
+  rfl
 
 /-- The low half's number lemma: node `z`'s address, over the arms' bits. -/
 theorem spf_low_num : ∀ z < 6, ∀ ch < 17, ∀ hb < 32, ∀ b' < 2 ^ (5 - z),
@@ -203,7 +200,7 @@ theorem spf_low_addr {ch hb b z leaf : ℕ} (hch : ch < 17) (hh : hb < 32) (hb' 
     interval_cases z <;> omega
   have hH : spHeight = 10 := rfl
   have hb2 : b / 2 ^ z < 2 ^ (5 - z) := by interval_cases z <;> omega
-  simp only [Tm.eval, spInner_eval, hkp, hfq, hH]
+  simp only [Tm.eval, spInner_eval (by omega : z < 2 ^ 8), hkp, hfq, hH]
   rw [← spf_wordN_small (show leaf * 2 ^ 8 < 2 ^ 64 by omega), spf_wordN_add, spf_wordN_add, Nat.xor_assoc, hsh,
     spf_low_num z (by omega) ch hch hb hh _ hb2]
   rw [spf_xor_low (by omega) (spf_dvd_addr _ _), Nat.add_assoc]
@@ -218,7 +215,7 @@ theorem spf_high_addr {ch hb b z leaf : ℕ} (hb' : b < 32) (hz5 : 5 ≤ z) (hz 
     interval_cases z <;> omega
   have hH : spHeight = 10 := rfl
   have hHalf : spHalf = 5 := rfl
-  simp only [Tm.eval, spInner_eval, hkp, hH, hHalf, hsh]
+  simp only [Tm.eval, spInner_eval (by omega : z < 2 ^ 8), hkp, hH, hHalf, hsh]
   rw [← spf_wordN_small (show leaf * 2 ^ 8 < 2 ^ 64 by omega), spf_wordN_add,
     spf_inner_xor _ _ (by omega)]
   rw [spf_xor_low (by omega) (spf_dvd_addr _ _), Nat.add_assoc]
@@ -388,8 +385,9 @@ theorem spf_high_arm {ch b hb : ℕ} {P : List UInt8} {tree leaf : ℕ} (hA : Sp
   obtain ⟨hpin, hnode⟩ := hhigh
   refine ⟨fun z hz => ?_, fun z hz5 hz => ?_⟩
   · have := hpin z (Nat.zero_le _) (by show z < 5 + 1; omega)
-    simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, Tm.eval] at this
-    exact this
+    have h1 : ρ (.fq ch z) = wordN (adrsW 0 (hb * 2 ^ (5 - z))) := this.1
+    rw [h1]
+    exact congrArg wordN (by simp only [adrsW, spBeWord, Nat.zero_mul, Nat.zero_add])
   · have hn := hnode (z + 1) (by show 5 + 1 ≤ z + 1; omega) (by show z + 1 < 10 + 1; omega)
     have hbit : hb / 2 ^ (z + 1 - 1 - spHalf) % 2 = (32 * hb + b) / 2 ^ z % 2 := by
       show hb / 2 ^ (z + 1 - 1 - 5) % 2 = _
@@ -531,9 +529,9 @@ theorem spf_gridValue_congr {st st' : ℕ → E} {i : ℕ}
 
 /-- The grid's cells a value reads are among the stream's. -/
 theorem spf_grid_in : ∀ i < 17, 2 ≤ i → ∀ k < (42 + 20 * i) / 16 - gridStart + placedCells (gridPlace i),
-    k < 19 := by decide
+    k < 20 := by decide
 
-theorem spf_streamGrid_getD (ρ : SphName → E) {k : ℕ} (hk : k < 19) :
+theorem spf_streamGrid_getD (ρ : SphName → E) {k : ℕ} (hk : k < 20) :
     (streamGrid ρ spRgTm spRootsLast).getD k 0 = (spRgTm k).eval ρ := by
   rw [List.getD_eq_getElem?_getD, streamGrid, List.getElem?_map, List.getElem?_range (by
     show k < 23 + 1 - gridStart; simp only [gridStart]; omega)]
@@ -541,12 +539,12 @@ theorem spf_streamGrid_getD (ρ : SphName → E) {k : ℕ} (hk : k < 19) :
 
 /-- The stream's last cell: `edge 0 + y (edge 1 + x^48)`, whose last two bytes are `0x01`, `0`. -/
 theorem spf_lastCell (hE : SpEdges ρ) :
-    (cellBytes ((spRgTm 18).eval ρ)).drop 14 = [1, 0] := by
+    (cellBytes ((spRgTm 19).eval ρ)).drop 14 = [1, 0] := by
   obtain ⟨e0, e1, h0, h1, he0, he1⟩ := hE
-  have e : (spRgTm 18).eval ρ = cellOf e0 (e1 + 2 ^ 48) := by
-    have hh : spRootsLast - gridStart = 18 := rfl
+  have e : (spRgTm 19).eval ρ = cellOf e0 (e1 + 2 ^ 48) := by
+    have hh : spRootsLast - gridStart = 19 := rfl
     unfold spRgTm
-    rw [ite_eq_left hh.symm]
+    rw [ite_eq_right (show (19 : ℕ) ≠ 0 by omega), ite_eq_left hh.symm]
     simp only [Tm.eval, he0, he1, spf_yW]
     have hx : e1 ^^^ 2 ^ 48 = e1 + 2 ^ 48 := by
       have := two_pow_mul_xor (s := 48) (q := 1) (r := e1) h1
@@ -570,13 +568,13 @@ theorem spf_flatMap_range (f : ℕ → List UInt8) (n : ℕ) :
       List.flatMap_append]
     simp [List.append_assoc]
 
-/-- **The stream's grid bytes**: from byte `2`, the roots `2` to `16`, then the padding byte `0x01`
+/-- **The stream's grid bytes**: from byte `18`, the roots `2` to `16`, then the padding byte `0x01`
 and a zero. -/
 theorem spf_grid_bytes (hE : SpEdges ρ) :
-    (cellsBytes (streamGrid ρ spRgTm spRootsLast)).drop 2 =
+    (cellsBytes (streamGrid ρ spRgTm spRootsLast)).drop 18 =
       (List.range 15).flatMap (fun j => spfRoot ρ (j + 2)) ++ 1 :: List.replicate 1 0 := by
   set G := streamGrid ρ spRgTm spRootsLast with hG
-  have hlen : G.length = 19 := by
+  have hlen : G.length = 20 := by
     rw [hG, length_streamGrid (by decide)]
     rfl
   have h1 := gridValues_bytes G (n := 17) (by omega)
@@ -586,18 +584,18 @@ theorem spf_grid_bytes (hE : SpEdges ρ) :
     rw [hG, spf_streamGrid_getD ρ (spf_grid_in (j + 2) (by omega) (by omega) k hk)]
   rw [show 17 - 2 = 15 from rfl, List.flatMap_congr fun j hj => h2 j (List.mem_range.mp hj)] at h1
   rw [h1]
-  have hG18 : G = (List.range 18).map (fun k => (spRgTm k).eval ρ) ++ [(spRgTm 18).eval ρ] := by
-    rw [hG, streamGrid, show spRootsLast + 1 - gridStart = 18 + 1 from rfl, List.range_succ, List.map_append]
+  have hG18 : G = (List.range 19).map (fun k => (spRgTm k).eval ρ) ++ [(spRgTm 19).eval ρ] := by
+    rw [hG, streamGrid, show spRootsLast + 1 - gridStart = 19 + 1 from rfl, List.range_succ, List.map_append]
     rfl
-  have hA : (cellsBytes ((List.range 18).map (fun k => (spRgTm k).eval ρ))).length = 288 := by
+  have hA : (cellsBytes ((List.range 19).map (fun k => (spRgTm k).eval ρ))).length = 304 := by
     rw [length_cellsBytes]
     simp
-  have htl : ((cellsBytes G).drop 2).drop 300 = [1, 0] := by
+  have htl : ((cellsBytes G).drop 18).drop 300 = [1, 0] := by
     rw [List.drop_drop, hG18, cellsBytes_append, List.drop_append, List.drop_of_length_le (by omega), hA]
     simp only [List.nil_append, cellsBytes_cons, cellsBytes_nil, List.append_nil]
-    rw [show 300 + 2 - 288 = 14 from rfl]
+    rw [show 300 + 18 - 304 = 14 from rfl]
     exact spf_lastCell hE
-  have hsplit := List.take_append_drop 300 ((cellsBytes G).drop 2)
+  have hsplit := List.take_append_drop 300 ((cellsBytes G).drop 18)
   rw [htl] at hsplit
   rw [show 20 * (17 - 2) = 300 from rfl]
   exact hsplit.symm
@@ -613,7 +611,7 @@ theorem sp_fors_key {P : List UInt8} {tree leaf : ℕ} (hA : SpForsAddr ρ P tre
   have hvb : ((List.range 15).flatMap fun j => spfRoot ρ (j + 2)).length + 40 = 20 * 17 := by
     rw [length_flatMap_range (k := 20) (fun j => length_spfRoot_grid (by omega))]
   have h := streamHash_value (B := 3) (last := spRootsLast) (n := 17) (z := 1) (by norm_num) (by decide)
-    (by decide) (spf_grid_bytes hE) hvb (by norm_num) (by norm_num) hk
+    (by decide) (spf_grid_bytes hE) hvb (by norm_num) (by norm_num) rfl hk
   rw [hA.pre_key] at h
   rw [show (17 : ℕ) = 15 + 2 from rfl, spf_flatMap_range, spfRoot_zero, spfRoot_one]
   simp only [List.append_assoc] at h ⊢
