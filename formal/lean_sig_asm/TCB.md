@@ -92,7 +92,7 @@ The theorems say nothing about these. Each is trusted unless it says otherwise.
 - **Signals and the x86-64 red zone.** Kraken has no signals or interrupts: nothing may write the frame, the inputs or the GOT during the call. On x86-64 the leaf `keccak_f` stores below its stack pointer, down to `-128(%rsp)`, inside the 128-byte System V red zone. A signal delivered on the same stack must leave the red zone alone, as the System V ABI requires.
 - **AArch64 frame accesses below `x29`.** The AArch64 code has no access at a negative offset from `sp` without writeback, but it accesses memory at negative offsets from `x29`. The proof shows that these accesses stay in the declared stack region, not that they lie above the current `SP`, where a signal frame can be written.
 - **AArch64 `x18`.** `sphincs_verify` writes `x18`, which `Saved` does not cover. A caller that keeps state in `x18`, such as one built with ShadowCallStack, breaks.
-- **Page permissions and faults.** Kraken's memory has no permissions: its access checks `require_read_access` and `require_write_access` continue without a condition (`Kraken/X64/OmniSemantics.lean`, `Kraken/AArch64/OmniSemantics.lean` in the pinned Kraken). The theorems assume only that the bytes are data memory (`BytesAt`, `Mapped`), not that a load or store of them succeeds on hardware. The caller must therefore provide readable buffers of the full fixed lengths (public key 40 bytes, message 40 bytes, signature 6772 bytes; `sphincs_verify_checked` accepts only these lengths and non-null pointers) and a readable and writable stack below the entry stack pointer of the proved budget: on x86-64 `sphincsStackSize` = 20032 bytes for `sphincs_verify` and `wrapperStackSize` = 20048 bytes for the wrappers, each plus the 8-byte return address at `rsp`; on AArch64 19888 bytes and 19904 bytes. On arguments that `checkedErrorCode` rejects, `sphincs_verify_checked` needs no buffer, and on x86-64 only the return address on the stack. The checkers check the permissions of the segments that hold the code, the tables and the GOT; nothing checks the caller's buffers or stack.
+- **Page permissions and faults.** Kraken's memory has no permissions: its access checks `require_read_access` and `require_write_access` continue without a condition (`Kraken/X64/OmniSemantics.lean`, `Kraken/AArch64/OmniSemantics.lean` in the pinned Kraken). The theorems assume only that the bytes are data memory (`BytesAt`, `Mapped`), not that a load or store of them succeeds on hardware. The caller must therefore provide readable buffers of the full fixed lengths (public key 40 bytes, message 40 bytes, signature 6772 bytes; `sphincs_verify_checked` accepts only these lengths and non-null pointers) and a readable and writable stack below the entry stack pointer of the proved budget: `sphincsStackSize` is 20032 bytes on x86-64 and 19888 on AArch64 for `sphincs_verify`, and `wrapperStackSize` is 20048 on x86-64 and 19904 on AArch64 for the wrappers, each plus, on x86-64, the 8-byte return address at `rsp`. On arguments that `checkedErrorCode` rejects, `sphincs_verify_checked` needs no buffer, and on x86-64 only the return address on the stack. The checkers check the permissions of the segments that hold the code, the tables and the GOT; nothing checks the caller's buffers or stack.
 - **Memory in the final state only.** The conclusion compares memory at entry and at return. It does not exclude a write to an input buffer that the code undoes before it returns.
 - **AArch64 return.** The AArch64 `Spec` ends when the program counter reaches the return address in X30, which a run meets before the function returns when X30 points into the code it runs. The AArch64 end theorems assume `RetOutside`: X30 is at no directive of the proved functions that the call runs, wherever the program holds them. The program counter is at a directive of these functions until they return, so the conclusion then describes a state after the return. A return address in the caller's own code meets the premise.
 - **x86-64 return to a non-canonical address.** Kraken's `ret` sets the program counter to the 8 bytes at `rsp`, whatever their value, and a branch never faults ([AeneasVerif/kraken#301](https://github.com/AeneasVerif/kraken/issues/301)). A processor raises a general-protection fault at a `ret` whose target is non-canonical (its high bits are not all copies of the highest implemented address bit), and never reaches the target. The x86-64 end theorems of both verifiers and their wrappers conclude that the program counter is the return address for any 64-bit value at `rsp`, so for a non-canonical one they describe a state the processor does not reach. A return address that a `call` pushes, the address after the `call`, is canonical.
@@ -102,6 +102,7 @@ The theorems say nothing about these. Each is trusted unless it says otherwise.
 - **Dead labels.** The checkers accept any address for the labels in `NativeRustc{X64,Arm}.deadLabels`, the panic entries and the data that only panic paths use. `Rodata/Names.lean` generates them with `frameLabel`.
 - **AArch64 BTI and veneers.** The proved code has no `bti c` landing pads. A static link with more than 128 MiB of `.text` can insert branch veneers, which change a branch target; the checker compares each branch target in the proved code with the address of its label.
 - **SIMD and floating-point state.** The theorems cover the general registers, the flags, `zmms` and `df` (x86-64), and `SP` (AArch64). The linked-ELF decoders reject SIMD, floating-point, x87, VEX and EVEX encodings in the proved code of a checked binary: a check, not a theorem, that the code does not touch the rest of that state.
+- **`rep movs`.** The x86-64 decoder accepts `rep movsb`, `rep movsl` and `rep movsq` (`Elf/X64/BinaryTest.lean` tests them), and the frame lemmas of `Elf/X64/Frame.lean` cover them, but no proved program contains one: a linked file whose proved code held one would pass the decoder, and its string moves would run in the direction of the direction flag that the caller left.
 
 ### Machine state that the postcondition does not constrain
 
@@ -147,22 +148,50 @@ The Go, Zig and Nim rows are the test binaries and consumers that `bindings-ci.y
 
 ## Where each check runs
 
-`.github/workflows/sig-asm-proofs.yml` is one job that `lean.yml` calls (job `lean-sig-asm-formalization`, on every push to `main` and on each pull request that changes a file the job reads, as `.github/scripts/affected.py` selects it) and that `bindings-release.yml` calls (job `elf-verifier`) before any release artifact is built. It runs, in order:
+Four places run checks: CI (`.github/workflows/sig-asm-proofs.yml`, with `bindings-ci.yml` and `bindings-release.yml`), `formal/check-all.sh elf lean_sig_asm` (local), `run/empirical-check.sh` (which CI and a person run), and a person by hand.
+
+### CI: `sig-asm-proofs.yml`
+
+One job, which `lean.yml` calls (job `lean-sig-asm-formalization`, on every push to `main` and on each pull request that changes a file the job reads, as `.github/scripts/affected.py` selects it) and which `bindings-release.yml` calls (job `elf-verifier`) before any release artifact is built. It runs, in order:
 
 1. `rustc/build.sh --check` (through `.github/actions/proved-assembly`);
 2. the scanner tests `formal/tools/test-statement-scan.sh` and `formal/tools/test-lakefile-scan.sh`, then `escape-scan.py`, `lakefile-scan.py` and `statement-scan.py --codeowners .github/CODEOWNERS formal`;
 3. `formal/tools/test-axiom-footprint.sh` and `formal/tools/test-kernel-replay.sh`;
-4. `lake build` in `formal/elf` and `formal/lean_sig_asm`, with `SphincsAsmWitness` and the executables, then `lakefile-scan.py` again over the fetched packages;
-5. `rustc/ingest/wrappers.sh --check` and `rustc/ingest/faithful.sh`;
-6. the axiom footprint of `theorems_hold`, `linkedElfVerifyConfined`, `verifyConfined_iff_verifyCorrect`, `verify_correct` and `verify_confined` on both architectures;
-7. `formal/tools/kernel-replay.sh formal/elf formal/lean_sig_asm`, only when the caller asks (`lean.yml`'s nightly and manual runs);
-8. `run/empirical-check.sh --callers native,go`: `check-sphincs-bytes-kat`, live snapshots and kernel-checked witnesses for the native library and a Go caller with `assert-proved-entry.sh`, the AArch64 witness, the x86-64 CPU comparisons and fuzzer, the linked-ELF checkers on test binaries, `run/test-check-linked-elf-lean.py`, `run/fuzz-elf-decoders.py`, `run/check-stack-budget.py` (the copies of the stack budget in the bindings' headers and documents against the Lean values), `run/test-gates-mutation.sh`, `run/lockstep-arm.sh` with `run-elf-arm`, and `run/kraken-tests.sh`.
+4. `lake build` in `formal/elf` and `formal/lean_sig_asm`, with `SphincsAsmWitness`, `XmssAsmWitness` and the executables, then `lakefile-scan.py` again over the fetched packages;
+5. `check-xmss-bytes-kat`;
+6. the axiom footprint of every declaration of the shared trees and of the end theorems and witnesses of both schemes on both architectures;
+7. `rustc/ingest/wrappers.sh --check` and `rustc/ingest/faithful.sh`;
+8. `run/test-gates-mutation-xmss.sh` and `run/xmss-check.sh`;
+9. `formal/tools/kernel-replay.sh formal/elf formal/lean_sig_asm`, only when the caller asks (`lean.yml`'s nightly and manual runs);
+10. `run/empirical-check.sh --callers native,go`, skipped when a run that passed had the same inputs (the nightly and the releases always run it);
+11. `run/report.sh`, which writes the trusted surface to the job summary.
 
-`run/empirical-check.sh --callers python,node` (live snapshots of the Python and Node.js extensions) runs only by hand.
+### `run/empirical-check.sh`
+
+The evidence about the machine model and the callers, in this order:
+
+- `check-sphincs-bytes-kat`: the byte model of leanSPHINCS on its known answer and its rejects;
+- live snapshots of a real caller under `gdb` (`capture_live_snapshot.py`), kernel-checked witnesses of `VerifyConfined` on each snapshot and on edge layouts, and `assert-proved-entry.sh`, for the native library and a Go caller (`--callers native,go`; the default adds Python and Node.js);
+- the AArch64 witness on a static ELF with the known answer and edge layouts;
+- `run/diff_kraken_cpu.py` (Kraken's `step1` against the CPU under `ptrace`, for `sphincs_verify` and with `--scheme xmss` for `xmss_verify`), `run/diff_callees_cpu.py` (the cold-path callees) and `run/fuzz_kraken_x64.py` (single instructions on silicon), x86-64 only;
+- `run/lockstep-arm.sh` (Kraken against Unicorn after every instruction) and `run-elf-arm` (concrete runs across the known answer and the rejects), for both schemes;
+- `check-linked-elf-{x64,arm}` on the test binaries, `run/test-check-linked-elf-lean.py`, `run/fuzz-elf-decoders.py`, `run/check-stack-budget.py` (the copies of the stack budget in the bindings' headers and documents against the Lean values) and `run/test-gates-mutation.sh`;
+- `run/kraken-tests.sh`: Kraken's own test modules at the pin.
+
+### `formal/check-all.sh elf lean_sig_asm`
+
+It runs the scanners and the scanner tests of the footprint and the lakefiles, `build.sh --check`, the build with `SphincsAsmWitness`, `XmssAsmWitness` and `check-xmss-bytes-kat`, `wrappers.sh --check`, `faithful.sh`, `run/test-gates-mutation-xmss.sh`, `run/xmss-check.sh`, the axiom footprints and the kernel replay. It does not run `formal/tools/test-statement-scan.sh`, `formal/tools/test-kernel-replay.sh`, `run/empirical-check.sh`, `run/report.sh` or the workflows of the bindings.
+
+### By hand
+
+- `run/empirical-check.sh --callers python,node`: live snapshots of the Python and Node.js extensions, which need `uv`, `node` and built bindings;
+- `run/empirical-check.sh` on a machine without the CI's tools (it needs `gdb`, `clang`, `go`, `python3` with `unicorn` and `capstone`, and a built `liblean_pq_native.so`);
+- `run/diff_kraken_cpu.py` and `run/diff_callees_cpu.py` with another `--undef-seed` or `--tamper-offset` than the suite's, or on another CPU;
+- `run/capture_live_snapshot.py` and `run/elf_witness.py` on a caller that the suite does not build.
+
+### The bindings' workflows
 
 `bindings-ci.yml` runs the three scanners, builds the two checkers of each scheme, runs `build.sh --check`, and checks and runs the binaries of the table above. It does not build the proofs: on a pull request the proofs are the `lean.yml` job's. `bindings-release.yml` builds and checks the proofs through `sig-asm-proofs.yml` first, then checks every Linux artifact that holds the proved code before it publishes. Both build the checkers a second time on an AArch64 runner (`linked-elf-checkers-aarch64.yml`), from the same sources, for their AArch64 jobs: the checkers that run there are that build's.
-
-`formal/check-all.sh elf lean_sig_asm` runs locally steps 1, 2 (without the scanner tests), 4 (without the executables), 5, 6 and 7.
 
 Whether a check is required for a merge, and whether a code-owner review is required, is a repository setting outside this tree.
 
