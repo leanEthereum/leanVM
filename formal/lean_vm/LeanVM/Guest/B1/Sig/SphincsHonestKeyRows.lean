@@ -61,8 +61,8 @@ theorem rv_eval (j : ℕ) : ((sv (.rv j) : Tm SphName).eval (sphHonest pk m σ r
 theorem getD_take_lt (l : List UInt8) {n i : ℕ} (h : i < n) : (l.take n).getD i 0 = l.getD i 0 := by
   simp [List.getD_eq_getElem?_getD, h]
 
-theorem rgTm_zero_eval : (spRgTm 0 : Tm SphName).eval (sphHonest pk m σ rd bb p) =
-    Prover.cellOfBytes ((keyInp pk m σ).drop 80) := rho_rgTm_hint (by norm_num)
+theorem rgTm_one_eval : (spRgTm 1 : Tm SphName).eval (sphHonest pk m σ rd bb p) =
+    Prover.cellOfBytes ((keyInp pk m σ).drop 80) := rho_rgTm_hint (by norm_num) (by norm_num)
 
 /-- A cell whose first two bytes are zero has its first limb's low `16` bits zero. -/
 theorem lane_low16_of_bytes (x : E) (h0 : (cellBytes x).getD 0 0 = 0) (h1 : (cellBytes x).getD 1 0 = 0) :
@@ -77,11 +77,11 @@ theorem lane_low16_of_bytes (x : E) (h0 : (cellBytes x).getD 0 0 = 0) (h1 : (cel
   simp at a' b' ⊢
   omega
 
-/-- **The stream's first grid cell** has its low `16` bits zero: its first two bytes are the zero
+/-- **The stream's first hinted grid cell** has its low `16` bits zero: its first two bytes are the zero
 bytes before the roots. -/
-theorem rgTm_zero_low16 :
-    ((((spRgTm 0 : Tm SphName).eval (sphHonest pk m σ rd bb p)).limb 0).lane &&& 0xFFFF = 0) := by
-  rw [rgTm_zero_eval]
+theorem rgTm_one_low16 :
+    ((((spRgTm 1 : Tm SphName).eval (sphHonest pk m σ rd bb p)).limb 0).lane &&& 0xFFFF = 0) := by
+  rw [rgTm_one_eval]
   have hl : 16 ≤ ((keyInp pk m σ).drop 80).length := by simp [length_keyInp]
   have h0 : (keyInp pk m σ).getD 80 0 = 0 := by
     simp [keyInp, List.getD_eq_getElem?_getD]
@@ -117,24 +117,24 @@ theorem keyCells_take : (cellsBytes (keyCells rd bb p pk m σ)).take 408 = keyQ 
   have s1 := slot_facts f1
   have hb := streamCells_bytes (ρ := sphHonest pk m σ rd bb p) (c0 := (spC0 : Tm SphName)) (t := spTr)
     (kp := spKp 0) (vals := fun j => (sv (.rv j) : Tm SphName)) (grid := spRgTm) (last := spRootsLast)
-    (B := 3) (by simp [spRootsLast_eq]) (by simp [spRootsLast_eq]) ha rgTm_zero_low16 s0.2.1 s1.2.1
+    (B := 3) (by simp [spRootsLast_eq]) (by simp [spRootsLast_eq]) ha rgTm_one_low16 s0.2.1 s1.2.1
   have e0 : slotValue ((sv (.rv 0) : Tm SphName).eval (sphHonest pk m σ rd bb p))
       ((sv (.rv 1) : Tm SphName).eval (sphHonest pk m σ rd bb p)) = shFors pk m σ 0 10 := s0.1
   have e1 : slotValue ((sv (.rv 2) : Tm SphName).eval (sphHonest pk m σ rd bb p))
       ((sv (.rv 3) : Tm SphName).eval (sphHonest pk m σ rd bb p)) = shFors pk m σ 1 10 := s1.1
   have hrep : 16 * (17 * (3 - 1) / 2 + 8 - spRootsLast) - 9 = 23 := by rw [spRootsLast_eq]
-  have hG : (cellsBytes (streamGrid (sphHonest pk m σ rd bb p) spRgTm spRootsLast)).length = 304 := by
+  have hG : (cellsBytes (streamGrid (sphHonest pk m σ rd bb p) spRgTm spRootsLast)).length = 320 := by
     rw [length_cellsBytes, length_streamGrid (by simp [spRootsLast_eq]), spRootsLast_eq]
   have hK := length_shKeyInput (pk := pk) (m := m) (σ := σ)
   have hA : ((shKeyInput pk m σ).take 42).length = 42 := by simp [hK]
-  have hgd : ∀ k, k < 19 → (streamGrid (sphHonest pk m σ rd bb p) spRgTm spRootsLast).getD k 0 =
+  have hgd : ∀ k, k < 20 → (streamGrid (sphHonest pk m σ rd bb p) spRgTm spRootsLast).getD k 0 =
       (spRgTm k : Tm SphName).eval (sphHonest pk m σ rd bb p) := fun k hk => by
     rw [List.getD_eq_getElem?_getD]
     simp [streamGrid, spRootsLast_eq, gridStart_eq, hk]
   change (cellsBytes (streamCells ..)).take 408 = _
   rw [hb, keyPre, e0, e1, hrep]
   generalize hSG : cellsBytes (streamGrid (sphHonest pk m σ rd bb p) spRgTm spRootsLast) = G at hG
-  have hlen : ((shKeyInput pk m σ).take 42 ++ shFors pk m σ 0 10 ++ shFors pk m σ 1 10 ++ G.drop 2 ++
+  have hlen : ((shKeyInput pk m σ).take 42 ++ shFors pk m σ 0 10 ++ shFors pk m σ 1 10 ++ G.drop 18 ++
       (List.replicate 23 0 ++ 128 :: List.replicate 8 0)).length = 416 := by
     simp [hA, f0, f1, hG]
   refine ext_getD (by rw [List.length_take, hlen, length_keyQ]; decide) fun i hi => ?_
@@ -163,7 +163,7 @@ theorem keyCells_take : (cellsBytes (keyCells rd bb p pk m σ)).take 408 = keyQ 
       simp only [List.length_append, hA, f0, f1, Nat.reduceAdd]
       rw [getD_drop', ← hSG, getD_cellsBytes, hgd _ (by omega), cellByte_eq_getD _ (Nat.mod_lt _ (by norm_num))]
       have := grid_byte (pk := pk) (m := m) (σ := σ) (rd := rd) (bb := bb) (p := p) (pos := i) (by omega) h384
-      rw [show (2 + (i - 82)) / 16 = i / 16 - 5 by omega, show (2 + (i - 82)) % 16 = i % 16 by omega]
+      rw [show (18 + (i - 82)) / 16 = i / 16 - 4 by omega, show (18 + (i - 82)) % 16 = i % 16 by omega]
       exact this
   · rw [getD_append_right' (by simp [hA, f0, f1, hG]; omega)]
     simp only [List.length_append, List.length_drop, hA, f0, f1, hG, Nat.reduceAdd, Nat.reduceSub]
@@ -205,10 +205,10 @@ theorem forsKey_sat : Cmd.SatList rd (sphHonest pk m σ rd bb p) spForsKey := by
     rw [rv_eval]; exact slotCell_limb2 _ _
   rw [spForsKey_eq]
   refine streamHash_complete_honest (by norm_num) (by simp [spRootsLast_eq]) (by simp [spRootsLast_eq])
-    (by rfl) (streamCells_limb2 rho_c0_limb2 rho_tr_limb2 fun k => rgTm_limb2 k) ?_ ?_ rgTm_zero_low16
+    (by rfl) (streamCells_limb2 rho_c0_limb2 rho_tr_limb2 fun k => rgTm_limb2 k) ?_ rfl ?_ rgTm_one_low16
     s0.2.1 s1.2.1 ?_ ?_ ?_
   · exact valWords_tops rho_c0_limb2 rho_tr_limb2 (by rw [hkp]; exact eOfNat192_limb2' (by omega))
-      (rgTm_limb2 0) (rgTm_limb2 1) (rgTm_limb2 2) (rgTm_limb2 3) (hrv 0 (by norm_num))
+      (rgTm_limb2 1) (rgTm_limb2 2) (rgTm_limb2 3) (rgTm_limb2 4) (hrv 0 (by norm_num))
       (hrv 1 (by norm_num)) (hrv 2 (by norm_num)) (hrv 3 (by norm_num))
   · rw [hkp]; exact limb1_shr16 (by omega)
   · intro j hj
