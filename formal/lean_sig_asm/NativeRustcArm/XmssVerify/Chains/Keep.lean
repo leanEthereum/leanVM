@@ -28,7 +28,7 @@ at `4456`, X19 hasher A's buffer, X23 the step's address, X24 `136`, X27 hasher 
 structure Keep (r : Run) (x E : List UInt8) (m : MachineData) : Prop where
   frame : r.Frame m
   inputs : r.Inputs m
-  w8 : r.WordAt m 8 r.e.toUInt64
+  w8 : r.Word32At m 8 r.e
   w448 : r.WordAt m 448 (r.addr 1152)
   be : BytesAt m.dmem (r.off 468) (be32 r.e)
   digits : BytesAt m.dmem (r.off 2776) x

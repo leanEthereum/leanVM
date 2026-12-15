@@ -45,13 +45,13 @@ theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre 
       Eventually (step1 NativeRustcArm.Host.exe)
         (fun st ↦ st.pc = r.pc b39Offset ∧
           r.AtLeaf (chainEnds r.pp r.e x r.sig.chainValues) st.data) ⟨m, r.pc b10Offset⟩
-  | 0, _, _, _, hn, _, _, _, _, _ => absurd hn (by decide)
+  | 0, _, _, _, hn, _, _, _, _ => absurd hn (by decide)
   | n + 1, i, m, hin, _, hK, h26, h10, h12 => by
     have hi : i < 80 := by omega
     have hEl := length_ends r x (i := i) (by omega)
-    refine seg_b10 hp hc hpre hx hi hEl hK h26 h10 h12 fun m1 k1 g28 gcell ↦ ?_
-    refine seg_b9 hp hpre hx hi hEl (length_chainEnd r x hi) k1 g28 gcell
-      fun m2 k2 f28 f10 f12 ↦ ?_
+    refine seg_b10 hp hc hpre hx hi hEl hK h26 h10 h12 fun m1 k1 g26 gcell ↦ ?_
+    refine seg_b9 hp hpre hx hi hEl (length_chainEnd r x hi) k1 g26 gcell
+      fun m2 k2 f26 f10 f12 ↦ ?_
     rw [← ends_succ] at k2
     by_cases h : i + 1 = 80
     · simp only [h, ↓reduceIte]
@@ -62,7 +62,7 @@ theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre 
       · rw [chainEnds_eq]
         exact length_ends r x (le_refl _)
     · simp only [h, ↓reduceIte]
-      exact chains_loop hp hc hpre hx n (i + 1) (by omega) (by omega) k2 f28 f10 f12
+      exact chains_loop hp hc hpre hx n (i + 1) (by omega) (by omega) k2 f26 f10 f12
 
 end Chains
 

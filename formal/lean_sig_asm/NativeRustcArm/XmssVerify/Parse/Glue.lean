@@ -16,7 +16,7 @@ public import NativeRustcArm.XmssVerify.Parse.Exec
 - the frame before the invariant holds (`frame_mapped0`, `area_of_inRange`), the frame and an
   input buffer as an environment's regions (`wf_frame_ext`), slices of the raw signature
   (`sig_sub`, `apart_sig`);
-- the bytes: the key's loads (`load_pk`), the leaf index (`eval_e`, `bytes_u32`), the parsed
+- the bytes: the key's loads (`load_pk`), the leaf index's (`load_e`, `bytes_u32`), the parsed
   signature in rustc's layout as slices of the raw bytes (`sigMem_eq`).
 -/
 
@@ -220,7 +220,7 @@ theorem wf_frame_ext (hpre : r.Pre) {d : MachineData} (hk : Kept r.m0.dmem d.dme
   exact Env.wf_of ⟨h0, ⟨hmap, hw⟩, trivial⟩ (List.pairwise_pair.mpr hA0)
 
 /-- A slice of the raw signature is mapped and does not wrap. -/
-theorem sig_sub (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {s k : Nat} (h : s + k ≤ 2260)
+theorem sig_sub (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {s k : Nat} (h : s + k ≤ 2264)
     (hk : 0 < k) :
     Mapped m.dmem (r.sigPtr + BitVec.ofNat 64 s) k ∧ NoWrap (r.sigPtr + BitVec.ofNat 64 s) k := by
   obtain ⟨hm, hw⟩ := r.sig_mapped hpre hF
@@ -232,7 +232,7 @@ theorem sig_sub (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {s k : Nat} (h
     omega
 
 /-- A slice of the raw signature is apart from the stack area. -/
-theorem apart_sig (hpre : r.Pre) {s k : Nat} (h : s + k ≤ 2260) (hk : 0 < k) :
+theorem apart_sig (hpre : r.Pre) {s k : Nat} (h : s + k ≤ 2264) (hk : 0 < k) :
     Apart (r.sigPtr + BitVec.ofNat 64 s) k (stackBelow r.m0 xmssStack) xmssStack := by
   obtain ⟨-, hw, hA⟩ := r.pre_sig hpre
   unfold Apart NoWrap at *
@@ -262,6 +262,14 @@ theorem frame_of_same {m m' : MachineData} (hF : r.Frame m) (hd : m'.dmem = m.dm
 end
 
 /-! ## The bytes -/
+
+/-- The 4 bytes' number is `u32Of`'s. -/
+theorem ofBytes_take4 {bs : List UInt8} (h : bs.length = 4) :
+    BitVec.ofInt 64 (Int.ofBytes bs) = BitVec.ofNat 64 (u32Of bs).toNat := by
+  have hlt := natOfBytes_lt bs
+  rw [h, natOfBytes_eq_leNat] at hlt
+  rw [ofBytes_natCast, BitVec.ofInt_natCast, natOfBytes_eq_leNat, u32Of,
+    List.take_of_length_le (by omega), UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by simpa using hlt)]
 
 /-- The low 4 bytes of a `u32`'s number are its little-endian bytes. -/
 theorem bytes_u32 (x : UInt32) :
@@ -294,29 +302,32 @@ theorem flatten_slices (b : List UInt8) (off n : Nat) :
       Nat.mul_succ, slice_add]
     simp
 
-/-- **The parsed signature in rustc's layout** is the raw bytes from `1620` (the path), those from
-`20` (the chain values), the leaf index and the randomizer (the first `20` bytes). -/
-theorem sigMem_eq (e : UInt32) (sb : List UInt8) :
-    sigMem (Signature.fromBytes e sb) = slice sb 1620 640 ++ (slice sb 20 1600 ++
-      (u32Bytes e ++ slice sb 0 20)) := by
+/-- **The parsed signature in rustc's layout** is the raw bytes from `1624` (the path), those from
+`24` (the chain values), the leaf index and the randomizer (bytes `4` to `24`). -/
+theorem sigMem_eq (sb : List UInt8) :
+    sigMem (Signature.fromBytes sb) = slice sb 1624 640 ++ (slice sb 24 1600 ++
+      (u32Bytes (u32Of (sb.take 4)) ++ slice sb 4 20)) := by
   rw [sigMem]
-  have h1 := flatten_slices sb 1620 20 32
-  have h2 := flatten_slices sb 20 20 80
+  have h1 := flatten_slices sb 1624 20 32
+  have h2 := flatten_slices sb 24 20 80
   exact congrArg₂ (· ++ ·) h1 (congrArg₂ (· ++ ·) h2 rfl)
 
 namespace Run
 
 variable (r : Run)
 
-theorem length_sl {a n : Nat} (h : a + n ≤ 2260) : (slice r.sigB a n).length = n :=
+theorem length_sl {a n : Nat} (h : a + n ≤ 2264) : (slice r.sigB a n).length = n :=
   length_slice (by rw [r.hsig]; exact h)
 
-/-- **The leaf index** in X25 after `mov w25, w3`: the low 32 bits of the entry's X3. -/
-theorem eval_e (x : UInt64) :
-    (x.toBitVec.setWidth 32).setWidth 64 = (UInt32.ofNat x.toNat).toUInt64.toBitVec := by
-  apply BitVec.eq_of_toNat_eq
-  simp [BitVec.toNat_setWidth]
-  omega
+theorem e_eq : r.e = u32Of (r.sigB.take 4) := rfl
+
+/-- **The leaf index** as a 4-byte load of the raw signature's first bytes. -/
+theorem load_e {env : Env} {ri : Nat} (h : BytesAt env.mem0 (env.base ri) r.sigB) :
+    env.load ri 0 4 = r.e.toUInt64.toBitVec := by
+  have h4 := bytesAt_slice h 0 4 (by rw [r.hsig]; omega)
+  rw [List.drop_zero] at h4
+  have hl : (r.sigB.take 4).length = 4 := by simp [r.hsig]
+  rw [Env.load_of_bytesAt hl h4, ofBytes_take4 hl, toBitVec_toUInt64, e_eq]
 
 /-- The key's `n` bytes at `o` as a load. -/
 theorem load_pk {env : Env} {ri : Nat} (h : BytesAt env.mem0 (env.base ri) r.pkB) {o n : Nat}
