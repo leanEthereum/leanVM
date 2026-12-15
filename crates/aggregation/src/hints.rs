@@ -29,7 +29,7 @@ const _: () = {
 };
 const _: () = assert!(PREFIX_LEN == lean_sphincs::internals::PREFIX_LEN);
 
-/// Named hint entries for a single sub-proof, ordered within each stream.
+/// Named hint entries for one signature, child proof or deferred claim, ordered within each stream.
 pub(super) type SubHints = Vec<(&'static str, Vec<F192>)>;
 
 /// An edit to a node's hints: how a test hands the guest a witness the honest host
@@ -124,6 +124,9 @@ fn tree_word(v: u64) -> F192 {
 
 /// The first cell of a key's stream the guest hints: block 0 reads the first two values from slots.
 pub(super) const GRID0: usize = 5;
+// The cell holding the first byte past the two values the slots give. The guest's `stream_hash` reads block 0's message
+// cells 4 to 8 as its grid's cells 0 to 4, so the grid starts at cell 4 (`GRID_AT`).
+const _: () = assert!(GRID0 == (PREFIX_LEN + 2 * lx::N) / 16 && GRID0 - 1 == 4);
 
 /// A key's stream as the guest hints it, the padded input `P | ADRSc | values` 16 bytes a cell: its cells from
 /// [`GRID0`] to the one before its last, the bytes the first two values take zero (block 0 reads them from slots); then

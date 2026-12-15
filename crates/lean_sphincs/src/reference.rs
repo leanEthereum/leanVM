@@ -59,11 +59,11 @@ fn parts(c: &Case) -> (LeanSphincsPublicKey, Message, LeanSphincsSignature) {
 
 /// `verify` gives the reference's verdict on each case: the accepted ones (a second counter, the counter 0xfedcc9c1,
 /// the top leaves 0xfffff, 0xaa555, 0x55aaa and 0x80000), and the rejected ones (each layer's digit sum one below or
-/// above the target, some bits of the root). The bytes round trip.
+/// above the target, a root with one bit flipped, in every byte). The bytes round trip.
 #[test]
 fn reference_verdicts() {
     let cases = cases();
-    assert_eq!((cases.len(), cases.iter().filter(|c| c.accept).count()), (21, 10));
+    assert_eq!((cases.len(), cases.iter().filter(|c| c.accept).count()), (37, 10));
     for c in &cases {
         let (pk, message, signature) = parts(c);
         assert_eq!(verify(&pk, &message, &signature), c.accept, "{}", c.name);

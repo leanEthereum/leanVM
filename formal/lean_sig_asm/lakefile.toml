@@ -3,6 +3,8 @@ version = "0.1.0"
 defaultTargets = [
   "SphincsAsmStatement",
   "SphincsAsm",
+  "XmssAsmStatement",
+  "XmssAsm",
   "Native",
   "NativeRustc",
   "NativeRustcArm",
@@ -69,6 +71,22 @@ path = "rustc/asm/signatures-x86_64.aligns"
 name = "rustcX64WrapperAligns"
 path = "rustc/asm/wrapper-x86_64.aligns"
 
+[[input_file]]
+name = "rustcArmXmssWrapperAligns"
+path = "rustc/asm/xmss-wrapper-aarch64.aligns"
+
+[[input_file]]
+name = "rustcX64XmssWrapperAligns"
+path = "rustc/asm/xmss-wrapper-x86_64.aligns"
+
+[[input_file]]
+name = "rustcArmXmssWrapperInputs"
+path = "rustc/asm/xmss-wrapper-aarch64.s"
+
+[[input_file]]
+name = "rustcX64XmssWrapperInputs"
+path = "rustc/asm/xmss-wrapper-x86_64.s"
+
 # Statement-only definitions and end-theorem records (importing no proofs or Sym).
 [[lean_lib]]
 name = "SphincsAsmStatement"
@@ -80,6 +98,16 @@ name = "SphincsAsm"
 roots = ["SphincsAsm.X64", "SphincsAsm.Arm"]
 
 # Shared byte, codec, and Keccak model facts (scheme-independent).
+# Statement-only definitions and end-theorem records (importing no proofs or Sym).
+[[lean_lib]]
+name = "XmssAsmStatement"
+globs = ["XmssAsm.Statement.+"]
+
+# Root theorem witnesses pinning `XmssAsm.Statement.{X64,Arm}.Theorems` to Lean's three axioms.
+[[lean_lib]]
+name = "XmssAsm"
+roots = ["XmssAsm.X64", "XmssAsm.Arm"]
+
 [[lean_lib]]
 name = "Native"
 globs = ["Native.+"]
@@ -114,6 +142,9 @@ globs = [
   "NativeRustcArm.Rodata.+",
   "NativeRustcArm.Spec.+",
   "NativeRustcArm.Sym.Test.Keccak",
+  "NativeRustcArm.Wrapper.Xmss.+",
+  "NativeRustcArm.Xmss",
+  "NativeRustcArm.XmssVerify.+",
 ]
 
 [[lean_lib]]
@@ -139,19 +170,22 @@ globs = [
   "NativeRustcX64.Rodata.+",
   "NativeRustcX64.Spec.+",
   "NativeRustcX64.Sym.Test.Keccak",
+  "NativeRustcX64.Wrapper.Xmss.+",
+  "NativeRustcX64.Xmss",
+  "NativeRustcX64.XmssVerify.+",
 ]
 
 [[lean_lib]]
 name = "NativeRustcArmCode"
 roots = ["NativeRustcArm.Code"]
 globs = ["NativeRustcArm.Code.*", "NativeRustcArm.Wrapper.Code.+"]
-needs = ["@/rustcArmInputs", "@/rustcArmWrapperInputs", "@/rustcArmAligns", "@/rustcArmWrapperAligns"]
+needs = ["@/rustcArmInputs", "@/rustcArmWrapperInputs", "@/rustcArmAligns", "@/rustcArmWrapperAligns", "@/rustcArmXmssWrapperInputs", "@/rustcArmXmssWrapperAligns"]
 
 [[lean_lib]]
 name = "NativeRustcX64Code"
 roots = ["NativeRustcX64.Code"]
 globs = ["NativeRustcX64.Code.*", "NativeRustcX64.Wrapper.Code.+"]
-needs = ["@/rustcX64Inputs", "@/rustcX64WrapperInputs", "@/rustcX64Aligns", "@/rustcX64WrapperAligns"]
+needs = ["@/rustcX64Inputs", "@/rustcX64WrapperInputs", "@/rustcX64Aligns", "@/rustcX64WrapperAligns", "@/rustcX64XmssWrapperInputs", "@/rustcX64XmssWrapperAligns"]
 
 [[lean_exe]]
 name = "print-rustc-code-arm"
@@ -161,6 +195,22 @@ srcDir = "cli"
 [[lean_exe]]
 name = "print-rustc-code-x64"
 root = "PrintRustcCodeX64"
+srcDir = "cli"
+
+# The linked-ELF checkers of `XmssAsm.Statement.Binary{X64,Arm}`.
+[[lean_exe]]
+name = "check-linked-elf-xmss-x64"
+root = "CheckLinkedElfXmssX64"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "check-linked-elf-xmss-arm"
+root = "CheckLinkedElfXmssArm"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "check-xmss-bytes-kat"
+root = "CheckXmssBytesKat"
 srcDir = "cli"
 
 [[lean_exe]]
@@ -212,3 +262,7 @@ globs = ["SphincsAsm.Witness.+"]
 name = "lockstep-arm"
 root = "LockstepArm"
 srcDir = "cli"
+
+[[lean_lib]]
+name = "XmssAsmWitness"
+globs = ["XmssAsm.Witness.+"]

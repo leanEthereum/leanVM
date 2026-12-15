@@ -60,11 +60,11 @@ fn parts(c: &Case) -> (LeanXmssPublicKey, Message, LeanXmssSignature) {
 }
 
 /// `verify` gives the reference's verdict on each case: the accepted ones, a second randomizer, and the rejected
-/// ones (a digit sum one below or above the target, each bit of the root). The bytes round trip.
+/// ones (a digit sum one below or above the target, a root with one bit flipped). The bytes round trip.
 #[test]
 fn reference_verdicts() {
     let cases = cases();
-    assert_eq!((cases.len(), cases.iter().filter(|c| c.accept).count()), (28, 5));
+    assert_eq!((cases.len(), cases.iter().filter(|c| c.accept).count()), (32, 5));
     for c in &cases {
         let (pk, message, signature) = parts(c);
         assert_eq!(verify(&pk, &message, &signature), c.accept, "{}", c.name);
