@@ -56,6 +56,19 @@ leanVM is designed for security:
 
 **leanVM is not (yet) production ready.**
 
+### formal verification (WIP)
+
+| folder                           |         lines¹ | what                                                      |
+| -------------------------------- | -------------: | --------------------------------------------------------- |
+| [`Spec/`](/formal/Spec/)         |          4,383 | the full specification (prover, verifier, etc)            |
+| [`Security/`](/formal/Security/) |            526 | proves the security of the spec above²                    |
+| [`Bridge/`](/formal/Bridge/)     |          7,264 | proves (some of) the compiled Rust complies with the spec |
+| [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel                      |
+
+¹ without counting comments and blank lines. `Spec/` and `Security/` are dependency-free. `Bridge/` relies on [Kraken](https://github.com/AeneasVerif/kraken).
+
+² assuming [Fiat-Shamir](https://en.wikipedia.org/wiki/Fiat%E2%80%93Shamir_transformation) and recursion heuristics.
+
 ## two provers
 
 In the short term, we provide two Rust implementations of the prover, `stable` (for readability and safety) and `experimental` (includes the latest optimizations). There will eventually be a single prover in this repo.
@@ -64,15 +77,15 @@ In the short term, we provide two Rust implementations of the prover, `stable` (
 
 Python, Node.js, Java, .NET, Go, Zig and Nim bindings for leanXMSS, leanSPHINCS and their aggregation, released together as `bindings-vX.Y.Z` ([releases](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true)):
 
-| language | package |
-| --- | --- |
-| Python | [`py-lean-pq`](https://pypi.org/project/py-lean-pq/) on PyPI |
-| Node.js | [`@kevaundray/lean-pq`](https://www.npmjs.com/package/@kevaundray/lean-pq) on npm |
-| Java | [`io.github.crate-crypto:lean-pq`](https://central.sonatype.com/artifact/io.github.crate-crypto/lean-pq) on Maven Central |
-| .NET | [`Ethereum.LeanPq`](bindings/dotnet/README.md) on NuGet |
-| Go | [`leanvm.org/go`](https://pkg.go.dev/leanvm.org/go) |
-| Zig | `lean-pq-zig-X.Y.Z.tar.gz` attached to each [`bindings-vX.Y.Z` release](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true) |
-| Nim | [`bindings/nim`](bindings/nim/README.md) at tag `bindings-vX.Y.Z` |
+| language | package                                                                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Python   | [`py-lean-pq`](https://pypi.org/project/py-lean-pq/) on PyPI                                                                                      |
+| Node.js  | [`@kevaundray/lean-pq`](https://www.npmjs.com/package/@kevaundray/lean-pq) on npm                                                                 |
+| Java     | [`io.github.crate-crypto:lean-pq`](https://central.sonatype.com/artifact/io.github.crate-crypto/lean-pq) on Maven Central                         |
+| .NET     | [`Ethereum.LeanPq`](bindings/dotnet/README.md) on NuGet                                                                                           |
+| Go       | [`leanvm.org/go`](https://pkg.go.dev/leanvm.org/go)                                                                                               |
+| Zig      | `lean-pq-zig-X.Y.Z.tar.gz` attached to each [`bindings-vX.Y.Z` release](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true) |
+| Nim      | [`bindings/nim`](bindings/nim/README.md) at tag `bindings-vX.Y.Z`                                                                                 |
 
 Install commands and supported platforms are in [`bindings/README.md`](bindings/README.md). Rust code uses `lean_vm` directly.
 
