@@ -6,7 +6,7 @@ public import NativeRustcX64.XmssVerify.Basic
 # `xmss_verify` from its regions
 
 The regions' statements (`ParseSpec`, ..., `FoldSpec`) compose: from the entry the machine
-inevitably returns `xmssVerifyBytes` of the raw input bytes (`run_correct`). Verification is
+inevitably returns `xmssVerifyBytes` of the raw input bytes and the leaf index (`run_correct`). Verification is
 `false` without a codeword (`Run.verify_none`), else the fold of the chain ends' leaf up the path,
 compared with the key's root (`Run.verify_some`).
 -/
@@ -22,7 +22,7 @@ namespace Run
 variable (r : Run)
 
 /-- `xmssVerifyBytes` is `verify` of the run's key, message and signature. -/
-theorem xmssVerifyBytes_eq : xmssVerifyBytes r.pkB r.msgB r.sigB = verify r.pk r.msgB r.sig := by
+theorem xmssVerifyBytes_eq : xmssVerifyBytes r.pkB r.msgB r.sigB r.e = verify r.pk r.msgB r.sig := by
   unfold xmssVerifyBytes
   rfl
 
@@ -60,11 +60,11 @@ theorem at_pc {r : Run} {j : Nat} {P : MachineData → Prop} {Q : MachineState �
   exact h m hm
 
 /-- **`xmss_verify` from its regions**: from the entry the machine inevitably returns
-`xmssVerifyBytes` of the input buffers. -/
+`xmssVerifyBytes` of the input buffers and the leaf index. -/
 theorem run_correct (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     (h1 : ParseSpec) (h2 : DigestSpec) (h3 : CodewordSpec) (h4 : ChainsSpec) (h5 : LeafSpec)
     (h6 : FoldSpec) :
-    Eventually (step1 Host.exe) (r.Done (xmssVerifyBytes r.pkB r.msgB r.sigB)) ⟨r.m0, Host.addrOf r.k⟩ := by
+    Eventually (step1 Host.exe) (r.Done (xmssVerifyBytes r.pkB r.msgB r.sigB r.e)) ⟨r.m0, Host.addrOf r.k⟩ := by
   have e1 := h1 r hp hc hpre r.m0 rfl
   rw [b0Offset, Nat.add_zero] at e1
   refine Eventually.bind e1 (at_pc fun m hm ↦ ?_)
