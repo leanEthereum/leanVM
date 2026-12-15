@@ -28,6 +28,14 @@ def sCall : SState :=
   (init [24, 8] [(.rsp, .ptr 0 16)]
     (aliases := [(.gotSlot "xmss_verify", 1, 0)])).withKnownBytes 1 0 8 (.label "xmss_verify")
 
+/-- `xmss_verify_checked`'s call-site state: `sCall`'s frame and `xmss_verify` GOT slot, and the 8-byte
+seventh argument (the leaf index) at `rsp + 8`, which `movl 16(%rsp), %ecx` reads once `pushq %rax` has
+lowered `rsp`: `ptr 0 24` aliases its base. The slot and the argument are read-only, so they need not be
+apart from each other. -/
+def sCallLeaf : SState :=
+  (initRo [1, 2] [24, 8, 8] [(.rsp, .ptr 0 16)] [] []
+    [(.gotSlot "xmss_verify", 1, 0), (.ptr 0 24, 2, 0)]).withKnownBytes 1 0 8 (.label "xmss_verify")
+
 /-- Post-call state: 24-byte frame with `rsp` at offset 8 (return address popped by callee). -/
 def sAfterCall : SState := init [24] [(.rsp, .ptr 0 8)]
 
@@ -48,7 +56,7 @@ sym_block chk_b5 := exec XmssChecked.b5 sNone
 sym_block chk_b6 := exec XmssChecked.b6 sNone
 sym_block chk_b7 := exec XmssChecked.b7 sNone
 sym_block chk_b8 := exec XmssChecked.b8 sNone
-sym_block chk_b9 := exec XmssChecked.b9 sCall
+sym_block chk_b9 := exec XmssChecked.b9 sCallLeaf
 sym_block chk_b10 := exec XmssChecked.b10 sAfterCall
 sym_block chk_b11 := exec XmssChecked.b11 sNone
 sym_block chk_b12 := exec XmssChecked.b12 sRet

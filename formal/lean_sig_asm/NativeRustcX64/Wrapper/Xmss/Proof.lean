@@ -12,31 +12,39 @@ Composes the symbolically executed wrapper blocks (`NativeRustcX64.Wrapper.Xmss.
 `NativeRustcX64.XmssVerifier.verify_confined` via `Eventually.frame_restrict`, and lifts
 `zmms`/`df` preservation across any `Host` via `stripZmmsDfHost` + `Eventually.lift_stripZmmsDf`:
 
-- `verify_bool_confined`: `xmss_verify_bool` forwards `(pk, msg, sig)` to `xmss_verify`
-  and returns `1` iff `LeanXmss.verifyWithKeccak` accepts the bytes, confined to its
-  `5,888`-byte stack (+ 8 B return address), inputs, `.rodata`, and GOT slots
+- `verify_bool_confined`: `xmss_verify_bool` forwards `(pk, msg, sig, leaf_index)` to `xmss_verify`
+  (the leaf index in `RCX` untouched) and returns `1` iff `LeanXmss.verifyWithKeccak` accepts the bytes
+  with the leaf index `RCX` carries, confined to its
+  `7,344`-byte stack (+ 8 B return address), inputs, `.rodata`, and GOT slots
   `["xmss_verify", "memcpy", "memset"]`.
 - `verify_checked_invalid`: whenever `checkedErrorCode` rejects `(pk, pkLen, msg, msgLen, sig, sigLen)`,
   `xmss_verify_checked` returns the exact error code (`2..7`) in `RAX` confined to ONLY the
   8-byte return address at `RSP` (zero input or stack reads/writes) with full ABI, `zmms`, and `df`
   preservation.
 - `verify_checked_valid_confined`: whenever `checkedErrorCode` accepts, `xmss_verify_checked`
-  calls `xmss_verify` and returns `0` iff `LeanXmss.verifyWithKeccak` accepts else `1`, confined
-  to its `5,888`-byte stack (+ 8 B return address), inputs, `.rodata`, and GOT slots.
+  loads its seventh argument, the leaf index, from the stack word at `RSP + 8` into `ECX`, calls
+  `xmss_verify` and returns `0` iff `LeanXmss.verifyWithKeccak` accepts the bytes with that leaf index
+  else `1`, confined to its `7,344`-byte stack (+ 8 B return address), inputs, the stack word,
+  `.rodata`, and GOT slots.
 -/
 
 namespace NativeRustcX64.Wrapper.Xmss
 
 open NativeRustc NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.XmssVerifier
 open LeanVM.Protocol.KeccakHash
+open XmssAsm.Statement (leafIndexOf)
 
 @[expose] public section
 
-/-- Total stack bytes below entry RSP used by the x86-64 wrappers (`16 + 5872 = 5888`). -/
+/-- Byte length of the stack word at `RSP + 8` that holds `xmss_verify_checked`'s seventh argument, the leaf
+index. -/
+abbrev leafArgSize : Nat := 8
+
+/-- Total stack bytes below entry RSP used by the x86-64 wrappers (`16 + 7328 = 7344`). -/
 abbrev wrapperStackSize : Nat := 16 + xmssStackSize
 
 /-- Non-wrapping read-only byte buffer at `addr`, disjoint from the wrapper's `wrapperStackSize + 8`-byte
-entry stack span (`[rsp - 5888, rsp + 8)`). -/
+entry stack span (`[rsp - 7344, rsp + 8)`). -/
 def WrapperReadOnlyBuf (dmem : DataMem) (addr : BitVec 64) (bytes : List UInt8)
     (initState : MachineData) : Prop :=
   BytesAt dmem addr bytes ∧ NoWrap addr bytes.length ∧
@@ -72,8 +80,7 @@ private theorem infix_of [Host] {code b : List Directive} {k j : Nat}
 private theorem sub_sub_16 (sp : BitVec 64) :
     sp - 16#64 - BitVec.ofNat 64 xmssStackSize = sp - BitVec.ofNat 64 wrapperStackSize := by
   apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_sub, BitVec.toNat_ofNat, wrapperStackSize, xmssStackSize,
-    NativeRustcX64.XmssVerifyProof.xmssStack]
+  simp only [BitVec.toNat_sub, BitVec.toNat_ofNat, wrapperStackSize, xmssStackSize_eq]
   have := sp.isLt
   omega
 
@@ -100,8 +107,7 @@ private theorem apart_sub_16 {a sp : BitVec 64} {n : Nat}
   unfold Apart at h ⊢
   rw [hw] at h
   rw [h16, hw]
-  simp only [wrapperStackSize, xmssStackSize, retAddrSize,
-    NativeRustcX64.XmssVerifyProof.xmssStack] at hsp h ⊢
+  simp only [wrapperStackSize, xmssStackSize_eq, retAddrSize] at hsp h ⊢
   omega
 
 private theorem inRange_split {sp p : BitVec 64} (hsp : wrapperStackSize ≤ sp.toNat)
@@ -179,6 +185,36 @@ private theorem env_load_wordBytes {env : Env} {off : Nat} {x : BitVec 64}
   rw [hof]
   simp
 
+/-- `exec_at_ro`: `Sym.exec_then_ro` from a machine state at the block's address. -/
+private theorem exec_at_ro [Host] {env : Env} {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit}
+    {st : MachineState} {R : MachineState → Prop} (hk : ds.IsInfixAt Host.prog k)
+    (hx : exec ds S = some (S', x)) (hwf : env.WFRo)
+    (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
+    (hpc : st.pc = Host.addrOf k) (hm : Match env S st.data)
+    (cont : ∀ st', Match env S' st'.data → PcOk env x (Host.addrOf (k + ds.length)) st' →
+      Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨m, pc⟩ := st
+  cases hpc
+  exact exec_then_ro hk hx hwf hret hm cont
+
+/-- The leaf index of a zero-extended 4-byte load of the bytes of `x`. -/
+private theorem leafIndexOf_load {env : Env} {r : Nat} {a x : BitVec 64} (hb : env.base r = a)
+    (hget : ∀ i < 8, env.mem0.get? (a + BitVec.ofNat 64 i) = some (Sym.byteOf x i)) :
+    leafIndexOf (env.load r 0 4) = leafIndexOf x := by
+  have hmap : (List.range 4).map (fun i => (env.mem0.get? (env.base r + BitVec.ofNat 64 (0 + i))).getD 0) =
+      (List.range 4).map (fun i => Sym.byteOf x (0 + i)) :=
+    List.map_congr_left fun i hi => by
+      rw [List.mem_range] at hi
+      rw [hb, Nat.zero_add, hget i (by omega)]; rfl
+  unfold Env.load
+  rw [hmap, Sym.ofBytes_byteOf x 0 4, BitVec.ofInt_natCast]
+  unfold leafIndexOf
+  congr 1
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat, Nat.mul_zero, Nat.pow_zero, Nat.div_one]
+  omega
+
 private theorem WrapperReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : List UInt8}
     {initState : MachineData}
     (h : WrapperReadOnlyBuf d addr bytes initState)
@@ -210,7 +246,7 @@ private theorem verify_confined_framed [Host]
       (fun st ↦
         st.pc = retAddr1 ∧
         rspOf st.data = rspOf m1 + 8#64 ∧
-        reg st.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        reg st.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf (reg m1 .rcx)) ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         SameOutside m1.dmem st.data.dmem (InRange (stackBottomAddr m1 xmssStackSize) xmssStackSize) ∧
         CalleeSavedAndMemKept m1 st.data)
@@ -340,7 +376,7 @@ private theorem verify_bool_confined_raw [Host]
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf (reg initState .rcx)) ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
@@ -440,6 +476,7 @@ private theorem verify_bool_confined_raw [Host]
   have hm1rdi : reg m1 .rdi = reg m0 .rdi := by simpa [Sym.eval, env0, Env.ofMachine] using hm1.regs .rdi _ rfl
   have hm1rsi : reg m1 .rsi = reg m0 .rsi := by simpa [Sym.eval, env0, Env.ofMachine] using hm1.regs .rsi _ rfl
   have hm1rdx : reg m1 .rdx = reg m0 .rdx := by simpa [Sym.eval, env0, Env.ofMachine] using hm1.regs .rdx _ rfl
+  have hm1rcx : reg m1 .rcx = reg m0 .rcx := by simpa [Sym.eval, env0, Env.ofMachine] using hm1.regs .rcx _ rfl
   have hm1regs : ∀ r, calleeSaved r = true → m1.regs.get64 r = m0.regs.get64 r := by
     intro r hr
     have hall : ∀ r ∈ calleeSavedList,
@@ -528,9 +565,10 @@ private theorem verify_bool_confined_raw [Host]
     hm2rsp hpc2' hm2regs h02same h02kept ?_
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs]
-  have hrax_val : st2.data.regs.get64 .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) := hrax2
+  have hrax_val : st2.data.regs.get64 .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf (reg initState .rcx)) ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) := by
+    rw [hm1rcx] at hrax2; exact hrax2
   rw [hrax_val]
-  cases LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
+  cases LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf (reg initState .rcx)) ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
 
 /-- **x86-64 `xmss_verify_bool` is correct, read/write confined, and preserves `zmms` and `df`**. -/
 theorem verify_bool_confined [h : Host]
@@ -563,7 +601,7 @@ theorem verify_bool_confined [h : Host]
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf (reg initState .rcx)) ⟨msgBytes⟩ ⟨sigBytes⟩
           then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
@@ -800,11 +838,11 @@ private theorem verify_checked_invalid_raw [Host]
       split at hErr
       · next h3 =>
         cases hErr
-        have h3' : (s2.data.regs.get64 .rsi == 36#64) = false := by rw [ha2.rsi]; exact beq_false_of_ne h3
+        have h3' : (s2.data.regs.get64 .rsi == 40#64) = false := by rw [ha2.rsi]; exact beq_false_of_ne h3
         simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, h3', Bool.not_false, ↓reduceIte] at hp3
         exact ret3 (hp3.trans hlbl3) hd3 hs3 ha3.rsp hrax3
       · next h3 =>
-        have h3' : s2.data.regs.get64 .rsi = 36#64 := ha2.rsi.trans (Classical.not_not.mp h3)
+        have h3' : s2.data.regs.get64 .rsi = 40#64 := ha2.rsi.trans (Classical.not_not.mp h3)
         simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, h3', beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hp3
         refine stepRegBlock hChk XmssChecked.b3_in_code (by simp [XmssChecked.b3]) chk_b3 (by decide +kernel)
           (by decide +kernel) (by decide +kernel) hp3 hd3 hs3 ha3 fun s4 hd4 hs4 ha4 hm4 hp4 => ?_
@@ -838,11 +876,11 @@ private theorem verify_checked_invalid_raw [Host]
             split at hErr
             · next h6 =>
               cases hErr
-              have h6' : (s5.data.regs.get64 .rcx == 36#64) = false := by rw [ha5.rcx]; exact beq_false_of_ne h6
+              have h6' : (s5.data.regs.get64 .rcx == 40#64) = false := by rw [ha5.rcx]; exact beq_false_of_ne h6
               simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, h6', Bool.not_false, ↓reduceIte] at hp6
               exact ret3 (hp6.trans hlbl3) hd6 hs6 ha6.rsp hrax6
             · next h6 =>
-              have h6' : s5.data.regs.get64 .rcx = 36#64 := ha5.rcx.trans (Classical.not_not.mp h6)
+              have h6' : s5.data.regs.get64 .rcx = 40#64 := ha5.rcx.trans (Classical.not_not.mp h6)
               simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, h6', beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hp6
               refine stepRegBlock hChk XmssChecked.b6_in_code (by simp [XmssChecked.b6]) chk_b6 (by decide +kernel)
                 (by decide +kernel) (by decide +kernel) hp6 hd6 hs6 ha6 fun s7 hd7 hs7 ha7 hm7 hp7 => ?_
@@ -876,7 +914,7 @@ private theorem verify_checked_invalid_raw [Host]
                   split at hErr
                   · next h9 =>
                     cases hErr
-                    have h9' : (s8.data.regs.get64 .r9 == 1894#64) = false := by rw [ha8.r9]; exact beq_false_of_ne h9
+                    have h9' : (s8.data.regs.get64 .r9 == 2260#64) = false := by rw [ha8.r9]; exact beq_false_of_ne h9
                     simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, h9', Bool.not_false, ↓reduceIte] at hp9
                     exact ret3 (hp9.trans hlbl3) hd9 hs9 ha9.rsp hrax9
                   · cases hErr
@@ -925,11 +963,13 @@ private theorem verify_checked_valid_confined_raw [Host]
     (hFinalize : Placed Common.Finalize.code kFinalize)
     (hHash : Placed Common.Hash.code kHash)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
-    (initState : MachineData) (retAddr : Int64)
+    (initState : MachineData) (retAddr : Int64) (leafWord : UInt64)
     (hValid : XmssAsm.Statement.checkedErrorCode (reg initState .rdi) (reg initState .rsi)
       (reg initState .rdx) (reg initState .rcx) (reg initState .r8) (reg initState .r9) = none)
     (hStackOk : StackOk initState wrapperStackSize)
     (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
+    (hLeafArg : BytesAt initState.dmem (rspOf initState + 8#64) (wordBytes leafWord))
+    (hLeafNoWrap : NoWrap (rspOf initState + 8#64) 8)
     (hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (hPkBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState)
     (hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdx) msgBytes.toList initState)
@@ -938,6 +978,7 @@ private theorem verify_checked_valid_confined_raw [Host]
     let allowedRegions := [
       (stackBottomAddr initState wrapperStackSize, wrapperStackSize + retAddrSize),
       (reg initState .rdi, pkSize), (reg initState .rdx, msgSize), (reg initState .r8, sigSize),
+      (rspOf initState + 8#64, leafArgSize),
       (roundConstsAddr, roundConstsSize),
       (gotAddr "xmss_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
@@ -945,7 +986,7 @@ private theorem verify_checked_valid_confined_raw [Host]
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf leafWord.toBitVec) ⟨msgBytes⟩ ⟨sigBytes⟩
           then 0 else 1) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
@@ -955,6 +996,7 @@ private theorem verify_checked_valid_confined_raw [Host]
   let allowedRegions := [
     (stackBottomAddr initState wrapperStackSize, wrapperStackSize + retAddrSize),
     (reg initState .rdi, pkSize), (reg initState .rdx, msgSize), (reg initState .r8, sigSize),
+    (rspOf initState + 8#64, leafArgSize),
     (roundConstsAddr, roundConstsSize),
     (gotAddr "xmss_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
   let m0 : MachineData := { initState with dmem := restrictMemory initState.dmem allowedRegions }
@@ -975,6 +1017,8 @@ private theorem verify_checked_valid_confined_raw [Host]
   have hPk0 := hPkBuf.restrict (areas := allowedRegions) (by simp [allowedRegions, pkBytes.length_toList])
   have hMsg0 := hMsgBuf.restrict (areas := allowedRegions) (by simp [allowedRegions, msgBytes.length_toList])
   have hSig0 := hSigBuf.restrict (areas := allowedRegions) (by simp [allowedRegions, sigBytes.length_toList])
+  have hLeaf0 : BytesAt m0.dmem (rspOf m0 + 8#64) (wordBytes leafWord) :=
+    hLeafArg.restrict (by simp [allowedRegions, wordBytes, leafArgSize])
   have hGot0 : GotSlotsOk m0 wrapperStackSize ["xmss_verify", "memcpy", "memset"] := by
     refine ⟨?_, hGotSlots.2⟩
     intro l hl
@@ -984,9 +1028,9 @@ private theorem verify_checked_valid_confined_raw [Host]
     rcases hl with rfl | rfl | rfl <;> simp [allowedRegions]
   unfold XmssAsm.Statement.checkedErrorCode at hValid
   split_ifs at hValid with h1 h2 h3 h4 h5 h6 h7 h8 h9
-  have hpkLen : reg initState .rsi = 36#64 := Classical.not_not.mp h3
-  have hmsgLen : reg initState .rcx = 36#64 := Classical.not_not.mp h6
-  have hsigLen : reg initState .r9 = 1894#64 := Classical.not_not.mp h9
+  have hpkLen : reg initState .rsi = 40#64 := Classical.not_not.mp h3
+  have hmsgLen : reg initState .rcx = 40#64 := Classical.not_not.mp h6
+  have hsigLen : reg initState .r9 = 2260#64 := Classical.not_not.mp h9
   have hEntry : Labels.label XmssChecked.entryLabel = Host.addrOf (kChk + XmssChecked.b0Offset) := by
     simpa [XmssChecked.entryOffset, XmssChecked.b0Offset] using hChk.label XmssChecked.entry_at
   have hs0 : CalleeSavedAndMemKept m0 m0 := ⟨fun _ _ => rfl, fun _ h => h⟩
@@ -996,20 +1040,20 @@ private theorem verify_checked_valid_confined_raw [Host]
   refine stepRegBlock hChk XmssChecked.b1_in_code (by simp [XmssChecked.b1]) chk_b1 (by decide +kernel) (by decide +kernel) (by decide +kernel) hp1 hd1 hs1 ha1 fun s2 hd2 hs2 ha2 _ hp2 => ?_
   simp only [PcOk, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, Sym.eval, Env.ofMachine, show (s1.data.regs.get64 .rdi &&& s1.data.regs.get64 .rdi == 0#64) = false by rw [BitVec.and_self, ha1.rdi]; exact beq_false_of_ne h2, Bool.false_eq_true, ↓reduceIte] at hp2
   refine stepRegBlock hChk XmssChecked.b2_in_code (by simp [XmssChecked.b2]) chk_b2 (by decide +kernel) (by decide +kernel) (by decide +kernel) hp2 hd2 hs2 ha2 fun s3 hd3 hs3 ha3 _ hp3 => ?_
-  simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, show s2.data.regs.get64 .rsi = 36#64 from ha2.rsi.trans hpkLen, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hp3
+  simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, show s2.data.regs.get64 .rsi = 40#64 from ha2.rsi.trans hpkLen, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hp3
   refine stepRegBlock hChk XmssChecked.b3_in_code (by simp [XmssChecked.b3]) chk_b3 (by decide +kernel) (by decide +kernel) (by decide +kernel) hp3 hd3 hs3 ha3 fun s4 hd4 hs4 ha4 _ hp4 => ?_
   simp only [PcOk, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, Sym.eval, Env.ofMachine, show (s3.data.regs.get64 .rcx &&& s3.data.regs.get64 .rcx == 0#64) = false by rw [BitVec.and_self, ha3.rcx]; exact beq_false_of_ne h4, Bool.false_eq_true, ↓reduceIte] at hp4
   refine stepRegBlock hChk XmssChecked.b4_in_code (by simp [XmssChecked.b4]) chk_b4 (by decide +kernel) (by decide +kernel) (by decide +kernel) hp4 hd4 hs4 ha4 fun s5 hd5 hs5 ha5 _ hp5 => ?_
   simp only [PcOk, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, Sym.eval, Env.ofMachine, show (s4.data.regs.get64 .rdx &&& s4.data.regs.get64 .rdx == 0#64) = false by rw [BitVec.and_self, ha4.rdx]; exact beq_false_of_ne h5, Bool.false_eq_true, ↓reduceIte] at hp5
   refine stepRegBlock hChk XmssChecked.b5_in_code (by simp [XmssChecked.b5]) chk_b5 (by decide +kernel) (by decide +kernel) (by decide +kernel) hp5 hd5 hs5 ha5 fun s6 hd6 hs6 ha6 _ hp6 => ?_
-  simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, show s5.data.regs.get64 .rcx = 36#64 from ha5.rcx.trans hmsgLen, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hp6
+  simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, show s5.data.regs.get64 .rcx = 40#64 from ha5.rcx.trans hmsgLen, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hp6
   refine stepRegBlock hChk XmssChecked.b6_in_code (by simp [XmssChecked.b6]) chk_b6 (by decide +kernel) (by decide +kernel) (by decide +kernel) hp6 hd6 hs6 ha6 fun s7 hd7 hs7 ha7 _ hp7 => ?_
   simp only [PcOk, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, Sym.eval, Env.ofMachine, show (s6.data.regs.get64 .r9 &&& s6.data.regs.get64 .r9 == 0#64) = false by rw [BitVec.and_self, ha6.r9]; exact beq_false_of_ne h7, Bool.false_eq_true, ↓reduceIte] at hp7
   refine stepRegBlock hChk XmssChecked.b7_in_code (by simp [XmssChecked.b7]) chk_b7 (by decide +kernel) (by decide +kernel) (by decide +kernel) hp7 hd7 hs7 ha7 fun s8 hd8 hs8 ha8 _ hp8 => ?_
   simp only [PcOk, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, Sym.eval, Env.ofMachine, show (s7.data.regs.get64 .r8 &&& s7.data.regs.get64 .r8 == 0#64) = false by rw [BitVec.and_self, ha7.r8]; exact beq_false_of_ne h8, Bool.false_eq_true, ↓reduceIte] at hp8
   refine stepRegBlock hChk XmssChecked.b8_in_code (by simp [XmssChecked.b8]) chk_b8 (by decide +kernel) (by decide +kernel) (by decide +kernel) hp8 hd8 hs8 ha8 fun s9 hd9 hs9 ha9 _ hp9 => ?_
-  simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, show s8.data.regs.get64 .r9 = 1894#64 from ha8.r9.trans hsigLen, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hp9
-  -- Now at b9: pushq %rax; movq %rdx, %rsi; movq %r8, %rdx; callq *xmss_verify@GOTPCREL(%rip)
+  simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, Env.ofMachine, show s8.data.regs.get64 .r9 = 2260#64 from ha8.r9.trans hsigLen, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hp9
+  -- Now at b9: pushq %rax; movl 16(%rsp), %ecx; movq %rdx, %rsi; movq %r8, %rdx; callq *xmss_verify@GOTPCREL(%rip)
   have hsp0 := hStack0.1
   have hsp08 := hStack0.2.1
   have h16 : (rspOf m0 - 16#64).toNat = (rspOf m0).toNat - 16 := toNat_sub_small (by
@@ -1022,28 +1066,55 @@ private theorem verify_checked_valid_confined_raw [Host]
   obtain ⟨hGotSV_bytes, hGotSV_nw, hGotSV_ap, _⟩ := hGot0.1 "xmss_verify" (by simp)
   have ⟨hGotSV_ap24, _⟩ := apart_sub_16 (a := gotAddr "xmss_verify") (n := 8) hsp0 hsp08
     (by simpa [stackBottomAddr, stackBelow, retAddrSize] using hGotSV_ap)
+  have hLeafAp24 : Apart (rspOf m0 + 8#64) 8 (rspOf m0 - 16#64) 24 := by
+    have hadd : (rspOf m0 + 8#64).toNat = ((rspOf m0).toNat + 8) % 2 ^ 64 := by simp [BitVec.toNat_add]
+    simp only [wrapperStackSize, xmssStackSize_eq] at hsp0
+    unfold Apart; rw [h16, hadd]; omega
   let retAddr1 : Int64 := Host.addrOf (kChk + XmssChecked.b9Offset + XmssChecked.b9.length)
-  let env9 := Env.ofMachine s9.data [(rspOf m0 - 16#64, 24), (gotAddr "xmss_verify", 8)] (ret := retAddr1.toBitVec)
-  have hwf9 : env9.WF := Env.wf_of
+  let env9 : Env := { Env.ofMachine s9.data [(rspOf m0 - 16#64, 24), (gotAddr "xmss_verify", 8), (rspOf m0 + 8#64, 8)]
+    (ret := retAddr1.toBitVec) with roRegions := [1, 2] }
+  have hwf9 : env9.WFRo := Env.wf_of_ro
     ⟨⟨by change Mapped s9.data.dmem _ _; rwa [hd9], hnw24⟩,
      ⟨fun i hi => by
         show (s9.data.dmem.get? (gotAddr "xmss_verify" + BitVec.ofNat 64 i)).isSome = true
         rw [hd9, hGotSV_bytes i (by simp [Int.toBytes_length, hi])]; rfl, hGotSV_nw⟩,
+     ⟨fun i hi => by
+        show (s9.data.dmem.get? (rspOf m0 + 8#64 + BitVec.ofNat 64 i)).isSome = true
+        rw [hd9, hLeaf0 i (by simp [wordBytes, hi])]; rfl, hLeafNoWrap⟩,
      trivial⟩
-    (List.pairwise_pair.mpr hGotSV_ap24.symm)
+    (fun r r' b b' n n' hro hne hr hr' => by
+      have hr0 : r = 0 := by
+        have hlt := (List.getElem?_eq_some_iff.mp hr).1
+        simp only [env9, Env.ofMachine, List.length_cons, List.length_nil] at hlt
+        simp only [env9, List.mem_cons, List.not_mem_nil, or_false, not_or] at hro
+        omega
+      subst hr0
+      have h0 : b = rspOf m0 - 16#64 ∧ n = 24 := by simpa [env9, Env.ofMachine] using hr.symm
+      obtain ⟨rfl, rfl⟩ := h0
+      have hlt := (List.getElem?_eq_some_iff.mp hr').1
+      simp only [env9, Env.ofMachine, List.length_cons, List.length_nil] at hlt
+      have : r' = 1 ∨ r' = 2 := by omega
+      rcases this with rfl | rfl
+      · have h1 : b' = gotAddr "xmss_verify" ∧ n' = 8 := by simpa [env9, Env.ofMachine] using hr'.symm
+        obtain ⟨rfl, rfl⟩ := h1; exact hGotSV_ap24.symm
+      · have h1 : b' = rspOf m0 + 8#64 ∧ n' = 8 := by simpa [env9, Env.ofMachine] using hr'.symm
+        obtain ⟨rfl, rfl⟩ := h1; exact hLeafAp24.symm)
   have hb9_0 : env9.base 0 = rspOf m0 - 16#64 := rfl
   have hb9_1 : env9.base 1 = gotAddr "xmss_verify" := rfl
-  have hm9_base : Match env9 (init [24, 8] [(.rsp, .ptr 0 16)] (aliases := [(.gotSlot "xmss_verify", 1, 0)])) s9.data :=
-    match_ofMachine ⟨rfl, rfl, trivial⟩
+  have hb9_2 : env9.base 2 = rspOf m0 + 8#64 := rfl
+  have hm9_base : Match env9 (initRo [1, 2] [24, 8, 8] [(.rsp, .ptr 0 16)] [] []
+      [(.gotSlot "xmss_verify", 1, 0), (.ptr 0 24, 2, 0)]) s9.data :=
+    match_ofMachine_ro ⟨rfl, rfl, rfl, trivial⟩
       ⟨by simp only [Sym.eval]; show rspOf s9.data = _; rw [ha9.rsp]; exact (BitVec.sub_add_cancel _ _).symm, trivial⟩
       trivial trivial
-      ⟨by simp only [Sym.eval, gotAddr]; simp, trivial⟩
-  have hm9s : Match env9 sCall s9.data := hm9_base.withKnownBytes fun i hi => by
+      ⟨by simp only [Sym.eval]; rw [hb9_1]; simp [gotAddr],
+       by simp only [Sym.eval]; rw [hb9_0, hb9_2]; simp; bv_omega, trivial⟩
+  have hm9s : Match env9 sCallLeaf s9.data := hm9_base.withKnownBytes fun i hi => by
     have hb := hGotSV_bytes i (by simp [Int.toBytes_length, hi])
     rw [intToBytes_getElem_eq_byteOf _ hi] at hb
     rw [hb9_1, Nat.zero_add]
     simpa [env9, Env.ofMachine, hd9, Sym.eval, Std.ExtHashMap.get?_eq_getElem?] using hb
-  refine exec_at (infix_of XmssChecked.b9_in_code (by simp [XmssChecked.b9]) hChk) chk_b9 hwf9
+  refine exec_at_ro (infix_of XmssChecked.b9_in_code (by simp [XmssChecked.b9]) hChk) chk_b9 hwf9
     (fun _ _ => by simp [env9, Env.ofMachine, retAddr1, Nat.add_assoc])
     hp9 hm9s
     fun st1 hm10 hpc10 => ?_
@@ -1051,16 +1122,16 @@ private theorem verify_checked_valid_confined_raw [Host]
   obtain ⟨hpc1_call, _⟩ := hpc10
   have h01same : SameOutside m0.dmem m1.dmem (InRange (rspOf m0 - 16#64) 16) := by
     intro p hp; rw [← hd9]
-    refine hm10.get?_mem0 hwf9 fun hw => hp ?_
+    refine hm10.get?_mem0_ro hwf9 fun hw => hp ?_
     rw [inRange_iff hnw16]
-    have hmem : ∀ w ∈ (match exec XmssChecked.b9 sCall with | some (S', _) => S'.mem | none => []),
+    have hmem : ∀ w ∈ (match exec XmssChecked.b9 sCallLeaf with | some (S', _) => S'.mem | none => []),
         w.r = 0 ∧ w.off + w.n ≤ 16 := by decide +kernel
     rw [chk_b9] at hmem
     obtain ⟨w, hwm, b, sz, hreg, hle1, hlt2⟩ := hw
     obtain ⟨hr0, hle⟩ := hmem w hwm; rw [hr0] at hreg
     simp [env9, Env.ofMachine] at hreg; obtain ⟨rfl, rfl⟩ := hreg; omega
   have h01kept : Kept m0.dmem m1.dmem := fun p hp =>
-    hm10.kept hwf9 p (by change (s9.data.dmem.get? p).isSome = true; rwa [hd9])
+    hm10.kept_ro hwf9 p (by change (s9.data.dmem.get? p).isSome = true; rwa [hd9])
   have hm1rsp : rspOf m1 = rspOf m0 - 16#64 := by
     have h := hm10.regs .rsp _ rfl; simp only [Sym.eval, hb9_0] at h
     show m1.regs.get64 .rsp = rspOf m0 - 16#64; rw [h]; bv_omega
@@ -1070,10 +1141,19 @@ private theorem verify_checked_valid_confined_raw [Host]
     have h := hm10.regs .rsi _ rfl; simp only [Sym.eval, env9, Env.ofMachine] at h; exact h.trans ha9.rdx
   have hm1rdx : reg m1 .rdx = reg m0 .r8 := by
     have h := hm10.regs .rdx _ rfl; simp only [Sym.eval, env9, Env.ofMachine] at h; exact h.trans ha9.r8
+  have hm1rcx : leafIndexOf (reg m1 .rcx) = leafIndexOf leafWord.toBitVec := by
+    have h := hm10.regs .rcx _ rfl
+    simp only [Sym.eval] at h
+    show leafIndexOf (m1.regs.get64 .rcx) = _
+    rw [h]
+    exact leafIndexOf_load (env := env9) hb9_2 fun i hi => by
+      have := hLeaf0 i (by simp [wordBytes, hi])
+      rw [wordBytes_getElem_eq_byteOf leafWord.toBitVec hi] at this
+      simpa [env9, Env.ofMachine, hd9, Std.ExtHashMap.get?_eq_getElem?] using this
   have hm1regs : ∀ r, calleeSaved r = true → m1.regs.get64 r = m0.regs.get64 r := by
     intro r hr
     have hall : ∀ r ∈ calleeSavedList,
-        (match exec XmssChecked.b9 sCall with | some (S', _) => S'.reg r | none => none) = some (.reg r) := by
+        (match exec XmssChecked.b9 sCallLeaf with | some (S', _) => S'.reg r | none => none) = some (.reg r) := by
       decide +kernel
     rw [chk_b9] at hall
     have h := hm10.regs r _ (hall r (mem_calleeSavedList hr))
@@ -1154,9 +1234,10 @@ private theorem verify_checked_valid_confined_raw [Host]
     hm2rsp hpc2' hm2regs h02same h02kept ?_
   intro env hregs
   simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hregs]
-  have hrax_val : st2.data.regs.get64 .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) := hrax2
+  have hrax_val : st2.data.regs.get64 .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf leafWord.toBitVec) ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) := by
+    rw [hm1rcx] at hrax2; exact hrax2
   rw [hrax_val]
-  cases LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
+  cases LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf leafWord.toBitVec) ⟨msgBytes⟩ ⟨sigBytes⟩ <;> decide +kernel
 
 /-- **x86-64 `xmss_verify_checked` on valid pointer/length inputs is correct, read/write confined,
 and preserves `zmms` and `df`**. Returns `0` iff `LeanXmss.verifyWithKeccak` accepts else `1`. -/
@@ -1171,11 +1252,13 @@ theorem verify_checked_valid_confined [h : Host]
     (hFinalize : Placed Common.Finalize.code kFinalize)
     (hHash : Placed Common.Hash.code kHash)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
-    (initState : MachineData) (retAddr : Int64)
+    (initState : MachineData) (retAddr : Int64) (leafWord : UInt64)
     (hValid : XmssAsm.Statement.checkedErrorCode (reg initState .rdi) (reg initState .rsi)
       (reg initState .rdx) (reg initState .rcx) (reg initState .r8) (reg initState .r9) = none)
     (hStackOk : StackOk initState wrapperStackSize)
     (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
+    (hLeafArg : BytesAt initState.dmem (rspOf initState + 8#64) (wordBytes leafWord))
+    (hLeafNoWrap : NoWrap (rspOf initState + 8#64) 8)
     (hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (hPkBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState)
     (hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdx) msgBytes.toList initState)
@@ -1184,6 +1267,7 @@ theorem verify_checked_valid_confined [h : Host]
     let allowedRegions := [
       (stackBottomAddr initState wrapperStackSize, wrapperStackSize + retAddrSize),
       (reg initState .rdi, pkSize), (reg initState .rdx, msgSize), (reg initState .r8, sigSize),
+      (rspOf initState + 8#64, leafArgSize),
       (roundConstsAddr, roundConstsSize),
       (gotAddr "xmss_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
@@ -1192,7 +1276,7 @@ theorem verify_checked_valid_confined [h : Host]
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩
+        reg finalState.data .rax = (if LeanXmss.verifyWithKeccak ⟨pkBytes⟩ (leafIndexOf leafWord.toBitVec) ⟨msgBytes⟩ ⟨sigBytes⟩
           then 0 else 1) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState wrapperStackSize) wrapperStackSize) ∧
@@ -1217,7 +1301,7 @@ theorem verify_checked_valid_confined [h : Host]
     (hMemcpy.toStripZmmsDf hnoMemcpy) (hMemset.toStripZmmsDf hnoMemset)
     (hKeccakF.toStripZmmsDf hnoKeccakF) (hUpdate.toStripZmmsDf hnoUpdate)
     (hFinalize.toStripZmmsDf hnoFinalize) (hHash.toStripZmmsDf hnoHash)
-    pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
+    pkBytes msgBytes sigBytes initState retAddr leafWord hValid hStackOk hRetAddr hLeafArg hLeafNoWrap
     (hL.symm ▸ hRoundConsts) hPkBuf hMsgBuf hSigBuf
     (hL.symm ▸ hGotSlots)
   have hlifted := Eventually.lift_stripZmmsDf hstrip
