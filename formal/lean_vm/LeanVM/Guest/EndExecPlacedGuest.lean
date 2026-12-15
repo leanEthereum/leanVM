@@ -11,6 +11,7 @@ public import LeanVM.Guest.EndExecPlaced
 public import LeanVM.Guest.EndExecX
 public import LeanVM.Guest.CoreMode.FrameFresh
 public import LeanVM.Guest.B1.Sig.PlacedZeroFns
+public import LeanVM.Guest.Memory.DeadGuest
 import all LeanVM.Guest.CoreMode.Gen.FrameTab
 import LeanVM.Guest.Bridge.StepRule
 import LeanVM.Guest.Bridge.FrameMap
@@ -32,8 +33,10 @@ among its events left, its outputs at the frame's cells from the instruction's `
 `out + k` the frame walk does not know written is one of the function's fresh cells (`CoreMode.knownW_fresh`, the
 walk being the one core data at the function's entry carries, `CoreMode.frameOf`); the checks on those (`FreshOk`)
 put it in `main_loop2`, `main_loop3` or `sp_layer`, within the frame, on no hint-only cell and on no output
-`B1.Sig.PlacedZero.badList` excludes. So the output is at byte `0`, its second cell a canonical slot
-(`B1.Sig.PlacedZero.placedZero_insts`), and the frame holds it at the cell (`FrameHolds.val`): `placedZeroRef_X`.
+`B1.Sig.PlacedZero.badList` excludes but the dead values (`badNonDead`). So the output is at byte `0`, its second
+cell a canonical slot (`B1.Sig.PlacedZero.placedZero_insts`; for a dead value `Memory.atomDeadOk` gives the byte and
+the reference tree's canonical dead values, `Ref.Ok.dead`, the slot), and the frame holds it at the cell
+(`FrameHolds.val`): `placedZeroRef_X`.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -89,13 +92,17 @@ theorem pastZero_zero_one {w : E} (h : SlotTail w) : PastZero 0 1 w := by
 
 /-! ## The fresh cells' checks -/
 
+/-- **The bad values that are not dead** (`Memory.deadList`): the dead ones are canonical on the reference tree
+(`Ref.Ok.dead`), so their certificate cells need no check. -/
+def badNonDead (f : FnId) : List V := (badList f).filter (· ∉ deadList f)
+
 /-- **The checks on the frame walks' fresh cells**: each of `main_loop2`, `main_loop3` or `sp_layer`, within the
-frame past its header, on no hint-only cell, and on no certificate cell of an output of `badList`. -/
+frame past its header, on no hint-only cell, and on no certificate cell of an output of `badNonDead`. -/
 def FreshOk : Prop :=
   ∀ j < nFns, ∀ o ∈ CoreMode.freshOf j,
     ((coreOf j).id = fn_idx% «main_loop2» ∨ (coreOf j).id = fn_idx% «main_loop3» ∨
       (coreOf j).id = fn_idx% «sp_layer») ∧ 2 ≤ o ∧ o < fsN j ∧ (∀ p ∈ extraOf j, p.2 ≠ o) ∧
-    ∀ v ∈ badList (coreOf j).id, v.idx < 2 ^ 30 ∧ (certOf j).locs.getD v.idx 0 ≠ o
+    ∀ v ∈ badNonDead (coreOf j).id, v.idx < 2 ^ 30 ∧ (certOf j).locs.getD v.idx 0 ≠ o
 
 /-- A compiled function is the one at its entry. -/
 theorem fn_eq_of_entry {fc : CompiledFunction} (hf : fc ∈ Data.functions) {j : ℕ} (hj : j < nFns)
@@ -122,14 +129,14 @@ theorem getD_lt {locs : List ℕ} (h : ∀ c ∈ locs, Nat.blt c (2 ^ Bridge.cel
   | some x => simpa using h x (List.mem_of_getElem? hi)
 
 /-- **The fresh cells' checks of function `j`**, its fresh cells the bits of `s`, for the kernel: none, or `j` one
-of the three functions, no cell below `2` or from the frame's size on, no hint-only cell and no `badList` output's
+of the three functions, no cell below `2` or from the frame's size on, no hint-only cell and no `badNonDead` output's
 certificate cell among them. -/
 noncomputable def freshChk (j s : ℕ) : Bool :=
   Nat.beq s 0 ||
     ((coreOf j).id == fn_idx% «main_loop2» || (coreOf j).id == fn_idx% «main_loop3» ||
         (coreOf j).id == fn_idx% «sp_layer») &&
       Nat.beq (s >>> fsN j) 0 && Nat.beq (s &&& 3) 0 && (extraOf j).all (fun p ↦ !s.testBit p.2) &&
-      (badList (coreOf j).id).all fun v ↦ Nat.blt v.idx (2 ^ 30) && !s.testBit ((certOf j).locs.getD v.idx 0)
+      (badNonDead (coreOf j).id).all fun v ↦ Nat.blt v.idx (2 ^ 30) && !s.testBit ((certOf j).locs.getD v.idx 0)
 
 /-- **The checks of every function on the core route**, in one pass over the frame walks' table: a function
 without fresh cells stops at `Nat.beq s 0`. -/
@@ -140,7 +147,7 @@ theorem freshChk_tab :
 theorem freshOk_of_chk {j o s : ℕ} (hc : freshChk j s = true) (ho : s.testBit o = true) :
     ((coreOf j).id = fn_idx% «main_loop2» ∨ (coreOf j).id = fn_idx% «main_loop3» ∨
       (coreOf j).id = fn_idx% «sp_layer») ∧ 2 ≤ o ∧ o < fsN j ∧ (∀ p ∈ extraOf j, p.2 ≠ o) ∧
-    ∀ v ∈ badList (coreOf j).id, v.idx < 2 ^ 30 ∧ (certOf j).locs.getD v.idx 0 ≠ o := by
+    ∀ v ∈ badNonDead (coreOf j).id, v.idx < 2 ^ 30 ∧ (certOf j).locs.getD v.idx 0 ≠ o := by
   simp only [freshChk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, Nat.beq_eq, List.all_eq_true,
     Bool.not_eq_true', Nat.blt_eq] at hc
   rcases hc with h0 | ⟨⟨⟨⟨hid, hsh⟩, h3⟩, hx⟩, hbad⟩
@@ -249,7 +256,7 @@ theorem placedZeroRef_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {
     have := hloc k hkl
     rwa [hA] at this
   have hname : (coreOf (i0 + 1)).id = e.I.t.name := by rw [hc0]; exact hid
-  -- no hint-only cell, so no `badList` output
+  -- no hint-only cell
   have hx : (extraOf (i0 + 1)).lookup outs[k].idx = none := by
     cases hlk : (extraOf (i0 + 1)).lookup outs[k].idx with
     | none => rfl
@@ -258,19 +265,42 @@ theorem placedZeroRef_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {
         simp only [Bridge.AlignCtx.locAt, ctxOf, Bridge.AlignCtx.ofData] at hlock ⊢
         rw [hlk]; rfl
       exact absurd (hl'.symm.trans hlock) (hex _ (mem_of_lookup hlk))
-  have hnb : outs[k] ∉ badList e.I.t.name := fun hv ↦ by
-    obtain ⟨hlt, hne⟩ := hbad _ (by rw [hname]; exact hv)
-    exact hne ((Bridge.locAt_ofData (List.all_eq_true.mpr hlocs) hx hlt).symm.trans hlock)
   -- its slot, on the honest tree
+  have hmes : Ev.atom (.keccak ins outs f) ∈ e.pre ++ e.es := List.mem_append_right _ hmem
   have hev : Ev.atom (.keccak ins outs f) ∈ e.I.t.events coreProgram := by
     rw [hIt, events_node hE.find hw]
-    exact List.mem_append_right _ hmem
-  obtain ⟨hc0', h1, hidx⟩ := B1.Sig.PlacedZero.placedZero_insts hH.valid hr.name B1.Sig.PlacedZero.spCallers_guest
-    B2C.fs B2C.H (0, r.T.block B2C.fs coreProgram.loop) r.hdr e.I hI _ _ _ _ hIt (hname ▸ hfn3) ins outs f c hev hc k
-    hkl hnb
-  -- the frame holds it at the cell
-  have hcell : cellJ (i0 + 1) outs[k] = out + k :=
+    exact hmes
+  have hcell' : outs[k].idx < 2 ^ 30 → cellJ (i0 + 1) outs[k] = out + k := fun hidx ↦
     (Bridge.locAt_ofData (List.all_eq_true.mpr hlocs) hx hidx).symm.trans hlock
+  -- the dead outputs are canonical on the reference tree, the others fresh slots
+  have hdead : outs[k] ∈ deadList e.I.t.name → c.val = 0 ∧ (k = 1 → SlotTail (e.σ outs[k])) := fun hd ↦ by
+    have hok := atomDeadOk_of_walk (D := deadList) deadOk_guest hE.find hw hmes
+    simp only [atomDeadOk] at hok
+    have h1 := List.all_eq_true.mp hok _ hd
+    rw [Bool.and_eq_true] at h1
+    have h2 := h1.2
+    rw [Bool.or_eq_true] at h2
+    rcases h2 with h2 | h2
+    · have hout : outs.contains outs[k] = true := List.elem_eq_true_of_mem (List.getElem_mem hkl)
+      rw [hout] at h2
+      exact absurd h2 (by decide)
+    · rw [Bool.and_eq_true, Bool.and_eq_true] at h2
+      have hc' : c = 0 := Option.some.inj (hc.symm.trans (beq_iff_eq.mp h2.1.1))
+      refine ⟨by rw [hc']; rfl, fun _ ↦ ?_⟩
+      exact Bridge.every_insts _ _ _ hr.dead e.I hI _ _ _ _ hIt _ hd
+  have hok : c.val = 0 ∧ (k = 1 → SlotTail (e.σ outs[k])) ∧ cellJ (i0 + 1) outs[k] = out + k := by
+    by_cases hd : outs[k] ∈ deadList e.I.t.name
+    · obtain ⟨h0, h1⟩ := hdead hd
+      exact ⟨h0, h1, hcell' (deadList_idx _ _ hd)⟩
+    · have hnb : outs[k] ∉ badList e.I.t.name := fun hv ↦ by
+        obtain ⟨hlt, hne⟩ := hbad _ (by rw [hname]; exact List.mem_filter.mpr ⟨hv, by simpa using hd⟩)
+        exact hne ((Bridge.locAt_ofData (List.all_eq_true.mpr hlocs) hx hlt).symm.trans hlock)
+      obtain ⟨hc0', h1, hidx⟩ := B1.Sig.PlacedZero.placedZero_insts hH.valid hr.name
+        B1.Sig.PlacedZero.spCallers_guest B2C.fs B2C.H (0, r.T.block B2C.fs coreProgram.loop) r.hdr e.I hI _ _ _ _
+        hIt (hname ▸ hfn3) ins outs f c hev hc k hkl hnb
+      exact ⟨hc0', h1, hcell' hidx⟩
+  obtain ⟨hc0', h1, hcell⟩ := hok
+  -- the frame holds it at the cell
   have hnamed : outs[k] ∈ namedOf (coreOf (i0 + 1)).params (e.pre ++ e.es) vs :=
     List.mem_append_left _ (List.mem_append_right _
       (List.mem_flatMap.mpr ⟨_, List.mem_append_right _ hmem, by simp [Ev.uses, atomUses]⟩))
