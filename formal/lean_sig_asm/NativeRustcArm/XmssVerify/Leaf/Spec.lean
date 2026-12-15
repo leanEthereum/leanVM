@@ -7,7 +7,7 @@ public import NativeRustcArm.XmssVerify.Compose
 # The one-time leaf on AArch64
 
 `b45` loads the leaf, the first 20 bytes of the hash at `6056`, byte by byte into `nodeRegs`, the
-leaf index into X23, and sets the fold's registers (`stage45`); with the calls of
+leaf index (the 8 bytes at `8`) into X20, and sets the fold's registers (`stage45`); with the calls of
 `NativeRustcArm.XmssVerifyProof.Leaf`, from the chain ends at `b39` the machine reaches `b46` at
 level 0 with the leaf `wotsLeafHash` (`leaf_spec`).
 -/
@@ -31,14 +31,14 @@ theorem wotsLeafHash_eq (ends : List (List UInt8)) :
 
 variable [Host]
 
-/-- **`b45`**: the leaf into `nodeRegs`, the leaf index into X27, the fold's registers. -/
+/-- **`b45`**: the leaf into `nodeRegs`, the leaf index into X20, the fold's registers. -/
 theorem stage45 (hp : Placed code r.k) (hpre : r.Pre) {ends : List (List UInt8)}
     {m : MachineData} (h : At45 r ends m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b46Offset ∧
       r.AtFold 0 (wotsLeafHash r.pp r.e ends) st.data) ⟨m, r.pc b45Offset⟩ := by
-  obtain ⟨hB, h19, h20, h21, hH⟩ := h
+  obtain ⟨hB, h19, h28, h21, hH⟩ := h
   have hwf := r.frame_wf hpre hB.1 (fun _ ↦ 0)
-  refine blk r hp b45_in_code (List.cons_ne_nil _ _) run_b45 hwf (match_leaf hpre hB)
+  refine blk r hp b45_in_code (List.cons_ne_nil _ _) run_b45 hwf (match_leaf28 hpre hB h28)
     fun st hm hpc ↦ ?_
   have hB1 := Base.of_match' hpre hB hm hwf rfl rfl rfl (by decide) (by decide)
   have hnode : BytesAt m.dmem (r.off 6056) (wotsLeafHash r.pp r.e ends) := by
@@ -46,9 +46,9 @@ theorem stage45 (hp : Placed code r.k) (hpre : r.Pre) {ends : List (List UInt8)}
     exact BytesAt.off_zero (by simpa using BytesAt.slice hH 0 20)
   refine .done _ ⟨by rw [hpc, b45_next], by decide, hB1.1, hB1.2.1,
     regs_of_loads hm (o := 6056) (by decide) (length_th _ _ _) hnode, regIs_lit hm rfl, ?_,
-    regIs_ptr hm rfl, regIs_lit hm rfl, regIs_reg hm rfl h19, regIs_reg hm rfl h20,
+    regIs_ptr hm rfl, regIs_lit hm rfl, regIs_reg hm rfl h19, regIs_ptr hm rfl,
     regIs_reg hm rfl h21, hB1.2.2.2.2, regIs_ptr hm rfl⟩
-  exact (hm.regs .X23 _ rfl).trans (load_word32 hB.2.2.1)
+  exact (hm.regs .X20 _ rfl).trans (load_word32 hB.2.2.1)
 
 end Leaf
 
