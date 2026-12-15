@@ -10,7 +10,6 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 ## The rest
 
 - Classical adversaries only, no quantum security.
-- The schemes' key generation and signing (`lean_xmss/LeanXmss/Signer.lean`, `lean_sphincs/LeanSphincs/Signer.lean`, with SHAKE256 in `common/Common/Shake256.lean`) are outside `Statement/` and read by no theorem, only by `signature-kat` (and, for leanXMSS, `scheme-vectors`): they are reference definitions, not proved. Known answers check leanSPHINCS's key generation and signer, and of leanXMSS only `deriveKeys`, `otsSign` and `treeNode` at levels 0 to 9; no known answer runs leanXMSS's `keygen`, `keygenFields`, `treePath`, `signWithKeys`, `signFields` or `sign`.
 - Correctness is not proved for leanXMSS or leanSPHINCS: no end statement says that an honest signature verifies.
 - A statement's digest binds the statement only up to a Keccak-256 collision.
 - The Rust verifier and prover are tested against the Lean, not proved equal to it.
