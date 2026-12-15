@@ -5,9 +5,10 @@ public import NativeRustcArm.XmssVerify.Parse.Glue
 /-!
 # The parse, part 1: the prologue and the key (`b0`)
 
-`b0` saves X29, X30, X28 ... X19 at `6512`, sets X29 there, probes and allocates the frame, loads
-the key (the only input it reads) and stores it at `472`, and sets the registers of the chain
-values' copy loop: `Copy r 0` at `b1` (`head_spec`).
+`b0a` saves X29, X30, X28 ... X19 at `6512`, sets X29 there, probes and allocates the frame, loads
+the key and stores its first 36 bytes at `472`; `b0b` loads the leaf index from the raw signature's
+first four bytes and points X9 at its byte `24`; `b0c` stores the key's last four bytes at `508` and
+sets the registers of the chain values' copy loop: `Copy r 0` at `b1` (`head_spec`).
 -/
 
 namespace NativeRustcArm.XmssVerifyProof.Parse
@@ -18,16 +19,18 @@ open NativeRustc NativeRustc.Xmss NativeRustcArm.Sym NativeRustcArm.Xmss.XmssVer
 @[expose] public section
 
 /-- **The chain values' copy loop at turn `i`**: the frame, the key at `472`, the first `i` chain
-values' raw bytes at `4456`; X8 the next chain value's offset in the raw signature minus `20`
-(`20 i`), X9 the frame's `4456`, X22 the raw signature, X19 the key's parameter, X20 the message,
-X21 the key, X24 the frame's `6144`, X25 the leaf index, X27 the frame's `2856`, X14 its `2776`. -/
+values' raw bytes at `4456`; X9 the next chain value's address in the raw signature, X10 its offset
+`24 + 20 i`, X11 the frame's `4456`, X19 the message, X20 the key, X21 the raw signature, X22 the
+key's parameter, X23 the frame's `6144`, X25 the leaf index, X27 the frame's `2856`, X15 its
+`2776`. -/
 def Copy (r : Run) (i : Nat) (m : MachineData) : Prop :=
-  r.Frame m ∧ BytesAt m.dmem (r.off 472) r.pkB ∧ BytesAt m.dmem (r.off 4456) (slice r.sigB 20 (20 * i)) ∧
-    Run.RegIs m .X8 (BitVec.ofNat 64 (20 * i)) ∧ Run.RegIs m .X9 (r.off 4456) ∧
-    Run.RegIs m .X22 r.sigPtr ∧ Run.RegIs m .X19 (r.pkPtr + 20) ∧ Run.RegIs m .X20 r.msgPtr ∧
-    Run.RegIs m .X21 r.pkPtr ∧ Run.RegIs m .X24 (r.off 6144) ∧
+  r.Frame m ∧ BytesAt m.dmem (r.off 472) r.pkB ∧ BytesAt m.dmem (r.off 4456) (slice r.sigB 24 (20 * i)) ∧
+    Run.RegIs m .X9 (r.sigPtr + BitVec.ofNat 64 (24 + 20 * i)) ∧
+    Run.RegIs m .X10 (BitVec.ofNat 64 (24 + 20 * i)) ∧ Run.RegIs m .X11 (r.off 4456) ∧
+    Run.RegIs m .X19 r.msgPtr ∧ Run.RegIs m .X20 r.pkPtr ∧ Run.RegIs m .X21 r.sigPtr ∧
+    Run.RegIs m .X22 (r.pkPtr + 20) ∧ Run.RegIs m .X23 (r.off 6144) ∧
     Run.RegIs m .X25 r.e.toUInt64.toBitVec ∧ Run.RegIs m .X27 (r.off 2856) ∧
-    Run.RegIs m .X14 (r.off 2776)
+    Run.RegIs m .X15 (r.off 2776)
 
 end
 
@@ -39,6 +42,7 @@ variable (r : Run) [NativeRustcArm.Host]
 theorem head_spec (hp : Placed code r.k) (hpre : r.Pre) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = r.pc b1Offset ∧ Copy r 0 st.data)
       ⟨r.m0, r.pc b0Offset⟩ := by
+  -- `b0a`: the prologue, the probes, the key loaded, its first 36 bytes stored
   obtain ⟨hpkB, hpkw, hpkA⟩ := r.pre_pk hpre
   have hpkm : Mapped r.m0.dmem r.pkPtr 40 := fun i hi ↦ by
     rw [hpkB i (by rw [r.hpk]; exact hi)]; rfl
@@ -50,7 +54,7 @@ theorem head_spec (hp : Placed code r.k) (hpre : r.Pre) :
       trivial trivial trivial
   have eqA : ∀ o n, o + n ≤ 40 → (Env.ofMachine r.m0 [(r.base, 6608), (r.pkPtr, 40)]).load 1 o n =
       BitVec.ofInt 64 (Int.ofBytes ((r.pkB.drop o).take n)) := fun o n ho ↦ Run.load_pk r hpkB ho
-  refine blk r hp b0_in_code (by decide) run_b0 hwfA hmA fun st1 hm1 hpc1 ↦ ?_
+  refine blk r hp (infix_take b0_in_code) (by decide) run_b0a hwfA hmA fun st1 hm1 hpc1 ↦ ?_
   have hd0 : [(r.base, 6608), (r.pkPtr, 40)][0]? = some (r.base, 6608) := rfl
   have hd1 : [(r.base, 6608), (r.pkPtr, 40)][1]? = some (r.pkPtr, 40) := rfl
   have hF1 : r.Frame st1.data := by
@@ -76,17 +80,89 @@ theorem head_spec (hp : Placed code r.k) (hpre : r.Pre) :
     · exact bytesAt_regW hm1 hd0 (x := .X21) (by decide) (by decide)
     · exact bytesAt_regW hm1 hd0 (x := .X20) (by decide) (by decide)
     · exact bytesAt_regW hm1 hd0 (x := .X19) (by decide) (by decide)
-  have hpk1 : BytesAt st1.data.dmem (r.off 472) r.pkB :=
-    copy hm1 hd0 (o := 472) (r' := 1) (o' := 0) (n := 40) (by decide) (by decide) r.hpk
-      (by rw [add_ofNat_zero]; exact hpkB)
-  refine .done _ ⟨hpc1, hF1, hpk1, fun i hi ↦ by simp [slice] at hi,
-    regIs_lit hm1 rfl, (hm1.regs .X9 _ rfl).trans (eval_ptrN hd0 4456), hm1.regs .X22 _ rfl,
-    (hm1.regs .X19 _ rfl).trans (eval_ptrN hd1 20), hm1.regs .X20 _ rfl,
-    (hm1.regs .X21 _ rfl).trans ((eval_ptrN hd1 0).trans (add_ofNat_zero _)),
-    (hm1.regs .X24 _ rfl).trans (eval_ptrN hd0 6144),
-    (hm1.regs .X25 _ rfl).trans (Run.eval_e r.m0.regs.X3),
-    (hm1.regs .X27 _ rfl).trans (eval_ptrN hd0 2856),
-    (hm1.regs .X14 _ rfl).trans (eval_ptrN hd0 2776)⟩
+  have hpkA1 : BytesAt st1.data.dmem (r.off 472) (slice r.pkB 0 36) :=
+    copy hm1 hd0 (o := 472) (r' := 1) (o' := 0) (n := 36) (by decide) (by decide)
+      (length_slice (by rw [r.hpk]; decide))
+      (by
+        have := bytesAt_slice hpkB 0 36 (by rw [r.hpk]; decide)
+        rw [add_ofNat_zero] at this ⊢
+        exact this)
+  -- `b0b`: the leaf index, X9 the raw signature's byte 24
+  obtain ⟨hsm, hsw⟩ := r.sig_mapped hpre hF1
+  have hwfB : (Env.ofMachine st1.data [(r.sigPtr, 2264)]).WF :=
+    Env.wf_of ⟨⟨hsm, hsw⟩, trivial⟩ (List.pairwise_singleton _ _)
+  have hmB : Match (Env.ofMachine st1.data [(r.sigPtr, 2264)]) bS st1.data :=
+    match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
+      ⟨(hm1.regs .X9 _ rfl).trans
+        (by show _ = r.sigPtr + BitVec.ofInt 64 0; rw [add_ofInt_zero]; rfl), trivial⟩
+      trivial trivial trivial
+  refine pc_at hpc1 (blk r hp (j := b0Offset + 28) (infix_take (infix_drop b0_in_code (by decide)))
+    (by decide) run_b0b hwfB hmB fun st2 hm2 hpc2 ↦ ?_)
+  have hF2 : r.Frame st2.data := frame_of_same r hF1 (hm2.dmem_eq hwfB rfl)
+    (Match.sp_eq hmB hm2 rfl) (Match.reg_eq hmB hm2 rfl rfl)
+  -- `b0c`: the key's last word stored, the registers
+  have hpk2 := r.pk_bytesAt hpre hF2
+  have hpkm2 : Mapped st2.data.dmem r.pkPtr 40 := fun i hi ↦ by
+    rw [hpk2 i (by rw [r.hpk]; exact hi)]; rfl
+  have hwfC := wf_frame_ext r hpre hF2.2.2.2.2 hpkm2 hpkw hpkA (fun _ ↦ 0)
+  have eqC : ∀ o n, o + n ≤ 40 → (Env.ofMachine st2.data [(r.base, 6608), (r.pkPtr, 40)]).load 1 o n =
+      BitVec.ofInt 64 (Int.ofBytes ((r.pkB.drop o).take n)) := fun o n ho ↦ Run.load_pk r hpk2 ho
+  have hmC : Match (Env.ofMachine st2.data [(r.base, 6608), (r.pkPtr, 40)]) cS st2.data :=
+    match_ofMachine ⟨rfl, fun _ ↦ r.base_aligned hpre, rfl, fun h ↦ absurd h (by decide), trivial⟩
+      (by rw [hF2.1]; exact ((eval_ptrN hd0 0).trans (add_ofNat_zero _)).symm)
+      ⟨by dsimp only; rw [Match.reg_eq hmB hm2 (r := .X0) rfl rfl]; exact hm1.regs .X0 _ rfl,
+        by
+          dsimp only
+          rw [Match.reg_eq hmB hm2 (r := .X29) rfl rfl]
+          exact (hm1.regs .X29 _ rfl).trans ((eval_ptrN hd0 6512).trans (eval_ptrN hd0 6512).symm),
+        by
+          dsimp only
+          rw [Match.reg_eq hmB hm2 (r := .X23) rfl rfl]
+          exact (hm1.regs .X23 _ rfl).trans ((eval_ptrN hd0 4096).trans (eval_ptrN hd0 4096).symm),
+        by
+          dsimp only
+          rw [Match.reg_eq hmB hm2 (r := .X8) rfl rfl]
+          exact (hm1.regs .X8 _ rfl).trans ((eqA 36 4 (by decide)).trans (eqC 36 4 (by decide)).symm),
+        trivial⟩
+      trivial trivial trivial
+  refine pc_at hpc2 (blk r hp (j := b0Offset + 29) (infix_drop b0_in_code (by decide))
+    (by decide) run_b0c hwfC hmC fun st3 hm3 hpc3 ↦ ?_)
+  have hF3 : r.Frame st3.data :=
+    hF2.of_block ((hm3.sp.trans (eval_ptrN hd0 0)).trans (add_ofNat_zero _))
+      ((hm3.regs .X29 _ rfl).trans (eval_ptrN hd0 6512))
+      (sameOutside_hull hm3 hwfC hd0 (lo := 508) (hi := 512) (by decide) (by decide))
+      (fun _ hp ↦ r.inRange_off hpre (a := 508) (n := 4) (by decide) hp) (hm3.kept hwfC)
+  have hpkC : BytesAt st3.data.dmem (r.off 508) (slice r.pkB 36 4) :=
+    copy hm3 hd0 (o := 508) (r' := 1) (o' := 36) (n := 4) (by decide) (by decide)
+      (length_slice (by rw [r.hpk])) (bytesAt_slice hpk2 36 4 (by rw [r.hpk]))
+  have hsplit : slice r.pkB 0 36 ++ slice r.pkB 36 4 = r.pkB := by
+    simp only [slice, List.drop_zero]
+    rw [List.take_of_length_le (l := r.pkB.drop 36) (by simp [r.hpk])]
+    exact List.take_append_drop 36 r.pkB
+  have hpk3 : BytesAt st3.data.dmem (r.off 472) r.pkB := by
+    rw [← hsplit]
+    have hk : BytesAt st2.data.dmem (r.off 472) (slice r.pkB 0 36) := by
+      rw [hm2.dmem_eq hwfB rfl]; exact hpkA1
+    exact BytesAt.cat
+      (keep r hpre hk
+        (sameOutside_hull hm3 hwfC hd0 (lo := 508) (hi := 512) (by decide) (by decide))
+        (by simp [slice, r.hpk]) (by simp [slice, r.hpk]) (by decide))
+      hpkC (by simp [slice, r.hpk])
+  refine .done _ ⟨hpc3, hF3, hpk3, fun i hi ↦ by simp [slice] at hi,
+    (hm3.regs .X9 _ rfl).trans ((hm2.regs .X9 _ rfl).trans (eval_ptrN (regions := [(r.sigPtr, 2264)]) rfl 24)),
+    regIs_lit hm3 rfl, (hm3.regs .X11 _ rfl).trans (eval_ptrN hd0 4456),
+    (hm3.regs .X19 _ rfl).trans
+      ((congrArg UInt64.toBitVec (Match.reg_eq hmB hm2 rfl rfl)).trans (hm1.regs .X19 _ rfl)),
+    (hm3.regs .X20 _ rfl).trans ((eval_ptrN hd1 0).trans (add_ofNat_zero _)),
+    (hm3.regs .X21 _ rfl).trans
+      ((congrArg UInt64.toBitVec (Match.reg_eq hmB hm2 rfl rfl)).trans (hm1.regs .X21 _ rfl)),
+    (hm3.regs .X22 _ rfl).trans
+      ((congrArg UInt64.toBitVec (Match.reg_eq hmB hm2 rfl rfl)).trans
+        ((hm1.regs .X22 _ rfl).trans (eval_ptrN hd1 20))),
+    (hm3.regs .X23 _ rfl).trans (eval_ptrN hd0 6144),
+    (hm3.regs .X25 _ rfl).trans ((hm2.regs .X25 _ rfl).trans (Run.load_e r (r.sig_bytesAt hpre hF1))),
+    (hm3.regs .X27 _ rfl).trans (eval_ptrN hd0 2856),
+    (hm3.regs .X15 _ rfl).trans (eval_ptrN hd0 2776)⟩
 
 end
 
