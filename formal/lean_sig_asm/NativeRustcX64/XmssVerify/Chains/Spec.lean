@@ -104,8 +104,8 @@ open Chains in
 /-- **Region 4 on x86-64, the chains**: from `AtChains x` at `b12` to
 `AtLeaf (chainEnds r.pp r.e x r.sig.chainValues)` at `b45`. -/
 public theorem chains_spec [Host] : ChainsSpec := by
-  intro x r hp hc hpre m ⟨hx, hF, hI, ⟨hbp, h160, h336⟩, h92, h1880, h0, h13, h12⟩
+  intro x r hp hc hpre m ⟨hx, hF, hI, h12e, hdig, h0, h13, h15, hbp, h12⟩
   exact chains_loop hp hc hpre hx 80 0 rfl (by decide) hF
-    ⟨hI, h160, h336, h92, h1880, fun _ h ↦ absurd h (by simp)⟩ ⟨h12, h13, hbp⟩ h0
+    ⟨hI, h12e, hdig, fun _ h ↦ absurd h (by simp)⟩ ⟨hbp, h12, h13, h15⟩ h0
 
 end NativeRustcX64.XmssVerifyProof

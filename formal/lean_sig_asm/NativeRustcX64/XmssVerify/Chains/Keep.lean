@@ -133,14 +133,14 @@ theorem bytes_bswap32 {x : BitVec 64} (hx : x.toNat < 256) :
     simp only [Nat.reducePow, Nat.reduceMul, Nat.pow_zero, Nat.div_one] <;> omega
 
 theorem length_sigMemR (r : Run) : (sigMem r.sig).length = 2264 :=
-  SigMemBytes.length_sigMem r.sigB r.hsig
+  SigMemBytes.length_sigMem r.e r.sigB r.hsig
 
 /-- Chain value `i` of the signature. -/
 theorem length_value (r : Run) {i : Nat} (hi : i < 80) :
     (r.sig.chainValues.getD i []).length = 20 := by
-  show ((Signature.fromBytes r.sigB).chainValues.getD i []).length = 20
-  rw [← SigMemBytes.sigMem_chain r.sigB r.hsig hi]
-  simp [SigMemBytes.length_sigMem r.sigB r.hsig]
+  show ((Signature.fromBytes r.e r.sigB).chainValues.getD i []).length = 20
+  rw [← SigMemBytes.sigMem_chain r.e r.sigB r.hsig hi]
+  simp [SigMemBytes.length_sigMem r.e r.sigB r.hsig]
   omega
 
 /-- Chain value `i` in the frame, at `4976 + 20 i`. -/
@@ -148,8 +148,8 @@ theorem value_at {r : Run} {m : MachineData} (h : r.Inputs m) {i : Nat} (hi : i 
     BytesAt m.dmem (r.off (4976 + 20 * i)) (r.sig.chainValues.getD i []) := by
   have := BytesAt.slice h.2 (640 + 20 * i) 20
   rwa [Run.off_add, show 4336 + (640 + 20 * i) = 4976 + 20 * i by omega,
-    show r.sig = Signature.fromBytes r.sigB from rfl,
-    SigMemBytes.sigMem_chain r.sigB r.hsig hi] at this
+    show r.sig = Signature.fromBytes r.e r.sigB from rfl,
+    SigMemBytes.sigMem_chain r.e r.sigB r.hsig hi] at this
 
 /-! ## Kept -/
 
@@ -181,15 +181,14 @@ theorem KeepRest.of_block (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
     · exact noWriteIn_mono n2 (by omega) (by omega)
     · exact noWriteIn_mono n3 (by omega) (by omega)
   refine ⟨⟨hk ?_ i1, hk ?_ i2⟩, hk ?_ h12, hk ?_ hxa, hk ?_ hEa⟩ <;>
-    (try simp only [r.hpk, length_sigMemR, NativeRustc.length_wordBytes, length_u32Bytes,
-      length_be32, hx]) <;> omega
+    (try simp only [r.hpk, length_sigMemR, length_be32, hx]) <;> omega
 
 /-- The chain's spills and `be32 i` through a block whose writes miss them. -/
 theorem ChainSp.of_block (hpre : r.Pre) {i : Nat} {m m' : MachineData}
-    (hC : ChainSp r i m ∧ BytesAt m.dmem (r.off 164) (be32 i.toUInt32))
+    (hC : ChainSp r i m ∧ BytesAt m.dmem (r.off 152) (be32 i.toUInt32))
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} (hm : Match (r.env m vars ret) S m')
     (hwf : (r.env m vars ret).WF) (hok : chainOK S = true) :
-    ChainSp r i m' ∧ BytesAt m'.dmem (r.off 164) (be32 i.toUInt32) := by
+    ChainSp r i m' ∧ BytesAt m'.dmem (r.off 152) (be32 i.toUInt32) := by
   simp only [chainOK, Bool.and_eq_true] at hok
   obtain ⟨⟨c1, c2⟩, c3⟩ := hC
   refine ⟨⟨r.bytesAt_kept hpre hm hwf (by simp [NativeRustc.length_wordBytes]) c1
@@ -211,7 +210,7 @@ theorem chainOK_of_keepOK {S : SState} (h : keepOK S = true) : chainOK S = true 
 omit [Labels] in
 theorem frameWrites_of_restOK {S : SState} (h : restOK S = true) : Run.frameWrites S = true := by
   simp only [restOK, Bool.and_eq_true] at h
-  exact h.1.1.1.1.1
+  exact h.1.1.1.1
 
 /-- **A block keeping RSP the base** keeps what chain `i`'s steps keep. -/
 theorem Keep.of_block (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
@@ -248,8 +247,7 @@ theorem Keep.of_call (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
   refine ⟨r.frame_of_call hpre hc hS hsp (by omega) hN hout,
     ⟨⟨hk ?_ i1, hk ?_ i2⟩, hk ?_ h12, hk ?_ hxa, hk ?_ hEa⟩,
     ⟨hk ?_ c1, hk ?_ c2⟩, hk ?_ c3⟩ <;>
-    (try simp only [r.hpk, length_sigMemR, NativeRustc.length_wordBytes, length_u32Bytes,
-      length_be32, hx]) <;> omega
+    (try simp only [r.hpk, length_sigMemR, NativeRustc.length_wordBytes, length_be32, hx]) <;> omega
 
 /-- The frame's bytes a call to scratch bytes kept, read off its `CallOut`. -/
 theorem kept_of_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) {a n N : Nat}
