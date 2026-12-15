@@ -6,8 +6,8 @@
 //!   proves, and [`keccak_f_many`], its batched form; [`first_nonce`], the provers' proof-of-work search over it.
 //! - [`hash`] / [`Hasher`], Keccak-256 over bytes, [`hash_many`], its batched form over equal-length inputs, and
 //!   [`pad`], a message as its blocks hold it.
-//! - [`shake256`], FIPS 202's SHAKE256, with which the signature schemes derive their secrets, and [`shake256_many`],
-//!   its batched form over one-block inputs.
+//! - [`shake256`], FIPS 202's SHAKE256, with which the signature schemes derive their secrets, [`shake256_many`], its
+//!   batched form over one-block inputs, and [`hash_secret`], Keccak-256 of a secret.
 //! - [`positions`], the permutation one bit position at a time, as `keccak_gkr` proves it.
 //! - [`th`], the tweakable hash of leanXMSS and leanSPHINCS, keyed by FIPS 205's compressed address [`adrs`], and
 //!   [`frame`], FIPS 205's pure framing of a context.
@@ -201,18 +201,10 @@ pub fn wipe<T: Copy + Default>(items: &mut [T]) {
 }
 
 /// SHAKE256 (FIPS 202) of `parts` concatenated, read to `out.len()` bytes: the sponge over Keccak-f\[1600\] at rate
-/// [`RATE`], the byte XORed right after the message `0x1F` in place of Keccak-256's [`PAD_FIRST`].
+/// [`RATE`], the byte XORed right after the message `0x1F` in place of Keccak-256's [`PAD_FIRST`]. For secret input:
+/// the sponge's buffer and state are wiped after use.
 pub fn shake256(parts: &[&[u8]], out: &mut [u8]) {
-    let mut hasher = Hasher::new();
-    for part in parts {
-        hasher.update(part);
-    }
-    let mut state = hasher.state;
-    let mut last = final_block(&hasher.buf[..hasher.buf_len], SHAKE_PAD_FIRST);
-    wipe(&mut hasher.state);
-    wipe(&mut hasher.buf);
-    absorb(&mut state, &last);
-    wipe(&mut last);
+    let mut state = absorb_secret(parts, SHAKE_PAD_FIRST);
     let mut blocks = out.chunks_mut(RATE).peekable();
     while let Some(block) = blocks.next() {
         squeeze(&state, block);
@@ -223,23 +215,66 @@ pub fn shake256(parts: &[&[u8]], out: &mut [u8]) {
     wipe(&mut state);
 }
 
+/// [`hash`] of `parts` concatenated, for secret input: the sponge's buffer and state are wiped after use.
+// `#[inline]` here and `#[inline(always)]` below keep the secret-input functions out of the crate's symbols, which the
+// labels of the pinned verifier assembly hash (`formal/lean_sig_asm/rustc/build.sh --check`).
+#[inline]
+pub fn hash_secret(parts: &[&[u8]]) -> Hash {
+    let mut state = absorb_secret(parts, PAD_FIRST);
+    let digest = digest_of(&state);
+    wipe(&mut state);
+    digest
+}
+
+/// The state after absorbing `parts` concatenated and the padding starting with `first`. The sponge's buffer is
+/// XORed into the state in place, with no padded copy, and wiped.
+#[inline(always)]
+fn absorb_secret(parts: &[&[u8]], first: u8) -> [u64; STATE_LANES] {
+    let mut hasher = Hasher::new();
+    for part in parts {
+        hasher.update(part);
+    }
+    let mut state = hasher.state;
+    xor_final_block(&mut state, &hasher.buf[..hasher.buf_len], first);
+    wipe(&mut hasher.state);
+    wipe(&mut hasher.buf);
+    keccak_f(&mut state);
+    state
+}
+
+/// XORs the final block into `state`'s rate: the last `tail.len() < RATE` message bytes, then the padding starting
+/// with `first`. Byte by byte, as [`final_block`]'s padded copy would hold a secret `tail`.
+#[inline(always)]
+fn xor_final_block(state: &mut [u64; STATE_LANES], tail: &[u8], first: u8) {
+    assert!(tail.len() < RATE, "a final block holds fewer than RATE message bytes");
+    for (k, byte) in (0..RATE).zip(tail.iter().chain([&first])) {
+        state[k / 8] ^= u64::from(*byte) << (8 * (k % 8));
+    }
+    state[RATE_LANES - 1] ^= END_BIT;
+}
+
 /// States [`shake256_many`] permutes at once: a multiple of every backend's lanes, few enough to stay in cache.
 const SHAKE_GROUP: usize = 64;
 
 /// [`shake256`] of each `len`-byte input of `data`, `len < RATE`, read to `out_len` bytes each into `out`, in order:
-/// `SHAKE_GROUP` states at a time, squeezed in lockstep through [`keccak_f_many`].
+/// `SHAKE_GROUP` states at a time, squeezed in lockstep through [`keccak_f_many`]. For secret input: the states are
+/// wiped after use. Writes nothing if `out_len` is 0.
+///
+/// # Panics
+///
+/// If `len` is `RATE` or more, or `data` and `out` do not hold the same number of inputs.
 pub fn shake256_many(data: &[u8], len: usize, out: &mut [u8], out_len: usize) {
+    if out_len == 0 {
+        return;
+    }
     let n = out.len() / out_len;
     assert_eq!((data.len(), out.len()), (n * len, n * out_len));
     let mut states = [[0; STATE_LANES]; SHAKE_GROUP];
     for (g, out) in out.chunks_mut(SHAKE_GROUP * out_len).enumerate() {
         let states = &mut states[..out.len() / out_len];
         for (i, state) in states.iter_mut().enumerate() {
-            let input = &data[(g * SHAKE_GROUP + i) * len..][..len];
             *state = [0; STATE_LANES];
-            let mut last = final_block(input, SHAKE_PAD_FIRST);
-            state[..RATE_LANES].copy_from_slice(&last);
-            wipe(&mut last);
+            xor_final_block(state, &data[(g * SHAKE_GROUP + i) * len..][..len], SHAKE_PAD_FIRST);
         }
         for at in (0..out_len).step_by(RATE) {
             keccak_f_many(states);
@@ -407,7 +442,7 @@ mod tests {
     }
 
     /// Ethereum's `keccak256`, as an independent implementation computes it, across both sides of every block
-    /// boundary up to five blocks, one-shot and streamed in pieces of several sizes.
+    /// boundary up to five blocks, one-shot, streamed in pieces of several sizes, and as `hash_secret` of parts.
     #[test]
     fn matches_ethereum_keccak256() {
         use sha3::Digest;
@@ -415,6 +450,8 @@ mod tests {
             let data = pattern(n);
             let want = sha3::Keccak256::digest(&data);
             assert_eq!(&hash(&data)[..], &want[..], "{n} bytes");
+            let (a, b) = data.split_at(n / 3);
+            assert_eq!(&hash_secret(&[a, &[], b])[..], &want[..], "{n} bytes in parts, secret");
             let padded: Vec<u8> = pad(&data).collect();
             let (blocks, rest) = padded.as_chunks::<RATE>();
             let mut state = [0; STATE_LANES];
