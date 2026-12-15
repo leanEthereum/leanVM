@@ -55,7 +55,9 @@ impl LeanXmssSignature {
     pub fn to_bytes(&self) -> [u8; SIG_SIZE] {
         let mut out = [0; SIG_SIZE];
         let mut at = 0;
-        let parts: [&[u8]; 3] = [
+        let leaf = self.leaf_index.to_le_bytes();
+        let parts: [&[u8]; 4] = [
+            &leaf,
             &self.randomizer,
             self.chain_values.as_flattened(),
             self.path.as_flattened(),
@@ -69,10 +71,10 @@ impl LeanXmssSignature {
     }
 
     /// The signature at `leaf_index` whose bytes are `bytes` ([`Self::to_bytes`]).
-    pub fn from_bytes(leaf_index: LeafIndex, bytes: &[u8; SIG_SIZE]) -> Self {
+    pub fn from_bytes(bytes: &[u8; SIG_SIZE]) -> Self {
         let mut rest = &bytes[..];
         let signature = Self {
-            leaf_index,
+            leaf_index: LeafIndex::from_le_bytes(take(&mut rest)),
             randomizer: take(&mut rest),
             chain_values: core::array::from_fn(|_| take(&mut rest)),
             path: core::array::from_fn(|_| take(&mut rest)),

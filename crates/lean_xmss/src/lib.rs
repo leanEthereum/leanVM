@@ -69,7 +69,7 @@ pub const LOG_LIFETIME: usize = 32;
 pub const PUB_KEY_SIZE: usize = N + PUBLIC_PARAM_LEN;
 pub(crate) const LEAF_INDEX_SIZE: usize = size_of::<LeafIndex>();
 /// How many bytes in a [`LeanXmssSignature`]'s encoding: the randomizer, the chain values, then the path.
-pub const SIG_SIZE: usize = RANDOMIZER_LEN + V * N + LOG_LIFETIME * N;
+pub const SIG_SIZE: usize = 4 + RANDOMIZER_LEN + V * N + LOG_LIFETIME * N;
 
 /// The scheme's parameters and building blocks, for the aggregation guest and the tests.
 /// Not the API: that is the crate root.
@@ -128,7 +128,7 @@ pub(crate) const VERIFY_PERMUTATIONS: usize =
     keccak256::permutations(DIGEST_INPUT_LEN) + CHAIN_HASHES * blocks(N) + blocks(V * N) + LOG_LIFETIME * blocks(2 * N);
 
 const _: () = assert!(V == 80 && TARGET_SUM < V * (CHAIN_LEN - 1));
-const _: () = assert!(PUB_KEY_SIZE == 40 && SIG_SIZE == 2260);
+const _: () = assert!(PUB_KEY_SIZE == 40 && SIG_SIZE == 2264);
 const _: () = assert!(VERIFY_CALLS == 114 && VERIFY_PERMUTATIONS == 126);
 // A leaf index is a leaf of the tree.
 const _: () = assert!(LOG_LIFETIME == 8 * LEAF_INDEX_SIZE);
