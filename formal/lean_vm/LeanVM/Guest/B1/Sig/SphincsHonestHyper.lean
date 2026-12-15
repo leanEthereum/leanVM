@@ -510,7 +510,7 @@ theorem topArm_sat {w : ℕ} (hw : w < 3) (h : HyperOk pk m σ) :
       rw [Cmd.satList_unroll]
       intro z hz1 hz2
       simp only [Cmd.satList_cons, Cmd.satList_nil, and_true]
-      show sphHonest pk m σ rd bb p (.q ((w - 1) * 7 + z - 1)) = (cn (spBeWord (b * 2 ^ (spTopLo w - z))) : Tm SphName).eval _
+      show sphHonest pk m σ rd bb p (.q ((w - 1) * 7 + z - 1)) = (cn (adrsW 0 (b * 2 ^ (spTopLo w - z))) : Tm SphName).eval _
       rw [eval_cn_adrsW]
       exact topQ_pin h0 hw hP hz1 (by omega)
 

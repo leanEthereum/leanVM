@@ -140,7 +140,7 @@ theorem keyCells_take : (cellsBytes (keyCells rd bb p pk m σ)).take 408 = keyQ 
   refine ext_getD (by rw [List.length_take, hlen, length_keyQ]; decide) fun i hi => ?_
   have hi408 : i < 408 := by
     have := List.length_take_le 408 ((shKeyInput pk m σ).take 42 ++ shFors pk m σ 0 10 ++
-      shFors pk m σ 1 10 ++ G.drop 2 ++ (List.replicate 23 0 ++ 128 :: List.replicate 8 0))
+      shFors pk m σ 1 10 ++ G.drop 18 ++ (List.replicate 23 0 ++ 128 :: List.replicate 8 0))
     omega
   rw [getD_take_lt _ hi408]
   by_cases h384 : i < 384
