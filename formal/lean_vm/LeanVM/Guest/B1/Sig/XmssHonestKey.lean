@@ -25,7 +25,7 @@ import Mathlib.Tactic.NormNum
 `streamHash_holds` is the converse of `streamHash_sound`: when the state cells of block `k` are the
 state after `k + 1` blocks of the stream's cells in the next block's layout, and the output cells
 hold the value of all `B` blocks, every block's `KECCAK` holds. `xKey_holds` is its use at the
-words of a run (`xHonest`): the states are `keyStatesOf`, and the leaf is the output.
+words of a run (`xHonestAt`): the states are `keyStatesOf`, and the leaf is the output.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -262,10 +262,10 @@ section Honest
 
 variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {sig : Signature}
 
-local notation "ρ₀" => xHonest rd p pk e m sig
+local notation "ρ₀" => xHonestAt rd p pk e m sig
 
-/-- Every name but the states has the same word in `xHonest` and `xdBase`. -/
-theorem xh_eq_base : ∀ x, (∀ j, x ≠ .state j) → xHonest rd p pk e m sig x = xdBase rd p pk e m sig x := by
+/-- Every name but the states has the same word in `xHonestAt` and `xdBase`. -/
+theorem xh_eq_base : ∀ x, (∀ j, x ≠ .state j) → xHonestAt rd p pk e m sig x = xdBase rd p pk e m sig x := by
   intro x hx
   cases x with
   | state j => exact absurd rfl (hx j)
@@ -274,26 +274,26 @@ theorem xh_eq_base : ∀ x, (∀ j, x ≠ .state j) → xHonest rd p pk e m sig 
 /-- The stream's cells are the same under the run's words and under the words that are not the
 states. -/
 theorem xh_streamCells :
-    streamCells (xHonest rd p pk e m sig) xC0 xTpk xKp xVals xGrid (guest_const% LX_LAST)
+    streamCells (xHonestAt rd p pk e m sig) xC0 xTpk xKp xVals xGrid (guest_const% LX_LAST)
         (guest_const% WOTS_BLOCKS) =
       streamCells (xdBase rd p pk e m sig) xC0 xTpk xKp xVals xGrid (guest_const% LX_LAST)
         (guest_const% WOTS_BLOCKS) := by
-  have hE := eval_eq_of_noState (ρ := xHonest rd p pk e m sig) (ρ' := xdBase rd p pk e m sig)
+  have hE := eval_eq_of_noState (ρ := xHonestAt rd p pk e m sig) (ρ' := xdBase rd p pk e m sig)
     (xh_eq_base (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig))
-  have hg : ∀ k, (xGrid k : Tm XName).eval (xHonest rd p pk e m sig) =
+  have hg : ∀ k, (xGrid k : Tm XName).eval (xHonestAt rd p pk e m sig) =
       (xGrid k : Tm XName).eval (xdBase rd p pk e m sig) := fun k ↦ hE _ (noState_xGrid k)
   have hc0 := hE xC0 rfl
   have ht := hE xTpk rfl
   have hkp := hE xKp rfl
-  have hv : ∀ j, (xVals j : Tm XName).eval (xHonest rd p pk e m sig) =
+  have hv : ∀ j, (xVals j : Tm XName).eval (xHonestAt rd p pk e m sig) =
       (xVals j : Tm XName).eval (xdBase rd p pk e m sig) := fun j ↦ hE _ rfl
   simp only [streamCells, streamTail, hg, hc0, ht, hkp, hv]
 
 /-- The state cell `13 k + c` is cell `c` of the state after `k + 1` blocks of the stream's cells. -/
 theorem xh_state (k : ℕ) (c : Fin 13) :
-    xHonest rd p pk e m sig (.state (13 * k + c)) =
+    xHonestAt rd p pk e m sig (.state (13 * k + c)) =
       cellsOfState (absorbChunks (k + 1) zeroState (cellsBytes
-        (streamCells (xHonest rd p pk e m sig) xC0 xTpk xKp xVals xGrid (guest_const% LX_LAST)
+        (streamCells (xHonestAt rd p pk e m sig) xC0 xTpk xKp xVals xGrid (guest_const% LX_LAST)
           (guest_const% WOTS_BLOCKS)))) (inLayout (k + 1)) c := by
   show keyStatesOf (streamCells (xdBase rd p pk e m sig) xC0 xTpk xKp xVals xGrid (guest_const% LX_LAST)
     (guest_const% WOTS_BLOCKS)) (13 * k + c) = _
@@ -315,7 +315,7 @@ theorem slotValue_bytesCells {v : List UInt8} (hv : v.length = 20) :
   placedBytes_bytesCells hv
 
 /-- **The grid's last cell** has a zero top limb. -/
-theorem xh_xGrid_top : ((xGrid 98 : Tm XName).eval (xHonest rd p pk e m sig)).limb 2 = 0 := by
+theorem xh_xGrid_top : ((xGrid 98 : Tm XName).eval (xHonestAt rd p pk e m sig)).limb 2 = 0 := by
   have hE : (xdE pk e m sig).length = 1600 := length_xdEnds pk e m sig
   have hI : (xdIn (xdE pk e m sig)).length = 1642 := length_xdIn hE
   set I := xdIn (xdE pk e m sig) with hIdef
@@ -325,7 +325,7 @@ theorem xh_xGrid_top : ((xGrid 98 : Tm XName).eval (xHonest rd p pk e m sig)).li
   obtain ⟨hw1, hn1, -⟩ := lowBytesWord_eq (c := (I.drop 1640).take 8) (by omega)
   rw [hc1] at hn1
   have hn1' : lowNum ((I.drop 1640).take 8) < 2 ^ 16 := by norm_num at hn1; exact hn1
-  rw [xh_xGrid_last (ρ := xHonest rd p pk e m sig) hn1' (xh_edge0.trans hw0) (xh_edge1.trans hw1)]
+  rw [xh_xGrid_last (ρ := xHonestAt rd p pk e m sig) hn1' (xh_edge0.trans hw0) (xh_edge1.trans hw1)]
   rfl
 
 /-- **The one-time key's rows hold** at the honest words: `stream_hash`'s `13` blocks, whose last

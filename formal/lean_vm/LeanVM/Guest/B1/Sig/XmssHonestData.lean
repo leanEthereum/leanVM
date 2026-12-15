@@ -38,14 +38,14 @@ def xdP : List UInt8 := pk.bytes.toList.drop 20
 /-- The root, the key's first twenty bytes. -/
 def xdRoot : List UInt8 := pk.bytes.toList.take 20
 
-/-- The randomizer, the signature's first twenty bytes. -/
-def xdR : List UInt8 := sig.bytes.toList.take 20
+/-- The randomizer, the signature's twenty bytes from `4`. -/
+def xdR : List UInt8 := (sig.bytes.toList.drop 4).take 20
 
 /-- Chain `i`'s value in the signature. -/
-def xdVal (i : ℕ) : List UInt8 := (sig.bytes.toList.drop (20 + 20 * i)).take 20
+def xdVal (i : ℕ) : List UInt8 := (sig.bytes.toList.drop (24 + 20 * i)).take 20
 
 /-- The path's sibling at level `z`. -/
-def xdSib (z : ℕ) : List UInt8 := (sig.bytes.toList.drop (1620 + 20 * z)).take 20
+def xdSib (z : ℕ) : List UInt8 := (sig.bytes.toList.drop (1624 + 20 * z)).take 20
 
 /-- The message digest's bytes. -/
 def xdD : List UInt8 := xDigestBytes (xdR sig) (xdP pk) (xdRoot pk) m e.val
@@ -133,8 +133,10 @@ theorem list10_congr {α : Type} {a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 b1 b2 b3 b4 b5 
   subst h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
   rfl
 
-theorem xmssHints_eq : xmssHints pk.fields e m sig.fields = xdHints pk e m sig := by
+theorem xmssHints_eq (hidx : sig.fields.leafIndex = e) :
+    xmssHints pk.fields m sig.fields = xdHints pk e m sig := by
   unfold xmssHints xdHints
+  simp only [hidx]
   refine list10_congr (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_)
     (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_) (congrArg _ ?_)
   · exact congrArg₂ (fun a b ↦ claimHint a b m.bytes.toList) (pk_root_bytes pk) (pk_parameter_bytes pk)
@@ -168,7 +170,7 @@ theorem length_kWalk {pre : ℕ → List UInt8} {x : List UInt8} (hx : x.length 
     rw [kWalk]
     exact length_kWalk (length_kstep _ _) n (j + 1)
 
-theorem sig_length : sig.bytes.toList.length = 2260 := Vector.length_toList
+theorem sig_length : sig.bytes.toList.length = 2264 := Vector.length_toList
 
 theorem length_xdVal {i : ℕ} (hi : i < 80) : (xdVal sig i).length = 20 := by
   simp only [xdVal, List.length_take, List.length_drop, sig_length]
@@ -216,10 +218,11 @@ theorem keyStream_edge1 {v : List UInt8} (hv : v.length = 1600) :
   · simp only [keyStream, List.getD_cons_succ, List.getD_cons_zero]
 
 /-- **A verifying signature**: the digest is a codeword and the path folds the leaf into the root. -/
-theorem xd_check (hv : verifyWithKeccak pk e m sig = true) :
+theorem xd_check (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.leafIndex = e) :
     ∑ g ∈ Finset.range 20, digitSum4 (xdByte pk e m sig g) = 160 ∧
       xdNode pk e m sig 32 = xdRoot pk := by
-  obtain ⟨h1, h2⟩ := (xmss_verify_iff_bytes pk e m sig).mp hv
+  obtain ⟨h1, h2⟩ := (xmss_verify_iff_bytes pk m sig).mp hv
+  rw [hidx] at h1 h2
   refine ⟨h1, ?_⟩
   have h3 := xdLeaf_eq pk e m sig
   unfold xdNode

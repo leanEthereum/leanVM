@@ -41,7 +41,7 @@ variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {s
 
 /-- **The groups' range checks hold.** -/
 theorem xGroupRanges_holds (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true) :
-    Cmd.SatList rd (xHonest rd p pk e m sig) (unroll 0 20 fun g ↦ [xGroupRange g]) := by
+    Cmd.SatList rd (xHonestAt rd p pk e m sig) (unroll 0 20 fun g ↦ [xGroupRange g]) := by
   rw [Cmd.satList_unroll]
   intro g _ _
   exact ⟨xh_groupRange hm g, trivial⟩
@@ -62,18 +62,18 @@ theorem xh_pair_limb2 {a b : E} {w : List UInt8} (h : [a, b] = bytesCells w) :
   rw [h'.1, h''.1]
   exact ⟨rfl, rfl⟩
 
-theorem xh_c0_limb2 : ((xC0 : Tm XName).eval (xHonest rd p pk e m sig)).limb 2 = 0 := by
+theorem xh_c0_limb2 : ((xC0 : Tm XName).eval (xHonestAt rd p pk e m sig)).limb 2 = 0 := by
   rw [xh_xC0_cell (xdHint_words (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig))
     (xdHint_ok (pk := pk) (m := m))]
   rfl
 
-theorem xh_tc_limb2 : ((xTc : Tm XName).eval (xHonest rd p pk e m sig)).limb 2 = 0 := by
+theorem xh_tc_limb2 : ((xTc : Tm XName).eval (xHonestAt rd p pk e m sig)).limb 2 = 0 := by
   rw [xh_xTc_word (xdHint_words (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig))
     (xdHint_ok (pk := pk) (m := m)) e.isLt (xh_hhis e rd p pk m sig)]
   exact limb2_wordN _
 
 theorem xh_xaTm_limb2 {i j : ℕ} (hi : i < 256) (hj : j < 256) :
-    ((xaTm i j).eval (xHonest rd p pk e m sig)).limb 2 = 0 := by
+    ((xaTm i j).eval (xHonestAt rd p pk e m sig)).limb 2 = 0 := by
   rw [xh_xaTm_eval hi hj, limb_add, limb2_wordN, limb2_wordN, add_zero]
 
 theorem xh_getD_map_limb2 {f : ℕ → E} (hf : ∀ x, (f x).limb 2 = 0) (L : List ℕ) (i : ℕ) :
@@ -89,12 +89,12 @@ theorem xh_keyStream_limb2 (v : List UInt8) (i : ℕ) : ((keyStream v).1.getD i 
   dsimp only
   exact xh_getD_map_limb2 (fun _ ↦ rfl) _ _
 
-theorem xh_st_limb2 (k : ℕ) : (xHonest rd p pk e m sig (.st k)).limb 2 = 0 :=
+theorem xh_st_limb2 (k : ℕ) : (xHonestAt rd p pk e m sig (.st k)).limb 2 = 0 :=
   xh_keyStream_limb2 _ _
 
 /-- The grid's cells have zero top limbs: cell `0` is zero, cells `1` to `97` hinted, cell `98` the edge. -/
 theorem xh_xGrid_limb2 {k : ℕ} (hk : k < 99) :
-    ((xGrid k : Tm XName).eval (xHonest rd p pk e m sig)).limb 2 = 0 := by
+    ((xGrid k : Tm XName).eval (xHonestAt rd p pk e m sig)).limb 2 = 0 := by
   by_cases h0 : k = 0
   · subst h0
     rfl
@@ -110,7 +110,7 @@ theorem xh_xGrid_limb2 {k : ℕ} (hk : k < 99) :
       rfl
     have h0 := edge_inK (xdEnds pk e m sig) 0
     have h1 := edge_inK (xdEnds pk e m sig) 1
-    have hin : IsInK (xHonest rd p pk e m sig (.edge 1) + word (2 ^ 16) 0) := by
+    have hin : IsInK (xHonestAt rd p pk e m sig (.edge 1) + word (2 ^ 16) 0) := by
       refine ⟨?_, ?_⟩
       · rw [limb_add]
         exact (add_zero (0 : K)) ▸ congrArg₂ (· + ·) h1.1 rfl
@@ -125,15 +125,15 @@ theorem xh_xGrid_limb2 {k : ℕ} (hk : k < 99) :
 
 theorem xh_thValue_step {i j : ℕ} (hi : i < 80) (hj : j < 3) {outs : List (Tm XName)} {q : ℕ}
     {x0 x1 : Tm XName} {w : List UInt8} (hw : w.length = 20)
-    (hx : [x0.eval (xHonest rd p pk e m sig), x1.eval (xHonest rd p pk e m sig)] = bytesCells w)
+    (hx : [x0.eval (xHonestAt rd p pk e m sig), x1.eval (xHonestAt rd p pk e m sig)] = bytesCells w)
     (hlen : outs.length = placedCells (placeAt q))
-    (ho : ∀ x ∈ outs.map (Tm.eval (xHonest rd p pk e m sig)), x.limb 2 = 0)
-    (hp : placedBytes (placeAt q) (outs.map (Tm.eval (xHonest rd p pk e m sig))) =
+    (ho : ∀ x ∈ outs.map (Tm.eval (xHonestAt rd p pk e m sig)), x.limb 2 = 0)
+    (hp : placedBytes (placeAt q) (outs.map (Tm.eval (xHonestAt rd p pk e m sig))) =
       kstep (xChainPre (xdP pk) e.val i j) w) :
-    (thValue xC0 xTc (xaTm i j) [x0, x1] outs q).Sat rd (xHonest rd p pk e m sig) := by
-  have hx0 : x0.eval (xHonest rd p pk e m sig) = (bytesCells w).getD 0 0 := by rw [← hx]; rfl
-  have hx1 : x1.eval (xHonest rd p pk e m sig) = (bytesCells w).getD 1 0 := by rw [← hx]; rfl
-  have hsv : slotValue (x0.eval (xHonest rd p pk e m sig)) (x1.eval (xHonest rd p pk e m sig)) = w := by
+    (thValue xC0 xTc (xaTm i j) [x0, x1] outs q).Sat rd (xHonestAt rd p pk e m sig) := by
+  have hx0 : x0.eval (xHonestAt rd p pk e m sig) = (bytesCells w).getD 0 0 := by rw [← hx]; rfl
+  have hx1 : x1.eval (xHonestAt rd p pk e m sig) = (bytesCells w).getD 1 0 := by rw [← hx]; rfl
+  have hsv : slotValue (x0.eval (xHonestAt rd p pk e m sig)) (x1.eval (xHonestAt rd p pk e m sig)) = w := by
     unfold slotValue
     rw [hx0, hx1]
     exact placedBytes_bytesCells hw
@@ -158,12 +158,12 @@ theorem xh_placedCells_zero : placedCells 0 = 2 := by
 
 /-- **A chain's end cells** hold its end, the first two chains' in `vals`, the others' in the grid. -/
 theorem xh_chainEnd_cells {i : ℕ} (hi : i < 80) :
-    placedBytes (placeAt (chainEndAt i)) ((chainEndCells xVals xGrid i).map (Tm.eval (xHonest rd p pk e m sig))) =
+    placedBytes (placeAt (chainEndAt i)) ((chainEndCells xVals xGrid i).map (Tm.eval (xHonestAt rd p pk e m sig))) =
       xdEnd pk e m sig i := by
   by_cases hi2 : i < 2
   · have h0 : i / 2 = 0 := by omega
     have hc : chainEndAt i = 0 := by simp [chainEndAt, h0]
-    have hcells : (chainEndCells xVals xGrid i).map (Tm.eval (xHonest rd p pk e m sig)) =
+    have hcells : (chainEndCells xVals xGrid i).map (Tm.eval (xHonestAt rd p pk e m sig)) =
         bytesCells (xdEnd pk e m sig i) := by
       simp only [chainEndCells, h0, ↓reduceIte, List.map_cons, List.map_nil, xVals, Tm.eval]
       show [(bytesCells (xdEnd pk e m sig (2 * i / 2))).getD (2 * i % 2) 0,
@@ -191,7 +191,7 @@ theorem xh_chainEnd_len {i : ℕ} (hi : i < 80) :
     simp [chainEndCells, h0, xh_placeAt_chainEndAt (i := i) (by omega)]
 
 theorem xh_chainEnd_limb2 {i : ℕ} (hi : i < 80) :
-    ∀ x ∈ (chainEndCells xVals xGrid i).map (Tm.eval (xHonest rd p pk e m sig)), x.limb 2 = 0 := by
+    ∀ x ∈ (chainEndCells xVals xGrid i).map (Tm.eval (xHonestAt rd p pk e m sig)), x.limb 2 = 0 := by
   intro x hx
   by_cases hi2 : i < 2
   · have h0 : i / 2 = 0 := by omega
@@ -209,7 +209,7 @@ theorem xh_chainEnd_limb2 {i : ℕ} (hi : i < 80) :
 
 /-- **Chain `i` in the arm its group's byte takes**, from its digit `d`. -/
 theorem xh_chain_arm {i d : ℕ} (hi : i < 80) (hd : xDigit (xdD pk e m sig) i = d) :
-    Cmd.SatList rd (xHonest rd p pk e m sig) (xChain i (xdByte pk e m sig (i / 4)) d) := by
+    Cmd.SatList rd (xHonestAt rd p pk e m sig) (xChain i (xdByte pk e m sig (i / 4)) d) := by
   have hd4 : d < 4 := hd ▸ Nat.mod_lt _ (by norm_num)
   have hwalk : ∀ k, xdWalk pk e m sig i k =
       kWalk (xChainPre (xdP pk) e.val i) d k (xdVal sig i) := fun k ↦ by
@@ -227,11 +227,11 @@ theorem xh_chain_arm {i d : ℕ} (hi : i < 80) (hd : xDigit (xdD pk e m sig) i =
         rw [hd, Nat.sub_self]
         rfl
       refine ⟨?_, ?_, trivial⟩
-      · show xHonest rd p pk e m sig (.vals (2 * i)) = xHonest rd p pk e m sig (.start (2 * i + 0))
+      · show xHonestAt rd p pk e m sig (.vals (2 * i)) = xHonestAt rd p pk e m sig (.start (2 * i + 0))
         show (bytesCells (xdEnd pk e m sig (2 * i / 2))).getD (2 * i % 2) 0 =
           (bytesCells (xdVal sig ((2 * i + 0) / 2))).getD ((2 * i + 0) % 2) 0
         rw [show 2 * i / 2 = i by omega, show (2 * i + 0) / 2 = i by omega, hend, Nat.add_zero]
-      · show xHonest rd p pk e m sig (.vals (2 * i + 1)) = xHonest rd p pk e m sig (.start (2 * i + 1))
+      · show xHonestAt rd p pk e m sig (.vals (2 * i + 1)) = xHonestAt rd p pk e m sig (.start (2 * i + 1))
         show (bytesCells (xdEnd pk e m sig ((2 * i + 1) / 2))).getD ((2 * i + 1) % 2) 0 =
           (bytesCells (xdVal sig ((2 * i + 1) / 2))).getD ((2 * i + 1) % 2) 0
         rw [show (2 * i + 1) / 2 = i by omega, hend]
@@ -269,16 +269,16 @@ theorem xh_chain_arm {i d : ℕ} (hi : i < 80) (hd : xDigit (xdD pk e m sig) i =
 
 /-- **A match takes the honest arm** `a`, its scrutinee `g^a`. -/
 theorem xh_match_honest {c : Tm XName} {arms : List (List (Cmd XName))} {a : ℕ} (ha : a < arms.length)
-    (hc : c.eval (xHonest rd p pk e m sig) = gen ^ a)
-    (h : Cmd.SatList rd (xHonest rd p pk e m sig) arms[a]) :
-    Cmd.Sat rd (xHonest rd p pk e m sig) (.match_ c arms) := by
+    (hc : c.eval (xHonestAt rd p pk e m sig) = gen ^ a)
+    (h : Cmd.SatList rd (xHonestAt rd p pk e m sig) arms[a]) :
+    Cmd.Sat rd (xHonestAt rd p pk e m sig) (.match_ c arms) := by
   show Cmd.SatArms rd _ _ 0 arms
   rw [Cmd.satArms_iff]
   exact ⟨a, ha, by rw [hc, gen_pow_eq_ofK, Nat.zero_add], h⟩
 
 /-- **Group `g`'s arm** at the honest words: its four chains, its product and its encoding. -/
 theorem xh_lxGroup {g : ℕ} (hg : g < 20) :
-    Cmd.SatList rd (xHonest rd p pk e m sig) (lxGroup g (xdByte pk e m sig g)) := by
+    Cmd.SatList rd (xHonestAt rd p pk e m sig) (lxGroup g (xdByte pk e m sig g)) := by
   rw [lxGroup, Cmd.satList_append, Cmd.satList_unroll]
   refine ⟨fun j _ hj ↦ ?_, (xh_prodTerm g).symm, (xh_encTerm hg).symm, trivial⟩
   have e1 : (4 * g + j) / 4 = g := by omega
@@ -297,8 +297,8 @@ theorem xh_targetW : xTargetW = gen ^ 160 := by
 
 /-- **The groups** at the honest words: each dispatch takes the digest's byte, the digest's cells
 are the encodings, and a verifying signature's digit sum is the target. -/
-theorem xGroups_holds (hv : verifyWithKeccak pk e m sig = true) :
-    Cmd.SatList rd (xHonest rd p pk e m sig) xGroups := by
+theorem xGroups_holds (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.leafIndex = e) :
+    Cmd.SatList rd (xHonestAt rd p pk e m sig) xGroups := by
   rw [xGroups, Cmd.satList_append, Cmd.satList_unroll]
   refine ⟨fun g _ hg ↦ ⟨xh_match_honest (a := xdByte pk e m sig g)
     (by simpa using xdByte_lt g) rfl ?_, trivial⟩, rfl, rfl, ?_, trivial⟩
@@ -306,7 +306,7 @@ theorem xGroups_holds (hv : verifyWithKeccak pk e m sig = true) :
     exact xh_lxGroup hg
   · show gen ^ _ = xTargetW
     rw [xh_targetW]
-    exact congrArg _ (xd_check pk e m sig hv).1
+    exact congrArg _ (xd_check pk e m sig hv hidx).1
 
 end
 end LeanVM.Guest.B1.Sig

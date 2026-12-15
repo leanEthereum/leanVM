@@ -20,7 +20,7 @@ import Mathlib.Tactic.Ring
 /-!
 # The windows, honestly
 
-`xWindows_holds`: at `xHonest`, with every `g^i` below `256` defined and a signature that verifies,
+`xWindows_holds`: at `xHonestAt`, with every `g^i` below `256` defined and a signature that verifies,
 the four windows' commands hold. Window `w`'s dispatch takes the arm of `e / 2^(8 w) % 256`; its
 eight nodes' rows read node `z - 1`'s cells and sibling `z - 1`'s and write node `z`'s, the root's
 placed write at byte `8` into the digest input's cells `dg[2]`, `dg[3]`; its address cells are the
@@ -145,7 +145,7 @@ variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {s
 /-- **The `q` cells**: window `u`'s cell for node `z`, `1 ≤ z ≤ 8 u`, is the address word its arm
 pins. -/
 theorem xh_lxQ {u z : ℕ} (hu1 : 1 ≤ u) (hu : u < 4) (hz1 : 1 ≤ z) (hz : z ≤ 8 * u) :
-    xHonest rd p pk e m sig (.q (4 * u * (u - 1) + z - 1)) =
+    xHonestAt rd p pk e m sig (.q (4 * u * (u - 1) + z - 1)) =
       wordN (beW (e.val / 2 ^ (8 * u) % 256 * 2 ^ (8 * u - z))) := by
   have h := (xh_chunks (fun u z ↦ indexWord ((e.val &&& (2 ^ 8 - 1) * 2 ^ (8 * u)) / 2 ^ z)) 0 3).2 u z hu1
     (by omega) hz1 hz
@@ -222,7 +222,7 @@ variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {s
 
 /-- **A node's address cell** in the arm its window takes: the word of `adrs_words(z, e >> z)`. -/
 theorem xh_nodeAddr {w s : ℕ} (hw : w < 4) (h1 : 1 ≤ s) (h8 : s ≤ 8) :
-    (xNodeAddr w (e.val / 2 ^ (8 * w) % 256) s).eval (xHonest rd p pk e m sig) =
+    (xNodeAddr w (e.val / 2 ^ (8 * w) % 256) s).eval (xHonestAt rd p pk e m sig) =
       wordN (adrsW (8 * w + s) (e.val / 2 ^ (8 * w + s))) := by
   have hk : ∀ u < 4, e.val / 2 ^ (8 * u) % 256 < 256 := fun _ _ ↦ Nat.mod_lt _ (by norm_num)
   have he : e.val = e.val / 2 ^ (8 * 0) % 256 + 2 ^ 8 * (e.val / 2 ^ (8 * 1) % 256) +
@@ -234,7 +234,7 @@ theorem xh_nodeAddr {w s : ℕ} (hw : w < 4) (h1 : 1 ≤ s) (h8 : s ≤ 8) :
     (List.range' (w + 1) (4 - (w + 1)))]
   rw [xh_sum_range', show w + 1 + (4 - (w + 1)) = 4 by omega]
   have := nodeAddr_word (b := fun u ↦ e.val / 2 ^ (8 * u) % 256) hk hw h8
-    (q := fun u ↦ xHonest rd p pk e m sig (.q (4 * u * (u - 1) + (8 * w + s) - 1)))
+    (q := fun u ↦ xHonestAt rd p pk e m sig (.q (4 * u * (u - 1) + (8 * w + s) - 1)))
     (fun u hu1 hu2 ↦ xh_lxQ (by omega) hu2 (by omega) (by omega))
   rw [← he] at this
   simpa only [Tm.eval] using this
@@ -293,7 +293,7 @@ section Node
 variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {sig : Signature}
 
 theorem xh_cur_pair (z : ℕ) :
-    [xHonest rd p pk e m sig (.cur (2 * z)), xHonest rd p pk e m sig (.cur (2 * z + 1))] =
+    [xHonestAt rd p pk e m sig (.cur (2 * z)), xHonestAt rd p pk e m sig (.cur (2 * z + 1))] =
       bytesCells (xdNode pk e m sig z) := by
   show [(bytesCells (xdNode pk e m sig (2 * z / 2))).getD (2 * z % 2) 0,
     (bytesCells (xdNode pk e m sig ((2 * z + 1) / 2))).getD ((2 * z + 1) % 2) 0] = _
@@ -302,7 +302,7 @@ theorem xh_cur_pair (z : ℕ) :
   rfl
 
 theorem xh_sib_pair (z : ℕ) :
-    [xHonest rd p pk e m sig (.sib (2 * z)), xHonest rd p pk e m sig (.sib (2 * z + 1))] =
+    [xHonestAt rd p pk e m sig (.sib (2 * z)), xHonestAt rd p pk e m sig (.sib (2 * z + 1))] =
       bytesCells (xdSib sig z) := by
   show [(bytesCells (xdSib sig (2 * z / 2))).getD (2 * z % 2) 0,
     (bytesCells (xdSib sig ((2 * z + 1) / 2))).getD ((2 * z + 1) % 2) 0] = _
@@ -336,14 +336,14 @@ theorem xh_pair_slot {x0 x1 : E} {X : List UInt8} (h : [x0, x1] = bytesCells X) 
 /-- **A node's row holds** at the cells of its two values and the cells its output is placed in. -/
 theorem xh_thNode {a x0 x1 y0 y1 : Tm XName} {outs : List (Tm XName)} {pl z : ℕ} {X Y : List UInt8}
     (hz : z < 256)
-    (ha : a.eval (xHonest rd p pk e m sig) = wordN (adrsW z (e.val / 2 ^ z)))
-    (hl : [x0.eval (xHonest rd p pk e m sig), x1.eval (xHonest rd p pk e m sig)] = bytesCells X)
-    (hr : [y0.eval (xHonest rd p pk e m sig), y1.eval (xHonest rd p pk e m sig)] = bytesCells Y)
+    (ha : a.eval (xHonestAt rd p pk e m sig) = wordN (adrsW z (e.val / 2 ^ z)))
+    (hl : [x0.eval (xHonestAt rd p pk e m sig), x1.eval (xHonestAt rd p pk e m sig)] = bytesCells X)
+    (hr : [y0.eval (xHonestAt rd p pk e m sig), y1.eval (xHonestAt rd p pk e m sig)] = bytesCells Y)
     (hX : X.length = 20) (hY : Y.length = 20) (hlen : outs.length = placedCells (placeAt pl))
-    (hlimb : ∀ x ∈ outs.map (Tm.eval (xHonest rd p pk e m sig)), x.limb 2 = 0)
-    (hout : placedBytes (placeAt pl) (outs.map (Tm.eval (xHonest rd p pk e m sig))) =
+    (hlimb : ∀ x ∈ outs.map (Tm.eval (xHonestAt rd p pk e m sig)), x.limb 2 = 0)
+    (hout : placedBytes (placeAt pl) (outs.map (Tm.eval (xHonestAt rd p pk e m sig))) =
       kstep (xNodePre (xdP pk) e.val z) (X ++ Y)) :
-    (thNode xC0 xTt a [x0, x1] [y0, y1] outs pl).Sat rd (xHonest rd p pk e m sig) := by
+    (thNode xC0 xTt a [x0, x1] [y0, y1] outs pl).Sat rd (xHonestAt rd p pk e m sig) := by
   obtain ⟨tx, vx, lx0, lx1⟩ := xh_pair_slot hl hX
   obtain ⟨ty, vy, ly0, ly1⟩ := xh_pair_slot hr hY
   have hw := xdHint_words (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
@@ -352,9 +352,9 @@ theorem xh_thNode {a x0 x1 y0 y1 : Tm XName} {outs : List (Tm XName)} {pl z : �
   rw [xdHint_pBytes] at hpre
   have hn : ((wordN (adrsW z (e.val / 2 ^ z))).limb 1).lane >>> 16 = 0 :=
     wordN_limb1_shr16 (node_lt hz _)
-  have hxc0 : ((xC0 : Tm XName).eval (xHonest rd p pk e m sig)).limb 2 = 0 := by
+  have hxc0 : ((xC0 : Tm XName).eval (xHonestAt rd p pk e m sig)).limb 2 = 0 := by
     rw [xh_xC0_cell hw ho]; rfl
-  have hxt : ((xTt : Tm XName).eval (xHonest rd p pk e m sig)).limb 2 = 0 := by
+  have hxt : ((xTt : Tm XName).eval (xHonestAt rd p pk e m sig)).limb 2 = 0 := by
     rw [xh_xTt_word hw ho]; rfl
   refine thNode_sat_of (by rw [ha]; exact hn) (by exact tx) ty hlen ?_ ?_ hlimb
   · rw [vx, vy, hpre]
@@ -366,9 +366,9 @@ theorem placeAt_zero' : placeAt 0 = 0 := rfl
 theorem placeAt_eight' : placeAt 8 = 4 := rfl
 
 /-- **Node `8 w + s`'s row holds** in the arm window `w` takes. -/
-theorem xh_node_cmd (hv : verifyWithKeccak pk e m sig = true) {w s : ℕ} (hw : w < 4) (h1 : 1 ≤ s)
+theorem xh_node_cmd (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.leafIndex = e) {w s : ℕ} (hw : w < 4) (h1 : 1 ≤ s)
     (h8 : s ≤ 8) :
-    Cmd.Sat rd (xHonest rd p pk e m sig) (xNodeCmd w (e.val / 2 ^ (8 * w) % 256) s) := by
+    Cmd.Sat rd (xHonestAt rd p pk e m sig) (xNodeCmd w (e.val / 2 ^ (8 * w) % 256) s) := by
   obtain ⟨u, hu⟩ : ∃ u, 8 * w + s = u + 1 := ⟨8 * w + s - 1, by omega⟩
   have hu32 : u < 32 := by omega
   have haddr := xh_nodeAddr (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig) hw h1 h8
@@ -384,24 +384,24 @@ theorem xh_node_cmd (hv : verifyWithKeccak pk e m sig = true) {w s : ℕ} (hw : 
   have hS := length_xdSib sig hu32
   have hout : u + 1 < 32 → placedBytes (placeAt 0)
       (([.v (.cur (2 * (u + 1))), .v (.cur (2 * (u + 1) + 1))] : List (Tm XName)).map
-        (Tm.eval (xHonest rd p pk e m sig))) = xdNode pk e m sig (u + 1) := fun _ ↦ by
+        (Tm.eval (xHonestAt rd p pk e m sig))) = xdNode pk e m sig (u + 1) := fun _ ↦ by
     simp only [List.map, Tm.eval]
     rw [xh_cur_pair, placeAt_zero']
     exact placedBytes_bytesCells (length_xdNode _)
   have hroot : u + 1 = 32 → placedBytes (placeAt 8)
-      (([xDg2, xDg3] : List (Tm XName)).map (Tm.eval (xHonest rd p pk e m sig))) =
+      (([xDg2, xDg3] : List (Tm XName)).map (Tm.eval (xHonestAt rd p pk e m sig))) =
         xdNode pk e m sig (u + 1) := fun h32 ↦ by
     simp only [List.map]
-    rw [placeAt_eight', xh_root hw4 ho, xdHint_rootBytes, h32, (xd_check pk e m sig hv).2]
+    rw [placeAt_eight', xh_root hw4 ho, xdHint_rootBytes, h32, (xd_check pk e m sig hv hidx).2]
   have hlimb : u + 1 = 32 → ∀ x ∈ ([xDg2, xDg3] : List (Tm XName)).map
-      (Tm.eval (xHonest rd p pk e m sig)), x.limb 2 = 0 := fun _ x hx ↦ by
+      (Tm.eval (xHonestAt rd p pk e m sig)), x.limb 2 = 0 := fun _ x hx ↦ by
     obtain ⟨d2, d3⟩ := xh_dg23 hw4 ho
     simp only [List.map, List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl
     · rw [d2]; rfl
     · rw [d3]; rfl
   have hlimb' : ∀ x ∈ ([.v (.cur (2 * (u + 1))), .v (.cur (2 * (u + 1) + 1))] : List (Tm XName)).map
-      (Tm.eval (xHonest rd p pk e m sig)), x.limb 2 = 0 := fun x hx ↦ by
+      (Tm.eval (xHonestAt rd p pk e m sig)), x.limb 2 = 0 := fun x hx ↦ by
     simp only [List.map, List.mem_cons, List.not_mem_nil, or_false, Tm.eval] at hx
     rcases hx with rfl | rfl
     · exact bytesCells_limb2' (xdNode pk e m sig (2 * (u + 1) / 2)) (2 * (u + 1) % 2)
@@ -445,10 +445,10 @@ section Windows
 variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {sig : Signature}
 
 /-- **Arm `e / 2^(8 w) % 256` of window `w` holds**: its eight nodes, its `q` pins, its `his` write. -/
-theorem xh_arm (hv : verifyWithKeccak pk e m sig = true) {w : ℕ} (hw : w < 4) :
-    Cmd.SatList rd (xHonest rd p pk e m sig) (xWindowArm w (e.val / 2 ^ (8 * w) % 256)) := by
+theorem xh_arm (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.leafIndex = e) {w : ℕ} (hw : w < 4) :
+    Cmd.SatList rd (xHonestAt rd p pk e m sig) (xWindowArm w (e.val / 2 ^ (8 * w) % 256)) := by
   rw [xWindowArm, Cmd.satList_append, lxLevels, Cmd.satList_append, Cmd.satList_unroll]
-  refine ⟨⟨fun s h1 h9 ↦ ⟨xh_node_cmd hv hw h1 (by omega), trivial⟩, ?_⟩, ?_⟩
+  refine ⟨⟨fun s h1 h9 ↦ ⟨xh_node_cmd hv hidx hw h1 (by omega), trivial⟩, ?_⟩, ?_⟩
   · by_cases h0 : w = 0
     · simp only [h0, ↓reduceIte]
       trivial
@@ -460,8 +460,8 @@ theorem xh_arm (hv : verifyWithKeccak pk e m sig = true) {w : ℕ} (hw : w < 4) 
 
 /-- **The four windows hold at the honest words**: each window's range check and dispatch. -/
 theorem xWindows_holds (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true)
-    (hv : verifyWithKeccak pk e m sig = true) :
-    Cmd.SatList rd (xHonest rd p pk e m sig) (unroll 0 4 xWindow) := by
+    (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.leafIndex = e) :
+    Cmd.SatList rd (xHonestAt rd p pk e m sig) (unroll 0 4 xWindow) := by
   rw [Cmd.satList_unroll]
   intro w _ hw
   refine ⟨xh_windowRange hm w, ?_, trivial⟩
@@ -469,7 +469,7 @@ theorem xWindows_holds (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true)
   refine (Cmd.satArms_iff 0 _).mpr ⟨e.val / 2 ^ (8 * w) % 256, by simpa using hb, ?_, ?_⟩
   · show gen ^ (e.val / 2 ^ (8 * w) % 256) = ofK (addressOfIndex (0 + e.val / 2 ^ (8 * w) % 256))
     rw [Nat.zero_add, gen_pow_eq_ofK]
-  · simpa using xh_arm hv hw
+  · simpa using xh_arm hv hidx hw
 
 end Windows
 

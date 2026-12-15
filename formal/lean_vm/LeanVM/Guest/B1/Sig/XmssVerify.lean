@@ -134,54 +134,52 @@ theorem digitSum_bytes' (D : Digest) :
   exact Finset.sum_congr rfl fun g hg => by rw [le20_byte D (Finset.mem_range.mp hg)]
 
 /-- **leanXMSS verification of fields**: the digest is a codeword and the path reaches the root. -/
-theorem xmss_verifyFields_iff (pk : PublicKeyFields) (e : LeafIndex) (msg : Message)
-    (σ : SignatureFields) :
-    Id.run (verifyFields (m := Id) keccakF1600 pk e msg σ) = true ↔
-      Codeword.Valid (xmssDigest pk.parameter pk.root e σ msg) ∧
-        xmssRoot pk.parameter e σ (xmssDigest pk.parameter pk.root e σ msg) = pk.root := by
-  by_cases hv : Codeword.Valid (xmssDigest pk.parameter pk.root e σ msg)
-  · have hd : Codeword.decode (xmssDigest pk.parameter pk.root e σ msg) =
-        some (digestDigits (xmssDigest pk.parameter pk.root e σ msg)) := by
+theorem xmss_verifyFields_iff (pk : PublicKeyFields) (msg : Message) (σ : SignatureFields) :
+    Id.run (verifyFields (m := Id) keccakF1600 pk msg σ) = true ↔
+      Codeword.Valid (xmssDigest pk.parameter pk.root σ.leafIndex σ msg) ∧
+        xmssRoot pk.parameter σ.leafIndex σ (xmssDigest pk.parameter pk.root σ.leafIndex σ msg) =
+          pk.root := by
+  by_cases hv : Codeword.Valid (xmssDigest pk.parameter pk.root σ.leafIndex σ msg)
+  · have hd : Codeword.decode (xmssDigest pk.parameter pk.root σ.leafIndex σ msg) =
+        some (digestDigits (xmssDigest pk.parameter pk.root σ.leafIndex σ msg)) := by
       simp [Codeword.decode, hv]
     simp only [verifyFields, otsLeaf]
     simp only [xmssDigest] at hd
     simp only [Id.run_bind, Id.run_pure, hd, sequenceFin_id, decide_eq_true_eq]
     exact ⟨fun h ↦ ⟨hv, h⟩, fun h ↦ h.2⟩
-  · have hd : Codeword.decode (xmssDigest pk.parameter pk.root e σ msg) = none := by
+  · have hd : Codeword.decode (xmssDigest pk.parameter pk.root σ.leafIndex σ msg) = none := by
       simp [Codeword.decode, hv]
     simp only [verifyFields, otsLeaf]
     simp only [xmssDigest] at hd
     simp only [Id.run_bind, Id.run_pure, hd, Bool.false_eq_true, false_iff, not_and]
     exact fun h ↦ absurd h hv
 
-/-- **leanXMSS verification with Keccak-256**, of the fields' key and signature at leaf index
-`e`. -/
-theorem xmss_verify_iff (pk : PublicKeyFields) (e : LeafIndex) (msg : Message)
-    (σ : SignatureFields) :
-    verifyWithKeccak pk.toPublicKey e msg σ.toSignature = true ↔
-      Codeword.Valid (xmssDigest pk.parameter pk.root e σ msg) ∧
-        xmssRoot pk.parameter e σ (xmssDigest pk.parameter pk.root e σ msg) = pk.root := by
+/-- **leanXMSS verification with Keccak-256**, of the fields' key and signature. -/
+theorem xmss_verify_iff (pk : PublicKeyFields) (msg : Message) (σ : SignatureFields) :
+    verifyWithKeccak pk.toPublicKey msg σ.toSignature = true ↔
+      Codeword.Valid (xmssDigest pk.parameter pk.root σ.leafIndex σ msg) ∧
+        xmssRoot pk.parameter σ.leafIndex σ (xmssDigest pk.parameter pk.root σ.leafIndex σ msg) =
+          pk.root := by
   rw [verifyWithKeccak, verify_toPublicKey, SignatureFields.toSignature_fields]
-  exact xmss_verifyFields_iff pk e msg σ
+  exact xmss_verifyFields_iff pk msg σ
 
 /-- **leanXMSS verification with Keccak-256** of a key and the fields' signature. -/
-theorem xmss_verify_fields_iff (pk : PublicKey) (e : LeafIndex) (msg : Message)
-    (σ : SignatureFields) :
-    verifyWithKeccak pk e msg σ.toSignature = true ↔
-      Codeword.Valid (xmssDigest pk.fields.parameter pk.fields.root e σ msg) ∧
-        xmssRoot pk.fields.parameter e σ (xmssDigest pk.fields.parameter pk.fields.root e σ msg) =
-          pk.fields.root := by
+theorem xmss_verify_fields_iff (pk : PublicKey) (msg : Message) (σ : SignatureFields) :
+    verifyWithKeccak pk msg σ.toSignature = true ↔
+      Codeword.Valid (xmssDigest pk.fields.parameter pk.fields.root σ.leafIndex σ msg) ∧
+        xmssRoot pk.fields.parameter σ.leafIndex σ
+          (xmssDigest pk.fields.parameter pk.fields.root σ.leafIndex σ msg) = pk.fields.root := by
   rw [verifyWithKeccak, Verification.verify, SignatureFields.toSignature_fields]
-  exact xmss_verifyFields_iff pk.fields e msg σ
+  exact xmss_verifyFields_iff pk.fields msg σ
 
 /-- **leanXMSS verification with Keccak-256**, of any key and signature: through their fields. -/
-theorem xmss_verify_iff_fields (pk : PublicKey) (e : LeafIndex) (msg : Message)
-    (σ : Signature) :
-    verifyWithKeccak pk e msg σ = true ↔
-      Codeword.Valid (xmssDigest pk.fields.parameter pk.fields.root e σ.fields msg) ∧
-        xmssRoot pk.fields.parameter e σ.fields
-          (xmssDigest pk.fields.parameter pk.fields.root e σ.fields msg) = pk.fields.root := by
-  rw [← xmss_verify_fields_iff pk e msg σ.fields, σ.fields_toSignature]
+theorem xmss_verify_iff_fields (pk : PublicKey) (msg : Message) (σ : Signature) :
+    verifyWithKeccak pk msg σ = true ↔
+      Codeword.Valid (xmssDigest pk.fields.parameter pk.fields.root σ.fields.leafIndex σ.fields msg) ∧
+        xmssRoot pk.fields.parameter σ.fields.leafIndex σ.fields
+          (xmssDigest pk.fields.parameter pk.fields.root σ.fields.leafIndex σ.fields msg) =
+            pk.fields.root := by
+  rw [← xmss_verify_fields_iff pk msg σ.fields, σ.fields_toSignature]
 
 end
 end LeanVM.Guest.B1.Sig
