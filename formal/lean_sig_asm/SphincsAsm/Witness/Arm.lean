@@ -87,6 +87,10 @@ private def sv : MachineData :=
 private def sb : MachineData :=
   { regs := { SP := sp, X0 := pk, X1 := msg, X2 := sig, X30 := retEnd },
     dmem := dm }
+/-- Entry state of `sphincs_verify_checked` with rejected arguments: the public key length is 0. -/
+private def si : MachineData :=
+  { regs := { SP := sp, X0 := pk, X1 := 0, X2 := msg, X3 := 40, X4 := sig, X5 := 6772, X30 := retEnd },
+    dmem := dm }
 /-- Entry state of `sphincs_verify_checked` with valid arguments. -/
 private def sc : MachineData :=
   { regs := { SP := sp, X0 := pk, X1 := 40, X2 := msg, X3 := 40, X4 := sig, X5 := 6772, X30 := retEnd },
@@ -190,8 +194,8 @@ private theorem frLen : frameBytes.length = 20 := by decide
 /-- **The hypotheses of the AArch64 theorems hold together on a host from a linked ELF.** On
 `host`, built by `mkArmHost` from the layout of a linked `liblean_pq_native.so`, the nine core
 functions and both wrappers are placed, and concrete entry states meet every hypothesis of
-`VerifyCorrect`, of `WrapperBoolCorrect` and of `WrapperCheckedValidCorrect` (the last on valid
-arguments). -/
+`VerifyCorrect`, of `WrapperBoolCorrect`, of `WrapperCheckedValidCorrect` (on valid arguments) and
+of `WrapperCheckedInvalid` (on rejected arguments). -/
 theorem hypotheses_hold_together :
     ∃ (kV kMc kMs kK kU kF kH kW kT kB kC : Nat),
       Placed Sphincs.SphincsVerify.code kV ∧ Placed Common.Memcpy.code kMc ∧
@@ -225,7 +229,11 @@ theorem hypotheses_hold_together :
         WrapperReadOnlyBuf s.dmem frameAddr frameBytes s ∧
         WrapperReadOnlyBuf s.dmem s.regs.X0.toBitVec pkBytes.toList s ∧
         WrapperReadOnlyBuf s.dmem s.regs.X2.toBitVec msgBytes.toList s ∧
-        WrapperReadOnlyBuf s.dmem s.regs.X4.toBitVec sigBytes.toList s) := by
+        WrapperReadOnlyBuf s.dmem s.regs.X4.toBitVec sigBytes.toList s) ∧
+      (∃ (s : MachineData) (errCode : Nat),
+        RetOutside s [Wrapper.Checked.code] ∧
+        Native.SphincsVerifier.checkedErrorCode s.regs.X0.toBitVec s.regs.X1.toBitVec
+          s.regs.X2.toBitVec s.regs.X3.toBitVec s.regs.X4.toBitVec s.regs.X5.toBitVec = some errCode) := by
   obtain ⟨_, hV⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 0 (by decide)
   obtain ⟨_, hMc⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 1 (by decide)
   obtain ⟨_, hMs⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 2 (by decide)
@@ -254,7 +262,7 @@ theorem hypotheses_hold_together :
       fun h => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h))
   have hretC : RetOutside sc (Wrapper.Checked.code :: verifyCodes) := fun F hF =>
     retOutside sc rfl F (List.mem_cons_of_mem _ hF)
-  refine ⟨_, _, _, _, _, _, _, _, _, _, _, hV, hMc, hMs, hK, hU, hF, hH, hW, hT, hB, hC, ?_, ?_, ?_⟩
+  refine ⟨_, _, _, _, _, _, _, _, _, _, _, hV, hMc, hMs, hK, hU, hF, hH, hW, hT, hB, hC, ?_, ?_, ?_, ?_⟩
   · refine ⟨pkV, msgV, sigV, sv, hretV, stackOk sv sv_dmem sv_sp _ (by decide), ?_, ?_, ?_, ?_, ?_⟩
     · rw [rcAddr]; exact rbuf sv sv_dmem sv_sp _ _ hrc hrcN hrcA
     · rw [frAddr]; exact rbuf sv sv_dmem sv_sp _ _ hfr hfrN hfrA
@@ -273,6 +281,31 @@ theorem hypotheses_hold_together :
     · exact wbuf sc sc_dmem sc_sp _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)
     · exact wbuf sc sc_dmem sc_sp _ _ hmsgB (by rw [hmsgL]; decide) (by rw [hmsgL]; decide)
     · exact wbuf sc sc_dmem sc_sp _ _ hsigB (by rw [hsigL]; decide) (by rw [hsigL]; decide)
+  · exact ⟨si, 3, fun F hF => hretC F (List.mem_cons_of_mem _ (by simpa using hF)), by
+      simp [si, Native.SphincsVerifier.checkedErrorCode]⟩
+
+/-- **The theorems of `SphincsAsm.Arm.theorems_hold` apply on the witness.** Every field of the end
+statement is applied to the entry states of `hypotheses_hold_together`, so each hypothesis list
+is the one the theorems take, and each conclusion holds there. -/
+theorem theorems_apply : True := by
+  obtain ⟨kV, kMc, kMs, kK, kU, kF, kH, kW, kT, kB, kC, hV, hMc, hMs, hK, hU, hF, hH, hW, hT, hB, hC,
+    ⟨pk1, msg1, sig1, s1, a0, a1, a2, a3, a4, a5, a6⟩,
+    ⟨pk2, msg2, sig2, s2, b0, b1, b2, b3, b4, b5, b6⟩,
+    ⟨pk3, msg3, sig3, s3, c0, cv, c1, c2, c3, c4, c5, c6⟩,
+    ⟨s4, e, r4, d1⟩⟩ := hypotheses_hold_together
+  have t := SphincsAsm.Arm.theorems_hold
+  have h1 : Eventually (step1 NativeRustcArm.Host.exe) _ _ :=
+    t.verifyCorrect hV hMc hMs hK hU hF hH hW hT pk1 msg1 sig1 s1 a0 a1 a2 a3 a4 a5 a6
+  have ⟨_, h2⟩ := t.verifyConfined hV hMc hMs hK hU hF hH hW hT pk1 msg1 sig1 s1 a0 a1 a2 a3 a4 a5 a6
+  have h3 : Eventually (step1 NativeRustcArm.Host.exe) _ _ :=
+    t.wrapperBoolCorrect hB hV hMc hMs hK hU hF hH hW hT pk2 msg2 sig2 s2 b0 b1 b2 b3 b4 b5 b6
+  have ⟨_, h4⟩ := t.wrapperBoolConfined hB hV hMc hMs hK hU hF hH hW hT pk2 msg2 sig2 s2 b0 b1 b2 b3 b4 b5 b6
+  have h5 : Eventually (step1 NativeRustcArm.Host.exe) _ _ :=
+    t.wrapperCheckedValidCorrect hC hV hMc hMs hK hU hF hH hW hT pk3 msg3 sig3 s3 c0 cv c1 c2 c3 c4 c5 c6
+  have ⟨_, h6⟩ := t.wrapperCheckedValidConfined hC hV hMc hMs hK hU hF hH hW hT pk3 msg3 sig3 s3 c0 cv c1 c2 c3 c4 c5 c6
+  have ⟨_, h7⟩ := t.wrapperCheckedInvalid hC s4 r4 e d1
+  have h8 : Eventually (step1 NativeRustcArm.Host.exe) _ _ := t.wrapperCheckedInvalidCorrect hC s4 r4 e d1
+  trivial
 
 end SphincsAsm.Witness.Arm
 
@@ -281,3 +314,7 @@ end
 /-- info: 'SphincsAsm.Witness.Arm.hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms SphincsAsm.Witness.Arm.hypotheses_hold_together
+
+/-- info: 'SphincsAsm.Witness.Arm.theorems_apply' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms SphincsAsm.Witness.Arm.theorems_apply
