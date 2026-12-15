@@ -5,7 +5,7 @@ public import NativeRustcX64.XmssVerify.Chains.Exec
 /-!
 # What the chains keep (x86-64)
 
-Through the chains the inputs, the leaf index's big-endian bytes at `12`, the digits at `72` and
+Through the chains the inputs, the leaf index's big-endian bytes at `12`, the digits at `72`, the fold's carried bytes (`Carry`: `640`, `276`) and
 the ends so far at `2736` stay (`KeepRest`); within chain `i`, its spills: `i` at `232`, `5 i` at
 `264` (`ChainSp`), and within its steps `be32 i` at `152` too. `Keep`: those and the frame's
 invariant; `KeepC`: those at a call (RSP 8 below the base). A block whose writes miss the kept
