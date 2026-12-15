@@ -922,12 +922,9 @@ jobs:
       - name: Install cargo-zigbuild
         if: endsWith(matrix.platform.target, '-musl') && matrix.platform.container == ''
         run: cargo install cargo-zigbuild --version 0.24.1 --locked
-      # llvm-tools provides llvm-objdump for the import check below.
       - name: Install cargo-xwin
         if: endsWith(matrix.platform.target, '-msvc')
-        run: |
-          rustup component add llvm-tools
-          cargo install cargo-xwin --version 0.23.1 --locked
+        run: cargo install cargo-xwin --version 0.23.1 --locked
       - name: Build
         working-directory: bindings/node
         env:
@@ -957,7 +954,7 @@ jobs:
           npm ci
           npx napi build --platform --release --target "$TARGET" ${BUILD_ARGS:+"$BUILD_ARGS"}
       # Static CRT check: the addon must load without the Visual C++ redistributable, so it may
-      # import system DLLs but no VCRUNTIME*.dll or MSVCP*.dll.
+      # import system DLLs but no VCRUNTIME*.dll or MSVCP*.dll. It reads them with llvm-tools' llvm-objdump.
       - name: Check the addon's DLL imports
         if: endsWith(matrix.platform.target, '-msvc')
         working-directory: bindings/node
