@@ -64,7 +64,7 @@ jobs:
         run: |
           as --version | head -n 1
           ld --version | head -n 1
-      - name: Replay the stub bytes, the encodings and the stack table
+      - name: Replay the stub bytes, the encodings, the stack table and the image ranges
         run: |
           formal/stack_offsets_x64/replay/replay-admission.sh --encoding
           formal/stack_offsets_x64/replay/replay-body.sh
@@ -73,6 +73,7 @@ jobs:
           formal/stack_offsets_x64/replay/replay-sort-entry.sh
           formal/stack_offsets_x64/replay/replay-allocator-encoding.sh
           formal/stack_offsets_x64/replay/replay-stack-table.sh
+          formal/stack_offsets_x64/replay/replay-image-ranges.sh
       # Every declaration of the project (`StackOffsetsX64.*`) depends on Lean's three standard axioms at most, and
       # each result that its README presents exists, as `check-all.sh` checks it.
       - name: Check the axiom footprint
@@ -111,7 +112,22 @@ jobs:
             StackOffsetsX64.BodyCalls.bodyCallPremisesSatisfiable StackOffsetsX64.Singleton.singletonOutcome \
             StackOffsetsX64.Singleton.singletonReturns StackOffsetsX64.Singleton.singletonPremisesSatisfiable \
             StackOffsetsX64.Singleton.singletonReturnsKeepsDf StackOffsetsX64.Singleton.emptyReturns \
-            StackOffsetsX64.Singleton.emptyPremisesSatisfiable
+            StackOffsetsX64.Singleton.emptyPremisesSatisfiable \
+            StackOffsetsX64.Program.programTextWithoutSortAt \
+            StackOffsetsX64.Program.ProgramWithoutSortAt.cliSelection \
+            StackOffsetsX64.Program.ProgramWithoutSortAt.setupChecks \
+            StackOffsetsX64.Program.ProgramWithoutSortAt.stackWindow \
+            StackOffsetsX64.Program.ProgramWithoutSortAt.caseSelection \
+            StackOffsetsX64.Program.ProgramWithoutSortAt.admission \
+            StackOffsetsX64.Program.stockProgramWithoutSortFilePlacements \
+            StackOffsetsX64.Admission.StockSmallCaseRunImage.entryImage \
+            StackOffsetsX64.Admission.StockSmallCaseRunImage.nextWord \
+            StackOffsetsX64.Admission.StockSmallCaseRunImage.memsetSlotWord \
+            StackOffsetsX64.Admission.StockSmallCaseRunImage.smallCaseWord \
+            StackOffsetsX64.Admission.StockSmallCaseRunImage.expectedOffsetsWord \
+            StackOffsetsX64.Admission.StockSmallCaseRunImage.expectedLogWord \
+            StackOffsetsX64.Admission.StockSmallCaseRunImage.resultPresent \
+            StackOffsetsX64.Admission.stockSmallCaseRunImageSatisfiable
       - name: Replay every module through the kernel
         run: formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/stack_offsets_x64
       - name: Save the Lake build

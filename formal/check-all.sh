@@ -394,8 +394,9 @@ stack_offsets_x64() {
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
-  step "stack_offsets_x64: the stub bytes, the encodings and the stack table (replay-admission.sh, replay-body.sh," \
-    "replay-div.sh, replay-panic.sh, replay-sort-entry.sh, replay-allocator-encoding.sh, replay-stack-table.sh)"
+  step "stack_offsets_x64: the stub bytes, the encodings, the stack table and the image ranges (replay-admission.sh," \
+    "replay-body.sh, replay-div.sh, replay-panic.sh, replay-sort-entry.sh, replay-allocator-encoding.sh," \
+    "replay-stack-table.sh, replay-image-ranges.sh)"
   stack_offsets_x64/replay/replay-admission.sh --encoding || fail "stack_offsets_x64: replay-admission.sh"
   stack_offsets_x64/replay/replay-body.sh || fail "stack_offsets_x64: replay-body.sh"
   stack_offsets_x64/replay/replay-div.sh || fail "stack_offsets_x64: replay-div.sh"
@@ -403,6 +404,7 @@ stack_offsets_x64() {
   stack_offsets_x64/replay/replay-sort-entry.sh || fail "stack_offsets_x64: replay-sort-entry.sh"
   stack_offsets_x64/replay/replay-allocator-encoding.sh || fail "stack_offsets_x64: replay-allocator-encoding.sh"
   stack_offsets_x64/replay/replay-stack-table.sh || fail "stack_offsets_x64: replay-stack-table.sh"
+  stack_offsets_x64/replay/replay-image-ranges.sh || fail "stack_offsets_x64: replay-image-ranges.sh"
   step "stack_offsets_x64: the linked ranges' digests agree in check-image.py, the Lean replays and replay/README.md" \
     "(check-digests.py)"
   python3 -I stack_offsets_x64/replay/check-digests.py || fail "stack_offsets_x64: check-digests.py"
@@ -438,7 +440,22 @@ stack_offsets_x64() {
     StackOffsetsX64.BodyCalls.bodyCallPremisesSatisfiable StackOffsetsX64.Singleton.singletonOutcome \
     StackOffsetsX64.Singleton.singletonReturns StackOffsetsX64.Singleton.singletonPremisesSatisfiable \
     StackOffsetsX64.Singleton.singletonReturnsKeepsDf StackOffsetsX64.Singleton.emptyReturns \
-    StackOffsetsX64.Singleton.emptyPremisesSatisfiable
+    StackOffsetsX64.Singleton.emptyPremisesSatisfiable \
+    StackOffsetsX64.Program.programTextWithoutSortAt \
+    StackOffsetsX64.Program.ProgramWithoutSortAt.cliSelection \
+    StackOffsetsX64.Program.ProgramWithoutSortAt.setupChecks \
+    StackOffsetsX64.Program.ProgramWithoutSortAt.stackWindow \
+    StackOffsetsX64.Program.ProgramWithoutSortAt.caseSelection \
+    StackOffsetsX64.Program.ProgramWithoutSortAt.admission \
+    StackOffsetsX64.Program.stockProgramWithoutSortFilePlacements \
+    StackOffsetsX64.Admission.StockSmallCaseRunImage.entryImage \
+    StackOffsetsX64.Admission.StockSmallCaseRunImage.nextWord \
+    StackOffsetsX64.Admission.StockSmallCaseRunImage.memsetSlotWord \
+    StackOffsetsX64.Admission.StockSmallCaseRunImage.smallCaseWord \
+    StackOffsetsX64.Admission.StockSmallCaseRunImage.expectedOffsetsWord \
+    StackOffsetsX64.Admission.StockSmallCaseRunImage.expectedLogWord \
+    StackOffsetsX64.Admission.StockSmallCaseRunImage.resultPresent \
+    StackOffsetsX64.Admission.stockSmallCaseRunImageSatisfiable
   replay stack_offsets_x64
 }
 

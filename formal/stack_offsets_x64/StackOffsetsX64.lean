@@ -9,6 +9,9 @@ public import StackOffsetsX64.Allocator
 public import StackOffsetsX64.AllocatorContracts
 public import StackOffsetsX64.BodyCalls
 public import StackOffsetsX64.Singleton
+public import StackOffsetsX64.Program
+public import StackOffsetsX64.RunImage
+import StackOffsetsX64.FileRangeBinding
 
 /-!
 # An x86-64 test image of `stack_offsets`, over Kraken
@@ -72,6 +75,21 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   pointer 8, the length 0 and the log size 0 written through RDI, and every byte outside the five saved registers and
   the result buffer unchanged, `NEXT` included (`emptyReturns`); one state meets the premises
   (`emptyPremisesSatisfiable`).
+- The program outside the sort functions (`StackOffsetsX64.Program`): one executable, `programTextWithoutSort`,
+  places every row a run executes outside the two sort functions and the routines they call (`memcpy`): the body,
+  the stub, the three allocator functions and the panic rows (`programTextWithoutSortAt`). An executable with
+  `ProgramWithoutSortAt` has every placement that the stub theorems and the body theorems take
+  (`ProgramWithoutSortAt.cliSelection` to `ProgramWithoutSortAt.admission`, and `FixtureAt`), and
+  `stockProgramWithoutSortOfSlice` binds it to the stub's bytes in a file (`stockProgramWithoutSortFilePlacements`).
+  The rows of the sort functions and `memcpy` are not among them.
+- The image of a run for the cases 0 to 2 (`StackOffsetsX64.Admission`, in `RunImage`): `StockSmallCaseRunImage`
+  states the image facts that a run from `_start` through the body reads for the cases 0 to 2, at the ranges that
+  `FileRanges` names; they give `StockEntryImage` (`StockSmallCaseRunImage.entryImage`) and the loads of `NEXT`, the
+  GOT slot of `memset`, the inputs of the cases 0 to 2, the record words and the result buffer
+  (`StockSmallCaseRunImage.nextWord` to `StockSmallCaseRunImage.resultPresent`), and a synthetic file meets them
+  (`stockSmallCaseRunImageSatisfiable`), which rules out premises that conflict. The data of the cases 3 to 10 and
+  the GOT slot of `memcpy` are not among them. `FileRangeBinding` checks that the pinned statements read the file at
+  the named ranges.
 
 ## What is trusted
 
@@ -88,17 +106,19 @@ gives; page permissions, which Kraken does not check, and the loader; that the b
 and `__rust_alloc_zeroed` in states that meet the premises of `BodyCalls`, and what it does after they return, for an
 input of two or more entries, which the production callers pass and which takes the sort; the composition of the entry
 stub with the runs for the empty input and for one entry, whose premises on the memory of `NEXT`, the GOT slot, the
-input word, the result buffer, the stack and the arena, on `k` and on the input word's bound no theorem about the stub
-gives, nor the entry values of the callee-saved registers that the checks after the return compare; the composition of
-its call of `driftsort_main` with the theorems about the sort entry; the `div %rsi` path of `__rust_alloc`; `memset`'s
-byte path; the insertion sort; and the rest of the sort code after the divide of `drift::sort`; and a stack bound.
+input word, the result buffer, the stack and the arena, on `k` and on the input word's bound no theorem carries through
+the stub's run (`StockSmallCaseRunImage` gives the first four at `_start`), nor the entry values of the callee-saved
+registers that the checks after the return compare; the composition of its call of `driftsort_main` with the theorems
+about the sort entry; the `div %rsi` path of `__rust_alloc`; `memset`'s byte path; the insertion sort; and the rest of
+the sort code after the divide of `drift::sort`; and a stack bound.
 
 ## Checks
 
 The six encoding replays (`replay-body.sh`, `replay-admission.sh`, `replay-div.sh`, `replay-panic.sh`,
-`replay-sort-entry.sh` and `replay-allocator-encoding.sh` in `replay/`, through `cli/`) assemble the printed directives with GNU as and
-compare them with the linked bytes. The 65 results that `README.md` presents are pinned below, and `check-all.sh`
-names each of them in its axiom footprint check, which also checks that every `StackOffsetsX64` declaration depends
+`replay-sort-entry.sh` and `replay-allocator-encoding.sh` in `replay/`, through `cli/`) assemble the printed
+directives with GNU as and compare them with the linked bytes, and `replay-image-ranges.sh` compares the named ranges
+with `check-image.py`'s. The 80 results that `README.md` presents are pinned below, and `check-all.sh` names each of
+them in its axiom footprint check, which also checks that every `StackOffsetsX64` declaration depends
 on Lean's three standard axioms at most: a deleted or renamed result fails the build and that check.
 -/
 
@@ -396,3 +416,78 @@ on Lean's three standard axioms at most: a deleted or renamed result fails the b
   [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.Singleton.emptyPremisesSatisfiable
+
+/-- info: 'StackOffsetsX64.Program.programTextWithoutSortAt' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Program.programTextWithoutSortAt
+
+/-- info: 'StackOffsetsX64.Program.ProgramWithoutSortAt.cliSelection' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Program.ProgramWithoutSortAt.cliSelection
+
+/-- info: 'StackOffsetsX64.Program.ProgramWithoutSortAt.setupChecks' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Program.ProgramWithoutSortAt.setupChecks
+
+/-- info: 'StackOffsetsX64.Program.ProgramWithoutSortAt.stackWindow' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Program.ProgramWithoutSortAt.stackWindow
+
+/-- info: 'StackOffsetsX64.Program.ProgramWithoutSortAt.caseSelection' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Program.ProgramWithoutSortAt.caseSelection
+
+/-- info: 'StackOffsetsX64.Program.ProgramWithoutSortAt.admission' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Program.ProgramWithoutSortAt.admission
+
+/-- info: 'StackOffsetsX64.Program.stockProgramWithoutSortFilePlacements' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Program.stockProgramWithoutSortFilePlacements
+
+/-- info: 'StackOffsetsX64.Admission.StockSmallCaseRunImage.entryImage' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.StockSmallCaseRunImage.entryImage
+
+/-- info: 'StackOffsetsX64.Admission.StockSmallCaseRunImage.nextWord' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.StockSmallCaseRunImage.nextWord
+
+/-- info: 'StackOffsetsX64.Admission.StockSmallCaseRunImage.memsetSlotWord' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.StockSmallCaseRunImage.memsetSlotWord
+
+/-- info: 'StackOffsetsX64.Admission.StockSmallCaseRunImage.smallCaseWord' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.StockSmallCaseRunImage.smallCaseWord
+
+/-- info: 'StackOffsetsX64.Admission.StockSmallCaseRunImage.expectedOffsetsWord' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.StockSmallCaseRunImage.expectedOffsetsWord
+
+/-- info: 'StackOffsetsX64.Admission.StockSmallCaseRunImage.expectedLogWord' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.StockSmallCaseRunImage.expectedLogWord
+
+/-- info: 'StackOffsetsX64.Admission.StockSmallCaseRunImage.resultPresent' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.StockSmallCaseRunImage.resultPresent
+
+/-- info: 'StackOffsetsX64.Admission.stockSmallCaseRunImageSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Admission.stockSmallCaseRunImageSatisfiable
