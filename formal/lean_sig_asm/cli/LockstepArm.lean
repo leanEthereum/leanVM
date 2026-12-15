@@ -29,8 +29,7 @@ emulator that runs the linked ELF's bytes.
 Each record is 34 little-endian `u64`: the PC, `X0` to `X30`, `SP`, and `NZCV` (N = 8, Z = 4,
 C = 2, V = 1). The first record is the entry state, the last the state at the return address. Then
 come the bytes of the stack region, `[stackTop - stackRegion, stackTop)`, at return. The entry
-state is fixed (`stackTop`, `inputBase`, `retAddr`, the callee-saved values) but for `X3`, the
-leaf index of leanXMSS's fourth argument (`--x3`), and the emulator
+state is fixed (`stackTop`, `inputBase`, `retAddr`, the callee-saved values), and the emulator
 starts from the same one.
 -/
 
@@ -152,7 +151,7 @@ def record (st : MachineState) : ByteArray := Id.run do
     r.X23, r.X24, r.X25, r.X26, r.X27, r.X28, r.X29, r.X30, r.SP, nzcv]
   return vals.foldl pushU64 (ByteArray.emptyWithCapacity 272)
 
-def run (scheme : Scheme) (layoutPath pkPath msgPath sigPath : String) (x3 expected : UInt64) : IO UInt32 := do
+def run (scheme : Scheme) (layoutPath pkPath msgPath sigPath : String) (expected : UInt64) : IO UInt32 := do
   let layoutJson ← IO.ofExcept (Json.parse (← IO.FS.readFile layoutPath))
   let funcsJson ← IO.ofExcept (layoutJson.getObjVal? "funcs")
   let rodataJson ← IO.ofExcept (layoutJson.getObjVal? "rodata")
@@ -205,7 +204,7 @@ def run (scheme : Scheme) (layoutPath pkPath msgPath sigPath : String) (x3 expec
     (msgAddr, scheme.msgSize), (sigAddr, scheme.sigSize)] ++ tables.map fun (v, _, bytes) => (v, bytes.length)
   let writeRegions : List (UInt64 × Nat) := [(frameLow, scheme.stackSize)]
   let regs : Reg64s := {
-    SP := stackTop, X0 := pkAddr, X1 := msgAddr, X2 := sigAddr, X3 := x3, X30 := retAddr
+    SP := stackTop, X0 := pkAddr, X1 := msgAddr, X2 := sigAddr, X30 := retAddr
     X19 := calleeSaved 0, X20 := calleeSaved 1, X21 := calleeSaved 2, X22 := calleeSaved 3
     X23 := calleeSaved 4, X24 := calleeSaved 5, X25 := calleeSaved 6, X26 := calleeSaved 7
     X27 := calleeSaved 8, X28 := calleeSaved 9, X29 := calleeSaved 10 }
@@ -251,18 +250,17 @@ end LockstepArm
 
 open LockstepArm in
 public def main (args : List String) : IO UInt32 := do
-  let usage := "usage: lockstep-arm [--scheme sphincs|xmss] --layout FILE --pk FILE --msg FILE --sig FILE --x3 N --expect 0|1"
+  let usage := "usage: lockstep-arm [--scheme sphincs|xmss] --layout FILE --pk FILE --msg FILE --sig FILE --expect 0|1"
   let (scheme?, rest) := match args with
     | "--scheme" :: "sphincs" :: rest => (some sphincs, rest)
     | "--scheme" :: "xmss" :: rest => (some xmss, rest)
     | "--scheme" :: _ => (none, [])
     | rest => (some sphincs, rest)
   match scheme?, rest with
-  | some scheme, ["--layout", l, "--pk", pk, "--msg", msg, "--sig", sig, "--x3", x3, "--expect", e] =>
-    let some x3 := x3.toNat? | IO.eprintln "--x3 takes a decimal number below 2^64"; return 2
+  | some scheme, ["--layout", l, "--pk", pk, "--msg", msg, "--sig", sig, "--expect", e] =>
     match e with
-    | "0" => run scheme l pk msg sig (UInt64.ofNat x3) 0
-    | "1" => run scheme l pk msg sig (UInt64.ofNat x3) 1
+    | "0" => run scheme l pk msg sig 0
+    | "1" => run scheme l pk msg sig 1
     | _ => IO.eprintln "--expect takes 0 or 1"; return 2
   | _, _ =>
     IO.eprintln usage

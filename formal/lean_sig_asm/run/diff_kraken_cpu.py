@@ -57,7 +57,6 @@ PTRACE_TRACER_C = r"""
 #define PK_SIZE @PK@
 #define MSG_SIZE @MSG@
 #define SIG_SIZE @SIG@
-#define SIG_SIZE_STR "@SIG@"
 #define STACK_PAGES @PAGES@
 #define GUARD_PAGE_SIZE 4096
 
@@ -78,15 +77,7 @@ static uint8_t *alloc_guarded_ro(const uint8_t *src, size_t len) {
     return ptr;
 }
 
-#define LEAN_XMSS @XMSS@
-#define LEAF_INDEX @LEAF@u
-
-#if LEAN_XMSS
-// lpq_xmss_verify(pk, pk_len, msg, msg_len, leaf_index, sig, sig_len): the last on the stack.
-typedef int32_t (*verify_fn)(const uint8_t*, size_t, const uint8_t*, size_t, uint32_t, const uint8_t*, size_t);
-#else
 typedef int32_t (*verify_fn)(const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t);
-#endif
 
 __attribute__((noinline))
 static int32_t call_on_stack(
@@ -97,29 +88,15 @@ static int32_t call_on_stack(
     register size_t r_rsi __asm__("rsi") = PK_SIZE;
     register const uint8_t *r_rdx __asm__("rdx") = msg;
     register size_t r_rcx __asm__("rcx") = MSG_SIZE;
-#if LEAN_XMSS
-    register uint64_t r_r8  __asm__("r8")  = LEAF_INDEX;
-    register const uint8_t *r_r9  __asm__("r9")  = sig;
-#else
     register const uint8_t *r_r8  __asm__("r8")  = sig;
     register size_t r_r9  __asm__("r9")  = SIG_SIZE;
-#endif
     __asm__ volatile (
         "movq %%rsp, %%r11\n\t"
         "movq %[stk], %%rsp\n\t"
         "pushq %%r11\n\t"
-#if LEAN_XMSS
-        "subq $16, %%rsp\n\t"
-        "pushq $" SIG_SIZE_STR "\n\t"
-#else
         "subq $8, %%rsp\n\t"
-#endif
         "callq *%[fn]\n\t"
-#if LEAN_XMSS
-        "addq $24, %%rsp\n\t"
-#else
         "addq $8, %%rsp\n\t"
-#endif
         "popq %%rsp\n\t"
         : "=a"(ret), "+r"(r_rdi), "+r"(r_rsi), "+r"(r_rdx), "+r"(r_rcx), "+r"(r_r8), "+r"(r_r9)
         : [fn] "r"(fn), [stk] "r"(stk_top)
@@ -426,10 +403,6 @@ int main(int argc, char **argv) {
 # entry, and the stack above the proved frame that its frames get. leanXMSS's 8 KiB are an
 # allowance, not a measured bound: `lpq_xmss_verify`'s frame holds a decoded signature, more than
 # 4 KiB.
-# The leaf index of leanXMSS's known answer, which `known_answer.hex` does not hold
-# (`cli/CheckXmssBytesKat.lean`'s `knownLeafIndex`).
-XMSS_KNOWN_LEAF_INDEX = 0xA5C37E19
-
 TRACER = {
     "sphincs": {"export": "lpq_sphincs_verify", "slack": 1024},
     "xmss": {"export": "lpq_xmss_verify", "slack": 8192},
@@ -444,7 +417,6 @@ def tracer_source(scheme, sizes):
     subst = {
         "@STACK@": sizes["stack"], "@PK@": sizes["pk"], "@MSG@": sizes["msg"], "@SIG@": sizes["sig"],
         "@PAGES@": pages, "@SLACK@": slack,
-        "@XMSS@": int(scheme == "xmss"), "@LEAF@": XMSS_KNOWN_LEAF_INDEX if scheme == "xmss" else 0,
         "@EXPORT@": TRACER[scheme]["export"], "@ENTRY@": cfg["entry"],
     }
     src = PTRACE_TRACER_C

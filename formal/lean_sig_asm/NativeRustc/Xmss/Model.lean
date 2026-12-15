@@ -139,17 +139,17 @@ def verify (pk : PublicKey) (message : List UInt8) (sig : Signature) : Bool :=
 /-- `LeanXmssPublicKey::from_bytes`: the root, then the public parameter. -/
 def PublicKey.fromBytes (bytes : List UInt8) : PublicKey := ⟨bytes.take 20, bytes.drop 20⟩
 
-/-- `LeanXmssSignature::from_bytes`: the leaf index `e` given beside the bytes, then from the bytes
-the randomizer, the 80 chain values and the 32 path nodes. -/
-def Signature.fromBytes (e : UInt32) (bytes : List UInt8) : Signature :=
-  ⟨e, slice bytes 0 20, (List.range 80).map fun i ↦ slice bytes (20 + 20 * i) 20,
-    (List.range 32).map fun j ↦ slice bytes (1620 + 20 * j) 20⟩
+/-- `LeanXmssSignature::from_bytes`: the leaf index (four bytes, little-endian), the randomizer,
+the 80 chain values and the 32 path nodes. -/
+def Signature.fromBytes (bytes : List UInt8) : Signature :=
+  ⟨u32Of (bytes.take 4), slice bytes 4 20, (List.range 80).map fun i ↦ slice bytes (24 + 20 * i) 20,
+    (List.range 32).map fun j ↦ slice bytes (1624 + 20 * j) 20⟩
 
 /-! ## The wrapper (`rustc/xmss.rs`) -/
 
-/-- **`xmss_verify`** on the crate's byte encodings (`pk`: 40, `msg`: 40, `sig`: 2260) and the
-leaf index `e`: `verify` of the key and the signature parsed from their bytes, and the message. -/
-def xmssVerifyBytes (pk msg sig : List UInt8) (e : UInt32) : Bool :=
-  verify (PublicKey.fromBytes pk) msg (Signature.fromBytes e sig)
+/-- **`xmss_verify`** on the crate's byte encodings (`pk`: 40, `msg`: 40, `sig`: 2264):
+`verify` of the key and the signature parsed from their bytes, and the message. -/
+def xmssVerifyBytes (pk msg sig : List UInt8) : Bool :=
+  verify (PublicKey.fromBytes pk) msg (Signature.fromBytes sig)
 
 end NativeRustc.Xmss
