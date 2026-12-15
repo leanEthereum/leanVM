@@ -126,6 +126,9 @@ pub enum Op {
 }
 
 /// A `KECCAK`'s flags, the bits of one bytecode word (`verifier::layout::KECCAK_FLAG_*`).
+///
+/// The `Default` value sets no flag, so it names no write mode and [`Self::word`] rejects it: it is a base for struct
+/// update syntax (`KeccakFlags { state: true, ..KeccakFlags::default() }`), not a `KECCAK`'s flags.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct KeccakFlags {
     /// The message's rate starts at byte 8 of its cells.
@@ -164,7 +167,8 @@ impl KeccakFlags {
         verifier::keccak_flags_are_valid(word).then_some(word)
     }
 
-    /// The cells written from `out`: the state's 13, its first 2, or a placed write's two or three.
+    /// The cells written from `out`: the state's 13, its first 2, or a placed write's two or three. Flags with no
+    /// write mode, which no valid word has, give 13.
     pub fn written(&self) -> usize {
         match self.place {
             Some(o) => verifier::layout::placed_cells(o.into()),
