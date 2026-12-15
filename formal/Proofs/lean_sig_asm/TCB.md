@@ -163,7 +163,7 @@ One job, which `lean.yml` calls (job `lean-sig-asm-formalization`, on every push
 6. the axiom footprint of every declaration of the shared trees and of the end theorems and witnesses of both schemes on both architectures;
 7. `ingest/wrappers.sh --check` and `ingest/faithful.sh`;
 8. `run/test-gates-mutation-xmss.sh` and `run/xmss-check.sh`;
-9. `formal/tools/kernel-replay.sh formal/Proofs/elf formal/Proofs/lean_sig_asm`, only when the caller asks (`lean.yml`'s nightly and manual runs);
+9. `formal/tools/kernel-replay.sh formal/Bridge formal/Proofs/elf formal/Proofs/lean_sig_asm`, only when the caller asks (`lean.yml`'s nightly and manual runs);
 10. `run/empirical-check.sh --callers native,go`, skipped when a run that passed had the same inputs (the nightly and the releases always run it);
 11. `run/report.sh`, which writes the trusted surface to the job summary.
 
@@ -206,6 +206,7 @@ Whether a check is required for a merge, and whether a code-owner review is requ
 | Kraken | `formal/Bridge/lakefile.toml`, `formal/Proofs/elf/lakefile.toml`, `formal/Proofs/lean_sig_asm/lakefile.toml` | pinned by commit, on the personal fork `kevaundray/kraken`, not merged upstream |
 | Lean and the Lean libraries | `lean-toolchain`, `lake-manifest.json` | pinned |
 | `formal/Spec` | path dependency | moves with the repository |
+| `formal/Proofs/fast` | path dependency | moves with the repository |
 | `clang`, `llvm-objcopy`, `llvm-ar`, `gdb`, the linker, the runner image | the build environment | not pinned; the linked output is checked by `check-linked-elf-{x64,arm}` |
 
 ## If you build something else

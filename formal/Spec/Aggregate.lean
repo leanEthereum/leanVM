@@ -130,11 +130,6 @@ def StrictlySorted {α : Type} (key : α → List UInt8) : List α → Bool
   | a :: b :: rest => decide (key a < key b) && StrictlySorted key (b :: rest)
   | _ => true
 
-/-- The number of `(public key, message)` claims, not of distinct keys: a key may sign several
-messages. -/
-def AggregateClaims.numSignatureClaims (claims : AggregateClaims) : Nat :=
-  claims.xmss.length + claims.sphincs.length
-
 def AggregateClaims.Sorted (claims : AggregateClaims) : Bool :=
   StrictlySorted LeanXmssClaim.key claims.xmss && StrictlySorted LeanSphincsClaim.key claims.sphincs
 
@@ -240,13 +235,13 @@ inductive OutputClaims where
   | all
   | only (claims : AggregateClaims)
 
-/-- **A matrix of blobs**: the codewords' rows, one per blob (`LeanDa`), `1` to `LeanDa.maxRows` of
-them, as `BlobMatrix::build` admits, and its commitment. -/
+/-- **A matrix of blobs**: its rows, each the codeword of one blob (`LeanDa`), `1` to
+`LeanDa.maxRows` of them. -/
 structure BlobMatrix where
   rows : List (List LeanDa.Symbol)
   rowCount : 1 ≤ rows.length ∧ rows.length ≤ LeanDa.maxRows
 
-/-- The matrix of the rows `rows`, if there are `1` to `LeanDa.maxRows` of them (`BlobMatrix::build`). -/
+/-- The matrix of the rows `rows`, if there are `1` to `LeanDa.maxRows` of them, else `none`. -/
 def BlobMatrix.build (rows : List (List LeanDa.Symbol)) : Option BlobMatrix :=
   if h : 1 ≤ rows.length ∧ rows.length ≤ LeanDa.maxRows then some ⟨rows, h⟩ else none
 
@@ -368,8 +363,10 @@ def assemble (children : List (AggregateClaims × AggregateProof))
   return (claims, statement, witness)
 
 /-- **Aggregation**: the node `assemble` gives, proved by the guest's prover at the rate
-`2^-logInvRate`, `fuel` nonces per proof of work; the claims it publishes, and its proof.
-Signatures and children must be valid, else the guest cannot prove the node. -/
+`2^-logInvRate`, `fuel` nonces per proof of work; the claims it publishes, and its proof. A raw
+signature that does not verify fails in `assemble` (`invalidSignature`); a child whose proof does
+not verify fails there (`invalidChild`, `provingFailed`) or leaves the guest unable to prove the
+node (`provingFailed`). -/
 def aggregate (children : List (AggregateClaims × AggregateProof))
     (rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature))
     (rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature))

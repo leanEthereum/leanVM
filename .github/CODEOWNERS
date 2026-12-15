@@ -1,4 +1,5 @@
-# Owners of the machine-code proofs of the signature verifiers (`formal/Bridge`, `formal/Proofs/elf`, `formal/Proofs/lean_sig_asm`) and their CI.
+# Owners of the machine-code proofs of the signature verifiers (`formal/Bridge`, `formal/Proofs/elf`,
+# `formal/Proofs/lean_sig_asm`) and their CI.
 # `formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal` checks that every file of `formal/Bridge`
 # and every root witness of its statements matches a rule with owners below.
 

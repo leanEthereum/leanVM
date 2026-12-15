@@ -82,6 +82,7 @@ theorem length_foldl_fst {α β γ : Type} (f : List α × β → γ → List α
   | nil => simp
   | cons x l ih => rw [List.foldl_cons, ih, hf]; simp; omega
 
+/-- A `flatMap` of a constant list `L` over `l` is `l.length` copies of `L`, flattened. -/
 theorem flatMap_const_eq {α γ : Type} (L : List γ) (l : List α) :
     l.flatMap (fun _ => L) = (List.replicate l.length L).flatten := by
   induction l with

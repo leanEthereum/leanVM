@@ -91,9 +91,9 @@ jobs:
           python3 -I formal/tools/escape-scan.py formal/Spec formal/Security
       # No lakefile sets an option that skips the kernel (`debug.skipKernelTC`, any `debug.` option) or
       # loads native code, read as TOML so that no escape hides one, no lakefile is Lean, `Spec` requires no
-      # package and `Security` `Spec` alone, and each proof project builds against `Spec/` and `Security/` alone: by its lakefile,
-      # by the manifest Lake materializes it from, and by no module of its own named as the statement's
-      # (`lakefile-scan.py`).
+      # package and `Security` `Spec` alone, and each proof project builds against `Spec/` and `Security/`
+      # alone: by its lakefile, by the manifest Lake materializes it from, and by no module of its own named
+      # as the statement's (`lakefile-scan.py`).
       - name: Forbid kernel-skipping options in the lakefiles, the statement's requirements, and a shadow statement
         run: |
           bash formal/tools/test-lakefile-scan.sh

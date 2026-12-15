@@ -15,7 +15,6 @@ public import LeanVM.Prover.ExecuteCompleteX
 public import LeanVM.Guest.HonestChildren
 public import LeanVM.Guest.EndExecHonest
 public import LeanVM.Guest.EndExecFinal
-public import LeanVM.Guest.B1.Sig.SphincsObl
 public import Security.Theorems
 public import Security.Corollaries
 public import LeanVM.Corollaries

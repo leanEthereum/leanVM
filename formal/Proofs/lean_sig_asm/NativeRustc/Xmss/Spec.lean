@@ -1,7 +1,7 @@
 module
 
 public import NativeRustc.Xmss.Codeword
-public import NativeRustc.Sphincs.Spec
+public import NativeRustc.HashBytes
 
 /-!
 # The Rust functions are the statement's
@@ -107,6 +107,6 @@ theorem root_eq (P : List UInt8) (e : Nat) (he : e < 2 ^ 32) (path : List (List 
     (leaf : List UInt8) :
     _root_.HashSig.climb (_root_.HashSig.treeNode P 0 0) leaf e path = root P e.toUInt32 path leaf := by
   rw [root, UInt32.toNat_ofNat', Nat.mod_eq_of_lt he]
-  exact NativeRustc.Sphincs.climb_eq _ _ (node_eq P) _ _ _
+  exact climb_eq _ _ (node_eq P) _ _ _
 
 end NativeRustc.Xmss

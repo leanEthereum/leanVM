@@ -2,7 +2,6 @@ module
 
 public import NativeRustc.Xmss.Model
 public import NativeRustc.HashBytes
-public import NativeRustc.Sphincs.Codeword
 public import Spec.Schemes.LeanXmss
 
 /-!
@@ -31,7 +30,7 @@ theorem digit_toNat (b : UInt8) {r : Nat} (hr : r < 4) :
 theorem digit_eq (h : List UInt8) (hh : h.length = 32) {i : Nat} (hi : i < 80) :
     _root_.HashSig.ofBigEndian h / 2 ^ (256 - 2 * (i + 1)) % 4 =
       ((digits h)[i]'(by simp [digits]; omega)).toNat := by
-  have hb := NativeRustc.Sphincs.ofBigEndian_div_mod h hh (q := i / 4) (by omega)
+  have hb := ofBigEndian_div_mod h hh (q := i / 4) (by omega)
   rw [show 32 - 1 - i / 4 = 31 - i / 4 by omega] at hb
   have hs : 256 - 2 * (i + 1) = 8 * (31 - i / 4) + 2 * (3 - i % 4) := by omega
   simp only [digits, List.getElem_map, List.getElem_range, List.getD_eq_getElem?_getD,

@@ -6,8 +6,8 @@
   python3 -I regen-cache.py restore DIR KEY   DIR/KEY.tar.gz, unpacked at the repository's root
 
 Run from anywhere in the repository. The key is the sha256 of `regen-cache-v1`, of `git ls-files -s`
-and `git diff` over `guests`, `formal/Spec`, `formal/Security`, `formal/Proofs/common`, `formal/Proofs/lean_vm`,
-`Cargo.toml` and the directories of the exporter's local crates
+and `git diff` over `guests`, `formal/Spec`, `formal/Security`, `formal/Proofs/fast`, `formal/Proofs/common`,
+`formal/Proofs/lean_vm`, `Cargo.toml` and the directories of the exporter's local crates
 (`guest-export`'s path dependencies, and `crates/aggregation`, which its `build.rs` copies), and of
 `rustc -V`. The hand-written `formal/Proofs/lean_vm` files are inputs: `scripts/val-names/gen.py` scans them.
 `save` keeps the 3 most recently used entries in DIR. Each command exits 1 on a failure or a miss.
@@ -19,7 +19,15 @@ import subprocess
 import sys
 
 KEEP = 3
-INPUTS = ["guests", "formal/Spec", "formal/Security", "formal/Proofs/common", "formal/Proofs/lean_vm", "Cargo.toml"]
+INPUTS = [
+    "guests",
+    "formal/Spec",
+    "formal/Security",
+    "formal/Proofs/fast",
+    "formal/Proofs/common",
+    "formal/Proofs/lean_vm",
+    "Cargo.toml",
+]
 OUTPUTS = ["formal/Spec/Data", "formal/Proofs/lean_vm"]
 SKIPPED = {".lake", "target", "__pycache__"}
 

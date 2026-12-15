@@ -20,7 +20,8 @@ globs = ["Fast.+"]
 
 # The copier (`Fast/Copy.lean`), an elaborator that walks the environment it runs on, compiled to a
 # native library, so that the interpreter does not run it. It imports only Lean. After `Fast`, whose
-# glob also matches it: Lake resolves a module to the last library that has it.
+# glob also matches it: within a package, Lake resolves a module to the last library that has it
+# (`Package.findModule?`), and across a workspace to the first package that has it, the root first.
 [[lean_lib]]
 name = "FastElaborators"
 roots = ["Fast.Copy"]

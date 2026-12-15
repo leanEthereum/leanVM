@@ -1,11 +1,12 @@
 name: Signature assembly proofs (leanSPHINCS)
 
 # The proofs of rustc's machine code for the leanSPHINCS verifier and the functions that it shares with the leanXMSS
-# verifier (their statements `formal/Bridge`, and `formal/Proofs/elf`, `formal/Proofs/lean_sig_asm`), and their checks, in one job: the pinned assembly, the scanners and
-# their tests, the build, the ingestion's faithfulness, the axiom footprint, the kernel replay (input `replay`), the
-# empirical checks against real callers, and the linked-ELF checkers of both schemes as the artifact `check-linked-elf-bins`. The
-# replay adds every module of `formal/Bridge`, `formal/Proofs/elf` and `formal/Proofs/lean_sig_asm`, and every Kraken module that their imports reach,
-# again through the kernel.
+# verifier (their statements `formal/Bridge`, and `formal/Proofs/elf`, `formal/Proofs/lean_sig_asm`), and their checks,
+# in one job: the pinned assembly, the scanners and their tests, the build, the ingestion's faithfulness, the axiom
+# footprint, the kernel replay (input `replay`), the empirical checks against real callers, and the linked-ELF checkers
+# of both schemes as the artifact `check-linked-elf-bins`. The replay adds every module of `formal/Bridge`,
+# `formal/Proofs/elf` and `formal/Proofs/lean_sig_asm`, and every Kraken module that their imports reach, again through
+# the kernel.
 # `lean.yml` calls it (job `lean-sig-asm-formalization`); a release workflow can call it too, so that it builds only on
 # proofs that pass and checks its links with the checkers built here.
 on:
@@ -77,11 +78,11 @@ jobs:
         run: |
           key=$({
             echo empirical-v1
-            git ls-files -s -- formal/Bridge formal/Proofs/elf formal/Proofs/lean_sig_asm formal/Spec formal/Security formal/tools crates guests Cargo.toml \
-              .cargo/config.toml bindings/Cargo.toml bindings/Cargo.lock bindings/.cargo bindings/README.md \
-              bindings/native bindings/proved_sphincs bindings/rust bindings/go bindings/nim/include \
-              bindings/zig/include .github/workflows/sig-asm-proofs.yml .github/actions/proved-assembly \
-              .github/scripts/apt-install.sh
+            git ls-files -s -- formal/Bridge formal/Proofs/elf formal/Proofs/lean_sig_asm formal/Proofs/fast \
+              formal/Spec formal/Security formal/tools crates guests Cargo.toml .cargo/config.toml \
+              bindings/Cargo.toml bindings/Cargo.lock bindings/.cargo bindings/README.md bindings/native \
+              bindings/proved_sphincs bindings/rust bindings/go bindings/nim/include bindings/zig/include \
+              .github/workflows/sig-asm-proofs.yml .github/actions/proved-assembly .github/scripts/apt-install.sh
             rustc -V; go version; clang --version | head -n 1; gdb --version | head -n 1
             python3 -c 'import unicorn, capstone; print(unicorn.__version__, capstone.__version__)'
             # The system that links and loads the callers: the linker, the C compiler, the C library, the kernel.

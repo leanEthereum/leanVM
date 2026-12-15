@@ -252,6 +252,13 @@ lakefiles() {
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires more than Spec, or a proof project can build against another statement"
 }
 
+# The statements' import fences, the soundness statements without the honest prover, and CODEOWNERS over `Bridge`.
+statement_scan() {
+  once statement-scan || return 0
+  step "statement-scan: the statements import no proof, the soundness statements no honest prover, and CODEOWNERS covers Bridge"
+  python3 -I tools/statement-scan.py --codeowners ../.github/CODEOWNERS . || fail "a statement boundary or its owners"
+}
+
 statement() {
   no_escapes Spec
   no_escapes Security
@@ -260,6 +267,7 @@ statement() {
     bash tools/test-escape-scan.sh >&2 || fail "escape-scan.py misses a planted escape"
   fi
   lakefiles
+  statement_scan
   export_guest
   if once "imports:statement"; then
     step "Spec: imports only Std.Data.HashMap and itself, its generated data included; Security: only Std.Data.HashMap, Spec and itself"
@@ -314,7 +322,7 @@ modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' 
 # directory (`srcDir = ".."`): `../Bridge/Elf/Infix.lean`.
 bridge() {
   no_escapes Bridge
-  build Bridge '\.\./Bridge/(SphincsAsm|Elf|RustcIngest|Native)'
+  build Bridge '\.\./Bridge/(SphincsAsm|XmssAsm|Elf|RustcIngest|Native)'
 }
 elf() {
   local axioms_in=""
@@ -351,8 +359,7 @@ lean_sig_asm() {
   no_escapes Proofs/lean_sig_asm
   lakefiles
   bridge
-  step "lean_sig_asm: the statement imports no proof, and CODEOWNERS covers its closure (statement-scan)"
-  python3 -I tools/statement-scan.py --codeowners ../.github/CODEOWNERS . || fail "a statement boundary or its owners"
+  statement_scan
   assembly
   cache_get Proofs/lean_sig_asm
   if wants elf; then build Proofs/elf '(Elf|RustcIngest)'; fi

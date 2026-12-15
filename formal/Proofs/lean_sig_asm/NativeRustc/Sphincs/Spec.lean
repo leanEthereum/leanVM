@@ -10,7 +10,7 @@ public import NativeRustc.Sphincs.SigMem
 Each function of `NativeRustc.Sphincs.Model` is the statement's function of `HashSig` or `Sphincs`,
 on the key the statement's `(layer, tree, leaf)` names (`IsKey`): the key of an index
 (`isKey_ofIndex`), a chain (`chain_eq`), the one-time leaf (`wotsLeaf_eq`), a climb up a path
-(`climb_eq`, `treeFold_eq`) and FORS (`forsRecover_eq`).
+(`treeFold_eq`, by `NativeRustc.climb_eq`) and FORS (`forsRecover_eq`).
 -/
 
 @[expose] public section
@@ -131,20 +131,6 @@ theorem drop_slice (sb : List UInt8) (a len k : Nat) :
 theorem take_slice (sb : List UInt8) (a len k : Nat) :
     (slice sb a len).take k = slice sb a (min k len) := by
   simp only [slice, List.take_take]
-
-/-- **`climb` is `path_fold`** when each node is. -/
-theorem climb_eq (node nodeM : Nat → Nat → List UInt8 → List UInt8)
-    (hn : ∀ z j x, node z j x = nodeM z j x) (value : List UInt8) (e : Nat)
-    (path : List (List UInt8)) :
-    _root_.HashSig.climb node value e path = pathFold value e path nodeM := by
-  have hz : path.zipIdx = (List.range path.length).map fun z ↦ (path.getD z [], z) := by
-    apply List.ext_getElem (by simp)
-    intro z h1 h2
-    have hz' : z < path.length := by simpa using h1
-    simp [List.getD_eq_getElem?_getD, hz']
-  rw [_root_.HashSig.climb, hz, List.foldl_map, pathFold]
-  refine List.foldl_ext _ _ _ fun cur z _ ↦ ?_
-  simp only [hn, Nat.shiftRight_eq_div_pow, Nat.and_one_is_mod]
 
 /-- **The tree's node** is the statement's. -/
 theorem treeNode_eq (P : List UInt8) {key : OtsKey} {layer tree leaf : Nat}

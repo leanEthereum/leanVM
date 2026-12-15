@@ -61,6 +61,8 @@ variable (π : KeccakState → KeccakState)
 theorem hashOver_eq (bytes : List UInt8) :
     hashOver π bytes = (keccakOver π bytes).toBytes := rfl
 
+/-- **The Merkle root over `π`** of depth `d`, as bytes, is `merkleRootWithHash` of `hashOver π` on
+the leaves' bytes. -/
 theorem merkleRoot_eq : ∀ (d : ℕ) (f : ℕ → Digest256),
     (merkleRoot π d f).toBytes =
       merkleRootWithHash (hashOver π) d fun i ↦ (f i).toBytes

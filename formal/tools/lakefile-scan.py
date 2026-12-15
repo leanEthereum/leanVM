@@ -45,11 +45,11 @@ directory elsewhere. Fails, listing each hit, on:
   `Proofs/elf` `bridge` alone).
 * in every project, a library root, glob (a library's name, without `roots`) or executable root that
   matches a module of another project, as Lake matches them (a root `X` matches `X` and every `X.Y`, a
-  glob `X.+` every `X.Y`, `X.*` both, `X` only `X`): Lake gives a module to the first library that
-  matches it, so it would build another project's module from this one's sources. And in every proof
-  project, a library named `Spec`, `Security` or `Bridge`, a library root or glob outside the project's own module
-  prefixes (`PREFIXES`), or an executable root under `Spec`, `Security`, `Bridge` or another proof
-  project's prefixes.
+  glob `X.+` every `X.Y`, `X.*` both, `X` only `X`): Lake gives a module to the first package with a
+  library that matches it, the root first, so it would build another project's module from this one's
+  sources. And in every proof project, a library named `Spec`, `Security` or `Bridge`, a library root or
+  glob outside the project's own module prefixes (`PREFIXES`), or an executable root under `Spec`,
+  `Security`, `Bridge` or another proof project's prefixes.
 * in every project, a requirement by `path`, `source` or `copy` other than exactly `{ name = N, path = P }`,
   `P` another project's path from this one's directory (`../common`, `../../Spec`) and `N` its package's
   name, or a `git` requirement under a project's package name; a requirement by neither `path` nor `git`

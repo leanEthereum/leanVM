@@ -5,9 +5,8 @@ public import NativeRustc.Sphincs.Address
 /-!
 # `digits` and `codeword` are the statement's
 
-A byte of the statement's big-endian number `ofBigEndian` of a byte string is the byte
-(`ofBigEndian_div_mod`); the statement's `v` digits of a 32-byte hash (`base2b`) are `digits`'
-nibbles (`digits_eq_hash`), so the codeword test is the statement's (`codeword_eq`).
+The statement's `v` digits of a 32-byte hash (`base2b`) are `digits`' nibbles (`digits_eq_hash`,
+by `NativeRustc.ofBigEndian_div_mod`), so the codeword test is the statement's (`codeword_eq`).
 -/
 
 @[expose] public section
@@ -15,57 +14,6 @@ nibbles (`digits_eq_hash`), so the codeword test is the statement's (`codeword_e
 namespace NativeRustc.Sphincs
 
 open NativeRustc.Keccak Native.Keccak
-
-/-! ## The big-endian number of bytes -/
-
-private theorem foldl_shift (b : List UInt8) : ∀ v : Nat,
-    b.foldl (fun a x ↦ 256 * a + x.toNat) v =
-      v * 256 ^ b.length + b.foldl (fun a x ↦ 256 * a + x.toNat) 0 := by
-  induction b with
-  | nil => simp
-  | cons x b ih =>
-    intro v
-    rw [List.foldl_cons, List.foldl_cons, ih, ih (0 * 256 + x.toNat), List.length_cons, pow_succ]
-    ring
-
-theorem ofBigEndian_append (a b : List UInt8) :
-    _root_.HashSig.ofBigEndian (a ++ b) =
-      _root_.HashSig.ofBigEndian a * 256 ^ b.length + _root_.HashSig.ofBigEndian b := by
-  simp only [_root_.HashSig.ofBigEndian, List.foldl_append]
-  exact foldl_shift b _
-
-theorem ofBigEndian_cons (x : UInt8) (b : List UInt8) :
-    _root_.HashSig.ofBigEndian (x :: b) = x.toNat * 256 ^ b.length + _root_.HashSig.ofBigEndian b := by
-  have := ofBigEndian_append [x] b
-  simpa [_root_.HashSig.ofBigEndian] using this
-
-theorem ofBigEndian_lt (b : List UInt8) : _root_.HashSig.ofBigEndian b < 256 ^ b.length := by
-  induction b with
-  | nil => simp [_root_.HashSig.ofBigEndian]
-  | cons x b ih =>
-    rw [ofBigEndian_cons, List.length_cons, pow_succ]
-    have := x.toNat_lt
-    have h256 : x.toNat ≤ 255 := by omega
-    nlinarith [(by positivity : 0 < 256 ^ b.length)]
-
-/-- **Byte `q` of `ofBigEndian e`**: the number divided by `256 ^ (L - 1 - q)`, modulo 256. -/
-theorem ofBigEndian_div_mod (e : List UInt8) {L q : Nat} (hL : e.length = L) (hq : q < e.length) :
-    _root_.HashSig.ofBigEndian e / 256 ^ (L - 1 - q) % 256 = e[q].toNat := by
-  subst hL
-  have hdrop : e.drop q = e[q] :: e.drop (q + 1) := List.drop_eq_getElem_cons hq
-  have hlen : (e.drop (q + 1)).length = e.length - 1 - q := by simp; omega
-  have hN : _root_.HashSig.ofBigEndian e =
-      (_root_.HashSig.ofBigEndian (e.take q) * 256 + e[q].toNat) * 256 ^ (e.length - 1 - q) +
-        _root_.HashSig.ofBigEndian (e.drop (q + 1)) := by
-    conv_lhs => rw [← List.take_append_drop q e, hdrop]
-    rw [ofBigEndian_append, ofBigEndian_cons, hlen, List.length_cons, hlen, pow_succ]
-    ring
-  have hB := ofBigEndian_lt (e.drop (q + 1))
-  rw [hlen] at hB
-  have hP : 0 < 256 ^ (e.length - 1 - q) := by positivity
-  rw [hN, Nat.mul_comm _ (256 ^ _), Nat.mul_add_div hP, Nat.div_eq_of_lt hB, Nat.add_zero]
-  have := e[q].toNat_lt
-  omega
 
 /-! ## The digits -/
 
