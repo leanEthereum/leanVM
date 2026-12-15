@@ -49,8 +49,8 @@ the count, with the arguments `main` passes (`l2ArgsAt`).
 An iteration (`rawX_step`) starts from `l2σ`, every value outside the check (parameters, prelude
 `l2PreT`, epilogue `l2PostT`: `lean_ethereum.py`); the check's completeness
 (`Sig.verify_lean_xmss_complete`) changes only its own values, `xLo ..< xHi`, so the prelude and
-the epilogue still hold (`offSeg`); its loads are the cover word, the claim's words and the window table's
-(`l2_loads`, by `Lift.loop2Seg_leafOk` for the check, `Sig.xHonest_tab` for the table's pointers),
+the epilogue still hold (`offSeg`); its loads are the cover word and the claim's words
+(`l2_loads`, by `Lift.loop2Seg_leafOk` for the check),
 its one call the next iteration (`l2_relIn_of_body`).
 -/
 
@@ -222,7 +222,7 @@ theorem l2Pre_holds {C : CallRel} {nrx X cv tb : ℕ} {Lin : Layout} (D : RawXDa
   · rw [loadHolds_mul_gen_pow, Nat.add_zero]; exact D.cover rd hl hL i hi
 
 /-- The loads of `main_loop2`'s body (`fn`, its check `S` kept abstract, so that no step evaluates
-the walk): the cover word, the claim and the window table. -/
+the walk): the cover word and the claim. -/
 theorem l2_loads {Lin : Layout} {σ : Val} {c p : ℕ} {fn : Fn} {S : List Stmt}
     (hb : fn.body = l2PreT ++ (S ++ l2PostT)) (hleaf : Lift.Stmt.leafOkList Lift.segLoad S = true)
     (hcv : σ (.n (val% «main_loop2» "s2#0")) = gen ^ c)
