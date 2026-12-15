@@ -95,8 +95,6 @@ theorem y_mul_eOfNat192 {N : ℕ} (h : N < 2 ^ 64) : y * eOfNat192 N = eOfNat192
   have := ofK_add_y_mul_ofK 0 (K.ofBits N)
   rwa [ofK_zero, zero_add] at this
 
-theorem yW_eq : yW = y := rfl
-
 theorem leNat_nil : leNat ([] : List UInt8) = 0 := rfl
 
 theorem leNat_append (a b : List UInt8) : leNat (a ++ b) = leNat a + 256 ^ a.length * leNat b := by
@@ -181,7 +179,7 @@ theorem thPre_of_nums {c0 t a : E} {Nc Nt Na : ℕ} {B : List UInt8} (hc : c0 = 
       cellBytes_eOfNat192_lt hNc, cellBytes_eOfNat192_lt hNt, cellBytes_eOfNat192_lt hNa',
       leBytes_take (show 10 ≤ 16 by omega)]
   rw [e, leBytes_three hNc hNt hNa, hM, ← hB]
-  exact sph_leBytes_leNat B
+  exact leBytes_leNat B
 
 /-! ## Prefixes from an address's number -/
 
@@ -220,7 +218,7 @@ theorem thPre_adr {P : List UInt8} (hP : P.length = 20) {c0 t a : E} {layer tree
     thPre c0 t a = P ++ HashSig.address layer tree type kp w2 w3 := by
   have hA := spAdr_lt layer tree type kp w2 w3 hl hty
   have hPl : leNat P < 2 ^ 160 := by
-    have := sph_leNat_lt P
+    have := leNat_lt P
     rwa [hP, show (256 : ℕ) ^ 20 = 2 ^ 160 by norm_num] at this
   have hAl : (HashSig.address layer tree type kp w2 w3).length = 22 := by simp [HashSig.address]
   refine thPre_of_nums hc0 ht ha (by omega) (by omega) (by omega) (by simp [hP, hAl]) ?_

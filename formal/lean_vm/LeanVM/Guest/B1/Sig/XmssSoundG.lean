@@ -45,10 +45,6 @@ theorem wordN_eq_eOfNat192 {n : ℕ} (h : n < 2 ^ 128) : wordN n = eOfNat192 n :
   unfold wordN word eOfNat192
   rw [K.ofBits_mod, Nat.div_eq_of_lt h]
 
-/-- `x^s` as a `K` word, `s < 64`. -/
-theorem word_two_pow_eq_gen {s : ℕ} (hs : s < 64) : word (2 ^ s) 0 = gen ^ s := by
-  rw [word_eq_eOfNat, gen_pow_eq_eOfNat hs]
-
 theorem digSum_eq (v : ℕ) : digSum v = digitSum4 v := by
   unfold digSum digitSum4 byteDigit
   norm_num
@@ -223,10 +219,6 @@ theorem pBytes_take (h : Hint) :
     h.pBytes.take 16 = leBytes (h.p 0) 4 ++ leBytes (h.p 1) 4 ++ leBytes (h.p 2) 4 ++ leBytes (h.p 3) 4 := by
   unfold Hint.pBytes
   exact List.take_left' (by simp)
-
-theorem pBytes_drop (h : Hint) : h.pBytes.drop 16 = leBytes (h.p 4) 4 := by
-  unfold Hint.pBytes
-  exact List.drop_left' (by simp)
 
 /-- **`EP0`**: `c0` holds `P`'s first sixteen bytes. -/
 theorem xC0_bytes (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) :

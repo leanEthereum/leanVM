@@ -296,6 +296,10 @@ theorem word_two_eq_wordN {a b : ℕ} (ha : a < 2 ^ 64) :
 theorem word_eq_eOfNat (n : ℕ) : word n 0 = eOfNat n := by
   rw [eOfNat_eq_ofLimbs]; rfl
 
+/-- `x^s` as a word, `s < 64`. -/
+theorem word_two_pow_eq_gen {s : ℕ} (hs : s < 64) : word (2 ^ s) 0 = gen ^ s := by
+  rw [word_eq_eOfNat, gen_pow_eq_eOfNat hs]
+
 /-- `(2^8 q + r) XOR 2^8 q = r`. -/
 theorem xor_cancel_high (q r : ℕ) (hr : r < 2 ^ 8) : (2 ^ 8 * q + r) ^^^ 2 ^ 8 * q = r := by
   rw [← two_pow_mul_xor hr, Nat.xor_comm, ← Nat.xor_assoc, Nat.xor_self, Nat.zero_xor]

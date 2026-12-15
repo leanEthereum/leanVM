@@ -155,14 +155,6 @@ theorem xmssHints_eq (hidx : sig.fields.leafIndex = e) :
 
 /-! ## Lengths -/
 
-theorem length_outputValue (S : KeccakState) : (outputValue S).length = 20 := by
-  simp [outputValue, keccakValueBytes, wordBytes]
-
-theorem length_kstep (pre x : List UInt8) : (kstep pre x).length = 20 := length_outputValue _
-
-theorem length_kHash (bs : List UInt8) : (kHash bs).length = 20 := by
-  simp [kHash, digestBytes, wordBytes]
-
 theorem length_kWalk {pre : ℕ → List UInt8} {x : List UInt8} (hx : x.length = 20) :
     ∀ (n j : ℕ), (kWalk pre j n x).length = 20
   | 0, _ => hx

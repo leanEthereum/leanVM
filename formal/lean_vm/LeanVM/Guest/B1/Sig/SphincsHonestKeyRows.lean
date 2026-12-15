@@ -219,7 +219,7 @@ theorem forsKey_sat : Cmd.SatList rd (sphHonest pk m σ rd bb p) spForsKey := by
     show _ = outputValue (absorbChunks 3 zeroState (cellsBytes (keyCells rd bb p pk m σ)))
     rw [hv]
     show placedBytes (placeAt 0) [slotCell (shSigned pk m σ 0) 0, slotCell (shSigned pk m σ 0) 1] = _
-    exact (slot_facts (show (shSigned pk m σ 0).length = 20 from sph_length_kHash _)).1
+    exact (slot_facts (show (shSigned pk m σ 0).length = 20 from length_kHash _)).1
   · intro x hx
     simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl <;> exact slotCell_limb2 _ _

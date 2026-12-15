@@ -159,7 +159,7 @@ theorem shSlData_ends (l : ℕ) : (shSlData pk m σ l).ends = (shEnds pk m σ l)
   rfl
 
 theorem length_shSigned (h : HyperOk pk m σ) : ∀ l < 4, (shSigned pk m σ l).length = 20
-  | 0, _ => sph_length_kHash _
+  | 0, _ => length_kHash _
   | l + 1, hl => length_shPathNode (l := l) (h.key l (by omega)) (shHeight l)
 
 /-- **The layer's key is the hash of its chains' ends**: what its WOTS+C signature reaches. -/

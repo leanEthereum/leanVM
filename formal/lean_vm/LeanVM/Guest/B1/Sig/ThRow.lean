@@ -69,6 +69,14 @@ theorem kWalk_succ (pre : ℕ → List UInt8) : ∀ (j n : ℕ) (x : List UInt8)
 /-- The first 20 bytes of Keccak-256 of `bs`: the schemes' truncated hash. -/
 def kHash (bs : List UInt8) : List UInt8 := (digestBytes (keccak256 bs)).take 20
 
+theorem length_outputValue (S : KeccakState) : (outputValue S).length = 20 := by
+  simp [outputValue, keccakValueBytes, wordBytes]
+
+theorem length_kstep (pre x : List UInt8) : (kstep pre x).length = 20 := length_outputValue _
+
+theorem length_kHash (bs : List UInt8) : (kHash bs).length = 20 := by
+  simp [kHash, digestBytes, wordBytes]
+
 /-- **A step is the truncated hash** of a message shorter than a block. -/
 theorem kstep_eq_kHash {pre x : List UInt8} (h : (pre ++ x).length < 136) :
     kstep pre x = kHash (pre ++ x) := by

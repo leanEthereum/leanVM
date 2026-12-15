@@ -189,10 +189,6 @@ theorem pBytes_take (h : Hint) : h.pBytes.take 16 =
   rw [Hint.pBytes]
   exact List.take_left' (by simp)
 
-theorem pBytes_drop (h : Hint) : h.pBytes.drop 16 = leBytes (h.p 4) 4 := by
-  rw [Hint.pBytes]
-  exact List.drop_left' (by simp)
-
 /-- **`EP0`'s bytes**: `claim_cells`'s first cell holds `P`'s first sixteen bytes. -/
 theorem xC0_bytes (hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn) (ho : h.Ok) :
     cellBytes ((xC0).eval ρ) = h.pBytes.take 16 := by

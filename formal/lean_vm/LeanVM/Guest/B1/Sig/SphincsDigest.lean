@@ -90,8 +90,6 @@ theorem spInK_facts (h : Cmd.SatList rd ρ spInK) : ∀ k, 6 ≤ k → k < 13 �
     · rw [e]; exact a
     · rw [e]; exact b
 
-theorem sph_yW_eq : yW = y := rfl
-
 /-- **The first range row's reads**: the second cells of its slots `(h[0], h[1])` and `(h[1], h[2])`
 are numbers below `2^32` in `K`, cell `2`'s high limb is below `2^16` and cell `5`'s low `16` bits
 are zero. -/
@@ -104,7 +102,7 @@ theorem spRangeRow0_facts (h : spRangeRow0.Sat rd ρ) :
     (n1 := word (2 ^ 16) 0 * ρ (.edge 1)) (n2 := 0) (n3 := 0) (n4 := 0) (s0 := ρ (.h 0))
     (s1 := ρ (.h 1)) (u0 := ρ (.h 1)) (u1 := ρ (.h 2))
     (outs := [ρ (.spare 0 0), ρ (.spare 0 1)])).mp (by
-    convert h' using 3 <;> simp [valWords, zeroRun, Tm.eval, sph_yW_eq, word_zero, sv])
+    convert h' using 3 <;> simp [valWords, zeroRun, Tm.eval, yW_eq, word_zero, sv])
   obtain ⟨ht, ⟨h2, h5, hs, hu⟩, -⟩ := e
   exact ⟨hs, hu, ht 14, ht 16, h2, h5⟩
 
@@ -361,7 +359,7 @@ theorem spDig_ins (ρ : SphName → E) :
         [0, 0, 0, 0] := by
   rw [← spFrame0_word]
   simp only [spDg1, spDg2, spDg3, spDg5, spDg6, spDg7, gdg1, gdg2, gdg3, gdg5, gdg6, gdg7, gq, spQ, spH, sv, Tm.eval]
-  simp only [sph_yW_eq, show (word 1 0 : E) = 1 from rfl, mul_one]
+  simp only [yW_eq, show (word 1 0 : E) = 1 from rfl, mul_one]
 
 /-- **`H_msg`'s digest**: with the claim the hint spells and `R` the signature's, the message digest
 reads the index and the FORS leaves `(index, indices)` that the digest cells `d` spell. -/
@@ -409,12 +407,12 @@ theorem sp_messageDigest (hs : Cmd.SatList rd ρ sphincsRef) {index : ℕ} {indi
 /-! ## The root -/
 
 theorem spDg2_eval (ρ : SphName → E) : spDg2.eval ρ = gdg2 (fun k => ρ (.h k)) := by
-  simp only [spDg2, gdg2, gq, spQ, spH, sv, Tm.eval, sph_yW_eq]
+  simp only [spDg2, gdg2, gq, spQ, spH, sv, Tm.eval, yW_eq]
 
 theorem spDg3_eval (ρ : SphName → E) :
     spDg3.eval ρ = gdg3 (fun k => ρ (.h k)) (word (2 ^ 32 * spFrameF) 0) := by
   rw [← spFrame0_word]
-  simp only [spDg3, gdg3, spH, sv, Tm.eval, sph_yW_eq]
+  simp only [spDg3, gdg3, spH, sv, Tm.eval, yW_eq]
 
 /-- **The root the digest input's cells hold**: the top node's placed write at byte `8` of the cells
 `dg[2]`, `dg[3]` reads the root bytes the hint spells. -/

@@ -335,7 +335,7 @@ def edgeHi (values : List UInt8) : List UInt8 :=
   ((List.replicate 82 0 ++ values.drop 40).drop (16 * ((42 + values.length - 1) / 16) + 8)).take 8
 
 theorem leNat_edgeHi_roots : leNat (edgeHi (shRoots pk m σ)) < 2 ^ 48 := by
-  have := sph_leNat_lt (edgeHi (shRoots pk m σ))
+  have := leNat_lt (edgeHi (shRoots pk m σ))
   have hl : (edgeHi (shRoots pk m σ)).length = 6 := by
     simp only [edgeHi, List.length_take, List.length_drop, List.length_append, List.length_replicate,
       length_shRoots]
@@ -343,7 +343,7 @@ theorem leNat_edgeHi_roots : leNat (edgeHi (shRoots pk m σ)) < 2 ^ 48 := by
   rwa [hl, show (256 : ℕ) ^ 6 = 2 ^ 48 by norm_num] at this
 
 theorem leNat_edgeHi_ends {l : ℕ} (hl : l < 3) : leNat (edgeHi (shEnds pk m σ l).flatten) < 2 ^ 16 := by
-  have := sph_leNat_lt (edgeHi (shEnds pk m σ l).flatten)
+  have := leNat_lt (edgeHi (shEnds pk m σ l).flatten)
   have hl' : (edgeHi (shEnds pk m σ l).flatten).length = 2 := by
     simp only [edgeHi, List.length_take, List.length_drop, List.length_append, List.length_replicate,
       length_shEnds hl]

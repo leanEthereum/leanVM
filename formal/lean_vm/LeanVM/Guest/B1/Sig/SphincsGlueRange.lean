@@ -118,8 +118,8 @@ theorem spg_rows (h : Cmd.SatList rd ρ spRangeRows) (hK : ∀ k, 1 ≤ k → k 
   obtain ⟨-, -, -, -, a0, b0⟩ := spRangeRow0_facts r0
   obtain ⟨-, -, -, -, a1⟩ := spRangeRow_facts r1
   obtain ⟨-, -, -, -, a2⟩ := spRangeRow_facts r2
-  simp only [Tm.eval, sph_yW_eq] at a1 a2
-  have e0 : ∀ (e : Tm SphName), (Tm.mul yTm e).eval ρ = y * e.eval ρ := fun e => by simp [Tm.eval, sph_yW_eq]
+  simp only [Tm.eval, yW_eq] at a1 a2
+  have e0 : ∀ (e : Tm SphName), (Tm.mul yTm e).eval ρ = y * e.eval ρ := fun e => by simp [Tm.eval, yW_eq]
   refine ⟨⟨?_, ?_, ?_⟩, ?_⟩
   · rwa [spg_y_limb (hK 3 (by norm_num) (by norm_num))] at a0
   · rwa [spg_y_limb (hK 5 (by norm_num) (by norm_num))] at a1

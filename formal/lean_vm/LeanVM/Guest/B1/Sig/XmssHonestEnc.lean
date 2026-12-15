@@ -39,32 +39,6 @@ theorem leNat_append_single (l : List UInt8) (b : UInt8) :
     rw [ih, pow_succ]
     ring
 
-theorem leNat_lt (l : List UInt8) : leNat l < 256 ^ l.length := by
-  induction l with
-  | nil => simp [leNat]
-  | cons a l ih =>
-    simp only [leNat, List.foldr_cons, List.length_cons] at ih ⊢
-    have := a.toNat_lt
-    rw [pow_succ]
-    generalize 256 ^ l.length = P at *
-    omega
-
-theorem leBytes_succ (n k : ℕ) : leBytes n (k + 1) = UInt8.ofNat n :: leBytes (n / 256) k := by
-  apply List.ext_getElem (by simp)
-  intro i h1 h2
-  cases i with
-  | zero => simp [getElem_leBytes]
-  | succ i => simp [getElem_leBytes, Nat.div_div_eq_div_mul, pow_succ']
-
-theorem leBytes_leNat (l : List UInt8) : leBytes (leNat l) l.length = l := by
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    simp only [leNat, List.foldr_cons, List.length_cons] at ih ⊢
-    rw [leBytes_succ, Nat.add_mul_div_left _ _ (by norm_num), show a.toNat / 256 = 0 by
-      have := a.toNat_lt; omega, zero_add, ih]
-    simp
-
 theorem length_encBytes {D : List UInt8} {g : ℕ} (hg : g < D.length) :
     (encBytes D g).length = g % 16 + 1 := by
   simp only [encBytes, List.length_drop, List.length_take]

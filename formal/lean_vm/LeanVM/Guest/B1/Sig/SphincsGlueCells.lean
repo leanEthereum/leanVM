@@ -129,17 +129,13 @@ theorem spg_pBytes_take (h : Hint) : h.pBytes.take 16 =
   simp only [Hint.pBytes]
   exact List.take_left' (by simp)
 
-theorem spg_pBytes_drop (h : Hint) : h.pBytes.drop 16 = leBytes (h.p 4) 4 := by
-  simp only [Hint.pBytes]
-  exact List.drop_left' (by simp)
-
 /-- **`EP0`**, the hashes' first cell, is `P`'s first sixteen bytes. -/
 theorem spg_c0 (hs : Cmd.SatList rd ρ sphincsRef) :
     cellBytes (spC0.eval ρ) = (spHint ρ).pBytes.take 16 := by
   obtain ⟨ho, hw, -⟩ := sp_hint hs
   have e : spC0.eval ρ = cellOf ((spHint ρ).p 0 + 2 ^ 32 * (spHint ρ).p 1)
       ((spHint ρ).p 2 + 2 ^ 32 * (spHint ρ).p 3) := by
-    simp only [spC0, spH, sv, gk, kn, Tm.eval, sph_yW_eq]
+    simp only [spC0, spH, sv, gk, kn, Tm.eval, yW_eq]
     rw [hw.pack_p ho (i := 0) (j := 1) (by decide) (by decide),
       hw.pack_p ho (i := 2) (j := 3) (by decide) (by decide), pack_y]
   have a := ho.p 0 (by decide)
@@ -216,7 +212,7 @@ theorem spg_tc (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3) :
       0 :: (HashSig.bigEndian 4 (Sphincs.position (spIndexOf ρ) l).2).take 2 := by
   obtain ⟨ho, hw, -⟩ := sp_hint hs
   obtain ⟨hI, -, -, ht, -⟩ := sp_hx_pins (sp_ref_parts hs).2.2.2.1
-  rw [ht l hl, spg_pBytes_drop, hw.p 4 (by decide)]
+  rw [ht l hl, pBytes_drop, hw.p 4 (by decide)]
   exact spg_tc_bytes hI (ho.p 4 (by decide)) hl
 
 theorem spg_take2_small {leaf : ℕ} (h : leaf < 32) : (HashSig.bigEndian 4 leaf).take 2 = [0, 0] := by
@@ -248,7 +244,7 @@ theorem spg_tl (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3) :
           show (spHint ρ).p 4 ^^^ 2 ^ 33 = (spHint ρ).p 4 + 2 ^ 32 * 2 by
             rw [Nat.xor_comm, ← two_pow_add_eq_xor (i := 33) (by have := ho.p 4 (by decide); omega)]; omega]
         simp [cellOf, word, spBeTree, K.ofBits_zero]
-      rw [e, spg_tbytes (ho.p 4 (by decide)) (by norm_num) (by norm_num) (by norm_num), spg_pBytes_drop, p2]
+      rw [e, spg_tbytes (ho.p 4 (by decide)) (by norm_num) (by norm_num) (by norm_num), pBytes_drop, p2]
       simp
     have h := spg_T_ty (ty := Sphincs.AddressType.tree) hlen rfl (by decide) hx
     simp only [spTl, ite_true, Tm.eval, spH, sv, kn, cn, spTreeType_eq_addressType]

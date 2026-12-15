@@ -317,7 +317,7 @@ theorem shHint_words : (shHint pk m).Words (shHintE pk m) (shRndE σ 1) (leNat (
   r := shRndE_one
 
 theorem shR_drop_lt : leNat ((shR σ).drop 16) < 2 ^ 32 := by
-  have := sph_leNat_lt ((shR σ).drop 16)
+  have := leNat_lt ((shR σ).drop 16)
   rwa [List.length_drop, length_shR, show 20 - 16 = 4 from rfl, show (256 : ℕ) ^ 4 = 2 ^ 32 by norm_num] at this
 
 theorem leNat_take_drop (L : List UInt8) (k : ℕ) (hk : k ≤ L.length) :
@@ -458,7 +458,7 @@ theorem spTopBits_eq (top lo n : ℕ) : Prover.spTopBits top (lo, n) = top / 2 ^
   and_mask top n lo
 
 theorem shIndex_lt : shIndex pk m σ < 2 ^ 30 := by
-  have h22 := sph_leNat_lt (((shDigest pk m σ).drop 22).take 4)
+  have h22 := leNat_lt (((shDigest pk m σ).drop 22).take 4)
   have h26 := ((shDigest pk m σ).getD 26 0).toNat_lt
   simp only [shIndex, spMdOf]
   have := Nat.mod_lt (Sphincs.toNat (((shDigest pk m σ).drop 22).take 4)) (show 2 ^ 25 > 0 by positivity)

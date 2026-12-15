@@ -51,8 +51,6 @@ theorem sh_take_eq_flatMap_chunks (bs : List UInt8) (k n : ℕ) :
     rw [List.range_succ, List.flatMap_append, ← ih, List.flatMap_singleton,
       Nat.mul_succ k n, List.take_add]
 
-theorem yW_eq' : yW = y := rfl
-
 theorem word_limb2 (n k : ℕ) : (word n k).limb 2 = 0 := rfl
 
 theorem shIsInK_word (n : ℕ) : IsInK (word n 0) := ofK_isInK (K.ofBits n)
@@ -189,9 +187,6 @@ theorem rowK_holds {X : Type} {ρ : X → E} {c2 c5 a0 a1 b0 b1 : Tm X} {o0 o1 :
   · exact ho0
   · exact ho1
 
-theorem length_outputValue' (S : KeccakState) : (outputValue S).length = 20 := by
-  simp [outputValue, keccakValueBytes, wordBytes]
-
 theorem low16_kn0 {X : Type} (ρ : X → E) : (((kn 0 : Tm X).eval ρ).limb 0).lane &&& 0xFFFF = 0 := by
   show (((word 0 0 : E)).limb 0).lane &&& 0xFFFF = 0
   decide
@@ -206,7 +201,7 @@ theorem spare_limb2 (r j : ℕ) : (sphHonest pk m σ rd bb p (.spare r j)).limb 
 theorem spare_placed (r : ℕ) :
     placedBytes 0 [sphHonest pk m σ rd bb p (.spare r 0), sphHonest pk m σ rd bb p (.spare r 1)] =
       shSpareV pk m σ r :=
-  length_slotCell_placed _ (length_outputValue' _)
+  length_slotCell_placed _ (length_outputValue _)
 
 theorem word_limb2' (n : ℕ) : ((word n 0 : E)).limb 2 = 0 := rfl
 
@@ -378,7 +373,7 @@ theorem shd_dig_ins (ρ : SphName → E) :
         [0, 0, 0, 0] := by
   rw [← shd_frame0_word]
   simp only [spDg1, spDg2, spDg3, spDg5, spDg6, spDg7, gdg1, gdg2, gdg3, gdg5, gdg6, gdg7, gq, spQ, spH, sv, Tm.eval]
-  simp only [yW_eq', show (word 1 0 : E) = 1 from rfl, mul_one]
+  simp only [yW_eq, show (word 1 0 : E) = 1 from rfl, mul_one]
 
 
 /-! ## The ranges -/
@@ -458,7 +453,7 @@ theorem shHint_pBytes : (shHint pk m).pBytes = shP pk := by
   have hl : ∀ i < 5, (((shP pk).drop (4 * i)).take 4).length = 4 := fun i hi => by
     simp [length_shP]; omega
   have h : ∀ i < 5, leBytes (shPn pk i) 4 = ((shP pk).drop (4 * i)).take 4 := fun i hi => by
-    have := sph_leBytes_leNat (((shP pk).drop (4 * i)).take 4)
+    have := leBytes_leNat (((shP pk).drop (4 * i)).take 4)
     rwa [hl i hi] at this
   have hc := sh_take_eq_flatMap_chunks (shP pk) 4 5
   rw [List.take_of_length_le (by rw [length_shP])] at hc
@@ -475,7 +470,7 @@ theorem shHint_msgBytes : (shHint pk m).msgBytes = shMsg m := by
     simp [length_shMsg]; omega
   have h : ∀ i < 5, leBytes (leNat (((shMsg m).drop (8 * i)).take 8)) 8 = ((shMsg m).drop (8 * i)).take 8 :=
     fun i hi => by
-      have := sph_leBytes_leNat (((shMsg m).drop (8 * i)).take 8)
+      have := leBytes_leNat (((shMsg m).drop (8 * i)).take 8)
       rwa [hl i hi] at this
   have hc := sh_take_eq_flatMap_chunks (shMsg m) 8 5
   rw [List.take_of_length_le (by rw [length_shMsg])] at hc
@@ -568,7 +563,7 @@ theorem shR_bytes : cellBytes (shRndE σ 0) ++ leBytes (leNat ((shR σ).drop 16)
     rw [sph_cellBytes_cellOfBytes (by simp [length_shR])]
     exact List.take_of_length_le (by simp [length_shR])
   have h2 : leBytes (leNat ((shR σ).drop 16)) 4 = (shR σ).drop 16 := by
-    have := sph_leBytes_leNat ((shR σ).drop 16)
+    have := leBytes_leNat ((shR σ).drop 16)
     rwa [show ((shR σ).drop 16).length = 4 by simp [length_shR]] at this
   rw [h1, h2, List.take_append_drop]
 

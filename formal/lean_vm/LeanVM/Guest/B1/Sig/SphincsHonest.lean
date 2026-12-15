@@ -65,7 +65,7 @@ theorem valueSlots_sat {c0 t a x0 x1 o0 o1 : Tm X} {Na : ℕ} {pre V : List UInt
     (hx0 : x0.eval ρ = slotCell W 0) (hx1 : x1.eval ρ = slotCell W 1)
     (hV : V = kstep pre W) (ho0 : o0.eval ρ = slotCell V 0) (ho1 : o1.eval ρ = slotCell V 1) :
     (thValue c0 t a [x0, x1] [o0, o1] 0).Sat rd ρ := by
-  have hVl : V.length = 20 := by rw [hV]; exact sph_length_kstep _ _
+  have hVl : V.length = 20 := by rw [hV]; exact length_kstep _ _
   have sW := slot_facts hW
   have sV := slot_facts hVl
   have hao : (a.eval ρ).limb 2 = 0 := by rw [ha]; exact eOfNat192_limb2' hNa
@@ -88,7 +88,7 @@ theorem nodeSlots_sat {c0 t a x0 x1 y0 y1 o0 o1 : Tm X} {Na : ℕ} {pre V : List
     (hy0 : y0.eval ρ = slotCell Y 0) (hy1 : y1.eval ρ = slotCell Y 1)
     (hV : V = kstep pre (W ++ Y)) (ho0 : o0.eval ρ = slotCell V 0) (ho1 : o1.eval ρ = slotCell V 1) :
     (thNode c0 t a [x0, x1] [y0, y1] [o0, o1] 0).Sat rd ρ := by
-  have hVl : V.length = 20 := by rw [hV]; exact sph_length_kstep _ _
+  have hVl : V.length = 20 := by rw [hV]; exact length_kstep _ _
   have sW := slot_facts hW
   have sY := slot_facts hY
   have sV := slot_facts hVl

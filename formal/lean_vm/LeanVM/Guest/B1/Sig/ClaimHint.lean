@@ -106,6 +106,10 @@ structure Hint.Ok (h : Hint) : Prop where
 def Hint.pBytes (h : Hint) : List UInt8 :=
   leBytes (h.p 0) 4 ++ leBytes (h.p 1) 4 ++ leBytes (h.p 2) 4 ++ leBytes (h.p 3) 4 ++ leBytes (h.p 4) 4
 
+/-- `P`'s last four bytes. -/
+theorem pBytes_drop (h : Hint) : h.pBytes.drop 16 = leBytes (h.p 4) 4 := by
+  rw [Hint.pBytes, List.drop_left' (by simp)]
+
 /-- The root's twenty bytes. -/
 def Hint.rootBytes (h : Hint) : List UInt8 := leBytes h.l0 8 ++ leBytes h.l1 8 ++ leBytes h.rt 4
 

@@ -496,11 +496,6 @@ its grid `rg` with the last cell's edges, and the states `rst`. -/
 theorem spForsKey_eq : spForsKey = streamHash spC0 spTr (spKp 0) (fun k => sv (.rv k)) spRgTm
     (fun j => sv (.rst j)) [sv (.signed 0 0), sv (.signed 0 1)] spRootsLast 3 := rfl
 
-theorem spf_yW : yW = y := by
-  rw [y_word]
-  unfold yW wordN
-  norm_num
-
 /-- Roots `0` and `1` are the first two value slots. -/
 theorem spfRoot_zero : spfRoot ρ 0 = slotValue (ρ (.rv 0)) (ρ (.rv 1)) := rfl
 
@@ -545,7 +540,7 @@ theorem spf_lastCell (hE : SpEdges ρ) :
     have hh : spRootsLast - gridStart = 19 := rfl
     unfold spRgTm
     rw [ite_eq_right (show (19 : ℕ) ≠ 0 by omega), ite_eq_left hh.symm]
-    simp only [Tm.eval, he0, he1, spf_yW]
+    simp only [Tm.eval, he0, he1, yW_eq]
     have hx : e1 ^^^ 2 ^ 48 = e1 + 2 ^ 48 := by
       have := two_pow_mul_xor (s := 48) (q := 1) (r := e1) h1
       rw [Nat.mul_one] at this

@@ -56,6 +56,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 /-- `y`, the tower's generator (`Y_TOWER`). -/
 def yW : E := wordN (guest_const% Y_TOWER)
 
+theorem yW_eq : yW = y := rfl
+
 /-- `g^k` for `k < 64`, the word of `x^k`. -/
 abbrev gk {X : Type} (k : ℕ) : Tm X := kn (2 ^ k)
 
