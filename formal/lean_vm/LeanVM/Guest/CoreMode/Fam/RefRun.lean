@@ -120,7 +120,7 @@ theorem refRunExists : RefRunExists := by
       (work s w) := fun op => by rw [Bridge.cnt_canon hD]; exact hcntT0 op
   have hss : SameStreams (t.pops coreProgram M.read) (Hints.honestPushes bytecode iv s w) := by
     rw [Bridge.pops_canon hD]; exact hss0
-  have ht : N = t.total B2C.fs := ht0.trans (total_canon t0).symm
+  have ht : N = t.total B2C.fs := ht0.symm.trans (total_canon t0).symm
   have hhint := B1.Main.main_hintsIn (logMem_le_maxLogMem hN) hn hv hb hp hl
   subst ht
   have hkf := kFactsAll hdr t hn

@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Sig.PlacedZeroFns
 public import LeanVM.Guest.Memory.DeadGuest
 import all LeanVM.Guest.CoreMode.Gen.FrameTab
 import LeanVM.Guest.Bridge.StepRule
+import LeanVM.Guest.Bridge.PairEvery
 import LeanVM.Guest.Bridge.FrameMap
 import LeanVM.Guest.Bridge.JumpCellsPack
 import LeanVM.Guest.EndExecEntry
@@ -284,8 +285,8 @@ theorem placedZeroRef_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {
     · have hout : outs.contains outs[k] = true := List.elem_eq_true_of_mem (List.getElem_mem hkl)
       rw [hout] at h2
       exact absurd h2 (by decide)
-    · rw [Bool.and_eq_true, Bool.and_eq_true] at h2
-      have hc' : c = 0 := Option.some.inj (hc.symm.trans (beq_iff_eq.mp h2.1.1))
+    · rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h2
+      have hc' : c = 0 := Option.some.inj (hc.symm.trans (beq_iff_eq.mp h2.1.1.1))
       refine ⟨by rw [hc']; rfl, fun _ ↦ ?_⟩
       exact Bridge.every_insts _ _ _ hr.dead e.I hI _ _ _ _ hIt _ hd
   have hok : c.val = 0 ∧ (k = 1 → SlotTail (e.σ outs[k])) ∧ cellJ (i0 + 1) outs[k] = out + k := by
@@ -313,7 +314,7 @@ theorem placedZeroRef_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {
     (refRd_img hκ r.img _ _ (by unfold maxCells at hfpl; unfold Bridge.cellBits at hlt; omega)
       (by simpa [addressOfIndex] using hrd)).2
   rw [hval, hc0']
-  have hk2 : k < 2 := by simpa [placedCells, hc0', keccakValueBytes] using hk
+  have hk2 : k < 2 := by simpa [placedCells, placedCellsAt, hc0', keccakValueBytes] using hk
   rcases (by omega : k = 0 ∨ k = 1) with rfl | rfl
   · exact pastZero_zero_zero _
   · exact pastZero_zero_one (h1 rfl)
