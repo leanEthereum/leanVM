@@ -251,23 +251,22 @@ theorem root_eq (P : PublicParameter) (key : LeafIndex) {e : UInt32} (he : e.toN
 
 /-- **`verify` is leanXMSS verification on the fields** when the parsed signature holds the bytes
 of the statement signature's fields. -/
-theorem verify_spec (pk : PublicKeyFields) (leafIndex : LeafIndex) (msg : Message)
-    (sig : SignatureFields) (sigB : Signature) (hE : sigB.leafIndex.toNat = leafIndex.val)
-    (hR : sigB.randomizer = le20 sig.randomizer)
+theorem verify_spec (pk : PublicKeyFields) (msg : Message) (sig : SignatureFields) (sigB : Signature)
+    (hE : sigB.leafIndex.toNat = sig.leafIndex.val) (hR : sigB.randomizer = le20 sig.randomizer)
     (hC : sigB.chainValues = List.ofFn fun i ↦ le20 (sig.chainValues i))
     (hP : sigB.path = List.ofFn fun j ↦ le20 (sig.authenticationPath j)) :
     verify ⟨le20 pk.root, littleEndianBytes 20 pk.parameter⟩ msg.bytes.toList sigB =
-      Native.XmssVerifier.verifyFieldsWithKeccak pk leafIndex msg sig := by
+      Native.XmssVerifier.verifyFieldsWithKeccak pk msg sig := by
   unfold verify Native.XmssVerifier.verifyFieldsWithKeccak Verification.verifyFields
   dsimp only
-  rw [hR, hC, hP, wotsLeaf_eq pk.parameter pk.root leafIndex hE msg sig.randomizer
+  rw [hR, hC, hP, wotsLeaf_eq pk.parameter pk.root sig.leafIndex hE msg sig.randomizer
     sig.chainValues, Id.run_bind]
-  cases Id.run (otsLeaf (m := Id) keccakF1600 pk.parameter pk.root leafIndex msg
+  cases Id.run (otsLeaf (m := Id) keccakF1600 pk.parameter pk.root sig.leafIndex msg
     sig.randomizer sig.chainValues) with
   | none => rfl
   | some leaf =>
     dsimp only [Option.map_some]
-    rw [root_eq pk.parameter leafIndex hE, Id.run_bind, Id.run_pure, Bool.eq_iff_iff, beq_iff_eq,
+    rw [root_eq pk.parameter sig.leafIndex hE, Id.run_bind, Id.run_pure, Bool.eq_iff_iff, beq_iff_eq,
       decide_eq_true_iff, le20_inj]
 
 end NativeRustc.Xmss
