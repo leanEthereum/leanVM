@@ -6,11 +6,11 @@ public import NativeRustcX64.XmssVerify.Chains.Exec
 # What the chains keep (x86-64)
 
 Through the chains the inputs, the leaf index's big-endian bytes at `12`, the digits at `72`, the fold's carried bytes (`Carry`: `640`, `276`) and
-the ends so far at `2736` stay (`KeepRest`); within chain `i`, its spills: `i` at `232`, `5 i` at
-`264` (`ChainSp`), and within its steps `be32 i` at `152` too. `Keep`: those and the frame's
+the ends so far at `2736` stay (`KeepRest`); within chain `i`, its spills: `i` at `224`, `5 i` at
+`256` (`ChainSp`), and within its steps `be32 i` at `264` too. `Keep`: those and the frame's
 invariant; `KeepC`: those at a call (RSP 8 below the base). A block whose writes miss the kept
 bytes keeps them (`keepOK`, decided on the literal state; `Keep.of_block`, `KeepC.of_block`); a
-call changing only scratch bytes (`Scratch`, between `304` and `640` or between `1136` and `1480`)
+call changing only scratch bytes (`Scratch`, between `296` and `632` or between `1136` and `1480`)
 and its stack keeps them (`Keep.of_call`). The registers the chains keep (`Fixed`) and a step's
 (`Regs`). The bytes of a load (`bytes_load`), of a zero (`bytes_zero`) and of a byte's `bswap`
 (`bytes_bswap32`).
@@ -31,22 +31,22 @@ def KeepRest (r : Run) (x E : List UInt8) (m : MachineData) : Prop :=
 
 /-- Chain `i`'s spills: `i` and `5 i`. -/
 def ChainSp (r : Run) (i : Nat) (m : MachineData) : Prop :=
-  r.WordAt m 232 i.toUInt64 ∧ r.WordAt m 264 (5 * i).toUInt64
+  r.WordAt m 224 i.toUInt64 ∧ r.WordAt m 256 (5 * i).toUInt64
 
 /-- **What chain `i`'s steps keep**: the frame, the kept bytes, the chain's spills, `be32 i`. -/
 def Keep (r : Run) (x E : List UInt8) (i : Nat) (m : MachineData) : Prop :=
-  r.Frame m ∧ KeepRest r x E m ∧ ChainSp r i m ∧ BytesAt m.dmem (r.off 152) (be32 i.toUInt32)
+  r.Frame m ∧ KeepRest r x E m ∧ ChainSp r i m ∧ BytesAt m.dmem (r.off 264) (be32 i.toUInt32)
 
 /-- What chain `i`'s steps keep, at a call. -/
 def KeepC (r : Run) (x E : List UInt8) (i : Nat) (m : MachineData) : Prop :=
-  r.AtCall m ∧ KeepRest r x E m ∧ ChainSp r i m ∧ BytesAt m.dmem (r.off 152) (be32 i.toUInt32)
+  r.AtCall m ∧ KeepRest r x E m ∧ ChainSp r i m ∧ BytesAt m.dmem (r.off 264) (be32 i.toUInt32)
 
 /-- The registers the chains keep: RBP `memset`, R12 `memcpy`, R13 the step's hasher's buffer, R15
 `P`'s address. -/
 def Fixed [Labels] (r : Run) (m : MachineData) : Prop :=
   Run.RegIs m .rbp (Labels.label "memset").toBitVec ∧
     Run.RegIs m .r12 (Labels.label "memcpy").toBitVec ∧ Run.RegIs m .r13 (r.off 1336) ∧
-    Run.RegIs m .r15 (r.off 180)
+    Run.RegIs m .r15 (r.off 172)
 
 /-- A step's registers: RBX the position `j`, the kept ones. -/
 def Regs [Labels] (r : Run) (m : MachineData) (j : Nat) : Prop :=
@@ -189,10 +189,10 @@ theorem KeepRest.of_block (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
 
 /-- The chain's spills and `be32 i` through a block whose writes miss them. -/
 theorem ChainSp.of_block (hpre : r.Pre) {i : Nat} {m m' : MachineData}
-    (hC : ChainSp r i m ∧ BytesAt m.dmem (r.off 152) (be32 i.toUInt32))
+    (hC : ChainSp r i m ∧ BytesAt m.dmem (r.off 264) (be32 i.toUInt32))
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} (hm : Match (r.env m vars ret) S m')
     (hwf : (r.env m vars ret).WF) (hok : chainOK S = true) :
-    ChainSp r i m' ∧ BytesAt m'.dmem (r.off 152) (be32 i.toUInt32) := by
+    ChainSp r i m' ∧ BytesAt m'.dmem (r.off 264) (be32 i.toUInt32) := by
   simp only [chainOK, Bool.and_eq_true] at hok
   obtain ⟨⟨c1, c2⟩, c3⟩ := hC
   refine ⟨⟨r.bytesAt_kept hpre hm hwf (by simp [NativeRustc.length_wordBytes]) c1
@@ -244,7 +244,7 @@ theorem Keep.of_call (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
     Keep r x E i m' := by
   obtain ⟨hc, ⟨⟨i1, i2⟩, h12, hxa, hEa, k640, k276⟩, ⟨c1, c2⟩, c3⟩ := hK
   unfold Scratch at ha
-  have hk : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 304 ∨
+  have hk : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 296 ∨
       (640 ≤ o ∧ o + bs.length ≤ 1136) ∨ (1480 ≤ o ∧ o + bs.length ≤ 6600) →
       BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs := fun ho h ↦
     r.bytesAt_of_call hpre hc (by omega) hN hout (by omega) (by omega) h

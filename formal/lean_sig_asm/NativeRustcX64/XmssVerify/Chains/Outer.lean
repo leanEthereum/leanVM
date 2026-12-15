@@ -6,8 +6,8 @@ public import NativeRustcX64.XmssVerify.Chains.Steps
 # The chains' loop on x86-64: the blocks indexed by the chain
 
 `b12` reads chain `i`'s digit at `72 + i` and value at `4976 + 20 i` by index (the executor's
-bounds on `i` and `5 i`), spills `i` at `232` and `5 i` at `264`, and goes to `b11` for a digit
-above 2, else through `b13` (`be32 i` at `152`) to the steps (`seg_b12`). `b11` stores the chain's
+bounds on `i` and `5 i`), spills `i` at `224` and `5 i` at `256`, and goes to `b11` for a digit
+above 2, else through `b13` (`be32 i` at `264`) to the steps (`seg_b12`). `b11` stores the chain's
 end at `2736 + 20 i` (its own region, the frame's first 2736 bytes region 0) and goes on with chain
 `i + 1` or, after chain 79, to `b45` (`seg_b11`). What such a block changes (`written_two`) and
 keeps (`KeepRest.of_change`); the frame's addresses (`off_add_ofInt`); the indexed reads
@@ -191,7 +191,7 @@ theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     (hx : x.length = 80) {i : Nat} (hi : i < 80) (hEl : E.length = 20 * i)
     {e : List UInt8} (he : e.length = 20) {R : MachineState → Prop} {m : MachineData}
     (hF : r.Frame m) (hK : KeepRest r x E m) (hC : ChainSp r i m) (hf : Fixed r m)
-    (hval : BytesAt m.dmem (r.off 240) e)
+    (hval : BytesAt m.dmem (r.off 232) e)
     (cont : ∀ m', r.Frame m' → KeepRest r x (E ++ e) m' → Fixed r m' →
       Run.RegIs m' .rax (BitVec.ofNat 64 (i + 1)) →
       Eventually (step1 Host.exe) R ⟨m', if i + 1 = 80 then r.pc b45Offset else r.pc b12Offset⟩) :
@@ -209,7 +209,7 @@ theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
       exact hF.1
     · show BinOp.apply .add .W64 (r.off 0 + BitVec.ofInt 64 0)
         (BinOp.apply .mul .W64
-          ((Env.ofMachine m [(r.off 0, 2736), (r.off (2736 + 20 * i), 20)]).load 0 264 8)
+          ((Env.ofMachine m [(r.off 0, 2736), (r.off (2736 + 20 * i), 20)]).load 0 256 8)
           (BitVec.ofNat 64 4)) = r.off (2736 + 20 * i) + BitVec.ofInt 64 (-2736)
       rw [load0_word hC.2, toBitVec_toUInt64, off_add_ofInt 0 (b := 0) (by simp),
         off_add_ofInt (2736 + 20 * i) (b := 20 * i) (by omega)]
@@ -218,8 +218,8 @@ theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
   refine blk r hp b11_in_code (List.cons_ne_nil _ _) run_b11 hwf (fun _ h ↦ nomatch h) hm
     fun st hm1 hpc ↦ ?_
   have hslot := bytesAt_copiesLoads hm1 (r := 1) (B := r.off (2736 + 20 * i)) (sz := 20) rfl
-    (o := 0) (by decide) (r' := 0) (o' := 240) (n := 20) (by decide +kernel) he (by
-      show BytesAt m.dmem (r.off 0 + BitVec.ofNat 64 240) e
+    (o := 0) (by decide) (r' := 0) (o' := 232) (n := 20) (by decide +kernel) he (by
+      show BytesAt m.dmem (r.off 0 + BitVec.ofNat 64 232) e
       rw [Run.off_add]
       exact hval)
   have hout := written_two hm1 hwf hpre (n0 := 2736) (by rw [← off_zero']; rfl) rfl (a := 1144)
@@ -237,13 +237,13 @@ theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
       (r.not_inRange_off hpre (by omega) ho (by omega))) (by omega)
   have hE' : BytesAt st.data.dmem (r.off 2736) (E ++ e) :=
     BytesAt.cat hK1.2.2.2.1 (BytesAt.of_add_zero hslot) (by rw [hEl])
-  have hl : (Env.ofMachine m [(r.off 0, 2736), (r.off (2736 + 20 * i), 20)]).load 0 232 8 =
+  have hl : (Env.ofMachine m [(r.off 0, 2736), (r.off (2736 + 20 * i), 20)]).load 0 224 8 =
       BitVec.ofNat 64 i := load0_word hC.1
   have h0 : Run.RegIs st.data .rax (BitVec.ofNat 64 (i + 1)) := by
     unfold Run.RegIs reg
     rw [hm1.regs .rax _ rfl]
     show BinOp.apply .add .W64 ((Env.ofMachine m [(r.off 0, 2736),
-      (r.off (2736 + 20 * i), 20)]).load 0 232 8) (BitVec.ofNat 64 1) = _
+      (r.off (2736 + 20 * i), 20)]).load 0 224 8) (BitVec.ofNat 64 1) = _
     rw [hl]
     simp only [BinOp.apply, low_W64, ext_W64]
     rw [BitVec.ofNat_add]
@@ -258,17 +258,17 @@ theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
   by_cases h : i + 1 = 80 <;> simp [h]
   rfl
 
-/-- **`b12`** (and `b13`): chain `i`'s digit `d` to RBX, its value to `240`, `i` to `232`, `5 i`
-to `264`; for `d > 2` on to `b11`, else `be32 i` to `152` and on to the steps at `b14`. -/
+/-- **`b12`** (and `b13`): chain `i`'s digit `d` to RBX, its value to `232`, `i` to `224`, `5 i`
+to `256`; for `d > 2` on to `b11`, else `be32 i` to `264` and on to the steps at `b14`. -/
 theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : List UInt8}
     (hx : x.length = 80) {i : Nat} (hi : i < 80) (hE : E.length ≤ 1600)
     {R : MachineState → Prop} {m : MachineData} (hF : r.Frame m) (hK : KeepRest r x E m)
     (hf : Fixed r m) (hax : Run.RegIs m .rax (BitVec.ofNat 64 i))
     (c11 : 2 < (x.getD i 0).toNat → ∀ m', r.Frame m' → KeepRest r x E m' → ChainSp r i m' →
-      Fixed r m' → BytesAt m'.dmem (r.off 240) (r.sig.chainValues.getD i []) →
+      Fixed r m' → BytesAt m'.dmem (r.off 232) (r.sig.chainValues.getD i []) →
       Eventually (step1 Host.exe) R ⟨m', r.pc b11Offset⟩)
     (c14 : (x.getD i 0).toNat ≤ 2 → ∀ m', Keep r x E i m' → Regs r m' (x.getD i 0).toNat →
-      BytesAt m'.dmem (r.off 240) (r.sig.chainValues.getD i []) →
+      BytesAt m'.dmem (r.off 232) (r.sig.chainValues.getD i []) →
       Eventually (step1 Host.exe) R ⟨m', r.pc b14Offset⟩) :
     Eventually (step1 Host.exe) R ⟨m, r.pc b12Offset⟩ := by
   have hv := length_value r hi
@@ -296,22 +296,22 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
   have s3 : BytesAt m.dmem (r.off (4992 + 20 * i)) ((v.drop 16).take 4) := by
     have := BytesAt.slice hval 16 4
     rwa [Run.off_add, show 4976 + 20 * i + 16 = 4992 + 20 * i by omega] at this
-  have q1 := frame_write_val hm1 (o := 240) (n := 8)
+  have q1 := frame_write_val hm1 (o := 232) (n := 8)
     (v := .loadx 0 4976 (.bin .mul .W64 five (.lit 4)) 8) (by decide) (by decide +kernel)
   rw [bytes_loadx (by simp [hv]) (by decide) hidx (take_of_bytesAt hval 8)] at q1
-  have q2 := frame_write_val hm1 (o := 248) (n := 8)
+  have q2 := frame_write_val hm1 (o := 240) (n := 8)
     (v := .loadx 0 4984 (.bin .mul .W64 five (.lit 4)) 8) (by decide) (by decide +kernel)
   rw [bytes_loadx (by simp [hv]) (by decide) hidx s2] at q2
-  have q3 := frame_write_val hm1 (o := 256) (n := 4)
+  have q3 := frame_write_val hm1 (o := 248) (n := 4)
     (v := .loadx 0 4992 (.bin .mul .W64 five (.lit 4)) 4) (by decide) (by decide +kernel)
   rw [bytes_loadx (by simp [hv]) (by decide) hidx s3] at q3
-  have hcell : BytesAt st.data.dmem (r.off 240) v := by
+  have hcell : BytesAt st.data.dmem (r.off 232) v := by
     rw [split20 _ hv]
     exact BytesAt.cat q1 (BytesAt.cat q2 q3 (by simp [hv])) (by simp [hv])
   -- the spills
-  have h232 := frame_write_word hm1 (o := 232) (v := .reg .rax) (w := i.toUInt64) (by decide)
+  have h232 := frame_write_word hm1 (o := 224) (v := .reg .rax) (w := i.toUInt64) (by decide)
     (by decide +kernel) hrax
-  have h264 := frame_write_word hm1 (o := 264) (v := five) (w := (5 * i).toUInt64) (by decide)
+  have h264 := frame_write_word hm1 (o := 256) (v := five) (w := (5 * i).toUInt64) (by decide)
     (by decide +kernel) hfive
   have hF1 := Run.Frame.of_match r hpre hF hm1 hwf rfl (by decide +kernel)
   have hK1 := hK.of_block hpre hx hE hm1 hwf (by decide +kernel)
@@ -356,12 +356,12 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     have hm2 := match_frameS hpre hF1 (ret := 0) (k := []) trivial
     refine blk r hp b13_in_code (List.cons_ne_nil _ _) run_b13 hwf2 (fun _ h ↦ nomatch h) hm2
       fun st2 hm3 hpc2 ↦ ?_
-    have h152 := frame_write_val hm3 (o := 152) (n := 4)
-      (v := .un .trunc .W32 (.un .bswap .W32 (.load 0 232 8))) (by decide) (by decide +kernel)
+    have h152 := frame_write_val hm3 (o := 264) (n := 4)
+      (v := .un .trunc .W32 (.un .bswap .W32 (.load 0 224 8))) (by decide) (by decide +kernel)
     have e152 : (List.range 4).map (byteOf ((Sym.un .trunc .W32 (.un .bswap .W32
-        (.load 0 232 8))).eval (r.env st.data))) = be32 i.toUInt32 := by
+        (.load 0 224 8))).eval (r.env st.data))) = be32 i.toUInt32 := by
       show (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32
-        ((Sym.load 0 232 8).eval (r.env st.data))))) = _
+        ((Sym.load 0 224 8).eval (r.env st.data))))) = _
       rw [load_word h232, toBitVec_toUInt64,
         bytes_bswap32 (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt (by omega)]
