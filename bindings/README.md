@@ -64,6 +64,8 @@ On Linux `x86_64`, the build script of `python`, and that of `node` for glibc ta
 
 The proved wrapper uses `wrapperStackSize` bytes of stack below its entry stack pointer: 20048 on `x86_64` and 19904 on `aarch64` (`formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a custom stack must reserve that much, plus the 8-byte return address slot on `x86_64`, plus room for its own frames and the library's Rust frames between the call and the wrapper.
 
+Aggregation runs on the calling thread and needs about 150 KiB of its stack: a thread with less, such as musl's 128 KiB default, crashes.
+
 Where your build does the final link, it must keep the instructions:
 
 - Go: set `CGO_LDFLAGS=-Wl,--no-relax`, or pass `-ldflags='-linkmode=external -extldflags=-Wl,--no-relax'`, to `go build`, `go test` and `go install` ([Go](go/README.md#linking-on-linux)). A plain `go build` on `amd64` with GNU `ld` works but does not hold the proved code.

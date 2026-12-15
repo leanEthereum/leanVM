@@ -199,12 +199,12 @@ pub(crate) fn wots_public_leaves(pp: &PublicParam, seed: &SecretKey, first: Leaf
     let mut values = wots_secrets_many(pp, seed, first, n);
     for from in 0..CHAIN_LEN - 1 {
         let steps = values.iter().enumerate();
-        let next = th_many(pp, steps.map(|(k, &value)| (chain_adrs(key(k), k % V, from), [value])));
+        let next = th_many_secret(pp, steps.map(|(k, &value)| (chain_adrs(key(k), k % V, from), [value])));
         wipe(values.as_flattened_mut());
         values = next;
     }
     let ends = values.as_chunks::<V>().0.iter().enumerate();
-    let leaves = th_many(pp, ends.map(|(k, &ends)| (wots_pk_adrs(first + k as u32), ends)));
+    let leaves = th_many_secret(pp, ends.map(|(k, &ends)| (wots_pk_adrs(first + k as u32), ends)));
     wipe(values.as_flattened_mut());
     leaves
 }
