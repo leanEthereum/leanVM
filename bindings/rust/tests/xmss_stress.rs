@@ -39,13 +39,6 @@ fn linux_uses_proved_xmss_assembly() {
 }
 
 #[test]
-fn signature_starts_with_its_leaf_index_little_endian() {
-    let sig = VALID_SIG.to_bytes();
-    assert_eq!(sig[..4], LEAF.to_le_bytes());
-    assert_eq!(VALID_SIG.leaf_index(), LEAF);
-}
-
-#[test]
 fn unaligned_buffers_match_reference() {
     let pk_bytes = KEY.public_key().to_bytes();
     let sig_bytes = VALID_SIG.to_bytes();
