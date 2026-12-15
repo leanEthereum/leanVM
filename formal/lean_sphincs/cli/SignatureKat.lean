@@ -30,7 +30,7 @@ namespace SignatureKat
 
 /-- Keccak-f[1600] as a computation of the state monad: under `Id` the compiler duplicates the pure
 bindings of the schemes' `do` blocks (each derivation recomputed at each use), so the
-cases run the statement's definitions over `StateM Unit`, whose binds it keeps. -/
+cases run the schemes' definitions over `StateM Unit`, whose binds it keeps. -/
 def keccak (state : LeanVM.Semantics.KeccakState) : StateM Unit LeanVM.Semantics.KeccakState :=
   pure (LeanVM.Semantics.keccakF1600 state)
 

@@ -4,7 +4,7 @@ public import Common.HashOracle
 public import Common.Lanes
 public import Common.WithHash
 public import Common.MonadMorphism
-public import Common.CostCombinators
+public import Common.AbsorbCost
 
 @[expose] public section
 

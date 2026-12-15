@@ -1,6 +1,6 @@
 name = "lean-sphincs-security"
 version = "0.1.0"
-defaultTargets = ["signature-kat"]
+defaultTargets = ["LeanSphincs", "signature-kat"]
 
 [leanOptions]
 warningAsError = true

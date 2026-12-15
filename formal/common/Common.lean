@@ -20,7 +20,6 @@ public import Common.FieldModulus
 public import Common.FieldBridge
 public import Common.Log2Ceil
 public import Common.MonadMorphism
-public import Common.SchemeNaturality
 public import Common.Rerun
 
 /-! The random-permutation model and the indifferentiability of the sponge (Keccak-256) from a

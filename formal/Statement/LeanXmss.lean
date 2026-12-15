@@ -20,8 +20,9 @@ with key `idx`.
 
 * Messages, public keys and signatures are 40, 40 and 2264 bytes (`Message`, `PublicKey`,
   `Signature`); the algorithms read and write the fields (`PublicKeyFields`, `SignatureFields`). A
-  signature is leanVM's wire form: the leaf index, 4 bytes little-endian, then the specification's
-  2260-byte signature, so `verify pk m (LE_32(e) || σ)` is the specification's `verify pk e m σ`.
+  signature is leanVM's wire form: the leaf index, 4 bytes little-endian, then the
+  2260-byte signature of the leanXMSS specification (github.com/ethereum/lean-xmss), so
+  `verify pk m (LE_32(e) || σ)` is that specification's `verify pk e m σ`.
 * WOTS+C: 80 chains of 4 positions. A 20-byte digest is read as 80 base-4 digits, as FIPS 205's
   `base_2b` reads them (each byte's most significant digit first), one per chain; it is a codeword
   when they sum to 160.
@@ -88,7 +89,7 @@ def PublicKey.fields (publicKey : PublicKey) : PublicKeyFields :=
 structure SignatureFields where
   /-- The leaf index `idx`: key `idx` signed. -/
   leafIndex : LeafIndex
-  /-- The randomizer `R0 + c` that makes the message digest a codeword. -/
+  /-- The randomizer `R` the message digest is taken under. -/
   randomizer : Randomizer
   /-- Chain `i` opened to its codeword digit. -/
   chainValues : ChainIndex → Digest
@@ -97,7 +98,8 @@ structure SignatureFields where
 deriving DecidableEq
 
 /-- The fields' bytes, `LE_32(idx) || rho || y_0 || ... || y_{v-1} || pi_0 || ... || pi_{h-1}`:
-leanVM's wire form, the leaf index then the leanXMSS specification's signature. -/
+leanVM's wire form, the leaf index then the signature of the leanXMSS specification
+(github.com/ethereum/lean-xmss). -/
 def SignatureFields.toBytes (fields : SignatureFields) : List UInt8 :=
   littleEndianBytes 4 (.ofNat _ fields.leafIndex.val) ++ littleEndianBytes 20 fields.randomizer ++
     digestsPayload fields.chainValues ++ digestsPayload fields.authenticationPath

@@ -12,8 +12,9 @@
 use std::collections::BTreeSet;
 use std::fmt;
 use std::mem::MaybeUninit;
+use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::JoinHandle;
 
@@ -72,13 +73,13 @@ const BUILT: u32 = u32::MAX;
 /// - Fails when `threads` exceeds the machine's parallelism.
 /// - Fails when the pool already runs with another thread count.
 /// - Fails in a process forked while or after its parent started the pool.
-/// - Fails when the thread that builds the aggregation guest does not start.
+/// - Fails when the library's thread does not start.
 pub fn setup(threads: usize) -> Result<(), Error> {
     let max = std::thread::available_parallelism().map_or(1, usize::from);
     if threads > max {
         return Err(Error::TooManyThreads { threads, max });
     }
-    let running = start(threads)?;
+    let running = on_library_thread(move || start(threads))?;
     if running != threads {
         return Err(Error::SetupThreads { running, threads });
     }
@@ -97,20 +98,23 @@ pub fn set_low_memory(on: bool) {
 /// # Errors
 ///
 /// Fails when `bytes` is too large to reserve, in a process forked after the prover started, or
-/// when the thread that builds the aggregation guest does not start.
+/// when the library's thread does not start.
 pub fn warm_memory(bytes: usize) -> Result<(), Error> {
     if cfg!(not(unix)) {
         return Ok(());
     }
-    let mut buffer: Vec<u8> = Vec::new();
-    // Reserved before `start` fixes the thread count.
-    buffer
-        .try_reserve_exact(bytes)
-        .map_err(|_| Error::WarmMemory { bytes })?;
-    start(0)?;
-    let _memory = memory();
-    touch(&mut buffer.spare_capacity_mut()[..bytes]);
-    Ok(())
+    // On the thread that allocates an aggregation's buffers.
+    on_library_thread(move || {
+        let mut buffer: Vec<u8> = Vec::new();
+        // Reserved before `start` fixes the thread count.
+        buffer
+            .try_reserve_exact(bytes)
+            .map_err(|_| Error::WarmMemory { bytes })?;
+        start(0)?;
+        let _memory = memory();
+        touch(&mut buffer.spare_capacity_mut()[..bytes]);
+        Ok(())
+    })
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -163,8 +167,8 @@ fn release_later() -> Option<Release> {
     None
 }
 
+/// Builds the guest and starts the pool, on the library's thread: the pool's dispatcher.
 fn start(threads: usize) -> Result<usize, Error> {
-    claim(&POOL_OWNER)?;
     build_guest()?;
     Ok(*POOL.get_or_init(|| {
         lean_vm::setup(threads);
@@ -172,14 +176,12 @@ fn start(threads: usize) -> Result<usize, Error> {
     }))
 }
 
-/// Builds the aggregation guest, which decoding, verifying and proving read, unless another process is building it.
+/// Builds the aggregation guest, which decoding, verifying and proving read, unless another process
+/// is building it. Runs on a thread with a [`STACK`] stack.
 fn build_guest() -> Result<(), Error> {
     claim(&GUEST_OWNER)?;
     if GUEST_OWNER.load(Ordering::Acquire) != BUILT {
-        on_own_thread(|| {
-            aggregation::unified_guest();
-            Ok(())
-        })?;
+        aggregation::unified_guest();
         GUEST_OWNER.store(BUILT, Ordering::Release);
     }
     Ok(())
@@ -211,8 +213,8 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 ///
 /// - Raw signatures are verified first, so a bad one is named by its index.
 /// - The proof re-verifies each child.
-/// - Proofs run one at a time per process, each on a thread of its own: the caller's stack does
-///   not matter.
+/// - Proofs run one at a time per process, on a thread of the library's own: the caller's stack
+///   does not matter.
 ///
 /// # Errors
 ///
@@ -220,7 +222,7 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 /// - Fails when a raw signature does not verify, naming its list and index.
 /// - Fails when the prover rejects the input, for example when it is empty.
 /// - Fails in a process forked while or after its parent started the pool.
-/// - Fails when the proving thread does not start.
+/// - Fails when the library's thread does not start.
 pub fn aggregate(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
@@ -246,7 +248,7 @@ pub fn aggregate_only(
         children,
         xmss,
         sphincs,
-        Some(&statement(xmss_claims, sphincs_claims)),
+        Some(statement(xmss_claims, sphincs_claims)),
     )
 }
 
@@ -254,7 +256,7 @@ fn prove(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
-    only: Option<&AggregateClaims>,
+    only: Option<AggregateClaims>,
 ) -> Result<Aggregate, Error> {
     // A forked child fails before verifying anything; `start` claims the pool once the inputs pass.
     unclaimed_or_ours(&POOL_OWNER)?;
@@ -294,19 +296,19 @@ fn prove(
     let claims = published(
         xmss.iter().map(|(key, message, _)| (*key, *message)),
         children.iter().map(|(claims, _)| &claims.lean_xmss[..]),
-        only.map(|claims| &claims.lean_xmss[..]),
+        only.as_ref().map(|claims| &claims.lean_xmss[..]),
     )? + published(
         sphincs.iter().map(|(key, message, _)| (*key, *message)),
         children.iter().map(|(claims, _)| &claims.lean_sphincs[..]),
-        only.map(|claims| &claims.lean_sphincs[..]),
+        only.as_ref().map(|claims| &claims.lean_sphincs[..]),
     )?;
     if claims == 0 {
         return Err(invalid_input("nothing to publish"));
     }
-    let output = only.map_or(OutputClaims::All, OutputClaims::Only);
-    on_own_thread(|| {
+    on_library_thread(move || {
         start(0)?;
         let _proving = Proving(memory());
+        let output = only.as_ref().map_or(OutputClaims::All, OutputClaims::Only);
         // No DA blobs.
         let (claims, proof) =
             lean_vm::aggregate(&children, xmss, sphincs, None, output, LOG_INV_RATE).map_err(
@@ -318,12 +320,61 @@ fn prove(
     })
 }
 
-/// The stack of [`on_own_thread`]'s threads: Linux's default for a main thread, far more than
-/// building the guest, proving or verifying an aggregate uses.
+/// The stack of the library's threads: Linux's default for a main thread, far more than building
+/// the guest, proving or verifying an aggregate uses.
 const STACK: usize = 8 << 20;
 
-/// Runs `f` on a thread of its own, with a [`STACK`] stack, and waits for it, so that the caller's
+/// A call that [`on_library_thread`] runs.
+type Job = Box<dyn FnOnce() + Send>;
+
+/// Sends calls to the library's thread, once started. The thread lives as long as the process: as
+/// the pool's dispatcher it keeps its allocator arena's memory, its thread-local buffers and the
+/// scheduling class the pool gives it from one aggregation to the next.
+static LIBRARY: Mutex<Option<Sender<Job>>> = Mutex::new(None);
+
+/// Runs `f` on the library's thread, with a [`STACK`] stack, and waits for it, so that the caller's
 /// stack may be small, as a JVM's or a musl thread's. A panic resumes on the caller.
+///
+/// Claims the pool first, so that a process forked since, which has no such thread, fails.
+fn on_library_thread<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, Error> + Send + 'static,
+) -> Result<T, Error> {
+    claim(&POOL_OWNER)?;
+    let (reply, result) = mpsc::sync_channel(1);
+    let jobs = library()?;
+    let stopped = || Error::Thread {
+        reason: "the library's thread stopped".to_owned(),
+    };
+    jobs.send(Box::new(move || {
+        let _ = reply.send(catch_unwind(AssertUnwindSafe(f)));
+    }))
+    .map_err(|_| stopped())?;
+    result
+        .recv()
+        .map_err(|_| stopped())?
+        .unwrap_or_else(|panic| resume_unwind(panic))
+}
+
+/// Starts the library's thread unless it runs.
+fn library() -> Result<Sender<Job>, Error> {
+    let mut library = lock(&LIBRARY);
+    if let Some(jobs) = &*library {
+        return Ok(jobs.clone());
+    }
+    let (jobs, received) = mpsc::channel::<Job>();
+    std::thread::Builder::new()
+        .name("lean-pq".to_owned())
+        .stack_size(STACK)
+        .spawn(move || received.into_iter().for_each(|job| job()))
+        .map_err(|error| Error::Thread {
+            reason: error.to_string(),
+        })?;
+    Ok(library.insert(jobs).clone())
+}
+
+/// Runs `f` on a thread of its own, with a [`STACK`] stack, and waits for it, so that the caller's
+/// stack may be small. A panic resumes on the caller. Verifications run there, not on the library's
+/// thread, so that they run in parallel and never wait for an aggregation.
 fn on_own_thread<T: Send>(f: impl FnOnce() -> Result<T, Error> + Send) -> Result<T, Error> {
     std::thread::scope(|scope| {
         let thread = std::thread::Builder::new()
@@ -333,9 +384,7 @@ fn on_own_thread<T: Send>(f: impl FnOnce() -> Result<T, Error> + Send) -> Result
             .map_err(|error| Error::Thread {
                 reason: error.to_string(),
             })?;
-        thread
-            .join()
-            .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        thread.join().unwrap_or_else(|panic| resume_unwind(panic))
     })
 }
 

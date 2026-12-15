@@ -6,10 +6,11 @@ import LeanXmss.Signer
 import LeanVM.Cli.Common
 
 /-!
-# `scheme-vectors`: the crates' test vectors on the statement's signature schemes, compiled
+# `scheme-vectors`: the crates' test vectors on the signature schemes, compiled
 
-`lake exe scheme-vectors` runs the statement's leanSPHINCS and leanXMSS
-(`Statement/LeanSphincs.lean`, `Statement/LeanXmss.lean`, over Keccak-f[1600]) on each scheme's
+`lake exe scheme-vectors` runs the statement's leanSPHINCS and leanXMSS verifiers
+(`Statement/LeanSphincs.lean`, `Statement/LeanXmss.lean`) and leanXMSS's signer (`LeanXmss/Signer.lean`), over
+Keccak-f[1600], on each scheme's
 known answer (`lean_sphincs/tests/lean_sphincs/known_answer.hex`,
 `lean_xmss/tests/lean_xmss/known_answer.hex`, under this repository's `crates`, `../../crates`;
 the first argument overrides it) and on each scheme's rejected signatures
@@ -29,8 +30,8 @@ the first argument overrides it) and on each scheme's rejected signatures
 leanSPHINCS's key generation and signing (its known answer) are `lean_sphincs`'s `signature-kat`,
 which the gate's `lean_sphincs` stage and the `lean-sphincs-formalization` job run.
 
-The exit code is `0` when every case passes. Not a proof: evidence that the statement's schemes are
-the crate's.
+The exit code is `0` when every case passes. Not a proof: evidence that the statement's verifiers and the
+signer are the crate's.
 -/
 
 open HashSig LeanVM.Cli
@@ -82,8 +83,8 @@ def knownAnswerSecretKey (lineCount : Nat) : LeanXmss.SecretKey :=
   ⟨Vector.ofFn fun i => UInt8.ofNat ((a * i.val + 11) % 256)⟩
 
 /-- Keccak-f[1600] as a computation of the state monad: under `Id` the compiler duplicates the pure
-bindings of the schemes' `do` blocks (each derivation recomputed at each use), so the signer's
-side runs the statement's definitions over `StateM Unit`, whose binds it keeps. -/
+bindings of the schemes' `do` blocks (each derivation recomputed at each use), so the
+schemes' definitions run over `StateM Unit`, whose binds it keeps. -/
 def keccak (state : LeanVM.Semantics.KeccakState) : StateM Unit LeanVM.Semantics.KeccakState :=
   pure (LeanVM.Semantics.keccakF1600 state)
 

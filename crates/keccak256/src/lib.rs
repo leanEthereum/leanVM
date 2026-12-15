@@ -192,8 +192,9 @@ impl Hasher {
 }
 
 /// Overwrites `items` with their defaults before the memory is dropped: a seed, a PRF key, or what is derived from
-/// them. The fill is opaque to the optimizer (`black_box` takes the slice as read afterwards), so it cannot be dropped
-/// as a dead store. Best effort: copies elsewhere on the stack are not reached. `T: Copy`, as nothing is dropped.
+/// them. `black_box` takes the slice as read afterwards, so that the optimizer keeps the fill: the current compiler
+/// does (checked in the assembly), but neither `black_box` nor the fence guarantees it. Best effort, too: copies
+/// elsewhere on the stack are not reached. `T: Copy`, as nothing is dropped.
 pub fn wipe<T: Copy + Default>(items: &mut [T]) {
     items.fill(T::default());
     core::hint::black_box(&mut *items);
@@ -202,7 +203,8 @@ pub fn wipe<T: Copy + Default>(items: &mut [T]) {
 
 /// SHAKE256 (FIPS 202) of `parts` concatenated, read to `out.len()` bytes: the sponge over Keccak-f\[1600\] at rate
 /// [`RATE`], the byte XORed right after the message `0x1F` in place of Keccak-256's [`PAD_FIRST`]. For secret input:
-/// the sponge's buffer and state are wiped after use.
+/// the sponge's buffer and state are wiped after use. Only an input shorter than [`RATE`] bytes is absorbed without an
+/// unwiped copy: [`Hasher::update`] copies each full block of a longer one and does not wipe the copy.
 pub fn shake256(parts: &[&[u8]], out: &mut [u8]) {
     let mut state = absorb_secret(parts, SHAKE_PAD_FIRST);
     let mut blocks = out.chunks_mut(RATE).peekable();
@@ -215,7 +217,9 @@ pub fn shake256(parts: &[&[u8]], out: &mut [u8]) {
     wipe(&mut state);
 }
 
-/// [`hash`] of `parts` concatenated, for secret input: the sponge's buffer and state are wiped after use.
+/// [`hash`] of `parts` concatenated, for secret input: the sponge's buffer and state are wiped after use. Only an input
+/// shorter than [`RATE`] bytes is absorbed without an unwiped copy: [`Hasher::update`] copies each full block of a
+/// longer one and does not wipe the copy.
 // `#[inline]` here and `#[inline(always)]` below keep the secret-input functions out of the crate's symbols, which the
 // labels of the pinned verifier assembly hash (`formal/lean_sig_asm/rustc/build.sh --check`).
 #[inline]

@@ -126,11 +126,12 @@ Needs Rust and [Zig](https://ziglang.org/) 0.15.2. From the repository root, on 
 rustup target add x86_64-unknown-linux-gnu
 rustup component add llvm-tools
 cargo install cargo-zigbuild --locked
-sh bindings/native/scripts/stage-static.sh x86_64-unknown-linux-gnu bindings/nim/native/x86_64-linux-gnu
-cd bindings/nim && nimble test
+version=$(sed -n 's/^  leanPqVersion = "\([^"]*\)".*/\1/p' bindings/nim/lean_pq/abi.nim)
+sh bindings/native/scripts/stage-static.sh x86_64-unknown-linux-gnu "bindings/nim/native/$version/x86_64-linux-gnu"
+cd bindings/nim && nimble test -d:leanPqNativeUrl=file:///nonexistent
 ```
 
-Other platforms stage `aarch64-unknown-linux-gnu` into `native/aarch64-linux-gnu`, `universal2-apple-darwin` into `native/universal-macos` (on macOS), and `x86_64-pc-windows-gnu` into `native/x86_64-windows-gnu`.
+The build links `native/<version>/<target>/liblean_pq_native.a`, `<version>` being `leanPqVersion` in `lean_pq/abi.nim`, and downloads it only if it is missing: the unusable URL makes a missing archive fail the build. Other platforms stage `aarch64-unknown-linux-gnu` into `native/<version>/aarch64-linux-gnu`, `universal2-apple-darwin` into `native/<version>/universal-macos` (on macOS), and `x86_64-pc-windows-gnu` into `native/<version>/x86_64-windows-gnu`.
 
 Then build your program with `-d:leanPqNativeDir=DIR`, the absolute path of that directory.
 

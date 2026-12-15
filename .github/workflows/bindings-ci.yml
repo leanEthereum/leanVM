@@ -773,10 +773,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # lean_pq/abi.nim links native/<version>/<target>/liblean_pq_native.a.
+      - name: Read the package's version
+        id: version
+        run: |
+          version=$(sed -n 's/^  leanPqVersion = "\([^"]*\)".*/\1/p' bindings/nim/lean_pq/abi.nim)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - uses: actions/download-artifact@v4
         with:
           name: native-${{ matrix.platform.bundle_dir }}
-          path: bindings/nim/native
+          path: bindings/nim/native/${{ steps.version.outputs.version }}
 
       # llvm-tools strips the release archive.
       - uses: dtolnay/rust-toolchain@stable
@@ -801,9 +809,10 @@ jobs:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
       # Builds and runs the tests under --mm:refc and --mm:orc, with the warning and hint checks in
-      # tests/config.nims.
+      # tests/config.nims. The URL fails, so the build links the staged archive or fails, and never
+      # downloads a release's.
       - name: Test Nim bindings
-        run: nimble test -y
+        run: nimble test -y -d:leanPqNativeUrl=file:///nonexistent/staged-archive-missing
         working-directory: bindings/nim
 
       - if: runner.os == 'Linux'
@@ -818,13 +827,15 @@ jobs:
 
       - name: Package and consume the Nimble package
         run: |
-          sh bindings/nim/scripts/stage-release.sh bindings/nim/native "$RUNNER_TEMP/nim-package"
+          sh bindings/nim/scripts/stage-release.sh "bindings/nim/native/$VERSION" "$RUNNER_TEMP/nim-package"
           # The consumer must build without Rust. Drop every PATH directory holding cargo, rustc or
           # rustup: ~/.cargo/bin, and on macOS Homebrew's rustup.
           no_rust_path=$(printf '%s\n' "$PATH" | tr ':' '\n' | while IFS= read -r dir; do
             [ -x "$dir/cargo" ] || [ -x "$dir/rustc" ] || [ -x "$dir/rustup" ] || printf '%s\n' "$dir"
           done | paste -sd: -)
           PATH=$no_rust_path LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/nim-consumer" sh bindings/nim/scripts/consumer-smoke.sh "$RUNNER_TEMP/nim-package" 0.0.0
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
 
       # The test task builds tests/test_lean_pq.nim into nimcache/, under --mm:orc last.
       - name: Check the test binary and the consumer hold and enter the proved code

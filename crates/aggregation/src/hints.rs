@@ -189,16 +189,24 @@ pub(super) fn lean_xmss_hints(
     message: &lean_xmss::Message,
 ) -> Result<SubHints, AggregateError> {
     use lx::*;
-    if !lean_xmss::verify(pk, message, sig) {
-        return Err(AggregateError::InvalidSignature);
-    }
     let (pp, e) = (pk_public_param(pk), sig.leaf_index());
     let index = u64::from(e);
     let windows = (0..lean_xmss::LOG_LIFETIME).step_by(LX_WINDOW).map(|s| index >> s);
+    // `lean_xmss::verify`'s walk: the digest a codeword, and the one-time key's leaf and the path reaching the root.
     let digest = message_digest(sig_randomizer(sig), pp, pk_root(pk), e, message);
     let x = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
     let values = sig_chain_values(sig);
-    let (grid, edge) = key_stream(chain_ends(pp, e, &x, values).as_flattened());
+    let ends = chain_ends(pp, e, &x, values);
+    let root = keccak256::path_fold(
+        wots_pk(pp, e, &ends),
+        e as usize,
+        sig_path(sig),
+        |level, j, children| node(pp, level, j as u32, children),
+    );
+    if root != *pk_root(pk) {
+        return Err(AggregateError::InvalidSignature);
+    }
+    let (grid, edge) = key_stream(ends.as_flattened());
     let hints: SubHints = vec![
         ("lx_claim", lean_xmss_claim_hint(&(*pk, *message))),
         ("lx_rand", value_slot(sig_randomizer(sig)).to_vec()),

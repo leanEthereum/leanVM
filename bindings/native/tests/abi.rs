@@ -397,6 +397,26 @@ fn native_abi_signs_verifies_and_aggregates() {
 #[test]
 fn native_abi_signs_at_the_last_leaf_index() {
     unsafe {
+        // A key over the top two leaf indices reports both.
+        let mut key = ptr::null_mut();
+        assert_eq!(
+            lpq_xmss_secret_key_from_seed_pruned(
+                [7; 32].as_ptr(),
+                32,
+                u32::MAX - 1,
+                u32::MAX,
+                &mut key
+            ),
+            OK
+        );
+        let (mut first, mut last) = (0, 0);
+        assert_eq!(
+            lpq_xmss_secret_key_leaf_indices(key, &mut first, &mut last),
+            OK
+        );
+        assert_eq!((first, last), (u32::MAX - 1, u32::MAX));
+        lpq_xmss_secret_key_destroy(key);
+
         let message = [42u8; 40];
         let (public_key, signature) = xmss_key_and_signature(7, u32::MAX, &message);
         assert_eq!(
