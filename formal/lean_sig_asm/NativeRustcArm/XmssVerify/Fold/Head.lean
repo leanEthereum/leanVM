@@ -164,10 +164,10 @@ theorem chunk (hpre : r.Pre) (hF : r.Frame m) {m' : MachineData} {S : SState}
   have hy : (List.range n).map (byteOf ((Sym.loadx 0 (512 + k) (.var 1) n).eval
       (r.env m (zVars z)))) = (s.drop k).take n := by
     show (List.range n).map (byteOf ((r.env m (zVars z)).load 0
-      (72 + k + (BitVec.ofNat 64 (20 * z)).toNat) n)) = _
+      (512 + k + (BitVec.ofNat 64 (20 * z)).toNat) n)) = _
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 20 * z < 2 ^ 64 by omega)]
     have hs' := BytesAt.slice hsib k n
-    rw [r.off_add, show 72 + 20 * z + k = 72 + k + 20 * z by omega] at hs'
+    rw [r.off_add, show 512 + 20 * z + k = 512 + k + 20 * z by omega] at hs'
     exact bytes_load hs' (by simp [hs]; omega) hn
   cases nodeFirst <;> cases hc : bitC.eval (r.env m (zVars z)) <;>
     simp only [Bool.false_eq_true, Bool.true_eq_false, ↓reduceIte] at hw ⊢ <;>
