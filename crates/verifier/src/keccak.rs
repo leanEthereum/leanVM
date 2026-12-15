@@ -35,7 +35,7 @@ const PIECE_LANE: usize = 2;
 /// its first cell's two limbs and its second cell's low 32 bits.
 pub const VALUE_BYTES: usize = 20;
 /// The bits of the piece, the value's bytes past its first two limbs.
-pub const PIECE_BITS: usize = 8 * (VALUE_BYTES - 16);
+const PIECE_BITS: usize = 8 * (VALUE_BYTES - 16);
 /// Under `val`, the value slot `x_s` gives input bytes `VALUE_AT[s]..VALUE_AT[s] + VALUE_BYTES`, one run over both
 /// cells, after a hash's 20-byte parameter and 22-byte address.
 pub const VALUE_AT: [usize; 2] = [42, 42 + VALUE_BYTES];

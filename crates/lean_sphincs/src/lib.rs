@@ -10,11 +10,11 @@
 //! hashes `P | A | M | counter` under an address type of its own (the `hash` and `wots` modules).
 //!
 //! A key keeps the first `2^10` leaves of the top tree ([`KEPT_HEIGHT`]), and the nodes above them are surrogates,
-//! secrets of the key: an idea from Conduition's hypertree pruning. `SK.seed`, 32 bytes, is the only secret: one
-//! SHAKE256 call on it, under the scheme's tag, `b = 10` and the `KEYS` address, gives `PK.seed` and a 32-byte
-//! `SK.prf`, and one call per one-time key, per FORS tree and for the surrogates gives their secrets. Key generation
-//! builds the kept part of the top tree for `PK.root` ([`key_gen`]). Signing builds it again, searches a randomizer
-//! whose index lands in it, then builds the FORS instance and the two trees below ([`sign`]).
+//! values the seed derives and every signature publishes, an idea from Conduition's hypertree pruning. `SK.seed`, 32
+//! bytes, is the only secret: one SHAKE256 call on it, under the scheme's tag, `b = 10` and the `KEYS` address, gives
+//! `PK.seed` and a 32-byte `SK.prf`, and one call per one-time key, per FORS tree and for the surrogates gives their
+//! values. Key generation builds the kept part of the top tree for `PK.root` ([`key_gen`]). Signing builds it again,
+//! searches a randomizer whose index lands in it, then builds the FORS instance and the two trees below ([`sign`]).
 //!
 //! The default `std` feature provides [`key_gen`] and [`sign`]. Verification works without std, and allocates nothing.
 

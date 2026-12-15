@@ -344,6 +344,10 @@ fn lean_sphincs_witness_is_the_native_verification() {
 /// A leaf of both schemes, each list in its own region, with no blobs and so no root. One leanSPHINCS pubkey signs
 /// two messages, the repeat the statement allows: two claims, ordered by the pair, each needing its own signature.
 /// Generated here rather than cached, the cache holding one message per pubkey.
+///
+/// A placed `KECCAK` write keeps its cells' other bytes, which a proof leaves to the prover in a cell nothing wrote
+/// before, and the prover's check of unwritten reads does not see them: the leaf's run reads none of them unless a
+/// write or a `KECCAK` read pins it (`Execution::free_byte_reads`).
 #[test]
 fn aggregate_mixed_leaf() {
     let secret_key = [77; lean_sphincs::SECRET_KEY_LEN];
@@ -353,7 +357,14 @@ fn aggregate_mixed_leaf() {
         let signed: lean_sphincs::Message = std::array::from_fn(|i| tag.wrapping_mul(i as u8 + 1));
         sphincs.push((public_key, signed, lean_sphincs::sign(&secret_key, &signed)));
     }
-    let leaf = prove(&[], &get_signers::<StableProver>(3), &sphincs);
+    let streams = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let keep = std::rc::Rc::clone(&streams);
+    let keep: Forgery = Box::new(move |hints: &mut Hints| *keep.borrow_mut() = hints.0.clone());
+    let leaf = aggregate_forged(keep, &[], get_signers::<StableProver>(3), sphincs, &[]).expect("aggregates");
+    assert!(leaf.1.verify(&leaf.0), "verifies");
+    let public = statement_digest(&leaf.0, &leaf.1.defer);
+    let run = execute(unified_guest(), &streams.take(), public).expect("the leaf's run");
+    assert_eq!(run.free_byte_reads, [], "kept bytes of a placed write read unpinned");
     assert_eq!((leaf.0.lean_xmss.len(), leaf.0.lean_sphincs.len()), (3, 5));
     assert_eq!(leaf.0.lean_xmss[0].1, message());
     assert_eq!(leaf.0.da_commitment, None);
@@ -368,7 +379,8 @@ fn aggregate_mixed_leaf() {
 fn bit(b: u32) -> F192 {
     match b {
         0..64 => F192::new(1 << b, 0, 0),
-        _ => F192::new(0, 1 << (b - 64), 0),
+        64..128 => F192::new(0, 1 << (b - 64), 0),
+        _ => F192::new(0, 0, 1 << (b - 128)),
     }
 }
 
@@ -648,7 +660,7 @@ fn forge_claim_hint(scheme: &'static str, stream: &'static str, k: usize, value:
 /// root's last bytes and `R`'s last bytes are each below `2^32`, so in `K`, as a value slot's second cell: a value past
 /// `2^32` declared as the claim the guest writes from it, or outside `K` beside the claim's own cells. Every other value
 /// is in `K` (`assert_in_k`), one outside it beside the claim's own cells, as a claim cell outside `K` fails the list's
-/// hash.
+/// hash. A value with its top limb set (bit 128) fails the same check, `R`'s first 16 bytes included.
 #[test]
 fn forged_claim_cells_are_rejected() {
     let (lean_xmss, lean_sphincs) = (
@@ -671,7 +683,14 @@ fn forged_claim_cells_are_rejected() {
         run(honest).expect("the claim's own cells");
         let words = (0..6).map(|k| (claim, k, 32, true));
         let limbs = (0..CLAIM_HINT).map(|k| (claim, k, 64, k < 6));
-        let cases = words.chain(limbs).chain([(rand, 1, 32, true), (rand, 1, 64, true)]);
+        let tops = (0..CLAIM_HINT).map(|k| (claim, k, 128, k < 6));
+        let rands = [
+            (rand, 1, 32, true),
+            (rand, 1, 64, true),
+            (rand, 0, 128, true),
+            (rand, 1, 128, true),
+        ];
+        let cases = words.chain(limbs).chain(tops).chain(rands);
         for (stream, k, b, ranged) in cases {
             let forgery = Box::new(move |hints: &mut Hints| {
                 let value = hints.entry_mut(stream, 0)[k] + bit(b);

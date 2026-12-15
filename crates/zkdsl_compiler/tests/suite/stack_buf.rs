@@ -450,6 +450,34 @@ fn keccak_row_place_14_writes_three_cells() {
     assert!(error.contains("a keccak writes a cell it reads"), "{error}");
 }
 
+/// Reads the executor would refuse at run time are compile errors: under `val` message cells 3 and 4, wholly value
+/// bytes, must be a literal 0 or a frame cell a literal 0 was stored into, and without `val` a value slot, which then
+/// must read zero, cannot be named.
+#[test]
+fn keccak_row_reads_that_must_be_zero() {
+    let row = |cell3: &str, cell4: &str| {
+        format!(
+            "def main():\n    s = StackBuf(2)\n    z = StackBuf(4)\n    z[0] = 0\n    z[1] = 5\n    out = StackBuf(2)\n    keccak_row([1, 2, 3, {cell3}, {cell4}, z[1], z[2], z[3], 0], out, x0=s, val=1, place=0)\n    return\n"
+        )
+    };
+    let _ = compile(&parse(&row("0", "z[0]")).expect("parse"));
+    let _ = compile(&parse(&row("z[0]", "0")).expect("parse"));
+    for (cell3, cell4, c) in [("s[0]", "0", 3), ("0", "z[1]", 4), ("1", "0", 3)] {
+        let error = compile_error(&row(cell3, cell4));
+        assert!(
+            error.contains(&format!("reads message cell {c} as value bytes")),
+            "{error}"
+        );
+    }
+    for slot in ["x0=s", "x1=[0, 0]"] {
+        let source = format!(
+            "def main():\n    s = StackBuf(2)\n    out = StackBuf(2)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, {slot}, two=1)\n    return\n"
+        );
+        let error = compile_error(&source);
+        assert!(error.contains("is read only under val=1"), "{slot}: {error}");
+    }
+}
+
 #[test]
 #[should_panic(expected = "keccak_row's flags write a 2-cell out, got 3 cells")]
 fn keccak_row_out_longer_than_written_is_rejected() {

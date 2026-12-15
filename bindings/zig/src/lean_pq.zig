@@ -15,6 +15,11 @@ const c = @cImport({
     @cInclude("lean_pq_native.h");
 });
 
+comptime {
+    // Referenced, so linking another ABI revision fails here.
+    _ = &c.lpq_abi_2;
+}
+
 pub const message_len = 40;
 pub const public_key_len = 40;
 pub const seed_len = 32;
@@ -26,7 +31,7 @@ pub const vrf_root_len = 36;
 /// The slot's 36-byte secret, then its leaf's 32 36-byte siblings.
 pub const vrf_proof_len = 1188;
 /// The most child aggregates one `Aggregate.create` call accepts.
-pub const max_children = 16;
+pub const max_children = c.LPQ_MAX_CHILDREN;
 
 pub const PublicKey = [public_key_len]u8;
 pub const Message = [message_len]u8;
