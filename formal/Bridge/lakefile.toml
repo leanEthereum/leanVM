@@ -1,7 +1,9 @@
 name = "bridge"
 version = "0.1.0"
+# The leanVM verifier's libraries (`BridgeNativeVm`, `VmAsmStatement`, `NativeRustcVm{Arm,X64}Code`) are left out:
+# `Proofs/lean_vm_asm` builds them as it imports them, and the signature job does not need them.
 defaultTargets = ["BridgeElf", "BridgeRustcIngest", "BridgeNative", "SphincsAsmStatement", "XmssAsmStatement", "NativeRustcArmCode",
-  "NativeRustcX64Code", "BridgeNativeVm", "VmAsmStatement", "NativeRustcVmArmCode", "NativeRustcVmX64Code"]
+  "NativeRustcX64Code"]
 
 [leanOptions]
 warningAsError = true

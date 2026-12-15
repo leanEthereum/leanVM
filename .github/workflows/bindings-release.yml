@@ -64,6 +64,7 @@ jobs:
     name: leanVM proofs and ELF verifiers
     uses: ./.github/workflows/vm-asm-proofs.yml
     with:
+      hosted: true
       cold: true
 
   elf-verifier-aarch64:

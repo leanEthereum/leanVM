@@ -18,6 +18,12 @@ on:
         description: Replay every module through the kernel
         type: boolean
         default: false
+      # A release checks its proofs and builds its checkers on GitHub's runners, from nothing (`cold`): it trusts
+      # neither EF's self-hosted runners nor a Lake build that they saved.
+      hosted:
+        description: Run on GitHub's runners, never the self-hosted ones
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,18 +37,21 @@ jobs:
   proofs:
     # Skip here, not at the caller, to keep the check name `lean-vm-asm-formalization / proofs`.
     if: inputs.run
-    runs-on: ubuntu-latest
+    # On EF DevOps' self-hosted runners (`self-hosted-ghr`: one ephemeral machine per job), in their largest size, as
+    # `sig-asm-proofs.yml`. A release (`hosted`) stays on GitHub's.
+    runs-on: ${{ !inputs.hosted && fromJSON('["self-hosted-ghr", "size-xl-x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
+      # Lake starts a Lean process per worker thread, whatever its memory: one per core passes the runner's memory.
+      - name: Bound the Lean processes
+        if: runner.environment == 'self-hosted'
+        run: echo "LEAN_NUM_THREADS=12" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: llvm-tools
       - name: Install native ELF and trace tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang llvm-19 gdb
-          echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" clang llvm gdb'
       - name: Test the scanners
         run: |
           formal/tools/test-statement-scan.sh
