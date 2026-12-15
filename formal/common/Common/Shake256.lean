@@ -21,8 +21,6 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 open LeanVM.Protocol.KeccakHash (rate absorbBlockWith wordBytes)
 
-open LeanVM.Protocol.KeccakHash (rate absorbBlockWith wordBytes)
-
 /-- SHAKE256's last block: the remaining `0` to `135` bytes, `0x1F` after them, zeros, and `0x80`
 XORed into the block's last byte. -/
 def shakePadBlock (remainingBytes : List UInt8) : List UInt8 :=
