@@ -54,7 +54,6 @@ def AggregateSoundVcv (guestWitnessDecoder : LeanVM.CostMachine.Program)
       outcome.accepted ∧ outcome.program = Guest.guestProgram ∧
       publicInputDigest outcome.input =
         statementDigest (deployedIv Guest.guestProgram) statement ∧
-      statement.deferredClaim.Holds (bytecodeWords Guest.guestProgram) ∧
       ¬ ∃ execution : Execution outcome.program, ∃ decoding : Decoding,
         extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
         CostMachine.output guestWitnessDecoder (guestWitnessDecoderBudget execution)

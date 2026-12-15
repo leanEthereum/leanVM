@@ -117,7 +117,7 @@ theorem LeanVM.corollaries_of_theorems {extractorProgram decoderProgram : LeanVM
   aggregateSound := by
     intro A Q hA
     refine le_trans (Rpm.Pr_mono _ ?_) (h.leanVmKnowledgeSoundness A Q hA)
-    rintro ⟨prog, input, π, b, T⟩ ⟨s, hb, hprog, hpub, -, hno⟩
+    rintro ⟨prog, input, π, b, T⟩ ⟨s, hb, hprog, hpub, hno⟩
     dsimp only at hprog
     subst hprog
     refine ⟨hb, ?_⟩

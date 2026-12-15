@@ -34,9 +34,7 @@ def ExplainsStatement (statement : NodeStatement) (decoding : Decoding) : Prop :
 /-- **The outer verifier's acceptance, explained.** In the random-permutation experiment of
 `LeanVmSoundness.lean`, the adversary, querying `π` and `π⁻¹`, outputs a proof. The event: the verifier
 accepts it as a proof of the guest program on the digest, under the deployed IV, of a statement
-`statement` whose deferred claim holds of the guest program's bytecode
-(`BytecodeClaim.Holds`, as the deployed outer verifier checks by recomputing it), and yet
-the execution the knowledge extractor `extractor` reads off the adversary's transcript and the
+`statement`, and yet the execution the knowledge extractor `extractor` reads off the adversary's transcript and the
 proof does not explain `statement`: no execution is extracted, or the decoder program
 `guestWitnessDecoder`, run on it within its budget (`GuestSoundness.lean`), outputs the encoding of no
 decoding that explains `statement` (`ExplainsStatement`). It composes `KnowledgeSoundness`,
@@ -52,7 +50,6 @@ def AggregateSound (guestWitnessDecoder : LeanVM.CostMachine.Program)
       outcome.accepted ∧ outcome.program = Guest.guestProgram ∧
       publicInputDigest outcome.input =
         statementDigest (deployedIv Guest.guestProgram) statement ∧
-      statement.deferredClaim.Holds (bytecodeWords Guest.guestProgram) ∧
       ¬ ∃ execution : Execution outcome.program, ∃ decoding : Decoding,
         extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
         CostMachine.output guestWitnessDecoder (guestWitnessDecoderBudget execution)
@@ -115,8 +112,8 @@ namespace Security
 programs (two parameters of the same type: every use names them). -/
 structure Corollaries
     (leanVmKnowledgeExtractor guestWitnessDecoder : LeanVM.CostMachine.Program) : Prop where
-  /-- An accepted proof of the leanISA guest program on the digest of `s` under the deployed IV,
-  `s`'s deferred claim holding, is explained by the execution the extractor program extracts (the
+  /-- An accepted proof of the leanISA guest program on the digest of `s` under the deployed IV is
+  explained by the execution the extractor program extracts (the
   decoder program outputs, on it, the encoding of that IV, `s` and a witness holding `s`) or by a
   Keccak-256 collision, except with the bound of `leanVmKnowledgeSoundness`: from
   `leanVmKnowledgeSoundness`, `guestKnowledgeSoundness` and `statementDigestBinds`. Claims held
