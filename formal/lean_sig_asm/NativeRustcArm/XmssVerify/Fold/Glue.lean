@@ -71,15 +71,15 @@ variable {r : Run}
 theorem length_sib {z : Nat} (hz : z < 32) : (sib r z).length = 20 := by
   have hl : z < r.sig.path.length := by rw [length_path]; exact hz
   rw [sib, getD_eq_getElem' _ _ hl]
-  exact SigMemBytes.length_path_mem r.e r.sigB r.hsig _ (List.getElem_mem hl)
+  exact SigMemBytes.length_path_mem r.sigB r.hsig _ (List.getElem_mem hl)
 
 /-- **Path node `z`** at `512 + 20 z`. -/
 theorem sib_bytes {m : MachineData} (h : r.Inputs m) {z : Nat} (hz : z < 32) :
     BytesAt m.dmem (r.off (512 + 20 * z)) (sib r z) := by
   have hs := BytesAt.slice h.2 (20 * z) 20
   rw [r.off_add] at hs
-  rw [sib, show r.sig = Signature.fromBytes r.e r.sigB from rfl,
-    ← SigMemBytes.sigMem_node r.e r.sigB r.hsig hz]
+  rw [sib, show r.sig = Signature.fromBytes r.sigB from rfl,
+    ← SigMemBytes.sigMem_node r.sigB r.hsig hz]
   exact hs
 
 /-- The key's root, its first 20 bytes, at `472`. -/
