@@ -5,13 +5,13 @@ public import NativeRustcX64.XmssVerify.Chains.Steps
 /-!
 # The chains' loop on x86-64: the blocks indexed by the chain
 
-`b12` reads chain `i`'s digit at `1880 + i` and value at `3824 + 18 i` by index (the executor's
-bounds on `i` and `9 i`), spills `i` at `168` and `9 i` at `344`, and goes to `b11` for a digit
-above 2, else through `b13` (`be32 i` at `164`) to the steps (`seg_b12`). `b11` stores the chain's
-end at `1952 + 18 i` (its own region, the frame's first 1952 bytes region 0) and goes on with chain
-`i + 1` or, after chain 71, to `b45` (`seg_b11`). What such a block changes (`written_two`) and
+`b12` reads chain `i`'s digit at `72 + i` and value at `4976 + 20 i` by index (the executor's
+bounds on `i` and `5 i`), spills `i` at `232` and `5 i` at `264`, and goes to `b11` for a digit
+above 2, else through `b13` (`be32 i` at `152`) to the steps (`seg_b12`). `b11` stores the chain's
+end at `2736 + 20 i` (its own region, the frame's first 2736 bytes region 0) and goes on with chain
+`i + 1` or, after chain 79, to `b45` (`seg_b11`). What such a block changes (`written_two`) and
 keeps (`KeepRest.of_change`); the frame's addresses (`off_add_ofInt`); the indexed reads
-(`nine_eval`, `bytes_loadx`, `split18`); the digit (`load_one`, `zext8`, `digit_cond`).
+(`five_eval`, `bytes_loadx`, `split20`); the digit (`load_one`, `zext8`, `digit_cond`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Chains
@@ -67,10 +67,10 @@ theorem drop_take_one {x : List UInt8} {i : Nat} (hi : i < x.length) :
   rw [List.drop_eq_getElem_cons hi, List.take_succ_cons, List.take_zero, List.getD_eq_getElem?_getD,
     List.getElem?_eq_getElem hi, Option.getD_some]
 
-/-- An 18-byte value as `b12` copies it: two words and two bytes. -/
-theorem split18 (v : List UInt8) (h : v.length = 18) :
-    v = v.take 8 ++ ((v.drop 8).take 8 ++ (v.drop 16).take 2) := by
-  conv_lhs => rw [← List.take_of_length_le (show v.length ≤ 8 + (8 + 2) by omega)]
+/-- A 20-byte value as `b12` copies it: two words and a double word. -/
+theorem split20 (v : List UInt8) (h : v.length = 20) :
+    v = v.take 8 ++ ((v.drop 8).take 8 ++ (v.drop 16).take 4) := by
+  conv_lhs => rw [← List.take_of_length_le (show v.length ≤ 8 + (8 + 4) by omega)]
   rw [List.take_add, List.take_add, List.drop_drop]
 
 theorem load_one [Labels] {env : Env} {r off : Nat} {b : UInt8}
@@ -80,11 +80,11 @@ theorem load_one [Labels] {env : Env} {r off : Nat} {b : UInt8}
   show BitVec.ofInt 64 (0 * 256 + (b.toNat : Int)) = _
   simp
 
-/-- `9 i`, from RAX the chain `i`. -/
-theorem nine_eval [Labels] {env : Env} {i : Nat}
-    (h : env.regs .rax = BitVec.ofNat 64 i) : nine.eval env = BitVec.ofNat 64 (9 * i) := by
+/-- `5 i`, from RAX the chain `i`. -/
+theorem five_eval [Labels] {env : Env} {i : Nat}
+    (h : env.regs .rax = BitVec.ofNat 64 i) : five.eval env = BitVec.ofNat 64 (5 * i) := by
   show BinOp.apply .add .W64 (env.regs .rax) (BinOp.apply .mul .W64 (env.regs .rax)
-    (BitVec.ofNat 64 8)) = _
+    (BitVec.ofNat 64 4)) = _
   rw [h]
   simp only [BinOp.apply, low_W64, ext_W64]
   apply BitVec.eq_of_toNat_eq
@@ -122,8 +122,8 @@ theorem bytes_loadx {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 6
 frame's `a₁ .. a₁ + n₁`)** changes only those bytes. -/
 theorem written_two {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
     (hwf : env.WF) (hpre : r.Pre) {n0 a1 n1 : Nat} (h0 : env.regions[0]? = some (r.base, n0))
-    (h1 : env.regions[1]? = some (r.off a1, n1)) {a n : Nat} (ha : a + n ≤ 5192)
-    (ha1 : a1 + n1 ≤ 5192)
+    (h1 : env.regions[1]? = some (r.off a1, n1)) {a n : Nat} (ha : a + n ≤ 6648)
+    (ha1 : a1 + n1 ≤ 6648)
     (hall : S.mem.all (fun w ↦ (w.r == 0 && decide (a ≤ w.off) && decide (w.off + w.n ≤ a + n)) ||
       (w.r == 1 && decide (w.off + w.n ≤ n1))) = true) :
     SameOutside env.mem0 m'.dmem (fun p ↦ InRange (r.off a) n p ∨ InRange (r.off a1) n1 p) := by
@@ -162,22 +162,20 @@ theorem regIs_same {m m' : MachineData} {y : Reg64} (he : m'.regs.get64 y = m.re
 
 omit [Labels] in
 /-- **A change of the frame's bytes** where `R` says keeps the kept bytes, where `R` misses them. -/
-theorem KeepRest.of_change {x E : List UInt8} (hx : x.length = 72) {m m' : MachineData}
+theorem KeepRest.of_change {x E : List UInt8} (hx : x.length = 80) {m m' : MachineData}
     (hK : KeepRest r x E m) {R : BitVec 64 → Prop} (hout : SameOutside m.dmem m'.dmem R)
-    (hR : ∀ o, o < 5192 → ((56 ≤ o ∧ o < 96) ∨ (160 ≤ o ∧ o < 164) ∨ (336 ≤ o ∧ o < 344) ∨
-      (1880 ≤ o ∧ o < 1952) ∨ (1952 ≤ o ∧ o < 1952 + E.length) ∨ (3248 ≤ o ∧ o < 5142)) →
-      ¬R (r.off o))
-    (hE : E.length ≤ 1296) : KeepRest r x E m' := by
-  obtain ⟨⟨i1, i2⟩, h160, h336, h92, hxa, hEa⟩ := hK
-  have hkb : ∀ {o : Nat} {bs : List UInt8}, ((56 ≤ o ∧ o + bs.length ≤ 96) ∨
-      (160 ≤ o ∧ o + bs.length ≤ 164) ∨ (336 ≤ o ∧ o + bs.length ≤ 344) ∨
-      (1880 ≤ o ∧ o + bs.length ≤ 1952) ∨ (1952 ≤ o ∧ o + bs.length ≤ 1952 + E.length) ∨
-      (3248 ≤ o ∧ o + bs.length ≤ 5142)) →
+    (hR : ∀ o, o < 6648 → ((12 ≤ o ∧ o < 16) ∨ (72 ≤ o ∧ o < 152) ∨ (160 ≤ o ∧ o < 200) ∨
+      (2736 ≤ o ∧ o < 2736 + E.length) ∨ (4336 ≤ o ∧ o < 6600)) → ¬R (r.off o))
+    (hE : E.length ≤ 1600) : KeepRest r x E m' := by
+  obtain ⟨⟨i1, i2⟩, h12, hxa, hEa⟩ := hK
+  have hkb : ∀ {o : Nat} {bs : List UInt8}, ((12 ≤ o ∧ o + bs.length ≤ 16) ∨
+      (72 ≤ o ∧ o + bs.length ≤ 152) ∨ (160 ≤ o ∧ o + bs.length ≤ 200) ∨
+      (2736 ≤ o ∧ o + bs.length ≤ 2736 + E.length) ∨ (4336 ≤ o ∧ o + bs.length ≤ 6600)) →
       BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs := fun {o} {bs} ho h ↦
     bytesAt_of_sameOutside h hout fun i hi hp ↦ by
       rw [Run.off_add] at hp
       exact hR (o + i) (by omega) (by omega) hp
-  refine ⟨⟨hkb ?_ i1, hkb ?_ i2⟩, hkb ?_ h160, hkb ?_ h336, hkb ?_ h92, hkb ?_ hxa, hkb ?_ hEa⟩ <;>
+  refine ⟨⟨hkb ?_ i1, hkb ?_ i2⟩, hkb ?_ h12, hkb ?_ hxa, hkb ?_ hEa⟩ <;>
     (try simp only [r.hpk, length_sigMemR, NativeRustc.length_wordBytes, length_u32Bytes,
       length_be32, hx]) <;> omega
 
