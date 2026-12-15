@@ -232,7 +232,7 @@ variable {rd : Reader} {bb p : E}
 theorem stream_claim :
     (List.range 13).map (fun j => sphHonest pk m σ rd bb p (.h j)) =
       Prover.claimHint (shRoot pk) (shP pk) (shMsg m) :=
-  map_getD_range' _ 0 (by rw [claimHint_eq]; rfl)
+  map_getD_range' _ 0 (by rw [shClaimHint_eq]; rfl)
 
 theorem stream_rand :
     (List.range 2).map (fun j => sphHonest pk m σ rd bb p (.rnd j)) = Prover.randomizerHint (shR σ) :=

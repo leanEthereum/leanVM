@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.XmssHonestData
 public import LeanVM.Guest.B1.Sig.XmssRef
+public import LeanVM.Guest.B1.Sig.RowHonest
 public import LeanVM.Guest.B1.Sig.KeyStream
 public import LeanVM.Guest.Value.KeccakSponge
 import LeanVM.Guest.Value.Tower
@@ -39,10 +40,7 @@ open HashSig LeanXmss
 
 @[expose] public section
 
-/-! ## Memory words -/
-
-/-- The word memory holds at `g^i`, `0` where it holds none. -/
-def memWord (rd : Reader) (i : ℕ) : E := (rd (addressOfIndex i)).getD 0
+/-! ## Memory words (`memWord`, `RowHonest`) -/
 
 /-- The range check of `g^a` under `g^255`: its complement, then the words memory holds at both. -/
 def rangeW (rd : Reader) (a j : ℕ) : E :=

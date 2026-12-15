@@ -60,7 +60,7 @@ theorem yW_eq' : yW = y := rfl
 
 theorem word_limb2 (n k : ℕ) : (word n k).limb 2 = 0 := rfl
 
-theorem isInK_word (n : ℕ) : IsInK (word n 0) := ofK_isInK (K.ofBits n)
+theorem shIsInK_word (n : ℕ) : IsInK (word n 0) := ofK_isInK (K.ofBits n)
 
 theorem isInK_getD' {l : List E} (h : ∀ x ∈ l, IsInK x) (i : ℕ) : IsInK (l.getD i 0) := by
   rw [List.getD_eq_getElem?_getD]
@@ -117,8 +117,8 @@ theorem shH_inK (k : ℕ) : IsInK (shHintE pk m k) := by
   rw [shHintE_get]
   refine isInK_getD' ?_ k
   simp only [hintList, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-  exact ⟨isInK_word _, isInK_word _, isInK_word _, isInK_word _, isInK_word _, isInK_word _,
-    isInK_word _, isInK_word _, isInK_word _, isInK_word _, isInK_word _, isInK_word _, isInK_word _⟩
+  exact ⟨shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _,
+    shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _⟩
 
 theorem shH_tail {i : ℕ} (hi : i < 6) : SlotTail (shHintE pk m i) := by
   have hw := shHint_words (pk := pk) (m := m) (σ := sig0)
@@ -139,7 +139,7 @@ theorem shEdge_word {j : ℕ} (hj : j < 8) : ∃ e < 2 ^ 64, shEdgeE pk m σ j =
 theorem shEdge_inK {j : ℕ} (hj : j < 8) : IsInK (shEdgeE pk m σ j) := by
   obtain ⟨e, -, h⟩ := shEdge_word (pk := pk) (m := m) (σ := σ) hj
   rw [h]
-  exact isInK_word _
+  exact shIsInK_word _
 
 theorem shJunk0_word : ∃ n < 2 ^ 32, shJunk pk m σ 0 = word n 0 := by
   have e : shJunk pk m σ 0 = Prover.lowBytesWord (((shDigest pk m σ).drop 27).take 4) := rfl

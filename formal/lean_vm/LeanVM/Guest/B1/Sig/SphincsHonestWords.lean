@@ -291,7 +291,7 @@ def hintList (h : Hint) : List E :=
     word h.l0 0, word h.l1 0, word (h.m 0) 0, word (h.m 1) 0, word (h.m 2) 0, word (h.m 3) 0,
     word (h.m 4) 0]
 
-theorem claimHint_eq : Prover.claimHint (shRoot pk) (shP pk) (shMsg m) = hintList (shHint pk m) := by
+theorem shClaimHint_eq : Prover.claimHint (shRoot pk) (shP pk) (shMsg m) = hintList (shHint pk m) := by
   have hP := length_shP (pk := pk)
   have hR := length_shRoot (pk := pk)
   have hM := length_shMsg (m := m)
@@ -299,7 +299,7 @@ theorem claimHint_eq : Prover.claimHint (shRoot pk) (shP pk) (shMsg m) = hintLis
     List.take_of_length_le, hR]
 
 theorem shHintE_get (i : ℕ) : shHintE pk m i = (hintList (shHint pk m)).getD i 0 := by
-  rw [shHintE, claimHint_eq]
+  rw [shHintE, shClaimHint_eq]
 
 theorem shRndE_one : shRndE σ 1 = word (leNat ((shR σ).drop 16)) 0 := by
   have hR := length_shR (σ := σ)
