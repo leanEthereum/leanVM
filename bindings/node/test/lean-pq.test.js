@@ -11,12 +11,14 @@ test('signs and verifies with both schemes', async () => {
 
   const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(seed(1), 4, 9)
   const xmssSignature = await xmssKey.sign(message, 7)
-  assert.equal(xmssSignature.length, 2260)
-  // The signature verifies at its leaf index, given beside its bytes, only.
-  lpq.xmssVerify(xmssKey.publicKey, message, 7, xmssSignature)
-  assert.throws(() => lpq.xmssVerify(xmssKey.publicKey, other, 7, xmssSignature), /leanXMSS/)
-  assert.throws(() => lpq.xmssVerify(xmssKey.publicKey, message, 8, xmssSignature), /at leaf index 8 does not verify/)
-  assert.throws(() => lpq.xmssVerify(xmssKey.publicKey, message, 2 ** 32, xmssSignature), /leaf index must be an integer/)
+  assert.equal(xmssSignature.length, 2264)
+  lpq.xmssVerify(xmssKey.publicKey, message, xmssSignature)
+  assert.throws(() => lpq.xmssVerify(xmssKey.publicKey, other, xmssSignature), /leanXMSS/)
+  // The signature's first four bytes are its leaf index, little-endian: another one does not verify.
+  assert.equal(xmssSignature.readUInt32LE(0), 7)
+  const moved = Buffer.from(xmssSignature)
+  moved.writeUInt32LE(8, 0)
+  assert.throws(() => lpq.xmssVerify(xmssKey.publicKey, message, moved), /at leaf index 8 does not verify/)
 
   // The key signs at its range only, and an empty range is refused.
   assert.deepEqual([xmssKey.firstLeafIndex, xmssKey.lastLeafIndex], [4, 9])
@@ -44,7 +46,7 @@ test('signs at the last leaf index', async () => {
   const last = 2 ** 32 - 1
   const key = await lpq.XmssSecretKey.fromSeedPruned(seed(1), last - 1, last)
   assert.deepEqual([key.firstLeafIndex, key.lastLeafIndex], [last - 1, last])
-  lpq.xmssVerify(key.publicKey, message, last, await key.sign(message, last))
+  lpq.xmssVerify(key.publicKey, message, await key.sign(message, last))
 })
 
 test('round trips secret keys through bytes', async () => {
@@ -53,7 +55,7 @@ test('round trips secret keys through bytes', async () => {
   const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(seed(3), 0, 15)
   const xmssRestored = await lpq.XmssSecretKey.fromSeedPruned(xmssKey.toBytes(), 0, 15)
   assert.deepEqual(xmssRestored.publicKey, xmssKey.publicKey)
-  lpq.xmssVerify(xmssKey.publicKey, message, 9, await xmssRestored.sign(message, 9))
+  lpq.xmssVerify(xmssKey.publicKey, message, await xmssRestored.sign(message, 9))
 
   const sphincsKey = await lpq.SphincsSecretKey.fromSeed(seed(4))
   const sphincsBytes = sphincsKey.toBytes()
@@ -74,7 +76,7 @@ test('loads a leanXMSS key from its tree cache', async () => {
   assert.deepEqual(loaded.cacheToBytes(), cache)
   const signature = await loaded.sign(message, 3)
   assert.deepEqual(signature, await key.sign(message, 3))
-  lpq.xmssVerify(key.publicKey, message, 3, signature)
+  lpq.xmssVerify(key.publicKey, message, signature)
 
   // A truncated cache, a tampered one, or another key's is refused.
   const tampered = Buffer.from(cache)
@@ -105,15 +107,17 @@ test('setup keeps its first thread count', async () => {
   await assert.rejects(lpq.setup(1), /already started with 0 threads, not 1/)
 })
 
-test('aggregation refuses a missing or non-number leaf index', async () => {
+test('aggregates a leaf index of four bytes and refuses another one', async () => {
+  // The known answer's leaf index: it needs four bytes and has bit 31 set.
+  const leaf = 0xa5c37e19
   const message = Buffer.alloc(40, 0x11)
-  const key = await lpq.XmssSecretKey.fromSeedPruned(seed(5), 0, 15)
-  const signature = await key.sign(message, 0)
-  const entry = { publicKey: key.publicKey, message, signature }
-  await assert.rejects(lpq.aggregate({ xmss: [entry] }), /leafIndex/)
-  for (const leafIndex of ['0', null, undefined, 0n, {}]) {
-    await assert.rejects(lpq.aggregate({ xmss: [{ ...entry, leafIndex }] }), /leafIndex|leaf index/)
-  }
+  const key = await lpq.XmssSecretKey.fromSeedPruned(seed(5), leaf, leaf)
+  const signature = await key.sign(message, leaf)
+  assert.equal(signature.readUInt32LE(0), leaf)
+  await lpq.aggregate({ xmss: [{ publicKey: key.publicKey, message, signature }] })
+  const moved = Buffer.from(signature)
+  moved.writeUInt32LE(leaf + 1, 0)
+  await assert.rejects(lpq.aggregate({ xmss: [{ publicKey: key.publicKey, message, signature: moved }] }), /does not verify/)
 })
 
 test('aggregates both schemes recursively', async () => {
@@ -123,14 +127,14 @@ test('aggregates both schemes recursively', async () => {
   const sphincsKey = await lpq.SphincsSecretKey.fromSeed(seed(6))
 
   const left = await lpq.aggregate({
-    xmss: [{ publicKey: xmssKey.publicKey, message: first, leafIndex: 0, signature: await xmssKey.sign(first, 0) }],
+    xmss: [{ publicKey: xmssKey.publicKey, message: first, signature: await xmssKey.sign(first, 0) }],
   })
   const right = await lpq.aggregate({
     sphincs: [{ publicKey: sphincsKey.publicKey, message: first, signature: await sphincsKey.sign(first) }],
   })
   const root = await lpq.aggregate({
     children: [left, right],
-    xmss: [{ publicKey: xmssKey.publicKey, message: second, leafIndex: 1, signature: await xmssKey.sign(second, 1) }],
+    xmss: [{ publicKey: xmssKey.publicKey, message: second, signature: await xmssKey.sign(second, 1) }],
   })
 
   const xmssClaims = [

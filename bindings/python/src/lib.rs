@@ -34,8 +34,8 @@ fn xmss_public_key(bytes: &[u8]) -> PyResult<xmss::PublicKey> {
     xmss::PublicKey::from_bytes(bytes).map_err(api_error)
 }
 
-fn xmss_signature(leaf_index: xmss::LeafIndex, bytes: &[u8]) -> PyResult<xmss::Signature> {
-    xmss::Signature::from_bytes(leaf_index, bytes).map_err(api_error)
+fn xmss_signature(bytes: &[u8]) -> PyResult<xmss::Signature> {
+    xmss::Signature::from_bytes(bytes).map_err(api_error)
 }
 
 fn sphincs_public_key(bytes: &[u8]) -> PyResult<sphincs::PublicKey> {
@@ -47,8 +47,6 @@ fn sphincs_signature(bytes: &[u8]) -> PyResult<sphincs::Signature> {
 }
 
 type SignedMessage = (PyBackedBytes, PyBackedBytes, PyBackedBytes);
-/// A leanXMSS signature with its public key, message and leaf index.
-type XmssSignedMessage = (PyBackedBytes, PyBackedBytes, xmss::LeafIndex, PyBackedBytes);
 type Claim = (PyBackedBytes, PyBackedBytes);
 
 #[pyclass(name = "XmssSecretKey", frozen, module = "py_lean_pq")]
@@ -360,12 +358,11 @@ fn xmss_verify(
     py: Python<'_>,
     public_key: &[u8],
     message: &[u8],
-    leaf_index: xmss::LeafIndex,
     signature: &[u8],
 ) -> PyResult<()> {
     let public_key = xmss_public_key(public_key)?;
     let message = self::message(message)?;
-    let signature = xmss_signature(leaf_index, signature)?;
+    let signature = xmss_signature(signature)?;
     py.detach(|| public_key.verify(&message, &signature))
         .map_err(api_error)
 }
@@ -420,7 +417,7 @@ fn claim_lists(xmss_claims: &[Claim], sphincs_claims: &[Claim]) -> PyResult<Clai
 fn aggregate(
     py: Python<'_>,
     children: Vec<Bound<'_, PyAggregate>>,
-    xmss: Vec<XmssSignedMessage>,
+    xmss: Vec<SignedMessage>,
     sphincs: Vec<SignedMessage>,
     xmss_claims: Option<Vec<Claim>>,
     sphincs_claims: Option<Vec<Claim>>,
@@ -431,11 +428,11 @@ fn aggregate(
         .collect::<Vec<_>>();
     let xmss = xmss
         .iter()
-        .map(|(public_key, message, leaf_index, signature)| {
+        .map(|(public_key, message, signature)| {
             Ok((
                 xmss_public_key(public_key)?,
                 self::message(message)?,
-                xmss_signature(*leaf_index, signature)?,
+                xmss_signature(signature)?,
             ))
         })
         .collect::<PyResult<Vec<_>>>()?;

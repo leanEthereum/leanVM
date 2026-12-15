@@ -22,15 +22,15 @@ const message = Buffer.alloc(40, 0x42)
 // A testnet key: XmssSecretKey.fromSeed(seed) and XmssSecretKey.generate() are the specification's.
 const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(Buffer.alloc(32, 1), 0, 1023)
 const xmssSig = await xmssKey.sign(message, 7) // at leaf index 7
-lpq.xmssVerify(xmssKey.publicKey, message, 7, xmssSig) // throws if invalid
+lpq.xmssVerify(xmssKey.publicKey, message, xmssSig) // throws if invalid
 
 const sphincsKey = await lpq.SphincsSecretKey.fromSeed(Buffer.alloc(32, 2))
 const sphincsSig = await sphincsKey.sign(message)
 lpq.sphincsVerify(sphincsKey.publicKey, message, sphincsSig)
 ```
 
-- Public keys and messages are 40-byte `Buffer`s; signatures are 2260 (leanXMSS) or 6772 (leanSPHINCS) bytes.
-- A leanXMSS signature's bytes do not hold its leaf index: keep the leaf index beside them, and pass it to `xmssVerify` and as `leafIndex` in each `xmss` entry of `aggregate`.
+- Public keys and messages are 40-byte `Buffer`s; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes.
+- A leanXMSS signature's first four bytes are its leaf index, little-endian.
 - Creating a key, `sign`, `setup`, `warmMemory`, `aggregate` and `Aggregate.fromBytes` return Promises and run off the event loop; `xmssVerify` and `sphincsVerify` are synchronous.
 - If the operating system cannot supply randomness, `XmssSecretKey.generate()` and `SphincsSecretKey.generate()` reject their Promises.
 - leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
@@ -57,7 +57,7 @@ A key is a 32-byte seed. `VrfKey.fromSeed(seed)` builds the key over the full tr
 
 ```js
 const leaf = await lpq.aggregate({
-  xmss: [{ publicKey: xmssKey.publicKey, message, leafIndex: 7, signature: xmssSig }],
+  xmss: [{ publicKey: xmssKey.publicKey, message, signature: xmssSig }],
   sphincs: [{ publicKey: sphincsKey.publicKey, message, signature: sphincsSig }],
 })
 const root = await lpq.aggregate({ children: [leaf] })
