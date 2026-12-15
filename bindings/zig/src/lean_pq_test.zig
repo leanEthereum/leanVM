@@ -160,7 +160,7 @@ test "aggregates a four-byte leaf index" {
     }}, &.{}));
     const reason = try lpq.lastError(std.testing.allocator);
     defer std.testing.allocator.free(reason);
-    try std.testing.expectEqualStrings("a raw signature is invalid", reason);
+    try std.testing.expectEqualStrings("leanXMSS input 0 (leaf index 2781052442) does not verify", reason);
 }
 
 test "aggregates recursively and round trips through bytes" {

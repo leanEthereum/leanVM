@@ -368,7 +368,7 @@ func TestAggregateAFourByteLeafIndex(t *testing.T) {
 		refused.Close()
 		t.Fatal("aggregation accepted a signature at the wrong leaf index")
 	}
-	if err.Error() != "leanpq: a raw signature is invalid" {
+	if err.Error() != "leanpq: leanXMSS input 0 (leaf index 2781052442) does not verify" {
 		t.Fatalf("aggregation refused the wrong leaf index with %q", err)
 	}
 }

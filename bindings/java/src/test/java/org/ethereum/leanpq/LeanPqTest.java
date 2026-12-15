@@ -170,7 +170,7 @@ class LeanPqTest {
             byte[] moved = signature.clone();
             moved[0]++;
             assertArrayEquals(new byte[] {0x19, 0x7E, (byte) 0xC3, (byte) 0xA5}, Arrays.copyOfRange(signature, 0, 4));
-            assertEquals("a raw signature is invalid", assertThrows(LeanPqException.class, () -> LeanPq.aggregate(
+            assertEquals("leanXMSS input 0 (leaf index 2781052442) does not verify", assertThrows(LeanPqException.class, () -> LeanPq.aggregate(
                 List.of(), List.of(new SignedMessage(key, signed, moved)), List.of())).getMessage());
         }
     }
