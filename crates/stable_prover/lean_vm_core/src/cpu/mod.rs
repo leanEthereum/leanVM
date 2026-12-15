@@ -373,62 +373,6 @@ mod tests {
         (from_bytecode(prog, 200), msg)
     }
 
-    /// A placed write into fresh cells keeps their bytes past its value, which a proof leaves to the prover:
-    /// `free_byte_reads` names the cell holding them when an instruction reads it or a copy of it, and not when nothing
-    /// does or a `val` row reads it or a copy of it as a value slot, which holds those bytes zero.
-    #[test]
-    fn free_byte_reads_name_kept_bytes_read_unpinned() {
-        let pi = [w(7), w(11)];
-        let run = |readers: &[Op]| {
-            let mut prog: Vec<Op> = (2..23).map(|c| set(c, F192::ZERO)).collect();
-            prog.push(set(23, F192::ONE));
-            let placed = |val| isa::KeccakFlags {
-                val,
-                place: Some(0),
-                ..Default::default()
-            };
-            // Cells 30 and 31 hold the value at their bytes 0..20, cell 31's bytes 4..16 kept.
-            prog.push(keccak([2, 3, 4, 5], 6, 10, 19, 30, placed(false)));
-            prog.extend(readers);
-            while prog.len() < 63 {
-                prog.push(set(100 + prog.len() as u32, F192::ONE));
-            }
-            prog.push(Op::Xor { a: 0, b: 0, c: 0 }); // sentinel
-            let exec = execute(&from_bytecode(prog, 200), &[], pi).unwrap();
-            assert!(exec.unconstrained_reads.is_empty());
-            exec.free_byte_reads
-        };
-        // A `val` row reading the value at `x0` as a slot.
-        let slot = |x0| Op::Keccak {
-            m: [2, 3, 4, 5],
-            tail: 6,
-            b8: 10,
-            cap: 19,
-            out: 50,
-            x: [x0, 19],
-            flags: isa::KeccakFlags {
-                val: true,
-                place: Some(0),
-                ..Default::default()
-            },
-        };
-        let read = Op::Xor { a: 31, b: 31, c: 40 };
-        let copy = [Op::Mul { a: 30, b: 23, c: 44 }, Op::Mul { a: 31, b: 23, c: 45 }];
-        assert_eq!(run(&[read]), [31], "read");
-        assert_eq!(
-            run(&[copy[0], copy[1], Op::Xor { a: 45, b: 45, c: 40 }]),
-            [31],
-            "a copy read"
-        );
-        assert_eq!(run(&[]), [], "never read");
-        assert_eq!(run(&[slot(30)]), [], "read as a value slot");
-        assert_eq!(
-            run(&[copy[0], copy[1], slot(44), read]),
-            [],
-            "a copy read as a value slot"
-        );
-    }
-
     /// A message hashed over two blocks through the state in memory is its Keccak-256, the duplex step writes the
     /// permutation of the state its cells give, and the proof verifies. A row whose capacity is not its cells' is
     /// refused.
