@@ -56,6 +56,8 @@ ram_rewrite eToBytes_lit
 
 ram_compile wordBytesOntoC := wordBytesOnto
 
+ram_compile xmssBytesRC := @xmssBytesR
+
 ram_compile xmssCheckRC := @xmssCheckR
 
 ram_compile sphincsCheckRC := @sphincsCheckR

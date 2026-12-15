@@ -274,7 +274,7 @@ def tabsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : E :=
 /-- `main_loop2`'s arguments after its counter (`l2Args`). -/
 def l2ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
   mwList T d L [val% «main» "meta[2]", val% «main» "lx_slots_g", val% «main» "cover",
-    val% «main» "lx_table"] ++ [tabsR T d L]
+    val% «main» "lx_table"]
 
 /-- `main_loop3`'s arguments after its counter (`l3Args`). -/
 def l3ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
