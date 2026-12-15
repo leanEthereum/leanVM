@@ -18,10 +18,10 @@ Keccak-256 over a permutation `π`), on what it shares with leanSPHINCS
 The scheme specified in https://github.com/ethereum/lean-xmss: one Merkle tree of height 32 over the `2^32` WOTS+C
 one-time keys. A leaf index `idx < 2^32` signs with key `idx`.
 
-* Secret keys, messages, public keys and signatures are 32, 40, 40 and 2260 bytes (`SecretKey`,
+* Secret keys, messages, public keys and signatures are 32, 40, 40 and 2264 bytes (`SecretKey`,
   `Message`, `PublicKey`, `Signature`); the algorithms read and write the fields
-  (`PublicKeyFields`, `SignatureFields`). A signature's bytes do not hold its leaf index: the
-  verifier takes the leaf index beside the key, the message and the signature.
+  (`PublicKeyFields`, `SignatureFields`). A signature starts with its leaf index, 4 bytes
+  little-endian, which the verifier reads from it.
 * WOTS+C: 80 chains of 4 positions. A 20-byte digest is read as 80 base-4 digits, as FIPS 205's
   `base_2b` reads them (each byte's most significant digit first), one per chain; it is a codeword
   when they sum to 160.
@@ -72,10 +72,6 @@ structure SecretKey where
   bytes : Vector UInt8 32
 deriving DecidableEq
 
-/-- A uniform secret key. -/
-def sampleSecretKey : Rpm.Coins SecretKey :=
-  SecretKey.mk <$> uniformBytes 32
-
 /-- The public key's fields, the root then `P`. -/
 structure PublicKeyFields where
   /-- The Merkle root over the key's one-time public keys. -/
@@ -102,9 +98,10 @@ def PublicKey.fields (publicKey : PublicKey) : PublicKeyFields :=
   ⟨ofLittleEndianBytes 20 (publicKey.bytes.toList.take 20),
     ofLittleEndianBytes 20 (publicKey.bytes.toList.drop 20)⟩
 
-/-- A signature's fields: the randomizer, the chain values, then the path. The leaf index is not
-among them. -/
+/-- A signature's fields: the leaf index, the randomizer, the chain values, then the path. -/
 structure SignatureFields where
+  /-- The leaf index `idx`: key `idx` signed. -/
+  leafIndex : LeafIndex
   /-- The randomizer `R0 + c` that makes the message digest a codeword. -/
   randomizer : Randomizer
   /-- Chain `i` opened to its codeword digit. -/
@@ -113,14 +110,14 @@ structure SignatureFields where
   authenticationPath : Fin logLifetime → Digest
 deriving DecidableEq
 
-/-- The fields' bytes, `rho || y_0 || ... || y_{v-1} || pi_0 || ... || pi_{h-1}`
+/-- The fields' bytes, `LE_32(idx) || rho || y_0 || ... || y_{v-1} || pi_0 || ... || pi_{h-1}`
 (the leanXMSS specification). -/
 def SignatureFields.toBytes (fields : SignatureFields) : List UInt8 :=
-  littleEndianBytes 20 fields.randomizer ++
+  littleEndianBytes 4 (.ofNat _ fields.leafIndex.val) ++ littleEndianBytes 20 fields.randomizer ++
     digestsPayload fields.chainValues ++ digestsPayload fields.authenticationPath
 
-/-- A signature's bytes, `20 (1 + v + h) = 2260`. -/
-def signatureByteCount : Nat := 20 * (1 + chainCount + logLifetime)
+/-- A signature's bytes, `4 + 20 (1 + v + h) = 2264`. -/
+def signatureByteCount : Nat := 4 + 20 * (1 + chainCount + logLifetime)
 
 /-- **A signature**: `signatureByteCount` bytes, read by `Signature.fields`, written by
 `SignatureFields.toSignature`. -/
@@ -134,8 +131,9 @@ def SignatureFields.toSignature (fields : SignatureFields) : Signature :=
 
 /-- The signature's fields, read where `SignatureFields.toBytes` writes them. -/
 def Signature.fields (signature : Signature) : SignatureFields :=
-  let bytes := signature.bytes.toList
-  ⟨ofLittleEndianBytes 20 (bytes.take 20),
+  let bytes := signature.bytes.toList.drop 4
+  ⟨⟨(ofLittleEndianBytes 4 (signature.bytes.toList.take 4)).toNat, BitVec.isLt _⟩,
+    ofLittleEndianBytes 20 (bytes.take 20),
     digestsOfPayload chainCount ((bytes.drop 20).take (20 * chainCount)),
     digestsOfPayload logLifetime (bytes.drop (20 + 20 * chainCount))⟩
 
@@ -280,28 +278,25 @@ def treeFold (parameter : PublicParameter) (key : LeafIndex) (path : Fin logLife
 
 /-! #### Verification -/
 
-/-- `Ver` on the key's and the signature's fields at leaf index `idx`: recover the leaf of key `idx`
+/-- `Ver` on the key's and the signature's fields: recover the leaf of the signature's key `idx`
 from the message, fold it and the path into a root, and compare it with the public key's. -/
-def verifyFields (publicKey : PublicKeyFields) (leafIndex : LeafIndex) (message : Message)
-    (signature : SignatureFields) : m Bool := do
-  let some leaf ← otsLeaf π publicKey.parameter publicKey.root leafIndex message
+def verifyFields (publicKey : PublicKeyFields) (message : Message) (signature : SignatureFields) :
+    m Bool := do
+  let some leaf ← otsLeaf π publicKey.parameter publicKey.root signature.leafIndex message
       signature.randomizer signature.chainValues | return false
-  let root ← treeFold π publicKey.parameter leafIndex signature.authenticationPath logLifetime leaf
+  let root ← treeFold π publicKey.parameter signature.leafIndex signature.authenticationPath
+    logLifetime leaf
   return decide (root = publicKey.root)
 
-/-- **`Ver(pk, idx, m, sigma)`**: `verifyFields` on the key's and the signature's fields, at the
-leaf index `idx` given beside them. -/
-def verify (publicKey : PublicKey) (leafIndex : LeafIndex) (message : Message)
-    (signature : Signature) : m Bool :=
-  verifyFields π publicKey.fields leafIndex message signature.fields
+/-- **`Ver(pk, m, sigma)`**: `verifyFields` on the key's and the signature's fields. -/
+def verify (publicKey : PublicKey) (message : Message) (signature : Signature) : m Bool :=
+  verifyFields π publicKey.fields message signature.fields
 
 end Verification
 
 /-- **leanXMSS verification as deployed**: over Keccak-f[1600], the hash Keccak-256. -/
-def verifyWithKeccak (publicKey : PublicKey) (leafIndex : LeafIndex) (message : Message)
-    (signature : Signature) : Bool :=
-  Id.run (Verification.verify (m := Id) LeanVM.Semantics.keccakF1600 publicKey leafIndex message
-    signature)
+def verifyWithKeccak (publicKey : PublicKey) (message : Message) (signature : Signature) : Bool :=
+  Id.run (Verification.verify (m := Id) LeanVM.Semantics.keccakF1600 publicKey message signature)
 
 namespace KeyGenerationAndSigning
 
@@ -384,13 +379,13 @@ def keygen (secretKey : SecretKey) : m PublicKey :=
   PublicKeyFields.toPublicKey <$> keygenFields π secretKey
 
 /-- `Sign` at leaf index `idx` with the secret key, `P`, `SK.prf` and the root: key `idx` signs
-`m`, and the signature carries the key's path; its fields do not hold `idx`. -/
+`m`, and the signature carries `idx` and the key's path. -/
 def signWithKeys (secretKey : SecretKey) (parameter : PublicParameter) (prfKey : List UInt8)
     (root : Digest) (leafIndex : LeafIndex) (message : Message) : m (Option SignatureFields) := do
   let some (randomizer, values) ← otsSign π parameter prfKey root leafIndex secretKey message
     | return none
   let path ← treePath π parameter secretKey leafIndex
-  return some ⟨randomizer, values, path⟩
+  return some ⟨leafIndex, randomizer, values, path⟩
 
 /-- `Sign` at leaf index `idx` on the signature's fields: derive `P`, `SK.prf` and the root as key
 generation does, then sign with them. -/
