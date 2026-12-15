@@ -98,11 +98,15 @@ pub fn set_low_memory(on: bool) {
 /// # Errors
 ///
 /// Fails when `bytes` is too large to reserve, in a process forked after the prover started, or
-/// when the library's thread does not start.
+/// when the library's thread does not start. A size above `isize::MAX` fails before the library's
+/// thread starts; a smaller one the allocator refuses fails on that thread, after which a process
+/// forked from this one cannot prove, as after [`setup`].
 pub fn warm_memory(bytes: usize) -> Result<(), Error> {
     if cfg!(not(unix)) {
         return Ok(());
     }
+    // No vector holds more: refused here, the call leaves the pool unclaimed.
+    isize::try_from(bytes).map_err(|_| Error::WarmMemory { bytes })?;
     // On the thread that allocates an aggregation's buffers.
     on_library_thread(move || {
         let mut buffer: Vec<u8> = Vec::new();
