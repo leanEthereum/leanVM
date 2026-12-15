@@ -158,7 +158,7 @@ if wants compare; then
         target=x86_64-unknown-linux-musl rustc_s="$pkg/rustc/asm/signatures-x86_64.s"
         rc=$(sed -n 's/^\tlea \(\.Lanon\.[0-9a-f.]*\)(%rip), %r15$/\1/p' "$ing" | head -n 1)
         reg=($'\tmovq %rdx, %r13' $'\tmovq %rdx, %rcx')
-        imm=($'\taddq $100, %rax' $'\taddq $101, %rax')
+        imm=($'\tmovl $84, %ecx' $'\tmovl $85, %ecx')
         cond=($'\tjne .LXmssVerify_1' $'\tje .LXmssVerify_1')
         call=($'\tcall _RNvCsndc0WgnAaH_9keccak2564hash' $'\tcall _RNvCsndc0WgnAaH_9keccak2568keccak_f')
         addend=($'\tlea '"$rc"'(%rip), %r15' $'\tlea '"$rc"'+8(%rip), %r15')
@@ -168,7 +168,7 @@ if wants compare; then
         target=aarch64-unknown-linux-musl rustc_s="$pkg/rustc/asm/signatures-aarch64.s"
         rc=$(sed -n 's/^\tadd x5, x5, :lo12:\(\.Lanon\.[0-9a-f.]*\)$/\1/p' "$ing" | head -n 1)
         frame=$(sed -n 's/^\tadd x8, x8, :lo12:\(\.Lanon\.[0-9a-f.]*\)$/\1/p' "$ing" | head -n 1)
-        reg=($'\torr x20, xzr, x2' $'\torr x20, xzr, x3')
+        reg=($'\torr x21, xzr, x2' $'\torr x21, xzr, x3')
         imm=($'\tadd x0, sp, #512' $'\tadd x0, sp, #520')
         cond=($'\tb.ne .LXmssVerify_1' $'\tb.eq .LXmssVerify_1')
         call=($'\tbl _RNvCsndc0WgnAaH_9keccak2564hash' $'\tbl _RNvCsndc0WgnAaH_9keccak2568keccak_f')
