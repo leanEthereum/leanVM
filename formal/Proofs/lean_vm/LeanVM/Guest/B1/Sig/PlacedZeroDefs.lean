@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Sig.PlacedZeroDefs
 
-  The signature functions' bad values and `main_loop2`'s chunks: what `PlacedZeroK/`'s kernel checks read and
-  `PlacedZeroFns` assembles.
+  The signature functions' bad values and `main_loop2`'s and `main_loop3`'s chunks: what `PlacedZeroK/`'s kernel
+  checks read and `PlacedZeroFns` assembles.
 -/
 
 module
@@ -201,6 +201,40 @@ noncomputable def xP : ℕ := ((anL noPins [] (xS1 xLens.length) xLast).2).getD 
 noncomputable def xT (i : ℕ) : ℕ := mask ((xAdds2.take i).flatten) ||| xP
 
 theorem xCs_length : xCs.length = 30 := by rw [xCs, pieces_length, xLens_length]
+
+/-! ### `main_loop3`'s check, in chunks
+
+Its body is cut at the top level into `lLens` and a last block (`pieces`). The analysis' pass runs over the chunks
+in turn, each from the facts the one before ends in, which the kernel writes out (`PlacedZeroK/LPass`,
+`passStep`), up to the returned facts `lP`. The check runs each chunk from `lP` itself rather than from the state
+its predecessor ends in (`chkL_chain_from`): from fewer facts a check finds every bad value it finds from more, and
+each chunk's claim (`lChunk`) says the chunk ends holding `lP` again. The last block holds the calls of
+`sp_layer` and the `ret` that pins their returned slots, whose facts the check finds there and `lP` lacks. -/
+
+/-- `l3Sm` with `sp_layer`'s pins written out (`spPins_eq`). -/
+def l3SmK (g : FnId) : List ℕ := if g = fn_idx% «sp_layer» then [4] else []
+
+/-- `main_loop3`'s statements. -/
+noncomputable abbrev lBody : List Stmt := (fn% «main_loop3»).body
+
+/-- The chunks' lengths: the statements before the first top-level `match`, then seventeen chunks of two `match`es
+each with the statements up to the next (`matchCuts`). The last block is the rest. -/
+def lLens : List ℕ := 242 :: List.replicate 17 7
+
+/-- The chunks and the last block. -/
+noncomputable def lCs : List (List Stmt) := (pieces lLens lBody).1
+
+noncomputable def lLast : List Stmt := (pieces lLens lBody).2
+
+theorem lCs_length : lCs.length = 18 := by rw [lCs, pieces_length]; rfl
+
+/-- The needs before chunk `i` (`needsL`). -/
+noncomputable def lNF (i : ℕ) : List Tag := needsL l3SmK l3Rp [] [] (lCs.take i).flatten
+
+theorem lNF_zero : lNF 0 = [] := by rw [lNF, List.take_zero, List.flatten_nil]; rfl
+
+/-- A bad value of `main_loop3` is a placed write's in `lBadIdx`. -/
+abbrev lOk (p : Tag) : Prop := p.2 = false ∧ p.1 ∈ lBadIdx.map V.n
 
 end
 

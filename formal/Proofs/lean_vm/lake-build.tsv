@@ -2,7 +2,6 @@
 LeanVM.Guest.B1.Digest.CaLoop	20.0	20.0	4300	3300	90.0
 LeanVM.Guest.B1.Digest.MonoLoop	20.0	20.0	4200	3200	100.0
 LeanVM.Guest.B1.Fs.SqueezePoint	90.0	90.0	2500	1500	540.0
-LeanVM.Guest.B1.Sig.PlacedZeroK.Loop3	40.0	40.0	10600	9800	280.0
 LeanVM.Guest.B1.Sig.PlacedZeroK.SpLayer	30.0	30.0	5100	4300	190.0
 LeanVM.Guest.B1.Sig.SphincsGlueRange	20.0	20.0	4300	3500	100.0
 LeanVM.Guest.B1.Sig.XmssFrame	140.0	140.0	3100	2200	1120.0

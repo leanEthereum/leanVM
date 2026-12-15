@@ -259,7 +259,7 @@ impl SecretKey {
 
 impl Drop for SecretKey {
     fn drop(&mut self) {
-        crate::wipe(&mut self.seed);
+        lean_xmss::internals::wipe(&mut self.seed);
     }
 }
 

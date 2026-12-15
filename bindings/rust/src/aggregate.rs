@@ -98,11 +98,15 @@ pub fn set_low_memory(on: bool) {
 /// # Errors
 ///
 /// Fails when `bytes` is too large to reserve, in a process forked after the prover started, or
-/// when the library's thread does not start.
+/// when the library's thread does not start. A size above `isize::MAX` fails before the library's
+/// thread starts; a smaller one the allocator refuses fails on that thread, after which a process
+/// forked from this one cannot prove, as after [`setup`].
 pub fn warm_memory(bytes: usize) -> Result<(), Error> {
     if cfg!(not(unix)) {
         return Ok(());
     }
+    // No vector holds more: refused here, the call leaves the pool unclaimed.
+    isize::try_from(bytes).map_err(|_| Error::WarmMemory { bytes })?;
     // On the thread that allocates an aggregation's buffers.
     on_library_thread(move || {
         let mut buffer: Vec<u8> = Vec::new();
@@ -213,8 +217,9 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 ///
 /// - Raw signatures are verified first, so a bad one is named by its index.
 /// - The proof re-verifies each child.
-/// - Proofs run one at a time per process, on a thread of the library's own: the caller's stack
-///   does not matter.
+/// - Proofs run one at a time per process, on a thread of the library's own. The caller's stack
+///   holds the raw signatures' verification, as [`xmss::PublicKey::verify`] and
+///   [`sphincs::PublicKey::verify`] run it: leanSPHINCS's needs more.
 ///
 /// # Errors
 ///
@@ -258,7 +263,8 @@ fn prove(
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
     only: Option<AggregateClaims>,
 ) -> Result<Aggregate, Error> {
-    // A forked child fails before verifying anything; `start` claims the pool once the inputs pass.
+    // A forked child fails before verifying anything; `on_library_thread` claims the pool once the
+    // inputs pass.
     unclaimed_or_ours(&POOL_OWNER)?;
     if children.len() > MAX_CHILDREN {
         return Err(Error::TooManyChildren {
@@ -433,7 +439,8 @@ impl Aggregate {
     ///
     /// - Fails when the bytes are not a proof of exactly these claims.
     /// - Fails in a process forked while its parent was building the aggregation guest.
-    /// - Fails when the verifying thread does not start.
+    /// - Fails with [`Error::Thread`] when the verifying thread does not start: a resource failure,
+    ///   not an invalid aggregate.
     pub fn from_bytes(
         bytes: &[u8],
         xmss_claims: &[(xmss::PublicKey, Message)],

@@ -104,6 +104,8 @@ ALLOWED = {
     ("formal/Proofs/lean_vm/LeanVM/Guest/KernelLit.lean", "addDecl"):
         "`kernel_lit` and `kernel_rfl` add a safe definition and theorems by `Eq.refl`, checked by the "
         "kernel",
+    ("formal/Proofs/lean_vm/LeanVM/Guest/KernelVal.lean", "addDecl"):
+        "`kernel_val` adds a safe definition of a computed literal, checked by the kernel",
     ("formal/Proofs/lean_vm/LeanVM/Guest/KernelCopy.lean", "addDecl"):
         "`kernel_copy` adds safe copies of definitions and their equations, checked by the kernel",
     ("formal/Proofs/fast/Fast/Copy.lean", "addDecl"):

@@ -6,7 +6,7 @@
  * (the children of an aggregation) need no alignment.
  * Handles are opaque and must be destroyed exactly once with their matching destroy function.
  * Buffers returned through lpq_buffer must be released with lpq_buffer_free exactly once, which
- * zeroes them first: a secret key's bytes are its seed.
+ * zeroes them first, best effort: a secret key's bytes are its seed.
  *
  * Public keys and messages are 40 bytes. Secret keys in both schemes are their 32-byte seed.
  * leanXMSS signatures are 2264 bytes, their leaf index (4 bytes, little-endian) first.
@@ -124,7 +124,9 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
  *
  * Proving runs on a thread of this library's own, as does the verification in
  * lpq_aggregate_from_bytes: the caller's stack size does not matter to either. The raw signatures
- * are verified first on the calling thread, as lpq_xmss_verify and lpq_sphincs_verify verify them.
+ * are verified first on the calling thread, as lpq_xmss_verify and lpq_sphincs_verify verify them:
+ * the caller's stack must hold the larger leanSPHINCS budget stated above when the call takes a
+ * leanSPHINCS signature, and the leanXMSS budget otherwise.
  */
 int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, lpq_aggregate **out);
 /*
@@ -135,7 +137,10 @@ int32_t lpq_aggregate_create_only(lpq_aggregate *const *children, size_t child_c
 /*
  * Verifies that a proof proves exactly these claims, given as concatenated 80-byte public key (40)
  * | message (40) records in any order; a repeated claim counts once. A returned handle is always a
- * verified aggregate.
+ * verified aggregate. Returning 1 does not always mean the proof is invalid: it also does when the
+ * library cannot start the thread that verifies, a resource failure whose lpq_last_error message
+ * starts with "cannot start a thread", and in a process forked while its parent was building the
+ * aggregation guest.
  */
 int32_t lpq_aggregate_from_bytes(const uint8_t *data, size_t len, const uint8_t *xmss_claims, size_t xmss_count, const uint8_t *sphincs_claims, size_t sphincs_count, lpq_aggregate **out);
 /* The proof alone, without its claims. */

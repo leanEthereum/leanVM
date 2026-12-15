@@ -51,7 +51,8 @@ when leanPqNativeDir.len == 0 and not fileExists(nativeArchive):
     partial = nativeArchive & ".part"
     digestFile = nativeArchive & ".sha256"
     # A complete download is renamed into place, so an interrupted one is never linked.
-    # The digest is checked before the rename, so an archive that does not match is never linked.
+    # The digest is checked before the rename, so an archive that does not match is never linked. An
+    # empty digest never matches, even when no SHA-256 tool is found.
     fetch =
       when defined(windows):
         "cmd /c curl -fsSL --retry 3 --create-dirs -o " & quoteShell(partial) & " " &
@@ -66,7 +67,8 @@ when leanPqNativeDir.len == 0 and not fileExists(nativeArchive):
         "curl -fsSL --retry 3 --create-dirs -o " & quoteShell(partial) & " " & quoteShell(nativeUrl) &
           " && curl -fsSL --retry 3 -o " & quoteShell(digestFile) & " " &
           quoteShell(nativeUrl & ".sha256") &
-          " && [ \"$(cut -d' ' -f1 " & quoteShell(digestFile) & ")\" = \"$( (sha256sum " &
+          " && digest=\"$(cut -d' ' -f1 " & quoteShell(digestFile) & ")\" && [ -n \"$digest\" ]" &
+          " && [ \"$digest\" = \"$( (sha256sum " &
           quoteShell(partial) & " 2>/dev/null || shasum -a 256 " & quoteShell(partial) &
           ") | cut -d' ' -f1)\" ] && mv " & quoteShell(partial) & " " & quoteShell(nativeArchive)
     fetched = gorgeEx(fetch)
