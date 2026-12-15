@@ -165,58 +165,6 @@ theorem noRetAR_core : ∀ bs : List (List Stmt), noRetAR bs = Core.Stmt.noRetAr
     rw [noRetLR_core b, noRetAR_core bs, Core.Stmt.noRetArms]
 end
 
-/-- `(Stmt.callees s).all ok`, by the recursor. -/
-noncomputable def calleeOkR (ok : FnId → Bool) (s : Stmt) : Bool :=
-  Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
-    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun f _ _ ↦ ok f) (fun _ f _ ↦ ok f)
-    (fun _ fs _ _ ↦ fs.all ok) (fun _ ↦ true) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) s
-
-/-- `(Stmt.blockCallees ss).all ok`, by the recursor. -/
-noncomputable def calleeOkLR (ok : FnId → Bool) (ss : List Stmt) : Bool :=
-  Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
-    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun f _ _ ↦ ok f) (fun _ f _ ↦ ok f)
-    (fun _ fs _ _ ↦ fs.all ok) (fun _ ↦ true) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) ss
-
-/-- `(Stmt.armsCallees bs).all ok`, by the recursor. -/
-noncomputable def calleeOkAR (ok : FnId → Bool) (bs : List (List Stmt)) : Bool :=
-  Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
-    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun f _ _ ↦ ok f) (fun _ f _ ↦ ok f)
-    (fun _ fs _ _ ↦ fs.all ok) (fun _ ↦ true) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) bs
-
-mutual
-theorem calleeOkR_eq (ok : FnId → Bool) : ∀ s : Stmt, calleeOkR ok s = (Stmt.callees s).all ok
-  | .ite _ z n => by
-    show (calleeOkLR ok z && calleeOkLR ok n) = _
-    rw [calleeOkLR_eq ok z, calleeOkLR_eq ok n, Stmt.callees, List.all_append]
-  | .match_ _ arms => by
-    show calleeOkAR ok arms = _
-    rw [calleeOkAR_eq ok arms, Stmt.callees]
-  | .call f _ _ => by
-    show ok f = _
-    simp [Stmt.callees]
-  | .callIf _ f _ => by
-    show ok f = _
-    simp [Stmt.callees]
-  | .dispatch _ fs _ _ => by
-    show fs.all ok = _
-    rw [Stmt.callees]
-  | .atom _ => by simp [calleeOkR, Stmt.callees]
-  | .ret _ => by simp [calleeOkR, Stmt.callees]
-
-theorem calleeOkLR_eq (ok : FnId → Bool) : ∀ ss : List Stmt, calleeOkLR ok ss = (Stmt.blockCallees ss).all ok
-  | [] => by simp [calleeOkLR, Stmt.blockCallees]
-  | s :: ss => by
-    show (calleeOkR ok s && calleeOkLR ok ss) = _
-    rw [calleeOkR_eq ok s, calleeOkLR_eq ok ss, Stmt.blockCallees, List.all_append]
-
-theorem calleeOkAR_eq (ok : FnId → Bool) :
-    ∀ bs : List (List Stmt), calleeOkAR ok bs = (Stmt.armsCallees bs).all ok
-  | [] => by simp [calleeOkAR, Stmt.armsCallees]
-  | b :: bs => by
-    show (calleeOkLR ok b && calleeOkAR ok bs) = _
-    rw [calleeOkLR_eq ok b, calleeOkAR_eq ok bs, Stmt.armsCallees, List.all_append]
-end
-
 /-- **A block of function `j` with no witness hint, nor any in its callees' subtrees.** -/
 noncomputable def noWitBlock (j : ℕ) (l : List Stmt) : Bool :=
   noWitLR l && calleeOkLR (noWitCallee j) l

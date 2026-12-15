@@ -312,8 +312,9 @@ def SpCallers : Prop :=
   ∀ g fn, coreProgram.find? g = some fn → fn_idx% «sp_layer» ∈ Memory.Stmt.blockCallees fn.body → g = fn_idx% «main_loop3»
 
 set_option maxRecDepth 100000 in
+/-- Every function but `main_loop3` calls no `sp_layer`, by the recursors (`Memory.calleeOkLR`). -/
 theorem spCallers_check : (coreProgram.all fun fn ↦ fn.id == fn_idx% «main_loop3» ||
-    !(Memory.Stmt.blockCallees fn.body).contains (fn_idx% «sp_layer»)) = true := by decide +kernel
+    Memory.calleeOkLR (fun g ↦ !Nat.beq g (fn_idx% «sp_layer»)) fn.body) = true := by decide +kernel
 
 /-- **`main_loop3` is `sp_layer`'s only caller.** -/
 theorem spCallers_guest : SpCallers := by
@@ -321,8 +322,9 @@ theorem spCallers_guest : SpCallers := by
   unfold Program.find? at hf
   have hid : fn.id = g := by simpa using List.find?_some hf
   have h := List.all_eq_true.mp spCallers_check fn (List.mem_of_find?_eq_some hf)
-  have hc : (Memory.Stmt.blockCallees fn.body).contains (fn_idx% «sp_layer») = true := by simp [hm]
-  rw [hc, Bool.not_true, Bool.or_false, beq_iff_eq] at h
+  have hc : ((Memory.Stmt.blockCallees fn.body).all fun g ↦ !Nat.beq g (fn_idx% «sp_layer»)) = false :=
+    List.all_eq_false.mpr ⟨_, hm, by simp⟩
+  rw [Memory.calleeOkLR_eq, hc, Bool.or_false, beq_iff_eq] at h
   rw [← hid, h]
 
 theorem mem_events_of_calls {es : List Ev} {c : Call} (h : c ∈ calls es) (ht : c.taken = true) :
