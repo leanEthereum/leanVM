@@ -206,8 +206,8 @@ pub mod xmss {
     /// `leaf_index`.
     ///
     /// On Linux (`x86_64` and `aarch64`), this calls the formally verified `xmss_verify_bool`
-    /// wrapper, which requires at least `7,344` bytes of stack below the entry stack pointer on
-    /// x86-64 (`7,216` bytes on `AArch64`; `16 + xmssStackSize`).
+    /// wrapper, which requires at least `7344` bytes of stack below the entry stack pointer on
+    /// x86-64 (`7216` bytes on `AArch64`; `16 + xmssStackSize`).
     #[must_use]
     pub fn verify_bytes(
         pk: &[u8; PUB_KEY_SIZE],
@@ -218,8 +218,8 @@ pub mod xmss {
         #[cfg(proved_sphincs_asm)]
         {
             // SAFETY: `pk`, `msg`, and `sig` are non-null pointers to 40, 40, and 2260 readable
-            // bytes respectively. `xmss_verify_bool` requires at least 7,344 bytes of stack on
-            // x86-64 (7,216 bytes on AArch64); standard OS thread stacks provide megabytes with a
+            // bytes respectively. `xmss_verify_bool` requires at least 7344 bytes of stack on
+            // x86-64 (7216 bytes on AArch64); standard OS thread stacks provide megabytes with a
             // guard page (callers on tiny custom stacks without a guard page must reserve that
             // much). `xmss_verify_bool` forwards the buffers to `xmss_verify` and returns a boolean.
             unsafe { xmss_verify_bool(pk, msg, sig, leaf_index) }
@@ -242,8 +242,8 @@ pub mod xmss {
     /// which stay unchanged until the call returns (no other thread writes them), on every target.
     /// Otherwise the input pointers are never dereferenced.
     ///
-    /// On Linux the caller must also provide at least `7,344` bytes of stack below the entry stack
-    /// pointer on x86-64 (`7,216` bytes on `AArch64`; `16 + xmssStackSize`), and each of the three
+    /// On Linux the caller must also provide at least `7344` bytes of stack below the entry stack
+    /// pointer on x86-64 (`7216` bytes on `AArch64`; `16 + xmssStackSize`), and each of the three
     /// buffers, as the proof of the Linux verifier assumes besides their being unchanged:
     /// - does not wrap around the end of the address space;
     /// - does not overlap that stack region below the entry stack pointer.
