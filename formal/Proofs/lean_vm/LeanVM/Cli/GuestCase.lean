@@ -66,9 +66,6 @@ def bytesR : R (List UInt8) := do
 
 def digestR : R Digest256 := do return digestOfBytes (← bytesR)
 
-/-- A scheme's `20`-byte value, little endian. -/
-def digR : R HashSig.Digest := do return bitsLE HashSig.digestBits ((← bytesR).map (·.toNat))
-
 /-- Bytes read by `decode`, which gives `none` on bytes of the wrong length. -/
 def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
   let bytes ← bytesR
@@ -101,13 +98,12 @@ def childR : R Child := do
   expect "proof"
   return ⟨statement, fresh, ← bytesR⟩
 
-def fnDig {n : Nat} (xs : List HashSig.Digest) : Fin n → HashSig.Digest := fun i => xs.getD i 0
-
-/-- A leanXMSS signature's fields, the leaf index first. -/
-def xmssSigR : R LeanXmss.SignatureFields := do
+/-- A leanXMSS signature's bytes, as the signature lays them out: the leaf index (little-endian), the
+randomizer, the chain values and the path. -/
+def xmssSigR : R (List UInt8) := do
   let index ← nat
-  return ⟨⟨index % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩, ← digR, fnDig (← many digR),
-    fnDig (← many digR)⟩
+  return (HashSig.bigEndian 4 index).reverse ++ (← bytesR) ++ (← many bytesR).flatten ++
+    (← many bytesR).flatten
 
 /-- A leanSPHINCS signature's bytes, as the signature lays them out: the randomizer, each FORS tree's
 secret and path, then each layer's counter (big-endian), chain values and path. -/
@@ -130,10 +126,8 @@ def rawR {PublicKey Signature : Type} (key : List UInt8 → Option PublicKey)
   return (claim, s)
 
 /-- A raw leanXMSS signature with its claim. -/
-def rawXmssR : R (LeanXmssClaim × LeanXmss.Signature) := do
-  let claim ← claimR LeanXmss.PublicKey.ofBytes?
-  let fields ← xmssSigR
-  return (claim, ← signatureR LeanXmss.SignatureFields.toBytes LeanXmss.Signature.ofBytes? fields)
+def rawXmssR : R (LeanXmssClaim × LeanXmss.Signature) :=
+  rawR LeanXmss.PublicKey.ofBytes? xmssSigR LeanXmss.Signature.ofBytes?
 
 /-- A raw leanSPHINCS signature with its claim. -/
 def rawSphincsR : R (LeanSphincsClaim × Sphincs.Signature) :=

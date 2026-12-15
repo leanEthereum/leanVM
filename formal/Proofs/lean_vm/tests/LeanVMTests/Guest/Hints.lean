@@ -25,17 +25,20 @@ namespace LeanVMTests.Guest.Hints
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
 open LeanVM.Guest.Hints LeanVM.Guest.Coverage
 
-def keyFields : LeanXmss.PublicKeyFields := ⟨BitVec.ofNat 160 0x1234, BitVec.ofNat 160 0x5678⟩
+/-- `n`'s 20 bytes, little-endian. -/
+def le20 (n : Nat) : List UInt8 := (List.range 20).map fun k ↦ (n / 256 ^ k).toUInt8
 
 /-- The root `0x1234`, then `P = 0x5678`. -/
-def key : LeanXmss.PublicKey := ⟨Vector.ofFn fun i ↦ (le18 0x1234 ++ le18 0x5678).getD i 0⟩
+def key : LeanXmss.PublicKey := ⟨Vector.ofFn fun i ↦ (le20 0x1234 ++ le20 0x5678).getD i 0⟩
 
 def message : HashSig.Message := ⟨Vector.ofFn fun i ↦ i.val.toUInt8⟩
 
-/-- The signature at the leaf index `2^16 + 2`. -/
-def signature : LeanXmss.SignatureFields :=
-  ⟨⟨0x10002, by decide⟩, BitVec.ofNat 160 7, fun i ↦ BitVec.ofNat 160 i.val,
-    fun l ↦ BitVec.ofNat 160 (100 + l.val)⟩
+/-- The signature at the leaf index `2^16 + 2`, the randomizer `7`, chain `i`'s value `i`, the path's
+node `100 + l` at level `l`. -/
+def signature : LeanXmss.Signature :=
+  let bytes := (HashSig.bigEndian 4 0x10002).reverse ++ le20 7 ++
+    (List.range LeanXmss.chainCount).flatMap le20 ++ (List.range 32).flatMap fun l ↦ le20 (100 + l)
+  ⟨Vector.ofFn fun i ↦ bytes.getD i 0⟩
 
 def iv : Digest256 := keccak256 [1, 2, 3]
 
@@ -86,11 +89,10 @@ test_runs runs := [
   ("the randomizer and the chain starts", fun _ ↦
     get "lx_rand" == [[cellOfBytes [7], 0]] &&
     get "wots_chain" == [(List.range LeanXmss.chainCount).flatMap fun i ↦
-      bytesCells (HashSig.littleEndianBytes 20 (BitVec.ofNat 160 i))]),
+      bytesCells (le20 i)]),
   -- The sibling of every node on the path, from the leaf up, `100 + l` at level `l`, one push.
   ("the path", fun _ ↦
-    get "lx_sibs" == [(List.range 32).flatMap fun l ↦
-      bytesCells (HashSig.littleEndianBytes 20 (BitVec.ofNat 160 (100 + l)))]),
+    get "lx_sibs" == [(List.range 32).flatMap fun l ↦ bytesCells (le20 (100 + l))]),
   -- The digits in one push, a group of `digitGroup` digits per entry; the one-time public key's
   -- stream and its edge's two cells.
   ("the digits and the stream", fun _ ↦

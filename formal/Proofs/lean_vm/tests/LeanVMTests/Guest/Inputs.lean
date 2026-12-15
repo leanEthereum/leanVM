@@ -39,8 +39,7 @@ theorem sphincs_claim :
 Rust's. -/
 theorem xmss_hint :
     NodeVectors.xmss.head?.map (fun c ↦ LeanVM.Guest.Prover.claimHint
-        (HashSig.littleEndianBytes 20 c.1.fields.root)
-        (HashSig.littleEndianBytes 20 c.1.fields.parameter) c.2.bytes.toList) =
+        c.1.root c.1.parameter c.2.bytes.toList) =
       some NodeVectors.xmssHint := by
   decide +kernel
 
