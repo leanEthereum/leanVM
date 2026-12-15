@@ -176,19 +176,22 @@ def shHxE (j : ℕ) : E :=
 
 /-! ## The range rows -/
 
-/-- The four values of range row `r`: its two slots' second cells, its cell `2` and its cell `5`. -/
-def shRowW (r : ℕ) : E × E × E × E :=
+/-- Range row `r`'s reads: its two slots' cells `(a0, a1)` and `(b0, b1)`, its message cell `2` and its
+message cell `5`. -/
+def shRowW (r : ℕ) : E × E × E × E × E × E :=
   match r with
-  | 0 => (shHintE pk m 0, shHintE pk m 1, yW * shEdgeE pk m σ 3, shEdgeE pk m σ 1 * word (2 ^ 16) 0)
-  | 1 => (shHintE pk m 2, shHintE pk m 3, yW * shEdgeE pk m σ 5, 0)
-  | 2 => (shHintE pk m 4, shHintE pk m 5, yW * shEdgeE pk m σ 7, 0)
-  | _ => (shRndE σ 1, shJunk pk m σ 0, 0, 0)
+  | 0 => (shHintE pk m 0, shHintE pk m 1, shHintE pk m 1, shHintE pk m 2, yW * shEdgeE pk m σ 3,
+      word (2 ^ 16) 0 * shEdgeE pk m σ 1)
+  | 1 => (shHintE pk m 2, shHintE pk m 3, shHintE pk m 3, shHintE pk m 4, yW * shEdgeE pk m σ 5, 0)
+  | 2 => (shHintE pk m 4, shHintE pk m 5, 0, shHintE pk m 0, yW * shEdgeE pk m σ 7, 0)
+  | _ => (shRndE σ 0, shRndE σ 1, 0, shJunk pk m σ 0, 0, 0)
 
 /-- The value range row `r`'s row writes (its output is unused, so any is honest): the permutation
 of its block. -/
 def shSpareV (r : ℕ) : List UInt8 :=
-  outputValue (keccakF1600 (xorRate zeroState (thBlock 0 0 (shRowW pk m σ r).2.2.1 (shRowW pk m σ r).2.2.2 0
-    (shRowW pk m σ r).1 0 (shRowW pk m σ r).2.1 [0, 0, 0])))
+  outputValue (keccakF1600 (xorRate zeroState (thBlock 0 0 (shRowW pk m σ r).2.2.2.2.1
+    (shRowW pk m σ r).2.2.2.2.2 (shRowW pk m σ r).1 (shRowW pk m σ r).2.1 (shRowW pk m σ r).2.2.1
+    (shRowW pk m σ r).2.2.2.1 [0, 0, 0])))
 
 /-! ## The words -/
 
