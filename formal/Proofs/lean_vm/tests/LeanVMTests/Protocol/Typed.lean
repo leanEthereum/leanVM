@@ -1485,12 +1485,6 @@ example (iv : Digest256) (s : NodeStatement) :
 
 /-! ### The statement's encodings: known answers -/
 
-/-- A key of two 18-byte values, each little-endian: leanXMSS's root then `P`, leanSPHINCS's `P`
-then root. -/
-def keyOf {Key : Type} (mk : Vector UInt8 36 → Key) (first second : BitVec 144) : Key :=
-  mk (Vector.ofFn fun i ↦
-    (HashSig.littleEndianBytes 18 first ++ HashSig.littleEndianBytes 18 second).getD i 0)
-
 /-- The leanXMSS claims, each key of its root and parameter, each message of its value. -/
 def xmss : List LeanXmssClaim :=
   [(LeanXmss.PublicKeyFields.toPublicKey ⟨BitVec.ofNat 160 0x0123456789abcdef00112233445566778899aabb,
