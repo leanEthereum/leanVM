@@ -124,7 +124,9 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
  *
  * Proving runs on a thread of this library's own, as does the verification in
  * lpq_aggregate_from_bytes: the caller's stack size does not matter to either. The raw signatures
- * are verified first on the calling thread, as lpq_xmss_verify and lpq_sphincs_verify verify them.
+ * are verified first on the calling thread, as lpq_xmss_verify and lpq_sphincs_verify verify them:
+ * the caller's stack must hold the larger leanSPHINCS budget stated above when the call takes a
+ * leanSPHINCS signature, and the leanXMSS budget otherwise.
  */
 int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, lpq_aggregate **out);
 /*

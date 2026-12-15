@@ -192,19 +192,33 @@ fn rejects_empty_input() {
 
 #[test]
 fn aggregates_and_decodes_from_a_thread_with_a_small_stack() {
-    // Proving runs on a thread of the library's own: the caller's stack holds the verification of
-    // the raw signatures and of the decoded proof.
-    let input = xmss_input(SECOND, 6);
-    let claims = [(input.0, SECOND)];
-    std::thread::Builder::new()
-        .stack_size(64 << 10)
-        .spawn(move || {
-            let bytes = aggregate(&[], &[input], &[]).unwrap().to_bytes();
-            Aggregate::from_bytes(&bytes, &claims, &[]).unwrap();
-        })
-        .unwrap()
-        .join()
-        .unwrap();
+    // Proving and verifying the decoded proof run on threads of the library's own: the caller's
+    // stack holds the verification of the raw signatures, which needs more for leanSPHINCS.
+    let xmss = xmss_input(SECOND, 6);
+    let sphincs = sphincs_input(SECOND);
+    let cases = [
+        (64 << 10, vec![xmss], vec![]),
+        (96 << 10, vec![], vec![sphincs]),
+    ];
+    for (stack, xmss, sphincs) in cases {
+        let xmss_claims: Vec<_> = xmss
+            .iter()
+            .map(|(key, message, _)| (*key, *message))
+            .collect();
+        let sphincs_claims: Vec<_> = sphincs
+            .iter()
+            .map(|(key, message, _)| (*key, *message))
+            .collect();
+        std::thread::Builder::new()
+            .stack_size(stack)
+            .spawn(move || {
+                let bytes = aggregate(&[], &xmss, &sphincs).unwrap().to_bytes();
+                Aggregate::from_bytes(&bytes, &xmss_claims, &sphincs_claims).unwrap();
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+    }
 }
 
 #[test]

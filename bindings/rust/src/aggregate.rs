@@ -213,8 +213,9 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 ///
 /// - Raw signatures are verified first, so a bad one is named by its index.
 /// - The proof re-verifies each child.
-/// - Proofs run one at a time per process, on a thread of the library's own: the caller's stack
-///   does not matter.
+/// - Proofs run one at a time per process, on a thread of the library's own. The caller's stack
+///   holds the raw signatures' verification, as [`xmss::PublicKey::verify`] and
+///   [`sphincs::PublicKey::verify`] run it: leanSPHINCS's needs more.
 ///
 /// # Errors
 ///
@@ -258,7 +259,8 @@ fn prove(
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
     only: Option<AggregateClaims>,
 ) -> Result<Aggregate, Error> {
-    // A forked child fails before verifying anything; `start` claims the pool once the inputs pass.
+    // A forked child fails before verifying anything; `on_library_thread` claims the pool once the
+    // inputs pass.
     unclaimed_or_ours(&POOL_OWNER)?;
     if children.len() > MAX_CHILDREN {
         return Err(Error::TooManyChildren {
