@@ -5,7 +5,7 @@ public import NativeRustcX64.XmssVerify.Fold.Hash
 /-!
 # The comparison with the key's root (x86-64)
 
-`b59` to `b78` compare the node's bytes one by one with the key's root at `160`, each on to `b80`
+`b59` to `b78` compare the node's bytes one by one with the key's root at `152`, each on to `b80`
 (`Done false`) on a difference. Before block `60 + i` the first `i` bytes are equal and the others
 in their places (`CmpAt i`, the places `cmpLocs` after `b59`, `nodeLocs` before); a block moves the
 places it keeps (`movesFrom`) and compares byte `i` (`cmpStep`). After the 20 bytes, `b79` returns
@@ -53,14 +53,14 @@ theorem ne_of_getD {a b : List UInt8} {i : Nat} (hi : a.getD i 0 ≠ b.getD i 0)
 variable [Host] {r : Run}
 
 /-- **The comparison of byte `i`**: the block at `j` compares the byte at its place with the
-root's (`160 + i`), on to `b80` if they differ, else on to `j'` with one more byte equal. -/
+root's (`152 + i`), on to `b80` if they differ, else on to `j'` with one more byte equal. -/
 theorem cmpStep (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt code j) (hj : j + ds.length = j') {i : Nat} {locs : List Loc}
     {S' : SState}
     (hx : exec ds plainS = some (S', .cond (.not (.cmp .eq .W8 (srcSym (locs.getD i (.inl 0)))
-      (.load 0 (160 + i) 1))) ".LXmssVerify_25"))
+      (.load 0 (152 + i) 1))) ".LXmssVerify_25"))
     (hi : i < 20) (hmv : movesFrom S' locs cmpLocs (i + 1) = true)
-    (hw : Run.frameWrites S' && Run.noWriteIn S' 160 40 && Run.noWriteIn S' 4336 2264 = true)
+    (hw : Run.frameWrites S' && Run.noWriteIn S' 152 40 && Run.noWriteIn S' 4336 2264 = true)
     {node : List UInt8} {m : MachineData} (h : CmpAt r node locs i m)
     (k : ∀ m', CmpAt r node cmpLocs (i + 1) m' →
       Eventually (step1 Host.exe) (r.Done (node == r.pk.merkleRoot)) ⟨m', r.pc j'⟩)
@@ -81,18 +81,18 @@ theorem cmpStep (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j j
       r.bytesAt_kept hpre hm hwf (by rw [length_sigMem]; decide) hI.2
         (by rw [length_sigMem]; exact hw2)⟩
   have hx0 := byteOf_srcSym (vars := fun _ ↦ 0) (ret := 0) (hH i le_rfl hi)
-  have hy0 : byteOf ((Sym.load 0 (160 + i) 1).eval (r.env m (fun _ ↦ 0) 0)) 0 =
+  have hy0 : byteOf ((Sym.load 0 (152 + i) 1).eval (r.env m (fun _ ↦ 0) 0)) 0 =
       r.pk.merkleRoot.getD i 0 := by
-    show byteOf ((r.env m (fun _ ↦ 0) 0).load 0 (160 + i) 1) 0 = _
+    show byteOf ((r.env m (fun _ ↦ 0) 0).load 0 (152 + i) 1) 0 = _
     rw [byteOf_load (by decide) (by decide)]
     have hr := root_at hI
     have := hr i (by rw [length_root]; exact hi)
     rw [Run.off_add] at this
     simp only [Env.base_ofMachine_eq]
-    show (m.dmem.get? (r.base + BitVec.ofNat 64 (160 + i + 0))).getD 0 = _
+    show (m.dmem.get? (r.base + BitVec.ofNat 64 (152 + i + 0))).getD 0 = _
     rw [Nat.add_zero, ← Run.off.eq_def, this]
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show i < r.pk.merkleRoot.length by rw [length_root]; exact hi)]
-  have hcv : (SBool.cmp .eq .W8 (srcSym (locs.getD i (.inl 0))) (.load 0 (160 + i) 1)).not.eval
+  have hcv : (SBool.cmp .eq .W8 (srcSym (locs.getD i (.inl 0))) (.load 0 (152 + i) 1)).not.eval
       (r.env m (fun _ ↦ 0) 0) = !(node.getD i 0 == r.pk.merkleRoot.getD i 0) := by
     show (!CmpOp.apply .eq .W8 _ _) = _
     rw [cmp_eq_W8, hx0, hy0]
