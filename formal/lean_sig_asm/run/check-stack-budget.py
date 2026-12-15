@@ -13,11 +13,15 @@ The copies of leanSPHINCS's budget are `COPIES`: the four `lean_pq_native.h` hea
 
 The copies of leanXMSS's budget are `XMSS_COPIES`, each with the values it states: `xmssStackSize`
 of both architectures, `wrapperStackSize` of both, or all four. Its values have four digits, as
-many other numbers in these files do, so a copy passes when each value it states appears in it
-(`5888` or `5,888`): a copy that a change of the Lean value left behind lacks the new value.
+many other numbers in these files do, so the leanSPHINCS rule applies only where the budget is
+stated: a copy passes when each value it states appears in it (`5888` or `5,888`), and on each line
+that holds one of the four leanXMSS values or names `xmssStackSize` or `wrapperStackSize`, every
+four-digit number other than a size (`7740-byte`) is one of the four. A copy that a change of the
+Lean value left behind lacks the new value, and one that keeps the old value beside the new holds a
+four-digit number that is no Lean value.
 
-Before the check, a self-test plants a stale budget and a missing one in a temporary copy and
-expects both rejected, for each scheme.
+Before the check, a self-test plants a stale budget, a missing one and, for leanXMSS, a stale one
+beside the new, and expects each rejected.
 """
 
 import re
@@ -53,6 +57,8 @@ XMSS_COPIES = {
 }
 FIVE_DIGITS = re.compile(r"\b\d{2},?\d{3}\b(?!-byte)")
 NUMBER = re.compile(r"\b\d{1,3}(,\d{3})+\b|\b\d+\b")
+FOUR_DIGITS = re.compile(r"\b\d,?\d{3}\b(?!-byte)")
+BUDGET_NAME = re.compile(r"\b(xmssStackSize|wrapperStackSize)\b")
 
 
 def lean_values(scheme: str, arch: str) -> tuple[int, int]:
@@ -82,7 +88,18 @@ def missing(text: str, required: list[int]) -> list[str]:
     return [f"leanXMSS stack size {n} is missing" for n in required if n not in found]
 
 
-def self_test(allowed: set[int], wrappers: tuple[int, int], xmss: list[int]) -> None:
+def stray(text: str, allowed: set[int]) -> list[str]:
+    """The four-digit numbers that are no leanXMSS Lean value, on the lines of `text` that state its
+    budget: those that hold one of `allowed` or name `xmssStackSize` or `wrapperStackSize`."""
+    out = []
+    for i, line in enumerate(text.splitlines(), 1):
+        found = {int(m.group().replace(",", "")) for m in FOUR_DIGITS.finditer(line)}
+        if found & allowed or BUDGET_NAME.search(line):
+            out += [f"line {i}: {n} is no leanXMSS stack size" for n in sorted(found - allowed)]
+    return out
+
+
+def self_test(allowed: set[int], wrappers: tuple[int, int], xmss: list[int], xmss_all: set[int]) -> None:
     good = f"{wrappers[0]:,} on x86-64 and {wrappers[1]} on AArch64"
     assert problems(good, allowed, wrappers) == [], good
     sized = f"{good}, and 10002-byte records"
@@ -98,6 +115,15 @@ def self_test(allowed: set[int], wrappers: tuple[int, int], xmss: list[int]) -> 
     assert missing(stale, xmss), stale
     longer = f"{xmss[0]}0 on x86-64 and {xmss[1]} on AArch64"
     assert missing(longer, xmss), longer
+    assert stray(good, xmss_all) == [], good
+    sized = f"{good}, and 7740-byte signatures"
+    assert stray(sized, xmss_all) == [], sized
+    beside = f"{xmss[0] + 16} on x86-64 and {xmss[1]} on AArch64\n{good}"
+    assert missing(beside, xmss) == [] and stray(beside, xmss_all), beside
+    named = f"wrapperStackSize: {xmss[0] + 16}"
+    assert stray(named, xmss_all), named
+    other = f"{good}\n1,300 signatures"
+    assert stray(other, xmss_all) == [], other
 
 
 def main() -> int:
@@ -110,14 +136,16 @@ def main() -> int:
         "wrapper": [xmss_x64[1], xmss_arm[1]],
         "both": [*xmss_x64, *xmss_arm],
     }
-    self_test(allowed, wrappers, stated["wrapper"])
+    xmss_allowed = {*xmss_x64, *xmss_arm}
+    self_test(allowed, wrappers, stated["wrapper"], xmss_allowed)
     failed = False
     for rel in COPIES:
         for p in problems((REPO / rel).read_text(), allowed, wrappers):
             print(f"error: {rel}: {p}", file=sys.stderr)
             failed = True
     for rel, which in XMSS_COPIES.items():
-        for p in missing((REPO / rel).read_text(), stated[which]):
+        text = (REPO / rel).read_text()
+        for p in missing(text, stated[which]) + stray(text, xmss_allowed):
             print(f"error: {rel}: {p}", file=sys.stderr)
             failed = True
     if failed:
