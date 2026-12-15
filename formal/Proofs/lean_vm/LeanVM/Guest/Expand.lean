@@ -12,6 +12,7 @@ public import LeanVM.Guest.Source
 public import LeanVM.Guest.Core
 public import LeanVM.Guest.Word
 public import Spec.Verifier.Layout
+import Fast.FieldCopy
 
 /-!
 # Expansion
