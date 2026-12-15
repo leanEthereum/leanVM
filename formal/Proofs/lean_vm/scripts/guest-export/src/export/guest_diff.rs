@@ -145,7 +145,8 @@ impl<'a> Cursor<'a> {
     }
 }
 
-/// Aggregate, and write the case: the statement, the witness, the installed streams.
+/// Aggregate, and write the case: the statement, the witness, the installed streams; and, if `forge`, the proofs
+/// `verify` must reject (`forgeries`) in the API's case.
 fn export(
     name: &str,
     children: Vec<(AggregateClaims, AggregateProof)>,
@@ -153,6 +154,7 @@ fn export(
     raw_sphincs: Vec<(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)>,
     blobs: &[lean_da::Blob],
     only: Option<&AggregateClaims>,
+    forge: bool,
 ) -> (AggregateClaims, AggregateProof) {
     let direct =
         (!blobs.is_empty()).then(|| lean_da::BlobMatrix::build(blobs).expect("1 to DA_MAX_ROWS blobs"));
@@ -167,12 +169,18 @@ fn export(
     )
     .expect("node aggregates");
     assert!(node.verify(&claims), "node verifies");
+    let streams = INSTALLED.with(|i| i.take());
+    let rejected = if forge {
+        forgeries(&claims, &node, &streams)
+    } else {
+        vec![]
+    };
     api_case(
         name,
         &call(&children, &raw_xmss, &raw_sphincs, direct.as_ref(), only),
         Ok((&claims, &node)),
+        &rejected,
     );
-    let streams = INSTALLED.with(|i| i.take());
     let stream = |name: &str| streams.iter().find(|(n, _)| n == name).map(|(_, e)| e.as_slice());
 
     let mut out = Out(format!("leanvm-guest-diff 5\ncase {name}"));
@@ -273,6 +281,60 @@ fn export(
     (claims, node)
 }
 
+type Streams = Vec<(String, Vec<Vec<F192>>)>;
+
+/// Stream `name` of `streams`.
+fn stream_mut<'a>(streams: &'a mut Streams, name: &str) -> &'a mut Vec<Vec<F192>> {
+    &mut streams.iter_mut().find(|(n, _)| n == name).expect("a hinted stream").1
+}
+
+/// The leaf `claims` under `defer`, proved from `streams`, a proof that `verify` must reject while its VM proof
+/// verifies: the case `name` of `forgeries`.
+fn forged(
+    name: &'static str,
+    claims: AggregateClaims,
+    defer: DeferredBytecodeClaim,
+    streams: Streams,
+) -> (&'static str, AggregateClaims, AggregateProof) {
+    let public_input = statement_digest(&claims, &defer);
+    let scalars = public_input.map(|x| to_scalar(&x));
+    let (proof, _) = StableProver::prove(unified_guest(), &Hints(streams).witness(), scalars, LOG_INV_RATE)
+        .expect("the forged leaf proves");
+    let pi = public_input_bytes(&public_input);
+    let verifies = verifier::verify_execution(unified_guest().bytecode(), &pi, &proof).is_ok();
+    assert!(verifies, "{name}: the VM proof verifies");
+    let proof = AggregateProof { defer, proof };
+    assert!(!proof.verify(&claims), "{name}: verify rejects it");
+    (name, claims, proof)
+}
+
+/// Proofs that `verify` must reject, of the leaf `claims` (at least two leanXMSS claims, each covered by a raw
+/// signature) whose node is `node` and whose streams are `streams`. Each VM proof verifies on its statement, so that
+/// one check of `verify` alone rejects it: `forged_value`, the deferred value changed (the guest does not check a
+/// leaf's, `a_forged_deferred_value_is_rejected`), and `unsorted`, the first two leanXMSS claims swapped in the
+/// statement and in the hints (the guest does not check their order).
+fn forgeries(
+    claims: &AggregateClaims,
+    node: &AggregateProof,
+    streams: &Streams,
+) -> Vec<(&'static str, AggregateClaims, AggregateProof)> {
+    let mut value = streams.clone();
+    let defer = DeferredBytecodeClaim {
+        bytecode_value: node.defer.bytecode_value + F192::ONE,
+        ..node.defer.clone()
+    };
+    stream_mut(&mut value, "leaf_defer")[0] = vec![defer.bytecode_value];
+    let mut order = streams.clone();
+    stream_mut(&mut order, "claims").swap(0, 1);
+    stream_mut(&mut order, "raw_index").swap(0, 1);
+    let mut unsorted = claims.clone();
+    unsorted.lean_xmss.swap(0, 1);
+    vec![
+        forged("forged_value", claims.clone(), defer, value),
+        forged("unsorted", unsorted, node.defer.clone(), order),
+    ]
+}
+
 /// One call of `aggregate`: its inputs.
 struct Call<'a> {
     children: &'a [(AggregateClaims, AggregateProof)],
@@ -284,12 +346,18 @@ struct Call<'a> {
 }
 
 /// `aggregate`'s call as the Lean API's check reads it (`Proofs/lean_vm/cli/AggregateDiff.lean`, format
-/// `leanvm-aggregate-diff 1`): the rate, the children (each its claims' and its proof's bytes), the raw signatures as
+/// `leanvm-aggregate-diff 2`): the rate, the children (each its claims' and its proof's bytes), the raw signatures as
 /// passed (each its key's, message's and signature's bytes), the blob matrix's rows (each its symbols' little-endian
 /// bytes), the output (`all`, or `only` and the requested claims' bytes), then what `aggregate` returned: the claims'
-/// and the proof's bytes, or the error's message. Written to `<LEANVM_GUEST_DIFF>/api/<case>.txt`.
-fn api_case(name: &str, call: &Call, result: Result<(&AggregateClaims, &AggregateProof), AggregateError>) {
-    let mut out = Out(format!("leanvm-aggregate-diff 1\ncase {name}"));
+/// and the proof's bytes, or the error's message; last, the claims and proofs that the Rust's `verify` rejected, each
+/// its name, its claims' bytes and its proof's bytes (`forgeries`). Written to `<LEANVM_GUEST_DIFF>/api/<case>.txt`.
+fn api_case(
+    name: &str,
+    call: &Call,
+    result: Result<(&AggregateClaims, &AggregateProof), AggregateError>,
+    rejected: &[(&str, AggregateClaims, AggregateProof)],
+) {
+    let mut out = Out(format!("leanvm-aggregate-diff 2\ncase {name}"));
     out.tag("rate");
     out.n(call.rate);
     out.tag("children");
@@ -340,6 +408,13 @@ fn api_case(name: &str, call: &Call, result: Result<(&AggregateClaims, &Aggregat
             out.bytes(error.to_string().as_bytes());
         }
     }
+    out.tag("rejected");
+    out.n(rejected.len());
+    for (name, claims, proof) in rejected {
+        out.0.push_str(&format!("{name} "));
+        out.bytes(&claims.to_bytes());
+        out.bytes(&proof.to_bytes());
+    }
     out.tag("end\n");
     let dir = std::env::var_os("LEANVM_GUEST_DIFF").expect("LEANVM_GUEST_DIFF names the output directory");
     let dir = std::path::Path::new(&dir).join("api");
@@ -378,7 +453,7 @@ fn refused(name: &str, call: &Call, expected: AggregateError) {
     );
     let error = result.err().expect("aggregate refuses the call");
     assert_eq!(error, expected, "{name}");
-    api_case(name, call, Err(error));
+    api_case(name, call, Err(error), &[]);
 }
 
 /// The calls `aggregate` refuses before proving, one per check in its order, over the leaves `left` (two claims of each
@@ -571,30 +646,31 @@ fn blob(seed: u64) -> Vec<lean_da::Blob> {
 /// leaves overlap in a claim of each scheme, so every coverage region of the node has duplicate slots, and its claims
 /// are held directly and through each child. A node over the first leaf publishing only some of its claims
 /// (`OutputClaims::Only`). Then a node over the same leaves the other way round, with no blob and no raw signature: it
-/// publishes its second child's DA digest (`da_pick` a child's slot, not the first).
+/// publishes its second child's DA digest (`da_pick` a child's slot, not the first). The first leaf's API case holds
+/// the proofs `verify` must reject (`forgeries`).
 fn cases() {
     let wide = CLAIM_GROUP + 3;
     let xmss = get_signers::<StableProver>(wide + 2);
     let sphincs = get_lean_sphincs_signers::<StableProver>(3);
     let blobs = [blob(1), blob(3)].concat();
-    let left = export("left", vec![], xmss[..2].to_vec(), sphincs[..2].to_vec(), &blobs, None);
-    let right = export("right", vec![], xmss[1..wide + 1].to_vec(), sphincs[1..].to_vec(), &[], None);
+    let left = export("left", vec![], xmss[..2].to_vec(), sphincs[..2].to_vec(), &blobs, None, true);
+    let right = export("right", vec![], xmss[1..wide + 1].to_vec(), sphincs[1..].to_vec(), &[], None, false);
     let raw = vec![xmss[1].clone(), xmss[wide + 1].clone()];
-    export("node", vec![left.clone(), right.clone()], raw, vec![], &blob(2), None);
+    export("node", vec![left.clone(), right.clone()], raw, vec![], &blob(2), None, false);
     // A node publishing only some of what its child covers: one leanXMSS claim fewer, and no DA root.
     let only = AggregateClaims {
         lean_xmss: left.0.lean_xmss[1..].to_vec(),
         lean_sphincs: left.0.lean_sphincs.clone(),
         da_commitment: None,
     };
-    export("only", vec![left.clone()], vec![], vec![], &[], Some(&only));
+    export("only", vec![left.clone()], vec![], vec![], &[], Some(&only), false);
     refusals(&left, &right, &xmss, &sphincs);
-    export("pass", vec![right, left], vec![], vec![], &[], None);
+    export("pass", vec![right, left], vec![], vec![], &[], None, false);
 }
 
 /// The smallest case: a leaf of one leanXMSS signature.
 fn leaf() {
-    export("leaf", vec![], get_signers::<StableProver>(1), vec![], &[], None);
+    export("leaf", vec![], get_signers::<StableProver>(1), vec![], &[], None, false);
 }
 
 /// Every case: the leaf apart, at once, each on its own thread (the `FORGE` hook is the thread's).

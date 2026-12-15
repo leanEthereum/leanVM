@@ -10,9 +10,10 @@ fast_copy_modules Spec Security LeanVM.Cli
 
 `lake exe aggregate-diff [--prove-case NAME...] <case>...` reads cases written by the exporter's
 `guest_diff` (`scripts/guest-export/src/export/guest_diff.rs`, `api_case`, format
-`leanvm-aggregate-diff 1`, in `<dir>/api/`): one call of the Rust `aggregate`, its inputs and what
-it returned, the claims and the proof or an error. For a call that returned a proof, beside the same
-call's guest-diff case (`<dir>/<case>.txt`, which `guest-diff` reads), it checks that
+`leanvm-aggregate-diff 2`, in `<dir>/api/`): one call of the Rust `aggregate`, its inputs and what
+it returned, the claims and the proof or an error, and claims and proofs the Rust's `verify`
+rejected. For a call that returned a proof, beside the same call's guest-diff case
+(`<dir>/<case>.txt`, which `guest-diff` reads), it checks that
 
 * `Aggregate.assemble` (`Spec/Aggregate.lean`) on the inputs gives the Rust's claims, byte for byte,
   the Rust proof's deferred claim, and a witness whose streams (`guestStreams`) are the ones the
@@ -24,7 +25,9 @@ call's guest-diff case (`<dir>/<case>.txt`, which `guest-diff` reads), it checks
   node with children takes minutes: the guest verifies them).
 
 For a call the Rust refused, it checks that `Aggregate.assemble` refuses it with the same error, its
-message the Rust's.
+message the Rust's. For each claims and proof the Rust's `verify` rejected (`forgeries`: a leaf's
+proof under a forged deferred value, and under its claims unsorted, each VM proof valid), it checks
+that `AggregateProof.verify` rejects them too.
 
 It prints each check's result and exits with `1` if one fails.
 -/
@@ -44,6 +47,8 @@ structure Case where
   output : OutputClaims
   /-- The bytes of the claims and the proof, or the error's message. -/
   result : Except (List UInt8) (List UInt8 × List UInt8)
+  /-- Claims and proofs the Rust's `verify` rejected, each named. -/
+  rejected : List (String × AggregateClaims × AggregateProof)
 
 /-- A symbol of its `16` little-endian bytes, its low limb first. -/
 def symbolOfBytes (bytes : List UInt8) : LeanDa.Symbol :=
@@ -59,7 +64,7 @@ def rawR {PublicKey Signature : Type} (key : List UInt8 → Option PublicKey)
   return (← decodedR key, ← decodedR HashSig.Message.ofBytes?, ← decodedR signature)
 
 def caseR : R Case := do
-  expect "leanvm-aggregate-diff"; expect "1"
+  expect "leanvm-aggregate-diff"; expect "2"
   expect "case"; let name ← tok
   expect "rate"; let logInvRate ← nat
   expect "children"
@@ -82,11 +87,14 @@ def caseR : R Case := do
       pure (.ok (claims, ← bytesR))
     | "error" => .error <$> bytesR
     | t => throw s!"`{t}` is no result"
+  expect "rejected"
+  let rejected ← many do
+    return (← tok, ← decodedR AggregateClaims.ofBytes, ← decodedR AggregateProof.ofBytes)
   expect "end"
   let blobs ← if rows = [] then pure none else match BlobMatrix.build rows with
     | some matrix => pure (some matrix)
     | none => throw s!"{rows.length} blob rows: expected 1 to {LeanDa.maxRows}"
-  return ⟨name, logInvRate, children, rawXmss, rawSphincs, blobs, output, result⟩
+  return ⟨name, logInvRate, children, rawXmss, rawSphincs, blobs, output, result, rejected⟩
 
 def readApiCase (path : System.FilePath) : IO Case := do
   let text ← IO.FS.readFile path
@@ -180,6 +188,9 @@ def main (args : List String) : IO UInt32 := do
         | .error e => IO.println s!"  proved: FAIL, {describe e} ({time} s)"; ok := false
         | .ok (_, proof) =>
           ok := (← check s!"the proof is the Rust's ({time} s)" (proof.toBytes == proofBytes)) && ok
+    for (name, claims, proof) in c.rejected do
+      let (rejected, time) ← timed fun _ ↦ !proof.verify claims
+      ok := (← check s!"verify rejects `{name}` as the Rust's does ({time} s)" rejected) && ok
     (← IO.getStdout).flush
   return if ok then 0 else 1
 
