@@ -20,8 +20,9 @@ one-time keys. A leaf index `idx < 2^32` signs with key `idx`.
 
 * Secret keys, messages, public keys and signatures are 32, 40, 40 and 2264 bytes (`SecretKey`,
   `Message`, `PublicKey`, `Signature`); the algorithms read and write the fields
-  (`PublicKeyFields`, `SignatureFields`). A signature starts with its leaf index, 4 bytes
-  little-endian, which the verifier reads from it.
+  (`PublicKeyFields`, `SignatureFields`). A signature is leanVM's wire form: the leaf index, 4 bytes
+  little-endian, then the specification's 2260-byte signature, so `verify pk m (LE_32(e) || σ)` is
+  the specification's `verify pk e m σ`.
 * WOTS+C: 80 chains of 4 positions. A 20-byte digest is read as 80 base-4 digits, as FIPS 205's
   `base_2b` reads them (each byte's most significant digit first), one per chain; it is a codeword
   when they sum to 160.
@@ -110,8 +111,8 @@ structure SignatureFields where
   authenticationPath : Fin logLifetime → Digest
 deriving DecidableEq
 
-/-- The fields' bytes, `LE_32(idx) || rho || y_0 || ... || y_{v-1} || pi_0 || ... || pi_{h-1}`
-(the leanXMSS specification). -/
+/-- The fields' bytes, `LE_32(idx) || rho || y_0 || ... || y_{v-1} || pi_0 || ... || pi_{h-1}`:
+leanVM's wire form, the leaf index then the leanXMSS specification's signature. -/
 def SignatureFields.toBytes (fields : SignatureFields) : List UInt8 :=
   littleEndianBytes 4 (.ofNat _ fields.leafIndex.val) ++ littleEndianBytes 20 fields.randomizer ++
     digestsPayload fields.chainValues ++ digestsPayload fields.authenticationPath
