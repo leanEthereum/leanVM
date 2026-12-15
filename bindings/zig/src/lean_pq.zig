@@ -193,6 +193,8 @@ pub const XmssSecretKey = struct {
 };
 
 /// Returns `error.InvalidSignature` when `signature` is not `public_key`'s signature of `message`.
+/// The native verifier reads all three buffers in place: keep them readable and unchanged, by every
+/// thread, until the call returns, or pass copies the call alone owns.
 pub fn xmssVerify(public_key: PublicKey, message: Message, signature: *const XmssSignature) Error!void {
     try checkVerification(c.lpq_xmss_verify(&public_key, public_key.len, &message, message.len, signature, signature.len));
 }
