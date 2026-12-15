@@ -194,19 +194,14 @@ pub(super) fn lean_xmss_hints(
     message: &lean_xmss::Message,
 ) -> Result<SubHints, AggregateError> {
     use lx::*;
+    if !lean_xmss::verify(pk, message, sig) {
+        return Err(AggregateError::InvalidSignature);
+    }
     let (pp, e) = (pk_public_param(pk), sig.leaf_index());
     let index = u64::from(e);
     let windows = (0..lean_xmss::LOG_LIFETIME).step_by(LX_WINDOW).map(|s| index >> s);
     let digest = message_digest(sig_randomizer(sig), pp, pk_root(pk), e, message);
     let x = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
-    // The forgery tests hand the guest signatures the native check refuses.
-    #[cfg(test)]
-    let forging = FORGE.with(|forge| forge.borrow().is_some());
-    #[cfg(not(test))]
-    let forging = false;
-    if !forging && !lean_xmss::verify(pk, message, sig) {
-        return Err(AggregateError::InvalidSignature);
-    }
     let values = sig_chain_values(sig);
     let (grid, edge) = key_stream(chain_ends(pp, e, &x, values).as_flattened());
     let hints: SubHints = vec![
