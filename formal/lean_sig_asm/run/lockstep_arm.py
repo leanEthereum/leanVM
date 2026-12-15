@@ -7,10 +7,10 @@ Usage:
 `ELF` must hold the proved `sphincs_verify` without wrappers (`check-linked-elf-arm --no-wrappers`
 accepts it), or with `--scheme xmss` the proved `xmss_verify`
 (`check-linked-elf-xmss-arm --no-wrappers` accepts it). For each input (the valid known answer, the signature with one bit flipped, the public
-key with one bit flipped), runs `lockstep-arm`, which executes the proved programs with Kraken's
+key with one bit flipped, and for leanXMSS the leaf index with one bit flipped), runs `lockstep-arm`, which executes the proved programs with Kraken's
 `Directives.interp` at the ELF's addresses, and Unicorn on the ELF's bytes from the same entry
 state, and compares, after every instruction, the PC, `X0` to `X30`, `SP` and `NZCV`; then, at
-return, the stack region. Fails on the first difference. The three inputs run in parallel
+return, the stack region. Fails on the first difference. The inputs run in parallel
 processes. Their lines print in this order. The instruction sites of the proved functions that no
 input executes must be exactly the committed list `--unexecuted` (`symbol+0xoffset` per line);
 `--update-sites` rewrites it.
@@ -40,6 +40,10 @@ STACK_TOP = 0x70000000
 STACK_REGION = 0x10000
 PK, MSG, SIG = 0x10000000, 0x10001000, 0x10002000
 RET = 0x12345000
+# leanXMSS's leaf index, the known answer's, in `X3` below garbage in its upper 32 bits, which the
+# ABI leaves unspecified for a `u32` argument and the statement ignores. leanSPHINCS takes none.
+LEAF = 0xA5C37E19
+X3 = {"sphincs": 0, "xmss": 0xDEADBEEF00000000 | LEAF}
 CALLEE_SAVED = [0x1919191919191919 + k for k in range(11)]
 
 REGS = [getattr(A64, f"UC_ARM64_REG_X{i}") for i in range(29)] + [
@@ -49,7 +53,7 @@ RECORD = struct.Struct("<34Q")
 PAGE = 0x1000
 
 
-def new_emulator(elf_bytes, pk, msg, sig):
+def new_emulator(elf_bytes, pk, msg, sig, x3):
     """Unicorn with the ELF's `PT_LOAD` segments mapped and the entry state of `lockstep-arm`."""
     mu = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
     _, _, _, _, phoff, _, _, _, phentsize, phnum = struct.unpack_from("<HHIQQQIHHH", elf_bytes, 16)
@@ -83,6 +87,7 @@ def new_emulator(elf_bytes, pk, msg, sig):
     mu.reg_write(A64.UC_ARM64_REG_X0, PK)
     mu.reg_write(A64.UC_ARM64_REG_X1, MSG)
     mu.reg_write(A64.UC_ARM64_REG_X2, SIG)
+    mu.reg_write(A64.UC_ARM64_REG_X3, x3)
     mu.reg_write(A64.UC_ARM64_REG_X30, RET)
     mu.reg_write(A64.UC_ARM64_REG_NZCV, 0)
     return mu
@@ -113,7 +118,7 @@ def describe(step, kraken, emu):
     return f"state differs after step {step}: " + ", ".join(diffs)
 
 
-def lockstep(lockstep_bin, scheme, layout_json, elf_bytes, entry, label, pk, msg, sig, expected, tmp):
+def lockstep(lockstep_bin, scheme, layout_json, elf_bytes, entry, label, pk, msg, sig, x3, expected, tmp):
     """Runs one input in lockstep. Returns its steps, the sites it executed and its report line."""
     executed = set()
     paths = []
@@ -123,7 +128,7 @@ def lockstep(lockstep_bin, scheme, layout_json, elf_bytes, entry, label, pk, msg
         paths.append(str(p))
     proc = subprocess.Popen(
         [str(lockstep_bin), "--scheme", scheme, "--layout", str(layout_json), "--pk", paths[0], "--msg", paths[1],
-         "--sig", paths[2], "--expect", str(expected)],
+         "--sig", paths[2], "--x3", str(x3), "--expect", str(expected)],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=1 << 20,
     )
     out = proc.stdout
@@ -149,7 +154,7 @@ def lockstep(lockstep_bin, scheme, layout_json, elf_bytes, entry, label, pk, msg
         executed.add(pc)
         state["step"] += 1
 
-    mu = new_emulator(elf_bytes, pk, msg, sig)
+    mu = new_emulator(elf_bytes, pk, msg, sig, x3)
     read_state = register_reader(mu)
     wrapped = mu.reg_read_batch(REGS)
     if read_state(entry)[1:] != (*wrapped[:-1], (wrapped[-1] >> 28) & 0xF):
@@ -223,6 +228,10 @@ def main():
         (f"tampered-sig-{sig_bit}", pk, flip(sig, sig_bit), 0),
         ("tampered-pk-39", flip(pk, 39), sig, 0),
     ]
+    inputs = [(label, p, s, X3[args.scheme], expected) for label, p, s, expected in inputs]
+    if args.scheme == "xmss":
+        # The leaf index enters the digest, so a signature moved to another index fails its target sum.
+        inputs.append(("tampered-leaf", pk, sig, X3["xmss"] ^ 1, 0))
     elf_bytes = elf_path.read_bytes()
     executed = set()
     total = 0
@@ -236,7 +245,7 @@ def main():
         entry = funcs[linked_layout.SCHEMES[args.scheme]["entry"]][0]
         with concurrent.futures.ProcessPoolExecutor(max_workers=len(inputs)) as pool:
             runs = [pool.submit(lockstep, lockstep_bin, args.scheme, layout_json, elf_bytes, entry, label,
-                                p, msg, s, expected, tmp) for label, p, s, expected in inputs]
+                                p, msg, s, x3, expected, tmp) for label, p, s, x3, expected in inputs]
             for run in runs:
                 steps, ran, line = run.result()
                 print(line, flush=True)
