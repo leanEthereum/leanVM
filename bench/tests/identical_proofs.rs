@@ -43,7 +43,7 @@ fn proofs<P: Prover>() -> ([Vec<u8>; 5], Option<AggregateError>) {
     // The node's carried deferred claim is at a non-zero point, unlike a leaf's.
     let children = [node.clone(), right.clone()];
     let top = aggregate(&children, xmss[25..].to_vec(), vec![], None, 1).unwrap();
-    // A leanXMSS signature with its last path node changed: the native pre-check passes, the guest fails.
+    // A leanXMSS signature with its last path node changed: the native check refuses it before proving.
     let (pk, message, signature) = &xmss[0];
     let mut bytes = signature.to_bytes();
     bytes[lean_xmss::SIG_SIZE - 1] ^= 1;
@@ -58,7 +58,7 @@ fn proofs<P: Prover>() -> ([Vec<u8>; 5], Option<AggregateError>) {
 #[test]
 fn stable_and_experimental_proofs_are_identical() {
     let (stable, stable_refusal) = proofs::<StableProver>();
-    assert_eq!(stable_refusal, Some(AggregateError::ProvingFailed));
+    assert_eq!(stable_refusal, Some(AggregateError::InvalidSignature));
     for tier in __tiers_here() {
         let (experimental, experimental_refusal) = __with_tier(tier, proofs::<ExperimentalProver>);
         for (name, (e, s)) in ["left leaf", "right leaf", "mixed leaf", "node", "second-level node"]
