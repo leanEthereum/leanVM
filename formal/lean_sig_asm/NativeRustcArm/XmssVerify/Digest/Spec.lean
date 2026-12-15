@@ -39,6 +39,15 @@ theorem length_input124 (r : Run) : (input124 r).length = 124 := by
   rw [input124, List.length_append, length_pre80, List.length_append, length_slice
     (show 0 + 40 ≤ r.msgB.length by rw [r.hmsg]), length_be32]
 
+theorem len_pk (r : Run) {a b : Nat} (h : a + b ≤ 40) : (slice r.pkB a b).length = b :=
+  length_slice (by rw [r.hpk]; exact h)
+
+theorem len_msg (r : Run) {a b : Nat} (h : a + b ≤ 40) : (slice r.msgB a b).length = b :=
+  length_slice (by rw [r.hmsg]; exact h)
+
+theorem len_sig (r : Run) {a b : Nat} (h : a + b ≤ 2260) : (slice r.sigB a b).length = b :=
+  length_slice (by rw [r.hsig]; exact h)
+
 /-- `FRAME`: its bytes `0 .. 16` from rustc's data, then `T160`. -/
 theorem frame_eq : slice (frame.take 16) 0 16 ++
     (List.range 4).map (byteOf (BitVec.ofNat 64 808857940)) = frame := by
@@ -50,7 +59,7 @@ theorem input124_eq (r : Run) :
   have hR : r.sig.randomizer = slice r.sigB 0 20 := by
     simp [slice, Run.sig, Signature.fromBytes]
   have hP : r.pp = slice r.pkB 20 20 := by
-    simp [slice, Run.pp, Run.pk, PublicKey.fromBytes]
+    simp [slice, Run.pp, Run.pk, PublicKey.fromBytes, r.hpk]
   have hT : r.pk.merkleRoot = slice r.pkB 0 20 := by simp [slice, Run.pk, PublicKey.fromBytes]
   rw [digestInput, hR, hP, hT, ← slice_all r.hmsg]
   simp only [input124, pre80, List.append_assoc]
@@ -62,8 +71,7 @@ theorem u32_low (e : UInt32) :
   intro t h1 h2
   simp only [List.length_map, List.length_range] at h1
   simp only [List.getElem_map, List.getElem_range, u32Bytes, leBytes]
-  rw [byteOf, UInt32.toNat_toUInt64, Nat.pow_mul]
-  rfl
+  rw [byteOf, show e.toUInt64.toBitVec.toNat = e.toNat by simp, Nat.pow_mul]
 
 /-- `BE32(e)` as `REV` of X25 stores it. -/
 theorem be32_rev (e : UInt32) :
@@ -93,6 +101,8 @@ theorem p9_in : p9.IsInfixAt Xmss.XmssVerify.code (b4Offset + 33) :=
 
 end Digest
 
+attribute [local simp] Digest.len_pk Digest.len_msg Digest.len_sig
+
 variable [NativeRustcArm.Host]
 
 /-- **A register a piece keeps**: the bytes it held. -/
@@ -121,10 +131,10 @@ theorem digest_spec : DigestSpec := by
     fun m₁ hm₁ hF₁ hS₁ ↦ ?_
   have hX10 : (List.range 8).map (byteOf (m₁.regs.getXReg .X10).toBitVec) = slice r.pkB 20 8 :=
     carry hm₁ (x := .X10) (r := 1) (o := 20) (n := 8) rfl (BytesAt.slice hpk 20 8)
-      (length_slice (by rw [r.hpk]; omega)) (by decide)
+      (length_slice (by simp [r.hpk])) (by decide)
   have hX11 : (List.range 8).map (byteOf (m₁.regs.getXReg .X11).toBitVec) = slice r.pkB 28 8 :=
     carry hm₁ (x := .X11) (r := 1) (o := 28) (n := 8) rfl (BytesAt.slice hpk 28 8)
-      (length_slice (by rw [r.hpk]; omega)) (by decide)
+      (length_slice (by simp [r.hpk])) (by decide)
   have h0₁ : Run.RegIs m₁ .X0 (r.off 4096) := regIs_ptr' hm₁ 4096 rfl
   have h19₁ : Run.RegIs m₁ .X19 (r.pkPtr + 20) :=
     (hm₁.regs .X19 _ rfl).trans (by simp [Sym.eval, penv])
@@ -140,10 +150,10 @@ theorem digest_spec : DigestSpec := by
     fun m₂ hm₂ hF₂ hS₂ ↦ ?_
   have hX8 : (List.range 8).map (byteOf (m₂.regs.getXReg .X8).toBitVec) = slice r.sigB 0 8 :=
     carry hm₂ (x := .X8) (r := 1) (o := 0) (n := 8) rfl (BytesAt.slice hsig 0 8)
-      (length_slice (by rw [r.hsig]; omega)) (by decide)
+      (length_slice (by simp [r.hsig])) (by decide)
   have hX9 : (List.range 8).map (byteOf (m₂.regs.getXReg .X9).toBitVec) = slice r.sigB 8 8 :=
     carry hm₂ (x := .X9) (r := 1) (o := 8) (n := 8) rfl (BytesAt.slice hsig 8 8)
-      (length_slice (by rw [r.hsig]; omega)) (by decide)
+      (length_slice (by simp [r.hsig])) (by decide)
   have h1₂ : Run.RegIs m₂ .X1 (r.off 4096) := regIs_ptr' hm₂ 4096 rfl
   have h0₂ := regIs_keep hm₂ rfl h0₁
   have h19₂ := regIs_keep hm₂ rfl h19₁
@@ -163,7 +173,7 @@ theorem digest_spec : DigestSpec := by
     fun m₃ hm₃ hF₃ hS₃ ↦ ?_
   have hX12 : (List.range 8).map (byteOf (m₃.regs.getXReg .X12).toBitVec) = slice r.msgB 0 8 :=
     carry hm₃ (x := .X12) (r := 1) (o := 0) (n := 8) rfl (BytesAt.slice hmsg 0 8)
-      (length_slice (by rw [r.hmsg]; omega)) (by decide)
+      (length_slice (by simp [r.hmsg])) (by decide)
   have h0₃ : Run.RegIs m₃ .X0 (r.off 6168) := regIs_ptr' hm₃ 6168 rfl
   have h1₃ : Run.RegIs m₃ .X1 (r.off 4456) := regIs_ptr' hm₃ 4456 rfl
   have hC₃ : BytesAt m₃.dmem (r.off 2876) (slice r.pkB 20 8) := by
@@ -188,7 +198,7 @@ theorem digest_spec : DigestSpec := by
     fun m₄ hm₄ hF₄ hS₄ ↦ ?_
   have hX10₄ : (List.range 4).map (byteOf (m₄.regs.getXReg .X10).toBitVec) = slice r.pkB 36 4 :=
     carry hm₄ (x := .X10) (r := 1) (o := 36) (n := 4) rfl (BytesAt.slice hpk₄ 36 4)
-      (length_slice (by rw [r.hpk]; omega)) (by decide)
+      (length_slice (by simp [r.hpk])) (by decide)
   have h2₄ : Run.RegIs m₄ .X2 (BitVec.ofNat 64 124) := regIs_lit hm₄ rfl
   have hX8₄ : Run.RegIs m₄ .X8 (Labels.label framedContextLabel).toBitVec := hm₄.regs .X8 _ rfl
   have hR₄ : BytesAt m₄.dmem (r.off 2856) (slice r.sigB 0 16) := by
@@ -198,13 +208,13 @@ theorem digest_spec : DigestSpec := by
       from rfl, hX8₃] at h1
     rw [show (Sym.reg .X9).eval (penv r m₃ [(r.pkPtr, 40)]) = (m₃.regs.getXReg .X9).toBitVec
       from rfl, hX9₃] at h2
-    have := BytesAt.cat h1 h2 (by rw [length_slice (by rw [r.hsig]; omega)])
+    have := BytesAt.cat h1 h2 (by rw [length_slice (by simp [r.hsig])])
     rwa [slice_append _ (a := 0) (b := 8) (c := 8) (d := 8) (e := 16) rfl rfl] at this
   have h0₄ := regIs_keep hm₄ rfl h0₃
   have h1₄ := regIs_keep hm₄ rfl h1₃
   have hX12₄ := bytes_keep hm₄ rfl hX12
   have hX11₄ := bytes_keep hm₄ rfl hX11₃
-  have hC₄ := kept hpre hm₄ hwf₄ rfl (length_slice (by rw [r.hpk]; omega)) (by decide) hC₃ rfl
+  have hC₄ := kept hpre hm₄ hwf₄ rfl (length_slice (by simp [r.hpk])) (by decide) hC₃ rfl
   have hI₄ := Inputs.of_piece hpre hm₄ hwf₄ rfl rfl hI₃
   have h8₄ := kept hpre hm₄ hwf₄ rfl (length_wordBytes _) (by decide) h8₃ rfl
   have hS₄' := hS₃'.trans hS₄
@@ -218,7 +228,7 @@ theorem digest_spec : DigestSpec := by
     fun m₅ hm₅ hF₅ hS₅ ↦ ?_
   have hX9₅ : (List.range 4).map (byteOf (m₅.regs.getXReg .X9).toBitVec) = slice r.sigB 16 4 :=
     carry hm₅ (x := .X9) (r := 1) (o := 16) (n := 4) rfl (BytesAt.slice hsig₅ 16 4)
-      (length_slice (by rw [r.hsig]; omega)) (by decide)
+      (length_slice (by simp [r.hsig])) (by decide)
   have h19₅ : Run.RegIs m₅ .X19 (r.off 4096) := regIs_ptr' hm₅ 4096 rfl
   have hD₅ : BytesAt m₅.dmem (r.off 2892) (slice r.pkB 36 4) := by
     have := write_val hm₅ (o := 2892) (n := 4) (v := .reg .X10) (by decide) rfl
@@ -231,15 +241,15 @@ theorem digest_spec : DigestSpec := by
   have hX11₅ := bytes_keep hm₅ rfl hX11₄
   have hX12₅ := bytes_keep hm₅ rfl hX12₄
   have h2₅ := regIs_keep hm₅ rfl h2₄
-  have hR₅ := kept hpre hm₅ hwf₅ rfl (length_slice (by rw [r.hsig]; omega)) (by decide) hR₄ rfl
-  have hC₅ := kept hpre hm₅ hwf₅ rfl (length_slice (by rw [r.hpk]; omega)) (by decide) hC₄ rfl
+  have hR₅ := kept hpre hm₅ hwf₅ rfl (length_slice (by simp [r.hsig])) (by decide) hR₄ rfl
+  have hC₅ := kept hpre hm₅ hwf₅ rfl (length_slice (by simp [r.hpk])) (by decide) hC₄ rfl
   have hI₅ := Inputs.of_piece hpre hm₅ hwf₅ rfl rfl hI₄
   have h8₅ := kept hpre hm₅ hwf₅ rfl (length_wordBytes _) (by decide) h8₄ rfl
   have hS₅' := hS₄'.trans hS₅
   -- p6: `FRAME`'s bytes `0 .. 16` loaded (X8, X10), `P`'s bytes `8 .. 16` to `2884`, `R`'s bytes
   -- `16 .. 20` to `2872`; X19 `6168`
   have hctx := r.framedContext_bytesAt hpre hF₅
-  have hwf₆ := wf_piece hpre hF₅ hctx rfl hctxW hctxA
+  have hwf₆ := wf_piece hpre hF₅ hctx (by decide : (frame.take 16).length = 16) hctxW hctxA
   refine Run.piece r hp hpre p6_in (List.cons_ne_nil _ _) run_p6 rfl rfl hwf₆
     (match_piece hpre hF₅ ⟨hX8₅, regIs_ptr0 (o := 4096) h19₅, trivial⟩ ⟨rfl, trivial⟩
       (RegIs.of_savedBut hS₅' rfl (by decide) h27)) hF₅
@@ -263,15 +273,15 @@ theorem digest_spec : DigestSpec := by
   have h1₆ := regIs_keep hm₆ rfl h1₅
   have hX12₆ := bytes_keep hm₆ rfl hX12₅
   have h2₆ := regIs_keep hm₆ rfl h2₅
-  have hR₆ := kept hpre hm₆ hwf₆ rfl (length_slice (by rw [r.hsig]; omega)) (by decide) hR₅ rfl
-  have hC₆ := kept hpre hm₆ hwf₆ rfl (length_slice (by rw [r.hpk]; omega)) (by decide) hC₅ rfl
-  have hD₆ := kept hpre hm₆ hwf₆ rfl (length_slice (by rw [r.hpk]; omega)) (by decide) hD₅ rfl
+  have hR₆ := kept hpre hm₆ hwf₆ rfl (length_slice (by simp [r.hsig])) (by decide) hR₅ rfl
+  have hC₆ := kept hpre hm₆ hwf₆ rfl (length_slice (by simp [r.hpk])) (by decide) hC₅ rfl
+  have hD₆ := kept hpre hm₆ hwf₆ rfl (length_slice (by simp [r.hpk])) (by decide) hD₅ rfl
   -- `R | P` at `2856`
   have hA₆ : BytesAt m₆.dmem (r.off 2856) (slice r.sigB 0 20 ++ slice r.pkB 20 20) := by
-    have h1 := BytesAt.cat hR₆ hE₆ (by rw [length_slice (by rw [r.hsig]; omega)])
-    have h2 := BytesAt.cat hC₆ hF₆' (by rw [length_slice (by rw [r.hpk]; omega)])
-    have h3 := BytesAt.cat h2 hD₆ (by simp [length_slice (by rw [r.hpk]; omega)])
-    have h4 := BytesAt.cat h1 h3 (by simp [length_slice (by rw [r.hsig]; omega)])
+    have h1 := BytesAt.cat hR₆ hE₆ (by rw [length_slice (by simp [r.hsig])])
+    have h2 := BytesAt.cat hC₆ hF₆' (by rw [length_slice (by simp [r.hpk])])
+    have h3 := BytesAt.cat h2 hD₆ (by simp)
+    have h4 := BytesAt.cat h1 h3 (by simp)
     rwa [slice_append _ (a := 0) (b := 16) (c := 4) (d := 16) (e := 20) rfl rfl,
       slice_append _ (a := 20) (b := 8) (c := 8) (d := 28) (e := 16) rfl rfl,
       slice_append _ (a := 20) (b := 16) (c := 4) (d := 36) (e := 20) rfl rfl] at h4
@@ -289,14 +299,14 @@ theorem digest_spec : DigestSpec := by
     fun m₇ hm₇ hF₇ hS₇ ↦ ?_
   have hX11₇ : (List.range 8).map (byteOf (m₇.regs.getXReg .X11).toBitVec) = slice r.pkB 0 8 :=
     carry hm₇ (x := .X11) (r := 1) (o := 0) (n := 8) rfl (BytesAt.slice hpk₇ 0 8)
-      (length_slice (by rw [r.hpk]; omega)) (by decide)
+      (length_slice (by simp [r.hpk])) (by decide)
   have hX9₇ : (List.range 4).map (byteOf (m₇.regs.getXReg .X9).toBitVec) = slice r.pkB 16 4 :=
     carry hm₇ (x := .X9) (r := 1) (o := 16) (n := 4) rfl (BytesAt.slice hpk₇ 16 4)
-      (length_slice (by rw [r.hpk]; omega)) (by decide)
+      (length_slice (by simp [r.hpk])) (by decide)
   have hG₇ : BytesAt m₇.dmem (r.off 2932) ((List.range 4).map (byteOf (BitVec.ofNat 64 808857940))) :=
     write_val hm₇ (o := 2932) (n := 4) (v := .lit 808857940) (by decide) rfl
   have hH₇ : BytesAt m₇.dmem (r.off 2904) (slice r.pkB 8 8) :=
-    copy0 hm₇ (r' := 1) (o' := 8) (by decide) rfl (length_slice (by rw [r.hpk]; omega))
+    copy0 hm₇ (r' := 1) (o' := 8) (by decide) rfl (length_slice (by simp [r.hpk]))
       (BytesAt.slice hpk₇ 8 8)
   have hJ₇ : BytesAt m₇.dmem (r.off 2916) (slice (frame.take 16) 0 8) := by
     have := write_val hm₇ (o := 2916) (n := 8) (v := .reg .X8) (by decide) rfl
@@ -316,8 +326,7 @@ theorem digest_spec : DigestSpec := by
   have h19₇ := regIs_keep hm₇ rfl h19₆
   have hX12₇ := bytes_keep hm₇ rfl hX12₆
   have h2₇ := regIs_keep hm₇ rfl h2₆
-  have hA₇ := kept hpre hm₇ hwf₇ rfl (n := 40) (by simp [length_slice (by rw [r.hsig]; omega),
-    length_slice (by rw [r.hpk]; omega)]) (by decide) hA₆ rfl
+  have hA₇ := kept hpre hm₇ hwf₇ rfl (n := 40) (by simp) (by decide) hA₆ rfl
   have hI₇ := Inputs.of_piece hpre hm₇ hwf₇ rfl rfl hI₆
   have h8₇ := kept hpre hm₇ hwf₇ rfl (length_wordBytes _) (by decide) h8₆ rfl
   have hS₇' := hS₆'.trans hS₇
@@ -332,16 +341,16 @@ theorem digest_spec : DigestSpec := by
     fun m₈ hm₈ hF₈ hS₈ ↦ ?_
   have hX11₈ : (List.range 8).map (byteOf (m₈.regs.getXReg .X11).toBitVec) = slice r.msgB 8 8 :=
     carry hm₈ (x := .X11) (r := 1) (o := 8) (n := 8) rfl (BytesAt.slice hmsg₈ 8 8)
-      (length_slice (by rw [r.hmsg]; omega)) (by decide)
+      (length_slice (by simp [r.hmsg])) (by decide)
   have hX9₈ : (List.range 8).map (byteOf (m₈.regs.getXReg .X9).toBitVec) = slice r.msgB 16 8 :=
     carry hm₈ (x := .X9) (r := 1) (o := 16) (n := 8) rfl (BytesAt.slice hmsg₈ 16 8)
-      (length_slice (by rw [r.hmsg]; omega)) (by decide)
+      (length_slice (by simp [r.hmsg])) (by decide)
   have hX8₈ : (List.range 8).map (byteOf (m₈.regs.getXReg .X8).toBitVec) = slice r.msgB 24 8 :=
     carry hm₈ (x := .X8) (r := 1) (o := 24) (n := 8) rfl (BytesAt.slice hmsg₈ 24 8)
-      (length_slice (by rw [r.hmsg]; omega)) (by decide)
+      (length_slice (by simp [r.hmsg])) (by decide)
   have hX10₈ : (List.range 8).map (byteOf (m₈.regs.getXReg .X10).toBitVec) = slice r.msgB 32 8 :=
     carry hm₈ (x := .X10) (r := 1) (o := 32) (n := 8) rfl (BytesAt.slice hmsg₈ 32 8)
-      (length_slice (by rw [r.hmsg]; omega)) (by decide)
+      (length_slice (by simp [r.hmsg])) (by decide)
   have hL₈ : BytesAt m₈.dmem (r.off 2896) (slice r.pkB 0 8) := by
     have := write_val hm₈ (o := 2896) (n := 8) (v := .reg .X11) (by decide) rfl
     rwa [show (Sym.reg .X11).eval (penv r m₇ [(r.msgPtr, 40)]) =
@@ -355,17 +364,15 @@ theorem digest_spec : DigestSpec := by
   have h19₈ := regIs_keep hm₈ rfl h19₇
   have hX12₈ := bytes_keep hm₈ rfl hX12₇
   have h2₈ := regIs_keep hm₈ rfl h2₇
-  have hH₈ := kept hpre hm₈ hwf₈ rfl (length_slice (by rw [r.hpk]; omega)) (by decide) hH₇ rfl
+  have hH₈ := kept hpre hm₈ hwf₈ rfl (length_slice (by simp [r.hpk])) (by decide) hH₇ rfl
   have hFr₈ := kept hpre hm₈ hwf₈ rfl (n := 20) rfl (by decide) hFr₇ rfl
-  have hA₈ := kept hpre hm₈ hwf₈ rfl (n := 40) (by simp [length_slice (by rw [r.hsig]; omega),
-    length_slice (by rw [r.hpk]; omega)]) (by decide) hA₇ rfl
+  have hA₈ := kept hpre hm₈ hwf₈ rfl (n := 40) (by simp) (by decide) hA₇ rfl
   -- `pre80` at `2856`
   have h80 : BytesAt m₈.dmem (r.off 2856) (pre80 r) := by
-    have h1 := BytesAt.cat hL₈ hH₈ (by rw [length_slice (by rw [r.hpk]; omega)])
-    have h2 := BytesAt.cat h1 hM₈ (by simp [length_slice (by rw [r.hpk]; omega)])
-    have h3 := BytesAt.cat h2 hFr₈ (by simp [length_slice (by rw [r.hpk]; omega)])
-    have h4 := BytesAt.cat hA₈ h3 (by simp [length_slice (by rw [r.hsig]; omega),
-      length_slice (by rw [r.hpk]; omega)])
+    have h1 := BytesAt.cat hL₈ hH₈ (by rw [length_slice (by simp [r.hpk])])
+    have h2 := BytesAt.cat h1 hM₈ (by simp)
+    have h3 := BytesAt.cat h2 hFr₈ (by simp)
+    have h4 := BytesAt.cat hA₈ h3 (by simp)
     rw [slice_append _ (a := 0) (b := 8) (c := 8) (d := 8) (e := 16) rfl rfl,
       slice_append _ (a := 0) (b := 16) (c := 4) (d := 16) (e := 20) rfl rfl] at h4
     simpa only [pre80, List.append_assoc] using h4
@@ -382,11 +389,11 @@ theorem digest_spec : DigestSpec := by
   refine Run.callStep r hp p9_in (j' := b5Offset) rfl hwf₉ run_p9 hm₉₀ hc.hash
     fun m₉ hm₉ ↦ ?_
   obtain ⟨hF₉, hS₉⟩ := Frame.of_piece hpre hwf₉ hm₉₀ hm₉ rfl rfl hF₈
-  have h0₉ := regIs_keep hm₉ rfl h0₈
-  have h1₉ := regIs_keep hm₉ rfl h1₈
+  have h0₉ : Run.RegIs m₉ .X0 (r.off 6168) := regIs_ptr' hm₉ 6168 rfl
+  have h1₉ : Run.RegIs m₉ .X1 (r.off 4456) := regIs_ptr' hm₉ 4456 rfl
   have hx2 : m₉.regs.X2.toNat = 124 := by
     show (m₉.regs.getXReg .X2).toBitVec.toNat = 124
-    rw [regIs_keep hm₉ rfl h2₈]
+    rw [regIs_lit hm₉ rfl]
     rfl
   have hX11₉ := hX11₈
   have h25₈ := RegIs.of_savedBut hS₈' rfl (by decide) h25
@@ -440,21 +447,24 @@ theorem digest_spec : DigestSpec := by
   obtain ⟨hD, hout, hS₁₀⟩ := r.hash_out h0₉ h1₉ hx2 hQ
   have hlen : (input124 r).length = 124 := length_input124 r
   rw [← hlen, bytesOf_of_bytesAt hIn, input124_eq] at hD
-  have hk : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 4456 →
+  have hk : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 6168 →
       BytesAt m₉.dmem (r.off o) bs → BytesAt m₁₀.dmem (r.off o) bs := fun ho h ↦
     r.bytesAt_of_call hpre hF₉ (a := 6168) (n := 32) (by decide) le_rfl hout (by omega)
       (.inl ho) h
   have hI₉ := Inputs.of_piece hpre hm₉ hwf₉ rfl rfl hI₈
   have h19₉ := regIs_keep hm₉ rfl h19₈
-  have hSall := (hS₈'.trans hS₉).trans hS₁₀.butX
-  refine .done _ ⟨?_, ⟨hk (by simp [length_pkB]) hI₉.1, hk (by simp [length_sigMem']) hI₉.2⟩, hD,
+  have hSall := (hS₈'.trans hS₉).trans (Digest.Saved.butX hS₁₀)
+  have hW' : BytesAt m₉.dmem (r.off 12) (u32Bytes r.e) := by
+    rw [← u32_low]
+    exact hW₉
+  refine .done _ ⟨rfl, r.frame_of_call hpre hF₉ hS₁₀ (by decide) le_rfl hout,
+    ⟨hk (by simp [length_pkB]) hI₉.1, hk (by simp [length_sigMem']) hI₉.2⟩, hD,
     RegIs.of_saved hS₁₀ rfl h19₉, RegIs.of_savedBut hSall rfl (by decide) h23,
     RegIs.of_savedBut hSall rfl (by decide) h24, RegIs.of_savedBut hSall rfl (by decide) h27,
-    ?_, ?_, hk (by simp [length_be32]) hB₉⟩
-  · exact r.frame_of_call hpre hF₉ hS₁₀ (by decide) le_rfl hout
-  · have := hk (n := 4) (by simp [length_u32Bytes]) (u32_low r.e ▸ hW₉)
-    exact this
-  · exact hk (by simp [length_wordBytes]) (kept hpre hm₉ hwf₉ rfl (length_wordBytes _) (by decide) h8₈ rfl)
+    hk (by simp [length_u32Bytes]) hW',
+    hk (by simp [length_wordBytes])
+      (kept hpre hm₉ hwf₉ rfl (length_wordBytes _) (by decide) h8₈ rfl),
+    hk (by simp [length_be32]) hB₉⟩
 
 end
 
