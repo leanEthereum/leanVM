@@ -43,12 +43,14 @@ jobs:
   # checkers they upload as `check-linked-elf-bins`, so a tag cannot publish with broken proofs.
   # These checkers are x86-64 programs: an AArch64 job reads the same checkers built on its own
   # architecture, `check-linked-elf-bins-aarch64` (elf-verifier-aarch64).
-  # Each Linux job that links a library or a program holding the proved code checks the artifact
-  # it ships with the checker of its architecture, in the wrapper mode of the binary: the native
-  # library holds both wrappers, the Python and Node.js extensions only `sphincs_verify_bool`, and
-  # the Go, Nim and Zig programs only `sphincs_verify_checked`. A job that runs the binary on a
-  # glibc runner also runs it under assert-proved-entry.sh, which fails unless the run enters the
-  # proved code.
+  # Each Linux job that links a library or a program holding the proved leanSPHINCS and leanXMSS
+  # code checks the artifact it ships with the two checkers of its architecture
+  # (`check-linked-elf-*` and `check-linked-elf-xmss-*`), in the wrapper mode of the binary: the
+  # native library holds both wrappers of each scheme, the Python and Node.js extensions only
+  # `sphincs_verify_bool` and `xmss_verify_bool`, and the Go, Nim and Zig programs only
+  # `sphincs_verify_checked` and `xmss_verify_checked`. A job that runs the binary on a glibc
+  # runner also runs it under assert-proved-entry.sh, which fails unless the run enters the proved
+  # code.
   elf-verifier:
     name: leanSPHINCS proofs and ELF verifiers
     needs: proved-assembly
