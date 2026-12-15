@@ -718,7 +718,7 @@ version = "0.1.0"
 
 [[package]]
 name = "lean-pq"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "aggregation",
  "allocator",
@@ -734,15 +734,16 @@ dependencies = [
 
 [[package]]
 name = "lean-pq-native"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "lean-pq",
+ "lean_xmss",
  "proved-sphincs",
 ]
 
 [[package]]
 name = "lean-pq-node"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "lean-pq",
  "napi",
@@ -941,11 +942,12 @@ name = "proved-sphincs"
 version = "0.0.0"
 dependencies = [
  "lean_sphincs",
+ "lean_xmss",
 ]
 
 [[package]]
 name = "py-lean-pq"
-version = "0.23.0"
+version = "0.24.0"
 dependencies = [
  "lean-pq",
  "pyo3",

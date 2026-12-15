@@ -1,0 +1,24 @@
+name = "security"
+version = "0.1.0"
+defaultTargets = ["Security"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+
+# The specification (`Spec`), whose security this package states.
+[[require]]
+name = "spec"
+path = "../Spec"
+
+# What is proved of the specification: the random-permutation model, the games and the end
+# statements. The files are `Security/*.lean` (modules `Security.<Name>`); the package directory is
+# `Security/`, so the sources are found from its parent.
+[[lean_lib]]
+name = "Security"
+srcDir = ".."
+globs = ["Security.Probability", "Security.LeanVmSoundness", "Security.LeanVmCompleteness",
+  "Security.CostMachine", "Security.GuestSoundness", "Security.GuestCompleteness",
+  "Security.Theorems", "Security.Corollaries", "Security.LeanPcsProver"]

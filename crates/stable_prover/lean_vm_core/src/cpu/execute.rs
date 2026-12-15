@@ -1,5 +1,5 @@
 //! The write-once interpreter: run the program, with its hints, to the final memory image and the per-opcode
-//! [`Trace`]. Its Lean transcription is `formal/Statement/Prover/Execute.lean`: a change here lands there too.
+//! [`Trace`]. Its Lean transcription is `formal/Spec/Prover/Execute.lean`: a change here lands there too.
 
 use super::hints::{BitsDest, GPow, MAX_CELLS, MAX_INDEX, QuickMap, RHint, bounded_dlog};
 use super::*;
@@ -19,6 +19,13 @@ pub struct Execution {
     /// list means a live value came from outside the constraint system: the source read a cell nothing stores, or
     /// the lowering dropped or misplaced a store. A range-check touch, which only links its two cells, and an
     /// arithmetic back-solve, which writes its operand first, read none.
+    ///
+    /// A placed `KECCAK` write is the exception this list does not show: it keeps its cells' bytes outside the
+    /// 20-byte value (`fill_b`, `part_b`, `part_a`, `fill_a`) without an instruction read, so in a cell nothing wrote
+    /// before they are zero here and prover-chosen in a proof. The program must pin them: never read such a cell, read
+    /// it only as a `val` slot of a value placed at byte 0, whose bytes 20 to 32 the row pins to zero, or write the
+    /// cell whole with a value it computes. A whole write of a hinted value pins them only as far as the program
+    /// constrains the hint.
     pub unconstrained_reads: Vec<u32>,
     pub(crate) trace: Trace,
 }
@@ -689,18 +696,16 @@ pub fn execute(
                 primitives::hash::keccak_f(&mut lanes);
                 let base = at(fp, k.out())?;
                 let mut written = [None; isa::STATE_CELLS];
-                // A placed write's `fill0` and `fill1`.
-                let mut placed = [0; 2];
-                let words = match fl.place {
+                let (words, placed) = match fl.place {
                     Some(o) => {
                         // A cell's top limb is no byte of the value: one that is nonzero conflicts with the write.
                         let low = |w: F192| [w.c0, w.c1];
-                        let prior = [low(m.get(base)), low(m.get(at(base, 1)?))];
-                        let (words, fills) = isa::place_value(prior, &lanes, usize::from(o));
-                        placed = fills;
-                        words.to_vec()
+                        let prior = (0..fl.written() as u32)
+                            .map(|c| Ok(low(m.get(at(base, c)?))))
+                            .collect::<Result<Vec<_>, _>>()?;
+                        isa::place_value(&prior, &lanes, usize::from(o))
                     }
-                    None => isa::cells_of_state(fl.out_odd, &lanes)[..fl.written()].to_vec(),
+                    None => (isa::cells_of_state(fl.out_odd, &lanes)[..fl.written()].to_vec(), [0; 4]),
                 };
                 for (c, (slot, word)) in written.iter_mut().zip(words).enumerate() {
                     let cell = at(base, c as u32)?;
@@ -723,7 +728,8 @@ pub fn execute(
                     fp,
                     r,
                     bytecode_read,
-                    fill: [fill, placed[0], placed[1]],
+                    fill,
+                    placed,
                 });
                 pc += 1;
             }

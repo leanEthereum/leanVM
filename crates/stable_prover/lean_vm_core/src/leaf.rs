@@ -12,7 +12,7 @@
 use crate::constraints::Form;
 use crate::gkr::{self, Ones};
 use primitives::cast_slice;
-use primitives::field::{Acc8, F64, F64x8, F192, F192x8, g_pow, mul_by_g};
+use primitives::field::{Acc8, F64, F64x8, F192, F192x8, g_pow};
 use primitives::multilinear::{eq_eval, product_sumcheck};
 use primitives::transcript::ProverState;
 use verifier::N_BUS_TREES;
@@ -270,7 +270,7 @@ const G_POWERS: [F64; 8] = {
     let mut powers = [F64::ONE; 8];
     let mut i = 1;
     while i < 8 {
-        powers[i] = mul_by_g(powers[i - 1]);
+        powers[i] = powers[i - 1].mul_by_g();
         i += 1;
     }
     powers

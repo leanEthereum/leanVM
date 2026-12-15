@@ -3,7 +3,7 @@
 
 use crate::{KeccakFlags, Op, RATE_CELLS, STATE_CELLS};
 use verifier::keccak::{STATE_LANES, VALUE_AT, VALUE_BYTES};
-use verifier::layout::{KECCAK_READ_CELLS, keccak_cell_lanes};
+use verifier::layout::{KECCAK_READ_CELLS, keccak_cell_lanes, placed_cells};
 
 /// A `KECCAK` cell as its two low limbs, low first: its top limb is zero.
 pub type Limbs = [u64; 2];
@@ -146,18 +146,32 @@ pub fn keccak_input(
     Ok((std::array::from_fn(|l| limb(&input, l)), fill))
 }
 
-/// A placed write at byte `o` of two cells holding `prior`: the cells with the output's first `VALUE_BYTES` bytes at
-/// byte `o`, their other bytes their own; then `fill0`, the limb it leaves whole, and `fill1`, the bytes it leaves of
-/// the limbs it writes in part, the first's below `o` and the last's past the value.
-pub fn place_value(prior: [Limbs; 2], output: &[u64; STATE_LANES], o: usize) -> ([Limbs; 2], [u64; 2]) {
-    let mut bytes: [u8; 32] = bytes_of(prior.into_iter().flatten());
-    let (first, at) = (o / 8 * 8, o % 8);
-    let fill0 = limb(&bytes, if first == 0 { 3 } else { 0 });
-    let mut fill1 = [0; 8];
-    fill1[..at].copy_from_slice(&bytes[first..o]);
-    fill1[at + VALUE_BYTES - 16..].copy_from_slice(&bytes[o + VALUE_BYTES..first + 24]);
+/// A placed write at byte `o` of the [`placed_cells`] cells holding `prior`: the cells with the output's first
+/// [`VALUE_BYTES`] bytes at byte `o`, their other bytes their own; then the fills `[fill_b, part_b, part_a, fill_a]`:
+/// the limb wholly below the value, the bytes below it of the limb it starts in, the bytes past it of the limb it ends
+/// in (at their own positions), the limb wholly past it, zero where there is none.
+pub fn place_value(prior: &[Limbs], output: &[u64; STATE_LANES], o: usize) -> (Vec<Limbs>, [u64; 4]) {
+    let n = placed_cells(o);
+    assert_eq!(prior.len(), n, "a placed write at byte {o} writes {n} cells");
+    let mut bytes: Vec<u8> = prior.iter().flatten().flat_map(|limb| limb.to_le_bytes()).collect();
+    let end = o + VALUE_BYTES;
+    // The limb's bytes `range`, at their own positions.
+    let mask = |range: core::ops::Range<usize>| range.fold(0, |m, j| m | 0xff << (8 * j));
+    let mut fills = [0; 4];
+    for k in 0..2 * n {
+        let (from, to, own) = (8 * k, 8 * k + 8, limb(&bytes, k));
+        if to <= o {
+            fills[0] = own;
+        } else if from >= end {
+            fills[3] = own;
+        } else if from < o {
+            fills[1] = own & mask(0..o - from);
+        } else if to > end {
+            fills[2] = own & mask(end - from..8);
+        }
+    }
     let value: [u8; 24] = bytes_of(output[..3].iter().copied());
-    bytes[o..o + VALUE_BYTES].copy_from_slice(&value[..VALUE_BYTES]);
-    let cells = [[limb(&bytes, 0), limb(&bytes, 1)], [limb(&bytes, 2), limb(&bytes, 3)]];
-    (cells, [fill0, u64::from_le_bytes(fill1)])
+    bytes[o..end].copy_from_slice(&value[..VALUE_BYTES]);
+    let cells = (0..n).map(|c| [limb(&bytes, 2 * c), limb(&bytes, 2 * c + 1)]).collect();
+    (cells, fills)
 }
