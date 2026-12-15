@@ -25,10 +25,9 @@ use std::fmt;
 use std::ops::RangeInclusive;
 
 use lean_xmss::{
-    key_gen, sign as xmss_sign, verify as xmss_verify, LeafIndex as UpstreamLeafIndex,
-    LeanXmssExpandedSecretKey, LeanXmssPublicKey, LeanXmssSignature,
-    SecretKey as UpstreamSecretKey, LOG_LIFETIME as UPSTREAM_LOG_LIFETIME,
-    SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN, SIG_SIZE,
+    key_gen, sign as xmss_sign, LeafIndex as UpstreamLeafIndex, LeanXmssExpandedSecretKey,
+    LeanXmssPublicKey, LeanXmssSignature, SecretKey as UpstreamSecretKey,
+    LOG_LIFETIME as UPSTREAM_LOG_LIFETIME, SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN, SIG_SIZE,
 };
 
 use crate::{Encoding, Error, Message, PUBLIC_KEY_LEN};
@@ -95,11 +94,19 @@ impl PublicKey {
 
     /// Checks a signature of a message under this key, at the signature's leaf index.
     ///
+    /// On Linux `x86_64` and `aarch64` this runs the proved verifier, whose wrapper uses
+    /// `wrapperStackSize` bytes of stack below its entry (@XX@ on `x86_64`, @XA@ on `aarch64`;
+    /// `formal/lean_sig_asm/XmssAsm/Statement/{X64,Arm}.lean`). A caller on a small custom stack
+    /// also leaves headroom for its own frames and for the conversion frames of this method, which
+    /// sit outside that budget.
+    ///
     /// # Errors
     ///
     /// Fails, naming the leaf index, when the signature does not verify.
     pub fn verify(&self, message: &Message, signature: &Signature) -> Result<(), Error> {
-        if xmss_verify(&self.0, message, &signature.0) {
+        let pk_bytes = self.0.to_bytes();
+        let sig_bytes = signature.0.to_bytes();
+        if proved_sphincs::xmss::verify_bytes(&pk_bytes, message, &sig_bytes, signature.leaf_index()) {
             Ok(())
         } else {
             Err(Error::XmssVerify {

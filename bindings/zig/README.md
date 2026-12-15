@@ -38,6 +38,9 @@ pub fn main() !void {
     defer xmss_key.deinit();
     const xmss_signature = try xmss_key.sign(message, 7);
     try lpq.xmssVerify(try xmss_key.publicKey(), message, 7, &xmss_signature);
+    var other_message = message;
+    other_message[0] ^= 1;
+    try std.testing.expectError(error.InvalidSignature, lpq.xmssVerify(try xmss_key.publicKey(), other_message, 7, &xmss_signature));
 
     var sphincs_key = try lpq.SphincsSecretKey.fromSeed([_]u8{0x02} ** 32);
     defer sphincs_key.deinit();

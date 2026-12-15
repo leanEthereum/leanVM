@@ -56,7 +56,8 @@ pub enum ProveError {
     /// a wild pointer, advice that does not fit, ...
     Execution(ExecError),
     /// The run read these cells before anything wrote them, so their values would be
-    /// the prover's ([`Execution::unconstrained_reads`]).
+    /// the prover's ([`Execution::unconstrained_reads`]). A placed `KECCAK` write's kept bytes are not checked
+    /// here: the program must pin them itself (see [`Execution::unconstrained_reads`]).
     UnconstrainedReads(Vec<u32>),
     /// The committed witness is `2^log_committed` words, outside the
     /// `2^MIN_STACKED_LOG..=2^MAX_STACKED_LOG` every verifier accepts

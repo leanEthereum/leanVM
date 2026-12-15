@@ -105,6 +105,17 @@ test('setup keeps its first thread count', async () => {
   await assert.rejects(lpq.setup(1), /already started with 0 threads, not 1/)
 })
 
+test('aggregation refuses a missing or non-number leaf index', async () => {
+  const message = Buffer.alloc(40, 0x11)
+  const key = await lpq.XmssSecretKey.fromSeedPruned(seed(5), 0, 15)
+  const signature = await key.sign(message, 0)
+  const entry = { publicKey: key.publicKey, message, signature }
+  await assert.rejects(lpq.aggregate({ xmss: [entry] }), /leafIndex/)
+  for (const leafIndex of ['0', null, undefined, 0n, {}]) {
+    await assert.rejects(lpq.aggregate({ xmss: [{ ...entry, leafIndex }] }), /leafIndex|leaf index/)
+  }
+})
+
 test('aggregates both schemes recursively', async () => {
   const first = Buffer.alloc(40, 0x11)
   const second = Buffer.alloc(40, 0x22)

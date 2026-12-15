@@ -1,4 +1,6 @@
-//! Build script that verifies, assembles, and localizes the proved leanSPHINCS assembly on Linux.
+//! Build script that verifies, assembles, and localizes the proved leanSPHINCS and leanXMSS
+//! assembly on Linux. One object (`signatures-*.s`) holds both verifiers and the functions they
+//! share; each scheme's two wrappers are an object of their own.
 //!
 //! Platform notes for Linux `AArch64` consumers:
 //! - `signatures-aarch64.s` does not emit `bti c` landing pads or `GNU_PROPERTY_AARCH64_FEATURE_1_BTI`
@@ -30,15 +32,17 @@ fn main() {
         return;
     }
 
-    let (asm_rel, wrapper_rel, clang_target) = match target_arch.as_str() {
+    let (asm_rel, wrapper_rel, xmss_wrapper_rel, clang_target) = match target_arch.as_str() {
         "x86_64" => (
             "asm/signatures-x86_64.s",
             "asm/wrapper-x86_64.s",
+            "asm/xmss-wrapper-x86_64.s",
             "x86_64-unknown-linux-musl",
         ),
         "aarch64" => (
             "asm/signatures-aarch64.s",
             "asm/wrapper-aarch64.s",
+            "asm/xmss-wrapper-aarch64.s",
             "aarch64-unknown-linux-musl",
         ),
         _ => return,
@@ -49,25 +53,28 @@ fn main() {
     let sha_path = rustc_dir.join("SHA256SUMS");
     let asm_path = rustc_dir.join(asm_rel);
     let wrapper_path = rustc_dir.join(wrapper_rel);
+    let xmss_wrapper_path = rustc_dir.join(xmss_wrapper_rel);
     let build_sh = rustc_dir.join("build.sh");
     let toolchain_path = rustc_dir.join("rust-toolchain.toml");
 
     println!("cargo:rerun-if-changed={}", sha_path.display());
     println!("cargo:rerun-if-changed={}", asm_path.display());
     println!("cargo:rerun-if-changed={}", wrapper_path.display());
+    println!("cargo:rerun-if-changed={}", xmss_wrapper_path.display());
     println!("cargo:rerun-if-changed={}", build_sh.display());
     println!("cargo:rerun-if-changed={}", toolchain_path.display());
 
     // Hybrid mode: assemble committed `asm/*.s` when present, or generate it on demand via
-    // `build.sh` when absent. Either way, `verify_sha256` pins both files to `SHA256SUMS`.
-    if !asm_path.exists() || !wrapper_path.exists() {
+    // `build.sh` when absent. Either way, `verify_sha256` pins the three files to `SHA256SUMS`.
+    if !asm_path.exists() || !wrapper_path.exists() || !xmss_wrapper_path.exists() {
         let generated = Command::new("bash").arg(&build_sh).status();
         assert!(
             matches!(generated, Ok(status) if status.success()),
-            "{} or {} is absent and {} failed ({generated:?}). Install the rustup toolchain in {} \
-             with targets x86_64-unknown-linux-musl and aarch64-unknown-linux-musl.",
+            "{}, {} or {} is absent and {} failed ({generated:?}). Install the rustup toolchain in \
+             {} with targets x86_64-unknown-linux-musl and aarch64-unknown-linux-musl.",
             asm_path.display(),
             wrapper_path.display(),
+            xmss_wrapper_path.display(),
             build_sh.display(),
             toolchain_path.display(),
         );
@@ -75,10 +82,12 @@ fn main() {
 
     verify_sha256(&sha_path, asm_rel, &asm_path);
     verify_sha256(&sha_path, wrapper_rel, &wrapper_path);
+    verify_sha256(&sha_path, xmss_wrapper_rel, &xmss_wrapper_path);
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
     let obj_path = out_dir.join("proved_sphincs_asm.o");
     let wrapper_obj_path = out_dir.join("proved_sphincs_wrapper.o");
+    let xmss_wrapper_obj_path = out_dir.join("proved_xmss_wrapper.o");
     let archive_path = out_dir.join("libproved_sphincs.a");
 
     let clang = env::var("CLANG").unwrap_or_else(|_| "clang".to_owned());
@@ -87,11 +96,16 @@ fn main() {
     let llvm_ar = find_llvm_tool_or("LLVM_AR", "llvm-ar", "ar");
 
     for (src, obj, desc) in [
-        (&asm_path, &obj_path, "assemble proved leanSPHINCS assembly"),
+        (&asm_path, &obj_path, "assemble proved signatures assembly"),
         (
             &wrapper_path,
             &wrapper_obj_path,
             "assemble proved leanSPHINCS wrapper assembly",
+        ),
+        (
+            &xmss_wrapper_path,
+            &xmss_wrapper_obj_path,
+            "assemble proved leanXMSS wrapper assembly",
         ),
     ] {
         let mut clang_cmd = Command::new(&clang);
@@ -109,14 +123,17 @@ fn main() {
     run(
         Command::new(&llvm_objcopy)
             .arg("--redefine-sym=sphincs_verify=__leanvm_proved_sphincs_verify")
+            .arg("--redefine-sym=xmss_verify=__leanvm_proved_xmss_verify")
             .arg(&obj_path),
-        "rename entry symbol in proved_sphincs_asm.o",
+        "rename entry symbols in proved_sphincs_asm.o",
     );
 
     run(
         Command::new(&llvm_objcopy)
             .arg("--keep-global-symbol=__leanvm_proved_sphincs_verify")
+            .arg("--keep-global-symbol=__leanvm_proved_xmss_verify")
             .arg("--set-symbol-visibility=__leanvm_proved_sphincs_verify=hidden")
+            .arg("--set-symbol-visibility=__leanvm_proved_xmss_verify=hidden")
             .arg(&obj_path),
         "localize non-entry symbols in proved_sphincs_asm.o",
     );
@@ -140,13 +157,33 @@ fn main() {
         "hide wrapper entry symbols in proved_sphincs_wrapper.o",
     );
 
+    run(
+        Command::new(&llvm_objcopy)
+            .arg("--redefine-sym=xmss_verify=__leanvm_proved_xmss_verify")
+            .arg("--redefine-sym=xmss_verify_bool=__leanvm_proved_xmss_verify_bool")
+            .arg("--redefine-sym=xmss_verify_checked=__leanvm_proved_xmss_verify_checked")
+            .arg(&xmss_wrapper_obj_path),
+        "rename entry and callee symbols in proved_xmss_wrapper.o",
+    );
+
+    run(
+        Command::new(&llvm_objcopy)
+            .arg("--keep-global-symbol=__leanvm_proved_xmss_verify_bool")
+            .arg("--keep-global-symbol=__leanvm_proved_xmss_verify_checked")
+            .arg("--set-symbol-visibility=__leanvm_proved_xmss_verify_bool=hidden")
+            .arg("--set-symbol-visibility=__leanvm_proved_xmss_verify_checked=hidden")
+            .arg(&xmss_wrapper_obj_path),
+        "hide wrapper entry symbols in proved_xmss_wrapper.o",
+    );
+
     let _ = fs::remove_file(&archive_path);
     run(
         Command::new(&llvm_ar)
             .arg("rcs")
             .arg(&archive_path)
             .arg(&obj_path)
-            .arg(&wrapper_obj_path),
+            .arg(&wrapper_obj_path)
+            .arg(&xmss_wrapper_obj_path),
         "archive libproved_sphincs.a",
     );
 

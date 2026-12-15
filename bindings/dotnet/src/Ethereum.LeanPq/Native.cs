@@ -22,6 +22,12 @@ internal static unsafe partial class Native
         public nuint Length;
     }
 
+    /// <summary>Fails the first use of this class with a library of another ABI revision.</summary>
+    static Native() => AbiMarker();
+
+    [LibraryImport(Library, EntryPoint = "lpq_abi_2")]
+    private static partial void AbiMarker();
+
 #pragma warning disable CA2255 // The resolver must be registered before the first P/Invoke.
     [ModuleInitializer]
 #pragma warning restore CA2255
