@@ -21,7 +21,7 @@ mod keccak_model;
 use keccak_model::{Flags, Rng, cell_lanes, message_limb, slot_cells, writes};
 
 /// The proofs `P` gives, the three leaves', the node's and the second-level node's, then why it refuses a
-/// forged signature.
+/// forged child.
 fn proofs<P: Prover>() -> ([Vec<u8>; 5], Option<AggregateError>) {
     P::init();
     let aggregate = |children: &[(AggregateClaims, AggregateProof)], xmss, sphincs, blobs, rate| {
@@ -43,12 +43,12 @@ fn proofs<P: Prover>() -> ([Vec<u8>; 5], Option<AggregateError>) {
     // The node's carried deferred claim is at a non-zero point, unlike a leaf's.
     let children = [node.clone(), right.clone()];
     let top = aggregate(&children, xmss[25..].to_vec(), vec![], None, 1).unwrap();
-    // A leanXMSS signature with its last path node changed: the native check refuses it before proving.
-    let (pk, message, signature) = &xmss[0];
-    let mut bytes = signature.to_bytes();
-    bytes[lean_xmss::SIG_SIZE - 1] ^= 1;
-    let forged = vec![(*pk, *message, lean_xmss::LeanXmssSignature::from_bytes(&bytes))];
-    let refusal = aggregate(&[], forged, vec![], None, 1).err();
+    // The node with a byte in the middle of its proof flipped: the replay walks it, the guest's run refuses it.
+    let mut bytes = node.1.to_bytes();
+    let at = bytes.len() / 2;
+    bytes[at] ^= 1;
+    let forged = (node.0.clone(), AggregateProof::from_bytes(&bytes).unwrap());
+    let refusal = aggregate(&[forged, right.clone()], vec![], vec![], None, 1).err();
     (
         [left, right, mixed, node, top].map(|(_, proof)| proof.to_bytes()),
         refusal,
@@ -58,7 +58,7 @@ fn proofs<P: Prover>() -> ([Vec<u8>; 5], Option<AggregateError>) {
 #[test]
 fn stable_and_experimental_proofs_are_identical() {
     let (stable, stable_refusal) = proofs::<StableProver>();
-    assert_eq!(stable_refusal, Some(AggregateError::InvalidSignature));
+    assert_eq!(stable_refusal, Some(AggregateError::ProvingFailed));
     for tier in __tiers_here() {
         let (experimental, experimental_refusal) = __with_tier(tier, proofs::<ExperimentalProver>);
         for (name, (e, s)) in ["left leaf", "right leaf", "mixed leaf", "node", "second-level node"]
