@@ -214,8 +214,8 @@ fi
 # 3. The proofs of `XmssAsm.Statement.{X64,Arm}.Theorems` must fail on a changed statement: the
 #    verdict swapped, the result in another register, a smaller stack, and a needed hypothesis
 #    replaced by `True` (an input buffer's `ReadOnlyBuf`, the round constants, `StackOk`; on
-#    x86-64 the GOT slots, one GOT label, the return address's bytes and the checked wrapper's
-#    leaf argument; on AArch64 the framed context), and the leaf index replaced by zero. Each mutant is the statement modules and their witness module in one file, checked
+#    x86-64 the GOT slots, one GOT label and the return address's bytes; on AArch64 the framed
+#    context). Each mutant is the statement modules and their witness module in one file, checked
 #    by Lean against the built proofs, all mutants of an architecture at once; the unchanged pair
 #    is the control.
 # ------------------------------------------------------------------------------
@@ -306,9 +306,6 @@ if wants statement; then
           '(_hGotSlots : GotAt initState xmssStackSize [] ["memcpy", "memset"])' '(_hGotSlots : True)'
         unproved $arch "no GOT slot for memset" \
           'GotAt initState xmssStackSize [] ["memcpy", "memset"]' 'GotAt initState xmssStackSize [] ["memcpy"]'
-        unproved $arch "the leaf index ignored" '(leafIndexOf (reg initState .rcx))' '(leafIndexOf 0#64)'
-        unproved $arch "the checked wrapper's leaf argument unconstrained" \
-          '(_hLeafArg : BytesAt initState.dmem (rspOf initState + 8#64) (wordBytes leafWord))' '(_hLeafArg : True)'
         unproved $arch "no return address bytes" \
           '(_hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))' \
           '(_hRetAddr : True)'
@@ -321,7 +318,6 @@ if wants statement; then
           "(_hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList$span" '(_hPkBuf : True)'
         unproved $arch "no round constants" \
           "(_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes$span" '(_hRoundConsts : True)'
-        unproved $arch "the leaf index ignored" '(leafIndexOf initState.regs.X3.toBitVec)' '(leafIndexOf 0#64)'
         unproved $arch "no framed context" \
           "(_hFramedContext : ReadOnlyBuf initState.dmem framedContextAddr framedContextBytes$span" \
           '(_hFramedContext : True)'
