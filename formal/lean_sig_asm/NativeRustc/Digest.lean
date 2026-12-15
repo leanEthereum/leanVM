@@ -4,9 +4,11 @@ public import NativeRustc.Bytes
 public import Mathlib.Tactic.Linarith
 
 /-!
-# Little-endian numbers
+# Digests as bytes
 
-The bytes of a little-endian number (`leNat_append`, `leNat_lt`, `leNat_div_mod`).
+A statement digest (`HashSig.Digest`, 160 bits) is held by the Rust code as its 20 little-endian
+bytes, `le20` (`littleEndianBytes 20` on `Digest`; `le20_inj`, `leNat_le20`); the bytes of a
+little-endian number (`leNat_append`, `leNat_lt`, `leNat_div_mod`).
 -/
 
 @[expose] public section
@@ -14,6 +16,18 @@ The bytes of a little-endian number (`leNat_append`, `leNat_lt`, `leNat_div_mod`
 namespace NativeRustc
 
 open HashSig LeanVM.Protocol.KeccakHash Native Native.Keccak
+
+/-- A digest's 20 bytes, little-endian: the `[u8; 20]` the Rust code holds it as. -/
+def le20 (d : Digest) : List UInt8 := littleEndianBytes 20 d
+
+theorem length_le20 (d : Digest) : (le20 d).length = 20 := by
+  simp [le20, littleEndianBytes]
+
+/-- The number of a digest's bytes is the digest. -/
+theorem leNat_le20 (d : Digest) : leNat (le20 d) = d.toNat := leNat_littleEndianBytes 20 d
+
+/-- `le20` is injective. -/
+theorem le20_inj {d d' : Digest} : le20 d = le20 d' ↔ d = d' := littleEndianBytes_inj
 
 /-! ## Little-endian numbers -/
 
@@ -49,5 +63,12 @@ theorem leNat_div_mod (b : List UInt8) {k : Nat} (hk : k < b.length) :
       rw [leNat_cons, pow_succ', ← Nat.div_div_eq_div_mul,
         show (x.toNat + 256 * leNat b) / 256 = leNat b by omega, List.getElem_cons_succ]
       exact ih (by simpa using hk)
+
+/-- Digests' bytes, concatenated, are `digestsPayload`. -/
+theorem flatten_ofFn {n : Nat} (f : Fin n → Digest) :
+    (List.ofFn fun i ↦ le20 (f i)).flatten = digestsPayload f := by
+  show _ = List.flatten (List.map le20 (List.ofFn f))
+  rw [List.map_ofFn]
+  rfl
 
 end NativeRustc
