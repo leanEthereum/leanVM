@@ -302,9 +302,7 @@ impl FnLower<'_> {
     /// Where a `keccak` writes: the stack run the instruction targets, the output cells it writes there (the ones
     /// the destination holds), and what to copy out of it afterwards. `state`: the 13-cell state.
     fn keccak_out(&mut self, e: &Expr, state: bool) -> KeccakOut {
-        let want = |len: u32| {
-            if state { len == STATE_CELLS } else { len == 2 }
-        };
+        let want = |len: u32| len == if state { STATE_CELLS } else { 2 };
         match self.cell_run(e) {
             CellRun::Stack { base, len } if want(len) => KeccakOut {
                 run: base,
@@ -387,23 +385,17 @@ impl FnLower<'_> {
                 Some(st) => self.block_operands_into(block, st),
             };
             let cap = state.map_or_else(|| self.keccak_zero_run(), |st| st + BLOCK_CELLS);
-            let mut flags = KeccakFlags {
-                in_odd: k % 2 == 1,
-                ..KeccakFlags::default()
-            };
             // Each block but the last writes the whole state, the next one's input. The last writes the caller's
             // 13-cell `out` (a state) or 2-cell `out` (the digest).
-            let c = if !last {
-                flags.state = true;
-                flags.out_odd = k % 2 == 0;
-                self.alloc_stack(STATE_CELLS)
-            } else if out.cells == STATE_CELLS {
-                flags.state = true;
-                out.run
-            } else {
-                flags.two = true;
-                out.run
+            let state_out = !last || out.cells == STATE_CELLS;
+            let flags = KeccakFlags {
+                in_odd: k % 2 == 1,
+                out_odd: !last && k % 2 == 0,
+                state: state_out,
+                two: !state_out,
+                ..KeccakFlags::default()
             };
+            let c = if last { out.run } else { self.alloc_stack(STATE_CELLS) };
             let zero = self.keccak_zero_run();
             self.emit_keccak(LOp::Keccak {
                 m,
