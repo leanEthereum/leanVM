@@ -203,15 +203,16 @@ def lxQ (index : Nat) : Entry :=
     (List.range' 1 (lxWindow * u)).map fun z ↦
       indexWord ((index &&& (2 ^ lxWindow - 1) * 2 ^ (lxWindow * u)) / 2 ^ z)
 
-/-- A leanXMSS signature's hints at the leaf index `index`: its claim's hint (`lx_claim`,
+/-- A leanXMSS signature's hints, at the leaf index `index` it carries: its claim's hint (`lx_claim`,
 `claimHint`), the randomizer (`lx_rand`), the one-time key's stream's edge (`lx_stream_edge`,
 `keyStream`), the leaf index shifted by each multiple of `lxWindow` (`lx_index`) and those windows
 in the exponent (`lx_windows`), the codeword's digits (`lx_digits`, `digitGroup` at a time), every
 chain's start (`wots_chain`), the one-time key's stream (`lx_stream`), the path's siblings from the
 leaf up (`lx_sibs`) and each window's part of the address words below it (`lx_q`, `lxQ`), one push
 each. -/
-def xmssHints (pk : LeanXmss.PublicKeyFields) (index : LeanXmss.LeafIndex)
-    (message : HashSig.Message) (σ : LeanXmss.SignatureFields) : List (String × Entry) :=
+def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
+    (σ : LeanXmss.SignatureFields) : List (String × Entry) :=
+  let index := σ.leafIndex
   let shifts := (List.range (LeanXmss.logLifetime / lxWindow)).map fun v ↦
     index.val / 2 ^ (lxWindow * v)
   let digest := Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter
@@ -576,7 +577,7 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   listPushes "claims" (s.claims.sphincs.map sCells) ++
   (xr.duplicates.map xCells ++ sr.duplicates.map sCells).map ("dup_claims", ·) ++
   (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦
-    ("raw_index", [count slot]) :: xmssHints c.1.1.fields c.2.1 c.1.2 c.2.2.fields) ++
+    ("raw_index", [count slot]) :: xmssHints c.1.1.fields c.1.2 c.2.fields) ++
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
     ("sp_raw_index", [count slot]) :: sphincsHints c.1.1 c.1.2 c.2) ++
   ((w.children.zip xr.childSlots).zip sr.childSlots).flatMap (fun ((c, xs), ss) ↦
