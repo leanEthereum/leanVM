@@ -86,33 +86,33 @@ section Pushes
 variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {sig : Signature}
 
 theorem xh_claimHint :
-    (List.range (guest_const% CLAIM_HINT)).map (fun i => xHonest rd p pk e m sig (.h i)) =
+    (List.range (guest_const% CLAIM_HINT)).map (fun i => xHonestAt rd p pk e m sig (.h i)) =
       claimHint (xdRoot pk) (xdP pk) m.bytes.toList :=
   xp_map_getD_range _ 0 (by rw [claimHint_eq xd_len_P xd_len_msg]; rfl)
 
 theorem xh_randHint :
-    (List.range 2).map (fun j => xHonest rd p pk e m sig (.rnd j)) = randomizerHint (xdR sig) :=
+    (List.range 2).map (fun j => xHonestAt rd p pk e m sig (.rnd j)) = randomizerHint (xdR sig) :=
   xp_map_getD_range _ 0 (length_bytesCells _)
 
 theorem xh_edgeHint :
-    (List.range 2).map (fun j => xHonest rd p pk e m sig (.edge j)) = (keyStream (xdEnds pk e m sig)).2 :=
+    (List.range 2).map (fun j => xHonestAt rd p pk e m sig (.edge j)) = (keyStream (xdEnds pk e m sig)).2 :=
   xp_map_getD_range _ 0 (by rw [keyStream_edges (length_xdEnds pk e m sig)]; rfl)
 
 theorem xh_indexHint :
-    (List.range 4).map (fun w => xHonest rd p pk e m sig (.his w)) =
+    (List.range 4).map (fun w => xHonestAt rd p pk e m sig (.his w)) =
       ((List.range 4).map fun v ↦ e.val / 2 ^ (8 * v)).map lowWord := by
   rw [List.map_map]
   rfl
 
 theorem xh_windowsHint :
-    (List.range 4).map (fun w => xHonest rd p pk e m sig (.win w)) =
+    (List.range 4).map (fun w => xHonestAt rd p pk e m sig (.win w)) =
       ((List.range 4).map fun v ↦ e.val / 2 ^ (8 * v)).map fun x ↦ count (x % 2 ^ 8) := by
   rw [List.map_map]
   rfl
 
 /-- **The digit groups** are the digest's bytes in the exponent. -/
 theorem xh_digitsHint :
-    (List.range 20).map (fun g => xHonest rd p pk e m sig (.grp g)) =
+    (List.range 20).map (fun g => xHonestAt rd p pk e m sig (.grp g)) =
       digitHints ((List.range 80).map fun i ↦ xDigit (xdD pk e m sig) i) := by
   set ds := (List.range 80).map fun i ↦ xDigit (xdD pk e m sig) i with hds
   have hlen : ds.length = 80 := by simp [hds]
@@ -138,7 +138,7 @@ theorem xh_digitsHint :
 
 /-- **The chains' starts** are their hint, chain by chain. -/
 theorem xh_startsHint :
-    (List.range 160).map (fun k => xHonest rd p pk e m sig (.start k)) =
+    (List.range 160).map (fun k => xHonestAt rd p pk e m sig (.start k)) =
       (List.range 80).flatMap fun i ↦ bytesCells (xdVal sig i) := by
   refine List.ext_getElem (by rw [xp_length_flatMap _ (fun _ => length_bytesCells _)]; simp) fun k h1 h2 => ?_
   have hk : k < 160 := by simpa using h1
@@ -150,12 +150,12 @@ theorem xh_startsHint :
   rfl
 
 theorem xh_gridHint :
-    (List.range 97).map (fun k => xHonest rd p pk e m sig (.st (k + 1))) = (keyStream (xdEnds pk e m sig)).1 :=
+    (List.range 97).map (fun k => xHonestAt rd p pk e m sig (.st (k + 1))) = (keyStream (xdEnds pk e m sig)).1 :=
   xp_map_getD_range _ 0 (by rw [keyStream_cells (length_xdEnds pk e m sig)]; simp)
 
 /-- **The siblings** are the path's, level by level. -/
 theorem xh_sibsHint :
-    (List.range 64).map (fun k => xHonest rd p pk e m sig (.sib k)) =
+    (List.range 64).map (fun k => xHonestAt rd p pk e m sig (.sib k)) =
       (List.range 32).flatMap fun l ↦ bytesCells (xdSib sig l) := by
   refine List.ext_getElem (by rw [xp_length_flatMap _ (fun _ => length_bytesCells _)]; simp) fun k h1 h2 => ?_
   have hk : k < 64 := by simpa using h1
@@ -166,7 +166,7 @@ theorem xh_sibsHint :
   rw [h]
   rfl
 
-theorem xh_qHint : (List.range 48).map (fun k => xHonest rd p pk e m sig (.q k)) = lxQ e.val :=
+theorem xh_qHint : (List.range 48).map (fun k => xHonestAt rd p pk e m sig (.q k)) = lxQ e.val :=
   xp_map_getD_range _ 0 (by simp [lxQ, lxWindow, LeanXmss.logLifetime, List.range'])
 
 end Pushes
@@ -176,13 +176,13 @@ end Pushes
 /-- **A leanXMSS signature's hints as the guest pops them**: the claim's hint, the randomizer, the
 stream's edge, the index, the windows, the digit groups, the chains' starts, the stream, the
 siblings, the Q cells. -/
-def xmssPops (pk : PublicKey) (e : LeafIndex) (m : Message) (sig : Signature) : List Pop :=
-  xdHints pk e m sig
+def xmssPops (pk : PublicKey) (m : Message) (sig : Signature) : List Pop :=
+  xdHints pk sig.fields.leafIndex m sig
 
 /-- **The guest's pops are the hints, stream by stream.** -/
-theorem xmssPops_sameStreams (pk : PublicKey) (e : LeafIndex) (m : Message) (sig : Signature) :
-    SameStreams (xmssPops pk e m sig) (xmssHints pk.fields e m sig.fields) :=
-  SameStreams.of_eq (xmssHints_eq pk e m sig).symm
+theorem xmssPops_sameStreams (pk : PublicKey) (m : Message) (sig : Signature) :
+    SameStreams (xmssPops pk m sig) (xmssHints pk.fields m sig.fields) :=
+  SameStreams.of_eq (xmssHints_eq pk sig.fields.leafIndex m sig rfl).symm
 
 end
 end LeanVM.Guest.B1.Sig

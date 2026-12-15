@@ -36,8 +36,7 @@ fn take<const L: usize>(rest: &mut &[u8]) -> [u8; L] {
     *first
 }
 
-/// A leanXMSS signature, at one leaf index. Its bytes ([`Self::to_bytes`]) are the randomizer, the chain values and
-/// the path: the leaf index is not among them, and is given beside them ([`Self::from_bytes`]).
+/// A leanXMSS signature, at one leaf index.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LeanXmssSignature {
     pub(crate) leaf_index: LeafIndex,
@@ -51,11 +50,12 @@ impl LeanXmssSignature {
         self.leaf_index
     }
 
-    /// The randomizer, the chain values, then the path: [`SIG_SIZE`] bytes, without the leaf index.
+    /// The leaf index (little-endian), the randomizer, the chain values, then the path: [`SIG_SIZE`] bytes.
     pub fn to_bytes(&self) -> [u8; SIG_SIZE] {
         let mut out = [0; SIG_SIZE];
         let mut at = 0;
-        let parts: [&[u8]; 3] = [
+        let parts: [&[u8]; 4] = [
+            &self.leaf_index.to_le_bytes(),
             &self.randomizer,
             self.chain_values.as_flattened(),
             self.path.as_flattened(),
@@ -68,11 +68,11 @@ impl LeanXmssSignature {
         out
     }
 
-    /// The signature at `leaf_index` whose bytes are `bytes` ([`Self::to_bytes`]).
-    pub fn from_bytes(leaf_index: LeafIndex, bytes: &[u8; SIG_SIZE]) -> Self {
+    /// The signature whose bytes are `bytes` ([`Self::to_bytes`]).
+    pub fn from_bytes(bytes: &[u8; SIG_SIZE]) -> Self {
         let mut rest = &bytes[..];
         let signature = Self {
-            leaf_index,
+            leaf_index: LeafIndex::from_le_bytes(take(&mut rest)),
             randomizer: take(&mut rest),
             chain_values: core::array::from_fn(|_| take(&mut rest)),
             path: core::array::from_fn(|_| take(&mut rest)),
@@ -257,7 +257,8 @@ mod tests {
     fn known_answer() -> (SecretKey, Message, LeanXmssPublicKey, LeanXmssSignature) {
         let mut lines = include_str!("../tests/lean_xmss/known_answer.hex").lines().map(unhex);
         let pk = LeanXmssPublicKey::from_bytes(&lines.next().unwrap().try_into().unwrap());
-        let signature = LeanXmssSignature::from_bytes(KNOWN_LEAF_INDEX, &lines.next().unwrap().try_into().unwrap());
+        let signature = LeanXmssSignature::from_bytes(&lines.next().unwrap().try_into().unwrap());
+        assert_eq!(signature.leaf_index, KNOWN_LEAF_INDEX);
         let (seed, message) = known_seed_and_message();
         (seed, message, pk, signature)
     }
@@ -343,11 +344,11 @@ mod tests {
         assert_eq!(signed.to_bytes()[..below], signature.to_bytes()[..below]);
     }
 
-    /// `verify` rejects every case of `known_answer_rejects.hex`, each line a name, a leaf index in decimal, then a
-    /// public key, a message and a signature in hex. A case is the known answer at the next leaf index, or with one
-    /// byte changed: in each part of the signature, in the public key's root and public parameter, and in the
-    /// message. The two `digit_sum` cases are the known answer's key and path with every chain opened at the digit of
-    /// a digest whose digits sum to one less or one more than the target, so the target-sum check alone rejects them.
+    /// `verify` rejects every case of `known_answer_rejects.hex`, each line a name, then a public key, a message and
+    /// a signature in hex. A case is the known answer with one byte changed: in each part of the signature, the leaf
+    /// index included, in the public key's root and public parameter, and in the message. The two `digit_sum` cases
+    /// are the known answer's key and path with every chain opened at the digit of a digest whose digits sum to one
+    /// less or one more than the target, so the target-sum check alone rejects them.
     ///
     /// The file was generated from the known answer by this crate's code ([`write_known_answers`]).
     #[test]
@@ -358,27 +359,19 @@ mod tests {
         let cases = include_str!("../tests/lean_xmss/known_answer_rejects.hex");
         assert_eq!(cases.lines().count(), 11);
         for line in cases.lines() {
-            let (name, rest) = line.split_once(' ').unwrap();
-            let (e, hex) = rest.split_once(' ').unwrap();
-            let e: LeafIndex = e.parse().unwrap();
+            let (name, hex) = line.split_once(' ').unwrap();
             let case = unhex(&hex.replace(' ', ""));
             let (case_pk, rest) = case.split_first_chunk().unwrap();
             let (case_message, case_signature) = rest.split_first_chunk().unwrap();
             let case_pk = LeanXmssPublicKey::from_bytes(case_pk);
-            let case_signature = LeanXmssSignature::from_bytes(e, case_signature.try_into().unwrap());
+            let case_signature = LeanXmssSignature::from_bytes(case_signature.try_into().unwrap());
             assert!(!verify(&case_pk, case_message, &case_signature), "{name}");
             if name.starts_with("digit_sum") {
                 let (x, root) = root_of_any_sum(&pk.public_param, &pk.merkle_root, &message, &case_signature);
                 assert_eq!((case_pk, *case_message, root), (pk, message, pk.merkle_root), "{name}");
                 off_sums.push(x.iter().map(|&digit| usize::from(digit)).sum());
             } else {
-                let changed = case.iter().zip(&known).filter(|(a, b)| a != b).count();
-                let moved = e != KNOWN_LEAF_INDEX;
-                assert_eq!(
-                    (changed, moved),
-                    if name == "leaf_index" { (0, true) } else { (1, false) },
-                    "{name}"
-                );
+                assert_eq!(case.iter().zip(&known).filter(|(a, b)| a != b).count(), 1, "{name}");
             }
         }
         assert_eq!(off_sums, [TARGET_SUM - 1, TARGET_SUM + 1]);
@@ -425,29 +418,29 @@ mod tests {
         )
         .unwrap();
         let mut lines = String::new();
-        let mut case = |name: &str, e: LeafIndex, pk: &[u8], message: &[u8], sig: &[u8]| {
-            writeln!(lines, "{name} {e} {} {} {}", hex(pk), hex(message), hex(sig)).unwrap();
+        let mut case = |name: &str, pk: &[u8], message: &[u8], sig: &[u8]| {
+            writeln!(lines, "{name} {} {} {}", hex(pk), hex(message), hex(sig)).unwrap();
         };
         let flip = |bytes: &[u8], at: usize| {
             let mut out = bytes.to_vec();
             out[at] ^= 1;
             out
         };
-        let chains = RANDOMIZER_LEN;
+        let chains = LEAF_INDEX_SIZE + RANDOMIZER_LEN;
         let path = SIG_SIZE - LOG_LIFETIME * N;
-        case("leaf_index", e + 1, &pkb, &message, &sigb);
         for (name, at) in [
-            ("randomizer", 0),
+            ("leaf_index", 0),
+            ("randomizer", LEAF_INDEX_SIZE),
             ("first_chain_value", chains),
             ("last_chain_value", path - 1),
             ("first_path_node", path),
             ("last_path_node", SIG_SIZE - 1),
         ] {
-            case(name, e, &pkb, &message, &flip(&sigb, at));
+            case(name, &pkb, &message, &flip(&sigb, at));
         }
-        case("root", e, &flip(&pkb, 0), &message, &sigb);
-        case("public_param", e, &flip(&pkb, N), &message, &sigb);
-        case("message", e, &pkb, &flip(&message, 0), &sigb);
+        case("root", &flip(&pkb, 0), &message, &sigb);
+        case("public_param", &flip(&pkb, N), &message, &sigb);
+        case("message", &pkb, &flip(&message, 0), &sigb);
         for target in [TARGET_SUM - 1, TARGET_SUM + 1] {
             let (randomizer, x) = randomizer_of_sum(&pp, &pk.merkle_root, e, &message, target);
             let forged = LeanXmssSignature {
@@ -455,7 +448,7 @@ mod tests {
                 chain_values: wots_open(&pp, &seed, e, &x),
                 ..signature.clone()
             };
-            case(&format!("digit_sum_{target}"), e, &pkb, &message, &forged.to_bytes());
+            case(&format!("digit_sum_{target}"), &pkb, &message, &forged.to_bytes());
         }
         std::fs::write(format!("{dir}known_answer_rejects.hex"), lines).unwrap();
     }

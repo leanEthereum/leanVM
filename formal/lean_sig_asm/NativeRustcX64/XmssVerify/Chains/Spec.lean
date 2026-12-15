@@ -6,9 +6,9 @@ public import NativeRustcX64.XmssVerify.Chains.Outer
 # Region 4 on x86-64: the chains
 
 `b12` reads chain `i`'s digit `d` and value; a digit above 2 goes straight to `b11`, otherwise
-`b13` and the `3 - d` steps lead there; `b11` stores the chain's end at `1952 + 18 i` and goes on
+`b13` and the `3 - d` steps lead there; `b11` stores the chain's end at `2736 + 20 i` and goes on
 with chain `i + 1` (`chains_loop`, by induction on the chains left). From `AtChains x` at `b12`,
-the machine reaches `b45` with the 72 ends `chainEnds` at `1952`: **`chains_spec`**.
+the machine reaches `b45` with the 80 ends `chainEnds` at `2736`: **`chains_spec`**.
 -/
 
 namespace NativeRustcX64.XmssVerifyProof
@@ -28,14 +28,14 @@ end
 public section
 
 theorem chainEnds_eq (r : Run) (x : List UInt8) :
-    chainEnds r.pp r.e x r.sig.chainValues = (List.range 72).map (chainEnd r x) := rfl
+    chainEnds r.pp r.e x r.sig.chainValues = (List.range 80).map (chainEnd r x) := rfl
 
-theorem length_chainEnd (r : Run) (x : List UInt8) {i : Nat} (hi : i < 72) :
-    (chainEnd r x i).length = 18 :=
+theorem length_chainEnd (r : Run) (x : List UInt8) {i : Nat} (hi : i < 80) :
+    (chainEnd r x i).length = 20 :=
   length_chain _ _ _ _ _ (length_value r hi)
 
-theorem length_ends (r : Run) (x : List UInt8) {i : Nat} (hi : i ≤ 72) :
-    ((List.range i).map (chainEnd r x)).flatten.length = 18 * i := by
+theorem length_ends (r : Run) (x : List UInt8) {i : Nat} (hi : i ≤ 80) :
+    ((List.range i).map (chainEnd r x)).flatten.length = 20 * i := by
   rw [length_flatten_uniform _ (fun e he ↦ by
     obtain ⟨j, hj, rfl⟩ := List.mem_map.mp he
     exact length_chainEnd r x (by simp at hj; omega))]
@@ -49,10 +49,10 @@ theorem ends_succ (r : Run) (x : List UInt8) (i : Nat) :
 
 variable [Host] {r : Run}
 
-/-- **The chains from chain `i`**: the ends of chains `i .. 71` after those before; then `b45`. -/
+/-- **The chains from chain `i`**: the ends of chains `i .. 79` after those before; then `b45`. -/
 theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
-    {x : List UInt8} (hx : x.length = 72) :
-    ∀ (n i : Nat) {m : MachineData}, i + n = 72 → 0 < n → r.Frame m →
+    {x : List UInt8} (hx : x.length = 80) :
+    ∀ (n i : Nat) {m : MachineData}, i + n = 80 → 0 < n → r.Frame m →
       KeepRest r x ((List.range i).map (chainEnd r x)).flatten m → Fixed r m →
       Run.RegIs m .rax (BitVec.ofNat 64 i) →
       Eventually (step1 Host.exe)
@@ -60,11 +60,11 @@ theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre 
         ⟨m, r.pc b12Offset⟩
   | 0, _, _, _, hn, _, _, _, _ => absurd hn (by decide)
   | n + 1, i, m, hin, _, hF, hK, hf, hax => by
-    have hi : i < 72 := by omega
+    have hi : i < 80 := by omega
     have hEl := length_ends r x (i := i) (by omega)
-    -- `b11`, from the chain's end at `96`
+    -- `b11`, from the chain's end at `232`
     have hb11 : ∀ m2, r.Frame m2 → KeepRest r x ((List.range i).map (chainEnd r x)).flatten m2 →
-        ChainSp r i m2 → Fixed r m2 → BytesAt m2.dmem (r.off 96) (chainEnd r x i) →
+        ChainSp r i m2 → Fixed r m2 → BytesAt m2.dmem (r.off 232) (chainEnd r x i) →
         Eventually (step1 Host.exe)
           (fun st ↦ st.pc = r.pc b45Offset ∧
             r.AtLeaf (chainEnds r.pp r.e x r.sig.chainValues) st.data) ⟨m2, r.pc b11Offset⟩ :=
@@ -73,14 +73,14 @@ theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre 
           have k3' : KeepRest r x ((List.range (i + 1)).map (chainEnd r x)).flatten m3 := by
             rw [ends_succ]
             exact k3
-          by_cases h : i + 1 = 72
+          by_cases h : i + 1 = 80
           · simp only [h, ↓reduceIte]
             rw [h] at k3'
-            refine .done _ ⟨rfl, ?_, f3, k3'.1, ⟨g3.2.2, k3'.2.1, k3'.2.2.1⟩, k3'.2.2.2.1, ?_⟩
+            refine .done _ ⟨rfl, ?_, f3, k3'.1, k3'.2.2.2.2, k3'.2.1, g3.2.2.2, ?_⟩
             · rw [chainEnds_eq]
               exact length_ends r x (le_refl _)
             · rw [chainEnds_eq]
-              exact k3'.2.2.2.2.2
+              exact k3'.2.2.2.1
           · simp only [h, ↓reduceIte]
             exact chains_loop hp hc hpre hx n (i + 1) (by omega) (by omega) f3 k3' g3 a3
     refine seg_b12 hp hpre hx hi (by omega) hF hK hf hax
@@ -104,8 +104,8 @@ open Chains in
 /-- **Region 4 on x86-64, the chains**: from `AtChains x` at `b12` to
 `AtLeaf (chainEnds r.pp r.e x r.sig.chainValues)` at `b45`. -/
 public theorem chains_spec [Host] : ChainsSpec := by
-  intro x r hp hc hpre m ⟨hx, hF, hI, ⟨hbp, h160, h336⟩, h92, h1880, h0, h13, h12⟩
-  exact chains_loop hp hc hpre hx 72 0 rfl (by decide) hF
-    ⟨hI, h160, h336, h92, h1880, fun _ h ↦ absurd h (by simp)⟩ ⟨h12, h13, hbp⟩ h0
+  intro x r hp hc hpre m ⟨hx, hF, hI, hCar, h12e, hdig, h0, h13, h12, hbp, h15⟩
+  exact chains_loop hp hc hpre hx 80 0 rfl (by decide) hF
+    ⟨hI, h12e, hdig, fun _ h ↦ absurd h (by simp), hCar⟩ ⟨hbp, h12, h13, h15⟩ h0
 
 end NativeRustcX64.XmssVerifyProof

@@ -11,8 +11,8 @@ fn pruned(seed: &SecretKey, leaf_indices: std::ops::RangeInclusive<LeafIndex>) -
 }
 
 /// A pruned key signs at every leaf index of its range: for one leaf, for ranges that end inside subtrees
-/// and span one or three of them, and at both ends of the tree. The verifier hashes at the signature's leaf index:
-/// moved to a neighbour, or the message changed, the signature does not verify.
+/// and span one or three of them, and at both ends of the tree. The leaf index rides the signature, so
+/// the verifier hashes at it: moved to a neighbour, or the message changed, the signature does not verify.
 /// Nor does it with one bit flipped in the randomizer, the first or the last chain value, the first or the last path
 /// node, or in the public key: the root's first or last byte, or the public parameter.
 #[test]
@@ -36,22 +36,19 @@ fn pruned_key_signs_and_verifies_in_its_range() {
             let signature = sign(&sk, &message, leaf_index);
             assert!(verify(&pk, &message, &signature), "{leaf_indices:?} at {leaf_index}");
             assert_eq!(sign(&sk, &message, leaf_index), signature, "signing is deterministic");
-            let bytes = signature.to_bytes();
-            assert_eq!(LeanXmssSignature::from_bytes(leaf_index, &bytes), signature);
-            assert!(!verify(
-                &pk,
-                &message,
-                &LeanXmssSignature::from_bytes(leaf_index ^ 1, &bytes)
-            ));
+            let mut bytes = signature.to_bytes();
+            assert_eq!(LeanXmssSignature::from_bytes(&bytes), signature);
+            bytes[..4].copy_from_slice(&(leaf_index ^ 1).to_le_bytes());
+            assert!(!verify(&pk, &message, &LeanXmssSignature::from_bytes(&bytes)));
             let mut other_message = message;
             other_message[0] ^= 1;
             assert!(!verify(&pk, &other_message, &signature));
-            let chains = RANDOMIZER_LEN;
+            let chains = 4 + RANDOMIZER_LEN;
             let path = SIG_SIZE - LOG_LIFETIME * N;
-            for at in [0, chains - 1, chains, path - 1, path, SIG_SIZE - 1] {
+            for at in [4, chains - 1, chains, path - 1, path, SIG_SIZE - 1] {
                 let mut bytes = signature.to_bytes();
                 bytes[at] ^= 1;
-                let flipped = LeanXmssSignature::from_bytes(leaf_index, &bytes);
+                let flipped = LeanXmssSignature::from_bytes(&bytes);
                 assert!(!verify(&pk, &message, &flipped), "signature byte {at}");
             }
             for at in [0, N - 1, N] {
@@ -230,6 +227,7 @@ fn hash_layout() {
         ]
         .concat()
     };
+    assert_eq!(bytes[..4], leaf_index.to_le_bytes());
     let shake = |parts: &[&[u8]], len: usize| {
         let mut out = vec![0; len];
         keccak256::shake256(parts, &mut out);
@@ -251,7 +249,7 @@ fn hash_layout() {
     .concat();
     assert_eq!(r_0.len(), 116);
     let r_0 = keccak256::hash(&r_0);
-    let r = &bytes[..N];
+    let r = &bytes[4..4 + N];
     let int = |bytes: &[u8]| bytes.iter().fold(0u128, |v, &b| v << 8 | u128::from(b));
     assert_eq!(r[..4], r_0[..4]);
     assert!(int(&r[4..]).wrapping_sub(int(&r_0[4..N])) < 1 << 32);
@@ -273,7 +271,7 @@ fn hash_layout() {
         .map(u32::from)
         .collect();
     assert_eq!(x.iter().sum::<u32>(), 160);
-    let values = bytes[N..].chunks(N);
+    let values = bytes[4 + N..].chunks(N);
     // A chain opened at digit 0 reveals its start.
     for (i, value) in values.clone().take(V).enumerate().filter(|&(i, _)| x[i] == 0) {
         assert_eq!(value, &starts[i * N..][..N]);

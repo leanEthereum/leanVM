@@ -27,11 +27,10 @@ def key : LeanXmss.PublicKey := keyFields.toPublicKey
 
 def message : HashSig.Message := ⟨Vector.ofFn fun i ↦ i.val.toUInt8⟩
 
+/-- The signature at the leaf index `2^16 + 2`. -/
 def signature : LeanXmss.SignatureFields :=
-  ⟨BitVec.ofNat 160 7, fun i ↦ BitVec.ofNat 160 i.val, fun l ↦ BitVec.ofNat 160 (100 + l.val)⟩
-
-/-- The leaf index `2^16 + 2`. -/
-def index : LeanXmss.LeafIndex := ⟨0x10002, by decide⟩
+  ⟨⟨0x10002, by decide⟩, BitVec.ofNat 160 7, fun i ↦ BitVec.ofNat 160 i.val,
+    fun l ↦ BitVec.ofNat 160 (100 + l.val)⟩
 
 def iv : Digest256 := keccak256 [1, 2, 3]
 
@@ -39,7 +38,7 @@ def leaf : NodeStatement :=
   ⟨⟨[(key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
 
 def witness : NodeWitness :=
-  ⟨[], [((key, message), index, signature.toSignature)], [], none, ⟨[], 0⟩⟩
+  ⟨[], [((key, message), signature.toSignature)], [], none, ⟨[], 0⟩⟩
 
 def streams : Streams := honestStreams [] iv leaf witness
 

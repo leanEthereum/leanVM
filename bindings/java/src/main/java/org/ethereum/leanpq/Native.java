@@ -28,9 +28,7 @@ final class Native {
     static final int MESSAGE_LENGTH = 40;
     static final int CLAIM_LENGTH = PUBLIC_KEY_LENGTH + MESSAGE_LENGTH;
     static final int SEED_LENGTH = 32;
-    /** A leaf index in a leanXMSS record: 4 bytes, little-endian. */
-    static final int LEAF_INDEX_LENGTH = 4;
-    static final int XMSS_SIGNATURE_LENGTH = 2260;
+    static final int XMSS_SIGNATURE_LENGTH = 2264;
     static final int SPHINCS_SIGNATURE_LENGTH = 6772;
     static final int VRF_ROOT_LENGTH = 36;
 
@@ -50,7 +48,7 @@ final class Native {
     private static final FunctionDescriptor VERIFY = FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE);
 
     /** Fails the load with the library of another ABI revision: the marker is named for it. */
-    private static final MethodHandle ABI_MARKER = downcall("lpq_abi_2", FunctionDescriptor.ofVoid());
+    private static final MethodHandle ABI_MARKER = downcall("lpq_abi_3", FunctionDescriptor.ofVoid());
     private static final MethodHandle SETUP = downcall("lpq_setup", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
     private static final MethodHandle SET_LOW_MEMORY = downcall("lpq_set_low_memory", FunctionDescriptor.ofVoid(ValueLayout.JAVA_INT));
     private static final MethodHandle WARM_MEMORY = downcall("lpq_warm_memory", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
@@ -68,7 +66,7 @@ final class Native {
     private static final MethodHandle XMSS_LEAF_INDICES = downcall("lpq_xmss_secret_key_leaf_indices", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
     private static final MethodHandle XMSS_SIGN = downcall("lpq_xmss_secret_key_sign", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
     private static final MethodHandle XMSS_DESTROY = downcall("lpq_xmss_secret_key_destroy", DESTROY);
-    private static final MethodHandle XMSS_VERIFY = downcall("lpq_xmss_verify", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE));
+    private static final MethodHandle XMSS_VERIFY = downcall("lpq_xmss_verify", VERIFY);
 
     private static final MethodHandle SPHINCS_GENERATE = downcall("lpq_sphincs_secret_key_generate", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
     private static final MethodHandle SPHINCS_FROM_SEED = downcall("lpq_sphincs_secret_key_from_seed", BYTES_TO_HANDLE);
@@ -182,15 +180,8 @@ final class Native {
         }
     }
 
-    static boolean xmssVerify(byte[] publicKey, byte[] message, long leafIndex, byte[] signature) {
-        int leaf = u32(leafIndex, "leafIndex");
-        try (Arena arena = Arena.ofConfined()) {
-            return verified(status(XMSS_VERIFY,
-                copy(arena, publicKey), (long) publicKey.length,
-                copy(arena, message), (long) message.length,
-                leaf,
-                copy(arena, signature), (long) signature.length));
-        }
+    static boolean xmssVerify(byte[] publicKey, byte[] message, byte[] signature) {
+        return verify(XMSS_VERIFY, publicKey, message, signature);
     }
 
     static void destroyXmss(MemorySegment pointer) {
@@ -235,10 +226,7 @@ final class Native {
         invoke(SPHINCS_DESTROY, pointer);
     }
 
-    /**
-     * Records are concatenated entries of the scheme's fixed record width: {@code pk|msg|leaf index (4 bytes,
-     * little-endian)|sig} for leanXMSS and {@code pk|msg|sig} for leanSPHINCS.
-     */
+    /** Records are concatenated {@code pk|msg|sig} entries of the scheme's fixed record width. */
     static MemorySegment aggregate(List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_CREATE,
@@ -553,7 +541,7 @@ final class Native {
         return result;
     }
 
-    static int u32(long value, String name) {
+    private static int u32(long value, String name) {
         if (value < 0 || value > U32_MAX) {
             throw new IllegalArgumentException(name + " must fit an unsigned 32-bit integer");
         }

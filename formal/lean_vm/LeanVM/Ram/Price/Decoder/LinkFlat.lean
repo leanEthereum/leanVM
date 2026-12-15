@@ -234,7 +234,7 @@ theorem flatChildren_c0_le : ∀ (l : List Child) (tail : List ℕ),
 
 /-! ## The signatures -/
 
-theorem flatXmssRaws_c0_le : ∀ (l : List (LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature))
+theorem flatXmssRaws_c0_le : ∀ (l : List (LeanXmssClaim × LeanXmss.Signature))
     (tail : List ℕ),
     flatXmssRaws.c0.price l tail + 150 * l.length + 600 * tail.length ≤
         600 * (flatXmssRaws l tail).length + 54 ∧
@@ -243,10 +243,10 @@ theorem flatXmssRaws_c0_le : ∀ (l : List (LeanXmssClaim × LeanXmss.LeafIndex 
     rw [flatXmssRaws.c0.price_eq]; simp only [flatXmssRaws, List.length_nil]
     constructor <;> dl_omega
   | x :: l, tail => by
-    have hn : LeanXmss.signatureByteCount = 2260 := rfl
+    have hn : LeanXmss.signatureByteCount = 2264 := rfl
     obtain ⟨h1, h2⟩ := flatXmssRaws_c0_le l tail
-    obtain ⟨h3, h3'⟩ := flatBytes_c0_le x.2.2.bytes.toList (flatXmssRaws l tail)
-    have h4 := flatXmssClaim_c0_le x.1 (x.2.1.val :: flatBytes x.2.2.bytes.toList (flatXmssRaws l tail))
+    obtain ⟨h3, h3'⟩ := flatBytes_c0_le x.2.bytes.toList (flatXmssRaws l tail)
+    have h4 := flatXmssClaim_c0_le x.1 (flatBytes x.2.bytes.toList (flatXmssRaws l tail))
     rw [flatXmssRaws.c0.price_eq]
     simp only [flatXmssRaws, flatXmssClaim, List.length_cons, Nat.lt_add_one, ↓reduceIte,
       Vector.length_toList, hn] at h3 h3' h4 ⊢

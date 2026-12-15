@@ -24,8 +24,8 @@ public import Elf.Arm.Restrict
 
 `NativeRustcArm.Xmss.code` (`xmss_verify` with `memcpy`, `memset`, `keccak_f`, `Hasher::update`,
 `Hasher::finalize`, `keccak256::hash`) as the host's program: from `xmss_verify`'s entry on raw byte
-buffers `pk` (36 bytes at X0), `msg` (36 bytes at X1) and `sig` (1894 bytes at X2), with its ABI stack,
-the round constants and the first 24 bytes of the framed context in place, the machine returns
+buffers `pk` (40 bytes at X0), `msg` (40 bytes at X1) and `sig` (2264 bytes at X2), with its ABI stack,
+the round constants and the first 16 bytes of the framed context in place, the machine returns
 `LeanXmss.verifyWithKeccak` of the bytes in X0 and preserves its callee-saved registers, SP and
 every byte outside its stack (`verify_correct`). `verify_confined` removes every data-memory byte
 outside the stated regions.
@@ -43,13 +43,13 @@ open NativeRustc NativeRustc.Keccak NativeRustcArm.XmssVerifyProof Native.Keccak
 /-! ## Statement vocabulary and byte sizes -/
 
 /-- Byte length of a leanXMSS public key (the root, then `P`). -/
-abbrev pkSize : Nat := 36
+abbrev pkSize : Nat := 40
 
 /-- Byte length of a leanXMSS message. -/
-abbrev msgSize : Nat := 36
+abbrev msgSize : Nat := 40
 
 /-- Byte length of a leanXMSS signature. -/
-abbrev sigSize : Nat := 1894
+abbrev sigSize : Nat := 2264
 
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := rcTable.length
@@ -63,13 +63,13 @@ abbrev roundConstsBytes : List UInt8 := rcTable
 /-- Address of the Keccak round constants table in `.rodata`. -/
 abbrev roundConstsAddr [Labels] : BitVec 64 := rcAddr
 
-/-- The first 24 bytes of leanXMSS's `FRAME`, which rustc's assembly holds at the framed context's
+/-- The first 16 bytes of leanXMSS's `FRAME`, which rustc's assembly holds at the framed context's
 label (`framedContext_data`): the digest's input copies them, and the code writes the last four
 bytes as an immediate. -/
-abbrev framedContextBytes : List UInt8 := NativeRustc.Xmss.frame.take 24
+abbrev framedContextBytes : List UInt8 := NativeRustc.Xmss.frame.take 16
 
-/-- Byte length of the part of the framed context that the code reads (24 bytes). -/
-abbrev framedContextSize : Nat := 24
+/-- Byte length of the part of the framed context that the code reads (16 bytes). -/
+abbrev framedContextSize : Nat := 16
 
 /-- Address of the framed context in `.rodata`. -/
 abbrev framedContextAddr' [Labels] : BitVec 64 := framedContextAddr
@@ -100,7 +100,7 @@ end
 public section
 
 /-- The generated ELF witnesses (`run/elf_witness.py`) use this. -/
-theorem xmssStackSize_eq : xmssStackSize = 5776 := rfl
+theorem xmssStackSize_eq : xmssStackSize = 7200 := rfl
 theorem length_framedContextBytes : framedContextBytes.length = framedContextSize := rfl
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   show rcTable.length = 192
@@ -128,7 +128,7 @@ theorem verify_correct
     (hpUpdate : Placed Common.Update.code kUpdate)
     (hpFinalize : Placed Common.Finalize.code kFinalize)
     (hpHash : Placed Common.Hash.code kHash)
-    -- 2. Byte inputs (36 B pk, 36 B msg, 1894 B sig).
+    -- 2. Byte inputs (40 B pk, 40 B msg, 2264 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -204,7 +204,7 @@ theorem verify_confined
     (hpUpdate : Placed Common.Update.code kUpdate)
     (hpFinalize : Placed Common.Finalize.code kFinalize)
     (hpHash : Placed Common.Hash.code kHash)
-    -- 2. Byte inputs (36 B pk, 36 B msg, 1894 B sig).
+    -- 2. Byte inputs (40 B pk, 40 B msg, 2264 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -228,7 +228,7 @@ theorem verify_confined
     let allowedRegions := [
       -- Stack frame below entry SP (return address lives in X30, not on the stack).
       (stackBottomAddr initState xmssStackSize, xmssStackSize),
-      -- Caller input buffers (pk: 36 B, msg: 36 B, sig: 1894 B).
+      -- Caller input buffers (pk: 40 B, msg: 40 B, sig: 2264 B).
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),
       (initState.regs.X2.toBitVec, sigSize),
       -- Read-only program tables (.rodata: the Keccak round constants, the framed context).

@@ -72,12 +72,12 @@ theorem xdByte_lt (g : ℕ) : xdByte pk e m sig g < 256 := UInt8.toNat_lt _
 
 /-- **A group's range check.** -/
 theorem xh_groupRange (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true) (g : ℕ) :
-    Cmd.Sat rd (xHonest rd p pk e m sig) (xGroupRange g) :=
+    Cmd.Sat rd (xHonestAt rd p pk e m sig) (xGroupRange g) :=
   xh_rangeW_sat hm (xdByte_lt g) rfl rfl rfl rfl
 
 /-- **A window's range check.** -/
 theorem xh_windowRange (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true) (w : ℕ) :
-    Cmd.Sat rd (xHonest rd p pk e m sig)
+    Cmd.Sat rd (xHonestAt rd p pk e m sig)
       (.range (.v (.win w)) (.v (.rcw w 0)) (.v (.rcw w 1)) (.v (.rcw w 2)) (.const xBound)) :=
   xh_rangeW_sat hm (Nat.mod_lt _ (by norm_num)) rfl rfl rfl rfl
 
@@ -105,16 +105,16 @@ theorem xh_prodTerm_eval {ρ : XName → E} {f : ℕ → ℕ} {g : ℕ}
 
 /-- **A group's product** in the arm its byte takes. -/
 theorem xh_prodTerm (g : ℕ) :
-    (prodTerm g (xdByte pk e m sig g)).eval (xHonest rd p pk e m sig) =
-      xHonest rd p pk e m sig (.prod g) :=
+    (prodTerm g (xdByte pk e m sig g)).eval (xHonestAt rd p pk e m sig) =
+      xHonestAt rd p pk e m sig (.prod g) :=
   xh_prodTerm_eval (f := xdByte pk e m sig) fun hg ↦ by
     show gen ^ _ = _
     rw [Nat.sub_add_cancel hg]
 
 /-- **A group's encoding** in the arm its byte takes. -/
 theorem xh_encTerm {g : ℕ} (hg : g < 20) :
-    (encTerm g (xdByte pk e m sig g)).eval (xHonest rd p pk e m sig) =
-      xHonest rd p pk e m sig (.encd g) := by
+    (encTerm g (xdByte pk e m sig g)).eval (xHonestAt rd p pk e m sig) =
+      xHonestAt rd p pk e m sig (.encd g) := by
   have hD := length_xdD pk e m sig
   have hv := xdByte_lt (pk := pk) (e := e) (m := m) (sig := sig) g
   show _ = wordN (encN (xdD pk e m sig) g)
@@ -162,16 +162,16 @@ section Chain
 variable {h : Hint} {rn : ℕ}
 
 theorem xh_hhis (e : LeafIndex) (rd : Reader) (p : E) (pk : PublicKey) (m : Message) (sig : Signature) :
-    ∀ k < 4, xHonest rd p pk e m sig (.his k) = word (e.val / 2 ^ (8 * k)) 0 := fun _ _ ↦ rfl
+    ∀ k < 4, xHonestAt rd p pk e m sig (.his k) = word (e.val / 2 ^ (8 * k)) 0 := fun _ _ ↦ rfl
 
 theorem xh_xaTm_eval {i j : ℕ} (hi : i < 256) (hj : j < 256) :
-    (xaTm i j).eval (xHonest rd p pk e m sig) = wordN (kpNum e.val) + wordN (adrsW i j) := by
+    (xaTm i j).eval (xHonestAt rd p pk e m sig) = wordN (kpNum e.val) + wordN (adrsW i j) := by
   rw [xaTm, chainStepAddr_eval hi hj,
-    xh_xKp_word (ρ := xHonest rd p pk e m sig) (e := e.val) e.isLt (xh_hhis e rd p pk m sig)]
+    xh_xKp_word (ρ := xHonestAt rd p pk e m sig) (e := e.val) e.isLt (xh_hhis e rd p pk m sig)]
 
 theorem xh_xaTm_pre {i j : ℕ} (hi : i < 256) (hj : j < 256) :
-    thPre ((xC0 : Tm XName).eval (xHonest rd p pk e m sig)) ((xTc : Tm XName).eval (xHonest rd p pk e m sig))
-      ((xaTm i j).eval (xHonest rd p pk e m sig)) = xChainPre (xdP pk) e.val i j := by
+    thPre ((xC0 : Tm XName).eval (xHonestAt rd p pk e m sig)) ((xTc : Tm XName).eval (xHonestAt rd p pk e m sig))
+      ((xaTm i j).eval (xHonestAt rd p pk e m sig)) = xChainPre (xdP pk) e.val i j := by
   have hw := xdHint_words (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
   have ho := xdHint_ok (pk := pk) (m := m)
   have := xh_chain_pre hw ho e.isLt (xh_hhis e rd p pk m sig) hi hj
@@ -181,8 +181,8 @@ theorem xh_xaTm_pre {i j : ℕ} (hi : i < 256) (hj : j < 256) :
 /-- **Chain `i`'s slot pair `k`** in the arm its group's byte takes: the cells of its value `k` steps
 past its digit (the hinted start at `k = 0`). -/
 theorem xh_slot_pair (i k : ℕ) :
-    [(xSlot i (xdByte pk e m sig (i / 4)) (2 * k)).eval (xHonest rd p pk e m sig),
-      (xSlot i (xdByte pk e m sig (i / 4)) (2 * k + 1)).eval (xHonest rd p pk e m sig)] =
+    [(xSlot i (xdByte pk e m sig (i / 4)) (2 * k)).eval (xHonestAt rd p pk e m sig),
+      (xSlot i (xdByte pk e m sig (i / 4)) (2 * k + 1)).eval (xHonestAt rd p pk e m sig)] =
       bytesCells (xdWalk pk e m sig i k) := by
   rcases Nat.eq_zero_or_pos k with rfl | hk
   · simp only [xSlot, Nat.mul_zero, Nat.zero_add, show (0 : ℕ) < 2 by decide, show (1 : ℕ) < 2 by decide,

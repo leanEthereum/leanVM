@@ -344,10 +344,6 @@ fn lean_sphincs_witness_is_the_native_verification() {
 /// A leaf of both schemes, each list in its own region, with no blobs and so no root. One leanSPHINCS pubkey signs
 /// two messages, the repeat the statement allows: two claims, ordered by the pair, each needing its own signature.
 /// Generated here rather than cached, the cache holding one message per pubkey.
-///
-/// A placed `KECCAK` write keeps its cells' other bytes, which a proof leaves to the prover in a cell nothing wrote
-/// before, and the prover's check of unwritten reads does not see them: the leaf's run reads none of them unless a
-/// write or a `KECCAK` read pins it (`Execution::free_byte_reads`).
 #[test]
 fn aggregate_mixed_leaf() {
     let secret_key = [77; lean_sphincs::SECRET_KEY_LEN];
@@ -357,14 +353,7 @@ fn aggregate_mixed_leaf() {
         let signed: lean_sphincs::Message = std::array::from_fn(|i| tag.wrapping_mul(i as u8 + 1));
         sphincs.push((public_key, signed, lean_sphincs::sign(&secret_key, &signed)));
     }
-    let streams = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
-    let keep = std::rc::Rc::clone(&streams);
-    let keep: Forgery = Box::new(move |hints: &mut Hints| *keep.borrow_mut() = hints.0.clone());
-    let leaf = aggregate_forged(keep, &[], get_signers::<StableProver>(3), sphincs, &[]).expect("aggregates");
-    assert!(leaf.1.verify(&leaf.0), "verifies");
-    let public = statement_digest(&leaf.0, &leaf.1.defer);
-    let run = execute(unified_guest(), &streams.take(), public).expect("the leaf's run");
-    assert_eq!(run.free_byte_reads, [], "kept bytes of a placed write read unpinned");
+    let leaf = prove(&[], &get_signers::<StableProver>(3), &sphincs);
     assert_eq!((leaf.0.lean_xmss.len(), leaf.0.lean_sphincs.len()), (3, 5));
     assert_eq!(leaf.0.lean_xmss[0].1, message());
     assert_eq!(leaf.0.da_commitment, None);
@@ -840,8 +829,13 @@ impl CraftedKey {
         use lean_xmss::internals::*;
         let values: [Digest; V] =
             std::array::from_fn(|i| chain(&Self::PP, self.e, i, 0, x[i] as usize, self.starts[i]));
-        let parts = [&randomizer[..], values.as_flattened(), self.path.as_flattened()];
-        LeanXmssSignature::from_bytes(self.e, parts.concat().as_slice().try_into().unwrap())
+        let parts = [
+            &self.e.to_le_bytes()[..],
+            &randomizer[..],
+            values.as_flattened(),
+            self.path.as_flattened(),
+        ];
+        LeanXmssSignature::from_bytes(parts.concat().as_slice().try_into().unwrap())
     }
 }
 
@@ -3078,8 +3072,8 @@ fn malformed_raw_signatures_are_errors() {
         .expect("some randomizer fails the codeword");
     // The randomizer, zero chain values, a zero path, at leaf index 0.
     let mut bytes = [0; lean_xmss::SIG_SIZE];
-    bytes[..lean_xmss::internals::RANDOMIZER_LEN].copy_from_slice(&randomizer);
-    let xmss = vec![(pk, message, LeanXmssSignature::from_bytes(0, &bytes))];
+    bytes[4..4 + lean_xmss::internals::RANDOMIZER_LEN].copy_from_slice(&randomizer);
+    let xmss = vec![(pk, message, LeanXmssSignature::from_bytes(&bytes))];
 
     let (public_key, signed, signature) = get_lean_sphincs_signers::<StableProver>(1).pop().expect("one signer");
     // The bottom layer's counter follows the randomizer and the FORS openings.

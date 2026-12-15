@@ -325,8 +325,8 @@ instance : MachineEncoding LeanXmss.PublicKey := ⟨fun k ↦ .constructor 0 [en
 instance : MachineEncoding Sphincs.PublicKey := ⟨fun k ↦ .constructor 0 [encodeValue k.bytes]⟩
 
 instance : MachineEncoding LeanXmss.SignatureFields :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.chainValues,
-    encodeValue σ.authenticationPath]⟩
+  ⟨fun σ ↦ .constructor 0 [encodeValue σ.leafIndex, encodeValue σ.randomizer,
+    encodeValue σ.chainValues, encodeValue σ.authenticationPath]⟩
 
 instance : MachineEncoding LeanXmss.Signature := ⟨fun σ ↦ .constructor 0 [encodeValue σ.bytes]⟩
 

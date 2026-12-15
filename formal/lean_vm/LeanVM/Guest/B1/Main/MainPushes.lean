@@ -56,7 +56,7 @@ open LeanVM.Guest.B1.Digest (claimCells)
 
 /-- **Iteration `i`'s entries**: its raw index, then its signature's check's. -/
 noncomputable def l2Pops {nrx X cv tb : ℕ} {Lin : Layout} (D : RawXData nrx X cv tb Lin) (i : ℕ) : List Pop :=
-  ("raw_index", [gen ^ D.slot i]) :: Sig.xmssPops (D.pk i) (D.index i) (D.msg i) (D.sig i)
+  ("raw_index", [gen ^ D.slot i]) :: Sig.xmssPops (D.pk i) (D.msg i) (D.sig i)
 
 theorem main_loop2_loop : coreProgram.loop fn_idx% «main_loop2» = true := by decide +kernel
 
@@ -132,7 +132,7 @@ theorem rawX_stepP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrx X cv tb 
     exact hpre
   -- the path
   have hF : FallPops rd σ' (l2PreT ++ Sig.xSeg ++ l2PostA)
-      ([("raw_index", [σ' (.n (val% «main_loop2» "idx"))])] ++ Sig.xmssPops (D.pk i) (D.index i) (D.msg i) (D.sig i) ++ []) :=
+      ([("raw_index", [σ' (.n (val% «main_loop2» "idx"))])] ++ Sig.xmssPops (D.pk i) (D.msg i) (D.sig i) ++ []) :=
     ((l2Pre_fallPops rd σ').append (hpops σ' fun _ _ => rfl)).append (l2PostA_fallPops rd σ')
   obtain ⟨es1, hw1, hc1, hp1⟩ := hF
   set ct : Ev := if σ' (.n (val% «main_loop2» "s5#2")) = 0 then .skip fn_idx% «main_loop2»
@@ -289,12 +289,12 @@ theorem gen_pow_count' {n : ℕ} : gen ^ n = Hints.count n := by
 
 /-- **`main_loop2`'s entries are the honest pushes' raw leanXMSS segment**, stream by stream. -/
 theorem rawX_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation bytecode iv s w)
-    (d0 : LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature) :
+    (d0 : LeanXmssClaim × LeanXmss.Signature) :
     SameStreams ((List.range' 0 ((hRawX s w).length - 0)).flatMap (l2Pops (rawXD fs fp hn d0)))
       ((w.xmssSignatures.zip (coveragePlan s.claims.xmss (w.xmssSignatures.map (·.1))
           (w.children.map (·.statement.claims.xmss))).directSlots).flatMap
         (fun (c, slot) ↦ ("raw_index", [Hints.count slot]) ::
-            Hints.xmssHints c.1.1.fields c.2.1 c.1.2 c.2.2.fields)) := by
+            Hints.xmssHints c.1.1.fields c.1.2 c.2.fields)) := by
   have hlen := plan_raw_length s.claims.xmss (w.xmssSignatures.map (·.1))
     (w.children.map (·.statement.claims.xmss))
   rw [List.length_map] at hlen
@@ -480,7 +480,7 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
     (h1 : SameStreams p1 ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", sCells c)))
     (h2 : SameStreams p2 ((w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
-        ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1.fields c.2.1 c.1.2 c.2.2.fields)))
+        ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1.fields c.1.2 c.2.fields)))
     (h3 : SameStreams p3 ((w.sphincsSignatures.zip (sPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
         ("sp_raw_index", [Hints.count slot]) :: Hints.sphincsHints c.1.1 c.1.2 c.2)))
@@ -533,7 +533,7 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
     ((xPlan s w).duplicates.map xCells ++ (sPlan s w).duplicates.map sCells).map ("dup_claims", ·) ++
     (w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
-        ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1.fields c.2.1 c.1.2 c.2.2.fields) ++
+        ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1.fields c.1.2 c.2.fields) ++
     (w.sphincsSignatures.zip (sPlan s w).directSlots).flatMap
       (fun (c, slot) ↦ ("sp_raw_index", [Hints.count slot]) ::
           Hints.sphincsHints c.1.1 c.1.2 c.2) ++

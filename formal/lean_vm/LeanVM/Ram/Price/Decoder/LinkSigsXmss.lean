@@ -518,11 +518,12 @@ theorem xMsgBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : S
   link_norm
   omega
 
-/-- **The signature's bytes** (`xmssBytesR`): the randomizer, `80` chains' values, `32`
-siblings'. -/
+/-- **The signature's bytes** (`xmssBytesR`): the leaf index, the randomizer, `80` chains' values,
+`32` siblings'. -/
 theorem xmssBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
     (fo : Option K) :
-    xmssBytesR.c0.price T d L fo ≤ 388 * cW + 3200000 := by
+    xmssBytesRC.price T d L fo ≤ 389 * cW + 3200000 := by
+  have f15 := xw_le h hT fo (j := 15) (by norm_num)
   have f0 := xw_le h hT fo (j := 13) (by norm_num)
   have f1 := xw_le h hT fo (j := 14) (by norm_num)
   have dg := xDigestR_le h hT fo
@@ -537,7 +538,7 @@ theorem xmssBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : S
     xChainsOnto_le h hT fo (xDigestR_lt T d L fo) 80 0 tl (by norm_num)
   have hsb : ∀ tl, xSibsOnto.c0.price T d L fo 32 0 tl ≤ 32 * (2 * cW + 6500) + 100 := fun tl ↦
     xSibsOnto_le h hT fo 32 0 tl (by norm_num)
-  rw [xmssBytesR.c0.price_eq]
+  rw [xmssBytesRC.price_eq]
   bound_by [hb16, hb4, hch, hsb]
   link_norm
   omega
@@ -550,24 +551,19 @@ theorem length_xMsgBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : O
     (xMsgBytesR T d L fo).length = 40 := by
   simp [xMsgBytesR, Ram.Decoder.length_bytesOnto]
 
-/-- **A raw leanXMSS check off its frame**: the key's and the message's bytes, the leaf index,
-the signature's bytes (`2260`), the claim's two `40` bytes. -/
+/-- **A raw leanXMSS check off its frame**: the key's and the message's bytes, the signature's
+bytes (`2264`, the leaf index first), the claim's two `40` bytes. -/
 theorem xmssCheck_le {Dl : ℕ} (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) (fo : Option K) : xmssCheckRC.price T d L fo ≤ 3800000 := by
   have hF := hT.xmssFrame
   have k := xKeyBytesR_le (h L) hF fo
   have m := xMsgBytesR_le (h L) hF fo
   have b := xmssBytesR_le (h L) hF fo
-  have f15 := xw_le (h L) hF fo (j := 15) (by norm_num)
   have v0 := vec40Of_le (xKeyBytesR T d L fo).toArray (e := 40) (a := 0) (b := 0) (by norm_num)
     (by norm_num)
   have v1 := vec40Of_le (xMsgBytesR T d L fo).toArray (e := 40) (a := 0) (b := 0) (by norm_num)
     (by norm_num)
-  have s32 := op_shl_one_le_192 (k := LeanXmss.logLifetime) (by decide)
-  have hlt : LeanXmss.lifetime = 2 ^ 32 := rfl
-  have hsig : LeanXmss.signatureByteCount = 2260 := rfl
-  have m32 := op_mod_le_192 (a := kToNat ((xwR T d L fo 15).limb 0)) (b := LeanXmss.lifetime)
-    (lt_of_lt_of_le (Guest.Value.kToNat_lt _) (by norm_num)) (by rw [hlt]; norm_num)
+  have hsig : LeanXmss.signatureByteCount = 2264 := rfl
   rw [xmssCheckRC.price_eq, length_xKeyBytesR, length_xMsgBytesR, length_xmssBytesR]
   link_norm
   omega

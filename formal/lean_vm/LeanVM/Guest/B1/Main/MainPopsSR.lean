@@ -314,10 +314,10 @@ def dupSPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
   (sPlan s w).duplicates.map fun c ↦ ("dup_claims", sCells c)
 
 /-- Raw leanXMSS signature `i`'s entries, `d0` past the end. -/
-noncomputable def xRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature) (i : ℕ) : List Pop :=
+noncomputable def xRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanXmssClaim × LeanXmss.Signature) (i : ℕ) : List Pop :=
   ("raw_index", [gen ^ (slotsOf (xPlan s w)).getD i 0]) ::
-    Sig.xmssPops ((hRawX s w).getD i d0).1.1 ((hRawX s w).getD i d0).2.1
-      ((hRawX s w).getD i d0).1.2 ((hRawX s w).getD i d0).2.2
+    Sig.xmssPops ((hRawX s w).getD i d0).1.1
+      ((hRawX s w).getD i d0).1.2 ((hRawX s w).getD i d0).2
 
 /-- Raw leanSPHINCS signature `j`'s entries, `d0` past the end. -/
 noncomputable def sRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanSphincsClaim × Sphincs.Signature) (j : ℕ) : List Pop :=
@@ -349,7 +349,7 @@ noncomputable def mainPopsH (px ps p5 : Reader → List Pop) (s : NodeStatement)
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
-theorem xRawPops_eq (d0 : LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature) :
+theorem xRawPops_eq (d0 : LeanXmssClaim × LeanXmss.Signature) :
     xRawPops s w = (List.range' 0 (hRawX s w).length).flatMap (xRawPop s w d0) := by
   unfold xRawPops
   split
@@ -471,7 +471,7 @@ theorem mainSegs_r2 (hn : NodeRelation bytecode iv s w) {q : MainPops}
     SameStreams (if (hm fs 0 iv s w).nrx = 0 then [] else q.p2 rd)
       ((w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
         (fun (c, slot) ↦ ("raw_index", [Hints.count slot]) ::
-            Hints.xmssHints c.1.1.fields c.2.1 c.1.2 c.2.2.fields)) := by
+            Hints.xmssHints c.1.1.fields c.1.2 c.2.fields)) := by
   split
   · next h =>
     rw [List.eq_nil_of_length_eq_zero (show w.xmssSignatures.length = 0 from h), List.zip_nil_left, List.flatMap_nil]

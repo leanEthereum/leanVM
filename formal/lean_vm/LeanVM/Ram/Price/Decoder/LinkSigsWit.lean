@@ -228,18 +228,18 @@ variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {
 /-! ## The raw signatures -/
 
 @[simp] theorem length_l2ArgsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
-    (l2ArgsR T d L).length = 5 := by
+    (l2ArgsR T d L).length = 4 := by
   simp [l2ArgsR, mwList, length_fwList]
 
 @[simp] theorem length_l3ArgsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
     (l3ArgsR T d L).length = 6 := by
   simp [l3ArgsR, mwList, length_fwList]
 
-/-- **The raw leanXMSS checks of `n` iterations of `main_loop2`**: each its frame (a key of `5`
-words), its check. -/
+/-- **The raw leanXMSS checks of `n` iterations of `main_loop2`**: each its frame
+(`5` words), its check. -/
 theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    (L : MemoryImage κ) {la : List E} (hla : la.length = 5) :
-    ∀ (n : ℕ) (x : E), n < 2 ^ 64 → rawXmssR.c0.price T d L la n x ≤ n * 3900000 + 76
+    (L : MemoryImage κ) {la : List E} (hla : la.length = 4) :
+    ∀ (n : ℕ) (x : E), n < 2 ^ 64 → rawXmssR.c0.price T d L la n x ≤ n * 3850000 + 76
   | 0, x, _ => by
     rw [rawXmssR.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -248,7 +248,7 @@ theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
     omega
   | n + 1, x, hn => by
     have ih := rawXmss_le h hT L hla n (x * gen) (by omega)
-    have := fr_le (h L) (fn_idx% main_loop2) (x :: la) [] (w := 6) (by simp [hla]) (by omega)
+    have := fr_le (h L) (fn_idx% main_loop2) (x :: la) [] (w := 5) (by simp [hla]) (by omega)
     have := xmssCheck_le h hT L (frR d (fn_idx% main_loop2) (x :: la) [])
     rw [rawXmssR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
@@ -261,7 +261,7 @@ theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
 its check. -/
 theorem rawSphincs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {la : List E} (hla : la.length = 6) :
-    ∀ (n : ℕ) (x : E), n < 2 ^ 64 → rawSphincsR.c0.price T d L la n x ≤ n * 4900000 + 76
+    ∀ (n : ℕ) (x : E), n < 2 ^ 64 → rawSphincsR.c0.price T d L la n x ≤ n * 5785000 + 76
   | 0, x, _ => by
     rw [rawSphincsR.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -404,7 +404,7 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
     decWitRC.price T d L dl₀ pdl₀ outs ≤
       Rg + kidClaims (decWitR T d L dl₀ outs).children * kidClaim +
         outs.length * (903000 + 2 * Dl) + gLogR d dl₀ (mw T d L 2) * 4900000 +
-        gLogR d dl₀ (mw T d L 5) * 7000000 + 1952200000 + 5 * Dl := by
+        gLogR d dl₀ (mw T d L 5) * 5785000 + 1952200000 + 5 * Dl := by
   obtain ⟨hrx, hrs⟩ := regionsR_region (d := d) (dl₀ := dl₀) T L
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1086 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have hgl : ∀ x, gLogRC.price d dl₀ pdl₀ x ≤ 306 + Dl + 250 := gLogR_le (h L)

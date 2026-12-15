@@ -98,15 +98,15 @@ def treeFoldWithHash (parameter : PublicParameter) (key : LeafIndex)
     key.val
     fun level ↦ if h : level < logLifetime then path ⟨level, h⟩ else 0
 
-/-- `Ver(pk, idx, m, sigma)`: recover the leaf of key `idx` from the message, fold it and the path
-into a root, and compare it with the public key. -/
-def verifyWithHash (publicKey : PublicKeyFields) (index : LeafIndex) (message : Message)
+/-- `Ver(pk, m, sigma)`: recover the leaf of the signature's key `idx` from the message, fold it
+and the path into a root, and compare it with the public key. -/
+def verifyWithHash (publicKey : PublicKeyFields) (message : Message)
     (signature : SignatureFields) : m Bool := do
-  let some leaf ← otsLeafWithHash publicKey.parameter publicKey.root index message
+  let some leaf ← otsLeafWithHash publicKey.parameter publicKey.root signature.leafIndex message
       signature.randomizer
       signature.chainValues | return false
-  let root ← treeFoldWithHash publicKey.parameter index signature.authenticationPath logLifetime
-    leaf
+  let root ← treeFoldWithHash publicKey.parameter signature.leafIndex signature.authenticationPath
+    logLifetime leaf
   return decide (root = publicKey.root)
 
 end Verification

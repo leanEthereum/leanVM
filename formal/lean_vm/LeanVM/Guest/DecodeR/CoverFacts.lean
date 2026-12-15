@@ -74,7 +74,7 @@ theorem mainFacts_valid (hD : End.DecoderObligations) (hv : ValidExecution guest
   have hV := Located.unfoldsV_replay (End.b2SoundL End.endPending_proved) hv
   exact main_facts (unfolds_of_V hV) (Located.rlg_le_rel t.memory) hm
     exponent_tables_holds hD.claimList
-    (fun _ h ↦ ⟨_, _, loop2Out_ofV Sig.verify_lean_xmss_sound hV h⟩)
+    (fun _ h ↦ ⟨_, _, _, loop2Out_ofV Sig.verify_lean_xmss_sound hV h⟩)
     (fun _ h ↦ ⟨_, _, loop3Out_ofV Sig.verify_lean_sphincs_sound
       (fun _ _ _ _ _ _ _ hV hh ↦ Sig.spLayersAt_of_frames hV hh) hV (hD.layer input t hv) h⟩)
     (End.mainBodyL_of (End.b2SoundL End.endPending_proved) hv).1

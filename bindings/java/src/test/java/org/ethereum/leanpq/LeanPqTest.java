@@ -20,13 +20,13 @@ class LeanPqTest {
         try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(1), 4, 9);
              SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(bytes(2))) {
             byte[] xmssSignature = xmss.sign(message, 7);
-            assertEquals(2260, xmssSignature.length);
-            // The signature verifies at its leaf index, given beside its bytes, only.
-            assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, 7, xmssSignature));
-            assertFalse(LeanPq.xmssVerify(xmss.publicKey(), other, 7, xmssSignature));
-            assertFalse(LeanPq.xmssVerify(xmss.publicKey(), message, 8, xmssSignature));
-            assertThrows(IllegalArgumentException.class, () -> LeanPq.xmssVerify(xmss.publicKey(), message, 1L << 32, xmssSignature));
-            assertThrows(IllegalArgumentException.class, () -> new XmssSignedMessage(xmss.publicKey(), message, -1, xmssSignature));
+            assertEquals(2264, xmssSignature.length);
+            assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, xmssSignature));
+            assertFalse(LeanPq.xmssVerify(xmss.publicKey(), other, xmssSignature));
+            // The signature's first four bytes are its leaf index: changing them refuses it.
+            byte[] moved = xmssSignature.clone();
+            moved[0] = 8;
+            assertFalse(LeanPq.xmssVerify(xmss.publicKey(), message, moved));
             assertEquals(4, xmss.firstLeafIndex());
             assertEquals(9, xmss.lastLeafIndex());
             // The checked error, by its message: a caught panic is a LeanPqException too.
@@ -52,7 +52,7 @@ class LeanPqTest {
         try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(1), last - 1, last)) {
             assertEquals(last - 1, xmss.firstLeafIndex());
             assertEquals(last, xmss.lastLeafIndex());
-            assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, last, xmss.sign(message, last)));
+            assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, xmss.sign(message, last)));
         }
     }
 
@@ -70,7 +70,7 @@ class LeanPqTest {
         try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(3), 0, 15);
              XmssSecretKey restored = XmssSecretKey.fromSeedPruned(xmss.toBytes(), 0, 15)) {
             assertArrayEquals(xmss.publicKey(), restored.publicKey());
-            assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, 9, restored.sign(message, 9)));
+            assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, restored.sign(message, 9)));
         }
         try (SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(bytes(4));
              SphincsSecretKey restored = SphincsSecretKey.fromBytes(sphincs.toBytes())) {
@@ -93,7 +93,7 @@ class LeanPqTest {
                 assertArrayEquals(cache, loaded.cacheToBytes());
                 byte[] signature = loaded.sign(message, 3);
                 assertArrayEquals(xmss.sign(message, 3), signature);
-                assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, 3, signature));
+                assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, signature));
             }
             byte[] truncated = Arrays.copyOf(cache, cache.length - 1);
             byte[] tampered = cache.clone();
@@ -162,11 +162,14 @@ class LeanPqTest {
             byte[] key = xmss.publicKey();
             byte[] signature = xmss.sign(signed, leaf);
             try (Aggregate aggregate = LeanPq.aggregate(
-                List.of(), List.of(new XmssSignedMessage(key, signed, leaf, signature)), List.of())) {
+                List.of(), List.of(new SignedMessage(key, signed, signature)), List.of())) {
                 assertEquals(List.of(new SignatureClaim(key, signed)), aggregate.xmssClaims());
             }
+            // The leaf index is the signature's first four bytes, little-endian: one more is refused.
+            byte[] moved = signature.clone();
+            moved[0]++;
             assertThrows(LeanPqException.class, () -> LeanPq.aggregate(
-                List.of(), List.of(new XmssSignedMessage(key, signed, leaf + 1, signature)), List.of()));
+                List.of(), List.of(new SignedMessage(key, signed, moved)), List.of()));
         }
     }
 
@@ -179,11 +182,11 @@ class LeanPqTest {
             byte[] xmssKey = xmss.publicKey();
             byte[] sphincsKey = sphincs.publicKey();
             try (Aggregate left = LeanPq.aggregate(
-                     List.of(), List.of(new XmssSignedMessage(xmssKey, first, 0, xmss.sign(first, 0))), List.of());
+                     List.of(), List.of(new SignedMessage(xmssKey, first, xmss.sign(first, 0))), List.of());
                  Aggregate right = LeanPq.aggregate(
-                     List.of(), List.of(), List.of(new SphincsSignedMessage(sphincsKey, second, sphincs.sign(second))));
+                     List.of(), List.of(), List.of(new SignedMessage(sphincsKey, second, sphincs.sign(second))));
                  Aggregate root = LeanPq.aggregate(
-                     List.of(left, right), List.of(new XmssSignedMessage(xmssKey, second, 1, xmss.sign(second, 1))), List.of());
+                     List.of(left, right), List.of(new SignedMessage(xmssKey, second, xmss.sign(second, 1))), List.of());
                  Aggregate received = Aggregate.fromBytes(root.toBytes(), root.xmssClaims(), root.sphincsClaims())) {
                 List<SignatureClaim> xmssClaims = received.xmssClaims();
                 assertEquals(2, xmssClaims.size());

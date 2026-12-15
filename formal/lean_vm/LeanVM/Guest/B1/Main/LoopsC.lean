@@ -58,13 +58,13 @@ theorem find_loop3 : coreProgram.find? fn_idx% «main_loop3» = some fn% «main_
 
 /-- **`main_loop2`'s run gives `Loop2Out`**, from the check's statement (`seg` its statements,
 `l2Seg`): its body is the prelude, the check, the epilogue; the prelude's atoms hold first, the check
-hands the epilogue on, with its claim `clOf σ`, its leaf index `eOf σ` and its signature `sigOf σ`. -/
+hands the epilogue on, with its claim `clOf σ` and its signature `sigOf σ`. -/
 theorem loop2Out_of_body {C : CallRel} {rd : Reader} {clOf : Val → LeanXmssClaim}
-    {eOf : Val → LeanXmss.LeafIndex} {sigOf : Val → LeanXmss.Signature}
-    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf eOf sigOf)
+    {sigOf : Val → LeanXmss.Signature}
+    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) clOf sigOf)
     {σ : Val} {args : List E} (hp : (fn% «main_loop2»).params.map σ = args)
     (hb : Stmt.HoldsList C rd σ (fn% «main_loop2»).body False (fun rs => rs = [])) :
-    Loop2Out C rd args (clOf σ) (eOf σ) (sigOf σ) := by
+    Loop2Out C rd args (clOf σ) (sigOf σ) := by
   have hpre : Stmt.noRetList l2Pre = true := by
     unfold l2Pre; decide +kernel
   rw [loop2_split, holdsList_append, holdsList_noRet _ hpre] at hb
@@ -100,14 +100,14 @@ theorem loop3Out_of_body {C : CallRel} {rd : Reader}
 
 /-- **The callees' contracts with witness functions**, on the calls of `C`. -/
 structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
-    (wX : List E → LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature)
+    (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature)
     (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : Prop where
   /-- A raw leanXMSS iteration (`main_loop2`, the leanXMSS check inline): its body around the
   check, and the cells and the signature `wX args` of the check (`Loop2Out`). -/
   xmss : ∀ args, C fn_idx% «main_loop2» args [] →
-    Loop2Out C rd args (wX args).1 (wX args).2.1 (wX args).2.2
+    Loop2Out C rd args (wX args).1 (wX args).2
   /-- A raw leanSPHINCS iteration (`main_loop3`, the leanSPHINCS check inline), likewise
   (`Loop3Out`). -/
   sphincs : ∀ args, C fn_idx% «main_loop3» args [] → Loop3Out C rd args (wS args).1 (wS args).2
@@ -132,10 +132,10 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
 
 /-- **A raw leanXMSS signature** at the counter `x` of `main_loop2` on `x :: ps`: a slot `s` below
 the region's bound holding the mark `x`, and the check wrote the claim `cl` at slot `s` (`claimCells`
-cells a slot), `sig` verifying it at the leaf index `e`. -/
+cells a slot), `sig` verifying it. -/
 def RawXStepC (rd : Reader) (lxs cover lxt : E) (x : E) (cl : LeanXmssClaim)
-    (e : LeanXmss.LeafIndex) (sig : LeanXmss.Signature) : Prop :=
-  ∃ s, BelowLog lxs s ∧ LoadHolds rd cover s x ∧ Sig.XmssOut rd (lxt * gen ^ (claimCells * s)) cl e sig
+    (sig : LeanXmss.Signature) : Prop :=
+  ∃ s, BelowLog lxs s ∧ LoadHolds rd cover s x ∧ Sig.XmssOut rd (lxt * gen ^ (claimCells * s)) cl sig
 
 theorem l2Fn_params : l2Fn.params = (List.range 5).map V.n := by
   have hs := l3_ok
@@ -146,9 +146,9 @@ theorem l2Fn_params : l2Fn.params = (List.range 5).map V.n := by
 
 /-- **A run of `main_loop2` read as its meaning gives the raw leanXMSS signature's facts.** -/
 theorem rawX_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {ps : List E}
-    {cl : LeanXmssClaim} {e : LeanXmss.LeafIndex} {sig : LeanXmss.Signature}
-    (hout : Loop2Out C rd (x :: ps) cl e sig) :
-    ∀ N lxs cover lxt, ps = [N, lxs, cover, lxt] → RawXStepC rd lxs cover lxt x cl e sig := by
+    {cl : LeanXmssClaim} {sig : LeanXmss.Signature}
+    (hout : Loop2Out C rd (x :: ps) cl sig) :
+    ∀ N lxs cover lxt, ps = [N, lxs, cover, lxt] → RawXStepC rd lxs cover lxt x cl sig := by
   have hok := l3_ok
   simp only [l3Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨hshape, -⟩, hrc⟩, hm11⟩, hl⟩, hm14⟩ := hok
@@ -173,13 +173,13 @@ theorem rawX_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {ps : Li
 
 /-- `main_loop2`'s iteration at `x`: its run and, while `x·g ≠ N`, the run at `x·g`. -/
 theorem l3_stepC {rd : Reader} {C : CallRel}
-    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cl e sig, Loop2Out C rd args cl e sig) {x : E}
+    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cl sig, Loop2Out C rd args cl sig) {x : E}
     {ps : List E} (h : C fn_idx% «main_loop2» (x :: ps) []) :
     C fn_idx% «main_loop2» (x :: ps) [] ∧
       (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop2» (x * gen :: ps) []) := by
   have hok := l3_ok
   simp only [l3Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
-  obtain ⟨cl, e, sig, σ, hp, hb, -⟩ := hX _ h
+  obtain ⟨cl, sig, σ, hp, hb, -⟩ := hX _ h
   exact ⟨h, (loop_of_body (fn := l2Fn) hok.1.1.1.1.1 hp hb).2.2.2⟩
 
 /-- **A raw leanSPHINCS signature** at the counter `x`: a slot `s` below the region's bound

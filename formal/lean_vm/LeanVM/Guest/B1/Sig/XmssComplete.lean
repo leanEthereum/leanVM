@@ -93,9 +93,9 @@ variable {read : Reader} {p : E} {pk : LeanXmss.PublicKey} {e : LeanXmss.LeafInd
 
 /-- **`verify_lean_xmss` pops its signature's hints** under a valuation agreeing below `xHi` with
 the honest one. -/
-theorem xmss_fallPops {σ σ'' : Val} (hag : AgreeBelow xHi (xPatch σ (xHonest read p pk e m sig)) σ'') :
-    FallPops read σ'' xSeg (xmssPops pk e m sig) := by
-  set ρ := xHonest read p pk e m sig with hρ
+theorem xmss_fallPops {σ σ'' : Val} (hag : AgreeBelow xHi (xPatch σ (xHonestAt read p pk e m sig)) σ'') :
+    FallPops read σ'' xSeg (xdHints pk e m sig) := by
+  set ρ := xHonestAt read p pk e m sig with hρ
   have hσ : ∀ k, xLo ≤ k → k < xHi → σ'' (.n k) = xMap.sig ρ (.n k) := by
     intro k h1 h2
     rw [← hag k h2, xPatch, ite_eq_left ⟨rfl, rfl, h1, h2⟩]
@@ -154,20 +154,20 @@ theorem xmss_fallPops {σ σ'' : Val} (hag : AgreeBelow xHi (xPatch σ (xHonest 
   rfl
 
 /-- **`verify_lean_xmss` is complete**: on a memory holding its first `256` words and, at
-`σ xSigner`, the claim of `(pk, m)`, when `sig` verifies `m` at the leaf index `e` under `pk`, its
-statements hold of `xPatch σ (xHonest ..)`, which changes `σ` only on `xLo ..< xHi`, and under any
-valuation agreeing with it below `xHi` they pop exactly `xmssPops pk e m sig`, the signature's hints
+`σ xSigner`, the claim of `(pk, m)`, when `sig` verifies `m` under `pk`, its statements hold of
+`xPatch σ (xHonest ..)`, which changes `σ` only on `xLo ..< xHi`, and under any valuation agreeing
+with it below `xHi` they pop exactly `xmssPops pk m sig`, the signature's hints
 stream by stream (`xmssPops_sameStreams`). -/
 theorem verify_lean_xmss_complete {C : CallRel} {read : Reader} {σ : Val} {pk : LeanXmss.PublicKey}
-    {e : LeanXmss.LeafIndex} {m : HashSig.Message} {sig : LeanXmss.Signature}
+    {m : HashSig.Message} {sig : LeanXmss.Signature}
     (hm : ∀ i < 256, (read (addressOfIndex i)).isSome = true)
     (hc : ∀ i < 5, LoadHolds read (σ xSigner) i ((cellsOfBytes (LeanXmssClaim.bytes (pk, m))).getD i 0))
-    (hv : LeanXmss.verifyWithKeccak pk e m sig = true) :
+    (hv : LeanXmss.verifyWithKeccak pk m sig = true) :
     Completes C read xLo xHi xSeg σ fun σ' =>
-      σ' = xPatch σ (xHonest read (σ xSigner) pk e m sig) ∧
-        ∀ σ'', AgreeBelow xHi σ' σ'' → FallPops read σ'' xSeg (xmssPops pk e m sig) :=
+      σ' = xPatch σ (xHonest read (σ xSigner) pk m sig) ∧
+        ∀ σ'', AgreeBelow xHi σ' σ'' → FallPops read σ'' xSeg (xmssPops pk m sig) :=
   (xmss_complete_of_sat (xmssRef_honest hm hc hv) rfl).mono le_rfl le_rfl fun σ' h =>
-    ⟨h, fun σ'' hag => by subst h; exact xmss_fallPops hag⟩
+    ⟨h, fun σ'' hag => by subst h; exact xmss_fallPops (e := sig.fields.leafIndex) hag⟩
 
 end SegPops
 

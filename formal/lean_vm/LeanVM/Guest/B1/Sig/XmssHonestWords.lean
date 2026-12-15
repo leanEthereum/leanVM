@@ -20,7 +20,7 @@ import Mathlib.Tactic.NormNum
 /-!
 # The honest words
 
-`xHonest rd p pk e m sig` gives each name of `xmssRef` the word it holds in the run of the key `pk`
+`xHonestAt rd p pk e m sig` gives each name of `xmssRef` the word it holds in the run of the key `pk`
 at the leaf index `e` on the message `m` and the signature `sig`, the claim at `p`, over the
 memory `rd`: the hinted words (the claim's hint, the randomizer, the stream's edge and cells, the
 index's shifts and windows, the digit groups, the chains' starts, the siblings, the `q` cells) are
@@ -116,13 +116,17 @@ def xdBase : XName → E
   | .q k => (lxQ e.val).getD k 0
   | .tmp _ => 0
 
-/-- **The names' honest words**. -/
-def xHonest : XName → E
+/-- **The names' honest words**, at the leaf index `e`. -/
+def xHonestAt : XName → E
   | .state j => keyStatesOf (streamCells (xdBase rd p pk e m sig) xC0 xTpk xKp xVals xGrid
       (guest_const% LX_LAST) (guest_const% WOTS_BLOCKS)) j
   | x => xdBase rd p pk e m sig x
 
 end Words
+
+/-- **The names' honest words** of a signature: at the leaf index it carries. -/
+def xHonest (rd : Reader) (p : E) (pk : PublicKey) (m : Message) (sig : Signature) : XName → E :=
+  xHonestAt rd p pk sig.fields.leafIndex m sig
 
 end
 end LeanVM.Guest.B1.Sig

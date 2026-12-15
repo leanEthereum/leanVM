@@ -18,8 +18,8 @@ func TestEncodingLengths(t *testing.T) {
 	if sphincsRecordLen != 6852 {
 		t.Fatalf("leanSPHINCS record length = %d, want 6852", sphincsRecordLen)
 	}
-	if got := len(XmssSignature{}); got != 2260 {
-		t.Fatalf("leanXMSS signature length = %d, want 2260", got)
+	if got := len(XmssSignature{}); got != 2264 {
+		t.Fatalf("leanXMSS signature length = %d, want 2264", got)
 	}
 	if xmssRecordLen != 2344 {
 		t.Fatalf("leanXMSS record length = %d, want 2344", xmssRecordLen)
@@ -39,14 +39,16 @@ func TestSignAndVerify(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := XmssVerify(xmssPublicKey, message, 3, xmssSignature); err != nil {
+	if err := XmssVerify(xmssPublicKey, message, xmssSignature); err != nil {
 		t.Fatalf("leanXMSS signature must verify: %v", err)
 	}
-	if XmssVerify(xmssPublicKey, other, 3, xmssSignature) == nil {
+	if XmssVerify(xmssPublicKey, other, xmssSignature) == nil {
 		t.Fatal("leanXMSS signature must not verify under another message")
 	}
-	// The leaf index travels beside the signature's bytes: at another one, they do not verify.
-	if err := XmssVerify(xmssPublicKey, message, 4, xmssSignature); err == nil || err.Error() != "leanpq: leanXMSS signature at leaf index 4 does not verify" {
+	// The signature's first four bytes are its leaf index: another one does not verify.
+	moved := xmssSignature
+	moved[0] = 4
+	if err := XmssVerify(xmssPublicKey, message, moved); err == nil || err.Error() != "leanpq: leanXMSS signature at leaf index 4 does not verify" {
 		t.Fatalf("leanXMSS signature must not verify at another leaf index: %v", err)
 	}
 	first, last, err := xmssKey.LeafIndices()
@@ -92,7 +94,7 @@ func TestXmssSignsAcrossItsRangeOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := XmssVerify(mustXmssPublicKey(t, key), message, last, signature); err != nil {
+	if err := XmssVerify(mustXmssPublicKey(t, key), message, signature); err != nil {
 		t.Fatalf("leanXMSS signature at the last leaf index must verify: %v", err)
 	}
 	if _, err := key.Sign(message, last-2); err == nil || err.Error() != "leanpq: leanXMSS leaf index 4294967293 is outside the key's range" {
@@ -137,7 +139,7 @@ func TestXmssKeyLoadsFromItsTreeCache(t *testing.T) {
 	if got != want {
 		t.Fatal("loaded leanXMSS key must sign as the original")
 	}
-	if err := XmssVerify(publicKey, message, 3, got); err != nil {
+	if err := XmssVerify(publicKey, message, got); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := XmssSecretKeyFromCacheBytes(seed, publicKey, cache[1:]); err == nil {
@@ -175,7 +177,7 @@ func TestSecretKeysRoundTripThroughBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := XmssVerify(xmssPublicKey, message, 9, xmssSignature); err != nil {
+	if err := XmssVerify(xmssPublicKey, message, xmssSignature); err != nil {
 		t.Fatal(err)
 	}
 
@@ -347,12 +349,15 @@ func TestAggregateAFourByteLeafIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	aggregate, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, leaf, signature}}, nil)
+	aggregate, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, signature}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	aggregate.Close()
-	if refused, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, leaf + 1, signature}}, nil); err == nil {
+	// The leaf index is the signature's first four bytes, little-endian: one more is refused.
+	moved := signature
+	moved[0]++
+	if refused, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, moved}}, nil); err == nil {
 		refused.Close()
 		t.Fatal("aggregation accepted a signature at the wrong leaf index")
 	}
@@ -370,7 +375,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	left, err := AggregateSignatures(nil, []XmssSignedMessage{{xmssPublicKey, first, 0, firstXmss}}, nil)
+	left, err := AggregateSignatures(nil, []XmssSignedMessage{{xmssPublicKey, first, firstXmss}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,7 +396,7 @@ func TestAggregateRecursively(t *testing.T) {
 		t.Fatal(err)
 	}
 	root, err := AggregateSignatures(
-		[]*Aggregate{left, right}, []XmssSignedMessage{{xmssPublicKey, second, 1, secondXmss}}, nil,
+		[]*Aggregate{left, right}, []XmssSignedMessage{{xmssPublicKey, second, secondXmss}}, nil,
 	)
 	if err != nil {
 		t.Fatal(err)

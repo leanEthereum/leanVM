@@ -65,21 +65,8 @@ theorem mwList_eq (d : Dict) (L : MemoryImage κ) (ks : List ℕ) :
 theorem limb0_mul_gen_pow (p : E) (n : ℕ) : (p * gen ^ n).limb 0 = p.limb 0 * addressOfIndex n := by
   rw [mul_gen_pow_eq, LeanVM.Guest.Value.ofLimbs_limb0]
 
-theorem readCells_eq (d : Dict) (L : MemoryImage κ) (p : E) (n : ℕ) :
-    readCells (rdR d L) p n = wordsFromR d L (p.limb 0) n := by
-  rw [wordsFromR_eq d L, wordsFrom_eq]
-  rfl
-
 theorem cellAt_eq (d : Dict) (L : MemoryImage κ) (p : E) (k : ℕ) :
     cellAt (rdR d L) p k = wordR d L (p.limb 0 * addressOfIndex k) := rfl
-
-/-- The claim of the five cells from the cell at `x`. -/
-def claimFromR (d : Dict) (L : MemoryImage κ) (x : K) : Claim :=
-  let x1 := x * Parameters.g
-  let x2 := x1 * Parameters.g
-  let x3 := x2 * Parameters.g
-  let x4 := x3 * Parameters.g
-  #v[wordR d L x, wordR d L x1, wordR d L x2, wordR d L x3, wordR d L x4]
 
 theorem mul_addressOfIndex_g (a : K) (m : ℕ) :
     a * addressOfIndex m * Parameters.g = a * addressOfIndex (m + 1) := by
@@ -287,7 +274,7 @@ def tabsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : E :=
 /-- `main_loop2`'s arguments after its counter (`l2Args`). -/
 def l2ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
   mwList T d L [val% «main» "meta[2]", val% «main» "lx_slots_g", val% «main» "cover",
-    val% «main» "lx_table"] ++ [tabsR T d L]
+    val% «main» "lx_table"]
 
 /-- `main_loop3`'s arguments after its counter (`l3Args`). -/
 def l3ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
@@ -295,9 +282,9 @@ def l3ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
     val% «main» "meta[2]", val% «main» "lean_sphincs_table"] ++ [tabsR T d L]
 
 /-- The raw leanXMSS checks of `main_loop2`'s iterations from `x`, `n` of them, each `gen` the
-last's: each one's claim, leaf index and signature (`xmssCheckR`). -/
+last's: each one's claim and signature (`xmssCheckR`). -/
 def rawXmssR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (la : List E) :
-    ℕ → E → List (LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature)
+    ℕ → E → List (LeanXmssClaim × LeanXmss.Signature)
   | 0, _ => []
   | n + 1, x => xmssCheckR T d L (frR d (fn_idx% main_loop2) (x :: la) []) ::
     rawXmssR T d L la n (x * gen)

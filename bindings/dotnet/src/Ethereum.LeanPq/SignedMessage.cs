@@ -1,7 +1,7 @@
 namespace Ethereum.PostQuantum;
 
-/// <summary>A raw leanSPHINCS signature with the 40-byte public key and 40-byte message it signs.</summary>
-public sealed class SphincsSignedMessage : IEquatable<SphincsSignedMessage>
+/// <summary>A raw signature with the 40-byte public key and 40-byte message it signs.</summary>
+public sealed class SignedMessage : IEquatable<SignedMessage>
 {
     private readonly byte[] _publicKey;
     private readonly byte[] _message;
@@ -9,7 +9,7 @@ public sealed class SphincsSignedMessage : IEquatable<SphincsSignedMessage>
 
     /// <summary>Creates a signed message from a copy of the public key, message and signature.</summary>
     /// <exception cref="ArgumentException">The public key is not 40 bytes or the message is not 40 bytes.</exception>
-    public SphincsSignedMessage(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> message, ReadOnlySpan<byte> signature)
+    public SignedMessage(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> message, ReadOnlySpan<byte> signature)
     {
         Native.RequireLength(publicKey, LeanPq.PublicKeyLength, nameof(publicKey));
         Native.RequireLength(message, LeanPq.MessageLength, nameof(message));
@@ -27,12 +27,12 @@ public sealed class SphincsSignedMessage : IEquatable<SphincsSignedMessage>
     /// <summary>The signature.</summary>
     public ReadOnlySpan<byte> Signature => _signature;
 
-    /// <summary>Writes this entry's <c>pk|msg|sig</c> record.</summary>
-    internal void WriteRecord(Span<byte> record)
+    /// <summary>Writes this entry's <c>pk|msg|sig</c> record, requiring a <paramref name="signatureLength"/>-byte signature.</summary>
+    internal void WriteRecord(Span<byte> record, int signatureLength, string scheme)
     {
-        if (_signature.Length != LeanPq.SphincsSignatureLength)
+        if (_signature.Length != signatureLength)
         {
-            throw new ArgumentException($"leanSPHINCS signature must be exactly {LeanPq.SphincsSignatureLength} bytes, got {_signature.Length}");
+            throw new ArgumentException($"{scheme} signature must be exactly {signatureLength} bytes, got {_signature.Length}");
         }
         _publicKey.CopyTo(record);
         _message.CopyTo(record[LeanPq.PublicKeyLength..]);
@@ -40,14 +40,14 @@ public sealed class SphincsSignedMessage : IEquatable<SphincsSignedMessage>
     }
 
     /// <inheritdoc/>
-    public bool Equals(SphincsSignedMessage? other) =>
+    public bool Equals(SignedMessage? other) =>
         other is not null
         && _publicKey.AsSpan().SequenceEqual(other._publicKey)
         && _message.AsSpan().SequenceEqual(other._message)
         && _signature.AsSpan().SequenceEqual(other._signature);
 
     /// <inheritdoc/>
-    public override bool Equals(object? obj) => Equals(obj as SphincsSignedMessage);
+    public override bool Equals(object? obj) => Equals(obj as SignedMessage);
 
     /// <inheritdoc/>
     public override int GetHashCode()
@@ -61,5 +61,5 @@ public sealed class SphincsSignedMessage : IEquatable<SphincsSignedMessage>
 
     /// <inheritdoc/>
     public override string ToString() =>
-        $"SphincsSignedMessage[PublicKey={Convert.ToHexStringLower(_publicKey)}, Message={Convert.ToHexStringLower(_message)}]";
+        $"SignedMessage[PublicKey={Convert.ToHexStringLower(_publicKey)}, Message={Convert.ToHexStringLower(_message)}]";
 }

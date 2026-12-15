@@ -43,7 +43,7 @@ theorem xd_len_root : (xdRoot pk).length = 20 := by simp [xdRoot]
 theorem xd_len_msg : m.bytes.toList.length = 40 := by simp
 
 theorem xd_len_R : (xdR sig).length = 20 := by
-  have h : sig.bytes.toList.length = 2260 := Vector.length_toList
+  have h : sig.bytes.toList.length = 2264 := Vector.length_toList
   simp [xdR, h]
 
 /-- **The claim's hint**, word by word. -/
@@ -152,10 +152,10 @@ theorem xdHint_msgBytes : (xdHint pk m).msgBytes = m.bytes.toList := by
   simp only [List.append_assoc, Nat.mul_zero, List.drop_zero]
 
 /-- **The hint's words**: the claim's hint, `R`'s last four bytes. -/
-theorem xdHint_words : (xdHint pk m).Words (fun i ↦ xHonest rd p pk e m sig (.h i))
-    (xHonest rd p pk e m sig (.rnd 1)) (lowNum (((xdR sig).drop 16).take 4)) := by
+theorem xdHint_words : (xdHint pk m).Words (fun i ↦ xHonestAt rd p pk e m sig (.h i))
+    (xHonestAt rd p pk e m sig (.rnd 1)) (lowNum (((xdR sig).drop 16).take 4)) := by
   have hc := claimHint_eq (root := xdRoot pk) (xd_len_P (pk := pk)) (xd_len_msg (m := m))
-  have hH : ∀ i, xHonest rd p pk e m sig (.h i) = (claimHint (xdRoot pk) (xdP pk) m.bytes.toList).getD i 0 :=
+  have hH : ∀ i, xHonestAt rd p pk e m sig (.h i) = (claimHint (xdRoot pk) (xdP pk) m.bytes.toList).getD i 0 :=
     fun _ ↦ rfl
   have lw : ∀ (c : List UInt8), c.length ≤ 8 → lowBytesWord c = word (lowNum c) 0 := fun c hc ↦
     (lowBytesWord_eq hc).1
@@ -212,8 +212,8 @@ theorem edge_inK (v : List UInt8) (j : ℕ) : IsInK ((keyStream v).2.getD j 0) :
   exact ⟨isInK_lowBytesWord _, isInK_lowBytesWord _⟩
 
 /-- **The hinted words are in `K`.** -/
-theorem xInK_holds : Cmd.SatList rd (xHonest rd p pk e m sig) xInK := by
-  have hH : ∀ i, xHonest rd p pk e m sig (.h i) = xdH pk m i := fun _ ↦ rfl
+theorem xInK_holds : Cmd.SatList rd (xHonestAt rd p pk e m sig) xInK := by
+  have hH : ∀ i, xHonestAt rd p pk e m sig (.h i) = xdH pk m i := fun _ ↦ rfl
   simp only [xInK, Cmd.satList_append, Cmd.satList_unroll]
   refine ⟨fun k _ _ ↦ ?_, ?_⟩
   · simp only [Cmd.SatList, Cmd.Sat, Tm.eval, and_true, hH]
@@ -277,36 +277,36 @@ theorem xdSpare_length (c2 a0 a1 b0 b1 : E) : (xdSpare c2 a0 a1 b0 b1).length = 
   length_outputValue _
 
 /-- **The range rows hold.** -/
-theorem xRanges_holds : Cmd.SatList rd (xHonest rd p pk e m sig) xRanges := by
-  have hH : ∀ i, xHonest rd p pk e m sig (.h i) = xdH pk m i := fun _ ↦ rfl
-  have hsp : ∀ j, xHonest rd p pk e m sig (.spare j) =
+theorem xRanges_holds : Cmd.SatList rd (xHonestAt rd p pk e m sig) xRanges := by
+  have hH : ∀ i, xHonestAt rd p pk e m sig (.h i) = xdH pk m i := fun _ ↦ rfl
+  have hsp : ∀ j, xHonestAt rd p pk e m sig (.spare j) =
       (bytesCells (xdSpareOf pk e m sig (j / 2))).getD (j % 2) 0 := fun _ ↦ rfl
-  have hspP : ∀ r, placedBytes 0 [xHonest rd p pk e m sig (.spare (2 * r)),
-      xHonest rd p pk e m sig (.spare (2 * r + 1))] = xdSpareOf pk e m sig r := fun r ↦ by
+  have hspP : ∀ r, placedBytes 0 [xHonestAt rd p pk e m sig (.spare (2 * r)),
+      xHonestAt rd p pk e m sig (.spare (2 * r + 1))] = xdSpareOf pk e m sig r := fun r ↦ by
     rw [hsp, hsp, show 2 * r / 2 = r by omega, show (2 * r + 1) / 2 = r by omega,
       show 2 * r % 2 = 0 by omega, show (2 * r + 1) % 2 = 1 by omega]
     refine placedBytes_bytesCells ?_
     unfold xdSpareOf
     exact xdSpare_length _ _ _ _ _
-  have hso : ∀ j, (xHonest rd p pk e m sig (.spare j)).limb 2 = 0 := fun j ↦ by
+  have hso : ∀ j, (xHonestAt rd p pk e m sig (.spare j)).limb 2 = 0 := fun j ↦ by
     rw [hsp]
     exact bytesCells_limb2' _ _
   obtain ⟨c, hc, hedge⟩ := keyStream_edge1 (length_xdEnds pk e m sig)
-  have he1 : xHonest rd p pk e m sig (.edge 1) = lowBytesWord c := hedge
-  have hnone : (((kn 0 : Tm XName)).eval (xHonest rd p pk e m sig)).limb 2 = 0 := rfl
-  have hr0 : ((xHonest rd p pk e m sig (.rnd 0))).limb 2 = 0 := bytesCells_limb2' _ _
-  have hr1 : ((xHonest rd p pk e m sig (.rnd 1))).limb 2 = 0 := bytesCells_limb2' _ _
-  have hrt : SlotTail (xHonest rd p pk e m sig (.rnd 1)) :=
+  have he1 : xHonestAt rd p pk e m sig (.edge 1) = lowBytesWord c := hedge
+  have hnone : (((kn 0 : Tm XName)).eval (xHonestAt rd p pk e m sig)).limb 2 = 0 := rfl
+  have hr0 : ((xHonestAt rd p pk e m sig (.rnd 0))).limb 2 = 0 := bytesCells_limb2' _ _
+  have hr1 : ((xHonestAt rd p pk e m sig (.rnd 1))).limb 2 = 0 := bytesCells_limb2' _ _
+  have hrt : SlotTail (xHonestAt rd p pk e m sig (.rnd 1)) :=
     slotTail_lowBytesWord (c := ((xdR sig).drop 16).take 4) (by simp)
   have T := fun i (hi : i < 6) ↦ xdH_slotTail (pk := pk) (m := m) hi
   have Z := fun i ↦ xdH_limb2 (pk := pk) (m := m) i
   refine ⟨?_, ?_, ?_, ?_, trivial⟩
   · refine rangeRow_holds ?_ ?_ (Z 0) (T 1 (by norm_num)) (Z 1) (Z 1) (T 2 (by norm_num)) (Z 2)
       (hso 0) (hso 1) (hspP 0)
-    · show (((y * xHonest rd p pk e m sig (.edge 1))).limb 1).lane >>> 16 = 0
+    · show (((y * xHonestAt rd p pk e m sig (.edge 1))).limb 1).lane >>> 16 = 0
       rw [he1, y_mul_lowBytesWord_limb1]
       exact leLane_shr16 hc
-    · show ((y * xHonest rd p pk e m sig (.edge 1))).limb 2 = 0
+    · show ((y * xHonestAt rd p pk e m sig (.edge 1))).limb 2 = 0
       rw [he1]
       exact y_mul_limb2 (isInK_lowBytesWord _)
   · exact rangeRow_holds zero_shr16 hnone (Z 2) (T 3 (by norm_num)) (Z 3) (Z 3) (T 4 (by norm_num))
@@ -355,7 +355,7 @@ theorem xdHint_cells : cellsOfBytes (Node.LeanXmssClaim.bytes (pk, m)) = (xdHint
 
 /-- **The claim's stores hold** when the five words at the pointer are the claim's cells. -/
 theorem xClaim_holds (hc : ∀ i < 5, LoadHolds rd p i ((cellsOfBytes (Node.LeanXmssClaim.bytes (pk, m))).getD i 0)) :
-    Cmd.SatList rd (xHonest rd p pk e m sig) xClaim := by
+    Cmd.SatList rd (xHonestAt rd p pk e m sig) xClaim := by
   have hg := (xdHint_words (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)).gsig_eq
     (xdHint_ok (pk := pk) (m := m))
   rw [← xdHint_cells (pk := pk) (m := m)] at hg
@@ -380,8 +380,8 @@ theorem xh_idx_bytes {n : ℕ} (he : n < 2 ^ 32) :
   omega
 
 /-- **The digest's row holds.** -/
-theorem xDigCmd_holds : Cmd.Sat rd (xHonest rd p pk e m sig) xDigCmd := by
-  set ρ := xHonest rd p pk e m sig with hρ
+theorem xDigCmd_holds : Cmd.Sat rd (xHonestAt rd p pk e m sig) xDigCmd := by
+  set ρ := xHonestAt rd p pk e m sig with hρ
   have he : e.val < 2 ^ 32 := e.isLt
   have hhis : ∀ k < 4, ρ (.his k) = word (e.val / 2 ^ (8 * k)) 0 := fun _ _ ↦ rfl
   have hw := xdHint_words (rd := rd) (p := p) (pk := pk) (e := e) (m := m) (sig := sig)
