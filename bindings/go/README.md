@@ -30,11 +30,12 @@ go build -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
 
 Without the flag, a plain `go build` on `amd64` with GNU `ld` gives a binary that works but does not hold the proved code. On `arm64`, GNU `ld` keeps the instructions; Zig as the C compiler (`CC="zig cc"`) rejects the flag and rewrites them, so link with gcc.
 
-Check a linked binary with the Lean checker, which fails on rewritten instructions (`check-linked-elf-arm` on `arm64`):
+Check a linked binary with the Lean checkers, one for each scheme, which fail on rewritten instructions (`check-linked-elf-arm` and `check-linked-elf-xmss-arm` on `arm64`):
 
 ```sh
-(cd formal/lean_sig_asm && lake build check-linked-elf-x64)
+(cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-xmss-x64)
 formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64 --wrappers checked ./your-binary
+formal/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-x64 --wrappers checked ./your-binary
 ```
 
 ## Example
