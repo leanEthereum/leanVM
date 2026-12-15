@@ -13,21 +13,17 @@
 //! whose lane 16 and capacity cells are the previous output's.
 
 pub mod merkle;
+mod state;
 mod transcript;
 
+pub use state::{FiatShamirState, Scalar};
 pub use transcript::ProverState;
 pub use verifier::{RATE_SCALARS, SECURITY_BITS};
 
+use state::DS_POW_NONCE;
 use verifier::Digest;
 
-use keccak256::STATE_LANES;
-
-/// A field element of the challenge field `E`, as its three `K` limbs: what each prover's field implements to run on
-/// this transcript.
-pub trait Scalar: Copy {
-    fn to_limbs(self) -> [u64; 3];
-    fn from_limbs(limbs: [u64; 3]) -> Self;
-}
+const _: () = assert!(state::RATE_SCALARS == RATE_SCALARS);
 
 impl Scalar for verifier::E {
     fn to_limbs(self) -> [u64; 3] {
@@ -53,82 +49,11 @@ impl Search for Sequential {
     }
 }
 
-/// The rate's lanes, four per scalar.
-const RATE_LANES: usize = 4 * RATE_SCALARS;
-
-// Domain tags, the fourth lane of an absorbed scalar. Nonzero, so a scalar never reads as the zeroed rate past the last
-// one, and distinct, so a grinding nonce never reads as a sent scalar.
-const DS_OBSERVE: u64 = 1;
-const DS_POW_NONCE: u64 = 4;
-
-/// The shared Fiat-Shamir state (see the module docs). Protocol functions take
-/// `&mut FiatShamirState`; all proof DATA travels on separate transport channels (the
-/// callers'), so the state only ever absorbs and squeezes.
-#[derive(Clone)]
-pub struct FiatShamirState<F> {
-    /// The next permutation's input: the capacity the last one left, and in the rate the `n_pending` scalars absorbed
-    /// since, then zeros.
-    state: [u64; STATE_LANES],
-    n_pending: usize,
-    /// The challenge a grind's permutation drew, which the next [`Self::sample`] returns.
-    ground: Option<F>,
-}
-
 impl<F: Scalar> FiatShamirState<F> {
-    /// Seed from two 256-bit digests, as their words: `iv` names everything fixed about the proving
-    /// environment (the domain, the circuit, the program), and `public_input` is the
-    /// statement. The first permutation takes both, lanes `0..4` and `4..8` from the zero
-    /// state, so the whole statement is bound before anything is sampled; there is no
-    /// mid-protocol "observe public data" step to get wrong (or forget).
-    pub fn new(iv: [u64; 4], public_input: [u64; 4]) -> Self {
-        let mut fs = Self {
-            state: [0; STATE_LANES],
-            n_pending: 0,
-            ground: None,
-        };
-        fs.state[..8].copy_from_slice([iv, public_input].as_flattened());
-        fs.duplex();
-        fs
-    }
-
     /// Seed a protocol that has no public input of its own from `label`, whose hash
     /// is all a domain separator has to be.
     pub fn from_label(label: &[u8]) -> Self {
         Self::new(Digest(keccak256::hash(label)).words(), [0; 4])
-    }
-
-    /// Permute, taking the waiting scalars, and return the challenge the output gives, `sum_(i < 4) lane_i y^i`.
-    fn duplex(&mut self) -> F {
-        keccak256::keccak_f(&mut self.state);
-        let s = &self.state;
-        let out = F::from_limbs([s[0] ^ s[3], s[1] ^ s[3], s[2]]);
-        self.state[..RATE_LANES].fill(0);
-        self.n_pending = 0;
-        out
-    }
-
-    fn absorb(&mut self, x: F, tag: u64) {
-        assert!(self.ground.is_none(), "a grind is followed by a challenge");
-        if self.n_pending == RATE_SCALARS {
-            self.duplex();
-        }
-        let i = 4 * self.n_pending;
-        let [c0, c1, c2] = x.to_limbs();
-        self.state[i..i + 4].copy_from_slice(&[c0, c1, c2, tag]);
-        self.n_pending += 1;
-    }
-
-    /// Absorb one scalar.
-    pub fn observe(&mut self, x: F) {
-        self.absorb(x, DS_OBSERVE);
-    }
-
-    /// Squeeze a challenge: a permutation of its own, taking whatever waits, whose
-    /// output gives the challenge. In Fiat-Shamir everything is
-    /// public; soundness comes from each challenge being a random-oracle image of
-    /// the entire prior transcript.
-    pub fn sample(&mut self) -> F {
-        self.ground.take().unwrap_or_else(|| self.duplex())
     }
 
     /// Squeeze `n` challenges, in order.
@@ -165,8 +90,7 @@ impl<F: Scalar> FiatShamirState<F> {
             })
         };
         let nonce = nonce.expect("a nonce exists");
-        self.absorb(F::from_limbs([nonce, 0, 0]), DS_POW_NONCE);
-        self.ground = Some(self.duplex());
+        self.absorb_nonce(nonce);
         Some(nonce)
     }
 }
@@ -250,6 +174,28 @@ mod tests {
             assert_eq!(clone.sample(), expected_state.sample());
             assert_eq!(clone.sample(), expected_state.sample());
         }
+    }
+
+    /// The state over a scalar's limbs, which `formal/lean_prover_asm` compiles, is the state over `E`.
+    #[test]
+    fn the_state_over_limbs_is_the_state_over_e() {
+        let limbs = |x: E| x.to_limbs();
+        let (iv, public_input) = (Digest(keccak256::hash(b"t")).words(), pi(1));
+        let mut a = State::new(iv, public_input);
+        let mut b = FiatShamirState::<[u64; 3]>::new(iv, public_input);
+        for k in 0..11 {
+            a.observe(f(k));
+            b.observe(limbs(f(k)));
+            if k % 3 == 0 {
+                assert_eq!(limbs(a.sample()), b.sample());
+            }
+            if k == 6 {
+                a.absorb_nonce(k);
+                b.absorb_nonce(k);
+                assert_eq!(limbs(a.sample()), b.sample());
+            }
+        }
+        assert_eq!(limbs(a.sample()), b.sample());
     }
 
     /// A grind of no bits is nothing: no nonce sent, the next challenge unchanged.

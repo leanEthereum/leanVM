@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# The prover's Fiat-Shamir state compiled by rustc to x86-64 and AArch64 assembly: `transcript.rs` exports
+# `transcript_new`, `transcript_observe`, `transcript_sample` and `transcript_absorb_nonce` in one fat-LTO module with
+# `keccak256::keccak_f` and the `memcpy` and `memset` of `formal/lean_sig_asm/rustc/mem.rs`. The output is byte for
+# byte the same in every checkout, and `SHA256SUMS` pins it.
+#
+# Usage, from anywhere:
+#   rustc/build.sh            # writes asm/*.s, and fails if it is not the assembly SHA256SUMS pins
+#   rustc/build.sh --check    # rebuilds in two fresh trees and checks against SHA256SUMS (and asm/, if present)
+#   rustc/build.sh --pin      # writes asm/*.s and SHA256SUMS: after a change that moves the assembly, with the proofs
+#
+# The compiler, its targets and its flags are those of `formal/lean_sig_asm/rustc/build.sh`, which says why each is
+# there: the toolchain of `formal/lean_sig_asm/rustc/rust-toolchain.toml`, plain rustc, every crate's metadata its
+# name, every path remapped, the baseline CPU without SIMD or floating-point registers.
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+root=$(cd "$here/../../.." && pwd)
+
+RUSTUP_TOOLCHAIN=$(sed -n 's/^channel = "\(.*\)"$/\1/p' "$root/formal/lean_sig_asm/rustc/rust-toolchain.toml")
+export RUSTUP_TOOLCHAIN
+unset RUSTC_BOOTSTRAP RUSTC_WRAPPER RUSTFLAGS
+
+# Sources relative to the repository, copied into both reproducibility check trees.
+sources=(crates/keccak256/src crates/fiat_shamir_prover/src/state.rs formal/lean_sig_asm/rustc/mem.rs formal/lean_prover_asm/rustc/transcript.rs)
+
+# build SRC OUT: writes the transcript's assembly and its hashes.
+build() {
+  local src=$1 out=$2 deps sysroot asm target arch cpu
+  local targets flags arch_flags
+  deps=$(mktemp -d)
+  sysroot=$(rustc --print sysroot)
+  asm=$out/asm
+  targets=(x86_64-unknown-linux-musl aarch64-unknown-linux-musl)
+  mkdir -p "$asm"
+  for target in "${targets[@]}"; do
+    arch=${target%%-*}
+    arch_flags=()
+    case $arch in
+      x86_64) cpu=x86-64 arch_flags=(-C llvm-args=-align-all-functions=4 -C target-feature=-sse,-sse2) ;;
+      aarch64) cpu=generic arch_flags=(-C target-feature=-neon) ;;
+    esac
+    flags=(
+      --edition 2024 --target "$target" -C target-cpu="$cpu"
+      -C opt-level=3 -C codegen-units=1 -C panic=abort -C debuginfo=0 -C debug-assertions=no -C overflow-checks=no
+      --remap-path-prefix="$src/=" --remap-path-prefix="$sysroot=/sysroot" --remap-path-prefix="$deps/=" --remap-path-prefix="$asm/="
+      "${arch_flags[@]}"
+    )
+    (
+      cd "$src"
+      mkdir -p "$deps/$target"
+      flags+=(-L dependency="$deps/$target" --out-dir "$deps/$target")
+      rustc "${flags[@]}" --crate-type rlib --crate-name keccak256 -C metadata=keccak256 crates/keccak256/src/lib.rs
+      rustc "${flags[@]}" --crate-type staticlib --crate-name transcript -C metadata=transcript -C lto=fat \
+        --extern "keccak256=$deps/$target/libkeccak256.rlib" \
+        --emit "link=$deps/$target/libtranscript.a,asm=$asm/transcript-$arch.s" formal/lean_prover_asm/rustc/transcript.rs
+    )
+  done
+  rm -rf "$deps"
+  (
+    cd "$out"
+    sha256sum asm/transcript-{aarch64,x86_64}.s
+  ) >"$out/SHA256SUMS"
+}
+
+# matches_pin OUT WHAT: OUT's hashes are SHA256SUMS'.
+matches_pin() {
+  if diff "$here/SHA256SUMS" "$1/SHA256SUMS" >&2; then
+    return 0
+  fi
+  echo "$2: the assembly is not the one SHA256SUMS pins (above: pinned <, built >)." >&2
+  echo "The proofs are about the pinned assembly. After an intentional change, run build.sh --pin" >&2
+  echo "and update the proofs together." >&2
+  return 1
+}
+
+case ${1:-} in
+  "" | --pin)
+    scratch=$(mktemp -d)
+    trap 'rm -rf "$scratch"' EXIT
+    build "$root" "$scratch"
+    if [ "${1:-}" = --pin ]; then
+      cp "$scratch/SHA256SUMS" "$here/SHA256SUMS"
+    else
+      matches_pin "$scratch" "$root"
+    fi
+    mkdir -p "$here/asm"
+    cp "$scratch"/asm/*.s "$here/asm/"
+    cat "$here/SHA256SUMS"
+    ;;
+  --check)
+    scratch=$(mktemp -d)
+    trap 'rm -rf "$scratch"' EXIT
+    status=0
+    # Two checkouts at different depths, each with its own output directory.
+    for tree in "$scratch/a" "$scratch/b/deeper/tree"; do
+      for path in "${sources[@]}"; do
+        mkdir -p "$(dirname "$tree/$path")"
+        cp -R "$root/$path" "$tree/$path"
+      done
+      build "$tree" "$tree.artifacts"
+      if matches_pin "$tree.artifacts" "$tree"; then
+        echo "$tree: identical to SHA256SUMS"
+      else
+        status=1
+      fi
+      if [ -d "$here/asm" ]; then
+        if ! diff -r -x '*.aligns' "$here/asm" "$tree.artifacts/asm"; then
+          echo "$tree/asm: DIFFERS from committed assembly" >&2
+          status=1
+        fi
+      fi
+    done
+    exit $status
+    ;;
+  *)
+    echo "usage: $0 [--check | --pin]" >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,25 @@
+name = "lean-prover-asm"
+version = "0.1.0"
+defaultTargets = [
+  "ProverAsmStatement",
+  "NativeProver",
+]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "statement"
+path = "../Statement"
+
+# Statement-only definitions (importing no proofs).
+[[lean_lib]]
+name = "ProverAsmStatement"
+globs = ["ProverAsm.Statement.+"]
+
+# Architecture-independent models and their facts, a block per directory.
+[[lean_lib]]
+name = "NativeProver"
+globs = ["NativeProver.+"]
