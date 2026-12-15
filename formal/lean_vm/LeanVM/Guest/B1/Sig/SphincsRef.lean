@@ -111,23 +111,25 @@ def spRawTms : List (Tm SphName) :=
   [.add (spH 6) (.mul yTm (spH 7)), .add (.add spDg1 (sv (.rnd 1))) (spH 5), .add spQ (.mul yTm (spH 8)),
     .add (spH 9) (.mul yTm (spH 10)), .add (spH 11) (.mul yTm (spH 12))]
 
-/-- `range_row(u32a, u32b, u16, u48)`: its reads bound four values in `K`, its output unused. -/
-def spRangeRow (r : ℕ) (u32a u32b u16 u48 : Tm SphName) : Cmd SphName :=
-  .keccak ([kn 0, kn 0, u16, kn 0, kn 0, u48, kn 0, kn 0, kn 0] ++ zeroRun ++ [kn 0, u32a, kn 0, u32b])
-    [sv (.spare r 0), sv (.spare r 1)] (thFlags 0)
+/-- The first `range_row` of the claim, `h[0..2]` and `h[1..3]` read in place, also bounding the last root's
+last six bytes (`edges[1]`): message cell `5` is `x^16 edges[1]`. -/
+def spRangeRow0 : Cmd SphName :=
+  .keccak ([kn 0, kn 0, .mul yTm (sv (.edge 3)), kn 0, kn 0, .mul (gk 16) (sv (.edge 1)), kn 0, kn 0, kn 0] ++
+      zeroRun ++ [spH 0, spH 1, spH 1, spH 2]) [sv (.spare 0 0), sv (.spare 0 1)] (thFlags 0)
 
-/-- The four `range_row`s, over the hint's pairs `h[0..2]`, `h[2..4]`, `h[4..6]` and `rnd[1]`,
-`junk[0]`. -/
+/-- The four `range_row`s, their slots read in place: `h[0..2]` and `h[1..3]`, `h[2..4]` and `h[3..5]`,
+`h[4..6]` and `first = [0, h[0]]`, `rnd` and `lone = [0, junk[0]]`. -/
 def spRangeRows : List (Cmd SphName) :=
-  [spRangeRow 0 (spH 0) (spH 1) (.mul yTm (sv (.edge 3))) (.mul (sv (.edge 1)) (gk 16)),
-    spRangeRow 1 (spH 2) (spH 3) (.mul yTm (sv (.edge 5))) (kn 0),
-    spRangeRow 2 (spH 4) (spH 5) (.mul yTm (sv (.edge 7))) (kn 0),
-    spRangeRow 3 (sv (.rnd 1)) (sv (.junk 0)) (kn 0) (kn 0)]
+  [spRangeRow0,
+    rangeRow (spH 2) (spH 3) (spH 3) (spH 4) (.mul yTm (sv (.edge 5))) [sv (.spare 1 0), sv (.spare 1 1)],
+    rangeRow (spH 4) (spH 5) (kn 0) (spH 0) (.mul yTm (sv (.edge 7))) [sv (.spare 2 0), sv (.spare 2 1)],
+    rangeRow (sv (.rnd 0)) (sv (.rnd 1)) (kn 0) (sv (.junk 0)) (kn 0) [sv (.spare 3 0), sv (.spare 3 1)]]
 
-/-- The assertions on the hinted words: all in `K`. -/
+/-- The assertions on the hinted words: in `K`, but `h[0..6]`, `rnd[1]` and `junk[0]`, read as slots' second
+cells (`range_row`). -/
 def spInK : List (Cmd SphName) :=
-  unroll 0 6 (fun k => [.inK (spH (2 * k)) (spH (2 * k + 1))]) ++
-  [.inK (spH 12) (sv (.rnd 1)), .inK (sv (.junk 0)) (sv (.edge 0))] ++
+  unroll 3 6 (fun k => [.inK (spH (2 * k)) (spH (2 * k + 1))]) ++
+  [.inK (spH 12) (sv (.edge 0))] ++
   unroll 0 3 (fun k => [.inK (sv (.edge (2 * k + 1))) (sv (.edge (2 * k + 2)))]) ++
   [.inK (sv (.edge 7)) (sv (.edge 7))]
 
@@ -176,10 +178,8 @@ def spKp (l : ℕ) : Tm SphName :=
 def spTf : Tm SphName := .add (spTc 0) (cn spForsType)
 def spTr : Tm SphName := .add (spTc 0) (cn spRootsType)
 
-/-- A node's address cell's constant part `z x^40 + BE32(v)`: two constants the compiler leaves
-apart, one at `z = 0`. -/
-def spInner (z v : ℕ) : Tm SphName :=
-  if z = 0 then cn (spBeWord v) else .add (cn (z * 2 ^ 40)) (cn (spBeWord v))
+/-- A node's address cell's constant part `z x^40 + BE32(v)`, one constant (`adrs_words`). -/
+def spInner (z v : ℕ) : Tm SphName := cn (adrsW z v)
 
 /-- **`sp_fors_low`**: tree `ch`'s leaf over its hinted secret and its nodes `1` to `5`, ordered by
 the bits of `b`, the leaf index's low half; node `z`'s address cell the arm's constant plus `fq[z]`. -/
@@ -197,14 +197,15 @@ def spForsLow (ch b : ℕ) : List (Cmd SphName) :=
 /-- Where a node of tree `ch` at the top writes its root: the first two roots' slot `rv`, the others
 the stream's cells (`rgrid`) at their place. -/
 def spRgTm (k : ℕ) : Tm SphName :=
-  if k = spRootsLast - gridStart then
+  if k = 0 then kn 0
+  else if k = spRootsLast - gridStart then
     .add (sv (.edge 0)) (.mul yTm (.add (sv (.edge 1)) (gk 48)))
   else sv (.rg k)
 
 /-- **`sp_fors_high`**: the pins `fq[z] = be_word(hb 2^(5 - z))`, then nodes `6` to `10` ordered by
 the bits of `hb`, the leaf index's high half; the top node writes the root. -/
 def spForsHigh (ch hb : ℕ) : List (Cmd SphName) :=
-  unroll 0 (spHalf + 1) (fun z => [.eq (sv (.fq ch z)) (cn (spBeWord (hb * 2 ^ (spHalf - z))))]) ++
+  unroll 0 (spHalf + 1) (fun z => [.eq (sv (.fq ch z)) (cn (adrsW 0 (hb * 2 ^ (spHalf - z))))]) ++
   unroll (spHalf + 1) (spHeight + 1) fun z =>
     let a : Tm SphName := .add (spKp 0) (spInner z (ch * 2 ^ (spHeight - z) + hb / 2 ^ (z - spHalf)))
     let x : List (Tm SphName) := [sv (.fcur ch (2 * z - 2)), sv (.fcur ch (2 * z - 1))]
@@ -256,27 +257,11 @@ def spForsTree (ch : ℕ) : List (Cmd SphName) :=
 /-- State cell `j` of the FORS key. -/
 abbrev spRst (j : ℕ) : Tm SphName := sv (.rst j)
 
-/-- Block `b ≥ 1` of the FORS key's stream hash (`stream_hash`): the stream's cell `17 b / 2 + j`
-XORed into the state before, a state cell alone past the stream's last, the last block's cell `8`
-plus `CLOSE`. -/
-def spRx (b j : ℕ) : Tm SphName :=
-  let a0 := 13 * (b - 1)
-  if 17 * b / 2 + j ≤ spRootsLast then .add (spRgTm (17 * b / 2 + j - gridStart)) (spRst (a0 + j))
-  else if j = 8 ∧ b + 1 = 3 then .add (spRst (a0 + j)) kClose
-  else spRst (a0 + j)
-
-/-- **The FORS key's three blocks** (`stream_hash`): the even block over the first two values `rv`
-and the stream's first four cells, the odd one over the state before, the last into `signed0`. -/
+/-- **The FORS key's three blocks** (`stream_hash`): the even block over the first two values `rv` and the
+stream's first five cells, the odd one over the state before, the last into `signed0`. -/
 def spForsKey : List (Cmd SphName) :=
-  .keccak ([spC0, spTr, spKp 0, kn 0, kn 0] ++ (List.range 4).map spRgTm ++ zeroRun ++
-      [sv (.rv 0), sv (.rv 1), sv (.rv 2), sv (.rv 3)]) ((List.range 13).map spRst)
-    (.mk { val := true, state := true, outOdd := true } rfl) ::
-  (List.range' 1 2).map (fun b =>
-    let a0 := 13 * (b - 1)
-    let ins := (List.range 9).map (spRx b) ++ (List.range 4).map (fun j => spRst (a0 + 9 + j)) ++ zeroRun
-    if b + 1 = 3 then .keccak ins [sv (.signed 0 0), sv (.signed 0 1)] (.mk { odd := b % 2 == 1, place := some 0 } rfl)
-    else .keccak ins ((List.range 13).map fun j => spRst (a0 + 13 + j))
-      (.mk { odd := b % 2 == 1, state := true, outOdd := (b + 1) % 2 == 1 } (by simp [KeccakFlagBits.valid])))
+  streamHash spC0 spTr (spKp 0) (fun k => sv (.rv k)) spRgTm (fun j => spRst j)
+    [sv (.signed 0 0), sv (.signed 0 1)] spRootsLast 3
 
 /-! ## The hypertree -/
 
@@ -341,7 +326,7 @@ def spTopWindow (w b : ℕ) : List (Cmd SphName) :=
     .eq (sv (.hx (4 + 4 * w))) (kn (b * 2 ^ lo / 2 ^ 16 % 256 * 2 ^ 56)),
     .eq (sv (.hx (5 + 4 * w))) (kn (b * 2 ^ lo / 2 ^ 8 % 256 + b * 2 ^ lo % 256 * 2 ^ 8))] ++
   (if w = 0 then [] else
-    unroll 1 (lo + 1) fun z => [.eq (sv (.q ((w - 1) * 7 + z - 1))) (cn (spBeWord (b * 2 ^ (lo - z))))])
+    unroll 1 (lo + 1) fun z => [.eq (sv (.q ((w - 1) * 7 + z - 1))) (cn (adrsW 0 (b * 2 ^ (lo - z))))])
 
 /-- Arm `b` of the top layer's window `w`: its rows and pins, its bits in digest cell `1`. -/
 def spTopArm (w b : ℕ) : List (Cmd SphName) :=
