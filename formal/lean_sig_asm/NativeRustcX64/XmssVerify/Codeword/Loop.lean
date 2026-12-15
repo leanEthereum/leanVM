@@ -17,11 +17,11 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVer
 @[expose] public section
 
 /-- **At turn `j` of the digits' loop**: the frame, the key and the signature, the digest at
-`432`, `be32(e)` at `12`, the first `2 j` digits at `2736`; RSI `2 j`, RDX `4 j`, R15 `P`'s
+`432`, `be32(e)` at `12`, the leaf index as a word at `640`, the first `2 j` digits at `2736`; RSI `2 j`, RDX `4 j`, R15 `P`'s
 address. -/
 def AtDigits [Labels] (r : Run) (j : Nat) (m : MachineData) : Prop :=
   r.Frame m ∧ r.Inputs m ∧ BytesAt m.dmem (r.off 432) r.digest ∧
-    BytesAt m.dmem (r.off 12) (be32 r.e) ∧
+    BytesAt m.dmem (r.off 12) (be32 r.e) ∧ r.WordAt m 640 r.eWord ∧
     BytesAt m.dmem (r.off 2736) (digitsPre r.digest (2 * j)) ∧
     Run.RegIs m .rsi (BitVec.ofNat 64 (2 * j)) ∧ Run.RegIs m .rdx (BitVec.ofNat 64 (4 * j)) ∧
     Run.RegIs m .r15 (r.off 172)
@@ -58,7 +58,7 @@ theorem loop_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre
     Eventually (step1 Host.exe) (fun st ↦
       st.pc = (if j + 1 = 40 then r.pc b8Offset else r.pc b7Offset) ∧
         AtDigits r (j + 1) st.data) ⟨m, r.pc b7Offset⟩ := by
-  obtain ⟨hF, ⟨hpk, hsig⟩, hD, h12, hX, hsi, hdx, h15⟩ := hA
+  obtain ⟨hF, ⟨hpk, hsig⟩, hD, h12, h640, hX, hsi, hdx, h15⟩ := hA
   have hok := loopOk_all j hj
   unfold loopOk at hok
   rcases hx : exec b7 (loopInit j) with _ | ⟨S, x⟩
@@ -102,6 +102,7 @@ theorem loop_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre
         (noWriteIn_mono n1 (by omega) (by rw [length_sigMem r]; omega))⟩,
     kept (by rw [length_digest]; omega) hD (noWriteIn_mono n0 (by omega) (by rw [length_digest]; omega)),
     kept (by simp [be32, length_u32Bytes]) h12 (noWriteIn_mono n0 (by omega) (by simp [be32, length_u32Bytes]; omega)),
+    kept (by simp [length_wordBytes]) h640 (noWriteIn_mono n0 (by omega) (by simp [length_wordBytes]; omega)),
     hX', ?_, ?_, regIs_reg hm' s15 h15⟩
   · rw [show 2 * (j + 1) = 2 * j + 2 by ring]
     exact regIs_lit hm' ssi
