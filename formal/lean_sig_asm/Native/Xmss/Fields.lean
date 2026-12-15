@@ -19,9 +19,8 @@ open LeanXmss HashSig
 @[expose] public section
 
 /-- leanXMSS verification on the key's and the signature's fields, over Keccak-f[1600]. -/
-def verifyFieldsWithKeccak (pk : PublicKeyFields) (leafIndex : LeafIndex) (msg : Message)
-    (sig : SignatureFields) : Bool :=
-  Id.run (Verification.verifyFields (m := Id) LeanVM.Semantics.keccakF1600 pk leafIndex msg sig)
+def verifyFieldsWithKeccak (pk : PublicKeyFields) (msg : Message) (sig : SignatureFields) : Bool :=
+  Id.run (Verification.verifyFields (m := Id) LeanVM.Semantics.keccakF1600 pk msg sig)
 
 end
 
@@ -51,7 +50,7 @@ theorem decodeMsg_toList (msg : Vector UInt8 40) : decodeMsg msg.toList = ⟨msg
   simp
 
 /-- The statement's reader of a signature is `decodeSig`. -/
-theorem fields_signature (sig : Vector UInt8 2260) :
+theorem fields_signature (sig : Vector UInt8 2264) :
     (Signature.mk sig).fields = decodeSig sig.toList := by
   simp only [Signature.fields, decodeSig, chainCount]
   congr 1
@@ -64,10 +63,10 @@ theorem fields_signature (sig : Vector UInt8 2260) :
     simp only [digestsOfPayload, ofLittleEndianBytes_eq, sliceBytes, List.drop_drop]
     exact congrArg _ (congrArg _ (take_drop_congr _ rfl (by omega)))
 
-/-- **`verifyWithKeccak` on bytes** is `verifyFieldsWithKeccak` on the decoded inputs, at the leaf index beside them. -/
-theorem verifyWithKeccak_mk (pk msg : Vector UInt8 40) (e : LeafIndex) (sig : Vector UInt8 2260) :
-    verifyWithKeccak ⟨pk⟩ e ⟨msg⟩ ⟨sig⟩ =
-      verifyFieldsWithKeccak (decodePk pk.toList) e (decodeMsg msg.toList) (decodeSig sig.toList) := by
+/-- **`verifyWithKeccak` on bytes** is `verifyFieldsWithKeccak` on the decoded inputs. -/
+theorem verifyWithKeccak_mk (pk msg : Vector UInt8 40) (sig : Vector UInt8 2264) :
+    verifyWithKeccak ⟨pk⟩ ⟨msg⟩ ⟨sig⟩ =
+      verifyFieldsWithKeccak (decodePk pk.toList) (decodeMsg msg.toList) (decodeSig sig.toList) := by
   rw [decodeMsg_toList, ← fields_publicKey, ← fields_signature]
   rfl
 

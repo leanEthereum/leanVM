@@ -190,8 +190,8 @@ theorem msg_pre (hpre : r.Pre) :
 
 /-- The signature buffer's precondition facts. -/
 theorem sig_pre (hpre : r.Pre) :
-    BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 2260 ∧
-      Apart r.sigPtr 2260 (stackBelow r.m0 xmssStack) (xmssStack + 8) :=
+    BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 2264 ∧
+      Apart r.sigPtr 2264 (stackBelow r.m0 xmssStack) (xmssStack + 8) :=
   ⟨hpre.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.2.1⟩
 
 /-- The public key buffer in any state of the frame. -/
