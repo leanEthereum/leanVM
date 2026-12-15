@@ -40,6 +40,11 @@ done
 steps=(export core changes vt cert bridge core-mode memory res whir count tables decoder)
 case " ${steps[*]} " in *" $from "*) ;; *) echo "unknown step $from: one of ${steps[*]}" >&2; exit 2 ;; esac
 step() { printf '\n==> [%dm%02ds] %s\n' $((SECONDS / 60)) $((SECONDS % 60)) "$*"; }
+# `ended PART RC START`: the line that ends a part's output, when it ended and how long it took.
+ended() {
+  printf '==> [%dm%02ds] %s: %s after %ds\n' $((SECONDS / 60)) $((SECONDS % 60)) "$1" \
+    "$([ "$2" -eq 0 ] && echo done || echo failed)" $((SECONDS - $3))
+}
 capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || exit; exec "$@"); }
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -451,9 +456,11 @@ if [ ${#check[@]} -eq 0 ]; then
       done
       # not in an `if`'s condition, where `set -e` would not stop the part at its first failing command
       set +e
+      start=$SECONDS
       (set -e; "part_$p") > "$tmp/$p.out" 2>&1
       rc=$?
       set -e
+      ended "$p" "$rc" "$start" >> "$tmp/$p.out"
       if [ "$rc" -eq 0 ]; then touch "$tmp/$p.ok"; else exit 1; fi
     ) & pids+=($!)
   done
@@ -489,7 +496,15 @@ failed=()
 run_parts() {
   local p i pids=() names=("$@")
   for p in "${names[@]}"; do
-    ("part_$p") > "$tmp/$p.out" 2>&1 & pids+=($!)
+    (
+      start=$SECONDS
+      # not in an `if`'s or `||`'s condition, where `set -e` would not stop the part at its first failing command
+      set +e
+      (set -e; "part_$p")
+      rc=$?
+      ended "$p" "$rc" "$start"
+      exit "$rc"
+    ) > "$tmp/$p.out" 2>&1 & pids+=($!)
   done
   for i in "${!names[@]}"; do
     wait "${pids[$i]}" || failed+=("${names[$i]}")

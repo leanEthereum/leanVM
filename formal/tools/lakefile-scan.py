@@ -104,7 +104,7 @@ PREFIXES = {
     "lean_vm": ("LeanVM", "LeanVMTests"),
     "elf": ("Elf", "RustcIngest"),
     "lean_sig_asm": ("Native", "NativeRustc", "NativeRustcArm", "NativeRustcX64", "SphincsAsm",
-                     "SphincsAsmStatement", "SphincsAsmWitness"),
+                     "SphincsAsmStatement", "SphincsAsmWitness", "XmssAsm", "XmssAsmStatement", "XmssAsmWitness"),
     "lean_vm_asm": ("NativeVm", "NativeRustcVm", "NativeRustcVmArm", "NativeRustcVmX64", "VmAsm",
                     "VmAsmStatement", "VmAsmWitness"),
 }

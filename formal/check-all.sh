@@ -132,18 +132,34 @@ regen() {
   once export || true
   command -v cargo > /dev/null || fail "the files derived from the guest need cargo (regen-guest.sh)"
   cache_get lean_vm
-  step "lean_vm: every file derived from the guest (regen-guest.sh)"
-  # the early build's modules built by the regeneration's own early build (`pre2`), between its Lean builds
-  lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" ${early_of[@]+--early "${early_of[*]}"} &
-  local pid=$!
-  until [ -e "$log/regen-lean.ok" ] || ! kill -0 "$pid" 2> /dev/null; do sleep 1; done
-  if [ -e "$log/regen-lean.ok" ] && [ ${#early_of[@]} -gt 0 ]; then
-    step "early: what the build reads of none of the regenerated files, during the regeneration (tools/early.py)"
-    : > "$log/early.out"
-    marked early early >> "$log/early.out" 2>&1 &
+  # The regenerated files of an earlier run with the same inputs (`regen-cache.py`): CI sets
+  # `REGEN_CACHE_DIR` and `REGEN_CACHE` (`restore` or `save`); locally neither is set, so the
+  # regeneration always runs. The key is computed first, so that `save` files the outputs under the inputs.
+  local key=""
+  if [ -n "${REGEN_CACHE_DIR:-}" ] && [ -d "$REGEN_CACHE_DIR" ]; then
+    key=$(python3 -I lean_vm/scripts/regen-cache.py key) || key=""
   fi
-  wait "$pid" || fail "lean_vm: the files derived from the guest (regen-guest.sh)"
-  rescan Statement lean_vm
+  if [ -n "$key" ] && [ "${REGEN_CACHE:-}" = restore ] &&
+      python3 -I lean_vm/scripts/regen-cache.py restore "$REGEN_CACHE_DIR" "$key"; then
+    step "lean_vm: every file derived from the guest, restored ($key)"
+    touch "$log/regen-lean.ok"
+  else
+    step "lean_vm: every file derived from the guest (regen-guest.sh)"
+    # the early build's modules built by the regeneration's own early build (`pre2`), between its Lean builds
+    lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" ${early_of[@]+--early "${early_of[*]}"} &
+    local pid=$!
+    until [ -e "$log/regen-lean.ok" ] || ! kill -0 "$pid" 2> /dev/null; do sleep 1; done
+    if [ -e "$log/regen-lean.ok" ] && [ ${#early_of[@]} -gt 0 ]; then
+      step "early: what the build reads of none of the regenerated files, during the regeneration (tools/early.py)"
+      : > "$log/early.out"
+      marked early early >> "$log/early.out" 2>&1 &
+    fi
+    wait "$pid" || fail "lean_vm: the files derived from the guest (regen-guest.sh)"
+    if [ -n "$key" ] && [ "${REGEN_CACHE:-}" = save ]; then
+      python3 -I lean_vm/scripts/regen-cache.py save "$REGEN_CACHE_DIR" "$key" || echo "regen cache: not saved" >&2
+    fi
+  fi
+  bg "Statement, lean_vm: forbid proof escapes, the generated files included" rescan Statement lean_vm
 }
 export_guest() {
   once export || return 0
@@ -349,15 +365,24 @@ lean_sig_asm() {
   assembly
   cache_get lean_sig_asm
   if wants elf; then build elf '(Elf|RustcIngest)'; fi
-  build lean_sig_asm '(SphincsAsm|Native)'
+  build lean_sig_asm '(SphincsAsm|XmssAsm|Native)'
   step "lean_sig_asm: the linked-ELF witnesses"
   python3 -I lake-build.py lean_sig_asm SphincsAsmWitness
+  step "lean_sig_asm: leanXMSS's linked-ELF statement is not vacuous on a linked ELF's layout (XmssAsmWitness)"
+  (cd lean_sig_asm && lake build XmssAsmWitness) >&2 || fail "lean_sig_asm: leanXMSS's non-vacuity witness"
+  step "lean_sig_asm: leanXMSS's byte model and statement on its known answers (check-xmss-bytes-kat)"
+  (cd lean_sig_asm && lake build check-xmss-bytes-kat && capped .lake/build/bin/check-xmss-bytes-kat ../../crates) ||
+    fail "lean_sig_asm: leanXMSS's known answers"
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
   step "lean_sig_asm: the ingestion wrappers and the assembly's faithfulness"
   lean_sig_asm/rustc/ingest/wrappers.sh --check || fail "lean_sig_asm: a generated wrapper is stale (wrappers.sh)"
   lean_sig_asm/rustc/ingest/faithful.sh || fail "lean_sig_asm: an ingested program is not rustc's (faithful.sh)"
+  step "lean_sig_asm: the leanXMSS gates fail on a real change (test-gates-mutation-xmss.sh)"
+  lean_sig_asm/run/test-gates-mutation-xmss.sh >&2 || fail "lean_sig_asm: a leanXMSS gate accepts a mutant"
+  step "lean_sig_asm: leanXMSS on a linked ELF of the pinned assembly (xmss-check.sh)"
+  lean_sig_asm/run/xmss-check.sh >&2 || fail "lean_sig_asm: leanXMSS's linked-ELF checks"
   if wants elf; then elf_checks; fi
   axioms lean_sig_asm "NativeRustcX64 $(modules_in lean_sig_asm Arm Native NativeRustc NativeRustcX64)" \
     'Native.*' 'NativeRustc.*' 'NativeRustcX64.*' \
@@ -369,13 +394,15 @@ lean_sig_asm() {
     NativeRustcX64.Common.KeccakF.code_noZmmsDf NativeRustcX64.Common.Update.code_noZmmsDf \
     NativeRustcX64.Common.Finalize.code_noZmmsDf NativeRustcX64.Eventually.lift_stripZmmsDf \
     NativeRustcX64.Placed.toStripZmmsDf NativeRustcX64.Spec.keepZmmsDf NativeRustcX64.callees_stripZmmsDf \
-    NativeRustcX64.callees_keepZmmsDf
+    NativeRustcX64.callees_keepZmmsDf \
+    NativeRustcX64.XmssVerifier.verify_correct NativeRustcX64.XmssVerifier.verify_confined
   axioms lean_sig_asm "NativeRustcArm $(modules_in lean_sig_asm X64 Native NativeRustc NativeRustcArm)" \
     'Native.*' 'NativeRustc.*' 'NativeRustcArm.*' \
     NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table NativeRustcArm.rcTable_eq \
     NativeRustcArm.Mem.Memcpy.memcpy_spec NativeRustcArm.Mem.Memset.memset_spec NativeRustcArm.keccakF_spec \
     NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec \
-    NativeRustcArm.Hasher.Hash.hash_spec
+    NativeRustcArm.Hasher.Hash.hash_spec \
+    NativeRustcArm.XmssVerifier.verify_correct NativeRustcArm.XmssVerifier.verify_confined
   axioms lean_sig_asm SphincsAsm.X64 SphincsAsm.X64.theorems_hold SphincsAsm.X64.linkedElfVerifyConfined \
     SphincsAsm.X64.verifyConfined_iff_verifyCorrect NativeRustcX64.SphincsVerifier.verify_correct \
     NativeRustcX64.SphincsVerifier.verify_confined
@@ -384,6 +411,10 @@ lean_sig_asm() {
     NativeRustcArm.SphincsVerifier.verify_confined
   axioms lean_sig_asm SphincsAsm.Witness.X64 SphincsAsm.Witness.X64.hypotheses_hold_together
   axioms lean_sig_asm SphincsAsm.Witness.Arm SphincsAsm.Witness.Arm.hypotheses_hold_together
+  axioms lean_sig_asm XmssAsm.X64 XmssAsm.X64.theorems_hold XmssAsm.X64.linkedElfVerifyConfined
+  axioms lean_sig_asm XmssAsm.Arm XmssAsm.Arm.theorems_hold XmssAsm.Arm.linkedElfVerifyConfined
+  axioms lean_sig_asm XmssAsm.Witness.X64 XmssAsm.Witness.X64.hypotheses_hold_together
+  axioms lean_sig_asm XmssAsm.Witness.Arm XmssAsm.Witness.Arm.hypotheses_hold_together
   if wants elf; then replay elf lean_sig_asm; else replay lean_sig_asm; fi
 }
 
@@ -545,17 +576,29 @@ vectors() {
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff
 }
 guest_diff() {
-  local gd
+  local gd f name pids=() outs=() i rc=0 prove
   gd=$(mktemp -d)
   # its Rust shares the export's build directory, whose lock the export would wait for
   await regen-lean
   (cd lean_vm && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
     LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" scripts/target/release/guest-export --guest-diff)
   await exes
-  in_lean_vm .lake/build/bin/guest-diff "$gd"/diff/*.txt
-  in_lean_vm .lake/build/bin/leanvm-execute "$gd"/exec/*/
-  in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" --prove-case leaf "$gd"/diff/*.txt
+  # each case's witness check, each case's run and the leaf's proof are independent processes
+  [ -e "$gd/diff/leaf.txt" ] || fail "guest-diff: no leaf case to prove"
+  for f in "$gd"/diff/*.txt; do
+    name=$(basename "$f" .txt)
+    in_lean_vm .lake/build/bin/guest-diff "$f" > "$gd/guest-diff.$name.out" 2>&1 &
+    pids+=($!) outs+=("$gd/guest-diff.$name.out")
+    prove=()
+    [ "$name" != leaf ] || prove=(--prove-case leaf)
+    in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" ${prove[@]+"${prove[@]}"} "$f" > "$gd/guest-run.$name.out" 2>&1 &
+    pids+=($!) outs+=("$gd/guest-run.$name.out")
+  done
+  in_lean_vm .lake/build/bin/leanvm-execute "$gd"/exec/*/ > "$gd/leanvm-execute.out" 2>&1 &
+  pids+=($!) outs+=("$gd/leanvm-execute.out")
+  for i in "${!pids[@]}"; do wait "${pids[$i]}" || rc=1; cat "${outs[$i]}"; done
   rm -rf "$gd"
+  return "$rc"
 }
 fuzz_verifier() {
   cargo build --release --manifest-path lean_vm/scripts/rust-verifier-cli/Cargo.toml

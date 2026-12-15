@@ -3,14 +3,18 @@ module
 import Kraken.X64.PrintATT
 import NativeRustcX64.Code.Sphincs
 import NativeRustcX64.Code.SphincsAlign
+import NativeRustcX64.Code.Xmss
+import NativeRustcX64.Code.XmssAlign
 import NativeRustcX64.Wrapper.Code.Bool
 import NativeRustcX64.Wrapper.Code.Checked
+import NativeRustcX64.Wrapper.Code.XmssBool
+import NativeRustcX64.Wrapper.Code.XmssChecked
 import NativeRustcX64.Code.Common.Program
 
 /-!
 # `print-rustc-code-x64`
 
-`lake exe print-rustc-code-x64 sphincs FILE.s` writes an ingested rustc program for x86-64
+`lake exe print-rustc-code-x64 sphincs FILE.s` (or `xmss`) writes an ingested rustc program for x86-64
 as an assembly file, each directive printed by Kraken's AT&T printer
 (`Kraken.X64.ATT.directive`). Sections and alignment are added: each function (a label
 not starting with `.L`) opens a section `.text.<name>`, as rustc's do, and each data label of `rodata`
@@ -52,9 +56,12 @@ public def main (args : List String) : IO UInt32 := do
       IO.println l
     return 0
   let prog? : Option (Program × Program × (String → Nat)) := match args with
+    | ["xmss", _] => some (NativeRustcX64.Xmss.code, NativeRustcX64.Xmss.rodata, NativeRustcX64.Xmss.dataAlign)
     | ["sphincs", _] => some (NativeRustcX64.Sphincs.code, NativeRustcX64.Sphincs.rodata, NativeRustcX64.Sphincs.dataAlign)
     | ["wrapper_bool", _] => some (NativeRustcX64.Wrapper.Bool.code, [], fun _ => 0)
     | ["wrapper_checked", _] => some (NativeRustcX64.Wrapper.Checked.code, [], fun _ => 0)
+    | ["xmss_wrapper_bool", _] => some (NativeRustcX64.Wrapper.XmssBool.code, [], fun _ => 0)
+    | ["xmss_wrapper_checked", _] => some (NativeRustcX64.Wrapper.XmssChecked.code, [], fun _ => 0)
     | ["common", _] => some (NativeRustcX64.Common.code, NativeRustcX64.Common.rodata, fun _ => 0)
     | _ => none
   match prog?, args with
@@ -63,5 +70,5 @@ public def main (args : List String) : IO UInt32 := do
     | .ok s => IO.FS.writeFile path s; return 0
     | .error e => IO.eprintln e; return 1
   | _, _ =>
-    IO.eprintln "usage: print-rustc-code-x64 ((sphincs|wrapper_bool|wrapper_checked|common) FILE.s | common-entries)"
+    IO.eprintln "usage: print-rustc-code-x64 ((xmss|sphincs|wrapper_bool|wrapper_checked|xmss_wrapper_bool|xmss_wrapper_checked|common) FILE.s | common-entries)"
     return 2

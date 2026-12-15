@@ -81,7 +81,7 @@ def checkBytes (elfBytes : ByteArray)
       | none => hints) entryHints
   let lay ← checkLinkedElfArm spec elfBytes entryHints allowAdrpRelax
   -- `leanvm_verify` is first in the specification.
-  for (name, copies) in armDuplicateCopies (spec.codeFns.take 1) elf do
+  for (name, copies) in armDuplicateCopies (spec.codeFns.take 1) elf [] do
     throw s!"{copies.length} copies of proved function `{name}` at {copies.map hexNat}"
   let proved := lay.codeAddrs.zip (spec.codeFns.map fun p => countArmInstrs p.2 * 4)
   let mut callerLines : List String := []

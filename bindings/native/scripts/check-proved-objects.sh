@@ -1,5 +1,5 @@
 #!/bin/sh
-# Check that a Linux static bridge archive holds the proved leanSPHINCS objects that
+# Check that a Linux static bridge archive holds the proved leanSPHINCS and leanXMSS objects that
 # bindings/proved_sphincs/build.rs makes from formal/lean_sig_asm/rustc/asm/, and the proved leanVM
 # verifier object that bindings/proved_vm/build.rs makes from formal/lean_vm_asm/rustc/vm/asm/:
 # assemble the reference objects the same way, then compare each archive member with its reference outside the
@@ -46,10 +46,15 @@ trap 'rm -rf "$tmp"' EXIT
 
 # The reference objects, renamed and hidden as build.rs does.
 clang --target="${arch}-unknown-linux-musl" $extra -c "$asm_dir/signatures-${arch}.s" -o "$tmp/ref_asm.o"
-"$llvm_bin/llvm-objcopy" --redefine-sym=sphincs_verify=__leanvm_proved_sphincs_verify "$tmp/ref_asm.o"
+"$llvm_bin/llvm-objcopy" \
+    --redefine-sym=sphincs_verify=__leanvm_proved_sphincs_verify \
+    --redefine-sym=xmss_verify=__leanvm_proved_xmss_verify \
+    "$tmp/ref_asm.o"
 "$llvm_bin/llvm-objcopy" \
     --keep-global-symbol=__leanvm_proved_sphincs_verify \
+    --keep-global-symbol=__leanvm_proved_xmss_verify \
     --set-symbol-visibility=__leanvm_proved_sphincs_verify=hidden \
+    --set-symbol-visibility=__leanvm_proved_xmss_verify=hidden \
     "$tmp/ref_asm.o"
 clang --target="${arch}-unknown-linux-musl" $extra -c "$asm_dir/wrapper-${arch}.s" -o "$tmp/ref_wrapper.o"
 "$llvm_bin/llvm-objcopy" \
@@ -63,6 +68,18 @@ clang --target="${arch}-unknown-linux-musl" $extra -c "$asm_dir/wrapper-${arch}.
     --set-symbol-visibility=__leanvm_proved_sphincs_verify_bool=hidden \
     --set-symbol-visibility=__leanvm_proved_sphincs_verify_checked=hidden \
     "$tmp/ref_wrapper.o"
+clang --target="${arch}-unknown-linux-musl" $extra -c "$asm_dir/xmss-wrapper-${arch}.s" -o "$tmp/ref_xmss_wrapper.o"
+"$llvm_bin/llvm-objcopy" \
+    --redefine-sym=xmss_verify=__leanvm_proved_xmss_verify \
+    --redefine-sym=xmss_verify_bool=__leanvm_proved_xmss_verify_bool \
+    --redefine-sym=xmss_verify_checked=__leanvm_proved_xmss_verify_checked \
+    "$tmp/ref_xmss_wrapper.o"
+"$llvm_bin/llvm-objcopy" \
+    --keep-global-symbol=__leanvm_proved_xmss_verify_bool \
+    --keep-global-symbol=__leanvm_proved_xmss_verify_checked \
+    --set-symbol-visibility=__leanvm_proved_xmss_verify_bool=hidden \
+    --set-symbol-visibility=__leanvm_proved_xmss_verify_checked=hidden \
+    "$tmp/ref_xmss_wrapper.o"
 clang --target="${arch}-unknown-linux-musl" $extra -c "$vm_asm_dir/vm-${arch}.s" -o "$tmp/ref_vm.o"
 "$llvm_bin/llvm-objcopy" \
     --redefine-sym=leanvm_verify=__leanvm_proved_vm_verify \
@@ -77,13 +94,14 @@ if [ -n "$reference" ]; then
     mkdir -p "$reference"
     cp "$tmp/ref_asm.o" "$reference/proved_sphincs_asm.o"
     cp "$tmp/ref_wrapper.o" "$reference/proved_sphincs_wrapper.o"
+    cp "$tmp/ref_xmss_wrapper.o" "$reference/proved_xmss_wrapper.o"
     cp "$tmp/ref_vm.o" "$reference/proved_vm_asm.o"
     exit 0
 fi
 
 archive=$(CDPATH= cd -- "$(dirname -- "$target")" && pwd)/$(basename -- "$target")
 mkdir "$tmp/ar"
-(cd "$tmp/ar" && "$llvm_bin/llvm-ar" x "$archive" proved_sphincs_asm.o proved_sphincs_wrapper.o proved_vm_asm.o)
+(cd "$tmp/ar" && "$llvm_bin/llvm-ar" x "$archive" proved_sphincs_asm.o proved_sphincs_wrapper.o proved_xmss_wrapper.o proved_vm_asm.o)
 
 # Fails if $1 has an allocatable section named `.debug*` or `.zdebug*`.
 no_alloc_debug() {
@@ -106,5 +124,6 @@ same() {
 
 same "$tmp/ar/proved_sphincs_asm.o" "$tmp/ref_asm.o"
 same "$tmp/ar/proved_sphincs_wrapper.o" "$tmp/ref_wrapper.o"
+same "$tmp/ar/proved_xmss_wrapper.o" "$tmp/ref_xmss_wrapper.o"
 same "$tmp/ar/proved_vm_asm.o" "$tmp/ref_vm.o"
-echo "OK: proved_sphincs_asm.o, proved_sphincs_wrapper.o and proved_vm_asm.o in $target match the assembly outside the debug sections"
+echo "OK: proved_sphincs_asm.o, proved_sphincs_wrapper.o, proved_xmss_wrapper.o and proved_vm_asm.o in $target match the assembly outside the debug sections"

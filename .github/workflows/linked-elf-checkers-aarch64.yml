@@ -1,6 +1,6 @@
 name: Linked-ELF checkers for AArch64 hosts
 
-# Build the leanSPHINCS and leanVM linked-ELF checkers for AArch64 runners. The x86-64 artifacts
+# Build the leanSPHINCS, leanXMSS and leanVM linked-ELF checkers for AArch64 runners. The x86-64 artifacts
 # cannot run there. This workflow builds the executables only, not the proofs.
 on:
   workflow_call:
@@ -40,7 +40,7 @@ jobs:
       - name: Build pure Lean linked-ELF verifiers
         run: |
           (cd formal/elf && lake build Elf.Binary.Elf64 Elf.Binary.DecodeX64 Elf.Binary.DecodeArm Elf.X64.BinaryBridge Elf.Arm.BinaryBridge)
-          (cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm)
+          (cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm)
           (cd formal/lean_vm_asm && lake build check-linked-elf-vm-x64 check-linked-elf-vm-arm)
       - uses: actions/upload-artifact@v4
         with:
@@ -48,6 +48,8 @@ jobs:
           path: |
             formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64
             formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
+            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-x64
+            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-arm
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:

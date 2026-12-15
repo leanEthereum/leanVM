@@ -140,7 +140,7 @@ jobs:
         uses: ./.github/actions/download-linked-elf-checkers
         with:
           path: ${{ runner.temp }}/elf-verifiers
-      - name: Check proved leanSPHINCS and leanVM ELFs in Linux wheels (pure Lean)
+      - name: Check proved leanSPHINCS, leanXMSS and leanVM ELFs in Linux wheels (pure Lean)
         if: runner.os == 'Linux'
         env:
           CHECKER: ${{ matrix.platform.target == 'aarch64' && 'arm' || 'x64' }}
@@ -150,6 +150,7 @@ jobs:
             rm -rf "${tmp:?}"/*
             unzip -q "$whl" 'py_lean_pq/*.so' -d "$tmp"
             "$RUNNER_TEMP/elf-verifiers/check-linked-elf-$CHECKER" --wrappers bool "$tmp"/py_lean_pq/*.so
+            "$RUNNER_TEMP/elf-verifiers/check-linked-elf-xmss-$CHECKER" --wrappers bool "$tmp"/py_lean_pq/*.so
             "$RUNNER_TEMP/elf-verifiers/check-linked-elf-vm-$CHECKER" "$tmp"/py_lean_pq/*.so
           done
           rm -rf "$tmp"
@@ -199,7 +200,7 @@ jobs:
       - uses: ./.github/actions/download-linked-elf-checkers
         with:
           path: ${{ runner.temp }}/elf-verifiers
-      - name: Check proved leanSPHINCS and leanVM ELFs in musllinux wheels (pure Lean)
+      - name: Check proved leanSPHINCS, leanXMSS and leanVM ELFs in musllinux wheels (pure Lean)
         env:
           CHECKER: ${{ matrix.platform.target == 'aarch64' && 'arm' || 'x64' }}
         run: |
@@ -208,6 +209,7 @@ jobs:
             rm -rf "${tmp:?}"/*
             unzip -q "$whl" 'py_lean_pq/*.so' -d "$tmp"
             "$RUNNER_TEMP/elf-verifiers/check-linked-elf-$CHECKER" --wrappers bool "$tmp"/py_lean_pq/*.so
+            "$RUNNER_TEMP/elf-verifiers/check-linked-elf-xmss-$CHECKER" --wrappers bool "$tmp"/py_lean_pq/*.so
             "$RUNNER_TEMP/elf-verifiers/check-linked-elf-vm-$CHECKER" "$tmp"/py_lean_pq/*.so
           done
           rm -rf "$tmp"
@@ -257,12 +259,13 @@ jobs:
         with:
           path: ${{ runner.temp }}/elf-verifiers
       # The extension that pip built from the sdist, as the wheels' are checked.
-      - name: Check proved leanSPHINCS and leanVM ELFs in the extension built from the sdist
+      - name: Check proved leanSPHINCS, leanXMSS and leanVM ELFs in the extension built from the sdist
         run: |
           set -- "$RUNNER_TEMP"/sdist/lib/python3*/site-packages/py_lean_pq/*.so
           [ "$#" -ge 1 ] && [ -f "$1" ]
           for so in "$@"; do
             "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" --wrappers bool "$so"
+            "$RUNNER_TEMP/elf-verifiers/check-linked-elf-xmss-x64" --wrappers bool "$so"
             "$RUNNER_TEMP/elf-verifiers/check-linked-elf-vm-x64" "$so"
           done
       - uses: actions/upload-artifact@v4
@@ -394,6 +397,7 @@ jobs:
         run: |
           so=$(venv/bin/python -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
           "$CHECKERS/check-linked-elf-$CHECKER" --wrappers bool "$so"
+          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers bool "$so"
           "$ASSERT_PROVED_ENTRY" --wrappers bool "$so" -- venv/bin/python -c "$SMOKE"
           "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-$CHECKER" "$so" -- \
             venv/bin/python "$GITHUB_WORKSPACE/bindings/python/scripts/aggregate-smoke.py"
@@ -532,7 +536,9 @@ jobs:
       - name: Check the consumer holds and enters the proved code
         run: |
           "$CHECKERS/check-linked-elf-x64" --wrappers checked "$RUNNER_TEMP/zig-consumer"
+          "$CHECKERS/check-linked-elf-xmss-x64" --wrappers checked "$RUNNER_TEMP/zig-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
           "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-x64" "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
       - uses: actions/upload-artifact@v4
         with:
@@ -564,7 +570,9 @@ jobs:
       - name: Check the consumer holds and enters the proved code
         run: |
           "$CHECKERS/check-linked-elf-arm" --wrappers checked "$RUNNER_TEMP/zig-consumer"
+          "$CHECKERS/check-linked-elf-xmss-arm" --wrappers checked "$RUNNER_TEMP/zig-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
           "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-arm" "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
 
   # A Windows consumer of the same tarball, with Zig's native target (x86_64-windows-gnu).
@@ -690,7 +698,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/go-consumer"
+          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$RUNNER_TEMP/go-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/go-consumer" -- "$RUNNER_TEMP/go-consumer"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/go-consumer" -- "$RUNNER_TEMP/go-consumer"
           "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-$CHECKER" "$RUNNER_TEMP/go-consumer" -- "$RUNNER_TEMP/go-consumer"
         env:
           CHECKER: ${{ matrix.runner == 'ubuntu-24.04-arm' && 'arm' || 'x64' }}
@@ -828,7 +838,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/nim-consumer"
+          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$RUNNER_TEMP/nim-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
           "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-$CHECKER" "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
         env:
           CHECKER: ${{ matrix.runner == 'ubuntu-24.04-arm' && 'arm' || 'x64' }}
@@ -967,12 +979,13 @@ jobs:
         uses: ./.github/actions/download-linked-elf-checkers
         with:
           path: ${{ runner.temp }}/elf-verifiers
-      - name: Check proved leanSPHINCS and leanVM ELFs in Linux addon (pure Lean)
+      - name: Check proved leanSPHINCS, leanXMSS and leanVM ELFs in Linux addon (pure Lean)
         if: contains(matrix.platform.target, '-linux-')
         env:
           CHECKER: ${{ startsWith(matrix.platform.target, 'aarch64') && 'arm' || 'x64' }}
         run: |
           "$RUNNER_TEMP/elf-verifiers/check-linked-elf-$CHECKER" --wrappers bool bindings/node/lean_pq_node.*.node
+          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-xmss-$CHECKER" --wrappers bool bindings/node/lean_pq_node.*.node
           "$RUNNER_TEMP/elf-verifiers/check-linked-elf-vm-$CHECKER" bindings/node/lean_pq_node.*.node
       - uses: actions/upload-artifact@v4
         with:
@@ -1127,6 +1140,7 @@ jobs:
           tar -xzf "dist/kevaundray-lean-pq-$PACKAGE-${RELEASE_TAG#bindings-v}.tgz" -C "$RUNNER_TEMP"
           addon="$RUNNER_TEMP/package/lean_pq_node.$PACKAGE.node"
           "$CHECKERS/check-linked-elf-$CHECKER" --wrappers bool "$addon"
+          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers bool "$addon"
           vm_checker="$CHECKERS/check-linked-elf-vm-$CHECKER"
           "$vm_checker" "$addon"
           if [ -z "$CONTAINER" ]; then
@@ -1294,12 +1308,14 @@ jobs:
       - name: Check Linux x86-64 and AArch64 libraries with pure Lean verifiers
         run: |
           "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" native/linux-x86_64/liblean_pq_native.so
+          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-xmss-x64" native/linux-x86_64/liblean_pq_native.so
           "$RUNNER_TEMP/elf-verifiers/check-linked-elf-vm-x64" native/linux-x86_64/liblean_pq_native.so
           # build-native.sh links with Zig (cargo-zigbuild), which rejects -Wl,--no-relax and can
           # rewrite the proved AArch64 adrp and add pairs to nop and adr. A gcc build in
           # manylinux2014_aarch64 is not possible: its newest clang (Software Collections' clang 7)
           # rejects the proved AArch64 assembly (`udf #0`).
           "$RUNNER_TEMP/elf-verifiers/check-linked-elf-arm" --allow-aarch64-adrp-relax native/linux-aarch64/liblean_pq_native.so
+          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-xmss-arm" --allow-aarch64-adrp-relax native/linux-aarch64/liblean_pq_native.so
           "$RUNNER_TEMP/elf-verifiers/check-linked-elf-vm-arm" --allow-aarch64-adrp-relax native/linux-aarch64/liblean_pq_native.so
 
   # Assembles io.github.crate-crypto:lean-pq with all four libraries, runs the consumer against it

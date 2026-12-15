@@ -1,5 +1,5 @@
 name: Download linked-ELF checkers
-description: Install the leanSPHINCS and leanVM checkers built for the runner's architecture.
+description: Install the leanSPHINCS, leanXMSS and leanVM checkers built for the runner's architecture.
 inputs:
   path:
     description: Directory for the checker executables.

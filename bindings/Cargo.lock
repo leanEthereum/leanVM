@@ -950,6 +950,7 @@ name = "proved-sphincs"
 version = "0.0.0"
 dependencies = [
  "lean_sphincs",
+ "lean_xmss",
  "proved-build",
 ]
 
