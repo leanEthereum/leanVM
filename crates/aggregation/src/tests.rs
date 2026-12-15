@@ -3125,7 +3125,8 @@ fn a_forged_deferred_value_is_rejected() {
 }
 
 /// A raw signature the native verifier refuses is refused before proving, not a panic: a leanXMSS randomizer whose
-/// digest is not a codeword, a leanXMSS chain value flipped, and a leanSPHINCS counter that does not encode.
+/// digest is not a codeword, a leanXMSS chain value flipped, a leanSPHINCS counter that does not encode, and a
+/// leanSPHINCS top-layer path byte flipped, every encoding still a codeword but the top layer missing `PK.root`.
 #[test]
 fn malformed_raw_signatures_are_errors() {
     let message = message();
@@ -3157,15 +3158,21 @@ fn malformed_raw_signatures_are_errors() {
     let flipped = vec![(pk, message, signature)];
 
     let (public_key, signed, signature) = get_lean_sphincs_signers::<StableProver>(1).pop().expect("one signer");
+    let sphincs_flipped = |at: usize| {
+        let mut bytes = signature.to_bytes();
+        bytes[at] ^= 1;
+        let signature = LeanSphincsSignature::from_bytes(&bytes);
+        assert!(!lean_sphincs::verify(&public_key, &signed, &signature));
+        vec![(public_key, signed, signature)]
+    };
     // The bottom layer's counter follows the randomizer and the FORS openings.
-    let mut bytes = signature.to_bytes();
-    bytes[lean_sphincs::internals::N
-        + lean_sphincs::internals::FORS_TREES * lean_sphincs::internals::FORS_OPENING_SIZE] ^= 1;
-    let signature = LeanSphincsSignature::from_bytes(&bytes);
-    assert!(!lean_sphincs::verify(&public_key, &signed, &signature));
-    let sphincs = vec![(public_key, signed, signature)];
+    let counter = sphincs_flipped(
+        lean_sphincs::internals::N + lean_sphincs::internals::FORS_TREES * lean_sphincs::internals::FORS_OPENING_SIZE,
+    );
+    // The last byte is the top layer's path's: only the root it reaches changes.
+    let root = sphincs_flipped(lean_sphincs::SIG_SIZE - 1);
 
-    for (xmss, sphincs) in [(xmss, vec![]), (flipped, vec![]), (vec![], sphincs)] {
+    for (xmss, sphincs) in [(xmss, vec![]), (flipped, vec![]), (vec![], counter), (vec![], root)] {
         assert_eq!(
             aggregate(&[], xmss, sphincs, None, OutputClaims::All).err(),
             Some(AggregateError::InvalidSignature)
