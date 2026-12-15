@@ -16,12 +16,12 @@ public import NativeRustcArm.Code.Xmss.XmssVerify
 /-!
 # `xmss_verify` on AArch64: its map, its frame, its regions
 
-rustc compiles `rustc/xmss.rs`'s `xmss_verify(pk, msg, sig, leaf_index)` (blocks `b0` to `b75` of
+rustc compiles `rustc/xmss.rs`'s `xmss_verify(pk, msg, sig)` (blocks `b0` to `b75` of
 `NativeRustcArm.Xmss.XmssVerify`, assembly `rustc/asm/signatures-aarch64.s`) with all of
 `lean_xmss` inlined, the chains' hasher included; it calls `memcpy`, `memset`, `Hasher::update`,
 `Hasher::finalize`, `keccak256::hash`, `keccak_f` and `slice_index_fail` (never reached). The
-arguments are the key (X0), the message (X1), the signature (X2) and the leaf index (W3, the low
-32 bits of X3). It reads the first 16 bytes of `FRAME` from rustc's data at `framedContextLabel`
+arguments are the key (X0), the message (X1) and the signature (X2), whose first four bytes are
+the leaf index (little-endian). It reads the first 16 bytes of `FRAME` from rustc's data at `framedContextLabel`
 (`framedContext_data`), which `Pre` requires in place, and writes the last four as an immediate.
 
 ## The frame
@@ -31,11 +31,11 @@ The prologue stores X29, X30, X28 ... X19 at `SP₀ - 96` (`savedBytes`), probes
 `base = SP₀ - 6608`, SP stays `base`, X29 is `base + 6512`. The callees use at most `hashStack`
 bytes below `base` (`xmssStack = 7200`). Offsets from `base`:
 
-- `12`: the leaf index `e` (4 bytes, stored by `b4`); `448`: the chain values' address
-  `base + 1152` (`b2`); `456`: a chain's index big-endian (4, `b11`); `468`: `e` big-endian (4,
-  `b4`).
-- `16` to `472`: spill slots of 8 bytes for the codeword's digits (`b7`), the words of nothing the
-  later blocks read.
+- `8`: the leaf index `e` zero-extended to 8 bytes (`b4`, read back by `b45`); `448`: the chain
+  values' address `base + 1152` (`b2`); `456`: a chain's index big-endian (4, `b11`); `468`: `e`
+  big-endian (4, `b4`).
+- `16` to `456`: spill slots of 8 bytes for the codeword's digits (`b7` writes, `b8` reads back to
+  `2776`); `440` and `456` among them, `456` also a chain's big-endian index later.
 - `472`: the public key's 40 bytes (the root at `472`, the parameter `P` at `492`).
 - `512`: the parsed signature in rustc's layout (`sigMem`, 2264 bytes): the path (640) at `512`, the
   chain values (1600) at `1152`, the leaf index (4) at `2752`, the randomizer (20) at `2756`.
@@ -58,20 +58,20 @@ bytes below `base` (`xmssStack = 7200`). Offsets from `base`:
 
 | blocks | what the code does |
 | --- | --- |
-| `b0` | prologue, the two stack probes, the key into the frame, the entry's registers |
-| `b1` (`.LXmssVerify_1`) | the 80 chain values' bytes to `4456`, 20 a pass |
-| `b2`, `b3` | the path's bytes to `2856`, the leaf index and the randomizer into `sigMem`; `memcpy` of the chain values to `1152`, of the path to `512` |
-| `b4` | the digest's input `R ‖ P ‖ root ‖ FRAME ‖ M ‖ BE32(e)` at `4456`, `e` to `12`, `keccak256::hash` of its 124 bytes into `6168` |
+| `b0` | prologue, the two stack probes, the key into the frame, the leaf index `e` from the signature's first four bytes into X25, the entry's registers |
+| `b1` (`.LXmssVerify_1`) | the 80 chain values' bytes (from the signature's byte 24) to `4456`, 20 a pass |
+| `b2`, `b3` | the path's bytes (from the signature's byte 1624) to `2856`, `e` and the randomizer into `sigMem`; `memcpy` of the chain values to `1152`, of the path to `512` |
+| `b4` | the digest's input `R ‖ P ‖ root ‖ FRAME ‖ M ‖ BE32(e)` at `4456`, `e` to `8`, `keccak256::hash` of its 124 bytes into `6168` |
 | `b5`, `b6` (`.LXmssVerify_3`) | the 80 digits, four a byte, to `4456` (to `b7`) |
-| `b7` | the digits' sum, compared with 160 (to `b73`), spilled to `16` .. `472` |
-| `b8` | the 80 digits to `2776`, the chains' registers, to `b10` |
+| `b7` | the digits' sum, compared with 160 (to `b73`), the digits spilled to `16` .. `456` |
+| `b8` | the 80 digits from the spill slots to `2776`, the chains' registers, to `b10` |
 | `b9` (`.LXmssVerify_6`) | a chain's end to `4456 + 20 i`, the next chain, after the last to `b39` |
 | `b10` (`.LXmssVerify_7`) | a chain's head: its value from the signature to `6088`, to `b9` if its digit is `3` |
 | `b11` | the chain's index big-endian to `456` |
 | `b12` (`.LXmssVerify_9`) to `b36` | a chain step: payload, address and `memset` of hasher A (`b12`), its inlined update with `P` (`b13` to `b15`), the address (`b16` to `b23`) and the payload (`b24` to `b31`), each in chunks with `memcpy` and `keccak_f` on a full buffer, the inlined finalize (`b32` to `b35`), the next step (`b36`) |
 | `b37` | after the last step, to `b9` |
 | `b38` (`.LXmssVerify_25`), `b75` (`.LXmssVerify_51`) | `slice_index_fail`, never reached |
-| `b39` (`.LXmssVerify_26`) to `b45` | the leaf: `memcpy` of the ends to `2856`, address of type 1, `memset` of hasher B, `update` x3, `finalize`; its 20 bytes into registers, `e` into X23 |
+| `b39` (`.LXmssVerify_26`) to `b45` | the leaf: `memcpy` of the ends to `2856`, address of type 1, `memset` of hasher B, `update` x3 (`b41` sets X28 `base + 472`, `b42` sets X21 `base + 6168`), `finalize`; its 20 bytes into registers, `e` from `8` into X20 |
 | `b46` (`.LXmssVerify_27`) to `b51` | a fold level: node and children by bit `z` of `e`, address of type 2, `memset`, `update` x3, `finalize`; 32 levels |
 | `b52` to `b71` | the root compared with the key's, byte by byte (to `b73`) |
 | `b72` | `1` in X0, to `b74` |
@@ -95,17 +95,18 @@ them read.
 
 ## The registers
 
-- Entry: X0 the key, X1 the message, X2 the signature, X3 the leaf index. After `b0`: X19 `pk + 20`,
-  X20 the message, X21 the key, X22 the signature, X24 `base + 6144`, X25 the leaf index (W3
-  zero-extended), X27 `base + 2856`, X29 `base + 6512`.
-- `b2` also sets X23 `base + 4456`. At `b4` they all hold (`AtDigest`); `b4` sets X19 `base + 6168`.
-- At `b5` (`AtCodeword`) X19 `base + 6168`, X23 `base + 4456`, X24, X25, X27 as above.
-- At `b10` (`AtChains`, chain `i`): X28 the chain `i`, X10 `base + 2776`, X12 `20`, X20 `base +
-  3056` (the buffer), X21 `base + 472`, X24 `base + 6144`, X25 `136`, X27 `base + 2856`.
-- At `b39` (`AtLeaf`): X21 `base + 472`, X24 `base + 6144`, X27 `base + 2856`; `12` holds `e`.
-- At `b46` (`AtFold`, level `z`): X22 `z`, X23 `e`, X25 the path node `base + 512 + 20 z`, X26
-  `2`, X20 `base + 472`, X21 `base + 6168`, X19 `base + 2856`, X27 `base + 2776`, X24 `base + 6144`;
-  the current node's bytes `0` to `19` in `nodeRegs`.
+- Entry: X0 the key, X1 the message, X2 the signature. After `b0`: X19 the message, X20 the key,
+  X21 the signature, X22 `pk + 20`, X23 `base + 6144`, X25 the leaf index (the signature's first
+  four bytes, zero-extended), X27 `base + 2856`, X29 `base + 6512`.
+- `b2` also sets X24 `base + 4456`. At `b4` they all hold (`AtDigest`); `b4` sets X19 `base + 6168`.
+- At `b5` (`AtCodeword`) X19 `base + 6168`, X23 `base + 6144`, X24 `base + 4456`, X27 `base + 2856`.
+- At `b10` (`AtChains`, chain `i`): X26 the chain `i`, X10 `base + 2776`, X12 `20`, X19 `base +
+  3056` (the buffer), X23 `base + 6144`, X24 `136`, X27 `base + 2856`; a chain step uses X28 for
+  the digit and the step, X22 for hasher A's `buf_len`.
+- At `b39` (`AtLeaf`): X23 `base + 6144`, X27 `base + 2856`; `8` holds `e`.
+- At `b46` (`AtFold`, level `z`): X22 `z`, X20 `e`, X24 the path node `base + 512 + 20 z`, X25 `2`,
+  X19 `base + 2856`, X28 the key `base + 472`, X21 `base + 6168`, X23 `base + 6144`, X27
+  `base + 2776`; the current node's bytes `0` to `19` in `nodeRegs`.
 -/
 
 namespace NativeRustcArm.XmssVerifyProof
@@ -129,7 +130,7 @@ def savedBytes (m : MachineData) : List UInt8 :=
 
 /-- The registers that hold a fold level's current node, its bytes `0` to `19` (`b45`, `b51`). -/
 def nodeRegs : List XReg :=
-  [.X28, .X7, .X6, .X5, .X4, .X3, .X2, .X1, .X0, .X18, .X17, .X16, .X15, .X14, .X13, .X10, .X9, .X12,
+  [.X26, .X7, .X6, .X5, .X4, .X3, .X2, .X1, .X0, .X18, .X17, .X16, .X15, .X14, .X13, .X10, .X9, .X12,
     .X11, .X8]
 
 /-- The label of `FRAME` (`0 | 18 | CONTEXT`, 20 bytes) in rustc's data, whose first 16 bytes `b4`
@@ -150,7 +151,7 @@ structure Run where
   sigB : List UInt8
   hpk : pkB.length = 40
   hmsg : msgB.length = 40
-  hsig : sigB.length = 2260
+  hsig : sigB.length = 2264
   k : Nat
 
 namespace Run
@@ -177,10 +178,10 @@ def sigPtr : BitVec 64 := r.m0.regs.X2.toBitVec
 
 /-- The public key. -/
 def pk : PublicKey := PublicKey.fromBytes r.pkB
-/-- The leaf index: the low 32 bits of the entry's X3. -/
-def e : UInt32 := UInt32.ofNat r.m0.regs.X3.toNat
-/-- The parsed signature, with the leaf index. -/
-def sig : Signature := Signature.fromBytes r.e r.sigB
+/-- The parsed signature. -/
+def sig : Signature := Signature.fromBytes r.sigB
+/-- The leaf index: the signature's first four bytes. -/
+def e : UInt32 := r.sig.leafIndex
 /-- The public parameter. -/
 def pp : List UInt8 := r.pk.publicParam
 /-- The message digest. -/
@@ -196,8 +197,8 @@ def Pre [Labels] : Prop :=
     Apart r.pkPtr 40 (stackBelow r.m0 xmssStack) xmssStack ∧
     BytesAt r.m0.dmem r.msgPtr r.msgB ∧ NoWrap r.msgPtr 40 ∧
     Apart r.msgPtr 40 (stackBelow r.m0 xmssStack) xmssStack ∧
-    BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 2260 ∧
-    Apart r.sigPtr 2260 (stackBelow r.m0 xmssStack) xmssStack ∧
+    BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 2264 ∧
+    Apart r.sigPtr 2264 (stackBelow r.m0 xmssStack) xmssStack ∧
     BytesAt r.m0.dmem framedContextAddr (frame.take 16) ∧ NoWrap framedContextAddr 16 ∧
     Apart framedContextAddr 16 (stackBelow r.m0 xmssStack) xmssStack
 
@@ -229,54 +230,53 @@ def Done (v : Bool) (st : MachineState) : Prop :=
 
 /-! ## The states between regions -/
 
-/-- The frame's 4 bytes at `off` hold the little-endian `v`. -/
+/-- The frame's 8 bytes at `off` hold `v` zero-extended to 64 bits (a 32-bit value `str` as `X`). -/
 def Word32At (m : MachineData) (off : Nat) (v : UInt32) : Prop :=
-  BytesAt m.dmem (r.off off) (u32Bytes v)
+  r.WordAt m off v.toUInt64
 
-/-- **At `b4`** (after the parse): X19 the key's parameter `pk + 20`, X20 the message pointer, X21
-the key pointer, X22 the signature pointer, X23 `base + 4456`, X24 `base + 6144`, X25 the leaf
+/-- **At `b4`** (after the parse): X19 the message pointer, X20 the key pointer, X21 the signature
+pointer, X22 the key's parameter `pk + 20`, X23 `base + 6144`, X24 `base + 4456`, X25 the leaf
 index, X27 `base + 2856`; `448` the chain values' address. -/
 def AtDigest (m : MachineData) : Prop :=
-  r.Frame m ∧ r.Inputs m ∧ RegIs m .X19 (r.pkPtr + 20) ∧ RegIs m .X20 r.msgPtr ∧
-    RegIs m .X21 r.pkPtr ∧ RegIs m .X22 r.sigPtr ∧ RegIs m .X23 (r.off 4456) ∧
-    RegIs m .X24 (r.off 6144) ∧ RegIs m .X25 r.e.toUInt64.toBitVec ∧ RegIs m .X27 (r.off 2856) ∧
+  r.Frame m ∧ r.Inputs m ∧ RegIs m .X19 r.msgPtr ∧ RegIs m .X20 r.pkPtr ∧
+    RegIs m .X21 r.sigPtr ∧ RegIs m .X22 (r.pkPtr + 20) ∧ RegIs m .X23 (r.off 6144) ∧
+    RegIs m .X24 (r.off 4456) ∧ RegIs m .X25 r.e.toUInt64.toBitVec ∧ RegIs m .X27 (r.off 2856) ∧
     r.WordAt m 448 (r.addr 1152)
 
-/-- **At `b5`** (after the digest): the digest at `6168`; X19 `base + 6168`, X23 `base + 4456`, X24
-`base + 6144`, X27 `base + 2856`; `12` the leaf index, `448` the chain values' address, `468` the
-leaf index big-endian. -/
+/-- **At `b5`** (after the digest): the digest at `6168`; X19 `base + 6168`, X23 `base + 6144`, X24
+`base + 4456`, X27 `base + 2856`; `8` the leaf index (zero-extended), `448` the chain values'
+address, `468` the leaf index big-endian. -/
 def AtCodeword (m : MachineData) : Prop :=
   r.Frame m ∧ r.Inputs m ∧ BytesAt m.dmem (r.off 6168) r.digest ∧
-    RegIs m .X19 (r.off 6168) ∧ RegIs m .X23 (r.off 4456) ∧ RegIs m .X24 (r.off 6144) ∧
-    RegIs m .X27 (r.off 2856) ∧ r.Word32At m 12 r.e ∧ r.WordAt m 448 (r.addr 1152) ∧
+    RegIs m .X19 (r.off 6168) ∧ RegIs m .X23 (r.off 6144) ∧ RegIs m .X24 (r.off 4456) ∧
+    RegIs m .X27 (r.off 2856) ∧ r.Word32At m 8 r.e ∧ r.WordAt m 448 (r.addr 1152) ∧
     BytesAt m.dmem (r.off 468) (be32 r.e)
 
-/-- **At `b10`, chain 0** of the codeword `x`, its 80 digits at `2776`: X28 the chain `0`, X10 the
-digits `base + 2776`, X12 `20`, X20 hasher A's buffer `base + 3056`, X21 the key `base + 472`, X24
-`base + 6144`, X25 `136`, X27 `base + 2856`; `12` the leaf index, `448` the chain values' address,
-`468` the leaf index big-endian. -/
+/-- **At `b10`, chain 0** of the codeword `x`, its 80 digits at `2776`: X26 the chain `0`, X10 the
+digits `base + 2776`, X12 `20`, X19 hasher A's buffer `base + 3056`, X23 `base + 6144`, X24 `136`,
+X27 `base + 2856`; `8` the leaf index, `448` the chain values' address, `468` the leaf index
+big-endian. -/
 def AtChains (x : List UInt8) (m : MachineData) : Prop :=
   x.length = 80 ∧ r.Frame m ∧ r.Inputs m ∧ BytesAt m.dmem (r.off 2776) x ∧
-    RegIs m .X28 0 ∧ RegIs m .X10 (r.off 2776) ∧ RegIs m .X12 20 ∧ RegIs m .X20 (r.off 3056) ∧
-    RegIs m .X21 (r.off 472) ∧ RegIs m .X24 (r.off 6144) ∧ RegIs m .X25 136 ∧
-    RegIs m .X27 (r.off 2856) ∧ r.Word32At m 12 r.e ∧ r.WordAt m 448 (r.addr 1152) ∧
-    BytesAt m.dmem (r.off 468) (be32 r.e)
+    RegIs m .X26 0 ∧ RegIs m .X10 (r.off 2776) ∧ RegIs m .X12 20 ∧ RegIs m .X19 (r.off 3056) ∧
+    RegIs m .X23 (r.off 6144) ∧ RegIs m .X24 136 ∧ RegIs m .X27 (r.off 2856) ∧
+    r.Word32At m 8 r.e ∧ r.WordAt m 448 (r.addr 1152) ∧ BytesAt m.dmem (r.off 468) (be32 r.e)
 
-/-- **At `b39`, the chain ends `ends`** at `4456`: X21 `base + 472`, X24 `base + 6144`, X27
-`base + 2856`; `12` the leaf index, `468` the leaf index big-endian. -/
+/-- **At `b39`, the chain ends `ends`** at `4456`: X23 `base + 6144`, X27 `base + 2856`; `8` the
+leaf index (zero-extended), `468` the leaf index big-endian. -/
 def AtLeaf (ends : List (List UInt8)) (m : MachineData) : Prop :=
   r.Frame m ∧ r.Inputs m ∧ BytesAt m.dmem (r.off 4456) ends.flatten ∧
-    ends.flatten.length = 1600 ∧ RegIs m .X21 (r.off 472) ∧ RegIs m .X24 (r.off 6144) ∧
-    RegIs m .X27 (r.off 2856) ∧ r.Word32At m 12 r.e ∧ BytesAt m.dmem (r.off 468) (be32 r.e)
+    ends.flatten.length = 1600 ∧ RegIs m .X23 (r.off 6144) ∧ RegIs m .X27 (r.off 2856) ∧
+    r.Word32At m 8 r.e ∧ BytesAt m.dmem (r.off 468) (be32 r.e)
 
 /-- **At `b46`, level `z < 32`** with the current node `node` byte by byte in `nodeRegs`: X22 the
-level, X23 the leaf index, X25 path node `z` `base + 512 + 20 z`, X26 `2`, X19 `base + 2856`, X20
-the key `base + 472`, X21 `base + 6168`, X24 `base + 6144`, X27 `base + 2776`. -/
+level, X20 the leaf index, X24 path node `z` `base + 512 + 20 z`, X25 `2`, X19 `base + 2856`, X28
+the key `base + 472`, X21 `base + 6168`, X23 `base + 6144`, X27 `base + 2776`. -/
 def AtFold (z : Nat) (node : List UInt8) (m : MachineData) : Prop :=
   z < 32 ∧ r.Frame m ∧ r.Inputs m ∧ nodeRegs.map m.regs.getXReg = node.map UInt8.toUInt64 ∧
-    RegIs m .X22 (BitVec.ofNat 64 z) ∧ RegIs m .X23 r.e.toUInt64.toBitVec ∧
-    RegIs m .X25 (r.off (512 + 20 * z)) ∧ RegIs m .X26 2 ∧ RegIs m .X19 (r.off 2856) ∧
-    RegIs m .X20 (r.off 472) ∧ RegIs m .X21 (r.off 6168) ∧ RegIs m .X24 (r.off 6144) ∧
+    RegIs m .X22 (BitVec.ofNat 64 z) ∧ RegIs m .X20 r.e.toUInt64.toBitVec ∧
+    RegIs m .X24 (r.off (512 + 20 * z)) ∧ RegIs m .X25 2 ∧ RegIs m .X19 (r.off 2856) ∧
+    RegIs m .X28 (r.off 472) ∧ RegIs m .X21 (r.off 6168) ∧ RegIs m .X23 (r.off 6144) ∧
     RegIs m .X27 (r.off 2776)
 
 end Run
