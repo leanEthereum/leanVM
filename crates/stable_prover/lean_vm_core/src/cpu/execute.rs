@@ -787,10 +787,10 @@ pub fn execute(
                     let (offset, step) = k.cell_parts(c);
                     *cell = at(at(fp, offset)?, step)?;
                 }
-                // A cell is two lanes in its low limbs: its top limb is zero.
                 for (c, &cell) in cells.iter().enumerate() {
                     m.kept.read(cell, keccak_zero_bytes(fl, c));
                 }
+                // A cell is two lanes in its low limbs: its top limb is zero.
                 let words = cells.map(|cell| m.read(cell));
                 if let Some(c) = words.iter().position(|w| w.c2 != 0) {
                     return Err(fail(Fault::KeccakInput { cell: cells[c] }));
