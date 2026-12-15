@@ -1,6 +1,6 @@
 //! leanXMSS over Keccak-256: one XMSS tree of height 32 over WOTS+C keys, as
 //! specified in the [leanXMSS specification], so a key signs at `2^32` leaf indices.
-//! A public key is 40 bytes, a signature 2260, and a verification 114 Keccak-256 calls, 126 permutations.
+//! A public key is 40 bytes, a signature 2264, and a verification 114 Keccak-256 calls, 126 permutations.
 //!
 //! [`key_gen`] builds the specification's key, hashing every one of its `2^32`
 //! one-time keys. [`LeanXmssExpandedSecretKey::pruned`] builds a key over a range of
@@ -68,8 +68,8 @@ pub const LOG_LIFETIME: usize = 32;
 /// how many bytes in a [`LeanXmssPublicKey`].
 pub const PUB_KEY_SIZE: usize = N + PUBLIC_PARAM_LEN;
 pub(crate) const LEAF_INDEX_SIZE: usize = size_of::<LeafIndex>();
-/// How many bytes in a [`LeanXmssSignature`]'s encoding: the randomizer, the chain values, then the path.
-pub const SIG_SIZE: usize = 4 + RANDOMIZER_LEN + V * N + LOG_LIFETIME * N;
+/// The leaf index, the randomizer, the chain values, then the path.
+pub const SIG_SIZE: usize = LEAF_INDEX_SIZE + RANDOMIZER_LEN + V * N + LOG_LIFETIME * N;
 
 /// The scheme's parameters and building blocks, for the aggregation guest and the tests.
 /// Not the API: that is the crate root.
