@@ -10,7 +10,7 @@
 
 use core::ops::RangeInclusive;
 
-pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, th, th_digests};
+pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, th, th_digests, wipe};
 
 use crate::*;
 
@@ -34,19 +34,27 @@ pub fn adrs(typ: u8, keypair: u32, word2: u32, word3: u32) -> Adrs {
     keccak256::adrs(0, 0, typ, keypair, word2, word3)
 }
 
-/// Overwrites secret bytes with zeros, by writes the compiler keeps: a seed, a PRF key, or secrets derived from them,
-/// before their memory is dropped. Best effort: copies on the stack, and the hasher's state, are not reached.
-pub(crate) fn wipe(bytes: &mut [u8]) {
-    for byte in bytes {
-        // SAFETY: `byte` is a valid, aligned `&mut u8`.
-        unsafe { core::ptr::write_volatile(byte, 0) };
-    }
-    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
-}
-
 /// Permutations Keccak-256 spends on `Th` of a `payload`-byte `x`.
 pub const fn blocks(payload: usize) -> usize {
     keccak256::permutations(PREFIX_LEN + payload)
+}
+
+/// The inputs `P | A | x` of [`th_many`], one after the other, and the Keccak-256 of each.
+#[cfg(feature = "std")]
+fn th_wide<const L: usize, const K: usize>(
+    pp: &PublicParam,
+    inputs: impl ExactSizeIterator<Item = (Adrs, [[u8; L]; K])>,
+) -> (Vec<u8>, Vec<keccak256::Hash>) {
+    let len = PREFIX_LEN + K * L;
+    let mut data = Vec::with_capacity(inputs.len() * len);
+    for (a, values) in inputs {
+        data.extend_from_slice(pp);
+        data.extend_from_slice(&a);
+        data.extend_from_slice(values.as_flattened());
+    }
+    let mut wide = vec![[0; keccak256::OUT_LEN]; data.len() / len];
+    keccak256::hash_many(&data, len, wide.as_flattened_mut());
+    (data, wide)
 }
 
 /// [`th`] of many inputs at once, through the batched hash, each payload `K` fields of `L` bytes: in order.
@@ -55,16 +63,22 @@ pub(crate) fn th_many<const L: usize, const K: usize>(
     pp: &PublicParam,
     inputs: impl ExactSizeIterator<Item = (Adrs, [[u8; L]; K])>,
 ) -> Vec<Digest> {
-    let len = PREFIX_LEN + K * L;
-    let mut data = Vec::with_capacity(inputs.len() * len);
-    for (a, values) in inputs {
-        data.extend_from_slice(pp);
-        data.extend_from_slice(&a);
-        data.extend_from_slice(values.as_flattened());
-    }
-    let mut out = vec![[0; keccak256::OUT_LEN]; data.len() / len];
-    keccak256::hash_many(&data, len, out.as_flattened_mut());
-    out.into_iter().map(keccak256::truncate).collect()
+    th_wide(pp, inputs).1.into_iter().map(keccak256::truncate).collect()
+}
+
+/// [`th_many`] of inputs that hold secrets: the inputs and the full digests are wiped, and the digests are collected
+/// into a buffer of exactly their length, which the caller wipes.
+#[cfg(feature = "std")]
+pub(crate) fn th_many_secret<const L: usize, const K: usize>(
+    pp: &PublicParam,
+    inputs: impl ExactSizeIterator<Item = (Adrs, [[u8; L]; K])>,
+) -> Vec<Digest> {
+    let (mut data, mut wide) = th_wide(pp, inputs);
+    let mut out = Vec::with_capacity(wide.len());
+    out.extend(wide.iter().map(|&digest| keccak256::truncate(digest)));
+    wipe(&mut data);
+    wipe(wide.as_flattened_mut());
+    out
 }
 
 /// The randomizer's secret.
@@ -109,3 +123,19 @@ pub(crate) fn first_randomizer(sk_prf: &SkPrf, pp: &PublicParam, e: LeafIndex, m
     )
 }
 const _: () = assert!(32 + PUBLIC_PARAM_LEN + FRAME.len() + MESSAGE_LEN + LEAF_INDEX_SIZE == 116);
+
+#[cfg(all(test, feature = "std"))]
+mod tests {
+    use super::*;
+
+    /// `th_many_secret` gives `th_many`'s digests in a buffer of exactly their length, with no spare capacity to
+    /// leave a copy of what the buffer held before.
+    #[test]
+    fn th_many_secret_is_th_many() {
+        let pp = [3; PUBLIC_PARAM_LEN];
+        let inputs = || (0..70u8).map(|i| (adrs(ADRS_CHAIN, i.into(), 0, 0), [[i; N], [!i; N]]));
+        let secret = th_many_secret(&pp, inputs());
+        assert_eq!(secret, th_many(&pp, inputs()));
+        assert_eq!(secret.capacity(), secret.len());
+    }
+}

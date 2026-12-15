@@ -58,6 +58,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_setup(0), OK);
             lpq_set_low_memory(0);
             assert_eq!(lpq_protocol_version(), lean_pq::PROTOCOL_VERSION);
+            lpq_abi_2();
             let message = [42u8; 40];
             let other = [43u8; 40];
 
@@ -415,13 +416,13 @@ fn native_abi_signs_at_the_last_leaf_index() {
     }
 }
 
-// The known answer's leaf index needs four bytes and has bit 31 set: it must survive the record.
+// The known answer's leaf index needs four bytes and has bit 31 set: it must survive the record. The
+// thread has the default stack: aggregation fits the 150 KiB the header states.
 #[test]
 fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
     const LEAF: u32 = 0xA5C3_7E19;
     std::thread::Builder::new()
         .name("native-abi-leaf-test".to_owned())
-        .stack_size(32 * 1024 * 1024)
         .spawn(|| unsafe {
             assert_eq!(lpq_setup(0), OK);
             let message = [42u8; 40];
@@ -602,6 +603,27 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
             let code = lpq_xmss_secret_key_from_bytes(one, len, &mut key);
             assert_error(code, "secret key length overflow");
         }
+        // A count whose byte length wraps `usize`: only a checked product refuses it.
+        for count in [usize::MAX, 1 << 61] {
+            let code = lpq_aggregate_create(ptr::null(), 0, one, count, null, 0, &mut aggregate);
+            assert_error(code, "leanXMSS records length overflow");
+        }
+        let code = lpq_aggregate_create(ptr::null(), 0, null, 0, one, 1 << 62, &mut aggregate);
+        assert_error(code, "leanSPHINCS records length overflow");
+        let code = lpq_aggregate_create_only(
+            ptr::null(),
+            0,
+            null,
+            0,
+            null,
+            0,
+            one,
+            1 << 60,
+            null,
+            0,
+            &mut aggregate,
+        );
+        assert_error(code, "leanXMSS claims length overflow");
         for count in [isize::MAX as usize / record + 1, usize::MAX / record] {
             let code = lpq_aggregate_create(ptr::null(), 0, one, count, null, 0, &mut aggregate);
             assert_error(code, "leanXMSS records length overflow");
@@ -632,6 +654,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
 
         // Children: a count above `MAX_CHILDREN` fails before any handle is read.
         let max = lean_pq::MAX_CHILDREN;
+        assert_eq!(max, 16, "LPQ_MAX_CHILDREN in the header");
         let nulls = [ptr::null_mut::<AggregateHandle>(); lean_pq::MAX_CHILDREN + 1];
         for count in [max + 1, usize::MAX] {
             let code =

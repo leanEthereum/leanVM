@@ -15,8 +15,8 @@ export interface SphincsSignedMessage {
 export interface XmssSignedMessage {
   publicKey: Buffer
   message: Buffer
-  signature: Buffer
   leafIndex: number
+  signature: Buffer
 }
 
 /** Proofs and signatures are compatible only between builds with the same protocol version. */

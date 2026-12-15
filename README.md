@@ -53,7 +53,9 @@ leanVM is designed for security:
 - leanVM is not yet stable
 - Formal statements are still under review
 - The Lean statements only describe the spec. Proving the Rust implem is faithful to the spec is still WIP.
-- The unforgeability of leanXMSS and leanSPHINCS is proved in their own repositories ([lean-xmss](https://github.com/ethereum/lean-xmss), [lean-sphincs](https://github.com/ethereum/lean-sphincs)), not in `formal/`.
+- The unforgeability of leanXMSS and leanSPHINCS is proved in their own repositories ([lean-xmss](https://github.com/ethereum/lean-xmss), [lean-sphincs](https://github.com/ethereum/lean-sphincs)), not in `formal/`. Nothing here proves that `formal/Statement/LeanXmss.lean` and `formal/Statement/LeanSphincs.lean` are the schemes those theorems are about: only known answers and reference vectors tie them.
+- A pruned leanXMSS key (`LeanXmssExpandedSecretKey::pruned`, which the benchmarks and the tests sign with) is not the specification's key: its public key differs.
+- The leanSPHINCS signer does not count a key's signing requests: keeping them within `SIGNATURE_LIMIT` is the caller's task.
 
 **leanVM is not (yet) production ready.**
 
@@ -63,13 +65,14 @@ In the short term, we provide two Rust implementations of the prover, `stable` (
 
 ## bindings
 
-Python, Node.js, Java, Go, Zig and Nim bindings for leanXMSS, leanSPHINCS and their aggregation, released together as `bindings-vX.Y.Z` ([releases](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true)):
+Python, Node.js, Java, .NET, Go, Zig and Nim bindings for leanXMSS, leanSPHINCS and their aggregation, released together as `bindings-vX.Y.Z` ([releases](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true)):
 
 | language | package |
 | --- | --- |
 | Python | [`py-lean-pq`](https://pypi.org/project/py-lean-pq/) on PyPI |
 | Node.js | [`@kevaundray/lean-pq`](https://www.npmjs.com/package/@kevaundray/lean-pq) on npm |
 | Java | [`io.github.crate-crypto:lean-pq`](https://central.sonatype.com/artifact/io.github.crate-crypto/lean-pq) on Maven Central |
+| .NET | [`Ethereum.LeanPq`](bindings/dotnet/README.md) on NuGet |
 | Go | [`leanvm.org/go`](https://pkg.go.dev/leanvm.org/go) |
 | Zig | `lean-pq-zig-X.Y.Z.tar.gz` attached to each [`bindings-vX.Y.Z` release](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true) |
 | Nim | [`bindings/nim`](bindings/nim/README.md) at tag `bindings-vX.Y.Z` |
