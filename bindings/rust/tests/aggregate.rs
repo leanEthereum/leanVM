@@ -191,6 +191,23 @@ fn rejects_empty_input() {
 }
 
 #[test]
+fn aggregates_and_decodes_from_a_thread_with_a_small_stack() {
+    // Proving runs on a thread of the library's own: the caller's stack holds the verification of
+    // the raw signatures and of the decoded proof.
+    let input = xmss_input(SECOND, 6);
+    let claims = [(input.0, SECOND)];
+    std::thread::Builder::new()
+        .stack_size(64 << 10)
+        .spawn(move || {
+            let bytes = aggregate(&[], &[input], &[]).unwrap().to_bytes();
+            Aggregate::from_bytes(&bytes, &claims, &[]).unwrap();
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
 fn rejects_tampered_and_truncated_bytes() {
     let claims = [(SIGNERS.xmss.public_key(), FIRST)];
     let bytes = LEAF.to_bytes();

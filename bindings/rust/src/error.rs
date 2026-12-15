@@ -149,6 +149,13 @@ pub enum Error {
     #[error("the aggregate does not prove the given claims")]
     AggregateRejected,
 
+    /// The thread that proves or verifies an aggregate did not start.
+    #[error("cannot start a thread: {reason}")]
+    Thread {
+        /// The operating system's reason.
+        reason: String,
+    },
+
     /// The process was forked while or after its parent started the prover or built the aggregation guest.
     #[error("this process was forked while or after its parent started the prover or built its guest: prove in the parent, or in a process started without forking")]
     ForkedAfterSetup,

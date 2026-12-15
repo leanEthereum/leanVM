@@ -414,13 +414,13 @@ fn native_abi_signs_at_the_last_leaf_index() {
 }
 
 // The known answer's leaf index needs four bytes and has bit 31 set: it must survive the signature's bytes. The
-// thread has 160 KiB of stack: aggregation fits the 150 KiB the header states.
+// thread has 64 KiB of stack: aggregation proves on a thread of its own.
 #[test]
 fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
     const LEAF: u32 = 0xA5C3_7E19;
     std::thread::Builder::new()
         .name("native-abi-leaf-test".to_owned())
-        .stack_size(160 * 1024)
+        .stack_size(64 * 1024)
         .spawn(|| unsafe {
             assert_eq!(lpq_setup(0), OK);
             let message = [42u8; 40];
