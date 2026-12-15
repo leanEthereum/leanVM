@@ -11,6 +11,7 @@ public import NativeRustcArm.Spec.Keccak
 public import NativeRustcArm.Callees
 public import NativeRustc.Xmss.SigMem
 public import NativeRustcArm.Code.Xmss
+public import NativeRustcArm.Code.Xmss.Names
 public import NativeRustcArm.Code.Xmss.XmssVerify
 
 /-!
@@ -110,7 +111,7 @@ def nodeRegs : List XReg :=
 
 /-- The label of `FRAME` (`0 | 26 | CONTEXT`, 28 bytes) in rustc's data, whose first 24 bytes `b4`
 loads. -/
-def framedContextLabel : String := ".Lanon.c48eeebe51df58ee18da8956fd5a3c7c.0"
+def framedContextLabel : String := NativeRustcArm.Xmss.Symbols.rodata6Label
 
 /-- The address of `FRAME`. -/
 def framedContextAddr [Labels] : BitVec 64 := (label framedContextLabel).toBitVec
