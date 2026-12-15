@@ -6,7 +6,7 @@
  * (the children of an aggregation) need no alignment.
  * Handles are opaque and must be destroyed exactly once with their matching destroy function.
  * Buffers returned through lpq_buffer must be released with lpq_buffer_free exactly once, which
- * zeroes them first: a secret key's bytes are its seed.
+ * zeroes them first, best effort: a secret key's bytes are its seed.
  *
  * Public keys and messages are 40 bytes. Secret keys in both schemes are their 32-byte seed.
  * leanXMSS signatures are 2264 bytes, their leaf index (4 bytes, little-endian) first.
