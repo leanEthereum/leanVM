@@ -110,18 +110,18 @@ theorem theorems_hold : Theorems where
       ⟨hsavedRegs, frame_memKept hframe⟩, hzmms, hdf⟩
   wrapperCheckedValidConfined := by
     intro _ _ _ _ _ _ _ _ _ hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash pkBytes
-      msgBytes sigBytes initState retAddr leafWord hValid hStackOk hRetAddr hLeafArg hLeafNoWrap
-      hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
+      msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr hRoundConsts hPkBuf hMsgBuf
+      hSigBuf hGotSlots
     exact Wrapper.Xmss.verify_checked_valid_confined hChk hVerify hMemcpy hMemset hKeccakF hUpdate
-      hFinalize hHash pkBytes msgBytes sigBytes initState retAddr leafWord hValid hStackOk hRetAddr
-      hLeafArg hLeafNoWrap hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
+      hFinalize hHash pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
+      hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
   wrapperCheckedValidCorrect := by
     intro _ _ _ _ _ _ _ _ _ hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash pkBytes
-      msgBytes sigBytes initState retAddr leafWord hValid hStackOk hRetAddr hLeafArg hLeafNoWrap
-      hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
+      msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr hRoundConsts hPkBuf hMsgBuf
+      hSigBuf hGotSlots
     have ⟨_, hev⟩ := Wrapper.Xmss.verify_checked_valid_confined hChk hVerify hMemcpy hMemset
-      hKeccakF hUpdate hFinalize hHash pkBytes msgBytes sigBytes initState retAddr leafWord hValid
-      hStackOk hRetAddr hLeafArg hLeafNoWrap hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
+      hKeccakF hUpdate hFinalize hHash pkBytes msgBytes sigBytes initState retAddr hValid hStackOk
+      hRetAddr hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
     refine Eventually.mono (Eventually.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hrsp, hrax, hsame, ⟨hsavedRegs, _⟩, hzmms, hdf⟩
     exact ⟨hpc, hrsp, hrax, frame_sameOutside hframe hsame,

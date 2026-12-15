@@ -388,7 +388,7 @@ theorem length_pkB (r : Run) : r.pkB.length = 40 := r.hpk
 
 /-- The parsed signature's 2264 bytes. -/
 theorem length_sigMem' (r : Run) : (sigMem r.sig).length = 2264 :=
-  SigMemBytes.length_sigMem r.e r.sigB r.hsig
+  SigMemBytes.length_sigMem r.sigB r.hsig
 
 /-- `P`, the public key's last 20 bytes. -/
 theorem length_pp (r : Run) : r.pp.length = 20 := by

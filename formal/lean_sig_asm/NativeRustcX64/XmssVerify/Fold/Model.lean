@@ -54,14 +54,14 @@ theorem length_path : r.sig.path.length = 32 := by
   simp [Run.sig, Signature.fromBytes]
 
 theorem length_sibling {z : Nat} (hz : z < 32) : (r.sibling z).length = 20 := by
-  apply SigMemBytes.length_path_mem r.e r.sigB r.hsig
+  apply SigMemBytes.length_path_mem r.sigB r.hsig
   rw [Run.sibling, getD_eq_getElem' _ _ (by rw [length_path]; exact hz)]
   exact List.getElem_mem _
 
 /-- The path's node `z` in the parsed signature. -/
 theorem sigMem_sibling {z : Nat} (hz : z < 32) :
     ((sigMem r.sig).drop (20 * z)).take 20 = r.sibling z :=
-  SigMemBytes.sigMem_node r.e r.sigB r.hsig hz
+  SigMemBytes.sigMem_node r.sigB r.hsig hz
 
 /-- The step is the first 20 bytes of the hash of `P | A | children`. -/
 theorem foldStep_eq (cur : List UInt8) (z : Nat) :

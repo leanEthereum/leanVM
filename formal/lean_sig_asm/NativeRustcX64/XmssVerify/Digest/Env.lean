@@ -10,7 +10,7 @@ public import NativeRustcX64.XmssVerify.Digest.State
   describes a state of the frame there (`match_in`). After the block: at a call (`atCall_in`), the
   frame's bytes it does not write (`bytesAt_in`), a register it set to a frame pointer
   (`regIs_in`).
-- Bytes stored: the framed context's four immediates (`frame_lits`); the leaf index
+- Bytes stored: the framed context's three immediates (`frame_lits`); the leaf index
   byte-swapped and stored by `movl` is `be32` (`be32_bswap`).
 -/
 
@@ -22,7 +22,7 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym
 
 /-- The frame's regions and the input buffers: the public key, the raw signature, the message. -/
 abbrev regsIn (r : Run) [Labels] : List (BitVec 64 × Nat) :=
-  r.frameRegs ++ [(r.pkPtr, 40), (r.sigPtr, 2260), (r.msgPtr, 40)]
+  r.frameRegs ++ [(r.pkPtr, 40), (r.sigPtr, 2264), (r.msgPtr, 40)]
 
 /-- The environment of the frame and the input buffers, regions 2 to 6 read-only. -/
 abbrev envIn (r : Run) [Labels] (m : MachineData) (ret : BitVec 64) : Env :=
@@ -55,7 +55,7 @@ theorem wfIn (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec 64)
   have hpm : Mapped m.dmem r.pkPtr 40 := fun i hi ↦ by
     rw [r.pk_at hpre hF.2.2.1 i (by rw [r.hpk]; exact hi)]
     rfl
-  have hsm : Mapped m.dmem r.sigPtr 2260 := fun i hi ↦ by
+  have hsm : Mapped m.dmem r.sigPtr 2264 := fun i hi ↦ by
     rw [r.sig_at hpre hF.2.2.1 i (by rw [r.hsig]; exact hi)]
     rfl
   have hmm : Mapped m.dmem r.msgPtr 40 := fun i hi ↦ by
@@ -217,21 +217,6 @@ theorem bswap_bytes (y : BitVec 64) :
     interval_cases i <;>
       simp only [BitVec.getLsbD_setWidth, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb',
         BitVec.getLsbD_ushiftRight] <;> simp [Width.bits]
-
-/-- **The leaf index stored by `movl`** is its little-endian bytes. -/
-theorem u32_trunc (x : UInt32) :
-    (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (BitVec.ofNat 64 x.toNat))) =
-      u32Bytes x := by
-  apply List.ext_getElem (by simp [u32Bytes, leBytes])
-  intro t h1 h2
-  simp only [List.length_map, List.length_range] at h1
-  simp only [List.getElem_map, List.getElem_range, u32Bytes, leBytes]
-  have hv : (UnOp.apply .trunc .W32 (BitVec.ofNat 64 x.toNat)).toNat = x.toNat := by
-    have hx := x.toNat_lt
-    simp only [UnOp.apply, ext, Sym.low, BitVec.toNat_setWidth, BitVec.toNat_ofNat]
-    show x.toNat % 2 ^ 64 % 2 ^ 32 % 2 ^ 64 = _
-    omega
-  rw [byteOf, hv, Nat.pow_mul]
 
 /-- **The leaf index byte-swapped and stored by `movl`** is `be32(e)`. -/
 theorem be32_bswap (e : UInt32) :

@@ -29,84 +29,82 @@ abbrev spec : X64ElfSpec := xmssX64ElfSpecFor .all
 /-- The layout that `checkLinkedElfX64 spec` finds in the x86-64 library of `xmss_verify` and its
 wrappers. -/
 def lay : X64ElfLayout where
-  codeAddrs := [19136, 6080, 6176, 27344, 30144, 30608, 29680, 5872, 5888]
-  instrSizes := [
-       [1, 2, 2, 2, 2, 1, 7, 8, 7, 2, 3, 3, 3, 8, 3, 7, 4, 4, 8, 8, 3, 4, 8, 8, 3, 7, 2, 8, 3, 5, 7, 5, 5,
-        8, 8, 5, 7, 5, 5, 8, 8, 5, 7, 5, 5, 8, 8, 5, 5, 8, 8, 5, 7, 4, 7, 6, 3, 4, 3, 7, 3, 4, 8, 8, 3, 7,
-        4, 4, 8, 8, 3, 7, 4, 4, 8, 8, 4, 4, 8, 8, 3, 7, 4, 4, 8, 3, 7, 8, 4, 4, 8, 8, 3, 7, 4, 7, 8, 8, 6,
-        7, 7, 7, 8, 6, 7, 8, 6, 7, 7, 7, 8, 8, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6, 7, 7, 7,
-        8, 8, 6, 7, 7, 7, 8, 6, 7, 8, 6, 7, 7, 7, 8, 8, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6,
-        7, 7, 7, 8, 8, 6, 7, 7, 7, 8, 6, 7, 8, 6, 7, 7, 7, 8, 8, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6, 7, 7, 7,
-        8, 8, 6, 7, 7, 7, 8, 8, 6, 7, 7, 7, 8, 6, 7, 8, 6, 7, 7, 7, 8, 8, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6,
-        7, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6, 7, 7, 7, 8, 6, 7, 8, 7, 4, 7, 4, 4, 8, 8, 8, 8, 7, 5, 3, 8, 8,
-        5, 3, 4, 7, 4, 4, 8, 8, 5, 3, 4, 8, 8, 3, 7, 4, 5, 8, 8, 5, 7, 10, 8, 10, 8, 11, 4, 8, 4, 8, 4, 8,
-        3, 4, 8, 8, 7, 2, 8, 8, 5, 3, 3, 4, 7, 8, 5, 3, 5, 2, 2, 6, 3, 4, 8, 2, 2, 2, 3, 3, 3, 4, 8, 2, 2,
-        3, 4, 8, 4, 3, 4, 2, 8, 8, 8, 8, 8, 9, 9, 9, 9, 8, 9, 9, 9, 5, 5, 3, 5, 5, 4, 3, 5, 5, 4, 5, 3, 3,
-        8, 8, 4, 8, 3, 8, 3, 3, 8, 8, 8, 4, 8, 3, 8, 8, 3, 8, 8, 3, 3, 8, 8, 8, 8, 8, 3, 8, 3, 8, 8, 3, 8,
-        8, 3, 8, 8, 3, 3, 8, 8, 8, 8, 8, 3, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 3, 8, 8, 8, 8, 8, 3,
-        8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 3, 8, 8, 8, 8, 8, 3, 8, 3, 8, 8, 3, 8, 8, 3, 8,
-        8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 3, 8, 8, 8, 8, 8, 3, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8,
-        8, 3, 8, 8, 3, 8, 8, 3, 3, 8, 8, 8, 8, 8, 4, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8,
-        8, 3, 8, 8, 3, 8, 8, 3, 3, 9, 9, 8, 4, 3, 8, 3, 8, 3, 8, 3, 8, 3, 8, 3, 9, 3, 9, 3, 9, 3, 9, 3, 3,
-        8, 3, 8, 7, 6, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5,
-        8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8,
-        5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5,
-        8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
-        8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 7, 7, 8, 8, 8, 8, 8, 8, 7, 8, 2, 7, 7, 2, 13, 7, 7, 8, 8, 8, 8, 8,
-        7, 8, 8, 3, 4, 6, 5, 8, 4, 8, 4, 7, 4, 8, 5, 8, 8, 4, 6, 8, 2, 7, 6, 7, 7, 8, 8, 8, 8, 8, 2, 2, 8,
-        12, 8, 4, 7, 7, 7, 7, 5, 8, 2, 2, 3, 4, 4, 4, 4, 4, 8, 4, 8, 7, 6, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 5,
-        8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 8, 8, 5, 8, 5, 8, 5, 8,
-        5, 8, 8, 5, 12, 3, 3, 5, 6, 8, 2, 1, 3, 3, 3, 6, 5, 3, 3, 4, 4, 3, 6, 7, 6, 3, 3, 3, 3, 3, 8, 3, 8,
-        7, 2, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 5, 8, 8, 8, 8, 8, 8, 8,
-        8, 8, 8, 8, 8, 8, 7, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 5, 12, 3, 5, 1, 6, 8, 2, 3, 3, 3, 6, 5, 3, 3,
-        4, 4, 3, 6, 7, 6, 3, 3, 3, 3, 3, 8, 3, 8, 7, 2, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 5,
-        8, 5, 8, 5, 8, 5, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 5,
-        12, 3, 5, 1, 5, 8, 3, 8, 3, 7, 6, 5, 8, 3, 2, 7, 2, 3, 3, 3, 3, 9, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
-        8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 3, 5, 8, 8, 8, 8, 8, 7, 8,
-        8, 7, 5, 4, 8, 6, 5, 3, 5, 8, 8, 5, 3, 6, 8, 12, 8, 4, 7, 12, 8, 5, 3, 2, 6, 5, 3, 3, 5, 8, 5, 3,
-        5, 5, 3, 3, 5, 8, 3, 5, 12, 6, 8, 4, 8, 4, 8, 4, 8, 4, 8, 4, 8, 4, 8, 4, 8, 4, 8, 8, 8, 8, 9, 8, 9,
-        9, 9, 8, 8, 3, 8, 9, 9, 8, 13, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 8, 7, 7, 8, 7, 8,
-        8, 8, 7, 8, 5, 3, 3, 8, 2, 3, 8, 4, 4, 3, 3, 3, 8, 3, 7, 3, 4, 8, 8, 3, 8, 3, 3, 4, 4, 3, 2, 3, 3,
-        2, 2, 5, 9, 5, 8, 4, 4, 5, 8, 3, 2, 6, 5, 3, 8, 5, 5, 3, 5, 5, 5, 3, 8, 5, 8, 3, 5, 8, 4, 8, 4, 8,
-        4, 8, 4, 8, 4, 8, 4, 8, 4, 8, 4, 8, 8, 8, 8, 9, 8, 9, 9, 9, 4, 8, 9, 9, 4, 6, 6, 5, 6, 8, 6, 8, 6,
-        8, 6, 5, 8, 6, 5, 8, 6, 5, 8, 6, 5, 8, 6, 5, 8, 2, 8, 2, 8, 2, 7, 2, 7, 2, 8, 2, 7, 2, 8, 2, 8, 2,
-        8, 2, 7, 2, 8, 2, 8, 2, 5, 2, 2, 7, 1, 2, 2, 2, 2, 1, 1, 2, 3, 5],
-       [3, 2, 2, 2, 2, 4, 2, 3, 2, 2, 8, 4, 4, 3, 3, 2, 2, 3, 2, 2, 7, 4, 4, 4, 3, 2, 1],
-       [3, 2, 2, 3, 2, 3, 2, 2, 13, 4, 3, 3, 2, 2, 3, 2, 4, 10, 4, 2, 9, 4, 4, 3, 2, 1],
-       [1, 2, 2, 2, 2, 1, 4, 3, 4, 4, 4, 7, 5, 3, 5, 5, 3, 3, 4, 4, 7, 5, 3, 5, 5, 3, 3, 4, 4, 4, 5, 5, 3,
-        7, 5, 3, 3, 4, 4, 5, 3, 4, 7, 5, 5, 3, 3, 4, 4, 5, 5, 3, 4, 7, 5, 5, 3, 3, 4, 5, 3, 7, 3, 3, 7, 3,
-        7, 3, 5, 7, 3, 5, 5, 1, 3, 3, 3, 3, 5, 3, 3, 3, 3, 3, 5, 3, 3, 3, 3, 5, 3, 3, 3, 3, 5, 3, 4, 4, 3,
-        4, 3, 3, 3, 4, 3, 3, 3, 3, 5, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 3, 3, 5, 3, 4, 7, 5, 5, 3, 5, 3, 5, 5,
-        3, 4, 4, 5, 3, 5, 3, 4, 4, 5, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 3, 3, 3, 3, 3, 5, 3, 5, 3, 3, 5,
-        3, 3, 5, 5, 3, 4, 5, 3, 3, 4, 3, 5, 3, 5, 3, 3, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 3, 3, 3, 3, 5,
-        3, 5, 3, 5, 3, 3, 3, 3, 5, 5, 3, 4, 5, 3, 5, 3, 4, 4, 5, 3, 5, 3, 4, 4, 5, 3, 3, 3, 3, 3, 3, 3, 5,
-        3, 3, 3, 3, 3, 3, 3, 5, 3, 5, 3, 3, 3, 3, 5, 5, 5, 5, 3, 3, 5, 5, 3, 3, 3, 5, 3, 5, 4, 5, 3, 3, 5,
-        5, 5, 3, 5, 5, 3, 3, 3, 5, 5, 5, 5, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5,
-        3, 5, 3, 5, 3, 3, 3, 3, 5, 5, 3, 3, 5, 3, 3, 3, 5, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
-        3, 5, 3, 5, 4, 5, 5, 5, 3, 4, 3, 5, 3, 4, 4, 3, 4, 3, 3, 3, 3, 5, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
-        3, 3, 5, 3, 5, 5, 7, 4, 3, 5, 5, 3, 4, 5, 3, 3, 4, 3, 5, 3, 4, 4, 3, 4, 3, 3, 3, 3, 3, 3, 3, 5, 3,
-        3, 3, 3, 3, 3, 5, 3, 5, 3, 3, 5, 3, 3, 5, 5, 3, 5, 3, 5, 4, 5, 3, 5, 3, 3, 3, 4, 5, 5, 4, 5, 5, 3,
-        5, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 5, 5, 3, 4, 5, 3, 3, 4, 4, 5, 3, 3, 4, 3,
-        3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 3, 3, 3, 3, 3, 3, 3, 5, 3, 4, 3, 3, 3, 5, 3, 5, 5, 3, 3, 3, 5, 3, 3,
-        5, 5, 5, 4, 4, 4, 4, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 5, 5, 3, 5, 3,
-        3, 5, 5, 3, 5, 5, 3, 5, 5, 5, 5, 3, 5, 4, 5, 5, 3, 3, 3, 3, 5, 5, 3, 5, 3, 5, 3, 5, 5, 3, 3, 5, 4,
-        5, 7, 6, 5, 3, 5, 4, 4, 5, 4, 4, 5, 4, 5, 7, 5, 4, 5, 4, 5, 4, 5, 7, 5, 7, 5, 4, 5, 4, 5, 4, 5, 4,
-        5, 7, 5, 4, 4, 5, 4, 7, 7, 5, 7, 7, 7, 4, 1, 2, 2, 2, 2, 1, 1],
-       [1, 2, 2, 2, 2, 1, 4, 3, 3, 3, 7, 7, 7, 2, 2, 3, 3, 3, 6, 6, 3, 3, 4, 4, 3, 6, 7, 6, 3, 3, 3, 2, 7,
-        3, 7, 7, 2, 7, 5, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 5, 7, 5, 7, 5, 7, 5, 7, 5, 7, 4, 5, 3, 4, 4, 4,
-        4, 4, 4, 4, 4, 4, 7, 4, 7, 5, 4, 5, 4, 5, 4, 5, 4, 5, 4, 4, 7, 3, 5, 11, 2, 5, 3, 4, 1, 2, 2, 2, 2,
-        1, 1, 5],
-       [2, 2, 2, 1, 7, 3, 3, 8, 5, 6, 7, 7, 6, 7, 6, 7, 5, 5, 3, 2, 6, 3, 3, 3, 6, 6, 8, 5, 8, 5, 8, 5, 8,
-        5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 8, 8, 8, 8, 5, 8, 4, 8,
-        4, 8, 8, 4, 3, 7, 1, 2, 2, 2, 1, 2, 3, 5, 5],
-       [2, 2, 1, 7, 3, 3, 3, 12, 12, 12, 12, 12, 12, 12, 12, 5, 3, 4, 2, 6, 3, 3, 3, 6, 5, 8, 4, 8, 5, 8,
-        5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 8, 8, 5, 8,
-        4, 8, 4, 8, 8, 4, 3, 7, 1, 2, 2, 1],
-       [1, 6, 4, 3, 1, 1],
-       [5, 3, 2, 3, 2, 4, 2, 5, 3, 2, 3, 2, 4, 2, 5, 3, 2, 3, 2, 7, 2, 1, 4, 3, 3, 6, 3, 2, 4, 3, 4, 1, 5,
-        1, 5, 1, 5, 1] ]
+  codeAddrs := [19120, 6064, 6160, 27360, 30160, 30624, 29696, 5856, 5872]
+  instrSizes := [[1, 2, 2, 2, 2, 1, 7, 8, 7, 3, 3, 3, 8, 3, 7, 4, 4, 8, 8, 3, 4, 8, 8, 3, 7, 2, 3, 3, 4, 5, 11, 3, 3, 7,
+                  3, 4, 8, 8, 3, 7, 4, 4, 8, 8, 3, 7, 4, 4, 8, 8, 4, 4, 4, 8, 8, 3, 7, 4, 7, 6, 8, 3, 7, 3, 4, 8, 8, 3,
+                  7, 4, 4, 8, 8, 6, 7, 4, 7, 8, 8, 7, 7, 8, 8, 6, 7, 7, 7, 8, 6, 7, 8, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6,
+                  7, 7, 7, 8, 6, 7, 8, 6, 7, 7, 7, 8, 8, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6, 7, 7, 7, 8,
+                  8, 6, 7, 7, 7, 8, 6, 7, 8, 6, 7, 7, 7, 8, 8, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6, 7, 7,
+                  7, 8, 8, 6, 7, 7, 7, 8, 6, 7, 8, 6, 7, 7, 7, 8, 8, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6,
+                  7, 7, 7, 8, 8, 6, 7, 7, 7, 8, 6, 7, 8, 6, 7, 7, 7, 8, 8, 7, 7, 8, 8, 6, 7, 7, 7, 8, 8, 6, 7, 7, 7, 8,
+                  8, 6, 7, 7, 7, 8, 8, 6, 7, 7, 7, 8, 6, 7, 8, 3, 8, 4, 7, 4, 4, 8, 8, 8, 8, 7, 5, 3, 8, 8, 5, 3, 4, 7,
+                  4, 4, 8, 8, 5, 3, 4, 8, 8, 3, 7, 4, 5, 8, 8, 5, 7, 10, 8, 10, 8, 11, 4, 8, 4, 8, 4, 8, 3, 4, 8, 8, 2,
+                  8, 8, 5, 3, 3, 4, 7, 8, 5, 3, 5, 2, 2, 1, 3, 4, 8, 2, 2, 2, 3, 3, 3, 4, 8, 2, 2, 3, 4, 8, 4, 3, 4, 2,
+                  8, 8, 8, 8, 8, 9, 9, 9, 9, 8, 9, 9, 9, 5, 5, 3, 5, 5, 4, 3, 5, 5, 4, 5, 3, 3, 8, 8, 4, 8, 3, 8, 3, 3,
+                  8, 8, 8, 4, 8, 3, 8, 8, 3, 8, 8, 3, 3, 8, 8, 8, 8, 8, 3, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 3, 8, 8, 8,
+                  8, 8, 3, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 3, 8, 8, 8, 8, 8, 3, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8,
+                  3, 8, 8, 3, 8, 8, 3, 3, 8, 8, 8, 8, 8, 3, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3,
+                  3, 8, 8, 8, 8, 8, 3, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 3, 8, 8, 8,
+                  8, 8, 4, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 8, 8, 3, 3, 9, 9, 8, 4,
+                  3, 8, 3, 8, 3, 8, 3, 8, 3, 8, 3, 9, 3, 9, 3, 9, 3, 9, 3, 3, 8, 3, 8, 7, 6, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+                  5, 5, 5, 5, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8,
+                  5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8,
+                  5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8,
+                  5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 7, 7, 8, 8, 8, 8, 8,
+                  8, 7, 8, 2, 7, 7, 2, 13, 7, 7, 8, 8, 8, 8, 8, 7, 8, 8, 3, 4, 6, 5, 8, 4, 8, 4, 7, 4, 8, 5, 8, 8, 4, 6,
+                  8, 2, 7, 6, 7, 7, 8, 8, 8, 8, 8, 2, 2, 8, 12, 8, 4, 7, 7, 7, 7, 5, 8, 2, 2, 3, 4, 4, 4, 4, 4, 8, 4, 8,
+                  7, 6, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 5, 8, 8, 8, 8, 8, 8, 8, 8,
+                  8, 8, 5, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 5, 12, 3, 3, 5, 6, 8, 2, 1, 3, 3, 3, 6, 5, 3, 3, 4, 4, 3,
+                  6, 7, 6, 3, 3, 3, 3, 3, 8, 3, 8, 7, 2, 8, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5,
+                  8, 5, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 5, 12, 3, 5, 1, 6,
+                  8, 2, 3, 3, 3, 6, 5, 3, 3, 4, 4, 3, 6, 7, 6, 3, 3, 3, 3, 3, 8, 3, 8, 7, 2, 8, 5, 8, 8, 8, 8, 8, 8, 8,
+                  8, 8, 8, 8, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 5, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 8, 5, 8, 5, 8, 5,
+                  8, 5, 8, 5, 8, 8, 5, 12, 3, 5, 1, 5, 8, 3, 8, 3, 7, 6, 5, 8, 3, 2, 7, 2, 3, 3, 3, 3, 9, 8, 8, 8, 8, 8,
+                  8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 3, 5, 8, 8,
+                  8, 8, 8, 7, 8, 8, 7, 5, 4, 8, 6, 5, 3, 5, 8, 8, 5, 3, 6, 8, 12, 8, 4, 7, 12, 8, 5, 3, 2, 6, 5, 3, 3,
+                  5, 8, 5, 3, 5, 5, 3, 3, 5, 8, 3, 5, 12, 6, 8, 4, 8, 4, 8, 4, 8, 4, 8, 4, 8, 4, 8, 4, 8, 4, 8, 8, 8, 9,
+                  8, 9, 8, 9, 9, 3, 8, 8, 9, 8, 14, 6, 8, 6, 8, 6, 8, 6, 8, 6, 8, 6, 8, 6, 8, 6, 8, 8, 8, 7, 8, 7, 8, 8,
+                  8, 8, 7, 7, 5, 3, 3, 8, 2, 3, 8, 4, 4, 3, 3, 3, 8, 3, 7, 3, 4, 8, 8, 3, 8, 3, 3, 4, 4, 3, 2, 3, 3, 2,
+                  2, 5, 9, 5, 8, 4, 4, 5, 8, 3, 2, 6, 5, 3, 8, 5, 5, 3, 5, 5, 5, 3, 8, 5, 8, 3, 5, 8, 4, 8, 4, 8, 4, 8,
+                  4, 8, 4, 8, 4, 8, 4, 8, 4, 8, 8, 8, 9, 8, 9, 8, 9, 9, 4, 8, 8, 9, 4, 6, 6, 6, 6, 8, 6, 8, 6, 8, 6, 6,
+                  8, 6, 6, 8, 6, 6, 8, 6, 6, 8, 6, 6, 8, 2, 8, 2, 8, 2, 7, 2, 8, 2, 7, 2, 8, 2, 8, 2, 8, 2, 8, 2, 7, 2,
+                  7, 2, 8, 2, 5, 2, 2, 7, 1, 2, 2, 2, 2, 1, 1, 2, 3, 5],
+                 [3, 2, 2, 2, 2, 4, 2, 3, 2, 2, 8, 4, 4, 3, 3, 2, 2, 3, 2, 2, 7, 4, 4, 4, 3, 2, 1],
+                 [3, 2, 2, 3, 2, 3, 2, 2, 13, 4, 3, 3, 2, 2, 3, 2, 4, 10, 4, 2, 9, 4, 4, 3, 2, 1],
+                 [1, 2, 2, 2, 2, 1, 4, 3, 4, 4, 4, 7, 5, 3, 5, 5, 3, 3, 4, 4, 7, 5, 3, 5, 5, 3, 3, 4, 4, 4, 5, 5, 3, 7,
+                  5, 3, 3, 4, 4, 5, 3, 4, 7, 5, 5, 3, 3, 4, 4, 5, 5, 3, 4, 7, 5, 5, 3, 3, 4, 5, 3, 7, 3, 3, 7, 3, 7, 3,
+                  5, 7, 3, 5, 5, 1, 3, 3, 3, 3, 5, 3, 3, 3, 3, 3, 5, 3, 3, 3, 3, 5, 3, 3, 3, 3, 5, 3, 4, 4, 3, 4, 3, 3,
+                  3, 4, 3, 3, 3, 3, 5, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 3, 3, 5, 3, 4, 7, 5, 5, 3, 5, 3, 5, 5, 3, 4, 4, 5,
+                  3, 5, 3, 4, 4, 5, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 3, 3, 3, 3, 3, 5, 3, 5, 3, 3, 5, 3, 3, 5, 5, 3,
+                  4, 5, 3, 3, 4, 3, 5, 3, 5, 3, 3, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 3, 3, 3, 3, 5, 3, 5, 3, 5, 3, 3,
+                  3, 3, 5, 5, 3, 4, 5, 3, 5, 3, 4, 4, 5, 3, 5, 3, 4, 4, 5, 3, 3, 3, 3, 3, 3, 3, 5, 3, 3, 3, 3, 3, 3, 3,
+                  5, 3, 5, 3, 3, 3, 3, 5, 5, 5, 5, 3, 3, 5, 5, 3, 3, 3, 5, 3, 5, 4, 5, 3, 3, 5, 5, 5, 3, 5, 5, 3, 3, 3,
+                  5, 5, 5, 5, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 5, 3, 5, 3, 3, 3, 3, 5,
+                  5, 3, 3, 5, 3, 3, 3, 5, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 5, 4, 5, 5, 5, 3, 4,
+                  3, 5, 3, 4, 4, 3, 4, 3, 3, 3, 3, 5, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 5, 5, 7, 4, 3, 5, 5,
+                  3, 4, 5, 3, 3, 4, 3, 5, 3, 4, 4, 3, 4, 3, 3, 3, 3, 3, 3, 3, 5, 3, 3, 3, 3, 3, 3, 5, 3, 5, 3, 3, 5, 3,
+                  3, 5, 5, 3, 5, 3, 5, 4, 5, 3, 5, 3, 3, 3, 4, 5, 5, 4, 5, 5, 3, 5, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+                  3, 3, 3, 3, 5, 3, 5, 5, 3, 4, 5, 3, 3, 4, 4, 5, 3, 3, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 3, 3, 3, 3,
+                  3, 3, 3, 5, 3, 4, 3, 3, 3, 5, 3, 5, 5, 3, 3, 3, 5, 3, 3, 5, 5, 5, 4, 4, 4, 4, 5, 4, 3, 3, 3, 3, 3, 3,
+                  3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 5, 5, 3, 5, 3, 3, 5, 5, 3, 5, 5, 3, 5, 5, 5, 5, 3, 5, 4, 5, 5,
+                  3, 3, 3, 3, 5, 5, 3, 5, 3, 5, 3, 5, 5, 3, 3, 5, 4, 5, 7, 6, 5, 3, 5, 4, 4, 5, 4, 4, 5, 4, 5, 7, 5, 4,
+                  5, 4, 5, 4, 5, 7, 5, 7, 5, 4, 5, 4, 5, 4, 5, 4, 5, 7, 5, 4, 4, 5, 4, 7, 7, 5, 7, 7, 7, 4, 1, 2, 2, 2,
+                  2, 1, 1],
+                 [1, 2, 2, 2, 2, 1, 4, 3, 3, 3, 7, 7, 7, 2, 2, 3, 3, 3, 6, 6, 3, 3, 4, 4, 3, 6, 7, 6, 3, 3, 3, 2, 7, 3,
+                  7, 7, 2, 7, 5, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 5, 7, 5, 7, 5, 7, 5, 7, 5, 7, 4, 5, 3, 4, 4, 4, 4, 4,
+                  4, 4, 4, 4, 7, 4, 7, 5, 4, 5, 4, 5, 4, 5, 4, 5, 4, 4, 7, 3, 5, 11, 2, 5, 3, 4, 1, 2, 2, 2, 2, 1, 1,
+                  5],
+                 [2, 2, 2, 1, 7, 3, 3, 8, 5, 6, 7, 7, 6, 7, 6, 7, 5, 5, 3, 2, 6, 3, 3, 3, 6, 6, 8, 5, 8, 5, 8, 5, 8, 5,
+                  8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 8, 8, 8, 8, 5, 8, 4, 8, 4, 8,
+                  8, 4, 3, 7, 1, 2, 2, 2, 1, 2, 3, 5, 5],
+                 [2, 2, 1, 7, 3, 3, 3, 12, 12, 12, 12, 12, 12, 12, 12, 5, 3, 4, 2, 6, 3, 3, 3, 6, 5, 8, 4, 8, 5, 8, 5,
+                  8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 5, 8, 8, 8, 8, 5, 8, 4, 8,
+                  4, 8, 8, 4, 3, 7, 1, 2, 2, 1],
+                 [1, 6, 4, 3, 1, 1],
+                 [5, 3, 2, 3, 2, 4, 2, 5, 3, 2, 3, 2, 4, 2, 5, 3, 2, 3, 2, 7, 2, 1, 3, 3, 6, 3, 2, 4, 3, 4, 1, 5, 1, 5,
+                  1, 5, 1]]
   rodataAddrs := [640]
-  gotAddrs := [("memset", 39840), ("memcpy", 39832), ("xmss_verify", 39824)]
+  gotAddrs := [("memset", 39856), ("memcpy", 39848), ("xmss_verify", 39840)]
 
 /-- The layout passes the structural checks of `verifyX64Elf`. -/
 theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
@@ -117,13 +115,13 @@ instance host : Host := mkX64Host spec lay lay_structuralOk
 private theorem rcAddr : roundConstsAddr = (0x280 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide))).trans (by decide)
 
-private theorem gotMemcpy : gotAddr "memcpy" = (0x9b98 : BitVec 64) :=
+private theorem gotMemcpy : gotAddr "memcpy" = (0x9ba8 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memcpy")).trans (by decide)
 
-private theorem gotMemset : gotAddr "memset" = (0x9ba0 : BitVec 64) :=
+private theorem gotMemset : gotAddr "memset" = (0x9bb0 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memset")).trans (by decide)
 
-private theorem gotVerify : gotAddr "xmss_verify" = (0x9b90 : BitVec 64) :=
+private theorem gotVerify : gotAddr "xmss_verify" = (0x9ba0 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "xmss_verify")).trans (by decide)
 
 private def rsp : UInt64 := 0x70000000
@@ -131,33 +129,30 @@ private def ret : Int64 := Int64.ofBitVec (0x12345678 : UInt64).toBitVec
 private def pk : UInt64 := 0x10000000
 private def msg : UInt64 := 0x10001000
 private def sig : UInt64 := 0x10002000
-/-- A leaf index in the low 32 bits of a 64-bit word, with garbage above, as the ABIs allow. -/
-private def leaf : UInt64 := 0xDEADBEEFA5C37E19
 private def pkV : Vector UInt8 pkSize := Vector.replicate pkSize 0
 private def msgV : Vector UInt8 msgSize := Vector.replicate msgSize 0
 private def sigV : Vector UInt8 sigSize := Vector.replicate sigSize 0
 
-/-- The entry memory: the leaf word at `rsp + 8` (`xmss_verify_checked`'s seventh argument), the
-wrapper stack (zero) below `rsp`, the return address at `rsp`, the round constants and the three GOT slots at their addresses in `lay`, and zero inputs. -/
-private def d0 : DataMem := storeBytes {} (rsp.toBitVec + 8) (wordBytes leaf)
-private def d1 : DataMem := storeBytes d0 (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize) (List.replicate wrapperStackSize 0)
+/-- The entry memory: the wrapper stack (zero) below `rsp`, the return address at `rsp`, the round
+constants and the three GOT slots at their addresses in `lay`, and zero inputs. -/
+private def d1 : DataMem := storeBytes {} (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize) (List.replicate wrapperStackSize 0)
 private def d2 : DataMem := storeBytes d1 rsp.toBitVec (wordBytes (UInt64.ofBitVec ret.toBitVec))
 private def d3 : DataMem := storeBytes d2 (0x280 : BitVec 64) roundConstsBytes
 private def d4 : DataMem := storeBytes d3 pk.toBitVec pkV.toList
 private def d5 : DataMem := storeBytes d4 msg.toBitVec msgV.toList
 private def d6 : DataMem := storeBytes d5 sig.toBitVec sigV.toList
-private def d7 : DataMem := storeBytes d6 (0x9b98 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt)
-private def d8 : DataMem := storeBytes d7 (0x9ba0 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt)
-private def dm : DataMem := storeBytes d8 (0x9b90 : BitVec 64) (Int.toBytes 8 (Labels.label "xmss_verify").toBitVec.toInt)
+private def d7 : DataMem := storeBytes d6 (0x9ba8 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt)
+private def d8 : DataMem := storeBytes d7 (0x9bb0 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt)
+private def dm : DataMem := storeBytes d8 (0x9ba0 : BitVec 64) (Int.toBytes 8 (Labels.label "xmss_verify").toBitVec.toInt)
 
 /-- Entry state of `xmss_verify` and `xmss_verify_bool`. -/
-private def sv : MachineData := { regs := { rsp := rsp, rdi := pk, rsi := msg, rdx := sig, rcx := leaf }, dmem := dm }
+private def sv : MachineData := { regs := { rsp := rsp, rdi := pk, rsi := msg, rdx := sig }, dmem := dm }
 /-- Entry state of `xmss_verify_checked` with valid arguments. -/
 private def sc : MachineData :=
-  { regs := { rsp := rsp, rdi := pk, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 2260 }, dmem := dm }
+  { regs := { rsp := rsp, rdi := pk, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 2264 }, dmem := dm }
 /-- Entry state of `xmss_verify_checked` with a null public key. -/
 private def si : MachineData :=
-  { regs := { rsp := rsp, rdi := 0, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 2260 }, dmem := dm }
+  { regs := { rsp := rsp, rdi := 0, rsi := 40, rdx := msg, rcx := 40, r8 := sig, r9 := 2264 }, dmem := dm }
 
 private theorem rcLen : roundConstsBytes.length = 192 := by decide +kernel
 
@@ -166,10 +161,9 @@ private theorem bytes :
     HoldsAt dm (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize) (List.replicate wrapperStackSize 0) ∧
     HoldsAt dm (0x280 : BitVec 64) roundConstsBytes ∧
     HoldsAt dm pk.toBitVec pkV.toList ∧ HoldsAt dm msg.toBitVec msgV.toList ∧ HoldsAt dm sig.toBitVec sigV.toList ∧
-    HoldsAt dm (0x9b98 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt) ∧
-    HoldsAt dm (0x9ba0 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt) ∧
-    HoldsAt dm (0x9b90 : BitVec 64) (Int.toBytes 8 (Labels.label "xmss_verify").toBitVec.toInt) ∧
-    HoldsAt dm (rsp.toBitVec + 8) (wordBytes leaf) := by
+    HoldsAt dm (0x9ba8 : BitVec 64) (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt) ∧
+    HoldsAt dm (0x9bb0 : BitVec 64) (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt) ∧
+    HoldsAt dm (0x9ba0 : BitVec 64) (Int.toBytes 8 (Labels.label "xmss_verify").toBitVec.toInt) := by
   have hrcLen := rcLen
   have g1 : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have g2 : (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
@@ -177,21 +171,19 @@ private theorem bytes :
   have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by decide
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
-  have hsigL : sigV.toList.length = 2260 := by simp [sigV]
+  have hsigL : sigV.toList.length = 2264 := by simp [sigV]
   have hz : (List.replicate wrapperStackSize (0 : UInt8)).length = 7344 := List.length_replicate
   have hstk : (rsp.toBitVec - BitVec.ofNat 64 wrapperStackSize).toNat = 0x70000000 - 7344 := by decide
   have hrsp : rsp.toBitVec.toNat = 0x70000000 := rfl
-  have hleafA : (rsp.toBitVec + 8).toNat = 0x70000008 := by decide
-  have hlfL : (wordBytes leaf).length = 8 := by decide
   have hpk : pk.toBitVec.toNat = 0x10000000 := rfl
   have hmsg : msg.toBitVec.toNat = 0x10001000 := rfl
   have hsig : sig.toBitVec.toNat = 0x10002000 := rfl
   have a1 : (0x280 : BitVec 64).toNat = 0x280 := rfl
-  have a3 : (0x9b98 : BitVec 64).toNat = 0x9b98 := rfl
-  have a4 : (0x9ba0 : BitVec 64).toNat = 0x9ba0 := rfl
-  have a5 : (0x9b90 : BitVec 64).toNat = 0x9b90 := rfl
+  have a3 : (0x9ba8 : BitVec 64).toNat = 0x9ba8 := rfl
+  have a4 : (0x9bb0 : BitVec 64).toNat = 0x9bb0 := rfl
+  have a5 : (0x9ba0 : BitVec 64).toNat = 0x9ba0 := rfl
   -- Each fact: written by one store, kept by every later store to a disjoint range.
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · have b : HoldsAt d2 _ _ := holdsAt_storeBytes _ _ _ (by omega)
     have b : HoldsAt d3 _ _ := holdsAt_storeBytes_other b (by omega) (by omega) (by omega)
     have b : HoldsAt d4 _ _ := holdsAt_storeBytes_other b (by omega) (by omega) (by omega)
@@ -237,16 +229,6 @@ private theorem bytes :
   · have b : HoldsAt d8 _ _ := holdsAt_storeBytes _ _ _ (by omega)
     exact holdsAt_storeBytes_other b (by omega) (by omega) (by omega)
   · exact holdsAt_storeBytes _ _ _ (by omega)
-  · have b : HoldsAt d0 _ _ := holdsAt_storeBytes _ _ _ (by omega)
-    have b : HoldsAt d1 _ _ := holdsAt_storeBytes_other b (by omega) (by omega) (by omega)
-    have b : HoldsAt d2 _ _ := holdsAt_storeBytes_other b (by omega) (by omega) (by omega)
-    have b : HoldsAt d3 _ _ := holdsAt_storeBytes_other b (by omega) (by omega) (by omega)
-    have b : HoldsAt d4 _ _ := holdsAt_storeBytes_other b (by omega) (by omega) (by omega)
-    have b : HoldsAt d5 _ _ := holdsAt_storeBytes_other b (by omega) (by omega) (by omega)
-    have b : HoldsAt d6 _ _ := holdsAt_storeBytes_other b (by omega) (by omega) (by omega)
-    have b : HoldsAt d7 _ _ := holdsAt_storeBytes_other b (by omega) (by omega) (by omega)
-    have b : HoldsAt d8 _ _ := holdsAt_storeBytes_other b (by omega) (by omega) (by omega)
-    exact holdsAt_storeBytes_other b (by omega) (by omega) (by omega)
 
 private theorem hrspv : rsp.toBitVec = (0x70000000 : BitVec 64) := rfl
 
@@ -288,7 +270,7 @@ private theorem gotFacts (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = rs
     BytesAt s.dmem (gotAddr l) (Int.toBytes 8 (Labels.label l).toBitVec.toInt) ∧
     NoWrap (gotAddr l) 8 ∧ Apart (gotAddr l) 8 (rspOf s - BitVec.ofNat 64 n) (n + 8) ∧
     ∀ a ∈ ([] : List (BitVec 64 × Nat)), Apart (gotAddr l) 8 a.1 a.2 := by
-  obtain ⟨-, -, -, -, -, -, g1, g2, g3, -⟩ := bytes
+  obtain ⟨-, -, -, -, -, -, g1, g2, g3⟩ := bytes
   rcases hl with rfl | rfl | rfl
   · exact ⟨by rw [hd, gotMemcpy]; exact g1, by rw [gotMemcpy]; unfold NoWrap; decide,
       by rw [gotMemcpy]; exact apart s hr _ 8 n hn (by decide), fun _ h => nomatch h⟩
@@ -324,8 +306,7 @@ private theorem gotWrapper (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = 
 built by `mkX64Host` from the layout of the x86-64 library of `xmss_verify` and its wrappers, the
 seven core functions and both wrappers are placed, and concrete entry states meet every hypothesis
 of `VerifyCorrect`, of `WrapperBoolCorrect`, of `WrapperCheckedInvalid` (on a null public key) and
-of `WrapperCheckedValidCorrect` (on valid arguments), where the leaf index is `RCX` for
-`xmss_verify` and `xmss_verify_bool` and the stack word at `RSP + 8` for `xmss_verify_checked`. -/
+of `WrapperCheckedValidCorrect` (on valid arguments). -/
 theorem hypotheses_hold_together :
     ∃ (kV kMc kMs kK kU kF kH kB kC : Nat),
       Placed Xmss.XmssVerify.code kV ∧ Placed Common.Memcpy.code kMc ∧
@@ -357,11 +338,10 @@ theorem hypotheses_hold_together :
         checkedErrorCode (reg s .rdi) (reg s .rsi) (reg s .rdx) (reg s .rcx) (reg s .r8) (reg s .r9) =
           some errCode) ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
-          (sigBytes : Vector UInt8 sigSize) (s : MachineData) (r : Int64) (w : UInt64),
+          (sigBytes : Vector UInt8 sigSize) (s : MachineData) (r : Int64),
         checkedErrorCode (reg s .rdi) (reg s .rsi) (reg s .rdx) (reg s .rcx) (reg s .r8) (reg s .r9) = none ∧
         StackOk s wrapperStackSize ∧
         BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧
-        BytesAt s.dmem (rspOf s + 8#64) (wordBytes w) ∧ NoWrap (rspOf s + 8#64) 8 ∧
         WrapperReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s ∧
         WrapperReadOnlyBuf s.dmem (reg s .rdi) pkBytes.toList s ∧
         WrapperReadOnlyBuf s.dmem (reg s .rdx) msgBytes.toList s ∧
@@ -376,10 +356,10 @@ theorem hypotheses_hold_together :
   obtain ⟨_, hH⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 6 (by decide)
   obtain ⟨_, hB⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 7 (by decide)
   obtain ⟨_, hC⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 8 (by decide)
-  obtain ⟨hretB, -, hrc, hpkB, hmsgB, hsigB, -, -, -, hleafB⟩ := bytes
+  obtain ⟨hretB, -, hrc, hpkB, hmsgB, hsigB, -, -, -⟩ := bytes
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
-  have hsigL : sigV.toList.length = 2260 := by simp [sigV]
+  have hsigL : sigV.toList.length = 2264 := by simp [sigV]
   -- One read-only buffer of the entry memory, for the stack of `xmss_verify` or of a wrapper.
   have ro : ∀ (s : MachineData), s.dmem = dm → rspOf s = rsp.toBitVec → ∀ (n : Nat), n ≤ wrapperStackSize →
       ∀ (a : BitVec 64) (bs : List UInt8), HoldsAt dm a bs → a.toNat + bs.length ≤ 2 ^ 64 →
@@ -400,8 +380,7 @@ theorem hypotheses_hold_together :
       hpk' sv rfl rfl _ (Nat.le_refl _), hmsg' sv rfl rfl _ (Nat.le_refl _), hsig' sv rfl rfl _ (Nat.le_refl _),
       gotWrapper sv rfl rfl⟩
   · exact ⟨si, ret, 2, by decide, hretB, by decide⟩
-  · exact ⟨pkV, msgV, sigV, sc, ret, leaf, by decide, stackOk sc rfl rfl _ (Nat.le_refl _), hretB,
-      hleafB, by unfold NoWrap; decide,
+  · exact ⟨pkV, msgV, sigV, sc, ret, by decide, stackOk sc rfl rfl _ (Nat.le_refl _), hretB,
       hrc' sc rfl rfl _ (Nat.le_refl _),
       hpk' sc rfl rfl _ (Nat.le_refl _), hmsg' sc rfl rfl _ (Nat.le_refl _), hsig' sc rfl rfl _ (Nat.le_refl _),
       gotWrapper sc rfl rfl⟩
@@ -414,7 +393,7 @@ theorem theorems_apply : True := by
     ⟨pk1, msg1, sig1, s1, r1, a0, a1, a2, a3, a4, a5, a6⟩,
     ⟨pk2, msg2, sig2, s2, r2, b0, b1, b2, b3, b4, b5, b6⟩,
     ⟨s3, r3, errCode, c0, c1, c2⟩,
-    ⟨pk4, msg4, sig4, s4, r4, w4, dv, d0, d1, d2, d3, d4, d5, d6, d7, d8⟩⟩ := hypotheses_hold_together
+    ⟨pk4, msg4, sig4, s4, r4, dv, d0, d1, d2, d3, d4, d5, d6⟩⟩ := hypotheses_hold_together
   have t := _root_.XmssAsm.X64.theorems_hold
   have h1 := t.verifyCorrect hV hMc hMs hK hU hF hH pk1 msg1 sig1 s1 r1 a0 a1 a2 a3 a4 a5 a6
   have ⟨_, h2⟩ := t.verifyConfined hV hMc hMs hK hU hF hH pk1 msg1 sig1 s1 r1 a0 a1 a2 a3 a4 a5 a6
@@ -422,8 +401,8 @@ theorem theorems_apply : True := by
   have ⟨_, h4⟩ := t.wrapperBoolConfined hB hV hMc hMs hK hU hF hH pk2 msg2 sig2 s2 r2 b0 b1 b2 b3 b4 b5 b6
   have ⟨_, h5⟩ := t.wrapperCheckedInvalid hC s3 r3 errCode c0 c1 c2
   have h6 := t.wrapperCheckedInvalidCorrect hC s3 r3 errCode c0 c1 c2
-  have h7 := t.wrapperCheckedValidCorrect hC hV hMc hMs hK hU hF hH pk4 msg4 sig4 s4 r4 w4 dv d0 d1 d2 d3 d4 d5 d6 d7 d8
-  have ⟨_, h8⟩ := t.wrapperCheckedValidConfined hC hV hMc hMs hK hU hF hH pk4 msg4 sig4 s4 r4 w4 dv d0 d1 d2 d3 d4 d5 d6 d7 d8
+  have h7 := t.wrapperCheckedValidCorrect hC hV hMc hMs hK hU hF hH pk4 msg4 sig4 s4 r4 dv d0 d1 d2 d3 d4 d5 d6
+  have ⟨_, h8⟩ := t.wrapperCheckedValidConfined hC hV hMc hMs hK hU hF hH pk4 msg4 sig4 s4 r4 dv d0 d1 d2 d3 d4 d5 d6
   trivial
 
 end XmssAsm.Witness.X64
