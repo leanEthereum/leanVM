@@ -86,11 +86,6 @@ theorem digits_turn {m m' : MachineData} {S : SState} (hm : Match (r.env m) S m'
       (load_digest_byte r hD (by have := length_digest r; omega)) ht, digit,
     show (4 * j + t) / 4 = j by omega, show (4 * j + t) % 4 = t by omega]
 
-omit [Labels] in
-/-- The executor's environment's registers. -/
-theorem env_regs (m : MachineData) (y : XReg) : (r.env m).regs y = (m.regs.getXReg y).toBitVec :=
-  rfl
-
 /-- **The writes' bytes are in the `WriteArea`**: a block whose writes are in the spill slots,
 the digits' copy and the digits' buffer changes no byte of the frame outside it. -/
 theorem sameOutside_area (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}

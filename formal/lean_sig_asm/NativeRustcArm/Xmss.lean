@@ -99,9 +99,10 @@ end
 
 public section
 
-/-- The generated ELF witnesses (`run/elf_witness.py`) use this. -/
+/-- The stack bound as a number. -/
 theorem xmssStackSize_eq : xmssStackSize = 7200 := rfl
 theorem length_framedContextBytes : framedContextBytes.length = framedContextSize := rfl
+/-- The round constants' byte length. The generated ELF witnesses (`run/xmss_witness.py`) use it. -/
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   show rcTable.length = 192
   rw [rcTable_eq, show rcBytes.length = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length
