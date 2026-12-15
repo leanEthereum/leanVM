@@ -347,25 +347,27 @@ pub unsafe extern "C" fn lpq_xmss_verify(
         );
         verified(result, lengths, encodings, xmss::SIGNATURE_LEN, || {
             // The lengths were checked, so the signature decodes: its leaf index names the failure.
-            let signature =
-                xmss::Signature::from_bytes(bytes(signature, signature_len, "signature")?)
-                    .map_err(|e| e.to_string())?;
-            Err(lean_pq::Error::XmssVerify {
-                leaf_index: signature.leaf_index(),
+            let signature = bytes(signature, signature_len, "signature")
+                .and_then(|bytes| xmss::Signature::from_bytes(bytes).map_err(|e| e.to_string()));
+            match signature {
+                Ok(signature) => lean_pq::Error::XmssVerify {
+                    leaf_index: signature.leaf_index(),
+                }
+                .to_string(),
+                Err(error) => error,
             }
-            .to_string())
         })
     })
 }
 
-/// A `verify_raw` result as the C ABI reports it: `invalid()` for a signature that does not verify, else the
-/// argument's error, worded as [`bytes`] and [`array`] word it.
+/// A `verify_raw` result as the C ABI reports it: the error `invalid()` words for a signature that
+/// does not verify, else the argument's error, worded as [`bytes`] and [`array`] word it.
 fn verified(
     result: proved_sphincs::RawVerifyResult,
     (public_key_len, message_len, signature_len): (usize, usize, usize),
     (public_key, signature): (lean_pq::Encoding, lean_pq::Encoding),
     signature_expected: usize,
-    invalid: impl FnOnce() -> Result<(), String>,
+    invalid: impl FnOnce() -> String,
 ) -> Result<(), String> {
     use proved_sphincs::RawVerifyResult::*;
     let null = |name: &str| {
@@ -383,7 +385,7 @@ fn verified(
     };
     match result {
         Valid => Ok(()),
-        InvalidSignature => invalid(),
+        InvalidSignature => Err(invalid()),
         PkNull => null("public key"),
         PkLen => length(public_key, PUBLIC_KEY_LEN, public_key_len),
         MsgNull => null("message"),
@@ -501,7 +503,7 @@ pub unsafe extern "C" fn lpq_sphincs_verify(
             lean_pq::Encoding::SphincsSignature,
         );
         verified(result, lengths, encodings, sphincs::SIGNATURE_LEN, || {
-            Err(lean_pq::Error::SphincsVerify.to_string())
+            lean_pq::Error::SphincsVerify.to_string()
         })
     })
 }
