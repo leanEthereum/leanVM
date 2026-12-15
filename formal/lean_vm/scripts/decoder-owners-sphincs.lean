@@ -1,8 +1,8 @@
 /-
   The input of `scripts/decoder-owners` for leanSPHINCS: the values of `main_loop3` that own the
   names leanSPHINCS's reader reads (`Fast/Sphincs.lean`, `SphincsOwn`) in its link's map (`sphMap`,
-  `B1/Sig/SphincsLinks.lean`), inferred again here as `sphincs_map% 11 361` does (its statements,
-  starting values and reference commands, `sphSegOfM`, `sphPreM`, `sphFuncM`), one line
+  `B1/Sig/SphincsLinks.lean`), inferred again here as `sphincs_map% 11 434` does (its statements,
+  starting values and reference commands, `sphSegOfM`, `sphFnOf`, `sphFuncM`), one line
   `sp_words: …`, and the values of `sp_layer` that own the names a layer's reader reads in its own
   (`slMap`, `B1/Sig/SpLayerLinks.lean`), as `sp_layer_map%` infers it, one line
   `sp_layer_words: …`. `Fast/SphincsTablesCheck.lean` checks the result against the maps. A name no
@@ -17,6 +17,7 @@ public import LeanVM.Guest.Pack.sp_layer.Core
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Sig.XmssInfer
 meta import LeanVM.Guest.B1.Sig.SphincsRef
+meta import LeanVM.Guest.B1.Sig.SphincsLinks
 meta import LeanVM.Guest.B1.Sig.SpLayerRef
 meta import LeanVM.Guest.B1.Sig.SpNameToExpr
 meta import LeanVM.Guest.Fast.Sphincs
@@ -42,16 +43,8 @@ meta def ownerLine {X : Type} [Coded X] (h : Std.HashMap ℕ ℕ) (name : ℕ �
     | none => pure 0
 
 run_meta do
-  -- `sphincs_map% 11 361`'s inference: `main_loop3`'s statements 11 to 361, from the values `sphPreM`
-  let f ← Ref.Elab.decFn ``LeanVM.Guest.Fn.«main_loop3».core
-  let ss := (f.body.drop 11).take (361 - 11)
-  let fq0 : List ℕ :=
-    [365, 1342, 2352, 3362, 4372, 5382, 6392, 7402, 8412, 9422, 10432, 11442, 12452, 13460, 14470, 15480]
-  let pre : List V :=
-    [.n 18, .n 6] ++ (List.range 5).map (fun j => .n (74 + j)) ++ (List.range 3).map (fun j => .n (144 + j)) ++
-      ((List.range 16).flatMap fun ch => (List.range 6).map fun z => .n (fq0.getD ch 0 + z)) ++
-      (List.range 14).map (fun k => .n (19792 + k)) ++ [.n 31]
-  let m : Map SphName := inferA ⟨43, pre, ss ++ [.ret []]⟩ ⟨spPreNames, sphincsRef, []⟩
+  -- `sphincs_map% 11 434`'s inference: `main_loop3`'s statements 11 to 434, from the values `sphPreM`
+  let m : Map SphName := inferA (sphFnOf (← sphSegOfM 11 434)) sphFuncM
   IO.println s!"sp_words: {← ownerLine (ownersOf m) Fast.spWordName Fast.spWordsSize}"
   -- `sp_layer_map%`'s inference: `sp_layer`'s core function against `spLayerRef`
   let ml : Map LName := inferA (← Ref.Elab.decFn ``LeanVM.Guest.Fn.«sp_layer».core) spLayerRef
