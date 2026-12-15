@@ -4,13 +4,13 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Objects;
 
-/** A raw leanSPHINCS signature with the 40-byte public key and 40-byte message it signs. */
-public final class SphincsSignedMessage {
+/** A raw signature with the 40-byte public key and 40-byte message it signs. */
+public final class SignedMessage {
     private final byte[] publicKey;
     private final byte[] message;
     private final byte[] signature;
 
-    public SphincsSignedMessage(byte[] publicKey, byte[] message, byte[] signature) {
+    public SignedMessage(byte[] publicKey, byte[] message, byte[] signature) {
         this.publicKey = Native.requireLength(publicKey, Native.PUBLIC_KEY_LENGTH, "publicKey").clone();
         this.message = Native.requireLength(message, Native.MESSAGE_LENGTH, "message").clone();
         this.signature = Objects.requireNonNull(signature, "signature").clone();
@@ -28,11 +28,10 @@ public final class SphincsSignedMessage {
         return signature.clone();
     }
 
-    /** Appends this entry's {@code pk|msg|sig} record. */
-    void writeRecord(byte[] records, int offset) {
-        if (signature.length != Native.SPHINCS_SIGNATURE_LENGTH) {
-            throw new IllegalArgumentException(
-                "leanSPHINCS signature must be exactly " + Native.SPHINCS_SIGNATURE_LENGTH + " bytes, got " + signature.length);
+    /** Appends this entry's {@code pk|msg|sig} record, requiring a {@code signatureLength}-byte signature. */
+    void writeRecord(byte[] records, int offset, int signatureLength, String scheme) {
+        if (signature.length != signatureLength) {
+            throw new IllegalArgumentException(scheme + " signature must be exactly " + signatureLength + " bytes, got " + signature.length);
         }
         System.arraycopy(publicKey, 0, records, offset, publicKey.length);
         System.arraycopy(message, 0, records, offset + publicKey.length, message.length);
@@ -41,7 +40,7 @@ public final class SphincsSignedMessage {
 
     @Override
     public boolean equals(Object other) {
-        return other instanceof SphincsSignedMessage that
+        return other instanceof SignedMessage that
             && Arrays.equals(publicKey, that.publicKey)
             && Arrays.equals(message, that.message)
             && Arrays.equals(signature, that.signature);
@@ -55,6 +54,6 @@ public final class SphincsSignedMessage {
     @Override
     public String toString() {
         HexFormat hex = HexFormat.of();
-        return "SphincsSignedMessage[publicKey=" + hex.formatHex(publicKey) + ", message=" + hex.formatHex(message) + "]";
+        return "SignedMessage[publicKey=" + hex.formatHex(publicKey) + ", message=" + hex.formatHex(message) + "]";
     }
 }

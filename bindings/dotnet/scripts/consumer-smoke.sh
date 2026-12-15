@@ -83,8 +83,8 @@ using (XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Filled(1), 0, 15))
 using (SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Filled(2)))
 {
     byte[] xmssSignature = xmss.Sign(message, 0);
-    Check(LeanPq.XmssVerify(xmss.GetPublicKey(), message, 0, xmssSignature), "leanXMSS signature must verify");
-    Check(!LeanPq.XmssVerify(xmss.GetPublicKey(), other, 0, xmssSignature), "leanXMSS signature must not verify another message");
+    Check(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmssSignature), "leanXMSS signature must verify");
+    Check(!LeanPq.XmssVerify(xmss.GetPublicKey(), other, xmssSignature), "leanXMSS signature must not verify another message");
     byte[] sphincsSignature = sphincs.Sign(message);
     Check(LeanPq.SphincsVerify(sphincs.GetPublicKey(), message, sphincsSignature), "leanSPHINCS signature must verify");
     Check(!LeanPq.SphincsVerify(sphincs.GetPublicKey(), other, sphincsSignature), "leanSPHINCS signature must not verify another message");
@@ -93,8 +93,8 @@ using (SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Filled(2)))
     SignatureClaim[] sphincsClaims = [new(sphincs.GetPublicKey(), message)];
     using Aggregate aggregate = LeanPq.Aggregate(
         [],
-        [new XmssSignedMessage(xmss.GetPublicKey(), message, 0, xmssSignature)],
-        [new SphincsSignedMessage(sphincs.GetPublicKey(), message, sphincsSignature)]);
+        [new SignedMessage(xmss.GetPublicKey(), message, xmssSignature)],
+        [new SignedMessage(sphincs.GetPublicKey(), message, sphincsSignature)]);
     using Aggregate received = Aggregate.FromBytes(aggregate.ToBytes(), xmssClaims, sphincsClaims);
     Check(received.GetXmssClaims().SequenceEqual(xmssClaims), "aggregate must attest the leanXMSS claim");
     Check(received.GetSphincsClaims().SequenceEqual(sphincsClaims), "aggregate must attest the leanSPHINCS claim");
