@@ -10,11 +10,6 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 ## The rest
 
 - Classical adversaries only, no quantum security.
-- leanXMSS's unforgeability is not proved here: no end statement bounds the probability of a leanXMSS forgery. Its proof is in [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss).
-- leanSPHINCS's unforgeability is not proved here: no end statement bounds the probability of a leanSPHINCS forgery. Its proof is in [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs).
-- Nothing here proves that `Statement/LeanXmss.lean` and `Statement/LeanSphincs.lean` are the schemes those repositories' unforgeability theorems are about: only the known answers and the reference vectors tie them.
-- A pruned leanXMSS key (`LeanXmssExpandedSecretKey::pruned`, which the benchmarks and the tests sign with) is not the specification's key: its public key differs.
-- The leanSPHINCS signer does not count a key's signing requests against `SIGNATURE_LIMIT`: keeping within it is the caller's task.
 - Correctness is not proved for leanXMSS or leanSPHINCS: no end statement says that an honest signature verifies.
 - A statement's digest binds the statement only up to a Keccak-256 collision.
 - The Rust verifier and prover are tested against the Lean, not proved equal to it.
