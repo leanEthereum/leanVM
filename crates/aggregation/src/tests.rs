@@ -840,8 +840,13 @@ impl CraftedKey {
         use lean_xmss::internals::*;
         let values: [Digest; V] =
             std::array::from_fn(|i| chain(&Self::PP, self.e, i, 0, x[i] as usize, self.starts[i]));
-        let parts = [&randomizer[..], values.as_flattened(), self.path.as_flattened()];
-        LeanXmssSignature::from_bytes(self.e, parts.concat().as_slice().try_into().unwrap())
+        let parts = [
+            &self.e.to_le_bytes()[..],
+            &randomizer[..],
+            values.as_flattened(),
+            self.path.as_flattened(),
+        ];
+        LeanXmssSignature::from_bytes(parts.concat().as_slice().try_into().unwrap())
     }
 }
 
@@ -3078,8 +3083,8 @@ fn malformed_raw_signatures_are_errors() {
         .expect("some randomizer fails the codeword");
     // The randomizer, zero chain values, a zero path, at leaf index 0.
     let mut bytes = [0; lean_xmss::SIG_SIZE];
-    bytes[..lean_xmss::internals::RANDOMIZER_LEN].copy_from_slice(&randomizer);
-    let xmss = vec![(pk, message, LeanXmssSignature::from_bytes(0, &bytes))];
+    bytes[4..4 + lean_xmss::internals::RANDOMIZER_LEN].copy_from_slice(&randomizer);
+    let xmss = vec![(pk, message, LeanXmssSignature::from_bytes(&bytes))];
 
     let (public_key, signed, signature) = get_lean_sphincs_signers::<StableProver>(1).pop().expect("one signer");
     // The bottom layer's counter follows the randomizer and the FORS openings.
