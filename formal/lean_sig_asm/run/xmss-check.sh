@@ -72,7 +72,7 @@ link_xmss_elf() {
   shift
   clang --target="$arch-unknown-linux-musl" "$@" -c "$native/rustc/asm/signatures-$arch.s" -o "$tmp/sig_xmss_$arch.o"
   "$llvm_objcopy" --keep-global-symbol=xmss_verify --set-symbol-visibility=xmss_verify=hidden "$tmp/sig_xmss_$arch.o"
-  printf 'int xmss_verify(void*,void*,void*,unsigned); int _start(void){return xmss_verify(0,0,0,0);}\n' |
+  printf 'int xmss_verify(void*,void*,void*); int _start(void){return xmss_verify(0,0,0);}\n' |
     clang --target="$arch-unknown-linux-musl" -x c -c - -o "$tmp/main_xmss_$arch.o"
   "$rust_lld" -flavor gnu --no-relax -o "$tmp/xmss_$arch" "$tmp/main_xmss_$arch.o" "$tmp/sig_xmss_$arch.o"
 }
@@ -123,7 +123,7 @@ expect_reject() {
 echo "=== 4. check-linked-elf-xmss-{arm,x64} --no-wrappers ==="
 "$bin/check-linked-elf-xmss-arm" --no-wrappers "$tmp/xmss_aarch64"
 # x86-64: a shared library with a read-only GOT, called from `entry`.
-printf 'int xmss_verify(void*,void*,void*,unsigned); int entry(void*a,void*b,void*c,unsigned e){return xmss_verify(a,b,c,e);}\n' |
+printf 'int xmss_verify(void*,void*,void*); int entry(void*a,void*b,void*c){return xmss_verify(a,b,c);}\n' |
   clang --target=x86_64-unknown-linux-musl -fPIC -x c -c - -o "$tmp/entry_xmss_x86_64.o"
 "$rust_lld" -flavor gnu --no-relax -shared -z relro -z now -o "$tmp/libxmss_x86_64.so" \
   "$tmp/entry_xmss_x86_64.o" "$tmp/sig_xmss_x86_64.o"
@@ -133,16 +133,16 @@ expect_reject 'xmss_verify_bool' "$bin/check-linked-elf-xmss-arm" "$tmp/xmss_aar
 expect_reject 'xmss_verify_bool' "$bin/check-linked-elf-xmss-x64" "$tmp/libxmss_x86_64.so"
 
 # Exported entries that call both wrappers, `xmss_verify_bool` only, and `xmss_verify_checked` only.
-decls='unsigned long xmss_verify_bool(const unsigned char*, const unsigned char*, const unsigned char*, unsigned);
+decls='unsigned long xmss_verify_bool(const unsigned char*, const unsigned char*, const unsigned char*);
 unsigned long xmss_verify_checked(const unsigned char*, unsigned long, const unsigned char*, unsigned long,
-                                  const unsigned char*, unsigned long, unsigned);
+                                  const unsigned char*, unsigned long);
 #define ARGS const unsigned char *pk, unsigned long pkl, const unsigned char *m, unsigned long ml, \
-             const unsigned char *s, unsigned long sl, unsigned e
+             const unsigned char *s, unsigned long sl
 '
-caller_all='int entry(ARGS) { if (xmss_verify_checked(pk, pkl, m, ml, s, sl, e) != 0) return 1;
-  return xmss_verify_bool(pk, m, s, e) == 1 ? 0 : 1; }'
-caller_bool='int entry(ARGS) { (void)pkl; (void)ml; (void)sl; return xmss_verify_bool(pk, m, s, e) == 1 ? 0 : 1; }'
-caller_checked='int entry(ARGS) { return xmss_verify_checked(pk, pkl, m, ml, s, sl, e) != 0; }'
+caller_all='int entry(ARGS) { if (xmss_verify_checked(pk, pkl, m, ml, s, sl) != 0) return 1;
+  return xmss_verify_bool(pk, m, s) == 1 ? 0 : 1; }'
+caller_bool='int entry(ARGS) { (void)pkl; (void)ml; (void)sl; return xmss_verify_bool(pk, m, s) == 1 ? 0 : 1; }'
+caller_checked='int entry(ARGS) { return xmss_verify_checked(pk, pkl, m, ml, s, sl) != 0; }'
 printf '{ global: entry; local: *; };\n' >"$tmp/entry.ver"
 
 # link_shared ARCH OUT OBJECT...: a shared library that exports `entry` only, with a read-only GOT.
@@ -195,12 +195,12 @@ both_src='#define P(f) __leanvm_proved_##f
              const unsigned char *s, unsigned long sl
 unsigned long P(sphincs_verify_bool)(const unsigned char*, const unsigned char*, const unsigned char*);
 unsigned long P(sphincs_verify_checked)(ARGS);
-unsigned long P(xmss_verify_bool)(const unsigned char*, const unsigned char*, const unsigned char*, unsigned);
-unsigned long P(xmss_verify_checked)(ARGS, unsigned);
-int entry(int xmss, ARGS, unsigned e) {
+unsigned long P(xmss_verify_bool)(const unsigned char*, const unsigned char*, const unsigned char*);
+unsigned long P(xmss_verify_checked)(ARGS);
+int entry(int xmss, ARGS) {
   if (xmss) {
-    if (P(xmss_verify_checked)(pk, pkl, m, ml, s, sl, e) != 0) return 1;
-    return P(xmss_verify_bool)(pk, m, s, e) == 1 ? 0 : 1;
+    if (P(xmss_verify_checked)(pk, pkl, m, ml, s, sl) != 0) return 1;
+    return P(xmss_verify_bool)(pk, m, s) == 1 ? 0 : 1;
   }
   if (P(sphincs_verify_checked)(pk, pkl, m, ml, s, sl) != 0) return 1;
   return P(sphincs_verify_bool)(pk, m, s) == 1 ? 0 : 1;
