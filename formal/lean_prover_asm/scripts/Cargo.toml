@@ -1,0 +1,5 @@
+# lean_prover_asm's Rust helpers, each built against this repository's crates (`../../..`). Not a member of leanVM's
+# workspace; leanVM's crates still inherit that one's settings.
+[workspace]
+resolver = "3"
+members = ["transcript-kat"]
