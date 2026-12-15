@@ -43,11 +43,10 @@ xmss_verify_checked:
 	je	.LBB1_3
 	testq	%r8, %r8
 	je	.LBB1_11
-	cmpq	$2260, %r9
+	cmpq	$2264, %r9
 	jne	.LBB1_3
 	pushq	%rax
 	.cfi_def_cfa_offset 16
-	movl	16(%rsp), %ecx
 	movq	%rdx, %rsi
 	movq	%r8, %rdx
 	callq	*xmss_verify@GOTPCREL(%rip)
