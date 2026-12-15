@@ -38,12 +38,9 @@ pub(super) fn claim_list_digest(claims: impl IntoIterator<Item = [F192; CLAIM_CE
 /// The cells a claim of either scheme has in a list, 80 bytes, 16 a cell: its key's root, its public parameter `P`,
 /// then the message ([`claim_cells`]).
 pub(super) const CLAIM_CELLS: usize = 5;
-/// What the guest hints for a raw signature's claim ([`claim_hint`]): `P`'s five 32-bit words, the root's last four
-/// bytes, its first two limbs, the message's five limbs.
+/// The cells the guest hints for a raw signature's claim ([`claim_hint`]). The guest reads `h[0..6]`, the 32-bit
+/// values, each as a value slot's second cell, and `h[6..13]` in `K`, in pairs and the last beside an edge cell.
 pub(super) const CLAIM_HINT: usize = 13;
-// The guest's layout assumes it: `h[0..6]` the 32-bit words, each a value slot's second cell, and `h[6..13]` in `K`,
-// in pairs and the last beside an edge cell.
-const _: () = assert!(CLAIM_HINT == 13);
 
 /// A hash value's bytes, a root or a public parameter.
 type Value = [u8; 20];

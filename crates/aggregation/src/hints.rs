@@ -93,16 +93,11 @@ pub(super) fn digit_hints(codeword: &[u8], group: usize, base: usize) -> Vec<F19
     codeword.chunks(group).map(|digits| count(index(digits))).collect()
 }
 
-/// A 20-byte value as a slot: two cells holding its bytes, zero past them.
+/// A 20-byte value as a slot: two cells holding its bytes, zero past them. The guest reads a randomizer as one too.
 pub(super) fn value_slot(value: &[u8; lx::N]) -> [F192; 2] {
     [pack_16_bytes(value), low_limb(&value[16..])]
 }
 const _: () = assert!(lx::N == 20 && lean_sphincs::internals::N == 20);
-
-/// A randomizer as the guest hints it: its first 16 bytes as a cell, then its last four in K.
-pub(super) fn randomizer_hint(r: &[u8; lx::N]) -> Vec<F192> {
-    vec![pack_16_bytes(r), low_limb(&r[16..])]
-}
 
 /// Slots, in order: a key's chain starts (one `wots_chain` entry; a chain at the top digit's start is its end), or a
 /// path's siblings from the leaf's level up.
@@ -206,7 +201,7 @@ pub(super) fn lean_xmss_hints(
     let (grid, edge) = key_stream(chain_ends(pp, e, &x, values).as_flattened());
     let hints: SubHints = vec![
         ("lx_claim", lean_xmss_claim_hint(&(*pk, *message))),
-        ("lx_rand", randomizer_hint(sig_randomizer(sig))),
+        ("lx_rand", value_slot(sig_randomizer(sig)).to_vec()),
         ("lx_stream_edge", edge.to_vec()),
         ("lx_index", windows.clone().map(|x| F192::new(x, 0, 0)).collect()),
         (
@@ -305,7 +300,7 @@ pub(super) fn lean_sphincs_hints_at(
         .collect();
     let mut hints: SubHints = vec![
         ("sp_claim", lean_sphincs_claim_hint(&(*pk, *message))),
-        ("sp_rand", randomizer_hint(r)),
+        ("sp_rand", value_slot(r).to_vec()),
         ("sp_junk", junk),
         ("sp_edges", edges),
         ("sp_index", index),
