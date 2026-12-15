@@ -64,7 +64,7 @@ theorem loop2_split : (fn% «main_loop2»).body = l2Pre ++ (l2Seg ++ l2Post) :=
 noncomputable def l2Fn : Fn := { fn% «main_loop2» with body := l2Pre ++ l2Post }
 
 def l3Ok (fn : Fn) : Bool :=
-  loopShapeF fn fn_idx% «main_loop2» && decide (fn.params.length = 6) &&
+  loopShapeF fn fn_idx% «main_loop2» && decide (fn.params.length = 5) &&
     rcBoundOk (atomsIn (loopPre fn)) (.n (val% «main_loop2» "idx")) (.n (val% «main_loop2» "lx_slots_g")) &&
     isMul (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s2#0")) (.n (val% «main_loop2» "cover")) (.n (val% «main_loop2» "idx")) &&
     (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop2» "xi")) (.n (val% «main_loop2» "s2#0")) 0) &&

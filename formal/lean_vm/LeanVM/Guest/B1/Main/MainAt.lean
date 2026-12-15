@@ -404,7 +404,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         rw [hv.g65, hO (by decide), hO (by decide), hO (by decide)]; rfl
       · rw [(q4 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "s43#2")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table"))] = _
-        rw [hv.g378, hO (by decide), hv.v40, hO (by decide), hO (by decide), hv.w43]; rfl
+        rw [hv.g378, hO (by decide), hv.v40, hO (by decide), hO (by decide)]; rfl
       · rw [(q5 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "s44#2")), σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "sp_cover")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "s44#4"))] = _
         rw [hv.g381, hO (by decide), hv.v41, hv.v67, hO (by decide), hO (by decide), hv.w44]; rfl
