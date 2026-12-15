@@ -13,7 +13,10 @@ that it is), and `host` is the `Host` that `mkArmHost` builds from it, the host 
 `LinkedElfVerifyConfined .all`.
 `hypotheses_hold_together` shows that on this one host the hypotheses of `VerifyCorrect`,
 `WrapperBoolCorrect`, `WrapperCheckedInvalid` and `WrapperCheckedValidCorrect` (with their `Placed`
-hypotheses) all hold for concrete entry states, so none of these theorems is vacuous there.
+hypotheses) all hold for concrete entry states, so none of these theorems is vacuous there: the
+entry states carry a leaf index in `X3` (`xmss_verify`, `xmss_verify_bool`) or `X6`
+(`xmss_verify_checked`). `theorems_apply` applies every field of `XmssAsm.Arm.theorems_hold` to those
+hypotheses.
 -/
 
 public section
@@ -29,8 +32,8 @@ abbrev spec : ArmElfSpec := xmssArmElfSpecFor .all
 /-- The layout that `checkLinkedElfArm spec` finds in the AArch64 library of `xmss_verify` and its
 wrappers. -/
 def lay : ArmElfLayout where
-  codeAddrs := [0x12aa4, 0x10898, 0x108e4, 0x13b88, 0x14004, 0x1416c, 0x13f18, 0x107c4, 0x107e0]
-  rodataAddrs := [0x338, 0x453]
+  codeAddrs := [0x12b44, 0x1088c, 0x108d8, 0x14078, 0x144f4, 0x1465c, 0x14408, 0x107b4, 0x107d0]
+  rodataAddrs := [0x338, 0x43d]
 
 /-- The layout passes the structural checks of `verifyArmElf`. -/
 theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
@@ -42,7 +45,7 @@ private theorem rcAddr : roundConstsAddr = (0x338 : BitVec 64) :=
   (congrArg Int64.toBitVec ((ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).2 0 (by decide))).trans
     (by decide)
 
-private theorem fcAddr : framedContextAddr = (0x453 : BitVec 64) :=
+private theorem fcAddr : framedContextAddr = (0x43d : BitVec 64) :=
   (congrArg Int64.toBitVec ((ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).2 1 (by decide))).trans
     (by decide)
 
@@ -50,6 +53,8 @@ private def sp : UInt64 := 0x70000000
 private def pk : UInt64 := 0x10000000
 private def msg : UInt64 := 0x10001000
 private def sig : UInt64 := 0x10002000
+/-- A leaf index, the low 32 bits of its argument register. -/
+private def leaf : UInt64 := 5
 private def pkV : Vector UInt8 pkSize := Vector.replicate pkSize 0
 private def msgV : Vector UInt8 msgSize := Vector.replicate msgSize 0
 private def sigV : Vector UInt8 sigSize := Vector.replicate sigSize 0
@@ -58,7 +63,7 @@ private def sigV : Vector UInt8 sigSize := Vector.replicate sigSize 0
 `lay`, and zero inputs. -/
 private def d1 : DataMem := storeBytes {} (sp.toBitVec - BitVec.ofNat 64 wrapperStackSize) (List.replicate wrapperStackSize 0)
 private def d2 : DataMem := storeBytes d1 (0x338 : BitVec 64) roundConstsBytes
-private def d3 : DataMem := storeBytes d2 (0x453 : BitVec 64) framedContextBytes
+private def d3 : DataMem := storeBytes d2 (0x43d : BitVec 64) framedContextBytes
 private def d4 : DataMem := storeBytes d3 pk.toBitVec pkV.toList
 private def d5 : DataMem := storeBytes d4 msg.toBitVec msgV.toList
 private def dm : DataMem := storeBytes d5 sig.toBitVec sigV.toList
@@ -79,15 +84,15 @@ private theorem retOutside (s : MachineData) (h : s.regs.X30 = retEnd) :
 
 /-- Entry state of `xmss_verify` and `xmss_verify_bool`. -/
 private def sv : MachineData :=
-  { regs := { SP := sp, X0 := pk, X1 := msg, X2 := sig, X30 := retEnd },
+  { regs := { SP := sp, X0 := pk, X1 := msg, X2 := sig, X3 := leaf, X30 := retEnd },
     dmem := dm }
 /-- Entry state of `xmss_verify_checked` with valid arguments. -/
 private def sc : MachineData :=
-  { regs := { SP := sp, X0 := pk, X1 := 36, X2 := msg, X3 := 36, X4 := sig, X5 := 1894, X30 := retEnd },
+  { regs := { SP := sp, X0 := pk, X1 := 40, X2 := msg, X3 := 40, X4 := sig, X5 := 2260, X6 := leaf, X30 := retEnd },
     dmem := dm }
 /-- Entry state of `xmss_verify_checked` with a null public key. -/
 private def si : MachineData :=
-  { regs := { SP := sp, X0 := 0, X1 := 36, X2 := msg, X3 := 36, X4 := sig, X5 := 1894, X30 := retEnd },
+  { regs := { SP := sp, X0 := 0, X1 := 40, X2 := msg, X3 := 40, X4 := sig, X5 := 2260, X30 := retEnd },
     dmem := dm }
 
 private theorem sv_dmem : sv.dmem = dm := by simp only [sv]
@@ -96,26 +101,26 @@ private theorem sc_dmem : sc.dmem = dm := by simp only [sc]
 private theorem sc_sp : sc.regs.SP = sp := by simp only [sc]
 
 private theorem rcLen : roundConstsBytes.length = 192 := by decide +kernel
-private theorem fcLen : framedContextBytes.length = 24 := by decide +kernel
+private theorem fcLen : framedContextBytes.length = 16 := by decide +kernel
 
 private theorem bytes :
     HoldsAt dm (sp.toBitVec - BitVec.ofNat 64 wrapperStackSize) (List.replicate wrapperStackSize 0) ∧
     HoldsAt dm (0x338 : BitVec 64) roundConstsBytes ∧
-    HoldsAt dm (0x453 : BitVec 64) framedContextBytes ∧
+    HoldsAt dm (0x43d : BitVec 64) framedContextBytes ∧
     HoldsAt dm pk.toBitVec pkV.toList ∧ HoldsAt dm msg.toBitVec msgV.toList ∧
     HoldsAt dm sig.toBitVec sigV.toList := by
   have hrcLen := rcLen
   have hfcLen := fcLen
-  have hpkL : pkV.toList.length = 36 := by simp [pkV]
-  have hmsgL : msgV.toList.length = 36 := by simp [msgV]
-  have hsigL : sigV.toList.length = 1894 := by simp [sigV]
-  have hz : (List.replicate wrapperStackSize (0 : UInt8)).length = 5792 := List.length_replicate
-  have hstk : (sp.toBitVec - BitVec.ofNat 64 wrapperStackSize).toNat = 0x70000000 - 5792 := by decide
+  have hpkL : pkV.toList.length = 40 := by simp [pkV]
+  have hmsgL : msgV.toList.length = 40 := by simp [msgV]
+  have hsigL : sigV.toList.length = 2260 := by simp [sigV]
+  have hz : (List.replicate wrapperStackSize (0 : UInt8)).length = 7216 := List.length_replicate
+  have hstk : (sp.toBitVec - BitVec.ofNat 64 wrapperStackSize).toNat = 0x70000000 - 7216 := by decide
   have hpk : pk.toBitVec.toNat = 0x10000000 := rfl
   have hmsg : msg.toBitVec.toNat = 0x10001000 := rfl
   have hsig : sig.toBitVec.toNat = 0x10002000 := rfl
   have a1 : (0x338 : BitVec 64).toNat = 0x338 := rfl
-  have a2 : (0x453 : BitVec 64).toNat = 0x453 := rfl
+  have a2 : (0x43d : BitVec 64).toNat = 0x43d := rfl
   -- Each fact: written by one store, kept by every later store to a disjoint range.
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · have b : HoldsAt d1 _ _ := holdsAt_storeBytes _ _ _ (by omega)
@@ -147,22 +152,22 @@ wrapper stack. -/
 private theorem stackOk (s : MachineData) (hd : s.dmem = dm) (hr : s.regs.SP = sp) (n : Nat)
     (hn : n ≤ wrapperStackSize) : StackOk s n := by
   obtain ⟨hlowB, -⟩ := bytes
-  have hn' : n ≤ 5792 := hn
+  have hn' : n ≤ 7216 := hn
   refine ⟨by rw [hr]; decide, by rw [hr]; change n ≤ 0x70000000; omega, fun i hi => ?_⟩
   rw [hr, hd]
   have hk : wrapperStackSize - n + i < (List.replicate wrapperStackSize (0 : UInt8)).length := by
     rw [List.length_replicate]; omega
   have heq : sp.toBitVec - BitVec.ofNat 64 n + BitVec.ofNat 64 i =
       (sp.toBitVec - BitVec.ofNat 64 wrapperStackSize) + BitVec.ofNat 64 (wrapperStackSize - n + i) := by
-    rw [hspv, show wrapperStackSize = 5792 from rfl]; bv_omega
+    rw [hspv, show wrapperStackSize = 7216 from rfl]; bv_omega
   rw [heq, hlowB _ hk]; rfl
 
 /-- A range below the wrapper stack or from `sp` up is apart from the `n` bytes below `sp`. -/
 private theorem apart (s : MachineData) (hr : s.regs.SP = sp) (a : BitVec 64) (len n : Nat)
     (hn : n ≤ wrapperStackSize)
-    (hap : a.toNat + len ≤ 0x70000000 - 5792 ∨ 0x70000000 ≤ a.toNat) :
+    (hap : a.toNat + len ≤ 0x70000000 - 7216 ∨ 0x70000000 ≤ a.toNat) :
     Apart a len (stackBottom s n) n := by
-  have hn' : n ≤ 5792 := hn
+  have hn' : n ≤ 7216 := hn
   have h : (sp.toBitVec - BitVec.ofNat 64 n).toNat = 0x70000000 - n := by
     rw [hspv]; bv_omega
   unfold stackBottom; rw [hr]; unfold Apart; rw [h]; omega
@@ -171,14 +176,14 @@ private theorem apart (s : MachineData) (hr : s.regs.SP = sp) (a : BitVec 64) (l
 `xmss_verify`. -/
 private theorem rbuf (s : MachineData) (hd : s.dmem = dm) (hr : s.regs.SP = sp) (a : BitVec 64)
     (bs : List UInt8) (hb : HoldsAt dm a bs) (hno : a.toNat + bs.length ≤ 2 ^ 64)
-    (hap : a.toNat + bs.length ≤ 0x70000000 - 5792 ∨ 0x70000000 ≤ a.toNat) :
+    (hap : a.toNat + bs.length ≤ 0x70000000 - 7216 ∨ 0x70000000 ≤ a.toNat) :
     ReadOnlyBuf s.dmem a bs s xmssStackSize :=
   ⟨by rw [hd]; exact hb, hno, apart s hr a bs.length xmssStackSize (by decide) hap⟩
 
 /-- The same buffer is a read-only buffer for a wrapper. -/
 private theorem wbuf (s : MachineData) (hd : s.dmem = dm) (hr : s.regs.SP = sp) (a : BitVec 64)
     (bs : List UInt8) (hb : HoldsAt dm a bs) (hno : a.toNat + bs.length ≤ 2 ^ 64)
-    (hap : a.toNat + bs.length ≤ 0x70000000 - 5792 ∨ 0x70000000 ≤ a.toNat) :
+    (hap : a.toNat + bs.length ≤ 0x70000000 - 7216 ∨ 0x70000000 ≤ a.toNat) :
     WrapperReadOnlyBuf s.dmem a bs s :=
   ⟨by rw [hd]; exact hb, hno, apart s hr a bs.length wrapperStackSize (Nat.le_refl _) hap⟩
 
@@ -235,15 +240,15 @@ theorem hypotheses_hold_together :
   obtain ⟨_, hB⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 7 (by decide)
   obtain ⟨_, hC⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 8 (by decide)
   obtain ⟨-, hrc, hfc, hpkB, hmsgB, hsigB⟩ := bytes
-  have hpkL : pkV.toList.length = 36 := by simp [pkV]
-  have hmsgL : msgV.toList.length = 36 := by simp [msgV]
-  have hsigL : sigV.toList.length = 1894 := by simp [sigV]
+  have hpkL : pkV.toList.length = 40 := by simp [pkV]
+  have hmsgL : msgV.toList.length = 40 := by simp [msgV]
+  have hsigL : sigV.toList.length = 2260 := by simp [sigV]
   have hrcN : (0x338 : BitVec 64).toNat + roundConstsBytes.length ≤ 2 ^ 64 := by rw [rcLen]; decide
-  have hrcA : (0x338 : BitVec 64).toNat + roundConstsBytes.length ≤ 0x70000000 - 5792 ∨
+  have hrcA : (0x338 : BitVec 64).toNat + roundConstsBytes.length ≤ 0x70000000 - 7216 ∨
       0x70000000 ≤ (0x338 : BitVec 64).toNat := by rw [rcLen]; decide
-  have hfcN : (0x453 : BitVec 64).toNat + framedContextBytes.length ≤ 2 ^ 64 := by rw [fcLen]; decide
-  have hfcA : (0x453 : BitVec 64).toNat + framedContextBytes.length ≤ 0x70000000 - 5792 ∨
-      0x70000000 ≤ (0x453 : BitVec 64).toNat := by rw [fcLen]; decide
+  have hfcN : (0x43d : BitVec 64).toNat + framedContextBytes.length ≤ 2 ^ 64 := by rw [fcLen]; decide
+  have hfcA : (0x43d : BitVec 64).toNat + framedContextBytes.length ≤ 0x70000000 - 7216 ∨
+      0x70000000 ≤ (0x43d : BitVec 64).toNat := by rw [fcLen]; decide
   -- Each `RetOutside` list is a sublist of the one `retOutside` proves.
   have hret : ∀ (s : MachineData), s.regs.X30 = retEnd → ∀ Fs : List (List Directive),
       (∀ F ∈ Fs, F ∈ Wrapper.XmssBool.code :: Wrapper.XmssChecked.code :: verifyCodes) → RetOutside s Fs :=
@@ -272,6 +277,26 @@ theorem hypotheses_hold_together :
     · exact wbuf sc sc_dmem sc_sp _ _ hmsgB (by rw [hmsgL]; decide) (by rw [hmsgL]; decide)
     · exact wbuf sc sc_dmem sc_sp _ _ hsigB (by rw [hsigL]; decide) (by rw [hsigL]; decide)
 
+/-- **Every end theorem applies on the host.** Each field of `XmssAsm.Arm.theorems_hold`, including
+`WrapperCheckedInvalid` and `WrapperCheckedInvalidCorrect` on the rejected arguments, applies to the
+entry states of `hypotheses_hold_together` and gives its conclusion. -/
+theorem theorems_apply : True := by
+  obtain ⟨kV, kMc, kMs, kK, kU, kF, kH, kB, kC, hV, hMc, hMs, hK, hU, hF, hH, hB, hC,
+    ⟨pk1, msg1, sig1, s1, a0, a1, a2, a3, a4, a5, a6⟩,
+    ⟨pk2, msg2, sig2, s2, b0, b1, b2, b3, b4, b5, b6⟩,
+    ⟨s3, errCode, c0, c1⟩,
+    ⟨pk4, msg4, sig4, s4, d0, dv, d1, d2, d3, d4, d5, d6⟩⟩ := hypotheses_hold_together
+  have t := _root_.XmssAsm.Arm.theorems_hold
+  have h1 := t.verifyCorrect hV hMc hMs hK hU hF hH pk1 msg1 sig1 s1 a0 a1 a2 a3 a4 a5 a6
+  have ⟨_, h2⟩ := t.verifyConfined hV hMc hMs hK hU hF hH pk1 msg1 sig1 s1 a0 a1 a2 a3 a4 a5 a6
+  have h3 := t.wrapperBoolCorrect hB hV hMc hMs hK hU hF hH pk2 msg2 sig2 s2 b0 b1 b2 b3 b4 b5 b6
+  have ⟨_, h4⟩ := t.wrapperBoolConfined hB hV hMc hMs hK hU hF hH pk2 msg2 sig2 s2 b0 b1 b2 b3 b4 b5 b6
+  have ⟨_, h5⟩ := t.wrapperCheckedInvalid hC s3 c0 errCode c1
+  have h6 := t.wrapperCheckedInvalidCorrect hC s3 c0 errCode c1
+  have h7 := t.wrapperCheckedValidCorrect hC hV hMc hMs hK hU hF hH pk4 msg4 sig4 s4 d0 dv d1 d2 d3 d4 d5 d6
+  have ⟨_, h8⟩ := t.wrapperCheckedValidConfined hC hV hMc hMs hK hU hF hH pk4 msg4 sig4 s4 d0 dv d1 d2 d3 d4 d5 d6
+  trivial
+
 end XmssAsm.Witness.Arm
 
 end
@@ -279,3 +304,7 @@ end
 /-- info: 'XmssAsm.Witness.Arm.hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms XmssAsm.Witness.Arm.hypotheses_hold_together
+
+/-- info: 'XmssAsm.Witness.Arm.theorems_apply' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms XmssAsm.Witness.Arm.theorems_apply

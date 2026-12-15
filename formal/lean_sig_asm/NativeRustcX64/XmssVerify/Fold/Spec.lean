@@ -3,13 +3,13 @@ module
 public import NativeRustcX64.XmssVerify.Fold.Cmp
 
 /-!
-# The fold (x86-64): `b51` to `b77`, then the epilogue
+# The fold (x86-64): `b51` to `b79`, then the epilogue
 
 `b51` and `b52` (`start`) take `Run.AtFold leaf` to `AtLevel 0 leaf` at `b53`. A level (`level`:
 `head`, `hash`, then the loop's end `b58`, `tail`) takes `AtLevel z cur` at `b53` to
 `AtLevel (z + 1) (Run.foldStep cur z)` at `b53`, or after the last level to the node in its
 places at `b59` (`AtCmp`). By induction on the levels left (`loop`), from the leaf the fold
-reaches `Run.foldUpTo leaf 32`, the root (`Fold.root_eq`); `b59` to `b77` compare it with the
+reaches `Run.foldUpTo leaf 32`, the root (`Fold.root_eq`); `b59` to `b79` compare it with the
 key's root and return the comparison through the epilogue (`cmp`). **`fold_spec`**.
 -/
 

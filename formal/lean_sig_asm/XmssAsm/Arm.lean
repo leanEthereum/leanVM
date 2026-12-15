@@ -22,10 +22,10 @@ namespace XmssAsm.Arm
 open XmssAsm.Statement XmssAsm.Statement.Arm XmssAsm.Statement.BinaryArm
 open NativeRustcArm NativeRustcArm.BinaryBridge
 
-/-- The first 24 bytes of the table rustc's data holds at the framed context's label are those of
+/-- The first 16 bytes of the table rustc's data holds at the framed context's label are those of
 the model's `FRAME`. -/
-private theorem framedContextBytes_eq : framedContextBytes = NativeRustc.Xmss.frame.take 24 :=
-  congrArg (·.take 24) (tableAt_of_dataAt XmssVerifyProof.framedContext_data)
+private theorem framedContextBytes_eq : framedContextBytes = NativeRustc.Xmss.frame.take 16 :=
+  congrArg (·.take 16) (tableAt_of_dataAt XmssVerifyProof.framedContext_data)
 
 private theorem frame_sameOutside {initDmem d₁' d₂ : Mem 64} {regs : List (BitVec 64 × Nat)} {P : BitVec 64 → Prop}
     (hframe : NativeRustc.MemFrame (NativeRustc.restrictMemory initDmem regs) initDmem d₁' d₂)

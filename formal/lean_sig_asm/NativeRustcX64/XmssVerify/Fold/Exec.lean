@@ -9,7 +9,7 @@ public meta import NativeRustcX64.XmssVerify.Fold.State
 # The fold's blocks, run by the symbolic executor (x86-64)
 
 `b51`, `b52` from `plainS`; the loop head `b53` from `levelS`; `b54` to `b57` from `hashS`; the
-loop's end `b58` and the comparison `b59` to `b77` from `plainS`.
+loop's end `b58` and the comparison `b59` to `b79` from `plainS`.
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Fold
@@ -46,5 +46,7 @@ sym_block run_b74 := exec b74 plainS
 sym_block run_b75 := exec b75 plainS
 sym_block run_b76 := exec b76 plainS
 sym_block run_b77 := exec b77 plainS
+sym_block run_b78 := exec b78 plainS
+sym_block run_b79 := exec b79 plainS
 
 end NativeRustcX64.XmssVerifyProof.Fold
