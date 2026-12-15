@@ -178,7 +178,10 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
   already in weak head normal form, so nothing evaluates it: after `n` steps it is a chain `n` deep,
   and the kernel compares such chains term by term in its caches, quadratic in the walk. Pass it
   through `Nat.rec` on `Nat.succ v` (the emitter's `nseqK`), whose minor premise receives the
-  literal predecessor.
+  literal predecessor. A count that a walk decrements at each step and hands on as a term
+  (`Nat.sub n 1`) is such a chain too, and on a long walk the kernel's cost per step grows with its
+  depth: force it every few thousand steps at least (`Emit.chunksOk` forces its count at each
+  chunk).
 * **Take a state or a carried tuple apart by `casesOn`.** A field built as a projection of the
   previous state (`{ st with n := st.n + 1 }`) grows a chain that the kernel reduces again at each
   read; likewise a pending record read as `q.1`, `q.2.1` (`CodeK.lean`'s `pendJ`) passes projection

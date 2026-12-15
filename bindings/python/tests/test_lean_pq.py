@@ -4,18 +4,23 @@ import sys
 import py_lean_pq as lpq
 import pytest
 
-MESSAGE = b"\x42" * 36
-OTHER_MESSAGE = b"\x43" * 36
+MESSAGE = b"\x42" * 40
+OTHER_MESSAGE = b"\x43" * 40
 
 
 def test_xmss_signs_and_verifies():
     key = lpq.XmssSecretKey.from_seed_pruned(b"\x01" * 32, 4, 9)
     signature = key.sign(MESSAGE, 7)
-    assert len(signature) == 1894
+    assert len(signature) == 2264
 
     assert lpq.xmss_verify(key.public_key, MESSAGE, signature) is None
     with pytest.raises(lpq.LeanPqError):
         lpq.xmss_verify(key.public_key, OTHER_MESSAGE, signature)
+    # The signature's first four bytes are its leaf index, little-endian: another one does not verify.
+    assert int.from_bytes(signature[:4], "little") == 7
+    moved = (8).to_bytes(4, "little") + signature[4:]
+    with pytest.raises(lpq.LeanPqError, match="at leaf index 8 does not verify"):
+        lpq.xmss_verify(key.public_key, MESSAGE, moved)
 
     # The key signs at its range only, and an empty range is refused.
     assert key.leaf_indices == (4, 9)
@@ -42,7 +47,7 @@ def test_xmss_signs_at_the_last_leaf_index():
 def test_sphincs_signs_and_verifies():
     key = lpq.SphincsSecretKey.from_seed(b"\x02" * 32)
     signature = key.sign(MESSAGE)
-    assert len(signature) == 5646
+    assert len(signature) == 6772
 
     assert lpq.sphincs_verify(key.public_key, MESSAGE, signature) is None
     with pytest.raises(lpq.LeanPqError):
@@ -91,8 +96,8 @@ def test_xmss_key_loads_from_its_tree_cache():
 
 
 def test_aggregates_both_schemes_recursively():
-    first = b"\x11" * 36
-    second = b"\x22" * 36
+    first = b"\x11" * 40
+    second = b"\x22" * 40
     xmss_key = lpq.XmssSecretKey.from_seed_pruned(b"\x05" * 32, 0, 15)
     sphincs_key = lpq.SphincsSecretKey.from_seed(b"\x06" * 32)
 
@@ -145,9 +150,9 @@ def test_aggregates_both_schemes_recursively():
     assert only.xmss_claims == [xmss_claims[0]]
     assert only.sphincs_claims == []
     with pytest.raises(lpq.LeanPqError, match="not covered by the inputs"):
-        lpq.aggregate(children=[root], xmss_claims=[(xmss_key.public_key, b"\x33" * 36)])
+        lpq.aggregate(children=[root], xmss_claims=[(xmss_key.public_key, b"\x33" * 40)])
 
-    with pytest.raises(ValueError, match="message must be exactly 36 bytes"):
+    with pytest.raises(ValueError, match="message must be exactly 40 bytes"):
         lpq.Aggregate.from_bytes(proof, [(xmss_key.public_key, b"\x11")])
 
 
@@ -158,6 +163,12 @@ def test_aggregating_nothing_fails():
 
 def test_exports_the_protocol_version():
     assert isinstance(lpq.PROTOCOL_VERSION, int) and lpq.PROTOCOL_VERSION >= 1
+
+
+def test_version_is_the_distributions():
+    from importlib.metadata import version
+
+    assert lpq.__version__ == version("py-lean-pq")
 
 
 def test_warms_memory():

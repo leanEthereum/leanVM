@@ -19,7 +19,7 @@ open SphincsAsm.Statement
 
 /-- Specification of `sphincs_verify_checked`'s pointer and length checks before calling
 `sphincs_verify`: returns `some code` (`2..7`) when an input pointer/length is rejected, or
-`none` when all three lengths match (`pkSize`, `msgSize`, `sigSize`: 36, 36, 5646) and all three
+`none` when all three lengths match (`pkSize`, `msgSize`, `sigSize`: 40, 40, 6772) and all three
 pointers are non-null. -/
 def checkedErrorCode (pk pkLen msg msgLen sig sigLen : BitVec 64) : Option Nat :=
   if pkLen = 0#64 then some 3

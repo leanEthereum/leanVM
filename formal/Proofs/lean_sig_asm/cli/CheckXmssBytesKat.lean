@@ -38,12 +38,12 @@ partial def hexBytes (s : String) : Option (List UInt8) :=
     | [_] => none
   go s.toList
 
-/-- `LeanXmss.verify` of a 36-byte key, a 36-byte message and a 1894-byte signature. -/
+/-- `LeanXmss.verifyWithKeccak` of a 40-byte key, a 40-byte message and a 2264-byte signature. -/
 def statementVerify (pk msg sig : List UInt8) : Option Bool :=
-  if hpk : pk.toArray.size = 36 then
-    if hmsg : msg.toArray.size = 36 then
-      if hsig : sig.toArray.size = _root_.LeanXmss.signatureByteCount then
-        some (_root_.LeanXmss.verify ⟨⟨pk.toArray, hpk⟩⟩ ⟨⟨msg.toArray, hmsg⟩⟩
+  if hpk : pk.toArray.size = 40 then
+    if hmsg : msg.toArray.size = 40 then
+      if hsig : sig.toArray.size = LeanXmss.signatureByteCount then
+        some (LeanXmss.verifyWithKeccak ⟨⟨pk.toArray, hpk⟩⟩ ⟨⟨msg.toArray, hmsg⟩⟩
           ⟨⟨sig.toArray, hsig⟩⟩)
       else none
     else none
@@ -51,7 +51,7 @@ def statementVerify (pk msg sig : List UInt8) : Option Bool :=
 
 def checkVector (label : String) (pk msg sig : List UInt8) (expected : Bool) : IO Bool := do
   let some gotSpec := statementVerify pk msg sig
-    | do IO.eprintln s!"{label}: not a 36-byte key, a 36-byte message and a 1894-byte signature"
+    | do IO.eprintln s!"{label}: not a 40-byte key, a 40-byte message and a 2264-byte signature"
          return false
   let gotModel := NativeRustc.Xmss.xmssVerifyBytes pk msg sig
   let ok := gotSpec == expected && gotModel == expected
@@ -68,20 +68,20 @@ inductive Part where
 `part` XORed with `mask`. The crate's cases change the lowest bit of the first byte of each field
 (the last byte, for the last chain value and the last path node); these change the highest bit of
 the bytes at the other end of each field and of fields in the middle. A signature is the leaf index
-(4 bytes), the randomizer (18), 72 chain values (18 each, from byte 22) and 32 path nodes (18 each,
-from byte 1318); a public key is the root (18) and the public parameter (18). -/
+(4 bytes), the randomizer (20), 80 chain values (20 each, from byte 24) and 32 path nodes (20 each,
+from byte 1624); a public key is the root (20) and the public parameter (20). -/
 def derivedRejects : List (String × Part × Nat × UInt8) := [
   ("leaf_index_last_byte", .sig, 3, 0x80),
-  ("randomizer_last_byte", .sig, 21, 0x80),
-  ("first_chain_value_last_byte", .sig, 22 + 17, 0x80),
-  ("middle_chain_value", .sig, 22 + 36 * 18, 0x80),
-  ("last_chain_value_first_byte", .sig, 22 + 71 * 18, 0x80),
-  ("first_path_node_last_byte", .sig, 1318 + 17, 0x80),
-  ("middle_path_node", .sig, 1318 + 16 * 18, 0x80),
-  ("last_path_node_first_byte", .sig, 1318 + 31 * 18, 0x80),
-  ("root_last_byte", .pk, 17, 0x80),
-  ("public_param_last_byte", .pk, 35, 0x80),
-  ("message_last_byte", .msg, 35, 0x80)]
+  ("randomizer_last_byte", .sig, 23, 0x80),
+  ("first_chain_value_last_byte", .sig, 24 + 19, 0x80),
+  ("middle_chain_value", .sig, 24 + 40 * 20, 0x80),
+  ("last_chain_value_first_byte", .sig, 24 + 79 * 20, 0x80),
+  ("first_path_node_last_byte", .sig, 1624 + 19, 0x80),
+  ("middle_path_node", .sig, 1624 + 16 * 20, 0x80),
+  ("last_path_node_first_byte", .sig, 1624 + 31 * 20, 0x80),
+  ("root_last_byte", .pk, 19, 0x80),
+  ("public_param_last_byte", .pk, 39, 0x80),
+  ("message_last_byte", .msg, 39, 0x80)]
 
 /-- `bytes` with the byte at `offset` XORed with `mask`. -/
 def flipAt (bytes : List UInt8) (offset : Nat) (mask : UInt8) : List UInt8 :=
@@ -94,9 +94,9 @@ def expectedFileRejects : Nat := 11
 `derivedRejects`. A change to either file or to the list that changes the count changes this. -/
 def expectedVectors : Nat := 1 + expectedFileRejects + derivedRejects.length
 
-/-- The reason the input lengths are not 36, 36 and 1894, if they are not. -/
+/-- The reason the input lengths are not 40, 40 and 2264, if they are not. -/
 def badLengths (pk msg sig : List UInt8) : Option String :=
-  if pk.length != 36 || msg.length != 36 || sig.length != 1894 then
+  if pk.length != 40 || msg.length != 40 || sig.length != 2264 then
     some s!"pk={pk.length}, msg={msg.length}, sig={sig.length}"
   else none
 
@@ -124,7 +124,7 @@ def main (args : List String) : IO UInt32 := do
     return 2
   let some pk := hexBytes kaLines[0]! | do IO.eprintln "malformed known_answer pk"; return 2
   let some sig := hexBytes kaLines[1]! | do IO.eprintln "malformed known_answer sig"; return 2
-  let msg : List UInt8 := (List.range 36).map fun i => UInt8.ofNat (7 * i + 3)
+  let msg : List UInt8 := (List.range 40).map fun i => UInt8.ofNat (7 * i + 3)
   if let some reason := badLengths pk msg sig then
     IO.eprintln s!"unexpected known_answer lengths: {reason}"
     return 2

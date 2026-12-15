@@ -104,8 +104,8 @@ def fin8 (e : Expr) : R (Option (Fin 8)) := do
 
 def keccakFlagBits (e : Expr) : R LeanVM.Semantics.KeccakFlagBits := do
   match ← app e with
-  | (``LeanVM.Semantics.KeccakFlagBits.mk, #[odd, outOdd, outTwo, outAll, val, place]) =>
-      return ⟨← bool odd, ← bool outOdd, ← bool outTwo, ← bool outAll, ← bool val, ← fin8 place⟩
+  | (``LeanVM.Semantics.KeccakFlagBits.mk, #[odd, outOdd, val, state, two, place]) =>
+      return ⟨← bool odd, ← bool outOdd, ← bool val, ← bool state, ← bool two, ← fin8 place⟩
   | _ => bad "KECCAK flag bits" e
 
 /-- A `KECCAK`'s flags, `KeccakFlags.mk` of their bits, a valid combination. -/

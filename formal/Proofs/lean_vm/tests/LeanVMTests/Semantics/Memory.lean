@@ -68,7 +68,7 @@ example : prog.fetch 0 = none := prog.fetch_zero
 def msg : Fin 4 → K := quad 1 g (addressOfIndex 2) (addressOfIndex 3)
 
 /-- A block in the even layout, writing two output cells. -/
-def flagsA : KeccakFlags := { outTwo := true }
+def flagsA : KeccakFlags := { two := true }
 
 /-- A `KECCAK` with fixed tail, byte, capacity, output and slot cells. -/
 def kc (om : Fin 4 → K) (flags : KeccakFlags) : LeanIsaInstruction :=
@@ -78,12 +78,11 @@ def kc (om : Fin 4 → K) (flags : KeccakFlags) : LeanIsaInstruction :=
 #guard (kc msg flagsA).opcode = .keccak
 #guard kc msg flagsA = kc msg flagsA
 #guard kc msg flagsA ≠ kc (quad 1 g (addressOfIndex 2) (addressOfIndex 7)) flagsA
-#guard kc msg flagsA ≠ kc msg { odd := true, outTwo := true }
-#guard kc msg flagsA ≠ kc msg {}
-#guard kc msg flagsA ≠ kc msg { outAll := true }
-#guard kc msg flagsA ≠ kc msg { val := true, outTwo := true }
-#guard kc msg flagsA ≠ kc msg { outTwo := true, place := some 0 }
-#guard kc msg { outTwo := true, place := some 0 } ≠ kc msg { outTwo := true, place := some 1 }
+#guard kc msg flagsA ≠ kc msg { odd := true, two := true }
+#guard kc msg flagsA ≠ kc msg { state := true }
+#guard kc msg flagsA ≠ kc msg { val := true, two := true }
+#guard kc msg flagsA ≠ kc msg { place := some 0 }
+#guard kc msg { place := some 0 } ≠ kc msg { place := some 1 }
 #guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 4) (addressOfIndex 8)
   (addressOfIndex 10) (addressOfIndex 13) (pair (addressOfIndex 17) (addressOfIndex 19)) flagsA
 #guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 4) (addressOfIndex 8)

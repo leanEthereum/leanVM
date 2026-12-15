@@ -20,14 +20,6 @@ open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
-theorem exMapM_eq {ε α β : Type} {f : α → Except ε β} {h : α → β} :
-    ∀ l : List α, (∀ x ∈ l, f x = .ok (h x)) → l.mapM f = .ok (l.map h)
-  | [], _ => rfl
-  | x :: l, H => by
-    rw [List.mapM_cons, H x (List.mem_cons_self ..), ok_bind,
-      exMapM_eq l fun y hy ↦ H y (List.mem_cons_of_mem _ hy), ok_bind]
-    rfl
-
 /-- Writes agreeing with `M` succeed. -/
 theorem Agree.putList {M : ℕ → E} :
     ∀ (l : List (ℕ × E)) (m : Mem), Agree m M → (∀ x ∈ l, x.1 < maxCells ∧ M x.1 = x.2) →
@@ -106,7 +98,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
       s.fp + (out + k) < maxCells ∧ M (s.fp + (out + k)) = v := fun k v hk h ↦ by
     rw [← pow_add, ← pow_add, Nat.add_comm k out] at h
     exact hrd _ _ (by have := hs.fp; unfold maxCells at this; omega) h
-  have guard_of {p : Prop} [Decidable p] {u : Unit} (h : guard p = some u) : p := by
+  have guard_of {p : Prop} {u : Unit} {i : Decidable p} (h : @guard Option _ p i = some u) : p := by
     by_contra hp; simp [guard, hp] at h
   obtain ⟨hwr, hbase⟩ : (∀ x ∈ kWrites s.mem s.fp out f O, x.1 < maxCells ∧ M x.1 = x.2) ∧
       s.fp + out < maxCells := by
@@ -114,7 +106,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
     rcases hc : f.place with _ | c <;> simp only [hc, Option.bind_eq_some_iff] at hw ⊢
     · obtain ⟨u, hu, -⟩ := hw
       have hall := guard_of hu
-      have hw1 : 0 < f.written := by unfold KeccakFlagBits.written; split_ifs <;> omega
+      have hw1 : 0 < f.written := by simp only [KeccakFlagBits.written, hc]; split_ifs <;> omega
       refine ⟨fun x hx ↦ ?_, ?_⟩
       · obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hx
         have hk' := List.mem_range.mp hk
@@ -125,20 +117,39 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
         exact hrdo k _ (by omega) (hall ⟨k, hk13⟩ hk')
       · have := (hrdo 0 _ (by norm_num) (hall ⟨0, by decide⟩ hw1)).1
         rwa [Nat.add_zero] at this
-    · obtain ⟨a, ha, b, hb, u, hu, -⟩ := hw
-      obtain ⟨ha2, hb2, hv⟩ := guard_of hu
-      obtain ⟨hla, hma⟩ := hrdo 0 a (by norm_num) (by rw [pow_zero, one_mul]; exact ha)
-      obtain ⟨hlb, hmb⟩ := hrdo 1 b (by norm_num) (by rw [pow_one]; exact hb)
-      rw [Nat.add_zero] at hla hma
+    · obtain ⟨written, hmap, u, hu, -⟩ := hw
+      obtain ⟨hl2, hb2⟩ := guard_of hu
+      have hF := optMapM_ok _ _ _ hmap
+      have hlen : written.length = placedCells c := by simpa using hF.length_eq.symm
+      have hk28 : ∀ k < placedCells c, k < 2 ^ 28 := fun k hk ↦ by
+        have := c.isLt; simp only [placedCells, placedCellsAt, keccakValueBytes] at hk; omega
+      have hent : ∀ k (hk : k < placedCells c),
+          s.fp + (out + k) < maxCells ∧ M (s.fp + (out + k)) = written[k]'(by omega) := fun k hk ↦ by
+        have := forall₂_getElem hF (i := k) (by simpa using hk) (by omega)
+        simp only [List.getElem_range] at this
+        exact hrdo k _ (hk28 k hk) this
+      have hwM : written = (List.range (placedCells c)).map fun k ↦ M (s.fp + (out + k)) := by
+        apply List.ext_getElem (by simp [hlen])
+        intro i h1 h2
+        have hi : i < placedCells c := hlen ▸ h1
+        simp [(hent i hi).2]
+      have hlt : ∀ k < placedCells c, s.fp + (out + k) < maxCells := fun k hk ↦ (hent k hk).1
       have hp := hplace c hc
-      have hcells := placedCells_placedBytes c (by rw [hma]; exact ha2) (by rw [hmb]; exact hb2)
-        hp.1 hp.2
-      rw [hma, hmb, hv] at hcells
-      refine ⟨?_, hla⟩
-      simp only [List.mem_cons, List.not_mem_nil, or_false]
-      rintro x (rfl | rfl)
-      · exact ⟨hla, by rw [hma, hcells]⟩
-      · exact ⟨hlb, by rw [hmb, hcells]⟩
+      simp only [List.flatMap_map] at hp
+      subst hwM
+      have hcells := placedWrite_placedBytes c
+        (cells := (List.range (placedCells c)).map fun k ↦ s.mem.peek (s.fp + (out + k)))
+        (cells' := (List.range (placedCells c)).map fun k ↦ M (s.fp + (out + k)))
+        (by simp) hl2 (by simpa [List.flatMap_map] using hp.1)
+        (by simpa [List.flatMap_map] using hp.2)
+      rw [hb2] at hcells
+      have h0 : 0 < placedCells c := by simp only [placedCells, placedCellsAt, keccakValueBytes]; omega
+      refine ⟨fun x hx ↦ ?_, by simpa using hlt 0 h0⟩
+      rw [kPlaced_eq, hcells] at hx
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hx
+      have hi' : i < placedCells c := by simpa using hi
+      simp only [List.getElem_zip, List.getElem_map, List.getElem_range]
+      exact ⟨hlt i hi', trivial⟩
   have hcells : L.toArray.toList.mapM (cellAt s.fp) = .ok (L.map (s.fp + ·)) := by
     rw [List.toList_toArray]
     exact exMapM_eq L fun i hi ↦ cellAt_eq (hcu i hi)

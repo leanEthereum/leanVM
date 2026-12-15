@@ -22,7 +22,7 @@ namespace Run
 variable (r : Run)
 
 /-- A tree's leaf index is ten bits. -/
-theorem leafOf_lt {c : Nat} (hc : c < 16) : r.leafOf c < 1024 := by
+theorem leafOf_lt {c : Nat} (hc : c < 17) : r.leafOf c < 1024 := by
   have h := digestFields_leaves (hMsg r.sig.randomizer r.pk.pkSeed r.pk.root r.msg)
     (length_hMsg _ _ _ _)
   unfold leafOf leaves digest messageDigest
@@ -32,7 +32,7 @@ theorem leafOf_lt {c : Nat} (hc : c < 16) : r.leafOf c < 1024 := by
   exact Nat.mod_lt _ (by positivity)
 
 /-- **The root** is the value after the path's 10 steps. -/
-theorem forsRoot_eq {c : Nat} (hc : c < 16) : r.forsRoot c = r.forsUpTo c 10 := by
+theorem forsRoot_eq {c : Nat} (hc : c < 17) : r.forsRoot c = r.forsUpTo c 10 := by
   unfold forsRoot pathFold
   rw [show (r.sig.fors.getD c ⟨[], []⟩).path.length = 10 from r.length_path hc]
   rfl

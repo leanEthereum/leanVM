@@ -73,18 +73,6 @@ theorem map_byteOf_load' [Labels] (env : Env) {r off n : Nat} (hn : n ≤ 8) :
   rw [List.getElem_map, List.getElem_range, byteOf_load hi hn,
     getElem_getD _ (by rw [length_bytesOf]; exact hi), getD_bytesOf _ _ hi, add_ofNat_add]
 
-/-- The bytes of a two-byte `bytes` extraction. -/
-theorem byteOf_bytes02 (w : Width) (x : BitVec 64) {t : Nat} (ht : t < 2) :
-    byteOf (UnOp.apply (.bytes 0 2) w x) t = byteOf x t := by
-  unfold byteOf
-  apply byteOf_ofNat_eq
-  simp only [UnOp.apply, NativeRustcX64.Sym.bytesOf, BitVec.toNat_ofNat]
-  have h64 : x.toNat / 2 ^ (8 * 0) % 2 ^ (8 * 2) % 2 ^ 64 = x.toNat % 2 ^ 16 := by
-    rw [Nat.mul_zero, Nat.pow_zero, Nat.div_one, show 8 * 2 = 16 from rfl]
-    exact mod_mod_pow _ 16 64 (by decide)
-  rw [h64]
-  exact div_mod_256_of_mod (N := 16) (by omega)
-
 /-- A slice of bytes read from memory. -/
 theorem slice_eq {d : DataMem} {a a' : BitVec 64} {A : List UInt8} {n c t : Nat}
     (hA : bytesOf d a n = A) (h : a + BitVec.ofNat 64 c = a') (hct : c + t ≤ n) :
@@ -140,26 +128,20 @@ theorem load_eq_leNat [Labels] (env : Env) (r off n : Nat) :
 theorem byteOf_trunc (w : Width) (x : BitVec 64) (t : Nat) (ht : 8 * t + 8 ≤ w.bits) :
     byteOf (UnOp.apply .trunc w x) t = byteOf x t := byteOf_ext_low w x t ht
 
-/-- A two-byte value truncated and extended. -/
-theorem byteOf_tz16 (x : BitVec 64) {t : Nat} (ht : t < 2) :
-    byteOf (UnOp.apply .trunc .W16 (UnOp.apply (.zext .W16) .W32 x)) t = byteOf x t :=
-  (byteOf_ext_low .W16 _ t (by simp only [Width.bits]; omega)).trans
-    (byteOf_zext .W16 .W32 x t (by simp only [Width.bits]; omega) (by decide))
-
-/-- The three pieces of an 18-byte digest. -/
-theorem take_drop3 {L : List UInt8} (h : L.length = 18) :
-    (L.drop 0).take 8 ++ (L.drop 8).take 8 ++ (L.drop 16).take 2 = L := by
+/-- The three pieces of a 20-byte digest. -/
+theorem take_drop3 {L : List UInt8} (h : L.length = 20) :
+    (L.drop 0).take 8 ++ (L.drop 8).take 8 ++ (L.drop 16).take 4 = L := by
   have e1 : L.take 16 = L.take 8 ++ (L.drop 8).take 8 := by
     rw [show 16 = 8 + 8 from rfl, List.take_add]
-  have e2 : L.take 18 = L.take 16 ++ (L.drop 16).take 2 := by
-    rw [show 18 = 16 + 2 from rfl, List.take_add]
+  have e2 : L.take 20 = L.take 16 ++ (L.drop 16).take 4 := by
+    rw [show 20 = 16 + 4 from rfl, List.take_add]
   rw [List.drop_zero, ← e1, ← e2]
   exact List.take_of_length_le (by omega)
 
-/-- An 18-byte value from three pieces. -/
-theorem bytesAt_three {d : DataMem} {a a₂ a₃ : BitVec 64} {L : List UInt8} (hL : L.length = 18)
+/-- A 20-byte value from three pieces. -/
+theorem bytesAt_three {d : DataMem} {a a₂ a₃ : BitVec 64} {L : List UInt8} (hL : L.length = 20)
     (h₁ : BytesAt d a ((L.drop 0).take 8)) (h₂ : BytesAt d a₂ ((L.drop 8).take 8))
-    (e₂ : a + BitVec.ofNat 64 8 = a₂) (h₃ : BytesAt d a₃ ((L.drop 16).take 2))
+    (e₂ : a + BitVec.ofNat 64 8 = a₂) (h₃ : BytesAt d a₃ ((L.drop 16).take 4))
     (e₃ : a + BitVec.ofNat 64 16 = a₃) : BytesAt d a L := by
   have l1 : ((L.drop 0).take 8).length = 8 := by simp [hL]
   have l2 : ((L.drop 8).take 8).length = 8 := by simp [hL]

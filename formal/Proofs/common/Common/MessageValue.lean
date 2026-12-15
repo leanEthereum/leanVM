@@ -24,11 +24,11 @@ namespace HashSig
   BitVec.ofNat (8 * byteCount) (bytes.foldr (fun byte acc ↦ byte.toNat + 256 * acc) 0)
 
 /-- A message's value: its bytes, little-endian. -/
-@[expose] public def Message.value (message : Message) : BitVec 288 :=
-  ofLittleEndianBytes 36 message.bytes.toList
+@[expose] public def Message.value (message : Message) : BitVec 320 :=
+  ofLittleEndianBytes 40 message.bytes.toList
 
 /-- The message whose bytes are the value's, little-endian. -/
-@[expose] public def Message.ofValue (value : BitVec 288) : Message :=
-  ⟨Vector.ofFn fun i ↦ (littleEndianBytes 36 value).getD i 0⟩
+@[expose] public def Message.ofValue (value : BitVec 320) : Message :=
+  ⟨Vector.ofFn fun i ↦ (littleEndianBytes 40 value).getD i 0⟩
 
 end HashSig

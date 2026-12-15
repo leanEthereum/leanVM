@@ -9,8 +9,8 @@ public import NativeRustcArm.SphincsVerify.Compose
 /-!
 # `ParseSpec`
 
-From the entry to `b27`: the prologue (`b0_spec`), the 16 openings (`open_loop`), the paths'
-scratch (`l5`), the three layers (`l6` to `l22`), the signature's frame (`l23` to `l26`). The
+From the entry to `b28`: the prologue (`b0_spec`), the 17 openings (`open_loop`), the paths'
+scratch (`l5`), the three layers (`l6` to `l22`), the signature's frame (`l23` to `l27`). The
 facts the last block leaves, with the registers, are `AtDigest` (`parse_atDigest`): the parsed
 signature in rustc's layout is what the facts say, the openings, the paths and the layers
 concatenations of the facts (`forsMem_eq`, `pathsMem_eq`, `layerBytes_eq`).
@@ -27,7 +27,7 @@ public section
 variable (r : Run)
 
 /-- The openings in rustc's layout are the loop's. -/
-theorem forsMem_eq : r.forsMem = r.openPre 16 := by
+theorem forsMem_eq : r.forsMem = r.openPre 17 := by
   show ((sigOfBytes r.sigBytes).fors.map openingMem).flatten = _
   rw [SigMemBytes.sig_fors, List.map_map]
   refine congrArg List.flatten (List.map_congr_left fun c _ ↦ ?_)
@@ -54,45 +54,43 @@ theorem layerBytes_eq {l : Nat} (hl : l < 3) :
   rw [flatten_slices]
 
 /-- **The last block's facts and registers are `AtDigest`.** -/
-theorem parse_atDigest {m : MachineData}
-    (h : PS r sdA (paF r :: cf r 5912 4670 (by decide) :: ch2 r 5264 ::
-      (cf r 4608 3186 (by decide) :: cf r 5260 3928 (by decide) :: Lq25 r)) kn25 (cr25 r) m) :
+theorem parse_atDigest {m : MachineData} (h : PS r sd18 (L27 r) kn25 (cr27 r) m) :
     r.AtDigest m := by
   obtain ⟨hF, hSp, hL, hK, hC⟩ := h
-  have hpk : BytesAt m.dmem (r.off 248) r.pkBytes := hL (pk0 r) (by simp [Lq25, B0])
-  have hmsg : BytesAt m.dmem (r.off 192) (wordBytes (UInt64.ofBitVec r.msgPtr)) :=
-    hL (msg0 r) (by simp [Lq25, B0])
-  have hrand : BytesAt m.dmem (r.off 5916) r.sig.randomizer := hL (rand2 r) (by simp [Lq25])
-  have hfors : BytesAt m.dmem (r.off 288) (r.openPre 16) := hL (fors2 r) (by simp [Lq25])
-  have hpaths : BytesAt m.dmem (r.off 3456) (ParseMem.pbytesB r.sigBytes) := hL (paF r) (by simp)
-  have hch0 : BytesAt m.dmem (r.off 3960) (slice r.sigBytes 3190 648) :=
-    hL (ch0 r 3960) (by simp [Lq25])
-  have hch1 : BytesAt m.dmem (r.off 4612) (slice r.sigBytes 3932 648) :=
-    hL (ch1 r 4612) (by simp [Lq25])
-  have hch2 : BytesAt m.dmem (r.off 5264) (slice r.sigBytes 4674 648) := hL (ch2 r 5264) (by simp)
-  have hc0 : BytesAt m.dmem (r.off 4608) (slice r.sigBytes 3186 4).reverse :=
-    hL (cf r 4608 3186 (by decide)) (by simp)
-  have hc1 : BytesAt m.dmem (r.off 5260) (slice r.sigBytes 3928 4).reverse :=
-    hL (cf r 5260 3928 (by decide)) (by simp)
-  have hc2 : BytesAt m.dmem (r.off 5912) (slice r.sigBytes 4670 4).reverse :=
-    hL (cf r 5912 4670 (by decide)) (by simp)
-  have l648 : ∀ s, s + 648 ≤ 5646 → (slice r.sigBytes s 648).length = 648 := fun s hs ↦ by
+  have hpk : BytesAt m.dmem (r.off 72) r.pkBytes := hL (pk0 r) (by simp [L27, Lq26, B0])
+  have hmsg : BytesAt m.dmem (r.off 64) (wordBytes (UInt64.ofBitVec r.msgPtr)) :=
+    hL (msg0 r) (by simp [L27, Lq26, B0])
+  have h48 : BytesAt m.dmem (r.off 48) (wordBytes (UInt64.ofBitVec (r.off 732))) :=
+    hSp ⟨48, 8, wordBytes (UInt64.ofBitVec (r.off 732)), length_wordBytes _⟩ (by simp [spillFacts, sd18])
+  have hrand : BytesAt m.dmem (r.off 712) r.sig.randomizer := hL (rand2 r) (by simp [L27, Lq26])
+  have hfors : BytesAt m.dmem (r.off 732) (r.openPre 17) := hL (fors2 r) (by simp [L27, Lq26])
+  have hpaths : BytesAt m.dmem (r.off 112) (ParseMem.pbytesB r.sigBytes) := hL (paF r) (by simp [L27])
+  have hch0 : BytesAt m.dmem (r.off 4472) (slice r.sigBytes 3764 800) :=
+    hL (ch0 r 4472) (by simp [L27, Lq26])
+  have hch1 : BytesAt m.dmem (r.off 5276) (slice r.sigBytes 4668 800) :=
+    hL (ch1 r 5276) (by simp [L27, Lq26])
+  have hch2 : BytesAt m.dmem (r.off 6080) (slice r.sigBytes 5572 800) := hL (ch2 r 6080) (by simp [L27])
+  have hc0 : BytesAt m.dmem (r.off 5272) (slice r.sigBytes 3760 4).reverse :=
+    hL (cf r 5272 3760 (by decide)) (by simp [L27, Lq26])
+  have hc1 : BytesAt m.dmem (r.off 6076) (slice r.sigBytes 4664 4).reverse :=
+    hL (cf r 6076 4664 (by decide)) (by simp [L27])
+  have hc2 : BytesAt m.dmem (r.off 6880) (slice r.sigBytes 5568 4).reverse :=
+    hL (cf r 6880 5568 (by decide)) (by simp [L27])
+  have l800 : ∀ s, s + 800 ≤ 6772 → (slice r.sigBytes s 800).length = 800 := fun s hs ↦ by
     simp [slice, r.hsig]; omega
-  refine ⟨hF, ⟨hpk, ?_, ?_, ?_, ?_, ?_, hrand⟩, hmsg, hK (.X21, .f 12872) (by simp [kn25]),
-    hK (.X22, .f 5916) (by simp [kn25]), hK (.X23, .f 13520) (by simp [kn25]),
-    hK (.X25, .f 6464) (by simp [kn25])⟩
+  refine ⟨hF, ⟨hpk, ?_, ?_, ?_, ?_, ?_, hrand⟩, hmsg, h48, hK (.X23, .f 15256) (by simp [kn25, kn23])⟩
   · rw [forsMem_eq]; exact hfors
   · rw [pathsMem_eq]; exact hpaths
   · rw [layerBytes_eq r (by decide : 0 < 3)]
-    exact bytesAt_cat (r := r) (o := 3960) (n := 648) (l648 3190 (by omega)) hch0 hc0
+    exact bytesAt_cat (r := r) (o := 4472) (n := 800) (l800 3764 (by omega)) hch0 hc0
   · rw [layerBytes_eq r (by decide : 1 < 3)]
-    exact bytesAt_cat (r := r) (o := 4612) (n := 648) (l648 3932 (by omega)) hch1 hc1
+    exact bytesAt_cat (r := r) (o := 5276) (n := 800) (l800 4668 (by omega)) hch1 hc1
   · rw [layerBytes_eq r (by decide : 2 < 3)]
-    exact bytesAt_cat (r := r) (o := 5264) (n := 648) (l648 4674 (by omega)) hch2 hc2
+    exact bytesAt_cat (r := r) (o := 6080) (n := 800) (l800 5572 (by omega)) hch2 hc2
 
 variable [NativeRustcArm.Host]
 
-/-- **The parse's region**: from the entry to `AtDigest` at `b27`. -/
+/-- **The parse's region**: from the entry to `AtDigest` at `b28`. -/
 theorem parse_spec : ParseSpec := by
   intro r hp hc hpre m hm
   subst hm
@@ -119,7 +117,8 @@ theorem parse_spec : ParseSpec := by
   refine Eventually.bind (l23 r hp hpre hc.1 hm) (at_pc fun m hm ↦ ?_)
   refine Eventually.bind (l24 r hp hpre hc.1 hm) (at_pc fun m hm ↦ ?_)
   refine Eventually.bind (l25 r hp hpre hc.1 hm) (at_pc fun m hm ↦ ?_)
-  exact Eventually.mono (l26 r hp hpre hc.1 hm) fun st ⟨hpc, hP⟩ ↦ ⟨hpc, parse_atDigest r hP⟩
+  refine Eventually.bind (l26 r hp hpre hc.1 hm) (at_pc fun m hm ↦ ?_)
+  exact Eventually.mono (l27 r hp hpre hc.1 hm) fun st ⟨hpc, hP⟩ ↦ ⟨hpc, parse_atDigest r hP⟩
 
 end
 

@@ -17,9 +17,9 @@ pub const WRAPPER_ERR_MSG_LEN: i32 = 5;
 pub const WRAPPER_ERR_SIG_NULL: i32 = 6;
 pub const WRAPPER_ERR_SIG_LEN: i32 = 7;
 
-const XMSS_PUB_KEY_SIZE: usize = 36;
-const XMSS_MESSAGE_LEN: usize = 36;
-const XMSS_SIG_SIZE: usize = 1894;
+const XMSS_PUB_KEY_SIZE: usize = 40;
+const XMSS_MESSAGE_LEN: usize = 40;
+const XMSS_SIG_SIZE: usize = 2264;
 
 unsafe extern "C" {
     fn xmss_verify(
@@ -32,9 +32,9 @@ unsafe extern "C" {
 /// Verified boolean bridge over `xmss_verify` for typed Rust callers.
 ///
 /// # Safety
-/// Same buffer preconditions as `xmss_verify`, plus at least `5,888` bytes of stack below the
-/// entry stack pointer on x86-64 (`5,792` bytes on AArch64, 16-byte aligned), accounting for the
-/// wrapper's 16-byte frame on top of `xmss_verify`'s `5,872` / `5,776` byte frame.
+/// Same buffer preconditions as `xmss_verify`, plus at least `16 + xmssStackSize` bytes of stack
+/// below the entry stack pointer (16-byte aligned on AArch64), accounting for the wrapper's
+/// 16-byte frame on top of `xmss_verify`'s frame.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn xmss_verify_bool(
     pk: *const [u8; XMSS_PUB_KEY_SIZE],
@@ -47,16 +47,16 @@ pub unsafe extern "C" fn xmss_verify_bool(
 
 /// Verified C-ABI validation and dispatch bridge over `xmss_verify`.
 ///
-/// Checks `pk_len == 36`, `msg_len == 36`, `sig_len == 1894` and non-null pointers, in the order
+/// Checks `pk_len == 40`, `msg_len == 40`, `sig_len == 2264` and non-null pointers, in the order
 /// and with the codes of `sphincs_verify_checked`, before calling `xmss_verify`. Rejects invalid
 /// inputs with codes `2..=7` without dereferencing any input pointer.
 ///
 /// # Safety
-/// When `pk_len == 36`, `msg_len == 36`, `sig_len == 1894`, and all three pointers are non-null,
+/// When `pk_len == 40`, `msg_len == 40`, `sig_len == 2264`, and all three pointers are non-null,
 /// `pk`, `msg`, and `sig` must satisfy `xmss_verify`'s buffer preconditions and the caller must
-/// provide at least `5,888` bytes of stack below the entry stack pointer on x86-64 (`5,792` bytes
-/// on AArch64, 16-byte aligned; `16 + xmssStackSize`). Otherwise the input pointers are never
-/// dereferenced and no stack frame beyond the x86-64 return address is accessed.
+/// provide at least `16 + xmssStackSize` bytes of stack below the entry stack pointer (16-byte
+/// aligned on AArch64). Otherwise the input pointers are never dereferenced and no stack frame
+/// beyond the x86-64 return address is accessed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn xmss_verify_checked(
     pk: *const u8,

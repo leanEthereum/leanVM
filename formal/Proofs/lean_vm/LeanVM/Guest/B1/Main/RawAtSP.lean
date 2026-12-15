@@ -9,7 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Main.MainPushes
 public import LeanVM.Guest.B1.Main.RelAtInE
-public import LeanVM.Guest.B1.Sig.SphincsComplete
+public import LeanVM.Guest.B1.Sig.SphincsHonestEnd
+public import LeanVM.Guest.B1.Sig.SphincsHonestLayer
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Lift.Loop3Loads
 public import LeanVM.Guest.Budget.BoundedR
@@ -146,8 +147,8 @@ theorem spLayer_relAtInPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : 
     {m : HashSig.Message} {sig : Sphincs.Signature} (hv : Sphincs.OverPermutation.verifyWithKeccak pk m sig = true) {l : ℕ}
     (hl : l < 3) (hqs : SpLayerHonestQ rd Q) {R : ℕ → Prop} (hR : ∀ v < 256, R (tb + v)) (fp : ℕ) :
     RelAtInPE coreProgram fs cert rd Q R (fun _ => False) fp (fs fn_idx% «sp_layer») fn_idx% «sp_layer»
-      ((Sig.spLayerArgs l).map (Tm.eval (Sig.sphHonest rd (gen ^ tb) p pk m sig)))
-      [Sig.sphHonest rd (gen ^ tb) p pk m sig (.leaf l 0), Sig.sphHonest rd (gen ^ tb) p pk m sig (.leaf l 1)]
+      ((Sig.spLayerArgs l).map (Tm.eval (Sig.sphHonest pk m sig rd (gen ^ tb) p)))
+      [Sig.sphHonest pk m sig rd (gen ^ tb) p (.leaf l 0), Sig.sphHonest pk m sig rd (gen ^ tb) p (.leaf l 1)]
       (Sig.spLayerPops pk m sig l) := by
   obtain ⟨σ, hp, hb, es, vs, hw, hc, hpo, hld⟩ :=
     Sig.sp_layer_honest (C := fun _ _ _ => True) (p := p) hm hbb hv hl
@@ -276,8 +277,9 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
       (Node.LeanSphincsClaim.toClaim (D.pk j, D.msg j)) := by
     rw [hsg]; exact D.claim rd hl hL j hj
   have hbb : Sig.ByteBits rd (σ0 Sig.sphBb) := D.bytes rd hl hL
-  obtain ⟨σ', hext, ⟨hσ', hsplice⟩, hseg⟩ := Sig.verify_lean_sphincs_complete (C := C') (σ := σ0)
-    (fun _ _ => ⟨fun h => h rfl, fun h _ => h⟩) hm hbb hc hv
+  obtain ⟨σ', hext, ⟨hσ', hsplice⟩, hseg⟩ := Sig.verify_lean_sphincs_complete_end (C := C') (σ' := σ0)
+    (fun _ _ => ⟨fun h => h rfl, fun h _ => h⟩) hm hbb
+    (fun i hi => by rw [← Node.LeanSphincsClaim.toList_toClaim]; exact hc i hi) hv rfl rfl
   have hoff : ∀ ss, offSeg3 ss = true → ∀ v ∈ Stmt.valsList ss, σ0 v = σ' v := by
     intro ss h v hv
     have := List.all_eq_true.mp h v hv
@@ -310,7 +312,7 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
     ⟨_, rfl, rfl, rfl⟩
   obtain ⟨esQ, hwQ, hcQ, hpQ⟩ : FallPops rd σ' l3PostA [] := ⟨_, rfl, rfl, rfl⟩
   obtain ⟨esS, hwS, hlS, hspS⟩ := hsplice σ' (fun _ _ => rfl)
-  have hcs := Sig.sph_seg_calls hσ' hwS
+  have hcs := Sig.sph_seg_calls hσ' rfl hwS
   obtain ⟨c0, c1, c2, hc3⟩ : ∃ c0 c1 c2, calls esS = [c0, c1, c2] := by
     match h : calls esS, hlS with
     | [c0, c1, c2], _ => exact ⟨c0, c1, c2, rfl⟩
@@ -370,9 +372,9 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
   -- the calls of `sp_layer`
   have hlayer : ∀ l < 3, ∀ b, RelAtInPE coreProgram fs cert rd (Q rd) (RegionL Lin) (fun _ => False) b
       (fs fn_idx% «sp_layer») fn_idx% «sp_layer»
-      ((Sig.spLayerArgs l).map (Tm.eval (Sig.sphHonest rd (σ0 Sig.sphBb) (σ0 Sig.sphSigner) (D.pk j) (D.msg j) (D.sig j))))
-      [Sig.sphHonest rd (σ0 Sig.sphBb) (σ0 Sig.sphSigner) (D.pk j) (D.msg j) (D.sig j) (.leaf l 0),
-        Sig.sphHonest rd (σ0 Sig.sphBb) (σ0 Sig.sphSigner) (D.pk j) (D.msg j) (D.sig j) (.leaf l 1)]
+      ((Sig.spLayerArgs l).map (Tm.eval (Sig.sphHonest (D.pk j) (D.msg j) (D.sig j) rd (σ0 Sig.sphBb) (σ0 Sig.sphSigner))))
+      [Sig.sphHonest (D.pk j) (D.msg j) (D.sig j) rd (σ0 Sig.sphBb) (σ0 Sig.sphSigner) (.leaf l 0),
+        Sig.sphHonest (D.pk j) (D.msg j) (D.sig j) rd (σ0 Sig.sphBb) (σ0 Sig.sphSigner) (.leaf l 1)]
       (Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) l) := fun l hl3 b =>
     spLayer_relAtInPE fs cert hm hbb hv hl3 hqs D.regBytes b
   have hps : splice rd σ' es ([Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 0,
@@ -445,9 +447,9 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
           exact ⟨_, by rw [e1, limb0_gen_pow_mul], Or.inr (Or.inl (D.regClaim j hj off hoff'))⟩
         · have hk' : Sig.sphLo ≤ k ∧ k < Sig.sphHi := by
             simp only [Lift.l3TabPtrs, List.mem_cons, List.not_mem_nil, or_false] at hk
-            rcases hk with rfl | rfl <;> decide
+            rcases hk with rfl | rfl | rfl | rfl <;> decide
           obtain ⟨v, hv', ev⟩ := Sig.sphHonest_tab (rd := rd) (bb := σ0 Sig.sphBb) (p := σ0 Sig.sphSigner)
-            (pk := D.pk j) (m := D.msg j) (sig := D.sig j) k (by rwa [← l3TabPtrs_eq])
+            (pk := D.pk j) (m := D.msg j) (σ := D.sig j) k (by rwa [← l3TabPtrs_eq])
           have e1 : σ' (.n k) = gen ^ (bb + v) := by
             rw [hσ', Sig.sphPatch, ite_eq_left ⟨rfl, rfl, hk'.1, hk'.2⟩, ev, pow_add]
             rfl
@@ -544,7 +546,7 @@ theorem rawS_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation 
     show gen ^ (slotsOf (sPlan s w)).getD j 0 = _
     rw [rawSD_slot hj, gen_pow_count']
   rw [l3Pops, e]
-  exact (SameStreams.refl [_]).append (Sig.sphSegPops_sameStreams _ _ _)
+  exact (SameStreams.refl [_]).append (SameStreams.refl _)
 
 end
 end LeanVM.Guest.B1.Main

@@ -15,15 +15,15 @@ open HashSig
 
 /-! The byte count the statement states. -/
 
-example : signatureByteCount = 1894 := by decide
+example : signatureByteCount = 2264 := by decide
 
 /-! ## Public keys -/
 
-/-- The fields' bytes are 36 bytes. -/
+/-- The fields' bytes are 40 bytes. -/
 public theorem PublicKeyFields.length_toBytes (fields : PublicKeyFields) :
-    fields.toBytes.length = 36 := by
+    fields.toBytes.length = 40 := by
   rw [PublicKeyFields.toBytes, List.length_append, length_littleEndianBytes_digest fields.root,
-    length_littleEndianBytes 18 fields.parameter]
+    length_littleEndianBytes 20 fields.parameter]
 
 /-- A public key's bytes are its fields' bytes. -/
 public theorem PublicKeyFields.toPublicKey_bytes (fields : PublicKeyFields) :
@@ -54,13 +54,21 @@ public theorem PublicKey.fields_toPublicKey (publicKey : PublicKey) :
 public theorem SignatureFields.length_toBytes (fields : SignatureFields) :
     fields.toBytes.length = signatureByteCount := by
   simp only [SignatureFields.toBytes, List.length_append, littleEndianBytes, List.length_ofFn,
-    digestsPayload_length]
-  simp only [signatureByteCount, HashSig.valueBytes, chainCount, logLifetime]
+    digestsPayload_length, signatureByteCount]
+  omega
 
 /-- A signature's bytes are its fields' bytes. -/
 public theorem SignatureFields.toSignature_bytes (fields : SignatureFields) :
     fields.toSignature.bytes.toList = fields.toBytes :=
   toList_ofFn_getD _ _ fields.length_toBytes
+
+/-- The leaf index's 4 bytes read back as the leaf index. -/
+private theorem leafIndex_toNat (leafIndex : LeafIndex) :
+    (BitVec.ofNat (8 * 4) leafIndex.val).toNat = leafIndex.val := by
+  have h := leafIndex.isLt
+  simp only [lifetime, logLifetime] at h
+  rw [BitVec.toNat_ofNat]
+  exact Nat.mod_eq_of_lt (by omega)
 
 /-- Reading the fields of the fields' signature gives them back. -/
 public theorem SignatureFields.toSignature_fields (fields : SignatureFields) :
@@ -71,17 +79,14 @@ public theorem SignatureFields.toSignature_fields (fields : SignatureFields) :
   dsimp only at hb
   simp only [Signature.fields, hb]
   obtain ⟨leafIndex, randomizer, chainValues, path⟩ := fields
-  have hi := length_littleEndianBytes 4 (BitVec.ofNat 32 leafIndex.val)
+  have hi := length_littleEndianBytes 4 (BitVec.ofNat (8 * 4) leafIndex.val)
   have hr := length_littleEndianBytes_digest randomizer
   have hc := digestsPayload_length chainValues
   simp only [SignatureFields.toBytes, List.append_assoc]
-  rw [← List.drop_drop (j := 4) (i := 18), ← List.drop_drop (i := 18 * chainCount),
-    ← List.drop_drop (j := 4) (i := 18)]
+  rw [← List.drop_drop (j := 20) (i := 20 * chainCount)]
   simp only [List.take_left' hi, List.drop_left' hi, List.take_left' hr, List.drop_left' hr,
     List.take_left' hc, List.drop_left' hc, ofLittleEndianBytes_littleEndianBytes,
-    ofLittleEndianBytes_littleEndianBytes_digest, digestsOfPayload_digestsPayload,
-    BitVec.toNat_ofNat, SignatureFields.mk.injEq, and_true]
-  exact Fin.ext (Nat.mod_eq_of_lt leafIndex.isLt)
+    ofLittleEndianBytes_littleEndianBytes_digest, digestsOfPayload_digestsPayload, leafIndex_toNat]
 
 /-- Writing a signature's fields gives its bytes. -/
 public theorem Signature.fields_toBytes (signature : Signature) :
@@ -89,22 +94,16 @@ public theorem Signature.fields_toBytes (signature : Signature) :
   have hlen : signature.bytes.toList.length = signatureByteCount := Vector.length_toList
   simp only [Signature.fields, SignatureFields.toBytes]
   generalize signature.bytes.toList = list at hlen ⊢
-  simp only [signatureByteCount, HashSig.valueBytes, chainCount, logLifetime] at hlen
-  have hc : chainCount = 72 := rfl
-  have hh : logLifetime = 32 := rfl
-  have hidx : BitVec.ofNat 32 (ofLittleEndianBytes 4 (list.take 4)).toNat =
-      ofLittleEndianBytes 4 (list.take 4) := by
-    apply BitVec.eq_of_toNat_eq
-    rw [BitVec.toNat_ofNat]
-    exact Nat.mod_eq_of_lt (BitVec.isLt _)
-  rw [hidx, littleEndianBytes_ofLittleEndianBytes (by rw [List.length_take]; omega),
-    littleEndianBytes_ofLittleEndianBytes
-      (by simp only [List.length_take, List.length_drop]; omega),
+  simp only [signatureByteCount] at hlen
+  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq,
+    littleEndianBytes_ofLittleEndianBytes (by rw [List.length_take]; omega),
+    littleEndianBytes_ofLittleEndianBytes (by rw [List.length_take, List.length_drop]; omega),
     digestsPayload_digestsOfPayload (by simp only [List.length_take, List.length_drop]; omega),
-    digestsPayload_digestsOfPayload (by rw [List.length_drop]; omega)]
-  conv => rhs; rw [← List.take_append_drop 4 list, ← List.take_append_drop 18 (list.drop 4),
-    ← List.take_append_drop (18 * chainCount) ((list.drop 4).drop 18)]
-  simp only [List.drop_drop, List.append_assoc, Nat.reduceAdd]
+    digestsPayload_digestsOfPayload (by rw [List.length_drop, List.length_drop]; omega)]
+  conv => rhs; rw [← List.take_append_drop 4 list,
+    ← List.take_append_drop 20 (list.drop 4),
+    ← List.take_append_drop (20 * chainCount) ((list.drop 4).drop 20)]
+  simp only [List.drop_drop, List.append_assoc, Nat.add_assoc]
 
 /-- Writing a signature's fields gives the signature back. -/
 public theorem Signature.fields_toSignature (signature : Signature) :

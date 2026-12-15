@@ -196,6 +196,8 @@ jobs:
           extern "C" fn _start() { core::hint::black_box((lean_xmss::verify as fn(_, _, _) -> bool, lean_sphincs::verify as fn(_, _, _) -> bool)); }
           EOF
           cargo build --target riscv32im-unknown-none-elf
+      - name: Test the verifiers without std
+        run: cargo test --release -p lean_xmss -p lean_sphincs --no-default-features --lib
 
   # Clippy type-checks every arm the ISA selects, so it also does `cargo check`'s work, for each CPU in turn on one
   # runner, each in its own target directory. Nothing runs: GitHub's x86-64 runners do not reliably have AVX-512.

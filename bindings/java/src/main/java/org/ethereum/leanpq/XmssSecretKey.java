@@ -15,7 +15,7 @@ public final class XmssSecretKey implements AutoCloseable {
     }
 
     /**
-     * Generates a key from fresh randomness. Hashes all 2^32 one-time keys, about 237 * 2^32 Keccak
+     * Generates a key from fresh randomness. Hashes all 2^32 one-time keys, about 266 * 2^32 Keccak
      * permutations: keep its cache ({@link #cacheToBytes()}) to load it with {@link #fromCacheBytes}.
      */
     public static XmssSecretKey generate() {
@@ -50,7 +50,7 @@ public final class XmssSecretKey implements AutoCloseable {
     }
 
     /**
-     * Loads a key, pruned or not, from its 32-byte seed, its 36-byte public key and the bytes of
+     * Loads a key, pruned or not, from its 32-byte seed, its 40-byte public key and the bytes of
      * {@link #cacheToBytes()}, building no tree. The cache is checked against the public key.
      */
     public static XmssSecretKey fromCacheBytes(byte[] seed, byte[] publicKey, byte[] cache) {
@@ -68,7 +68,7 @@ public final class XmssSecretKey implements AutoCloseable {
 
     /**
      * Returns the key's cache, without any secret: its range, then the lowest level of its tree it
-     * stores (72 MiB for the specification's key).
+     * stores (80 MiB for the specification's key).
      */
     public byte[] cacheToBytes() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
@@ -76,7 +76,7 @@ public final class XmssSecretKey implements AutoCloseable {
         }
     }
 
-    /** Returns the 36-byte public key. */
+    /** Returns the 40-byte public key. */
     public byte[] publicKey() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
             return Native.xmssPublicKey(borrowed.pointer());
@@ -98,8 +98,9 @@ public final class XmssSecretKey implements AutoCloseable {
     }
 
     /**
-     * Signs a 36-byte message at an unsigned 32-bit leaf index, returning a 1894-byte signature.
-     * Throws {@link LeanPqException} if the leaf index is outside the key's range.
+     * Signs a 40-byte message at an unsigned 32-bit leaf index, returning a 2264-byte signature
+     * that starts with the leaf index. Throws {@link LeanPqException} if the leaf index is outside
+     * the key's range.
      */
     public byte[] sign(byte[] message, long leafIndex) {
         Native.requireLength(message, Native.MESSAGE_LENGTH, "message");

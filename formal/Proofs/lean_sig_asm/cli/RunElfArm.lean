@@ -84,21 +84,21 @@ def sphincs : Scheme where
 
 /-- The reject cases of `cli/CheckXmssBytesKat.lean`'s `derivedRejects`, which the crate's file
 does not hold: the highest bit of a byte at the other end of each field and of fields in the
-middle. A signature is the leaf index (4 bytes), the randomizer (18), 72 chain values (18 each,
-from byte 22) and 32 path nodes (18 each, from byte 1318); a public key is the root (18) and the
-public parameter (18). -/
+middle. A signature is the leaf index (4 bytes), the randomizer (20), 80 chain values (20 each,
+from byte 24) and 32 path nodes (20 each, from byte 1624); a public key is the root (20) and the
+public parameter (20). -/
 def xmssDerivedRejects : List (String × Part × Nat × UInt8) := [
   ("leaf_index_last_byte", .sig, 3, 0x80),
-  ("randomizer_last_byte", .sig, 21, 0x80),
-  ("first_chain_value_last_byte", .sig, 22 + 17, 0x80),
-  ("middle_chain_value", .sig, 22 + 36 * 18, 0x80),
-  ("last_chain_value_first_byte", .sig, 22 + 71 * 18, 0x80),
-  ("first_path_node_last_byte", .sig, 1318 + 17, 0x80),
-  ("middle_path_node", .sig, 1318 + 16 * 18, 0x80),
-  ("last_path_node_first_byte", .sig, 1318 + 31 * 18, 0x80),
-  ("root_last_byte", .pk, 17, 0x80),
-  ("public_param_last_byte", .pk, 35, 0x80),
-  ("message_last_byte", .msg, 35, 0x80)]
+  ("randomizer_last_byte", .sig, 23, 0x80),
+  ("first_chain_value_last_byte", .sig, 24 + 19, 0x80),
+  ("middle_chain_value", .sig, 24 + 40 * 20, 0x80),
+  ("last_chain_value_first_byte", .sig, 24 + 79 * 20, 0x80),
+  ("first_path_node_last_byte", .sig, 1624 + 19, 0x80),
+  ("middle_path_node", .sig, 1624 + 16 * 20, 0x80),
+  ("last_path_node_first_byte", .sig, 1624 + 31 * 20, 0x80),
+  ("root_last_byte", .pk, 19, 0x80),
+  ("public_param_last_byte", .pk, 39, 0x80),
+  ("message_last_byte", .msg, 39, 0x80)]
 
 def xmss : Scheme where
   fns := [

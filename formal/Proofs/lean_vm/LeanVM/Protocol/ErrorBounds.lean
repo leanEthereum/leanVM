@@ -21,9 +21,9 @@ open scoped ENNReal
 
 @[expose] public section
 
-theorem verifierQueries_eq : verifierQueries = 12767 := rfl
+theorem verifierQueries_eq : verifierQueries = 12770 := rfl
 
-theorem verifierPermCalls_eq : verifierPermCalls = 12767 * 2 ^ 30 := rfl
+theorem verifierPermCalls_eq : verifierPermCalls = 12770 * 2 ^ 30 := rfl
 
 end
 

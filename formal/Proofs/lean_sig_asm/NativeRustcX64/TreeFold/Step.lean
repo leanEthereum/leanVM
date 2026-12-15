@@ -32,7 +32,7 @@ theorem written_region0 {env : Env} {S : SState} {p b : BitVec 64} {sz : Nat}
 /-- A frame address that is not a slot, below the pushed registers, is in the stack and not a slot. -/
 theorem zone_ok {m0 : MachineData} (g : Geo m0) {p : BitVec 64} {lo hi : Nat}
     (h : (fr m0).toNat + lo ≤ p.toNat ∧ p.toNat < (fr m0).toNat + hi) (hhi : hi ≤ 544)
-    (hd : hi ≤ 23 ∨ (42 ≤ lo ∧ hi ≤ 64) ∨ (88 ≤ lo ∧ hi ≤ 544)) :
+    (hd : hi ≤ 15 ∨ (42 ≤ lo ∧ hi ≤ 64) ∨ (88 ≤ lo ∧ hi ≤ 544)) :
     Stk m0 p ∧ ¬InvSlot m0 p := by
   have hf := fr_toNat g
   have := g.s
@@ -105,7 +105,7 @@ theorem ofNat_add_one (z : Nat) :
   simp only [BinOp.apply, ext, low, Width.bits, BitVec.setWidth_eq, BitVec.ofNat_add]
 
 /-- The sibling at level `z`. -/
-@[expose] def sibOf (m : MachineData) (z : Nat) : List UInt8 := bytesOf m.dmem (pAt m + BitVec.ofNat 64 (18 * z)) 18
+@[expose] def sibOf (m : MachineData) (z : Nat) : List UInt8 := bytesOf m.dmem (pAt m + BitVec.ofNat 64 (20 * z)) 20
 
 theorem getD_pathOf (m : MachineData) {z : Nat} (hz : z < nOf m) : (pathOf m).getD z [] = sibOf m z := by
   simp [pathOf, digestsOfMem, sibOf, List.getD_eq_getElem?_getD, List.getElem?_range hz]

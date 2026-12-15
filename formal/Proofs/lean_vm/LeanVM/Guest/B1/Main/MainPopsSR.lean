@@ -257,7 +257,7 @@ theorem mainGoalL3R (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
     (h0 : (hm fs fp iv s w).nrx ≠ 0) :
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop2» (hLmain fs fp iv s w)
       ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77, (hm fs fp iv s w).tabsW]) (Returns [])
+        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77]) (Returns [])
       (fun rd t => t.pops coreProgram rd =
         (List.range' 0 (hRawX s w).length).flatMap (l2Pops (rawXD fs fp hn ((hRawX s w)[0]'(Nat.pos_of_ne_zero h0)))))
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2») := by
@@ -267,11 +267,10 @@ theorem mainGoalL3R (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
   have hX : s.claims.xmss.length ≤ rX s w := Nat.le_add_right _ _
   have hX' : rX s w ≤ 2 ^ 23 := by omega
   have hr : (hRawX s w).length < 2 ^ 34 := by omega
-  have e : l2ArgsAt 0 (hRawX s w).length (rX s w) (hPos iv s w fs fp 2) (hPos iv s w fs fp 0)
-      (hTab fs fp iv s w) =
+  have e : l2ArgsAt 0 (hRawX s w).length (rX s w) (hPos iv s w fs fp 2) (hPos iv s w fs fp 0) =
       [1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77, (hm fs fp iv s w).tabsW] := by
-    rw [l2ArgsAt, pow_zero, hm_tabsW]
+        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77] := by
+    rw [l2ArgsAt, pow_zero]
     rfl
   rw [← e]
   refine completeAtDTBR_of_relAtInP_on (fun fp' => ⟨_, fun rd hlow hL =>
@@ -317,8 +316,8 @@ def dupSPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
 /-- Raw leanXMSS signature `i`'s entries, `d0` past the end. -/
 noncomputable def xRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanXmssClaim × LeanXmss.Signature) (i : ℕ) : List Pop :=
   ("raw_index", [gen ^ (slotsOf (xPlan s w)).getD i 0]) ::
-    Sig.xmssPops ((hRawX s w).getD i d0).1.1.fields ((hRawX s w).getD i d0).1.2
-      ((hRawX s w).getD i d0).2.fields
+    Sig.xmssPops ((hRawX s w).getD i d0).1.1
+      ((hRawX s w).getD i d0).1.2 ((hRawX s w).getD i d0).2
 
 /-- Raw leanSPHINCS signature `j`'s entries, `d0` past the end. -/
 noncomputable def sRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanSphincsClaim × Sphincs.Signature) (j : ℕ) : List Pop :=
@@ -428,7 +427,7 @@ theorem mainGoalsRR_l3 (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w
     (hq : ∀ rd, q.p2 rd = xRawPops s w) : (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop2» (hLmain fs fp iv s w)
       ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77, (hm fs fp iv s w).tabsW]) (Returns [])
+        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77]) (Returns [])
       (mainPredsHP fs SB SK Bv Pvs iv s w q).P2
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2») := fun h0 =>
   (mainGoalL3R hn hl hS.l3 h0).mono le_rfl fun rd t h => h.trans (by

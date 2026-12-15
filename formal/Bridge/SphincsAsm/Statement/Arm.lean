@@ -56,8 +56,8 @@ abbrev roundConstsBytes : List UInt8 :=
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := roundConstsBytes.length
 
-/-- Total stack bytes below entry SP used by `sphincs_verify` and its callees (17,216 bytes). -/
-abbrev sphincsStackSize : Nat := 17216
+/-- Total stack bytes below entry SP used by `sphincs_verify` and its callees. -/
+abbrev sphincsStackSize : Nat := 19888
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
 abbrev roundConstsAddr [Labels] : BitVec 64 := (label NativeRustcArm.roundConstantsLabel).toBitVec
@@ -173,7 +173,7 @@ def VerifyConfined : Prop :=
         Saved confinedState finalState.data)
       ⟨confinedState, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩
 
-/-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + 17216 = 17232`). -/
+/-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + sphincsStackSize`). -/
 abbrev wrapperStackSize : Nat := 16 + sphincsStackSize
 
 /-- Non-wrapping read-only byte buffer at `addr`, disjoint from the wrapper's stack span below entry SP. -/

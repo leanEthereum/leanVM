@@ -38,12 +38,12 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 noncomputable def kcAtoms : List Atom := ((straightBody (fn% «keccak_claims»).body).getD ([], [])).1.tail
 
 theorem kc_straight : straightBody (fn% «keccak_claims»).body =
-    some (.hint (.alloc (.n 3) 7) :: kcAtoms, [.n 443, .n 444, .n 445]) := by decide +kernel
+    some (.hint (.alloc (.n 3) 7) :: kcAtoms, [.n 471, .n 472, .n 473]) := by decide +kernel
 
 theorem kc_params : (fn% «keccak_claims»).params = [.n 0, .n 1, .n 2] := by decide +kernel
 
-theorem kc_ok : bufLeafB (fn% «keccak_claims») kcAtoms [.n 443, .n 444, .n 445] [(0, 13), (1, 56), (2, 56)]
-    3 7 442 110 443 0 13 = true := by decide +kernel
+theorem kc_ok : bufLeafB (fn% «keccak_claims») kcAtoms [.n 471, .n 472, .n 473] [(0, 13), (1, 63), (2, 63)]
+    3 7 470 110 471 0 13 = true := by decide +kernel
 
 /-- The capacity cells permutation `k` reads: the five loaded through `fs0`, then the last five
 outputs of the permutation before. -/
@@ -209,12 +209,12 @@ theorem keccak_claims_completeAt (fs : FnId → ℕ) (cert : FnId → V → ℕ)
       [ofK (addressOfIndex fsE), ofK (addressOfIndex wE), ofK (addressOfIndex wtE)]
       (RunOut (kcRs S).2.state [] [dot (kcEs S) ins, dot (kcCs S) outs]) (fun _ => True)
       (fs fn_idx% «keccak_claims» + 7) := by
-  have hcl : (kcCs S).length = 35 := by
+  have hcl : (kcCs S).length = 36 := by
     simp only [kcCs, kcRs, List.length_take, eqKernel_length, squeezeN_length]; rfl
-  have hel : (kcEs S).length = 21 := by
+  have hel : (kcEs S).length = 27 := by
     simp only [kcEs, kcRs, List.length_take, List.length_drop, eqKernel_length, squeezeN_length]; rfl
-  have hol : outs.length = 35 := ho
-  have hil : ins.length = 21 := hi
+  have hol : outs.length = 36 := ho
+  have hil : ins.length = 27 := hi
   refine completeAtDTB_of_bufLeaf (coreProgram_find?_at (j := idx% «keccak_claims») rfl) kc_straight kc_ok κ
     le_rfl (fun q hq t ht => ?_) hfit fun fp =>
     ⟨[ofK (addressOfIndex (fp + cert fn_idx% «keccak_claims» (.n 110))), dot (kcEs S) ins, dot (kcCs S) outs],

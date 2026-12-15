@@ -62,14 +62,14 @@ variable {κ : ℕ} (prog : LeanIsaProgram) (L : MemoryImage κ)
 def Safe (k : ℕ) (r : Registers K) : Prop := run prog L k r = some (Registers.final prog)
 
 /-- **What a `KECCAK` writes** at frame `fp`, its output run at `fp[out]`, of its output `output`:
-under a placed write at byte `2c` the output's value at byte `2c` of `fp[out]` and `fp[out + 1]`
-(`placedBytes`), both with a zero limb `2`; otherwise the first `written` cells of the output in the layout `outOdd`
-(`cellsOfState`) (`executeWith`). -/
+under a placed write at byte `2c` the output's value at byte `2c` of its `placedCells c` cells from
+`fp[out]` (`placedBytes`), each with a zero limb `2`; otherwise the first `written` cells of the
+output in the layout `outOdd` (`cellsOfState`) (`executeWith`). -/
 def KeccakWritesAt (fp : K) (out : ℕ) (f : KeccakFlags) (output : KeccakState) : Prop :=
   match f.place with
-  | some c => ∃ a, L.read (fp * addressOfIndex out) = some a ∧
-      ∃ b, L.read (fp * addressOfIndex (out + 1)) = some b ∧
-        a.limb 2 = 0 ∧ b.limb 2 = 0 ∧ placedBytes c a b = outputValue output
+  | some c => ∃ ws, (List.range (placedCells c)).mapM
+        (fun k ↦ L.read (fp * addressOfIndex (out + k))) = some ws ∧
+      (∀ x ∈ ws, x.limb 2 = 0) ∧ placedBytes c ws = outputValue output
   | none => ∀ c : Fin 13, c.val < f.written →
       L.read (fp * addressOfIndex (out + c.val)) = some (cellsOfState output f.outOdd c)
 
@@ -222,13 +222,11 @@ theorem execute_iff_holds {pc : ℕ} {fp : K} {ins : OffsetInstruction} (hj : in
     · rintro ⟨⟨p, v3, hp, hpK, h3, h2⟩, rfl⟩
       exact ⟨p, hp, hpK, v3, h3, _, h2, rfl, rfl⟩
   | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
-    have hg : g * addressOfIndex out = addressOfIndex (out + 1) := by
-      rw [← keccakOutOffset_gpow, pow_one]
     simp only [execute, executeWith, OffsetInstruction.toLeanIsaInstruction, Holds, KeccakWritesAt]
     cases f.place <;>
       simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some_iff,
-        readCells_eq_some_iff, keccakInputCellOffset_gpow, keccakOutOffset_gpow, hg, hnext, Option.pure_def,
-        Option.some.injEq, exists_const]
+        readCells_eq_some_iff, keccakInputCellOffset_gpow, keccakOutOffset_gpow, hnext,
+        Option.pure_def, Option.some.injEq, exists_const]
     all_goals
       simp only [exists_and_right, ← and_assoc]
       exact and_congr_right fun _ ↦ eq_comm

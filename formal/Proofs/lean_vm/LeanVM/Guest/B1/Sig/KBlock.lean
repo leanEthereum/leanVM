@@ -24,8 +24,8 @@ A row's input state is compared with a block XORed into the zero state's rate
 each lane byte by byte (`eq_of_bytes`): `byteOf_lane` a block's lane's bytes, `padBlock_getD` a padded block's bytes.
 
 Keccak-256 of a message shorter than a block is the first four lanes of one permutation
-(`keccak256_one`); the scheme's hash truncated to 18 bytes is the output's value
-(`le18_keccakHash`, `outputValue_eq_take`).
+(`keccak256_one`); the scheme's hash truncated to 20 bytes is the output's value
+(`le20_keccakHash`, `outputValue_eq_take`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -124,20 +124,20 @@ theorem length_digestBytes (d : Digest256) : (digestBytes d).length = 32 := by
   match l, hl with
   | [_, _, _, _], _ => rfl
 
-/-- Byte `i < 18` of the truncation of a 256-bit number. -/
-theorem toNat_truncByte (N : Nat) {i : Nat} (hi : i < 18) :
-    (UInt8.ofBitVec (@BitVec.extractLsb' (8 * 18) (8 * i) 8
+/-- Byte `i < 20` of the truncation of a 256-bit number. -/
+theorem toNat_truncByte (N : Nat) {i : Nat} (hi : i < 20) :
+    (UInt8.ofBitVec (@BitVec.extractLsb' (8 * 20) (8 * i) 8
       (HashSig.truncateHash (BitVec.ofNat 256 N)))).toNat =
       N / 256 ^ i % 256 := by
   simp only [UInt8.toNat_ofBitVec, BitVec.extractLsb'_toNat, HashSig.truncateHash, BitVec.toNat_ofNat,
     Nat.shiftRight_eq_div_pow, HashSig.digestBits]
   interval_cases i <;> omega
 
-/-- **The scheme's hash, truncated to 18 bytes, is the digest's first 18 bytes.** -/
-theorem le18_keccakHash (data : List UInt8) :
-    HashSig.littleEndianBytes 18 (HashSig.truncateHash
+/-- **The scheme's hash, truncated to 20 bytes, is the digest's first 20 bytes.** -/
+theorem le20_keccakHash (data : List UInt8) :
+    HashSig.littleEndianBytes 20 (HashSig.truncateHash
         (Id.run (HashSig.OverPermutation.keccakHash (m := Id) keccakF1600 data))) =
-      (digestBytes (keccak256 data)).take 18 := by
+      (digestBytes (keccak256 data)).take 20 := by
   have hlen := length_digestBytes (keccak256 data)
   have e : Id.run (HashSig.OverPermutation.keccakHash (m := Id) keccakF1600 data) =
       BitVec.ofNat 256 ((digestBytes (keccak256 data)).foldr (fun b acc ↦ b.toNat + 256 * acc) 0) := rfl
@@ -150,32 +150,32 @@ theorem le18_keccakHash (data : List UInt8) :
   refine (toNat_truncByte _ h1).trans ?_
   rw [foldr_div_mod, List.getD_eq_getElem _ _ (by omega)]
 
-/-- **An output's value is its digest's first 18 bytes.** -/
-theorem outputValue_eq_take (s : KeccakState) : outputValue s = (digestBytes (digestOf s)).take 18 := by
-  simp [outputValue, digestBytes, digestOf, List.range_succ, wordBytes]
+/-- **An output's value is its digest's first 20 bytes.** -/
+theorem outputValue_eq_take (s : KeccakState) : outputValue s = (digestBytes (digestOf s)).take 20 := by
+  simp [outputValue, keccakValueBytes, digestBytes, digestOf, List.range_succ, wordBytes]
 
-/-- **A one-block hash's truncation is the output's value**: `Th`'s 18 bytes from one row. -/
-theorem le18_keccakHash_one (data : List UInt8) (h : data.length < 136) :
-    HashSig.littleEndianBytes 18 (HashSig.truncateHash
+/-- **A one-block hash's truncation is the output's value**: `Th`'s 20 bytes from one row. -/
+theorem le20_keccakHash_one (data : List UInt8) (h : data.length < 136) :
+    HashSig.littleEndianBytes 20 (HashSig.truncateHash
         (Id.run (HashSig.OverPermutation.keccakHash (m := Id) keccakF1600 data))) =
       outputValue (keccakF1600 (xorRate zeroState (padBlock data))) := by
-  rw [le18_keccakHash, keccak256_one _ h, outputValue_eq_take]
+  rw [le20_keccakHash, keccak256_one _ h, outputValue_eq_take]
 
-/-- **`Th` over Keccak-f[1600], its 18 bytes**: the output value of its input's padded block. -/
-theorem le18_th (P : HashSig.PublicParameter) (A : List UInt8) (payload : List UInt8)
+/-- **`Th` over Keccak-f[1600], its 20 bytes**: the output value of its input's padded block. -/
+theorem le20_th (P : HashSig.PublicParameter) (A : List UInt8) (payload : List UInt8)
     (h : (HashSig.hasherInput P A payload).length < 136) :
-    HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Fields.th (m := Id) keccakF1600 P A payload)) =
+    HashSig.littleEndianBytes 20 (Id.run (LeanXmss.th (m := Id) keccakF1600 P A payload)) =
       outputValue (keccakF1600 (xorRate zeroState (padBlock (HashSig.hasherInput P A payload)))) :=
-  le18_keccakHash_one _ h
+  le20_keccakHash_one _ h
 
-/-- **The message digest's 18 bytes**: the output value of its 122-byte input's padded block. -/
-theorem le18_messageDigest (P : HashSig.PublicParameter) (root : HashSig.Digest)
+/-- **The message digest's 20 bytes**: the output value of its 124-byte input's padded block. -/
+theorem le20_messageDigest (P : HashSig.PublicParameter) (root : HashSig.Digest)
     (key : LeanXmss.LeafIndex) (M : HashSig.Message) (R : HashSig.Randomizer) :
-    HashSig.littleEndianBytes 18
-        (Id.run (LeanXmss.Fields.messageDigest (m := Id) keccakF1600 P root key M R)) =
-      outputValue (keccakF1600 (xorRate zeroState (padBlock (LeanXmss.digestInputFields R P root M key)))) :=
-  le18_keccakHash_one _ (by
-    simp [LeanXmss.digestInputFields, LeanXmss.framedMessage, LeanXmss.context, HashSig.littleEndianBytes,
+    HashSig.littleEndianBytes 20
+        (Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 P root key M R)) =
+      outputValue (keccakF1600 (xorRate zeroState (padBlock (LeanXmss.digestInput R P root M key)))) :=
+  le20_keccakHash_one _ (by
+    simp [LeanXmss.digestInput, LeanXmss.framedMessage, LeanXmss.context, HashSig.littleEndianBytes,
       HashSig.bigEndian])
 
 end

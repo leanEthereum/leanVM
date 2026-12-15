@@ -1,7 +1,7 @@
 # usage: python3 -I genevals.py: rewrites the data of Tables/Vt/EvalsT.lean (verify_tables' table evaluations,
 # the guest's `N_COL_EVALS`: `fs_next` at the cursor, copied into `col_evals`; the permutations between them, the
 # first reading the table sumcheck's sponge through its pointer, each later one the state the one before wrote; the
-# last, after the tail run of the three evaluations it takes, and the pointer to its state the function returns) from
+# last, the four evaluations past the last fourth it takes, and the pointer to its state the function returns) from
 # vt_ir.txt (dump.py).
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -10,7 +10,7 @@ from vtanchor import CUR, EQP
 from vtconst import const
 N_EV = const('N_COL_EVALS')  # the evaluations read
 N_PERM = (N_EV - 1) // 4  # a permutation before each fourth evaluation but the first
-KECCAK = re.compile(r'\.atom \(\.keccak \[(.*?)\] \[(.*?)\] \(\.mk \{ outAll := true \}(?: rfl)?\)\)$')
+KECCAK = re.compile(r'\.atom \(\.keccak \[(.*?)\] \[(.*?)\] \(\.mk \{ state := true \}(?: rfl)?\)\)$')
 
 
 def nums(s):
@@ -45,22 +45,17 @@ def main():
     sp = int(m.group(1))
     for i in range(5):
         assert IR[p0 - 5 + i] == f'.atom (.load (.n {cap + i}) (.n {sp}) {8 + i})', IR[p0 - 5 + i]
-    # the padding run's zero, which every permutation's value slots read; the last permutation takes three
-    # evaluations, its tail run `tail3T` copies of the third's cells and two zeros, right before it
+    # the padding run's zero, which every permutation's value slots read; the last permutation takes the four
+    # evaluations past the last fourth, whole rate cells, no tail run
     lp, lo, lins = last[0]
-    nl = N_EV - 4 * N_PERM
-    assert nl == 3, f'genevals: {nl} evaluations past the last fourth, the templates take three'
-    z, t = lins[13], lins[4]
-    c4, c5 = ev[-1][1] + 6, ev[-1][1] + 8
-    tail = [f'.atom (.copy (.n {t}) (.n {c4}))', f'.atom (.copy (.n {t + 1}) (.n {c5}))',
-            f'.atom (.const (.n {t + 2}) (word 0 0))', f'.atom (.const (.n {t + 3}) (word 0 0))']
-    assert [IR[lp - 4 + i] for i in range(4)] == tail, [IR[lp - 4 + i] for i in range(4)]
+    assert N_EV - 4 * N_PERM == 4, f'genevals: {N_EV - 4 * N_PERM} evaluations past the last fourth'
+    z = lins[13]
     # the returned pointer: the frame address of the last permutation's state
     run = ', '.join(f'.n {lo + i}' for i in range(13))
     ptr = [(p, int(m.group(1))) for p in sorted(IR) if p > lp
            for m in [re.match(r'\.atom \(\.frameAddr \(\.n (\d+)\) \[%s\]\)$' % re.escape(run), IR[p])] if m]
     assert len(ptr) == 1, ptr
-    return ev, perm, dict(vtSp=sp, vtCapAt=p0 - 5, vtCap0=cap, vtZ=z, vtTail=t, vtLastAt=lp, vtLastOut=lo,
+    return ev, perm, dict(vtSp=sp, vtCapAt=p0 - 5, vtCap0=cap, vtZ=z, vtLastAt=lp, vtLastOut=lo,
                           vtPtrAt=ptr[0][0], vtPtr=ptr[0][1])
 
 

@@ -9,7 +9,7 @@ public meta import Bridge.NativeRustcArm.Code.Sphincs.WotsLeaf
 /-!
 # The exits' blocks
 
-`b32` writes the tag `0` at the output (region 1, through the pointer in the frame at 80);
+`b32` writes the tag `0` at the output (region 1, through the pointer in the frame at 96);
 `b33` is the epilogue: the callee-saved registers and the return address are loaded from the
 frame's slots, SP goes back to the entry's.
 -/
@@ -22,10 +22,10 @@ open NativeRustcArm.Sym NativeRustcArm.Sphincs.WotsLeaf
 
 /-- At `b32`: the frame and the output. -/
 def s32 : SState :=
-  init [(2032, true), (55, false)] (.ptr 0 0) [] [] [] [(.load 0 80 8, 1, 0)]
+  init [(2336, true), (61, false)] (.ptr 0 0) [] [] [] [(.load 0 96 8, 1, 0)]
 
 /-- At `b33`: the frame. -/
-def s33 : SState := init [(2032, true)] (.ptr 0 0)
+def s33 : SState := init [(2336, true)] (.ptr 0 0)
 
 end
 
@@ -43,7 +43,7 @@ public theorem b32_sp : (after b32 s32).sp = .ptr 0 0 := by decide +kernel
 public theorem b33_mem : (after b33 s33).mem = [] := by decide +kernel
 
 public theorem b33_regs : (∀ p ∈ slotList, (after b33 s33).reg p.2 = some (.load 0 p.1 8)) ∧
-    (after b33 s33).sp = .ptr 0 2032 := by
+    (after b33 s33).sp = .ptr 0 2336 := by
   decide +kernel
 
 end NativeRustcArm.WotsLeaf

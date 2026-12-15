@@ -5,7 +5,7 @@ A minimal VM and recursive SNARK, not zero knowledge. It aggregates leanXMSS and
 Every contribution follows [`CONTRIBUTING.md`](CONTRIBUTING.md), which also gives the pull request titles and when to bump `PROTOCOL_VERSION`. Prefer the smallest and simplest solution: a change that removes code or simplifies is welcome.
 
 - Fields: `K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`, `E = K[y]/(y^3 + y + 1)` (`primitives::field::F192`). A VM word is one `E` element, three `K` limbs.
-- Hash: Ethereum's Keccak-256 (crate `keccak256`). The `KECCAK` opcode is one permutation of nine message cells and four capacity cells, under `val` its input bytes 40 to 75 read from two 2-cell value slots instead, proven by `keccak_gkr` (Annex C). A multi-block hash continues from the 13-cell state the previous block wrote to memory: `KECCAK` rows share nothing but memory.
+- Hash: Ethereum's Keccak-256 (crate `keccak256`). The `KECCAK` opcode is one permutation of nine message cells and four capacity cells, proven by `keccak_gkr` (Annex C). Under `val`, its input bytes 42 to 81 are instead the 20-byte values of two 2-cell value slots. A multi-block hash continues from the 13-cell state the previous block wrote to memory: `KECCAK` rows share nothing but memory.
 
 ## Layout
 
@@ -38,7 +38,7 @@ Everything else exists once, leaves first:
 - `.agents/skills/`: the skills ("Skills" below), with stubs in `.claude/skills/` for Claude Code.
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
-- `doc/lean_vrf/`: the VRF tree's spec. The schemes are specified in [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss) and [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs).
+- The schemes' specifications: [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss) and [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs), with their unforgeability proofs. `doc/lean_vrf/`: the VRF tree's.
 - `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Spec/` holds what an implementation computes, `formal/Security/` what is proved of it, `formal/Bridge/` what is proved of the machine code rustc compiles for the signature verifiers, `formal/Proofs/` the proofs, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar.
 
 Rules:
@@ -136,7 +136,7 @@ The Rust verifier:
 - `verify_execution` checks a proof. `replay_unchecked` walks the same code and checks nothing.
 - Every check sits behind `Transcript::checked`. Nothing else depends on the mode.
 - Reading the proof is not a check: a proof that ends early or has bytes left over fails in both modes.
-- `aggregate` does not verify its children. It replays them (`AggregateError::InvalidChild` if it cannot), and the guest rejects the rest as `AggregateError::ProvingFailed`. Call `AggregateProof::verify` on an unchecked child first.
+- `aggregate` verifies its raw signatures natively (`AggregateError::InvalidSignature`) but not its children. It replays them and recomputes each one's deferred value (`AggregateError::InvalidChild` if a replay fails or a value differs), and the guest rejects the rest as `AggregateError::ProvingFailed`. Call `AggregateProof::verify` on an unchecked child first.
 
 The guest:
 

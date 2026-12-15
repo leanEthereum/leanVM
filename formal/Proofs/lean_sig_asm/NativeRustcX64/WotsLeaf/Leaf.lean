@@ -5,8 +5,8 @@ public import NativeRustcX64.WotsLeaf.Leaf6
 /-!
 # `wots_leaf`'s leaf region (x86-64)
 
-From `b41` with the 36 chain ends at `1376` (`Run.AtEnds`), the machine returns to the caller with
-the output holding `1`, the 36 digits and the leaf `Run.leafOf` (`Sphincs.wotsLeafHash` of the
+From `b42` with the 40 chain ends at `1560` (`Run.AtEnds`), the machine returns to the caller with
+the output holding `1`, the 40 digits and the leaf `Run.leafOf` (`Sphincs.wotsLeafHash` of the
 ends), the shared epilogue included: **`LeafSpec`**.
 -/
 
@@ -23,9 +23,9 @@ variable (r : Run)
 
 /-- The leaf: `Sphincs.wotsLeafHash` of the chain ends. -/
 @[expose] def leafOf (x : List UInt8) : List UInt8 :=
-  wotsLeafHash r.seed r.key ((List.range 36).map (r.chainEnd x))
+  wotsLeafHash r.seed r.key ((List.range 40).map (r.chainEnd x))
 
-theorem length_sig_getD {i : Nat} (hi : i < 36) : (r.sig.getD i []).length = 18 := by
+theorem length_sig_getD {i : Nat} (hi : i < 40) : (r.sig.getD i []).length = 20 := by
   simp only [Run.sig, digestsOfMem, List.getD_eq_getElem?_getD, List.getElem?_map,
     List.getElem?_range hi, Option.map_some, Option.getD_some, Hasher.length_bytesOf]
 
@@ -36,11 +36,11 @@ theorem length_hashBytes' (input : List UInt8) : (hashBytes input).length = 32 :
     from rfl, Native.Keccak.Proof.length_wordsBytes]
   simp
 
-theorem length_th (seed adrs m : List UInt8) : (th seed adrs m).length = 18 := by
+theorem length_th (seed adrs m : List UInt8) : (th seed adrs m).length = 20 := by
   simp [th, length_hashBytes']
 
 theorem length_chain (seed : List UInt8) (key : OtsKey) (i start steps : Nat)
-    {v : List UInt8} (hv : v.length = 18) : (chain seed key i start steps v).length = 18 := by
+    {v : List UInt8} (hv : v.length = 20) : (chain seed key i start steps v).length = 20 := by
   unfold chain
   generalize List.range' start steps = l
   induction l generalizing v with
@@ -51,11 +51,11 @@ namespace Run
 
 variable (r : Run)
 
-theorem length_chainEnd (x : List UInt8) {i : Nat} (hi : i < 36) : (r.chainEnd x i).length = 18 :=
+theorem length_chainEnd (x : List UInt8) {i : Nat} (hi : i < 40) : (r.chainEnd x i).length = 20 :=
   length_chain _ _ _ _ _ (r.length_sig_getD hi)
 
-theorem length_chainEnds (x : List UInt8) : (r.chainEnds x).length = 648 := by
-  have : ((List.range 36).map (r.chainEnd x)).map List.length = (List.range 36).map fun _ ↦ 18 := by
+theorem length_chainEnds (x : List UInt8) : (r.chainEnds x).length = 800 := by
+  have : ((List.range 40).map (r.chainEnd x)).map List.length = (List.range 40).map fun _ ↦ 20 := by
     rw [List.map_map]
     exact List.map_congr_left fun i hi ↦ r.length_chainEnd x (List.mem_range.mp hi)
   simp [Run.chainEnds, List.length_flatten, this]
@@ -65,25 +65,25 @@ end Run
 section
 variable [Host]
 
-/-- **The leaf region**: from `b41` with the chain ends, to the return with the output holding
+/-- **The leaf region**: from `b42` with the chain ends, to the return with the output holding
 `1`, the digits and the leaf. -/
 @[expose] def LeafSpec : Prop :=
   ∀ (x : List UInt8) (r : Run), Placed Sphincs.WotsLeaf.code r.k → Callees → r.Pre →
-    x.length = 36 → ∀ m, r.AtEnds x m →
+    x.length = 40 → ∀ m, r.AtEnds x m →
       Eventually (step1 Host.exe) (r.Done (1 :: (x ++ r.leafOf x)))
-        ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b41Offset)⟩
+        ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b42Offset)⟩
 
 /-- **The leaf region is proved.** -/
 theorem leaf_spec : LeafSpec := by
-  intro x r hp hc hpre hx m ⟨hF, ⟨hdig, w640, w216, w224, l7, l192, b175, b211, b183, b255⟩, hEnds⟩
+  intro x r hp hc hpre hx m ⟨hF, ⟨hdig, w352, w184, w192, l7, l160, b144, b180, b152, b224⟩, hEnds⟩
   have hEl := r.length_chainEnds x
-  have K0 : r.LeafK x m := ⟨hx, hdig, w216, w224, l7, b255, b211⟩
+  have K0 : r.LeafK x m := ⟨hx, hdig, w184, w192, l7, b224, b180⟩
   refine Eventually.bind (stage1 hp hc hpre hEl hF K0 hEnds) fun st1 ⟨pc1, F1, K1, rbx1, E1⟩ ↦ ?_
   refine goto' pc1 ?_
   refine Eventually.bind (stage2 hp hc hpre hEl F1 K1 rbx1 E1)
     fun st2 ⟨pc2, F2, K2, rbx2, r15, E2, A2, Z2⟩ ↦ ?_
   refine goto' pc2 ?_
-  have hHn : Keccak.HasherHolds (bytesOf st2.data.dmem (r.off 1376) 344) [] := by
+  have hHn : Keccak.HasherHolds (bytesOf st2.data.dmem (r.off 1560) 344) [] := by
     rw [bytesOf_eq Z2 (by simp only [Keccak.new, List.length_replicate])]
     exact Keccak.holds_new
   have R2 : r.LeafR x (r.chainEnds x) st2.data := ⟨K2, rbx2, r15, hEl, E2, A2⟩
@@ -98,7 +98,7 @@ theorem leaf_spec : LeafSpec := by
   have hDl : (hashBytes (r.seed ++ r.key.adrs 1 0 0 ++ r.chainEnds x)).length = 32 :=
     length_hashBytes' _
   have hleaf : r.leafOf x =
-      (hashBytes (r.seed ++ r.key.adrs 1 0 0 ++ r.chainEnds x)).take 18 := rfl
+      (hashBytes (r.seed ++ r.key.adrs 1 0 0 ++ r.chainEnds x)).take 20 := rfl
   rw [hleaf]
   exact stage7 hp hpre F6 K6 D6 hDl
 

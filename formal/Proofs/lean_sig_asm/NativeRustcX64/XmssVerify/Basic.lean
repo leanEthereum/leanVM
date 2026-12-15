@@ -15,65 +15,72 @@ public import Bridge.NativeRustcX64.Code.Xmss.XmssVerify
 /-!
 # `xmss_verify` on x86-64: its map, its frame, its regions
 
-rustc compiles `rustc/xmss.rs`'s `xmss_verify` (blocks `b0` to `b80` of
+rustc compiles `rustc/xmss.rs`'s `xmss_verify` (blocks `b0` to `b82` of
 `NativeRustcX64.Xmss.XmssVerify`, raw assembly `rustc/asm/signatures-x86_64.s`) with all of
 `lean_xmss` inlined, a chain step's hasher included; it calls `memcpy`, `memset`,
-`Hasher::update`, `Hasher::finalize`, `keccak256::hash` and `keccak_f` only.
+`Hasher::update`, `Hasher::finalize`, `keccak256::hash` and `keccak_f` only. Its arguments are the
+key in RDI, the message in RSI and the signature in RDX; the leaf index `e` is the signature's
+first four bytes.
 
 ## The frame
 
 The prologue pushes RBP, R15, R14, R13, R12, RBX (48 bytes below the return address at `RSP₀`),
-probes and allocates `4096 + 1048` more bytes: RSP stays `base = RSP₀ - 5192` (`frameSize`), the
-saved registers are at `base + 5144` (`savedBytes`: RBX, R12, R13, R14, R15, RBP), the return
-address at `base + 5192`. A call pushes its return address at `base - 8`; the callees use
+probes and allocates `4096 + 2504` more bytes: RSP stays `base = RSP₀ - 6648` (`frameSize`), the
+saved registers are at `base + 6600` (`savedBytes`: RBX, R12, R13, R14, R15, RBP), the return
+address at `base + 6648`. A call pushes its return address at `base - 8`; the callees use
 `finalizeStack` bytes below it at most (`xmssStack`). The executor's frame: region 0 the frame
 with the return address (`frameRegion` bytes from `base`, RSP `ptr 0 0`), region 1 the 16 bytes
 below it, regions 2 and 3 the GOT slots of `memcpy` and `memset` (`Run.frameRegs`). Offsets from
 `base` (`r.off`), the assembly's `N(%rsp)`:
 
-- `8`: the message pointer (until the digest). `56`: the public key's 36 bytes (the root at `56`,
-  `P` at `74`; RBP holds `base + 74`).
-- `3248`: the parsed signature in rustc's layout (`sigMem`, 1894 bytes): the path at `3248`, the
-  chain values at `3824`, the leaf index at `5120`, the randomizer at `5124`. While parsing, the
-  chain values pass through `1952` and the path through `352`.
-- `352`: the digest's input (randomizer, `P`, root, the framed context, the message: 118 bytes),
-  copied to `1952` with `be32(e)` after it (122 bytes); `be32(e)` also at `92`. `1648`: the
-  digest (32 bytes). `160`: the digit sum `147` (`u32`). `336`: the leaf index (a word).
-- `1880`: the 72 digits. A chain step: its hasher at `352` (buffer `552`, `buf_len` `688`), the
-  address at `178` (22 bytes), the payload at `1848`, the clone at `1648`, the last block at
-  `200`, the value at `96`, the chain index at `168` (`be32` at `164`). The chain ends at `1952`
-  (1296 bytes).
-- The leaf: the ends copied to `352`, the address at `1648`, the hasher at `1952`, the leaf at
-  `120`. The fold: the node at `352` (then in registers and at `8`, `16`, `24`, `32`, `40`, `48`),
-  the children at `1648`, the address at `1880`, the hasher at `1952`, the parent at `200`; R13
-  the path's node, R12 the level.
+- `152`: the public key's 40 bytes (the root at `152`, `P` at `172`; R15 holds `base + 172` from
+  the prologue to the leaf). The message is read through RBX until the digest's input is built.
+- `4336`: the parsed signature in rustc's layout (`sigMem`, 2264 bytes): the path at `4336`, the
+  chain values at `4976`, the leaf index at `6576`, the randomizer at `6580`. While parsing, the
+  chain values pass through `2736` and the path through `1136`.
+- `1136`: the digest's input (randomizer, `P`, root, the framed context, the message: 120 bytes),
+  copied to `2736` with `be32(e)` after it (124 bytes, `be32(e)` at `2856`); `be32(e)` also at
+  `12`. `432`: the digest (32 bytes, the 80 digits' bytes are its first 20). `640`: the leaf index
+  as a word (`e`, zero-extended), kept to the fold.
+- `2736`: the 80 digits while they are summed (the loop `b7`), spilled at `16 .. 64`, `224`, `256`,
+  `264` and `648 .. 1096`; the sum at `632` (a word, `160`); `72`: the 80 digits kept. A chain
+  step: its hasher at `1136` (state `1136`, buffer `1336`, `buf_len` `1472`; R13 holds
+  `base + 1336`), the address at `274` (22 bytes), the payload at `1104`, the chain index at `224`
+  (`5 i` at `256`, `be32(i)` at `264`, the digit as a word at `1128`), the clone at `432`
+  (200 bytes), the last block at `296` (136 bytes), the value at `232`. The chain ends at `2736`
+  (1600 bytes).
+- The leaf: the ends copied to `1136`, the address at `432` (22 bytes), the hasher at `2736`, the
+  leaf at `192` (20 bytes). The fold: the node in registers and at `48`, `40`, `32`, `24`, `16`,
+  `64`, `56`, `12`, the children at `1136` and `1156`, the address at `72`, the node staged at
+  `432`, the hasher at `2736`, the parent at `296`, the leaf index read from `640` at every level;
+  R13 the path's node (`4336 + 20 level`), R12 the level. The root compared with is at `152`.
 
 ## The blocks
 
-`b0` prologue, the key to `56`, `e` to R14 and R15; `b1` the chain values' copy (18 rounds of 4);
-`b2` the path, `e` and the randomizer, `memcpy` of the chain values; `b3` `memcpy` of the path;
-`b4` the digest's input, `memcpy`; `b5` `keccak256::hash`; `b6` the SWAR digit sum, compared
-with 147 (else `b78`); `b7`; `b8` the digits (loop); `b9`; `b10` alignment; `b11` a chain's end
-stored, the next chain or `b45`; `b12` a chain's head (digit 3: `b11`); `b13`; `b14` a step's
-head, `memset`; `b15` `P` into the buffer; `b16`, `b17` its `keccak_f` (not taken); `b18` and
-`b20` to `b26` the address absorbed (`memcpy`), `b25`, `b26` its `keccak_f` (not taken); `b28`
-the payload; `b29` to `b35` the payload absorbed, `b34`, `b35` its `keccak_f` (not taken); `b37`
-to `b41` the inlined `finalize` (`memcpy`, `memset`, `memcpy`, `keccak_f`); `b42` the next step
-or `b43` the chain's end; `b19`, `b27`, `b36` alignment. `b45` to `b50` the leaf
-(`memcpy`, `memset`, `update` three times, `finalize`); `b51` the digit sum again; `b52` the leaf
-loaded; `b53` to `b58` a fold level (`memset`, `update` three times, `finalize`; loop while
-R12 < 32); `b59` to `b76` the 18 bytes compared with the root (else `b78`); `b77` RAX 1. `b78`
-RAX 0; `b79` the epilogue, `retq`. Panics `b44`, `b80` (`slice_index_fail`), not reached.
+`b0` prologue, the key to `152`, `e` read from the signature's first four bytes; `b1` the chain
+values' copy (20 rounds of 4, from the signature's byte 24); `b2` the path's first nodes, `e` to
+RBP and `640`, the randomizer, `memcpy` of the chain values; `b3` `memcpy` of the path; `b4`
+the digest's input, `memcpy`; `b5` `keccak256::hash`; `b6` the loop counters; `b7` the digit
+loop (40 turns of two digits); `b8` the sum of the 80 digits, compared with `160` (else `b80`);
+`b9` the digits to `72`; `b10`, `b13`, `b19`, `b27`, `b36` alignment; `b11` a chain's end
+stored, the next chain or `b45`; `b12` a chain's head (digit 3: `b11`); `b14` a step's head,
+`memset`; `b15` `P` into the buffer; `b16` its `keccak_f` (not taken), `b17`; `b18` and `b20` to
+`b26` the address absorbed (`memcpy`); `b28` to `b35` the payload absorbed; `b37` to `b41` the
+inlined `finalize` (`memcpy`, `memset`, `memcpy`, `keccak_f`); `b42` the next step, `b43` the
+chain's end. `b45` to `b50` the leaf (`memcpy`, `memset`, `update` three times, `finalize`); `b51`
+the digit sum compared with `160` again; `b52` the leaf loaded; `b53` to `b58` a fold level (`memset`, `update` three times, `finalize`; loop to `b53`
+while R12 < 32); `b59` to `b78` the 20 bytes compared with the root (else `b80`); `b79` RAX 1.
+`b80` RAX 0; `b81` the epilogue, `retq`. Panics `b44`, `b82` (`slice_index_fail`), not reached.
 
 ## The regions
 
 1. **Parse** `b0` to `b3`. Exit: `AtDigest` at `b4`.
 2. **Digest** `b4`, `b5`. Exit: `AtCodeword` at `b6`.
-3. **Codeword** `b6` to `b9`, or `b78` without a codeword. Exit: `AtChains x` at `b12`.
-4. **Chains** `b10` to `b44`, `b80`. Exit: `AtLeaf ends` at `b45`.
+3. **Codeword** `b6` to `b9`, or `b80` without a codeword. Exit: `AtChains x` at `b12`.
+4. **Chains** `b10` to `b44`, `b82`. Exit: `AtLeaf ends` at `b45`.
 5. **Leaf** `b45` to `b50`. Exit: `AtFold leaf` at `b51`.
-6. **Fold** `b51` to `b77`, the comparison with the root included, then the epilogue.
-7. **Epilogue** `b78`, `b79`.
+6. **Fold** `b51` to `b79`, the comparison with the root included, then the epilogue.
+7. **Epilogue** `b80`, `b81`.
 
 Each region's statement is a `RegionSpec` below; `NativeRustcX64.XmssVerify.Compose` composes
 them.
@@ -87,8 +94,8 @@ open NativeRustc NativeRustc.Keccak NativeRustc.Xmss LeanVM.Protocol.KeccakHash 
 
 /-! ## The frame -/
 
-/-- The frame: the 48 bytes of pushed registers and `4096 + 1048`. -/
-def frameSize : Nat := 48 + 4096 + 1048
+/-- The frame: the 48 bytes of pushed registers and `4096 + 2504`. -/
+def frameSize : Nat := 48 + 4096 + 2504
 
 /-- The executor's frame region: the frame and the return address above it. -/
 def frameRegion : Nat := frameSize + 8
@@ -111,9 +118,9 @@ structure Run where
   pkB : List UInt8
   msgB : List UInt8
   sigB : List UInt8
-  hpk : pkB.length = 36
-  hmsg : msgB.length = 36
-  hsig : sigB.length = 1894
+  hpk : pkB.length = 40
+  hmsg : msgB.length = 40
+  hsig : sigB.length = 2264
   k : Nat
 
 namespace Run
@@ -140,10 +147,10 @@ def sigPtr : BitVec 64 := reg r.m0 .rdx
 def pk : PublicKey := PublicKey.fromBytes r.pkB
 /-- The parsed signature. -/
 def sig : Signature := Signature.fromBytes r.sigB
+/-- The leaf index `e`, the signature's first four bytes. -/
+def e : UInt32 := r.sig.leafIndex
 /-- The public parameter `P`. -/
 def pp : List UInt8 := r.pk.publicParam
-/-- The leaf index `e`. -/
-def e : UInt32 := r.sig.leafIndex
 /-- The message digest. -/
 def digest : List UInt8 := messageDigest r.sig.randomizer r.pp r.pk.merkleRoot r.e r.msgB
 
@@ -153,18 +160,18 @@ def digest : List UInt8 := messageDigest r.sig.randomizer r.pp r.pk.merkleRoot r
 apart from the stack, and the two loader-provided GOT slots. -/
 def Pre [Labels] : Prop :=
   StackOk r.m0 xmssStack ∧ RcAt r.m0 xmssStack ∧
-    BytesAt r.m0.dmem r.pkPtr r.pkB ∧ NoWrap r.pkPtr 36 ∧
-    Apart r.pkPtr 36 (stackBelow r.m0 xmssStack) (xmssStack + 8) ∧
-    BytesAt r.m0.dmem r.msgPtr r.msgB ∧ NoWrap r.msgPtr 36 ∧
-    Apart r.msgPtr 36 (stackBelow r.m0 xmssStack) (xmssStack + 8) ∧
-    BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 1894 ∧
-    Apart r.sigPtr 1894 (stackBelow r.m0 xmssStack) (xmssStack + 8) ∧
+    BytesAt r.m0.dmem r.pkPtr r.pkB ∧ NoWrap r.pkPtr 40 ∧
+    Apart r.pkPtr 40 (stackBelow r.m0 xmssStack) (xmssStack + 8) ∧
+    BytesAt r.m0.dmem r.msgPtr r.msgB ∧ NoWrap r.msgPtr 40 ∧
+    Apart r.msgPtr 40 (stackBelow r.m0 xmssStack) (xmssStack + 8) ∧
+    BytesAt r.m0.dmem r.sigPtr r.sigB ∧ NoWrap r.sigPtr 2264 ∧
+    Apart r.sigPtr 2264 (stackBelow r.m0 xmssStack) (xmssStack + 8) ∧
     GotAt r.m0 xmssStack [] ["memcpy", "memset"]
 
 /-- **The frame's invariant**: RSP the base, the pushed registers in place, no byte changed
 outside the stack area (the return address kept), every mapped byte still mapped. -/
 def Frame (m : MachineData) : Prop :=
-  rspOf m = r.base ∧ BytesAt m.dmem (r.off 5144) (savedBytes r.m0) ∧
+  rspOf m = r.base ∧ BytesAt m.dmem (r.off 6600) (savedBytes r.m0) ∧
     SameOutside r.m0.dmem m.dmem r.StackArea ∧ Kept r.m0.dmem m.dmem
 
 /-- Register `x` holds `v`. -/
@@ -176,15 +183,17 @@ def WordAt (m : MachineData) (off : Nat) (v : UInt64) : Prop := BytesAt m.dmem (
 /-- The leaf index as a register holds it (`movl`, zero-extended). -/
 def eReg : BitVec 64 := BitVec.ofNat 64 r.e.toNat
 
+/-- The leaf index as the word the frame keeps (`movq` of the zero-extended register). -/
+def eWord : UInt64 := UInt64.ofNat r.e.toNat
+
 /-- The key and the parsed signature in the frame. -/
 def Inputs (m : MachineData) : Prop :=
-  BytesAt m.dmem (r.off 56) r.pkB ∧ BytesAt m.dmem (r.off 3248) (sigMem r.sig)
+  BytesAt m.dmem (r.off 152) r.pkB ∧ BytesAt m.dmem (r.off 4336) (sigMem r.sig)
 
-/-- What the chains, the leaf and the fold keep: RBP `P`'s address, the digit sum `147` at `160`,
-the leaf index as a word at `336`. -/
+/-- What the chains and the leaf keep for the fold: the digit sum `160` as a word at `632`, the leaf
+index as a word at `640`. -/
 def Carry (m : MachineData) : Prop :=
-  RegIs m .rbp (r.off 74) ∧ BytesAt m.dmem (r.off 160) (u32Bytes 147) ∧
-    r.WordAt m 336 (UInt64.ofBitVec r.eReg)
+  r.WordAt m 632 160 ∧ r.WordAt m 640 r.eWord
 
 /-- **Done**: returned to the caller, RSP 8 above, with `v` in RAX, no byte changed outside the
 stack area, its registers and memory kept. -/
@@ -195,34 +204,38 @@ def Done (v : Bool) (st : MachineState) : Prop :=
 
 /-! ## The states between regions -/
 
-/-- **At `b4`** (after the parse): R13 the signature's address, R12 the key's, RBX `memcpy`, R14
-and R15 the leaf index, RBP `P`'s address; the message pointer at `8`. -/
+/-- **At `b4`** (after the parse): R13 the signature's address, R12 the key's, RBX the message's,
+R14 `memcpy`, RBP the leaf index (zero-extended), R15 `P`'s address; the leaf index as a word at
+`640`. -/
 def AtDigest [Labels] (m : MachineData) : Prop :=
   r.Frame m ∧ r.Inputs m ∧ RegIs m .r13 r.sigPtr ∧ RegIs m .r12 r.pkPtr ∧
-    RegIs m .rbx (Labels.label "memcpy").toBitVec ∧ RegIs m .r14 r.eReg ∧ RegIs m .r15 r.eReg ∧
-    RegIs m .rbp (r.off 74) ∧ r.WordAt m 8 (UInt64.ofBitVec r.msgPtr)
+    RegIs m .rbx r.msgPtr ∧ RegIs m .r14 (Labels.label "memcpy").toBitVec ∧
+    RegIs m .rbp r.eReg ∧ RegIs m .r15 (r.off 172) ∧ r.WordAt m 640 r.eWord
 
-/-- **At `b6`**: the message digest at `1648`, `be32(e)` at `92`, RBP `P`'s address, R15 the leaf
-index. -/
+/-- **At `b6`**: the message digest at `432`, `be32(e)` at `12`, the leaf index as a word at `640`,
+R15 `P`'s address. -/
 def AtCodeword (m : MachineData) : Prop :=
-  r.Frame m ∧ r.Inputs m ∧ BytesAt m.dmem (r.off 1648) r.digest ∧
-    BytesAt m.dmem (r.off 92) (be32 r.e) ∧ RegIs m .rbp (r.off 74) ∧ RegIs m .r15 r.eReg
+  r.Frame m ∧ r.Inputs m ∧ BytesAt m.dmem (r.off 432) r.digest ∧
+    BytesAt m.dmem (r.off 12) (be32 r.e) ∧ r.WordAt m 640 r.eWord ∧
+    RegIs m .r15 (r.off 172)
 
-/-- **At `b12`, chain 0**, the codeword's digits `x` at `1880`, `be32(e)` at `92`: RAX the chain,
-R13 the step's hasher's buffer (`552`), R12 `memset`. -/
+/-- **At `b12`, chain 0**, the codeword's digits `x` at `72`, `be32(e)` at `12`: RAX the chain,
+R13 the step's hasher's buffer (`1336`), R12 `memcpy`, RBP `memset`, R15 `P`'s address. -/
 def AtChains [Labels] (x : List UInt8) (m : MachineData) : Prop :=
-  x.length = 72 ∧ r.Frame m ∧ r.Inputs m ∧ r.Carry m ∧ BytesAt m.dmem (r.off 92) (be32 r.e) ∧
-    BytesAt m.dmem (r.off 1880) x ∧ RegIs m .rax 0 ∧ RegIs m .r13 (r.off 552) ∧
-    RegIs m .r12 (Labels.label "memset").toBitVec
+  x.length = 80 ∧ r.Frame m ∧ r.Inputs m ∧ r.Carry m ∧ BytesAt m.dmem (r.off 12) (be32 r.e) ∧
+    BytesAt m.dmem (r.off 72) x ∧ RegIs m .rax 0 ∧ RegIs m .r13 (r.off 1336) ∧
+    RegIs m .r12 (Labels.label "memcpy").toBitVec ∧ RegIs m .rbp (Labels.label "memset").toBitVec ∧
+    RegIs m .r15 (r.off 172)
 
-/-- **At `b45`, the chain ends** at `1952`, `be32(e)` at `92`. -/
+/-- **At `b45`, the chain ends** at `2736`, `be32(e)` at `12`, R15 `P`'s address. -/
 def AtLeaf (ends : List (List UInt8)) (m : MachineData) : Prop :=
-  ends.flatten.length = 1296 ∧ r.Frame m ∧ r.Inputs m ∧ r.Carry m ∧
-    BytesAt m.dmem (r.off 92) (be32 r.e) ∧ BytesAt m.dmem (r.off 1952) ends.flatten
+  ends.flatten.length = 1600 ∧ r.Frame m ∧ r.Inputs m ∧ r.Carry m ∧
+    BytesAt m.dmem (r.off 12) (be32 r.e) ∧ RegIs m .r15 (r.off 172) ∧
+    BytesAt m.dmem (r.off 2736) ends.flatten
 
-/-- **At `b51`, the leaf** at `120`. -/
+/-- **At `b51`, the leaf** at `192`. -/
 def AtFold (leaf : List UInt8) (m : MachineData) : Prop :=
-  leaf.length = 18 ∧ r.Frame m ∧ r.Inputs m ∧ r.Carry m ∧ BytesAt m.dmem (r.off 120) leaf
+  leaf.length = 20 ∧ r.Frame m ∧ r.Inputs m ∧ r.Carry m ∧ BytesAt m.dmem (r.off 192) leaf
 
 end Run
 
@@ -256,11 +269,11 @@ def CodewordSpec : Prop := RegionSpec (fun r ↦ r.AtCodeword) b6Offset fun r st
   (codeword r.digest = none ∧ r.Done false st) ∨
     ∃ x, codeword r.digest = some x ∧ st.pc = r.pc b12Offset ∧ r.AtChains x st.data
 
-/-- Region 4, the chains: from `b12` to `b45`, the ends at `1952`. -/
+/-- Region 4, the chains: from `b12` to `b45`, the ends at `2736`. -/
 def ChainsSpec : Prop := ∀ x, RegionSpec (fun r ↦ r.AtChains x) b12Offset fun r st ↦
   st.pc = r.pc b45Offset ∧ r.AtLeaf (chainEnds r.pp r.e x r.sig.chainValues) st.data
 
-/-- Region 5, the leaf: from `b45` to `b51`, the leaf at `120`. -/
+/-- Region 5, the leaf: from `b45` to `b51`, the leaf at `192`. -/
 def LeafSpec : Prop := ∀ ends, RegionSpec (fun r ↦ r.AtLeaf ends) b45Offset fun r st ↦
   st.pc = r.pc b51Offset ∧ r.AtFold (wotsLeafHash r.pp r.e ends) st.data
 

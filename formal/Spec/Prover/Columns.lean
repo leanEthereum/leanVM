@@ -87,11 +87,11 @@ def columnAt {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat)
       keccakOutColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) i
     else tableColumn (acc.tabs.getD j #[]) (logs.getD j 0) i
 
-/-- **Every column of the instance**, by its global column number (`201` of them); the
+/-- **Every column of the instance**, by its global column number (`210` of them); the
 `KECCAK` states computed once per row, for `qkeccak`. -/
 def colsOf {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat) : Array (Array K) :=
   let mids := midStates (acc.tabs.getD 5 #[]) (logs.getD 5 0)
-  Array.ofFn (n := 201) fun c ↦ columnAt img acc logs mids c.val
+  Array.ofFn (n := 210) fun c ↦ columnAt img acc logs mids c.val
 
 /-! ## The stack -/
 

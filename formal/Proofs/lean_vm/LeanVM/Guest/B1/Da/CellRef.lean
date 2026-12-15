@@ -133,11 +133,11 @@ theorem cellRef_honest {rd : Reader} {lv : E} {syms ws : List E}
         [((List.range LeanDa.cellSymbols).map fun e ↦ ws.getD e 0 * syms.getD e 0).sum] ∧
       ∀ j, ρ (.sym j) = syms.getD j 0 := by
   simp only [LeanDa.cellSymbols] at hsl hwl
-  have hH := HashR.honest syms hst (m := 2) (.inr rfl)
+  have hH := HashR.honest syms hst (m := 2) rfl
   rw [List.take_of_length_le (by simp [digestCells])] at hH
   obtain ⟨f, hf⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CellName.state j))
     (msg := (List.range (guest_const% DA_CELL)).map (Tm.v <| CellName.sym ·))
-    (out := [.v (.out 0), .v (.out 1)]) syms_length hH
+    (out := [.v (.out 0), .v (.out 1)]) syms_length rfl hH
   have hs : ((List.range (guest_const% DA_CELL)).map (Tm.v <| CellName.sym ·)).map
       (Tm.eval (cellVal lv syms ws f)) = syms :=
     List.ext_getElem (by simp [hsl]) fun i _ h => by

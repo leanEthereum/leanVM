@@ -12,7 +12,8 @@ the first argument overrides it) and on each scheme's rejected signatures
 (`known_answer_rejects.hex` beside each known answer):
 
 * the verification of each known answer, which must accept, and of the same signature with one
-  byte flipped, which must reject; leanXMSS's signature carries the known answer's leaf index;
+  byte flipped, which must reject; leanXMSS's known answer holds its fixed leaf index in its first
+  4 bytes, and rejects with that index changed;
 * each scheme's verification of each rejected signature, which must reject, as many as the crate's
   test pins (`rejectCount`): the known answer with one byte changed in a field of the signature, of
   the public key or of the message, and leanXMSS's two signatures whose digest's digits sum to one
@@ -74,23 +75,32 @@ def knownAnswerCases (lines : List String) : List (String × Verdict) :=
       ("verify, a byte flipped", verdict !(Sphincs.verify publicKey message flipped))]
   | none => [("decode", .fail)]
 
-/-- leanXMSS's known answer, its two lines the public key's and the signature's hex: its
-verification, which must accept at the leaf index `0xA5C37E19`, and the signature with its last
-byte flipped, which must reject. -/
+/-- The leaf index leanXMSS's known answer is signed at (`KNOWN_LEAF_INDEX`, `scheme.rs`), which its
+signature holds in its first 4 bytes. -/
+def knownLeafIndex : Nat := 0xA5C37E19
+
+/-- leanXMSS's known answer, its two lines the public key's and the signature's hex: the
+signature's leaf index, which must be `knownLeafIndex`, its verification, which must accept, and
+the signature with its last byte flipped and with its leaf index's first byte flipped, which must
+reject. -/
 def xmssKnownAnswerCases (lines : List String) : List (String × Verdict) :=
   let message := knownAnswerMessage lines.length
   let verdict (ok : Bool) : Verdict := if ok then .pass else .fail
-  let decoded : Option (LeanXmss.PublicKey × LeanXmss.Signature × LeanXmss.Signature) := do
+  let decoded : Option (LeanXmss.PublicKey × LeanXmss.Signature × LeanXmss.Signature ×
+      LeanXmss.Signature) := do
     let publicKeyBytes ← hexBytes (lines.getD 0 "")
     let signatureBytes ← hexBytes (lines.getD 1 "")
     let flippedBytes := signatureBytes.dropLast ++ [signatureBytes.getLastD 0 ^^^ 1]
+    let otherIndexBytes := (signatureBytes.headD 0 ^^^ 1) :: signatureBytes.tail
     return (← LeanXmss.PublicKey.ofBytes? publicKeyBytes,
-      ← LeanXmss.Signature.ofBytes? signatureBytes, ← LeanXmss.Signature.ofBytes? flippedBytes)
+      ← LeanXmss.Signature.ofBytes? signatureBytes, ← LeanXmss.Signature.ofBytes? flippedBytes,
+      ← LeanXmss.Signature.ofBytes? otherIndexBytes)
   match decoded with
-  | some (publicKey, signature, flipped) =>
-    [("verify", verdict (signature.leafIndex == 0xA5C37E19 &&
-        LeanXmss.verify publicKey message signature)),
-      ("verify, a byte flipped", verdict !(LeanXmss.verify publicKey message flipped))]
+  | some (publicKey, signature, flipped, otherIndex) =>
+    [("leaf index", verdict (signature.leafIndex == knownLeafIndex)),
+      ("verify", verdict (LeanXmss.verify publicKey message signature)),
+      ("verify, a byte flipped", verdict !(LeanXmss.verify publicKey message flipped)),
+      ("verify, another leaf index", verdict !(LeanXmss.verify publicKey message otherIndex))]
   | none => [("decode", .fail)]
 
 /-- One of a scheme's rejected signatures, a line `name hex(public key) hex(message)

@@ -21,15 +21,15 @@ namespace Run
 variable (r : Run)
 
 /-- **`PK.seed`** read from the key in the frame. -/
-theorem seed_eq {m : MachineData} (h : r.Inputs m) : bytesOf m.dmem (r.off 248) 18 = r.seed := by
-  have h1 := bytesAt_take h.1 18
-  have hl : (r.pkBytes.take 18).length = 18 := by simp [r.hpk]
+theorem seed_eq {m : MachineData} (h : r.Inputs m) : bytesOf m.dmem (r.off 72) 20 = r.seed := by
+  have h1 := bytesAt_take h.1 20
+  have hl : (r.pkBytes.take 20).length = 20 := by simp [r.hpk]
   rw [bytesOf_eq h1 hl]
   rfl
 
 /-- Layer `l`'s signature in the frame. -/
 theorem Inputs.layer {m : MachineData} (h : r.Inputs m) {l : Nat} (hl : l < 3) :
-    BytesAt m.dmem (r.off (3960 + 652 * l)) (r.layerBytes l) := by
+    BytesAt m.dmem (r.off (4472 + 804 * l)) (r.layerBytes l) := by
   obtain ⟨_, _, _, h0, h1, h2, _⟩ := h
   interval_cases l
   · exact h0
@@ -38,37 +38,37 @@ theorem Inputs.layer {m : MachineData} (h : r.Inputs m) {l : Nat} (hl : l < 3) :
 
 /-- **Layer `l`'s chain values** read from the frame. -/
 theorem chains_eq {m : MachineData} (h : r.Inputs m) {l : Nat} (hl : l < 3) :
-    digestsOfMem m.dmem (r.off (3960 + 652 * l)) 36 = (r.layerSig l).wots := by
+    digestsOfMem m.dmem (r.off (4472 + 804 * l)) 40 = (r.layerSig l).wots := by
   have := bytesAt_append_left (Inputs.layer r h hl)
   exact digestsOfMem_of_bytesAt (r.length_wots_mem hl) (r.length_wots hl) this
 
 /-- **Layer `l`'s counter** read from the frame. -/
 theorem counter_eq {m : MachineData} (h : r.Inputs m) {l : Nat} (hl : l < 3) {vars : Nat → BitVec 64} :
-    UInt32.ofNat ((r.env m vars).load 0 (3960 + 652 * l + 648) 4).toNat = (r.layerSig l).counter := by
+    UInt32.ofNat ((r.env m vars).load 0 (4472 + 804 * l + 800) 4).toNat = (r.layerSig l).counter := by
   have h1 := bytesAt_append_right (Inputs.layer r h hl)
-  rw [show (r.layerSig l).wots.flatten.length = 648 by
+  rw [show (r.layerSig l).wots.flatten.length = 800 by
     rw [length_flatten_uniform' _ (r.length_wots_mem hl), r.length_wots hl], Run.off_add] at h1
   exact r.counter_load h1
 
 /-- **The path nodes `s .. s + n`** read from the frame. -/
-theorem digests_paths {m : MachineData} (h : r.Inputs m) {s n : Nat} (hsn : s + n ≤ 28) :
-    digestsOfMem m.dmem (r.off (3456 + 18 * s)) n = (r.sig.paths.drop s).take n := by
+theorem digests_paths {m : MachineData} (h : r.Inputs m) {s n : Nat} (hsn : s + n ≤ 30) :
+    digestsOfMem m.dmem (r.off (112 + 20 * s)) n = (r.sig.paths.drop s).take n := by
   have hP := h.2.2.1
   have hlen := r.length_paths
   apply List.ext_getElem (by simp [digestsOfMem]; omega)
   intro i h1 h2
   have hi : i < n := by simpa [digestsOfMem] using h1
   simp only [digestsOfMem, List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop]
-  have hc := drop_take_flatten' r.sig.paths r.paths_mem (i := s + i) (k := 0) (m := 18)
+  have hc := drop_take_flatten' r.sig.paths r.paths_mem (i := s + i) (k := 0) (m := 20)
     (by omega) (by omega)
-  have hs := bytesAt_slice hP (18 * (s + i)) 18 (by
+  have hs := bytesAt_slice hP (20 * (s + i)) 20 (by
     unfold pathsMem; rw [length_flatten_uniform' _ r.paths_mem, hlen]; omega)
   unfold pathsMem at hs
   rw [Nat.add_zero] at hc
   rw [hc, List.drop_zero, List.take_of_length_le (by rw [r.paths_mem _ (List.getElem_mem _)])] at hs
   have := bytesOf_eq hs (by rw [r.paths_mem _ (List.getElem_mem _)])
   rw [Run.off_add] at this
-  rw [show r.off (3456 + 18 * s) + BitVec.ofNat 64 (18 * i) = r.off (3456 + 18 * (s + i)) by
+  rw [show r.off (112 + 20 * s) + BitVec.ofNat 64 (20 * i) = r.off (112 + 20 * (s + i)) by
     rw [Run.off_add]; congr 1; omega]
   exact this
 
@@ -112,7 +112,7 @@ theorem length_hashBytes_32 (input : List UInt8) :
 
 /-- The one-time leaf's digits and leaf have the lengths of the output buffer. -/
 theorem wotsLeaf_lengths {seed key msg c sg x leaf}
-    (h : wotsLeaf seed key msg c sg = some (x, leaf)) : x.length = 36 ∧ leaf.length = 18 := by
+    (h : wotsLeaf seed key msg c sg = some (x, leaf)) : x.length = 40 ∧ leaf.length = 20 := by
   unfold wotsLeaf at h
   rw [Option.map_eq_some_iff] at h
   obtain ⟨y, hy, hxy⟩ := h
@@ -127,25 +127,25 @@ theorem wotsLeaf_lengths {seed key msg c sg x leaf}
     · cases hy
   · simp [wotsLeafHash, th, length_hashBytes_32]
 
-theorem th_length_18 (seed adrs m : List UInt8) : (th seed adrs m).length = 18 := by
+theorem th_length_20 (seed adrs m : List UInt8) : (th seed adrs m).length = 20 := by
   simp [th, length_hashBytes_32]
 
 theorem foldl_th_length {α : Type} (f : List UInt8 → α → List UInt8)
-    (hf : ∀ c a, (f c a).length = 18) :
-    ∀ (L : List α) (c : List UInt8), c.length = 18 → (L.foldl f c).length = 18
+    (hf : ∀ c a, (f c a).length = 20) :
+    ∀ (L : List α) (c : List UInt8), c.length = 20 → (L.foldl f c).length = 20
   | [], _, h => h
   | a :: L, c, _ => foldl_th_length f hf L (f c a) (hf c a)
 
 /-- **A fold's root** has the digest's length. -/
 theorem treeFold_length (seed : List UInt8) (key : OtsKey) (leaf : List UInt8) (path : List (List UInt8))
-    (h : leaf.length = 18) : (treeFold seed key leaf path).length = 18 := by
+    (h : leaf.length = 20) : (treeFold seed key leaf path).length = 20 := by
   unfold treeFold NativeRustc.Keccak.pathFold
-  exact foldl_th_length _ (fun c z ↦ by simp [node, th_length_18]) _ _ h
+  exact foldl_th_length _ (fun c z ↦ by simp [node, th_length_20]) _ _ h
 
 /-- **The FORS key** has the digest's length. -/
-theorem forsPk_length : r.forsPk.length = 18 := by
+theorem forsPk_length : r.forsPk.length = 20 := by
   unfold forsPk forsRecover forsKey
-  exact th_length_18 _ _ _
+  exact th_length_20 _ _ _
 
 end Run
 

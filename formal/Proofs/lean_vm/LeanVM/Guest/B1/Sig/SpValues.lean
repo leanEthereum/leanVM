@@ -1,519 +1,648 @@
 /-
   LeanVM.Guest.B1.Sig.SpValues
 
-  The guest's compile-time address words `be_word` and `be24`, and the words an honest
-  leanSPHINCS run gives the index's pieces, its T cells and its Q and G cells.
+  The words of leanSPHINCS's addresses: the numbers a hash's cells hold, as `XOR`s of the guest's
+  constants and hinted cells, and the bytes of the prefix `P ‖ ADRS` they spell.
 -/
 
 module
 
-public import Spec.Guest.Prover
-public import LeanVM.Guest.Word
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Semantics.KeccakBytes
-import LeanVM.Parameters.Field
+public import LeanVM.Guest.B1.Sig.SharedSph
+public import LeanVM.Guest.B1.Sig.SphincsRef
+import LeanVM.Guest.B1.Sig.Addr
+import LeanVM.Guest.Value.Tower
+import LeanVM.Facts.Lanes
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 
 /-!
-# The address words of the guest's arms, and the index's words
+# The address words
 
-`be_word(v, lo, z)` and `be24(v, lo)` of `guests/lean_ethereum.py`, verbatim (`beWordN`,
-`be24N`): the integers whose bits a dispatch arm `SET`s into an address word's `w3` (lane bits `32`
-to `64`) and a T cell's tree (lane bits `0` to `24`). As words they are the hints' `indexWord` and
-`treeWord` of the same number (`word_beWordN`, `word_be24N`), both additive in it
-(`indexWord_xor`, `treeWord_xor`).
-
-The leanSPHINCS index's pieces, as `sphincsHints` splits a 28-bit index (`l₀`, `l₁`, `l₂`, `l₂`
-above its bits `3` and `11`), spell the digest's bytes `20` to `23` the windows dispatch on
-(`spIndex_bytes`); each window's arm rebuilds a piece from the next (`lowWord_split`); the guest's
-`tree0` is the bottom tree's `treeWord` (`tree0_honest`), its `G` cells sum to the top leaf's
-(`topG_sum`), and `key0`, `key1`, `key2` are each layer's tree and leaf words (`key0_honest`,
-`key1_honest`, `key2_honest`). The `Q` cells the hints push are the arms' `be_word`s
-(`forsQ_honest`, `topQ_honest`), and so are the `G` cells (`topG_honest`).
-
-A layer's counter slot `[counter + 2^32, 0]` holds the counter's four bytes, then the padding's
-`0x01` (`counter_slot`; `slotValue a b` is `placedBytes 0 a b`).
-
-A node's address word `z x^24 + BE32(j) x^32` is what each arm's constant and the hinted cells above
-it add up to: a FORS tree's low and high nodes (`forsLow_addr`, `forsHigh_addr`), a lower layer's
-(`lowPath_addr`), the top layer's three windows' (`topW0_addr`, `topW1_addr`, `topW2_addr`, the top
-leaf `topLeaf`). A key's lane `3`, its tree's and leaf's words plus a type, spells
-`BE24(tree) ‖ t ‖ BE32(leaf)` (`keyLane_bytes`).
+Every word the guest sums is a 192-bit number's (`eOfNat192`), a sum of words the `XOR` of their
+numbers (`eOfNat192_xor`), and a cell's bytes the little-endian bytes of its number
+(`cellBytes_eOfNat192_lt`). A hash's prefix `thPre c0 t a` is `P ‖ ADRS` exactly when the three
+cells' numbers make the number of those 42 bytes (`thPre_of_nums`); `be4 v`, the number of `v`'s
+four bytes big-endian, carries a number into the address (`adrNum_eq`), and is additive over
+`XOR` (`be4_xor`), so the pieces of an index the hints hand over add up to it.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Prover LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak
 
 @[expose] public section
 
-/-- `be_word(v, lo, z)`: `BE32((v 2^lo) >> z)` at lane bits `32` to `64`. -/
-def beWordN (v lo z : Nat) : Nat :=
-  v * 2 ^ lo / 2 ^ z % 256 * 2 ^ 56 + v * 2 ^ lo / 2 ^ (z + 8) % 256 * 2 ^ 48 +
-    v * 2 ^ lo / 2 ^ (z + 16) % 256 * 2 ^ 40 + v * 2 ^ lo / 2 ^ (z + 24) % 256 * 2 ^ 32
+/-! ## `XOR` of numbers -/
 
-/-- `be24(v, lo)`: `BE24(v 2^lo)` at lane bits `0` to `24`. -/
-def be24N (v lo : Nat) : Nat :=
-  v * 2 ^ lo % 256 * 2 ^ 16 + v * 2 ^ lo / 2 ^ 8 % 256 * 2 ^ 8 + v * 2 ^ lo / 2 ^ 16 % 256
+/-- A value below `2^s` and a multiple of `2^s` `XOR` to their sum. -/
+theorem xor_lt_mul {s q r : ℕ} (hr : r < 2 ^ s) : r ^^^ 2 ^ s * q = r + 2 ^ s * q := by
+  rw [Nat.xor_comm, two_pow_mul_xor hr, Nat.add_comm]
 
-/-! ## Words of numbers -/
+/-- `XOR` is additive on a multiple of `2^s`. -/
+theorem mul_two_pow_xor (s a b : ℕ) : 2 ^ s * (a ^^^ b) = 2 ^ s * a ^^^ 2 ^ s * b := by
+  have := Nat.shiftLeft_xor_distrib (a := a) (b := b) (i := s)
+  simpa only [Nat.shiftLeft_eq, Nat.mul_comm] using this
 
-theorem word_add_word (a b c d : ℕ) : word a b + word c d = word (a ^^^ c) (b ^^^ d) := by
-  rw [word, word, word, add_limbs, K.ofBits_xor, K.ofBits_xor, K.ofBits_zero, add_zero]
+/-- **Two numbers of a value below `2^s` and a multiple of `2^s` `XOR` fieldwise.** -/
+theorem xor_nested {s q q' r r' : ℕ} (hr : r < 2 ^ s) (hr' : r' < 2 ^ s) :
+    (r + 2 ^ s * q) ^^^ (r' + 2 ^ s * q') = (r ^^^ r') + 2 ^ s * (q ^^^ q') := by
+  rw [Nat.add_comm r, Nat.add_comm r', ← two_pow_mul_xor hr, ← two_pow_mul_xor hr', mul_two_pow_xor,
+    show 2 ^ s * q ^^^ r ^^^ (2 ^ s * q' ^^^ r') = (2 ^ s * q ^^^ 2 ^ s * q') ^^^ (r ^^^ r') by ac_rfl,
+    ← mul_two_pow_xor, two_pow_mul_xor (Nat.xor_lt_two_pow hr hr'), Nat.add_comm]
 
-theorem word_mul_two_pow {a s : ℕ} (h : 2 ^ s * a < 2 ^ 64) :
-    word a 0 * word (2 ^ s) 0 = word (2 ^ s * a) 0 := by
-  rw [show word a 0 = ofK (K.ofBits a) from rfl, show word (2 ^ s) 0 = ofK (K.ofBits (2 ^ s)) from rfl,
-    ← ofK_mul, mul_comm, Value.ofBits_two_pow_mul h]
+/-- The `j`-th byte of a number. -/
+theorem byte_xor (a b j : ℕ) : (a ^^^ b) / 2 ^ j % 256 = a / 2 ^ j % 256 ^^^ b / 2 ^ j % 256 := by
+  rw [show (256 : ℕ) = 2 ^ 8 from rfl, Nat.xor_div_two_pow, Nat.xor_mod_two_pow]
+
+/-- **The number of a 32-bit value's four bytes, big endian**: `be4 v` is `v`'s bytes in reverse. -/
+def be4 (v : ℕ) : ℕ := v / 2 ^ 24 % 256 + 2 ^ 8 * (v / 2 ^ 16 % 256 + 2 ^ 8 * (v / 2 ^ 8 % 256 + 2 ^ 8 * (v % 256)))
+
+theorem be4_lt (v : ℕ) : be4 v < 2 ^ 32 := by
+  unfold be4; omega
+
+theorem be4_xor (a b : ℕ) : be4 (a ^^^ b) = be4 a ^^^ be4 b := by
+  unfold be4
+  have h0 : (a ^^^ b) % 256 = a % 256 ^^^ b % 256 := by simpa using byte_xor a b 0
+  rw [byte_xor a b 24, byte_xor a b 16, byte_xor a b 8, h0, xor_nested, xor_nested, xor_nested]
+  all_goals omega
+
+/-! ## Words as numbers -/
+
+/-- A 128-bit constant's word is the number's. -/
+theorem wordN_eq {n : ℕ} (h : n < 2 ^ 128) : wordN n = eOfNat192 n := by
+  rw [wordN, word, eOfNat192, Nat.div_eq_of_lt h, K.ofBits_mod]
+
+/-- The word of two 64-bit limbs is their 128-bit number's. -/
+theorem word_eq {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : word a b = eOfNat192 (a + 2 ^ 64 * b) := by
+  have e1 : (a + 2 ^ 64 * b) % 2 ^ 64 = a := by omega
+  have e2 : (a + 2 ^ 64 * b) / 2 ^ 64 = b := by omega
+  have e3 : (a + 2 ^ 64 * b) / 2 ^ 128 = 0 := by omega
+  rw [eOfNat192, e2, e3, ← K.ofBits_mod (a + 2 ^ 64 * b), e1]
   rfl
 
-theorem word_add_low {a b s : ℕ} (hb : b < 2 ^ s) :
-    word (2 ^ s * a) 0 + word b 0 = word (2 ^ s * a + b) 0 := by
-  rw [word_add_word, Value.two_pow_mul_xor hb, Nat.xor_self]
-
-theorem lowWord_eq (n : ℕ) : lowWord n = word n 0 := rfl
-
-/-- `g^s` below the first reduction is the word `2^s`. -/
-theorem gen_pow_word {s : ℕ} (hs : s < 64) : gen ^ s = word (2 ^ s) 0 := by
-  rw [Value.gen_pow_eq_ofK, addressOfIndex, Value.g_pow_eq_ofBits hs]
+theorem eOfNat192_limb2 {n : ℕ} (h : n < 2 ^ 128) : (eOfNat192 n).limb 2 = 0 := by
+  rw [eOfNat192, ofLimbs_limb2, Nat.div_eq_of_lt h]
   rfl
 
-/-- **An arm's piece**: a number below `2^64` is its part above bit `n` times `x^n` plus its low
-`n` bits. -/
-theorem lowWord_split {a : ℕ} (n : ℕ) (ha : a < 2 ^ 64) :
-    lowWord a = lowWord (a / 2 ^ n) * word (2 ^ n) 0 + lowWord (a % 2 ^ n) := by
-  rw [lowWord_eq, lowWord_eq, lowWord_eq, word_mul_two_pow (lt_of_le_of_lt (Nat.mul_div_le a _) ha),
-    word_add_low (Nat.mod_lt _ (by positivity)), Nat.div_add_mod]
+theorem cellBytes_eOfNat192_lt {n : ℕ} (h : n < 2 ^ 128) : cellBytes (eOfNat192 n) = leBytes n 16 := by
+  rw [cellBytes_eq_leBytes, cellNat_eOfNat192 h]
 
-/-- The `K` word of a lane, from the number it spells. -/
-theorem ofK_ofLane {n : ℕ} {w : UInt64} (h : UInt64.ofNat n = w) : ofK (K.ofLane w) = word n 0 := by
-  subst h; rfl
+/-- **`y` times a `K` word** shifts its number by `64` bits. -/
+theorem y_mul_eOfNat192 {N : ℕ} (h : N < 2 ^ 64) : y * eOfNat192 N = eOfNat192 (2 ^ 64 * N) := by
+  rw [eOfNat192_two_pow_64_mul h, eOfNat192_of_lt h, eOfNat]
+  have := ofK_add_y_mul_ofK 0 (K.ofBits N)
+  rwa [ofK_zero, zero_add] at this
 
-/-- The bytes of a lane holding four bytes at bits `32` to `64`, big endian. -/
-theorem lane_be4 {b0 b1 b2 b3 k : ℕ} (h0 : b0 < 256) (h1 : b1 < 256) (h2 : b2 < 256) (h3 : b3 < 256)
-    (hk : k < 8) : (b0 * 2 ^ 56 + b1 * 2 ^ 48 + b2 * 2 ^ 40 + b3 * 2 ^ 32) % 2 ^ 64 / 2 ^ (8 * k) % 256 =
-      [0, 0, 0, 0, b3, b2, b1, b0].getD k 0 := by
-  interval_cases k <;> simp <;> omega
+theorem leNat_nil : leNat ([] : List UInt8) = 0 := rfl
 
-/-- The bytes of a lane holding three bytes at bits `0` to `24`, big endian. -/
-theorem lane_be3 {b0 b1 b2 k : ℕ} (h0 : b0 < 256) (h1 : b1 < 256) (h2 : b2 < 256) (hk : k < 8) :
-    (b2 + b1 * 2 ^ 8 + b0 * 2 ^ 16) % 2 ^ 64 / 2 ^ (8 * k) % 256 = [b2, b1, b0, 0, 0, 0, 0, 0].getD k 0 := by
-  interval_cases k <;> simp <;> omega
+theorem leNat_append (a b : List UInt8) : leNat (a ++ b) = leNat a + 256 ^ a.length * leNat b := by
+  induction a with
+  | nil => simp [leNat]
+  | cons x a ih =>
+    rw [List.cons_append, leNat_cons, ih, leNat_cons, List.length_cons, pow_succ]
+    ring
 
-/-- **`indexWord v`** is the number of `BE32(v)` at lane bits `32` to `64`. -/
-theorem indexWord_eq (v : ℕ) : indexWord v =
-    word (v % 256 * 2 ^ 56 + v / 2 ^ 8 % 256 * 2 ^ 48 + v / 2 ^ 16 % 256 * 2 ^ 40 + v / 2 ^ 24 % 256 * 2 ^ 32) 0 := by
-  refine ofK_ofLane (eq_of_bytes fun k hk => ?_)
-  rw [byteOf_littleEndianLane _ hk]
-  apply UInt8.toNat_inj.mp
-  rw [byteOf_toNat _ _ hk, UInt64.toNat_ofNat', lane_be4 (Nat.mod_lt _ (by decide)) (Nat.mod_lt _ (by decide))
-    (Nat.mod_lt _ (by decide)) (Nat.mod_lt _ (by decide)) hk]
-  interval_cases k <;> simp [HashSig.bigEndian]
+theorem toUInt8_toNat (n : ℕ) : n.toUInt8.toNat = n % 256 := toNat_uint8_ofNat n
 
-/-- **`treeWord v`** is the number of `BE24(v)` at lane bits `0` to `24`. -/
-theorem treeWord_eq (v : ℕ) : treeWord v = word (v / 2 ^ 16 % 256 + v / 2 ^ 8 % 256 * 2 ^ 8 + v % 256 * 2 ^ 16) 0 := by
-  refine ofK_ofLane (eq_of_bytes fun k hk => ?_)
-  rw [byteOf_littleEndianLane _ hk]
-  apply UInt8.toNat_inj.mp
-  rw [byteOf_toNat _ _ hk, UInt64.toNat_ofNat', lane_be3 (Nat.mod_lt _ (by decide)) (Nat.mod_lt _ (by decide))
-    (Nat.mod_lt _ (by decide)) hk]
-  interval_cases k <;> simp [HashSig.bigEndian]
-
-/-- **`be_word(v, lo, z)` is the address word of `(v 2^lo) >> z`.** -/
-theorem word_beWordN (v lo z : ℕ) : word (beWordN v lo z) 0 = indexWord (v * 2 ^ lo / 2 ^ z) := by
-  rw [indexWord_eq, beWordN]
-  simp only [Nat.pow_add, ← Nat.div_div_eq_div_mul]
-
-/-- **`be24(v, lo)` is the tree word of `v 2^lo`.** -/
-theorem word_be24N (v lo : ℕ) : word (be24N v lo) 0 = treeWord (v * 2 ^ lo) := by
-  rw [treeWord_eq, be24N]
-  congr 1
+theorem leNat_bigEndian_four (v : ℕ) : leNat (HashSig.bigEndian 4 v) = be4 v := by
+  simp only [HashSig.bigEndian, List.range_succ, List.range_zero, List.nil_append, List.reverse_cons,
+    List.reverse_nil, List.map_cons, List.map_nil, List.cons_append, leNat_cons, toUInt8_toNat, be4]
+  simp only [leNat, List.foldr_nil, show (256 : ℕ) ^ 3 = 2 ^ 24 from rfl,
+    show (256 : ℕ) ^ 2 = 2 ^ 16 from rfl, show (256 : ℕ) ^ 1 = 2 ^ 8 from rfl, pow_zero, Nat.div_one]
   omega
 
-theorem toUInt8_xor (a b : ℕ) : (a ^^^ b).toUInt8 = a.toUInt8 ^^^ b.toUInt8 := by
-  apply UInt8.toNat_inj.mp
-  simp only [UInt8.toNat_xor, Nat.toUInt8, UInt8.toNat_ofNat']
-  exact Nat.xor_mod_two_pow (n := 8)
+theorem leNat_bigEndian_one (x : ℕ) : leNat (HashSig.bigEndian 1 x) = x % 256 := by
+  simp [HashSig.bigEndian, leNat]
 
-/-- A byte of `XOR`ed numbers is the bytes' `XOR`. -/
-theorem toUInt8_div_xor (a b j : ℕ) : ((a ^^^ b) / 2 ^ j).toUInt8 = (a / 2 ^ j).toUInt8 ^^^ (b / 2 ^ j).toUInt8 := by
-  rw [← Nat.shiftRight_eq_div_pow, ← Nat.shiftRight_eq_div_pow, ← Nat.shiftRight_eq_div_pow,
-    Nat.shiftRight_xor_distrib, toUInt8_xor]
-
-/-- **`indexWord` is additive.** -/
-theorem indexWord_xor (a b : ℕ) : indexWord (a ^^^ b) = indexWord a + indexWord b := by
-  refine (congrArg ofK (show K.ofLane _ = K.ofLane _ + K.ofLane _ from
-    congrArg K.ofLane (eq_of_bytes fun k hk => ?_))).trans (ofK_add _ _)
-  rw [byteOf_xor, byteOf_littleEndianLane _ hk, byteOf_littleEndianLane _ hk,
-    byteOf_littleEndianLane _ hk]
-  interval_cases k <;> simp only [HashSig.bigEndian] <;> simp <;>
-    first | exact toUInt8_div_xor a b 24 | exact toUInt8_div_xor a b 16 | exact toUInt8_div_xor a b 8
-
-/-- **`treeWord` is additive.** -/
-theorem treeWord_xor (a b : ℕ) : treeWord (a ^^^ b) = treeWord a + treeWord b := by
-  refine (congrArg ofK (show K.ofLane _ = K.ofLane _ + K.ofLane _ from
-    congrArg K.ofLane (eq_of_bytes fun k hk => ?_))).trans (ofK_add _ _)
-  rw [byteOf_xor, byteOf_littleEndianLane _ hk, byteOf_littleEndianLane _ hk,
-    byteOf_littleEndianLane _ hk]
-  interval_cases k <;> simp only [HashSig.bigEndian] <;> simp <;>
-    first | exact toUInt8_div_xor a b 16 | exact toUInt8_div_xor a b 8
-
-/-- A mask of `k` bits from bit `lo` keeps the number's bits `lo` to `lo + k - 1`. -/
-theorem and_mask (n k lo : ℕ) : n &&& (2 ^ k - 1) * 2 ^ lo = n / 2 ^ lo % 2 ^ k * 2 ^ lo := by
-  apply Nat.eq_of_testBit_eq
-  intro i
-  rw [Nat.testBit_and, ← Nat.shiftLeft_eq, ← Nat.shiftLeft_eq, Nat.testBit_shiftLeft, Nat.testBit_shiftLeft,
-    Nat.testBit_two_pow_sub_one, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow]
-  by_cases h : lo ≤ i
-  · simp only [ge_iff_le, h, decide_true, Bool.true_and, Nat.sub_add_cancel h]
-    cases n.testBit i <;> simp
-  · simp [h]
-
-/-! ## The counter slot -/
-
-/-- **A slot holding a word of `K` below `2^64`**: its eight bytes, then zeros. -/
-theorem placedBytes_word {N : ℕ} (h : N < 2 ^ 64) :
-    placedBytes 0 (word N 0) 0 = (List.range 8).map (fun k => (N / 2 ^ (8 * k)).toUInt8) ++ List.replicate 10 0 := by
-  have hb : ∀ k < 8, (UInt64.ofNat N >>> (8 * k).toUInt64).toUInt8 = (N / 2 ^ (8 * k)).toUInt8 := by
-    intro k hk
-    apply UInt8.toNat_inj.mp
-    rw [show (UInt64.ofNat N >>> (8 * k).toUInt64).toUInt8 = byteOf (UInt64.ofNat N) k from rfl,
-      byteOf_toNat _ _ hk, UInt64.toNat_ofNat', Nat.mod_eq_of_lt h]
-    simp [Nat.toUInt8, UInt8.toNat_ofNat']
-  simp only [placedBytes, K.toBytes, wordBytes, word, E.limb, Fin.val_zero, Nat.mul_zero,
-    List.drop_zero]
-  simp [K.ofBits, List.range_succ]
-  exact ⟨hb 1 (by omega), hb 2 (by omega), hb 3 (by omega), hb 4 (by omega), hb 5 (by omega), hb 6 (by omega),
-    hb 7 (by omega)⟩
-
-/-- **The counter slot** `[counter + 2^32, 0]`, the counter `b0 + b1 g^8 + b2 g^16 + b3 g^24` of
-four bytes' words: the four bytes, the padding's `0x01`, zeros. -/
-theorem counter_slot (c : List UInt8) (hc : c.length = 4) :
-    placedBytes 0 (word (c.getD 0 0).toNat 0 + word (c.getD 1 0).toNat 0 * word (2 ^ 8) 0 +
-      word (c.getD 2 0).toNat 0 * word (2 ^ 16) 0 + word (c.getD 3 0).toNat 0 * word (2 ^ 24) 0 +
-      word (2 ^ 32) 0) 0 = c ++ 1 :: List.replicate 13 0 := by
-  match c, hc with
-  | [c0, c1, c2, c3], _ =>
-    have h0 := c0.toNat_lt
-    have h1 := c1.toNat_lt
-    have h2 := c2.toNat_lt
-    have h3 := c3.toNat_lt
-    simp only [List.getD_cons_zero, List.getD_cons_succ]
-    rw [word_mul_two_pow (by omega), word_mul_two_pow (by omega), word_mul_two_pow (by omega),
-      add_comm (word c0.toNat 0), word_add_low (by omega), add_comm (word (2 ^ 8 * c1.toNat + c0.toNat) 0),
-      word_add_low (by omega), add_comm (word (2 ^ 16 * c2.toNat + (2 ^ 8 * c1.toNat + c0.toNat)) 0),
-      word_add_low (by omega), add_comm,
-      show (2 : ℕ) ^ 32 = 2 ^ 32 * 1 from rfl, word_add_low (by omega), placedBytes_word (by omega)]
-    simp only [List.range_succ, List.range_zero, List.map_append, List.map_cons, List.map_nil]
-    have e : ∀ (k : ℕ) (b : UInt8), k % 256 = b.toNat → k.toUInt8 = b := fun k b h =>
-      UInt8.toNat_inj.mp (by rw [← h]; simp [Nat.toUInt8, UInt8.toNat_ofNat'])
-    rw [e _ c0 (by omega), e _ c1 (by omega), e _ c2 (by omega), e _ c3 (by omega),
-      e _ 1 (by simp; omega), e _ 0 (by simp; omega), e _ 0 (by simp; omega), e _ 0 (by simp; omega)]
-    rfl
-
-/-! ## Node address words -/
-
-/-- `be_word` is a multiple of `2^32`: its bytes at lane bits `32` to `64`. -/
-theorem beWordN_mul (v lo z : ℕ) : beWordN v lo z = 2 ^ 32 * (v * 2 ^ lo / 2 ^ z / 2 ^ 24 % 256 +
-    v * 2 ^ lo / 2 ^ z / 2 ^ 16 % 256 * 2 ^ 8 + v * 2 ^ lo / 2 ^ z / 2 ^ 8 % 256 * 2 ^ 16 +
-    v * 2 ^ lo / 2 ^ z % 256 * 2 ^ 24) := by
-  rw [beWordN]
-  simp only [Nat.pow_add, ← Nat.div_div_eq_div_mul]
-  generalize v * 2 ^ lo / 2 ^ z = n
+theorem leNat_bigEndian_eight {x : ℕ} (h : x < 2 ^ 32) : leNat (HashSig.bigEndian 8 x) = 2 ^ 32 * be4 x := by
+  simp only [HashSig.bigEndian, List.range_succ, List.range_zero, List.nil_append, List.reverse_cons,
+    List.reverse_nil, List.map_cons, List.map_nil, List.cons_append, leNat_cons, toUInt8_toNat, be4]
+  simp only [leNat, List.foldr_nil, show (256 : ℕ) ^ 7 = 2 ^ 56 from rfl,
+    show (256 : ℕ) ^ 6 = 2 ^ 48 from rfl, show (256 : ℕ) ^ 5 = 2 ^ 40 from rfl,
+    show (256 : ℕ) ^ 4 = 2 ^ 32 from rfl, show (256 : ℕ) ^ 3 = 2 ^ 24 from rfl,
+    show (256 : ℕ) ^ 2 = 2 ^ 16 from rfl, show (256 : ℕ) ^ 1 = 2 ^ 8 from rfl, pow_zero, Nat.div_one]
   omega
 
-/-- `be_word(v, 0, z)` is `be_word(v >> z, 0, 0)`. -/
-theorem beWordN_shift (v lo z : ℕ) : beWordN v lo z = beWordN (v * 2 ^ lo / 2 ^ z) 0 0 := by
-  simp only [beWordN, pow_zero, Nat.mul_one, Nat.div_one, Nat.pow_add, ← Nat.div_div_eq_div_mul]
+@[simp] theorem spv_length_bigEndian' (w x : ℕ) : (HashSig.bigEndian w x).length = w := by
+  simp [HashSig.bigEndian]
 
-/-- A node's address word `z x^24 + BE32(j) x^32`: the height's word plus the index's. -/
-theorem nodeAddr_word {z : ℕ} (hz : z < 2 ^ 8) (j : ℕ) :
-    word (z * 2 ^ 24) 0 + indexWord j = word (z * 2 ^ 24 + beWordN j 0 0) 0 := by
-  have e := word_beWordN j 0 0
-  simp only [pow_zero, Nat.mul_one, Nat.div_one] at e
-  rw [← e, beWordN_mul, add_comm, word_add_low (by omega), Nat.add_comm]
+/-- **The number of an address's 22 bytes**, the layer and the type below `2^8`, the tree below
+`2^32`. -/
+theorem leNat_address {layer tree type kp w2 w3 : ℕ} (hl : layer < 256) (ht : tree < 2 ^ 32)
+    (hty : type < 256) :
+    leNat (HashSig.address layer tree type kp w2 w3) =
+      layer + 2 ^ 40 * be4 tree + 2 ^ 72 * type + 2 ^ 80 * be4 kp + 2 ^ 112 * be4 w2 + 2 ^ 144 * be4 w3 := by
+  simp only [HashSig.address, leNat_append, spv_length_bigEndian', Nat.mod_eq_of_lt hl, Nat.mod_eq_of_lt hty,
+    leNat_bigEndian_one, leNat_bigEndian_eight ht, leNat_bigEndian_four]
+  norm_num
+  ring
 
-/-- A number's high part and low bits shift apart: `(a 2^k + c) >> z` is `(a 2^k) >> z` and
-`c >> z` side by side, `c < 2^k`. -/
-theorem shift_xor (a : ℕ) {c k : ℕ} (hc : c < 2 ^ k) (z : ℕ) :
-    (a * 2 ^ k + c) / 2 ^ z = a * 2 ^ k / 2 ^ z ^^^ c / 2 ^ z := by
-  by_cases hz : z ≤ k
-  · have e : 2 ^ k = 2 ^ z * 2 ^ (k - z) := by rw [← pow_add]; congr 1; omega
-    have hlt : c / 2 ^ z < 2 ^ (k - z) := by
-      rw [Nat.div_lt_iff_lt_mul (by positivity), ← pow_add, show k - z + z = k by omega]; exact hc
-    rw [e, show a * (2 ^ z * 2 ^ (k - z)) = 2 ^ z * (2 ^ (k - z) * a) by ring, Nat.mul_add_div (by positivity),
-      Nat.mul_div_cancel_left _ (by positivity), Value.two_pow_mul_xor hlt]
-  · have e : 2 ^ z = 2 ^ k * 2 ^ (z - k) := by rw [← pow_add]; congr 1; omega
-    have h0 : c / 2 ^ z = 0 := Nat.div_eq_of_lt (lt_of_lt_of_le hc (Nat.pow_le_pow_right (by decide) (by omega)))
-    rw [h0, Nat.xor_zero, e, ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul, Nat.mul_comm a,
-      Nat.mul_add_div (by positivity), Nat.div_eq_of_lt hc, Nat.add_zero, Nat.mul_div_cancel_left _ (by positivity)]
+/-- Three cells' bytes: the numbers of two cells and of a cell's first ten bytes are one number's
+42 bytes. -/
+theorem leBytes_three {Nc Nt Na : ℕ} (hc : Nc < 2 ^ 128) (ht : Nt < 2 ^ 128) (_ha : Na < 2 ^ 80) :
+    leBytes Nc 16 ++ leBytes Nt 16 ++ leBytes Na 10 = leBytes (Nc + 2 ^ 128 * Nt + 2 ^ 256 * Na) 42 := by
+  have e1 := leBytes_append (Nc + 2 ^ 128 * Nt + 2 ^ 256 * Na) 16 26
+  have e2 := leBytes_append ((Nc + 2 ^ 128 * Nt + 2 ^ 256 * Na) / 256 ^ 16) 16 10
+  rw [show 16 + 26 = 42 from rfl] at e1
+  rw [show 16 + 10 = 26 from rfl] at e2
+  rw [← e1, ← e2]
+  have h256 : (256 : ℕ) ^ 16 = 2 ^ 128 := by norm_num
+  have a0 : leBytes (Nc + 2 ^ 128 * Nt + 2 ^ 256 * Na) 16 = leBytes Nc 16 := by
+    rw [← leBytes_mod _ 16, h256]
+    congr 1
+    omega
+  have a1 : leBytes ((Nc + 2 ^ 128 * Nt + 2 ^ 256 * Na) / 256 ^ 16) 16 = leBytes Nt 16 := by
+    rw [← leBytes_mod _ 16, h256]
+    congr 1
+    omega
+  have a2 : leBytes ((Nc + 2 ^ 128 * Nt + 2 ^ 256 * Na) / 256 ^ 16 / 256 ^ 16) 10 = leBytes Na 10 := by
+    rw [h256]
+    congr 1
+    omega
+  rw [a0, a1, a2, List.append_assoc]
 
-/-- A multiple of `2^k` and a number divide by `2^z ≤ 2^k` apart. -/
-theorem div_add_high (a c : ℕ) {k z : ℕ} (hz : z ≤ k) : (a * 2 ^ k + c) / 2 ^ z = c / 2 ^ z + a * 2 ^ k / 2 ^ z := by
-  have e : a * 2 ^ k = 2 ^ z * (a * 2 ^ (k - z)) := by
-    rw [show 2 ^ k = 2 ^ z * 2 ^ (k - z) by rw [← pow_add]; congr 1; omega]; ring
-  rw [e, Nat.mul_add_div (Nat.two_pow_pos z), Nat.mul_div_cancel_left _ (Nat.two_pow_pos z), Nat.add_comm]
+/-- **A prefix from three cells' numbers**: when the cells hold numbers whose three-cell number is
+that of `P ‖ ADRS`'s 42 bytes. -/
+theorem thPre_of_nums {c0 t a : E} {Nc Nt Na : ℕ} {B : List UInt8} (hc : c0 = eOfNat192 Nc)
+    (ht : t = eOfNat192 Nt) (ha : a = eOfNat192 Na) (hNc : Nc < 2 ^ 128) (hNt : Nt < 2 ^ 128)
+    (hNa : Na < 2 ^ 80) (hB : B.length = 42) (hM : Nc + 2 ^ 128 * Nt + 2 ^ 256 * Na = leNat B) :
+    thPre c0 t a = B := by
+  have hNa' : Na < 2 ^ 128 := lt_of_lt_of_le hNa (Nat.pow_le_pow_right (by norm_num) (by norm_num))
+  have hA : (K.toBytes (a.limb 0)).length = 8 := by rw [kBytes_eq]; simp
+  have e10 : K.toBytes (a.limb 0) ++ (K.toBytes (a.limb 1)).take 2 = (cellBytes a).take 10 := by
+    rw [cellBytes, List.take_append, List.take_of_length_le (l := K.toBytes (a.limb 0)) (by omega), hA]
+  have e : thPre c0 t a = leBytes Nc 16 ++ leBytes Nt 16 ++ leBytes Na 10 := by
+    rw [show thPre c0 t a = cellBytes c0 ++ cellBytes t ++ (cellBytes a).take 10 by
+      rw [thPre, ← e10, List.append_assoc (cellBytes c0 ++ cellBytes t)], hc, ht, ha,
+      cellBytes_eOfNat192_lt hNc, cellBytes_eOfNat192_lt hNt, cellBytes_eOfNat192_lt hNa',
+      leBytes_take (show 10 ≤ 16 by omega)]
+  rw [e, leBytes_three hNc hNt hNa, hM, ← hB]
+  exact leBytes_leNat B
 
-/-- Two `be_word`s add bytewise when the low number's byte and the high number's low byte do not
-carry. -/
-theorem beWordN_add_nat {n1 n2 : ℕ} (h : n1 + n2 % 256 < 256) :
-    beWordN n1 0 0 + beWordN n2 0 0 = beWordN (n1 + n2) 0 0 := by
-  simp only [beWordN, pow_zero, Nat.mul_one, Nat.div_one]
+/-! ## Prefixes from an address's number -/
+
+/-- A value below `2^8` is its own big-endian number's top byte. -/
+theorem be4_small {v : ℕ} (h : v < 256) : be4 v = 2 ^ 24 * v := by
+  unfold be4; omega
+
+theorem be4_zero : be4 0 = 0 := by unfold be4; omega
+
+/-- **The address's number**: its 22 bytes little-endian, the layer, the tree, the type, the key
+pair and the two words. -/
+def spAdr (layer tree type kp w2 w3 : ℕ) : ℕ :=
+  layer + 2 ^ 40 * be4 tree + 2 ^ 72 * type + 2 ^ 80 * be4 kp + 2 ^ 112 * be4 w2 + 2 ^ 144 * be4 w3
+
+theorem leNat_address' {layer tree type kp w2 w3 : ℕ} (hl : layer < 256) (ht : tree < 2 ^ 32)
+    (hty : type < 256) :
+    leNat (HashSig.address layer tree type kp w2 w3) = spAdr layer tree type kp w2 w3 :=
+  leNat_address hl ht hty
+
+theorem spAdr_lt (layer tree type kp w2 w3 : ℕ) (hl : layer < 256) (hty : type < 256) :
+    spAdr layer tree type kp w2 w3 < 2 ^ 176 := by
+  have := be4_lt tree
+  have := be4_lt kp
+  have := be4_lt w2
+  have := be4_lt w3
+  unfold spAdr
   omega
 
-/-- The arm's own bits and the tree's number add bytewise: no carry. -/
-theorem beWordN_merge {ch b z : ℕ} (hb : b < 2 ^ 5) (hz : z ≤ 10) :
-    beWordN b 0 z + beWordN ch 10 z = beWordN (ch * 2 ^ 10 + b) 0 z := by
-  rw [beWordN_shift b, beWordN_shift ch, beWordN_shift (ch * 2 ^ 10 + b)]
-  have e : (ch * 2 ^ 10 + b) * 2 ^ 0 / 2 ^ z = b * 2 ^ 0 / 2 ^ z + ch * 2 ^ 10 / 2 ^ z := by
-    rw [pow_zero, Nat.mul_one, Nat.mul_one, div_add_high ch b (by omega : z ≤ 10)]
-  rw [e]
-  refine beWordN_add_nat ?_
-  interval_cases z <;> norm_num <;> omega
-
-/-- The height's word plus a `be_word`: the height's word and the shifted number's `indexWord`. -/
-theorem height_beWordN {z : ℕ} (hz : z < 2 ^ 8) (m : ℕ) :
-    word (z * 2 ^ 24 + beWordN m 0 z) 0 = word (z * 2 ^ 24) 0 + indexWord (m / 2 ^ z) := by
-  have e := word_beWordN m 0 z
-  simp only [pow_zero, Nat.mul_one] at e
-  rw [← e, beWordN_mul, Nat.add_comm, ← word_add_low (by omega), add_comm]
-
-/-- **A FORS tree's low node `z`'s address word**: the arm's constant `z x^24 + be_word(b, 0, z) +
-be_word(ch, 10, z)` plus the high half's `fq[z] = be_word(h, 5, z)` is node `z`'s address, its index
-`(ch 2^10 + 32 h + b) >> z`. -/
-theorem forsLow_addr {ch h b z : ℕ} (hh : h < 2 ^ 5) (hb : b < 2 ^ 5) (hz : z ≤ 10) :
-    word (z * 2 ^ 24 + beWordN b 0 z + beWordN ch 10 z) 0 + word (beWordN h 5 z) 0 =
-      word (z * 2 ^ 24 + beWordN ((ch * 2 ^ 10 + h * 2 ^ 5 + b) / 2 ^ z) 0 0) 0 := by
-  rw [Nat.add_assoc, beWordN_merge hb hz, height_beWordN (by omega), word_beWordN, add_assoc, ← indexWord_xor,
-    nodeAddr_word (by omega)]
-  congr 3
-  have e1 := shift_xor ch (show b < 2 ^ 10 by omega) z
-  have e2 := shift_xor ch (show h * 2 ^ 5 < 2 ^ 10 by omega) z
-  have e3 := shift_xor (ch * 2 ^ 5 + h) hb z
-  rw [show (ch * 2 ^ 5 + h) * 2 ^ 5 = ch * 2 ^ 10 + h * 2 ^ 5 by ring, e2] at e3
-  rw [e1, e3, Nat.xor_assoc, Nat.xor_comm (b / 2 ^ z), ← Nat.xor_assoc]
-
-/-- **A FORS tree's high node `z`'s address word**, `z ≥ 5`: the arm's constant
-`z x^24 + be_word(h, 5, z) + be_word(ch, 10, z)` is node `z`'s address, whatever the low half `b`. -/
-theorem forsHigh_addr {ch h b z : ℕ} (hh : h < 2 ^ 5) (hb : b < 2 ^ 5) (hz5 : 5 ≤ z) (hz : z ≤ 10) :
-    word (z * 2 ^ 24 + beWordN h 5 z + beWordN ch 10 z) 0 =
-      word (z * 2 ^ 24 + beWordN ((ch * 2 ^ 10 + h * 2 ^ 5 + b) / 2 ^ z) 0 0) 0 := by
-  have hm : beWordN h 5 z + beWordN ch 10 z = beWordN (ch * 2 ^ 10 + h * 2 ^ 5) 0 z := by
-    rw [beWordN_shift h, beWordN_shift ch, beWordN_shift (ch * 2 ^ 10 + h * 2 ^ 5)]
-    have e : (ch * 2 ^ 10 + h * 2 ^ 5) * 2 ^ 0 / 2 ^ z = h * 2 ^ 5 / 2 ^ z + ch * 2 ^ 10 / 2 ^ z := by
-      rw [pow_zero, Nat.mul_one, div_add_high ch _ hz]
-    rw [e]
-    refine beWordN_add_nat ?_
-    clear e
-    interval_cases z <;> norm_num <;> omega
-  have e : (ch * 2 ^ 10 + h * 2 ^ 5 + b) / 2 ^ z = (ch * 2 ^ 10 + h * 2 ^ 5) / 2 ^ z := by
-    rw [show 2 ^ z = 2 ^ 5 * 2 ^ (z - 5) by rw [← pow_add]; congr 1; omega, ← Nat.div_div_eq_div_mul,
-      ← Nat.div_div_eq_div_mul, show ch * 2 ^ 10 + h * 2 ^ 5 = 2 ^ 5 * (ch * 2 ^ 5 + h) by ring,
-      Nat.mul_add_div (by norm_num), Nat.div_eq_of_lt hb, Nat.add_zero, Nat.mul_div_cancel_left _ (by norm_num)]
-  rw [Nat.add_assoc, hm, height_beWordN (by omega), nodeAddr_word (by omega), e]
-
-/-- **A lower layer's node `z`'s address word**: the arm's constant `z x^24 + be_word(b mod 32, 0, z)`. -/
-theorem lowPath_addr (b z : ℕ) :
-    word (z * 2 ^ 24 + beWordN (b % 32) 0 z) 0 = word (z * 2 ^ 24 + beWordN (b % 32 / 2 ^ z) 0 0) 0 := by
-  rw [beWordN_shift, pow_zero, Nat.mul_one]
-
-/-- `be_word(v, lo, z)` is `be_word(v 2^lo, 0, z)`. -/
-theorem beWordN_lo (v lo z : ℕ) : beWordN v lo z = beWordN (v * 2 ^ lo) 0 z := by
-  rw [beWordN_shift, beWordN_shift (v * 2 ^ lo), pow_zero, Nat.mul_one]
-
-/-- Low bits below the shift drop out. -/
-theorem low_drop (a : ℕ) {c k z : ℕ} (hc : c < 2 ^ k) (hz : k ≤ z) : (a * 2 ^ k + c) / 2 ^ z = a * 2 ^ k / 2 ^ z := by
-  rw [shift_xor a hc z, Nat.div_eq_of_lt (lt_of_lt_of_le hc (Nat.pow_le_pow_right (by decide) hz)), Nat.xor_zero]
-
-/-- The top leaf from its windows' bits: `b0` (`3` bits), `b1` (`8`), `b2`. -/
-def topLeaf (b0 b1 b2 : ℕ) : ℕ := b2 * 2 ^ 11 + b1 * 2 ^ 3 + b0
-
-theorem topLeaf_split (b0 b1 b2 z : ℕ) (hb0 : b0 < 2 ^ 3) (hb1 : b1 < 2 ^ 8) :
-    topLeaf b0 b1 b2 / 2 ^ z = b2 * 2 ^ 11 / 2 ^ z ^^^ b1 * 2 ^ 3 / 2 ^ z ^^^ b0 / 2 ^ z := by
-  rw [topLeaf, show b2 * 2 ^ 11 + b1 * 2 ^ 3 + b0 = (b2 * 2 ^ 8 + b1) * 2 ^ 3 + b0 by ring, shift_xor _ hb0,
-    show (b2 * 2 ^ 8 + b1) * 2 ^ 3 = b2 * 2 ^ 11 + b1 * 2 ^ 3 by ring, shift_xor b2 (by omega : b1 * 2 ^ 3 < 2 ^ 11)]
-
-/-- **The top layer's window `0` node `z`'s address word**: the arm's constant
-`z x^24 + be_word(b0, 0, z)` plus `pa[z - 1] = qt[z - 1] + qt[z + 2]`, the windows above's parts. -/
-theorem topW0_addr {b0 b1 b2 z : ℕ} (hb0 : b0 < 2 ^ 3) (hb1 : b1 < 2 ^ 8) (hz : z < 2 ^ 8) :
-    word (z * 2 ^ 24 + beWordN b0 0 z) 0 + (word (beWordN b1 3 z) 0 + word (beWordN b2 11 z) 0) =
-      word (z * 2 ^ 24 + beWordN (topLeaf b0 b1 b2 / 2 ^ z) 0 0) 0 := by
-  rw [height_beWordN hz, word_beWordN, word_beWordN, ← indexWord_xor, add_assoc, ← indexWord_xor,
-    nodeAddr_word hz, topLeaf_split b0 b1 b2 z hb0 hb1, Nat.xor_comm (b0 / 2 ^ z), Nat.xor_comm (b1 * 2 ^ 3 / 2 ^ z)]
-
-/-- **The top layer's window `1` node `z`'s address word**, `z ≥ 3`: the arm's constant
-`z x^24 + be_word(b1, 3, z)` plus `qt[z + 2]`, the top window's part. -/
-theorem topW1_addr {b0 b1 b2 z : ℕ} (hb0 : b0 < 2 ^ 3) (hb1 : b1 < 2 ^ 8) (hz3 : 3 ≤ z) (hz : z < 2 ^ 8) :
-    word (z * 2 ^ 24 + beWordN b1 3 z) 0 + word (beWordN b2 11 z) 0 =
-      word (z * 2 ^ 24 + beWordN (topLeaf b0 b1 b2 / 2 ^ z) 0 0) 0 := by
-  rw [beWordN_lo, height_beWordN hz, word_beWordN, add_assoc, ← indexWord_xor, nodeAddr_word hz,
-    topLeaf_split b0 b1 b2 z hb0 hb1,
-    Nat.div_eq_of_lt (lt_of_lt_of_le hb0 (Nat.pow_le_pow_right (by decide) hz3)), Nat.xor_zero, Nat.xor_comm]
-
-/-- **The top layer's window `2` node `z`'s address word**, `z ≥ 11`: the arm's constant
-`z x^24 + be_word(b2, 11, z)`. -/
-theorem topW2_addr {b0 b1 b2 z : ℕ} (hb0 : b0 < 2 ^ 3) (hb1 : b1 < 2 ^ 8) (hz11 : 11 ≤ z) :
-    word (z * 2 ^ 24 + beWordN b2 11 z) 0 = word (z * 2 ^ 24 + beWordN (topLeaf b0 b1 b2 / 2 ^ z) 0 0) 0 := by
-  rw [beWordN_shift b2, topLeaf, Nat.add_assoc, low_drop b2 (by omega : b1 * 2 ^ 3 + b0 < 2 ^ 11) hz11]
-
-/-! ## T cells -/
-
-/-- **A key's lane `3`**: its tree's word and its leaf's, plus a type at byte `3`, spell
-`BE24(tree) ‖ t ‖ BE32(leaf)`. -/
-theorem keyLane_bytes (tree : ℕ) {t : ℕ} (ht8 : t < 2 ^ 8) (leaf : ℕ) :
-    K.toBytes ((treeWord tree + indexWord leaf).limb 0 + K.ofBits (t * 2 ^ 24)) =
-      HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 t ++ HashSig.bigEndian 4 leaf := by
-  have hl : (HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 t ++ HashSig.bigEndian 4 leaf).length = 8 := by
-    simp [HashSig.bigEndian]
-  rw [K.toBytes, wordBytes_eq_map]
-  refine List.ext_getElem (by rw [hl]; simp) fun k h1 h2 => ?_
-  have hk : k < 8 := by simpa using h1
-  rw [List.getElem_map, List.getElem_range]
-  show byteOf ((littleEndianLane (HashSig.bigEndian 3 tree) 0 ^^^
-    littleEndianLane (List.replicate 4 0 ++ HashSig.bigEndian 4 leaf) 0) ^^^ UInt64.ofNat (t * 2 ^ 24)) k = _
-  rw [byteOf_xor, byteOf_xor, byteOf_littleEndianLane _ hk, byteOf_littleEndianLane _ hk]
-  have ht : byteOf (UInt64.ofNat (t * 2 ^ 24)) k = if k = 3 then t.toUInt8 else 0 := by
-    apply UInt8.toNat_inj.mp
-    rw [byteOf_toNat _ _ hk, UInt64.toNat_ofNat']
-    split_ifs with h3
-    · subst h3; simp only [Nat.toUInt8, UInt8.toNat_ofNat', Nat.reducePow, Nat.reduceMul]; omega
-    · simp only [UInt8.toNat_zero]
-      rw [Nat.mod_eq_of_lt (show t * 2 ^ 24 < 2 ^ 64 by omega)]
-      interval_cases k <;> first | exact absurd rfl h3 | (simp only [Nat.reducePow, Nat.reduceMul]; omega)
-  rw [ht]
-  interval_cases k <;> simp [HashSig.bigEndian]
+/-- **A prefix from the numbers of its cells**: the cell `c0` is `P`'s first sixteen bytes, `t` its
+last four and the address's first twelve, `a` the address's last ten. -/
+theorem thPre_adr {P : List UInt8} (hP : P.length = 20) {c0 t a : E} {layer tree type kp w2 w3 : ℕ}
+    (hl : layer < 256) (ht32 : tree < 2 ^ 32) (hty : type < 256)
+    (hc0 : c0 = eOfNat192 (leNat P % 2 ^ 128))
+    (ht : t = eOfNat192 (leNat P / 2 ^ 128 + 2 ^ 32 * (spAdr layer tree type kp w2 w3 % 2 ^ 96)))
+    (ha : a = eOfNat192 (spAdr layer tree type kp w2 w3 / 2 ^ 96)) :
+    thPre c0 t a = P ++ HashSig.address layer tree type kp w2 w3 := by
+  have hA := spAdr_lt layer tree type kp w2 w3 hl hty
+  have hPl : leNat P < 2 ^ 160 := by
+    have := leNat_lt P
+    rwa [hP, show (256 : ℕ) ^ 20 = 2 ^ 160 by norm_num] at this
+  have hAl : (HashSig.address layer tree type kp w2 w3).length = 22 := by simp [HashSig.address]
+  refine thPre_of_nums hc0 ht ha (by omega) (by omega) (by omega) (by simp [hP, hAl]) ?_
+  rw [leNat_append, hP, leNat_address' hl ht32 hty,
+    show (256 : ℕ) ^ 20 = 2 ^ 160 by norm_num]
+  omega
 
 /-! ## The index's pieces -/
 
-section Index
+/-- Top window `w`'s bits of the top leaf, at their place in it (`spTopBits`). -/
+def topPart (top w : ℕ) : ℕ := top / 2 ^ (7 * w) % 2 ^ (7 - w / 2) * 2 ^ (7 * w)
 
-variable {d20 d21 d22 d23 : ℕ}
-
-/-- The index the digest's bytes `20` to `23` spell (`Sphincs.OverPermutation.messageDigest`). -/
-def spIndexOfBytes (d20 d21 d22 d23 : ℕ) : ℕ := (d20 * 2 ^ 16 + d21 * 2 ^ 8 + d22) % 2 ^ 23 * 2 ^ 5 + d23 % 2 ^ 5
-
-/-- **The windows' bytes**: the bottom leaf is byte `23`'s low `5` bits, the middle leaf byte
-`22`'s; the top leaf's bits `0` to `2` are byte `22`'s high `3`, its bits `3` to `10` byte `21`,
-its bits `11` to `17` byte `20`'s low `7`. -/
-theorem spIndex_bytes (h21 : d21 < 256) (h22 : d22 < 256) :
-    let i := spIndexOfBytes d20 d21 d22 d23
-    i % 2 ^ 5 = d23 % 2 ^ 5 ∧ i / 2 ^ 5 % 2 ^ 5 = d22 % 2 ^ 5 ∧ i / 2 ^ 10 % 2 ^ 3 = d22 / 2 ^ 5 ∧
-      i / 2 ^ 10 / 2 ^ 3 % 2 ^ 8 = d21 ∧ i / 2 ^ 10 / 2 ^ 11 = d20 % 2 ^ 7 ∧ i < 2 ^ 28 := by
-  simp only [spIndexOfBytes]
+/-- The top leaf's three windows' bits, disjoint, make it. -/
+theorem top_xor {top : ℕ} (h : top < 2 ^ 20) :
+    topPart top 0 ^^^ topPart top 1 ^^^ topPart top 2 = top := by
+  have e0 : topPart top 0 < 2 ^ 7 := by unfold topPart; omega
+  have e1 : topPart top 1 = 2 ^ 7 * (top / 2 ^ 7 % 2 ^ 7) := by unfold topPart; omega
+  have e2 : topPart top 2 = 2 ^ 14 * (top / 2 ^ 14 % 2 ^ 6) := by unfold topPart; omega
+  rw [e1, xor_lt_mul e0, e2, xor_lt_mul (by unfold topPart at *; omega)]
+  unfold topPart
   omega
 
-end Index
+theorem spBeTree_eq (v : ℕ) : spBeTree v = 2 ^ 8 * be4 v := by unfold spBeTree be4; ring
 
-section Pieces
+theorem spBeWord_eq_be4 (v : ℕ) : spBeWord v = 2 ^ 48 * be4 v := by unfold spBeWord be4; ring
 
-variable {index : ℕ}
+/-- **What the hinted index pieces hold** (`sp_index`): the leaves, and per top window its parts of
+the bottom tree's and the middle tree's bytes and of the top key pair's. -/
+structure IdxHx (ρ : SphName → E) (l0 l1 top : ℕ) : Prop where
+  h0 : ρ (.hx 0) = eOfNat192 l0
+  h1 : ρ (.hx 1) = eOfNat192 l1
+  tree : ∀ w < 3, ρ (.hx (2 + 4 * w)) = eOfNat192 (2 ^ 8 * be4 (32 * topPart top w))
+  mid : ∀ w < 3, ρ (.hx (3 + 4 * w)) = eOfNat192 (2 ^ 8 * be4 (topPart top w))
+  hi : ∀ w < 3, ρ (.hx (4 + 4 * w)) = eOfNat192 (topPart top w / 2 ^ 16 % 256 * 2 ^ 56)
+  lo : ∀ w < 3, ρ (.hx (5 + 4 * w)) = eOfNat192 (topPart top w / 2 ^ 8 % 256 + topPart top w % 256 * 2 ^ 8)
 
-/-- Char two: a word added twice cancels. -/
-theorem add_add_self (a b : E) : a + b + a = b := by
-  rw [add_comm a b, add_assoc, Value.e_add_self, add_zero]
+variable {ρ : SphName → E}
 
-/-- **The bottom tree's word** (`tree0`): with the pieces of a 28-bit index, the guest's
-`H11 + x^8 (H3 + x^8 H11) + x^16 (L1 + x^5 (L2 + x^3 H3))` is `treeWord` of its tree, `index / 2^5`. -/
-theorem tree0_honest (h : index < 2 ^ 28) :
-    lowWord (index / 2 ^ 10 / 2 ^ 11) + word (2 ^ 8) 0 * (lowWord (index / 2 ^ 10 / 2 ^ 3) +
-      word (2 ^ 8) 0 * lowWord (index / 2 ^ 10 / 2 ^ 11)) + word (2 ^ 16) 0 * (lowWord (index / 2 ^ 5 % 2 ^ 5) +
-      word (2 ^ 5) 0 * (lowWord (index / 2 ^ 10) + word (2 ^ 3) 0 * lowWord (index / 2 ^ 10 / 2 ^ 3))) =
-      treeWord (index / 2 ^ 5) := by
-  have h11 : index / 2 ^ 10 / 2 ^ 3 / 2 ^ 8 = index / 2 ^ 10 / 2 ^ 11 := by omega
-  have hH3 := lowWord_split 8 (a := index / 2 ^ 10 / 2 ^ 3) (by omega)
-  have hL2 := lowWord_split 3 (a := index / 2 ^ 10) (by omega)
-  rw [h11] at hH3
-  have e1 : lowWord (index / 2 ^ 10 / 2 ^ 3) + word (2 ^ 8) 0 * lowWord (index / 2 ^ 10 / 2 ^ 11) =
-      lowWord (index / 2 ^ 10 / 2 ^ 3 % 2 ^ 8) := by
-    rw [hH3, mul_comm (lowWord (index / 2 ^ 10 / 2 ^ 11)), add_add_self]
-  have e2 : lowWord (index / 2 ^ 10) + word (2 ^ 3) 0 * lowWord (index / 2 ^ 10 / 2 ^ 3) =
-      lowWord (index / 2 ^ 10 % 2 ^ 3) := by
-    rw [hL2, mul_comm (lowWord (index / 2 ^ 10 / 2 ^ 3)), add_add_self]
-  rw [e1, e2]
-  simp only [lowWord_eq]
-  rw [mul_comm (word (2 ^ 8) 0), word_mul_two_pow (by omega), mul_comm (word (2 ^ 5) 0),
-    word_mul_two_pow (by omega), add_comm (word (index / 2 ^ 5 % 2 ^ 5) 0), word_add_low (by omega),
-    mul_comm (word (2 ^ 16) 0), word_mul_two_pow (by omega), add_comm (word (index / 2 ^ 10 / 2 ^ 11) 0),
-    word_add_low (by omega), add_comm, word_add_low (by omega), treeWord_eq]
+theorem topPart_lt {top : ℕ} (w : ℕ) (hw : w < 3) : topPart top w < 2 ^ 21 := by
+  interval_cases w <;> unfold topPart <;> omega
+
+/-- **The bottom tree's number**: the windows' parts and the middle leaf make `32 top + l1`. -/
+theorem tree_xor {top l1 : ℕ} (ht : top < 2 ^ 20) (hl : l1 < 32) :
+    2 ^ 8 * be4 (32 * topPart top 0) ^^^ 2 ^ 8 * be4 (32 * topPart top 1) ^^^ 2 ^ 8 * be4 (32 * topPart top 2) ^^^
+      2 ^ 32 * l1 = 2 ^ 8 * be4 (32 * top + l1) := by
+  have e : 2 ^ 32 * l1 = 2 ^ 8 * be4 l1 := by
+    rw [be4_small (by omega)]; ring
+  rw [e, ← mul_two_pow_xor, ← mul_two_pow_xor, ← mul_two_pow_xor, ← be4_xor, ← be4_xor, ← be4_xor,
+    show 32 * topPart top 0 ^^^ 32 * topPart top 1 ^^^ 32 * topPart top 2 ^^^ l1 = 32 * top + l1 by
+      rw [show (32 : ℕ) = 2 ^ 5 from rfl, ← mul_two_pow_xor, ← mul_two_pow_xor, top_xor ht, Nat.xor_comm,
+        xor_lt_mul hl, Nat.add_comm]]
+
+/-- **The middle tree's number**: the windows' parts make `top`. -/
+theorem mid_xor {top : ℕ} (ht : top < 2 ^ 20) :
+    2 ^ 8 * be4 (topPart top 0) ^^^ 2 ^ 8 * be4 (topPart top 1) ^^^ 2 ^ 8 * be4 (topPart top 2) =
+      2 ^ 8 * be4 top := by
+  rw [← mul_two_pow_xor, ← mul_two_pow_xor, ← be4_xor, ← be4_xor, top_xor ht]
+
+/-- A byte of the top leaf's windows' parts. -/
+theorem byte_parts {top : ℕ} (ht : top < 2 ^ 20) (j : ℕ) :
+    topPart top 0 / 2 ^ j % 256 ^^^ topPart top 1 / 2 ^ j % 256 ^^^ topPart top 2 / 2 ^ j % 256 =
+      top / 2 ^ j % 256 := by
+  rw [← byte_xor, ← byte_xor, top_xor ht]
+
+theorem eOfNat192_xor3 (a b c : ℕ) :
+    eOfNat192 a + eOfNat192 b + eOfNat192 c = eOfNat192 (a ^^^ b ^^^ c) := by
+  rw [eOfNat192_xor, eOfNat192_xor]
+
+theorem word_eq0 {n : ℕ} (h : n < 2 ^ 64) : word n 0 = eOfNat192 n := by
+  rw [word_eq h (by norm_num)]; simp
+
+theorem word_mul_eOfNat192 {s v : ℕ} (h : 2 ^ s * v < 2 ^ 64) :
+    word (2 ^ s) 0 * eOfNat192 v = eOfNat192 (2 ^ s * v) := by
+  have hv : v < 2 ^ 64 := lt_of_le_of_lt (Nat.le_mul_of_pos_left v (Nat.two_pow_pos s)) h
+  rw [eOfNat192_of_lt hv, eOfNat192_of_lt h]
+  exact eOfNat_two_pow_mul h
+
+/-- **The bottom layer's T cell** `h[4] + y (hx[2] + hx[6] + hx[10] + x^32 hx[1])` holds `P`'s last
+four bytes and the tree `32 top + l1`. -/
+theorem tc0_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
+    (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) (hl : l1 < 32) :
+    (spTc 0 : Tm SphName).eval ρ = eOfNat192 (p4 + 2 ^ 72 * be4 (32 * top + l1)) := by
+  have e : (spTc 0 : Tm SphName).eval ρ = ρ (.h 4) + yW * (ρ (.hx 2) + ρ (.hx 6) + ρ (.hx 10) +
+      word (2 ^ 32) 0 * ρ (.hx 1)) := rfl
+  rw [e, hp4, hx.h1, (hx.tree 0 (by norm_num) : ρ (.hx 2) = _), (hx.tree 1 (by norm_num) : ρ (.hx 6) = _),
+    (hx.tree 2 (by norm_num) : ρ (.hx 10) = _), word_mul_eOfNat192 (by omega), eOfNat192_xor3,
+    ← eOfNat192_xor, tree_xor ht hl, yW_eq, y_mul_eOfNat192 (by have := be4_lt (32 * top + l1); omega),
+    ← eOfNat192_xor, xor_lt_mul (by omega : p4 < 2 ^ 64)]
   congr 1
-  omega
+  ring
 
-/-- A leaf word: `BE32(v)` at bytes `4` to `7` of a lane, `v < 2^8`, is `x^56 v`. -/
-theorem indexWord_byte {v : ℕ} (hv : v < 2 ^ 8) : indexWord v = word (2 ^ 56) 0 * lowWord v := by
-  rw [indexWord_eq, lowWord_eq, mul_comm (word (2 ^ 56) 0), word_mul_two_pow (by omega)]
+theorem xor_pow {s r : ℕ} (hr : r < 2 ^ s) : r ^^^ 2 ^ s = r + 2 ^ s := by
+  simpa using xor_lt_mul (s := s) (q := 1) hr
+
+/-- **The middle layer's T cell** `h[4] + 2^32 + y (hx[3] + hx[7] + hx[11])`: the tree `top`. -/
+theorem tc1_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
+    (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) :
+    (spTc 1 : Tm SphName).eval ρ = eOfNat192 (p4 + 2 ^ 32 + 2 ^ 72 * be4 top) := by
+  have e : (spTc 1 : Tm SphName).eval ρ = ρ (.h 4) + word (2 ^ 32) 0 +
+      yW * (ρ (.hx 3) + ρ (.hx 7) + ρ (.hx 11)) := rfl
+  rw [e, hp4, word_eq0 (by norm_num), (hx.mid 0 (by norm_num) : ρ (.hx 3) = _),
+    (hx.mid 1 (by norm_num) : ρ (.hx 7) = _), (hx.mid 2 (by norm_num) : ρ (.hx 11) = _),
+    eOfNat192_xor3, mid_xor ht, yW_eq, y_mul_eOfNat192 (by have := be4_lt top; omega),
+    eOfNat192_xor3, xor_pow (by omega), xor_lt_mul (by omega : p4 + 2 ^ 32 < 2 ^ 64)]
   congr 1
+  ring
+
+theorem hi_xor {top : ℕ} (ht : top < 2 ^ 20) :
+    topPart top 0 / 2 ^ 16 % 256 * 2 ^ 56 ^^^ topPart top 1 / 2 ^ 16 % 256 * 2 ^ 56 ^^^
+      topPart top 2 / 2 ^ 16 % 256 * 2 ^ 56 = top / 2 ^ 16 % 256 * 2 ^ 56 := by
+  rw [Nat.mul_comm _ (2 ^ 56), Nat.mul_comm _ (2 ^ 56), Nat.mul_comm _ (2 ^ 56), Nat.mul_comm _ (2 ^ 56),
+    ← mul_two_pow_xor, ← mul_two_pow_xor, byte_parts ht]
+
+/-- **The top layer's T cell** `h[4] + 2^33 + y (hx[4] + hx[8] + hx[12])`: the key pair's second
+byte. -/
+theorem tc2_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
+    (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) :
+    (spTc 2 : Tm SphName).eval ρ = eOfNat192 (p4 + 2 ^ 33 + 2 ^ 120 * (top / 2 ^ 16 % 256)) := by
+  have e : (spTc 2 : Tm SphName).eval ρ = ρ (.h 4) + word (2 ^ 33) 0 +
+      yW * (ρ (.hx 4) + ρ (.hx 8) + ρ (.hx 12)) := rfl
+  rw [e, hp4, word_eq0 (by norm_num), (hx.hi 0 (by norm_num) : ρ (.hx 4) = _),
+    (hx.hi 1 (by norm_num) : ρ (.hx 8) = _), (hx.hi 2 (by norm_num) : ρ (.hx 12) = _),
+    eOfNat192_xor3, hi_xor ht, yW_eq, y_mul_eOfNat192 (by omega), eOfNat192_xor3,
+    show (2 : ℕ) ^ 33 = 2 ^ 32 * 2 from rfl, xor_lt_mul (by omega : p4 < 2 ^ 32), xor_lt_mul (by omega)]
+  congr 1
+  ring
+
+/-- **The bottom key pair's cell** `x^8 hx[0]`. -/
+theorem kp0_eval {l0 l1 top : ℕ} (hx : IdxHx ρ l0 l1 top) (hl : l0 < 32) :
+    (spKp 0 : Tm SphName).eval ρ = eOfNat192 (2 ^ 8 * l0) := by
+  have e : (spKp 0 : Tm SphName).eval ρ = word (2 ^ 8) 0 * ρ (.hx 0) := rfl
+  rw [e, hx.h0, word_mul_eOfNat192 (by omega)]
+
+/-- **The middle key pair's cell** `x^8 hx[1]`. -/
+theorem kp1_eval {l0 l1 top : ℕ} (hx : IdxHx ρ l0 l1 top) (hl : l1 < 32) :
+    (spKp 1 : Tm SphName).eval ρ = eOfNat192 (2 ^ 8 * l1) := by
+  have e : (spKp 1 : Tm SphName).eval ρ = word (2 ^ 8) 0 * ρ (.hx 1) := rfl
+  rw [e, hx.h1, word_mul_eOfNat192 (by omega)]
+
+theorem lo_xor {top : ℕ} (ht : top < 2 ^ 20) :
+    (topPart top 0 / 2 ^ 8 % 256 + topPart top 0 % 256 * 2 ^ 8) ^^^
+      (topPart top 1 / 2 ^ 8 % 256 + topPart top 1 % 256 * 2 ^ 8) ^^^
+      (topPart top 2 / 2 ^ 8 % 256 + topPart top 2 % 256 * 2 ^ 8) =
+    top / 2 ^ 8 % 256 + top % 256 * 2 ^ 8 := by
+  have b8 := byte_parts ht 8
+  have b0 := byte_parts ht 0
+  simp only [pow_zero, Nat.div_one] at b0
+  have h0 : ∀ w, topPart top w / 2 ^ 8 % 256 < 2 ^ 8 := fun w => by omega
+  rw [Nat.mul_comm _ (2 ^ 8), Nat.mul_comm _ (2 ^ 8), Nat.mul_comm _ (2 ^ 8), xor_nested (h0 0) (h0 1),
+    xor_nested (Nat.xor_lt_two_pow (h0 0) (h0 1)) (h0 2), b8, b0, Nat.mul_comm (2 ^ 8)]
+
+/-- **The top key pair's cell** `hx[5] + hx[9] + hx[13]`: the top leaf's last two bytes. -/
+theorem kp2_eval {l0 l1 top : ℕ} (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) :
+    (spKp 2 : Tm SphName).eval ρ = eOfNat192 (top / 2 ^ 8 % 256 + top % 256 * 2 ^ 8) := by
+  have e : (spKp 2 : Tm SphName).eval ρ = ρ (.hx 5) + ρ (.hx 9) + ρ (.hx 13) := rfl
+  rw [e, (hx.lo 0 (by norm_num) : ρ (.hx 5) = _), (hx.lo 1 (by norm_num) : ρ (.hx 9) = _),
+    (hx.lo 2 (by norm_num) : ρ (.hx 13) = _), eOfNat192_xor3, lo_xor ht]
+
+/-! ## A node's address cell -/
+
+/-- The address cell's number, from the address's: its key pair's low two bytes, the height and the
+index. -/
+theorem adrA {layer tree type kp w2 w3 : ℕ} (hl : layer < 256) (hty : type < 256) (hkp : kp < 256)
+    (hw2 : w2 < 256) :
+    spAdr layer tree type kp w2 w3 / 2 ^ 96 = 2 ^ 8 * kp + 2 ^ 40 * w2 + 2 ^ 48 * be4 w3 := by
+  have h1 := be4_lt tree
+  have h2 := be4_small hkp
+  have h3 := be4_small hw2
+  have h4 := be4_lt w3
+  unfold spAdr
   omega
 
-/-- **Layer `0`'s key word** `key0 = tree0 + x^56 L0`: its tree's and its leaf's words. -/
-theorem key0_honest {t0 : E} (ht : t0 = treeWord (index / 2 ^ 5)) :
-    t0 + word (2 ^ 56) 0 * lowWord (index % 2 ^ 5) =
-      treeWord (Sphincs.position index 0).1 + indexWord (Sphincs.position index 0).2 := by
-  have hp : Sphincs.position index 0 = (index / 2 ^ 5, index % 2 ^ 5) := by
-    simp [Sphincs.position, Sphincs.layerHeights]
-  rw [ht, hp, indexWord_byte (v := index % 2 ^ 5) (by omega)]
+/-- The T cell's low `96` bits of the address's number, a key pair below `2^8`. -/
+theorem adrT {layer tree type kp w2 w3 : ℕ} (hl : layer < 256) (hty : type < 256) (hkp : kp < 256)
+    (hw2 : w2 < 256) :
+    spAdr layer tree type kp w2 w3 % 2 ^ 96 = layer + 2 ^ 40 * be4 tree + 2 ^ 72 * type := by
+  have h1 := be4_lt tree
+  have h2 := be4_small hkp
+  have h3 := be4_small hw2
+  have h4 := be4_lt w3
+  unfold spAdr
+  omega
 
-/-- **Layer `1`'s key word** `key1 = top + x^56 L1`, `top` the top leaf's tree word. -/
-theorem key1_honest {top : E} (ht : top = treeWord (index / 2 ^ 10)) :
-    top + word (2 ^ 56) 0 * lowWord (index / 2 ^ 5 % 2 ^ 5) =
-      treeWord (Sphincs.position index 1).1 + indexWord (Sphincs.position index 1).2 := by
-  have hp : Sphincs.position index 1 = (index / 2 ^ 10, index / 2 ^ 5 % 2 ^ 5) := by
-    simp only [Sphincs.position, Sphincs.layerHeights]
-    norm_num [Nat.div_div_eq_div_mul]
-  rw [ht, hp, indexWord_byte (v := index / 2 ^ 5 % 2 ^ 5) (by omega)]
+/-- A word's address part: the height's byte and the index's, `XOR`ed. -/
+theorem eval_inner (z v : ℕ) (hz : z < 256) :
+    (spInner z v : Tm SphName).eval ρ = eOfNat192 (2 ^ 40 * z ^^^ 2 ^ 48 * be4 v) := by
+  have h1 : 2 ^ 48 * be4 v < 2 ^ 128 := by have := be4_lt v; omega
+  show wordN (adrsW z v) = _
+  rw [wordN_adrsW hz, show beW v = spBeWord v from rfl]
+  rw [wordN_eq (by omega), wordN_eq (by have := spBeWord_lt v; omega), ← eOfNat192_xor, spBeWord_eq_be4,
+    Nat.mul_comm z]
 
-/-- **Layer `2`'s key word** `key2 = x^40 top`: tree `0`, the top leaf `l₂ < 2^18`. -/
-theorem key2_honest (h : index < 2 ^ 28) {top : E} (ht : top = treeWord (index / 2 ^ 10)) :
-    word (2 ^ 40) 0 * top =
-      treeWord (Sphincs.position index 2).1 + indexWord (Sphincs.position index 2).2 := by
-  have hp : Sphincs.position index 2 = (0, index / 2 ^ 10) := by
-    simp only [Sphincs.position, Sphincs.layerHeights]
-    norm_num [Nat.div_div_eq_div_mul]
+theorem indexWord_eq (v : ℕ) : Prover.indexWord v = eOfNat192 (2 ^ 48 * be4 v) := by
+  rw [Prover.indexWord, cellOfBytes_eq]
+  simp only [HashSig.bigEndian, List.range_succ, List.range_zero, List.nil_append, List.reverse_cons,
+    List.reverse_nil, List.map_cons, List.map_nil, List.cons_append, List.replicate]
+  simp only [List.take, List.drop, leNat_cons, leNat_nil, toUInt8_toNat, UInt8.toNat_ofNat]
+  simp only [show (256 : ℕ) ^ 3 = 2 ^ 24 from rfl, show (256 : ℕ) ^ 2 = 2 ^ 16 from rfl,
+    show (256 : ℕ) ^ 1 = 2 ^ 8 from rfl, pow_zero, Nat.div_one]
+  rw [show ∀ a b, cellOf a b = word a b from fun _ _ => rfl, word_eq]
+  · unfold be4
+    congr 1
     omega
-  rw [ht, hp, treeWord_eq, treeWord_eq, indexWord_eq, mul_comm, word_mul_two_pow (by omega), word_add_word]
+  · omega
+  · omega
+
+/-- Three pieces: a multiple of `2^s`, a value below it, and the tree's high part. -/
+theorem xor_pieces {s t h ch y : ℕ} (hy : y < 2 ^ s) (hh : h < 2 ^ (t - s)) (hst : s ≤ t) :
+    2 ^ s * h ^^^ (2 ^ t * ch + y) = 2 ^ t * ch + 2 ^ s * h + y := by
+  have hyt : y < 2 ^ t := lt_of_lt_of_le hy (Nat.pow_le_pow_right (by norm_num) hst)
+  have h2 : 2 ^ s * (h + 1) ≤ 2 ^ t := by
+    rw [show t = s + (t - s) by omega, pow_add]; exact Nat.mul_le_mul_left _ hh
+  rw [Nat.mul_succ] at h2
+  have e1 : 2 ^ t * ch + y = 2 ^ t * ch ^^^ y := (two_pow_mul_xor hyt).symm
+  have e2 : 2 ^ s * h ^^^ y = 2 ^ s * h + y := two_pow_mul_xor hy
+  rw [e1, show 2 ^ s * h ^^^ (2 ^ t * ch ^^^ y) = 2 ^ t * ch ^^^ (2 ^ s * h ^^^ y) by ac_rfl, e2,
+    two_pow_mul_xor (by omega)]
+  ring
+
+/-- Three disjoint ranges of an address cell's number. -/
+theorem xor_a3 {u z c : ℕ} (hu : u < 2 ^ 40) (hz : z < 2 ^ 8) :
+    u ^^^ 2 ^ 40 * z ^^^ 2 ^ 48 * c = u + 2 ^ 40 * z + 2 ^ 48 * c := by
+  rw [xor_lt_mul hu, xor_lt_mul (by omega)]
+
+theorem spHeight_eq : spHeight = 10 := rfl
+
+theorem spHalf_eq : spHalf = 5 := rfl
+
+/-- **A FORS tree's low half and the high half's part**: node `z`'s index is the pieces' `XOR`. -/
+theorem fors_xor {ch z b h : ℕ} (hz : z ≤ 5) (hb : b < 32) (hh : h < 32) :
+    32 * h / 2 ^ z ^^^ (ch * 2 ^ (10 - z) + b / 2 ^ z) = ch * 2 ^ (10 - z) + (32 * h + b) / 2 ^ z := by
+  have hpos : 0 < 2 ^ z := Nat.two_pow_pos z
+  have e32 : 32 * h = 2 ^ z * (2 ^ (5 - z) * h) := by
+    rw [← Nat.mul_assoc, ← pow_add, show z + (5 - z) = 5 by omega]
+    norm_num
+  have hbz : b / 2 ^ z < 2 ^ (5 - z) := by
+    rw [Nat.div_lt_iff_lt_mul hpos, ← pow_add, show 5 - z + z = 5 by omega]
+    omega
+  have hhz : h < 2 ^ (10 - z - (5 - z)) := by
+    rw [show 10 - z - (5 - z) = 5 by omega]; omega
+  rw [e32, Nat.mul_div_cancel_left _ hpos, Nat.mul_add_div hpos, Nat.mul_comm ch,
+    xor_pieces hbz hhz (by omega)]
+  ring
+
+/-- A high-half node's index, from the high half alone. -/
+theorem fors_high_div {z b h : ℕ} (hz : 5 ≤ z) (hb : b < 32) :
+    (32 * h + b) / 2 ^ z = h / 2 ^ (z - 5) := by
+  rw [show z = 5 + (z - 5) by omega, pow_add, Nat.add_sub_cancel_left, ← Nat.div_div_eq_div_mul]
   congr 1
-  simp only [Nat.zero_div, Nat.zero_mod, zero_mul, add_zero, Nat.zero_xor]
   omega
 
-/-! ## The `G` and `Q` cells -/
+/-- **A FORS low node's address cell**: the key pair, the high half's part, the arm's constants. -/
+theorem forsLow_a {l0 ch z b h : ℕ} (hz : z ≤ 5) (hb : b < 32) (hh : h < 32) (hl0 : l0 < 32)
+    (hkp : (spKp 0 : Tm SphName).eval ρ = eOfNat192 (2 ^ 8 * l0))
+    (hfq : ρ (.fq ch z) = Prover.indexWord (32 * h / 2 ^ z)) :
+    (Tm.add (Tm.add (spKp 0) (sv (.fq ch z))) (spInner z (ch * 2 ^ (spHeight - z) + b / 2 ^ z)) :
+        Tm SphName).eval ρ =
+      eOfNat192 (2 ^ 8 * l0 + 2 ^ 40 * z + 2 ^ 48 * be4 (ch * 2 ^ (10 - z) + (32 * h + b) / 2 ^ z)) := by
+  rw [spHeight_eq]
+  show (spKp 0 : Tm SphName).eval ρ + ρ (.fq ch z) + (spInner z _ : Tm SphName).eval ρ = _
+  rw [hkp, hfq, indexWord_eq, eval_inner z _ (by omega), eOfNat192_xor3]
+  congr 1
+  have hXY := fors_xor (ch := ch) hz hb hh
+  have e : 2 ^ 48 * be4 (32 * h / 2 ^ z) ^^^ 2 ^ 48 * be4 (ch * 2 ^ (10 - z) + b / 2 ^ z) =
+      2 ^ 48 * be4 (ch * 2 ^ (10 - z) + (32 * h + b) / 2 ^ z) := by
+    rw [← mul_two_pow_xor, ← be4_xor, hXY]
+  calc _ = (2 ^ 8 * l0 ^^^ 2 ^ 40 * z) ^^^ (2 ^ 48 * be4 (32 * h / 2 ^ z) ^^^
+        2 ^ 48 * be4 (ch * 2 ^ (10 - z) + b / 2 ^ z)) := by ac_rfl
+    _ = _ := by rw [e]; exact xor_a3 (by omega) (by omega)
 
-/-- **The `G` cells the hints push** (`sp_g`) are the window arms' `be24`s at the top leaf's
-windows. -/
-theorem topG_honest (l₂ : ℕ) :
-    spTopWindows.map (fun mask => treeWord (l₂ &&& mask)) =
-      [word (be24N (l₂ % 2 ^ 3) 0) 0, word (be24N (l₂ / 2 ^ 3 % 2 ^ 8) 3) 0,
-        word (be24N (l₂ / 2 ^ 11 % 2 ^ 7) 11) 0] := by
-  simp only [spTopWindows, List.map_cons, List.map_nil, word_be24N]
-  rw [show (2 : ℕ) ^ 3 - 1 = (2 ^ 3 - 1) * 2 ^ 0 from rfl, and_mask, and_mask, and_mask, Nat.pow_zero,
-    Nat.div_one]
+/-- **A FORS high node's address cell**: the key pair and the arm's constants. -/
+theorem forsHigh_a {l0 ch z b h : ℕ} (hz5 : 5 < z) (hz : z ≤ 10) (hb : b < 32) (hl0 : l0 < 32)
+    (hkp : (spKp 0 : Tm SphName).eval ρ = eOfNat192 (2 ^ 8 * l0)) :
+    (Tm.add (spKp 0) (spInner z (ch * 2 ^ (spHeight - z) + h / 2 ^ (z - spHalf))) : Tm SphName).eval ρ =
+      eOfNat192 (2 ^ 8 * l0 + 2 ^ 40 * z + 2 ^ 48 * be4 (ch * 2 ^ (10 - z) + (32 * h + b) / 2 ^ z)) := by
+  rw [spHeight_eq, spHalf_eq, fors_high_div hz5.le hb]
+  show (spKp 0 : Tm SphName).eval ρ + (spInner z _ : Tm SphName).eval ρ = _
+  rw [hkp, eval_inner z _ (by omega), ← eOfNat192_xor]
+  congr 1
+  rw [← Nat.xor_assoc]
+  exact xor_a3 (by omega) (by omega)
 
-/-- **The `G` cells sum to the top leaf's tree word** (`top`), `l₂ < 2^18`. -/
-theorem topG_sum {l₂ : ℕ} (h : l₂ < 2 ^ 18) :
-    word (be24N (l₂ % 2 ^ 3) 0) 0 + word (be24N (l₂ / 2 ^ 3 % 2 ^ 8) 3) 0 +
-      word (be24N (l₂ / 2 ^ 11 % 2 ^ 7) 11) 0 = treeWord l₂ := by
-  rw [word_be24N, word_be24N, word_be24N, ← treeWord_xor, ← treeWord_xor, Nat.pow_zero, Nat.mul_one,
-    Nat.mul_comm (l₂ / 2 ^ 3 % 2 ^ 8), Nat.mul_comm (l₂ / 2 ^ 11 % 2 ^ 7), Nat.xor_comm (l₂ % 2 ^ 3),
-    Value.two_pow_mul_xor (by omega), Nat.xor_comm _ (2 ^ 11 * _), Value.two_pow_mul_xor (by omega)]
+/-- **A lower layer's node address cell** `adrs_words(z, b >> z)`. -/
+theorem lowPath_a {z v : ℕ} (hz : z < 256) :
+    (spInner z v : Tm SphName).eval ρ = eOfNat192 (2 ^ 8 * 0 + 2 ^ 40 * z + 2 ^ 48 * be4 v) := by
+  rw [eval_inner z v hz, xor_lt_mul (by omega)]
   congr 1
   omega
 
-/-- **A FORS tree's `Q` cells** (`sp_fors_q`): its leaf index's high half's part of node `z`'s
-address word is the high arm's `be_word(h, 5, z)`. -/
-theorem forsQ_honest (s z : ℕ) : indexWord (s / 2 ^ 5 * 2 ^ 5 / 2 ^ z) = word (beWordN (s / 2 ^ 5) 5 z) 0 :=
-  (word_beWordN _ _ _).symm
+/-- The hinted `Q` cells of the top windows (`sp_top_q`): cell `k` is window `1`'s part of the
+nodes' indices `1` to `7`, then window `2`'s `1` to `14`. -/
+def qH (top k : ℕ) : E :=
+  Prover.indexWord (if k < 7 then topPart top 1 / 2 ^ (k + 1) else topPart top 2 / 2 ^ (k - 6))
 
-/-- **The top layer's `Q` cells** (`sp_top_q`): window `1`'s parts of nodes `1` to `3`, then window
-`2`'s of nodes `1` to `11`, are those windows' arms' `be_word`s. -/
-theorem topQ_honest (l₂ : ℕ) :
-    windowQ l₂ (spTopWindows.getD 1 0) 3 ++ windowQ l₂ (spTopWindows.getD 2 0) 11 =
-      (List.range 3).map (fun z => word (beWordN (l₂ / 2 ^ 3 % 2 ^ 8) 3 (z + 1)) 0) ++
-        (List.range 11).map (fun z => word (beWordN (l₂ / 2 ^ 11 % 2 ^ 7) 11 (z + 1)) 0) := by
-  simp only [windowQ, spTopWindows, List.getD_cons_succ, List.getD_cons_zero, word_beWordN]
-  rw [and_mask l₂ 8 3, and_mask l₂ 7 11]
+/-- The top leaf's windows, shifted, `XOR` to the top leaf shifted. -/
+theorem top_div {top : ℕ} (ht : top < 2 ^ 20) (z : ℕ) :
+    topPart top 0 / 2 ^ z ^^^ topPart top 1 / 2 ^ z ^^^ topPart top 2 / 2 ^ z = top / 2 ^ z := by
+  rw [← Nat.xor_div_two_pow, ← Nat.xor_div_two_pow, top_xor ht]
 
-end Pieces
+theorem topPart_div {top w r : ℕ} :
+    topPart top w / 2 ^ (7 * w + r + 1) = top / 2 ^ (7 * w) % 2 ^ (7 - w / 2) / 2 ^ (r + 1) := by
+  unfold topPart
+  rw [show 2 ^ (7 * w + r + 1) = 2 ^ (r + 1) * 2 ^ (7 * w) by rw [← pow_add]; congr 1; omega]
+  exact Nat.mul_div_mul_right _ _ (Nat.two_pow_pos _)
+
+theorem topPart0_div {top z : ℕ} (hz : 7 ≤ z) : topPart top 0 / 2 ^ z = 0 := by
+  have : topPart top 0 < 2 ^ 7 := by unfold topPart; omega
+  exact Nat.div_eq_of_lt (lt_of_lt_of_le this (Nat.pow_le_pow_right (by norm_num) hz))
+
+theorem topPart1_div {top z : ℕ} (hz : 14 ≤ z) : topPart top 1 / 2 ^ z = 0 := by
+  have : topPart top 1 < 2 ^ 14 := by unfold topPart; omega
+  exact Nat.div_eq_of_lt (lt_of_lt_of_le this (Nat.pow_le_pow_right (by norm_num) hz))
+
+/-- **A top window's node address cell** `adrs_words(z, b >> (r + 1))` plus the `Q` cells of the
+windows above. -/
+theorem topA {top w r b z : ℕ} (hw : w < 3) (hr : r < 7 - w / 2) (ht : top < 2 ^ 20)
+    (hb : b = top / 2 ^ (7 * w) % 2 ^ (7 - w / 2)) (hz : z = spTopLo w + r + 1)
+    (hq : ∀ k, ρ (.q k) = qH top k) :
+    ((List.range' (w + 1) (2 - w)).foldl
+      (fun acc u => Tm.add acc (sv (.q ((u - 1) * 7 + z - 1)))) (spInner z (b / 2 ^ (r + 1))) :
+        Tm SphName).eval ρ =
+    eOfNat192 (2 ^ 8 * 0 + 2 ^ 40 * z + 2 ^ 48 * be4 (top / 2 ^ z)) := by
+  have hz' : z = 7 * w + r + 1 := hz
+  have hY : b / 2 ^ (r + 1) = topPart top w / 2 ^ z := by
+    rw [hb, hz']; exact (topPart_div (top := top) (w := w) (r := r)).symm
+  have hz20 : z < 256 := by omega
+  have hC : 2 ^ 40 * z < 2 ^ 48 := by omega
+  interval_cases w
+  · have e : List.range' (0 + 1) (2 - 0) = [1, 2] := rfl
+    rw [e]
+    simp only [List.foldl_cons, List.foldl_nil, Tm.eval]
+    rw [hq, hq, eval_inner _ _ hz20, show (1 - 1) * 7 + z - 1 = r by omega,
+      show (2 - 1) * 7 + z - 1 = 7 + r by omega]
+    have hr7 : r < 7 := by omega
+    have hr7' : ¬ 7 + r < 7 := by omega
+    simp only [qH, hr7, hr7', ↓reduceIte, indexWord_eq, eOfNat192_xor3]
+    congr 1
+    rw [hY, show r + 1 = z by omega, show 7 + r - 6 = z by omega]
+    have h : 2 ^ 48 * be4 (topPart top 0 / 2 ^ z) ^^^ 2 ^ 48 * be4 (topPart top 1 / 2 ^ z) ^^^
+        2 ^ 48 * be4 (topPart top 2 / 2 ^ z) = 2 ^ 48 * be4 (top / 2 ^ z) := by
+      rw [← mul_two_pow_xor, ← mul_two_pow_xor, ← be4_xor, ← be4_xor, top_div ht]
+    calc _ = 2 ^ 40 * z ^^^ (2 ^ 48 * be4 (topPart top 0 / 2 ^ z) ^^^ 2 ^ 48 * be4 (topPart top 1 / 2 ^ z) ^^^
+          2 ^ 48 * be4 (topPart top 2 / 2 ^ z)) := by ac_rfl
+      _ = _ := by rw [h, xor_lt_mul hC]; omega
+  · have e : List.range' (1 + 1) (2 - 1) = [2] := rfl
+    rw [e]
+    simp only [List.foldl_cons, List.foldl_nil, Tm.eval]
+    rw [hq, eval_inner _ _ hz20, show (2 - 1) * 7 + z - 1 = 7 + (7 + r) by omega]
+    have hr7' : ¬ 7 + (7 + r) < 7 := by omega
+    simp only [qH, hr7', ↓reduceIte, indexWord_eq]
+    rw [← eOfNat192_xor]
+    congr 1
+    rw [show 7 + (7 + r) - 6 = z by omega, hY]
+    have h : 2 ^ 48 * be4 (topPart top 1 / 2 ^ z) ^^^ 2 ^ 48 * be4 (topPart top 2 / 2 ^ z) =
+        2 ^ 48 * be4 (top / 2 ^ z) := by
+      rw [← mul_two_pow_xor, ← be4_xor, ← top_div ht, topPart0_div (by omega), Nat.zero_xor]
+    calc _ = 2 ^ 40 * z ^^^ (2 ^ 48 * be4 (topPart top 1 / 2 ^ z) ^^^ 2 ^ 48 * be4 (topPart top 2 / 2 ^ z)) := by
+          ac_rfl
+      _ = _ := by rw [h, xor_lt_mul hC]; omega
+  · have e : List.range' (2 + 1) (2 - 2) = [] := rfl
+    rw [e]
+    simp only [List.foldl_nil]
+    rw [eval_inner _ _ hz20, hY, xor_lt_mul hC]
+    congr 1
+    have : top / 2 ^ z = topPart top 2 / 2 ^ z := by
+      rw [← top_div ht, topPart0_div (by omega), topPart1_div (by omega), Nat.zero_xor, Nat.zero_xor]
+    rw [this]
+    omega
+
+/-! ## The T cells with their types -/
+
+theorem spForsType_eq : spForsType = 3 * 2 ^ 104 := rfl
+theorem spRootsType_eq : spRootsType = 4 * 2 ^ 104 := rfl
+theorem spTreeType_eq : spTreeType = 2 * 2 ^ 104 := rfl
+
+/-- A type's constant added to a T cell below `2^104`. -/
+theorem addType {N ty : ℕ} (hN : N < 2 ^ 104) (hty : ty < 256) :
+    eOfNat192 N + wordN (ty * 2 ^ 104) = eOfNat192 (N + ty * 2 ^ 104) := by
+  rw [wordN_eq (by omega), ← eOfNat192_xor, Nat.mul_comm ty, xor_lt_mul hN]
+
+theorem tc0_lt {p4 top l1 : ℕ} (hp : p4 < 2 ^ 32) : p4 + 2 ^ 72 * be4 (32 * top + l1) < 2 ^ 104 := by
+  have := be4_lt (32 * top + l1); omega
+
+theorem tf_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
+    (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) (hl : l1 < 32) :
+    (spTf : Tm SphName).eval ρ = eOfNat192 (p4 + 2 ^ 72 * be4 (32 * top + l1) + 3 * 2 ^ 104) := by
+  have e : (spTf : Tm SphName).eval ρ = (spTc 0 : Tm SphName).eval ρ + wordN spForsType := rfl
+  rw [e, tc0_eval hp4 hp hx ht hl, spForsType_eq, addType (tc0_lt hp) (by norm_num)]
+
+theorem tr_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
+    (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) (hl : l1 < 32) :
+    (spTr : Tm SphName).eval ρ = eOfNat192 (p4 + 2 ^ 72 * be4 (32 * top + l1) + 4 * 2 ^ 104) := by
+  have e : (spTr : Tm SphName).eval ρ = (spTc 0 : Tm SphName).eval ρ + wordN spRootsType := rfl
+  rw [e, tc0_eval hp4 hp hx ht hl, spRootsType_eq, addType (tc0_lt hp) (by norm_num)]
+
+theorem tl0_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
+    (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) (hl : l1 < 32) :
+    (spTl 0 : Tm SphName).eval ρ = eOfNat192 (p4 + 2 ^ 72 * be4 (32 * top + l1) + 2 * 2 ^ 104) := by
+  have e : (spTl 0 : Tm SphName).eval ρ = (spTc 0 : Tm SphName).eval ρ + wordN spTreeType := rfl
+  rw [e, tc0_eval hp4 hp hx ht hl, spTreeType_eq, addType (tc0_lt hp) (by norm_num)]
+
+theorem tl1_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
+    (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) :
+    (spTl 1 : Tm SphName).eval ρ = eOfNat192 (p4 + 2 ^ 32 + 2 ^ 72 * be4 top + 2 * 2 ^ 104) := by
+  have e : (spTl 1 : Tm SphName).eval ρ = (spTc 1 : Tm SphName).eval ρ + wordN spTreeType := rfl
+  have := be4_lt top
+  rw [e, tc1_eval hp4 hp hx ht, spTreeType_eq, addType (by omega) (by norm_num)]
+
+theorem tl2_eval {p4 : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32) :
+    (spTl 2 : Tm SphName).eval ρ = eOfNat192 (p4 + 2 ^ 33 + 2 * 2 ^ 104) := by
+  have e : (spTl 2 : Tm SphName).eval ρ = ρ (.h 4) + word (2 ^ 33) 0 + wordN spTreeType := rfl
+  rw [e, hp4, word_eq0 (by norm_num), ← eOfNat192_xor, xor_pow (by omega), spTreeType_eq,
+    addType (by omega) (by norm_num)]
+
+/-- **A prefix from its cells' numbers**, the key pair below `2^8`. -/
+theorem pre_of {P : List UInt8} (hP : P.length = 20) {c0 t a : E} {p4 layer tree type kp w2 w3 : ℕ}
+    (hl : layer < 256) (ht32 : tree < 2 ^ 32) (hty : type < 256) (hkp : kp < 256) (hw2 : w2 < 256)
+    (hc0 : c0 = eOfNat192 (leNat P % 2 ^ 128)) (hp4 : leNat P / 2 ^ 128 = p4)
+    (ht : t = eOfNat192 (p4 + 2 ^ 32 * (layer + 2 ^ 40 * be4 tree + 2 ^ 72 * type)))
+    (ha : a = eOfNat192 (2 ^ 8 * kp + 2 ^ 40 * w2 + 2 ^ 48 * be4 w3)) :
+    thPre c0 t a = P ++ HashSig.address layer tree type kp w2 w3 := by
+  refine thPre_adr hP hl ht32 hty hc0 ?_ ?_
+  · rw [ht, hp4, adrT hl hty hkp hw2]
+  · rw [ha, adrA hl hty hkp hw2]
 
 end
 end LeanVM.Guest.B1.Sig

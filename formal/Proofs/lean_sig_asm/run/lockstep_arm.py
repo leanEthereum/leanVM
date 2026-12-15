@@ -207,7 +207,7 @@ def main():
     )
     lines = [l.strip() for l in kat.read_text().splitlines() if l.strip()]
     pk, sig = bytes.fromhex(lines[0]), bytes.fromhex(lines[1])
-    msg = bytes((7 * i + 3) & 0xFF for i in range(36))
+    msg = bytes((7 * i + 3) & 0xFF for i in range(40))
 
     def flip(data, i):
         out = bytearray(data)
@@ -221,7 +221,7 @@ def main():
     inputs = [
         ("valid", pk, sig, 1),
         (f"tampered-sig-{sig_bit}", pk, flip(sig, sig_bit), 0),
-        ("tampered-pk-35", flip(pk, 35), sig, 0),
+        ("tampered-pk-39", flip(pk, 39), sig, 0),
     ]
     elf_bytes = elf_path.read_bytes()
     executed = set()

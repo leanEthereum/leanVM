@@ -32,6 +32,9 @@ variable {X : Type} [DecidableEq X] [Coded X]
 structure AccA (X : Type) where
   ent : Array (Option (Tm X × Bool))
   used : Nat
+  /-- Copies `d = s` of a value no entry yet covers into a value no entry covers: the name a
+  command gives `d` is also `s`'s. -/
+  pend : List (Nat × Nat) := []
 
 /-- The entry of a value so far. -/
 def AccA.entry (a : AccA X) (k : Nat) : Option (Tm X × Bool) := (a.ent[k]?).getD none
@@ -44,12 +47,17 @@ def AccA.give (a : AccA X) (d : V) (e : Tm X × Bool) (used : Nat) : AccA X :=
   if (a.entry d.idx).isSome then a
   else
     let ent := if d.idx < a.ent.size then a.ent else a.ent ++ Array.replicate (d.idx + 1 - a.ent.size) none
-    ⟨ent.set! d.idx (some e), used⟩
+    { a with ent := ent.set! d.idx (some e), used := used }
 
 def AccA.name (a : AccA X) (d : V) (t : Tm X) : AccA X :=
   match t with
   | .v x => if a.used.testBit (Coded.code x) then a.give d (t, false) a.used
-      else a.give d (t, true) (a.used ||| 1 <<< Coded.code x)
+      else
+        match a.pend.find? (·.1 == d.idx) with
+        | some (_, s) =>
+            let a := { a with pend := a.pend.filter (·.1 != d.idx) }
+            (a.give ⟨d.path, d.tag, s⟩ (t, true) (a.used ||| 1 <<< Coded.code x)).give d (t, false) (a.used ||| 1 <<< Coded.code x)
+        | none => a.give d (t, true) (a.used ||| 1 <<< Coded.code x)
   | _ => a.give d (t, false) a.used
 
 def AccA.names (a : AccA X) : List V → List (Tm X) → AccA X
@@ -73,6 +81,11 @@ def AccA.assign (a : AccA X) (d : V) (t : Tm X) (rs : List (Cmd X)) : AccA X × 
         else (a.give d (t, false) a.used, rs)
     | rs => (a.give d (t, false) a.used, rs)
 
+/-- Whether the next command is an `eq`. -/
+def isEqCmd : List (Cmd X) → Bool
+  | .eq .. :: _ => true
+  | _ => false
+
 /-- The value a definition (`SET`, `XOR`, `MUL`, a copy) defines. -/
 def defOf : Atom → Option V
   | .const d _ | .copy d _ | .add d _ _ | .mul d _ _ => some d
@@ -89,7 +102,9 @@ def AccA.termOf (a : AccA X) (x : Atom) : Tm X :=
 
 def AccA.atom (a : AccA X) : Atom → List (Cmd X) → AccA X × List (Cmd X)
   | .const d c, rs => a.assign d (.const c) rs
-  | .copy d s, rs => a.assign d (a.h s) rs
+  | .copy d s, rs =>
+      if !a.seen s && !a.seen d && !isEqCmd rs then ({ a with pend := (d.idx, s.idx) :: a.pend }, rs)
+      else a.assign d (a.h s) rs
   | .add d x y, rs => a.assign d (.add (a.h x) (a.h y)) rs
   | .mul d x y, rs => a.assign d (.mul (a.h x) (a.h y)) rs
   | .load d _ _, .load td _ _ :: rs => (a.name d td, rs)
@@ -132,7 +147,7 @@ end
 
 /-- `infer` on arrays. -/
 def inferA (f : Fn) (r : Func X) : Map X :=
-  let a := ((⟨#[], 0⟩ : AccA X).names f.params (r.params.map .v)).stmts f.body r.body
+  let a := ((⟨#[], 0, []⟩ : AccA X).names f.params (r.params.map .v)).stmts f.body r.body
   Map.ofList (a.1.ent.toList.map (·.getD (.const 0, false)))
 
 /-! ## The check on arrays

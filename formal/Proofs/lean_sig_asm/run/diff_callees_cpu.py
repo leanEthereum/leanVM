@@ -42,6 +42,12 @@ CALLEE_TRACER_C = r"""
 #include <sys/wait.h>
 #include <unistd.h>
 
+// With DIFF_DF set, a callee is entered with the direction flag set (DF = 1), which the ABI forbids: the check that the
+// proved code neither reads nor changes it. DF is clear again before any library call.
+static int g_df;
+#define DF_ON() do { if (g_df) __asm__ volatile("std" ::: "cc", "memory"); } while (0)
+#define DF_OFF() do { __asm__ volatile("cld" ::: "cc", "memory"); } while (0)
+
 typedef void *(*memcpy_fn_t)(void *, const void *, size_t);
 typedef void *(*memset_fn_t)(void *, int, size_t);
 typedef void *(*update_fn_t)(void *, const void *, size_t);
@@ -156,6 +162,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: tracer ELF_SO FIRST_LOAD_DIFF MEMCPY_V MEMSET_V UPDATE_V FINALIZE_V HASH_V OUT_DIR BATCH_JSON BIAS_OUT\n");
         return 2;
     }
+    g_df = getenv("DIFF_DF") != NULL;
     const char *elf_so = argv[1];
     uint64_t first_load_diff = strtoull(argv[2], NULL, 0);
     uint64_t v_memcpy = strtoull(argv[3], NULL, 0);
@@ -219,7 +226,9 @@ int main(int argc, char **argv) {
                 hdr.expect_len = len;
                 write_all(pfd[1], &hdr, sizeof(hdr));
                 raise(SIGSTOP);
+                DF_ON();
                 void *ret = fn_memcpy(dst_buf + doff, src_buf + soff, len);
+                DF_OFF();
                 if (ret != dst_buf + doff) _exit(30);
             }
         }
@@ -246,7 +255,9 @@ int main(int argc, char **argv) {
                 hdr.expect_len = len;
                 write_all(pfd[1], &hdr, sizeof(hdr));
                 raise(SIGSTOP);
+                DF_ON();
                 void *ret = fn_memset(dst_buf + doff, val, len);
+                DF_OFF();
                 if (ret != dst_buf + doff) _exit(31);
             }
         }
@@ -263,7 +274,9 @@ int main(int argc, char **argv) {
                 fill_pattern(src_buf, sizeof(src_buf), (uint8_t)(0x30 + pi * 17 + li));
                 if (pre > 0) {
                     // Untraced prefix call to construct a valid partially-filled Hasher state.
+                    DF_ON();
                     fn_update(hasher_buf, src_buf + 200, pre);
+                    DF_OFF();
                 }
                 memset(&hdr, 0, sizeof(hdr));
                 hdr.done = 0;
@@ -277,7 +290,9 @@ int main(int argc, char **argv) {
                 hdr.expect_len = 344;
                 write_all(pfd[1], &hdr, sizeof(hdr));
                 raise(SIGSTOP);
+                DF_ON();
                 void *ret = fn_update(hasher_buf, src_buf + soff, len);
+                DF_OFF();
                 if (ret != hasher_buf) _exit(32);
             }
         }
@@ -291,7 +306,9 @@ int main(int argc, char **argv) {
             fill_pattern(src_buf, sizeof(src_buf), (uint8_t)(0x70 + fi));
             fill_pattern(out_buf, sizeof(out_buf), 0xee);
             if (ab > 0) {
+                DF_ON();
                 fn_update(hasher_buf, src_buf, ab);
+                DF_OFF();
             }
             memset(&hdr, 0, sizeof(hdr));
             hdr.done = 0;
@@ -305,11 +322,13 @@ int main(int argc, char **argv) {
             hdr.expect_len = 32;
             write_all(pfd[1], &hdr, sizeof(hdr));
             raise(SIGSTOP);
+            DF_ON();
             fn_finalize(out_buf + ooff, hasher_buf);
+            DF_OFF();
         }
 
-        // 5. keccak256::hash: input lengths below one block, output at two alignments
-        const size_t hash_lens[] = {0, 1, 7, 8, 18, 36, 91, 134, 135};
+        // 5. keccak256::hash: input lengths below one block (the 160-bit callers pass 66, 120 and 124), output at two alignments
+        const size_t hash_lens[] = {0, 1, 7, 8, 20, 40, 66, 91, 120, 124, 134, 135};
         for (size_t hi = 0; hi < sizeof(hash_lens)/sizeof(hash_lens[0]); hi++) {
             size_t len = hash_lens[hi];
             size_t ooff = (hi % 2) ? 3 : 0;
@@ -328,7 +347,9 @@ int main(int argc, char **argv) {
             hdr.expect_len = 32;
             write_all(pfd[1], &hdr, sizeof(hdr));
             raise(SIGSTOP);
+            DF_ON();
             fn_hash(out_buf + ooff, src_buf + soff, len);
+            DF_OFF();
         }
 
         memset(&hdr, 0, sizeof(hdr));
@@ -379,6 +400,10 @@ int main(int argc, char **argv) {
         struct user_regs_struct regs_entry;
         if (ptrace(PTRACE_GETREGS, pid, NULL, &regs_entry) != 0) { perror("PTRACE_GETREGS entry"); return 5; }
         regs_entry.rip -= 1;
+        if (((regs_entry.eflags >> 10) & 1) != (uint64_t)(g_df != 0)) {
+            fprintf(stderr, "%s: DF at entry is %llu, expected %d\n", hdr.name, (unsigned long long)((regs_entry.eflags >> 10) & 1), g_df != 0);
+            return 5;
+        }
         if (regs_entry.rip != live_entry) {
             fprintf(stderr, "%s: unexpected rip 0x%llx != 0x%llx\n", hdr.name, (unsigned long long)regs_entry.rip, (unsigned long long)live_entry);
             return 5;
@@ -482,11 +507,14 @@ def main():
     parser = argparse.ArgumentParser(description="Cold-path hardware differential check for proved x86-64 callees")
     parser.add_argument("--elf", help="Path to linked x86-64 .so (default: bindings/target/release/liblean_pq_native.so)")
     parser.add_argument("--undef-seed", type=int, default=0, help="Seed for Kraken Effects.undefined")
+    parser.add_argument("--direction-flag", action="store_true", help="Enter every callee with the direction flag set")
     parser.add_argument("--unexecuted", required=True, help="Committed list of the callee sites no case executes")
     parser.add_argument("--update-sites", action="store_true", help="Rewrite --unexecuted instead of checking it")
     parser.add_argument("--clang", default=os.environ.get("CLANG", "clang"))
     parser.add_argument("--objdump", default=os.environ.get("OBJDUMP", "llvm-objdump"))
     args = parser.parse_args()
+    if args.direction_flag:
+        os.environ["DIFF_DF"] = "1"
 
     run_dir = pathlib.Path(__file__).resolve().parent
     native_dir = run_dir.parent

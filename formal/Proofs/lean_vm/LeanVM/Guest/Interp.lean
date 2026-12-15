@@ -279,11 +279,9 @@ def execAtom (fr : Nat) : Atom → IM Unit
       let out := keccakF1600 input
       match flags.place with
       | some c => do
-          let a ← getV fr (outs.getD 0 default)
-          let b ← getV fr (outs.getD 1 default)
-          let (a', b') := Value.Keccak.placedMerge c (a.getD 0) (b.getD 0) (outputValue out)
-          setV fr (outs.getD 0 default) a'
-          setV fr (outs.getD 1 default) b'
+          let prior ← outs.mapM fun o ↦ return (← getV fr o).getD 0
+          let merged := Value.Keccak.placedMerge c prior (outputValue out)
+          (outs.zip merged).forM fun (o, w) ↦ setV fr o w
       | none =>
           (List.finRange 13).forM fun c ↦
             if c.val < flags.written then setV fr (outs.getD c.val default) (cellsOfState out flags.outOdd c)

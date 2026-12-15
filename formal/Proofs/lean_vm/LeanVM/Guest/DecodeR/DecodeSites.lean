@@ -160,15 +160,15 @@ def kidsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option �
 /-! ## The witness -/
 
 /-- **`main`'s witness** (`decWitN`), the dictionary an argument, its children of the walks
-`outs`, the raw checks as signatures (`sigsXmss`, `sigsSphincs`). -/
+`outs`, the raw checks (`rawXmssR`, `rawSphincsR`). -/
 def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     (outs : List Bytes) : NodeWitness :=
   let rg := regionsR T d L dl₀
   { children := kidsR T d L dl₀ rg.1 rg.2 outs 0
-    xmssSignatures := sigsXmss (rawXmssR T d L (l2ArgsR T d L)
-      (gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))) 1)
-    sphincsSignatures := sigsSphincs (rawSphincsR T d L (l3ArgsR T d L)
-      (gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) 1)
+    xmssSignatures := rawXmssR T d L (l2ArgsR T d L)
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))) 1
+    sphincsSignatures := rawSphincsR T d L (l3ArgsR T d L)
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) 1
     daMatrix := daOptR T d L dl₀
     batchingHints := aggHintsR T d L (frR d (fn_idx% aggregate_claims)
       (mwList T d L [val% «main» "meta[6]", val% «main» "child_pi", val% «main» "child_fresh",
@@ -249,12 +249,13 @@ theorem decWitR_eq (bytecode : List K) :
   unfold decWitR decWitN decWit
   dsimp only
   rw [h1, rawXmssR_eq, rawSphincsR_eq, ← List.range_eq_range', ← List.range_eq_range']
-  simp only [xmssCheckR_eq hls, sphincsCheckR_eq hls]
+  simp only [xmssCheckR_eq]
+  simp only [sphincsCheckR_eq hls]
   rw [NodeWitness.mk.injEq]
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · rw [kidsR_eq hdl hls L, mw_eq d L, gLogR_eq hdl, ← List.range_eq_range']
     rfl
-  · simp only [l2ArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
+  · simp only [l2ArgsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
     rfl
   · simp only [l3ArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
     rfl

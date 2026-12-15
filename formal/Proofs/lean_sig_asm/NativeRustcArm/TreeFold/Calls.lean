@@ -27,7 +27,7 @@ structure Mid (m0 : MachineData) (kids adrsB : List UInt8) (x21 x23 : BitVec 64)
     (m : MachineData) : Prop where
   ctx : Ctx m0 m x21 x23
   kidsAt : BytesAt m.dmem (fAt m0 + BitVec.ofNat 64 80) kids
-  kidsLen : kids.length = 36
+  kidsLen : kids.length = 40
   adrsAt : BytesAt m.dmem (fAt m0 + BitVec.ofNat 64 120) adrsB
   adrsLen : adrsB.length = 22
   holds : HasherHolds (bytesOf m.dmem (fAt m0 + BitVec.ofNat 64 176) 344) A
@@ -85,7 +85,7 @@ theorem written_frame {m : MachineData} {F : BitVec 64} {rest : List (BitVec 64 
 
 /-- The environment of the loop head's blocks: the frame and the sibling. -/
 abbrev env1 (m0 m : MachineData) (x21 : BitVec 64) : Env :=
-  Env.ofMachine m [(fAt m0, 624), (x21, 18)]
+  Env.ofMachine m [(fAt m0, 624), (x21, 20)]
 
 theorem env1_base0 (m0 m : MachineData) (x21 : BitVec 64) : (env1 m0 m x21).base 0 = fAt m0 :=
   Env.base_ofMachine _ _ _ rfl

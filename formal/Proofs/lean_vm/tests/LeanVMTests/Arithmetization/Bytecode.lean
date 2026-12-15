@@ -45,14 +45,14 @@ def keccakI : LeanIsaInstruction :=
   .keccak (quad (addressOfIndex 6) (addressOfIndex 7) (addressOfIndex 6) (addressOfIndex 7))
     (addressOfIndex 8) (addressOfIndex 12) (addressOfIndex 13) (addressOfIndex 17)
     (pair (addressOfIndex 19) (addressOfIndex 21))
-    (KeccakFlags.mk { val := true, outTwo := true, place := some 3 })
+    (KeccakFlags.mk { val := true, place := some 3 })
 
 /-- Flag combinations, each layout, output and placed write. -/
 def sampleFlags : List KeccakFlags :=
-  [{ odd := false }, { odd := true }, { outOdd := true }, { outTwo := true },
-    { outAll := true, outOdd := true }, { odd := true, outAll := true },
-    { outTwo := true, place := some 0 }, { odd := true, outTwo := true, place := some 7 },
-    { val := true }, { val := true, outTwo := true, place := some 3 }]
+  [{ state := true }, { odd := true, state := true }, { outOdd := true, state := true },
+    { two := true }, { val := true, two := true }, { odd := true, outOdd := true, state := true },
+    { place := some 0 }, { odd := true, place := some 7 }, { val := true, state := true },
+    { val := true, place := some 3 }]
 
 /-! ## The flags and the codes -/
 
@@ -92,17 +92,14 @@ def sampleFlags : List KeccakFlags :=
     1, 0, 0, 0, 0, 0, 0, 0]
 #guard (busEntry jumpI).toList = [Opcode.jump.busCode, addressOfIndex 2, addressOfIndex 3,
     addressOfIndex 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]
--- `outTwo` sets bit `2`, `val` bit `4`, the placed write at byte `6` bit `5 + 3`: the word
--- `0b100010100`.
+-- `val` sets bit `2`, the placed write at byte `6` bit `5 + 3`: the word `0b100000100`.
 #guard (busEntry keccakI).toList =
   [Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7,
       addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17, addressOfIndex 19,
-      addressOfIndex 21, K.ofBits 0b100010100, 0]
--- The flags' bits: `odd` `0`, `outOdd` `1`, `outTwo` `2`, `outAll` `3`, `val` `4`, `place c`
--- `5 + c`.
-#guard (sampleFlags.map keccakFlagWord) = [0, K.ofBits 1, K.ofBits 2, K.ofBits 4, K.ofBits 0b1010,
-    K.ofBits 0b1001, K.ofBits 0b100100, K.ofBits (1 + 4 + 2 ^ 12), K.ofBits 0b10000,
-    K.ofBits 0b100010100]
+      addressOfIndex 21, K.ofBits 0b100000100, 0]
+-- The flags' bits: `odd` `0`, `outOdd` `1`, `val` `2`, `state` `3`, `two` `4`, `place c` `5 + c`.
+#guard (sampleFlags.map keccakFlagWord) = [K.ofBits 8, K.ofBits 9, K.ofBits 10, K.ofBits 16,
+    K.ofBits 20, K.ofBits 11, K.ofBits 32, K.ofBits (1 + 2 ^ 12), K.ofBits 12, K.ofBits 0b100000100]
 
 -- The sixteen slots: the opcode at 3, the operands at 4 to 15, zero at 0 to 2.
 #guard (instructionSlots setI).toList =
@@ -111,7 +108,7 @@ def sampleFlags : List KeccakFlags :=
 #guard (instructionSlots keccakI).toList =
   [0, 0, 0, Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6,
       addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
-      addressOfIndex 19, addressOfIndex 21, K.ofBits 0b100010100, 0]
+      addressOfIndex 19, addressOfIndex 21, K.ofBits 0b100000100, 0]
 
 /-- Slot 3 is the opcode, through `encodeSlots_getElem` and `entry_getElem_zero`. -/
 example : (instructionSlots setI)[3] = Opcode.setConstant.busCode := by
@@ -170,23 +167,25 @@ example : derefPcI ≠ derefFpI := fun h ↦ by cases h
     1, 0, 0, 0, 0, 0] = none
 #guard decode #v[Opcode.jump.busCode, addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, 0, 0, 0,
     0, 0, 0, 1, 0, 0] = none
--- A `KECCAK` flag word must be a valid combination's: both outputs (bits `2` and `3`), a placed
--- write without the two-cell write (bit `5`), two placed writes (bits `5` and `6`), a placed write
--- in the odd output layout (bits `1`, `2`, `5`), the value slots in the odd layout (bits `0` and
--- `4`), and a bit from the thirteenth on are none.
-#guard keccakFlags? (K.ofBits 0b1100) = none
-#guard keccakFlags? (K.ofBits 0b100000) = none
-#guard keccakFlags? (K.ofBits 0b1100100) = none
-#guard keccakFlags? (K.ofBits 0b100110) = none
-#guard keccakFlags? (K.ofBits 0b10001) = none
-#guard keccakFlags? (K.ofBits (2 ^ 13 + 4)) = none
+-- A `KECCAK` flag word must be a valid combination's: no write mode (`0`, `val` alone), two modes
+-- (`state` and `two`, `state` and a placed write, `two` and a placed write, two placed writes),
+-- `outOdd` without `state`, `val` with `odd`, and a bit from the thirteenth on are none.
+#guard keccakFlags? 0 = none
+#guard keccakFlags? (K.ofBits 0b100) = none
+#guard keccakFlags? (K.ofBits 0b11000) = none
+#guard keccakFlags? (K.ofBits 0b101000) = none
+#guard keccakFlags? (K.ofBits 0b110000) = none
+#guard keccakFlags? (K.ofBits 0b1100000) = none
+#guard keccakFlags? (K.ofBits 0b10010) = none
+#guard keccakFlags? (K.ofBits 0b1101) = none
+#guard keccakFlags? (K.ofBits (2 ^ 13 + 8)) = none
 #guard decode #v[Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6,
     addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
-    addressOfIndex 19, addressOfIndex 21, K.ofBits 0b1100, 0] = none
+    addressOfIndex 19, addressOfIndex 21, K.ofBits 0b11000, 0] = none
 -- `KECCAK`'s spare slot 15 must be zero.
 #guard decode #v[Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6,
     addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
-    addressOfIndex 19, addressOfIndex 21, K.ofBits 0b100010100, 1] = none
+    addressOfIndex 19, addressOfIndex 21, K.ofBits 0b100000100, 1] = none
 
 /-- As a theorem: the flag pair `(1, 1)` is no mode's flags, so the vector is no instruction's
 entry. -/

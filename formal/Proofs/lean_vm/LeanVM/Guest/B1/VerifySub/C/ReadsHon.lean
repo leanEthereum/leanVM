@@ -65,7 +65,7 @@ variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecod
 
 /-- The own buffers' words' lengths the loads need. -/
 theorem ownW_lengths (hbl : bytecode.length = 2 ^ 23) :
-    203 ≤ (S.ownW.getD 0 []).length ∧ 6 ≤ (S.ownW.getD 2 []).length ∧ 7 ≤ (S.ownW.getD 3 []).length ∧
+    212 ≤ (S.ownW.getD 0 []).length ∧ 6 ≤ (S.ownW.getD 2 []).length ∧ 7 ≤ (S.ownW.getD 3 []).length ∧
       8 ≤ (S.ownW.getD 4 []).length ∧ 19 ≤ (S.ownW.getD 5 []).length ∧ 16 ≤ (S.ownW.getD 7 []).length ∧
       34 ≤ (S.ownW.getD 9 []).length ∧ 4 ≤ (S.ownW.getD 10 []).length ∧ 16 ≤ (S.ownW.getD 15 []).length ∧
       64 ≤ (S.ownW.getD 16 []).length := by
@@ -165,11 +165,11 @@ theorem vs_readsInHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
         (regionL_of_memV hL (by simp [cellsList]; omega))))
     · exact ob (i := 15) (n := 981) (m := 16) (by norm_num) rfl l15
     · exact ob (i := 16) (n := 982) (m := 64) (by norm_num) rfl l16
-    · exact ob (i := 0) (n := 6) (m := 203) (by norm_num) rfl l0
+    · exact ob (i := 0) (n := 6) (m := 212) (by norm_num) rfl l0
     · -- the tables' evaluations, in the stream
       refine ⟨ChildSegs.cE S bs, by rw [wr (j := 7) (k := 5) (n := 703) (by norm_num) (by decide) rfl, hvt5],
         fun k hk ↦ Or.inr (Or.inl ?_)⟩
-      have h195 : 195 ≤ Tables.nColEvals := by decide
+      have h195 : 204 ≤ Tables.nColEvals := by decide
       have := F.hxsT
       have e : ChildSegs.cE S bs + k = bs.getD 1 0 + (11 + S.xsG.length + S.xsT.length - Tables.nColEvals + k) := by
         unfold ChildSegs.cE ChildSegs.cT ChildSegs.cG vb

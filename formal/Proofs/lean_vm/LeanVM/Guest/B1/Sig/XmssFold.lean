@@ -29,7 +29,7 @@ theorem chainWalk_succ (P : PublicParameter) (key : LeafIndex) (i : ChainIndex) 
     (v : Digest) (h : start + k < HashSig.chainLength - 1) :
     Id.run (chainWalk (m := Id) keccakF1600 P key i start (k + 1) v) =
       Id.run (tweakableHash (m := Id) keccakF1600 P (.chain key i ⟨start + k, h⟩)
-        (littleEndianBytes 18 (Id.run (chainWalk (m := Id) keccakF1600 P key i start k v)))) := by
+        (littleEndianBytes 20 (Id.run (chainWalk (m := Id) keccakF1600 P key i start k v)))) := by
   simp only [chainWalk, walkChain, h, ↓reduceDIte]
   rfl
 

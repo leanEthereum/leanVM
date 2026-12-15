@@ -77,7 +77,6 @@ def VerifyConfinedOn [Host] : Prop :=
     (initState : MachineData) (retAddr : Int64),
     StackOk initState sphincsStackSize →
     BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)) →
-    initState.df = false →
     ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState (sphincsStackSize + retAddrSize) →
     ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState (sphincsStackSize + retAddrSize) →
     ReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList initState (sphincsStackSize + retAddrSize) →
@@ -109,7 +108,6 @@ def WrapperBoolConfinedOn [Host] : Prop :=
     (initState : MachineData) (retAddr : Int64),
     StackOk initState wrapperStackSize →
     BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)) →
-    initState.df = false →
     WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState →
     WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState →
     WrapperReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList initState →
@@ -166,7 +164,6 @@ def WrapperCheckedValidConfinedOn [Host] : Prop :=
       (reg initState .rdx) (reg initState .rcx) (reg initState .r8) (reg initState .r9) = none →
     StackOk initState wrapperStackSize →
     BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)) →
-    initState.df = false →
     WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState →
     WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState →
     WrapperReadOnlyBuf initState.dmem (reg initState .rdx) msgBytes.toList initState →

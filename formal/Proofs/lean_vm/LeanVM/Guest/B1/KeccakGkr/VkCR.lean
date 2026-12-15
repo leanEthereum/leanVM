@@ -41,10 +41,10 @@ def stepGroups (s : ℕ) : List (V × ℕ × ℕ) :=
 
 /-- The pointers the body loads through, with their offsets' ranges. -/
 def vkGroups : List (V × ℕ × ℕ) :=
-  [(.n 0, 8, 13), (.n 1, 0, 1), (.n 3, 0, 4), (.n 4, 0, 56), (.n 7, 0, 4), (.n 8, 0, 64),
+  [(.n 0, 8, 13), (.n 1, 0, 1), (.n 3, 0, 4), (.n 4, 0, 63), (.n 7, 0, 4), (.n 8, 0, 64),
     (.n 53, 0, 5), (.n 92, 0, 286), (.n 96, 0, 30), (.n 56, 0, 1), (.n 718, 0, 5), (.n 719, 0, 6),
-    (.n 651, 8, 13), (.n 723, 8, 13), (.n 724, 0, 64), (.n 1651, 0, 1), (.n 1756, 0, 6),
-    (.n 3009, 0, 25)] ++ (List.range 11).flatMap fun k ↦ stepGroups (k + 1)
+    (.n 651, 8, 13), (.n 723, 8, 13), (.n 724, 0, 64), (.n 1652, 0, 1), (.n 1757, 0, 6),
+    (.n 3010, 0, 25)] ++ (List.range 11).flatMap fun k ↦ stepGroups (k + 1)
 
 /-- A load through one of `vkGroups`. -/
 def inGroups (q : V × ℕ) : Bool :=
@@ -87,7 +87,7 @@ theorem loads_in (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   have hslL : D.slices.length = 64 := h.2.2.2.2.2.2.2.1
   have hxL := xs_len h
   have hpL := point_len h
-  have hwL : 56 ≤ keccakOutputWords + keccakInputWords := by decide +kernel
+  have hwL : 63 ≤ keccakOutputWords + keccakInputWords := by decide +kernel
   have hrL : D.rounds.length = D.nm := by simp [rounds, nm, ms_len h]; omega
   have hny : D.ny = D.τ - 3 := rfl
   have hnm : D.nm = D.τ - 4 := rfl
@@ -199,18 +199,18 @@ theorem loads_in (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   · obtain ⟨rp, hL⟩ := lay 11 (by norm_num)
     have := hchs 11 (by norm_num)
     exact mOut 11 (by norm_num) (b := layBase fs fps 11) (ws := (D.layer 11).chs (firstOf 11))
-      (by rw [hL]; simp [layerBufs_eq]) (val1651 h hc) (by omega) (by omega)
+      (by rw [hL]; simp [layerBufs_eq]) (val1652 h hc) (by omega) (by omega)
   · obtain ⟨rp, hL⟩ := lay 11 (by norm_num)
     have := hy 11 (by norm_num)
     have := locPt_length h (k := 11) (by norm_num)
     exact mOut 11 (by norm_num) (b := layBase fs fps 11 + (D.layer 11).y + 33)
-      (ws := (D.layer 11).locPt (firstOf 11)) (by rw [hL]; simp [layerBufs_eq]) (val1756 h hc)
+      (ws := (D.layer 11).locPt (firstOf 11)) (by rw [hL]; simp [layerBufs_eq]) (val1757 h hc)
       (by omega) (by omega)
   · obtain ⟨rp, hL⟩ := lay 11 (by norm_num)
     have := hy 11 (by norm_num)
     exact mOut 11 (by norm_num) (b := layBase fs fps 11 + (D.layer 11).y + 44)
       (ws := lanesOut ((D.layer 11).locPt (firstOf 11)) ((D.layer 11).beta (firstOf 11)).1)
-      (by rw [hL]; simp [layerBufs_eq]) (val3009 h hc) (by omega) (by rw [lanesOut_length]; omega)
+      (by rw [hL]; simp [layerBufs_eq]) (val3010 h hc) (by omega) (by rw [lanesOut_length]; omega)
   · -- a step's
     have hk12 : k < 12 := by omega
     obtain ⟨rp, hL⟩ := lay k hk12

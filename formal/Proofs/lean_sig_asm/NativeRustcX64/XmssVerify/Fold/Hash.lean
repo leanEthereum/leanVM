@@ -9,11 +9,11 @@ public import NativeRustcX64.XmssVerify.Fold.Head
 /-!
 # A level's hash and its end (x86-64)
 
-From `b54` (`AtHead`): the hasher at `1952` updated with `P` (`b54`), the node's address (`b55`)
-and the children (`b56`), and finalized to `200` (`b57`): the hash of `P | A | children` there at
+From `b54` (`AtHead`): the hasher at `2736` updated with `P` (`b54`), the node's address (`b55`)
+and the children (`b56`), and finalized to `296` (`b57`): the hash of `P | A | children` there at
 `b58` (`hash`, to `AtTest`). Each block only sets a call's arguments, then calls (`hashCall`); a
 call changing scratch keeps the frame, what the fold keeps and the level's registers
-(`base_of_call`). `b58` puts the node, the hash's first 18 bytes, in its places and loops back to
+(`base_of_call`). `b58` puts the node, the hash's first 20 bytes, in its places and loops back to
 `b53` for the next level, or on to `b59` after the last (`tail`).
 -/
 
@@ -24,14 +24,14 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVer
 
 @[expose] public section
 
-/-- **At the loop's end `b58`**: the hash of the node's input from `cur` at `200`. -/
+/-- **At the loop's end `b58`**: the hash of the node's input from `cur` at `296`. -/
 def AtTest (r : Run) (z : Nat) (cur : List UInt8) (m : MachineData) : Prop :=
-  z < 32 ∧ cur.length = 18 ∧ r.Frame m ∧ Kept r m ∧ Regs r z m ∧
-    BytesAt m.dmem (r.off 200) (Keccak.hashBytes (r.pp ++ r.nodeAdrs z ++ r.children cur z))
+  z < 32 ∧ cur.length = 20 ∧ r.Frame m ∧ Kept r m ∧ Regs r z m ∧
+    BytesAt m.dmem (r.off 296) (Keccak.hashBytes (r.pp ++ r.nodeAdrs z ++ r.children cur z))
 
 /-- **At the comparison `b59`**: the node `node` in its places. -/
 def AtCmp (r : Run) (node : List UInt8) (m : MachineData) : Prop :=
-  node.length = 18 ∧ r.Frame m ∧ r.Inputs m ∧ Holds r m nodeLocs node 0
+  node.length = 20 ∧ r.Frame m ∧ r.Inputs m ∧ Holds r m nodeLocs node 0
 
 end
 
@@ -50,12 +50,12 @@ theorem bytesAt_bytesOf {d : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d a 
 section
 variable [Labels] {r : Run}
 
-/-- **A call changing scratch** (`92 .. 336` or `344 .. 3248`) keeps the frame, what the fold
+/-- **A call changing scratch** (`.. 152`, `192 .. 640` or `648 .. 4336`) keeps the frame, what the fold
 keeps and the level's registers. -/
 theorem base_of_call (hpre : r.Pre) {z : Nat} {m₁ m₂ : MachineData} (hc : r.AtCall m₁)
     (hK : Kept r m₁) (g : Regs r z m₁) (hS : Saved m₁ m₂)
     (hsp : rspOf m₂ = rspOf m₁ + 8#64) {a n N : Nat}
-    (ha : 92 ≤ a ∧ a + n ≤ 336 ∨ 344 ≤ a ∧ a + n ≤ 3248)
+    (ha : a + n ≤ 152 ∨ 192 ≤ a ∧ a + n ≤ 640 ∨ 648 ≤ a ∧ a + n ≤ 4336)
     (hN : N ≤ finalizeStack) (hout : SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n N)) :
     r.Frame m₂ ∧ Kept r m₂ ∧ Regs r z m₂ :=
   ⟨r.frame_of_call hpre hc hS hsp (by omega) hN hout,
@@ -63,7 +63,7 @@ theorem base_of_call (hpre : r.Pre) {z : Nat} {m₁ m₂ : MachineData} (hc : r.
 
 /-- A hasher after a call changing the `n` bytes at `a`, that `update` filled. -/
 theorem hasherAt_of_update (hpre : r.Pre) {m₁ m₂ : MachineData} (hF : r.Frame m₂) {a : Nat}
-    (ha : a + 344 ≤ 5192) {x : List UInt8} (h : HasherAt r m₁ a x) {b n : Nat} {bs : List UInt8}
+    (ha : a + 344 ≤ 6648) {x : List UInt8} (h : HasherAt r m₁ a x) {b n : Nat} {bs : List UInt8}
     (hb : BytesAt m₁.dmem (r.off b) bs) (hl : bs.length = n)
     (hup : ∀ x, Keccak.HasherHolds (bytesOf m₁.dmem (r.off a) 344) x →
       Keccak.HasherHolds (bytesOf m₂.dmem (r.off a) 344) (x ++ bytesOf m₁.dmem (r.off b) n)) :
@@ -87,12 +87,12 @@ theorem hashCall (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j 
     (hspec : Spec (Labels.label l) P Q) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc j').toBitVec) S' m₁ → r.AtCall m₁ →
       Kept r m₁ → Regs r z m₁ →
-      (∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 5192 → BytesAt m.dmem (r.off o) bs →
+      (∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 6648 → BytesAt m.dmem (r.off o) bs →
         BytesAt m₁.dmem (r.off o) bs) →
       P m₁ ∧ ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → Q m₁ m₂ →
         Eventually (step1 Host.exe) R ⟨m₂, r.pc j'⟩)
     (hrsp : S'.reg .rsp = some (.ptr 0 (-8)) := by rfl)
-    (h1 : S'.reg .rbx = some (.ptr 0 1952) := by rfl) (h2 : S'.reg .r12 = some (.reg .r12) := by rfl)
+    (h1 : S'.reg .rbx = some (.ptr 0 2736) := by rfl) (h2 : S'.reg .r12 = some (.reg .r12) := by rfl)
     (h3 : S'.reg .r13 = some (.reg .r13) := by rfl) :
     Eventually (step1 Host.exe) R ⟨m, r.pc j⟩ := by
   subst hj
@@ -101,7 +101,7 @@ theorem hashCall (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j 
     r.match_frame hpre hF ⟨known_ptr g.1, trivial⟩ trivial trivial trivial
   refine blk r hp hb (by rintro rfl; cases hx) hx hwf (fun _ _ ↦ rfl) hm₀ fun st hm hpc ↦ ?_
   have hc := Run.AtCall.of_match r hpre hF hm hwf hrsp (by simp [Run.frameWrites, hmem])
-  have keep : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 5192 → BytesAt m.dmem (r.off o) bs →
+  have keep : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 6648 → BytesAt m.dmem (r.off o) bs →
       BytesAt st.data.dmem (r.off o) bs := fun ho hb ↦
     r.bytesAt_kept hpre hm hwf ho hb (by simp [Run.noWriteIn, hmem])
   have hK1 := kept_block hpre hm hwf hK (by simp [Run.noWriteIn, hmem])
@@ -121,26 +121,26 @@ theorem hash (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
   -- `b54`: the hasher absorbs `P`
   refine hashCall hp hpre b54_in_code b54_next run_b54 rfl hF hK g hc.update
     fun m₁ hm hc₁ hK₁ g₁ k₁ ↦ ?_
-  have r0 : Run.RegIs m₁ .rdi (r.off 1952) := regIs_ptr hm rfl
-  have r1 : Run.RegIs m₁ .rsi (r.off 74) := regIs_ptr hm rfl
-  have r2 : (reg m₁ .rdx).toNat = 18 := toNat_of_lit hm rfl (by decide)
-  have hA₁ : HasherAt r m₁ 1952 [] :=
+  have r0 : Run.RegIs m₁ .rdi (r.off 2736) := regIs_ptr hm rfl
+  have r1 : Run.RegIs m₁ .rsi (r.off 172) := regIs_ptr hm rfl
+  have r2 : (reg m₁ .rdx).toNat = 20 := toNat_of_lit hm rfl (by decide)
+  have hA₁ : HasherAt r m₁ 2736 [] :=
     ⟨List.replicate 344 0, k₁ (by rw [List.length_replicate]; decide) hA0, Keccak.holds_new⟩
   refine ⟨r.update_pre hpre hc₁ r0 r1 r2 (by decide) (by decide) (by decide) hA₁.holds_some,
     fun m₂ hsp hq ↦ ?_⟩
   obtain ⟨hup, hout, hS⟩ := r.update_out r0 r1 r2 hq
   obtain ⟨hF₂, hK₂, g₂⟩ := base_of_call hpre hc₁ hK₁ g₁ hS hsp (by decide) (by decide) hout
-  have hA₂ : HasherAt r m₂ 1952 r.pp := by
+  have hA₂ : HasherAt r m₂ 2736 r.pp := by
     simpa using hasherAt_of_update hpre hF₂ (by decide) hA₁ (pp_at hK₁.1) (length_pp r) hup
-  have kc₂ : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 1952 → BytesAt m.dmem (r.off o) bs →
+  have kc₂ : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 2736 → BytesAt m.dmem (r.off o) bs →
       BytesAt m₂.dmem (r.off o) bs := fun ho hb ↦
     r.bytesAt_of_call hpre hc₁ (by decide) (by decide) hout (by omega) (by omega)
       (k₁ (by omega) hb)
   -- `b55`: the hasher absorbs the node's address
   refine hashCall hp hpre b55_in_code b55_next run_b55 rfl hF₂ hK₂ g₂ hc.update
     fun m₃ hm hc₃ hK₃ g₃ k₃ ↦ ?_
-  have r0 : Run.RegIs m₃ .rdi (r.off 1952) := regIs_ptr hm rfl
-  have r1 : Run.RegIs m₃ .rsi (r.off 1880) := regIs_ptr hm rfl
+  have r0 : Run.RegIs m₃ .rdi (r.off 2736) := regIs_ptr hm rfl
+  have r1 : Run.RegIs m₃ .rsi (r.off 72) := regIs_ptr hm rfl
   have r2 : (reg m₃ .rdx).toNat = 22 := toNat_of_lit hm rfl (by decide)
   have hA₃ := hA₂.keep fun bs hl hb ↦ k₃ (by omega) hb
   have hadr₃ := k₃ (by omega) (kc₂ (by omega) hadr)
@@ -149,16 +149,16 @@ theorem hash (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
   obtain ⟨hup, hout, hS⟩ := r.update_out r0 r1 r2 hq
   obtain ⟨hF₄, hK₄, g₄⟩ := base_of_call hpre hc₃ hK₃ g₃ hS hsp (by decide) (by decide) hout
   have hA₄ := hasherAt_of_update hpre hF₄ (by decide) hA₃ hadr₃ hlA hup
-  have kc₄ : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 1952 → BytesAt m₂.dmem (r.off o) bs →
+  have kc₄ : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 2736 → BytesAt m₂.dmem (r.off o) bs →
       BytesAt m₄.dmem (r.off o) bs := fun ho hb ↦
     r.bytesAt_of_call hpre hc₃ (by decide) (by decide) hout (by omega) (by omega)
       (k₃ (by omega) hb)
   -- `b56`: the hasher absorbs the children
   refine hashCall hp hpre b56_in_code b56_next run_b56 rfl hF₄ hK₄ g₄ hc.update
     fun m₅ hm hc₅ hK₅ g₅ k₅ ↦ ?_
-  have r0 : Run.RegIs m₅ .rdi (r.off 1952) := regIs_ptr hm rfl
-  have r1 : Run.RegIs m₅ .rsi (r.off 1648) := regIs_ptr hm rfl
-  have r2 : (reg m₅ .rdx).toNat = 36 := toNat_of_lit hm rfl (by decide)
+  have r0 : Run.RegIs m₅ .rdi (r.off 2736) := regIs_ptr hm rfl
+  have r1 : Run.RegIs m₅ .rsi (r.off 1136) := regIs_ptr hm rfl
+  have r2 : (reg m₅ .rdx).toNat = 40 := toNat_of_lit hm rfl (by decide)
   have hA₅ := hA₄.keep fun bs hl hb ↦ k₅ (by omega) hb
   have hch₅ := k₅ (by omega) (kc₄ (by omega) (kc₂ (by omega) hch))
   refine ⟨r.update_pre hpre hc₅ r0 r1 r2 (by decide) (by decide) (by decide) hA₅.holds_some,
@@ -166,11 +166,11 @@ theorem hash (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
   obtain ⟨hup, hout, hS⟩ := r.update_out r0 r1 r2 hq
   obtain ⟨hF₆, hK₆, g₆⟩ := base_of_call hpre hc₅ hK₅ g₅ hS hsp (by decide) (by decide) hout
   have hA₆ := hasherAt_of_update hpre hF₆ (by decide) hA₅ hch₅ hlC hup
-  -- `b57`: the hasher finalized to `200`
+  -- `b57`: the hasher finalized to `296`
   refine hashCall hp hpre b57_in_code b57_next run_b57 rfl hF₆ hK₆ g₆ hc.finalize
     fun m₇ hm hc₇ hK₇ g₇ k₇ ↦ ?_
-  have r0 : Run.RegIs m₇ .rdi (r.off 200) := regIs_ptr hm rfl
-  have r1 : Run.RegIs m₇ .rsi (r.off 1952) := regIs_ptr hm rfl
+  have r0 : Run.RegIs m₇ .rdi (r.off 296) := regIs_ptr hm rfl
+  have r1 : Run.RegIs m₇ .rsi (r.off 2736) := regIs_ptr hm rfl
   have hA₇ := hA₆.keep fun bs hl hb ↦ k₇ (by omega) hb
   refine ⟨r.finalize_pre hpre hc₇ r0 r1 (by decide) (by decide) (by decide) hA₇.holds_some,
     fun m₈ hsp hq ↦ ?_⟩
@@ -209,13 +209,13 @@ theorem tail (hp : Placed code r.k) (hpre : r.Pre) {z : Nat} {cur : List UInt8} 
   have hF' := Run.Frame.of_match r hpre hF hm hwf rfl (by decide)
   have hK' := kept_block hpre hm hwf hK (by decide)
   have hl := length_foldStep r cur z
-  have hnode : BytesAt m.dmem (r.off 200) (r.foldStep cur z) := by
+  have hnode : BytesAt m.dmem (r.off 296) (r.foldStep cur z) := by
     rw [foldStep_eq]
-    exact take_of_bytesAt hout 18
-  have hH := movesFrom_sound hpre hm hwf (srcs := memLocs 200) (dsts := nodeLocs) (by decide)
+    exact take_of_bytesAt hout 20
+  have hH := movesFrom_sound hpre hm hwf (srcs := memLocs 296) (dsts := nodeLocs) (by decide)
     (holds_memLocs hl hnode)
-  have hr13 : Run.RegIs st.data .r13 (r.off (3248 + 18 * (z + 1))) := by
-    have h' : m.regs.get64 .r13 = r.off (3248 + 18 * z) := g.2.2
+  have hr13 : Run.RegIs st.data .r13 (r.off (4336 + 20 * (z + 1))) := by
+    have h' : m.regs.get64 .r13 = r.off (4336 + 20 * z) := g.2.2
     unfold Run.RegIs reg
     rw [hm.regs .r13 _ rfl]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs, h', Run.off]

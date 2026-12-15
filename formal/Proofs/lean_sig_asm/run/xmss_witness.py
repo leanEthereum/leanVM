@@ -5,8 +5,8 @@ the addresses of `xmss_verify`, its six callees (`memcpy`, `memset`, `keccak_f`,
 `Hasher::finalize`, `keccak256::hash`) and its `.rodata` tables (the round constants, and on
 AArch64 the framed context), and emits a module that instantiates
 `NativeRustc{X64,Arm}.XmssVerifier.verify_correct` and `verify_confined` on that ELF, with the
-non-vacuity cases of `elf_witness.py`. The sizes come from the end theorems' files
-(`NativeRustc{X64,Arm}/Xmss.lean`).
+non-vacuity cases of `elf_witness.py`. The sizes come from the statements of the end theorems
+(`XmssAsm/Statement/{Sizes,X64,Arm}.lean`).
 """
 
 import importlib.util
@@ -237,7 +237,7 @@ KECCAK_FNS = [
 ]
 MEM_FNS = [("memcpy", "Common.Memcpy.code", "memcpy"), ("memset", "Common.Memset.code", "memset")]
 
-# leanXMSS's `FRAME` (`0 | 26 | CONTEXT`), which rustc keeps in `.rodata` on AArch64 only: a
+# leanXMSS's `FRAME` (`0 | 18 | CONTEXT`), which rustc keeps in `.rodata` on AArch64 only: a
 # `.rodata` table past the round constants that the end theorem takes a hypothesis on. How to
 # find its section in the reference object (`matches` on the section's bytes), the label, bytes
 # and length (`size`) of its witness section, the length of the part the code reads and the
@@ -245,11 +245,11 @@ MEM_FNS = [("memcpy", "Common.Memcpy.code", "memcpy"), ("memset", "Common.Memset
 # of the bytes' length and the hypothesis.
 FRAMED_CONTEXT = dict(
     key="fc",
-    matches=lambda data: data == b"\x00\x1a" + b"leanXMSS:n18:h32:w4v72T147",
+    matches=lambda data: data == b"\x00\x12" + b"leanXMSS:h32w4T160",
     label="NativeRustcArm.XmssVerifyProof.framedContextLabel",
     data="NativeRustc.Xmss.frame",
-    size=28,
-    read=24,
+    size=20,
+    read=16,
     addr="framedContextAddr'",
     bytes="framedContextBytes",
     size_name="framedContextSize",
@@ -275,22 +275,21 @@ XMSS = dict(
 
 
 def lean_sizes(S, arch):
-    """The stack and input sizes, read from the file that states the end theorem."""
-    lib = {"x86_64": "NativeRustcX64", "aarch64": "NativeRustcArm"}[arch]
-    lean = pathlib.Path(__file__).resolve().parents[1] / lib / f"{S['module']}.lean"
-    text = lean.read_text()
+    """The stack and input sizes, read from the end theorems' statements."""
+    stmt = pathlib.Path(__file__).resolve().parents[1] / "XmssAsm" / "Statement"
 
-    def nat(pattern):
+    def nat(file, pattern):
+        text = (stmt / file).read_text()
         m = re.search(pattern, text, re.M)
         if not m:
-            raise SystemExit(f"{lean}: no match for {pattern}")
+            raise SystemExit(f"{stmt / file}: no match for {pattern}")
         return int(m.group(1))
 
     return dict(
-        stack_size=nat(rf"^theorem {S['stack']}_eq : {S['stack']} = (\d+) := rfl$"),
-        pk_size=nat(r"^abbrev pkSize : Nat := (\d+)$"),
-        msg_size=nat(r"^abbrev msgSize : Nat := (\d+)$"),
-        sig_size=nat(r"^abbrev sigSize : Nat := (\d+)$"),
+        stack_size=nat({"x86_64": "X64.lean", "aarch64": "Arm.lean"}[arch], r"^abbrev xmssStackSize : Nat := (\d+)$"),
+        pk_size=nat("Sizes.lean", r"^abbrev pkSize : Nat := (\d+)$"),
+        msg_size=nat("Sizes.lean", r"^abbrev msgSize : Nat := (\d+)$"),
+        sig_size=nat("Sizes.lean", r"^abbrev sigSize : Nat := (\d+)$"),
     )
 
 

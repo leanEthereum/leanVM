@@ -53,8 +53,9 @@ loading/correspondence theorem. Those interfaces require separate coverage or re
 * The flag pair `(1, 1)` decodes to nothing, and so does every pair that is not one of the
   three.
 * A `KECCAK` flag word is a valid combination's word: a word with a bit from the thirteenth on,
-  two placed writes, or flags that are no valid combination (both `outTwo` and `outAll`, a placed
-  write without `outTwo` or with `outOdd`, `val` with `odd`) decode to nothing (`keccakFlags?`).
+  two placed writes, or flags that are no valid combination (not exactly one write mode among
+  `state`, `two` and a placed write, `outOdd` without `state`, `val` with `odd`) decode to nothing
+  (`keccakFlags?`).
 * A nonzero spare entry coordinate is not ignored. Each opcode table's bytecode tuple carries
   literal zeros in its spare coordinates (`flushes_*`, `crates/verifier/src/layout.rs`),
   and `decode` rejects a tuple that violates that opcode's canonical entry shape. This is a
@@ -228,14 +229,14 @@ private theorem oneOf?_oneNat (o : Option (Fin 8)) {n k : ℕ} (h : n / 2 ^ k % 
 
 /-- The number a combination's flag word is (`keccakFlagWord`). -/
 def flagNat (f : KeccakFlagBits) : ℕ :=
-  2 ^ 0 * bitNat f.odd + 2 ^ 1 * bitNat f.outOdd + 2 ^ 2 * bitNat f.outTwo +
-    2 ^ 3 * bitNat f.outAll + 2 ^ 4 * bitNat f.val + 2 ^ 5 * oneNat f.place
+  2 ^ 0 * bitNat f.odd + 2 ^ 1 * bitNat f.outOdd + 2 ^ 2 * bitNat f.val +
+    2 ^ 3 * bitNat f.state + 2 ^ 4 * bitNat f.two + 2 ^ 5 * oneNat f.place
 
 theorem keccakFlagWord_toNat (f : KeccakFlags) :
     (keccakFlagWord f).lane.toNat = flagNat f.toKeccakFlagBits := by
-  obtain ⟨⟨odd, outOdd, outTwo, outAll, val, place⟩, -⟩ := f
-  have := bitNat_le odd; have := bitNat_le outOdd; have := bitNat_le outTwo
-  have := bitNat_le outAll; have := bitNat_le val
+  obtain ⟨⟨odd, outOdd, val, state, two, place⟩, -⟩ := f
+  have := bitNat_le odd; have := bitNat_le outOdd; have := bitNat_le val
+  have := bitNat_le state; have := bitNat_le two
   have h1 := oneNat_lt place
   rcases place with _ | s <;>
   · simp only [oneNat] at h1
@@ -247,30 +248,30 @@ theorem keccakFlagWord_toNat (f : KeccakFlags) :
 theorem flagBitsOf?_word (f : KeccakFlags) :
     flagBitsOf? (keccakFlagWord f) = some f.toKeccakFlagBits := by
   have hn := keccakFlagWord_toNat f
-  obtain ⟨⟨odd, outOdd, outTwo, outAll, val, place⟩, hv⟩ := f
+  obtain ⟨⟨odd, outOdd, val, state, two, place⟩, hv⟩ := f
   simp only [flagNat] at hn
-  have := bitNat_le odd; have := bitNat_le outOdd; have := bitNat_le outTwo
-  have := bitNat_le outAll; have := bitNat_le val; have := oneNat_lt place
+  have := bitNat_le odd; have := bitNat_le outOdd; have := bitNat_le val
+  have := bitNat_le state; have := bitNat_le two; have := oneNat_lt place
   simp only [flagBitsOf?, hn]
   rw [oneOf?_oneNat place (by omega)]
   simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.some.injEq]
   rw [wordBit_of (b := odd) (by omega), wordBit_of (b := outOdd) (by omega),
-    wordBit_of (b := outTwo) (by omega), wordBit_of (b := outAll) (by omega),
-    wordBit_of (b := val) (by omega)]
+    wordBit_of (b := val) (by omega), wordBit_of (b := state) (by omega),
+    wordBit_of (b := two) (by omega)]
 
 /-- Bit `k` of a combination's flag word (`keccakFlagWord`): `0` `odd`, `1` `outOdd`, `2`
-`outTwo`, `3` `outAll`, `4` `val`, `5 + c` the placed write at `c`. -/
+`val`, `3` `state`, `4` `two`, `5 + c` the placed write at `c`. -/
 def keccakFlagBit (f : KeccakFlagBits) : ℕ → Bool
   | 0 => f.odd
   | 1 => f.outOdd
-  | 2 => f.outTwo
-  | 3 => f.outAll
-  | 4 => f.val
+  | 2 => f.val
+  | 3 => f.state
+  | 4 => f.two
   | k => if 5 ≤ k ∧ k < 13 then f.place.any (·.val = k - 5) else false
 
 /-- A combination's flag word's thirteen bits, bit `k` at `k`. -/
 def flagBitList (f : KeccakFlagBits) : List Bool :=
-  [f.odd, f.outOdd, f.outTwo, f.outAll, f.val] ++
+  [f.odd, f.outOdd, f.val, f.state, f.two] ++
     (List.range 8).map (fun j ↦ f.place.any (·.val = j))
 
 /-- The number of a list of bits, the first the lowest. -/

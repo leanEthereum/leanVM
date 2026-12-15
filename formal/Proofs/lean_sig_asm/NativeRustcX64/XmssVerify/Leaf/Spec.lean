@@ -5,9 +5,9 @@ public import NativeRustcX64.XmssVerify.Leaf.Stages
 /-!
 # Region 5, the leaf (x86-64)
 
-From the chain ends at `1952` (`b45`), the stages `b45` to `b50` reach `b51` with the leaf
-`wotsLeafHash pp e ends` at `120` (`leaf_spec`): the hasher absorbs `P` from `74`, the address
-from `1648` and the ends' copy from `352`.
+From the chain ends at `2736` (`b45`), the stages `b45` to `b50` reach `b51` with the leaf
+`wotsLeafHash pp e ends` at `192` (`leaf_spec`): the hasher at `2736` absorbs `P` from `172`, the
+address from `432` and the ends' copy from `1136`.
 -/
 
 namespace NativeRustcX64.XmssVerifyProof
@@ -29,7 +29,7 @@ theorem leaf_spec : LeafSpec := by
   refine Eventually.bind (stage_update hp hc hpre b48_in_code run_b48 h h.2.2.1
     (length_adrs 1 r.e 0 0) (by decide) (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl
     rfl rfl) fun st ⟨hpc, h⟩ ↦ pc_at (hpc.trans (by rw [b48_next])) ?_
-  refine Eventually.bind (stage_update hp hc hpre b49_in_code run_b49 h h.1.2.2.2.2.2 h.1.1
+  refine Eventually.bind (stage_update hp hc hpre b49_in_code run_b49 h h.1.2.2.2.2.2.2 h.1.1
     (by decide) (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl rfl)
     fun st ⟨hpc, h⟩ ↦ pc_at (hpc.trans (by rw [b49_next])) ?_
   exact stage51 hp hc hpre h

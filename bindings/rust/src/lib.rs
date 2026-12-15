@@ -33,12 +33,20 @@ const _: () = assert!(MESSAGE_LEN == lean_sphincs::MESSAGE_LEN);
 
 /// Byte length of a public key in both schemes.
 ///
-/// Both keys are an 18-byte Merkle root and an 18-byte public parameter, in each scheme's own
+/// Both keys are a 20-byte Merkle root and a 20-byte public parameter, in each scheme's own
 /// order: leanXMSS encodes the root first, leanSPHINCS its `PK.seed` first, as FIPS 205 does.
 pub const PUBLIC_KEY_LEN: usize = lean_xmss::PUB_KEY_SIZE;
 
 /// A message both schemes sign.
 pub type Message = [u8; MESSAGE_LEN];
+
+/// Overwrites a seed with zeros, best effort, as the scheme crates wipe theirs: the compiler cannot
+/// drop the writes, but a copy made before stays.
+fn wipe(seed: &mut [u8; 32]) {
+    seed.fill(0);
+    std::hint::black_box(&mut *seed);
+    std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
+}
 
 /// A fresh 32-byte seed from the operating system's randomness.
 ///

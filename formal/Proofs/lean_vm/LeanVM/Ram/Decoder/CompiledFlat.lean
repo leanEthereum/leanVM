@@ -28,8 +28,6 @@ ram_compile flatDecodingC := flatDecoding
 
 ram_compile bytesOntoC measure fun k _ _ ↦ k := bytesOnto
 
-ram_compile xmssSigBytesC := xmssSigBytes
-
 end
 
 end LeanVM.Ram.Decoder

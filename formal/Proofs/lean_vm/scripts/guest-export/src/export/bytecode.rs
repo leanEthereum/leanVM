@@ -82,9 +82,9 @@ pub fn lean_op(op: &Op) -> String {
             let bits = [
                 (flags.in_odd, "odd"),
                 (flags.out_odd, "outOdd"),
-                (flags.out_two, "outTwo"),
-                (flags.out_all, "outAll"),
                 (flags.val, "val"),
+                (flags.state, "state"),
+                (flags.two, "two"),
             ];
             let mut fields: Vec<String> =
                 bits.iter().filter(|(b, _)| *b).map(|(_, n)| format!("{n} := true")).collect();

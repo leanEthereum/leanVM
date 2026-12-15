@@ -33,11 +33,11 @@ use std::sync::{Mutex, PoisonError};
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`];
 ///   higher gives smaller proof size but slower proving time.
 ///
-/// Calls run one at a time: a second waits for the first.
+/// Calls run one at a time: a second waits for the first. Of several signatures on one claim, the first in the given
+/// order is the one used, valid or not.
 ///
 /// # WARNING
-/// - Signatures and children must be valid (children checked with [`AggregateProof::verify`]):
-///   otherwise proving fails.
+/// - Children must be valid, checked with [`AggregateProof::verify`]: an invalid one can make proving fail.
 /// - Call [`P::init`](Prover::init) once before the first.
 pub fn aggregate<P: Prover>(
     children: &[(AggregateClaims, AggregateProof)],
@@ -120,6 +120,14 @@ pub fn aggregate<P: Prover>(
         .zip(&carried_sums)
         .map(|(point, sums)| DeferredBytecodeClaim::from_sums(point, sums))
         .collect();
+    // A child's carried value is recomputed from its point: a proof whose value bytes differ is invalid.
+    if children
+        .iter()
+        .zip(&carried)
+        .any(|((_, proof), defer)| proof.defer.bytecode_value != defer.bytecode_value)
+    {
+        return Err(AggregateError::InvalidChild);
+    }
     let public_inputs: Vec<[F192; 2]> = children
         .iter()
         .zip(&carried)

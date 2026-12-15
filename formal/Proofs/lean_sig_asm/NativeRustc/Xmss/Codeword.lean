@@ -1,7 +1,7 @@
 module
 
 public import NativeRustc.Xmss.Model
-public import NativeRustc.Digest18
+public import NativeRustc.HashBytes
 public import NativeRustc.Sphincs.Codeword
 public import Spec.Schemes.LeanXmss
 

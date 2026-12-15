@@ -146,19 +146,42 @@ theorem toNat_cellVal (x : E) : (cellVal x).toNat = cellNat x := by
 /-- The little-endian number of bytes. -/
 def leNat (bs : List UInt8) : Nat := bs.foldr (fun b acc => b.toNat + 256 * acc) 0
 
+theorem leBytes_succ (n k : ℕ) : leBytes n (k + 1) = UInt8.ofNat n :: leBytes (n / 256) k := by
+  apply List.ext_getElem (by simp)
+  intro i h1 h2
+  cases i with
+  | zero => simp [getElem_leBytes]
+  | succ i => simp [getElem_leBytes, Nat.div_div_eq_div_mul, pow_succ']
+
+theorem leNat_cons (c : UInt8) (b : List UInt8) : leNat (c :: b) = c.toNat + 256 * leNat b := rfl
+
 theorem leNat_leBytes (n k : Nat) : leNat (leBytes n k) = n % 256 ^ k := by
   induction k generalizing n with
   | zero => simp [leNat, leBytes, Nat.mod_one]
   | succ k ih =>
-      have e : leBytes n (k + 1) = UInt8.ofNat n :: leBytes (n / 256) k := by
-        apply List.ext_getElem (by simp)
-        intro i h1 h2
-        cases i with
-        | zero => simp [getElem_leBytes]
-        | succ i => simp [getElem_leBytes, Nat.div_div_eq_div_mul, pow_succ']
-      rw [e]
+      rw [leBytes_succ]
       simp only [leNat, List.foldr_cons] at ih ⊢
       rw [ih, toNat_uint8_ofNat, pow_succ', Nat.mod_mul]
+
+theorem leNat_lt (l : List UInt8) : leNat l < 256 ^ l.length := by
+  induction l with
+  | nil => simp [leNat]
+  | cons a l ih =>
+    simp only [leNat, List.foldr_cons, List.length_cons] at ih ⊢
+    have := a.toNat_lt
+    rw [pow_succ]
+    generalize 256 ^ l.length = P at *
+    omega
+
+/-- **A byte string is its number's bytes.** -/
+theorem leBytes_leNat (l : List UInt8) : leBytes (leNat l) l.length = l := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    simp only [leNat, List.foldr_cons, List.length_cons] at ih ⊢
+    rw [leBytes_succ, Nat.add_mul_div_left _ _ (by norm_num), show a.toNat / 256 = 0 by
+      have := a.toNat_lt; omega, zero_add, ih]
+    simp
 
 /-- A digest's bytes are its two cells'. -/
 theorem digestBytes_eq (d : Digest256) :

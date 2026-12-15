@@ -117,15 +117,15 @@ for arch in x64 arm; do
   [[ -n $rc ]] || { echo "FAIL: no round constants in $ing" >&2; exit 1; }
   case $arch in
     x64)
-      reg=($'\tmovq %rdx, %rbp' $'\tmovq %rdx, %rbx')
-      imm=($'\tsubq $2056, %rsp' $'\tsubq $2064, %rsp')
+      reg=($'\tmovq %rdx, %r12' $'\tmovq %rdx, %rbx')
+      imm=($'\tsubq $504, %rsp' $'\tsubq $512, %rsp')
       cond=($'\tjne .LSphincsVerify_1' $'\tje .LSphincsVerify_1')
       call=($'\tcall *memset@GOTPCREL(%rip)' $'\tcall *memcpy@GOTPCREL(%rip)')
       addend=($'\tlea '"$rc"$'(%rip), %rsi' $'\tlea '"$rc"$'+8(%rip), %rsi')
       ;;
     arm)
       reg=($'\torr x20, xzr, x2' $'\torr x20, xzr, x3')
-      imm=($'\tsub sp, sp, #2208' $'\tsub sp, sp, #2216')
+      imm=($'\tsub sp, sp, #480' $'\tsub sp, sp, #488')
       cond=($'\tb.ne .LSphincsVerify_1' $'\tb.eq .LSphincsVerify_1')
       call=($'\tbl memcpy' $'\tbl memset')
       addend=($'\tadd x5, x5, :lo12:'"$rc" $'\tadd x5, x5, :lo12:'"$rc+8")

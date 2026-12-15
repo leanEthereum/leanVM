@@ -28,34 +28,38 @@ theorem bytesAt_split {d : DataMem} {a : BitVec 64} {xs ys : List UInt8}
 
 /-- **The layers' chain values and counters, the paths**, each at its offset from `a`. -/
 structure SigParts (d : DataMem) (a : BitVec 64) (sb : List UInt8) : Prop where
-  p0 : BytesAt d (a + BitVec.ofNat 64 3168) (slice sb 3838 90)
-  p1 : BytesAt d (a + BitVec.ofNat 64 3258) (slice sb 4580 90)
-  p2 : BytesAt d (a + BitVec.ofNat 64 3348) (slice sb 5322 324)
-  ch0 : BytesAt d (a + BitVec.ofNat 64 3672) (slice sb 3190 648)
-  ct0 : BytesAt d (a + BitVec.ofNat 64 4320) (slice sb 3186 4).reverse
-  ch1 : BytesAt d (a + BitVec.ofNat 64 4324) (slice sb 3932 648)
-  ct1 : BytesAt d (a + BitVec.ofNat 64 4972) (slice sb 3928 4).reverse
-  ch2 : BytesAt d (a + BitVec.ofNat 64 4976) (slice sb 4674 648)
-  ct2 : BytesAt d (a + BitVec.ofNat 64 5624) (slice sb 4670 4).reverse
+  p0 : BytesAt d (a + BitVec.ofNat 64 0) (slice sb 4564 100)
+  p1 : BytesAt d (a + BitVec.ofNat 64 100) (slice sb 5468 100)
+  p2 : BytesAt d (a + BitVec.ofNat 64 200) (slice sb 6372 400)
+  ch0 : BytesAt d (a + BitVec.ofNat 64 4360) (slice sb 3764 800)
+  ct0 : BytesAt d (a + BitVec.ofNat 64 5160) (slice sb 3760 4).reverse
+  ch1 : BytesAt d (a + BitVec.ofNat 64 5164) (slice sb 4668 800)
+  ct1 : BytesAt d (a + BitVec.ofNat 64 5964) (slice sb 4664 4).reverse
+  ch2 : BytesAt d (a + BitVec.ofNat 64 5968) (slice sb 5572 800)
+  ct2 : BytesAt d (a + BitVec.ofNat 64 6768) (slice sb 5568 4).reverse
 
-theorem sigParts {d : DataMem} {a : BitVec 64} {sb : List UInt8} (hsb : sb.length = 5646)
+theorem sigParts {d : DataMem} {a : BitVec 64} {sb : List UInt8} (hsb : sb.length = 6772)
     (h : BytesAt d a (sigImage (sigOfBytes sb))) : SigParts d a sb := by
   rw [show sigImage (sigOfBytes sb) = _ from sigMem_eq_bytes hsb] at h
   simp only [lbytesB, pbytesB, List.append_assoc, sigLayerOff] at h
-  have ls : ∀ k n, k + n ≤ 5646 → (slice sb k n).length = n :=
+  have ls : ∀ k n, k + n ≤ 6772 → (slice sb k n).length = n :=
     fun _ _ hk ↦ length_slice (by rw [hsb]; exact hk)
-  have lr : ∀ k, k + 4 ≤ 5646 → (slice sb k 4).reverse.length = 4 :=
+  have lr : ∀ k, k + 4 ≤ 6772 → (slice sb k 4).reverse.length = 4 :=
     fun k hk ↦ by rw [List.length_reverse, ls k 4 hk]
-  have lo : (((List.range 16).map (obytesB sb)).flatten).length = 3168 := by
+  have lo : (((List.range 17).map (obytesB sb)).flatten).length = 3740 := by
     rw [length_openingsB hsb le_rfl]
+  have q0 : BytesAt d (a + BitVec.ofNat 64 0) (slice sb 4564 100) := by
+    rw [show a + BitVec.ofNat 64 0 = a by simp]; exact (bytesAt_split h).1
   obtain ⟨-, h⟩ := bytesAt_split h
-  rw [lo] at h
-  obtain ⟨q0, h⟩ := bytesAt_split h
-  rw [ls _ _ (by decide), Sym.addr_add] at h
+  rw [ls _ _ (by decide)] at h
   obtain ⟨q1, h⟩ := bytesAt_split h
   rw [ls _ _ (by decide), Sym.addr_add] at h
   obtain ⟨q2, h⟩ := bytesAt_split h
   rw [ls _ _ (by decide), Sym.addr_add] at h
+  obtain ⟨-, h⟩ := bytesAt_split h
+  rw [ls _ _ (by decide), Sym.addr_add] at h
+  obtain ⟨-, h⟩ := bytesAt_split h
+  rw [lo, Sym.addr_add] at h
   obtain ⟨c0, h⟩ := bytesAt_split h
   rw [ls _ _ (by decide), Sym.addr_add] at h
   obtain ⟨k0, h⟩ := bytesAt_split h
@@ -66,8 +70,7 @@ theorem sigParts {d : DataMem} {a : BitVec 64} {sb : List UInt8} (hsb : sb.lengt
   rw [lr _ (by decide), Sym.addr_add] at h
   obtain ⟨c2, h⟩ := bytesAt_split h
   rw [ls _ _ (by decide), Sym.addr_add] at h
-  obtain ⟨k2, -⟩ := bytesAt_split h
-  exact ⟨q0, q1, q2, c0, k0, c1, k1, c2, k2⟩
+  exact ⟨q0, q1, q2, c0, k0, c1, k1, c2, h⟩
 
 end
 

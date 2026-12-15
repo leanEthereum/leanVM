@@ -697,7 +697,7 @@ def PlacedZAt (M : ℕ → E) (Fn : FFun) (code : List OffsetInstruction) (i fp 
   FrameAcc Fn code →
   ∀ m0 m1 m2 m3 tail b8 cap out x0 x1 f, code[i]? = some (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f) →
     ∀ s : St, s.fp = fp → Prover.Exec.Agree s.mem M →
-      (∀ j < 2, s.mem.written (fp + (out + j)) = false → KnownW Fn code i (out + j) = false) →
+      (∀ j < f.written, s.mem.written (fp + (out + j)) = false → KnownW Fn code i (out + j) = false) →
       Prover.Exec.KeccakPlacedOk M s out f
 
 /-- **A step at an offset the frame walk reaches** has its obligations: the hints' and the

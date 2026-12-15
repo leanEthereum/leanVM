@@ -14,7 +14,7 @@ write to either reaching both. The hints a `pc` carries (`Hint`) run before its 
 allocate (`St.nextFree`, a bump pointer from the end of `main`'s frame), pop witness streams, and
 compute advice the instructions go on to check.
 
-Under a placed write, a `KECCAK` keeps its two output cells' other bytes, zero if unwritten.
+Under a placed write, a `KECCAK` keeps its output cells' other bytes, zero if unwritten.
 
 Nothing here is trusted for soundness: a run that halts gives a valid execution whatever the
 program, its hints and its streams (`lean_vm`, `LeanVM/Prover/ExecuteSound.lean`). For completeness
@@ -586,14 +586,16 @@ def runOp (C : Ctx) (s : St) : Op → Except Fault St
     let s ← s.withMem fun m ↦ do
       let m ← match f.place with
         | some c => do
-          -- The output's value at byte `2c` of the two cells' limbs `0` and `1`, their other bytes
-          -- their own; limb `2` written zero.
-          let next ← cellAt s.fp (out + 1)
+          -- The output's value at byte `2c` of the written cells' limbs `0` and `1`, their other
+          -- bytes their own; limb `2` written zero.
+          let outs ← (List.range (placedCells c)).mapM fun k ↦ cellAt s.fp (out + k)
           let low (v : E) : List UInt8 := K.toBytes (v.limb 0) ++ K.toBytes (v.limb 1)
-          let bytes := low (m.peek base) ++ low (m.peek next)
-          let bytes := bytes.take (2 * c.val) ++ outputValue output ++ bytes.drop (2 * c.val + 18)
+          let bytes := outs.flatMap fun a ↦ low (m.peek a)
+          let bytes := bytes.take (2 * c.val) ++ outputValue output ++
+            bytes.drop (2 * c.val + keccakValueBytes)
           let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
-          (← m.put base (E.ofLimbs (word 0) (word 1) 0)).put next (E.ofLimbs (word 2) (word 3) 0)
+          outs.zipIdx.foldlM (fun m (a, k) ↦ m.put a (E.ofLimbs (word (2 * k)) (word (2 * k + 1)) 0))
+            m
         | none => (List.range f.written).foldlM (fun m k ↦ do
             m.put (← cellAt s.fp (out + k)) (cellsOfState output f.outOdd ⟨k % 13,
               Nat.mod_lt _ (by decide)⟩)) m

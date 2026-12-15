@@ -22,7 +22,7 @@ import Mathlib.Algebra.CharP.Two
 * `vsCallsT_holds`: the calls on their argument words, the bus's cursor `stream·g^11`, the index
   MLE's factors at `idx_tab` (`idxcList`), the Keccak table's `g^τ` read off `dims_g`, the table's
   point copied into `rho` (`verify_sub_loop0`, from `1` while `1 + g^τ ≠ 0`), the output and input
-  words at `col_eval_words·g^108` for `keccak_claims`.
+  words at `col_eval_words·g^110` for `keccak_claims`.
 * `vsTailT_holds`: the address of the batching challenge's run, `tabs`, the call of the stack size's
   `open_stacked` specialization (the dispatch on `size_sel`, the rate's selector its first
   argument), `check_opening_terminal`'s call, the deferred claim's words, and the return.
@@ -68,7 +68,7 @@ theorem vsCallsT_holds (h : Stmt.HoldsList C rd σ vsCallsT next kret) :
     LoadHolds rd (σ (.n 119)) 6 (σ (.n 704)) ∧
     σ (.n 709) = 1 + σ (.n 704) ∧ σ (.n 710) = 1 ∧
     (σ (.n 709) ≠ 0 → C fn_idx% «verify_sub_loop0» ([710, 704, 707, 661].map fun i ↦ σ (.n i)) []) ∧
-    σ (.n 713) = σ (.n 703) * gen ^ 108 ∧
+    σ (.n 713) = σ (.n 703) * gen ^ 110 ∧
     C fn_idx% «keccak_claims» ([698, 713, 711].map fun i ↦ σ (.n i)) ([714, 715, 716].map fun i ↦ σ (.n i)) ∧
     C fn_idx% «verify_keccak» ([714, 699, 704, 707, 711, 715, 716, 705, 706, 25].map
       fun i ↦ σ (.n i)) ([717, 718, 719].map fun i ↦ σ (.n i)) ∧ next := by
@@ -96,10 +96,10 @@ theorem vsOpenNames_eq : vsOpenNames = Whir.openNames := by
 theorem vsTailT_holds {m : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30)
     (h338 : σ (.n 338) = gen ^ (m - Whir.minOpenLog))
     {rets : List E} (h : Stmt.HoldsList C rd σ vsTailT False (fun rs ↦ rs = rets)) :
-    rets = [] ∧ (Atom.frameAddr (.n 2102) (vRun 1496 13)).Holds rd σ ∧
-    σ (.n 2104) = σ (.n 4) * gen ^ winTabAt ∧ C (Whir.openName m) (vsOsArgs σ) (vsOsRets σ) ∧
+    rets = [] ∧ (Atom.frameAddr (.n 2110) (vRun 1496 13)).Holds rd σ ∧
+    σ (.n 2112) = σ (.n 4) * gen ^ winTabAt ∧ C (Whir.openName m) (vsOsArgs σ) (vsOsRets σ) ∧
     C fn_idx% «check_opening_terminal» ([4, 314, 661, 702, 313, 700, 120, 704, 131, 1511, 335,
-      705, 982, 2106, 2107, 2108, 2109, 2105, 359, 336].map fun i ↦ σ (.n i)) [] ∧
+      705, 982, 2114, 2115, 2116, 2117, 2113, 359, 336].map fun i ↦ σ (.n i)) [] ∧
     (∀ k < 19, ∃ w, LoadHolds rd (σ (.n 314)) k w ∧ LoadHolds rd (σ (.n 5)) k w) ∧
     (∀ k < 4, ∃ w, LoadHolds rd (σ (.n 697)) k w ∧ LoadHolds rd (σ (.n 5)) (19 + k) w) ∧
     LoadHolds rd (σ (.n 5)) 23 (σ (.n 701)) := by
@@ -109,8 +109,8 @@ theorem vsTailT_holds {m : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30)
     at h
   simp only [vsTabsT, addrT, Stmt.HoldsList, Stmt.Holds, vsMul, vsConst, vsLd, vsCall, Atom.Holds,
     List.map_nil] at h
-  obtain ⟨ha, c2103, m2104, ⟨j, hj, hj338, hc⟩, cT, hz, hb, l701, hr⟩ := h
-  have h2104 : σ (.n 2104) = σ (.n 4) * gen ^ winTabAt := by rw [m2104, c2103, vsWinWord_eq]
+  obtain ⟨ha, c2111, m2112, ⟨j, hj, hj338, hc⟩, cT, hz, hb, l701, hr⟩ := h
+  have h2112 : σ (.n 2112) = σ (.n 4) * gen ^ winTabAt := by rw [m2112, c2111, vsWinWord_eq]
   -- the size's arm
   have hlen : vsOpenNames.length = 11 := by rw [vsOpenNames_eq]; simp [Whir.openNames]
   have hM : Whir.minOpenLog = 20 := rfl
@@ -122,7 +122,7 @@ theorem vsTailT_holds {m : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30)
     show _ = openStackedName (m - Whir.minOpenLog)
     simp only [vsOpenNames_eq, Whir.openNames, List.getElem_map, List.getElem_range]
   rw [hname] at hc
-  refine ⟨hr.symm, ha, h2104, hc, cT, fun k hk ↦ ?_, fun k hk ↦ ?_, l701⟩
+  refine ⟨hr.symm, ha, h2112, hc, cT, fun k hk ↦ ?_, fun k hk ↦ ?_, l701⟩
   · have := hz k hk
     simp only [and_true] at this
     exact ⟨_, this⟩

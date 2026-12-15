@@ -368,7 +368,7 @@ private theorem {p}_premises :
     ReadOnlyBuf {p}_state.dmem {p}_state.regs.X2.toBitVec {sig_vec_expr}.toList {p}_state sphincsStackSize := by
   have hrcLen : roundConstsBytes.length = 192 := by decide +kernel
   have hstackLen : (List.replicate sphincsStackSize (0 : UInt8)).length = sphincsStackSize := List.length_replicate
-  have hframeLen : frameBytes.length = 42 := by decide +kernel
+  have hframeLen : frameBytes.length = 20 := by decide +kernel
   have hpkListLen : {pk_expr}.length = pkSize := {pk_len_thm}
   have hmsgListLen : {msg_expr}.length = msgSize := {msg_len_thm}
   have hsigListLen : {sig_expr}.length = sigSize := {sig_len_thm}
@@ -794,7 +794,6 @@ private def {p}_state : MachineData :=
 private theorem {p}_premises :
     StackOk {p}_state sphincsStackSize ∧
     BytesAt {p}_state.dmem (rspOf {p}_state) (wordBytes (UInt64.ofBitVec {p}_ret.toBitVec)) ∧
-    {p}_state.df = false ∧
     ReadOnlyBuf {p}_state.dmem roundConstsAddr roundConstsBytes {p}_state (sphincsStackSize + retAddrSize) ∧
     ReadOnlyBuf {p}_state.dmem (reg {p}_state .rdi) {pk_vec_expr}.toList {p}_state (sphincsStackSize + retAddrSize) ∧
     ReadOnlyBuf {p}_state.dmem (reg {p}_state .rsi) {msg_vec_expr}.toList {p}_state (sphincsStackSize + retAddrSize) ∧
@@ -845,7 +844,7 @@ private theorem {p}_premises :
         rw [hsplit, ← BitVec.add_assoc, BitVec.sub_add_cancel]
       have hb := hretB (i - sphincsStackSize) (by rw [hretLen]; exact hj)
       rw [haddr, hb]; rfl
-  refine ⟨hStackOk, by rw [hdmem, hrsp]; exact hretB, rfl, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hStackOk, by rw [hdmem, hrsp]; exact hretB, ?_, ?_, ?_, ?_, ?_⟩
 {ro("hrcB", "real_rcAddr")}
 {inp("hrdi", "hpkVecEq", "hpkB")}
 {inp("hrsi", "hmsgVecEq", "hmsgB")}
@@ -879,11 +878,11 @@ theorem {p}_correct :
         finalState.data.zmms = {p}_state.zmms ∧
         finalState.data.df = {p}_state.df)
       ⟨{p}_state, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := {p}_premises
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := {p}_premises
   exact @SphincsAsm.X64.theorems_hold.verifyCorrect realHost
     {X64_VERIFY_ARGS}
     {pk_vec_expr} {msg_vec_expr} {sig_vec_expr}
-    {p}_state {p}_ret h1 h2 h3 h4 h5 h6 h7 h8
+    {p}_state {p}_ret h1 h2 h3 h4 h5 h6 h7
 
 theorem {p}_confined :
     let allowedRegions := [
@@ -904,11 +903,11 @@ theorem {p}_confined :
         finalState.data.zmms = confinedState.zmms ∧
         finalState.data.df = confinedState.df)
       ⟨confinedState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := {p}_premises
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := {p}_premises
   exact @SphincsAsm.X64.theorems_hold.verifyConfined realHost
     {X64_VERIFY_ARGS}
     {pk_vec_expr} {msg_vec_expr} {sig_vec_expr}
-    {p}_state {p}_ret h1 h2 h3 h4 h5 h6 h7 h8
+    {p}_state {p}_ret h1 h2 h3 h4 h5 h6 h7
 """
 
 
@@ -1112,7 +1111,7 @@ def load_kat_hex(path):
         raise SystemExit(f"expected at least 2 hex lines in {path}")
     pk = bytes.fromhex(lines[0])
     sig = bytes.fromhex(lines[1])
-    msg = bytes((7 * i + 3) % 256 for i in range(36))
+    msg = bytes((7 * i + 3) % 256 for i in range(40))
     return pk, msg, sig
 
 

@@ -62,13 +62,14 @@ In the short term, we provide two Rust implementations of the prover, `stable` (
 
 ## bindings
 
-Python, Node.js, Java, Go, Zig and Nim bindings for leanXMSS, leanSPHINCS and their aggregation, released together as `bindings-vX.Y.Z` ([releases](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true)):
+Python, Node.js, Java, .NET, Go, Zig and Nim bindings for leanXMSS, leanSPHINCS and their aggregation, released together as `bindings-vX.Y.Z` ([releases](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true)):
 
 | language | package |
 | --- | --- |
 | Python | [`py-lean-pq`](https://pypi.org/project/py-lean-pq/) on PyPI |
 | Node.js | [`@kevaundray/lean-pq`](https://www.npmjs.com/package/@kevaundray/lean-pq) on npm |
 | Java | [`io.github.crate-crypto:lean-pq`](https://central.sonatype.com/artifact/io.github.crate-crypto/lean-pq) on Maven Central |
+| .NET | [`Ethereum.LeanPq`](bindings/dotnet/README.md) on NuGet |
 | Go | [`leanvm.org/go`](https://pkg.go.dev/leanvm.org/go) |
 | Zig | `lean-pq-zig-X.Y.Z.tar.gz` attached to each [`bindings-vX.Y.Z` release](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true) |
 | Nim | [`bindings/nim`](bindings/nim/README.md) at tag `bindings-vX.Y.Z` |
@@ -81,7 +82,7 @@ Install commands and supported platforms are in [`bindings/README.md`](bindings/
 
 ### leanXMSS aggregation
 
-The leanXMSS parameters are specified in [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss).
+Specification: [lean-xmss](https://github.com/ethereum/lean-xmss).
 
 ```bash
 cargo leanvm-bench --prover experimental aggregate --xmss 1300 --log-inv-rate 2 --repeat 3
@@ -99,7 +100,7 @@ aggregation, 1,300 leanXMSS signatures
 
 ### leanSPHINCS aggregation
 
-The leanSPHINCS parameters are specified in [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs).
+Specification: [lean-sphincs](https://github.com/ethereum/lean-sphincs).
 
 ```bash
 cargo leanvm-bench --prover experimental aggregate --sphincs 500 --log-inv-rate 1 --repeat 3

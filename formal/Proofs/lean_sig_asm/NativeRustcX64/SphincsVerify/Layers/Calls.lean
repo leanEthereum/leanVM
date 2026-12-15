@@ -12,7 +12,7 @@ public import NativeRustcX64.SphincsVerify.Layers.Bytes
 `wots_block` and `tree_block`: execute a block in a frame state ending in a call, discharge the
 callee's precondition from the frame's offsets (the buffers inside the frame, apart where the
 contract asks), and continue at the return address with the callee's postcondition in the shape
-`Run.CallOut` and `Saved` give (`wots_leaf`: `55` bytes at `o`; `tree_fold`: `18` bytes at `o`).
+`Run.CallOut` and `Saved` give (`wots_leaf`: `61` bytes at `o`; `tree_fold`: `20` bytes at `o`).
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Layers
@@ -34,22 +34,22 @@ theorem wots_block (hp : Placed code r.k) (hpre : r.Pre) (hl : LayerCallees)
     {m : MachineData} (hF : r.Frame m)
     (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)) k)
     (hbd : AllOf (fun p ↦ (p.1.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)).toNat < p.2) bd)
-    {o sd kk g sg : Nat} (ho : o + 55 ≤ 14344) (hsd : sd + 18 ≤ 14392) (hkk : kk + 24 ≤ 14392)
-    (hg : g + 18 ≤ 14392) (hsg : sg + 648 ≤ 14392)
-    (h1 : o + 55 ≤ sd ∨ sd + 18 ≤ o) (h2 : o + 55 ≤ kk ∨ kk + 24 ≤ o) (h3 : o + 55 ≤ g ∨ g + 18 ≤ o)
-    (h4 : o + 55 ≤ sg ∨ sg + 648 ≤ o) (h5 : sd + 18 ≤ kk ∨ kk + 24 ≤ sd)
-    (h6 : sd + 18 ≤ g ∨ g + 18 ≤ sd) (h7 : kk + 24 ≤ g ∨ g + 18 ≤ kk) {R : MachineState → Prop}
+    {o sd kk g sg : Nat} (ho : o + 61 ≤ 16888) (hsd : sd + 20 ≤ 16936) (hkk : kk + 24 ≤ 16936)
+    (hg : g + 20 ≤ 16936) (hsg : sg + 800 ≤ 16936)
+    (h1 : o + 61 ≤ sd ∨ sd + 20 ≤ o) (h2 : o + 61 ≤ kk ∨ kk + 24 ≤ o) (h3 : o + 61 ≤ g ∨ g + 20 ≤ o)
+    (h4 : o + 61 ≤ sg ∨ sg + 800 ≤ o) (h5 : sd + 20 ≤ kk ∨ kk + 24 ≤ sd)
+    (h6 : sd + 20 ≤ g ∨ g + 20 ≤ sd) (h7 : kk + 24 ≤ g ∨ g + 20 ≤ kk) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ →
       Run.RegIs m₁ .rdi (r.off o) ∧ Run.RegIs m₁ .rsi (r.off sd) ∧ Run.RegIs m₁ .rdx (r.off kk) ∧
       Run.RegIs m₁ .rcx (r.off g) ∧ Run.RegIs m₁ .r9 (r.off sg) ∧
       ∀ m₂, r.Frame m₂ → Saved m₁ m₂ → r.AtCall m₁ →
-        SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ o 55 wotsLeafStack) →
-        (Sphincs.wotsLeaf (bytesOf m₁.dmem (r.off sd) 18) (keyOfMem m₁.dmem (r.off kk))
-            (bytesOf m₁.dmem (r.off g) 18) (UInt32.ofNat (reg m₁ .r8).toNat)
-            (digestsOfMem m₁.dmem (r.off sg) 36) = none → BytesAt m₂.dmem (r.off o) [0]) →
-        (∀ x leaf, Sphincs.wotsLeaf (bytesOf m₁.dmem (r.off sd) 18) (keyOfMem m₁.dmem (r.off kk))
-            (bytesOf m₁.dmem (r.off g) 18) (UInt32.ofNat (reg m₁ .r8).toNat)
-            (digestsOfMem m₁.dmem (r.off sg) 36) = some (x, leaf) →
+        SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ o 61 wotsLeafStack) →
+        (Sphincs.wotsLeaf (bytesOf m₁.dmem (r.off sd) 20) (keyOfMem m₁.dmem (r.off kk))
+            (bytesOf m₁.dmem (r.off g) 20) (UInt32.ofNat (reg m₁ .r8).toNat)
+            (digestsOfMem m₁.dmem (r.off sg) 40) = none → BytesAt m₂.dmem (r.off o) [0]) →
+        (∀ x leaf, Sphincs.wotsLeaf (bytesOf m₁.dmem (r.off sd) 20) (keyOfMem m₁.dmem (r.off kk))
+            (bytesOf m₁.dmem (r.off g) 20) (UInt32.ofNat (reg m₁ .r8).toNat)
+            (digestsOfMem m₁.dmem (r.off sg) 40) = some (x, leaf) →
           BytesAt m₂.dmem (r.off o) (1 :: (x ++ leaf))) →
         Eventually (step1 Host.exe) R ⟨m₂, r.pc jn⟩) :
     Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
@@ -65,11 +65,11 @@ theorem wots_block (hp : Placed code r.k) (hpre : r.Pre) (hl : LayerCallees)
       show reg st.data .rdx = r.off kk from hkr, show reg st.data .rcx = r.off g from hgr,
       show reg st.data .r9 = r.off sg from h9]
     have hN : wotsLeafStack ≤ wotsLeafStack := le_rfl
-    obtain ⟨mo, wo⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := o) (n := 55) (by omega)
-    obtain ⟨ms, ws⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := sd) (n := 18) (by omega)
+    obtain ⟨mo, wo⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := o) (n := 61) (by omega)
+    obtain ⟨ms, ws⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := sd) (n := 20) (by omega)
     obtain ⟨mk, wk⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := kk) (n := 24) (by omega)
-    obtain ⟨mg, wg⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := g) (n := 18) (by omega)
-    obtain ⟨msg, wsg⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := sg) (n := 648) (by omega)
+    obtain ⟨mg, wg⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := g) (n := 20) (by omega)
+    obtain ⟨msg, wsg⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := sg) (n := 800) (by omega)
     refine ⟨r.stackOk hpre hc₁ hN, r.rcAt hpre hc₁ hN, mo, wo, ms, ws, mk, wk, mg, wg, msg, wsg,
       r.apart_off_below hpre hc₁ (by omega) hN, r.apart_off_below hpre hc₁ (by omega) hN,
       r.apart_off_below hpre hc₁ (by omega) hN, r.apart_off_below hpre hc₁ (by omega) hN,
@@ -90,7 +90,7 @@ theorem wots_block (hp : Placed code r.k) (hpre : r.Pre) (hl : LayerCallees)
     rw [Nat.add_assoc, hjn]
     simp only at hpost
     rw [show reg st.data .rdi = r.off o from h0] at hout
-    have hout' : SameOutside st.data.dmem m₂.dmem (r.CallOut st.data o 55 wotsLeafStack) := hout
+    have hout' : SameOutside st.data.dmem m₂.dmem (r.CallOut st.data o 61 wotsLeafStack) := hout
     rw [show reg st.data .rdi = r.off o from h0, show reg st.data .rsi = r.off sd from hs,
       show reg st.data .rdx = r.off kk from hkr, show reg st.data .rcx = r.off g from hgr,
       show reg st.data .r9 = r.off sg from h9] at hpost
@@ -111,17 +111,17 @@ theorem tree_block (hp : Placed code r.k) (hpre : r.Pre) (hl : LayerCallees)
     {m : MachineData} (hF : r.Frame m)
     (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)) k)
     (hbd : AllOf (fun p ↦ (p.1.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)).toNat < p.2) bd)
-    {o sd kk l p n : Nat} (hn1 : 1 ≤ n) (hn2 : n ≤ 18) (ho : o + 18 ≤ 14344) (hsd : sd + 18 ≤ 14392)
-    (hkk : kk + 24 ≤ 14392) (hlf : l + 18 ≤ 14392) (hpp : p + 18 * n ≤ 14392)
-    (h1 : o + 18 ≤ sd ∨ sd + 18 ≤ o) (h2 : o + 18 ≤ kk ∨ kk + 24 ≤ o)
-    (h3 : o + 18 ≤ p ∨ p + 18 * n ≤ o) {R : MachineState → Prop}
+    {o sd kk l p n : Nat} (hn1 : 1 ≤ n) (hn2 : n ≤ 20) (ho : o + 20 ≤ 16888) (hsd : sd + 20 ≤ 16936)
+    (hkk : kk + 24 ≤ 16936) (hlf : l + 20 ≤ 16936) (hpp : p + 20 * n ≤ 16936)
+    (h1 : o + 20 ≤ sd ∨ sd + 20 ≤ o) (h2 : o + 20 ≤ kk ∨ kk + 24 ≤ o)
+    (h3 : o + 20 ≤ p ∨ p + 20 * n ≤ o) {R : MachineState → Prop}
     (h : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ →
       Run.RegIs m₁ .rdi (r.off o) ∧ Run.RegIs m₁ .rsi (r.off sd) ∧ Run.RegIs m₁ .rdx (r.off kk) ∧
       Run.RegIs m₁ .rcx (r.off l) ∧ Run.RegIs m₁ .r8 (r.off p) ∧ (reg m₁ .r9).toNat = n ∧
       ∀ m₂, r.Frame m₂ → Saved m₁ m₂ → r.AtCall m₁ →
-        SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ o 18 treeFoldStack) →
-        BytesAt m₂.dmem (r.off o) (Sphincs.treeFold (bytesOf m₁.dmem (r.off sd) 18)
-          (keyOfMem m₁.dmem (r.off kk)) (bytesOf m₁.dmem (r.off l) 18)
+        SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ o 20 treeFoldStack) →
+        BytesAt m₂.dmem (r.off o) (Sphincs.treeFold (bytesOf m₁.dmem (r.off sd) 20)
+          (keyOfMem m₁.dmem (r.off kk)) (bytesOf m₁.dmem (r.off l) 20)
           (digestsOfMem m₁.dmem (r.off p) n)) →
         Eventually (step1 Host.exe) R ⟨m₂, r.pc jn⟩) :
     Eventually (step1 Host.exe) R ⟨m, r.pc jd⟩ := by
@@ -137,11 +137,11 @@ theorem tree_block (hp : Placed code r.k) (hpre : r.Pre) (hl : LayerCallees)
     rw [show reg st.data .rdi = r.off o from h0, show reg st.data .rsi = r.off sd from hs,
       show reg st.data .rdx = r.off kk from hkr, show reg st.data .rcx = r.off l from hlr,
       show reg st.data .r8 = r.off p from hpr, hnr]
-    obtain ⟨mo, wo⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := o) (n := 18) (by omega)
-    obtain ⟨ms, ws⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := sd) (n := 18) (by omega)
+    obtain ⟨mo, wo⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := o) (n := 20) (by omega)
+    obtain ⟨ms, ws⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := sd) (n := 20) (by omega)
     obtain ⟨mk, wk⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := kk) (n := 24) (by omega)
-    obtain ⟨ml, wl⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := l) (n := 18) (by omega)
-    obtain ⟨mp, wp⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := p) (n := 18 * n) (by omega)
+    obtain ⟨ml, wl⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := l) (n := 20) (by omega)
+    obtain ⟨mp, wp⟩ := r.frame_mapped hpre hc₁.2.2.2 (a := p) (n := 20 * n) (by omega)
     refine ⟨hn1, hn2, r.stackOk hpre hc₁ hN, r.rcAt hpre hc₁ hN, mo, wo, ms, ws, mk, wk, ml, wl, mp, wp,
       r.apart_off hpre (by omega) (by omega) h1, r.apart_off hpre (by omega) (by omega) h2,
       r.apart_off hpre (by omega) (by omega) h3,
@@ -160,7 +160,7 @@ theorem tree_block (hp : Placed code r.k) (hpre : r.Pre) (hl : LayerCallees)
     rw [Nat.add_assoc, hjn]
     simp only at hpost
     rw [show reg st.data .rdi = r.off o from h0] at hout
-    have hout' : SameOutside st.data.dmem m₂.dmem (r.CallOut st.data o 18 treeFoldStack) := hout
+    have hout' : SameOutside st.data.dmem m₂.dmem (r.CallOut st.data o 20 treeFoldStack) := hout
     rw [show reg st.data .rdi = r.off o from h0, show reg st.data .rsi = r.off sd from hs,
       show reg st.data .rdx = r.off kk from hkr, show reg st.data .rcx = r.off l from hlr,
       show reg st.data .r8 = r.off p from hpr, hnr] at hpost

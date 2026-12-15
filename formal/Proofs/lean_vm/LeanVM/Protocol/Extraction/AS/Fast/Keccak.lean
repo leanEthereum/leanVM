@@ -143,23 +143,25 @@ theorem stateOfCellsD_eq (cells : Fin 13 → E) (odd : Bool) :
 
 /-! ## The input -/
 
-/-- Under `val`, lanes `5` to `9` from the value slots, cells `13` to `16`: the state's bits there
-and the slots' bytes `18` to `31` zero, else `none` (`keccakInput`). -/
+/-- Under `val`, lanes `5` to `10` from the value slots, cells `13` to `16`: the state's bits there
+and the slots' bytes `20` to `31` zero, else `none` (`keccakInput`). -/
 def keccakInValD (cells : Fin 17 → E) (s : KeccakState) : Option KeccakState :=
-  let a0 := ((cells 13).limb 0).lane
-  let a1 := ((cells 13).limb 1).lane
-  let b0 := ((cells 14).limb 0).lane
-  let b1 := ((cells 14).limb 1).lane
-  let c0 := ((cells 15).limb 0).lane
-  let c1 := ((cells 15).limb 1).lane
-  let d0 := ((cells 16).limb 0).lane
-  let d1 := ((cells 16).limb 1).lane
-  let l9 := Keccak.lane s 9
-  if Keccak.lane s 5 = 0 ∧ Keccak.lane s 6 = 0 ∧ Keccak.lane s 7 = 0 ∧ Keccak.lane s 8 = 0 ∧
-      l9 &&& 0xFFFFFFFF = 0 then
-    if b0 >>> 16 = 0 ∧ b1 = 0 ∧ d0 >>> 16 = 0 ∧ d1 = 0 then
-      some (((((s.set 5 a0).set 6 a1).set 7 (b0 ||| c0 <<< 16)).set 8
-        (c0 >>> 48 ||| c1 <<< 16)).set 9 (l9 ||| c1 >>> 48 ||| d0 <<< 16))
+  let w00 := ((cells 13).limb 0).lane
+  let w01 := ((cells 13).limb 1).lane
+  let w10 := ((cells 14).limb 0).lane
+  let w11 := ((cells 14).limb 1).lane
+  let w20 := ((cells 15).limb 0).lane
+  let w21 := ((cells 15).limb 1).lane
+  let w30 := ((cells 16).limb 0).lane
+  let w31 := ((cells 16).limb 1).lane
+  let l5 := Keccak.lane s 5
+  let l10 := Keccak.lane s 10
+  if l5 >>> 16 = 0 ∧ Keccak.lane s 6 = 0 ∧ Keccak.lane s 7 = 0 ∧ Keccak.lane s 8 = 0 ∧
+      Keccak.lane s 9 = 0 ∧ l10 &&& 0xFFFF = 0 then
+    if w10 >>> 32 = 0 ∧ w11 = 0 ∧ w30 >>> 32 = 0 ∧ w31 = 0 then
+      some ((((((s.set 5 (l5 ||| w00 <<< 16)).set 6 (w00 >>> 48 ||| w01 <<< 16)).set 7
+        (w01 >>> 48 ||| w10 <<< 16 ||| w20 <<< 48)).set 8 (w20 >>> 16 ||| w21 <<< 48)).set 9
+        (w21 >>> 16 ||| w30 <<< 48)).set 10 (l10 ||| w30 >>> 16))
     else none
   else none
 
@@ -212,7 +214,7 @@ theorem keccakInputD_eq (f : KeccakFlags) (cells : Fin 17 → E) :
     have e1 : Fin.natAdd 13 (1 : Fin 4) = (14 : Fin 17) := rfl
     have e2 : Fin.natAdd 13 (2 : Fin 4) = (15 : Fin 17) := rfl
     have e3 : Fin.natAdd 13 (3 : Fin 4) = (16 : Fin 17) := rfl
-    simp only [↓reduceIte, guard_bind, e0, e1, e2, e3]
+    simp only [↓reduceIte, guard_bind, e0, e1, e2, e3, Fin.castSucc_zero, Fin.castSucc_one]
     split_ifs <;> rfl
 
 end
