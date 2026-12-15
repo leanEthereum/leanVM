@@ -38,7 +38,7 @@ partial def hexBytes (s : String) : Option (List UInt8) :=
     | [_] => none
   go s.toList
 
-/-- `Sphincs.verifyWithKeccak` of a 40-byte key, a 40-byte message and a 6772-byte signature. -/
+/-- `Sphincs.verify` of a 40-byte key, a 40-byte message and a 6772-byte signature. -/
 def statementVerify (pk msg sig : List UInt8) : Option Bool :=
   if hpk : pk.toArray.size = 40 then
     if hmsg : msg.toArray.size = 40 then

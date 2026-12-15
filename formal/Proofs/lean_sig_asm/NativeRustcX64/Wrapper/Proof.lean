@@ -12,7 +12,7 @@ Composes the symbolically executed wrapper blocks (`NativeRustcX64.Wrapper.Exec`
 `zmms`/`df` preservation across any `Host` via `stripZmmsDfHost` + `Eventually.lift_stripZmmsDf`:
 
 - `verify_bool_confined`: `sphincs_verify_bool` forwards `(pk, msg, sig)` to `sphincs_verify`
-  and returns `1` iff `Sphincs.verifyWithKeccak` accepts the input bytes, confined to its
+  and returns `1` iff `Sphincs.verify` accepts the input bytes, confined to its
   `wrapperStackSize`-byte stack (+ 8 B return address), inputs, `.rodata`, and GOT slots
   `["sphincs_verify", "memcpy", "memset"]`.
 - `verify_checked_invalid`: whenever `checkedErrorCode` rejects `(pk, pkLen, msg, msgLen, sig, sigLen)`,
@@ -20,7 +20,7 @@ Composes the symbolically executed wrapper blocks (`NativeRustcX64.Wrapper.Exec`
   8-byte return address at `RSP` (zero input or stack reads/writes) with full ABI, `zmms`, and `df`
   preservation.
 - `verify_checked_valid_confined`: whenever `checkedErrorCode` accepts, `sphincs_verify_checked`
-  calls `sphincs_verify` and returns `0` iff `Sphincs.verifyWithKeccak` accepts else `1`, confined
+  calls `sphincs_verify` and returns `0` iff `Sphincs.verify` accepts else `1`, confined
   to its `wrapperStackSize`-byte stack (+ 8 B return address), inputs, `.rodata`, and GOT slots.
 -/
 
@@ -1270,10 +1270,10 @@ private theorem verify_checked_valid_confined_aux [h : Host]
 `df`**. -/
 theorem verify_bool_confined : SphincsAsm.Statement.X64.WrapperBoolConfined :=
   fun {_ _ _ _ _ _ _ _ _ _ _} hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots => by
     exact verify_bool_confined_aux hBool hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
 
 /-- **x86-64 `sphincs_verify_checked` rejects invalid pointer/length inputs** confined to the
@@ -1287,10 +1287,10 @@ theorem verify_checked_invalid : SphincsAsm.Statement.X64.WrapperCheckedInvalid 
 confined, and preserves `zmms` and `df`**. Returns `0` iff `Sphincs.verify` accepts else `1`. -/
 theorem verify_checked_valid_confined : SphincsAsm.Statement.X64.WrapperCheckedValidConfined :=
   fun {_ _ _ _ _ _ _ _ _ _ _} hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-      pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr hDf
+      pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots => by
     exact verify_checked_valid_confined_aux hChk hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize
-      hHash hWots hTree pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr hDf
+      hHash hWots hTree pkBytes msgBytes sigBytes initState retAddr hValid hStackOk hRetAddr
       hRoundConsts hPkBuf hMsgBuf hSigBuf hGotSlots
 
 end

@@ -12,13 +12,13 @@ Composes the symbolically executed wrapper blocks (`NativeRustcArm.Wrapper.Xmss.
 `NativeRustcArm.XmssVerifier.verify_correct` at the wrapper's `bl xmss_verify`:
 
 - `verify_bool_confined`: `xmss_verify_bool` forwards `(pk, msg, sig)` to `xmss_verify` and returns
-  `1` iff `LeanXmss.verifyWithKeccak` accepts the bytes, confined to its `7,216`-byte stack plus
+  `1` iff `LeanXmss.verify` accepts the bytes, confined to its `7,216`-byte stack plus
   inputs and `.rodata`.
 - `verify_checked_invalid`: whenever `checkedErrorCode` rejects `(pk, pkLen, msg, msgLen, sig, sigLen)`,
   `xmss_verify_checked` returns the exact error code (`2..7`) in `X0` with zero data-memory
   accesses (empty confined memory) and full ABI register preservation.
 - `verify_checked_valid_confined`: whenever `checkedErrorCode` accepts, `xmss_verify_checked`
-  calls `xmss_verify` and returns `0` iff `LeanXmss.verifyWithKeccak` accepts else `1`, confined
+  calls `xmss_verify` and returns `0` iff `LeanXmss.verify` accepts else `1`, confined
   to its `7,216`-byte stack plus inputs and `.rodata`.
 -/
 

@@ -160,7 +160,7 @@ One job, which `lean.yml` calls (job `lean-sig-asm-formalization`, on every push
 4. `lake build` in `formal/Proofs/elf` and `formal/Proofs/lean_sig_asm`, with `SphincsAsmWitness`, `XmssAsmWitness` and the executables, then `lakefile-scan.py` again over the fetched packages;
 5. `check-xmss-bytes-kat`;
 6. the axiom footprint of every declaration of the shared trees and of the end theorems and witnesses of both schemes on both architectures;
-7. `rustc/ingest/wrappers.sh --check` and `rustc/ingest/faithful.sh`;
+7. `ingest/wrappers.sh --check` and `ingest/faithful.sh`;
 8. `run/test-gates-mutation-xmss.sh` and `run/xmss-check.sh`;
 9. `formal/tools/kernel-replay.sh formal/Proofs/elf formal/Proofs/lean_sig_asm`, only when the caller asks (`lean.yml`'s nightly and manual runs);
 10. `run/empirical-check.sh --callers native,go`, skipped when a run that passed had the same inputs (the nightly and the releases always run it);

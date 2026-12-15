@@ -82,7 +82,7 @@ theorem digestInt_toNat (bytes : List UInt8) (hl : bytes.length ≤ 7) {bits : N
 /-- **`digest_fields`' index** is the statement's. -/
 theorem digestFields_index (d : List UInt8) (hd : d.length = 32) :
     (digestFields d).1.toNat =
-      _root_.Sphincs.toNat ((d.drop 22).take 4) % 2 ^ 25 * 2 ^ 5 + (d.getD 26 0).toNat % 2 ^ 5 := by
+      _root_.HashSig.ofBigEndian ((d.drop 22).take 4) % 2 ^ 25 * 2 ^ 5 + (d.getD 26 0).toNat % 2 ^ 5 := by
   have h4 : slice d 22 4 = (d.drop 22).take 4 := rfl
   have hs1 : slice d 26 1 = [d[26]'(by omega)] := by
     apply List.ext_getElem (by simp [slice]; omega)
@@ -90,6 +90,7 @@ theorem digestFields_index (d : List UInt8) (hd : d.length = 32) :
     have : i = 0 := by simpa using h2
     subst this
     simp [slice]
+  have hl4 : ((d.drop 22).take 4).length = 4 := by simp; omega
   have htree := digestInt_toNat (slice d 22 4) (by simp [slice]) (bits := 25) (by omega)
   have hleaf := digestInt_toNat (slice d 26 1) (by simp [slice]) (bits := 5) (by omega)
   have hb : (d.getD 26 0) = d[26]'(by omega) := by
@@ -98,11 +99,11 @@ theorem digestFields_index (d : List UInt8) (hd : d.length = 32) :
   simp only
   rw [UInt64.toNat_or, UInt64.toNat_shiftLeft, htree, hleaf, hb, h4]
   simp only [UInt64.reduceToNat, Nat.reduceMod, Nat.shiftLeft_eq]
-  have hl : _root_.Sphincs.toNat (slice d 26 1) = d[26].toNat := by
+  have hl : _root_.HashSig.ofBigEndian (slice d 26 1) = d[26].toNat := by
     rw [hs1]
     simp [_root_.HashSig.ofBigEndian]
   rw [hl, Nat.mod_eq_of_lt (by
-      have := Nat.mod_lt (_root_.Sphincs.toNat ((d.drop 22).take 4)) (show 0 < 2 ^ 25 by positivity)
+      have := Nat.mod_lt (_root_.HashSig.ofBigEndian ((d.drop 22).take 4)) (show 0 < 2 ^ 25 by positivity)
       omega), Nat.or_comm,
     lor_eq_add (n := 5) (Nat.mod_lt _ (by positivity)) (Dvd.intro_left _ rfl)]
   omega
@@ -134,30 +135,29 @@ theorem bit_toNat (b : UInt8) {k : Nat} (hk : k < 8) :
 theorem byte_bit (X : Nat) {s : Nat} (hs : s < 8) : X % 256 / 2 ^ s % 2 = X / 2 ^ s % 2 := by
   interval_cases s <;> omega
 
-/-- **`digest_fields`' `bit`** `p` is bit `p` of the statement's number of the first 22 bytes. -/
-theorem digestBit_eq (d : List UInt8) (hd : d.length = 32) {p : Nat} (hp : p < 176) :
-    digestBit d p = _root_.Sphincs.toNat (d.take 22) / 2 ^ (175 - p) % 2 := by
-  have hb := toNat_div_mod (d.take 22) (L := 22) (by simp; omega) (q := p / 8) (by simp; omega)
-  rw [List.getElem_take] at hb
-  have hs : 175 - p = 8 * (22 - 1 - p / 8) + (7 - p % 8) := by omega
+/-- **`digest_fields`' `bit`** `p` is bit `p` of the statement's number of the digest, the most
+significant first. -/
+theorem digestBit_eq (d : List UInt8) (hd : d.length = 32) {p : Nat} (hp : p < 256) :
+    digestBit d p = _root_.HashSig.ofBigEndian d / 2 ^ (255 - p) % 2 := by
+  have hb := ofBigEndian_div_mod d hd (q := p / 8) (by omega)
+  have hs : 255 - p = 8 * (32 - 1 - p / 8) + (7 - p % 8) := by omega
   rw [digestBit, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some,
     bit_toNat _ (by omega : 7 - p % 8 < 8), hs, pow_add, pow_mul, ← Nat.div_div_eq_div_mul,
     show (2 : Nat) ^ 8 = 256 from rfl, ← hb, byte_bit _ (by omega)]
 
-/-- **`digest_fields`' FORS leaves** are the statement's: the first 16 digits of 10 bits of the
+/-- **`digest_fields`' FORS leaves** are the statement's: the first 17 digits of 10 bits of the
 digest. -/
 theorem digestFields_leaves (d : List UInt8) (hd : d.length = 32) :
-    (digestFields d).2 = (List.range 17).map fun c ↦
-      _root_.Sphincs.toNat (d.take 22) / 2 ^ (176 - 10 * (c + 1)) % 2 ^ 10 := by
-  apply List.ext_getElem (by simp [digestFields])
+    (digestFields d).2 = _root_.HashSig.base2b d 10 17 := by
+  apply List.ext_getElem (by simp [digestFields, _root_.HashSig.base2b])
   intro c h1 h2
-  have hc : c < 17 := by simpa using h2
-  simp only [digestFields, List.getElem_map, List.getElem_range]
+  have hc : c < 17 := by simpa [_root_.HashSig.base2b] using h2
+  simp only [digestFields, _root_.HashSig.base2b, hd, List.getElem_map, List.getElem_range]
   have hbit : ∀ j, j < 10 → digestBit d (10 * c + j) =
-      _root_.Sphincs.toNat (d.take 22) / 2 ^ ((175 - 10 * c) - j) % 2 := fun j hj ↦ by
-    rw [digestBit_eq d hd (by omega), show 175 - (10 * c + j) = 175 - 10 * c - j by omega]
-  rw [List.foldl_ext _ (fun v j ↦ 2 * v + _root_.Sphincs.toNat (d.take 22) / 2 ^ ((175 - 10 * c) - j) % 2) 0 ?_]
-  · rw [foldl_bits _ _ 10 (by omega), show 175 - 10 * c + 1 - 10 = 176 - 10 * (c + 1) by omega]
+      _root_.HashSig.ofBigEndian d / 2 ^ ((255 - 10 * c) - j) % 2 := fun j hj ↦ by
+    rw [digestBit_eq d hd (by omega), show 255 - (10 * c + j) = 255 - 10 * c - j by omega]
+  rw [List.foldl_ext _ (fun v j ↦ 2 * v + _root_.HashSig.ofBigEndian d / 2 ^ ((255 - 10 * c) - j) % 2) 0 ?_]
+  · rw [foldl_bits _ _ 10 (by omega), show 255 - 10 * c + 1 - 10 = 8 * 32 - 10 * (c + 1) by omega]
   · intro v j hj
     rw [List.mem_range] at hj
     rw [hbit j hj, shift_or_bit _ (Nat.mod_lt _ (by omega))]

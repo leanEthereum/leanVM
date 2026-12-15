@@ -6,7 +6,7 @@ the addresses of `xmss_verify`, its six callees (`memcpy`, `memset`, `keccak_f`,
 AArch64 the framed context), and emits a module that instantiates
 `NativeRustc{X64,Arm}.XmssVerifier.verify_correct` and `verify_confined` on that ELF, with the
 non-vacuity cases of `elf_witness.py`. The sizes come from the statements of the end theorems
-(`XmssAsm/Statement/{Sizes,X64,Arm}.lean`).
+(`formal/Bridge/XmssAsm/Statement/{Sizes,X64,Arm}.lean`).
 """
 
 import importlib.util
@@ -276,7 +276,7 @@ XMSS = dict(
 
 def lean_sizes(S, arch):
     """The stack and input sizes, read from the end theorems' statements."""
-    stmt = pathlib.Path(__file__).resolve().parents[1] / "XmssAsm" / "Statement"
+    stmt = pathlib.Path(__file__).resolve().parents[3] / "Bridge" / "XmssAsm" / "Statement"
 
     def nat(file, pattern):
         text = (stmt / file).read_text()

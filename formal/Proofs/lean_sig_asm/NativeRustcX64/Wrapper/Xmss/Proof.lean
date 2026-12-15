@@ -13,7 +13,7 @@ Composes the symbolically executed wrapper blocks (`NativeRustcX64.Wrapper.Xmss.
 `zmms`/`df` preservation across any `Host` via `stripZmmsDfHost` + `Eventually.lift_stripZmmsDf`:
 
 - `verify_bool_confined`: `xmss_verify_bool` forwards `(pk, msg, sig)` to `xmss_verify`
-  and returns `1` iff `LeanXmss.verifyWithKeccak` accepts the bytes, confined to its
+  and returns `1` iff `LeanXmss.verify` accepts the bytes, confined to its
   `7,344`-byte stack (+ 8 B return address), inputs, `.rodata`, and GOT slots
   `["xmss_verify", "memcpy", "memset"]`.
 - `verify_checked_invalid`: whenever `checkedErrorCode` rejects `(pk, pkLen, msg, msgLen, sig, sigLen)`,
@@ -21,7 +21,7 @@ Composes the symbolically executed wrapper blocks (`NativeRustcX64.Wrapper.Xmss.
   8-byte return address at `RSP` (zero input or stack reads/writes) with full ABI, `zmms`, and `df`
   preservation.
 - `verify_checked_valid_confined`: whenever `checkedErrorCode` accepts, `xmss_verify_checked`
-  calls `xmss_verify` and returns `0` iff `LeanXmss.verifyWithKeccak` accepts else `1`, confined
+  calls `xmss_verify` and returns `0` iff `LeanXmss.verify` accepts else `1`, confined
   to its `7,344`-byte stack (+ 8 B return address), inputs, `.rodata`, and GOT slots.
 -/
 

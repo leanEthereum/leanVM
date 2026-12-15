@@ -2,6 +2,7 @@ module
 
 public import NativeRustcX64.XmssVerify.Parse.Env
 public import NativeRustcX64.XmssVerify.Parse.Exec
+public import NativeRustc.Digest
 
 /-!
 # The parse, part 1: the prologue (`b0`, x86-64)

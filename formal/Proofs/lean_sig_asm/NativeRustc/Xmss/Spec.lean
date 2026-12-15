@@ -59,7 +59,7 @@ theorem digestInput_eq (R P root : List UInt8) (msg : _root_.HashSig.Message) (e
 /-- **`wots_leaf`'s leaf is the statement's one-time leaf** of key `e`, and nothing exactly when the
 statement's digits are no codeword. -/
 theorem wotsLeaf_eq (P root R : List UInt8) (e : Nat) (msg : _root_.HashSig.Message)
-    (values : List (List UInt8)) (hv : values.length = 72) :
+    (values : List (List UInt8)) (hv : values.length = 80) :
     wotsLeaf P root e.toUInt32 msg.bytes.toList R values =
       let x := _root_.HashSig.base2b (_root_.HashSig.keccak (_root_.LeanXmss.digestInput R P root msg e))
         2 _root_.LeanXmss.chainCount
@@ -84,7 +84,7 @@ theorem wotsLeaf_eq (P root R : List UInt8) (e : Nat) (msg : _root_.HashSig.Mess
         chainEnds P e.toUInt32 D values := by
       apply List.ext_getElem (by simp [chainEnds, hv])
       intro i h1 h2
-      have hi : i < 72 := by simpa [chainEnds] using h2
+      have hi : i < 80 := by simpa [chainEnds] using h2
       have hi' : i < values.length := by omega
       simp only [chainEnds, List.getElem_map, List.getElem_zipIdx, List.getElem_range,
         chain_eq, hget, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi',

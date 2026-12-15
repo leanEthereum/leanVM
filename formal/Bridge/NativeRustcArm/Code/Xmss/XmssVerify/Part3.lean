@@ -6,7 +6,7 @@ public meta import Bridge.RustcIngest.Arm
 /-!
 # Ingested rustc code: `NativeRustcArm/Code/Xmss/XmssVerify/Part3.lean`
 
-Written by `rustc/ingest/wrappers.sh`. `ingest_arm` elaborates this module's declarations from
+Written by `Proofs/lean_sig_asm/ingest/wrappers.sh`. `ingest_arm` elaborates this module's declarations from
 committed rustc assembly. `wrappers.sh --check` fails when this file is stale.
 -/
 

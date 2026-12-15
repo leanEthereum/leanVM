@@ -6,7 +6,7 @@ public import NativeRustc.Xmss.Spec
 # `xmss_verify` is leanXMSS verification
 
 The Rust model of `xmss_verify` on raw byte buffers (`xmssVerifyBytes`) is the statement's
-verification for every 36-byte key, 36-byte message and 1894-byte signature
+verification for every 40-byte key, 40-byte message and 2264-byte signature
 (`xmssVerifyBytes_eq_verify`): the parsed signature's fields are the statement's, slices of the
 bytes (`fromBytes_chainValues`, `fromBytes_path`).
 -/
@@ -44,11 +44,11 @@ theorem fromBytes_path (sig : Vector UInt8 _root_.LeanXmss.signatureByteCount) :
 
 /-- **`xmss_verify` is leanXMSS verification**: on the raw bytes of a key, a message and a
 signature, the Rust model is the statement's `verify`. -/
-theorem xmssVerifyBytes_eq_verify (pk msg : Vector UInt8 36)
+theorem xmssVerifyBytes_eq_verify (pk msg : Vector UInt8 40)
     (sig : Vector UInt8 _root_.LeanXmss.signatureByteCount) :
     xmssVerifyBytes pk.toList msg.toList sig.toList =
       _root_.LeanXmss.verify ⟨pk⟩ ⟨msg⟩ ⟨sig⟩ := by
-  have hlen : sig.toList.length = 1894 := Vector.length_toList.trans rfl
+  have hlen : sig.toList.length = 2264 := Vector.length_toList.trans rfl
   have he : (Signature.fromBytes sig.toList).leafIndex =
       (⟨sig⟩ : _root_.LeanXmss.Signature).leafIndex.toUInt32 := by
     simp only [Signature.fromBytes, u32Of, _root_.LeanXmss.Signature.leafIndex, ofBigEndian_reverse,
@@ -60,11 +60,11 @@ theorem xmssVerifyBytes_eq_verify (pk msg : Vector UInt8 36)
       show (256 : Nat) ^ 4 = 2 ^ 32 by norm_num] at this
   have hrand : (Signature.fromBytes sig.toList).randomizer =
       (⟨sig⟩ : _root_.LeanXmss.Signature).randomizer := rfl
-  have hv : (⟨sig⟩ : _root_.LeanXmss.Signature).chainValues.length = 72 := by
+  have hv : (⟨sig⟩ : _root_.LeanXmss.Signature).chainValues.length = 80 := by
     simp [_root_.LeanXmss.Signature.chainValues, _root_.HashSig.chunks]
     rfl
-  have hroot : pk.toList.take 18 = (⟨pk⟩ : _root_.LeanXmss.PublicKey).root := rfl
-  have hpar : pk.toList.drop 18 = (⟨pk⟩ : _root_.LeanXmss.PublicKey).parameter := rfl
+  have hroot : pk.toList.take 20 = (⟨pk⟩ : _root_.LeanXmss.PublicKey).root := rfl
+  have hpar : pk.toList.drop 20 = (⟨pk⟩ : _root_.LeanXmss.PublicKey).parameter := rfl
   have hmsg : msg.toList = (⟨msg⟩ : _root_.HashSig.Message).bytes.toList := rfl
   unfold xmssVerifyBytes verify _root_.LeanXmss.verify
   simp only [PublicKey.fromBytes, he, hrand, fromBytes_chainValues, fromBytes_path, hroot, hpar]

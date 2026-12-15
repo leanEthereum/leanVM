@@ -26,7 +26,7 @@ public import Elf.Arm.Restrict
 `Hasher::finalize`, `keccak256::hash`) as the host's program: from `xmss_verify`'s entry on raw byte
 buffers `pk` (40 bytes at X0), `msg` (40 bytes at X1) and `sig` (2264 bytes at X2), with its ABI stack,
 the round constants and the first 16 bytes of the framed context in place, the machine returns
-`LeanXmss.verifyWithKeccak` of the bytes in X0 and preserves its callee-saved registers, SP and
+`LeanXmss.verify` of the bytes in X0 and preserves its callee-saved registers, SP and
 every byte outside its stack (`verify_correct`). `verify_confined` removes every data-memory byte
 outside the stated regions.
 

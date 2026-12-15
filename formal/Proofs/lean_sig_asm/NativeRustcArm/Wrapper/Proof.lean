@@ -11,13 +11,13 @@ Composes the symbolically executed wrapper blocks (`NativeRustcArm.Wrapper.Exec`
 `NativeRustcArm.SphincsVerifier.verify_confined` via `Eventually.frame_restrict`:
 
 - `verify_bool_confined`: `sphincs_verify_bool` forwards `(pk, msg, sig)` to `sphincs_verify`
-  and returns `1` iff `Sphincs.verifyWithKeccak` accepts the input bytes, confined to its
+  and returns `1` iff `Sphincs.verify` accepts the input bytes, confined to its
   `wrapperStackSize`-byte stack plus inputs and `.rodata`.
 - `verify_checked_invalid`: whenever `checkedErrorCode` rejects `(pk, pkLen, msg, msgLen, sig, sigLen)`,
   `sphincs_verify_checked` returns the exact error code (`2..7`) in `X0` with zero data-memory
   accesses (empty confined memory) and full ABI register preservation.
 - `verify_checked_valid_confined`: whenever `checkedErrorCode` accepts, `sphincs_verify_checked`
-  calls `sphincs_verify` and returns `0` iff `Sphincs.verifyWithKeccak` accepts else `1`, confined
+  calls `sphincs_verify` and returns `0` iff `Sphincs.verify` accepts else `1`, confined
   to its `wrapperStackSize`-byte stack plus inputs and `.rodata`.
 -/
 

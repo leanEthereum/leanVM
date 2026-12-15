@@ -25,7 +25,7 @@ public import Bridge.SphincsAsm.Statement.Arm
 `keccak_f`, `Hasher::update`, `Hasher::finalize`, `keccak256::hash`) as the host's program: from
 `sphincs_verify`'s entry on raw byte buffers `pk` (40 bytes at X0), `msg` (40 bytes at X1) and `sig`
 (6772 bytes at X2), with its ABI stack, round constants and the framed context `FRAME` in place,
-the machine returns `Sphincs.verifyWithKeccak` of the bytes in X0 and preserves its callee-saved
+the machine returns `Sphincs.verify` of the bytes in X0 and preserves its callee-saved
 registers, SP and every byte outside its stack
 (`NativeRustc.Sphincs.sphincsVerifyBytes_eq_verify` connects the byte model to that
 Statement specification for every input). `verify_confined` removes every data-memory byte outside
