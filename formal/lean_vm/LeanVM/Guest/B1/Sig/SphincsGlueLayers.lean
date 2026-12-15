@@ -45,7 +45,7 @@ theorem spg_slBytes {rd : Reader} {ρ' : LName → E} (hr : ImageReader rd) (hb 
     (h : Cmd.SatList rd ρ' spLayerRef.body) : SlBytes ρ' := by
   simp only [spLayerRef, Cmd.satList_append, Cmd.satList_unroll, Cmd.satList_cons, Cmd.satList_nil,
     and_true] at h
-  obtain ⟨⟨⟨⟨hc, -⟩, -⟩, -⟩, -⟩ := h
+  obtain ⟨⟨⟨⟨⟨hc, -⟩, -⟩, -⟩, -⟩, -⟩ := h
   intro j hj
   have := hc j (Nat.zero_le _) hj
   simp only [slByte, Cmd.satList_cons, Cmd.satList_nil, and_true] at this

@@ -128,7 +128,7 @@ theorem spBeWord_lt (v : ℕ) : spBeWord v < 2 ^ 80 := by
   unfold spBeWord
   omega
 
-theorem xor_mul_two_pow (a b s : ℕ) : (a ^^^ b) * 2 ^ s = a * 2 ^ s ^^^ b * 2 ^ s := by
+theorem spp_xor_mul_two_pow (a b s : ℕ) : (a ^^^ b) * 2 ^ s = a * 2 ^ s ^^^ b * 2 ^ s := by
   simp only [← Nat.shiftLeft_eq, Nat.shiftLeft_xor_distrib]
 
 /-- Four bytes at their places. -/
@@ -145,7 +145,7 @@ theorem pack4_xor {x3 x2 x1 x0 y3 y2 y1 y0 : ℕ} (hx3 : x3 < 256) (hx2 : x2 < 2
       two_pow_mul_xor (by omega)
     rw [mul_comm a2, mul_comm a1, mul_comm a0, s1, s2, s3]
     omega
-  have hs := xor_mul_two_pow
+  have hs := spp_xor_mul_two_pow
   rw [pk _ _ _ _ hx3 hx2 hx1, pk _ _ _ _ hy3 hy2 hy1, pk _ _ _ _ (Nat.xor_lt_two_pow (n := 8) hx3 hy3)
     (Nat.xor_lt_two_pow (n := 8) hx2 hy2) (Nat.xor_lt_two_pow (n := 8) hx1 hy1), hs, hs, hs]
   ac_rfl
@@ -160,7 +160,7 @@ theorem spBeWord_xor (a b : ℕ) : spBeWord (a ^^^ b) = spBeWord a ^^^ spBeWord 
   rw [spBeWord_eq, spBeWord_eq, spBeWord_eq, h 24, h 16, h 8, h0, pack4_xor (Nat.mod_lt _ (by omega))
     (Nat.mod_lt _ (by omega)) (Nat.mod_lt _ (by omega)) (Nat.mod_lt _ (by omega)) (Nat.mod_lt _ (by omega))
     (Nat.mod_lt _ (by omega))]
-  rw [mul_comm (2 ^ 48), mul_comm (2 ^ 48), mul_comm (2 ^ 48), xor_mul_two_pow]
+  rw [mul_comm (2 ^ 48), mul_comm (2 ^ 48), mul_comm (2 ^ 48), spp_xor_mul_two_pow]
 
 end
 end LeanVM.Guest.B1.Sig
