@@ -1448,7 +1448,7 @@ fn forged_da_hints_are_rejected() {
         OutputClaims::All,
     )
     .unwrap();
-    let forgeries: [(Forgery, bool); 4] = [
+    let forgeries: [(Forgery, bool); 5] = [
         (
             Box::new(|hints: &mut Hints| hints.entry_mut("child_da", 0)[0] += F192::ONE),
             false,
@@ -1463,6 +1463,10 @@ fn forged_da_hints_are_rejected() {
         ),
         (
             Box::new(|hints: &mut Hints| hints.entry_mut("da_challenge", 0)[0] += F192::ONE),
+            true,
+        ),
+        (
+            Box::new(|hints: &mut Hints| hints.entry_mut("da_n_blobs", 0)[0] = count(0)),
             true,
         ),
     ];
@@ -1710,6 +1714,21 @@ fn guest_column_selectors_match_native_eq() {
     }
 }
 
+/// A node child whose deferred value is altered is refused like a leaf's.
+#[test]
+fn a_node_child_with_a_forged_deferred_value_is_refused() {
+    let signers = get_signers::<StableProver>(3 * SMALL_LEAF_SIZE);
+    let leaf = |i: usize| prove(&[], &signers[i * SMALL_LEAF_SIZE..(i + 1) * SMALL_LEAF_SIZE], &[]);
+    let (a, b, c) = (leaf(0), leaf(1), leaf(2));
+    let mut node = prove(&[a, b], &[], &[]);
+    node.1.defer.bytecode_value += F192::ONE;
+    assert!(!node.1.verify(&node.0));
+    assert_eq!(
+        aggregate(&[node, c], vec![], vec![], None, OutputClaims::All).err(),
+        Some(AggregateError::InvalidChild)
+    );
+}
+
 /// The right leaf holds more claims than one loop frame of its list hashes
 /// ([`CLAIM_GROUP`]), so both that leaf and the parent rebuilding it run the
 /// list's group loop and then a partial last group, while the left leaf's list is
@@ -1737,6 +1756,11 @@ fn aggregate_two_to_one() {
     let mut long = left.clone();
     long.1.proof.push(0);
     assert_eq!(node_of(long), Some(AggregateError::InvalidChild));
+    // A flipped bit of a child's deferred value, which `verify` refuses.
+    let mut forged = left.clone();
+    forged.1.defer.bytecode_value += F192::ONE;
+    assert!(!forged.1.verify(&forged.0));
+    assert_eq!(node_of(forged), Some(AggregateError::InvalidChild));
     // A flipped byte of the closing sumcheck, the last scalar, then of the final Merkle opening, which the openings
     // after the scalars put first: the replay walks it, the guest refuses.
     let summary = replay(&left);
@@ -3075,6 +3099,14 @@ fn malformed_raw_signatures_are_errors() {
     bytes[4..4 + lean_xmss::internals::RANDOMIZER_LEN].copy_from_slice(&randomizer);
     let xmss = vec![(pk, message, LeanXmssSignature::from_bytes(&bytes))];
 
+    // A valid codeword with a flipped chain-value byte, right after the leaf index and the randomizer.
+    let (pk, message, signature) = get_signers::<StableProver>(1).remove(0);
+    let mut bytes = signature.to_bytes();
+    bytes[4 + lean_xmss::internals::RANDOMIZER_LEN] ^= 1;
+    let signature = LeanXmssSignature::from_bytes(&bytes);
+    assert!(!lean_xmss::verify(&pk, &message, &signature));
+    let flipped = vec![(pk, message, signature)];
+
     let (public_key, signed, signature) = get_lean_sphincs_signers::<StableProver>(1).pop().expect("one signer");
     // The bottom layer's counter follows the randomizer and the FORS openings.
     let mut bytes = signature.to_bytes();
@@ -3084,7 +3116,7 @@ fn malformed_raw_signatures_are_errors() {
     assert!(!lean_sphincs::verify(&public_key, &signed, &signature));
     let sphincs = vec![(public_key, signed, signature)];
 
-    for (xmss, sphincs) in [(xmss, vec![]), (vec![], sphincs)] {
+    for (xmss, sphincs) in [(xmss, vec![]), (flipped, vec![]), (vec![], sphincs)] {
         assert_eq!(
             aggregate(&[], xmss, sphincs, None, OutputClaims::All).err(),
             Some(AggregateError::InvalidSignature)
