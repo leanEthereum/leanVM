@@ -97,7 +97,7 @@ theorem rawX_stepP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrx X cv tb 
     congr 1; simp only [claimCells]; ring
   have hv := D.verify i hi
   have hc : ∀ k < 5, LoadHolds rd (l2σ rd i nrx X cv tb (D.slot i) Sig.xSigner) k
-      ((cellsOfBytes (Node.LeanXmssClaim.bytes (D.pk i, D.msg i))).getD k 0) := by
+      ((Prover.cellsOfBytes (Node.LeanXmssClaim.bytes (D.pk i, D.msg i))).getD k 0) := by
     intro k hk
     have := D.claim rd hl hL i hi k hk
     rw [Node.LeanXmssClaim.toList_toClaim] at this
