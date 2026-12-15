@@ -103,11 +103,11 @@ def childR : R Child := do
 
 def fnDig {n : Nat} (xs : List HashSig.Digest) : Fin n → HashSig.Digest := fun i => xs.getD i 0
 
-/-- A leanXMSS signature's leaf index and fields. -/
-def xmssSigR : R (LeanXmss.LeafIndex × LeanXmss.SignatureFields) := do
+/-- A leanXMSS signature's fields, the leaf index first. -/
+def xmssSigR : R LeanXmss.SignatureFields := do
   let index ← nat
-  return (⟨index % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩, ⟨← digR, fnDig (← many digR),
-    fnDig (← many digR)⟩)
+  return ⟨⟨index % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩, ← digR, fnDig (← many digR),
+    fnDig (← many digR)⟩
 
 /-- A leanSPHINCS signature's bytes, as the signature lays them out: the randomizer, each FORS tree's
 secret and path, then each layer's counter (big-endian), chain values and path. -/
@@ -126,11 +126,11 @@ def signatureR {Fields Signature : Type} (toBytes : Fields → List UInt8)
   let some s := ofBytes? bytes | throw s!"a signature of {bytes.length} bytes is of the wrong length"
   return s
 
-/-- A raw leanXMSS signature with its claim and leaf index. -/
-def rawXmssR : R (LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature) := do
+/-- A raw leanXMSS signature with its claim. -/
+def rawXmssR : R (LeanXmssClaim × LeanXmss.Signature) := do
   let claim ← claimR LeanXmss.PublicKey.ofBytes?
-  let (index, fields) ← xmssSigR
-  return (claim, index, ← signatureR LeanXmss.SignatureFields.toBytes LeanXmss.Signature.ofBytes? fields)
+  let fields ← xmssSigR
+  return (claim, ← signatureR LeanXmss.SignatureFields.toBytes LeanXmss.Signature.ofBytes? fields)
 
 /-- A raw leanSPHINCS signature with its claim. -/
 def rawSphincsR : R (LeanSphincsClaim × Sphincs.Signature) := do
