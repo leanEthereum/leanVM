@@ -53,9 +53,6 @@ leanVM is designed for security:
 - leanVM is not yet stable
 - Formal statements are still under review
 - The Lean statements only describe the spec. Proving the Rust implem is faithful to the spec is still WIP.
-- The unforgeability of leanXMSS and leanSPHINCS is proved in their own repositories ([lean-xmss](https://github.com/ethereum/lean-xmss), [lean-sphincs](https://github.com/ethereum/lean-sphincs)), not in `formal/`. Nothing here proves that `formal/Statement/LeanXmss.lean` and `formal/Statement/LeanSphincs.lean` are the schemes those theorems are about: only known answers and reference vectors tie them.
-- A pruned leanXMSS key (`LeanXmssExpandedSecretKey::pruned`, which the benchmarks and the tests sign with) is not the specification's key: its public key differs.
-- The leanSPHINCS signer does not count a key's signing requests: keeping them within `SIGNATURE_LIMIT` is the caller's task.
 
 **leanVM is not (yet) production ready.**
 
