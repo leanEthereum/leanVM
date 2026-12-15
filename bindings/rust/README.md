@@ -1,6 +1,6 @@
 # lean-pq
 
-The Rust facade that the Python, Node.js, Java, Go, Zig and Nim bindings wrap: leanXMSS and leanSPHINCS signatures, their aggregation, and the consensus VRF tree. It is internal and unpublished; Rust code uses [`lean_vm`](../README.md#install) directly.
+The Rust facade that the Python, Node.js, Java, .NET, Go, Zig and Nim bindings wrap: leanXMSS and leanSPHINCS signatures, their aggregation, and the consensus VRF tree. It is internal and unpublished; Rust code uses [`lean_vm`](../README.md#install) directly.
 
 ## Sign and verify
 
@@ -19,9 +19,8 @@ sphincs_key.public_key().verify(&message, &signature)?;
 # Ok::<(), lean_pq::Error>(())
 ```
 
-- Public keys and messages are 40 bytes; secret keys (a seed) are 32.
-- A leanXMSS signature's bytes (`to_bytes()`, 2264) start with its leaf index, a little-endian `u32`: `xmss::Signature::from_bytes(&bytes)` decodes them and `leaf_index()` returns it.
-- leanXMSS is stateful: a key has `2^32` leaf indices and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
+- Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, little-endian, which `xmss::Signature::leaf_index()` returns.
+- leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `from_seed`, `from_bytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `xmss::SecretKey::pruned(seed, first..=last)` builds a key over those leaf indices only, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range are errors.
 - leanSPHINCS is stateless; a key signs at most `sphincs::SIGNATURE_LIMIT` (130,687) messages. Building a key (`generate`, `from_seed`, `from_bytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations, and each `sign` hashes them again, before the signature's own hashing.
@@ -82,4 +81,4 @@ cargo test --release -p lean-pq
 
 ## License
 
-MIT OR Apache-2.0
+MIT or Apache-2.0, at your option.
