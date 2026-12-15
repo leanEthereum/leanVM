@@ -98,21 +98,12 @@ section
 variable {r : Run} [Labels]
 
 omit [Labels] in
-theorem penv_base0 (m : MachineData) (rs : List (BitVec 64 × Nat)) :
-    (penv r m rs).base 0 = r.base := rfl
-
-omit [Labels] in
 theorem penv_regions0 (m : MachineData) (rs : List (BitVec 64 × Nat)) :
     (penv r m rs).regions[0]? = some (r.base, 5184) := rfl
 
 theorem eval_ptr0' (m : MachineData) (rs : List (BitVec 64 × Nat)) (o : Nat) :
     (Sym.ptr 0 o).eval (penv r m rs) = r.off o := by
   simp only [Sym.eval, Run.off, BitVec.ofInt_natCast]
-  rfl
-
-theorem eval_ptr1 (m : MachineData) (a : BitVec 64) (n o : Nat) :
-    (Sym.ptr 1 o).eval (penv r m [(a, n)]) = a + BitVec.ofNat 64 o := by
-  simp only [Sym.eval, BitVec.ofInt_natCast]
   rfl
 
 /-- A register holding the frame's byte `o`, as the piece's pointer. -/

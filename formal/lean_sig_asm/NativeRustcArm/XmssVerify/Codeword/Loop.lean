@@ -63,11 +63,6 @@ theorem wordAt_kept (hpre : r.Pre) {m m' : MachineData} {S : SState}
   r.bytesAt_kept hpre hm hwf (by rw [length_wordBytes]; exact ho) h
     (by rw [length_wordBytes]; exact hn)
 
-omit [Labels] in
-/-- The executor's environment's registers. -/
-theorem env_regs (m : MachineData) (y : XReg) : (r.env m).regs y = (m.regs.getXReg y).toBitVec :=
-  rfl
-
 /-- **Turn `j`'s digits**: the four bytes at `3264 + 4 j` are the digits `4 j .. 4 j + 3`. -/
 theorem digits_turn {m m' : MachineData} {S : SState} (hm : Match (r.env m) S m') {j : Nat}
     (hj : j < 18) (hS : S.mem = loopWrites j) (hD : BytesAt m.dmem (r.off 4744) r.digest) :

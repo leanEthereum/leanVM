@@ -81,12 +81,6 @@ theorem foldUpTo_succ (leaf : List UInt8) (z : Nat) :
     r.foldUpTo leaf (z + 1) = r.foldStep (r.foldUpTo leaf z) z := by
   simp only [Run.foldUpTo, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
-theorem length_foldUpTo {leaf : List UInt8} (hl : leaf.length = 18) (z : Nat) :
-    (r.foldUpTo leaf z).length = 18 := by
-  cases z with
-  | zero => exact hl
-  | succ z => rw [foldUpTo_succ]; exact length_foldStep r _ _
-
 /-- **The root** is the fold after the path's 32 levels. -/
 theorem root_eq (leaf : List UInt8) : root r.pp r.e r.sig.path leaf = r.foldUpTo leaf 32 := by
   unfold root pathFold

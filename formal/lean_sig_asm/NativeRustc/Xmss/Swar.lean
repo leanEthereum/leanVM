@@ -239,30 +239,6 @@ theorem pop_lanes : ∀ {m : Nat} {f : Nat → Nat}, (∀ j < m, f j < 256) →
         simp only [decide_eq_decide]; omega
       rw [h1, h2, h3]
 
-/-- The count over `w + n` bits of `2 ^ w h + l` is `l`'s over `w` and `h`'s over `n`. -/
-theorem pop_split {w h l : Nat} (hl : l < 2 ^ w) (n : Nat) :
-    pop (2 ^ w * h + l) (w + n) = pop l w + pop h n := by
-  rw [pop, Finset.sum_range_add, pop, pop]
-  congr 1
-  · apply Finset.sum_congr rfl
-    intro i hi
-    rw [Finset.mem_range] at hi
-    rw [Nat.testBit_two_pow_mul_add _ hl]
-    simp [hi]
-  · apply Finset.sum_congr rfl
-    intro i _
-    rw [Nat.testBit_two_pow_mul_add _ hl]
-    simp
-
-/-- A mask of `2 ^ w h + l`. -/
-theorem and_split {w h l h' l' : Nat} (hl : l < 2 ^ w) (hl' : l' < 2 ^ w) :
-    (2 ^ w * h + l) &&& (2 ^ w * h' + l') = 2 ^ w * (h &&& h') + (l &&& l') := by
-  apply Nat.eq_of_testBit_eq
-  intro i
-  rw [Nat.testBit_and, Nat.testBit_two_pow_mul_add _ hl, Nat.testBit_two_pow_mul_add _ hl',
-    Nat.testBit_two_pow_mul_add _ (Nat.and_lt_two_pow _ hl')]
-  split <;> simp [Nat.testBit_and]
-
 /-! ## rustc's popcounts -/
 
 section
