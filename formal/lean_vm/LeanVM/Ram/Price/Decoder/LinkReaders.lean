@@ -492,8 +492,8 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
   have p5 := Nat.mul_le_mul_right (kidOutM + Dl) hs6
   have p4 := Nat.mul_le_mul_left (5 * 1086 + 4000 + claimParse + 600) (show n03 ≤ M by omega)
   have p6 := Nat.mul_le_mul_right 4900000 hraw.1
-  have p7 := Nat.mul_le_mul_right 7000000 hraw.2
-  have p8 := Nat.mul_le_mul_left (63492 + kidClaim + 7000000) (show nx + ns ≤ M by omega)
+  have p7 := Nat.mul_le_mul_right 5785000 hraw.2
+  have p8 := Nat.mul_le_mul_left (63492 + kidClaim + 5785000) (show nx + ns ≤ M by omega)
   rw [Nat.mul_comm n03] at e2
   unfold readersConst readersWord kidOutM kidClaim claimParse at *
   omega
