@@ -252,7 +252,10 @@ theorem sl_addr_shr16 {i j : ℕ} (hi : i < 256) (hj : j < 256) (hkp1 : ((ρ .kp
   rw [slAddr_eval ρ hi hj, limb_add, Parameters.K.lane_add]
   generalize ((ρ .kp).limb 1).lane = a at hkp1 ⊢
   generalize ((wordN (adrsW i j)).limb 1).lane = b at h ⊢
-  bv_decide
+  have hx : (a ^^^ b) >>> 16 = (a >>> 16) ^^^ (b >>> 16) := by
+    apply UInt64.toBitVec_inj.mp
+    simp [BitVec.ushiftRight_xor_distrib]
+  rw [hx, hkp1, h, UInt64.xor_self]
 
 /-- The cells a chain's last step writes have zero top limbs. -/
 theorem chainEndCells_limb2 (hv : ∀ j, (ρ (.vals j)).limb 2 = 0) (hst : ∀ k, ((slSt k).eval ρ).limb 2 = 0)
