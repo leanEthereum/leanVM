@@ -50,7 +50,10 @@ structure SpTabs where
 /-! ## The tables' layout -/
 
 /-- The number of `words`' entries. -/
-def spWordsSize : ℕ := 482
+def spWordsSize : ℕ := 483
+
+/-- The entry of the claim's pointer `signer`, which the decoder reads the claim's five cells at. -/
+def spSignerIdx : ℕ := 482
 
 /-- The entry of a name `main_loop3`'s reader reads: `h i` at `i`, `rnd j` at `13 + j`, `edge j` at
 `13 + j`, `hx j` at `21 + j`, `signed l j` at `35 + 2 l + j`, `bb` at `41`, `leaf l j` at
@@ -78,7 +81,8 @@ def spWordName (j : ℕ) : Option SphName :=
   else if j < 82 then some (.fsec ((j - 48) / 2) ((j - 48) % 2))
   else if j < 422 then some (.fsib ((j - 82) / 20) ((j - 82) % 20))
   else if j < 442 then some (.sib ((j - 422) / 10) ((j - 422) % 10))
-  else if j < spWordsSize then some (.sib 2 (j - 442))
+  else if j < 482 then some (.sib 2 (j - 442))
+  else if j = 482 then some .signer
   else none
 
 /-- The number of `layer`'s entries. -/
@@ -187,6 +191,9 @@ def slNameA (T : SpTabs) (τ : Val) (x : LName) : E :=
   match slNameIdx x with
   | some j => slWordA T τ j
   | none => 0
+
+/-- **The claim's pointer** the check's five cells lie at. -/
+def spSignerA (T : SpTabs) (σ : Val) : E := spWordA T σ spSignerIdx
 
 /-- **The hint's numbers** (`spHint`), off the names. -/
 def spClaimA (T : SpTabs) (σ : Val) : Sphincs.PublicKey × HashSig.Message :=
