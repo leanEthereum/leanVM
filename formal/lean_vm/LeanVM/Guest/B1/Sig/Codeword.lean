@@ -170,7 +170,7 @@ theorem sum_eOfNat192 (v : Nat → Nat) {n : Nat} (hv : ∀ g < n, v g < 256) :
     exact eOfNat192_add_shift (sumPow_lt v fun g hg => hv g (by omega))
 
 /-- A cell holding a number: its sixteen bytes. -/
-theorem cellBytes_eOfNat192 (N : Nat) :
+theorem cellBytes_eOfNat192_map (N : Nat) :
     LeanVM.Guest.Value.Keccak.cellBytes (eOfNat192 N) =
       (List.range 16).map fun k => UInt8.ofNat (N / 256 ^ k) := by
   simp only [LeanVM.Guest.Value.Keccak.cellBytes, K.toBytes, wordBytes_eq_map, eOfNat192,
@@ -194,7 +194,7 @@ theorem slotValue_eOfNat192 (N M : Nat) :
       (LeanVM.Guest.Value.Keccak.cellBytes (eOfNat192 N) ++
         LeanVM.Guest.Value.Keccak.cellBytes (eOfNat192 M)).take 20 := by
     simp [slotValue, placedBytes, keccakValueBytes, LeanVM.Guest.Value.Keccak.cellBytes]
-  rw [h, cellBytes_eOfNat192, cellBytes_eOfNat192]
+  rw [h, cellBytes_eOfNat192_map, cellBytes_eOfNat192_map]
   apply List.ext_getElem (by simp)
   intro k h1 h2
   simp only [List.length_map, List.length_range] at h2
