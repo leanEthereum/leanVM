@@ -1,22 +1,21 @@
 module
 
-public import Spec.LeanPcsVerifier
+public import Spec.Schemes.LeanPcsVerifier
 public import Spec.Prover.Run
 public import Spec.Prover.Whir
-public import Security.Probability
 
 /-!
 # The honest prover of leanPCS
 
 This file defines the honest commitment `commit` and the honest opening `prove` of leanPCS over
 a permutation `π` in any monad, Keccak-256 the sponge over `π`. It uses the notation of
-`Spec/LeanPcsVerifier.lean`. The completeness and zero-knowledge experiments give the
-permutation and the prover's coins (`sampleCommitRandomness`, `sampleProveRandomness`).
+`Spec/Schemes/LeanPcsVerifier.lean`.
 
-* **The coins.** The prover draws each word of `K` uniformly, and an element of `E` as three
-  words, lowest limb first. `commit` draws the seeds and the mask coefficients `σ` of level `0`.
-  Each code switch draws the pad `r_ood`, then the seeds and the mask coefficients of the next
-  level, and the switch into the last level also draws the mask lane `g`.
+* **The coins.** The prover's randomness is an input: `commit` takes the seeds and the mask
+  coefficients `σ` of level `0` (`LaneRandomness`), and `prove` takes, for each code switch, the
+  pad `r_ood`, the seeds and the mask coefficients of the next level, and at the switch into the
+  last level the mask lane `g` (`SwitchRandomness`). The honest prover draws each of them
+  uniformly and independently.
 * **The lanes.** Lane `u` is `[f_u | r_u | s_u | v_u]` in the weight order. Its mask `s_u` comes
   from `σ` (ZOOK Definition 6.1).
 * **The opening.** `prove` runs the prover's program beside the verifier's program, with the same
@@ -33,20 +32,6 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover
 
 /-! ## The coins -/
 
-/-- A uniform word of `K`, from one coin with `2^64` answers. -/
-def uniformWord : Rpm.Coins K := (fun i ↦ K.ofBits i.val) <$> Rpm.coin (2 ^ 64 - 1)
-
-/-- `count` draws, in order. -/
-def draws {A : Type} (count : Nat) (draw : Rpm.Coins A) : Rpm.Coins (List A) :=
-  (List.replicate count draw).mapM id
-
-/-- A uniform element `c_0 + c_1 y + c_2 y²` of `E`, its three words drawn in order. -/
-def uniformElement : Rpm.Coins E := do
-  let c0 ← uniformWord
-  let c1 ← uniformWord
-  let c2 ← uniformWord
-  return E.ofLimbs c0 c1 c2
-
 /-- **The seeds and the mask coefficients of a level** (ZOOK Definition 6.1): the `ω_i + 1` seed
 cells of each lane, and the tuple `σ = (σ_0, ..., σ_(ℓ_i))` of vectors of `p_i` cells. -/
 structure LaneRandomness (A : Type) where
@@ -61,36 +46,6 @@ structure SwitchRandomness where
   pad : List E
   nextRandomness : LaneRandomness E
   baseCaseMask : List E
-
-/-- **The sampling order of the seeds and the mask coefficients** of a level: for each seed index
-from `0` to `ω_i`, one cell for each lane in increasing lane order, then `σ_0, ..., σ_(ℓ_i)`. The
-result groups the seed cells by lane. -/
-def sampleLaneRandomness {A : Type} (level : Level) (draw : Rpm.Coins A) :
-    Rpm.Coins (LaneRandomness A) := do
-  let cells ← draws level.seedLen (draws (2 ^ level.fold) draw)
-  let sigma ← draws (level.fold + 1) (draws level.maskLen draw)
-  let seeds := (List.range (2 ^ level.fold)).map fun u ↦ cells.filterMap (·[u]?)
-  return ⟨seeds, sigma⟩
-
-/-- **The coins of `commit`**, all in `K`: the seeds and the mask coefficients of level `0`. With no
-first level the two lists are empty. -/
-def sampleCommitRandomness (shape : Shape) : Rpm.Coins (LaneRandomness K) :=
-  match ladder shape.n shape.logInvRate with
-  | some (first :: _) => sampleLaneRandomness first uniformWord
-  | _ => pure ⟨[], []⟩
-
-/-- **The coins of `prove`**: those of each code switch in order, as `SwitchRandomness` lists
-them: the `level.padLen` elements of the pad, the seeds and the mask coefficients of the next
-level, and the `next.laneLen` elements of `g` if the next level is the last. With no code switch
-the result is empty. -/
-def sampleProveRandomness (shape : Shape) : Rpm.Coins (List SwitchRandomness) :=
-  let levels := (ladder shape.n shape.logInvRate).getD []
-  (levels.zip levels.tail).zipIdx.mapM fun ((level, next), i) ↦ do
-    let pad ← draws level.padLen uniformElement
-    let nextRandomness ← sampleLaneRandomness next uniformElement
-    let baseCaseMask ← if i + 2 = levels.length then draws next.laneLen uniformElement
-      else pure []
-    return ⟨pad, nextRandomness, baseCaseMask⟩
 
 /-! ## The lanes -/
 
@@ -350,8 +305,8 @@ section Prove
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
-/-- **The honest commitment** over `π` to the words with the coins `randomness`, which
-`sampleCommitRandomness` draws with the lengths of the first level. It builds the tree of the
+/-- **The honest commitment** over `π` to the words with the coins `randomness`, of the lengths of
+the first level. It builds the tree of the
 oracle of level `0` (`encodeFirst`), and the commitment is its root with the values of the words'
 multilinear extension `f` at the two points that `n` and the root fix (`oodPointsWith`). It is none
 if the shape has no levels. -/
