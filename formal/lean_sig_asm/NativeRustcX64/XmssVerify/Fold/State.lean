@@ -100,10 +100,10 @@ def partSym (cur : Bool) (o n : Nat) : Sym :=
 
 /-- What `b53` stores at byte `o < 20` of the first child (`first`) or the second: `n` bytes of
 the current node if bit `z` is `0` and the child is the first, else of the path's node; two bytes
-through `movzwl`. -/
+through `movl`. -/
 def childSym (first : Bool) (o n : Nat) : Sym :=
   let v := Sym.ite bitC (partSym first o n) (partSym (!first) o n)
-  if n = 2 then .un .trunc .W16 (.un (.zext .W16) .W32 v) else v
+  if n = 4 then .un .trunc .W32 v else v
 
 /-- The node address's level word, `bswap(z + 1)`. -/
 def levelWord : Sym :=
