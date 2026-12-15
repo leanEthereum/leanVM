@@ -42,18 +42,18 @@ theorem codeword_eq_digitSum (d : List UInt8) :
 sum is not 160, else reaches `b10` with the digits at `2776`. -/
 theorem codeword_spec : CodewordSpec := by
   intro r hp _ hpre m h
-  obtain ⟨hF, hI, hD, h19, h24, h23, h27, h12, h448, h468⟩ := h
+  obtain ⟨hF, hI, hD, h19, h23, h24, h27, h8, h448, h468⟩ := h
   refine Eventually.mono (codeword_run r hp hpre m ⟨hF, hD, h19, h24, h27, h23⟩) fun st hst ↦ ?_
-  rcases hst with ⟨hne, hd⟩ | ⟨hs, hpc, hF', hso, hX, x10, x12, x20, x21, x25, x27, x28, x24⟩
+  rcases hst with ⟨hne, hd⟩ | ⟨hs, hpc, hF', hso, hX, x10, x12, x19, x24, x27, x26, x23⟩
   · exact .inl ⟨by rw [codeword_eq_digitSum, NativeRustcArm.Sym.ite_neg hne], hd⟩
   refine .inr ⟨digitsPre r.digest 80, by rw [codeword_eq_digitSum, NativeRustcArm.Sym.ite_pos hs], hpc,
-    length_digitsPre _ _, hF', ⟨?_, ?_⟩, hX, x28, x10, x12, x20, x21, x24, x25, x27, ?_, ?_, ?_⟩
+    length_digitsPre _ _, hF', ⟨?_, ?_⟩, hX, x26, x10, x12, x19, x23, x24, x27, ?_, ?_, ?_⟩
   · exact bytesAt_area hpre hso (by rw [length_pkB r]; omega)
       (by rw [length_pkB r]; simp only [copyAt, digitsAt]; omega) hI.1
   · exact bytesAt_area hpre hso (by rw [length_sigMem']; omega)
       (by rw [length_sigMem']; simp only [copyAt, digitsAt]; omega) hI.2
-  · exact bytesAt_area hpre hso (by rw [length_u32Bytes]; omega)
-      (by rw [length_u32Bytes]; simp only [copyAt, digitsAt]; omega) h12
+  · exact bytesAt_area hpre hso (by rw [length_wordBytes]; omega)
+      (by rw [length_wordBytes]; simp only [copyAt, digitsAt]; omega) h8
   · exact bytesAt_area hpre hso (by rw [length_wordBytes]; omega)
       (by rw [length_wordBytes]; simp only [copyAt, digitsAt]; omega) h448
   · exact bytesAt_area hpre hso (by rw [length_be32]; omega)
