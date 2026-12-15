@@ -150,12 +150,12 @@ pub(crate) fn wots_public_leaves(sk: &ExpandedKey, key: &OtsKey, leaves: core::o
             let key = &keys[k / V];
             (key.adrs(ADRS_CHAIN, (k % V) as u32, j as u32), value.as_slice())
         });
-        let next = th_many_secret(&sk.pk_seed, N, steps);
+        let next = th_many(&sk.pk_seed, N, steps);
         wipe(values.as_flattened_mut());
         values = next;
     }
     let ends = keys.iter().zip(values.as_flattened().chunks(V * N));
-    let leaves = th_many_secret(
+    let leaves = th_many(
         &sk.pk_seed,
         V * N,
         ends.map(|(key, ends)| (key.adrs(ADRS_WOTS_PK, 0, 0), ends)),

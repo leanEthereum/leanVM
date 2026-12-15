@@ -72,7 +72,7 @@ pub fn fors_open(sk: &ExpandedKey, key: &OtsKey, leaves: &[usize; FORS_TREES]) -
         .map(|c| {
             let mut secrets = fors_secrets(sk, key, c);
             let at = secrets.iter().enumerate();
-            let leaf_hashes = th_many_secret(
+            let leaf_hashes = th_many(
                 pk_seed,
                 N,
                 at.map(|(i, secret)| (fors_adrs(key, c, 0, i as u32), &secret[..])),

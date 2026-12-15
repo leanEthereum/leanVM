@@ -79,13 +79,15 @@ pub fn message_digest(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) 
     keccak256::hash(&digest_input(r, pk_seed, root, m))
 }
 
-/// The inputs `P | A | x` of [`th_many`], one after the other, and the Keccak-256 of each.
+/// [`th`] of many inputs at once, through the batched hash: each an address and `len` bytes of values, in order. For
+/// inputs that hold secrets, the inputs and the full digests are wiped, and the digests are collected into a buffer of
+/// exactly their length, which the caller wipes.
 #[cfg(feature = "std")]
-fn th_wide<'a>(
+pub(crate) fn th_many<'a>(
     pk_seed: &PkSeed,
     len: usize,
     inputs: impl ExactSizeIterator<Item = (Adrs, &'a [u8])>,
-) -> (Vec<u8>, Vec<keccak256::Hash>) {
+) -> Vec<Digest> {
     let size = PREFIX_LEN + len;
     let mut data = Vec::with_capacity(inputs.len() * size);
     for (a, values) in inputs {
@@ -96,34 +98,7 @@ fn th_wide<'a>(
     }
     let mut wide = vec![[0; keccak256::OUT_LEN]; data.len() / size];
     keccak256::hash_many(&data, size, wide.as_flattened_mut());
-    (data, wide)
-}
-
-/// [`th`] of many inputs at once, through the batched hash: each an address and `len` bytes of values, in order.
-#[cfg(feature = "std")]
-pub(crate) fn th_many<'a>(
-    pk_seed: &PkSeed,
-    len: usize,
-    inputs: impl ExactSizeIterator<Item = (Adrs, &'a [u8])>,
-) -> Vec<Digest> {
-    th_wide(pk_seed, len, inputs)
-        .1
-        .into_iter()
-        .map(keccak256::truncate)
-        .collect()
-}
-
-/// [`th_many`] of inputs that hold secrets: the inputs and the full digests are wiped, and the digests are collected
-/// into a buffer of exactly their length, which the caller wipes.
-#[cfg(feature = "std")]
-pub(crate) fn th_many_secret<'a>(
-    pk_seed: &PkSeed,
-    len: usize,
-    inputs: impl ExactSizeIterator<Item = (Adrs, &'a [u8])>,
-) -> Vec<Digest> {
-    let (mut data, mut wide) = th_wide(pk_seed, len, inputs);
-    let mut out = Vec::with_capacity(wide.len());
-    out.extend(wide.iter().map(|&digest| keccak256::truncate(digest)));
+    let out = wide.iter().map(|&digest| keccak256::truncate(digest)).collect();
     wipe(&mut data);
     wipe(wide.as_flattened_mut());
     out
@@ -133,20 +108,18 @@ pub(crate) fn th_many_secret<'a>(
 mod tests {
     use super::*;
 
-    /// `th_many_secret` gives `th_many`'s digests in a buffer of exactly their length, with no spare capacity to
-    /// leave a copy of what the buffer held before.
+    /// `th_many` gives `th` of each input, in a buffer of exactly their length, with no spare capacity to leave a copy
+    /// of what the buffer held before.
     #[test]
-    fn th_many_secret_is_th_many() {
+    fn th_many_is_th() {
         let pk_seed = [3; N];
         let values: Vec<[u8; 2 * N]> = (0..70u8).map(|i| [i; 2 * N]).collect();
-        let inputs = || {
-            values
-                .iter()
-                .enumerate()
-                .map(|(i, v)| (adrs(0, 0, ADRS_TREE, 0, 0, i as u32), &v[..]))
-        };
-        let secret = th_many_secret(&pk_seed, 2 * N, inputs());
-        assert_eq!(secret, th_many(&pk_seed, 2 * N, inputs()));
-        assert_eq!(secret.capacity(), secret.len());
+        let inputs = values
+            .iter()
+            .enumerate()
+            .map(|(i, v)| (adrs(0, 0, ADRS_TREE, 0, 0, i as u32), &v[..]));
+        let digests = th_many(&pk_seed, 2 * N, inputs.clone());
+        assert_eq!(digests, Vec::from_iter(inputs.map(|(a, v)| th(&pk_seed, &a, v))));
+        assert_eq!(digests.capacity(), digests.len());
     }
 }
