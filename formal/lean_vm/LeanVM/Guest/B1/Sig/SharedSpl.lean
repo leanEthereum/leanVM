@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Sig.SpLayerRef
 public import LeanVM.Guest.B1.Sig.Codeword
 public import LeanVM.Guest.B1.Sig.ThRow
 public import LeanVM.Guest.B1.Sig.ClaimHint
+public import LeanVM.Guest.B1.Sig.Addr
 public import Statement.LeanSphincs
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.Value.Bits
@@ -181,20 +182,20 @@ theorem spl_cellBytes_type {x : E} {A X : List UInt8} {ty : ℕ} (hA : A.length 
   rw [List.zipWith_append (by simp [hA]), ← hA, spl_zipWith_xor_zero]
   simp
 
-/-- **A chain step's address cell**: the key pair's cell plus `i 2^40 + j 2^72` has `i` at byte `5`
+/-- **A chain step's address cell**: the key pair's cell plus `adrsW i j = i 2^40 + j 2^72` has `i` at byte `5`
 and `j` at byte `9`. -/
 theorem spl_addr_chain {a : E} {Y : List UInt8} {i j : ℕ} (hi : i < 256) (hj : j < 256)
     (h : (cellBytes a).take 10 = Y ++ List.replicate 8 0) (hY : Y.length = 2) :
-    (cellBytes (a + wordN (chainAddr i j))).take 10 =
+    (cellBytes (a + wordN (adrsW i j))).take 10 =
       Y ++ [0, 0, 0, UInt8.ofNat i] ++ [0, 0, 0, UInt8.ofNat j] := by
-  rw [spl_cellBytes_add, List.take_zipWith, h, spl_cellBytes_wordN (by unfold chainAddr; omega)]
-  have e : (leBytes (chainAddr i j) 16).take 10 = [0, 0, 0, 0, 0, UInt8.ofNat i, 0, 0, 0, UInt8.ofNat j] := by
+  rw [adrsW_small hj]
+  rw [spl_cellBytes_add, List.take_zipWith, h, spl_cellBytes_wordN (by omega)]
+  have e : (leBytes (i * 2 ^ 40 + j * 2 ^ 72) 16).take 10 = [0, 0, 0, 0, 0, UInt8.ofNat i, 0, 0, 0, UInt8.ofNat j] := by
     apply List.ext_getElem (by simp)
     intro k hk _
     rw [List.getElem_take, getElem_leBytes]
     have hk' : k < 10 := by simpa using hk
     apply UInt8.toNat_inj.mp
-    unfold chainAddr
     interval_cases k <;> simp <;> omega
   rw [e]
   obtain ⟨y0, y1, rfl⟩ : ∃ y0 y1, Y = [y0, y1] := by
@@ -260,14 +261,8 @@ theorem spPkType_eq : spPkType = Sphincs.AddressType.wotsPublicKey * 2 ^ 104 := 
 theorem slT_eval {ρ : LName → E} {ty : ℕ} (h : ty ≠ 0) : (slT ty).eval ρ = ρ .t + wordN ty := by
   simp [slT, h, Tm.eval]
 
-theorem slAddr_eval (ρ : LName → E) (i j : ℕ) : (slAddr i j).eval ρ = ρ .kp + wordN (chainAddr i j) := by
-  unfold slAddr
-  split
-  · rename_i h
-    rw [h]
-    show ρ .kp = ρ .kp + word 0 0
-    rw [word_zero, add_zero]
-  · rfl
+theorem slAddr_eval (ρ : LName → E) {i j : ℕ} (hi : i < 256) (hj : j < 256) :
+    (slAddr i j).eval ρ = ρ .kp + wordN (adrsW i j) := chainStepAddr_eval hi hj
 
 /-- The address cell of the encoding and the key's rows: the key pair's cell. -/
 theorem spl_kp {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) :
@@ -300,7 +295,7 @@ theorem sl_preC {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (
     {i j : ℕ} (hi : i < 256) (hj : j < 256) :
     thPre (ρ .c0) ((slT 0).eval ρ) ((slAddr i j).eval ρ) =
       P ++ HashSig.address l tree Sphincs.AddressType.chain leaf i j := by
-  rw [slAddr_eval]
+  rw [slAddr_eval ρ hi hj]
   refine spl_pre hc (ty := Sphincs.AddressType.chain) (T := (slT 0).eval ρ) ?_ ?_
   · simpa [slT, Tm.eval, spl_bigEndian_one, Sphincs.AddressType.chain] using hc.t
   · rw [spl_addr_chain hi hj (Y := (HashSig.bigEndian 4 leaf).drop 2) (by rw [hc.kp])

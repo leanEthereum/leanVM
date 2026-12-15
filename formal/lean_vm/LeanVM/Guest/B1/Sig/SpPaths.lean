@@ -90,19 +90,16 @@ theorem spPath_climb {l n idx tree : ℕ} {top P : List UInt8} (hP : P.length = 
 
 /-! ## An arm's address word -/
 
-/-- **A node's constant** `spInner z v` is the word of `z x^40 ^^^ BE32(v)`. -/
-theorem eval_spInner (ρ : SphName → E) (z v : ℕ) :
+/-- **A node's constant** `spInner z v` is the word of `z x^40 ^^^ BE32(v)`, for `z < 256`. -/
+theorem eval_spInner (ρ : SphName → E) {z : ℕ} (hz : z < 256) (v : ℕ) :
     (spInner z v : Tm SphName).eval ρ = wordN (z * 2 ^ 40 ^^^ spBeWord v) := by
-  unfold spInner
-  split
-  · subst_vars
-    simp [Tm.eval]
-  · simp only [Tm.eval, wordN_add_wordN]
+  rw [← spNodeAddr_eq_xor hz]
+  rfl
 
 /-- A node's constant is its address word when `z < 256`. -/
 theorem eval_spInner_addr (ρ : SphName → E) {z : ℕ} (hz : z < 256) (v : ℕ) :
     (spInner z v : Tm SphName).eval ρ = wordN (spNodeAddr z v) := by
-  rw [eval_spInner, spNodeAddr_eq_xor hz]
+  rw [eval_spInner ρ hz, spNodeAddr_eq_xor hz]
 
 /-! ## A lower layer's path -/
 
@@ -223,7 +220,7 @@ theorem spTop_addr0 {b0 b1 b2 zz : ℕ} (hb0 : b0 < 2 ^ 7) (hb1 : b1 < 2 ^ 7) (h
     (spTopA 0 b0 (zz + 1) zz).eval ρ = wordN (spNodeAddr (zz + 1) (spTopLeaf b0 b1 b2 / 2 ^ (zz + 1))) := by
   show (spInner (zz + 1) (b0 / 2 ^ (zz + 1))).eval ρ + ρ (.q ((1 - 1) * 7 + (zz + 1) - 1)) +
     ρ (.q ((2 - 1) * 7 + (zz + 1) - 1)) = _
-  rw [eval_spInner, h1, h2, wordN_add3, spNodeAddr_eq_xor (by omega), spTopLeaf_div hb0 hb1,
+  rw [eval_spInner _ (by omega), h1, h2, wordN_add3, spNodeAddr_eq_xor (by omega), spTopLeaf_div hb0 hb1,
     two_pow_mul_div_le (by omega : zz + 1 ≤ 7), two_pow_mul_div_le (by omega : zz + 1 ≤ 14),
     spBeWord_xor, spBeWord_xor]
   ac_rfl
@@ -235,7 +232,7 @@ theorem spTop_addr1 {b0 b1 b2 zz : ℕ} (hb0 : b0 < 2 ^ 7) (hb1 : b1 < 2 ^ 7) (h
     (h2 : ρ (.q ((2 - 1) * 7 + (zz + 1) - 1)) = wordN (spBeWord (b2 * 2 ^ (14 - (zz + 1))))) :
     (spTopA 1 b1 (zz + 1) (zz - 7)).eval ρ = wordN (spNodeAddr (zz + 1) (spTopLeaf b0 b1 b2 / 2 ^ (zz + 1))) := by
   show (spInner (zz + 1) (b1 / 2 ^ (zz - 7 + 1))).eval ρ + ρ (.q ((2 - 1) * 7 + (zz + 1) - 1)) = _
-  rw [eval_spInner, h2, wordN_add_wordN, spNodeAddr_eq_xor (by omega), spTopLeaf_div hb0 hb1,
+  rw [eval_spInner _ (by omega), h2, wordN_add_wordN, spNodeAddr_eq_xor (by omega), spTopLeaf_div hb0 hb1,
     two_pow_mul_div_ge (by omega : 7 ≤ zz + 1), two_pow_mul_div_le (by omega : zz + 1 ≤ 14),
     Nat.div_eq_of_lt (lt_of_lt_of_le hb0 (Nat.pow_le_pow_right (by norm_num) (by omega))),
     show zz + 1 - 7 = zz - 7 + 1 by omega, Nat.zero_xor, spBeWord_xor]
@@ -246,7 +243,7 @@ theorem spTop_addr2 {b0 b1 b2 zz : ℕ} (hb0 : b0 < 2 ^ 7) (hb1 : b1 < 2 ^ 7) (h
     (hz' : zz + 1 ≤ 20) :
     (spTopA 2 b2 (zz + 1) (zz - 14)).eval ρ = wordN (spNodeAddr (zz + 1) (spTopLeaf b0 b1 b2 / 2 ^ (zz + 1))) := by
   show (spInner (zz + 1) (b2 / 2 ^ (zz - 14 + 1))).eval ρ = _
-  rw [eval_spInner, spNodeAddr_eq_xor (by omega), spTopLeaf_div hb0 hb1,
+  rw [eval_spInner _ (by omega), spNodeAddr_eq_xor (by omega), spTopLeaf_div hb0 hb1,
     two_pow_mul_div_ge (by omega : 14 ≤ zz + 1),
     Nat.div_eq_of_lt (lt_of_lt_of_le hb0 (Nat.pow_le_pow_right (by norm_num) (by omega))),
     Nat.div_eq_of_lt (lt_of_lt_of_le (show 2 ^ 7 * b1 < 2 ^ 14 by omega)
