@@ -22,7 +22,8 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVer
 /-- What the parse keeps from `b2`'s call on: `Keep`, the leaf index at `6576`, the randomizer
 at `6580`. -/
 def Keep2 (r : Run) (d : DataMem) : Prop :=
-  Keep r d ∧ BytesAt d (r.off 6576) (u32Bytes r.e) ∧ BytesAt d (r.off 6580) (slice r.sigB 4 20)
+  Keep r d ∧ BytesAt d (r.off 6576) (u32Bytes r.e) ∧ BytesAt d (r.off 6580) (slice r.sigB 4 20) ∧
+    BytesAt d (r.off 640) (wordBytes r.eWord)
 
 /-- **At `b3`**: the chain values at `4976`, the path at `1136`; the registers `Regs`, RBP the
 leaf index, R14 `memcpy`. -/
@@ -60,7 +61,7 @@ theorem assemble_chains (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m 
     (h : LS2 r m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b3Offset ∧ LS3 r st.data)
       ⟨m, r.pc b2Offset⟩ := by
-  obtain ⟨hF, h160, hch, hax, hdx, h9, h13, h12, hbx, h15⟩ := h
+  obtain ⟨hF, h160, hch, hax, hdx, h9, h8, h13, h12, hbx, h15⟩ := h
   have hl : ∀ {o n : Nat}, o + n ≤ 2264 → (slice r.sigB o n).length = n :=
     fun h ↦ length_slice (by rw [r.hsig]; exact h)
   have hsig : ∀ o n, o + n ≤ 2264 →
@@ -92,6 +93,12 @@ theorem assemble_chains (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m 
     rwa [show (Sym.un .trunc .W32 (.reg .r9)).eval (envIn r m (fun _ ↦ 0)
         (r.pc b3Offset).toBitVec) = UnOp.apply .trunc .W32 r.eReg from
       congrArg (UnOp.apply .trunc .W32) h9, Run.eReg, bytes_trunc] at this
+  have hw₁ : BytesAt st.data.dmem (r.off 640) (wordBytes r.eWord) := by
+    have := bytesAt_write_val hm₁ (r := 0) (b := r.base) (sz := frameRegion) (o := 640) (n := 8)
+      rfl (by decide) (v := .reg .r8) (by decide)
+    rw [show (Sym.reg .r8).eval (envIn r m (fun _ ↦ 0) (r.pc b3Offset).toBitVec) = r.eReg from h8,
+      ← Hasher.wordBytes_ofBitVec] at this
+    exact this
   -- the call
   have h0 : Run.RegIs st.data .rdi (r.off 4976) := (hm₁.regs .rdi _ rfl).trans (eval_base r rfl _)
   have h1 : Run.RegIs st.data .rsi (r.off 2736) := (hm₁.regs .rsi _ rfl).trans (eval_base r rfl _)
@@ -115,7 +122,8 @@ theorem assemble_chains (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m 
     r.frame_of_call hpre hc₁ hS hsp₂ (by omega) (Nat.zero_le _) hout,
     ⟨keep (by rw [r.hpk]; omega) (by rw [r.hpk]; omega) h160₁,
       keep (by rw [length_u32Bytes]; omega) (by rw [length_u32Bytes]; omega) he₁,
-      keep (by rw [hl (by omega)]; omega) (by rw [hl (by omega)]; omega) hrand₁⟩,
+      keep (by rw [hl (by omega)]; omega) (by rw [hl (by omega)]; omega) hrand₁,
+      keep (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; omega) hw₁⟩,
     hB, keep (by rw [hl (by omega)]; omega) (by rw [hl (by omega)]; omega) hpath₁,
     ⟨saved rfl ((hm₁.regs .r13 _ rfl).trans (by rw [eval_ptr rfl]; simp)),
       saved rfl ((hm₁.regs .r12 _ rfl).trans h12), saved rfl ((hm₁.regs .rbx _ rfl).trans hbx),
@@ -131,7 +139,7 @@ theorem assemble_path (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : 
     (h : LS3 r m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b4Offset ∧ LS4 r st.data)
       ⟨m, r.pc b3Offset⟩ := by
-  obtain ⟨hF, ⟨h160, he, hrand⟩, hch, hpath, ⟨h13, h12, hbx, h15⟩, hbp, h14⟩ := h
+  obtain ⟨hF, ⟨h160, he, hrand, hw⟩, hch, hpath, ⟨h13, h12, hbx, h15⟩, hbp, h14⟩ := h
   have hl : ∀ {o n : Nat}, o + n ≤ 2264 → (slice r.sigB o n).length = n :=
     fun h ↦ length_slice (by rw [r.hsig]; exact h)
   have hk : b3.IsInfixAt Host.prog (r.k + b3Offset) := b3_in_code.trans hp.1 (List.cons_ne_nil _ _)
@@ -168,7 +176,9 @@ theorem assemble_path (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : 
       keep (by rw [length_u32Bytes]; omega) (by rw [length_u32Bytes]; omega) he
         (by rw [length_u32Bytes]; decide),
       keep (by rw [hl (by omega)]; omega) (by rw [hl (by omega)]; omega) hrand
-        (by rw [hl (by omega)]; decide)⟩,
+        (by rw [hl (by omega)]; decide),
+      keep (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; omega) hw
+        (by rw [length_wordBytes]; decide)⟩,
     keep (by rw [hl (by omega)]; omega) (by rw [hl (by omega)]; omega) hch
       (by rw [hl (by omega)]; decide), hB,
     ⟨RegIs.of_saved hS rfl (regIs_reg hm₁ rfl h13), RegIs.of_saved hS rfl (regIs_reg hm₁ rfl h12),
