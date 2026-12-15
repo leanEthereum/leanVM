@@ -9,11 +9,11 @@ module
 
 public import LeanVM.Guest.B1.Whir.LevelB
 public import LeanVM.Guest.B1.Whir.LpSound
+import LeanVM.Guest.B1.Opening.Marks
 import LeanVM.Guest.B1.Whir.LqSound
 public import LeanVM.Guest.B1.Whir.DataSpec
 public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Whir.LrpSound
 public import LeanVM.Guest.B1.Whir.IsZeroDef
 public import LeanVM.Guest.B1.Whir.Commit
 public import LeanVM.Guest.B1.Whir.LevelSpec
@@ -277,14 +277,12 @@ structure MidFacts (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.L
   off' : lv'.foldsOff = lv.foldsOff + lv.folds
   qsh : ∃ loop first sh, QShapeOk lvl lv loop first sh
   q11 : lv.queries ≤ 2 ^ 11
-  it : lv.queries / (1 + lvBase lvl) < 128
   d64 : lv.depth ≤ 64
   folds1 : 1 ≤ lv.folds
   folds7 : lv.folds < 7
 
-/-- A level's queries' callees, by their meanings: the cap's check, the opened positions
-(`opening_queries`, its paths those its frames name, under any frame map the calls unfold at) and
-the repeats (`level_repeats`). -/
+/-- A level's queries' callees, by their meanings: the cap's check and the opened queries
+(`opening_queries`, its paths those its frames name, under any frame map the calls unfold at). -/
 structure QCalls (rd : Reader) (C : CallRel) (lvl : ℕ) (lv : OsLv) : Prop where
   cap : ∀ a r, C (merkleCapName lv.capDepth) a r →
     MeaningVerifyMerkleCap lv.capDepth rd a r
@@ -295,7 +293,6 @@ structure QCalls (rd : Reader) (C : CallRel) (lvl : ℕ) (lv : OsLv) : Prop wher
       ∃ N odd, MeaningOpeningQueries sh lv.capDepth lv.queries N odd rd
         (oqsOf sh.oq odd level0RowFns level0RowsFns first loop N rd
           (V (osOqName lvl lv) args []) V) args []
-  lrp : ∀ a r, C levelRepeatsName a r → MeaningLevelRepeats lv.queries rd a r
 
 /-- A non-final level's callees, by their meanings. -/
 structure MidCalls (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) :
@@ -341,34 +338,31 @@ theorem lq_unfold_named {V : FrameMap} (hU : UnfoldsV rd C V) {name : FnId}
     (hq : digitsVal (osPowDigits q) 1 = q) {alphas : List E} (hal : alphas.length = folds)
     {args rets : List E} (hc : C name args rets) (hA : ReadsAt rd (args.getD 1 0) alphas) :
     let σ := V name args rets
-    ∃ cap flags capL flagsL eqw nG oddG nLast dist rep r0 r1 : E,
+    ∃ cap flags capL flagsL eqw nG oddG nLast r0 r1 : E,
       σ (.n (lqCap (eqEnd folds))) = cap ∧
       (lqOqArgsV q base folds cd).map σ =
         [capL, flagsL, eqw, args.getD 3 0, args.getD 5 0, nG, oddG, nLast, args.getD 4 0] ∧
       C (merkleCapName cd) [cap, flags] [r0, r1] ∧
       capL = cap * gen ^ 2 ^ (cd + 1) ∧ flagsL = flags * gen ^ 2 ^ cd ∧
-      EqwAt rd eqw alphas ∧ nLast = gen ^ (q - 1) ∧
-      dist = (if base = 1 then nG * nG * oddG else nG) ∧ (base ≠ 1 → oddG = 1) ∧
+      EqwAt rd eqw alphas ∧ nG = gen ^ lqIters q base ∧ oddG = gen ^ lqOdd q base ∧ nLast = gen ^ (q - 1) ∧
       C (oqName base folds leaf (d - cd)) ((lqOqArgsV q base folds cd).map σ) [] ∧
-      gen ^ q = rep * dist ∧
-      C levelRepeatsName [args.getD 3 0, rep, gen ^ (q - 1)] [] ∧
       (fin = 1 → C (finalFoldsName mu) [args.getD 3 0, args.getD 2 0, gen ^ q] []) ∧
       rets = [r0, r1, args.getD 0 0 ^ q] := by
   intro σ
-  obtain ⟨hp, heq, hcap, hcl, hfl, hlast, hdist, hodd, hoq, hall, hrep, hff, hret⟩ :=
+  obtain ⟨hp, heq, hcap, hcl, hfl, hit, hodd, hlast, hoq, hff, hret⟩ :=
     lq_unfold hU hf hq1 hc1 hfo hfo' hq hc
   have hp' : ∀ i < 6, σ (.n i) = args.getD i 0 := hp
   have hm : (lqOqArgsV q base folds cd).map σ =
       [σ (.n (lqCapL q base folds cd)), σ (.n (lqFlagsL q base folds cd)),
-        σ (.n (lqEqw q base folds cd)), args.getD 3 0, args.getD 5 0, σ (.n (lqItersG (eqEnd folds))),
+        σ (.n (lqEqw q base folds cd)), args.getD 3 0, args.getD 5 0, σ (.n (lqItersG q base folds cd)),
         σ (.n (lqOddG q base folds cd)), σ (.n (lqLast q base folds cd)), args.getD 4 0] := by
     rw [show (lqOqArgsV q base folds cd).map σ =
       [σ (.n (lqCapL q base folds cd)), σ (.n (lqFlagsL q base folds cd)),
-        σ (.n (lqEqw q base folds cd)), σ (.n 3), σ (.n 5), σ (.n (lqItersG (eqEnd folds))),
+        σ (.n (lqEqw q base folds cd)), σ (.n 3), σ (.n 5), σ (.n (lqItersG q base folds cd)),
         σ (.n (lqOddG q base folds cd)), σ (.n (lqLast q base folds cd)), σ (.n 4)] from rfl,
       hp' 3 (by decide), hp' 4 (by decide), hp' 5 (by decide)]
-  exact ⟨_, _, _, _, _, _, _, _, _, _, _, _, rfl, hm, hcap, hcl, hfl, heq alphas hal hA, hlast, hdist,
-    hodd, by rw [hm]; exact hoq, hall, hrep, hff, hret⟩
+  exact ⟨_, _, _, _, _, _, _, _, _, _, rfl, hm, hcap, hcl, hfl, heq alphas hal hA, hit, hodd, hlast,
+    by rw [hm]; exact hoq, hff, hret⟩
 
 /-- **A level's queries, opened.** The dispatch into `level_queries` on `osQArgs`, over the split
 tables, the positions `qs` the decodes wrote in the queries' cells and the level's `α`s at
@@ -383,7 +377,7 @@ theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl
     {loop first : FnId} {sh : OqShape} (hsh : QShapeOk lvl lv loop first sh) (hcal : QCalls rd C lvl lv)
     (hqu : lv.queries < u128Bound) (hpwQ : digitsVal (osPowDigits lv.queries) 1 = lv.queries)
     (hq11 : lv.queries ≤ 2 ^ 11)
-    (hit : lv.queries / (1 + lvBase lvl) < 128) (hd64 : lv.depth ≤ 64)
+    (hq0 : 0 < lv.queries) (hd64 : lv.depth ≤ 64)
     (hf1 : 1 ≤ lv.folds) (hf7 : lv.folds < 7) (hm : MatsOk σ st.mats) (hf : lv.foldsOff < u128Bound)
     (hlp : σ (.n st.lp) = σ (.n (osQpos c)) * gen ^ lv.posOff)
     {alphas : List E} (hal : alphas.length = lv.folds)
@@ -431,8 +425,8 @@ theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl
   simp only [osLqBody] at hlq
   set R := (osQCallOf c lvl lv st).2.map σ with hRd
   set Vq := V (osQueriesName c lvl lv) A R with hVq
-  obtain ⟨cap, flags, capL, flagsL, eqw, nG, oddG, nLast, dist, rep, r0', r1', hcapv, hargs, hcapC,
-    hcl, hfl, heqw, hlast, hdist, hodd, hoq, hall, hrep, hff, hret⟩ :=
+  obtain ⟨cap, flags, capL, flagsL, eqw, nG, oddG, nLast, r0', r1', hcapv, hargs, hcapC,
+    hcl, hfl, heqw, hnG, hoddG, hlast, hoq, hff, hret⟩ :=
     lq_unfold_named hU hlq hqu hc1 hf1 hf7 hpwQ hal hC hA1
   have hret' := hR.symm.trans hret
   simp only [List.cons.injEq, and_true] at hret'
@@ -461,44 +455,21 @@ theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl
       [capL, flagsL, eqw, A.getD 3 0, A.getD 5 0, nG, oddG, nLast, A.getD 4 0] [] := by
     rw [← hA'e]; exact hmq
   have hcapM := hcal.cap _ _ hcapC
-  obtain ⟨-, hnG, -, hoddG, hoddle, hwl, -⟩ := id hm2
-  rw [hbase] at hoddG hoddle hwl
-  have hle := opened_le hm2 hcl hfl hcapM hroot hcd2 (by omega)
-  -- the witness's counts are the opened positions'
-  have hodd' : min (gLog7 oddG) (lvBase lvl) = odd := by
-    by_cases h1 : lvBase lvl = 1
-    · rw [hoddG h1, gLog7_gen_pow (by omega), Nat.min_eq_left hoddle]
-    · have h0 : lvBase lvl = 0 := by omega
-      rw [h0] at hoddle ⊢
-      omega
-  have hN' : min (gLog7 nG) ((lv.queries - odd) / (1 + lvBase lvl)) = N := by
-    have hNle : N ≤ (lv.queries - odd) / (1 + lvBase lvl) := by
-      rw [Nat.le_div_iff_mul_le (by omega)]
-      unfold oqCount at hwl
-      split_ifs at hwl with h1
-      · rw [h1]; omega
-      · have : lvBase lvl = 0 := by omega
-        rw [this]; omega
-    have hN128 : N < 128 :=
-      lt_of_le_of_lt (le_trans hNle (Nat.div_le_div_right (Nat.sub_le _ _))) hit
-    rw [hnG, gLog7_gen_pow hN128, Nat.min_eq_left hNle]
+  obtain ⟨-, -, -, -, hoddle, hwl, -⟩ := id hm2
+  rw [hbase] at hoddle hwl
+  -- the counts are the level's: `N` iterations, `odd` paths before them, all its queries
+  obtain ⟨hN, hO⟩ := meaning_counts hm2 (by rw [hbase]; exact hb1) (by unfold lqIters; split_ifs <;> omega)
+    (by rw [hbase]; unfold lqOdd; split_ifs <;> omega) hnG fun _ ↦ hoddG
+  have hlen : ws.length = lv.queries := by
+    rw [hwl, hN, hO]
+    unfold oqCount lqIters lqOdd
+    split_ifs <;> omega
   have hW : osOpenedW rd V lvl lv Vq = ws := by
     unfold osOpenedW
-    simp only [← hA', hA'e, List.getD_cons_succ, List.getD_cons_zero, hshape, hloop, hfirst, hodd',
-      hN', hws]
-  -- the distinct positions' count
-  have hD : dist = gen ^ ws.length := by
-    rw [hdist, hwl, hnG]
-    unfold oqCount
-    split_ifs with h1
-    · rw [hoddG h1, ← pow_add, ← pow_add]
-      congr 1
-      omega
-    · rfl
-  rw [hD] at hall
+    simp only [← hA', hshape, hloop, hfirst, ← hN, ← hO, hws]
   obtain ⟨hidx, hop, hag, hfold, hz⟩ :=
-    queries_open hm2 hcl hfl hcapM hroot hcd2 (by omega)
-      (lt_of_le_of_lt hq11 (by decide)) hall (hcal.lrp _ _ hrep) qs hqs hq64
+    queries_open hm2 hcl hfl hcapM hroot hcd2 (by omega) (by rw [hbase]; exact hb1)
+      (lt_of_le_of_lt hq11 (by decide)) hlen qs hqs hq64
       (fun s hs ↦ (hpos s hs).1) (by rw [hal, hsf]) heqw
   have hLW : os = (List.range lv.queries).map fun s ↦
       toOpening rd cap lv.capDepth (sh.pd + lv.capDepth)

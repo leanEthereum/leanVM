@@ -54,17 +54,17 @@ theorem runWins_zero {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hrd : rd = L
   fun _ _ _ hv ↦ absurd rfl (load_ne_zero hrd hv)
 
 /-- **A path's run holds path windows.** -/
-theorem runWins_of_runHolds {rd : Reader} {p : E} {pd cd : ℕ} {w : QW} (h : RunHolds rd p pd cd w) :
+theorem runWins_of_runHolds {rd : Reader} {p f : E} {pd cd : ℕ} {w : QW} (h : RunHolds rd p pd cd w f) :
     RunWins rd pd p := by
   intro i hi v hv
-  have hv' := (h.2 _ _ hv).2.2 i (by unfold pwN at hi; omega) rfl
+  have hv' := (h.2 _ _ hv).2.2.1 i (by unfold pwN at hi; omega) rfl
   rw [qwVal_path (by rw [qwNp_add]; exact hi) w.1] at hv'
   exact ⟨_, Nat.mod_lt _ (by norm_num), hv'⟩
 
 /-- **The word at a link cell holds path windows**, `0` or a path's run. -/
 theorem runWins_of_prevRun {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hrd : rd = L.read) {pd cd : ℕ}
     {link v : E} (h : PrevRun rd pd cd link) (hv : LoadHolds rd link 0 v) : RunWins rd pd v := by
-  rcases h v hv with rfl | ⟨w, -, hw⟩
+  rcases h v hv with rfl | ⟨w, f, -, hw⟩
   · exact runWins_zero hrd pd
   · exact runWins_of_runHolds hw
 
@@ -104,8 +104,8 @@ theorem loop_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ opening
     have h11 : σ (.n 11) = σ (.n 10) * σ (.n oqX) :=
       hA.atom (a := .mul (.n 11) (.n 10) (.n oqX)) (by unfold oqLoop1A; simp)
     have hw : Stmt.atom (.load (oqPv p.2.2.2.oq oqAa) (.n 11) 0) ∈
-        oqWalkT p.2.2.2.oq (.n 17) (.n 11) (oqPv p.2.2.2.oq oqAa) (.n 13) (.n oqTabs) (.n oqCap) (.n oqFlags)
-          true 0 26 (oqBd p.2.2.2.oq oqAa + 4) oqAa true := oqWalkT_mem_prev
+        oqWalkT p.2.2.2.oq (.n 18) (.n 11) (oqPv p.2.2.2.oq oqAa) (.n 14) (.n oqTabs) (.n oqCap) (.n oqFlags)
+          true 0 27 (oqBd p.2.2.2.oq oqAa + 4) oqAa true := oqWalkT_mem_prev
     simp only [oqPaths, hb1, ↓reduceIte]
     rw [pow_two, ← mul_assoc, ← h10, ← h11]
     exact hA.atom (by unfold oqLoop1A; simp only [List.mem_append]; tauto)
@@ -159,7 +159,7 @@ theorem vg_loops : ∀ p ∈ openingQueriesLoops, FnReg.vgLoops.lookup p.2.1 = s
   decide +kernel
 
 /-- **Its semantic contracts' obligations** (`oqMain_semAt`, `oqLoop_semAt`, `l0Row_semAt`, `l0Rows_semAt`), with
-the level's marks at its instances (`oqM_all`, `oqQ_all`). -/
+the level's marks at its instances (`oqM_all`). -/
 theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
   simp only [semFns, List.mem_append, List.mem_map] at hc
@@ -168,7 +168,7 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
     exact oqMain_semAt (oqM_all hr I hI) hp hIt hfind (by rw [hsm]; exact (sems_main hp).1)
       (by rw [hsm]; exact (sems_main hp).2) (fun hb1 ↦ by rw [hsm]; exact sems_first hp hb1) hxpre hxpost hag hB
   · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag hvg hB
-    exact oqLoop_semAt hr hI (oqM_all hr I hI) (oqQ_all hr I hI) hp hIt hfind
+    exact oqLoop_semAt hr hI (oqM_all hr I hI) hp hIt hfind
       (by rw [hsm]; exact (sems_main hp).2)
       (fun f hf ↦ by rw [hsm]; exact sems_rows.2 f hf) (by rw [vgK, Program.id_of_find? hfind]; exact vg_loops p hp)
       hxpre hxpost hag hvg hB

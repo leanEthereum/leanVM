@@ -24,8 +24,8 @@ import LeanVM.Guest.Value.Tower
 checks (`assert_gpow`, a load through each; range checks for the children and the direct DA check), the exponent
 tables, the claim list digests, the window table's address, the raw signatures' loops, `da_digests`), the
 direct DA check behind `n_direct_da == g` (`mDa`: `da_verify`, `top_limb(z)` (`mTop`), then the claim's digest
-of `[root_0, root_1, z_low, z_top]` stored at `own_da`) or the zero digest stored there (`mDaZ`), a flat block (`mMid`: the children's loop, the
-final count, `da_pick` and its two checks), the leaf's deferred claim or the batching behind
+of `[root_0, root_1, z_low, z_top]` stored at `own_da`) or the zero digest stored there (`mDaZ`), a flat block (`mMid`: the children's
+statements' loop, the final count, the children's proofs' loop, `da_pick` and its two checks), the leaf's deferred claim or the batching behind
 `n_children == 1` (`mLeaf`, `mAgg`), and a flat block (`mPost`: the statement's digest against
 the public input) (`main_shape`). `preOk`, `daOk`, `daZOk`, `midOk`, `leafOk`, `postOk` check
 every fact the proof reads, by evaluation.
@@ -58,7 +58,7 @@ noncomputable def mAgg : List Stmt := match (Fn.body fn% «main»).getD (pos% «
 noncomputable def mPost : List Stmt := ((Fn.body fn% «main»).drop (pos% «main» "own_0~2")).dropLast
 
 kernel_rfl main_shape : Fn.body fn% «main» =
-    mPre ⧺ [.ite (.n (val% «main» "s47#1")) mDa mDaZ] ⧺ mMid ⧺ [.ite (.n (val% «main» "s60#1")) mLeaf mAgg] ⧺ mPost ⧺ [.ret []]
+    mPre ⧺ [.ite (.n (val% «main» "s47#1")) mDa mDaZ] ⧺ mMid ⧺ [.ite (.n (val% «main» "s61#1")) mLeaf mAgg] ⧺ mPost ⧺ [.ret []]
 
 /-- `top_limb(z)`'s hint in the direct DA check: one limb of `z · Y_TOWER`, `z`'s top limb. -/
 def mTop : Atom := .hint (.limbs (.n (val% «main» "s47.t.s1.i0:top_limb.s1#1")) [.n (val% «main» "top[0]")])
@@ -135,20 +135,21 @@ noncomputable def midOk : Bool :=
   M.all Stmt.flat &&
   isMul A (.n (val% «main» "s52#0")) (.n (val% «main» "meta[2]")) (.n (val% «main» "meta[5]")) && isLoad A (.n (val% «main» "s52#0")) (.n (val% «main» "written")) 0 &&
   guardOk M (.n (val% «main» "s53#1")) fn_idx% «main_loop4» (.n (val% «main» "s53#2")) (.n (val% «main» "meta[6]")) [.n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"),
-    .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")] &&
+    .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")] &&
   isMul A (.n (val% «main» "s54#0")) (.n (val% «main» "written")) (.n (val% «main» "meta[6]")) && isLoad A (.n (val% «main» "s54#1")) (.n (val% «main» "s54#0")) 0 &&
   A.any (isAssertEqAt (.n (val% «main» "s54#1")) (.n (val% «main» "n_total_g"))) &&
+  guardOk M (.n (val% «main» "s55#1")) fn_idx% «main_loop5» (.n (val% «main» "s55#2")) (.n (val% «main» "meta[6]")) [.n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")] &&
   decide (rcOf A (.n (val% «main» "da_pick")) = some (.n (val% «main» "meta[6]"))) &&
-  A.any (isAddAt (.n (val% «main» "s57#0")) (.n (val% «main» "da_pick")) (.n (val% «main» "meta[6]"))) && A.any (isAddAt (.n (val% «main» "s57#2")) (.n (val% «main» "meta[7]")) (.n (val% «main» "s57#1"))) &&
-  A.any (isConstAt (.n (val% «main» "s57#1")) 1 0) && isMul A (.n (val% «main» "s57#3")) (.n (val% «main» "s57#0")) (.n (val% «main» "s57#2")) &&
-  A.any (isConstAt (.n (val% «main» "s57#4")) 0 0) && A.any (isAssertEqAt (.n (val% «main» "s57#3")) (.n (val% «main» "s57#4"))) &&
+  A.any (isAddAt (.n (val% «main» "s58#0")) (.n (val% «main» "da_pick")) (.n (val% «main» "meta[6]"))) && A.any (isAddAt (.n (val% «main» "s58#2")) (.n (val% «main» "meta[7]")) (.n (val% «main» "s58#1"))) &&
+  A.any (isConstAt (.n (val% «main» "s58#1")) 1 0) && isMul A (.n (val% «main» "s58#3")) (.n (val% «main» "s58#0")) (.n (val% «main» "s58#2")) &&
+  A.any (isConstAt (.n (val% «main» "s58#4")) 0 0) && A.any (isAssertEqAt (.n (val% «main» "s58#3")) (.n (val% «main» "s58#4"))) &&
   isMul A (.n (val% «main» "da~0")) (.n (val% «main» "da_pick")) (.n (val% «main» "da_pick")) && isMul A (.n (val% «main» "da")) (.n (val% «main» "da_digests")) (.n (val% «main» "da~0")) &&
-  A.any (isAddAt (.n (val% «main» "s60#1")) (.n (val% «main» "meta[6]")) (.n (val% «main» "s60#0"))) && A.any (isConstAt (.n (val% «main» "s60#0")) 1 0)
+  A.any (isAddAt (.n (val% «main» "s61#1")) (.n (val% «main» "meta[6]")) (.n (val% «main» "s61#0"))) && A.any (isConstAt (.n (val% «main» "s61#0")) 1 0)
 
 noncomputable def leafOk : Bool :=
   mLeaf.all Stmt.flat &&
-  ((List.range 23).all fun k => (atomsIn mLeaf).any (isConstAt (.n ((val% «main» "s60.t.s1.u0.s0#0") + k)) 0 0) &&
-    isLoad (atomsIn mLeaf) (.n ((val% «main» "s60.t.s1.u0.s0#0") + k)) (.n (val% «main» "defer_stmt")) k) &&
+  ((List.range 23).all fun k => (atomsIn mLeaf).any (isConstAt (.n ((val% «main» "s61.t.s1.u0.s0#0") + k)) 0 0) &&
+    isLoad (atomsIn mLeaf) (.n ((val% «main» "s61.t.s1.u0.s0#0") + k)) (.n (val% «main» "defer_stmt")) k) &&
   isLoad (atomsIn mLeaf) (.n (val% «main» "leaf_value")) (.n (val% «main» "defer_stmt")) 23 &&
   mAgg.all Stmt.flat &&
   hasCall mAgg fn_idx% «aggregate_claims» [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt")] []
@@ -159,10 +160,10 @@ noncomputable def postOk : Bool :=
   isLoad A (.n (val% «main» "own_0~2")) (.n (val% «main» "da")) 0 && isLoad A (.n (val% «main» "own_0~3")) (.n (val% «main» "da")) 1 &&
   hasCall mPost fn_idx% «statement_digest» [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")]
     [.n (val% «main» "own_0"), .n (val% «main» "own_1")] &&
-  A.any (isConstAt (.n (val% «main» "s63#0")) 1 0) && isLoad A (.n (val% «main» "s63#1")) (.n (val% «main» "s63#0")) 0 &&
-  A.any (isAssertEqAt (.n (val% «main» "s63#1")) (.n (val% «main» "own_0"))) &&
-  A.any (isConstAt (.n (val% «main» "s64#0")) 2 0) && isLoad A (.n (val% «main» "s64#1")) (.n (val% «main» "s64#0")) 0 &&
-  A.any (isAssertEqAt (.n (val% «main» "s64#1")) (.n (val% «main» "own_1")))
+  A.any (isConstAt (.n (val% «main» "s64#0")) 1 0) && isLoad A (.n (val% «main» "s64#1")) (.n (val% «main» "s64#0")) 0 &&
+  A.any (isAssertEqAt (.n (val% «main» "s64#1")) (.n (val% «main» "own_0"))) &&
+  A.any (isConstAt (.n (val% «main» "s65#0")) 2 0) && isLoad A (.n (val% «main» "s65#1")) (.n (val% «main» "s65#0")) 0 &&
+  A.any (isAssertEqAt (.n (val% «main» "s65#1")) (.n (val% «main» "own_1")))
 
 theorem pre_ok : preOk = true := by decide +kernel
 

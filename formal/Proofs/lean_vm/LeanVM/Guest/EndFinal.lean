@@ -65,7 +65,7 @@ below).
   `check_opening_terminal` dispatches on (B1-d's `VerifySub.vsKnown_holds`), and the window table
   it hands `open_stacked` (`vsTabsKnown_proved`, `VsTabs.lean`).
 * `EndPending`, `endPending_proved`: the walks' cut obligations (`WalkKnown`; `walkKnown_proved`,
-  `WalkKnownAll.lean`: the opened positions' window dispatches (`winsP_of_run`) through the
+  `WalkKnownAll.lean`: the paths' window dispatches (`winsP_of_run`) through the
   certificates' cells, and the GKR layers' parities); `verify_sub`'s statement is
   `VerifySub.verify_sub_sound_w`.
 * `b2SoundL_of`, `b2SoundL`: checker K's B2 (`b2_step`, `b2_mainL`), `b2SoundL` from

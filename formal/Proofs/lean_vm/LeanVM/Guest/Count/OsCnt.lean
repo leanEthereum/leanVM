@@ -21,8 +21,8 @@ public import LeanVM.Guest.B1.Place.OsSpec
 /-!
 # An opening arm's instructions
 
-`level_queries` runs loops of hinted counts, so it has no count certificate: its instructions are
-bounded within the ratios `krLqA` of its words (`Count/RatioV`), its words by `wSBos`.
+`level_queries`, whose words depend on its rows' count of zero lanes, has no count certificate: its instructions
+are bounded within the ratios `krLqA` of its words (`Count/RatioV`), its words by `wSBos`.
 
 `osKids m`: the arm `m`'s call statements' callees, each with the exponents the arm passes it
 (`osAsgs`). `kidW op k`: a callee's instructions of `op`, `krLqA op * wSBos f / 1000` for a function

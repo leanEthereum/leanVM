@@ -73,8 +73,6 @@ theorem callees_of {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : Me
       obtain ⟨fm, hfind, hpar, hhold⟩ := hU _ _ _ hc
       exact opening_queries_all_sound p hp cd n h2 h8 h1 hn hκ L rd hrd C V hU hle fm _ args []
         hfind hpar hhold h7 hrec hst,
-    fun n h1 hn a r hc ↦ lrp_sound hκ L hrd lrp_fn.1 lrp_fn.2 h1
-      (le_trans hn (Nat.pow_le_pow_right (by norm_num) (le_trans (by decide) hw))) (hle _ _ _ hc),
     fun e he a r hc ↦ ff_sound (ffTable_ok e he).1 (ffTable_ok e he).2 (ffTable_mu1 e he)
       (hle _ _ _ hc),
     fun a r hc ↦ (plain_round_holds rd a r).mp (hle _ _ _ hc),

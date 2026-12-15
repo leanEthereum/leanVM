@@ -19,10 +19,10 @@ public import LeanVM.Guest.B1.Whir.Witness
 /-!
 # `level_queries`, placed
 
-At every frame pointer, the specialization's walk is straight-line (the cap's and the flags' `HeapBuf`s, their
-hints, the distinct positions' count and its range check, `verify_merkle_cap`, `opening_queries`,
-`level_repeats`, the final level's `final_folds`, `λ^q` by square and multiply). `LqFacts`: the facts an entry of
-`lqTable` gives the placed proof (`LqProofP.lean`'s `lq_placedEP`).
+At every frame pointer, the specialization's walk is straight-line (the eq table, the cap's and the flags'
+`HeapBuf`s, their hints, `verify_merkle_cap`, the counts, `opening_queries`, the final level's `final_folds`, `λ^q`
+by square and multiply). `LqFacts`: the facts an entry of `lqTable` gives the placed proof (`LqProofP.lean`'s
+`lq_placedEP`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -201,16 +201,15 @@ theorem lqPreB_addrs {q base folds leaf d cd mu fin : ℕ} (hn : 1 ≤ folds) :
 def lqFfCall (mu fin k : ℕ) : List (Option V × FnId × List V × List V) :=
   if fin = 1 then [(none, finalFoldsName mu, [.n 3, .n 2, .n k], [])] else []
 
-/-- `level_queries`' value `g^q` before its repeats' quotient (`osCst e (gw q)`). -/
+/-- `level_queries`' first value past its head: the final level's `g^q` (`osCst e (gw q)`). -/
 abbrev lqE (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.2.2.2.2.2
 
 theorem lqPreB_calls {q base folds leaf d cd mu fin : ℕ} (hn : 1 ≤ folds) :
     (lqPreB q base folds leaf d cd mu fin).filterMap Main.Stmt.callS =
       [(none, merkleCapName cd, [.n (lqCap (eqEnd folds)), .n (lqFlags (eqEnd folds))],
-          [.n (lqRoot base (eqEnd folds)), .n (lqRoot base (eqEnd folds) + 1)]),
-        (none, oqName base folds leaf (d - cd), lqOqArgsV q base folds cd, []),
-        (none, levelRepeatsName, [.n 3, .n (lqE q base folds cd + 1), .n (lqE q base folds cd + 2)], [])] ++
-        lqFfCall mu fin (lqE q base folds cd + 3) := by
+          [.n (lqRoot (eqEnd folds)), .n (lqRoot (eqEnd folds) + 1)]),
+        (none, oqName base folds leaf (d - cd), lqOqArgsV q base folds cd, [])] ++
+        lqFfCall mu fin (lqE q base folds cd) := by
   rw [lqPreB, lqBodyR]
   simp only [List.filterMap_append, eqTreeT_eq, eqTreeA_filterMap hn Main.Stmt.callS (fun _ _ _ ↦ rfl)
     (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (fun _ _ _ ↦ rfl), lq_pow_filterMap Main.Stmt.callS (fun _ _ _ ↦ rfl)]
@@ -258,14 +257,14 @@ def LqFacts (q base folds leaf d cd mu fin : ℕ) : Prop :=
     (lqOqS base folds leaf d cd).base = base ∧ base ≤ 1 ∧
     1 ≤ cd ∧ cd ≤ 8 ∧ osKindOf (merkleCapName cd) = some (.cap cd) ∧
     digitsVal (osPowDigits q) 1 = q ∧ 1 ≤ q ∧ q < ligPosCap ∧ fin ≤ 1 ∧ 1 ≤ folds ∧ folds < 7 ∧
-    (fin = 1 → (mu, ffLoopK mu) ∈ ffTable.map (·.2) ∧ 1 ≤ mu ∧ finalFoldsName mu ≠ levelRepeatsName)
+    (fin = 1 → (mu, ffLoopK mu) ∈ ffTable.map (·.2) ∧ 1 ≤ mu)
 
 /-- `LqFacts` by numbers: the entry and shape of the numbers `k` (`Whir/OqKey`). -/
 def LqFactsK (k : List ℕ) (q base folds cd mu fin : ℕ) : Prop :=
   (oqEntryK k).isSome ∧ (oqShapeK k).base = base ∧ base ≤ 1 ∧
     1 ≤ cd ∧ cd ≤ 8 ∧ osKindOf (merkleCapName cd) = some (.cap cd) ∧
     digitsVal (osPowDigits q) 1 = q ∧ 1 ≤ q ∧ q < ligPosCap ∧ fin ≤ 1 ∧ 1 ≤ folds ∧ folds < 7 ∧
-    (fin = 1 → (mu, ffLoopK mu) ∈ ffTable.map (·.2) ∧ 1 ≤ mu ∧ finalFoldsName mu ≠ levelRepeatsName)
+    (fin = 1 → (mu, ffLoopK mu) ∈ ffTable.map (·.2) ∧ 1 ≤ mu)
 
 instance (k : List ℕ) (q base folds cd mu fin : ℕ) : Decidable (LqFactsK k q base folds cd mu fin) := by
   unfold LqFactsK; infer_instance

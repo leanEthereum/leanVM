@@ -83,7 +83,7 @@ theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
 
 /-- Its ghost words in the registry (`vgLoops`): the run before's pointer, the tie. -/
 theorem vg_first : ∀ p ∈ openingQueriesLoops, p.2.2.2.base = 1 →
-    FnReg.vgLoops.lookup p.2.2.1 = some [oqWp p.2.2.2.oq oqAf + 1, 9] := by
+    FnReg.vgLoops.lookup p.2.2.1 = some [oqWp p.2.2.2.oq oqAf + 2, 9] := by
   decide +kernel
 
 /-- **Its semantic contract's obligations** (`oqFirst_semAt`), with the level's marks at its instances (`oqM_all`). -/

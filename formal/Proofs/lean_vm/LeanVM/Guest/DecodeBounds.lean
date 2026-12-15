@@ -157,7 +157,7 @@ theorem length_l0Row_le {z : ℕ} (hz : z < 128) (b : ℕ) (σ : Val) : (l0Row z
 /-- An opened position's row: at most `127` words at level 0, two limbs a cell deeper. -/
 def rowMax (s : Oq) : ℕ := if s.base = 1 then 127 else 2 * s.ncells
 
-/-- An opened position's leaf and path: a row of at most `rowMax` words, a path of at most the
+/-- A path's row and siblings: a row of at most `rowMax` words, a path of at most the
 level's depth below the cap. -/
 def QueryShaped (s : Oq) (w : QW) : Prop := w.2.1.length ≤ rowMax s ∧ w.2.2.length ≤ s.pd
 
@@ -193,7 +193,7 @@ theorem oqItersFrom_spec (s : Oq) (lanes : List ℕ) (loop : ℕ) (rd : Reader)
     · exact oqIterA_spec s lanes rd Vn _ w hw
     · exact oqItersFrom_spec s lanes loop rd Vn la n (x * gen) w hw
 
-/-- `opening_queries`' opened positions are shaped, a position opened alone at level 0 only. -/
+/-- `opening_queries`' paths are shaped, a path before the loop at level 0 only. -/
 theorem oqsOfA_spec (s : Oq) (lanes : List ℕ) (odd first loop N : ℕ) (ho : odd = 1 → s.base = 1)
     (rd : Reader) (σ : Val) (Vn : NFrames) :
     ∀ w ∈ oqsOfA s lanes odd first loop N rd σ Vn, QueryShaped s w := by
@@ -227,7 +227,7 @@ theorem sum_map_le_length_mul {α : Type} (f : α → ℕ) (B : ℕ) : ∀ l : L
     rw [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul]
     omega
 
-/-- **A level's openings from its opened positions**: one a sampled query, at most `callBytes`
+/-- **A level's openings from its paths**: one a sampled query, at most `callBytes`
 bytes, each leaf of at most `128` words, each position below `2^64`. -/
 theorem levelOsOf_spec (rd : Reader) (c : OsCall) (cap qs : E) (ws : List QW)
     (hI : c.shape.oq.ncells ≤ 64) (hws : ∀ w ∈ ws, QueryShaped c.shape.oq w) :
@@ -268,17 +268,17 @@ theorem levelOsOf_spec (rd : Reader) (c : OsCall) (cap qs : E) (ws : List QW)
 /-- **A level's openings**: its queries', at most `callBytes` bytes, each leaf of at most `128`
 words, each position below `2^64`. -/
 theorem levelOsA_spec (lanes : List ℕ) (rd : Reader) (σ : Val) (Vn : NFrames) (c : OsCall)
-    (hI : c.shape.oq.ncells ≤ 64) (hb : c.base = c.shape.oq.base) (hb1 : c.base ≤ 1) :
+    (hI : c.shape.oq.ncells ≤ 64) (hb : c.base = c.shape.oq.base) :
     phaseBytes (levelOsA lanes rd σ Vn c) ≤ callBytes c ∧
       (levelOsA lanes rd σ Vn c).length = c.queries ∧
       ∀ o ∈ levelOsA lanes rd σ Vn c, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64 := by
-  have hodd : ∀ fr : Val, lqOddA lanes c fr = 1 → c.shape.oq.base = 1 := fun fr h ↦ by
-    have := Nat.min_le_right (logGTWith lanes ((lqArgsOf c fr).getD 6 0) 128) c.base
-    unfold lqOddA at h
+  have hodd : Whir.lqOdd c.queries c.base = 1 → c.shape.oq.base = 1 := fun h ↦ by
+    unfold Whir.lqOdd at h
+    split_ifs at h
     omega
   unfold levelOsA levelOsF levelOsQ levelOsAt
   exact levelOsOf_spec rd c _ _ _ hI
-    (oqsOfA_spec c.shape.oq lanes _ c.first c.loop _ (hodd _) rd _ Vn)
+    (oqsOfA_spec c.shape.oq lanes _ c.first c.loop _ hodd rd _ Vn)
 
 /-- The openings' bytes of the size and rate of index `j`. -/
 def proofBytesTab (j : ℕ) : ℕ := ((osCallsTab.getD j []).map callBytes).sum
@@ -309,7 +309,7 @@ theorem levelOsA_tab (lanes : List ℕ) (rd : Reader) (σ : Val) (Vn : NFrames) 
     phaseBytes (levelOsA lanes rd σ Vn c) ≤ callBytes c ∧
       (levelOsA lanes rd σ Vn c).length = c.queries ∧
       ∀ o ∈ levelOsA lanes rd σ Vn c, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64 :=
-  levelOsA_spec lanes rd σ Vn c (osCall_ok hc).cells (osCall_ok hc).base (osCall_ok hc).baseLe
+  levelOsA_spec lanes rd σ Vn c (osCall_ok hc).cells (osCall_ok hc).base
 
 /-- **What a `verify_sub` frame read of the openings**, whatever the frames hold: at most
 `569136` bytes, each leaf of at most `128` words. -/

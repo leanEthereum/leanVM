@@ -98,9 +98,8 @@ def mKids (m : MainIn) (Lin : B1.Main.Layout) : List Kid :=
     ⟨fn_idx% «main_loop3», decide (m.nrs ≠ 0), [one, gen ^ m.nrs, gen ^ Y, m.a117 * gen ^ X, gen ^ m.nrx,
       m.a80, m.tabsW], Lin, Returns []⟩] ++
   (if m.nd = 1 then [⟨fn_idx% «da_verify», true, [m.tabsW], Lin, Returns m.daR⟩] else []) ++
-  [⟨fn_idx% «main_loop4», decide (m.nc ≠ 0), [one, gen ^ m.nc, m.a409, m.a77, m.a117, gen ^ X, m.a80,
-    m.a117 * gen ^ X, gen ^ Y, m.a406, m.aDa, (digestHalves m.iv).1, (digestHalves m.iv).2,
-    m.a394, m.et, m.a400], Lin, Returns []⟩] ++
+  [⟨fn_idx% «main_loop4», decide (m.nc ≠ 0), m.l5Args one, Lin, Returns []⟩,
+    ⟨fn_idx% «main_loop5», decide (m.nc ≠ 0), m.l6Args one, Lin, Returns []⟩] ++
   (if m.nc = 0 then [] else
     [⟨fn_idx% «aggregate_claims», true, [gen ^ m.nc, m.a394, m.a400, m.a406, m.a417], Lin,
       Returns []⟩]) ++

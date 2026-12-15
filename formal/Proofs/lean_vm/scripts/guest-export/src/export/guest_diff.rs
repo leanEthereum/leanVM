@@ -641,6 +641,19 @@ fn blob(seed: u64) -> Vec<lean_da::Blob> {
     symbols.as_chunks().0.to_vec()
 }
 
+/// Whether the proof samples a position twice at a level: the guest then opens it again, tied to the path before it
+/// at the same position (`pathTie`).
+fn repeats_a_position((claims, proof): &(AggregateClaims, AggregateProof)) -> bool {
+    let pi = statement_digest(claims, &proof.defer);
+    let summary = verifier::replay_unchecked(unified_guest().bytecode(), &public_input_bytes(&pi), &proof.proof)
+        .expect("the child replays");
+    summary.read.openings.iter().any(|paths| {
+        let mut positions: Vec<u64> = paths.iter().map(|path| path.leaf_index).collect();
+        positions.sort_unstable();
+        positions.windows(2).any(|pair| pair[0] == pair[1])
+    })
+}
+
 /// Two leaves, one of both schemes with two blobs (the DA hints blob by blob), one whose leanXMSS list is longer than a group of its digest
 /// (`CLAIM_GROUP` claims), and a node over them with a blob and raw signatures, one of a claim both leaves make: the
 /// leaves overlap in a claim of each scheme, so every coverage region of the node has duplicate slots, and its claims
@@ -668,16 +681,32 @@ fn cases() {
     export("pass", vec![right, left], vec![], vec![], &[], None, false);
 }
 
+/// A node over the first leaf of up to 16 leanXMSS signatures whose proof samples a position twice: its hints hold a
+/// same-position tie (`pathTie`).
+fn repeat() {
+    let xmss = get_signers::<StableProver>(16);
+    let leaf = (1..=xmss.len())
+        .map(|n| {
+            aggregate::<StableProver>(&[], xmss[..n].to_vec(), vec![], None, OutputClaims::All, LOG_INV_RATE)
+                .expect("the leaf aggregates")
+        })
+        .map(|(claims, proof, _)| (claims, proof))
+        .find(repeats_a_position)
+        .expect("a leaf samples a position twice");
+    export("repeat", vec![leaf], vec![], vec![], &[], None, false);
+}
+
 /// The smallest case: a leaf of one leanXMSS signature.
 fn leaf() {
     export("leaf", vec![], get_signers::<StableProver>(1), vec![], &[], None, false);
 }
 
-/// Every case: the leaf apart, at once, each on its own thread (the `FORGE` hook is the thread's).
+/// Every case: the leaf and the repeat apart, at once, each on its own thread (the `FORGE` hook is the thread's).
 pub fn run() {
     StableProver::init();
     std::thread::scope(|s| {
         s.spawn(leaf);
+        s.spawn(repeat);
         cases();
     });
 }
