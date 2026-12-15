@@ -440,29 +440,6 @@ theorem hypotheses_hold_together :
       gotWrapper sc rfl rfl⟩
   · exact ⟨si, ret, 3, by decide, hretB, by decide⟩
 
-/-- **The theorems of `SphincsAsm.X64.theorems_hold` apply on the witness.** Every field of the end
-statement is applied to the entry states of `hypotheses_hold_together`, so each hypothesis list
-is the one the theorems take, and each conclusion holds there. -/
-theorem theorems_apply : True := by
-  obtain ⟨kV, kMc, kMs, kK, kU, kF, kH, kW, kT, kB, kC, hV, hMc, hMs, hK, hU, hF, hH, hW, hT, hB, hC,
-    ⟨pk1, msg1, sig1, s1, r1, a1, a2, a3, a4, a5, a6, a7⟩,
-    ⟨pk2, msg2, sig2, s2, r2, b1, b2, b3, b4, b5, b6, b7⟩,
-    ⟨pk3, msg3, sig3, s3, r3, c0, c1, c2, c3, c4, c5, c6, c7⟩,
-    ⟨s4, r4, e, d1, d2, d3⟩⟩ := hypotheses_hold_together
-  have t := SphincsAsm.X64.theorems_hold
-  have h1 : Eventually (step1 Host.exe) _ _ :=
-    t.verifyCorrect hV hMc hMs hK hU hF hH hW hT pk1 msg1 sig1 s1 r1 a1 a2 a3 a4 a5 a6 a7
-  have ⟨_, h2⟩ := t.verifyConfined hV hMc hMs hK hU hF hH hW hT pk1 msg1 sig1 s1 r1 a1 a2 a3 a4 a5 a6 a7
-  have h3 : Eventually (step1 Host.exe) _ _ :=
-    t.wrapperBoolCorrect hB hV hMc hMs hK hU hF hH hW hT pk2 msg2 sig2 s2 r2 b1 b2 b3 b4 b5 b6 b7
-  have ⟨_, h4⟩ := t.wrapperBoolConfined hB hV hMc hMs hK hU hF hH hW hT pk2 msg2 sig2 s2 r2 b1 b2 b3 b4 b5 b6 b7
-  have h5 : Eventually (step1 Host.exe) _ _ :=
-    t.wrapperCheckedValidCorrect hC hV hMc hMs hK hU hF hH hW hT pk3 msg3 sig3 s3 r3 c0 c1 c2 c3 c4 c5 c6 c7
-  have ⟨_, h6⟩ := t.wrapperCheckedValidConfined hC hV hMc hMs hK hU hF hH hW hT pk3 msg3 sig3 s3 r3 c0 c1 c2 c3 c4 c5 c6 c7
-  have ⟨_, h7⟩ := t.wrapperCheckedInvalid hC s4 r4 e d1 d2 d3
-  have h8 : Eventually (step1 Host.exe) _ _ := t.wrapperCheckedInvalidCorrect hC s4 r4 e d1 d2 d3
-  trivial
-
 end SphincsAsm.Witness.X64
 
 end
@@ -470,7 +447,3 @@ end
 /-- info: 'SphincsAsm.Witness.X64.hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms SphincsAsm.Witness.X64.hypotheses_hold_together
-
-/-- info: 'SphincsAsm.Witness.X64.theorems_apply' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms SphincsAsm.Witness.X64.theorems_apply

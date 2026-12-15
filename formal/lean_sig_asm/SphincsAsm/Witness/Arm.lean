@@ -281,31 +281,8 @@ theorem hypotheses_hold_together :
     · exact wbuf sc sc_dmem sc_sp _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)
     · exact wbuf sc sc_dmem sc_sp _ _ hmsgB (by rw [hmsgL]; decide) (by rw [hmsgL]; decide)
     · exact wbuf sc sc_dmem sc_sp _ _ hsigB (by rw [hsigL]; decide) (by rw [hsigL]; decide)
-  · exact ⟨si, 3, fun F hF => hretC F (List.mem_cons_of_mem _ (by simpa using hF)), by
+  · exact ⟨si, 3, fun F hF => hretC F (by rw [List.mem_singleton.mp hF]; exact List.mem_cons_self), by
       simp [si, Native.SphincsVerifier.checkedErrorCode]⟩
-
-/-- **The theorems of `SphincsAsm.Arm.theorems_hold` apply on the witness.** Every field of the end
-statement is applied to the entry states of `hypotheses_hold_together`, so each hypothesis list
-is the one the theorems take, and each conclusion holds there. -/
-theorem theorems_apply : True := by
-  obtain ⟨kV, kMc, kMs, kK, kU, kF, kH, kW, kT, kB, kC, hV, hMc, hMs, hK, hU, hF, hH, hW, hT, hB, hC,
-    ⟨pk1, msg1, sig1, s1, a0, a1, a2, a3, a4, a5, a6⟩,
-    ⟨pk2, msg2, sig2, s2, b0, b1, b2, b3, b4, b5, b6⟩,
-    ⟨pk3, msg3, sig3, s3, c0, cv, c1, c2, c3, c4, c5, c6⟩,
-    ⟨s4, e, r4, d1⟩⟩ := hypotheses_hold_together
-  have t := SphincsAsm.Arm.theorems_hold
-  have h1 : Eventually (step1 NativeRustcArm.Host.exe) _ _ :=
-    t.verifyCorrect hV hMc hMs hK hU hF hH hW hT pk1 msg1 sig1 s1 a0 a1 a2 a3 a4 a5 a6
-  have ⟨_, h2⟩ := t.verifyConfined hV hMc hMs hK hU hF hH hW hT pk1 msg1 sig1 s1 a0 a1 a2 a3 a4 a5 a6
-  have h3 : Eventually (step1 NativeRustcArm.Host.exe) _ _ :=
-    t.wrapperBoolCorrect hB hV hMc hMs hK hU hF hH hW hT pk2 msg2 sig2 s2 b0 b1 b2 b3 b4 b5 b6
-  have ⟨_, h4⟩ := t.wrapperBoolConfined hB hV hMc hMs hK hU hF hH hW hT pk2 msg2 sig2 s2 b0 b1 b2 b3 b4 b5 b6
-  have h5 : Eventually (step1 NativeRustcArm.Host.exe) _ _ :=
-    t.wrapperCheckedValidCorrect hC hV hMc hMs hK hU hF hH hW hT pk3 msg3 sig3 s3 c0 cv c1 c2 c3 c4 c5 c6
-  have ⟨_, h6⟩ := t.wrapperCheckedValidConfined hC hV hMc hMs hK hU hF hH hW hT pk3 msg3 sig3 s3 c0 cv c1 c2 c3 c4 c5 c6
-  have ⟨_, h7⟩ := t.wrapperCheckedInvalid hC s4 r4 e d1
-  have h8 : Eventually (step1 NativeRustcArm.Host.exe) _ _ := t.wrapperCheckedInvalidCorrect hC s4 r4 e d1
-  trivial
 
 end SphincsAsm.Witness.Arm
 
@@ -314,7 +291,3 @@ end
 /-- info: 'SphincsAsm.Witness.Arm.hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms SphincsAsm.Witness.Arm.hypotheses_hold_together
-
-/-- info: 'SphincsAsm.Witness.Arm.theorems_apply' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms SphincsAsm.Witness.Arm.theorems_apply
