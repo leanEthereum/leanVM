@@ -36,8 +36,7 @@ use std::sync::{Mutex, PoisonError};
 /// order is the one used, valid or not.
 ///
 /// # WARNING
-/// - Signatures and children must be valid (children checked with [`AggregateProof::verify`]):
-///   otherwise proving fails.
+/// - Children must be valid, checked with [`AggregateProof::verify`]: an invalid one can make proving fail.
 /// - Call [`P::init`](Prover::init) once before the first.
 pub fn aggregate<P: Prover>(
     children: &[(AggregateClaims, AggregateProof)],
