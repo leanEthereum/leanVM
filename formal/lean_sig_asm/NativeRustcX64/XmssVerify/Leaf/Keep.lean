@@ -33,8 +33,8 @@ theorem keep_block (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64
     {ret : BitVec 64} {S : SState} (hF : r.Frame m) (hI : r.Inputs m) (hC : r.Carry m)
     (hm : Match (r.env m vars ret) S m') (hwf : (r.env m vars ret).WF)
     (hsp : S.reg .rsp = some (.ptr 0 (-8))) (hw : Run.frameWrites S = true)
-    (hk : (Run.noWriteIn S 160 40 && Run.noWriteIn S 4336 2264 && Run.noWriteIn S 640 8 &&
-      Run.noWriteIn S 276 4) = true) :
+    (hk : (Run.noWriteIn S 152 40 && Run.noWriteIn S 4336 2264 && Run.noWriteIn S 632 8 &&
+      Run.noWriteIn S 640 8) = true) :
     r.AtCall m' ∧ r.Inputs m' ∧ r.Carry m' := by
   simp only [Bool.and_eq_true] at hk
   obtain ⟨⟨⟨k1, k2⟩, k3⟩, k4⟩ := hk
@@ -52,7 +52,7 @@ leaf index, or between the digit sum and the signature. -/
 theorem keep_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) (hI : r.Inputs m)
     (hC : r.Carry m) (hS : Saved m m') (hsp : rspOf m' = rspOf m + 8#64) {a n N : Nat}
     (ha : a + n ≤ 6600) (hN : N ≤ finalizeStack)
-    (hd : 200 ≤ a ∧ a + n ≤ 276 ∨ 648 ≤ a ∧ a + n ≤ 4336)
+    (hd : 192 ≤ a ∧ a + n ≤ 632 ∨ 648 ≤ a ∧ a + n ≤ 4336)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) :
     r.Frame m' ∧ r.Inputs m' ∧ r.Carry m' := by
   have k := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
@@ -67,22 +67,22 @@ theorem keep_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) (hI : r.
 /-! ## The blocks' start states -/
 
 theorem match_S0 (hpre : r.Pre) {m : MachineData} (hF : r.Frame m)
-    (h15 : Run.RegIs m .r15 (r.off 180)) (vars : Nat → BitVec 64) (ret : BitVec 64) :
+    (h15 : Run.RegIs m .r15 (r.off 172)) (vars : Nat → BitVec 64) (ret : BitVec 64) :
     Match (r.env m vars ret) leafS0 m :=
-  r.match_frame hpre hF ⟨known_ptr (o := 180) h15, trivial⟩ trivial trivial trivial
+  r.match_frame hpre hF ⟨known_ptr (o := 172) h15, trivial⟩ trivial trivial trivial
 
 theorem match_S1 (hpre : r.Pre) {m : MachineData} (hF : r.Frame m)
-    (hbx : Run.RegIs m .rbx (r.off 1136)) (h15 : Run.RegIs m .r15 (r.off 180))
+    (hbx : Run.RegIs m .rbx (r.off 1136)) (h15 : Run.RegIs m .r15 (r.off 172))
     (vars : Nat → BitVec 64) (ret : BitVec 64) : Match (r.env m vars ret) leafS1 m :=
-  r.match_frame hpre hF ⟨known_ptr (o := 1136) hbx, known_ptr (o := 180) h15, trivial⟩ trivial
+  r.match_frame hpre hF ⟨known_ptr (o := 1136) hbx, known_ptr (o := 172) h15, trivial⟩ trivial
     trivial trivial
 
 theorem match_S (hpre : r.Pre) {m : MachineData} (hF : r.Frame m)
     (hbx : Run.RegIs m .rbx (r.off 1136)) (h14 : Run.RegIs m .r14 (r.off 2736))
-    (h15 : Run.RegIs m .r15 (r.off 180)) (vars : Nat → BitVec 64) (ret : BitVec 64) :
+    (h15 : Run.RegIs m .r15 (r.off 172)) (vars : Nat → BitVec 64) (ret : BitVec 64) :
     Match (r.env m vars ret) leafS m :=
   r.match_frame hpre hF ⟨known_ptr (o := 2736) h14, known_ptr (o := 1136) hbx,
-    known_ptr (o := 180) h15, trivial⟩ trivial trivial trivial
+    known_ptr (o := 172) h15, trivial⟩ trivial trivial trivial
 
 end
 
