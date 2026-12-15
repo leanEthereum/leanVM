@@ -20,12 +20,12 @@ This page separates the Lean theorems about `leanvm_verify` from the checks and 
 | --- | --- | --- |
 | Binding, caller and aggregation | Trusted | The machine proof starts at `leanvm_verify` with a `Pre` state. It does not show that a caller reaches that entry, initializes the context correctly, or performs the other checks of `AggregateProof::verify`. |
 | `leanvm_verify` and its placed callees | Proved | `VerifyCorrect` and `VerifyConfined` describe Kraken executions, not a Rust source program. |
-| Verifier specification | Trusted | `verifyWith` in `formal/Statement/Verifier/Lib.lean` defines acceptance. `NativeVm.Equiv.verify_eq` connects the verifier model on prepared words to that specification. |
+| Verifier specification | Trusted | `verifyWith` in `formal/Spec/Verifier/Lib.lean` defines acceptance. `NativeVm.Equiv.verify_eq` connects the verifier model on prepared words to that specification. |
 | Statement and proof checking | Trusted and checked | Lean's kernel checks the theorems. The statement scan checks the boundary of `VmAsm/Statement/` and its import closure. The root modules and the axiom footprint check pin the axioms. |
-| Symbolic execution and framing | Proved | The symbolic soundness and memory framing lemmas in `formal/elf/Elf/{X64,Arm}/` justify proof steps against Kraken's `step1`. |
-| Assembly ingestion | Checked | `formal/elf/RustcIngest/` and Kraken's parsers turn the pinned assembly into Lean programs. `ingest/faithful.sh` prints and assembles those programs, then compares code, relocations and referenced data with the assembled pinned input. It trusts the printer, assembler and comparison script. It does not compare the panic entries. |
+| Symbolic execution and framing | Proved | The symbolic soundness and memory framing lemmas in `formal/Proofs/elf/Elf/{X64,Arm}/` justify proof steps against Kraken's `step1`. |
+| Assembly ingestion | Checked | `formal/Bridge/RustcIngest/` and Kraken's parsers turn the pinned assembly into Lean programs. `ingest/faithful.sh` prints and assembles those programs, then compares code, relocations and referenced data with the assembled pinned input. It trusts the printer, assembler and comparison script. It does not compare the panic entries. |
 | Compiler and assembler | Checked | `Bridge/rustc_vm/build.sh --check` checks that the Rust sources and pinned compiler settings reproduce the committed assembly. The machine proof does not assume that `rustc` preserves Rust semantics. |
-| Linked-ELF checkers | Checked | `check-linked-elf-vm-x64` and `check-linked-elf-vm-arm` use the pure Lean parser and decoders in `formal/elf/Elf/Binary/`. The correctness of decoding and the transfer from file bytes to CPU execution are not proved. |
+| Linked-ELF checkers | Checked | `check-linked-elf-vm-x64` and `check-linked-elf-vm-arm` use the pure Lean parser and decoders in `formal/Bridge/Elf/Binary/`. The correctness of decoding and the transfer from file bytes to CPU execution are not proved. |
 | Kraken semantics, loader, CPU and operating system | Trusted | The theorems reason about Kraken's instruction semantics and memory. The loader must put the checked code, tables and any GOT slots at the expected addresses. The linked statement does not model loading, address randomization, page permissions, faults or concurrent writes. |
 
 ### Proof escapes
@@ -66,8 +66,8 @@ Check the final linked Linux ELF, not just the object or archive that enters the
 | --- | --- |
 | `rustc` and its targets and flags | `Bridge/rustc_vm/rust-toolchain.toml` and `Bridge/rustc_vm/build.sh` |
 | Pinned assembly | `Bridge/rustc_vm/SHA256SUMS` for `Bridge/rustc_vm/vm/asm/vm-x86_64.s` and `Bridge/rustc_vm/vm/asm/vm-aarch64.s` |
-| Kraken, Lean and Lean packages | `formal/elf/lakefile.toml`, `lean-toolchain` and `lake-manifest.json` |
-| Verifier specification | The repository's `formal/Statement/` path dependency |
+| Kraken, Lean and Lean packages | `formal/Proofs/elf/lakefile.toml`, `lean-toolchain` and `lake-manifest.json` |
+| Verifier specification | The repository's `formal/Spec/` and `formal/Bridge/` path dependencies |
 
 ## If you build something else
 

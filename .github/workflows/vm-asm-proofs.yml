@@ -1,7 +1,11 @@
 name: leanVM assembly proofs
 
-# `lean.yml` and the bindings release use this gate. The linked-ELF checkers are Linux executables
-# that validate both architectures' machine code against the pinned assembly.
+# The proofs of rustc's machine code for `leanvm_verify` (their statements `formal/Bridge/VmAsm`, the proofs
+# `formal/Proofs/lean_vm_asm`) and their checks, in one job, as `sig-asm-proofs.yml` runs the signatures': the pinned
+# assembly, the scanners and their tests, the build, the ingestion's faithfulness, the axiom footprint, the kernel
+# replay (input `replay`), the empirical checks against the native library, and the linked-ELF checkers as the
+# artifact `check-linked-elf-vm-bins`. `formal/check-all.sh lean_vm_asm` runs the same checks locally.
+# `lean.yml` and the bindings release call it.
 on:
   workflow_call:
     inputs:
@@ -52,11 +56,59 @@ jobs:
           components: llvm-tools
       - name: Install native ELF and trace tools
         run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" clang llvm gdb'
+      # The empirical checks are skipped only when a run that passed had the same inputs: the files that they read,
+      # build or run, and the versions of the tools that they run. Pull requests read main's entries; the nightly and
+      # the releases (`COLD`) always run them.
+      - name: The empirical checks' inputs
+        id: empirical-key
+        run: |
+          key=$({
+            echo empirical-v1
+            git ls-files -s -- formal/Bridge formal/Proofs formal/Spec formal/Security formal/tools crates guests \
+              Cargo.toml Cargo.lock .cargo/config.toml bindings/Cargo.toml bindings/Cargo.lock bindings/.cargo \
+              bindings/native bindings/proved_build bindings/proved_sphincs bindings/proved_vm bindings/rust \
+              .github/workflows/vm-asm-proofs.yml .github/scripts/apt-install.sh
+            rustc -V; clang --version | head -n 1; gdb --version | head -n 1
+            # The system that links and loads the caller: the linker, the C compiler, the C library, the kernel.
+            ld --version | head -n 1; gcc --version | head -n 1; ldd --version | head -n 1; python3 -V; uname -srm
+          } | sha256sum | cut -c1-64)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Have the empirical checks passed on these inputs
+        id: empirical-cache
+        if: env.COLD != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .empirical-passed
+          key: vm-asm-empirical-${{ steps.empirical-key.outputs.key }}
+          lookup-only: true
+      # In the background, beside the Lean steps below: the bindings for the empirical checks, and the pinned
+      # assembly's two-tree reproduction. A process outlives its step: the runner stops orphan processes only at the
+      # end of the job. Each writes its exit status last, and a later step waits for it.
+      - name: Start the bindings' build
+        if: steps.empirical-cache.outputs.cache-hit != 'true'
+        run: |
+          nohup setsid bash -c '(cd bindings && cargo build --release -p lean-pq-native) > "$RUNNER_TEMP/bindings-build.log" 2>&1
+            echo $? > "$RUNNER_TEMP/bindings-build.status.tmp"
+            mv "$RUNNER_TEMP/bindings-build.status.tmp" "$RUNNER_TEMP/bindings-build.status"' > /dev/null 2>&1 &
+      - name: Start the pinned assembly's reproduction (rustc_vm/build.sh --check)
+        run: |
+          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' formal/Bridge/rustc_vm/rust-toolchain.toml)
+          rustup toolchain install "$toolchain" --profile minimal --target x86_64-unknown-none \
+            --target aarch64-unknown-none-softfloat --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
+          nohup setsid bash -c 'formal/Bridge/rustc_vm/build.sh --check > "$RUNNER_TEMP/assembly-check.log" 2>&1
+            echo $? > "$RUNNER_TEMP/assembly-check.status.tmp"
+            mv "$RUNNER_TEMP/assembly-check.status.tmp" "$RUNNER_TEMP/assembly-check.status"' > /dev/null 2>&1 &
       - name: Test the scanners
         run: |
           formal/tools/test-statement-scan.sh
           bash formal/tools/test-lakefile-scan.sh
           bash formal/tools/test-escape-scan.sh
+      - name: Forbid proof escapes and enforce statement/layering boundaries
+        run: |
+          python3 -I formal/tools/escape-scan.py formal/Bridge formal/Proofs/lean_vm formal/Proofs/elf \
+            formal/Proofs/lean_sig_asm formal/Proofs/lean_vm_asm
+          python3 -I formal/tools/lakefile-scan.py formal
+          python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
       - name: Restore the Lake build
         if: env.COLD != 'true'
         id: lake-cache
@@ -72,21 +124,59 @@ jobs:
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/Proofs/lean_vm_asm
-          auto-config: false
-          build: false
-          test: false
-          lint: false
           use-github-cache: false
-          use-mathlib-cache: false
-      - name: Test the kernel replay
-        run: formal/tools/test-kernel-replay.sh
-      # The pinned assembly, statement fence, build and witnesses, faithful ingestion and axiom checks
-      # use the same gate as a local run. The gate's last step, the kernel replay of every module of
-      # `formal/Proofs/lean_vm_asm` and of its Kraken closure, runs when `replay` is set.
-      - name: Build and check the VM assembly proofs
-        env:
-          CHECK_ALL_REPLAY: ${{ inputs.replay && '1' || '0' }}
-        run: formal/check-all.sh lean_vm_asm
+          build: false
+      # They build small Lean projects, so they need the toolchain that `lean-action` installs.
+      - name: Test the axiom footprint checker and the kernel replay
+        run: |
+          bash formal/tools/test-axiom-footprint.sh
+          formal/tools/test-kernel-replay.sh
+      # One Lake run for every target, so that their modules share the cores: the package's default targets
+      # (`@lean-vm-asm`), the witnesses, the checkers, and what the wrappers' and faithfulness checks build.
+      - name: Build the VM assembly proofs
+        working-directory: formal/Proofs/lean_vm_asm
+        run: |
+          set -o pipefail
+          lake build @lean-vm-asm VmAsmWitness check-linked-elf-vm-x64 check-linked-elf-vm-arm \
+            print-rustc-code-vm-arm print-rustc-code-vm-x64 RustcIngest.Generate 2>&1 | tee "$RUNNER_TEMP/build.txt"
+          if grep -E '^warning: (\.\./\.\./Bridge/)?(VmAsm|NativeVm|NativeRustcVm).*has been deprecated' "$RUNNER_TEMP/build.txt"; then
+            echo "::error::deprecated API in the VM proofs"; exit 1
+          fi
+      - name: Check that the pinned assembly reproduces
+        run: |
+          until [ -e "$RUNNER_TEMP/assembly-check.status" ]; do sleep 2; done
+          cat "$RUNNER_TEMP/assembly-check.log"
+          [ "$(cat "$RUNNER_TEMP/assembly-check.status")" = 0 ] || { echo "::error::the assembly is not the pinned one"; exit 1; }
+      # The end theorems, the witnesses and the verifier model's equivalence depend on Lean's three standard axioms
+      # at most, as `check-all.sh` checks them, all at once.
+      - name: Check the axiom footprint
+        working-directory: formal
+        run: |
+          footprint() { (cd Proofs/lean_vm_asm && lake env bash ../../tools/axiom-footprint.sh Proofs/lean_vm_asm "$@"); }
+          footprint NativeVm.Equiv.Verify NativeVm.Equiv.verify_eq > "$RUNNER_TEMP/axioms-equiv.txt" 2>&1 & p1=$!
+          footprint VmAsm.X64 VmAsm.X64.theorems_hold VmAsm.X64.linkedElfVerifyConfined \
+            VmAsm.X64.verifyConfined_iff_verifyCorrect > "$RUNNER_TEMP/axioms-x64.txt" 2>&1 & p2=$!
+          footprint VmAsm.Arm VmAsm.Arm.theorems_hold VmAsm.Arm.linkedElfVerifyConfined \
+            VmAsm.Arm.verifyConfined_iff_verifyCorrect > "$RUNNER_TEMP/axioms-arm.txt" 2>&1 & p3=$!
+          footprint VmAsm.Witness.X64 VmAsm.Witness.X64.hypotheses_hold_together > "$RUNNER_TEMP/axioms-wx64.txt" 2>&1 & p4=$!
+          footprint VmAsm.Witness.Arm VmAsm.Witness.Arm.hypotheses_hold_together > "$RUNNER_TEMP/axioms-warm.txt" 2>&1 & p5=$!
+          status=0
+          for p in $p1 $p2 $p3 $p4 $p5; do wait "$p" || status=1; done
+          cat "$RUNNER_TEMP"/axioms-*.txt
+          exit "$status"
+      # Again with the packages that the build fetched (Kraken's checkout among them).
+      - name: Forbid kernel-skipping options in the fetched lakefiles
+        run: python3 -I formal/tools/lakefile-scan.py formal
+      - name: Check ingestion wrappers and assembly faithfulness
+        working-directory: formal/Proofs/lean_vm_asm
+        run: |
+          ./ingest/wrappers.sh --check
+          ./ingest/faithful.sh
+      # Every module that the build added, and those of its Kraken closure, again through the kernel.
+      - name: Replay every module through the kernel
+        if: inputs.replay
+        timeout-minutes: 120
+        run: formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/Bridge formal/Proofs/lean_vm_asm
       - uses: actions/upload-artifact@v4
         with:
           name: check-linked-elf-vm-bins
@@ -94,12 +184,31 @@ jobs:
             formal/Proofs/lean_vm_asm/.lake/build/bin/check-linked-elf-vm-x64
             formal/Proofs/lean_vm_asm/.lake/build/bin/check-linked-elf-vm-arm
           if-no-files-found: error
-      - name: Build the native Rust bindings and run the empirical checks
+      - name: Run the empirical checks
+        if: steps.empirical-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 30
         run: |
-          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' formal/Bridge/rustc_vm/rust-toolchain.toml)
-          rustup target add --toolchain "$toolchain" x86_64-unknown-linux-musl aarch64-unknown-linux-musl
-          (cd bindings && cargo build --release -p lean-pq-native)
+          # The bindings' build started in "Start the bindings' build" and ran beside the Lean steps.
+          until [ -e "$RUNNER_TEMP/bindings-build.status" ]; do sleep 2; done
+          cat "$RUNNER_TEMP/bindings-build.log"
+          [ "$(cat "$RUNNER_TEMP/bindings-build.status")" = 0 ] || { echo "::error::the bindings' build failed"; exit 1; }
+          # The toolchain's LLVM tools (`llvm-tools` above) first on `PATH`, as for the signatures' suite.
+          export PATH="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | awk '/^host:/{print $2}')/bin:$PATH"
           formal/Proofs/lean_vm_asm/run/empirical-check.sh
+      - name: Record that the empirical checks passed
+        if: steps.empirical-cache.outputs.cache-hit != 'true'
+        run: echo "$GITHUB_RUN_ID" > .empirical-passed
+      - if: steps.empirical-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .empirical-passed
+          key: vm-asm-empirical-${{ steps.empirical-key.outputs.key }}
+      - name: The empirical checks, skipped
+        if: steps.empirical-cache.outputs.cache-hit == 'true'
+        env:
+          KEY: ${{ steps.empirical-key.outputs.key }}
+        run: |
+          echo "Empirical checks skipped: they passed before on inputs \`$KEY\`." >> "$GITHUB_STEP_SUMMARY"
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
         uses: actions/cache/save@v4

@@ -9,7 +9,7 @@
 #   CHECK_VM_FIXTURES=DIR                   # the leanVM verifier fixtures to use, one directory per proof holding
 #                                           # `bytecode.bin`, `public_input.bin` and `proof.bin`; without it, they
 #                                           # are exported to the output directory first
-#                                           # (`formal/lean_vm/scripts/export-verifier-fixtures-rust.sh`)
+#                                           # (`formal/Proofs/lean_vm/scripts/export-verifier-fixtures-rust.sh`)
 # The cases, the assembly and the harness go to a fresh temporary directory, or to $CHECK_OUT when set; the script
 # prints it. The exit code is 0 when every case gives the crate's answer.
 #

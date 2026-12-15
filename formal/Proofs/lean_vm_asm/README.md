@@ -1,6 +1,6 @@
 # Machine-code proofs of the leanVM verifier
 
-`formal/Proofs/lean_vm_asm` proves verdict correctness and memory confinement for the pinned x86-64 and AArch64 assembly of `leanvm_verify(ctx)`. The pinned `rustc` emits that assembly from `Bridge/rustc_vm/vm/`, a port of `crates/verifier` that uses neither the standard library nor an allocator for verification. Under the caller and placement premises, if the entry checks pass, the assembly returns the verdict of `verifyWith` (`formal/Statement/Verifier/Lib.lean`) for the proof's bytes, bytecode and public input. At return, memory agrees with entry memory outside the working area and stack frame. The theorems assume the caller prepares the bytecode with `NativeVm.Model.prepare`.
+`formal/Proofs/lean_vm_asm` proves verdict correctness and memory confinement for the pinned x86-64 and AArch64 assembly of `leanvm_verify(ctx)`. The pinned `rustc` emits that assembly from `Bridge/rustc_vm/vm/`, a port of `crates/verifier` that uses neither the standard library nor an allocator for verification. Under the caller and placement premises, if the entry checks pass, the assembly returns the verdict of `verifyWith` (`formal/Spec/Verifier/Lib.lean`) for the proof's bytes, bytecode and public input. At return, memory agrees with entry memory outside the working area and stack frame. The theorems assume the caller prepares the bytecode with `NativeVm.Model.prepare`.
 
 [`TCB.md`](TCB.md) says what the theorems prove, what is checked, what is trusted, and how to check the shipped artifact.
 

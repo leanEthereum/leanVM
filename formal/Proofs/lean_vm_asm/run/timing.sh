@@ -10,7 +10,7 @@
 #   run/timing.sh --hw-clmul DIR...   # the crate and its assembly with the feature `hw-clmul` (`Bridge/rustc_vm/vm/Cargo.toml`),
 #                                     # the assembly written by `Bridge/rustc_vm/build.sh --hw-clmul`, not the committed one
 #
-# Small programs: `formal/lean_vm/scripts/export-verifier-fixtures-rust.sh DIR`. Aggregation proofs, from
+# Small programs: `formal/Proofs/lean_vm/scripts/export-verifier-fixtures-rust.sh DIR`. Aggregation proofs, from
 # `formal/lean_vm`: `LEANVM_GUEST_DIFF=DIR/diff LEANVM_GUEST_EXEC=DIR/exec scripts/target/release/guest-export
 # --guest-diff` after `cargo build --release --manifest-path scripts/guest-export/Cargo.toml`, the fixtures in
 # `DIR/exec`.

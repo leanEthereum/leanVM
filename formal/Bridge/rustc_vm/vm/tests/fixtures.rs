@@ -1,5 +1,5 @@
 //! `leanvm_verify` against the deployed verifier (`verifier::verify_execution`) on the verifier
-//! fixtures (`formal/lean_vm/scripts/export-verifier-fixtures-rust.sh DIR`, `DIR` in `$VM_FIXTURES`,
+//! fixtures (`formal/Proofs/lean_vm/scripts/export-verifier-fixtures-rust.sh DIR`, `DIR` in `$VM_FIXTURES`,
 //! else `/tmp/vmfix`) and on altered copies of each proof: cut, extended, a bit flipped at each end
 //! and at pseudo-random positions.
 //!
