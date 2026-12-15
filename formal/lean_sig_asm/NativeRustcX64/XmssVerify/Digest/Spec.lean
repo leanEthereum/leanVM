@@ -7,9 +7,10 @@ public import NativeRustcX64.XmssVerify.Digest.Exec
 # Region 2, the digest: `DigestSpec` (x86-64)
 
 From `AtDigest` at `b4` to `AtCodeword` at `b6`. `b4` builds `R | P | root | FRAME | M` (120 bytes)
-at `1136` from the input buffers and the framed context's immediates, stores the leaf index at
-`276`, byte-swaps it and `memcpy`s the 120 bytes to `2736`; `b5` stores `be32(e)` after them and
-at `12` and calls `keccak256::hash` of the 124 bytes at `2736` into `440`: `message_digest`.
+at `1136` from the input buffers (the randomizer is the signature's bytes `4 .. 24`) and the framed
+context's immediates, byte-swaps the leaf index and `memcpy`s the 120 bytes to `2736`; `b5` stores
+`be32(e)` after them and at `12` and calls `keccak256::hash` of the 124 bytes at `2736` into `432`:
+`message_digest`.
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Digest
@@ -73,8 +74,8 @@ theorem spec [Host] : DigestSpec := by
     ⟨bytesAt_in r hpre hm₁ hwf (by rw [r.hpk]; decide) hI.1 (by rw [r.hpk]; rfl),
       bytesAt_in r hpre hm₁ hwf (by rw [length_sigMem]; decide) hI.2 (by rw [length_sigMem]; rfl)⟩
   have hR : BytesAt st₁.data.dmem (r.off 1136) r.sig.randomizer :=
-    copy_in hm₁ (k := 5) (o' := 0) (by decide) (by decide +kernel) (length_randomizer r)
-      (BytesAt.slice (r.sig_at hpre hF.2.2.1) 0 20)
+    copy_in hm₁ (k := 5) (o' := 4) (by decide) (by decide +kernel) (length_randomizer r)
+      (BytesAt.slice (r.sig_at hpre hF.2.2.1) 4 20)
   have hP : BytesAt st₁.data.dmem (r.off 1156) r.pp := by
     have := BytesAt.slice (r.pk_at hpre hF.2.2.1) 20 20
     rw [List.take_of_length_le (by simp [r.hpk])] at this
@@ -108,12 +109,6 @@ theorem spec [Host] : DigestSpec := by
     rw [hm₁.regs .rbp _ rfl]
     show bswapW .W32 (reg m .rbp) = _
     rw [show reg m .rbp = r.eReg from hbp]
-  have hu : BytesAt st₁.data.dmem (r.off 276) (u32Bytes r.e) := by
-    have := bytesAt_write_val hm₁ (r := 0) (b := r.base) (sz := frameRegion) rfl
-      (o := 276) (n := 4) (by decide) (v := .un .trunc .W32 (.reg .rbp)) (by decide +kernel)
-    rw [show (Sym.un .trunc .W32 (.reg .rbp)).eval (envIn r m (r.pc b5Offset).toBitVec) = UnOp.apply .trunc .W32 (reg m .rbp) from rfl,
-      show reg m .rbp = BitVec.ofNat 64 r.e.toNat from hbp, u32_trunc] at this
-    exact this
   refine call_then hpc₁ hc.memcpy (r.memcpy_pre hpre hc₁ r0 r1 r2 (by decide) (by decide) (by decide))
     fun st₂ hpc₂ hsp₂ hQ₂ ↦ ?_
   obtain ⟨hB₂, hout₂, hS₂⟩ := r.memcpy_out r0 r1 r2 hQ₂
@@ -126,8 +121,6 @@ theorem spec [Host] : DigestSpec := by
   have hI₂ : r.Inputs st₂.data :=
     ⟨kc₂ (by rw [r.hpk]; decide) (by rw [r.hpk]; decide) hI₁.1,
       kc₂ (by rw [length_sigMem]; decide) (by rw [length_sigMem]; decide) hI₁.2⟩
-  have hl4 : (u32Bytes r.e).length = 4 := by simp [u32Bytes, leBytes]
-  have hu₂ := kc₂ (bs := u32Bytes r.e) (by simp [u32Bytes, leBytes]) (by simp [u32Bytes, leBytes]) hu
   have gbp := RegIs.of_saved hS₂ rfl gbp
   have gbx := RegIs.of_saved hS₂ rfl (regIs_in r hm₁ (y := .rbx) (o := 2736) rfl)
   have g15 := RegIs.of_saved hS₂ rfl (keep_in hm₁ (y := .r15) rfl h15)
@@ -157,9 +150,7 @@ theorem spec [Host] : DigestSpec := by
     ⟨r.bytesAt_kept hpre hm₃ hwf₂ (by rw [r.hpk]; decide) hI₂.1 (by rw [r.hpk]; decide +kernel),
       r.bytesAt_kept hpre hm₃ hwf₂ (by rw [length_sigMem]; decide) hI₂.2
         (by rw [length_sigMem]; decide +kernel)⟩
-  have hu₃ := r.bytesAt_kept hpre hm₃ hwf₂ (bs := u32Bytes r.e) (by rw [hl4]; decide)
-    hu₂ (by rw [hl4]; decide +kernel)
-  have r0 := regIs_ptr hm₃ (y := .rdi) (o := 440) rfl
+  have r0 := regIs_ptr hm₃ (y := .rdi) (o := 432) rfl
   have r1 := regIs_ptr hm₃ (y := .rsi) (o := 2736) rfl
   have r2 : (reg st₃.data .rdx).toNat = 124 := toNat_of_lit hm₃ rfl (by decide)
   have g15 := regIs_reg hm₃ rfl g15
@@ -172,14 +163,13 @@ theorem spec [Host] : DigestSpec := by
   rw [← hl, bytesOf_of_bytesAt hin₃] at hD
   have hN : hashStack ≤ finalizeStack := by decide
   have kc₄ : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 6648 →
-      (o + bs.length ≤ 440 ∨ 472 ≤ o) → BytesAt st₃.data.dmem (r.off o) bs →
+      (o + bs.length ≤ 432 ∨ 464 ≤ o) → BytesAt st₃.data.dmem (r.off o) bs →
       BytesAt st₄.data.dmem (r.off o) bs := fun ho hd h ↦
     r.bytesAt_of_call hpre hc₃ (by decide) hN hout₄ ho hd h
   exact .done _ ⟨by rw [hpc₄, e56], r.frame_of_call hpre hc₃ hS₄ hsp₄ (by decide) hN hout₄,
     ⟨kc₄ (by rw [r.hpk]; decide) (by rw [r.hpk]; decide) hI₃.1,
       kc₄ (by rw [length_sigMem]; decide) (by rw [length_sigMem]; decide) hI₃.2⟩,
     hD, kc₄ (by rw [hbl]; decide) (by rw [hbl]; decide) b12,
-    kc₄ (by simp [u32Bytes, leBytes]) (by simp [u32Bytes, leBytes]) hu₃,
     RegIs.of_saved hS₄ rfl g15⟩
 
 end
