@@ -141,6 +141,9 @@ def slEncTerm (i v : ℕ) : Tm LName :=
 step's fresh slot. -/
 def slSlot (i v u : ℕ) : Tm LName := if u < 2 then lv (.start (2 * i + u)) else lv (.cv i v u)
 
+/-- A chain step's address cell `ja[j]` plus the chain's word (`chainStepAddr`). -/
+abbrev slAddr (i j : ℕ) : Tm LName := chainStepAddr (lv .kp) i j
+
 /-- **Chain `i` from digit `d` to its end** (`wots_chain`, the shared `wotsChain`). -/
 def slChain (i d : ℕ) : List (Cmd LName) :=
   wotsChain (lv .c0) (slT 0) (lv .kp) (slSlot i d) (fun k => lv (.vals k)) slSt i d spSteps
