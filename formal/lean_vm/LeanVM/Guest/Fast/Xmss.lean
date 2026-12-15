@@ -103,18 +103,16 @@ theorem start (h : XAgree ρ ρ') {k : ℕ} (hk : k < 160) : ρ (.start k) = ρ'
 theorem sib (h : XAgree ρ ρ') {k : ℕ} (hk : k < 64) : ρ (.sib k) = ρ' (.sib k) :=
   h _ (by simp [xNameIdx, hk])
 
-set_option maxRecDepth 4096 in
 /-- The grid's cells a chain reads hold only names the table holds. -/
-theorem xGrid_names : ∀ k < 99, ∀ x ∈ tmNames (xGrid k), (xNameIdx x).isSome := by decide
+theorem xGrid_names : ∀ k < 99, ∀ x ∈ tmNames (xGrid k), (xNameIdx x).isSome := by decide +kernel
 
 theorem grid (h : XAgree ρ ρ') {k : ℕ} (hk : k < 99) : (xGrid k).eval ρ = (xGrid k).eval ρ' :=
   tmEval_congr _ fun x hx ↦ h x (xGrid_names k hk x hx)
 
-set_option maxRecDepth 4096 in
 /-- The grid cells a chain's value is placed over lie below `99`. -/
 theorem gridIndex_lt :
     ∀ i < 80, ∀ k < placedCells (gridPlace i), (42 + 20 * i) / 16 - gridStart + k < 99 := by
-  decide
+  decide +kernel
 
 theorem gridValue (h : XAgree ρ ρ') {i : ℕ} (hi : i < 80) :
     LeanVM.Guest.B1.Sig.gridValue (fun k ↦ (xGrid k).eval ρ) i =
